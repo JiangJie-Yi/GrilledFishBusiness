@@ -18,7 +18,7 @@ const RENAMED: Record<string, [string, string, string]> = {
   Yakitori: ['雞腿肉', '鶏もも肉', 'Chicken thigh'],
   PorkBelly: ['豬五花', '豚バラ', 'Pork belly'],
   NetMochi: ['年糕', '餅', 'Mochi'],
-  MisoSoup: ['味噌湯料', '味噌汁の材料', 'Miso soup makings'],
+  MisoSoup: ['味噌湯料', '味噌汁の材料', 'Miso soup fixings'],
 }
 const item = (id: string) => shop.items.find((x) => x.id === id)!
 

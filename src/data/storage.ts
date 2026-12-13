@@ -37,7 +37,7 @@ const STOCK_NAMES: Record<string, Names & { has?: Partial<Names> }> = {
   HandRoll: { zh: '手卷料', ja: '手巻きの具', en: 'Hand roll fixings', has: { zh: '醋飯、小黃瓜、鮭魚', ja: '酢飯、きゅうり、鮭' } },
   EggDropSoup: { zh: '蛋花湯湯底', ja: 'かき玉汁の出汁', en: 'Egg-drop soup stock', has: { zh: '高湯、蔥' } },
   // (item 1665: the miso soup's makings, as the pot's tip calls them (味噌湯的料), the soup cooked of them a pot at a time)
-  MisoSoup: { zh: '味噌湯料', ja: '味噌汁の材料', en: 'Miso soup makings', has: { zh: '味噌、豆腐、海帶芽、蔥', ja: '味噌、豆腐、わかめ、ねぎ' } },
+  MisoSoup: { zh: '味噌湯料', ja: '味噌汁の材料', en: 'Miso soup fixings', has: { zh: '味噌、豆腐、海帶芽、蔥', ja: '味噌、豆腐、わかめ、ねぎ' } },
   // (item 1362: the fries and the tempura are made from the shop's own potatoes, prawns, sweet potatoes, shiso and batter, nothing of their
   // own kept (the frozen fries and the pack of tempura's makings aren't bought any more); a sweet potato sliced for the tempura, its slices
   // kept in water in the fridge for the next plates: game/money/economy's CUTS)
