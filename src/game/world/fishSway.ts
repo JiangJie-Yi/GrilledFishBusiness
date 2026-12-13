@@ -37,7 +37,8 @@ export const fishPoseNew = (): FishPose => ({ wind: 0, yaw: 0, swing: 0, pitch: 
  * - `swing`: swung on its chain toward the shop and back (radians, as three turns about x: + its foot toward the shop; 7 s and 3.7 s): up
  *   to 3 deg;
  * - `pitch`: rocking, its head dipping as its tail lifts and back (radians, + its tail up; 10 s and 4.8 s): up to 2 deg, the most of it the
- *   street sees (its tail's top 4.9 cm under the rafter over it: 1.8 cm of that at the most in the hardest rain);
+ *   street sees with its paper's ripple (its tail's top 4.9 cm under the rafter over it: the two lift it 3 cm at the most, in the hardest
+ *   rain);
  * - `wave`, `wavePhase`: its paper's wave down it from its head to its tail (3 s, wandering), how far at its tail's tip (waveAt, waveUpAt);
  * - `flap`, `flapPhase`: its fins fluttering (1.2 s), how far at their edges (flapAt).
  */

@@ -254,8 +254,8 @@ print("FishLantern balances at t", round(T_P, 4), "then", round(-Y_P / L, 4))
 
 # (laid level: its head to -x, its back up, its flank to the street still +z; where it balances under the eye (x 0), its length's line
 # BODY_Y under the eye's top: its back some 8 cm under the middle rafter, its tail's top 4.9 cm under the next rafter toward its tail, as
-# the game hangs it (FISH_K 0.733), room for its sway (game/world/fishSway: its rocking and its paper's ripple lift its tail's top 3.4 cm at
-# the most, in the hardest rain). In Blender's frame: (x, y, z) -> (-(z - Y_P), y, x + BODY_Y))
+# the game hangs it (FISH_K 0.733), room for its sway (game/world/fishSway: its rocking and its paper's ripple lift its tail's top 3 cm at the
+# most, in the hardest rain). In Blender's frame: (x, y, z) -> (-(z - Y_P), y, x + BODY_Y))
 BODY_Y = -0.1937
 LEVEL = Matrix(((0, 0, -1, Y_P), (0, 1, 0, 0), (1, 0, 0, BODY_Y), (0, 0, 0, 1)))
 for o in [body] + fins:
