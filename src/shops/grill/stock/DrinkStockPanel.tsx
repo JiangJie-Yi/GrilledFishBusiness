@@ -177,10 +177,10 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
         ))}
       </div>
       <footer className="drink-stock-foot">
-        <button type="button" className="tally-restock" disabled={!anyToFill} onClick={() => fill()}>{tl(lang, '全部補滿（從後場）', '全部補充（バックから）', 'Fill all (from the back)')}</button>
+        <button type="button" className="tally-restock" disabled={!anyToFill} onClick={() => fill()}><Glyph id="bottle" size={13} />{tl(lang, '全部補滿（從後場）', '全部補充（バックから）', 'Fill all (from the back)')}</button>
         <button type="button" className="tally-restock" disabled={!short.length || cash < shortCost}
           onClick={() => { for (const id of short) buy(id) }}>
-          {tl(lang, `缺的各訂一箱`, `足りない分を各1ケース`, `A case of each that's short`)}{short.length ? <> <b className="money">{shortCost.toLocaleString()}</b></> : null}
+          <Glyph id="cart" size={13} />{tl(lang, `缺的各訂一箱`, `足りない分を各1ケース`, `A case of each that's short`)}{short.length ? <> <b className="money">{shortCost.toLocaleString()}</b></> : null}
         </button>
       </footer>
     </>

@@ -4,6 +4,7 @@ import { tl } from '@/data/i18n'
 import { OUTFIT_COLOURS, OUTFIT_PARTS, OUTFIT_PART_NAMES, type OutfitPart } from '@/data/bossOutfit'
 import { OUTFIT_DEFAULT, OUTFIT_KEY, getOutfit, setOutfit, subscribeOutfit, type Outfit } from '@/game/staff/bossOutfit'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { Glyph } from '@/ui/art/GameIcons'
 
 /** how each part looks as he's made (its first colour has no dye of its own: his picture as it is) */
 const AS_MADE: Record<OutfitPart, string> = { coat: '#f2efe8', apron: '#1f2a48', trousers: '#33405f', headband: '#29386b', towel: '#e7e0ce' }
@@ -55,7 +56,7 @@ export const OutfitPanel = memo(function OutfitPanel({ lang, open, onClose }: { 
         })}
       </div>
       <footer className="outfit-foot">
-        <button type="button" disabled={same} onClick={() => onPick({ ...OUTFIT_DEFAULT })}>{t3('全部恢復原樣', '全部元に戻す', 'All as he was')}</button>
+        <button type="button" disabled={same} onClick={() => onPick({ ...OUTFIT_DEFAULT })}><Glyph id="undo" size={13} className="is-lead" />{t3('全部恢復原樣', '全部元に戻す', 'All as he was')}</button>
       </footer>
     </section>
   )

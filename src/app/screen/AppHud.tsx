@@ -83,11 +83,17 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
         }
       }}
         aria-pressed={ai} title={UI[lang].aiLabel}>
-        {ai ? (closing ? (tl(lang, '準備閉店', '閉店準備中', 'Closing up')) : UI[lang].shopOpen) : UI[lang].shopClosed}
+        {/* (item 1610, the owner's 「Button 都要加入 icon」: the shop's lantern over its word, lit while it's open (orders.css); closing up, its
+            four characters two over two under a smaller lantern, as a sign's stacked words (in Japanese 閉店準備, in English Closing: the round
+            sign's room)) */}
+        {ai && closing
+          ? <><Glyph id="lantern" size={12} /><span className="ai-long">{tl(lang, '準備', '閉店', 'Closing')}{lang !== 'en' && <><br />{tl(lang, '閉店', '準備', '')}</>}</span></>
+          : <><Glyph id="lantern" size={15} /><span>{ai ? UI[lang].shopOpen : UI[lang].shopClosed}</span></>}
       </button>
       {/* (each round button says what it does as the pointer rests on it (item 273): these three only told a screen reader) */}
       <button type="button" className="lang-toggle" onClick={toggleLang} aria-label={UI[lang].langLabel} title={UI[lang].langLabel}>
-        {UI[lang].lang}
+        {/* (item 1610: the globe over the language it goes to) */}
+        <Glyph id="globe" size={15} /><span>{UI[lang].lang}</span>
       </button>
       {/* (the cover over the move up to the room upstairs and back down (item 350)) */}
       <FloorCover go={floorGo} lang={lang} />
@@ -134,7 +140,8 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
       )}
       <button type="button" className={`speed-toggle${speed > 1 ? ' is-on' : ''}`} onClick={() => setSpeed((v) => (v > 1 ? 1 : 2))}
         aria-pressed={speed > 1} title={tl(lang, '快速 ×2', '早送り ×2', 'Fast ×2')}>
-        {speed > 1 ? '×2' : <Glyph id="fast" size="1.15em" />}
+        {/* (item 1610: its ▶▶ there on too, over the ×2, as the shop's lantern over its word) */}
+        <Glyph id="fast" size={speed > 1 ? 14 : 16} />{speed > 1 && <span>×2</span>}
       </button>
     </>
   )

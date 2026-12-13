@@ -5,6 +5,7 @@
 import { createPortal } from 'react-dom'
 import { tl, type Lang } from '@/data/i18n'
 import { FitLine } from '@/ui/kit/FitLine'
+import { Glyph } from '@/ui/art/GameIcons'
 
 const nt = (n: number) => `NT$${Math.round(n).toLocaleString('en-US')}`
 
@@ -23,7 +24,7 @@ export function ClosedDown({ lang, day, savings, takings, spent, onRestart }: { 
             <dt>{t('總營收', '総売上', 'Taken in all')}</dt><dd>{nt(takings)}</dd>
             <dt>{t('總支出', '総支出', 'Spent in all')}</dt><dd>{nt(spent)}</dd>
           </dl>
-          <button type="button" className="closed-down-go" onClick={onRestart}><FitLine>{t('重新開始', 'はじめから', 'Start over')}</FitLine></button>
+          <button type="button" className="closed-down-go" onClick={onRestart}><Glyph id="restart" size={17} /><FitLine>{t('重新開始', 'はじめから', 'Start over')}</FitLine></button>
         </div>
       </section>
     </div>,
