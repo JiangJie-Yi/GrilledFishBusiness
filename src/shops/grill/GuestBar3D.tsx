@@ -115,7 +115,7 @@ import { Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
 import { SakeStation, STATION, STATION_OBJ, stationPose, STATION_STREAM_TO } from '@/shops/grill/kitchen/SakeStation'
 import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
 import { CARRIER, hasCarrier, invoiceTimes, payK, paySpan, payU, RUNG_K, rungLines, TORN_K, totalAt } from '@/game/money/invoice'
-import { CHAIR_ON, CHAIR_SIDE, chairHop, chairOn, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
+import { CHAIR_ON, CHAIR_SIDE, chairHop, chairOffYaw, chairOn, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
 import { BAG_GRIP, BAG_S, TAKE_AT, TAKE_S, alongWay, bagFrom, bagPose, bagReady, bagStep, carriedAt, ease as eased, newBagClock, newBagPose, reaches, takeWay, type BagClock, type BagFrom, type Giver, type Pt } from '@/game/guests/bagGive'
 import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/grill/till/bagOver'
 import { COUNTER_WHO, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
@@ -757,16 +757,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return [fb.worldToLocal(m.localToWorld(new THREE.Vector3(CHAIR_SIDE.x + CHAIR_SIDE.lane, 0, CHAIR_SIDE.z))).setY(0)]
   }
   /** (item 1546; item 1413) a server, or the plater, ringing up at the till with no cashier: sat in the cashier's chair as its cashier is, up onto it from beside
-   * it (where they've come to: tillStaffSpot) and down off it there before they go (counterCrew's chairOn, over CHAIR_ON.s); per one of them, how far up and how
-   * they stood as they started; those asked to get down (`tillOff`: gone once they're down) */
-  const tillSits = useRef(new Map<object, { k: number; yaw0: number; wait: number }>())
+   * it (where they've come to: tillStaffSpot) and down off it there before they go (counterCrew's chairOn, over CHAIR_ON.s); per one of them, how far up, how
+   * they stood as they started, the way they turn from getting down (`from`: counterCrew's chairOffYaw, the way out) and how they were last turned (`shown`);
+   * those asked to get down (`tillOff`: gone once they're down) */
+  const tillSits = useRef(new Map<object, { k: number; yaw0: number; wait: number; from: number | null; shown: number | null }>())
   const tillOff = useRef(new Set<object>())
   const TILL_SIT = useMemo(() => ({ seat: new THREE.Vector3(), ahead: new THREE.Vector3(), on: { up: 0, fwd: 0, side: 0, over: 0, lift: 0, turn: 0 } }), [])
   /** `who` drawn (`o`) at `pos` (where they stand by the chair, the bar's frame, `o` there already, at their height) facing `yaw`, `up` onto the chair or not:
-   * on their way onto it, up on it or on their way off it (`o`'s place, turn and `sat`); whether they're on their feet beside it (nothing done to `o`) */
-  const tillSit = (who: object, o: THREE.Object3D, pos: THREE.Vector3, yaw: number, up: boolean, dt: number) => {
+   * on their way onto it, up on it or on their way off it (`o`'s place, turn and `sat`); the frame they're down on their feet beside it again, the way they're
+   * facing then, for whoever walks them on to go on from (else null: nothing done to `o` off it) */
+  const tillSit = (who: object, o: THREE.Object3D, pos: THREE.Vector3, yaw: number, up: boolean, dt: number): number | null => {
     let ts = tillSits.current.get(who)
-    if (!ts) { if (!up) return true; ts = { k: 0, yaw0: yaw, wait: 0 }; tillSits.current.set(who, ts) }
+    if (!ts) { if (!up) return null; ts = { k: 0, yaw0: yaw, wait: 0, from: null, shown: null }; tillSits.current.set(who, ts) }
     const fb = frame.current, m = seatMarkOf('chair'), was = ts.k
     // (asked down, their hands back off the till first (tillSeated: let go of then, over StaffFigure's REACH_S), then down off it: as they went at once, a hand
     // came back from the drawer as they went across and down, 7 cm into the box of till rolls under the counter)
@@ -777,17 +779,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (their soft shadow on the floor only while they're on it, as the cashier's (roasting/crewWalk))
     const shade = blobOf(o)
     if (shade) shade.visible = ts.k < 0.12
-    if (ts.k <= 0 && !up) { tillSits.current.delete(who); o.userData.sat = undefined; return true }
-    if (!fb || !m) return true
+    if (ts.k <= 0 && !up) { tillSits.current.delete(who); o.userData.sat = undefined; return ts.shown }
+    if (!fb || !m) return null
     m.updateWorldMatrix(true, false)
     const T = TILL_SIT, seat = fb.worldToLocal(m.getWorldPosition(T.seat))
     fb.worldToLocal(T.ahead.set(0, 0, -1).applyMatrix4(m.matrixWorld)).sub(seat)
     const sy = Math.atan2(T.ahead.x, T.ahead.z), c = chairOn(ts.k, T.on), fx = Math.sin(sy), fz = Math.cos(sy), y0 = o.position.y
     const dx = seat.x - pos.x, dz = seat.z - pos.z, f = dx * fx + dz * fz
     o.position.set(pos.x + fx * f * c.fwd + (dx - fx * f) * c.side, y0 + (seat.y - y0) * (c.up + c.lift * CHAIR_ON.lift), pos.z + fz * f * c.fwd + (dz - fz * f) * c.side)
-    o.rotation.y = ts.yaw0 + Math.atan2(Math.sin(sy - ts.yaw0), Math.cos(sy - ts.yaw0)) * c.turn
+    // (item 1546: getting down, turned toward the way out as they come down (counterCrew's chairOffYaw), landing facing the way they go: turned back to how
+    // they'd come up, they landed facing the chair, and their facing jumped a quarter round in a frame as they were walked on; asked down before they'd
+    // turned to the counter, back round to how they came)
+    if (go < 0 && ts.from === null) ts.from = was >= CHAIR_ON.turn[1] ? chairOffYaw(sy) : ts.yaw0
+    else if (ts.k >= 1 && go >= 0) ts.from = null
+    const from = ts.from ?? ts.yaw0
+    o.rotation.y = ts.shown = from + Math.atan2(Math.sin(sy - from), Math.cos(sy - from)) * c.turn
     o.userData.sat = ts.k
-    return false
+    return null
   }
   /** (item 1546) whether `who`'s up on the chair to ring up, and not asked down off it (tillSit): the customer's held till they are (tillCall's `there`), and their
    * hands are at the drawer (PAY_HANDS) only then; with no chair, at once */
@@ -7389,8 +7397,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // stepped down off it at the rice sack, and up onto it and down off it as their round bottom has them, none of it in its edge, item 1457)
         o.position.y += standStaff(counters, o, pl.yaw, tick(dt)) + stoolLift(o, pl.pos, tick(dt))
         o.rotation.y = pl.yaw
-        // (item 1546: ringing up at the till, up on its chair (tillSit))
-        tillSit(pl, o, pl.pos, pl.yaw, pl.phase === 'atTill' && !tillOff.current.has(pl), dt)
+        // (item 1546: ringing up at the till, up on its chair (tillSit); down off it, on from the way they landed facing)
+        const offTill = tillSit(pl, o, pl.pos, pl.yaw, pl.phase === 'atTill' && !tillOff.current.has(pl), dt)
+        if (offTill !== null) o.rotation.y = pl.yaw = offTill
         // (item 1085: no longer drawn back off the work counter at the bowls, the grater and the board (item 509: its top's slab was at his
         // head's widest, 2 cm off it): the counter's at half his height now (bar.ts's WORK_TOP))
         // (never the idle fanning of a cook at his place: his hands are full with the work here; bent forward to it: well down to the
@@ -11772,8 +11781,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // tray is put, item 1392)
         const look = w.look ?? w.yaw
         o.rotation.y = look
-        // (item 1546: ringing up at the till, up on its chair (tillSit))
-        tillSit(w, o, w.pos, look, w.phase === 'tillAt' && !tillOff.current.has(w), dt)
+        // (item 1546: ringing up at the till, up on its chair (tillSit); down off it, on from the way they landed facing)
+        const offTill = tillSit(w, o, w.pos, look, w.phase === 'tillAt' && !tillOff.current.has(w), dt)
+        if (offTill !== null) o.rotation.y = w.look = offTill
       }
       // (up on the kitchen's dais while they're over it: in how high they stand (guestbar/doorStand), up onto it and down off it as their round bottom has
       // them, item 1457; on their way home, walkCommute's the same)

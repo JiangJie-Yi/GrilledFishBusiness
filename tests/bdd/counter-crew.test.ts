@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { ROLES } from '@/data/staff'
 import { makeCandidates, pickHires, seeded } from '@/game/staff/hiring'
-import { CHAIR_ON, chairFirst, chairHop, chairOn, COUNTER_MAX, COUNTER_SEATS, COUNTER_WANT, manned, payPace, seatFor, sideOver, sideUp, spellOf, STOOL_PULL_S, STOOL_TUCK, stoolPullK, stoolTuck, TABLET, tabletAt, tabletEnd, type CounterJob } from '@/game/staff/counterCrew'
+import { CHAIR_ON, CHAIR_SIDE, chairFirst, chairHop, chairOffYaw, chairOn, COUNTER_MAX, COUNTER_SEATS, COUNTER_WANT, manned, payPace, seatFor, sideOver, sideUp, spellOf, STOOL_PULL_S, STOOL_TUCK, stoolPullK, stoolTuck, TABLET, tabletAt, tabletEnd, type CounterJob } from '@/game/staff/counterCrew'
 import { crewChange, PLACES, seatCrew, type Where } from '@/game/staff/handover'
 import { arrange, perShift } from '@/game/staff/shifts'
 
@@ -113,6 +113,28 @@ feature('櫃台兩張椅子前後只容一個人走：坐收銀機的先進來�
       expect(off[1]).toBeGreaterThan(CHAIR_ON.up[0])
       expect(off[1]).toBeLessThan(CHAIR_ON.up[0] + 0.05)
       expect(chairHop(0.5, 0.5)).toBe(false)
+    })
+  })
+  scenario('從高腳椅下來時轉向出去的路，落地就面向要走的方向（第 1546 項）', ({ given, when, then, and, but }) => {
+    given('椅面朝櫃檯（往 -z）', (w) => { w.seat = Math.PI })
+    when('從椅子上下來', (w) => { w.off = chairOffYaw(w.seat) })
+    then('落地時面向矮凳後面那條路往外（CHAIR_SIDE.lane 那一邊），不是面向椅子', (w) => {
+      expect(Math.sin(w.off)).toBeCloseTo(Math.sign(CHAIR_SIDE.lane), 9)
+      expect(Math.cos(w.off)).toBeCloseTo(0, 9)
+    })
+    and('跟上椅子時轉的方向一樣：沿著櫃檯走進來（往 +x）轉到櫃檯是四分之一圈，下來再往同一邊轉四分之一圈', (w) => {
+      const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+      const cameIn = Math.atan2(-Math.sign(CHAIR_SIDE.lane), 0)
+      expect(turn(cameIn, w.seat)).toBeCloseTo(turn(w.seat, w.off), 9)
+      expect(Math.abs(turn(w.seat, w.off))).toBeCloseTo(Math.PI / 2, 9)
+    })
+    but('轉身是在下來的途中轉完，腳快落地時已經面向出去的路，不是落地後才在原地轉', () => {
+      const at = { up: 0, fwd: 0, side: 0, over: 0, lift: 0, turn: 0 }
+      for (let k = 0; k <= 1; k += 0.005) {
+        const c = chairOn(k, at)
+        if (c.turn > 0.02 && c.turn < 0.98) expect(c.up).toBeGreaterThan(0.3)
+        if (c.up < 0.3) expect(c.turn).toBe(0)
+      }
     })
   })
   scenario('沒人坐時矮凳收進櫃檯下，要坐的人自己拉出來、起身後推回去（第 1546 項）', ({ given, then, and }) => {

@@ -44,6 +44,11 @@ export const CHAIR_ON = { s: 1.15, up: [0.1, 0.42], fwd: [0.36, 0.6], side: [0.5
  * edge and the bags on the barrel (a body's about as wide as the way between them); come up to it facing the chair, the boss's glasses were 1.5 cm in its
  * back post at 4 cm nearer */
 export const CHAIR_SIDE = { x: -0.51, z: 0.21, lane: -0.34 } as const
+/** (item 1546) which way they face once down off the chair (radians about the up axis, as `seatYaw`, the way its seat faces, is): a quarter round from
+ * it toward the way out behind the low stool (CHAIR_SIDE.lane's side), the same way round as they turned onto it, turned as they come down (chairOn's
+ * `turn`, from this getting down). Turned back to how they'd come in, they landed facing the chair, then walked off backwards turning half round; and a
+ * server's facing jumped a quarter round in a frame as they set off */
+export const chairOffYaw = (seatYaw: number) => seatYaw - Math.sign(CHAIR_SIDE.lane) * (Math.PI / 2)
 export type ChairOn = { up: number; fwd: number; side: number; over: number; lift: number; turn: number }
 export function chairOn(k: number, out: ChairOn): ChairOn {
   const x = Math.min(1, Math.max(0, k)), u = Math.min(1, Math.max(0, (x - CHAIR_ON.up[0]) / (CHAIR_ON.up[1] - CHAIR_ON.up[0])))

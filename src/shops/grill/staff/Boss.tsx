@@ -36,7 +36,7 @@ import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
 import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
 import { TILL_MIND, counterSeat, overTill, seatTaken, tillMindOver, tillSeatFor, type TillSeat } from '@/game/money/ownerTill'
-import { CHAIR_ON, chairHop, chairOn, sideOver, sideUp, STOOL_PULL_S, STOOL_TUCK, stoolPullK, type CounterSeat } from '@/game/staff/counterCrew'
+import { CHAIR_ON, chairHop, chairOffYaw, chairOn, sideOver, sideUp, STOOL_PULL_S, STOOL_TUCK, stoolPullK, type CounterSeat } from '@/game/staff/counterCrew'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
@@ -3762,7 +3762,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
             s.y = tr.stand.y + (tr.seat.y - tr.stand.y) * (c.up + c.lift * CHAIR_ON.lift)
             turn = c.turn
           }
-          s.yaw = tr.stage === 'sit' ? tr.yaw0 + Math.atan2(Math.sin(tr.yaw - tr.yaw0), Math.cos(tr.yaw - tr.yaw0)) * turn : tr.yaw
+          // (item 1546: down off the chair, turned toward the way out as he comes down (counterCrew's chairOffYaw), on his feet facing the way home: down facing
+          // the counter, he turned on the spot with his hands over the low stool's back, 1.9 cm into its legs)
+          const from = tr.stage === 'sit' ? tr.yaw0 : side ? tr.yaw : chairOffYaw(tr.yaw)
+          s.yaw = from + Math.atan2(Math.sin(tr.yaw - from), Math.cos(tr.yaw - from)) * (tr.stage === 'sit' || !side ? turn : 1)
           if (k >= 1 && tr.stage === 'sit' && tr.minded) {
             // (item 1546: put at the till by the player, up on its seat now: sat there a while from now, as let down onto it before (`sit`, below))
             s.x = tr.seat.x; s.z = tr.seat.z; s.y = s.ground = tr.seat.y; s.vy = 0; s.yaw = tr.yaw
@@ -4668,6 +4671,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const ox = pm[0] * s.x + pm[4] * s.y + pm[8] * s.z + pm[12] - fg.x, oz = pm[2] * s.x + pm[6] * s.y + pm[10] * s.z + pm[14] - fg.z
       sqTo = firstGateIn(ox * fg.outX + oz * fg.outZ, ox * fg.offX + oz * fg.offZ)
     }
+    // (item 1546: and in along behind the low stool to the till's chair, up onto it and down off it, out again (tillTight): the way between the stool's back
+    // and the takeaways' bags on the barrel is about as wide as he is, and his belly went 1.5 cm into the stool's back and 2 cm into the bags)
+    if (!sat && !!tr && tr.minded !== 'stool' && tillTight(tr, bd.phase, s.x, s.z)) sqTo = 1
     suckStep(sk, sqTo, dt)
     const loose = 1 - Math.min(1, Math.max(0, sk.at)), [inX, inY, inZ] = drawnIn(sk.at)
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)

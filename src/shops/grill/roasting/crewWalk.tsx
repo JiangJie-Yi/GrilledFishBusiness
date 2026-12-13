@@ -20,7 +20,7 @@ import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
-import { CHAIR_ON, chairHop, chairOn, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
+import { CHAIR_ON, chairHop, chairOffYaw, chairOn, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
 import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, STOOL_HANDS, stoolBusy, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { onPhone } from '@/shops/grill/till/phoneState'
@@ -145,8 +145,10 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
   const over = useRef<{ pts: THREE.Vector3[]; d: number } | null>(null)
   const placeOf = () => here.current.at
   /** (item 1546) how they stood as they started onto their seat (turned from it onto it, and back to it getting down), and last frame's way onto it (for their
-   * squash and stretch as they spring and land, counterCrew's chairHop) */
+   * squash and stretch as they spring and land, counterCrew's chairHop); getting down off the chair, the way they turn to as they come down (`offYaw`:
+   * counterCrew's chairOffYaw, the way out) */
   const mountYaw = useRef<number | null>(null)
+  const offYaw = useRef<number | null>(null)
   const lastK = useRef(0)
   /** how long getting onto their seat takes (the game's seconds): the chair, up beside it and over, a little longer than the stool */
   const sitS = () => (here.current.seat === 'cashier-seat' ? CHAIR_ON.s : SIT_S)
@@ -159,6 +161,10 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     // (item 1546: a squash and stretch as they spring up off the floor and come down on the seat, and as they push off it and land on their feet: StaffFigure's
     // hopAt)
     if (chairHop(lastK.current, k)) o.userData.hopAt = performance.now()
+    // (item 1546: down off the chair, turned toward the way out as they come down, landing facing the way they go on (counterCrew's chairOffYaw): turned back
+    // to how they'd come up, they landed facing the chair and walked off backwards turning half round; asked down before they'd turned to the counter, back
+    // round to how they came)
+    if (chair && k < lastK.current && offYaw.current === null) offYaw.current = lastK.current >= CHAIR_ON.turn[1] ? chairOffYaw(s.yaw) : mountYaw.current
     lastK.current = k
     if (chair) {
       // (item 1546, the owner's 「老闆上椅子的時候有點怪」; item 1413: the chair got onto from beside it on its left, behind the stool's corner: turned to the
@@ -174,7 +180,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     }
     // (item 1546: turned from how they stood as they started onto it, not from how their place faces: walked in along the counter to it, they were put round a
     // quarter in a frame)
-    const from = mountYaw.current ?? here.current.yaw, d = Math.atan2(Math.sin(s.yaw - from), Math.cos(s.yaw - from))
+    const from = (chair ? offYaw.current ?? mountYaw.current : mountYaw.current) ?? here.current.yaw, d = Math.atan2(Math.sin(s.yaw - from), Math.cos(s.yaw - from))
     o.rotation.y = from + d * (chair ? CHAIR_NOW.turn : e)
   }
   /** (item 1546; item 1413) their hand at the low stool (till/paying's TILL_STOOL_OUT), pulling it out to sit on it (`out`) or pushing it back in under the
@@ -632,6 +638,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
           if (sat.current <= 0) {
             if (seat === 'helper-seat' && stoolHand(o, dt, true)) return
             mountYaw.current = o.rotation.y
+            offYaw.current = null
             lastK.current = 0
           }
           // (sat down from their place beside it over a moment, up and onto it (the owner's item 37: from the floor onto the seat, half a metre
