@@ -217,9 +217,12 @@ function stepVisit(v: Visit, by: string) {
     if (n.phase === 'shake') STAFF_SAY.say(by, STAFF_NUDGE)
     if (n.how === 'call' && n.woke && was === 'look') STAFF_SAY.say(by, n.boss ? BOSS_CATCH : STAFF_CALL_OVER)
   }
-  if (n.phase === 'done' && NUDGES.get(n.to) === n) NUDGES.delete(n.to)
   if (v.o && !v.settled) place(v)
-  if (n.phase === 'done' && (!v.o || v.settled)) {
+  // (over (or let go of where they were, place's 'lost'): the one asleep theirs again to be looked round for; the one gone, once home and
+  // turned back to their work, their own frame's)
+  if (n.phase !== 'done') return
+  if (NUDGES.get(n.to) === n) NUDGES.delete(n.to)
+  if (!v.o || v.settled) {
     if (v.o) delete v.o.userData.dozeVisit
     VISITS.delete(by)
   }
