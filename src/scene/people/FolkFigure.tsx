@@ -713,12 +713,18 @@ const PH_TILT_POCKET = 0.15
  * under its middle as it's turned holding it (7.6 cm), how far it goes down as they lean in over it (3.5 cm at the most, typing) and a
  * centimetre. 0.29 over a grown-up's seat the bar's top is in their units: held where it's held */
 const PH_OVER = 0.12
+/** (item 1600) the least height in their frame of a hand's middle `z` out before them over the bar's top (`bar`) as they're leant `lean` in
+ * about their seat: the mitten's lowest under its middle and a centimetre clear of the top (PH_CLEAR), as far again as the lean takes it down
+ * out there. Leant in over their chopsticks as they laid them down and the phone came out (0.37), held where it's held when sat up the hand
+ * and the phone went 3 to 4.4 cm into the top (tests/e2e/_people1600.mjs: 6 of 711 at it) */
+const PH_CLEAR = 0.086
+const overLean = (z: number, bar: number, lean: number) => (bar + PH_CLEAR + z * Math.sin(lean)) / Math.cos(lean)
 /** (item 1600) the phone's place moved for them (`out`): out over a camera on the chest (`cam`), and up off the bar's top (`bar`, in their
- * frame; far under everything when they're not at it) as far as it must be */
-function phoneOff(out: THREE.Vector3, cam: boolean, bar: number) {
+ * frame; far under everything when they're not at it) as far as it must be, leant in `lean` as they are */
+function phoneOff(out: THREE.Vector3, cam: boolean, bar: number, lean: number) {
   if (cam) out.copy(CAM_PHONE)
   else out.set(0, 0, 0)
-  out.y += Math.max(0, bar + PH_OVER - PH_HOLD.y - out.y)
+  out.y += Math.max(0, Math.max(bar + PH_OVER, overLean(PH_HOLD.z + out.z, bar, lean)) - PH_HOLD.y - out.y)
   return out
 }
 /** its screen's middle (PH_HOLD, the phone PH_GRIP from the hand turned PH_TILT in all, its screen 5 mm out of that on its face), its way
@@ -736,8 +742,8 @@ const PH_E = new THREE.Vector3(), PH_S = new THREE.Vector3(), PH_O = new THREE.V
 /** (item 1600) how far down the head's bowed to look at the screen's middle, the phone where it's held for them (phoneOff), as the eyes come
  * down with the head (it turns about the neck): the same look down at it wherever it's held (a child's held higher over the bar, out over a
  * camera), the head going down with it as it comes up out of the pocket and up as it goes back (the beats' share of it) */
-function phoneDown(cam: boolean, bar: number) {
-  PH_S.copy(PH_SCREEN).add(phoneOff(PH_O, cam, bar)).sub(NECK)
+function phoneDown(cam: boolean, bar: number, lean: number) {
+  PH_S.copy(PH_SCREEN).add(phoneOff(PH_O, cam, bar, lean)).sub(NECK)
   let d = 0.5
   for (let i = 0; i < 5; i++) {
     const c = Math.cos(d), s = Math.sin(d)
@@ -758,15 +764,16 @@ const finger = (out: THREE.Vector3, s: number, x: number, lift: number) =>
 /** a beat's pose: the hands' places written into `lp` (the right hand) and `rp` (the left, the phone in it); their turns, the phone's turn in
  * the hand, how far it's out (1 shown, 0 in the pocket), the body's lean in over it and its bob (a laugh) */
 const PH_POSE = { lr: 0, rr: 0, tilt: PH_TILT - PH_TURN, shown: 1, lean: 0, bob: 0 }
-function phonePose(pb: { beat: PhoneBeat; k: number; len: number }, t: number, id: number, lp: THREE.Vector3, rp: THREE.Vector3, cam: boolean, bar: number) {
+function phonePose(pb: { beat: PhoneBeat; k: number; len: number }, t: number, id: number, lp: THREE.Vector3, rp: THREE.Vector3, cam: boolean, bar: number,
+  lean: number) {
   const r = PH_POSE
   r.lr = -0.9; r.rr = PH_TURN; r.tilt = PH_TILT - PH_TURN; r.shown = 1; r.lean = 0.06; r.bob = 0
-  // (item 1332: held out over a camera on their chest; item 1600: and over the bar's top)
-  phoneOff(PH_OFF, cam, bar)
+  // (item 1332: held out over a camera on their chest; item 1600: and over the bar's top, as far as they lean)
+  phoneOff(PH_OFF, cam, bar, lean)
   const hold = PH_HOLD_AT.copy(PH_HOLD).add(PH_OFF)
   // (item 1600: held out over the bar now, it's brought up out of the pocket by the body first and out over the bar's edge once it's over
   // its top, as a drink's taken (overBar); put away, back the same way)
-  const over = bar + PH_OVER
+  const over = Math.max(bar + PH_OVER, overLean(hold.z, bar, lean))
   rp.copy(hold)
   const k = pb.k, at = k * pb.len
   switch (pb.beat) {
@@ -861,6 +868,12 @@ function phonePose(pb: { beat: PhoneBeat; k: number; len: number }, t: number, i
       r.lean = 0.02 - 0.03 * Math.sin(Math.PI * Math.min(1, k * 1.3))
       break
     }
+  }
+  // (item 1600: held up before them, both hands kept over the bar's top however they lean and whatever the beat (lowered a little, looking
+  // up from it: 1.3 cm into it, a grandfather sat lower to it); out of the pocket and back the way is kept over it as it goes (overBar))
+  if (pb.beat !== 'out' && pb.beat !== 'away') {
+    rp.y = Math.max(rp.y, overLean(rp.z, bar, lean))
+    lp.y = Math.max(lp.y, overLean(lp.z, bar, lean))
   }
   return r
 }
@@ -1920,7 +1933,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
           // (item 625: down at it, the eyes going over it (a small turn now and then); up from it a while, looking about; laughing, back a
           // little; taking it out and putting it away, the head going down with it and up again)
           // (item 1600: as far down as it takes to see the screen where it's held now, 0.42 it was: phoneDown)
-          const down = phoneDown(chestCam, barNow)
+          const down = phoneDown(chestCam, barNow, b.rotation.x)
           if (pb.beat === 'up') { pitch = 0.02; yaw *= 0.8 }
           else if (pb.beat === 'laugh') { pitch = -0.22 + 0.12 * Math.sin(Math.PI * Math.min(1, pb.k * 1.4)); yaw *= 0.2 }
           else if (pb.beat === 'out' || pb.beat === 'away') { pitch = -down * (pb.beat === 'out' ? phSm((pb.k - 0.4) / 0.6) : 1 - phSm(pb.k / 0.6)); yaw *= 0.3 }
@@ -2049,7 +2062,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         rr = -0.3
       } else if (pb) {
         // (item 625: the phone in the left hand before the chest, the right at its screen, through the beat)
-        const pp = phonePose(pb, t, id, lp, rp, chestCam, barNow)
+        const pp = phonePose(pb, t, id, lp, rp, chestCam, barNow, b.rotation.x)
         lr = pp.lr
         rr = pp.rr
         if (fig.phone) fig.phone.rotation.x = pp.tilt
