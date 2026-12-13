@@ -157,7 +157,13 @@ type BinWays = { toBin: THREE.Vector3[]; mouths: Record<BinKind, THREE.Vector3>;
 /** (item 1178) how far out from the door's line his lane along the front runs (out on the earth past the steps and the stepping stones, short
  * of the street: in the doorway's own measures, DOOR_LANE's `far` 0.95, `street` 2.15); how far before a bin's front he stands at it; from how
  * far out of the door's line the ground's the earth's (the building's face and its plinth at 0.45 to 0.48) */
-const LANE_OUT = 1.75, STAND_OFF = 0.33, OUT_ON_EARTH = 0.5
+const LANE_OUT = 1.75, STAND_OFF = 0.375, OUT_ON_EARTH = 0.5
+/** (item 1542) the room before a recycling bin (the bar's units, as STAND_OFF) in which he can't bend toward it at all, and how bent he is
+ * at the most there, sorting (to the bag at his side, opening its neck, taking it up). Stood 0.33 off, his round front was a centimetre
+ * short of the bin's front near its top: bent 0.3 to the bag it went 6.6 cm into the bin (lifting its lid, bent 0.06 to 0.3, 1 to 3 cm;
+ * tests/e2e/_sort1542.mjs, every vertex of his figure): he stands STAND_OFF off now, and bends no further than the room there lets him
+ * (kept in on the earth before it, item 1585's keptOut, less) */
+const BEND_ROOM = 0.325, BEND_MOST = 0.32
 /** (item 1349) how far along his lane he walks home from the dumpster, away from the door, fading as he goes (commuteWalk's doorway's fade) */
 const HOME_ALONG = 1.4
 /** (item 1381) how far before the dumpster's front he comes up to it (the doorway's measures, as STAND_OFF), the bag carried before him
@@ -198,9 +204,9 @@ const BAG_DOWN = new THREE.Vector3(0.4, 0, 0.22), LOOK_AT = new THREE.Vector3(0.
 const AIM_IN = 0.45, LET_OVER = 0.12, GLASS_OVER = 0.05, GRIP = 0.04
 /** (item 1542) the bag's knot as he comes up to the first bin, drawn in from before him (CARRY_AT) to his +x side, and as it's carried on
  * from bin to bin in his +x hand: straight over where it's set down (BAG_DOWN), past his round body and short of the bins' fronts. He stands
- * STAND_OFF before a bin, its front 0.4 of his measure off: carried 0.45 out the bag and his hands were 5 cm into it; at 0.3 (and his +x
- * hand's ONE_AT, 0.42, from bin to bin) the bag's swell was up to 15 cm into a bin's body as he stepped along to it, took it up and set it
- * down (tests/e2e/_sort1542.mjs, outside git, every vertex of the bag) */
+ * STAND_OFF before a bin (its front 0.4 of his measure off as he stood 0.33 off, 0.45 now): carried 0.45 out the bag and his hands were 5 cm
+ * into it; at 0.3 (and his +x hand's ONE_AT, 0.42, from bin to bin) the bag's swell was up to 15 cm into a bin's body as he stepped along
+ * to it, took it up and set it down (tests/e2e/_sort1542.mjs, outside git, every vertex of the bag) */
 const SIDE_CARRY = new THREE.Vector3(0.4, 0.42, 0.22)
 /** (item 1542) over how much of the last of his way to the first bin (along it, as STAND_OFF) the bag's drawn in from before him to his side
  * (SIDE_CARRY): it's there as he stops. Drawn in only once he'd stopped (sortBeats' 'step'), the frame he stopped it was still 0.45 out, the
@@ -1055,10 +1061,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             if (s.sortI + 1 < s.sort.length) { K.copy(SIDE_CARRY); R.copy(K) }
             else { show = false; L.lerpVectors(POCKET_AT, REST_L, e) }
         }
-        // (bent toward the bin no further than the room before it lets him: kept in on the earth before it (item 1585's keptOut), less; stood
-        // his whole STAND_OFF off, as it was. Kept in before the glass bin nearest the door and bent 0.3 to the bag at his side, his body
-        // went 6 cm into the bin's body's bounds (tests/e2e/_sort1542.mjs))
-        lean *= Math.max(0, Math.min(1, (w.recycle[ki]?.room ?? STAND_OFF) / STAND_OFF))
+        // (bent toward the bin no further than the room before it lets him (BEND_ROOM): stood his whole STAND_OFF off, as far as he bends
+        // (BEND_MOST); kept in on the earth before it (item 1585's keptOut), less, and none at all with BEND_ROOM)
+        const room = w.recycle[ki]?.room ?? STAND_OFF
+        lean = Math.min(lean, BEND_MOST * Math.max(0, Math.min(1, (room - BEND_ROOM) / (STAND_OFF - BEND_ROOM))))
         // (the thing in his hand, from its draw out of the bag till it's let go of: squashed as it's crushed and staying so; a PET bottle's
         // cap on it till it's twisted off, then in his hand to his pocket. At his hand as the figure has it this frame (handNow), not where
         // it's sent; a glass bottle set in, between his two)
