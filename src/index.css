@@ -12,7 +12,7 @@
 @import './styles/tasting.css';          /* tasting notes */
 @import './styles/back-office.css';      /* the back office: cash, stock, hiring */
 @import './styles/welcome.css';          /* the first visit: the owner's name, 創業 */
-@import './styles/start-over.css';       /* 另起爐灶: the button beside the sign, the card asked first (item 1588) */
+@import './styles/start-over.css';       /* 另起爐灶: the card asked first (item 1588; asked from the sign's drawer, item 1610) */
 @import './styles/opening.css';          /* the shop's controls put away until it opens */
 @import './styles/menu-board.css';       /* the menu as a board */
 @import './styles/office.css';           /* the office (經營) */

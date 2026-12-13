@@ -6,6 +6,7 @@ import { laterPending, laterSeen, sceneDrawn } from '@/scene/render/Later'
 import { veilLifting } from '@/scene/render/worldMerge'
 import { LOADING_LINES, lineStep } from '@/data/loadingLines'
 import { loadingPct, loadingStep } from '@/game/system/loadingCreep'
+import { Glyph } from '@/ui/art/GameIcons'
 
 /** how long the loading may sit without any file coming in before it's called stuck (ms) */
 const STALL_MS = 20000
@@ -131,7 +132,7 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
         {stuck && (
           <div className="loading-stuck">
             <p>{failed ? `有 ${errors.length} 個檔案沒有載入成功` : '載入好像卡住了'}（可能是模型正在更新，或開發伺服器在重啟）</p>
-            <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}>重新載入</button>
+            <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}><Glyph id="refresh" size={14} className="is-lead" />重新載入</button>
           </div>
         )}
       </div>

@@ -160,15 +160,20 @@
   color: #fff;
 }
 
-/* the shop switch is a single round sign again: 營 / 閉 */
+/* the shop switch is a single round sign again: 營 / 閉; item 1610 (the owner's 「Button 都要加入 icon」): the shop's lantern over the word,
+   lit while it's open */
 .ai-toggle {
   min-width: 0;
   width: 44px;
   padding: 0;
+  flex-direction: column;
   justify-content: center;
+  gap: 1px;
   border-radius: 50%;
-  font-size: 18px;
+  font-size: 13px;
 }
+.ai-toggle.is-on .game-icon { filter: drop-shadow(0 0 3px rgb(255 236 170 / 0.95)); }
+.ai-toggle .ai-long { font-size: 10px; line-height: 1.1; letter-spacing: 0.04em; white-space: nowrap; text-align: center; }
 
 .tools-toggle {
   display: none;
