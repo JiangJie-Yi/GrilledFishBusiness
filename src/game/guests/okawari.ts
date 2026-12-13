@@ -7,21 +7,25 @@
 
 /** a customer as the question's asked: their first bowl had (`hadRice`), how much of it's left (`riceLeft`, 0..1: the place's bowl as
  * SideBowls' leftOf has it), how much of their food's still to eat (`foodLeft`, 0..1: of what they ordered off the fire and the stove, not
- * the rice, the soup or a drink, what's not eaten yet, the piece in hand counted by what's left of it), whether they've had the question
- * put already this visit (`asked`), a takeout, last orders past */
-export type RiceAgain = { hadRice: boolean; riceLeft: number; foodLeft: number; asked: boolean; takeout: boolean; lastOrders: boolean }
+ * the rice, the soup or a drink, what's not eaten yet, the piece in hand counted by what's left of it), how much of it's before them now
+ * (`before`: on their plate, not eaten yet, in pieces: the rice is had with what's there, not with what's still on the fire), whether
+ * they've had the question put already this visit (`asked`), a takeout, last orders past */
+export type RiceAgain = { hadRice: boolean; riceLeft: number; foodLeft: number; before: number; asked: boolean; takeout: boolean; lastOrders: boolean }
 
 /** the bowl's down to its last grains: SideBowls' leftOf leaves 0.12 in it at the end */
 export const OKAWARI_LEFT = 0.15
 /** with less than this of their food left they'll finish without (a last bite or two) */
 export const OKAWARI_FOOD_MIN = 0.2
+/** and with less than this before them (half a piece) there's nothing to have the rice with now: the rice gone before the fish has come,
+ * they wait for it, and ask once it's before them */
+export const OKAWARI_BEFORE_MIN = 0.5
 /** the chance at the least food (OKAWARI_FOOD_MIN) and the most (all of it still to come) */
 export const OKAWARI_CHANCE_MIN = 0.12
 export const OKAWARI_CHANCE_MAX = 0.45
 
-/** whether it's the moment they'd think of another bowl: their rice just gone, food still before them or coming, not asked before */
+/** whether it's the moment they'd think of another bowl: their rice gone, food before them and more of it to eat, not asked before */
 export const thinksOfOkawari = (s: RiceAgain) =>
-  s.hadRice && !s.asked && !s.takeout && !s.lastOrders && s.riceLeft <= OKAWARI_LEFT && s.foodLeft >= OKAWARI_FOOD_MIN
+  s.hadRice && !s.asked && !s.takeout && !s.lastOrders && s.riceLeft <= OKAWARI_LEFT && s.foodLeft >= OKAWARI_FOOD_MIN && s.before >= OKAWARI_BEFORE_MIN
 
 /** how likely they are to ask (0..1), by how much of their food's still to eat */
 export function okawariChance(foodLeft: number) {

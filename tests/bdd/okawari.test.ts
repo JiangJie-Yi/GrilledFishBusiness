@@ -1,13 +1,13 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { OKAWARI_CHANCE_MAX, OKAWARI_CHANCE_MIN, OKAWARI_LEFT, asksOkawari, foodLeftOf, okawariChance, thinksOfOkawari, type RiceAgain } from '@/game/guests/okawari'
+import { OKAWARI_BEFORE_MIN, OKAWARI_CHANCE_MAX, OKAWARI_CHANCE_MIN, OKAWARI_LEFT, asksOkawari, foodLeftOf, okawariChance, thinksOfOkawari, type RiceAgain } from '@/game/guests/okawari'
 
 // (item 1604, Origin 接手's own, left by item 1595: rice is had with the food; with food left and the rice gone, another bowl's asked for)
-const eating = (o: Partial<RiceAgain> = {}): RiceAgain => ({ hadRice: true, riceLeft: 0.12, foodLeft: 0.6, asked: false, takeout: false, lastOrders: false, ...o })
+const eating = (o: Partial<RiceAgain> = {}): RiceAgain => ({ hadRice: true, riceLeft: 0.12, foodLeft: 0.6, before: 1, asked: false, takeout: false, lastOrders: false, ...o })
 
 feature('白飯先吃完、菜還多的客人會加點一碗（おかわり，第 1604 項）', () => {
-  scenario('飯吃完了、魚還在吃或還沒上，才會想再要一碗', ({ given, then, but }) => {
-    given('一位點了白飯的客人，碗裡只剩最後幾粒，菜還有六成', () => {
+  scenario('飯吃完了、面前的魚還在吃，才會想再要一碗', ({ given, then, but }) => {
+    given('一位點了白飯的客人，碗裡只剩最後幾粒，面前還有一整條魚，菜還有六成', () => {
       expect(eating().riceLeft).toBeLessThanOrEqual(OKAWARI_LEFT)
     })
     then('會想再要一碗', () => {
@@ -17,6 +17,22 @@ feature('白飯先吃完、菜還多的客人會加點一碗（おかわり，�
       expect(thinksOfOkawari(eating({ riceLeft: 0.5 }))).toBe(false)
       expect(thinksOfOkawari(eating({ foodLeft: 0.1 }))).toBe(false)
       expect(thinksOfOkawari(eating({ hadRice: false }))).toBe(false)
+    })
+  })
+
+  scenario('飯先吃完、魚還沒上：先等魚上來，魚到了面前才要第二碗', ({ given, then, when }) => {
+    given('飯已經吃完，點的魚還在火上，面前什麼都沒有', () => {
+      expect(eating({ foodLeft: 1, before: 0 }).before).toBeLessThan(OKAWARI_BEFORE_MIN)
+    })
+    then('現在不會要（沒有菜可以配）', () => {
+      expect(thinksOfOkawari(eating({ foodLeft: 1, before: 0 }))).toBe(false)
+      expect(asksOkawari(eating({ foodLeft: 1, before: 0 }), 0)).toBe(false)
+    })
+    when('魚端到面前', () => {
+      expect(thinksOfOkawari(eating({ foodLeft: 1, before: 1 }))).toBe(true)
+    })
+    then('才可能要第二碗', () => {
+      expect(asksOkawari(eating({ foodLeft: 1, before: 1 }), 0)).toBe(true)
     })
   })
 

@@ -48,7 +48,9 @@ import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
 import { fairPrice } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewAnswer, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
-import { hasDish, sideChance } from '@/game/kitchen/sides'
+import { hasDish, isDish, sideChance } from '@/game/kitchen/sides'
+import { foodLeftOf, okawariChance, thinksOfOkawari } from '@/game/guests/okawari'
+import { leftOf as riceLeftOf } from './kitchen/SideBowls'
 import { ateAll, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
 import { CHOP_HOLDS, chopsMoving } from '@/game/guests/chopHold'
 import { RICE_SIDE, riceName } from '@/data/sides'
@@ -91,7 +93,7 @@ import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speech
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
-import { FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
+import { FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, STICK_AXIS, FIRE_SIDE, FIRE_INV, STICK_TURN, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -320,6 +322,8 @@ const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
 /** (item 1389) a stick of charcoal's own colour, under its ash (read from its '#6a6a6a' for every stick every frame before: the words taken
  * apart each time, some 125 KB a second thrown away in a rush, tests/e2e/_alloc1345.mjs) */
 const COAL_GREY = new THREE.Color('#6a6a6a')
+/** (item 1604, in development) customers to ask for another bowl of rice at once (window.__okawari.ask.add(id)), whatever's before them */
+const OKAWARI_DEV = { ask: new Set<number>() }
 function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false, fire, heat, onOffFire, onEat,
   onNotice, smoke, blackSmoke, ai = false, research = false, onOrder, onAddCharcoal, onSay, chef = CHEFS[1], onGuests, space = 'closed', crewIn = false,
   locked = false, notes = {}, crowd = 1, blessed = false, onDrink, onWalkOut, onVisit, lang = 'zh', names = {}, crew = [], bar = true,
@@ -1845,7 +1849,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const guests = useRef<Guest[]>([])
   /** the shop's seconds since the last takeaway order (game/takeout) */
   const takeoutClock = useRef(0)
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __roastGuests: guests })
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __roastGuests: guests, __okawari: OKAWARI_DEV })
   SAY_SEATED.say = (id, text) => {
     onSay?.('guest', text, id)
     // (item 1526: their order said back once they've said it all, a beat after (game/world/speechPace's echoAfter); their verdict, answered)
@@ -2929,6 +2933,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       BOWLS.setAt.delete(`soup:${g.seat}`)
       BOWLS.want = BOWLS.want.filter((x) => x.guest !== g.id)
       BOWLS.asked.delete(g.id)
+      RICE_AGAIN.delete(g.id)
       BOWLS.got.delete(`rice:${g.id}`)
       BOWLS.got.delete(`soup:${g.id}`)
       if (SAKE_SEATS.delete(g.seat)) SAKE.served++
@@ -3061,6 +3066,40 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           g.state = g.eaten.length >= g.orders.length ? 'done' : 'eating'
           report()
           return
+        }
+      }
+      // (item 1604: おかわり (game/guests/okawari): their rice gone with their fish before them and more of their food to eat, at the bar, sat at
+      // their place: the question put once a visit, asked by a few, the more of their food left the likelier; another bowl charged as one
+      // (data/sides' RICE_SIDE), said with a hand up, their own bowl taken up off their place by a server, filled again at the cooker and
+      // brought back (BOWLS.want's `again`: GuestBar3D))
+      if (space === 'open' && bar && !g.takeout && g.seat >= 0 && !RICE_AGAIN.has(g.id) && !SAY_SEATED.away(g.id) && !SAY_SEATED.lines.has(g.id)
+        && RICE_SEATS.has(g.seat) && BOWLS.setAt.has(`rice:${g.seat}`) && !owed.includes(RICE_SIDE.id)) {
+        // (what's before them, on their plate and not eaten yet, in pieces; what of all they ordered's still to eat: not begun, and the rest of
+        // what they're at)
+        let before = 0, at = 0
+        for (const p of pieces.current) {
+          if (p.guest !== g.id || p.container !== 'bar' || p.via === 'plated' || p.flight < 1 || p.eaten || p.stickOnly || p.trash >= 0) continue
+          before += 1 - Math.min(1, p.eat)
+          if (p.eat > 0) at += 1 - Math.min(1, p.eat)
+        }
+        let dishes = 0, had = 0
+        for (const id of g.orders) if (isDish(id)) dishes++
+        for (const id of g.ate) if (isDish(id)) had++
+        const s = { hadRice: true, riceLeft: riceLeftOf(`rice:${g.seat}`), foodLeft: foodLeftOf(dishes, had - at), before, asked: false, takeout: false,
+          lastOrders: SHOP.closing || SHOP.leaving || SHOP.hurry }
+        // (in development, one asked to at once (window.__okawari.ask), whatever's before them)
+        const forced = !!import.meta.env?.DEV && OKAWARI_DEV.ask.delete(g.id)
+        if (forced || thinksOfOkawari(s)) {
+          RICE_AGAIN.add(g.id)
+          if ((forced || Math.random() < okawariChance(s.foodLeft)) && SIDE_SALE.sell(RICE_SIDE.id, g.id)) {
+            g.orders.push(RICE_SIDE.id)
+            g.state = 'eating'
+            BOWLS.want.push({ guest: g.id, rice: true, soup: false, at: performance.now(), min: minutesNow(), again: true })
+            SAY_SEATED.lines.set(g.id, L().okawari(g.id))
+            if (doesCue(g.id, 'raise', kindOf(g.id).kind === 'kid')) askMotion(g.id, 'raise', performance.now(), 500)
+            report()
+            return
+          }
         }
       }
       // (their rice and soup, sat at the bar with the room drawn (items 205, 206): asked for once, scooped and ladled at the counter and carried
