@@ -19,6 +19,7 @@ import { KASA_AT, KasaStand, RainGearWarm } from './seats'
 import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { DoorRain } from './doorRain'
+import { FishRoofRain, RoofRain } from './roofRain'
 import { GRAVEL_Y } from './fixedSizes'
 import { MenuBoard } from './menuBoard'
 import { StoneLantern, StoneLanternLight } from './stoneLantern'
@@ -218,6 +219,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
       {/* (what hangs from it with it (item 441, the owner's 「上面燈籠跟燈座要連動」), each still its own piece: moved, the front takes them along,
           as they hang from it) */}
       <Movable id="facade" label="門面"><ShopFront />
+        {/* (item 1611, the owner's 「雨水落下時，屋頂也會有滑落感，它包含的是整個前段區」: the rain running down its roof, and its tiles wet) */}
+        <RoofRain />
         {/* (item 1368, the owner's 「紅色圈裝一台監視器，黃色裝一盞照明燈，照往垃圾桶的區域」: on the shop front, each its own piece, going with it as
             its lanterns do: the security camera under the eave's right end (his red circle), the floodlight on its top at its left end, the
             nearest of it to the bins, throwing the light on them (frontWatch.tsx)) */}
@@ -229,8 +232,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
             under a little roof of its own, as in his picture of a shrine's lanterns (lanterns.tsx: FISH_MID, FishLanternSide). Each its own
             piece, hanging from the front: moved, the front takes them along) */}
         <Movable id="fishlantern" label="魚燈（中）"><group position={FISH_MID} rotation-y={-Math.PI / 2} scale={FISH_K} {...FISH_LANTERN_SAYS}><FishLantern /></group></Movable>
-        <Movable id="fishlantern-l" label="魚燈（左）"><FishLanternSide side={-1} says={FISH_LANTERN_SAYS} /></Movable>
-        <Movable id="fishlantern-r" label="魚燈（右）"><FishLanternSide side={1} says={FISH_LANTERN_SAYS} /></Movable>
+        <Movable id="fishlantern-l" label="魚燈（左）"><FishLanternSide side={-1} says={FISH_LANTERN_SAYS}><FishRoofRain /></FishLanternSide></Movable>
+        <Movable id="fishlantern-r" label="魚燈（右）"><FishLanternSide side={1} says={FISH_LANTERN_SAYS}><FishRoofRain /></FishLanternSide></Movable>
       </Movable>
       {/* the sliding door in the doorway (item 410) */}
       <Movable id="genkandoor" label="玄關拉門"><GenkanDoor /></Movable>

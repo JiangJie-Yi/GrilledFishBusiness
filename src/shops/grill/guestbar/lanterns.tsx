@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -10,6 +10,7 @@ import type { nameOver } from '@/shops/grill/bar'
 import { getLights } from '@/scene/render/lightsStore'
 import { tick } from '@/scene/kit/speed'
 import { panelTex } from './decorTex'
+import { wetTile } from './wetTiles'
 
 /** the noren (blender/genkan.py): its lacquered rod with brass caps, and three cloth panels in soft folds with their tabs over the rod, each painted
  * with its third of the shop's cloth and swung from its top edge */
@@ -182,13 +183,13 @@ useGLTF.preload(NOREN_URL)
  * north one's turn), the middle one as the north one was, the two either side mirrored: the tops of their heads, their eyes, to the doorway.
  */
 export const FISH_MID: [number, number, number] = [-0.12, 1.861, 0.64]
-const FISH_SIDE = { out: 1.016, z: 0.55 }
+export const FISH_SIDE = { out: 1.016, z: 0.55 }
 export const FISH_K = 0.85 * 0.75 * 1.15
 /** the side ones' arms (as the north one's was, item 1311): level, their tops 1.762 (their feet just over the north wall's top, 1.725, as
  * it was), out of the head beam's end (blender/facade.py's beam: x -0.964 to 0.73, z 0.2 to 0.34, 1.704 to 1.819 up; item 1592: out to the
  * front's two ends, flush with its end boards' faces, where its south end had stopped 5 cm past the post, -0.87) at the middle of its
  * depth, slantwise to over the ring, 2.2 cm on past it and 4.8 cm on into the beam; 3.3 high, 3.7 wide */
-const ARM = { top: 1.762, h: 0.033, w: 0.0367, tip: 0.022, into: 0.048, beamZ: 0.27, beamEnd: { [-1]: -0.964, 1: 0.73 } as Record<number, number> }
+export const ARM = { top: 1.762, h: 0.033, w: 0.0367, tip: 0.022, into: 0.048, beamZ: 0.27, beamEnd: { [-1]: -0.964, 1: 0.73 } as Record<number, number> }
 const FISH_LANTERN_URL = import.meta.env.BASE_URL + 'models/fishLantern.glb'
 useGLTF.preload(FISH_LANTERN_URL)
 
@@ -418,7 +419,8 @@ export function FishLantern({ phase = 0 }: { phase?: number }) {
 const FISH_ROOF_URL = import.meta.env.BASE_URL + 'models/fishRoof.glb'
 useGLTF.preload(FISH_ROOF_URL)
 /** the little roofs' looks as the front's are (shopFront's FacadeModel: toon, their pictures and the tiles' normal map), one each for both
- * roofs, by the model's material: the tiles' and the timber's (the arms the timber's too) */
+ * roofs, by the model's material: the tiles' and the timber's (the arms the timber's too); the tiles darker wet with the front's (item 1611:
+ * wetTiles) */
 const FISH_ROOF_MATS = new Map<string, THREE.MeshToonMaterial>()
 const fishRoofMat = (src: THREE.MeshStandardMaterial) => {
   let m = FISH_ROOF_MATS.get(src.name)
@@ -427,6 +429,7 @@ const fishRoofMat = (src: THREE.MeshStandardMaterial) => {
     if (src.normalMap) m.normalScale.copy(src.normalScale)
     m.name = src.name
     FISH_ROOF_MATS.set(src.name, m)
+    if (/Tiles/.test(src.name)) wetTile(m)
   }
   return m
 }
@@ -464,12 +467,14 @@ function FishRoofAndArm({ side }: { side: -1 | 1 }) {
 /**
  * (item 1590) a fish lantern either side of the doorway (`side` -1 the till's side, 1 the north wall's): out past the eave's end, on an arm
  * out of the head beam's end, a little gabled roof standing on the arm over it (blender/fishroof.py), the fish hung from an eye screwed up
- * into the arm's underside. In the way in's frame; `says`, what it says when pointed at
+ * into the arm's underside. In the way in's frame; `says`, what it says when pointed at; `children` in the little roof's own frame (item
+ * 1611: the rain running down it, roofRain's FishRoofRain)
  */
-export function FishLanternSide({ side, says }: { side: -1 | 1; says: ReturnType<typeof nameOver> }) {
+export function FishLanternSide({ side, says, children }: { side: -1 | 1; says: ReturnType<typeof nameOver>; children?: ReactNode }) {
   return (
     <group position={[-0.12 + side * FISH_SIDE.out, ARM.top, FISH_SIDE.z]}>
       <FishRoofAndArm side={side} />
+      {children}
       <group position-y={-ARM.h} rotation-y={-side * Math.PI / 2} scale={FISH_K} {...says}><FishLantern phase={side} /></group>
     </group>
   )
