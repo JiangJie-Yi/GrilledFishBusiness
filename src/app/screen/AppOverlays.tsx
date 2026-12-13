@@ -77,7 +77,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
   return (
     <>
 <Bgm />
-      {bust && <ClosedDown lang={lang} day={bust.day} savings={bust.savings} takings={ledger.revenue} spent={CAPITAL + ledger.revenue - bust.savings} onRestart={startOver} />}
+      {bust && <ClosedDown lang={lang} day={bust.day} savings={bust.savings} why={bust.why} takings={ledger.revenue} spent={CAPITAL + ledger.revenue - bust.savings} onRestart={startOver} />}
       {daySum && <Suspense fallback={null}><DaySummary s={daySum.s} day={daySum.day} hours={[daySum.from, daySum.to]} goal={daySum.goal} goalMade={daySum.made} streak={daySum.streak} broke={daySum.broke} lang={lang} onClose={dayDone}
         nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : key }} /></Suspense>}
       <HoverTip hidden={editOn} />

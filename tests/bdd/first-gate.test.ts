@@ -2,6 +2,8 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, alongWay, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, openFor, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_TURN, gateGo, gateTurn } from '@/game/staff/gateTurn'
+import { GATE_LEAF, leafAxis, leafPoint } from '@/game/staff/gateSwing'
+import { BAR_GATES, GRILL_SCALE } from '@/shops/grill/bar'
 
 // (item 1493) The owner through the bar's first gate (the till counter's end) and on along the till counter: the owner's 「如果過窄人物就會縮腹彼此讓道」.
 // The world's metres from the doorway's middle (`out` toward the floor's side, `off` along the bar toward the till counter), as tests/e2e/_door1493.mjs
@@ -18,8 +20,21 @@ const HINGE = -0.479, LEAF_HALF = 0.075, LEAF = 0.88
 /** how far in from the middle line its hinge is (on the kitchen's side); his legs' front before his feet (12-13: the leaf a person pushed open
  * from the floor's side met them 0.42 before his feet) */
 const HINGE_IN = 0.199, LEGS_AHEAD = 0.45
-/** the leaf's face toward the middle line at its tip, swung open `a` (rad) along the bar's end (measured: 1.4 → -0.255, 1.5 → -0.342) */
-const leafFace = (a: number) => HINGE + LEAF * Math.cos(a) + LEAF_HALF * Math.sin(a)
+/** the leaf's face toward the middle line at its tip, swung open `a` (rad) along the bar's end, as it hung till item 1609 (0.15 thick, turned
+ * about the middle of its edge; measured: 1.4 → -0.255, 1.5 → -0.342) */
+const oldLeafFace = (a: number) => HINGE + LEAF * Math.cos(a) + LEAF_HALF * Math.sin(a)
+/** (item 1609) the leaf as it hangs now (game/staff/gateSwing's GATE_LEAF: thinner, turned about the barrel on the face it swings toward, its
+ * edge GATE_LEAF.edge off the hinge's line, its tip 0.015 short of its length), the bar's units: its edge and tip, and how far it's turned
+ * about (that barrel's line and how far the leaf's furthest corner is from it) */
+const LEAF_EDGE = GATE_LEAF.edge, LEAF_TIP = BAR_GATES[0].leaf - 0.015
+/** the nearest it comes to the middle line, swung open `a` (rad), its hinges' leaves and their screws' heads by its edge too */
+function leafFace(a: number) {
+  const { thick, plate } = GATE_LEAF
+  let most = -Infinity
+  for (let u = LEAF_EDGE; u < LEAF_TIP + 0.005; u += 0.005) for (const v of [-thick / 2, thick / 2]) most = Math.max(most, leafPoint(Math.min(u, LEAF_TIP), v, a, 1)[0])
+  for (let u = 0.008; u < 0.0405; u += 0.004) for (const v of [-thick / 2 - plate, thick / 2 + plate]) most = Math.max(most, leafPoint(u, v, a, 1)[0])
+  return HINGE + most * GRILL_SCALE
+}
 /** room to spare not to touch (m) */
 const SPARE = 0.015
 /** his round head (12-13's _trips1476, walked in from the floor): its middle 0.08 before his feet, 1.15 front to back, swaying as much as
@@ -101,13 +116,16 @@ feature('老闆縮著身子過櫃檯尾的閘門', () => {
 
   scenario('門板開大一點，縮著的肚子不碰門板', ({ given, then, and }) => {
     given('門板往外場或往廚房開，貼著吧台末端', () => {})
-    then('平常開到 1.4 弧度時，門板的尾端會碰到縮著的肚子', () => {
-      expect(leafFace(1.4)).toBeGreaterThan(FIRST_GATE.aim - BELLY * drawnIn(1)[0])
+    then('平常開到 1.4 弧度時（第 1609 項以前的門板），門板的尾端會碰到縮著的肚子', () => {
+      expect(oldLeafFace(1.4)).toBeGreaterThan(FIRST_GATE.aim - BELLY * drawnIn(1)[0])
     })
-    and('櫃檯尾這個門開到 1.5 弧度，就留得出空', () => {
+    and('櫃檯尾這個門開到 90 度（第 1609 項以前開到 1.5 弧度），門板連鉸鏈片都留得出空', () => {
       const a = openFor(1.4, true)
       expect(a).toBe(FIRST_GATE.open)
       expect(FIRST_GATE.aim - BELLY * drawnIn(1)[0] - leafFace(a)).toBeGreaterThan(SPARE)
+    })
+    and('留得比以前開到 1.5 弧度時多（第 1609 項：門板變薄、繞開門那一面的邊轉）', () => {
+      expect(leafFace(FIRST_GATE.open)).toBeLessThan(oldLeafFace(1.5))
     })
     and('其他的門照舊開 1.4 弧度', () => { expect(openFor(1.4, false)).toBe(1.4) })
   })
@@ -158,8 +176,10 @@ feature('老闆縮著身子過櫃檯尾的閘門', () => {
 
   scenario('別人正在過這道門時，老闆在門板掃不到的地方等；他先到，員工等他', ({ given, when, then, and }) => {
     given('門板被別人往他這邊推開時掃得到的地方：他的肚子靠鉸鏈那一側，往廚房裡最遠', (w) => {
-      const across = FIRST_GATE.aim - BELLY - HINGE
-      w.reach = HINGE_IN + Math.sqrt((LEAF + LEAF_HALF) ** 2 - across * across)
+      // (item 1609: turned toward him about the barrel on its kitchen's face, its furthest corner `r` from that barrel's line)
+      const [ax, az] = leafAxis(-1, 1), r = Math.hypot(LEAF_TIP - ax, GATE_LEAF.thick + GATE_LEAF.plate)
+      const across = (FIRST_GATE.aim - BELLY - HINGE) / GRILL_SCALE - ax
+      w.reach = HINGE_IN + (az + Math.sqrt(r * r - across * across)) * GRILL_SCALE
     })
     then('他等的地方（離門口中線）扣掉腳前的腿，比門板掃到的還遠', (w) => {
       expect(FIRST_GATE.hold - LEGS_AHEAD - w.reach).toBeGreaterThan(SPARE)
