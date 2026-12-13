@@ -11,7 +11,7 @@ import { DORM_LAYER, FLOOR, lightsBoth } from '@/scene/props/floors'
 import { VIEW_SPOTS, viewKey, viewName, type ViewId } from '@/data/views'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { OVERVIEW_TARGET } from '@/app/camera'
-import { CASTER_R, SUN_MAP, setIndoorBox, setIndoorOccluder, setIndoorWindow, setIndoorWindowOpen, sunLeavesOut } from '@/scene/render/indoorSun'
+import { CASTER_R, SUN_MAP, setIndoorBox, setIndoorOccluder, setIndoorWindow, setIndoorWindowOpen, sunLeavesOutMesh } from '@/scene/render/indoorSun'
 import { BLIND, ROUND_AIR } from '@/shops/grill/dining/roundWindow'
 import { DOOR_OPEN } from '@/shops/grill/guestbar/shopFront'
 import { asDrawn } from '@/scene/render/worldMerge'
@@ -287,8 +287,9 @@ export const ShadowPacer = memo(function ShadowPacer() {
       if (!s) return
       s.shadow.needsUpdate = true
       // (what's in an indoor box, its sphere clear of the box's sides by SUN_IN_MARGIN, or a piece (under SUN_PIECE_R) whose middle's in one,
-      // left out of this draw of the sun's map; and what casts for a lamp's sake only (`userData.sunless`: the stock room's unseen slabs that
-      // keep its bulb's light in it, item 754))
+      // or (item 1581) a bigger one every point of which is in one (indoorSun's sunLeavesOutMesh: the bar's batches), left out of this draw
+      // of the sun's map; and what casts for a lamp's sake only (`userData.sunless`: the stock room's unseen slabs that keep its bulb's light
+      // in it, item 754))
       const list = casters.current, o = off.current
       for (let i = 0; i < list.length; i++) {
         const m = list[i]
@@ -297,7 +298,7 @@ export const ShadowPacer = memo(function ShadowPacer() {
         if (!b) continue
         SUN_AT.copy(b.center).applyMatrix4(m.matrixWorld)
         const r = b.radius * m.matrixWorld.getMaxScaleOnAxis()
-        if (!m.userData.sunless && !sunLeavesOut(SUN_AT.x, SUN_AT.y, SUN_AT.z, r)) continue
+        if (!m.userData.sunless && !sunLeavesOutMesh(m, SUN_AT.x, SUN_AT.y, SUN_AT.z, r)) continue
         m.castShadow = false
         o.push(m)
       }
