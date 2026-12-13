@@ -248,6 +248,16 @@ export function nextToTake<T extends { key: number; phase: string }>(carry: read
   }
   return undefined
 }
+/**
+ * (item 1608) How many of the things customers left at place `seat` are still on it, but for the one keyed `but` (being taken up): their plates,
+ * set before them or left dirty (or a moment before going to the sink by themselves, nobody on the floor: 'clear' not begun), and the bowls and
+ * the pair left as a thing of their own. Its paper's taken up only once there are none (barWipe's clearWay, closeUp's placeClear)
+ */
+export function leftOnPlace<T extends { key: number; seat: number; phase: string; t: number }>(seat: number, runs: readonly T[], but = -1): number {
+  let n = 0
+  for (const r of runs) if (r.seat === seat && r.key !== but && (r.phase === 'set' || r.phase === 'dirty' || (r.phase === 'clear' && r.t < 0))) n++
+  return n
+}
 /** each server's duty: two or more, the first on the floor and the second at the dishes (any more on the floor); one alone does both */
 export const dutyOf = (k: number, servers: number): Duty => (servers < 2 ? 'all' : k === 1 ? 'dish' : 'floor')
 

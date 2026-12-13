@@ -23,6 +23,7 @@ import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
 import { EMOTE_VIEW, makeEmote, type Emote } from './crewEmote'
 import { OVERHEAD_MARKS } from './overheadMarks'
 import { SHOWN_WALKERS } from './staffWalkers'
+import { applyPassPose, passPoseOf } from './passPose'
 import { activityOf } from '@/data/staff'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
@@ -460,6 +461,9 @@ const HUG_C = new THREE.Vector3(), HUG_P = new THREE.Vector3(), HUG_HAND = new T
 const STEADY_M = new THREE.Matrix4(), STEADY_L = new THREE.Matrix4(), STEADY_P = new THREE.Vector3(), STEADY_S = new THREE.Vector3(), TURN_M = new THREE.Matrix4()
 const HUG_ONE = new THREE.Vector3(1, 1, 1)
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
+/** (item 1546) where their hands are as they get up onto a seat at the till and down off it (their frame, the +x hand's; the other's mirrored): low before
+ * them, as a cashier carries them walking (HAND_OUT's), not out at their sides */
+const CLIMB_HAND = [0.12, 0.22, 0.26] as const, CLIMB_AT = new THREE.Vector3()
 /** (item 1304) the owner's hands for his broom and pan (SweepBroom), in its frame */
 const OWNER_HAND_L = new THREE.Vector3(), OWNER_HAND_R = new THREE.Vector3()
 /** (item 676) a hand drawn in to their side as they squeeze past something: across from their middle, and before them (their own frame);
@@ -578,7 +582,9 @@ const HANDHELD_MAT = new THREE.MeshToonMaterial({ vertexColors: true })
 
 type Built = { root: THREE.Group }
 /** the parts that move (the figure's bones), in the order the mesh's vertices name them */
-const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist'] as const
+// (item 1602: the stock keeper's new toilet roll and box of tissues last, carried to the washroom and the bar: parts of his one mesh as his
+// clipboard is; they were meshes of their own beside him in guestbar/stocker, a draw and a material each)
+const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue'] as const
 /** (item 1129, the owner's 「再打掃的時候應該要彎喲?」, a shot of one of the staff sweeping, the whole of them tipped forward about their
  * feet like a tumbler going over) where they bend to stoop: STOOP_AT of their body's height up from its foot, its upper part on the waist's
  * bone, blended into the lower over STOOP_BAND of their height either side; how far they bend over a hand broom or a cloth on the floor (no
@@ -614,6 +620,37 @@ function partOf(o: THREE.Object3D): Part | 'drop' {
   return 'body'
 }
 
+/** (item 1602) the stock keeper's toilet roll, as guestbar/stocker made it (5 cm round, 10 long, 14 round, upright: it's laid across where
+ * it's held): its round side smooth, its two ends flat, each closed with a ladder of rungs straight across (they were fans of triangles
+ * into their middles: the low-poly rule); 52 triangles */
+function heldRoll() {
+  const n = 14, r = 0.05, h = 0.1, m = n / 2
+  const side = new THREE.CylinderGeometry(r, r, h, n, 1, true)
+  const ends: number[] = [], up: number[] = []
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  for (const y of [h / 2, -h / 2]) {
+    // (its points round as the side's are: x by the sine, z by the cosine)
+    const at = (i: number, v: THREE.Vector3) => v.set(Math.sin((i / n) * Math.PI * 2) * r, y, Math.cos((i / n) * Math.PI * 2) * r)
+    const tri = (i: number, j: number, k: number) => {
+      at(i, a); at(j, b); at(k, c)
+      const flip = e1.subVectors(b, a).cross(e2.subVectors(c, a)).y * y < 0
+      for (const q of flip ? [a, c, b] : [a, b, c]) { ends.push(q.x, q.y, q.z); up.push(0, Math.sign(y), 0) }
+    }
+    tri(0, 1, n - 1)
+    tri(m - 1, m, m + 1)
+    for (let i = 1; i < m - 1; i++) { tri(i, i + 1, n - i - 1); tri(i, n - i - 1, n - i) }
+  }
+  const cap = new THREE.BufferGeometry()
+  cap.setAttribute('position', new THREE.Float32BufferAttribute(ends, 3))
+  cap.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3))
+  cap.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((ends.length / 3) * 2), 2))
+  const round = side.toNonIndexed()
+  side.dispose()
+  const g = mergeGeometries([round, cap])!
+  round.dispose()
+  cap.dispose()
+  return g
+}
 /** a server's round lacquered tray, and the stock keeper's clipboard with its list, in the figure's frame at rest where they're held (they
  * were meshes of their own, two draws each), their colours in their vertices. (item 1211: the tray held empty, no cup of tea on it: it
  * went everywhere with them and never anywhere, the owner's 「三不五時拿個盤子+杯子也很怪」) */
@@ -637,6 +674,10 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part }[] {
     { part: 'clip', geo: piece(new THREE.BoxGeometry(0.056, 0.01, 0.022), '#5b6168', clip.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.0105, 0.066))) },
     ...[[0.035, 0.07], [0.017, 0.058], [-0.001, 0.07], [-0.019, 0.05], [-0.037, 0.064]].map(([z, len]) => ({ part: 'clip' as Part,
       geo: piece(new THREE.PlaneGeometry(len, 0.0035), '#8a96a3', clip.clone().multiply(new THREE.Matrix4().makeTranslation(0.006 - (0.07 - len) / 2, 0.0058, z)).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))) })),
+    // (item 1602: the stock keeper's toilet roll, laid across, and his box of tissues, where guestbar/stocker had them in his arms (his group's
+    // frame is the figure's), their colours as they were)
+    { part: 'roll', geo: piece(heldRoll(), '#f4f2ec', new THREE.Matrix4().makeTranslation(0, TRAY_AT[1] + 0.05, TRAY_AT[2]).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))) },
+    { part: 'tissue', geo: piece(new THREE.BoxGeometry(0.2, 0.06, 0.11), '#e9e3d4', new THREE.Matrix4().makeTranslation(0, TRAY_AT[1] + 0.04, TRAY_AT[2])) },
   ]
 }
 
@@ -644,7 +685,7 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part }[] {
  * the variant ever holds in it (a cook's fan, a server's tray, the stock keeper's clipboard: hidden, they'd still be drawn, as nothing) */
 // (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
 function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
-  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan'] : v === 'stock' ? ['clip'] : ['tray']
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan'] : v === 'stock' ? ['clip', 'roll', 'tissue'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -872,7 +913,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     get('glasses')?.scale.setScalar(glasses ? 1 : 0)
     get('tray')?.scale.setScalar(trays ? 1 : 0)
     get('clip')?.scale.setScalar(0)
-    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist') }
+    get('roll')?.scale.setScalar(0)
+    get('tissue')?.scale.setScalar(0)
+    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist'),
+      roll: get('roll'), tissue: get('tissue') }
   }, [gltf, fan, v, builtAs, work, own.glasses, trays])
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
@@ -934,12 +978,14 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     return l.startsWith('ja') ? 'クリック：褒める・急かす' : l.startsWith('en') ? 'Click: praise or hurry them' : '點一下：稱讚或催促'
   }, [id, offDuty, asleep, upstairs])
   // (their face (setExpression): what they're doing says it; a squash and stretch as it changes, or as they start to say something)
-  const faceWas = useRef<{ face: CrewFace; at: number; said: number; saidAt: number; carry: boolean; wipe: boolean }>({ face: 'idle', at: -1e9, said: 0, saidAt: -1e9, carry: false, wipe: false })
+  const faceWas = useRef<{ face: CrewFace; at: number; said: number; saidAt: number; carry: boolean; wipe: boolean; hop?: number }>({ face: 'idle', at: -1e9, said: 0, saidAt: -1e9, carry: false, wipe: false })
   // (a cook fans the fire only now and then: a spell of it, the fan in hand, then put down; each to their own times. Kept by the frame,
   // not in their state (item 374: the figure was drawn again each time a cook took the fan up or put it down))
   const fanning = useRef(false)
   const clock = useRef(0)
   const outer = useRef<THREE.Group>(null)
+  /** (item 1555) how much of squeezing past they can take now, eased: turned and the hands in, leant, drawn in */
+  const passGate = useRef(new Float32Array(3))
   const last = useRef<THREE.Vector3 | null>(null)
   const pace = useRef(0)
   /** (item 1133) how far they're turned round to what they look at (STAFF_GAZE), eased */
@@ -1225,6 +1271,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1407) the cloths they have: the bar's, tucked in at their waist or in their right hand; the floor's, over the back of their dustpan or in it; how
        * far what they wash is being wrung out between their hands (0 .. 1) */
       cloth?: HeldCloth; floorCloth?: HeldCloth; wring?: number
+      /** (item 1602) the stock keeper's toilet roll or box of tissues in his arms (guestbar/stocker): drawn as part of his figure */
+      holds?: 'roll' | 'tissue' | null
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
       handsAt?: { left: THREE.Vector3; right: THREE.Vector3 }
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
@@ -1234,6 +1282,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       tight?: boolean
       /** (item 1409) how far up on their seat they are, 0 stood by it or walking .. 1 sat, said by whoever gets them onto it and off it; `seated` alone, sat */
       sat?: number
+      /** (item 1546) when they last sprang up onto a seat or came down onto it, pushed off it or landed on their feet (performance.now(), roasting/crewWalk):
+       * a squash and stretch set off then, as a new face sets one off */
+      hopAt?: number
       /** (item 1133) the right hand alone out to this (the world), the tray held on the left under its middle: a plate taken up off the
        * plating place onto it */
       reachR?: THREE.Vector3
@@ -1372,7 +1423,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (not as they set to wiping the bar down or leave off it: the squash took their head a fifth of a metre down, and the bar's top is
     // at their shoulders, their face went under it (the owner saw a server's face in the bar))
     const wiping = job?.wipe !== undefined
-    if ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry)) fw.at = t
+    if ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250)) fw.at = t
+    fw.hop = job?.hopAt
     if (word && word.key !== fw.said) fw.saidAt = t
     if (wiping) fw.at = Math.min(fw.at, t - 1)
     fw.wipe = wiping
@@ -1472,6 +1524,23 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 675: the tray lifted over the sink's top as they come up to it and go from it (GuestBar3D's trayLift, their own frame), the
     // hands under it with it)
     const lift = trays ? job?.trayLift ?? 0 : 0
+    // (item 1555: squeezing past someone where it's tight (scene/people/passPose): side on, leant off them, drawn in, the hands in before them. Sat,
+    // none of it; at a job with their hands (the board, the fan, a cloth, the broom, a reach, their game, asleep on their feet), drawn in only; with
+    // something held before them (a tray, what they carry), none of it on the figure: what's laid on a tray is the shop's to place, off it as the
+    // figure turned or shrank under it; a server's turned by the shop, the tray and all, the tray lifted (pp.held))
+    let passTuck = 0
+    {
+      const pp = passPoseOf(o), satNow = sat || satK > 0
+      const busy = viewer || !!job?.prep || !!job?.fanNow || job?.wipe !== undefined || job?.sweep !== undefined || job?.floorWipe !== undefined || !!job?.broom
+        || !!job?.handsAt || !!job?.reachR || !!job?.stoop || !!job?.stretch || slack || nap === 'doze' || !!job0?.onStair
+      const held = !!holder && hold > 0.02, g = passGate.current, e = 1 - Math.exp(-8 * dt)
+      if (pp) { pp.sat = satNow; pp.held = held && !satNow }
+      g[0] += ((satNow || busy || held ? 0 : 1) - g[0]) * e
+      g[1] += ((satNow || busy || held ? 0 : 1) - g[1]) * e
+      g[2] += ((satNow || held ? 0 : 1) - g[2]) * e
+      applyPassPose(o, pp, g[0], g[1], g[2])
+      passTuck = pp ? pp.tuck * g[0] : 0
+    }
     // (item 1406: and put down on the bar beside a place they clear: where it is from them)
     const offX = trays ? job?.trayOff?.[0] ?? 0 : 0, offZ = trays ? job?.trayOff?.[1] ?? 0 : 0, trayTurn = trays ? job?.trayTurn ?? 0 : 0
     // (both hands where a job wants them in the world (item 177: the open sake bottle held at its foot and its neck as it's poured, a tokkuri
@@ -1563,7 +1632,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         // (item 693: walking as they're seen to (`walk`, from how far they've gone), not only as whoever moves them says: the servers are moved by
         // GuestBar3D, which says neither, and their hands were never drawn in, told to or not; a server going to the sink with their tray put by
         // went along its cabinet with a hand into the washer's front)
-        const ti = sd > 0 ? 1 : 0, want = going || walk > 0.3 ? ((sd > 0 ? job?.tuckR : job?.tuckL) ?? 0) : 0
+        // (item 1555: and both squeezing past someone, stood or walking)
+        const ti = sd > 0 ? 1 : 0, want = going || walk > 0.3 || passTuck > 0.5 ? Math.max((sd > 0 ? job?.tuckR : job?.tuckL) ?? 0, passTuck) : 0
         // (in and out over TUCK_EASE_S, eased at both ends (item 693: a twelfth of what was left a frame, a slow frame at double speed took it in
         // at once, 0.2 to 0.33 of their frame, 30 to 55 cm, the Tester window's))
         tuckLin.current[ti] = Math.min(1, Math.max(0, tuckLin.current[ti] + (want > 0.5 ? 1 : -1) * dt / TUCK_EASE_S))
@@ -1573,10 +1643,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         if (tkh > 0.002) { hand.position.x += (sd * TUCK_X - hand.position.x) * tkh; hand.position.z += (TUCK_Z - hand.position.z) * tkh }
       }
       // (item 1409: getting up onto their seat: their hands at their sides, then up, then out over the counter, and back the other way round as they get
-      // down. Out before them all the way, and as they walked in and home, a cashier's went down through the counter's top and its end)
+      // down. Out before them all the way, and as they walked in and home, a cashier's went down through the counter's top and its end. Item 1546: low and
+      // close before them as they go up (CLIMB_HAND), not out at their sides: got up onto the till's chair from beside it, as they turned to the counter
+      // one hand went into the low stool's legs and the other the takeaways' bags on the barrel)
       if (satK > 0) {
         const up = THREE.MathUtils.smoothstep(satK, 0.5, 0.84), out = THREE.MathUtils.smoothstep(satK, 0.7, 1)
-        hand.position.lerp(rest, THREE.MathUtils.smoothstep(satK, 0, 0.3))
+        hand.position.lerp(CLIMB_AT.set(sd * CLIMB_HAND[0], CLIMB_HAND[1], CLIMB_HAND[2]), THREE.MathUtils.smoothstep(satK, 0, 0.3))
         hand.position.x += (sd * 0.15 - hand.position.x) * out
         hand.position.y += (0.45 + HAND_LIFT - hand.position.y) * up
         hand.position.z += (0.34 - hand.position.z) * out
@@ -1683,6 +1755,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (the stock keeper's clipboard, held up while they stand)
     fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack ? 1 : 0)
+    // (item 1602: his toilet roll or his box of tissues, while guestbar/stocker has him carry one (his group's `holds`))
+    const holds = role === 'stock' && !offDuty ? job?.holds : undefined
+    fig.roll?.scale.setScalar(holds === 'roll' ? 1 : 0)
+    fig.tissue?.scale.setScalar(holds === 'tissue' ? 1 : 0)
     // (a server's broom: swept, or carried at their side in their right hand, there and back; their tray put by meanwhile)
     // (item 1304: the pan carried in the left hand as the broom is in the right, both taken up off the stock room's stand and put back there)
     poseSweepSet(broom, pan, job, fig.handL?.position ?? REST.L, fig.handR?.position ?? REST.R)
