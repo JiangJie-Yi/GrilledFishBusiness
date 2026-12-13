@@ -788,6 +788,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
     shadowsCast(o, !deep)
     o.userData.onStair = b > 0
     o.userData.stairDeep = deep
+    // (item 1627: and how far behind it they are, their soft shadow gone before they're at its pane (scene/effects/BlobShadow): it stayed
+    // under them out on the lot behind that wall, in the dark past the earth's edge from the top view, as they came down to work)
+    o.userData.stairBack = b
   })
   useEffect(() => () => { atStair(id, false, false) }, [id])
   // (their place the same Vector3 while it's the same place: a new one each time the grill redraws had React put them back there for a frame,
