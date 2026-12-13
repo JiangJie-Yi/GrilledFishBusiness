@@ -1,11 +1,12 @@
 """The menu board out in front of the door (item 1498, the owner's, 2026-12-11: 「門口外可以放一個菜單」), menuBoard.glb, node "MenuBoard", in
 the street's units (the people 1.5 to 1.7, the stone lantern beside the steps 1.02): a roofed A-frame chalkboard (屋根付き立て看板) as small
 izakaya put out on the street, the menu chalked on it. Two framed boards leaning together, their feet spread, a little gabled roof of
-charred cedar over where they meet (it keeps the rain off the chalk), an iron stay each side between them low down so they can't spread.
+copper over where they meet (it keeps the rain off the chalk), an iron stay each side between them low down so they can't spread.
 
-  MenuWood    all its wood and iron, one picture for all of it (one draw): its left half hinoki, plain and honey-coloured, its grain along
-              each piece (the stiles' and the rails'); its right half charred cedar (焼杉, the roof's two boards and its ridge), black-brown,
-              its grain paler and raised in it; a corner of that dark iron (the stays). Each piece's faces fitted into its own part of the
+  MenuWood    all its wood, copper and iron, one picture for all of it (one draw): its left half hinoki, plain and honey-coloured, its
+              grain along each piece (the stiles', the rails', the ridge beam's, the roof boards' undersides); its right half the roof's
+              copper gone green (緑青): the field between the battens (their shadows painted in it), the battens' and the ridge cap's, the
+              edges' browner; a corner of that dark iron (the stays). Each wooden piece's faces fitted into its own part of the
               picture, a window of it of its own (no two pieces' grain alike), the grain along its length; nothing repeats past its part.
   MenuSlate   the boards' slates, set 8 mm back in their frames: the game draws on them (both outer faces run 0..1 across their slate, u
               left to right and v up as it's read from in front of it; their edges and backs at a corner of it, plain slate)
@@ -46,6 +47,12 @@ SLATE_BACK, SLATE_T = 0.008, 0.008
 #: the roof: its ridge over the boards' tops (its boards' undersides 1.7 mm down into the boards' outer top corners: sat on them, no slit of
 #: light between), its boards' pitch, how far down the slope each runs, thickness, overhang past the frames
 RIDGE, PITCH, ROOF_RUN, ROOF_T, ROOF_OVER = 0.044, math.radians(31), 0.15, 0.02, 0.04
+#: (item 1583) the roof's battens (瓦棒) down each slope: how many, how far apart, how wide, how high over the copper (their feet sunk into
+#: it), how far past the eaves; its ridge cap (棟包み): how far down each slope, how far past the gable ends, its foot down in the boards
+RIB_N, RIB_GAP, RIB_W, RIB_H, RIB_SINK, RIB_PAST = 7, 0.08, 0.010, 0.0075, 0.0015, 0.002
+CAP_RUN, CAP_OVER, CAP_SINK = 0.032, 0.005, 0.002
+#: the ridge beam under it (棟木): its width, how far in from the roof's gable ends
+BEAM_W, BEAM_IN = 0.022, 0.008
 #: the stiles' feet: built this far down their length, then cut level at FOOT_DOWN under the ground
 FOOT_IN, FOOT_DOWN = 0.012, 0.003
 #: the stays: how high (between the stiles) and how thick
@@ -54,12 +61,17 @@ STAY_Y, STAY_R = 0.3, 0.006
 TILT = math.atan2(S, H)
 L = math.hypot(S, H)
 
-# ---- its one picture (512 x 256): hinoki on the left half, charred cedar on the right, the iron's corner (its last 64 x 32) in that
+# ---- its one picture (512 x 256): hinoki on the left half; the roof's copper on the right (the field between the battens over 148 rows,
+# the battens' and the cap's patina over the 76 above, the edges' browner copper in the 32 rows at its foot); the iron's corner (its last
+# 64 x 32) in that
 PIC_W, PIC_H = 512, 256
 #: the parts of it (u0, v0, u1, v1), each kept 4 pixels in from its neighbours' (the picture's smaller copies not bleeding one into another)
 PAD_U, PAD_V = 4 / PIC_W, 4 / PIC_H
 WOOD_AT = (0.0 + PAD_U, 0.0 + PAD_V, 0.5 - PAD_U, 1.0 - PAD_V)
-CHAR_AT = (0.5 + PAD_U, 0.125 + PAD_V, 1.0 - PAD_U, 1.0 - PAD_V)
+FIELD_ROWS, PATINA_ROWS = (32, 180), (180, 256)
+FIELD_AT = (0.5 + PAD_U, FIELD_ROWS[0] / PIC_H + PAD_V, 1.0 - PAD_U, FIELD_ROWS[1] / PIC_H - PAD_V)
+PATINA_AT = (0.5 + PAD_U, PATINA_ROWS[0] / PIC_H + PAD_V, 1.0 - PAD_U, 1.0 - PAD_V)
+EDGE_AT = (0.5 + PAD_U, 0.0 + PAD_V, 0.875 - PAD_U, 0.125 - PAD_V)
 IRON_UV = (0.9375, 0.0625)
 
 
@@ -78,21 +90,60 @@ def wood_picture(n=256):
     return rgb.astype(np.float32)
 
 
-def char_picture(n=256):
-    """焼杉: charred cedar, black-brown, the soft wood burnt out between the grain so the grain stands paler and raised in it"""
-    u, v = grid01(n)
-    warp = fbm(n, 2, 3, 4) * 0.5
-    grain = np.abs(np.sin((u * 6.0 + warp) * math.pi * 2))
-    ridge = smooth(0.80, 0.97, grain)
-    soot = fbm(n, 4, 8, 5)
-    rgb = mix((0.07, 0.055, 0.045), (0.16, 0.12, 0.09), soot * 0.6)
-    rgb = mix(rgb, (0.30, 0.22, 0.15), ridge * 0.7)
-    return rgb.astype(np.float32)
+#: the copper's colours: its patina (緑青) as it mostly is, deeper where it's thick, chalky where the rain runs, and the copper's own brown
+#: where it shows through; the battens' shadow on it
+PATINA, PATINA_DEEP, PATINA_PALE = (0.38, 0.60, 0.52), (0.22, 0.40, 0.35), (0.58, 0.76, 0.67)
+COPPER, COPPER_SHADE = (0.45, 0.28, 0.17), (0.13, 0.20, 0.17)
+ROOF_X = W / 2 + ROOF_OVER
+
+
+def batten_x():
+    """the battens' middles across the roof (x), evenly apart about its middle"""
+    return [(i - (RIB_N - 1) / 2) * RIB_GAP for i in range(RIB_N)]
+
+
+def field_picture(h, w):
+    """(item 1583) the copper between the battens, as roof_uv lays it: u across the roof (x, its gable end to the other), v up the slope (row
+    0 the eaves, the last row the ridge). Patina mottled in two sizes, streaked down the slope where the rain runs (paler and deeper by
+    turns), the copper's brown showing in a few worn spots; each batten's shadow either side of it, darker up under the ridge cap"""
+    blot, fine = fbm(256, 6, 4, 5)[:h, :w], fbm(256, 24, 20, 3)[:h, :w]
+    streak = fbm(256, 36, 2, 3)[:h, :w]
+    f0, g0, f1, g1 = FIELD_AT
+    col = (np.arange(w) + 0.5)[None, :].repeat(h, 0)
+    row = (np.arange(h) + 0.5)[:, None].repeat(w, 1)
+    x = ((256 + col) / PIC_W - f0) / (f1 - f0) * 2 * ROOF_X - ROOF_X
+    down = (g1 - (FIELD_ROWS[0] + row) / PIC_H) / (g1 - g0)
+    rgb = mix(PATINA, PATINA_DEEP, smooth(0.35, 0.80, blot) * 0.55)
+    rgb = mix(rgb, PATINA_PALE, smooth(0.55, 0.90, streak) * 0.40)
+    rgb = mix(rgb, PATINA_DEEP, smooth(0.55, 0.95, 1.0 - streak) * 0.25)
+    rgb = mix(rgb, COPPER, smooth(0.78, 0.95, fine * 0.55 + blot * 0.45) * 0.55)
+    shade = np.zeros((h, w), np.float32)
+    for xb in batten_x():
+        shade = np.maximum(shade, np.clip(1.0 - (np.abs(x - xb) - RIB_W / 2) / 0.006, 0, 1))
+    # (darker up under the ridge cap's edge: it covers the top CAP_RUN of the slope)
+    shade = np.maximum(shade * 0.55, smooth(CAP_RUN / ROOF_RUN + 0.10, CAP_RUN / ROOF_RUN - 0.01, down) * 0.45)
+    return mix(rgb, COPPER_SHADE, shade).astype(np.float32)
+
+
+def patina_picture(h, w):
+    """the battens' and the ridge cap's copper: the patina a little paler (out in the weather on top), mottled, a few dark specks"""
+    blot, fine = fbm(256, 8, 3, 5)[:h, :w], fbm(256, 32, 12, 3)[:h, :w]
+    rgb = mix(mix(PATINA, PATINA_PALE, 0.25 * np.ones((h, w), np.float32)), PATINA_DEEP, smooth(0.40, 0.85, blot) * 0.45)
+    return mix(rgb, COPPER_SHADE, smooth(0.80, 0.95, fine) * 0.35).astype(np.float32)
+
+
+def edge_picture(h, w):
+    """the copper folded over the eaves and the gable ends: browner (the patina thin where it's folded and wiped), green in blooms"""
+    blot = fbm(256, 10, 4, 4)[:h, :w]
+    rgb = mix(COPPER, PATINA_DEEP, smooth(0.30, 0.75, blot) * 0.75)
+    return mix(rgb, COPPER_SHADE, 0.25 * np.ones((h, w), np.float32)).astype(np.float32)
 
 
 atlas = np.zeros((PIC_H, PIC_W, 3), np.float32)
 atlas[:, :256] = wood_picture(256)
-atlas[:, 256:] = char_picture(256)
+atlas[FIELD_ROWS[0]:FIELD_ROWS[1], 256:] = field_picture(FIELD_ROWS[1] - FIELD_ROWS[0], 256)
+atlas[PATINA_ROWS[0]:PATINA_ROWS[1], 256:] = patina_picture(PATINA_ROWS[1] - PATINA_ROWS[0], 256)
+atlas[:32, 256:448] = edge_picture(32, 192)
 # (the iron's corner: dark iron, a little cold, a faint mottle; rows from the picture's foot, v 0 up)
 atlas[:32, 448:] = np.array((0.15, 0.15, 0.16), np.float32)[None, None, :] * (0.92 + 0.12 * fbm(64, 4, 4, 3)[:32, :, None])
 WOOD = pbr("MenuWood", (1, 1, 1), tex=image("menu_board", atlas), rough=0.75)
@@ -200,20 +251,110 @@ for o in (front, back):
         if v.co.z < 0.004:
             v.co.z = -FOOT_DOWN
 
-# ---- the roof: two boards pitched from a ridge over where the boards meet, a ridge piece along the top
+# ---- the roof (item 1583, the owner's 「門口菜單的小屋頂在優化一下，看起來不自然」: it was two charred planks in a V with a square block
+# standing on the ridge like a chimney): a little copper roof as the small eaves over shop doors have (銅板瓦棒葺き), light enough to
+# carry in at night. Two boards pitched from the ridge, the copper over them with its battens (瓦棒) down the slope, folded over the eaves
+# and the gable ends (no board along those: the copper's own edge shows); a folded copper cap along the ridge (棟包み) over the battens'
+# tops; the boards' undersides bare hinoki; under the ridge a hinoki beam (棟木) the two boards hang from, its ends showing under the gables
 roof = []
 top_z = H + RIDGE
+
+
+def slope(k):
+    """a slope's own frame: x across, y down the slope from the ridge line, z out of the roof (the copper's face at z 0)"""
+    return Matrix.Translation((0.0, 0.0, top_z)) @ Matrix.Rotation(math.pi if k < 0 else 0.0, 4, "Z") @ Matrix.Rotation(-PITCH, 4, "X")
+
+
+def roof_uv(o):
+    """a roof board's faces, in its slope's frame: its top the whole field picture (u across, v up the slope; the battens' shadows where
+    the battens stand), its underside a window of hinoki (the grain along x), its edges and their rounds the edge copper"""
+    me = o.data
+    uvl = me.uv_layers[0]
+    f0, g0, f1, g1 = FIELD_AT
+    w0, h0, w1, h1 = WOOD_AT
+    ww, wh = (w1 - w0) * 0.55, (h1 - h0) * 0.65
+    su, sv = w0 + random.random() * (w1 - w0 - ww), h0 + random.random() * (h1 - h0 - wh)
+    e0, d0, e1, d1 = EDGE_AT
+    for pg in me.polygons:
+        n = pg.normal
+        for li in pg.loop_indices:
+            c = me.vertices[me.loops[li].vertex_index].co
+            s, t, q = (c.x + ROOF_X) / (2 * ROOF_X), c.y / ROOF_RUN, (c.z + ROOF_T) / ROOF_T
+            if n.z > 0.9:
+                uvl.data[li].uv = (f0 + s * (f1 - f0), g1 - t * (g1 - g0))
+            elif n.z < -0.9:
+                uvl.data[li].uv = (su + t * ww, sv + s * wh)
+            else:
+                uvl.data[li].uv = (e0 + (t if abs(n.x) > abs(n.y) else s) * (e1 - e0), d0 + q * (d1 - d0))
+
+
+def mesh_of(name, verts, quads):
+    """a mesh of its own from points and quads, each quad turned to face away from the middle of all the points (flat shaded)"""
+    import bmesh
+    bm_ = bmesh.new()
+    vs = [bm_.verts.new(p) for p in verts]
+    mid = sum((Vector(p) for p in verts), Vector()) / len(verts)
+    for q in quads:
+        f = bm_.faces.new([vs[i] for i in q])
+        f.normal_update()
+        if f.normal.dot(f.calc_center_median() - mid) < 0:
+            f.normal_flip()
+    me = bpy.data.meshes.new(name)
+    bm_.to_mesh(me)
+    bm_.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(WOOD)
+    me.uv_layers.new(name="UVMap")
+    return o
+
+
+def batten(name, x):
+    """one batten in its slope's frame: from up inside the ridge cap down RIB_PAST past the eaves, its foot RIB_SINK down in the copper;
+    its top, sides and the end at the eaves (its foot and its upper end are inside the board and the cap: not made)"""
+    x0, x1, y0, y1, z0, z1 = x - RIB_W / 2, x + RIB_W / 2, CAP_RUN - 0.012, ROOF_RUN + RIB_PAST, -RIB_SINK, RIB_H - RIB_SINK
+    pts = [(xx, yy, zz) for xx in (x0, x1) for yy in (y0, y1) for zz in (z0, z1)]
+    o = mesh_of(name, pts, [(1, 3, 7, 5), (0, 2, 3, 1), (4, 5, 7, 6), (2, 6, 7, 3)])
+    fit_uv(o, PATINA_AT, "y")
+    return o
+
+
+def ridge_cap():
+    """the copper folded over the ridge: each side CAP_RUN down its slope, cut square to it there; its foot CAP_SINK down in the boards
+    (the battens' upper ends up inside it), its top 5 mm over the battens' tops; CAP_OVER past the gable ends. Its two sides meet in a
+    mitre over the ridge line (its ends one six-sided face each, two quads)"""
+    zt, zb = RIB_H - RIB_SINK + 0.005, -CAP_SINK
+    cp, sp = math.cos(PITCH), math.sin(PITCH)
+
+    def at(k, y, z):
+        return k * (y * cp + z * sp), top_z - y * sp + z * cp
+    prof = [(0.0, top_z + zt / cp), at(1, CAP_RUN, zt), at(1, CAP_RUN, zb), (0.0, top_z + zb / cp), at(-1, CAP_RUN, zb), at(-1, CAP_RUN, zt)]
+    cx = ROOF_X + CAP_OVER
+    pts = [(-cx, y, z) for y, z in prof] + [(cx, y, z) for y, z in prof]
+    quads = [(0, 1, 2, 3), (0, 3, 4, 5), (6, 7, 8, 9), (6, 9, 10, 11)] + [(i, (i + 1) % 6, (i + 1) % 6 + 6, i + 6) for i in range(6)]
+    o = mesh_of("MenuRidgeCap", pts, quads)
+    fit_uv(o, PATINA_AT, "x")
+    return o
+
+
 for k in (-1, 1):
-    plank = chunky_box(f"MenuRoof{k}", -W / 2 - ROOF_OVER, W / 2 + ROOF_OVER, 0.0, ROOF_RUN, -ROOF_T, 0.0, 0.005, 1, WOOD, WOOD, bottom=True)
-    fit_uv(plank, CHAR_AT, "x")
-    plank.matrix_world = Matrix.Translation((0.0, 0.0, top_z)) @ Matrix.Rotation(math.pi if k < 0 else 0.0, 4, "Z") @ Matrix.Rotation(-PITCH, 4, "X")
+    plank = chunky_box(f"MenuRoof{k}", -ROOF_X, ROOF_X, 0.0, ROOF_RUN, -ROOF_T, 0.0, 0.003, 1, WOOD, WOOD, bottom=True)
+    roof_uv(plank)
+    plank.matrix_world = slope(k)
     roof.append(plank)
-# (the ridge's foot down into the boards: at its edges, 1.8 cm out from the middle, the boards' tops are 1.1 cm under the ridge line)
-ridge = box("MenuRidge", -W / 2 - ROOF_OVER - 0.004, W / 2 + ROOF_OVER + 0.004, -0.018, 0.018, top_z - 0.016, top_z + 0.02, WOOD)
-fit_uv(ridge, CHAR_AT, "x")
-roof.append(ridge)
+    for i, x in enumerate(batten_x()):
+        rib = batten(f"MenuBatten{k}{i}", x)
+        rib.matrix_world = slope(k)
+        roof.append(rib)
+# (the ridge beam: under the ridge between the boards' tops, its foot 1 mm into the stiles' tops, its top up inside the roof boards; its
+# ends BEAM_IN in from the roof's gable ends, in the roof's shadow, out past the boards' stiles)
+foot = max(v.co.z for o in (front, back) for v in o.data.vertices if abs(v.co.y) < BEAM_W / 2) - 0.001
+beam = box("MenuRidgeBeam", -ROOF_X + BEAM_IN, ROOF_X - BEAM_IN, -BEAM_W / 2, BEAM_W / 2, foot, top_z - 0.012, WOOD)
+fit_uv(beam, WOOD_AT, "x")
+roof += [ridge_cap(), beam]
 for o in roof:
     applied(o)
+print("MENUBOARD_ROOF_TRIS", sum(len(p.vertices) - 2 for o in roof for p in o.data.polygons), "BEAM_FOOT", round(foot, 4))
 
 
 # ---- the stays: between the boards' stiles inside, at STAY_Y, a thin iron bar each side, 4 mm into each board's back

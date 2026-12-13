@@ -62,6 +62,11 @@ export function chopsPlace(pair: boolean, basket: boolean, rest = false, dish = 
 }
 /** (item 1392) a place's rest or dish is taken up on the round if it's on its place (not off it already: taken up, or never set again) */
 export const onPlace = (seat: number, off: ReadonlySet<number>) => !off.has(seat)
+/** (item 1608, the owner's 「居然先收墊紙，餐具還留在上面」) as the shop's left, a place's pair, rest, soy dish and paper are taken up only once
+ * it's clear of what the last customers left on it: `left`, their plates and bowls still on it (plates' leftOnPlace); `clearing`, a server at
+ * it taking them up, or their tray down beside it. With nobody going for those, the round for the pairs and the round for the papers took up
+ * everything round them, and they stood on the bare bar till the shop shut */
+export const placeClear = (left: number, clearing: boolean) => left <= 0 && !clearing
 
 /** how long the pairs taken up are washed by hand at the sink (seconds at the server's pace): a little longer for each; (item 1392) and for
  * each rest and dish washed with them */

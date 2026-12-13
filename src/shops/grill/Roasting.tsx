@@ -12,6 +12,8 @@ import { musicBuffs } from '@/game/world/music'
 import { CALM_GUEST, CALM_OWNER, PROP_TALK } from '@/data/calmLines'
 import { SkewerStore } from '@/shops/grill/kitchen/SkewerStore'
 import { OrderRail } from '@/shops/grill/kitchen/orderRail'
+import { Torch } from '@/shops/grill/kitchen/torch'
+import { TORCH, TORCH_KEY, torchKindle } from '@/shops/grill/kitchen/torchJob'
 import { clinkSound, pierceSound } from '@/shops/grill/sounds/skewerSound'
 import { sizzleBurst } from '@/shops/grill/sounds/restroomSound'
 import { BONES_GEO, HEAD_GEO, BONE_MAT, BONE_HEAD_MAT } from '@/shops/grill/kitchen/fishBones'
@@ -2134,7 +2136,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     HELPER_OUT.queued = queued
     // (not while he's off plating or at the charcoal, or out carrying for the floor: the orders wait till he's back at the board)
     // (item 1393: nor one off today, finishing up to go home, nor one not in at the board yet: they wait for him)
-    if (T.phase === 'idle' && chefLive && PLATER_OUT.id !== FETCHER.id && HELPER_OUT.id !== FETCHER.id && ON_DUTY.in.has(FETCHER.id ?? '') && !crew.some((m) => m.id === FETCHER.id && m.off)) {
+    // (item 1562: nor while he's at the torch, over at the owner's place at the fire or on his way there or back)
+    if (T.phase === 'idle' && chefLive && PLATER_OUT.id !== FETCHER.id && HELPER_OUT.id !== FETCHER.id && TORCH.who !== 'second' && ON_DUTY.in.has(FETCHER.id ?? '') && !crew.some((m) => m.id === FETCHER.id && m.off)) {
       // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it)
       const onBoard = pieces.current.filter((p) => p.staged && !p.fetching && !p.loose && present(p) && !p.eaten && !roast.rawDish?.items.includes(p.id)).length
       const trip = nextTrip(pieces.current.filter((p) => p.fetching && present(p)).map((p) => ({ key: p.key, id: p.id, at: p.stagedAt })), boardRoom(onBoard))
@@ -4152,7 +4155,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (c.dying && burnt >= 1) { c.gone = true; c.g.visible = false; restack(); continue }
         // (burnt through near the end of its life, it gives way and breaks, the pieces falling)
         if (!c.dying && c.age / COAL_LAST_S >= 0.95) { breakStick(c); continue }
-        c.heat = Math.min(1, c.heat + delta * GAME_SPEED.value / COAL_KINDLE_S)
+        // (item 1562: faster under the kitchen's torch's flame, by where it lies on the bed (this frame's: the coals' own))
+        c.heat = Math.min(1, c.heat + (delta * GAME_SPEED.value / COAL_KINDLE_S) * torchKindle(c.x, c.z))
         // (the last third of its life: the glow dies back and the ash coat takes over)
         const ashed = Math.max(0, Math.min(1, (Math.min(1, c.age / COAL_LAST_S) - 0.72) / 0.28))
         const h = c.heat * (1 - ashed * ashed * (3 - 2 * ashed)) * (c.dying ? Math.max(0, 1 - burnt) : 1)
@@ -4321,7 +4325,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       fireAmbience(snd.crackle, snd.sizzle, THREE.MathUtils.clamp(1.4 - camD / 12, 0.15, 1), tick(delta))
     }
     // (the coals' own state eases toward the fire: charcoal added swells up and kindles over a moment, the pile shrinks back slowly as it burns)
-    const ease = target > fuel.current ? 0.05 : 0.35
+    // (item 1562: under the torch's flame they glow up as fast as they catch, red-hot where it's played)
+    const ease = target > fuel.current ? (TORCH.heating ? 0.5 : 0.05) : 0.35
     fuel.current += (target - fuel.current) * Math.min(1, delta * ease)
     const f = fuel.current
     const ash = THREE.MathUtils.smoothstep(0.5 - f, 0, 0.45)
@@ -5273,12 +5278,21 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       KAKUBAT.n = n
     }
 
+    // (item 1562: the skewers on the fire or waiting for it, as runChef's fire tending counts them: 單多, for the torch; and the sticks on
+    // the bed, for where it's played: the list itself, never copied)
+    {
+      TORCH.coals = coals.current
+      let n = 0
+      if (space === 'open') for (let qi = 0, all = pieces.current; qi < all.length; qi++) { const q = all[qi]; if (present(q) && !q.loose && !q.eaten && q.trash < 0 && !q.collected) n++ }
+      TORCH.load = n
+    }
     // (what the chef's carrying: where it is through each step, and where he stands; it holds still in its own flight meanwhile)
     {
       const C = CHEF_CARRY
       if (tongs.current) tongs.current.visible = false
       const p = C.key ? pieceByKey(pieces.current, C.key) : undefined
-      if (C.key && (!p || !present(p) || p.eaten || p.trash >= 0 || performance.now() - OWNER_GRILL.seenAt > 1000)) {
+      // (item 1562: his hands on the torch (kitchen/torch holds them with TORCH_KEY, no piece's): left to it, not let go of here)
+      if (C.key && C.key !== TORCH_KEY && (!p || !present(p) || p.eaten || p.trash >= 0 || performance.now() - OWNER_GRILL.seenAt > 1000)) {
         // (gone meanwhile, or nobody to carry it: let go, it goes on by itself)
         C.key = null; C.phase = 'idle'; C.lean = 0; C.hold = false
       } else if (p && C.phase !== 'idle') {
@@ -5367,11 +5381,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       // (the owner stands to it at the fire: where, in the world, and how, for Boss.tsx)
       const fr = tongs.current?.parent
-      OWNER_GRILL.on = C.phase !== 'idle' && !!fr
-      if (fr) { fr.localToWorld(OWNER_GRILL.stand.copy(C.stand)); fr.localToWorld(OWNER_GRILL.face.copy(C.face)); OWNER_GRILL.top = fr.localToWorld(TOP_AT.set(0, 0, 0)).y }
-      if (C.phase === 'idle') OWNER_GRILL.handY = NaN
-      OWNER_GRILL.lean = C.lean
-      OWNER_GRILL.hold = C.hold
+      if (fr) OWNER_GRILL.top = fr.localToWorld(TOP_AT.set(0, 0, 0)).y
+      // (item 1562: the torch in his hands, kitchen/torch has him: where he stands, turns and leans, his hands' height)
+      if (C.key !== TORCH_KEY) {
+        OWNER_GRILL.on = C.phase !== 'idle' && !!fr
+        if (fr) { fr.localToWorld(OWNER_GRILL.stand.copy(C.stand)); fr.localToWorld(OWNER_GRILL.face.copy(C.face)) }
+        if (C.phase === 'idle') OWNER_GRILL.handY = NaN
+        OWNER_GRILL.lean = C.lean
+        OWNER_GRILL.hold = C.hold
+      }
     }
     // (item 1360: the shop shut, now and then the owner grills himself a fish to try)
     if (active) {
@@ -5550,6 +5568,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         {/* (and the notch's wooden step he and his cook stand on) */}
         <NotchStep />
         <NotchStep id="soustep" label="三廚木台階" node="SousStep" at={SOUS_STEP_AT} yaw={SOUS_STEP_YAW} />
+        {/* (item 1562: the cassette torch on the table by his notch, taken up with the shop busy and the fire slow to catch) */}
+        <Suspense fallback={null}><Torch fire={fire} heat={heat} lang={lang} /></Suspense>
         {/* (the chef's long chopsticks, out while he reaches across the hearth) */}
         <mesh ref={tongs} name="chef-tongs" geometry={TONGS_GEO} material={TONGS_MAT} visible={false} raycast={() => {}} />
         {/* (the staff's outfits drawn a moment under the notch's floor as the shop loads: their programs made then, not as they first walk in) */}
