@@ -3,7 +3,7 @@ import type { CrewEmote } from '@/game/staff/crewMood'
 import { ZZ_ALL, zzAt, zzLife, type Zz } from '@/game/staff/zzChain'
 import { warmLater } from '@/scene/render/Prewarm'
 import { puffBurst } from './angerPuffs'
-import { MARK_SHARE } from './overheadMarks'
+import { MARK_SHARE, OVERHEAD_MARKS } from './overheadMarks'
 
 /**
  * What the staff feel, over their heads (item 381, the owner's 「員工也得有情緒」; game/crewMood says what): drawn emotes, each a sticker, bold
@@ -147,6 +147,37 @@ const ZZ_ROOM = new THREE.SpriteMaterial({ visible: false })
  * figure's own (as item 1551's) */
 export const EMOTE_VIEW: { cam: THREE.Camera | null } = { cam: null }
 const ZZ_INV = new THREE.Matrix4(), ZZ_RIGHT = new THREE.Vector3(), ZZ_UP = new THREE.Vector3(), ZZ: Zz = { x: 0, y: 0, size: 0, fade: 0 }
+const ZZ_HEAD = new THREE.Vector3(), ZZ_M = new THREE.Vector3(), ZZ_SCALE = new THREE.Vector3()
+const shownUp = (o: THREE.Object3D | null) => {
+  for (; o; o = o.parent) if (!o.visible) return false
+  return true
+}
+/**
+ * (item 1612, 「不蓋住別人頭上的符號」) which side of the head the Zz rises on: the camera's right if it's clear there of the other marks over
+ * heads (OVERHEAD_MARKS: the others' emotes, a customer's anger mark), else its left if that is, else as it was (`cur`). Each box in the
+ * camera's view over its depth (sprites face the camera: as they're drawn); the Zz's the room its three take (ZZ_ALL) off the head's top of
+ * `g` at `s` its size (the group's own units)
+ */
+function zzSideClear(g: THREE.Object3D, cam: THREE.Camera, top: number, s: number, own: THREE.Object3D, cur: number) {
+  ZZ_HEAD.set(0, top, 0).applyMatrix4(g.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
+  const d = -ZZ_HEAD.z
+  if (d < 0.05) return cur
+  const k = (s * ZZ_SCALE.setFromMatrixScale(g.matrixWorld).x) / d, x0 = ZZ_HEAD.x / d, y0 = ZZ_HEAD.y / d
+  const b = y0 + ZZ_ALL.b * k, t = y0 + ZZ_ALL.t * k
+  let hitR = false, hitL = false
+  for (const m of OVERHEAD_MARKS) {
+    if (m === own || !m.parent || !shownUp(m)) continue
+    ZZ_M.setFromMatrixPosition(m.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
+    const md = -ZZ_M.z
+    if (md < 0.05) continue
+    ZZ_SCALE.setFromMatrixScale(m.matrixWorld)
+    const hx = (ZZ_SCALE.x * MARK_SHARE) / 2 / md, hy = (ZZ_SCALE.y * MARK_SHARE) / 2 / md, mx = ZZ_M.x / md, my = ZZ_M.y / md
+    if (hx <= 0 || my + hy < b || my - hy > t) continue
+    if (mx + hx > x0 + ZZ_ALL.l * k && mx - hx < x0 + ZZ_ALL.r * k) hitR = true
+    if (mx + hx > x0 - ZZ_ALL.r * k && mx - hx < x0 - ZZ_ALL.l * k) hitL = true
+  }
+  return !hitR ? 1 : !hitL ? -1 : cur
+}
 // (steam off the top when cross: bursts of cartoon puffs, a customer's alike (scene/angerPuffs, item 534); they were soft white dots)
 if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Sprite(MAT.alarm)); warmLater(g) }
 
@@ -179,13 +210,16 @@ export function makeEmote(top: number, side: number, size = top * 0.24): Emote {
   g.add(main, ...bits, ...steam.sprites)
   g.visible = false
   let was: CrewEmote = 'none', since = 0, goneAt = -1
+  /** (item 1612) the Zz: the side each z was born on (1 the camera's right, -1 its left), each one's last time along its life, the side clear now */
+  const zzSide = [1, 1, 1], zzQ = [-1, -1, -1]
+  let zzWant = 1
   /** the one on the sprite (kept as it shrinks away) */
   let cur: Kind = 'alarm'
   const update = (t: number, e: CrewEmote, level: number) => {
     if (e !== was) {
       // (gone: a moment shrinking away, the last one kept on the sprite)
       if (e === 'none') goneAt = t
-      else { since = t; goneAt = -1; cur = e; main.material = MAT[e] }
+      else { since = t; goneAt = -1; cur = e; main.material = MAT[e]; zzQ.fill(-1) }
       was = e
     }
     const k = e === 'none' ? Math.max(0, 1 - (t - goneAt) / 0.15) : pop(t - since)
@@ -266,20 +300,29 @@ export function makeEmote(top: number, side: number, size = top * 0.24): Emote {
           ZZ_RIGHT.setFromMatrixColumn(cam.matrixWorld, 0).transformDirection(ZZ_INV)
           ZZ_UP.setFromMatrixColumn(cam.matrixWorld, 1).transformDirection(ZZ_INV)
         } else { ZZ_RIGHT.set(1, 0, 0); ZZ_UP.set(0, 1, 0) }
+        // (and clear of the others' marks over their heads (「不蓋住別人頭上的符號」): each z born on the side of the head that's clear then
+        // (zzSideClear), kept on it as it rises (none jumps across); the next ones on the other side if it changes)
+        if (cam) zzWant = zzSideClear(g, cam, top, size * k, main, zzWant)
+        let onR = false, onL = false
         bits.forEach((b, i) => {
           const q = zzLife(t - since, i)
           if (q < 0) return
+          if (zzQ[i] < 0 || q < zzQ[i]) zzSide[i] = zzWant
+          zzQ[i] = q
           zzAt(q, ZZ)
           b.visible = ZZ.size > 0.01 && ZZ.fade > 0.5 / ZZ_FADES
           b.material = ZZ_FADE[Math.min(ZZ_FADES - 1, Math.max(0, Math.round(ZZ.fade * ZZ_FADES) - 1))]
-          b.position.set(0, top, 0).addScaledVector(ZZ_RIGHT, ZZ.x * size).addScaledVector(ZZ_UP, ZZ.y * size)
+          b.position.set(0, top, 0).addScaledVector(ZZ_RIGHT, ZZ.x * size * zzSide[i]).addScaledVector(ZZ_UP, ZZ.y * size)
           // (the whole of it popping up as they nod off and gone as they come to, k)
           b.scale.setScalar(ZZ.size * size * k)
+          if (b.visible) { if (zzSide[i] > 0) onR = true; else onL = true }
         })
-        // (the room the three take, for the page: the box round them, a sticker's share of the sprite as StaffWords takes it)
+        // (the room the three take, for the page: the box round them (on both sides of the head while they change sides), a sticker's share
+        // of the sprite as StaffWords takes it)
+        const lo = onL ? -ZZ_ALL.r : ZZ_ALL.l, hi = onR || !onL ? ZZ_ALL.r : -ZZ_ALL.l
         main.material = ZZ_ROOM
-        main.position.set(0, top, 0).addScaledVector(ZZ_RIGHT, ((ZZ_ALL.l + ZZ_ALL.r) / 2) * size).addScaledVector(ZZ_UP, ((ZZ_ALL.b + ZZ_ALL.t) / 2) * size)
-        main.scale.set(((ZZ_ALL.r - ZZ_ALL.l) * size * k) / MARK_SHARE, ((ZZ_ALL.t - ZZ_ALL.b) * size * k) / MARK_SHARE, 1)
+        main.position.set(0, top, 0).addScaledVector(ZZ_RIGHT, ((lo + hi) / 2) * size).addScaledVector(ZZ_UP, ((ZZ_ALL.b + ZZ_ALL.t) / 2) * size)
+        main.scale.set(((hi - lo) * size * k) / MARK_SHARE, ((ZZ_ALL.t - ZZ_ALL.b) * size * k) / MARK_SHARE, 1)
         break
       }
     }
