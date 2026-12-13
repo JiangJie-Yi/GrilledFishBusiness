@@ -1,6 +1,7 @@
 import { memo, type ReactElement, type RefObject, type UIEvent } from 'react'
 import { UI, tl, type Lang } from '@/data/i18n'
 import type { AskLink } from '@/ui/kit/officeFocus'
+import { Glyph } from '@/ui/art/GameIcons'
 
 /** the most lines the log keeps (a day's worth, the oldest written over past it) */
 export const LOG_MAX = 300
@@ -32,6 +33,7 @@ export function rowOf(m: LogLine, lang: Lang, onLink?: OnLink, open?: IsOpen): R
             : l.ask === 'mood' ? tl(lang, '打開辦公室這位員工的卡片：稱讚、排休、員工聚餐', '事務所のスタッフカード：褒める、休ませる、食事会', 'Open their card in the office: praise, a rest, a staff dinner')
             : tl(lang, '打開辦公室這位員工的卡片，准或不准', '事務所のスタッフカードで決める', 'Open their card in the office: yes or no'))
             : tl(lang, '已經回覆了', '返事済み', 'Already answered')}>
+          <Glyph id={waiting ? (l.ask === 'mood' ? 'eye' : 'arrowR') : 'check'} size={11} className="is-lead" />
           {waiting ? (l.ask === 'mood' ? tl(lang, '去看看', '様子を見る', 'See them') : tl(lang, '去回覆', '返事する', 'Answer'))
             : tl(lang, '已回覆', '返事済み', 'Answered')}</button>
       )}

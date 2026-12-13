@@ -22,6 +22,9 @@ export const caseCost = (id: string) => (CASE_SIZE[id] ?? 24) * (UNIT_COST[id] ?
 /** what one bottle or can cost the shop: its case over how many are in it (item 203: a drink sold was costed at 35% of its price, a case
  * costing about 40%) */
 export const unitCost = (id: string) => UNIT_COST[id] ?? 20
+/** (item 1582) whether a drink's own bought-in price is listed: every one in the fridges' is (tests/bdd/calm-side), the 20 above only for one
+ * that isn't */
+export const hasUnitCost = (id: string) => Object.hasOwn(UNIT_COST, id)
 /** what the back starts with: two cases of each */
 export const startBack = (): Back => Object.fromEntries(Object.keys(CASE_SIZE).map((id) => [id, CASE_SIZE[id] * 2]))
 

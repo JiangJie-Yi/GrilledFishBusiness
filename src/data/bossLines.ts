@@ -22,8 +22,9 @@ type Line = { zh: string; ja: string; en: string }
  * the game at all (a taxi at the door, sparrows calling, the shops next door) is put as what he supposes): `menu` the menu chalked on the
  * board out front (something on it); `riceBalls` rice balls on tonight's menu; `served` customers in at the night's opening; `dry` not
  * raining just then (the rain heard); `company` two or more customers in; `busy` three or more; `crew` any of his staff about with him;
- * and over his order book and his phone (shut): `soldLast` customers in within the last day and a quarter (a night's takings to go
- * over), `mackerelOn` the mackerel on tonight's menu, `sauryTime` the saury's season (August to October, the shop's calendar),
+ * and over his order book and his phone (shut): `soldLast` customers in within the last day and a quarter (someone to have said a word
+ * of the fish; item 1614: the night before's takings go by its closing sheet, below), `mackerelOn` the mackerel on tonight's menu,
+ * `sauryTime` the saury's season (August to October, the shop's calendar),
  * `rainTomorrow` / `fineTomorrow` the next day a rain day / a fine one (game/world/weather's weatherOf: what's coming)
  * (item 1481, the owner's 「但燈籠已經點著了」 to 「燈籠還沒點……」 said with the stone lantern by the steps alight: that's the candle he lights
  * himself at dusk, shut or open (game/world/stoneCandle); the door's lanterns are lit only as the shop opens. So a line that says the door's
@@ -33,11 +34,17 @@ type Line = { zh: string; ja: string; en: string }
  * his hands, grill a few ahead) none was ever done: those put as what he sees or feels instead, and the one he does do kept with what it has
  * him do (a line's `does`): `riceDue` the afternoon's rice his to wash and put on, him free to go (game/kitchen/rice's riceErrandDue,
  * staff/Boss). The door's lights named as what's on their circuit with or without the long red lanterns (item 1590 took them down): the
- * fish lanterns out front, 表の魚の提灯)
+ * fish lantern out front, 表の魚の提灯 (one since item 1621))
+ * (item 1614, the owner's 「老闆說營業額還不錯，但財務是赤字」: 「昨天的營業額……嗯，還不錯。」 over his book after any night with customers
+ * in, the cash top right at NT$-10,948 in its deep red) and what the money's come to as he goes over it (game/money/moneyWord's moneyCues):
+ * `madeLast` the last day's closing sheet (the day before's) came out over nought, `lostLast` under it, `lostRun` it and the sheet before
+ * it both under; `black` the cash in hand out of the red as it's shown, `tillBlack` in the red but out of it once the till's takings over its
+ * float are taken up, `red` in the red even so
  */
 export type BossCue = 'lit' | 'food' | 'fanning' | 'guests' | 'empty' | 'noneYet' | 'lanterns' | 'unlit' | 'cat' | 'till' | 'worked' | 'justOpened'
   | 'dark' | 'dusk' | 'menu' | 'riceBalls' | 'served' | 'dry' | 'company' | 'busy' | 'crew'
   | 'soldLast' | 'mackerelOn' | 'sauryTime' | 'rainTomorrow' | 'fineTomorrow' | 'riceDue'
+  | 'madeLast' | 'lostLast' | 'lostRun' | 'black' | 'tillBlack' | 'red'
 /** what's so just now, for what he says (Boss works it out as he's about to say something) */
 export type BossNow = Partial<Record<BossCue, boolean>>
 /** (item 1580, the owner's 「就是說的話得對上行動」) what he goes and does having said a line: 'rice' he washes the rice and puts it on
@@ -86,7 +93,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
   closedEvening: [
     { zh: '該開店了吧……', ja: 'そろそろ開けるか……', en: 'Time we opened…' },
     { zh: '門口的菜單都寫好了，就差開門。', ja: '表の品書きは書いてある、あとは開けるだけだ。', en: "The board out front's written up; just open the door.", when: ['menu'] },
-    { zh: '門口的魚燈還沒點……', ja: '表の魚の提灯、まだ灯してないな……', en: "The fish lanterns out front aren't lit yet…", when: ['unlit'] },
+    { zh: '門口的魚燈還沒點……', ja: '表の魚の提灯、まだ灯してないな……', en: "The fish lantern out front isn't lit yet…", when: ['unlit'] },
     { zh: '別家這時候都開門了吧……', ja: 'よその店はもう開けてる頃だな……', en: 'Everyone else will be open by now…' },
     { zh: '今天要不要休息一天呢……', ja: '今日は休みにするか……', en: 'Maybe a day off today…' },
     { zh: '肚子有點餓了。', ja: 'ちょっと腹が減ったな。', en: 'Getting a bit peckish.' },
@@ -99,7 +106,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '外面好安靜啊。', ja: '外は静かだねえ。', en: 'So quiet outside.', when: ['dry'] },
     { zh: '這時間，別家也都打烊了吧。', ja: 'この時間じゃ、よその店も閉まってるだろうな。', en: 'Everyone else will have shut by now.' },
     { zh: '明天要進什麼魚呢……', ja: '明日はなにを仕入れるか……', en: 'What fish tomorrow…' },
-    { zh: '門口的魚燈還亮著。', ja: '表の魚の提灯、まだ灯ってるな。', en: 'The fish lanterns out front are still lit.', when: ['lanterns'] },
+    { zh: '門口的魚燈還亮著。', ja: '表の魚の提灯、まだ灯ってるな。', en: 'The fish lantern out front is still lit.', when: ['lanterns'] },
     { zh: '野貓又在叫了。', ja: 'また野良猫が鳴いてる。', en: "That stray's yowling again.", when: ['cat'] },
     { zh: '火還沒熄呢。', ja: 'まだ火が残ってるな。', en: "The fire's still going.", when: ['lit'] },
     { zh: '呼～好睏。', ja: 'ふあ、眠い。', en: 'Mm, sleepy.' },
@@ -136,7 +143,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
   openNight: [
     { zh: '晚上就是要配一杯啊。', ja: '夜はやっぱり一杯だよな。', en: 'Night calls for a drink.' },
     { zh: '清酒還夠嗎？', ja: '酒はまだあるか？', en: 'Enough sake left?' },
-    { zh: '門口的魚燈亮著，客人就會來。', ja: '表の魚の提灯が灯れば、客が来る。', en: 'Light the fish lanterns and they come.', when: ['lanterns'] },
+    { zh: '門口的魚燈亮著，客人就會來。', ja: '表の魚の提灯が灯れば、客が来る。', en: 'Light the fish lantern and they come.', when: ['lanterns'] },
     { zh: '喝第二攤的客人來了。', ja: '二軒目のお客さんが来る頃だ。', en: 'Here come the second-round drinkers.', when: ['guests'] },
     { zh: '這個時間，烤飯糰最受歡迎。', ja: 'この時間は焼きおにぎりが出るんだよな。', en: "This time of night, it's the grilled rice balls.", when: ['riceBalls'] },
     { zh: '尖峰過了，喘口氣。', ja: 'ピークは過ぎた、ひと息だ。', en: 'Rush is over; breathe.' },
@@ -205,8 +212,10 @@ export const bossLineText = (s: BossSituation, i: number, lang: Lang) => {
  * the one he said last time (game/staff/bossPrayer's prayerPick): of a morning, the shop still shut, the day asked for (the trade, the
  * catch, the guests, the fishermen at sea, his fire, his crew, the year's harvest; the first, the line the owner put there, named); of a
  * night on his way to his futon, thanks for the day; a night after a day with no one in, or no shop open (prayerKind), the next one asked
- * for. Said with his palms together, all of it (prayHoldFor) */
-export const PRAYERS: Record<'morning' | 'night' | 'quiet', Line[]> = {
+ * for. Said with his palms together, all of it (prayHoldFor). (Item 1614: a night with customers in that came out at a loss, its closing
+ * sheet under nought (game/money/moneyWord's nightLost), not 「今天生意託您的福」 for a good day's trade: the day got through given thanks
+ * for, the next one's trade asked for (`lean`)) */
+export const PRAYERS: Record<'morning' | 'night' | 'quiet' | 'lean', Line[]> = {
   morning: [
     { zh: '惠比壽大神保佑，今天也生意興隆。', ja: '恵比寿様、今日も商売繁盛でお願いします。', en: "Ebisu, a good day's trade again today, please." },
     { zh: '惠比壽大神，保佑今天漁獲豐收、魚貨新鮮。', ja: '恵比寿様、今日も大漁で、いい魚が入りますように。', en: 'Ebisu, a big catch today, and good fish to our door.' },
@@ -232,6 +241,11 @@ export const PRAYERS: Record<'morning' | 'night' | 'quiet', Line[]> = {
     { zh: '今天店裡冷清了點……惠比壽大神，明天請帶客人上門。', ja: '今日は静かでした……恵比寿様、明日はお客さんをお願いします。', en: 'A quiet day... Ebisu, send us some guests tomorrow.' },
     { zh: '生意有起有落，明天再努力。惠比壽大神，請看著吧。', ja: '商売は浮き沈み。恵比寿様、明日また頑張ります。', en: 'Trade comes and goes. Tomorrow I try again, Ebisu.' },
     { zh: '客人不多，也平安過了一天，謝謝惠比壽大神。', ja: 'お客さんは少なくても、無事な一日でした。恵比寿様に感謝。', en: 'Few guests, but a safe day all the same. Thank you, Ebisu.' },
+  ],
+  lean: [
+    { zh: '今天的帳不太好看……惠比壽大神，明天請保佑生意好轉。', ja: '恵比寿様、今日は赤字でした……明日は商売が上向きますように。', en: 'Ebisu, the books came out red today... let trade pick up tomorrow.' },
+    { zh: '雖然虧了錢，大家都平安收工了。謝謝惠比壽大神，明天再拚。', ja: '赤字でも、みんな無事に店を閉められました。恵比寿様、明日また頑張ります。', en: 'We lost money, but everyone got through safe. Thank you, Ebisu. Tomorrow we try again.' },
+    { zh: '惠比壽大神，客人有來，錢卻沒賺到……請保佑明天做得更好。', ja: '恵比寿様、お客さんは来てくれたのに儲かりませんでした……明日はもっとうまくやれますように。', en: "Ebisu, the guests came but the money didn't... help me do better tomorrow." },
   ],
 }
 
@@ -353,15 +367,22 @@ export const phoneLine = (r: number, now?: BossNow, not?: string) => pickFit(PHO
  * the stock is the stock as it is: the fish and the charcoal counted (fishCountLine, charcoalLine: game/staff/bossBook's bookSay has them
  * said with these); the rice the sacks in the store room, several and not used up; the sauce, not stocked, what he means to do; the night
  * before's takings only after a night with guests in, the saury's season only in its months, the mackerel the special only with it on
- * the menu (`when`)) */
+ * the menu (`when`)). (Item 1614: the night before's takings by what its closing sheet came to and the cash as it stands (game/money/
+ * moneyWord): 「還不錯」 only with the night over nought and the cash in hand out of the red; over nought with the cash still in the red,
+ * the till's takings to be taken up first or more work to be done; under it, worried, and the more so a second night running) */
 export const BOOK_LINES: (BossLine & { face: BookFace })[] = [
   { zh: '醬汁明天再熬一鍋吧。', ja: 'タレは明日また仕込もう。', en: 'Another pot of sauce tomorrow, I think.', face: 'focused' },
   { zh: '米還有好幾袋，這個月夠了。', ja: '米はまだ何袋もある、今月は足りるな。', en: 'Plenty of sacks of rice. Enough for the month.', face: 'happy' },
-  { zh: '昨天的營業額……嗯，還不錯。', ja: '昨日の売上は……うん、悪くない。', en: "Yesterday's takings... not bad at all.", face: 'happy', when: ['soldLast'] },
+  { zh: '昨天的營業額……嗯，還不錯。', ja: '昨日の売上は……うん、悪くない。', en: "Yesterday's takings... not bad at all.", face: 'happy', when: ['madeLast', 'black'] },
+  { zh: '昨天有賺，收銀機的錢收起來就不是赤字了。', ja: '昨日は黒字。レジの売上を回収すれば赤字じゃなくなるな。', en: "Made money yesterday. Take up what's in the till and we're out of the red.", face: 'focused', when: ['madeLast', 'tillBlack'] },
+  { zh: '昨天有賺，不過帳上還是赤字，得再加把勁。', ja: '昨日は黒字だったが、帳簿はまだ赤字だ。もうひと踏ん張りだな。', en: 'Made money yesterday, but the books are still in the red. Got to push on.', face: 'focused', when: ['madeLast', 'red'] },
+  { zh: '昨天虧錢了……得想想辦法。', ja: '昨日は赤字か……何か手を考えないと。', en: 'Lost money yesterday... I need to think of something.', face: 'tired', when: ['lostLast'] },
+  { zh: '昨天又虧了……這樣下去不行。', ja: '昨日もまた赤字か……このままじゃまずい。', en: "Another loss yesterday... can't go on like this.", face: 'tired', when: ['lostRun'] },
   { zh: '秋刀魚的季節到了，進一些吧。', ja: '秋刀魚の季節だ、仕入れるか。', en: "Saury season's here. Let's get some in.", face: 'happy', when: ['sauryTime'] },
   { zh: '今天的推薦，就寫鹽烤鯖魚吧。', ja: '今日のおすすめは鯖の塩焼きにしよう。', en: "Today's special: salt-grilled mackerel.", face: 'happy', when: ['mackerelOn'] },
 ]
-type BookFace = 'focused' | 'happy' | 'half'
+// (item 1614: 'tired', its brows drooped, worried over a night at a loss)
+type BookFace = 'focused' | 'happy' | 'half' | 'tired'
 const ZH_NUM = '零一二三四五六七八九'
 /** (item 1516) a count as it's said in Chinese before a measure word: 兩 for two, 十二, 二十; past 99 in figures */
 export const zhCount = (n: number) => n === 2 ? '兩' : n < 10 ? ZH_NUM[n] : n < 20 ? `十${n % 10 ? ZH_NUM[n % 10] : ''}`
@@ -393,15 +414,23 @@ export const bedLineText = (r: number, lang: Lang) => {
   const l = BED_LINES[Math.floor(r * BED_LINES.length) % BED_LINES.length]
   return lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh
 }
-/** what the owner says, delighted, as the money's taken out of the till's drawer (the owner's) */
+/** what the owner says, delighted, as the money's taken out of the till's drawer (the owner's), or as the day's target for its takings is
+ * passed (app/domains/chatLog's onGoal) */
 export const CASH_LINES: Line[] = [
   { zh: '喔喔！今天收成真好！', ja: 'おおっ！今日は大漁だ！', en: 'Ooh! A good haul today!' },
   { zh: '太棒了！有錢賺囉！', ja: 'やった！儲かったぞ！', en: "Brilliant! We're making money!" },
   { zh: '嘿嘿，今天也是大豐收～', ja: 'へへっ、今日も大漁だね〜', en: 'Heh heh, another bumper day~' },
 ]
-export const cashLineText = (r: number, lang: Lang) => {
-  const l = CASH_LINES[Math.floor(r * CASH_LINES.length) % CASH_LINES.length]
-  return lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh
+/** (item 1614) the same with the cash in hand still in the red after it (game/money/moneyWord's inRed): no 「有錢賺囉」 with the books in
+ * the red; the money in all the same, a step out of it */
+export const CASH_RED_LINES: Line[] = [
+  { zh: '好！有進帳，離擺脫赤字又近一步。', ja: 'よし、入ったぞ！赤字脱出にまた一歩だ。', en: 'Money in! One step nearer out of the red.' },
+  { zh: '有進帳就好……帳上還是赤字，繼續拚。', ja: '入ってくるだけありがたい……まだ赤字だ、踏ん張ろう。', en: 'Money coming in, at least... still in the red. Keep at it.' },
+  { zh: '一點一點來，赤字總會補回來的。', ja: '少しずつだ、赤字はきっと取り戻せる。', en: "Bit by bit. We'll climb out of the red." },
+]
+export const cashLineText = (r: number, lang: Lang, red = false) => {
+  const ls = red ? CASH_RED_LINES : CASH_LINES
+  return lineIn(ls[Math.floor(r * ls.length) % ls.length], lang)
 }
 /** (item 1204) what the owner says as he hears the cat calling at the door and sets off to it with a sardine, and as he crouches by it while
  * it eats (the owner's 「會有貓咪在門口喵喵叫，老闆都會拿魚去餵食」) */

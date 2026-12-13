@@ -10,6 +10,7 @@ import { tl } from '@/data/i18n'
 import { freshGrade } from '@/game/stock/freshness'
 import { FitLine } from '@/ui/kit/FitLine'
 import { FoodArt, hasFoodArt } from '@/ui/art/FoodArt'
+import { Glyph } from '@/ui/art/GameIcons'
 
 export type Restock = 'avg' | 'each' | 'full'
 
@@ -480,7 +481,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
               : (tl(lang, '點食材拿一份到砧板試做（右鍵放回）', '食材をクリックで一つ取り出して試作（右クリックで戻す）', 'Click an ingredient to put one on the board to try (right-click to put back)'))}
           </p>
           {count > 0 && (
-            <button type="button" className="clear" onClick={onClear}>{tl(lang, '全部放回', '全部戻す', 'Put all back')}</button>
+            <button type="button" className="clear" onClick={onClear}><Glyph id="undo" size={13} className="is-lead" />{tl(lang, '全部放回', '全部戻す', 'Put all back')}</button>
           )}
           {onRestock && restockCost && (
             <span className="tally-buy">
@@ -488,7 +489,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
                 ['each', tl(lang, '各補 5', '各 +5', '+5 each'), tl(lang, '每樣多 5 份', 'すべて5つずつ', '5 more of each')],
                 ['full', tl(lang, '補滿', '満タン', 'Fill up'), tl(lang, `每樣補到 ${PAR} 份`, `すべて${PAR}まで`, `Everything up to ${PAR}`)]] as [Restock, string, string][]).map(([k, label, title]) => (
                 <button key={k} type="button" className={`tally-restock is-${k}`} disabled={!restockCost[k] || cash < restockCost[k]} onClick={() => onRestock(k)} title={title}>
-                  {label}{restockCost[k] > 0 && <small className="money">NT${restockCost[k].toLocaleString()}</small>}
+                  <Glyph id={k === 'avg' ? 'arrowU' : k === 'each' ? 'plus' : 'box'} size={13} />{label}{restockCost[k] > 0 && <small className="money">NT${restockCost[k].toLocaleString()}</small>}
                 </button>
               ))}
             </span>
@@ -510,7 +511,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
         {/* (open, the customers order: there's nothing of yours to take back) */}
         {!locked && (
           <button type="button" className="clear" onClick={onClear} disabled={count === 0}>
-            {t.clear}
+            <Glyph id="undo" size={13} className="is-lead" />{t.clear}
           </button>
         )}
         <p className="tally-hint">{locked ? t.lockedHint : touchOnly ? t.hintTouch : t.hint}
