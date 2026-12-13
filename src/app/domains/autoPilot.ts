@@ -65,7 +65,7 @@ const warnText = (w: Hand, lang: Lang, owed: boolean) => (owed
 export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, dayLogPart: DayLogPart, shopDayPart: ShopDayPart, staffPart: StaffPart, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, chefPart: ChefPart, stagePart: StagePart) {
   const { lang, say, talk } = chatCore
   const { bills, book, cash, dayStart, entriesOf, entryCountNow, ledgerNow, owing, savings } = moneyCore
-  const { ai, auto, hired, setAi, setAuto, setHired, staffOf, visitsNow } = shopCore
+  const { ai, auto, hired, lastOpenDay, setAi, setAuto, setHired, staffOf, visitsNow } = shopCore
   const { active, openFresh, sellable, setStock, stock } = kitchenCore
   const { setDayLog, setDaySum } = dayLogPart
   const { closing, closingAt, commuters, leaving, sayStaff, setClosing, setLeaving } = shopDayPart
@@ -462,9 +462,10 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     if (ready || !inHours(clk.minute) || offTries.current.day !== bd) offTries.current = { day: bd, n: 0 }
     else offTries.current.n++
     if (callsNightOff({ minute: clk.minute, ready, tries: offTries.current.n })) {
-      if (creditGone(autoOpeningOrder(d, entriesOf(d.id), stock, Infinity, mix.ok).cost, budget)) goBust('credit')
-      else callOff(bd)
-      return
+      if (creditGone(autoOpeningOrder(d, entriesOf(d.id), stock, Infinity, mix.ok).cost, budget)) { goBust('credit'); return }
+      // (only a night it hasn't opened on: opened tonight already and shut since (sold out), those who worked it went home at its close,
+      // none kept waiting; it goes on trying to open again, as before)
+      if (lastOpenDay.current < bd) { callOff(bd); return }
     }
     if (!mix.ok && cooksNow(d).length) {
       const { up, who } = makeMenu(d, Math.max(mix.min - mix.n, mix.short.reduce((s, x) => s + x.need - x.have, 0), 1))
