@@ -279,7 +279,7 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
       for (let left = BY_BAR; left >= 0; left -= 0.02) { const k = slowIn(left); expect(k).toBeLessThanOrEqual(last + 1e-9); expect(k).toBeGreaterThanOrEqual(0.3); last = k }
     })
     and('離開時從半速起步，走出這一段就是正常走路', () => { expect(slowOut(0)).toBeCloseTo(0.55, 9); expect(slowOut(BY_BAR)).toBe(1) })
-    and('橫著走到下一個座位比走路慢，快到時再慢一點', () => { expect(sidePace(1)).toBe(SIDE_WALK); expect(sidePace(0.05)).toBeLessThan(SIDE_WALK); expect(sidePace(0)).toBeGreaterThan(0) })
+    and('沿著吧台走到下一個座位比走路慢，快到時再慢一點', () => { expect(sidePace(1)).toBe(SIDE_WALK); expect(sidePace(0.05)).toBeLessThan(SIDE_WALK); expect(sidePace(0)).toBeGreaterThan(0) })
     and('拿著紙的手在走道上是低的，走到吧台邊以前就舉過檯面', () => {
       expect(roundUp(ROUND_UP.from)).toBe(0)
       expect(roundUp(ROUND_UP.by)).toBe(1)
