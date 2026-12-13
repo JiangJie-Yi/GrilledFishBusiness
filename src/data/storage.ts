@@ -1,6 +1,6 @@
 // Where each food is kept in the kitchen: the fish and seafood frozen (−18℃), the meat, vegetables and made things chilled (4℃), and what
 // keeps at room temperature (the sake, potatoes) in the larder. The ingredients panel is laid out by these.
-import type { Lang } from './i18n'
+import { nameIn, type Lang } from './i18n'
 
 export type Storage = 'frozen' | 'chilled' | 'ambient'
 
@@ -36,6 +36,8 @@ const STOCK_NAMES: Record<string, Names & { has?: Partial<Names> }> = {
   Omurice: { zh: '雞肉炒飯料', ja: 'チキンライスの具', en: 'Chicken rice fixings', has: { zh: '雞肉、洋蔥、番茄醬' } },
   HandRoll: { zh: '手卷料', ja: '手巻きの具', en: 'Hand roll fixings', has: { zh: '醋飯、小黃瓜、鮭魚', ja: '酢飯、きゅうり、鮭' } },
   EggDropSoup: { zh: '蛋花湯湯底', ja: 'かき玉汁の出汁', en: 'Egg-drop soup stock', has: { zh: '高湯、蔥' } },
+  // (item 1665: the miso soup's makings, as the pot's tip calls them (味噌湯的料), the soup cooked of them a pot at a time)
+  MisoSoup: { zh: '味噌湯料', ja: '味噌汁の材料', en: 'Miso soup makings', has: { zh: '味噌、豆腐、海帶芽、蔥', ja: '味噌、豆腐、わかめ、ねぎ' } },
   // (item 1362: the fries and the tempura are made from the shop's own potatoes, prawns, sweet potatoes, shiso and batter, nothing of their
   // own kept (the frozen fries and the pack of tempura's makings aren't bought any more); a sweet potato sliced for the tempura, its slices
   // kept in water in the fridge for the next plates: game/money/economy's CUTS)
@@ -54,6 +56,14 @@ const STOCK_NAMES: Record<string, Names & { has?: Partial<Names> }> = {
   Paprika: { zh: '甜椒', ja: 'パプリカ', en: 'Bell pepper' },
   // (item 1193: kept as it comes, in its husk; the dish is the grilled one)
   GrilledCorn: { zh: '玉米（帶皮）', ja: 'とうもろこし（皮付き）', en: 'Corn on the cob' },
+  // (item 1665, the owner's 「不叫蝦串、也不叫干貝串，他是食材，記得改品名」: kept as they come in, the prawns, the scallops, the chicken
+  // thigh and the pork belly, not the skewers they're made into (蝦串, 干貝串, 雞肉蔥串, 豬五花串: the dishes, on the menu); the mochi as it
+  // is, not grilled)
+  ShrimpSkewer: { zh: '鮮蝦', ja: '海老', en: 'Shrimp' },
+  Scallop: { zh: '干貝', ja: 'ホタテ', en: 'Scallop' },
+  Yakitori: { zh: '雞腿肉', ja: '鶏もも肉', en: 'Chicken thigh' },
+  PorkBelly: { zh: '豬五花', ja: '豚バラ', en: 'Pork belly' },
+  NetMochi: { zh: '年糕', ja: '餅', en: 'Mochi' },
 }
 /** its name where it's kept and what's in it, apart: a stock card's name line and the line under it (item 1309: what's in it in brackets
  * after the name, 天婦羅料（蝦、地瓜、紫蘇、天婦羅粉）, didn't fit on the card's name line even set at the smallest) */
@@ -67,3 +77,7 @@ export const stockNameOf = (id: string, lang: Lang): string | null => {
   const n = stockLabelOf(id, lang)
   return n && (!n.has ? n.name : lang === 'en' ? `${n.name} (${n.has})` : `${n.name}（${n.has}）`)
 }
+/** (item 1665) a food named as the ingredient it's kept as, in the language shown: its name where it's kept, else its own. Where the stock is
+ * seen or talked of (its cards, what's ordered in and thrown out, what's run out, the chef's count) it's the ingredient (鮮蝦); the menu, the
+ * orders and the grill's tags keep the dish's (蝦串) */
+export const ingredientName = (x: { id: string; name: string; ja?: string; en?: string }, lang: Lang): string => stockLabelOf(x.id, lang)?.name ?? nameIn(lang, x)
