@@ -171,6 +171,8 @@ import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, STOCKER
 import { firstThrough, offDoor, offWall, roomAtDoor, staffThrough } from './guestbar/crowd'
 import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeBy, squeezeOf, squeezePath, wallClear } from './guestbar/aisle'
 import { Part } from './guestbar/part'
+import { SQUEEZE_ROOM, PassSqueeze, passTurn, passUp, TRAY_PASS_UP } from './guestbar/passSqueeze'
+import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
 import { PEOPLE_SCALE, STAFF_SCALE } from './guestbar/fixedSizes'
 import { BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
@@ -3933,6 +3935,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   useEffect(() => {
     STOCKER_STEP.at = (p, dir, d, len, step) => headOnStep(p, dir, d, len, STOCKER_KEY, step, false, true)
     return () => { STOCKER_STEP.at = null }
+  })
+  // (item 1555: and the room there is about the shop as the staff's passing has it, for everyone's squeezing past each other (guestbar/passSqueeze):
+  // how narrow it is across where two go by each other)
+  useEffect(() => {
+    SQUEEZE_ROOM.head = headRoom
+    return () => { SQUEEZE_ROOM.head = null }
   })
   const roomAt = (x: number, z: number) => {
     const [a, l] = flat(PAST_W.set(x, 0, z))
@@ -11138,10 +11146,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const c = Math.min(1, k), sm = c * c * (3 - 2 * c)
           w.lift = Math.max(w.lift, sm * Math.max(0, STOOL_TOP + LIFT_CLEAR - fig.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE))
         }
+        // (item 1555: and up a little as they squeeze past someone (guestbar/passSqueeze), the hands under it)
+        const up = passUp(fig)
+        if (up > 0) w.lift = Math.max(w.lift, up * TRAY_PASS_UP * STAFF_SCALE)
       }
       // (item 1392: the way they face eased now, before anything's put where their tray is: eased only as their figure was placed at the end of
       // the frame, what was on the tray was laid a frame's turn behind the tray drawn, 3 cm off it at its middle in a quick turn)
-      if (!w.out) w.look = turnSmooth(w.look ?? w.yaw, w.yaw, step)
+      // (item 1555: turned side on squeezing past someone with their tray held, the tray and all (guestbar/passSqueeze's passTurn))
+      if (!w.out) w.look = turnSmooth(w.look ?? w.yaw, w.yaw + passTurn(waiterObjs.current[wi]), step)
       // (item 1406: clearing a place, their tray put down on the bar beside it as they come up to it and taken up again as they leave: lifted over
       // its top before it's near its edge, out to its spot over the last of the way (barWipe's PUT, by how far they are from where they stand).
       // It was put by as they cleared it, what was on it in the air before them)
@@ -13285,6 +13297,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     <group ref={frame} name="bar-frame" scale={scale} position={offset}>
       {/* (the walking paths' map, in edit mode when asked for (item 168)) */}
       <PathMap />
+      {/* (item 1555: everyone counted on the floor's grid and squeezing past each other where it's tight; the grid drawn in edit mode) */}
+      <PassSqueeze counters={counters} />
+      <FloorGrid counters={counters} dais={KITCHEN_DROP < 0 ? -KITCHEN_DROP / scale : 0} />
       {/* (what a press of the soap or a squeeze of the washing-up liquid gives out, seen (item 289): one small pool of them for the shop) */}
       <Drips />
       {/* (the keep-clear patches (item 168): put down by the serving counter, moved and sized by hand) */}

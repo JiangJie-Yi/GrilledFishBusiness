@@ -21,6 +21,7 @@ import { crewMood, heardAt, loadFor, newCrewMood, type CrewEmote, type CrewMoodS
 import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
 import { makeEmote, type Emote } from './crewEmote'
 import { OVERHEAD_MARKS } from './overheadMarks'
+import { applyPassPose, passPoseOf } from './passPose'
 import { activityOf } from '@/data/staff'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
@@ -919,6 +920,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const fanning = useRef(false)
   const clock = useRef(0)
   const outer = useRef<THREE.Group>(null)
+  /** (item 1555) how much of squeezing past they can take now, eased: turned and the hands in, leant, drawn in */
+  const passGate = useRef(new Float32Array(3))
   const last = useRef<THREE.Vector3 | null>(null)
   const pace = useRef(0)
   /** (item 1133) how far they're turned round to what they look at (STAFF_GAZE), eased */
@@ -1414,6 +1417,23 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 675: the tray lifted over the sink's top as they come up to it and go from it (GuestBar3D's trayLift, their own frame), the
     // hands under it with it)
     const lift = trays ? job?.trayLift ?? 0 : 0
+    // (item 1555: squeezing past someone where it's tight (scene/people/passPose): side on, leant off them, drawn in, the hands in before them. Sat,
+    // none of it; at a job with their hands (the board, the fan, a cloth, the broom, a reach, their game, asleep on their feet), drawn in only; with
+    // something held before them (a tray, what they carry), none of it on the figure: what's laid on a tray is the shop's to place, off it as the
+    // figure turned or shrank under it; a server's turned by the shop, the tray and all, the tray lifted (pp.held))
+    let passTuck = 0
+    {
+      const pp = passPoseOf(o), satNow = sat || satK > 0
+      const busy = viewer || !!job?.prep || !!job?.fanNow || job?.wipe !== undefined || job?.sweep !== undefined || job?.floorWipe !== undefined || !!job?.broom
+        || !!job?.handsAt || !!job?.reachR || !!job?.stoop || !!job?.stretch || slack || nap === 'doze' || !!job0?.onStair
+      const held = !!holder && hold > 0.02, g = passGate.current, e = 1 - Math.exp(-8 * dt)
+      if (pp) { pp.sat = satNow; pp.held = held && !satNow }
+      g[0] += ((satNow || busy || held ? 0 : 1) - g[0]) * e
+      g[1] += ((satNow || busy || held ? 0 : 1) - g[1]) * e
+      g[2] += ((satNow || held ? 0 : 1) - g[2]) * e
+      applyPassPose(o, pp, g[0], g[1], g[2])
+      passTuck = pp ? pp.tuck * g[0] : 0
+    }
     // (item 1406: and put down on the bar beside a place they clear: where it is from them)
     const offX = trays ? job?.trayOff?.[0] ?? 0 : 0, offZ = trays ? job?.trayOff?.[1] ?? 0 : 0, trayTurn = trays ? job?.trayTurn ?? 0 : 0
     // (both hands where a job wants them in the world (item 177: the open sake bottle held at its foot and its neck as it's poured, a tokkuri
@@ -1504,7 +1524,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         // (item 693: walking as they're seen to (`walk`, from how far they've gone), not only as whoever moves them says: the servers are moved by
         // GuestBar3D, which says neither, and their hands were never drawn in, told to or not; a server going to the sink with their tray put by
         // went along its cabinet with a hand into the washer's front)
-        const ti = sd > 0 ? 1 : 0, want = going || walk > 0.3 ? ((sd > 0 ? job?.tuckR : job?.tuckL) ?? 0) : 0
+        // (item 1555: and both squeezing past someone, stood or walking)
+        const ti = sd > 0 ? 1 : 0, want = going || walk > 0.3 || passTuck > 0.5 ? Math.max((sd > 0 ? job?.tuckR : job?.tuckL) ?? 0, passTuck) : 0
         // (in and out over TUCK_EASE_S, eased at both ends (item 693: a twelfth of what was left a frame, a slow frame at double speed took it in
         // at once, 0.2 to 0.33 of their frame, 30 to 55 cm, the Tester window's))
         tuckLin.current[ti] = Math.min(1, Math.max(0, tuckLin.current[ti] + (want > 0.5 ? 1 : -1) * dt / TUCK_EASE_S))

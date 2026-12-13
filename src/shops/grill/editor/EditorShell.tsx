@@ -10,7 +10,7 @@ import { panelSound } from '@/ui/kit/uiSound'
 import { PathLegend } from './PathLegend'
 import { ADMIN_URL } from '@/scene/interact/toolPage'
 import { discardEdit, dissolveGroup, frameSelected, freezeSelected, getCharHidden, hideSelected, isDirty, makeGroup, playGame, redo, resetAll, saveEdit,
-  resetAllPivots, resetPivot, select, selectedName, setCharHidden, setPaths, setShade, SHADES, showHidden, subscribeEdit, undo, useEditSel } from '@/shops/grill/edit'
+  resetAllPivots, resetPivot, select, selectedName, setCharHidden, setGrid, setPaths, setShade, SHADES, showHidden, subscribeEdit, undo, useEditSel } from '@/shops/grill/edit'
 
 /**
  * The shop's editor (editor.html, item 178, the owner's, 2026-11-15: "the developer's way of working: more professional, as the mainstream
@@ -24,7 +24,7 @@ type Item = { label: string; keys?: string; run: () => void; on?: boolean; off?:
 export const EditorShell = memo(function EditorShell({ lang }: { lang: Lang }) {
   const T = EDIT_TEXT[lang]
   // (only what it shows: what's chosen, how the scene's drawn, the paths' map; not every step of a drag (item 186))
-  const st = { selected: useEditSel((s) => s.selected), shade: useEditSel((s) => s.shade), paths: useEditSel((s) => s.paths) }
+  const st = { selected: useEditSel((s) => s.selected), shade: useEditSel((s) => s.shade), paths: useEditSel((s) => s.paths), grid: useEditSel((s) => s.grid) }
   // (whether anything's unsaved: worked out a quarter second after the last change, not with every step of a drag (it compares the whole
   // layout as written out))
   const [dirty, setDirty] = useState(false)
@@ -89,6 +89,8 @@ export const EditorShell = memo(function EditorShell({ lang }: { lang: Lang }) {
       ...SHADES.map((s, i): Item => ({ label: T.shades[s], keys: String(i + 1), run: () => setShade(s), on: st.shade === s })),
       'gap',
       { label: st.paths ? T.pathsOff : T.pathsOn, run: () => setPaths(!st.paths), on: st.paths },
+      // (the floor's grid, how many stand in each cell (item 1555))
+      { label: st.grid ? T.gridOff : T.gridOn, run: () => setGrid(!st.grid), on: st.grid },
     ] },
     { name: T.menuWindow, items: [{ label: T.charWin, run: toggleChar, on: charOn }, { label: T.adminWin, run: () => window.open(ADMIN_URL, 'grill-admin') }] },
     { name: T.menuHelp, items: [{ label: T.hotkeysWin, run: () => setKeysOpen(true) }] },
