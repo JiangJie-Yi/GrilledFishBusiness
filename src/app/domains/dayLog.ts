@@ -6,6 +6,7 @@ import { GAME_SPEED } from '@/scene/kit/speed'
 import { gameSpeed } from '@/game/world/pause'
 import { holdPacer } from '@/scene/render/FramePacer'
 import { setTip } from '@/scene/interact/hoverTip'
+import { BOOK_DAYS } from '@/game/money/moneyWord'
 import type { PanelsPart } from './panels'
 import type { ShopCore } from '@/app/core/shop'
 import type { ViewCore } from '@/app/core/view'
@@ -26,6 +27,9 @@ export function useDayLog(viewCore: ViewCore, shopCore: ShopCore, panelsPart: Pa
   // (for the day's target, set as it opens (game/dayGoal, item 175))
   const dayLogNow = useRef(dayLog)
   dayLogNow.current = dayLog
+  // (item 1614: and for the owner going over them in his book in the room (staff/Boss): what he says of the night before's takings by
+  // what its sheet came to)
+  useEffect(() => { BOOK_DAYS.days = dayLog }, [dayLog])
   // (dev: the books' days, to look at and to set (item 650's check: days running met, before the shop opens))
   useEffect(() => { if (import.meta.env.DEV) Object.assign(window, { __dayLog: { get: () => dayLogNow.current, set: (d: DayRecord[]) => setDayLog(d) } }) }, [])
   // (item 1552: the editor (G) stands the game still whether the shop's open or shut, game/world/pause)

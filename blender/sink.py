@@ -1061,14 +1061,50 @@ def cord(name, a, b, r=0.0016):
     return mesh_of_bm(name, bm_, ["cord"], smooth_shade=False)
 
 
-def wood_bin(pre, cx, liner_mat, cleat_z):
-    """one of the pair, its middle at (cx, BZ): its tub and hoops (joined, one piece of the set), its bag, its lid (hinged, its own)"""
+def half_slab(name, cx, cz, r, y, front):
+    """(item 1553) a half of a round lid, a D of boards: the half before its middle line (`front`, toward +z) or behind it, `r` round, LID_T
+    thick from `y`, its top's rim eased a little in; a hair off the middle line (the two halves never share a face); its top and foot ladders"""
     bm_ = bmesh.new()
     uvl = bm_.loops.layers.uv.new("UVMap")
-    a_ = ring_verts(bm_, cx, BZ, TUB_R0, 0.0)
-    b_ = ring_verts(bm_, cx, BZ, TUB_R1, BH)
-    c_ = ring_verts(bm_, cx, BZ, TUB_R1 - TUB_T, BH)
-    d_ = ring_verts(bm_, cx, BZ, tub_r(PLINTH) - TUB_T, PLINTH)
+    n = TUB_SEG // 2
+    sz = 1.0 if front else -1.0
+    off = 0.001 * sz
+
+    def arc(rr, yy):
+        return [bm_.verts.new(P(cx + rr * math.cos(k / n * math.pi), yy, cz + off + sz * rr * math.sin(k / n * math.pi))) for k in range(n + 1)]
+    lo, mid, hi = arc(r, y), arc(r, y + LID_T - 0.004), arc(r - 0.004, y + LID_T)
+    for ra, rb in ((lo, mid), (mid, hi)):
+        for k in range(n):
+            bm_.faces.new((ra[k], ra[k + 1], rb[k + 1], rb[k]))
+    # (its straight edge, along the middle line: down from its top to its foot)
+    bm_.faces.new((lo[0], lo[n], mid[n], mid[0]))
+    bm_.faces.new((mid[0], mid[n], hi[n], hi[0]))
+    for ring_, flip in ((hi, False), (lo, True)):
+        for f in ladder_fill(bm_, ring_[::-1] if flip else ring_):
+            pass
+    for f in bm_.faces:
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uvl].uv = ((co.x - cx) / 0.5 + 0.5, (-co.y - cz) / 0.5 + 0.5)
+    return mesh_of_bm(name, bm_, ["hinoki"])
+
+
+def wood_bin(pre, cx, liner_mat, cleat_z, cz=None, r0=TUB_R0, r1=TUB_R1, h=BH, hoops=HOOPS, half_lid=False):
+    """one of the pair, its middle at (cx, BZ): its tub and hoops (joined, one piece of the set), its bag, its lid (hinged, its own). (Item
+    1553) or another of the family: its middle at (cx, cz), `r0` round at its foot and `r1` at its mouth, `h` tall, its hoops where `hoops`
+    says; `half_lid` a rice chest's lid (米びつ): its back half fixed on the rim (joined to the tub), its front half hinged to it along the
+    middle (its own, its origin on the hinge along its top), lifted by a knob near its front edge"""
+    BZ_, TUB_R0_, TUB_R1_, BH_ = (BZ if cz is None else cz), r0, r1, h
+
+    def tub_r_(y):
+        return TUB_R0_ + (TUB_R1_ - TUB_R0_) * y / BH_
+    LID_R_, LID_Y_ = TUB_R1_ + 0.004, BH_ + 0.002
+    bm_ = bmesh.new()
+    uvl = bm_.loops.layers.uv.new("UVMap")
+    a_ = ring_verts(bm_, cx, BZ_, TUB_R0_, 0.0)
+    b_ = ring_verts(bm_, cx, BZ_, TUB_R1_, BH_)
+    c_ = ring_verts(bm_, cx, BZ_, TUB_R1_ - TUB_T, BH_)
+    d_ = ring_verts(bm_, cx, BZ_, tub_r_(PLINTH) - TUB_T, PLINTH)
     band(bm_, a_, b_, 0, uvl, 0.0, 1.0)                 # (its outside, the staves up it)
     band(bm_, b_, c_, 0, uvl, 1.0, 1.02)                # (the rim: the staves' ends)
     band(bm_, c_, d_, 1, uvl, 1.0, 0.1)                 # (inside, in the shade)
@@ -1076,19 +1112,19 @@ def wood_bin(pre, cx, liner_mat, cleat_z):
         f.material_index = 1
         for lp in f.loops:
             co = lp.vert.co
-            lp[uvl].uv = (0.5 + (co.x - cx) * 2, 0.5 + (-co.y - BZ) * 2)
+            lp[uvl].uv = (0.5 + (co.x - cx) * 2, 0.5 + (-co.y - BZ_) * 2)
     for f in ladder_fill(bm_, a_[::-1]):                # (under its foot)
         f.material_index = 2
     tub = mesh_of_bm(pre + "Tub", bm_, ["staves", "staves_in", "kick"])
     bits = [tub]
     # (its hoops: copper bands a little proud of the staves, their ledges into them)
-    for i, (y0, y1) in enumerate(HOOPS):
+    for i, (y0, y1) in enumerate(hoops):
         hb = bmesh.new()
         huv = hb.loops.layers.uv.new("UVMap")
-        i0 = ring_verts(hb, cx, BZ, tub_r(y0) - 0.001, y0)
-        o0 = ring_verts(hb, cx, BZ, tub_r(y0) + HOOP_OUT, y0)
-        o1 = ring_verts(hb, cx, BZ, tub_r(y1) + HOOP_OUT, y1)
-        i1 = ring_verts(hb, cx, BZ, tub_r(y1) - 0.001, y1)
+        i0 = ring_verts(hb, cx, BZ_, tub_r_(y0) - 0.001, y0)
+        o0 = ring_verts(hb, cx, BZ_, tub_r_(y0) + HOOP_OUT, y0)
+        o1 = ring_verts(hb, cx, BZ_, tub_r_(y1) + HOOP_OUT, y1)
+        i1 = ring_verts(hb, cx, BZ_, tub_r_(y1) - 0.001, y1)
         band(hb, i0, o0, 0, huv, 0.0, 0.1)
         band(hb, o0, o1, 0, huv, 0.1, 0.9)
         band(hb, o1, i1, 0, huv, 0.9, 1.0)
@@ -1098,44 +1134,77 @@ def wood_bin(pre, cx, liner_mat, cleat_z):
     # (the bag: down inside the tub, over its rim and down its outside a little, a hair off the staves all the way)
     lb = bmesh.new()
     luv = lb.loops.layers.uv.new("UVMap")
-    l0 = ring_verts(lb, cx, BZ, tub_r(PLINTH + 0.01) - TUB_T - 0.004, PLINTH + 0.01)
-    l1 = ring_verts(lb, cx, BZ, TUB_R1 - TUB_T - 0.003, BH - 0.004)
-    l2 = ring_verts(lb, cx, BZ, TUB_R1 - TUB_T * 0.5, BH + 0.0015)
-    l3 = ring_verts(lb, cx, BZ, TUB_R1 + 0.0015, BH + 0.0015)
-    l4 = ring_verts(lb, cx, BZ, tub_r(BH - 0.03) + 0.0025, BH - 0.03)
+    l0 = ring_verts(lb, cx, BZ_, tub_r_(PLINTH + 0.01) - TUB_T - 0.004, PLINTH + 0.01)
+    l1 = ring_verts(lb, cx, BZ_, TUB_R1_ - TUB_T - 0.003, BH_ - 0.004)
+    l2 = ring_verts(lb, cx, BZ_, TUB_R1_ - TUB_T * 0.5, BH_ + 0.0015)
+    l3 = ring_verts(lb, cx, BZ_, TUB_R1_ + 0.0015, BH_ + 0.0015)
+    l4 = ring_verts(lb, cx, BZ_, tub_r_(BH_ - 0.03) + 0.0025, BH_ - 0.03)
     band(lb, l1, l0, 0, luv, 1.0, 0.0)
     band(lb, l2, l1, 0, luv, 1.0, 1.0)
     band(lb, l3, l2, 0, luv, 1.0, 1.0)
     band(lb, l4, l3, 0, luv, 0.9, 1.0)
     mesh_of_bm(pre + "Liner", lb, [liner_mat])
+    if half_lid:
+        # (its back half fixed on the rim, part of the tub; its front half on a hinge along the middle, a sugi knob near its front edge to lift
+        # it by; its origin on the hinge, along the halves' tops: lifted, its edge at the hinge swings up clear of the fixed half)
+        back = half_slab(pre + "LidBack", cx, BZ_, LID_R_, LID_Y_, False)
+        body = join_into(body, [back])
+        body.name = pre + "Body"
+        lid = half_slab(pre + "Lid", cx, BZ_, LID_R_, LID_Y_, True)
+        knob = box(pre + "LidKnob", cx - 0.03, cx + 0.03, LID_Y_ + LID_T - 0.001, LID_Y_ + LID_T + 0.014, BZ_ + LID_R_ - 0.04, BZ_ + LID_R_ - 0.022,
+                   "sugi", bev=0.004, seg=1)
+        lid = join_into(lid, [knob])
+        lid.name = pre + "Lid"
+        bpy.context.scene.cursor.location = P(cx, LID_Y_ + LID_T, BZ_)
+        bpy.ops.object.select_all(action="DESELECT"); lid.select_set(True); bpy.context.view_layer.objects.active = lid
+        bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+        # (where what's thrown in goes: over the front half's opening, under its mouth)
+        empty(pre + "Top", cx, BH_ - 0.05, BZ_ + LID_R_ * 0.42)
+        empty(pre + "Floor", cx, PLINTH + 0.012, BZ_)
+        return body, lid
     # (the lid: hinoki boards, its top edge eased by a ring a little in, a cleat of sugi across it; its origin on its hinge)
     db = bmesh.new()
     duv = db.loops.layers.uv.new("UVMap")
-    t0 = ring_verts(db, cx, BZ, LID_R, LID_Y)
-    t1 = ring_verts(db, cx, BZ, LID_R, LID_Y + LID_T - 0.004)
-    t2 = ring_verts(db, cx, BZ, LID_R - 0.004, LID_Y + LID_T)
+    t0 = ring_verts(db, cx, BZ_, LID_R_, LID_Y_)
+    t1 = ring_verts(db, cx, BZ_, LID_R_, LID_Y_ + LID_T - 0.004)
+    t2 = ring_verts(db, cx, BZ_, LID_R_ - 0.004, LID_Y_ + LID_T)
     band(db, t0, t1, 0, duv, 0.0, 0.05)
     band(db, t1, t2, 0, duv, 0.05, 0.07)
     for ring_, flip in ((t2, False), (t0, True)):
         for f in ladder_fill(db, ring_[::-1] if flip else ring_):
             for lp in f.loops:
                 co = lp.vert.co
-                lp[duv].uv = ((co.x - cx) / 0.5 + 0.5, (-co.y - BZ) / 0.5 + 0.5)
+                lp[duv].uv = ((co.x - cx) / 0.5 + 0.5, (-co.y - BZ_) / 0.5 + 0.5)
     lid = mesh_of_bm(pre + "Lid", db, ["hinoki"])
-    cleat = box(pre + "LidCleat", cx - 0.07, cx + 0.07, LID_Y + LID_T - 0.001, LID_Y + LID_T + 0.016, BZ + cleat_z - 0.011, BZ + cleat_z + 0.011, "sugi",
+    cleat = box(pre + "LidCleat", cx - 0.07, cx + 0.07, LID_Y_ + LID_T - 0.001, LID_Y_ + LID_T + 0.016, BZ_ + cleat_z - 0.011, BZ_ + cleat_z + 0.011, "sugi",
                 bev=0.004, seg=1)
     lid = join_into(lid, [cleat])
     lid.name = pre + "Lid"
-    bpy.context.scene.cursor.location = P(cx, LID_Y, BZ - LID_R)
+    bpy.context.scene.cursor.location = P(cx, LID_Y_, BZ_ - LID_R_)
     bpy.ops.object.select_all(action="DESELECT"); lid.select_set(True); bpy.context.view_layer.objects.active = lid
     bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
-    empty(pre + "Top", cx, BH - 0.05, BZ)
-    empty(pre + "Floor", cx, PLINTH + 0.012, BZ)
+    empty(pre + "Top", cx, BH_ - 0.05, BZ_)
+    empty(pre + "Floor", cx, PLINTH + 0.012, BZ_)
     return body, lid
 
 
 wood_bin("SinkBin", BX, "liner", 0.0)
 wood_bin("SinkBinRec", RX, "liner_rec", -0.062)
+# (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」, where he drew it: before the recycling bin, on the kitchen floor's edge by the
+# tatami. A third of the family, smaller (a kitchen's food bin is a bucket, not a bin): 18 cm across and 44 tall, a rice chest's lid (米びつ)
+# whose front half lifts on a hinge along its middle, so it stands open only half its width over the rim, under a server's tray held over
+# the bins; its bag a pale green. Its middle out past the recycling bin's toward the floor's edge (3.5 cm inside it) and before it, 2.6 cm
+# clear of the recycling bin's tag at its corner and 6 cm of its staves)
+FR0, FR1, FH = 0.076, 0.086, 0.44
+FX = RX - 0.085
+FZ = BZ + 0.249
+FOOD_HOOPS = ((0.05, 0.072), (0.36, 0.382))
+M["liner_food"] = pbr("SinkFoodLiner", lin("#bcd3a4"), rough=0.55)
+wood_bin("SinkFood", FX, "liner_food", 0.0, cz=FZ, r0=FR0, r1=FR1, h=FH, hoops=FOOD_HOOPS, half_lid=True)
+
+
+def food_r(y):
+    return FR0 + (FR1 - FR0) * y / FH
 
 # (where whoever empties them stands: before the pair, facing them)
 empty("SinkBinFront", (BX + RX) / 2, 0.0, BZ + BW / 2 + 0.42)
@@ -1180,9 +1249,10 @@ M["bottle_brown"] = pbr("SinkBinBottleBrown", lin("#5a3212"), rough=0.15)
 M["bottle_green"] = pbr("SinkBinBottleGreen", lin("#2f6b3c"), rough=0.15)
 
 
-def heap(name, x, mat, rise, seed_):
+def heap(name, x, mat, rise, seed_, z=None, half=None):
     """a heap filling a bag's round: a grid of 4 by 4 quads drawn into a round, its middle higher, every inner point a little up or down; its
-    origin at its foot"""
+    origin at its foot. (Item 1553) round (x, z), `half` across, for another of the family"""
+    BZ, HEAP_HALF = (globals()["BZ"] if z is None else z), (globals()["HEAP_HALF"] if half is None else half)
     rnd = __import__("random").Random(seed_)
     bm_ = bmesh.new()
     n = 4
@@ -1282,6 +1352,34 @@ for o_, x_ in ((rub_heap, BX), (rec_heap, RX)):
     bpy.ops.object.select_all(action="DESELECT"); o_.select_set(True); bpy.context.view_layer.objects.active = o_
     bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
     o_.location = P(x_, PLINTH + 0.012, BZ)
+# (item 1553) what's left of the plates in the food bin's pale green bag: rice, the fish's white flesh and its browned skin, shiso leaves,
+# grated daikon, a lemon's wedge, a slice of ginger, wet and heaped
+FOOD_HALF = food_r(PLINTH) - TUB_T - 0.007
+food_px = mix((0.5, 0.42, 0.3), (0.62, 0.55, 0.42), smooth(0.4, 0.9, fbm(NP, 6, 6, 4)))
+frnd = np.random.default_rng(53)
+for k in range(46):
+    cx_, cy_, r_ = frnd.uniform(0.08, 0.92), frnd.uniform(0.08, 0.92), frnd.uniform(0.012, 0.02)
+    food_px = mix(food_px, (0.95, 0.94, 0.9), smooth(r_, r_ * 0.55, np.hypot((hu - cx_) * 1.6, hv - cy_)))
+for k, (cx_, cy_, col, rr) in enumerate(((0.3, 0.35, (0.93, 0.9, 0.84), 0.1), (0.68, 0.62, (0.62, 0.38, 0.2), 0.08), (0.62, 0.28, (0.9, 0.88, 0.8), 0.07))):
+    blob = smooth(rr, rr * 0.7, np.hypot(hu - cx_, hv - cy_) + (fbm(NP, 7, 7, 3) - 0.5) * 0.06)
+    food_px = mix(food_px, col, blob)
+for k, (cx_, cy_, ang) in enumerate(((0.22, 0.7, 0.6), (0.75, 0.42, -0.4), (0.45, 0.82, 1.9))):
+    ca, sa = math.cos(ang), math.sin(ang)
+    du, dv = hu - cx_, hv - cy_
+    al, ac = du * ca + dv * sa, -du * sa + dv * ca
+    leaf = smooth(1.0, 0.85, np.hypot(al / 0.11, ac / 0.06))
+    food_px = mix(food_px, (0.22, 0.42, 0.16), leaf)
+    food_px = mix(food_px, (0.16, 0.3, 0.12), leaf * smooth(0.006, 0.002, np.abs(ac)))
+lem = smooth(0.06, 0.045, np.hypot(hu - 0.52, hv - 0.55)) * (hv < 0.55)
+food_px = mix(food_px, (0.95, 0.83, 0.25), lem)
+food_px = mix(food_px, (0.87, 0.76, 0.55), smooth(0.03, 0.02, np.hypot(hu - 0.84, hv - 0.78)))
+food_px = food_px * (0.92 + 0.1 * fbm(NP, 18, 18, 3))[..., None]
+M["foodheap"] = pbr("SinkFoodHeapPic", (1, 1, 1), tex=image("sink_food_heap", np.clip(food_px, 0, 1).astype(np.float32)), rough=0.4)
+food_heap = heap("SinkFoodHeap", FX, "foodheap", 0.026, 17, z=FZ, half=FOOD_HALF)
+bpy.context.scene.cursor.location = P(FX, 0.0, FZ)
+bpy.ops.object.select_all(action="DESELECT"); food_heap.select_set(True); bpy.context.view_layer.objects.active = food_heap
+bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+food_heap.location = P(FX, PLINTH + 0.012, FZ)
 # (the bags tied up and taken out: a lumpy sack gathered to a knot at its top, black for the rubbish and pale blue for the bottles and
 # cans; their origin at their knot, where a hand holds them)
 # (item 1381, the owner's 「記得丟垃圾或做資源回收時，要有該動作」「及垃圾袋的模型」: made over as a full bin bag is lifted out of a bin this
@@ -1340,14 +1438,15 @@ M["bag_rub"] = pbr("SinkBinBagPic", (1, 1, 1), tex=image("sink_bin_bag", bag_pic
 M["bag_rec"] = pbr("SinkBinRecBagPic", (1, 1, 1), tex=image("sink_bin_recbag", bag_pic(37, (0.65, 0.796, 0.89), True)), rough=0.38)
 
 
-def bin_bag(name, x0, y0, z0, mat, seed_):
-    """a full bag tied up (BAG, BAG_PLEAT, BAG_LUMP), its foot on (x0, y0, z0); its picture round it (u) and up it (v)"""
+def bin_bag(name, x0, y0, z0, mat, seed_, k_=1.0):
+    """a full bag tied up (BAG, BAG_PLEAT, BAG_LUMP), its foot on (x0, y0, z0); its picture round it (u) and up it (v). (Item 1553) `k_` its
+    size, of the pair's"""
     rnd = __import__("random").Random(seed_)
     bm_ = bmesh.new()
     uvl = bm_.loops.layers.uv.new("UVMap")
     H = BAG[-1][1]
     rings = []
-    for i, (r, h) in enumerate(BAG):
+    for i, (r, h) in enumerate((r_ * k_, h_ * k_) for (r_, h_) in BAG):
         ring = []
         for k in range(BAG_SEG):
             a = k / BAG_SEG * 2 * math.pi
@@ -1382,8 +1481,12 @@ def bin_bag(name, x0, y0, z0, mat, seed_):
     return o
 
 
-for nm, x_, mat, sd in (("SinkBinBag", BX, "bag_rub", 3), ("SinkBinRecBag", RX, "bag_rec", 5)):
-    b_ = bin_bag(nm, x_, PLINTH + 0.02, BZ, mat, sd)
+# (item 1553) the food bin's: smaller, a pale green, tied the same
+M["bag_food"] = pbr("SinkFoodBagPic", (1, 1, 1), tex=image("sink_food_bag", bag_pic(41, (0.62, 0.74, 0.5), False)), rough=0.4)
+FOOD_BAG_K = 0.72
+for nm, x_, mat, sd, z_, k_ in (("SinkBinBag", BX, "bag_rub", 3, BZ, 1.0), ("SinkBinRecBag", RX, "bag_rec", 5, BZ, 1.0),
+                                ("SinkFoodBag", FX, "bag_food", 9, FZ, FOOD_BAG_K)):
+    b_ = bin_bag(nm, x_, PLINTH + 0.02, z_, mat, sd, k_)
     # (and its tie's two ears standing up out of the knot, as a tied bin bag's handles do (item 369): two flat lobes, out each way; joined to
     # it, the knot's shade of its picture)
     for sd_ in (-1, 1):
@@ -1392,19 +1495,19 @@ for nm, x_, mat, sd in (("SinkBinBag", BX, "bag_rub", 3), ("SinkBinRecBag", RX, 
         bme = bmesh.new()
         euv = bme.loops.layers.uv.new("UVMap")
         bmesh.ops.create_cube(bme, size=1.0)
-        bmesh.ops.scale(bme, vec=Vector((0.03, 0.005, 0.056)), verts=bme.verts)
-        bmesh.ops.translate(bme, vec=Vector((0.0, 0.0, 0.026)), verts=bme.verts)
+        bmesh.ops.scale(bme, vec=Vector((0.03, 0.005, 0.056)) * k_, verts=bme.verts)
+        bmesh.ops.translate(bme, vec=Vector((0.0, 0.0, 0.026 * k_)), verts=bme.verts)
         bmesh.ops.rotate(bme, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(sd_ * 0.75, 3, "Y"), verts=bme.verts)
         for f in bme.faces:
             for lp in f.loops:
                 lp[euv].uv = (0.25, 0.9)
         bme.to_mesh(e_.data)
         bme.free()
-        e_.location = P(x_, PLINTH + 0.02 + BAG_KNOT + 0.006, BZ)
+        e_.location = P(x_, PLINTH + 0.02 + (BAG_KNOT + 0.006) * k_, z_)
         e_.data.materials.append(M[mat])
         bpy.ops.object.select_all(action="DESELECT"); e_.select_set(True); b_.select_set(True); bpy.context.view_layer.objects.active = b_
         bpy.ops.object.join()
-    bpy.context.scene.cursor.location = P(x_, PLINTH + 0.02 + BAG_KNOT, BZ)
+    bpy.context.scene.cursor.location = P(x_, PLINTH + 0.02 + BAG_KNOT * k_, z_)
     bpy.ops.object.select_all(action="DESELECT"); b_.select_set(True); bpy.context.view_layer.objects.active = b_
     bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
 # (a new bag brought back to go in (item 369, the owner's 「黃圈是?」: a flat black square at his belly read as nothing): a roll of black bin
@@ -1504,8 +1607,8 @@ JA = bpy.data.fonts.load(FONT_JA) if os.path.exists(FONT_JA) else ZH
 SYM = bpy.data.fonts.load(FONT_SYM) if os.path.exists(FONT_SYM) else None
 
 
-def print_on(name, body, size, x, y, font, mat="bin_ink", width=PLQ_W * 0.86):
-    bpy.ops.object.text_add(location=P(x, y, PLQ_Z + 0.0012), rotation=(math.pi / 2, 0, 0))
+def print_on(name, body, size, x, y, font, mat="bin_ink", width=PLQ_W * 0.86, z=None):
+    bpy.ops.object.text_add(location=P(x, y, (PLQ_Z if z is None else z) + 0.0012), rotation=(math.pi / 2, 0, 0))
     t = active()
     t.data.body = body
     t.data.size = size
@@ -1533,6 +1636,16 @@ print_on("SinkBinLabelJa", "燃えるゴミ", 0.019, BX, PLQ_Y - 0.019, JA)
 print_on("SinkBinRecLabelZh", "資源回收", 0.03, RX + 0.013, PLQ_Y + 0.011, ZH, width=PLQ_W * 0.64)
 print_on("SinkBinRecLabelJa", "びん・かん", 0.019, RX + 0.013, PLQ_Y - 0.019, JA, width=PLQ_W * 0.64)
 print_on("SinkBinRecMark", "\u267b", 0.042, RX - PLQ_W / 2 + 0.026, PLQ_Y - 0.002, SYM, mat="bin_white", width=0.042)
+# (item 1553) the food bin's tag, smaller, hung the same from its upper hoop; 「廚餘」 and 「生ごみ」 burnt in
+FPLQ_W, FPLQ_H, FPLQ_Y = 0.11, 0.06, 0.29
+FPLQ_Z = FZ + food_r(FPLQ_Y + FPLQ_H / 2) + 0.004 + TAG_T
+box("SinkFoodPlaque", FX - FPLQ_W / 2, FX + FPLQ_W / 2, FPLQ_Y - FPLQ_H / 2, FPLQ_Y + FPLQ_H / 2, FPLQ_Z - TAG_T, FPLQ_Z, "hinoki", bev=0.003, seg=1, tile=0.4)
+fhy = (FOOD_HOOPS[1][0] + FOOD_HOOPS[1][1]) / 2
+fhz = FZ + food_r(fhy) + HOOP_OUT
+for k, sx in enumerate((-1, 1)):
+    cord("SinkFoodCord%d" % k, (FX + sx * (FPLQ_W / 2 - 0.016), FPLQ_Y + FPLQ_H / 2 - 0.004, FPLQ_Z - TAG_T / 2), (FX + sx * 0.01, fhy, fhz + 0.0016))
+print_on("SinkFoodLabelZh", "廚餘", 0.026, FX, FPLQ_Y + 0.009, ZH, width=FPLQ_W * 0.8, z=FPLQ_Z)
+print_on("SinkFoodLabelJa", "生ごみ", 0.016, FX, FPLQ_Y - 0.016, JA, width=FPLQ_W * 0.8, z=FPLQ_Z)
 # (the lid's hole: a brass ring and a dark disc in it, a hair over the lid's top toward its front; drawn into the picture with the words)
 for nm, r_, mat in (("SinkBinRecRing", 0.05, "bin_ring"), ("SinkBinRecHole", 0.041, "bin_hole")):
     bpy.ops.mesh.primitive_circle_add(vertices=24, radius=r_, fill_type="NGON", location=P(RX, LID_Y + LID_T + (0.0012 if mat == "bin_ring" else 0.0018), BZ + 0.045))
@@ -1558,6 +1671,7 @@ SETS = (("SinkBasketSet", ("SinkBasket", "SinkRackPlate", "SinkRackBowl", "SinkR
         ("SinkDryerRack", ("SinkRackWire", "SinkDryerRack0", "SinkDryerRack1")),
         ("SinkTowelSet", ("SinkTowel",)),
         ("SinkBinSet", ("SinkBin",)),
+        ("SinkFoodSet", ("SinkFood",)),
         ("SinkDryerDoor", ("SinkDryerDoorBar", "SinkDryerGlass", "SinkDryerHandle")),
         ("SinkTapHandle", ("SinkTapStem", "SinkTapArm", "SinkTapKnob", "SinkTapCap")))
 holder = {}
@@ -1597,7 +1711,7 @@ for o in parts:
         o.matrix_parent_inverse = heap_.matrix_world.inverted()
         o.matrix_world = mw
 if os.environ.get("PREVIEW_OPEN"):
-    for nm in ("SinkBinLid", "SinkBinRecLid"):
+    for nm in ("SinkBinLid", "SinkBinRecLid", "SinkFoodLid"):
         o_ = bpy.data.objects[nm]
         o_.rotation_euler.x += 1.75
     for nm, k in (("SinkBinHeap", 0.6), ("SinkBinRecHeap", 0.45)):

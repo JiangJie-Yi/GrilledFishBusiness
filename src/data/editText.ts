@@ -34,6 +34,8 @@ export const EDIT_TEXT = {
     pivotAabb: '中心點重設到 AABB 中心（對齊店裡座標的外框的正中間），物件不動',
     pivotObb: '中心點重設到 OBB 中心（沿物件自己方向的外框的正中間），物件不動',
     paths: '動線圖：地上畫出擋路的範圍（紅）、員工常走的路線（藍）、正在走的路線（黃）、客人的路線（綠）；移動家具時跟著重算', pathsOn: '顯示動線圖', pathsOff: '隱藏動線圖',
+    grid: '地板格子：每格一個人的寬，格子上寫著現在站了幾個人；2 個人的格子淡橘、3 個人以上深紅', gridOn: '顯示地板格子', gridOff: '隱藏地板格子',
+    gridTitle: '地板格子', gridCell: '每格一人寬', gridPeople: (n: number) => `在場 ${n} 人`, gridTwo: (k: number) => `2 人的格 ${k}`, gridMore: (k: number) => `3 人以上的格 ${k}`,
     zoneAdd: '加一塊禁區：地上的紅框，員工的路線會繞開它；用移動、縮放調位置和大小，選了按 Delete 刪掉', zoneAdded: (n: number) => `加了禁區 ${n}：拖到要空出來的地方`, zoneRemoved: '刪掉禁區',
     pivotReset: (kind: string) => `中心點已重設到 ${kind} 中心`,
     pivotNone: '先選一件擺設或一個群組',
@@ -121,6 +123,8 @@ export const EDIT_TEXT = {
     pivotAabb: 'ピボットを AABB の中心へ（店の座標にそろえた外枠の真ん中）。物は動かない',
     pivotObb: 'ピボットを OBB の中心へ（物自身の向きの外枠の真ん中）。物は動かない',
     paths: '動線図：床に通れない範囲（赤）、スタッフのいつもの道（青）、今歩いている道（黄）、客の道（緑）。家具を動かすと引き直す', pathsOn: '動線図を表示', pathsOff: '動線図を隠す',
+    grid: '床のマス目：1 マスはひとり分の幅。マスに今立っている人数を表示し、2 人のマスは薄いオレンジ、3 人以上は濃い赤', gridOn: '床のマス目を表示', gridOff: '床のマス目を隠す',
+    gridTitle: '床のマス目', gridCell: '1 マスひとり分', gridPeople: (n: number) => `店内 ${n} 人`, gridTwo: (k: number) => `2 人のマス ${k}`, gridMore: (k: number) => `3 人以上のマス ${k}`,
     zoneAdd: '立入禁止区域を追加：床の赤い枠、スタッフの道はここを避ける。移動・拡縮で調整、選んで Delete で削除', zoneAdded: (n: number) => `立入禁止区域 ${n} を追加：空けたい所へ動かす`, zoneRemoved: '立入禁止区域を削除',
     pivotReset: (kind: string) => `ピボットを ${kind} の中心へ`,
     pivotNone: '先に物かグループを選ぶ',
@@ -207,6 +211,8 @@ export const EDIT_TEXT = {
     pivotAabb: 'Pivot to the AABB centre (the box squared to the shop), the piece staying put',
     pivotObb: 'Pivot to the OBB centre (the box along the piece itself), the piece staying put',
     paths: 'Paths: what stands in the way (red), the staff\'s usual ways (blue), the ways being walked (yellow), the customers\' (green); redrawn as things are moved', pathsOn: 'Paths shown', pathsOff: 'Paths hidden',
+    grid: 'Floor grid: each cell one body wide, marked with how many stand in it now; two in a cell light orange, three or more deep red', gridOn: 'Floor grid shown', gridOff: 'Floor grid hidden',
+    gridTitle: 'Floor grid', gridCell: 'One body a cell', gridPeople: (n: number) => `${n} about`, gridTwo: (k: number) => `Cells with 2: ${k}`, gridMore: (k: number) => `With 3 or more: ${k}`,
     zoneAdd: 'Add a keep-clear patch: a red square on the floor the staff\'s ways go round; move and size it, Delete to take it up', zoneAdded: (n: number) => `Keep-clear patch ${n} added: move it where it should stay clear`, zoneRemoved: 'Keep-clear patch taken up',
     pivotReset: (kind: string) => `Pivot set to the ${kind} centre`,
     pivotNone: 'Pick a piece or a group first',
@@ -373,6 +379,13 @@ PIECES_EN['倉庫電視'] = 'Stock room TV'
 // (item 1598: the TV over the way in, inside)
 PIECES_JA['電視'] = 'テレビ'
 PIECES_EN['電視'] = 'TV'
+// (item 1553: the food bin before the recycling bin by the sink, for what the customers leave on their plates; named apart from the hearth's
+// 廚餘桶 (生ごみ入れ, Scraps bin))
+PIECES_JA['剩菜廚餘桶'] = '残飯入れ'
+PIECES_EN['剩菜廚餘桶'] = 'Leftovers bin'
+// (and the food waste drum out front its bag's poured out into, beside the recycling bins: guestbar/foodDrum)
+PIECES_JA['廚餘回收桶'] = '生ごみ回収容器'
+PIECES_EN['廚餘回收桶'] = 'Food waste drum'
 export const NAMED_PIECES: Record<string, string> = { 'skewer-tray': '回收燒烤串木桶', 'skewer-holder': '燒烤串木桶' }
 PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'
