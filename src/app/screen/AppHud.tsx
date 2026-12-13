@@ -90,12 +90,13 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
             it says the click took, the shop shutting once those in have gone) */}
         {ai && closing
           ? <><Glyph id="lantern" size={12} /><span className="ai-long">{tl(lang, '準備', '閉店', 'Closing')}{lang !== 'en' && <><br />{tl(lang, '閉店', '準備', '')}</>}</span></>
-          : <Glyph id="lantern" size={15} />}
+          : <Glyph id="lantern" size={22} />}
       </button>
       {/* (each round button says what it does as the pointer rests on it (item 273): these three only told a screen reader) */}
       <button type="button" className="lang-toggle" onClick={toggleLang} aria-label={UI[lang].langLabel} title={UI[lang].langLabel}>
-        {/* (item 1610: the globe; the language it goes to, that was under it, taken off in item 1644: the pointer's tip says it) */}
-        <Glyph id="globe" size={15} />
+        {/* (item 1610: the globe; the language it goes to, that was under it, taken off in item 1644: the pointer's tip says it. Item 1660,
+            the owner's 「icon都太小了，且語系要用文字」: the language it's in now, in a word, not the globe) */}
+        <span className="lang-word" aria-hidden="true">{tl(lang, '中', '日', 'EN')}</span>
       </button>
       {/* (the cover over the move up to the room upstairs and back down (item 350)) */}
       <FloorCover go={floorGo} lang={lang} />
@@ -146,7 +147,7 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
       <button type="button" className={`speed-toggle${speed > 1 ? ' is-on' : ''}`} onClick={() => setSpeed((v) => (v > 1 ? 1 : 2))}
         aria-pressed={speed > 1} title={tl(lang, '快速 ×2', '早送り ×2', 'Fast ×2')}>
         {/* (item 1610: its ▶▶ there on too, over the ×2, as the shop's lantern over its word) */}
-        <Glyph id="fast" size={speed > 1 ? 14 : 16} />{speed > 1 && <span>×2</span>}
+        <Glyph id="fast" size={speed > 1 ? 17 : 22} />{speed > 1 && <span>×2</span>}
       </button>
     </>
   )
