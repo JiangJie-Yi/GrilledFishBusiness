@@ -402,6 +402,16 @@ NET, NET_STEP, NET_AT, NET_CROSS = 5, 0.33, 0.35, math.radians(76)
 # the inner knots on the spokes by the tuft, the middle ones between each two spokes, the outer ones on the spokes again; and where the
 # strings go in under the rolled rim, between each two spokes)
 SPOKES, WEB_R = 10, (0.27, 0.45, 0.63, 0.9)
+# (item 1663, the owner's 「束口做出來」, a red circle round the painted tuft: the mat's mouth at the lid's middle, gathered and tied, made now:
+# KNOT_N round; its rings (radius, height over TOP, metres): its foot wide where the pleats are drawn in, sunk a hair into the lid; its
+# waist, tied (a bulge where the twine's wound); its cut straws flared out over that, their ends ragged; their tops. Its pictures: its foot
+# the lid's own from above; its waist's twine and its brush's side each a strip in a corner of the lid's picture, outside the round the lid
+# uses (KNOT_BIND, KNOT_SIDE: u0, v0, u1, v1); its top the picture's middle, KNOT_TOP_UV of its size (under the knot the lid's own middle's
+# never seen))
+KNOT_N = 12
+KNOT_RINGS = ((0.024, -0.0015), (0.0145, 0.010), (0.0152, 0.0135), (0.0138, 0.017), (0.0185, 0.026), (0.0100, 0.0295))
+KNOT_BIND, KNOT_SIDE = (0.015, 0.015, 0.2, 0.06), (0.8, 0.015, 0.985, 0.06)
+KNOT_TOP_UV = 0.68
 # (the pine's and the chrysanthemums' colours)
 NEEDLE_DARK, NEEDLE_LIGHT, NEEDLE_EDGE = (0.15, 0.42, 0.19), (0.46, 0.74, 0.31), (0.07, 0.22, 0.1)
 BARK, BARK_EDGE = (0.34, 0.22, 0.14), (0.13, 0.08, 0.05)
@@ -733,6 +743,19 @@ def paint_sides(ink):
     ink.onto(out)
     # (the print's on the mat itself: what it's printed over showing a little in the mat's lines)
     out[:] = mix(out, bare, INK_GAP * weave)
+    # (item 1663, the owner's red ticks round the lid's edge, seen from over it: that outermost round's the shoulder, the mat rolled in over
+    # it to the lid; the lid's pleats' creases go on down it (pleat_bounds: the very same), deep, lines, fading out down it; under the ropes)
+    _, bnd = pleat_bounds()
+    for k in range(3):
+        b = 2 - k
+        col, h = out[b * RH:(b + 1) * RH], hgt[b * RH:(b + 1) * RH]
+        cov = np.zeros((RH, SW), np.float32)
+        for a in bnd:
+            ex = ((X - a / (2 * math.pi) * SW + SW / 2) % SW) - SW / 2
+            cov = np.maximum(cov, line_cov(ex, 2.0))
+        fade = smooth(0.89 * RH, 0.95 * RH, vp)
+        col[:] = col * (1 - 0.5 * cov * fade)[..., None]
+        h[:] = h - 0.3 * cov * fade
     hi, mid, edge = ROPE_HI, ROPE_MID, ROPE_EDGE
     rw = ROPE_R / (2 * math.pi * R) * SW
     half = BAND_R / HT * RH
@@ -854,6 +877,16 @@ def between(path, s0, s1):
     return [ends[0]] + [tuple(p) for p in mid] + [ends[1]]
 
 
+def pleat_bounds():
+    """(item 1663) where round the lid its pleats lie over each other (their creases: angles in the barrel's own frame, as the sides'
+    picture's u goes round it), and the lid's run of chance after them: the shoulder's creases (paint_sides) are the lid's own"""
+    rnd = np.random.default_rng(1411)
+    tau = 2 * math.pi
+    wd = 1 + rnd.uniform(-0.2, 0.2, PLEATS)
+    bnd = np.sort((np.cumsum(wd) / wd.sum() * tau + rnd.uniform(0, tau)) % tau)
+    return rnd, bnd
+
+
 def paint_lid(straw):
     """the lids' picture (as its file runs, the barrel's +y up it), painted after the scan's lids (item 1411, the owner's, 2026-12-10, with a
     picture of one from above: 「上面這一圈需再做調整」; item 1394's was thin creases, an uneven web of twine, some of its rounds broken off, and
@@ -870,12 +903,11 @@ def paint_lid(straw):
     px, py = (xx - n / 2) / sc, (n / 2 - yy) / sc
     rr, th = np.hypot(px, py), np.arctan2(py, px)
     base = np.asarray(straw, np.float32)
-    rnd = np.random.default_rng(1411)
+    rnd, bnd = pleat_bounds()
     mm = sc / (R * PROFILE[-1][1] * 1000)                  # (its pixels a millimetre: the picture's half the lid's rim)
-    # (the pleats: each one's creases leaning round as they go in, by SWIRL at the tuft; their widths uneven)
+    # (the pleats: each one's creases leaning round as they go in, by SWIRL at the tuft; their widths uneven (pleat_bounds: the shoulder's
+    # creases the same, item 1663))
     warp = (th - SWIRL * (RO - rr) / (RO - RT)) % tau
-    wd = 1 + rnd.uniform(-0.2, 0.2, PLEATS)
-    bnd = np.sort((np.cumsum(wd) / wd.sum() * tau + rnd.uniform(0, tau)) % tau)
     span = (np.roll(bnd, -1) - bnd) % tau
     j = (np.searchsorted(bnd, warp, side="right") - 1) % PLEATS
     da = (warp - bnd[j]) % tau
@@ -890,16 +922,33 @@ def paint_lid(straw):
     k = 1 - 0.045 * hsh(np.floor(g_) + 31.0 * j, 5.0)
     k = k * (1 - 0.055 * line_cov((g_ - np.round(g_)) * G, 1.4))
     k = k * (1 - 0.17 * line_cov(drow, 2.8))
-    hp = 0.5 + 0.35 * np.exp(-l0 / 16.0) - 0.32 * np.exp(-l1 / 8.0) - 0.18 * np.exp(-(drow / 2.6) ** 2) + 0.05 * np.cos(tau * g_)
-    # (a few folds in from the rim, part of the way, fading out)
+    # (item 1663, the owner's 「外面的要深些，裡面的淡一點，要有皺褶的線條，而非陰影」: the pleats lie flat (item 1411's each lifted at its
+    # edge, and the toon's light threw a shade off it), only a narrow groove at each crease, under its line)
+    hp = 0.5 - 0.2 * np.exp(-((l1 - 1.2) / 1.8) ** 2) - 0.18 * np.exp(-(drow / 2.6) ** 2) + 0.05 * np.cos(tau * g_)
+    # (a few folds in from the rim, part of the way, fading out: a line each, no shade (item 1663))
     for a in rnd.uniform(0, tau, 4):
         r0 = rnd.uniform(0.55, 0.68)
         fade = smooth(r0, r0 + 0.12, rr)
         dd = (((warp - a + math.pi) % tau) - math.pi) * rr * sc
-        k = k * (1 - fade * (0.2 * line_cov(dd, 2.2) + 0.1 * smooth(9.0, 6.0, dd) * (dd > 0)))
-        hp = hp - fade * 0.15 * np.exp(-np.abs(dd) / 6.0)
-    # (where the next pleat lies over it: that one's shadow, a crisp band, and a line along its edge)
-    k = k * (1 - 0.25 * smooth(14.0, 11.0, l1)) * (1 - 0.1 * smooth(27.0, 22.0, l1)) * (1 - 0.36 * line_cov(l1 - 1.2, 2.8))
+        k = k * (1 - fade * 0.15 * line_cov(dd, 2.0))
+        hp = hp - fade * 0.12 * np.exp(-(dd / 1.6) ** 2)
+    # (where the next pleat lies over it: a line along its edge (item 1663: no shadow band by it, item 1411's), light in the middle and
+    # darker as it goes out to the rolled rim; round the knot, the mat drawn in to it: short creases, lighter still, on the knot's foot too)
+    k = k * (1 - (0.16 + 0.2 * smooth(0.15, RO, rr)) * line_cov(l1 - 1.2, 2.4))
+
+    def to_px(p):
+        return (n / 2 + p[0] * sc, n / 2 - p[1] * sc)
+    kb = KNOT_RINGS[0][0] / (R * PROFILE[-1][1])
+    gr_ = np.random.default_rng(1663)
+    for q in range(28):
+        a = tau * (q + gr_.uniform(-0.35, 0.35)) / 28
+        r0_, r1_, bend = kb * 0.55, kb + gr_.uniform(0.03, 0.11), gr_.uniform(-0.3, 0.3)
+        pts = [to_px((math.cos(a + bend * s * s) * (r0_ + (r1_ - r0_) * s), math.sin(a + bend * s * s) * (r0_ + (r1_ - r0_) * s)))
+               for s in np.linspace(0, 1, 6)]
+        d = sd_path(xx, yy, pts, 0.0)
+        fd = smooth(r1_, r1_ - 0.03, rr)
+        k = k * (1 - 0.14 * fd * line_cov(d, 2.2))
+        hp = hp - 0.1 * fd * np.exp(-(d / 1.5) ** 2)
     col = base[None, None, :] * k[..., None]
     h = hp.copy()
     # (item 1636, the owner's 「繩子這還是有點怪，不應該有橫線，你應該要照他的線路走，不適獨自研發」, the scan's barrels beside ours: item
@@ -908,9 +957,6 @@ def paint_lid(straw):
     # turns of twine square to its way out. Item 1411's lines' chances drawn as they were, not drawn: the tuft's after them as before)
     twine_lines(rnd)
     web, knots = twine_web(np.random.default_rng(1636))
-
-    def to_px(p):
-        return (n / 2 + p[0] * sc, n / 2 - p[1] * sc)
     for path in web:
         twine_over(col, h, [to_px(p) for p in path], sc, ROPE_HI, ROPE_MID, ROPE_EDGE)
     for (kx, ky), out_ in knots:
@@ -920,51 +966,86 @@ def paint_lid(straw):
         for q_ in (-3.0, 3.0):
             cx, cy = x + q_ * math.cos(ang), y + q_ * math.sin(ang)
             straw_on(col, h, [(cx - 9 * ca, cy - 9 * sa_), (cx + 9 * ca, cy + 9 * sa_)], 2.4, 2.4, ROPE_HI, ROPE_HI, ROPE_EDGE, 2.4)
-    # (the tuft's shadow on the mat, a crisp one, a little down and right of it; then its straws, the long ones first, each from near its
-    # middle out, a little bent, a line down its side)
-    ox, oy = 7.0 / sc, -7.0 / sc
-    rs = np.hypot(px - ox, py - oy)
-    wob = RT * (1.12 + 0.07 * np.sin(7 * th + 1.3) + 0.05 * np.sin(13 * th + 0.4) + 0.03 * np.sin(29 * th))
-    under = smooth(wob + 0.006, wob - 0.006, rs) * (rr < RO)
-    col *= (1 - 0.22 * under)[..., None]
-    LINE = base * 0.6
-    straws = []
-    for q in range(84):
-        a = tau * (q + rnd.uniform(-0.8, 0.8)) / 84
-        r1 = RT * (rnd.uniform(0.82, 1.1) if rnd.random() < 0.85 else rnd.uniform(1.1, 1.25))
-        a0 = a + rnd.uniform(-0.9, 0.9)
-        p0 = np.array([math.cos(a0), math.sin(a0)]) * RT * rnd.uniform(0.05, 0.3)
-        p2 = np.array([math.cos(a), math.sin(a)]) * r1
-        perp = np.array([-math.sin(a), math.cos(a)])
-        p1 = (p0 + p2) / 2 + perp * r1 * rnd.uniform(-0.3, 0.3)
-        straws.append((r1, p0, p1, p2, rnd.uniform(0.92, 1.0)))
-    straws.sort(key=lambda s: -s[0])
-    for r1, p0, p1, p2, shade in straws:
-        pts = [to_px(p) for p in bezier(tuple(p0), tuple(p1), tuple(p2), 6)]
-        straw_on(col, h, pts, 4.6, 4.0, base * shade * 0.86, base * shade, LINE, 1.2 + 0.5 * (1.25 - r1 / RT))
-    for _ in range(22):
-        a, r = rnd.uniform(0, tau), RT * rnd.uniform(0.25, 0.5)
-        p0 = np.array([math.cos(a), math.sin(a)]) * RT * rnd.uniform(0.0, 0.35)
-        b = a + rnd.uniform(-1.2, 1.2)
-        p2 = p0 + np.array([math.cos(b), math.sin(b)]) * r
-        straw_on(col, h, [to_px(tuple(p0)), to_px(tuple(p2))], 4.4, 4.0, base * 0.94, base, LINE, 1.9)
+    # (item 1663: no painted tuft, its shadow and its straws: the knot's made (barrel), its own faces' pictures painted at the end)
     # (the rim: the mat rolled over the shoulder over the net's ends, its straws slanting round it; each pleat's crease going on across it,
     # shadowed on one side; a line and a crisp shadow inside it)
     roll = smooth(RO - 1.0 / sc, RO + 1.0 / sc, rr)
     sd = ((th * sc + (rr - RO) * sc * 0.9) % 24.0) - 12.0
     kr = 1 - 0.07 * line_cov(sd, 2.4)
+    gv = np.zeros_like(rr)
     for a in bnd:
         dd = (((th - a + math.pi) % tau) - math.pi) * rr * sc
-        ln = smooth(RO, RO + 0.02, rr) * smooth(0.98, 0.9, rr)
-        kr = kr * (1 - ln * (0.1 * line_cov(dd, 2.4) + 0.09 * smooth(12.0, 4.0, dd) * (dd > 0)))
+        # (item 1663, the owner's red ticks round its edge: its creases deep here, lines (item 1411's a faint line and a shade), on out to
+        # its edge, where the shoulder's go on (paint_sides); a groove under each)
+        ln = smooth(RO, RO + 0.02, rr) * smooth(1.04, 1.0, rr)
+        kr = kr * (1 - ln * 0.5 * line_cov(dd, 3.0))
+        gv = np.maximum(gv, ln * np.exp(-(dd / 2.2) ** 2))
     col = mix(col, base[None, None, :] * kr[..., None], roll)
-    h = h * (1 - roll) + roll * (0.8 + 0.5 * np.sin(np.clip((rr - RO) / (1 - RO), 0, 1) * math.pi))
+    h = h * (1 - roll) + roll * (0.8 + 0.5 * np.sin(np.clip((rr - RO) / (1 - RO), 0, 1) * math.pi) - 0.3 * gv)
     dr = (RO - rr) * sc
-    inside = (dr > 0) & (rr > RT * 1.4)
-    col *= (1 - 0.16 * smooth(9.0, 6.5, dr) * inside - 0.3 * line_cov(dr, 3.0))[..., None]
+    # (a line inside it where it's rolled over (item 1663: the shade inside it gone))
+    col *= (1 - 0.3 * line_cov(dr, 3.0))[..., None]
+    paint_knot(col, h, xx, yy, n, base)
     col = col.reshape(LN, 2, LN, 2, 3).mean(axis=(1, 3))
     h = h.reshape(LN, 2, LN, 2).mean(axis=(1, 3))
     return col, h
+
+
+def paint_knot(col, h, xx, yy, n, base):
+    """(item 1663) the knot's own pictures on the lid's, painted twice as fine with it: its top, the straws' cut ends seen end on, in the
+    picture's middle (its top's faces laid on it at KNOT_TOP_UV of their size); the twine wound round its waist, and its brush's side (the
+    cut straws up it, flaring), each in its strip in a corner (KNOT_BIND, KNOT_SIDE: u round it once, v up it)"""
+    rng_ = np.random.default_rng(16631)
+    rt_ = R * PROFILE[-1][1]
+    cx = cy = n / 2
+    # (its top: cut straws packed close, each a ring (its hollow end darker), their gaps dark; out to the gather's share, where the knot's
+    # foot's own picture (the lid's) starts)
+    rad = KNOT_RINGS[1][0] / rt_ * n / 2 * 0.985
+    top = np.hypot(xx - cx, yy - cy) < rad
+    col[top] = base * 0.62
+    h[top] = 0.35
+    step = 9.0
+    for gy in np.arange(cy - rad, cy + rad + step, step * 0.866):
+        off = (round((gy - cy) / (step * 0.866)) % 2) * step / 2
+        for gx in np.arange(cx - rad - step + off, cx + rad + step, step):
+            px_, py_ = gx + rng_.uniform(-1.6, 1.6), gy + rng_.uniform(-1.6, 1.6)
+            if math.hypot(px_ - cx, py_ - cy) > rad - 2.0:
+                continue
+            rs = rng_.uniform(3.4, 4.4)
+            x0, x1, y0, y1 = int(px_ - rs - 2), int(px_ + rs + 3), int(py_ - rs - 2), int(py_ + rs + 3)
+            d = np.hypot(xx[y0:y1, x0:x1] - px_, yy[y0:y1, x0:x1] - py_)
+            fill = np.clip(rs + 0.5 - d, 0, 1)
+            c_ = base * rng_.uniform(0.9, 1.02) * (1 - 0.45 * line_cov(d - rs + 0.9, 1.6))[..., None] * (1 - 0.3 * np.clip(1.6 - d, 0, 1))[..., None]
+            col[y0:y1, x0:x1] = mix(col[y0:y1, x0:x1], c_, fill)
+            h[y0:y1, x0:x1] = h[y0:y1, x0:x1] * (1 - fill) + fill * (0.6 + 0.25 * np.sqrt(np.clip(1 - (d / rs) ** 2, 0, 1)))
+
+    def strip(box):
+        u0, v0, u1, v1 = box
+        xa, xb, ya, yb = u0 * n, u1 * n, (1 - v1) * n, (1 - v0) * n
+        sl = (slice(int(ya) - 2, int(yb) + 3), slice(int(xa) - 2, int(xb) + 3))
+        return sl, xx[sl], yy[sl], xa, xb, ya, yb
+    # (its waist: the twine wound round it four times, a little on the slant (a turn's width up once round, so it meets itself), a dark
+    # line between the turns, its strands twisted)
+    sl, X_, Y_, xa, xb, ya, yb = strip(KNOT_BIND)
+    ph = (yb - Y_) / (yb - ya) * 4 + (X_ - xa) / (xb - xa)
+    half = (yb - ya) / 8
+    d = (ph - np.floor(ph) - 0.5) * 2 * half
+    tw = np.sin((X_ * 0.9 + d * 2.2) * 0.8)
+    c_ = mix(np.broadcast_to(ROPE_MID, X_.shape + (3,)), np.broadcast_to(ROPE_HI, X_.shape + (3,)), smooth(-0.2, 0.3, tw))
+    col[sl] = c_ * (1 - 0.5 * line_cov(np.abs(d) - half + 0.6, 1.8))[..., None]
+    h[sl] = 0.7 + 0.3 * np.sqrt(np.clip(1 - (d / half) ** 2, 0, 1))
+    # (its brush's side: the cut straws up it from the twine, each a shade apart with a line between, lighter up toward their cut ends,
+    # each cut at its own height (a ragged line near the top))
+    sl, X_, Y_, xa, xb, ya, yb = strip(KNOT_SIDE)
+    fv = np.clip((yb - Y_) / (yb - ya), 0, 1)
+    sp = 5.0
+    s_ = np.floor((X_ - xa) / sp)
+    ds = (X_ - xa) - (s_ + 0.5) * sp
+    c_ = base[None, None, :] * ((0.88 + 0.12 * hsh(s_, 7.0)) * (0.92 + 0.12 * fv))[..., None]
+    c_ = c_ * (1 - 0.32 * line_cov(sp / 2 - np.abs(ds), 1.4))[..., None]
+    c_ = c_ * (1 - 0.4 * line_cov((fv - (0.94 - 0.08 * hsh(s_, 9.0))) * (yb - ya), 1.6))[..., None]
+    col[sl] = c_
+    h[sl] = 0.55 + 0.2 * (1 - (2 * ds / sp) ** 2)
 
 
 def twine_lines(rnd):
@@ -1137,6 +1218,44 @@ def barrel(at, turn, k):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     lid_tree = BVHTree.FromBMesh(bm)          # (to lay the ropes over it on its own faces)
     fin(mesh_obj(f"KomoLid{k}", bm), "lid")
+    # (item 1663, the owner's 「束口做出來」: the knot at the lid's middle (KNOT_RINGS), its own mesh after the lid's tree (the ropes are laid
+    # on the lid alone); its brush's rim a little ragged; its pictures as KNOT_RINGS' note has them)
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    kr_ = random.Random(1663 + k)
+    kn = []
+    for j, (r_, z_) in enumerate(KNOT_RINGS):
+        ring = []
+        for i in range(KNOT_N):
+            a = 2 * math.pi * i / KNOT_N
+            jr = 1 + kr_.uniform(-0.08, 0.08) if j == 4 else 1.0
+            jz = kr_.uniform(-0.0012, 0.0012) if j == 4 else 0.0
+            ring.append(bm.verts.new((math.cos(a) * r_ * jr, math.sin(a) * r_ * jr, TOP + z_ + jz)))
+        kn.append(ring)
+
+    def uv_from_above(v, s):
+        return (0.5 + s * v.co.x / rt * 0.5, 0.5 + s * v.co.y / rt * 0.5)
+    for j in range(len(KNOT_RINGS) - 1):
+        lo_, hi_ = kn[j], kn[j + 1]
+        for i in range(KNOT_N):
+            i2 = (i + 1) % KNOT_N
+            quad = (lo_[i], lo_[i2], hi_[i2], hi_[i])
+            f = bm.faces.new(quad)
+            if j in (0, 4):
+                uvs = [uv_from_above(v, 1.0 if j == 0 else KNOT_TOP_UV) for v in quad]
+            else:
+                ku0, kv0, ku1, kv1 = KNOT_BIND if j < 3 else KNOT_SIDE
+                fa, fb = ((0.0, 0.5), (0.5, 1.0))[j - 1] if j < 3 else (0.0, 1.0)
+                ua, ub = ku0 + (ku1 - ku0) * i / KNOT_N, ku0 + (ku1 - ku0) * (i + 1) / KNOT_N
+                va, vb = kv0 + (kv1 - kv0) * fa, kv0 + (kv1 - kv0) * fb
+                uvs = [(ua, va), (ub, va), (ub, vb), (ua, vb)]
+            for l, uvq in zip(f.loops, uvs):
+                l[uvl].uv = uvq
+    for f in ladder_fill(bm, kn[-1]):
+        for l in f.loops:
+            l[uvl].uv = uv_from_above(l.vert, KNOT_TOP_UV)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    fin(mesh_obj(f"KomoKnot{k}", bm), "lid")
     # (the ropes: half-rounds over the body, laid with the sides' own picture as the body is (round it and up it), so the rope painted
     # there is what's on them)
     bm = bmesh.new()
@@ -1341,6 +1460,15 @@ rise += 0.0015
 for o in top_one:
     o.matrix_world = Matrix.Translation((0, 0, rise)) @ o.matrix_world
 print("KOMO_RISE", round(rise, 4))
+# (item 1663) the knots' room: each lower one's nearest the barrel sat on them, and each one's nearest its own barrel's ropes
+top_tree = world_tree(top_one)
+for k_ in (0, 1):
+    kn_ = bpy.data.objects[f"KomoKnot{k_}"]
+    print("KOMO_KNOT_GAP", k_, round(min(top_tree.find_nearest(kn_.matrix_world @ v.co)[3] for v in kn_.data.vertices), 4))
+for k_ in range(3):
+    kn_, rp_ = bpy.data.objects[f"KomoKnot{k_}"], bpy.data.objects[f"KomoRopes{k_}"]
+    rt_tree = world_tree([rp_])
+    print("KOMO_KNOT_ROPE", k_, round(min(rt_tree.find_nearest(kn_.matrix_world @ v.co)[3] for v in kn_.data.vertices), 4))
 
 side_col, side_nrm, lid_col, lid_nrm, (rope_lo, rope_hi) = paint_all()
 
