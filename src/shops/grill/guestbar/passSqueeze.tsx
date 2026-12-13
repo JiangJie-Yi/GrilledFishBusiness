@@ -147,12 +147,15 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
         const room = head ? widthAt(head, mx, mz, -uz, ux) : Infinity
         const dx = mx - T.ox, dz = mz - T.oz
         const others = Math.max(0, crowdNear(t, dx * T.ax + dz * T.az, dx * T.lx + dz * T.lz) - 2)
-        const want = squeezeWant(MEET.along, MEET.across, MEET.rel, room, others, a.stood || b.stood)
-        if (want <= 0) continue
+        // (each one's own: one not squeezing yet doesn't begin as the other's all but by them, or by already)
+        const aOn = a.sq.phase > 0, bOn = b.sq.phase > 0
+        const wa = squeezeWant(MEET.along, MEET.across, MEET.rel, room, others, a.stood || b.stood, aOn)
+        const wb = aOn === bOn ? wa : squeezeWant(MEET.along, MEET.across, MEET.rel, room, others, a.stood || b.stood, bOn)
+        if (wa <= 0 && wb <= 0) continue
         // (the side each will pass the other on: where the other's going to be from them as they're abreast, as they're going now)
         const sx = px + vx * tm, sz = pz + vz * tm
-        if (want > a.want) { a.want = want; a.with = b; a.turn = sideOnTurn(a.fx, a.fz, ux, uz, px, pz, a.stood); a.side = sideOf(a.fx, a.fz, sx, sz) }
-        if (want > b.want) { b.want = want; b.with = a; b.turn = sideOnTurn(b.fx, b.fz, -ux, -uz, -px, -pz, b.stood); b.side = sideOf(b.fx, b.fz, -sx, -sz) }
+        if (wa > a.want) { a.want = wa; a.with = b; a.turn = sideOnTurn(a.fx, a.fz, ux, uz, px, pz, a.stood); a.side = sideOf(a.fx, a.fz, sx, sz) }
+        if (wb > b.want) { b.want = wb; b.with = a; b.turn = sideOnTurn(b.fx, b.fz, -ux, -uz, -px, -pz, b.stood); b.side = sideOf(b.fx, b.fz, -sx, -sz) }
       }
     }
     for (let i = 0; i < n; i++) {

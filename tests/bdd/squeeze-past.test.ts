@@ -17,7 +17,7 @@ function pass({ apart = 0.36, v = 1, gap = 3, room = Infinity, dt = 1 / 60, othe
     for (const [me, other, stood] of [[a, b, false], [b, a, bStood]] as const) {
       const ox = other.p[0] - me.p[0], oz = other.p[1] - me.p[1]
       meetOf(ox, oz, other.v[0] - me.v[0], other.v[1] - me.v[1], meet)
-      const want = squeezeWant(meet.along, meet.across, meet.rel, room, others, bStood)
+      const want = squeezeWant(meet.along, meet.across, meet.rel, room, others, bStood, me.s.phase > 0)
       const ux = (other.v[0] - me.v[0]) / (meet.rel || 1), uz = (other.v[1] - me.v[1]) / (meet.rel || 1)
       // (facing their way as a figure's yaw has it: +z ahead; here along x, so the turn's taken in that frame)
       const turn = sideOnTurn(me.f[0], me.f[1], ux, uz, ox, oz, stood)
@@ -62,7 +62,7 @@ feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
     })
   })
 
-  scenario('並肩走、或兩個人都站著，不算錯身', ({ then, and }) => {
+  scenario('並肩走、或兩個人都站著，不算錯身', ({ then, and, but }) => {
     then('一起往同一個方向走的兩個人不擠', () => {
       const m = meetOf(0, 0.3, 0, 0, { along: 0, across: 0, rel: 0 })
       expect(squeezeWant(m.along, m.across, m.rel, Infinity, 0)).toBe(0)
@@ -78,6 +78,16 @@ feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
     and('排隊時旁邊的人往前挪一小步（很慢），站在旁邊的人不必側身，人再多也一樣', () => {
       const m = meetOf(0.05, BODY + 0.12, -0.3, 0, { along: 0, across: 0, rel: 0 })
       expect(squeezeWant(m.along, m.across, m.rel, Infinity, 5, true)).toBe(0)
+    })
+    and('並排站著的人起步走開（平常的步速），站在旁邊的人也不側身：已經並排了，來不及預備，轉了只像抽一下', () => {
+      const m = meetOf(0.02, BODY + 0.04, 1.32, 0, { along: 0, across: 0, rel: 0 })
+      expect(squeezeWant(m.along, m.across, m.rel, Infinity, 0, true, false)).toBe(0)
+    })
+    but('早就開始擠的，到並排、走過一點都還維持；還在走過來的（離並排還有一段），照樣開始', () => {
+      const by = meetOf(0.02, BODY + 0.04, 1.32, 0, { along: 0, across: 0, rel: 0 })
+      expect(squeezeWant(by.along, by.across, by.rel, Infinity, 0, true, true)).toBeGreaterThan(0)
+      const far = meetOf(0.5, BODY + 0.04, -1.32, 0, { along: 0, across: 0, rel: 0 })
+      expect(squeezeWant(far.along, far.across, far.rel, Infinity, 0, true, false)).toBeGreaterThan(0)
     })
   })
 

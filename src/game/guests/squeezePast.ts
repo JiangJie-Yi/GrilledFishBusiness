@@ -38,6 +38,9 @@ export const SQUEEZE = {
   besideStood: 0.1,
   /** how much it has to come to before it's begun (0..1), and how little before it's let go */
   on: 0.15, off: 0.06,
+  /** not begun yet and abreast sooner than this (s): too late to begin (one stepping off from beside the other, or stopping by them, is by them
+   * already: turned now, they'd twitch round as the other's gone; begun earlier, it's kept on past abreast as `after` has it) */
+  late: 0.1,
 }
 
 /** how it plays (s): the small turn the other way first (of the turn), its time; the turn in, its overshoot; back out; the hold's ease (a second) */
@@ -70,12 +73,14 @@ const smooth = (v: number) => { const c = clamp01(v); return c * c * (3 - 2 * c)
 
 /**
  * How much two going by each other squeeze (0..1): `along`, `across`, `rel` from meetOf; `room` the room across for their middles where they meet
- * (Infinity: open floor; less than they're apart, something's between them); `others` how many more are about there; `stood` one of them stood.
+ * (Infinity: open floor; less than they're apart, something's between them); `others` how many more are about there; `stood` one of them stood;
+ * `begun` whether this one's squeezing already (not yet, and they're abreast sooner than SQUEEZE.late: none).
  */
-export function squeezeWant(along: number, across: number, rel: number, room: number, others: number, stood = false): number {
+export function squeezeWant(along: number, across: number, rel: number, room: number, others: number, stood = false, begun = true): number {
   if (!(rel > SQUEEZE.slow) || !Number.isFinite(along)) return 0
   const S = SQUEEZE
   if (across > room + S.between) return 0
+  if (!begun && along < rel * S.late) return 0
   const narrow = room < S.narrow
   if (along > rel * (S.lead + (narrow ? S.early : 0)) || along < -S.after) return 0
   if (stood && across < S.besideStood && along > 0) return 0
