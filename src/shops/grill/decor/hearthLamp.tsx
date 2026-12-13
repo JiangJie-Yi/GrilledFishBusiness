@@ -18,23 +18,30 @@ import { GLOW } from '@/shops/grill/dining/shrine'
  * piece at a time, as a real one is: five pieces of uneven lengths and a little uneven widths, two gored elbows jogging it 17 cm aside on its
  * way up, the hood beaten out a little out of round, its rim a little wavy, dented.) (Item 1643, the owner's 「你還是改直的好了，要銀色」
  * 「量的」(亮的), a shot of that dark grey duct jogging up in an S: straight up, no elbows, the plate right over the hood; polished stainless
- * steel, bright, a faint hairline grain, only a thin ring of soot under the hood's rim, no grease, no dents, no mallet's marks.) The hearth's lamp is in its hood, as a yakiniku hood's
- * lamp is (item 1338's: the room's warm spot, app/Scene's, hangs in its bulb, HEARTH_LAMP, each frame): its bulb
- * where the lamp's was (1.56 over the kitchen's floor, the hearth lit as it was, its cone and strength the same), in the middle of the hood's
- * mouth, the mouth 3.4 cm under it. The smoke over the fire is drawn up into the hood (HEARTH_HOOD; app/Scene's Steam `hood`).
+ * steel, bright, a faint hairline grain, only a thin ring of soot under the hood's rim, no grease, no dents, no mallet's marks.) (Item 1655, the
+ * owner's 「抽油煙管放大1.15倍」: the whole of it 1.15 times as big (DUCT_K), hung from the same place under the room's top, its mouth lower.) The hearth's lamp is in its hood, as a yakiniku hood's
+ * lamp is (item 1338's: the room's warm spot, app/Scene's, hangs in it, HEARTH_LAMP, each frame): the spot where the lamp's bulb was
+ * (1.56 over the kitchen's floor, the hearth lit as it was, its cone and strength the same), over the middle of the hood's mouth, the
+ * mouth 18 cm under it since item 1655 (3.4 cm before), the hood's own bulb 3.9 cm over its mouth. The smoke over the fire is drawn up into the hood (HEARTH_HOOD; app/Scene's Steam `hood`).
  * On the room's circuit as the lamp was: its light, the hood's lit inside and the glow out of its mouth with the pendants. In the kitchen's
  * frame (its origin over the fire's middle, FIRE_SHIFT; world units).
  */
 const URL = import.meta.env.BASE_URL + 'models/exhaustDuct.glb'
 useGLTF.preload(URL)
-/** (the kitchen's frame) the hood's mouth, its rolled rim's foot: 1.22 over the hearth's coals (0.31), 0.37 over the tallest of the cooks'
- * heads (1.16), 6.6 cm over where the lamp's shade's mouth was (out of the grill view's way as that was); the duct's plate 0.982 over it
- * (DUCT_TOP in blender/exhaustduct.py), 2 mm under the room's top (2.51, where the pendants' cords start: dining/pendant) */
-const MOUTH_AT = 1.526
-/** the bulb in the hood, its middle (the model's DuctInside bulb's): the spot's place, 1.56 as the lamp's bulb was */
-const BULB_AT = 0.034
-/** the hood's mouth's radius, inside its rolled rim (the smoke drawn in narrows to it): 0.194 it was, 18% bigger now (item 1620) */
-const HOOD_R = 0.229
+/** (item 1655, the owner's 「抽油煙管放大1.15倍」) the duct and its hood this much bigger than item 1643's: made so (blender/exhaustduct.py's
+ * GROW), the numbers here grown with it */
+const DUCT_K = 1.15
+/** (the kitchen's frame) the hood's mouth, its rolled rim's foot: the duct's plate 0.982 over it at item 1643's size (DUCT_TOP in
+ * blender/exhaustduct.py), 1.129 grown, its top 2 mm under the room's top (2.51, where the pendants' cords start: dining/pendant) as it
+ * was; so 1.379 (1.526 it was, 14.7 cm higher): 1.07 over the hearth's coals (0.31), 0.22 over the tallest of the cooks' heads (1.16) */
+const MOUTH_AT = 2.508 - 0.982 * DUCT_K
+/** the room's warm spot's place (HEARTH_LAMP): 1.56 over the kitchen's floor, where the lamp's bulb was and the hood's was till item 1655
+ * (0.034 over its mouth); the hood's bulb 3.9 cm over its lower mouth now, the spot left where it was, in the hood over it, so the hearth's
+ * lit as it was (its light no nearer, its pool no smaller: item 1338's measured strength) */
+const BULB_AT = 1.56 - MOUTH_AT
+/** the hood's mouth's radius, inside its rolled rim (the smoke drawn in narrows to it): 0.194 it was, 18% bigger (item 1620), 15% again
+ * (item 1655) */
+const HOOD_R = 0.229 * DUCT_K
 /** the duct turned so its pictures' seam is at its back, away from the grill's view (its camera from the duct (0.48, 0.88) in the world, the
  * overview's (0.98, 0.18): away from that one too); the model's +z toward the grill view's camera. (Item 1620's jog it turned across both
  * views; straight since item 1643, the turn only keeps the seam at its back) */
@@ -55,8 +62,8 @@ const C_INSIDE = new THREE.Color('#fff3dc'), C_OFF = new THREE.Color()
 /** the glow at its mouth: under the hood's rim only, as the stock room's bulb's (dining/storeRoom, item 761: a shade keeps what's over it
  * dark), its light falling toward the hearth; by night more than by day */
 const MOUTH = new THREE.SpriteMaterial({ map: MOUTH_GLOW ?? GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: '#ffd29a', opacity: 0 })
-/** (item 1620: as the hood's mouth is wide, 18% wider: 0.95 it was) */
-const MOUTH_W = 1.12
+/** (item 1620: as the hood's mouth is wide, 18% wider: 0.95 it was; item 1655, 15% again) */
+const MOUTH_W = 1.12 * DUCT_K
 
 /** where the lamp's bulb is in the world (app/Scene's warm spot hangs there, straight down), once it's hung */
 export const HEARTH_LAMP = { at: new THREE.Vector3(), set: false }

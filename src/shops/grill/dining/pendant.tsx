@@ -33,6 +33,10 @@ function ballLathe(R: number, end: number, bands: number, round: number) {
 }
 // (eight bands and sixteen round, smooth shaded: 256 faces (12 x 24, 576, before; the owner's count had each lamp at 1,418 with its outline))
 const LANTERN_GEO = ballLathe(LANTERN_R, LANTERN_END, 8, 16)
+/** (item 1655, the owner's 「燈籠放大1.2倍」, the seven lanterns round the room ringed in a shot of the whole shop) the lantern this much bigger
+ * than it was, its paper, its rings, its loop, its ink line, its halo and its own light with it, hung from its cord's end as it was: its
+ * cord as long, its foot 3.9 cm lower (its bloom by night and its pool of light on the bar as they were) */
+export const LANTERN_K = 1.2
 /** a little seeded stream of numbers, the same pictures every time */
 export function seeded(seed: number) {
   let n = seed
@@ -264,8 +268,9 @@ const LAMPS = new Set<Lamp>()
 /** as many lamps as their light's drawn for (the shop has six) */
 const LAMP_CAP = 16
 const LAMP_QUAD = new THREE.PlaneGeometry(1, 1)
-/** the halo's and the bloom's width, in the lantern's frame (as the sprites were scaled) */
-const HALO_W = 0.85, BLOOM_W = 2.2
+/** the halo's and the bloom's width, in the lantern's frame (as the sprites were scaled; the bloom as wide in the room as it was, the
+ * lantern grown LANTERN_K: item 1655) */
+const HALO_W = 0.85, BLOOM_W = 2.2 / LANTERN_K
 /** an ink line: the shade's own shape a little larger, drawn from inside out */
 const INK_OUT = new THREE.Matrix4().makeScale(1.035, 1.035, 1.035)
 const LP = new THREE.Vector3(), LQ = new THREE.Quaternion(), LS = new THREE.Vector3(), LM = new THREE.Matrix4()
@@ -378,13 +383,14 @@ export function Pendant({ z, drop, pool, band = 0, hang = 0 }: { z: number; drop
       {/* (a paper lantern: the oval of ribbed washi, a pale wooden ring at each end, a little ring at the top for the cord; the rings and
           the loop never move: drawn as one. Its cord's drawn with the other lamps' (lampLight, item 1270)) */}
       <StaticBatch plain>
-        <group position-y={-drop - 0.13}>
+        <group position-y={-drop - 0.13 * LANTERN_K} scale={LANTERN_K}>
           {[LANTERN_END + 0.004, -LANTERN_END - 0.004].map((y) => <mesh key={y} position-y={y} geometry={PENDANT_RING_GEO} material={PENDANT_RING_MAT} />)}
           <mesh position-y={LANTERN_END + 0.028} rotation-x={Math.PI / 2} geometry={PENDANT_LOOP_GEO} material={PENDANT_LOOP_MAT} />
         </group>
       </StaticBatch>
-      {/* (a lamp casts no shadow: the moon threw the lit lanterns' onto the floor, well away under them) */}
-      <group ref={body} position-y={-drop - 0.13}>
+      {/* (a lamp casts no shadow: the moon threw the lit lanterns' onto the floor, well away under them; grown LANTERN_K from its cord's end,
+          as its rings (item 1655)) */}
+      <group ref={body} position-y={-drop - 0.13 * LANTERN_K} scale={LANTERN_K}>
         <mesh ref={shade} geometry={LANTERN_GEO} material={band ? LANTERN_SHADE_TATEWAKU : LANTERN_SHADE} />
         {/* (its ink line, its halo and by night a wide soft bloom round it are drawn with the other lamps', from here (lampLight); light, not
             the lamp: the pointer goes through them (they took clicks meant for the drinks behind, 3.6 m of bloom there by day too)) */}
