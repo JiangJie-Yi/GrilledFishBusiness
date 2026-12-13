@@ -16,7 +16,7 @@ import type { Lang } from '@/data/i18n'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped } from '@/shops/grill/dining/drinkKinds'
-import { CALM_ASK, DRINKS, FUMING, EAT_PHASE, PAY_REACH, WASH_SPOT, kidTreat, type DrinkId } from '@/shops/grill/bar'
+import { CALM_ASK, DRINKS, FUMING, EAT_PHASE, FED, PAY_REACH, WASH_SPOT, kidTreat, type DrinkId } from '@/shops/grill/bar'
 import { kindOf } from '@/data/guests'
 import { unitCost } from '@/game/stock/drinkStock'
 import { tl } from '@/data/i18n'
@@ -167,9 +167,13 @@ export const SeatDrink = memo(function SeatDrink({ s, id, at, cupAt, clock, leve
 // (drawn again only when what's shown of them changes (their phase, eating or not, the drink in hand, who they turn to, how they're
 // getting on), not each time the bar above them redraws, several times a second; `phase` and `drink` are passed only so it notices them)
 export const PersonClock = memo(PersonClockImpl)
-function PersonClockImpl({ s, eating, clock, talk, mate, mood, plateOf, drinkOf, soupOf }: { s: Shown; phase: string; drink?: string; eating: boolean; clock: { current: number }
+function PersonClockImpl({ s, eating, clock, talk, mate, mood, plateOf, drinkOf, soupOf, chopsOf, sideOf }: { s: Shown; phase: string; drink?: string; eating: boolean; clock: { current: number }
   talk: number; mate?: number; mood: ReturnType<typeof moodOf>; plateOf: (seat: number) => THREE.Vector3 | null; drinkOf: (seat: number, cup: boolean) => THREE.Vector3 | null
   soupOf?: (seat: number) => THREE.Vector3 | null
+  /** (item 1565) where a place's chopsticks lie on their rest (the world's matrix of its pair's piece), and what's set there besides their
+   * plate that's eaten with them (their rice, a dish from the stove: the world's), for the hand to go to */
+  chopsOf?: (seat: number) => THREE.Matrix4 | null
+  sideOf?: (seat: number) => THREE.Vector3 | null
   drunk?: number }) {
   // (a drink in hand: carried back from the fridge, or up off the bar for a sip (a sake's cup for it, not its bottle); at the size it stands on
   // the bar (the hand's frame is the figure's, smaller), held round its middle)
@@ -196,10 +200,14 @@ function PersonClockImpl({ s, eating, clock, talk, mate, mood, plateOf, drinkOf,
     // kept where it lay, which is where sitting puts it)
     away={() => s.phase === 'wcGo' || s.phase === 'wcIn' || s.phase === 'wcWash' || s.phase === 'wcBack' || (s.phase === 'sit' && s.t < 1)}
     held={inHand} heldShown={() => s.phase === 'wcBack' || (s.phase === 'wcGo' && s.wc?.who === 'drink') || (sipK() >= 0.2 && sipK() < 0.86)} cup={cup}
-    sip={() => (s.phase === 'sit' && s.drink ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : null)} bite={() => EAT_PHASE.get(s.id)}
+    // (item 1565: the dish off the grill's bites only while it's that they're eating (FED); their rice or a dish from the stove, their own pace)
+    sip={() => (s.phase === 'sit' && s.drink ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : null)} bite={() => (FED.has(s.id) ? EAT_PHASE.get(s.id) : undefined)}
     soup={() => (s.phase === 'sit' && s.soupSipAt !== undefined ? (clock.current - s.soupSipAt) / SOUP_SIP_S : -1)} soupAt={() => soupOf?.(s.seat) ?? null}
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}
-    plate={() => (s.phase === 'sit' ? plateOf(s.seat) : null)}
+    // (item 1565: the chopsticks to what they're eating: the plate off the grill; else their rice or a dish from the stove; and taken up off
+    // their place's rest and laid back on it)
+    plate={() => (s.phase !== 'sit' ? null : FED.has(s.id) || !eating ? plateOf(s.seat) : sideOf?.(s.seat) ?? plateOf(s.seat))}
+    chops={chopsOf ? () => (s.phase === 'sit' ? chopsOf(s.seat) : null) : undefined}
     reach={() => (PAY_REACH.id === s.id ? PAY_REACH.k : 0)} reachAt={() => (PAY_REACH.id === s.id ? PAY_REACH.at : null)}
     reachHand={(v) => { if (PAY_REACH.id === s.id) { PAY_REACH.hand.copy(v); PAY_REACH.handAt = performance.now(); PAY_REACH.follow?.(v) } }}
     // (item 1356: a nod with their thanks, their change taken up off the tray: the head alone, the till's top as high as their heads)

@@ -7,6 +7,7 @@
  * count).
  */
 import { sectionOf } from '@/data/kitchenDishes'
+import { STANDARDS } from '@/data/appeal'
 
 export type MenuKind = 'fish' | 'skewer' | 'veg' | 'kitchen'
 export const MENU_KINDS: readonly { id: MenuKind; zh: string; ja: string; en: string }[] = [
@@ -63,4 +64,22 @@ export function mixFirst<T extends { id: string }>(pool: readonly T[], entries: 
     if ((want[k] ?? 0) > 0) { first.push(x); want[k] = (want[k] ?? 0) - 1 } else rest.push(x)
   }
   return [...first, ...rest, ...basics]
+}
+
+/** (item 1594) the standards (data/appeal's STANDARDS) a menu hasn't a dish of, in their order */
+export const standardsDue = (entries: readonly HasParts[], standards: readonly string[] = STANDARDS): string[] =>
+  standards.filter((id) => !entries.some((e) => e.parts[0]?.id === id))
+
+/**
+ * (item 1594) Candidates for the menu with the standards first: of each standard the menu hasn't a dish of yet, the first of it among them
+ * (they're given the best first: its best), ahead of all the rest, which keep their order. Through mixFirst after, they're among the first of
+ * their kind's share (the potatoes, two of the vegetables' five), and with the shares met, the first of the rest.
+ */
+export function standardsFirst<T extends { id: string }>(pool: readonly T[], entries: readonly HasParts[], standards: readonly string[] = STANDARDS): T[] {
+  const first: T[] = []
+  for (const id of standardsDue(entries, standards)) {
+    const x = pool.find((p) => p.id === id)
+    if (x) first.push(x)
+  }
+  return first.length ? [...first, ...pool.filter((x) => !first.includes(x))] : [...pool]
 }

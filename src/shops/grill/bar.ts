@@ -127,6 +127,10 @@ export const CHOPS_UP = keep(import.meta.hot, 'CHOPS_UP', new Set<number>())
 /** the customers with food before them just now, on their own plate at the bar (Roasting keeps it): only they're drawn eating, chopsticks in
  * hand (the owner's: waiting for the next dish, they went on picking at an empty plate) */
 export const FED = keep(import.meta.hot, 'FED', new Set<number>())
+/** (item 1565) the customers eating what's been set at their place besides (their rice, their soup, a dish from the stove: Roasting's
+ * sideUntil, which keeps them till it's eaten): drawn eating it, the rice or the dish with their chopsticks, and up to wipe their mouth only
+ * once it's done (they wiped it and got up the moment their last order was set down, uneaten, as the owner saw: 「筷子也沒拿」) */
+export const SIDE_EATING = keep(import.meta.hot, 'SIDE_EATING', new Set<number>())
 /** (item 838) the customers whose food's done and on its way to them (GuestBar3D: at the serving counter, at the plating place, in a server's
  * hands): not hurried out at closing (Roasting's SHOP.hurry) */
 export const ON_ITS_WAY = keep(import.meta.hot, 'ON_ITS_WAY', new Set<number>())
@@ -150,7 +154,7 @@ export const PLATE_FACES = keep(import.meta.hot, 'PLATE_FACES', new Set<THREE.Ob
 // answered, as they're sat again; `away`, GuestBar3D's: whether they're off their stool just now)
 export const SAY_SEATED: { lines: Map<number, string>; echo: Map<number, readonly string[]>; praise: Map<number, number>; say: (id: number, text: string) => void; away: (id: number) => boolean } = {
   lines: new Map(), echo: new Map(), praise: new Map(), say: () => {}, away: () => false }
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __fed: FED })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __fed: FED, __sideEating: SIDE_EATING })
 /** the customers whose stomachs something spoiled has upset (game/freshness sickChance): off to the toilet as soon as they can be */
 export const SICK = keep(import.meta.hot, 'SICK', new Set<number>())
 /**
@@ -242,7 +246,22 @@ export const BATH_NIGHT = keep(import.meta.hot, 'BATH_NIGHT', newBathQueue())
 export const bathAfterWork = (id: string) => bookBath(BATH_NIGHT, id, minutesNow() + settleFor(GAME_SPEED.value), minutesNow())
 /** the owner's own turn: whether he's up there for it now (Boss walked him up to the staff's door; the room draws him on from `upMin`, the
  * clock's minute he set foot on the stair), and where he goes once it's over ('bed': down to his futon; 'her': to hers, item 637) */
-export const BOSS_BATH = keep(import.meta.hot, 'BOSS_BATH', { up: false, upMin: 0, then: 'bed' as 'bed' | 'her' })
+export const BOSS_BATH = keep(import.meta.hot, 'BOSS_BATH', { up: false, upMin: 0, then: 'bed' as 'bed' | 'her' | 'up' })
+/**
+ * (item 1557, the owner's 「如果二樓有睡滿兩人，老闆才會下樓睡，不然老闆也會在樓上睡。」) the owner's night upstairs alone, on the room's free
+ * futon (game/staff/bossBedUp: those living in on the first in turn): `k` which (-1 none), `on` while he's up there for it (staff/Boss: from
+ * the stair's head, out of his bath or changed behind the staff's door, till he's off down it again), `at` since when (performance.now());
+ * rooms/DormRoom draws him there. BOSS_BATH's `then` 'up': across the room to it from his bath
+ */
+export const DORM_FUTONS = keep(import.meta.hot, 'DORM_FUTONS', { k: -1, on: false, at: 0,
+  /** (item 1568) when he was woken on it (performance.now(); 0 not), at the quick pace (wanted); when the room had him off it and at its
+   * stair (as `wake` then: done); when the room last drew him (its OwnerAlone, while it's looked at) */
+  wake: 0, rush: false, left: 0, seen: 0 })
+/** (item 1569, dev: tests/e2e/_up1557.mjs) the owner's turning over asleep: none begun (`off`), put at a side (`force`, -1..1; null as it
+ * goes), words in his sleep asked for now (`talk`) */
+export const TOSS_DEV = keep(import.meta.hot, 'TOSS_DEV', { off: false, force: null as number | null, talk: 0 })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __toss: TOSS_DEV })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dormFutons: DORM_FUTONS })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bathNight: BATH_NIGHT, __bossBath: BOSS_BATH })
 /** how cross each customer sat waiting for their first dish is getting (item 347, the owner's: 「應該要有生氣的表情與符號，頭上冒煙之類的，比方說員工
  * 動作太慢」): how far through their patience they are (0..1, Roasting each tick), by their id; none, or 0, once their food's come */
@@ -326,8 +345,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * came to his fire; and how far through laying it down, getting in and folding it away it is (Boss writes it, BossFuton draws it). Where
  * it goes (item 561, the owner's box drawn on the floor, 「睡覺位置看要不要改在這」): its middle 0.42 into the room and 1.435 along the wall
  * the other way from the corner (the open floor right of the door as one looks from the bar; it was 0.46 in and 0.1 toward the corner, by
- * the potted bamboo), searched round from there for the nearest place it lies clear (Roasting's floorMap) */
-export const FUTON = { W: 0.62, L: 1.25, top: 0.07, out: 0.42, along: -1.435 }
+ * the potted bamboo), searched round from there for the nearest place it lies clear (Roasting's floorMap). (item 1557) `quiltW` the quilt's
+ * width laid out over him (blender/futon.py's KW): wider than the mattress, out past it either side in the air (the owner's shot: over the
+ * kabuto's stand beside it), so the place is found clear as wide as that */
+export const FUTON = { W: 0.62, L: 1.25, top: 0.07, out: 0.42, along: -1.435, quiltW: 0.78 }
 /** (item 1287) the owner's ways from his fire (Roasting's BossBedWays, in the grill's frame): `path` to where he stands at his futon's foot to
  * lay it out, `up` to the staff's door and through it (his bath, item 1244; the room upstairs, item 637), `down` from behind that door to where
  * he stands at his futon (down from his bath); where its foot and its head lie, the door (behind it, at the stair's foot) and the floor before
@@ -1116,7 +1137,7 @@ export const KID_DRINKS: readonly DrinkId[] = ['ramune', 'yakult', 'cola', 'yuzu
 export const drinkFor = (kind: string, id: number): DrinkId => {
   const of = (l: readonly DrinkId[]) => l[id % l.length]
   if (kind === 'kid') return of(KID_DRINKS)
-  if (kind === 'grandma' || kind === 'grandpa') return of(['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
+  if (kind === 'grandma' || kind === 'grandpa' || kind === 'ama') return of(['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
   if (kind === 'schoolgirl' || kind === 'schoolboy') return of(['cola', 'ramune', 'greenTea', 'coffee', 'yakult', 'cafeAuLait', 'yuzuSoda', 'lacticSoda', 'yogurt', 'appleJuice', 'vegJuice'])
   if (kind === 'salaryman' || kind === 'civilServant') return of(['beerCan', 'coffee', 'highball', 'beer', 'blackCoffee', 'darkBeer', 'shochu'])
   if (kind === 'uncle') return of(['beer', 'sake', 'highball', 'beerCan', 'shochu', 'darkBeer'])

@@ -17,7 +17,7 @@ import { keep } from '@/game/system/hotKeep'
 export const DOZY: Record<GuestKind, number> = {
   salaryman: 1.45, officeLady: 1.1, civilServant: 1.2,
   schoolboy: 0.5, schoolgirl: 0.4, collegeStudent: 1.0, kid: 0,
-  uncle: 1.3, grandpa: 1.35, grandma: 1.15,
+  uncle: 1.3, grandpa: 1.35, grandma: 1.15, ama: 1.15,
   // (the composed lady in yukata seldom; the tourist on a day's sightseeing (and the time difference) readily)
   yukataLady: 0.45, foreignTourist: 1.25, gyaru: 0.6, maidCoser: 0.6,
   delinquent: 0.7, bosozoku: 0.6,

@@ -139,6 +139,12 @@ M = {
     "gweb": pbr("FolkGuitarWeb", lin("#1d1f23"), rough=0.8),
     "canvas": pbr("FolkCanvas", lin("#d8cba8"), rough=0.9),
     "leek": pbr("FolkLeek", lin("#4a8a3a"), rough=0.6),
+    # (item 1567: the Taiwanese grandmother's set perm, its tight curls a picture over her hair's own colour (scene/people/patterns' curls:
+    # FolkFigure paints FolkCurl as it does the knit, tinted as the hair is); her 茄芷袋's woven bands, red, white and blue, all three inked round
+    # (FolkRed isn't: it's the small things' red))
+    "curl": pbr("FolkCurl", lin("#5a4a40"), rough=0.6),
+    "kred": pbr("FolkKRed", lin("#c4262e"), rough=0.7),
+    "kblue": pbr("FolkKBlue", lin("#2a4aa6"), rough=0.7),
 }
 parts = []
 
@@ -528,6 +534,80 @@ def perm_shell(name="perm"):
 
 
 style("perm", [perm_shell()])
+
+
+# (the curls' picture's tile, as big as it is on the hair: four curls across it (scene/people/patterns' curls), a curl 0.05 across)
+CURL_TILE = 0.2
+
+
+def ama_perm_shell(name="amaPerm"):
+    """(item 1567, the owner's 「我需要有阿嬤頭髮造型的客人」) a Taiwanese grandmother's set perm (阿嬤燙): short, tight and full, a round puff
+    standing well off the crown and out over the ears, short at the nape. Made as the grandmother's perm is (one shell, its ink round the whole
+    of it, not a ball a curl; cut by the same tilted plane), but fuller, its bumps more (34, two of its faces and more across each) and
+    deeper between (its outline scalloped all round, as a perm's curls stand out of it), and as
+    fine as those need (24 round, 12 down: about 330 triangles once it's cut); the tight curls themselves a picture over it, tiled by its UVs:
+    each face's taken square on from the side it faces most (so a curl's as round and as big all over it: from the crown down, an equal-area
+    map stretched them five to one at the nape), the seams between where the curls' scatter hides them"""
+    rnd = __import__("random").Random(1567)
+    curls = []
+    n = 34
+    for k in range(n):
+        y = 1 - 2 * (k + 0.5) / n
+        rr = math.sqrt(max(0.0, 1 - y * y))
+        t = k * math.pi * (3 - math.sqrt(5))
+        curls.append((Vector((rr * math.sin(t), y, rr * math.cos(t))), rnd.uniform(0.85, 1.15)))
+    cut_n = Vector((0, -1, 0.55)).normalized()
+    bm = bmesh.new()
+    seg, rings = 24, 12
+    grid = []
+    for i in range(rings + 1):
+        th = math.pi * i / rings
+        row = []
+        for j in range(seg):
+            ph = 2 * math.pi * j / seg
+            d = Vector((math.sin(th) * math.sin(ph), math.cos(th), math.sin(th) * math.cos(ph)))
+            bump = 0.0
+            for c, k in curls:
+                a = math.acos(max(-1.0, min(1.0, d.dot(c))))
+                W = 0.4 * k
+                if a < W:
+                    # (each rounded, falling away from its top all the way down: deep between it and the next, as each curl stands)
+                    bump = max(bump, 0.085 * k * (1 - (a / W) ** 2))
+            # (a round puff: fullest over the crown and out at the sides above the ears, as the rollers leave it; drawn in to the scalp at
+            # its edge, so it sits on the head there)
+            full = 0.012 + 0.024 * max(0.0, d.y + 0.15) + 0.012 * max(0.0, 1 - abs(d.y - 0.25) / 0.5) * (1 - abs(d.z))
+            edge = max(0.0, -(d * R - Vector((0, -0.06, 0))).dot(cut_n))
+            hug = min(1.0, edge / 0.08) ** 0.7
+            row.append(bm.verts.new(P(*(C + d * (R + 0.004 + (full + bump) * hug)))))
+        grid.append(row)
+    grid = grid[1:-1]
+    for i in range(len(grid) - 1):
+        for j in range(seg):
+            j2 = (j + 1) % seg
+            bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j2], grid[i][j2]))
+    ladder_fill(bm, grid[0][::-1])
+    ladder_fill(bm, grid[-1])
+    geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=Vector(P(*(C + Vector((0, -0.06, 0))))), plane_no=Vector(P(0, -1, 0.55)).normalized(), clear_outer=True)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    uv = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        # (three's frame: Blender's x, z, -y)
+        nx, ny, nz = abs(f.normal.x), abs(f.normal.z), abs(f.normal.y)
+        for lo in f.loops:
+            X, Y, Z = lo.vert.co.x, lo.vert.co.z, -lo.vert.co.y
+            u, v = (X, Z) if ny >= nx and ny >= nz else (Z, Y) if nx >= nz else (X, Y)
+            lo[uv].uv = (u / CURL_TILE, v / CURL_TILE)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    return fin(o, name, M["curl"])
+
+
+style("amaPerm", [ama_perm_shell()])
 # (bald on top: a ring of hair round the back and the sides only)
 ring = lathe("baldring", [(C.y + 0.07, R + 0.016), (C.y + 0.03, R + 0.024), (C.y - 0.06, R + 0.022), (C.y - 0.11, R - 0.004)],
              M["hair"], seg=10, a0=math.pi * 0.4, a1=math.pi * 1.6, solid=0.012)
@@ -1206,6 +1286,33 @@ _l0, _l1, _l2 = Vector((0.24, 0.28, -0.16)), Vector((0.27, 0.45, -0.13)), Vector
 _lk = [tube("lkw", [_l0, _l1], 0.017, M["white"]), tube("lkg", [_l1, _l2], 0.015, M["leek"]),
        tube("lkl0", [_l2, _l2 + Vector((0.05, 0.07, 0.02))], 0.008, M["leek"]), tube("lkl1", [_l2, _l2 + Vector((-0.02, 0.08, -0.03))], 0.008, M["leek"])]
 acc("ecobag", [_eb, _eh] + _lk)
+# (item 1567: the Taiwanese grandmother's 茄芷袋 over her shoulder at her side, behind her hand, just where the mother's shopping bag hangs and
+# as big (so it hangs as that does: game/world/doorGround's HUNG): the woven nylon tote of every Taiwanese market, in broad bands round it,
+# red at its foot and its top, white, blue across its middle. One box, its sides cut into the five bands (no faces inside it), shut at its top
+# as it's full (open, its inside's faces turned away from the eye and drawn as nothing); its handle over her shoulder, as the bag's, in blue)
+_kb = bmesh.new()
+_kx, _kz, _kw, _kd = 0.25, -0.2, 0.07, 0.2
+_kh = [0.15, 0.19, 0.23, 0.27, 0.31, 0.35]
+_kr = [[_kb.verts.new(P(_kx + sx * _kw / 2, h_, _kz + sz * _kd / 2)) for (sx, sz) in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for h_ in _kh]
+_kband = [0, 1, 2, 1, 0]
+for _i in range(5):
+    for _j in range(4):
+        _kb.faces.new((_kr[_i][_j], _kr[_i][(_j + 1) % 4], _kr[_i + 1][(_j + 1) % 4], _kr[_i + 1][_j])).material_index = _kband[_i]
+_kb.faces.new(tuple(_kr[0][::-1])).material_index = 0
+_kb.faces.new(tuple(_kr[-1])).material_index = 0
+bmesh.ops.recalc_face_normals(_kb, faces=_kb.faces)
+_km = bpy.data.meshes.new("kbag")
+_kb.to_mesh(_km)
+_kb.free()
+for _m in (M["kred"], M["white"], M["kblue"]):
+    _km.materials.append(_m)
+_ko = bpy.data.objects.new("kbag", _km)
+bpy.context.collection.objects.link(_ko)
+for _p in _km.polygons:
+    _p.use_smooth = False
+parts.append(_ko)
+_khd = tube("kbh", [Vector((0.25, 0.34, -0.29)), Vector((0.2, 0.52, -0.17)), Vector((0.12, 0.6, -0.08)), Vector((0.2, 0.52, -0.06)), Vector((0.25, 0.34, -0.11))], 0.009, M["kblue"])
+acc("kachibag", [_ko, _khd])
 # (the cook's white headband, as the bosozoku's but plain, knotted at the back, its two ends hanging)
 _cb = tube("chb", [head_at(2 * math.pi * k / 11, math.asin(0.11 / R) - 0.1 * max(0.0, -math.cos(2 * math.pi * k / 11)), 0.022) for k in range(11)], 0.02, M["white"], cyclic=True, most=11)
 _kn = head_at(math.pi, math.asin(0.11 / R) - 0.1, 0.05)
@@ -1839,12 +1946,49 @@ def more_outfits(kind, n):
             r_ = np.hypot(DU, (V - 0.24) * 0.42)
             put(img, (r_ < 0.04) & (r_ > 0.03), "#f4f2ec")
             put(img, (r_ < 0.03) & (np.abs(DU) < 0.006), "#f4f2ec")
+    elif kind == "ama":
+        if n < 2:
+            # (item 1567: the Taiwanese grandmother's flowered blouse, as every market's stall sells them: big blooms on a dark ground, little
+            # ones between, a round collar of the same cloth, buttoned down its front; loose dark trousers)
+            ground = ["#28304e", "#5e2232"][c]
+            img = fill(ground)
+            top = V >= WAIST - 0.02
+            fl = img.copy()
+            dots(fl, "#f0e6d0", 0.05, 0.11, 0.007, petals=5)
+            dots(fl, ["#e0708e", "#e8b848"][c], 0.1, 0.22, 0.024, petals=5)
+            dots(fl, ["#f2d070", "#c83a3a"][c], 0.1, 0.22, 0.007)
+            img[top] = fl[top]
+            dim(img, (np.abs(DU - 0.012) < 0.003) & top & (V < NECK - 0.02), 0.35)
+            shiny_buttons(img, "#f4f0e6", (0.52, 0.62, 0.72), 0.012, 0.008)
+            col_v = NECK - 0.025 + 0.05 * (DU / 0.11) ** 2
+            put(img, (np.abs(V - col_v) < 0.014) & (np.abs(DU) < 0.13), ground)
+            dim(img, (np.abs(V - col_v + 0.014) < 0.003) & (np.abs(DU) < 0.13), 0.3)
+            put(img, V < WAIST - 0.02, ["#26262c", "#30282a"][c])
+        else:
+            # (her quilted vest (鋪棉背心) over a flowered blouse, maroon or navy, stitched on the slant into diamonds each puffed between its
+            # seams, open down its front and the blouse's flowers there and at its armholes; its edges piped a shade darker)
+            vest = ["#6e2432", "#26365c"][c]
+            img = fill(["#efe6d6", "#c9b9d9"][c])
+            dots(img, ["#d8506a", "#f4f0e8"][c], 0.05, 0.11, 0.009, petals=5)
+            dots(img, ["#e8c050", "#8a5aa8"][c], 0.05, 0.11, 0.003)
+            front = vee(0.42, 0.11) | ((np.abs(DU) < 0.02) & (V > WAIST - 0.06))
+            arm = (np.abs(np.abs(DU) - 0.25) < 0.075) & (V > 0.7)
+            vm = ~front & ~arm & (V > WAIST - 0.06)
+            put(img, vm, vest)
+            qa = ((U + V * 0.42) / 0.04) % 1.0
+            qb = ((U - V * 0.42) / 0.04) % 1.0
+            qd = np.minimum(np.minimum(qa, 1 - qa), np.minimum(qb, 1 - qb))
+            dim(img, np.where(vm, (1 - qd / 0.5) ** 4, 0.0), 0.3)
+            dim(img, vm & (qd < 0.05), 0.25)
+            inner = np.roll(vm, 3, axis=1) & np.roll(vm, -3, axis=1) & np.roll(vm, 3, axis=0) & np.roll(vm, -3, axis=0)
+            dim(img, vm & ~inner & (V < 0.97), 0.3)
+            put(img, V < WAIST - 0.06, ["#26262c", "#2a2a32"][c])
     else:
         img = fill("#888888")
     return img
 
 
-NEW_KINDS = {"housewife", "taxiDriver", "nurse", "constructionWorker", "marketWorker", "bandman", "offShiftChef"}
+NEW_KINDS = {"housewife", "taxiDriver", "nurse", "constructionWorker", "marketWorker", "bandman", "offShiftChef", "ama"}
 
 
 def outfit(kind, n):
@@ -2048,7 +2192,7 @@ def outfit(kind, n):
 
 KINDS = ["salaryman", "officeLady", "schoolgirl", "schoolboy", "grandma", "grandpa", "kid", "uncle", "collegeStudent", "yukataLady", "delinquent",
          "bosozoku", "foreignTourist", "civilServant", "maidCoser", "gyaru",
-         "housewife", "taxiDriver", "nurse", "constructionWorker", "marketWorker", "bandman", "offShiftChef"]
+         "housewife", "taxiDriver", "nurse", "constructionWorker", "marketWorker", "bandman", "offShiftChef", "ama"]
 # (written as a PNG, then made a JPEG at 88 (item 347): at twice the pixels each way the weave's grain made the PNGs four times the bytes; a
 # JPEG holds the clothes as well at less than the old PNGs. The PNG let go)
 if not os.environ.get("OUTFITS"):
