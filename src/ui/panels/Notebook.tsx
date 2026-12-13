@@ -152,7 +152,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
           <nav className="nb-views" role="tablist">
             {([['menu', t(lang, '菜單', 'メニュー', 'Menu'), entries.length], ['chef', t(lang, '料理研製', '料理研究', 'Test kitchen'), null]] as const).map(([k, label, n]) => (
               <button key={k} type="button" role="tab" data-view={k} aria-selected={view === k} onClick={() => setView(k)}>
-                {label}{n !== null && <em>{n}</em>}
+                <Glyph id={k === 'menu' ? 'list' : 'chef'} size={13} className="is-lead" />{label}{n !== null && <em>{n}</em>}
               </button>
             ))}
           </nav>
@@ -209,7 +209,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                         setPicked([])
                         setSetName('')
                         setPrices((p) => ({ ...p, __set: '' }))
-                      }}>{t(lang, '上架套餐', 'セット掲載', 'List the set')}</button>
+                      }}><Glyph id="plus" size={12} className="is-lead" />{t(lang, '上架套餐', 'セット掲載', 'List the set')}</button>
                     </div>
                   )}
                 </div>
@@ -232,11 +232,11 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                     send(draft)
                   }}>
                     <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={T.placeholder} aria-label={T.placeholder} />
-                    <button type="submit" disabled={!draft.trim()}>{T.send}</button>
+                    <button type="submit" disabled={!draft.trim()}><Glyph id="send" size={13} className="is-lead" />{T.send}</button>
                   </form>
                   {/* (things often said, one tap away; the cooking uses up the food) */}
                   <div className="nb-chef-acts">
-                    {T.chips.map((c) => <button key={c} type="button" onClick={() => send(c)}>{c}</button>)}
+                    {T.chips.map((c) => <button key={c} type="button" onClick={() => send(c)}><Glyph id="chat" size={12} className="is-lead" />{c}</button>)}
                   </div>
                 </>
               ) : (

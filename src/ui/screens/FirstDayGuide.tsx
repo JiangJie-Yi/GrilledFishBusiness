@@ -102,8 +102,8 @@ export function FirstDayGuide({ lang, shop, takings, onSkipTime, onDone }: Props
       <div className="guide-acts">
         {step === 'intro' && <button type="button" className="guide-go" onClick={() => setIntroSeen(true)}>{t('開始', '始める', 'Start')}<Glyph id="arrowR" size="0.9em" /></button>}
         {step === 'wait' && <button type="button" className="guide-go" onClick={onSkipTime}>{t('直接到 16:30', '16:30 へ進む', 'Skip to 16:30')}<Glyph id="fast" size="0.9em" /></button>}
-        {step === 'outro' && <button type="button" className="guide-go" onClick={() => setOutroSeen(true)}>{t('好', 'はい', 'OK')}</button>}
-        {step !== 'outro' && <button type="button" className="guide-skip" onClick={onDone}>{t('略過引導', 'ガイドを閉じる', 'Skip the guide')}</button>}
+        {step === 'outro' && <button type="button" className="guide-go" onClick={() => setOutroSeen(true)}>{t('好', 'はい', 'OK')}<Glyph id="check" size="0.9em" /></button>}
+        {step !== 'outro' && <button type="button" className="guide-skip" onClick={onDone}><Glyph id="skip" size={11} className="is-lead" />{t('略過引導', 'ガイドを閉じる', 'Skip the guide')}</button>}
       </div>
     </div>
   )

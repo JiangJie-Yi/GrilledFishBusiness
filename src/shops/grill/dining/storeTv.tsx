@@ -125,7 +125,7 @@ const langNow = (): WatchLang => { const l = document.documentElement.lang; retu
 /** hung in the corner at the origin, at its own middle's height: the end wall's face at z 0, the small wall's at x 0, the room toward -x and +z */
 export function StoreTv() {
   const gltf = useGLTF(TV_URL) as unknown as { scene: THREE.Group }
-  const { body, screen, led, box } = useMemo(() => {
+  const { body, head, screen, led, box } = useMemo(() => {
     const r = gltf.scene.getObjectByName('StoreTv')!.clone(true)
     r.position.set(0, 0, 0)
     const screen = (r.getObjectByName('TvScreen') as THREE.Mesh).geometry, led = (r.getObjectByName('TvLed') as THREE.Mesh).geometry
@@ -147,14 +147,20 @@ export function StoreTv() {
     if (!c.geometry.boundingBox) c.geometry.computeBoundingBox()
     const box = c.geometry.boundingBox!
     inkModel(r, (m) => /^Tv(Chin|Arm|Duct|Cable)$/.test(m.name), { width: 0.0035, weld: true })
-    return { body: r, screen, led, box }
+    // (item 1633, the owner's 「hover的時候，僅亮電視面板。」: the set's own parts merged by themselves, apart from the arm, the cable's cover
+    // and the pole it hangs by: merged with them, the pointer's glow lit the lot (one draw of all their plain colours); the set at the same
+    // place as it was under the corner's parts, set at the origin)
+    r.remove(head)
+    return { body: r, head, screen, led, box }
   }, [gltf])
   useEffect(() => () => {
     const shared = new Set<THREE.BufferGeometry>()
     gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) shared.add((o as THREE.Mesh).geometry) })
-    body.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !shared.has(m.geometry)) m.geometry.dispose() })
-  }, [gltf, body])
-  const glass = useRef<THREE.Mesh>(null), hover = useRef(false)
+    for (const part of [body, head]) part.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !shared.has(m.geometry)) m.geometry.dispose() })
+  }, [gltf, body, head])
+  const glass = useRef<THREE.Mesh>(null), hover = useRef(false), panel = useRef<THREE.Group>(null)
+  // (the pointer over any of it, the arm and the pole too, is over the set; what lights up is the set's own parts, its tag stood over them)
+  const onPanel = <E extends { eventObject: THREE.Object3D }>(e: E): E => (panel.current ? { ...e, eventObject: panel.current } : e)
   const pic = useMemo(() => doorPicture(), [])
   useEffect(() => {
     SCREEN_MAT.uniforms.tPic.value = pic.target.texture
@@ -211,9 +217,10 @@ export function StoreTv() {
   return (
     <>
       <group onClick={click}
-        onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; hover.current = true; handOver.onPointerOver(e as never); setTip(says()) }}
-        onPointerOut={(e: ThreeEvent<PointerEvent>) => { hover.current = false; handOver.onPointerOut(e as never); setTip(null) }}>
+        onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; hover.current = true; handOver.onPointerOver(onPanel(e) as never); setTip(says()) }}
+        onPointerOut={(e: ThreeEvent<PointerEvent>) => { hover.current = false; handOver.onPointerOut(onPanel(e) as never); setTip(null) }}>
         <StaticBatch plain><primitive object={body} /></StaticBatch>
+        <group ref={panel}><StaticBatch plain><primitive object={head} /></StaticBatch></group>
         <group position={HEAD_AT} rotation-y={TURN}>
           <mesh material={HIT_MAT} position={[0, 0, (box.min.z + box.max.z) / 2]}><boxGeometry args={[box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z + 0.004]} /></mesh>
         </group>

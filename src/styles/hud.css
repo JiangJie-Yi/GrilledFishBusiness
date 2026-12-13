@@ -91,13 +91,15 @@
     border-radius: 50%;
     animation-name: ui-pop-top;
   }
+  /* (item 1610: its ring over its 自, as the shop's lantern over 營) */
+  .app .auto-toggle { flex-direction: column; gap: 1px; }
   .app .office-toggle { right: 228px; }
   .app .auto-toggle { right: 176px; }
   .app .office-toggle em,
   .app .office-toggle .money,
   .app .auto-toggle .auto-long { display: none; }
   .app .office-toggle .office-icon { width: 27px; height: 27px; }
-  .app .auto-toggle .auto-short { display: inline; font: 700 17px/1 var(--brush); }
+  .app .auto-toggle .auto-short { display: inline; font: 700 13px/1 var(--brush); }
   .app .auto-toggle .auto-lamp { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; box-shadow: 0 0 0 1.5px var(--page); }
   /* (the cash and the till's chip side by side, one capsule (item 366): the pair placed where the cash was) */
   .cash-pair {

@@ -30,7 +30,7 @@
 .stock-panel .drink-stock-head { position: relative; background: var(--wood-bar); box-shadow: var(--wood-bar-lip); color: #f6e8cc; transition: background 0.4s ease; }
 .stock-panel .stock-tabs { position: relative; gap: 6px; padding: 2px 12px 10px; background: linear-gradient(180deg in oklab, #382112, #2e1b0f); border-bottom: 2px solid #8a6a44; transition: background 0.4s ease; }
 .stock-panel .stock-tab {
-  padding: 6px 4px 7px;
+  padding: 6px 3px 7px;
   border-radius: 999px;
   box-shadow: none;
 }
@@ -56,7 +56,8 @@
   50% { transform: translateX(3%) scaleY(1.12); filter: blur(4px); }
 }
 @media (prefers-reduced-motion: reduce) { .stock-panel .drink-stock-head::after { animation: none; } }
-.stock-panel .stock-tab i { top: -7px; right: -3px; box-shadow: 0 0 0 2px #5c3f29; }
+/* (item 1610: up on the tab's corner, clear of its name now its picture comes first) */
+.stock-panel .stock-tab i { top: -9px; right: -5px; box-shadow: 0 0 0 2px #5c3f29; }
 /* (the zones: on the glass, each under the office's rule, in its own colour; the heading kept over what scrolls under it) */
 .stock-panel .chiller-zone,
 .stock-panel .chiller-zone.is-ambient,

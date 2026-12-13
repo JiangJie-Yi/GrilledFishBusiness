@@ -167,15 +167,17 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
     <h2 className="dock-title" aria-hidden="true">{lang === 'en' ? 'Office' : t('經營', '経営')}<small lang="en">OFFICE</small></h2>
     <section className="office" aria-label={t('經營', '事務所')} style={drag.move}>
       <header {...drag.handle}>
+        {/* (item 1610, the owner's 「Button 都要加入 icon」: each tab its picture before its word: the books a ledger, the staff two of them, their
+            relations two hearts, the kitchen a pot, the recipes a book open) */}
         <div className="ofc-tabs" role="tablist">
           {/* (the books first: the cash button top right opens them; the cash itself shows there, not again here) */}
-          <button type="button" role="tab" data-tab="ledger" aria-selected={tab === 'ledger'} onClick={() => onTab('ledger')}>{t('帳簿', '帳簿')}</button>
-          <button type="button" role="tab" data-tab="staff" aria-selected={tab === 'staff'} onClick={() => onTab('staff')}>{t('人事', '人事')}</button>
+          <button type="button" role="tab" data-tab="ledger" aria-selected={tab === 'ledger'} onClick={() => onTab('ledger')}><Glyph id="ledger" size={14} />{t('帳簿', '帳簿')}</button>
+          <button type="button" role="tab" data-tab="staff" aria-selected={tab === 'staff'} onClick={() => onTab('staff')}><Glyph id="staff" size={14} />{t('人事', '人事')}</button>
           {/* (beside 人事, the staff's relations (item 323)) */}
-          <button type="button" role="tab" data-tab="bonds" aria-selected={tab === 'bonds'} onClick={() => onTab('bonds')}>{t3('關係', '関係', 'Relations')}</button>
-          <button type="button" role="tab" data-tab="book" aria-selected={tab === 'book'} onClick={() => onTab('book')}>{t('廚房', '厨房')}</button>
+          <button type="button" role="tab" data-tab="bonds" aria-selected={tab === 'bonds'} onClick={() => onTab('bonds')}><Glyph id="bonds" size={14} />{t3('關係', '関係', 'Relations')}</button>
+          <button type="button" role="tab" data-tab="book" aria-selected={tab === 'book'} onClick={() => onTab('book')}><Glyph id="pot" size={14} />{t('廚房', '厨房')}</button>
           {/* (beside 廚房, the recipe book (item 1156, the owner's 「這邊增加一個食譜」)) */}
-          <button type="button" role="tab" data-tab="recipes" aria-selected={tab === 'recipes'} onClick={() => onTab('recipes')}>{t3('食譜', 'レシピ', 'Recipes')}</button>
+          <button type="button" role="tab" data-tab="recipes" aria-selected={tab === 'recipes'} onClick={() => onTab('recipes')}><Glyph id="book" size={14} />{t3('食譜', 'レシピ', 'Recipes')}</button>
         </div>
         <button type="button" className="panel-x" onClick={onClose} aria-label={t('關閉', '閉じる')}>×</button>
       </header>
@@ -269,7 +271,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                         <Stat label={t('體力', '体力')} v={w.stamina} />
                       </span>
                       <b className="money">{money(w.wage)}<small>/h</small></b>
-                      <button type="button" disabled={full} onClick={() => { onHire(w); setPicking(null) }}>{t('雇用', '雇う')}</button>
+                      <button type="button" disabled={full} onClick={() => { onHire(w); setPicking(null) }}><Glyph id="hire" size={12} className="is-lead" />{t('雇用', '雇う')}</button>
                     </li>
                   ))}
                 </ul>
@@ -284,7 +286,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
           <div className="ofc-care">
             <button type="button" className="ofc-meal" disabled={mealDone || mealCost <= 0} onClick={onMeal}
               title={mealDone ? t3('今天已經聚餐過了', '今日の食事会は済み', 'Already had one today') : t3(`請今天上班的人一起聚餐（${money(mealCost)}），好感度 +4`,
-                `今日のスタッフと食事会（${money(mealCost)}）、好感度 +4`, `A dinner together for today's crew (${money(mealCost)}): bond +4`)}>{t3('員工聚餐', '食事会', 'Staff dinner')}</button>
+                `今日のスタッフと食事会（${money(mealCost)}）、好感度 +4`, `A dinner together for today's crew (${money(mealCost)}): bond +4`)}><Glyph id="cheers" size={13} className="is-lead" />{t3('員工聚餐', '食事会', 'Staff dinner')}</button>
             <span className="ofc-mood" title={t3('工作氣氛：大家對老闆與彼此的好感度，影響做事的速度', '職場の空気：店主と互いへの好感度。作業の速さに影響',
               'The atmosphere: how they all feel for you and each other; it speeds or slows the work')}>
               {t3('氣氛', '空気', 'Mood')} {[t3('冷淡', 'ぎすぎす', 'cold'), t3('生硬', 'ぎこちない', 'stiff'), t3('普通', 'ふつう', 'usual'), t3('融洽', 'なごやか', 'good'), t3('熱絡', 'にぎやか', 'warm')][moodWord(atmos)]}</span>
@@ -301,7 +303,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
             {/* every open job filled at once, by who's the best value for their pay */}
             <button type="button" className="ofc-hireall" disabled={!pickHires(people, shiftRoles, hired).length}
               onClick={() => { for (const w of pickHires(people, shiftRoles, hired)) onHire(w) }}
-              title={t('每個空缺各雇一位最划算的人', '空いている枠に一番お得な人を雇う')}>{t('一鍵徵人', 'おまかせ採用')}</button>
+              title={t('每個空缺各雇一位最划算的人', '空いている枠に一番お得な人を雇う')}><Glyph id="hire" size={13} className="is-lead" />{t('一鍵徵人', 'おまかせ採用')}</button>
             {/* (the dice: the applicants drawn again, twice a day; a new lot comes each day by itself as well) */}
             <button type="button" className="ofc-roll" disabled={rollsLeft <= 0} onClick={onRoll}
               title={t(`重新刷新應徵名單（每天 ${ROLLS_PER_DAY} 次，隔天重置；每天也會自動換一批）`, `応募者を引き直す（1 日 ${ROLLS_PER_DAY} 回、翌日リセット。毎日自動でも入れ替わる）`)}>
@@ -343,7 +345,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                               title={done ? t3('今天已經稱讚過了', '今日はもう褒めた', 'Already praised today')
                                 : ok ? t3(`今天上了 ${h.toFixed(1)} 小時的班，稱讚他（好感 +3，一天一次）`, `今日 ${h.toFixed(1)} 時間働いた。褒める（好感度 +3、1日1回）`, `On ${h.toFixed(1)} h today: praise them (bond +3, once a day)`)
                                   : t3(`今天還沒有值得稱讚的表現（上班滿 ${PRAISE_AFTER_H} 小時後才能稱讚）`, `まだ褒めるほどの働きがない（${PRAISE_AFTER_H} 時間働いてから）`, `Nothing to praise yet (after ${PRAISE_AFTER_H} hours on today)`)}>
-                              {done ? t3('已稱讚', '褒めた', 'Praised') : t3('稱讚', '褒める', 'Praise')}</button>
+                              {done ? <><Glyph id="check" size={11} className="is-lead" />{t3('已稱讚', '褒めた', 'Praised')}</> : <><Glyph id="thumb" size={11} className="is-lead" />{t3('稱讚', '褒める', 'Praise')}</>}</button>
                           )
                         })()}
                       </span>
@@ -358,10 +360,10 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                               {money(pay)}/h{raised !== 0 && <em className={raised > 0 ? 'is-up' : 'is-down'}>{raised > 0 ? `+${raised}` : raised}</em>}</span>
                             <button type="button" className="ofc-praise" disabled={raised >= RAISE_MAX} onClick={() => onPay?.(w, 1)}
                               title={t3(`加薪 NT$${RAISE_STEP}/時：好感上升（第一次 +5，之後遞減）`, `時給 NT$${RAISE_STEP} 上げる：好感度アップ（初回 +5、以後減る）`, `A raise of NT$${RAISE_STEP}/h: closer (+5 the first time, less after)`)}>
-                              {t3('加薪', '昇給', 'Raise')}</button>
+                              <Glyph id="raise" size={11} className="is-lead" />{t3('加薪', '昇給', 'Raise')}</button>
                             <button type="button" className="ofc-praise" disabled={raised <= -CUT_MAX} onClick={() => onPay?.(w, -1)}
                               title={t3(`減薪 NT$${RAISE_STEP}/時：好感 -8`, `時給 NT$${RAISE_STEP} 下げる：好感度 -8`, `A cut of NT$${RAISE_STEP}/h: bond -8`)}>
-                              {t3('減薪', '減給', 'Cut')}</button>
+                              <Glyph id="cut" size={11} className="is-lead" />{t3('減薪', '減給', 'Cut')}</button>
                           </>)
                         })()}
                         {(() => {
@@ -372,23 +374,23 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                               {t3('住二樓', '二階住み', 'Upstairs')}</em>
                             <button type="button" className="ofc-praise" onClick={() => onLodge?.(w, 'out')}
                               title={wantsLodging(w.id) ? t3('請他搬出（他想住，好感 -6）', '出てもらう（住みたいので好感度 -6）', 'Ask them to move out (they want to stay: bond -6)') : t3('請他搬出', '出てもらう', 'Ask them to move out')}>
-                              {t3('請搬出', '退去', 'Move out')}</button>
+                              <Glyph id="moveOut" size={11} className="is-lead" />{t3('請搬出', '退去', 'Move out')}</button>
                           </>)
                           // (their own asking (item 1158, the owner's 「我剛剛還沒請它邀住宿它就來了」: 「想住二樓 准」 read as nothing of theirs, the
                           // 准 taken for an offer): who asked said, and the answer to it worded as one, 答應 or 婉拒)
                           if (r.lodgeAsk !== undefined) return (<>
                             <em className="ofc-lodge is-ask" title={wy}>{t3(`${w.look.female ? '她' : '他'}想住二樓`, '住み込み希望', 'Asks to live in')}</em>
                             <button type="button" className="ofc-praise" disabled={full} onClick={() => onLodge?.(w, 'yes')}
-                              title={full ? t3(`二樓已住滿（${DORM_CAP} 人）`, `二階は満室（${DORM_CAP} 人）`, `Upstairs is full (${DORM_CAP})`) : t3(`答應${w.look.female ? '她' : '他'}自己提的：${wy}`, `許可：${wy}`, `Yes to their asking: ${wy}`)}>{t3('答應', '許可', 'Yes')}</button>
+                              title={full ? t3(`二樓已住滿（${DORM_CAP} 人）`, `二階は満室（${DORM_CAP} 人）`, `Upstairs is full (${DORM_CAP})`) : t3(`答應${w.look.female ? '她' : '他'}自己提的：${wy}`, `許可：${wy}`, `Yes to their asking: ${wy}`)}><Glyph id="check" size={11} className="is-lead" />{t3('答應', '許可', 'Yes')}</button>
                             <button type="button" className="ofc-praise" onClick={() => onLodge?.(w, 'no')}
-                              title={t3('婉拒：好感 -4，一星期內不再提', '断る：好感度 -4、1週間は言わない', 'No: bond -4, won\'t ask for a week')}>{t3('婉拒', '断る', 'No')}</button>
+                              title={t3('婉拒：好感 -4，一星期內不再提', '断る：好感度 -4、1週間は言わない', 'No: bond -4, won\'t ask for a week')}><Glyph id="ban" size={11} className="is-lead" />{t3('婉拒', '断る', 'No')}</button>
                           </>)
                           return (
                             <button type="button" className="ofc-praise" disabled={full} onClick={() => onLodge?.(w, 'offer')}
                               title={full ? t3(`二樓已住滿（${lodgers}/${DORM_CAP}）`, `二階は満室（${lodgers}/${DORM_CAP}）`, `Upstairs is full (${lodgers}/${DORM_CAP})`)
                                 : t3(`邀他住二樓（${lodgers}/${DORM_CAP}）：想住的人一定答應，不想住的看好感`, `二階に誘う（${lodgers}/${DORM_CAP}）：住みたい人は必ず、そうでない人は好感度次第`,
                                   `Offer the room upstairs (${lodgers}/${DORM_CAP}): yes if they want it, else as fond as they are`)}>
-                              {t3('邀住宿', '住み込み', 'Offer room')}</button>
+                              <Glyph id="home" size={11} className="is-lead" />{t3('邀住宿', '住み込み', 'Offer room')}</button>
                           )
                         })()}
                       </span>
@@ -406,7 +408,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       })}
                     </span>
                     <button type="button" className="ofc-fire" disabled={!canDismiss(shopOpen)} onClick={() => { if (canDismiss(shopOpen)) onFire(w) }}
-                      title={canDismiss(shopOpen) ? undefined : t('營業中不能解雇，請先閉店', '営業中は解雇できません。先に閉店してください')}>{t('解雇', '解雇')}</button>
+                      title={canDismiss(shopOpen) ? undefined : t('營業中不能解雇，請先閉店', '営業中は解雇できません。先に閉店してください')}><Glyph id="dismiss" size={12} className="is-lead" />{t('解雇', '解雇')}</button>
                   </div>
                 ))}
                 {/* (who could fill it, shown when the job's full too (the owner's: they went missing): only not hireable till a place opens) */}
@@ -429,15 +431,15 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                     <div className="ofc-hire">
                       <b className="money">{money(w.wage)}<small>/h</small></b>
                       {mine.length < hireCap(r) && roomFor(r.role)
-                        ? <button type="button" onClick={() => onHire(w)}>{t('雇用', '雇う')}</button>
+                        ? <button type="button" onClick={() => onHire(w)}><Glyph id="hire" size={12} className="is-lead" />{t('雇用', '雇う')}</button>
                         // (item 1549: the counter full on both shifts, none of this job there to swap: nobody taken on at it)
                         : !mine.length
-                        ? <button type="button" disabled title={counterFull}>{t('雇用', '雇う')}</button>
+                        ? <button type="button" disabled title={counterFull}><Glyph id="hire" size={12} className="is-lead" />{t('雇用', '雇う')}</button>
                         // (the job full: taken on in place of the weakest there (the owner's: 雇用並替換); not while the shop's open, as firing isn't)
                         : (() => {
                             const out = replaceOf(mine), can = !!out && canDismiss(shopOpen)
                             return <button type="button" className="is-swap" disabled={!can} onClick={() => { if (out && can) setSwap({ w, out: out.id }) }}
-                              title={!can ? t('營業中不能替換，請先閉店', '営業中は入れ替えできません') : t3('選擇要換掉誰，先比較再決定', '誰と入れ替えるか選んで比べる', 'Choose who goes, and compare first')}>{t('替換', '入替')}</button>
+                              title={!can ? t('營業中不能替換，請先閉店', '営業中は入れ替えできません') : t3('選擇要換掉誰，先比較再決定', '誰と入れ替えるか選んで比べる', 'Choose who goes, and compare first')}><Glyph id="swap" size={12} className="is-lead" />{t('替換', '入替')}</button>
                           })()}
                     </div>
                   </div>
@@ -445,8 +447,9 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
               </div>
             )
           })}
-          {/* (starting the whole business over, out of the way at the foot; the game's own card asks first, item 1588) */}
-          <p className="ofc-foot"><button type="button" className="ofc-restart" onClick={onReset}>{t3('另起爐灶', '一からやり直す', 'Start over')}</button></p>
+          {/* (starting the whole business over, out of the way at the foot; the game's own card asks first, item 1588; its picture the rating
+              drawer's tab's (item 1610)) */}
+          <p className="ofc-foot"><button type="button" className="ofc-restart" onClick={onReset}><Glyph id="restart" size={12} className="is-lead" />{t3('另起爐灶', '一からやり直す', 'Start over')}</button></p>
         </div>
       )}
     </section>
@@ -505,8 +508,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
               </tbody>
             </table>
             <footer>
-              <button type="button" className="ofc-swap-cancel" onClick={() => setSwap(null)}>{t3('取消', 'やめる', 'Cancel')}</button>
-              <button type="button" className="ofc-swap-go" disabled={!canDismiss(shopOpen)} onClick={confirm}>{t3('確認交接換人', '入れ替える', 'Swap them')}</button>
+              <button type="button" className="ofc-swap-cancel" onClick={() => setSwap(null)}><Glyph id="close" size={12} className="is-lead" />{t3('取消', 'やめる', 'Cancel')}</button>
+              <button type="button" className="ofc-swap-go" disabled={!canDismiss(shopOpen)} onClick={confirm}><Glyph id="swap" size={13} className="is-lead" />{t3('確認交接換人', '入れ替える', 'Swap them')}</button>
             </footer>
           </div>
         </div>
