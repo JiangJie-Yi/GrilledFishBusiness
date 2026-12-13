@@ -4862,6 +4862,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     stairDeepNow.current = stairDeep
     drawnInTurn(m, stairOn ? stairTurn(stairDeep) : 0)
     shadowsCast(m, !stairDeep)
+    // (item 1627: and how far behind its pane his feet are, his soft shadow gone before they're at it (scene/effects/BlobShadow): none out on
+    // the lot behind that wall)
+    m.userData.stairBack = stairBack
     // (item 1366: and his futon in his arms (item 1364's), the same)
     if (ff.obj) {
       const held = ff.on && ff.held > 0

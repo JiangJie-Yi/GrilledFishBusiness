@@ -92,7 +92,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       })()}
       <RegisterManual lang={lang} />
       <RedBook lang={lang} />
-      {/* (另起爐灶's card, asked from beside the sign, the rating drawer's foot and the office's (item 1588)) */}
+      {/* (另起爐灶's card (item 1588), asked from the rating drawer's own tab for it (item 1610) and the office's foot) */}
       <StartOver lang={lang} onConfirm={startOver} />
       <PhoneOrders lang={lang} />
       {/* (the kitchen's tickets, opened by a click on its order printer or a ticket on the rail (item 1539)) */}

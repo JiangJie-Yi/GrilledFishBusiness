@@ -6,6 +6,7 @@ import { usePanelSound } from '@/ui/kit/uiSound'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { pageFlip } from '@/ui/panels/RegisterManual'
+import type { GlyphId } from '@/ui/art/glyphs'
 
 /**
  * The shop's red book opened (item 1405: the book on the till counter's low shelf, shops/grill/till/RedBook3D; item 1470, its name the owner's:
@@ -23,6 +24,9 @@ const useOpen = () => useSyncExternalStore((f) => { subs.add(f); return () => { 
 /** every page of the book in order, with the part it's in */
 const PAGES = RED_BOOK.flatMap((part, p) => part.pages.map((page) => ({ part: p, page })))
 const FIRST = RED_BOOK.map((_, p) => PAGES.findIndex((x) => x.part === p))
+/** (item 1610) each part's tab its picture before its name: those eating in, a bowl; taking away, a bag; delivered, a box sped along; the
+ * till's rules, a receipt */
+const PART_ICON: GlyphId[] = ['bowl', 'bag', 'delivery', 'receipt']
 /** the page shown, and turning to another (with the sound, only when it really is another) */
 let shown = 0
 const turn = (setPage: (n: number) => void, to: number) => {
@@ -62,7 +66,7 @@ export const RedBook = memo(function RedBook({ lang }: { lang: Lang }) {
         <nav className="rb-tabs" role="tablist">
           {RED_BOOK.map((pt, i) => (
             <button key={i} type="button" role="tab" aria-selected={i === part} className={i === part ? 'is-on' : ''} onClick={() => turn(setPage, FIRST[i])}>
-              {pt.tab[lang]}
+              <Glyph id={PART_ICON[i] ?? 'receipt'} size={13} /><FitLine>{pt.tab[lang]}</FitLine>
             </button>
           ))}
         </nav>

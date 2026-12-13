@@ -92,7 +92,7 @@ function Sheet({ lang }: { lang: Lang }) {
         ) : <p>{tl(lang, '今天還沒有訂單。手機響了，櫃台的人會去接；沒人在，點手機自己接。', 'まだ注文はありません。鳴ったらレジ係が出ます。誰もいなければクリックで。', 'None yet. Whoever is at the counter takes them; if nobody is, click the phone.')}</p>}
         <footer>
           <span className={paused ? 'is-off' : undefined}>{paused ? tl(lang, '暫停中，只收走進來點的外帶', '停止中、店頭の持ち帰りのみ', 'Paused: walk-in takeaways only') : tl(lang, '接單中', '受付中', 'Taking orders')}</span>
-          <button type="button" onClick={() => pausePhone(!paused)}>{paused ? tl(lang, '恢復接單', '受付を再開', 'Take orders again') : tl(lang, '暫停接單', '受付を一時停止', 'Pause orders')}</button>
+          <button type="button" onClick={() => pausePhone(!paused)}>{paused ? <><Glyph id="play" size={13} className="is-lead" />{tl(lang, '恢復接單', '受付を再開', 'Take orders again')}</> : <><Glyph id="pause" size={13} className="is-lead" />{tl(lang, '暫停接單', '受付を一時停止', 'Pause orders')}</>}</button>
         </footer>
       </div>
     </div>

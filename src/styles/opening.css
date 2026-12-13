@@ -1,6 +1,5 @@
 /* ---- before a shop is opened its controls are put away (only the view reset stays); opening it, they pop out,
    one after another ---- */
-.app.is-hushed .start-over-chip,
 .app.is-hushed .ai-toggle,
 .app.is-hushed .lang-toggle,
 .app.is-hushed .game-clock,

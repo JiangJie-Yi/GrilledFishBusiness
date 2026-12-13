@@ -5,7 +5,8 @@
 // reviews they've written, its stars and how long ago, what they said, its food, service and atmosphere out of five, and how many found it
 // useful (game/reputation, data/reviewers). A new game's shop has none: nought stars. A drawer out from the left edge under the sign, back again at its ×, at a click on
 // nothing in the room or at Esc (the owner's), in the office's finish: its wood title bar, its glass, a section under a rule, a card each.
-// Its second tab, 關於 (the owner's): the game, who makes it, its source on GitHub, and the work used in it under licence with its authors.
+// Its second tab, 關於 (the owner's): the game, who makes it, its source on GitHub, and the work used in it under licence with its authors;
+// its third (item 1610, the owner's 「另起爐灶遷移進去」), starting the game over.
 import { memo, useEffect, useRef, useState } from 'react'
 import { CC_BY_URL, CREDITS, DEV_MODEL, DEVELOPER, DEVELOPER_URL, REPO_URL, VERSION, versionText, type CreditKind } from '@/data/credits'
 import { guestLabel } from '@/data/guests'
@@ -16,7 +17,7 @@ import { CAPITAL, SHOP_COST } from '@/game/money/economy'
 import { agoOf, pageButtons, pageOf, pagesOf, remarkOf, REVIEW_PACKS, sortReviews, starCounts, visitSides, visitStars, type Rating, type Remark, type ReviewOrder, type Visit } from '@/game/guests/reputation'
 import { FitLine } from '@/ui/kit/FitLine'
 import { tabSound } from '@/ui/kit/uiSound'
-import { askStartOver } from './StartOver'
+import { askStartOver, ClearedList } from './StartOver'
 
 /** (item 1282, the owner's 「這邊做成頁籤，如果有使用到貼圖也算」) the work used, a tab for each kind there's any of: the 3D models and the
  * textures; and (item 1242) a tab's licence and where its work is from, when it's the same for every one in it: said once, under them all */
@@ -26,6 +27,7 @@ const CREDIT_TABS = (['model', 'texture'] as const).map((kind) => {
 }).filter((t) => t.list.length > 0)
 import { ReviewerAvatar } from '@/ui/art/ReviewerAvatar'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
+import type { GlyphId } from '@/ui/art/glyphs'
 
 /** what a customer says as they go, a few ways each (the owner's: every one said the same line), picked by who they were and how it went */
 const REMARK: Record<Remark, [string, string, string][]> = {
@@ -150,9 +152,9 @@ let visitSerial = 0
 const visitKey = (v: object) => { let k = VISIT_KEYS.get(v); if (k === undefined) { k = ++visitSerial; VISIT_KEYS.set(v, k) } return k }
 
 /** the orders the reviews can be read in, as a map app names them */
-const ORDERS: [ReviewOrder, string, string, string][] = [
-  ['relevant', '最相關', '関連度順', 'Most relevant'], ['newest', '最新', '新しい順', 'Newest'],
-  ['highest', '評分最高', '評価の高い順', 'Highest'], ['lowest', '評分最低', '評価の低い順', 'Lowest'],
+const ORDERS: [ReviewOrder, string, string, string, GlyphId][] = [
+  ['relevant', '最相關', '関連度順', 'Most relevant', 'spark'], ['newest', '最新', '新しい順', 'Newest', 'clock'],
+  ['highest', '評分最高', '評価の高い順', 'Highest', 'arrowU'], ['lowest', '評分最低', '評価の低い順', 'Lowest', 'arrowD'],
 ]
 /** how long ago, in the page's language */
 function agoText(a: ReturnType<typeof agoOf>, lang: Lang) {
@@ -168,16 +170,29 @@ function sidesText(s: ReturnType<typeof visitSides>, lang: Lang) {
   return parts.filter(([, , , v]) => v !== null).map(([zh, ja, en, v]) => `${tl(lang, zh, ja, en)}：${v}/5`).join('｜')
 }
 
-/** (item 1480, the owner's 「增加一個Button為重起爐灶，加到左上介面內」) the drawer's foot, under either tab: the game started over from day 1;
- * item 1588: asked first in the game's own card, the same as the button beside the sign (ui/panels/StartOver), not here in place */
-function RestartFoot({ lang }: { lang: Lang }) {
+/** (item 1610, the owner's 「另起爐灶遷移進去」: item 1588's button beside the sign moved in here, a tab of its own after 關於, and item 1480's
+ * link at this drawer's foot with it) the game started over from day 1: the day and the cash now against the first day's, what's cleared,
+ * and its red button, which asks first in the game's own card as it always did (ui/panels/StartOver): nothing's cleared till its 確定 */
+function RestartTab({ lang, today, cash }: { lang: Lang; today: number; cash: number }) {
+  const pick = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
+  const day = (d: number) => tl(lang, `第 ${d} 天`, `${d} 日目`, `Day ${d}`)
+  const money = (n: number) => `NT$${Math.round(n).toLocaleString('en-US')}`
+  const name = pick('另起爐灶', '一からやり直す', 'Start over')
   return (
-    <footer className="rep-foot">
-      <button type="button" className="rep-restart" onClick={askStartOver}
-        title={tl(lang, '資金、庫存與飲料櫃、員工、菜單、評價與試吃筆記都清空，從第 1 天重新開店', '資金・在庫と飲料ケース・スタッフ・メニュー・評価・試食ノートを消して 1 日目から', 'Money, stock and drink fridges, staff, menu, reviews and tasting notes cleared: open again from day 1')}>
-        {tl(lang, '另起爐灶', '一からやり直す', 'Start over')}
-      </button>
-    </footer>
+    <div className="rep-restart">
+      <header>
+        <Glyph id="restart" size={30} />
+        <div><h3>{name}</h3><FitLine>{pick('收掉這家店，從第 1 天重新開張', 'この店をたたんで、1 日目から開け直す', 'Close up, and open again from day 1')}</FitLine></div>
+      </header>
+      <dl className="rep-restart-now">
+        <dt>{pick('現在', 'いま', 'Now')}</dt><dd>{day(today)}</dd><dd>{money(cash)}</dd>
+        <dt>{pick('重新開張', 'やり直したら', 'Starting over')}</dt><dd>{day(1)}</dd><dd>{money(CAPITAL - SHOP_COST)}</dd>
+      </dl>
+      <FitLine className="rep-restart-lead">{pick('這些都會清空：', '次のものが消えます：', 'All this is cleared:')}</FitLine>
+      <ClearedList lang={lang} className="rep-restart-list" />
+      <FitLine className="rep-restart-note">{pick('清空之後不能復原；按下去會再問一次。', '消したら元に戻せません。押すと、もう一度たずねます。', 'This can’t be undone; you’ll be asked once more.')}</FitLine>
+      <button type="button" className="rep-restart-go" onClick={askStartOver}><Glyph id="restart" size={18} />{name}</button>
+    </div>
   )
 }
 
@@ -190,7 +205,12 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
     return () => window.removeEventListener('keydown', key)
   }, [open, onClose])
   const title = tl(lang, '店家評價', 'お店の評価', 'The shop’s rating')
-  const [tab, setTab] = useState<'rating' | 'about'>('rating')
+  // (the tabs: the rating, 關於, and (item 1610) 另起爐灶; another chosen heard as the work used's tabs are, a light tick)
+  const [tab, setTab] = useState<'rating' | 'about' | 'restart'>('rating')
+  const pickTab = (k: typeof tab) => { if (k !== tab) { setTab(k); tabSound() } }
+  // (shut on 另起爐灶 and opened again, the sign clicked to see the rating: on the rating, not on the big red button; 關於 kept, as it was)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) { setWasOpen(open); if (open && tab === 'restart') setTab('rating') }
   // (item 1282) which of the work used the About tab shows, the 3D models or the textures; another chosen heard as a light tick
   const [credit, setCredit] = useState<CreditKind>('model')
   const work = CREDIT_TABS.find((t) => t.kind === credit) ?? CREDIT_TABS[0]
@@ -221,14 +241,18 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
   return (
     <section className={`rep-drawer${open ? ' is-open' : ''}`} role="dialog" aria-label={title} aria-hidden={!open} inert={!open}>
       <header>
+        {/* (item 1610, the owner's 「Button 都要加入 icon」: each tab its picture before its word, the shop's star, an i, the ring turned back on
+            its fire; three on the drawer's width in each language, so in Japanese and English the shorter names (the drawer's own name is
+            still the long one)) */}
         <nav className="rep-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'rating'} onClick={() => setTab('rating')}>{title}</button>
-          <button type="button" role="tab" aria-selected={tab === 'about'} onClick={() => setTab('about')}>{pick('關於', 'このゲームについて', 'About')}</button>
+          <button type="button" role="tab" aria-selected={tab === 'rating'} onClick={() => pickTab('rating')}><Glyph id="star" size={14} />{pick('店家評價', '評価', 'Rating')}</button>
+          <button type="button" role="tab" aria-selected={tab === 'about'} onClick={() => pickTab('about')}><Glyph id="info" size={14} />{pick('關於', 'ゲーム情報', 'About')}</button>
+          <button type="button" role="tab" aria-selected={tab === 'restart'} onClick={() => pickTab('restart')}><Glyph id="restart" size={14} />{pick('另起爐灶', 'やり直す', 'Start over')}</button>
         </nav>
         <button type="button" className="panel-x" onClick={onClose} aria-label={tl(lang, '關閉', '閉じる', 'Close')}>×</button>
       </header>
       <div className="rep-body">
-        {tab === 'about' ? (
+        {tab === 'restart' ? <RestartTab lang={lang} today={today} cash={cash} /> : tab === 'about' ? (
           <>
             {/* (the story first (the owner's): him come alone to Osaka, the money he came with set out as a page of his ledger (the game's
                 own amounts), what every day costs; a sheet of washi with the shop's seal, its last line in the shop's red) */}
@@ -273,6 +297,7 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
             <nav className="rep-credit-tabs" role="tablist">
               {CREDIT_TABS.map((t) => (
                 <button key={t.kind} type="button" role="tab" aria-selected={t.kind === work.kind} onClick={() => pickCredit(t.kind)}>
+                  <Glyph id={t.kind === 'model' ? 'box' : 'image'} size={13} />
                   {t.kind === 'model' ? pick('使用 3D 模型', '使用 3D モデル', '3D models used') : pick('使用貼圖', '使用テクスチャ', 'Textures used')}
                   <small>{t.list.length}</small>
                 </button>
@@ -325,7 +350,7 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
             {/* (reviews to be bought (the owner's): three packs, the cash it takes; booked as promotion) */}
             <div className="rep-buy">
               <button type="button" className="rep-buy-open" aria-expanded={buying} onClick={() => setBuying((b) => !b)}>
-                {tl(lang, '花錢買評價', 'クチコミを買う', 'Buy reviews')}
+                <Glyph id="coins" size={14} />{tl(lang, '花錢買評價', 'クチコミを買う', 'Buy reviews')}
               </button>
               {buying && (
                 <ul className="rep-packs">
@@ -334,7 +359,7 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
                       <span>{tl(lang, `${pk.n} 則好評`, `高評価 ${pk.n} 件`, `${pk.n} good reviews`)}</span>
                       <b className="money">NT${pk.cost.toLocaleString('en-US')}</b>
                       <button type="button" disabled={cash < pk.cost} title={cash < pk.cost ? tl(lang, '現金不足', 'お金が足りない', 'Not enough cash') : undefined}
-                        onClick={() => onBuy(i)}>{tl(lang, '購買', '買う', 'Buy')}</button>
+                        onClick={() => onBuy(i)}><Glyph id="cart" size={13} />{tl(lang, '購買', '買う', 'Buy')}</button>
                     </li>
                   ))}
                 </ul>
@@ -342,8 +367,8 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
             </div>
             <h4>{tl(lang, '評論', 'クチコミ', 'Reviews')}<small>{rating.n}</small></h4>
             <nav ref={listTop} className="rep-sort" aria-label={tl(lang, '排序', '並べ替え', 'Sort')}>
-              {ORDERS.map(([k, zh, ja, en]) => (
-                <button key={k} type="button" aria-pressed={order === k} onClick={() => { setOrder(k); setPage(0) }}>{tl(lang, zh, ja, en)}</button>
+              {ORDERS.map(([k, zh, ja, en, icon]) => (
+                <button key={k} type="button" aria-pressed={order === k} onClick={() => { setOrder(k); setPage(0) }}><Glyph id={icon} size={12} />{tl(lang, zh, ja, en)}</button>
               ))}
             </nav>
             {shown.length === 0 ? (
@@ -377,11 +402,11 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
             )}
             {pages > 1 && (
               <nav className="rep-pages" aria-label={tl(lang, '評論頁數', 'ページ', 'Pages')}>
-                <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)}>{tl(lang, '上一頁', '前へ', 'Previous')}</button>
+                <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)}><Glyph id="chevL" size={11} />{tl(lang, '上一頁', '前へ', 'Previous')}</button>
                 {pageButtons(at, pages).map((k, i) => k === null
                   ? <span key={`g${i}`} className="rep-gap">…</span>
                   : <button key={k} type="button" aria-current={k === at ? 'page' : undefined} onClick={() => setPage(k)}>{k + 1}</button>)}
-                <button type="button" disabled={at === pages - 1} onClick={() => setPage(at + 1)}>{tl(lang, '下一頁', '次へ', 'Next')}</button>
+                <button type="button" disabled={at === pages - 1} onClick={() => setPage(at + 1)}>{tl(lang, '下一頁', '次へ', 'Next')}<Glyph id="chevR" size={11} /></button>
               </nav>
             )}
             <p className="rep-note">{tl(lang, '最近 60 位客人（越近的越重）：料理 45%、服務 35%、環境 20%。沒吃就走的給 1 星。評價會影響來客：4.6 以上客人多五成，2.5 以下只剩三成。',
@@ -390,7 +415,6 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
           </>
         )}
       </div>
-      <RestartFoot lang={lang} />
     </section>
   )
 })

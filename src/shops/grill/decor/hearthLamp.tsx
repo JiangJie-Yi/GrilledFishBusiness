@@ -12,9 +12,12 @@ import { GLOW } from '@/shops/grill/dining/shrine'
 
 /**
  * (item 1564, the owner's 「改成抽油煙管」, a red box round the copper lamp hung over the hearth on its thin rod) The exhaust duct over the
- * hearth, a yakiniku shop's (blender/exhaustduct.py, exhaustDuct.glb): a wide shallow copper hood over the fire, 41 cm across its rolled
- * mouth as the lamp's shade was, a telescoping duct of three sections up from it to a plate at the room's top. The hearth's lamp is in its
- * hood, as a yakiniku hood's lamp is (item 1338's: the room's warm spot, app/Scene's, hangs in its bulb, HEARTH_LAMP, each frame): its bulb
+ * hearth, a yakiniku shop's (blender/exhaustduct.py, exhaustDuct.glb): a wide shallow hood over the fire, a duct up from it to a plate at the
+ * room's top. (Item 1620, the owner's 「抽油煙管要銀色，稍微大一些、不規則。」: galvanized sheet steel, its spangle faint in it, soot round its
+ * mouth and grease run down from a few of its joints; 18% bigger, the hood 48.7 cm across its rolled mouth (41.3 it was); put up by hand a
+ * piece at a time, as a real one is: five pieces of uneven lengths and a little uneven widths, two gored elbows jogging it 17 cm aside on its
+ * way up, the hood beaten out a little out of round, its rim a little wavy, dented.) The hearth's lamp is in its hood, as a yakiniku hood's
+ * lamp is (item 1338's: the room's warm spot, app/Scene's, hangs in its bulb, HEARTH_LAMP, each frame): its bulb
  * where the lamp's was (1.56 over the kitchen's floor, the hearth lit as it was, its cone and strength the same), in the middle of the hood's
  * mouth, the mouth 3.4 cm under it. The smoke over the fire is drawn up into the hood (HEARTH_HOOD; app/Scene's Steam `hood`).
  * On the room's circuit as the lamp was: its light, the hood's lit inside and the glow out of its mouth with the pendants. In the kitchen's
@@ -28,17 +31,19 @@ useGLTF.preload(URL)
 const MOUTH_AT = 1.526
 /** the bulb in the hood, its middle (the model's DuctInside bulb's): the spot's place, 1.56 as the lamp's bulb was */
 const BULB_AT = 0.034
-/** the hood's mouth's radius, inside its rolled rim (the smoke drawn in narrows to it) */
-const HOOD_R = 0.194
-/** the duct turned so its lock seams (and its pictures' seam) are at its back, straight away from the grill's view (its camera from the duct
- * (0.48, 0.88) in the world, the overview's (0.98, 0.18): the seams away from that one too); the model's seams at its -z */
+/** the hood's mouth's radius, inside its rolled rim (the smoke drawn in narrows to it): 0.194 it was, 18% bigger now (item 1620) */
+const HOOD_R = 0.229
+/** the duct turned so its pictures' seam is at its back, away from the grill's view (its camera from the duct (0.48, 0.88) in the world, the
+ * overview's (0.98, 0.18): away from that one too), and (item 1620) its jog across both views: to the right in each, a little away from the
+ * grill view's camera, a little toward the overview's; the model's +z toward the grill view's camera */
 const TURN = 0.5
 
-/** (polished copper, the studio's light in it as the room's lamps are (scene/render/studio), as the lamp's was: seen from over it, as the
- * overview sees it, a dull toon copper was a dark disc, not a lamp); its picture the shut-in shade baked in (the joints, the collar, under
- * the plate), its relief the normal map (beads, rolled rim, seams, rivets) */
-const COPPER = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.8, roughness: 0.34, envMapIntensity: 0.9 })
-reflectStudio(COPPER)
+/** (item 1620) galvanized sheet steel, a matte silver: the studio's light in it as the room's lamps are (scene/render/studio), as the copper's
+ * was (seen from over it, as the overview sees it, a dull toon metal is a dark disc); its picture the zinc's spangle, the soot, the grease
+ * and the shut-in shade baked in, its relief the normal map (beads, the elbows' seams, lock seams, screws, rivets, the mallet's marks, dents).
+ * The copper's program (a standard material with its picture, its relief and the studio): only its numbers changed */
+const GALV = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.8, roughness: 0.42, envMapIntensity: 0.9 })
+reflectStudio(GALV)
 /** its inside (the hood's inner face, its grease filter, the bulb's stem and the opal bulb), lit warm by the bulb, the room's unlit grey with
  * it out (its own, set as it's lit); its faces turned so it's drawn from behind, as the lamp's inside was (the same program) */
 const INSIDE = new THREE.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false, side: THREE.BackSide })
@@ -46,7 +51,8 @@ const C_INSIDE = new THREE.Color('#fff3dc'), C_OFF = new THREE.Color()
 /** the glow at its mouth: under the hood's rim only, as the stock room's bulb's (dining/storeRoom, item 761: a shade keeps what's over it
  * dark), its light falling toward the hearth; by night more than by day */
 const MOUTH = new THREE.SpriteMaterial({ map: MOUTH_GLOW ?? GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: '#ffd29a', opacity: 0 })
-const MOUTH_W = 0.95
+/** (item 1620: as the hood's mouth is wide, 18% wider: 0.95 it was) */
+const MOUTH_W = 1.12
 
 /** where the lamp's bulb is in the world (app/Scene's warm spot hangs there, straight down), once it's hung */
 export const HEARTH_LAMP = { at: new THREE.Vector3(), set: false }
@@ -63,7 +69,7 @@ export const HEARTH_LAMP_CONE = 1.0
 export const HEARTH_LAMP_SOFT = 0.55
 export const HEARTH_LAMP_REACH = 3.5
 
-/** the duct and its inside, their materials the game's, the copper's ink round it (not the inside's: drawn from behind, it's lit, not an
+/** the duct and its inside, their materials the game's, the body's ink round it (not the inside's: drawn from behind, it's lit, not an
  * outline), made once */
 let parts: THREE.Object3D | null = null
 function ductParts(scene: THREE.Group) {
@@ -77,8 +83,8 @@ function ductParts(scene: THREE.Group) {
     const src = m.material as THREE.MeshStandardMaterial
     if (m.name === 'DuctBody') {
       // (its pictures from the model, the normal map's scale as the loader set it (its y turned for the glTF's frame))
-      if (!COPPER.map) { COPPER.map = src.map; COPPER.normalMap = src.normalMap; COPPER.normalScale.copy(src.normalScale); COPPER.needsUpdate = true }
-      m.material = COPPER
+      if (!GALV.map) { GALV.map = src.map; GALV.normalMap = src.normalMap; GALV.normalScale.copy(src.normalScale); GALV.needsUpdate = true }
+      m.material = GALV
     } else m.material = INSIDE
     m.castShadow = false
     m.receiveShadow = false
