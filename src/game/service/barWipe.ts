@@ -2,8 +2,10 @@
 // was drawn 12 cm in toward them on the way, and they went in and out themselves: clearing a place, they stood out behind the stools and lunged
 // 35 cm in to the bar's edge as the wipe began and back out as it ended; in the getting ready, in from the aisle and back out to it at every
 // place. Now they stand square behind the place, its stool pushed in under the bar, and the cloth only goes from side to side; clearing it, they
-// come up to the bar once, their tray down on it beside the place, and leave it once; in the getting ready they go sideways along the bar,
-// facing it, wiping as they go, from one end of it to the other. Pure: GuestBar3D says where the bar is and draws them.
+// come up to the bar once, their tray down on it beside the place, and leave it once; in the getting ready they went sideways along the bar,
+// facing it, wiping as they went, from one end of it to the other (item 1642, the owner's 「很像螃蟹走路，改一下」: left off, the pass below kept
+// for GuestBar3D's dev toggle; each place wiped stood square to it, and on to the next they turn to their way). Pure: GuestBar3D says where
+// the bar is and draws them.
 import type { BarRound } from './barPrep'
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
@@ -21,7 +23,8 @@ export const BY_BAR = 0.42
 export const slowIn = (left: number) => (left >= BY_BAR ? 1 : Math.max(0.3, Math.sqrt(Math.max(0, left) / BY_BAR)))
 /** how much of their walk they go at `gone` from where they stood at the bar */
 export const slowOut = (gone: number) => 0.55 + 0.45 * ease(gone / BY_BAR)
-/** sideways from place to place along the bar, facing it: slower than a walk, and slowing over the last `SIDE_STOP` of it */
+/** on from place to place along the bar (item 1642: turned to their way, back to the bar as they come up to it; item 1406's were sideways,
+ * facing it): slower than a walk, and slowing over the last `SIDE_STOP` of it */
 export const SIDE_WALK = 0.6, SIDE_STOP = 0.2
 export const sidePace = (left: number) => SIDE_WALK * (left >= SIDE_STOP ? 1 : Math.max(0.35, Math.sqrt(Math.max(0, left) / SIDE_STOP)))
 /** going along with the papers on their left hand: how far up over the bar's top the hands are by how far back from its middle line they are (0
@@ -115,8 +118,10 @@ export function dishAway(t: number) {
 }
 /** (item 1421) `t` into it all, with its dish's parts gone by at once where there's no dish to move (none at the place): from the hand's going
  * out for it on to the paper's crumpling (that at the time it would have been), and from the new paper's being down on to the pair; and with no
- * `paper` changed (the place's second plate, its paper new), the crumpling and its ball too, on to the cloth */
-export function clearSkip(t: number, dish: boolean, paper: boolean) {
+ * `paper` changed (its paper new, not eaten off since it was laid), the crumpling and its ball too, on to the cloth. (Item 1608) Only `lift`ing
+ * what they took up onto the tray (clearWay), done once it's down on it: all the rest of it gone by */
+export function clearSkip(t: number, dish: boolean, paper: boolean, lift = false) {
+  if (lift) return t >= DISH_AT ? CLEAR_LEN : t
   if (dish) return t
   if (t >= DISH_AT && t < (paper ? CRUMPLE_AT : CLOTH_AT)) return paper ? CRUMPLE_AT : CLOTH_AT
   if (t >= BACK_AT && t < LAY_AT) return LAY_AT
@@ -126,6 +131,24 @@ export function clearSkip(t: number, dish: boolean, paper: boolean) {
 export const clearAt = (t: number, step: ClearStep) => clamp01((t - clearStart(step)) / CLEAR_BEAT[step])
 /** all of it */
 export const CLEAR_LEN = CLEAR_STEPS.reduce((a, s) => a + CLEAR_BEAT[s], 0)
+
+// ---- (item 1608) the paper last
+
+/**
+ * (item 1608, the owner's 「這邊有點問題居然先收墊紙，餐具還留在上面」, over a place whose paper was gone, its customer's oblong plate, their
+ * bowls and their glass still on the bare bar) A place's used paper is taken up only after the last of what was left on it. Clearing a place, a
+ * server takes up one thing of it at a time (a plate and what went with it, or the bowls and the pair left as a thing of their own): with `left`
+ * more of it still on the place after this one (their other plate; their bowls, cleared as a thing of their own; what's more than this trip's
+ * tray takes) it's only lifted onto the tray, `lift`: the paper, the soy dish, the wipe and the clean pair wait for the last of it (the paper was
+ * crumpled up as the first was taken, and the rest stood on the bare bar till the new one came down under them, or till the next trip). The same
+ * as the shop's being left (`leaving`): no new paper laid nor pair set then, the rounds for the pairs, rests and soy dishes and for the papers
+ * taking them up once the place is clear (closeUp's placeClear). Otherwise the whole of it, `full` (CLEAR_BEAT)
+ */
+export type ClearWay = 'full' | 'lift'
+export const clearWay = (left: number, leaving: boolean): ClearWay => (left > 0 || leaving ? 'lift' : 'full')
+/** (items 1186, 1608) how far the place's used paper's crumpled up `t` into clearing it (bar's SHIKI.swap off): not at all when they're only
+ * lifting what they took up onto the tray */
+export const paperOff = (t: number, way: ClearWay) => (way === 'lift' ? 0 : clamp01((t - CRUMPLE_AT) / CRUMPLE_S))
 /** the cloth's step: their right hand at it at their waist by then, out on the place with it at the end */
 export const CLOTH_OUT = 0.48
 /** the paper's step: the cloth tucked in at their waist by the first of it, the new paper down on the place by the third (from the second: the other hand

@@ -41,3 +41,31 @@ export const keptOnGround = (fade: number | undefined, inward: number, span: num
  *   hand's breadth, so nobody on their way along it is faded by it, and nobody's drawn past it.
  */
 export const GROUND_FADE = { walk: 0.6, outside: 0.25, edge: 0.06 }
+
+/**
+ * (item 1627) The spans a soft shadow on the ground (scene/effects/BlobShadow) fades over, the units of what each is measured in:
+ * - `stair`: before the staff door's pane (the door's units), going up the stair behind it or coming down it: gone by the time their feet are
+ *   at the pane, and no narrower than the widest shadow that goes through it (the owner's: 0.20 of the door's units, 0.24 of his own, 0.40
+ *   in the world; the cooks' 0.14), so it shrinks in toward their feet faster than they come to the pane and none of it lies past it, on
+ *   the lot behind the wall;
+ * - `edge`: in from the earth's edge (the floor's units), the last hand's breadth (GROUND_FADE's `edge`): nobody on their way along the
+ *   ground is faded by it, and none is drawn past it.
+ */
+export const SHADE_FADE = { stair: 0.25, edge: GROUND_FADE.edge }
+
+/**
+ * (item 1627, the owner's 「場景有不明陰影」: from straight above, a soft round shadow out over the dark past the earth's edge, nobody over it)
+ * How much of someone's soft shadow shows (1 whole, 0 none): the least of
+ * - their own walk's (`own`: smaller toward the earth's edge, item 1585);
+ * - how much of them is drawn (`fade`: fading in or out through a doorway): none of them, none of it;
+ * - how far before the staff door's pane their feet are (`stairBack`, how far behind it: less than 0 before it): up the stair behind it or
+ *   down it they're drawn only in its doorway (item 1391), where they really are is the lot behind the wall, and their shadow was drawn
+ *   there, under nobody;
+ * - how far in from the earth's edge it lies (`inward`): off it there's nothing for it to lie on.
+ * Not known: `stairBack` -Infinity (not at the stair), `inward` Infinity (no ground laid), whole for those.
+ */
+export function shadeShow(own: number, fade: number, stairBack: number, inward: number): number {
+  const k = Math.min(own, fade, groundShow(-stairBack, SHADE_FADE.stair), groundShow(inward, SHADE_FADE.edge))
+  // (and none where any of it can't be told (a NaN): Math.min hands a NaN on, and it isn't more than 0)
+  return k > 0 ? k : 0
+}

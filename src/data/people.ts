@@ -75,8 +75,19 @@ export const BACKGROUNDS: Record<string, Partial<Record<Role, Partial<ByAge>>>> 
       young: ['便利商店大夜班'],
     },
     stock: { middle: ['魚市場送貨出身'], old: ['在漁港批發做了一輩子'] },
+    // (item 1549: the manager, the owner's deputy at the counter and the buying)
+    manager: {
+      old: ['老字號料亭的番頭做了二十年', '在築地的乾貨批發當過掌櫃', '自己開過居酒屋'],
+      middle: ['連鎖居酒屋的店長', '割烹料理店的副店長', '在魚市場做過採購'],
+      young: ['飯店餐飲部的儲備幹部', '居酒屋的副店長'],
+    },
   },
   '*': {
+    manager: {
+      old: ['開過自己的小吃店', '百貨公司餐飲部退休', '老闆的老同學'],
+      middle: ['餐廳的店長', '做過幾年餐飲採購', '連鎖餐廳的區經理'],
+      young: ['餐飲管理系畢業', '咖啡廳的店長', '連鎖餐廳的儲備幹部'],
+    },
     stock: {
       old: ['市場批發做了二十年', '雜貨店顧了二十年', '倉庫管理退休'],
       middle: ['物流倉管出身', '做過超市理貨', '跑過市場叫貨', '餐廳採購五年'],
@@ -109,6 +120,7 @@ export const TRAITS: Record<'skillHigh' | 'skillLow' | 'speedHigh' | 'speedLow' 
     cashier: ['算帳又快又準', '記性好，熟客都記得', '從沒找錯過錢'],
     server: ['眼觀四面', '招呼客人有一套', '笑容滿分'],
     stock: ['盤點一絲不苟', '跟菜商很熟，拿得到好價錢', '叫貨從不出錯'],
+    manager: ['帳目清清楚楚', '跟批發商很熟', '叫貨抓量很準', '帶人很有一套'],
   },
   skillLow: {
     chef: ['手藝還在磨', '調味中規中矩', '偶爾失手'],
@@ -116,6 +128,7 @@ export const TRAITS: Record<'skillHigh' | 'skillLow' | 'speedHigh' | 'speedLow' 
     cashier: ['偶爾找錯錢', '算帳要多看兩眼'],
     server: ['還不太熟', '偶爾送錯桌'],
     stock: ['偶爾叫錯貨', '還不太會殺價'],
+    manager: ['還在學怎麼叫貨', '帳目偶爾對不上'],
   },
   speedHigh: { '*': ['手腳快', '動作麻利', '做事很快'], server: ['跑得快'] },
   speedLow: { '*': ['慢工出細活', '動作慢了點'] },

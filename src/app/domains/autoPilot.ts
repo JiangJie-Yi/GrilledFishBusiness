@@ -1,16 +1,18 @@
 // (item 1140: out of App.tsx) running the shop on its own, and going bust
 import { useState, useRef, useEffect } from 'react'
-import { warningsDue, bankrupt, restockOrder, autoOpeningOrder } from '@/game/money/economy'
-import { tl, UI } from '@/data/i18n'
-import { SHOP, ON_DUTY, PAID } from '@/game/world/shopState'
+import { warningsDue, bankrupt, restockOrder, autoOpeningOrder, hasFood, stockBudget } from '@/game/money/economy'
+import { tl, UI, type Lang } from '@/data/i18n'
+import { SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW } from '@/game/world/shopState'
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
-import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM } from '@/data/commuteLines'
+import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY, CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
 import { DISHES } from '@/data/menu'
 import { talkersOf, delayOf, lineOf } from '@/game/staff/commute'
 import { minutesNow, getClock } from '@/ui/kit/clockStore'
-import { type Worker as Hand, ROLES } from '@/data/staff'
-import { dayBond, payBond, WORN_AT, givesNotice, QUIT_AFTER, bondLogged, bondOf, dayPairs, LOW_BOND } from '@/game/staff/affinity'
+import { type Worker as Hand, hireWant, ROLES } from '@/data/staff'
+import { dayBond, payBond, WORN_AT, givesNotice, QUIT_AFTER, bondLogged, bondOf, dayPairs, LOW_BOND, owedDays } from '@/game/staff/affinity'
+import { callsNightOff, creditGone } from '@/game/staff/nightOff'
+import { businessDay } from '@/game/world/weather'
 import { CANDIDATES, wageOf, pickHires, valueOf } from '@/game/staff/hiring'
 import { lodgeDayBond, movesOut, asksToday, hasRoom, lodgeWhy } from '@/game/staff/lodging'
 import { companionDayBond, staysCompanion, type Mate, asksToStay } from '@/game/staff/companion'
@@ -26,9 +28,10 @@ import { hhmm } from '@/game/world/clock'
 import { inHours, lateBy, CLOSE_AT, buyingNow, paidSheet } from '@/game/world/hours'
 import { DAYS_KEY } from '@/app/keys'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
-import { keeperIn } from '@/game/stock/stocker'
-import { menuMix } from '@/game/kitchen/menuMix'
-import { MENU_MIN } from '@/data/recipes'
+import { buyerIn } from '@/game/stock/stocker'
+import { shiftRoom } from '@/game/staff/counterCrew'
+import { menuMix, standardsDue } from '@/game/kitchen/menuMix'
+import { MENU_MIN, MENU_MAX } from '@/data/recipes'
 import { CHEF_TALK } from '@/data/chefTalk'
 import { closedLeave } from '@/shops/grill/staff/closedTalk'
 import { paused } from '@/scene/kit/speed'
@@ -45,10 +48,24 @@ import type { DayLogPart } from './dayLog'
 import type { OwnerTillPart } from './ownerTill'
 import type { ChefPart } from './chef'
 
+/** (item 1645: out of the night's close, said too on a night the auto-run calls off) one giving notice */
+const quitText = (w: Hand, lang: Lang) => tl(lang, `${personName(w, lang)}遞了辭呈：「老闆，我做到今天就好……」（好感度連續 ${QUIT_AFTER} 天低於 ${LOW_BOND}）`,
+  `${personName(w, lang)}が辞表を出した：「店長、今日で辞めさせてください……」（好感度が${QUIT_AFTER}日続けて${LOW_BOND}未満）`,
+  `${personName(w, lang)} handed in their notice: "Boss, today's my last day..." (their bond under ${LOW_BOND} ${QUIT_AFTER} days running)`)
+/** one a day from giving notice; (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」) the shop unable to pay its way
+ * that day (`owed`), it's their pay they're unhappy about, and the books out of the red what helps most (a staff dinner's paid in cash) */
+const warnText = (w: Hand, lang: Lang, owed: boolean) => (owed
+  ? tl(lang, `${personName(w, lang)}看起來很不開心：薪水一直沒發，再這樣下去可能會辭職（帳上轉正最要緊；稱讚、讓人休息也會好一點）`,
+    `${personName(w, lang)}はかなり不満そうだ：給料が出ていない。このままだと辞めるかも（まず黒字に戻すこと。褒める、休ませるのも効く）`,
+    `${personName(w, lang)} looks very unhappy: their pay hasn't come through, and they may quit (the books out of the red matters most; praise or rest would help too)`)
+  : tl(lang, `${personName(w, lang)}看起來很不開心，再這樣下去可能會辭職（稱讚、員工聚餐、讓人休息會好一點）`,
+    `${personName(w, lang)}はかなり不満そうだ。このままだと辞めるかも（褒める、食事会、休ませる）`,
+    `${personName(w, lang)} looks very unhappy and may quit (praise, a staff dinner or rest would help)`))
+
 export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, dayLogPart: DayLogPart, shopDayPart: ShopDayPart, staffPart: StaffPart, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, chefPart: ChefPart, stagePart: StagePart) {
   const { lang, say, talk } = chatCore
   const { bills, book, cash, dayStart, entriesOf, entryCountNow, ledgerNow, owing, savings } = moneyCore
-  const { ai, auto, hired, setAi, setAuto, setHired, staffOf, visitsNow } = shopCore
+  const { ai, auto, hired, lastOpenDay, setAi, setAuto, setHired, staffOf, visitsNow } = shopCore
   const { active, openFresh, sellable, setStock, stock } = kitchenCore
   const { setDayLog, setDaySum } = dayLogPart
   const { closing, closingAt, commuters, leaving, sayStaff, setClosing, setLeaving } = shopDayPart
@@ -61,24 +78,32 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
   // (the shop's savings watched (item 239, the owner's, 2026-11-17: 「存款-10w就直接收店」): said once each on the way down, under nought and
   // under -50,000; at -100,000 the business stopped at once (those in the room gone with it, as stopping it by hand does), the closing-down
   // sheet over everything, and only starting over goes on)
-  const [bust, setBust] = useState<{ day: number; savings: number } | null>(null)
+  // (item 1645: and with the suppliers' credit run out (game/money/economy's stockBudget), the auto-run unable to open (game/staff/
+  // nightOff's creditGone): no next night would be different; the sheet says why (ui/screens/ClosedDown))
+  const [bust, setBust] = useState<{ day: number; savings: number; why?: 'credit' } | null>(null)
   const warnedAt = useRef<number[]>([])
-  useEffect(() => {
-    if (bust) return
-    for (const w of warningsDue(savings, warnedAt.current)) {
-      warnedAt.current = [...warnedAt.current, w]
-      say(w === 0
-        ? tl(lang, '存款見底了：跌到 NT$-100,000 就得收店', '貯金が底をつきました：NT$-100,000 で閉店です', 'Savings gone: at NT$-100,000 the shop closes for good')
-        : tl(lang, '存款跌破 NT$-50,000：再少 5 萬就得收店', '貯金が NT$-50,000 を割りました：あと 5 万で閉店です', 'Savings under NT$-50,000: 50,000 more and the shop closes'))
-    }
-    if (!bankrupt(savings)) return
-    setBust({ day: Math.max(1, SHOP.day), savings })
+  /** the business stopped at once, the closing-down sheet over everything */
+  const goBust = (why?: 'credit') => {
+    setBust({ day: Math.max(1, SHOP.day), savings, why })
     setAuto(false)
     setClosing(false)
     setLeaving(false)
     setAi(false)
     SHOP.walking.clear()
     SHOP.hurry = false
+  }
+  useEffect(() => {
+    if (bust) return
+    for (const w of warningsDue(savings, warnedAt.current)) {
+      warnedAt.current = [...warnedAt.current, w]
+      // (item 1645: from under nought what's bought in for the shop goes on credit, down to the line)
+      say(w === 0
+        ? tl(lang, '存款見底了：之後進貨先賒帳，跌到 NT$-100,000 就得收店', '貯金が底をつきました：仕入れはツケにします。NT$-100,000 で閉店です',
+          'Savings gone: stock is bought on credit from now on; at NT$-100,000 the shop closes for good')
+        : tl(lang, '存款跌破 NT$-50,000：再少 5 萬就得收店', '貯金が NT$-50,000 を割りました：あと 5 万で閉店です', 'Savings under NT$-50,000: 50,000 more and the shop closes'))
+    }
+    if (!bankrupt(savings)) return
+    goBust()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savings, bust, setAuto, setClosing, setLeaving, setAi])
   usePanelSound(!!bust)
@@ -161,13 +186,14 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         // one unhappy too long gives notice (a day before, they look it)
         {
           const day = SHOP.day, nowM = minutesNow(), unpaid = cashNow.current < 0
-          const res = new Map<string, { bond: number; low: number }>()
+          // (item 1645: and how many days running each one's day's ended unpaid: said as they come in (data/commuteLines' owedLines))
+          const res = new Map<string, { bond: number; low: number; unpaid: number }>()
           const crew: { id: string; dorm: boolean; worn: boolean }[] = []
           const quits: { shop: string; w: Hand }[] = [], warns: Hand[] = []
           for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
             if (r.last !== day) continue
             const since = ON_DUTY.in.get(id)
-            const out = dayBond(r.bond, { hours: since === undefined ? 0 : (nowM - since) / 60, fatigue: r.fatigue, unpaid }, r.low)
+            const out = { ...dayBond(r.bond, { hours: since === undefined ? 0 : (nowM - since) / 60, fatigue: r.fatigue, unpaid }, r.low), unpaid: owedDays(r.unpaid, unpaid) }
             const w = CANDIDATES[shop]?.find((x) => x.id === id)
             if (!w) { res.set(id, out); continue }
             // (paid against the going rate, and living in as they wanted (items 370, 361))
@@ -261,12 +287,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
             }
           }, 0)
           setPairs((p) => dayPairs(p, crew))
-          for (const { w } of quits) talk('staff', tl(lang, `${personName(w, lang)}遞了辭呈：「老闆，我做到今天就好……」（好感度連續 ${QUIT_AFTER} 天低於 ${LOW_BOND}）`,
-            `${personName(w, lang)}が辞表を出した：「店長、今日で辞めさせてください……」（好感度が${QUIT_AFTER}日続けて${LOW_BOND}未満）`,
-            `${personName(w, lang)} handed in their notice: "Boss, today's my last day..." (their bond under ${LOW_BOND} ${QUIT_AFTER} days running)`))
-          for (const w of warns) talk('staff', tl(lang, `${personName(w, lang)}看起來很不開心，再這樣下去可能會辭職（稱讚、員工聚餐、讓人休息會好一點）`,
-            `${personName(w, lang)}はかなり不満そうだ。このままだと辞めるかも（褒める、食事会、休ませる）`,
-            `${personName(w, lang)} looks very unhappy and may quit (praise, a staff dinner or rest would help)`), undefined, undefined, { staff: w.id, ask: 'mood' })
+          for (const { w } of quits) talk('staff', quitText(w, lang))
+          for (const w of warns) talk('staff', warnText(w, lang, unpaid), undefined, undefined, { staff: w.id, ask: 'mood' })
         }
         // (a bill still not paid with the last customer gone (their figure gone some way without getting to the till): paid on their way out
         // as anyone's is (item 210: counted as paid, its money in hand with no card's fee and never in the drawer), a card's or cash into the
@@ -307,12 +329,48 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
    * while open (once a minute at most: it tops up every few seconds) */
   const autoSaid = useRef({ k: 0, bought: 0 })
   const autoK = () => (autoSaid.current.k += 1 + Math.floor(Math.random() * 2))
+  /** (item 1645) how many of its steps running have found no way to open, in the hours of business day `day` */
+  const offTries = useRef({ day: -1, n: 0 })
+  /**
+   * (item 1645) the night called off, business day `bd` (game/world/shopState's NIGHT_OFF): the owner says so, those come in for it are
+   * sent home (app/domains/shopSim) with their day's feelings as at a close (game/staff/affinity's dayBond: their hours in, how worn,
+   * whether the shop's paying its way, and the trip for nothing), one unhappy too long giving notice
+   */
+  const callOff = (bd: number) => {
+    NIGHT_OFF.day = bd
+    const day = PREP_CREW.day, nowM = minutesNow(), unpaid = cashNow.current < 0
+    sayStaff.current('owner', NIGHT_OFF_CALL, day)
+    const res = new Map<string, { bond: number; low: number; unpaid: number }>()
+    const quits: { shop: string; w: Hand }[] = [], warns: Hand[] = []
+    for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
+      if (!PREP_CREW.came.has(id)) continue
+      const since = ON_DUTY.in.get(id)
+      const out = { ...dayBond(r.bond, { hours: since === undefined ? 0 : Math.max(0, nowM - since) / 60, fatigue: r.fatigue, unpaid, wasted: true }, r.low),
+        unpaid: owedDays(r.unpaid, unpaid) }
+      res.set(id, out)
+      const w = CANDIDATES[shop]?.find((x) => x.id === id)
+      if (!w) continue
+      if (givesNotice(out.low)) quits.push({ shop, w })
+      else if (out.low === QUIT_AFTER - 1) warns.push(w)
+    }
+    if (!res.size) return
+    setHired((h) => Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, Object.fromEntries(Object.entries(ws)
+      .filter(([id]) => !quits.some((q) => q.shop === shop && q.w.id === id))
+      .map(([id, r]) => {
+        const o = res.get(id)
+        return [id, o ? { ...r, ...o, bondLog: bondLogged(r.bondLog, { d: day, k: 'off', v: bondOf(o.bond) - bondOf(r.bond) }) } : r]
+      }))])))
+    for (const { w } of quits) talk('staff', quitText(w, lang))
+    for (const w of warns) talk('staff', warnText(w, lang, unpaid), undefined, undefined, { staff: w.id, ask: 'mood' })
+  }
   autoStep.current = () => {
     // (shut for the day by hand: it stays shut)
     if (closing || leaving) return
     const d = DISHES[active]
     const T = UI[lang]
     const mine = hired[d.id] ?? {}
+    // (item 1549: what it says, said by the manager by name, one taken on and on today's shift: the shop's run by him then; else the auto-run's own voice)
+    const mgr = staffOf(d.id, 'manager')[0], who = mgr ? personName(mgr, lang) : undefined
     // (item 822: the takings in the register's drawer into the cash in hand, the float left for change (game/money/till's autoSweep): while
     // it's open once the cash runs short; not while the cashier has the drawer. Left there, on its seventh day the auto-run had no cash to buy
     // in with, sold out and stopped, NT$68,000 in the drawer. Item 1213: no longer after the night's close: the owner takes it up himself
@@ -322,17 +380,18 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       if (autoSweep(ai, cash, r.amount)) { fromTill(r); return }
     }
     if (ai) {
-      // no stock keeper in the shop (one hired but not in yet, or on the other shift: item 1100's keeperIn): order in what the menu's
-      // running low on, as one would
-      const keeper = keeperIn(CANDIDATES[d.id] ?? [], mine, ON_DUTY, ai)
-      if (!keeper) {
-        const { buy, cost, fuel } = restockOrder(d, entriesOf(d.id), stock, cash, 60)
+      // no stock keeper in the shop (one hired but not in yet, or on the other shift: item 1100's keeperIn), (item 1549) nor the manager (the buying
+      // his while he's in: stocker's buyerIn): order in what the menu's running low on, as one would
+      const buyer = buyerIn(CANDIDATES[d.id] ?? [], mine, ON_DUTY, ai)
+      if (!buyer) {
+        // (item 1645: past nought, on the suppliers' credit down to the line where it closes)
+        const { buy, cost, fuel } = restockOrder(d, entriesOf(d.id), stock, stockBudget(savings), 60)
         if (cost || fuel) {
           book('bought', cost)
           if (fuel) book('fuel', fuel)
           if (auto && cost + fuel >= 300 && performance.now() - autoSaid.current.bought > 60000) {
             autoSaid.current.bought = performance.now()
-            say(T.autoRestock(cost + fuel, autoK()))
+            say(T.autoRestock(cost + fuel, autoK(), who))
           }
           setStock((st) => {
             const next = { ...st }
@@ -343,11 +402,12 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       }
       return
     }
-    // (two shifts' worth taken on (the owner's: two lots, turn about); item 1409: one a shift at the counter, a second the player's to take on)
-    const hires = pickHires(CANDIDATES[d.id] ?? [], (ROLES[d.id] ?? []).map((r) => ({ ...r, max: (r.want ?? r.max) * 2 })), mine)
+    // (two shifts' worth taken on (the owner's: two lots, turn about); item 1409: one a shift at the counter, a second the player's to take on;
+    // item 1549: the manager the player's to take on, none taken on by it)
+    const hires = pickHires(CANDIDATES[d.id] ?? [], (ROLES[d.id] ?? []).map((r) => ({ ...r, max: hireWant(r) })), mine)
     if (hires.length) {
       hire(d.id, hires)
-      say(T.autoHired(hires.length, autoK()))
+      say(T.autoHired(hires.length, autoK(), who))
       return
     }
     // (and the rota made out by itself (game/shifts' arrange): A, then B, the best on both where a shift's short of hands. Item 1393: not with
@@ -355,16 +415,23 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // is on the shift that's short already (staff's shiftFor), and it's made out once the day's over)
     if (!ON_DUTY.coming.size && ![...ON_DUTY.in.keys()].some((id) => !ON_DUTY.out.has(id))) {
       const want: Record<string, Shift> = {}
+      // (item 1549: the manager on both (he's one, and arrange puts the one of a job short of hands on both), the counter's cashiers one a shift
+      // beside him: its two places theirs together)
+      const mgrs = (CANDIDATES[d.id] ?? []).filter((w) => w.role === 'manager' && mine[w.id]).length
       for (const r of ROLES[d.id] ?? []) {
         const of = (CANDIDATES[d.id] ?? []).filter((w) => w.role === r.role && mine[w.id]).sort((a, b) => valueOf(b) - valueOf(a))
-        Object.assign(want, arrange(of, perShift(of.length, r.max, r.want)))
+        const max = shiftRoom(r.role, r.max, mgrs)
+        Object.assign(want, arrange(of, perShift(of.length, max, Math.min(max, r.want ?? max))))
       }
       if (Object.entries(want).some(([id, k]) => (mine[id]?.shift ?? 'A') !== k)) {
         setHired((h) => ({ ...h, [d.id]: Object.fromEntries(Object.entries(h[d.id] ?? {}).map(([id, r]) => [id, want[id] ? { ...r, shift: want[id] } : r])) }))
-        say(T.autoRota(autoK()))
+        say(T.autoRota(autoK(), who))
         return
       }
     }
+    // (item 1645) the night called off: nothing more bought or made for it, nor opened
+    const clk = getClock(), bd = businessDay(clk.day, clk.minute)
+    if (NIGHT_OFF.day === bd) return
     // (item 630: what the menu uses, what goes off soon kept lean (economy's autoOpeningOrder: item 343's rule), not every good the shop
     // sells topped up to ten, on the menu or not: most of the chilled and the ambient went off before they were used)
     // (item 617: twenty to open, white rice and miso soup not counted, each kind its share: as many made as it's short of)
@@ -372,7 +439,9 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // (no menu yet: a lean few of each good, for the cooks to make one from)
     // (item 787: bought only from an hour and a half before the hours (game/hours' buyingNow): after a night's close it bought at once, ten
     // hours early, and what goes off was half gone by the opening)
-    const order = buyingNow(getClock().minute) ? autoOpeningOrder(d, entriesOf(d.id), stock, cash, mix.ok) : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
+    // (item 1645: past nought, on the suppliers' credit down to the line where it closes (economy's stockBudget))
+    const budget = stockBudget(savings)
+    const order = buyingNow(getClock().minute) ? autoOpeningOrder(d, entriesOf(d.id), stock, budget, mix.ok) : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
     if (order.cost + order.fuel > 0) {
       book('bought', order.cost)
       if (order.fuel) book('fuel', order.fuel)
@@ -382,25 +451,49 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         for (const [k, q] of Object.entries(order.buy)) next[k] = (next[k] ?? 0) + q
         return next
       })
-      say(T.autoRestock(order.cost + order.fuel, autoK()))
+      say(T.autoRestock(order.cost + order.fuel, autoK(), who))
       return
+    }
+    // (item 1645, the owner's 「這邊有bug，事件就是當營運資金已經見底了，員工都會瞎等? 老闆還是再說一樣的話。這邊要怎安排?」: they came in
+    // and waited the night through, night after night) found unable to open in the hours, step after step: the night called off, those
+    // come in for it sent home (game/staff/nightOff); and with the suppliers' credit run out, what it needs to open more than they'll let
+    // it have, it closes for good (no next night would be different)
+    const ready = mix.ok && sellable(d)
+    if (ready || !inHours(clk.minute) || offTries.current.day !== bd) offTries.current = { day: bd, n: 0 }
+    else offTries.current.n++
+    if (callsNightOff({ minute: clk.minute, ready, tries: offTries.current.n })) {
+      if (creditGone(autoOpeningOrder(d, entriesOf(d.id), stock, Infinity, mix.ok).cost, budget)) { goBust('credit'); return }
+      // (only a night it hasn't opened on: opened tonight already and shut since (sold out), those who worked it went home at its close,
+      // none kept waiting; it goes on trying to open again, as before)
+      if (lastOpenDay.current < bd) { callOff(bd); return }
     }
     if (!mix.ok && cooksNow(d).length) {
       const { up, who } = makeMenu(d, Math.max(mix.min - mix.n, mix.short.reduce((s, x) => s + x.need - x.have, 0), 1))
       if (up.length) addTalk(d.id, 'chef', CHEF_TALK[lang].menuMade(up.map((m) => m.name), who))
       return
     }
+    // (item 1594, the owner's 「我發現都沒人點烤地瓜跟馬鈴薯?」: a menu made without them was kept so for good) the standards it hasn't a dish of
+    // (game/kitchen/menuMix's standardsDue) put up by the cooks before opening, those there's the food for, while the menu has room
+    const due = mix.ok ? standardsDue(entriesOf(d.id)).filter((id) => hasFood(d, stock, id)).slice(0, Math.max(0, MENU_MAX - entriesOf(d.id).length)) : []
+    if (due.length && cooksNow(d).length) {
+      const { up, who } = makeMenu(d, due.length)
+      if (up.length) {
+        addTalk(d.id, 'chef', CHEF_TALK[lang].menuMade(up.map((m) => m.name), who))
+        return
+      }
+    }
     // (opened only in the shop's hours (16:30 to 04:30, the owner's): ready before, it waits for them)
     if (mix.ok && sellable(d) && inHours(getClock().minute)) {
       // (item 1187: with the customers' order table empty, as by hand)
       openFresh()
       setAi(true)
-      say(T.autoOpen(autoK()))
+      say(T.autoOpen(autoK(), who))
       // (item 1469: and the day's shifts, where there's a counter or a stock keeper on it (game/staff/shifts' autoWants): the till empty till
       // 17:30 isn't someone not come in)
+      // (item 1549: the counter's the cashier's and the manager's, in together)
       const today = staffOf(d.id), on = (role: string) => (today.some((w) => w.role === role) ? hhmm(AUTO_SHIFT[role]) : null)
-      const till = on('cashier'), keep = on('stock')
-      if (till || keep) say(T.autoShifts(till, keep))
+      const till = on('cashier') ?? on('manager'), keep = on('stock')
+      if (till || keep) say(T.autoShifts(till, keep, who, !!mgr))
     }
   }
   useEffect(() => {

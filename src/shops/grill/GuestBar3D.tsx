@@ -42,6 +42,11 @@ const speakerOf = (id: string) => SPEAKERS.get(id) ?? id
 /** (item 1526) a takeaway customer's thanks waiting for the one with their bag a little past when they're free: the word the bag's handed over
  * with, held back for the same, goes up first (ms) */
 const THANKS_AFTER = 150
+/** (item 1565) when the tissue's put down by the plate, from the wipe's start (ms): as FolkFigure's hand lets go of it, near the end of
+ * its last part (WIPE_PUT_MS, 600) */
+const TISSUE_DOWN_MS = WIPE_MOUTH_MS - 90
+/** (item 1565) how far over the bar's top a place's rice is in its bowl, and a stove dish's food on its plate, for the chopsticks (the bar's) */
+const SIDE_RICE_UP = 0.055, SIDE_DISH_UP = 0.02
 /** (item 1529) each of a pair as far as a toast goes (game/guests/motionCues' toastsNow), filled in each frame */
 const TOAST_A: ToastSide = { drink: false, toasted: false, sipping: false, busy: false }, TOAST_B: ToastSide = { ...TOAST_A }
 const toastSide = (o: ToastSide, s: Shown, nowMs: number) => {
@@ -76,14 +81,14 @@ import { PathMap } from '@/shops/grill/editor/PathMap'
 import { Drips, drip } from '@/scene/effects/Drips'
 import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
-import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, TRAY_FLOOR, TRAY_FOOT, TRAY_RIM, SHAPE_HAND, SWEEP_TIP, ownerSweepPose } from '@/scene/people/StaffFigure'
+import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, TRAY_FLOOR, TRAY_FOOT, TRAY_RIM, SHAPE_HAND, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, heldShikiSide } from './roasting/barTableware'
 import { DISHES_ASIDE } from './guestbar/dishAside'
-import { OBON_OUT, PLATE_FW, bowlWithPlate, homeRengeSpot, obonDown, offObon, pairSpot, PAIR_SIDE, plateSpot, setSpot, withDish } from '@/game/service/obon'
+import { BOWL_ACROSS, OBON_OUT, PLATE_FW, bowlWithPlate, carriedBy, homeRengeSpot, obonDown, offObon, pairSpot, PAIR_SIDE, plateSpot, setSpot, withDish } from '@/game/service/obon'
 import { paperAt, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
-import { BAR_APART, CLEAR_BEAT, CLEAR_LEN, DISH_BACK, DISH_OFF, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, SQUARE_BACK, clearAt, clearSkip, clearStart, clothInHand, crumpleAt, dishAway, handLow,
-  holdBehind, newClothAt, newCrumple, pairOut, paperDown, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn, slowOut,
+import { BAR_APART, CLEAR_BEAT, CLEAR_LEN, DISH_BACK, DISH_OFF, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, SQUARE_BACK, clearAt, clearSkip, clearStart, clearWay, clothInHand, crumpleAt, dishAway, handLow,
+  holdBehind, newClothAt, newCrumple, pairOut, paperDown, paperOff, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn, slowOut,
   strokeAt, trayFrom, type WipePass } from '@/game/service/barWipe'
 import { barReady, closeJob, layJob, papersToLay, prepStart, sweepJob, TIDY_S, wipeJob, type BarRound } from '@/game/service/barPrep'
 import { SET_DOWN, SET_UP, setAt, setAwayAt, setDown, setJob, setLen, setLoadIndex, setLoadS, setLoaded, setReach, setSteps, wantsSet, type SetRound, type SetStep,
@@ -116,10 +121,10 @@ import { Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
 import { SakeStation, STATION, STATION_OBJ, stationPose, STATION_STREAM_TO } from '@/shops/grill/kitchen/SakeStation'
 import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
 import { CARRIER, hasCarrier, invoiceTimes, payK, paySpan, payU, RUNG_K, rungLines, TORN_K, totalAt } from '@/game/money/invoice'
-import { payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
+import { CHAIR_ON, CHAIR_SIDE, chairHop, chairOffYaw, chairOn, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
 import { BAG_GRIP, BAG_S, TAKE_AT, TAKE_S, alongWay, bagFrom, bagPose, bagReady, bagStep, carriedAt, ease as eased, newBagClock, newBagPose, reaches, takeWay, type BagClock, type BagFrom, type Giver, type Pt } from '@/game/guests/bagGive'
 import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/grill/till/bagOver'
-import { COUNTER_WHO, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
+import { COUNTER_WHO, managerSat, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
 import { PHONE, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
 import { platformOf } from '@/data/platforms'
 import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
@@ -128,7 +133,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
 import { WASH_GUIDE, basinHint, guideOff, guideOn } from '@/shops/grill/kitchen/Sink'
 import { paysAtTill } from '@/game/money/till'
-import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTick, dutyOf, lowGoes, lowToBring, nextChore, nextToTake, onTheWay, plateSource, platerGoes, platesToBring, playerLoad, putBack, rackAtStart, START_DIRTY, START_DRAIN, unload, washOne, DRAIN_CAP, drainTick, handOne, unbasket, CLEAN_AT, DIRT_BASE, handTime, plateDirt, soakStep, washerCalls } from '@/game/service/plates'
+import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTick, dutyOf, leftOnPlace, lowGoes, lowToBring, nextChore, nextToTake, onTheWay, plateSource, platerGoes, platesToBring, playerLoad, putBack, rackAtStart, START_DIRTY, START_DRAIN, unload, washOne, DRAIN_CAP, drainTick, handOne, unbasket, CLEAN_AT, DIRT_BASE, handTime, plateDirt, soakStep, washerCalls } from '@/game/service/plates'
 import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
@@ -149,14 +154,15 @@ import { HELP_AFTER, HELP_FILL, bowlRunGoes, bowlsBeforeFood, bowlsByServers, he
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
 import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, REST_GRAB, REST_S, ballsFor, basketOf, cabinetOvernight, chopsPlace, chopsWashS, onPlace,
-  pairToTake } from '@/game/service/closeUp'
+  pairToTake, placeClear } from '@/game/service/closeUp'
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
+import { bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
 import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
-import { CALM_ASK, PREP_JOB, RICE_ERRAND, kidTreat } from './bar'
+import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
 import { HANDS_BUSY } from '@/game/guests/pastime'
+import { CHOP_HOLDS, DRINK_DUE, chopsOut, chopsUp } from '@/game/guests/chopHold'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -165,6 +171,8 @@ import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, STOCKER
 import { firstThrough, offDoor, offWall, roomAtDoor, staffThrough } from './guestbar/crowd'
 import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeBy, squeezeOf, squeezePath, wallClear } from './guestbar/aisle'
 import { Part } from './guestbar/part'
+import { SQUEEZE_ROOM, PassSqueeze, passTurn, passUp, TRAY_PASS_UP } from './guestbar/passSqueeze'
+import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
 import { PEOPLE_SCALE, STAFF_SCALE } from './guestbar/fixedSizes'
 import { BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
@@ -186,6 +194,7 @@ import { shoeKey } from '@/game/guests/shoes'
 import { holdsStool } from '@/game/guests/stoolHold'
 import { STOOLS_HELD } from './guestbar/stoolsHeld'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
+import { FoodDrumYard } from './guestbar/foodDrum'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
 import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
@@ -202,10 +211,14 @@ import { NARROW, NARROW_SWITCH, NARROW_TURNS, narrowGo, narrowStand, narrowStret
 import { GATE_SWING, squeezeAt } from '@/game/staff/gateSwing'
 import { binLidTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
-import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HOLE_Y, HOLE_Z, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_BIN_HALF, TOSS_OUT, TOSS_OVER, TOSS_TURN,
-  TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
+import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HOLE_Y, HOLE_Z, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_BIN_HALF, TOSS_BODY_R, TOSS_FOOD_GAP, TOSS_FOOD_R, TOSS_OUT, TOSS_OVER, TOSS_TURN,
+  TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, foodOf, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
   tossHand, type TossAt, type TossJob } from './guestbar/binToss'
+import { isStrong } from '@/game/guests/leftovers'
 import { atSinkBins, sinkBinsBusy } from './bar'
+
+/** (item 1546) asked down off the till's chair, how long a stand-in ringing up stays sat while their hands come back off the till (s: StaffFigure's REACH_S) */
+const TILL_HANDS_BACK_S = 0.3
 
 /** (item 676, the owner's 「客人會穿越」) whether each hand of a customer, where it hangs at their side, has something standing there on the
  * shop's floor map (a finger's breadth round it): [left, right], 1 drawn in as they walk by it, 0 not; their figure's hands' frame found
@@ -738,12 +751,67 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const tillCall = useRef<{ who: number; since: number; staff: number; there: boolean }>({ who: -1, since: 0, staff: -1, there: false })
   /** when the liquor shop's deliveries were last looked for (the bar's clock) */
   const deliveryLook = useRef(0)
-  /** where a server stands behind the till to ring someone up: the cashier's chair's place on the floor */
+  /** where a server comes to behind the till to ring someone up: beside the cashier's chair on its left, on the floor, to get up onto it from as its cashier
+   * does (item 1546; item 1413: game/staff/counterCrew's CHAIR_SIDE, from its seat's mark; they stood in its place, in its seat and its back) */
   const tillStaffSpot = () => {
-    const fb = frame.current, m = seatMark.current
-    if (m && fb) { m.updateWorldMatrix(true, false); return fb.worldToLocal(m.getWorldPosition(new THREE.Vector3())).setY(0) }
+    // (item 1546: its mark found by its name if it's not been yet (seatMarkOf): the first time this was asked it hadn't been, and a stand-in went to where the
+    // cashier's hands go, before the chair under the counter's edge, got up onto it from there and went back out through the stool)
+    const fb = frame.current, m = seatMarkOf('chair')
+    if (m && fb) { m.updateWorldMatrix(true, false); return fb.worldToLocal(m.localToWorld(new THREE.Vector3(CHAIR_SIDE.x, 0, CHAIR_SIDE.z))).setY(0) }
     return cashierHands().setY(0)
   }
+  /** (item 1546) where the way to there turns in off the kitchen's edge, level with it (CHAIR_SIDE's lane): along behind the low stool to it, as its cashiers
+   * come; the bar's frame, on the floor; none with no chair */
+  const tillLaneIn = (): THREE.Vector3[] => {
+    const fb = frame.current, m = seatMarkOf('chair')
+    if (!m || !fb) return []
+    m.updateWorldMatrix(true, false)
+    return [fb.worldToLocal(m.localToWorld(new THREE.Vector3(CHAIR_SIDE.x + CHAIR_SIDE.lane, 0, CHAIR_SIDE.z))).setY(0)]
+  }
+  /** (item 1546; item 1413) a server, or the plater, ringing up at the till with no cashier: sat in the cashier's chair as its cashier is, up onto it from beside
+   * it (where they've come to: tillStaffSpot) and down off it there before they go (counterCrew's chairOn, over CHAIR_ON.s); per one of them, how far up, how
+   * they stood as they started, the way they turn from getting down (`from`: counterCrew's chairOffYaw, the way out) and how they were last turned (`shown`);
+   * those asked to get down (`tillOff`: gone once they're down) */
+  const tillSits = useRef(new Map<object, { k: number; yaw0: number; wait: number; from: number | null; shown: number | null }>())
+  const tillOff = useRef(new Set<object>())
+  const TILL_SIT = useMemo(() => ({ seat: new THREE.Vector3(), ahead: new THREE.Vector3(), on: { up: 0, fwd: 0, side: 0, over: 0, lift: 0, turn: 0 } }), [])
+  /** `who` drawn (`o`) at `pos` (where they stand by the chair, the bar's frame, `o` there already, at their height) facing `yaw`, `up` onto the chair or not:
+   * on their way onto it, up on it or on their way off it (`o`'s place, turn and `sat`); the frame they're down on their feet beside it again, the way they're
+   * facing then, for whoever walks them on to go on from (else null: nothing done to `o` off it) */
+  const tillSit = (who: object, o: THREE.Object3D, pos: THREE.Vector3, yaw: number, up: boolean, dt: number): number | null => {
+    let ts = tillSits.current.get(who)
+    if (!ts) { if (!up) return null; ts = { k: 0, yaw0: yaw, wait: 0, from: null, shown: null }; tillSits.current.set(who, ts) }
+    const fb = frame.current, m = seatMarkOf('chair'), was = ts.k
+    // (asked down, their hands back off the till first (tillSeated: let go of then, over StaffFigure's REACH_S), then down off it: as they went at once, a hand
+    // came back from the drawer as they went across and down, 7 cm into the box of till rolls under the counter)
+    ts.wait = up ? 0 : ts.wait + dt
+    const go = up ? 1 : ts.k >= 1 && ts.wait < TILL_HANDS_BACK_S ? 0 : -1
+    ts.k = fb && m ? Math.min(1, Math.max(0, ts.k + (go * tick(dt)) / CHAIR_ON.s)) : 0
+    if (chairHop(was, ts.k)) o.userData.hopAt = performance.now()
+    // (their soft shadow on the floor only while they're on it, as the cashier's (roasting/crewWalk))
+    const shade = blobOf(o)
+    if (shade) shade.visible = ts.k < 0.12
+    if (ts.k <= 0 && !up) { tillSits.current.delete(who); o.userData.sat = undefined; return ts.shown }
+    if (!fb || !m) return null
+    m.updateWorldMatrix(true, false)
+    const T = TILL_SIT, seat = fb.worldToLocal(m.getWorldPosition(T.seat))
+    fb.worldToLocal(T.ahead.set(0, 0, -1).applyMatrix4(m.matrixWorld)).sub(seat)
+    const sy = Math.atan2(T.ahead.x, T.ahead.z), c = chairOn(ts.k, T.on), fx = Math.sin(sy), fz = Math.cos(sy), y0 = o.position.y
+    const dx = seat.x - pos.x, dz = seat.z - pos.z, f = dx * fx + dz * fz
+    o.position.set(pos.x + fx * f * c.fwd + (dx - fx * f) * c.side, y0 + (seat.y - y0) * (c.up + c.lift * CHAIR_ON.lift), pos.z + fz * f * c.fwd + (dz - fz * f) * c.side)
+    // (item 1546: getting down, turned toward the way out as they come down (counterCrew's chairOffYaw), landing facing the way they go: turned back to how
+    // they'd come up, they landed facing the chair, and their facing jumped a quarter round in a frame as they were walked on; asked down before they'd
+    // turned to the counter, back round to how they came)
+    if (go < 0 && ts.from === null) ts.from = was >= CHAIR_ON.turn[1] ? chairOffYaw(sy) : ts.yaw0
+    else if (ts.k >= 1 && go >= 0) ts.from = null
+    const from = ts.from ?? ts.yaw0
+    o.rotation.y = ts.shown = from + Math.atan2(Math.sin(sy - from), Math.cos(sy - from)) * c.turn
+    o.userData.sat = ts.k
+    return null
+  }
+  /** (item 1546) whether `who`'s up on the chair to ring up, and not asked down off it (tillSit): the customer's held till they are (tillCall's `there`), and their
+   * hands are at the drawer (PAY_HANDS) only then; with no chair, at once */
+  const tillSeated = (who: object) => !frame.current || !seatMarkOf('chair') || ((tillSits.current.get(who)?.k ?? 0) >= 1 && !tillOff.current.has(who))
   /** where the hands are of whoever's sat at the till, facing it, in the bar's frame (item 1409: or of the second's, on the stool) */
   const cashierHands = (seat: CounterSeat = 'chair') => {
     const fb = frame.current, m = seatMarkOf(seat)
@@ -929,6 +997,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * tray still by it */
   const beingCleared = (n: number) => runs.current.some((r) => r.seat === n && r.phase === 'dirty')
     || waiters.current.some((x) => (x.seat === n && (x.phase === 'clearGo' || x.phase === 'clearTake')) || x.put?.seat === n)
+  /** (item 1608) how many of the things customers left at place `n` are still on it: their plates and bowls to be cleared (plates' leftOnPlace),
+   * the bowls and the pair just handed over (SEAT_LEFT, made one of those next), and what's still drawn there as theirs, their bowls, sake and
+   * the kitchen's dishes (one up and gone before those were handed over) */
+  const leftAt = (n: number) => leftOnPlace(n, runs.current) + (SEAT_LEFT.has(n) ? 1 : 0)
+    + (RICE_SEATS.has(n) || SOUP_SEATS.has(n) || SAKE_SEATS.has(n) || KITCHEN.seats.has(n) ? 1 : 0)
+  /** (item 1608) a server at place `n` clearing it or on their way to, or their tray down by it */
+  const clearingAt = (n: number) => waiters.current.some((x) => (x.seat === n && (x.phase === 'clearGo' || x.phase === 'clearTake')) || x.put?.seat === n)
   /** where the clean pair's taken up from as a place is laid again (the stick's end, as pairBetween has it): by the tray's rim on the place's
    * side, clear of the plates on it */
   // (item 1420: lying out along the oblong tray by its short end toward the place, a layer over the cleared pairs there (PAIR_SIDE: its sticks
@@ -953,6 +1028,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1392: as the shop shuts, a place's paper isn't taken up from under its soy dish: the round for the pairs takes the dish up
         // first, its pair and its rest with it, the papers behind it)
         if (at.close && onPlace(s, SETTING_OFF.dish)) return true
+        // (item 1608, the owner's 「居然先收墊紙，餐具還留在上面」: nor from under what the last customers left on it, their plates, bowls and
+        // glasses: taken up first (the leaving's own clearing round), the server's tray gone from by it)
+        if (at.close && !placeClear(leftAt(s), clearingAt(s))) return true
         // (item 1406: nor is one wiped or its paper changed with someone sat at it (the owner's companion, the shop shut): done once they're gone)
         if (!at.sweep && SEAT_PULL.has(s)) return true
         const ws = waiters.current
@@ -1005,6 +1083,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     let best = -1, bd = Infinity
     for (let s = 0; s < seats.length; s++) {
       if (!pairHere(s) && !restHere(s) && !dishHere(s) && basketHere(s, wi) < 0) continue
+      // (item 1608: nor till what the last customers left on it's taken up, their used pair with it)
+      if (!placeClear(leftAt(s), clearingAt(s))) continue
       if (waiters.current.some((x, j) => j !== wi && x.seat === s && (x.phase === 'chGo' || x.phase === 'chTake' || x.phase === 'closeGo' || x.phase === 'closeTake'))) continue
       const st = seats[s]
       const d = Math.hypot(st.aisle.x - w.pos.x, st.aisle.z - w.pos.z) + (st.counter === (homes[wi]?.counter ?? 0) ? 0 : 1000)
@@ -1072,10 +1152,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1273) the nearest place not wiped yet no one else is on; -1 none */
   const wipeNext = (wi: number) => wipeJob(prepAs(wi))
   /** (item 1406) and where they begin with it: at the end of a stretch of bare places, from there sideways along the bar wiping as they go
-   * (`pass`: barWipe's passStart); none such, the nearest place by itself (its paper still down, to take up first) */
+   * (`pass`: barWipe's passStart); none such, the nearest place by itself (its paper still down, to take up first). Item 1642, the owner's
+   * 「很像螃蟹走路，改一下」: no longer along it sideways (PREP_PASS off): each place wiped stood square to it, on to the next turned to the way */
   const wipeFrom = (wi: number) => {
     const w = waiters.current[wi], r = prepAs(wi)
-    if (w && passStart(r, seatsPer, passable, WIPE_PASS)) { w.pass = { dir: WIPE_PASS.dir, v: 0, t: 0, done: -1, next: -1 }; return WIPE_PASS.seat }
+    if (w && PREP_PASS.on && passStart(r, seatsPer, passable, WIPE_PASS)) { w.pass = { dir: WIPE_PASS.dir, v: 0, t: 0, done: -1, next: -1 }; return WIPE_PASS.seat }
     if (w) w.pass = undefined
     return wipeJob(r)
   }
@@ -1477,6 +1558,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const c0 = Math.cos(TOSS_TURN), s0 = Math.sin(TOSS_TURN)
     const fx = -out.x * c0 + along.x * s0, fz = -out.z * c0 + along.z * s0
     const stand = r.clone().addScaledVector(out, TOSS_BIN_HALF * m0 + TOSS_OUT * STAFF_SCALE).addScaledVector(along, TOSS_ALONG * STAFF_SCALE)
+    // (item 1553: out from the food bin before the recycling bin's outer corner as far as keeps their round body TOSS_FOOD_GAP off its round,
+    // from where it stands now (a piece of its own in the editor): stood where they did, their body was 9 cm into its middle as they tossed)
+    const fm = markOf('SinkFoodTop')
+    if (fm) {
+      const fc = at(fm), need = TOSS_FOOD_R * fm.getWorldScale(OWN_V).x / Math.max(1e-6, f.getWorldScale(OWN_V2).x) + (TOSS_BODY_R + TOSS_FOOD_GAP) * STAFF_SCALE
+      const dx = stand.x - fc.x, dz = stand.z - fc.z, o = dx * out.x + dz * out.z, side = dx * dx + dz * dz - o * o
+      if (dx * dx + dz * dz < need * need && side < need * need) stand.addScaledVector(out, Math.sqrt(need * need - side) - o)
+    }
     // (the hand on the bins' side works, the other holds the tray: their +x (StaffFigure's handR side, (cos yaw, -sin yaw) for yaw =
     // atan2(fx, fz)) toward the bins or not (the bins are -out from them) (first try, the tray always in the left: this sink has the bins on
     // their left as they stand, the working hand crossed over the tray's to them and the figure swapped the two over at every stroke,
@@ -1778,6 +1867,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     sipDrop?: { from: THREE.Vector3; to: THREE.Vector3; q: THREE.Quaternion; axis: THREE.Vector3; t: number }; sipLanded?: boolean
     /** their tray put down for an errand (TRAY_ERRANDS), till they're back at their place (item 249) */
     trayDown?: boolean
+    /** (item 1595) taking a single bowl out in their hands, not on the tray (game/service/obon's carriedBy): decided as they set off with it
+     * (or go for it), kept till it's set down (a two customers' tray down to one bowl after the first's stays a tray) */
+    byHand?: boolean
     /** (item 1210) whether the place being wiped in the getting ready had its paper down (taken up first); (item 1237) whether they're on
      * their way to a place to lay its new paper (else to wipe it) */
     prepTake?: boolean; prepLay?: boolean
@@ -1796,6 +1888,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
      * clearing gone by; -2, nor its paper changed, the crumpling's part gone by too; unset till they're at that part); and the place whose dish
      * is off it now, before them on the bar or in their hand */
     dishGo?: number; dishOff?: number
+    /** (item 1608) clearing a place, what they've taken up of it this time only lifted onto their tray: more of what was left on it still
+     * there, or the shop being left (barWipe's clearWay; the place's paper, its soy dish, the wipe and the clean pair with the last of it).
+     * Decided as each thing's taken up (takePlate) */
+    liftOnly?: boolean
     /** (item 1420) a plate they're taking out: which way round it lies on their tray this trip (0 or a half turn), picked as it's taken up so
      * it's turned no more than a quarter turn onto the tray */
     plateFlip?: number
@@ -2114,6 +2210,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     dish?: string
     /** taken out with their food, on the same tray beside its plate (item 207) */
     with?: boolean
+    /** (item 1595) a single bowl filled by the server and taken out in their hands: where it was as it was filled (the bar's frame), lifted
+     * from there into their hands as `up` goes (from the counter's row, else) */
+    from?: THREE.Vector3
     /** how long they've waited at the counter for a server (as the plating place's slots count it: readyFor) */
     wait: number }
   const passQ = useRef<PassBowls[]>([])
@@ -2126,6 +2225,28 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __passQ: passQ })
   /** each server's tray as they carry bowls out: where it is, which way they face */
   const bowlTrays = useRef(new Map<number, { at: THREE.Vector3; yaw: number }>())
+  /** (item 1595) each server's single bowl in their hands, no tray (game/service/obon's carriedBy): where its foot is */
+  const handBowls = useRef(new Map<number, THREE.Vector3>())
+  /** (item 1595) where a single bowl going out in a server's hands is drawn (its foot; the bar's frame): from the counter's row (or from
+   * where they filled it) up into their hands (`hand`: its foot there, their handAt this frame), in them, and down at the place; the bowl
+   * drawn and their hands on it both from this, the same frame (the hands had where it was drawn the frame before: a frame's walk behind it) */
+  const handBowlAt = (b: PassBowls, hand: THREE.Vector3, out: THREE.Vector3) => {
+    out.copy(hand).setY(hand.y + 0.006)
+    if (b.down > 0) {
+      const k = b.down * b.down * (3 - 2 * b.down)
+      out.lerp(b.rice ? riceSpotOf(b.seat) : soupSpotOf(b.seat), k)
+      out.y += Math.sin(Math.PI * k) * 0.03
+      return out
+    }
+    const pass = b.row >= 0 ? passAt(b.row, b.rice ? 'rice' : 'soup') : b.from
+    if (pass && b.up < 1) {
+      const k = b.up * b.up * (3 - 2 * b.up)
+      out.lerpVectors(pass, out, k)
+      out.y += Math.sin(Math.PI * k) * (b.from ? 0.015 : 0.04)
+    }
+    return out
+  }
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __handBowls: handBowls })
   /** the bowls on the move, drawn as the seats' are (SeatBowls): those at the counter and on the trays, laid out afresh every frame */
   const movingBowls = useRef<{ rice: WareAt[]; soup: WareAt[]; renge: WareAt[] }>({ rice: [], soup: [], renge: [] })
   /** (item 600) each server's tray as it is this frame (the bar's frame; which way they face), for what's cleared onto it and carried back */
@@ -2377,6 +2498,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     return o
   }
+  /** (item 1565) a place's pair's piece's world matrix, where its customer's right hand takes them up from and lays them back (FolkFigure's
+   * `chops`); chopPiece only reads refs, so the first one's as good as any */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const chopsWorld = useCallback((seat: number) => chopPiece(seat)?.matrixWorld ?? null, [])
   /** (item 1349) a place's pair `k` of the way from its rest (0) to lying flat at `at` (the bar's frame) along a tray (1), as layWare's
    * pairBetween moves it: the middle of its two sticks' grip ends (the world's: a hand on it); null, its place not found */
   const pairGripAt = (seat: number, at: THREE.Vector3, yaw: number, k: number, out: THREE.Vector3, along = CHOP_MID) => {
@@ -2475,12 +2600,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * its place), that part and its setting back gone by at once with none (barWipe's clearSkip; with no paper changed, the crumpling's too:
    * -2); off the place's own drawing (DISHES_ASIDE) from its being lifted till it's down on the new paper again (barWipe's dishAway), layWare's
    * (5b) drawing it meanwhile */
-  const dishStep = (w: { phase: string; seat: number; t: number; dishGo?: number; dishOff?: number }) => {
+  const dishStep = (w: { phase: string; seat: number; t: number; dishGo?: number; dishOff?: number; liftOnly?: boolean }) => {
     const clearing = w.phase === 'clearTake' && w.seat >= 0
     if (!clearing || w.t < clearStart('dish')) w.dishGo = undefined
     else {
-      w.dishGo ??= !SHIKI.used.has(w.seat) ? -2 : !SETTING_OFF.dish.has(w.seat) && !DISHES_ASIDE.has(w.seat) && !!setPiece('dish', w.seat) ? w.seat : -1
-      w.t = clearSkip(w.t, w.dishGo === w.seat, w.dishGo !== -2)
+      // (item 1608: what they took up only lifted onto the tray, none of it: done once it's on it)
+      w.dishGo ??= w.liftOnly || !SHIKI.used.has(w.seat) ? -2 : !SETTING_OFF.dish.has(w.seat) && !DISHES_ASIDE.has(w.seat) && !!setPiece('dish', w.seat) ? w.seat : -1
+      w.t = clearSkip(w.t, w.dishGo === w.seat, w.dishGo !== -2, !!w.liftOnly)
     }
     const off = clearing && w.dishGo === w.seat && dishAway(w.t) > 0 ? w.seat : undefined
     if (off === w.dishOff) return
@@ -3069,6 +3195,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const f = frame.current
     return f && seats[seat] ? f.localToWorld(soupWorldAt.current.copy(soupSpot.current(seat))) : null
   }, [seats])
+  /** (item 1565) what a place's customer eats besides their plate off the grill, in the world (its food's top): their rice, else the first of
+   * their dishes from the stove (sideSpots below, the bar's frame), for their chopsticks to go to */
+  const sideWorldAt = useRef(new THREE.Vector3())
+  const sideSpot = useRef(new Map<number, THREE.Vector3>())
+  const sideWorld = useCallback((seat: number) => {
+    const f = frame.current, at = sideSpot.current.get(seat)
+    return f && at ? f.localToWorld(sideWorldAt.current.copy(at)) : null
+  }, [])
+  /** (item 1565) the customers sat eating what's been set at their place besides (bar's SIDE_EATING, kept by Roasting each frame) with their
+   * chopsticks: their rice or a dish from the stove there (the soup's drunk from its bowl); a change drawn again (the frame's 'sit') */
+  const sideEaters = useRef(new Set<number>())
   const scene = useThree((st) => st.scene)
   const camera = useThree((st) => st.camera)
   /** (item 633) whether the sake station's stream ran last frame: its pour heard as it starts */
@@ -3721,6 +3858,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * steps aside too, half of it theirs); which way each steps for whom as they first met (the bar's frame), kept till they're by */
   const headOff = useRef(new Map<number, { x: number; z: number }>())
   const headTick = useRef(0)
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bowlHand: bowlHand, __bowlHandTick: bowlHandTick, __headTick: headTick })
   const headStepped = useRef(new Map<number, number>())
   const headSide = useRef(new Map<number, { x: number; z: number; at: number }>())
   /** (item 1491) when each last stood waiting at one of the bar's gates for those coming through it (gateHold) as it stepped aside: the frame's count */
@@ -3798,6 +3936,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   useEffect(() => {
     STOCKER_STEP.at = (p, dir, d, len, step) => headOnStep(p, dir, d, len, STOCKER_KEY, step, false, true)
     return () => { STOCKER_STEP.at = null }
+  })
+  // (item 1555: and the room there is about the shop as the staff's passing has it, for everyone's squeezing past each other (guestbar/passSqueeze):
+  // how narrow it is across where two go by each other)
+  useEffect(() => {
+    SQUEEZE_ROOM.head = headRoom
+    return () => { SQUEEZE_ROOM.head = null }
   })
   const roomAt = (x: number, z: number) => {
     const [a, l] = flat(PAST_W.set(x, 0, z))
@@ -4027,6 +4171,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     runs.current.push({ key: ++runSeq.current, seat, guest, phase: 'serve', t: 0, from: rackTop(ri), kind: kindFor(guest) })
     redraw()
   }
+  /** (item 1565) the tissue each sat customer's to leave by their plate, till their hand's put it there */
+  const tissueDue = useRef(new Map<number, { r: PlateRun; at: [number, number, number] }>())
+  /** (item 1566) those whose tissues have been taken from their place's box: once each (let go as they leave) */
+  const tissued = useRef(new Set<number>())
   /** this customer's plate is cleared away (after a moment); one still waiting for a plate needn't get one */
   const clear = (guest: number) => {
     waiting.current = waiting.current.filter((w) => w.guest !== guest)
@@ -4034,14 +4182,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (r) leftDirty(r)
     // (done eating: a few tissues from their place's box (game/tissues); none left, they mind it (the shop's rating) and say so)
     const at = shownRef.current.find((x) => x.id === guest)?.seat ?? r?.seat
-    if (at !== undefined && at >= 0) {
+    // (item 1566: their few sheets taken the once: this is called again each time the guests change while they're still sat (wiping, away
+    // at the toilet), and each call took their sheets again and threw another ball in the basket)
+    if (at !== undefined && at >= 0 && !tissued.current.has(guest)) {
+      tissued.current.add(guest)
       const t = takeSheets(tissuesAt(at), sheetsFor(guest))
       setTissues(at, t.box)
       if (t.short) { gripe(guest, 'tissue'); onSay?.('guest', LINES[lang].noTissue(guest), guest) }
       // (one of them crumpled up and left by their plate, on its right (the owner's), for the server who clears it)
       if (r && tissuesAt(at) < BOX_SHEETS && !t.short) {
         const st = seats[r.seat], c = counters[st.counter]
-        r.tissue = st.mid.clone().addScaledVector(c.along, -0.13).addScaledVector(c.lay, -0.06).setY(top).sub(plateAt(r.seat)).toArray() as [number, number, number]
+        const spot = st.mid.clone().addScaledVector(c.along, -0.13).addScaledVector(c.lay, -0.06).setY(top).sub(plateAt(r.seat)).toArray() as [number, number, number]
+        // (item 1565: sat, not yet wiped: there once their hand's put it down (the frame's 'sit'))
+        if (shownRef.current.some((x) => x.id === guest && x.phase === 'sit' && !x.leaving)) tissueDue.current.set(guest, { r, at: spot })
+        else r.tissue = spot
       }
       // (item 1349: the rest of them crumpled together and dropped into the basket they share with the next place as they get up, from over
       // their place, once their mouth's wiped: BarTableware's BasketBalls throws it, in once it's landed)
@@ -4055,6 +4209,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     SEAT_STICKS.delete(r.seat)
     r.bones = SEAT_BONES.get(r.seat) ?? 0
     SEAT_BONES.delete(r.seat)
+    // (item 1553: what the customer left of their food on it, in quarters of a dish (Roasting counts it as they put it down), for the plate to
+    // show it and the food bin by the sink to take it)
+    r.scraps = SEAT_SCRAPS.get(r.seat) ?? 0
+    SEAT_SCRAPS.delete(r.seat)
     // (dirty by what was eaten off it: a skewer's stick or a fish's bones for each, at least the one dish)
     r.dirt = plateDirt(Math.max(1, r.sticks + r.bones))
     // (where their drink stood, from the plate: the glass is left there till the plate's taken, then rides on it)
@@ -4076,6 +4234,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * cleared then with their bowls and chopsticks in one trip (taken while they sat, the chopsticks after them were a second trip, and the
    * place stood with a used pair on it meanwhile) */
   const stillAt = (r: PlateRun) => r.guest >= 0 && shownRef.current.some((x) => x.id === r.guest && x.seat === r.seat && x.phase !== 'leave' && !x.leaving)
+  /** (item 1608) the dirty plates and bowls left at the places that no server's on their way for, not while their customer's still sat there */
+  const leftToClear = () => {
+    const spoken = new Set(waiters.current.flatMap((x) => x.carry ?? []))
+    return runs.current.filter((r) => r.phase === 'dirty' && !spoken.has(r.key) && !stillAt(r))
+  }
   /** (item 600) a place whose pair went with what was cleared laid again with a clean one from the cabinets; none clean, left bare (and kept
    * from being laid again here by someone clearing it: its pair's on their tray) */
   const relay = (seat: number) => {
@@ -4091,13 +4254,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1349: not a place whose paper's off (the shop shut, its pair washed and put away): item 1392, it's set out with its rest once
       // its new paper's down; nor one whose rest's off it, or whose pair's on the tray of the one setting the places out (setOrderFor))
       if (SHIKI.away.has(n) || SETTING_OFF.rest.has(n) || onSetTray(n)) continue
+      // (item 1608: nor one with more of what was left on it to be taken up (another trip's), its paper not changed yet: laid with the new
+      // one; nor any as the shop's left (what was left cleared then, its pair with it, the bar bare of them overnight, item 1349))
+      if (SHOP.leaving || runs.current.some((r) => r.seat === n && (r.phase === 'dirty' || (r.phase === 'clear' && r.t < 0)))) continue
       if (WARE.cab.chops <= 0) break
       relay(n)
     }
   }
   /** (item 600) a place cleared and wiped down is laid again before the server goes on: a clean pair (out of the cabinets: the box on their
    * tray) set on its rest (CLEAR_BEAT's lay); none clean, it's left bare till there is one. True once that's done, or there was none to lay */
-  const laidAgain = (w: { seat: number; t: number; lay?: number; layT?: number }) => {
+  const laidAgain = (w: { seat: number; t: number; lay?: number; layT?: number; liftOnly?: boolean }) => {
+    // (item 1608: none with what they took up only lifted onto the tray: laid with the place's new paper, after the last of it)
+    if (w.liftOnly) { w.lay = undefined; return true }
     if (w.lay === undefined) {
       w.lay = -1
       if (w.seat >= 0 && CHOPS_OFF.has(w.seat)) {
@@ -5020,12 +5188,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     PLATES_OUT.clear()
     SEAT_STICKS.clear()
     SEAT_BONES.clear()
+    SEAT_SCRAPS.clear()
+    GUEST_DRANK.clear()
     Object.assign(DRYER, { n: 0, left: null, open: 0 })
     // (the basket with the day's first washed plates in it, dry already: taken back to the racks as any dry ones are)
     Object.assign(DRAIN, { n: START_DRAIN, left: START_DRAIN ? 0 : null })
     SINK_BIN.sticks = 0
     // (what's in them at the night's end put out after closing (game/bins))
-    SINK_BIN.b = { rubbish: 0, recycle: 0, cans: 0, pet: 0, glass: 0 }
+    SINK_BIN.b = { rubbish: 0, recycle: 0, food: 0, cans: 0, pet: 0, glass: 0 }
     SINK_BIN.out = null
     // (item 1157: every place's paper new for the next day)
     SHIKI.used.clear()
@@ -5077,6 +5247,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     bowlJob.current = null
     passQ.current = []
     bowlTrays.current.clear()
+    handBowls.current.clear()
     BOWLS.want = []; BOWLS.asked.clear(); BOWLS.got.clear(); BOWLS.setAt.clear(); BOWLS.ver++
     RICE_SEATS.clear()
     RICE.lid = 0
@@ -5090,6 +5261,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }, [open])
   useEffect(() => {
     // (the plates are seen to here, not in the state update below, which must stay free of side effects)
+    for (const id of tissued.current) if (!shownRef.current.some((x) => x.id === id)) tissued.current.delete(id)
     for (const g of guests) {
       const s = shownRef.current.find((x) => x.id === g.id)
       if (s && g.state !== 'waiting' && g.state !== 'eating' && s.phase !== 'leave') clear(g.id)
@@ -5104,7 +5276,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (!s || g.state === 'waiting' || g.state === 'eating' || s.phase === 'leave' || s.leaving || s.wipeAt) continue
       if (s.phase.startsWith('wc')) s.leaving = true
       // (done: first down to their drawer for a tissue, then it to their mouth (item 269))
-      else if (s.phase === 'sit' && g.state === 'done') { s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt) }
+      // (item 1565: once their chopsticks are back on their rest: FolkFigure lays them down as they've done, the frame's 'sit' begins it then)
+      else if (s.phase === 'sit' && g.state === 'done') { if (chopsOut(CHOP_HOLDS.get(s.id))) continue; s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt) }
+      // (item 1565: in a huff with their chopsticks in hand (their rice before them), up once they're laid down: the frame's 'sit' sees to it)
+      else if (s.phase === 'sit' && chopsOut(CHOP_HOLDS.get(s.id))) { s.upFor = 'leave'; continue }
       else { s.phase = 'leave'; s.t = 0 }
       marked = true
     }
@@ -5282,7 +5457,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     let tillLong = !bagGo.current && tillTurn.current === 'pay' && bagsIn()
     if (tillLong) { tillLong = false; for (const x of TAKEOUT_STAND.bags) if (visitors.current.get(x)?.phase === 'wait') { tillLong = true; break } }
     if (!tillLong && !bagGo.current) for (const x of visitors.current.values()) if (x.phase === 'toTill' || x.phase === 'atTill' || (!!x.cut && (x.phase === 'in' || x.phase === 'wait'))) { tillLong = true; break }
+    // (item 1565: whose sip, toast or soup waits this frame for their chopsticks to be laid down: filled in as each sat one's seen to)
+    DRINK_DUE.clear()
     for (const s of shown) {
+      if (s.phase !== 'sit') sideEaters.current.delete(s.id)
       // (item 1530: off their stool (at the fridge, the toilet), their rice and soup left as they are till they're back (SideBowls' holdBowls);
       // their skewer Roasting holds (SAY_SEATED.away)). The frame's step the game's (FramePacer runs the scene's clock at its speed): held by
       // its real time, as leftOf counts it (game/guests/stay's heldSince)
@@ -5525,9 +5703,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (mate !== undefined && s.id < mate && s.phase === 'sit' && !s.toasted && !s.toast) {
           const o = shownRef.current.find((x) => x.id === mate), nowMs = performance.now()
           if (o && toastsNow(toastSide(TOAST_A, s, nowMs), toastSide(TOAST_B, o, nowMs))) {
-            s.sipAt = o.sipAt = clock.current
-            s.toast = o.toast = true
-            s.toastSaid = o.toastSaid = false
+            // (item 1565: either eating, their chopsticks laid down on the rest first; the glasses up together once both are)
+            if (chopsOut(CHOP_HOLDS.get(s.id)) || chopsOut(CHOP_HOLDS.get(mate))) { DRINK_DUE.add(s.id); DRINK_DUE.add(mate) }
+            else {
+              s.sipAt = o.sipAt = clock.current
+              s.toast = o.toast = true
+              s.toastSaid = o.toastSaid = false
+            }
           }
         }
         // (one of them up off their stool meanwhile (only a sick one goes to the toilet mid-toast): let go of for both; FolkFigure eases the
@@ -5559,7 +5741,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             s.drunk = Math.min(1, (s.drunk ?? 0) + 1 / SIPS)
             s.sipNext = now + SIP_GAP * gulp * (0.75 + ((s.id * 7 + Math.round(now)) % 6) / 10)
             redraw()
-          } else if (s.sipAt === undefined && now >= s.sipNext && (HANDS_BUSY.get(s.id) ?? 0) < 2 && !gasshoOn(s.gassho, performance.now())) s.sipAt = now
+          } else if (s.sipAt === undefined && now >= s.sipNext && (HANDS_BUSY.get(s.id) ?? 0) < 2 && !gasshoOn(s.gassho, performance.now())) {
+            // (item 1565: their chopsticks in hand (they're eating), laid down on the rest first (FolkFigure, told by DRINK_DUE): the drink
+            // taken up once they're down, the right hand free; picked up again after)
+            if (chopsOut(CHOP_HOLDS.get(s.id))) DRINK_DUE.add(s.id)
+            else s.sipAt = now
+          }
         } else if (s.sipAt !== undefined && clock.current - s.sipAt >= sipLength(SIP_S, !!s.toast)) {
           s.sipAt = undefined
           if (s.toast) { s.toast = false; s.toasted = true }
@@ -5572,11 +5759,24 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (s.soupNext === undefined) s.soupNext = now + 3 + (s.id % 5)
           if (s.soupSipAt !== undefined && now - s.soupSipAt >= SOUP_SIP_S) { s.soupSipAt = undefined; s.soupNext = now + 8 + ((s.id * 5 + Math.round(now)) % 7) }
           // (item 1332: and not while they've their phone or something they're reading in hand (the soup's in both): once it's put away)
-          else if (s.soupSipAt === undefined && s.sipAt === undefined && now >= s.soupNext && !HANDS_BUSY.get(s.id) && !gasshoOn(s.gassho, performance.now())) s.soupSipAt = now
+          else if (s.soupSipAt === undefined && s.sipAt === undefined && now >= s.soupNext && !HANDS_BUSY.get(s.id) && !gasshoOn(s.gassho, performance.now())) {
+            // (item 1565: the bowl's in both hands: their chopsticks down first, as for a sip)
+            if (chopsOut(CHOP_HOLDS.get(s.id))) DRINK_DUE.add(s.id)
+            else s.soupSipAt = now
+          }
         } else if (s.soupSipAt !== undefined && clock.current - s.soupSipAt >= SOUP_SIP_S) s.soupSipAt = undefined
         // (now and then, while they wait, off to the toilet: their kind's own)
         const guest = guestsRef.current.find((x) => x.id === s.id)
         if (guest) s.items = guest.items
+        // (item 1565: done, their chopsticks laid down since (the effect on the list left it): a tissue to their mouth now)
+        if (guest?.state === 'done' && !s.wipeAt && !s.leaving && !chopsOut(CHOP_HOLDS.get(s.id))) { s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt); redraw() }
+        // (item 1565: the tissue they wiped their mouth with by their plate as their hand puts it there, not as they're done (it lay there
+        // before they'd reached for it))
+        const due = tissueDue.current.get(s.id)
+        if (due && s.wipeAt && performance.now() - s.wipeAt >= TISSUE_DOWN_MS) { due.r.tissue = due.at; tissueDue.current.delete(s.id); redraw() }
+        // (item 1565: their rice or a dish from the stove eaten with their chopsticks, as long as it lasts them (Roasting's sideUntil))
+        const sideNow = SIDE_EATING.has(s.id) && (RICE_SEATS.has(s.seat) || (KITCHEN.seats.get(s.seat)?.length ?? 0) > 0)
+        if (sideNow !== sideEaters.current.has(s.id)) { if (sideNow) sideEaters.current.add(s.id); else sideEaters.current.delete(s.id); redraw() }
         // (not once the shop's shut for the day (the owner's item 40: a customer helped themselves to a drink, and paid for it, past closing
         // time); what they've got they drink up)
         // (their first soon after they've sat down, waiting or eating; another once that's drunk, up to three, not after last orders (item 210))
@@ -5586,42 +5786,60 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // choose, else another of the children's there is (kidTreat); none left by now, the promise let go)
         const treat = CALM_ASK.treats.has(s.id) && !s.wipeAt && s.sipAt === undefined && (!s.drink || (s.drunk ?? 0) >= 1)
           && (guest?.state === 'waiting' || guest?.state === 'eating')
-        if (treat && fridges) {
-          CALM_ASK.treats.delete(s.id)
-          const pick = kidTreat(s.id)
-          if (pick) {
+        // (item 1565: up off their stool (for the fridge, the toilet, or away in a huff) only with their chopsticks down on the rest: in hand,
+        // laid down first (FolkFigure, told by DRINK_DUE, as for a sip) and up once they're down, their mind made up meanwhile (`upFor`). Up
+        // with them in hand, the pair had gone back onto the rest at once as they stood (FolkFigure's chopsDown, walking))
+        const handFull = chopsOut(CHOP_HOLDS.get(s.id))
+        if (s.upFor === 'leave') {
+          if (handFull) DRINK_DUE.add(s.id)
+          else { s.upFor = undefined; s.phase = 'leave'; s.t = 0; redraw() }
+        } else if (treat && fridges) {
+          if (handFull) DRINK_DUE.add(s.id)
+          else {
+            CALM_ASK.treats.delete(s.id)
+            const pick = kidTreat(s.id)
+            if (pick) {
+              const fr = fridges[fridgeUnitOf(pick)]
+              const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
+              const path = [st.stool.clone(), st.aisle.clone(), ...turn, fr.aisle.clone(), fr.front.clone()]
+              s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick, treat: true }
+              s.phase = 'wcGo'
+              s.t = 0
+            }
+          }
+        } else if (fridges && !SHOP.closing && (guest?.state === 'waiting' || guest?.state === 'eating') && thirsty > 0
+          && (s.upFor === 'fridge' || Math.random() < thirsty * flowerBuffs(SHRINE_FLOWERS).drinks * tick(dt))) {
+          if (handFull) { s.upFor = 'fridge'; DRINK_DUE.add(s.id) }
+          else {
+            s.upFor = undefined
+            // (they choose what they want, and go to the fridge it's in)
+            const pick = drinkFor(kindOf(s.id).kind, s.id)
             const fr = fridges[fridgeUnitOf(pick)]
             const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
             const path = [st.stool.clone(), st.aisle.clone(), ...turn, fr.aisle.clone(), fr.front.clone()]
-            s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick, treat: true }
+            s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick }
             s.phase = 'wcGo'
             s.t = 0
           }
-        } else if (fridges && !SHOP.closing && (guest?.state === 'waiting' || guest?.state === 'eating') && thirsty > 0
-          && Math.random() < thirsty * flowerBuffs(SHRINE_FLOWERS).drinks * tick(dt)) {
-          // (they choose what they want, and go to the fridge it's in)
-          const pick = drinkFor(kindOf(s.id).kind, s.id)
-          const fr = fridges[fridgeUnitOf(pick)]
-          const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
-          const path = [st.stool.clone(), st.aisle.clone(), ...turn, fr.aisle.clone(), fr.front.clone()]
-          s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick }
-          s.phase = 'wcGo'
-          s.t = 0
-        } else if (wcs && (SICK.has(s.id) || guest?.state === 'waiting' && !s.toast && Math.random() < wcRate() * tick(dt))
+        } else if (wcs && (SICK.has(s.id) || s.upFor === 'wc' || guest?.state === 'waiting' && !s.toast && Math.random() < wcRate() * tick(dt))
           // (one at a time: a toilet someone's on their way to, in, or coming out of is left till they're done)
           && !shown.some((x) => x !== s && x.wc?.who === (HER.has(kindOf(s.id).kind) ? 'f' : 'm') && x.phase.startsWith('wc'))
           // (nor one the stock keeper's gone to change the roll in)
           && STOCKER_WC.who !== (HER.has(kindOf(s.id).kind) ? 'f' : 'm')) {
-          const who = HER.has(kindOf(s.id).kind) ? 'f' : 'm'
-          const w = wcs[who]
-          const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
-          // (in at the door, past the washstand, round the corner to the toilet)
-          const path = [st.stool.clone(), st.aisle.clone(), ...turn, w.aisle.clone(), w.front.clone(), w.inside.clone(), w.turn.clone(), w.stall.clone()]
-          s.wc = { who, path, len: pathLength(path) }
-          s.phase = 'wcGo'
-          s.t = 0
-          // (a word as they get up (the owner's): off to the restroom a moment)
-          if (!SICK.has(s.id)) onSay?.('guest', LINES[lang].wcGo(s.id, s.id + Math.floor(performance.now() / 7000)), s.id)
+          if (handFull) { s.upFor = 'wc'; DRINK_DUE.add(s.id) }
+          else {
+            s.upFor = undefined
+            const who = HER.has(kindOf(s.id).kind) ? 'f' : 'm'
+            const w = wcs[who]
+            const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
+            // (in at the door, past the washstand, round the corner to the toilet)
+            const path = [st.stool.clone(), st.aisle.clone(), ...turn, w.aisle.clone(), w.front.clone(), w.inside.clone(), w.turn.clone(), w.stall.clone()]
+            s.wc = { who, path, len: pathLength(path) }
+            s.phase = 'wcGo'
+            s.t = 0
+            // (a word as they get up (the owner's): off to the restroom a moment)
+            if (!SICK.has(s.id)) onSay?.('guest', LINES[lang].wcGo(s.id, s.id + Math.floor(performance.now() / 7000)), s.id)
+          }
         }
       } else if (s.phase === 'wcGo' || s.phase === 'wcBack') {
         // to the door, which slides open as they come up to it, in, and later back out to their stool
@@ -5735,6 +5953,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (s.wc?.who === 'drink' && (!s.drink || (s.drunk ?? 0) >= 1)) {
             // (item 1178: the empty kept count of, by what it was, for the bins when their place is cleared)
             if (s.drink) (s.empties ??= []).push(s.drink as DrinkId)
+            // (item 1553: and how many with alcohol in them they've had, for Roasting: the more, the more they leave of their food)
+            if (s.drink && isStrong(s.drink)) GUEST_DRANK.set(s.id, (GUEST_DRANK.get(s.id) ?? 0) + 1)
             s.drink = s.wc.pick ?? drinkFor(kindOf(s.id).kind, s.id)
             s.drunk = 0
             s.sipAt = undefined
@@ -6243,11 +6463,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (arrived.length) {
         DRINK_COMING.list = still
         for (const d of arrived) {
-          const r = buyCase(DRINK_BACK.back, d.id, SHOP_PURSE.cash())
+          const r = buyCase(DRINK_BACK.back, d.id, SHOP_PURSE.budget())
           if (r.ok) { DRINK_BACK.back = r.back; SHOP_PURSE.spend(caseCost(d.id)) }
         }
         DRINK_BACK.ver++
         const names = [...new Set(arrived.map((d) => d.id))].map((id) => { const x = DRINKS.find((q) => q.id === id); return x ? (lang === 'ja' ? x.ja : lang === 'en' ? x.en : x.zh) : id })
+        // (item 1549: and the manager, sat at the counter, looks it over before it's carried in)
+        const mgr = managerSat()
+        if (mgr) STAFF_TALK.push(crewWord(performance.now() + 0.2, mgr, LINES[lang].deliveryChecked(names.join('、'), arrived.length), 3400))
         if (stocker) STAFF_TALK.push(crewWord(performance.now() + 0.3, stocker.id, LINES[lang].deliveryIn(names.join('、'), arrived.length), 3200))
       }
     }
@@ -6285,7 +6508,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     for (const x of shown) if (x.phase === 'sit') SEATS_SAT.add(x.seat)
     // (and whose chopsticks are up off their rest, in their hand: those sat eating)
     CHOPS_UP.clear()
-    for (const x of shown) if (x.phase === 'sit' && FED.has(x.id)) CHOPS_UP.add(x.seat)
+    // (item 1565: from when their hand closes on them on the rest till it's laid them back on it (game/guests/chopHold), as their figure has
+    // them; one not drawn, while they eat)
+    for (const x of shown) { const h = CHOP_HOLDS.get(x.id); if (x.phase === 'sit' && (h ? chopsUp(h) : FED.has(x.id))) CHOPS_UP.add(x.seat) }
     // (eaten with: to be washed once they've gone (item 600))
     for (const n of CHOPS_UP) CHOPS_USED.add(n)
     // nobody walks through anybody: those walking (in, out, to the toilet or the fridge) keep a body's width apart, stepping aside for each other, and for the servers and
@@ -6472,6 +6697,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       SEAT_LEFT.clear()
       WARE.ver++
       redraw()
+    }
+    // (item 1553) what a customer left of their food, counted for their place as they get up from it (Roasting's: their bitten pieces gone
+    // from their plate that frame): onto their plate there, the place's newest (one plate a visit, its first food's), done with (at the place
+    // still, or on its way to the sink): drawn on it from now in the pieces' place, and scraped into the food bin with it; not yet let go (it
+    // reached them as they finished), it takes it as it's let go (leftDirty); none, let go
+    if (SEAT_SCRAPS.size) {
+      let moved = false
+      for (const [seat, q] of SEAT_SCRAPS) {
+        let last: PlateRun | undefined
+        for (let i = runs.current.length - 1; i >= 0 && !last; i--) if (runs.current[i].seat === seat && !runs.current[i].bare) last = runs.current[i]
+        if (last && (last.phase === 'set' || last.phase === 'serve' || last.phase === 'carry')) continue
+        if (last && (last.phase === 'dirty' || last.phase === 'clear' || last.phase === 'taken')) { last.scraps = (last.scraps ?? 0) + q; moved = true }
+        SEAT_SCRAPS.delete(seat)
+      }
+      if (moved) redraw()
     }
     // the plates on the move: lifted off the stack in an arc to the seat, and cleared away to the dirty stack
     const step = tick(dt)
@@ -7036,7 +7276,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             tillCall.current.staff = TILL_BY_PLATER
             pl.pos.copy(home())
             setOff(standSpots().edge, 'toTillBack')
-            pl.path.push(tillStaffSpot())
+            pl.path.push(...tillLaneIn(), tillStaffSpot())
             pl.len = pathLength(pl.path)
             away(true)
           } else if (open && !SHOP.leaving && washGoes(SKEWERS.s) && !waiters.current.some((x) => SK_PHASES.has(x.phase))
@@ -7316,12 +7556,28 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         setOff(skHolderSpot(), 'toHolder')
       } else if (pl.phase === 'toHolder') walk(() => { pl.phase = 'putSk'; faceTo(inBar('skewer-holder', pl.pos)) })
       // (ringing someone up at the till (item 203): behind it, facing them, till they've paid; then home)
-      else if (pl.phase === 'toTillBack') walk(() => { pl.phase = 'atTill'; tillCall.current.there = tillCall.current.who >= 0; faceTo(payOf(counters).spot) })
+      else if (pl.phase === 'toTillBack') walk(() => { pl.phase = 'atTill'; tillCall.current.there = tillCall.current.who >= 0 && tillSeated(pl); faceTo(payOf(counters).spot) })
       else if (pl.phase === 'atTill') {
         const tc = tillCall.current
-        if (tc.who >= 0 && !tc.there) tc.there = true
+        // (item 1546: not till they're up on the chair (tillSeated))
+        if (tc.who >= 0 && !tc.there && tillSeated(pl)) tc.there = true
         // (item 1403: nor with the next in line on their way up: gone and called round again)
-        if (tc.who < 0 && pl.t > 0.6 && !tillLine.current.length && !stepping.current) { tc.staff = -1; tc.there = false; setOff(home(), 'home') }
+        // (item 1546: down off the chair first)
+        if (tc.who < 0 && pl.t > 0.6 && !tillLine.current.length && !stepping.current) {
+          tillOff.current.add(pl)
+          if (!tillSits.current.has(pl)) {
+            tillOff.current.delete(pl); tc.staff = -1; tc.there = false
+            // (out along behind the low stool to the kitchen's edge first, the way they came in)
+            const lane = tillLaneIn()
+            setOff(home(), 'home')
+            if (lane.length) {
+              const to = home(), rest = kitchenRoute(lane[0], to)
+              if (!rest.length || rest[rest.length - 1].distanceTo(to) > 0.02) rest.push(to.clone())
+              pl.path = [pl.pos.clone().setY(0), ...lane, ...rest]
+              pl.len = pathLength(pl.path)
+            }
+          }
+        } else tillOff.current.delete(pl)
       }
       else if (pl.phase === 'putSk' && pl.t > 0.5) {
         SKEWERS.s = putBackClean(SKEWERS.s)
@@ -7373,6 +7629,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // stepped down off it at the rice sack, and up onto it and down off it as their round bottom has them, none of it in its edge, item 1457)
         o.position.y += standStaff(counters, o, pl.yaw, tick(dt)) + stoolLift(o, pl.pos, tick(dt))
         o.rotation.y = pl.yaw
+        // (item 1546: ringing up at the till, up on its chair (tillSit); down off it, on from the way they landed facing, and turned toward it too
+        // (yawTo): still toward the till's customer the frame after, they turned 0.6 back to it and round again as they set off)
+        const offTill = tillSit(pl, o, pl.pos, pl.yaw, pl.phase === 'atTill' && !tillOff.current.has(pl), dt)
+        if (offTill !== null) o.rotation.y = pl.yaw = pl.yawTo = offTill
         // (item 1085: no longer drawn back off the work counter at the bowls, the grater and the board (item 509: its top's slab was at his
         // head's widest, 2 cm off it): the counter's at half his height now (bar.ts's WORK_TOP))
         // (never the idle fanning of a cook at his place: his hands are full with the work here; bent forward to it: well down to the
@@ -7418,7 +7678,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
                     : SACK_PL_ON.v && pl.phase === 'liftSack' ? SACK_PL_HANDS
                       : BOWL_CARRY_ON.v && (pl.phase === 'toBowlPass' || pl.phase === 'toSoupBowl' || pl.phase === 'bowlPut') ? BOWL_CARRY
                         // (item 1133: ringing a customer up in the cashier's place)
-                        : pl.phase === 'atTill' && PAY_HANDS.on ? PAY_HANDS : undefined
+                        // (item 1546: up on the chair (tillSeated))
+                        : pl.phase === 'atTill' && PAY_HANDS.on && tillSeated(pl) ? PAY_HANDS : undefined
         // (item 1035: lifting an armful out of the binchotan sack, both hands down into its mouth a hand's breadth apart, a little in from its
         // rim on his side, till the armful's up in his arms (the carry): bent into it with his hands hanging, they went in through its side)
         SACK_PL_ON.v = false
@@ -8248,7 +8509,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else {
         if (closeFrom.current < 0) closeFrom.current = now
         // (item 1407: and their cloths washed and hung up)
-        const left = !!given && !ownerServes && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out && (x.phase !== 'idle' || closeNext(j) >= 0 || chFor(j) || ragLeft(j)))
+        // (item 1608: and what the last customers left at the places taken up before those)
+        const left = !!given && !ownerServes && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out
+          && (x.phase !== 'idle' || closeNext(j) >= 0 || chFor(j) || ragLeft(j) || leftToClear().length > 0))
         const hold = left && now - closeFrom.current < CH_HOLD_MS
         if (hold) SHOP.sipAt = now
         let tissues = waiters.current.some((x) => (x.chBalls ?? 0) > 0 || (x.chHand ?? 0) > 0)
@@ -8454,6 +8717,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const trayAt = () => w.pos.clone().add((w.trayOff ? TRAY_OFF.set(w.trayOff[0], TRAY_SEAT * STAFF_SCALE, w.trayOff[1]) : TRAY_OFF.fromArray(OBON_AT).setY(TRAY_SEAT).multiplyScalar(STAFF_SCALE))
         .applyAxisAngle(UP_Y, w.look ?? w.yaw)).add(TRAY_UP.set(0, (w.lift ?? 0)
           + (waiterObjs.current[wi] ? (standOf(waiterObjs.current[wi]!)?.y ?? 0) + (stoolLifts.current.get(waiterObjs.current[wi]!) ?? 0) : 0), 0))
+      // (item 1595: a single bowl in their hands: its foot before their middle at the tray's floor's height, up and down with them as it is)
+      const handAt = () => w.pos.clone().add(TRAY_OFF.set(0, TRAY_SEAT * STAFF_SCALE, HAND_BOWL_FW).applyAxisAngle(UP_Y, w.look ?? w.yaw)).add(TRAY_UP.set(0, (w.lift ?? 0)
+        + (waiterObjs.current[wi] ? (standOf(waiterObjs.current[wi]!)?.y ?? 0) + (stoolLifts.current.get(waiterObjs.current[wi]!) ?? 0) : 0), 0))
       const run = () => runs.current.find((x) => x.key === w.run)
       // (their way bent in past what stands out from the first counter's wall (item 387: aisleSqueeze); the way back's walked from its end,
       // where they are: bent from there)
@@ -8582,8 +8848,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.pos.copy(p)
         // (item 1145: a short first leg off a sharp turn (stepping back out from beside a customer to the aisle) walked turning to the next)
         const pv = STAFF_PIVOT.on ? pivotDir(w.path, d, false, PIVOT_DIR, w.offBar ? OFF_BAR : STEP_OUT) : null
-        // (item 1406: facing the bar as they go sideways along it, and over the first step back from it as their tray's taken up)
-        if (w.seat >= 0 && (w.side || (w.put && w.offBar && d < OFF_FACE))) faceBar(w, w.seat)
+        // (item 1406: facing the bar over the first step back from it as their tray's taken up. Item 1642, the owner's 「很像螃蟹走路，改一下」:
+        // on along the bar to the next place they went sideways, facing it all the way, a walk's steps slid sideways: turned to their way on
+        // now (their facing eased round, w.look), and back to the bar over the last SIDE_FACE of it as they slow to it)
+        if (w.seat >= 0 && ((w.side && w.len - d < SIDE_FACE) || (w.put && w.offBar && d < OFF_FACE))) faceBar(w, w.seat)
         else if (pv) w.yaw = Math.atan2(pv.x, pv.z)
         else if (dir.x || dir.z) w.yaw = Math.atan2(dir.x, dir.z)
         if (d >= w.len) { w.t = 0; then() }
@@ -8592,8 +8860,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       /** at a place to clear it: its plate up off the bar onto the tray (none there any more, its paper changed all the same) */
       const takePlate = (r: PlateRun | undefined) => {
         if (r) { r.phase = 'taken'; r.from = plateAt(r.seat); faceBar(w, r.seat); if (r.ware?.chops) CHOPS_OFF.add(r.seat) }
+        // (item 1608, the owner's 「這邊有點問題居然先收墊紙，餐具還留在上面」: the place's paper changed (its soy dish moved for it), the place
+        // wiped and its clean pair laid only with the last of what was left on it; none of that as the shop's left (barWipe's clearWay). The
+        // one taken up then carries its crumpled paper to the bin, the others none)
+        const s = r ? r.seat : w.seat
+        w.liftOnly = s >= 0 && clearWay(leftAt(s), SHOP.leaving) === 'lift'
+        if (r) r.paper = !w.liftOnly && SHIKI.used.has(s)
         w.lay = undefined
         w.phase = 'clearTake'
+      }
+      /** out through their gate to the dirty plates `dirty`, the longest waiting first and up to two more at that counter, nearest first (the
+       * chore 'clear'; item 1608: and as the shop's left, what was left at the places, before the rounds for the pairs and the papers) */
+      const clearRound = (dirty: PlateRun[]) => {
+        // (the longest left first: the list is in the order they were set, not left)
+        const first = dirty.reduce((a, r) => (r.t > a.t ? r : a), dirty[0])
+        const c = seats[first.seat].counter
+        const more = dirty.filter((r) => r !== first && seats[r.seat].counter === c)
+          .sort((a, b) => seats[a.seat].mid.distanceTo(seats[first.seat].mid) - seats[b.seat].mid.distanceTo(seats[first.seat].mid)).slice(0, 2)
+        w.carry = [first.key, ...more.map((r) => r.key)]
+        w.seat = first.seat
+        go(upToBar(backPath(wi, first.seat), first.seat), 'clearGo')
       }
       /** (item 1406) on from where they stand at the bar at place `from` to `to` at `n`: sideways along it, the next one along and nothing in the
        * way, else by the aisle */
@@ -8937,23 +9223,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const keys = new Set(w.carry ?? [])
         const taken = runs.current.filter((x) => keys.has(x.key) && x.phase === 'taken' && !x.binned)
         // (a bin's bag out with the stocker (to the front with it, a new one not yet in): its part left on the plates for the sink)
-        const rubbish = SINK_BIN.out !== 'rubbish', recycle = SINK_BIN.out !== 'recycle'
+        const rubbish = SINK_BIN.out !== 'rubbish', recycle = SINK_BIN.out !== 'recycle', food = SINK_BIN.out !== 'food' && !!markOf('SinkFoodLid')
         const plan = tossPlan(taken.map((r) => {
           const shown = !r.bare && !!r.glass && !!r.drink
           return { key: r.key, scraps: rubbish && !r.bare && ((r.sticks ?? 1) > 0 || (r.bones ?? 0) > 0 || !!r.tissue || !!r.balled || (shown && emptyOf(r.drink!) === 'pack')),
-            empty: recycle && shown && emptyOf(r.drink!) !== 'pack' }
+            empty: recycle && shown && emptyOf(r.drink!) !== 'pack',
+            // (item 1553: what the customer left of it and its garnish, into the food bin first: Taiwan's 廚餘, the food itself)
+            food: food && !r.bare && ((r.scraps ?? 0) > 0 || r.kind !== 'mame') }
         }))
         const spot = plan ? tossSpot() : null
         if (!plan || !spot) return null
-        return { ...plan, ...spot, scraped: 0, landed: 0, lifted: false, shut: false, held: [], heldOf: -1, bottle: [], emptyOf: -1 }
+        return { ...plan, ...spot, scraped: 0, landed: 0, lifted: false, shut: false, held: [], heldOf: -1, bottle: [], emptyOf: -1,
+          fed: 0, fheld: [], fheldOf: -1, flifted: false, fshut: false }
       }
       /** (item 1381) their hold on the bins let go: the lid theirs no longer (it's its own again from where it is), what's half taken up put
        * back where it lay */
       const tossLet = () => {
         const tj = w.toss
         w.toss = undefined
-        if (tj) { tossPutBack(tj.held); tossPutBack(tj.bottle); tj.held.length = 0; tj.bottle.length = 0 }
-        if (SINK_BIN.at?.who === tossWho) { SINK_BIN.at = null; SINK_BIN.lids.rubbish.held = null }
+        if (tj) { tossPutBack(tj.held); tossPutBack(tj.bottle); tossPutBack(tj.fheld); tj.held.length = 0; tj.bottle.length = 0; tj.fheld.length = 0 }
+        if (SINK_BIN.at?.who === tossWho) { SINK_BIN.at = null; SINK_BIN.lids.rubbish.held = null; SINK_BIN.lids.food.held = null }
       }
       /** (item 1381) done at the bins, or not going in to them after all: on to the sink with the plates, out by the step before them */
       const tossOff = () => {
@@ -8998,6 +9287,31 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const b = tossBeatAt(tj.beats, w.t), lid = markOf('SinkBinLid'), mouth = markOf('SinkBinTop'), rec = markOf('SinkBinRecLid')
         if (!tj.lifted && b.name === 'lift') { tj.lifted = true; if (lid) binLidSound('lift', lid.getWorldPosition(SOUND_AT)) }
         if (tj.lifted && !tj.shut && (b.name === 'empty' || b.name === 'done')) { tj.shut = true; if (lid) binLidSound('shut', lid.getWorldPosition(SOUND_AT), 0.6) }
+        // (item 1553: the food bin first, the same way: its half lid where the hand has it, what's left of the food taken up off the plates a
+        // stroke at a time and let fall in, heard as a soft fall into its bag)
+        const FL = SINK_BIN.lids.food, fk = tossLid(tj.beats, w.t, 'food'), flid = markOf('SinkFoodLid'), fmouth = markOf('SinkFoodTop')
+        if (fk !== null) { FL.held = fk; FL.heldUntil = now + 300 } else if (tj.flifted) FL.held = null
+        if (!tj.flifted && b.name === 'flift') { tj.flifted = true; if (flid) binLidSound('lift', flid.getWorldPosition(SOUND_AT)) }
+        if (tj.flifted && !tj.fshut && b.name !== 'freach' && b.name !== 'flift' && b.name !== 'fscrape' && b.name !== 'fshut') {
+          tj.fshut = true
+          if (flid) binLidSound('shut', flid.getWorldPosition(SOUND_AT), 0.5)
+        }
+        for (let n = tj.fed; n < tj.food.length; n++) {
+          const sk = scrapeK(tj.beats, w.t, n, 'fscrape')
+          if (sk < SCRAPE_TAKE) break
+          if (tj.fheldOf !== n) {
+            const objs: THREE.Object3D[] = []
+            for (const key of tj.food[n]) { const g = runObjs.current.get(key); if (g) objs.push(...foodOf(g, [])) }
+            holdOf(objs, tj.fheld)
+            tj.fheldOf = n
+          }
+          if (sk < 1) break
+          goneIn(tj.fheld)
+          tj.fheld.length = 0
+          tj.fheldOf = -1
+          tj.fed = n + 1
+          if (fmouth) binDropSound('pack', fmouth.getWorldPosition(SOUND_AT))
+        }
         // (each scrape's lot in hand as it's lifted off the plates; in the bin at its stroke's end, gone)
         for (let n = tj.scraped; n < tj.scrape.length; n++) {
           const sk = scrapeK(tj.beats, w.t, n)
@@ -9107,7 +9421,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (the food gone meanwhile (its customer up and away): its slot let go, the bowls out on their own)
         if (w.thenFood) { w.thenFood = false; w.slot = undefined; w.seat = -1 }
-        w.phase = 'bowlUp'; w.t = BOWL_UP_S
+        // (item 1595: a single bowl in their hands, not on the tray: taken up into them from where it was filled (eased from there, the hands
+        // with it from the cooker's or the pot's), the tray put by; else on the tray at once, as before)
+        w.byHand = HAND_CARRY.on && carriedBy(passQ.current.filter((x) => x.server === wi)) === 'hand'
+        const b = w.byHand && j.W ? passQ.current.find((x) => x.server === wi && x.guest === j.guest) : undefined
+        if (b && j.W) {
+          b.up = 0
+          b.from = (j.soup ? soupFillPose(j.W, SOUP_LEN) : riceFillPose(j.W, RICE_LEN)).bowl?.clone()
+          if (wi < HAND_BOWL_FROM.length) { HAND_BOWL_FROM[wi].left.copy(BOWL_HANDS.left); HAND_BOWL_FROM[wi].right.copy(BOWL_HANDS.right) }
+        }
+        w.phase = 'bowlUp'; w.t = b?.from ? 0 : BOWL_UP_S
+        if (b && !b.from) b.up = 1
       }
       /** (item 207) customers' bowls waiting at the counter taken out: the oldest set, and one more for a seat at the same counter on the same
        * tray; over to the counter for them. Whether they went */
@@ -9142,6 +9466,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const first = waiting[0], c = seats[first.seat]?.counter
         const more = waiting.filter((b) => b !== first && seats[b.seat]?.counter === c).slice(0, TRAY_SETS - 1)
         for (const b of [first, ...more]) b.server = wi
+        // (item 1595: a single bowl, taken up off the counter into their hands, the tray put by for it)
+        w.byHand = HAND_CARRY.on && carriedBy([first, ...more]) === 'hand'
         const to = passSpot(), path = kitchenRoute(w.pos, to)
         if (!path.length || path[path.length - 1].distanceTo(to) > 0.02) path.push(to.clone())
         go(path, 'toBowlPass')
@@ -9355,6 +9681,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // seat by seat, each place's paper taken up, a cloth in hand; the papers off overnight, laid new in the getting ready. Item 1237, the
           // owner's 「店一結束外場會把桌檯上的餐桌紙都收光」: every one taken up, the floor's servers off one list (closeNext); not wiped now)
           if (SHOP.leaving && given && !ownerServes && wi !== H && !w.out) {
+            // (item 1608, the owner's 「這邊有點問題居然先收墊紙，餐具還留在上面」: what the last customers left at the places first, their plates,
+            // bowls and glasses, only lifted onto the tray (barWipe's clearWay): nothing was taken on as the shop was left, and the rounds for the
+            // pairs and for the papers took up all round them, the bare bar under them till the shop shut. The rests, the soy dishes and the
+            // papers after them (closeUp's placeClear))
+            const leftNow = leftToClear()
+            if (leftNow.length) { clearRound(leftNow); return }
             const n = closeNext(wi)
             if (n >= 0) {
               w.seat = n
@@ -9449,8 +9781,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (tc.who >= 0 && tc.staff < 0 && !cashierIn() && given) {
             tc.staff = wi
             const st = standSpots(), to = tillStaffSpot()
-            // (from waiting by the stand (item 722): up to the kitchen's edge the way they came down, and on round to the till, as from their place)
-            const path = w.waitAt ? [w.pos.clone(), st.edge.clone(), to] : [...kitchenRoute(home.at, st.edge), to]
+            // (from waiting by the stand (item 722): up to the kitchen's edge the way they came down, and on round to the till, as from their place; item 1546: in
+            // along behind the low stool to beside the chair)
+            const path = w.waitAt ? [w.pos.clone(), st.edge.clone(), ...tillLaneIn(), to] : [...kitchenRoute(home.at, st.edge), ...tillLaneIn(), to]
             path[0] = w.pos.clone()
             go(path, 'tillGo')
             return
@@ -9497,14 +9830,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (ragLeft(wi)) go(kitchenRoute(home.at, sinkFront()), 'clothSinkGo'); else clothStart()
           } else if (chore === 'clear') {
             // (out through their gate to the dirty plates, the longest waiting first and up to two more at that counter, nearest first)
-            // (the longest left first: the list is in the order they were set, not left)
-            const first = dirtyNow.reduce((a, r) => (r.t > a.t ? r : a), dirtyNow[0])
-            const c = seats[first.seat].counter
-            const more = dirtyNow.filter((r) => r !== first && seats[r.seat].counter === c)
-              .sort((a, b) => seats[a.seat].mid.distanceTo(seats[first.seat].mid) - seats[b.seat].mid.distanceTo(seats[first.seat].mid)).slice(0, 2)
-            w.carry = [first.key, ...more.map((r) => r.key)]
-            w.seat = first.seat
-            go(upToBar(backPath(wi, first.seat), first.seat), 'clearGo')
+            clearRound(dirtyNow)
           } else if (chore === 'wash' || chore === 'unload' || chore === 'handwash' || chore === 'unbasket') {
             // (across the kitchen to the sink: to wash what's in it into the washer under it (or by hand into the draining basket while the washer's
             // busy: the owner's, 2026-11-10), or to take the washer's clean plates, or the basket's dry ones, back to the racks)
@@ -9541,19 +9867,24 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (w.phase === 'tillGo') walk(() => {
         w.phase = 'tillAt'
         const tc = tillCall.current
-        tc.there = tc.who >= 0
+        // (item 1546: not till they're up on the chair (tillSeated))
+        tc.there = tc.who >= 0 && tillSeated(w)
         face(payOf(counters).spot)
       })
       else if (w.phase === 'tillAt') {
         const tc = tillCall.current
-        if (tc.who >= 0 && !tc.there) tc.there = true
-        // (paid and gone, or no one waiting any more: back the way they came)
+        if (tc.who >= 0 && !tc.there && tillSeated(w)) tc.there = true
+        // (paid and gone, or no one waiting any more: back the way they came; item 1546: down off the chair first)
         if (tc.who < 0 && w.t > 0.6 && !tillLine.current.length && !stepping.current) {
-          tc.staff = -1
-          tc.there = false
-          const st = standSpots()
-          go([...kitchenRoute(home.at, st.edge), w.pos.clone()], 'back')
-        }
+          tillOff.current.add(w)
+          if (!tillSits.current.has(w)) {
+            tillOff.current.delete(w)
+            tc.staff = -1
+            tc.there = false
+            const st = standSpots()
+            go([...kitchenRoute(home.at, st.edge), ...tillLaneIn(), w.pos.clone()], 'back')
+          }
+        } else tillOff.current.delete(w)
       }
       // ---- the iron skewers (game/skewers): the used bucket emptied into their hands, washed at the sink, put back in the clean ones' bucket
       else if (w.phase === 'skTrayGo') walk(() => { w.phase = 'skTake'; face(inBar('skewer-tray', w.pos)) })
@@ -10347,12 +10678,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (the clean pair laid once it's wiped and its new paper's down (item 600; item 1406: one after the other, it was while the cloth was
       // still going over it))
       else if (w.phase === 'clearTake' && w.t >= clearStart('lay') && laidAgain(w) && w.t >= CLEAR_LEN) {
-        wore()
-        // (item 1157: its new paper down)
-        SHIKI.used.delete(w.seat)
-        SHIKI.swap.delete(w.seat)
-        // (item 1210: down on a place that had none (taken up the night before, not readied yet), as on any)
-        SHIKI.away.delete(w.seat)
+        // (item 1608: none of it with what they took up only lifted onto the tray, the place's paper as it was)
+        if (!w.liftOnly) {
+          wore()
+          // (item 1157: its new paper down)
+          SHIKI.used.delete(w.seat)
+          SHIKI.swap.delete(w.seat)
+          // (item 1210: down on a place that had none (taken up the night before, not readied yet), as on any)
+          SHIKI.away.delete(w.seat)
+        }
         // (another dirty plate at this counter still to take: on along the aisle to it; or back in through their gate, across to the sink)
         // (item 1406: in the order they went for them, each taken at its own place; another at the one they're at, taken from where they stand)
         const next = nextToTake(w.carry, runs.current)
@@ -10815,10 +11149,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const c = Math.min(1, k), sm = c * c * (3 - 2 * c)
           w.lift = Math.max(w.lift, sm * Math.max(0, STOOL_TOP + LIFT_CLEAR - fig.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE))
         }
+        // (item 1555: and up a little as they squeeze past someone (guestbar/passSqueeze), the hands under it)
+        const up = passUp(fig)
+        if (up > 0) w.lift = Math.max(w.lift, up * TRAY_PASS_UP * STAFF_SCALE)
       }
       // (item 1392: the way they face eased now, before anything's put where their tray is: eased only as their figure was placed at the end of
       // the frame, what was on the tray was laid a frame's turn behind the tray drawn, 3 cm off it at its middle in a quick turn)
-      if (!w.out) w.look = turnSmooth(w.look ?? w.yaw, w.yaw, step)
+      // (item 1555: turned side on squeezing past someone with their tray held, the tray and all (guestbar/passSqueeze's passTurn))
+      if (!w.out) w.look = turnSmooth(w.look ?? w.yaw, w.yaw + passTurn(waiterObjs.current[wi]), step)
       // (item 1406: clearing a place, their tray put down on the bar beside it as they come up to it and taken up again as they leave: lifted over
       // its top before it's near its edge, out to its spot over the last of the way (barWipe's PUT, by how far they are from where they stand).
       // It was put by as they cleared it, what was on it in the air before them)
@@ -11109,10 +11447,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1157: a place's used paper taken up with its plate (as it's lifted off), a new one laid once it's wiped (item 1406: it was over the
       // wipe's last stroke, the cloth still on it), before the clean chopsticks are (laid with them, it came down through them): barTableware's
       // ShikiPapers draws it)
-      if (w.phase === 'clearTake' && w.seat >= 0 && SHIKI.used.has(w.seat)) {
+      // (item 1608: not with what they took up only lifted onto the tray: the paper left as it is under the rest of what's on it)
+      if (w.phase === 'clearTake' && w.seat >= 0 && SHIKI.used.has(w.seat) && !w.liftOnly) {
         // (item 1186: `off` the crumpling's own progress, as the plate's lifted off it (guestbar/paperBall's CRUMPLE_AT, CRUMPLE_S))
-        SHIKI.swap.set(w.seat, { off: Math.min(1, Math.max(0, (w.t - CRUMPLE_AT) / CRUMPLE_S)),
-          lay: paperDown(w.t), at: performance.now() })
+        SHIKI.swap.set(w.seat, { off: paperOff(w.t, 'full'), lay: paperDown(w.t), at: performance.now() })
       }
       // (item 1406: the cloth out as a place is cleared, from their taking it to the new paper; StaffFigure's told they're wiping then, at a place
       // in the getting ready, and going along the bar)
@@ -11168,7 +11506,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (their tray down for an errand, and on the way back from one; up again for what's carried on it and at their place)
       // (item 1392: up again for what's washed, over the sink's top)
-      if (TRAY_ERRANDS.has(w.phase) || (w.phase === 'chWash' && washUpT(w) < 0)) w.trayDown = true
+      // (item 1595: and put by while a single bowl's gone for and taken out in their hands, and on the way back from setting it down; done
+      // with it, a tray's run again)
+      if (w.byHand && !HAND_BOWL_PHASES.has(w.phase)) w.byHand = false
+      if (TRAY_ERRANDS.has(w.phase) || (w.phase === 'chWash' && washUpT(w) < 0) || w.byHand) w.trayDown = true
       else if (w.phase !== 'back') w.trayDown = false
       // (item 845: the second cook's from the plating place, the counter or the station on, with what he takes out; none walking over for it)
       if (wi === H && (w.phase === 'idle' || w.phase === 'fetch' || w.phase === 'toBowlPass' || w.phase === 'toRiceFill' || w.phase === 'toSoupFill'
@@ -11389,6 +11730,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (the rubbish lid turned where the hand has it this frame (the sink turns it so too), the hand at its lip's edge, under its top)
         const k = tossLid(tj.beats, w.t)
         if (k !== null) lid.rotation.x = binLidTurn(k)
+        // (item 1553: the food bin's half lid the same, the hand at its knob's edge; its mouth over the front half's opening)
+        const flid = markOf('SinkFoodLid'), ftop = markOf('SinkFoodTop')
+        if (flid && ftop) {
+          const fk = tossLid(tj.beats, w.t, 'food')
+          if (fk !== null) flid.rotation.x = binLidTurn(fk)
+          let fl = LID_LIPS.get(flid)
+          if (!fl) { fl = lipOf(flid); LID_LIPS.set(flid, fl) }
+          flid.updateWorldMatrix(true, false)
+          flid.localToWorld(A.foodLip.set(fl.x, fl.y * 0.3, fl.z + 0.008))
+          ftop.getWorldPosition(A.foodMouth).y += TOSS_OVER * ws
+        } else { A.foodLip.copy(A.lip); A.foodMouth.copy(A.mouth) }
         let lip = LID_LIPS.get(lid)
         if (!lip) { lip = lipOf(lid); LID_LIPS.set(lid, lip) }
         lid.updateWorldMatrix(true, false)
@@ -11403,7 +11755,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (over the plates on the tray, a hand's height over the top one; each empty by its neck)
         const n = (w.carry ?? []).filter((key) => runObjs.current.has(key)).length
         f.localToWorld(CH_V.a.copy(tr).setY(tr.y + 0.006 + Math.max(0, n - 1) * STACK_GAP + 0.04))
-        for (let i = 0; i < tj.scrape.length; i++) (A.pick[i] ??= new THREE.Vector3()).copy(CH_V.a)
+        for (let i = 0; i < Math.max(tj.scrape.length, tj.food.length); i++) (A.pick[i] ??= new THREE.Vector3()).copy(CH_V.a)
         for (let j = 0; j < tj.empty.length; j++) {
           const at = (A.bottle[j] ??= new THREE.Vector3()), g = runObjs.current.get(tj.empty[j]), bt = j === tj.emptyOf && tj.bottle[0] ? null : g ? bottleOf(g) : null
           if (bt) { TOSS_BOX.setFromObject(bt); TOSS_BOX.getCenter(at).y = TOSS_BOX.min.y + (TOSS_BOX.max.y - TOSS_BOX.min.y) * TOSS_NECK }
@@ -11415,6 +11767,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (tj.heldOf >= 0) {
           const sk = scrapeK(tj.beats, w.t, tj.heldOf), fall = sk > SCRAPE_FALL ? (sk - SCRAPE_FALL) / (1 - SCRAPE_FALL) : 0
           tossCarry(tj.held, work, Math.min(1, Math.max(0, (sk - SCRAPE_TAKE) / 0.12)), (0.015 + 0.1 * fall * fall) * ws, 1 - 0.5 * fall)
+        }
+        if (tj.fheldOf >= 0) {
+          const sk = scrapeK(tj.beats, w.t, tj.fheldOf, 'fscrape'), fall = sk > SCRAPE_FALL ? (sk - SCRAPE_FALL) / (1 - SCRAPE_FALL) : 0
+          tossCarry(tj.fheld, work, Math.min(1, Math.max(0, (sk - SCRAPE_TAKE) / 0.12)), (0.015 + 0.1 * fall * fall) * ws, 1 - 0.5 * fall)
         }
         if (tj.emptyOf >= 0 && tj.bottle[0]) {
           const ek = emptyK(tj.beats, w.t, tj.emptyOf), fall = ek > EMPTY_IN ? (ek - EMPTY_IN) / (1 - EMPTY_IN) : 0, b0 = tj.bottle[0]
@@ -11597,8 +11953,38 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           : strayReach && ownerServes && (w.phase === 'strayUp2' || !!w.stray2?.held) ? STRAY_HANDS[wi].left : undefined
       }
       const atKit = w.phase === 'kitTake' || w.phase === 'kitPut' || w.phase === 'kitDump', atHook = w.phase === 'clothHook' || w.phase === 'kitCloth' || w.phase === 'kitHang'
+      // (item 1595, the owner's 「…外場還用托盤端過去」: a single bowl in their hands, the tray put by: the left flat under its foot and the right
+      // at its side steadying it, wherever it's drawn (taken up off the counter, or from where they filled it, carried, set down at the place);
+      // out to it as they come up to the counter for it (the way's last BOWL_AHEAD), from where they were at the cooker or the pot as it's taken
+      // up from there; leaning in a little to take it up off the counter and to set it down, as with a tray)
+      let handLean = -1
+      const handBowl = () => {
+        const f = frame.current, b = passQ.current.find((x) => x.server === wi)
+        if (!w.byHand || !f || wi >= HAND_BOWL_HANDS.length || !b) return false
+        const toPass = w.phase === 'toBowlPass' ? w.len - rampedAlong(w.t, w.len) : Infinity
+        if (toPass >= BOWL_AHEAD && w.phase !== 'bowlUp' && w.phase !== 'bowlGo' && w.phase !== 'bowlSet') return false
+        const yaw = w.look ?? w.yaw, H2 = HAND_BOWL_HANDS[wi], at = handBowlAt(b, handAt(), HAND_BOWL_AT)
+        // (their own +x: the hand StaffFigure puts on that side's at its side, the other under it, a little the other way. At a counter, coming
+        // up to it, taking it up and setting it down at the place, both at its sides up its walls (HAND_GRIP_UP: the hands' bottoms over the
+        // counter's top it stands on), set down with both hands; the left under it only as they walk with it, slid under in the way's first
+        // HAND_IN (down its side, then in under it) and out again in its last: the hands are as big as the bowl, and one under it as it was
+        // taken up or set down was in the counter's top. Filled in their own hands (b.from): under it from the first)
+        HAND_RT.set(Math.cos(yaw), 0, -Math.sin(yaw))
+        const walked = w.phase === 'bowlGo' ? rampedAlong(w.t, w.len) : 0
+        const held = w.phase === 'bowlGo' ? Math.min(b.from ? 1 : THREE.MathUtils.smoothstep(walked, 0, HAND_IN), THREE.MathUtils.smoothstep(w.len - walked, 0, HAND_IN))
+          : w.phase === 'bowlUp' && b.from ? 1 : 0
+        const down = THREE.MathUtils.smoothstep(held, 0, 0.5), under = THREE.MathUtils.smoothstep(held, 0.5, 1)
+        f.localToWorld(H2.left.copy(at).addScaledVector(HAND_RT, -HAND_SIDE + (HAND_SIDE - 0.006) * under).setY(at.y + HAND_GRIP_UP - (HAND_GRIP_UP + HAND_UNDER) * down))
+        f.localToWorld(H2.right.copy(at).addScaledVector(HAND_RT, HAND_SIDE).setY(at.y + HAND_GRIP_UP + (HAND_SIDE_UP - HAND_GRIP_UP) * held))
+        const up = b.up * b.up * (3 - 2 * b.up)
+        if (b.from && b.up < 1) { H2.left.lerpVectors(HAND_BOWL_FROM[wi].left, H2.left, up); H2.right.lerpVectors(HAND_BOWL_FROM[wi].right, H2.right, up) }
+        handLean = w.phase === 'bowlSet' ? BOWL_LEAN * Math.sin(Math.PI * b.down) : w.phase === 'bowlUp' ? (b.from ? 0 : BOWL_LEAN * (1 - up))
+          : w.phase === 'toBowlPass' ? BOWL_LEAN * Math.min(1, Math.max(0, 1 - toPass / BOWL_AHEAD)) : 0
+        return true
+      }
       if (o) o.userData.handsAt = w.phase === 'sakePour' && SAKE_HANDS_ON.v ? SAKE_HANDS
         : (w.phase === 'bowlRice' || w.phase === 'bowlSoup') && BOWL_HANDS_ON.v ? BOWL_HANDS
+        : handBowl() ? HAND_BOWL_HANDS[wi]
         // (item 1406: clearing a place, from their tray's coming up over the bar to its being held before them again)
         : w.put && clearHands() ? CLEAR_HANDS[wi]
         : w.phase === 'drop' && sinkHands() ? SINK_HANDS[wi]
@@ -11610,8 +11996,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1392: the settings taken out of the cabinets onto the tray, and set at a place (setHands))
           // (and what's washed taken up out of the sink onto it, put away in the cabinets off it)
           : (w.phase === 'setPut' || loadT(w) !== null) && setHands() ? CLEAR_HANDS[wi]
-          // (item 1133: ringing a customer up in the cashier's place: at the drawer as the money goes in and out of it)
-          : w.phase === 'tillAt' && PAY_HANDS.on ? PAY_HANDS
+          // (item 1133: ringing a customer up in the cashier's place: at the drawer as the money goes in and out of it; item 1546: up on the chair (tillSeated))
+          : w.phase === 'tillAt' && PAY_HANDS.on && tillSeated(w) ? PAY_HANDS
           // (item 1304: at the sweeping things, a set taken up or put back, the pan emptied over the can)
           : atKit && kitHands() ? KIT_HANDS[wi]
           // (item 1407: at the cloths' hooks; on the way there with the one just washed (below))
@@ -11626,7 +12012,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (items 1356 and 1382: and ringing a customer up by the change tray, the working hand going over past the other to the drawer's notes)
       // (item 1392: and with the places' pairs, rests and dishes, the right always the one with them and the left on the tray: a place's rest lies
       // to a server's left, past the tray, and as one was carried there the two changed over, the left a hand's length behind it all the way)
-      if (o) o.userData.handsKeep = posed || atKit || atHook || carryWet || (strayReach && !ownerServes) || (sipReach && !ownerServes) || (w.phase === 'tillAt' && PAY_HANDS.on)
+      if (o) o.userData.handsKeep = posed || atKit || atHook || carryWet || (strayReach && !ownerServes) || (sipReach && !ownerServes) || (w.phase === 'tillAt' && PAY_HANDS.on && tillSeated(w))
         || w.phase === 'chTake' || w.phase === 'setPut' || loadT(w) !== null || !!w.put || undefined
       // (item 1133: taking their plate up off the plating place, the right hand alone on it, leaning in to it as it's reached and up again
       // as it's lifted: the further along the plating place it lies, the further over (the far slots' plates lie beyond the near ones', and
@@ -11639,7 +12025,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (o && w.phase === 'toss') o.userData.handsKeep = true
       let bowlLean = -1
       const fr = frame.current
-      if (!pickHand && STAFF_PICK.on && fr && wi < PICK_HANDS.length) {
+      // (item 1595: not with a single bowl in their hands: both of them on it (handBowl, above))
+      if (!pickHand && !w.byHand && STAFF_PICK.on && fr && wi < PICK_HANDS.length) {
         const lifting = w.phase === 'bowlUp' || w.phase === 'bowlWith', setting = w.phase === 'bowlSet'
         // (item 1133, its eleventh batch: and as they come up to the customer's place with them, and set them down)
         const left = w.phase === 'toBowlPass' || w.phase === 'toBowlWith' || w.phase === 'bowlGo' ? w.len - rampedAlong(w.t, w.len) : Infinity
@@ -11685,11 +12072,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         o.userData.reachR = pickHand ? PICK_HANDS[wi] : undefined
         const pt = w.pick ?? 0, far = w.pickFrom ? Math.hypot(w.pickFrom.x - w.pos.x, w.pickFrom.z - w.pos.z) : 0
         const most = PICK_LEAN + PICK_LEAN_FAR * Math.min(1, Math.max(0, (far - PICK_NEAR) / PICK_FAR))
-        o.userData.lean = !pickHand ? clearLean || undefined : bowlLean >= 0 ? bowlLean : setLean >= 0 ? setLean : most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - pe)
+        o.userData.lean = !pickHand ? (handLean > 0 ? handLean : clearLean || undefined) : bowlLean >= 0 ? bowlLean : setLean >= 0 ? setLean : most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - pe)
       }
       if (sakeJob.current?.server === wi) { SAKE_TRAY.copy(trayAt()); SAKE_TRAY_YAW.v = w.look ?? w.yaw }
-      if (passQ.current.some((b) => b.server === wi)) bowlTrays.current.set(wi, { at: trayAt(), yaw: w.look ?? w.yaw })
-      else bowlTrays.current.delete(wi)
+      // (item 1595: a single bowl in their hands, no tray under it)
+      if (passQ.current.some((b) => b.server === wi)) {
+        if (w.byHand) { handBowls.current.set(wi, handAt()); bowlTrays.current.delete(wi) }
+        else { bowlTrays.current.set(wi, { at: trayAt(), yaw: w.look ?? w.yaw }); handBowls.current.delete(wi) }
+      } else { bowlTrays.current.delete(wi); handBowls.current.delete(wi) }
       // (the cloth on the floor over the drink, wiped round and round in front of them (item 116): where it is from them, in their own upright frame, for
       // their hand to be on it, and (item 1407) the floor's cloth under it)
       if (o && w.phase === 'wipeFloor' && frame.current && wi < WIPE_ATS.length) {
@@ -11709,9 +12099,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1300: their night's work done, some nights a drink of their own from the fridge before they go: one of them a night, sipStart)
       // (item 1349: nor while the round for the pairs is theirs to go on; item 1407: nor with their cloth to put away)
       const ragToGo = !!given && !ownerServes && wi !== H && ragLeft(wi)
-      if (o && SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase === 'idle' && !ragToGo && !(given && (closeNext(wi) >= 0 || chFor(wi)))) sipStart(true)
+      // (item 1608: nor with what the last customers left at the places still to take up)
+      if (o && SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase === 'idle' && !ragToGo && !(given && (closeNext(wi) >= 0 || chFor(wi) || leftToClear().length > 0))) sipStart(true)
       // (item 1393: and one off today, what they were at done, the shop going on without them)
-      if (o && !ownerServes && wi !== H && (SHOP.leaving || offToday(wi)) && (w.out || (w.phase === 'idle' && !ragToGo && !(SHOP.leaving && given && (closeNext(wi) >= 0 || chFor(wi)))))) {
+      if (o && !ownerServes && wi !== H && (SHOP.leaving || offToday(wi)) && (w.out || (w.phase === 'idle' && !ragToGo && !(SHOP.leaving && given && (closeNext(wi) >= 0 || chFor(wi) || leftToClear().length > 0))))) {
         // (the shop's shut and empty: finishing up a moment where they are, then out through their gate, along the aisle (round the corner
         // from the side counter's) to the front door, a nod back in, and through it fading, as the customers go (commuteWalk))
         const id = servers[wi]?.id ?? `server${wi}`
@@ -11749,6 +12140,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // tray is put, item 1392)
         const look = w.look ?? w.yaw
         o.rotation.y = look
+        // (item 1546: ringing up at the till, up on its chair (tillSit); down off it, on from the way they landed facing, and turned toward it too
+        // (w.yaw, what `look` is eased to): still toward the till's customer the frame after, they turned 0.6 back to it and round again as they set off)
+        const offTill = tillSit(w, o, w.pos, look, w.phase === 'tillAt' && !tillOff.current.has(w), dt)
+        if (offTill !== null) o.rotation.y = w.look = w.yaw = offTill
       }
       // (up on the kitchen's dais while they're over it: in how high they stand (guestbar/doorStand), up onto it and down off it as their round bottom has
       // them, item 1457; on their way home, walkCommute's the same)
@@ -12154,12 +12549,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const ez = (x: number) => x * x * (3 - 2 * x)
       for (const b of passQ.current) {
         const tray = b.server !== undefined ? bowlTrays.current.get(b.server) : undefined
+        // (item 1595: or a single bowl in their hands: where its foot is)
+        const hand = b.server !== undefined ? handBowls.current.get(b.server) : undefined
         // (item 1420: which of the server's sets this is, of how many (their meal's going out with a plate apart))
         let nth = 0, sets = 0
         if (b.server !== undefined) for (const x of passQ.current) { if (x.server !== b.server || x.with) continue; if (x === b) nth = sets; sets++ }
-        const place = (kind: 'rice' | 'soup' | 'dish') => {
-          const pass = b.row >= 0 ? passAt(b.row, kind === 'dish' ? 'rice' : kind) : null
-          if (!tray) return pass
+        /** where it lies on their tray */
+        const onObonOf = (tray: { at: THREE.Vector3; yaw: number }, kind: 'rice' | 'soup' | 'dish') => {
           const sideV = new THREE.Vector3(Math.cos(tray.yaw), 0, -Math.sin(tray.yaw)), fwdV = new THREE.Vector3(Math.sin(tray.yaw), 0, Math.cos(tray.yaw))
           // (item 1420: on the oblong tray (game/service/obon): with the food's plate, before it, the rice on the left and the soup on the right, a
           // dish beside it or before it; else one set across its middle, two a half of it each. On the round one, 16.5 across, the bowls were
@@ -12170,7 +12566,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             spot = withDish(kindOf, dishOnTray(b.dish ?? ''))?.dish ?? { s: 0, fw: -0.07 }
           } else if (b.with) spot = bowlWithPlate(kind === 'rice' ? 'rice' : 'soup')
           else spot = setSpot(kind, nth, sets)
-          const onTray = tray.at.clone().addScaledVector(sideV, spot.s).addScaledVector(fwdV, spot.fw).setY(tray.at.y + 0.006)
+          return tray.at.clone().addScaledVector(sideV, spot.s).addScaledVector(fwdV, spot.fw).setY(tray.at.y + 0.006)
+        }
+        const place = (kind: 'rice' | 'soup' | 'dish') => {
+          // (item 1595: a single bowl in their hands: where handBowlAt has it, their hands on it from the same)
+          if (hand) return handBowlAt(b, hand, new THREE.Vector3())
+          const pass = b.row >= 0 ? passAt(b.row, kind === 'dish' ? 'rice' : kind) : b.from ?? null
+          if (!tray) return pass
+          const onTray = onObonOf(tray, kind)
           if (b.down > 0) {
             const k = ez(b.down), at = onTray.lerp(kind === 'rice' ? riceSpotOf(b.seat) : kind === 'soup' ? soupSpotOf(b.seat) : dishSpotOf(b.seat, (KITCHEN.seats.get(b.seat) ?? []).length, b.dish ?? undefined), k)
             at.y += Math.sin(Math.PI * k) * 0.03
@@ -12196,7 +12599,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (item 1133, its tenth batch: what a server's taking up off the counter (or coming up to) as it's drawn, the rice's bowl, else the soup's,
         // else the dish's, for their right hand next frame)
-        if (b.server !== undefined && ((b.row >= 0 && b.up < 1) || (b.up >= 1 && b.down < 1))) {
+        // (item 1595: and one taken up into their hands from where they filled it)
+        if (b.server !== undefined && (((b.row >= 0 || !!b.from) && b.up < 1) || (b.up >= 1 && b.down < 1))) {
           const last = b.rice ? mv.rice[mv.rice.length - 1]?.at : b.soup ? mv.soup[mv.soup.length - 1]?.at : b.dish ? movingDishes.current[movingDishes.current.length - 1]?.at : undefined
           if (last) {
             let h = bowlHand.current.get(b.server)
@@ -12609,6 +13013,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [bowlVer, soupVer, seats, counters, top])
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __seatBowls: seatBowls })
+  // (item 1565: each place's rice (its top in the bowl), else its first dish from the stove (its food), for sideWorld: the bar's frame)
+  sideSpot.current = useMemo(() => {
+    const m = new Map<number, THREE.Vector3>()
+    for (const d of seatDishes) { const n = Number(d.key.split(':')[1]); if (!m.has(n)) m.set(n, d.at.clone().setY(top + SIDE_DISH_UP)) }
+    for (const b of seatBowls.rice) m.set(Number(b.key.split(':')[1]), b.at.clone().setY(top + SIDE_RICE_UP))
+    return m
+  }, [seatDishes, seatBowls, top])
   const seatSoups = useMemo(() => [...SOUP_SEATS].filter((n) => seats[n] && !BOWLS.setAt.has(`soup:${n}`)).map((n) => {
     const st = seats[n], c = counters[st.counter]
     const x = st.mid.clone().sub(c.at).dot(c.along)
@@ -12889,6 +13300,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     <group ref={frame} name="bar-frame" scale={scale} position={offset}>
       {/* (the walking paths' map, in edit mode when asked for (item 168)) */}
       <PathMap />
+      {/* (item 1555: everyone counted on the floor's grid and squeezing past each other where it's tight; the grid drawn in edit mode) */}
+      <PassSqueeze counters={counters} />
+      <FloorGrid counters={counters} dais={KITCHEN_DROP < 0 ? -KITCHEN_DROP / scale : 0} />
       {/* (what a press of the soap or a squeeze of the washing-up liquid gives out, seen (item 289): one small pool of them for the shop) */}
       <Drips />
       {/* (the keep-clear patches (item 168): put down by the serving counter, moved and sized by hand) */}
@@ -12918,6 +13332,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               {/* (and past the bar's end, a strip more behind the till for the cashier to stand on; a shop laid out
                   in full has one floor under all of it instead) */}
               {given && <RoomFloor counters={counters} drop={KITCHEN_DROP / scale} />}
+              {/* (item 1553: the food waste drum out front, beside the recycling bins) */}
+              {given && <FoodDrumYard counters={counters} />}
               {given && shopPropsLater}
               {given && <DiningWall c={c} from={back} to={c.length / 2 + 1.45} far={FLOOR_FAR} lampId="barlamp" lampName="長吧台" top={top} altar={omiki ?? true} corner={wallBack}
                 staffDoor={STAFF_DOOR_AT} genkanDrop={GENKAN.depth + GENKAN_SUNK} />}
@@ -13023,7 +13439,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         }}>
           {!r.bare && <Plate kind={r.kind ?? 'round'} dirty={r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken'} dirt={r.dirt ?? 1} design={designOf(r.key)} sticks={r.sticks ?? 1} bones={r.bones ?? 0} glass={r.glass && (r.phase === 'taken' ? GLASS_ON : r.glass)} drink={r.drink} level={r.level}
-            garnish={r.phase === 'home' ? undefined : r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken' ? 'left' : 'full'}
+            garnish={r.phase === 'home' ? undefined : r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken' ? 'left' : 'full'} scraps={r.scraps ?? 0}
             tissue={r.tissue && (r.phase === 'taken' ? TISSUE_ON : r.tissue)} />}
         </group>
       ))}
@@ -13094,11 +13510,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const walking = s.phase !== 'sit'
         return (
           <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.wcSit ? 'wcSit' : s.phase === 'sit' && s.wipeAt ? ((s.stretchAt ?? -1) >= 0 ? 'stretch' : 'wipe') : s.phase} drink={s.drink}
-            eating={s.phase === 'sit' && FED.has(s.id)} talk={talkSide(s)} mate={g?.partner} mood={g ? moodOf(g) : null} drunk={s.drunk}
+            eating={s.phase === 'sit' && (FED.has(s.id) || sideEaters.current.has(s.id))} talk={talkSide(s)} mate={g?.partner} mood={g ? moodOf(g) : null} drunk={s.drunk}
             labelY={((walking ? 0 : FOLK_SEAT) + FOLK_HEIGHT * FOLK_FIT * folkSpec(s.id).size) * PEOPLE_SCALE + 0.08}
             dots={!!g && !walking && g.state === 'waiting' && g.rating === null} rating={g?.rating ?? null} angry={g?.state === 'angry'} face={g?.face ?? null}
             partner={g?.partner !== undefined && !g?.family} name={guestLabel(s.id, lang)} lang={lang}
-            clock={clock} plateOf={plateWorld} drinkOf={drinkWorld} soupOf={soupWorld} onEl={labelEl} hit={hitOf(s.id)} groups={groups} />
+            clock={clock} plateOf={plateWorld} drinkOf={drinkWorld} soupOf={soupWorld} chopsOf={chopsWorld} sideOf={sideWorld} onEl={labelEl} hit={hitOf(s.id)} groups={groups} />
         )
       })}
       {/* the takeaway stand behind the cashier's chair (bar.ts's TAKEOUT_STAND): its bags on its top, set there by the servers */}
@@ -13135,10 +13551,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
 type Hit = { title: () => string }
 type Held = { current: Map<number, THREE.Group> }
 const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, mate, mood, drunk, labelY, dots, rating, angry, face, partner, name, lang, clock, plateOf,
-  drinkOf, soupOf, onEl, hit, groups }: { s: Shown; from: THREE.Vector3; phase: string; drink?: string; eating: boolean; talk: number; mate?: number; mood: ReturnType<typeof moodOf>
+  drinkOf, soupOf, chopsOf, sideOf, onEl, hit, groups }: { s: Shown; from: THREE.Vector3; phase: string; drink?: string; eating: boolean; talk: number; mate?: number; mood: ReturnType<typeof moodOf>
   drunk?: number; labelY: number; dots: boolean; rating: number | null; angry: boolean; face: Face | null; partner: boolean; name: string; lang: Parameters<typeof guestLabel>[1]
   clock: { current: number }; plateOf: (seat: number) => THREE.Vector3 | null; drinkOf: (seat: number, cup: boolean) => THREE.Vector3 | null
-  soupOf: (seat: number) => THREE.Vector3 | null; onEl: (id: number, el: HTMLElement | null) => void; hit: Hit; groups: Held }) {
+  soupOf: (seat: number) => THREE.Vector3 | null; chopsOf: (seat: number) => THREE.Matrix4 | null; sideOf: (seat: number) => THREE.Vector3 | null
+  onEl: (id: number, el: HTMLElement | null) => void; hit: Hit; groups: Held }) {
   const id = s.id
   const ref = useCallback((o: THREE.Group | null) => { if (o) { groups.current.set(id, o); FIGURES.set(o, 'other') } else groups.current.delete(id) }, [groups, id])
   const userData = useMemo(() => ({ guest: id }), [id])
@@ -13147,7 +13564,8 @@ const Customer = memo(function Customer({ s, from, phase, drink, eating, talk, m
       {/* (a soft shadow under them, sat or walking) */}
       <BlobShadow r={0.17 * PEOPLE_SCALE} />
       <group scale={PEOPLE_SCALE}>
-        <PersonClock s={s} phase={phase} drink={drink} eating={eating} clock={clock} talk={talk} mate={mate} mood={mood} plateOf={plateOf} drinkOf={drinkOf} soupOf={soupOf} drunk={drunk} />
+        <PersonClock s={s} phase={phase} drink={drink} eating={eating} clock={clock} talk={talk} mate={mate} mood={mood} plateOf={plateOf} drinkOf={drinkOf} soupOf={soupOf}
+          chopsOf={chopsOf} sideOf={sideOf} drunk={drunk} />
         {/* (named as the pointer's over them) */}
         <FigureHit {...hit} />
       </group>
@@ -13327,6 +13745,26 @@ const PICK_NEAR = 0.4, PICK_FAR = 0.55, PICK_LEAN_FAR = 0.25
  * pace, about the 0.3 s StaffFigure's reach takes), to the nearer bowl's rim (BOWL_RIM their side of its middle, BOWL_GRIP_UP over its
  * foot), leaning in BOWL_LEAN at the most */
 const BOWL_AHEAD = 0.5, BOWL_RIM = 0.035, BOWL_GRIP_UP = 0.03, BOWL_LEAN = 0.08
+/** (item 1595, the owner's 「…外場還用托盤端過去」) a single bowl taken out in the hands (game/service/obon's carriedBy), the tray put by: its
+ * foot HAND_BOWL_FW out before the server's middle (their body's front, a little air, half the rice bowl across; the bar's units) at the
+ * tray's floor's height; the left hand flat under its foot (HAND_UNDER under it: the hand's own top, 0.052 over where it's put as
+ * StaffFigure holds it out, under the foot), the right at its right side steadying it (HAND_SIDE from its middle: the thumb's side, 0.059 in
+ * from where it's put, clear of the rim's 0.0525) and HAND_SIDE_UP up it; each server's hands at it this frame (the world's). The hands are as
+ * big as the bowl (HAND_BIG): at 0.016 and 0.066 both were in it, 0.033 and 0.041 in (the bowls' outlines, sideBowls.glb, against the hands'
+ * surfaces as drawn) */
+const HAND_BOWL_FW = (CARRY_FRONT + HOLD_AIR) * STAFF_SCALE + BOWL_ACROSS.rice / 2, HAND_UNDER = 0.055, HAND_SIDE = 0.112, HAND_SIDE_UP = 0.024
+/** (item 1595) at a counter both hands at the bowl's sides, HAND_GRIP_UP up its walls (their bottoms 3 mm over the top it stands on: at
+ * 0.035 the left was a centimetre in it); the left under it only as they walk with it, in the way's first HAND_IN and out in its last */
+const HAND_GRIP_UP = 0.048, HAND_IN = 0.5
+const HAND_BOWL_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+/** (item 1595) where the hands were at the cooker or the pot (the world's) as the one who filled it took it up from there: eased from */
+const HAND_BOWL_FROM = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+/** (item 1595) the phases a server taking a single bowl out is going for it or has it in their hands, the tray put by; and scratch */
+const HAND_BOWL_PHASES = new Set(['toBowlPass', 'bowlUp', 'bowlGo', 'bowlSet'])
+const HAND_RT = new THREE.Vector3(), HAND_BOWL_AT = new THREE.Vector3()
+/** (item 1595) dev `__handCarry.on = false`: a single bowl on the tray, as before (for pictures before and after) */
+const HAND_CARRY = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __handCarry: HAND_CARRY })
 /** (item 1145) a path's first leg as short as this or shorter, turning sharper than STEP_OUT_TURN into the next (stepping back out from beside
  * a customer to the aisle, 0.14 to 0.15), is walked facing the next leg's way: a pivot, as one steps back from a counter turning to go on.
  * Walked facing that short leg's own way, they turned right round on it and backed out to the aisle with their back to the wall, 0.25 of
@@ -13621,6 +14059,12 @@ const OFF_BAR = 0.5, OFF_FACE = 0.12
 /** (item 1406) sideways along the bar from one place to the next, facing it: no further than SIDE_MOST, no stool out and no one stood within
  * BAR_SIDE of their way along it. How near a place along the bar its edge is there to be gone by (the papers on their left hand up over it) */
 const BAR_SIDE = 0.35, SIDE_MOST = 1.2, BAR_NEAR = 0.6
+/** (item 1642) on along the bar from one place to the next they walk turned to their way, turning back to the bar over the last SIDE_FACE of
+ * it (the bar's units; slowing to it there, barWipe's sidePace); and the getting ready's wiping the whole bar sideways (item 1406's pass) left
+ * off: dev `__prepPass.on = true` has it again */
+const SIDE_FACE = 0.16
+const PREP_PASS = { on: false }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __prepPass: PREP_PASS })
 /** (item 1406) their tray down on the bar as they clear a place: how quickly it's lifted over the bar's top at most (a share of it a second:
  * come up to the place from close by, or on from the last one, it isn't up at once). (Item 1420: where it goes, putFor's) */
 const PUT_RATE = 8
@@ -13768,7 +14212,7 @@ const CHOP_MID = 0.11
 /** (item 1381) a toss's hand's points (guestbar/binToss's TossAt), filled in each frame; the sink bins' lids' lips (their own frames), found
  * once each; a box for an empty in hand; how far up a bottle or a can it's held (its neck) */
 const TOSS_AT: TossAt = { rest: new THREE.Vector3(), lip: new THREE.Vector3(), mouth: new THREE.Vector3(), hole: new THREE.Vector3(),
-  holeIn: new THREE.Vector3(), pick: [], bottle: [], arc: 0 }
+  holeIn: new THREE.Vector3(), pick: [], bottle: [], foodLip: new THREE.Vector3(), foodMouth: new THREE.Vector3(), arc: 0 }
 const LID_LIPS = new WeakMap<THREE.Object3D, THREE.Vector3>()
 const TOSS_BOX = new THREE.Box3()
 const TOSS_NECK = 0.72

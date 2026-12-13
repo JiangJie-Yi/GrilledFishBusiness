@@ -29,7 +29,8 @@ feature('員工與徵人', () => {
     given('體力 90 和體力 30 的兩個人', (w) => { w.a = { stamina: 90 } as Worker; w.b = { stamina: 30 } as Worker })
     when('比較每營業一小時增加的疲勞', (w) => { w.ta = tirePerHour(w.a); w.tb = tirePerHour(w.b) })
     then('體力低的累得比較快', (w) => { expect(w.tb).toBeGreaterThan(w.ta) })
-    and('體力 30 的不到半個班（6 小時）就累了；12 小時的班做完，連體力 90 的也會累', (w) => { expect(6 * w.tb).toBeGreaterThanOrEqual(TIRED_AT); expect(6 * w.ta).toBeLessThan(TIRED_AT); expect(12 * w.ta).toBeGreaterThanOrEqual(TIRED_AT) })
+    // (item 1624, the owner's 「疲勞值太快用完」: it was 「體力 30 的不到半個班（6 小時）就累了；12 小時的班做完，連體力 90 的也會累」)
+    and('體力 30 的忙 6 小時還沒累、不到 10 小時就累了；體力 90 的忙滿 12 小時（深夜另計）也還沒累', (w) => { expect(10 * w.tb).toBeGreaterThanOrEqual(TIRED_AT); expect(12 * w.ta).toBeLessThan(TIRED_AT); expect(6 * w.tb).toBeLessThan(TIRED_AT) })
     and('閉店的 12 小時一定恢復到精神飽滿', () => { expect(12 * restPerHour).toBeGreaterThanOrEqual(100) })
   })
 
@@ -119,13 +120,13 @@ feature('員工與徵人', () => {
 
   scenario('合理薪資不低於大阪的最低工資，技能越高越貴（店在大阪，店主 2026-11-16）', ({ when, then, and }) => {
     when('求各職位技能 0 與 100 的合理時薪', (w) => {
-      w.rows = (['chef', 'sous', 'server', 'stock', 'cashier'] as const).map((r) => [fair(r, 0), fair(r, 100)])
+      w.rows = (['chef', 'sous', 'server', 'stock', 'cashier', 'manager'] as const).map((r) => [fair(r, 0), fair(r, 100)])
     })
     then(`技能 0 時就是最低工資（¥${MIN_WAGE_YEN.toLocaleString('en-US')} ≈ NT$${MIN_WAGE}），技能 100 時更高`, (w) => {
       for (const [lo, hi] of w.rows as [number, number][]) { expect(lo).toBeGreaterThanOrEqual(MIN_WAGE); expect(lo).toBeLessThan(MIN_WAGE + 10); expect(hi).toBeGreaterThan(lo) }
     })
     and('應徵的人開的價（上下 3%）也不會低於最低工資', () => {
-      for (const role of ['chef', 'sous', 'server', 'stock', 'cashier'] as const) expect(wageOf(role, { skill: 1, speed: 1, stamina: 1 }, 0.97)).toBeGreaterThanOrEqual(MIN_WAGE)
+      for (const role of ['chef', 'sous', 'server', 'stock', 'cashier', 'manager'] as const) expect(wageOf(role, { skill: 1, speed: 1, stamina: 1 }, 0.97)).toBeGreaterThanOrEqual(MIN_WAGE)
       for (const ws of Object.values(CANDIDATES)) for (const x of ws) expect(x.wage).toBeGreaterThanOrEqual(MIN_WAGE)
     })
   })

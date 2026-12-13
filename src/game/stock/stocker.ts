@@ -69,5 +69,19 @@ export const drinksToOrder = (back: Record<string, number>, ids: string[], comin
  * the staff set off home (App's leaving), one not at the door by then gone with it, never clocked out.)
  */
 export const keeperIn = <W extends { id: string; role: string }>(staff: readonly W[], hired: Readonly<Record<string, unknown>> | undefined,
+  duty: { readonly in: ReadonlyMap<string, number>; readonly out: ReadonlySet<string> }, open: boolean) => inAs('stock', staff, hired, duty, open)
+/** (item 1549) the manager (掌櫃) in the shop just now, as keeperIn has the stock keeper */
+export const managerIn = <W extends { id: string; role: string }>(staff: readonly W[], hired: Readonly<Record<string, unknown>> | undefined,
+  duty: { readonly in: ReadonlyMap<string, number>; readonly out: ReadonlySet<string> }, open: boolean) => inAs('manager', staff, hired, duty, open)
+/**
+ * (Item 1549, the owner's 「我看都有個"掌櫃"在處理進貨事宜，也算個職位是老闆的副手」) whoever does the buying just now: the manager in the shop (he rings
+ * the order through from the counter, and looks over what's come in; the stock keeper still carries it in and puts it away), else the stock keeper in it
+ * as before; none, nobody (the auto-run orders it in itself)
+ */
+export const buyerIn = <W extends { id: string; role: string }>(staff: readonly W[], hired: Readonly<Record<string, unknown>> | undefined,
   duty: { readonly in: ReadonlyMap<string, number>; readonly out: ReadonlySet<string> }, open: boolean) =>
-  open ? staff.find((w) => w.role === 'stock' && !!hired?.[w.id] && duty.in.has(w.id) && !duty.out.has(w.id)) : undefined
+  managerIn(staff, hired, duty, open) ?? keeperIn(staff, hired, duty, open)
+function inAs<W extends { id: string; role: string }>(role: string, staff: readonly W[], hired: Readonly<Record<string, unknown>> | undefined,
+  duty: { readonly in: ReadonlyMap<string, number>; readonly out: ReadonlySet<string> }, open: boolean) {
+  return open ? staff.find((w) => w.role === role && !!hired?.[w.id] && duty.in.has(w.id) && !duty.out.has(w.id)) : undefined
+}

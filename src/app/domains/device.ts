@@ -6,7 +6,7 @@ import { type AdminSnap, startAdminLink } from '@/ui/admin/link'
 import { DISHES } from '@/data/menu'
 import { getClock, setClock } from '@/ui/kit/clockStore'
 import { CAPITAL } from '@/game/money/economy'
-import { nameIn, tl, UI, type Lang } from '@/data/i18n'
+import { nameIn, tl, type Lang } from '@/data/i18n'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { HOUSE_STAFF, personName } from '@/data/people'
 import { traysAt } from '@/game/service/tableware'
@@ -77,7 +77,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   {
     const crew = staffOf(DISHES[active].id), all = hiredOf(DISHES[active].id)
     const roleName: Record<Role, [string, string, string]> = { chef: ['二廚', '二番手', 'Second cook'], sous: ['三廚', '追い回し', 'Third cook'], server: ['外場', 'ホール', 'Server'],
-      cashier: ['收銀', 'レジ', 'Cashier'], stock: ['倉儲', '仕入れ', 'Stock'] }
+      cashier: ['收銀', 'レジ', 'Cashier'], stock: ['倉儲', '仕入れ', 'Stock'], manager: ['掌櫃', '番頭', 'Manager'] }
     const tag = (r: Role, name: string) => `${roleName[r]?.[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0] ?? ''} ${name}`.trim()
     // (none taken off it: one let go says goodbye and walks out by their name still (item 1393))
     const bossRole = lang === 'ja' ? '店主' : lang === 'en' ? 'Owner' : '老闆'
@@ -92,8 +92,9 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     CREW_ROLES.clear()
     for (const w of all) CREW_ROLES.set(w.id, w.role)
     for (const [id, w] of HOUSE_STAFF) CREW_ROLES.set(id, w.role)
-    const cashier = crew.find((w) => w.role === 'cashier')
-    SPEAKERS.set('role:cashier', cashier ? tag('cashier', personName(cashier, lang)) : boss)
+    // (item 1549: the manager's, with no cashier on: he's in the chair then)
+    const cashier = crew.find((w) => w.role === 'cashier') ?? crew.find((w) => w.role === 'manager')
+    SPEAKERS.set('role:cashier', cashier ? tag(cashier.role, personName(cashier, lang)) : boss)
     // (and each one's way of speaking, by their years and what they're like (item 1099), the till's whoever's at it: today's shift first, so
     // the till's voice is today's cashier's, not the other shift's)
     setVoices([...crew, ...all.filter((w) => !crew.includes(w))])
@@ -137,7 +138,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     const l = SAVED?.lang ?? 'zh'
     // (the shop was open, and isn't now: the day's opening isn't done over by itself (its books for the closing sheet, the staff's day, the rent
     // are the opening's), so it's said how to open it again; the auto-run opens it itself)
-    const shut = SAVED?.open && !SAVED?.auto ? tl(l, `。店先關著，按「${UI.zh.shopClosed}」再開門`, `。店は閉めてあります：「${UI.ja.shopClosed}」で開店`, `. The shop's shut for now: press its ${UI.en.shopClosed} button to open`) : ''
+    const shut = SAVED?.open && !SAVED?.auto ? tl(l, '。店先關著，按右上的燈籠鈕再開門', '。店は閉めてあります：右上の提灯ボタンで開店', '. The shop\'s shut for now: press the lantern button top right to open') : ''
     // (the day and the time as it's said, the clock's at the top right: the tip card may have been up a while)
     const line = () => {
       const c = getClock(), day = String(c.day), time = hhmm(c.minute)

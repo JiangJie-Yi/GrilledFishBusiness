@@ -9,7 +9,7 @@ import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
 import { AxisGizmo, focusCamera, useEditBox } from '@/shops/grill/editor/Movable'
 import { beginChange, commitOffsets, getEdit, moveTo, offsetOf, positionOf, registerMovable, useEditSel } from '@/shops/grill/edit'
 import { SERVICE, BAR_GATES, BOSS_BED, GATE_PULL, gateOf, type Gate, BAR_BASE_Z, type Counter } from '@/shops/grill/bar'
-import { GATE_SWING, inLeafWay, leafTo, springShut } from '@/game/staff/gateSwing'
+import { GATE_LEAF, GATE_SWING, capSwing, inLeafWay, leafAt, leafTo, springShut } from '@/game/staff/gateSwing'
 import { openFor } from '@/game/staff/firstGate'
 import { BAR_TOP } from './barPlaces'
 import { TRAY_WOOD } from './common'
@@ -32,10 +32,17 @@ const DRIVEN_AT = new THREE.Vector3(), HINGE_AT = new THREE.Vector3()
  * from no further to either side of its doorway than this (the bar's units), this much nearer its line than the frame before */
 const CALL_MS = 250
 const DRIVEN_SIDE = 0.15, DRIVEN_IN = 1e-4
+/** (item 1609) a leaf turned `ang` as its double-acting hinge turns it: about the barrel on the face it swings toward (gateSwing's leafAt) */
+function turnLeaf(o: THREE.Object3D, ang: number, end: number) {
+  const [x, z] = leafAt(ang, end)
+  o.position.set(x, 0, z)
+  o.rotation.y = ang
+}
 /**
- * The swing door across a counter's gate: a leaf of slatted wood as high as the bar, its top capped in the bar's own
- * wood so it reads as the bar run on, hung on brass hinges on the base's end. It stands shut, flush with the bar, and
- * swings open away from whoever of the staff comes up to it (SERVICE.walkers, COMMUTERS), springing shut again behind them.
+ * The swing door across a counter's gate: a framed leaf of planed wood under the bar top, hung on a double-acting hinge on the
+ * post at the base's end (item 1609: it turns about a barrel on the face it swings toward, game/staff/gateSwing's GATE_LEAF). It
+ * stands shut, in line with the bar, and swings open away from whoever of the staff comes up to it (SERVICE.walkers, COMMUTERS),
+ * springing shut again behind them.
  */
 function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
   const yaw = Math.atan2(-c.along.z, c.along.x)
@@ -54,6 +61,11 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
   const editing = useEditSel((s) => s.on), selected = useEditSel((s) => s.selected), space = useEditSel((s) => s.space)
   const drag = useRef<{ at: THREE.Vector3; y: number; lift: boolean } | null>(null)
   const idx = BAR_GATES.indexOf(gate)
+  // (in development: the leaf turned by hand as the game turns it, for the probes (tests/e2e/_leaf1609.mjs outside git))
+  useEffect(() => {
+    const o = leaf.current
+    if (import.meta.env?.DEV && o) o.userData.turnTo = (a: number) => turnLeaf(o, a, end)
+  }, [end])
   // (its handles hang in the gate's own turned frame: for the world's axes they're turned back by that frame's turn; for its own, not at all)
   const gizmoFrame = useRef<THREE.Group>(null)
   const [gateWorld, setGateWorld] = useState(0)
@@ -166,8 +178,9 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     // let go of as soon as they were half a metre past its middle, it sprang back shut through the owner on his way out to the fridges.
     // Item 1493: the first gate too, whichever way it's open: the owner drawn in past the till counter beside its leaf, it sprang back into him)
     let held = false
-    if (par && leaf.current && Math.abs(g.ang) > 0.05) {
-      const h = par.worldToLocal(leaf.current.getWorldPosition(HINGE_AT)), toFloor = g.ang * end > 0 ? -1 : 1
+    // (item 1609: the hinge's line where the door's hung, not the leaf's own frame, which goes round with the barrel it turns about)
+    if (par && body.current && Math.abs(g.ang) > 0.05) {
+      const h = par.worldToLocal(body.current.getWorldPosition(HINGE_AT)), toFloor = g.ang * end > 0 ? -1 : 1
       const inWay = (w: THREE.Vector3) => {
         const dx = w.x - h.x, dz = w.z - h.z
         return inLeafWay((dx * ax + dz * az) * end, (dx * lx + dz * lz) * toFloor, g.ang, G)
@@ -199,9 +212,11 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
       if (springShut(g, dt, GATE_K, GATE_C, out !== undefined ? end : 0) && !g.tapped) { g.tapped = true; if (par) gateSound(par.localToWorld(GATE_AT.copy(middle)), 'tap') }
       if (Math.abs(g.ang) < 0.002 && Math.abs(g.vel) < 0.02) { g.ang = 0; g.vel = 0; g.swinging = false; g.side = 0; g.tapped = false }
     }
+    // (item 1609: never further round than it opens, let go still swinging that way: past a quarter turn it'd go into the post)
+    capSwing(g, out ?? opens)
     GATE_PULL.out[idx] = Math.min(1, Math.max(0, (g.ang * end) / (out ?? GATE_OPEN)))
     open.current = Math.min(1, Math.abs(g.ang) / GATE_OPEN)
-    if (leaf.current) leaf.current.rotation.y = g.ang
+    if (leaf.current) turnLeaf(leaf.current, g.ang, end)
     // (the whole gate where it's been put, the moment it's moved)
     if (body.current) {
       const n = positionOf(`gate${idx}`)
@@ -219,13 +234,16 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
         <group ref={leaf} name="gate-leaf">
           {/* (its frame, panels, joints and hinge leaves, some forty parts, drawn as a handful: they swing together, as one) */}
           <StaticBatch plain>
-          <group position-x={end * (G / 2 - 0.005)}>
+          {/* (item 1609: its edge by the post GATE_LEAF.edge off the hinge's line, clear of the post's face shut; its tip where it was) */}
+          <group position-x={end * (GATE_LEAF.edge + G - 0.015) / 2}>
             {/* a framed door of planed wood: two stiles and three rails with rounded edges, the grain running up the
                 stiles and across the rails, and a recessed board panel of upright planks between them */}
-            <GateLeaf w={G - 0.02} h={H - 0.06} y={0.05} />
+            {/* (item 1609: its foot over the kitchen's raised floor as it swings in over it, its top under the bar top's underside, which runs
+                on past the post: GATE_LEAF) */}
+            <GateLeaf w={G - 0.015 - GATE_LEAF.edge} h={GATE_LEAF.top - GATE_LEAF.foot} y={GATE_LEAF.foot} t={GATE_LEAF.thick} />
             {[0.16, BAR_TOP - 0.16].map((y) => [1, -1].map((sd) => (
-              <group key={`${y}${sd}`} position={[-end * (G / 2 - 0.005) + end * 0.022, y, sd * 0.042]}>
-                <mesh geometry={HINGE_GEO.plate}><meshToonMaterial color="#b89040" /></mesh>
+              <group key={`${y}${sd}`} position={[end * (0.024 - (GATE_LEAF.edge + G - 0.015) / 2), y, sd * (GATE_LEAF.thick / 2 + 0.0019)]}>
+                <mesh geometry={HINGE_GEO.leafPlate}><meshToonMaterial color="#b89040" /></mesh>
                 {[-1, 1].map((k) => (
                   <mesh key={k} geometry={HINGE_GEO.screw} position={[0, k * 0.02, sd * 0.0025]} rotation-x={Math.PI / 2}>
                     <meshToonMaterial color="#5a4220" />
@@ -240,8 +258,10 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
             the door's stile (that one turns with it: GateHingeLeaf) */}
         {/* (some thirty parts, drawn as four: they never move apart) */}
         <StaticBatch plain>
+        {/* (item 1609: the knuckles inside the post, its face 0.006 from the hinge's line: 0.009 across, at the line they were 4 mm into the
+            leaf's edge) */}
         {[0.16, BAR_TOP - 0.16].map((y) => (
-          <group key={y} position-y={y}>
+          <group key={y} position={[-end * 0.006, y, 0]}>
             <mesh geometry={HINGE_GEO.knuckle}><meshToonMaterial color="#c8a050" /></mesh>
             <mesh geometry={HINGE_GEO.knuckle} scale={[1.25, 1.03, 1.25]}><meshBasicMaterial color="#3b2a20" side={THREE.BackSide} /></mesh>
             {[1, -1].map((sd) => (
@@ -278,6 +298,8 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
 const HINGE_GEO = {
   knuckle: new THREE.CylinderGeometry(0.009, 0.009, 0.075, 10),
   plate: new THREE.BoxGeometry(0.036, 0.07, 0.004),
+  /** (item 1609) the leaf's: short of its edge (it reached 1 mm past it, into the post's face, shut), on its face (it stood 2.5 mm off it) */
+  leafPlate: new THREE.BoxGeometry(0.032, 0.07, 0.004),
   screw: new THREE.CylinderGeometry(0.004, 0.004, 0.003, 8),
 }
 /**
@@ -317,8 +339,9 @@ function panelGeo(w: number, h: number, d: number) {
   return PANEL_GEO.get(k)!
 }
 /** the gate's door: a frame of stiles and rails, rounded, and a panel of planks set back in it, both sides alike */
-function GateLeaf({ w, h, y }: { w: number; h: number; y: number }) {
-  const S = 0.07, T = 0.075
+function GateLeaf({ w, h, y, t }: { w: number; h: number; y: number; t: number }) {
+  // (item 1609: as thick as GATE_LEAF has it (0.075 it was), its stiles and rails as wide for its height as they were, 0.07 of 0.39)
+  const S = 0.07 * Math.min(1, h / 0.39), T = t
   const parts: { at: [number, number, number]; size: [number, number, number]; up: boolean }[] = [
     { at: [-(w - S) / 2, h / 2, 0], size: [S, h, T], up: true },
     { at: [(w - S) / 2, h / 2, 0], size: [S, h, T], up: true },

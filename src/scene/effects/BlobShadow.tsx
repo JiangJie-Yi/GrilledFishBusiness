@@ -2,6 +2,8 @@ import { memo, useEffect, useLayoutEffect, useRef } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
+import { shadeShow } from '@/game/world/groundEdge'
+import { BLOB_GROUND } from './blobGround'
 
 /** a soft round shadow, black in the middle and fading out: one texture for all */
 const BLOB = (() => {
@@ -45,7 +47,8 @@ export const BlobShadow = memo(function BlobShadow({ r = 0.2 }: { r?: number }) 
     ANCHORS.add(g)
     return () => { ANCHORS.delete(g) }
   }, [])
-  return <group ref={ref} rotation-x={-Math.PI / 2} position-y={BLOB_UP} scale={[r * 2, r * 2, 1]} userData-r={r} />
+  // (`blob`: the room's merge never takes what it's under for a root, hidden while the room's drawn (worldMerge's rootable, item 1647))
+  return <group ref={ref} rotation-x={-Math.PI / 2} position-y={BLOB_UP} scale={[r * 2, r * 2, 1]} userData-r={r} userData-blob />
 })
 /** (item 1431) the shadow lying right under `g`, or null */
 export function blobOf(g: THREE.Object3D) {
@@ -65,13 +68,20 @@ export function layBlob(blob: THREE.Object3D, down: number, k: number) {
 export const blobsAgain = () => { FILL.again?.() }
 const FILL: { again: (() => void) | null } = { again: null }
 
-/** shown: it and everything it's under, to the scene */
-function shownIn(o: THREE.Object3D, scene: THREE.Object3D) {
+/** what a shadow's under says of it, up to the scene (one scratch, nothing made): shown (it and everything it's under); (item 1627) how much
+ * of its owner's drawn (the least `userData.fade` on the way: fading through a doorway), how far behind the staff door's pane their feet are
+ * (the most `userData.stairBack`: up the stair behind it or down it, drawn only in its doorway; none, -Infinity) */
+const UNDER = { shown: false, fade: 1, back: -Infinity }
+function underOf(o: THREE.Object3D, scene: THREE.Object3D) {
+  UNDER.shown = false; UNDER.fade = 1; UNDER.back = -Infinity
   for (let q: THREE.Object3D | null = o; q; q = q.parent) {
-    if (q === scene) return true
-    if (!q.visible) return false
+    if (q === scene) { UNDER.shown = true; break }
+    if (!q.visible) break
+    const f = q.userData.fade, b = q.userData.stairBack
+    if (typeof f === 'number' && f < UNDER.fade) UNDER.fade = f
+    if (typeof b === 'number' && b > UNDER.back) UNDER.back = b
   }
-  return false
+  return UNDER
 }
 
 /**
@@ -100,15 +110,23 @@ export const BlobShadows = memo(function BlobShadows() {
       return m
     }
     meshFor(1)
-    // (in development: the places and the drawn quads, for the probes to set against each other)
-    if (import.meta.env.DEV) Object.assign(window, { __blob: { anchors: ANCHORS, meshes } })
+    // (in development: the places and the drawn quads, for the probes to set against each other; item 1627: `dev.plain`, each drawn as it was
+    // before its rule (its owner's own size alone), for a probe's shot of the same moment either way)
+    const dev = { plain: false }
+    if (import.meta.env.DEV) Object.assign(window, { __blob: { anchors: ANCHORS, meshes, dev } })
     const fill = () => {
       for (const m of meshes.values()) m.count = 0
       for (const g of ANCHORS) {
-        if (!shownIn(g, scene)) continue
+        const u = underOf(g, scene)
+        if (!u.shown) continue
         // (item 1585: one fading out at the ground's edge, or in from it, smaller with them (its `k`, set by their walk: 1 whole); none at
-        // nothing, so no shadow's left on the ground's edge under nobody)
-        const k = (g.userData.k as number | undefined) ?? 1
+        // nothing, so no shadow's left on the ground's edge under nobody. Item 1627, the owner's 「場景有不明陰影」: and as small as its owner's
+        // faded, none once their feet are behind the staff door's pane (out on the lot behind the wall, where they really are: the cook down
+        // from upstairs, his shadow out over the dark past the earth's edge as the top view saw it), none off the ground the shop's laid (on
+        // its floor's layer: upstairs is a room on its own, off by itself) (game/world/groundEdge's shadeShow))
+        const e = g.matrixWorld.elements, own = (g.userData.k as number | undefined) ?? 1
+        const inward = BLOB_GROUND.inward && (g.layers.mask & 1) !== 0 ? BLOB_GROUND.inward(e[12], e[13], e[14]) : Infinity
+        const k = import.meta.env.DEV && dev.plain ? own : shadeShow(own, u.fade, u.back, inward)
         if (k <= 0) continue
         const m = meshFor(g.layers.mask)
         if (m.count >= CAP) continue

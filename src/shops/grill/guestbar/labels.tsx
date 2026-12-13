@@ -16,7 +16,7 @@ import type { Lang } from '@/data/i18n'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped } from '@/shops/grill/dining/drinkKinds'
-import { CALM_ASK, DRINKS, FUMING, EAT_PHASE, PAY_REACH, WASH_SPOT, kidTreat, type DrinkId } from '@/shops/grill/bar'
+import { CALM_ASK, DRINKS, FUMING, EAT_PHASE, FED, PAY_REACH, WASH_SPOT, kidTreat, type DrinkId } from '@/shops/grill/bar'
 import { kindOf } from '@/data/guests'
 import { unitCost } from '@/game/stock/drinkStock'
 import { tl } from '@/data/i18n'
@@ -25,6 +25,7 @@ import { FOLK_FIT } from './decorTex'
 import { type Shown } from './seats'
 import { SIP_S, SOUP_SIP_S } from './service'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
+import type { GlyphId } from '@/ui/art/glyphs'
 
 /** the whole line (the owner's: said a piece at a time, each piece ended in …, it looked cut short), wrapping inside the bubble, laid out
  * whole and said a character at a time at their `pace`, stopping `breath` as long after a mark (item 1088, ui/kit/Typed; item 1099: their
@@ -94,6 +95,9 @@ export const BenchSay = memo(function BenchSay({ id, y, name }: { id: number; y:
  * fridge in the dish's place, its price what the one they'd take cost the shop; none of the children's in the fridges, not to be had
  */
 // (item 374: drawn again only as its own props or state change: it was with every redraw of the label it's in)
+/** (item 1610) the ways to calm a customer, each its picture before its word: a word said, a bubble; an apology, a face with a bead of sweat;
+ * a dish on the house, a bowl; a drink, a bottle */
+const CALM_ICON: Record<CalmKind, GlyphId> = { greet: 'chat', sorry: 'sorry', side: 'bowl', drink: 'bottle' }
 const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: Lang }) {
   const [st, setSt] = useState<{ f: number; used: CalmKind[] }>({ f: 0, used: [] })
   const [open, setOpen] = useState(false)
@@ -113,26 +117,34 @@ const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: La
   // (item 1293: the drink a child'd take, as the fridges stand as the ways are opened)
   const treat = kid && open ? kidTreat(id) : null
   const td = treat ? DRINKS.find((d) => d.id === treat) : undefined, tc = treat ? unitCost(treat) : 0
+  // (item 1582: the dish a grown-up'd be given, off tonight's menu as the stock stands as the ways are opened (App's, game/calmSide): which,
+  // what it's on the menu for and what it costs the shop; none in stock, greyed and said why. It was edamame at a flat NT$30, not on the menu)
+  const side = !kid && open ? CALM_ASK.sideNow?.() ?? null : null
   const label: Record<CalmKind, string> = { greet: t3('招呼', '声かけ', 'A word'), sorry: t3('道歉', 'お詫び', 'Apologise'),
-    side: t3(`送小菜 NT$${CALM.side.cost}`, `お通し NT$${CALM.side.cost}`, `A dish NT$${CALM.side.cost}`),
-    drink: treat ? t3(`給飲料 NT$${tc}`, `ジュース NT$${tc}`, `A drink NT$${tc}`) : t3('給飲料', 'ジュース', 'A drink') }
+    side: side ? t3(`送${side.names.zh}（成本 NT$${side.cost}）`, `${side.names.ja}をサービス（原価 NT$${side.cost}）`, `Give ${side.names.en} (cost NT$${side.cost})`)
+      : t3('送小菜（缺貨）', 'サービス（品切れ）', 'A dish (out of stock)'),
+    drink: treat ? t3(`給飲料（成本 NT$${tc}）`, `ジュース（原価 NT$${tc}）`, `A drink (cost NT$${tc})`) : t3('給飲料', 'ジュース', 'A drink') }
   const tip: Record<CalmKind, string> = {
     greet: t3(`跟他說馬上就好：可以多等 ${pct('greet')}%`, `すぐですと声をかける：${pct('greet')}% 長く待てる`, `Tell them it's nearly done: ${pct('greet')}% more patience`),
     sorry: t3(`跟他道歉：可以多等 ${pct('sorry')}%`, `お詫びする：${pct('sorry')}% 長く待てる`, `Apologise: ${pct('sorry')}% more patience`),
-    side: t3(`招待一盤毛豆（NT$${CALM.side.cost}）：可以多等 ${pct('side')}%`, `枝豆をサービス（NT$${CALM.side.cost}）：${pct('side')}% 長く待てる`,
-      `Edamame on the house (NT$${CALM.side.cost}): ${pct('side')}% more patience`),
-    drink: td ? t3(`請他去冰箱拿一瓶${td.zh}，店裡招待（NT$${tc}）：可以多等 ${pct('drink')}%`, `冷蔵庫の${td.ja}を一本サービス（NT$${tc}）：${pct('drink')}% 長く待てる`,
-      `A ${td.en.toLowerCase()} from the fridge on the house (NT$${tc}): ${pct('drink')}% more patience`)
+    side: side ? t3(`招待一份${side.names.zh}（菜單價 NT$${side.price}，成本 NT$${side.cost}）：可以多等 ${pct('side')}%`,
+      `${side.names.ja}を一皿サービス（メニュー価格 NT$${side.price}、原価 NT$${side.cost}）：${pct('side')}% 長く待てる`,
+      `${side.names.en} on the house (menu NT$${side.price}, cost NT$${side.cost}): ${pct('side')}% more patience`)
+      : t3('今晚菜單上的菜都沒有庫存了，沒有小菜可以送', '今夜のメニューの料理はどれも在庫切れで、サービスできる一品がありません',
+        "Nothing on tonight's menu is in stock to give"),
+    drink: td ? t3(`請他去冰箱拿一瓶${td.zh}，店裡招待（售價 NT$${td.price}，成本 NT$${tc}）：可以多等 ${pct('drink')}%`,
+      `冷蔵庫の${td.ja}を一本サービス（売価 NT$${td.price}、原価 NT$${tc}）：${pct('drink')}% 長く待てる`,
+      `A ${td.en.toLowerCase()} from the fridge on the house (sells for NT$${td.price}, cost NT$${tc}): ${pct('drink')}% more patience`)
       : t3('冰箱裡沒有小孩喝的飲料了', '冷蔵庫に子ども向けの飲み物がありません', "There's nothing in the fridges for a child to drink"),
   }
   return (
     <span className="calm">
       <button type="button" className="calm-btn" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }}
-        title={t3('客人等太久了：安撫他', 'お待たせしすぎ：なだめる', 'Kept waiting too long: calm them')}>{t3('安撫', 'なだめる', 'Calm')}</button>
+        title={t3('客人等太久了：安撫他', 'お待たせしすぎ：なだめる', 'Kept waiting too long: calm them')}><Glyph id="heart" size={11} className="is-lead" />{t3('安撫', 'なだめる', 'Calm')}</button>
       {open && calmLeft(st.used, kid).map((k) => (
-        <button key={k} type="button" className="calm-opt" title={tip[k]} disabled={k === 'drink' && !treat}
+        <button key={k} type="button" className="calm-opt" title={tip[k]} disabled={(k === 'drink' && !treat) || (k === 'side' && !side)}
           onClick={(e) => { e.stopPropagation(); CALM_ASK.q.push({ id, kind: k }); setOpen(false) }}>
-          {label[k]}</button>
+          <Glyph id={CALM_ICON[k]} size={11} className="is-lead" />{label[k]}</button>
       ))}
     </span>
   )
@@ -167,9 +179,13 @@ export const SeatDrink = memo(function SeatDrink({ s, id, at, cupAt, clock, leve
 // (drawn again only when what's shown of them changes (their phase, eating or not, the drink in hand, who they turn to, how they're
 // getting on), not each time the bar above them redraws, several times a second; `phase` and `drink` are passed only so it notices them)
 export const PersonClock = memo(PersonClockImpl)
-function PersonClockImpl({ s, eating, clock, talk, mate, mood, plateOf, drinkOf, soupOf }: { s: Shown; phase: string; drink?: string; eating: boolean; clock: { current: number }
+function PersonClockImpl({ s, eating, clock, talk, mate, mood, plateOf, drinkOf, soupOf, chopsOf, sideOf }: { s: Shown; phase: string; drink?: string; eating: boolean; clock: { current: number }
   talk: number; mate?: number; mood: ReturnType<typeof moodOf>; plateOf: (seat: number) => THREE.Vector3 | null; drinkOf: (seat: number, cup: boolean) => THREE.Vector3 | null
   soupOf?: (seat: number) => THREE.Vector3 | null
+  /** (item 1565) where a place's chopsticks lie on their rest (the world's matrix of its pair's piece), and what's set there besides their
+   * plate that's eaten with them (their rice, a dish from the stove: the world's), for the hand to go to */
+  chopsOf?: (seat: number) => THREE.Matrix4 | null
+  sideOf?: (seat: number) => THREE.Vector3 | null
   drunk?: number }) {
   // (a drink in hand: carried back from the fridge, or up off the bar for a sip (a sake's cup for it, not its bottle); at the size it stands on
   // the bar (the hand's frame is the figure's, smaller), held round its middle)
@@ -196,10 +212,14 @@ function PersonClockImpl({ s, eating, clock, talk, mate, mood, plateOf, drinkOf,
     // kept where it lay, which is where sitting puts it)
     away={() => s.phase === 'wcGo' || s.phase === 'wcIn' || s.phase === 'wcWash' || s.phase === 'wcBack' || (s.phase === 'sit' && s.t < 1)}
     held={inHand} heldShown={() => s.phase === 'wcBack' || (s.phase === 'wcGo' && s.wc?.who === 'drink') || (sipK() >= 0.2 && sipK() < 0.86)} cup={cup}
-    sip={() => (s.phase === 'sit' && s.drink ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : null)} bite={() => EAT_PHASE.get(s.id)}
+    // (item 1565: the dish off the grill's bites only while it's that they're eating (FED); their rice or a dish from the stove, their own pace)
+    sip={() => (s.phase === 'sit' && s.drink ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : null)} bite={() => (FED.has(s.id) ? EAT_PHASE.get(s.id) : undefined)}
     soup={() => (s.phase === 'sit' && s.soupSipAt !== undefined ? (clock.current - s.soupSipAt) / SOUP_SIP_S : -1)} soupAt={() => soupOf?.(s.seat) ?? null}
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}
-    plate={() => (s.phase === 'sit' ? plateOf(s.seat) : null)}
+    // (item 1565: the chopsticks to what they're eating: the plate off the grill; else their rice or a dish from the stove; and taken up off
+    // their place's rest and laid back on it)
+    plate={() => (s.phase !== 'sit' ? null : FED.has(s.id) || !eating ? plateOf(s.seat) : sideOf?.(s.seat) ?? plateOf(s.seat))}
+    chops={chopsOf ? () => (s.phase === 'sit' ? chopsOf(s.seat) : null) : undefined}
     reach={() => (PAY_REACH.id === s.id ? PAY_REACH.k : 0)} reachAt={() => (PAY_REACH.id === s.id ? PAY_REACH.at : null)}
     reachHand={(v) => { if (PAY_REACH.id === s.id) { PAY_REACH.hand.copy(v); PAY_REACH.handAt = performance.now(); PAY_REACH.follow?.(v) } }}
     // (item 1356: a nod with their thanks, their change taken up off the tray: the head alone, the till's top as high as their heads)

@@ -26,9 +26,6 @@ export const WIDE_FOV = 85
 /** how long the camera takes flying from one view to another at the most (s): what waits for a flight to be over waits this long (item
  * 1473: each flight's own time by how far it goes, 0.8 to 1 s, scene/interact/camFlight; it was 0.9 for every one) */
 export const FLY_S = FLY_MAX
-/** how far round the room upstairs may be turned either way from straight on at its open front (rad, item 426): to 70 degrees, its side
- * walls still between the camera and the outside */
-export const UP_TURN = 1.22
 /** which way along his own z the owner faces (+1 or -1): his view's looked out along it */
 export const OWNER_FACING = 1
 

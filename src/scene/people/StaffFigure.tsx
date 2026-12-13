@@ -16,11 +16,14 @@ import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squas
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
-import { STAFF_NUDGE, STAFF_WOKE } from '@/data/dozeLines'
+import { BOSS_CATCH, STAFF_NUDGE, STAFF_SORRY, STAFF_WOKE } from '@/data/dozeLines'
+import { DOZE_SEEN, NUDGE_CLOCK, NUDGES, SHAKE_S, nodBack, nudgeBy, shakeAt, sorryBow } from '@/game/staff/dozeNudge'
 import { crewMood, heardAt, loadFor, newCrewMood, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
 import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
-import { makeEmote, type Emote } from './crewEmote'
+import { EMOTE_VIEW, makeEmote, type Emote } from './crewEmote'
 import { OVERHEAD_MARKS } from './overheadMarks'
+import { SHOWN_WALKERS } from './staffWalkers'
+import { applyPassPose, passPoseOf } from './passPose'
 import { activityOf } from '@/data/staff'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
@@ -51,17 +54,20 @@ import type { DormDoing } from '@/game/staff/dormTv'
 // upstairs, not with the shop)
 type Variant = CrewVariant | 'yukata' | 'yukataF'
 const url = (v: Variant) => import.meta.env.BASE_URL + `models/crew${v[0].toUpperCase()}${v.slice(1)}.glb`
-const VARIANTS: CrewVariant[] = ['chef', 'chefF', 'server', 'serverF', 'stock']
+const VARIANTS: CrewVariant[] = ['chef', 'chefF', 'server', 'serverF', 'stock', 'manager', 'managerF']
 /** the yukatas' models (a man's, a woman's), for the room upstairs to load with itself */
 export const YUKATA_URLS = [url('yukata'), url('yukataF')] as const
 /** which face each place wears (item 466): its kind and its design's number on scene/faceSheet's LOOKS (in a yukata, their own job's) */
-const CREW_LOOK: Record<CrewVariant, [FaceKind, number]> = { chef: ['male', 0], server: ['male', 1], stock: ['male', 2], chefF: ['female', 0], serverF: ['female', 1] }
+// (item 1549: the manager the steady face (the male cook's: the customers' kinds have three designs each, a fourth would change theirs), a
+// woman manager the third of theirs, the one the staff hadn't)
+const CREW_LOOK: Record<CrewVariant, [FaceKind, number]> = { chef: ['male', 0], server: ['male', 1], stock: ['male', 2], chefF: ['female', 0], serverF: ['female', 1],
+  manager: ['male', 0], managerF: ['female', 2] }
 
 /** the small parts: no ink line round them */
 /** the head and what's on it, which take no shadow (as the customers' don't): the face's and the glasses' patches are see-through
  * rectangles off the face, and the shadow pass (no alphaTest: they're hashed) cast them whole, black blocks over the eyes (the owner saw) */
 const HEAD = /^Boss(Head|Face|Glass|Nose|Moustache|Ear|Hair|Tenugui|Knot|Sideburn|Comb|Cap|Pencil)/
-const ROLE_TAG: Record<Role, string> = { chef: '二廚', sous: '三廚', server: '外場', cashier: '收銀', stock: '倉儲' }
+const ROLE_TAG: Record<Role, string> = { chef: '二廚', sous: '三廚', server: '外場', cashier: '收銀', stock: '倉儲', manager: '掌櫃' }
 const UNINKED = /(Eye|Shine|Brow|Cheek|Mouth|Tongue|Print|Collar|Knot|Cord|Nose|Thumb|Glass|Hem|Fan|Comb|Towel|Sideburn)/
 /**
  * The broom a floor server sweeps up broken glass with (blender/broom.py, 1.2 m made; game/spills, GuestBar3D): how long it's drawn in a
@@ -455,6 +461,9 @@ const HUG_C = new THREE.Vector3(), HUG_P = new THREE.Vector3(), HUG_HAND = new T
 const STEADY_M = new THREE.Matrix4(), STEADY_L = new THREE.Matrix4(), STEADY_P = new THREE.Vector3(), STEADY_S = new THREE.Vector3(), TURN_M = new THREE.Matrix4()
 const HUG_ONE = new THREE.Vector3(1, 1, 1)
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
+/** (item 1546) where their hands are as they get up onto a seat at the till and down off it (their frame, the +x hand's; the other's mirrored): low before
+ * them, as a cashier carries them walking (HAND_OUT's), not out at their sides */
+const CLIMB_HAND = [0.12, 0.22, 0.26] as const, CLIMB_AT = new THREE.Vector3()
 /** (item 1304) the owner's hands for his broom and pan (SweepBroom), in its frame */
 const OWNER_HAND_L = new THREE.Vector3(), OWNER_HAND_R = new THREE.Vector3()
 /** (item 676) a hand drawn in to their side as they squeeze past something: across from their middle, and before them (their own frame);
@@ -573,7 +582,9 @@ const HANDHELD_MAT = new THREE.MeshToonMaterial({ vertexColors: true })
 
 type Built = { root: THREE.Group }
 /** the parts that move (the figure's bones), in the order the mesh's vertices name them */
-const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist'] as const
+// (item 1602: the stock keeper's new toilet roll and box of tissues last, carried to the washroom and the bar: parts of his one mesh as his
+// clipboard is; they were meshes of their own beside him in guestbar/stocker, a draw and a material each)
+const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue'] as const
 /** (item 1129, the owner's 「再打掃的時候應該要彎喲?」, a shot of one of the staff sweeping, the whole of them tipped forward about their
  * feet like a tumbler going over) where they bend to stoop: STOOP_AT of their body's height up from its foot, its upper part on the waist's
  * bone, blended into the lower over STOOP_BAND of their height either side; how far they bend over a hand broom or a cloth on the floor (no
@@ -609,6 +620,37 @@ function partOf(o: THREE.Object3D): Part | 'drop' {
   return 'body'
 }
 
+/** (item 1602) the stock keeper's toilet roll, as guestbar/stocker made it (5 cm round, 10 long, 14 round, upright: it's laid across where
+ * it's held): its round side smooth, its two ends flat, each closed with a ladder of rungs straight across (they were fans of triangles
+ * into their middles: the low-poly rule); 52 triangles */
+function heldRoll() {
+  const n = 14, r = 0.05, h = 0.1, m = n / 2
+  const side = new THREE.CylinderGeometry(r, r, h, n, 1, true)
+  const ends: number[] = [], up: number[] = []
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  for (const y of [h / 2, -h / 2]) {
+    // (its points round as the side's are: x by the sine, z by the cosine)
+    const at = (i: number, v: THREE.Vector3) => v.set(Math.sin((i / n) * Math.PI * 2) * r, y, Math.cos((i / n) * Math.PI * 2) * r)
+    const tri = (i: number, j: number, k: number) => {
+      at(i, a); at(j, b); at(k, c)
+      const flip = e1.subVectors(b, a).cross(e2.subVectors(c, a)).y * y < 0
+      for (const q of flip ? [a, c, b] : [a, b, c]) { ends.push(q.x, q.y, q.z); up.push(0, Math.sign(y), 0) }
+    }
+    tri(0, 1, n - 1)
+    tri(m - 1, m, m + 1)
+    for (let i = 1; i < m - 1; i++) { tri(i, i + 1, n - i - 1); tri(i, n - i - 1, n - i) }
+  }
+  const cap = new THREE.BufferGeometry()
+  cap.setAttribute('position', new THREE.Float32BufferAttribute(ends, 3))
+  cap.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3))
+  cap.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((ends.length / 3) * 2), 2))
+  const round = side.toNonIndexed()
+  side.dispose()
+  const g = mergeGeometries([round, cap])!
+  round.dispose()
+  cap.dispose()
+  return g
+}
 /** a server's round lacquered tray, and the stock keeper's clipboard with its list, in the figure's frame at rest where they're held (they
  * were meshes of their own, two draws each), their colours in their vertices. (item 1211: the tray held empty, no cup of tea on it: it
  * went everywhere with them and never anywhere, the owner's 「三不五時拿個盤子+杯子也很怪」) */
@@ -632,6 +674,10 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part }[] {
     { part: 'clip', geo: piece(new THREE.BoxGeometry(0.056, 0.01, 0.022), '#5b6168', clip.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.0105, 0.066))) },
     ...[[0.035, 0.07], [0.017, 0.058], [-0.001, 0.07], [-0.019, 0.05], [-0.037, 0.064]].map(([z, len]) => ({ part: 'clip' as Part,
       geo: piece(new THREE.PlaneGeometry(len, 0.0035), '#8a96a3', clip.clone().multiply(new THREE.Matrix4().makeTranslation(0.006 - (0.07 - len) / 2, 0.0058, z)).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))) })),
+    // (item 1602: the stock keeper's toilet roll, laid across, and his box of tissues, where guestbar/stocker had them in his arms (his group's
+    // frame is the figure's), their colours as they were)
+    { part: 'roll', geo: piece(heldRoll(), '#f4f2ec', new THREE.Matrix4().makeTranslation(0, TRAY_AT[1] + 0.05, TRAY_AT[2]).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))) },
+    { part: 'tissue', geo: piece(new THREE.BoxGeometry(0.2, 0.06, 0.11), '#e9e3d4', new THREE.Matrix4().makeTranslation(0, TRAY_AT[1] + 0.04, TRAY_AT[2])) },
   ]
 }
 
@@ -639,7 +685,7 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part }[] {
  * the variant ever holds in it (a cook's fan, a server's tray, the stock keeper's clipboard: hidden, they'd still be drawn, as nothing) */
 // (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
 function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
-  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan'] : v === 'stock' ? ['clip'] : ['tray']
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan'] : v === 'stock' ? ['clip', 'roll', 'tissue'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -758,6 +804,28 @@ const DOZE_IN: DozeIn = { now: 0, dt: 0, tired: false, can: false, still: false,
 /** (item 1551) how far a nap bends them at the waist (radians, the head at its lowest), and back as they start awake: the figure has no neck
  * of its own, the big head goes down with the shoulders */
 const DOZE_BEND = 0.2, STARTLE_BACK = -0.12
+/** (item 1613) a colleague's hand shaking them by the shoulder (game/staff/dozeNudge's shakeAt): how far it's pushed to and fro (m, the
+ * world's) and how far that rocks the one shaken (radians to the side); their start awake, a little hop (their frame); the shoulder's
+ * height on them (of how tall they are) and how far in from their middle toward the one at it (m) */
+const SHAKE_PUSH = 0.045, SHAKE_ROCK = 0.14, STARTLE_HOP = 0.03, SHOULDER = { up: 0.5, in: 0.16 }
+const SHOULDER_AT = new THREE.Vector3()
+/** (item 1613) where the hand of one shaking a colleague awake goes (the world's): on the near shoulder of them, pushed across them and
+ * back (a little in and out with it); none when they aren't shaking anyone, nor in the shake's last moment (the hand back as the reach
+ * eases off) */
+function shakeHand(id: string): THREE.Vector3 | undefined {
+  const n = nudgeBy(id)
+  if (!n || n.phase !== 'shake') return undefined
+  const ts = NUDGE_CLOCK.t - n.at
+  const to = DOZE_SEEN.get(n.to), me = DOZE_SEEN.get(id)
+  if (ts > SHAKE_S - 0.2 || !to || !me) return undefined
+  const dx = me.x - to.x, dz = me.z - to.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d
+  const push = shakeAt(ts).push * SHAKE_PUSH, inK = SHOULDER.in - Math.abs(push) * 0.4
+  return SHOULDER_AT.set(to.x + ux * inK - uz * push, to.y + to.tall * SHOULDER.up, to.z + uz * inK + ux * push)
+}
+/** (item 1613, in development: `__dozeNow(id)` nods one of the staff off at once (worn out, on duty and in the room: else they come to
+ * the next moment), for the checks) */
+const DOZE_NOW = new Set<string>()
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __dozeNow: (id: string) => { DOZE_NOW.add(id) } })
 /** (item 1551) drawn in the room: it and every group it's in shown. The third cook and the second have a second figure each (GuestBar3D's
  * plater-walker and helper), kept hidden at a stand while the one at their board is drawn and the other way round: the hidden one, stood
  * still, would nod off unseen and stop the work of the one seen (their pace is by id), under its gloom (_doze1550d: the third cook frozen at
@@ -845,7 +913,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     get('glasses')?.scale.setScalar(glasses ? 1 : 0)
     get('tray')?.scale.setScalar(trays ? 1 : 0)
     get('clip')?.scale.setScalar(0)
-    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist') }
+    get('roll')?.scale.setScalar(0)
+    get('tissue')?.scale.setScalar(0)
+    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist'),
+      roll: get('roll'), tissue: get('tissue') }
   }, [gltf, fan, v, builtAs, work, own.glasses, trays])
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
@@ -907,12 +978,14 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     return l.startsWith('ja') ? 'クリック：褒める・急かす' : l.startsWith('en') ? 'Click: praise or hurry them' : '點一下：稱讚或催促'
   }, [id, offDuty, asleep, upstairs])
   // (their face (setExpression): what they're doing says it; a squash and stretch as it changes, or as they start to say something)
-  const faceWas = useRef<{ face: CrewFace; at: number; said: number; saidAt: number; carry: boolean; wipe: boolean }>({ face: 'idle', at: -1e9, said: 0, saidAt: -1e9, carry: false, wipe: false })
+  const faceWas = useRef<{ face: CrewFace; at: number; said: number; saidAt: number; carry: boolean; wipe: boolean; hop?: number }>({ face: 'idle', at: -1e9, said: 0, saidAt: -1e9, carry: false, wipe: false })
   // (a cook fans the fire only now and then: a spell of it, the fan in hand, then put down; each to their own times. Kept by the frame,
   // not in their state (item 374: the figure was drawn again each time a cook took the fan up or put it down))
   const fanning = useRef(false)
   const clock = useRef(0)
   const outer = useRef<THREE.Group>(null)
+  /** (item 1555) how much of squeezing past they can take now, eased: turned and the hands in, leant, drawn in */
+  const passGate = useRef(new Float32Array(3))
   const last = useRef<THREE.Vector3 | null>(null)
   const pace = useRef(0)
   /** (item 1133) how far they're turned round to what they look at (STAFF_GAZE), eased */
@@ -982,7 +1055,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const dozeWas = useRef<DozePhase>('awake')
   const clicked = useRef(false)
   const droopK = useRef(0)
-  useEffect(() => () => { CREW_SPOTS.delete(id); STAFF_DOZE.delete(id) }, [id])
+  useEffect(() => () => { CREW_SPOTS.delete(id); STAFF_DOZE.delete(id); DOZE_SEEN.delete(id) }, [id])
   const emoteRef = useRef<Emote | null>(null)
   /** (item 1087, the owner's 「臉要有點黑」 for the worn out) their head's own colours (its skin's and nose's runs in their colour attribute,
    * each one's colour, and each point's share of the shade by its height): shaded toward GLOOM_FACE as they're worn out, and how far now
@@ -1038,6 +1111,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (how they feel (item 381): not the character viewer's turntable, nor while they come and go through the door (faded))
     const nowMs = performance.now()
     const viewer = id.startsWith('viewer-')
+    // (item 1612: the room's camera, for the Zz to rise in its picture's plane (crewEmote); not the character viewer's own)
+    if (!viewer) EMOTE_VIEW.cam = st.camera
     // (item 1551: the figure seen, not the copy kept hidden at its stand meanwhile: only it nods off, only it is where the others see it)
     const inRoom = !viewer && o.visible && shownInRoom(o.parent ?? o)
     // (item 1118: the shop's load on those the customers wait on, at their work, no more than two of them in a burst of its sweat at once;
@@ -1062,8 +1137,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       WATCH.boss = nowMs - OWNER_AT.hereAt < 1500 ? Math.hypot(at.x - OWNER_AT.x, at.z - OWNER_AT.z) : Infinity
       WATCH.mate = Infinity
       let mateId = ''
+      // (item 1613: not the colleague come over to wake them among those who'd nudge them by being near: their hand does it, at its moment)
+      const nudge = NUDGES.size ? NUDGES.get(id) : undefined
       for (const [k, c] of CREW_SPOTS) {
-        if (k === id || nowMs - c.seen >= SPOT_STALE || dozing(k)) continue
+        if (k === id || nowMs - c.seen >= SPOT_STALE || dozing(k) || nudge?.by === k) continue
         const d = Math.hypot(c.x - at.x, c.z - at.z)
         if (d < WATCH.mate) { WATCH.mate = d; mateId = k }
       }
@@ -1076,13 +1153,22 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       DOZE_IN.can = SHOP.open && !offDuty && !asleep && !upstairs && !playing && ON_DUTY.in.has(id) && !ON_DUTY.out.has(id) && !job0?.onStair && inRoom
       // (at their post with nothing in hand, stood or sat (the cashier on the till's chair: the likeliest of them all to nod off over a quiet
       // till, and _doze1551h found none of them could while sat): not walking, carrying, or at a job with their hands)
-      DOZE_IN.still = walk < 0.12 && !moving && !jb?.walking && !jb?.carry && !jb?.prep && !jb?.fanNow && jb?.wipe === undefined && jb?.sweep === undefined
-        && jb?.floorWipe === undefined && !jb?.broom && !jb?.stoop && !jb?.handsAt && !jb?.reachR && !jb?.stretch
+      // (item 1613: at a job of theirs, walking or not, kept for a colleague's eyes too: one taken up by theirs doesn't go over to wake anyone)
+      const busy = moving || !!jb?.walking || !!jb?.carry || !!jb?.prep || !!jb?.fanNow || jb?.wipe !== undefined || jb?.sweep !== undefined
+        || jb?.floorWipe !== undefined || !!jb?.broom || !!jb?.stoop || !!jb?.handsAt || !!jb?.reachR || !!jb?.stretch
+      DOZE_IN.still = walk < 0.12 && !busy
       DOZE_IN.late = LATE.on
       const heardAgo = nowMs - heard.current.t
       // (looked at awake too: a customer stood at the till for them keeps the cashier from nodding off, not woken the next moment)
       DOZE_IN.wake = wakeOf(WATCH, clicked.current, tillCalls(role, nowMs) || (heardAgo >= 0 && heardAgo < CALL_MS), crashNear(at.x, at.z, nowMs))
       clicked.current = false
+      // (item 1613: shaken awake by a colleague's hand, or a call reached them, a colleague's or the owner's)
+      DOZE_IN.nudged = nudge?.woke && nudge.phase !== 'done' ? (nudge.boss ? 'boss' : 'mate') : null
+      // (in development: nodded off at once, for the checks (__dozeNow))
+      if (import.meta.env.DEV && DOZE_NOW.has(id)) {
+        DOZE_NOW.delete(id)
+        if (ds.phase === 'awake') Object.assign(ds, { phase: 'doze', at: t, until: t + 40, by: null, n: ds.n + 1, mateFor: 0 })
+      }
       dozeStep(ds, DOZE_IN, seed)
       nap = ds.phase
       if (nap !== dozeWas.current) {
@@ -1094,9 +1180,28 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         // (a word as they come to: caught by the boss or the player, a customer wanting them, the crash, a colleague's nudge (theirs first),
         // of themselves now and then)
         if (was === 'doze' && by) {
-          if (by === 'mate' && mateId) STAFF_SAY.say(mateId, STAFF_NUDGE)
-          if (by !== 'self' || Math.random() < 0.5) window.setTimeout(() => STAFF_SAY.say(id, STAFF_WOKE[by]), by === 'mate' ? 900 : 250)
+          // (item 1613: shaken or called awake by a colleague, or called by the owner: they've had their word; a look round at whoever it was
+          // and, as the start's over, a sorry to them with a bob of the head (sorryBow, below))
+          const nb = nudge?.woke ? nudge : undefined
+          if (nb) {
+            const w = nb.boss ? null : DOZE_SEEN.get(nb.by), wx = nb.boss ? OWNER_AT.x : w?.x, wz = nb.boss ? OWNER_AT.z : w?.z
+            if (wx !== undefined && wz !== undefined) STAFF_GAZE.set(id, { x: wx, z: wz, from: nowMs + 150, until: nowMs + 3600 })
+            window.setTimeout(() => STAFF_SAY.say(id, nb.boss ? STAFF_WOKE.boss : STAFF_SORRY), 1000)
+          } else {
+            if (by === 'mate' && mateId) STAFF_SAY.say(mateId, STAFF_NUDGE)
+            // (item 1613: the owner come by them has his word first)
+            if (by === 'boss') STAFF_SAY.say('owner', BOSS_CATCH)
+            if (by !== 'self' || Math.random() < 0.5) window.setTimeout(() => STAFF_SAY.say(id, STAFF_WOKE[by]), by === 'mate' || by === 'boss' ? 900 : 250)
+          }
         }
+      }
+      // (item 1613: where they are and what they're at, for a colleague to see them asleep and come over (shops/grill/staff/dozeVisit), or to
+      // be the one who goes: the figure shown only; free, stood or sat still at their post with nothing in hand)
+      if (inRoom && tall.current) {
+        const s = DOZE_SEEN.get(id), free = DOZE_IN.can && DOZE_IN.still, napFor = nap === 'doze' ? t - ds.at : -1
+        if (s) { s.x = at.x; s.y = at.y; s.z = at.z; s.tall = tall.current; s.seen = nowMs; s.awake = nap === 'awake'; s.free = free; s.busy = busy; s.standing = !sat; s.napFor = napFor; s.seed = seed; s.naps = ds.n }
+        else DOZE_SEEN.set(id, { x: at.x, y: at.y, z: at.z, tall: tall.current, seen: nowMs, awake: nap === 'awake', free, busy, standing: !sat, napFor, seed, naps: ds.n })
+        if (o.parent && SHOWN_WALKERS.get(id) !== o.parent) SHOWN_WALKERS.set(id, o.parent)
       }
     }
     const feeling = viewer ? null : crewMood((moodS.current ??= newCrewMood(nowMs, seed)), { now: nowMs, tired: STAFF_TIRED.has(id),
@@ -1166,6 +1271,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1407) the cloths they have: the bar's, tucked in at their waist or in their right hand; the floor's, over the back of their dustpan or in it; how
        * far what they wash is being wrung out between their hands (0 .. 1) */
       cloth?: HeldCloth; floorCloth?: HeldCloth; wring?: number
+      /** (item 1602) the stock keeper's toilet roll or box of tissues in his arms (guestbar/stocker): drawn as part of his figure */
+      holds?: 'roll' | 'tissue' | null
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
       handsAt?: { left: THREE.Vector3; right: THREE.Vector3 }
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
@@ -1175,6 +1282,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       tight?: boolean
       /** (item 1409) how far up on their seat they are, 0 stood by it or walking .. 1 sat, said by whoever gets them onto it and off it; `seated` alone, sat */
       sat?: number
+      /** (item 1546) when they last sprang up onto a seat or came down onto it, pushed off it or landed on their feet (performance.now(), roasting/crewWalk):
+       * a squash and stretch set off then, as a new face sets one off */
+      hopAt?: number
       /** (item 1133) the right hand alone out to this (the world), the tray held on the left under its middle: a plate taken up off the
        * plating place onto it */
       reachR?: THREE.Vector3
@@ -1313,7 +1423,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (not as they set to wiping the bar down or leave off it: the squash took their head a fifth of a metre down, and the bar's top is
     // at their shoulders, their face went under it (the owner saw a server's face in the bar))
     const wiping = job?.wipe !== undefined
-    if ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry)) fw.at = t
+    if ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250)) fw.at = t
+    fw.hop = job?.hopAt
     if (word && word.key !== fw.said) fw.saidAt = t
     if (wiping) fw.at = Math.min(fw.at, t - 1)
     fw.wipe = wiping
@@ -1341,6 +1452,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1409: saying what she'd been given as the till's drawer came out before her, a cashier's belly went 4 cm through its front)
     giveK.current += ((job?.tight ? TIGHT_GIVE : 1) - giveK.current) * Math.min(1, dt * 14)
     if (word) fig.body.rotation.x += Math.max(0, Math.sin(Math.min(1, (t - fw.saidAt) / 0.55) * Math.PI)) * 0.16 * giveK.current
+    // (item 1613: woken by someone (a colleague's hand or call, the owner, the player's click), a bob of the head in sorry as the start's
+    // over; and the one who woke them nodding back before they go (game/staff/dozeNudge))
+    const dzb = dozeS.current, mine = nudgeBy(id)
+    if (dzb?.phase === 'sheepish' && (dzb.by === 'mate' || dzb.by === 'boss' || dzb.by === 'click')) fig.body.rotation.x += sorryBow(t - dzb.at)
+    if (mine?.phase === 'after' && mine.how !== 'call') fig.body.rotation.x += nodBack(NUDGE_CLOCK.t - mine.at)
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
     const free = satK < 1 && !slack && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && !id.startsWith('viewer-')
     // (item 1133: and turned round to whoever they're looking at (STAFF_GAZE: the one come in at the door, as they call the welcome), free and
@@ -1381,6 +1497,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const droopTo = !dz ? 0 : dz.phase === 'doze' ? nodDroop(t - dz.at, seed) : dz.phase === 'startle' && t - dz.at < 0.35 ? STARTLE_BACK / DOZE_BEND : 0
     droopK.current += (droopTo - droopK.current) * Math.min(1, dt * (dz?.phase === 'doze' ? 9 : 14))
     if (fig.waist) fig.waist.rotation.x = bend.current + tip * down + DOZE_BEND * droopK.current
+    // (item 1613: a colleague's hand shaking their shoulder rocks them with it; starting awake, a little hop, the whole of them jolted)
+    const shaken = NUDGES.size ? NUDGES.get(id) : undefined
+    if (shaken?.phase === 'shake' && dz?.phase === 'doze') fig.body.rotation.z += SHAKE_ROCK * shakeAt(NUDGE_CLOCK.t - shaken.at).push
+    if (dz?.phase === 'startle' && t - dz.at < 0.3) fig.body.position.y += STARTLE_HOP * Math.sin(((t - dz.at) / 0.3) * Math.PI)
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a
     // quarter second, not at once)
@@ -1389,7 +1509,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // whoever moves him puts them down (`handsDown`, item 854: held out holding nothing, they went into the stock room's cartons as he came
     // up to them))
     const carrying = !offDuty && (trays || (role === 'stock' && !job?.handsDown) || !!job?.carry)
-    const holdWant = carrying ? (trays && job?.trayDown && !job?.holding ? 0 : 1) : role === 'cashier' && !offDuty ? 0.6 : 0
+    const holdWant = carrying ? (trays && job?.trayDown && !job?.holding ? 0 : 1) : (role === 'cashier' || role === 'manager') && !offDuty ? 0.6 : 0
     // (eased back from what they held as it was held: a cook's hands, done carrying, went by the cashier's place on their way down)
     if (holdWant > 0) heldAs.current = carrying
     const holder = heldAs.current
@@ -1404,6 +1524,23 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 675: the tray lifted over the sink's top as they come up to it and go from it (GuestBar3D's trayLift, their own frame), the
     // hands under it with it)
     const lift = trays ? job?.trayLift ?? 0 : 0
+    // (item 1555: squeezing past someone where it's tight (scene/people/passPose): side on, leant off them, drawn in, the hands in before them. Sat,
+    // none of it; at a job with their hands (the board, the fan, a cloth, the broom, a reach, their game, asleep on their feet), drawn in only; with
+    // something held before them (a tray, what they carry), none of it on the figure: what's laid on a tray is the shop's to place, off it as the
+    // figure turned or shrank under it; a server's turned by the shop, the tray and all, the tray lifted (pp.held))
+    let passTuck = 0
+    {
+      const pp = passPoseOf(o), satNow = sat || satK > 0
+      const busy = viewer || !!job?.prep || !!job?.fanNow || job?.wipe !== undefined || job?.sweep !== undefined || job?.floorWipe !== undefined || !!job?.broom
+        || !!job?.handsAt || !!job?.reachR || !!job?.stoop || !!job?.stretch || slack || nap === 'doze' || !!job0?.onStair
+      const held = !!holder && hold > 0.02, g = passGate.current, e = 1 - Math.exp(-8 * dt)
+      if (pp) { pp.sat = satNow; pp.held = held && !satNow }
+      g[0] += ((satNow || busy || held ? 0 : 1) - g[0]) * e
+      g[1] += ((satNow || busy || held ? 0 : 1) - g[1]) * e
+      g[2] += ((satNow || held ? 0 : 1) - g[2]) * e
+      applyPassPose(o, pp, g[0], g[1], g[2])
+      passTuck = pp ? pp.tuck * g[0] : 0
+    }
     // (item 1406: and put down on the bar beside a place they clear: where it is from them)
     const offX = trays ? job?.trayOff?.[0] ?? 0 : 0, offZ = trays ? job?.trayOff?.[1] ?? 0 : 0, trayTurn = trays ? job?.trayTurn ?? 0 : 0
     // (both hands where a job wants them in the world (item 177: the open sake bottle held at its foot and its neck as it's poured, a tokkuri
@@ -1420,7 +1557,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     else if (reachLin.current <= 0) trayKept.current = false
     // (item 1133: the right hand alone out to something and back (job's reachR: a plate taken up off the plating place onto the tray), eased
     // as a reach of both is)
-    const one = job?.reachR
+    // (item 1613: or out on the shoulder of one they're shaking awake, pushing it to and fro, back as the shake ends)
+    const one = job?.reachR ?? shakeHand(id)
     oneLin.current = Math.min(1, Math.max(0, oneLin.current + (one ? 1 : -1) * dt / REACH_S))
     oneK.current = oneLin.current * oneLin.current * (3 - 2 * oneLin.current)
     if (one) { fig.root.updateWorldMatrix(true, false); fig.root.worldToLocal(oneAt.current.copy(one)) }
@@ -1494,7 +1632,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         // (item 693: walking as they're seen to (`walk`, from how far they've gone), not only as whoever moves them says: the servers are moved by
         // GuestBar3D, which says neither, and their hands were never drawn in, told to or not; a server going to the sink with their tray put by
         // went along its cabinet with a hand into the washer's front)
-        const ti = sd > 0 ? 1 : 0, want = going || walk > 0.3 ? ((sd > 0 ? job?.tuckR : job?.tuckL) ?? 0) : 0
+        // (item 1555: and both squeezing past someone, stood or walking)
+        const ti = sd > 0 ? 1 : 0, want = going || walk > 0.3 || passTuck > 0.5 ? Math.max((sd > 0 ? job?.tuckR : job?.tuckL) ?? 0, passTuck) : 0
         // (in and out over TUCK_EASE_S, eased at both ends (item 693: a twelfth of what was left a frame, a slow frame at double speed took it in
         // at once, 0.2 to 0.33 of their frame, 30 to 55 cm, the Tester window's))
         tuckLin.current[ti] = Math.min(1, Math.max(0, tuckLin.current[ti] + (want > 0.5 ? 1 : -1) * dt / TUCK_EASE_S))
@@ -1504,10 +1643,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         if (tkh > 0.002) { hand.position.x += (sd * TUCK_X - hand.position.x) * tkh; hand.position.z += (TUCK_Z - hand.position.z) * tkh }
       }
       // (item 1409: getting up onto their seat: their hands at their sides, then up, then out over the counter, and back the other way round as they get
-      // down. Out before them all the way, and as they walked in and home, a cashier's went down through the counter's top and its end)
+      // down. Out before them all the way, and as they walked in and home, a cashier's went down through the counter's top and its end. Item 1546: low and
+      // close before them as they go up (CLIMB_HAND), not out at their sides: got up onto the till's chair from beside it, as they turned to the counter
+      // one hand went into the low stool's legs and the other the takeaways' bags on the barrel)
       if (satK > 0) {
         const up = THREE.MathUtils.smoothstep(satK, 0.5, 0.84), out = THREE.MathUtils.smoothstep(satK, 0.7, 1)
-        hand.position.lerp(rest, THREE.MathUtils.smoothstep(satK, 0, 0.3))
+        hand.position.lerp(CLIMB_AT.set(sd * CLIMB_HAND[0], CLIMB_HAND[1], CLIMB_HAND[2]), THREE.MathUtils.smoothstep(satK, 0, 0.3))
         hand.position.x += (sd * 0.15 - hand.position.x) * out
         hand.position.y += (0.45 + HAND_LIFT - hand.position.y) * up
         hand.position.z += (0.34 - hand.position.z) * out
@@ -1614,6 +1755,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (the stock keeper's clipboard, held up while they stand)
     fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack ? 1 : 0)
+    // (item 1602: his toilet roll or his box of tissues, while guestbar/stocker has him carry one (his group's `holds`))
+    const holds = role === 'stock' && !offDuty ? job?.holds : undefined
+    fig.roll?.scale.setScalar(holds === 'roll' ? 1 : 0)
+    fig.tissue?.scale.setScalar(holds === 'tissue' ? 1 : 0)
     // (a server's broom: swept, or carried at their side in their right hand, there and back; their tray put by meanwhile)
     // (item 1304: the pan carried in the left hand as the broom is in the right, both taken up off the stock room's stand and put back there)
     poseSweepSet(broom, pan, job, fig.handL?.position ?? REST.L, fig.handR?.position ?? REST.R)
@@ -1711,8 +1856,9 @@ export const StaffWarm = memo(function StaffWarm() {
   // (each outfit its own call, as each was preloaded (item 800): all five in one call is another entry in the loader's cache, the list its
   // key, and the five were fetched and read all over again as the shop loaded (0.6 MB, 6 s in); five calls written out, fixed in number and
   // order as hooks must be (item 193: one call per outfit in a loop broke their rules), in VARIANTS' order)
-  const gltfs = [useGLTF(url('chef')), useGLTF(url('chefF')), useGLTF(url('server')), useGLTF(url('serverF')), useGLTF(url('stock'))] as unknown as { scene: THREE.Group }[]
-  if (import.meta.env.DEV && VARIANTS.join() !== 'chef,chefF,server,serverF,stock') console.error('[StaffWarm] VARIANTS changed: write its calls out again')
+  const gltfs = [useGLTF(url('chef')), useGLTF(url('chefF')), useGLTF(url('server')), useGLTF(url('serverF')), useGLTF(url('stock')), useGLTF(url('manager')),
+    useGLTF(url('managerF'))] as unknown as { scene: THREE.Group }[]
+  if (import.meta.env.DEV && VARIANTS.join() !== 'chef,chefF,server,serverF,stock,manager,managerF') console.error('[StaffWarm] VARIANTS changed: write its calls out again')
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
   const roots = useMemo(() => VARIANTS.map((v, i) => {
     if (!made.has(v)) made.set(v, build(gltfs[i].scene, v, fan.scene))

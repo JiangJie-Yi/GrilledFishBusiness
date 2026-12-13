@@ -1,14 +1,14 @@
 // (item 1140: out of App.tsx) the chef: cooking, the menu he makes, his talk; buying in and restocking
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { type Seasoning, findItem, signature, recipeKey, MENU_MIN, MENU_MAX, partName, SEASON_NAME } from '@/data/recipes'
-import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed } from '@/game/money/economy'
+import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed, stockBudget } from '@/game/money/economy'
 import { dishName, understand, bestDabs, expectedTaste, cookable } from '@/game/kitchen/chefChat'
 import { nameIn, tl } from '@/data/i18n'
 import { idealSteps, trialIdeas } from '@/game/kitchen/research'
 import { effective } from '@/data/staff'
 import { LATE } from '@/game/world/shopState'
 import { KITCHEN_IDS, entriesBySection } from '@/data/kitchenDishes'
-import { mixFirst } from '@/game/kitchen/menuMix'
+import { mixFirst, standardsFirst } from '@/game/kitchen/menuMix'
 import { CHEF_TALK } from '@/data/chefTalk'
 import { personName } from '@/data/people'
 import { useState, useRef } from 'react'
@@ -32,7 +32,9 @@ import type { StockPart } from './stock'
 
 export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, tastingPart: TastingPart, guestsPart: GuestsPart, stockPart: StockPart) {
   const { lang } = chatCore
-  const { book, cash, entriesOf, setMenuBy } = moneyCore
+  const { book, entriesOf, savings, setMenuBy } = moneyCore
+  /** (item 1645) what may be spent on the stock: the cash, and past nought the suppliers' credit, down to the line where it closes */
+  const budget = stockBudget(savings)
   const { ai, hired, staffOf } = shopCore
   const { active, dish, orders, setLots, setOrders, setStock, shiftStock, shiftStockRef, stock } = kitchenCore
   const { notes, setNotes } = tastingPart
@@ -112,7 +114,9 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     const made: { id: string; dabs: Seasoning[]; taste: number; name: string }[] = []
     // (they take turns, dish by dish)
     // (item 617, the owner's 「要平均分類」: the kinds short of their share of the menu taken first, the rest after, each kind's best first)
-    made.push(...chefCook(d, mixFirst(chosen, entriesOf(d.id), MENU_MIN[d.id] ?? 1), n, cooks.map((ck) => ck.skill)))
+    // (item 1594, the owner's 「我發現都沒人點烤地瓜跟馬鈴薯?」: the standards first, a dish of each the menu hasn't (game/kitchen/menuMix's
+    // standardsFirst): by taste alone the potatoes were on 15% of the menus made, outranked by the aubergine, the daikon, the leek)
+    made.push(...chefCook(d, mixFirst(standardsFirst(chosen, entriesOf(d.id)), entriesOf(d.id), MENU_MIN[d.id] ?? 1), n, cooks.map((ck) => ck.skill)))
     const room = MENU_MAX - entriesOf(d.id).length
     const up = made.slice(0, Math.max(0, room))
     if (up.length) setMenuBy((m) => {
@@ -259,7 +263,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     const n = Math.min(want, roomFor(id, stock[id] ?? 0))
     if (n <= 0) return
     const cost = costOf(it ?? { price: 0 }) * n
-    if (cost > cash) return
+    if (cost > budget) return
     book('bought', cost)
     setStock((st) => ({ ...st, [id]: (st[id] ?? 0) + n }))
   }
@@ -300,7 +304,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   }
   const restock = (d: DishInfo, how: Restock) => {
     const { buy, cost } = restockOf(d, how)
-    if (!cost || cost > cash) return
+    if (!cost || cost > budget) return
     book('bought', cost)
     // (the boxes heard set down as they come in (item 320))
     boxesSound()
@@ -313,35 +317,35 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   /** packs of tissue boxes bought in (the stock's supplies), paid as purchasing */
   const buyTissues = (packs: number) => {
     const o = tissueOrder(packs)
-    if (o.cost > cash) return
+    if (o.cost > budget) return
     book('bought', o.cost)
     shiftStock({ [TISSUE]: o.boxes })
   }
   /** packs of the washrooms' spares bought (game/washroom: toilet rolls, paper towels, hand soap refills), paid as stock bought */
   const buyWashroom = (id: string, packs: number) => {
     const o = washroomOrder(id, packs)
-    if (!o.n || o.cost > cash) return
+    if (!o.n || o.cost > budget) return
     book('bought', o.cost)
     shiftStock({ [id]: o.n })
   }
   /** packs of receipt paper bought (game/receipts), paid as stock bought */
   const buyReceipts = (packs: number) => {
     const o = receiptOrder(packs)
-    if (o.cost > cash) return
+    if (o.cost > budget) return
     book('bought', o.cost)
     shiftStock({ [RECEIPT]: o.rolls })
   }
   /** the cleaning things bought in by the pack (game/household, item 83) */
   const buyHousehold = (id: Household, packs: number) => {
     const o = householdOrder(id, packs)
-    if (o.cost > cash) return
+    if (o.cost > budget) return
     book('bought', o.cost)
     shiftStock({ [id]: o.bottles })
   }
   /** sacks of binchotan bought in (the stock's supplies), paid as fuel */
   const buyCharcoal = (sacks: number) => {
     const o = charcoalOrder(sacks)
-    if (o.cost > cash) return
+    if (o.cost > budget) return
     book('fuel', o.cost)
     shiftStock({ [CHARCOAL]: o.sticks })
   }

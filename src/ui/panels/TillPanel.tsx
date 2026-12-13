@@ -3,6 +3,7 @@ import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
 import { drawerTotal, takeTakings, type Denom, type DrawerCash } from '@/game/money/till'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { Glyph } from '@/ui/art/GameIcons'
 
 /**
  * The till's own panel (item 366, the owner's, 2026-11-19: 「收銀櫃的錢要另外畫個介面，可以與總金額結合」): opened from the till's chip beside
@@ -114,10 +115,10 @@ export const TillPanel = memo(function TillPanel({ lang, open, cash, read, locke
       <div className="till-acts">
         <button type="button" disabled={shut || takings <= 0} onClick={onTakings}
           title={t3('把開店零錢以外的錢取出來（從大鈔先拿，零錢留著找）', '釣り銭準備金を残して取り出す（大きいお札から）', 'Take out all but the float (the big notes first, the change left)')}>
-          {t3('取出營收', '売上を回収', 'Take the takings')} <b>{money(takings)}</b></button>
+          <Glyph id="coin" size={14} />{t3('取出營收', '売上を回収', 'Take the takings')} <b>{money(takings)}</b></button>
         <button type="button" disabled={shut || inTill <= 0} onClick={onAll}
           title={t3('連找零的零錢一起全部取出', '釣り銭も含めて全部取り出す', 'Everything, the change too')}>
-          {t3('全部取出', '全部取り出す', 'Take it all')} <b>{money(inTill)}</b></button>
+          <Glyph id="coins" size={14} />{t3('全部取出', '全部取り出す', 'Take it all')} <b>{money(inTill)}</b></button>
       </div>
       {/* (the day so far, as the closing sheet will have it) */}
       <div className="till-day">
@@ -133,7 +134,7 @@ export const TillPanel = memo(function TillPanel({ lang, open, cash, read, locke
         </>) : <p className="till-day-head">{t3('今天還沒開店', '今日はまだ開店していない', 'Not open yet today')}</p>}
       </div>
       <footer className="till-foot">
-        <button type="button" onClick={onLedger}>{t3('看帳簿', '帳簿を見る', 'The ledger')}</button>
+        <button type="button" onClick={onLedger}><Glyph id="ledger" size={13} className="is-lead" />{t3('看帳簿', '帳簿を見る', 'The ledger')}</button>
       </footer>
     </section>
   )

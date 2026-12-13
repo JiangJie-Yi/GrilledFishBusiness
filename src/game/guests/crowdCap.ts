@@ -29,6 +29,9 @@ export const STARS_FOR = 4
 export const MENU_FOR = 30
 /** a full crew: someone on today in every one of the shop's jobs */
 export const CREW_JOBS: readonly Role[] = ['chef', 'sous', 'cashier', 'server', 'stock']
+/** (item 1549) whether those on today (`on`) are a full crew: the counter the manager's too, alone at it (he's not a job of its own to have: the
+ * player's to take on) */
+export const crewFull = (on: readonly { role: string }[]) => CREW_JOBS.every((r) => on.some((w) => w.role === r || (r === 'cashier' && w.role === 'manager')))
 /** the days that bring more in by themselves (game/guests/flow's patterns) */
 export const BUSY_DAYS: ReadonlySet<FlowKind> = new Set<FlowKind>(['festival', 'tourBus', 'eveningRush'])
 

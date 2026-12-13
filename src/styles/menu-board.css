@@ -270,6 +270,7 @@
 .ofc-roster-group.is-server { --role: #5a7a9a; }
 .ofc-roster-group.is-cashier { --role: #7aa070; }
 .ofc-roster-group.is-stock { --role: #a08a5c; }
+.ofc-roster-group.is-manager { --role: #8a6aa0; }
 .ofc-roster-seats {
   display: flex;
   gap: 4px;

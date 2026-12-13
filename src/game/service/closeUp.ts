@@ -62,6 +62,11 @@ export function chopsPlace(pair: boolean, basket: boolean, rest = false, dish = 
 }
 /** (item 1392) a place's rest or dish is taken up on the round if it's on its place (not off it already: taken up, or never set again) */
 export const onPlace = (seat: number, off: ReadonlySet<number>) => !off.has(seat)
+/** (item 1608, the owner's 「居然先收墊紙，餐具還留在上面」) as the shop's left, a place's pair, rest, soy dish and paper are taken up only once
+ * it's clear of what the last customers left on it: `left`, their plates and bowls still on it (plates' leftOnPlace); `clearing`, a server at
+ * it taking them up, or their tray down beside it. With nobody going for those, the round for the pairs and the round for the papers took up
+ * everything round them, and they stood on the bare bar till the shop shut */
+export const placeClear = (left: number, clearing: boolean) => left <= 0 && !clearing
 
 /** how long the pairs taken up are washed by hand at the sink (seconds at the server's pace): a little longer for each; (item 1392) and for
  * each rest and dish washed with them */
@@ -79,5 +84,6 @@ export const CLOSE_MIN = 0.1
 /** (the stock keeper, as the shop shuts) the bag he takes out with him as he goes home: the rubbish bin's, with the night's food waste and the
  * customers' tissues in it, if there's more than a little; the recycling's bottles and cans keep (its bag goes out once it's full, as by day,
  * and what's left in it is put out overnight): one trip out, not two (both, there and back again for each, held the night's shutting 2.5
- * minutes, tests/e2e/_close1349.mjs); none */
-export const binAtClose = (b: Readonly<Bins>): BinKind | null => (b.rubbish >= CLOSE_MIN ? 'rubbish' : null)
+ * minutes, tests/e2e/_close1349.mjs); none. (Item 1553) the food bin's first, if there's more than a little in it: what's left of the
+ * night's plates isn't left in the kitchen overnight (it smells, and draws the pests); the rubbish keeps (sticks, tissues, bones) */
+export const binAtClose = (b: Readonly<Bins>): BinKind | null => ((b.food ?? 0) >= CLOSE_MIN ? 'food' : b.rubbish >= CLOSE_MIN ? 'rubbish' : null)

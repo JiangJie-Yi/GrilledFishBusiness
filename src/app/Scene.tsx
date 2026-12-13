@@ -25,7 +25,7 @@ import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
 import { fitAll } from '@/scene/interact/frameFit'
 import { indoorTone } from '@/game/world/indoorTone'
 import { FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, type DrinkId } from '@/shops/grill/bar'
-import { HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
+import { HEARTH_HOOD, HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
 import { deselectAll, offsetOf, rotationOf, setViewCams, useEditSel } from '@/shops/grill/edit'
 import { EditBlock, GroupGizmo, SelectionDim, ShadeView, WireView } from '@/shops/grill/editor/Movable'
 import { type ViewCam } from '@/game/system/editGroups'
@@ -50,7 +50,7 @@ import { DormRoom } from '@/shops/grill/rooms/DormRoom'
 import { type Sky } from '@/game/world/clock'
 import { SPACING, ITEM_IDS, slot, servings, onTable, orderedBase, type Frame } from '@/app/dishes'
 import { IS_TOUCH } from '@/app/renderer'
-import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, UP_TURN, OWNER_FACING, cameraDistanceScale, LOOK_FAR, FAR_SPARE } from '@/app/camera'
+import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, OWNER_FACING, cameraDistanceScale, LOOK_FAR, FAR_SPARE } from '@/app/camera'
 import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighting'
 import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCams, Drawn, IndoorSun } from '@/app/sceneParts'
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
@@ -593,19 +593,15 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     }
 
     const c = controls.current
-    // (upstairs, the view turned by hand within the room's open front (item 426, the owner's 「2F也可以轉視角」): round it up to UP_TURN
-    // either side of straight on, never under its floor nor straight down on it, nearer and further within reason, not slid off it; the
-    // shop's own bounds back as it's left)
+    // (upstairs, the view turned by hand (item 426, the owner's 「2F也可以轉視角」): all the way round it (item 1640, 「2樓也能全視角轉」: the
+    // walls between the view and the room taken away by the room as the view goes round past them, DormRoom's cuts), never under its floor
+    // nor straight down on it, nearer and further within reason, not slid off it; the shop's own bounds back as it's left)
     if (c) {
       const up = view === 'upstairs' && !editing
       if (up && !upBounds.current) {
-        const a = scene.getObjectByName('look-dorm')
-        if (a) {
-          a.updateWorldMatrix(true, false)
-          const f = new THREE.Vector3(0, 0, 1).transformDirection(a.matrixWorld)
-          const th = Math.atan2(f.x, f.z)
-          c.minAzimuthAngle = th - UP_TURN
-          c.maxAzimuthAngle = th + UP_TURN
+        if (scene.getObjectByName('look-dorm')) {
+          c.minAzimuthAngle = -Infinity
+          c.maxAzimuthAngle = Infinity
           c.minPolarAngle = 0.3
           c.maxPolarAngle = 1.25
           c.minDistance = 5
@@ -878,14 +874,16 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
               {dish.smoke && (
                 // same white puffs as the soup steam, just taller and slower
                 // (more, fainter sheets crossed at more angles, so from above it's a soft haze and not a few bright blades)
+                // (item 1564: drawn up into the exhaust duct's hood over the fire, narrowing into its mouth and gone inside it)
                 <Steam position={[0, dish.smoke.y, 0]} width={dish.smoke.width} height={dish.smoke.height} layers={7}
                   opacity={theme === 'dark' ? 0.3 : 0.4} speed={0.05}
-                  level={dish.heat === 'fire' ? grillSmoke : undefined} face />
+                  level={dish.heat === 'fire' ? grillSmoke : undefined} face hood={dish.roast ? HEARTH_HOOD : undefined} />
               )}
               {dish.smoke && dish.heat === 'fire' && (
                 // burning food: thick dark smoke that boils up faster and rolls about more than the pale smoke
                 <Steam position={[0, dish.smoke.y, 0]} width={dish.smoke.width * 1.25} height={dish.smoke.height * 1.2}
-                  layers={5} opacity={0.75} speed={0.11} color="#3a3430" shade="#1c1916" level={grillBlackSmoke} face />
+                  layers={5} opacity={0.75} speed={0.11} color="#3a3430" shade="#1c1916" level={grillBlackSmoke} face
+                  hood={dish.roast ? HEARTH_HOOD : undefined} />
               )}
               </group>
             </Suspense>}
