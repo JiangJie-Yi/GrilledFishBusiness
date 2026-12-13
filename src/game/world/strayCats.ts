@@ -292,9 +292,10 @@ export const OUT_SLANT = 1.2, UNDER_IN = 0.38, UNDER_OUT = 0.28
 /** (item 1615) round the stone lantern's near front corner: this far on along its front past the corner, this far out from it (out from
  * under the board straight to there, its tail clear of the board's near foot behind it as it comes round), along its front to the steps' end */
 export const ROUND_ON = 0.02, LANTERN_OFF = 0.11
-/** (item 1615) to the bamboo's pot: in off the front's line straight to before its front, this far in from its end (the gravel's curb at
- * the bed's end just past it: the cat's flank 6 cm off it), this far out from it */
-export const POT_IN = 0.05, POT_OFF = 0.12
+/** (item 1615) to the bamboo's pot: in off the front's line along the bed's end this far in from its end (the gravel's curb at the bed's end
+ * just past it: the cat's flank 6 cm off it), and round toward the steps on an arc this wide, level with where it springs from at its end
+ * (run straight down to 12 cm before the pot's front and turned there, its head was in the pot: its nose 0.19 before it) */
+export const POT_IN = 0.05, POT_ROUND = 0.2
 /** (item 1615) going along the front's line or in off it, in the open, this much further for it than along the building's foot (to the dry
  * spot it keeps to the foot from the bins' end; caught out in front of the steps, in straight to them) */
 const OPEN_COST = 1.5
@@ -386,9 +387,10 @@ function joinWays(...ws: CatWay[]): CatWay {
  * recycling cart's end, slanting in and round onto the building's foot, along it (WALL_OFF out from the plinth's foot) to short of the menu
  * board, out round its near foot and under it between its two boards (under the iron stays between its legs either side, its feet clear
  * either side), round the lantern's near front corner and along its front to before the steps' end, where it leaps up onto the upper step
- * (both at once); it can come in to it from the front's line there too, and at the board's near mouth, and before the lantern. At the
- * step's other end by the bamboo's pot, sat facing back along it, the way there from the door's end: in off the front's line along the bed's
- * end to before the pot's front, along it to before the steps' end, and up; or straight in to there */
+ * (both at once); it can come in to it from the front's line there too, and at the board's near mouth (not round the lantern's corner: run
+ * straight in to it, its nose went into the lantern as it turned). At the step's other end by the bamboo's pot, sat facing back along it, the
+ * way there from the door's end: in off the front's line along the bed's end, round before the pot's front to before the steps' end, and up;
+ * or straight in to there */
 export function dryWays(st: CatStreet, sp: CatSteps, fr: CatFront): CatDry[] {
   const b = fr.board, L = fr.lantern, P = fr.pot, wz = fr.wall + WALL_OFF
   const take = (f: 1 | -1) => ({ x: (f === 1 ? sp.x[0] : sp.x[1]) + f * TAKE_IN, z: sp.foot + TAKE_OUT })
@@ -407,9 +409,14 @@ export function dryWays(st: CatStreet, sp: CatSteps, fr: CatFront): CatDry[] {
   const mouth = under(-UNDER_IN), exit = under(UNDER_OUT)
   const near: CatPoint[] = [{ x: x0, z: st.laneZ }, ...bend, { x: mouth.x - (mouth.z - wz) * OUT_SLANT, z: wz }, mouth, exit,
     { x: L.x[0] + ROUND_ON, z: L.z[1] + LANTERN_OFF }, take(1)]
-  const far: CatPoint[] = [{ x: P.x[1] - POT_IN, z: st.laneZ }, { x: P.x[1] - POT_IN, z: P.z[1] + POT_OFF }, take(-1)]
-  const k = near.length
-  return [{ face: 1, way: near, cut: [0, k - 4, k - 2, k - 1], sit: sit(1) }, { face: -1, way: far, cut: [0, 2], sit: sit(-1) }]
+  // (down the bed's end, round toward the steps a quarter turn, on to where it springs)
+  const px = P.x[1] - POT_IN, t1 = take(-1), arc = Array.from({ length: 7 }, (_, k) => {
+    const t = (Math.PI / 2) * (k / 6)
+    return { x: px - POT_ROUND + POT_ROUND * Math.cos(t), z: t1.z + POT_ROUND - POT_ROUND * Math.sin(t) }
+  })
+  const far: CatPoint[] = [{ x: px, z: st.laneZ }, ...arc, t1]
+  return [{ face: 1, way: near, cut: [0, near.length - 4, near.length - 1], sit: sit(1) },
+    { face: -1, way: far, cut: [0, far.length - 1], sit: sit(-1) }]
 }
 /** (item 1615) the way to a dry spot from where it leaves the front's line: over the ground to where it springs, the leap up onto the step,
  * along it to where it sits; its length to each of its points and to the spot (`sitAt`) */

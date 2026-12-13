@@ -442,7 +442,7 @@ feature('貓咪躲雨跑到階梯上，沿著邊邊走（第 1615 項）', () =>
     given('下雨時從兩頭來的貓的路，和門口一帶路上的貓躲雨的路', (w) => {
       const r = seeded(16150)
       w.ways = [...Array.from({ length: 60 }, () => planRainVisit(r, WET)),
-        ...[-1.6, -0.9, -0.3, 0.3, 0.8, 1.2, 1.6].map((x) => rainCover(WET, { x, z: SHOP.laneZ }))]
+        ...[-1.6, -0.9, -0.3, 0, 0.2, 0.3, 0.8, 1.2, 1.6, 1.9].map((x) => rainCover(WET, { x, z: SHOP.laneZ }))]
     })
     then('從垃圾桶那頭來的：過了回收車就斜著彎進牆腳（只往裡、不再往外），貼著牆腳走（離石基腳 6.5 公分，貓的側身離它 2 公分以上），一直到看板前', (w) => {
       const W = NEAR.way, wz = FRONT.wall + WALL_OFF, i = W.findIndex((p) => Math.abs(p.z - wz) < 1e-9)
@@ -488,7 +488,7 @@ feature('貓咪躲雨跑到階梯上，沿著邊邊走（第 1615 項）', () =>
         }
       }
     })
-    and('沿著石燈籠的正面走到石階端（離它 12 公分內；路上正對著石燈籠的貓直直進來）；從門那頭來的沿著碎石地盡頭的路緣進來（側身離它 2 公分以上），再沿著竹子的盆前面', (w) => {
+    and('沿著石燈籠的正面走到石階端（離它 12 公分內）；從門那頭來的沿著碎石地盡頭的路緣進來（側身離它 2 公分以上），在竹子的盆前面彎向石階', (w) => {
       const W = NEAR.way, along = walked([W[W.length - 2], W[W.length - 1]]).filter((p) => p.x > FRONT.lantern.x[0] && p.x < FRONT.lantern.x[1])
       expect(along.length).toBeGreaterThan(10)
       for (const p of along) expect(p.z - FRONT.lantern.z[1]).toBeLessThan(0.12)
@@ -500,19 +500,20 @@ feature('貓咪躲雨跑到階梯上，沿著邊邊走（第 1615 項）', () =>
       expect(FRONT.pot.x[0] - FAR.way[1].x).toBeLessThan(0)
     })
   })
-  scenario('小跑轉彎時身體比路慢一點轉過來（第 1615 項：上一版直直衝向牆腳再轉，頭鑽進石基 6 公分；尾巴掃到看板的腳）', ({ given, then }) => {
+  scenario('小跑轉彎時身體比路慢一點轉過來（第 1615 項：上一版直直衝向牆腳再轉，頭鑽進石基 6 公分；尾巴掃到看板的腳；直直衝到竹子的盆前、石燈籠的角再轉，頭鑽進去）', ({ given, then }) => {
     given('下雨時從兩頭來的貓的路，和門口一帶路上的貓躲雨的路', (w) => {
       const r = seeded(16151)
       w.ways = [...Array.from({ length: 40 }, () => planRainVisit(r, WET)),
         ...[-1.6, -0.9, -0.3, 0.3, 0.8, 1.2, 1.6].map((x) => rainCover(WET, { x, z: SHOP.laneZ }))]
     })
-    then('鼻子離石基的斜面 1 公分以上；屁股離回收車、看板的腳、石燈籠、竹子的盆、踏石 1 公分以上（貓的側身），尾巴尖離看板的腳 2 公分以上', (w) => {
+    then('鼻子離石基的斜面 1 公分以上、不碰回收車、石燈籠、竹子的盆；屁股離回收車、看板的腳、石燈籠、竹子的盆、踏石 1 公分以上（貓的側身），尾巴尖離看板的腳 2 公分以上', (w) => {
       const front = (p: { x: number; z: number }) => p.x > SHOP.sideX[0] + SHOP.round && p.x < SHOP.sideX[1] - SHOP.round &&
         (p.x < STEPS.x[0] || p.x > STEPS.x[1])
       let n = 0
       for (const c of w.ways) for (const { nose, rump, tail } of trotted(c)) {
         n++
         if (front(nose)) expect(nose.z - (FRONT.wall - FACE_IN)).toBeGreaterThan(0.01)
+        for (const b of [CART, FRONT.lantern, FRONT.pot]) expect(offBox(nose, b)).toBeGreaterThan(0.01)
         for (const b of [CART, FRONT.lantern, FRONT.pot, STONE]) expect(offBox(rump, b) - HALF_W).toBeGreaterThan(0.01)
         for (const f of FEET) expect(Math.hypot(rump.x - f.x, rump.z - f.z) - FRONT.board.foot - HALF_W).toBeGreaterThan(0.01)
         for (const f of [...FEET, ...LEGS]) expect(Math.hypot(tail.x - f.x, tail.z - f.z) - FRONT.board.foot).toBeGreaterThan(0.02)
