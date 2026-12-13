@@ -5,6 +5,8 @@
 // way (that holds till the shop's own wish for it turns), with its sound.
 // Its picture drawn four times a second at the most, and only while it's on and seen; unlit (the drink fridges' displays' one program, nothing
 // compiled for it), its ticker's words slid along their own strip every frame, not drawn.
+// (item 1649, the owner's 「電視大台一點」: made bigger in doortv.py, 0.656 to 0.960 across; its picture's size read off its model here, not
+// written down twice; the pointer's glow on the set, not its bracket, as the stock room's TV's (item 1633))
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -31,10 +33,6 @@ const TV = { on: false, hold: { manual: null, wish: false } as TvHold }
 const DRAWN = { n: 0, ms: 0 }
 /** how fast its picture comes up as it's switched on (the light behind it first), and goes to black (a second's worth) */
 const UP = 3, DOWN = 9
-/** its picture's height and the round that holds it, in the set's frame (doortv.py's PIC_H; half its diagonal) */
-const SCREEN_H = 0.36, SCREEN_R = 0.37
-/** half its picture's width (doortv.py's PIC_W / 2): the ticker's strip drawn in from the left by its label's share */
-const HALF_W = 0.32
 
 /** the model's plain colours as the room's toon ones (one each, for as long as the page is open) */
 const TOONS = new Map<string, THREE.MeshToonMaterial>()
@@ -67,7 +65,7 @@ function toggle() {
 /** hung by its bracket's back (on the board's face at the origin), looking out along -z */
 export const DoorTv = memo(function DoorTv() {
   const gltf = useGLTF(TV_URL) as unknown as { scene: THREE.Group }
-  const { body, screen, strip, hit } = useMemo(() => {
+  const { body, mount, screen, strip, hit, dims } = useMemo(() => {
     const r = gltf.scene.getObjectByName('DoorTv')!.clone(true)
     r.position.set(0, 0, 0)
     const screen = (r.getObjectByName('TvScreen') as THREE.Mesh).geometry, strip = (r.getObjectByName('TvTicker') as THREE.Mesh).geometry
@@ -82,13 +80,22 @@ export const DoorTv = memo(function DoorTv() {
     // (the pointer's box: round the panel as it hangs, tipped, and its bracket)
     const hit = new THREE.Box3().setFromObject(r)
     inkModel(r, (m) => /^Tv(Chin|Mount)$/.test(m.name), { width: 0.004, weld: true })
-    return { body: r, screen, strip, hit }
+    // (item 1649: the bracket merged by itself, apart from the set: merged with it, the pointer's glow lit them both (item 1633's rule: the
+    // set's panel only); where it was, the model's root at the origin)
+    const mount = new THREE.Group()
+    mount.add(r.getObjectByName('TvMount')!)
+    // (its picture's size, read off it (doortv.py's PIC_W, PIC_H): it's tipped about its width, so its height is its box's slant across)
+    if (!screen.boundingBox) screen.computeBoundingBox()
+    if (!screen.boundingSphere) screen.computeBoundingSphere()
+    const b = screen.boundingBox!
+    const dims = { halfW: (b.max.x - b.min.x) / 2, tall: Math.hypot(b.max.y - b.min.y, b.max.z - b.min.z), round: screen.boundingSphere!.radius }
+    return { body: r, mount, screen, strip, hit, dims }
   }, [gltf])
   useEffect(() => () => {
     const shared = new Set<THREE.BufferGeometry>()
     gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) shared.add((o as THREE.Mesh).geometry) })
-    body.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !shared.has(m.geometry)) m.geometry.dispose() })
-  }, [gltf, body])
+    for (const part of [body, mount]) part.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !shared.has(m.geometry)) m.geometry.dispose() })
+  }, [gltf, body, mount])
   // (its two pictures: the screen's, the ticker's strip's; laid on as the model's pictures are, from their top down)
   const pic = useMemo(() => {
     const canvas = document.createElement('canvas')
@@ -114,18 +121,20 @@ export const DoorTv = memo(function DoorTv() {
     if (import.meta.env.DEV) Object.assign(window, { __doorTv: { TV, DRAWN, pic, toggle } })
     return () => { pic.tex.dispose(); pic.mat.dispose(); pic.tickTex.dispose(); pic.tickMat.dispose() }
   }, [pic])
-  const glass = useRef<THREE.Mesh>(null), tape = useRef<THREE.Mesh>(null), hover = useRef(false)
+  const glass = useRef<THREE.Mesh>(null), tape = useRef<THREE.Mesh>(null), hover = useRef(false), panel = useRef<THREE.Group>(null)
+  // (the pointer over any of it, its bracket too, is over the set; what lights up is the set's own parts (item 1633's rule))
+  const onPanel = <E extends { eventObject: THREE.Object3D }>(e: E): E => (panel.current ? { ...e, eventObject: panel.current } : e)
   const w = useMemo(() => {
     if (!screen.boundingSphere) screen.computeBoundingSphere()
     const nrm = screen.getAttribute('normal')
     return {
-      was: false, k: 0, tick: -1, ticking: false, wish: false, held: null as TvHold | null,
+      was: false, k: 0, tick: -1, ticking: false, wish: false, held: null as TvHold | null, tall: dims.tall, round: dims.round,
       // (what's asked of tvRedraws each frame, kept: nothing made a frame)
       ask: { on: false, seen: false, tall: 0, tick: 0, last: -1 },
       at: screen.boundingSphere!.center.clone(), up: new THREE.Vector3(nrm.getX(0), nrm.getY(0), nrm.getZ(0)),
       p: new THREE.Vector3(), n: new THREE.Vector3(), s: new THREE.Vector3(), eye: new THREE.Vector3(), sphere: new THREE.Sphere(), m: new THREE.Matrix4(), f: new THREE.Frustum(),
     }
-  }, [screen])
+  }, [screen, dims])
   useFrame(({ camera, size, clock }, dt) => {
     const o = glass.current, st = tape.current
     if (!o || !st) return
@@ -161,10 +170,10 @@ export const DoorTv = memo(function DoorTv() {
     let seen = facing, tall = 0
     if (facing) {
       o.getWorldScale(w.s)
-      w.sphere.set(w.p, SCREEN_R * w.s.x)
+      w.sphere.set(w.p, w.round * w.s.x)
       w.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
       seen = w.f.setFromProjectionMatrix(w.m).intersectsSphere(w.sphere)
-      tall = cam.isPerspectiveCamera ? ((SCREEN_H * w.s.y * size.height) / (2 * far * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2))) * cam.zoom : size.height
+      tall = cam.isPerspectiveCamera ? ((w.tall * w.s.y * size.height) / (2 * far * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2))) * cam.zoom : size.height
     }
     if (!seen) return
     // ---- the ticker's words going by: its picture slid along, a screen's worth written in behind as one goes
@@ -191,15 +200,16 @@ export const DoorTv = memo(function DoorTv() {
   return (
     <group rotation-y={Math.PI}>
       <group onClick={click}
-        onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; hover.current = true; handOver.onPointerOver(e as never); setTip(says()) }}
-        onPointerOut={(e: ThreeEvent<PointerEvent>) => { hover.current = false; handOver.onPointerOut(e as never); setTip(null) }}>
-        <StaticBatch plain><primitive object={body} /></StaticBatch>
+        onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; hover.current = true; handOver.onPointerOver(onPanel(e) as never); setTip(says()) }}
+        onPointerOut={(e: ThreeEvent<PointerEvent>) => { hover.current = false; handOver.onPointerOut(onPanel(e) as never); setTip(null) }}>
+        <group ref={panel}><StaticBatch plain><primitive object={body} /></StaticBatch></group>
+        <StaticBatch plain><primitive object={mount} /></StaticBatch>
         <mesh material={HIT_MAT} position={mid}><boxGeometry args={[span.x, span.y, span.z]} /></mesh>
       </group>
       {/* (not lit by the pointer with the set: its picture's its own, and a glowing copy of it would lose it) */}
       <mesh ref={glass} geometry={screen} material={pic.mat} raycast={NO_RAY} />
       {/* (the ticker's strip: from right of its label, which is on the picture, to the picture's right) */}
-      <mesh ref={tape} geometry={strip} material={pic.tickMat} raycast={NO_RAY} visible={false} scale-x={1 - TICK_LABEL} position-x={HALF_W * TICK_LABEL} />
+      <mesh ref={tape} geometry={strip} material={pic.tickMat} raycast={NO_RAY} visible={false} scale-x={1 - TICK_LABEL} position-x={dims.halfW * TICK_LABEL} />
     </group>
   )
 })

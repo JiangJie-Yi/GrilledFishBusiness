@@ -1,6 +1,9 @@
 """The shop's TV over the way in (item 1598, the owner's 「這邊塞一台電視」, his red box round the dark board over the noren, inside, between the
 exit sign and the lanterns): doorTv.glb, a flat panel on a tilting wall bracket, its top tipped out ten degrees so it looks down the room at the
 seats. What's on it (the evening's ball game, the late news, the weather on the hour) is drawn by the game (shops/grill/dining/doorTvShows).
+Item 1649, the owner's 「電視大台一點」: made 1.46 times as wide (0.656 to 0.960; its picture 0.944 x 0.531, still 16:9), as tall as the board
+between the head beam and the band's top rail lets it hang with 3.5 cm clear of each (FIELD); its frame, chin and depth as they were, its
+works' box and bracket as much bigger as a set that size has, its arms a little longer so its foot still clears the board as it's tipped.
 
 Made at the size it's drawn, in the bar's units (the door's frame: a person about 0.9 of them tall, the door 1.7). One frame for all its parts,
 y up: x along it (its picture's right +x, as one before it sees it), z out at the one looking; its origin the middle of the bracket's back,
@@ -30,21 +33,30 @@ PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(_
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # the panel (its picture 16:9), its frame 8 mm round it, its chin under it
-PIC_W, PIC_H = 0.640, 0.360
+# (item 1649: 0.640 x 0.360 made 0.944 x 0.531)
+PIC_W, PIC_H = 0.944, 0.531
 EDGE, CHIN, THICK = 0.008, 0.016, 0.018
 W, H = PIC_W + 2 * EDGE, PIC_H + EDGE + CHIN
 CUT = 0.006                            # its corners cut off
 TICK_H = PIC_H / 8                     # the ticker's strip (36 of the picture's 288 rows)
 # its top tipped out toward the room, about its middle; where its middle (on its back) is from the bracket's (the works' middle level with the
-# plate's, the bracket's arms 12 mm from the plate's face to the works' at their nearest)
+# plate's, the bracket's arms from the plate's face to the works')
+# (item 1649: the works' box and the bracket half as big again with the panel; its middle 1.5 cm further out (TZ 0.046 to 0.061) so the
+# panel's foot, tipped in toward the board by its greater height, is as far off it as it was, 1.3 cm)
 TILT = math.radians(10)
 WORKS = 0.016                          # the works' box, how deep
-WORKS_X, WORKS_V0, WORKS_V1 = 0.20, -0.04, 0.12
+WORKS_X, WORKS_V0, WORKS_V1 = 0.30, -0.06, 0.18
 TY = -((WORKS_V0 + WORKS_V1) / 2) * math.cos(TILT)
-TZ = 0.046
+TZ = 0.061
 # the bracket: its plate on the board, its arms
-PLATE_X, PLATE_Y, PLATE_T = 0.13, 0.06, 0.006
-ARM_X, ARM_HALF, ARM_Y = 0.10, 0.004, 0.05
+PLATE_X, PLATE_Y, PLATE_T = 0.19, 0.085, 0.006
+ARM_X, ARM_HALF, ARM_Y = 0.15, 0.004, 0.07
+# (item 1649) where it hangs, to check it's clear (the way in's frame, as the game has the front: facade.py's heights let down by
+# shopFront.tsx's FACADE_DROP): the bracket's middle (edit.ts's BASES doortv), the board's field between the head beam's top and the band's top
+# rail's foot, the band's foot rail (the ledge across the board behind the set, 1.5 cm proud of it)
+HANG_Y = 2.19
+FIELD = (1.81925, 2.43925)
+LEDGE = (2.00925, 2.05925, 0.015)
 
 
 def P(v):
@@ -213,7 +225,12 @@ hi = [max(v.co[i] for o in parts for v in o.data.vertices) for i in range(3)]
 print("DOORTV_BOX x", round(lo[0], 4), round(hi[0], 4), "y", round(lo[2], 4), round(hi[2], 4), "z", round(-hi[1], 4), round(-lo[1], 4))
 print("DOORTV_SIZE", round(W, 4), round(H, 4), "PIC", PIC_W, PIC_H, "TY", round(TY, 5), "TZ", TZ, "GLASS", GLASS, "TICK", round(TICK_H, 4))
 for name, p in (("works_low_back", tipped((0, WORKS_V0 + 0.006, -WORKS))), ("panel_low_back", tipped((0, -hh, 0))), ("panel_top_face", tipped((0, hh, F))),
-                ("rail_zone_back", tipped((0, (-0.151 - TY) / c, 0)))):
+                ("ledge_top_back", tipped((0, (LEDGE[1] - HANG_Y - TY) / c, 0))), ("ledge_foot_back", tipped((0, (LEDGE[0] - HANG_Y - TY) / c, 0)))):
     print("DOORTV_AT", name, [round(v, 4) for v in p])
+# (item 1649: hung at HANG_Y, how clear it is of the beam under it and the top rail over it, and of the ledge behind it, and the plate of it)
+top_y, foot_y = HANG_Y + hi[2], HANG_Y + lo[2]
+print("DOORTV_CLEAR over_beam", round(foot_y - FIELD[0], 4), "under_rail", round(FIELD[1] - top_y, 4),
+      "ledge_gap_back", round(min(tipped((0, (y - HANG_Y - TY) / c, 0))[2] for y in LEDGE[:2]) - LEDGE[2], 4),
+      "plate_over_ledge", round(HANG_Y - PLATE_Y - LEDGE[1], 4))
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "doorTv.glb"), os.path.join(PROJECT, "blender", "doortv.blend"), None)
 print("DOORTV_DONE")
