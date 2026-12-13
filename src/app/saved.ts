@@ -5,7 +5,7 @@ import type { Lot } from '@/game/stock/lots'
 import type { Entry } from '@/data/recipes'
 import type { Clock } from '@/game/world/clock'
 import type { Lang } from '@/data/i18n'
-import { CANDIDATES } from '@/game/staff/hiring'
+import { CANDIDATES, withRoles } from '@/game/staff/hiring'
 import { resumeFrom, savedFrom } from '@/game/system/resume'
 import { setClock } from '@/ui/kit/clockStore'
 import { drawerFrom } from '@/game/money/till'
@@ -71,8 +71,9 @@ export const SAVED: Saved | null = (() => {
   // (a new game (nothing kept, nothing brought back): the last game's days gone from the books)
   // (and its reviews: a new shop starts with none, nought stars (the owner's, 2026-11-10: the last game's were still there))
   if (!back) try { localStorage.removeItem('jgs-days-1'); localStorage.removeItem('jgs-reputation-1') } catch { /* (storage blocked) */ }
-  // (the same applicants as before, so the staff taken on are still among them)
-  if (back?.candidates) for (const [shop, ws] of Object.entries(back.candidates)) CANDIDATES[shop] = ws
+  // (the same applicants as before, so the staff taken on are still among them; item 1549: a game kept from before the manager's job was made, his
+  // applicants come in with them, the rest as they were)
+  if (back?.candidates) for (const [shop, ws] of Object.entries(back.candidates)) CANDIDATES[shop] = withRoles(shop, ws, 'm1549')
   // (and the clock as it was: the same day, the same time of day)
   if (back?.clock && typeof back.clock.day === 'number' && typeof back.clock.minute === 'number') setClock(back.clock)
   // (and the till's drawer and coin rolls as they were (item 195): they were back to the day's float, the money in them not taken out yet

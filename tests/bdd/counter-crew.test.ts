@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ROLES } from '@/data/staff'
+import { hireWant, ROLES } from '@/data/staff'
 import { makeCandidates, pickHires, seeded } from '@/game/staff/hiring'
 import { chairFirst, COUNTER_MAX, COUNTER_SEATS, COUNTER_WANT, manned, payPace, seatFor, sideOver, sideUp, spellOf, TABLET, tabletAt, tabletEnd, type CounterJob } from '@/game/staff/counterCrew'
 import { crewChange, PLACES, seatCrew, type Where } from '@/game/staff/handover'
@@ -33,14 +33,16 @@ feature('櫃台一班最多兩位：一位坐收銀機，一位坐平板（第 1
   })
   scenario('一鍵雇用與自動經營每班只請一位收銀，第二位由店主自己決定', ({ given, when, then, and }) => {
     given('剛開的店與來應徵的人', (w) => { w.people = makeCandidates('grilledfish', seeded(5)) })
-    when('照兩班的份量一次請滿', (w) => { w.hires = pickHires(w.people, ROLES.grilledfish.map((r) => ({ role: r.role, max: (r.want ?? r.max) * 2 })), {}) })
+    when('照兩班的份量一次請滿', (w) => { w.hires = pickHires(w.people, ROLES.grilledfish.map((r) => ({ role: r.role, max: hireWant(r) })), {}) })
     then('收銀請了兩位，A、B 班各一位', (w) => {
       const mine = w.hires.filter((x: { role: string }) => x.role === 'cashier')
       expect(cashier.want).toBe(COUNTER_WANT)
       expect(mine.length).toBe(COUNTER_WANT * 2)
       expect(Object.values(arrange(mine, COUNTER_WANT)).sort()).toEqual(['A', 'B'])
     })
-    and('其他工作照舊請滿兩班', (w) => { for (const r of ROLES.grilledfish) if (r.role !== 'cashier') expect(w.hires.filter((x: { role: string }) => x.role === r.role).length).toBe(r.max * 2) })
+    and('其他工作照舊請滿兩班（掌櫃除外：店主自己請，第 1549 項）', (w) => {
+      for (const r of ROLES.grilledfish) if (r.role !== 'cashier') expect(w.hires.filter((x: { role: string }) => x.role === r.role).length).toBe(r.role === 'manager' ? 0 : r.max * 2)
+    })
   })
 })
 
