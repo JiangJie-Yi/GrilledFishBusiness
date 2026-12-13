@@ -45,14 +45,25 @@ export const HAND_ON = { hand: new THREE.Vector3(0, 0, -0.02), waist: new THREE.
  * from 0.662); out of its holder's tube (its handle 8 cm down it: 0.05 in his units) */
 export const FAN_OUT = { waist: 0.06, holder: 0.09, side: 0.06 }
 /**
- * The way it's carried. Between his waist and anywhere, round his right side low and up in front of him, clear of his head (his frame's
- * widest thing: 0.285 to either side, from 0.55 up) and of the seasonings' rack before him: out from where it's drawn to beside his right
- * hip (`side`: this far out, a little up and forward of it), and into where it's going from `toHand` (beside and behind the fan as he fans:
- * up behind the rack, then over it) or `toHolder` (above and behind its holder's tube: into it from above). Its paper turned flat to his
- * side on the way round (`SIDE_Q`: its face out to his right, its top up), and from there to how it's held where it's going.
+ * The way it's carried. Between his waist and anywhere: straight up behind his right shoulder first, then over beside his head and down in
+ * front of him, clear of his head (his frame's widest thing: 0.285 to either side, from 0.55 up; his right ear to 0.295 out, 0.77 to 0.82
+ * up) and of everything beside him at his fire. Beside him, his cook table's chopping board, 0.40 to 0.435 up, from 0.41 out (0.44 by his
+ * hip, its corner rounded); the skewers' box behind it from 0.41 out, its skewers to 0.40 up; before him the hearth's rim, its top 0.53 up
+ * from 0.64 out, the order printer from 0.56 out; over 0.62 up there's nothing but his head (item 1561's dump of what stands about him,
+ * tests/e2e/_fan1561f.mjs; drawn out to 0.62 beside his hip, the fan and his mitt went through the chopping board, the order printer and the
+ * hearth's rim). So: up from where it's drawn (`side`: this far out, this much up and forward of it), and into where it's going from
+ * `toHand` (beside and behind the fan as he fans, high: down onto it from over his shoulder; nearer, 0.3 out and 0.2 beside it, its paper
+ * turning over brushed his ear) or `toHolder` (above and behind its holder's tube: into it from above). Its paper turned flat to his side on
+ * the way up (`SIDE_Q`: its face out to his right, its top up), and from there to how it's held where it's going.
  * Between its holder and his hand, over the rack in a bow (`over` up).
  */
-const PATH = { side: new THREE.Vector3(0.62, 0.05, 0.22), toHand: new THREE.Vector3(0.25, 0.05, -0.15), toHolder: new THREE.Vector3(0.05, 0.18, -0.08), over: 0.12 }
+export const PATH = { side: new THREE.Vector3(0.33, 0.55, 0), toHand: new THREE.Vector3(0.26, 0.12, -0.35), toHolder: new THREE.Vector3(0.05, 0.25, -0.15), over: 0.12 }
+/**
+ * The most he's leant while his fan's on its way (drawn, tucked, put down, taken up): as far as he leans fanning or skewering (0.11, 0.14).
+ * Its ways are in his frame, so leant further they're lower and further out before him: reaching for a piece the moment he'd done fanning
+ * (the kitchen's carry, leant 0.27 at the most as it's eased), his mitt went into the seasonings' ledge on its way to the fan's holder
+ */
+export const FAN_LEAN = 0.14
 const SIDE_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0))
 
 /** a pose of the fan's node: where, turned how, how big */
@@ -103,16 +114,29 @@ function curve(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Ve
   return out.set(a.x * wa + b.x * wb + c.x * wc + d.x * wd, a.y * wa + b.y * wb + c.y * wc + d.y * wd, a.z * wa + b.z * wb + c.z * wc + d.z * wd)
 }
 
-/** `k` of the way from `a` to `b` round his middle (his frame's up through it), not across: how far round and out eased along together
- * (a straight way from his front to his back cut into his side, his mitt 3.7 cm into it), out a little more half way (`bulge`); kept up at
- * the higher end's height a while and down to the lower's late, as a hand's drawn back from a table before it goes down to his waist (down
- * with the rest of it, his hand went in under the cook table's edge before him) */
-function roundTo(a: THREE.Vector3, b: THREE.Vector3, k: number, out: THREE.Vector3, bulge = 0.03) {
+/** how a hand goes round him (roundTo): out a little more half way round (`bulge`, a straight way from his front to his back cut into his
+ * side, his mitt 3.7 cm into it), and up a little on the way round (`lift`); down to the lower end only once `late` of the way round, or up
+ * from it first, the same, and the further round it goes the later (`lateRound`, round 100° or more: beside him, past his hip, is his cook
+ * table's chopping board, from 0.41 out, 0.40 to 0.435 up, and his mitt's 0.066 under his hand's middle and out past it; going round from
+ * the fire to his waist, down from a third of the way, his mitt went over its edge into it); and out from him, up to somewhere further out,
+ * only once it's up (`wide`, of the way: from his side, hanging, up to the fan in its holder, his mitt went into the cook table's side as
+ * it came up and out together), or in to him first on its way down from there */
+export const ROUND = { bulge: 0.015, lift: 0.05, late: 0.3, lateRound: 0.55, wide: 0.45 }
+/** `k` of the way from `a` to `b` round his middle (his frame's up through it), not across: how far round and out eased along together;
+ * kept up at the higher end's height (and a little over, ROUND) till it's most of the way round and down to the lower's late, as a hand's
+ * drawn back from a table before it goes down to his waist (down with the rest of it, his hand went in under the cook table's edge before
+ * him, and through the chopping board beside him); up from the lower end first and round after, the other way; low, kept in to him */
+function roundTo(a: THREE.Vector3, b: THREE.Vector3, k: number, out: THREE.Vector3) {
   const ta = Math.atan2(a.x, a.z), ra = Math.hypot(a.x, a.z), rb = Math.hypot(b.x, b.z)
   let d = Math.atan2(b.x, b.z) - ta
   if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI
-  const t = ta + d * k, r = ra + (rb - ra) * k + bulge * Math.sin(Math.PI * k), up = b.y < a.y ? k * k : 1 - (1 - k) * (1 - k)
-  return out.set(r * Math.sin(t), a.y + (b.y - a.y) * up, r * Math.cos(t))
+  // (round 40° or less, `late`; 100° or more, `lateRound`)
+  const L = ROUND.late + (ROUND.lateRound - ROUND.late) * Math.min(1, Math.max(0, (Math.abs(d) - 40 * DEG) / (60 * DEG)))
+  const Wd = ROUND.wide, down = b.y < a.y
+  const v = down ? smooth(Math.max(0, (k - L) / (1 - L))) : smooth(Math.min(1, k / (1 - L)))
+  const w = rb > ra && !down ? smooth(Math.max(0, (k - Wd) / (1 - Wd))) : rb < ra && down ? smooth(Math.min(1, k / (1 - Wd))) : k
+  const t = ta + d * k, r = ra + (rb - ra) * w + ROUND.bulge * Math.sin(Math.PI * k)
+  return out.set(r * Math.sin(t), a.y + (b.y - a.y) * v + ROUND.lift * Math.sin(Math.PI * k), r * Math.cos(t))
 }
 
 /** the fan where it's kept or held, no move under way: its pose into `fan` */
@@ -147,7 +171,10 @@ export function fanMoving(kind: FanMoveKind, beat: FanBeat, f: FanFrom, fan: Fan
       C.set(PATH.side.x, w.p.y + PATH.side.y, w.p.z + PATH.side.z)
       C2.copy(o.p).add(other === 'hand' ? PATH.toHand : PATH.toHolder)
       if (mv.from === 'waist') curve(SO.p, C, C2, EO.p, k, fan.p); else curve(SO.p, C2, C, EO.p, k, fan.p)
-      if (c < 0.5) fan.q.slerpQuaternions(SO.q, SIDE_Q, smooth(c * 2)); else fan.q.slerpQuaternions(SIDE_Q, EO.q, smooth(c * 2 - 1))
+      // (turned at one speed all the way: the way it's turned shared out by how far each part turns it (half the way each, the second much
+      // the further, its paper's top went 0.15 of his height a frame drawn; so, 0.10))
+      const a1 = SO.q.angleTo(SIDE_Q), a2 = SIDE_Q.angleTo(EO.q), cs = a1 + a2 > 1e-6 ? a1 / (a1 + a2) : 0.5
+      if (c < cs) fan.q.slerpQuaternions(SO.q, SIDE_Q, c / cs); else fan.q.slerpQuaternions(SIDE_Q, EO.q, cs < 1 ? (c - cs) / (1 - cs) : 1)
     } else {
       // (over the rack in a bow, between its holder and his hand)
       C.lerpVectors(SO.p, EO.p, 0.5)

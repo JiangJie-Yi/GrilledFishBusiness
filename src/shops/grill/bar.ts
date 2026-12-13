@@ -1845,7 +1845,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, stand: new THREE.Vector3(), face: new THREE.Vector3(), lean: 0, hold: false, hand: new THREE.Vector3(), seenAt: -1e9, fanUntil: 0,
   /** his own uchiwa in his hand just now, fanning the coals (Boss; what he says reads it): the one from the holder on the table (item 203: two
    * fans, his out of nothing and the table's still in its holder); whether it's out of its holder, and that one not drawn, is `fanOut`'s
-   * (item 1561: kept at his waist between bouts) */
+   * (item 1561: kept at his waist between bouts; and this while it's on its way to his hand or back too: the torch waits for him till then) */
   fanning: false,
   /** (item 1561) his uchiwa out of its holder: at his waist, in his hand, or on its way between them and it (Boss, game/staff/bossFan); the
    * one stood in the holder isn't drawn meanwhile, nor taken up by the player */

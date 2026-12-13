@@ -42,17 +42,19 @@ export type FanMove = { from: FanPlace; to: FanPlace; s: number; beats: FanBeats
 
 /**
  * The moves: how long each takes (s) and its beats. Drawn: back to his waist first (the anticipation), out, up and over to the fire, a
- * little past (`OVER`, the follow-through) and settled into his stroke (0.95 s); tucked: down round his side and in behind the cord,
- * pressed home and a beat with his hand on it, and his hand back (1 s). From the holder and back to it, nearer his hand: 0.68 and 0.75 s;
- * off his waist into the holder, round his side and over the counter, 1.4 s. (The shop measured, item 1561: drawn in 0.42 s and tucked in
- * 0.46, straight up past his head, the fan crossed 0.2 of the shop a frame and went through the side of his head)
+ * little past (`OVER`, the follow-through) and settled into his stroke (0.99 s); tucked: down round his side and in behind the cord,
+ * pressed home and a beat with his hand on it, and his hand back (1.08 s). From the holder and back to it, nearer his hand: 0.73 and 0.8 s;
+ * off his waist into the holder, round his side and over the counter, 1.5 s. (The shop measured, item 1561: drawn in 0.42 s and tucked in
+ * 0.46, straight up past his head, the fan crossed 0.2 of the shop a frame and went through the side of his head; then 0.95, 1, 0.68, 0.75
+ * and 1.4 s, his hand round his side at the cook table's height, through its chopping board: kept up over it, the longer way round, his
+ * hand's given that much longer to go round, no quicker than it was, 5 of his heights a second at most)
  */
 export const FAN_MOVES: Record<FanMoveKind, FanMove> = {
-  draw: { from: 'waist', to: 'hand', s: 0.95, beats: { reach: [0, 0.32], out: [0.32, 0.4], carry: [0.4, 1] } },
-  take: { from: 'holder', to: 'hand', s: 0.68, beats: { reach: [0, 0.41], out: [0.41, 0.53], carry: [0.53, 1] } },
-  tuck: { from: 'hand', to: 'waist', s: 1, beats: { carry: [0, 0.52], in: [0.52, 0.645], hold: [0.645, 0.7], back: [0.7, 1] } },
-  put: { from: 'hand', to: 'holder', s: 0.75, beats: { carry: [0, 0.43], in: [0.43, 0.6], hold: [0.6, 0.67], back: [0.67, 1] } },
-  stash: { from: 'waist', to: 'holder', s: 1.4, beats: { reach: [0, 0.21], out: [0.21, 0.27], carry: [0.27, 0.66], in: [0.66, 0.74], hold: [0.74, 0.78], back: [0.78, 1] } },
+  draw: { from: 'waist', to: 'hand', s: 0.99, beats: { reach: [0, 0.385], out: [0.385, 0.46], carry: [0.46, 1] } },
+  take: { from: 'holder', to: 'hand', s: 0.73, beats: { reach: [0, 0.452], out: [0.452, 0.562], carry: [0.562, 1] } },
+  tuck: { from: 'hand', to: 'waist', s: 1.08, beats: { carry: [0, 0.48], in: [0.48, 0.595], hold: [0.595, 0.648], back: [0.648, 1] } },
+  put: { from: 'hand', to: 'holder', s: 0.8, beats: { carry: [0, 0.4], in: [0.4, 0.56], hold: [0.56, 0.625], back: [0.625, 1] } },
+  stash: { from: 'waist', to: 'holder', s: 1.5, beats: { reach: [0, 0.253], out: [0.253, 0.31], carry: [0.31, 0.67], in: [0.67, 0.745], hold: [0.745, 0.783], back: [0.783, 1] } },
 }
 /** how far past his hand the fan goes as it's drawn, of the way (the follow-through, settled back by the end), and past home as it's pushed
  * in at his waist, of its push (pressed down into the cord and let come back up); stood in its holder, a touch only (its handle's in a
