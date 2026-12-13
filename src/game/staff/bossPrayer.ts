@@ -77,8 +77,11 @@ export const praySFor = (hold: number) => lastBowFor(hold) - BOW.lift + BOW_S + 
  * till they're all out, and a beat after; never shorter than PRAY_HOLD (item 1295's) */
 export const prayHoldFor = (ms: number) => Math.max(PRAY_HOLD, ms / 1000 + 0.3)
 /** (item 1359) which of his prayers (data/bossLines' PRAYERS): of a morning (`morning`), the day asked for; of a night, thanks for it if the
- * shop was open today (`worked`) and someone came in (`guests`), else the next day asked for */
-export const prayerKind = (morning: boolean, worked: boolean, guests: boolean): 'morning' | 'night' | 'quiet' => (morning ? 'morning' : worked && guests ? 'night' : 'quiet')
+ * shop was open today (`worked`) and someone came in (`guests`), else the next day asked for. (Item 1614: such a night that came out at a
+ * loss (`lost`, its closing sheet under nought: game/money/moneyWord's nightLost), no thanks for a good day's trade: the day got through,
+ * the next one's trade asked for) */
+export const prayerKind = (morning: boolean, worked: boolean, guests: boolean, lost = false): 'morning' | 'night' | 'quiet' | 'lean' =>
+  (morning ? 'morning' : worked && guests ? (lost ? 'lean' : 'night') : 'quiet')
 /** (item 1359) one of `n` lines (its index) for `r` in 0..1, never `last` (the one said last time; -1 none): each of the others as likely */
 export function prayerPick(n: number, r: number, last: number): number {
   if (n <= 1) return 0

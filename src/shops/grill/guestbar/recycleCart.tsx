@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { CART_LID, CART_LIFT, CART_PUSH, lidLetGo } from '@/game/service/lidSwing'
 import { inkModel } from '@/scene/render/inkHull'
 import { lipOf, shutMid } from '@/scene/kit/lidLip'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -35,11 +36,9 @@ const KINDS = [
 const BIN_W = 0.604, BIN_BACK = -0.37, BIN_FRONT = 0.345, BIN_GAP = 0.05
 /** its lid's swing, in radians up from shut (turned the other way about x as it's drawn): where it rests open (on its stop, a little past
  * upright, leaning back toward the handle), where the hand lets it go as it lifts it (it swings on over upright by itself) and where it lets
- * it go as it pushes it shut (back over upright: it falls), and the pull of its weight (its turn's quickening, lying level) */
-const LID = { stop: 1.75, lifted: 1.25, pushed: 1.42, fall: 18 }
-/** the hand's moves: how long it takes to lift the lid from shut to where it lets it go, and how fast it's turning then; the same for pushing
- * it from open to where it falls */
-const LIFT = { t: 0.42, v: 2.6 }, PUSH = { t: 0.3, v: 0.9 }
+ * it go as it pushes it shut (back over upright: it falls), and the pull of its weight (its turn's quickening, lying level); the hand's moves
+ * (game/service/lidSwing, item 1631) */
+const LID = CART_LID, LIFT = CART_LIFT, PUSH = CART_PUSH
 
 /** the row's size (made in metres, its foot's middle at its origin, its fronts toward +z): how far it reaches each way along x and z, and
  * the metre's length in the floor's frame it stands in (as tall as item 1114's bins stood, 1.13 at 0.52: two thirds of a person, by the
@@ -200,27 +199,11 @@ export function RecycleCart() {
         s.v = (d * (6 * u - 6 * u2) + h.v0 * h.T * (3 * u2 - 4 * u + 1) + h.v1 * h.T * (3 * u2 - 2 * u)) / h.T
         if (u >= 1) { s.hand = null; s.v = h.v1 }
       } else {
-        // (let go: its weight turns it toward where it falls, shut short of upright, onto its stop past it)
-        s.v += LID.fall * Math.cos(s.a) * dt
-        s.a += s.v * dt
-        if (s.a <= -LID.stop) {
-          // (back against its stop: a knock, a degree's bounce off it, and back again (its weight's pull there is slight, leaning back but a
-          // little: bounced off as far as off the rim, it floated a third of a second before it came back))
-          s.a = -LID.stop
-          if (s.v < 0) {
-            if (!s.hit && s.v < -0.8) binLidSound('stop', where(i), -s.v / 4)
-            s.hit = true
-            s.v = s.v < -0.35 ? -s.v * 0.15 : 0
-          }
-        } else if (s.a >= 0) {
-          // (down on the rim: a thunk, a little bounce up off it, and down again)
-          s.a = 0
-          if (s.v > 0) {
-            if (!s.hit) binLidSound('shut', where(i), s.v / 6)
-            s.hit = true
-            s.v = s.v > 0.6 ? -s.v * 0.22 : 0
-          }
-        }
+        // (let go: its weight turns it toward where it falls, shut short of upright, onto its stop past it; a knock and a little bounce off
+        // either (game/service/lidSwing's, the food drum's (item 1553); item 1631: this one's own went on bouncing a hair's height off the
+        // rim at slow frames); the first knock heard, a thunk on the rim, a knock on the stop if it's hit hard enough)
+        const k = lidLetGo(s, dt, LID)
+        if (k?.first && (k.on === 'shut' || k.v > 0.8)) binLidSound(k.on, where(i), k.on === 'shut' ? k.v / 6 : k.v / 4)
         // (come to rest: open or shut as it lies)
         if (s.v === 0 && (s.a === 0 || s.a === -LID.stop)) { s.moving = false; s.open = s.a !== 0 }
       }

@@ -14,6 +14,16 @@ import { TIP_AXIS, SPIN_AXIS, TIP_Q, SPIN_Q, ROLL_R, LEAN_AXIS, TUMBLE_Q, TUMBLE
 import { rankStep, shelfTall, shelfSize, shelfLayout } from './shelves'
 import { DrinkBottle, DrinkBottleLite } from './bottles'
 
+/** (item 1618) what of the stock a fridge's drawing shows: the drink at each of its places, and what's out of it (on the floor, on a table,
+ * in a hand). It's drawn again only as this changes: a count going down or up (a customer's drink taken, the stocker's put in) is the
+ * shelves' batch's parts shown or hidden in its frame, nothing in it drawn again. It was drawn again at each, both fridges about 2.6 times a
+ * second with the shop open: every place's stand-in, its handlers and its groups made afresh (tests/e2e/redraws.mjs) */
+function drawnOf(n: number) {
+  let s = ''
+  for (const row of FRIDGE_STOCK.units[n]) { for (const id of row) s += `${id ?? '-'},`; s += '|' }
+  FRIDGE_STOCK.out.forEach((o, i) => { if (o.unit === n) s += `${i}:${o.uid ?? ''}:${o.id};` })
+  return s
+}
 /**
  * A fridge's drinks, each in its place on its shelf (FRIDGE_STOCK): one tidy row to a shelf, every label to the door.
  * Customers empty places as they take their drinks, the shop puts one back every so often, and any drink can be dragged,
@@ -27,6 +37,8 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
   const controls = useThree((st) => st.controls) as unknown as { enabled: boolean } | null
   const [, setVer] = useState(0)
   const seen = useRef(-1)
+  /** what it was last drawn with (drawnOf) */
+  const drawn = useRef('')
   const objs = useRef(new Map<string, THREE.Group>())
   // (the bottles on the shelves are drawn in one batch with the ranks behind them; each place is pointed at by an unseen stand-in, lit
   // round when the pointer's on it, and the bottle that's picked up drawn on its own while it's carried)
@@ -64,7 +76,9 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
   useFrame((_, dt) => {
     if (seen.current !== FRIDGE_STOCK.ver) {
       seen.current = FRIDGE_STOCK.ver
-      setVer((v) => v + 1)
+      // (item 1618: drawn again only if what it shows has changed, not at every count)
+      const sig = drawnOf(n)
+      if (sig !== drawn.current) { drawn.current = sig; setVer((v) => v + 1) }
       if (FRIDGE_STOCK.units[n].some((row, r) => row.some((id, k) => id !== null && id !== baked[r]?.[k]))) setBaked(bakedShelves(n))
     }
     // (each place's bottles shown or hidden in the batch as the stock is now: as many as stand in it, from the front back, the shelf sloping

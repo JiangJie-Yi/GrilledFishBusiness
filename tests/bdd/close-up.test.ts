@@ -121,5 +121,10 @@ feature('下班時筷子洗好收好、桌上的垃圾桶清掉（第 1349 項�
       expect(binAtClose({ ...emptyBins(), recycle: 0.9 })).toBe(null)
     })
     but('一般垃圾幾乎是空的就不帶', () => { expect(binAtClose({ ...emptyBins(), rubbish: CLOSE_MIN / 2, recycle: 0.02 })).toBe(null) })
+    // (item 1553: what's left of the night's plates doesn't stay in the kitchen overnight)
+    and('廚餘桶裡有一點以上：先帶廚餘（放一夜會臭、招蟲）', () => {
+      expect(binAtClose({ ...emptyBins(), food: CLOSE_MIN, rubbish: 0.5 })).toBe('food')
+      expect(binAtClose({ ...emptyBins(), food: CLOSE_MIN / 2, rubbish: 0.5 })).toBe('rubbish')
+    })
   })
 })

@@ -1,7 +1,8 @@
 /**
  * Calming a customer kept waiting (item 348, the owner's 「要有設計思維，一些交互跟互動要有」, with item 347's anger): once a third and more of
  * their patience is gone (their face, the mark by their head, the steam), the owner can see to them, each way once: a word (招呼, "it's on its
- * way!"), an apology (道歉), or a small dish on the house (送小菜, edamame, its cost the shop's). Each gives back a share of the wait they'll
+ * way!"), an apology (道歉), or a small dish on the house (送小菜: item 1582, one off tonight's menu from its stock, game/calmSide; its cost
+ * the shop's). Each gives back a share of the wait they'll
  * stand, as though they'd sat down that much later; never later than now. As a real shop does: the one kept waiting is spoken to before
  * they give up, and a little something put in front of them buys the kitchen time.
  *
@@ -15,12 +16,14 @@ export type CalmKind = 'greet' | 'sorry' | 'side' | 'drink'
 /** the ways: a grown-up's (a word, an apology, a dish), and a child's (a drink in the dish's place) */
 export const CALM_KINDS: readonly CalmKind[] = ['greet', 'sorry', 'side']
 export const KID_CALM_KINDS: readonly CalmKind[] = ['greet', 'sorry', 'drink']
-/** of their whole patience, how much each gives back; what it costs the shop (NT$; a child's drink its bottle's own, booked as it's taken) */
-export const CALM: Record<CalmKind, { back: number; cost: number }> = {
-  greet: { back: 0.15, cost: 0 },
-  sorry: { back: 0.25, cost: 0 },
-  side: { back: 0.5, cost: 30 },
-  drink: { back: 0.5, cost: 0 },
+/** of their whole patience, how much each gives back. (Item 1582: what the dish or the drink costs the shop is its own, booked as it's
+ * given: the dish off tonight's menu at what it costs to make, game/calmSide; a child's bottle at what it was bought for, as it's taken. The
+ * dish was a flat NT$30 of edamame, not on the menu) */
+export const CALM: Record<CalmKind, { back: number }> = {
+  greet: { back: 0.15 },
+  sorry: { back: 0.25 },
+  side: { back: 0.5 },
+  drink: { back: 0.5 },
 }
 /** (item 1293) the ways for a child or a grown-up */
 export const calmKindsOf = (kid: boolean) => (kid ? KID_CALM_KINDS : CALM_KINDS)
