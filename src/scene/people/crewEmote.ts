@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import type { CrewEmote } from '@/game/staff/crewMood'
+import { ZZ_ALL, zzAt, zzLife, type Zz } from '@/game/staff/zzChain'
 import { warmLater } from '@/scene/render/Prewarm'
 import { puffBurst } from './angerPuffs'
+import { MARK_SHARE, OVERHEAD_MARKS } from './overheadMarks'
 
 /**
  * What the staff feel, over their heads (item 381, the owner's 「員工也得有情緒」; game/crewMood says what): drawn emotes, each a sticker, bold
  * and simple to read from across the room (item 379: chunky, a thick white edge, a dark line, a strong colour): a "!" startled, the anger
- * mark (four veins), blush lines shy, a sparkle glad, the gloom lines worn out, a sweat drop pressed, a note humming, a Z and a z dozing
- * (item 1551). Not characters (the owner's rule 13): shapes (the Zs drawn as outlines, as the rest). Sprites facing the camera, over everything as an emote is (depthTest off, as the customers' anger mark, item
+ * mark (four veins), blush lines shy, a sparkle glad, the gloom lines worn out, a sweat drop pressed, a note humming, z's dozing (item
+ * 1551; three rising small to big, none over another, item 1612). Not characters (the owner's rule 13): shapes (the Zs drawn as outlines, as the rest). Sprites facing the camera, over everything as an emote is (depthTest off, as the customers' anger mark, item
  * 347); one material each for the shop, made at load, their one program with them (warmLater).
  */
 type Kind = Exclude<CrewEmote, 'none'>
@@ -108,8 +110,10 @@ const TEX: Record<Kind, THREE.Texture | null> = {
     g.moveTo(67, 92); g.lineTo(67, 18); g.lineTo(77, 18)
     g.quadraticCurveTo(80, 40, 102, 50); g.quadraticCurveTo(84, 48, 77, 36); g.lineTo(77, 92); g.closePath()
   }, '#7a3fb0')),
-  // (dozing, item 1551: a big Z and a small z by it, a sleepy blue)
-  doze: done(sticker((g) => { zAt(g, 12, 42, 0.85); zAt(g, 82, 10, 0.45) }, DOZE_BLUE)),
+  // (dozing, item 1551: a sleepy blue; item 1612 (the owner's 「這Zz看起來有重疊」, the big Z's corner on the little z's): three, small to big,
+  // rising to the right, each clear of the next (their white edges' boxes 2 px apart), as they rise over the head (game/staff/zzChain).
+  // Only the game's guide shows this one: over a head they're three stickers of their own (ZZ_MAT))
+  doze: done(sticker((g) => { zAt(g, 10, 94.6, 0.26); zAt(g, 49, 73, 0.36); zAt(g, 78, 10, 0.5) }, DOZE_BLUE)),
 }
 const MAT = Object.fromEntries((Object.keys(TEX) as Kind[]).map((k) => [k, new THREE.SpriteMaterial({ map: TEX[k], transparent: true, depthWrite: false, depthTest: false })])) as Record<Kind, THREE.SpriteMaterial>
 /**
@@ -131,6 +135,49 @@ const GLOOM_MAT = Array.from({ length: GLOOM_FRAMES }, (_, i) => new THREE.Sprit
 }))
 /** (item 1551) the little z's rising off one dozing, one after another (a single z, its own sticker) */
 const ZZ_MAT = new THREE.SpriteMaterial({ map: done(sticker((g) => zAt(g, 16, 10, 1.2), DOZE_BLUE)), transparent: true, depthWrite: false, depthTest: false })
+/** (item 1612) and as each fades away at the top, ZZ_FADES steps of it (the same picture, less of it each): each z its own as it goes, a
+ * material at a time (the sprites' one program, nothing made as they show) */
+const ZZ_FADES = 8
+const ZZ_FADE = Array.from({ length: ZZ_FADES }, (_, i) => (i === ZZ_FADES - 1 ? ZZ_MAT : new THREE.SpriteMaterial({ map: ZZ_MAT.map, transparent: true, depthWrite: false, depthTest: false, opacity: (i + 1) / ZZ_FADES })))
+/** (item 1612) the sticker sprite while the Zz shows: not drawn, only the room the three take (game/staff/zzChain's ZZ_ALL) among the marks
+ * the page's bubbles and badges keep clear of (StaffWords' marksOnPage), one still box for them (the three on the move, a badge kept clear
+ * of each in turn would hop about after them) */
+const ZZ_ROOM = new THREE.SpriteMaterial({ visible: false })
+/** (item 1612) the room's camera (StaffFigure sets it each frame): the Zz laid out in its picture's plane, its right and up. None yet, the
+ * figure's own (as item 1551's) */
+export const EMOTE_VIEW: { cam: THREE.Camera | null } = { cam: null }
+const ZZ_INV = new THREE.Matrix4(), ZZ_RIGHT = new THREE.Vector3(), ZZ_UP = new THREE.Vector3(), ZZ: Zz = { x: 0, y: 0, size: 0, fade: 0 }
+const ZZ_HEAD = new THREE.Vector3(), ZZ_M = new THREE.Vector3(), ZZ_SCALE = new THREE.Vector3()
+const shownUp = (o: THREE.Object3D | null) => {
+  for (; o; o = o.parent) if (!o.visible) return false
+  return true
+}
+/**
+ * (item 1612, 「不蓋住別人頭上的符號」) which side of the head the Zz rises on: the camera's right if it's clear there of the other marks over
+ * heads (OVERHEAD_MARKS: the others' emotes, a customer's anger mark), else its left if that is, else as it was (`cur`). Each box in the
+ * camera's view over its depth (sprites face the camera: as they're drawn); the Zz's the room its three take (ZZ_ALL) off the head's top of
+ * `g` at `s` its size (the group's own units)
+ */
+function zzSideClear(g: THREE.Object3D, cam: THREE.Camera, top: number, s: number, own: THREE.Object3D, cur: number) {
+  ZZ_HEAD.set(0, top, 0).applyMatrix4(g.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
+  const d = -ZZ_HEAD.z
+  if (d < 0.05) return cur
+  const k = (s * ZZ_SCALE.setFromMatrixScale(g.matrixWorld).x) / d, x0 = ZZ_HEAD.x / d, y0 = ZZ_HEAD.y / d
+  const b = y0 + ZZ_ALL.b * k, t = y0 + ZZ_ALL.t * k
+  let hitR = false, hitL = false
+  for (const m of OVERHEAD_MARKS) {
+    if (m === own || !m.parent || !shownUp(m)) continue
+    ZZ_M.setFromMatrixPosition(m.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
+    const md = -ZZ_M.z
+    if (md < 0.05) continue
+    ZZ_SCALE.setFromMatrixScale(m.matrixWorld)
+    const hx = (ZZ_SCALE.x * MARK_SHARE) / 2 / md, hy = (ZZ_SCALE.y * MARK_SHARE) / 2 / md, mx = ZZ_M.x / md, my = ZZ_M.y / md
+    if (hx <= 0 || my + hy < b || my - hy > t) continue
+    if (mx + hx > x0 + ZZ_ALL.l * k && mx - hx < x0 + ZZ_ALL.r * k) hitR = true
+    if (mx + hx > x0 - ZZ_ALL.r * k && mx - hx < x0 - ZZ_ALL.l * k) hitL = true
+  }
+  return !hitR ? 1 : !hitL ? -1 : cur
+}
 // (steam off the top when cross: bursts of cartoon puffs, a customer's alike (scene/angerPuffs, item 534); they were soft white dots)
 if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Sprite(MAT.alarm)); warmLater(g) }
 
@@ -163,13 +210,16 @@ export function makeEmote(top: number, side: number, size = top * 0.24): Emote {
   g.add(main, ...bits, ...steam.sprites)
   g.visible = false
   let was: CrewEmote = 'none', since = 0, goneAt = -1
+  /** (item 1612) the Zz: the side each z was born on (1 the camera's right, -1 its left), each one's last time along its life, the side clear now */
+  const zzSide = [1, 1, 1], zzQ = [-1, -1, -1]
+  let zzWant = 1
   /** the one on the sprite (kept as it shrinks away) */
   let cur: Kind = 'alarm'
   const update = (t: number, e: CrewEmote, level: number) => {
     if (e !== was) {
       // (gone: a moment shrinking away, the last one kept on the sprite)
       if (e === 'none') goneAt = t
-      else { since = t; goneAt = -1; cur = e; main.material = MAT[e] }
+      else { since = t; goneAt = -1; cur = e; main.material = MAT[e]; zzQ.fill(-1) }
       was = e
     }
     const k = e === 'none' ? Math.max(0, 1 - (t - goneAt) / 0.15) : pop(t - since)
@@ -239,18 +289,42 @@ export function makeEmote(top: number, side: number, size = top * 0.24): Emote {
         main.scale.setScalar(s * Math.min(1, 4 * (1 - q)) * Math.min(1, q * 6 + 0.2))
         break
       }
-      case 'doze':
-        // (item 1551: the Zz by the head's top, breathing slowly with them; two little z's rising off it in turn, drifting out and fading)
-        main.position.set(side * 0.6, top + size * 0.35 + 0.012 * Math.sin(t * 1.6), 0)
-        main.scale.setScalar(s * (1 + 0.07 * Math.sin(t * 1.6)))
-        bits.slice(0, 2).forEach((b, i) => {
-          b.material = ZZ_MAT
-          const q = (t * 0.45 + i * 0.5) % 1
-          b.visible = k >= 1
-          b.position.set(side * (0.9 + 0.5 * q) + 0.03 * Math.sin(q * 7), top + size * (0.7 + 1.1 * q), 0)
-          b.scale.setScalar(size * 0.42 * (0.7 + 0.5 * q) * Math.min(1, q * 5) * Math.min(1, (1 - q) * 3))
+      case 'doze': {
+        // (item 1551: z's rising off the head's top. Item 1612, the owner's 「這Zz看起來有重疊」: three, one after another, each born small just
+        // off the head's top to the right, drifting up and out as it grows and fading at the top as the next is born under it, never one over
+        // another (game/staff/zzChain); in the picture's plane, the camera's right and up taken into this group's frame, so it's the same
+        // whichever way they face (in the figure's own frame they rose out to its side: turned side on, the three stood in one column))
+        const cam = EMOTE_VIEW.cam
+        if (cam) {
+          ZZ_INV.copy(g.matrixWorld).invert()
+          ZZ_RIGHT.setFromMatrixColumn(cam.matrixWorld, 0).transformDirection(ZZ_INV)
+          ZZ_UP.setFromMatrixColumn(cam.matrixWorld, 1).transformDirection(ZZ_INV)
+        } else { ZZ_RIGHT.set(1, 0, 0); ZZ_UP.set(0, 1, 0) }
+        // (and clear of the others' marks over their heads (「不蓋住別人頭上的符號」): each z born on the side of the head that's clear then
+        // (zzSideClear), kept on it as it rises (none jumps across); the next ones on the other side if it changes)
+        if (cam) zzWant = zzSideClear(g, cam, top, size * k, main, zzWant)
+        let onR = false, onL = false
+        bits.forEach((b, i) => {
+          const q = zzLife(t - since, i)
+          if (q < 0) return
+          if (zzQ[i] < 0 || q < zzQ[i]) zzSide[i] = zzWant
+          zzQ[i] = q
+          zzAt(q, ZZ)
+          b.visible = ZZ.size > 0.01 && ZZ.fade > 0.5 / ZZ_FADES
+          b.material = ZZ_FADE[Math.min(ZZ_FADES - 1, Math.max(0, Math.round(ZZ.fade * ZZ_FADES) - 1))]
+          b.position.set(0, top, 0).addScaledVector(ZZ_RIGHT, ZZ.x * size * zzSide[i]).addScaledVector(ZZ_UP, ZZ.y * size)
+          // (the whole of it popping up as they nod off and gone as they come to, k)
+          b.scale.setScalar(ZZ.size * size * k)
+          if (b.visible) { if (zzSide[i] > 0) onR = true; else onL = true }
         })
+        // (the room the three take, for the page: the box round them (on both sides of the head while they change sides), a sticker's share
+        // of the sprite as StaffWords takes it)
+        const lo = onL ? -ZZ_ALL.r : ZZ_ALL.l, hi = onR || !onL ? ZZ_ALL.r : -ZZ_ALL.l
+        main.material = ZZ_ROOM
+        main.position.set(0, top, 0).addScaledVector(ZZ_RIGHT, ((lo + hi) / 2) * size).addScaledVector(ZZ_UP, ((ZZ_ALL.b + ZZ_ALL.t) / 2) * size)
+        main.scale.set(((hi - lo) * size * k) / MARK_SHARE, ((ZZ_ALL.t - ZZ_ALL.b) * size * k) / MARK_SHARE, 1)
         break
+      }
     }
   }
   return { g, main, update }

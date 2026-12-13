@@ -14,8 +14,6 @@
   gap: 0.3em;
   font-size: 32px;   /* everything in the sign scales off this */
   pointer-events: none;
-  /* (what's placed beside it goes by its box: 另起爐灶's button, item 1588) */
-  anchor-name: --shop-sign;
   /* swing from where the cords are tied, as if a breeze is moving it */
   transform-origin: 2.6em calc(-1 * var(--hang));
   animation: brand-sway 5.5s ease-in-out infinite;

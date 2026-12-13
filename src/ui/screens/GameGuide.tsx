@@ -25,6 +25,9 @@ const GLYPH_OF: Partial<Record<GuideIcon, GlyphId>> = { steam: 'steam', cross: '
 
 /** (item 1560) the faces over the customers' heads, as they're drawn there */
 const FACE_OF: Partial<Record<GuideIcon, Face>> = { faceSmile: 'smile', faceFlat: 'flat', faceCross: 'cross' }
+/** (item 1610) each page's tab its picture before its name: the start a flag, the shop its lantern, grilling a fish, the staff two of them,
+ * the customers a glad face, the controls a pad, the developer's tools */
+const TAB_ICON: Record<(typeof GAME_GUIDE)[number]['id'], GlyphId> = { start: 'flag', shop: 'lantern', grill: 'fish', staff: 'staff', guests: 'gladFace', keys: 'gamepad', dev: 'tools' }
 
 function Picture({ icon }: { icon: GuideIcon }) {
   // (a sticker's picture made once, from the scene's own canvas)
@@ -70,7 +73,7 @@ export const GameGuide = memo(function GameGuide({ lang, onReplay }: { lang: Lan
             <nav className="gg-tabs" role="tablist">
               {GAME_GUIDE.map((p, i) => (
                 <button key={p.id} type="button" role="tab" aria-selected={i === tab} className={i === tab ? 'is-on' : ''} onClick={() => setTab(i)}>
-                  {p.tab[lang]}
+                  <Glyph id={TAB_ICON[p.id]} size={13} /><FitLine>{p.tab[lang]}</FitLine>
                 </button>
               ))}
             </nav>

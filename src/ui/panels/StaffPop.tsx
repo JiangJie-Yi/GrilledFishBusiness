@@ -3,6 +3,8 @@ import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
 import { URGE_PACE, URGE_S } from '@/game/staff/urge'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { Glyph } from '@/ui/art/GameIcons'
+import type { GlyphId } from '@/ui/art/glyphs'
 
 /**
  * One of the staff clicked in the room (item 348, the owner's 「要有設計思維，一些交互跟互動要有」): a little card by the pointer, their name, and
@@ -13,6 +15,10 @@ import { usePanelSound } from '@/ui/kit/uiSound'
  */
 export type StaffPopAt = { id: string; x: number; y: number }
 export type AfterButton = { id: string; label: string; hint: string; why: string | null }
+/** (item 1610) after work's things, each its picture before its word: thanks a heart, a beer two glasses, shogi a piece, the ball game a ball,
+ * tea a cup, a late bite a bowl, home town a house */
+const AFTER_ICON: Partial<Record<string, GlyphId>> = { thanks: 'heart', beer: 'cheers', shogi: 'shogi', radio: 'baseball', tea: 'tea', latebite: 'bowl', hometown: 'home' }
+
 export const StaffPop = memo(function StaffPop({ lang, at, name, praiseOk, praiseWhy, urgeWait, after, onPraise, onUrge, onAfter, onClose }: {
   lang: Lang; at: StaffPopAt | null; name: string
   praiseOk: boolean; praiseWhy: string
@@ -44,16 +50,16 @@ export const StaffPop = memo(function StaffPop({ lang, at, name, praiseOk, prais
         <>
           <span className="staff-pop-off">{t3('下班了', '仕事上がり', 'Off duty')}</span>
           <div className="staff-pop-after">
-            {after.map((a) => <button key={a.id} type="button" disabled={!!a.why} onClick={() => onAfter(a.id)} title={a.why ?? a.hint}>{a.label}</button>)}
+            {after.map((a) => <button key={a.id} type="button" disabled={!!a.why} onClick={() => onAfter(a.id)} title={a.why ?? a.hint}><Glyph id={AFTER_ICON[a.id] ?? 'heart'} size={12} className="is-lead" />{a.label}</button>)}
           </div>
         </>
       ) : (
       <div className="staff-pop-acts">
-        <button type="button" disabled={!praiseOk} onClick={onPraise} title={praiseWhy}>{t3('稱讚', '褒める', 'Praise')}</button>
+        <button type="button" disabled={!praiseOk} onClick={onPraise} title={praiseWhy}><Glyph id="thumb" size={12} className="is-lead" />{t3('稱讚', '褒める', 'Praise')}</button>
         <button type="button" disabled={urgeWait > 0} onClick={onUrge}
           title={urgeWait > 0 ? t3(`剛催過了：${urgeWait} 秒後才能再催`, `さっき急かした：あと ${urgeWait} 秒`, `Just hurried: again in ${urgeWait} s`)
             : t3(`催促：${URGE_S} 秒內快 ${fast}%，好感 -1`, `急かす：${URGE_S} 秒間 ${fast}% 速い、好感度 -1`, `Hurry them: ${fast}% quicker for ${URGE_S} s, bond -1`)}>
-          {urgeWait > 0 ? t3(`催促（${urgeWait}）`, `急かす（${urgeWait}）`, `Hurry (${urgeWait})`) : t3('催促', '急かす', 'Hurry')}</button>
+          <Glyph id="fast" size={12} className="is-lead" />{urgeWait > 0 ? t3(`催促（${urgeWait}）`, `急かす（${urgeWait}）`, `Hurry (${urgeWait})`) : t3('催促', '急かす', 'Hurry')}</button>
       </div>
       )}
     </div>

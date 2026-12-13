@@ -29,7 +29,8 @@ feature('員工與徵人', () => {
     given('體力 90 和體力 30 的兩個人', (w) => { w.a = { stamina: 90 } as Worker; w.b = { stamina: 30 } as Worker })
     when('比較每營業一小時增加的疲勞', (w) => { w.ta = tirePerHour(w.a); w.tb = tirePerHour(w.b) })
     then('體力低的累得比較快', (w) => { expect(w.tb).toBeGreaterThan(w.ta) })
-    and('體力 30 的不到半個班（6 小時）就累了；12 小時的班做完，連體力 90 的也會累', (w) => { expect(6 * w.tb).toBeGreaterThanOrEqual(TIRED_AT); expect(6 * w.ta).toBeLessThan(TIRED_AT); expect(12 * w.ta).toBeGreaterThanOrEqual(TIRED_AT) })
+    // (item 1624, the owner's 「疲勞值太快用完」: it was 「體力 30 的不到半個班（6 小時）就累了；12 小時的班做完，連體力 90 的也會累」)
+    and('體力 30 的忙 6 小時還沒累、不到 10 小時就累了；體力 90 的忙滿 12 小時（深夜另計）也還沒累', (w) => { expect(10 * w.tb).toBeGreaterThanOrEqual(TIRED_AT); expect(12 * w.ta).toBeLessThan(TIRED_AT); expect(6 * w.tb).toBeLessThan(TIRED_AT) })
     and('閉店的 12 小時一定恢復到精神飽滿', () => { expect(12 * restPerHour).toBeGreaterThanOrEqual(100) })
   })
 

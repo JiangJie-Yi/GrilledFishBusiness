@@ -71,11 +71,10 @@
   background: radial-gradient(ellipse 72% 66% at 50% 50%, rgb(0 0 0 / 0) 45%, rgb(2 6 14 / 0.62) 100%);
 }
 
-/* ---- 經營 and 自動營運, on a wide screen: round buttons at the left end of the row top right (經營 its shop front, 自動營運 自 with its
+/* ---- 經營 and 自動營運, on a wide screen: round buttons at the left end of the row top right (經營 its shop front, 自動營運 its ring with its
    lamp at the rim); the cash on its own at the top left where 經營 was, always in sight (a click opens the books). Narrower screens keep
    the two as they were, the cash in 經營 ---- */
 .cash-pair { display: none; }
-.auto-toggle .auto-short { display: none; }
 @media (min-width: 600px) {
   .app .office-toggle,
   .app .auto-toggle {
@@ -91,13 +90,14 @@
     border-radius: 50%;
     animation-name: ui-pop-top;
   }
+  /* (item 1610: its ring in the middle, as the shop's lantern (the 自 under it taken off in item 1644)) */
+  .app .auto-toggle { flex-direction: column; gap: 1px; }
   .app .office-toggle { right: 228px; }
   .app .auto-toggle { right: 176px; }
   .app .office-toggle em,
   .app .office-toggle .money,
   .app .auto-toggle .auto-long { display: none; }
   .app .office-toggle .office-icon { width: 27px; height: 27px; }
-  .app .auto-toggle .auto-short { display: inline; font: 700 17px/1 var(--brush); }
   .app .auto-toggle .auto-lamp { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; box-shadow: 0 0 0 1.5px var(--page); }
   /* (the cash and the till's chip side by side, one capsule (item 366): the pair placed where the cash was) */
   .cash-pair {

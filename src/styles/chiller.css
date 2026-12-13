@@ -258,9 +258,11 @@
   pointer-events: none;
 }
 
-/* at the grill, researching: a little fridge, top right beside the edit button, in a round chip like the buttons beside it; it opens and
-   shuts the ingredients' panel. Its picture (ui/art/FridgeIcon, item 1586) is drawn on the button's own 44 px grid and takes the whole box,
-   the chip's ring in it: so no border, and nothing that moves it off whole pixels (the hover lifts the fridge a whole pixel, never scales) */
+/* at the grill, researching: a little fridge, top right beside the edit button; it opens and shuts the ingredients' panel. Item 1650, the
+   owner's 「看一下冰箱，把風格對齊左下樣式」: the same frosted glass as the round buttons bottom left (.view-reset, .guide-fish in
+   stage-controls.css), its picture (ui/art/FridgeIcon) one colour, the text's; as big as the buttons in its row (44 px), the picture 22 px
+   as theirs; the hover lifts the fridge a whole pixel (never scales: its edges stay on whole pixels), the panel open rings it as the views'
+   button is ringed with its menu open */
 .fridge-toggle {
   position: fixed;
   z-index: 10;
@@ -268,23 +270,25 @@
   right: 332px;
   width: 44px;
   height: 44px;
-  display: block;
+  display: grid;
+  place-items: center;
   padding: 0;
-  border: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
   border-radius: 50%;
-  background: none;
+  background: color-mix(in srgb, var(--washi) 45%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   color: var(--text);
   cursor: pointer;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: background-color 160ms ease;
 }
-.fridge-toggle svg { display: block; width: 44px; height: 44px; }
-.fridge-toggle .fr-ring { stroke: var(--text-soft); }
-.fridge-toggle .fr-unit { transition: transform 160ms ease; }
-.fridge-toggle:hover .fr-unit { transform: translateY(-1px); }
-.fridge-toggle .fr-cold { opacity: 0; transition: opacity 0.25s ease; }
-.fridge-toggle.is-on { box-shadow: 0 0 12px rgb(61 143 208 / 0.6); }
-.fridge-toggle.is-on .fr-ring { stroke: #3d8fd0; }
-.fridge-toggle.is-on .fr-cold { opacity: 1; }
+.fridge-toggle svg { display: block; width: 22px; height: 22px; transition: transform 160ms ease; }
+.fridge-toggle:hover { background: color-mix(in srgb, var(--washi) 75%, transparent); }
+.fridge-toggle:hover svg { transform: translateY(-1px); }
+.fridge-toggle.is-on {
+  background: color-mix(in srgb, var(--washi) 75%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--text) 40%, transparent);
+}
 .fridge-toggle:focus-visible { outline: 3px solid var(--moss); outline-offset: 3px; }
 
 /* the ingredients' panel while researching: further right (no board title beside it), in three zones: frozen, chilled, room temperature */
@@ -342,6 +346,7 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.tally-restock > .game-icon { align-self: center; }
 .tally-restock.is-each { background: #4f8a34; border-color: #4f8a34; }
 .tally-restock.is-full { background: #c4442f; border-color: #c4442f; }
 .tally-restock small { font-weight: 400; opacity: 0.9; }

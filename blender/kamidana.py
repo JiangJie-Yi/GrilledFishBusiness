@@ -861,10 +861,11 @@ for sz in (-1, 1):
 _K[0] = False
 # =====================================================================
 # Inside: in the middle bay the god's own talisman (御札; item 1517, the owner's 「石像拿掉，換成紙製「御札」（おふだ / 神符），然後前面要放一個
-# 八咫鏡。」: a little stone Ebisu sat there), a board in its paper wrapper folded to a point at its top (剣先), 惠比壽大神 written down it
-# and the shrine's seal stamped over its foot, stood in a slot along a block of hinoki against the gilt back. Where the shrine's built (item
-# 1131's frame: these measured off its bay as built), a piece of its own that the game sets in the bay and shows while its doors are open
-# (item 567); in each side bay a talisman in its paper wrapper, stood against the back wall.
+# 八咫鏡。」: a little stone Ebisu sat there), a flat board cut to a point at its top (剣先; item 1628, the owner's 「神龕內神札應該是平的」:
+# its face one plane, its paper one sheet), 惠比壽大神 written down it with a brush and the shrine's seal stamped large under its lower half,
+# stood in a slot along a block of hinoki against the gilt back. Where the shrine's built (item 1131's frame: these measured off its bay as
+# built), a piece of its own that the game sets in the bay and shows while its doors are open (item 567); in each side bay a talisman in
+# its paper wrapper, stood against the back wall.
 # Outside, before the doors (item 1518, the owner's 「圓鏡應該是放在門外」「深度調整一下，塞一下」: item 1517 had stood it in the bay before the
 # talisman, behind the doors), the mirror (神鏡, after the 八咫鏡), polished white bronze in a gilt rim, upright in the cradle of a cloud-cut
 # stand (雲形台) on a post and a base of dark hinoki, facing the room: on the shelf at the foot of the steps, as a shrine's mirror stands
@@ -910,8 +911,9 @@ FS_X = SH_BACK - 0.0015 - FS_D / 2
 sh.append(box("KamiOfudaBase", (FS_D, FS_W, FS_H), P0(FS_X, SH_FLOOR + SH_LIFT + FS_H / 2, 0), SH_WOOD))
 # ---- the talisman: 4.4 cm across, 10.4 cm to its shoulders and its point 1.4 cm above them, its foot 2 mm down in the slot, its back 1 mm
 # before the stand's (2.5 mm off the gilt); its face toward the room the written picture (made with the shrine's writing, below: u across
-# it as seen from the room (+z), v up it), its back and edges a plain point of the paper
-OF_T, OF_W, OF_H, OF_TIP = 0.004, 0.044, 0.104, 0.014
+# it as seen from the room (+z), v up it), its back and edges a plain point of the paper. A flat board 2 mm thick (item 1628: 4 mm, its
+# edges' bands catching the light along its point, a block), its faces and edges flat, square to each other
+OF_T, OF_W, OF_H, OF_TIP = 0.002, 0.044, 0.104, 0.014
 OF_XB = SH_BACK - 0.0025
 OF_XF = OF_XB - OF_T
 OF_Y0 = SH_FLOOR + SH_LIFT + FS_H - 0.002
@@ -1608,17 +1610,20 @@ GLYPH_MID = (0.5, 0.301)
 _glyph_cov = {}
 
 
-def glyph_cover(ch):
-    """a character as FONT draws it: how much of each pixel it covers (rows up), GLYPH_EM pixels to its em, in a picture two ems square,
-    its pen (on its baseline, at its left) at (GLYPH_EM / 2, GLYPH_EM / 2); None without the font"""
-    if ch in _glyph_cov:
-        return _glyph_cov[ch]
-    if FONT is None:
-        _glyph_cov[ch] = None
+def glyph_cover(ch, font=None):
+    """a character as `font` (a font file's path; FONT without one) draws it: how much of each pixel it covers (rows up), GLYPH_EM pixels
+    to its em, in a picture two ems square, its pen (on its baseline, at its left) at (GLYPH_EM / 2, GLYPH_EM / 2); None without the font"""
+    key = ch if font is None else (font, ch)
+    if key in _glyph_cov:
+        return _glyph_cov[key]
+    path = FONT if font is None else font
+    if path is None:
+        _glyph_cov[key] = None
         return None
-    if "fid" not in _glyph_cov:
-        _glyph_cov["fid"] = blf.load(FONT)
-    fid, E = _glyph_cov["fid"], GLYPH_EM
+    fk = "fid" if font is None else ("fid", font)
+    if fk not in _glyph_cov:
+        _glyph_cov[fk] = blf.load(path)
+    fid, E = _glyph_cov[fk], GLYPH_EM
     ib = imbuf.new((2 * E, 2 * E))
     blf.size(fid, E)
     with blf.bind_imbuf(fid, ib):
@@ -1631,7 +1636,7 @@ def glyph_cover(ch):
     img = bpy.data.images.load(tmp)
     cov = np.array(img.pixels[:], np.float32).reshape(2 * E, 2 * E, 4)[..., 0]
     bpy.data.images.remove(img)
-    _glyph_cov[ch] = cov
+    _glyph_cov[key] = cov
     return cov
 
 
@@ -1691,6 +1696,130 @@ def print_glyphs(h, w, chars, at, em, bold=None):
         ya, yb = gy + (ys - cy) * ky, gy + (ys + 1 - cy) * ky
         cov = np.maximum(cov, box_mean(g, xa[None, :], xb[None, :], ya[:, None], yb[:, None]).astype(np.float32))
     return cov
+
+
+# (item 1629, the owner's 「字體要有書法感」: the talisman's name written with a brush, not printed. Item 1554 wrote kaiu's characters fuller
+# (glyph_bold), each stroke grown alike all round: every stroke one width, its start, its press and its lift rounded off, a printed face.
+# Now Yuji Boku (blender/fonts, SIL OFL; the docs' brush face for large writing: a calligrapher's hand, the strokes thick and thin, the
+# brush set down and swept out to a point, the ink's edge ragged), drawn by FreeType as kaiu is (glyph_cover), and on it the ink: a little
+# lighter and darker in patches as sumi lies on washi, and where the brush ran dry (飛白) streaks of the paper along the strokes, toward their
+# edges, the brush drier with each character written (潤渇) and dipped again)
+BRUSH_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "YujiBoku-Regular.ttf")
+BRUSH_K = 2                  # (the ink worked at half the glyphs' size: GLYPH_EM / 2 pixels an em, some 2.4 of the talisman's picture's)
+
+
+def _shifted(a, dy, dx, fill):
+    """a picture moved dy rows and dx columns, `fill` where it moved from"""
+    out = np.full_like(a, fill)
+    h, w = a.shape
+    ys, yd = (slice(dy, h), slice(0, h - dy)) if dy >= 0 else (slice(0, h + dy), slice(-dy, h))
+    xs, xd = (slice(dx, w), slice(0, w - dx)) if dx >= 0 else (slice(0, w + dx), slice(-dx, w))
+    out[ys, xs] = a[yd, xd]
+    return out
+
+
+def _edt(mask, r):
+    """each pixel's distance to the nearest of `mask`'s, up to r (exact within it: the squared distance's least along the rows, then
+    down the columns)"""
+    big = 4.0 * r * r
+    f = np.where(mask, 0.0, big)
+    g = np.full_like(f, big)
+    for d in range(-r, r + 1):
+        g = np.minimum(g, _shifted(f, 0, d, big) + d * d)
+    h = np.full_like(f, big)
+    for d in range(-r, r + 1):
+        h = np.minimum(h, _shifted(g, d, 0, big) + d * d)
+    return np.sqrt(np.minimum(h, r * r))
+
+
+def _blur(a, s):
+    """a soft blur some s pixels wide: three box blurs each way, each a running sum (a Gaussian near enough)"""
+    r = max(1, int(round(s * 0.9)))
+    out = a.astype(np.float64)
+    for ax in (0, 1):
+        for _ in range(3):
+            p = np.pad(out, [(r + 1, r) if k == ax else (0, 0) for k in (0, 1)], mode="edge")
+            c = np.cumsum(p, axis=ax)
+            n = out.shape[ax]
+            out = (np.take(c, np.arange(2 * r + 1, 2 * r + 1 + n), axis=ax) - np.take(c, np.arange(0, n), axis=ax)) / (2 * r + 1)
+    return out.astype(np.float32)
+
+
+def _sample(img, y, x):
+    """img at (y, x), between its pixels"""
+    h, w = img.shape
+    x, y = np.clip(x, 0, w - 1.001), np.clip(y, 0, h - 1.001)
+    x0, y0 = x.astype(np.int64), y.astype(np.int64)
+    fx, fy = x - x0, y - y0
+    return (img[y0, x0] * (1 - fx) * (1 - fy) + img[y0, x0 + 1] * fx * (1 - fy) + img[y0 + 1, x0] * (1 - fx) * fy + img[y0 + 1, x0 + 1] * fx * fy)
+
+
+def brush_cover(ch):
+    """a character as BRUSH_FONT draws it, GLYPH_EM / BRUSH_K pixels an em (rows up, two ems square, its pen a half em in from its corner,
+    each pixel the mean of BRUSH_K by BRUSH_K of glyph_cover's); None without the font"""
+    key = ("brush", ch)
+    if key not in _glyph_cov:
+        g = glyph_cover(ch, BRUSH_FONT) if os.path.exists(BRUSH_FONT) else None
+        if g is not None:
+            g = g.reshape(g.shape[0] // BRUSH_K, BRUSH_K, g.shape[1] // BRUSH_K, BRUSH_K).mean((1, 3))
+        _glyph_cov[key] = g
+    return _glyph_cov[key]
+
+
+def brush_ink(cov, dry, seed_):
+    """how much ink a character written with the brush leaves on each pixel of its cover (brush_cover's; None for None): `dry` how dry the
+    brush is (0 fresh from the inkstone, 1 dry), `seed_` its own noise (none drawn from the shared rng). The strokes' way along them from
+    their outlines (the structure tensor of the cover's slope: across an edge the slope, along it the stroke); the brush's hairs a noise a
+    hair's track wide drawn out along that way (a line integral); where the brush is dry, the paper between the hairs' tracks, more toward a
+    stroke's edges than its middle and more in some places than others; the ink's own light and dark in soft patches"""
+    if cov is None:
+        return None
+    g = np.random.default_rng(seed_)
+    em = GLYPH_EM / BRUSH_K
+    h, w = cov.shape
+    inside = cov > 0.5
+    # (how far in from its edge: a stroke's edges run dry first)
+    edge = np.clip(1 - _edt(~inside, int(0.07 * em)) / (0.06 * em), 0, 1)
+    gy, gx = np.gradient(_blur(cov, 0.012 * em))
+    s = 0.045 * em
+    jxx, jxy, jyy = _blur(gx * gx, s), _blur(gx * gy, s), _blur(gy * gy, s)
+    th = 0.5 * np.arctan2(2 * jxy, jxx - jyy)
+    ty, tx = np.cos(th), -np.sin(th)
+    hair = max(1.0, 0.012 * em)
+    n0 = g.random((int(h / hair) + 2, int(w / hair) + 2)).astype(np.float32)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    nz = _sample(n0, yy / hair, xx / hair)
+    steps, reach = 16, 0.16 * em
+    st = np.zeros_like(cov)
+    for k in range(-steps, steps + 1):
+        t = k / steps * reach
+        st += _sample(nz, yy + ty * t, xx + tx * t)
+    st = (st - st[inside].mean()) / (st[inside].std() + 1e-6)
+    patch = _blur(g.random((h, w)).astype(np.float32), 0.08 * em)
+    patch = (patch - patch.min()) / (patch.max() - patch.min() + 1e-6)
+    d = dry * (0.35 + 0.65 * edge) * (0.4 + 1.2 * patch)
+    gap = np.clip((st - (2.2 - 2.6 * d)) / 0.5, 0, 1)
+    tone = _blur(g.random((h, w)).astype(np.float32), 0.05 * em)
+    tone = (tone - tone.mean()) / (tone.std() + 1e-6)
+    return (cov * (1 - gap) * np.clip(0.95 + 0.03 * tone, 0.88, 1.0)).astype(np.float32)
+
+
+def print_inked(h, w, inks, at, em):
+    """how much ink each pixel of an h by w picture (rows up) takes: `inks[i]` (brush_ink's) with the middle of its ink's box at `at[i]`
+    (pixels across and up from the picture's corner), `em` its em's pixels (across, up): each pixel the mean of what it covers"""
+    out = np.zeros((h, w), np.float32)
+    E = GLYPH_EM / BRUSH_K
+    xs, ys = np.arange(w, dtype=np.float64), np.arange(h, dtype=np.float64)
+    kx, ky = E / em[0], E / em[1]
+    for ink, (cx, cy) in zip(inks, at):
+        if ink is None:
+            continue
+        rows, cols = np.nonzero(ink > 0.25)
+        gx, gy = (cols.min() + cols.max() + 1) / 2, (rows.min() + rows.max() + 1) / 2
+        xa, xb = gx + (xs - cx) * kx, gx + (xs + 1 - cx) * kx
+        ya, yb = gy + (ys - cy) * ky, gy + (ys + 1 - cy) * ky
+        out = np.maximum(out, box_mean(ink, xa[None, :], xb[None, :], ya[:, None], yb[:, None]).astype(np.float32))
+    return out
 
 
 # =====================================================================
@@ -1755,44 +1884,70 @@ for poly in me_.polygons:
         co = me_.vertices[me_.loops[li].vertex_index].co
         uvl[li].uv = (co.x / SLW + 0.5, co.y / SLL + 0.5) if poly.normal.z > 0.5 else (0.5, 0.06)
 sx_.append(slip)
-# (item 1517: the middle bay's talisman's face (made above with the god's things): 惠比壽大神 written down its middle in the same hand; the
-# shrine's seal stamped in vermilion over the middle of the writing (as a talisman's is), the writing black through it, its four characters
-# cut out white in it (白文), the stamp a little uneven; the paper warm and a little uneven, the flap folded down to the point a shade
-# darker behind a faint crease at the shoulders.
-# Item 1554 (the owner's 「字體不明顯要放大」): the name had an em of 8.2 mm, 8.8 apart, high on it (9.3 to 13.6 cm up the shrine, its lower
-# half bare), kaiu's strokes some 0.4 mm: a pixel or less in the smaller levels of the picture the room draws it from, a grey thread. Now an
-# em of 15 mm (a third of the talisman's width), 15.8 mm apart, the strokes written fuller (glyph_bold: 2 % of an em to either side across,
-# 1.3 % up and down), the paper a shade brighter: the column's middle 9.5 cm up, the five from 5.6 to 13.4 cm, over the talisman's stand
-# (5.1) and under the rope's middle tassel as the room sees it (in the owner's picture 惠's top had just cleared it, at 13.6). The seal with
-# it, 1.6 cm square (1.1), its inner line as far in and as wide for its size, stamped a little lighter (0.85 of the vermilion, 0.9): the
-# black reads through it)
+# (item 1517: the middle bay's talisman's face (made above with the god's things): 惠比壽大神 written down its middle; the shrine's seal
+# stamped in vermilion on it (as a talisman's is), the writing black over it, its four characters cut out white in it (白文). Item 1554 (the
+# owner's 「字體不明顯要放大」) gave the name an em of 15 mm (a third of the talisman's width), 15.8 mm apart, the column's middle 9.5 cm up
+# (the five from 5.6 to 13.4 cm, over the talisman's stand (5.1) and under the rope's middle tassel as the room sees it).
+# Item 1628 (the owner's 「神龕內神札（おふだ，Ofuda）應該是平的，且印章要大」): a talisman is a flat board, its face one plane. Its top had been
+# painted as its wrapper's flap folded down to the point, a shade darker (0.93) behind a crease at the shoulders, and in the room's light it
+# read as a second face bent back there: now the paper's one sheet from its foot to its point, warm and a little uneven, pale fibres in it
+# (and the board half as thick, above). The seal as a shrine stamps one on its talisman, large over the lower half of the name: 2.86 cm
+# square (65 % of the talisman's width; it was 1.6 cm, item 1554), its middle on 大, from the foot of 壽 to the top of 神, the name's black
+# over its vermilion (stamped under the writing: the vermilion multiplying the paper's colour, the ink laid over that); its edge a little
+# ragged, its ink uneven, the paper in specks where it didn't take; its characters cut thin (as a seal's are, every stroke one width) and
+# a little of the vermilion in them, so the name reads over them. Its noise (and the fibres') its own generators', not the shared rng
 _rng_was = (_cm.rng.bit_generator.state, jit.bit_generator.state)
 _ow, _oh = OF_PX
 _OH = OF_H + OF_TIP
 _ou, _ovv = np.meshgrid(np.arange(_ow) + 0.5, np.arange(_oh) + 0.5)
 _face = mix(srgb("#f9f5ea"), srgb("#ebe3cd"), fbm(1024, 6, 6, 4)[:_oh, :_ow] * 0.4)
-_sh_row = OF_H / _OH * _oh
-_face = mix(_face, _face * 0.93, (_ovv > _sh_row).astype(np.float32))
-_face = mix(_face, srgb("#cfc4a8"), np.clip(1.6 - np.abs(_ovv - _sh_row), 0, 1) * 0.7)
-OF_TEXT, OF_EM, OF_STEP, OF_BOLD = "惠比壽大神", 0.015, 0.0158, (0.02, 0.013)
+# (the washi's fibres: short pale threads lying every way, a breath lighter than the sheet)
+_fg = np.random.default_rng(1628)
+_fib = np.zeros((_oh, _ow), np.float32)
+for _ in range(420):
+    _fx0, _fy0 = _fg.uniform(0, _ow), _fg.uniform(0, _oh)
+    _fa, _fln, _fbend = _fg.uniform(0, math.pi), _fg.uniform(3, 11), _fg.uniform(-0.25, 0.25)
+    _fxa, _fya = int(max(0, _fx0 - _fln - 2)), int(max(0, _fy0 - _fln - 2))
+    _fxb, _fyb = int(min(_ow, _fx0 + _fln + 3)), int(min(_oh, _fy0 + _fln + 3))
+    _fk_ = _fg.uniform(0.4, 1.0)
+    if _fxb <= _fxa or _fyb <= _fya:
+        continue
+    _fpx, _fpy = np.meshgrid(np.arange(_fxa, _fxb) + 0.5, np.arange(_fya, _fyb) + 0.5)
+    _fal = (_fpx - _fx0) * math.cos(_fa) + (_fpy - _fy0) * math.sin(_fa)
+    _fac = -(_fpx - _fx0) * math.sin(_fa) + (_fpy - _fy0) * math.cos(_fa) - _fbend * (_fal / _fln) ** 2 * _fln
+    _fon = np.clip(0.9 - np.abs(_fac), 0, 1) * np.clip(_fln / 2 + 0.5 - np.abs(_fal), 0, 1) * _fk_
+    _fib[_fya:_fyb, _fxa:_fxb] = np.maximum(_fib[_fya:_fyb, _fxa:_fxb], _fon)
+_face = mix(_face, np.minimum(_face * 1.035 + 0.01, 1.0), _fib * 0.8)
+OF_TEXT, OF_EM, OF_STEP = "惠比壽大神", 0.015, 0.0158
 OF_MID = 0.095
 OF_TOP = OF_MID - OF_Y0 + 2 * OF_STEP
 _em = (OF_EM / OF_W * _ow, OF_EM / _OH * _oh)
-_text = print_glyphs(_oh, _ow, OF_TEXT, [(_ow / 2, (OF_TOP - k * OF_STEP) / _OH * _oh) for k in range(len(OF_TEXT))], _em, bold=OF_BOLD)
-_face = mix(_face, srgb(INK), _text)
-# (the seal: square over 壽 and 大, a line of the paper inside its edge, 神社之印 in a square of four, read down the right then the left;
-# stamped over the writing, the vermilion multiplying the paper's colour: the black stays black)
-SEAL, SEAL_W = "神社之印", 0.016
-SEAL_AT = OF_TOP - 2.6 * OF_STEP
+# ---- the seal (神社之印 in a square of four, read down the right then the left; a line of the paper inside its edge)
+SEAL, SEAL_W = "神社之印", 0.0286
+SEAL_AT = OF_TOP - 3.2 * OF_STEP
 _sw2, _sc = SEAL_W / OF_W * _ow / 2, (_ow / 2, SEAL_AT / _OH * _oh)
-_dx, _dy = np.abs(_ou - _sc[0]), np.abs(_ovv - _sc[1])
-_box = ((_dx < _sw2) & (_dy < _sw2)).astype(np.float32)
+_sg = np.random.default_rng(16281)
+_wob = [_blur(_sg.random((_oh, _ow)).astype(np.float32), 6) for _ in range(2)]
+_wob = [(a - a.mean()) / (a.std() + 1e-6) for a in _wob]
+_dx, _dy = np.abs(_ou - _sc[0]) + 0.5 * _wob[0], np.abs(_ovv - _sc[1]) + 0.5 * _wob[1]
+_rim = np.maximum(_dx, _dy)
+_box = np.clip(_sw2 + 0.5 - _rim, 0, 1)
 _fk = SEAL_W / 0.011
-_frame = ((np.maximum(_dx, _dy) > _sw2 - 7 * _fk) & (np.maximum(_dx, _dy) < _sw2 - 4.5 * _fk)).astype(np.float32)
+_frame = np.clip(np.minimum(_rim - (_sw2 - 7 * _fk), (_sw2 - 4.5 * _fk) - _rim) + 0.5, 0, 1)
 _q = _sw2 / 2
-_cut = print_glyphs(_oh, _ow, SEAL, [(_sc[0] + _q * sx, _sc[1] + _q * sy) for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1))], (_sw2 * 0.78, _sw2 * 0.78))
-_ink = _box * (1 - _frame) * (1 - np.clip(_cut * 1.2, 0, 1)) * (0.78 + 0.22 * fbm(1024, 40, 40, 3)[:_oh, :_ow])
+_cut = print_glyphs(_oh, _ow, SEAL, [(_sc[0] + _q * sx, _sc[1] + _q * sy) for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1))], (_sw2 * 0.8, _sw2 * 0.8),
+                    bold=(0.012, 0.012))
+_tn = [_blur(_sg.random((_oh, _ow)).astype(np.float32), r) for r in (3, 0.8)]
+_tn = [(a - a.mean()) / (a.std() + 1e-6) for a in _tn]
+_take = np.clip(0.9 + 0.07 * _tn[0], 0.7, 1.0) * (1 - 0.8 * np.clip((_tn[1] - 2.3) / 0.4, 0, 1))
+_ink = _box * (1 - 0.75 * np.maximum(_frame, np.clip(_cut * 1.15, 0, 1))) * _take
 _face = _face * mix(np.ones(3, np.float32), srgb("#c0301e"), (_ink * 0.85).astype(np.float32))
+# ---- the name over it, brushed (item 1629: brush_ink; the brush dipped for 惠, drier down to 壽, dipped again for 大), each character's
+# ink centred in its place down the column
+_dries = (0.12, 0.22, 0.34, 0.12, 0.4)
+_inks = [brush_ink(brush_cover(ch), _dries[k], 16290 + k) for k, ch in enumerate(OF_TEXT)]
+_text = print_inked(_oh, _ow, _inks, [(_ow / 2, (OF_TOP - k * OF_STEP) / _OH * _oh) for k in range(len(OF_TEXT))], _em)
+_face = mix(_face, srgb(INK), _text)
 ofuda_face.pixels.foreach_set(np.concatenate([np.clip(_face, 0, 1), np.ones((_oh, _ow, 1), np.float32)], -1).astype(np.float32).ravel())
 ofuda_face.file_format = "PNG"
 ofuda_face.pack()

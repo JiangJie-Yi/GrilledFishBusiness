@@ -1,6 +1,7 @@
 // (item 1516, the owner's 「老闆說的話要能對的上」) what the owner says over his order book, the shop shut: what's in stock as it is
-import { BOOK_LINES, bossLineFits, charcoalLine, fishCountLine, type BossNow } from '@/data/bossLines'
+import { BOOK_LINES, bossLineFits, charcoalLine, fishCountLine, riceLine, type BossNow } from '@/data/bossLines'
 import { DISHES } from '@/data/menu'
+import { PACK } from '@/game/money/economy'
 import { CHARCOAL, SACK_STICKS } from '@/game/stock/supplies'
 
 /** the fish he counts by the tail, whole, one a portion (not the salmon, yellowtail or black cod, cut into pieces) */
@@ -8,12 +9,14 @@ export const COUNTED_FISH: readonly string[] = ['Aji', 'Iwashi', 'Shishamo', 'Sa
 const FISH = DISHES.flatMap((d) => d.items).filter((i) => COUNTED_FISH.includes(i.id))
 
 /** what he says over his order book, `r` in 0..1: one of his book's lines that fits things as they are (`now`), or a count of what's in
- * stock (`stock`, by the portion, the charcoal by the stick): the charcoal, and a fish, one on tonight's menu (`onMenu`, its foods' ids) or,
+ * stock (`stock`, by the portion, the charcoal by the stick): the charcoal, the rice (item 1656), and a fish, one on tonight's menu (`onMenu`, its foods' ids) or,
  * none there, one he has any of; no fish counted with none on the menu and none in; not what he said last (`not`, its Chinese) if there's
  * another to say */
 export function bookSay(r: number, now: BossNow, stock: Readonly<Record<string, number>>, onMenu: readonly (string | undefined)[], not?: string) {
   const said = BOOK_LINES.filter((l) => bossLineFits(l, now)) as ReturnType<typeof charcoalLine>[]
   said.push(charcoalLine(stock[CHARCOAL] ?? 0, SACK_STICKS))
+  // (item 1656: the rice by the sack, as the cooker sees it)
+  said.push(riceLine(stock.Onigiri ?? 0, PACK.Onigiri))
   const menuFish = FISH.filter((f) => onMenu.includes(f.id))
   const pool = menuFish.length ? menuFish : FISH.filter((f) => (stock[f.id] ?? 0) > 0)
   if (pool.length) {

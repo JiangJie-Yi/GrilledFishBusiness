@@ -4,7 +4,8 @@
  * rota, each pair's in the books), the office shows them.
  *
  * - **Their bond with the owner** (0..100, from 50): a word of praise (once a day), a staff meal (まかない, once a day, paid), rest earn it; a
- *   long day past ten hours, going home worn out, a day the shop couldn't pay its way cost it. As they feel, they work: at 0 a tenth slower
+ *   long day past ten hours, going home worn out, a day the shop couldn't pay its way, (item 1645) a night called off or never opened they
+ *   came in for (a trip for nothing) cost it. As they feel, they work: at 0 a tenth slower
  *   and clumsier, at 100 a little quicker; past the bottom for three days running, they hand in their notice.
  * - **Each pair's** (0..100, from 50): a day worked side by side brings them closer, living upstairs together closer still; one carrying the
  *   other through a day (one worn out, the other not) wears it.
@@ -13,7 +14,7 @@
  */
 export const BOND_START = 50
 /** what each thing does to someone's bond with the owner */
-export const BOND_DELTA = { praise: 3, meal: 4, rested: 1, overwork: -2, worn: -3, unpaid: -8 } as const
+export const BOND_DELTA = { praise: 3, meal: 4, rested: 1, overwork: -2, worn: -3, unpaid: -8, wasted: -2 } as const
 export type BondEvent = keyof typeof BOND_DELTA
 /** the most praise counts for, a day (a second word the same day is just words) */
 export const PRAISE_PER_DAY = 1
@@ -34,17 +35,22 @@ export const bondAfter = (b: number | undefined, e: BondEvent) => clamp(bondOf(b
 
 /**
  * Someone's bond with the owner at the day's end: `hours` they worked, `fatigue` going home (0..100), whether the shop paid its way
- * (`unpaid`: its cash under nothing at the day's end); and how many days running it's been under LOW_BOND (`low`)
+ * (`unpaid`: its cash under nothing at the day's end), (item 1645) whether they came in for a night that was called off or never opened
+ * (`wasted`); and how many days running it's been under LOW_BOND (`low`)
  */
-export function dayBond(b: number | undefined, day: { hours: number; fatigue: number; unpaid?: boolean }, low = 0) {
+export function dayBond(b: number | undefined, day: { hours: number; fatigue: number; unpaid?: boolean; wasted?: boolean }, low = 0) {
   let v = bondOf(b)
   if (day.hours > LONG_DAY_H) v += BOND_DELTA.overwork
   if (day.fatigue >= WORN_AT) v += BOND_DELTA.worn
   else if (day.fatigue < RESTED_UNDER) v += BOND_DELTA.rested
   if (day.unpaid) v += BOND_DELTA.unpaid
+  if (day.wasted) v += BOND_DELTA.wasted
   v = clamp(v)
   return { bond: v, low: v < LOW_BOND ? low + 1 : 0 }
 }
+/** (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」) how many days running someone's day has ended with the shop
+ * unable to pay its way (`unpaid`, as dayBond's): they still come in, and say so as they do (data/commuteLines' owedLines); 0 once it can */
+export const owedDays = (prev: number | undefined, unpaid: boolean) => (unpaid ? (prev ?? 0) + 1 : 0)
 /** whether they've had enough: under LOW_BOND QUIT_AFTER days running */
 export const givesNotice = (low: number | undefined) => (low ?? 0) >= QUIT_AFTER
 

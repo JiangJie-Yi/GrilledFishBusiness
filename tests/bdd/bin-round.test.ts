@@ -2,7 +2,8 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BAG_HELD_IN, DUMP, DUMP_IN, dumpStep, dropBag, dropTime, HOLD_Y, holdAngle, hoistKnot, LET_DOWN, lidAngle, lipAt, sideKnot, TAKE_BACK, pullKnot, takeStep, EMPTY_MAX,
   LET_GO, PUT_IN, TAKE_OUT, bagSqueeze, beatAt, carrySwing, endOf, fitRound, ONE_AT, putBagIn, putLidUp, startOf, takeBagOut, takeLidUp, tieHands, tossBeats,
-  tossLidUp, tossLid, tossPlan, SHUT_TAKE, READY, SORT_LONG, SORT_QUICK, SORT_S, capOf, crushOf, oneOf, sortAt, sortBeats, sortPace, type Beats, type SortBeat } from '@/game/staff/binRound'
+  tossLidUp, tossLid, tossPlan, SHUT_TAKE, READY, SORT_LONG, SORT_QUICK, SORT_S, capOf, crushOf, oneOf, sortAt, sortBeats, sortPace, type Beats, type SortBeat,
+  POUR, POUR_OVER, pourBack, pourLeft, pourLidUp, pourTurn } from '@/game/staff/binRound'
 import type { Recyclable } from '@/game/service/bins'
 
 // (item 1381, the owner's, 2026-12-09: 「記得丟垃圾或做資源回收時，要有該動作」「及垃圾袋的模型」)
@@ -226,6 +227,32 @@ feature('倒垃圾、做資源回收時看得到動作（第 1381 項）', () =>
       expect(tossPlan([{ key: 'a', scraps: false, empty: false }])).toBeNull()
     })
   })
+  // (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」: the food left on the plates and their garnish into the new food bin, first)
+  scenario('有剩菜的盤子：先掀廚餘桶蓋把剩菜刮進去、蓋上，再丟一般垃圾，最後投空瓶', ({ then, and }) => {
+    then('剩菜、垃圾、空瓶都有：廚餘 → 一般垃圾 → 空瓶，照這個順序', () => {
+      expect(tossBeats(1, 1, 2).map((b) => b[0])).toEqual(['freach', 'flift', 'fscrape', 'fscrape', 'fshut', 'reach', 'lift', 'scrape', 'shut', 'empty', 'done'])
+    })
+    and('刮剩菜時廚餘桶蓋是開的、一般垃圾桶蓋是蓋著的；丟垃圾時反過來', () => {
+      const beats = tossBeats(1, 0, 1)
+      for (const [name, a, b] of beats) {
+        const mid = (a + b) / 2
+        if (name === 'fscrape') { expect(tossLidUp(beats, mid, 'food')).toBe(true); expect(tossLidUp(beats, mid)).toBe(false) }
+        if (name === 'scrape') { expect(tossLidUp(beats, mid, 'food')).toBe(false); expect(tossLidUp(beats, mid)).toBe(true) }
+      }
+      const at = (name: string) => { const b = beats.find((x) => x[0] === name)!; return (b[1] + b[2]) / 2 }
+      expect(tossLid(beats, at('fscrape'), 'food')).toBe(1)
+      expect(tossLid(beats, at('scrape'), 'food')).toBeNull()
+      expect(tossLid(beats, at('fscrape'))).toBeNull()
+    })
+    and('只有剩菜：只掀廚餘桶', () => { expect(tossBeats(0, 0, 1).map((b) => b[0])).toEqual(['freach', 'flift', 'fscrape', 'fshut', 'done']) })
+    and('整趟（剩菜、垃圾各刮兩下、空瓶投到最多）不超過 5.5 秒', () => { expect(endOf(tossBeats(2, 9, 2))).toBeLessThan(5.5) })
+    and('三個盤子：兩個有剩菜、三個有垃圾、一個有空瓶', () => {
+      const plan = tossPlan([{ key: 'a', scraps: true, empty: false, food: true }, { key: 'b', scraps: true, empty: true, food: false }, { key: 'c', scraps: true, empty: false, food: true }])!
+      expect(plan.food).toEqual([['a'], ['c']])
+      expect(plan.scrape).toEqual([['a', 'c'], ['b']])
+      expect(plan.beats.filter((b) => b[0] === 'fscrape')).toHaveLength(2)
+    })
+  })
 })
 
 // (item 1542, the owner's, 2026-12-13: 「倒垃圾的細節分類動畫要做到」, again after items 1178 and 1381)
@@ -339,5 +366,48 @@ feature('資源回收一件一件分：拿出來、看一眼、準備好才放�
       expect(now.item).toBe(-1)
       expect(now.k).toBe(1)
     })
+  })
+})
+
+feature('廚餘倒進門外的廚餘回收桶（第 1553 項）', () => {
+  scenario('倉儲把廚餘袋倒空再把袋子折好收起來，桶子不吃塑膠袋', ({ given, when, then, and }) => {
+    given('倒廚餘的節拍', (w) => { w.beats = POUR })
+    then('依序：手到蓋子、掀蓋、袋子提到桶口、解開袋口、翻過來倒、甩乾淨、轉正收回身側、蓋上、折袋收進口袋', (w) => {
+      expect((w.beats as typeof POUR).map((b) => b[0])).toEqual(['reach', 'lift', 'over', 'open', 'tip', 'shake', 'back', 'shut', 'fold', 'done'])
+    })
+    and('掀蓋、蓋上、解袋口、折袋跟資源回收分類（第 1542 項）一樣快', () => {
+      const len = (n: string) => { const b = POUR.find((x) => x[0] === n)!; return +(b[2] - b[1]).toFixed(3) }
+      expect(len('lift')).toBe(SORT_S.lift)
+      expect(len('shut')).toBe(SORT_S.shut)
+      expect(len('open')).toBe(SORT_S.open)
+      expect(len('fold')).toBe(SORT_S.fold)
+    })
+    when('袋子還沒翻過來', () => {})
+    then('一點都沒倒出來；翻到一半以後才開始滑出來，甩完全倒空', () => {
+      expect(pourLeft(startOf(POUR, 'open') + 0.1)).toBe(1)
+      expect(pourLeft(startOf(POUR, 'tip') + 0.1)).toBe(1)
+      expect(pourLeft(startOf(POUR, 'shake'))).toBeCloseTo(0.2, 5)
+      expect(pourLeft(startOf(POUR, 'shut'))).toBe(0)
+    })
+    and('倒的時候蓋子一直開著，蓋上之後才折袋子', () => {
+      for (const n of ['over', 'open', 'tip', 'shake', 'back'] as const) expect(pourLidUp(startOf(POUR, n) + 0.05)).toBe(true)
+      expect(pourLidUp(startOf(POUR, 'reach'))).toBe(false)
+      expect(pourLidUp(startOf(POUR, 'fold'))).toBe(false)
+    })
+    and('袋子翻過來倒、甩的時候是倒著的，蓋上前轉回來', () => {
+      expect(pourTurn(startOf(POUR, 'shake') + 0.1)).toBe(POUR_OVER)
+      expect(pourTurn(startOf(POUR, 'fold'))).toBe(0)
+      expect(POUR_OVER).toBeGreaterThan(Math.PI / 2)
+    })
+    and('蓋子放下時袋子已經轉正、收回身側，蓋子不會壓過袋子', () => {
+      // (the first moment after it's lifted that the lid's let down: the side pour shots had it shut through the bag still turned over the mouth)
+      let down = startOf(POUR, 'lift')
+      while (pourLidUp(down + 0.001) || down < startOf(POUR, 'over')) down += 0.001
+      expect(down).toBeGreaterThan(startOf(POUR, 'back'))
+      expect(pourTurn(down)).toBe(0)
+      expect(pourBack(down)).toBe(1)
+      expect(pourBack(startOf(POUR, 'shake') + 0.1)).toBe(0)
+    })
+    and('整趟倒完不超過 4.5 秒', () => { expect(endOf(POUR)).toBeLessThanOrEqual(4.5) })
   })
 })

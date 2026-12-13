@@ -11,7 +11,7 @@ import { Fullness } from '@/ui/hud/Fullness'
 import { FULL_KCAL } from '@/app/dishes'
 import { tl, UI, nameIn } from '@/data/i18n'
 import { CashChip } from '@/ui/hud/CashChip'
-import { drawerTotal } from '@/game/money/till'
+import { TILL_FLOAT, drawerTotal } from '@/game/money/till'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { askStartOver } from '@/ui/panels/StartOver'
 import { Notebook } from '@/ui/panels/Notebook'
@@ -49,6 +49,9 @@ import type { ChefPart } from '@/app/domains/chef'
 import type { ChatLogPart } from '@/app/domains/chatLog'
 import type { SkyPart } from '@/app/domains/sky'
 import type { StagePart } from '@/app/domains/stage'
+
+/** (item 1614) the till's float all told, as its chip's title says it (16,660: it stays in the drawer for change) */
+const FLOAT_TEXT = drawerTotal(TILL_FLOAT).toLocaleString('en-US')
 
 export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, guestsPart, ownerTillPart, menuPart, chefPart, chatLogPart, skyPart, stagePart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; tastingPart: TastingPart; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; chefPart: ChefPart; chatLogPart: ChatLogPart; skyPart: SkyPart; stagePart: StagePart }) {
   const { chat, lang, notice, say } = chatCore
@@ -94,16 +97,9 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
 <div className="stage" ref={stageRef}>
         <Brand night={theme === 'dark'} late={lateNow} lang={lang} shop={dish.id} dark={!opened[dish.id]} ignite={ignite}
           onClick={editOn ? undefined : toggleRating} />
-        {/* (item 1588, the owner's 「沒有另起爐灶的Button?」: starting the game over, beside the sign where it's seen, always there once the shop's
-            open (put away before, opening.css); the game's own card asks first (ui/panels/StartOver)) */}
-        {!editOn && (
-          <button type="button" className="start-over-chip" onClick={askStartOver}
-            title={tl(lang, '資金、庫存與飲料櫃、員工、菜單、評價與試吃筆記都清空，從第 1 天重新開店', '資金・在庫と飲料ケース・スタッフ・メニュー・評価・試食ノートを消して 1 日目から', 'Money, stock and drink fridges, staff, menu, reviews and tasting notes cleared: open again from day 1')}>
-            <Glyph id="undo" size={15} /><span>{tl(lang, '另起爐灶', '一からやり直す', 'Start over')}</span>
-          </button>
-        )}
         {/* (the shop's rating, from its sign (the owner's): every customer's satisfaction made into its stars; a drawer out from the left, kept
-            drawn so it slides back in as it slid out) */}
+            drawn so it slides back in as it slid out; starting the game over its third tab (item 1610, the owner's 「另起爐灶遷移進去」: item
+            1588's button beside the sign moved in there)) */}
         {!editOn && <Suspense fallback={null}><Reputation open={showRating} lang={lang} rating={shopRating} visits={shopReviews} today={clockDay} cash={cash} onBuy={onBuyReviews} onClose={closeRating} /></Suspense>}
         {!editOn && !showRating && <ReviewPop pop={reviewPop} lang={lang} onOpen={openRating} />}
         {/* (the fire is the grill's own (research, at the grill's view); how full is the owner's own, on his view: the rest of the time they're
@@ -141,10 +137,14 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
           </div>
         )}
         {/* (counting up as money comes in, what came in floating out of it: item 209) */}
+        {/* (item 1614, the owner's 「老闆說營業額還不錯，但財務是赤字」: the two side by side read as one sum, the till's 17,557 against the cash's
+            -10,948, 16,660 of it the float kept in the drawer for change: each says what it holds and what it leaves out) */}
         <CashChip cash={cash} open={!!office} onClick={openLedger}
-          title={tl(lang, '現金（點一下看帳簿，再點一下關上）', '現金（クリックで帳簿、もう一度で閉じる）', 'Cash (click for the ledger, again to close it)')}
+          title={tl(lang, '現金（不含收銀機裡的錢；點一下看帳簿，再點一下關上）', '現金（レジの中のお金は含まない。クリックで帳簿、もう一度で閉じる）', "Cash (not counting the till's; click for the ledger, again to close it)")}
           tillRead={tillSum} tillOpen={tillOpen} onTill={toggleTill}
-          tillTitle={tl(lang, '收銀機裡的錢（點一下打開收銀機，取出來才能用）', 'レジの中のお金（クリックでレジを開く、取り出すと使える）', "The money in the till (click to open it; it's yours to spend once taken out)")} />
+          tillTitle={tl(lang, `收銀機裡的錢，含找零 NT$${FLOAT_TEXT}（點一下打開收銀機；取出來或老闆收店時收起來，才算進現金）`,
+            `レジの中のお金、釣り銭 NT$${FLOAT_TEXT} を含む（クリックでレジを開く。取り出すか、閉店後に店主が回収すると現金に入る）`,
+            `The money in the till, NT$${FLOAT_TEXT} of it change (click to open it; it's cash once taken out, or taken up by the owner after closing)`)} />
         <button type="button" className="office-toggle" onClick={() => setOffice((o) => (o ? null : 'book'))} aria-expanded={!!office}
           aria-label={tl(lang, '經營', '経営', 'Office')} title={tl(lang, '經營（廚房・人事・帳簿）', '開発ノート・人事・帳簿', 'Office (kitchen · staff · ledger)')}>
           <svg className="office-icon" viewBox="0 0 28 28" aria-hidden="true">
@@ -164,7 +164,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             setAuto((v) => !v)
             say(auto ? UI[lang].autoOff : UI[lang].autoOn)
           }}>
-          <span className="auto-lamp" aria-hidden="true" /><b className="auto-short" aria-hidden="true">{tl(lang, '自', '自', 'A')}</b>
+          {/* (item 1610: a ring going round with a play in it, the lamp at its rim; the 自 that was under it taken off (item 1644, the owner's 「紅框內的字或圖拿掉」): the pointer's tip and the screen reader say what it is) */}
+          <span className="auto-lamp" aria-hidden="true" /><Glyph id="autoplay" size={22} />
           <span className="auto-long">{UI[lang].auto}</span>
         </button>
         {/* (the drinks' stock, opened from the back stock by the fridges) */}
@@ -294,6 +295,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
           <button type="button" className="unopened-hint" onClick={() => setAsking(true)}
             onPointerEnter={() => setSpotOn(true)} onPointerLeave={() => setSpotOn(false)}
             onFocus={() => setSpotOn(true)} onBlur={() => setSpotOn(false)}>
+            {/* (item 1610: the shop's lantern over its word, as on the round sign that opens it each night) */}
+            <Glyph id="lantern" size={34} />
             <b>{tl(lang, '開業', '開業する', 'Open the shop')}</b>
             <small>{`「${nameIn(lang, dish)}」・NT$${SHOP_COST.toLocaleString()}`}</small>
           </button>

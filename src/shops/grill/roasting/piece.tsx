@@ -166,6 +166,11 @@ export type Piece = {
   /** 0 → 1 while being eaten off the plate; eaten pieces are gone until re-ordered */
   eat: number
   eaten: boolean
+  /** (item 1553) a customer who won't finish it: how far into it they put it down (of 1, at a bite: game/guests/leftovers) and why; put down
+   * there (`quit`), what's left of it lying on the plate till it's cleared */
+  stopAt?: number
+  leftWhy?: 'full' | 'drunk' | 'hurry' | 'cross' | 'taste' | 'sick'
+  quit?: boolean
   /** (shop open) the customer it was served to, and their seat at the bar; -1 for none */
   guest: number
   seat: number

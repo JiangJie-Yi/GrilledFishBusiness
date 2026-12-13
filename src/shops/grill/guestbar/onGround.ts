@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { groundShow, inFromEdge } from '@/game/world/groundEdge'
 import type { Rect } from '@/game/world/groundLayout'
+import { BLOB_GROUND } from '@/scene/effects/blobGround'
 
 /** the earth's square in the floor's frame, its corners' rounding, and the group it's laid in (that frame, its matrix the world's); none till
  * it's laid (nobody kept to it then) */
@@ -20,6 +21,15 @@ export function inwardAt(space: THREE.Object3D | null | undefined, x: number, y:
   AT.set(x, y, z).applyMatrix4(space.matrixWorld).applyMatrix4(INV.copy(frame.matrixWorld).invert())
   return inFromEdge(sq, GROUND_AREA.round, AT.x, AT.z)
 }
+/** (item 1627) how far in from the earth's edge a point in the world is (the floor's units; less than 0 off it, Infinity with no ground laid):
+ * the soft shadows under everyone (scene/effects/BlobShadow) drawn only on it */
+export function inwardWorld(x: number, y: number, z: number): number {
+  const { sq, frame } = GROUND_AREA
+  if (!sq || !frame?.parent) return Infinity
+  AT.set(x, y, z).applyMatrix4(INV.copy(frame.matrixWorld).invert())
+  return inFromEdge(sq, GROUND_AREA.round, AT.x, AT.z)
+}
+BLOB_GROUND.inward = inwardWorld
 /** how far in from the earth's edge `o` stands (its place in its parent's frame, as it's to be drawn) */
 export const inwardOf = (o: THREE.Object3D) => inwardAt(o.parent, o.position.x, o.position.y, o.position.z)
 /** how much of `o` may show where it stands, fading over `span` in from the edge (game/world/groundEdge's GROUND_FADE): all of it with no

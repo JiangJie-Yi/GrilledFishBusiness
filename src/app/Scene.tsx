@@ -50,7 +50,7 @@ import { DormRoom } from '@/shops/grill/rooms/DormRoom'
 import { type Sky } from '@/game/world/clock'
 import { SPACING, ITEM_IDS, slot, servings, onTable, orderedBase, type Frame } from '@/app/dishes'
 import { IS_TOUCH } from '@/app/renderer'
-import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, UP_TURN, OWNER_FACING, cameraDistanceScale, LOOK_FAR, FAR_SPARE } from '@/app/camera'
+import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, OWNER_FACING, cameraDistanceScale, LOOK_FAR, FAR_SPARE } from '@/app/camera'
 import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighting'
 import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCams, Drawn, IndoorSun } from '@/app/sceneParts'
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
@@ -593,19 +593,15 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     }
 
     const c = controls.current
-    // (upstairs, the view turned by hand within the room's open front (item 426, the owner's 「2F也可以轉視角」): round it up to UP_TURN
-    // either side of straight on, never under its floor nor straight down on it, nearer and further within reason, not slid off it; the
-    // shop's own bounds back as it's left)
+    // (upstairs, the view turned by hand (item 426, the owner's 「2F也可以轉視角」): all the way round it (item 1640, 「2樓也能全視角轉」: the
+    // walls between the view and the room taken away by the room as the view goes round past them, DormRoom's cuts), never under its floor
+    // nor straight down on it, nearer and further within reason, not slid off it; the shop's own bounds back as it's left)
     if (c) {
       const up = view === 'upstairs' && !editing
       if (up && !upBounds.current) {
-        const a = scene.getObjectByName('look-dorm')
-        if (a) {
-          a.updateWorldMatrix(true, false)
-          const f = new THREE.Vector3(0, 0, 1).transformDirection(a.matrixWorld)
-          const th = Math.atan2(f.x, f.z)
-          c.minAzimuthAngle = th - UP_TURN
-          c.maxAzimuthAngle = th + UP_TURN
+        if (scene.getObjectByName('look-dorm')) {
+          c.minAzimuthAngle = -Infinity
+          c.maxAzimuthAngle = Infinity
           c.minPolarAngle = 0.3
           c.maxPolarAngle = 1.25
           c.minDistance = 5

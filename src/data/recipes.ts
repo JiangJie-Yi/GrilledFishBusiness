@@ -68,6 +68,9 @@ const bareEn = (en: string, dabs: Seasoning[] = []) => {
   const lead = bare.match(/^(\w+)\s+(.+)$/)
   return lead && dabs.some((k) => SEASON_NAME.en[k].toLowerCase() === lead[1].toLowerCase()) ? lead[2] : bare
 }
+/** (item 1599) a food's Japanese name without a 焼き of its own (人参焼き, 焼きなす: named grilled already); the dish's name puts it in, and
+ * it said it twice (焼き人参焼き, 塩焼き焼きなす) */
+const bareJa = (ja: string) => ja.replace(/^焼き|焼き$/, '') || ja
 
 /**
  * The name of a food cooked this way: 鹽烤 / 醬烤 before it (salt, soy), and 佐花生粉 / 淋煉乳 after it for what's
@@ -86,7 +89,13 @@ export function partName(item: { name: string; ja?: string; en?: string }, short
     const how = dabs.map((k) => SEASON_NAME.en[k]).join(' & ')
     return how ? `${how[0].toUpperCase()}${how.slice(1)} grilled ${bareEn(en, dabs).toLowerCase()}` : `Grilled ${bareEn(en).toLowerCase()}`
   }
-  if (lang === 'ja') return (dabs.length ? dabs.map((k) => SEASON_NAME.ja[k]).join('・') : '') + '焼き' + ja
+  // (in Japanese: what went on it, 焼き, then the food (塩・醤油焼き秋刀魚); a food named grilled already as it is with nothing on it (人参焼き,
+  // 焼きなす), and with something on it the food alone after the 焼き (塩焼き人参, 醤油焼きなす))
+  if (lang === 'ja') {
+    const bare = bareJa(ja)
+    if (!dabs.length) return bare !== ja ? ja : '焼き' + ja
+    return dabs.map((k) => SEASON_NAME.ja[k]).join('・') + '焼き' + bare
+  }
   const sig = dabs.join('+')
   const special = SPECIAL[id]?.[sig]
   if (special) return special
