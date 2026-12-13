@@ -4,8 +4,7 @@ import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
 import { BEAD_S, dripGap } from '@/game/world/roofRain'
 import { RAIN_NOW, FACADE_DROP } from './shopFront'
-import { FISH_SIDE, ARM } from './lanterns'
-import { BAMBOO_X, FISH_LANDS, FISH_PANS, FLASHING_Z, fishFlow, frontDrips, roofTopAt } from './roofShape'
+import { BAMBOO_X, FLASHING_Z, frontDrips, roofTopAt } from './roofShape'
 
 /**
  * The rain at the way in (item 834, the owner's 「下雨時，門口會有表現，也會有陰影變化」), in the doorway's own frame (look-door: x along the
@@ -17,8 +16,7 @@ import { BAMBOO_X, FISH_LANDS, FISH_PANS, FLASHING_Z, fishFlow, frontDrips, roof
  * (Item 1611, the owner's 「雨水落下時，屋頂也會有滑落感，它包含的是整個前段區」: the water down the roofs is roofRain.tsx's; here the rain
  * falls onto the front's roof as well, each streak ending on its tiles, and the drips let go where that water does: off the foot of the
  * bargeboard at each trough's end that reaches the edge (the shoulders' either side of the doorway, taking the swept-up middle's water,
- * the busiest), at the arch's two ends, and off the little roof over the till's side fish lantern (the north one's over the bamboo). Each
- * gathers at the edge a moment, swelling, then lets go, stretching as it falls.)
+ * the busiest) and at the arch's two ends. Each gathers at the edge a moment, swelling, then lets go, stretching as it falls.)
  * (The stones wet and darker, and the sun's shadows faint and soft under the cloud, are the ground's (ground.tsx's GROUND_WET, floors.tsx)
  * and the key light's (app/Scene, game/world/roomLights' shadowDepth))
  */
@@ -67,17 +65,10 @@ function spot(s: Streak) {
 }
 /**
  * Where the drips let go (the doorway's frame), how much water comes to each (roofShape's share: 1 a plain trough's), where its drops land:
- * the front's troughs' ends and the arch's (the front's frame let down: FACADE_DROP) onto the stones before it; the till's side little roof's
- * pans' (its frame: lanterns' FishLanternSide's) onto what's under each (roofShape's FISH_LANDS, measured). None over the door's bamboo
+ * the front's troughs' ends and the arch's (the front's frame let down: FACADE_DROP) onto the stones before it. None over the door's bamboo
  */
 type Col = { x: number; y: number; z: number; share: number; land: number; ground: boolean }
-const COLS: Col[] = []
-for (const { at, share } of frontDrips()) COLS.push({ x: at[0], y: at[1] - FACADE_DROP, z: at[2], share, land: GROUND_Y, ground: true })
-for (const slope of [-1, 1] as const) FISH_PANS.forEach((pz, i) => {
-  const f = fishFlow(slope, pz), x = -0.12 - FISH_SIDE.out + f.drip![0], land = FISH_LANDS[slope][i]
-  if (x > BAMBOO_X[0] && x < BAMBOO_X[1]) return
-  COLS.push({ x, y: ARM.top + f.drip![1], z: FISH_SIDE.z + f.drip![2], share: f.share, land: land ?? GROUND_Y, ground: land === null })
-})
+const COLS: Col[] = frontDrips().map(({ at, share }) => ({ x: at[0], y: at[1] - FACADE_DROP, z: at[2], share, land: GROUND_Y, ground: true }))
 /** how fast the rain falls (the bar's units a second: twice the metres) and the drips' gravity; how long a splash lasts (s) */
 const FALL = 11, GRAVITY = 19.6, SPLASH_S = 0.32
 

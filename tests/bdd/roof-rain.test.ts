@@ -2,8 +2,8 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BEAD_S, ROOF_TRACE, WET_DARK, dripGap, roofFlow, roofFlowSpeed, roofWet, wetShade } from '@/game/world/roofRain'
 import {
-  BAMBOO_X, BAND, BARGE, CORNER_COURSES, COURSES, FILM, FISH_PANS, FISH_ROOF, LAP, OVER_LAP, TROUGHS, boardTop, cornerEnd, cornerFlow, fishFlow, fishTop,
-  frontDrips, frontFlows, profH, rises, roofTopAt, surfYAt, troughFlow,
+  BAMBOO_X, BAND, BARGE, CORNER_COURSES, COURSES, FILM, LAP, OVER_LAP, TROUGHS, boardTop, cornerEnd, cornerFlow, frontDrips, frontFlows, profH,
+  rises, roofTopAt, surfYAt, troughFlow,
 } from '@/shops/grill/guestbar/roofShape'
 
 const KS = [0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.7, 0.85, 1]
@@ -41,12 +41,10 @@ feature('下雨時前段屋頂的水往下滑（第 1611 項）', () => {
 
   scenario('雨越大、流到那裡的水越多，簷口滴得越密', ({ then, and }) => {
     then('同一個地方，雨越大滴得越快', () => { for (let i = 1; i < KS.length; i++) expect(dripGap(KS[i], 1, 0.5)).toBeLessThan(dripGap(KS[i - 1], 1, 0.5)) })
-    and('收了唐破風那段水的肩膀瓦溝，比一般瓦溝滴得快；小屋頂的瓦溝最慢', () => {
+    and('收了唐破風那段水的肩膀瓦溝，比一般瓦溝滴得快', () => {
       const drips = frontDrips(), plain = drips.find((d) => d.share === 1)!, shoulder = drips.reduce((a, b) => (b.share > a.share ? b : a))
       expect(shoulder.share).toBeGreaterThan(plain.share)
-      const fish = fishFlow(1, FISH_PANS[0]).share
       expect(dripGap(1, shoulder.share, 0.5)).toBeLessThan(dripGap(1, plain.share, 0.5))
-      expect(dripGap(1, fish, 0.5)).toBeGreaterThan(dripGap(1, plain.share, 0.5))
     })
     and('水滴在簷口先聚一下再落下（不超過 0.25 秒）', () => expect(BEAD_S).toBeLessThanOrEqual(0.25))
   })
@@ -98,13 +96,6 @@ feature('下雨時前段屋頂的水往下滑（第 1611 項）', () => {
     and('跨過疊瓦的水離疊瓦的角夠遠：落到下一排瓦上的那一點在疊瓦前面', () => {
       for (const x of TROUGHS) for (const r of troughFlow(x).rows) {
         for (const c of COURSES.slice(1, -1)) if (r.pts[1][2] > c && r.pts[1][2] < c + 0.003) expect(r.pts[1][2] - c, `${x} ${c}`).toBeGreaterThanOrEqual(OVER_LAP - 1e-9)
-      }
-    })
-    and('小屋頂的水也在瓦面上方', () => {
-      for (const z of FISH_PANS) for (const side of [-1, 1] as const) {
-        const r = fishFlow(side, z).rows[1].pts[1]
-        expect(r[1] - fishTop(Math.abs(r[0]))).toBeGreaterThan(0.002)
-        expect(Math.abs(r[0])).toBeLessThan(FISH_ROOF.w2)
       }
     })
     and('雨絲打在前段屋頂的瓦上就停，不穿過去（屋面外不算）', () => {

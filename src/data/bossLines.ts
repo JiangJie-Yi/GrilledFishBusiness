@@ -34,7 +34,7 @@ type Line = { zh: string; ja: string; en: string }
  * his hands, grill a few ahead) none was ever done: those put as what he sees or feels instead, and the one he does do kept with what it has
  * him do (a line's `does`): `riceDue` the afternoon's rice his to wash and put on, him free to go (game/kitchen/rice's riceErrandDue,
  * staff/Boss). The door's lights named as what's on their circuit with or without the long red lanterns (item 1590 took them down): the
- * fish lanterns out front, 表の魚の提灯)
+ * fish lantern out front, 表の魚の提灯 (one since item 1621))
  * (item 1614, the owner's 「老闆說營業額還不錯，但財務是赤字」: 「昨天的營業額……嗯，還不錯。」 over his book after any night with customers
  * in, the cash top right at NT$-10,948 in its deep red) and what the money's come to as he goes over it (game/money/moneyWord's moneyCues):
  * `madeLast` the last day's closing sheet (the day before's) came out over nought, `lostLast` under it, `lostRun` it and the sheet before
@@ -93,7 +93,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
   closedEvening: [
     { zh: '該開店了吧……', ja: 'そろそろ開けるか……', en: 'Time we opened…' },
     { zh: '門口的菜單都寫好了，就差開門。', ja: '表の品書きは書いてある、あとは開けるだけだ。', en: "The board out front's written up; just open the door.", when: ['menu'] },
-    { zh: '門口的魚燈還沒點……', ja: '表の魚の提灯、まだ灯してないな……', en: "The fish lanterns out front aren't lit yet…", when: ['unlit'] },
+    { zh: '門口的魚燈還沒點……', ja: '表の魚の提灯、まだ灯してないな……', en: "The fish lantern out front isn't lit yet…", when: ['unlit'] },
     { zh: '別家這時候都開門了吧……', ja: 'よその店はもう開けてる頃だな……', en: 'Everyone else will be open by now…' },
     { zh: '今天要不要休息一天呢……', ja: '今日は休みにするか……', en: 'Maybe a day off today…' },
     { zh: '肚子有點餓了。', ja: 'ちょっと腹が減ったな。', en: 'Getting a bit peckish.' },
@@ -106,7 +106,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '外面好安靜啊。', ja: '外は静かだねえ。', en: 'So quiet outside.', when: ['dry'] },
     { zh: '這時間，別家也都打烊了吧。', ja: 'この時間じゃ、よその店も閉まってるだろうな。', en: 'Everyone else will have shut by now.' },
     { zh: '明天要進什麼魚呢……', ja: '明日はなにを仕入れるか……', en: 'What fish tomorrow…' },
-    { zh: '門口的魚燈還亮著。', ja: '表の魚の提灯、まだ灯ってるな。', en: 'The fish lanterns out front are still lit.', when: ['lanterns'] },
+    { zh: '門口的魚燈還亮著。', ja: '表の魚の提灯、まだ灯ってるな。', en: 'The fish lantern out front is still lit.', when: ['lanterns'] },
     { zh: '野貓又在叫了。', ja: 'また野良猫が鳴いてる。', en: "That stray's yowling again.", when: ['cat'] },
     { zh: '火還沒熄呢。', ja: 'まだ火が残ってるな。', en: "The fire's still going.", when: ['lit'] },
     { zh: '呼～好睏。', ja: 'ふあ、眠い。', en: 'Mm, sleepy.' },
@@ -143,7 +143,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
   openNight: [
     { zh: '晚上就是要配一杯啊。', ja: '夜はやっぱり一杯だよな。', en: 'Night calls for a drink.' },
     { zh: '清酒還夠嗎？', ja: '酒はまだあるか？', en: 'Enough sake left?' },
-    { zh: '門口的魚燈亮著，客人就會來。', ja: '表の魚の提灯が灯れば、客が来る。', en: 'Light the fish lanterns and they come.', when: ['lanterns'] },
+    { zh: '門口的魚燈亮著，客人就會來。', ja: '表の魚の提灯が灯れば、客が来る。', en: 'Light the fish lantern and they come.', when: ['lanterns'] },
     { zh: '喝第二攤的客人來了。', ja: '二軒目のお客さんが来る頃だ。', en: 'Here come the second-round drinkers.', when: ['guests'] },
     { zh: '這個時間，烤飯糰最受歡迎。', ja: 'この時間は焼きおにぎりが出るんだよな。', en: "This time of night, it's the grilled rice balls.", when: ['riceBalls'] },
     { zh: '尖峰過了，喘口氣。', ja: 'ピークは過ぎた、ひと息だ。', en: 'Rush is over; breathe.' },

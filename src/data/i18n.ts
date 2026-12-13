@@ -205,7 +205,7 @@ export const UI = {
     autoOn: 'Auto-run: running the shop',
     autoOff: 'Auto-run: stopped, over to you',
     autoHired: (n: number, k = 0, who?: string) => [`${byEn(who)}short of hands, took on ${n}`, `${byEn(who)}put a notice up, ${n} came, they're on the rota`, `${byEn(who)}${n} more on, I'll do the rota`][k % 3],
-    autoOpen: (k = 0, who?: string) => [`${byEn(who)}menu and stock are ready, opening up!`, `${byEn(who)}fish lanterns lit, open for business`, `${byEn(who)}the charcoal's going, open again today`][k % 3],
+    autoOpen: (k = 0, who?: string) => [`${byEn(who)}menu and stock are ready, opening up!`, `${byEn(who)}fish lantern lit, open for business`, `${byEn(who)}the charcoal's going, open again today`][k % 3],
     autoShifts: (till: string | null, stock: string | null, who?: string, counter = false) => `${byEn(who)}today ${[till ? `${counter ? 'the counter' : 'the till'} from ${till}` : '', stock ? `stock from ${stock}` : ''].filter(Boolean).join(', ')}, eight hours each; the kitchen and the floor all night`,
     autoRest: (k = 0, who?: string) => [`${byEn(who)}everyone's tired, closing for a rest`, `${byEn(who)}we're done in, closing early today`, `${byEn(who)}giving the staff a breather, closing up`][k % 3],
     autoRestock: (cost: number, k = 0, who?: string) => [`${byEn(who)}ordered stock in, NT$${cost.toLocaleString()}`, `${byEn(who)}we were running out, restocked NT$${cost.toLocaleString()}`, `${byEn(who)}ordered from the market, NT$${cost.toLocaleString()}`][k % 3],

@@ -7,23 +7,23 @@ import { roofFlow, roofFlowSpeed, roofWet, wetShade } from '@/game/world/roofRai
 import { RAIN_NOW, FACADE_DROP } from './shopFront'
 import { GROUND_WET } from './ground'
 import { RAIN_TINT } from './doorRain'
-import { FISH_PANS, fishFlow, frontFlows, type Flow } from './roofShape'
+import { frontFlows, type Flow } from './roofShape'
 import { setTilesWet } from './wetTiles'
 
 /**
- * The rain on the front's roofs (item 1611, the owner's 「雨水落下時，屋頂也會有滑落感，它包含的是整個前段區」, over his picture of the front's
- * eave seen from its end in the rain: the streaks fell past it, and on it nothing moved): the water running down them, and the tiles wet.
+ * The rain on the front's roof (item 1611, the owner's 「雨水落下時，屋頂也會有滑落感，它包含的是整個前段區」, over his picture of the front's
+ * eave seen from its end in the rain: the streaks fell past it, and on it nothing moved): the water running down it, and the tiles wet.
  * Down every trough of the front's eave a film of water with trickles running down it, fuller the further they've come, over each lapped
  * edge onto the next course, over the end tiles and down the bargeboard's face, where doorRain's drops let go of its foot. Over the doorway
  * the eave sweeps up (軒唐破風): there its courses rise toward the edge, and the water on them runs back down them to the lap over each,
  * and off sideways along it over the rolls to the shoulders' troughs, which take it on down; what falls on the arch's own top runs down its
- * curve either side. And on the little roofs over the side fish lanterns, down each pan to the eave. Where it runs and how is
- * guestbar/roofShape's (the models' own shapes, measured against them); how much shows and how fast, game/world/roofRain's.
+ * curve either side. Where it runs and how is guestbar/roofShape's (the model's own shape, measured against it); how much shows and how
+ * fast, game/world/roofRain's.
  *
  * Drawn as light on the tiles (added: the sky's in the water, pale by day, dim at night, RAIN_TINT), each way a strip a few millimetres over
  * what it runs on, its picture a film across the trough's middle and its trickles, moved down it as the water runs (only the picture's
- * place changes, a uniform). One mesh for the front, one for each little roof, one material between them, its program made as the scene
- * loads (warmLater); hidden while it's dry. The tiles' darkening with the wet is wetTiles' (their colour only).
+ * place changes, a uniform). One mesh, its material's program made as the scene loads (warmLater); hidden while it's dry. The tiles'
+ * darkening with the wet is wetTiles' (their colour only).
  */
 // (the picture: across a trough (u) its water's body, most in the middle; down it (v, one repeat) a faint film and three trickles, each a
 // bright head with its tail behind it, each a little to one side of the middle; repeated down the way, moved down it)
@@ -103,10 +103,10 @@ function flowGeometry(flows: Flow[], dy: number, seed: number) {
   g.computeBoundingSphere()
   return g
 }
-/** the little roofs' water, in a little roof's own frame: both slopes, every pan (the same for both roofs) */
-const FISH_FLOWS = FISH_PANS.flatMap((z) => [fishFlow(-1, z), fishFlow(1, z)])
+/** the water's ways down the front's eave */
+const FRONT_FLOWS = frontFlows()
 // (its program made with the scene as it loads (rule 7: nothing compiled in the hours): a copy, never shown, its points as the strips' are)
-warmLater(new THREE.Mesh(flowGeometry(FISH_FLOWS.slice(0, 1), 0, 1), FLOW_MAT))
+warmLater(new THREE.Mesh(flowGeometry(FRONT_FLOWS.slice(0, 1), 0, 1), FLOW_MAT))
 
 /** a strip mesh of the roof's water: hidden while it's dry, taken by no pointer, out of the room's merge (it's see-through anyway) */
 function flowMesh(g: THREE.BufferGeometry, name: string) {
@@ -119,9 +119,9 @@ function flowMesh(g: THREE.BufferGeometry, name: string) {
   return m
 }
 
-/** the water on the front's eave, and the tiles' wet (all the front's roofs': wetTiles), in the front's frame (look-door's: in its Movable) */
+/** the water on the front's eave, and its tiles' wet (wetTiles), in the front's frame (look-door's: in its Movable) */
 export const RoofRain = memo(function RoofRain() {
-  const mesh = useMemo(() => flowMesh(flowGeometry(frontFlows(), -FACADE_DROP, 1611), 'roof-rain'), [])
+  const mesh = useMemo(() => flowMesh(flowGeometry(FRONT_FLOWS, -FACADE_DROP, 1611), 'roof-rain'), [])
   useEffect(() => () => mesh.geometry.dispose(), [mesh])
   const st = useRef({ sky: '', shade: -1 })
   useFrame((_, dtRaw) => {
@@ -138,14 +138,5 @@ export const RoofRain = memo(function RoofRain() {
     // (the water running down: the picture's place moved down the ways, as fast as it runs now)
     FLOW_TEX.offset.y = (FLOW_TEX.offset.y - roofFlowSpeed(k) * V_PER * dt) % 1
   })
-  return <primitive object={mesh} />
-})
-
-/** the water on one of the little roofs over the side fish lanterns, in its own frame (lanterns' FishLanternSide's: its origin the arm's top
- * under the roof); shown with the front's (RoofRain's), one material between them */
-const FISH_GEO = flowGeometry(FISH_FLOWS, 0, 1590)
-export const FishRoofRain = memo(function FishRoofRain() {
-  const mesh = useMemo(() => flowMesh(FISH_GEO, 'fish-roof-rain'), [])
-  useFrame(() => { mesh.visible = FLOW_MAT.opacity > 0 })
   return <primitive object={mesh} />
 })

@@ -1,12 +1,11 @@
 /**
- * The front's roofs as blender/facade.py and blender/fishroof.py build them, for the rain on them (item 1611, the owner's 「雨水落下時，屋頂也會
+ * The front's roof as blender/facade.py builds it, for the rain on it (item 1611, the owner's 「雨水落下時，屋頂也會
  * 有滑落感，它包含的是整個前段區」 over a picture of the front's eave seen from its end in the rain: the streaks falling past it, nothing on it):
  * where the tiles' troughs run, the way the water takes down each one, where it lets go of the eave, and how high the roof is under the rain
- * falling on it. Numbers only, in the models' own frames: the front's (the doorway's frame, before the front's let down: shopFront's
- * FACADE_DROP) and a little roof's (its origin the top of the arm it stands on: lanterns' FishLanternSide). They mirror the scripts'
- * measures: change them there, change them here (tests/bdd/roof-rain.test.ts; outside git, tests/e2e/_roof1611.mjs: rays down onto the
- * model's tiles down six troughs found them where these say within 0.3 mm; _roofclear1611.mjs: every point of the water's strips 2.3 mm or
- * more off the models' own triangles (facade.glb, fishRoof.glb read as they are), no edge of either through the other).
+ * falling on it. Numbers only, in the model's own frame (the doorway's frame, before the front's let down: shopFront's FACADE_DROP). They
+ * mirror the script's measures: change them there, change them here (tests/bdd/roof-rain.test.ts; outside git, tests/e2e/_roof1611.mjs:
+ * rays down onto the model's tiles down six troughs found them where these say within 0.3 mm; _roofclear1611.mjs: every point of the
+ * water's strips 2.3 mm or more off the model's own triangles (facade.glb read as it is), no edge of either through the other).
  *
  * Water runs downhill, so where it goes is the roof's shape. Down the straight eave either side, each trough's water runs the course faces and
  * over each lapped edge onto the next, over the end tiles and down the bargeboard's face, and drips off its foot. Over the doorway the eave
@@ -267,33 +266,3 @@ export function frontDrips() {
   for (const f of frontFlows()) if (f.drip && !(f.drip[0] > BAMBOO_X[0] && f.drip[0] < BAMBOO_X[1])) out.push({ at: f.drip, share: f.share })
   return out
 }
-
-// --- the little roofs over the side fish lanterns (blender/fishroof.py) ----------------------------------------------------------
-const FISH_PITCH = (26 * Math.PI) / 180
-/** half its width (ridge to eave, along the front), half its depth (gable to gable), the boards' underside at the ridge, the slab's upright
- * thickness, the ridge cap's half width, the rolls down each slope (in its picture: the pans between them), the slope */
-export const FISH_ROOF = { w2: 0.11, d2: 0.17, u0: 0.04 + 0.022, t: 0.016 / Math.cos(FISH_PITCH), cap: 0.016, rolls: 5, tan: Math.tan(FISH_PITCH) }
-const fishUnder = (x: number) => FISH_ROOF.u0 - Math.abs(x) * FISH_ROOF.tan
-export const fishTop = (x: number) => fishUnder(x) + FISH_ROOF.t
-/** the pans' middles across a little roof (z): between its rolls */
-export const FISH_PANS = Array.from({ length: FISH_ROOF.rolls - 1 }, (_, k) => -FISH_ROOF.d2 + ((k + 1) * 2 * FISH_ROOF.d2) / FISH_ROOF.rolls)
-/** a pan's water across it, either side of its middle */
-const FISH_ACROSS = 0.014
-/** how much water reaches a little roof's pan's end against a trough's of the front's (its catchment: a pan's share of a short slope against
- * a tile's width the eave's whole depth down) */
-export const FISH_SHARE = (((2 * FISH_ROOF.d2) / FISH_ROOF.rolls) * FISH_ROOF.w2) / (TILE_W * (EAVE_Z[1] - FLASHING_Z))
-/** the water down one slope's pan (`side` -1 the slope toward -x, 1 toward +x) at z, in the little roof's frame: from just past the ridge
- * cap's foot down the slope, over the eave's corner and down its edge (its round ends' face) to its foot, where it drips off */
-export function fishFlow(side: -1 | 1, z: number): Flow {
-  const sn = Math.sin(FISH_PITCH), cs = Math.cos(FISH_PITCH), { w2, cap } = FISH_ROOF
-  const row = (x: number, y: number): [P3, P3, P3] => [[x, y, z - FISH_ACROSS], [x, y, z], [x, y, z + FISH_ACROSS]]
-  const onSlope = (x: number) => row(side * (x + sn * FILM), fishTop(x) + cs * FILM)
-  const rows = along([onSlope(cap + 0.008), onSlope(w2 - 0.004), row(side * (w2 + 0.003), fishTop(w2) + 0.002), row(side * (w2 + 0.003), fishUnder(w2))],
-    (_s, i) => [0, 0.8, 0.9, 0.75][i])
-  return { rows, drip: [side * (w2 + 0.003), fishUnder(w2) - 0.003, z], share: FISH_SHARE }
-}
-/** where a drip off the till's side little roof lands (the doorway's frame's y, look-door's), by its slope (-1 out past the front's end, 1
- * toward the doorway) and pan (FISH_PANS): measured, tests/e2e/_roofab1611.mjs (outside git: rays down from under its eave onto what's
- * solid there, its pieces where they stand by default): the front's foot, the stone plinth before it, the gravel, and the rim of the stone
- * lantern's hat (null: the gravel, doorRain's ground) */
-export const FISH_LANDS: Record<-1 | 1, (number | null)[]> = { [-1]: [0.02, -0.323, null, null], 1: [0.02, -0.323, null, 0.487] }
