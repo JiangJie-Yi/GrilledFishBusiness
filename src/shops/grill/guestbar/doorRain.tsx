@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -16,7 +16,8 @@ import { BAMBOO_X, FLASHING_Z, frontDrips, roofTopAt } from './roofShape'
  * (Item 1611, the owner's 「雨水落下時，屋頂也會有滑落感，它包含的是整個前段區」: the water down the roofs is roofRain.tsx's; here the rain
  * falls onto the front's roof as well, each streak ending on its tiles, and the drips let go where that water does: off the foot of the
  * bargeboard at each trough's end that reaches the edge (the shoulders' either side of the doorway, taking the swept-up middle's water,
- * the busiest) and at the arch's two ends. Each gathers at the edge a moment, swelling, then lets go, stretching as it falls.)
+ * the busiest; over the door's bamboo too, its drops ending in its leaves) and at the arch's two ends. Each gathers at the edge a moment,
+ * swelling, then lets go, stretching as it falls, and ends on what's under it.)
  * (The stones wet and darker, and the sun's shadows faint and soft under the cloud, are the ground's (ground.tsx's GROUND_WET, floors.tsx)
  * and the key light's (app/Scene, game/world/roomLights' shadowDepth))
  */
@@ -64,11 +65,55 @@ function spot(s: Streak) {
   s.x = AREA.x[0] + 0.3; s.z = AREA.z[1] - 0.1; s.floor = GROUND_Y
 }
 /**
- * Where the drips let go (the doorway's frame), how much water comes to each (roofShape's share: 1 a plain trough's), where its drops land:
- * the front's troughs' ends and the arch's (the front's frame let down: FACADE_DROP) onto the stones before it. None over the door's bamboo
+ * Where the drips let go (the doorway's frame), how much water comes to each (roofShape's share: 1 a plain trough's) and where its drops
+ * end (`land`, how: `ends`): the front's troughs' ends and the arch's (the front's frame let down: FACADE_DROP). Each drop ends on what's
+ * under it, as it is (landOf, again every LAND_AGAIN s while it rains: what's been moved in the editor, the bamboo's leaves as they sway):
+ * the gravel and the stones before the step (a ring of splash, as before), anything else flat and solid (a smaller ring on it); the door's
+ * bamboo's leaves, or anything not flat, quietly (into them, off it: no ring); nothing under it, the gravel
  */
-type Col = { x: number; y: number; z: number; share: number; land: number; ground: boolean }
-const COLS: Col[] = frontDrips().map(({ at, share }) => ({ x: at[0], y: at[1] - FACADE_DROP, z: at[2], share, land: GROUND_Y, ground: true }))
+type Col = { x: number; y: number; z: number; share: number; land: number; ends: number }
+const ON_GROUND = 0, ON_FLAT = 1, QUIET = 2
+const COLS: Col[] = frontDrips().map(({ at, share }) => ({ x: at[0], y: at[1] - FACADE_DROP, z: at[2], share, land: GROUND_Y, ends: ON_GROUND }))
+const LAND_AGAIN = 8
+const LAND_RAY = new THREE.Raycaster(), LAND_HITS: THREE.Intersection[] = [], LAND_FROM = new THREE.Vector3(), LAND_DOWN = new THREE.Vector3(0, -1, 0)
+const LAND_SPHERE = new THREE.Sphere(), LAND_N = new THREE.Matrix3(), LAND_UP = new THREE.Vector3()
+/** the places in the world (for landTargets) */
+const COLS_W = COLS.map(() => new THREE.Vector3())
+/** what a drop can end on round the doorway (`root`, the doorway's group; `group` the drips' frame): the meshes seen there under one of the
+ * places, not the people (no ray into a skinned one: they're dear), nothing see-through (the rain's own, the glows), no unseen box a pointer
+ * finds (the bamboo's, the lanterns') */
+function landTargets(root: THREE.Object3D, group: THREE.Object3D, out: THREE.Object3D[]) {
+  out.length = 0
+  for (let i = 0; i < COLS.length; i++) group.localToWorld(COLS_W[i].set(COLS[i].x, COLS[i].y, COLS[i].z))
+  root.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material)) return
+    const mat = m.material as THREE.Material
+    if (!mat || mat.transparent || !mat.visible || !mat.colorWrite) return
+    for (let a: THREE.Object3D | null = m; a && a !== root; a = a.parent) if (!a.visible) return
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere()
+    LAND_SPHERE.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld)
+    const c = LAND_SPHERE.center, r = LAND_SPHERE.radius
+    for (const w of COLS_W) if (c.y - r < w.y && (c.x - w.x) ** 2 + (c.z - w.z) ** 2 < r * r) { out.push(m); return }
+  })
+}
+/** where the drops off `c` end: straight down from just under its edge onto `targets`, `group` the drips' frame */
+function landOf(c: Col, group: THREE.Object3D, targets: THREE.Object3D[]) {
+  LAND_FROM.set(c.x, c.y - 0.01, c.z)
+  group.localToWorld(LAND_FROM)
+  LAND_RAY.set(LAND_FROM, LAND_DOWN.set(0, -1, 0))
+  LAND_HITS.length = 0
+  LAND_RAY.intersectObjects(targets, false, LAND_HITS)
+  const h = LAND_HITS[0]
+  const y = h ? group.worldToLocal(h.point).y : GROUND_Y
+  if (!h || y <= GROUND_Y + 0.03) { c.land = GROUND_Y; c.ends = ON_GROUND; return }
+  c.land = y
+  // (a ring only on what's flat and faces up, not among the bamboo's leaves (cards cut out by their picture: BarFurnish's toonOf))
+  const mat = (h.object as THREE.Mesh).material as THREE.Material
+  const leaf = mat.alphaTest > 0 || /Lea(f|ves)/.test(h.object.name) || /Cutout|Lea(f|ves)/.test(mat.name)
+  const up = h.face ? LAND_UP.copy(h.face.normal).applyMatrix3(LAND_N.getNormalMatrix(h.object.matrixWorld)).normalize().y : 0
+  c.ends = !leaf && up > 0.85 ? ON_FLAT : QUIET
+}
 /** how fast the rain falls (the bar's units a second: twice the metres) and the drips' gravity; how long a splash lasts (s) */
 const FALL = 11, GRAVITY = 19.6, SPLASH_S = 0.32
 
@@ -144,13 +189,26 @@ export const DoorRain = memo(function DoorRain() {
     const cl = COLS.map(() => ({ next: rnd(0, 1.2), bead: -1, beadS: BEAD_S }))
     const dr = Array.from({ length: DROPS }, () => ({ col: -1, y: 0, v: 0 }))
     const sp = Array.from({ length: SPLASHES }, () => ({ x: 0, y: 0, z: 0, r: 1, t: 1 }))
-    return { streaks, drops, splashes, st, cl, dr, sp, m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '' }
+    // (where the drops end: measured as a shower starts and again while it rains, a place a frame (`landing`: the next one, all done at
+    // COLS.length), onto `targets`)
+    return { streaks, drops, splashes, st, cl, dr, sp, m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[] }
   }, [])
+  const group = useRef<THREE.Group>(null)
   useEffect(() => () => { for (const m of [made.streaks, made.drops, made.splashes]) m.dispose() }, [made])
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05), k = RAIN_NOW.k
     const { streaks, drops, splashes, st, cl, dr, sp, m4, col } = made
     const on = k > 0.02
+    // (what's under each place: looked for as a shower starts and every LAND_AGAIN s while it rains, one place a frame)
+    const g = group.current
+    if (on && g?.parent) {
+      made.landAgain -= dt
+      if (made.landAgain <= 0 && made.landing >= COLS.length) { made.landAgain = LAND_AGAIN; landTargets(g.parent, g, made.targets); made.landing = 0 }
+      if (made.landing < COLS.length) {
+        landOf(COLS[made.landing++], g, made.targets)
+        if (made.landing >= COLS.length) made.targets.length = 0
+      }
+    } else if (made.landAgain !== 0 || made.landing < COLS.length) { made.landAgain = 0; made.landing = COLS.length; made.targets.length = 0 }
     let anySplash = false, anyDrop = false
     for (let i = 0; i < SPLASHES; i++) if (sp[i].t < 1) { anySplash = true; break }
     for (let i = 0; i < DROPS; i++) if (dr[i].col >= 0) { anyDrop = true; break }
@@ -205,10 +263,12 @@ export const DoorRain = memo(function DoorRain() {
       d.y -= d.v * dt
       if (d.y <= at.land) {
         d.col = -1
+        // (into the bamboo's leaves, off what's not flat: gone)
+        if (at.ends === QUIET) continue
         for (let j = 0; j < SPLASHES; j++) if (sp[j].t >= 1) {
-          // (on the gravel's stepping stones' tops, as before; on a stone or the front's foot just over it, and smaller)
-          const s = sp[j]
-          s.x = at.x + rnd(-0.01, 0.01); s.z = at.z + rnd(-0.01, 0.01); s.y = at.ground ? GROUND_Y + 0.0155 : at.land + 0.006; s.r = at.ground ? 1 : 0.6; s.t = 0
+          // (on the gravel's stepping stones' tops, as before; on anything else just over it, and smaller)
+          const s = sp[j], ground = at.ends === ON_GROUND
+          s.x = at.x + rnd(-0.01, 0.01); s.z = at.z + rnd(-0.01, 0.01); s.y = ground ? GROUND_Y + 0.0155 : at.land + 0.006; s.r = ground ? 1 : 0.6; s.t = 0
           break
         }
         continue
@@ -235,7 +295,7 @@ export const DoorRain = memo(function DoorRain() {
     if (splashes.instanceColor) splashes.instanceColor.needsUpdate = true
   })
   return (
-    <group name="door-rain">
+    <group name="door-rain" ref={group}>
       <primitive object={made.streaks} />
       <primitive object={made.drops} />
       <primitive object={made.splashes} />

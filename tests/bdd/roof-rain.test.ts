@@ -69,7 +69,7 @@ feature('下雨時前段屋頂的水往下滑（第 1611 項）', () => {
     and('水流不多：前段整片不到 2,500 個三角面', () => expect(flows.reduce((n, f) => n + (f.rows.length - 1) * 4, 0)).toBeLessThan(2500))
   })
 
-  scenario('滴水從簷口板的下緣落下，不在半空中；竹子那段不滴', ({ then, and }) => {
+  scenario('滴水從簷口板的下緣落下，不在半空中；每條流到簷口的瓦溝都滴，竹子上方的也是', ({ then, and }) => {
     const drips = frontDrips()
     then('每一滴都在那裡簷口板下緣的正下方幾公釐（唐破風兩側翹起的地方也一樣）', () => {
       for (const { at } of drips) {
@@ -80,7 +80,10 @@ feature('下雨時前段屋頂的水往下滑（第 1611 項）', () => {
       }
       expect(Math.max(...drips.map((d) => d.at[1]))).toBeGreaterThan(Math.min(...drips.map((d) => d.at[1])) + 0.02)
     })
-    and('竹子上方沒有滴水', () => { for (const { at } of drips) expect(at[0] > BAMBOO_X[0] && at[0] < BAMBOO_X[1], `${at[0]}`).toBe(false) })
+    and('流到簷口的每一條瓦溝（與唐破風兩端）都有滴水，竹子上方那幾條也是（水落進竹葉裡）', () => {
+      expect(drips.length).toBe(frontFlows().filter((f) => f.drip).length)
+      expect(drips.filter(({ at }) => at[0] > BAMBOO_X[0] && at[0] < BAMBOO_X[1]).length).toBeGreaterThan(0)
+    })
   })
 
   scenario('水流貼著瓦面上方幾公釐：不切進瓦，也不浮起來', ({ then, and }) => {

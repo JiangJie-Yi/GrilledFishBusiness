@@ -83,8 +83,8 @@ export const PLINTH_X = [
   Math.min(KARA_X + 0.048, ...ROLLS_X.filter((x) => x > KARA_X).map((x) => x - 0.026)),
 ] as const
 export const PLINTH_Z = EAVE_Z[1] - 0.03
-/** the rain's way by the door's bamboo (x along the front, in the doorway's frame): no drop falls through it (doorRain's streaks keep out of it
- * as well, up to 1.4 out to the street) */
+/** the door's bamboo's reach along the front (x, in the doorway's frame): doorRain's streaks keep out of it, up to 1.4 out to the street;
+ * the eave's drips over it fall into its leaves (doorRain's landing) */
 export const BAMBOO_X = [0.38, 1.02] as const
 
 /** how high the roof is over (x, z) in the front's frame, for the rain falling on it: over the rolls' crests (a streak ends there, not in a
@@ -260,9 +260,11 @@ export function frontFlows(): Flow[] {
 }
 
 /** where the front's water lets go of its eave (its frame before it's let down) and how much water comes to each (1 a plain trough's): every
- * trough's end that reaches the edge and the arch's two ends, but over the door's bamboo (no drop falls through it) */
+ * trough's end that reaches the edge and the arch's two ends. Over the door's bamboo too: its three troughs' water leaves the eave there as
+ * the others' does (item 834's drips kept clear of the bamboo: each fell to the gravel, through its leaves); where each drop ends is
+ * doorRain's, on what's under it: there the bamboo's leaves */
 export function frontDrips() {
   const out: { at: P3; share: number }[] = []
-  for (const f of frontFlows()) if (f.drip && !(f.drip[0] > BAMBOO_X[0] && f.drip[0] < BAMBOO_X[1])) out.push({ at: f.drip, share: f.share })
+  for (const f of frontFlows()) if (f.drip) out.push({ at: f.drip, share: f.share })
   return out
 }
