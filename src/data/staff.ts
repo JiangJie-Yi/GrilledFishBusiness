@@ -11,6 +11,7 @@
 // rest.
 
 import { MIN_WAGE } from './osaka'
+import { FATIGUE } from './fatigue'
 
 export type Role = 'chef' | 'sous' | 'cashier' | 'server' | 'stock' | 'manager'
 /** how someone looks, for their picture: a woman or a man, young, middle-aged or older */
@@ -112,11 +113,12 @@ export const TIER_ODDS: Record<Tier, number> = { special: 0.15, elite: 0.09, rar
 export const hasSkill = (w: Pick<Worker, 'skills'>, k: SkillId) => !!w.skills?.includes(k)
 const skillsOf = (w: Pick<Worker, 'skills'>) => (w.skills ?? []).map((k) => SKILLS[k])
 const product = (xs: (number | undefined)[]) => xs.reduce<number>((a, x) => a * (x ?? 1), 1)
-/** fatigue (0..100) from which they're worn out (the owner's: then they work at half, and it shows beside them; raised a little, 80 → 85) */
-export const TIRED_AT = 85
+/** fatigue (0..100) from which they're worn out (the owner's: then they work at half, and it shows beside them; raised a little, 80 → 85)
+ * (item 1624: fatigue's numbers are all in data/fatigue now, each under its old name here) */
+export const TIRED_AT = FATIGUE.tiredAt
 export const isTired = (fatigue: number) => fatigue >= TIRED_AT
 /** how much faster the deep night (game/hours' isLate) wears them (but those whose skill says not: the night owl) */
-export const LATE_TIRE = 1.5
+export const LATE_TIRE = FATIGUE.lateTimes
 /** what their skills make of how well they work just now (×; 1 with none) */
 export const skillBoost = (w: Pick<Worker, 'skills'>, late: boolean) => product(skillsOf(w).flatMap((k) => [k.skill, late ? k.late : k.early]))
 /** what their skills make of how fast they get about just now (×; 1 with none) */
@@ -128,15 +130,15 @@ export const effective = (w: Pick<Worker, 'skill' | 'skills'>, fatigue: number, 
 export const paceOf = (fatigue: number, boost = 1) => (isTired(fatigue) ? 0.5 : 1) * boost
 
 /** fatigue gained per hour at work, of the game's clock (from opening till they've gone home: the shop's hours (game/hours) are twelve of
- * them, and the closing up after; the owner's: as in the real world, all the time they're on the clock): the lower the stamina, the faster;
- * one of stamina 30 worn out under six hours in, by the end of the shift even one of 90 */
-export const tirePerHour = (w: Pick<Worker, 'stamina'>) => 6 + (100 - w.stamina) * 0.12
+ * them, and the closing up after; the owner's: as in the real world, all the time they're on the clock): the lower the stamina, the faster.
+ * (item 1624) Busy all night, the hands of middling stamina and up see it out, the weakest worn out in its last two hours (data/fatigue) */
+export const tirePerHour = (w: Pick<Worker, 'stamina'>) => FATIGUE.busyBase + (100 - w.stamina) * FATIGUE.perStaminaShort
 /** fatigue gained per hour at work just now: faster in the deep night (LATE_TIRE, but not for those whose skill says not), and as their
  * skills make it */
 export const tireNow = (w: Pick<Worker, 'stamina' | 'skills'>, late: boolean) =>
   tirePerHour(w) * (late && skillsOf(w).every((k) => k.lateTire !== false) ? LATE_TIRE : 1) * product(skillsOf(w).map((k) => k.tire))
 /** fatigue shed per hour with the shop shut: the twelve hours between closing and opening rest anyone fully */
-export const restPerHour = 12
+export const restPerHour = FATIGUE.restPerHour
 
 /**
  * What they're about just now, at work (the owner's, 2026-11-09): busy at something; standing by with nothing to do (待命), tiring very
@@ -147,8 +149,8 @@ export type Activity = 'busy' | 'idle' | 'slack'
 /** how long (the game's seconds) with nothing to do before standing by turns to slacking */
 export const SLACK_AFTER = 20
 /** standing by: this much of their tiring; slacking: this much of a rest's shedding */
-export const IDLE_TIRE = 0.2
-export const SLACK_REST = 0.35
+export const IDLE_TIRE = FATIGUE.idleShare
+export const SLACK_REST = FATIGUE.slackRestShare
 export const activityOf = (idle: number | undefined): Activity => (idle === undefined ? 'busy' : idle >= SLACK_AFTER ? 'slack' : 'idle')
 /** their fatigue after `hours` (the game's) at work, tiring at `perHour` (tireNow) busy, as they're about */
 export function workFatigue(fatigue: number, perHour: number, act: Activity, hours: number) {
