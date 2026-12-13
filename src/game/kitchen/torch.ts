@@ -115,41 +115,71 @@ export function coldSpot(sticks: readonly (BedStick | null | undefined)[], from:
 }
 
 /**
- * One use's beats, in order, and their seconds (the shop's): `reach` the hands out to it where it lies on the table (leant in to it); `lift`
- * it up off the table and back toward the body, a step back from the table with it, its nozzle tipped up (still the way it lay: it's behind
- * the seasonings' rack, its wand never swept through what stands on that); `aim` turned to the fire, a step in, the hands up over the rack,
- * the nozzle swung over and down at the coals, a touch past and back; `click` the trigger squeezed (a hair's dip before it, the piezo's
- * click, the flame popping on, a little big at first, and the hands jolted back a centimetre); `spray` the flame held on the coals, the
- * hands steady and the body leant a little back from the heat, the nozzle drawn slowly over the bed; `off` the trigger let go, the flame
- * dying, the hands lifting as its push goes; `lower` the nozzle up again, a step back, turned back to where it lies; `set` a step over to
- * its place, down level, laid there, settling, the hands back.
+ * One use's beats, in order, and their seconds (the shop's): `reach` the hands out to it where it lies on the table (leant in to it);
+ * `lift` it up off the table and back toward the body, a step back from the table with it, its nozzle tipped up (still the way it lay: it's
+ * behind the seasonings' rack, its wand never swept through what stands on that); `aim` turned to the fire and the hands raised all the
+ * way, only then a step in over the rack, the nozzle swung down at the coals as it goes over, a touch past and back; `click` the trigger
+ * squeezed (a hair's dip before it, the piezo's click, the flame popping on, a little big at first, and the hands jolted back a
+ * centimetre); `spray` the flame held on the coals, the hands steady and the body leant a little back from the heat, the nozzle drawn
+ * slowly over the bed; `off` the trigger let go, the flame dying, the hands lifting as its push goes; `lower` the nozzle up again, a step
+ * back, only then the hands down and it turned back the way it lay; `set` a step over to its place, down level, laid there, settling, the
+ * hands back. (Its user's waited on before it's taken up and before it's let go of: torchTick.)
  */
 export type TorchPhase = 'reach' | 'lift' | 'aim' | 'click' | 'spray' | 'off' | 'lower' | 'set'
 export const TORCH_SPRAY_S = 2.6
 export const TORCH_BEATS: readonly { phase: TorchPhase; s: number }[] = [
-  { phase: 'reach', s: 0.45 }, { phase: 'lift', s: 0.6 }, { phase: 'aim', s: 0.55 }, { phase: 'click', s: 0.3 },
-  { phase: 'spray', s: TORCH_SPRAY_S }, { phase: 'off', s: 0.3 }, { phase: 'lower', s: 0.55 }, { phase: 'set', s: 0.6 },
+  { phase: 'reach', s: 0.45 }, { phase: 'lift', s: 0.6 }, { phase: 'aim', s: 0.7 }, { phase: 'click', s: 0.3 },
+  { phase: 'spray', s: TORCH_SPRAY_S }, { phase: 'off', s: 0.3 }, { phase: 'lower', s: 0.6 }, { phase: 'set', s: 0.6 },
 ]
 /** a whole use (seconds) */
 export const TORCH_USE_S = TORCH_BEATS.reduce((a, b) => a + b.s, 0)
 /** from when in the click the trigger's in (its click heard, the flame on) */
 export const CLICK_AT = 0.4
 
-/** where in a use `t` seconds in is: the beat, how far through it (0..1), and its place in the list; past the end, the last beat done */
-export function torchBeat(t: number): { phase: TorchPhase; k: number; i: number } {
+/** where in a use `t` seconds in is: the beat, how far through it (0..1), and its place in the list; past the end, the last beat done. Into
+ * `out` (made if not given: the scene's own, and this module's below, each frame) */
+export type TorchBeatNow = { phase: TorchPhase; k: number; i: number }
+export function torchBeat(t: number, out: TorchBeatNow = { phase: 'reach', k: 0, i: 0 }): TorchBeatNow {
   let from = 0
   for (let i = 0; i < TORCH_BEATS.length; i++) {
     const b = TORCH_BEATS[i]
-    if (t < from + b.s) return { phase: b.phase, k: Math.max(0, (t - from) / b.s), i }
+    if (t < from + b.s) { out.phase = b.phase; out.k = Math.max(0, (t - from) / b.s); out.i = i; return out }
     from += b.s
   }
-  return { phase: 'set', k: 1, i: TORCH_BEATS.length - 1 }
+  out.phase = 'set'; out.k = 1; out.i = TORCH_BEATS.length - 1
+  return out
+}
+// (this module's own, for the functions below: each takes its beat out of it at once)
+const BEAT: TorchBeatNow = { phase: 'reach', k: 0, i: 0 }
+const STARTS = {} as Record<TorchPhase, number>
+{
+  let from = 0
+  for (let i = 0; i < TORCH_BEATS.length; i++) { STARTS[TORCH_BEATS[i].phase] = from; from += TORCH_BEATS[i].s }
 }
 /** when (seconds into a use) a beat begins */
-export const beatAt = (phase: TorchPhase) => {
-  let from = 0
-  for (const b of TORCH_BEATS) { if (b.phase === phase) return from; from += b.s }
-  return from
+export const beatAt = (phase: TorchPhase) => STARTS[phase]
+
+/**
+ * Where its user's hands have to be before it goes on (seconds into a use): at it where it lies before it's taken up (the reach's end), and
+ * back over its place before it's let go of (the set's middle, as it's down level). He may be a step behind the beats (the owner eased over,
+ * the second cook walked): without these it would fly to his hands, or out of them to its place. The use waits on him there, TORCH_WAIT_S
+ * at the most at each, then goes on as it is (never held up for good).
+ */
+export const TORCH_WAITS: readonly number[] = [beatAt('lift'), beatAt('set') + 0.5 * TORCH_BEATS[TORCH_BEATS.length - 1].s]
+export const TORCH_WAIT_S = 1.2
+/** a use's clock: seconds into it (`t`), and how long it's waited on its user at the wait it's at (`waited`) */
+export type TorchClock = { t: number; waited: number }
+/** the use's clock `dt` seconds (the shop's) on, held at a wait (TORCH_WAITS) while its user's hands aren't there yet (`there`) */
+export function torchTick(c: TorchClock, dt: number, there: boolean) {
+  const to = c.t + dt
+  for (let i = 0; i < TORCH_WAITS.length; i++) {
+    const w = TORCH_WAITS[i]
+    if (c.t <= w && to > w) {
+      if (!there && c.waited < TORCH_WAIT_S) { c.waited += dt; c.t = w; return }
+      c.waited = 0
+    }
+  }
+  c.t = to
 }
 
 /** eased in and out (cubic) */
@@ -170,7 +200,7 @@ export const easeOutBack = (k: number, o = 1.70158) => 1 + (o + 1) * (k - 1) ** 
  */
 export type TorchPose = { held: number; rise: number; high: number; step: number; face: number; yaw: number; up: number; aim: number; slide: number; settle: number }
 export function torchPose(t: number, out: TorchPose = { held: 0, rise: 0, high: 0, step: 0, face: 0, yaw: 0, up: 0, aim: 0, slide: 0, settle: 0 }): TorchPose {
-  const { phase, k } = torchBeat(t)
+  const { phase, k } = torchBeat(t, BEAT)
   out.slide = 0
   out.settle = 0
   switch (phase) {
@@ -183,15 +213,18 @@ export function torchPose(t: number, out: TorchPose = { held: 0, rise: 0, high: 
       out.up = ease01((k - 0.25) / 0.75); out.aim = 0
       break
     case 'aim':
-      out.held = 1; out.rise = 1; out.high = ease01((k - 0.05) / 0.85); out.step = 1 + ease01((k - 0.2) / 0.8); out.face = ease01(k / 0.55)
-      out.yaw = ease01(k / 0.6); out.up = 1; out.aim = k < 0.3 ? 0 : easeOutBack((k - 0.3) / 0.7, 1.2)
+      // (item 1562: up first, the step in after (the hands all the way up before it's over the rack: they're drawn a beat behind), turned
+      // to the fire meanwhile, the nozzle down only as it's stepped in (its wand never dipped into what stands on the rack))
+      out.held = 1; out.rise = 1; out.high = ease01(k / 0.45); out.step = 1 + ease01((k - 0.25) / 0.75); out.face = ease01(k / 0.55)
+      out.yaw = ease01(k / 0.6); out.up = 1; out.aim = k < 0.45 ? 0 : easeOutBack((k - 0.45) / 0.55, 1.2)
       break
     case 'click': case 'spray': case 'off':
       out.held = 1; out.rise = 1; out.high = 1; out.step = 2; out.face = 1; out.yaw = 1; out.up = 1; out.aim = 1
       break
     case 'lower':
-      out.held = 1; out.rise = 1; out.high = 1 - ease01((k - 0.15) / 0.85); out.step = 2 - ease01(k / 0.7); out.face = 1 - ease01((k - 0.35) / 0.65)
-      out.yaw = 1 - ease01((k - 0.3) / 0.7); out.up = 1; out.aim = 1 - ease01(k / 0.5)
+      // (the other way: the nozzle up, the step back, and only then the hands down and the torch turned back the way it lay)
+      out.held = 1; out.rise = 1; out.high = 1 - ease01((k - 0.4) / 0.6); out.step = 2 - ease01(k / 0.6); out.face = 1 - ease01((k - 0.4) / 0.6)
+      out.yaw = 1 - ease01((k - 0.4) / 0.6); out.up = 1; out.aim = 1 - ease01(k / 0.45)
       break
     case 'set':
       out.held = 1 - ease01((k - 0.5) / 0.25); out.rise = 1 - ease01((k - 0.1) / 0.4); out.high = 0; out.step = 1 - ease01(k / 0.45); out.face = 0
@@ -205,7 +238,7 @@ export function torchPose(t: number, out: TorchPose = { held: 0, rise: 0, high: 
 /** how far (0 none .. 1 a full flame; a little over as it pops on) the flame's out of the nozzle `t` seconds into a use: none till the
  * trigger's in (CLICK_AT of the click), popping on past its size and back (easeOutBack), held through the spray, dying away in the off */
 export function flameOf(t: number): number {
-  const { phase, k } = torchBeat(t)
+  const { phase, k } = torchBeat(t, BEAT)
   if (phase === 'click') return k < CLICK_AT ? 0 : easeOutBack(Math.min(1, (k - CLICK_AT) / (1 - CLICK_AT)), 2.4)
   if (phase === 'spray') return 1
   if (phase === 'off') return (1 - k) ** 2
@@ -222,7 +255,7 @@ export const torchHeats = (t: number) => flameOf(t) >= 0.5
  */
 export type TorchBodyNow = { lean: number; jolt: number; tremble: number }
 export function torchBody(t: number, out: TorchBodyNow = { lean: 0, jolt: 0, tremble: 0 }): TorchBodyNow {
-  const { phase, k } = torchBeat(t)
+  const { phase, k } = torchBeat(t, BEAT)
   out.jolt = 0
   out.tremble = 0
   switch (phase) {
@@ -244,7 +277,7 @@ export function torchBody(t: number, out: TorchBodyNow = { lean: 0, jolt: 0, tre
 }
 /** the nozzle drawn slowly to and fro over the bed through the spray (radians about the up axis), eased in and out of it */
 export function torchSweep(t: number): number {
-  const { phase, k } = torchBeat(t)
+  const { phase, k } = torchBeat(t, BEAT)
   if (phase !== 'spray') return 0
   const s = k * TORCH_SPRAY_S
   return 0.16 * Math.sin(s * 2.1) * Math.min(1, s / 0.4) * Math.min(1, (TORCH_SPRAY_S - s) / 0.4)

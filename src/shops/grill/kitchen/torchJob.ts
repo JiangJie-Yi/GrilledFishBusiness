@@ -23,6 +23,8 @@ export const TORCH = keep(import.meta.hot, 'TORCH', {
   leg: 'use' as 'go' | 'use' | 'back',
   /** seconds (the shop's) into this use (game/kitchen/torch's TORCH_BEATS) */
   t: 0,
+  /** how long (the shop's seconds) it's waited on its user's hands at the wait it's at (game/kitchen/torch's torchTick) */
+  waited: 0,
   /** seconds (the shop's) since it was last put back (Infinity: not yet today) */
   since: Infinity,
   /** its flame on the coals just now (from half a flame, and reaching them): the bed catches faster (stage's heat) and glows up faster (Roasting) */

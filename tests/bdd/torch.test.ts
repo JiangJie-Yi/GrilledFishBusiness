@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { STICK_R } from '@/game/kitchen/coalPile'
-import { CLICK_AT, KINDLE_R, TORCH_BEATS, TORCH_CATCH, TORCH_COLD, TORCH_COOL_S, TORCH_CROWD, TORCH_GAP, TORCH_KINDLE, TORCH_LOAD, TORCH_SPRAY_S, TORCH_USE_S, TORCH_WANT, beatAt,
-  coldSpot, flameOf, kindleBoost, torchBeat, torchBody, torchCall, torchHeatStep, torchHeats, torchPose, torchSweep, type TorchNow } from '@/game/kitchen/torch'
+import { CLICK_AT, KINDLE_R, TORCH_BEATS, TORCH_CATCH, TORCH_COLD, TORCH_COOL_S, TORCH_CROWD, TORCH_GAP, TORCH_KINDLE, TORCH_LOAD, TORCH_SPRAY_S, TORCH_USE_S, TORCH_WAITS,
+  TORCH_WAIT_S, TORCH_WANT, beatAt, coldSpot, flameOf, kindleBoost, torchBeat, torchBody, torchCall, torchHeatStep, torchHeats, torchPose, torchSweep, torchTick,
+  type TorchNow } from '@/game/kitchen/torch'
 import { FIRE_CATCH, heatStep } from '@/game/money/economy'
 
 /** a busy opening: the crowd in, the hearth cold, a few handfuls just put on (the bed at 0.54, the heat still at 0.2), the owner free at his fire */
@@ -159,18 +160,21 @@ feature('噴燈：人多、炭火起得太慢時，老闆或二廚拿噴燈加�
       expect(end.up).toBeCloseTo(1, 3)
       expect(end.held).toBe(1)
     })
-    and('對準的時候：手先舉高，人跟著往前一步（不會人先過去、手還低低的）', () => {
-      for (let t = beatAt('aim'); t < beatAt('click'); t += 0.01) {
+    and('對準的時候：手先整個舉高，人才往前一步跨到架子上方；火口在手舉到頂以後才壓下來對準炭', () => {
+      for (let t = beatAt('aim'); t < beatAt('click'); t += 0.005) {
         const p = torchPose(t)
         expect(p.step - 1).toBeLessThanOrEqual(p.high + 1e-9)
+        if (p.step - 1 > 0.3) expect(p.high).toBeGreaterThan(0.999)
+        if (p.aim > 0) expect(p.high).toBeGreaterThan(0.999)
       }
       const at = torchPose(beatAt('click'))
       expect([at.step, at.face, at.yaw, at.high, at.aim]).toEqual([2, 1, 1, 1, 1])
     })
-    and('放回去：先退一步、手才放低，火管轉回原本的方向，放平了才鬆手', () => {
-      for (let t = beatAt('lower'); t < beatAt('set'); t += 0.01) {
+    and('放回去：火口先抬起來、退一步，手才放低、火管才轉回原本的方向，放平了才鬆手', () => {
+      for (let t = beatAt('lower'); t < beatAt('set'); t += 0.005) {
         const p = torchPose(t)
         expect(p.step - 1).toBeLessThanOrEqual(p.high + 1e-9)
+        if (p.high < 0.999 || p.yaw < 0.999) { expect(p.step - 1).toBeLessThan(0.3); expect(p.aim).toBeLessThan(0.01) }
       }
       const end = torchPose(beatAt('set') - 1e-6)
       expect(end.step).toBeCloseTo(1, 3)
@@ -178,6 +182,45 @@ feature('噴燈：人多、炭火起得太慢時，老闆或二廚拿噴燈加�
       for (let t = beatAt('set'); t < TORCH_USE_S; t += 0.01) {
         const p = torchPose(t)
         if (p.held < 1) { expect(p.up).toBeLessThan(0.05); expect(p.step).toBeLessThan(0.05); expect(p.rise).toBeLessThan(0.05) }
+      }
+    })
+  })
+
+  scenario(`拿起來之前、放回去鬆手之前，手還沒到噴燈那裡就等他（最多 ${TORCH_WAIT_S} 秒），到了才繼續`, ({ given, then, and }) => {
+    const run = (there: (t: number) => boolean, until: number) => {
+      const c = { t: 0, waited: 0 }
+      const seen: number[] = []
+      for (let i = 0; i < 2000 && c.t < until; i++) { torchTick(c, 1 / 60, there(c.t)); seen.push(c.t) }
+      return seen
+    }
+    given('兩個等他的時候：伸手拿起之前、放回去放平了、鬆手之前', () => {
+      expect(TORCH_WAITS).toEqual([beatAt('lift'), beatAt('set') + 0.3])
+      expect(torchPose(TORCH_WAITS[0]).held).toBe(0)
+      const set = torchPose(TORCH_WAITS[1])
+      expect(set.held).toBe(1)
+      expect(set.rise).toBeLessThan(0.01)
+      expect(set.up).toBeLessThan(0.01)
+      expect(set.step).toBeLessThan(0.01)
+    })
+    then('手一直在那裡：照常走，不停', () => {
+      const seen = run(() => true, TORCH_USE_S)
+      expect(seen.length).toBeLessThan(TORCH_USE_S * 60 + 2)
+    })
+    and('手還沒到：停在拿起之前，到了就接著拿', () => {
+      const arrive = 0.9
+      let clock = 0
+      const seen = run((t) => { clock += 1 / 60; return clock > arrive }, beatAt('aim'))
+      const held = seen.filter((t) => t === TORCH_WAITS[0]).length / 60
+      expect(held).toBeGreaterThan(arrive - TORCH_WAITS[0] - 0.05)
+      expect(held).toBeLessThan(arrive - TORCH_WAITS[0] + 0.05)
+    })
+    and(`一直沒到：最多等 ${TORCH_WAIT_S} 秒就照常放下（不會卡住）`, () => {
+      const seen = run(() => false, TORCH_USE_S)
+      expect(seen[seen.length - 1]).toBeGreaterThanOrEqual(TORCH_USE_S)
+      for (const w of TORCH_WAITS) {
+        const held = seen.filter((t) => t === w).length / 60
+        expect(held).toBeGreaterThan(TORCH_WAIT_S - 0.05)
+        expect(held).toBeLessThan(TORCH_WAIT_S + 0.05)
       }
     })
   })

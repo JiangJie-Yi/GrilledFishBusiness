@@ -1,31 +1,32 @@
 /**
  * The kitchen's cassette torch (item 1562, the owner's 「然後烤台桌上增加噴燈，如果人多炭火生太慢，老闆或二廚會用噴燈加熱。」): lying on the cook
  * table's top to the left of the owner's notch, in the strip between the seasonings' rack and the big cutting board (blender/torch.py: a
- * charcoal lighter's long wand on a cassette can, as yakitori kitchens light their binchotan with), taken up with the shop busy and the fire
- * catching too slowly for it (game/kitchen/torch's torchCall: 人多 or 單多, the heat under what a busy kitchen wants, fresh charcoal on the
- * bed still to catch), by whoever's free: the owner at his fire with his hands empty, or with him away from it, the second cook from his
- * board (roasting/crewWalk walks him over to the owner's place and back). Reached for (a step to the notch's side), lifted, carried a step
- * back over, raised over the seasonings' rack (between the cook and the coals: his hands over the rack's two low dishes, the wasabi's and
- * the shichimi's, TORCH_ALONG) and pointed down at the sticks still black (game/kitchen/torch's coldSpot: on a stick, not the salt beside
- * it), his body turned a little off it (the can at his right shoulder, not before his face); the trigger squeezed (its click, the gas
- * catching), the flame held on them a few seconds, the nozzle drawn slowly over them, the body leant a little back from the heat; let go,
- * lowered, laid back in its place, rocking a moment on its round can. Under its flame the bed catches TORCH_CATCH times as fast
- * (app/domains/stage) and the sticks it's on glow up faster (Roasting's torchKindle, the nearer the faster), where it plays a red-hot spot
- * with a few sparks off it, the hearth's own flames up a little (FIRE_FLARE) and its firelight with them: no light of its own.
+ * charcoal lighter's long wand on a cassette can, as yakitori kitchens light their binchotan with), taken up with the shop busy and the
+ * fire catching too slowly for it (game/kitchen/torch's torchCall: 人多 or 單多, the heat under what a busy kitchen wants, fresh charcoal on
+ * the bed still to catch), by whoever's free: the owner at his fire with his hands empty, or with him away from it, the second cook from
+ * his board (roasting/crewWalk walks him over to the owner's place and back). Reached for (a step to the notch's side; taken up only once
+ * his hands are at it), lifted, carried a step back over with its nozzle tipped up, raised all the way first and only then stepped in over
+ * the seasonings' rack (between the cook and the coals: his hands over the rack's two low dishes, the wasabi's and the shichimi's,
+ * TORCH_ALONG), its nozzle tipped down at the sticks still black only as it goes over (game/kitchen/torch's coldSpot: on a stick, not the
+ * salt beside it), his body turned a little off it (the can off to his right); the trigger squeezed (its click, the gas catching), the
+ * flame held on them a few seconds, the nozzle drawn slowly over them, the body leant a little back from the heat; let go, the nozzle up, a
+ * step back, only then lowered and turned the way it lay, laid back in its place (let go of only once it's over it), rocking a moment on
+ * its round can. Under its flame the bed catches TORCH_CATCH times as fast (app/domains/stage) and the sticks it's on glow up faster
+ * (Roasting's torchKindle, the nearer the faster), where it plays a red-hot spot with a few sparks off it, the hearth's own flames up a
+ * little (FIRE_FLARE) and its firelight with them: no light of its own.
  *
  * Its flame (a blue cone in an orange tongue, one geometry, its colours and their fading in its points; drawn over what's behind it, not
  * added to it: over the white salt an added flame was white on white) as long as it takes to meet the bed (FLAME_MAX at the most), and the
- * hot spot (a soft dot, added to the coals) are drawn from load (their
- * programs made then: warmLater), shown only while it burns; its sparks are the hearth's sparks' material over again (one program), their
- * points written in place. Nothing's made in a frame.
+ * hot spot (a soft dot, added to the coals) are drawn from load (their programs made then: warmLater), shown only while it burns; its
+ * sparks are the hearth's sparks' material over again (one program), their points written in place. Nothing's made in a frame.
  */
 import { memo, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { tl, type Lang } from '@/data/i18n'
-import { CLICK_AT, TORCH_COOL_S, TORCH_USE_S, beatAt, coldSpot, flameOf, torchBeat, torchBody, torchCall, torchHeats, torchPose, torchSweep, type TorchBodyNow, type TorchNow,
-  type TorchPose } from '@/game/kitchen/torch'
+import { CLICK_AT, TORCH_COOL_S, TORCH_USE_S, beatAt, coldSpot, flameOf, torchBeat, torchBody, torchCall, torchHeats, torchPose, torchSweep, torchTick, type TorchBeatNow,
+  type TorchBodyNow, type TorchNow, type TorchPose } from '@/game/kitchen/torch'
 import { ON_DUTY, SHOP } from '@/game/world/shopState'
 import { SOFT_DOT } from '@/scene/effects/softDot'
 import { inkModel } from '@/scene/render/inkHull'
@@ -147,6 +148,10 @@ const GRIP_L = new THREE.Vector3(), REACH_S = new THREE.Vector3(), LIFT_S = new 
 const PHI = new THREE.Vector3(), FLAT0 = new THREE.Vector3()
 const POSE: TorchPose = { held: 0, rise: 0, high: 0, step: 0, face: 0, yaw: 0, up: 0, aim: 0, slide: 0, settle: 0 }
 const BODY: TorchBodyNow = { lean: 0, jolt: 0, tremble: 0 }
+const BEAT: TorchBeatNow = { phase: 'reach', k: 0, i: 0 }
+/** how near its place (flat) its user's hands have to be before it's taken up, and before it's let go of (game/kitchen/torch's waits): the
+ * owner's held before him are a few centimetres short of where they reach to */
+const THERE_R = 0.12
 /** (the Roasting frame) a place on the notch's step, `a` along and `l` out, brought into where its user can stand there (NOTCH_IN off its
  * sides, no nearer the fire than LAY_IN, no further back than his own place) */
 function notchAt(out: THREE.Vector3, a: number, l: number) {
@@ -281,6 +286,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
         if (who) {
           TORCH.who = who
           TORCH.t = 0
+          TORCH.waited = 0
           if (!coldSpot(TORCH.coals, HANDS_FLAT, COLD_REACH, TORCH.target)) TORCH.target.copy(AIM)
           TORCH.cut = false
           TORCH.uses[who]++
@@ -300,11 +306,19 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
       if (now - CHEF_TRIP.seenAt > 1500) { TORCH.who = null; TORCH.leg = 'use'; TORCH.body = null; TORCH.heating = false; FETCHER.busy = CHEF_TRIP.phase !== 'idle' }
       else if (TORCH.leg === 'go' && now - TORCH.sentAt > 60000) { TORCH.leg = 'back'; TORCH.since = 0 }
     }
-    // ---- in use: its time on (the shop's seconds), broken off if its user's gone (the owner away from his fire, edit mode, the shop shut)
+    // ---- in use: its time on (the shop's seconds), broken off if its user's gone (the owner away from his fire, edit mode, the shop shut);
+    // waiting on him before it's taken up and before it's let go of till his hands are at its place (last frame's: the owner's drawn ones,
+    // the second cook's reach the way he's turned; game/kitchen/torch's torchTick)
+    let there = true
+    if (TORCH.who === 'owner') there = Math.hypot(OWNER_GRILL.hand.x - TORCH.rest.x, OWNER_GRILL.hand.z - TORCH.rest.z) < THERE_R
+    else if (TORCH.who === 'second' && TORCH.body) {
+      const e = TORCH.body.matrixWorld.elements, f = Math.hypot(e[8], e[10]) || 1
+      there = Math.hypot(e[12] + (e[8] / f) * SECOND_OUT.reach - TORCH.rest.x, e[14] + (e[10] / f) * SECOND_OUT.reach - TORCH.rest.z) < THERE_R
+    }
     let using = false
     if (TORCH.who === 'owner') {
       if (edit || !ownerHere || !SHOP.open) end()
-      else { TORCH.t += dt; if (TORCH.t >= TORCH_USE_S) end(); else using = true }
+      else { torchTick(TORCH, dt, there); if (TORCH.t >= TORCH_USE_S) end(); else using = true }
     } else if (TORCH.who === 'second' && TORCH.leg === 'use') {
       if (edit || !TORCH.body?.parent || !SHOP.open) end()
       else {
@@ -313,13 +327,13 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
         if (ownerHere && !TORCH.cut && TORCH.t < beatAt('lift')) { end(); TORCH.since = TORCH_COOL_S }
         else {
           if (ownerHere && !TORCH.cut && TORCH.t >= beatAt('click') && TORCH.t < beatAt('off')) { TORCH.cut = true; TORCH.t = beatAt('off') }
-          TORCH.t += dt
+          torchTick(TORCH, dt, there)
           if (TORCH.t >= TORCH_USE_S) end(); else using = true
         }
       }
     }
     const t = TORCH.t
-    const beat = using ? torchBeat(t) : null
+    const beat = using ? torchBeat(t, BEAT) : null
     const pose = using ? torchPose(t, POSE) : null
     const bodyNow = using ? torchBody(t, BODY) : null
     // ---- the stick it's played on (game/kitchen/torch's coldSpot: the still-black sticks' nearest one, in the flame's reach), looked for
