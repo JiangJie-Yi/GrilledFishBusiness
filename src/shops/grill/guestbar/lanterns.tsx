@@ -399,8 +399,8 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
    * (Movable, a hanging one's), measured as it's put up and kept out of sight till then: taken with it hanging straight, the same every time;
    * taken wherever its sway was, the lantern and its arm came up as much as a centimetre off from one load to the next */
   const swayFrom = useRef(-1)
-  const pose = useMemo(fishPoseNew, [])
-  const wave = useMemo(fishWaveNew, [])
+  const pose = useMemo(() => fishPoseNew(), [])
+  const wave = useMemo(() => fishWaveNew(), [])
   const fish = useMemo(() => {
     // (its shapes the loaded model's but for what bends, the paper and the fins: their own copies; its looks the shared ones)
     const r = gltf.scene.clone(true)
