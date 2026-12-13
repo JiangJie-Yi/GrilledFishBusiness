@@ -10,6 +10,13 @@ export const DRUM_LID = { stop: 1.62, lifted: 1.2, pushed: 1.38, fall: 16 }
  * pushing it from open to where it falls */
 export const DRUM_LIFT = { t: 0.4, v: 2.4 }, DRUM_PUSH = { t: 0.3, v: 0.9 }
 
+/** (item 1631) the wheelie bins' lids at the shop's door (guestbar/recycleCart), the same way: where one rests open (on its stop, a little
+ * past upright, leaning back toward the handle), where the hand lets it go as it lifts it and as it pushes it shut, the pull of its weight;
+ * and the hand's moves. Their own step had the drum's first bounce on the rim: at slow frames (0.05 s) a lid pushed shut knocked on it 188
+ * times in 10 seconds and never lay still */
+export const CART_LID = { stop: 1.75, lifted: 1.25, pushed: 1.42, fall: 18 }
+export const CART_LIFT = { t: 0.42, v: 2.6 }, CART_PUSH = { t: 0.3, v: 0.9 }
+
 export type LidSpec = { stop: number; fall: number }
 export type LidSwing = { a: number; v: number; hit: boolean }
 /** what it knocked on in a step, how fast it was turning as it did, and whether it's the first knock since it was let go (its sound) */
