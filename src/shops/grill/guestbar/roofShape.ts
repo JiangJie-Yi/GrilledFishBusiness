@@ -292,7 +292,8 @@ export function fishFlow(side: -1 | 1, z: number): Flow {
     (_s, i) => [0, 0.8, 0.9, 0.75][i])
   return { rows, drip: [side * (w2 + 0.003), fishUnder(w2) - 0.003, z], share: FISH_SHARE }
 }
-/** where a drip off the till's side little roof lands (its frame's y), its slope (-1 out past the front's end, 1 toward the doorway) and pan
- * (FISH_PANS): measured, tests/e2e/_roof1611.mjs (rays down from under its eave): the front's foot, the stone plinth before it, the gravel, and
- * the stone lantern's hat (null: the gravel, doorRain's ground) */
-export const FISH_LANDS: Record<-1 | 1, (number | null)[]> = { [-1]: [0.02, -0.323, null, null], 1: [0.02, -0.323, null, 0.538] }
+/** where a drip off the till's side little roof lands (the doorway's frame's y, look-door's), by its slope (-1 out past the front's end, 1
+ * toward the doorway) and pan (FISH_PANS): measured, tests/e2e/_roofab1611.mjs (outside git: rays down from under its eave onto what's
+ * solid there, its pieces where they stand by default): the front's foot, the stone plinth before it, the gravel, and the rim of the stone
+ * lantern's hat (null: the gravel, doorRain's ground) */
+export const FISH_LANDS: Record<-1 | 1, (number | null)[]> = { [-1]: [0.02, -0.323, null, null], 1: [0.02, -0.323, null, 0.487] }

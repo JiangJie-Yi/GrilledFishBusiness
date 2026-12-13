@@ -33,7 +33,8 @@ const GROUND_Y = -0.452
 // ground's top x -6.08 to 1.48, out to z 1.80; the gravel x -5.72 to 0.53, z 0.46 (the front's foot) to 1.29. So the whole strip before the
 // shop, a few centimetres in from the ground's edges, from the front's foot out; none under the eave nor through the door's bamboo (spot))
 const AREA = { x: [-5.6, 1.42] as const, z: [0.55, 1.74] as const, top: 3.3 - FACADE_DROP }
-const STREAKS = 320, DROPS = 40, SPLASHES = 24
+/** (item 1611: as many to a square metre as the 320 were over the ground alone, now over the roof's tiles too: 7.0 m² → 7.85) */
+const STREAKS = 360, DROPS = 40, SPLASHES = 24
 /** the roof under the rain: from in front of the band's foot rail out to its edge's end tiles (in front of those, the eave's edge: no streak
  * ends there, as before) */
 const ROOF_Z = [FLASHING_Z, 1.05] as const
@@ -45,11 +46,13 @@ const ROOF_Z = [FLASHING_Z, 1.05] as const
 const topAt = (x: number) => (x < EAVE.x[0] - 0.04 ? GROUND_Y + 1.2 : AREA.top)
 type Streak = { x: number; y: number; z: number; v: number; floor: number }
 /** a streak's place in the area (x, z) and where it ends (`floor`): the ground; over the eave its roof's tiles (item 1611: it was kept out of
- * the eave's whole column), not its edge; none in the door's bamboo (as far out as it reaches, 1.36: say 1.4) */
+ * the eave's whole column), not its edge; none in the door's bamboo (as far out as it reaches, 1.36: say 1.4). As many to a square metre
+ * everywhere (picked from the roof's back to the area's front, those behind the area's front edge kept only over the roof) */
 function spot(s: Streak) {
   for (let k = 0; k < 24; k++) {
     const x = rnd(AREA.x[0], AREA.x[1]), eave = x > EAVE.x[0] - 0.04 && x < EAVE.x[1] + 0.04
-    const z = rnd(eave ? ROOF_Z[0] : AREA.z[0], AREA.z[1])
+    const z = rnd(ROOF_Z[0], AREA.z[1])
+    if (!eave && z < AREA.z[0]) continue
     if (x > BAMBOO_X[0] && x < BAMBOO_X[1] && z < 1.4) continue
     if (eave && z < EAVE.z + 0.06) {
       const top = z < ROOF_Z[1] ? roofTopAt(x, z) : null
