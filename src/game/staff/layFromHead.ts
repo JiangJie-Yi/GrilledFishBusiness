@@ -59,9 +59,10 @@ export const LIE_UP = 0.04
  * (item 1616, the owner's 「老闆的頭有點浮空」) bare-headed in his nightwear (item 1568: his tenugui off), lain flatter and lower: LIE_TILT and
  * LIE_UP were found with it on him (item 1475), its knot on the pillow; with it off his head was 16.7 cm over the pillow (the hair at the back
  * of it 13.1). Now that hair on the pillow: `tilt` (rad) short of flat, up off the futon by `up` (the bar's units, as LIE_UP), measured
- * lying under the quilt (tests/e2e/_head1616c.mjs, outside git)
+ * lying under the quilt (tests/e2e/_head1616c.mjs, outside git): asleep the hair 0.9 cm over the pillow and his body 1.0 over the futon
+ * (breathing, 0.3 at the least; turned over, 0.5 and 2.1), 0.4 the least of him all the way from sitting down to lying
  */
-export const LIE_BARE = { tilt: 0.135, up: 0.0377 }
+export const LIE_BARE = { tilt: 0.135, up: 0.0392 }
 /** how far short of flat he lies (rad): bare-headed (LIE_BARE) or with his tenugui on (LIE_TILT) */
 export const lieTiltOf = (bare: boolean) => (bare ? LIE_BARE.tilt : LIE_TILT)
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))

@@ -955,15 +955,18 @@ const ALONE = { turn: 0.5, lie: 1.1, cover: 0.9 }
  * pillow (ALONE_LIE), and it as much longer over him */
 const ALONE_QUILT_UP = 1.105
 /** (item 1616) how high over him its quilt is against a resident's (1): up on its mattress (ALONE_LIE), not 36 cm into it, his round
- * front as much higher */
-const ALONE_QUILT_RISE = 1.35
+ * front as much higher (at 1.35 his moustache was 9 cm through it; now nothing of him through it, on his back or turned over) */
+const ALONE_QUILT_RISE = 1.55
 /**
  * (item 1616, the owner's 「老闆的頭有點浮空」, in both his beds) where the owner lies on it: `along` it toward its head from where he did (the
  * room's units), `up` off its mattress (his root, his feet's end, over where it was) and `tilt` short of flat (rad, about his hips), his
  * back on the mattress and his head on the pillow; `back`, how deep his back is under his middle (his breath's swell kept off the
- * mattress). Laid flat as item 1557 had him, his back was 36.9 cm into its mattress and his head past its pillow's end, 53 cm into it
+ * mattress). Laid flat as item 1557 had him, his back was 36.9 cm into its mattress and his head past its pillow's end, 53 cm into it;
+ * now the hair at the back of his head 0.7 cm over the pillow, his body 0.8 over the mattress. `land`, how much higher he's held as he
+ * comes down onto it (lie 0.55 to 0.93: the round of his back passing over its edge, 8.9 cm into it at lie 0.73 without; 0.2 cm over
+ * it now at the least)
  */
-const ALONE_LIE = { along: -0.2, up: 0.1784, tilt: 0.2, back: 0.22 }
+const ALONE_LIE = { along: -0.2, up: 0.1784, tilt: 0.2, back: 0.22, land: 0.035 }
 const ALONE_AT = new THREE.Vector3(), ALONE_DIR = new THREE.Vector3()
 /**
  * (item 1568, the owner's 「起床瞬間要有合適的動畫」) the owner getting up off it as he wakes up here (Boss's DORM_FUTONS.wake): his eyes
@@ -981,13 +984,15 @@ const ALONE_FACE = 0, ALONE_BREATH = 0.6
 const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living: readonly Living[]; marks: Marks; quilts: (THREE.Material[] | null)[] }) {
   const g = useRef<THREE.Group>(null), cover = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), over = useRef<THREE.Group>(null)
   const st = useRef({ key: '', way: [] as THREE.Vector3[], back: [] as THREE.Vector3[], len: 0, endYaw: 0, t: 0, ph: 0, bath: false, first: false,
-    toss: null as TossNow | null, wakeRoll: 0, face: 'idle' as CrewFace, sayUntil: 0, breathK: 0,
+    toss: null as TossNow | null, wakeRoll: 0, face: 'idle' as CrewFace, sayUntil: 0, breathK: 0, inBed: false,
     parts: null as { head?: THREE.Object3D; tache?: THREE.Object3D; hr?: THREE.Object3D; hl?: THREE.Object3D; hips?: THREE.Object3D; hipJ: THREE.Vector3; hr0: THREE.Vector3; hl0: THREE.Vector3 } | null })
   const [k, setK] = useState(-1)
   const [asleep, setAsleep] = useState(false)
   // (item 1569: his words asleep, where his Zz rise (none meanwhile))
   const [say, setSay] = useState<{ text: string; key: number } | null>(null)
   const faceOf = useMemo(() => () => st.current.face, [])
+  // (item 1616: none of his face's squash and stretch in his futon (BossModel's bedOf))
+  const bedOf = useMemo(() => () => st.current.inBed, [])
   useFrame((_, dt) => {
     const o = g.current, b = body.current, q = cover.current
     if (!o || !b) return
@@ -1132,7 +1137,10 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
       // (sat 0 is where this ends), up onto its mattress, short of flat by ALONE_LIE's tilt, his legs along it. Laid flat about his feet
       // all the way, he was 36 cm into the mattress and his head past its pillow's end)
       const th = (Math.PI / 2 - ALONE_LIE.tilt) * lie, c = Math.cos(th), sn = Math.sin(th), k = THREE.MathUtils.smoothstep(lie, 0.6, 1)
-      o.position.set(spot.x, spot.y + 0.04 + QUILT_ON.top * (1 - lie) + k * (ALONE_LIE.up + hz - (hy * c + hz * sn)),
+      // (and as his back comes down onto its mattress, kept on it (ALONE_LIE's land): lain back about his feet he went 4 to 6 cm into it
+      // from lie 0.6 to 0.9)
+      const land = ALONE_LIE.land * (THREE.MathUtils.smoothstep(lie, 0.55, 0.72) - THREE.MathUtils.smoothstep(lie, 0.8, 0.93))
+      o.position.set(spot.x, spot.y + 0.04 + QUILT_ON.top * (1 - lie) + k * (ALONE_LIE.up + hz - (hy * c + hz * sn)) + land,
         spot.z + len + (TWO_STAND - len) * (1 - lie) + k * (-hy - (-hy * sn + hz * c)))
       o.rotation.set(-th, roll * TOSS.roll, 0)
       hipBend = -(Math.PI / 2 - th) * k
@@ -1149,11 +1157,13 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
     // (his breath eased in as he's under it asleep and out as he wakes, as downstairs (item 1475): put straight in and out it popped)
     s.breathK += ((woke < 0 && f > 0.99 ? 1 : 0) - s.breathK) * Math.min(1, dt * 3)
     const br = Math.sin(t * 1.4) * 0.012 * s.breathK + TOSS.heave * ALONE_BREATH * heave
-    // (item 1616: his breath swells him front to back about his middle (b's scale, below): his back and his head down into the mattress
-    // and the pillow with it, but up by as much (ALONE_LIE.back, his back's depth), his front up by twice it)
-    if (standK < 0 && (sat >= 0 || lie > 0)) o.position.y += ALONE_LIE.back * br
     // (item 1568: a breath drawn in before he sits up, squashed a little; stretched up as he stretches)
     b.scale.set((1 + br * 0.5) * (1 + WAKE_SIT.squash * 0.5 * squash), 1 - WAKE_SIT.squash * squash + 0.03 * reach, (1 + br) * (1 + WAKE_SIT.squash * 0.5 * squash))
+    // (item 1616: in his futon, his breath and his gathering himself to sit up swell him front to back about his middle (b's scale): his
+    // back and his head down into the mattress and the pillow with it, but up by as much (ALONE_LIE.back, his back's depth), his front up
+    // by twice it)
+    s.inBed = standK < 0 && (sat >= 0 || lie > 0)
+    if (s.inBed) o.position.y += ALONE_LIE.back * (b.scale.z - 1)
     if (pr.hips) pr.hips.rotation.x = hipBend
     nodHead(pr.head, pr.tache, WAKE_SIT.tuck * squash, faceTurn(roll, ALONE_FACE) - roll * TOSS.roll)
     // (his hands as they are downstairs (Boss's): lying, out a little and back under the quilt (HAND_LIE: as they hang, its slope over them,
@@ -1191,7 +1201,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
   return (
     <>
       <group ref={g} name="owner-alone-upstairs" visible={false}>
-        <group scale={BOSS_FIG}><group ref={body}><BossModel faceOf={faceOf} /></group></group>
+        <group scale={BOSS_FIG}><group ref={body}><BossModel faceOf={faceOf} bedOf={bedOf} /></group></group>
       </group>
       {quilt && <group ref={cover} name="owner-alone-quilt" visible={false}><mesh geometry={BOSS_QUILT_GEO} material={quilt} raycast={() => {}} /></group>}
       <group ref={over} name="owner-alone-over">

@@ -26,7 +26,7 @@ import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
 import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff'
 import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
-import { QUILT_HEAD, QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
+import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
@@ -1827,9 +1827,13 @@ export function eyeFold(root: THREE.Object3D, mine: () => boolean): () => void {
   EYE_FOLDS.push(e)
   return () => { foldEye(e, false); const k = EYE_FOLDS.indexOf(e); if (k >= 0) EYE_FOLDS.splice(k, 1) }
 }
-export function BossModel({ face = 'idle', faceOf }: { face?: CrewFace
+export function BossModel({ face = 'idle', faceOf, bedOf }: { face?: CrewFace
   /** (item 1298) a face asked for frame by frame over `face` (the floor's copy of him: cross at glass broken) */
-  faceOf?: () => CrewFace | undefined }) {
+  faceOf?: () => CrewFace | undefined
+  /** (item 1616) frame by frame whether he's in his futon (lain down in it, or sat up in it as he wakes): none of the squash and stretch
+   * of his face changing then, as Boss's own (item 1475's futonIn): squashed about his feet as he lay, his back and his head went 9 cm
+   * into the mattress and the pillow upstairs as his eyes opened and shut waking */
+  bedOf?: () => boolean }) {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
   const regions = useLoader(THREE.TextureLoader, REGIONS_URL)
@@ -1859,7 +1863,7 @@ export function BossModel({ face = 'idle', faceOf }: { face?: CrewFace
     const moustache = obj.getObjectByName('BossMoustache')
     // (from where it sits, not from the figure's feet: set outright, it fell to the stand (the owner saw it there))
     if (moustache) { moustache.userData.rest ??= moustache.position.y; moustache.position.y = moustache.userData.rest + Math.sin(T * 1.6) * 0.003 }
-    const [w, h] = jelly(T - t0.current.at)
+    const [w, h] = bedOf?.() ? [1, 1] : jelly(T - t0.current.at)
     obj.scale.set(w, h, w)
     // (item 1568: his tenugui off in his nightwear (upstairs after his bath, asleep up there), his hair over his crown then)
     const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined
@@ -4914,9 +4918,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     b.rotation.y = 0
     // (item 1475: none of him under the quilt to lift it, but as he lies there (below))
     QUILT_UNDER.breath = 0; QUILT_UNDER.stir = 0
-    // (item 1616: bare-headed in his nightwear (item 1568), lain flatter and lower (layFromHead's LIE_BARE), the quilt with him)
+    // (item 1616: bare-headed in his nightwear (item 1568), lain flatter and lower (layFromHead's LIE_BARE))
     const bare = DRESS.yukata, tilt = lieTiltOf(bare)
-    QUILT_HEAD.bare = bare
     // (item 1475: his breath asleep (below), eased in as he falls asleep and out as he wakes, 3 a second: put straight in and out, as he woke
     // he came up 1.6 cm in a frame and 1.7 % wider, as much as it had him just then (up to 1.9 cm and 2 %))
     breathK.current += ((bedOn && bd.phase === 'sleep' ? 1 : 0) - breathK.current) * Math.min(1, dt * 3)
