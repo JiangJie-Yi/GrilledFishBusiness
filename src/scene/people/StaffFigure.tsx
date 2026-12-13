@@ -573,7 +573,9 @@ const HANDHELD_MAT = new THREE.MeshToonMaterial({ vertexColors: true })
 
 type Built = { root: THREE.Group }
 /** the parts that move (the figure's bones), in the order the mesh's vertices name them */
-const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist'] as const
+// (item 1602: the stock keeper's new toilet roll and box of tissues last, carried to the washroom and the bar: parts of his one mesh as his
+// clipboard is; they were meshes of their own beside him in guestbar/stocker, a draw and a material each)
+const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue'] as const
 /** (item 1129, the owner's 「再打掃的時候應該要彎喲?」, a shot of one of the staff sweeping, the whole of them tipped forward about their
  * feet like a tumbler going over) where they bend to stoop: STOOP_AT of their body's height up from its foot, its upper part on the waist's
  * bone, blended into the lower over STOOP_BAND of their height either side; how far they bend over a hand broom or a cloth on the floor (no
@@ -609,6 +611,37 @@ function partOf(o: THREE.Object3D): Part | 'drop' {
   return 'body'
 }
 
+/** (item 1602) the stock keeper's toilet roll, as guestbar/stocker made it (5 cm round, 10 long, 14 round, upright: it's laid across where
+ * it's held): its round side smooth, its two ends flat, each closed with a ladder of rungs straight across (they were fans of triangles
+ * into their middles: the low-poly rule); 52 triangles */
+function heldRoll() {
+  const n = 14, r = 0.05, h = 0.1, m = n / 2
+  const side = new THREE.CylinderGeometry(r, r, h, n, 1, true)
+  const ends: number[] = [], up: number[] = []
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  for (const y of [h / 2, -h / 2]) {
+    // (its points round as the side's are: x by the sine, z by the cosine)
+    const at = (i: number, v: THREE.Vector3) => v.set(Math.sin((i / n) * Math.PI * 2) * r, y, Math.cos((i / n) * Math.PI * 2) * r)
+    const tri = (i: number, j: number, k: number) => {
+      at(i, a); at(j, b); at(k, c)
+      const flip = e1.subVectors(b, a).cross(e2.subVectors(c, a)).y * y < 0
+      for (const q of flip ? [a, c, b] : [a, b, c]) { ends.push(q.x, q.y, q.z); up.push(0, Math.sign(y), 0) }
+    }
+    tri(0, 1, n - 1)
+    tri(m - 1, m, m + 1)
+    for (let i = 1; i < m - 1; i++) { tri(i, i + 1, n - i - 1); tri(i, n - i - 1, n - i) }
+  }
+  const cap = new THREE.BufferGeometry()
+  cap.setAttribute('position', new THREE.Float32BufferAttribute(ends, 3))
+  cap.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3))
+  cap.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((ends.length / 3) * 2), 2))
+  const round = side.toNonIndexed()
+  side.dispose()
+  const g = mergeGeometries([round, cap])!
+  round.dispose()
+  cap.dispose()
+  return g
+}
 /** a server's round lacquered tray, and the stock keeper's clipboard with its list, in the figure's frame at rest where they're held (they
  * were meshes of their own, two draws each), their colours in their vertices. (item 1211: the tray held empty, no cup of tea on it: it
  * went everywhere with them and never anywhere, the owner's 「三不五時拿個盤子+杯子也很怪」) */
@@ -632,6 +665,10 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part }[] {
     { part: 'clip', geo: piece(new THREE.BoxGeometry(0.056, 0.01, 0.022), '#5b6168', clip.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.0105, 0.066))) },
     ...[[0.035, 0.07], [0.017, 0.058], [-0.001, 0.07], [-0.019, 0.05], [-0.037, 0.064]].map(([z, len]) => ({ part: 'clip' as Part,
       geo: piece(new THREE.PlaneGeometry(len, 0.0035), '#8a96a3', clip.clone().multiply(new THREE.Matrix4().makeTranslation(0.006 - (0.07 - len) / 2, 0.0058, z)).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))) })),
+    // (item 1602: the stock keeper's toilet roll, laid across, and his box of tissues, where guestbar/stocker had them in his arms (his group's
+    // frame is the figure's), their colours as they were)
+    { part: 'roll', geo: piece(heldRoll(), '#f4f2ec', new THREE.Matrix4().makeTranslation(0, TRAY_AT[1] + 0.05, TRAY_AT[2]).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))) },
+    { part: 'tissue', geo: piece(new THREE.BoxGeometry(0.2, 0.06, 0.11), '#e9e3d4', new THREE.Matrix4().makeTranslation(0, TRAY_AT[1] + 0.04, TRAY_AT[2])) },
   ]
 }
 
@@ -639,7 +676,7 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part }[] {
  * the variant ever holds in it (a cook's fan, a server's tray, the stock keeper's clipboard: hidden, they'd still be drawn, as nothing) */
 // (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
 function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
-  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan'] : v === 'stock' ? ['clip'] : ['tray']
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan'] : v === 'stock' ? ['clip', 'roll', 'tissue'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -845,7 +882,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     get('glasses')?.scale.setScalar(glasses ? 1 : 0)
     get('tray')?.scale.setScalar(trays ? 1 : 0)
     get('clip')?.scale.setScalar(0)
-    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist') }
+    get('roll')?.scale.setScalar(0)
+    get('tissue')?.scale.setScalar(0)
+    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist'),
+      roll: get('roll'), tissue: get('tissue') }
   }, [gltf, fan, v, builtAs, work, own.glasses, trays])
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
@@ -1166,6 +1206,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1407) the cloths they have: the bar's, tucked in at their waist or in their right hand; the floor's, over the back of their dustpan or in it; how
        * far what they wash is being wrung out between their hands (0 .. 1) */
       cloth?: HeldCloth; floorCloth?: HeldCloth; wring?: number
+      /** (item 1602) the stock keeper's toilet roll or box of tissues in his arms (guestbar/stocker): drawn as part of his figure */
+      holds?: 'roll' | 'tissue' | null
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
       handsAt?: { left: THREE.Vector3; right: THREE.Vector3 }
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
@@ -1614,6 +1656,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (the stock keeper's clipboard, held up while they stand)
     fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack ? 1 : 0)
+    // (item 1602: his toilet roll or his box of tissues, while guestbar/stocker has him carry one (his group's `holds`))
+    const holds = role === 'stock' && !offDuty ? job?.holds : undefined
+    fig.roll?.scale.setScalar(holds === 'roll' ? 1 : 0)
+    fig.tissue?.scale.setScalar(holds === 'tissue' ? 1 : 0)
     // (a server's broom: swept, or carried at their side in their right hand, there and back; their tray put by meanwhile)
     // (item 1304: the pan carried in the left hand as the broom is in the right, both taken up off the stock room's stand and put back there)
     poseSweepSet(broom, pan, job, fig.handL?.position ?? REST.L, fig.handR?.position ?? REST.R)
