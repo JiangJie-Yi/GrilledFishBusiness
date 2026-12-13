@@ -1,6 +1,7 @@
 // (item 1140: out of App.tsx) the staff: pairs, applicants, praise, pay, lodging, gifts, meals and hiring
 import { useState, useRef, useMemo, useEffect, useCallback } from 'react'
 import { BOSS_FATIGUE_KEY } from '@/app/keys'
+import { keptText } from '@/ui/kit/saveStore'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { SAVED } from '@/app/saved'
 import { type Rota, onShift, type Shift } from '@/game/staff/shifts'
@@ -46,10 +47,11 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const { book, cash } = moneyCore
   const { ai, hired, hoursToday, newDay, setHired, staffOf } = shopCore
   const { sayStaff } = shopDayPart
-  // (the owner's own tiredness (item 444, game/bossStamina): kept in its own key, brought back as the page loads; ticked with the staff's)
+  // (the owner's own tiredness (item 444, game/bossStamina): kept in its own key, brought back as the page loads; ticked with the staff's;
+  // item 1671: kept at the save points with the rest of the game, device's)
   const [bossFatigue, setBossFatigue] = useState(() => {
     let f = 0
-    try { f = Math.max(0, Math.min(100, Number(localStorage.getItem(BOSS_FATIGUE_KEY) ?? 0) || 0)) } catch { /* (storage blocked) */ }
+    try { f = Math.max(0, Math.min(100, Number(keptText(BOSS_FATIGUE_KEY) ?? 0) || 0)) } catch { /* (storage blocked) */ }
     BOSS_BODY.fatigue = f
     return f
   })

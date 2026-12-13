@@ -26,7 +26,6 @@ import { tabTotal, paysByCard, tenderOf, takeTakings, autoSweep } from '@/game/m
 import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
 import { hhmm } from '@/game/world/clock'
 import { inHours, lateBy, CLOSE_AT, buyingNow, paidSheet } from '@/game/world/hours'
-import { DAYS_KEY } from '@/app/keys'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
 import { buyerIn } from '@/game/stock/stocker'
 import { shiftRoom } from '@/game/staff/counterCrew'
@@ -311,12 +310,11 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
           if (ledgerNow.current.selfNight) book('selfNight', -ledgerNow.current.selfNight)
           const made = !!st.made || sum.revenue >= st.goal
           setDaySum({ s: sum, day: st.day, from: st.from, to: hhmm(getClock().minute), goal: st.goal, made, streak: made ? st.streak + 1 : 0, broke: !made && st.streak > 0 })
+          // (item 1671: kept, with the whole of the game, by the save point this sheet brings on (device's, as daySum's set in this same redraw))
           setDayLog((log) => {
             // (with its hours: opened, shut, and how far past the hours' end (the owner's, 2026-11-15: "the hours must be kept too"))
             const shut = getClock().minute
-            const next = addDay(log, st.day, sum, { open: st.from, close: hhmm(shut), late: Math.max(0, inHours(shut) ? 0 : lateBy(CLOSE_AT, shut)) }, { goal: st.goal, made })
-            try { localStorage.setItem(DAYS_KEY, JSON.stringify(next)) } catch { /* (not kept) */ }
-            return next
+            return addDay(log, st.day, sum, { open: st.from, close: hhmm(shut), late: Math.max(0, inHours(shut) ? 0 : lateBy(CLOSE_AT, shut)) }, { goal: st.goal, made })
           })
         }
       }

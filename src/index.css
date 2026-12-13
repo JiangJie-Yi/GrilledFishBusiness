@@ -38,6 +38,7 @@
 @import './styles/stock-office.css';     /* the stock panel in the office's finish */
 @import './styles/boss-floats.css';      /* the owner's answers, hearts, Zz, coins, the full house, a review's card */
 @import './styles/day-summary.css';      /* the day's closing sheet */
+@import './styles/autosave.css';         /* the save point's tag under the sign, over the closing sheet's veil (item 1671) */
 @import './styles/staff-badges.css';     /* what's over the staff's heads; the office's staff list */
 @import './styles/office-books.css';     /* the books' day by day, special skills, the rota */
 @import './styles/recipes.css';          /* the office's recipe book (item 1156) */

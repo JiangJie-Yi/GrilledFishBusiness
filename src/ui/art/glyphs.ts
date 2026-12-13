@@ -15,7 +15,7 @@ export type GlyphId =
   | 'ledger' | 'staff' | 'bonds' | 'pot' | 'book' | 'snow' | 'fridge' | 'sack' | 'bottle' | 'bowl' | 'star' | 'info' | 'restart'
   | 'hire' | 'dismiss' | 'swap' | 'cheers' | 'raise' | 'cut' | 'home' | 'moveOut' | 'clock' | 'arrowD' | 'spark' | 'image' | 'coins'
   | 'heartBreak' | 'gift' | 'send' | 'chat' | 'cart' | 'play' | 'skip' | 'lantern' | 'chef' | 'flag' | 'delivery' | 'shogi' | 'baseball'
-  | 'tea' | 'sorry' | 'autoplay'
+  | 'tea' | 'sorry' | 'autoplay' | 'autosave'
 
 const S = 1.6
 export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
@@ -89,6 +89,9 @@ export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
   // (the HUD's round signs: the shop running itself, a ring going round with a play in it; the shop's own sign is the lantern, the language
   // the globe)
   autoplay: [{ d: 'M12.8 9.2A5 5 0 1 1 11 4.2', stroke: S }, { d: 'M13.4 1.8v4.4H9Z' }, { d: 'M6.6 5.7 10.3 8 6.6 10.3Z' }],
+  // (item 1671: the game saved at the day's end, the tag under the sign: two arrows chasing each other round, clockwise, each its arrowhead
+  // on its leading end; it turns as it saves)
+  autosave: [{ d: 'M3.11 6.22A5.2 5.2 0 0 1 12.5 5.4M12.89 9.78A5.2 5.2 0 0 1 3.5 10.6', stroke: S }, { d: 'M13.87 4.27 13.55 7.22 10.83 6.02ZM2.13 11.73 2.45 8.78 5.17 9.98Z' }],
   // (item 1403, the shop's phone: a telephone's handset, its ear and mouth ends to the top left and bottom right; a carrier bag, its handles over it)
   call: [{ d: 'M3.6 2.2 5.9 1.7c.4-.1.8.1 1 .5l1 2.4c.2.4.1.8-.2 1.1L6.4 6.8c.6 1.2 1.6 2.2 2.8 2.8l1.1-1.3c.3-.3.7-.4 1.1-.2l2.4 1c.4.2.6.6.5 1l-.5 2.3c-.1.5-.5.8-1 .8C7.6 13.2 2.8 8.4 2.8 3.2c0-.5.3-.9.8-1Z' }],
   // (item 1552: the game paused, two upright bars, their corners rounded a little)

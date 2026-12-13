@@ -8,6 +8,8 @@ import { guestLabel } from '@/data/guests'
 import { LOG_MAX } from '@/app/chatLog'
 import { saidAgain } from '@/game/kitchen/orderTally'
 import { SAVED } from '@/app/saved'
+import { LANG_KEY } from '@/app/keys'
+import { langAtStart } from '@/game/system/savePoint'
 import type { AskLink } from '@/ui/kit/officeFocus'
 
 export function useChatCore() {
@@ -55,7 +57,12 @@ export function useChatCore() {
     lastSaid.current = { text, at, line: id }
     return id
   }, [])
-  const [lang, setLang] = useState<Lang>(() => SAVED?.lang ?? 'zh')
+  // (item 1671: the language a setting, kept the moment it's changed (device's toggleLang), read first; an older game's kept it with the game's)
+  const [lang, setLang] = useState<Lang>(() => {
+    let kept: string | null = null
+    try { kept = localStorage.getItem(LANG_KEY) } catch { /* (storage blocked) */ }
+    return langAtStart(kept, SAVED)
+  })
   const [notice, setNotice] = useState<string | null>(null)
   const noticeTimer = useRef(0)
   const say = (text: string) => {
