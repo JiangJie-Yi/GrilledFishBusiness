@@ -75,6 +75,10 @@ type Col = { x: number; y: number; z: number; share: number; land: number; ends:
 const ON_GROUND = 0, ON_FLAT = 1, QUIET = 2
 const COLS: Col[] = frontDrips().map(({ at, share }) => ({ x: at[0], y: at[1] - FACADE_DROP, z: at[2], share, land: GROUND_Y, ends: ON_GROUND }))
 const LAND_AGAIN = 8
+/** a drop's reach either side of its line (the doorway's units): its half width, and the bamboo's leaves' tips as they sway (measured, item
+ * 1611: one tip 1 cm off the north trough's line, at 1.53) */
+const LAND_R = 0.03
+const LAND_AROUND = [[0, 0], [LAND_R, 0], [-LAND_R, 0], [0, LAND_R], [0, -LAND_R]] as const
 const LAND_RAY = new THREE.Raycaster(), LAND_HITS: THREE.Intersection[] = [], LAND_FROM = new THREE.Vector3(), LAND_DOWN = new THREE.Vector3(0, -1, 0)
 const LAND_SPHERE = new THREE.Sphere(), LAND_N = new THREE.Matrix3(), LAND_UP = new THREE.Vector3()
 /** the places in the world (for landTargets) */
@@ -97,22 +101,30 @@ function landTargets(root: THREE.Object3D, group: THREE.Object3D, out: THREE.Obj
     for (const w of COLS_W) if (c.y - r < w.y && (c.x - w.x) ** 2 + (c.z - w.z) ** 2 < r * r) { out.push(m); return }
   })
 }
-/** where the drops off `c` end: straight down from just under its edge onto `targets`, `group` the drips' frame */
+/** where the drops off `c` end: the highest of what's straight down from just under its edge, along its line and LAND_R either side of it,
+ * onto `targets` (`group` the drips' frame) */
 function landOf(c: Col, group: THREE.Object3D, targets: THREE.Object3D[]) {
-  LAND_FROM.set(c.x, c.y - 0.01, c.z)
-  group.localToWorld(LAND_FROM)
-  LAND_RAY.set(LAND_FROM, LAND_DOWN.set(0, -1, 0))
+  let top: THREE.Intersection | undefined, topY = -Infinity, mid = false
+  for (let i = 0; i < LAND_AROUND.length; i++) {
+    LAND_FROM.set(c.x + LAND_AROUND[i][0], c.y - 0.01, c.z + LAND_AROUND[i][1])
+    group.localToWorld(LAND_FROM)
+    LAND_RAY.set(LAND_FROM, LAND_DOWN)
+    LAND_HITS.length = 0
+    LAND_RAY.intersectObjects(targets, false, LAND_HITS)
+    const h = LAND_HITS[0]
+    if (!h) continue
+    const y = group.worldToLocal(h.point).y
+    if (y > topY) { topY = y; top = h; mid = i === 0 }
+  }
   LAND_HITS.length = 0
-  LAND_RAY.intersectObjects(targets, false, LAND_HITS)
-  const h = LAND_HITS[0]
-  const y = h ? group.worldToLocal(h.point).y : GROUND_Y
-  if (!h || y <= GROUND_Y + 0.03) { c.land = GROUND_Y; c.ends = ON_GROUND; return }
-  c.land = y
-  // (a ring only on what's flat and faces up, not among the bamboo's leaves (cards cut out by their picture: BarFurnish's toonOf))
-  const mat = (h.object as THREE.Mesh).material as THREE.Material
-  const leaf = mat.alphaTest > 0 || /Lea(f|ves)/.test(h.object.name) || /Cutout|Lea(f|ves)/.test(mat.name)
-  const up = h.face ? LAND_UP.copy(h.face.normal).applyMatrix3(LAND_N.getNormalMatrix(h.object.matrixWorld)).normalize().y : 0
-  c.ends = !leaf && up > 0.85 ? ON_FLAT : QUIET
+  if (!top || topY <= GROUND_Y + 0.03) { c.land = GROUND_Y; c.ends = ON_GROUND; return }
+  c.land = topY
+  // (a ring only where its middle lands on what's flat and faces up, not among the bamboo's leaves (cards cut out by their picture:
+  // BarFurnish's toonOf; the other materials' alphaTest is materialNormalize's 0.002))
+  const mat = (top.object as THREE.Mesh).material as THREE.Material
+  const leaf = mat.alphaTest >= 0.1 || /Lea(f|ves)/.test(top.object.name) || /Cutout|Lea(f|ves)/.test(mat.name)
+  const up = top.face ? LAND_UP.copy(top.face.normal).applyMatrix3(LAND_N.getNormalMatrix(top.object.matrixWorld)).normalize().y : 0
+  c.ends = mid && !leaf && up > 0.85 ? ON_FLAT : QUIET
 }
 /** how fast the rain falls (the bar's units a second: twice the metres) and the drips' gravity; how long a splash lasts (s) */
 const FALL = 11, GRAVITY = 19.6, SPLASH_S = 0.32
