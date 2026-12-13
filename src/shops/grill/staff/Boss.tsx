@@ -191,8 +191,8 @@ import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { FIRST_LINE, atGates, drawIn, firstGateLane, firstLineIn } from './ownerHands'
-import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn } from './ownerHands'
+import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, doorIn, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { ownerWay } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
@@ -3361,7 +3361,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1409: down off its seat by it and home the way the cashiers go, as once he's taken the night's money (below, 'rise'). By the room's way
         // (homeWay) he set off straight out through the counter and round in again by the gate)
         const { x, y, z, yaw } = sit.current, frame = BOSS_BED.frame
-        tillTrip.current = { since: performance.now(), seat: new THREE.Vector3(x, y, z), stand: m.parent.worldToLocal(frame.localToWorld(counterStand(counterSeat(aw.till)))), yaw, yaw0: yaw,
+        tillTrip.current = { since: performance.now(), seat: new THREE.Vector3(x, y, z), stand: m.parent.worldToLocal(frame.localToWorld(counterStand(counterSeat(aw.till), true))), yaw, yaw0: yaw,
           faceW: new THREE.Vector3(), stage: 'rise', t: 0, steps: [], at: 0, moved: false, took: 0, saidAt: -1e9, said: false, drawer: false, flicks: 0, fromKey: '',
           fromR: new THREE.Vector3(), fromL: new THREE.Vector3(), minded: counterSeat(aw.till) }
         bd.phase = 'till'; bd.t = 0; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
@@ -4858,9 +4858,20 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const ox = pm[0] * s.x + pm[4] * s.y + pm[8] * s.z + pm[12] - fg.x, oz = pm[2] * s.x + pm[6] * s.y + pm[10] * s.z + pm[14] - fg.z
       sqTo = firstGateIn(ox * fg.outX + oz * fg.outZ, ox * fg.offX + oz * fg.offZ)
     }
+    // (item 1646: and through the way in's sliding door, out to a cat at it and in again (game/staff/firstGate's doorIn): his head's as wide as its open
+    // way but for 6 cm either side, and it swayed 1.6 cm into the edge of its leaves slid open, his belly 1.8)
+    const dl = doorLane()
+    if (dl && pm) {
+      const ox = pm[0] * s.x + pm[4] * s.y + pm[8] * s.z + pm[12] - dl.x, oz = pm[2] * s.x + pm[6] * s.y + pm[10] * s.z + pm[14] - dl.z
+      sqTo = Math.max(sqTo, doorIn(ox * dl.outX + oz * dl.outZ, ox * dl.offX + oz * dl.offZ))
+    }
     // (item 1546: and in along behind the low stool to the till's chair, up onto it and down off it, out again (tillTight): the way between the stool's back
     // and the takeaways' bags on the barrel is about as wide as he is, and his belly went 1.5 cm into the stool's back and 2 cm into the bags)
     if (!sat && !!tr && tr.minded !== 'stool' && tillTight(tr, bd.phase, s.x, s.z)) sqTo = 1
+    // (item 1646: and where his own way's narrower than he is, as much as it asks (game/staff/gateHands' snug, as his hands went along it last
+    // frame): between the food waste bin and the prep counter, 0.76 apart, the towel at his waist went 4.6 cm into the bin on his way back from
+    // the till, 7.4 home from the cat, turned a little to it, and his belly 2.6 into the prep counter's top)
+    if (gateHold.current.snug > sqTo) sqTo = gateHold.current.snug
     suckStep(sk, sqTo, dt)
     const loose = 1 - Math.min(1, Math.max(0, sk.at)), [inX, inY, inZ] = drawnIn(sk.at)
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)
@@ -5586,7 +5597,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1546, the owner's 「老闆上椅子的時候有點怪」: down on the floor beside its seat first, where it's got onto from (as its cashiers do: roasting/crew's
         // counterStand), and up onto it from there once he's landed (below, his till trip's 'pull' and 'sit'). Let down onto it straight from being carried, he
         // was put up onto its seat, 43 cm, in a frame, turned to the counter at a stroke, and slid over to it through its back)
-        const stand = fr && mv?.parent ? mv.parent.worldToLocal(fr.localToWorld(counterStand(counterSeat(tillAt.till)))) : null
+        // (item 1646: his own place by the chair, a little further back than its cashiers')
+        const stand = fr && mv?.parent ? mv.parent.worldToLocal(fr.localToWorld(counterStand(counterSeat(tillAt.till), true))) : null
         if (stand) { tillDown.current = tillAt; c.to = [stand.x, stand.z] } else { sit.current = tillAt; c.to = [tillAt.x, tillAt.z] }
         const [least, more] = openRef.current ? TILL_MIND.open : TILL_MIND.shut
         away.current = { since: performance.now(), stay: least + Math.random() * more, till: tillAt.till }

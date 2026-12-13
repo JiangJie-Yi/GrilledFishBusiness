@@ -9,7 +9,7 @@ import { inkModel, isInk } from '@/scene/render/inkHull'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import type { Lang } from '@/data/i18n'
 import { Boss } from '@/shops/grill/staff/Boss'
-import { OWNER_WAY, ownerWay } from '@/shops/grill/staff/ownerWay'
+import { OWNER_WAY, floorHands, ownerTurn, ownerWay } from '@/shops/grill/staff/ownerWay'
 import { getEdit, subscribeEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staffWayOut, inKitchen, BAR_GATES, gateOf, inGenkan, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_DROP, LAY, roomOf, type Counter,
@@ -316,6 +316,9 @@ const HANDS_BAND = [0.225 * GRILL_SCALE, 0.75 * GRILL_SCALE] as const
 /** (item 1204) how far apart the points of his way out to the cat are, from the aisle on (the bar's units); (item 1430) and how many times as
  * close together where he's going up or down, so his height between them's as his round bottom rests there */
 const CAT_STEP = 0.05, CAT_FINE = 4
+/** (item 1646) his way out of the first gate onto the aisle and along it to the door (and back), its corner cut this far back from it either way (the
+ * bar's units): facing the bench across the aisle as he turned, his hands drawn in before him (0.58 before his middle) reached its arm, 0.48 off */
+const CORNER_CUT = 0.175
 /** (item 1364) the middle of the staff's doorway's clear width with its door slid open (its own units, along its +z: the panel slides that
  * way, dining/staffDoor's STAFF_SLIDE 0.69 of its STAFF_W 0.82, its last 0.13 left in the doorway; the frame's post at -STAFF_W / 2) */
 const DOOR_CLEAR = -(0.82 - 0.69) / 2
@@ -925,10 +928,13 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       // (the cashier's turn-off on the kitchen's floor, and their place by the chair, on the floor there: item 1546, the owner's 「老闆上椅子的時候有點怪」,
       // beside it on its left, behind the low stool's corner, where its cashiers get onto it from (crew's counterStand). Behind it (0.21 back from its seat),
       // he stood in its kumiko back and got up onto it through it)
-      const turn = new THREE.Vector3().addScaledVector(ALONG, CASHIER_TURN[0]).addScaledVector(LAY, CASHIER_TURN[1])
-      turn.y = floorAt(turn)
-      const place = counterStand('chair')
+      // (item 1646: his own place by it, a little further back than theirs (crew's counterStand), and his own turn-off: on from theirs toward the chair as
+      // little as it takes to be as far off the warmer as the rest of his way across the kitchen (staff/ownerWay's ownerTurn). From theirs, 0.56 off it,
+      // turned there on his way home, his hands drawn in before him went 1.2 cm into it)
+      const place = counterStand('chair', true)
       place.y = floorAt(place)
+      const turn = fromBar(ownerTurn(toBar(new THREE.Vector3().addScaledVector(ALONG, CASHIER_TURN[0]).addScaledVector(LAY, CASHIER_TURN[1])), toBar(place)))
+      turn.y = floorAt(turn)
       const mid = ownerWay(route(toBar(fromGrill), toBar(turn))).slice(1, -1).map(fromBar).map((v) => v.setY(floorAt(v)))
       const seat = g.worldToLocal(cm.getWorldPosition(new THREE.Vector3()))
       const face = g.worldToLocal(cm.localToWorld(new THREE.Vector3(0, 0, -1))).sub(seat).setY(0).normalize()
@@ -946,9 +952,15 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const cs = GRILL_COUNTERS, c0 = cs[0], mid = gateOf(c0, BAR_GATES[0]).mid.setY(0)
       const inn = mid.clone().addScaledVector(c0.lay, 0.45), out = mid.clone().addScaledVector(c0.lay, -0.5)
       const line = c0.at.clone().addScaledVector(c0.along, out.clone().sub(c0.at).dot(c0.along)).addScaledVector(c0.lay, -aisleOf(c0)).setY(0)
+      // (item 1646: that corner cut, CORNER_CUT back toward the gate to as far on along the aisle: turned there square, facing the bench across the aisle
+      // (0.48 off its line), his hands drawn in before him from the gate went 3.5 cm into its arm)
+      const cut0 = line.clone().addScaledVector(c0.lay, CORNER_CUT / c0.lay.length()), cut1 = line.clone().addScaledVector(doorOf(cs).setY(0).sub(line).normalize(), CORNER_CUT)
       const narrow = KITCHEN_ROUTE.narrow ?? ((p: THREE.Vector3[]) => p)
       const from = toBar(fromGrill).setY(0)
-      const kitchen = ownerWay(narrow([from, ...route(from, inn).slice(1), mid, out, line.clone()]))
+      const was = OWNER_WAY.hands, kitchen = ownerWay(narrow([from, ...route(from, inn).slice(1), mid, out, cut0.clone()]))
+      // (item 1646: and his hands along the aisle and on to the door: what's beside his way there felt for on the shop's map at their height, on the end of
+      // what's by his way across the kitchen as just laid (none, if it wasn't: not on an older way's again))
+      if (BOSS_BED.handsTaken) floorHands([mid, out, cut0, cut1, doorOf(cs), doorOutOf(cs)[0]], BOSS_BED.handsTaken, OWNER_WAY.hands !== was ? OWNER_WAY.hands : null)
       // (the doorway's own frame (doorAt: x along the front, z out to the street) in the bar's, and where he crouches in it)
       const d0 = doorAt(cs, 0, 0).setY(0), dOut = doorAt(cs, 0, 1).setY(0).sub(d0).normalize(), dAlong = doorAt(cs, 1, 0).setY(0).sub(d0).normalize()
       const st = toBar(g.worldToLocal(standW.clone())).setY(0).sub(d0)
@@ -957,7 +969,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       // and of the curb, and keeps to its middle till he's nearly there (at `sz`, his front was over the curb as he turned, his side in it all
       // along it); past the curb (a cat), straight on out over it)
       const bed = sz < BED.to, turn = bed ? Math.min(sz, BED.turn) : sz, back = DOOR_LANE.x - sx
-      const down = [line, doorOf(cs), ...doorOutOf(cs), doorAt(cs, DOOR_LANE.x, turn)]
+      const down = [cut0, cut1, doorOf(cs), ...doorOutOf(cs), doorAt(cs, DOOR_LANE.x, turn)]
       const legs = [...down, ...(bed ? [doorAt(cs, sx + Math.sign(back) * Math.min(BED.near, Math.abs(back)), turn)] : []), doorAt(cs, sx, sz)].map((v) => v.setY(0))
       // (heights: the kitchen's and the room's floors; from the aisle on (the bar's units, over the room's floor; item 1430) as his round bottom
       // rests on all that's under it, not the floor's right under his middle (game/staff/doorSteps): down into the genkan and down the door's

@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import type { Rect } from '@/game/kitchen/kitchenPath'
-import { TIGHT } from '@/game/staff/gateHands'
-import { besideWay, evenly, lengthOf, roomAt, roomyWay } from '@/game/staff/roomyWay'
+import { FIRST_GATE, drawnFor, drawnIn, suckStep } from '@/game/staff/firstGate'
+import { BESIDE, TIGHT, gateHands, stepGateHands, type HandWay } from '@/game/staff/gateHands'
+import { besideFelt, besideWay, evenly, lengthOf, roomAt, roomBeside, roomFelt, roomOn, roomyWay } from '@/game/staff/roomyWay'
 
 // (item 1458: on his way from the fire to the bar's first gate the owner went through the used skewers' bucket, the bin under it, the serving counter
 // and the warmer: the crew's way, as wide as they are)
@@ -95,5 +96,193 @@ feature('老闆從火爐走到櫃檯尾的閘門，照他自己的身寬走（�
       expect([...back].reverse()[30] & 3).toBe(2)
       expect(at(w, 1.5, other) & 3).toBe(2)
     })
+  })
+})
+
+// (item 1646) between the food waste bin and the prep counter his way's narrower than he is as he walks: drawn in for it as through the bar's first
+// gate (game/staff/firstGate), as much as it asks, from before he's there till he's out of it (game/staff/gateHands' snug)
+/** how far out from his middle he is as he walks there, his waddle held, and how far off what's beside him he's drawn in to be (ownerWay's SNUG, the
+ * world's metres) */
+const SNUG = { half: 0.47, off: 0.02 }
+/** how fast he walks there (the world's metres a second): as he went by it on his way back from the till; hurried home, the shop open */
+const WALK = 1.5, HURRIED = 2
+/** his way as his hands go along it (ownerWay's handsAlong), with how far he's to be drawn in at each of its places */
+const handWayOf = (way: P[]): HandWay => {
+  const at = evenly(way, BESIDE.step)
+  return {
+    x: Float32Array.from(at, (p) => p[0]), z: Float32Array.from(at, (p) => p[1]), by: besideWay(at, KITCHEN, 1, BESIDE.reach, WADDLING),
+    snug: Float32Array.from(roomBeside(at, KITCHEN), (r) => drawnFor(r - SNUG.off, SNUG.half)),
+  }
+}
+type Snugged = { x: number; z: number; room: number; at: number }
+/** him walked along a way at `pace` (m/s), a frame every `dt`: where he is, how much room's beside him there, how far his spring has him drawn in */
+function walkSnug(way: P[], pace: number, dt = 1 / 60): Snugged[] {
+  const own = handWayOf(way), h = gateHands(), s = { at: 0, vel: 0 }, pts = evenly(way, pace * dt), room = roomBeside(pts, KITCHEN)
+  return pts.map(([x, z], i) => {
+    const [px, pz] = pts[Math.max(0, i - 1)], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(nx - px, nz - pz) || 1
+    stepGateHands(h, [], x, z, (nz - pz) / l, (px - nx) / l, true, dt, own)
+    suckStep(s, h.snug, dt)
+    return { x, z, room: room[i], at: s.at }
+  })
+}
+/** how far his side's off what's beside him, drawn in as he is there */
+const clearBy = (f: Snugged) => f.room - SNUG.half * drawnIn(f.at)[0]
+
+feature('走道比他窄的地方縮腹，縮到剛好過得去（第 1646 項）', () => {
+  scenario('縮多少照那裡有多窄', ({ then, and }) => {
+    then('兩邊離他中線比他身側遠：不縮', () => { expect(drawnFor(SNUG.half, SNUG.half)).toBe(0); expect(drawnFor(0.7, SNUG.half)).toBe(0) })
+    and('窄到全縮才過得去，或更窄：全縮，不再多', () => {
+      expect(drawnFor(SNUG.half * (1 - FIRST_GATE.wide), SNUG.half)).toBeCloseTo(1, 6)
+      expect(drawnFor(0.1, SNUG.half)).toBe(1)
+    })
+    and('在兩者之間：縮到身側剛好在那裡', () => {
+      const k = drawnFor(0.4, SNUG.half)
+      expect(k).toBeGreaterThan(0); expect(k).toBeLessThan(1)
+      expect(SNUG.half * drawnIn(k)[0]).toBeCloseTo(0.4, 6)
+    })
+  })
+
+  scenario('只算身旁的東西，正前方、正後方的不算', ({ given, then }) => {
+    given('一條往前走的路，路盡頭前 0.3 公尺有張檯子擋著', (w) => { w.places = evenly([[0, 0], [0, 2]], 0.06); w.room = roomBeside(w.places as P[], [{ x0: -1, x1: 1, z0: 2.3, z1: 3 }]) })
+    then('走到盡頭身旁還是空的', (w) => { for (const r of w.room as Float32Array) expect(r).toBe(Infinity) })
+  })
+
+  scenario('廚餘桶與備餐檯之間：走過去時身側離兩邊都還有空隙', ({ given, when, then, and }) => {
+    given('照他的身寬排好的路，桶子旁兩邊只隔 76 公分', (w) => {
+      w.way = laid(CREW, [0, GATE])
+      expect(piece('廚餘桶')[0].z0 - piece('備餐檯')[0].z1).toBeLessThan(2 * SNUG.half)
+    })
+    when('照平常走路的速度走過去', (w) => { w.walked = walkSnug(w.way as P[], WALK) })
+    then('經過桶子旁時已經縮進去，身側離兩邊至少一公分', (w) => {
+      const by = (w.walked as Snugged[]).filter((f) => f.room < SNUG.half + SNUG.off)
+      expect(by.length).toBeGreaterThan(20)
+      for (const f of by) expect(clearBy(f), `走到 ${f.x.toFixed(2)}、${f.z.toFixed(2)}`).toBeGreaterThan(0.01)
+    })
+    and('只縮到剛好：桶子旁最多縮九成', (w) => { expect(Math.max(...(w.walked as Snugged[]).map((f) => f.at))).toBeLessThan(0.9) })
+    and('從火爐前出發時沒縮，過了備餐檯、沿著保溫座走時已經放開', (w) => {
+      const walked = w.walked as Snugged[], along = walked.filter((f) => f.x > 0 && f.z > -4.3 && f.z < -2.5)
+      expect(walked[0].at).toBe(0)
+      expect(along.length).toBeGreaterThan(50)
+      for (const f of along) expect(Math.abs(f.at), `走到 ${f.x.toFixed(2)}、${f.z.toFixed(2)}`).toBeLessThan(0.05)
+    })
+  })
+
+  scenario('走快一點也來得及', ({ when, then }) => {
+    when('照開店時趕回去的速度（每秒 2 公尺）走過去', (w) => { w.walked = walkSnug(laid(CREW, [0, GATE]), HURRIED) })
+    then('經過桶子旁時身側離兩邊至少一公分', (w) => {
+      for (const f of (w.walked as Snugged[]).filter((g) => g.room < SNUG.half + SNUG.off)) expect(clearBy(f), `走到 ${f.x.toFixed(2)}、${f.z.toFixed(2)}`).toBeGreaterThan(0.01)
+    })
+  })
+
+  scenario('不在自己的路上就不縮', ({ then }) => {
+    then('沒給路：不縮', () => {
+      const h = gateHands()
+      for (let i = 0; i < 60; i++) stepGateHands(h, [], -4.5, -5.26 + i * 0.02, 1, 0, true, 1 / 60, null)
+      expect(h.snug).toBe(0)
+    })
+  })
+})
+
+// (item 1646) after closing, to the till's chair the way its cashier goes (roasting/crew's CASHIER_TURN, their turn-off on the kitchen's floor, and their
+// place by the chair), the same frame as KITCHEN: x along the till counter's back, z out through the first gate
+const CASHIER_TURN: P = [0.06, -2.17], CHAIR_STAND: P = [1.26, -2.19]
+/** his hands drawn in before his belly, how far before his middle (tests/e2e/_trips1476.mjs outside git, 12-13) */
+const HANDS_BEFORE = 0.6
+
+feature('去收銀台椅子的轉角，離保溫座跟他廚房裡其他路段一樣遠（第 1646 項）', () => {
+  scenario('員工的轉角離保溫座太近：往椅子那邊挪到夠遠', ({ given, when, then, and }) => {
+    given('員工的轉角離保溫座 0.56，比他沿保溫座走的路近；轉身朝保溫座時，縮在肚子前的手伸到保溫座裡', () => {
+      expect(roomAt(KITCHEN, ...CASHIER_TURN)).toBeCloseTo(0.562, 3)
+      expect(CASHIER_TURN[0] - HANDS_BEFORE).toBeLessThan(piece('保溫座')[0].x1)
+    })
+    when('照他的身寬挪他自己的轉角', (w) => { w.turn = roomOn(CASHIER_TURN, CHAIR_STAND, KITCHEN, GIRTH.free) })
+    then('離保溫座跟他廚房裡其他路段一樣遠，只挪必要的那一點', (w) => {
+      const t = w.turn as P
+      expect(roomAt(KITCHEN, ...t)).toBeGreaterThanOrEqual(GIRTH.free - 1e-9)
+      expect(roomAt(KITCHEN, ...t)).toBeLessThan(GIRTH.free + 0.01)
+    })
+    and('還在員工往椅子的那條路上', (w) => {
+      const [x, z] = w.turn as P, k = (x - CASHIER_TURN[0]) / (CHAIR_STAND[0] - CASHIER_TURN[0])
+      expect(k).toBeGreaterThan(0); expect(k).toBeLessThan(0.2)
+      expect(z).toBeCloseTo(CASHIER_TURN[1] + (CHAIR_STAND[1] - CASHIER_TURN[1]) * k, 6)
+    })
+    and('回程在那裡轉身朝保溫座時，縮在肚子前的手離它還有 9 公分以上', (w) => {
+      expect((w.turn as P)[0] - HANDS_BEFORE - piece('保溫座')[0].x1).toBeGreaterThan(0.09)
+    })
+  })
+  scenario('本來就夠遠的轉角不動', ({ then }) => {
+    then('照原樣', () => { expect(roomOn([0.3, -2.17], CHAIR_STAND, KITCHEN, GIRTH.free)).toEqual([0.3, -2.17]) })
+  })
+  scenario('一路上都不夠遠：挪到最寬的地方', ({ then }) => {
+    then('那條路上離擺設最遠的那一點', () => {
+      const t = roomOn(CASHIER_TURN, CHAIR_STAND, KITCHEN, 5), most = Math.max(...evenly([CASHIER_TURN, CHAIR_STAND], 0.005).map((p) => roomAt(KITCHEN, ...p)))
+      expect(roomAt(KITCHEN, ...t)).toBeCloseTo(most, 6)
+    })
+  })
+})
+
+// (item 1646) out of the bar's first gate onto the aisle and along it to the way in's door, the same frame: x along the aisle toward the door, z out
+// through the gate. What stands by it at his hands' height, where his hands found it (tests/e2e/_trips1476.mjs outside git, 12-13): the bench across
+// the aisle from the gate, its arm's end; the shoe cupboard along from it; the backs of the first counter's stools, the gate's side of the aisle
+const AISLE: Box[] = [
+  { name: '長凳', x0: -1.6, x1: 0.2, z0: 2.926, z1: 3.5 }, { name: '鞋櫃', x0: 1.0, x1: 2.5, z0: 3.11, z1: 3.6 },
+  { name: '客人椅背', x0: -3.2, x1: -0.45, z0: 1.5, z1: 1.894 }]
+const aisleTaken = (x: number, z: number) => AISLE.some((b) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1)
+/** his way there as bossBed lays it: out of the gate, its corner onto the aisle's line (2.45 out) cut 0.35 back either way, along it, over to the door's
+ * middle line (2.9 out) slanting in to its open way */
+const TO_DOOR: P[] = [[0, 1.0], [0, 2.1], [0.35, 2.45], [2.2, 2.6], [2.8, 2.9]]
+/** felt for every so far (ownerWay's FEEL), and the hand on the side the shoe cupboard's on, going toward the door (his right hand's side being, as
+ * stepGateHands has it, (z, -x) of the way he's going: the gate's side of the aisle) */
+const FELT = 0.04
+const handWayFelt = (way: P[]): HandWay => {
+  const at = evenly(way, BESIDE.step)
+  return { x: Float32Array.from(at, (p) => p[0]), z: Float32Array.from(at, (p) => p[1]), by: besideFelt(at, aisleTaken, 1, HANDS, WADDLING, FELT) }
+}
+/** walked along a way at `pace`: how far each hand's drawn in, where */
+function walkHands(way: P[], pace: number, dt = 1 / 60) {
+  const own = handWayFelt(TO_DOOR), h = gateHands(), pts = evenly(way, pace * dt)
+  return pts.map(([x, z], i) => {
+    const [px, pz] = pts[Math.max(0, i - 1)], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(nx - px, nz - pz) || 1
+    stepGateHands(h, [], x, z, (nz - pz) / l, (px - nx) / l, true, dt, own)
+    return { x, z, r: h.r, l: h.l }
+  })
+}
+
+feature('出了櫃檯尾的閘門沿走道到玄關：伸手會碰到擺設的那一側，手縮進來（第 1646 項）', () => {
+  scenario('沿路摸摸看兩邊伸手的範圍內有沒有東西', ({ given, when, then, and }) => {
+    given('走道從客人椅背到長凳只有 1.03 公尺，他兩手垂著時左右寬 1.2～1.36', () => {
+      expect(AISLE[0].z0 - AISLE[2].z1).toBeLessThan(1.04)
+    })
+    when('照店裡的地圖，每 4 公分摸一次，摸到他手伸得到的 0.68', (w) => { w.places = evenly(TO_DOOR, BESIDE.step); w.by = handWayFelt(TO_DOOR).by })
+    then('經過鞋櫃的那一整段（它那頭的角斜在手伸得到的邊上），鞋櫃那一側都記著', (w) => {
+      const places = w.places as P[], by = w.by as Uint8Array
+      places.forEach(([x, z], i) => { if (x > 1.06 && x < 2.5 && z < 2.62) expect(by[i] & 2, `走到 ${x.toFixed(2)}、${z.toFixed(2)}`).toBe(2) })
+    })
+    and('轉角切過去那段，長凳扶手那頭記著；離它遠了就不記', (w) => {
+      const places = w.places as P[], by = w.by as Uint8Array, near = places.findIndex(([x, z]) => x >= 0.33 && z >= 2.44)
+      expect(by[near] & 2).toBe(2)
+      places.forEach(([x, z], i) => { if (x > 0.6 && x < 0.7) expect(by[i] & 2, `走到 ${x.toFixed(2)}、${z.toFixed(2)}`).toBe(0) })
+    })
+    and('剛出閘門、客人椅背還在手伸不到的斜前方時，兩邊都不記；走到它旁邊才記', (w) => {
+      const places = w.places as P[], by = w.by as Uint8Array
+      places.forEach(([x, z], i) => { if (z < 1.1) expect(by[i], `走到 ${x.toFixed(2)}、${z.toFixed(2)}`).toBe(0) })
+      expect(by[places.findIndex(([, z]) => z >= 1.6)] & 2).toBe(2)
+    })
+  })
+
+  scenario('往玄關走、從玄關回來，經過鞋櫃時那一側的手都已經縮在肚子前', ({ when, then }) => {
+    when('照平常的速度走去玄關，再走回來', (w) => { w.out = walkHands(TO_DOOR, WALK); w.back = walkHands([...TO_DOOR].reverse(), WALK) })
+    then('鞋櫃旁每一格，鞋櫃那一側的手都縮滿', (w) => {
+      for (const f of w.out as { x: number; z: number; r: number; l: number }[]) if (f.x > 1.0 && f.x < 2.5 && f.z < 2.62) expect(f.l, `去：走到 ${f.x.toFixed(2)}`).toBeGreaterThan(0.95)
+      for (const f of w.back as { x: number; z: number; r: number; l: number }[]) if (f.x > 1.0 && f.x < 2.5 && f.z < 2.62) expect(f.r, `回：走到 ${f.x.toFixed(2)}`).toBeGreaterThan(0.95)
+    })
+  })
+
+  scenario('身旁有多少空間也摸得出來', ({ then, and }) => {
+    then('走道正中、兩邊最近的是長凳：0.48', () => {
+      const room = roomFelt([[-0.5, 2.45], [-0.4, 2.45], [-0.3, 2.45]], aisleTaken, 1, 1, 0.005)
+      expect(room[1]).toBeCloseTo(AISLE[0].z0 - 2.45, 2)
+    })
+    and('兩邊都沒東西：Infinity', () => { expect(roomFelt([[0.5, 1.0], [0.5, 1.1]], aisleTaken, 1, 0.3, 0.02)[0]).toBe(Infinity) })
   })
 })

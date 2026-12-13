@@ -857,9 +857,14 @@ export const SIT_HOP = 0.08
  * left, behind the low stool's corner as it's tucked in, clear of the chair's back leg and of the takeaways' barrel (game/staff/counterCrew's CHAIR_SIDE,
  * from its seat's mark: the two the same place). Behind it, as it was, they stood in its kumiko back, and got up onto it through it */
 const COUNTER_STAND: Record<CounterSeat | 'aside', readonly [number, number]> = { chair: [-0.536, 0.033], stool: [-1.05, -0.2], aside: [-0.88, 0.47] }
-export function counterStand(seat: CounterSeat | 'aside') {
-  const c0 = GRILL_COUNTERS[0], [x, z] = COUNTER_STAND[seat]
-  const v = toGrillScene(c0.at.clone().addScaledVector(c0.along, c0.length / 2 + TILL.along + x).addScaledVector(c0.lay, TILL.lay + TILL.D / 2 + 0.5 + z))
+/** (item 1646) the owner's own place by the chair: this much further back along the way in behind the low stool than its cashiers' (the bar's units).
+ * Come up to theirs facing the chair, his hands drawn in before his belly went 2.6 cm into its back leg and his head 0.7 into its back post (round as he
+ * is, his front's further out than theirs; tests/e2e/_trips1476.mjs outside git, 12-13) */
+const OWNER_CHAIR_BACK = 0.025
+/** where whoever's at the counter's `seat` stands by it; `owner`, the owner (his own place by the chair) */
+export function counterStand(seat: CounterSeat | 'aside', owner = false) {
+  const c0 = GRILL_COUNTERS[0], [x, z] = COUNTER_STAND[seat], back = owner && seat === 'chair' ? OWNER_CHAIR_BACK : 0
+  const v = toGrillScene(c0.at.clone().addScaledVector(c0.along, c0.length / 2 + TILL.along + x - back).addScaledVector(c0.lay, TILL.lay + TILL.D / 2 + 0.5 + z))
   return v.setY(floorAt(v))
 }
 /** (item 1393: each at their own place (handover's Placed), one on their way home still at the place they're leaving while the next comes in to it) */

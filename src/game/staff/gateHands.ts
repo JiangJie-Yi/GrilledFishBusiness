@@ -65,7 +65,11 @@ export function feelBeside(lane: GateLane, taken: (x: number, z: number) => bool
  * with them TIGHT, where there's no room for his waddle. On it, what's beside him is known from it, round its turns before he's at them, and as far
  * off as it is, not from a doorway's line he's beside
  */
-export type HandWay = { x: Float32Array; z: Float32Array; by: Uint8Array }
+export type HandWay = {
+  x: Float32Array; z: Float32Array; by: Uint8Array
+  /** (item 1646) how far he's to be drawn in at each of them (game/staff/firstGate's drawnIn, 0 to 1), where it's narrower than he is */
+  snug?: Float32Array
+}
 export const TIGHT = 8
 
 /** his hands going in and out: one of these for each figure of his */
@@ -78,12 +82,14 @@ export type GateHands = {
   over: number
   /** how far his waddle's held back for it being TIGHT, 0 to 1 (waddleLeft) */
   tight: number
+  /** (item 1646) how far he's to be drawn in for where he is on his own way (HandWay's snug): the most it asks within SNUG of him along it, 0 off it */
+  snug: number
   /** set off with them before him as it is: how much of their way over from there's left, 1 to 0 (closeOn) */
   off: number
   /** where he was, and how fast he was going */
   x: number; z: number; vx: number; vz: number
 }
-export const gateHands = (): GateHands => ({ r: 0, l: 0, keepR: 0, keepL: 0, over: 0, tight: 0, off: 0, x: NaN, z: NaN, vx: 0, vz: 0 })
+export const gateHands = (): GateHands => ({ r: 0, l: 0, keepR: 0, keepL: 0, over: 0, tight: 0, snug: 0, off: 0, x: NaN, z: NaN, vx: 0, vz: 0 })
 
 /**
  * When: wanted in from so long before he'd be there (`look`, seconds: they take their time coming in) and so far (`ahead`: they swing ahead of him,
@@ -106,6 +112,10 @@ const WHEN = { look: 0.44, ahead: 0.34, keep: 0.3, inS: 0.4, lateS: 0.25, outS: 
 const OVER = { before: 0.53, turned: 0.55, most: 0.5, rate: 9, round: 0.65, about: 2 } as const
 /** (item 1458) his waddle where it's TIGHT: so much of its rock and its squash held back, over so long (s), from so long before he's there */
 const CAREFUL = { by: 0.7, s: 0.4, look: 0.35 } as const
+/** (item 1646) drawn in for a narrow stretch of his own way (HandWay's snug) from so far before it till so far past it (the world's metres), and so
+ * much further for each metre a second he's going (s): his spring (firstGate's SUCK_SPRING) has him drawn in a quarter of a second after it's
+ * asked, and let out, a little wider than he is for a moment as it settles */
+const SNUG = { near: 0.15, look: 0.3 } as const
 /** (item 1458) and setting off with them before him, they go over from there to where he has them drawn in this long (s) */
 const OFF_S = 0.2
 /** further than this in a frame he's been put there, not walked; slower than this (a second) he's stood */
@@ -157,6 +167,12 @@ export function stepGateHands(h: GateHands, lanes: readonly GateLane[], x: numbe
   const pace = Math.hypot(h.vx, h.vz), on = pace > STOOD ? WHEN.look + WHEN.ahead / pace : 0
   let want = 0, here = 0, over = 0, tight = -1
   const at = own ? placeOn(own, x, z) : -1
+  // (item 1646: drawn in where his way's narrower than he is, from before he's there till he's out of it, whichever way along it he's going)
+  h.snug = 0
+  if (own?.snug && at >= 0) {
+    const n = Math.round((SNUG.near + SNUG.look * pace) / BESIDE.step)
+    for (let i = Math.max(0, at - n), e = Math.min(own.x.length - 1, at + n); i <= e; i++) if (own.snug[i] > h.snug) h.snug = own.snug[i]
+  }
   if (own && at >= 0) {
     const last = own.x.length - 1, a = Math.max(0, at - 1), b = Math.min(last, at + 1), tx = own.x[b] - own.x[a], tz = own.z[b] - own.z[a]
     const side = (rx * tz - rz * tx) / (Math.hypot(tx, tz) || 1)

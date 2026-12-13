@@ -55,11 +55,27 @@ export const turnPace = (to: number) => Math.min(1, Math.max(0, (to - FIRST_GATE
 const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 const unit = (k: number) => Math.min(1, Math.max(0, k))
 
-/** how far he's drawn in (0 to 1) with his feet `out` (toward the floor's side) and `off` (along the bar) of the doorway's middle, the world's metres */
-export function firstGateIn(out: number, off: number) {
-  const G = FIRST_GATE
-  return smooth((G.out + G.ease - out) / G.ease) * smooth((out + G.in + G.ease) / G.ease) * smooth((G.side + G.ease - Math.abs(off)) / G.ease)
+/** (item 1646) how far he's drawn in (0 to 1) with his feet `out` and `off` of a doorway's middle as `m` has it: wholly from `in` back from its line to `out`
+ * beyond it and `side` either side of the line through it, eased in and out over `ease` past those (the world's metres) */
+export type ThroughMeasures = { out: number; in: number; ease: number; side: number }
+export function throughIn(out: number, off: number, m: ThroughMeasures) {
+  return smooth((m.out + m.ease - out) / m.ease) * smooth((out + m.in + m.ease) / m.ease) * smooth((m.side + m.ease - Math.abs(off)) / m.ease)
 }
+/** how far he's drawn in (0 to 1) with his feet `out` (toward the floor's side) and `off` (along the bar) of the doorway's middle, the world's metres */
+export const firstGateIn = (out: number, off: number) => throughIn(out, off, FIRST_GATE)
+
+/**
+ * (item 1646) And through the way in's sliding door (bar's DOOR_LANE: its open way 1.12 across), out to a cat at it or to light the stone lantern and
+ * in again, both of his figures: his head's 0.50 either side of his middle, swaying 0.12 as he waddles, his belly 0.48, and the open way's 0.56 either
+ * side of its middle line: his head went 1.7 cm into the edge of the leaves slid open and his belly 1.8, the length of the doorway, and on his way to it
+ * from the aisle, slanting over to its middle, his belly 2 into the shoe cupboard's end (tests/e2e/_trips1476.mjs outside git, 12-13). From the leaves'
+ * line (the world's metres, his feet): `in` back into the shop, `out` toward the street, wholly drawn in from where the first of that was to the last
+ * of it, a step before it as he walks (the spring a quarter of a second behind); `side` either side of the line through its middle, there and on his
+ * way to it slanting over from the aisle. Out past it, where he stands to the cat and to the stone lantern (2.3 and 1.6 out, 1.8 and 1.7 off that
+ * line), not at all
+ */
+export const DOOR_SQUEEZE: ThroughMeasures = { out: 1.2, in: 1.2, ease: 0.3, side: 0.35 }
+export const doorIn = (out: number, off: number) => throughIn(out, off, DOOR_SQUEEZE)
 
 /** the spring it's eased by: a stiffness and a damping, a little under half damped (guestbar/ownerWalker's SUCK's): out past it, a little wider
  * than he is for a moment and settling */
@@ -78,6 +94,10 @@ export function suckStep(s: { at: number; vel: number }, to: number, dt: number,
 
 /** his size drawn in `k` (0 to 1; a little past either as the spring easing it swings): across, up, front to back, as shares of his own */
 export const drawnIn = (k: number): [number, number, number] => [1 - FIRST_GATE.wide * k, 1 + FIRST_GATE.tall * k, 1 + FIRST_GATE.deep * k]
+
+/** (item 1646) how far he's to be drawn in (0 to 1) for what of him's `half` out from his middle as he is to be no further out than `room`
+ * (somewhere narrower than he is: as much as it asks, no more) */
+export const drawnFor = (room: number, half: number) => unit((1 - room / half) / FIRST_GATE.wide)
 
 /** on his way, drawn in `k`: where he's kept across it (`off` of the doorway's middle, the world's metres), eased onto the line through it */
 export const keptOn = (off: number, k: number) => off + (FIRST_GATE.aim - off) * unit(k)

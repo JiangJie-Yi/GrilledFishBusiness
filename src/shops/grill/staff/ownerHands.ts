@@ -94,6 +94,15 @@ export function firstGateLane(): GateLane | null {
   return DOORS.lanes[0] ?? null
 }
 
+/** (item 1646) the way in's sliding door's doorway as atGates has it (its open way's middle on its leaves' line; out to the street and along its front,
+ * each a unit long), made if it's not yet; null till the shop's frame is up (BOSS_BED.frame) */
+export function doorLane(): GateLane | null {
+  const f = BOSS_BED.frame
+  if (!f) return null
+  if (DOORS.frame !== f) { DOORS.frame = f; DOORS.lanes = lanesIn(f); DOORS.felt = DOORS.lanes.map(() => -Infinity) }
+  return DOORS.lanes[BAR_GATES.length] ?? null
+}
+
 const IN = new THREE.Vector3()
 /** a hand of his as his walk has it (from where it hangs), drawn in as far as it is by now */
 export function drawIn(h: GateHands, right: boolean, hand: THREE.Vector3) {

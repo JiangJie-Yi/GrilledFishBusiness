@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, alongWay, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, openFor, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { BOSS_TURN, BOSS_TURN_ID, DOOR_SQUEEZE, FIRST_GATE, alongWay, doorIn, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, openFor, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_TURN, gateGo, gateTurn } from '@/game/staff/gateTurn'
 
 // (item 1493) The owner through the bar's first gate (the till counter's end) and on along the till counter: the owner's 「如果過窄人物就會縮腹彼此讓道」.
@@ -199,6 +199,52 @@ feature('老闆縮著身子過櫃檯尾的閘門', () => {
       expect(least).toBeLessThan(0)
       expect(drawnIn(least)[0]).toBeLessThan(1.08)
       expect(Math.abs(w.s.at)).toBeLessThan(0.03)
+    })
+  })
+})
+
+// (item 1646) and through the way in's sliding door, out to a cat at it or to light the stone lantern and in again: the world's metres from its leaves'
+// line (`out` toward the street, his feet) and from the line through its open way's middle (`off`), as tests/e2e/_trips1476.mjs (outside git, 12-13)
+// found him there
+/** half its open way; where he first touched something on his way through it going out (the shoe cupboard's end, slanting over from the aisle) and
+ * coming in (the edge of its leaves slid open, his head first), his feet */
+const DOOR_HALF = 0.56, DOOR_FIRST_OUT = -0.67, DOOR_FIRST_IN = 0.61
+/** where he stands out past it, to the cat and to the stone lantern; and on the aisle beside it, back in the shop (its line 0.42 off the door's) */
+const CAT_AT = [2.28, 1.84], LANTERN_AT = [1.61, 1.73], AISLE_OFF = 0.42
+
+feature('老闆縮著身子過玄關的拉門（第 1646 項）', () => {
+  scenario('門前門後那一段整個縮著，離門遠就不縮', ({ then, and }) => {
+    then('從第一個碰到東西的地方，到最後一個，整個縮著（從走道斜過來門中間那段也是）', () => {
+      for (const out of [-DOOR_SQUEEZE.in, DOOR_FIRST_OUT, -0.3, 0, 0.3, DOOR_FIRST_IN, DOOR_SQUEEZE.out]) expect(doorIn(out, 0)).toBe(1)
+      for (const off of [-0.3, 0.3, DOOR_SQUEEZE.side]) expect(doorIn(DOOR_FIRST_OUT, off)).toBe(1)
+    })
+    and('在門外顧貓、點石燈籠的地方，和店裡走道深處，一點都不縮', () => {
+      for (const [out, off] of [CAT_AT, LANTERN_AT, [-1.6, AISLE_OFF], [-3, AISLE_OFF], [-3, 0], [3, 0]]) expect(doorIn(out, off)).toBe(0)
+    })
+  })
+
+  scenario('慢慢縮、慢慢放，不會一下子變形', ({ then }) => {
+    then('沿門的中線、沿走道，每走 1 公分縮的程度變不到 6%', () => {
+      for (const off of [0, AISLE_OFF]) for (let out = -2.5; out < 2.5; out += 0.01) expect(Math.abs(doorIn(out + 0.01, off) - doorIn(out, off))).toBeLessThan(0.06)
+    })
+  })
+
+  scenario('走過去的時候頭不碰門板：彈簧來得及', ({ when, then }) => {
+    when('照平常、開店趕回去、用方向鍵的速度，每秒 60 格和每秒 10 格，出門再進門', (w) => {
+      w.runs = [] as { pace: number; dt: number; dir: number; at: { out: number; k: number }[] }[]
+      for (const pace of [1.5, 2, 2.4]) for (const dt of [1 / 60, 0.1]) for (const dir of [1, -1]) {
+        const s = { at: 0, vel: 0 }, at: { out: number; k: number }[] = []
+        for (let out = -3 * dir; dir * out <= 3; out += dir * pace * dt) { suckStep(s, doorIn(out, 0), dt); at.push({ out, k: s.at }) }
+        ;(w.runs as unknown[]).push({ pace, dt, dir, at })
+      }
+    })
+    then('從第一個碰到東西的地方到最後一個都縮了九成五以上，頭（左右各 0.5、晃 0.12）離門板至少 1.5 公分', (w) => {
+      for (const r of w.runs as { pace: number; dt: number; dir: number; at: { out: number; k: number }[] }[]) for (const f of r.at) {
+        if (f.out < DOOR_FIRST_OUT || f.out > DOOR_FIRST_IN) continue
+        const say = `每秒 ${r.pace} 公尺、${r.dir > 0 ? '出門' : '進門'}、腳在 ${f.out.toFixed(2)}`
+        expect(f.k, say).toBeGreaterThan(0.95)
+        expect(DOOR_HALF - HEAD * drawnIn(f.k)[0] - SWAY * Math.max(0, 1 - f.k), say).toBeGreaterThan(SPARE)
+      }
     })
   })
 })

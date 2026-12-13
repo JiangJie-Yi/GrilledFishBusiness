@@ -157,3 +157,76 @@ export function besideWay(places: readonly P[], solids: readonly Rect[], right: 
   })
   return by
 }
+
+/**
+ * (item 1646) How much room there's beside him at each of a way's places as he goes along it: how far from its middle the nearest thing that's
+ * beside him there is, on either side (BESIDE_HIM of the way round to that side, at least: what's before him or behind, he's not drawn in for).
+ * Infinity, nothing
+ */
+export function roomBeside(places: readonly P[], solids: readonly Rect[]) {
+  const room = new Float32Array(places.length).fill(Infinity)
+  places.forEach(([x, z], i) => {
+    const a = places[Math.max(0, i - 1)], b = places[Math.min(places.length - 1, i + 1)], l = far(a, b) || 1, rx = (b[1] - a[1]) / l, rz = (a[0] - b[0]) / l
+    for (const r of solids) { off(r, x, z); if (OFF.d < room[i] && Math.abs(OFF.x * rx + OFF.z * rz) > BESIDE_HIM) room[i] = OFF.d }
+  })
+  return room
+}
+
+/**
+ * (item 1646) A place on a way moved on toward the next one (`to`), as little as it takes to be `room` off all of `solids` (looked at every `step` of the
+ * way there; none such, the one furthest off them). The cashier's turn-off on the kitchen's floor toward the till's chair (roasting/crew's CASHIER_TURN)
+ * is 0.56 off the warmer, his way along the warmer 0.7: turned there to the kitchen, his hands drawn in before him went 1.2 cm into it
+ */
+export function roomOn(at: P, to: P, solids: readonly Rect[], room: number, step = 0.005): P {
+  const n = Math.max(1, Math.ceil(far(at, to) / step))
+  let best: P = at, most = -Infinity
+  for (let k = 0; k <= n; k++) {
+    const p: P = [at[0] + ((to[0] - at[0]) * k) / n, at[1] + ((to[1] - at[1]) * k) / n], d = roomAt(solids, p[0], p[1])
+    if (d >= room) return p
+    if (d > most) { most = d; best = p }
+  }
+  return best
+}
+
+/** felt for a little forward and back of straight out to the side as well (rad either way of it) */
+const FELT_TURN = 0.5
+/** a way's right hand's side at its place `i` (a unit long), as besideWay has it */
+function rightOf(places: readonly P[], i: number, right: number): P {
+  const a = places[Math.max(0, i - 1)], b = places[Math.min(places.length - 1, i + 1)], l = far(a, b) || 1
+  return [((b[1] - a[1]) / l) * right, ((a[0] - b[0]) / l) * right]
+}
+/** felt for out from (x, z) toward (sx, sz) (a unit long) and FELT_TURN either way of that, every `step`: how far off the nearest of it is, Infinity
+ * past `most` */
+function feltOff(x: number, z: number, sx: number, sz: number, taken: (x: number, z: number) => boolean, most: number, step: number) {
+  const c = Math.cos(FELT_TURN), s = Math.sin(FELT_TURN)
+  const dirs: P[] = [[sx, sz], [sx * c - sz * s, sx * s + sz * c], [sx * c + sz * s, sz * c - sx * s]]
+  for (let d = step; d <= most + 1e-9; d += step) for (const [dx, dz] of dirs) if (taken(x + dx * d, z + dz * d)) return d
+  return Infinity
+}
+/**
+ * (item 1646) besideWay where what stands there is known only by asking (`taken`: whether anything's at a place, the way's frame: the shop's map at his
+ * hands' height), felt for out either side of each of a way's places every `step`, as far as `reach`. Out of the bar's first gate to the way in's door,
+ * the aisle between the first counter's stools and the bench and the shoe cupboard is 1.03 m across and his hands hang 1.2 to 1.36 apart: on his way
+ * back in from the door his left hand went 2.1 cm into the cupboard and 3.3 into the bench's arm (tests/e2e/_trips1476.mjs outside git, 12-13)
+ */
+export function besideFelt(places: readonly P[], taken: (x: number, z: number) => boolean, right: number, reach: number, room: number, step: number) {
+  const by = new Uint8Array(places.length)
+  places.forEach(([x, z], i) => {
+    const [rx, rz] = rightOf(places, i, right)
+    for (const s of [1, -1]) {
+      const d = feltOff(x, z, rx * s, rz * s, taken, reach, step)
+      if (d < reach) by[i] |= s > 0 ? 1 : 2
+      if (d < room) by[i] |= TIGHT
+    }
+  })
+  return by
+}
+/** (item 1646) how much room there's beside each of a way's places, felt for as besideFelt does, the nearer side; Infinity, nothing as near as `most` */
+export function roomFelt(places: readonly P[], taken: (x: number, z: number) => boolean, right: number, most: number, step: number) {
+  const room = new Float32Array(places.length)
+  places.forEach(([x, z], i) => {
+    const [rx, rz] = rightOf(places, i, right)
+    room[i] = Math.min(feltOff(x, z, rx, rz, taken, most, step), feltOff(x, z, -rx, -rz, taken, most, step))
+  })
+  return room
+}
