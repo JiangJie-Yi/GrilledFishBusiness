@@ -6,10 +6,12 @@ import { type Frame, FIRE_CAPACITY, orderedBase, ITEM_IDS, servings } from '@/ap
 import { setFireGauge } from '@/shops/grill/kitchen/FireControl'
 import { FIRE_BURN_PER_TICK } from '@/app/timing'
 import { GAME_SPEED } from '@/scene/kit/speed'
-import { heatStep, canAddCharcoal, STICKS_PER_PORTION, coalCharge, afterCharcoal, portionsLeft, averageOrder, eachOrder, topUpOrder } from '@/game/money/economy'
+import { canAddCharcoal, STICKS_PER_PORTION, coalCharge, afterCharcoal, portionsLeft, averageOrder, eachOrder, topUpOrder } from '@/game/money/economy'
 import { UI, tl, nameIn } from '@/data/i18n'
 import { CHARCOAL } from '@/game/stock/supplies'
 import { FIRE_FLARE } from '@/shops/grill/bar'
+import { torchHeatStep } from '@/game/kitchen/torch'
+import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { findItem, type Entry, partEn } from '@/data/recipes'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { CAMERA_POSITION, CAMERA_FOV } from '@/app/camera'
@@ -81,7 +83,8 @@ export function useStage(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   useEffect(() => {
     const id = window.setInterval(() => {
       fire.current = Math.max(0, fire.current - FIRE_BURN_PER_TICK * GAME_SPEED.value - (dousing.current ? 0.005 : 0))
-      heat.current = heatStep(heat.current, fire.current, 0.2 * GAME_SPEED.value)
+      // (item 1562: under the kitchen's cassette torch's flame, what's on the bed catches faster: game/kitchen/torch's torchHeatStep)
+      heat.current = torchHeatStep(heat.current, fire.current, 0.2 * GAME_SPEED.value, TORCH.heating)
       setFireGauge(heat.current, fire.current)
     }, 200)
     return () => window.clearInterval(id)
