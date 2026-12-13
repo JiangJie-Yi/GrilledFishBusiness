@@ -326,7 +326,7 @@
 
 /* language toggle, at the right end of the row of round buttons (the day/night button was beyond it: the game's clock turns day and night
    now) */
-/* (item 1610: the globe over the language it goes to) */
+/* (item 1610: the globe; the language it goes to, under it, taken off in item 1644: the pointer's tip says it) */
 .lang-toggle {
   position: fixed;
   z-index: 10;

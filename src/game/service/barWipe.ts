@@ -2,8 +2,10 @@
 // was drawn 12 cm in toward them on the way, and they went in and out themselves: clearing a place, they stood out behind the stools and lunged
 // 35 cm in to the bar's edge as the wipe began and back out as it ended; in the getting ready, in from the aisle and back out to it at every
 // place. Now they stand square behind the place, its stool pushed in under the bar, and the cloth only goes from side to side; clearing it, they
-// come up to the bar once, their tray down on it beside the place, and leave it once; in the getting ready they go sideways along the bar,
-// facing it, wiping as they go, from one end of it to the other. Pure: GuestBar3D says where the bar is and draws them.
+// come up to the bar once, their tray down on it beside the place, and leave it once; in the getting ready they went sideways along the bar,
+// facing it, wiping as they went, from one end of it to the other (item 1642, the owner's 「很像螃蟹走路，改一下」: left off, the pass below kept
+// for GuestBar3D's dev toggle; each place wiped stood square to it, and on to the next they turn to their way). Pure: GuestBar3D says where
+// the bar is and draws them.
 import type { BarRound } from './barPrep'
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
@@ -21,7 +23,8 @@ export const BY_BAR = 0.42
 export const slowIn = (left: number) => (left >= BY_BAR ? 1 : Math.max(0.3, Math.sqrt(Math.max(0, left) / BY_BAR)))
 /** how much of their walk they go at `gone` from where they stood at the bar */
 export const slowOut = (gone: number) => 0.55 + 0.45 * ease(gone / BY_BAR)
-/** sideways from place to place along the bar, facing it: slower than a walk, and slowing over the last `SIDE_STOP` of it */
+/** on from place to place along the bar (item 1642: turned to their way, back to the bar as they come up to it; item 1406's were sideways,
+ * facing it): slower than a walk, and slowing over the last `SIDE_STOP` of it */
 export const SIDE_WALK = 0.6, SIDE_STOP = 0.2
 export const sidePace = (left: number) => SIDE_WALK * (left >= SIDE_STOP ? 1 : Math.max(0.35, Math.sqrt(Math.max(0, left) / SIDE_STOP)))
 /** going along with the papers on their left hand: how far up over the bar's top the hands are by how far back from its middle line they are (0

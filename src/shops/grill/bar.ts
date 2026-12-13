@@ -559,8 +559,10 @@ export type Gate = { end: 1 | -1; w: number; leaf: number
   out?: number }
 // (item 1508: the one by the drinks' fridges out only, and wide open: the plate rack's end and the root sacks are right inside it (swung in, its
 // leaf went through the rack's end and lay along the sacks, the way in narrower than the owner); a little past square to its doorway, its leaf's
-// side clear of one walking its way's middle as they come up to it)
-export const BAR_GATES: Gate[] = [{ end: 1, w: 0.43, leaf: 0.47 }, { end: -1, w: 0.56, leaf: 0.55, out: 1.65 }]
+// side clear of one walking its way's middle as they come up to it. Item 1609: square, a quarter turn, on its double-acting hinge (game/staff/
+// gateSwing's GATE_LEAF): turned about the barrel on its floor's face it goes no further without going into the post; at 1.65 about the middle of
+// its edge, it was 9.6 cm into the bar's end)
+export const BAR_GATES: Gate[] = [{ end: 1, w: 0.43, leaf: 0.47 }, { end: -1, w: 0.56, leaf: 0.55, out: Math.PI / 2 }]
 /** (item 1508) how far each gate's leaf is swung out toward the floor just now, 0 (shut, or in toward the kitchen) to 1 (as far as it goes:
  * roasting/barGate); and when (performance.now()) someone coming in from the floor last called for one that swings out only (GuestBar3D walks
  * them up to it: they stand off its swing till it's open) */

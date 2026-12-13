@@ -160,8 +160,8 @@
   color: #fff;
 }
 
-/* the shop switch is a single round sign again: 營 / 閉; item 1610 (the owner's 「Button 都要加入 icon」): the shop's lantern over the word,
-   lit while it's open */
+/* the shop switch is a single round sign again; item 1610 (the owner's 「Button 都要加入 icon」): the shop's lantern, lit while it's open
+   (the word under it, 營 / 閉, taken off in item 1644: the owner's 「紅框內的字或圖拿掉」) */
 .ai-toggle {
   min-width: 0;
   width: 44px;

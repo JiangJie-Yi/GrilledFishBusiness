@@ -332,7 +332,11 @@ export const MenuBoard = memo(function MenuBoard() {
         wood ??= Object.assign(new THREE.MeshToonMaterial({ color: '#ffffff', map: src.map ?? null }), { name: 'MenuWood' })
         m.material = wood
       }
-      m.castShadow = false
+      // (item 1632, the owner's 「門口菜單也要有陰影」: it stands out of doors on the gravel, so it throws the sun's and the moon's shadow there
+      // as the bins and the bamboo out there do; the soft shadow under its feet kept (entrance.tsx). Its ink lines cast none (inkModel's
+      // hulls, made after this); the two left once they're merged (the wood, the slates) drawn in the sun's map, plain toon, no program of
+      // their own for it)
+      m.castShadow = true
       m.receiveShadow = true
     })
     // (its slates no ink: set back in their frames, the frame's is their edge)
