@@ -14,7 +14,7 @@ import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Steam } from '@/scene/effects/Steam'
 import { canOpen, DRY_S, drainSays, dryerPhase, shutStarts, type DryerPhase } from '@/game/service/plates'
-import { EMPTY_AT } from '@/game/service/bins'
+import { EMPTY_AT, type BinKind } from '@/game/service/bins'
 import { DRAIN, DRYER, HAND_WASH, IN_USE, POINTER_HINT, SINK, SINK_BIN, SUPPLIES, WARE, nameOver, squeezeSoap, tipOver } from '@/shops/grill/bar'
 import { sinkWareSays, wareCount } from '@/game/service/ware'
 import { DISH_SOAP } from '@/game/stock/household'
@@ -45,6 +45,9 @@ export const SINK_SETS = [
   { node: 'SinkTowelSet', id: 'sink-towel', label: '布巾' },
   // (the rubbish bin and the recycling bin behind it (the owner's, 2026-11-11: in place of the stainless bin for the sticks): one piece)
   { node: 'SinkBinSet', id: 'sink-bin', label: '垃圾桶與資源回收桶' },
+  // (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」: before the recycling bin by the floor's edge, a piece of its own; named apart
+  // from the kitchen's own 廚餘桶 by the hearth, which takes the cooks' scraps)
+  { node: 'SinkFoodSet', id: 'sink-food-bin', label: '剩菜廚餘桶' },
   // (behind the tap to its left (the owner's): the dish soap's pump bottle and the sponge scourer)
   { node: 'SinkDetergentSet', id: 'sink-detergent', label: '洗碗精' },
   { node: 'SinkSpongeSet', id: 'sink-sponge', label: '菜瓜布' },
@@ -499,7 +502,10 @@ const BIN_LID_AJAR = 0.16
 export const binLidTurn = (k: number) => -BIN_LID_OPEN * k * k * (3 - 2 * k)
 /** each bin's own parts (item 208): its lid on its hinge, its bag and what's in it (raised as it fills, taken out with the bag), and the bags
  * carried out and the new one brought back (copies for the stock keeper's hands, GuestBar3D: hidden here) */
-const BIN_OWN = new Set(['SinkBinLid', 'SinkBinRecLid', 'SinkBinLiner', 'SinkBinRecLiner', 'SinkBinHeap', 'SinkBinRecHeap', 'SinkBinBag', 'SinkBinRecBag', 'SinkBinNewBag'])
+const BIN_OWN = new Set(['SinkBinLid', 'SinkBinRecLid', 'SinkBinLiner', 'SinkBinRecLiner', 'SinkBinHeap', 'SinkBinRecHeap', 'SinkBinBag', 'SinkBinRecBag', 'SinkBinNewBag',
+  'SinkFoodLid', 'SinkFoodLiner', 'SinkFoodHeap', 'SinkFoodBag'])
+/** (item 1553) the bags for carrying, hidden in their bins */
+const BIN_BAGS = ['SinkBinBag', 'SinkBinRecBag', 'SinkBinNewBag', 'SinkFoodBag']
 /** the bags tied up and carried out of the bins, and the new one brought back folded (item 208): each a copy of the model's own, dressed as
  * the sink is, its knot (its origin) at the hands, for the stock keeper to carry */
 export function useBinBags() {
@@ -514,18 +520,17 @@ export function useBinBags() {
       dressSink(o)
       return o
     }
-    return { rubbish: one('SinkBinBag'), recycle: one('SinkBinRecBag'), fresh: one('SinkBinNewBag') }
+    return { rubbish: one('SinkBinBag'), recycle: one('SinkBinRecBag'), food: one('SinkFoodBag'), fresh: one('SinkBinNewBag') }
   }, [gltf])
 }
 /** what a bin says pointed at: how full it is and with what, whether its bag is out (item 208); each its own (item 434, the owner's 「怎兩個一起
  *亮?」: pointed at either, both lit and the one tip spoke of both) */
 const pctOf = (k: number) => Math.min(100, Math.round(k * 100))
-type BinKind = 'rubbish' | 'recycle'
-const BIN_NAME: Record<BinKind, string> = { rubbish: '一般垃圾桶', recycle: '資源回收桶' }
+const BIN_NAME: Record<BinKind, string> = { rubbish: '一般垃圾桶', recycle: '資源回收桶', food: '剩菜廚餘桶' }
 function binSays(kind: BinKind) {
   const b = SINK_BIN.b, k = b[kind]
-  // (the recycling by what it is, for the bins outside (item 1178: 「記得分類」))
-  const what = kind === 'rubbish' ? '竹籤、魚骨、衛生紙' : `寶特瓶 ${b.pet}、空罐 ${b.cans}、玻璃瓶 ${b.glass}`
+  // (the recycling by what it is, for the bins outside (item 1178: 「記得分類」)); (item 1553) the food bin's: what the customers left
+  const what = kind === 'rubbish' ? '竹籤、魚骨、衛生紙' : kind === 'food' ? '客人吃剩的菜、盤飾' : `寶特瓶 ${b.pet}、空罐 ${b.cans}、玻璃瓶 ${b.glass}`
   const level = k <= 0 ? '空的' : k >= EMPTY_AT ? `滿了 ${pctOf(k)}%，等倉儲來倒` : `${pctOf(k)}%（${what}）`
   // (its bag out: carried out of the front door to the bins there (item 1178), a new one to come)
   const out = SINK_BIN.out === kind ? '｜倉儲拿到門外倒，等他換新袋子' : ''
@@ -560,7 +565,7 @@ export function SinkPart({ node }: { node: string }) {
       for (const g of [sides.rubbish, sides.recycle]) { r.add(g); mergeByMaterial(g, (o) => BIN_OWN.has(o.name)) }
       r.userData.sides = sides
     } else mergeByMaterial(r, (o) => BIN_OWN.has(o.name))
-    for (const nm of ['SinkBinBag', 'SinkBinRecBag', 'SinkBinNewBag']) { const o = r.getObjectByName(nm); if (o) o.visible = false }
+    for (const nm of BIN_BAGS) { const o = r.getObjectByName(nm); if (o) o.visible = false }
     return r
   }, [gltf, node])
   // (a box a little bigger than it, in its own frame, to point at (item 215): the washing-up liquid and the sponge are small)
@@ -573,23 +578,27 @@ export function SinkPart({ node }: { node: string }) {
   // little open on a bin heaped over full; eased up and back down. Its bag and what's in it: what's in it raised from the bin's floor toward
   // its mouth as it fills, none of it there while its bag's out (item 208))
   const bins = useMemo(() => {
-    if (node !== 'SinkBinSet') return null
-    const sides = obj.userData.sides as Record<BinKind, THREE.Group>
-    const get = (n: string) => sides.rubbish.getObjectByName(n) ?? sides.recycle.getObjectByName(n) ?? null
-    const floor = get('SinkBinFloor'), top = get('SinkBinTop')
+    if (node !== 'SinkBinSet' && node !== 'SinkFoodSet') return null
+    const sides = obj.userData.sides as Record<BinKind, THREE.Group> | undefined
+    const get = (n: string) => (sides ? sides.rubbish.getObjectByName(n) ?? sides.recycle.getObjectByName(n) : obj.getObjectByName(n)) ?? null
     const one = (lid: string, liner: string, heap: string) => {
       const h = get(heap)
       return { lid: get(lid), liner: get(liner), heap: h, y0: h?.position.y ?? 0, k: 0 }
     }
     // (from its floor to a few centimetres under its mouth, the heap's crown just under the lid with it full)
-    const span = floor && top ? Math.max(0, top.position.y - 0.03 - floor.position.y) : 0.4
-    return { span, rubbish: one('SinkBinLid', 'SinkBinLiner', 'SinkBinHeap'), recycle: one('SinkBinRecLid', 'SinkBinRecLiner', 'SinkBinRecHeap') }
+    const spanOf = (floor: THREE.Object3D | null, top: THREE.Object3D | null) => (floor && top ? Math.max(0, top.position.y - 0.03 - floor.position.y) : 0.4)
+    // (item 1553) the food bin: its own piece, its own span (smaller)
+    if (node === 'SinkFoodSet') return { span: spanOf(get('SinkFoodFloor'), get('SinkFoodTop')), kinds: ['food'] as const, food: one('SinkFoodLid', 'SinkFoodLiner', 'SinkFoodHeap') }
+    return { span: spanOf(get('SinkBinFloor'), get('SinkBinTop')), kinds: ['rubbish', 'recycle'] as const,
+      rubbish: one('SinkBinLid', 'SinkBinLiner', 'SinkBinHeap'), recycle: one('SinkBinRecLid', 'SinkBinRecLiner', 'SinkBinRecHeap') }
   }, [obj, node])
   useFrame((_, dt) => {
     if (!bins) return
     const now = performance.now()
-    for (const kind of ['rubbish', 'recycle'] as const) {
-      const b = bins[kind], L = SINK_BIN.lids[kind], fill = SINK_BIN.b[kind], out = SINK_BIN.out === kind
+    for (const kind of bins.kinds) {
+      const b = (bins as Partial<Record<BinKind, { lid: THREE.Object3D | null; liner: THREE.Object3D | null; heap: THREE.Object3D | null; y0: number; k: number }>>)[kind]
+      if (!b) continue
+      const L = SINK_BIN.lids[kind], fill = SINK_BIN.b[kind], out = SINK_BIN.out === kind
       const want = L.open || now < L.until ? 1 : fill > 1 ? BIN_LID_AJAR / BIN_LID_OPEN : 0
       // (item 1381: held where a server's hand has it, it goes with the hand; let go of, it's its own again from there)
       if (L.held != null && now < (L.heldUntil ?? 0)) b.k = L.held
@@ -673,13 +682,13 @@ export function SinkPart({ node }: { node: string }) {
       <mesh visible={false} position={hit.at}><boxGeometry args={hit.size} /></mesh>
     </group>
   )
-  if (node === 'SinkBinSet') {
+  if (node === 'SinkBinSet' || node === 'SinkFoodSet') {
     // (the bins: pointed at, what's in it; clicked, its lid lifted or shut (items 136, 208)); each its own (item 434: pointed at either, both
-    // lit and one tip spoke of both)
-    const sides = obj.userData.sides as Record<BinKind, THREE.Group>
+    // lit and one tip spoke of both); (item 1553) the food bin the same, a piece of its own
+    const sides = (node === 'SinkFoodSet' ? { food: obj } : obj.userData.sides) as Partial<Record<BinKind, THREE.Object3D>>
     return (
       <>
-        {(['rubbish', 'recycle'] as const).map((kind) => (
+        {(node === 'SinkFoodSet' ? ['food'] as const : ['rubbish', 'recycle'] as const).map((kind) => (
           <group key={kind} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver(BIN_NAME[kind], binSays(kind)).onPointerOver(e) }}
             onPointerOut={(e) => { tipOver(BIN_NAME[kind], '').onPointerOut(e) }}
             onClick={(e) => {
@@ -689,7 +698,7 @@ export function SinkPart({ node }: { node: string }) {
               tapTurnSound(L.open, 0.3)
               window.setTimeout(() => setTip({ title: BIN_NAME[kind], hint: binSays(kind) }), 60)
             }}>
-            <primitive object={sides[kind]} />
+            <primitive object={sides[kind]!} />
           </group>
         ))}
       </>
@@ -737,6 +746,7 @@ function partSays(node: string) {
     case 'SinkTowelSet': return '擦乾碗盤的布巾'
     // (each its own short line: run together it broke onto two)
     case 'SinkBinSet': return `${BIN_NAME.rubbish} ${binSays('rubbish')}｜${BIN_NAME.recycle} ${binSays('recycle')}`
+    case 'SinkFoodSet': return binSays('food')
     // (the name's the tip's title already: not said again at the head of its hint)
     // (item 1059: short lines, each in data/tipText)
     case 'SinkDetergentSet': return IN_USE.soap <= 0 && SUPPLIES.has(DISH_SOAP) === 0 ? '用完了：到庫存訂洗碗精'

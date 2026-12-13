@@ -5,6 +5,7 @@ import { keepOut, nearTable, type HearthRole } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
 import { FIGURES, CARRIED, ALONG, LAY } from '@/shops/grill/bar'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
+import { dozeVisits, dozeVisitsDrawn } from '@/shops/grill/staff/dozeVisit'
 import { HEARTH_ZONES } from './kitchen'
 
 const GUARD_AT = new THREE.Vector3(), GUARD_LOCAL = new THREE.Vector3(), GUARD_INV = new THREE.Matrix4(), GUARD_SHIFT = new THREE.Vector3(), GUARD_HELD = new THREE.Vector3()
@@ -106,7 +107,8 @@ function standAside(boss: THREE.Object3D | null) {
   if (his && boss) { BOSS_GOER.way = BOSS_BED.wayW; boss.getWorldPosition(AWAY_BOSS); BOSS_GOER.at = alongWay(BOSS_GOER.way, AWAY_BOSS.x, AWAY_BOSS.z)[0] }
   const clear = BOSS_BED.clear
   FIGURES.forEach((role, o) => {
-    if (o === boss || o.name === 'BossFollow') return
+    // (item 1613: nor one over waking a colleague asleep at their post (staff/dozeVisit): they're put along their own way meanwhile)
+    if (o === boss || o.name === 'BossFollow' || o.userData.dozeVisit) return
     let a = AWAYS.get(o)
     if (!o.parent || !o.visible) { if (a) letGo(o); return }
     // (where they'd be: as their own frame put them this frame, or, not put again since (stood, nothing moving them), as they were before
@@ -244,11 +246,14 @@ export function HearthGuard() {
       if (!frame) return
       frame.updateWorldMatrix(true, false)
       GUARD_INV.copy(frame.matrixWorld).invert()
+      // (item 1613: one going over to wake a colleague asleep at their post put along their way first, the stepping aside and the guard after)
+      dozeVisits()
       // (item 659: those standing in his way as he walks home stood aside first, the guard after: nobody put into the table for it)
       standAside(boss ??= scene.getObjectByName('BossFollow') ?? null)
       if (boss && !boss.parent) boss = null
       FIGURES.forEach(guard)
       standAsideDrawn()
+      dozeVisitsDrawn()
     }
     return () => { scene.onBeforeRender = was }
   }, [scene])

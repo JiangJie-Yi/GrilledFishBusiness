@@ -6,7 +6,8 @@ import { restPerHour } from '@/data/staff'
 feature('老闆的體力：營業時會累、休息會回來，累了在一樓打地舖睡', () => {
   scenario('營業時在火爐前忙，會累；沒事站著時累得慢', ({ given, then, and }) => {
     given('一早精神飽滿', (w) => { w.f = 0 })
-    then('忙了 6 小時，累了一半左右', (w) => { const f = bossTire(w.f, 6, true, false); expect(f).toBeGreaterThan(40); expect(f).toBeLessThan(60) })
+    // (item 1624, the owner's 「疲勞值太快用完」: it was 「忙了 6 小時，累了一半左右」, 50; worn out from 01:45 of a busy night, 100 at shutting)
+    then('忙了 6 小時，累了三成左右', (w) => { const f = bossTire(w.f, 6, true, false); expect(f).toBeGreaterThan(25); expect(f).toBeLessThan(40) })
     and('站著沒事 6 小時，只累一點點', (w) => { expect(bossTire(w.f, 6, false, false)).toBeLessThan(12) })
   })
 

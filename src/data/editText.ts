@@ -34,6 +34,8 @@ export const EDIT_TEXT = {
     pivotAabb: '中心點重設到 AABB 中心（對齊店裡座標的外框的正中間），物件不動',
     pivotObb: '中心點重設到 OBB 中心（沿物件自己方向的外框的正中間），物件不動',
     paths: '動線圖：地上畫出擋路的範圍（紅）、員工常走的路線（藍）、正在走的路線（黃）、客人的路線（綠）；移動家具時跟著重算', pathsOn: '顯示動線圖', pathsOff: '隱藏動線圖',
+    grid: '地板格子：每格一個人的寬，格子上寫著現在站了幾個人；2 個人的格子淡橘、3 個人以上深紅', gridOn: '顯示地板格子', gridOff: '隱藏地板格子',
+    gridTitle: '地板格子', gridCell: '每格一人寬', gridPeople: (n: number) => `在場 ${n} 人`, gridTwo: (k: number) => `2 人的格 ${k}`, gridMore: (k: number) => `3 人以上的格 ${k}`,
     zoneAdd: '加一塊禁區：地上的紅框，員工的路線會繞開它；用移動、縮放調位置和大小，選了按 Delete 刪掉', zoneAdded: (n: number) => `加了禁區 ${n}：拖到要空出來的地方`, zoneRemoved: '刪掉禁區',
     pivotReset: (kind: string) => `中心點已重設到 ${kind} 中心`,
     pivotNone: '先選一件擺設或一個群組',
@@ -121,6 +123,8 @@ export const EDIT_TEXT = {
     pivotAabb: 'ピボットを AABB の中心へ（店の座標にそろえた外枠の真ん中）。物は動かない',
     pivotObb: 'ピボットを OBB の中心へ（物自身の向きの外枠の真ん中）。物は動かない',
     paths: '動線図：床に通れない範囲（赤）、スタッフのいつもの道（青）、今歩いている道（黄）、客の道（緑）。家具を動かすと引き直す', pathsOn: '動線図を表示', pathsOff: '動線図を隠す',
+    grid: '床のマス目：1 マスはひとり分の幅。マスに今立っている人数を表示し、2 人のマスは薄いオレンジ、3 人以上は濃い赤', gridOn: '床のマス目を表示', gridOff: '床のマス目を隠す',
+    gridTitle: '床のマス目', gridCell: '1 マスひとり分', gridPeople: (n: number) => `店内 ${n} 人`, gridTwo: (k: number) => `2 人のマス ${k}`, gridMore: (k: number) => `3 人以上のマス ${k}`,
     zoneAdd: '立入禁止区域を追加：床の赤い枠、スタッフの道はここを避ける。移動・拡縮で調整、選んで Delete で削除', zoneAdded: (n: number) => `立入禁止区域 ${n} を追加：空けたい所へ動かす`, zoneRemoved: '立入禁止区域を削除',
     pivotReset: (kind: string) => `ピボットを ${kind} の中心へ`,
     pivotNone: '先に物かグループを選ぶ',
@@ -207,6 +211,8 @@ export const EDIT_TEXT = {
     pivotAabb: 'Pivot to the AABB centre (the box squared to the shop), the piece staying put',
     pivotObb: 'Pivot to the OBB centre (the box along the piece itself), the piece staying put',
     paths: 'Paths: what stands in the way (red), the staff\'s usual ways (blue), the ways being walked (yellow), the customers\' (green); redrawn as things are moved', pathsOn: 'Paths shown', pathsOff: 'Paths hidden',
+    grid: 'Floor grid: each cell one body wide, marked with how many stand in it now; two in a cell light orange, three or more deep red', gridOn: 'Floor grid shown', gridOff: 'Floor grid hidden',
+    gridTitle: 'Floor grid', gridCell: 'One body a cell', gridPeople: (n: number) => `${n} about`, gridTwo: (k: number) => `Cells with 2: ${k}`, gridMore: (k: number) => `With 3 or more: ${k}`,
     zoneAdd: 'Add a keep-clear patch: a red square on the floor the staff\'s ways go round; move and size it, Delete to take it up', zoneAdded: (n: number) => `Keep-clear patch ${n} added: move it where it should stay clear`, zoneRemoved: 'Keep-clear patch taken up',
     pivotReset: (kind: string) => `Pivot set to the ${kind} centre`,
     pivotNone: 'Pick a piece or a group first',
@@ -281,7 +287,7 @@ const PIECES_JA: Record<string, string> = {
   調味架: '調味料の棚', 水桶: '水桶', 竹簍: '竹ざる', 試吃碗: '味見の椀', 廚餘桶: '生ごみ入れ', 飯糰小碟: 'おにぎりの小皿', 櫃檯尾閘門門板: 'カウンター端の扉', 水槽旁閘門門板: '流し横の扉', 供桌: '供え台', 神龕: '神棚',
   '神前廊燈（左）': '神前の廊灯（左）', '神前廊燈（右）': '神前の廊灯（右）',
   神龕旁花瓶與杯: '神棚の花瓶と杯', 御神酒壺: '御神酒徳利', 橘子盤: 'みかんの皿', 祝詞本: '大祓詞の祝詞本', 供桌上的供品: '供え物',
-  門口招財貓台: '入口の招き猫台', 玄關拉門: '玄関の引き戸', '招財貓（抱金幣）': '招き猫（小判抱え）', 玄關地墊: '玄関マット', 鞋櫃: '下駄箱', 傘架: '傘立て', 門口綠竹: '入口の青竹', 排水溝: '雨落ち溝', 倉庫門口地墊: '倉庫入口のマット', '魚燈（中）': '魚の提灯（中）', '魚燈（左）': '魚の提灯（左）', '魚燈（右）': '魚の提灯（右）', 門簾: '暖簾', 門面: '店構え', 菜單木札: '品書き札', 員工旅遊合照: '社員旅行の記念写真', 簽名留言牆: 'サイン色紙と伝言板', 簽名板: 'サイン色紙', 軟木留言板: 'コルクの伝言板', '合照（名人來店）': '記念写真（有名人の来店）', '合照（開店紀念）': '記念写真（開店）', '簽名色紙（黒川）': 'サイン色紙（黒川）', '圓色紙（さくら）': '丸色紙（さくら）', '黑卡金字（健與結衣）': '黒いサインカード（健と結衣）', '拍立得（林小雨）': 'チェキ（林小雨）', '木牌（阿翔）': '木札（阿翔）', '金箔小色紙（美咲）': '金箔の小色紙（美咲）', '便利貼（黃）': '付箋（黄）', '便利貼（粉紅）': '付箋（ピンク）', 烤魚的照片: '焼き魚の写真', 撕下的筆記紙: '破ったメモ', '合照（乾杯）': '記念写真（乾杯）', 小朋友的畫: '子どもの絵', 英文留言卡: '英語のメッセージカード', 集點卡: 'スタンプカード', 留言板標題: '伝言板の見出し', 牛皮紙卡片: 'クラフト紙のカード', 收銀小票: 'レシート', 店面夜景的照片: '夜の店の写真', '短冊（青嵐）': '短冊（青嵐）', 展示層架: '飾り棚', 收銀櫃檯: 'レジカウンター',
+  門口招財貓台: '入口の招き猫台', 玄關拉門: '玄関の引き戸', '招財貓（抱金幣）': '招き猫（小判抱え）', 玄關地墊: '玄関マット', 鞋櫃: '下駄箱', 傘架: '傘立て', 門口綠竹: '入口の青竹', 排水溝: '雨落ち溝', 倉庫門口地墊: '倉庫入口のマット', 魚燈: '魚の提灯', 門簾: '暖簾', 門面: '店構え', 菜單木札: '品書き札', 員工旅遊合照: '社員旅行の記念写真', 簽名留言牆: 'サイン色紙と伝言板', 簽名板: 'サイン色紙', 軟木留言板: 'コルクの伝言板', '合照（名人來店）': '記念写真（有名人の来店）', '合照（開店紀念）': '記念写真（開店）', '簽名色紙（黒川）': 'サイン色紙（黒川）', '圓色紙（さくら）': '丸色紙（さくら）', '黑卡金字（健與結衣）': '黒いサインカード（健と結衣）', '拍立得（林小雨）': 'チェキ（林小雨）', '木牌（阿翔）': '木札（阿翔）', '金箔小色紙（美咲）': '金箔の小色紙（美咲）', '便利貼（黃）': '付箋（黄）', '便利貼（粉紅）': '付箋（ピンク）', 烤魚的照片: '焼き魚の写真', 撕下的筆記紙: '破ったメモ', '合照（乾杯）': '記念写真（乾杯）', 小朋友的畫: '子どもの絵', 英文留言卡: '英語のメッセージカード', 集點卡: 'スタンプカード', 留言板標題: '伝言板の見出し', 牛皮紙卡片: 'クラフト紙のカード', 收銀小票: 'レシート', 店面夜景的照片: '夜の店の写真', '短冊（青嵐）': '短冊（青嵐）', 展示層架: '飾り棚', 收銀櫃檯: 'レジカウンター',
   '收銀機（含抽屜）': 'レジスター（ドロワー付き）', 刷卡機: 'カード端末', 明細印表機: 'レシートプリンター', 找零盤: 'カルトン', 條碼掃描器: 'バーコードスキャナー', 接單手機: '注文用スマホ', 筆筒: 'ペン立て', 御守: 'お守り',
   服務鈴: '呼び鈴', 元寶: '金の馬蹄銀', 招財樹: '発財樹', '木質台座（含抽屜）': '木の台（引き出し付き）', 結帳牌: 'お会計札', 櫃檯招財貓: 'カウンターの招き猫',
   老闆: '店主', '紙箱（紙袋）': '段ボール箱（紙袋）', '紙箱（收銀紙捲）': '段ボール箱（レジロール）', '紙箱（紙巾）': '段ボール箱（紙ナプキン）', '紙箱（杯墊）': '段ボール箱（コースター）', '紙箱（割箸）': '段ボール箱（割り箸）', 收銀機操作說明書: 'レジスター取扱説明書',
@@ -309,7 +315,7 @@ const PIECES_EN: Record<string, string> = {
   備長炭籃: 'Charcoal crate', 團扇: 'Fan', 行燈: 'Paper lantern', 抽油煙管: 'Exhaust duct', 飯桶: 'Rice tub', 味噌湯鍋: 'Miso soup pot', 冷藏櫃: 'Fridge', 碗盤櫃架: 'Dish rack', '碗盤架 1': 'Dish rack 1', '碗盤架 2': 'Dish rack 2', 矮碗盤架: 'Low dish rack', '三方（橘子）': 'Offering stand (oranges)', '三方（糯米糰子）': 'Offering stand (rice dumplings)', 大砧板: 'Cutting board', 流理台: 'Sink', 常溫蔬菜: 'Room-temp vegetables', 蔬菜木箱: 'Vegetable crate', 根菜木箱: 'Root vegetable crate', 蔬菜提籃: 'Vegetable basket',
   調味架: 'Seasoning ledge', 水桶: 'Water bucket', 竹簍: 'Bamboo basket', 試吃碗: 'Tasting bowl', 廚餘桶: 'Scraps bin', 飯糰小碟: 'Rice-ball dish', 木台階: 'Wooden step', 三廚木台階: "Third cook's step", 供桌: 'Offering shelf', 神龕: 'Shrine', 御神酒壺: 'Sake flask', 橘子盤: 'Ponkan dish', 祝詞本: 'Book of prayers',
   '神前廊燈（左）': 'Shrine corridor lamp (left)', '神前廊燈（右）': 'Shrine corridor lamp (right)',
-  門口招財貓台: 'Lucky cat stand', 玄關拉門: 'Sliding door', '招財貓（抱金幣）': 'Lucky cat with koban', 玄關地墊: 'Doormat', 鞋櫃: 'Shoe rack', 傘架: 'Umbrella stand', 門口綠竹: 'Entrance bamboo', 排水溝: 'Gutter', 倉庫門口地墊: 'Stock room doormat', '魚燈（中）': 'Fish lantern (middle)', '魚燈（左）': 'Fish lantern (left)', '魚燈（右）': 'Fish lantern (right)', 門簾: 'Noren', 門面: 'Shop front', 菜單木札: 'Menu tags', 員工旅遊合照: 'Staff trip photo', 簽名留言牆: 'Signature wall', 簽名板: 'Signed cards', 軟木留言板: 'Cork board', '合照（名人來店）': 'Photo (a famous guest)', '合照（開店紀念）': 'Photo (opening day)', '簽名色紙（黒川）': 'Signed board (Kurokawa)', '圓色紙（さくら）': 'Round board (Sakura)', '黑卡金字（健與結衣）': 'Black card (Ken & Yui)', '拍立得（林小雨）': 'Instant photo (Xiaoyu)', '木牌（阿翔）': 'Wooden board (Ahsiang)', '金箔小色紙（美咲）': 'Gold-leaf board (Misaki)', '便利貼（黃）': 'Sticky note (yellow)', '便利貼（粉紅）': 'Sticky note (pink)', 烤魚的照片: 'Grilled fish print', 撕下的筆記紙: 'Torn notepad page', '合照（乾杯）': 'Photo (a toast)', 小朋友的畫: "Child's drawing", 英文留言卡: 'Note in English', 集點卡: 'Stamp card', 留言板標題: 'Board heading', 牛皮紙卡片: 'Kraft card', 收銀小票: 'Till slip', 店面夜景的照片: 'Shop at night print', '短冊（青嵐）': 'Poem strip (Seiran)', 展示層架: 'Display ledge', 收銀櫃檯: 'Till counter',
+  門口招財貓台: 'Lucky cat stand', 玄關拉門: 'Sliding door', '招財貓（抱金幣）': 'Lucky cat with koban', 玄關地墊: 'Doormat', 鞋櫃: 'Shoe rack', 傘架: 'Umbrella stand', 門口綠竹: 'Entrance bamboo', 排水溝: 'Gutter', 倉庫門口地墊: 'Stock room doormat', 魚燈: 'Fish lantern', 門簾: 'Noren', 門面: 'Shop front', 菜單木札: 'Menu tags', 員工旅遊合照: 'Staff trip photo', 簽名留言牆: 'Signature wall', 簽名板: 'Signed cards', 軟木留言板: 'Cork board', '合照（名人來店）': 'Photo (a famous guest)', '合照（開店紀念）': 'Photo (opening day)', '簽名色紙（黒川）': 'Signed board (Kurokawa)', '圓色紙（さくら）': 'Round board (Sakura)', '黑卡金字（健與結衣）': 'Black card (Ken & Yui)', '拍立得（林小雨）': 'Instant photo (Xiaoyu)', '木牌（阿翔）': 'Wooden board (Ahsiang)', '金箔小色紙（美咲）': 'Gold-leaf board (Misaki)', '便利貼（黃）': 'Sticky note (yellow)', '便利貼（粉紅）': 'Sticky note (pink)', 烤魚的照片: 'Grilled fish print', 撕下的筆記紙: 'Torn notepad page', '合照（乾杯）': 'Photo (a toast)', 小朋友的畫: "Child's drawing", 英文留言卡: 'Note in English', 集點卡: 'Stamp card', 留言板標題: 'Board heading', 牛皮紙卡片: 'Kraft card', 收銀小票: 'Till slip', 店面夜景的照片: 'Shop at night print', '短冊（青嵐）': 'Poem strip (Seiran)', 展示層架: 'Display ledge', 收銀櫃檯: 'Till counter',
   '收銀機（含抽屜）': 'Cash register', 刷卡機: 'Card reader', 明細印表機: 'Receipt printer', 找零盤: 'Change tray', 條碼掃描器: 'Barcode scanner', 接單手機: 'Order phone', 筆筒: 'Pen pot', 御守: 'Omamori',
   服務鈴: 'Service bell', 元寶: 'Gold ingot', 招財樹: 'Money tree', '木質台座（含抽屜）': 'Wooden stand', 櫃檯招財貓: 'Counter lucky cat',
   瀝水籃: 'Draining basket', 棕櫚刷: 'Palm scrubber', 肥皂: 'Soap', 檜木手桶: 'Hinoki pail', 布巾: 'Dish cloth', 竹籤垃圾桶: 'Skewer bin', 垃圾桶與資源回收桶: 'Rubbish and recycling bins', 洗碗精: 'Dish soap', 菜瓜布: 'Sponge scourer',
@@ -373,6 +379,13 @@ PIECES_EN['倉庫電視'] = 'Stock room TV'
 // (item 1598: the TV over the way in, inside)
 PIECES_JA['電視'] = 'テレビ'
 PIECES_EN['電視'] = 'TV'
+// (item 1553: the food bin before the recycling bin by the sink, for what the customers leave on their plates; named apart from the hearth's
+// 廚餘桶 (生ごみ入れ, Scraps bin))
+PIECES_JA['剩菜廚餘桶'] = '残飯入れ'
+PIECES_EN['剩菜廚餘桶'] = 'Leftovers bin'
+// (and the food waste drum out front its bag's poured out into, beside the recycling bins: guestbar/foodDrum)
+PIECES_JA['廚餘回收桶'] = '生ごみ回収容器'
+PIECES_EN['廚餘回收桶'] = 'Food waste drum'
 export const NAMED_PIECES: Record<string, string> = { 'skewer-tray': '回收燒烤串木桶', 'skewer-holder': '燒烤串木桶' }
 PIECES_JA['回收燒烤串木桶'] = '使用済み焼き串の木桶'
 PIECES_JA['燒烤串木桶'] = '焼き串の木桶'
