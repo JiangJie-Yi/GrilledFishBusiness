@@ -1,4 +1,4 @@
-param([int]$KeepDays = 3, [int]$DoneHours = 12, [switch]$DryRun)
+param([int]$KeepDays = 3, [int]$DoneHours = 2, [switch]$DryRun)
 # The probes' screenshots (shots/, not in git) older than KeepDays days sent to the Recycle Bin (the owner's, item 851, 2026-11-29: the project
 # was 4.01 GB, 1.9 GB of it these; 「今天以前的截圖＋紀錄檔」 cleared then, and from then on what's over three days old each night): a folder whose
 # files are all that old as one, the rest file by file; the folders left empty removed. Run by scripts/slim.ps1 (each night from
@@ -14,15 +14,16 @@ param([int]$KeepDays = 3, [int]$DoneHours = 12, [switch]$DryRun)
 # item's (after-0.800-d: 800, perch-004: 4). Now the one number in the folder's name wherever it is, and of the pictures' names none that's
 # part of a decimal or begins with 0. And the shots in the worktrees the app keeps inside the project (.claude/worktrees/<name>/shots: a
 # window's own copy of it, its probes writing there, 0.85 GB then), by the same rules.)
+# (item 1617, the owner's 「專案記得要減肥，目前到5G多」 on 12-13, the project at 5.37 GB: the windows had finished some 25 items since the
+# 00:05 run, 1.05 GB of their shots, all kept for having been written in the last 12 hours: DoneHours 2 now; and a finished item's folder
+# in an app worktree, 1473's 656 MB, the shell wouldn't take to the Recycle Bin as a folder, nor its subfolders, each night: now down to
+# the files, scripts/to-bin.ps1.)
 # Prints one line: how many files and MB went (how many finished items' folders), how many couldn't (a file in use is left where it is).
 $Proj = Split-Path -Parent $PSScriptRoot
 $Roots = @(@(Join-Path $Proj 'shots') + @(Get-ChildItem -LiteralPath (Join-Path $Proj '.claude\worktrees') -Directory -Force -ErrorAction SilentlyContinue |
   ForEach-Object { Join-Path $_.FullName 'shots' }) | Where-Object { Test-Path -LiteralPath $_ })
 if (-not $Roots.Count) { '0 files, 0 MB (no shots folder)'; exit 0 }
-Add-Type -AssemblyName Microsoft.VisualBasic
-$FS = [Microsoft.VisualBasic.FileIO.FileSystem]
-$UI = [Microsoft.VisualBasic.FileIO.UIOption]::OnlyErrorDialogs
-$BIN = [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin
+. (Join-Path $PSScriptRoot 'to-bin.ps1')
 $cut = (Get-Date).Date.AddDays(-$KeepDays)
 $idle = (Get-Date).AddHours(-$DoneHours)
 # (the items from the task lists' rows, "| <n> | <task> | <status> |": TASKS.md's open unless their status starts with 完成 (its code
@@ -54,20 +55,14 @@ foreach ($e in @($Roots | ForEach-Object { Get-ChildItem -LiteralPath $_ -Force 
     if ($old.Count -eq 0) { continue }
     $sum = ($old | Measure-Object Length -Sum).Sum
     if ($old.Count -eq $all.Count) {
-      # (a folder at once can be refused by the shell, "This function is not supported on this system" (item 1259, 12-07: till1213's 159
-      # files, 136 MB, while each of its four subfolders went): then its subfolders one at a time and its own files; what's left counted)
+      # (the folder as one; when the shell refuses that (item 1259: till1213's at times; item 1617: any in the app's worktrees), each
+      # thing in it, down to the files (scripts/to-bin.ps1); what's left counted)
       if (-not $DryRun) {
-        try { $FS::DeleteDirectory($e.FullName, $UI, $BIN) } catch {
-          $left = 0
-          foreach ($c in Get-ChildItem -LiteralPath $e.FullName -Force) {
-            try { if ($c.PSIsContainer) { $FS::DeleteDirectory($c.FullName, $UI, $BIN) } else { $FS::DeleteFile($c.FullName, $UI, $BIN) } }
-            catch { $left += @(if ($c.PSIsContainer) { Get-ChildItem -LiteralPath $c.FullName -Recurse -File -Force } else { $c }).Count }
-          }
-          if ($left) {
-            $gone = @($old | Where-Object { -not (Test-Path -LiteralPath $_.FullName) })
-            $failed += $left; $files += $gone.Count; $bytes += ($gone | Measure-Object Length -Sum).Sum
-            continue
-          }
+        $left = Send-ToBin $e.FullName
+        if ($left) {
+          $gone = @($old | Where-Object { -not (Test-Path -LiteralPath $_.FullName) })
+          $failed += $left; $files += $gone.Count; $bytes += ($gone | Measure-Object Length -Sum).Sum
+          continue
         }
       }
       $files += $old.Count; $bytes += $sum

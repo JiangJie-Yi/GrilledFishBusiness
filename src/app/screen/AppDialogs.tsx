@@ -1,7 +1,7 @@
 // (item 1140: out of App.tsx) the welcome and the owner asked his name, the open shop's menu board, the character viewer, the editor's
 // frame, the stock panel
 import { Welcome } from '@/ui/screens/Welcome'
-import { CAPITAL, SHOP_COST, costOf } from '@/game/money/economy'
+import { CAPITAL, SHOP_COST, costOf, stockBudget } from '@/game/money/economy'
 import { tl, nameIn, UI } from '@/data/i18n'
 import { Suspense } from 'react'
 import { MenuM, CharacterViewer, EditorShell, StockPanel } from '@/app/lazyPanels'
@@ -19,10 +19,13 @@ import type { OwnerTillPart } from '@/app/domains/ownerTill'
 import type { ChefPart } from '@/app/domains/chef'
 import type { DevicePart } from '@/app/domains/device'
 import type { BoardPart } from '@/app/domains/board'
+import { Glyph } from '@/ui/art/GameIcons'
 
 export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsPart, guestsPart, ownerTillPart, chefPart, devicePart, stagePart, boardPart }: { chatCore: ChatCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; chefPart: ChefPart; devicePart: DevicePart; stagePart: StagePart; boardPart: BoardPart }) {
   const { lang, say } = chatCore
-  const { book, cash, days, entryCount } = moneyCore
+  const { book, cash, days, entryCount, savings } = moneyCore
+  /** (item 1645) what may be spent on stock (game/money/economy's stockBudget): the buttons by it, past nought on credit; the cash shown as it is */
+  const budget = stockBudget(savings)
   const { ai } = shopCore
   const { changeQty, dish, fresh, lots, orders, stock } = kitchenCore
   const { editOn, fridgeOpen, hand, setFridgeOpen, setStockTab, stockFocus, stockTab } = panelsPart
@@ -60,8 +63,8 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
               window.setTimeout(() => setIgnite(0), 3200)
               // first thing a new shop needs: stock, bought in right on the board
               window.setTimeout(() => say(UI[lang].buyOnBoard), 900)
-            }}>{tl(lang, '開業', '開業', 'Open the shop')}</button>
-            <button type="button" className="welcome-back" onClick={() => setAsking(false)}>{tl(lang, '先不要', 'やめる', 'Not now')}</button>
+            }}><Glyph id="lantern" size={22} className="is-lead" />{tl(lang, '開業', '開業', 'Open the shop')}</button>
+            <button type="button" className="welcome-back" onClick={() => setAsking(false)}><Glyph id="close" size={12} className="is-lead" />{tl(lang, '先不要', 'やめる', 'Not now')}</button>
           </div>
         </div>
       )}
@@ -71,7 +74,7 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
       {/* (the cash and the restocks' costs only for buying in, researching: the open board doesn't show them, nor drawn again as they change) */}
       <Suspense fallback={null}><MenuM key={dish.id + (hand ? '' : '-menu')} dish={menuBoard} research={hand} open={ai}
         layoutLike={menuLayout}
-        cash={hand ? cash : undefined} unitCost={menuCost} days={days}
+        cash={hand ? budget : undefined} unitCost={menuCost} days={days}
         onBuy={!hand ? undefined : menuEv.onBuy} onRestock={!hand ? undefined : menuEv.onRestock} onClose={hand ? menuEv.onClose : undefined}
         restockCost={hand ? restockCostNow : undefined}
          lang={lang} quantities={hand ? orders[dish.id] : entryCount}
@@ -85,7 +88,7 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
       {TOOL_PAGE && <Suspense fallback={null}><EditorShell lang={lang} /></Suspense>}
       {/* (the stock: everything kept, at any time, from the little fridge top right; researching, its foods are taken out to try from it) */}
       {fridgeOpen && !editOn && !!dish.roast && (<Suspense fallback={null}>
-        <StockPanel lang={lang} tab={stockTab} onTab={setStockTab} dish={researchDish(dish)} stock={stock} fresh={fresh} lots={lots} cash={cash} focus={stockFocus} meter={meterShown}
+        <StockPanel lang={lang} tab={stockTab} onTab={setStockTab} dish={researchDish(dish)} stock={stock} fresh={fresh} lots={lots} cash={cash} budget={budget} focus={stockFocus} meter={meterShown}
           unitCost={(id) => costOf(ALL_ITEMS.get(id) ?? dish.bases.find((b) => b.id === id) ?? SEASON_GOODS.find((g) => g.id === id) ?? { price: 0 })}
           research={hand} quantities={orders[dish.id] ?? {}} onAdd={(id) => changeQty(id, 1)} onRemove={(id) => changeQty(id, -1)} onClear={putAllBack}
           onBuy={(id, n) => buyIn(dish, id, n)} onRestock={(how) => restock(dish, how)} onToss={(id) => { tossFood(id) }}
