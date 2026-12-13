@@ -4,8 +4,9 @@
  * where the tiles' troughs run, the way the water takes down each one, where it lets go of the eave, and how high the roof is under the rain
  * falling on it. Numbers only, in the models' own frames: the front's (the doorway's frame, before the front's let down: shopFront's
  * FACADE_DROP) and a little roof's (its origin the top of the arm it stands on: lanterns' FishLanternSide). They mirror the scripts'
- * measures: change them there, change them here (tests/bdd/roof-rain.test.ts; tests/e2e/_roof1611.mjs and _roofab1611.mjs, outside git:
- * rays down onto the model's tiles down six troughs found them where these say within 0.3 mm, and how near the water comes to them).
+ * measures: change them there, change them here (tests/bdd/roof-rain.test.ts; outside git, tests/e2e/_roof1611.mjs: rays down onto the
+ * model's tiles down six troughs found them where these say within 0.3 mm; _roofclear1611.mjs: every point of the water's strips 2.3 mm or
+ * more off the models' own triangles (facade.glb, fishRoof.glb read as they are), no edge of either through the other).
  *
  * Water runs downhill, so where it goes is the roof's shape. Down the straight eave either side, each trough's water runs the course faces and
  * over each lapped edge onto the next, over the end tiles and down the bargeboard's face, and drips off its foot. Over the doorway the eave
@@ -82,6 +83,7 @@ export const PLINTH_X = [
   Math.max(KARA_X - 0.048, ...ROLLS_X.filter((x) => x < KARA_X).map((x) => x + 0.026)),
   Math.min(KARA_X + 0.048, ...ROLLS_X.filter((x) => x > KARA_X).map((x) => x - 0.026)),
 ] as const
+export const PLINTH_Z = EAVE_Z[1] - 0.03
 /** the rain's way by the door's bamboo (x along the front, in the doorway's frame): no drop falls through it (doorRain's streaks keep out of it
  * as well, up to 1.4 out to the street) */
 export const BAMBOO_X = [0.38, 1.02] as const
@@ -95,7 +97,7 @@ export function roofTopAt(x: number, z: number) {
 
 // --- the water's ways --------------------------------------------------------------------------------------------------------------
 /** how far the water's film is off what it runs on (along the tiles' normal across the front, as the model sets its tiles off the boards;
- * tests/e2e/_roofab1611.mjs, outside git, measured how near it comes to the model's own faces) */
+ * tests/e2e/_roofclear1611.mjs, outside git, measured how near it comes to the model's own faces) */
 export const FILM = 0.005
 /** how far either side of a trough's hollow its water reaches (in tiles: the trough's sides are 0.34 of one off it) */
 const ACROSS = 0.17
@@ -159,15 +161,17 @@ export function troughFlow(x: number): Flow {
     // (over the edge straight down where it reaches it: its three points' x, each surface's height there)
     const xs = ways[runs - 1].map((p) => p[0])
     const edge = (zAt: number, h: number): [P3, P3, P3] => [0, 1, 2].map((i) => [xs[i], surfYAt(xs[i], EAVE_Z[1], h), zAt]) as [P3, P3, P3]
-    ways.push(edge(END_Z, BAND.top + FILM), edge(BAND.z1 + 0.0015, BAND.top + FILM), edge(BAND.z1 + 0.0015, BARGE.top + FILM),
-      edge(BARGE.z1 + 0.003, BARGE.top + FILM), edge(BARGE.z1 + 0.003, BARGE.foot))
+    // (up over the end tiles' band at its back, across its top, off its front edge onto the bargeboard's top (the round end tiles beside it,
+    // between the troughs), across that and down its face: 3 mm and more off them (_roofclear1611.mjs); where it ran down the band's face, 1.5)
+    ways.push(edge(END_Z, BAND.top + FILM), edge(BAND.z1 - 0.004, BAND.top + FILM), edge(BAND.z1 + 0.004, BAND.top + FILM - 0.006),
+      edge(BARGE.z0 + 0.01, BARGE.top + FILM), edge(BARGE.z1 + 0.003, BARGE.top + FILM), edge(BARGE.z1 + 0.003, BARGE.foot))
     drip = [xs[1], surfYAt(xs[1], EAVE_Z[1], BARGE.foot) - 0.004, BARGE.z1 + 0.004]
   }
   // (fuller the further it's come down (more water gathered on the way), coming in from under the flashing; the curtain down the eave's front
   // full, a little less at its foot as it leaves in drops; held at a course's top, into the water standing there: all of it where it stays,
   // half where it's taken on sideways, cornerFlow's)
   const fade = held < 0 ? 0 : CORNER_COURSES.includes(held) ? 0.5 : 1
-  const rows = along(ways, (s, i, end) => (i < runs ? smooth(0, 0.1, s) * (0.5 + 0.5 * Math.min(1, s / 0.75)) : i === runs + 4 ? 0.85 : 1)
+  const rows = along(ways, (s, i, end) => (i < runs ? smooth(0, 0.1, s) * (0.5 + 0.5 * Math.min(1, s / 0.75)) : i === ways.length - 1 ? 0.85 : 1)
     * (1 - fade * smooth(end - 0.03, end, s)))
   return { rows, drip, share: 1 }
 }
@@ -175,7 +179,10 @@ export function troughFlow(x: number): Flow {
 /** on a course that rises toward the edge (the swept-up middle), the water down the trough at x runs back: from the course's lapped foot to
  * its top, against the lap over it (into the water standing there: half of it where it's taken on sideways, cornerFlow's) */
 export function backFlow(c: number, x: number): Flow {
-  const z0 = COURSES[c + 1] - 0.004, z1 = COURSES[c] + OVER_LAP, n = 3, fade = CORNER_COURSES.includes(c) ? 0.5 : 1
+  // (from in front of the end tiles' band on the last course, and of the ridge plate's plinth on the crown's)
+  const plinth = x + ACROSS * TILE_W > PLINTH_X[0] && x - ACROSS * TILE_W < PLINTH_X[1]
+  const z0 = Math.min(COURSES[c + 1] - 0.004, END_Z - 0.003, plinth ? PLINTH_Z - 0.005 : Infinity), z1 = COURSES[c] + OVER_LAP, n = 3
+  const fade = CORNER_COURSES.includes(c) ? 0.5 : 1
   const ways = Array.from({ length: n + 1 }, (_, i) => acrossTrough(c, x, z0 + ((z1 - z0) * i) / n))
   return { rows: along(ways, (s, _i, end) => smooth(0, 0.03, s) * (0.35 + 0.35 * (s / end)) * (1 - fade * smooth(end - 0.025, end, s))), drip: null, share: 0 }
 }
