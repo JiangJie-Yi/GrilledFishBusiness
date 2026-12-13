@@ -127,7 +127,7 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
   'grp-signboard': { zh: '簽名板', ja: 'サイン色紙', members: ['sign-photo0', 'sign-photo1', 'sign-card1', 'sign-card2', 'sign-card3', 'sign-card4', 'sign-card5',
     'sign-card6', 'sign-card7', 'sign-ledge'], t: [...SIGN_SHIFT] as V3 },
   // (the sink and all that's on it and by it)
-  'grp-sink': { zh: '流理台組', ja: '流し一式', members: ['sink', 'sink-basket', 'sink-scrub', 'sink-soap', 'sink-towel', 'sink-bin', 'sink-detergent', 'sink-sponge', 'stepstool'] },
+  'grp-sink': { zh: '流理台組', ja: '流し一式', members: ['sink', 'sink-basket', 'sink-scrub', 'sink-soap', 'sink-towel', 'sink-bin', 'sink-food-bin', 'sink-detergent', 'sink-sponge', 'stepstool'] },
   'grp-racks': { zh: '碗盤架組', ja: '食器棚', members: ['platerack', 'platerack2'] },
   // (the rice sacks in the kitchen's corner, and the old rice tub and stove set aside by them)
   // (the old rice tub gone from it: it's the warming tub on the takeaway table now)
@@ -232,6 +232,15 @@ const loadGroups = (): Record<string, Group> => {
     if (k && missing.length) {
       for (const [n, x] of Object.entries(g)) if (n !== 'grp-corkboard' && x.members.some((m) => missing.includes(m))) g[n] = { ...x, members: x.members.filter((m) => !missing.includes(m)) }
       g['grp-corkboard'] = { ...g['grp-corkboard'], members: [...k.members, ...missing] }
+    }
+  }
+  // (item 1553: the food bin by the sink, made after a browser kept the sink's group: into it on every load, as the corkboard's notes above;
+  // left out of it, it'd stay where the sink was made as the sink's group moved)
+  {
+    const k = g['grp-sink']
+    if (k && !k.members.includes('sink-food-bin')) {
+      for (const [n, x] of Object.entries(g)) if (n !== 'grp-sink' && x.members.includes('sink-food-bin')) g[n] = { ...x, members: x.members.filter((m) => m !== 'sink-food-bin') }
+      g['grp-sink'] = { ...g['grp-sink'], members: [...k.members, 'sink-food-bin'] }
     }
   }
   // (groups a browser kept from before their default place was moved: moved on by as much, once (its key marks it done))
@@ -683,6 +692,11 @@ export const BASES: Record<string, V3> = {
   // (item 1051, the owner's 「紅方框位移」, an arrow from the palm scrubber at the counter's far corner to between the dish basket's corner
   // and the soap dish: there, on the counter strip before the basin (picked on the counter from over the sink, tests/e2e/_sinkpick1051.mjs))
   'sink-scrub': [0.5197, 0, 0.5108],
+  // (item 1562: the cassette torch, lying on the cook table's top to the left of the owner's notch, in the strip between the seasonings'
+  // rack's back and the big cutting board's front, along the table, its can by the notch and its wand's mouth toward the basket (kitchen/torch;
+  // the fire's frame: its middle 0.953 along to his left, 1.0385 out: 2.7 cm clear of the notch's edge, the basket's rim, the rack and the
+  // board, tests/e2e/_torch1562c.mjs outside git); its foot 1.5 mm over the top)
+  torch: [-0.1589, 0.0015, 1.4005],
   // (every place's chopsticks and their rest along the bar together (item 157, the owner's, 2026-11-15: Z 0.3125 in the chopsticks' own frame,
   // the rest going with them): along the bar at both bars, each set 0.40 beside its place and away from the corner, the long bar's toward
   // its door, the side bar's toward its gate (item 198, the owner's: 「客人桌檯的規畫有夠隨便」: the side bar's were put along its z, which there

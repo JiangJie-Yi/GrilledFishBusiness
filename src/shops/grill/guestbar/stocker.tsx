@@ -33,6 +33,8 @@ import { DUMPSTER_LIDS } from './dumpster'
 import { GROUND_FADE } from '@/game/world/groundEdge'
 import { groundShowOf, inwardAt } from './onGround'
 import { RECYCLE_LIDS } from './recycleCart'
+import { FOOD_DRUM_LID, pourIn } from './foodDrum'
+import { SCRAPS, GARNISH_MAT } from './service'
 import { standStaff } from './doorStand'
 import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putStep, stepIn, unload } from './stockerLoad'
 import { tick } from '@/scene/kit/speed'
@@ -40,7 +42,8 @@ import { onWay } from './walking'
 import { lipOf } from '@/scene/kit/lidLip'
 import { CARRY_AT, DUMP, DUMP_IN, LET_DOWN, LET_GO, ONE_AT, OUT_AT, PUT_IN, SIDE_AT, TAKE_BACK, TAKE_OUT, bagSqueeze, beatAt, capOf, carrySwing, crushOf,
   dropTime, dumpStep, ease as easeK, endOf, fitRound, holdAngle, hoistKnot, lidAngle, pullKnot, putBagIn, putLidUp, sideKnot, sortAt, sortBeats, sortPace, startOf,
-  takeBagOut, takeLidUp, takeStep, tieHands, type Beats, type Out3, type SortBeat, type SortNow, type V3 } from '@/game/staff/binRound'
+  takeBagOut, takeLidUp, takeStep, tieHands, type Beats, type Out3, type SortBeat, type SortNow, type V3,
+  POUR, pourBack, pourLeft, pourLidUp, pourShake, pourTurn } from '@/game/staff/binRound'
 import { bagRustle, bagThud, binDropSound, sortSound } from '@/shops/grill/sounds/restroomSound'
 
 /**
@@ -151,6 +154,8 @@ type BinWays = { toBin: THREE.Vector3[]; mouths: Record<BinKind, THREE.Vector3>;
    * (item 1542) how far before its front that is (the bar's units: STAND_OFF, less where he's kept in on the earth); how far along the front
    * a point is from the door's (its side away from the north wall -) */
   dump: { stand: THREE.Vector3; face: THREE.Vector3; lid: number; step: number }; recycle: { stand: THREE.Vector3; face: THREE.Vector3; room: number }[]
+  /** (item 1553) the food waste drum beside the recycling bins: where he stands before it (FOOD_OFF) and the point he faces */
+  food: { stand: THREE.Vector3; face: THREE.Vector3 }
   along: (p: THREE.Vector3) => number
   /** (item 1178) how high the ground is under a point: the room's floor, the genkan and the door's steps (genkanY), out on the earth */
   ground: (p: THREE.Vector3) => number }
@@ -187,6 +192,9 @@ const SHOULDER_AT = new THREE.Vector3(0.2, 0.5, 0.05), REACH_MAX = 0.7
 /** (item 1381) how far a bin's bag hangs below its knot (blender/sink.py's BAG_KNOT, the sink's metres); a bin's mouth's round, a little in
  * from its rim (BW / 2) */
 const BAG_KNOT = 0.376, BIN_IN_R = 0.12
+/** (item 1553) the food bin's mouth's round, a little in from its rim (blender/sink.py's FR1 less its staves) */
+const FOOD_IN_R = 0.07
+const inR = (which: BinKind) => (which === 'food' ? FOOD_IN_R : BIN_IN_R)
 /** (item 1381) how fast what's let go of over a recycling bin falls into it (his own measure a second, a second) */
 const FALL_G = 8
 /** (item 1381) the roll of new bags in his left hand before his chest; the corner of the bag hanging off its front, taken in his right, and
@@ -287,8 +295,31 @@ const BIN_SHIFT = 0.08
  * the cabinet's side went into the cabinet) */
 const binFacing = (w: BinWays, which: BinKind): [number, number] => {
   const r = w.mouths.rubbish, c = w.mouths.recycle
+  // (item 1553: the food bin's, out before the recycling bin by the floor's edge: its own mouth)
+  if (which === 'food') return [w.mouths.food.x, w.mouths.food.z]
   return which === 'rubbish' ? [(r.x + c.x) / 2 + (r.x - c.x) * 0.15, (r.z + c.z) / 2 + (r.z - c.z) * 0.15] : [c.x, c.z]
 }
+/** (item 1553) how far before the food waste drum's front (its lid's lip) he stands to pour into it, in the doorway's measures (as STAND_OFF):
+ * his round body a few centimetres off its lip, its mouth (0.16 in behind the lip) within his arms' reach before him; the food bin's bag a
+ * smaller one than the rubbish's (blender/sink.py's FOOD_BAG_K) */
+const FOOD_OFF = 0.24, FOOD_BAG_K = 0.72
+/** (item 1553) where the food bin's empty bag's folded up after the pour (his own measure), and the pocket it goes into: before his right
+ * side and into his right pocket, the hand it's been in. Folded where the recycling's bags are (FOLD_AT, before him at his middle's
+ * height) it was over the drum's front, under its lid's lip as the lid came down shut (tests/e2e/_foodlid1553.mjs: 4 frames, 19.5 cm into
+ * the lid's reach) */
+const FOOD_FOLD_AT = new THREE.Vector3(0.24, 0.44, 0.18), FOOD_POCKET_AT = new THREE.Vector3(0.31, 0.3, 0.1)
+/** (item 1553) how far the clump of food poured out falls (his measure a second, a second), and a clump's size (of the plates' leftovers' own,
+ * service's SCRAPS: the bag's worth comes out in two) */
+const POUR_G = 8, CLUMP_K = 1.8
+/** (item 1553) how much of the drum a full food bin's bag fills (it takes about five) */
+const FOOD_POUR = 0.2
+/** (item 1553) the clump's shape (the round plate's most left on it, service's SCRAPS) and its middle in its own frame: its fall's from there */
+const CLUMP_GEO = SCRAPS?.round[3] ?? null
+const CLUMP_MID = (() => {
+  const v = new THREE.Vector3()
+  if (CLUMP_GEO) { if (!CLUMP_GEO.boundingBox) CLUMP_GEO.computeBoundingBox(); CLUMP_GEO.boundingBox!.getCenter(v) }
+  return v
+})()
 /** the stock keeper's figure (in the bar's frame, as the customers' are): they step round him as they do the servers (the owner's item 45) */
 export const STOCKER_FIG: { o: THREE.Object3D | null } = { o: null }
 /** (item 1510) his step aside, in the kitchen, for those of the staff coming at him or stood on his way (GuestBar3D's headOnStep, handed to
@@ -345,6 +376,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   /** (item 1542) the recycling sorted at the bins out front: the thing in his hand, a PET bottle's cap, and the last let go of, falling in */
   const shaken = useRef<(THREE.Mesh | null)[]>([null, null, null])
   const statusEl = useRef<HTMLSpanElement>(null)
+  /** (item 1553) the food poured out at the drum out front: how much the bag held (of the food bin), whether he's lifted its lid, the clump
+   * falling out of the bag (its mesh, when it was let go of on the round's clock, from where, how far it falls, -1 none) and how many have
+   * gone in; the drum's mouth and its lid's lip in his frame this frame */
+  const pour = useRef({ k: 0, lid: false, clump: null as THREE.Mesh | null, at: -1, from: new THREE.Vector3(), fall: 0, gone: 0,
+    mouth: new THREE.Vector3(), lip: new THREE.Vector3(), foot: new THREE.Vector3(), r: new THREE.Vector3() })
   const c1 = counters[1]
   const home = useMemo(() => {
     // (in the stock room, standing by or slacking (item 481, the owner's 「倉儲如果在待命或是偷閒就待在倉庫內即可」): behind the second fridge,
@@ -560,7 +596,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     let dumpO: THREE.Object3D | null = null
     scene.traverse((q) => { if (!dumpO && q.name === 'Dumpster') dumpO = q })
     const recO = [0, 1, 2].map((i) => scene.getObjectByName(`RecycleBin${i}`) ?? null)
-    if (!front || !mouth || !recMouth || !dumpO || recO.some((q) => !q)) return null
+    // (item 1553: the food bin by the sink's mouth, and the food waste drum out front)
+    const foodMouth = scene.getObjectByName('SinkFoodTop') ?? null, drumO = scene.getObjectByName('FoodDrum') ?? null
+    if (!front || !mouth || !recMouth || !dumpO || recO.some((q) => !q) || !foodMouth || !drumO) return null
     const local = (q: THREE.Object3D) => par.worldToLocal(q.getWorldPosition(new THREE.Vector3())).setY(0)
     const c0 = counters[0], gate = gateOf(c0, BAR_GATES[0]).mid.clone().setY(0)
     const gateIn = gate.clone().addScaledVector(c0.lay, 0.45), gateOut = gate.clone().addScaledVector(c0.lay, -aisleOf(c0))
@@ -637,6 +675,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const r = reach(q as THREE.Object3D), out = keptOut(r.mid, r.front + STAND_OFF)
       return { stand: pt(r.mid, out), face: pt(r.mid, r.front - 0.25), room: out - r.front }
     })
+    // (item 1553: the food waste drum's, kept on the earth as theirs are (item 1585))
+    const fr = reach(drumO), food = { stand: pt(fr.mid, keptOut(fr.mid, fr.front + FOOD_OFF)), face: pt(fr.mid, fr.front - 0.25) }
     // (out from the bins the way he came in to them, through the gate, along the aisle to the door, out through it and down its steps; out
     // onto the earth to his lane along the front, along it to before the one he's going to; back from there the same way)
     const inside = narrow([...[...inner].reverse(), gateIn.clone(), gate.clone(), gateOut.clone(), gateLine.clone(), doorOf(counters), ...doorOutOf(counters)])
@@ -657,13 +697,13 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const sk = (mouth as THREE.Object3D).getWorldScale(new THREE.Vector3()).x, gs = o.getWorldScale(new THREE.Vector3()).x
     // (item 855: the cupboard under the basin from where he stands before the bins, in the sink's metres (STOW_AT, NOREN_AT): along from the
     // recycling bin's mouth to the rubbish bin's (toward the cabinet), and out from the wall (from between their mouths to where he stands))
-    const mouths = { rubbish: local(mouth), recycle: local(recMouth) }
+    const mouths = { rubbish: local(mouth), recycle: local(recMouth), food: local(foodMouth) }
     const ps = par.getWorldScale(new THREE.Vector3()).x, m = ps > 0 ? sk / ps : 1
     const toward = mouths.rubbish.clone().sub(mouths.recycle).normalize()
     const out = fromWall.clone()
     const fromBin = (p: readonly [number, number]) => bin.clone().addScaledVector(toward, p[0] * m).addScaledVector(out, p[1] * m)
     return { toBin, mouths, scale: gs > 0 ? sk / gs : 1, bin: bin.clone(), stow: fromBin(STOW_AT), noren: fromBin(NOREN_AT), toward: toward.clone(),
-      inside, outTo, backFrom, homeFrom, dump, recycle, along, ground }
+      inside, outTo, backFrom, homeFrom, dump, recycle, food, along, ground }
   }
   if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __stocker?: typeof st }).__stocker = st
   // (his walk in as the shop opens and home as it shuts (commuteWalk): out along the side counter's aisle, round the corner, to the front door)
@@ -689,8 +729,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     if (!B.sink || !B.sink.rubbish.lid.parent) {
       const lid = scene.getObjectByName('SinkBinLid'), rlid = scene.getObjectByName('SinkBinRecLid')
       const top = scene.getObjectByName('SinkBinTop'), rtop = scene.getObjectByName('SinkBinRecTop')
-      if (!lid || !rlid || !top || !rtop) return null
-      B.sink = { rubbish: { lid, lip: lipOf(lid), top }, recycle: { lid: rlid, lip: lipOf(rlid), top: rtop } }
+      // (item 1553: the food bin's half lid and its mouth under it)
+      const flid = scene.getObjectByName('SinkFoodLid'), ftop = scene.getObjectByName('SinkFoodTop')
+      if (!lid || !rlid || !top || !rtop || !flid || !ftop) return null
+      B.sink = { rubbish: { lid, lip: lipOf(lid), top }, recycle: { lid: rlid, lip: lipOf(rlid), top: rtop }, food: { lid: flid, lip: lipOf(flid), top: ftop } }
     }
     return B.sink[which]
   }
@@ -739,13 +781,16 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const o = g.current, h = held.current, B = bp.current, bag = h.bag, w = s.ways
     if (bag) {
       // (the group's three, in the order they're hung in it: the rubbish's bag, the recycling's, the new ones' roll)
-      const [rub, rec, fresh] = bag.children
+      const [rub, rec, fresh, fd] = bag.children
       if (rub) rub.visible = s.bag === 'rubbish'
       if (rec) rec.visible = s.bag === 'recycle'
       if (fresh) fresh.visible = s.bag === 'new'
+      // (item 1553: the food bin's, hung in it after the new ones' roll)
+      if (fd) fd.visible = s.bag === 'food'
     }
     const sh = shaken.current
     for (let j = 0; j < sh.length; j++) { const m = sh[j]; if (m) m.visible = false }
+    if (pour.current.clump) pour.current.clump.visible = false
     // (a dumpster lid in his hand let go of once he's not at it: falling shut)
     if (B.held >= 0 && !(c?.kind === 'bin' && c.which === 'rubbish' && s.phase === 'work' && s.leg === 1)) { DUMPSTER_LIDS.hold?.(B.held, null); B.held = -1 }
     if (!o || !bag || !w || c?.kind !== 'bin') {
@@ -758,7 +803,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     B.on = true
     o.updateWorldMatrix(true, false)
     const ud = o.userData, t = s.t
-    const sc = w.scale * (s.bag === 'recycle' ? 0.55 + 0.45 * s.bagK : 1), below = BAG_KNOT * sc
+    const sc = w.scale * (s.bag === 'recycle' ? 0.55 + 0.45 * s.bagK : 1), below = BAG_KNOT * sc * (s.bag === 'food' ? FOOD_BAG_K : 1)
     const L = B.L.copy(REST_L), R = B.R.copy(REST_R), K = setV(B.K, CARRY_AT)
     let lean = 0, put = false, sqz = 1, tall = 1, turnX = 0, turnZ = 0, show = s.bag !== null, roll = false
     if (s.phase === 'work' && s.leg === 0) {
@@ -767,7 +812,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       if (S) {
         const lip = sinkLip(S, B.lip), mouth = ownOf(S.top.getWorldPosition(B.M)), b = beatAt(TAKE_OUT, t), e = easeK(b.k)
         // (the lid's side: that hand lifts it and lets it down; the bag ends up in the other, before him on that side)
-        const sd = lip.x >= 0 ? 1 : -1, mir = -sd
+        // ((item 1553) the food bin's lid with his left hand, its bag in his right: carried at his right side, to the drum's lid with his left)
+        const sd = c.which === 'food' ? -1 : lip.x >= 0 ? 1 : -1, mir = -sd
         const lid = sd > 0 ? R : L, other = sd > 0 ? L : R, rest = sd > 0 ? REST_R : REST_L, restO = sd > 0 ? REST_L : REST_R
         const knot0 = B.A.set(mouth.x, mouth.y + 0.02, mouth.z), tie = tieHands(b.name === 'tie' ? b.k : 0, B.tie)
         put = true
@@ -801,6 +847,13 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           if (b.k < 0.3) lid.lerpVectors(from, reachable(lip, sd), easeK(b.k / 0.3))
           else lid.copy(reachable(lip, sd))
           lean = 0.1 + 0.05 * e
+        } else if (c.which === 'food') {
+          // ((item 1553) up: the food bin's small bag to his right side in the one hand, his other hand back from the lid: taken in both before
+          // him, it went into the food bin, close before him (it stands nearer where he stands than the other two))
+          K.set(mir * ONE_AT[0], ONE_AT[1], ONE_AT[2]).lerp(B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), e)
+          other.copy(K)
+          lid.lerpVectors(reachable(lip, sd), rest, e)
+          lean = 0.15 * (1 - e)
         } else {
           // (up: taken in both hands to carry)
           K.set(mir * ONE_AT[0], ONE_AT[1], ONE_AT[2]).lerp(B.B.set(CARRY_AT[0], CARRY_AT[1], CARRY_AT[2]), e)
@@ -810,7 +863,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         }
         // (held in by the bin while it's in it, swelling out as it's freed of it: while its knot's over the mouth, as much as its foot's below the
         // rim)
-        if (show && Math.hypot(K.x - mouth.x, K.z - mouth.z) < BIN_IN_R * w.scale) sqz = bagSqueeze(Math.max(0, Math.min(1, (mouth.y - (K.y - below)) / below)))
+        if (show && Math.hypot(K.x - mouth.x, K.z - mouth.z) < inR(c.which) * w.scale) sqz = bagSqueeze(Math.max(0, Math.min(1, (mouth.y - (K.y - below)) / below)))
       }
     } else if (s.phase === 'go' && s.leg === 1) {
       // ---- carried out before him in both hands, swinging with his step; (item 1542) to the recycling's first bin, drawn in to his +x side
@@ -827,6 +880,14 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       atKnot(K)
       // (to his side in his +x hand alone, the other let go of it: in both there, his -x arm reached across his middle)
       if (one > 0) { L.lerp(REST_L, one); R.lerp(K, one) }
+      // (item 1553: the food bin's small bag carried in his right hand at his side, swinging half as much with his step, his left hand free:
+      // carried before him in both, it went into the food bin as he took it up (the bin close before him) and 16 cm into the drum's front as
+      // he came up to it. From the swing itself: it's at his side all the way, not drawn in as the recycling's is (SIDE_IN))
+      if (c.which === 'food') {
+        K.set(SIDE_AT[0] + 0.5 * (sw.knot[0] - CARRY_AT[0]), SIDE_AT[1] + 0.5 * (sw.knot[1] - CARRY_AT[1]), SIDE_AT[2] + 0.5 * (sw.knot[2] - CARRY_AT[2]))
+        turnX = sw.turnX * 0.5; turnZ = sw.turnZ * 0.5
+        R.copy(K); L.copy(REST_L)
+      }
       put = true
     } else if (s.phase === 'work' && s.leg === 1 && c.which === 'rubbish') {
       // ---- into the dumpster, its lid held up over his head (game/staff/binRound's DUMP)
@@ -897,6 +958,105 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         }
         // (gone in: or past its drop without it seen (the round run on ahead))
         if (B.landed || (B.fly < 0 && (b.name === 'drop' || b.name === 'done'))) show = false
+      }
+    } else if (s.phase === 'work' && s.leg === 1 && c.which === 'food') {
+      // ---- (item 1553) the food poured out into the food waste drum out front (game/staff/binRound's POUR; the drum's lid lifted and let
+      // down by the round, guestbar/foodDrum's own swing): the bag to his right side, his left hand to the lid's lip and with it as it's
+      // lifted; the bag up over the mouth in both hands, hanging into it, its knot undone; turned over, its neck in his right hand down at the
+      // mouth, its foot up in his left, the food sliding out and falling in, a clump and then the rest shaken out; turned back and to his
+      // side, clear of the mouth, his left hand then to the lid to let it down; the empty bag folded up before him and pocketed, for the rubbish
+      const P = pour.current, b = beatAt(POUR, t), e = easeK(b.k)
+      const lipW = FOOD_DRUM_LID.lip?.(B.H), midW = FOOD_DRUM_LID.mid?.(B.I)
+      if (lipW && midW) {
+        const lip = P.lip.copy(ownOf(lipW)), mouth = P.mouth.copy(ownOf(midW))
+        // (the knot over the mouth, the bag's foot just over it (any lower, it went through the drum's front rim coming over); the neck down at
+        // the mouth turned over)
+        const hang = B.F.set(mouth.x, mouth.y + 0.05 + below, mouth.z), neck = B.G.set(mouth.x, mouth.y + 0.07, mouth.z)
+        const left = pourLeft(t)
+        sqz = 0.55 + 0.45 * left; tall = 0.55 + 0.45 * left
+        put = true
+        // (the bag's foot as it's turned over about its knot (the bag's origin), in his frame: where his other hand has it)
+        const footAt = (k: THREE.Vector3, turn: number) => P.foot.set(k.x, k.y - below * tall * Math.cos(turn), k.z - below * tall * Math.sin(turn))
+        if (b.name === 'reach') {
+          // (the bag at his right side already (drawn in to it coming up), his left hand out to the lid's lip)
+          setV(K, SIDE_AT); R.copy(K)
+          L.lerpVectors(REST_L, reachable(P.r.copy(lip), -1), e)
+          lean = 0.06 * e
+        } else if (b.name === 'lift') {
+          // (with the lip as it goes up, let go of short of upright (it swings on over by itself), the hand back)
+          setV(K, SIDE_AT); R.copy(K)
+          L.lerpVectors(reachable(P.r.copy(lip), -1), REST_L, easeK((b.k - 0.6) / 0.4))
+          lean = 0.06 + 0.04 * e
+        } else if (b.name === 'over') {
+          overArc(K, B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), hang, b.k, true)
+          atKnot(K)
+          lean = 0.1 + 0.06 * e
+          if (came(t, dt, startOf(POUR, 'over') + 0.1)) bagRustle(o.localToWorld(B.q.copy(K)), 0.5)
+        } else if (b.name === 'open') {
+          // (its knot undone: his hands round each other at it, as it was tied, the other way)
+          K.copy(hang)
+          const tie = tieHands(1 - b.k, B.tie)
+          L.set(K.x + tie.left[0], K.y + tie.left[1], K.z + tie.left[2])
+          R.set(K.x + tie.right[0], K.y + tie.right[1], K.z + tie.right[2])
+          lean = 0.16
+          if (came(t, dt, startOf(POUR, 'open') + 0.05)) bagRustle(o.localToWorld(B.q.copy(K)), 0.7)
+        } else if (b.name === 'tip' || b.name === 'shake') {
+          // (turned over: the neck brought down to the mouth in his right, the foot lifted in his left; shaken twice at the end)
+          turnX = pourTurn(t)
+          K.lerpVectors(hang, neck, b.name === 'tip' ? e : 1)
+          K.y += pourShake(t)
+          R.set(K.x + 0.02, K.y + 0.01, K.z)
+          L.copy(reachable(footAt(K, turnX), -1))
+          lean = 0.18
+        } else if (b.name === 'back') {
+          // (turned back up and drawn back to his right side, clear of the mouth before the lid's let down (let down as it came back, it shut
+          // through the bag turned over still: the side pour shots); his left hand with its foot as it comes up, then up to the lid stood open)
+          turnX = pourTurn(t)
+          // (back first, then down: straight down to his side its foot went through the drum's front rim)
+          overArc(K, neck, B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), pourBack(t), false)
+          R.copy(K)
+          if (b.k < 0.6) L.copy(reachable(footAt(K, turnX), -1))
+          else L.lerpVectors(reachable(footAt(K, turnX), -1), reachable(P.r.copy(lip), -1), easeK((b.k - 0.6) / 0.4))
+          lean = 0.18 - 0.06 * e
+        } else if (b.name === 'shut') {
+          // (the bag at his right side; his left hand at the lid stood open, and with it as it's pushed over to fall shut, then back)
+          setV(K, SIDE_AT)
+          R.copy(K)
+          L.lerpVectors(reachable(P.r.copy(lip), -1), REST_L, easeK((b.k - 0.55) / 0.45))
+          lean = 0.12 * (1 - e)
+        } else if (b.name === 'fold') {
+          // (folded up before his right side, clear of the lid as it falls shut, smaller and smaller, then into his right pocket)
+          const fk = easeK(b.k / 0.7)
+          K.lerpVectors(B.B.set(SIDE_AT[0], SIDE_AT[1], SIDE_AT[2]), FOOD_FOLD_AT, easeK(b.k / 0.3))
+          if (b.k > 0.7) K.lerp(FOOD_POCKET_AT, easeK((b.k - 0.7) / 0.3))
+          L.set(K.x - KNOT_HALF * (1 - 0.5 * fk), K.y, K.z)
+          R.set(K.x + KNOT_HALF * (1 - 0.5 * fk), K.y, K.z)
+          sqz = 0.55 * (1 - 0.6 * fk); tall = 0.55 * (1 - 0.75 * fk)
+          if (b.k > 0.9) show = false
+          if (came(t, dt, startOf(POUR, 'fold') + 0.1)) bagRustle(o.localToWorld(B.q.copy(K)), 0.4)
+        } else show = false
+        // (the food out of the bag: a clump falls from its neck as it's half over, the rest as it's shaken; each into what's in the drum, heard
+        // landing soft, the drum fuller)
+        const cl = P.clump
+        if (P.at < 0 && P.gone < 2 && ((P.gone === 0 && left < 0.7) || (P.gone === 1 && b.name === 'shake' && b.k > 0.3))) {
+          P.at = t; P.from.copy(K).setY(K.y - 0.02); P.fall = Math.max(0.05, P.from.y - (mouth.y - 0.16))
+        }
+        if (P.at >= 0) {
+          const ft = t - P.at, dy = 0.5 * POUR_G * ft * ft
+          if (dy >= P.fall) {
+            P.at = -1
+            P.gone += 1
+            pourIn(P.k * FOOD_POUR * (P.gone === 1 ? 0.6 : 0.4), SHOP.day)
+            binDropSound('pack', o.localToWorld(B.q.copy(mouth)))
+          } else if (cl) {
+            // (the first the most of it, the rest shaken out after it smaller; its middle where it fell from, turning a little as it falls)
+            const ck = CLUMP_K * sc * (P.gone === 0 ? 1 : 0.7)
+            cl.visible = true
+            cl.position.set(P.from.x - CLUMP_MID.x * ck, P.from.y - dy - CLUMP_MID.y * ck, P.from.z - CLUMP_MID.z * ck)
+            cl.scale.setScalar(ck)
+            cl.rotation.set(0, ft * 3, 0)
+          }
+        }
       }
     } else if (s.phase === 'work' && s.leg === 1) {
       // ---- (item 1542) the recycling sorted by hand into each bin its things go in: the bag set down at his side (its neck opened at the
@@ -1129,7 +1289,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const S = sinkOf(c.which)
       if (S) {
         const lip = sinkLip(S, B.lip), mouth = ownOf(S.top.getWorldPosition(B.M)), b = beatAt(PUT_IN, t), e = easeK(b.k)
-        const r = BIN_IN_R * w.scale
+        const r = inR(c.which) * w.scale
         put = true
         roll = s.bag === 'new'
         L.copy(ROLL_AT)
@@ -1576,6 +1736,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             s.done = true
             // (item 1178: what's in the recycling's bag, to be sorted out at the front)
             s.load = { cans: SINK_BIN.b.cans, pet: SINK_BIN.b.pet, glass: SINK_BIN.b.glass }
+            // (item 1553: and how much food's in the food bin's, poured out at the drum)
+            pour.current.k = SINK_BIN.b.food ?? 0
             SINK_BIN.b = bagOut(SINK_BIN.b, c.which)
             if (c.which === 'rubbish') SINK_BIN.sticks = 0
             SINK_BIN.out = c.which
@@ -1592,6 +1754,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             } else s.sort = []
             s.sortI = 0
             s.lid = false
+            // (item 1553: the pour at the drum not begun)
+            pour.current.lid = false; pour.current.at = -1; pour.current.gone = 0
             s.bagK = 1
             // (item 1542: how quick its things are handled for a bag this full, how many in all, the first bin's beats)
             if (s.sort.length) {
@@ -1603,7 +1767,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             }
             s.leg = 1
             // (item 1381: from where he's stepped back to with it, not from before the bin)
-            const way = w.outTo(c.which === 'rubbish' ? w.dump.stand : w.recycle[s.sort[0]].stand)
+            const way = w.outTo(c.which === 'rubbish' ? w.dump.stand : c.which === 'food' ? w.food.stand : w.recycle[s.sort[0]].stand)
             way[0] = s.pos.clone()
             set(way)
             s.phase = 'go'
@@ -1659,6 +1823,22 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
               DUMPSTER_LIDS.shoo?.()
             }
             if (s.t > endOf(DUMP)) { s.bag = null; if (s.closing) doneOut(); else goBack() }
+          } else if (c.which === 'food') {
+            // (item 1553: before the food waste drum, turned to it: its lid lifted, the bag poured out into it (binPose has his hands, the bag and
+            // the food falling in), the lid let down, the bag folded up and pocketed; home from here as the shop's left, else back in for a new
+            // bag. What didn't fall in as he was drawn (the round run on ahead) goes in at the end)
+            const f = w.food, P = pour.current
+            s.pos.copy(f.stand)
+            turnTo(f.face)
+            if (s.t < 0.15 && turnLeft(f.face) > 0.25) s.t = 0
+            const up = pourLidUp(s.t)
+            if (up !== P.lid) { P.lid = up; FOOD_DRUM_LID.set?.(up) }
+            if (s.t > endOf(POUR)) {
+              if (P.gone < 2) pourIn(P.k * FOOD_POUR * (P.gone === 1 ? 0.4 : 1), SHOP.day)
+              P.gone = 2; P.at = -1; P.lid = false
+              s.bag = null
+              if (s.closing) doneOut(); else goBack()
+            }
           } else {
             // (item 1542: at each bin its things go in, the nearest the door first: stepped over to it from the last with the bag, the bag set
             // down at his side (its neck opened at the first), the lid lifted with his hand, its things taken out one by one, made ready and put
@@ -1779,9 +1959,12 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           : s.leg === 4 ? tl3('拿新的垃圾袋', '新しいゴミ袋を出す', 'Getting a new bag')
           // (item 1178: out at the front: into the dumpster, or sorting the recycling into the bin it goes in)
           : s.leg === 1 && s.phase === 'work' ? (c.which === 'rubbish' ? tl3('丟進子母垃圾桶', 'ゴミ収集コンテナへ', 'Into the waste container')
+            // (item 1553: the food bin's bag poured out into the food waste drum)
+            : c.which === 'food' ? tl3('倒進廚餘回收桶', '生ごみを回収容器へ', 'Into the food waste drum')
             : tl3(`資源回收分類：${RECYCLE_NAME[s.sort[s.sortI] ?? 0][0]}${sortCount(s)}`, `資源ごみの分別：${RECYCLE_NAME[s.sort[s.sortI] ?? 0][1]}${sortCount(s)}`,
               `Sorting the recycling: ${RECYCLE_NAME[s.sort[s.sortI] ?? 0][2]}${sortCount(s)}`))
-          : c.which === 'rubbish' ? tl3('倒垃圾', 'ゴミ出し', 'Taking out the rubbish') : tl3('倒資源回收', '資源ごみ出し', 'Taking out the recycling'))
+          : c.which === 'rubbish' ? tl3('倒垃圾', 'ゴミ出し', 'Taking out the rubbish') : c.which === 'food' ? tl3('倒廚餘', '生ごみ出し', 'Taking out the food waste')
+            : tl3('倒資源回收', '資源ごみ出し', 'Taking out the recycling'))
         : tl3('補充面紙', 'ティッシュ補充', 'Refilling tissues') + (s.phase === 'work' ? pct(s.t / 2.0) : '')
       if (el.textContent !== text) el.textContent = text
       el.style.visibility = slacking || g.current?.visible === false || (g.current?.userData.fade ?? 1) < 0.5 ? 'hidden' : ''
@@ -1825,7 +2008,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         <primitive object={bags.rubbish} />
         <primitive object={bags.recycle} />
         <primitive object={bags.fresh} />
+        {/* (item 1553: the food bin's) */}
+        <primitive object={bags.food} />
       </group>
+      {/* (item 1553: a clump of the food poured out of it at the drum, falling in) */}
+      {CLUMP_GEO && <mesh ref={(m) => { pour.current.clump = m }} geometry={CLUMP_GEO} material={GARNISH_MAT} visible={false} />}
     </group>
   )
 }

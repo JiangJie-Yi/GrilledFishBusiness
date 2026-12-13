@@ -11,7 +11,7 @@ import { plateGoes } from '@/game/service/tray'
 import { PLATING, type DrinkId } from '@/shops/grill/bar'
 import { BONES_GEO, HEAD_GEO } from '@/shops/grill/kitchen/fishBones'
 import { INK } from './part'
-import { PLATE_R, PLATE_GEO, SMEAR_GEO, FLOOR_LONG, FLOOR_ROUND, KIND_SCALE, BONES_ON_LONG, smearOpacity, USED_STICK_GEO, STICKS_ON, BONES_ON, CRUMPLE_GEO, CRUMPLE_MAT, GARNISH_MAT, GARNISHES } from './service'
+import { PLATE_R, PLATE_GEO, SMEAR_GEO, FLOOR_LONG, FLOOR_ROUND, KIND_SCALE, BONES_ON_LONG, smearOpacity, USED_STICK_GEO, STICKS_ON, BONES_ON, CRUMPLE_GEO, CRUMPLE_MAT, GARNISH_MAT, GARNISHES, SCRAPS } from './service'
 
 /** the long plate (長角皿, blender/longplate.py, item 228): made in the bar's units at the size it's drawn, its length along x; its lip a band
  * of thickness, a foot ring under it (item 251, the owner's: 「盤子造型再精美些有點太簡陋，厚度感要出來」「但模型要簡易」) */
@@ -43,7 +43,9 @@ export const roundGeoOf = (scene: THREE.Object3D) => {
 /** a customer's plate, of the shop's one set of painted ware (dirty: a smear of sauce and the sticks left on it, of what was eaten off it,
  * thrown away with it at the sink (the owner's)); drawn again only when it gets dirty */
 export const Plate = memo(PlateImpl)
-function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, tissue, drink, level = 0, garnish }: { dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
+function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, tissue, drink, level = 0, garnish, scraps = 0 }: { dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
+  /** (item 1553) what the customer left of their food on it, in quarters of a dish (game/guests/leftovers): drawn on it once it's done with */
+  scraps?: number
   /** what's set with the food (item 272): all of it with the food on it, what's left of it once it's eaten, none on a plate with nothing */
   garnish?: 'full' | 'left'
   /** which of the shop's plates it is (game/plateSize, item 228): the long one, a round one, a little one; it and what's left on it, not
@@ -76,6 +78,9 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
       </mesh>
       {garnish && GARNISHES && kind !== 'mame' && (
         <mesh name="plate-garnish" geometry={GARNISHES[long ? 'long' : 'round'][garnish]} material={GARNISH_MAT} raycast={() => {}} />
+      )}
+      {dirty && scraps > 0 && SCRAPS && (
+        <mesh name="plate-scraps" geometry={SCRAPS[long ? 'long' : 'round'][Math.min(3, Math.max(1, Math.round(scraps)))]!} material={GARNISH_MAT} raycast={() => {}} />
       )}
       {dirty && (
         <>
