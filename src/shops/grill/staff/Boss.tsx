@@ -29,7 +29,7 @@ import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
+  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
@@ -58,7 +58,8 @@ import { CLAPS, PRAY_HOLD, amPrayGoes, morningPrayDue, prayBeat, prayHoldFor, pr
 import { hourCalls, praysNow } from '@/game/staff/afterWork'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
-import { TILL_FLOAT, tillSettled } from '@/game/money/till'
+import { TILL_FLOAT, drawerTotal, tillSettled } from '@/game/money/till'
+import { BOOK_DAYS, inRed, moneyCues, nightLost } from '@/game/money/moneyWord'
 import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, type TillStep } from '@/game/staff/tillCount'
 import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
@@ -112,7 +113,7 @@ export function counterRoll(v: THREE.Vector3, hang: THREE.Vector3, a: number) {
 const UP_LEAVE_S = 3
 const pick3 = (zh: string, ja: string, en: string) => { const l = document.documentElement.lang; return l.startsWith('ja') ? ja : l.startsWith('en') ? en : zh }
 /** (item 1359) the prayer he said last, of each kind (its index in data/bossLines' PRAYERS): not the same one next time */
-const PRAYED: Record<'morning' | 'night' | 'quiet', number> = { morning: -1, night: -1, quiet: -1 }
+const PRAYED: Record<'morning' | 'night' | 'quiet' | 'lean', number> = { morning: -1, night: -1, quiet: -1, lean: -1 }
 /** the hands over him (item 624, the owner's 「hover 會變成手的符號，需另外設計 cursor」): shaking him awake, taking hold, holding him up */
 const CURSOR_SHAKE = glyphCursor('handShake', [8, 8]), CURSOR_GRAB = glyphCursor('handOpen', [8, 8]), CURSOR_HOLD = glyphCursor('handFist', [8, 8])
 /** (item 624) how long he stirs, woken with nothing to get up for, before he's off again (ms); (item 635) how high he's held off the floor
@@ -1428,16 +1429,21 @@ const wipeOn = (px: THREE.Object3D, a: number, up: number, out: THREE.Vector3) =
  * door's lanterns, a cat calling, the night's money still to take up, the shop open tonight (within these six hours) or just opened
  * (these 45 minutes), anyone in since it opened, the sky; (item 1516) the menu chalked on the board out front (the wall's tags' menu: the
  * board says 「菜單準備中」 with nothing on it), rice balls on it, the rain heard (RAIN_NOW: eased, so not at the first drop or the last),
- * how many customers are in, and any of his staff about the shop (FIGURES: the kitchen's people drawn just now, his own figures 'owner') */
+ * how many customers are in, and any of his staff about the shop (FIGURES: the kitchen's people drawn just now, his own figures 'owner');
+ * (item 1614) the money as he goes over it in his book: the last day's closing sheet (App's books' days, game/money/moneyWord's BOOK_DAYS),
+ * the cash in hand as it's shown top right (SHOP_PURSE) and what the till's drawer holds over its float (the night's cash takings, his to
+ * take up after closing) */
 type TalkWas = { open: boolean; openedAt: number; lastOpen: number; firstIn: boolean; soldAt: number }
 const DAY_M = 24 * 60, WORKED_M = 6 * 60, JUST_OPENED_M = 45
 /** (item 1516) the rice ball's food (data/menu's Onigiri: a dish made of it is on the menu), and how hard the rain may be falling for it to be
  * "quiet out there" (RAIN_NOW.k, 0 to 1: under a tenth, no more than the last few drops) */
 const RICE_BALL = 'Onigiri', DRY_BELOW = 0.1
-/** (item 1516) the mackerel's food (its special said only with it on the menu); how long after customers were last in he'll speak of the
- * night's takings (through the next day, not a night skipped). (The saury's months, and the tomorrow he speaks of: game/staff/bossPhone's,
- * the same his phone's apps show (item 1541)) */
+/** (item 1516) the mackerel's food (its special said only with it on the menu); how long after customers were last in he'll read a word of
+ * the fish off his phone (through the next day, not a night skipped; item 1614: the night's takings go by its closing sheet, moneyCues).
+ * (The saury's months, and the tomorrow he speaks of: game/staff/bossPhone's, the same his phone's apps show (item 1541)) */
 const MACKEREL = 'Mackerel', SOLD_LAST_M = DAY_M + 6 * 60
+/** (item 1614) the till's float all told: what's in the drawer over it is the night's takings */
+const FLOAT_SUM = drawerTotal(TILL_FLOAT)
 /** (item 1580) how lately the plater's walker must have been free to take him out on his rice (GuestBar3D's RICE_ERRAND.ableAt), ms; and
  * how long past RICE_GO_AFTER_MS he stands looking round having said he'll go (his book or phone put away), ms */
 const RICE_ABLE_MS = 1000, RICE_LOOK_OVER_MS = 1500
@@ -1455,6 +1461,7 @@ function bossNow(open: boolean, tw: TalkWas): BossNow {
     dry: RAIN_NOW.k < DRY_BELOW, company: SEATS_TAKEN.size >= 2, busy: SEATS_TAKEN.size >= 3, crew,
     soldLast: abs - tw.soldAt < SOLD_LAST_M, mackerelOn: SHOP_MENU.dishes.some((d) => d.id === MACKEREL), sauryTime: SAURY_MONTHS.includes(month),
     rainTomorrow: next === 'rain', fineTomorrow: next === 'clear',
+    ...moneyCues(BOOK_DAYS.days, businessDay(ck.day, ck.minute), SHOP_PURSE.cash(), drawerTotal(TILL_CASH.drawer) - FLOAT_SUM),
     // (item 1580: the afternoon's rice his to wash and put on, within the hour and a half before the shop's hour (riceSayNow), him free to
     // go and do it (as to a cat at the door: CAT_FEED.free), the plater's walker there to take him out on it (GuestBar3D: RICE_ERRAND.ableAt,
     // kept fresh while it's free with the shop shut))
@@ -3882,7 +3889,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           // one of several, not the one said last time; of a night thanks for the day, or after a day with no one in (or no shop open: open
           // within the last 12 hours) the next one asked for. His palms together till it's all said, at his pace (prayHoldFor))
           if (bd.claps === CLAPS.length) {
-            const tw = talkWas.current, kind = prayerKind(!!bd.morning, ckNow.day * DAY_M + ckNow.minute - tw.lastOpen < 12 * 60, tw.firstIn)
+            // (item 1614: a night with customers in that came out at a loss (its closing sheet's), not thanked for a good day's trade)
+            const tw = talkWas.current, kind = prayerKind(!!bd.morning, ckNow.day * DAY_M + ckNow.minute - tw.lastOpen < 12 * 60, tw.firstIn,
+              nightLost(BOOK_DAYS.days, businessDay(ckNow.day, ckNow.minute)))
             const i = prayerPick(PRAYERS[kind].length, Math.random(), PRAYED[kind]), text = lineIn(PRAYERS[kind][i], lang)
             PRAYED[kind] = i
             bd.prayHold = prayHoldFor(typedMs(text, crewPace('owner')))
@@ -5165,10 +5174,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (u < 0.1) { gp.next = 0.45; gp.n = 0 }
       if (u > gp.next && u < 3.4) { gp.next = u + 0.42 + Math.random() * 0.12; gulpSound(); if (gp.n++ === 0) setGulu((v) => v + 1) }
     }
-    // (the till's money taken: a line of delight, a hop, coins and hearts)
+    // (the till's money taken: a line of delight, a hop, coins and hearts; item 1614: with the cash in hand still in the red after it, a
+    // step out of it, not 「有錢賺囉」 (App's books are drawn again on the click, before this frame: SHOP_PURSE has it as it is now))
     if (BOSS_FX.joyAt !== joySeen.current) {
       joySeen.current = BOSS_FX.joyAt
-      setSay({ text: cashLineText(Math.random(), lang), key: Date.now() })
+      setSay({ text: cashLineText(Math.random(), lang, inRed(SHOP_PURSE.cash())), key: Date.now() })
       setJoy((v) => v + 1)
       if (s.vy === 0 && speed === 0) s.vy = 1.9 / scale
     }
