@@ -13,8 +13,9 @@
  */
 import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SORRY, CREW_TAKE, CREW_THANKS, CREW_WELCOME, OWNER_LIFT } from '@/data/crewLines'
 import type { Lang } from '@/data/i18n'
-import { echoOf } from '@/data/lines'
+import { echoOf, TICKET_HEARD } from '@/data/lines'
 import type { Role } from '@/data/staff'
+import { answerDue, answerer, type TicketKind } from '@/game/kitchen/orderTickets'
 import { pairKey } from '@/game/staff/affinity'
 import { ATMOS, CREW_ROLES, HEARING, moodFor, ON_DUTY, SPEAKERS, STAFF_TALK, TILL_TALK } from '@/game/world/shopState'
 import { busyUntil, WORD_LATE } from '@/game/money/payTalk'
@@ -26,8 +27,8 @@ import { replaces } from '@/scene/kit/hot'
 export const inShop = () => ['owner', ...[...ON_DUTY.in.keys()].filter((id) => !ON_DUTY.out.has(id))]
 /** each one's job (App's CREW_ROLES), the owner his own */
 const roleOf = (id: string): Role | 'owner' | undefined => (id === 'owner' ? 'owner' : CREW_ROLES.get(id))
-/** who's out on the floor and sees the door, who's in the kitchen */
-const onFloor = (id: string) => { const r = roleOf(id); return r === 'server' || r === 'cashier' }
+/** who's out on the floor and sees the door (item 1549: the manager at the counter too), who's in the kitchen */
+const onFloor = (id: string) => { const r = roleOf(id); return r === 'server' || r === 'cashier' || r === 'manager' }
 /** the person an id speaks as (the till's words go by its role, or the owner's with no cashier: StaffWords' `who`) */
 const speaker = (id: string) => SPEAKERS.get(id) ?? id
 const aCook = (id: string) => { const r = roleOf(id); return r === 'chef' || r === 'sous' }
@@ -109,12 +110,12 @@ export function crewThanks(lang: Lang, except?: string): { id: string; after: nu
 }
 /** an order taken, said back by the kitchen: the second cook, who takes its makings out, six times in ten when there's one in; else the
  * owner at the grill (or `by`); not oftener than every 2.5 s (two orders a second apart, both said back, was the owner never quiet) */
-export function crewEcho(lang: Lang, said: readonly string[], by?: string, after = 350): { out: number } | undefined {
+export function crewEcho(lang: Lang, said: readonly string[], by?: string, after = 350): { out: number; by: string } | undefined {
   if (!said.length || !due('echo', 2500)) return
   const cook = shuffled(inShop().filter((id) => roleOf(id) === 'chef'))[0], { dish, one } = echoOf(lang, said)
   const who = by ?? (cook && Math.random() < 0.6 ? cook : 'owner'), text = pick('echo', CREW_ECHO[lang])(dish, one)
-  // (item 1529: and when it's been said and heard (ms from now): the customer nods to it)
-  return { out: sayOver(who, text, after, 2400).after + echoAfter(text, crewPace(who), crewBreath(who)) }
+  // (item 1529: and when it's been said and heard (ms from now): the customer nods to it; item 1539: and who said it, not to answer its ticket)
+  return { out: sayOver(who, text, after, 2400).after + echoAfter(text, crewPace(who), crewBreath(who)), by: who }
 }
 /** (item 1526, the owner's 「客人的互動要更真實一點」) a customer's verdict on their dish (`stars`), answered once it's been said and heard
  * (`after`, ms): thanks for 4 stars or more, sorry for 2 or less, nothing between; by the owner, or a cook now and then; not oftener than
@@ -130,7 +131,7 @@ export function crewPayGo(lang: Lang, after: number) {
   if (!due('paygo', 2500)) return
   // (not the one at the till in the middle of someone else's payment: they'd have answered over it)
   const busy = TILL_TALK.until > performance.now() ? speaker(TILL_TALK.by) : null, free = (id: string) => speaker(id) !== busy
-  const all = inShop(), by = all.find((id) => roleOf(id) === 'cashier' && free(id)) ?? shuffled(all.filter((id) => onFloor(id) && free(id)))[0] ?? 'owner'
+  const all = inShop(), by = all.find((id) => roleOf(id) === 'cashier' && free(id)) ?? all.find((id) => roleOf(id) === 'manager' && free(id)) ?? shuffled(all.filter((id) => onFloor(id) && free(id)))[0] ?? 'owner'
   sayOver(by, pick('paygo', CREW_PAYGO[lang]), after, 2200)
 }
 /** a dish called ready at the grill (the owner's call: Roasting): one on the floor answers it, half the time, not oftener than every 3 s */
@@ -216,4 +217,30 @@ export function crewChatTick(lang: Lang, dt: number, busy: boolean, pairs: Recor
   sayOver(b, answer, 1700, 2800)
   // (and their faces as they say it (item 368): glad between two who get on, cross between two who don't)
   if (tone !== 'usual') { moodFor(a, tone === 'warm' ? 'happy' : 'mad', 4600); moodFor(b, tone === 'warm' ? 'happy' : 'mad', 4600) }
+}
+/** (item 1539) when the kitchen last answered a ticket's call */
+let heardAt = -1e9
+/** (in development, `__ticketHeard`: the kitchen's last answers to the printer, who, what and when (performance.now()'s), for the checks) */
+const TICKET_HEARD_LOG: { who: string; text: string; at: number }[] = []
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ticketHeard: TICKET_HEARD_LOG })
+/**
+ * (item 1539, the owner's 「接單的時候也得有鈴聲、互動」) an order's ticket printing, its call answered by one of the kitchen: a cook not
+ * `caller` (who said it back to the customer) and not saying something just now, the owner with no cook free (game/kitchen/orderTickets'
+ * answerer); only those in the kitchen to hear it (`here`: not on their way down from the dorm, the owner at his fire); in the words for
+ * how it came (`kind`), `after` ms on; not oftener than ANSWER_GAP_MS (a rush's tickets one answer). Who answered, and what they said
+ */
+export function crewTicket(lang: Lang, kind: TicketKind, caller: string | undefined, after = 0, here: (id: string) => boolean = () => true): { who: string; text: string } | undefined {
+  const now = performance.now()
+  if (!answerDue(heardAt, now)) return
+  const hands = inShop().flatMap((id) => {
+    const r = roleOf(id)
+    return (r === 'owner' || r === 'chef' || r === 'sous') && here(id) ? [{ id, role: r, talking: (speaking.get(id) ?? 0) > now + after }] : []
+  })
+  const who = answerer(hands, caller, Math.random())
+  if (!who) return
+  heardAt = now
+  const text = pick(`ticket-${kind}`, TICKET_HEARD[lang][kind])
+  sayOver(who, text, after, 1800)
+  if (import.meta.env?.DEV) { TICKET_HEARD_LOG.push({ who, text, at: now }); if (TICKET_HEARD_LOG.length > 60) TICKET_HEARD_LOG.splice(0, 20) }
+  return { who, text }
 }

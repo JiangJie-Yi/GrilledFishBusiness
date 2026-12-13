@@ -19,14 +19,14 @@ export const IN_SAY: Record<Role, Lines> = {
     en: ["Hi, boss! I'll grab a cloth and wipe the bar first.", "Evening~ I'll start with the bar."],
   },
   chef: {
-    zh: ['老闆好，我先把今天的魚串起來。', '辛苦了，我去看一下今天的魚。'],
-    ja: ['お疲れさまです、先に今日の魚、串打ちしときます。', 'お疲れさまです。今日の魚、見てきます。'],
-    en: ["Hi, boss. I'll get today's fish on the skewers.", "Evening. I'll have a look at today's fish."],
+    zh: ['老闆好，我先把今天的魚處理一下。', '辛苦了，砧板這邊我先準備。'],
+    ja: ['お疲れさまです、先に今日の魚、下ごしらえしときます。', 'お疲れさまです。まな板まわり、準備しときます。'],
+    en: ["Hi, boss. I'll get today's fish ready first.", "Evening. I'll get the board ready."],
   },
   sous: {
-    zh: ['老闆好，我先去洗米煮飯。', '辛苦了！炭跟飯我來準備。'],
-    ja: ['お疲れさまです、先に米研いで炊いときます。', 'お疲れさまです！炭とご飯、準備しますね。'],
-    en: ["Hi, boss. I'll wash the rice and get it on.", "Evening! I'll get the charcoal and the rice ready."],
+    zh: ['老闆好，出餐口我先整理一下。', '辛苦了！擺盤的東西我先備好。'],
+    ja: ['お疲れさまです、先に出し口、片付けときます。', 'お疲れさまです！盛り付けの準備、しときますね。'],
+    en: ["Hi, boss. I'll tidy the pass first.", "Evening! I'll get the plating things ready."],
   },
   cashier: {
     zh: ['老闆好，我先把零錢點一點。', '辛苦了～收銀台我先整理一下。'],
@@ -37,6 +37,12 @@ export const IN_SAY: Record<Role, Lines> = {
     zh: ['老闆好，我先去看一下倉庫的貨。', '辛苦了，冰箱跟倉庫我先巡一遍。'],
     ja: ['お疲れさまです、倉庫の在庫見てきます。', 'お疲れさまです。冷蔵庫と倉庫、ひと回りしてきます。'],
     en: ["Hi, boss. I'll check what's in the store.", "Evening. I'll go round the fridges and the store."],
+  },
+  // (item 1549: the manager, his deputy: the day's goods and the books)
+  manager: {
+    zh: ['老闆好，我先對一下今天進的貨。', '辛苦了，昨天的帳我先對一對。'],
+    ja: ['お疲れさまです、先に今日の入荷を確かめておきます。', 'お疲れさまです。昨日の帳簿、先に合わせておきます。'],
+    en: ["Evening, boss. I'll check today's deliveries first.", "Evening. I'll go over yesterday's books first."],
   },
 }
 /** come in, cold with him (their bond low): a word, no more */
@@ -77,19 +83,19 @@ export const IN_GROUP: Lines = {
 /** what the owner asks of each before the doors open, by their job (the floor's only while the bar's still to be wiped and laid) */
 export const PREP_ASK: Record<Role, Lines> = {
   server: {
-    zh: ['{n}，吧台擦好了就把餐墊紙鋪上。', '{n}，吧台弄完，走道也掃一下。'],
-    ja: ['{n}、カウンター拭いたら敷紙も頼む。', '{n}、カウンター終わったら通路も掃いといてくれ。'],
-    en: ["{n}, once the bar's wiped, lay the papers.", "{n}, when the bar's done, give the aisle a sweep."],
+    zh: ['{n}，吧台擦好了就把餐墊紙鋪上。', '{n}，吧台從頭擦到尾，一個位子一張餐墊紙。'],
+    ja: ['{n}、カウンター拭いたら敷紙も頼む。', '{n}、カウンターは端から端まで拭いて、一席に一枚敷紙な。'],
+    en: ["{n}, once the bar's wiped, lay the papers.", '{n}, wipe the bar end to end, a paper at every place.'],
   },
   chef: {
-    zh: ['{n}，魚先串一些起來備著。', '{n}，蔥跟根莖類也先切好。'],
-    ja: ['{n}、魚、先に何本か串打っといてくれ。', '{n}、ネギと根菜も先に切っといてくれ。'],
-    en: ['{n}, get some fish on skewers ahead of time.', '{n}, cut the leeks and the roots ahead too.'],
+    zh: ['{n}，今天的魚先處理好。', '{n}，蔥跟根莖類也先切好。'],
+    ja: ['{n}、今日の魚、先に下ごしらえしといてくれ。', '{n}、ネギと根菜も先に切っといてくれ。'],
+    en: ["{n}, get today's fish prepped.", '{n}, cut the leeks and the roots ahead too.'],
   },
   sous: {
-    zh: ['{n}，飯先煮上，炭也幫我看一下。', '{n}，鐵串拿出來排好，等等要用。'],
-    ja: ['{n}、飯炊いといてくれ。炭も見といてな。', '{n}、鉄串出して並べといてくれ。'],
-    en: ['{n}, get the rice on, and keep an eye on the charcoal.', "{n}, set the skewers out ready, we'll need them."],
+    zh: ['{n}，盤子先拿一些到出餐口備著。', '{n}，出餐口的盤子先補上，等等要用。'],
+    ja: ['{n}、皿を何枚か出し口に出しといてくれ。', '{n}、出し口の皿、先に補充しといてくれ。すぐ要るからな。'],
+    en: ['{n}, bring some plates out to the pass ready.', "{n}, stock the pass with plates first, we'll need them."],
   },
   cashier: {
     zh: ['{n}，零錢先點一下。', '{n}，收銀台整理一下，開店就忙了。'],
@@ -101,19 +107,24 @@ export const PREP_ASK: Record<Role, Lines> = {
     ja: ['{n}、冷蔵庫の飲み物見て、足りないの控えといてくれ。', '{n}、倉庫の炭と米、足りてるか見てくれ。'],
     en: ["{n}, check the drinks in the fridges, note what's short.", '{n}, see if we have enough charcoal and rice in the store.'],
   },
+  manager: {
+    zh: ['{n}，看一下今晚的貨夠不夠，不夠就叫。', '{n}，外帶跟外送的單幫我盯著。'],
+    ja: ['{n}、今夜の在庫見て、足りなきゃ発注頼む。', '{n}、持ち帰りと出前の注文、見といてくれ。'],
+    en: ["{n}, see if we've enough in for tonight, and order what we haven't.", '{n}, keep an eye on the takeaway and delivery orders for me.'],
+  },
 }
 /** (each the same place in its list as what was asked of them in PREP_ASK's) a while after, back to him with it done; the floor's their
  * bar reported ready (READY_SAY) */
 export const PREP_DONE: Record<Exclude<Role, 'server'>, Lines> = {
   chef: {
-    zh: ['老闆，魚串好一些了！', '老闆，蔥跟根莖類都切好了。'],
-    ja: ['店長、魚、何本か串打っときました！', '店長、ネギと根菜、切り終わりました。'],
-    en: ['Boss, some fish are on skewers now!', 'Boss, the leeks and roots are cut.'],
+    zh: ['老闆，魚都處理好了！', '老闆，蔥跟根莖類都切好了。'],
+    ja: ['店長、魚の下ごしらえ、終わりました！', '店長、ネギと根菜、切り終わりました。'],
+    en: ['Boss, the fish is all prepped!', 'Boss, the leeks and roots are cut.'],
   },
   sous: {
-    zh: ['老闆，飯煮上了，炭也看過了。', '老闆，鐵串都排好了。'],
-    ja: ['店長、飯炊いてます。炭も見ときました。', '店長、鉄串並べておきました。'],
-    en: ['Boss, the rice is on, and the charcoal looks fine.', 'Boss, the skewers are all set out.'],
+    zh: ['老闆，盤子拿到出餐口了。', '老闆，出餐口的盤子補好了。'],
+    ja: ['店長、皿、出し口に出しときました。', '店長、出し口の皿、補充しました。'],
+    en: ['Boss, the plates are out at the pass.', 'Boss, the pass is stocked with plates.'],
   },
   cashier: {
     zh: ['老闆，零錢點好了，沒問題。', '老闆，收銀台整理好了。'],
@@ -124,6 +135,11 @@ export const PREP_DONE: Record<Exclude<Role, 'server'>, Lines> = {
     zh: ['老闆，冰箱看過了，少的我記下來了。', '老闆，倉庫看過了，開店後再補。'],
     ja: ['店長、冷蔵庫見ました。足りないの控えてあります。', '店長、倉庫見ました。開けたら補充します。'],
     en: ["Boss, I've checked the fridges and noted what's short.", "Boss, I've been through the store. I'll top things up once we open."],
+  },
+  manager: {
+    zh: ['老闆，貨都看過了，缺的已經叫了。', '老闆，外帶跟外送我會盯著。'],
+    ja: ['店長、在庫見ました。足りないのは発注済みです。', '店長、持ち帰りと出前、見ておきます。'],
+    en: ["Boss, I've been through the stock and ordered what was short.", "Boss, I'll keep an eye on the takeaways and deliveries."],
   },
 }
 export const DONE_THANKS: Lines = {

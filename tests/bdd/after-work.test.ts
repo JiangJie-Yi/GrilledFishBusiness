@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { HOUR_TOGETHER, afterActs, afterDone, hourOver, nightBond, nightOdds, type AfterDone } from '@/game/staff/afterWork'
+import { HOUR_TOGETHER, afterActs, afterDone, hourCalls, hourOver, nightBond, nightOdds, praysNow, type AfterDone } from '@/game/staff/afterWork'
 import { crewOf, hiredAmong, onDutyAmong, type Shift } from '@/game/staff/shifts'
 
 const ids = (l: ReturnType<typeof afterActs>) => l.map((x) => x.act.id)
@@ -101,5 +101,19 @@ feature('住二樓、今天輪休的員工，老闆一樣叫得出名字、點�
       expect(acts.find((x) => x.act.id === 'hometown')?.why).toBe('bond')
     })
     and('隔天輪到 B 班，她在今天的班表上了', () => { expect(onDutyAmong(people, hired, day + 1).map((w) => w.id)).toEqual(['hana', 'till']) })
+  })
+})
+
+feature('按下喝一杯，老闆就來陪：不先去拜拜、不先去睡（第 1607 項，店主「怎我剛剛按下喝一杯，老闆下來卻是拜拜?」）', () => {
+  scenario('約好的那一刻老闆不在火邊（在樓上洗澡、走去睡、去拜拜、睡著了），就跟玩家叫他一樣回火邊；本來就在火邊的不用叫', ({ given, when, then, and }) => {
+    given('今晚還沒約，老闆在樓上洗澡：不叫他', () => { expect(hourCalls(false, false, false)).toBe(false) })
+    when('剛按下喝一杯，老闆在樓上洗澡：叫他回火邊', () => { expect(hourCalls(true, false, false)).toBe(true) })
+    then('叫過了，下一刻不再叫（回來的路上不會一直被叫住）', () => { expect(hourCalls(true, true, false)).toBe(false) })
+    and('按下喝一杯時老闆本來就在火邊：不用叫，他就留在那裡等', () => { expect(hourCalls(true, false, true)).toBe(false) })
+  })
+  scenario('有人等著一起喝一杯時，早上起身與睡前的拜拜都先不去；喝完了還該拜，再去拜', ({ given, then, and }) => {
+    given('早上該去拜了，可是約好的一小時還沒過：先不拜，先到火邊', () => { expect(praysNow(true, true)).toBe(false) })
+    then('一小時過了，還該拜：去拜', () => { expect(praysNow(true, false)).toBe(true) })
+    and('本來就不是該拜的時候：約不約都不拜', () => { expect(praysNow(false, false)).toBe(false); expect(praysNow(false, true)).toBe(false) })
   })
 })

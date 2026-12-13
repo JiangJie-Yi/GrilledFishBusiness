@@ -77,7 +77,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   {
     const crew = staffOf(DISHES[active].id), all = hiredOf(DISHES[active].id)
     const roleName: Record<Role, [string, string, string]> = { chef: ['二廚', '二番手', 'Second cook'], sous: ['三廚', '追い回し', 'Third cook'], server: ['外場', 'ホール', 'Server'],
-      cashier: ['收銀', 'レジ', 'Cashier'], stock: ['倉儲', '仕入れ', 'Stock'] }
+      cashier: ['收銀', 'レジ', 'Cashier'], stock: ['倉儲', '仕入れ', 'Stock'], manager: ['掌櫃', '番頭', 'Manager'] }
     const tag = (r: Role, name: string) => `${roleName[r]?.[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0] ?? ''} ${name}`.trim()
     // (none taken off it: one let go says goodbye and walks out by their name still (item 1393))
     const bossRole = lang === 'ja' ? '店主' : lang === 'en' ? 'Owner' : '老闆'
@@ -92,8 +92,9 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     CREW_ROLES.clear()
     for (const w of all) CREW_ROLES.set(w.id, w.role)
     for (const [id, w] of HOUSE_STAFF) CREW_ROLES.set(id, w.role)
-    const cashier = crew.find((w) => w.role === 'cashier')
-    SPEAKERS.set('role:cashier', cashier ? tag('cashier', personName(cashier, lang)) : boss)
+    // (item 1549: the manager's, with no cashier on: he's in the chair then)
+    const cashier = crew.find((w) => w.role === 'cashier') ?? crew.find((w) => w.role === 'manager')
+    SPEAKERS.set('role:cashier', cashier ? tag(cashier.role, personName(cashier, lang)) : boss)
     // (and each one's way of speaking, by their years and what they're like (item 1099), the till's whoever's at it: today's shift first, so
     // the till's voice is today's cashier's, not the other shift's)
     setVoices([...crew, ...all.filter((w) => !crew.includes(w))])

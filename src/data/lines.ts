@@ -71,6 +71,9 @@ const ZH = {
   noSkewer: '燒烤串用光了！得先把髒的燒烤串洗好！',
   skewerWash: '把燒烤串刷得亮晶晶！',
   deliveryIn: (names: string, n: number): string => `酒屋送貨來了：${names}，共 ${n} 箱，我搬進後場！`,
+  // (item 1549: the manager's: the order he's put through, and what's come in looked over before it's carried in)
+  orderedIn: (what: string, more: boolean): string => `跟市場叫貨：${what}${more ? ' 等' : ''}，麻煩今天送到！`,
+  deliveryChecked: (names: string, n: number): string => `酒屋的貨到了，我點一下：${names}，${n} 箱，沒錯！`,
   burntAway: '哎呀焦黑了！這份不能砸了招牌，丟掉重烤！',
   orphanAway: '客人等不及先走了…先放在鐵盤上保溫，等下一位點的客人！',
   // (the shop shut for the day: there's no next customer to keep it for)
@@ -272,6 +275,8 @@ const JA: typeof ZH = {
   noSkewer: '焼き串が切れた！使った串を先に洗わないと！',
   skewerWash: '焼き串をピカピカに磨くぞ！',
   deliveryIn: (names: string, n: number) => `酒屋さんの配達です：${names}、${n}ケース。裏に運びます！`,
+  orderedIn: (what: string, more: boolean) => `市場に発注：${what}${more ? 'ほか' : ''}、今日中にお願いします！`,
+  deliveryChecked: (names: string, n: number) => `酒屋さんの品、検品します：${names}、${n}ケース、間違いなし！`,
   burntAway: 'あちゃー、焦げちまった！店の看板に関わる、焼き直しだ！',
   orphanAway: 'お客さん帰っちゃったか…バットで保温して、次の注文に回そう！',
   orphanMeal: (n: string) => `お客さん帰っちゃったか…もう閉店だし、この${n}はまかないにしよう！`,
@@ -442,6 +447,8 @@ const EN: typeof ZH = {
   noSkewer: 'Out of skewers! The used ones need washing first!',
   skewerWash: 'Scrubbing the skewers till they shine!',
   deliveryIn: (names: string, n: number) => `The liquor shop's delivery: ${names}, ${n} case${n > 1 ? 's' : ''}. Taking it to the back!`,
+  orderedIn: (what: string, more: boolean) => `Ordered from the market: ${what}${more ? ' and more' : ''}. In today, please!`,
+  deliveryChecked: (names: string, n: number) => `The liquor shop's here. Checking it: ${names}, ${n} case${n > 1 ? 's' : ''}. All there!`,
   burntAway: 'Blast, it charred! Can’t serve this to valued guests—toss it and restart!',
   orphanAway: 'The patron left... On the square tray to keep warm for the next order!',
   orphanMeal: (n: string) => `They've gone, and we're closed: this ${n} is the staff's supper!`,
@@ -576,3 +583,15 @@ const EN: typeof ZH = {
 }
 
 export const LINES: Record<Lang, typeof ZH> = { zh: ZH, ja: JA, en: EN }
+
+/** (item 1539, the owner's 「接單的時候也得有鈴聲、互動」) the kitchen answering an order's call as its ticket prints, one of the cooks, each
+ * their own way of it; by how the order came: sat at the bar (said back to them already: the rest of the kitchen's answer), a takeaway at the
+ * till, one rung in, a delivery's */
+export const TICKET_HEARD: Record<Lang, Record<'seat' | 'walk' | 'call' | 'app', readonly string[]>> = {
+  zh: { seat: ['好～！', '收到！', '來了來了！', '馬上做！'], walk: ['外帶收到！', '外帶一張，好！'], call: ['電話單收到！', '電話外帶，好！'], app: ['外送單收到！', '外送一張，好！'] },
+  ja: {
+    seat: ['はい、喜んでー！', 'はいよー！', 'ありがとうございまーす！', '入りまーす！'], walk: ['お持ち帰り、はいよー！', 'テイクアウト入りまーす！'],
+    call: ['電話のお持ち帰り、はいよー！', 'お電話のご注文、入りまーす！'], app: ['デリバリー入りまーす！', 'デリバリー、はいよー！'],
+  },
+  en: { seat: ['Heard!', 'Yes, chef!', 'Got it!', 'On it!'], walk: ['Takeaway, heard!', 'One to go, got it!'], call: ['Phone order, heard!', 'Phone takeaway, got it!'], app: ['Delivery, heard!', 'Delivery order, got it!'] },
+}

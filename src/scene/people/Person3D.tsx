@@ -33,22 +33,26 @@ export function lookOf(id: number, kind: Kind): Look {
     // (item 377)
     housewife: pick(['#c87a6a', '#7a9aaa', '#8a6a8a'], id), taxiDriver: '#1e2a44', nurse: pick(['#7ab0c8', '#e89ab0'], id), constructionWorker: '#c8e030',
     marketWorker: '#2a4a3a', bandman: '#1a1a1e', offShiftChef: '#f8f8f4',
+    // (item 1567: her flowered blouse's dark ground)
+    ama: pick(['#28304e', '#5e2232'], id),
   }
   return {
     top: top[kind],
     legs: kind === 'schoolgirl' ? '#23324a' : kind === 'officeLady' ? '#4a4f58' : kind === 'kid' ? '#2a4a7a'
-      : kind === 'collegeStudent' ? '#3a4a6a' : kind === 'grandma' ? '#5a4a3e' : kind === 'yukataLady' || kind === 'bosozoku' ? top[kind]
+      : kind === 'collegeStudent' ? '#3a4a6a' : kind === 'grandma' ? '#5a4a3e' : kind === 'ama' ? '#26262c' : kind === 'yukataLady' || kind === 'bosozoku' ? top[kind]
         : kind === 'delinquent' ? '#15161c' : kind === 'foreignTourist' ? '#a8946a' : kind === 'civilServant' ? top[kind] : kind === 'maidCoser' ? '#1c1c24' : kind === 'gyaru' ? pick(['#2a2a32', '#3a5a8a', '#c43a6a'], id + 1) : '#2f2f36',
     // (the rough lot bleach it, or dye it red-brown, as often as not)
     hair: kind === 'gyaru' ? pick(['#f0d090', '#e8b860', '#c8884a', '#f2e2b8'], id) : kind === 'foreignTourist' ? pick(['#e8cc80', '#b07a40', '#c0602a', '#2b1d14'], id) : kind === 'maidCoser' ? pick(['#e88ab0', '#1c1c22', '#8a5a3a', '#e8cc80', '#a8c8e8'], id)
-      : old ? '#d4d4d4' : kind === 'delinquent' || kind === 'bosozoku' ? pick(['#e2b85a', '#1c1c22', '#a8542a'], id)
+      : old ? '#d4d4d4'
+        // (item 1567: the Taiwanese grandmother's dyed black as often as not, or a red-brown; or let go grey-white)
+        : kind === 'ama' ? pick(['#4a4043', '#4a4043', '#5c3d31', '#d0ccc6'], id) : kind === 'delinquent' || kind === 'bosozoku' ? pick(['#e2b85a', '#1c1c22', '#a8542a'], id)
         // (the band man's dyed as often as not (item 377))
         : kind === 'bandman' ? pick(['#1c1c22', '#8a2a2a', '#e2b85a', '#5a3a6a'], id) : pick(HAIR, id * 3),
     // (a visitor from abroad as like as not fairer, or darker, than anyone local)
     skin: kind === 'gyaru' ? pick(['#c99470', '#b8805a', '#d8a880'], id) : kind === 'foreignTourist' ? pick(['#f8e2d0', '#f6d8c4', '#8a5a3a', '#c99470'], id) : pick(SKIN, id * 7 + 1),
     shoes: kind === 'maidCoser' ? '#1a1a1a' : kind === 'gyaru' ? '#f2f0ea' : kind === 'collegeStudent' || kind === 'kid' || kind === 'foreignTourist' ? '#f2f0ea' : kind === 'yukataLady' ? '#b08a5a' : '#2a2220',
-    size: kind === 'kid' ? 0.78 : kind === 'grandma' ? 0.93 : 1,
-    topCloth: ({ salaryman: 'pinstripe', officeLady: 'glen', grandma: 'floret', grandpa: 'knit', kid: 'border', uncle: 'hibiscus',
+    size: kind === 'kid' ? 0.78 : kind === 'grandma' ? 0.93 : kind === 'ama' ? 0.9 : 1,
+    topCloth: ({ salaryman: 'pinstripe', officeLady: 'glen', grandma: 'floret', ama: 'floret', grandpa: 'knit', kid: 'border', uncle: 'hibiscus',
       collegeStudent: 'plaid', yukataLady: 'asanoha' } as Partial<Record<GuestKind, Pattern>>)[kind],
     legCloth: ({ salaryman: 'pinstripe', officeLady: 'glen', yukataLady: 'asanoha' } as Partial<Record<GuestKind, Pattern>>)[kind],
   }

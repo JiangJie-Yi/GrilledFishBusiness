@@ -8,7 +8,8 @@ import { useDrag } from '@/ui/kit/useDrag'
 import type { Lang } from '@/data/i18n'
 import { peopleIn } from '@/data/peopleText'
 import type { Dish } from '@/data/menu'
-import { isTired, ROLES, SKILLS, TIERS, type Worker } from '@/data/staff'
+import { hireCap, hireWant, isTired, ROLES, SKILLS, TIERS, type Worker } from '@/data/staff'
+import { atCounter, counterFits, counterRoom } from '@/game/staff/counterCrew'
 import { CANDIDATES, pickHires, replaceOf, ROLLS_PER_DAY } from '@/game/staff/hiring'
 import { DiceIcon, Glyph, SkillIcon, StatusIcon } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
@@ -114,7 +115,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
     男: 'M', 精神: 'Spirit', 經營: 'Office', 帳簿: 'Ledger', 老闆: 'Owner', 解雇: 'Dismiss', 速度: 'Speed', 重新開始遊戲: 'Start over', 雇用: 'Hire', 全: 'All', 班別: 'Shift', 疲勞: 'Tired', 空缺: 'Open', '能力減半・動作變慢': 'Half as able, slower', 替換: 'Swap in', '營業中不能替換，請先閉店': 'Not while open: close the shop first', 體力: 'Stamina', 點我徵人: 'Hiring',
     關閉: 'Close', 大廚: 'Head chef' }
   // (each job's name in English: the roster's, the cards' headings)
-  const ROLE_EN: Record<string, string> = { chef: 'Sous chef', sous: 'Prep cook', server: 'Floor', cashier: 'Cashier', stock: 'Stockroom' }
+  const ROLE_EN: Record<string, string> = { chef: 'Sous chef', sous: 'Prep cook', server: 'Floor', cashier: 'Cashier', stock: 'Stockroom', manager: 'Manager' }
   const roleOf = (r: { role: string; zh: string; ja: string }, short = false) =>
     ja ? r.ja : lang === 'en' ? ROLE_EN[r.role] ?? r.zh : short ? r.zh.split('（')[0] : r.zh
   const t = (zh: string, jp: string) => (ja ? jp : lang === 'en' ? EN[zh] ?? zh : zh)
@@ -124,8 +125,13 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   // (a skill's label taken away with the office, if it was up when it shut)
   useEffect(() => () => setTip(null), [])
   // (two shifts' worth of every job (game/shifts, the owner's), for the one-click hiring: one a shift at the counter (item 1409), where two may be,
-  // the second the player's to take on; the wages are the shift on duty's)
-  const shiftRoles = roles.map((r) => ({ ...r, max: (r.want ?? r.max) * 2 }))
+  // the second the player's to take on; item 1549: the manager the player's to take on, none of him; the wages are the shift on duty's)
+  const shiftRoles = roles.map((r) => ({ ...r, max: hireWant(r) }))
+  // (item 1549: the counter's two places a shift its cashiers' and the manager's together: one more of them taken on only with room for them on a
+  // shift (game/staff/counterCrew's counterRoom); a shift's button, only one it has room on)
+  const counterHands = people.filter((x) => atCounter(x.role) && hired[x.id]).map((x) => ({ id: x.id, role: x.role, shift: hired[x.id].shift }))
+  const roomFor = (role: string) => !atCounter(role) || counterRoom(role, counterHands)
+  const counterFull = t3('櫃台兩班都滿了（收銀與掌櫃合計，一班最多兩位）', 'カウンターは両番とも満員（レジと番頭で 1 番 2 人まで）', 'The counter is full on both shifts (cashiers and manager, two a shift)')
   const onToday = (w: Worker) => !!hired[w.id] && worksOn(hired[w.id].shift, today)
   // (what they're paid now, raises and cuts in (item 370))
   const wages = people.filter(onToday).reduce((s, w) => s + (payOf ? payOf(w) : w.wage), 0)
@@ -211,7 +217,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                 <div key={r.role} className={`ofc-roster-group is-${r.role}`}>
                   <span className="ofc-roster-role">{roleOf(r, true)}</span>
                   <span className="ofc-roster-seats">
-                    {Array.from({ length: r.max * 2 }, (_, i) => {
+                    {Array.from({ length: hireCap(r) }, (_, i) => {
                       const w = mine[i]
                       if (w) {
                         const k = hired[w.id].shift ?? 'A'
@@ -223,16 +229,17 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                           </button>
                         )
                       }
-                      // (an open place: clicked, who could fill it listed under the strip; an applicant of this job dragged onto it, taken on)
-                      const fits = dragRole === r.role
+                      // (an open place: clicked, who could fill it listed under the strip; an applicant of this job dragged onto it, taken on; item 1549: none
+                      // with the counter full on both shifts)
+                      const room = roomFor(r.role), fits = dragRole === r.role && room
                       return (
-                        <button key={i} type="button" className={`ofc-seat is-open${fits ? ' is-drop' : ''}${picking === r.role ? ' is-picking' : ''}`} disabled={!best}
+                        <button key={i} type="button" className={`ofc-seat is-open${fits ? ' is-drop' : ''}${picking === r.role ? ' is-picking' : ''}`} disabled={!best || !room}
                           onClick={() => setPicking((p) => (p === r.role ? null : r.role))}
                           onDragOver={(e) => { if (fits) e.preventDefault() }}
-                          onDrop={(e) => { e.preventDefault(); const w = people.find((x) => x.id === e.dataTransfer.getData('text/plain')); if (w && w.role === r.role && !hired[w.id]) onHire(w); setDragRole(null) }}
-                          title={best ? t3('點一下選人，或把應徵者拖到這裡', 'クリックで選ぶ／応募者をここへドラッグ', 'Click to choose, or drag an applicant here') : ''}>
+                          onDrop={(e) => { e.preventDefault(); const w = people.find((x) => x.id === e.dataTransfer.getData('text/plain')); if (w && w.role === r.role && !hired[w.id] && room) onHire(w); setDragRole(null) }}
+                          title={!room ? counterFull : best ? t3('點一下選人，或把應徵者拖到這裡', 'クリックで選ぶ／応募者をここへドラッグ', 'Click to choose, or drag an applicant here') : ''}>
                           <span className="ofc-seat-ring"><Glyph id="plus" size={14} /></span>
-                          <small>{t('空缺', '空き')}</small>
+                          <small>{room ? t('空缺', '空き') : t3('已滿', '満員', 'Full')}</small>
                         </button>
                       )
                     })}
@@ -245,7 +252,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
           {picking && (() => {
             const can = people.filter((x) => x.role === picking && !hired[x.id])
             const r = roles.find((x) => x.role === picking)!
-            const full = people.filter((x) => x.role === picking && hired[x.id]).length >= r.max * 2
+            const full = people.filter((x) => x.role === picking && hired[x.id]).length >= hireCap(r) || !roomFor(r.role)
             return (
               <div className="ofc-pick">
                 <b>{t3(`選擇要指派至【${roleName(picking)}】的夥伴`, `【${roleName(picking)}】に入れる人を選ぶ`, `Choose someone for ${roleName(picking)}`)}</b>
@@ -305,7 +312,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
             const open = people.filter((w) => w.role === r.role && !hired[w.id])
             return (
               <div key={r.role} className={`ofc-role is-${r.role}`}>
-                <h4>{roleOf(r)} <small>{mine.length}/{r.max * 2}</small></h4>
+                <h4>{roleOf(r)} <small>{mine.length}/{hireCap(r)}</small></h4>
                 {mine.map((w) => (
                   <div key={w.id} id={`ofc-${w.id}`} className="ofc-person is-hired">
                     <Avatar id={w.id} look={w.look} role={w.role} />
@@ -388,10 +395,15 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                     </div>
                     {/* (their shift: A, B, or both (the owner's); not while the shop's open: they'd vanish from their place) */}
                     <span className="ofc-shift" role="group" aria-label={t('班別', '班')}>
-                      {(['A', 'B', 'both'] as Shift[]).map((k) => (
-                        <button key={k} type="button" aria-pressed={(hired[w.id].shift ?? 'A') === k} disabled={shopOpen} onClick={() => onShift(w, k)}
-                          title={shopOpen ? t3('營業中不能換班', '営業中は変更できません', 'Not while open') : k === 'both' ? t3('兩班都上（連續上班，休息恢復會打折）', '両方出勤（連勤は回復が減る）', 'On both shifts (days back to back rest you less)') : undefined}>{shiftLabel(k)}</button>
-                      ))}
+                      {(['A', 'B', 'both'] as Shift[]).map((k) => {
+                        // (item 1549: at the counter, a shift it has room on beside the others there)
+                        const fitsK = !atCounter(w.role) || counterFits(counterHands.filter((x) => x.id !== w.id), k)
+                        return (
+                          <button key={k} type="button" aria-pressed={(hired[w.id].shift ?? 'A') === k} disabled={shopOpen || !fitsK} onClick={() => onShift(w, k)}
+                            title={shopOpen ? t3('營業中不能換班', '営業中は変更できません', 'Not while open') : !fitsK ? t3('櫃台這班已經兩位（收銀與掌櫃合計）', 'カウンターのこの番はもう 2 人（レジと番頭で）', 'The counter already has two on this shift (cashiers and manager)')
+                              : k === 'both' ? t3('兩班都上（連續上班，休息恢復會打折）', '両方出勤（連勤は回復が減る）', 'On both shifts (days back to back rest you less)') : undefined}>{shiftLabel(k)}</button>
+                        )
+                      })}
                     </span>
                     <button type="button" className="ofc-fire" disabled={!canDismiss(shopOpen)} onClick={() => { if (canDismiss(shopOpen)) onFire(w) }}
                       title={canDismiss(shopOpen) ? undefined : t('營業中不能解雇，請先閉店', '営業中は解雇できません。先に閉店してください')}>{t('解雇', '解雇')}</button>
@@ -416,8 +428,11 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                     </div>
                     <div className="ofc-hire">
                       <b className="money">{money(w.wage)}<small>/h</small></b>
-                      {mine.length < r.max * 2
+                      {mine.length < hireCap(r) && roomFor(r.role)
                         ? <button type="button" onClick={() => onHire(w)}>{t('雇用', '雇う')}</button>
+                        // (item 1549: the counter full on both shifts, none of this job there to swap: nobody taken on at it)
+                        : !mine.length
+                        ? <button type="button" disabled title={counterFull}>{t('雇用', '雇う')}</button>
                         // (the job full: taken on in place of the weakest there (the owner's: 雇用並替換); not while the shop's open, as firing isn't)
                         : (() => {
                             const out = replaceOf(mine), can = !!out && canDismiss(shopOpen)
@@ -430,8 +445,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
               </div>
             )
           })}
-          {/* (starting the whole business over, out of the way at the foot) */}
-          <p className="ofc-foot"><button type="button" className="ofc-restart" onClick={onReset}>{t('重新開始遊戲', '最初からやり直す')}</button></p>
+          {/* (starting the whole business over, out of the way at the foot; the game's own card asks first, item 1588) */}
+          <p className="ofc-foot"><button type="button" className="ofc-restart" onClick={onReset}>{t3('另起爐灶', '一からやり直す', 'Start over')}</button></p>
         </div>
       )}
     </section>

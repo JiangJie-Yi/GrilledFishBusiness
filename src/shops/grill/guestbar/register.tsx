@@ -28,7 +28,7 @@ import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type N
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
 import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
 import { LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
-import { COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, slipOff, STOOL_HANDS, stoolIn } from '@/shops/grill/till/paying'
+import { BUYING, COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, slipOff, STOOL_HANDS, stoolIn } from '@/shops/grill/till/paying'
 import { bagOf, TILL_FRAME } from '@/shops/grill/till/bagOver'
 import { COUNTER_SEATS, spellOf, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
 import { SHOP } from '@/game/world/shopState'
@@ -688,7 +688,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   /** (item 1409) the second at the counter: sat there (`here`), how far they're turned on the stool to the tablet; and at it with nobody's card to
    * take (counterCrew's spells): how far into this one, how many touches, the rest after it, and which dish of its menu each is on; where their hand was
    * at it last (the till's frame), and how far it's come away from there to the card that cut it short */
-  const spell = useRef({ here: false, turn: 0, t: 0, n: 0, rest: 1, on: [] as number[], last: new THREE.Vector3(), cut: 1 })
+  const spell = useRef({ here: false, turn: 0, t: 0, n: 0, rest: 1, on: [] as number[], last: new THREE.Vector3(), cut: 1, bought: -1e9 })
   useFrame((fr, delta) => {
     // (the drawer: out while a customer's paying, or when it's been clicked open, easing out and in)
     // (a spring: opening, the latch lets go and it shoots out, meets its stop and settles back; shutting, it's pushed home and meets its stop with a
@@ -1132,7 +1132,11 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // 在店內時，應該要找事做。」)
     if (root && stoolNow && !(tn && PAYING.seat === 'stool') && !bagOf('stool') && !onPhone('stool')) {
       sp.t += tick(delta)
-      if (sp.t >= (sp.n ? tabletEnd(sp.n) : 0) + sp.rest) {
+      // (item 1549: the manager's order just put through (app/domains/shopSim's rounds): at the tablet to it as soon as he's done with the touches he's at,
+      // no rest first; let go if he's been at something else a while)
+      const now = performance.now(), buying = BUYING.at > sp.bought && now - BUYING.at < 20000 && COUNTER_WHO.stool === BUYING.who && !(sp.n && sp.t < tabletEnd(sp.n))
+      if (buying || sp.t >= (sp.n ? tabletEnd(sp.n) : 0) + sp.rest) {
+        if (buying) sp.bought = BUYING.at
         const s = spellOf(Math.random, !SHOP.open)
         sp.t = 0; sp.n = s.n; sp.rest = s.rest
         sp.on.length = 0
