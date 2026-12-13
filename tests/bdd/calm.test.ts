@@ -7,7 +7,8 @@ feature('安撫等太久的客人（第 348 項：互動，跟第 347 項的生�
     given('客人的耐心是 100 秒，已經等了 80 秒', (w) => { w.now = 1000; w.limit = 100; w.since = 920 })
     then('招呼：等待的起點往後退 15 秒（他還能多等 15 秒）', (w) => { expect(calmedSince(w.since, w.now, w.limit, 'greet')).toBe(935) })
     and('道歉：退 25 秒', (w) => { expect(calmedSince(w.since, w.now, w.limit, 'sorry')).toBe(945) })
-    and('送小菜：退 50 秒，要花 NT$30', (w) => { expect(calmedSince(w.since, w.now, w.limit, 'side')).toBe(970); expect(CALM.side.cost).toBe(30) })
+    // (item 1582: what the dish costs is the one off tonight's menu given, tests/bdd/calm-side; it was a flat NT$30 of edamame)
+    and('送小菜：退 50 秒', (w) => { expect(calmedSince(w.since, w.now, w.limit, 'side')).toBe(970) })
   })
 
   scenario('不會退到比現在還晚（剛坐下的客人送小菜也不會變成「還沒來」）', ({ then }) => {
@@ -37,7 +38,8 @@ feature('小孩的安撫改成給飲料（第 1293 項，店主 12-07：「小�
   scenario('給飲料跟送小菜一樣讓小孩多等一半；錢是那瓶飲料的成本，拿的時候才算', ({ given, then, and }) => {
     given('小孩的耐心是 100 秒，已經等了 80 秒', (w) => { w.now = 1000; w.limit = 100; w.since = 920 })
     then('給飲料：等待的起點往後退 50 秒', (w) => { expect(calmedSince(w.since, w.now, w.limit, 'drink')).toBe(970) })
-    and('按下去的時候不先扣固定的錢（扣的是他從冰箱拿的那一瓶的成本）', () => { expect(CALM.drink.cost).toBe(0) })
+    // (item 1582: no fixed price kept for any of the ways; the bottle's own, tests/bdd/calm-side)
+    and('按下去的時候不先扣固定的錢（扣的是他從冰箱拿的那一瓶的成本）', () => { expect(CALM.drink).toEqual({ back: 0.5 }) })
   })
 
   scenario('給哪一瓶：他自己想喝的冰箱裡有就那瓶，沒有就冰箱裡有的第一種小孩飲料', ({ given, then, and }) => {

@@ -239,6 +239,28 @@ export const DrinkBottleLite = memo(function DrinkBottleLite({ id, back = false,
 function DrinkBottleImpl({ id, wet = false, level = 1 }: { id: DrinkId; wet?: boolean; level?: number }) {
   return <group scale={DRINK_SCALE[id]}><DrinkBottleRaw id={id} wet={wet} level={level} /></group>
 }
+/** (item 1602) a drink's parts of one material that never move apart, as one shape (made once a drink): one draw for them, where each was one
+ * (a can's body, lid and ring pull, three draws of the same aluminium; a bottle's cap and the foil or collar under it; a pack's seam and its
+ * straw). A customer with a can in hand drew 7 times, 2,518 triangles (the figure and its ink 2; the can 5, the one on the bar hidden while it's
+ * up): 5 now. The same pixels: the same material, its points where its meshes put them; only what each needs kept (no map: no uv) */
+const JOINED = new Map<string, THREE.BufferGeometry>()
+const AT_Y = (y: number) => new THREE.Matrix4().makeTranslation(0, y, 0)
+function joined(key: string, keep: readonly string[], parts: () => readonly (readonly [THREE.BufferGeometry, THREE.Matrix4 | null])[]) {
+  let g = JOINED.get(key)
+  if (!g) {
+    const each = parts().map(([p, m]) => {
+      const c = p.index ? p.toNonIndexed() : p.clone()
+      for (const n of Object.keys(c.attributes)) if (!keep.includes(n)) c.deleteAttribute(n)
+      c.clearGroups()
+      if (m) c.applyMatrix4(m)
+      return c
+    })
+    g = mergeGeometries(each)!
+    for (const c of each) c.dispose()
+    JOINED.set(key, g)
+  }
+  return g
+}
 function DrinkBottleRaw({ id, wet = false, level = 1 }: { id: DrinkId; wet?: boolean; level?: number }) {
   const d = DRINKS.find((x) => x.id === id)!
   const kind = KIND_OF[id]
@@ -255,22 +277,21 @@ function DrinkBottleRaw({ id, wet = false, level = 1 }: { id: DrinkId; wet?: boo
   if (d.shape === 'can' && id !== 'cola' && id !== 'greenTea') return (
     // a can: printed all over, its silver top and rim
     <group rotation-y={-Math.PI / 2}>
-      <mesh geometry={BOTTLE_GEO.can} material={glassMat} />
+      {/* (its body, and its top: the lid pressed down inside its rolled rim, the ring pull lying on it, all aluminium: one shape, item 1602) */}
+      <mesh geometry={joined('can', ['position', 'normal'], () => [[BOTTLE_GEO.can, null], [CAN_LID, null], [CAN_TAB, new THREE.Matrix4().makeTranslation(0, 0.0915, 0.0035)]])} material={glassMat} />
       <mesh geometry={labelGeo(BOTTLE_GEO.canLabel, id)} position-y={0.046} material={label} />
       {wet && <mesh geometry={BOTTLE_GEO.canLabel} position-y={0.046} material={DEW} scale={[1.012, 1, 1.012]} />}
-      {/* (its top: the lid pressed down inside its rolled rim, the ring pull lying on it, all aluminium) */}
-      <mesh geometry={CAN_LID} material={glassMat} />
-      <mesh geometry={CAN_TAB} position={[0, 0.0915, 0.0035]} material={glassMat} />
     </group>
   )
   if (kind === 'pack') return (
     // a paper pack: its printed body, its seam, its straw hole's silver foil; on its back, a straw in its clear wrapper stuck on aslant
     <group rotation-y={-Math.PI / 2}>
       <mesh geometry={labelGeo(PACK.body, id)} material={label} />
-      <mesh geometry={tinted(PACK.seam, d.label[0])} position-y={PACK.h} material={PARTS} />
+      {/* (its seam and its straw one shape, item 1602) */}
+      <mesh geometry={joined(`pack|${d.label[0]}`, ['position', 'normal', 'color'], () => [[tinted(PACK.seam, d.label[0]), AT_Y(PACK.h)],
+        [tinted(PACK.straw, '#f4f1ea'), new THREE.Matrix4().makeTranslation(...PACK.strawAt).multiply(new THREE.Matrix4().makeRotationX(PACK.strawTilt))]])} material={PARTS} />
       <mesh geometry={PACK.hole} position={PACK.holeAt} material={CAN} />
       <group position={PACK.strawAt} rotation-x={PACK.strawTilt}>
-        <mesh geometry={tinted(PACK.straw, '#f4f1ea')} material={PARTS} />
         <mesh geometry={tinted(PACK.wrap, '#ffffff', 0.32)} material={GLASS} />
       </group>
       {wet && <mesh geometry={PACK.body} material={DEW} scale={[1.02, 1, 1.02]} />}
@@ -296,9 +317,12 @@ function DrinkBottleRaw({ id, wet = false, level = 1 }: { id: DrinkId; wet?: boo
       <mesh geometry={glass(shaped.body)} material={glassMat} />
       {wet && <mesh geometry={shaped.body} material={DEW} scale={[1.006, 1, 1.006]} />}
       <mesh geometry={labelGeo(shaped.label, id)} position-y={shaped.labelY} material={label} />
-      <mesh geometry={tinted(shaped.cap, d.cap)} position-y={shaped.capY} material={PARTS} />
-      {/* (the foil round the beer's neck, the sake's paper collar) */}
-      {shaped.foil && <mesh geometry={tinted(shaped.foil, f === 'beer' ? '#d4b04a' : id === 'umeshu' ? '#b8261c' : '#f4efe2')} position-y={shaped.foilY} material={PARTS} />}
+      {/* (its cap, and the foil round the beer's neck, the sake's paper collar: one shape, item 1602) */}
+      {shaped.foil ? (() => {
+        const foil = f === 'beer' ? '#d4b04a' : id === 'umeshu' ? '#b8261c' : '#f4efe2', ring = shaped.foil
+        return <mesh geometry={joined(`cap|${shaped.cap.uuid}|${ring.uuid}|${d.cap}|${foil}`, ['position', 'normal', 'color'], () => [[tinted(shaped.cap, d.cap), AT_Y(shaped.capY)],
+          [tinted(ring, foil), AT_Y(shaped.foilY)]])} material={PARTS} />
+      })() : <mesh geometry={tinted(shaped.cap, d.cap)} position-y={shaped.capY} material={PARTS} />}
     </group>
   )
   // the ramune: its pale aqua glass, the fizzy drink in it, the glass marble held up in the neck's pinch, the blue plastic cap, a paper band

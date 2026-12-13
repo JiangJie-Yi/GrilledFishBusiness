@@ -346,7 +346,8 @@ export const Stocker = memo(StockerImpl, (a, b) => a.counters === b.counters && 
 /** `who.off` (item 1393): no longer wanted today, someone else on the list in his place: his round finished, then home (no bins to see to first) */
 function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges: NonNullable<ReturnType<typeof fridgesOf>>; who: { id: string; look: StaffLook; off?: boolean } }) {
   const g = useRef<THREE.Group>(null)
-  const held = useRef<{ roll: THREE.Object3D | null; box: THREE.Object3D | null; bag: THREE.Group | null }>({ roll: null, box: null, bag: null })
+  // (item 1602: his toilet roll and box of tissues are his figure's now, told by his group's `holds`)
+  const held = useRef<{ bag: THREE.Group | null }>({ bag: null })
   const scene = useThree((st3) => st3.scene)
   // (a bin's bag tied up and carried out, and the new one brought back (item 208): copies of the sink's own)
   const bags = useBinBags()
@@ -1969,13 +1970,14 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       if (el.textContent !== text) el.textContent = text
       el.style.visibility = slacking || g.current?.visible === false || (g.current?.userData.fade ?? 1) < 0.5 ? 'hidden' : ''
     }
-    if (h.roll) h.roll.visible = out && c?.kind === 'roll' && !s.done && rolling(c.who)
-    if (h.box) h.box.visible = out && c?.kind === 'tissue' && !s.done
+    // (item 1602: a new roll, a new box of tissues: drawn as part of his figure (StaffFigure's `holds`), no draw of their own)
+    const holds = out && c?.kind === 'roll' && !s.done && rolling(c.who) ? 'roll' : out && c?.kind === 'tissue' && !s.done ? 'tissue' : null
+    if (g.current) g.current.userData.holds = holds
     // (a bin's bag: the full one tied up and carried out, the new one brought back folded (item 208); item 1381: his hands with it where the
     // beat has them)
     binPose(c, s, dt)
     // (item 854: his hands out for what's in them (StaffFigure's carrying), at his sides going with nothing)
-    if (g.current) g.current.userData.carry = !!(inArms() || h.roll?.visible || h.box?.visible || h.bag?.visible)
+    if (g.current) g.current.userData.carry = !!(inArms() || holds || h.bag?.visible)
   })
   // (shut, nothing of his left about: no drawer held out, no toilet waiting on him)
   useEffect(() => () => {
@@ -1993,14 +1995,6 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       </Html>
       {/* (item 1218: the trip's drinks in his arms, the shelves' own bottles and cans, put in one by one; it was a brown box) */}
       <StockerLoad />
-      <mesh ref={(o) => { held.current.roll = o }} position={[0, HELD_AT[1] + 0.05, HELD_AT[2]]} rotation-z={Math.PI / 2} visible={false}>
-        <cylinderGeometry args={[0.05, 0.05, 0.1, 14]} />
-        <meshToonMaterial color="#f4f2ec" />
-      </mesh>
-      <mesh ref={(o) => { held.current.box = o }} position={[0, HELD_AT[1] + 0.04, HELD_AT[2]]} visible={false}>
-        <boxGeometry args={[0.2, 0.06, 0.11]} />
-        <meshToonMaterial color="#e9e3d4" />
-      </mesh>
       {/* (item 1542: the recycling sorted at the bins out front: the thing in his hand, a PET bottle's cap, the last let go of falling in) */}
       {[0, 1, 2].map((j) => <mesh key={j} ref={(m) => { shaken.current[j] = m }} geometry={j === 1 ? CAP_GEO : ITEM_GEO[0]} material={j === 1 ? CAP_MAT : ITEM_MAT[0]} visible={false} />)}
       {/* (a bin's bag by its knot in his hands, hanging below them; or the new ones' roll (item 208)) */}
