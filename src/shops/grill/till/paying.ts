@@ -8,6 +8,7 @@ import { payTimes } from '@/game/money/till'
 import { manned, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
 import { printSlip, RECEIPT } from '@/game/money/receipts'
 import { cashierIn, PRINTER, setPrinter, SUPPLIES, TILL_STATE } from '@/shops/grill/bar'
+import { CREW_ROLES } from '@/game/world/shopState'
 
 /**
  * The payment now (`u` its own time from as they stepped up, below 0 nobody paying: TILL_STATE.k is the same with the scan's time out,
@@ -70,9 +71,15 @@ export const COUNTER_REST: Record<CounterSeat, { on: boolean; left: THREE.Vector
 }
 /** the cashiers on tonight, whose seat's whose (roasting/crewWalk, while they're on the list, in yet or not): the owner's is what's left of the two */
 export const COUNTER_CREW = keep(import.meta.hot, 'COUNTER_CREW', new Map<string, CounterSeat>())
+/** (item 1549) the manager's order just put through (app/domains/shopSim's rounds): his id and when (performance.now()); on the stool he's at the tablet to it
+ * at once (guestbar/register) */
+export const BUYING = keep(import.meta.hot, 'BUYING', { who: '', at: -1e9 })
 /** who's sat at the counter's places, for whose words are said there (a figure's id: '' nobody yet) */
 export const COUNTER_WHO = keep(import.meta.hot, 'COUNTER_WHO', { chair: '', stool: '', stoolAt: -1e9 })
 export const stoolIn = () => performance.now() - COUNTER_WHO.stoolAt < 800
+/** (item 1549) the manager sat at the counter just now (his id; '' he isn't): what comes in is looked over by him there */
+export const managerSat = () => (stoolIn() && CREW_ROLES.get(COUNTER_WHO.stool) === 'manager' ? COUNTER_WHO.stool
+  : cashierIn() && CREW_ROLES.get(COUNTER_WHO.chair) === 'manager' ? COUNTER_WHO.chair : '')
 /** when whoever's in the chair last asked to be let by (performance.now(): off with the shop open, sat till the stool's free, then on their way behind it,
  * no wider than one): whoever's on the stool gets down off it, done with what they're at (roasting/crewWalk, staff/Boss) */
 export const COUNTER_BY = { askedAt: -1e9 }

@@ -75,9 +75,9 @@ export const CREW_TAKE: Pool = {
 }
 /** busy: the plates running short, the fire wanting coal */
 export const CREW_PLATES: Pool = {
-  zh: ['盤子快不夠了，我去拿！', '補盤子！', '碗盤不夠，先洗一輪！'],
-  ja: ['お皿足りないです、取ってきます！', 'お皿補充しまーす！', '器が足りない、先に洗います！'],
-  en: ['Plates are low, getting more!', 'Topping up the plates!', 'Short of plates, washing a round!'],
+  zh: ['盤子快不夠了，我去拿！', '補盤子！', '碗盤不夠，去櫃子拿一疊！'],
+  ja: ['お皿足りないです、取ってきます！', 'お皿補充しまーす！', '器が足りない、棚から取ってきます！'],
+  en: ['Plates are low, getting more!', 'Topping up the plates!', 'Short of plates, fetching a stack!'],
 }
 export const CREW_COAL: Pool = {
   zh: ['炭快沒了，補一把！', '火變弱了，加炭！', '炭來了！'],
@@ -156,6 +156,12 @@ export const CREW_SELF: Record<Role, Pool> = {
     zh: ['啤酒剩兩箱了。', '冷藏櫃該整理了。', '明天要記得叫貨。', '米還夠撐到週末。'],
     ja: ['ビール、あと二ケース。', '冷蔵庫、整理しないと。', '明日、発注忘れずに。', '米は週末までもつな。'],
     en: ['Two crates of beer left.', 'The fridge needs sorting.', "Don't forget tomorrow's order.", 'Rice will last to the weekend.'],
+  },
+  // (item 1549: the manager, at the counter beside the cashier, the buying his)
+  manager: {
+    zh: ['鮭魚明天要多叫一點。', '今天的帳對得起來。', '外送的單又來了。', '炭的錢這個月漲了。'],
+    ja: ['明日は鮭、多めに頼もう。', '今日の帳簿、ぴったり。', 'また出前の注文だ。', '今月は炭が値上がりしたな。'],
+    en: ['More salmon in tomorrow.', "Today's books balance.", 'Another delivery order.', 'Charcoal went up this month.'],
   },
 }
 /** a word to themselves about the part of the night it is (item 372; game/talkTime's talkPart): the opening, the rush, the drinkers' evening,

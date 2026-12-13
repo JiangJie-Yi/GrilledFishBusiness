@@ -64,8 +64,9 @@ export function shutDay(r: Rota, day: number): Rota {
  * keeper in, and the fridges are as he left them full the night before. The kitchen and the floor are there the whole night
  */
 export const SHIFT_LEN = 8 * 60
-/** (item 1469) the minute of the day each such job comes in from under the auto-run */
-export const AUTO_SHIFT: Readonly<Record<string, number>> = { cashier: 17 * 60 + 30, stock: 19 * 60 + 30 }
+/** (item 1469) the minute of the day each such job comes in from under the auto-run; (item 1549) the manager (掌櫃) with the cashier, the counter's
+ * two in together (each takes their own place at once: game/staff/counterCrew's counterPlaceFor), till the stock keeper's in he does the buying */
+export const AUTO_SHIFT: Readonly<Record<string, number>> = { cashier: 17 * 60 + 30, stock: 19 * 60 + 30, manager: 17 * 60 + 30 }
 /** a minute of the clock (0..1439) as the business night's: from midnight to noon, on past 24:00 */
 export const nightMinute = (m: number) => (m < 12 * 60 ? m + 1440 : m)
 /** (item 1469) whether one in `role` is wanted just now under the auto-run: `minute` the clock's, `since` the game's minute they came in at
