@@ -7,7 +7,10 @@ import { unlitShade } from '@/game/world/roomLights'
 import { inkModel } from '@/scene/render/inkHull'
 import { getLights } from '@/scene/render/lightsStore'
 import { tick } from '@/scene/kit/speed'
-import { FISH_REACH, fishPose, fishPoseNew, fishWave, fishWaveNew, flapAt, type FishPose, type FishWave } from '@/game/world/fishSway'
+import {
+  FISH_REACH, HANG, LANTERN_R, fishPose, fishPoseNew, fishWave, fishWaveNew, flapAt, lanternPose, lanternPoseNew, type FishPose, type FishWave,
+} from '@/game/world/fishSway'
+import { brushText, signTexture } from '@/scene/props/signFont'
 import { panelTex } from './decorTex'
 
 /** the noren (blender/genkan.py): its lacquered rod with brass caps, and three cloth panels in soft folds with their tabs over the rod, each painted
@@ -168,14 +171,15 @@ const NOREN_URL = import.meta.env.BASE_URL + 'models/noren.glb'
 useGLTF.preload(NOREN_URL)
 
 /**
- * (item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間」) the fish lantern at the way in (blender/fishlantern.py: the fish alone, the round 焼魚
- * lantern it hung under gone with the door's other lanterns), under the swept-up eave in the doorway's middle, where the big red lantern
- * hung: its place in the way in's frame (look-door: x along the front, + toward the north wall; z out to the street), the top of the eye
- * it hangs by, screwed up into the middle rafter's underside (blender/facade.py: that rafter at x -0.117, 3.5 cm wide, its underside 1.861
- * at z 0.64); its size the north one's that was (0.85 ROOM_K, and the owner's 1.15 on that). (Item 1621, the owner's 「這拿掉，你誤會了」:
- * the two item 1590 hung either side of the doorway, each on an arm out of the head beam's end under a little roof of its own, taken
- * away, their roofs and arms with them.) (Item 1622, the owner's 「中間的魚燈籠打橫放」: hung level by its back, its flank to the street and
- * its head to the left as one looks at the shop, made so: not turned here)
+ * (item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間」) the fish lantern at the way in (blender/fishlantern.py), under the swept-up eave in
+ * the doorway's middle, where the big red lantern hung: its place in the way in's frame (look-door: x along the front, + toward the north
+ * wall; z out to the street), the top of the eye it hangs by, screwed up into the middle rafter's underside (blender/facade.py: that rafter
+ * at x -0.117, 3.5 cm wide, its underside 1.861 at z 0.64); its size the north one's that was (0.85 ROOM_K, and the owner's 1.15 on that).
+ * (Item 1621, the owner's 「這拿掉，你誤會了」: the two item 1590 hung either side of the doorway, each on an arm out of the head beam's end
+ * under a little roof of its own, taken away, their roofs and arms with them.) (Item 1622, the owner's 「中間的魚燈籠打橫放」: hung level by
+ * its back, its flank to the street and its head to the left as one looks at the shop, made so: not turned here.) (Item 1648, the owner's
+ * 「原本圓形燈籠掛回去，且要有花紋」: item 1590 had taken the round 焼魚 lantern it hung under away with the door's other lanterns, the owner
+ * counting it the fish lamp's own: back from the eye, as it was, the fish under it on its chain)
  */
 export const FISH_MID: [number, number, number] = [-0.12, 1.861, 0.64]
 export const FISH_K = 0.85 * 0.75 * 1.15
@@ -307,6 +311,121 @@ const FISH_LANTERN_TEX = (() => {
   finTex.colorSpace = THREE.SRGBColorSpace
   return { bodyTex, finTex }
 })()
+/** (item 1648) the round lantern's shape as blender/fishlantern.py turns it (its own units): its belly's radius A, its half height were it
+ * whole B, its paper's ends PHI round from its middle (where its radius is 0.062, inside its caps' 0.066), its picture's v from its top (0)
+ * down to its foot (1) along the arc evenly; its radius and how far down its paper it is (along it from its top) at v */
+const TOP_A = LANTERN_R.belly, TOP_B = 0.125, TOP_PHI = Math.acos(0.062 / TOP_A)
+const topAngle = (v: number) => TOP_PHI * (1 - 2 * v)
+/**
+ * (item 1648, the owner's 「原本圓形燈籠掛回去，且要有花紋，可以參考project內的紋理參考」) the round lantern's paper, painted once: washi lit
+ * from within, ribbed, as it was before item 1590 (its colour darkening to its caps, 焼魚 in black brush on its face to the street and its
+ * face to the shop, its letters drawn wider than tall: the paper's u is a longer way round than its v is down), and now, after the shop's
+ * pattern sheets (public/textures/ReferenceTexture: 青海波, 波): a band of 青海波 round its lower half in the fish's indigo, the fish
+ * swimming out of its waves under it, and a thin double line of the same round it under its top cap. The waves stay round wherever the
+ * lantern narrows: ten fans round every row (as a lantern's painter divides it, by its paper's gores), each row's fans as wide as its
+ * own girth gives them and as tall, the rows each half a fan over the one under it, the one under in front; painted point by point (four
+ * samples a pixel: its edges smooth), its fans two indigos, deep and middling, each with three cream rings and a cream rim. u round it
+ * (0.75 the middle of its face to the street, reading left to right; 0.25 its face to the shop), v from its top down
+ */
+const FISH_TOP_TEX = (() => {
+  const W = 1024, H = 512, FANS = 10
+  // (how far along the paper from its top each pixel row's middle is, by its arc: a table; and its girth there)
+  const S = new Float64Array(H + 1)
+  for (let y = 1; y <= H; y++) {
+    const f = topAngle((y - 0.5) / H)
+    S[y] = S[y - 1] + (2 * TOP_PHI / H) * Math.hypot(TOP_A * Math.sin(f), TOP_B * Math.cos(f))
+  }
+  const sAt = (v: number) => { const y = Math.min(H, Math.max(0, v * H)), i = Math.min(H - 1, Math.floor(y)); return S[i] + (S[i + 1] - S[i]) * (y - i) }
+  /** where down it (v) it's `s` along its paper from its top: the table read back */
+  const vAt = (s: number) => {
+    let lo = 0, hi = H
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m }
+    return (lo + Math.min(1, Math.max(0, (s - S[lo]) / (S[hi] - S[lo] || 1)))) / H
+  }
+  const girth = (v: number) => 2 * Math.PI * TOP_A * Math.cos(topAngle(v))
+  // (the rows of fans, from its foot up: the lowest's middle at its paper's foot (the cap takes the half under it), each next one half its
+  // own fan's height over; the last the one whose tops reach 0.645 of the way down: the band's scalloped top)
+  const rows: { s: number; r: number }[] = []
+  for (let v = 1; rows.length < 12;) {
+    const s = sAt(v), r = girth(v) / (2 * FANS)
+    rows.push({ s, r })
+    if (s - r <= sAt(0.645)) break
+    // (the next row's middle: half its own fan up, its fan its own girth's)
+    let up = v
+    for (let k = 0; k < 6; k++) up = vAt(s - girth(up) / (4 * FANS))
+    v = up
+  }
+  const TOP_ROW = rows.length - 1
+  // (the band painted once into its own canvas, clear where there are no waves; drawn onto the paper each time it's painted)
+  let band: HTMLCanvasElement | null = null
+  const paintBand = () => {
+    const y0 = Math.max(0, Math.floor(vAt(rows[TOP_ROW].s - rows[TOP_ROW].r) * H) - 2)
+    const c = document.createElement('canvas')
+    c.width = W; c.height = H
+    const g = c.getContext('2d')!
+    const im = g.createImageData(W, H - y0)
+    const deep = [26, 40, 88], mid = [70, 98, 166], line = [242, 238, 226]
+    const col = [0, 0, 0]
+    for (let y = y0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        let rr = 0, gg = 0, bb = 0, a = 0
+        for (let sy = 0; sy < 2; sy++) {
+          const v = (y + 0.25 + 0.5 * sy) / H, s = sAt(v), round = girth(v)
+          for (let sx = 0; sx < 2; sx++) {
+            const u = (x + 0.25 + 0.5 * sx) / W
+            // (the front row first: the first fan the point is in is the one it shows)
+            let hit = false
+            for (let j = 0; j <= TOP_ROW && !hit; j++) {
+              const row = rows[j], ds = s - row.s
+              if (ds < -row.r || ds > row.r) continue
+              // (the top row's fans centred on its face to the street and to the shop (under the letters); each row half a fan along)
+              const p = (u - 0.75) * FANS - 0.5 * ((TOP_ROW - j) % 2), k = Math.round(p)
+              const q = Math.hypot(((p - k) / FANS) * round, ds) / row.r
+              if (q >= 1) continue
+              hit = true
+              const tone = ((k % 3) + 3 + j) % 3 === 0 ? mid : deep
+              const ring = q > 0.9 || Math.abs(q - 0.27) < 0.04 || Math.abs(q - 0.48) < 0.04 || Math.abs(q - 0.69) < 0.04
+              const c0 = ring ? line : tone
+              col[0] = c0[0]; col[1] = c0[1]; col[2] = c0[2]
+            }
+            if (hit) { rr += col[0]; gg += col[1]; bb += col[2]; a++ }
+          }
+        }
+        const i = ((y - y0) * W + x) * 4
+        if (a) { im.data[i] = rr / a; im.data[i + 1] = gg / a; im.data[i + 2] = bb / a; im.data[i + 3] = (255 * a) / 4 }
+      }
+    }
+    g.putImageData(im, 0, y0)
+    return c
+  }
+  const tex = signTexture(W, H, (g) => {
+    const grad = g.createLinearGradient(0, 0, 0, H)
+    grad.addColorStop(0, '#c9b58e'); grad.addColorStop(0.3, '#f6ecd4'); grad.addColorStop(0.5, '#fff8e8'); grad.addColorStop(0.7, '#f6ecd4'); grad.addColorStop(1, '#c9b58e')
+    g.fillStyle = grad
+    g.fillRect(0, 0, W, H)
+    // (the double line under its top cap)
+    g.fillStyle = '#26386f'
+    g.fillRect(0, H * 0.1, W, 5)
+    g.fillRect(0, H * 0.1 + 11, W, 2.5)
+    band ??= paintBand()
+    g.drawImage(band, 0, 0)
+    // (its ribs, and its paper's gores)
+    for (let y = 8; y < H; y += 21) { g.fillStyle = 'rgba(120,90,50,0.22)'; g.fillRect(0, y, W, 3.2) }
+    g.fillStyle = 'rgba(120,90,50,0.12)'
+    for (let x = 0; x < W; x += 128) g.fillRect(x, 0, 1.5, H)
+    // (焼魚 on its face to the street and its face to the shop, over the waves)
+    for (const cx of [W * 0.75, W * 0.25]) {
+      g.save()
+      g.translate(cx, H * 0.375)
+      g.scale(0.7, 1)
+      brushText(g, '焼', -88, 0, 168, { fill: '#140a06', shadow: 'rgba(255,200,120,0.3)' })
+      brushText(g, '魚', 88, 0, 168, { fill: '#140a06', shadow: 'rgba(255,200,120,0.3)' })
+      g.restore()
+    }
+  })
+  if (tex) { tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 4 }
+  return tex
+})()
 /** a soft round glow, warm white, for round the lit papers (tinted pale blue round the fish) */
 const FISH_GLOW = (() => {
   if (typeof document === 'undefined') return null
@@ -320,13 +439,18 @@ const FISH_GLOW = (() => {
   return new THREE.CanvasTexture(c)
 })()
 /** (item 1590) the fish lantern's looks: its indigo paper and its fins', lit by the door's switch (fishLight), its iron, and the pale blue
- * glow round it */
+ * glow round it; (item 1648) the round lantern's over it: its paper, lit with the fish's (their program the same), its black-lacquered
+ * caps (their program the iron's) and its warm glow */
 const FISH_MATS = {
   body: paperMat(FISH_LANTERN_TEX?.bodyTex ?? null),
   fin: paperMat(FISH_LANTERN_TEX?.finTex ?? null, true),
+  top: paperMat(FISH_TOP_TEX),
   iron: new THREE.MeshToonMaterial({ color: '#2a2622' }),
+  lacquer: new THREE.MeshToonMaterial({ color: '#16110e' }),
   glow: new THREE.SpriteMaterial({ map: FISH_GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     opacity: 0.35, color: '#bcd0ff' }),
+  topGlow: new THREE.SpriteMaterial({ map: FISH_GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    opacity: 0.55 }),
 }
 /** how lit it is (0 out .. 1 lit: -1 not yet known, as it's put up it's at once its switch's way), going to its switch's way over some
  * 0.4 s, as a flame's lit or put out; and the frame (its clock's time) that was last worked out for: worked out once a frame */
@@ -339,7 +463,9 @@ const fishLight = (t: number, dt: number) => {
   const k = FISH_LIT.k, flame = 0.92 + 0.05 * Math.sin(t * 2.3) + 0.03 * Math.sin(t * 6.1 + 0.7)
   paperColour(FISH_MATS.body, k, flame, '#fff4dc')
   paperColour(FISH_MATS.fin, k, flame, '#fff4dc')
+  paperColour(FISH_MATS.top, k, flame, '#fff4dc')
   FISH_MATS.glow.opacity = 0.35 * k
+  FISH_MATS.topGlow.opacity = 0.55 * k
 }
 /** (item 1622) a part of the fish that bends: its own copy of its shape (the loaded model's left as made), its points and normals as made,
  * and for a fin how far out from its root each point is (its picture's u: 0 at the root .. 1 at the edge) */
@@ -382,24 +508,29 @@ const bendFish = (bends: FishBend[], p: FishPose, w: FishWave) => {
 /** (its paper bent only while it's in view, as the door's bamboo's is: its sphere, in its own frame) */
 const FISH_FRUSTUM = new THREE.Frustum(), FISH_PROJ = new THREE.Matrix4(), FISH_SPHERE = new THREE.Sphere()
 /**
- * The fish lantern at the way in (the owner's, after their photograph of one: blender/fishlantern.py): a paper fish hung level by its back
- * on a chain of two links from an eye screwed up into the eave, its indigo washi printed with white blossoms, gold-ringed eyes, ribbed fins
- * and its tail fanned out upright, lit from within; its glow breathes like the flame in it. (Item 1622, the owner's 「它需要有飄動感」) it
- * floats in the street's air (game/world/fishSway): turned this way and that on its chain, swung and rocked a touch, its paper rippling
- * down it from its head to its tail as a koinobori's does, its fins fluttering; with the noren's gusts, and more as the rain comes (`rain`:
- * guestbar/shopFront's RAIN_NOW, handed down by the way in: shopFront takes its paper's colour from here). Its paper and fins bent on
- * their own copies of their shapes each frame it's in view (no program of its own, as the door's bamboo), out of the room's merge
- * (noWorld); its glow round its middle, swinging with it.
+ * The fish lantern at the way in (the owner's, after their photograph of one: blender/fishlantern.py): a round paper lantern on its ring
+ * from an eye screwed up into the eave (item 1648: back, as it was before item 1590, its waves new), and under it on a chain of two links a
+ * paper fish hung level by its back, its indigo washi printed with white blossoms, gold-ringed eyes, ribbed fins and its tail fanned out
+ * upright, both lit from within; their glows breathe like the flame in them. (Item 1622, the owner's 「它需要有飄動感」) it floats in the
+ * street's air (game/world/fishSway): turned this way and that on its chain, swung and rocked a touch, its paper rippling down it from its
+ * head to its tail as a koinobori's does, its fins fluttering; with the noren's gusts, and more as the rain comes (`rain`: guestbar/
+ * shopFront's RAIN_NOW, handed down by the way in: shopFront takes its paper's colour from here). (Item 1648) the round lantern swings on
+ * its ring a little and slowly in the same gusts, carrying the fish, which follows it a moment behind (lanternPose). Its paper and fins
+ * bent on their own copies of their shapes each frame it's in view (no program of its own, as the door's bamboo), out of the room's merge
+ * (noWorld); the glows round the lantern and the fish's middle, swinging with them.
  */
 export function FishLantern({ rain }: { rain?: { k: number } }) {
   const gltf = useGLTF(FISH_LANTERN_URL) as unknown as { scene: THREE.Group }
   const root = useRef<THREE.Group>(null)
+  /** (item 1648) the round lantern on its ring, about the eye; the fish on its chain under it, about the loop at the lantern's foot */
+  const swing = useRef<THREE.Group>(null)
   const hang = useRef<THREE.Group>(null)
   /** (item 1311) when it starts to sway (its clock's time): not till it's shown. Its piece is turned and sized about the middle of its box
    * (Movable, a hanging one's), measured as it's put up and kept out of sight till then: taken with it hanging straight, the same every time;
    * taken wherever its sway was, the lantern and its arm came up as much as a centimetre off from one load to the next */
   const swayFrom = useRef(-1)
   const pose = useMemo(() => fishPoseNew(), [])
+  const held = useMemo(() => lanternPoseNew(), [])
   const wave = useMemo(() => fishWaveNew(), [])
   const fish = useMemo(() => {
     // (its shapes the loaded model's but for what bends, the paper and the fins: their own copies; its looks the shared ones)
@@ -408,12 +539,14 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       const name = (m.material as THREE.Material).name
-      m.material = name === 'FishLanternPaper' ? FISH_MATS.body : name === 'FishLanternFinPaper' ? FISH_MATS.fin : FISH_MATS.iron
+      m.material = name === 'FishLanternPaper' ? FISH_MATS.body : name === 'FishLanternFinPaper' ? FISH_MATS.fin
+        : name === 'FishLanternTopPaper' ? FISH_MATS.top : name === 'FishLanternLacquer' ? FISH_MATS.lacquer : FISH_MATS.iron
       m.castShadow = false
       if (/Paper/.test(name)) m.receiveShadow = false
       if (/Body|Fins/.test(m.name)) m.geometry = m.geometry.clone()
     })
-    inkModel(r, (m) => /Fins|Chain/.test(m.name), { width: 0.0015, weld: true })
+    // (no ink line round the round lantern's black caps, its eye and its rings: lost in their black, a draw for nothing)
+    inkModel(r, (m) => /Fins|Chain|Caps/.test(m.name), { width: 0.0015, weld: true })
     // (what bends: the paper, its ink line (its own welded shape, made from the paper's copy) and the fins)
     const bends: FishBend[] = []
     r.traverse((o) => {
@@ -428,7 +561,13 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
     for (const b of bends) { b.geo.computeBoundingBox(); if (b.geo.boundingBox) box.union(b.geo.boundingBox) }
     const sphere = box.getBoundingSphere(new THREE.Sphere())
     sphere.radius += FISH_REACH
-    return { model: r, bends, sphere }
+    // (item 1648: the round lantern's paper and caps (with the paper's ink line) out of the fish's, to swing on its ring over it)
+    const lantern = new THREE.Group()
+    for (const name of ['FishLanternTopPaper', 'FishLanternCaps']) {
+      const o = r.getObjectByName(name)
+      if (o) lantern.add(o)
+    }
+    return { model: r, lantern, bends, sphere }
   }, [gltf])
   // (its shapes' own copies let go as it goes: the paper's, the fins', the paper's ink line's)
   useEffect(() => () => { for (const b of fish.bends) b.geo.dispose() }, [fish])
@@ -445,8 +584,11 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
     if (swayFrom.current < 0 || t < swayFrom.current) return
     const u = Math.min(1, (t - swayFrom.current) / 2), sway = u * u * (3 - 2 * u)
     fishPose(t, rain ? rain.k : 0, pose)
-    // (on its chain, about the eye: turned round the upright last, so it's always about the true upright)
-    h.rotation.set(-pose.swing * sway, pose.yaw * sway, pose.pitch * sway, 'YXZ')
+    lanternPose(t, rain ? rain.k : 0, held)
+    // (the round lantern on its ring, about the eye; the fish on its chain under it, about the loop at its foot, leaning as the lantern did a
+    // moment ago, and its own sway on that: turned round the upright last, so it's always about the lantern's upright)
+    swing.current?.rotation.set(held.lean * sway, 0, held.tip * sway)
+    h.rotation.set((held.fishLean - pose.swing) * sway, pose.yaw * sway, (held.fishTip + pose.pitch) * sway, 'YXZ')
     // (its paper bent only while it's in view: back in view, at once where the time has it)
     FISH_PROJ.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     FISH_FRUSTUM.setFromProjectionMatrix(FISH_PROJ)
@@ -457,10 +599,19 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
   })
   return (
     <group ref={root}>
-      <group ref={hang}>
-        <primitive object={fish.model} />
-        {/* (its glow round the fish's middle, pale blue through the indigo, long as it lies) */}
-        <sprite position={[-0.02, -0.195, 0]} scale={[0.95, 0.5, 1]} material={FISH_MATS.glow} raycast={NO_RAY} />
+      <group ref={swing} position-y={HANG.lantern}>
+        <group position-y={-HANG.lantern}>
+          <primitive object={fish.lantern} />
+          {/* (its warm glow round the round lantern) */}
+          <sprite position-y={HANG.lanternMid} scale={[0.62, 0.55, 1]} material={FISH_MATS.topGlow} raycast={NO_RAY} />
+          <group ref={hang} position-y={HANG.fish}>
+            <group position-y={-HANG.fish}>
+              <primitive object={fish.model} />
+              {/* (its glow round the fish's middle, pale blue through the indigo, long as it lies) */}
+              <sprite position={[-0.02, HANG.body, 0]} scale={[0.95, 0.5, 1]} material={FISH_MATS.glow} raycast={NO_RAY} />
+            </group>
+          </group>
+        </group>
       </group>
     </group>
   )
