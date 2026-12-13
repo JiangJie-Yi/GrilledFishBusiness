@@ -54,7 +54,8 @@ export const overAcross = (across: number, q = QUILT_OVER) => 1 - smooth(q.flat,
 /** how far its end comes out toward his head `along` it */
 export const overReach = (along: number, q = QUILT_OVER) => q.reach * smooth(q.reachFrom, 1, along)
 /** how much of that shape there is: drawn up `cover` of the way (BOSS_BED.futon.cover eased: 1 over his chin) as he breathes (Boss's br) */
-export const overBy = (cover: number, breath: number, q = QUILT_OVER) => smooth(q.from, 1, cover) * (1 + q.breath * breath)
+export const overBy = (cover: number, breath: number, q = QUILT_OVER, bare = false) =>
+  smooth(q.from, 1, cover) * (1 + q.breath * breath) * (bare ? QUILT_BARE.over : 1)
 /**
  * (item 1475) what's under it as he sleeps, from staff/Boss each frame: his breath (`breath`, Boss's br: his body swelled by it, -0.02 to
  * 0.02) and how far he's lifted stirring (`stir`: 0 lying still, 1 at the top of it). As it lay still over him, his chin and his chest came
@@ -62,8 +63,17 @@ export const overBy = (cover: number, breath: number, q = QUILT_OVER) => smooth(
  * his chest under its end at the top of his stir
  */
 export const QUILT_UNDER = { breath: 0, stir: 0 }
+/**
+ * (item 1616) him lain flatter bare-headed (layFromHead's LIE_BARE), the quilt's two shapes over him by as much less: its middle's rise
+ * (QUILT_RISE's, `rise` of it) and its end over his chin and his mouth (QUILT_OVER's, `over` of it), his nose out as item 1557 had it
+ */
+export const QUILT_BARE = { rise: 0.8, over: 0.7 }
+/** (item 1616) whether he's under it bare-headed (Boss: his nightwear, his tenugui off), from staff/Boss each frame (a new object, not one
+ * more of QUILT_UNDER's) */
+export const QUILT_HEAD = { bare: false }
 /** how much more of QUILT_RISE's `up` there is with his breath (each of Boss's br: 0.02 is 3.4 cm in the room over his chin) and lifted
  * stirring (all the way: 7 cm) */
 export const QUILT_FOLLOW = { breath: 12, stir: 0.5 }
 /** its middle's raised by this much of QUILT_RISE's `up` over him: 1 lying still, more breathing in or lifted stirring, less breathing out */
-export const quiltRiseBy = (u: { breath: number; stir: number }) => 1 + QUILT_FOLLOW.breath * u.breath + QUILT_FOLLOW.stir * u.stir
+export const quiltRiseBy = (u: { breath: number; stir: number }, bare = false) =>
+  (1 + QUILT_FOLLOW.breath * u.breath + QUILT_FOLLOW.stir * u.stir) * (bare ? QUILT_BARE.rise : 1)

@@ -20,7 +20,7 @@ import { WALK_IJ } from './hearthGuard'
 import { roundClear } from '@/game/staff/roundClear'
 import { BED, doorStepY, soleUp } from '@/game/staff/doorSteps'
 import { FOLD_BACK } from '@/game/staff/futonBow'
-import { QUILT_OVER, QUILT_RISE, QUILT_UNDER, overAcross, overBy, overLift, overReach, quiltLength, quiltRiseBy } from '@/game/staff/sleepQuilt'
+import { QUILT_HEAD, QUILT_OVER, QUILT_RISE, QUILT_UNDER, overAcross, overBy, overLift, overReach, quiltLength, quiltRiseBy } from '@/game/staff/sleepQuilt'
 import { CASHIER_TURN, counterStand } from './crew'
 
 /**
@@ -1229,7 +1229,11 @@ export const BossFuton = memo(function BossFuton() {
     // and down with his breath and his stirring under it (quiltRiseBy). Item 1557: its end over his chin and mouth as it comes up over them
     // (QUILT_OVER), with his breath; slipping back off them as he stirs (the cover drawn down: stirCover))
     const km = parts.kake as THREE.Mesh
-    if (km.morphTargetInfluences) { km.morphTargetInfluences[0] = opened * quiltRiseBy(QUILT_UNDER); km.morphTargetInfluences[1] = opened * overBy(cv, QUILT_UNDER.breath) }
+    // (item 1616: bare-headed, lain flatter and lower, both by as much less: QUILT_BARE)
+    if (km.morphTargetInfluences) {
+      km.morphTargetInfluences[0] = opened * quiltRiseBy(QUILT_UNDER, QUILT_HEAD.bare)
+      km.morphTargetInfluences[1] = opened * overBy(cv, QUILT_UNDER.breath, QUILT_OVER, QUILT_HEAD.bare)
+    }
     // (its picture as long as what's shown of it, its head's band at its head (item 474, the owner's 「棉被被拉開的時候破圖了」: shortened, the
     // whole picture was squeezed into it, the crosses a third their size and running, as it was pulled up over him))
     if (parts.kakeMap) { parts.kakeMap.repeat.set(1, kl); parts.kakeMap.offset.set(0, 1 - kl) }

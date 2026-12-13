@@ -951,8 +951,19 @@ const ALONE = { turn: 0.5, lie: 1.1, cover: 0.9 }
 /** how far up him its quilt comes against a resident's (1): its collar at the foot of his nose, over his mouth (item 1557 again: at 1.12,
  * its end raised 0.2 over his face, it came up over all of it, his eyes and his brow and all, measured lying under it,
  * tests/e2e/_up1557.mjs's DESIGN; now with its end raised 0.04 his mouth and chin under it 3 and 4 cm, the foot of his nose 0.4 cm, on his
- * back and turned over each way, nothing of him through it) */
-const ALONE_QUILT_UP = 0.945
+ * back and turned over each way, nothing of him through it); item 1616: he lies on its mattress, his head on its
+ * pillow (ALONE_LIE), and it as much longer over him */
+const ALONE_QUILT_UP = 1.105
+/** (item 1616) how high over him its quilt is against a resident's (1): up on its mattress (ALONE_LIE), not 36 cm into it, his round
+ * front as much higher */
+const ALONE_QUILT_RISE = 1.35
+/**
+ * (item 1616, the owner's 「老闆的頭有點浮空」, in both his beds) where the owner lies on it: `along` it toward its head from where he did (the
+ * room's units), `up` off its mattress (his root, his feet's end, over where it was) and `tilt` short of flat (rad, about his hips), his
+ * back on the mattress and his head on the pillow; `back`, how deep his back is under his middle (his breath's swell kept off the
+ * mattress). Laid flat as item 1557 had him, his back was 36.9 cm into its mattress and his head past its pillow's end, 53 cm into it
+ */
+const ALONE_LIE = { along: -0.2, up: 0.1784, tilt: 0.2, back: 0.22 }
 const ALONE_AT = new THREE.Vector3(), ALONE_DIR = new THREE.Vector3()
 /**
  * (item 1568, the owner's 「起床瞬間要有合適的動畫」) the owner getting up off it as he wakes up here (Boss's DORM_FUTONS.wake): his eyes
@@ -1089,7 +1100,8 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
       if (words) { setSay({ text: words, key: Date.now() }); s.sayUntil = performance.now() + typeTimes(words, 0.6, 1.6).end + SLEEP_TALK.up * 1000 }
       roll = TOSS_DEV.force ?? rollAt(ts.from, ts.to, ts.t); heave = heaveAt(ts.t)
     } else if (woke >= 0 && s.wakeRoll) roll = s.wakeRoll * (1 - THREE.MathUtils.smoothstep(woke, 0, 0.6))
-    const len = 0.95 * BOSS_FIG / 0.823, yL = spot.y + 0.04, zL = spot.z + len
+    // (item 1616: his back on its mattress and his head on its pillow: ALONE_LIE)
+    const len = 0.95 * BOSS_FIG / 0.823 + ALONE_LIE.along, yL = spot.y + 0.04 + ALONE_LIE.up, zL = spot.z + len
     // (his parts: his head (round on its pillow as he's turned over, his chin tucked as he gathers himself to sit up), his hands, his hips and
     // where they bend (his figure's frame, as his figure's put in this group: BOSS_FIG of it)
     const pr = s.parts ??= (() => {
@@ -1104,7 +1116,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
     const hy = pr.hipJ.y, hz = pr.hipJ.z
     let hipBend = 0
     if (sat >= 0) {
-      const th = (Math.PI / 2) * (1 - sat), c = Math.cos(th), sn = Math.sin(th)
+      const th = (Math.PI / 2 - ALONE_LIE.tilt) * (1 - sat), c = Math.cos(th), sn = Math.sin(th)
       o.position.set(spot.x, yL + hz - (hy * c + hz * sn), zL - hy - (-hy * sn + hz * c))
       o.rotation.set(-th, roll * TOSS.roll, 0)
       hipBend = -(Math.PI / 2 - th)
@@ -1116,8 +1128,14 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
       o.rotation.set(0, 0, 0)
       hipBend = -(Math.PI / 2) * (1 - THREE.MathUtils.smoothstep(standK, 0, 0.6))
     } else if (lie > 0) {
-      o.position.set(spot.x, spot.y + 0.04 + QUILT_ON.top * (1 - lie), spot.z + len + (TWO_STAND - len) * (1 - lie))
-      o.rotation.set(-Math.PI / 2 * lie, roll * TOSS.roll, 0)
+      // (item 1616: lain back about his feet from standing at its foot; over the last of it about his hips instead, as he sits up from it
+      // (sat 0 is where this ends), up onto its mattress, short of flat by ALONE_LIE's tilt, his legs along it. Laid flat about his feet
+      // all the way, he was 36 cm into the mattress and his head past its pillow's end)
+      const th = (Math.PI / 2 - ALONE_LIE.tilt) * lie, c = Math.cos(th), sn = Math.sin(th), k = THREE.MathUtils.smoothstep(lie, 0.6, 1)
+      o.position.set(spot.x, spot.y + 0.04 + QUILT_ON.top * (1 - lie) + k * (ALONE_LIE.up + hz - (hy * c + hz * sn)),
+        spot.z + len + (TWO_STAND - len) * (1 - lie) + k * (-hy - (-hy * sn + hz * c)))
+      o.rotation.set(-th, roll * TOSS.roll, 0)
+      hipBend = -(Math.PI / 2 - th) * k
     } else {
       o.position.copy(ALONE_AT)
       o.rotation.set(0, yaw, 0)
@@ -1131,6 +1149,9 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
     // (his breath eased in as he's under it asleep and out as he wakes, as downstairs (item 1475): put straight in and out it popped)
     s.breathK += ((woke < 0 && f > 0.99 ? 1 : 0) - s.breathK) * Math.min(1, dt * 3)
     const br = Math.sin(t * 1.4) * 0.012 * s.breathK + TOSS.heave * ALONE_BREATH * heave
+    // (item 1616: his breath swells him front to back about his middle (b's scale, below): his back and his head down into the mattress
+    // and the pillow with it, but up by as much (ALONE_LIE.back, his back's depth), his front up by twice it)
+    if (standK < 0 && (sat >= 0 || lie > 0)) o.position.y += ALONE_LIE.back * br
     // (item 1568: a breath drawn in before he sits up, squashed a little; stretched up as he stretches)
     b.scale.set((1 + br * 0.5) * (1 + WAKE_SIT.squash * 0.5 * squash), 1 - WAKE_SIT.squash * squash + 0.03 * reach, (1 + br) * (1 + WAKE_SIT.squash * 0.5 * squash))
     if (pr.hips) pr.hips.rotation.x = hipBend
@@ -1154,6 +1175,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
       if (q.visible) {
         quiltAt(q, spot, f)
         q.scale.z *= 1 + (ALONE_QUILT_UP - 1) * f
+        q.scale.y *= 1 + (ALONE_QUILT_RISE - 1) * f
         q.scale.y *= 1 + br * 2
       }
     }

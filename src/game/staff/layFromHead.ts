@@ -55,12 +55,21 @@ export const LIE_TILT = 0.25
 export const SIT_UP = 0.0315
 export const LIE_FROM = 0.4
 export const LIE_UP = 0.04
+/**
+ * (item 1616, the owner's 「老闆的頭有點浮空」) bare-headed in his nightwear (item 1568: his tenugui off), lain flatter and lower: LIE_TILT and
+ * LIE_UP were found with it on him (item 1475), its knot on the pillow; with it off his head was 16.7 cm over the pillow (the hair at the back
+ * of it 13.1). Now that hair on the pillow: `tilt` (rad) short of flat, up off the futon by `up` (the bar's units, as LIE_UP), measured
+ * lying under the quilt (tests/e2e/_head1616c.mjs, outside git)
+ */
+export const LIE_BARE = { tilt: 0.135, up: 0.0377 }
+/** how far short of flat he lies (rad): bare-headed (LIE_BARE) or with his tenugui on (LIE_TILT) */
+export const lieTiltOf = (bare: boolean) => (bare ? LIE_BARE.tilt : LIE_TILT)
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
 /** how far up off the futon he is (the bar's units) `legs` of the way sat down (his legs out along it, 0..1) and `back` of the way lain back
- * (0 sat up .. 1 short of flat by LIE_TILT, his head on the pillow) */
-export function lieLift(legs: number, back: number): number {
+ * (0 sat up .. 1 short of flat by LIE_TILT, his head on the pillow); `bare`, his tenugui off (item 1616: up by LIE_BARE's instead) */
+export function lieLift(legs: number, back: number, bare = false): number {
   const l = clamp01(legs), u = clamp01((back - LIE_FROM) / (1 - LIE_FROM))
-  return SIT_UP * Math.sin(Math.PI * Math.pow(l, 1.6)) + LIE_UP * Math.sin((Math.PI / 2) * u)
+  return SIT_UP * Math.sin(Math.PI * Math.pow(l, 1.6)) + (bare ? LIE_BARE.up : LIE_UP) * Math.sin((Math.PI / 2) * u)
 }
 /** asleep, his breath swells him front to back about his middle (Boss's: by `br`, 0.02 at the fullest): his back and his head down into the
  * bed with it as much as his front up (at the fullest his head 2.3 cm further into the pillow, 1.5 out of it at the emptiest). Kept up off it
