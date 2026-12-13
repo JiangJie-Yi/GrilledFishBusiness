@@ -4,8 +4,9 @@ import type { Lang } from './i18n'
 
 type Pool = Record<Lang, readonly string[]>
 
-/** the owner to the one kept waiting: a word, an apology, a small dish on the house, a child a drink from the fridge (game/calm's kinds) */
-export const CALM_OWNER: Record<'greet' | 'sorry' | 'side' | 'drink', Pool> = {
+/** the owner to the one kept waiting: a word, an apology, a child a drink from the fridge (game/calm's kinds; the small dish on the house,
+ * calmSideLines) */
+export const CALM_OWNER: Record<'greet' | 'sorry' | 'drink', Pool> = {
   greet: {
     zh: ['您的魚馬上就好，請再稍等一下！', '快好了，再一下下喔！'],
     ja: ['お魚、もうすぐ焼き上がります！', 'もう少々お待ちください！'],
@@ -16,11 +17,6 @@ export const CALM_OWNER: Record<'greet' | 'sorry' | 'side' | 'drink', Pool> = {
     ja: ['大変お待たせして申し訳ありません！', 'すみません、すぐ急がせます！'],
     en: ["I'm so sorry for the wait!", "Sorry, it's a busy night, I'll hurry it along!"],
   },
-  side: {
-    zh: ['這盤毛豆招待您，先墊墊肚子！', '先吃點小菜，這是店裡請的！'],
-    ja: ['枝豆、サービスです。先にどうぞ！', 'お通し、店からのサービスです！'],
-    en: ['Some edamame on the house while you wait!', "A little something on us, while you wait!"],
-  },
   // (item 1293: a child told to pick a drink from the fridge, on the house)
   drink: {
     zh: ['小朋友，等很久了吧？冰箱的飲料自己挑一瓶，叔叔請你！', '小朋友乖，去冰箱拿一瓶你喜歡的，不用錢喔！'],
@@ -28,6 +24,13 @@ export const CALM_OWNER: Record<'greet' | 'sorry' | 'side' | 'drink', Pool> = {
     en: ["Waited a long time, kiddo? Pick a drink from the fridge, it's on me!", 'Go and get one you like from the fridge, no charge!'],
   },
 }
+/** (item 1582) the owner putting a small dish on the house in front of them: the one off tonight's menu (game/calmSide), by the menu's name
+ * for it in each language (it was a plate of edamame, not on the menu) */
+export const calmSideLines = (dish: { zh: string; ja: string; en: string }): Pool => ({
+  zh: [`這盤${dish.zh}招待您，先墊墊肚子！`, `先吃點${dish.zh}，這是店裡請的！`],
+  ja: [`${dish.ja}、サービスです。先にどうぞ！`, `${dish.ja}、お店からのサービスです！`],
+  en: [`Have some ${dish.en.toLowerCase()} on the house while you wait!`, `${dish.en}, on us, while you wait!`],
+})
 /** the customer's answer, a little mollified (or delighted at the dish, a child at the drink) */
 export const CALM_GUEST: Record<'greet' | 'sorry' | 'side' | 'drink', Pool> = {
   greet: { zh: ['好，我再等一下。', '嗯，那我等等。'], ja: ['はい、もう少し待ちます。', 'うん、待ってる。'], en: ["Okay, I'll wait a bit.", 'Alright then.'] },

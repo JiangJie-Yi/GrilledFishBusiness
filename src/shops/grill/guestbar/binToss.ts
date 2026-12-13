@@ -22,6 +22,9 @@ export type TossJob = {
   /** what the scrape under way (`heldOf`, -1 none) has in hand, each where it lay (its own parent's frame); the empty in hand (`emptyOf`) */
   held: Held[]; heldOf: number
   bottle: Held[]; emptyOf: number
+  /** (item 1553) the run keys each stroke into the food bin takes the food off (what the customer left, the garnish); how many are in, what
+   * the one under way has in hand (`fheldOf`, -1 none); whether its lid's been heard going up and coming down */
+  food: number[][]; fed: number; fheld: Held[]; fheldOf: number; flifted: boolean; fshut: boolean
 }
 
 /** where a toss stands to the bins, in the staff's own size (STAFF_SCALE's units): out from the bins' fronts, along them from the rubbish
@@ -31,8 +34,16 @@ export type TossJob = {
  * clear of its front (4 cm; under the lids' height it can't be over them); their body 0.12 clear of the sink cabinet's corner and its
  * counter's overhang, the bins' fronts 0.01. (In before the rubbish bin (0.075 along, 0.365 out) and turned 1.05 toward the recycling, the
  * cabinet's front corner was at their back: their back 0.13 into it (15 cm at the sink's own size) through the whole toss, tests/e2e/sinkin.mjs; worked out in the bins'
- * plan from the body's own box as tests/e2e/_toss1381.mjs measures it: none of it in the cabinet now, at any beat) */
+ * plan from the body's own box as tests/e2e/_toss1381.mjs measures it: none of it in the cabinet now, at any beat). (Item 1553: the food bin
+ * before the recycling bin's outer corner is kept clear of by TOSS_FOOD_R, TOSS_BODY_R below: out as far as it takes, from here) */
 export const TOSS_OUT = 0.3, TOSS_ALONG = 0.37, TOSS_TURN = 0.25
+/** (item 1553) the food bin before the recycling bin's outer corner (blender/sink.py's SinkFood*), stood straight before them as they toss:
+ * how far it reaches across from its mouth's middle (the sink's own size: its staves at the top hoop and the bag turned over its rim), how
+ * far their round body reaches out from their middle at its height (their own size) and what's kept between the two (their own size). The
+ * stand's put out from the bins as far as keeps them so (GuestBar3D's tossSpot; the food bin a piece of its own, moved in the editor, kept
+ * from where it is). Stood 0.34 out (5 cm further than before it came) their round body was 9 cm into its middle through the whole toss
+ * (tests/e2e/sinkin.mjs: 18 looks, a server's body in SinkFoodTub, SinkFoodTub_1 and SinkFoodLiner; tests/e2e/_foodclip1553.mjs) */
+export const TOSS_FOOD_R = 0.088, TOSS_BODY_R = 0.26, TOSS_FOOD_GAP = 0.012
 /** the bins' half across (their lids', the sink's own size: blender/sink.py's LID_R), from a mouth's middle to its front */
 export const TOSS_BIN_HALF = 0.128
 /** the step out before the stand they wait at for whoever's at the bins (their own size, out from the stand) */
@@ -70,6 +81,8 @@ export type TossAt = {
   hole: THREE.Vector3; holeIn: THREE.Vector3
   /** over what each scrape takes on the tray; each empty's top */
   pick: THREE.Vector3[]; bottle: THREE.Vector3[]
+  /** (item 1553) the food bin's lid's lip as it's turned now, and over its mouth */
+  foodLip: THREE.Vector3; foodMouth: THREE.Vector3
   /** how high a move's arc goes (the world's) */
   arc: number
 }
@@ -77,7 +90,8 @@ export type TossAt = {
 /** which beat `t` is in (the last once past it), its place in the list */
 const beatIndex = (beats: Beats<TossBeat>, t: number) => { const i = beats.findIndex((b) => t < b[2]); return i < 0 ? beats.length - 1 : i }
 /** where a beat leaves the hand */
-const endOfBeat = (b: Beat<TossBeat>, at: TossAt) => (b[0] === 'scrape' ? at.mouth : b[0] === 'empty' ? at.holeIn : b[0] === 'done' ? at.rest : at.lip)
+const endOfBeat = (b: Beat<TossBeat>, at: TossAt) => (b[0] === 'scrape' ? at.mouth : b[0] === 'fscrape' ? at.foodMouth : b[0] === 'empty' ? at.holeIn
+  : b[0] === 'done' ? at.rest : b[0] === 'freach' || b[0] === 'flift' || b[0] === 'fshut' ? at.foodLip : at.lip)
 /** from `a` to `b` (k 0..1, already eased), over an arc `h` high at its middle */
 const arcTo = (out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number, h: number) => {
   out.lerpVectors(a, b, k)
@@ -87,18 +101,22 @@ const arcTo = (out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number
 
 /** the right hand's place (the world's) at `t` into a toss: out to the rubbish lid's lip and up with it; each scrape from where the last left
  * it to over the plates it takes and out over the bin's mouth; back to the lid's lip, stood open, and down with it; each empty from there to
- * its top on the tray, over the hole and down onto it, the empty going in under the hand; back over the tray */
+ * its top on the tray, over the hole and down onto it, the empty going in under the hand; back over the tray. (Item 1553) the food bin's
+ * first, the same with its own lid and mouth */
 export function tossHand(beats: Beats<TossBeat>, t: number, at: TossAt, out: THREE.Vector3): THREE.Vector3 {
   const i = beatIndex(beats, t), [name, a, b, n = 0] = beats[i]
   const k = b > a ? Math.min(1, Math.max(0, (t - a) / (b - a))) : 1
   const from = i > 0 ? endOfBeat(beats[i - 1], at) : at.rest
-  if (name === 'reach') return arcTo(out, from, at.lip, ease(k), at.arc * 0.5)
-  if (name === 'lift') return out.copy(at.lip)
-  if (name === 'scrape') {
-    const s = scrapeTo(k), pick = at.pick[n] ?? at.rest
-    return s.toBin <= 0 ? arcTo(out, from, pick, s.toTray, at.arc) : arcTo(out, pick, at.mouth, s.toBin, at.arc)
+  if (name === 'reach' || name === 'freach') return arcTo(out, from, name === 'reach' ? at.lip : at.foodLip, ease(k), at.arc * 0.5)
+  if (name === 'lift' || name === 'flift') return out.copy(name === 'lift' ? at.lip : at.foodLip)
+  if (name === 'scrape' || name === 'fscrape') {
+    const s = scrapeTo(k), pick = at.pick[n] ?? at.rest, mouth = name === 'scrape' ? at.mouth : at.foodMouth
+    return s.toBin <= 0 ? arcTo(out, from, pick, s.toTray, at.arc) : arcTo(out, pick, mouth, s.toBin, at.arc)
   }
-  if (name === 'shut') return k < SHUT_TAKE ? arcTo(out, from, at.lip, ease(k / SHUT_TAKE), at.arc * 0.5) : out.copy(at.lip)
+  if (name === 'shut' || name === 'fshut') {
+    const lip = name === 'shut' ? at.lip : at.foodLip
+    return k < SHUT_TAKE ? arcTo(out, from, lip, ease(k / SHUT_TAKE), at.arc * 0.5) : out.copy(lip)
+  }
   if (name === 'empty') {
     const e = emptyTo(k), bt = at.bottle[n] ?? at.rest
     if (e.toHole <= 0) return arcTo(out, from, bt, e.toTray, at.arc)
@@ -108,10 +126,11 @@ export function tossHand(beats: Beats<TossBeat>, t: number, at: TossAt, out: THR
   return arcTo(out, from, at.rest, ease(k), at.arc * 0.5)
 }
 
-/** the scrape `n`'s stroke at `t`: how far it's got (0..1), or -1 when it's not that one's */
-export function scrapeK(beats: Beats<TossBeat>, t: number, n: number): number {
+/** the scrape `n`'s stroke at `t`: how far it's got (0..1), or -1 when it's not that one's; (item 1553) `which` 'fscrape' a stroke into
+ * the food bin */
+export function scrapeK(beats: Beats<TossBeat>, t: number, n: number, which: 'scrape' | 'fscrape' = 'scrape'): number {
   const [name, a, b, m = 0] = beats[beatIndex(beats, t)]
-  if (name !== 'scrape' || m !== n) return t >= (beats.find((x) => x[0] === 'scrape' && (x[3] ?? 0) === n)?.[2] ?? Infinity) ? 1 : -1
+  if (name !== which || m !== n) return t >= (beats.find((x) => x[0] === which && (x[3] ?? 0) === n)?.[2] ?? Infinity) ? 1 : -1
   return b > a ? Math.min(1, Math.max(0, (t - a) / (b - a))) : 1
 }
 /** the empty `n`'s stroke at `t`: how far it's got (0..1), or -1 before it */
@@ -125,12 +144,20 @@ export const SCRAPE_TAKE = 0.4, SCRAPE_FALL = 0.82
 /** from what part of an empty's stroke it's in the hand, and from what part it's gone in through the hole */
 export const EMPTY_TAKE = 0.35, EMPTY_IN = 0.86
 
-/** what's left on a cleared plate that's scraped off it into the bin (its run's group): the sticks, the bones, the tissue and what's left of
- * the garnish; and its drink's paper pack, with them (packs go in the rubbish). Its bottle or can: `bottleOf` */
+/** what's left on a cleared plate that's scraped off it into the rubbish bin (its run's group): the sticks, the bones, the tissue; and its
+ * drink's paper pack, with them (packs go in the rubbish: no bin outside for them). Its bottle or can: `bottleOf`. (Item 1553: the garnish
+ * no more: it's food, into the food bin with what the customer left: `foodOf`) */
 export function scrapsOf(g: THREE.Object3D, pack: boolean, out: THREE.Object3D[]): THREE.Object3D[] {
   out.length = 0
-  g.traverse((o) => { if (o.name === 'plate-stick' || o.name === 'plate-bones' || o.name === 'plate-tissue' || o.name === 'plate-garnish') out.push(o) })
+  g.traverse((o) => { if (o.name === 'plate-stick' || o.name === 'plate-bones' || o.name === 'plate-tissue') out.push(o) })
   if (pack) { const b = bottleOf(g); if (b) out.push(b) }
+  return out
+}
+/** (item 1553) what's left on a cleared plate to be eaten no more, scraped into the food bin: what the customer left of it and the garnish
+ * (Taiwan's 廚餘: the food, drained) */
+export function foodOf(g: THREE.Object3D, out: THREE.Object3D[]): THREE.Object3D[] {
+  out.length = 0
+  g.traverse((o) => { if (o.name === 'plate-scraps' || o.name === 'plate-garnish') out.push(o) })
   return out
 }
 /** a cleared plate's drink's bottle or can (its glass's first: a sake's cup by it stays, to be washed) */
