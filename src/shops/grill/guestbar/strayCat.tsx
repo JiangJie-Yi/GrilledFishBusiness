@@ -2080,7 +2080,10 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
         if (hp.t >= hp.leap.T) { r.s = hp.h.to; hp.stage = 'land'; hp.t = 0; hp.th0 = hp.th; hp.u = 1 }
       } else {
         hp.th = hp.th0 * (1 - ease01(hp.t / HOP_LAND))
-        if (hp.t >= HOP_LAND) { r.hop = null; r.hopNext++ }
+        // (on from just past where it landed: headed along its way on from there, as it was landing. Left right on it, its way's heading
+        // there was its leap's (pointAt: the stretch to it), and for a frame it was turned back toward that: up onto the step, toward the door,
+        // its head in the doorway and its chin in the genkan's riser (tests/e2e/_steps1615a.mjs: 4.2 cm past the door's line, 2.5 cm in))
+        if (hp.t >= HOP_LAND) { r.hop = null; r.hopNext++; r.s = Math.min(r.total, hp.h.to + 1e-4) }
       }
     } else if (r.doing === 'walk' || r.doing === 'trot') {
       // (item 1281: hurrying through the rain at its own trot; coming out from under the eave slowly, back up to its walk's pace)
@@ -2254,6 +2257,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       gait(p, r.ph, r.doing === 'trot' ? true : r.gk, r.t)
       // (item 1367: from one round of steps to another (its walk, trot, gallop), its legs eased over to it, not snapped)
       if (r.doing === 'walk' && r.gkT < 0.15) p.gk = 0
+      // (item 1615: turning out on the spot up on the step, its tail up as it stands there, hooked over at its tip, hardly swinging: its walk's
+      // hung low and swung wide, and swung round behind it as it turned its tip went into the genkan's riser behind (1.8 cm))
+      if (pv) { p.t1x = 1.25; p.t2x = 0.15; p.t3x = -0.25; p.t1y *= 0.3; p.t2y *= 0.3; p.t3y *= 0.3 }
     } else if (r.doing === 'wait') stand(p, lookYaw(r.lookAt), r.t)
     else if (pl) {
       // (item 1367: playing with the leaf, its eyes on it all the while, as playAt has it)

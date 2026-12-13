@@ -660,9 +660,10 @@ feature('貓咪躲雨跑到階梯上，沿著邊邊走（第 1615 項）', () =>
         expect(w.pts[w.pts.length - 1]).toEqual({ x: SHOP.sideX[side], z: SHOP.backZ })
       }
     })
-    and('在牆腳、看板底下、石燈籠前的貓：不跳、不碰任何東西，出到路上再跑', () => {
+    and('在彎進牆腳的弧上、牆腳、看板底下、石燈籠前、竹子的盆前的貓：不跳、不碰任何東西，出到路上再跑', () => {
       const W = NEAR.way, wz = FRONT.wall + WALL_OFF, i = W.findIndex((p) => Math.abs(p.z - wz) < 1e-9)
-      for (const p of [{ x: (W[i].x + W[i + 1].x) / 2, z: wz }, W[i + 1], { x: FRONT.board.x, z: FRONT.board.z }, W[W.length - 2]]) {
+      for (const p of [W[3], { x: (W[i].x + W[i + 1].x) / 2, z: wz }, W[i + 1], { x: FRONT.board.x, z: FRONT.board.z }, W[W.length - 2],
+        FAR.way[4], FAR.way[FAR.way.length - 2]]) {
         for (const side of [0, 1] as const) {
           const w = wayOff(WET, p, side)
           expect(w.hops.length).toBe(0)
