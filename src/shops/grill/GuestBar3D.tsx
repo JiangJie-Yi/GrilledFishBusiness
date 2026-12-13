@@ -1152,10 +1152,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1273) the nearest place not wiped yet no one else is on; -1 none */
   const wipeNext = (wi: number) => wipeJob(prepAs(wi))
   /** (item 1406) and where they begin with it: at the end of a stretch of bare places, from there sideways along the bar wiping as they go
-   * (`pass`: barWipe's passStart); none such, the nearest place by itself (its paper still down, to take up first) */
+   * (`pass`: barWipe's passStart); none such, the nearest place by itself (its paper still down, to take up first). Item 1642, the owner's
+   * 「很像螃蟹走路，改一下」: no longer along it sideways (PREP_PASS off): each place wiped stood square to it, on to the next turned to the way */
   const wipeFrom = (wi: number) => {
     const w = waiters.current[wi], r = prepAs(wi)
-    if (w && passStart(r, seatsPer, passable, WIPE_PASS)) { w.pass = { dir: WIPE_PASS.dir, v: 0, t: 0, done: -1, next: -1 }; return WIPE_PASS.seat }
+    if (w && PREP_PASS.on && passStart(r, seatsPer, passable, WIPE_PASS)) { w.pass = { dir: WIPE_PASS.dir, v: 0, t: 0, done: -1, next: -1 }; return WIPE_PASS.seat }
     if (w) w.pass = undefined
     return wipeJob(r)
   }
@@ -8847,8 +8848,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.pos.copy(p)
         // (item 1145: a short first leg off a sharp turn (stepping back out from beside a customer to the aisle) walked turning to the next)
         const pv = STAFF_PIVOT.on ? pivotDir(w.path, d, false, PIVOT_DIR, w.offBar ? OFF_BAR : STEP_OUT) : null
-        // (item 1406: facing the bar as they go sideways along it, and over the first step back from it as their tray's taken up)
-        if (w.seat >= 0 && (w.side || (w.put && w.offBar && d < OFF_FACE))) faceBar(w, w.seat)
+        // (item 1406: facing the bar over the first step back from it as their tray's taken up. Item 1642, the owner's 「很像螃蟹走路，改一下」:
+        // on along the bar to the next place they went sideways, facing it all the way, a walk's steps slid sideways: turned to their way on
+        // now (their facing eased round, w.look), and back to the bar over the last SIDE_FACE of it as they slow to it)
+        if (w.seat >= 0 && ((w.side && w.len - d < SIDE_FACE) || (w.put && w.offBar && d < OFF_FACE))) faceBar(w, w.seat)
         else if (pv) w.yaw = Math.atan2(pv.x, pv.z)
         else if (dir.x || dir.z) w.yaw = Math.atan2(dir.x, dir.z)
         if (d >= w.len) { w.t = 0; then() }
@@ -14056,6 +14059,12 @@ const OFF_BAR = 0.5, OFF_FACE = 0.12
 /** (item 1406) sideways along the bar from one place to the next, facing it: no further than SIDE_MOST, no stool out and no one stood within
  * BAR_SIDE of their way along it. How near a place along the bar its edge is there to be gone by (the papers on their left hand up over it) */
 const BAR_SIDE = 0.35, SIDE_MOST = 1.2, BAR_NEAR = 0.6
+/** (item 1642) on along the bar from one place to the next they walk turned to their way, turning back to the bar over the last SIDE_FACE of
+ * it (the bar's units; slowing to it there, barWipe's sidePace); and the getting ready's wiping the whole bar sideways (item 1406's pass) left
+ * off: dev `__prepPass.on = true` has it again */
+const SIDE_FACE = 0.16
+const PREP_PASS = { on: false }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __prepPass: PREP_PASS })
 /** (item 1406) their tray down on the bar as they clear a place: how quickly it's lifted over the bar's top at most (a share of it a second:
  * come up to the place from close by, or on from the last one, it isn't up at once). (Item 1420: where it goes, putFor's) */
 const PUT_RATE = 8
