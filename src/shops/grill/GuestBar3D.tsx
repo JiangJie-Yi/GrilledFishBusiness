@@ -6721,8 +6721,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1005: and their tokkuri, poured, waiting at the station or on its way out: the Tester window's 874 saw one set down the minute its
     // customer was sent off at their time)
     if (sakeJob.current) ON_ITS_WAY.add(sakeJob.current.guest)
-    // (item 1604: and theirs whose own bowl's gone back to be filled again)
+    // (item 1604: and theirs whose own bowl's gone back to be filled again; and one who's asked for it and not been gone to yet: they wait
+    // for it as for anything else coming (game/guests/stay's HOLD_MAX at most), not up and out with their fish eaten)
     if (bowlJob.current?.own) ON_ITS_WAY.add(bowlJob.current.guest)
+    for (const x of BOWLS.want) if (x.again) ON_ITS_WAY.add(x.guest)
     const sitting = (n: number) => shownRef.current.some((x) => x.seat === n && (x.phase === 'sit' || x.phase.startsWith('wc')))
     /** a slot of the plating place ready to go, for a customer sat at their place, that no server's on their way for */
     // (the one that's waited the longest, not the first along: in a rush the plating place's last slot waited behind the others coming
@@ -9480,6 +9482,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1300, the owner's 「在閉店時，會隨機觸發去拿飲料喝」: the shop shut and the floor his, free at his fire (CAT_FEED.free: nothing
           // asked of him, the player not at his fire), no cat calling: now and then a drink of his own from the fridges (sipStart))
           if (ownerServes && !open && !SHOP.leaving && CAT_FEED.free && !CAT_FEED.call && sipStart(false)) return
+          // (item 1604, おかわり: a customer at the bar who's asked for another bowl of rice: their own bowl gone for, filled again at the cooker
+          // and brought back to them (one bowl job at a time; not the second cook's, nor the dishes' while the floor has another). Before the
+          // new customers' bowls: in a rush those took every free turn of the one bowl job, and one who'd asked (the probe's, 19 s of it at x2)
+          // ate the last of their fish and went without it)
+          if (STATION_OBJ.group && open && !SHOP.leaving && wi !== H && (duty !== 'dish' || nServers < 2) && !bowlJob.current && againStart()) return
           // (a customer's rice and soup waiting at the serving counter (items 205, 206): over for them and out to them on the tray; with no one
           // in the kitchen to fill them (the owner serving it all), filled by the server, at the cooker and the pot, and taken straight out)
           if (STATION_OBJ.group && !SHOP.leaving && (duty !== 'dish' || nServers < 2)) {
@@ -9489,9 +9496,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               if (b) { fillFor(b); return }
             }
           }
-          // (item 1604, おかわり: a customer at the bar who's asked for another bowl of rice: their own bowl gone for, filled again at the cooker
-          // and brought back to them (one bowl job at a time; not the second cook's, nor the dishes' while the floor has another)
-          if (STATION_OBJ.group && open && !SHOP.leaving && wi !== H && (duty !== 'dish' || nServers < 2) && !bowlJob.current && againStart()) return
           // (a customer's tokkuri poured and waiting at the sake station (item 177): over for it, no one else on it, and out to them with it on
           // the tray; with no plater to pour it, poured by the server themself first)
           if (STATION_OBJ.group && !SHOP.leaving && (duty !== 'dish' || nServers < 2)) {
