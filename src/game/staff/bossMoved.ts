@@ -7,6 +7,9 @@ import { BOSS_MOVED, type MovedSet } from '@/data/bossMoved'
 
 /** a let-go within this long (s, real time: it's the player's hand) of the one before is the same run */
 export const MOVED_AGAIN_S = 45
+/** how long (seconds) his muttering to himself waits after his word on being put down: long enough to be read through (a line
+ * types out in about a second), so the next thing he mutters doesn't come over it */
+export const MOVED_QUIET_S = 4
 /** how many of a run's times are kept (the count stops mattering past the last fixed line) */
 const RUN_KEPT = 5
 /** what he was at as he was taken up: at his fire with something on it, at it with nothing on it, sat down, anything else */

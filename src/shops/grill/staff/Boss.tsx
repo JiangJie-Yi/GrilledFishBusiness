@@ -14,7 +14,7 @@ import type { Lang } from '@/data/i18n'
 import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { BOSS_MOVED } from '@/data/bossMoved'
-import { movedKey, movedLine, movedRun, type MovedFrom } from '@/game/staff/bossMoved'
+import { MOVED_QUIET_S, movedKey, movedLine, movedRun, type MovedFrom } from '@/game/staff/bossMoved'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
 import { dateAt, skyAt } from '@/game/world/clock'
@@ -1903,6 +1903,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1264: nor while one of his staff is having a word with him (staff/closedTalk's): 「外面越來越熱鬧了。」 came over one of them
       // telling him the skewers were set out, his thanks after it)
       if (performance.now() < OWNER_CHAT.until) { h = window.setTimeout(next, 800); return }
+      // (item 1619: nor just after he's been picked up and put down: his word on it (「又來？我是行李嗎？」) stays up to be read, not muttered
+      // over a second later (「再過一會兒就開店了。」 came over the third one))
+      if (performance.now() < movedBy.current.quietTill) { h = window.setTimeout(next, 800); return }
       // (nothing muttered from under his quilt, or as he lays it down or folds it up (item 444))
       if (BOSS_BODY.bed !== 'off') { h = window.setTimeout(next, 1500); return }
       // (item 1580: a line that has him go and do something (the afternoon's rice, data/bossLines' doesLineDue) isn't held for his phone or
@@ -2237,7 +2240,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (`bench`, item 1056: sat on the waiting bench; `till`, item 1103: sat at the till, in which of its seats)
   const away = useRef<{ since: number; stay: number; keys?: boolean; round?: boolean; bench?: boolean; till?: TillSeat } | null>(null)
   /** (item 1619) his let-gos running (their times, s), the line he said last on one, and what he was at as he was last taken up */
-  const movedBy = useRef<{ run: number[]; last: string | null; from: MovedFrom }>({ run: [], last: null, from: 'other' })
+  const movedBy = useRef<{ run: number[]; last: string | null; from: MovedFrom; quietTill: number }>({ run: [], last: null, from: 'other', quietTill: 0 })
   /** (item 1056) the waiting bench's place he sits on, let down over it: its number, the seat's top (his parent's frame), which way it faces;
    * (item 1103) or the till's seat, `till` which (`k` -1: no place of the bench's) */
   const sit = useRef<{ k: number; x: number; z: number; y: number; yaw: number; till?: TillSeat } | null>(null)
@@ -5490,6 +5493,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           mb.last = movedKey(r.set, r.i)
           const l = BOSS_MOVED[r.set][r.i]
           setSay({ text: pick3(l.zh, l.ja, l.en), key: Date.now() })
+          mb.quietTill = performance.now() + MOVED_QUIET_S * 1000
         }
         const m2 = mover.current, f2 = BOSS_BED.frame
         let to: [number, number] = c.from
