@@ -42,6 +42,8 @@ const KEY_G = 'jgs-edit-groups-2'
 const KEY_P = 'jgs-edit-pivots-2'
 /** the paths' map shown (item 168) */
 const KEY_PATHS = 'jgs-edit-paths-1'
+/** the floor's grid shown (item 1555) */
+const KEY_GRID = 'jgs-edit-grid-1'
 /** the keep-clear patches (item 168) */
 const KEY_ZONES = 'jgs-edit-zones-1'
 const KEY_VIAS = 'jgs-edit-vias-1'
@@ -127,7 +129,7 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
   'grp-signboard': { zh: '簽名板', ja: 'サイン色紙', members: ['sign-photo0', 'sign-photo1', 'sign-card1', 'sign-card2', 'sign-card3', 'sign-card4', 'sign-card5',
     'sign-card6', 'sign-card7', 'sign-ledge'], t: [...SIGN_SHIFT] as V3 },
   // (the sink and all that's on it and by it)
-  'grp-sink': { zh: '流理台組', ja: '流し一式', members: ['sink', 'sink-basket', 'sink-scrub', 'sink-soap', 'sink-towel', 'sink-bin', 'sink-detergent', 'sink-sponge', 'stepstool'] },
+  'grp-sink': { zh: '流理台組', ja: '流し一式', members: ['sink', 'sink-basket', 'sink-scrub', 'sink-soap', 'sink-towel', 'sink-bin', 'sink-food-bin', 'sink-detergent', 'sink-sponge', 'stepstool'] },
   'grp-racks': { zh: '碗盤架組', ja: '食器棚', members: ['platerack', 'platerack2'] },
   // (the rice sacks in the kitchen's corner, and the old rice tub and stove set aside by them)
   // (the old rice tub gone from it: it's the warming tub on the takeaway table now)
@@ -232,6 +234,15 @@ const loadGroups = (): Record<string, Group> => {
     if (k && missing.length) {
       for (const [n, x] of Object.entries(g)) if (n !== 'grp-corkboard' && x.members.some((m) => missing.includes(m))) g[n] = { ...x, members: x.members.filter((m) => !missing.includes(m)) }
       g['grp-corkboard'] = { ...g['grp-corkboard'], members: [...k.members, ...missing] }
+    }
+  }
+  // (item 1553: the food bin by the sink, made after a browser kept the sink's group: into it on every load, as the corkboard's notes above;
+  // left out of it, it'd stay where the sink was made as the sink's group moved)
+  {
+    const k = g['grp-sink']
+    if (k && !k.members.includes('sink-food-bin')) {
+      for (const [n, x] of Object.entries(g)) if (n !== 'grp-sink' && x.members.includes('sink-food-bin')) g[n] = { ...x, members: x.members.filter((m) => m !== 'sink-food-bin') }
+      g['grp-sink'] = { ...g['grp-sink'], members: [...k.members, 'sink-food-bin'] }
     }
   }
   // (groups a browser kept from before their default place was moved: moved on by as much, once (its key marks it done))
@@ -427,6 +438,8 @@ type State = { on: boolean; locked: boolean; tool: Tool; offsets: Record<string,
   /** the walking paths' map drawn on the floor (item 168, the owner's, 2026-11-15: "can you draw the paths, to see in edit mode, and edit
    * and manage them?"): what stands in the way on the kitchen's floor, the ways the staff go and are going (PathMap) */
   paths: boolean
+  /** (item 1555, the owner's 「在開發模式下會看的到地板格子」) the floor's grid drawn in edit mode (FloorGrid): cells one body wide, how many stand in each now */
+  grid: boolean
   /** the keep-clear patches of the kitchen's floor (PathZone), by their ids (pathzone-<n>): the staff's ways go round them */
   zones: string[]
   /** the waypoints set by hand on the staff's usual ways (item 189), by the way's key (`<from>><to>`, bar's PathRoute): each a piece of its own
@@ -635,6 +648,7 @@ if (!relaid) try {
 } catch { /* private window */ }
 let state: State = { on: false, locked: false, tool: 'move', offsets: loadOffsets(), rotations: loadRotations(), scales: loadScales(), selected: null, groups: loadGroups(), picked: [],
   pivots: dropRelaid(load(KEY_P)), pivotMode: false, space: 'local', shade: 'lit', hidden: [], paths: (() => { try { return localStorage.getItem(KEY_PATHS) === '1' } catch { return false } })(),
+  grid: (() => { try { return localStorage.getItem(KEY_GRID) !== '0' } catch { return true } })(),
   zones: (() => { try { const z = JSON.parse(localStorage.getItem(KEY_ZONES) ?? '[]'); return Array.isArray(z) ? z.filter((x) => typeof x === 'string' && x.startsWith('pathzone-')) : [] } catch { return [] } })(),
   vias: (() => { try { const v = JSON.parse(localStorage.getItem(KEY_VIAS) ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, ids]) => Array.isArray(ids)).map(([k, ids]) => [k, (ids as unknown[]).filter((x): x is string => typeof x === 'string' && x.startsWith('pathvia-'))]).filter(([, ids]) => ids.length)) : {} } catch { return {} } })() }
 const subs = new Set<() => void>()
@@ -683,6 +697,11 @@ export const BASES: Record<string, V3> = {
   // (item 1051, the owner's 「紅方框位移」, an arrow from the palm scrubber at the counter's far corner to between the dish basket's corner
   // and the soap dish: there, on the counter strip before the basin (picked on the counter from over the sink, tests/e2e/_sinkpick1051.mjs))
   'sink-scrub': [0.5197, 0, 0.5108],
+  // (item 1562: the cassette torch, lying on the cook table's top to the left of the owner's notch, in the strip between the seasonings'
+  // rack's back and the big cutting board's front, along the table, its can by the notch and its wand's mouth toward the basket (kitchen/torch;
+  // the fire's frame: its middle 0.953 along to his left, 1.0385 out: 2.7 cm clear of the notch's edge, the basket's rim, the rack and the
+  // board, tests/e2e/_torch1562c.mjs outside git); its foot 1.5 mm over the top)
+  torch: [-0.1589, 0.0015, 1.4005],
   // (every place's chopsticks and their rest along the bar together (item 157, the owner's, 2026-11-15: Z 0.3125 in the chopsticks' own frame,
   // the rest going with them): along the bar at both bars, each set 0.40 beside its place and away from the corner, the long bar's toward
   // its door, the side bar's toward its gate (item 198, the owner's: 「客人桌檯的規畫有夠隨便」: the side bar's were put along its z, which there
@@ -1908,6 +1927,14 @@ export function setPaths(on: boolean) {
   emit()
   toast(on ? T().pathsOn : T().pathsOff, 'edit')
 }
+/** the floor's grid shown or put away (item 1555), kept for the next time */
+export function setGrid(on: boolean) {
+  if (state.grid === on) return
+  state.grid = on
+  try { localStorage.setItem(KEY_GRID, on ? '1' : '0') } catch { /* (not kept) */ }
+  emit()
+  toast(on ? T().gridOn : T().gridOff, 'edit')
+}
 /** what a piece is made of (its triangles, vertices and meshes), told by the piece once edit mode opens: for the panel */
 const stats = new Map<string, { tris: number; verts: number; meshes: number }>()
 export const setStats = (id: string, st: { tris: number; verts: number; meshes: number }) => { stats.set(id, st); panel() }
@@ -1981,6 +2008,7 @@ let toolButtons: HTMLButtonElement[] = []
 /** the editor's buttons for the five ways the scene's drawn (item 191) */
 let shadeButtons: HTMLButtonElement[] = []
 let spaceButton: HTMLButtonElement | null = null, pivotButton: HTMLButtonElement | null = null, pathsButton: HTMLButtonElement | null = null, zoneButton: HTMLButtonElement | null = null
+let gridButton: HTMLButtonElement | null = null
 let rows = new Map<string, HTMLDivElement>()
 /** the piece whose row is being dragged in the scene list (item 69), while it is */
 let dragging: string | null = null
@@ -2202,7 +2230,11 @@ function panel() {
     zoneButton = h('button', 'be-tool be-tool-text', '＋') as HTMLButtonElement
     zoneButton.title = T().zoneAdd
     zoneButton.onclick = () => addZone()
-    bar.append(spaceButton, pivotButton, aabbButton, obbButton, pathsButton, zoneButton)
+    // (and the floor's grid, how many stand in each cell (item 1555))
+    gridButton = h('button', 'be-tool be-tool-text', '格') as HTMLButtonElement
+    gridButton.title = T().grid
+    gridButton.onclick = () => setGrid(!state.grid)
+    bar.append(spaceButton, pivotButton, aabbButton, obbButton, pathsButton, zoneButton, gridButton)
     // (the editor: the five ways the scene's drawn along the top bar after the tools (item 191), as the editors' view-mode buttons; in the
     // game's own panel the keys 1 to 5 alone, its tools a column down its side)
     shadeButtons = []
@@ -2542,6 +2574,7 @@ function panel() {
   if (pivotButton) { pivotButton.textContent = 'D'; pivotButton.title = T().pivot; pivotButton.classList.toggle('on', state.pivotMode) }
   if (pathsButton) { pathsButton.title = T().paths; pathsButton.classList.toggle('on', state.paths) }
   if (zoneButton) { zoneButton.title = T().zoneAdd; zoneButton.style.display = state.paths ? '' : 'none' }
+  if (gridButton) { gridButton.title = T().grid; gridButton.classList.toggle('on', state.grid) }
   shadeButtons.forEach((b, k) => { const s = SHADES[k]; b.classList.toggle('on', state.shade === s); b.title = T().shadeKey(T().shades[s], k + 1) })
   for (const [id, row] of rows) { row.classList.toggle('on', state.selected === id); row.classList.toggle('multi', state.picked.includes(id)); row.classList.toggle('off', state.hidden.includes(id)) }
   // (a new pick shows its own tab: a camera picked in the scene brings up the cameras)
@@ -2645,5 +2678,5 @@ if (typeof window !== 'undefined') {
   // (a hot update swaps this module for a new copy: the old one's key let go of (or G was heard by every copy left behind, each with its own
   // developer mode, one more with every edit), its panel and notice taken away)
   replaces(import.meta.hot, () => { window.removeEventListener('keydown', onKey); offRenderPrefs(); el?.remove(); toastEl?.remove() })
-  if (import.meta.env?.DEV) (window as unknown as { __edit?: unknown }).__edit = { groupFrame, framesOf: (id: string) => [frames.get(id), framesObj.get(id)], get: getEdit, moveTo, turnTo, setPivot, resetPivot, resetAllPivots, select, toggle: toggleEdit, resetAll, areaCheck, confirm: confirmEdit, cancel: cancelEdit, setLocked, undo, redo, setTool, setPaths, frame: (id: string) => frames.get(id), cams: () => viewCams?.() }
+  if (import.meta.env?.DEV) (window as unknown as { __edit?: unknown }).__edit = { groupFrame, framesOf: (id: string) => [frames.get(id), framesObj.get(id)], get: getEdit, moveTo, turnTo, setPivot, resetPivot, resetAllPivots, select, toggle: toggleEdit, resetAll, areaCheck, confirm: confirmEdit, cancel: cancelEdit, setLocked, undo, redo, setTool, setPaths, setGrid, frame: (id: string) => frames.get(id), cams: () => viewCams?.() }
 }

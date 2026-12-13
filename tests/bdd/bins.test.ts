@@ -37,7 +37,7 @@ feature('垃圾桶與資源回收桶（第 208 項）', () => {
     then(`還是 ${OVER}`, (w) => { expect(w.b.rubbish).toBe(OVER) })
   })
   scenario('快滿了就要倒，倒完換新袋', ({ given, then, and }) => {
-    given(`一般垃圾 ${EMPTY_AT} 滿、資源回收快滿`, (w) => { w.b = { rubbish: EMPTY_AT, recycle: EMPTY_AT + 0.1, cans: 10, pet: 3, glass: 6 } })
+    given(`一般垃圾 ${EMPTY_AT} 滿、資源回收快滿`, (w) => { w.b = { rubbish: EMPTY_AT, recycle: EMPTY_AT + 0.1, food: 0, cans: 10, pet: 3, glass: 6 } })
     then('兩個都要倒，先倒比較滿的資源回收', (w) => {
       expect(wantsEmptying(w.b, 'rubbish')).toBe(true)
       expect(binToEmpty(w.b)).toBe('recycle')
@@ -89,5 +89,24 @@ feature('倉儲把垃圾拿到外面，分類丟（第 1178 項）', () => {
       expect(binOf('paper')).toBe('rubbish')
       expect(binOf('pack')).toBe('rubbish')
     })
+  })
+})
+
+// (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」: a third bin, for what's left on the plates; its bag out on its own)
+feature('廚餘桶（第 1553 項）', () => {
+  scenario('廚餘桶快滿了先倒它（會臭），再看另外兩個', ({ given, then, and }) => {
+    given('三個桶都快滿了', (w) => { w.b = { ...emptyBins(), rubbish: OVER, recycle: OVER, food: EMPTY_AT } })
+    then('先倒廚餘', (w) => { expect(binToEmpty(w.b)).toBe('food') })
+    and('倒掉廚餘：只有廚餘桶空了', (w) => {
+      const b = bagOut(w.b, 'food')
+      expect(b.food).toBe(0)
+      expect(b.rubbish).toBe(OVER)
+      expect(b.recycle).toBe(OVER)
+    })
+    and('廚餘桶還沒滿就照舊比另外兩個', () => { expect(binToEmpty({ ...emptyBins(), food: EMPTY_AT - 0.01, rubbish: EMPTY_AT })).toBe('rubbish') })
+  })
+  scenario('廚餘袋另外拿到門口的廚餘回收桶，不跟一般垃圾一起丟', ({ then, and }) => {
+    then('廚餘 → 廚餘回收桶', () => { expect(bagGoes('food')).toBe('foodDrum') })
+    and('不會進子母垃圾桶', () => { expect(bagGoes('food')).not.toBe(bagGoes('rubbish')) })
   })
 })

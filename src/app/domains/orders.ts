@@ -9,7 +9,7 @@ import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
 import { tl, nameIn } from '@/data/i18n'
-import { CALM } from '@/game/guests/calm'
+import { calmSideOf } from '@/game/guests/calmSide'
 import { cardFee, platformCut } from '@/game/money/costs'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { drawerTotal, refundFor, TILL_FLOAT } from '@/game/money/till'
@@ -28,7 +28,7 @@ import type { MenuPart } from './menu'
 export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore: KitchenCore, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, menuPart: MenuPart) {
   const { lang, langRef, say, talk } = chatCore
   const { bills, book, owing, setEntryCount } = moneyCore
-  const { active, sayOrder, sellSide, sellSideRef, setOrdersBy, setStock, stockRef } = kitchenCore
+  const { active, sayOrder, sellSide, sellSideRef, setOrdersBy, setStock, shiftStockRef, stockRef } = kitchenCore
   const { feedSeq, setFeed } = guestsPart
   const { setPaidTick } = stockPart
   const { saveRef } = ownerTillPart
@@ -74,18 +74,31 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     // (a bill paid at the till, as the cash key's pressed (bar's payIn): settled; cash into the drawer, apart from the cash in hand till it's
     // taken out; a card's in hand at once)
     SIDE_SALE.sell = (id, guest) => sellSideRef.current(id, guest)
-    // (a customer kept waiting given a dish on the house (item 348, game/calm): its cost the shop's)
-    CALM_ASK.onDone = (_id, kind) => { if (CALM[kind].cost) book('food', CALM[kind].cost) }
+    // (a customer kept waiting given a dish on the house (item 348, game/calm); item 1582: one off tonight's menu from its stock, the cheapest
+    // to make (game/calmSide): a portion of it out of stock, what it costs to make the shop's food, the log says which and what it's on the
+    // menu for; it was a plate of edamame at a flat NT$30, not on the menu)
+    const sideNow = () => calmSideOf(Object.values(menuByRef.current).flat(), stockRef.current)
+    CALM_ASK.sideNow = sideNow
+    CALM_ASK.giveSide = () => {
+      const s = sideNow(), lang = langRef.current
+      if (!s) return null
+      shiftStockRef.current(s.take)
+      book('food', s.cost, 'calmSide')
+      sayRef.current(tl(lang, `招待等太久的客人一份${s.names.zh}（菜單價 NT$${s.price}，成本 NT$${s.cost}）`,
+        `お待たせしたお客さんに${s.names.ja}を一皿サービス（メニュー価格 NT$${s.price}、原価 NT$${s.cost}）`,
+        `${s.names.en} on the house for a customer kept waiting (menu NT$${s.price}, cost NT$${s.cost})`))
+      return s
+    }
     // (item 1293: a child calmed with a drink taken from the fridge on the house: what the bottle cost the shop into its food, as the dish's;
-    // not on their bill; the log says what they had)
+    // not on their bill; the log says what they had (item 1582: and what it sells for, beside what it was bought for))
     CALM_ASK.onTreat = (_guest, id) => {
       const cost = unitCost(id), d = DRINKS.find((x) => x.id === id), lang = langRef.current
       book('food', cost, 'kidTreat')
       if (!d) return
       const zhUnit = d.shape === 'can' ? '罐' : d.shape === 'pack' ? '盒' : '瓶', jaUnit = d.shape === 'pack' ? 'パック' : '本'
       const zhName = zhUnit === '罐' ? d.zh.replace(/^罐裝/, '') : d.zh
-      sayRef.current(tl(lang, `招待小朋友一${zhUnit}${zhName}（成本 NT$${cost}）`, `お子さんに${d.ja}を1${jaUnit}サービス（原価 NT$${cost}）`,
-        `A ${d.en.toLowerCase()} on the house for a child (cost NT$${cost})`))
+      sayRef.current(tl(lang, `招待小朋友一${zhUnit}${zhName}（售價 NT$${d.price}，成本 NT$${cost}）`, `お子さんに${d.ja}を1${jaUnit}サービス（売価 NT$${d.price}、原価 NT$${cost}）`,
+        `A ${d.en.toLowerCase()} on the house for a child (sells for NT$${d.price}, cost NT$${cost})`))
     }
     // (item 1213: the owner taking the night's money up at the till after closing (staff/Boss.tsx), a compartment at a time: each into the
     // shop's cash as it comes out of the drawer (change put back in from it, out of it); once he's done, the log says what he took and the
@@ -122,8 +135,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
         `${name}が冷蔵庫から${d.ja}を1${jaUnit}取って飲んだ（原価 NT$${cost}、店の自家消費）`,
         `${name} took one ${d.en.toLowerCase()} from the fridge to drink (cost NT$${cost}, the shop's own use)`))
     }
-    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.onDone = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SELF_DRINK.onTake = null }
-  }, [langRef, sellSideRef, bills, owing, setPaidTick, book])
+    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.giveSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SELF_DRINK.onTake = null }
+  }, [langRef, sellSideRef, bills, owing, setPaidTick, book, menuByRef, stockRef, shiftStockRef])
   /** a customer walked out: take back the price of what they didn't eat */
   const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {
     // (what they paid for the menu's dishes, in proportion to what of it they didn't get)
