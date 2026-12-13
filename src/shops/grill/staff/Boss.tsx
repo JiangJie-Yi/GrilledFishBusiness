@@ -55,6 +55,7 @@ import { crossRoom } from '@/game/staff/directWay'
 import { BREATH_UP, LIE_TILT, OFF_S, STOP_S, STRAIGHT_S, TURN_BACK, edgeUp, faceRound, lieLift, offBeat, pillowLeft, straightBow, turnRound, turnStep, upLean, walkAlong } from '@/game/staff/layFromHead'
 import { bookSay } from '@/game/staff/bossBook'
 import { CLAPS, PRAY_HOLD, amPrayGoes, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor, praysTonight } from '@/game/staff/bossPrayer'
+import { hourCalls, praysNow } from '@/game/staff/afterWork'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { TILL_FLOAT, tillSettled } from '@/game/money/till'
@@ -2942,6 +2943,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     const hourDue = !!UP_WITH.id && !UP_WITH.done && UP_WITH.day === businessDay(ckNow.day, Math.floor(ckNow.minute))
     const hourEnded = hourWasDue.current && !hourDue
+    // (item 1607, the owner's 「怎我剛剛按下喝一杯，老闆下來卻是拜拜?」) set while he's away from his fire (up in his bath, on his way to his
+    // futon or the shrine, asleep): called back to it as the player's calling him is (BOSS_BED.callAt, which each of those ways of his looks
+    // for, below; game/staff/afterWork's hourCalls). Only his ways from his fire looked for the hour: set while he was up in his bath, he came
+    // down from it to his futon by the shrine, some nights praying there first, and on to bed, the one he'd asked by his fire alone
+    if (hourCalls(hourDue, hourWasDue.current, bd.phase === 'off')) BOSS_BED.callAt = performance.now()
     hourWasDue.current = hourDue
     // ---- (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) the night's money:
     // the shop shut and its drawer not at its float, no one at the till (the cashier gone from the chair, no one paying, its panel shut), he
@@ -3411,7 +3417,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // his futon kept; once a night, whether he gets there or not
     const startPray = () => {
       const ck = getClock(), day = businessDay(ck.day, Math.floor(ck.minute))
-      if (bd.prayDay === day || !(PRAY_FORCE.on || praysTonight(day)) || !BOSS_BED.route || !m.parent) return false
+      // (item 1607: not with tonight's hour together still to come: to his fire for it first, to the shrine after it)
+      if (bd.prayDay === day || !praysNow(PRAY_FORCE.on || praysTonight(day), hourDue) || !BOSS_BED.route || !m.parent) return false
       bd.prayDay = day
       const st = shrineStand(sceneNow)
       if (!st) return false
@@ -3460,7 +3467,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // shrine first of a morning, not yet been today and not wanted; else back to his fire, item 1287's way he came the other way if it came
     // from his place, else home from where he is)
     const offUp = () => {
-      const am = !open && !BOSS_BED.wanted && !(BOSS_BED.callAt > BOSS_BODY.since) && (PRAY_FORCE.am || morningPrayDue(ckNow.day, ckNow.minute, AM_PRAY.day)) && amPray(false)
+      // (item 1607: nor with tonight's hour together still to come, up for it: to his fire first, to the shrine after it if it's morning still)
+      const am = !open && !BOSS_BED.wanted && !(BOSS_BED.callAt > BOSS_BODY.since)
+        && praysNow(PRAY_FORCE.am || morningPrayDue(ckNow.day, ckNow.minute, AM_PRAY.day), hourDue) && amPray(false)
       // (item 1475: from where he is: the way he came ends off his futon's head now, and he's off its foot as he puts it away of a morning)
       if (!am && (fromPlace(bd.pts) || !amHome())) { bd.phase = 'back'; bd.pts = [new THREE.Vector3(s.x, s.y, s.z), ...bd.pts.slice().reverse()]; bd.len = lengthOf(bd.pts); bd.d = 0 }
     }
