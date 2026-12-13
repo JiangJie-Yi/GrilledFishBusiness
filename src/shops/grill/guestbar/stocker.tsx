@@ -1510,7 +1510,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         const ids = FRIDGE_UNITS.flatMap((u) => u.shelves.flatMap((sh) => sh.ids))
         const want = drinksToOrder(DRINK_BACK.back, ids, DRINK_COMING.list)[0]
         // (item 1117: ordered once the shop's open, the day's books begun: not before it, in its getting ready)
-        if (want && SHOP.open && SHOP_PURSE.cash() >= caseCost(want)) {
+        // (item 1645: past nought on the suppliers' credit, SHOP_PURSE's budget)
+        if (want && SHOP.open && SHOP_PURSE.budget() >= caseCost(want)) {
           DRINK_COMING.list = orderCase(DRINK_COMING.list, want, getClock().day * 1440 + getClock().minute)
           DRINK_BACK.ver++
         }

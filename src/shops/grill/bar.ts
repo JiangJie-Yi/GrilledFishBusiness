@@ -943,8 +943,9 @@ export const DRINK_BACK: { back: Back; ver: number } = keep(import.meta.hot, 'DR
  * brought in, paid for and put in the back as each comes (GuestBar3D) */
 export const DRINK_COMING: { list: Delivery[] } = keep(import.meta.hot, 'DRINK_COMING', { list: [] })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __drinkBack?: typeof DRINK_BACK }).__drinkBack = DRINK_BACK
-/** the shop's cash, for buying from the room itself (App fills it in): how much there is, and paying out (a purchase in the ledger) */
-export const SHOP_PURSE = keep(import.meta.hot, 'SHOP_PURSE', { cash: () => Infinity as number, spend: (n: number) => { void n } })
+/** the shop's cash, for buying from the room itself (App fills it in): how much there is, and paying out (a purchase in the ledger); (item
+ * 1645) what may be spent on its stock, past nought on the suppliers' credit (game/money/economy's stockBudget): the cases bought by it */
+export const SHOP_PURSE = keep(import.meta.hot, 'SHOP_PURSE', { cash: () => Infinity as number, budget: () => Infinity as number, spend: (n: number) => { void n } })
 const NEW_FRIDGES = FRIDGE_UNITS.map((u) => emptyFridge<DrinkId>(u.shelves.map((sh) => sh.ids)))
 export const FRIDGE_STOCK = keep(import.meta.hot, 'FRIDGE_STOCK', {
   units: (keptDrinks?.units as (DrinkId | null)[][][] | undefined) ?? NEW_FRIDGES.map((f) => f.rows),

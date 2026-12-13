@@ -6462,7 +6462,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (arrived.length) {
         DRINK_COMING.list = still
         for (const d of arrived) {
-          const r = buyCase(DRINK_BACK.back, d.id, SHOP_PURSE.cash())
+          const r = buyCase(DRINK_BACK.back, d.id, SHOP_PURSE.budget())
           if (r.ok) { DRINK_BACK.back = r.back; SHOP_PURSE.spend(caseCost(d.id)) }
         }
         DRINK_BACK.ver++

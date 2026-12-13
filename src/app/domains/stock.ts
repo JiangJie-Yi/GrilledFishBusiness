@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import { SHOP_PURSE, PANTRY } from '@/shops/grill/bar'
 import { type Lot, lotsTotal, settleLots, ageLots } from '@/game/stock/lots'
 import { isSupply } from '@/game/stock/supplies'
-import { keepsDry } from '@/game/money/economy'
+import { keepsDry, stockBudget } from '@/game/money/economy'
 import { getClock } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { AGE_PER_GAME_MIN, ageFresh } from '@/game/stock/freshness'
@@ -12,7 +12,7 @@ import type { MoneyCore } from '@/app/core/money'
 import type { KitchenCore } from '@/app/core/kitchen'
 
 export function useStock(moneyCore: MoneyCore, kitchenCore: KitchenCore) {
-  const { cash, setLedger } = moneyCore
+  const { cash, savings, setLedger } = moneyCore
   const { fresh, lots, setLots, stock } = kitchenCore
   /** (a card paid at the till: the cash in hand's gone up by it, drawn again) */
   const [, setPaidTick] = useState(0)
@@ -23,6 +23,11 @@ export function useStock(moneyCore: MoneyCore, kitchenCore: KitchenCore) {
     SHOP_PURSE.cash = () => cashNow.current
     SHOP_PURSE.spend = (n: number) => setLedger((l) => ({ ...l, bought: l.bought + n }))
   }, [setLedger])
+  // (item 1645: and what may be spent on stock, past nought on the suppliers' credit, as the savings change)
+  useEffect(() => {
+    const b = stockBudget(savings)
+    SHOP_PURSE.budget = () => b
+  }, [savings])
   const lotsNow = useRef(lots)
   lotsNow.current = lots
   // (dev: a food's lots looked at and set from the console, for checking what's spoiled: as many portions as its stock)
