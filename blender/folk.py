@@ -1007,7 +1007,9 @@ def randoseru(name):
         bmesh.ops.bevel(bm, geom=list(set(fl.edges) | set(fr.edges)), offset=bevel, segments=1, affect="EDGES", profile=0.5)
         return from_bm(nm, bm, M["bag"], smooth=False)
 
-    arc = [math.radians(a) for a in (90, 67.5, 45, 22.5, 0)]
+    # (item 1602: its top's round over in three steps, not four (the flap a row less, 10 triangles and its outline's 10: the child was 18 over
+    # the figures' 3,500 with it); its blocks under it 3 to 4 mm inside it still, 7 before)
+    arc = [math.radians(a) for a in (90, 60, 30, 0)]
     th_a = math.acos((DA - 0.025) / 0.13)
     main = block(name + "main", [(0.0, 0.0), (0.0, Hb), (0.025, Hb), top_at(math.radians(67.5)), top_at(th_a), (DA, 0.0)], 0.0, 0.012)
     pocket = block(name + "pocket", [(DA - 0.01, 0.015), top_at(th_a), top_at(math.radians(45)), top_at(math.radians(22.5)), (DB, Hb - 0.095),
@@ -1046,8 +1048,9 @@ def randoseru(name):
         (w, y), shrink = rows[k]
         hw = half(y) + 0.006 - shrink
         return at(U[c] * hw + sd * 0.0015, y + oy * 0.002, w + ow * 0.002)
-    side_rows = [0, 2, 4, 5, 6, 7, 8]
-    run = [edge_pt(k, 0, -1) for k in side_rows] + [edge_pt(9, 0, -1), edge_pt(9, 5, 1)] + [edge_pt(k, 5, 1) for k in reversed(side_rows)]
+    # (item 1602: down every step of the top's round now, as many points as before)
+    side_rows = [0, 2, 3, 4, 5, 6, 7]
+    run = [edge_pt(k, 0, -1) for k in side_rows] + [edge_pt(8, 0, -1), edge_pt(8, 5, 1)] + [edge_pt(k, 5, 1) for k in reversed(side_rows)]
     piping = tube(name + "pipe", run, 0.0055, M["bagTrim"], most=len(run))
     # ---- the turn-lock at the middle of the flap's foot: a rounded silver plate, its knob
     wf = DB + FD
@@ -1083,13 +1086,13 @@ def randoseru(name):
     # ---- the light caught on the flap: along its shoulder, left of the middle, and a short stroke down its front
     gl = []
     # (a long thin glint following the flap's curve from its shoulder down the front, left of the middle; a shorter one beside it)
-    for (ks, us, lift) in (((2, 3, 4, 5, 6), (-0.52, -0.42), 0.0016), ((2, 3), (-0.35, -0.31), 0.0016)):
+    for (ks, us, lift) in (((2, 3, 4, 5), (-0.52, -0.42), 0.0016), ((2, 3), (-0.35, -0.31), 0.0016)):
         bm = bmesh.new()
         sv = []
         for k in ks:
             ow, oy = outw[k]
             (w, y), _ = rows[k]
-            y_ = y if k != 6 else 0.2
+            y_ = y if k != 5 else 0.2
             sv.append([bm.verts.new(P(*at(u * (half(y_) + 0.006), y_ + oy * lift, w + ow * lift))) for u in us])
         for k in range(len(sv) - 1):
             bm.faces.new((sv[k][0], sv[k + 1][0], sv[k + 1][1], sv[k][1]))

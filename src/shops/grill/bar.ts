@@ -20,6 +20,7 @@ import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/money/till'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
+import type { CalmSide } from '@/game/guests/calmSide'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
 import { cabinetAtStart, noWares, type Wares } from '@/game/service/ware'
 import { PILE_START } from '@/game/service/sinkPile'
@@ -1279,12 +1280,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 export const TILL_PREP = keep(import.meta.hot, 'TILL_PREP', { on: false, t: 0, day: -1, at: -1, left: new THREE.Vector3(), right: new THREE.Vector3(), lean: 0, seen: -1 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __tillPrep?: typeof TILL_PREP }).__tillPrep = TILL_PREP
 /** the owner seeing to customers kept waiting (item 348, game/calm): asked from their label (GuestBar3D's CalmButton), done on the kitchen's
- * next beat (Roasting: their wait's start moved on, the owner's word and theirs); what each's been given; `onDone` (App's) books a dish's
- * cost */
+ * next beat (Roasting: their wait's start moved on, the owner's word and theirs); what each's been given */
 // (item 1293: `treats`, the children told to take a drink from the fridge on the house, not yet gone for it (Roasting puts them in, GuestBar3D
 // sends them off for it); `onTreat`, App's, as one's taken: its cost the shop's, the log told)
+// (item 1582: the small dish on the house one off tonight's menu (game/calmSide), App's both: `sideNow` the one that'd be given as the menu and
+// the stock stand (the button says which, what it's on the menu for and what it costs; none, greyed), `giveSide` given (a portion out of
+// stock, its cost the shop's, the log told; null: none to be had by now, nothing given). It was edamame at a flat NT$30, booked by `onDone`)
 export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { q: [] as { id: number; kind: CalmKind }[], used: new Map<number, CalmKind[]>(),
-  onDone: null as ((id: number, kind: CalmKind) => void) | null, treats: new Set<number>(), onTreat: null as ((guest: number, id: DrinkId) => void) | null })
+  sideNow: null as (() => CalmSide | null) | null, giveSide: null as ((guest: number) => CalmSide | null) | null,
+  treats: new Set<number>(), onTreat: null as ((guest: number, id: DrinkId) => void) | null })
 /** a customer's bill paid at the till, once: cash into the drawer, and the shop's books told (GuestBar3D: as the cash key's pressed, or
  * as they're by the till if a frame went past that moment; item 195: the register put it in the drawer only on the frame the key went
  * down) */
@@ -1690,7 +1694,7 @@ SHIKI_MID.s ??= 1
  * next to come waiting for them to be done */
 export const SINK_BIN: { sticks: number; b: Bins; lids: Record<BinKind, { open: boolean; until: number; held?: number | null; heldUntil?: number }>
   out: BinKind | null; at?: { who: string; until: number } | null } = keep(import.meta.hot, 'SINK_BIN', {
-  sticks: 0, b: emptyBins(), lids: { rubbish: { open: false, until: 0 }, recycle: { open: false, until: 0 } }, out: null })
+  sticks: 0, b: emptyBins(), lids: { rubbish: { open: false, until: 0 }, recycle: { open: false, until: 0 }, food: { open: false, until: 0 } }, out: null })
 /** (item 1381) whether someone else is working at the bins by the sink just now */
 export const sinkBinsBusy = (me: string, now = performance.now()) => !!SINK_BIN.at && SINK_BIN.at.who !== me && now < SINK_BIN.at.until
 /** (item 1381) at the bins by the sink, said every frame they're at them (a moment more, so a frame's gap doesn't let another in) */
@@ -1702,6 +1706,9 @@ export function atSinkBins(me: string, now = performance.now()) {
 {
   const kept = SINK_BIN.b as Partial<Bins> & { bottles?: number }
   if (kept.pet === undefined || kept.glass === undefined) SINK_BIN.b = { ...emptyBins(), rubbish: kept.rubbish ?? 0, recycle: kept.recycle ?? 0, cans: kept.cans ?? 0, glass: kept.bottles ?? 0 }
+  // (and from before item 1553: no food bin yet)
+  SINK_BIN.b.food ??= 0
+  SINK_BIN.lids.food ??= { open: false, until: 0 }
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __sinkBin: SINK_BIN, __staffDoorHold: STAFF_DOOR_HOLD, __shiki: SHIKI, __shikiMid: SHIKI_MID })
 /** how many raw pieces wait on the cook table's board now (Roasting writes it every frame; App won't let more be taken out of the freezer
@@ -1712,6 +1719,12 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 export const SEAT_STICKS = keep(import.meta.hot, 'SEAT_STICKS', new Map<number, number>())
 /** the whole fish each seat's eaten (their bones left on the plate, the owner's), and which of the foods are a whole fish to leave them */
 export const SEAT_BONES = keep(import.meta.hot, 'SEAT_BONES', new Map<number, number>())
+/** (item 1553) what each seat's plate has left on it uneaten, in dishes (a quarter for each bite left: game/guests/leftovers; Roasting counts
+ * it as a customer puts down what they can't finish, GuestBar3D clears it with the plate: scraped into the food bin by the sink) */
+export const SEAT_SCRAPS = keep(import.meta.hot, 'SEAT_SCRAPS', new Map<number, number>())
+/** (item 1553) how many drinks with alcohol in them each customer's finished (GuestBar3D counts their empties; Roasting asks it, as they
+ * leave food the more they've drunk: game/guests/leftovers) */
+export const GUEST_DRANK = keep(import.meta.hot, 'GUEST_DRANK', new Map<number, number>())
 /**
  * The kitchen's rice (game/rice): how many rice balls' rice the tub holds now, the iron pot on its stove (cooking, cooked, empty), and
  * whether someone's washing the next pot's rice at the sink just now (GuestBar3D's plater does it all; Decor draws the pot; Roasting
