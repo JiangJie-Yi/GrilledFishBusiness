@@ -6,14 +6,15 @@ the noren hung at 0.27).
 
 What's there to keep clear of (measured in the game): the noren x -0.68..0.44, y 1.34..2.29, z 0.22..0.31; the till's counter
 x -1.88..-0.96, z up to 0.40, y up to 1.22; the north wall's end x 0.43..0.71, its top at y 2.30, z up to 0.44. And (item 1590, the owner's
-「燈籠都拿掉，除了魚燈改放中間，然後另外把魚加到門兩旁」: the red, the grill's and the big lanterns gone, and the bar the first two hung from) the
-three fish lanterns, the game's: one hung from the middle rafter's underside under the swept-up eave (x -0.12, z 0.64), and one either
-side of the doorway past the eave's ends (x -1.136 and 0.896, z 0.55), each on an arm out of the head beam's end, under a little roof of
-its own (blender/fishroof.py) clear of the eave's end boards.
+「燈籠都拿掉，除了魚燈改放中間」: the red, the grill's and the big lanterns gone, and the bar the first two hung from) the fish lantern,
+the game's, hung from the middle rafter's underside under the swept-up eave (x -0.12, z 0.64; item 1622: level, its flank to the street,
+swaying). (Item 1621, the owner's 「這拿掉，你誤會了」: the two item 1590 hung either side of the doorway past the eave's ends, each on an
+arm out of the head beam's end under a little roof of its own, taken away again.)
 
 - "FacadePost": a square post on the doorway's south side, the head beam on it.
 - "FacadeBeam": the head beam (差鴨居) along the front, its foot just over the north wall's top and the noren's rod; from one end of the front
-  to the other (the end boards' outer faces), out past the post at its south end (the fish lanterns' arms into its two ends).
+  to the other (the end boards' outer faces), out past the post at its south end (item 1592; the side fish lanterns' arms went into its
+  two ends till item 1621 took them away: nothing cut into it for them, its ends whole).
 - "FacadeBack": the front's upper wall, a dark board from the beam up: under the eave out to the front's ends, the end boards' back ends
   against it; in the band between its end stiles, its top in the top rail.
 - "FacadeLattice": the wooden lattice (木格子): a strip of it along the wall between the beam and the eave, and the band's middle bay (over the
@@ -40,7 +41,7 @@ its own (blender/fishroof.py) clear of the eave's end boards.
 Why the boards are over the eave and not under it, as the picture's are: this game's camera never looks up (it keeps 9 degrees and more over
 what it looks at), and from over it an eave hides what's under it; over the eave they're seen from wherever the front is.
 
-The band's lanterns are lit by the game, and the fish lanterns are the game's (GuestBar3D's way in: blender/fishlantern.py, fishroof.py).
+The band's lanterns are lit by the game, and the fish lantern is the game's (GuestBar3D's way in: blender/fishlantern.py).
 Low: boxes and a few squares, the detail in the pictures.
 
 Run:
@@ -742,8 +743,8 @@ keep(mesh_obj("FacadeLattice", bm), M["lattice"])
 rafters = []
 # (item 1297: seven over the narrower eave, about as far apart as the ten were over the wide one (0.26; they were 0.27); an odd number, the
 # eave's middle the swept-up eave's crown (-0.117, KARA_X -0.12): the middle one over the big lantern, its cord's top on its underside (it
-# hung 4 cm under the boards, nothing there, the nearest rafters 0.14 either side); item 1590: the middle fish lantern's ring screwed up
-# into its underside there now)
+# hung 4 cm under the boards, nothing there, the nearest rafters 0.14 either side); item 1590: the fish lantern's eye screwed up into its
+# underside there now)
 n_r = 7
 for k in range(n_r):
     x = EAVE_X[0] + 0.05 + k * (EAVE_X[1] - EAVE_X[0] - 0.1) / (n_r - 1)
@@ -1151,7 +1152,7 @@ for i in sleeve_smooth:
     sleeves_o.data.polygons[i].use_smooth = True
 
 # (item 1590: the lanterns' bar (FacadeBar), on two short arms out from the beam, taken away with the red and the grill's lanterns that hung
-# from it: the fish lantern either side of the doorway has its own arm, the game's)
+# from it; the fish lanterns item 1590 hung either side of the doorway on arms of their own, the game's, taken away by item 1621)
 
 root = bpy.data.objects.new("Facade", None)
 bpy.context.collection.objects.link(root)

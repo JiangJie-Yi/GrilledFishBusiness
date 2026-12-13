@@ -610,6 +610,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間，然後另外把魚加到門兩旁」: the fish lantern moved to the doorway's middle (its turn and size
   // its own now, no longer the piece's: lanterns.tsx's FISH_MID, FISH_K), the door's paper lanterns gone: what was kept for them dropped once)
   ['jgs-edit-relaid-78', ['fishlantern', 'chochin', 'chochin2', 'chochin-big']],
+  // (items 1621, 1622, the owner's 「這拿掉，你誤會了」 and 「中間的魚燈籠打橫放」: the two either side of the doorway taken away, the middle one
+  // hung level (made so: blender/fishlantern.py, no turn of its own any more): what was kept for the three dropped once)
+  ['jgs-edit-relaid-79', ['fishlantern', 'fishlantern-l', 'fishlantern-r']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -1562,7 +1565,7 @@ const known = (): Set<string> => { try { return new Set([...JSON.parse(localStor
 /** what the views' own words (views.ts's about) say they're of, where their cameras alone don't settle it: the entrance is framed a little into
  * the room, so its lanterns, its noren, the shoe rack (and the helmet on it) and the lucky cats' stand by the door are at the edge of its frame or
  * out of it, and nearer what the till's or the shrine's camera looks at */
-const AREA_OF: Record<string, string> = { noren: 'genkan', fishlantern: 'genkan', 'fishlantern-l': 'genkan', 'fishlantern-r': 'genkan', shoecab: 'genkan',
+const AREA_OF: Record<string, string> = { noren: 'genkan', fishlantern: 'genkan', shoecab: 'genkan',
   facade: 'genkan', doorcam: 'genkan', binflood: 'genkan', doortv: 'genkan',
   // (the door's cat stand by the round window since it was moved along the wall (item 218, the owner's 「招財貓台應該在圓窗?」))
   'grp-doorcats': 'window', koban: 'window', catclock: 'window', bench: 'genkan', bench2: 'genkan', takeoutstand: 'till', lowrack: 'back', produce: 'back', vegcrate: 'back', vegcrate2: 'back', vegbasket: 'back', coalsack: 'back',
