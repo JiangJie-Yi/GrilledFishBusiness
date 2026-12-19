@@ -29,7 +29,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { BOSS_BED, CAT_FEED, FIGURES, KITCHEN_FOLK, OWNER_GRILL, OWNER_OUT, bossAway, ownerAway, ownerFree } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
-import { FIRST_LINE, firstLineIn } from '@/shops/grill/staff/ownerHands'
+import { FIRST_LINE, firstLineIn, waitLag } from '@/shops/grill/staff/ownerHands'
 import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from '@/shops/grill/staff/Boss'
@@ -280,11 +280,13 @@ export const LanternRound = memo(function LanternRound() {
       // (walking: an unhurried walk, the gate and the door kept for him)
       const len = r.cum[r.cum.length - 1]
       // (item 1493: his turn at the first gate, as the boss's own (staff/Boss): while someone else is going through it he's stood
-      // FIRST_GATE.hold short of its line till they're by, out of the swing of the leaf they push open toward him; they wait for him)
+      // FIRST_GATE.hold short of its line till they're by, out of the swing of the leaf they push open toward him; they wait for him; item 1687:
+      // and a body behind any of them waiting for it before him on his side, ownerHands' waitLag)
       const wsc = par.getWorldScale(TURN_WS).x || 1
       let pace = 1, hold = Infinity
       if (firstLineIn(par, wsc) && crossingAhead(r.pts, r.cum, FIRST_LINE, r.d, wsc, TURN_CROSS)) {
-        if (!gateGo(GATE_TURNS[0], WALKER_ID, TURN_CROSS.to, TURN_CROSS.side, now / 1000, dt, BOSS_TURN)) { pace = turnPace(TURN_CROSS.to); hold = r.d + (TURN_CROSS.to - FIRST_GATE.hold) / wsc }
+        const to = TURN_CROSS.to - waitLag(TURN_CROSS.side, TURN_CROSS.to)
+        if (!gateGo(GATE_TURNS[0], WALKER_ID, to, TURN_CROSS.side, now / 1000, dt, BOSS_TURN)) { pace = turnPace(to); hold = r.d + (to - FIRST_GATE.hold) / wsc }
       } else gatesLeft(GATE_TURNS, WALKER_ID)
       const d0 = r.d
       r.d = Math.min(len, r.d + SPEED * dt * pace)
