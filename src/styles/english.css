@@ -87,6 +87,8 @@ html[lang='en'] .menu-title-en { display: none; }
   cursor: pointer;
 }
 .ofc-meal:disabled { opacity: 0.5; cursor: default; }
+/* (item 1679: the days still to go before another dinner or trip, small after its name) */
+.ofc-wait { margin-left: 5px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .ofc-mood { flex: none; color: #7a6656; font-size: 12px; font-weight: 700; white-space: nowrap; }
 /* (the relations chart's tab (item 323)): the atmosphere's bar over the chart, the owner in its middle, the staff round them, the key under it */
 .ofc-bonds { padding: 10px 14px 14px; overflow: auto; }
@@ -102,6 +104,8 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-dorm-key path { fill: #d9a441; stroke: #6b4a30; stroke-width: 1; }
 /* (his companion's heart (item 696), by her face and in the key; one asking him something, a bubble by hers) */
 .rel-heart { fill: #d9546e; stroke: #7a2a3a; stroke-width: 0.8; }
+/* (item 1684) a couple at odds: their heart cracked and greyed */
+.rel-heart.is-spat { fill: #a8908a; stroke: #5a4440; }
 .rel-ask-mark path { fill: #fffaf0; stroke: #6b4a30; stroke-width: 1; }
 .rel-ask-mark circle { fill: #6b4a30; }
 /* (a face on the chart: a button, the one shown in full ringed (item 696)) */

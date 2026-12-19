@@ -9,8 +9,10 @@
 import { TIE_BEATS } from './bossStamina'
 
 /** putting it on: from how far over his head it comes down (the head's own units, his head 0.54 across: 4 cm), how much looser it is to begin
- * with (of its size), and how far past settled it goes before it comes to rest (of the way: a little give as it's pulled down onto him) */
-export const BAND_ON = { from: 0.04, loose: 0.06, give: 0.12 }
+ * with (of its size), and how far past settled it goes before it comes to rest (of the way: a little give as it's pulled down onto him);
+ * `press`, how much his hair over his crown's pressed down under it as it comes (of its size about his head's middle: item 1677's curls
+ * stand 1 cm off it, through the tenugui's flats unpressed) */
+export const BAND_ON = { from: 0.04, loose: 0.06, give: 0.12, press: 0.07 }
 
 export type BandIs = {
   /** in his nightwear (Boss's DRESS.yukata) */
@@ -23,18 +25,18 @@ export type BandIs = {
   tie: number
 }
 /** his band as it is now: `on` (0 off .. 1 on him; anything over 0 drawn), `lift` (how far over where it sits), `size` (of its own); and
- * whether his hair over his crown shows (`hair`: till the band's settled on it) */
-export function bandOf(b: BandIs): { on: number; lift: number; size: number; hair: boolean } {
-  if (b.yukata) return { on: 0, lift: 0, size: 1, hair: true }
+ * whether his hair over his crown shows (`hair`: till the band's settled on it), and its size (`hairSize`: pressed as the band comes down) */
+export function bandOf(b: BandIs): { on: number; lift: number; size: number; hair: boolean; hairSize: number } {
+  if (b.yukata) return { on: 0, lift: 0, size: 1, hair: true, hairSize: 1 }
   // (changed back of a morning, out from behind the staff's door: not tied yet)
-  if (b.changed && (b.phase === 'dressing' || b.phase === 'fromDress')) return { on: 0, lift: 0, size: 1, hair: true }
+  if (b.changed && (b.phase === 'dressing' || b.phase === 'fromDress')) return { on: 0, lift: 0, size: 1, hair: true, hairSize: 1 }
   if (b.changed && b.phase === 'tie') {
     // (down over his head as his hands go up its sides (the tie's 'up'), eased in and a touch past where it sits, back onto it)
     const k = Math.min(1, Math.max(0, b.tie) / TIE_BEATS.up)
     const e = easeOutBack(k, BAND_ON.give)
-    return { on: 1, lift: BAND_ON.from * (1 - e), size: 1 + BAND_ON.loose * (1 - Math.min(1, e)), hair: k < 1 }
+    return { on: 1, lift: BAND_ON.from * (1 - e), size: 1 + BAND_ON.loose * (1 - Math.min(1, e)), hair: k < 1, hairSize: 1 - BAND_ON.press * Math.min(1, Math.max(0, e)) }
   }
-  return { on: 1, lift: 0, size: 1, hair: false }
+  return { on: 1, lift: 0, size: 1, hair: false, hairSize: 1 }
 }
 
 /** eased out past 1 by `give` and back to it: 0 at 0, 1 at 1 */

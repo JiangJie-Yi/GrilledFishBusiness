@@ -646,6 +646,7 @@
   font-size: 11px;
   font-weight: 500;
   vertical-align: 1px;
+  white-space: nowrap;
 }
 .ofc-tag-who.is-f {
   background: rgb(196 68 47 / 0.12);
