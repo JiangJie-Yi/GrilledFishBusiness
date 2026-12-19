@@ -62,7 +62,8 @@ const sitAt = new Map()
 for (let t = 0; t < WATCH; t += 300) {
   await page.waitForTimeout(300)
   const found = await page.evaluate(async () => {
-    const THREE = await import('/node_modules/.vite/deps/three.js')
+    // (the page's own three (dev: __THREE): a dev server with a cache folder of its own (a second one's) has no .vite/deps; the import threw and nothing was counted)
+    const THREE = window.__THREE ?? await import('/node_modules/.vite/deps/three.js')
     const groups = window.__guestGroups?.current, shown = window.__shown?.current
     if (!groups || !shown) return { list: [], walking: 0 }
     const scene = window.__scene
