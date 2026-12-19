@@ -17,6 +17,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { binLidSound } from '@/shops/grill/sounds/restroomSound'
+import { followLang } from './langPrint'
 
 const URL = import.meta.env.BASE_URL + 'models/wheeledRecyclingBins.glb'
 useGLTF.preload(URL)
@@ -62,7 +63,9 @@ function toon(made: THREE.Material | THREE.Material[], colours = false) {
   const key = `${m.uuid}|${colours}`
   let t = TOONS.get(key)
   if (!t) {
-    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: colours ? '#ffffff' : m.color, vertexColors: colours })
+    // (item 1703: the stickers' picture see-through where the moulded word's letters aren't)
+    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: colours ? '#ffffff' : m.color, vertexColors: colours, transparent: m.transparent,
+      depthWrite: !m.transparent })
     t.name = m.name
     TOONS.set(key, t)
   }
@@ -118,9 +121,10 @@ export function RecycleCart() {
       // (what's in it, under its rim: seen only with its lid up, deep in the tub; casting nothing)
       const inside = node(`WheelieInside${k.inside}`)
       if (inside) { const m = add(inside, toon(inside.material)); m.castShadow = false; m.userData.inside = true }
-      // (item 1191: its sticker on its front (its picture the same as what's in it: one material); casting nothing, no ink round it)
+      // (item 1191: its sticker on its front; casting nothing, no ink round it. Item 1703: its picture its own (it was the insides'), a band
+      // for each of the page's languages, shown in the page's; the word moulded into its shoulder in the same mesh)
       const label = node(`WheelieLabel${k.inside}`)
-      if (label) { const m = add(label, toon(label.material)); m.castShadow = false; m.userData.label = true }
+      if (label) { const m = add(label, toon(label.material)); m.castShadow = false; m.userData.label = true; followLang((m.material as THREE.MeshToonMaterial).map) }
       for (const s of shared) add(s, toon(s.material))
       // (its lid on a pivot on the hinge's line (the lid's own origin, blender/wheeliebin.py): lifted by turning the pivot about x)
       const pivot = new THREE.Group()
