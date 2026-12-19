@@ -41,9 +41,10 @@ export const drinkRate = () => (import.meta.env.DEV ? (window as unknown as { __
 /** (and `__wcRate` readier for the toilet) */
 export const wcRate = () => (import.meta.env.DEV ? (window as unknown as { __wcRate?: number }).__wcRate : undefined) ?? WC_RATE
 export const DRINK_STAY = 2.25
+export const WATER_TURN = 0.5
 /** (item 1717, the owner's 「要給客人裝水及喝水的地方」) and to get up for a cup of water at the dispenser, once at most while they wait or
- * eat (a second; `__waterRate` in the console in development): how long the cup takes to fill under its cold tap, and to drink it there
- * (the cup into the bin beside it after) */
+ * eat (a second; `__waterRate` in the console in development): how long the cup takes to fill under its tap, and to drink it there (the
+ * cup into the used ones' tub after), or to turn from it with the cup to take it back to their seat */
 const WATER_RATE = 1 / 110
 export const waterRate = () => (import.meta.env.DEV ? (window as unknown as { __waterRate?: number }).__waterRate : undefined) ?? WATER_RATE
 export const WATER_FILL = 2.2, WATER_DRINK = 2.8
@@ -67,6 +68,9 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   /** (done with, item 1553) what the customer left of their food on it, in quarters of a dish (game/guests/leftovers): drawn on it, scraped
    * into the food bin by the sink with its garnish */
   scraps?: number
+  /** (done with, item 1717) a cup of water from the dispenser left at its place (bar.ts's WATER_DISP.atSeat): cleared with it, on it on the
+   * tray (WATER_ON), to the sink, washed with the rest of the cups when the floor goes round them */
+  water?: boolean
   /** (done with) the whole fish eaten off it, their bones left on it; and the customer's emptied glass beside it, cleared with it */
   bones?: number; glass?: [number, number, number]
   /** (item 1689) its cup's (a sake's, a beer's) from the glass, in the plate's frame as `glass` */
@@ -425,6 +429,8 @@ export const STICKS_ON = [[-0.02, 0.6], [0.015, -0.4], [-0.035, 1.3], [0.03, 0.1
 export const BONES_ON = [[0.0, -0.025, 0.25], [0.01, 0.03, -0.35]] as const
 /** where it rides once the plate's up on the tray: on the plate, at its middle */
 export const GLASS_ON: [number, number, number] = [0.02, 0, 0.02]
+/** (item 1717) and a cup of water from the dispenser, beside it on the plate */
+export const WATER_ON: [number, number, number] = [-0.045, 0, -0.03]
 /** a used tissue crumpled into a ball (a lumpy little ball, its points pushed in and out); on the plate once it's taken up with it. (Item 1670,
  * the owner's 「衛生紙球要有黑邊」: inked as the plates round it are (plates' inkTissue). Each corner pushed by where it is, not by its place in
  * the list: three's polyhedra come with every face's own corners, so a corner three faces share was pushed three ways and the ball came apart

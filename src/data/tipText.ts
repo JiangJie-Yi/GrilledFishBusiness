@@ -38,8 +38,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   飲水機: ['ウォーターサーバー', 'Water dispenser'],
   '開店時燈、冷氣、排煙機都在跑；打烊後只剩冰箱、冷凍櫃慢慢走': ['営業中は照明・エアコン・排煙機が回り、閉店後は冷蔵庫と冷凍庫だけがゆっくり進む', 'Open, the lights, the air conditioner and the extractor all run; shut, only the fridges and the freezer tick it on'],
   '洗碗、煮飯、沖馬桶、洗手、飲水機的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗い・ウォーターサーバーの水はみなここを通る', 'The washing up, the rice, the toilets, hand washing and the water dispenser all run through it'],
-  '冷熱飲水機，客人自己倒水喝': ['温冷のウォーターサーバー、お客さんがセルフで水を飲む', 'Hot and cold water: customers help themselves to a cup'],
-  '用過的紙杯丟進旁邊的回收桶': ['使った紙コップは隣の回収箱へ', 'Used paper cups go in the bin beside it'],
+  '冷、溫、熱水，客人自己裝水喝': ['冷水・温水・熱湯、お客さんがセルフで水を汲んで飲む', 'Cold, warm and hot: customers help themselves to a cup'],
+  '杯子在旁邊的架上，用過的放回收盆，外場收去洗': ['コップは隣の台に、使ったものは回収かごへ。ホールが下げて洗う', 'Cups on the stand beside it, used ones in its tub; the floor takes them to wash'],
   // (item 1407: the cloths' hooks on the stock room's end wall)
   抹布掛勾: ['布巾掛け', 'Cloth hooks'],
   '擦吧檯的、擦地板的分開掛': ['台ふきと床用の雑巾は分けて掛ける', 'Bar cloths and floor cloths, kept apart'],
