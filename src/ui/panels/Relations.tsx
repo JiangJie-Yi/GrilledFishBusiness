@@ -71,7 +71,7 @@ const tieMark = (x: number, y: number, spat: boolean) => (
 /** (item 1694) one told off by the owner of late: a cross little face (ui/art/glyphs' crossFace) on the line from him to them, red told off
  * often (game/staff/scold's scoldedOften). Drawn in the glyph's own 16 box, centred on the point */
 const scoldMark = (x: number, y: number, often: boolean) => (
-  <g transform={`translate(${x - 7.2} ${y - 7.2}) scale(0.9)`} className={`rel-scold${often ? ' is-often' : ''}`}>
+  <g transform={`translate(${x - 8.8} ${y - 8.8}) scale(1.1)`} className={`rel-scold${often ? ' is-often' : ''}`}>
     <path d="M8 1.6a6.4 6.4 0 1 1 0 12.8A6.4 6.4 0 1 1 8 1.6Z" className="rel-scold-disc" />
     {GLYPHS.crossFace.map((p, k) => <path key={k} d={p.d} strokeWidth={p.stroke} />)}
   </g>

@@ -7,7 +7,7 @@ import { bondAfter, bondLogged, bondOf, BOND_DELTA } from '@/game/staff/affinity
 import { BOSS_TELL, cheerOk, HANG_AT, SCOLD_NOW, scoldGapOk, scoldKind, scoldsAfter, type BossSaw } from '@/game/staff/scold'
 import type { Rota } from '@/game/staff/shifts'
 import { dutyDay, moodFor, OWNER_AT, SHOP, STAFF_GAZE, STAFF_TIRED } from '@/game/world/shopState'
-import { BOSS_CHEER, BOSS_SCOLD, CHEER_LOG, SCOLD_LOG, STAFF_CHEERED, STAFF_SCOLDED } from '@/data/scoldLines'
+import { BOSS_CHEER, BOSS_SCOLD, cheerLog, scoldLog, STAFF_CHEERED, STAFF_SCOLDED } from '@/data/scoldLines'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { personName } from '@/data/people'
 import type { ChatCore } from '@/app/core/chat'
@@ -34,7 +34,6 @@ export function useBossTell(chatCore: ChatCore, shopCore: ShopCore, hiredNow: Mu
   useEffect(() => {
     const timers = new Set<number>()
     const later = (ms: number, f: () => void) => { const t = window.setTimeout(() => { timers.delete(t); f() }, ms); timers.add(t) }
-    const tl = (x: readonly [string, string, string]) => (lang === 'ja' ? x[1] : lang === 'en' ? x[2] : x[0])
     BOSS_TELL.tell = (e: BossSaw) => {
       if (!ai) return
       const now = performance.now(), today = dutyDay(ai)
@@ -64,7 +63,7 @@ export function useBossTell(chatCore: ChatCore, shopCore: ShopCore, hiredNow: Mu
           sayStaff.current(e.id, STAFF_SCOLDED[kind], SHOP.day, k)
           // (sore after it, a telling-off; worn out and spoken to, sheepish)
           moodFor(e.id, kind === 'chide' ? 'shy' : 'mad', 4200)
-          talk('staff', `${nameOf(shop, e.id, lang)}${lang === 'en' ? ' ' : ''}${tl(SCOLD_LOG[e.why])}${lang === 'en' ? ` (bond ${signed(v)})` : `（好感 ${signed(v)}）`}`)
+          talk('staff', scoldLog(lang, nameOf(shop, e.id, lang), e.why, signed(v)))
         })
         return
       }
@@ -87,8 +86,7 @@ export function useBossTell(chatCore: ChatCore, shopCore: ShopCore, hiredNow: Mu
       const [first] = who[Math.floor(Math.random() * who.length)]
       later(1100, () => {
         sayStaff.current(first, STAFF_CHEERED, SHOP.day, k)
-        const names = who.map(([id, [s]]) => nameOf(s, id, lang)).join(lang === 'en' ? ', ' : '、')
-        talk('staff', `${tl(CHEER_LOG)}${lang === 'en' ? `: ${names} (bond +${BOND_DELTA.cheer})` : `：${names}（好感 +${BOND_DELTA.cheer}）`}`)
+        talk('staff', cheerLog(lang, who.map(([id, [s]]) => nameOf(s, id, lang)), signed(BOND_DELTA.cheer)))
       })
     }
     // (in development, `__scold(id, 'pass')`, `__cheer()`: as if the owner had seen it just now, to try what follows)

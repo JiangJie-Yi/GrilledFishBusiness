@@ -61,9 +61,19 @@ export const STAFF_CHEERED: Pool = {
   en: ['Thanks, boss!', 'Ha, it was nothing.', 'You too, boss!'],
 }
 
-/** the log's line: told off for what; thanked */
-export const SCOLD_LOG: Record<'doze' | 'pass', [string, string, string]> = {
-  doze: ['打瞌睡被老闆念了', '居眠りを店主に叱られた', 'told off for nodding off'],
-  pass: ['菜放在出餐口沒端，被老闆念了', 'パスの料理を放っておいて叱られた', 'told off for leaving food at the pass'],
+/** the log's line (who, what for, the bond it cost): 「老闆念了青木 亮：打瞌睡（好感 −4）」; and his thanks, 「撐過尖峰，老闆謝了大家：…」 */
+export const SCOLD_WHY: Record<'doze' | 'pass', [string, string, string]> = {
+  doze: ['打瞌睡', '居眠り', 'nodding off'],
+  pass: ['菜放在出餐口沒端', 'パスの料理を放置', 'food left at the pass'],
 }
-export const CHEER_LOG: [string, string, string] = ['撐過尖峰，老闆謝了大家', 'ピークを乗り切り、店主がみんなをねぎらった', 'got through the rush; the owner thanked everyone']
+export const scoldLog = (lang: 'zh' | 'ja' | 'en', name: string, why: 'doze' | 'pass', bond: string) =>
+  lang === 'ja' ? `${name}を叱った：${SCOLD_WHY[why][1]}（好感度 ${bond}）` : lang === 'en' ? `You told ${name} off: ${SCOLD_WHY[why][2]} (bond ${bond})`
+    : `老闆念了${name}：${SCOLD_WHY[why][0]}（好感 ${bond}）`
+/** (more than CHEER_NAMES of them: the first few and how many in all) */
+export const CHEER_NAMES = 3
+export const cheerLog = (lang: 'zh' | 'ja' | 'en', names: readonly string[], bond: string) => {
+  const sep = lang === 'en' ? ', ' : '、', few = names.slice(0, CHEER_NAMES).join(sep), more = names.length > CHEER_NAMES
+  const who = !more ? few : lang === 'ja' ? `${few}ら ${names.length} 人` : lang === 'en' ? `${few} and the rest (${names.length})` : `${few}等 ${names.length} 人`
+  return lang === 'ja' ? `ピークを乗り切り、店主がねぎらった：${who}（好感度 ${bond}）` : lang === 'en' ? `Through the rush, you thanked them: ${who} (bond ${bond})`
+    : `撐過尖峰，老闆謝了大家：${who}（好感 ${bond}）`
+}
