@@ -12,8 +12,8 @@
 // - Those who come in while it rains: most with an umbrella, some in a raincoat, a few with neither (each customer their own).
 // - (Item 1686, the owner's 「新增天氣颱風天，雨會被斜著吹，傘會被吹開花。」) A typhoon now and then in its season (the shop's calendar,
 //   clock's dateAt: July to October, rarely June or November), one day or two running: rain all evening, harder than a rain day's, and the
-//   wind (windAt) never still and in gusts (gustAt) every few minutes of the clock, each one quick to come and slower to go, along the street
-//   one way all day (windDir). Its trade the typhoon's (game/flow's 'typhoon': few come out in it); the delivery apps stop taking orders for
+//   wind (windAt) never still and in gusts (gustAt) every few minutes of the clock, each one quick to come and slower to go (which way it
+//   blows is the shop's: shops/grill's windNow). Its trade the typhoon's (game/flow's 'typhoon': few come out in it); the delivery apps stop taking orders for
 //   it (typhoonPhone: their riders kept off the road, as the platforms do once the day's work is called off for one), a takeaway rung in still
 //   taken, fetched by whoever rang. Nothing of it saved: a save's day is a typhoon or not as its date has it (the days before item 1686 kept
 //   their skies but for the few in its season it falls on).
@@ -126,9 +126,6 @@ export function windAt(w: Weather, minute: number) {
   const on = s ? Math.max(0, Math.min(1, (m - s.from) / RAIN_EASE, (s.to - m) / (2 * RAIN_EASE))) : 0
   return on * (WIND_BASE + (1 - WIND_BASE) * gustAt(w, minute))
 }
-/** (item 1686) which way along the street a day's wind blows (+1 or -1: the shop's front's x), the same all day */
-export const windDir = (day: number) => (unit2(day, 62) < 0.5 ? 1 : -1)
-
 /** the gap between customers against the usual while a passing shower lasts (a rain day's own trade has its rain in it already, a typhoon's too) */
 export const showerGap = (w: Weather, minute: number) => (w.sky === 'rain' || w.sky === 'typhoon' ? 1 : 1 + 0.4 * rainAt(w, minute))
 

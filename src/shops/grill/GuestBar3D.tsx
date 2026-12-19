@@ -365,11 +365,12 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 
 /** the counter itself (for the shops that don't draw their own): hinoki top, panelled dark front, a lip */
 /** (item 1686) where along their way in from the street (the bar's units; the door's 1.34 on, DOOR_LANE's street to its wait) a gust can catch
- * an umbrella: from BLOW_FROM in (faded in enough by then) to BLOW_TO, no nearer the door than BLOW_ROOM short of it: out over the earth
- * before the bed, the door's bamboo behind them (its leaves to 1.36 out from the front, they 1.5 and more), nothing of the fight in the
- * door's way. Caught in a gust there; or, theirs to be blown and no gust yet as they come to BLOW_TO, by one of its own round them there
- * (the street's wind a typhoon's, never still: WIND_BASE of a gust between them) */
-const BLOW_FROM = 0.3, BLOW_TO = 0.65, BLOW_ROOM = 0.5
+ * an umbrella: once they're wholly in sight, on the earth round the shop (s.ground: groundShow's, item 1585; they fade in over its edge, to about
+ * 1.0 along) and past the first half second (BLOW_SEEN_T: in it their walk's put back to its start while one ahead is still at the door),
+ * till BLOW_ROOM short of the door's wait. Begun before that, the probe had them stood out there fighting it at 0.55 and 0.0002 faded.
+ * Caught in a gust there; or, theirs to be blown and no gust yet as they come to BLOW_LATE short of its end, by one of its own round them
+ * (the street's wind a typhoon's, never still: WIND_BASE of a gust between them). Those going out wait inside for them (doorWaits) */
+const BLOW_ROOM = 0.06, BLOW_LATE = 0.1, BLOW_SEEN_T = 0.5
 const BLOW_AT = new THREE.Vector3(), BLOW_WL = new THREE.Vector3(), BLOW_PM = new THREE.Matrix4()
 /**
  * (item 1686) A customer walking in from the street under an open umbrella, `raw0` along their way (`waitD` the door's place on it), this
@@ -384,8 +385,8 @@ const BLOW_AT = new THREE.Vector3(), BLOW_WL = new THREE.Vector3(), BLOW_PM = ne
 const blownNow = (s: Shown) => !!s.blow && s.blow.t < (s.blow.furl ? BLOW_FURL_S : BLOW_S)
 function blowAlong(s: Shown, g: THREE.Group, ga: GearAt, pose: UmbPose, raw0: number, waitD: number, went: number) {
   const outside = raw0 < waitD
-  const last = waitD - BLOW_ROOM, to = Math.min(BLOW_TO, last - 0.05)
-  if (s.blow === undefined && outside && raw0 > BLOW_FROM && raw0 < last && pose.open > 0.95 && WIND_NOW.k > 0.2) {
+  const last = waitD - BLOW_ROOM, to = last - BLOW_LATE
+  if (s.blow === undefined && outside && raw0 < last && s.t >= BLOW_SEEN_T && (s.ground ?? 0) >= 1 && pose.open > 0.95 && WIND_NOW.k > 0.2) {
     const theirs = unit2(s.id, 77) < BLOWN_SHARE
     if (!theirs) s.blow = null
     else if (WIND_NOW.gust > BLOW_GUST || raw0 >= to) s.blow = { t: 0, furl: unit2(s.id, 78) < FURL_SHARE, said: 0 }
@@ -5686,7 +5687,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const pose = umbInBeat(bt <= UMB_DOOR_S ? bt : UMB_DOOR_S + Math.max(0, put), ga.pose)
             // (item 1686, the owner's 「傘會被吹開花」: out in the street under it, a typhoon's gust hard enough the first time: blown inside out,
             // most of them (game/guests/rainGear's umbBlowBeat); stood fighting it where it caught them, carried aside a step and leant over with it,
-            // then turned back the right way or furled, and on to the door at a hurry. Only well short of the door: none of it in its way)
+            // then turned back the right way or furled, and on to the door at a hurry. Only once wholly in sight, just out from the door (those
+            // going out wait inside for them, doorWaits; the wind always toward the stone lantern, windNow's WIND_ALONG, clear of the bamboo))
             blowAlong(s, g, ga, pose, raw0, doorLead.waitD, went)
             ga.umb = s.umbC ?? 0
             if (pose.reach > 0 && (s.umbSlot ?? -1) < 0) {
@@ -6411,6 +6413,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const aside = g && crowd.current.off.get(s.id)
       const onGround = g ? groundShow(inwardAt(g.parent, g.position.x + (aside ? aside.x : 0), g.position.y, g.position.z + (aside ? aside.z : 0)), GROUND_FADE.walk) : 1
       if (onGround < 1) s.fade = Math.min(s.fade ?? 1, onGround)
+      s.ground = onGround
       const shade = g && blobOf(g)
       if (shade) shade.userData.k = onGround
       // (seen in the toilet now, sat on it (the owner's, 2026-11-12): hidden only if faded right out)

@@ -137,6 +137,8 @@ export type Shown = { payK?: number;
   fade?: number
   /** going out of the door: how long (s) they've been fading */
   fadeT?: number
+  /** (item 1686) how much of them the earth round the shop shows, the frame before (groundShow, item 1585): a typhoon's gust takes an umbrella only once it's 1 */
+  ground?: number
   /** (item 623, part three) what they came in with against the rain (decided as they're put in, by the weather then), its colours; their
    * umbrella's place in the stand by the shoe cupboard (-1 none yet) and whether it stands there; their raincoat off (folded, with them);
    * going out, how long they've been out past the door with it (s) and whether it's raining as they take it out; what their figure's told of

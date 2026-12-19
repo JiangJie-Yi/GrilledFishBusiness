@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { FLOWS, FLOW_KINDS, flowOf } from '@/game/guests/flow'
 import { dateAt } from '@/game/world/clock'
 import { BLOW_FURL_S, BLOW_S, blowDrift, blowLean, newUmbPose, umbBlowBeat } from '@/game/guests/rainGear'
-import { GUST_EVERY, WIND_BASE, flowFor, forceSky, gustAt, isTyphoon, rainAt, rainGear, showerGap, typhoonPhone, weatherOf, windAt, windDir, type Weather } from '@/game/world/weather'
+import { GUST_EVERY, WIND_BASE, flowFor, forceSky, gustAt, isTyphoon, rainAt, rainGear, showerGap, typhoonPhone, weatherOf, windAt, type Weather } from '@/game/world/weather'
 
 // (the shop's calendar starts on 4 December 2026: three years of days covers three typhoon seasons)
 const days = Array.from({ length: 1100 }, (_, i) => i + 1)
@@ -66,7 +66,6 @@ feature('颱風天（第 1686 項）', () => {
       while (gustAt(d, t) > 0) { down++; t += 0.05 }
       expect(up).toBeLessThan(down)
     })
-    and('風向整天不變（沿著街）', () => { for (const d of days.slice(0, 30)) expect([1, -1]).toContain(windDir(d)) })
   })
 
   scenario('不是颱風天就沒有風；一般的雨天、陣雨照舊', ({ then, and }) => {
