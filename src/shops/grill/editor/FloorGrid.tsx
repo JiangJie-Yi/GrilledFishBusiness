@@ -14,7 +14,7 @@ import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { warmLater } from '@/scene/render/Prewarm'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { CELL, cellMid, cellOf, crowdLevel, tallyCell } from '@/game/guests/floorGrid'
-import { GENKAN, genkanY, kitchenOf, roomOf, type Counter } from '@/shops/grill/bar'
+import { GENKAN, genkanY, kitchenOf, roomOf, roomEnd, type Counter } from '@/shops/grill/bar'
 import { editWords, useEditSel } from '@/shops/grill/edit'
 import { FLOOR_TALLY } from '@/shops/grill/guestbar/passSqueeze'
 
@@ -71,7 +71,7 @@ export const FloorGrid = memo(function FloorGrid({ counters, dais }: { counters:
   const lines = useMemo(() => {
     if (!counters.length) return null
     const c0 = counters[0], room = roomOf(counters), kitchen = kitchenOf(counters), p = new THREE.Vector3()
-    const g0 = c0.length / 2 + GENKAN.along[0], g1 = c0.length / 2 + GENKAN.along[1]
+    const g0 = roomEnd(c0) + GENKAN.along[0], g1 = roomEnd(c0) + GENKAN.along[1]
     const i0 = cellOf(room.along[0]), i1 = cellOf(room.along[1]), j0 = cellOf(room.lay[0]), j1 = cellOf(room.lay[1])
     const pts: number[] = []
     const put = (a: number, l: number, y: number) => { p.copy(c0.at).addScaledVector(c0.along, a).addScaledVector(c0.lay, l); pts.push(p.x, y + LIFT, p.z) }

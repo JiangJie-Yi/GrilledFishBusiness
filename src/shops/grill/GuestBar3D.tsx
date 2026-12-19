@@ -215,7 +215,7 @@ import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HO
   TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, foodOf, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
   tossHand, type TossAt, type TossJob } from './guestbar/binToss'
 import { isStrong } from '@/game/guests/leftovers'
-import { atSinkBins, sinkBinsBusy } from './bar'
+import { atSinkBins, sinkBinsBusy, roomEnd, KITCHEN_SLID } from './bar'
 
 /** (item 1546) asked down off the till's chair, how long a stand-in ringing up stays sat while their hands come back off the till (s: StaffFigure's REACH_S) */
 const TILL_HANDS_BACK_S = 0.3
@@ -622,7 +622,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const floorN = servers.reduce((n, s) => n + (s && !s.off ? 1 : 0), 0)
   const offToday = (wi: number) => wi !== H && !!servers[wi]?.off
   const ownerHome = useRef<(typeof homes)[number] | null>(null)
-  const ownerAt = () => OWNER_SPOT.clone().add(FIRE_SHIFT).sub(offset ?? new THREE.Vector3()).divideScalar(scale).setY(0)
+  const ownerAt = () => OWNER_SPOT.clone().add(FIRE_SHIFT).add(KITCHEN_SLID).sub(offset ?? new THREE.Vector3()).divideScalar(scale).setY(0)
   // (a server's place stood clear of what's on the kitchen's floor, as it is today (the miso pot by the rice tub was on one, the owner saw her
   // standing in it); worked out once the floor's been looked at, and again the next day)
   const clearHomes = useRef(new Map<number, (typeof homes)[number]>())
@@ -726,7 +726,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const side = new THREE.Vector3(-(front.z - door.z), 0, front.x - door.x).normalize()
     // (where they wait (item 1134, guestbar/service's TAKEOUT_WAIT): in the genkan's own terms, off every way through it; the step where a
     // server hands a bag over from the room, as before)
-    const c0 = counters[0], inGenkanAt = (p: readonly [number, number]) => c0.at.clone().addScaledVector(c0.along, c0.length / 2 + p[0]).addScaledVector(c0.lay, p[1]).setY(0)
+    const c0 = counters[0], inGenkanAt = (p: readonly [number, number]) => c0.at.clone().addScaledVector(c0.along, roomEnd(c0) + p[0]).addScaledVector(c0.lay, p[1]).setY(0)
     const wait = inGenkanAt(TAKEOUT_WAIT), hand = alongPath(line, Math.min(len, edge + 0.3)).p.setY(0)
     // (the waiting bench (BENCH): against the wall by the genkan, where BENCH_PLACE has it; its places along it, those sat there facing into the room)
     // (and the second along the wall from it (BENCH2_ALONG); three places on each, the first bench's filled first)
@@ -3541,8 +3541,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** where the waypoints set by hand are counted from (item 189): the kitchen's middle (not the keep-clear patches' first place, which goes
    * with the serving counter: a waypoint stays where it was put) */
   const viaHome = useMemo(() => {
+    // (item 1678: its middle as it was before it was slid with the counters, its till end held where it was: so all set from it goes with it)
     const k = kitchenOf(counters), c0 = counters[0]
-    return c0.at.clone().addScaledVector(c0.along, (k.along[0] + k.along[1]) / 2).addScaledVector(c0.lay, (k.lay[0] + k.lay[1]) / 2).setY(0)
+    return c0.at.clone().addScaledVector(c0.along, (k.along[0] + k.along[1] - (c0.slid ?? 0)) / 2).addScaledVector(c0.lay, (k.lay[0] + k.lay[1]) / 2).setY(0)
   }, [counters])
   /** the staff's places a way's ends are known by (item 189): each server's own place, the owner's, the sink, the racks, the plating place's
    * two sides; looked at afresh at most twice a second */
@@ -4076,8 +4077,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * kitchen's middle */
   const zoneHome = useMemo(() => {
     if (servePlace) return servePlace.at.clone().add(new THREE.Vector3(Math.sin(servePlace.yaw), 0, Math.cos(servePlace.yaw)).multiplyScalar(0.45))
+    // (item 1678: its middle as it was before it was slid with the counters, its till end held where it was: so all set from it goes with it)
     const k = kitchenOf(counters), c0 = counters[0]
-    return c0.at.clone().addScaledVector(c0.along, (k.along[0] + k.along[1]) / 2).addScaledVector(c0.lay, (k.lay[0] + k.lay[1]) / 2).setY(0)
+    return c0.at.clone().addScaledVector(c0.along, (k.along[0] + k.along[1] - (c0.slid ?? 0)) / 2).addScaledVector(c0.lay, (k.lay[0] + k.lay[1]) / 2).setY(0)
   }, [servePlace, counters])
   /** when it was last measured, and how many times running it's come out the same */
   const placeTry = useRef({ at: 0, same: 0 })
@@ -13322,21 +13324,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // corner and a slot down its inside)
         const unit = (v: THREE.Vector3) => v.clone().normalize()
         if (i === 0) {
+          // (item 1678: the side counter's wall where it stands, reckoned from where this counter's middle was laid out and on by as much as it
+          // was slid: by the counter's own frame, all of the room along its wall then stands as far on as its end does, the pictures along it
+          // where they were and their names (edit mode's ids) as they were; measured from where it's slid to, the pictures stood a hair further
+          // on than its end's, the 3 mm across the length of it the ratio of the counters' long directions' lengths to 1)
+          const s = c.slid ?? 0, laid = c.at.clone().addScaledVector(c.along, s)
           const back = Math.min(-c.length / 2 - 0.35, ...counters.slice(1).map((o) =>
-            o.at.clone().addScaledVector(o.lay, farOf(o)).sub(c.at).dot(c.along)))
+            o.at.clone().addScaledVector(o.lay, farOf(o)).sub(laid).dot(c.along) + s))
           const wallBack = Math.min(-c.length / 2 - 0.35, ...counters.slice(1).map((o) =>
             o.at.clone().addScaledVector(unit(o.lay), farOf(o)).sub(c.at).dot(unit(c.along))))
           return (
             <group key={i}>
-              <DiningFloor c={c} from={back} to={c.length / 2 + 1.45} bare={!!given} wall={!given} />
+              <DiningFloor c={c} from={back} to={roomEnd(c) + 1.45} bare={!!given} wall={!given} />
               {/* (and past the bar's end, a strip more behind the till for the cashier to stand on; a shop laid out
                   in full has one floor under all of it instead) */}
               {given && <RoomFloor counters={counters} drop={KITCHEN_DROP / scale} />}
               {/* (item 1553: the food waste drum out front, beside the recycling bins) */}
               {given && <FoodDrumYard counters={counters} />}
               {given && shopPropsLater}
-              {given && <DiningWall c={c} from={back} to={c.length / 2 + 1.45} far={FLOOR_FAR} lampId="barlamp" lampName="長吧台" top={top} altar={omiki ?? true} corner={wallBack}
-                staffDoor={STAFF_DOOR_AT} genkanDrop={GENKAN.depth + GENKAN_SUNK} />}
+              {given && <DiningWall c={c} from={back} to={roomEnd(c) + 1.45} far={FLOOR_FAR} lampId="barlamp" lampName="長吧台" top={top} altar={omiki ?? true} corner={wallBack}
+                staffDoor={STAFF_DOOR_AT + (c.slid ?? 0)} genkanDrop={GENKAN.depth + GENKAN_SUNK} />}
             </group>
           )
         }
@@ -13357,7 +13364,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {/* the till, just inside the door on the bar's side of the way in (the shops that lay out their own counters) */}
       {given && (
         <Register lang={lang} top={top + TILL.rise} yaw={Math.atan2(-counters[0].along.z, counters[0].along.x)}
-          at={counters[0].at.clone().addScaledVector(counters[0].along, counters[0].length / 2 + TILL.along).addScaledVector(counters[0].lay, TILL.lay)} />
+          at={counters[0].at.clone().addScaledVector(counters[0].along, roomEnd(counters[0]) + TILL.along).addScaledVector(counters[0].lay, TILL.lay)} />
       )}
       {/* (each stool its own Movable, so each can be moved, turned and made larger or smaller by hand when the shop's shut: only the stool's look; where its guest
           sits and the way to it stay as they are, so no one is put out of a seat) */}
