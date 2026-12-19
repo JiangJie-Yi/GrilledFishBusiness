@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from 'react'
 import type { DaySummary as DaySum, DayRecord } from '@/game/money/daySummary'
 import { DAYS_KEY } from '@/app/keys'
+import { keptText } from '@/ui/kit/saveStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { gameSpeed } from '@/game/world/pause'
 import { holdPacer } from '@/scene/render/FramePacer'
@@ -22,8 +23,9 @@ export function useDayLog(viewCore: ViewCore, shopCore: ShopCore, panelsPart: Pa
   const [daySum, setDaySum] = useState<{ s: DaySum; day: number; from: string; to: string; goal?: number; made?: boolean
     /** (item 650) the days running it's met now, counting this one (0: missed), and whether a run was broken by missing it */
     streak?: number; broke?: boolean } | null>(null)
-  // (and each day's sheet kept in the books (the owner's), shown under the ledger: kept in the browser, cleared with a fresh start)
-  const [dayLog, setDayLog] = useState<DayRecord[]>(() => { try { return JSON.parse(localStorage.getItem(DAYS_KEY) ?? '[]') as DayRecord[] } catch { return [] } })
+  // (and each day's sheet kept in the books (the owner's), shown under the ledger: kept in the browser, cleared with a fresh start; item 1671:
+  // written at the save points with the rest of the game, device's)
+  const [dayLog, setDayLog] = useState<DayRecord[]>(() => { try { return JSON.parse(keptText(DAYS_KEY) ?? '[]') as DayRecord[] } catch { return [] } })
   // (for the day's target, set as it opens (game/dayGoal, item 175))
   const dayLogNow = useRef(dayLog)
   dayLogNow.current = dayLog

@@ -194,8 +194,8 @@ import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { FIRST_LINE, atGates, drawIn, firstGateLane, firstLineIn, waitLag } from './ownerHands'
-import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, waitLag } from './ownerHands'
+import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { ownerWay } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
@@ -203,7 +203,7 @@ import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
-import { addArmParts, ARM_PARTS, bodyRound, foreShare } from './bossArms'
+import { addArmParts, ARM_PARTS, bodyRound } from './bossArms'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -1755,7 +1755,7 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       }
     }
     {
-      // (item 1692: his arms' parts, beside his hands' (staff/bossArms), and his body's round for them to keep out of, in that frame)
+      // (items 1692, 1700: his sleeves' parts, beside his hands' (staff/bossArms), and his body's round for them to keep out of, in that frame)
       const hand = r.getObjectByName('BossHandR'), shapes = ['BossBody', 'BossHead'].map((n) => r.getObjectByName(n) as THREE.Mesh | undefined)
       if (hand?.parent && shapes.every((m) => m?.isMesh) && r.getObjectByName('BossArmR')) {
         r.updateMatrixWorld(true)
@@ -1801,11 +1801,11 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       m.removeFromParent()
       m.geometry.dispose()
     }
-    // (item 1692: each arm moved by its upper arm's part to its elbow, its forearm's past it, shared smoothly round the elbow)
+    // (items 1692, 1700: each sleeve moved by its part at the shoulder, all of it)
     meshes.forEach((m, k) => {
       const s = /^BossArm([LR])$/.exec(m.name)?.[1]
-      const up = s ? bones.findIndex((b) => b.name === `BossUpper${s}`) : -1, fore = s ? bones.findIndex((b) => b.name === `BossFore${s}`) : -1
-      if (up > 0 && fore > 0) { pieces[k].bone = up; pieces[k].blend = { bone: fore, w: foreShare(s === 'L' ? -1 : 1) } }
+      const up = s ? bones.findIndex((b) => b.name === `BossUpper${s}`) : -1
+      if (up > 0) pieces[k].bone = up
     })
     // (items 1110, 1111: his body's lower part his hips', below his waist, shared with his body through HIP_BAND (smoothly))
     const hipBone = bones.findIndex((b) => b.name === 'BossHips'), band = r.userData.hipBand as [number, number] | undefined
@@ -3421,7 +3421,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1409: down off its seat by it and home the way the cashiers go, as once he's taken the night's money (below, 'rise'). By the room's way
         // (homeWay) he set off straight out through the counter and round in again by the gate)
         const { x, y, z, yaw } = sit.current, frame = BOSS_BED.frame
-        tillTrip.current = { since: performance.now(), seat: new THREE.Vector3(x, y, z), stand: m.parent.worldToLocal(frame.localToWorld(counterStand(counterSeat(aw.till)))), yaw, yaw0: yaw,
+        tillTrip.current = { since: performance.now(), seat: new THREE.Vector3(x, y, z), stand: m.parent.worldToLocal(frame.localToWorld(counterStand(counterSeat(aw.till), true))), yaw, yaw0: yaw,
           faceW: new THREE.Vector3(), stage: 'rise', t: 0, steps: [], at: 0, moved: false, took: 0, saidAt: -1e9, said: false, drawer: false, flicks: 0, fromKey: '',
           fromR: new THREE.Vector3(), fromL: new THREE.Vector3(), minded: counterSeat(aw.till) }
         bd.phase = 'till'; bd.t = 0; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
@@ -4928,9 +4928,20 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const ox = pm[0] * s.x + pm[4] * s.y + pm[8] * s.z + pm[12] - fg.x, oz = pm[2] * s.x + pm[6] * s.y + pm[10] * s.z + pm[14] - fg.z
       sqTo = firstGateIn(ox * fg.outX + oz * fg.outZ, ox * fg.offX + oz * fg.offZ)
     }
+    // (item 1646: and through the way in's sliding door, out to a cat at it and in again (game/staff/firstGate's doorIn): his head's as wide as its open
+    // way but for 6 cm either side, and it swayed 1.6 cm into the edge of its leaves slid open, his belly 1.8)
+    const dl = doorLane()
+    if (dl && pm) {
+      const ox = pm[0] * s.x + pm[4] * s.y + pm[8] * s.z + pm[12] - dl.x, oz = pm[2] * s.x + pm[6] * s.y + pm[10] * s.z + pm[14] - dl.z
+      sqTo = Math.max(sqTo, doorIn(ox * dl.outX + oz * dl.outZ, ox * dl.offX + oz * dl.offZ))
+    }
     // (item 1546: and in along behind the low stool to the till's chair, up onto it and down off it, out again (tillTight): the way between the stool's back
     // and the takeaways' bags on the barrel is about as wide as he is, and his belly went 1.5 cm into the stool's back and 2 cm into the bags)
     if (!sat && !!tr && tr.minded !== 'stool' && tillTight(tr, bd.phase, s.x, s.z)) sqTo = 1
+    // (item 1646: and where his own way's narrower than he is (game/staff/gateHands' snug, as his hands went along it last frame): between the food
+    // waste bin and the prep counter, 0.76 apart, the towel at his waist went 4.6 cm into the bin on his way back from the till, 7.4 home from the
+    // cat, turned a little to it, and his belly 2.6 into the prep counter's top. Item 1678: held still there, his waddle, rock and sway, no narrower)
+    if (gateHold.current.snug > sqTo) sqTo = gateHold.current.snug
     suckStep(sk, sqTo, dt)
     // (item 1687: and going by one stood aside for him by the first gate closer than a body (roasting/hearthGuard's GATE_SQUEEZE: they turned
     // side on to him as they squeeze past, guestbar/passSqueeze), the owner's 「如果過窄人物就會縮腹彼此讓道」: his hands in by his belly (below) and
@@ -5671,7 +5682,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1546, the owner's 「老闆上椅子的時候有點怪」: down on the floor beside its seat first, where it's got onto from (as its cashiers do: roasting/crew's
         // counterStand), and up onto it from there once he's landed (below, his till trip's 'pull' and 'sit'). Let down onto it straight from being carried, he
         // was put up onto its seat, 43 cm, in a frame, turned to the counter at a stroke, and slid over to it through its back)
-        const stand = fr && mv?.parent ? mv.parent.worldToLocal(fr.localToWorld(counterStand(counterSeat(tillAt.till)))) : null
+        // (item 1646: his own place by the chair, a little further back than its cashiers')
+        const stand = fr && mv?.parent ? mv.parent.worldToLocal(fr.localToWorld(counterStand(counterSeat(tillAt.till), true))) : null
         if (stand) { tillDown.current = tillAt; c.to = [stand.x, stand.z] } else { sit.current = tillAt; c.to = [tillAt.x, tillAt.z] }
         const [least, more] = openRef.current ? TILL_MIND.open : TILL_MIND.shut
         away.current = { since: performance.now(), stay: least + Math.random() * more, till: tillAt.till }
