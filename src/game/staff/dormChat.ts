@@ -33,7 +33,8 @@ export const SETTLED_S = 6
 export function dormTopic(tie: Tie | undefined, bond: number | undefined, mixedPair: boolean, day: number, facts: DayFacts, k = 0, key = ''): DormTopic {
   const v = bond ?? BOND_START
   if (tie?.s === 'spat') return 'spat'
-  if (tie?.s === 'dating' && tie.at !== undefined && day - tie.at < NEW_DAYS && k === 0) return 'newlove'
+  // (new love: the first word of the night, and half the rest, the first NEW_DAYS days)
+  if (tie?.s === 'dating' && tie.at !== undefined && day - tie.at < NEW_DAYS && (k === 0 || roll(key, day, 61 + k) < 0.5)) return 'newlove'
   const r = roll(key, day, 11 + k)
   const dayTalk: DormTopic[] = []
   if (facts.worn) dayTalk.push('tired')

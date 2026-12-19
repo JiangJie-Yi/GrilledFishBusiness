@@ -60,7 +60,7 @@ const heart = (x: number, y: number) => (
  * cracked, the line broken. Drawn in the glyph's own 16 box, centred on the point */
 const LOVE = '#d0577a'
 const tieMark = (x: number, y: number, spat: boolean) => (
-  <g transform={`translate(${x - 7} ${y - 7}) scale(0.875)`} className={`rel-heart${spat ? ' is-spat' : ''}`}>
+  <g transform={`translate(${x - 8.8} ${y - 8.8}) scale(1.1)`} className={`rel-heart${spat ? ' is-spat' : ''}`}>
     {(spat ? GLYPHS.heartBreak : GLYPHS.heart).map((p, k) => <path key={k} d={p.d} fillRule={p.eo ? 'evenodd' : undefined} />)}
   </g>
 )
