@@ -15,7 +15,7 @@ export type GlyphId =
   | 'ledger' | 'staff' | 'bonds' | 'pot' | 'book' | 'snow' | 'fridge' | 'sack' | 'bottle' | 'bowl' | 'star' | 'info' | 'restart'
   | 'hire' | 'dismiss' | 'swap' | 'cheers' | 'raise' | 'cut' | 'home' | 'moveOut' | 'clock' | 'arrowD' | 'spark' | 'image' | 'coins'
   | 'heartBreak' | 'gift' | 'send' | 'chat' | 'cart' | 'play' | 'skip' | 'lantern' | 'chef' | 'flag' | 'delivery' | 'shogi' | 'baseball'
-  | 'tea' | 'sorry' | 'autoplay' | 'trip'
+  | 'tea' | 'sorry' | 'autoplay' | 'trip' | 'volume' | 'back'
 
 const S = 1.6
 export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
@@ -73,6 +73,9 @@ export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
     { d: 'M6.2 11.9a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 1 1 0-2.6ZM12 11.9a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 1 1 0-2.6Z' }],
   play: [{ d: 'M4.4 2.6 13.4 8l-9 5.4Z' }],
   skip: [{ d: 'M2.6 2.8 10.4 8l-7.8 5.2ZM11.6 2.8h2v10.4h-2Z' }],
+  // (item 1682, the speaker's card: the song before, the skip turned round; how loud, a speaker's cone and two waves off it)
+  back: [{ d: 'M13.4 2.8 5.6 8l7.8 5.2ZM4.4 2.8h-2v10.4h2Z' }],
+  volume: [{ d: 'M1.6 5.8h2.8L8.2 2.8v10.4L4.4 10.2H1.6Z' }, { d: 'M10.4 5.5a3.6 3.6 0 0 1 0 5', stroke: 1.4 }, { d: 'M12.4 3.4a6.4 6.4 0 0 1 0 9.2', stroke: 1.4 }],
   // (opening the shop: its paper lantern, its ribs; the chef's own view: a chef's hat; the guide's first page, a flag; a delivery, a box sped
   // along; the staff's evenings after work: a shogi piece, a baseball, a cup of tea; an apology, a face with a bead of sweat)
   lantern: [{ d: 'M5.8 1.2h4.4v1.4H5.8ZM5.8 13.4h4.4v1.4H5.8Z' },

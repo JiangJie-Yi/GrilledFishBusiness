@@ -57,4 +57,20 @@ feature('老闆睡覺換了衣服，頭巾拿下來（第 1568 項）', () => {
   scenario('白天工作時頭巾綁著、頭髮收在裡面', ({ then }) => {
     then('頭巾在、頭髮不露出來', () => { const b = bandOf(day); expect(b.on).toBe(1); expect(b.hair).toBe(false) })
   })
+
+  // (item 1677: his curls stand off his crown; pressed down under it as it's tied on, never through it)
+  scenario('捲髮在頭巾套下來時被壓進去（第 1677 項）', ({ then, and }) => {
+    const at = (k: number) => bandOf({ ...day, phase: 'tie', changed: true, tie: k })
+    then('睡覺時捲髮照原本的大小', () => { expect(bandOf({ ...day, yukata: true, phase: 'sleep', changed: true }).hairSize).toBe(1) })
+    and('開始綁時還沒壓到', () => { expect(at(0).hairSize).toBeCloseTo(1, 6) })
+    and('頭巾一路往下，頭髮一路被壓小、不會又變大', () => {
+      let was = 1
+      for (let i = 1; i <= 60; i++) {
+        const b = at((i / 60) * TIE_BEATS.up * 0.999)
+        if (b.lift >= 0) expect(b.hairSize).toBeLessThanOrEqual(was + 1e-9)
+        was = Math.min(was, b.hairSize)
+      }
+    })
+    and('貼到頭上時壓到最小（被頭巾蓋住）', () => { expect(at(TIE_BEATS.up * 0.999).hairSize).toBeCloseTo(1 - BAND_ON.press, 2) })
+  })
 })

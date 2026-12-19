@@ -48,6 +48,7 @@ import { Steam } from '@/scene/effects/Steam'
 import { DISHES, type Dish as DishInfo } from '@/data/menu'
 import { FREE_ROOM, SHOP_OUTLINE, VIEW_SPOTS, type ViewId } from '@/data/views'
 import { DormRoom } from '@/shops/grill/rooms/DormRoom'
+import { CrewGreet } from '@/shops/grill/staff/CrewGreet'
 import { type Sky } from '@/game/world/clock'
 import { SPACING, ITEM_IDS, slot, servings, onTable, orderedBase, type Frame } from '@/app/dishes'
 import { IS_TOUCH } from '@/app/renderer'
@@ -780,6 +781,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       )}
       {/* (where things meet what they stand on, darker: their contact shades, one mesh (item 306)) */}
       <ContactShades />
+      {/* (item 1684: two of the staff who get on (or don't) greeting each other as they come near at work) */}
+      <CrewGreet />
       {/* (the sky's fill: indoors as much as the room's switch leaves (item 1338, indoorShare), out of doors whatever it is) */}
       <hemisphereLight args={[look.sky, look.ground, look.hemi]} />
       <IndoorHDRI night={theme === 'dark'} intensity={(theme === 'dark' ? 0.3 + look.hemi * 0.4 : 0.5 + look.hemi * 0.5) * look.env * dim} />

@@ -13,6 +13,7 @@ import { TV_FREE, nextChannel, pastimeOf, tvNow, tvSwitched, upstairsDoing, type
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { windowSlant } from '@/shops/grill/guestbar/windNow'
 import { COMPANION, SHOP, PREP_CREW, SPEAKERS } from '@/game/world/shopState'
+import { DORM_SAT } from '@/game/world/dormNow'
 import { BATH_BEAT, OWNER_BATH, afterBath, afterLength, bathBeat, bathDoor as doorBeat, bathOf, behindDoor, changePuff, inYukata, newBathNow, offBath,
   type AfterNow, type BathNow, type BathWay } from '@/game/staff/dormBath'
 import { GAME_SPEED } from '@/scene/kit/speed'
@@ -593,7 +594,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
     BEDS_LAID[k] = false
     TV_WISH[k] = false
     const bt = BATHERS[k]
-    if (!here) { doingWas.current = null; move.current = null; yaw.current = null; bt.on = false; return }
+    if (!here) { doingWas.current = null; move.current = null; yaw.current = null; bt.on = false; DORM_SAT.delete(m.id); return }
     // ---- (item 1244) in their turn: drawn through it, beat by beat (game/dormBath), nothing else of theirs
     bt.on = !!turn && nowS >= turn.from && nowS < turn.to && downFor === null
     if (bt.on && turn) {
@@ -611,6 +612,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
       if (import.meta.env.DEV) DORM_SEEN[k] = { id: m.id, bath: b.phase, k: +b.k.toFixed(2), x: +o.position.x.toFixed(3), y: +o.position.y.toFixed(3), z: +o.position.z.toFixed(3), shown: BEAT.shown }
       // (the time of day turned meanwhile: once out, to where the time has them, not off from where they were)
       doingWas.current = sleepTime; move.current = null; yaw.current = null
+      DORM_SAT.delete(m.id)
       const want = poseOf(pose, BEAT.moving, rising && b.k < 0.5, false, false, false, BEAT.soak ? 'soak' : 'bath', inYukata(b), BEAT.soak)
       if (want !== pose) setPose(want)
       return
@@ -680,6 +682,8 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
     // handheld game, or at the table with their tea; and whether they'd have the set on)
     const pastime = pastimeOf(m.id, minutesNow())
     const sat = !moving && !asleepNow && settled > 0.5
+    // (item 1684: sat awake on their cushion, since when (app/domains/dormTalk has two of them talk); not in the bath)
+    if (sat) { if (!DORM_SAT.has(m.id)) DORM_SAT.set(m.id, performance.now()) } else DORM_SAT.delete(m.id)
     const doing = upstairsDoing(pastime, DORM_TV.on)
     TV_WISH[k] = sat && pastime === 'tv'
     if (import.meta.env.DEV) DORM_SEEN[k] = { id: m.id, upFor, downFor, climb, moving, settled, y: +o.position.y.toFixed(3), z: +o.position.z.toFixed(3), pastime, doing: sat ? doing : null, yaw: +o.rotation.y.toFixed(2) }
