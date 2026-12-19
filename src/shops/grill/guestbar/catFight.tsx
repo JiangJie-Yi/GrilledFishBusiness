@@ -27,6 +27,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { catWay, catWet, catYield, sideWay, type CatCoat, type CatPoint, type CatStreet, type CatVisit } from '@/game/world/strayCats'
+import { brawlCloud, newCloud, planBrawl, pokeAt, CLOUD_R, type BrawlPlan, type PokeKind, type PokeNow } from '@/game/world/catBrawl'
 import { CREEP, FIRST_FIGHT, SEE, SWAT_S, fightBeat, fightBroken, fightGap, fightsNow, planCatFight, striker, type FightBeat, type FightPlan } from '@/game/world/catFight'
 import { LEG_SPRING, PART_SPRING, POUNCE, POUNCE_S, SHAKE_S, STRIKE_SPRING, SWAT_HIT, SWAT_KEYS, blowAt, blowReach, glance, hash01, headShake, keyed, lash,
   newPawOut, newSteps, pawLift, pounceAt, restPaws, riseAfter, ROUND_LEAD, springStep, stepPaws, sway, YAW_SPRING, type PawStepOut, type PawSteps,
@@ -38,7 +39,8 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { tick } from '@/scene/kit/speed'
 import { getClock } from '@/ui/kit/clockStore'
 import { CAT_FIGHT, nameOver } from '@/shops/grill/bar'
-import { growlSound, hissSound, screechSound, yowlSound } from '@/shops/grill/sounds/catSound'
+import { growlSound, hissSound, poofSound, screechSound, thwackSound, yowlSound } from '@/shops/grill/sounds/catSound'
+import { drawBrawl, hideBrawl, inBrawl, makeBrawlDraw, placeInBrawl, type Basis } from './catBrawl'
 import { CATS_OUT, CAT_SCALE, CAT_TIP_TITLE, CAT_URL, COAT_NAME, CREEP_STRIDE, DASH, DASH_S, FADE_LEN, KEYS, STRIDE, TROT, TROT_STRIDE, WALK, coatOn, gait,
   groundUnder, crouch, makeFigure, posed, zero, type CatStone, type Figure, type Pose } from './strayCat'
 import { RAIN_NOW } from './shopFront'
@@ -94,6 +96,10 @@ const SPR: Spring = { x: 0, v: 0 }
 const GL = { y: 0, x: 0 }, LS: [number, number, number] = [0, 0, 0], PO = { gather: 0, fwd: 0, up: 0, rear: 0 }
 const BM = { i: -1, paw: 0, k: 0 }, BT = { i: -1, paw: 0, k: 0 }
 const P_LOW = zero(), P_OUT = zero(), P_UP = zero(), SPLAY = zero()
+/** (item 1705) the brawl's scratch: its cloud, what's sticking out, its middle, its axes, the view's turn in the floor's frame */
+const CLOUD = newCloud(), PK: PokeNow = { i: -1, k: 0 }, CLOUD_AT = new THREE.Vector3(), CAM_AT = new THREE.Vector3(), FACE = new THREE.Quaternion()
+const BASIS: Basis = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0), fwd: new THREE.Vector3(0, 0, 1) }
+const PAR_Q = new THREE.Quaternion()
 /** (item 1532) its paws (each its lowest sole) as kept on the ground standing: which bones, how near the ground one's on it (the street's
  * units), where each is this frame (x, y, z: the floor's frame), and the scratch to find them */
 const FEET: readonly string[] = ['FL3', 'FR3', 'BL4', 'BR4'], PLANTED = 0.004
@@ -207,6 +213,17 @@ export function box(p: Pose, mine: number, paw: number, theirs: number) {
   p.t1x = 1.4; p.t2x = 0; p.t3x = -0.1
   p.puff = 1
 }
+/** (item 1705) in the brawl's cloud: curled small (crouched, its head tucked, its tail round it), its fur on end; or what of it sticks out
+ * of the cloud: its head yowling, its tail out straight behind it (a bottle-brush), its legs lashing (`u` s in: a quick round of steps) */
+function brawlPose(p: Pose, kind: PokeKind | null, u: number) {
+  if (kind === 'head') { threat(p, 0); p.hx = -0.15; yowling(p, 0.5) }
+  else if (kind === 'tail') { stretched(p); p.t1x = 0.2; p.t2x = 0; p.t3x = 0 }
+  else if (kind === 'paw') { clear(p); gait(p, (u * 4.5) % 1, true, u); p.fl1 -= 0.4; p.fr1 -= 0.4 }
+  else { clear(p); crouch(p); p.hx = 0.6 }
+  // (its tail curled in round its side but for its own turn out: out behind, it came out the cloud's far side, 0.2 long on a 0.38 cloud)
+  if (kind !== 'tail') { p.t1x = -0.2; p.t2x = 0.1; p.t3x = 0.1; p.t1y = 1.1; p.t2y = 1.0; p.t3y = 0.9 }
+  p.puff = 1
+}
 /** (item 1532) gathered to pounce: low on its bent legs (crouch), its head down at the other, its fur on end */
 function gathered(p: Pose, look: number) {
   threat(p, look)
@@ -279,7 +296,10 @@ type Cat = { fig: Figure; pose: Pose; want: Pose; pts: THREE.Vector2[]; cum: num
  * the yowling one is; the last swat's sounds made; the scream made; whether they've parted, it's off; (item 1532) when each gets up to square
  * up (s into it) */
 type Fight = { plan: FightPlan; cats: [Cat, Cat]; t: number; yowl: { who: 0 | 1; at: number; len: number; on: number }; swatHeard: number
-  screamed: boolean; parted: number; broken: boolean; rise: [number, number] }
+  screamed: boolean; parted: number; broken: boolean; rise: [number, number]
+  /** (item 1705) its scuffle a cartoon's brawl (none if it never comes to blows): its plan, where its cloud is (along the front, out; null
+   * till it bursts), how far through it its sounds are (the burst's bang, its marks', its breaking up) */
+  brawl: BrawlPlan | null; cloud: { x: number; z: number } | null; heard: { burst: boolean; marks: number; gone: boolean } }
 /** (item 1532) one kept through a hot update (a ref: made by the code before) given what this code keeps on it */
 function ready(c: Cat, i: number) {
   if (!(c as Partial<Cat>).feet) { c.steps = newSteps(); c.paws = newPawOut(); c.round = false; c.feet = new Float64Array(12); c.feetOn = false }
@@ -292,6 +312,10 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
   const figs = useMemo(() => [makeFigure(gltf), makeFigure(gltf)] as const, [gltf])
   useEffect(() => { for (const f of figs) warmLater(f.root) }, [figs])
   useEffect(() => () => { for (const f of figs) { f.mat.dispose(); f.mat.map?.dispose(); f.hit.geometry.dispose() } CATS_OUT.fight = false; CAT_FIGHT.on = false }, [figs])
+  // (item 1705: the brawl's cloud and marks, made as the shop loads and kept in the scene (none drawn till one bursts))
+  const brawl = useMemo(makeBrawlDraw, [])
+  useEffect(() => { warmLater(brawl.group) }, [brawl])
+  useEffect(() => () => brawl.dispose(), [brawl])
   const fight = useRef<Fight | null>(null)
   const nextAt = useRef<number | null>(null)
   const wet = useRef(false)
@@ -383,12 +407,13 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
     if (ahead >= 0) cats[near].late = ahead
     else cats[1 - near].late = -ahead
     fight.current = { plan, cats, t: -1, yowl: { who: plan.first, at: 0.25, len: 1.6, on: -1 }, swatHeard: -1, screamed: false, parted: -1, broken: false,
-      rise: [0, 0] }
+      rise: [0, 0], brawl: plan.scuffle > 0 ? planBrawl(Math.random, plan.scuffle) : null, cloud: null, heard: { burst: false, marks: 0, gone: false } }
     CATS_OUT.fight = true
     return fight.current
   }
   const end = (now: number) => {
     fight.current = null
+    hideBrawl(brawl)
     CAT_FIGHT.on = false
     for (const f of figs) { f.root.visible = false; f.hit.raycast = () => {} }
     CATS_OUT.fight = false
@@ -441,7 +466,7 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
     }
   }
 
-  useFrame((_, dt0) => {
+  useFrame((state, dt0) => {
     const dt = tick(Math.min(dt0, 0.1))
     const ck = getClock(), now = ck.day * 1440 + ck.minute
     if (nextAt.current === null) nextAt.current = now + FIRST_FIGHT[0] + Math.random() * (FIRST_FIGHT[1] - FIRST_FIGHT[0])
@@ -457,6 +482,7 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
     // (item 1532: one begun by the code before a hot update given what this code keeps)
     ready(f.cats[0], 0); ready(f.cats[1], 1)
     if (!(f as Partial<Fight>).rise) f.rise = [0, 0]
+    if (!(f as Partial<Fight>).heard) { f.brawl = f.plan.scuffle > 0 ? planBrawl(Math.random, f.plan.scuffle) : null; f.cloud = null; f.heard = { burst: false, marks: 0, gone: false } }
     // (where the people out front are (every few frames): their boxes' middles in the floor's frame)
     looked.current -= dt0
     if (looked.current <= 0) {
@@ -524,14 +550,59 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
         f.parted = f.t
         const lo = f.cats[f.plan.loser], wi = f.cats[1 - f.plan.loser]
         lo.t = 0; wi.t = 0
-        if (f.plan.scuffle > 0) { lo.doing = 'flee'; lo.trotT = 2.0; lo.fig.bones.Head.getWorldPosition(tmp.h); hissSound(tmp.h, false, f.plan.loser) }
-        else { lo.doing = 'back'; lo.off0 = lo.off }
-        wi.doing = f.plan.chase > 0 ? 'chase' : 'glare'
-        wi.fig.bones.Head.getWorldPosition(tmp.h)
-        growlSound(tmp.h, wi.pitch, 1.1, 1 - f.plan.loser)
+        if (f.plan.scuffle > 0) {
+          // (item 1705: out of the brawl's cloud as it breaks up, each bolting its own way, back the way it came)
+          for (const k of [0, 1] as const) {
+            const c = f.cats[k]
+            c.t = 0; c.doing = 'flee'; c.trotT = 2.0
+            c.fig.bones.Head.getWorldPosition(tmp.h); hissSound(tmp.h, k === f.plan.loser, k)
+          }
+        } else {
+          lo.doing = 'back'; lo.off0 = lo.off
+          wi.doing = f.plan.chase > 0 ? 'chase' : 'glare'
+          wi.fig.bones.Head.getWorldPosition(tmp.h)
+          growlSound(tmp.h, wi.pitch, 1.1, 1 - f.plan.loser)
+        }
       }
     }
     const scuffleAt = f.plan.stare + f.plan.swats * SWAT_S
+    // ---- (item 1705) the brawl's cloud: where it is (from where the two met, rolled along the front), its axes (the view's), what's sticking
+    // out; its sounds (its bang as it bursts, a thwack as a star comes, a puff as it breaks up)
+    const bp = f.brawl, bu = f.t - scuffleAt
+    let brawling = false
+    if (bp && f.t >= 0 && !f.broken) {
+      brawlCloud(bp, bu, CLOUD)
+      if (CLOUD.on) {
+        if (!f.cloud) {
+          where(c0, 0, tmp.a); where(c1, 1, tmp.b)
+          f.cloud = { x: (tmp.a.x + tmp.b.x) / 2, z: (tmp.a.y + tmp.b.y) / 2 }
+        }
+        const x = f.cloud.x + CLOUD.dx, z = f.cloud.z
+        CLOUD_AT.set(x, groundAt(x, z) + CLOUD_R * CLOUD.size * CLOUD.squash + CLOUD.up, z)
+        CAM_AT.copy(state.camera.position)
+        par.worldToLocal(CAM_AT)
+        BASIS.fwd.set(CAM_AT.x - x, 0, CAM_AT.z - z)
+        if (BASIS.fwd.lengthSq() < 1e-8) BASIS.fwd.set(0, 0, 1)
+        BASIS.fwd.normalize()
+        BASIS.right.crossVectors(BASIS.up, BASIS.fwd).normalize()
+        par.getWorldQuaternion(PAR_Q)
+        FACE.copy(PAR_Q).invert().multiply(state.camera.quaternion)
+        drawBrawl(brawl, bp, bu, CLOUD, CLOUD_AT, BASIS, FACE, groundAt(x, z))
+        brawling = inBrawl(bp, bu)
+        pokeAt(bp, bu, PK)
+        par.localToWorld(tmp.h.copy(CLOUD_AT))
+        if (!f.heard.burst) { f.heard.burst = true; poofSound(tmp.h) }
+        while (f.heard.marks < bp.marks.length && bp.marks[f.heard.marks].at <= bu) {
+          const m = bp.marks[f.heard.marks++]
+          if (m.kind === 'star') thwackSound(tmp.h, 0.85 + Math.random() * 0.3)
+        }
+        if (!f.heard.gone && bu >= bp.len) { f.heard.gone = true; poofSound(tmp.h, true) }
+      } else hideBrawl(brawl)
+    } else if (bp) {
+      // (broken off by someone coming near: it's gone at once, with a puff)
+      if (f.cloud && !f.heard.gone) { f.heard.gone = true; par.localToWorld(tmp.h.copy(CLOUD_AT)); poofSound(tmp.h, true) }
+      hideBrawl(brawl)
+    }
     // ---- each of them
     for (let i = 0; i < 2; i++) {
       const c = f.cats[i], o = f.cats[1 - i], root = c.fig.root
@@ -647,7 +718,9 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
         where(c, i, tmp.a)
       }
       root.position.set(tmp.a.x, groundAt(tmp.a.x, tmp.a.y) + c.hop, tmp.a.y)
-      root.rotation.y = c.yaw
+      // (item 1705: upright and its own size again, out of the brawl's cloud)
+      root.rotation.set(0, c.yaw, 0)
+      root.scale.setScalar(CAT_SCALE)
       // (its shadow kept on the ground as it's off it)
       c.fig.blob.position.y = -c.hop / CAT_SCALE
       // (faded in from where it comes in, out to where it goes)
@@ -686,6 +759,12 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
           lerpPose(p, P_UP, PO.rear)
           alive(p, c, f.t, 1, 0, 0.8 * PO.rear)
           if (mine > 0) strike = b.paw === 0 ? STRIKE_L : STRIKE_R
+          // (item 1705: in the brawl's cloud: curled small, or what of it is sticking out of it)
+          if (brawling && bp) {
+            const q = PK.i >= 0 && bp.pokes[PK.i].who === i ? bp.pokes[PK.i] : null
+            brawlPose(p, q ? q.kind : null, bu)
+            strike = null
+          }
         } else {
           // (the forepaw on its street side, the one seen from before the shop: 0 faces the door's end, its right that side; 1 the bins', its left)
           threat(p, look)
@@ -738,7 +817,7 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
       } else restPaws(c.steps, dt, c.paws)
       // (item 1532: each part on its own spring; bolting, down off its hind legs at once as it turns to run, not swinging its rump round low
       // over the curb, still reared up)
-      springPose(c.pose, c.vel, p, dt, strike, c.doing === 'flee' && c.t < 0.6 ? 1.8 : 1)
+      springPose(c.pose, c.vel, p, dt, strike, brawling && fighting ? 2.5 : c.doing === 'flee' && c.t < 0.6 ? 1.8 : 1)
       // (its forepaws where they were set down as it turns: each leg turned out at its shoulder as far as the body's turned from it, the
       // one stepping lifted (neither sprung: a paw's on the ground, or up before it moves across); its lowest paw on the ground, whatever
       // it's doing: posed)
@@ -758,6 +837,8 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
       const B = c.fig.bones.Body
       B.position.x -= (1 - c.pose.gk) * B.position.y * Math.sin(c.pose.bz)
       B.updateMatrix()
+      // (item 1705: in the brawl's cloud, put where it's hidden or where its part sticks out)
+      if (brawling && fighting && bp) placeInBrawl(c.fig, i, PK.i >= 0 ? bp.pokes[PK.i] : null, PK.k, bu, CLOUD, CLOUD_AT, BASIS)
       // (item 1532: standing, its paws on the ground kept where they are (holdFeet); none up on its hind legs or off the ground)
       if (onSpot && !(fighting && beat.stage === 'scuffle') && c.hop === 0) holdFeet(c, root.position.y)
       else c.feetOn = false
@@ -766,6 +847,8 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
   })
   return (
     <>
+      <primitive object={brawl.group} />
+      <primitive object={brawl.shadow}><BlobShadow r={0.27} /></primitive>
       {figs.map((fig, i) => (
         <primitive key={i} object={fig.root}>
           <primitive object={fig.hit} {...handlers[i]} />

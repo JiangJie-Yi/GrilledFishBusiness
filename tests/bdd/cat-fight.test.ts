@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { skyAt } from '@/game/world/clock'
 import { catWay, RUN_NEAR, type CatStreet } from '@/game/world/strayCats'
-import { BACK_DOWN, FIGHT_CLEAR, FIRST_FIGHT, SWAT_S, fightBeat, fightBroken, fightGap, fightLen, fightsNow, planCatFight, striker, type FightPlan } from '@/game/world/catFight'
+import { BACK_DOWN, FIGHT_CLEAR, FIRST_FIGHT, SCUFFLE_S, SWAT_S, fightBeat, fightBroken, fightGap, fightLen, fightsNow, planCatFight, striker, type FightPlan } from '@/game/world/catFight'
 
 // (item 1208, the owner's, 2026-12-06: 「貓咪偶爾會在外面打架」)
 /** a seeded random (mulberry32) */
@@ -107,7 +107,7 @@ feature('貓咪偶爾會在外面打架（第 1208 項）', () => {
           }
         }
         expect(fightBeat(p, fightLen(p) + 0.01).stage).toBe('part')
-        expect(fightLen(p)).toBeLessThan(5.5 + 3 * SWAT_S + 2.4 + 1e-9)
+        expect(fightLen(p)).toBeLessThan(5.5 + 3 * SWAT_S + SCUFFLE_S[1] + 1e-9)
       }
     })
     and('大約三成只對峙（最多出一爪）就退了，不扭打也不追', (w) => {
@@ -116,12 +116,11 @@ feature('貓咪偶爾會在外面打架（第 1208 項）', () => {
       expect(calm.length / w.ps.length).toBeLessThan(BACK_DOWN + 0.08)
       for (const p of calm) { expect(p.swats).toBeLessThanOrEqual(1); expect(p.chase).toBe(0) }
     })
-    and('打起來的，贏的追一小段，站著瞪一會兒', (w) => {
+    and('打起來的，煙散了兩隻各自往自己來的那頭逃走：不追、不站著瞪', (w) => {
       for (const p of w.ps.filter((q: FightPlan) => q.scuffle > 0)) {
         expect(p.swats).toBeGreaterThanOrEqual(1)
-        expect(p.chase).toBeLessThanOrEqual(1.5 + 1e-9)
-        const win = p.visits[1 - p.loser]
-        if (p.chase > 0) expect(win.stops.map((s) => s.kind)).toEqual(['fight', 'glare'])
+        expect(p.chase).toBe(0)
+        for (const v of p.visits) { expect(v.stops.map((s) => s.kind)).toEqual(['fight']); expect(v.to).toBe(v.from) }
       }
     })
   })
