@@ -4,6 +4,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { CREW_NOD } from '@/game/world/dormNow'
 import { nodDip, waveOf, WAVE_S } from '@/game/staff/romance'
+import { HAND_UP, handFor, handUpOf, patOf, patOrWave, patSide, patTarget } from '@/game/staff/greetMoves'
 import { HANG_AGAIN, HANG_AT, HANG_BOW, HANG_HANDS, hangOf, SCOLD_NOW } from '@/game/staff/scold'
 import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
@@ -853,8 +854,11 @@ const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = ne
 /** (item 1133) turned round to what they look at (STAFF_GAZE): as far as LOOK_MOST either way of how they stand, eased at LOOK_RATE (a
  * second's share); where it is, in their own frame */
 const LOOK_MOST = 0.9, LOOK_RATE = 5, LOOK_V = new THREE.Vector3()
+/** (item 1701) the busy one's hand lifted, a pat's hand and where it goes, scratch */
+const HAND_UP_V = new THREE.Vector3(), PAT_V = new THREE.Vector3(), PAT_T = { x: 0, y: 0, z: 0 }
 /** (item 1684) where the right hand is at a little wave's top, in their own frame: beside the shoulder, close in */
-const WAVE_HAND = [0.21, 0.64, 0.12] as const, WAVE_AT = new THREE.Vector3()
+// (item 1701: out beside the head, clear of it: at 0.21 the hand was in the head (its round 0.25 there), the wave unseen)
+const WAVE_HAND = [0.39, 0.62, 0.12] as const, WAVE_AT = new THREE.Vector3()
 /** (item 1694) a hand drawn in before them, told off (game/staff/scold's HANG_HANDS) */
 const HANG_AT_V = new THREE.Vector3()
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __crewFeel: CREW_FEEL })
@@ -1003,6 +1007,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const pace = useRef(0)
   /** (item 1133) how far they're turned round to what they look at (STAFF_GAZE), eased */
   const lookK = useRef(0)
+  /** (item 1701) the head and shoulders turned (at the waist) to whoever they lift a hand to, busy */
+  const headLook = useRef(0)
   // (their footfalls' puffs of dust (scene/DustPuffs), and how tall they stand in the world, measured once)
   const steps = useRef(newSteps())
   const tall = useRef(0)
@@ -1476,7 +1482,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1684: a nod to a colleague they get on with, near them at work (shops/grill/staff/CrewGreet); over once it's done)
     const greet = CREW_NOD.get(id), greetS = greet ? (now - greet.at) / 1000 : -1
     if (greet && greetS > WAVE_S + 0.3) CREW_NOD.delete(id)
-    else if (greet) fig.body.rotation.x += nodDip(greetS)
+    // (item 1701: busy, only a hand lifted (game/staff/greetMoves), no nod; a pat on the shoulder for one too far off to reach's a wave)
+    else if (greet && !greet.hand) fig.body.rotation.x += nodDip(greetS)
+    const gw = o.matrixWorld.elements
+    const patFar = !!greet?.pat && !greet.hand && patOrWave(greet.pat.x - gw[12], greet.pat.z - gw[14]) === 'wave'
     // (item 1694: told off by the owner, their head goes down as they answer him and stays a moment (game/staff/scold's hangOf); still sore,
     // down a little again as he comes by them (HANG_AGAIN). Bent at the waist's bone (below, once its own bend's set), their feet left on
     // the floor (the 1691 window's advice); a figure without one, from their feet. Woken by him, the sorry's bob of the head goes into it,
@@ -1496,8 +1505,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const gz = STAFF_GAZE.get(id), gzNow = performance.now()
     let lookWant = 0
     if (gz && gzNow >= gz.until) STAFF_GAZE.delete(id)
-    else if (gz && free && walk < 0.5 && gzNow >= gz.from) {
+    else if (gz && free && walk < 0.5 && gzNow >= gz.from && !greet?.hand) {
       const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z))
+      lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -LOOK_MOST, LOOK_MOST) * (1 - walk)
+    }
+    // (item 1701: and to the one they pat on the shoulder, stood and free)
+    if (greet?.pat && !greet.hand && !patFar && free && walk < 0.5) {
+      const v = o.worldToLocal(LOOK_V.set(greet.pat.x, o.matrixWorld.elements[13], greet.pat.z))
       lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -LOOK_MOST, LOOK_MOST) * (1 - walk)
     }
     lookK.current += (lookWant - lookK.current) * Math.min(1, dt * LOOK_RATE)
@@ -1588,6 +1602,18 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       const feet = passHoldOf(pp, g[3], PASS_HOLD_NOW)
       if (feet.step < 1 || feet.rise !== 0) fig.body.position.y = fig.body.position.y * feet.step + feet.rise
+    }
+    // (item 1701: lifting a hand to whoever's come in as they work, their head and shoulders turned to them a little (at the waist, half as
+    // far as a free one turns the whole of them; STAFF_GAZE, the flow window's), their feet and hands where the work has them; eased back)
+    {
+      let want = 0
+      if (greet?.hand && gz && gzNow >= gz.from && gzNow < gz.until && fig.waist) {
+        const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z))
+        want = THREE.MathUtils.clamp(Math.atan2(v.x, v.z) - fig.body.rotation.y, -LOOK_MOST / 2, LOOK_MOST / 2)
+      }
+      headLook.current += (want - headLook.current) * Math.min(1, dt * LOOK_RATE)
+      if (want === 0 && Math.abs(headLook.current) < 1e-3) headLook.current = 0
+      if (fig.waist && headLook.current !== 0) fig.waist.rotation.y += headLook.current
     }
     // (item 1406: and put down on the bar beside a place they clear: where it is from them)
     const offX = trays ? job?.trayOff?.[0] ?? 0 : 0, offZ = trays ? job?.trayOff?.[1] ?? 0 : 0, trayTurn = trays ? job?.trayTurn ?? 0 : 0
@@ -1751,12 +1777,42 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (item 1684: and going by the one they're going out with, a little wave of the right hand, if it's free (nothing held, out to, at, or
     // sat at): up beside the shoulder, close in, a couple of flicks, down again; nothing near enough before them there to go into)
-    if (greet?.wave && fig.handR && !holder && !reach && !one && !slack && satK <= 0 && !job?.prep && job?.scrub === undefined && job?.shape === undefined
+    if ((greet?.wave || patFar) && fig.handR && !holder && !reach && !one && !slack && satK <= 0 && !job?.prep && job?.scrub === undefined && job?.shape === undefined
       && !job?.stretch && !job?.carry && job?.wipe === undefined && !(cook && fanning.current)) {
       const wv = waveOf(greetS)
       if (wv.up > 0) {
         fig.handR.position.lerp(WAVE_AT.set(WAVE_HAND[0] + wv.flick * 0.03, WAVE_HAND[1], WAVE_HAND[2]), wv.up)
         fig.handR.rotation.x *= 1 - wv.up
+      }
+    }
+    // (item 1701: busy as someone comes in, a hand lifted to them a moment (game/staff/greetMoves' handUpOf): the right if it's free, else the
+    // left, neither with both at something (a tray or what's carried, both out to a reach, the board, the sink, a rice ball, the broom, the
+    // handheld, getting up onto their seat, told off); walking, at the till, at the fire with the fan in the other hand, all the same)
+    if (greet?.hand && greetS > 0) {
+      const both = (!!holder && hold > 0.3) || !!reach || slack || (satK > 0 && satK < 1) || !!job?.prep || job?.scrub !== undefined || job?.shape !== undefined
+        || !!job?.stretch || job?.sweep !== undefined || job?.floorWipe !== undefined || !!job?.broom || hang > 0.001
+      const side = handFor(both, both || !!one || (cook && fanning.current) || job?.wipe !== undefined)
+      const hu = handUpOf(greetS), hand = side > 0 ? fig.handR : side < 0 ? fig.handL : null
+      if (hand && hu.up > 0) {
+        hand.position.lerp(HAND_UP_V.set(side * HAND_UP[0], HAND_UP[1], HAND_UP[2]), hu.up)
+        hand.rotation.x *= 1 - Math.min(1, hu.up)
+        hand.rotation.z = -side * hu.tilt
+      }
+    }
+    // (item 1701: a pat on the shoulder of one they get on with as they go home, stood and free (as the wave's, but holding: what they last held
+    // stays `holder` after it's put by): out to it on the side they're on, two pats, back; the shoulder's at their own's height)
+    if (greet?.pat && !greet.hand && !patFar && greetS > 0 && walk < 0.2 && !(holder && hold > 0.05) && !reach && !one && !slack && satK <= 0 && !job?.prep
+      && job?.scrub === undefined && job?.shape === undefined && !job?.stretch && !job?.carry && job?.wipe === undefined && !(cook && fanning.current)) {
+      const po = patOf(greetS)
+      if (po.out > 0) {
+        fig.root.updateWorldMatrix(true, false)
+        const l = fig.root.worldToLocal(PAT_V.set(greet.pat.x, fig.root.matrixWorld.elements[13], greet.pat.z)), side = patSide(l.x)
+        const hand = side > 0 ? fig.handR : fig.handL
+        if (hand) {
+          patTarget(l.x, l.z, side, PAT_T)
+          hand.position.lerp(PAT_V.set(PAT_T.x, PAT_T.y - po.dip, PAT_T.z), po.out)
+          hand.rotation.x += (-1.2 - hand.rotation.x) * po.out
+        }
       }
     }
     // (item 1694: and their hands drawn in low before them, clasped, if they're free (as the wave's))

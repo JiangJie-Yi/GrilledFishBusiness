@@ -65,47 +65,51 @@ def tris(objs):
 # =====================================================================
 # The blind's picture
 # =====================================================================
-def blind_picture(N=256, NV=320):
-    """u across it (0..1 along the wall), v down it: the slats (64 of them, 5 rows each, so it repeats down without a seam), their gaps
-    clear, the threads, the cloth along the sides"""
+def blind_picture(K=2):
+    """u across it (0..1 along the wall), v down it: the slats (64 of them, 5 rows each at K = 1, so it repeats down without a seam), their
+    gaps clear, the threads, the cloth along the sides. K: its pixels to a row of the first picture's (item 1708, the owner's 「貼圖品質要再提升」:
+    at 256 by 320 the round window's view drew a texel over two and a half pixels, the slats' edges soft; 512 by 640 now, the same slats,
+    tones and nodes)"""
     rng_ = np.random.default_rng(7)
+    N, NV = 256 * K, 320 * K
     rgb = np.zeros((NV, N, 3), np.float32)
     a = np.ones((NV, N), np.float32)
     v = np.arange(NV)
-    # (a slat every 5 pixels: 4 of split bamboo, 1 a gap between, see-through)
-    slat = (v % 5) < 4
+    # (a slat every 5 rows: 4 of split bamboo, 1 a gap between, see-through)
+    slat = (v % (5 * K)) < 4 * K
     tones = np.array([[0.80, 0.66, 0.42], [0.75, 0.60, 0.37], [0.84, 0.71, 0.48], [0.72, 0.57, 0.35]], np.float32)
-    for row in range(0, NV, 5):
+    for row in range(0, NV, 5 * K):
         t = tones[rng_.integers(len(tones))] * (0.94 + 0.08 * rng_.random())
-        rgb[row:row + 4, :] = t
+        rgb[row:row + 4 * K, :] = t
         # (the slat's own sheen down its middle, a little darker at its edges)
-        rgb[row, :] *= 0.9
-        rgb[row + 3:row + 4, :] *= 0.86
+        rgb[row:row + K, :] *= 0.9
+        rgb[row + 3 * K:row + 4 * K, :] *= 0.86
         # (a node or two along it: a short darker band)
         for _ in range(rng_.integers(0, 3)):
-            c = rng_.integers(10, N - 10)
-            rgb[row:row + 4, c:c + 3] *= 0.72
+            c = rng_.integers(10, 256 - 10) * K
+            rgb[row:row + 4 * K, c:c + 3 * K] *= 0.72
     rgb[~slat] = 0.18
     a[~slat] = 0.0
     # (the threads woven down through it, dark, a little thick where they pass over a slat)
     for u0 in (0.13, 0.31, 0.5, 0.69, 0.87):
         c = int(u0 * N)
-        rgb[:, c - 1:c + 2] = (0.24, 0.15, 0.09)
-        a[:, c - 1:c + 2] = 1.0
+        rgb[:, c - K:c + 2 * K] = (0.24, 0.15, 0.09)
+        a[:, c - K:c + 2 * K] = 1.0
     # (the cloth bound along both sides: indigo, a fine pale line in it)
     cloth = np.array([0.17, 0.22, 0.38], np.float32)
-    for sl in (np.s_[:, :9], np.s_[:, N - 9:]):
+    for sl in (np.s_[:, :9 * K], np.s_[:, N - 9 * K:]):
         rgb[sl] = cloth
         a[sl] = 1.0
-    rgb[:, 6] = rgb[:, N - 7] = (0.78, 0.74, 0.62)
+    rgb[:, 6 * K:7 * K] = rgb[:, N - 7 * K:N - 6 * K] = (0.78, 0.74, 0.62)
     # (image rows go up from the bottom: v down the blind is the picture's top to its foot)
     return rgb[::-1].copy(), a[::-1].copy()
 
 
-def head_picture():
-    """the cloth along its top: indigo, a fine pale line along it near its foot"""
-    rgb = np.zeros((16, 64, 3), np.float32) + np.array([0.17, 0.22, 0.38], np.float32)
-    rgb[4:6, :] = (0.78, 0.74, 0.62)
+def head_picture(K=2):
+    """the cloth along its top: indigo, a fine pale line along it near its foot (at K = 2, item 1708: 64 by 16, a texel over ten pixels in
+    the round window's view)"""
+    rgb = np.zeros((16 * K, 64 * K, 3), np.float32) + np.array([0.17, 0.22, 0.38], np.float32)
+    rgb[4 * K:6 * K, :] = (0.78, 0.74, 0.62)
     return rgb
 
 

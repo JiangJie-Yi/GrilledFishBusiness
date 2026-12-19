@@ -222,6 +222,8 @@ export function setIndoorDaylight(sun: number, sky: number, env = sky, win = 1) 
   e[1] = sky
   e[2] = env
   e[3] = win
+  TONE_FLASH.sun = sun; TONE_FLASH.win = win
+  if (TONE_FLASH.key !== 1 || TONE_FLASH.lit !== 0) { e[0] = sun / TONE_FLASH.key; e[3] = win * (1 + TONE_FLASH.lit) / TONE_FLASH.key }
 }
 const TONE = new THREE.Color()
 /** (item 1473) the colour of the light about the room indoors in the shop (game/world/indoorTone): its fill (the sky's soft light, the sun's
@@ -240,15 +242,21 @@ export function setIndoorTone(colour: THREE.ColorRepresentation, amount: number,
   e[9] = keep
   TONE_FLASH.gain = gain
 }
-const TONE_FLASH = { gain: 1, k: 0 }
-/** (item 1707) a near lightning strike's flash in the room: its fill `k` times brighter again for the moment (0 none), over the tone's gain
- * (setIndoorTone's); a uniform's number, no program changed */
-export function setIndoorFlash(k: number) {
-  if (k === TONE_FLASH.k) return
+const TONE_FLASH = { gain: 1, k: 0, sun: 1, win: 1, key: 1, lit: 0 }
+/**
+ * (item 1707) a lightning strike's flash, indoors: the key light (out of doors) made `key` times as bright for it, its share in the shop
+ * (setIndoorDaylight's sun and window shares) cut by as much, so the room's not lit by every far strike as the street is (the first try: the
+ * whole room went bright yellow); by the windows `win` more of it than that (0 none: the flash seen in at them), and a near one's in the room
+ * all over, its fill `k` times brighter again (0 none), over the tone's gain (setIndoorTone's). Uniforms' numbers, no program changed
+ */
+export function setIndoorFlash(k: number, key = 1, win = 0) {
+  if (k === TONE_FLASH.k && key === TONE_FLASH.key && win === TONE_FLASH.lit) return
   const lib = THREE.ShaderLib as Record<string, { uniforms: Record<string, THREE.IUniform> }>
   const e = (lib.standard.uniforms.jgsIndoorDay?.value as Float32Array | undefined) ?? DAYLIGHT
-  TONE_FLASH.k = k
+  TONE_FLASH.k = k; TONE_FLASH.key = key; TONE_FLASH.lit = win
   e[8] = TONE_FLASH.gain * (1 + k)
+  e[0] = TONE_FLASH.sun / key
+  e[3] = TONE_FLASH.win * (1 + win) / key
 }
 /** (item 1223) window `i` the daylight comes in by: its middle in the world, the way out of it (a unit vector in the world), how far into the
  * room its light goes (world units) and how much it lets in (0..1); `null` takes it away */
