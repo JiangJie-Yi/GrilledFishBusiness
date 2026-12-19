@@ -148,7 +148,9 @@ function guardedAt(w: THREE.Vector3, role: HearthRole) {
 function standAside(boss: THREE.Object3D | null) {
   const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - AWAY_CLOCK.at) / 1000))
   AWAY_CLOCK.at = now
-  const his = BOSS_BED.passing && !!boss && !!boss.parent && BOSS_BED.wayW.length > 1
+  // (item 1696: not while he's stood still out on the floor at the end of it (before the shrine, by the till): he's not coming, and one stepped
+  // aside for him there was stood 0.65 from him, inside him; those going by him then go round him (passRound), one stood by him steps back)
+  const his = BOSS_BED.passing && !!boss && !!boss.parent && BOSS_BED.wayW.length > 1 && !(ROUND_BOSS.here && ROUND_BOSS.still >= ROUND_STILL)
   TRIPPING.n = 0
   GATE_SQUEEZE.k = 0
   if (COMMUTERS.size) COMMUTERS.forEach(tripGoer)
@@ -279,6 +281,8 @@ export const PASS_ROUND = { on: true }
  * how many wanted moving and had no floor for it) */
 const ROUND_DBG = { here: false, still: 0, near: 0, most: 0, want: 0, noFloor: 0 }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __passRound: PASS_ROUND, __passRoundDbg: ROUND_DBG })
+/** slower than this (m/s) he's stood (his weight shifted from foot to foot), for those going by him */
+const ROUND_SWAY = 0.35
 const ROUND_STILL = 0.25, ROUND_GO = 0.3, ROUND_SPEED = 2.2, ROUND_UP = 0.5
 const ROUND_CLOCK = { at: 0 }
 /** what one going round him stood still had no floor for (the world's, the way they'd have gone), the last asked; the most of it this frame, the
@@ -286,9 +290,10 @@ const ROUND_CLOCK = { at: 0 }
 const SHORT = new THREE.Vector3(), BOSS_GIVE = new THREE.Vector3()
 /** the nearest of the staff stood still by him walking (where, how far), this frame */
 const NEAREST = { at: null as THREE.Vector3 | null, d: Infinity }
-type Round = { side: number; off: THREE.Vector3; offL: THREE.Vector3; drawn: THREE.Vector3; last: THREE.Vector3; go: number; still: number; sq: number }
+/** (`dir`: the way they're going, by how they've moved, eased: a customer's figure faces its group's way, not always its walk's) */
+type Round = { side: number; off: THREE.Vector3; offL: THREE.Vector3; drawn: THREE.Vector3; last: THREE.Vector3; dir: THREE.Vector3; go: number; still: number; sq: number }
 const ROUNDS = new Map<THREE.Object3D, Round>()
-const ROUND_BOSS = { last: new THREE.Vector3(), still: 0, side: 0, off: new THREE.Vector3(), seen: false }
+const ROUND_BOSS = { last: new THREE.Vector3(), still: 0, side: 0, off: new THREE.Vector3(), seen: false, here: false }
 const RB_AT = new THREE.Vector3(), RB_W = new THREE.Vector3(), RB_FWD = new THREE.Vector3(), RB_TRY = new THREE.Vector3(), RB_WANT = new THREE.Vector3()
 /** whether `w` (the world's) is in his kitchen (by the cook table: its guard's zone) */
 function inKitchen(w: THREE.Vector3) {
@@ -321,6 +326,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
   const fits = BOSS_BED.clear, round = BOSS_BED.round
   if (!PASS_ROUND.on || !boss || !boss.parent || !boss.visible || !fits || !round) {
     if (import.meta.env.DEV) { ROUND_DBG.here = false; ROUND_DBG.near = !boss ? -1 : !fits || !round ? -2 : -3 }
+    ROUND_BOSS.here = false; ROUND_BOSS.still = 0
     if (ROUNDS.size) ROUNDS.forEach((r, o) => { if (r.sq) askPass(o, 0, null) })
     ROUNDS.clear()
     return
@@ -330,10 +336,15 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
   const moved = ROUND_BOSS.seen ? Math.hypot(RB_AT.x - ROUND_BOSS.last.x, RB_AT.z - ROUND_BOSS.last.z) : 1
   ROUND_BOSS.seen = true
   ROUND_BOSS.last.copy(RB_AT)
-  ROUND_BOSS.still = moved < 0.004 ? ROUND_BOSS.still + dt : 0
+  // (stood: slower than ROUND_SWAY (m/s); waiting his turn at the gate he shifts his weight a few centimetres, and at 4 mm a frame he was
+  // never stood long, the stepping aside putting the server 0.4 to 0.5 off him over and over)
+  ROUND_BOSS.still = moved < Math.max(0.004, ROUND_SWAY * dt) ? ROUND_BOSS.still + dt : 0
   const bossStill = ROUND_BOSS.still >= ROUND_STILL
   // (out on the floor and the first gate: not his kitchen; only those on the same floor as he is (ROUND_UP: not the dorm's over him))
-  const here = !inKitchen(RB_AT)
+  // (item 1697: and stood waiting his turn just inside the first gate (gateTurn's GATE_TURN.wait short of it), by the table's end: those coming
+  // through go round him, one stood aside for him there steps back. Not walking through it: that's the stepping aside's, as before)
+  const here = !inKitchen(RB_AT) || (ROUND_BOSS.still >= ROUND_STILL && byFirstGate(RB_AT))
+  ROUND_BOSS.here = here
   if (import.meta.env.DEV) { ROUND_DBG.here = here; ROUND_DBG.still = ROUND_BOSS.still; ROUND_DBG.near = 0; ROUND_DBG.most = 0 }
   boss.getWorldDirection(RB_FWD)
   NEAREST.at = null; NEAREST.d = Infinity
@@ -351,22 +362,26 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
     const d = Math.hypot(RB_W.x - RB_AT.x, RB_W.z - RB_AT.z)
     if (!r) {
       if (d > 2 * SQUEEZE.clear + 0.3) return
-      r = { side: 0, off: new THREE.Vector3(), offL: new THREE.Vector3(), drawn: new THREE.Vector3(), last: RB_W.clone(), go: 0, still: 0, sq: 0 }
+      r = { side: 0, off: new THREE.Vector3(), offL: new THREE.Vector3(), drawn: new THREE.Vector3(), last: RB_W.clone(), dir: new THREE.Vector3(), go: 0, still: 0, sq: 0 }
       ROUNDS.set(o, r)
     }
     const own = Math.hypot(RB_W.x - r.last.x, RB_W.z - r.last.z)
+    if (own > 0.004) { r.dir.x = r.dir.x * 0.5 + ((RB_W.x - r.last.x) / own) * 0.5; r.dir.z = r.dir.z * 0.5 + ((RB_W.z - r.last.z) / own) * 0.5; r.dir.y = 0 }
     r.last.copy(RB_W)
     r.go = own > 0.004 ? ROUND_GO : Math.max(0, r.go - dt)
     r.still = own < 0.004 ? r.still + dt : 0
     RB_WANT.set(0, 0, 0)
     // (walking by him stood still: round him, their way the way they face; one of the staff stood still by him walking: he goes round them,
     // the nearest)
-    if (bossStill && r.go > 0 && !steppingAside(o)) {
-      o.getWorldDirection(RB_FWD)
+    // (item 1697: not one stepping to a nook for him just now; one easing back from it onto their way (he's stopped) is gone round as any)
+    const nook = !!AWAYS.get(o)?.to
+    if (bossStill && r.go > 0 && !nook) {
+      if (r.dir.lengthSq() > 0.25) RB_FWD.copy(r.dir)
+      else o.getWorldDirection(RB_FWD)
       roundOff(RB_W, RB_AT, RB_FWD, r, AWAY_HALF, fits, RB_WANT)
       boss.getWorldDirection(RB_FWD)
       if (SHORT.lengthSq() > BOSS_GIVE.lengthSq()) BOSS_GIVE.copy(SHORT).negate()
-    } else if (bossStill && o.userData.staffId != null && r.still >= ROUND_STILL && d < SQUEEZE.clear && d > 1e-3 && !AWAYS.has(o)) {
+    } else if (bossStill && o.userData.staffId != null && r.still >= ROUND_STILL && d < SQUEEZE.clear && d > 1e-3 && !nook) {
       // (one of the staff stood by him stood still, nearer than a body (one stood aside for him as he came, his stop by their nook): a step
       // off from him, as far as there's floor; he the rest the other way)
       r.side = 0
@@ -383,7 +398,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
     RB_TRY.subVectors(RB_WANT, r.off)
     // (as quick as they're going, those going by: the way round him is smooth along their way, so followed it's smooth; one hurrying by in a
     // rush (twice the clock, a server at a run: some 9 m/s) is only a few frames by him)
-    const rate = Math.max(ROUND_SPEED, 1.2 * own / Math.max(dt, 1e-3))
+    const rate = Math.max(ROUND_SPEED, 2 * own / Math.max(dt, 1e-3))
     const left = RB_TRY.length(), step = left > 1e-5 ? Math.min(rate * dt, r.go > 0 ? left : left * Math.min(1, dt * 12)) : 0
     if (step) r.off.addScaledVector(RB_TRY, step / left)
     if (r.off.lengthSq() < 1e-10 && d > 2 * SQUEEZE.clear + 0.3) {
@@ -391,7 +406,9 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
       ROUNDS.delete(o)
       return
     }
-    if (import.meta.env.DEV) { ROUND_DBG.near++; ROUND_DBG.most = Math.max(ROUND_DBG.most, r.off.length()) }
+    if (import.meta.env.DEV) {
+      ROUND_DBG.near++; ROUND_DBG.most = Math.max(ROUND_DBG.most, r.off.length())
+    }
     RB_TRY.copy(RB_W).add(r.off)
     o.parent.worldToLocal(RB_TRY)
     r.offL.subVectors(RB_TRY, o.position)
@@ -407,7 +424,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
       c.updateMatrixWorld(true)
     }
     // (nearer him than a body after all (the floor short): side on by him, he holds himself in (not one stood aside: theirs is the stepping aside's))
-    if (!AWAYS.has(o)) {
+    if (!AWAYS.get(o)?.to) {
       const px = RB_W.x + r.off.x, pz = RB_W.z + r.off.z, dd = Math.hypot(px - RB_AT.x, pz - RB_AT.z)
       const k = bossStill && r.go > 0 ? squeezeOf(dd, dd) : 0
       if (k > GATE_SQUEEZE.k) GATE_SQUEEZE.k = k
