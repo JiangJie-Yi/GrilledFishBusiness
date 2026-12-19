@@ -25,7 +25,7 @@ import { takeOne, takesTowel } from '@/game/guests/washroom'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
-  COAT_OFF_S, COAT_ON_S, STAND_SLOTS as UMB_SLOTS, UMB_CLOSE_AT, UMB_DOOR_S, UMB_IN_S, UMB_PUT_S, UMB_TAKE_S, coatOffBeat, coatOnBeat,
+  COAT_HANG_S, COAT_OFF_S, COAT_ON_S, COAT_TAKE_S, HOOK_SLOTS, coatHangBeat, coatTakeBeat, STAND_SLOTS as UMB_SLOTS, UMB_CLOSE_AT, UMB_DOOR_S, UMB_IN_S, UMB_PUT_S, UMB_TAKE_S, coatOffBeat, coatOnBeat,
   freeSlot, newCoatPose, umbInBeat, umbOutBeat, umbOutS, BLOW_DRIFT, BLOW_FURL_S, BLOW_GUST, BLOW_HURRY, BLOW_S, BLOWN_SHARE, FURL_SHARE,
   blowDrift, blowLean, umbBlowBeat, type UmbPose
 } from '@/game/guests/rainGear'
@@ -200,7 +200,7 @@ import { holdsStool } from '@/game/guests/stoolHold'
 import { STOOLS_HELD } from './guestbar/stoolsHeld'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { FoodDrumYard } from './guestbar/foodDrum'
-import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
+import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, COAT_RACK, hookGrip, hookTurn, freeHook, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
 import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
@@ -373,6 +373,33 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * (the street's wind a typhoon's, never still: WIND_BASE of a gust between them). Those going out wait inside for them (doorWaits) */
 const BLOW_ROOM = 0.06, BLOW_LATE = 0.1, BLOW_SEEN_T = 0.5
 const BLOW_AT = new THREE.Vector3(), BLOW_WL = new THREE.Vector3(), BLOW_PM = new THREE.Matrix4()
+/** (item 1688) how near the rack's hook they step to hang their raincoat on it or take it off (its loop's place, level: an arm and its coat's
+ * width off), and how much of the rest of the way they step as the hands go up to it */
+const COAT_ARM = 0.3, COAT_STEP = 0.6
+const HOOK_L = new THREE.Vector3(), HOOK_DIR = new THREE.Vector3()
+/** (item 1688) turned to the rack's hook as far as `turn`, a step toward it as far as `reach` (the stand's way, item 700) */
+function faceHook(g: THREE.Group, at: THREE.Vector3, turn: number, reach: number) {
+  if (!g.parent) return
+  const h = g.parent.worldToLocal(HOOK_L.copy(at))
+  const ty = Math.atan2(h.x - g.position.x, h.z - g.position.z)
+  g.rotation.y += Math.atan2(Math.sin(ty - g.rotation.y), Math.cos(ty - g.rotation.y)) * turn
+  const far = Math.hypot(h.x - g.position.x, h.z - g.position.z)
+  if (far > 1e-4) g.position.addScaledVector(HOOK_DIR.set(h.x - g.position.x, 0, h.z - g.position.z).divideScalar(far), Math.max(0, far - COAT_ARM) * COAT_STEP * reach)
+}
+/** (item 1688) the raincoat's sounds at the rack, each once: hanging it (`hanging`), its rustle off their shoulders, the two snaps of its
+ * shaking, its rustle onto the hook; taking it, its rustle off the hook, the snap, its rustle on (coatHangBeat's and coatTakeBeat's beats) */
+const HANG_SAYS: readonly [number, 'coat' | 'shake'][] = [[0.5, 'coat'], [1.01, 'shake'], [1.46, 'shake'], [2.3, 'coat']]
+const TAKE_SAYS: readonly [number, 'coat' | 'shake'][] = [[0.5, 'coat'], [1.21, 'shake'], [1.75, 'coat']]
+function coatSounds(s: Shown, g: THREE.Group, t: number, hanging: boolean) {
+  const says = hanging ? HANG_SAYS : TAKE_SAYS, from = hanging ? 0 : HANG_SAYS.length
+  let i = Math.max(from, s.coatSaid ?? 0) - from
+  while (i < says.length && t >= says[i][0]) {
+    const at = g.getWorldPosition(GEAR_P)
+    if (says[i][1] === 'coat') coatSound(at); else umbrellaSound(at, 'shake')
+    i++
+  }
+  s.coatSaid = from + i
+}
 /**
  * (item 1686) A customer walking in from the street under an open umbrella, `raw0` along their way (`waitD` the door's place on it), this
  * frame `went` of their time: the first time a typhoon's gust is hard enough (windNow's WIND_NOW) while they're out there, most of them have
@@ -5589,7 +5616,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!s.from && doorLead.len && s.t < 0.5 && shown.some((o) => o !== s && o.phase === 'enter' && !o.from && (o.t > s.t || (o.t === s.t && o.id < s.id))
           // (item 700: one with an umbrella till it's in the stand just inside: their moment at the door, the walk in, their moment there)
           // (item 1146: and their sliding the door open themselves)
-          && o.t - (o.stepHold ?? 0) < (o.gear === 'umbrella' ? UMB_IN_S + (o.doorPull ? DOOR_PULL_S : 0) + doorLead.len / (SPEED * walkSpeedOf(kindOf(o.id).kind)) : (o.doorPull ? DOOR_PULL_S : DOOR_STEP_IN_S) + doorLead.waitD / (SPEED * walkSpeedOf(kindOf(o.id).kind))) + 0.4)) {
+          && o.t - (o.stepHold ?? 0) < (o.gear === 'umbrella' ? UMB_IN_S + (o.doorPull ? DOOR_PULL_S : 0) + doorLead.len / (SPEED * walkSpeedOf(kindOf(o.id).kind))
+            // (item 1688: and one with a raincoat till it's on the rack's hook, at the same stop)
+            : (o.coatHook ?? -1) >= 0 ? COAT_HANG_S + (o.doorPull ? DOOR_PULL_S : DOOR_STEP_IN_S) + doorLead.len / (SPEED * walkSpeedOf(kindOf(o.id).kind)) : (o.doorPull ? DOOR_PULL_S : DOOR_STEP_IN_S) + doorLead.waitD / (SPEED * walkSpeedOf(kindOf(o.id).kind))) + 0.4)) {
           s.t = 0; s.stepHold = 0
         }
         // (item 1393: one of the staff in the doorway on their way in or out: not in sight yet either, till they're by)
@@ -5631,9 +5660,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (s.doorPull === undefined || (s.doorPull && pt < 0)) DOOR_PULLERS.add(g); else DOOR_PULLERS.delete(g)
           }
         }
-        const raw = umbIn ? withPause(rawDoor, doorLead.len, UMB_PUT_S * v) : rawDoor
-        // (and with a raincoat, the stop at the step its taking off first (COAT_OFF_S), then the shoes)
-        const coatS = s.gear === 'coat' ? COAT_OFF_S : 0
+        // (item 1688, the owner's 「然後可以有穿雨衣的客人，進門口前會在玄關脫掉。」: with a raincoat, at that same stop just in from the door
+        // it's taken off, shaken out and hung on the rack's hook over the umbrella stand (COAT_HANG_S); the hook kept for them as they come up
+        // to the door (none free: folded and carried in, at the step, as before (COAT_OFF_S)))
+        if (s.gear === 'coat' && !s.from && doorLead.len && s.coatHook === undefined && raw0 >= doorLead.waitD) s.coatHook = freeHook(shown, s)
+        const hangIn = s.gear === 'coat' && !s.from && !!doorLead.len && (s.coatHook ?? -1) >= 0
+        const raw = umbIn ? withPause(rawDoor, doorLead.len, UMB_PUT_S * v) : hangIn ? withPause(rawDoor, doorLead.len, COAT_HANG_S * v) : rawDoor
+        // (and with a raincoat not hung up, the stop at the step its taking off first (COAT_OFF_S), then the shoes)
+        const coatS = s.gear === 'coat' && (s.from || !doorLead.len || s.coatHook === -1) ? COAT_OFF_S : 0
         // (behind their stool they stop, pull it out, step up onto it (the owner's), then sit and slide in with it)
         const stand = len - STOOL_STAND
         // (the genkan's step one at a time (item 414): someone else on it changing their shoes, they wait a body's length back, that time
@@ -5725,6 +5759,35 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               if (far > 1e-4) g.position.addScaledVector(GEAR_Q.set(st.x - g.position.x, 0, st.z - g.position.z).divideScalar(far), Math.max(0, far - 0.42) * 0.6 * pose.reach)
             }
           } else ga.umb = -1
+        }
+        // (item 1688: hung on the rack: the hood pushed back, shrugged off, held up by its shoulders and shaken down twice, turned to the rack,
+        // up over its hook and onto it, turned back; in on their way bare)
+        // (on their way up to the door, in it: the hook not yet kept for them)
+        if (s.gear === 'coat' && !s.from && doorLead.len && s.coatHook === undefined) { const ga = gearAtOf(s); ga.coat = s.coatC ?? 0; ga.worn = true }
+        if (hangIn && g) {
+          const ga = gearAtOf(s), put = (rawDoor - doorLead.len) / v
+          ga.coat = s.coatC ?? 0
+          if (put >= 0 && put <= COAT_HANG_S) {
+            const pose = COAT_POSE.get(s.id) ?? newCoatPose()
+            COAT_POSE.set(s.id, pose)
+            coatHangBeat(put, pose)
+            if (import.meta.env?.DEV) g.userData.coatT = put
+            ga.coatPose = pose
+            ga.worn = pose.worn
+            ga.bundle = 0
+            ga.hookAt = COAT_RACK.ready ? hookGrip(s.coatHook!, ga.hookAt ?? new THREE.Vector3()) : null
+            ga.hookQ = COAT_RACK.ready ? hookTurn(ga.hookQ ?? new THREE.Quaternion()) : null
+            coatSounds(s, g, put, true)
+            if (!pose.worn) s.coatOff = true
+            if (pose.onHook) s.coatHung = true
+            if (ga.hookAt && pose.turn > 0) faceHook(g, ga.hookAt, pose.turn, pose.reach)
+          } else {
+            if (put > COAT_HANG_S) { s.coatOff = true; s.coatHung = true }
+            ga.coatPose = null
+            ga.worn = !s.coatOff
+            ga.bundle = 0
+            COAT_POSE.delete(s.id)
+          }
         }
         // (with a raincoat: at the step it's taken off first: the hands to its collar, shrugged off, folded, into the left hand; then the shoes)
         const into = (raw - stepAt(path)) / v
@@ -6122,8 +6185,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 623: with a raincoat off, the stop at the step its putting on after the shoes (COAT_ON_S): whether, fixed as they set off (the
         // Tester window's: asked each frame, it was gone the moment the coat was on, the stop that much shorter, and they were a stride and a
         // half on in a frame, 1 m)
-        s.coatLeave ??= s.gear === 'coat' && !!s.coatOff
+        s.coatLeave ??= s.gear === 'coat' && !!s.coatOff && !s.coatHung
         const coatS = s.coatLeave ? COAT_ON_S : 0
+        // (item 1688: their raincoat on the rack by the door: taken down and put on at the stop just in from it, as an umbrella's taken out of
+        // the stand there; whether, fixed as they set off)
+        s.hookLeave ??= s.gear === 'coat' && !!s.coatHung
         // (item 838, the Tester window's: hurried out at closing (SHOP.hurry), all of them up at once, they queued at the till four of the
         // game's minutes each, the last out 54 minutes past closing time: those set off after it's called pay in half the time, the
         // register's reading and its drawer keeping step (TILL_STATE follows the same k); fixed as they set off, so it never jumps mid-way)
@@ -6284,7 +6350,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1146: going, they slide it open themselves just in from it, as coming in (their right hand, the pull on their right; their
         // umbrella once it's out of the stand), if it's shut and no one else's hand is on it: decided as they come up to it)
         if (doorLead.len && s.doorPullOut === undefined && toDoor >= inAt) s.doorPullOut = DOOR_OPEN.k < 0.15 && (!DOOR_PULL.by || DOOR_PULL.by === g)
-        const inHold = doorLead.len ? ((s.doorPullOut ? DOOR_PULL_S : DOOR_SLIDE_S) + (s.umbLeave ? UMB_TAKE_S : 0)) * v : 0
+        const takeS = (s.umbLeave ? UMB_TAKE_S : 0) + (s.hookLeave ? COAT_TAKE_S : 0)
+        const inHold = doorLead.len ? ((s.doorPullOut ? DOOR_PULL_S : DOOR_SLIDE_S) + takeS) * v : 0
         const d = Math.max(0, Math.min(lp.len, Math.max(back, withPause(toDoor, inAt, inHold))))
         // (item 1462: whoever's on their way in through it, the staff too, let by first, stood there, the last of their moment at it)
         if (toDoor < inAt) s.doorWait = 0
@@ -6293,7 +6360,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           s.doorWait = (s.doorWait ?? 0) + tick(dt)
         }
         if (doorLead.len && g) {
-          const pt = (toDoor - inAt) / v - (s.umbLeave ? UMB_TAKE_S : 0), ga = gearAtOf(s)
+          const pt = (toDoor - inAt) / v - takeS, ga = gearAtOf(s)
           if (s.doorPullOut && pt >= 0 && pt < DOOR_PULL_S) {
             const b = doorPullBeat(pt)
             // (the pull's genkan face where it's drawn to)
@@ -6311,7 +6378,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (s.doorPullOut === undefined || (s.doorPullOut && pt < 0)) DOOR_PULLERS.add(g); else DOOR_PULLERS.delete(g)
           }
         }
-        if (g) { if (s.umbLeave && toDoor >= inAt && toDoor < inAt + inHold) DOOR_BOUND.add(g); else DOOR_BOUND.delete(g) }
+        if (g) { if ((s.umbLeave || s.hookLeave) && toDoor >= inAt && toDoor < inAt + inHold) DOOR_BOUND.add(g); else DOOR_BOUND.delete(g) }
         const { p, dir } = alongPath(lp.path, lp.len - d)
         // (item 1462: in line for the till, or for the step, they'll stop there)
         // (item 1495: up in the room before the step, or at it, as tillWait has it: its stop's in the walk's own terms, the shoes' time in them)
@@ -6338,7 +6405,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1496: walked, and at the step at the end of it turned round to their way out)
         shoeStep(s, g, (raw - shoeRaw) / v, false, v, Math.atan2(-dir.x, -dir.z))
         // (item 623, part three: then the raincoat: out of the left hand, shaken open, arms into it, the collar set)
-        if (s.gear === 'coat') {
+        if (s.gear === 'coat' && !s.hookLeave) {
           const ga = gearAtOf(s), intoC = (raw - shoeRaw) / v - shoesS(s, false)
           ga.coat = s.coatC ?? 0
           if (coatS > 0 && intoC >= 0 && intoC <= COAT_ON_S) {
@@ -6355,6 +6422,33 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             COAT_POSE.delete(s.id)
           }
           ga.worn = !s.coatOff
+        }
+        // (item 1688: their raincoat off the rack's hook at the stop just in from the door: turned to it, lifted off, turned back, shaken out once,
+        // shrugged on, the hood or collar set; then the door)
+        if (s.hookLeave && g) {
+          const ga = gearAtOf(s), take = (toDoor - inAt) / v
+          ga.coat = s.coatC ?? 0
+          ga.bundle = 0
+          if (take >= 0 && take <= COAT_TAKE_S) {
+            const pose = COAT_POSE.get(s.id) ?? newCoatPose()
+            COAT_POSE.set(s.id, pose)
+            coatTakeBeat(take, pose)
+            if (import.meta.env?.DEV) g.userData.coatT = -take
+            ga.coatPose = pose
+            ga.worn = pose.worn
+            const slot = s.coatHook ?? -1
+            ga.hookAt = COAT_RACK.ready && slot >= 0 ? hookGrip(slot, ga.hookAt ?? new THREE.Vector3()) : null
+            ga.hookQ = COAT_RACK.ready ? hookTurn(ga.hookQ ?? new THREE.Quaternion()) : null
+            coatSounds(s, g, take, false)
+            if (!pose.onHook) s.coatHung = false
+            if (pose.worn) s.coatOff = false
+            if (ga.hookAt && pose.turn > 0) faceHook(g, ga.hookAt, pose.turn, pose.reach)
+          } else {
+            if (take > COAT_TAKE_S) { s.coatHung = false; s.coatOff = false; s.coatHook = -1 }
+            ga.coatPose = null
+            ga.worn = !s.coatOff
+            COAT_POSE.delete(s.id)
+          }
         }
         // (and their umbrella out of the stand (item 700: by the shoe cupboard, at the stop just in from the door): turned to it, taken out,
         // turned back; carried out furled, tip down; out past the door, raining, opened over them, dry held furled; then they go. The beat's
@@ -6399,12 +6493,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const leaveFade = doorLead.len ? 0.3 : 0.9
         // (item 623: not while they're at the stand taking their umbrella: they fade once they've it in hand, open or furled)
         // (item 700: taken out just inside, and raining, not till it's opened out past the door)
-        const atStand = !!s.umbLeave && (s.umbIn || (!!s.outWet && (s.outT ?? 0) < umbOutS(true) - UMB_TAKE_S))
+        const atStand = (!!s.umbLeave && (s.umbIn || (!!s.outWet && (s.outT ?? 0) < umbOutS(true) - UMB_TAKE_S))) || (!!s.hookLeave && !!s.coatHung)
         if (atStand) s.fadeT = 0
         else if (lp.len - d < leaveFade) s.fadeT = (s.fadeT ?? 0) + dt
         s.fade = Math.max(0, Math.min(1, Math.max((lp.len - d) / leaveFade, 1 - (s.fadeT ?? 0) / FADE_S)))
         // (and if they've somehow not got out in all the time it can take, they're gone all the same)
-        if ((d >= lp.len && s.fade <= 0) || raw > lp.len + (PAY_S * s.paySpan + shoesS(s, false) + COAT_ON_S + DOOR_SLIDE_S + 2 + 8) * v) done.push(s.id)
+        if ((d >= lp.len && s.fade <= 0) || raw > lp.len + (PAY_S * s.paySpan + shoesS(s, false) + Math.max(COAT_ON_S, COAT_TAKE_S) + DOOR_SLIDE_S + 2 + 8) * v) done.push(s.id)
       }
       // (their stool where it's been moved to by hand: sat on it there, and stepped up to it and away from it there)
       const mk = SEAT_MARKS.get(s.seat), fr = frame.current
@@ -6467,6 +6561,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       let changed = false
       for (let i = 0; i < UMB_SLOTS; i++) if (now[i] !== UMB_STAND.colours[i]) { UMB_STAND.colours[i] = now[i]; changed = true }
       if (changed) UMB_STAND.ver++
+    }
+    // (item 1688: and what hangs on the raincoat rack by the door: each one's whose coat's on it, on their hook)
+    {
+      const now = COAT_RACK.now
+      now.fill(-1)
+      for (const s of shown) if (s.coatHung && (s.coatHook ?? -1) >= 0) now[s.coatHook!] = s.coatC ?? 0
+      let changed = false
+      for (let i = 0; i < HOOK_SLOTS; i++) if (now[i] !== COAT_RACK.colours[i]) { COAT_RACK.colours[i] = now[i]; changed = true }
+      if (changed) COAT_RACK.ver++
     }
     // (item 1526: their food first come, sat: some put their hands together for it, a beat after its hop, once their hands are free (no drink
     // at their mouth, no phone or book going away; still full after GASSHO_WAIT, none), and say so (開動了) as their hands meet)

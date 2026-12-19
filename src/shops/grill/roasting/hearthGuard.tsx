@@ -6,6 +6,9 @@ import * as THREE from 'three'
 import { FIGURES, CARRIED, ALONG, LAY } from '@/shops/grill/bar'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
 import { dozeVisits, dozeVisitsDrawn } from '@/shops/grill/staff/dozeVisit'
+import { GATE_LINES } from '@/game/staff/gateTurn'
+import { SQUEEZE, nearFirstGate, nookFor, squeezeOf } from '@/game/staff/squeezeBy'
+import { PASS_ASKS } from '@/shops/grill/guestbar/passSqueeze'
 import { HEARTH_ZONES } from './kitchen'
 
 const GUARD_AT = new THREE.Vector3(), GUARD_LOCAL = new THREE.Vector3(), GUARD_INV = new THREE.Matrix4(), GUARD_SHIFT = new THREE.Vector3(), GUARD_HELD = new THREE.Vector3()
@@ -26,7 +29,52 @@ export const WALK_IJ = new THREE.Vector3()
 const AWAY_CLEAR = 0.5, AWAY_OFF = 0.45, AWAY_HALF = 0.14, AWAY_AHEAD = 2.4, AWAY_PAST = 0.35, AWAY_SPEED = 2.2, AWAY_STILL = 0.25, AWAY_REACH = 1.2
 type Away = { off: THREE.Vector3; offL: THREE.Vector3; drawn: THREE.Vector3; last: THREE.Vector3; still: number; to: THREE.Vector3 | null; at: number
   /** (in development: how far they went on their own this frame, and how far the step aside moved them) */
-  own?: number; aside?: number }
+  own?: number; aside?: number
+  /** (item 1687) by the first gate: how much they're squeezing past him (game/staff/squeezeBy's squeezeOf), and when (ms) a place to step to was
+   * last looked for there and none found */
+  sq?: number; looked?: number }
+/** (item 1687) how much the owner's holding himself in this frame for those he's going by stood aside by the first gate (squeezeBy's squeezeOf:
+ * as much as they squeeze past him; staff/Boss's, a frame after: his hands in, his waddle held); off: as before (dev: `__squeezeBy.on = false`) */
+export const GATE_SQUEEZE = { k: 0, on: true }
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __squeezeBy: GATE_SQUEEZE })
+const SQ_FWD = new THREE.Vector3(), SQ_STEP = new THREE.Vector3()
+/** whether a point (the world's) is by the first gate (squeezeBy's nearFirstGate, in the frame of its line, GATE_LINES[0]) */
+function byFirstGate(w: THREE.Vector3) {
+  const L = GATE_LINES[0]
+  if (!L) return false
+  const dx = w.x - L.x, dz = w.z - L.z
+  return nearFirstGate(dx * L.lx + dz * L.lz, dx * L.ax + dz * L.az)
+}
+/** (item 1687) whether one could step from `from` to `to` (the world's) along the floor: nothing on the shop's floor map in the way of a body
+ * turned sideways (AWAY_HALF) every 10 cm of it, the kitchen's dais' edge among it */
+function openTo(from: THREE.Vector3, to: THREE.Vector3, round: (w: THREE.Vector3, r: number) => boolean) {
+  const d = Math.hypot(to.x - from.x, to.z - from.z), n = Math.ceil(d / 0.1)
+  for (let i = 1; i < n; i++) if (!round(SQ_STEP.set(from.x + (to.x - from.x) * (i / n), from.y, from.z + (to.z - from.z) * (i / n)), AWAY_HALF)) return false
+  return true
+}
+/** (item 1687) one stood by the first gate squeezing past him `k` (0: as they were) as he goes by (at `bx`, `bz`, the world's, facing as `boss`
+ * does): asked of the shop's squeezing past (guestbar/passSqueeze's PASS_ASKS: he's not one it finds going by, nor stood aside), turned side on
+ * to him, their head to him, the breath in and the belly back, a tray up, as two going by each other anywhere (item 1691: never sized) */
+function askPass(o: THREE.Object3D, k: number, boss: THREE.Object3D | null, bx = 0, bz = 0) {
+  if (!(k > 1e-3) || !boss) { PASS_ASKS.delete(o); return }
+  boss.getWorldDirection(SQ_FWD)
+  const fl = Math.hypot(SQ_FWD.x, SQ_FWD.z) || 1
+  let ask = PASS_ASKS.get(o)
+  if (!ask) PASS_ASKS.set(o, (ask = { k: 0, x: 0, z: 0, ux: 0, uz: 1, at: 0 }))
+  ask.k = k; ask.x = bx; ask.z = bz; ask.ux = SQ_FWD.x / fl; ask.uz = SQ_FWD.z / fl; ask.at = performance.now()
+}
+/** (item 1687) the nook's search by the first gate (squeezeBy's nookFor): his way and from how far along it, whose (the table's guard's role),
+ * the floor map's round check; where it's found */
+const NOOK_GO = { way: [] as THREE.Vector3[], from: 0, role: 'other' as HearthRole, round: null as ((w: THREE.Vector3, r: number) => boolean) | null }
+const NOOK_AT = { x: 0, z: 0 }
+const nookOff = (x: number, z: number) => alongWay(NOOK_GO.way, x, z, NOOK_GO.from)
+/** room there for them drawn in (SQUEEZE.room), the way there from where they stand (AWAY_W) open, and not where the table's guard keeps them out */
+function nookFits(x: number, z: number) {
+  const round = NOOK_GO.round
+  if (!round) return false
+  AWAY_TRY.set(x, AWAY_W.y, z)
+  return !guardedAt(AWAY_TRY, NOOK_GO.role) && round(AWAY_TRY, SQUEEZE.room) && openTo(AWAY_W, AWAY_TRY, round)
+}
 const AWAYS = new Map<THREE.Object3D, Away>()
 /** (item 1393) one on a way that others stand aside off: how far along it they are, and how far past one they are before that one steps back: the owner;
  * one of the staff, as broad as whoever they're going by */
@@ -47,7 +95,9 @@ const tripGoer = (c: { trip?: boolean; way?: THREE.Vector3[]; at?: number }) => 
 function inWhose(boss: boolean, free: boolean) {
   IN_WAY.go = null; IN_WAY.at = 0; IN_WAY.off = Infinity
   if (boss) {
-    const [at, off] = alongWay(BOSS_GOER.way, AWAY_W.x, AWAY_W.z, Math.max(0, BOSS_GOER.at - AWAY_PAST))
+    // (item 1687: from as far behind him as any stood aside for him by the first gate step back, a body (squeezeBy's SQUEEZE.behind); the
+    // same for the rest, AWAY_PAST behind him: nearer him than that's ahead of it)
+    const [at, off] = alongWay(BOSS_GOER.way, AWAY_W.x, AWAY_W.z, Math.max(0, BOSS_GOER.at - SQUEEZE.behind))
     IN_WAY.go = BOSS_GOER; IN_WAY.at = at; IN_WAY.off = off
     if (!free || (off < AWAY_CLEAR + 0.2 && at - BOSS_GOER.at > -AWAY_PAST)) return
   }
@@ -99,6 +149,7 @@ function standAside(boss: THREE.Object3D | null) {
   AWAY_CLOCK.at = now
   const his = BOSS_BED.passing && !!boss && !!boss.parent && BOSS_BED.wayW.length > 1
   TRIPPING.n = 0
+  GATE_SQUEEZE.k = 0
   if (COMMUTERS.size) COMMUTERS.forEach(tripGoer)
   if (!his && !TRIPPING.n && !AWAYS.size) return
   // (one gone (a customer out of the door, a cook home: taken out of FIGURES as they went, so never looked at below) let go of, not kept,
@@ -119,10 +170,15 @@ function standAside(boss: THREE.Object3D | null) {
     o.getWorldPosition(AWAY_W)
     // (where they are along his way, and how far off it: from just behind him on)
     inWhose(his, free)
-    const go = IN_WAY.go, on = !!go, at = IN_WAY.at, off = IN_WAY.off, past = go ? go.past : AWAY_PAST, goAt = go ? go.at : 0
+    const go = IN_WAY.go, on = !!go, at = IN_WAY.at, off = IN_WAY.off, goAt = go ? go.at : 0
+    // (item 1687: one of the staff by the first gate, for him, in his way as far off it as he and they'd touch (squeezeBy's SQUEEZE.clear), and
+    // stood aside till he's a body past them, not AWAY_PAST: he's as long front to back as they are, and they'd step back into his back. Not the
+    // customers: one sat by it is drawn as they sit)
+    const gate = GATE_SQUEEZE.on && go === BOSS_GOER && o.userData.staffId != null && byFirstGate(AWAY_W), wide = gate ? SQUEEZE.clear : AWAY_CLEAR
+    const past = go ? (gate ? Math.max(go.past, SQUEEZE.behind) : go.past) : AWAY_PAST
     const ahead = at - goAt
     if (!a) {
-      if (!on || off > AWAY_CLEAR + 0.2 || ahead < 0 || ahead > AWAY_AHEAD + 0.6) return
+      if (!on || off > wide + 0.2 || ahead < 0 || ahead > AWAY_AHEAD + 0.6) return
       a = { off: new THREE.Vector3(), offL: new THREE.Vector3(), drawn: new THREE.Vector3(), last: AWAY_W.clone(), still: 0, to: null, at }
       AWAYS.set(o, a)
       // (for those going by to see where they'll be stood: staff/goBy)
@@ -134,16 +190,29 @@ function standAside(boss: THREE.Object3D | null) {
     a.last.copy(AWAY_W)
     if (import.meta.env.DEV) a.own = own
     AWAY_WANT.set(0, 0, 0)
-    const inWay = on && off < AWAY_CLEAR + (a.to ? 0.15 : 0) && ahead > -past && ahead < AWAY_AHEAD
+    const inWay = on && off < wide + (a.to ? 0.15 : 0) && ahead > -past && ahead < AWAY_AHEAD
     // (set off on their own again: back onto their own way as they go, not drawn off it all the way)
     if (AWAY_FIX.c && a.to && a.still === 0 && own > 0.004) a.to = null
     // (how long they've to stand before they step aside: less the nearer he is, as long as he takes to come up to them)
     const still = AWAY_FIX.b ? Math.min(AWAY_STILL, Math.max(AWAY_QUICK, (ahead - AWAY_CLEAR) / AWAY_JOG)) : AWAY_STILL
     if (go && inWay && !a.to && a.still >= still && (!clear || clear(AWAY_W, AWAY_HALF))) {
-      // (the nook: the nearest place round them, rings of 10 cm out to AWAY_REACH, sixteen ways each (back toward him only if nearer by a
-      // hand), AWAY_OFF off his way ahead and clear for a body turned sideways)
       let best: THREE.Vector3 | null = null, bestCost = Infinity
-      for (let r = 0.1; r <= AWAY_REACH + 1e-6 && !best; r += 0.1) for (let k = 0; k < 16; k++) {
+      // (item 1687: by the first gate, a body clear of his way if there's anywhere for it, else as far off it as there's floor for them (squeezeBy's
+      // nookCost), out to SQUEEZE.reach, room all round it for them drawn in (SQUEEZE.room) and nothing between: 12-13, a server waiting
+      // outside it to come in stepped 0.58 off his way out (the nearest place 0.45 off it), his belly and hands 0.30 to 0.38 into them; rings
+      // of 5 cm (of 10, the furthest off his way there was 0.74, not 0.785: tests/bdd/squeeze-by). Looked for again a fifth of a second after
+      // none's found, not every frame)
+      const round = BOSS_BED.round
+      if (gate && round && !(a.looked && now - a.looked < 200)) {
+        // (further off it than they stand, by a hand at least: one stood clear of the old AWAY_CLEAR not moved nearer it)
+        NOOK_GO.way = go.way; NOOK_GO.from = Math.max(0, goAt - past); NOOK_GO.role = role; NOOK_GO.round = round
+        if (nookFor(AWAY_W.x, AWAY_W.z, at, Math.max(AWAY_OFF, off + 0.05), nookOff, nookFits, NOOK_AT)) best = new THREE.Vector3(NOOK_AT.x, AWAY_W.y, NOOK_AT.z)
+        else a.looked = now
+      }
+      // (the nook: the nearest place round them, rings of 10 cm out to AWAY_REACH, sixteen ways each (back toward him only if nearer by a
+      // hand), AWAY_OFF off his way ahead and clear for a body turned sideways; item 1687: by the first gate, where there's no room as above,
+      // and only for one nearer his way than AWAY_CLEAR, as before)
+      if (!best && off < AWAY_CLEAR) for (let r = 0.1; r <= AWAY_REACH + 1e-6 && !best; r += 0.1) for (let k = 0; k < 16; k++) {
         const ang = (k / 16) * Math.PI * 2
         AWAY_TRY.set(AWAY_W.x + Math.cos(ang) * r, AWAY_W.y, AWAY_W.z + Math.sin(ang) * r)
         const [tAt, tOff] = alongWay(go.way, AWAY_TRY.x, AWAY_TRY.z, Math.max(0, goAt - past))
@@ -177,10 +246,19 @@ function standAside(boss: THREE.Object3D | null) {
       c.position.copy(GUARD_HELD)
       c.updateMatrixWorld(true)
     }
+    // (item 1687: by the first gate, they squeeze past him as he goes by them closer than a body between their middles and his way, and he holds
+    // himself in as much (squeezeBy's squeezeOf): the owner's 「如果過窄人物就會縮腹彼此讓道」, as poses (item 1691), neither sized)
+    if (go && gate && his && boss) {
+      const px = AWAY_W.x + a.off.x, pz = AWAY_W.z + a.off.z
+      const k = squeezeOf(alongWay(go.way, px, pz, Math.max(0, goAt - past))[1], Math.hypot(px - AWAY_BOSS.x, pz - AWAY_BOSS.z))
+      if (k > GATE_SQUEEZE.k) GATE_SQUEEZE.k = k
+      a.sq = k
+      askPass(o, k, boss, AWAY_BOSS.x, AWAY_BOSS.z)
+    } else if (a.sq) { a.sq = 0; askPass(o, 0, null) }
   })
 }
-/** one let go of: back at their own place, or gone */
-function letGo(o: THREE.Object3D) { AWAYS.delete(o); delete o.userData.aside }
+/** one let go of: back at their own place (and no more squeezing past him by the first gate), or gone */
+function letGo(o: THREE.Object3D) { PASS_ASKS.delete(o); AWAYS.delete(o); delete o.userData.aside }
 /** (after the guard: where each of them is drawn, to know next frame whether their own frame's put them again) */
 function standAsideDrawn() {
   AWAYS.forEach((a, o) => { a.drawn.copy(o.position) })
