@@ -1,6 +1,6 @@
 import { toss, type Waste } from '@/game/service/bins'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { warmLater } from '@/scene/render/Prewarm'
 import { PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
 import { CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
@@ -416,18 +416,28 @@ export const STICKS_ON = [[-0.02, 0.6], [0.015, -0.4], [-0.035, 1.3], [0.03, 0.1
 export const BONES_ON = [[0.0, -0.025, 0.25], [0.01, 0.03, -0.35]] as const
 /** where it rides once the plate's up on the tray: on the plate, at its middle */
 export const GLASS_ON: [number, number, number] = [0.02, 0, 0.02]
-/** a used tissue crumpled into a ball (a lumpy little ball, its points pushed in and out); on the plate once it's taken up with it */
+/** a used tissue crumpled into a ball (a lumpy little ball, its points pushed in and out); on the plate once it's taken up with it. (Item 1670,
+ * the owner's 「衛生紙球要有黑邊」: inked as the plates round it are (plates' inkTissue). Each corner pushed by where it is, not by its place in
+ * the list: three's polyhedra come with every face's own corners, so a corner three faces share was pushed three ways and the ball came apart
+ * in cracks; its corners then welded, one corner one normal, so the line goes round it unbroken) */
 export const CRUMPLE_GEO = (() => {
   const g = new THREE.IcosahedronGeometry(0.018, 1)
   const p = g.attributes.position as THREE.BufferAttribute
   for (let i = 0; i < p.count; i++) {
-    const k = 0.72 + 0.5 * Math.abs((Math.sin(i * 12.9898 + p.getX(i) * 311) * 43758.5453) % 1)
-    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k)
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const k = 0.72 + 0.5 * Math.abs((Math.sin(Math.round(x * 1e4) * 12.9898 + Math.round(y * 1e4) * 78.233 + Math.round(z * 1e4) * 37.719) * 43758.5453) % 1)
+    p.setXYZ(i, x * k, y * k * 0.8, z * k)
   }
-  g.computeVertexNormals()
-  return g
+  g.deleteAttribute('normal')
+  g.deleteAttribute('uv')
+  const w = mergeVertices(g, 1e-6)
+  g.dispose()
+  w.computeVertexNormals()
+  return w
 })()
 export const CRUMPLE_MAT = new THREE.MeshToonMaterial({ color: '#f7f5ef' })
+/** (item 1670) the tissue's ink line's width (its plate's frame, the bar's: the plate's own line, its back faces 3% out, is about 3 mm of it) */
+export const CRUMPLE_INK = 0.0022
 export const TISSUE_ON: [number, number, number] = [-0.035, 0.006, 0.025]
 /** how long a customer wipes their mouth with a tissue before getting up */
 // (the reach down to their drawer for the tissue first (item 269), then the wipe; item 1565: then it crumpled and put down by their plate

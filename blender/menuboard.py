@@ -1,15 +1,19 @@
 """The menu board out in front of the door (item 1498, the owner's, 2026-12-11: 「門口外可以放一個菜單」), menuBoard.glb, node "MenuBoard", in
 the street's units (the people 1.5 to 1.7, the stone lantern beside the steps 1.02): a roofed A-frame chalkboard (屋根付き立て看板) as small
 izakaya put out on the street, the menu chalked on it. Two framed boards leaning together, their feet spread, a little gabled roof of
-copper over where they meet (it keeps the rain off the chalk), an iron stay each side between them low down so they can't spread.
+copper over where they meet (it keeps the rain off the chalk), a folding iron stay each side between them low down so they can't spread
+(item 1658, the owner's 「關節處需做出」: two flat straps riveted where they lap at the middle, the joint it folds at, each pinned to the
+inner side of its board's stile).
 
   MenuWood    all its wood, copper and iron, one picture for all of it (one draw): its left half hinoki, plain and honey-coloured, its
               grain along each piece (the stiles', the rails', the ridge beam's, the roof boards' undersides); its right half the roof's
               copper gone green (緑青): the field between the battens (their shadows painted in it), the battens' and the ridge cap's, the
-              edges' browner; a corner of that dark iron (the stays). Each wooden piece's faces fitted into its own part of the
+              edges' browner; a corner of that dark iron (the stays' straps, rivets and pins). Each wooden piece's faces fitted into its own part of the
               picture, a window of it of its own (no two pieces' grain alike), the grain along its length; nothing repeats past its part.
-  MenuSlate   the boards' slates, set 8 mm back in their frames: the game draws on them (both outer faces run 0..1 across their slate, u
-              left to right and v up as it's read from in front of it; their edges and backs at a corner of it, plain slate)
+  MenuSlate   the boards' slates, set 8 mm back in their frames: the game draws on them (item 1657, the owner's 「背面不該顯示」: the
+              front's outer face over the picture's left half, the menu, the back's over its right half, a slate wiped clean; u left to
+              right and v up as it's read from in front of it). Plywood painted as a chalkboard on its face only: their backs and edges
+              (the inside of the A) bare hinoki, MenuWood (「內側用木板」)
 
 Built with its foot at y 0 (Blender's z), its middle over the origin, one board toward +z (the game's front, Blender's -y) and one toward
 -z; its width across x. Its feet cut level with the ground (leaned, a square-cut foot stood on one edge) and 3 mm into it. Low-poly: boxes,
@@ -55,8 +59,16 @@ CAP_RUN, CAP_OVER, CAP_SINK = 0.032, 0.005, 0.002
 BEAM_W, BEAM_IN = 0.022, 0.008
 #: the stiles' feet: built this far down their length, then cut level at FOOT_DOWN under the ground
 FOOT_IN, FOOT_DOWN = 0.012, 0.003
-#: the stays: how high (between the stiles) and how thick
-STAY_Y, STAY_R = 0.3, 0.006
+#: the stays: how high (between the stiles)
+STAY_Y = 0.3
+#: (item 1658) their straps: thickness, height, the gap between the two where they lap; how far past the middle each runs, how far along
+#: its stile's side its end lies (behind the slate: its back's 12 mm in from the board's back, the strap's top corner 9.6 mm, its pin's
+#: boss 8); the rivet's radius and how far its heads stand out, the pins' radius and heads, the back strap's boss
+STRAP_T, STRAP_H, STRAP_GAP = 0.003, 0.016, 0.0008
+STRAP_LAP, STRAP_GRIP, STRAP_OFF = 0.016, 0.008, 0.0003
+RIVET_R, RIVET_HEAD, PIN_R, PIN_HEAD, BOSS_R = 0.0035, 0.0016, 0.0028, 0.0014, 0.004
+#: (item 1657) where the slates' picture parts: the front's page (the menu) left of it, the back's (plain slate) right of it
+SLATE_PAGE = 0.5
 
 TILT = math.atan2(S, H)
 L = math.hypot(S, H)
@@ -201,8 +213,8 @@ def iron_uv(o):
         d.uv = IRON_UV
 
 
-def board(name):
-    """one board as it stands at the front, built upright in its own frame (x across, z up its length from its foot at 0, its face toward -y,
+def board(name, page):
+    """one board (`page` 0 the front, 1 the back: which half of the slates' picture its face shows) as it stands at the front, built upright in its own frame (x across, z up its length from its foot at 0, its face toward -y,
     its back at y 0), then leaned: its foot out at -S, its top at the middle"""
     parts = []
     for k in (-1, 1):
@@ -220,12 +232,23 @@ def board(name):
     sx0, sx1 = -W / 2 + B - 0.002, W / 2 - B + 0.002
     sz0, sz1 = LEG + B - 0.002, L - B - 0.003 + 0.002
     slate = box(f"{name}Slate", sx0, sx1, -T + SLATE_BACK, -T + SLATE_BACK + SLATE_T, sz0, sz1, SLATE)
-    # (its outer face's picture 0..1 over the slate, read from in front of it; the rest of it a corner of plain slate)
+    # (item 1657, the owner's 「背面不該顯示」「內側用木板」: plywood painted as a chalkboard on its face. Its outer face on its page of the
+    # game's picture (the front's the menu, the back's a slate wiped clean), read from in front of it; its back (the inside of the A) and its
+    # edges bare hinoki, a window of the wood's picture of their own, the grain up the board (its own random, the other pieces' windows kept
+    # as they were))
+    slate.data.materials.append(WOOD)
+    u0, u1 = (0.0, SLATE_PAGE) if page == 0 else (SLATE_PAGE, 1.0)
+    rw = random.Random(1657 + page)
+    wu, wv = (WOOD_AT[2] - WOOD_AT[0]) * 0.8, (WOOD_AT[3] - WOOD_AT[1]) * 0.9
+    su, sv = WOOD_AT[0] + rw.random() * (WOOD_AT[2] - WOOD_AT[0] - wu), WOOD_AT[1] + rw.random() * (WOOD_AT[3] - WOOD_AT[1] - wv)
     uvl = slate.data.uv_layers[0]
     for pg in slate.data.polygons:
+        face = pg.normal.y < -0.7
+        pg.material_index = 0 if face else 1
         for li in pg.loop_indices:
             c = slate.data.vertices[slate.data.loops[li].vertex_index].co
-            uvl.data[li].uv = (((c.x - sx0) / (sx1 - sx0), (c.z - sz0) / (sz1 - sz0)) if pg.normal.y < -0.7 else (0.002, 0.002))
+            s, q = (c.x - sx0) / (sx1 - sx0), (c.z - sz0) / (sz1 - sz0)
+            uvl.data[li].uv = (u0 + s * (u1 - u0), q) if face else (su + s * wu, sv + q * wv)
     parts.append(slate)
     o = join(parts, name)
     # (leaned: the foot out at -S, the top in at the middle)
@@ -241,8 +264,8 @@ def applied(o):
     return o
 
 
-front = board("MenuFront")
-back = board("MenuBack")
+front = board("MenuFront", 0)
+back = board("MenuBack", 1)
 back.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ back.matrix_world
 for o in (front, back):
     applied(o)
@@ -357,19 +380,57 @@ for o in roof:
 print("MENUBOARD_ROOF_TRIS", sum(len(p.vertices) - 2 for o in roof for p in o.data.polygons), "BEAM_FOOT", round(foot, 4))
 
 
-# ---- the stays: between the boards' stiles inside, at STAY_Y, a thin iron bar each side, 4 mm into each board's back
+# ---- the stays (item 1658, the owner's 「關節處需做出」: one plain bar ran from board to board): a folding stay each side at STAY_Y, as
+# such boards have. Two flat iron straps, each lying along the inner side of its board's stile, its end pinned to it there; lapped at the
+# middle, side by side, and riveted through there: the joint it folds at. The back board's strap stands off its stile by the front one's
+# thickness, on a round boss under its pin. All on the picture's iron corner; the caps of the round parts laddered as they're exported
 def lean_y(z_up):
     """where a board's back face is (its y, toward the front's foot) at a height over the ground"""
     return -S + (z_up / math.cos(TILT)) * math.sin(TILT)
 
 
+def rod_x(name, x0, x1, y, z, r, segs):
+    """a short round rod along x from x0 to x1, its ends flat, its middle at (y, z): a rivet, a pin, a boss"""
+    import bmesh
+    bm_ = bmesh.new()
+    bmesh.ops.create_cone(bm_, cap_ends=True, cap_tris=False, segments=segs, radius1=r, radius2=r, depth=abs(x1 - x0))
+    bmesh.ops.transform(bm_, matrix=Matrix.Translation(((x0 + x1) / 2, y, z)) @ Matrix.Rotation(math.pi / 2, 4, "Y"), verts=bm_.verts)
+    me = bpy.data.meshes.new(name)
+    bm_.to_mesh(me)
+    bm_.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(WOOD)
+    me.uv_layers.new(name="UVMap")
+    iron_uv(o)
+    return o
+
+
 stays = []
+y0 = lean_y(STAY_Y)
 for k in (-1, 1):
-    xm = k * (W / 2 - B / 2)
-    y0 = lean_y(STAY_Y)
-    bar = box(f"MenuStay{k}", xm - STAY_R, xm + STAY_R, y0 - 0.004, -y0 + 0.004, STAY_Y - STAY_R, STAY_Y + STAY_R, WOOD)
-    iron_uv(bar)
-    stays.append(bar)
+    # (the stiles' inner sides, the board's middle toward -k from them; the front strap 0.3 mm off its stile's side, the back one beside it)
+    xi, d = k * (W / 2 - B), -k
+    xs = lambda a: xi + d * a  # noqa: E731
+    f0, f1 = xs(STRAP_OFF), xs(STRAP_OFF + STRAP_T)
+    b0, b1 = xs(STRAP_OFF + STRAP_T + STRAP_GAP), xs(STRAP_OFF + 2 * STRAP_T + STRAP_GAP)
+    # (each strap's end along its stile's side for STRAP_GRIP, its pin halfway along that; the back one's 0.6 mm lower at top and foot:
+    # no faces of the two in one plane)
+    pin_y = y0 - STRAP_GRIP / 2
+    strap_f = box(f"MenuStayF{k}", min(f0, f1), max(f0, f1), y0 - STRAP_GRIP, STRAP_LAP, STAY_Y - STRAP_H / 2, STAY_Y + STRAP_H / 2, WOOD)
+    strap_b = box(f"MenuStayB{k}", min(b0, b1), max(b0, b1), -STRAP_LAP, -y0 + STRAP_GRIP, STAY_Y - STRAP_H / 2 + 0.0006,
+                  STAY_Y + STRAP_H / 2 - 0.0006, WOOD)
+    for o in (strap_f, strap_b):
+        iron_uv(o)
+    # (the rivet through both at the middle, its heads standing out either side; the front strap's pin, 2 mm into its stile; the back
+    # strap's boss (stile to strap) and its pin through it, their ends in the stile half a millimetre apart: no two in one plane)
+    rivet = rod_x(f"MenuStayRivet{k}", xs(STRAP_OFF - RIVET_HEAD), xs(STRAP_OFF + 2 * STRAP_T + STRAP_GAP + RIVET_HEAD), 0.0, STAY_Y,
+                  RIVET_R, 8)
+    pin_f = rod_x(f"MenuStayPinF{k}", xs(-0.002), xs(STRAP_OFF + STRAP_T + PIN_HEAD), pin_y, STAY_Y, PIN_R, 6)
+    boss = rod_x(f"MenuStayBoss{k}", xs(-0.0015), xs(STRAP_OFF + STRAP_T + STRAP_GAP + 0.0002), -pin_y, STAY_Y, BOSS_R, 8)
+    pin_b = rod_x(f"MenuStayPinB{k}", xs(-0.0025), xs(STRAP_OFF + 2 * STRAP_T + STRAP_GAP + PIN_HEAD), -pin_y, STAY_Y, PIN_R, 6)
+    stays += [strap_f, strap_b, rivet, pin_f, boss, pin_b]
+print("MENUBOARD_STAY_TRIS", sum(len(p.vertices) - 2 for o in stays for p in o.data.polygons))
 
 whole = join([front, back] + roof + stays, "MenuBoard")
 tris = sum(len(p.vertices) - 2 for p in whole.data.polygons)

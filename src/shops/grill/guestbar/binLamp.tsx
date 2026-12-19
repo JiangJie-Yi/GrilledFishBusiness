@@ -18,12 +18,17 @@ import * as THREE from 'three'
 import { QUALITY } from '@/scene/render/quality'
 import { skyNow } from '@/shops/grill/dining/ambient'
 
-/** its beam: how wide it is (half its angle: the widest that lights all of the dumpster and the three bins and nothing of the shop behind
- * them; 0.24 lit the sake barrels, the willow and the rush mat, tests/e2e/_cone1368.mjs) and how soft its edge; its intensity (candela: the
- * bins are 8 to 10 of the scene's units from it, where the yard lamp's bulb, at 60, was 2 to 3 over them; item 1477: 1000 was 8 times the
- * moon's light on the ground, 380 is 3 times), its reach (the scene's units: fading out past the bins, gone by the street) and colour (item
- * 1477: a white LED's, about 5000 K, as its lens is lit; it was the yard lamp's warm bulb's) */
-const CONE = 0.2, SOFT = 0.5, CD = 380, REACH = 16, LED = '#ffe4ce'
+/** its beam: how wide it is (half its angle: short of what lights the shop behind the bins; 0.24 lit the sake barrels, the willow and the rush
+ * mat, tests/e2e/_cone1368.mjs) and how soft its edge; its intensity (candela: the bins are 8 to 10 of the scene's units from it, where the
+ * yard lamp's bulb, at 60, was 2 to 3 over them; item 1477: 1000 was 8 times the moon's light on the ground, 380 is 3 times), its reach (the
+ * scene's units: fading out past the bins, gone by the street) and colour (item 1477: a white LED's, about 5000 K, as its lens is lit; it was
+ * the yard lamp's warm bulb's). Item 1584 (the owner's 「上面的燈可以再揉一點，散一些。」, his shot the pool of it on the gravel before the
+ * bins in service, its edge hard): a floodlight's soft beam, falling off all the way from its middle to its edge (penumbra 1: it was full out
+ * to half its angle, 0.1, and gone by 0.2: a lit disc with a rim); as strong at its middle, 83% of it at 0.1 (it was all of it), 36% at 0.15
+ * (62%), 6% at 0.18 (16%). No wider than it was: the nearest of the shop's inside is 0.2005 off its axis (the sake barrels, then the shades,
+ * the rice mat, the willow; tests/e2e/_bin1584c.mjs), lit through the front wall where the page draws no shadows; 0.195 lights none of it
+ * (_inside1477.mjs). Wider wants the lamp further out from the wall (0.285 at a fifth of a unit out), where the owner hung it */
+const CONE = 0.195, SOFT = 1, CD = 380, REACH = 16, LED = '#ffe4ce'
 /** its shadows (item 1477; only where the page draws shadows at all, QUALITY.shadows): its map (its cone's narrow, a texel of it under a
  * hundredth of a unit at the bins), its camera's near (past its own lamp, which casts none) and how far a surface is held off its own shadow
  * (no stripes on the dumpster's lid or the gravel) */
