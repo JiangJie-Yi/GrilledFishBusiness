@@ -203,7 +203,7 @@ import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
-import { addArmParts, ARM_PARTS, bodyRound, foreShare } from './bossArms'
+import { addArmParts, ARM_PARTS, bodyRound } from './bossArms'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -1755,7 +1755,7 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       }
     }
     {
-      // (item 1692: his arms' parts, beside his hands' (staff/bossArms), and his body's round for them to keep out of, in that frame)
+      // (items 1692, 1700: his sleeves' parts, beside his hands' (staff/bossArms), and his body's round for them to keep out of, in that frame)
       const hand = r.getObjectByName('BossHandR'), shapes = ['BossBody', 'BossHead'].map((n) => r.getObjectByName(n) as THREE.Mesh | undefined)
       if (hand?.parent && shapes.every((m) => m?.isMesh) && r.getObjectByName('BossArmR')) {
         r.updateMatrixWorld(true)
@@ -1801,11 +1801,11 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       m.removeFromParent()
       m.geometry.dispose()
     }
-    // (item 1692: each arm moved by its upper arm's part to its elbow, its forearm's past it, shared smoothly round the elbow)
+    // (items 1692, 1700: each sleeve moved by its part at the shoulder, all of it)
     meshes.forEach((m, k) => {
       const s = /^BossArm([LR])$/.exec(m.name)?.[1]
-      const up = s ? bones.findIndex((b) => b.name === `BossUpper${s}`) : -1, fore = s ? bones.findIndex((b) => b.name === `BossFore${s}`) : -1
-      if (up > 0 && fore > 0) { pieces[k].bone = up; pieces[k].blend = { bone: fore, w: foreShare(s === 'L' ? -1 : 1) } }
+      const up = s ? bones.findIndex((b) => b.name === `BossUpper${s}`) : -1
+      if (up > 0) pieces[k].bone = up
     })
     // (items 1110, 1111: his body's lower part his hips', below his waist, shared with his body through HIP_BAND (smoothly))
     const hipBone = bones.findIndex((b) => b.name === 'BossHips'), band = r.userData.hipBand as [number, number] | undefined
