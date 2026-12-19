@@ -32,6 +32,14 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // (item 1368: the security camera under the head beam's right end beside the way in, and the floodlight on the shop front's top lighting the bins)
   '【門口】監視器': ['【入口】防犯カメラ', '[Entrance] Security camera'],
   '照著門口與旁邊的垃圾區': ['入口と隣のゴミ置き場を映す', 'Watches the way in and the bins beside it'],
+  // (items 1715-1717: the meters (what they've counted today: SHAPES) and the water dispenser)
+  電表: ['電力量計', 'Electricity meter'],
+  水表: ['水道メーター', 'Water meter'],
+  飲水機: ['ウォーターサーバー', 'Water dispenser'],
+  '開店時燈、冷氣、排煙機都在跑；打烊後只剩冰箱、冷凍櫃慢慢走': ['営業中は照明・エアコン・排煙機が回り、閉店後は冷蔵庫と冷凍庫だけがゆっくり進む', 'Open, the lights, the air conditioner and the extractor all run; shut, only the fridges and the freezer tick it on'],
+  '洗碗、煮飯、沖馬桶、洗手、飲水機的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗い・ウォーターサーバーの水はみなここを通る', 'The washing up, the rice, the toilets, hand washing and the water dispenser all run through it'],
+  '冷熱飲水機，客人自己倒水喝': ['温冷のウォーターサーバー、お客さんがセルフで水を飲む', 'Hot and cold water: customers help themselves to a cup'],
+  '用過的紙杯丟進旁邊的回收桶': ['使った紙コップは隣の回収箱へ', 'Used paper cups go in the bin beside it'],
   // (item 1407: the cloths' hooks on the stock room's end wall)
   抹布掛勾: ['布巾掛け', 'Cloth hooks'],
   '擦吧檯的、擦地板的分開掛': ['台ふきと床用の雑巾は分けて掛ける', 'Bar cloths and floor cloths, kept apart'],
@@ -485,6 +493,14 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
 
 /** what's put together with a number in it: its shape, and the same said in Japanese and in English */
 const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
+  // (items 1715, 1716: what the meters have counted today, and read)
+  [/^今天用電 ([\d.]+) 度$/, (m) => `今日の電気 ${m[1]} kWh`, (m) => `Power today: ${m[1]} kWh`],
+  [/^電費 NT\$([\d.]+)$/, (m) => `電気代 NT$${m[1]}`, (m) => `Power bill: NT$${m[1]}`],
+  [/^表上 ([\d.]+) 度$/, (m) => `メーター ${m[1]} kWh`, (m) => `Meter: ${m[1]} kWh`],
+  [/^現在 (\d+) 瓦$/, (m) => `いま ${m[1]} W`, (m) => `Drawing ${m[1]} W now`],
+  [/^今天用水 (\d+) 公升$/, (m) => `今日の水 ${m[1]} L`, (m) => `Water today: ${m[1]} L`],
+  [/^水費 NT\$([\d.]+)$/, (m) => `水道代 NT$${m[1]}`, (m) => `Water bill: NT$${m[1]}`],
+  [/^表上 ([\d.]+) 立方公尺$/, (m) => `メーター ${m[1]} m³`, (m) => `Meter: ${m[1]} m³`],
   // (item 1244: who's in the bath upstairs (their tag already in the page's language: SPEAKERS), and their answer to a knock)
   [/^使用中：(.+)在洗澡$/, (m) => `使用中：${m[1]}が入浴中`, (m) => `Occupied: ${m[1]} is in the bath`],
   [/^(.+)在裡面：「有人喔，馬上好。」$/, (m) => `${m[1]}（中から）：「入ってます、すぐ出ます。」`, (m) => `${m[1]}, from inside: "Someone's in. Won't be long."`],

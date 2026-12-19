@@ -22,6 +22,8 @@ export const DRAIN_WAY: Record<Use, { delay: number; share: number; rate: number
   cooking: { delay: 7, share: 0.5, rate: 0.15 },
   mop: { delay: 8, share: 1, rate: 0.5 },
   dipper: { delay: 0, share: 0, rate: 0 },
+  // (item 1717: a cup of water from the dispenser is drunk, none of it down the drain)
+  cup: { delay: 0, share: 0, rate: 0 },
 }
 /** the pipe's most, litres a second */
 export const DRAIN_MAX = 2
