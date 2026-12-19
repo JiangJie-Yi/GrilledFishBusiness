@@ -236,8 +236,19 @@ export function setIndoorTone(colour: THREE.ColorRepresentation, amount: number,
   e[5] = TONE.g / l
   e[6] = TONE.b / l
   e[7] = amount
-  e[8] = gain
+  e[8] = gain * (1 + TONE_FLASH.k)
   e[9] = keep
+  TONE_FLASH.gain = gain
+}
+const TONE_FLASH = { gain: 1, k: 0 }
+/** (item 1707) a near lightning strike's flash in the room: its fill `k` times brighter again for the moment (0 none), over the tone's gain
+ * (setIndoorTone's); a uniform's number, no program changed */
+export function setIndoorFlash(k: number) {
+  if (k === TONE_FLASH.k) return
+  const lib = THREE.ShaderLib as Record<string, { uniforms: Record<string, THREE.IUniform> }>
+  const e = (lib.standard.uniforms.jgsIndoorDay?.value as Float32Array | undefined) ?? DAYLIGHT
+  TONE_FLASH.k = k
+  e[8] = TONE_FLASH.gain * (1 + k)
 }
 /** (item 1223) window `i` the daylight comes in by: its middle in the world, the way out of it (a unit vector in the world), how far into the
  * room its light goes (world units) and how much it lets in (0..1); `null` takes it away */

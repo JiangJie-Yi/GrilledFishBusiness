@@ -308,7 +308,8 @@ export const standGrip = (slot: number, out: THREE.Vector3) => out.copy(SLOT.gri
 /** what a customer brings in against the rain, as they're put in (none for one called off the bench: they came in before) */
 export function gearFor(id: number): Pick<Shown, 'gear' | 'umbC' | 'coatC' | 'umbSlot'> {
   // (item 1688: by their kind, the scooter's riders and those working out in it in raincoats; more of them on a typhoon's day)
-  const c = getClock(), typhoon = weatherOf(businessDay(c.day, c.minute)).sky === 'typhoon'
+  // (item 1707: and in a thunderstorm's downpour, as on a typhoon's)
+  const c = getClock(), sky = weatherOf(businessDay(c.day, c.minute)).sky, typhoon = sky === 'typhoon' || sky === 'thunder'
   const g = gearOf(id, RAIN_NOW.k, folkSpec(id).briefcase, kindOf(id).kind, typhoon)
   return g ? { gear: g, umbC: umbrellaOf(id), coatC: coatOf(id, kindOf(id).kind === 'kid'), umbSlot: -1 } : {}
 }
