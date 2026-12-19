@@ -35,6 +35,7 @@ import { ROLL_SLIPS } from '@/game/money/receipts'
 import { CLEANER_SCRUBS, DISH_SOAP, DISH_SOAP_SQUEEZES, TOILET_CLEANER, takeDose } from '@/game/stock/household'
 import { SOAP_PUMP } from '@/game/service/handWash'
 import { bookBath, newBathQueue, settleFor } from '@/game/staff/dormBath'
+import type { StoolRest } from '@/game/staff/stoolTidy'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 /** (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」, a red line up the wall from its top to the floor)
@@ -250,6 +251,12 @@ export const SEAT_PULL = keep(import.meta.hot, 'SEAT_PULL', new Map<number, numb
  * where it stands sat at: none in SEAT_PULL is put away; its seat clear under the drawer case, its far edge clear of the counter's base */
 export const STOOL_TUCK = 0.3
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __seatPull?: unknown }).__seatPull = SEAT_PULL
+/** (item 1693, the owner's 「下班後，記得員工要收好椅子」) each stool nobody's at that isn't put away: how far out it was left (SEAT_PULL's
+ * terms) and how far turned off square (game/staff/stoolTidy). A customer's own push home a little short of it (leftAs), one taken from it
+ * at once as the shop stopped (abandoned); the floor's servers put each away as the shop's left, or in the getting ready (GuestBar3D). While
+ * a customer's pulling it out (SEAT_PULL), its turn here is eased square */
+export const STOOL_REST = keep(import.meta.hot, 'STOOL_REST', new Map<number, StoolRest>())
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stoolRest: STOOL_REST })
 /** those living upstairs on their way (item 339): when each set foot on the stair coming up after their walk out at the day's end, and when
  * each set off down it as the shop opens (performance.now()); the room upstairs (DormRoom) plays them from these */
 export const DORM_LIFE = keep(import.meta.hot, 'DORM_LIFE', { upAt: new Map<string, number>(), downAt: new Map<string, number>() })
