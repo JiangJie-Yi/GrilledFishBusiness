@@ -9,11 +9,11 @@ import { gameMinutes, CLOSE_HURRY, CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
 import { DISHES } from '@/data/menu'
 import { talkersOf, delayOf, lineOf } from '@/game/staff/commute'
 import { minutesNow, getClock } from '@/ui/kit/clockStore'
-import { type Worker as Hand, hireWant, ROLES } from '@/data/staff'
+import { type Worker as Hand, ROLES } from '@/data/staff'
 import { dayBond, payBond, WORN_AT, givesNotice, QUIT_AFTER, bondLogged, bondOf, dayPairs, LOW_BOND, owedDays } from '@/game/staff/affinity'
 import { callsNightOff, creditGone } from '@/game/staff/nightOff'
 import { businessDay } from '@/game/world/weather'
-import { CANDIDATES, wageOf, pickHires, valueOf } from '@/game/staff/hiring'
+import { CANDIDATES, wageOf, fillHires, valueOf } from '@/game/staff/hiring'
 import { lodgeDayBond, movesOut, asksToday, hasRoom, lodgeWhy } from '@/game/staff/lodging'
 import { companionDayBond, staysCompanion, type Mate, asksToStay } from '@/game/staff/companion'
 import { dayTies, partnerOf, type Mate as Housemate } from '@/game/staff/romance'
@@ -422,8 +422,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       return
     }
     // (two shifts' worth taken on (the owner's: two lots, turn about); item 1409: one a shift at the counter, a second the player's to take on;
-    // item 1549: the manager the player's to take on, none taken on by it)
-    const hires = pickHires(CANDIDATES[d.id] ?? [], (ROLES[d.id] ?? []).map((r) => ({ ...r, max: hireWant(r) })), mine)
+    // item 1666, the owner's 「自動模式下也得補掌櫃」: and the manager, with room for him on both shifts at the counter (game/staff/hiring's fillHires))
+    const hires = fillHires(CANDIDATES[d.id] ?? [], ROLES[d.id] ?? [], mine)
     if (hires.length) {
       hire(d.id, hires)
       say(T.autoHired(hires.length, autoK(), who))
