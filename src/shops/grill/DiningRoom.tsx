@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { RegionAtlas } from '@/scene/render/RegionAtlas'
-import { ALONG, GENKAN, doorOf, fridgesOf, farOf, storeOf, STORE, FRIDGE, WC_W, WC_ROOM, WALL_OUT, lampsAlong, RICE_MAT, type Counter } from './bar'
+import { ALONG, GENKAN, roomEnd, doorOf, fridgesOf, farOf, storeOf, STORE, FRIDGE, WC_W, WC_ROOM, WALL_OUT, lampsAlong, RICE_MAT, type Counter } from './bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { CatClock } from '@/shops/grill/decor/CatClock'
 import { SIGNS_REACH } from '@/shops/grill/decor/wallPhotos'
@@ -159,7 +159,9 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
     const kept = spots.filter((z) => (!shelf || Math.abs(z - shelfZ) > 0.85 * ALTAR_SCALE) && isClear(z, 0.3) && (door === undefined || Math.abs(z - door) > 0.95)
       && (door === undefined || Math.abs(z - door) > WC_W * 2 + 0.3) && (!altar || z < to - SIGNS_REACH * ROOM_K - 0.3))
     // (and on the back wall a second round window: the place nearest its spot)
-    const extra = shelf && kept.length ? kept.reduce((m, z) => (Math.abs(z - ROUND_AT) < Math.abs(m - ROUND_AT) ? z : m), kept[0]) : null
+    // (item 1678: its spot where it was laid out along the wall, the counter slid off it with the kitchen)
+    const roundAt = ROUND_AT + (c.slid ?? 0)
+    const extra = shelf && kept.length ? kept.reduce((m, z) => (Math.abs(z - roundAt) < Math.abs(m - roundAt) ? z : m), kept[0]) : null
     return kept
       .map((z, k) => ({ z, scroll: k % 2 ? SCROLLS[(start + k) % SCROLLS.length] : undefined, print: PRINTS[(start + k) % PRINTS.length],
         // (on the back wall, the plum scroll's place is a round window let into the plaster instead)
@@ -260,9 +262,9 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         ))}
         {/* (along the genkan, its boards on down to the genkan's stone, under the room's floor's line (item 539); hidden with the wall seen
             from outside, as the rest of it) */}
-        {genkanDrop !== undefined && spans.filter(([z0, z1, y0]) => y0 === 0 && z1 > c.length / 2 + GENKAN.along[0] && z0 < c.length / 2 + GENKAN.along[1])
+        {genkanDrop !== undefined && spans.filter(([z0, z1, y0]) => y0 === 0 && z1 > roomEnd(c) + GENKAN.along[0] && z0 < roomEnd(c) + GENKAN.along[1])
           .map(([z0, z1]) => {
-            const a = Math.max(z0, c.length / 2 + GENKAN.along[0]), b = Math.min(z1, c.length / 2 + GENKAN.along[1])
+            const a = Math.max(z0, roomEnd(c) + GENKAN.along[0]), b = Math.min(z1, roomEnd(c) + GENKAN.along[1])
             return <WallPiece key={`genkan${a}`} z0={a} z1={b} y0={-genkanDrop} y1={0} />
           })}
         {/* the rail over the wainscot and the beam along the top */}
@@ -297,7 +299,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         </group>
         {/* (everything below is its own piece in a batch of its own, so each can be moved by hand when the shop's shut: key G) */}
         {art.filter((a) => !a.bare).map((a) => (
-          <Movable key={a.z} id={`art${from.toFixed(1)}_${a.z.toFixed(2)}`} label={a.round ? '圓窗' : `${a.scroll ? '掛軸' : '畫'}（${ART_ZH[a.scroll ?? a.print]}）`}><StaticBatch plain>
+          <Movable key={a.z} id={`art${(from - (c.slid ?? 0)).toFixed(1)}_${(a.z - (c.slid ?? 0)).toFixed(2)}`} label={a.round ? '圓窗' : `${a.scroll ? '掛軸' : '畫'}（${ART_ZH[a.scroll ?? a.print]}）`}><StaticBatch plain>
             {/* (item 1096: hung ROOM_K as high, and as much the size: at the people's eyes, as tall to them as they were made) */}
             <group position={[0, (a.round ? ROUND_Y : a.scroll ? SCROLL_Y : 1.5) * ROOM_K, a.z + nudgeArt(a.z)]} scale={ROOM_K * (a.scroll ? SCROLL_K : 1)}>
               {a.round ? <RoundWindow /> : a.scroll ? <Scroll art={a.scroll} /> : <Framed art={a.print} />}
@@ -407,7 +409,8 @@ const DOOR_YAW = Math.atan2(ALONG.x, ALONG.z)
 function ShopPropsImpl({ counters }: { counters: Counter[] }) {
   const c0 = counters[0]
   const door = useMemo(() => doorOf(counters), [counters])
-  const at = (along: number, lay: number) => c0.at.clone().addScaledVector(c0.along, along).addScaledVector(c0.lay, lay)
+  // (item 1678: the room's places, where they were laid out, the counter slid off them with the kitchen)
+  const at = (along: number, lay: number) => c0.at.clone().addScaledVector(c0.along, along + (c0.slid ?? 0)).addScaledVector(c0.lay, lay)
   // (their fronts toward the room's open side, where the camera is)
   const face = Math.atan2(-c0.lay.x, -c0.lay.z)
   const fr = useMemo(() => fridgesOf(counters), [counters])

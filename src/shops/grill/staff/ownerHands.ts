@@ -4,7 +4,7 @@
 // (Item 1500) and through the way in's sliding door, out to a cat at it or to light the stone lantern, and in again.
 import * as THREE from 'three'
 import { BESIDE, feelBeside, gateHandAt, gateLane, slideLane, stepGateHands, swingLeft, type GateHands, type GateLane } from '@/game/staff/gateHands'
-import { BAR_BASE_Z, BAR_GATES, BOSS_BED, DOOR_LANE, FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_ROUTE, doorAt, gateOf } from '@/shops/grill/bar'
+import { BAR_BASE_Z, BAR_GATES, BOSS_BED, DOOR_LANE, FIRE_SHIFT, GRILL_COUNTERS, ROAST_OFFSET, GRILL_SCALE, KITCHEN_ROUTE, doorAt, gateOf } from '@/shops/grill/bar'
 import { positionOf } from '@/shops/grill/edit'
 import { fromBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_WAY } from './ownerWay'
@@ -44,7 +44,7 @@ const AT = new THREE.Vector3()
 function taken(x: number, z: number) {
   AT.set(x, 0, z)
   // (kitchen's toBar, with nothing made)
-  return KITCHEN_ROUTE.inside!(DOORS.frame!.worldToLocal(AT).add(FIRE_SHIFT).sub(GRILL_OFFSET).divideScalar(GRILL_SCALE).setY(0)) > 0
+  return KITCHEN_ROUTE.inside!(DOORS.frame!.worldToLocal(AT).add(FIRE_SHIFT).sub(ROAST_OFFSET).divideScalar(GRILL_SCALE).setY(0)) > 0
 }
 
 /** a frame of it for one of his figures: where he is, his right hand's side (a unit long), both the world's; whether his hands are free; and whether
