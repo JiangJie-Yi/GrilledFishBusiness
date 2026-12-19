@@ -70,7 +70,9 @@ export type Shown = { payK?: number;
   wipeAt?: number
   /** (item 1565) minded to get up (for the fridge, the toilet, or away in a huff) and waiting for their chopsticks to be laid down on the rest
    * first: up with them in hand, the pair had gone back onto the rest at once as they stood */
-  upFor?: 'fridge' | 'wc' | 'leave'
+  upFor?: 'fridge' | 'wc' | 'leave' | 'water'
+  /** (item 1717) been for their cup of water at the dispenser (once a visit) */
+  watered?: boolean
   /** their drink, sipped now and then as they sit (the bar's clock): when this sip began (none under way: undefined), when the next is
    * due; how much of it's gone (0 to 1) */
   sipAt?: number; sipNext?: number; drunk?: number
@@ -133,7 +135,7 @@ export type Shown = { payK?: number;
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
    * meanwhile, they do once they're back */
   // (item 1293: `treat`, a child's for a drink on the house, to calm them)
-  wc?: { who: 'm' | 'f' | 'drink'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean }
+  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean }
   /** what they've fetched from the fridge, stood by their plate */
   drink?: DrinkId
   leaving?: boolean

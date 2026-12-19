@@ -373,6 +373,13 @@ PIECES_JA['監視器'] = '防犯カメラ'
 PIECES_EN['監視器'] = 'Security camera'
 PIECES_JA['垃圾區照明燈'] = 'ゴミ置き場の投光器'
 PIECES_EN['垃圾區照明燈'] = 'Bin-area floodlight'
+// (items 1715-1717: the electricity meter on the front wall, the water meter in the yard behind, the water dispenser in the dining room)
+PIECES_JA['電表'] = '電力量計'
+PIECES_EN['電表'] = 'Electricity meter'
+PIECES_JA['水表'] = '水道メーター'
+PIECES_EN['水表'] = 'Water meter'
+PIECES_JA['飲水機'] = 'ウォーターサーバー'
+PIECES_EN['飲水機'] = 'Water dispenser'
 // (item 1395: the wall TV in the stock room, the front door's camera's picture on it)
 PIECES_JA['倉庫電視'] = '倉庫のテレビ'
 PIECES_EN['倉庫電視'] = 'Stock room TV'
