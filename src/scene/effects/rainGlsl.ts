@@ -3,16 +3,18 @@
 // rain is streaks falling through cells of a grid at a depth: only some cells have one, each its own place across, its own length and
 // phase, slanting a little with the wind; the view's colours dulled and greyed under it. Its strength `uRain` (0 dry: nothing of it drawn)
 // and its time `uRainT` are uniforms, set each frame from the day's weather (game/weather): no program's made again as it starts or stops.
+// (Item 1686: and `uRainSlant`, how far across a typhoon's wind drives it for a unit down, more in its gusts; 0 any other day)
 
 /** the chunk: its uniforms and its functions; a view's main calls rainLayer at a depth for each layer and rainDull over what's behind */
 export const RAIN_GLSL = `
 uniform float uRain;
 uniform float uRainT;
+uniform float uRainSlant;
 float rainHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // (a layer of streaks over the point p (the window's units at its depth): falling 'fall' a second through cells 'cell' (across, up), each
 // streak 'len' of its cell long and 'width' wide)
 float rainLayer(vec2 p, float t, vec2 cell, float fall, float len, float width, float seed) {
-  p.x += p.y * 0.09;
+  p.x += p.y * (0.09 + uRainSlant);
   p.y += t * fall;
   vec2 g = p / cell, id = floor(g), f = fract(g);
   float h = rainHash(id + seed), h2 = rainHash(id + seed + 17.0);
@@ -28,4 +30,4 @@ const vec3 RAIN_INK = vec3(0.72, 0.76, 0.82);
 `
 
 /** the uniforms the chunk reads, for a view's material */
-export const rainUniforms = () => ({ uRain: { value: 0 }, uRainT: { value: 0 } })
+export const rainUniforms = () => ({ uRain: { value: 0 }, uRainT: { value: 0 }, uRainSlant: { value: 0 } })

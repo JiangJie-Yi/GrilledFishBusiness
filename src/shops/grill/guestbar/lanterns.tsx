@@ -9,6 +9,7 @@ import { getLights } from '@/scene/render/lightsStore'
 import { tick } from '@/scene/kit/speed'
 import { FISH_REACH, fishPose, fishPoseNew, fishWave, fishWaveNew, flapAt, type FishPose, type FishWave } from '@/game/world/fishSway'
 import { panelTex } from './decorTex'
+import { WIND_NOW, airMul } from './windNow'
 
 /** the noren (blender/genkan.py): its lacquered rod with brass caps, and three cloth panels in soft folds with their tabs over the rod, each painted
  * with its third of the shop's cloth and swung from its top edge */
@@ -93,10 +94,11 @@ export const NOREN_UNDER = 0.12, NOREN_GOING = 0.15
 export const DOOR_GAP = { x: [-0.131, 0.429] as const, lintel: 1.43, leaves: 0.387 }
 /** the street's air at the way in's noren, panel `i` (item 559): gusts that come and go (their swell slow), within them a flutter, each panel a
  * little behind the one before it; about -1 to 1 */
+// (item 1686: the more in a typhoon's wind (windNow's airMul), the noren, the door's bamboo and the store's air all with it)
 export const norenBreeze = (t: number, i: number) => {
   const tt = t - i * 0.35
   const swell = 0.55 + 0.45 * Math.sin(tt * 0.29 + 0.8) * Math.sin(tt * 0.47 + 2.1)
-  return swell * (0.6 * Math.sin(tt * 1.13) + 0.3 * Math.sin(tt * 2.37 + 1.4) + 0.2 * Math.sin(tt * 3.9 + i))
+  return swell * (0.6 * Math.sin(tt * 1.13) + 0.3 * Math.sin(tt * 2.37 + 1.4) + 0.2 * Math.sin(tt * 3.9 + i)) * airMul()
 }
 /** a noren panel's cloth: how far its hem's bent out along its face (its own units), how much a ripple runs down it, the time, its own phase,
  * where it hangs from and how long it is */
@@ -444,7 +446,8 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
     }
     if (swayFrom.current < 0 || t < swayFrom.current) return
     const u = Math.min(1, (t - swayFrom.current) / 2), sway = u * u * (3 - 2 * u)
-    fishPose(t, rain ? rain.k : 0, pose)
+    // (item 1686: turned more on its chain, its fins fluttering harder, in a typhoon's gusts)
+    fishPose(t, rain ? rain.k : 0, pose, WIND_NOW.gust)
     // (on its chain, about the eye: turned round the upright last, so it's always about the true upright)
     h.rotation.set(-pose.swing * sway, pose.yaw * sway, pose.pitch * sway, 'YXZ')
     // (its paper bent only while it's in view: back in view, at once where the time has it)

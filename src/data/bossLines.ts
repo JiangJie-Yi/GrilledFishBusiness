@@ -25,7 +25,8 @@ type Line = { zh: string; ja: string; en: string }
  * and over his order book and his phone (shut): `soldLast` customers in within the last day and a quarter (someone to have said a word
  * of the fish; item 1614: the night before's takings go by its closing sheet, below), `mackerelOn` the mackerel on tonight's menu,
  * `sauryTime` the saury's season (August to October, the shop's calendar),
- * `rainTomorrow` / `fineTomorrow` the next day a rain day / a fine one (game/world/weather's weatherOf: what's coming)
+ * `rainTomorrow` / `fineTomorrow` the next day a rain day / a fine one (game/world/weather's weatherOf: what's coming); `typhoonTomorrow` a
+ * typhoon's (item 1686)
  * (item 1481, the owner's 「但燈籠已經點著了」 to 「燈籠還沒點……」 said with the stone lantern by the steps alight: that's the candle he lights
  * himself at dusk, shut or open (game/world/stoneCandle); the door's lanterns are lit only as the shop opens. So a line that says the door's
  * lanterns aren't lit, or are to be put out, names them: the red lanterns out front, 表の赤提灯, as the way in's view has them)
@@ -43,7 +44,7 @@ type Line = { zh: string; ja: string; en: string }
  */
 export type BossCue = 'lit' | 'food' | 'fanning' | 'guests' | 'empty' | 'noneYet' | 'lanterns' | 'unlit' | 'cat' | 'till' | 'worked' | 'justOpened'
   | 'dark' | 'dusk' | 'menu' | 'riceBalls' | 'served' | 'dry' | 'company' | 'busy' | 'crew'
-  | 'soldLast' | 'mackerelOn' | 'sauryTime' | 'rainTomorrow' | 'fineTomorrow' | 'riceDue'
+  | 'soldLast' | 'mackerelOn' | 'sauryTime' | 'rainTomorrow' | 'fineTomorrow' | 'typhoonTomorrow' | 'riceDue'
   | 'madeLast' | 'lostLast' | 'lostRun' | 'black' | 'tillBlack' | 'red'
 /** what's so just now, for what he says (Boss works it out as he's about to say something) */
 export type BossNow = Partial<Record<BossCue, boolean>>
@@ -348,6 +349,7 @@ export const PHONE_LINES: (BossLine & { face: 'surprised' | 'happy' | 'proud' | 
   { zh: '哈哈，這部影片也太好笑了。', ja: 'はは、この動画おもしろすぎる。', en: 'Ha, this video is too funny.', face: 'happy', app: 'video' },
   { zh: '有客人說我們的烤魚好吃耶！', ja: 'うちの焼き魚がうまいってさ！', en: 'Someone says our grilled fish is great!', face: 'proud', when: ['soldLast'], app: 'reviews' },
   { zh: '明天會下雨啊……', ja: '明日は雨か……', en: 'Rain tomorrow, huh...', face: 'half', when: ['rainTomorrow'], app: 'weather' },
+  { zh: '颱風明天要來了啊……風雨會很大吧。', ja: '明日は台風か……荒れそうだな。', en: "A typhoon tomorrow... it'll be wild out.", face: 'surprised', when: ['typhoonTomorrow'], app: 'weather' },
   { zh: '明天是好天氣呢。', ja: '明日は晴れか、いいね。', en: 'Fine weather tomorrow. Nice.', face: 'happy', when: ['fineTomorrow'], app: 'weather' },
   { zh: '什麼？炭又要漲價了？', ja: 'なに、炭がまた値上がり？', en: "What? Charcoal's going up again?", face: 'mad', app: 'news' },
 ]
