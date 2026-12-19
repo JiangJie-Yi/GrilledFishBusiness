@@ -62,7 +62,9 @@ import { FIGURE_CURSOR, aimTip, setTip } from '@/scene/interact/hoverTip'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { Glyph } from '@/ui/art/GameIcons'
 import { glyphCursor, glyphPicture } from '@/ui/art/glyphs'
-import { CAT_FEED } from '@/shops/grill/bar'
+import { CAT_FEED, CAT_PET } from '@/shops/grill/bar'
+import { PET_STAND, PET_WAIT_MOST, petLen, petSide } from '@/game/world/catPet'
+import { SHOP } from '@/game/world/shopState'
 import { getEdit } from '@/shops/grill/edit'
 import { chirpSound, growlSound, meowSound } from '@/shops/grill/sounds/catSound'
 import { FISH_HALF, FISH_K, FISH_URL, biteFish, makeCatFish } from './catFish'
@@ -917,7 +919,11 @@ type Run = { v: CatVisit; pts: THREE.Vector2[]; cum: number[]; total: number; st
   /** (item 1367) how far it's turned over about its length (radians: rolling), and its pitch (a leap), as they're drawn; which way it rolls */
   turnZ: number; pitch: number; rollSide: 1 | -1
   /** (item 1376) taken up by the player's hand: how it's going (null while it isn't) */
-  lift: Lift | null }
+  lift: Lift | null
+  /** (item 1680) the owner come out to stroke it (CAT_PET.coming): how long it's waited for him and been stroked (s), which way along the
+   * strip he crouches (+1 its +x side), how long since it last pushed its head up into his hand (s), the stroke it last saw begun, its chirp's
+   * pitch; null while he isn't */
+  pet: { t: number; k: 1 | -1; bunt: number; seen: number; pitch: number } | null }
 /** (item 1376) taken up by its scruff in the player's hand, carried hanging from it and let down again: what's going on and how long it's
  * been (s: taken up and held, from its taking up, and let down, by the hand's own time; landed, its shake and its lick at its shoulder by
  * its own); the pointer held down still and where it is (the page's px); the height the hand moves at (the floor's frame) and its scruff's
@@ -1316,7 +1322,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       at.y = catGround(at.x, at.z)
       return par.localToWorld(at).y
     }
-    return () => { CAT_FEED.groundW = null; CAT_FEED.call = false }
+    return () => { CAT_FEED.groundW = null; CAT_FEED.call = false; CAT_PET.ok = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fig])
 
@@ -1396,7 +1402,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     CAT_FEED.visits += 1
     const r: Run = { v, pts: [], cum: [], total: 0, stopAt: [], next: 0, s: 0, dir: 1, doing: wetWay ? 'trot' : 'walk', stop: null, t: 0, waited: 0, trotT: 0,
       yaw: 0, ph: 0, lookAt: null, beg: null, off: 0, shelter: wetWay?.under ? shelterOf(wetWay.face) : null, hurry: !!wetWay, bolt: 9, pace: 1, fadeIn: true,
-      fadeOut: true, romp: null, gk: false, gkT: 9, perch: null, play: null, turnZ: 0, pitch: 0, rollSide: 1, lift: null }
+      fadeOut: true, romp: null, gk: false, gkT: 9, perch: null, play: null, turnZ: 0, pitch: 0, rollSide: 1, lift: null, pet: null }
     setWay(r, way.pts, true, !wetWay?.under, way.stopAt)
     // (item 1367: now and then a stretch of its way at a run, clear of its stops (catPlay's catRomp); none hurrying through the rain)
     if (!wetWay) r.romp = catRomp(Math.random, r.total, r.stopAt.map((at, i) => stopSpan(r.v.stops[i]?.kind, at)), FADE_LEN)
@@ -1507,6 +1513,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
   useEffect(() => { if (run.current) coatOn(fig, run.current.v.coat) }, [fig])
   const end = (now: number, minute: number) => {
     if (run.current?.beg) begOver(run.current)
+    // (item 1680: none out to be stroked; one he was coming to gone)
+    if (run.current?.pet || CAT_PET.coming) CAT_PET.gone = true
+    CAT_PET.ok = false
     run.current = null
     CATS_OUT.visit = false
     CAT_FEED.sat = 0
@@ -1850,6 +1859,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (took.current && !run.current) { took.current = false; hand.current.off?.() }
     if (nextAt.current === null) nextAt.current = now + FIRST_CAT[0] + Math.random() * (FIRST_CAT[1] - FIRST_CAT[0])
     if (!run.current) {
+      CAT_PET.ok = false
+      if (CAT_PET.coming) CAT_PET.gone = true
       // (item 1208: none while two are fighting out there, nor for a while after; item 1225: none while the plate's left out there for him
       // to fetch)
       if (now < nextAt.current || CATS_OUT.fight || now < CATS_OUT.quiet || CAT_FEED.down) return
@@ -1864,7 +1875,12 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     // (item 1376: taken up in the player's hand: that, and nothing else, till it's down and on its way again (let go before the frame came,
     // not taken up))
     if (took.current && !r.lift) { took.current = false; if (hand.current.on) takeUp(r, three.camera) }
-    if (r.lift) { liftOn(r, r.lift, Math.min(dt0, 0.05), dt, three.camera, three.gl.domElement); return }
+    if (r.lift) {
+      // (item 1680: taken up while he was coming to stroke it: he goes on with his round)
+      CAT_PET.ok = false
+      if (r.pet) { r.pet = null; CAT_PET.gone = true }
+      liftOn(r, r.lift, Math.min(dt0, 0.05), dt, three.camera, three.gl.domElement); return
+    }
     // (where the people out front are (every few frames): their boxes' middles in the floor's frame)
     looked.current -= dt0
     if (looked.current <= 0) {
@@ -1872,7 +1888,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       tmp.inv.copy(root.parent.matrixWorld).invert()
       people.current.length = 0
       // (item 1204: not the owner out to feed it: it waits for him, and he comes right up to it)
-      const him = r.beg && CAT_FEED.coming ? tmp.boss.copy(CAT_FEED.boss).applyMatrix4(tmp.inv) : null
+      // (item 1680: nor the owner come out to stroke it)
+      const him = r.beg && CAT_FEED.coming ? tmp.boss.copy(CAT_FEED.boss).applyMatrix4(tmp.inv) : r.pet ? tmp.boss.copy(CAT_PET.boss).applyMatrix4(tmp.inv) : null
       for (const b of FIGURE_BOXES) {
         if (!b.userData.on) continue
         b.getWorldPosition(tmp.v).applyMatrix4(tmp.inv)
@@ -1884,13 +1901,28 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     // at once: perchOn))
     const aloft = r.doing === 'stop' && !!r.perch && r.perch.stage !== 'eye' && r.perch.stage !== 'gather'
     // (item 1281: caught out in the rain: off at its trot to the nearest cover; not while it's being fed (through that first, once begun))
-    if (wt.on && !aloft && !r.hurry && !r.shelter && !(r.beg && r.beg.stage !== 'call')) takeCover(r)
+    // (item 1680: nor while he's come out to stroke it: it waits for that)
+    if (wt.on && !aloft && !r.hurry && !r.shelter && !(r.beg && r.beg.stage !== 'call') && !r.pet) takeCover(r)
     pointAt(r, r.s, tmp.a, tmp.d)
     const heading = { x: tmp.d.x * r.dir, z: tmp.d.y * r.dir }
+    // (item 1680: the owner come out to stroke it, this visit: it stops where it is, turned to where he'll crouch, and waits for him, minding no
+    // one else; he's done, or not there in PET_WAIT_MOST (called back in), on its way again)
+    if (!r.pet && CAT_PET.coming && !CAT_PET.gone && CAT_PET.visit === CAT_FEED.visits && root.parent) {
+      root.parent.updateWorldMatrix(true, false)
+      const sx = root.parent.worldToLocal(tmp.v.copy(CAT_PET.stand)).x
+      r.pet = { t: 0, k: sx >= tmp.a.x ? 1 : -1, bunt: 9, seen: CAT_PET.petAt, pitch: 0.9 + Math.random() * 0.22 }
+      if (r.doing === 'trot' || r.doing === 'wait') r.doing = 'walk'
+    }
+    if (r.pet) {
+      r.pet.t += dt
+      r.pet.bunt += dt
+      if (!CAT_PET.coming || CAT_PET.gone) r.pet = null
+      else if (r.pet.t > PET_WAIT_MOST + petLen()) { r.pet = null; CAT_PET.gone = true }
+    }
     // (item 1281: sat out of the rain under the eave, it lets them come nearer before it runs out into it)
     const yieldTo0 = aloft ? 'go' : catYield({ x: tmp.a.x, z: tmp.a.y }, heading, people.current, r.doing === 'shelter' ? SHELTER_NEAR : undefined)
     // (item 1204: up to him and at the fish, it minds no one else)
-    const yieldTo = r.beg && r.beg.stage !== 'call' ? 'go' : yieldTo0
+    const yieldTo = (r.beg && r.beg.stage !== 'call') || r.pet ? 'go' : yieldTo0
     // (someone close: off with a dash, on its way, or back the way it came if they're ahead of it (or level with it, crossing the strip);
     // trotting, someone close again turns it again (a second at least between))
     // (item 1281: in the rain, under the eave, or on a way made again from where it was (no way back off the street from there): off the
@@ -2018,12 +2050,12 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       } else if (next !== sh.stage) { sh.stage = next; sh.t = 0 }
     }
     // (on along its way, at its pace; at a stop (going its first way), stopped there)
-    if ((r.doing === 'walk' || r.doing === 'trot') && Math.abs(r.off) > 1e-5) {
+    if (!r.pet && (r.doing === 'walk' || r.doing === 'trot') && Math.abs(r.off) > 1e-5) {
       // (item 1204: stepped off its way up to the fish, turning back: back onto its way first, at its pace)
       const v = r.doing === 'trot' ? TROT : WALK, back = Math.min(Math.abs(r.off), v * dt)
       r.off -= Math.sign(r.off) * back
       r.ph = (r.ph + back / (r.doing === 'trot' ? TROT_STRIDE : STRIDE)) % 1
-    } else if (r.doing === 'walk' || r.doing === 'trot') {
+    } else if (!r.pet && (r.doing === 'walk' || r.doing === 'trot')) {
       // (item 1281: hurrying through the rain at its own trot; coming out from under the eave slowly, back up to its walk's pace)
       const trot = r.doing === 'trot'
       const dash = TROT + (DASH - TROT) * Math.min(1, Math.max(0, (r.trotT - (2.0 - DASH_S)) / 0.25))
@@ -2062,6 +2094,29 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const looksIn = r.doing === 'stop' && r.stop?.kind === 'sit' && !r.v.beg
     CAT_FEED.sat = looksIn ? CAT_FEED.visits : 0
     if (looksIn) CAT_FEED.satFrom = Math.abs(r.stop!.x - (street.door[0] + street.door[1]) / 2)
+    // (item 1680: whether it may be stroked just now: on the front's strip (not round its corners), shown all of it, on its feet walking, waiting
+    // or stopped to sit, sniff or groom (not fed, taken up, up on the dumpster, playing, rolling, in the rain or out of it, startled off); and
+    // where he'd crouch beside it, on the side he's coming from, out of the door's way (game/world/catPet's petSide); kept as it was while he's
+    // on his way to it)
+    if (!CAT_PET.coming) {
+      const stopOk = r.doing !== 'stop' || r.stop?.kind === 'sit' || r.stop?.kind === 'sniff' || r.stop?.kind === 'groom'
+      const front = Math.abs(tmp.a.y - street.laneZ) < 0.02 && tmp.a.x >= street.sideX[0] + street.round && tmp.a.x <= street.sideX[1] - street.round
+      let ok = front && stopOk && r.doing !== 'trot' && r.doing !== 'shelter' && !r.beg && !r.perch && !r.play && !r.shelter && !r.hurry && !wt.on
+        && Math.abs(r.off) < 1e-5 && r.s > FADE_LEN && r.total - r.s > FADE_LEN && !CAT_FEED.call && !CAT_FEED.down
+      if (ok && root.parent) {
+        root.parent.updateWorldMatrix(true, false)
+        // (he comes out onto the strip over the stepping stone before the door: its middle (floors' CatStone), the door's lane)
+        const k = petSide(tmp.a.x, stone.x, street.door, [street.sideX[0] + street.round, street.sideX[1] - street.round], !SHOP.open)
+        if (k === null) ok = false
+        else {
+          const sx = tmp.a.x + k * PET_STAND
+          root.parent.localToWorld(CAT_PET.at.set(tmp.a.x, groundAt(tmp.a.x, tmp.a.y), tmp.a.y))
+          root.parent.localToWorld(CAT_PET.stand.set(sx, groundAt(sx, tmp.a.y), tmp.a.y))
+        }
+      }
+      CAT_PET.ok = ok
+      CAT_PET.visit = CAT_FEED.visits
+    }
     // (its heading: along its way (the way it's going), or at a stop: sat by the door facing the shop, sniffing facing what it sniffs)
     let yawTo = Math.atan2(tmp.d.x * r.dir, tmp.d.y * r.dir)
     if (r.doing === 'stop' && r.stop?.kind === 'sit') yawTo = Math.PI
@@ -2075,6 +2130,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const bg = r.doing === 'stop' ? r.beg : null
     if (bg) yawTo = bg.stage === 'call' ? Math.PI : Math.atan2(bg.k, 0)
     else if (Math.abs(r.off) > 1e-5) yawTo = Math.atan2(-Math.sign(r.off), 0)
+    // (item 1680: turned along the strip to where he crouches)
+    if (r.pet) yawTo = Math.atan2(r.pet.k, 0)
     let dy = yawTo - r.yaw
     while (dy > Math.PI) dy -= 2 * Math.PI
     while (dy < -Math.PI) dy += 2 * Math.PI
@@ -2114,7 +2171,19 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       const wl = Math.max(0.8, r.stop.secs - rollLen(0)), a = rollAt(r.t, wl)
       rl = { beat: a.beat, k: a.k, tw: r.t - ROLL_IN, wl }
     }
-    if (bg) {
+    const pt = r.pet
+    if (pt) {
+      // (item 1680: stood up to meet him, its tail up, looking up at him; stroked, it pushes its head up into his hand and rubs it (a chirp,
+      // its hearts up: each time he begins a stroke, CAT_PET.petAt))
+      if (CAT_PET.petAt !== pt.seen) {
+        pt.seen = CAT_PET.petAt
+        pt.bunt = 0
+        chirpSound(CAT_PET.head, pt.pitch, wallTo(three.camera)); setLove((v) => v + 1)
+      }
+      greet(p, 0, r.t)
+      p.hx -= 0.15
+      if (pt.bunt < BUNT_S) buntUp(p, pt.bunt / BUNT_S, r.t)
+    } else if (bg) {
       // (item 1204: sat calling, a meow now and then (its head up); up to meet him, its tail up; stepping up to the fish; eating; licking itself)
       if (bg.stage === 'call') sit(p, 0.15 * Math.sin(r.t * 0.5), r.t)
       else if (bg.stage === 'greet') greet(p, 0, r.t)
@@ -2245,6 +2314,13 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       // (its hearts over its crown, where it is)
       const la = loveAt.current
       if (la?.parent) la.position.copy(la.parent.worldToLocal(tmp.lw.copy(CAT_FEED.head).setY(CAT_FEED.head.y + LOVE_UP)))
+    } else if (r.pet || CAT_PET.ok) {
+      // (item 1680: the tops of its head and its back for his hand stroking it; its hearts over its crown)
+      root.updateMatrixWorld(true)
+      B.Head.localToWorld(CAT_PET.head.copy(fig.crown))
+      B.Body.localToWorld(CAT_PET.back.copy(fig.back))
+      const la = loveAt.current
+      if (r.pet && la?.parent) la.position.copy(la.parent.worldToLocal(tmp.lw.copy(CAT_PET.head).setY(CAT_PET.head.y + LOVE_UP)))
     }
   })
   return (

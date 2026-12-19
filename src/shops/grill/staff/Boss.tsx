@@ -191,11 +191,11 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
 import { GIVE, backOn2, follow, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
-import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
+import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { FIRST_LINE, atGates, drawIn, firstGateLane, firstLineIn } from './ownerHands'
-import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { FIRST_LINE, atGates, drawIn, firstGateLane, firstLineIn, waitLag } from './ownerHands'
+import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { ownerWay } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
@@ -203,6 +203,7 @@ import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
+import { addArmParts, ARM_PARTS, bodyRound, foreShare } from './bossArms'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -245,6 +246,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 const BARE = { on: false }
 /** his face with his glasses off or on: its picture in his atlas drawn over again as they come off and go on (nothing else made again:
  * every figure of him shares the atlas, one of them on show at a time) */
+/** (item 1674) whether he's in his nightwear, bare-headed (layFromHead's lieTiltOf: he lies the flatter for it) */
+export const inNightwear = () => DRESS.yukata
 export function setBossBare(on: boolean) {
   if (BARE.on === on || !DRESS.mat) return
   BARE.on = on
@@ -1509,7 +1512,7 @@ function bossNow(open: boolean, tw: TalkWas): BossNow {
     menu: SHOP_MENU.dishes.length > 0, riceBalls: SHOP_MENU.dishes.some((d) => d.id === RICE_BALL), served: worked && tw.firstIn,
     dry: RAIN_NOW.k < DRY_BELOW, company: SEATS_TAKEN.size >= 2, busy: SEATS_TAKEN.size >= 3, crew,
     soldLast: abs - tw.soldAt < SOLD_LAST_M, mackerelOn: SHOP_MENU.dishes.some((d) => d.id === MACKEREL), sauryTime: SAURY_MONTHS.includes(month),
-    rainTomorrow: next === 'rain', fineTomorrow: next === 'clear',
+    rainTomorrow: next === 'rain', fineTomorrow: next === 'clear', typhoonTomorrow: next === 'typhoon',
     ...moneyCues(BOOK_DAYS.days, businessDay(ck.day, ck.minute), SHOP_PURSE.cash(), drawerTotal(TILL_CASH.drawer) - FLOAT_SUM),
     // (item 1580: the afternoon's rice his to wash and put on, within the hour and a half before the shop's hour (riceSayNow), him free to
     // go and do it (as to a cat at the door: CAT_FEED.free), the plater's walker there to take him out on it (GuestBar3D: RICE_ERRAND.ableAt,
@@ -1652,7 +1655,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 /** the parts of him that move on their own (his bones, after his body): his hands, what they hold, his moustache (bobbing as he talks
  * and breathes); his face is a painted patch, its expression a frame of its sheet (scene/faceSheet) */
 const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoustache', 'BossHeadBone', 'BossGlasses', 'BossHips', 'BossBand', 'BossNightHair',
-  ...SPECS_FOLDS]
+  ...SPECS_FOLDS, ...ARM_PARTS]
 /** (items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」) where his body bends at his waist (his hips' part, BossHips), of his body's height
  * from its foot, and over how much of it either way the bend's shared between his body and it (his round body bent smoothly, no seam) */
 const HIP_AT = 0.36, HIP_BAND = 0.09
@@ -1751,6 +1754,17 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
         r.userData.hipBand = [hips.position.y - HIP_BAND * h, hips.position.y + HIP_BAND * h]
       }
     }
+    {
+      // (item 1692: his arms' parts, beside his hands' (staff/bossArms), and his body's round for them to keep out of, in that frame)
+      const hand = r.getObjectByName('BossHandR'), shapes = ['BossBody', 'BossHead'].map((n) => r.getObjectByName(n) as THREE.Mesh | undefined)
+      if (hand?.parent && shapes.every((m) => m?.isMesh) && r.getObjectByName('BossArmR')) {
+        r.updateMatrixWorld(true)
+        const to = hand.parent.matrixWorld.clone().invert()
+        const gs = shapes.map((m) => m!.geometry.clone().applyMatrix4(to.clone().multiply(m!.matrixWorld)))
+        addArmParts(hand.parent, bodyRound(gs.map((g) => g.attributes.position)))
+        for (const g of gs) g.dispose()
+      }
+    }
     // ---- his uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
     // round of plain paper on a stick boss.py gave him (half that size, nothing like the one he'd taken up): that one out of his one mesh,
     // the shop's put on its node once the mesh is made (below)
@@ -1787,6 +1801,12 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       m.removeFromParent()
       m.geometry.dispose()
     }
+    // (item 1692: each arm moved by its upper arm's part to its elbow, its forearm's past it, shared smoothly round the elbow)
+    meshes.forEach((m, k) => {
+      const s = /^BossArm([LR])$/.exec(m.name)?.[1]
+      const up = s ? bones.findIndex((b) => b.name === `BossUpper${s}`) : -1, fore = s ? bones.findIndex((b) => b.name === `BossFore${s}`) : -1
+      if (up > 0 && fore > 0) { pieces[k].bone = up; pieces[k].blend = { bone: fore, w: foreShare(s === 'L' ? -1 : 1) } }
+    })
     // (items 1110, 1111: his body's lower part his hips', below his waist, shared with his body through HIP_BAND (smoothly))
     const hipBone = bones.findIndex((b) => b.name === 'BossHips'), band = r.userData.hipBand as [number, number] | undefined
     if (hipBone > 0 && band) {
@@ -2292,6 +2312,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const gateHold = useRef(gateHands())
   /** (item 1493) how far he's drawn in through the first gate just now (0 to 1, the spring's), and how fast that's changing */
   const suck = useRef({ at: 0, vel: 0 })
+  // (item 1687: how far he's holding himself in as he goes by one stood aside for him by the first gate, his hands in and his waddle held: its
+  // own spring)
+  const passSuck = useRef({ at: 0, vel: 0 })
   /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
    * he was on a turn at it the frame before (his own way through it, or the keys) */
   const keysTurn = useRef({ side: 0 }), turnHeld = useRef(false)
@@ -3736,13 +3759,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1493: his turn at the first gate, as the staff take theirs (game/staff/gateTurn, item 1459): while someone else is going through
         // it (the other way, or just ahead of him the same way) he's stood FIRST_GATE.hold short of its line till they're by, out of the swing
         // of its leaf they push open toward him (12-13: he'd stopped 1.35 in to give way to one coming in, and it swung 5 cm into his legs);
-        // and they wait for him as he comes up to it)
+        // and they wait for him as he comes up to it; item 1687: a body behind any of them waiting for it before him on his side (ownerHands' waitLag),
+        // not FIRST_GATE.hold short of its line whoever's there: 12-13, 0.19 behind the server waiting there, their heads 0.69 into each other)
         let turnHold = Infinity
         if (m.parent && firstLineIn(m.parent, wsc) && crossingAhead(bd.pts, null, FIRST_LINE, bd.d, wsc, TURN_CROSS)) {
           turned = true
-          if (!gateGo(GATE_TURNS[0], BOSS_TURN_ID, TURN_CROSS.to, TURN_CROSS.side, performance.now() / 1000, dt, BOSS_TURN)) {
-            if (bedSpeed > 0) bedSpeed *= turnPace(TURN_CROSS.to)
-            turnHold = bd.d + (TURN_CROSS.to - FIRST_GATE.hold) / wsc
+          const to = TURN_CROSS.to - waitLag(TURN_CROSS.side, TURN_CROSS.to)
+          if (!gateGo(GATE_TURNS[0], BOSS_TURN_ID, to, TURN_CROSS.side, performance.now() / 1000, dt, BOSS_TURN)) {
+            if (bedSpeed > 0) bedSpeed *= turnPace(to)
+            turnHold = bd.d + (to - FIRST_GATE.hold) / wsc
           }
         }
         const d0 = bd.d
@@ -4583,9 +4608,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (kt.side && across > L.half + KEYS_TURN_OFF) { gatesLeft(GATE_TURNS, BOSS_TURN_ID); kt.side = 0 }
         if (kt.side) {
           turned = true
-          const to = sb * kt.side
+          // (item 1687: and a body behind any of the staff waiting there before him on his side, as on his own ways)
+          const lag = waitLag(kt.side, sb * kt.side), to = sb * kt.side - lag
           if (!gateGo(GATE_TURNS[0], BOSS_TURN_ID, to, kt.side, performance.now() / 1000, dt, BOSS_TURN)) {
-            const least = Math.min(FIRST_GATE.hold, Math.max(0, sa * kt.side))
+            const least = Math.min(FIRST_GATE.hold, Math.max(0, sa * kt.side - lag))
             if (to < least) { par.worldToLocal(b.set(b.x + L.lx * kt.side * (least - to), 0, b.z + L.lz * kt.side * (least - to))); nx = b.x; nz = b.z }
           }
           if (!GATE_TURNS[0].by.has(BOSS_TURN_ID) && !GATE_TURNS[0].waits.has(BOSS_TURN_ID)) kt.side = 0
@@ -4906,7 +4932,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // and the takeaways' bags on the barrel is about as wide as he is, and his belly went 1.5 cm into the stool's back and 2 cm into the bags)
     if (!sat && !!tr && tr.minded !== 'stool' && tillTight(tr, bd.phase, s.x, s.z)) sqTo = 1
     suckStep(sk, sqTo, dt)
-    const loose = 1 - Math.min(1, Math.max(0, sk.at)), [inX, inY, inZ] = drawnIn(sk.at)
+    // (item 1687: and going by one stood aside for him by the first gate closer than a body (roasting/hearthGuard's GATE_SQUEEZE: they turned
+    // side on to him as they squeeze past, guestbar/passSqueeze), the owner's 「如果過窄人物就會縮腹彼此讓道」: his hands in by his belly (below) and
+    // his waddle held; his size his own (item 1691: never sized)
+    const ps = passSuck.current
+    suckStep(ps, bedOn ? GATE_SQUEEZE.k : 0, dt)
+    const loose = 1 - Math.min(1, Math.max(0, sk.at, ps.at))
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)
     const steady = waddleLeft(gateHold.current) * loose
     const squash = 1 - squashOf(gait) * steady + Math.sin(T * 1.6) * 0.012 * (1 - gait.walk) * loose
@@ -4916,7 +4947,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // his arms, his belly puffed out into it; item 1430: nor over the door's steps, his bottom out wide in them)
     const futonIn = bedOn && ff.on && ff.held > 0
     const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000), wide = (2 - squash) * (1 + (jw - 1) * (1 - firm) * loose)
-    b.scale.set(wide * inX, squash * (1 + (jh - 1) * (1 - firm)) * inY, wide * inZ)
+    b.scale.set(wide, squash * (1 + (jh - 1) * (1 - firm)), wide)
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright; item 1430: and
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
@@ -5264,7 +5295,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1476: stepped aside for one coming by, or stepping aside or back: both drawn in before him; item 1493: and drawn in through the
       // first gate and along the till counter)
       // (item 1546: and in along behind the low stool to the till's chair, up onto it, down off it and out again (tillTight))
-      const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE || suck.current.at > SUCK_HANDS
+      const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE || suck.current.at > SUCK_HANDS || passSuck.current.at > SUCK_HANDS
         || (!sat && !!tr && tillTight(tr, bd.phase, s.x, s.z))
       atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt, going, before, squeeze)
       if (hang) { drawIn(gh, true, R); drawIn(gh, false, L) }

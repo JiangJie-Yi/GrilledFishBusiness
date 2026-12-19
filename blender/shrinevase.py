@@ -9,6 +9,12 @@ sakaki sprig, a chrysanthemum's leafy stem, a bare stem, and the blooms seen fac
 of crossed strips along its curve from the vase's mouth; each bloom three cards through its middle, one facing the way it faces and two
 turned either side of it. The vase is still a model.
 
+Item 1661 (the owner's, 2026-12-13: 「小菊的口會穿插到瓶口」): the stems were rooted on the vase's axis 2 cm under its mouth and leaned
+straight out from there, so the leaning ones ran out through its neck and lip, and their lowest leaves through the lip. Now each goes down
+into the mouth as a bunch stands in a vase: its foot down the neck's bore, up through the mouth inside its inner rim (GATHER of the middle),
+splayed a little, out over the rim bare (its picture's bare foot, BARE, laid along it) till its leaves are clear of the lip (QUIET), then on
+to its tip or its bloom where it was. Every texel drawn checked against the vase's turned profile before it's kept (lip_clips).
+
 Three arrangements, by the variant given: 2 the plain one, sakaki with a few small chrysanthemums (public/models/shrineVase.glb, root
 "ShrineVase"); 0 white and gold chrysanthemums (shrineVase0.glb, "ShrineVase0"); 1 pink, crimson and violet blooms (shrineVase1.glb,
 "ShrineVase1").
@@ -340,27 +346,40 @@ MOUTH = Vector(P(0, 0.112, 0))
 UPV = Vector((0, 0, 1))
 
 
-def card_strip(path, width, uv, crossed=True):
-    """a strip along `path` (points from its foot to its top), `width` across, mapped to `uv` (u0, u1, v0, v1) foot to top; with a second
-    strip crossing it square"""
+def card_strip(path, width, uv, crossed=True, vs=None, fixed=None, keep=True):
+    """a strip along `path` (points from its foot to its top), `width` across, mapped to `uv` (u0, u1, v0, v1) foot to top (each point at
+    its own share `vs` of the way up the picture, if given; else evenly); with a second strip crossing it square. `fixed`: the first
+    strip's across for all of it (a stem in one upright plane: no twist where its line runs upright); else level and square to its line.
+    Its quads returned ((four corners), (their four uv)); kept in the cards' mesh unless `keep` is False (looked at first, item 1661)"""
     n = len(path)
     u0, u1, v0, v1 = uv
+    vs = vs if vs is not None else [i / (n - 1) for i in range(n)]
+    quads = []
     for c in range(2 if crossed else 1):
-        base = len(CV)
+        pts = []
         for i, q in enumerate(path):
             a = path[max(0, i - 1)]; b = path[min(n - 1, i + 1)]
             t = (b - a).normalized()
-            side = t.cross(UPV)
-            if side.length < 1e-4:
-                side = Vector((1, 0, 0))
+            if fixed is not None:
+                side = fixed.copy()
+            else:
+                side = t.cross(UPV)
+                if side.length < 1e-4:
+                    side = Vector((1, 0, 0))
             side.normalize()
             across = side if c == 0 else t.cross(side).normalized()
-            CV.extend([q - across * width / 2, q + across * width / 2])
+            pts.extend([q - across * width / 2, q + across * width / 2])
         for i in range(n - 1):
-            a0 = base + i * 2
-            CF.append((a0, a0 + 1, a0 + 3, a0 + 2))
-            va, vb = v0 + (v1 - v0) * i / (n - 1), v0 + (v1 - v0) * (i + 1) / (n - 1)
-            CUV.append([(u0, va), (u1, va), (u1, vb), (u0, vb)])
+            va, vb = v0 + (v1 - v0) * vs[i], v0 + (v1 - v0) * vs[i + 1]
+            quads.append(((pts[2 * i], pts[2 * i + 1], pts[2 * i + 3], pts[2 * i + 2]), ((u0, va), (u1, va), (u1, vb), (u0, vb))))
+        if keep:
+            base = len(CV)
+            CV.extend(pts)
+            for i in range(n - 1):
+                a0 = base + i * 2
+                CF.append((a0, a0 + 1, a0 + 3, a0 + 2))
+                CUV.append(list(quads[i - (n - 1)][1]))
+    return quads
 
 
 def card_bloom(at, face, size, kind):
@@ -405,8 +424,122 @@ def stalk_path(at, steps=4):
     return [p0 * (1 - t) ** 3 + p1 * 3 * (1 - t) ** 2 * t + p2 * 3 * (1 - t) * t * t + p3 * t ** 3 for t in (k / steps for k in range(steps + 1))]
 
 
+# ---- (item 1661) into the mouth: the vase's mouth as turned (prof): the rim's top and its inner edge, the floor down the mouth and its edge
+RIM_Y, RIM_IN = prof[-2][1], prof[-2][0]
+FLOOR_Y, FLOOR_IN = prof[-1][1], prof[-1][0]
+OUT_R = [(r, y) for r, y in prof[:-1]]
+GATHER = 0.007        # (each stem's line through the rim's top within this of the middle: a bunch gathered at the mouth, 9.5 mm in)
+BORE_Y = 0.1          # (each stem's foot down the neck's bore, under the mouth's floor, unseen)
+BORE_R = 0.009        # (the bore a stem stands in down the neck: inside its 12 mm, a real neck's wall)
+CLEAR = 0.0015        # (every leaf and petal this far over the rim's top at the least, or down the mouth, or OFF_VASE out from it)
+IN_EDGE = 0.0015      # (a stem down the mouth this far inside its inner wall at the least)
+OFF_VASE = 0.004      # (anything below the rim's top outside the vase this far off its outside at the least: nothing touching it)
+QUIET = {"sakaki": 0.124, "mumstem": 0.122, "stem": 0.12}   # (where its leaves may begin at the lowest, tried upward from there)
+gather = random.Random(1661 + VARIANT)   # (the stems' places in the mouth: a draw of their own, so every bloom and sprig is where it was)
+
+
+def bare_foot(kind):
+    """how far up its strip from its foot (0..1) a stem's picture is bare stem, no leaf: the first row from its foot with a texel drawn
+    off the stem's own line (strip_pic's sway and thickness), less four rows"""
+    c0 = STRIPS[kind] * CELL
+    thick = {"sakaki": 3.2, "mumstem": 2.6, "stem": 2.0}[kind]
+    for y in range(511, -1, -1):
+        sx = CELL / 2 + 6 * math.sin((512 - y) / 512 * math.pi * 1.6)
+        half = thick * (0.55 + 0.45 * y / 512) + 1.5
+        xs = np.nonzero(AL[y, c0:c0 + CELL] >= 0.5)[0]
+        if len(xs) and np.abs(xs - sx).max() > half:
+            return (511 - y - 4) / 512
+    return 1.0
+
+
+BARE = {k: bare_foot(k) for k in STRIPS}
+print("SHRINEVASE_BARE", {k: round(v, 3) for k, v in BARE.items()})
+
+
+def lip_clips(quads):
+    """how many texels the quads draw (the picture's alpha a half or more: the game's cut) that are in or by the vase below the rim's top
+    (+ CLEAR): not down the mouth inside its inner wall (less IN_EDGE) nor down the bore, nor OFF_VASE off its outside. Each texel's place
+    found by its quad's corners (bilinear)"""
+    # (its outside up to the lip's widest, 18 mm at 116 mm; above that, to the rim's top and over it, as wide)
+    oy = np.array([y for _, y in OUT_R[:-1]])
+    orr = np.array([r for r, _ in OUT_R[:-1]])
+    bad = 0
+    for corners, uvs in quads:
+        (u0, va), (u1, _), _, (_, vb) = uvs
+        nt = max(2, int(abs(vb - va) * A))
+        # (at the texels' middles: a strip's edge is its neighbour's in the picture)
+        s, t = np.meshgrid((np.arange(CELL) + 0.5) / CELL, (np.arange(nt) + 0.5) / nt)
+        u, v = u0 + (u1 - u0) * s, va + (vb - va) * t
+        op = AL[np.clip(A - 1 - (v * A).astype(int), 0, A - 1), np.clip((u * A).astype(int), 0, A - 1)] >= 0.5
+        if not op.any():
+            continue
+        c = [np.array(tuple(p)) for p in corners]
+        s, t = s[op][:, None], t[op][:, None]
+        p = (1 - s) * (1 - t) * c[0] + s * (1 - t) * c[1] + s * t * c[2] + (1 - s) * t * c[3]
+        r, h = np.hypot(p[:, 0], p[:, 1]), p[:, 2]
+        low = h < RIM_Y + CLEAR
+        inner = np.where(h >= FLOOR_Y, FLOOR_IN + (RIM_IN - FLOOR_IN) * np.clip((h - FLOOR_Y) / (RIM_Y - FLOOR_Y), 0, 1) - IN_EDGE, BORE_R)
+        outer = np.interp(h, oy, orr) + OFF_VASE
+        bad += int((low & (r > inner) & (r < outer)).sum())
+    return bad
+
+
+STEMS = []
+
+
+def rooted(kind, width, phi, splay, line_from, name, was):
+    """a stem standing in the vase: its foot down the bore at `phi` round the middle, up through the mouth (within GATHER of the middle at
+    the rim's top, leaning out `splay` from upright), out of it at q, where its picture's leaves begin (BARE); then on along
+    `line_from(q, dq)` (its points from q, q first, to its top). q raised two millimetres at a time from QUIET till nothing it draws comes in
+    or near the lip, neck or body (lip_clips). `was` its line as it stood before item 1661 (rooted on the axis 2 cm under the mouth), for
+    the printout"""
+    out = Vector((math.cos(phi), math.sin(phi), 0))
+    side = Vector((-math.sin(phi), math.cos(phi), 0))
+    r_f = gather.uniform(0.0006, 0.0028)
+    lean = min(math.tan(splay), (GATHER - r_f) / (RIM_Y - BORE_Y))
+    foot = out * r_f + Vector((0, 0, BORE_Y))
+    rise = (out * lean + Vector((0, 0, 1)))
+    for k in range(16):
+        q = foot + rise * (QUIET[kind] + 0.002 * k - BORE_Y)
+        path = [foot] + line_from(q, rise.normalized())
+        along = [0.0]
+        for a, b in zip(path[1:], path[2:]):
+            along.append(along[-1] + (b - a).length)
+        vs = [0.0] + [BARE[kind] + (1 - BARE[kind]) * s / along[-1] for s in along]
+        quads = card_strip(path, width, strip_uv(kind), vs=vs, fixed=side, keep=False)
+        bad = lip_clips(quads)
+        if bad == 0:
+            break
+    card_strip(path, width, strip_uv(kind), vs=vs, fixed=side)
+
+    def cross(line, y):
+        """where a line (its points foot to top) first comes up through the height y: its distance from the middle"""
+        for a, b in zip(line, line[1:]):
+            if (a.z - y) * (b.z - y) <= 0 and a.z != b.z:
+                p = a + (b - a) * ((y - a.z) / (b.z - a.z))
+                return math.hypot(p.x, p.y)
+        return float("nan")
+    thick = {"sakaki": 3.2, "mumstem": 2.6, "stem": 2.0}[kind] / CELL * width
+    STEMS.append((name, kind, round(cross(was, RIM_Y) * 1000, 1), round(cross(was, FLOOR_Y) * 1000, 1), round(cross(path, RIM_Y) * 1000, 1),
+                  round(cross(path, FLOOR_Y) * 1000, 1), round(thick * 1000, 1), round((q.z - RIM_Y) * 1000, 1), bad))
+
+
 def flower(at, face, size, kind, stem="stem", stem_w=0.014):
-    card_strip(stalk_path(at), stem_w, strip_uv(stem))
+    span = at - MOUTH
+    phi = math.atan2(span.y, span.x) if math.hypot(span.x, span.y) > 1e-4 else gather.uniform(0, 2 * math.pi)
+
+    def line_from(q, dq):
+        # (as stalk_path's, from where it's out of the mouth: rising near upright, leaning out, meeting the bloom from under it)
+        sp = at - q
+        o = Vector((sp.x, sp.y, 0))
+        reach = o.length
+        o = o.normalized() if reach > 1e-6 else Vector((math.cos(phi), math.sin(phi), 0))
+        h = sp.z
+        p1 = q + dq * (Vector((0, 0, h * 0.6)) + o * reach * 0.08).length
+        p2 = at - o * reach * (0.3 + 0.25 * min(1.0, reach / 0.06)) - Vector((0, 0, h * 0.18))
+        return [q * (1 - t) ** 3 + p1 * 3 * (1 - t) ** 2 * t + p2 * 3 * (1 - t) * t * t + at * t ** 3 for t in (0, 1 / 3, 2 / 3, 1)]
+    reach = math.hypot(span.x, span.y)
+    rooted(stem, stem_w, phi, 0.3 * math.atan2(reach, max(1e-3, span.z)), line_from, kind, stalk_path(at))
     card_bloom(at, face, size, kind)
 
 
@@ -431,7 +564,15 @@ for s in range(NST):
     d = Vector(P(math.cos(ang) * math.sin(lean), math.cos(lean), math.sin(ang) * math.sin(lean)))
     droop = random.uniform(0.012, 0.03) * (0.6 + lean)
     path = [MOUTH - Vector((0, 0, 0.02)) + d * length * t + UPV * (0.012 * math.sin(math.pi * t * 0.7)) - UPV * (droop * t * t) for t in (k / 4 for k in range(5))]
-    card_strip(path, random.uniform(0.055, 0.068), strip_uv("sakaki"))
+    width = random.uniform(0.055, 0.068)
+    # (item 1661: up out of the mouth and curving over to its tip where it was, coming to it the way it did)
+    tip, tipdir = path[-1], (path[-1] - path[-2]).normalized()
+
+    def sprig_from(q, dq, tip=tip, tipdir=tipdir):
+        span = (tip - q).length
+        p1, p2 = q + dq * span * 0.4, tip - tipdir * span * 0.3
+        return [q * (1 - t) ** 3 + p1 * 3 * (1 - t) ** 2 * t + p2 * 3 * (1 - t) * t * t + tip * t ** 3 for t in (0, 1 / 3, 2 / 3, 1)]
+    rooted("sakaki", width, math.atan2(d.y, d.x), 0.3 * lean, sprig_from, f"sakaki{s}", path)
 
 if VARIANT == 2:
     # 平安 (the plain one, shrineVase.glb): the sakaki itself, with a few small chrysanthemums among its leaves, white and yellow
@@ -508,3 +649,8 @@ if PREVIEW:
 os.makedirs(os.path.join(PROJECT, "public", "models"), exist_ok=True)
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", NAME.replace("shrinevase", "shrineVase") + ".glb"), os.path.join(PROJECT, "blender", f"{NAME}.blend"), PREVIEW)
 print("SHRINEVASE_DONE", len(parts), "parts", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in parts), "tris")
+# (item 1661: each stem where its line comes up through the rim's top and the mouth's floor (mm from the middle), as it was and now; the
+# mouth's inner edge 16.5 and 11 there; its line's half-width at its foot; how high over the rim its leaves begin; texels left near the lip)
+print(f"SHRINEVASE_STEMS rim's top {RIM_Y * 1000:.0f} mm (inner edge {RIM_IN * 1000:.1f}), floor {FLOOR_Y * 1000:.0f} mm (edge {FLOOR_IN * 1000:.1f})")
+for row in STEMS:
+    print("SHRINEVASE_STEM {} ({}): was {} / {} mm, now {} / {} mm (line +{} mm), leaves from {} mm over the rim, near the lip {}".format(*row))

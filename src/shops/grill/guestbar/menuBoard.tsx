@@ -14,15 +14,17 @@ import { ON_LANG } from '@/shops/grill/dining/ambient'
 /**
  * The menu board out before the door (item 1498, the owner's, 2026-12-11: 「門口外可以放一個菜單」; blender/menuboard.py): a roofed A-frame
  * chalkboard as small izakaya put out on the street, the shop's menu as it stands (bar's SHOP_MENU, as the wall's tags read it) chalked on
- * both its faces in the page's language, its sections in yellow chalk, the hours and a grilled fish on a skewer under it; written out again
+ * its front face in the page's language (item 1657, the owner's 「背面不該顯示」: the back board's face a slate wiped clean, and the inside
+ * of the A bare wood, 「內側用木板」, the model's), its sections in yellow chalk, the hours and a grilled fish on a skewer under it; written out again
  * as the menu or the language changes. Pointed at, it lights and says what it is; clicked, the menu's opened, as the wall's tags do (item
  * 364: the board unfolded while the shop's open, the office's menu book while it's shut). Its wood and iron one draw (one picture), its two
- * slates one (the one canvas), its ink one; no shadow of its own (the soft one under it, beside the stone lantern's).
+ * slates one (the one canvas: the front's page left, the back's right), its ink one; no shadow of its own (the soft one under it, beside the stone lantern's).
  */
 const URL = import.meta.env.BASE_URL + 'models/menuBoard.glb'
 useGLTF.preload(URL)
 
-/** the slate's picture: pixels across and down (its face 0.400 by 0.689, menuboard.py's MENUBOARD_SLATE) */
+/** the slate's picture: pixels across and down (its face 0.400 by 0.689, menuboard.py's MENUBOARD_SLATE); (item 1657) its canvas two of
+ * them side by side, the front's (the menu) left and the back's (plain slate) right, as menuboard.py's SLATE_PAGE lays the faces on it */
 const PIC_W = 512, PIC_H = 882
 /** chalk lettering: the wall tags' brush hand (index.html asks for it), its weight */
 const CHALK_FONT = '"LXGW WenKai TC", "Noto Serif TC", serif'
@@ -284,10 +286,15 @@ function paintBoard(g: CanvasRenderingContext2D, w: number, h: number) {
   for (let i = 0; i < 7000; i++) c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 1.6, 1 + rnd() * 1.2)
   c.globalCompositeOperation = 'source-over'
   g.drawImage(LAYER, 0, 0)
+  // (item 1657, the owner's 「背面不該顯示」: the back board's face, right of the menu's, a slate wiped clean: no menu on the side toward the
+  // shop, its old chalk clouds of its own)
+  g.setTransform(1, 0, 0, 1, w, 0)
+  paintSlate(g, w, h, seeded(1657))
+  g.setTransform(1, 0, 0, 1, 0, 0)
 }
 
-/** both slates' one picture (drawn in whatever stands in for the hand till it's loaded, then again) */
-const BOARD_TEX = signTexture(PIC_W, PIC_H, (g, w, h) => paintBoard(g, w, h))
+/** both slates' one picture, the front's page and the back's (drawn in whatever stands in for the hand till it's loaded, then again) */
+const BOARD_TEX = signTexture(2 * PIC_W, PIC_H, (g, _w, h) => paintBoard(g, PIC_W, h))
 // (the model's picture coordinates are glTF's, the picture's top row at v 0: not turned over as it goes up, as a canvas's is by default
 // (it stood upside down on the slate))
 // Its lettering's fine: held at up to twice the pictures' cap (scene/render/textureCap: 512 on a Mac, a laptop on its battery or below the
@@ -303,7 +310,7 @@ BOARD_MAT.name = 'MenuSlate'
 function rewrite(again = true) {
   const canvas = BOARD_CANVAS
   if (!BOARD_TEX || !canvas?.getContext) return
-  paintBoard(canvas.getContext('2d')!, canvas.width, canvas.height)
+  paintBoard(canvas.getContext('2d')!, PIC_W, canvas.height)
   BOARD_TEX.needsUpdate = true
   const font = `700 40px "LXGW WenKai TC"`, text = SAYS.text
   if (!again || !document.fonts || document.fonts.check(font, text)) return
