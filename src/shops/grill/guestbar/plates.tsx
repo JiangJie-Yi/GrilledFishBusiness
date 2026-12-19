@@ -43,7 +43,7 @@ export const roundGeoOf = (scene: THREE.Object3D) => {
 /** a customer's plate, of the shop's one set of painted ware (dirty: a smear of sauce and the sticks left on it, of what was eaten off it,
  * thrown away with it at the sink (the owner's)); drawn again only when it gets dirty */
 export const Plate = memo(PlateImpl)
-function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, tissue, drink, level = 0, garnish, scraps = 0 }: { dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
+function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, glassCup, tissue, drink, level = 0, garnish, scraps = 0 }: { dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
   /** (item 1553) what the customer left of their food on it, in quarters of a dish (game/guests/leftovers): drawn on it once it's done with */
   scraps?: number
   /** what's set with the food (item 272): all of it with the food on it, what's left of it once it's eaten, none on a plate with nothing */
@@ -54,6 +54,8 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
   /** where what they drank was left, from the plate's middle (on the bar where it was drunk, or on the plate being cleared): its own bottle or
    * can (the owner's, 2026-11-10: a glass from nowhere stood there), as much left in it as they left, and a sake's cup by it */
   glass?: readonly [number, number, number]
+  /** (item 1689) its cup from it (a sake's, a beer's), as it stood at the place; on the tray, as it rides there */
+  glassCup?: readonly [number, number, number]
   drink?: DrinkId
   level?: number
   /** the crumpled tissue left by it, from its middle (on the bar, or on the plate being cleared) */
@@ -113,7 +115,7 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
           {glass && drink && (
             <group name="plate-glass" position={[glass[0], glass[1], glass[2]]}>
               <DrinkBottle id={drink} level={level} />
-              {cupped(drink) && <group position={[0.05, 0, -0.03]}><DrinkCup id={drink} level={0} /></group>}
+              {cupped(drink) && <group position={glassCup ?? [0.05, 0, -0.03]}><DrinkCup id={drink} level={0} /></group>}
             </group>
           )}
         </>
