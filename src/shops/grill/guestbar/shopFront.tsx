@@ -19,6 +19,7 @@ import { paperColour, DOOR_GAP } from './lanterns'
 import { standMoved } from './doorStand'
 import { blobsAgain } from '@/scene/effects/BlobShadow'
 import { dryTile, wetTile } from './wetTiles'
+import { windNow } from './windNow'
 
 /**
  * The shop's front over the way in (item 300, the owner's, 2026-11-17: 「玄關門的門改成，這樣。」「指屋頂」, after a picture of an izakaya's
@@ -200,6 +201,8 @@ export function doorLight(dt = 0) {
   }
   const c = getClock()
   RAIN_NOW.k += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - RAIN_NOW.k) * Math.min(1, dt * 1.5)
+  // (item 1686: and the typhoon's wind with it)
+  windNow(dt)
   DOOR_SPILL.color.copy(DOOR_SKY_TINT).lerp(DOOR_RAIN_TINT, 0.6 * RAIN_NOW.k)
   DOOR_SPILL.opacity = doorSpillBase * (1 - 0.45 * RAIN_NOW.k) * (DOOR_SHUT_LIGHT + (1 - DOOR_SHUT_LIGHT) * DOOR_OPEN.k)
 }

@@ -1509,7 +1509,7 @@ function bossNow(open: boolean, tw: TalkWas): BossNow {
     menu: SHOP_MENU.dishes.length > 0, riceBalls: SHOP_MENU.dishes.some((d) => d.id === RICE_BALL), served: worked && tw.firstIn,
     dry: RAIN_NOW.k < DRY_BELOW, company: SEATS_TAKEN.size >= 2, busy: SEATS_TAKEN.size >= 3, crew,
     soldLast: abs - tw.soldAt < SOLD_LAST_M, mackerelOn: SHOP_MENU.dishes.some((d) => d.id === MACKEREL), sauryTime: SAURY_MONTHS.includes(month),
-    rainTomorrow: next === 'rain', fineTomorrow: next === 'clear',
+    rainTomorrow: next === 'rain', fineTomorrow: next === 'clear', typhoonTomorrow: next === 'typhoon',
     ...moneyCues(BOOK_DAYS.days, businessDay(ck.day, ck.minute), SHOP_PURSE.cash(), drawerTotal(TILL_CASH.drawer) - FLOAT_SUM),
     // (item 1580: the afternoon's rice his to wash and put on, within the hour and a half before the shop's hour (riceSayNow), him free to
     // go and do it (as to a cat at the door: CAT_FEED.free), the plater's walker there to take him out on it (GuestBar3D: RICE_ERRAND.ableAt,
@@ -1730,6 +1730,16 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
     // while it's off. Both on his head's bone, nodding with it)
     holder('BossBand', /^Boss(Tenugui|Knot)/)
     holder('BossNightHair', /^BossHairNight/)
+    {
+      // (item 1677: about his head's middle, to be pressed down under his tenugui as it's tied on (game/staff/bossBand's hairSize))
+      const nh = r.getObjectByName('BossNightHair'), hd = r.getObjectByName('BossHead')
+      if (nh?.parent && hd) {
+        r.updateMatrixWorld(true)
+        const mid = nh.parent.worldToLocal(new THREE.Box3().setFromObject(hd).getCenter(new THREE.Vector3())), d = mid.clone().sub(nh.position)
+        nh.position.copy(mid)
+        for (const c of nh.children) c.position.sub(d)
+      }
+    }
     {
       const body = r.getObjectByName('BossBody')
       const bb = body ? new THREE.Box3().setFromObject(body).applyMatrix4(r.matrixWorld.clone().invert()) : null
@@ -5063,7 +5073,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const bnd = bandOf({ yukata: DRESS.yukata, phase: bedOn ? bd.phase : 'off', changed: !!bd.nightwear,
       tie: bedOn && bd.phase === 'tie' ? bd.t / tieS(!!bd.rush) : 1 })
     if (parts.band) { parts.band.scale.setScalar(bnd.on > 0 ? bnd.size : 0); parts.band.position.set(bandAt.x, bandAt.y + bnd.lift, bandAt.z) }
-    if (parts.nightHair) parts.nightHair.scale.setScalar(bnd.hair ? 1 : 0)
+    if (parts.nightHair) parts.nightHair.scale.setScalar(bnd.hair ? bnd.hairSize : 0)
 
     // ---- the hands
     const R = new THREE.Vector3(), L = new THREE.Vector3()

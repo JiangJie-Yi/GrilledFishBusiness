@@ -24,11 +24,11 @@ export type PhoneDay = { sky: Sky; hi: number; lo: number; rain: number; weekday
  * cloud and rain; the chance of rain high on a rain day, middling on a cloudy one (higher with a shower due), low on a fine one */
 export function phoneDay(day: number): PhoneDay {
   const w = weatherOf(day), date = dateAt({ day, minute: 12 * 60 }), m = date.getMonth()
-  const cool = w.sky === 'rain' ? 2 : w.sky === 'cloudy' ? 1 : 0
+  const cool = w.sky === 'typhoon' ? 3 : w.sky === 'rain' ? 2 : w.sky === 'cloudy' ? 1 : 0
   const hi = OSAKA_HIGH[m] + Math.round((unit2(day, 41) - 0.5) * 4) - cool
   const lo = Math.min(hi - 4, OSAKA_LOW[m] + Math.round((unit2(day, 42) - 0.5) * 3) - (w.sky === 'clear' ? 1 : 0))
   const r = unit2(day, 43)
-  const rain = w.sky === 'rain' ? 7 + Math.floor(r * 3) : w.sky === 'cloudy' ? (w.showers.length ? 4 : 2) + Math.floor(r * 2) : Math.floor(r * 2)
+  const rain = w.sky === 'typhoon' ? 9 + Math.floor(r * 2) : w.sky === 'rain' ? 7 + Math.floor(r * 3) : w.sky === 'cloudy' ? (w.showers.length ? 4 : 2) + Math.floor(r * 2) : Math.floor(r * 2)
   return { sky: w.sky, hi, lo, rain: rain * 10, weekday: date.getDay() }
 }
 /** the temperature at a minute of the day: the day's low before dawn, its high at two in the afternoon */

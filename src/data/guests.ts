@@ -163,6 +163,12 @@ export function comesAt(id: number, minute: number) {
   h = Math.imul(h ^ (h >>> 15), 0x165667b1)
   return (((h ^ (h >>> 13)) >>> 0) % 1000) / 1000 < w / PART_MAX[i]
 }
+/** (item 1685, the owner's 「通常小學生不會自己來，都是長輩帶(爺孫or爸媽帶)」) who never comes in on their own: a pupil's brought by a
+ * grown-up of theirs (a parent, a grandparent: WITH_CHILD), the two of them in together, sat side by side; never alone at a stool, on the bench,
+ * at the till for a takeaway nor on the phone for one */
+export const NEVER_ALONE: ReadonlySet<GuestKind> = new Set(['kid'])
+/** whether customer number `id` is one who'd come in on their own at this minute (comesAt, and not one who's brought: NEVER_ALONE) */
+export const comesAlone = (id: number, minute: number) => !NEVER_ALONE.has(kindOf(id).kind) && comesAt(id, minute)
 /** who comes in with a child in the early evening and at dinner (a parent, a grandparent), instead of as a couple */
 export const WITH_CHILD: ReadonlySet<GuestKind> = new Set(['housewife', 'salaryman', 'officeLady', 'grandpa', 'grandma', 'uncle', 'civilServant', 'ama'])
 /** how many of the pairs coming in now are a grown-up and a child rather than a couple: after school 60%, at dinner 40%, later none */

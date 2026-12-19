@@ -13,6 +13,7 @@ import { Glyph } from '@/ui/art/GameIcons'
 import { setTip } from '@/scene/interact/hoverTip'
 import { MARK_SHARE, OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
 import { anyGone, chainShown, figuresOf, shownOf } from './staffFigures'
+import { DORM_MASK } from '@/scene/props/floors'
 
 const STYLE = { pointerEvents: 'none' } as const
 const Z = [21, 11]
@@ -366,6 +367,10 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
     o.visible = shown
     showEl(el.current, o.visible)
     if (!t) return
+    // (item 1684: over one in the room upstairs (two living in talking there): shown while it's the floor drawn, not while the shop is; the
+    // page's rule hides every other label upstairs, styles/stage.css)
+    const up = t.layers.mask === DORM_MASK
+    if (el.current && el.current.classList.contains('is-up') !== up) el.current.classList.toggle('is-up', up)
     o.position.copy(o.parent.worldToLocal(t.localToWorld(AT.copy(HEAD))))
   })
   return (

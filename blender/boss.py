@@ -462,17 +462,88 @@ if WEAR in ("band", "bun", "hair"):
 #: + NIGHT_EDGE[1] z: his hairline 1.9 cm over the tenugui's edge in front (the forehead between, as it is under the tenugui), 2.1 at his
 #: sides, 6 at the back (where the tenugui comes lower)
 NIGHT_EDGE = (0.15, 0.08)
+#: (item 1677, the owner's 「然後老闆沒戴頭巾是有點捲毛。」) his hair over his crown a little curly: NIGHT_CURL `lobes` soft locks round it
+#: in two staggered rows (the lower row's over the hairline, scalloped down `drop` between its points (m), the upper row's between them),
+#: standing up off it by `rise` (m); `segs` round (24) and `rows` from its crown to its hairline; each lock a C of a curl painted on it
+#: (boss_hair_curl). Put on over him from his head's middle, as big as it was at its least (R + HT * 1.3) and bigger at its locks: the
+#: tenugui's tied on over it of a morning pressed (game/staff/bossBand's BAND_ON.press) to go under it, its flats never through it
+NIGHT_CURL = dict(lobes=8, segs=24, rows=6, top=0.22, drop=0.016, rise=0.010)
 if CREW is None:
     # (item 1568, the owner's 「睡覺如果有更衣，頭巾要拆下」: his tenugui comes off of a night with his clothes (the game hides it then, and shows
-    # this); short, a little fuller than the shell round his sides as the crew's crowns are, the same 16 by 8 as the tenugui (each of its
-    # flats parallel to the tenugui's, 6 mm inside it: never through it, nor in its plane))
-    ring_ball(radius=R + HT * 1.3, segs=16, rings=8, location=P(*C))
-    night = active()
-    bm = bmesh.new(); bm.from_mesh(night.data)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector(P(0, NIGHT_EDGE[0], 0)),
-                           plane_no=Vector(P(0, -1, NIGHT_EDGE[1])).normalized(), clear_outer=True)
-    bm.to_mesh(night.data); bm.free()
-    fin(night, "BossHairNight", M["hair"])
+    # this); its edge where it was (NIGHT_EDGE), a little fuller than the shell round his sides as the crew's crowns are)
+    _nc = NIGHT_CURL
+    _r0 = R + HT * 1.3
+    _segs, _rows, _lob = _nc["segs"], _nc["rows"], _nc["lobes"]
+
+    def _edge_phi(th):
+        # (from his crown, where the sphere of _r0 meets NIGHT_EDGE's plane at bearing th: r cos(phi) = e0 + e1 r sin(phi) cos(th))
+        a, b = NIGHT_EDGE[1] * math.cos(th), NIGHT_EDGE[0] / _r0
+        return math.acos(b / math.sqrt(1 + a * a)) - math.atan(a)
+
+    def _lobe(th, shift=0.0):
+        # (1 at a lock's middle, 0 between two: the lower row's middles at the front and every 1/lobes round, the upper row's between)
+        return math.cos(_lob / 2 * th + shift) ** 2
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    grid = []
+    for k in range(_rows):
+        f = k / (_rows - 1)
+        row = []
+        for i in range(_segs):
+            th = 2 * math.pi * i / _segs
+            pe = _edge_phi(th) + (_nc["drop"] / _r0) * _lobe(th)
+            ph = _nc["top"] + (pe - _nc["top"]) * f
+            # (the upper row's locks over rows 1..2, the lower's over 3..4; the crown's ring and the hairline's a little up at the lower's)
+            up = ((_lobe(th, math.pi / 2) if 0 < k < _rows // 2 else _lobe(th) if _rows // 2 <= k < _rows - 1 else 0.6 * _lobe(th) - 0.15)
+                  * _nc["rise"] * (0.5 if k == 0 else 1.0))
+            n = Vector((math.sin(ph) * math.sin(th), math.cos(ph), math.sin(ph) * math.cos(th)))
+            row.append(bm.verts.new(P(*(C + n * (_r0 + up)))))
+        grid.append(row)
+
+    def _uv(i, k):
+        return (i / _segs, 1 - k / (_rows - 1))
+    for k in range(_rows - 1):
+        for i in range(_segs):
+            j = (i + 1) % _segs
+            fc = bm.faces.new((grid[k][i], grid[k + 1][i], grid[k + 1][j], grid[k][j]))
+            for lp, (ii, kk) in zip(fc.loops, ((i, k), (i, k + 1), (i + 1, k + 1), (i + 1, k))):
+                lp[uvl].uv = _uv(ii, kk)
+    # (its crown shut with a ladder of quads across, no fan: item 12's rule)
+    for fc in ladder_fill(bm, grid[0]):
+        for lp in fc.loops:
+            lp[uvl].uv = _uv(grid[0].index(lp.vert), 0)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # (outward: its faces' normals away from his head's middle)
+    _cP = Vector(P(*C))
+    if sum((fc.calc_center_median() - _cP).dot(fc.normal) for fc in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("BossHairNight"); bm.to_mesh(me); bm.free()
+    night = bpy.data.objects.new("BossHairNight", me); bpy.context.collection.objects.link(night)
+    # (its picture: the hair's brown, each lock's middle lighter and the cusps between them darker, a C of a curl on each lock)
+    _cw, _ch = 256, 128
+    _cu, _cv = np.meshgrid((np.arange(_cw) + 0.5) / _cw, (np.arange(_ch) + 0.5) / _ch)
+    _th = _cu * 2 * np.pi
+    _kk = (1 - _cv) * (_rows - 1)
+    _low = (_kk >= _rows // 2 - 0.5)
+    _lb = np.where(_low, np.cos(_lob / 2 * _th) ** 2, np.cos(_lob / 2 * _th + np.pi / 2) ** 2)
+    _shade = 0.8 + 0.3 * _lb
+    # (a curl's C: round each lock's middle, 0.3 of the way out, open toward his face's side of it)
+    _cell = _lob / (2 * np.pi) * _th + np.where(_low, 0.5, 0.0)
+    _cx = (_cell % 1.0) - 0.5
+    _rowmid = np.where(_low, (_rows - 1) * 0.75, (_rows - 1) * 0.3)
+    _cy = (_kk - _rowmid) / (_rows - 1) * 2.2
+    _rad = np.sqrt(_cx ** 2 + _cy ** 2)
+    _ang = np.arctan2(_cy, _cx)
+    # (a dark C, three quarters of a ring open toward its lower right, and a hook of a smaller one inside it on the other side: a curl;
+    # a soft light on its lock's upper side)
+    _open = np.clip((np.cos(_ang - 2.4) + 0.62) / 0.25, 0, 1)
+    _hook = np.clip(1 - np.abs(np.hypot(_cx - 0.04, _cy + 0.03) - 0.11) / 0.04, 0, 1) * np.clip((np.cos(_ang + 0.7) + 0.1) / 0.25, 0, 1)
+    _ring = np.maximum(np.clip(1 - np.abs(_rad - 0.24) / 0.045, 0, 1) * _open, _hook)
+    _shade = _shade * (1 - 0.5 * _ring)
+    _shade = _shade + 0.16 * np.clip(1 - np.hypot(_cx + 0.1, _cy - 0.16) / 0.12, 0, 1)
+    _curl = (np.array([0.36, 0.23, 0.16], np.float32)[None, None, :] * _shade[..., None]).astype(np.float32)
+    M["hairCurl"] = pbr("BossHairCurl", (1, 1, 1), tex=image("boss_hair_curl", np.clip(_curl, 0, 1)), rough=0.6)
+    fin(night, "BossHairNight", M["hairCurl"])
 def tuft(name, at, d, r, ln, flat=1.0):
     """a lock of hair: a soft cone from `at` out along `d`, `r` across at its root, `ln` long, flattened across by `flat`"""
     d = d.normalized()

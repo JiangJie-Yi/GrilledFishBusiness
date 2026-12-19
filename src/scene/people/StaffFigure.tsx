@@ -2,6 +2,8 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { CREW_NOD } from '@/game/world/dormNow'
+import { nodDip, waveOf, WAVE_S } from '@/game/staff/romance'
 import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
@@ -846,6 +848,8 @@ const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = ne
 /** (item 1133) turned round to what they look at (STAFF_GAZE): as far as LOOK_MOST either way of how they stand, eased at LOOK_RATE (a
  * second's share); where it is, in their own frame */
 const LOOK_MOST = 0.9, LOOK_RATE = 5, LOOK_V = new THREE.Vector3()
+/** (item 1684) where the right hand is at a little wave's top, in their own frame: beside the shoulder, close in */
+const WAVE_HAND = [0.21, 0.64, 0.12] as const, WAVE_AT = new THREE.Vector3()
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __crewFeel: CREW_FEEL })
 export const StaffFigure = memo(StaffFigureImpl)
 /** (item 804) a fading figure's mesh given its own look back (StaffFigureImpl's fade: the map's forEach, made once) */
@@ -1459,6 +1463,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const dzb = dozeS.current, mine = nudgeBy(id)
     if (dzb?.phase === 'sheepish' && (dzb.by === 'mate' || dzb.by === 'boss' || dzb.by === 'click')) fig.body.rotation.x += sorryBow(t - dzb.at)
     if (mine?.phase === 'after' && mine.how !== 'call') fig.body.rotation.x += nodBack(NUDGE_CLOCK.t - mine.at)
+    // (item 1684: a nod to a colleague they get on with, near them at work (shops/grill/staff/CrewGreet); over once it's done)
+    const greet = CREW_NOD.get(id), greetS = greet ? (now - greet.at) / 1000 : -1
+    if (greet && greetS > WAVE_S + 0.3) CREW_NOD.delete(id)
+    else if (greet) fig.body.rotation.x += nodDip(greetS)
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
     const free = satK < 1 && !slack && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && !id.startsWith('viewer-')
     // (item 1133: and turned round to whoever they're looking at (STAFF_GAZE: the one come in at the door, as they call the welcome), free and
@@ -1716,6 +1724,16 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         hand.position.set(0.12, 0.42 - st * 0.02, 0.34 + st * 0.012)
         hand.rotation.z = 0
       } else hand.rotation.z = 0
+    }
+    // (item 1684: and going by the one they're going out with, a little wave of the right hand, if it's free (nothing held, out to, at, or
+    // sat at): up beside the shoulder, close in, a couple of flicks, down again; nothing near enough before them there to go into)
+    if (greet?.wave && fig.handR && !holder && !reach && !one && !slack && satK <= 0 && !job?.prep && job?.scrub === undefined && job?.shape === undefined
+      && !job?.stretch && !job?.carry && job?.wipe === undefined && !(cook && fanning.current)) {
+      const wv = waveOf(greetS)
+      if (wv.up > 0) {
+        fig.handR.position.lerp(WAVE_AT.set(WAVE_HAND[0] + wv.flick * 0.03, WAVE_HAND[1], WAVE_HAND[2]), wv.up)
+        fig.handR.rotation.x *= 1 - wv.up
+      }
     }
     if (reachK.current > 0.002) {
       // (up first, then out to it, and back the same way: in a line from their side to what's on a counter as high as their chin, the hand

@@ -1,0 +1,101 @@
+// (item 1684, the owner's 「關係好後再一樓工作時的互動也會有變化」) Two of the staff at work downstairs coming near each other: a couple (game/
+// staff/romance's dating) nod, smile shyly and, a hand free, give a little wave; good friends nod and smile; at odds, one looks away, cross.
+// Short (a nod NOD_S, a look LOOK_S, a wave WAVE_S), at most once in GREET_GAP for a pair; nothing of where they go or what they're at
+// changes (StaffFigure turns the head and body only, a free hand only), so none of it's in anyone's way or through anything.
+import { memo, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import { pairKey } from '@/game/staff/affinity'
+import { GREET_GAP, GREET_NEAR, LOOK_S, greetOf } from '@/game/staff/romance'
+import { CREW_NOD, TIES_NOW } from '@/game/world/dormNow'
+import { CREW_ROLES, moodFor, ON_DUTY, STAFF_GAZE } from '@/game/world/shopState'
+import { chainShown } from './staffFigures'
+
+/** how often they're looked at (s), and the figures found again (s) */
+const EVERY = 0.2, FIND_EVERY = 2
+/** going faster than this (m/s), passing by; else stood near each other (a hand-over at the pass, side by side at the board) */
+const PASSING = 0.3
+/** (in development, `__crewGreets`: the last few greetings, who, how, when (performance.now()'s), for the checks) */
+const LOG: { a: string; b: string; how: string; at: number; d: number }[] = []
+const IDS: string[] = []
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __crewGreets: LOG })
+
+export const CrewGreet = memo(function CrewGreet() {
+  const scene = useThree((s) => s.scene)
+  const s = useRef({ t: 0, find: 1e9, figs: new Map<string, THREE.Object3D[]>(), was: new Map<string, THREE.Vector3>(), last: new Map<string, number>() })
+  const P = useRef(new Map<string, { p: THREE.Vector3; v: number }>())
+  useFrame((_, dt) => {
+    const st = s.current
+    st.t += dt
+    st.find += dt
+    if (st.t < EVERY) return
+    const step = st.t
+    st.t = 0
+    const { ties, pairs } = TIES_NOW
+    // (nothing between any two of them worth a greeting: nothing to look at)
+    let any = false
+    for (const t of Object.values(ties)) if (t.s) { any = true; break }
+    if (!any) for (const v of Object.values(pairs)) if (v >= 80) { any = true; break }
+    if (!any) return
+    if (st.find >= FIND_EVERY) {
+      st.find = 0
+      st.figs.clear()
+      scene.traverse((q) => {
+        const id = q.userData.staffId as string | undefined
+        if (id && CREW_ROLES.has(id)) { const l = st.figs.get(id); if (l) l.push(q); else st.figs.set(id, [q]) }
+      })
+    }
+    // (where each of those at work downstairs is, shown, and how fast they're going)
+    // (each one's vectors kept and written over: nothing new made as they're looked at)
+    const at = P.current
+    for (const e of at.values()) e.v = -1
+    for (const [id, list] of st.figs) {
+      if (!ON_DUTY.in.has(id) || ON_DUTY.out.has(id)) continue
+      const o = list.find((q) => q.parent && chainShown(q))
+      if (!o) continue
+      let e = at.get(id)
+      if (!e) at.set(id, (e = { p: new THREE.Vector3(), v: 0 }))
+      o.getWorldPosition(e.p)
+      const w = st.was.get(id)
+      e.v = w ? Math.hypot(e.p.x - w.x, e.p.z - w.z) / step : 0
+      if (w) w.copy(e.p)
+      else st.was.set(id, e.p.clone())
+    }
+    const now = performance.now()
+    const ids = IDS
+    ids.length = 0
+    for (const [id, e] of at) if (e.v >= 0) ids.push(id)
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const a = ids[i], b = ids[j], A = at.get(a)!, B = at.get(b)!
+      const d = Math.hypot(A.p.x - B.p.x, A.p.z - B.p.z)
+      if (d > GREET_NEAR || Math.abs(A.p.y - B.p.y) > 0.5) continue
+      const k = pairKey(a, b)
+      if (now - (st.last.get(k) ?? -1e9) < GREET_GAP * 1000) continue
+      const how = greetOf(ties[k], pairs[k])
+      if (!how) continue
+      st.last.set(k, now)
+      const passing = A.v > PASSING || B.v > PASSING
+      LOG.push({ a, b, how, at: now, d: +d.toFixed(2) })
+      if (LOG.length > 40) LOG.splice(0, 20)
+      const look = (x: string, to: THREE.Vector3, away = false) => {
+        const me = at.get(x)!.p
+        const tx = away ? me.x * 2 - to.x : to.x, tz = away ? me.z * 2 - to.z : to.z
+        STAFF_GAZE.set(x, { x: tx, z: tz, from: now, until: now + LOOK_S * 1000 })
+      }
+      if (how === 'snub') {
+        // (the one of them who's stood (or the first) looks away, cross; the other a little hurt, says nothing)
+        const who = A.v <= B.v ? a : b, other = who === a ? b : a
+        look(who, at.get(other)!.p, true)
+        moodFor(who, 'mad', LOOK_S * 1000)
+        continue
+      }
+      // (a couple: a nod, a shy smile, a little wave going by; friends: a nod and a smile. Stood near each other, a look and a smile)
+      for (const [x, y] of [[a, b], [b, a]] as const) {
+        look(x, at.get(y)!.p)
+        moodFor(x, how === 'sweet' ? 'shy' : 'happy', LOOK_S * 1000 + 300)
+        CREW_NOD.set(x, { at: now + (x === b ? 180 : 0), wave: how === 'sweet' && passing && x === a })
+      }
+    }
+  })
+  return null
+})
