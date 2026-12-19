@@ -309,8 +309,10 @@ function skyIcon(c: C, x: number, y: number, s: number, sky: Sky, night = false)
     cloud(x - s * 0.04, y + s * 0.02, s * 0.86, '#9aa6b6')
     for (let i = 0; i < 4; i++) stroke(c, [x - s * 0.3 + i * s * 0.2, y + s * 0.26, x - s * 0.46 + i * s * 0.2, y + s * 0.42], '#4aa3ff', Math.max(1.4, s * 0.07))
   } else {
-    cloud(x, y - s * 0.06, s * 0.9, '#c9d3df')
+    cloud(x, y - s * 0.06, s * 0.9, sky === 'thunder' ? '#9aa6b6' : '#c9d3df')
     for (let i = 0; i < 3; i++) stroke(c, [x - s * 0.22 + i * s * 0.22, y + s * 0.22, x - s * 0.3 + i * s * 0.22, y + s * 0.42], '#4aa3ff', Math.max(1.4, s * 0.07))
+    // (item 1707: a thunderstorm's, a bolt from its cloud over the rain)
+    if (sky === 'thunder') stroke(c, [x + s * 0.06, y + s * 0.12, x - s * 0.06, y + s * 0.3, x + s * 0.06, y + s * 0.3, x - s * 0.06, y + s * 0.48], '#ffd23f', Math.max(1.6, s * 0.08))
   }
 }
 
@@ -562,7 +564,7 @@ const APPS: Record<BossPhoneApp, App> = {
       })
       // (how damp it is, the wind)
       // (item 1686: a typhoon's, damp through and a gale)
-      const wet = d0.sky === 'typhoon' ? 96 : d0.sky === 'rain' ? 88 : d0.sky === 'cloudy' ? 71 : 56, wind = (d0.sky === 'typhoon' ? 17 : 2) + Math.floor(seq(ck.day)() * 4)
+      const wet = d0.sky === 'typhoon' ? 96 : d0.sky === 'rain' ? 88 : d0.sky === 'thunder' ? 82 : d0.sky === 'cloudy' ? 71 : 56, wind = (d0.sky === 'typhoon' ? 17 : 2) + Math.floor(seq(ck.day)() * 4)
       box(c, 12, 552, 112, 84, 14, 'rgba(255,255,255,0.16)'); box(c, 132, 552, 112, 84, 14, 'rgba(255,255,255,0.16)')
       text(c, t.humid, 24, 570, 9, 'rgba(255,255,255,0.8)', { weight: 700 }); text(c, `${wet}%`, 24, 600, 22, '#ffffff', { weight: 700 })
       text(c, t.wind, 144, 570, 9, 'rgba(255,255,255,0.8)', { weight: 700 }); text(c, `${wind} m/s`, 144, 600, 20, '#ffffff', { weight: 700 })
