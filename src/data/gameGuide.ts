@@ -122,7 +122,7 @@ export const GAME_GUIDE: GuidePage[] = [
     id: 'keys', tab: t('操作', '操作', 'Controls'), title: t('怎麼操作', '操作のしかた', 'How to play it'),
     lines: [
       { icon: 'eye', head: t('切換視角', '視点', 'Views'),
-        text: t('數字鍵 1～9、0 切換視角，左邊的 ` 鍵是俯視；也可以點左下的眼睛選。', '数字キー 1～9・0 で視点、` キーで真上。左下の目からも選べる。', 'Number keys 1-9 and 0 change the view, the ` key looks straight down; or pick one from the eye at the bottom left.') },
+        text: t('數字鍵 1～9、0 切換視角（0 是倉庫），左邊的 ` 鍵是老闆的眼睛；也可以點左下的眼睛選。', '数字キー 1～9・0 で視点（0 は倉庫）、` キーで店主の目線。左下の目からも選べる。', 'Number keys 1-9 and 0 change the view (0 the stockroom), the ` key looks through the owner’s eyes; or pick one from the eye at the bottom left.') },
       { icon: 'gamepad', head: t('轉動與縮放', '回転と拡大', 'Turn and zoom'),
         text: t('自由視角時，拖曳轉動，滾輪縮放。', '自由視点ではドラッグで回し、ホイールで拡大。', 'In the overview, drag to turn and use the wheel to zoom.') },
       { icon: 'search', head: t('點東西', 'クリック', 'Click things'),
@@ -130,7 +130,7 @@ export const GAME_GUIDE: GuidePage[] = [
       { icon: 'globe', head: t('語言', '言語', 'Language'),
         text: t('右上可以切換中文、日文、英文。', '右上で中国語・日本語・英語を切り替え。', 'Switch between Chinese, Japanese and English top right.') },
       { icon: 'person', head: t('老闆視角', '店主の目線', 'Through the owner’s eyes'),
-        text: t('按 0 從老闆的眼睛看出去：W／S 前進後退、A／D 轉身、空白鍵跳；放開一陣子他會自己走回爐前。', '0 で店主の目線に。W／S で前後に歩き、A／D で向きを変え、スペースでジャンプ。しばらく放すと持ち場に戻る。', 'Press 0 to see through the owner’s eyes: W/S walk, A/D turn, Space jumps; let go a while and he walks back to his fire.') },
+        text: t('按 ` 鍵從老闆的眼睛看出去：W／S 前進後退、A／D 轉身、空白鍵跳；放開一陣子他會自己走回爐前。', '` キーで店主の目線に。W／S で前後に歩き、A／D で向きを変え、スペースでジャンプ。しばらく放すと持ち場に戻る。', 'Press ` to see through the owner’s eyes: W/S walk, A/D turn, Space jumps; let go a while and he walks back to his fire.') },
       { icon: 'tools', head: t('店面編輯', '店の編集', 'Arrange the shop'),
         text: t('按 G 進出編輯模式，可以移動擺設；所有開發者操作在「開發者」這一頁。', 'G で編集モード、置き物を動かせる。開発者の操作は「開発者」のページに。', 'Press G to go in and out of edit mode and move things about; every developer key is on the Developer page.') },
     ],

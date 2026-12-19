@@ -31,6 +31,7 @@ import { GLOW } from './shrine'
 import { SweepKit } from './sweepKit'
 import { StoreTv } from './storeTv'
 import { ClothHooks } from './clothHooks'
+import { FLASH_NOW } from '@/scene/effects/lightning'
 
 /** the stock room's doorway's frame (items 430): its posts' width in the wall's line, its head's height over the opening */
 export const STORE_POST = STORE.post, STORE_HEAD = 0.07
@@ -1095,6 +1096,8 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     const c = getClock(), u = OUT_MAT.uniforms
     u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
     u.uRainSlant.value = windowSlant()
+    // (item 1707: a lightning strike's flash on its sky)
+    u.uFlash.value = FLASH_NOW.sky
     u.uRainT.value += Math.min(dt, 0.1)
   })
   const says = () => ({ title: WIN_SAYS.title, hint: STORE_STATE.win ? WIN_SAYS.open : WIN_SAYS.shut })

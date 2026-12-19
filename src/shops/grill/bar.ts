@@ -13,7 +13,7 @@ import { readTasted, taste } from '@/game/kitchen/sakeTasting'
 import type { Gripe } from '@/game/guests/reputation'
 import { DRINK_DEFAULT, DRINK_MAX, DRINK_MIN, stepDrinkTemp } from '@/game/stock/fridgeTemp'
 import { BOX_SHEETS } from '@/game/stock/tissues'
-import type { Use } from '@/game/money/utilities'
+import { freshMeter, type Use } from '@/game/money/utilities'
 import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
@@ -211,6 +211,13 @@ export const PANTRY = keep(import.meta.hot, 'PANTRY', { fresh: {} as Record<stri
 /** water (and the power heating it) used about the shop since App last metered it (game/utilities' uses: a plate washed, a flush, the
  * washlet, hands washed, the dipper...): App drains it every second into the month's meter */
 export const UTILITY: { uses: Partial<Record<Use, number>> } = keep(import.meta.hot, 'UTILITY', { uses: {} })
+/** (items 1715, 1716) the meters as they are just now, for the one on the front wall and the one in the yard (decor/meters): the month's
+ * meter (what they've counted, the opening day's use and cost), the power drawn just now (W) and the water run over the last tick (litres a
+ * minute of the game's clock); the App's metering writes it every second (app/domains/shopSim) */
+export const METER_LIVE = keep(import.meta.hot, 'METER_LIVE', { meter: freshMeter(), watts: 0, lpm: 0 })
+/** (item 1717) the water dispenser by the dining room's wall (decor/waterDispenser): its cold tap running till `pourUntil` (performance.now()
+ * ms; a customer filling a cup, GuestBar3D's 'water' errand) and the paper cups gone into its bin since the page was opened */
+export const WATER_DISP = keep(import.meta.hot, 'WATER_DISP', { pourUntil: 0, cups: 0 })
 /** the water on its way out of the drain at the back (item 764, game/world/drain): run on by the gutter there (guestbar/drain's ShopGutter, item 959) */
 export const DRAIN_FLOW = keep(import.meta.hot, 'DRAIN_FLOW', newDrain())
 // (what's metered goes down the drain too, a little later (item 764): the flush, the hands washed, the washing-up...)

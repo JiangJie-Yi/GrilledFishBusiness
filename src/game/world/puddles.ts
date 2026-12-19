@@ -99,3 +99,17 @@ export function inWater(ps: readonly PuddleWater[], x: number, z: number, pad = 
   }
   return false
 }
+
+// ---- (item 1709, the owner's 「水坑品質要再提升，會有光澤與波紋」) the water's surface
+/** how thick rain's rings are on the puddles (the share of the drops' places struck each round, 0..1) as hard as it's raining (0..1, eased):
+ * a few in a drizzle, crossing all over in a downpour (a thunderstorm's, its rain the hardest); after it's stopped, a drop now and then
+ * (RINGS_AFTER: off the eave and the leaves) */
+export const RINGS_LEAST = 0.22, RINGS_AFTER = 0.035
+export const ringsFor = (rain: number) => (rain > 0.03 ? RINGS_LEAST + (1 - RINGS_LEAST) * Math.min(1, rain) : RINGS_AFTER)
+/** how the rings follow it: on quickly as the rain comes, off slowly as it stops (the water settling to still over half a minute and more):
+ * a step of `dt` seconds from `now` toward `want` */
+export const RINGS_ON = 1.5, RINGS_OFF = 0.08
+export const ringsStep = (now: number, want: number, dt: number) => now + (want - now) * Math.min(1, dt * (want > now ? RINGS_ON : RINGS_OFF))
+/** a foot's splash in the water: one as it first comes down in it, then one a stride on (STRIDE_WET); none for a step out of it */
+export const STRIDE_WET = 0.14
+export const splashes = (inside: boolean, wasIn: boolean, went: number) => inside && (!wasIn || went > STRIDE_WET)

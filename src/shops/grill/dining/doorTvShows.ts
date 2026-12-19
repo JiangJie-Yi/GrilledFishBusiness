@@ -624,6 +624,17 @@ function skyIcon(g: G, sky: ForecastSky, x: number, y: number, r: number, f: num
     for (let i = 0; i < 5; i++) { const dx = (i - 2) * r * 0.34, dy = ((f + i * 2) % 4) * r * 0.08; g.beginPath(); g.moveTo(x + dx, y + r * 0.6 + dy); g.lineTo(x + dx - r * 0.24, y + r * 0.82 + dy); g.stroke() }
     return
   }
+  // (item 1707: a thunderstorm's: a dark cloud, a bolt from it flickering on and off with the frames, rain either side)
+  if (sky === 'thunder') {
+    cloud(g, x - r * 0.08, y + r * 0.1, r, '#8d98a8')
+    drops(g, x - r * 0.08, y + r * 0.62, r, f, 4)
+    if (f % 4 !== 3) {
+      g.fillStyle = f % 4 === 0 ? '#fff3a0' : '#ffd23f'
+      g.beginPath(); g.moveTo(x + r * 0.02, y + r * 0.36); g.lineTo(x - r * 0.24, y + r * 0.78); g.lineTo(x - r * 0.04, y + r * 0.76)
+      g.lineTo(x - r * 0.18, y + r * 1.1); g.lineTo(x + r * 0.2, y + r * 0.62); g.lineTo(x + r * 0.0, y + r * 0.64); g.lineTo(x + r * 0.16, y + r * 0.36); g.closePath(); g.fill()
+    }
+    return
+  }
   if (sky !== 'rain') sun(g, x + r * 0.38, y - r * 0.34, r * 0.62, f)
   cloud(g, x - r * 0.08, y + r * 0.1, r, sky === 'rain' ? '#b9c3d0' : '#eef2f7')
   if (sky === 'shower') drops(g, x - r * 0.08, y + r * 0.62, r, f, 3)
