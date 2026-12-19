@@ -87,6 +87,8 @@ html[lang='en'] .menu-title-en { display: none; }
   cursor: pointer;
 }
 .ofc-meal:disabled { opacity: 0.5; cursor: default; }
+/* (item 1679: the days still to go before another dinner or trip, small after its name) */
+.ofc-wait { margin-left: 5px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .ofc-mood { flex: none; color: #7a6656; font-size: 12px; font-weight: 700; white-space: nowrap; }
 /* (the relations chart's tab (item 323)): the atmosphere's bar over the chart, the owner in its middle, the staff round them, the key under it */
 .ofc-bonds { padding: 10px 14px 14px; overflow: auto; }

@@ -14,10 +14,10 @@ import * as THREE from 'three'
  * its figures stood at the world's middle, in the shop's box, lit by its own lights).
  */
 // (the shop's five and the dorm's (item 758: a fourth of the shop's, the boards along its front; item 1338: a fifth, the strip along its open
-// side over the boards))
-const BOXES = 6
+// side over the boards); item 1649: a sixth, the front's inside face over the room's walls, for the light only (`shadeOnly`))
+const BOXES = 7
 /** (item 1223) the shop's own boxes, the first ones (the dorm's is the last): where the daylight comes in by the windows only */
-const SHOP_BOXES = 5
+const SHOP_BOXES = 6
 /**
  * (item 1223, the owner's 「雖然是白天，但光源還是不對，你想看看有光源進來的地方就那幾扇窗，怎裡面亮的跟外面一樣」) The daylight in the shop
  * comes in by its windows and its door: away from them a point indoors has only so much (DAYLIGHT, by the hour) of the sun's share (given
@@ -60,6 +60,10 @@ DAYLIGHT[8] = 1
 const MATS: Float32Array[] = []
 /** the boxes' edges' softness as set (the last of each matrix), kept while they're paused */
 const SOFT = new Float32Array(BOXES)
+/** (item 1649) the boxes set `shadeOnly`: what's in them lit as indoors, but the sun's map not drawn by them (insideIndoors, centreIndoors,
+ * meshIndoors pass them by): a thin shell over a face (the front's inside face), nothing in it casting, whose being "indoors" would have
+ * left the casters round it (the eave's roof, the room's merged stretches by the front) out of the sun's map */
+const SHADE_ONLY = new Uint8Array(BOXES)
 /** the sun's share inside given back from all round: so much of it whatever way a face looks, and so much more as it looks up */
 const FILL_BASE = 0.8, FILL_UP = 0.14
 
@@ -280,9 +284,11 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = new THREE.Vecto
  * Box `i` indoors: `frame` its frame in the world (a group's matrixWorld: its scale taken as the box's units), `min`/`max` its corners in
  * that frame's own units, `soft` how far in (the frame's units) the sun's gone entirely; `null` takes it away.
  */
-export function setIndoorBox(i: number, box: { frame: THREE.Matrix4; min: THREE.Vector3Tuple; max: THREE.Vector3Tuple; soft: number } | null) {
+// (item 1649: `shadeOnly`, a box for the light only, SHADE_ONLY)
+export function setIndoorBox(i: number, box: { frame: THREE.Matrix4; min: THREE.Vector3Tuple; max: THREE.Vector3Tuple; soft: number; shadeOnly?: boolean } | null) {
   const e = MATS[i]
   if (!e) return
+  SHADE_ONLY[i] = box?.shadeOnly ? 1 : 0
   if (!box) { e.fill(0); SOFT[i] = 0; boxesSet++; return }
   const pos = new THREE.Vector3(), scale = new THREE.Vector3()
   box.frame.decompose(pos, Q, scale)
@@ -306,7 +312,7 @@ export function setIndoorBox(i: number, box: { frame: THREE.Matrix4; min: THREE.
 export function insideIndoors(x: number, y: number, z: number, r: number, margin: number) {
   for (let i = 0; i < BOXES; i++) {
     const e = MATS[i]
-    if (!e || e[15] <= 0) continue
+    if (!e || e[15] <= 0 || SHADE_ONLY[i]) continue
     const k = r + margin
     if (Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) + k > e[3]) continue
     if (Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) + k > e[7]) continue
@@ -324,7 +330,7 @@ export function insideIndoors(x: number, y: number, z: number, r: number, margin
 export function centreIndoors(x: number, y: number, z: number, out: number) {
   for (let i = 0; i < BOXES; i++) {
     const e = MATS[i]
-    if (!e || e[15] <= 0) continue
+    if (!e || e[15] <= 0 || SHADE_ONLY[i]) continue
     if (Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) > e[3] + out) continue
     if (Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) > e[7] + out) continue
     if (Math.abs(e[2] * x + e[6] * y + e[10] * z + e[14]) > e[11] + out) continue
@@ -399,7 +405,7 @@ export function meshIndoors(m: THREE.Mesh, margin: number) {
   if (!((pos as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (pos as THREE.InterleavedBufferAttribute).data.array : (pos as THREE.BufferAttribute).array)) return false
   for (let i = 0; i < BOXES && !c.inside; i++) {
     const e = MATS[i]
-    if (!e || e[15] <= 0) continue
+    if (!e || e[15] <= 0 || SHADE_ONLY[i]) continue
     let all = true
     for (let k = 0; k < pos.count && all; k++) {
       POINT.fromBufferAttribute(pos, k).applyMatrix4(m.matrixWorld)

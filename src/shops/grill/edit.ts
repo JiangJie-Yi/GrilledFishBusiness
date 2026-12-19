@@ -626,6 +626,9 @@ const RELAIDS: [string, string[]][] = [
   // (items 1621, 1622, the owner's 「這拿掉，你誤會了」 and 「中間的魚燈籠打橫放」: the two either side of the doorway taken away, the middle one
   // hung level (made so: blender/fishlantern.py, no turn of its own any more): what was kept for the three dropped once)
   ['jgs-edit-relaid-79', ['fishlantern', 'fishlantern-l', 'fishlantern-r']],
+  // (item 1649, the owner's 「電視大台一點」: the TV over the door made bigger and hung 3 cm higher (BASES), in the middle of the board between the
+  // beam and the top rail: what was kept for it dropped once, so it isn't left where the smaller one was)
+  ['jgs-edit-relaid-80', ['doortv']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -855,7 +858,9 @@ export const BASES: Record<string, V3> = {
   storenoren: [0, -0.04, 0],
   // (item 1598, the owner's 「這邊塞一台電視」: the TV's bracket on the shop front's board inside (its face at z 0.215 in the way in's frame), over
   // the middle of the noren; its middle 2.12 up, its foot 11 cm over the beam's top, its top under the frame's top rail (tests/e2e/_tv1598box.mjs))
-  doortv: [-0.12, 2.16, 0.215],
+  // (item 1649, the owner's 「電視大台一點」: the set 1.46 times as big (blender/doortv.py), its bracket 3 cm higher: the panel's middle in the
+  // middle of the board between the beam's top (1.819) and the top rail's foot (2.439), 3.5 cm clear of each (doortv.py's FIELD, HANG_Y))
+  doortv: [-0.12, 2.19, 0.215],
 }
 export const isGroup = (id: string | null) => !!id && id in state.groups
 /** the group a piece (or a group) is in, if any: the one holding it directly (that one may be in a view's area in its turn) */

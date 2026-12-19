@@ -9,11 +9,11 @@ import { gameMinutes, CLOSE_HURRY, CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
 import { DISHES } from '@/data/menu'
 import { talkersOf, delayOf, lineOf } from '@/game/staff/commute'
 import { minutesNow, getClock } from '@/ui/kit/clockStore'
-import { type Worker as Hand, hireWant, ROLES } from '@/data/staff'
+import { type Worker as Hand, ROLES } from '@/data/staff'
 import { dayBond, payBond, WORN_AT, givesNotice, QUIT_AFTER, bondLogged, bondOf, dayPairs, LOW_BOND, owedDays } from '@/game/staff/affinity'
 import { callsNightOff, creditGone } from '@/game/staff/nightOff'
 import { businessDay } from '@/game/world/weather'
-import { CANDIDATES, wageOf, pickHires, valueOf } from '@/game/staff/hiring'
+import { CANDIDATES, wageOf, fillHires, valueOf } from '@/game/staff/hiring'
 import { lodgeDayBond, movesOut, asksToday, hasRoom, lodgeWhy } from '@/game/staff/lodging'
 import { companionDayBond, staysCompanion, type Mate, asksToStay } from '@/game/staff/companion'
 import { type Lodger, tonightWith, afterTogether, TOGETHER_BOND } from '@/game/staff/nightTogether'
@@ -58,9 +58,9 @@ const warnText = (w: Hand, lang: Lang, owed: boolean) => (owed
   ? tl(lang, `${personName(w, lang)}看起來很不開心：薪水一直沒發，再這樣下去可能會辭職（帳上轉正最要緊；稱讚、讓人休息也會好一點）`,
     `${personName(w, lang)}はかなり不満そうだ：給料が出ていない。このままだと辞めるかも（まず黒字に戻すこと。褒める、休ませるのも効く）`,
     `${personName(w, lang)} looks very unhappy: their pay hasn't come through, and they may quit (the books out of the red matters most; praise or rest would help too)`)
-  : tl(lang, `${personName(w, lang)}看起來很不開心，再這樣下去可能會辭職（稱讚、員工聚餐、讓人休息會好一點）`,
-    `${personName(w, lang)}はかなり不満そうだ。このままだと辞めるかも（褒める、食事会、休ませる）`,
-    `${personName(w, lang)} looks very unhappy and may quit (praise, a staff dinner or rest would help)`))
+  : tl(lang, `${personName(w, lang)}看起來很不開心，再這樣下去可能會辭職（稱讚、員工聚餐、員工旅遊、讓人休息會好一點）`,
+    `${personName(w, lang)}はかなり不満そうだ。このままだと辞めるかも（褒める、食事会、社員旅行、休ませる）`,
+    `${personName(w, lang)} looks very unhappy and may quit (praise, a staff dinner or trip, or rest would help)`))
 
 export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, dayLogPart: DayLogPart, shopDayPart: ShopDayPart, staffPart: StaffPart, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, chefPart: ChefPart, stagePart: StagePart) {
   const { lang, say, talk } = chatCore
@@ -403,8 +403,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       return
     }
     // (two shifts' worth taken on (the owner's: two lots, turn about); item 1409: one a shift at the counter, a second the player's to take on;
-    // item 1549: the manager the player's to take on, none taken on by it)
-    const hires = pickHires(CANDIDATES[d.id] ?? [], (ROLES[d.id] ?? []).map((r) => ({ ...r, max: hireWant(r) })), mine)
+    // item 1666, the owner's 「自動模式下也得補掌櫃」: and the manager, with room for him on both shifts at the counter (game/staff/hiring's fillHires))
+    const hires = fillHires(CANDIDATES[d.id] ?? [], ROLES[d.id] ?? [], mine)
     if (hires.length) {
       hire(d.id, hires)
       say(T.autoHired(hires.length, autoK(), who))
