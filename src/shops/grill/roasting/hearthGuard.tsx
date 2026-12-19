@@ -8,6 +8,7 @@ import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
 import { dozeVisits, dozeVisitsDrawn } from '@/shops/grill/staff/dozeVisit'
 import { GATE_LINES } from '@/game/staff/gateTurn'
 import { SQUEEZE, nearFirstGate, nookFor, squeezeOf } from '@/game/staff/squeezeBy'
+import { roundBy, roundFit, sideOf } from '@/game/staff/passRound'
 import { PASS_ASKS } from '@/shops/grill/guestbar/passSqueeze'
 import { HEARTH_ZONES } from './kitchen'
 
@@ -263,6 +264,148 @@ function letGo(o: THREE.Object3D) { PASS_ASKS.delete(o); AWAYS.delete(o); delete
 function standAsideDrawn() {
   AWAYS.forEach((a, o) => { a.drawn.copy(o.position) })
 }
+/**
+ * (items 1696, 1697, 1698, measured by the item-1687 window: the owner stood still out on the floor, before the shrine, by the till, waiting his
+ * turn just inside the first gate, and the staff and customers walking by went through him, up to 0.84 into him; walking out by the first gate,
+ * he went 0.23 to 0.25 into the server stood aside for him as far off his way as the floor let them, side on) One going by one stood still is
+ * drawn round them (game/staff/passRound: a bump SQUEEZE.clear wide beside them, eased in and out, on the side they came up on), as far as the
+ * floor lets them (BOSS_BED.clear, a body turned sideways; out of the cook table), and squeezes by the rest (squeezeBy's squeezeOf, side on: item
+ * 1691's pass, the owner holding himself in, GATE_SQUEEZE). Those walking by him stood still (≥ ROUND_STILL s), and he walking by one of the
+ * staff stood still: he's drawn round them. Not in his kitchen (the cook table's own giving way), nor up in the dorm; only as they're drawn, each
+ * frame after the stepping aside and before the table's guard. Dev: `__passRound.on = false` as before
+ */
+export const PASS_ROUND = { on: true }
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __passRound: PASS_ROUND })
+const ROUND_STILL = 0.25, ROUND_GO = 0.3, ROUND_SPEED = 2.2, ROUND_UP = 0.5
+const ROUND_CLOCK = { at: 0 }
+/** the nearest of the staff stood still by him walking (where, how far), this frame */
+const NEAREST = { at: null as THREE.Vector3 | null, d: Infinity }
+type Round = { side: number; off: THREE.Vector3; offL: THREE.Vector3; drawn: THREE.Vector3; last: THREE.Vector3; go: number; still: number; sq: number }
+const ROUNDS = new Map<THREE.Object3D, Round>()
+const ROUND_BOSS = { last: new THREE.Vector3(), still: 0, side: 0, off: new THREE.Vector3(), seen: false }
+const RB_AT = new THREE.Vector3(), RB_W = new THREE.Vector3(), RB_FWD = new THREE.Vector3(), RB_TRY = new THREE.Vector3(), RB_WANT = new THREE.Vector3()
+/** whether `w` (the world's) is in his kitchen (by the cook table: its guard's zone) */
+function inKitchen(w: THREE.Vector3) {
+  GUARD_LOCAL.copy(w).applyMatrix4(GUARD_INV)
+  return nearTable(GUARD_LOCAL.dot(ALONG), GUARD_LOCAL.dot(LAY), HEARTH_ZONES)
+}
+/** the offset (the world's, flat) `at` is to be drawn moved by to go round `mid` (both the world's), facing `fwd`: on the bump's side `r.side`
+ * (chosen now if not yet), as far as there's floor for a body `half` wide; into `out` */
+function roundOff(at: THREE.Vector3, mid: THREE.Vector3, fwd: THREE.Vector3, side: { side: number }, half: number, fits: (w: THREE.Vector3, r: number) => boolean, out: THREE.Vector3) {
+  out.set(0, 0, 0)
+  const fl = Math.hypot(fwd.x, fwd.z)
+  if (fl < 1e-6) return out
+  const fx = fwd.x / fl, fz = fwd.z / fl, lx = fz, lz = -fx
+  const dx = at.x - mid.x, dz = at.z - mid.z, x = dx * fx + dz * fz, y = dx * lx + dz * lz
+  if (!(Math.abs(x) < 2 * SQUEEZE.clear)) { side.side = 0; return out }
+  // (straight at them: round on the side with room beside them)
+  const lean = fits(RB_TRY.set(mid.x + lx * SQUEEZE.clear, at.y, mid.z + lz * SQUEEZE.clear), half) ? 1 : -1
+  side.side = sideOf(y, side.side, lean)
+  const s = roundBy(x, y, side.side, SQUEEZE.clear)
+  if (!s) return out
+  const k = roundFit((q) => fits(RB_TRY.set(at.x + lx * s * q, at.y, at.z + lz * s * q), half) && !inKitchen(RB_TRY))
+  return out.set(lx * s * k, 0, lz * s * k)
+}
+/** the frame's going round (HearthGuard's, after the stepping aside); `boss` his mover */
+function passRound(boss: THREE.Object3D | null, dt: number) {
+  const fits = BOSS_BED.clear, round = BOSS_BED.round
+  if (!PASS_ROUND.on || !boss || !boss.parent || !boss.visible || !fits || !round) {
+    if (ROUNDS.size) ROUNDS.forEach((r, o) => { if (r.sq) askPass(o, 0, null) })
+    ROUNDS.clear()
+    return
+  }
+  boss.getWorldPosition(RB_AT)
+  // (his own place this frame (Boss puts him afresh each frame), and whether he's stood still)
+  const moved = ROUND_BOSS.seen ? Math.hypot(RB_AT.x - ROUND_BOSS.last.x, RB_AT.z - ROUND_BOSS.last.z) : 1
+  ROUND_BOSS.seen = true
+  ROUND_BOSS.last.copy(RB_AT)
+  ROUND_BOSS.still = moved < 0.004 ? ROUND_BOSS.still + dt : 0
+  const bossStill = ROUND_BOSS.still >= ROUND_STILL
+  // (out on the floor and the first gate: not his kitchen; only those on the same floor as he is (ROUND_UP: not the dorm's over him))
+  const here = !inKitchen(RB_AT)
+  boss.getWorldDirection(RB_FWD)
+  NEAREST.at = null; NEAREST.d = Infinity
+  FIGURES.forEach((role, o) => {
+    if (o === boss || o.name === 'BossFollow' || role === 'owner' || o.userData.dozeVisit) return
+    let r = ROUNDS.get(o)
+    if (!o.parent || !o.visible || !here || Math.abs(o.getWorldPosition(RB_W).y - RB_AT.y) > ROUND_UP) {
+      if (r) { if (r.sq) askPass(o, 0, null); ROUNDS.delete(o) }
+      return
+    }
+    // (where they'd be: as their own frame put them this frame, or (nothing moving them) as they were before going round)
+    if (r && o.position.distanceToSquared(r.drawn) < 1e-12) o.position.sub(r.offL)
+    o.getWorldPosition(RB_W)
+    const d = Math.hypot(RB_W.x - RB_AT.x, RB_W.z - RB_AT.z)
+    if (!r) {
+      if (d > 2 * SQUEEZE.clear + 0.3) return
+      r = { side: 0, off: new THREE.Vector3(), offL: new THREE.Vector3(), drawn: new THREE.Vector3(), last: RB_W.clone(), go: 0, still: 0, sq: 0 }
+      ROUNDS.set(o, r)
+    }
+    const own = Math.hypot(RB_W.x - r.last.x, RB_W.z - r.last.z)
+    r.last.copy(RB_W)
+    r.go = own > 0.004 ? ROUND_GO : Math.max(0, r.go - dt)
+    r.still = own < 0.004 ? r.still + dt : 0
+    RB_WANT.set(0, 0, 0)
+    // (walking by him stood still: round him, their way the way they face; one of the staff stood still by him walking: he goes round them,
+    // the nearest)
+    if (bossStill && r.go > 0 && !steppingAside(o)) {
+      o.getWorldDirection(RB_FWD)
+      roundOff(RB_W, RB_AT, RB_FWD, r, AWAY_HALF, fits, RB_WANT)
+      boss.getWorldDirection(RB_FWD)
+    } else {
+      r.side = 0
+      if (!bossStill && o.userData.staffId != null && r.still >= ROUND_STILL && d < NEAREST.d) { NEAREST.d = d; NEAREST.at = r.last }
+    }
+    // (eased onto it and off it, at a quick step)
+    RB_TRY.subVectors(RB_WANT, r.off)
+    const left = RB_TRY.length(), step = left > 1e-5 ? Math.min(ROUND_SPEED * dt, left * Math.min(1, dt * 12)) : 0
+    if (step) r.off.addScaledVector(RB_TRY, step / left)
+    if (r.off.lengthSq() < 1e-10 && d > 2 * SQUEEZE.clear + 0.3) {
+      if (r.sq) askPass(o, 0, null)
+      ROUNDS.delete(o)
+      return
+    }
+    RB_TRY.copy(RB_W).add(r.off)
+    o.parent.worldToLocal(RB_TRY)
+    r.offL.subVectors(RB_TRY, o.position)
+    o.position.copy(RB_TRY)
+    o.updateMatrixWorld(true)
+    r.drawn.copy(o.position)
+    const held = CARRIED.get(o)
+    if (held && r.off.lengthSq() > 1e-10) for (const c of held) {
+      if (!c.parent || !c.visible) continue
+      c.getWorldPosition(GUARD_HELD).add(r.off)
+      c.parent.worldToLocal(GUARD_HELD)
+      c.position.copy(GUARD_HELD)
+      c.updateMatrixWorld(true)
+    }
+    // (nearer him than a body after all (the floor short): side on by him, he holds himself in (not one stood aside: theirs is the stepping aside's))
+    if (!AWAYS.has(o)) {
+      const px = RB_W.x + r.off.x, pz = RB_W.z + r.off.z, dd = Math.hypot(px - RB_AT.x, pz - RB_AT.z)
+      const k = bossStill && r.go > 0 ? squeezeOf(dd, dd) : 0
+      if (k > GATE_SQUEEZE.k) GATE_SQUEEZE.k = k
+      if (k || r.sq) askPass(o, k, boss, RB_AT.x, RB_AT.z)
+      r.sq = k
+    }
+  })
+  // (he walking by one of the staff stood still: he's drawn round them, his round body's room on the floor (BOSS_BED.round), and squeezes
+  // by the rest (theirs the stepping aside's, if they've stepped aside))
+  const bo = ROUND_BOSS
+  RB_WANT.set(0, 0, 0)
+  if (here && !bossStill && NEAREST.at) roundOff(RB_AT, NEAREST.at, RB_FWD, bo, BOSS_BED_ROUND, round, RB_WANT)
+  else bo.side = 0
+  RB_TRY.subVectors(RB_WANT, bo.off)
+  const left = RB_TRY.length(), step = left > 1e-5 ? Math.min(ROUND_SPEED * dt, left * Math.min(1, dt * 12)) : 0
+  if (step) bo.off.addScaledVector(RB_TRY, step / left)
+  if (bo.off.lengthSq() > 1e-10) {
+    RB_TRY.copy(RB_AT).add(bo.off)
+    boss.parent.worldToLocal(RB_TRY)
+    boss.position.copy(RB_TRY)
+    boss.updateMatrixWorld(true)
+  }
+}
+/** his round body's room each way on the floor (squeezeBy's SQUEEZE.room) */
+const BOSS_BED_ROUND = SQUEEZE.room
 /** how high over the cook table's top he carries a piece (his hands' middle, what he holds hanging from it), and a spare for the top's
  * height in the world */
 export const CARRY_LIFT = 0.2
@@ -329,6 +472,10 @@ export function HearthGuard() {
       // (item 659: those standing in his way as he walks home stood aside first, the guard after: nobody put into the table for it)
       standAside(boss ??= scene.getObjectByName('BossFollow') ?? null)
       if (boss && !boss.parent) boss = null
+      // (items 1696 to 1698: those walking by him stood still drawn round him, and he round one of the staff stood still)
+      const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - ROUND_CLOCK.at) / 1000))
+      ROUND_CLOCK.at = now
+      passRound(boss, dt)
       FIGURES.forEach(guard)
       standAsideDrawn()
       dozeVisitsDrawn()
