@@ -5,6 +5,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { BEAD_S, dripGap } from '@/game/world/roofRain'
 import { RAIN_NOW, FACADE_DROP } from './shopFront'
 import { BAMBOO_X, FLASHING_Z, frontDrips, roofTopAt } from './roofShape'
+import { WIND_NOW } from './windNow'
 
 /**
  * The rain at the way in (item 834, the owner's 「下雨時，門口會有表現，也會有陰影變化」), in the doorway's own frame (look-door: x along the
@@ -34,6 +35,13 @@ const GROUND_Y = -0.452
 const AREA = { x: [-5.6, 1.42] as const, z: [0.55, 1.74] as const, top: 3.3 - FACADE_DROP }
 /** (item 1611: as many to a square metre as the 320 were over the ground alone, now over the roof's tiles too: 7.0 m² → 7.85) */
 const STREAKS = 360, DROPS = 40, SPLASHES = 24
+/** (item 1686) a typhoon's rain: driven across by its wind, the streaks leant over as they fall (SLANT: how far across for a unit down in the
+ * hardest gust, as much less as the wind is: between its gusts game/world/weather's WIND_BASE of it), half as many again as the hardest
+ * rain's in a gust (GUST_MORE more of them, the pool made that much bigger: no draw more, the one instanced mesh's count), falling faster in
+ * it (GUST_FALL more). Only what's over the strip before the shop is drawn (item 1159's red box): one blown in from past its end shows as it
+ * comes over it */
+const SLANT = 0.85, GUST_MORE = 0.5, GUST_FALL = 0.35
+const STREAK_POOL = Math.ceil(STREAKS * (1 + GUST_MORE))
 /** the roof under the rain: from in front of the band's foot rail out to its edge's end tiles (in front of those, the eave's edge: no streak
  * ends there, as before) */
 const ROOF_Z = [FLASHING_Z, 1.05] as const
@@ -43,7 +51,7 @@ const ROOF_Z = [FLASHING_Z, 1.05] as const
  * the low front from the eave's end on, the front no longer over it there: it began 0.3 past the eave's end while the front ran on 0.58
  * past its post, over the low front) */
 const topAt = (x: number) => (x < EAVE.x[0] - 0.04 ? GROUND_Y + 1.2 : AREA.top)
-type Streak = { x: number; y: number; z: number; v: number; floor: number }
+type Streak = { x: number; y: number; z: number; v: number; floor: number; land: number }
 /** a streak's place in the area (x, z) and where it ends (`floor`): the ground; over the eave its roof's tiles (item 1611: it was kept out of
  * the eave's whole column), not its edge; none in the door's bamboo (as far out as it reaches, 1.36: say 1.4). As many to a square metre
  * everywhere (picked from the roof's back to the area's front, those behind the area's front edge kept only over the roof) */
@@ -56,13 +64,13 @@ function spot(s: Streak) {
     if (eave && z < EAVE.z + 0.06) {
       const top = z < ROOF_Z[1] ? roofTopAt(x, z) : null
       if (top === null) continue
-      s.x = x; s.z = z; s.floor = top - FACADE_DROP
+      s.x = s.land = x; s.z = z; s.floor = top - FACADE_DROP
       return
     }
-    s.x = x; s.z = z; s.floor = GROUND_Y
+    s.x = s.land = x; s.z = z; s.floor = GROUND_Y
     return
   }
-  s.x = AREA.x[0] + 0.3; s.z = AREA.z[1] - 0.1; s.floor = GROUND_Y
+  s.x = s.land = AREA.x[0] + 0.3; s.z = AREA.z[1] - 0.1; s.floor = GROUND_Y
 }
 /**
  * Where the drips let go (the doorway's frame), how much water comes to each (roofShape's share: 1 a plain trough's) and where its drops
@@ -182,7 +190,7 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 
 export const DoorRain = memo(function DoorRain() {
   const made = useMemo(() => {
-    const streaks = new THREE.InstancedMesh(STREAK_GEO, STREAK_MAT, STREAKS)
+    const streaks = new THREE.InstancedMesh(STREAK_GEO, STREAK_MAT, STREAK_POOL)
     // (the drops falling, and one gathering at each place)
     const drops = new THREE.InstancedMesh(DROP_GEO, STREAK_MAT, DROPS + COLS.length)
     const splashes = new THREE.InstancedMesh(SPLASH_GEO, SPLASH_MAT, SPLASHES)
@@ -197,13 +205,13 @@ export const DoorRain = memo(function DoorRain() {
     for (let i = 0; i < SPLASHES; i++) splashes.setColorAt(i, black)
     // (the streaks: each its place, where it ends and its own pace a little; the drips' places: when the next drop starts to gather, how far
     // it's gathered (-1 none); the drops falling: from which, their height and speed; the splashes: where, how high, how big, how far through)
-    const st = Array.from({ length: STREAKS }, () => { const s: Streak = { x: 0, y: 0, z: 0, v: rnd(0.85, 1.15), floor: GROUND_Y }; spot(s); s.y = rnd(s.floor, topAt(s.x)); return s })
+    const st = Array.from({ length: STREAK_POOL }, () => { const s: Streak = { x: 0, y: 0, z: 0, v: rnd(0.85, 1.15), floor: GROUND_Y, land: 0 }; spot(s); s.y = rnd(s.floor, topAt(s.x)); return s })
     const cl = COLS.map(() => ({ next: rnd(0, 1.2), bead: -1, beadS: BEAD_S }))
     const dr = Array.from({ length: DROPS }, () => ({ col: -1, y: 0, v: 0 }))
     const sp = Array.from({ length: SPLASHES }, () => ({ x: 0, y: 0, z: 0, r: 1, t: 1 }))
     // (where the drops end: measured as a shower starts and again while it rains, a place a frame (`landing`: the next one, all done at
     // COLS.length), onto `targets`)
-    return { streaks, drops, splashes, st, cl, dr, sp, m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[] }
+    return { streaks, drops, splashes, st, cl, dr, sp, m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4() }
   }, [])
   const group = useRef<THREE.Group>(null)
   useEffect(() => () => { for (const m of [made.streaks, made.drops, made.splashes]) m.dispose() }, [made])
@@ -234,12 +242,21 @@ export const DoorRain = memo(function DoorRain() {
     STREAK_MAT.opacity = 0.42 + 0.33 * k
     // (the streaks: as many shown as it's raining hard; each falling, and from the top again, somewhere new, once it's reached the ground or
     // the roof's tiles)
-    const n = Math.round(STREAKS * Math.min(1, k * 1.1))
+    // (item 1686: in a typhoon's wind each leant over the way it's blowing, its foot where it lands and its top back up the wind, falling
+    // along that line, more of them and faster in a gust; any other day straight down as ever)
+    const gust = WIND_NOW.gust, slant = WIND_NOW.dir * SLANT * WIND_NOW.k
+    const n = Math.round(STREAKS * Math.min(1, k * 1.1) * (1 + GUST_MORE * gust)), fall = FALL * (1 + GUST_FALL * gust)
+    const sh = made.shear
+    // (a streak's top leant back up the wind: its points carried across by `slant` a unit up)
+    sh.set(1, -slant, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
     for (let i = 0; i < n; i++) {
       const s = st[i]
-      s.y -= FALL * s.v * dt
+      s.y -= fall * s.v * dt
       if (s.y < s.floor) { const over = s.floor - s.y; spot(s); s.y = topAt(s.x) - over }
-      m4.makeTranslation(s.x, s.y, s.z)
+      s.x = s.land - slant * (s.y - s.floor)
+      if (s.x < AREA.x[0] || s.x > AREA.x[1]) m4.makeScale(0, 0, 0)
+      else if (slant === 0) m4.makeTranslation(s.x, s.y, s.z)
+      else { m4.copy(sh); m4.elements[12] = s.x; m4.elements[13] = s.y; m4.elements[14] = s.z }
       streaks.setMatrixAt(i, m4)
     }
     streaks.count = n

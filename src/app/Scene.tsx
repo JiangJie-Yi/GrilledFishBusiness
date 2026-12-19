@@ -19,6 +19,7 @@ import { SceneTally } from '@/shops/grill/editor/SceneTally'
 import { useLights } from '@/scene/render/lightsStore'
 import { indoorShare, keyLightFrom, keyUnderRain, lampGlow, roomDim, shadowDepth, shadowSoft, studioLight } from '@/game/world/roomLights'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
+import { WIND_NOW } from '@/shops/grill/guestbar/windNow'
 import { setStudioLight } from '@/scene/render/studio'
 import { setIndoorDaylight, setIndoorTone } from '@/scene/render/indoorSun'
 import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
@@ -263,7 +264,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   keyBase.current = look.sunIntensity
   useFrame((st) => {
     const k = keyLight.current
-    if (k) k.intensity = keyBase.current * keyUnderRain(RAIN_NOW.k)
+    // (item 1686: darker still under a typhoon's clouds, the more as it gusts)
+    if (k) k.intensity = keyBase.current * keyUnderRain(RAIN_NOW.k, WIND_NOW.k)
     if (st.clock.elapsedTime - moonAt.current < 0.5) return
     moonAt.current = st.clock.elapsedTime
     placeKey()
