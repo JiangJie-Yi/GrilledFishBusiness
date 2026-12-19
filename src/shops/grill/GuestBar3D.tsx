@@ -380,6 +380,8 @@ const BLOW_AT = new THREE.Vector3(), BLOW_WL = new THREE.Vector3(), BLOW_PM = ne
  * whoomph as it goes, a snap as it's turned back or closed. After it, furled or turned back the right way, they hurry on to the door
  * (BLOW_HURRY), a furled one carried tip down and not opened again (its beat at the door closing nothing)
  */
+/** (item 1686) whether `s` is stood on the street with their umbrella blown inside out, as blowAlong has them, this moment */
+const blownNow = (s: Shown) => !!s.blow && s.blow.t < (s.blow.furl ? BLOW_FURL_S : BLOW_S)
 function blowAlong(s: Shown, g: THREE.Group, ga: GearAt, pose: UmbPose, raw0: number, waitD: number, went: number) {
   const outside = raw0 < waitD
   const last = waitD - BLOW_ROOM, to = Math.min(BLOW_TO, last - 0.05)
@@ -3916,6 +3918,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const doorWaits = (out: boolean, waited: number) => {
     const was = crowd.current.was
     for (const o of shown) if (o.phase === (out ? 'enter' : 'leave') && firstThrough(counters, was.get(o.id), out, waited)) return true
+    // (item 1686: and going out, while one coming in from the street is stood there fighting a typhoon's gust for their umbrella, on the way out to it)
+    if (out) for (const o of shown) if (o.phase === 'enter' && blownNow(o)) return true
     for (const v of visitors.current.values()) if (v.phase === (out ? 'in' : 'out') && firstThrough(counters, was.get(visitorKey(v.id)), out, waited)) return true
     // (and the staff on their way in or out through it, who stop for no one either, as the stock keeper: those coming the other way, as the crowd had them the frame
     // before. Going out, one stopped just in from it waited (item 1462) for any of the staff about it, those going out behind them too, stood in their way out, and
