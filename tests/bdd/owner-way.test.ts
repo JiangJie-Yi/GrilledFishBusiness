@@ -325,6 +325,55 @@ feature('進出玄關：路離鞋櫃正面和轉角都留他一個身寬（第 1
     })
   })
 
+  scenario('門口那段沒留、路就停在鞋櫃角旁：一樣繞著角走到原來的終點', ({ when, then, and }) => {
+    const END: P[] = PAST.slice(0, 3)
+    when('照鞋櫃的位置重新鋪，什麼都不留', (w) => { w.way = skirtWall(END, CUPBOARD, KEEP, 0.01) })
+    then('一路上每一點離鞋櫃都至少那麼遠，起點終點照舊', (w) => {
+      const way = w.way as P[]
+      for (const p of evenly(way, 0.005)) expect(offBox(CUPBOARD[0], p), `走到 ${p[0].toFixed(3)}`).toBeGreaterThanOrEqual(KEEP - 1e-3)
+      expect(way[0]).toEqual(END[0]); expect(way[way.length - 1]).toEqual(END[2])
+    })
+    and('從走道上那個轉彎到終點一路只往牆那邊轉，點也不多', (w) => {
+      const way = w.way as P[]
+      way.forEach((p, i) => {
+        if (i === 0 || i === way.length - 1 || p[0] < 0.8 - 1e-6) return
+        const [u, v] = [way[i - 1], way[i + 1]]
+        expect((p[0] - u[0]) * (v[1] - p[1]) - (p[1] - u[1]) * (v[0] - p[0]), `走到 ${p[0].toFixed(3)}`).toBeLessThanOrEqual(1e-12)
+      })
+      expect(way.length).toBeLessThan(20)
+    })
+  })
+
+  // (the genkan as tests/e2e/_dump1646.mjs dumped it, 12-19: along the wall, out to the street from the doorway's middle; out from the north wall,
+  // 0.498 from it. The cupboard's doors shut 0.24 from the middle toward the wall, its top's end 0.09 toward the street. His way from the aisle's
+  // corner (1.5 in, 0.105 off the middle) to the doorway's middle, on to the door's way 0.014 south of its middle, there at its frame (0.338 out) or,
+  // as the door's way had it, 0.3 out)
+  const SHOE: WallBox[] = [{ a0: -0.84, a1: 0.09, front: 0.498 - 0.24 }]
+  const TO_FRAME: P[] = [[-1.5, 0.603], [0, 0.498], [0.338, 0.363]], TO_IN: P[] = [[-1.5, 0.603], [0, 0.498], [0.3, 0.363]]
+  const lastTurn = (way: P[]) => { const [u, v] = way.slice(-2); return (Math.atan2(u[1] - v[1], v[0] - u[0]) * 180) / Math.PI }
+  scenario('量到的鞋櫃：從門口中點繞過它的角，到門框內緣才接上門口那條線', ({ given, when, then, and }) => {
+    given('原來從門口中點斜到門口那條線，最近離鞋櫃只有 ' + Math.min(...evenly(TO_IN, 0.005).map((p) => offBox(SHOE[0], p))).toFixed(3) + '，比他肚子側邊（0.222）近', () => {
+      expect(Math.min(...evenly(TO_IN, 0.005).map((p) => offBox(SHOE[0], p)))).toBeLessThan(0.222)
+    })
+    when('留他肚子側邊再一公分（0.227）重新鋪', (w) => { w.way = skirtWall(TO_FRAME, SHOE, 0.227, 0.01); w.atIn = skirtWall(TO_IN, SHOE, 0.227, 0.01) })
+    then('一路上每一點離鞋櫃都至少那麼遠，起點終點照舊，路只長不到 1 公分', (w) => {
+      const way = w.way as P[]
+      for (const p of evenly(way, 0.005)) expect(offBox(SHOE[0], p), `走到 ${p[0].toFixed(3)}`).toBeGreaterThanOrEqual(0.227 - 1e-3)
+      expect(way[0]).toEqual(TO_FRAME[0]); expect(way[way.length - 1]).toEqual(TO_FRAME[2])
+      expect(lengthOf(way) - lengthOf(TO_FRAME)).toBeLessThan(0.01)
+    })
+    and('一路只往牆那邊轉；接上門口那條線時只轉不到 36 度，照原來在門內 0.3 接上得一下子轉 45 度以上', (w) => {
+      const way = w.way as P[]
+      way.forEach((p, i) => {
+        if (i === 0 || i === way.length - 1) return
+        const [u, v] = [way[i - 1], way[i + 1]]
+        expect((p[0] - u[0]) * (v[1] - p[1]) - (p[1] - u[1]) * (v[0] - p[0]), `走到 ${p[0].toFixed(3)}`).toBeLessThanOrEqual(1e-12)
+      })
+      expect(lastTurn(way)).toBeLessThan(36)
+      expect(lastTurn(w.atIn as P[])).toBeGreaterThan(45)
+    })
+  })
+
   scenario('離得夠遠就照原路走；沒有擺設也照原路', ({ then, and }) => {
     then('一路都離鞋櫃夠遠', () => {
       const way: P[] = [[-1, 0.62], [2, 0.62]]

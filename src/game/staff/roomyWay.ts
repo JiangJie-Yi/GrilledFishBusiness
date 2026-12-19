@@ -241,8 +241,10 @@ const WALL_SPARE = 0.002
 export function skirtWall(way: readonly P[], boxes: readonly WallBox[], clear: number, step: number, hold: readonly [number, number] = [0, 0]): P[] {
   const was = way.map((p): P => [p[0], p[1]]), len = lengthOf(was), h0 = Math.max(0, hold[0]), h1 = Math.max(0, hold[1])
   if (!boxes.length || way.length < 2 || len - h0 - h1 < step * 2) return was
-  // (between what's held of it at either end, looked at every step: its ends there stay, as what's held does)
-  const [A, a] = along(was, h0), [B, b] = along(was, len - h1), mid: P[] = [A, ...was.slice(a, b), B]
+  // (between what's held of it at either end, looked at every step: its ends there stay, as what's held does; its last corner taken once, the
+  // sum of its lengths a digit past its own)
+  const [A, a] = along(was, h0), [B, b] = h1 > 0 ? along(was, len - h1) : [was[was.length - 1], was.length - 1], mid: P[] = [A]
+  for (const p of [...was.slice(a, b), B]) if (far(mid[mid.length - 1], p) > 1e-9) mid.push(p)
   const ml = lengthOf(mid), pts = evenly(mid, step), n = pts.length - 1, moved = new Uint8Array(n + 1)
   const r = clear + WALL_SPARE
   /** how far out from the wall it's to be at x (-Infinity: nothing there) */
@@ -256,17 +258,17 @@ export function skirtWall(way: readonly P[], boxes: readonly WallBox[], clear: n
   }
   for (let k = 1; k < n; k++) { const z = need(pts[k][0]); if (pts[k][1] < z) { pts[k][1] = z; moved[k] = 1 } }
   if (!moved.includes(1)) return was
-  // (each stretch of it moved, from the last of its corners before it that's far enough off to the first after it (the held ends, if there's
-  // none); stretches whose corners are within another's taken with it)
+  // (each stretch of it moved, from the last of its corners before its first point moved that's far enough off to the first after its last (the
+  // held ends, if there's none); stretches whose corners are within another's taken with it)
   const at = mid.map((_, i) => lengthOf(mid.slice(0, i + 1))), offIt = (p: P) => p[1] >= need(p[0]), spans: [number, number][] = []
   for (let k = 1; k < n; k++) {
     if (!moved[k]) continue
     let j = k
     while (moved[j + 1]) j++
-    const s0 = (ml * (k - 1)) / n, s1 = (ml * (j + 1)) / n
+    const s0 = (ml * k) / n, s1 = (ml * j) / n
     let i0 = 0, i1 = mid.length - 1
-    for (let i = 1; i < mid.length - 1; i++) if (at[i] <= s0 + 1e-9 && offIt(mid[i])) i0 = i
-    for (let i = mid.length - 2; i > 0; i--) if (at[i] >= s1 - 1e-9 && offIt(mid[i])) i1 = i
+    for (let i = 1; i < mid.length - 1; i++) if (at[i] < s0 - 1e-9 && offIt(mid[i])) i0 = i
+    for (let i = mid.length - 2; i > 0; i--) if (at[i] > s1 + 1e-9 && offIt(mid[i])) i1 = i
     const last = spans[spans.length - 1]
     if (last && i0 < last[1]) last[1] = Math.max(last[1], i1)
     else spans.push([i0, i1])
@@ -294,7 +296,7 @@ export function skirtWall(way: readonly P[], boxes: readonly WallBox[], clear: n
   return [...was.slice(0, a).filter((p) => far(p, A) > 1e-9), ...out, ...was.slice(b).filter((p) => far(p, B) > 1e-9)]
 }
 /** points one after another along a wall (x along it, either way on), a string pulled tight over them from the first to the last from the side away
- * from it (+z): those it rests on. As they were if they don't go on along it */
+ * from it (+z): those it rests on (none on the straight between two others, but for the sums' last digits). As they were if they don't go on along it */
 function drawnTight(pts: readonly P[]): P[] {
   const flip = pts[pts.length - 1][0] < pts[0][0], seq = flip ? [...pts].reverse() : [...pts]
   if (seq.some((p, i) => i > 0 && p[0] <= seq[i - 1][0])) return [...pts]
@@ -302,7 +304,7 @@ function drawnTight(pts: readonly P[]): P[] {
   for (const p of seq) {
     while (on.length > 1) {
       const o = on[on.length - 2], q = on[on.length - 1]
-      if ((q[0] - o[0]) * (p[1] - o[1]) - (q[1] - o[1]) * (p[0] - o[0]) < 0) break
+      if ((q[0] - o[0]) * (p[1] - o[1]) - (q[1] - o[1]) * (p[0] - o[0]) < -1e-12) break
       on.pop()
     }
     on.push(p)
