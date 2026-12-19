@@ -1171,6 +1171,57 @@ export function coatSound(at: THREE.Vector3) {
   k.start(t)
 }
 
+/** (item 1709) a foot coming down in a puddle out front: a short wet slap, then the patter of its splash falling back */
+export function puddleSplash(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.03 || !inView(at) || !gate(`splash${at.x.toFixed(1)}${at.z.toFixed(1)}`, 120)) return
+  const t = a.currentTime, o = out(a, 0.09 * near, pan)
+  const k = noise(a, 0.32, (x) => (x < 0.03 ? x / 0.03 : Math.exp(-(x - 0.03) * 11)) + 0.25 * Math.max(0, Math.sin(x * 40)) * (1 - x), 0.3, { key: 'puddleSplash', ways: 3 })
+  const f = a.createBiquadFilter()
+  f.type = 'bandpass'; f.frequency.value = 1300 + Math.random() * 500; f.Q.value = 0.9
+  k.connect(f).connect(o)
+  k.start(t)
+}
+
+/**
+ * (Item 1707) The thunder after a lightning strike (scene/effects/lightning's Strike): `delay` seconds after it (game/world/weather's thunderOf:
+ * three a kilometre), as loud as it's near (`loud`), through the shop's walls and its windows. A far one a low roll, muffled (low-passed the
+ * lower the further it is), swelling in and rumbling on a few seconds, its peaks and troughs as the sound comes back off the clouds; a near
+ * one first its crack (a hard, bright tear of noise), then a heavy boom with a thump under it, rolling away after. Its noise made a few ways
+ * the first times and picked from those (a few seconds each: not made afresh every strike).
+ */
+export function thunderSound(st: { far: number; delay: number; loud: number; crack: number; seed: number }) {
+  const a = ctx()
+  if (!a || !gate('thunder', 250)) return
+  const t = a.currentTime + st.delay, pan = ((st.seed % 7) - 3) * 0.08
+  // (the roll: its noise shaped by a swell in, rumbling peaks, a long tail; slowed and lower for a far one)
+  const roll = noise(a, 4.5, (x) => {
+    const swell = Math.min(1, x / 0.07) * (1 - x) ** 1.4
+    return swell * (0.45 + 0.55 * Math.abs(Math.sin(x * 19) * Math.sin(x * 7.1 + 1.3)))
+  }, 0.6, { key: 'thunderRoll', ways: 3 })
+  roll.playbackRate.value = 0.75 + 0.35 * (1 - st.far) + 0.05 * ((st.seed % 5) - 2)
+  const lp = a.createBiquadFilter()
+  lp.type = 'lowpass'; lp.frequency.value = 140 + 520 * (1 - st.far) ** 2; lp.Q.value = 0.6
+  const o = out(a, 0.34 * st.loud, pan)
+  roll.connect(lp).connect(o)
+  roll.start(t)
+  if (st.crack > 0) {
+    // (the crack: a hard tear, bright, ragged at its start)
+    const crack = noise(a, 0.45, (x) => (x < 0.02 ? x / 0.02 : Math.exp(-(x - 0.02) * 9)) * (0.6 + 0.4 * Math.abs(Math.sin(x * 140))), 0.1, { key: 'thunderCrack', ways: 3 })
+    const bp = a.createBiquadFilter()
+    bp.type = 'highpass'; bp.frequency.value = 900
+    crack.connect(bp).connect(out(a, 0.3 * st.crack, pan))
+    crack.start(t)
+    // (the thump under the boom: a low tone falling away)
+    const th = a.createOscillator(), g = a.createGain()
+    th.type = 'sine'; th.frequency.setValueAtTime(62, t + 0.03); th.frequency.exponentialRampToValueAtTime(28, t + 0.9)
+    g.gain.setValueAtTime(0.0001, t + 0.03); g.gain.exponentialRampToValueAtTime(0.55 * st.crack, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1)
+    th.connect(g).connect(o)
+    th.start(t + 0.03); th.stop(t + 1.2)
+  }
+}
+
 /**
  * The rain heard from inside while it rains (item 623, game/weather): on the roof and the windows, a soft hiss (a loop of noise, low-passed:
  * muffled through the walls) and now and then a drop ticking over it (a loop of sparse clicks, high-passed); fuller and brighter with the

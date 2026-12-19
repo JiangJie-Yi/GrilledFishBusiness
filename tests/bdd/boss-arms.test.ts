@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { aimSleeve, into, newAim, roundAt, SLEEVE, type Aim } from '@/game/staff/armReach'
+import { aimSleeve, CAP, capShare, into, newAim, roundAt, SLEEVE, type Aim } from '@/game/staff/armReach'
 
 /** the owner's body's round as boss.py turns it (PROFILE, its heights x 1.24); his right sleeve's shoulder, the wrist it hangs toward as
  * made, and its length (staff/bossArms' BOSS_ARM) */
@@ -86,6 +86,22 @@ feature('老闆的短袖跟著手擺（第 1692、1699、1700 項）', () => {
       expect(roundAt(BODY, 0.9)).toBe(0)
       expect(roundAt(BODY, -0.1)).toBe(0)
       expect(roundAt(BODY, 0.3)).toBeGreaterThan(0.25)
+    })
+  })
+  scenario('袖子頂上那一圈貼在身上，跟著身體不跟著袖子（第 1706 項）', ({ then, and }) => {
+    then('貼在肩上的那一圈（袖子往上 3 公分以上）全跟身體', () => {
+      expect(capShare(-0.03)).toBe(1)
+      expect(capShare(-0.06)).toBe(1)
+      expect(capShare(CAP.on)).toBe(1)
+    })
+    and('袖子自己的第一圈以下全跟袖子', () => {
+      expect(capShare(0)).toBe(0)
+      expect(capShare(0.05)).toBe(0)
+      expect(capShare(CAP.off)).toBe(0)
+    })
+    and('中間平順地過去，越往上越跟身體', () => {
+      let last = 0
+      for (let d = CAP.off; d >= CAP.on; d -= 0.001) { const w = capShare(d); expect(w).toBeGreaterThanOrEqual(last - 1e-12); last = w }
     })
   })
 })

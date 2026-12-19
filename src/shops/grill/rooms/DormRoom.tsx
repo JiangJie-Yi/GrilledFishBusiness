@@ -44,6 +44,7 @@ import { doorAlong } from '@/shops/grill/kitchen/ServeCounter'
 import { getEdit } from '@/shops/grill/edit'
 import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
 import { warmLater } from '@/scene/render/Prewarm'
+import { FLASH_NOW } from '@/scene/effects/lightning'
 
 /**
  * The staff room upstairs (二樓員工休息室兼宿舍, blender/dorm.py; item 325, the owner's, 2026-11-18: 「然後捏個2F小房間，會切換場景，可以上樓
@@ -1461,6 +1462,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       const c = getClock(), u = ALLEY.mat.uniforms
       u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
       u.uRainSlant.value = windowSlant()
+      // (item 1707: a lightning strike's flash on its sky)
+      u.uFlash.value = FLASH_NOW.sky
       u.uRainT.value += Math.min(dt, 0.1)
     }
     alleyTo()
