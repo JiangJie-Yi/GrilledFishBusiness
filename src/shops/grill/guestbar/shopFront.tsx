@@ -20,6 +20,8 @@ import { standMoved } from './doorStand'
 import { blobsAgain } from '@/scene/effects/BlobShadow'
 import { dryTile, wetTile } from './wetTiles'
 import { windNow } from './windNow'
+import { FLASH_HOLD, FLASH_NOW, lightningNow, strikeNow } from '@/scene/effects/lightning'
+import { thunderSound } from '@/shops/grill/sounds/restroomSound'
 
 /**
  * The shop's front over the way in (item 300, the owner's, 2026-11-17: 「玄關門的門改成，這樣。」「指屋頂」, after a picture of an izakaya's
@@ -189,8 +191,13 @@ const DOOR_LOOKS: Record<string, [string, string, number]> = {
 }
 let doorSky = ''
 const DOOR_SKY_TINT = new THREE.Color(), DOOR_RAIN_TINT = new THREE.Color('#9fb0c4')
+/** (item 1707) a lightning strike's flash on the stones through the way in: its colour, and how much more of the spill it is at its height
+ * (against the spill's own: the night's 0.08); a thunderstorm's sky darkening ahead of it, the spill this much less at its darkest */
+const DOOR_FLASH_TINT = new THREE.Color('#e6eeff'), DOOR_FLASH = 0.55, DOOR_GLOOM = 0.4
 /** how hard it's raining (item 623, game/weather), eased: the light through the way in greyer and less of it, the rain heard */
 export const RAIN_NOW = { k: 0 }
+// (dev, the probes: a lightning strike now, `far` off (0 overhead .. 1 the horizon), its flash and its thunder; item 1707)
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __strike: (far = 0.5) => thunderSound(strikeNow(performance.now(), far)), __flash: FLASH_NOW, __flashHold: FLASH_HOLD })
 export function doorLight(dt = 0) {
   const s = typeof document === 'undefined' ? 'day' : document.documentElement.dataset.sky ?? 'day'
   if (s !== doorSky) {
@@ -203,8 +210,13 @@ export function doorLight(dt = 0) {
   RAIN_NOW.k += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - RAIN_NOW.k) * Math.min(1, dt * 1.5)
   // (item 1686: and the typhoon's wind with it)
   windNow(dt)
+  // (item 1707: and the thunderstorm's lightning, its thunder after it)
+  const now = performance.now(), hit = lightningNow(now, c)
+  if (hit) thunderSound(hit)
+  const flash = FLASH_NOW.k, through = DOOR_SHUT_LIGHT + (1 - DOOR_SHUT_LIGHT) * DOOR_OPEN.k
   DOOR_SPILL.color.copy(DOOR_SKY_TINT).lerp(DOOR_RAIN_TINT, 0.6 * RAIN_NOW.k)
-  DOOR_SPILL.opacity = doorSpillBase * (1 - 0.45 * RAIN_NOW.k) * (DOOR_SHUT_LIGHT + (1 - DOOR_SHUT_LIGHT) * DOOR_OPEN.k)
+  if (flash > 0) DOOR_SPILL.color.lerp(DOOR_FLASH_TINT, flash)
+  DOOR_SPILL.opacity = (doorSpillBase * (1 - 0.45 * RAIN_NOW.k) * (1 - DOOR_GLOOM * FLASH_NOW.gloom) + DOOR_FLASH * flash) * through
 }
 
 /**
