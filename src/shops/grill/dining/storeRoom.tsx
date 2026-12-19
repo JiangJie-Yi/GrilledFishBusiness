@@ -21,6 +21,7 @@ import { norenBreeze } from '@/shops/grill/guestbar/lanterns'
 import { getClock } from '@/ui/kit/clockStore'
 import { skyAt } from '@/game/world/clock'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
+import { windowSlant } from '@/shops/grill/guestbar/windNow'
 import { makeLaneView, pageSky } from '@/scene/props/alleyView'
 import { warmLater } from '@/scene/render/Prewarm'
 import { EARTH_Y } from '@/shops/grill/guestbar/fixedSizes'
@@ -1093,6 +1094,7 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     OUTSIDE?.paint(pageSky())
     const c = getClock(), u = OUT_MAT.uniforms
     u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
+    u.uRainSlant.value = windowSlant()
     u.uRainT.value += Math.min(dt, 0.1)
   })
   const says = () => ({ title: WIN_SAYS.title, hint: STORE_STATE.win ? WIN_SAYS.open : WIN_SAYS.shut })

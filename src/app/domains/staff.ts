@@ -9,6 +9,10 @@ import { atCounter, counterShift } from '@/game/staff/counterCrew'
 import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, COMPANION, LATE } from '@/game/world/shopState'
 import { bondOf, pairKey, atmosphere, bondPace, moodPace, canPraise, bondAfter, bondLogged, CUT_MAX, RAISE_MAX, RAISE_STEP, raiseBond, CUT_BOND, MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, outingPairs, outingWait } from '@/game/staff/affinity'
 import { getClock } from '@/ui/kit/clockStore'
+import { tiePace, type Tie, type Ties } from '@/game/staff/romance'
+import { TIES_NOW } from '@/game/world/dormNow'
+import { useDormTalk } from './dormTalk'
+import { useBossTell } from './bossTell'
 import { type SkillId, type Worker as Hand, type Role, effective } from '@/data/staff'
 import { personName } from '@/data/people'
 import { urgeOk, URGE_BOND } from '@/game/staff/urge'
@@ -76,10 +80,23 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const [mealDay, setMealDay] = useState(() => SAVED?.mealDay ?? -1)
   // (item 1679: and of their last staff trip; an older game's had none)
   const [tripDay, setTripDay] = useState(() => SAVED?.tripDay ?? -1)
+  // (item 1684: what's between each pair beyond their bond: days shared, going out, at odds (game/staff/romance); an older game's had none)
+  const [ties, setTies] = useState<Ties>(() => SAVED?.ties ?? {})
+  const tiesNow = useRef(ties)
+  tiesNow.current = ties
   // (in development, `__pairs()`: the staff's feeling for each other as it stands)
   const pairsNow = useRef(pairs)
   pairsNow.current = pairs
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __pairs: () => pairsNow.current })
+  // (item 1684, in development: `__ties()` as they stand; `__setPair(a, b, 85)` a pair's bond, `__setTie(a, b, { n: 9, s: 'dating', at: 3 })` their
+  // tie, set by hand to try what follows)
+  if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __ties: () => tiesNow.current,
+    __setPair: (a: string, b: string, v: number) => setPairs((p) => ({ ...p, [pairKey(a, b)]: v })),
+    __setTie: (a: string, b: string, t: Tie) => setTies((x) => ({ ...x, [pairKey(a, b)]: t })) })
+  // (item 1684: and two living upstairs, sat there awake together, have a word now and then)
+  useDormTalk(chatCore, hiredNow, pairsNow, tiesNow, shopCore.visitsNow)
+  // (item 1694: the owner tells one off as he sees them let the shop down, and thanks them after a rush got through)
+  useBossTell(chatCore, shopCore, hiredNow, sayStaff)
   // (in development, each hand's feeling for the owner set by hand, to try what follows from it: __setBond(id, 90))
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, {
     __setBond: (id: string, v: number) => setHired((h) => Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, ws[id] ? { ...ws, [id]: { ...ws[id], bond: v } } : ws]))),
@@ -103,10 +120,15 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   useEffect(() => {
     STAFF_BOND.clear()
     CREW_BONDS.clear()
-    for (const ws of Object.values(hired)) for (const [id, r] of Object.entries(ws)) { STAFF_BOND.set(id, bondPace(r.bond)); CREW_BONDS.set(id, bondOf(r.bond)) }
+    // (item 1684: and a couple on the same day a little quicker, a little slower at odds (game/staff/romance's tiePace))
+    const today = dutyDay(ai), on = (id: string) => Object.values(hired).some((ws) => !!ws[id] && onShift(ws[id].shift, today))
+    for (const ws of Object.values(hired)) for (const [id, r] of Object.entries(ws)) { STAFF_BOND.set(id, bondPace(r.bond) * tiePace(id, ties, on)); CREW_BONDS.set(id, bondOf(r.bond)) }
     ATMOS.value = atmosNow
     ATMOS.pace = moodPace(atmosNow)
-  }, [hired, atmosNow])
+    // (and the pairs and their ties as they stand, for the shop floor's greetings (shops/grill/staff/CrewGreet))
+    TIES_NOW.ties = ties
+    TIES_NOW.pairs = pairs
+  }, [hired, atmosNow, ties, pairs, ai])
   // (in development, `__rota()`: each one hired's fatigue, shift, run of days and the floor a night's rest won't go below)
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __rota: () => hiredNow.current })
   // the applicants: a new lot each day (the game's clock turning a day: game/hiring's refreshApplicants, those taken on staying), and the
@@ -393,6 +415,6 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       pullAt: pullAtOf(best.e), seasonChance: Math.min(1, 0.25 + best.e * 0.8),
       wagePerHour: staffOf(dishId).reduce((n, w) => n + payOf(dishId, w), 0), skill: best.e, cooks: all.length + 1 }
   }
-  return { afterWith, atmosNow, bossFatigue, changePay, chefOf, closeStaffPop, gift, giveMeal, giveTrip, hire, hiredNow, lodge, lodgerCount, mealDay, tripDay, pairs, pairsNow, payOf, praise, rollApplicants, rolls, setBossFatigue, setPairs, setStaffPop, staffPop, stay, urge }
+  return { afterWith, atmosNow, bossFatigue, changePay, chefOf, closeStaffPop, gift, giveMeal, giveTrip, hire, hiredNow, lodge, lodgerCount, mealDay, tripDay, pairs, pairsNow, ties, tiesNow, setTies, payOf, praise, rollApplicants, rolls, setBossFatigue, setPairs, setStaffPop, staffPop, stay, urge }
 }
 export type StaffPart = ReturnType<typeof useStaff>

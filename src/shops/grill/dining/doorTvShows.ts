@@ -613,6 +613,17 @@ function drops(g: G, x: number, y: number, r: number, f: number, n: number) {
 }
 function skyIcon(g: G, sky: ForecastSky, x: number, y: number, r: number, f: number) {
   if (sky === 'clear') { sun(g, x, y, r, f); return }
+  // (item 1686: the typhoon's mark, its two arms turning as the frames go, over a dark cloud, the rain from it blown over)
+  if (sky === 'typhoon') {
+    const a0 = -(f % 8) * (Math.PI / 4), cx = x + r * 0.36, cy = y - r * 0.36
+    g.strokeStyle = '#ff6a5a'; g.lineWidth = Math.max(2, r * 0.12); g.lineCap = 'round'
+    g.beginPath(); g.arc(cx, cy, r * 0.2, 0, Math.PI * 2); g.stroke()
+    for (const k of [0, Math.PI]) { g.beginPath(); g.arc(cx, cy, r * 0.4, a0 + k, a0 + k + Math.PI * 0.5); g.stroke() }
+    cloud(g, x - r * 0.08, y + r * 0.1, r, '#97a3b3')
+    g.strokeStyle = '#7fc4ff'; g.lineWidth = Math.max(2, r * 0.09)
+    for (let i = 0; i < 5; i++) { const dx = (i - 2) * r * 0.34, dy = ((f + i * 2) % 4) * r * 0.08; g.beginPath(); g.moveTo(x + dx, y + r * 0.6 + dy); g.lineTo(x + dx - r * 0.24, y + r * 0.82 + dy); g.stroke() }
+    return
+  }
   if (sky !== 'rain') sun(g, x + r * 0.38, y - r * 0.34, r * 0.62, f)
   cloud(g, x - r * 0.08, y + r * 0.1, r, sky === 'rain' ? '#b9c3d0' : '#eef2f7')
   if (sky === 'shower') drops(g, x - r * 0.08, y + r * 0.62, r, f, 3)
