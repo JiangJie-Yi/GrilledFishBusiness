@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { reflectStudio } from '@/scene/render/studio'
 import { forPhone } from '@/shops/grill/kitchen/ware'
-import { ALONG, FLOOR_NEAR, GRILL_COUNTERS, LAY, toGrillScene } from '@/shops/grill/bar'
+import { ALONG, FLOOR_NEAR, GRILL_COUNTERS, LAY, roomEnd, toGrillScene } from '@/shops/grill/bar'
 import { COOK_TABLE } from './kitchen'
 
 /**
@@ -138,7 +138,7 @@ export const KITCHEN_FLOOR = (() => {
   const [c0, c1] = GRILL_COUNTERS
   const lay0 = toGrillScene(c0.at.clone().addScaledVector(c0.lay, FLOOR_NEAR)).dot(LAY)
   const along0 = c1 ? toGrillScene(c1.at.clone().addScaledVector(c1.lay, FLOOR_NEAR)).dot(ALONG) : COOK_TABLE.along[0] - 0.4
-  const along1 = toGrillScene(c0.at.clone().addScaledVector(c0.along, c0.length / 2 + 0.15)).dot(ALONG)
+  const along1 = toGrillScene(c0.at.clone().addScaledVector(c0.along, roomEnd(c0) + 0.15)).dot(ALONG)
   const lay1 = c1 ? toGrillScene(c1.at.clone().addScaledVector(c1.along, -c1.length / 2 - 0.35)).dot(LAY) : COOK_TABLE.lay[1] + 0.9
   return { lay: [lay0, lay1], along: [along0, along1] }
 })()

@@ -30,7 +30,7 @@ export function rowOf(m: LogLine, lang: Lang, onLink?: OnLink, open?: IsOpen): R
       {l && onLink && (
         <button type="button" className="ai-link" disabled={!waiting} onClick={() => onLink(l)}
           title={waiting ? (l.ask === 'stay' ? tl(lang, '打開辦公室的「關係」回答', '事務所の「関係」で答える', "Answer in the office's Relations")
-            : l.ask === 'mood' ? tl(lang, '打開辦公室這位員工的卡片：稱讚、排休、員工聚餐', '事務所のスタッフカード：褒める、休ませる、食事会', 'Open their card in the office: praise, a rest, a staff dinner')
+            : l.ask === 'mood' ? tl(lang, '打開辦公室這位員工的卡片：稱讚、排休、員工聚餐、員工旅遊', '事務所のスタッフカード：褒める、休ませる、食事会、社員旅行', 'Open their card in the office: praise, a rest, a staff dinner or trip')
             : tl(lang, '打開辦公室這位員工的卡片，准或不准', '事務所のスタッフカードで決める', 'Open their card in the office: yes or no'))
             : tl(lang, '已經回覆了', '返事済み', 'Already answered')}>
           <Glyph id={waiting ? (l.ask === 'mood' ? 'eye' : 'arrowR') : 'check'} size={11} className="is-lead" />

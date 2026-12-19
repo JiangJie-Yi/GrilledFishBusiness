@@ -58,9 +58,9 @@ const warnText = (w: Hand, lang: Lang, owed: boolean) => (owed
   ? tl(lang, `${personName(w, lang)}看起來很不開心：薪水一直沒發，再這樣下去可能會辭職（帳上轉正最要緊；稱讚、讓人休息也會好一點）`,
     `${personName(w, lang)}はかなり不満そうだ：給料が出ていない。このままだと辞めるかも（まず黒字に戻すこと。褒める、休ませるのも効く）`,
     `${personName(w, lang)} looks very unhappy: their pay hasn't come through, and they may quit (the books out of the red matters most; praise or rest would help too)`)
-  : tl(lang, `${personName(w, lang)}看起來很不開心，再這樣下去可能會辭職（稱讚、員工聚餐、讓人休息會好一點）`,
-    `${personName(w, lang)}はかなり不満そうだ。このままだと辞めるかも（褒める、食事会、休ませる）`,
-    `${personName(w, lang)} looks very unhappy and may quit (praise, a staff dinner or rest would help)`))
+  : tl(lang, `${personName(w, lang)}看起來很不開心，再這樣下去可能會辭職（稱讚、員工聚餐、員工旅遊、讓人休息會好一點）`,
+    `${personName(w, lang)}はかなり不満そうだ。このままだと辞めるかも（褒める、食事会、社員旅行、休ませる）`,
+    `${personName(w, lang)} looks very unhappy and may quit (praise, a staff dinner or trip, or rest would help)`))
 
 export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, dayLogPart: DayLogPart, shopDayPart: ShopDayPart, staffPart: StaffPart, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, chefPart: ChefPart, stagePart: StagePart) {
   const { lang, say, talk } = chatCore
