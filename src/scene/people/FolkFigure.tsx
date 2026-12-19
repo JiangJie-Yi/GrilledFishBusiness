@@ -41,6 +41,7 @@ import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHa
 import { COAT_SHOULDER, ROD_TIP, TIP_END, canopyScale, coatPictures, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
 import { CHOP_HOLDS, DRINK_DUE, chopStep, chopsDown, newChopHold, wantsChops } from '@/game/guests/chopHold'
 import { GRASP_OVER, chopPart, graspTurn, gripOf, lieMatrix, pairIn, pairLaid, tissueShape, type ChopPart } from './barHands'
+import { THUNDER_JOLT } from '@/scene/effects/lightning'
 
 /*
  * A customer in the boss's style (blender/folk.py: public/models/folk.glb): an Overcooked cook's big round head on a short plump body, no
@@ -371,6 +372,9 @@ const UP = new THREE.Vector3(0, 1, 0)
 const X_AXIS = new THREE.Vector3(1, 0, 0)
 /** where they sit on the stool, in the customers' frame (blender/stools.py: its oak seat's top, and on the cushion, pressed down). Item 1085:
  * 0.158 the seat now, the stools lowered with the bar (0.29 it was, 0.31 here), the seat as far under the bar's top as it was */
+/** (item 1707) how many of the customers jump at a clap of thunder overhead (data/motions' jolt), and how long after it's heard (ms, each their
+ * own: a startle's about a fifth of a second) */
+export const JOLT_SHARE = 0.85, JOLT_REACT = [90, 260] as const
 export const SEAT = 0.178
 /** (item 1332) the bar's top in the customers' frame (shops/grill/bar's GRILL_BAR_TOP 0.47, in the bar's units; the customers' frame is
  * theirs over guestbar's PEOPLE_SCALE 1.3, the stools' floor its floor): what's held up to read kept over it, however small they are (in a
@@ -1690,6 +1694,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   const motionMix = useRef<Mix | null>(null)
   const motionFree = useRef<Free>({ right: false, left: false, sat: false, eating: false })
   const idleDone = useRef({ yawn: -1, crane: -1 })
+  /** (item 1707) the last clap of thunder they've had (scene/effects/lightning's THUNDER_JOLT.n): no jump at one from before they came */
+  const joltSeen = useRef(THUNDER_JOLT.n)
 
   useFrame(() => {
     const t = timeNow()
@@ -2464,6 +2470,11 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       fr.sat = !walking && !ground && seat === SEAT
       fr.eating = eating
       letGo(plays, fr, nowMs)
+      // (item 1707: a clap of thunder right overhead: most jump at it, each a moment after it's heard (their own start); a few don't)
+      if (THUNDER_JOLT.n !== joltSeen.current) {
+        joltSeen.current = THUNDER_JOLT.n
+        if (hash(id, 47) < JOLT_SHARE && nowMs < THUNDER_JOLT.at + 500) askMotion(id, 'jolt', THUNDER_JOLT.at + JOLT_REACT[0] + hash(id, 48) * (JOLT_REACT[1] - JOLT_REACT[0]), 900)
+      }
       takeAsks(id, nowMs, fr, plays)
       // (item 1529: and now and then, sat at the bar with nothing to eat: a yawn in the deep night if they're one who gets sleepy; waiting long
       // for their food and getting cross, up for a look over the bar for it (game/guests/motionCues), each at its time in its window)

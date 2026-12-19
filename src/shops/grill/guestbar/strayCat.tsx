@@ -70,7 +70,7 @@ import { chirpSound, growlSound, meowSound } from '@/shops/grill/sounds/catSound
 import { FISH_HALF, FISH_K, FISH_URL, biteFish, makeCatFish } from './catFish'
 import { MAX_BITES } from '@/shops/grill/roasting/pieceLook'
 import { PLATE_FOOT_W, PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from './catPlate'
-import { TUFT_ROOTS, WATER_GROUND } from './ground'
+import { PUDDLE_WADERS, TUFT_ROOTS, WATER_GROUND } from './ground'
 import { CAT_HALF, WATER_KEEP, begDry, dodgeWay, dryVisit, nearWater } from '@/game/world/catPuddles'
 import { HOLD_LOW, LIFT_ROOM, SWING_Z, besideRay, dropAt, holdAt, nearestSeen, onRay, rejoin, roomAt, swingStep, type CatRay, type HeldPoint, type Swing,
   type Unseen } from '@/game/world/catLift'
@@ -1529,6 +1529,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     pointed.current = false
     if (shownGrab.current) grab(false)
   }
+  // (item 1709: the cat for the puddles out front: it keeps its paws out of them (game/world/catPuddles), but one it's put through splashes)
+  useEffect(() => { PUDDLE_WADERS.more.add(fig.root); return () => { PUDDLE_WADERS.more.delete(fig.root) } }, [fig])
   // (in development: one called now, and how it's going, for the probes)
   useEffect(() => {
     if (!import.meta.env.DEV) return
