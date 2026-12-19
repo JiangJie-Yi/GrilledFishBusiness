@@ -41,6 +41,12 @@ export const drinkRate = () => (import.meta.env.DEV ? (window as unknown as { __
 /** (and `__wcRate` readier for the toilet) */
 export const wcRate = () => (import.meta.env.DEV ? (window as unknown as { __wcRate?: number }).__wcRate : undefined) ?? WC_RATE
 export const DRINK_STAY = 2.25
+/** (item 1717, the owner's 「要給客人裝水及喝水的地方」) and to get up for a cup of water at the dispenser, once at most while they wait or
+ * eat (a second; `__waterRate` in the console in development): how long the cup takes to fill under its cold tap, and to drink it there
+ * (the cup into the bin beside it after) */
+const WATER_RATE = 1 / 110
+export const waterRate = () => (import.meta.env.DEV ? (window as unknown as { __waterRate?: number }).__waterRate : undefined) ?? WATER_RATE
+export const WATER_FILL = 2.2, WATER_DRINK = 2.8
 
 /** a plate laid on the plating place for a seat, its food put on it there ('ready'), carried to the seat by a server ('carry'), set at it ('set'), left
  * at it dirty till a server comes for it ('dirty') and on their tray to the sink ('taken'); with no server to carry anything (a bar with
