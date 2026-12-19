@@ -579,7 +579,17 @@ for sl in PRINT.slots:
     for yb in BAND_Y:
         assert ys[1] < yb - BAND_H / 2 - 0.004 or ys[0] > yb + BAND_H / 2 + 0.004, (sl["name"], "on a band", ys)
     assert ys[0] > FOOT_Y + 0.02 and ys[1] < LIP_Y[0] - 0.01 and max(abs(x) for x in xs) < HALF_FOOT - 0.03, (sl["name"], ys, xs)
-    parts.append(q)
+# (all of them one mesh: one draw (see-through, the room's merge leaves them out))
+quads = [sl["quad"] for sl in PRINT.slots]
+bpy.ops.object.select_all(action="DESELECT")
+for q in quads:
+    q.select_set(True)
+bpy.context.view_layer.objects.active = quads[0]
+bpy.ops.object.join()
+words = bpy.context.view_layer.objects.active
+words.name = "DumpsterWords"
+words.data.name = "DumpsterWords"
+parts.append(words)
 
 root = bpy.data.objects.new("Dumpster", None)
 bpy.context.collection.objects.link(root)

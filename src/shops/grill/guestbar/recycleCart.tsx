@@ -122,12 +122,9 @@ export function RecycleCart() {
       const inside = node(`WheelieInside${k.inside}`)
       if (inside) { const m = add(inside, toon(inside.material)); m.castShadow = false; m.userData.inside = true }
       // (item 1191: its sticker on its front; casting nothing, no ink round it. Item 1703: its picture its own (it was the insides'), a band
-      // for each of the page's languages, shown in the page's)
+      // for each of the page's languages, shown in the page's; the word moulded into its shoulder in the same mesh)
       const label = node(`WheelieLabel${k.inside}`)
       if (label) { const m = add(label, toon(label.material)); m.castShadow = false; m.userData.label = true; followLang((m.material as THREE.MeshToonMaterial).map) }
-      // (item 1703: the word moulded into its shoulder, a quad of its own over it in the stickers' picture (each of the page's languages))
-      const mould = node('WheelieMould')
-      if (mould) { const m = add(mould, toon(mould.material)); m.castShadow = false; m.userData.label = true }
       for (const s of shared) add(s, toon(s.material))
       // (its lid on a pivot on the hinge's line (the lid's own origin, blender/wheeliebin.py): lifted by turning the pivot about x)
       const pivot = new THREE.Group()

@@ -927,6 +927,25 @@ for kind in range(3):
     o = link(f"WheelieInside{kind}", bm, M["bags"])
     o.data.set_sharp_from_angle(angle=math.radians(50))
 
+# (item 1703: the moulded word, a quad over the shoulder's flare (one plane from LEVELS[1] to LEVELS[2]), 1.5 mm off it; its letters in the
+# labels' picture, the zh band's fourth cell (MOULD_CELL), the game showing the page's band. Put in each sticker's mesh (the same picture:
+# one draw a bin for both, see-through as they are, the room's merge leaves them out))
+MOULD_OUT = 0.0015
+mx0, mx1 = -MOULD_BOX[0] / 2, MOULD_BOX[0] / 2
+my0, my1 = MOULD_Y - MOULD_BOX[1] / 2, MOULD_Y + MOULD_BOX[1] / 2
+assert LEVELS[1][0] < my0 and my1 < LEVELS[2][0] and mx1 < size_at(my0)[0] / 2 - CORNER_R and my0 > CH_Y[3], "the moulding off the flare"
+
+
+def add_mould(bm, uvl):
+    vs = [bm.verts.new(P(x, y, size_at(y)[1] / 2 + MOULD_OUT)) for x, y in ((mx0, my0), (mx1, my0), (mx1, my1), (mx0, my1))]
+    f = bm.faces.new(vs)
+    for lp in f.loops:
+        uu = (lp.vert.co.x - mx0) / (mx1 - mx0)
+        vv = (lp.vert.co.z - my0) / (my1 - my0)
+        lp[uvl].uv = ((MOULD_CELL[0] + uu * MOULD_BOX[0] * MOULD_PPM) / ATLAS_W, band_v((MOULD_CELL[1] + vv * MOULD_BOX[1] * MOULD_PPM) / AT_H))
+    return f
+
+
 # ---------------------------------------------------------------- the stickers (item 1191): each kind's own, all three on the front's upper
 # band in the same place (the game puts each bin's own on it), LBL_OUT off it (its plane leans as the front does, 0.70 to 0.975 up), its
 # corners rounded (three points each), quads straight up across it (no fan); its cell of the insides' picture
@@ -950,22 +969,8 @@ for kind in range(3):
         for lp in f.loops:
             uu, vv = (lp.vert.co.x - x0) / (x1 - x0), (lp.vert.co.z - yb) / (yt - yb)
             lp[uvl].uv = ((c0 + 2 + uu * (SW - 4)) / ATLAS_W, band_v((r0 + 2 + vv * (SH - 4)) / AT_H))
+    add_mould(bm, uvl)
     link(f"WheelieLabel{kind}", bm, M["labels"], smooth=False)
-# (item 1703: the moulded word, a quad over the shoulder's flare (one plane from LEVELS[1] to LEVELS[2]), 1.5 mm off it; its letters in the
-# labels' picture, the zh band's fourth cell (MOULD_CELL), the game showing the page's band)
-MOULD_OUT = 0.0015
-mx0, mx1 = -MOULD_BOX[0] / 2, MOULD_BOX[0] / 2
-my0, my1 = MOULD_Y - MOULD_BOX[1] / 2, MOULD_Y + MOULD_BOX[1] / 2
-assert LEVELS[1][0] < my0 and my1 < LEVELS[2][0] and mx1 < size_at(my0)[0] / 2 - CORNER_R and my0 > CH_Y[3], "the moulding off the flare"
-bm = bmesh.new()
-uvl = bm.loops.layers.uv.new()
-vs = [bm.verts.new(P(x, y, size_at(y)[1] / 2 + MOULD_OUT)) for x, y in ((mx0, my0), (mx1, my0), (mx1, my1), (mx0, my1))]
-f = bm.faces.new(vs)
-for lp in f.loops:
-    uu = (lp.vert.co.x - mx0) / (mx1 - mx0)
-    vv = (lp.vert.co.z - my0) / (my1 - my0)
-    lp[uvl].uv = ((MOULD_CELL[0] + uu * MOULD_BOX[0] * MOULD_PPM) / ATLAS_W, band_v((MOULD_CELL[1] + vv * MOULD_BOX[1] * MOULD_PPM) / AT_H))
-link("WheelieMould", bm, M["labels"], smooth=False)
 
 # ---------------------------------------------------------------- the lid
 LID_W = w_r + 2 * (LIP + LID_OVER)
