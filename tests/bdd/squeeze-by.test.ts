@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { SQUEEZE, nearFirstGate, nookFor, squeezeOf, squeezedScale, waitBehind } from '@/game/staff/squeezeBy'
+import { SQUEEZE, nearFirstGate, nookFor, squeezeOf, waitBehind } from '@/game/staff/squeezeBy'
 import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURN, gateGo, gateTurn } from '@/game/staff/gateTurn'
 
@@ -9,8 +9,8 @@ import { GATE_TURN, gateGo, gateTurn } from '@/game/staff/gateTurn'
 // nothing toward the genkan), as tests/e2e/_shape1493.mjs and _pass1493.mjs (outside git) measured them; a frame a sixtieth of a second.
 const FRAME = 1 / 60
 /** the owner as he's drawn (every vertex, his root's scale 1.68): his head either side of his middle and front to back of it, his round belly
- * with his hands hanging by it; drawn in (SQUEEZE.wide, as through the first gate till item 1678), his head and his belly, his hands in */
-const BOSS = { head: 0.55, deep: 0.64, belly: 0.68, headIn: 0.37, bellyIn: 0.31 }
+ * with his hands hanging by it (never sized: item 1691) */
+const BOSS = { head: 0.55, deep: 0.64, belly: 0.68 }
 /** one of the floor's staff (their root's scale 1.645): their head either side of their middle and front to back of it, their body */
 const STAFF = { head: 0.56, deep: 0.6, body: 0.48 }
 /** room to spare not to touch */
@@ -57,7 +57,7 @@ function openTo(s0: number, a0: number, s1: number, a1: number) {
 }
 /** where the server waiting outside the gate to come in (12-13: in the doorway's middle, 1.68 out from its line) steps aside for him: as
  * since item 659 (the nearest place AWAY_OFF off his way with room for one turned sideways, rings of 10 cm out to 1.2), and now (squeezeBy's
- * nookFor: as far off it as the floor lets them, room for them drawn in, the way there open) */
+ * nookFor: as far off it as the floor lets them, room for them there, the way there open) */
 const WAIT: [number, number] = [-1.68, 0], AWAY_OFF = 0.45
 function nookBefore(way: [number, number][]) {
   for (let r = 0.1; r <= 1.2 + 1e-6; r += 0.1) for (let k = 0; k < 16; k++) {
@@ -72,8 +72,8 @@ function nookNow(way: [number, number][]) {
   return { s: out.x, a: out.z, off: alongOf(way, out.x, out.z)[1], r: Math.hypot(out.x - WAIT[0], out.z - WAIT[1]) }
 }
 
-feature('第一道門窄處讓老闆過：退到最遠、兩人縮腹、門內排在後面', () => {
-  scenario('門外等著進門的員工，老闆出門沿走道轉開時：退到地板允許的最遠處，兩人縮腹後頭也錯得開', ({ given, when, then, and }) => {
+feature('第一道門窄處讓老闆過：退到最遠、側身縮腹、門內排在後面', () => {
+  scenario('門外等著進門的員工，老闆出門沿走道轉開時：退到地板允許的最遠處，再側身縮腹讓他過', ({ given, when, then, and }) => {
     given('老闆從廚房出門，到走道中間往凳子那頭轉；服務生在門外門口中線上等著進門', (w) => { w.way = OUT_ALONG })
     when('照以前的規則找讓開的地方（最近、離他的路 0.45 就好）', (w) => { w.before = nookBefore(w.way) })
     then('只離他的路半公尺：他的肚子連手和員工的身體疊在一起（12-13 量到的就是這樣）', (w) => {
@@ -84,63 +84,43 @@ feature('第一道門窄處讓老闆過：退到最遠、兩人縮腹、門內�
     when('照新的規則找', (w) => { w.now = nookNow(w.way) })
     then('退到凳子那頭的空地，離他的路 0.78 以上，在伸手可及的範圍內，路上沒擋', (w) => {
       expect(w.now).not.toBeNull()
-      expect(w.now.off).toBeGreaterThanOrEqual(SQUEEZE.drawn)
+      expect(w.now.off).toBeGreaterThanOrEqual(SQUEEZE.most)
       expect(w.now.r).toBeLessThanOrEqual(SQUEEZE.reach + 1e-9)
       expect(room(w.now.s, w.now.a)).toBe(true)
       expect(openTo(WAIT[0], WAIT[1], w.now.s, w.now.a)).toBe(true)
     })
-    and('還不到一個身寬，所以兩人都縮腹；縮了以後頭和肚子都還留得下一點空', (w) => {
+    and('還不到一個身寬，所以他走過時員工整個側身讓（第 1691 項的錯身動作，不縮放人物），比以前多讓開將近 0.3', (w) => {
       expect(w.now.off).toBeLessThan(SQUEEZE.clear)
       expect(squeezeOf(w.now.off, w.now.off)).toBe(1)
-      expect(BOSS.headIn + STAFF.head * (1 - SQUEEZE.wide) + SPARE).toBeLessThanOrEqual(SQUEEZE.drawn)
-      expect(BOSS.bellyIn + STAFF.body * (1 - SQUEEZE.wide) + SPARE).toBeLessThanOrEqual(SQUEEZE.drawn)
-      expect(BOSS.head * (1 - SQUEEZE.wide)).toBeCloseTo(BOSS.headIn, 1)
+      expect(w.now.off - w.before.off).toBeGreaterThan(0.25)
     })
   })
 
-  scenario('老闆出門轉進玄關時，員工退到一個身寬外，不必縮腹', ({ given, when, then }) => {
+  scenario('老闆出門轉進玄關時，員工退到一個身寬外，不必側身', ({ given, when, then }) => {
     given('老闆從廚房出門，到走道中間往玄關轉', (w) => { w.way = OUT_GENKAN })
     when('門外等著進門的服務生找讓開的地方', (w) => { w.now = nookNow(w.way) })
-    then('退到離他的路一個身寬外，走過時兩人都不縮', (w) => {
+    then('退到離他的路一個身寬外，走過時兩人都照常', (w) => {
       expect(w.now).not.toBeNull()
       expect(w.now.off).toBeGreaterThanOrEqual(SQUEEZE.clear - 1e-9)
       for (const d of [0.5, 1, 1.5, 2]) expect(squeezeOf(w.now.off, d)).toBe(0)
     })
   })
 
-  scenario('一個身寬外不縮；不到一個身寬時，老闆走近才縮、走遠就放開', ({ given, then, and }) => {
-    given('一個身寬：兩人都不縮時肩並肩剛好碰不到', () => {
+  scenario('一個身寬外不讓；不到一個身寬時，老闆走近才側身、走遠就轉回來', ({ given, then, and }) => {
+    given('一個身寬：兩人照原樣肩並肩剛好碰不到', () => {
       expect(BOSS.belly + STAFF.body + SPARE).toBeLessThanOrEqual(SQUEEZE.clear)
       expect(BOSS.head + STAFF.head + SPARE).toBeLessThanOrEqual(SQUEEZE.clear)
     })
-    then('站在一個身寬外的人，他多近都不縮', () => {
+    then('站在一個身寬外的人，他多近都不側身', () => {
       for (const d of [0.3, 1, 2]) expect(squeezeOf(SQUEEZE.clear, d)).toBe(0)
     })
-    and('不到一個身寬的人：他還遠時不縮，越近縮越多，碰得到之前已經整個縮好', () => {
+    and('不到一個身寬的人：他還遠時不動，越近側身越多，碰得到之前已經整個側好', () => {
       expect(squeezeOf(0.8, 2.5)).toBe(0)
       expect(squeezeOf(0.8, SQUEEZE.from)).toBe(0)
       let was = 0
       for (let d = SQUEEZE.from; d >= SQUEEZE.wholly; d -= 0.05) { const k = squeezeOf(0.8, d); expect(k).toBeGreaterThanOrEqual(was); was = k }
       expect(squeezeOf(0.8, SQUEEZE.wholly)).toBe(1)
       expect(SQUEEZE.wholly).toBeGreaterThanOrEqual(BOSS.head + STAFF.head)
-    })
-  })
-
-  scenario('縮腹的人朝老闆那側變窄、另一側略深、人略高（跟老闆以前過門時一樣）', ({ then, and }) => {
-    then('側身對著他：左右變窄，前後略深', () => {
-      const o = squeezedScale(1, 0, { x: 0, y: 0, z: 0 })
-      expect(o.x).toBeCloseTo(1 - SQUEEZE.wide, 9)
-      expect(o.z).toBeCloseTo(1 + SQUEEZE.deep, 9)
-      expect(o.y).toBeCloseTo(1 + SQUEEZE.tall, 9)
-    })
-    and('正對或背對他：前後變窄，左右略深', () => {
-      const o = squeezedScale(1, 1, { x: 0, y: 0, z: 0 })
-      expect(o.z).toBeCloseTo(1 - SQUEEZE.wide, 9)
-      expect(o.x).toBeCloseTo(1 + SQUEEZE.deep, 9)
-    })
-    and('不縮時原樣', () => {
-      const o = squeezedScale(0, 0.4, { x: 0, y: 0, z: 0 })
-      expect([o.x, o.y, o.z]).toEqual([1, 1, 1])
     })
   })
 

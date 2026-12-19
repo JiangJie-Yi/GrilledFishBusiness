@@ -10,33 +10,32 @@
  *
  * As the owner has it, 「如果過窄人物就會縮腹彼此讓道」: the one stood in his way steps off it as far as there's floor for them, a body clear
  * of him (SQUEEZE.clear) if there's room for it (outside, his way turning into the genkan: 1.2), else as far off it as there is (his way
- * turning along the aisle: 0.785, by the stools' end), and both draw themselves in as he goes by (as he did through the gate till item 1678
- * widened it: SQUEEZE.wide, tall, deep), SQUEEZE.drawn's room enough. They step back once he's a body past where they stood. Inside, in the
+ * turning along the aisle: 0.785, by the stools' end, SQUEEZE.most), and as he goes by nearer than that they squeeze past him as two do going
+ * by each other anywhere (guestbar/passSqueeze, item 1691: turned side on to him, their head to him, the breath in and the belly back, a tray
+ * up), he his hands in by his belly, his waddle held; neither sized (item 1691, the owner's 「我覺得這樣做狹窄空間的穿越很怪，動作請做細緻些。」:
+ * a figure sized narrower looked squashed). They step back once he's a body past where they stood. Inside, in the
  * doorway's width between the warmer and the kitchen's dais' edge, there's nowhere to step to: he waits a body behind one waiting their turn
  * at the gate before him there (waitBehind), not FIRST_GATE.hold short of its line whoever's there.
  *
  * Pure: whether a place is by the first gate (nearFirstGate), what a place to step aside to costs (nookCost) and the cheapest (nookFor), how
- * much one stood aside draws in (squeezeOf), their figure's scale drawn in so (squeezedScale), how far back he waits his turn (waitBehind).
+ * much one stood aside squeezes past him (squeezeOf), how far back he waits his turn (waitBehind).
  * The world's metres.
  */
 import { FIRST_GATE } from './firstGate'
 
 export const SQUEEZE = {
-  /** between their middles for him to go by one stood aside, neither drawn in: his widest (his hands hanging by his belly, 0.68) and theirs
+  /** between their middles for him to go by one stood aside, both as they stand: his widest (his hands hanging by his belly, 0.68) and theirs
    * (their bodies 0.48; their heads 0.50 to 0.56 by his 0.55: 1.11), and a little spare */
   clear: 1.2,
-  /** the same, both drawn in (SQUEEZE.wide narrower): their heads (his 0.37, theirs 0.38; his belly's 0.31, his hands in before him, and
-   * their bodies' 0.33 less), and a little spare */
-  drawn: 0.78,
-  /** drawn in wholly: how much narrower across, how much taller, how much deeper front to back (as he was through the first gate till item 1678
-   * widened it: game/staff/firstGate's FIRST_GATE.wide, tall, deep then; his head 0.37 either side, his belly 0.31) */
-  wide: 0.32, tall: 0.07, deep: 0.05,
-  /** drawn in from as near as this (between their middles), wholly from this: begun before he's a body clear of them, the spring easing him a
-   * step behind; wholly before he'd touch them as he is */
+  /** as far off his way as the floor outside the gate leaves the server waiting there to come in, his way turning along the aisle (12-19,
+   * after item 1678: 0.785, by the stools' end); the old nearest place AWAY_OFF off it, 0.5 */
+  most: 0.78,
+  /** squeezing past him from as near as this (between their middles), all of it from this: begun before he's a body clear of them, the
+   * turn under way a step before he's by them */
   from: 2.0, wholly: 1.3,
   /** a place to step to: the nearest SQUEEZE.clear off his way, or as far off it as there's one, each metre short of that as dear as `short`
    * metres more to step; out to `reach` from where they stand; with `room` all round it on the shop's floor map (a round body that wide each
-   * way, BOSS_BED.round: their body drawn in, 0.33 either side of their middle; what stands there up to his height, the kitchen's dais' edge
+   * way, BOSS_BED.round, their body turned side on; what stands there up to his height, the kitchen's dais' edge
    * among it), and nothing like it between (a body turned sideways, AWAY_HALF's, each 10 cm of the way there): not over the dais' edge, nor
    * into a stool, as the nearest place a body turned sideways stood clear (0.14) had them before. Looked for in rings `ring` apart, sixteen
    * places each */
@@ -82,20 +81,10 @@ export function nookFor(x: number, z: number, at: number, least: number, offOf: 
 
 const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 
-/** how much (0 to 1) one stood `off` his way (their middle from it) is drawn in, he `d` from them (between their middles): none a body clear
- * of it (SQUEEZE.clear); from SQUEEZE.from, wholly from SQUEEZE.wholly. As much his as theirs */
+/** how much (0 to 1) one stood `off` his way (their middle from it) squeezes past him, he `d` from them (between their middles): none a body clear
+ * of it (SQUEEZE.clear); from SQUEEZE.from, all of it from SQUEEZE.wholly. As much his (his hands in, his waddle held) as theirs */
 export function squeezeOf(off: number, d: number) {
   if (!(off < SQUEEZE.clear)) return 0
   return smooth((SQUEEZE.from - d) / (SQUEEZE.from - SQUEEZE.wholly))
 }
 
-/** one drawn in `k` (0 to 1), `c2` how square to him they face (the cosine squared of the angle between their facing and the way from them
- * to him: 1 facing him or away from him, 0 side on): their scale's shares (into `out`) along their own x (across them), y (up) and z (front
- * to back), narrower toward him, a little deeper the other way and taller; his own (`c2` 0: his across): his belly and head narrower */
-export function squeezedScale(k: number, c2: number, out: { x: number; y: number; z: number }) {
-  const n = 1 - SQUEEZE.wide * k, w = 1 + SQUEEZE.deep * k
-  out.x = (1 - c2) * n + c2 * w
-  out.z = c2 * n + (1 - c2) * w
-  out.y = 1 + SQUEEZE.tall * k
-  return out
-}

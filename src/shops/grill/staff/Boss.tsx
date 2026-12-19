@@ -142,8 +142,6 @@ const DRIVEN_AT = new THREE.Vector3()
  * drawn in before his belly from this much of it */
 const SUCK_HANDS = 0.15
 const SUCK_A = new THREE.Vector3(), SUCK_B = new THREE.Vector3(), SUCK_C = new THREE.Vector3()
-/** (item 1687) his scale's shares drawn in going by one stood aside for him by the first gate (game/staff/squeezeBy's squeezedScale), a frame's */
-const PASS_IN = { x: 1, y: 1, z: 1 }
 /** (item 1493) where his way crosses the first gate's line ahead of him (game/staff/gateTurn's crossingAhead); walked by the keys, how far
  * to either side of its doorway (past its half width, the world's metres) he goes on holding his turn at it */
 const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, KEYS_TURN_OFF = 0.5
@@ -197,8 +195,7 @@ import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { FIRST_LINE, atGates, drawIn, firstGateLane, firstLineIn, waitLag } from './ownerHands'
-import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
-import { squeezedScale } from '@/game/staff/squeezeBy'
+import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { ownerWay } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
@@ -1512,7 +1509,7 @@ function bossNow(open: boolean, tw: TalkWas): BossNow {
     menu: SHOP_MENU.dishes.length > 0, riceBalls: SHOP_MENU.dishes.some((d) => d.id === RICE_BALL), served: worked && tw.firstIn,
     dry: RAIN_NOW.k < DRY_BELOW, company: SEATS_TAKEN.size >= 2, busy: SEATS_TAKEN.size >= 3, crew,
     soldLast: abs - tw.soldAt < SOLD_LAST_M, mackerelOn: SHOP_MENU.dishes.some((d) => d.id === MACKEREL), sauryTime: SAURY_MONTHS.includes(month),
-    rainTomorrow: next === 'rain', fineTomorrow: next === 'clear',
+    rainTomorrow: next === 'rain', fineTomorrow: next === 'clear', typhoonTomorrow: next === 'typhoon',
     ...moneyCues(BOOK_DAYS.days, businessDay(ck.day, ck.minute), SHOP_PURSE.cash(), drawerTotal(TILL_CASH.drawer) - FLOAT_SUM),
     // (item 1580: the afternoon's rice his to wash and put on, within the hour and a half before the shop's hour (riceSayNow), him free to
     // go and do it (as to a cat at the door: CAT_FEED.free), the plater's walker there to take him out on it (GuestBar3D: RICE_ERRAND.ableAt,
@@ -1733,6 +1730,16 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
     // while it's off. Both on his head's bone, nodding with it)
     holder('BossBand', /^Boss(Tenugui|Knot)/)
     holder('BossNightHair', /^BossHairNight/)
+    {
+      // (item 1677: about his head's middle, to be pressed down under his tenugui as it's tied on (game/staff/bossBand's hairSize))
+      const nh = r.getObjectByName('BossNightHair'), hd = r.getObjectByName('BossHead')
+      if (nh?.parent && hd) {
+        r.updateMatrixWorld(true)
+        const mid = nh.parent.worldToLocal(new THREE.Box3().setFromObject(hd).getCenter(new THREE.Vector3())), d = mid.clone().sub(nh.position)
+        nh.position.copy(mid)
+        for (const c of nh.children) c.position.sub(d)
+      }
+    }
     {
       const body = r.getObjectByName('BossBody')
       const bb = body ? new THREE.Box3().setFromObject(body).applyMatrix4(r.matrixWorld.clone().invert()) : null
@@ -2285,8 +2292,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const gateHold = useRef(gateHands())
   /** (item 1493) how far he's drawn in through the first gate just now (0 to 1, the spring's), and how fast that's changing */
   const suck = useRef({ at: 0, vel: 0 })
-  // (item 1687: and drawn in as he goes by one stood aside for him by the first gate, as much as they are: its own spring, the gate's own
-  // drawing in gone since item 1678 widened it)
+  // (item 1687: how far he's holding himself in as he goes by one stood aside for him by the first gate, his hands in and his waddle held: its
+  // own spring)
   const passSuck = useRef({ at: 0, vel: 0 })
   /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
    * he was on a turn at it the frame before (his own way through it, or the keys) */
@@ -4905,12 +4912,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // and the takeaways' bags on the barrel is about as wide as he is, and his belly went 1.5 cm into the stool's back and 2 cm into the bags)
     if (!sat && !!tr && tr.minded !== 'stool' && tillTight(tr, bd.phase, s.x, s.z)) sqTo = 1
     suckStep(sk, sqTo, dt)
-    // (item 1687: and going by one stood aside for him by the first gate closer than a body (roasting/hearthGuard's GATE_SQUEEZE: they
-    // drawn in as much), the owner's 「如果過窄人物就會縮腹彼此讓道」: narrower across, his hands in by his belly (below), his waddle held)
+    // (item 1687: and going by one stood aside for him by the first gate closer than a body (roasting/hearthGuard's GATE_SQUEEZE: they turned
+    // side on to him as they squeeze past, guestbar/passSqueeze), the owner's 「如果過窄人物就會縮腹彼此讓道」: his hands in by his belly (below) and
+    // his waddle held; his size his own (item 1691: never sized)
     const ps = passSuck.current
     suckStep(ps, bedOn ? GATE_SQUEEZE.k : 0, dt)
-    squeezedScale(ps.at, 0, PASS_IN)
-    const [in0X, in0Y, in0Z] = drawnIn(sk.at), inX = in0X * PASS_IN.x, inY = in0Y * PASS_IN.y, inZ = in0Z * PASS_IN.z
     const loose = 1 - Math.min(1, Math.max(0, sk.at, ps.at))
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)
     const steady = waddleLeft(gateHold.current) * loose
@@ -4921,7 +4927,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // his arms, his belly puffed out into it; item 1430: nor over the door's steps, his bottom out wide in them)
     const futonIn = bedOn && ff.on && ff.held > 0
     const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000), wide = (2 - squash) * (1 + (jw - 1) * (1 - firm) * loose)
-    b.scale.set(wide * inX, squash * (1 + (jh - 1) * (1 - firm)) * inY, wide * inZ)
+    b.scale.set(wide, squash * (1 + (jh - 1) * (1 - firm)), wide)
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright; item 1430: and
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
@@ -5077,7 +5083,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const bnd = bandOf({ yukata: DRESS.yukata, phase: bedOn ? bd.phase : 'off', changed: !!bd.nightwear,
       tie: bedOn && bd.phase === 'tie' ? bd.t / tieS(!!bd.rush) : 1 })
     if (parts.band) { parts.band.scale.setScalar(bnd.on > 0 ? bnd.size : 0); parts.band.position.set(bandAt.x, bandAt.y + bnd.lift, bandAt.z) }
-    if (parts.nightHair) parts.nightHair.scale.setScalar(bnd.hair ? 1 : 0)
+    if (parts.nightHair) parts.nightHair.scale.setScalar(bnd.hair ? bnd.hairSize : 0)
 
     // ---- the hands
     const R = new THREE.Vector3(), L = new THREE.Vector3()

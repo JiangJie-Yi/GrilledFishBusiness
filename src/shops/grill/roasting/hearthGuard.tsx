@@ -7,7 +7,8 @@ import { FIGURES, CARRIED, ALONG, LAY } from '@/shops/grill/bar'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
 import { dozeVisits, dozeVisitsDrawn } from '@/shops/grill/staff/dozeVisit'
 import { GATE_LINES } from '@/game/staff/gateTurn'
-import { SQUEEZE, nearFirstGate, nookFor, squeezeOf, squeezedScale } from '@/game/staff/squeezeBy'
+import { SQUEEZE, nearFirstGate, nookFor, squeezeOf } from '@/game/staff/squeezeBy'
+import { PASS_ASKS } from '@/shops/grill/guestbar/passSqueeze'
 import { HEARTH_ZONES } from './kitchen'
 
 const GUARD_AT = new THREE.Vector3(), GUARD_LOCAL = new THREE.Vector3(), GUARD_INV = new THREE.Matrix4(), GUARD_SHIFT = new THREE.Vector3(), GUARD_HELD = new THREE.Vector3()
@@ -29,14 +30,14 @@ const AWAY_CLEAR = 0.5, AWAY_OFF = 0.45, AWAY_HALF = 0.14, AWAY_AHEAD = 2.4, AWA
 type Away = { off: THREE.Vector3; offL: THREE.Vector3; drawn: THREE.Vector3; last: THREE.Vector3; still: number; to: THREE.Vector3 | null; at: number
   /** (in development: how far they went on their own this frame, and how far the step aside moved them) */
   own?: number; aside?: number
-  /** (item 1687) by the first gate: how much they're drawn in for him (game/staff/squeezeBy), and when (ms) a place to step to was last looked
-   * for there and none found */
+  /** (item 1687) by the first gate: how much they're squeezing past him (game/staff/squeezeBy's squeezeOf), and when (ms) a place to step to was
+   * last looked for there and none found */
   sq?: number; looked?: number }
-/** (item 1687) how much the owner's drawn in this frame for those he's going by stood aside by the first gate (squeezeBy's squeezeOf: as much
- * his as theirs; staff/Boss's, a frame after); off: as before (dev: `__squeezeBy.on = false`) */
+/** (item 1687) how much the owner's holding himself in this frame for those he's going by stood aside by the first gate (squeezeBy's squeezeOf:
+ * as much as they squeeze past him; staff/Boss's, a frame after: his hands in, his waddle held); off: as before (dev: `__squeezeBy.on = false`) */
 export const GATE_SQUEEZE = { k: 0, on: true }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __squeezeBy: GATE_SQUEEZE })
-const SQ_FWD = new THREE.Vector3(), SQ_SCALE = { x: 1, y: 1, z: 1 }, SQ_STEP = new THREE.Vector3()
+const SQ_FWD = new THREE.Vector3(), SQ_STEP = new THREE.Vector3()
 /** whether a point (the world's) is by the first gate (squeezeBy's nearFirstGate, in the frame of its line, GATE_LINES[0]) */
 function byFirstGate(w: THREE.Vector3) {
   const L = GATE_LINES[0]
@@ -51,21 +52,16 @@ function openTo(from: THREE.Vector3, to: THREE.Vector3, round: (w: THREE.Vector3
   for (let i = 1; i < n; i++) if (!round(SQ_STEP.set(from.x + (to.x - from.x) * (i / n), from.y, from.z + (to.z - from.z) * (i / n)), AWAY_HALF)) return false
   return true
 }
-/** (item 1687) one stood by the first gate (at `px`, `pz`, the world's) drawn in `k` (0: as they were) as he goes by, narrower toward him (at
- * `bx`, `bz`): their figure's own scale (set as it's made, not each frame; kept on it meanwhile, userData.sqBase) times squeezeBy's
- * squeezedScale, back to it as he's by */
-function squeezeIn(o: THREE.Object3D, k: number, px = 0, pz = 0, bx = 0, bz = 0) {
-  const base = o.userData.sqBase as THREE.Vector3 | undefined
-  if (k <= 1e-3) {
-    if (base) { o.scale.copy(base); delete o.userData.sqBase; o.updateMatrixWorld(true) }
-    return
-  }
-  const b = base ?? (o.userData.sqBase = o.scale.clone())
-  o.getWorldDirection(SQ_FWD)
-  const tx = bx - px, tz = bz - pz, c = (SQ_FWD.x * tx + SQ_FWD.z * tz) / ((Math.hypot(tx, tz) || 1) * (Math.hypot(SQ_FWD.x, SQ_FWD.z) || 1))
-  squeezedScale(k, c * c, SQ_SCALE)
-  o.scale.set(b.x * SQ_SCALE.x, b.y * SQ_SCALE.y, b.z * SQ_SCALE.z)
-  o.updateMatrixWorld(true)
+/** (item 1687) one stood by the first gate squeezing past him `k` (0: as they were) as he goes by (at `bx`, `bz`, the world's, facing as `boss`
+ * does): asked of the shop's squeezing past (guestbar/passSqueeze's PASS_ASKS: he's not one it finds going by, nor stood aside), turned side on
+ * to him, their head to him, the breath in and the belly back, a tray up, as two going by each other anywhere (item 1691: never sized) */
+function askPass(o: THREE.Object3D, k: number, boss: THREE.Object3D | null, bx = 0, bz = 0) {
+  if (!(k > 1e-3) || !boss) { PASS_ASKS.delete(o); return }
+  boss.getWorldDirection(SQ_FWD)
+  const fl = Math.hypot(SQ_FWD.x, SQ_FWD.z) || 1
+  let ask = PASS_ASKS.get(o)
+  if (!ask) PASS_ASKS.set(o, (ask = { k: 0, x: 0, z: 0, ux: 0, uz: 1, at: 0 }))
+  ask.k = k; ask.x = bx; ask.z = bz; ask.ux = SQ_FWD.x / fl; ask.uz = SQ_FWD.z / fl; ask.at = performance.now()
 }
 /** (item 1687) the nook's search by the first gate (squeezeBy's nookFor): his way and from how far along it, whose (the table's guard's role),
  * the floor map's round check; where it's found */
@@ -78,11 +74,6 @@ function nookFits(x: number, z: number) {
   if (!round) return false
   AWAY_TRY.set(x, AWAY_W.y, z)
   return !guardedAt(AWAY_TRY, NOOK_GO.role) && round(AWAY_TRY, SQUEEZE.room) && openTo(AWAY_W, AWAY_TRY, round)
-}
-/** whether nothing's in one's hands (bar's CARRIED: what's drawn there, shown) */
-function handsFree(held: readonly THREE.Object3D[] | undefined) {
-  if (held) for (const c of held) if (c.parent && c.visible) return false
-  return true
 }
 const AWAYS = new Map<THREE.Object3D, Away>()
 /** (item 1393) one on a way that others stand aside off: how far along it they are, and how far past one they are before that one steps back: the owner;
@@ -175,7 +166,6 @@ function standAside(boss: THREE.Object3D | null) {
     // the step aside)
     if (a && o.position.distanceToSquared(a.drawn) < 1e-12) o.position.sub(a.offL)
     const free = TRIPPING.n > 0 && !!o.userData.standby
-    if (!a && o.userData.sqBase) squeezeIn(o, 0)
     if (!a && !his && !free) return
     o.getWorldPosition(AWAY_W)
     // (where they are along his way, and how far off it: from just behind him on)
@@ -256,19 +246,19 @@ function standAside(boss: THREE.Object3D | null) {
       c.position.copy(GUARD_HELD)
       c.updateMatrixWorld(true)
     }
-    // (item 1687: by the first gate, he and they drawn in as he goes by them closer than a body between their middles and his way, as much
-    // the one as the other (squeezeBy's squeezeOf); they not with something in hand (it's held where their hands were, not drawn in with them))
+    // (item 1687: by the first gate, they squeeze past him as he goes by them closer than a body between their middles and his way, and he holds
+    // himself in as much (squeezeBy's squeezeOf): the owner's 「如果過窄人物就會縮腹彼此讓道」, as poses (item 1691), neither sized)
     if (go && gate && his && boss) {
       const px = AWAY_W.x + a.off.x, pz = AWAY_W.z + a.off.z
       const k = squeezeOf(alongWay(go.way, px, pz, Math.max(0, goAt - past))[1], Math.hypot(px - AWAY_BOSS.x, pz - AWAY_BOSS.z))
       if (k > GATE_SQUEEZE.k) GATE_SQUEEZE.k = k
-      a.sq = handsFree(held) ? k : 0
-      squeezeIn(o, a.sq, px, pz, AWAY_BOSS.x, AWAY_BOSS.z)
-    } else if (a.sq) { a.sq = 0; squeezeIn(o, 0) }
+      a.sq = k
+      askPass(o, k, boss, AWAY_BOSS.x, AWAY_BOSS.z)
+    } else if (a.sq) { a.sq = 0; askPass(o, 0, null) }
   })
 }
-/** one let go of: back at their own place (their own scale, drawn in for him by the first gate), or gone */
-function letGo(o: THREE.Object3D) { squeezeIn(o, 0); AWAYS.delete(o); delete o.userData.aside }
+/** one let go of: back at their own place (and no more squeezing past him by the first gate), or gone */
+function letGo(o: THREE.Object3D) { PASS_ASKS.delete(o); AWAYS.delete(o); delete o.userData.aside }
 /** (after the guard: where each of them is drawn, to know next frame whether their own frame's put them again) */
 function standAsideDrawn() {
   AWAYS.forEach((a, o) => { a.drawn.copy(o.position) })

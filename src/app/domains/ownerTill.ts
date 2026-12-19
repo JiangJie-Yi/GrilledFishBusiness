@@ -24,7 +24,7 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
   const { notes } = tastingPart
   const { drinksOpen, editOn, fridgeOpen, setFridgeOpen, setStockTab } = panelsPart
   const { rentPaid } = shopDayPart
-  const { mealDay, pairs, tripDay } = staffPart
+  const { mealDay, pairs, tripDay, ties } = staffPart
   // the owner's name ('' while they aren't asked it: they're 老闆); null until they've founded the business, while the
   // welcome is up and the sign is dark
   const [owner, setOwner] = useState<string | null>(() => SAVED?.owner ?? '老闆')
@@ -38,7 +38,7 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
   // the business as it stands, for keeping (device's writer keeps it between visits with the rest, item 1480; startOver puts it back to a
   // new game's)
   const saveRef = useRef<Omit<Saved, 'v'>>({ ledger, stock, hired, notes, owner, opened, fresh, lots })
-  saveRef.current = { ledger, stock, hired, notes, owner, opened, fresh, lots, rentPaid: rentPaid.current, pairs, mealDay, tripDay }
+  saveRef.current = { ledger, stock, hired, notes, owner, opened, fresh, lots, rentPaid: rentPaid.current, pairs, mealDay, tripDay, ties }
   /** the ledger opened or shut from the cash (the same function every time: the cash chip's drawn again only as the cash changes) */
   // (the ledger and the till's panel (item 366) one at a time: the one opened puts the other away)
   const openLedger = useCallback(() => { setTillOpen(false); setOffice((o) => (o ? null : 'ledger')) }, [setTillOpen, setOffice])
