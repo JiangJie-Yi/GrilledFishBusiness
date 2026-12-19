@@ -5,8 +5,8 @@ import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerS
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
-import { atGates, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
-import { alongWay, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
+import { atGates, doorLane, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
+import { alongWay, doorIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
 import { OWNER_OUT } from '@/shops/grill/bar'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { tick } from '@/scene/kit/speed'
@@ -103,7 +103,7 @@ const TRAY_M = new THREE.Matrix4()
  * rests to there (its bone's parent's frame); up */
 const TRAY_TURN_M = new THREE.Matrix4(), HOLD_P = new THREE.Vector3(), HOLD_BASE = [new THREE.Vector3(), new THREE.Vector3()]
 const UP = new THREE.Vector3(0, 1, 0)
-const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3(), FIRST_AT = new THREE.Vector3()
+const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3(), FIRST_AT = new THREE.Vector3(), DOOR_AT = new THREE.Vector3()
 /** (item 1298) his head's top in his own frame, for the mark over it: his drawn body's own box as he stands, its skin's bones put on it (the
  * box round all of his figure, what he carries hidden too, came out two thirds again as tall: the mark and its steam hung half his height
  * over his head) */
@@ -225,7 +225,16 @@ function OwnerWalkerImpl() {
         o.rotation.y = alongWay(Math.atan2(e[8], e[10]), Math.atan2(lane.outX, lane.outZ)) * fTo
       }
     }
-    if (!o.parent?.visible) { fk.at = 0; fk.vel = 0 } else suckStep(fk, fTo, dt)
+    // (item 1646: and through the way in's sliding door, out to light the stone lantern and in again (game/staff/firstGate's doorIn): only drawn in, his
+    // way through it's down its middle; and held still where his own way's narrower than he is, as his own figure is (game/staff/gateHands' snug, as his hands went
+    // along it last frame))
+    const dl = o.parent?.visible ? doorLane() : null
+    let dTo = 0
+    if (dl && o.parent) {
+      const at = o.parent.getWorldPosition(DOOR_AT), ox = at.x - dl.x, oz = at.z - dl.z
+      dTo = doorIn(ox * dl.outX + oz * dl.outZ, ox * dl.offX + oz * dl.offZ)
+    }
+    if (!o.parent?.visible) { fk.at = 0; fk.vel = 0 } else suckStep(fk, Math.max(fTo, dTo, gateHold.current.snug), dt)
     const held = Math.max(Math.min(1, Math.max(0, sk.at)), Math.min(1, Math.max(0, fk.at)))
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate; item 1508: none of it squeezed through)
     const k = pace.current, waddle = k * waddleLeft(gateHold.current) * (1 - held * held * (3 - 2 * held))
