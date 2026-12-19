@@ -864,7 +864,6 @@ if CREW in ("serverF", "yukata", "yukataF"):
 # ---- the little things about him
 M["gold"] = pbr("BossGold", lin("#e0b040"), rough=0.3, metal=1.0) if "metal" in pbr.__code__.co_varnames else pbr("BossGold", lin("#e0b040"), rough=0.3)
 M["towel"] = pbr("BossTowel", lin("#f4f1e8"), rough=0.8)
-M["blue"] = pbr("BossTowelBlue", lin("#2c4a8a"), rough=0.8)
 M["pencil"] = pbr("BossPencil", lin("#f2c230"), rough=0.6)
 M["pink"] = pbr("BossEraser", lin("#ec8a9a"), rough=0.7)
 _before_bits = len(parts)
@@ -877,16 +876,48 @@ bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.016, radius2=0.0, depth=0.
 o = active(); o.rotation_euler = (0, math.pi / 2, 0); o.scale = (1, 0.4, 1)
 fin(o, "BossPinTail", M["gold"], smooth=False)
 disc("BossPinEye", fp + Vector((-0.015, 0.004, 0.0085)), Vector((0, 0, 1)), 0.003, M["dark"], segs=4)
-# (a hand towel (手拭い) tucked under the cord at his right, hanging down, two blue stripes across it)
-ta = math.radians(-62)
-tt = Vector((math.sin(ta) * (rb(BELT) + 0.012), BELT, math.cos(ta) * (rb(BELT) + 0.012)))
-tw = Vector((math.cos(ta), 0, -math.sin(ta)))
-for k, (y0, y1, mat, out) in enumerate(((0.0, 0.17, M["towel"], 0.0), (0.035, 0.05, M["blue"], 0.004), (0.12, 0.135, M["blue"], 0.004))):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=P(*(tt + Vector((0, -(y0 + y1) / 2 + 0.01, 0)) + Vector((math.sin(ta), 0, math.cos(ta))) * (0.006 + out))))
-    o = active(); o.scale = (0.075 + out * 2, 0.012 + out, y1 - y0)
-    o.rotation_euler = (0, 0, ta)
-    bpy.ops.object.transform_apply(scale=True)
-    fin(o, f"BossTowel{k}", mat, smooth=False)
+# (a hand towel (手拭い) tucked under the cord at his right, hanging down. Item 1630: it was a flat board standing off him, its top 1.2 cm
+# out from the cord and its foot 4 to 5 cm out where he narrows (its two blue stripes went with the clean figure below): from behind or
+# the side a white pole by his hip. Now it lies on the body the clean figure's turned on (16 round through PROFILE, the cord and the coat
+# painted on it), just clear of his ink (0.006 out), bent at the one edge of that turned shape it crosses; out thin from under the cord,
+# its fold's thickness a few centimetres down, as wide (0.075) all the way down)
+TOWEL_A, TOWEL_W, TOWEL_OFF, TOWEL_T = math.radians(-62), 0.075, 0.008, 0.012
+_TSTEP = 2 * math.pi / 16
+
+
+def _towel_at(a, y, off):
+    """the point `off` out from the clean body's face (16 round through PROFILE[1:]) at angle a (from +z toward +x) and height y: where the
+    line out from the axis at a meets that face moved out by off (at an edge between two faces, both)"""
+    k = math.floor(a / _TSTEP + 1e-9)
+    mid = (k + 0.5) * _TSTEP
+    d = (rb(y) * math.cos(_TSTEP / 2) + off) / math.cos(a - mid)
+    return Vector((math.sin(a) * d, y, math.cos(a) * d))
+
+
+# (its rows down from just under the cord's top (the cord painted BELT +- 0.009), thin there; the coat's hem where he narrows; its foot)
+_rows = [(BELT - 0.006, 0.002), (BELT - 0.03, TOWEL_T), (HEM, TOWEL_T), (BELT - 0.16, TOWEL_T)]
+_edges = [k * _TSTEP for k in range(-16, 17)]
+_tbm = bmesh.new()
+_tin, _tout = [], []
+for (y, th) in _rows:
+    h = TOWEL_W / 2 / rb(y)
+    cols = [TOWEL_A - h] + [e for e in _edges if TOWEL_A - h < e < TOWEL_A + h] + [TOWEL_A + h]
+    assert len(cols) == 3, cols
+    _tin.append([_tbm.verts.new(P(*_towel_at(a, y, TOWEL_OFF))) for a in cols])
+    _tout.append([_tbm.verts.new(P(*_towel_at(a, y, TOWEL_OFF + th))) for a in cols])
+for j in range(len(_rows) - 1):
+    for c in range(2):
+        _tbm.faces.new((_tout[j][c], _tout[j][c + 1], _tout[j + 1][c + 1], _tout[j + 1][c]))
+        _tbm.faces.new((_tin[j][c + 1], _tin[j][c], _tin[j + 1][c], _tin[j + 1][c + 1]))
+    for c in (0, 2):
+        _tbm.faces.new((_tin[j][c], _tout[j][c], _tout[j + 1][c], _tin[j + 1][c]))
+for j in (0, len(_rows) - 1):
+    for c in range(2):
+        _tbm.faces.new((_tin[j][c], _tin[j][c + 1], _tout[j][c + 1], _tout[j][c]))
+bmesh.ops.recalc_face_normals(_tbm, faces=_tbm.faces)
+_tme = bpy.data.meshes.new("BossTowel0"); _tbm.to_mesh(_tme); _tbm.free()
+_to = bpy.data.objects.new("BossTowel0", _tme); bpy.context.collection.objects.link(_to)
+fin(_to, "BossTowel0", M["towel"], smooth=False)
 # (a pencil behind his right ear)
 ep = Vector((-(R - 0.01), C.y + 0.03, -0.0))
 d = Vector((0.15, 0.95, -0.35)).normalized()

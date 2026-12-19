@@ -14,6 +14,8 @@ import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
 import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
+import { BOSS_MOVED } from '@/data/bossMoved'
+import { MOVED_QUIET_S, movedKey, movedLine, movedRun, type MovedFrom } from '@/game/staff/bossMoved'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
 import { dateAt, skyAt } from '@/game/world/clock'
@@ -1972,6 +1974,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1264: nor while one of his staff is having a word with him (staff/closedTalk's): 「外面越來越熱鬧了。」 came over one of them
       // telling him the skewers were set out, his thanks after it)
       if (performance.now() < OWNER_CHAT.until) { h = window.setTimeout(next, 800); return }
+      // (item 1619: nor just after he's been picked up and put down: his word on it (「又來？我是行李嗎？」) stays up to be read, not muttered
+      // over a second later (「再過一會兒就開店了。」 came over the third one))
+      if (performance.now() < movedBy.current.quietTill) { h = window.setTimeout(next, 800); return }
       // (nothing muttered from under his quilt, or as he lays it down or folds it up (item 444))
       if (BOSS_BODY.bed !== 'off') { h = window.setTimeout(next, 1500); return }
       // (item 1580: a line that has him go and do something (the afternoon's rice, data/bossLines' doesLineDue) isn't held for his phone or
@@ -2305,6 +2310,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (`keys`: left there by the keys (item 802), not put down; `round`: let go on his round's line, on with his round from there once it's up)
   // (`bench`, item 1056: sat on the waiting bench; `till`, item 1103: sat at the till, in which of its seats)
   const away = useRef<{ since: number; stay: number; keys?: boolean; round?: boolean; bench?: boolean; till?: TillSeat } | null>(null)
+  /** (item 1619) his let-gos running (their times, s), the line he said last on one, and what he was at as he was last taken up */
+  const movedBy = useRef<{ run: number[]; last: string | null; from: MovedFrom; quietTill: number }>({ run: [], last: null, from: 'other', quietTill: 0 })
   /** (item 1056) the waiting bench's place he sits on, let down over it: its number, the seat's top (his parent's frame), which way it faces;
    * (item 1103) or the till's seat, `till` which (`k` -1: no place of the bench's) */
   const sit = useRef<{ k: number; x: number; z: number; y: number; yaw: number; till?: TillSeat } | null>(null)
@@ -4701,8 +4708,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (!kept) turnTo(s, chatTo ?? turnFor, dt, chatTo !== null ? 4 : onPhone || act === 'look' ? 3.5 : 5)
       // (not while two cats fight outside (item 1208): his ear on them, not what's on it; item 1264: nor while he's having a word with one of
       // his staff)
-      // (item 1541: the line chosen as he took it out, its app on the screen since)
-      if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until) {
+      // (item 1541: the line chosen as he took it out, its app on the screen since; item 1619: not over his word on being put down, still up
+      // to be read (put down off his round he takes his phone out, and what he read off it came over 「我是老闆，不是招財貓啊。」 half a second
+      // after it was whole): that time he reads it to himself)
+      if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until && performance.now() > movedBy.current.quietTill) {
         const l = (feed.current.line ??= phoneLine(Math.random(), bossNow(false, talkWas.current), saidLast.current.phone))
         saidLast.current.phone = l.zh
         OWNER_CHAT.selfAt = performance.now()
@@ -4711,7 +4720,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       }
       // (item 1238: a moment into his order book, something in it said, with a face to it: no oftener than every BOOK_SAY seconds, beat after
       // beat of it as there are with his staff in)
-      if (act === 'book' && !kept && s.t > 2.6 && s.t - dt <= 2.6 && !CAT_FIGHT.on && T - bookNow.current.saidAt > BOOK_SAY && performance.now() > OWNER_CHAT.until) {
+      if (act === 'book' && !kept && s.t > 2.6 && s.t - dt <= 2.6 && !CAT_FIGHT.on && T - bookNow.current.saidAt > BOOK_SAY && performance.now() > OWNER_CHAT.until
+        && performance.now() > movedBy.current.quietTill) {
         bookNow.current.saidAt = T
         OWNER_CHAT.selfAt = performance.now()
         const l = bookSay(Math.random(), bossNow(false, talkWas.current), SHOP_STOCK.count, SHOP_MENU.dishes.map((d) => d.id), saidLast.current.book)
@@ -5545,6 +5555,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
    * while before he finds his way back */
   const takeUp = (x: number, y: number, el: HTMLElement | null) => {
     const s = st.current
+    // (item 1619) what he was at, for his word on it as he's let go: at his fire (his place) with something on it, with nothing on it, sat
+    const atFire = Math.hypot(s.x, s.z) < 0.05
+    movedBy.current.from = sit.current ? 'seat' : atFire && OWNER_GRILL.over > 0 ? 'fish' : atFire && OWNER_GRILL.lit ? 'grill' : 'other'
     // (taken up again on his way back: that way's off, he's carried from where he is)
     const bd0 = bed.current
     if (bd0.phase === 'back' && bd0.home) { bd0.phase = 'off'; bd0.home = false }
@@ -5647,10 +5660,20 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (taken up again meanwhile: this let-go's done with)
         if (token !== dropToken.current || carry.current?.on) return
         dropStop.current = null
+        // (item 1619) his word on it: the run of let-gos counted on (this one), the line by it and by what he was at (game/staff/bossMoved)
+        const mb = movedBy.current
+        mb.run = movedRun(mb.run, performance.now() / 1000)
+        const saidMoved = (kind: 'cant' | 'moved') => {
+          const r = movedLine(kind, mb.from, mb.run.length, mb.last, Math.random)
+          mb.last = movedKey(r.set, r.i)
+          const l = BOSS_MOVED[r.set][r.i]
+          setSay({ text: pick3(l.zh, l.ja, l.en), key: Date.now() })
+          mb.quietTill = performance.now() + MOVED_QUIET_S * 1000
+        }
         const m2 = mover.current, f2 = BOSS_BED.frame
         let to: [number, number] = c.from
         if (spot && m2?.parent && f2) { const q = m2.parent.worldToLocal(f2.localToWorld(spot)); to = [q.x, q.z] }
-        else setSay({ text: pick3('欸欸，放不下去啦。', 'おいおい、そこには立てんよ。', "Hey now, I can't stand there."), key: Date.now() })
+        else saidMoved('cant')
         const s2 = st.current
         // (down beside where he was let go over something, in the landing's quarter second, as he comes down (walked out of it, he was in the
         // serving counter a while); nowhere to stand near, back where he was as quickly, as a thing put where it can't go springs back)
@@ -5672,12 +5695,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         away.current = null
         if (off > ON_ROUND) {
           away.current = { since: performance.now(), stay: 10 + Math.random() * 6 }
-          if (spot) {
-            const r = Math.floor(Math.random() * 3)
-            setSay({ text: [pick3('哦？放這邊啊，好吧。', 'おっ？ここか、まあいいか。', 'Oh? Here, then. Fine.'),
-              pick3('嗯……換個地方站站也不錯。', 'ふむ……たまには場所を変えるのも悪くない。', "Hm... a change of spot's not bad."),
-              pick3('哎呀，被搬來搬去的。', 'おやおや、あちこち運ばれるな。', 'Oh my, carted about.')][r], key: Date.now() })
-          }
+          if (spot) saidMoved('moved')
         }
       }
       dropStop.current?.()
