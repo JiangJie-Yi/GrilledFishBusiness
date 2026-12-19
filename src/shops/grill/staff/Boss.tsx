@@ -203,6 +203,7 @@ import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
+import { addArmParts, ARM_PARTS, bodyRound, foreShare } from './bossArms'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -245,6 +246,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 const BARE = { on: false }
 /** his face with his glasses off or on: its picture in his atlas drawn over again as they come off and go on (nothing else made again:
  * every figure of him shares the atlas, one of them on show at a time) */
+/** (item 1674) whether he's in his nightwear, bare-headed (layFromHead's lieTiltOf: he lies the flatter for it) */
+export const inNightwear = () => DRESS.yukata
 export function setBossBare(on: boolean) {
   if (BARE.on === on || !DRESS.mat) return
   BARE.on = on
@@ -1652,7 +1655,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 /** the parts of him that move on their own (his bones, after his body): his hands, what they hold, his moustache (bobbing as he talks
  * and breathes); his face is a painted patch, its expression a frame of its sheet (scene/faceSheet) */
 const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoustache', 'BossHeadBone', 'BossGlasses', 'BossHips', 'BossBand', 'BossNightHair',
-  ...SPECS_FOLDS]
+  ...SPECS_FOLDS, ...ARM_PARTS]
 /** (items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」) where his body bends at his waist (his hips' part, BossHips), of his body's height
  * from its foot, and over how much of it either way the bend's shared between his body and it (his round body bent smoothly, no seam) */
 const HIP_AT = 0.36, HIP_BAND = 0.09
@@ -1751,6 +1754,17 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
         r.userData.hipBand = [hips.position.y - HIP_BAND * h, hips.position.y + HIP_BAND * h]
       }
     }
+    {
+      // (item 1692: his arms' parts, beside his hands' (staff/bossArms), and his body's round for them to keep out of, in that frame)
+      const hand = r.getObjectByName('BossHandR'), shapes = ['BossBody', 'BossHead'].map((n) => r.getObjectByName(n) as THREE.Mesh | undefined)
+      if (hand?.parent && shapes.every((m) => m?.isMesh) && r.getObjectByName('BossArmR')) {
+        r.updateMatrixWorld(true)
+        const to = hand.parent.matrixWorld.clone().invert()
+        const gs = shapes.map((m) => m!.geometry.clone().applyMatrix4(to.clone().multiply(m!.matrixWorld)))
+        addArmParts(hand.parent, bodyRound(gs.map((g) => g.attributes.position)))
+        for (const g of gs) g.dispose()
+      }
+    }
     // ---- his uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
     // round of plain paper on a stick boss.py gave him (half that size, nothing like the one he'd taken up): that one out of his one mesh,
     // the shop's put on its node once the mesh is made (below)
@@ -1787,6 +1801,12 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       m.removeFromParent()
       m.geometry.dispose()
     }
+    // (item 1692: each arm moved by its upper arm's part to its elbow, its forearm's past it, shared smoothly round the elbow)
+    meshes.forEach((m, k) => {
+      const s = /^BossArm([LR])$/.exec(m.name)?.[1]
+      const up = s ? bones.findIndex((b) => b.name === `BossUpper${s}`) : -1, fore = s ? bones.findIndex((b) => b.name === `BossFore${s}`) : -1
+      if (up > 0 && fore > 0) { pieces[k].bone = up; pieces[k].blend = { bone: fore, w: foreShare(s === 'L' ? -1 : 1) } }
+    })
     // (items 1110, 1111: his body's lower part his hips', below his waist, shared with his body through HIP_BAND (smoothly))
     const hipBone = bones.findIndex((b) => b.name === 'BossHips'), band = r.userData.hipBand as [number, number] | undefined
     if (hipBone > 0 && band) {
