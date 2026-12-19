@@ -47,7 +47,8 @@ export const BlobShadow = memo(function BlobShadow({ r = 0.2 }: { r?: number }) 
     ANCHORS.add(g)
     return () => { ANCHORS.delete(g) }
   }, [])
-  return <group ref={ref} rotation-x={-Math.PI / 2} position-y={BLOB_UP} scale={[r * 2, r * 2, 1]} userData-r={r} />
+  // (`blob`: the room's merge never takes what it's under for a root, hidden while the room's drawn (worldMerge's rootable, item 1647))
+  return <group ref={ref} rotation-x={-Math.PI / 2} position-y={BLOB_UP} scale={[r * 2, r * 2, 1]} userData-r={r} userData-blob />
 })
 /** (item 1431) the shadow lying right under `g`, or null */
 export function blobOf(g: THREE.Object3D) {

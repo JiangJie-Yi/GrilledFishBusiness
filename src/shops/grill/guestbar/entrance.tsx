@@ -19,6 +19,7 @@ import { KASA_AT, KasaStand, RainGearWarm } from './seats'
 import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { DoorRain } from './doorRain'
+import { RoofRain } from './roofRain'
 import { GRAVEL_Y } from './fixedSizes'
 import { MenuBoard } from './menuBoard'
 import { StoneLantern, StoneLanternLight } from './stoneLantern'
@@ -218,6 +219,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
       {/* (what hangs from it with it (item 441, the owner's 「上面燈籠跟燈座要連動」), each still its own piece: moved, the front takes them along,
           as they hang from it) */}
       <Movable id="facade" label="門面"><ShopFront />
+        {/* (item 1611, the owner's 「雨水落下時，屋頂也會有滑落感，它包含的是整個前段區」: the rain running down its roof, and its tiles wet) */}
+        <RoofRain />
         {/* (item 1368, the owner's 「紅色圈裝一台監視器，黃色裝一盞照明燈，照往垃圾桶的區域」: on the shop front, each its own piece, going with it as
             its lanterns do: the security camera under the eave's right end (his red circle), the floodlight on its top at its left end, the
             nearest of it to the bins, throwing the light on them (frontWatch.tsx)) */}
