@@ -18,7 +18,6 @@ import { buyingNow, isLate, lastCall, hoursEnd, crewPay, tallyPay } from '@/game
 import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
-import { BOSS_FATIGUE_KEY, METER_KEY } from '@/app/keys'
 import { autoWants, onShift } from '@/game/staff/shifts'
 import { TILL_STATE, UTILITY, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
@@ -155,10 +154,10 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const hours = GAME_SPEED.value * 5 / 60
         const busy = (guestsRef.current[aiRef.current.shop] ?? []).some((g) => g.state === 'waiting')
         const f = aiRef.current.ai ? bossTire(BOSS_BODY.fatigue, hours, busy, LATE.on) : bossRest(BOSS_BODY.fatigue, hours, BOSS_BODY.bed === 'asleep')
+        // (item 1671: kept at the save points with the rest of the game (device's), not as it changes)
         if (Math.abs(f - BOSS_BODY.fatigue) > 1e-6) {
           BOSS_BODY.fatigue = f
           setBossFatigue(Math.round(f * 10) / 10)
-          try { localStorage.setItem(BOSS_FATIGUE_KEY, f.toFixed(2)) } catch { /* (storage blocked) */ }
         }
       }
       if (fifth) setHired((h) => {
@@ -365,8 +364,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         st5.wage = 0; st5.utility = 0; st5.overtime = 0; st5.night = 0
       }
       meterTick.current++
+      // (item 1671: the meter kept at the save points with the rest of the game (device's), not every 15 s)
       if (meterTick.current % 5 === 0) setMeterShown(m.meter)
-      if (meterTick.current % 15 === 0) { try { localStorage.setItem(METER_KEY, JSON.stringify(m.meter)) } catch { /* (not kept) */ } }
     }, 1000)
     return () => window.clearInterval(id)
   }, [guestsRef, aiRef, setBossFatigue, setHired, langRef, pairsNow, newDay, lastOpenDay, crewDayRef, prepRef, prepSaid, restockRef, sayStaff, setCrewDay, setPrep, wantedRef, lastCallSay, crowdWas, crowdSay, hoursOver, meterRef, fire, meterTick, setMeterShown, book])
