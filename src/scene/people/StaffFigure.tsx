@@ -1471,7 +1471,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (greet && greetS > WAVE_S + 0.3) CREW_NOD.delete(id)
     else if (greet) fig.body.rotation.x += nodDip(greetS)
     // (item 1694: told off by the owner, their head goes down as they answer him and stays a moment (game/staff/scold's hangOf); still sore,
-    // down a little again as he comes by them (HANG_AGAIN). Woken by him, the sorry's bob of the head goes into it, not on top of it)
+    // down a little again as he comes by them (HANG_AGAIN). Bent at the waist's bone (below, once its own bend's set), their feet left on
+    // the floor (the 1691 window's advice); a figure without one, from their feet. Woken by him, the sorry's bob of the head goes into it,
+    // not on top of it)
     const scN = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined, haN = HANG_AGAIN.size ? HANG_AGAIN.get(id) : undefined
     let hang = scN ? hangOf((now - scN.at) / 1000 - HANG_AT) : 0
     if (haN !== undefined) {
@@ -1479,7 +1481,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       if (u > 1.6) HANG_AGAIN.delete(id)
       else hang = Math.max(hang, 0.6 * hangOf(u, 1.6))
     }
-    fig.body.rotation.x += Math.max(sorry, HANG_BOW * hang)
+    fig.body.rotation.x += fig.waist ? sorry * (1 - hang) : Math.max(sorry, HANG_BOW * hang)
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
     const free = satK < 1 && !slack && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && !id.startsWith('viewer-')
     // (item 1133: and turned round to whoever they're looking at (STAFF_GAZE: the one come in at the door, as they call the welcome), free and
@@ -1519,7 +1521,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const dz = dozeS.current
     const droopTo = !dz ? 0 : dz.phase === 'doze' ? nodDroop(t - dz.at, seed) : dz.phase === 'startle' && t - dz.at < 0.35 ? STARTLE_BACK / DOZE_BEND : 0
     droopK.current += (droopTo - droopK.current) * Math.min(1, dt * (dz?.phase === 'doze' ? 9 : 14))
-    if (fig.waist) fig.waist.rotation.x = bend.current + tip * down + DOZE_BEND * droopK.current
+    if (fig.waist) fig.waist.rotation.x = bend.current + tip * down + DOZE_BEND * droopK.current + HANG_BOW * hang
     // (item 1613: a colleague's hand shaking their shoulder rocks them with it; starting awake, a little hop, the whole of them jolted)
     const shaken = NUDGES.size ? NUDGES.get(id) : undefined
     if (shaken?.phase === 'shake' && dz?.phase === 'doze') fig.body.rotation.z += SHAKE_ROCK * shakeAt(NUDGE_CLOCK.t - shaken.at).push
