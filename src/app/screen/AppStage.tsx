@@ -64,7 +64,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { replayGuide } = guidePart
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
-  const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, payOf, praise, rollApplicants, rolls, stay } = staffPart
+  const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, stay } = staffPart
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
   const { menuByRef } = menuPart
@@ -248,7 +248,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             today={dutyDay(ai)}
             onShift={(w, k) => setHired((h) => ({ ...h, [dish.id]: { ...(h[dish.id] ?? {}), [w.id]: { ...h[dish.id][w.id], shift: k } } }))}
             shopOpen={ai}
-            pairs={pairs} atmos={atmosNow} mealWait={outingWait(mealDay, dutyDay(ai), MEAL_EVERY)} mealCost={MEAL_COST * staffOf(dish.id).length}
+            pairs={pairs} ties={ties} atmos={atmosNow} mealWait={outingWait(mealDay, dutyDay(ai), MEAL_EVERY)} mealCost={MEAL_COST * staffOf(dish.id).length}
             tripWait={outingWait(tripDay, dutyDay(ai), TRIP_EVERY)} tripCost={TRIP_COST * hiredOf(dish.id).length} onTrip={() => giveTrip(dish.id)}
             onPraise={(w) => praise(dish.id, w)} onMeal={() => giveMeal(dish.id)}
             praiseOk={(w) => canPraise(hoursToday(w.id), hired[dish.id]?.[w.id]?.praised === dutyDay(ai))} hoursOf={(w) => hoursToday(w.id)}

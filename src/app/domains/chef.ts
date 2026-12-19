@@ -4,6 +4,7 @@ import { type Seasoning, findItem, signature, recipeKey, MENU_MIN, MENU_MAX, par
 import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed, stockBudget } from '@/game/money/economy'
 import { dishName, understand, bestDabs, expectedTaste, cookable } from '@/game/kitchen/chefChat'
 import { nameIn, tl } from '@/data/i18n'
+import { ingredientName } from '@/data/storage'
 import { idealSteps, trialIdeas } from '@/game/kitchen/research'
 import { effective } from '@/data/staff'
 import { LATE } from '@/game/world/shopState'
@@ -205,7 +206,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       }
       case 'stock': {
         const goods = goodsOf(d)
-        const low = goods.filter((g) => (stock[g.id] ?? 0) < 3).map((g) => `${foodOf(g.id)}${tl(lang, '剩', '残り', 'left')} ${stock[g.id] ?? 0}`)
+        // (item 1665: the stock named as the stock's cards name it, the ingredient: 鮮蝦 not 蝦串)
+        const low = goods.filter((g) => (stock[g.id] ?? 0) < 3).map((g) => `${ingredientName(g, lang)}${tl(lang, '剩', '残り', ' left')} ${stock[g.id] ?? 0}`)
         reply = goods.every((g) => !(stock[g.id] ?? 0)) ? T.stockEmpty() : T.stock(low.slice(0, 6))
         break
       }
