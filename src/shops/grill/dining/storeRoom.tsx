@@ -14,6 +14,8 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { unlitShade, lightOn } from '@/game/world/roomLights'
 import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
+import { useFlare } from '@/scene/effects/lightFlare'
+import { FLARE } from '@/shops/grill/decor/lampFlares'
 import { QUALITY } from '@/scene/render/quality'
 import { tick } from '@/scene/kit/speed'
 import { lightSwitchSound, slideDoorSound } from '@/shops/grill/sounds/restroomSound'
@@ -370,6 +372,8 @@ function StoreLamp({ at }: { at: [number, number, number] }) {
     l.userData.litBox = new THREE.Box3(new THREE.Vector3(-R, -H, -R), new THREE.Vector3(R, 0.05, R))
   }, [bulbY])
   const shown = useRef(-1)
+  // (item 1712: its bare bulb's glow and sharp star to the eye)
+  useFlare(glow, FLARE.bulb, () => k.current)
   useFrame((_, dt) => {
     const want = lightOn(getLights(), 'store') ? 1 : 0
     const was = k.current
