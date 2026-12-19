@@ -53,7 +53,7 @@
 .chiller-bin {
   position: relative;
   display: grid;
-  grid-template-rows: auto auto 14px auto auto;
+  grid-template-rows: auto auto auto auto auto;
   gap: 3px;
   padding: 7px 8px 8px;
   border-radius: 8px;
@@ -219,6 +219,102 @@
 }
 
 .chiller-bin-info small em {
+  font-size: 12px;
+}
+
+/* (item 1695) a card's stock at a glance: 庫存, the count big, its unit, and what it means as a tag on the right (out, low, enough, full); the bar
+   under it filled to the usual stock; the cost and that usual stock under the bar. The colour of the count, the tag and the bar is the meaning */
+.chiller-stock {
+  --meter: #2f8a4c;
+  display: grid;
+  gap: 3px;
+}
+
+.chiller-stock.is-low { --meter: #c98a1e; }
+.chiller-stock.is-out { --meter: #c4442f; }
+.chiller-stock.is-full { --meter: #2f6fa8; }
+:root[data-theme='dark'] .chiller-stock { --meter: #7fd69a; }
+:root[data-theme='dark'] .chiller-stock.is-low { --meter: #f2b54a; }
+:root[data-theme='dark'] .chiller-stock.is-out { --meter: #ff8f78; }
+:root[data-theme='dark'] .chiller-stock.is-full { --meter: #8cc4f2; }
+
+.chiller-stock-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.chiller-stock-label {
+  font-size: 11px;
+  color: var(--ink-soft, #6b5a48);
+}
+
+.chiller-stock-num {
+  font-family: system-ui, 'Segoe UI', 'Noto Sans TC', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--meter);
+}
+
+.chiller-stock-unit {
+  font-size: 11px;
+  color: var(--ink-soft, #6b5a48);
+}
+
+.chiller-stock-tag {
+  margin-left: auto;
+  align-self: center;
+  padding: 1px 7px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  color: var(--meter);
+  background: color-mix(in srgb, var(--meter) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--meter) 45%, transparent);
+}
+
+.chiller-stock-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(59 42 32 / 0.16);
+  box-shadow: inset 0 1px 2px rgb(59 42 32 / 0.25);
+  overflow: hidden;
+}
+
+:root[data-theme='dark'] .chiller-stock-bar {
+  background: rgb(246 236 216 / 0.12);
+}
+
+.chiller-stock-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--meter);
+}
+
+.chiller-stock-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--ink-soft, #6b5a48);
+}
+
+.chiller-stock-foot small {
+  font-size: 11px;
+}
+
+.chiller-stock-foot small em {
+  font-style: normal;
+  font-weight: 700;
   font-size: 12px;
 }
 
