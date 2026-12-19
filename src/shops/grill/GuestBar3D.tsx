@@ -15,7 +15,7 @@ import { crewBehind, crewCall, crewHandOff, crewPayGo, crewThanks, crewWelcome, 
 import { joinAt, leaveAt } from '@/game/staff/aisleCut'
 import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
 import { strayHomeOf, strayMutters, strayPair, strayReady } from '@/game/service/strayDrinks'
-import { CUP_PUT_S, CUP_TAKE_S, STAND_LOW, WATER_SIPS, cupFromSeat, cupRunDue, cupToSeat, cupToTub, cupWashS, cupsWashed, drinkWhere, takeCup, tapFor, tubToSink, type Cups } from '@/game/service/waterCups'
+import { CUP_PUT_S, CUP_TAKE_S, STAND_LOW, TUB_STALE, WATER_SIPS, cupFromSeat, cupRunDue, cupToSeat, cupToTub, cupWashS, cupsWashed, drinkWhere, takeCup, tapFor, tubToSink, type Cups } from '@/game/service/waterCups'
 import { drinkSpots, toPlateFrame } from '@/game/service/placeSetting'
 import { SIP_FIZZ, SIP_HOLD, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
 import { binOf, toss, type BinKind } from '@/game/service/bins'
@@ -10247,8 +10247,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // off for it once it's due), else to the sink)
           cupsTally()
           const cups = WATER_DISP.cups
-          if (!asked && wi !== H && (duty !== 'dish' || nServers < 2) && slot < 0 && (!dirtyNow.length || cups.clean <= STAND_LOW) && WATER_DISP.run.by < 0 && markOf('water-front')
-            && cupRunDue(cups, minutesNow() - WATER_DISP.tubAt)) {
+          // (the dishes' server too, with nothing in the sink; and ahead of the plates as well once the first's waited TUB_STALE: under a rush
+          // the floor's one never had a turn free of them, 150 s, the customers kept from the dispenser all that while)
+          const cupSince = minutesNow() - WATER_DISP.tubAt
+          if (!asked && wi !== H && (duty !== 'dish' || nServers < 2 || (!atSink && staffSink(dirty.current, PILE.n) <= 0)) && slot < 0
+            && (!dirtyNow.length || cups.clean <= STAND_LOW || cupSince >= TUB_STALE) && WATER_DISP.run.by < 0 && markOf('water-front')
+            && cupRunDue(cups, cupSince)) {
             if (cups.used > 0 && !shownRef.current.some((x) => x.wc?.who === 'water' && x.phase.startsWith('wc'))) {
               const n = nearestSeat(inBar('water-from', seats[0].aisle))
               const y = seats[n].aisle.y, from = inBar('water-from', seats[n].aisle).setY(y), at = inBar('water-stand', seats[n].aisle).setY(y)
