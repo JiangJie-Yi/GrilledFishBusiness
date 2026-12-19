@@ -477,6 +477,21 @@ CAT_FEED.roll ??= 'no'
 CAT_FEED.belly ??= new THREE.Vector3()
 CAT_FEED.rubbed ??= false
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
+/**
+ * (item 1680, the owner's 「如果老闆出門有看到貓，記得摸一下貓。」) a stray cat out on the street (guestbar/strayCat's) and the owner out on his
+ * round to the stone lantern (guestbar/lanternRound's) going over to it to stroke it (game/world/catPet), between them; the world's points.
+ * The cat's, each frame: whether there's one out that may be stroked just now (`ok`: on the front's strip, shown, on its feet, not being fed,
+ * in the rain, up on the dumpster, playing or startled off), its visit (CAT_FEED.visits as it came), where it is (`at`) and where he'd crouch
+ * beside it (`stand`: on the side he's coming from (`boss`), out of the door's way), the tops of its head and its back (on its fur: his hand
+ * strokes it). His: on his way to it or at it (`coming`: it waits for him, turned to him, its tail up, and minds no one else), where he is
+ * (`boss`), when he last began a stroke (`petAt`, performance.now()'s ms: it pushes its head up into his hand, a chirp, its hearts up), and
+ * whether it's gone off (`gone`: waited too long for him, or its visit's over: he goes on with his round)
+ */
+export const CAT_PET = keep(import.meta.hot, 'CAT_PET', {
+  ok: false, visit: 0, at: new THREE.Vector3(), stand: new THREE.Vector3(), head: new THREE.Vector3(), back: new THREE.Vector3(),
+  coming: false, boss: new THREE.Vector3(), petAt: 0, gone: false,
+})
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catPet?: typeof CAT_PET }).__catPet = CAT_PET
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last
  * squared up and started yowling (performance.now()'s ms; staff/Boss says something about it, once a fight), and whether they're at it now
  * (from then till they're both gone: his everyday muttering waits, and what he'd read off his phone) */
