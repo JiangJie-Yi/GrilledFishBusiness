@@ -703,8 +703,10 @@ const TWO_ROLL = 0.12
  * it; at its own width his shoulder and arm came out at its side, as item 631's did through his own), drawn up a little less far (to their
  * chests: their heads and shoulders on the pillows, seen from the room's front over its top edge) */
 const TWO_EXTRA = 0.36, TWO_QUILT_UP = 0.93
-/** and on her side, as she's moved over toward its edge: as far again, if there's room (her hand came out at its edge) */
-const TWO_EXTRA_HER = 0.12
+/** and on her side, as she's moved over toward its edge: as far again, if there's room (her hand came out at its edge; item 1674: the
+ * owner's quilt up here is 13 cm narrower a side than the old one (0.78 to 1.04), and at 0.12 her hand came out again: 0.25 puts its
+ * edge back where it was) */
+const TWO_EXTRA_HER = 0.25
 /** how far each is from the futon's middle: apart as the quilt's let out, closer where it can't be */
 const TWO_SIDE = [0.14, 0.19] as const
 /** how far over to her half she is (0..1, eased as he comes and goes); the side he's on (+1 her right, the room's +x), how far each lies
