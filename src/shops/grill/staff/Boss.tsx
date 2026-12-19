@@ -142,6 +142,8 @@ const DRIVEN_AT = new THREE.Vector3()
  * drawn in before his belly from this much of it */
 const SUCK_HANDS = 0.15
 const SUCK_A = new THREE.Vector3(), SUCK_B = new THREE.Vector3(), SUCK_C = new THREE.Vector3()
+/** (item 1687) his scale's shares drawn in going by one stood aside for him by the first gate (game/staff/squeezeBy's squeezedScale), a frame's */
+const PASS_IN = { x: 1, y: 1, z: 1 }
 /** (item 1493) where his way crosses the first gate's line ahead of him (game/staff/gateTurn's crossingAhead); walked by the keys, how far
  * to either side of its doorway (past its half width, the world's metres) he goes on holding his turn at it */
 const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, KEYS_TURN_OFF = 0.5
@@ -196,6 +198,7 @@ import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { FIRST_LINE, atGates, drawIn, firstGateLane, firstLineIn, waitLag } from './ownerHands'
 import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { squeezedScale } from '@/game/staff/squeezeBy'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { ownerWay } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
@@ -2282,6 +2285,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const gateHold = useRef(gateHands())
   /** (item 1493) how far he's drawn in through the first gate just now (0 to 1, the spring's), and how fast that's changing */
   const suck = useRef({ at: 0, vel: 0 })
+  // (item 1687: and drawn in as he goes by one stood aside for him by the first gate, as much as they are: its own spring, the gate's own
+  // drawing in gone since item 1678 widened it)
+  const passSuck = useRef({ at: 0, vel: 0 })
   /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
    * he was on a turn at it the frame before (his own way through it, or the keys) */
   const keysTurn = useRef({ side: 0 }), turnHeld = useRef(false)
@@ -4898,11 +4904,14 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1546: and in along behind the low stool to the till's chair, up onto it and down off it, out again (tillTight): the way between the stool's back
     // and the takeaways' bags on the barrel is about as wide as he is, and his belly went 1.5 cm into the stool's back and 2 cm into the bags)
     if (!sat && !!tr && tr.minded !== 'stool' && tillTight(tr, bd.phase, s.x, s.z)) sqTo = 1
-    // (item 1687: and going by one stood aside for him by the first gate closer than a body (roasting/hearthGuard's GATE_SQUEEZE: they
-    // drawn in as much), the owner's 「如果過窄人物就會縮腹彼此讓道」)
-    if (bedOn && GATE_SQUEEZE.k > sqTo) sqTo = GATE_SQUEEZE.k
     suckStep(sk, sqTo, dt)
-    const loose = 1 - Math.min(1, Math.max(0, sk.at)), [inX, inY, inZ] = drawnIn(sk.at)
+    // (item 1687: and going by one stood aside for him by the first gate closer than a body (roasting/hearthGuard's GATE_SQUEEZE: they
+    // drawn in as much), the owner's 「如果過窄人物就會縮腹彼此讓道」: narrower across, his hands in by his belly (below), his waddle held)
+    const ps = passSuck.current
+    suckStep(ps, bedOn ? GATE_SQUEEZE.k : 0, dt)
+    squeezedScale(ps.at, 0, PASS_IN)
+    const [in0X, in0Y, in0Z] = drawnIn(sk.at), inX = in0X * PASS_IN.x, inY = in0Y * PASS_IN.y, inZ = in0Z * PASS_IN.z
+    const loose = 1 - Math.min(1, Math.max(0, sk.at, ps.at))
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)
     const steady = waddleLeft(gateHold.current) * loose
     const squash = 1 - squashOf(gait) * steady + Math.sin(T * 1.6) * 0.012 * (1 - gait.walk) * loose
@@ -5260,7 +5269,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1476: stepped aside for one coming by, or stepping aside or back: both drawn in before him; item 1493: and drawn in through the
       // first gate and along the till counter)
       // (item 1546: and in along behind the low stool to the till's chair, up onto it, down off it and out again (tillTight))
-      const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE || suck.current.at > SUCK_HANDS
+      const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE || suck.current.at > SUCK_HANDS || passSuck.current.at > SUCK_HANDS
         || (!sat && !!tr && tillTight(tr, bd.phase, s.x, s.z))
       atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt, going, before, squeeze)
       if (hang) { drawIn(gh, true, R); drawIn(gh, false, L) }

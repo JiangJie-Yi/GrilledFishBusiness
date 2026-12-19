@@ -9,7 +9,7 @@ import { GATE_TURN, gateGo, gateTurn } from '@/game/staff/gateTurn'
 // nothing toward the genkan), as tests/e2e/_shape1493.mjs and _pass1493.mjs (outside git) measured them; a frame a sixtieth of a second.
 const FRAME = 1 / 60
 /** the owner as he's drawn (every vertex, his root's scale 1.68): his head either side of his middle and front to back of it, his round belly
- * with his hands hanging by it; drawn in (game/staff/firstGate's drawnIn), his head and his belly, his hands in before it */
+ * with his hands hanging by it; drawn in (SQUEEZE.wide, as through the first gate till item 1678), his head and his belly, his hands in */
 const BOSS = { head: 0.55, deep: 0.64, belly: 0.68, headIn: 0.37, bellyIn: 0.31 }
 /** one of the floor's staff (their root's scale 1.645): their head either side of their middle and front to back of it, their body */
 const STAFF = { head: 0.56, deep: 0.6, body: 0.48 }
@@ -90,8 +90,9 @@ feature('第一道門窄處讓老闆過：退到最遠、兩人縮腹、門內�
     and('還不到一個身寬，所以兩人都縮腹；縮了以後頭和肚子都還留得下一點空', (w) => {
       expect(w.now.off).toBeLessThan(SQUEEZE.clear)
       expect(squeezeOf(w.now.off, w.now.off)).toBe(1)
-      expect(BOSS.headIn + STAFF.head * (1 - FIRST_GATE.wide) + SPARE).toBeLessThanOrEqual(SQUEEZE.drawn)
-      expect(BOSS.bellyIn + STAFF.body * (1 - FIRST_GATE.wide) + SPARE).toBeLessThanOrEqual(SQUEEZE.drawn)
+      expect(BOSS.headIn + STAFF.head * (1 - SQUEEZE.wide) + SPARE).toBeLessThanOrEqual(SQUEEZE.drawn)
+      expect(BOSS.bellyIn + STAFF.body * (1 - SQUEEZE.wide) + SPARE).toBeLessThanOrEqual(SQUEEZE.drawn)
+      expect(BOSS.head * (1 - SQUEEZE.wide)).toBeCloseTo(BOSS.headIn, 1)
     })
   })
 
@@ -123,17 +124,17 @@ feature('第一道門窄處讓老闆過：退到最遠、兩人縮腹、門內�
     })
   })
 
-  scenario('縮腹的人朝老闆那側變窄、另一側略深、人略高（跟老闆過門時一樣）', ({ then, and }) => {
+  scenario('縮腹的人朝老闆那側變窄、另一側略深、人略高（跟老闆以前過門時一樣）', ({ then, and }) => {
     then('側身對著他：左右變窄，前後略深', () => {
       const o = squeezedScale(1, 0, { x: 0, y: 0, z: 0 })
-      expect(o.x).toBeCloseTo(1 - FIRST_GATE.wide, 9)
-      expect(o.z).toBeCloseTo(1 + FIRST_GATE.deep, 9)
-      expect(o.y).toBeCloseTo(1 + FIRST_GATE.tall, 9)
+      expect(o.x).toBeCloseTo(1 - SQUEEZE.wide, 9)
+      expect(o.z).toBeCloseTo(1 + SQUEEZE.deep, 9)
+      expect(o.y).toBeCloseTo(1 + SQUEEZE.tall, 9)
     })
     and('正對或背對他：前後變窄，左右略深', () => {
       const o = squeezedScale(1, 1, { x: 0, y: 0, z: 0 })
-      expect(o.z).toBeCloseTo(1 - FIRST_GATE.wide, 9)
-      expect(o.x).toBeCloseTo(1 + FIRST_GATE.deep, 9)
+      expect(o.z).toBeCloseTo(1 - SQUEEZE.wide, 9)
+      expect(o.x).toBeCloseTo(1 + SQUEEZE.deep, 9)
     })
     and('不縮時原樣', () => {
       const o = squeezedScale(0, 0.4, { x: 0, y: 0, z: 0 })
