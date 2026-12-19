@@ -93,9 +93,9 @@ if (typeof window !== 'undefined') useGLTF.preload(KASA_URL)
 /** (item 1688) the raincoats hung up by the door (blender/raincoat.py): one hung from its hood's loop, and the rack its hooks are on */
 export const RAINCOAT_URL = import.meta.env.BASE_URL + 'models/raincoat.glb'
 /** each hook's coat's loop on its peg, the rack's own frame (raincoat.py's HOOK lines: the middle peg longer, its coat a layer out) */
-export const HOOK_AT: readonly (readonly [number, number, number])[] = [[-0.1, 0.0085, 0.039], [0, 0.0085, 0.104], [0.1, 0.0085, 0.039]]
+export const HOOK_AT: readonly (readonly [number, number, number])[] = [[-0.065, 0.0085, 0.039], [0, 0.0085, 0.104], [0.065, 0.0085, 0.039]]
 /** how far under its loop a coat's shoulders are (where it's held up by them), and how long it is (raincoat.py's COAT_RINGS) */
-export const COAT_SHOULDER = 0.088, COAT_LONG = 0.3
+export const COAT_SHOULDER = 0.088, COAT_LONG = 0.262
 const COATS3D = new WeakMap<object, { hung: THREE.BufferGeometry; rack: THREE.BufferGeometry }>()
 export function useRaincoat() {
   const gltf = useGLTF(RAINCOAT_URL) as unknown as { nodes: Record<string, THREE.Mesh> }

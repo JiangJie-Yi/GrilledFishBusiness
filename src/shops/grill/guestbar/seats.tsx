@@ -265,7 +265,7 @@ export const withPause = (d: number, at: number, hold: number) => (d < at ? d : 
 export const KASA_AT: [number, number, number] = [0.411, -0.0905, 0.21]
 /** (item 1688) where the raincoat rack's board's back is (the same frame: on the north wall, over the umbrella stand, its pegs out into the
  * genkan): its hooks high enough the coats' hems hang clear over the umbrellas' handles in the stand, as low as a guest reaches up to */
-export const COAT_RACK_AT: [number, number, number] = [0.497, 0.75, 0.21]
+export const COAT_RACK_AT: [number, number, number] = [0.497, 0.74, 0.225]
 /** the stand's places (its own frame, its foot's middle): six round the jar's inside leant out a little, three nearer its middle leant less,
  * their points on its floor (item 700: in the corner, walls on two sides and the way in on the third, none leant against its outside as on
  * the step: a full stand's handles spread over its mouth, as one's are): each its rod's and its furled canopy's placing, and where its grip
@@ -373,8 +373,12 @@ export const hookGrip = (slot: number, out: THREE.Vector3) => {
 const RACK_P = new THREE.Vector3(), RACK_S = new THREE.Vector3()
 /** the rack's turn in the world (its frame known), for a coat in hand to hang as the rack's do as it goes onto its hook */
 export const hookTurn = (out: THREE.Quaternion) => { COAT_RACK.frame.decompose(RACK_P, out, RACK_S); return out }
-/** the first hook free (none kept for anyone else), -1 if they're all taken */
+/** (item 1688) the shortest who reach the rack's hooks (folkSpec's size): a child (0.78) or a grandmother (0.93, 0.9) folds theirs and carries
+ * it in, as before */
+const HOOK_REACH = 0.95
+/** the first hook free (none kept for anyone else), -1 if they're all taken or they can't reach them */
 export function freeHook(shown: readonly Shown[], s: Shown) {
+  if (folkSpec(s.id).size < HOOK_REACH) return -1
   for (let i = 0; i < HOOK_SLOTS; i++) if (!shown.some((o) => o !== s && o.coatHook === i)) return i
   return -1
 }

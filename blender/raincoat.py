@@ -78,8 +78,8 @@ COAT_RINGS = [
     (-0.040, 0.046, 0.017, 0.004, 0.0),    # the hood, hanging flattened
     (-0.068, 0.038, 0.015, 0.002, 0.0),    # the collar, drawn in
     (-0.088, 0.088, 0.017, 0.0, 0.0),      # the shoulders, the sleeves hanging from them
-    (-0.190, 0.080, 0.015, 0.0, 0.004),    # the body and the sleeves, falling
-    (-0.300, 0.088, 0.014, 0.0, 0.008),    # the hem, in folds
+    (-0.172, 0.080, 0.015, 0.0, 0.004),    # the body and the sleeves, falling
+    (-0.262, 0.088, 0.014, 0.0, 0.008),    # the hem, at the hip (a rain jacket's: the scooter riders' two-piece), in folds
 ]
 COAT_LONG = -COAT_RINGS[-1][0]
 HOOD_IN = lin("#6a6e74")
@@ -138,8 +138,8 @@ def coat():
 
 # ---------------------------------------------------------------- the rack
 HOOKS = 3
-HOOK_GAP = 0.1
-BOARD = (0.27, 0.048, 0.02)   # long, tall, thick
+HOOK_GAP = 0.065
+BOARD = (0.2, 0.048, 0.02)   # long, tall, thick
 PEG_R = 0.0065
 PEG_SHORT, PEG_LONG = 0.045, 0.11
 PEG_UP = 0.016
