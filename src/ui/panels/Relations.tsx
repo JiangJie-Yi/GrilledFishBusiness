@@ -4,7 +4,8 @@ import { personName } from '@/data/people'
 import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
 import type { Worker } from '@/data/staff'
-import { BOND_STAGES, BOND_START, bondOf, moodWord, pairKey, stageOf } from '@/game/staff/affinity'
+import { BOND_DELTA, BOND_STAGES, BOND_START, bondOf, moodWord, pairKey, stageOf } from '@/game/staff/affinity'
+import { SCOLD_KEEP, SCOLD_PER_DAY, scoldedOften, scoldsWithin } from '@/game/staff/scold'
 import { canGiftToday, GIFTS, giftOk, type GiftId, type Taste } from '@/game/staff/gifts'
 import { hasRoom } from '@/game/staff/lodging'
 import type { BondNote, Rota } from '@/game/staff/shifts'
@@ -43,6 +44,9 @@ const NOTE_WORDS: Record<string, [string, string, string]> = {
   thanks: ['道聲辛苦了', 'お疲れさま', 'Thanked'], beer: ['一起喝一杯', '一杯やった', 'A beer together'], shogi: ['下了一盤將棋', '将棋を指した', 'Played shogi'],
   radio: ['一起聽棒球', '野球中継を聴いた', 'The ball game'], tea: ['一起喝茶', 'お茶を飲んだ', 'Tea together'], latebite: ['請吃宵夜', '夜食をご馳走', 'A late bite'],
   hometown: ['聊了家鄉', '故郷の話', 'Talked of home'],
+  // (item 1694: told off by the owner, a word when worn out, a second time the same day; thanked after a rush got through)
+  chide: ['被老闆說了一句', '店主にひと言', 'A word from you'], scold: ['被老闆念', '店主に叱られた', 'Told off'],
+  nag: ['同一天又被念', '同じ日にまた叱られた', 'Told off again'], cheer: ['撐過尖峰被謝', 'ピーク後のねぎらい', 'Thanked after a rush'],
 }
 const TASTE_WORDS: Record<Taste, [string, string, string]> = {
   love: ['很喜歡', '大好き', 'Loves it'], like: ['喜歡', '好き', 'Likes it'], meh: ['普通', 'ふつう', 'So-so'], dislike: ['不喜歡', '苦手', 'Not keen'],
@@ -62,6 +66,14 @@ const LOVE = '#d0577a'
 const tieMark = (x: number, y: number, spat: boolean) => (
   <g transform={`translate(${x - 8.8} ${y - 8.8}) scale(1.1)`} className={`rel-heart${spat ? ' is-spat' : ''}`}>
     {(spat ? GLYPHS.heartBreak : GLYPHS.heart).map((p, k) => <path key={k} d={p.d} fillRule={p.eo ? 'evenodd' : undefined} />)}
+  </g>
+)
+/** (item 1694) one told off by the owner of late: a cross little face (ui/art/glyphs' crossFace) on the line from him to them, red told off
+ * often (game/staff/scold's scoldedOften). Drawn in the glyph's own 16 box, centred on the point */
+const scoldMark = (x: number, y: number, often: boolean) => (
+  <g transform={`translate(${x - 8.8} ${y - 8.8}) scale(1.1)`} className={`rel-scold${often ? ' is-often' : ''}`}>
+    <path d="M8 1.6a6.4 6.4 0 1 1 0 12.8A6.4 6.4 0 1 1 8 1.6Z" className="rel-scold-disc" />
+    {GLYPHS.crossFace.map((p, k) => <path key={k} d={p.d} strokeWidth={p.stroke} />)}
   </g>
 )
 const bubble = (x: number, y: number) => (
@@ -125,6 +137,10 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
             }))}
             {/* (the owner to each) */}
             {spots.map((s) => <line key={s.w.id} x1={MID} y1={MID} x2={s.x} y2={s.y} stroke={warmth(s.bond)} strokeWidth={width(s.bond)} opacity={s.on ? 0.95 : 0.35} />)}
+            {/* (item 1694: and on it, a cross little face by each told off by him this past week) */}
+            {spots.filter((s) => scoldsWithin(hired[s.w.id].scolds, today) > 0).map((s) => (
+              <g key={`s-${s.w.id}`}>{scoldMark(s.x + (MID - s.x) * 0.36, s.y + (MID - s.y) * 0.36, scoldedOften(hired[s.w.id].scolds, today))}</g>
+            ))}
             {/* (a little house by the owner and by each who lives upstairs (item 361: each their own matter); a heart by his companion, and a
                 bubble by one asking to stay (item 696)) */}
             {house(MID + FACE * 0.62, MID - FACE * 0.62)}
@@ -168,6 +184,8 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
                 {r.companion && <em className="is-mate">{t3('陪伴', '付き添い', 'Companion')}</em>}
                 {/* (item 1684: going out with one of the others, or at odds with them) */}
                 {mate && <em className={mate.s === 'dating' ? 'is-mate' : ''}>{mate.s === 'dating' ? t3('交往中', '交際中', 'Going out') : t3('吵架中', 'けんか中', 'At odds')}{colon}{personName(mate.w, lang)}</em>}
+                {/* (item 1694: how often told off this past week) */}
+                {scoldsWithin(r.scolds, today) > 0 && <em className="is-sore">{t3(`這週被念 ${scoldsWithin(r.scolds, today)} 次`, `今週 ${scoldsWithin(r.scolds, today)} 回叱られた`, `Told off ${scoldsWithin(r.scolds, today)}x this week`)}</em>}
               </span>
             </header>
             <div className="rel-bond">
@@ -247,6 +265,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
         <span><svg width="14" height="14" viewBox="-8 -7 16 15"><path className="rel-heart" d="M0 6 C-7 1 -7 -5 -3 -5.5 C-1.2 -5.7 -0.3 -4.6 0 -3.6 C0.3 -4.6 1.2 -5.7 3 -5.5 C7 -5 7 1 0 6 Z" /></svg>{t3('陪伴', '付き添い', 'Companion')}</span>
         <span><svg width="14" height="14" viewBox="0 0 16 16">{tieMark(8, 8, false)}</svg>{t3('交往中', '交際中', 'Going out')}</span>
         <span><svg width="14" height="14" viewBox="0 0 16 16">{tieMark(8, 8, true)}</svg>{t3('吵架中', 'けんか中', 'At odds')}</span>
+        <span><svg width="14" height="14" viewBox="0 0 16 16">{scoldMark(8, 8, false)}</svg>{t3('這週被念過', '今週叱られた', 'Told off this week')}</span>
         <span>{t3('實線老闆、虛線同事；點頭像看詳細', '実線は店主、点線は同僚。顔を押すと詳しく', 'Solid: you · dashed: each other; click a face for more')}</span>
       </p>
       {/* (what the numbers mean (item 359, the owner's 「關係系統有點看不懂」): the bond's four bands, and what the atmosphere is) */}
@@ -265,6 +284,15 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
         <span>{t3(`男女好感 ${DATE_AT} 以上、相處 ${DATE_AFTER} 天以上可能交往`, `男女で好感度 ${DATE_AT} 以上、${DATE_AFTER} 日以上一緒なら交際することも`,
           `A man and a woman at ${DATE_AT}+, ${DATE_AFTER}+ days shared, may start going out`)}</span>
         <span>{t3('交往中同一天上班做事快一點，吵架時慢一點', '交際中は同じ日の出勤で少し速く、けんか中は少し遅い', 'Going out: a little quicker on the same day; at odds, slower')}</span>
+      </p>
+      {/* (item 1694: the owner's telling-off and his thanks) */}
+      <p className="rel-key rel-bands">
+        <span>{t3(`打瞌睡、菜放著沒端會被老闆念：好感 ${BOND_DELTA.scold}，同一天第二次 ${BOND_DELTA.nag}，一天最多 ${SCOLD_PER_DAY} 次`,
+          `居眠りやパスの料理の放置は叱られる：好感度 ${BOND_DELTA.scold}、同じ日の二回目は ${BOND_DELTA.nag}、一日 ${SCOLD_PER_DAY} 回まで`,
+          `Nodding off or leaving food at the pass gets them told off: bond ${BOND_DELTA.scold}, a second time that day ${BOND_DELTA.nag}, ${SCOLD_PER_DAY} a day at most`)}</span>
+        <span>{t3(`撐過尖峰、沒人抱怨，老闆會謝大家：好感 +${BOND_DELTA.cheer}`, `ピークを苦情なしで乗り切ると店主がねぎらう：好感度 +${BOND_DELTA.cheer}`,
+          `A rush got through with no complaints, you thank them: bond +${BOND_DELTA.cheer}`)}</span>
+        <span>{t3(`被念的臉：這 ${SCOLD_KEEP} 天被念過，紅色是常被念`, `怒り顔：この ${SCOLD_KEEP} 日に叱られた、赤はよく叱られる`, `Cross face: told off in the last ${SCOLD_KEEP} days; red, often`)}</span>
       </p>
       <p className="rel-key rel-bands">
         <span>{t3('工作氣氛：今天上班的人對老闆和彼此的好感平均，越高做事越快', '職場の空気：今日の出勤者の店主と互いへの好感度の平均。高いほど作業が速い',
