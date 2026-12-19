@@ -241,6 +241,14 @@ uniform float uT, uWaterY, uDrops, uStir;
 varying vec2 vUv;
 varying vec3 vP;
 float pHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// (the clouds mirrored in it: soft lighter and darker patches across the sky, for the rings to bend: a flat sky shows nothing of them)
+float pCloud(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  float a = mix(mix(pHash(i), pHash(i + vec2(1.0, 0.0)), u.x), mix(pHash(i + vec2(0.0, 1.0)), pHash(i + vec2(1.0)), u.x), u.y);
+  i = floor(p * 2.3 + 5.1); f = fract(p * 2.3 + 5.1); u = f * f * (3.0 - 2.0 * f);
+  float b = mix(mix(pHash(i), pHash(i + vec2(1.0, 0.0)), u.x), mix(pHash(i + vec2(0.0, 1.0)), pHash(i + vec2(1.0)), u.x), u.y);
+  return a * 0.65 + b * 0.35;
+}
 // (a ring's slope across it, x its distance from the crest in its widths: a crest and the trough after it)
 float crest(float x) { return (2.4 * cos(2.4 * x) - x * sin(2.4 * x)) * exp(-0.5 * x * x); }
 // (rain's rings on the water: a drop in each cell of a grid now and then (as many cells as uDrops has falling), each ring spreading from where
@@ -255,7 +263,7 @@ vec2 drops(vec2 p, float cell, float seed, float rate) {
     vec2 dv = p - c;
     float d = length(dv) + 1e-4, w = 0.0045 + 0.004 * t, x = (d - t * cell * 1.15) / w;
     if (abs(x) > 3.5) continue;
-    g += dv / d * (0.0009 * (1.0 - t) * (1.0 - t) / w) * crest(x);
+    g += dv / d * (0.0024 * (1.0 - t) * (1.0 - t) / w) * crest(x);
   }
   return g;
 }
@@ -271,28 +279,33 @@ void main() {
   for (int i = 0; i < ${PUDDLE_STEPS}; i++) {
     vec4 s = uStep[i];
     float age = uT - s.z;
-    if (s.w <= 0.0 || age < 0.0 || age > 2.2) continue;
+    if (s.w <= 0.0 || age < 0.0 || age > 1.6) continue;
     vec2 dv = p - s.xy;
-    float d = length(dv) + 1e-4, fade = (1.0 - age / 2.2);
+    // (a foot's rings spread a hand or two, not over the earth into the next puddle)
+    float d = length(dv) + 1e-4, fade = (1.0 - age / 1.6) * smoothstep(0.16, 0.07, d);
     for (int k = 0; k < 3; k++) {
       float a = age - float(k) * 0.16;
       if (a < 0.0) continue;
-      float w = 0.008 + 0.01 * a, x = (d - a * 0.17) / w;
-      if (abs(x) < 3.5) g += dv / d * (0.0016 * s.w * fade * fade / w) * crest(x) * (1.0 - 0.25 * float(k));
+      float w = 0.007 + 0.009 * a, x = (d - a * 0.11) / w;
+      if (abs(x) < 3.5) {
+        g += dv / d * (0.005 * s.w * fade * fade / w) * crest(x) * (1.0 - 0.25 * float(k));
+        // (each ring's crest catching the light: a foot's rings show on a still sky too)
+        foam += 0.7 * s.w * fade * fade * exp(-x * x) * (1.0 - 0.3 * float(k));
+      }
     }
-    float cr = (d - 0.02 - age * 0.12) / 0.012;
-    foam += s.w * exp(-age * 9.0) * exp(-cr * cr);
+    float cr = (d - 0.015 - age * 0.1) / 0.016;
+    foam += 1.6 * s.w * exp(-age * 3.0) * exp(-cr * cr);
   }
   vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
   vec3 at = vec3(p.x, uWaterY, p.y), v = normalize(uEye - at), r = reflect(-v, n);
   float facing = max(dot(n, v), 0.0), f = 0.16 + 0.84 * pow(1.0 - facing, 3.0);
   // (the sky in it: lighter toward its horizon; the sun's or the moon's glint, and the broad sheen round it)
-  vec3 sky = mix(uSkyLow, uSkyTop, smoothstep(-0.05, 0.75, r.y));
+  vec3 sky = mix(uSkyLow, uSkyTop, smoothstep(-0.05, 0.75, r.y)) * (0.72 + 0.56 * pCloud(r.xz / max(r.y, 0.2) * 1.3 + uT * 0.015));
   float sd = max(dot(r, uSun), 0.0);
   vec3 lit = sky * f + uSunCol * (pow(sd, 380.0) * 2.5 + pow(sd, 18.0) * 0.18);
   // (each warm light at the door: where its mirror image is met on the water's plane, from the eye; a streak about it drawn out toward the
   // eye (the lower the eye, the longer), as wide as the light is seen; bent by the rings)
-  vec2 pw = p + g * 0.06;
+  vec2 pw = p + g * 0.18;
   for (int i = 0; i < ${PUDDLE_LAMPS}; i++) {
     vec4 L = uLamp[i], C = uLampCol[i];
     if (L.w < 0.01) continue;
@@ -305,14 +318,15 @@ void main() {
     vec2 dq = pw - q.xz;
     float across = dot(dq, vec2(-fw.y, fw.x)), along = dot(dq, fw);
     float dist = length(q - uEye), elev = max((uEye.y - uWaterY) / max(dist, 1e-3), 0.12);
-    float wa = C.w * tq + 0.004, wl = wa / elev * 1.6;
-    float k = exp(-(across * across) / (wa * wa) - (along * along) / (wl * wl));
+    float wa = C.w * tq * 0.55 + 0.003, wl = wa / elev * 2.2;
+    float a2 = across * across, l2 = along * along;
+    float k = exp(-a2 / (wa * wa) - l2 / (wl * wl)) * 0.55 + exp(-a2 / (0.12 * wa * wa) - l2 / (0.3 * wl * wl)) * 1.3;
     lit += C.rgb * L.w * k * (0.45 + 0.55 * f);
   }
   float deep = smoothstep(0.0, 0.05, tx.r);
   vec3 water = uBody * (0.8 + 0.35 * tx.b) * (1.0 - f) + lit;
   // (a wet shine round its line, where the bank meets it)
-  water += sky * (1.0 - smoothstep(0.0, 0.3, tx.r)) * deep * 0.22;
+  water += sky * (1.0 - smoothstep(0.0, 0.3, tx.r)) * deep * 0.12;
   water += uFoam * min(foam, 1.0) * 0.8;
   // (the soaked earth's rim outside it: dark, a little of the sky's sheen on it)
   vec3 rim = uRim + sky * 0.1 * f * tx.g;
@@ -325,12 +339,14 @@ PUDDLE_MAT.name = 'ShopPuddle'
  * the night's deep blue), the water's own dark under it, and the sun's or the moon's glint; darker under the rain's cloud (PUDDLE_RAIN_DIM at
  * the hardest) and a thunderstorm's (its gloom), lit by its lightning (scene/effects/lightning's FLASH_NOW.sky) */
 const PUDDLE_SKY: Record<string, { top: THREE.Color; low: THREE.Color; body: THREE.Color; sun: THREE.Color }> = {
-  day: { top: new THREE.Color('#b9c4cf'), low: new THREE.Color('#e4eaef'), body: new THREE.Color('#2c3238'), sun: new THREE.Color('#fff4dc') },
+  day: { top: new THREE.Color('#8994a0'), low: new THREE.Color('#e4eaef'), body: new THREE.Color('#2c3238'), sun: new THREE.Color('#fff4dc') },
   dawn: { top: new THREE.Color('#9aa4c4'), low: new THREE.Color('#f0cfc0'), body: new THREE.Color('#2a2a32'), sun: new THREE.Color('#ffc8a8') },
   dusk: { top: new THREE.Color('#8e88a8'), low: new THREE.Color('#f2b884'), body: new THREE.Color('#2a2628'), sun: new THREE.Color('#ffb070') },
   night: { top: new THREE.Color('#0c1220'), low: new THREE.Color('#26314a'), body: new THREE.Color('#0a0d12'), sun: new THREE.Color('#9fb8e8') },
 }
 const PUDDLE_RAIN_DIM = 0.3
+/** the soaked earth's rim round them, by day, and how lit it is by the time of day */
+const SOAK_RIM = new THREE.Color('#2a2018'), RIM_LIT: Record<string, number> = { day: 1, dawn: 0.6, dusk: 0.6, night: 0.28 }
 /** the warm lights the puddles mirror: their colour (red, green, blue) and how big each's seen (world units, its half width) */
 const LAMP_LOOKS: readonly (readonly [string, number])[] = [['#ffc27a', 0.09], ['#ffb25e', 0.16], ['#ffb25e', 0.16], ['#ffd9a0', 0.14]]
 const FLASH_WHITE = new THREE.Color('#dfe8ff'), LAMP_TMP = new THREE.Color(), SPLASH_AT = new THREE.Vector3()
@@ -338,8 +354,8 @@ const FLASH_WHITE = new THREE.Color('#dfe8ff'), LAMP_TMP = new THREE.Color(), SP
  * scene/people/staffWalkers' own. A splash where a foot comes down in the water, a stride apart (game/world/puddles' splashes) */
 /** (dev, the probes: item 1709) the puddles held this full (0..1; below 0, as the weather has them) */
 export const PUDDLE_HOLD = { fill: -1 }
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __puddleHold: PUDDLE_HOLD })
 export const PUDDLE_WADERS = { guests: null as ReadonlyMap<number, THREE.Object3D> | null, more: new Set<THREE.Object3D>() }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __puddleHold: PUDDLE_HOLD, __puddleWaders: PUDDLE_WADERS })
 type Puddle = { x: number; z: number; r: number; turn: number; long: number }
 /** the puddles' mesh laid `s` as full as they get (1 full): each the shape stretched `long` along its turn and `r` across, flat on the earth */
 function layPuddles(g: THREE.BufferGeometry, puddles: readonly Puddle[], s: number) {
@@ -1235,6 +1251,8 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     U.uSkyTop.value.copy(look.top).multiplyScalar(dim).lerp(FLASH_WHITE, fl * 0.85)
     U.uSkyLow.value.copy(look.low).multiplyScalar(dim).lerp(FLASH_WHITE, fl)
     U.uBody.value.copy(look.body).multiplyScalar(dim)
+    // (the soaked earth round it as dark as the earth's lit: an unlit colour a halo lighter than the earth by night)
+    U.uRim.value.copy(SOAK_RIM).multiplyScalar(dim * (RIM_LIT[sk] ?? 1))
     U.uSunCol.value.copy(look.sun).multiplyScalar(Math.max(0, 1 - 1.6 * RAIN_NOW.k) * (sk === 'night' ? 0.55 : 0.8))
     // (rain's rings as thick as it falls, a thunderstorm's thickest (its rain's the hardest); after it's stopped, the water settling slowly to a
     // still glass, a drop now and then from the eave and the leaves)
