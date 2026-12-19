@@ -550,6 +550,7 @@
   :root:not([data-theme='light']) .office .rel-chips em.is-on { background: rgb(63 154 90 / 0.26); color: #8fdca6 !important; }
   :root:not([data-theme='light']) .office .rel-chips em.is-dorm { background: rgb(217 164 65 / 0.24); color: #f2c46b !important; }
   :root:not([data-theme='light']) .office .rel-chips em.is-mate { background: rgb(217 84 110 / 0.26); color: #ff9db0 !important; }
+  :root:not([data-theme='light']) .office .rel-chips em.is-sore { background: rgb(192 80 58 / 0.26); color: #ffab94 !important; }
   :root:not([data-theme='light']) .office .rel-bond i { background: rgb(255 255 255 / 0.14); }
   :root:not([data-theme='light']) .office .rel-bond i s { background: rgb(246 236 216 / 0.4); }
   :root:not([data-theme='light']) .office .rel-ask, :root:not([data-theme='light']) .office .rel-mate { background: rgb(217 84 110 / 0.16); }

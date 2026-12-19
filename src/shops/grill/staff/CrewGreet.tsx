@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import { pairKey } from '@/game/staff/affinity'
 import { GREET_GAP, GREET_NEAR, LOOK_S, greetOf } from '@/game/staff/romance'
 import { CREW_NOD, TIES_NOW } from '@/game/world/dormNow'
+import { COMFORT_AT, SCOLD_NOW, stung } from '@/game/staff/scold'
 import { CREW_ROLES, moodFor, ON_DUTY, STAFF_GAZE } from '@/game/world/shopState'
 import { chainShown } from './staffFigures'
 
@@ -36,6 +37,8 @@ export const CrewGreet = memo(function CrewGreet() {
     let any = false
     for (const t of Object.values(ties)) if (t.s) { any = true; break }
     if (!any) for (const v of Object.values(pairs)) if (v >= 80) { any = true; break }
+    // (item 1694: or one of them sore from the owner's telling-off just now)
+    if (!any && SCOLD_NOW.size) any = true
     if (!any) return
     if (st.find >= FIND_EVERY) {
       st.find = 0
@@ -71,7 +74,10 @@ export const CrewGreet = memo(function CrewGreet() {
       if (d > GREET_NEAR || Math.abs(A.p.y - B.p.y) > 0.5) continue
       const k = pairKey(a, b)
       if (now - (st.last.get(k) ?? -1e9) < GREET_GAP * 1000) continue
-      const how = greetOf(ties[k], pairs[k])
+      // (item 1694: one of them told off by the owner a little while ago, a colleague who gets on with them gives them a nod, a look of
+      // sympathy; nothing back from them but a sheepish look)
+      const sa = stung(SCOLD_NOW.get(a)?.at, now) && now - SCOLD_NOW.get(a)!.at > 5000, sb = stung(SCOLD_NOW.get(b)?.at, now) && now - SCOLD_NOW.get(b)!.at > 5000
+      const how = greetOf(ties[k], pairs[k]) ?? ((sa || sb) && (pairs[k] ?? 50) >= COMFORT_AT ? 'comfort' : null)
       if (!how) continue
       st.last.set(k, now)
       const passing = A.v > PASSING || B.v > PASSING
@@ -81,6 +87,14 @@ export const CrewGreet = memo(function CrewGreet() {
         const me = at.get(x)!.p
         const tx = away ? me.x * 2 - to.x : to.x, tz = away ? me.z * 2 - to.z : to.z
         STAFF_GAZE.set(x, { x: tx, z: tz, from: now, until: now + LOOK_S * 1000 })
+      }
+      if (how === 'comfort') {
+        const sore = sa ? a : b, mate = sore === a ? b : a
+        look(mate, at.get(sore)!.p)
+        CREW_NOD.set(mate, { at: now, wave: false })
+        look(sore, at.get(mate)!.p)
+        moodFor(sore, 'shy', LOOK_S * 1000)
+        continue
       }
       if (how === 'snub') {
         // (the one of them who's stood (or the first) looks away, cross; the other a little hurt, says nothing)
