@@ -209,6 +209,7 @@ import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
 import { GuestLabel, BenchSay, SeatDrink, PersonClock } from './guestbar/labels'
 import { benchLife } from './guestbar/benchLife'
+import { PUDDLE_WADERS } from './guestbar/ground'
 import { dozeSignals } from './staff/dozeWake'
 // (item 1381: a server at the bins by the sink with what they've cleared: the rubbish lid lifted by hand, the plates scraped into it, the
 // empties pushed in through the recycling's hole)
@@ -527,6 +528,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** what stands against the first counter's wall behind its aisle, that nobody stepping aside for another goes into (measureWall) */
   const wallKeep = useRef<WallKeep>({ at: -9, boxes: [], roots: new Map(), sig: NaN, full: 0, looked: -1e9 })
   if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __guestGroups?: typeof groups }).__guestGroups = groups
+  // (item 1709: their figures for the puddles out front, a splash where a foot comes down in one)
+  useEffect(() => { PUDDLE_WADERS.guests = groups.current; return () => { if (PUDDLE_WADERS.guests === groups.current) PUDDLE_WADERS.guests = null } }, [])
   const clock = useRef(0)
   /** (item 1181) since the customers last looked about for pests (s); those who've seen one (minded once); whether the chef's said so of each kind */
   const pestLook = useRef(0)

@@ -1171,6 +1171,19 @@ export function coatSound(at: THREE.Vector3) {
   k.start(t)
 }
 
+/** (item 1709) a foot coming down in a puddle out front: a short wet slap, then the patter of its splash falling back */
+export function puddleSplash(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.03 || !inView(at) || !gate(`splash${at.x.toFixed(1)}${at.z.toFixed(1)}`, 120)) return
+  const t = a.currentTime, o = out(a, 0.09 * near, pan)
+  const k = noise(a, 0.32, (x) => (x < 0.03 ? x / 0.03 : Math.exp(-(x - 0.03) * 11)) + 0.25 * Math.max(0, Math.sin(x * 40)) * (1 - x), 0.3, { key: 'puddleSplash', ways: 3 })
+  const f = a.createBiquadFilter()
+  f.type = 'bandpass'; f.frequency.value = 1300 + Math.random() * 500; f.Q.value = 0.9
+  k.connect(f).connect(o)
+  k.start(t)
+}
+
 /**
  * (Item 1707) The thunder after a lightning strike (scene/effects/lightning's Strike): `delay` seconds after it (game/world/weather's thunderOf:
  * three a kilometre), as loud as it's near (`loud`), through the shop's walls and its windows. A far one a low roll, muffled (low-passed the
