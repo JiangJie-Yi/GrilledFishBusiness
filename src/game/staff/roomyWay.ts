@@ -312,6 +312,59 @@ function drawnTight(pts: readonly P[]): P[] {
   return flip ? on.reverse() : on
 }
 
+/** (item 1646) of two rounds' inner tangents (the lines between them touching both, `c`'s `rc` round on the one side, `l`'s `rl` on the other), each one's
+ * points touching them: [on c's, on l's]; none if they meet */
+function innerTangents(c: P, rc: number, l: P, rl: number): [P, P][] {
+  const d = far(c, l), k = (rc + rl) / d
+  if (k >= 1) return []
+  const ux = (c[0] - l[0]) / d, uz = (c[1] - l[1]) / d, s = Math.sqrt(1 - k * k)
+  return [1, -1].map((w): [P, P] => {
+    const nx = ux * k - w * uz * s, nz = uz * k + w * ux * s
+    return [[c[0] - rc * nx, c[1] - rc * nz], [l[0] + rl * nx, l[1] + rl * nz]]
+  })
+}
+/** where the two lines from `b` touch the round `r` about `o`, the nearer `to` first; none from inside it */
+function touchesFrom(b: P, o: P, r: number, to: P): P[] {
+  const d = far(b, o)
+  if (d <= r) return []
+  const a = Math.atan2(b[1] - o[1], b[0] - o[0]), t = Math.acos(r / d)
+  return [a + t, a - t].map((q): P => [o[0] + r * Math.cos(q), o[1] + r * Math.sin(q)]).sort((p, q) => far(p, to) - far(q, to))
+}
+/** how near `p` the stretch from `a` to `b` comes */
+function nearOn(p: P, a: P, b: P) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz
+  const t = l2 > 0 ? Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz)
+}
+/**
+ * (item 1646) A way's last stretch, from what skirtWall draws round a box by the wall (`boxes`, kept `clear` off them) on to `b`, kept `keep` off a
+ * post on its far side from them as well (x along the wall, z out from it, as skirtWall's): b's straight way on to round the box's corner nearest the
+ * post comes nearer the post than that, so the string's pulled tight between the two instead, from b round the post (a point every `step` round it)
+ * and across between it and the corner along the line touching both rounds, which skirtWall then picks up. The points to put in before b, from the
+ * corner's side to b's; none if b's straight way keeps that far off the post, if b's that near it, or if there's no room between the two. The genkan's
+ * door: going out to the door's way past the shoe cupboard, his way round its corner went by the south door leaf slid open, his head into its edge
+ */
+export function threadPost(b: P, boxes: readonly WallBox[], clear: number, post: P, keep: number, step: number): P[] {
+  if (!boxes.length) return []
+  const corners = boxes.flatMap((x): P[] => [[x.a0, x.front], [x.a1, x.front]])
+  const c = corners.reduce((m, p) => (far(p, post) < far(m, post) ? p : m)), rc = clear + WALL_SPARE, rl = keep + WALL_SPARE
+  const [t] = touchesFrom(b, c, rc, post)
+  if (!t || far(b, post) <= rl || nearOn(post, b, t) >= keep) return []
+  const lines = innerTangents(c, rc, post, rl).sort((p, q) => far(p[1], b) - far(q[1], b))
+  if (!lines.length) return []
+  const [, pl] = lines[0], [q] = touchesFrom(b, post, rl, pl)
+  if (!q) return [pl]
+  // (round the post from where b's line touches it to where the line across touches it, the way it turns going from b: the short way round)
+  const a0 = Math.atan2(q[1] - post[1], q[0] - post[0]), a1 = Math.atan2(pl[1] - post[1], pl[0] - post[0])
+  const turn = Math.sign((q[0] - post[0]) * (q[1] - b[1]) - (q[1] - post[1]) * (q[0] - b[0]))
+  let by = a1 - a0
+  while (by * turn < 0) by += turn * 2 * Math.PI
+  if (by * turn >= Math.PI || !turn) return [pl]
+  const n = Math.ceil((Math.abs(by) * rl) / step), out: P[] = []
+  for (let i = n; i >= 0; i--) out.push([post[0] + rl * Math.cos(a0 + (by * i) / n), post[1] + rl * Math.sin(a0 + (by * i) / n)])
+  return out
+}
+
 /** (item 1646) how much room there's beside each of a way's places, felt for as besideFelt does, the nearer side; Infinity, nothing as near as `most` */
 export function roomFelt(places: readonly P[], taken: (x: number, z: number) => boolean, right: number, most: number, step: number) {
   const room = new Float32Array(places.length)

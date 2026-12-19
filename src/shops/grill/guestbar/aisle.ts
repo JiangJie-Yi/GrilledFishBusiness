@@ -17,8 +17,9 @@ export const WALL_PAST = 0.3
 const WALL_REACH: Record<string, number> = { shoecab: 0.35 }
 const WALL_V = new THREE.Vector3(), WALL_INV = new THREE.Matrix4()
 /** (and where they stood when last measured, `sig`; when that was, `full`; when those not found were last looked for, `looked`) */
-// (item 1646: each with its piece's id, the owner's way through the genkan kept off the shoe cupboard alone)
-export type WallKeep = { at: number; boxes: { a0: number; a1: number; front: number; reach?: number; id?: string }[]; roots: Map<string, THREE.Object3D>; sig: number; full: number; looked: number }
+// (item 1646: each with its piece's id, the owner's way through the genkan kept off the shoe cupboard alone; and how high up their pieces are
+// measured, `top`, in the frame's y: a body's shoulders if not given, his under the cupboard's top, which is over his belly)
+export type WallKeep = { at: number; boxes: { a0: number; a1: number; front: number; reach?: number; id?: string }[]; roots: Map<string, THREE.Object3D>; sig: number; full: number; looked: number; top?: number }
 /** (item 1494) how far past a piece's ends what reaches further than a body is kept off it too: a hand's or a bag's breadth at their side (past that, their body's half,
  * round its corner, as by any of them: kept so a body's half past its ends, those coming in at the door or up to the genkan's step had no room to step its way there) */
 const REACH_PAST = 0.1
@@ -71,6 +72,7 @@ export function measureWall(scene: THREE.Object3D, frame: THREE.Object3D, c: { a
   keep.sig = sig; keep.full = now
   keep.boxes.length = 0
   WALL_INV.copy(frame.matrixWorld).invert()
+  const top = keep.top ?? 0.75
   for (const id of WALL_PIECES) {
     const root = keep.roots.get(id)
     if (!root || !root.parent) continue
@@ -85,7 +87,7 @@ export function measureWall(scene: THREE.Object3D, frame: THREE.Object3D, c: { a
       const stride = Math.max(1, Math.floor(pos.count / 3000))
       for (let i = 0; i < pos.count; i += stride) {
         WALL_V.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(WALL_INV)
-        if (WALL_V.y < 0.02 || WALL_V.y > 0.75) continue
+        if (WALL_V.y < 0.02 || WALL_V.y > top) continue
         const dx = WALL_V.x - c.at.x, dz = WALL_V.z - c.at.z
         const al = dx * c.along.x + dz * c.along.z, ly = dx * c.lay.x + dz * c.lay.z
         if (al < a0) a0 = al

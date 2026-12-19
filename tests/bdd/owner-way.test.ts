@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import type { Rect } from '@/game/kitchen/kitchenPath'
 import { suckStep } from '@/game/staff/firstGate'
 import { BESIDE, TIGHT, gateHands, stepGateHands, type HandWay } from '@/game/staff/gateHands'
-import { besideFelt, besideWay, drawnFor, evenly, lengthOf, roomAt, roomBeside, roomFelt, roomOn, roomyWay, skirtWall, type WallBox } from '@/game/staff/roomyWay'
+import { besideFelt, besideWay, drawnFor, evenly, lengthOf, roomAt, roomBeside, roomFelt, roomOn, roomyWay, skirtWall, threadPost, type WallBox } from '@/game/staff/roomyWay'
 
 // (item 1458: on his way from the fire to the bar's first gate the owner went through the used skewers' bucket, the bin under it, the serving counter
 // and the warmer: the crew's way, as wide as they are)
@@ -344,34 +344,50 @@ feature('進出玄關：路離鞋櫃正面和轉角都留他一個身寬（第 1
     })
   })
 
-  // (the genkan as tests/e2e/_dump1646.mjs dumped it, 12-19: along the wall, out to the street from the doorway's middle; out from the north wall,
-  // 0.498 from it. The cupboard's doors shut 0.24 from the middle toward the wall, its top's end 0.09 toward the street. His way from the aisle's
-  // corner (1.5 in, 0.105 off the middle) to the doorway's middle, on to the door's way 0.014 south of its middle, there at its frame (0.338 out) or,
-  // as the door's way had it, 0.3 out)
-  const SHOE: WallBox[] = [{ a0: -0.84, a1: 0.09, front: 0.498 - 0.24 }]
-  const TO_FRAME: P[] = [[-1.5, 0.603], [0, 0.498], [0.338, 0.363]], TO_IN: P[] = [[-1.5, 0.603], [0, 0.498], [0.3, 0.363]]
-  const lastTurn = (way: P[]) => { const [u, v] = way.slice(-2); return (Math.atan2(u[1] - v[1], v[0] - u[0]) * 180) / Math.PI }
-  scenario('量到的鞋櫃：從門口中點繞過它的角，到門框內緣才接上門口那條線', ({ given, when, then, and }) => {
-    given('原來從門口中點斜到門口那條線，最近離鞋櫃只有 ' + Math.min(...evenly(TO_IN, 0.005).map((p) => offBox(SHOE[0], p))).toFixed(3) + '，比他肚子側邊（0.222）近', () => {
-      expect(Math.min(...evenly(TO_IN, 0.005).map((p) => offBox(SHOE[0], p)))).toBeLessThan(0.222)
+  // (the genkan as tests/e2e/_dump1646.mjs dumped it, 12-19, and as his way went round it (_trips1646): along the wall, out to the street from the
+  // doorway's middle; out from the north wall, 0.498 from it. The shoe cupboard as measured for him, below its top: his way round it went round a
+  // corner 0.234 from the middle toward the wall, 0.052 toward the street (the doors' own faces 0.24, their end 0.051). His way from the aisle's corner
+  // (1.5 in, 0.105 off the middle) to the doorway's middle, on to the door's way 0.014 south of its middle in its frame, 0.37 out. The south door leaf
+  // slid open, its edge where his head goes by 0.131 south of the middle, 0.387 out)
+  const SHOE: WallBox[] = [{ a0: -0.803, a1: 0.052, front: 0.498 - 0.234 }], DOORS: WallBox = { a0: -0.803, a1: 0.051, front: 0.498 - 0.24 }
+  const LEAF: P = [0.387, 0.498 + 0.131], WAY: P[] = [[-1.5, 0.603], [0, 0.498], [0.37, 0.363]]
+  const offLeaf = (p: P) => Math.hypot(p[0] - LEAF[0], p[1] - LEAF[1])
+  const turnAt = (way: P[], i: number) => { const [u, p, v] = [way[i - 1], way[i], way[i + 1]]; return (p[0] - u[0]) * (v[1] - p[1]) - (p[1] - u[1]) * (v[0] - p[0]) }
+  scenario('量到的鞋櫃與拉開的南邊門扇：繞過鞋櫃的角，再從它和門扇邊中間穿過去接上門口那條線', ({ given, when, then, and }) => {
+    given('只繞鞋櫃（留 0.233），離南邊門扇邊最近只有 ' + Math.min(...evenly(skirtWall(WAY, SHOE, 0.233, 0.01), 0.005).map(offLeaf)).toFixed(3) + '，比他頭往那邊伸的 0.254 近', () => {
+      expect(Math.min(...evenly(skirtWall(WAY, SHOE, 0.233, 0.01), 0.005).map(offLeaf))).toBeLessThan(0.254)
     })
-    when('留他肚子側邊再一公分（0.227）重新鋪', (w) => { w.way = skirtWall(TO_FRAME, SHOE, 0.227, 0.01); w.atIn = skirtWall(TO_IN, SHOE, 0.227, 0.01) })
-    then('一路上每一點離鞋櫃都至少那麼遠，起點終點照舊，路只長不到 1 公分', (w) => {
+    when('門扇邊也留 0.256，從兩個中間穿過去', (w) => {
+      w.leaf = threadPost(WAY[2], SHOE, 0.233, LEAF, 0.256, 0.01)
+      w.way = skirtWall([...WAY.slice(0, 2), ...(w.leaf as P[]), WAY[2]], SHOE, 0.233, 0.01)
+    })
+    then('一路上每一點離鞋櫃至少 0.233、離它門的角 0.239 以上（他肚子側邊 0.236），離門扇邊至少 0.256，起點終點照舊', (w) => {
       const way = w.way as P[]
-      for (const p of evenly(way, 0.005)) expect(offBox(SHOE[0], p), `走到 ${p[0].toFixed(3)}`).toBeGreaterThanOrEqual(0.227 - 1e-3)
-      expect(way[0]).toEqual(TO_FRAME[0]); expect(way[way.length - 1]).toEqual(TO_FRAME[2])
-      expect(lengthOf(way) - lengthOf(TO_FRAME)).toBeLessThan(0.01)
+      expect((w.leaf as P[]).length).toBeGreaterThan(1)
+      for (const p of evenly(way, 0.005)) {
+        expect(offBox(SHOE[0], p), `走到 ${p[0].toFixed(3)}`).toBeGreaterThanOrEqual(0.233 - 1e-3)
+        expect(offBox(DOORS, p), `走到 ${p[0].toFixed(3)}`).toBeGreaterThan(0.239)
+        expect(offLeaf(p), `走到 ${p[0].toFixed(3)}`).toBeGreaterThanOrEqual(0.256 - 1e-3)
+      }
+      expect(way[0]).toEqual(WAY[0]); expect(way[way.length - 1]).toEqual(WAY[2])
     })
-    and('一路只往牆那邊轉；接上門口那條線時只轉不到 36 度，照原來在門內 0.3 接上得一下子轉 45 度以上', (w) => {
-      const way = w.way as P[]
-      way.forEach((p, i) => {
-        if (i === 0 || i === way.length - 1) return
-        const [u, v] = [way[i - 1], way[i + 1]]
-        expect((p[0] - u[0]) * (v[1] - p[1]) - (p[1] - u[1]) * (v[0] - p[0]), `走到 ${p[0].toFixed(3)}`).toBeLessThanOrEqual(1e-12)
-      })
-      expect(lastTurn(way)).toBeLessThan(36)
-      expect(lastTurn(w.atIn as P[])).toBeGreaterThan(45)
+    and('繞鞋櫃那段只往牆那邊轉，穿過去以後只往門扇那邊轉；路只長 2 公分以內', (w) => {
+      const way = w.way as P[], first = way.findIndex((p) => p[0] === (w.leaf as P[])[0][0] && p[1] === (w.leaf as P[])[0][1])
+      expect(first).toBeGreaterThan(2)
+      for (let i = 2; i < first; i++) expect(turnAt(way, i), `第 ${i} 點`).toBeLessThanOrEqual(1e-12)
+      for (let i = first; i < way.length - 1; i++) expect(turnAt(way, i), `第 ${i} 點`).toBeGreaterThanOrEqual(-1e-12)
+      expect(lengthOf(way) - lengthOf(WAY)).toBeLessThan(0.02)
     })
+  })
+
+  scenario('門扇邊離得夠遠、站得太近、或兩個中間沒空間：不另外繞', ({ then, and }) => {
+    then('門口那條線再往北，只繞鞋櫃也離門扇邊夠遠', () => {
+      expect(threadPost([0.37, 0.31], SHOE, 0.233, LEAF, 0.256, 0.01)).toEqual([])
+    })
+    and('門扇邊和鞋櫃中間放不下他（兩邊加起來超過它們的距離）', () => {
+      expect(threadPost(WAY[2], SHOE, 0.233, LEAF, 0.265, 0.01)).toEqual([])
+    })
+    and('沒量到鞋櫃', () => { expect(threadPost(WAY[2], [], 0.233, LEAF, 0.256, 0.01)).toEqual([]) })
   })
 
   scenario('離得夠遠就照原路走；沒有擺設也照原路', ({ then, and }) => {

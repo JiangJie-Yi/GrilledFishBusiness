@@ -15,7 +15,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staffWayOut, inKitchen, BAR_GATES, gateOf, inGenkan, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_DROP, LAY, roomOf, type Counter,
   doorAt, doorOf, DOOR_LANE, genkanY } from '@/shops/grill/bar'
 import { measureWall, type WallKeep } from '@/shops/grill/guestbar/aisle'
-import { skirtWall } from '@/game/staff/roomyWay'
+import { skirtWall, threadPost } from '@/game/staff/roomyWay'
 import { whenWarm } from '@/scene/render/Prewarm'
 import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, HEARTH_ZONES } from './kitchen'
 import { WALK_IJ } from './hearthGuard'
@@ -322,25 +322,35 @@ const CAT_STEP = 0.05, CAT_FINE = 4
  * bar's units): facing the bench across the aisle as he turned, his hands drawn in before him (0.58 before his middle) reached its arm, 0.48 off */
 const CORNER_CUT = 0.175
 /** (item 1646) on from the aisle in to the door's way, how far his way's kept off the shoe cupboard as it's measured (the bar's units; aisle's
- * measureWall: its doors shut, 0.24 out of the doorway's middle toward the north wall, its top's end 0.09 toward the street): straight on from the
- * doorway's middle to the door's way he went by its end, half facing it, his belly 2.2 cm into it. His belly's side 0.222 out from his middle
- * toward its doors (0.52 up), and a centimetre; behind his side, 0.234 to its corner, which is further off than that round the way drawn round it
- * (tests/e2e/_trips1646.mjs's contacts, by how far round from his facing, his facing as it lags his way's turns) */
-const SHOE_CLEAR = 0.227
-/** (item 1646) where his way through the genkan comes onto the door's way, out from the doorway's middle (the bar's units): its frame's inner face
- * (blender/genkandoor.py's GenkanDoorFrame, 0.338 to 0.43 out). Coming in from DOOR_LANE.in, his hands drawn in before him (0.245 before his middle,
- * 0.08 to either side) were over the shoe cupboard's end, his left into it; and from round its corner, his way had turned 50 degrees there at once
- * (35 here) */
-const BOSS_IN = 0.338
-/** (item 1646) what stands against the first counter's wall as measured for his way (guestbar/aisle's measureWall, as the customers' is), and the
- * bar's frame it's measured in (GuestBar3D's, found by its name once) */
-const BOSS_WALL: WallKeep = { at: -9, boxes: [], roots: new Map(), sig: NaN, full: 0, looked: -1e9 }
+ * measureWall under its top, BOSS_WALL's: its doors shut; his way round it as asked and 0.002 more round a corner 0.234 out of the doorway's middle
+ * toward the north wall, 0.052 toward the street, its doors' faces 0.24 and their end 0.051 as tests/e2e/_dump1646.mjs has them): straight on from
+ * the doorway's middle to the door's way he went by its end, half facing it, his belly 2.2 cm into it. Going round its corner his belly's side came
+ * 0.2356 out from his middle toward its doors' (the cat's plate held before him: 0.03 cm into them, his way 0.227 off it; tests/e2e/_trips1646.mjs's
+ * contacts): 0.24 off the doors round it, 1 cm to spare */
+const SHOE_CLEAR = 0.233
+/** (item 1646) the south door leaf slid open as he goes through the door, its edge where his head goes by (the door's own frame, DOOR_LANE's:
+ * item 415's open way's south side, 0.28 off its middle; the leaf's inner face, on its track), and how far his way's kept off it going between it
+ * and the shoe cupboard's corner (roomyWay's threadPost). Round the cupboard alone his head, 0.254 out from his middle that side, went 0.65 cm into
+ * its edge coming back (tests/e2e/_trips1646.mjs): 0.495 between the two for his belly's 0.236 and his head's 0.254, 0.8 cm to spare either side */
+const SOUTH_LEAF = { x: DOOR_LANE.x - 0.28, z: 0.387 }
+const HEAD_CLEAR = 0.256
+/** (item 1646) where his way through the genkan comes onto the door's way, out from the doorway's middle (the bar's units): in the door's frame
+ * (blender/genkandoor.py's GenkanDoorFrame, 0.338 to 0.43 out), 0.017 short of the south door leaf's inner face. Coming in from DOOR_LANE.in, his
+ * hands drawn in before him (0.245 before his middle, 0.085 to either side) went into the shoe cupboard's end, his left 1.9 cm, and as he turned his
+ * belly 0.45 cm into the umbrella stand: from here, by his reach as measured walked as he walks (his facing lagging its turns), 6 cm and 1.4 clear */
+const BOSS_IN = 0.37
+/** (item 1646) what stands against the first counter's wall as measured for his way (guestbar/aisle's measureWall, as the customers' is, up to 0.38
+ * off the room's boards), and the bar's frame it's measured in (GuestBar3D's, found by its name once). The shoe cupboard's top, 0.4 to 0.5 up (1 to
+ * 1.2 m off the genkan's stone, a step down, that he walks on), comes on 0.037 past its doors' end, at his chest: nothing of his came to it there,
+ * 0.177 from its corner (his belly, under it, reaches 0.222). Kept SHOE_CLEAR off its top's end, his way round it went by the south door leaf slid
+ * open, its edge at the doorway's south post (0.475 across from the top's corner): his head, 0.254 out from his middle that side, 0.65 cm into it
+ * coming back (tests/e2e/_trips1646.mjs) */
+const BOSS_WALL: WallKeep = { at: -9, boxes: [], roots: new Map(), sig: NaN, full: 0, looked: -1e9, top: 0.38 }
 let BAR_FRAME: THREE.Object3D | null = null
 /** (item 1646) how far his way out through the way in's door and back is off its open way's middle line toward its south side (the bar's units): along
  * that line, coming in, he went by the umbrella stand (seats' KASA_AT, in the corner past the shoe cupboard's end) 0.9 cm into it, his hand 0.8 into
- * the cupboard's end (on it from BOSS_IN, by his reach as measured, 1.3 into the stand; off it, 1.4 clear); his belly's 8 cm either side of it in the
- * doorway, his head 6
- * (firstGate's DOOR_SQUEEZE: held steady there) */
+ * the cupboard's end (on it from BOSS_IN, by his reach as measured, 1.4 clear of the stand); his head 2.4 clear of the south door leaf's edge going by
+ * it, his belly's 8 cm either side of it in the doorway, his head 6 (firstGate's DOOR_SQUEEZE: held steady there) */
 const BOSS_LANE_OFF = 0.014
 /** (item 1364) the middle of the staff's doorway's clear width with its door slid open (its own units, along its +z: the panel slides that
  * way, dining/staffDoor's STAFF_SLIDE 0.69 of its STAFF_W 0.82, its last 0.13 left in the doorway; the frame's post at -STAFF_W / 2) */
@@ -981,18 +991,21 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const narrow = KITCHEN_ROUTE.narrow ?? ((p: THREE.Vector3[]) => p)
       const from = toBar(fromGrill).setY(0)
       const was = OWNER_WAY.hands, kitchen = ownerWay(narrow([from, ...route(from, inn).slice(1), mid, out, cut0.clone()]))
-      // (item 1646: from there in through the genkan to the door's way at its frame (BOSS_IN), BOSS_LANE_OFF off its middle, kept SHOE_CLEAR off the
-      // shoe cupboard as it stands, drawn tight round it, as it's measured now (none found, straight on as before))
+      // (item 1646: from there in through the genkan to the door's way just in its frame (BOSS_IN), BOSS_LANE_OFF off its middle, kept SHOE_CLEAR off the
+      // shoe cupboard below its top (BOSS_WALL) as it stands, drawn tight round it, as it's measured now (none found, straight on as before), and
+      // HEAD_CLEAR off the south door leaf's edge, between the two)
       const lane = DOOR_LANE.x - BOSS_LANE_OFF, genkan = [cut1, doorOf(cs).setY(0), doorAt(cs, lane, BOSS_IN).setY(0)]
       if (!BAR_FRAME?.parent) BAR_FRAME = scene.getObjectByName('bar-frame') ?? null
       if (BAR_FRAME) measureWall(scene, BAR_FRAME, c0, BOSS_WALL)
       const shoes = BAR_FRAME ? BOSS_WALL.boxes.filter((b) => b.id === 'shoecab') : []
-      const k = c0.along.length(), flat = genkan.map((v): [number, number] => {
+      const k = c0.along.length(), flatOf = (v: THREE.Vector3): [number, number] => {
         const d = v.clone().sub(c0.at)
         return [d.x * c0.along.x + d.z * c0.along.z, d.x * c0.lay.x + d.z * c0.lay.z]
-      })
+      }
+      const flat = genkan.map(flatOf), door = flat[flat.length - 1]
+      const leaf = threadPost(door, shoes, SHOE_CLEAR * k, flatOf(doorAt(cs, SOUTH_LEAF.x, SOUTH_LEAF.z).setY(0)), HEAD_CLEAR * k, 0.01 * k)
       const inWay = shoes.length
-        ? skirtWall(flat, shoes, SHOE_CLEAR * k, 0.01 * k).map(([a, l]) => c0.at.clone().addScaledVector(c0.along, a / (k * k)).addScaledVector(c0.lay, l / c0.lay.lengthSq()).setY(0))
+        ? skirtWall([...flat.slice(0, -1), ...leaf, door], shoes, SHOE_CLEAR * k, 0.01 * k).map(([a, l]) => c0.at.clone().addScaledVector(c0.along, a / (k * k)).addScaledVector(c0.lay, l / c0.lay.lengthSq()).setY(0))
         : genkan
       // (item 1646: and his hands along the aisle and on to the door: what's beside his way there felt for on the shop's map at their height, on the end of
       // what's by his way across the kitchen as just laid (none, if it wasn't: not on an older way's again))
