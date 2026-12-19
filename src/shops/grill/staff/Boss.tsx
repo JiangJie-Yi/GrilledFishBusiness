@@ -195,7 +195,7 @@ import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { FIRST_LINE, atGates, drawIn, firstGateLane, firstLineIn } from './ownerHands'
-import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { ownerWay } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
@@ -4896,7 +4896,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // and the takeaways' bags on the barrel is about as wide as he is, and his belly went 1.5 cm into the stool's back and 2 cm into the bags)
     if (!sat && !!tr && tr.minded !== 'stool' && tillTight(tr, bd.phase, s.x, s.z)) sqTo = 1
     suckStep(sk, sqTo, dt)
-    const loose = 1 - Math.min(1, Math.max(0, sk.at)), [inX, inY, inZ] = drawnIn(sk.at)
+    // (item 1691: his waddle held through it, his size his own: drawnIn's sizing is gone)
+    const loose = 1 - Math.min(1, Math.max(0, sk.at))
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)
     const steady = waddleLeft(gateHold.current) * loose
     const squash = 1 - squashOf(gait) * steady + Math.sin(T * 1.6) * 0.012 * (1 - gait.walk) * loose
@@ -4906,7 +4907,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // his arms, his belly puffed out into it; item 1430: nor over the door's steps, his bottom out wide in them)
     const futonIn = bedOn && ff.on && ff.held > 0
     const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000), wide = (2 - squash) * (1 + (jw - 1) * (1 - firm) * loose)
-    b.scale.set(wide * inX, squash * (1 + (jh - 1) * (1 - firm)) * inY, wide * inZ)
+    b.scale.set(wide, squash * (1 + (jh - 1) * (1 - firm)), wide)
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright; item 1430: and
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)

@@ -15,11 +15,13 @@ const GZ_P = new THREE.Vector3()
 /** how tall each shape stands in its own units, its copies sharing its position data (the key); and a vector for the world's scale on one */
 const TALL_OF = new WeakMap<object, number>()
 const TALL_SCALE = new THREE.Vector3()
+/** (item 1691) how one's holding themselves squeezing past, this frame (passHoldOf: one figure at a time) */
+const PASS_HOLD_NOW = newPassHold()
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { BOWL_LIFT } from './bowlLift'
-import { applyPassPose, passPoseOf } from './passPose'
+import { applyPassPose, newPassHold, passHoldOf, passPoseOf } from './passPose'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { KINDS as GUEST_KINDS, kindOf, type GuestKind } from '@/data/guests'
@@ -2348,7 +2350,16 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         const pg = passGate.current, pe = 1 - Math.exp(-8 * dt)
         pg[0] += ((free ? 1 : 0) - pg[0]) * pe
         pg[1] += ((walking ? 1 : 0) - pg[1]) * pe
-        applyPassPose(o, pp, pg[0], pg[0], pg[1])
+        applyPassPose(o, pp, pg[0], pg[0])
+        // (item 1691: held in, not sized: the chest up and the belly in (their whole body back a little about their feet: it has no waist of its
+        // own), up on their toes, their steps small (less of a step's bob and sway, and of the lean into it); the head turned to the other, a nod)
+        const sq = passHoldOf(pp, pg[1], PASS_HOLD_NOW)
+        if (sq.step < 1 || sq.rise !== 0 || sq.back !== 0) {
+          b.rotation.x -= walk * 0.08 * (1 - sq.step) + sq.back
+          b.rotation.z *= sq.step
+          b.position.y = (b.position.y - TILL_RISE * tillRise.current - mx.rise) * sq.step + TILL_RISE * tillRise.current + mx.rise + sq.rise
+        }
+        if (fig.head && (sq.look !== 0 || sq.nod !== 0)) { fig.head.rotation.y += sq.look; fig.head.rotation.x += sq.nod }
         const passTuck = pp && free ? pp.tuck : 0
         const te = tuckEase.current, r = dt / TUCK_EASE_S
         te[0] = Math.min(1, Math.max(0, te[0] + ((ud?.tuckL ?? 0) > 0 || passTuck > 0.5 ? r : -r)))
