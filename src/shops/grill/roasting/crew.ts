@@ -9,7 +9,7 @@ import { SHAPE_S } from '@/game/kitchen/rice'
 import { freezerGrabS, freezerTakeS } from '@/game/kitchen/freezerTake'
 import { atCounter, COUNTER_SEATS, type CounterSeat } from '@/game/staff/counterCrew'
 import type { Role } from '@/data/staff'
-import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, GRILL_COUNTERS, FIRE_SHIFT, LAY, toGrillScene, CUBBY2, CUBBY_SWING } from '@/shops/grill/bar'
+import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, roomEnd, GRILL_COUNTERS, FIRE_SHIFT, LAY, toGrillScene, CUBBY2, CUBBY_SWING } from '@/shops/grill/bar'
 import { UP } from './tuning'
 import { type Piece } from './piece'
 import { PIT_LIFT, UP_AXIS, ringFootR } from './hearth'
@@ -859,7 +859,7 @@ export const SIT_HOP = 0.08
 const COUNTER_STAND: Record<CounterSeat | 'aside', readonly [number, number]> = { chair: [-0.536, 0.033], stool: [-1.05, -0.2], aside: [-0.88, 0.47] }
 export function counterStand(seat: CounterSeat | 'aside') {
   const c0 = GRILL_COUNTERS[0], [x, z] = COUNTER_STAND[seat]
-  const v = toGrillScene(c0.at.clone().addScaledVector(c0.along, c0.length / 2 + TILL.along + x).addScaledVector(c0.lay, TILL.lay + TILL.D / 2 + 0.5 + z))
+  const v = toGrillScene(c0.at.clone().addScaledVector(c0.along, roomEnd(c0) + TILL.along + x).addScaledVector(c0.lay, TILL.lay + TILL.D / 2 + 0.5 + z))
   return v.setY(floorAt(v))
 }
 /** (item 1393: each at their own place (handover's Placed), one on their way home still at the place they're leaving while the next comes in to it) */

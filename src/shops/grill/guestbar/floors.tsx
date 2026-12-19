@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { FloorPiece } from '@/scene/props/FloorPiece'
 import { inkModel } from '@/scene/render/inkHull'
-import { WC_W, WC_ROOM, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, farOf, type Counter } from '@/shops/grill/bar'
+import { WC_W, WC_ROOM, roomEnd, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, farOf, type Counter } from '@/shops/grill/bar'
 import { WC_BACK_LINE } from '@/shops/grill/dining/wc'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { setShell } from '@/shops/grill/edit'
@@ -624,7 +624,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   const { along: [a0, a1], lay: [l0, l1] } = useMemo(() => roomOf(counters), [counters])
   const kitchen = useMemo(() => kitchenOf(counters), [counters])
   // (the genkan's corner, by the door, is left out of the boards: it's a step down, in stone)
-  const g0 = c.length / 2 + GENKAN.along[0], gl = GENKAN.lay[1], D = GENKAN.depth
+  const g0 = roomEnd(c) + GENKAN.along[0], gl = GENKAN.lay[1], D = GENKAN.depth
   // (how far down the base's top lies: below the sunk kitchen's floor, or the genkan's stone, whichever's lower)
   const baseDrop = Math.max(drop, D + 0.02)
   // (and out behind the room's back edge (item 423, the owner's 「模型地板延伸到這邊」「廁所地板也得有」): the toilets' rooms stood out past it with
@@ -827,7 +827,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
         <ShopGutter a={gutter.run.a[0]} b={gutter.run.b[0]} z={gutter.run.a[1]} capA={gutter.run.convexA} capB={gutter.run.convexB} />
       </Movable>}
       {/* (the rush mat under the rice by the sake (item 717)) */}
-      <Movable id="ricemat" label="草蓆" ground={0}><RiceMat /></Movable>
+      <Movable id="ricemat" label="草蓆" ground={0}><RiceMat slid={c.slid ?? 0} /></Movable>
       {/* (the recycling bins on the gravel at the corner under the sake: item 853's cart, wheelie bins for it since item 1114 (ours since 1125)) */}
       <Movable id="recyclecart" label="分類回收桶" ground={GRAVEL_Y} baseScale={RECYCLE_CART.scale}>
         <group position={cartAt}><RecycleCart /></group>
@@ -1043,8 +1043,9 @@ function riceMatGeometry(x0: number, x1: number, z0: number, z1: number, y0: num
   }
   return { rush, bind: matGeo(bP, bN, bU) }
 }
-const RiceMat = memo(function RiceMat() {
-  const [x0, x1] = RICE_MAT.x, [z0, z1] = RICE_MAT.z
+const RiceMat = memo(function RiceMat({ slid }: { slid: number }) {
+  // (item 1678: where it was laid, the counter's frame slid off it with the kitchen)
+  const [x0, x1] = RICE_MAT.x, z0 = RICE_MAT.z[0] + slid, z1 = RICE_MAT.z[1] + slid
   // (its long sides along x; 1 mm over the floor's boards at its foot, its top RICE_MAT.t)
   const geo = useMemo(() => riceMatGeometry(x0, x1, z0, z1, 0.001, RICE_MAT.t), [x0, x1, z0, z1])
   useEffect(() => () => { geo.rush.dispose(); geo.bind.dispose() }, [geo])
