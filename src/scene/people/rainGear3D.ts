@@ -19,10 +19,22 @@ const OPEN_ANGLE = Math.atan2(OPEN_R, OPEN_DROP)
 const FURL_ANGLE = Math.asin((FURL_R / OPEN_R) * Math.sin(OPEN_ANGLE))
 /** the canopy's scale about its tip, `open` 0 (furled) to 1 (open): its ribs swung out from the shaft, each keeping its length (across by
  * the sine of their angle to it, down by its cosine, against the open canopy's) */
-export function canopyScale(open: number, out: THREE.Vector3) {
-  const a = FURL_ANGLE + (OPEN_ANGLE - FURL_ANGLE) * Math.max(0, Math.min(1, open))
-  const across = Math.sin(a) / Math.sin(OPEN_ANGLE)
-  return out.set(across, Math.cos(a) / Math.cos(OPEN_ANGLE), across)
+/** (item 1686) blown inside out (game/guests/rainGear's bloom 1): its ribs swung right over from the shaft, up past level to INSIDE_OUT (its
+ * cloth a cup open to the sky over the tip, as a turned umbrella's is); and its cloth's flap at the most (a share across and up) */
+const INSIDE_OUT = (152 * Math.PI) / 180, FLAP_ACROSS = 0.07, FLAP_UP = 0.18
+/** however far over, never quite flat (its scale up never 0: a mesh drawn flat has no way to face) */
+const FLAT_LEAST = 0.04
+export function canopyScale(open: number, out: THREE.Vector3, bloom = 0, flutter = 0, t = 0) {
+  const o = Math.max(0, Math.min(1, open))
+  // (item 1686: blown over as far as it's open: furled, its ribs drawn in whichever way they'd gone)
+  const opened = OPEN_ANGLE + (INSIDE_OUT - OPEN_ANGLE) * bloom * o
+  const a = FURL_ANGLE + (opened - FURL_ANGLE) * o
+  const flapA = flutter > 0 ? 1 + FLAP_ACROSS * flutter * Math.sin(t * 21.3) : 1
+  const flapU = flutter > 0 ? 1 + FLAP_UP * flutter * Math.sin(t * 16.7 + 1.1) : 1
+  const across = (Math.sin(a) / Math.sin(OPEN_ANGLE)) * flapA
+  let up = (Math.cos(a) / Math.cos(OPEN_ANGLE)) * flapU
+  if (Math.abs(up) < FLAT_LEAST) up = up < 0 ? -FLAT_LEAST : FLAT_LEAST
+  return out.set(across, up, across)
 }
 
 /** a customer's rain things this frame, for their figure: the umbrella (its colour, -1 none in hand), its pose (game/rainGear), where its
@@ -37,7 +49,9 @@ export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null
   shoe?: { at: THREE.Vector3; k: number; left?: boolean; face?: { at: THREE.Vector3; out: THREE.Vector3; on: boolean; ends?: [THREE.Vector3, THREE.Vector3]; endsOn?: boolean } }
   /** (item 1146) the genkan door's pull in a hand (the world's: its face toward them), how far that hand's out to it (0..1), and whether it's
    * their left (coming in, the pull's on their left; going out, the right) */
-  door?: { at: THREE.Vector3; k: number; left: boolean } }
+  door?: { at: THREE.Vector3; k: number; left: boolean }
+  /** (item 1686) the way a typhoon's wind blows (the world's, level, unit), for an umbrella it's pulling at (UmbPose's pull) */
+  wind?: THREE.Vector3 | null }
 
 /** the shapes, shared (the model's own, never let go); their colours three plain floats a point, as the shop's other pieces have theirs (the
  * glTF's come as four shorts a point: the room's merging of like pieces (WorldBatch) failed on the jar's, again and again) */

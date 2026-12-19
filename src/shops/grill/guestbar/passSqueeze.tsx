@@ -13,7 +13,7 @@ import { FIGURES, type Counter } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { GOING_S, WALK_MOST } from '@/game/guests/stepAside'
 import { crowdNear, newTally, tallyAdd, tallyClear } from '@/game/guests/floorGrid'
-import { meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, SQUEEZE, type Squeezing } from '@/game/guests/squeezePast'
+import { angleTo, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, SQUEEZE, type Squeezing } from '@/game/guests/squeezePast'
 import { newPassPose, PASS_POSES, type PassPose } from '@/scene/people/passPose'
 import { roomTo, type HeadRoom } from '@/game/staff/headOn'
 
@@ -31,8 +31,9 @@ function widthAt(h: HeadRoom, x: number, z: number, nx: number, nz: number) {
 /** this frame's count on the floor's grid (the first counter's frame: its middle, along, lay), for the developer mode's grid; `frame` counts up as
  * it's counted again */
 export const FLOOR_TALLY = { t: newTally(), frame: 0, ox: 0, oz: 0, ax: 1, az: 0, lx: 0, lz: 1 }
-/** how far up a tray's held squeezing past (their own frame, at all of it): GuestBar3D's servers lift it so, their hands under it */
-export const TRAY_PASS_UP = 0.08
+/** how far up a tray's held squeezing past (their own frame, at all of it): GuestBar3D's servers lift it so, their hands under it. Item 1691: up to
+ * their shoulders (held at 0.4 in their frame, the shoulders 0.5 to 0.55), as a server carries one through a crowd; it was 0.08, a little */
+export const TRAY_PASS_UP = 0.13
 /** a server's (whoever moves them) tray up as they squeeze past, 0..1 */
 export const passUp = (o: THREE.Object3D | null | undefined) => (o ? PASS_POSES.get(o)?.up ?? 0 : 0)
 /** how far whoever moves them turns them as they squeeze past (radians, + to their left): only one with something held their figure doesn't turn
@@ -99,7 +100,8 @@ function collect(_role: unknown, o: THREE.Object3D) {
 function unsqueeze(m: Mover) {
   const s = m.sq, p = m.pose
   s.phase = 0; s.t = 0; s.k = 0; s.from = 0; s.amt = 0
-  p.k = p.turn = p.lean = p.shrink = p.tuck = p.up = 0
+  s.lk = 0; s.nodAt = -1
+  p.k = p.turn = p.lean = p.hold = p.breath = p.tuck = p.up = p.look = p.nod = 0
 }
 
 // (item 374: drawn again only as its own props change)
@@ -160,6 +162,9 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
     }
     for (let i = 0; i < n; i++) {
       const m = LIST[i]
+      // (item 1691: where the one they're going by is from the way they face, for the head to follow them; once they're by, where they were last)
+      const w = m.with
+      if (w) m.sq.look = angleTo(m.fx, m.fz, w.x - m.x, w.z - m.z)
       squeezeStep(m.sq, m.pose.sat ? 0 : m.want, m.turn, m.side, step)
       passOut(m.sq, m.pose)
     }

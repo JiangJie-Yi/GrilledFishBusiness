@@ -125,9 +125,33 @@ function noDevMaps(): Plugin {
 // GitHub Pages serves the site from https://<user>.github.io/<repo>/: built on GitHub, the repo's own name (so the site
 // works whatever the repo's called); built here, and in `vite preview`, GrilledFishBusiness
 const REPO = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'GrilledFishBusiness'
+/**
+ * The speaker's songs (item 1682): what sound files are in public/music/, as music/list.json, so a song put in the folder is on the speaker's
+ * list without a line of code. Read afresh at each ask while developing (a song dropped in is there the next time the speaker's pointed at);
+ * written into the build as it is then. Only the names: which are songs, and their order, are game/world/playlist's.
+ */
+function musicList(): Plugin {
+  const dir = fileURLToPath(new URL('./public/music', import.meta.url))
+  const files = () => { try { return readdirSync(dir).filter((f) => statSync(join(dir, f)).isFile() && f !== 'list.json') } catch { return [] } }
+  return {
+    name: 'music-list',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!(req.url ?? '').split('?')[0].endsWith('/music/list.json')) return next()
+        res.setHeader('Content-Type', 'application/json')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(JSON.stringify(files()))
+      })
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'music/list.json', source: JSON.stringify(files()) })
+    },
+  }
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? `/${REPO}/` : '/',
-  plugins: [react(), blenderBridge(), bootLook(), noDevMaps()],
+  plugins: [react(), blenderBridge(), bootLook(), noDevMaps(), musicList()],
   // (the game's version, shown on the about tab: up 0.01 with every push to main, gameVersion above)
   // (and, built, each model's and picture's content hash: scene/render/assetVersions)
   define: { __GAME_VERSION__: JSON.stringify(gameVersion()), __ASSET_HASH__: JSON.stringify(command === 'build' ? assetHashes() : {}) },

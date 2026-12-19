@@ -6,6 +6,9 @@ import { inkModel } from '@/scene/render/inkHull'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { getClock } from '@/ui/kit/clockStore'
 import { nameOver } from '@/shops/grill/bar'
+import { getLights } from '@/scene/render/lightsStore'
+import { lightOn } from '@/game/world/roomLights'
+import { eyeshine } from '@/game/world/catEyes'
 
 /**
  * The cat wall clock (item 477, the owner's, 2026-11-21: 「這邊增加一個喵咪掛鐘」; a black cat since item 483: 「貓咪時鐘要黑貓」;
@@ -29,14 +32,17 @@ const TAU = Math.PI * 2
  * streaks out from the pupil, a dark ring at its edge; its pupil a tall slit, a touch toward the nose; the lid's shadow across its top; a
  * window's glint over the pupil and a small one under; the lower lid's wet rim catching the light. The upper lid a curve slanting down to
  * the nose (a cat's eye, not a circle), lined dark and flicked out at its outer corner; `lid` 0 open → 1 shut, the lid drawn down over it,
- * shut a curve across its middle. `t` +1 when the nose is to its right
+ * shut a curve across its middle. `t` +1 when the nose is to its right. `glow` (item 1662): its shine instead, the picture of the eyes' own
+ * light by night: the iris a pale gold, brightest round the pupil; the pupil, the lid's shade, the lid and its line black; nothing else
  */
-function paintEye(g: CanvasRenderingContext2D, x: number, y: number, R: number, t: number, lid: number) {
+function paintEye(g: CanvasRenderingContext2D, x: number, y: number, R: number, t: number, lid: number, glow = false) {
   // (set in: a soft dark round it; gone as the lid comes down (shut, it read as two dark rings round the shut eyes))
-  const sock = g.createRadialGradient(x, y, R * 0.92, x, y, R * 1.32)
-  sock.addColorStop(0, 'rgba(8,5,5,' + (0.6 * (1 - lid)).toFixed(3) + ')'); sock.addColorStop(1, 'rgba(8,5,5,0)')
-  g.fillStyle = sock
-  g.beginPath(); g.arc(x, y, R * 1.32, 0, TAU); g.fill()
+  if (!glow) {
+    const sock = g.createRadialGradient(x, y, R * 0.92, x, y, R * 1.32)
+    sock.addColorStop(0, 'rgba(8,5,5,' + (0.6 * (1 - lid)).toFixed(3) + ')'); sock.addColorStop(1, 'rgba(8,5,5,0)')
+    g.fillStyle = sock
+    g.beginPath(); g.arc(x, y, R * 1.32, 0, TAU); g.fill()
+  }
   // (the lid's edge: from its outer corner, high, to its inner, lower, bowed up over the eye; shutting, all three down to a curve under
   // the middle)
   const o = (a: number, b: number) => a + (b - a) * lid
@@ -44,7 +50,23 @@ function paintEye(g: CanvasRenderingContext2D, x: number, y: number, R: number, 
   const oy = o(y - R * 0.7, y + R * 0.06), iy = o(y - R * 0.46, y + R * 0.12), cy = o(y - R * 1.02, y + R * 0.42)
   g.save()
   g.beginPath(); g.arc(x, y, R, 0, TAU); g.clip()
-  if (lid < 0.98) {
+  if (lid < 0.98 && glow) {
+    // (item 1662: its shine: a pale gold from round the pupil, warmer and fainter to its edge, dark at its rim; the pupil black, and the
+    // lid's shadow over its top as on the painted eye)
+    const px = x + t * R * 0.06, py = y + R * 0.05
+    const shine = g.createRadialGradient(px, py + R * 0.08, R * 0.12, x, y, R)
+    shine.addColorStop(0, '#fff1c2'); shine.addColorStop(0.45, '#f2cd6a'); shine.addColorStop(0.8, '#b8822e'); shine.addColorStop(1, '#4a2e0c')
+    g.fillStyle = shine
+    g.fillRect(x - R, y - R, 2 * R, 2 * R)
+    g.strokeStyle = '#000'; g.lineWidth = 3
+    g.beginPath(); g.arc(x, y, R - 1.2, 0, TAU); g.stroke()
+    g.fillStyle = '#000'
+    g.beginPath(); g.ellipse(px, py, R * 0.26, R * 0.74, 0, 0, TAU); g.fill()
+    const shade = g.createLinearGradient(0, cy, 0, y + R * 0.05)
+    shade.addColorStop(0, 'rgba(0,0,0,0.7)'); shade.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = shade
+    g.fillRect(x - R, y - R, 2 * R, 2 * R)
+  } else if (lid < 0.98) {
     const px = x + t * R * 0.06, py = y + R * 0.05
     const iris = g.createRadialGradient(px, py + R * 0.08, R * 0.12, x, y, R)
     iris.addColorStop(0, '#fff4b8'); iris.addColorStop(0.42, '#f9d750'); iris.addColorStop(0.8, '#e5a22a'); iris.addColorStop(1, '#a65f18')
@@ -73,13 +95,13 @@ function paintEye(g: CanvasRenderingContext2D, x: number, y: number, R: number, 
     g.strokeStyle = 'rgba(255,238,190,0.5)'; g.lineWidth = 2
     g.beginPath(); g.arc(x, y, R - 3, Math.PI * 0.22, Math.PI * 0.78); g.stroke()
   }
-  // (the lid: the fur down to its edge; shut, all of it)
-  g.fillStyle = '#2b2727'
+  // (the lid: the fur down to its edge; shut, all of it (its shine: none there))
+  g.fillStyle = glow ? '#000' : '#2b2727'
   g.beginPath(); g.moveTo(ox, y - R * 1.2); g.lineTo(ix, y - R * 1.2); g.lineTo(ix, iy); g.quadraticCurveTo(x, cy, ox, oy); g.closePath(); g.fill()
   if (lid >= 0.98) g.fillRect(x - R, y - R, 2 * R, 2 * R)
   g.restore()
   // (its line: dark along the lid's edge, out past the eye at its outer corner in a flick; and a fine dark rim round its foot)
-  g.strokeStyle = '#0b0707'
+  g.strokeStyle = glow ? '#000' : '#0b0707'
   g.lineCap = 'round'
   g.save()
   g.beginPath(); g.arc(x, y, R + 2.5, 0, TAU); g.clip()
@@ -166,11 +188,36 @@ function paintPrint(lid: number) {
   t.anisotropy = 4
   return t
 }
+/**
+ * The eyes' shine (item 1662, the owner's 「晚上貓的眼睛會發光」): the light they give back after dark, as its own picture, the print's shape at
+ * half its size, black but for the irises (paintEye's `glow`; the dial's half all black). The face's material's emissive map: its glow
+ * this picture times its strength (game/world/catEyes), 0 by day; `lid` how shut the eyes are, as the print's
+ */
+function paintGlow(lid: number) {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 128
+  const g = c.getContext('2d')!
+  g.fillStyle = '#000'; g.fillRect(0, 0, 256, 128)
+  g.scale(0.5, 0.5)
+  g.lineCap = 'round'
+  g.lineJoin = 'round'
+  EYES.forEach(([x, y], i) => paintEye(g, x, y, EYE_R, i === 0 ? 1 : -1, lid, true))
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.flipY = false
+  return t
+}
 /** a blink's steps, how shut the eyes are in each */
 const LIDS = [0, 0.25, 0.5, 0.75, 1] as const
 /** the picture at each step of a blink, painted once and sent to the card once, the face's material shown the one it's at (item 800: the
- * face was painted again and the whole picture sent to the card again at every step of every blink, 79 times a minute) */
+ * face was painted again and the whole picture sent to the card again at every step of every blink, 79 times a minute); and the eyes'
+ * shine at each (item 1662), shown with it */
 let PRINTS: THREE.CanvasTexture[] | null = null
+let GLOWS: THREE.CanvasTexture[] | null = null
+/** (item 1662) the shine's colour: white, the picture's own colours its colour; set from the first and never changed (the room's merge,
+ * scene/render/WorldBatch, takes out what changes its emissive colour): only its strength (emissiveIntensity, a uniform) follows the hour */
+const SHINE = new THREE.Color('#ffffff')
 
 const SAYS = nameOver('【掛鐘】黑貓掛鐘', '尾巴當鐘擺左右搖，指針跟著店裡的時間走')
 /** the shortest way round from one angle to another */
@@ -182,6 +229,7 @@ export const CatClock = memo(function CatClock() {
     const r = (gltf.scene.getObjectByName('CatClock') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
     PRINTS ??= LIDS.map(paintPrint)
+    GLOWS ??= LIDS.map(paintGlow)
     const made = new Map<THREE.Material, THREE.Material>()
     let print: THREE.MeshToonMaterial | null = null
     r.traverse((o) => {
@@ -192,7 +240,14 @@ export const CatClock = memo(function CatClock() {
       if (!t) {
         t = new THREE.MeshToonMaterial({ color: src.name === 'CatClockPrint' ? '#ffffff' : src.color.clone(), map: src.name === 'CatClockPrint' ? PRINTS![0] : null })
         t.name = src.name
-        if (src.name === 'CatClockPrint') print = t as THREE.MeshToonMaterial
+        if (src.name === 'CatClockPrint') {
+          print = t as THREE.MeshToonMaterial
+          // (item 1662: its eyes' shine, in from the first, dark by day: the program the same one every lit material's drawn with (they
+          // all have an emissive map, a white one if not their own: scene/render/materialNormalize), nothing made as the night comes)
+          print.emissive.copy(SHINE)
+          print.emissiveMap = GLOWS![0]
+          print.emissiveIntensity = 0
+        }
         made.set(src, t)
       }
       m.material = t
@@ -212,6 +267,8 @@ export const CatClock = memo(function CatClock() {
   const at = useRef({ h: NaN, m: NaN })
   /** the blink's step this one shows now */
   const lidNow = useRef(0)
+  /** (item 1662) how strongly its eyes shine now (NaN until its first frame) */
+  const shine = useRef(NaN)
   // (a blink now and then (item 484): every three to seven seconds, a fifth of them twice over; the lids down and up in a sixth of a second)
   const blink = useRef({ next: 2 + Math.random() * 3, at: -1, twice: false })
   useFrame(({ clock }, dt) => {
@@ -228,11 +285,23 @@ export const CatClock = memo(function CatClock() {
     if (import.meta.env.DEV) { const held = (window as unknown as { __catLid?: number }).__catLid; if (typeof held === 'number') lid = held }
     const step = Math.round(lid * 4) / 4
     if (import.meta.env.DEV) (window as unknown as { __catLidNow?: number }).__catLidNow = step
-    if (step !== lidNow.current && PRINTS && parts.print) {
+    if (step !== lidNow.current && PRINTS && GLOWS && parts.print) {
       lidNow.current = step
       parts.print.map = PRINTS[Math.round(step * 4)]
+      parts.print.emissiveMap = GLOWS[Math.round(step * 4)]
     }
     const min = getClock().minute
+    // (item 1662: the eyes' shine, as strong as the hour and the room's switch ask (game/world/catEyes), eased there over a second or so: the
+    // room's lamps put out, the eyes brighten as a cat's would rather than flick; from the first frame as it is, not faded in)
+    if (parts.print) {
+      let to = eyeshine(min, lightOn(getLights(), 'room'))
+      // (dev: the shine held where asked, to look at it: window.__catShine = 0 … 1)
+      if (import.meta.env.DEV) { const held = (window as unknown as { __catShine?: number }).__catShine; if (typeof held === 'number') to = held }
+      const was = shine.current
+      const next = Number.isFinite(was) ? was + (to - was) * Math.min(1, Math.min(dt, 0.1) * 2.5) : to
+      shine.current = next
+      parts.print.emissiveIntensity = next < 1e-4 ? 0 : next
+    }
     const hTo = (((min / 60) % 12) / 12) * Math.PI * 2, mTo = ((min % 60) / 60) * Math.PI * 2
     const a = at.current
     // (the hands eased round to the time (it moves on by the second), the short way, never spun back the long way at midnight)

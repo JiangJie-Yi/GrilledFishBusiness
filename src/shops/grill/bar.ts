@@ -22,6 +22,7 @@ import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import type { CalmSide } from '@/game/guests/calmSide'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
+import { SETTING } from '@/game/service/placeSetting'
 import { cabinetAtStart, noWares, type Wares } from '@/game/service/ware'
 import { PILE_START } from '@/game/service/sinkPile'
 import type { Flower } from '@/game/world/shrineFlowers'
@@ -90,10 +91,12 @@ export const AISLE = 1.15
  * Where each thing at a place stands, from the place's middle on the counter's line (along: + toward the customer's left as they sit;
  * lay: + toward the cook): the plate a little back from the middle, the chopsticks across before it, the soy dish behind on the left
  * (the owner's), what they drink behind on the right, and the soy bottle and wasabi that each two places share, at the back between them.
+ * (item 1689: the plate, chopsticks, soy dish and soup bowl from game/service/placeSetting's SETTING, `soup` its lay (along, the other side
+ * of the plate from the soy: GuestBar3D's soupSpotOf); the drink and its cup there too, by drinkSpots, on the soup's side)
  */
 // (`rack`: the soy pot and wasabi each two places share hung on the lip's face over the counter (its customer side, the lip 0.28 and 0.06
 // thick), their little basket under it (`basket`) (item 334, the owner's, 2026-11-18: 「醬料用掛的、垃圾桶在它下面」))
-export const PLACE = { plate: 0.04, chop: -0.135, sauce: [0.21, 0.13] as const, drink: [-0.2, 0.08] as const, shared: 0.17, rack: 0.25, basket: 0.155 }
+export const PLACE = { plate: SETTING.plate, chop: SETTING.chop, sauce: SETTING.sauce, soup: SETTING.soup[1], shared: 0.17, rack: 0.25, basket: 0.155 }
 /** along the counter, from its middle: where each pair of places' soy bottle and wasabi stand (between the two; an odd last place has its
  * own, on its right) */
 export const sharedAlong = (c: Counter) => Array.from({ length: Math.ceil(c.seats / 2) }, (_, k) =>
@@ -472,6 +475,21 @@ CAT_FEED.roll ??= 'no'
 CAT_FEED.belly ??= new THREE.Vector3()
 CAT_FEED.rubbed ??= false
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
+/**
+ * (item 1680, the owner's 「如果老闆出門有看到貓，記得摸一下貓。」) a stray cat out on the street (guestbar/strayCat's) and the owner out on his
+ * round to the stone lantern (guestbar/lanternRound's) going over to it to stroke it (game/world/catPet), between them; the world's points.
+ * The cat's, each frame: whether there's one out that may be stroked just now (`ok`: on the front's strip, shown, on its feet, not being fed,
+ * in the rain, up on the dumpster, playing or startled off), its visit (CAT_FEED.visits as it came), where it is (`at`) and where he'd crouch
+ * beside it (`stand`: on the side he's coming from (`boss`), out of the door's way), the tops of its head and its back (on its fur: his hand
+ * strokes it). His: on his way to it or at it (`coming`: it waits for him, turned to him, its tail up, and minds no one else), where he is
+ * (`boss`), when he last began a stroke (`petAt`, performance.now()'s ms: it pushes its head up into his hand, a chirp, its hearts up), and
+ * whether it's gone off (`gone`: waited too long for him, or its visit's over: he goes on with his round)
+ */
+export const CAT_PET = keep(import.meta.hot, 'CAT_PET', {
+  ok: false, visit: 0, at: new THREE.Vector3(), stand: new THREE.Vector3(), head: new THREE.Vector3(), back: new THREE.Vector3(),
+  coming: false, boss: new THREE.Vector3(), petAt: 0, gone: false,
+})
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catPet?: typeof CAT_PET }).__catPet = CAT_PET
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last
  * squared up and started yowling (performance.now()'s ms; staff/Boss says something about it, once a fight), and whether they're at it now
  * (from then till they're both gone: his everyday muttering waits, and what he'd read off his phone) */

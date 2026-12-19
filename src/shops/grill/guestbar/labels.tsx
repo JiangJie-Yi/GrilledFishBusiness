@@ -150,9 +150,6 @@ const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: La
   )
 })
 
-/** a sake's cup beside its bottle: this much nearer the customer (lay) and along to their right */
-export const CUP_AHEAD = 0.07
-export const CUP_SIDE = -0.03
 /**
  * A seated customer's drink on the bar (its sake cup by it): as much left in it as they've not drunk; the one they sip from (the cup, or the
  * bottle) off the bar while it's up in their hand (FolkFigure's sip)

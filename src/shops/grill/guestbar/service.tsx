@@ -1,4 +1,5 @@
 import { toss, type Waste } from '@/game/service/bins'
+import { DISH_ROW } from '@/game/service/placeSetting'
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -62,6 +63,8 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   scraps?: number
   /** (done with) the whole fish eaten off it, their bones left on it; and the customer's emptied glass beside it, cleared with it */
   bones?: number; glass?: [number, number, number]
+  /** (item 1689) its cup's (a sake's, a beer's) from the glass, in the plate's frame as `glass` */
+  glassCup?: [number, number, number]
   /** (done with) what they drank, its bottle or can left where it stood (and a sake's cup), and how much was left in it */
   drink?: DrinkId; level?: number
   /** (done with, item 1178) the empties of the drinks they'd had before that one, and whether the place's used paper was taken up with it:
@@ -343,14 +346,14 @@ export const KIND_SCALE: Record<PlateKind, number> = { round: PLATE_DIMS.round.w
 /** a place's dishes from the stove and the fryer (items 461, 469; their plates 0.138 across, Stove's DISH_SCALE): the first this far either
  * side of the place's middle (the long plate's end at 0.15, 2 cm clear), each next pair this much further out, all this far in front of the
  * counter's line (the plate's back at 0.04, the chopsticks' front row at -0.135 and only 0.11 to either side; the drink, the soup and the soy
- * dish behind at 0.08 to 0.13) */
-export const DISH_ALONG = 0.24, DISH_STEP = 0.155, DISH_LAY = -0.06
+ * dish behind at 0.07 to 0.18, item 1689). Its numbers game/service/placeSetting's DISH_ROW, where the drink's kept clear of them */
+export const DISH_ALONG = DISH_ROW.along, DISH_STEP = 0.155, DISH_LAY = DISH_ROW.lay
 /** (item 1154, the owner's 「這蛋包飯也太小盤了」) each dish's plate's half length along the counter where it's set: the round plate's, and
  * past it the omurice's own long oval (0.27 by 0.19 at the dishes' 0.75): each side's dishes laid out from the long plate's end in turn by
  * their own lengths (the same places as before for the round ones); and how far a dish is turned on a tray off lying along it (the oval's
  * length along the tray's way forward, its width toward the bowls either side of it, as the round plate's was) */
-export const DISH_HALF_ROUND = 0.069
-export const DISH_HALF: Record<string, number> = { Omurice: (0.27 * 0.75) / 2 }
+export const DISH_HALF_ROUND = DISH_ROW.halfRound
+export const DISH_HALF: Record<string, number> = { Omurice: DISH_ROW.halfOval }
 export const DISH_TRAY_TURN: Record<string, number> = { Omurice: Math.PI / 2 }
 /** how long (ms, real time) a dish from the stove, the fryer or the board is waited on before the third cook makes it ahead of pouring the
  * sake, fetching plates and filling bowls (item 461's evening: last of them, it was never come to) */

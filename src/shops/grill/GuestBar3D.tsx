@@ -15,6 +15,7 @@ import { crewBehind, crewCall, crewHandOff, crewPayGo, crewThanks, crewWelcome, 
 import { joinAt, leaveAt } from '@/game/staff/aisleCut'
 import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
 import { strayHomeOf, strayMutters, strayPair, strayReady } from '@/game/service/strayDrinks'
+import { drinkSpots, toPlateFrame } from '@/game/service/placeSetting'
 import { SIP_FIZZ, SIP_HOLD, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
 import { binOf, toss, type BinKind } from '@/game/service/bins'
 import { FigureHit } from '@/scene/people/FigureHit'
@@ -25,8 +26,12 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
   COAT_OFF_S, COAT_ON_S, STAND_SLOTS as UMB_SLOTS, UMB_CLOSE_AT, UMB_DOOR_S, UMB_IN_S, UMB_PUT_S, UMB_TAKE_S, coatOffBeat, coatOnBeat,
-  freeSlot, newCoatPose, umbInBeat, umbOutBeat, umbOutS
+  freeSlot, newCoatPose, umbInBeat, umbOutBeat, umbOutS, BLOW_DRIFT, BLOW_FURL_S, BLOW_GUST, BLOW_HURRY, BLOW_S, BLOWN_SHARE, FURL_SHARE,
+  blowDrift, blowLean, umbBlowBeat, type UmbPose
 } from '@/game/guests/rainGear'
+import type { GearAt } from '@/scene/people/rainGear3D'
+import { WIND_NOW, WIND_W } from './guestbar/windNow'
+import { unit2 } from '@/game/staff/commute'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
@@ -199,7 +204,7 @@ import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_
 import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
-import { GuestLabel, BenchSay, CUP_AHEAD, CUP_SIDE, SeatDrink, PersonClock } from './guestbar/labels'
+import { GuestLabel, BenchSay, SeatDrink, PersonClock } from './guestbar/labels'
 import { benchLife } from './guestbar/benchLife'
 import { dozeSignals } from './staff/dozeWake'
 // (item 1381: a server at the bins by the sink with what they've cleared: the rubbish lid lifted by hand, the plates scraped into it, the
@@ -360,6 +365,63 @@ const KITCHEN_THROUGH = { n: 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchenThrough: KITCHEN_THROUGH })
 
 /** the counter itself (for the shops that don't draw their own): hinoki top, panelled dark front, a lip */
+/** (item 1686) where along their way in from the street (the bar's units; the door's 1.34 on, DOOR_LANE's street to its wait) a gust can catch
+ * an umbrella: once they're wholly in sight, on the earth round the shop (s.ground: groundShow's, item 1585; they fade in over its edge, to about
+ * 1.0 along) and past the first half second (BLOW_SEEN_T: in it their walk's put back to its start while one ahead is still at the door),
+ * till BLOW_ROOM short of the door's wait. Begun before that, the probe had them stood out there fighting it at 0.55 and 0.0002 faded.
+ * Caught in a gust there; or, theirs to be blown and no gust yet as they come to BLOW_LATE short of its end, by one of its own round them
+ * (the street's wind a typhoon's, never still: WIND_BASE of a gust between them). Those going out wait inside for them (doorWaits) */
+const BLOW_ROOM = 0.06, BLOW_LATE = 0.1, BLOW_SEEN_T = 0.5
+const BLOW_AT = new THREE.Vector3(), BLOW_WL = new THREE.Vector3(), BLOW_PM = new THREE.Matrix4()
+/**
+ * (item 1686) A customer walking in from the street under an open umbrella, `raw0` along their way (`waitD` the door's place on it), this
+ * frame `went` of their time: the first time a typhoon's gust is hard enough (windNow's WIND_NOW) while they're out there, most of them have
+ * it blown inside out (game/guests/rainGear's umbBlowBeat into `pose`; whether: their own roll, BLOWN_SHARE), the rest walk on under it. While
+ * it lasts their walk's held where it caught them (s.held, as a queue holds them), they're carried a step aside with the wind and leant into
+ * it (on their figure's group, after its place on their way is set), the umbrella pulled at in their hand (FolkFigure, by `ga.wind`); a
+ * whoomph as it goes, a snap as it's turned back or closed. After it, furled or turned back the right way, they hurry on to the door
+ * (BLOW_HURRY), a furled one carried tip down and not opened again (its beat at the door closing nothing)
+ */
+/** (item 1686) whether `s` is stood on the street with their umbrella blown inside out, as blowAlong has them, this moment */
+const blownNow = (s: Shown) => !!s.blow && s.blow.t < (s.blow.furl ? BLOW_FURL_S : BLOW_S)
+function blowAlong(s: Shown, g: THREE.Group, ga: GearAt, pose: UmbPose, raw0: number, waitD: number, went: number) {
+  const outside = raw0 < waitD
+  const last = waitD - BLOW_ROOM, to = last - BLOW_LATE
+  if (s.blow === undefined && outside && raw0 < last && s.t >= BLOW_SEEN_T && (s.ground ?? 0) >= 1 && pose.open > 0.95 && WIND_NOW.k > 0.2) {
+    const theirs = unit2(s.id, 77) < BLOWN_SHARE
+    if (!theirs) s.blow = null
+    else if (WIND_NOW.gust > BLOW_GUST || raw0 >= to) s.blow = { t: 0, furl: unit2(s.id, 78) < FURL_SHARE, said: 0 }
+  }
+  const b = s.blow
+  if (!b) { if (pose.pull || pose.bloom || pose.grab || pose.flutter) umbBlowBeat(0, false, pose); return }
+  const end = b.furl ? BLOW_FURL_S : BLOW_S
+  if (b.t < end) {
+    b.t = Math.min(end, b.t + went)
+    umbBlowBeat(b.t, b.furl, pose)
+    s.held = true
+    ga.wind = WIND_W
+    g.getWorldPosition(BLOW_AT)
+    if (b.said < 1 && b.t >= 0.16) { b.said = 1; umbrellaSound(BLOW_AT, 'open') }
+    if (b.said < 2 && b.t >= (b.furl ? 1.6 : 1.5)) { b.said = 2; umbrellaSound(BLOW_AT, 'close') }
+    // (carried aside with the wind and leant over with it, in their group's own frame: tilted about the level, their turn kept)
+    if (g.parent) {
+      BLOW_WL.copy(WIND_W).transformDirection(BLOW_PM.copy(g.parent.matrixWorld).invert())
+      BLOW_WL.y = 0
+      if (BLOW_WL.lengthSq() > 1e-8) BLOW_WL.normalize()
+      g.position.addScaledVector(BLOW_WL, BLOW_DRIFT * blowDrift(b.t, b.furl))
+      const lean = blowLean(b.t, b.furl)
+      if (g.rotation.order !== 'ZXY') g.rotation.order = 'ZXY'
+      g.rotation.x = lean * BLOW_WL.z
+      g.rotation.z = -lean * BLOW_WL.x
+    }
+    if (b.t >= end) { g.rotation.x = 0; g.rotation.z = 0 }
+    return
+  }
+  // (after it: furled, tip down, not opened again; hurrying on to the door)
+  if (b.furl) { pose.open = 0; pose.flip = 1 }
+  if (outside) s.stepHold = (s.stepHold ?? 0) - went * (BLOW_HURRY - 1)
+}
+
 function Counter({ length }: { length: number }) {
   const top = useMemo(() => new THREE.BoxGeometry(length + 0.3, 0.07, 0.62), [length])
   const front = useMemo(() => new THREE.BoxGeometry(length + 0.2, 0.4, 0.5), [length])
@@ -518,6 +580,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return { path, len: pathLength(path), payD: pathLength([...doorLead.pts, base[0], spot]) }
   }), [counters, seats, given, doorLead])
   const plateAt = (n: number) => seats[n].plate.clone().setY(top)
+  /** (item 1689) an offset from a place's plate, in the counter's frame, put into the plate's own as it lies there (PASS_YAW + seatTurn) */
+  const onPlate = (n: number, v: THREE.Vector3): [number, number, number] => {
+    const [x, z] = toPlateFrame(v.x, v.z, PASS_YAW + seatTurn(n))
+    return [x, v.y, z]
+  }
   /** how far along a way in (from the door) the genkan's step up into the room is (found once for each way: it was walked out in a hundred
    * steps for every walker twice a frame) */
   const stepMemo = useMemo(() => new WeakMap<THREE.Vector3[], number>(), [counters, given])
@@ -3066,7 +3133,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (!sm || sm.counter !== st.counter) continue
       const cm = counters[sm.counter], xm = sm.mid.clone().sub(cm.at).dot(cm.along)
       rounds.push({ p: sm.plate.clone(), r: 0.16 })
-      rounds.push({ p: sm.mid.clone().addScaledVector(cm.along, -sauceSide(cm, BAR_GATES[sm.counter], xm) * 1.15).addScaledVector(cm.lay, PLACE.sauce[1]), r: 0.07 })
+      rounds.push({ p: sm.mid.clone().addScaledVector(cm.along, -sauceSide(cm, BAR_GATES[sm.counter], xm) * 1.15).addScaledVector(cm.lay, PLACE.soup), r: 0.07 })
       rounds.push({ p: new THREE.Vector3(...drinkSpot(m, false)), r: 0.045 })
       rounds.push({ p: new THREE.Vector3(...drinkSpot(m, true)), r: 0.032 })
       const other = m === n ? null : sakeSpots.current.get(m)
@@ -3192,7 +3259,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** where a seat's drink stands on the bar, in the bar's frame (its sake cup a little nearer the customer than the bottle) */
   const drinkSpot = useCallback((seat: number, cup: boolean) => {
     const st = seats[seat], c = counters[st.counter]
-    return st.mid.clone().addScaledVector(c.along, PLACE.drink[0] + (cup ? CUP_SIDE : 0)).addScaledVector(c.lay, PLACE.drink[1] - (cup ? CUP_AHEAD : 0)).setY(top).toArray() as [number, number, number]
+    // (item 1689: beside the long plate's end on the soup's side, clear of it, the soup bowl and the dishes' row; a cup further out beside it)
+    const sd = sauceSide(c, BAR_GATES[st.counter], st.mid.clone().sub(c.at).dot(c.along))
+    const [a, l] = drinkSpots(sd)[cup ? 'cup' : 'drink']
+    return st.mid.clone().addScaledVector(c.along, a).addScaledVector(c.lay, l).setY(top).toArray() as [number, number, number]
   }, [seats, counters, top])
   /** the same in the world (for the customer's hand to go to) */
   const drinkWorldAt = useRef(new THREE.Vector3())
@@ -3858,6 +3928,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const doorWaits = (out: boolean, waited: number) => {
     const was = crowd.current.was
     for (const o of shown) if (o.phase === (out ? 'enter' : 'leave') && firstThrough(counters, was.get(o.id), out, waited)) return true
+    // (item 1686: and going out, while one coming in from the street is stood there fighting a typhoon's gust for their umbrella, on the way out to it)
+    if (out) for (const o of shown) if (o.phase === 'enter' && blownNow(o)) return true
     for (const v of visitors.current.values()) if (v.phase === (out ? 'in' : 'out') && firstThrough(counters, was.get(visitorKey(v.id)), out, waited)) return true
     // (and the staff on their way in or out through it, who stop for no one either, as the stock keeper: those coming the other way, as the crowd had them the frame
     // before. Going out, one stopped just in from it waited (item 1462) for any of the staff about it, those going out behind them too, stood in their way out, and
@@ -4206,7 +4278,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (one of them crumpled up and left by their plate, on its right (the owner's), for the server who clears it)
       if (r && tissuesAt(at) < BOX_SHEETS && !t.short) {
         const st = seats[r.seat], c = counters[st.counter]
-        const spot = st.mid.clone().addScaledVector(c.along, -0.13).addScaledVector(c.lay, -0.06).setY(top).sub(plateAt(r.seat)).toArray() as [number, number, number]
+        // (item 1689: in the plate's own frame, as its drink's)
+        const spot = onPlate(r.seat, st.mid.clone().addScaledVector(c.along, -0.13).addScaledVector(c.lay, -0.06).setY(top).sub(plateAt(r.seat)))
         // (item 1565: sat, not yet wiped: there once their hand's put it down (the frame's 'sit'))
         if (shownRef.current.some((x) => x.id === guest && x.phase === 'sit' && !x.leaving)) tissueDue.current.set(guest, { r, at: spot })
         else r.tissue = spot
@@ -4231,8 +4304,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     r.dirt = plateDirt(Math.max(1, r.sticks + r.bones))
     // (where their drink stood, from the plate: the glass is left there till the plate's taken, then rides on it)
     if (shownRef.current.find((x) => x.id === r.guest)?.drink) {
-      const st = seats[r.seat], c = counters[st.counter]
-      r.glass = st.mid.clone().addScaledVector(c.along, PLACE.drink[0]).addScaledVector(c.lay, PLACE.drink[1]).setY(top).sub(plateAt(r.seat)).toArray() as [number, number, number]
+      // (item 1689: in the plate's own frame (it's drawn in the plate's group, turned to lie along the counter: given in the counter's it was
+      // turned with it, 13 cm off at the first counter's places, 36 cm at the side counter's, by the soy dish); and its cup's, from it)
+      const at = new THREE.Vector3(...drinkSpot(r.seat, false))
+      r.glass = onPlate(r.seat, at.clone().sub(plateAt(r.seat)))
+      r.glassCup = onPlate(r.seat, new THREE.Vector3(...drinkSpot(r.seat, true)).sub(at))
       const who = shownRef.current.find((x) => x.id === r.guest)!
       r.drink = who.drink as DrinkId
       r.level = 1 - (who.drunk ?? 0)
@@ -5146,7 +5222,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const labels = useRef(new Map<number, HTMLElement>())
   const labelEl = useCallback((id: number, el: HTMLElement | null) => { if (el) labels.current.set(id, el); else labels.current.delete(id) }, [])
   if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __shown?: typeof shownRef }).__shown = shownRef
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __gateTurn: { turns: GATE_TURNS, lines: GATE_LINES, sw: GATE_SWITCH }, __waiters: waiters, __visitors: visitors, __bagGo: bagGo, __visitorObjs: visitorObjs, __waiterBoxes: waiterBoxes, __takeoutWay: takeoutWay, __tillSide: () => (takeoutWay ? tillSide(takeoutWay.wait) : null), __inGenkan: (v: THREE.Vector3) => inGenkan(counters, v), __dirty: dirty, __barFrame: frame, __platingAt: plating.at, __platingOut: plating.out, __platerRun: platerRun, __sakeJob: sakeJob, __sakeSpot: (n: number) => sakeSpotOf(n), __sakeAround: (n: number) => { const st = seats[n], c = counters[st.counter], x = st.mid.clone().sub(c.at).dot(c.along); return { plate: st.plate.clone(), soup: st.mid.clone().addScaledVector(c.along, -sauceSide(c, BAR_GATES[st.counter], x) * 1.15).addScaledVector(c.lay, PLACE.sauce[1]), drink: new THREE.Vector3(...drinkSpot(n, false)), cup: new THREE.Vector3(...drinkSpot(n, true)) } }, __runs: runs, __sitters: sitters, __tillCall: tillCall, __kitchenBlocks: () => kitchenBlocks(), __kitchenRoute: (a: THREE.Vector3, b: THREE.Vector3) => kitchenRoute(a, b), __kitchenRoom: () => kitchenOf(counters), __pickupSpot: () => pickupSpot, __homeOf: (wi: number) => homeOf(wi), __flat: (v: THREE.Vector3) => flat(v), __shown: shownRef, __guestGroups: groups, __guestClock: clock, __grateNow: () => { grateAt.current = -1e9 }, __waiterObjs: waiterObjs, __storeLane: storeLane })
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __gateTurn: { turns: GATE_TURNS, lines: GATE_LINES, sw: GATE_SWITCH }, __waiters: waiters, __visitors: visitors, __bagGo: bagGo, __visitorObjs: visitorObjs, __waiterBoxes: waiterBoxes, __takeoutWay: takeoutWay, __tillSide: () => (takeoutWay ? tillSide(takeoutWay.wait) : null), __inGenkan: (v: THREE.Vector3) => inGenkan(counters, v), __dirty: dirty, __barFrame: frame, __platingAt: plating.at, __platingOut: plating.out, __platerRun: platerRun, __sakeJob: sakeJob, __sakeSpot: (n: number) => sakeSpotOf(n), __sakeAround: (n: number) => { const st = seats[n], c = counters[st.counter], x = st.mid.clone().sub(c.at).dot(c.along); return { plate: st.plate.clone(), soup: st.mid.clone().addScaledVector(c.along, -sauceSide(c, BAR_GATES[st.counter], x) * 1.15).addScaledVector(c.lay, PLACE.soup), drink: new THREE.Vector3(...drinkSpot(n, false)), cup: new THREE.Vector3(...drinkSpot(n, true)) } }, __runs: runs, __sitters: sitters, __tillCall: tillCall, __kitchenBlocks: () => kitchenBlocks(), __kitchenRoute: (a: THREE.Vector3, b: THREE.Vector3) => kitchenRoute(a, b), __kitchenRoom: () => kitchenOf(counters), __pickupSpot: () => pickupSpot, __homeOf: (wi: number) => homeOf(wi), __flat: (v: THREE.Vector3) => flat(v), __shown: shownRef, __guestGroups: groups, __guestClock: clock, __grateNow: () => { grateAt.current = -1e9 }, __waiterObjs: waiterObjs, __storeLane: storeLane })
 
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __runObjs: runObjs })
   shownRef.current = shown
@@ -5622,6 +5698,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const bt = Math.max(0, s.t - (s.stepHold ?? 0) - doorLead.waitD / v), ga = gearAtOf(s), put = (rawDoor - doorLead.len) / v
           if (put <= UMB_PUT_S) {
             const pose = umbInBeat(bt <= UMB_DOOR_S ? bt : UMB_DOOR_S + Math.max(0, put), ga.pose)
+            // (item 1686, the owner's 「傘會被吹開花」: out in the street under it, a typhoon's gust hard enough the first time: blown inside out,
+            // most of them (game/guests/rainGear's umbBlowBeat); stood fighting it where it caught them, carried aside a step and leant over with it,
+            // then turned back the right way or furled, and on to the door at a hurry. Only once wholly in sight, just out from the door (those
+            // going out wait inside for them, doorWaits; the wind always toward the stone lantern, windNow's WIND_ALONG, clear of the bamboo))
+            blowAlong(s, g, ga, pose, raw0, doorLead.waitD, went)
             ga.umb = s.umbC ?? 0
             if (pose.reach > 0 && (s.umbSlot ?? -1) < 0) {
               const used = Array.from({ length: UMB_SLOTS }, (_, i) => shown.some((o) => o !== s && o.umbSlot === i))
@@ -6345,6 +6426,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const aside = g && crowd.current.off.get(s.id)
       const onGround = g ? groundShow(inwardAt(g.parent, g.position.x + (aside ? aside.x : 0), g.position.y, g.position.z + (aside ? aside.z : 0)), GROUND_FADE.walk) : 1
       if (onGround < 1) s.fade = Math.min(s.fade ?? 1, onGround)
+      s.ground = onGround
       const shade = g && blobOf(g)
       if (shade) shade.userData.k = onGround
       // (seen in the toilet now, sat on it (the owner's, 2026-11-12): hidden only if faded right out)
@@ -13055,7 +13137,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   function soupSpotOf(n: number) {
     const st = seats[n], c = counters[st.counter]
     const x = st.mid.clone().sub(c.at).dot(c.along)
-    return st.mid.clone().addScaledVector(c.along, -sauceSide(c, BAR_GATES[st.counter], x) * 1.15).addScaledVector(c.lay, PLACE.sauce[1]).setY(top + 0.002)
+    return st.mid.clone().addScaledVector(c.along, -sauceSide(c, BAR_GATES[st.counter], x) * 1.15).addScaledVector(c.lay, PLACE.soup).setY(top + 0.002)
   }
   const riceSpotOf = (n: number) => {
     const st = seats[n], c = counters[st.counter]
@@ -13121,7 +13203,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const seatSoups = useMemo(() => [...SOUP_SEATS].filter((n) => seats[n] && !BOWLS.setAt.has(`soup:${n}`)).map((n) => {
     const st = seats[n], c = counters[st.counter]
     const x = st.mid.clone().sub(c.at).dot(c.along)
-    return st.mid.clone().addScaledVector(c.along, -sauceSide(c, BAR_GATES[st.counter], x) * 1.15).addScaledVector(c.lay, PLACE.sauce[1]).setY(top + 0.002)
+    return st.mid.clone().addScaledVector(c.along, -sauceSide(c, BAR_GATES[st.counter], x) * 1.15).addScaledVector(c.lay, PLACE.soup).setY(top + 0.002)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [soupVer, bowlVer, seats, counters, top])
   // (the tokkuri of sake and its cup set at their places (bar.ts's SAKE_SEATS: Roasting pours them, item 89): past the soup, further out
@@ -13541,7 +13623,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             o.position.copy(r.from)
           }
         }}>
-          {!r.bare && <Plate kind={r.kind ?? 'round'} dirty={r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken'} dirt={r.dirt ?? 1} design={designOf(r.key)} sticks={r.sticks ?? 1} bones={r.bones ?? 0} glass={r.glass && (r.phase === 'taken' ? GLASS_ON : r.glass)} drink={r.drink} level={r.level}
+          {!r.bare && <Plate kind={r.kind ?? 'round'} dirty={r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken'} dirt={r.dirt ?? 1} design={designOf(r.key)} sticks={r.sticks ?? 1} bones={r.bones ?? 0} glass={r.glass && (r.phase === 'taken' ? GLASS_ON : shown.some((s) => s.id === r.guest && s.phase !== 'leave') ? undefined : r.glass)}
+            glassCup={r.phase === 'taken' ? undefined : r.glassCup} drink={r.drink} level={r.level}
             garnish={r.phase === 'home' ? undefined : r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken' ? 'left' : 'full'} scraps={r.scraps ?? 0}
             tissue={r.tissue && (r.phase === 'taken' ? TISSUE_ON : r.tissue)} />}
         </group>

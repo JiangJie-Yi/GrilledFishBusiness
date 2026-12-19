@@ -15,11 +15,13 @@ const GZ_P = new THREE.Vector3()
 /** how tall each shape stands in its own units, its copies sharing its position data (the key); and a vector for the world's scale on one */
 const TALL_OF = new WeakMap<object, number>()
 const TALL_SCALE = new THREE.Vector3()
+/** (item 1691) how one's holding themselves squeezing past, this frame (passHoldOf: one figure at a time) */
+const PASS_HOLD_NOW = newPassHold()
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { BOWL_LIFT } from './bowlLift'
-import { applyPassPose, passPoseOf } from './passPose'
+import { applyPassPose, newPassHold, passHoldOf, passPoseOf } from './passPose'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { KINDS as GUEST_KINDS, kindOf, type GuestKind } from '@/data/guests'
@@ -600,6 +602,19 @@ const COAT_AT = {
   foldL: new THREE.Vector3(-0.06, 0.38, 0.32), foldR: new THREE.Vector3(0.06, 0.38, 0.32),
 }
 const GEAR_V = new THREE.Vector3()
+// (item 1686) a typhoon's gust pulling the umbrella: the hand holding it pulled up (BLOW_UP) and the way the wind goes (BLOW_OUT), shaken as its
+// cloth flaps (BLOW_SHAKE); the other hand up to the shaft just under it (BLOW_UNDER below it, BLOW_IN nearer their middle); the umbrella
+// itself leant over the way it's pulled (BLOW_TILT, radians, in the hardest pull) and shaken with its cloth (BLOW_WOBBLE). The wind in the
+// body's frame (BLOW_W), worked out from the world's while it pulls (BLOW_INV)
+const BLOW_UP = 0.1, BLOW_OUT = 0.13, BLOW_SHAKE = 0.022, BLOW_UNDER = 0.13, BLOW_IN = 0.1, BLOW_TILT = 0.55, BLOW_WOBBLE = 0.09
+const BLOW_W = new THREE.Vector3(), BLOW_INV = new THREE.Matrix4(), BLOW_GRAB = new THREE.Vector3()
+/** the wind's way in `body`'s frame (level, unit; none: across them to their right), into BLOW_W */
+function blowIn(body: THREE.Object3D, wind: THREE.Vector3 | null | undefined) {
+  if (!wind) return BLOW_W.set(-1, 0, 0)
+  BLOW_W.copy(wind).transformDirection(BLOW_INV.copy(body.matrixWorld).invert())
+  BLOW_W.y = 0
+  return BLOW_W.lengthSq() > 1e-8 ? BLOW_W.normalize() : BLOW_W.set(-1, 0, 0)
+}
 /** (item 1502) each mitten about its hand's middle, the hand's own frame, as made (HAND_BIG's): its lowest x, y, z and its highest
  * (tests/e2e/_mitt1502); the furthest across its corners reach from its middle; and how far clear of the shoe cupboard's doors' faces it's
  * kept, before their cubby (the world's) */
@@ -2274,6 +2289,18 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         lp.copy(UMB_OVER).lerp(umbHeld.at, fl)
         lp.y = turnOverY(UMB_OVER.y, umbHeld.at.y, umbHeld.long, fl)
         lp.y -= 0.035 * p.shake
+        // (item 1686: blown inside out: the hand yanked up and away with the wind, shaken as it flaps; the other up to the shaft under it, both
+        // fighting it)
+        if (p.pull > 0 || p.grab > 0) {
+          const w = blowIn(fig.body, ga.wind)
+          const shake = BLOW_SHAKE * p.flutter
+          lp.x += w.x * BLOW_OUT * p.pull + shake * Math.sin(t * 19.1)
+          lp.y += BLOW_UP * p.pull + shake * Math.sin(t * 23.7 + 0.9)
+          lp.z += w.z * BLOW_OUT * p.pull
+          BLOW_GRAB.set(lp.x * (1 - BLOW_IN / Math.max(0.2, Math.abs(lp.x))), lp.y - BLOW_UNDER, lp.z + 0.04)
+          rp.lerp(BLOW_GRAB, p.grab)
+          rr = -0.6 * p.grab
+        }
         if (p.reach > 0 && ga.standAt) {
           fig.body.worldToLocal(GEAR_V.copy(ga.standAt))
           GEAR_V.y += UMB_LIFT * p.lift
@@ -2348,7 +2375,16 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         const pg = passGate.current, pe = 1 - Math.exp(-8 * dt)
         pg[0] += ((free ? 1 : 0) - pg[0]) * pe
         pg[1] += ((walking ? 1 : 0) - pg[1]) * pe
-        applyPassPose(o, pp, pg[0], pg[0], pg[1])
+        applyPassPose(o, pp, pg[0], pg[0])
+        // (item 1691: held in, not sized: the chest up and the belly in (their whole body back a little about their feet: it has no waist of its
+        // own), up on their toes, their steps small (less of a step's bob and sway, and of the lean into it); the head turned to the other, a nod)
+        const sq = passHoldOf(pp, pg[1], PASS_HOLD_NOW)
+        if (sq.step < 1 || sq.rise !== 0 || sq.back !== 0) {
+          b.rotation.x -= walk * 0.08 * (1 - sq.step) + sq.back
+          b.rotation.z *= sq.step
+          b.position.y = (b.position.y - TILL_RISE * tillRise.current - mx.rise) * sq.step + TILL_RISE * tillRise.current + mx.rise + sq.rise
+        }
+        if (fig.head && (sq.look !== 0 || sq.nod !== 0)) { fig.head.rotation.y += sq.look; fig.head.rotation.x += sq.nod }
         const passTuck = pp && free ? pp.tuck : 0
         const te = tuckEase.current, r = dt / TUCK_EASE_S
         te[0] = Math.min(1, Math.max(0, te[0] + ((ud?.tuckL ?? 0) > 0 || passTuck > 0.5 ? r : -r)))
@@ -2458,7 +2494,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         rain.root.scale.setScalar(gearScale)
         // (upright again over the stand)
         rain.root.rotation.set((Math.PI + umbHeld.back * (1 - p.reach)) * fl + 0.12 * (1 - fl), 0, -0.32 * (1 - fl))
-        canopyScale(p.open, rain.pivot.scale)
+        // (item 1686: blown inside out: leant over the way it's pulled and shaken as its cloth flaps; its ribs swung over (canopyScale's bloom))
+        if (p.pull > 0 || p.flutter > 0) {
+          const w = blowIn(fig.body, ga.wind), k = BLOW_TILT * p.pull * (1 - fl), wob = BLOW_WOBBLE * p.flutter
+          rain.root.rotation.x += w.z * k + wob * Math.sin(t * 13.3)
+          rain.root.rotation.z += -w.x * k + wob * Math.sin(t * 11.1 + 2)
+        }
+        canopyScale(p.open, rain.pivot.scale, p.bloom, p.flutter, t)
         const mat = ga.umb === VINYL && p.open > 0.3 ? m.vinylOpen : m.canopy[ga.umb]
         if (rain.canopy.material !== mat) rain.canopy.material = mat
       }
