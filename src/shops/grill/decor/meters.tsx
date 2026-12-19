@@ -51,6 +51,8 @@ function livePicture(w: number, h: number) {
   c.width = w
   c.height = h
   const tex = new THREE.CanvasTexture(c)
+  // (the glTF's UVs run as its own pictures do, top row first: not flipped on upload, or the words come out upside down)
+  tex.flipY = false
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
   return { c, g: c.getContext('2d')!, tex }

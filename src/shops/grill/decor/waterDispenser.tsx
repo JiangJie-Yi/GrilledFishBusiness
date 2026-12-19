@@ -36,6 +36,8 @@ const PANEL = (() => {
   c.width = PANEL_W
   c.height = PANEL_H
   const tex = new THREE.CanvasTexture(c)
+  // (the glTF's UVs run top row first: not flipped on upload)
+  tex.flipY = false
   tex.colorSpace = THREE.SRGBColorSpace
   return { c, tex }
 })()
@@ -93,7 +95,7 @@ export function WaterDispenser() {
     <group name="look-dispenser" scale={DISP_SCALE}>
       <StaticBatch plain><group {...SAYS}><primitive object={model} /></group></StaticBatch>
       <primitive object={tap} />
-      <mesh ref={stream} geometry={STREAM_GEO} material={STREAM_MAT} position={[TAP_X, NOZZLE_Y, NOZZLE_Z]} visible={false} />
+      <mesh ref={stream} name="water-stream" geometry={STREAM_GEO} material={STREAM_MAT} position={[TAP_X, NOZZLE_Y, NOZZLE_Z]} visible={false} />
       {/* (a wisp of steam off the hot side, rising past the hood's lip) */}
       <Steam position={[-TAP_X, 0.6, FRONT + 0.09]} width={0.06} height={0.22} opacity={0.16} layers={1} face />
       <group name="water-front" position={[0, 0, FRONT + DISP_STAND]} userData={{ marker: true }} />
