@@ -7,6 +7,7 @@ import { bakeable } from '@/scene/render/StaticBatch'
 import { OUTFIT_DEFAULT, colourOf, getOutfit, nightwearPixels, outfitKey, recolourPixels, subscribeOutfit, type Dye, type Outfit } from '@/game/staff/bossOutfit'
 import { OUTFIT_PARTS, type OutfitPart } from '@/data/bossOutfit'
 import { atlasModel, repaintPatch } from '@/scene/render/atlasMerge'
+import { SPECS_FOLDS, hingeSpecs, putSpecs, specsAway, specsState, stepSpecs } from './specsAside'
 import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
@@ -47,7 +48,7 @@ import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, sh
   behindDoorS, liftPose, LAY_S, type MorningBeat } from '@/game/staff/bossStamina'
 import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, unlayBowStep, type Ahead } from '@/game/staff/futonBow'
 import { bandOf } from '@/game/staff/bossBand'
-import { WAKE_SIT, WAKE_STRETCH, gather as wakeGather, quiltBack, sitUp, stretchUp as wakeStretchUp, wakeBeat, wakeFace, wakeTotal, WAKE_RUSH_S } from '@/game/staff/bossWake'
+import { WAKE_SIT, WAKE_SPECS, WAKE_STRETCH, gather as wakeGather, quiltBack, sitUp, stretchUp as wakeStretchUp, wakeBeat, wakeFace, wakeTotal, WAKE_RUSH_S } from '@/game/staff/bossWake'
 import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart, type TossNow } from '@/game/staff/sleepTurn'
 import { typeTimes } from '@/game/world/speechPace'
 import { carryWay, type Flat } from '@/game/staff/carryWay'
@@ -237,6 +238,18 @@ const DRESS: { mat: THREE.Material | null; body: Pic | null; bands: Pic[]; towel
   regions: Pic | null; yukata: boolean } =
   { mat: null, body: null, bands: [], towel: [], worn: '', regions: null, yukata: false }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __dress?: typeof DRESS }).__dress = DRESS
+/** (item 1675, the owner's 「老闆醒著的時候如果沒戴眼鏡眼睛就會變成"3"」) whether his face is drawn with his glasses off: his open eyes a 3
+ * each (faceSheet's bare sheet), his shut ones as ever */
+const BARE = { on: false }
+/** his face with his glasses off or on: its picture in his atlas drawn over again as they come off and go on (nothing else made again:
+ * every figure of him shares the atlas, one of them on show at a time) */
+export function setBossBare(on: boolean) {
+  if (BARE.on === on || !DRESS.mat) return
+  BARE.on = on
+  const face = crewFaceSheet('boss').image as HTMLCanvasElement
+  repaintPatch(DRESS.mat, face, on ? (crewFaceSheet('boss', 0, true).image as HTMLCanvasElement) : face)
+}
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossBare?: typeof setBossBare }).__bossBare = setBossBare
 /** a picture's pixels as made, and a canvas of its size to draw its recolouring in (kept: a click draws in it again) */
 const PIXELS = new Map<unknown, { src: Uint8ClampedArray; c: HTMLCanvasElement; g: CanvasRenderingContext2D; d: ImageData }>()
 function pixelsOf(img: Pic) {
@@ -1636,7 +1649,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossFx?: typeof BOSS_FX }).__bossFx = BOSS_FX
 /** the parts of him that move on their own (his bones, after his body): his hands, what they hold, his moustache (bobbing as he talks
  * and breathes); his face is a painted patch, its expression a frame of its sheet (scene/faceSheet) */
-const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoustache', 'BossHeadBone', 'BossGlasses', 'BossHips', 'BossBand', 'BossNightHair']
+const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoustache', 'BossHeadBone', 'BossGlasses', 'BossHips', 'BossBand', 'BossNightHair',
+  ...SPECS_FOLDS]
 /** (items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」) where his body bends at his waist (his hips' part, BossHips), of his body's height
  * from its foot, and over how much of it either way the bend's shared between his body and it (his round body bent smoothly, no seam) */
 const HIP_AT = 0.36, HIP_BAND = 0.09
@@ -1707,6 +1721,8 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
     // (items 1110, 1111: his glasses on a part of their own, put away as he sleeps; and his
     // hips: his body below its waist bent by them, to sit up in his futon with his legs along it under the quilt)
     holder('BossGlasses', /^BossGlass/)
+    // (item 1675: each of their arms on a part of its own at its hinge, to fold them as they're put down by his pillow; how they lie there)
+    hingeSpecs(r.getObjectByName('BossGlasses'))
     // (item 1568, the owner's 「睡覺如果有更衣，頭巾要拆下」: his tenugui (its cap, its rolled edge, its knot and its ends) on a part of its own,
     // off with his day's clothes and tied on again of a morning; and his hair over his crown under it (blender/boss.py's BossHairNight), shown
     // while it's off. Both on his head's bone, nodding with it)
@@ -2038,7 +2054,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const bandAt = useMemo(() => parts.band?.position.clone() ?? new THREE.Vector3(), [parts])
   // (items 1110, 1111: where his hips' part turns, in his body's frame; whether his glasses are off by his pillow, and since when)
   const hipJ = useMemo(() => { root.updateMatrix(); return parts.hips ? parts.hips.position.clone().applyMatrix4(root.matrix) : new THREE.Vector3() }, [root, parts])
-  const specsOff = useRef({ off: false, at: 0 })
+  const specsOff = useRef(specsState())
   // (his moustache at rest, to bob from)
   const tache = useMemo(() => parts.moustache?.position.clone() ?? new THREE.Vector3(), [parts])
   // (item 771, the owner's 「第一人稱看的到手」: through his own eyes the camera's at his eyes (app/Scene's BOSS_EYE), and his head (with his
@@ -2884,7 +2900,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     return true
   }
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock, camera, scene }) => {
     const s = st.current
     const T = clock.elapsedTime
     // (the step from the clock itself, as the frame's delta runs short while the frames are paced)
@@ -4255,7 +4271,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         else if (wb.phase === 'sit') {
           ff.cover = Math.min(1 - (1 - COVER_SIT) * quiltBack(wb.k), slept)
           bd.lie = 1 - (1 - SIT_LIE) * sitUp(wb.k)
-        } else if (wb.phase === 'stretch') { bd.lie = SIT_LIE; ff.cover = COVER_SIT }
+        } else if (wb.phase === 'stretch') {
+          bd.lie = SIT_LIE; ff.cover = COVER_SIT
+          // (item 1675: his glasses taken up from by his pillow and put on as his arms come down out of his stretch)
+          if (wb.k > WAKE_SPECS) bd.specs = false
+        }
         else { bd.phase = 'rise'; bd.t = RISE_S.sit; bd.sitOnly = false; bd.riseFrom = undefined; bd.lie = SIT_LIE; ff.cover = COVER_SIT }
       } else if (bd.phase === 'rise') {
         bd.t += dt
@@ -5013,13 +5033,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     // (item 1364: his folded futon in his arms, taken up or carried: where it is as he's drawn this frame, his palms on it (futonHeld))
     const futonHands = futonIn && futonHeld(b, m, bd.phase === 'rise', stairCarry)
-    // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back (put away: set by his pillow, from over him they were two stray
-    // lines), on again as he gets up off it, popped in)
+    // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back; item 1675, the owner's 「眼鏡放旁邊」: put down on the mattress at
+    // his right of the pillow (staff/specsAside), not shrunk away, and taken up and put on again of a morning as he's done stretching; his
+    // eyes a 3 each from as they come off to as they're on again)
     const sg = parts.glasses
     if (sg) {
-      const off = bedOn && !!bd.specs, so = specsOff.current
-      if (off !== so.off) { so.off = off; so.at = performance.now() }
-      sg.scale.setScalar(off ? 0 : Math.min(1, (performance.now() - so.at) / 160))
+      const off = bedOn && !!bd.specs, so = specsOff.current, now = performance.now()
+      if (off !== so.off) {
+        so.off = off
+        if (off) setBossBare(true)
+        putSpecs(sg, off, off ? scene.getObjectByName('boss-futon') ?? null : null, so, now)
+      } else if (!off && specsAway(sg, so)) putSpecs(sg, false, null, so, now)
+      if (stepSpecs(sg, so, now) && !off) setBossBare(false)
     }
     // (item 1568, the owner's 「睡覺如果有更衣，頭巾要拆下」: his tenugui off with his day's clothes of a night, his hair over his crown then;
     // of a morning brought down over his head as his hands go up its sides before the staff's door, a little loose, settled onto it, the knot
