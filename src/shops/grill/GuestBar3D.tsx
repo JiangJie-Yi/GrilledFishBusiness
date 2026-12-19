@@ -1823,6 +1823,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'toSakePass' | 'sakePour' | 'sakeUp' | 'sakeGo' | 'sakeSet'
     | 'toBowlPass' | 'bowlUp' | 'toRiceFill' | 'bowlRice' | 'toSoupFill' | 'bowlSoup' | 'bowlGo' | 'bowlSet'
     | 'toBowlWith' | 'bowlWith'
+    // (item 1604, おかわり: out to a customer's place for their own bowl, taken up off it, and back with it to the cooker (then bowlRice))
+    | 'toAgain' | 'againUp' | 'againBack'
     // (item 1381, the owner's 「記得丟垃圾或做資源回收時，要有該動作」: back from clearing with what's left on the plates or their empties,
     // to the bins by the sink first (guestbar/binToss): to the step out before them, waiting there for whoever's at them; in to them; the
     // rubbish lid lifted by hand, the plates scraped into it, the lid let down, the empties pushed in through the recycling's hole; then on
@@ -1870,6 +1872,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** (item 1595) taking a single bowl out in their hands, not on the tray (game/service/obon's carriedBy): decided as they set off with it
      * (or go for it), kept till it's set down (a two customers' tray down to one bowl after the first's stays a tray) */
     byHand?: boolean
+    /** (item 1604) the customer whose own bowl they're out for, to be filled again (おかわり), and their place */
+    again?: { guest: number; seat: number }
     /** (item 1210) whether the place being wiped in the getting ready had its paper down (taken up first); (item 1237) whether they're on
      * their way to a place to lay its new paper (else to wipe it) */
     prepTake?: boolean; prepLay?: boolean
@@ -2191,13 +2195,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** who fills them: the plater, or a server (index) who takes them straight out */
     by: 'plater' | number
     /** where it's got to: the rice being scooped, the soup ladled; to the counter with them (then they're the counter's: passQ) */
-    stage: 'rice' | 'soup' | 'toPass'
+    stage: 'rice' | 'soup' | 'toPass' | 'again'
     /** the row at the counter they're to be set down in (the plater's) */
     row?: number
     /** seconds into the filling's beats; how full each bowl is; the places the filling's posed from */
     t: number; riceFill: number; soupFill: number; W: FillAt | null
     /** the server carrying them out; lifting them onto the tray (0..1); setting them down at the place (0..1) */
-    server?: number; up?: number; down?: number }
+    server?: number; up?: number; down?: number
+    /** (item 1604) a customer's own bowl brought back from their place to be filled again (おかわり; stage 'again' while it's gone for): what
+     * was left in it, and where it was last in the server's hands (the bar's frame), its filling eased on from there */
+    own?: boolean; left?: number; from?: THREE.Vector3 }
   const bowlJob = useRef<BowlJob | null>(null)
   /** (item 1029) how many customers' bowls the third cook's filled this go (bowlRunGoes: on from the counter to the next, up to BOWL_RUN) */
   const bowlRun = useRef(0)
@@ -2213,6 +2220,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** (item 1595) a single bowl filled by the server and taken out in their hands: where it was as it was filled (the bar's frame), lifted
      * from there into their hands as `up` goes (from the counter's row, else) */
     from?: THREE.Vector3
+    /** (item 1604) a customer's own bowl taken up off their place to be filled again (`down` from 1, at the place, to 0, in the server's
+     * hands), with what's left in it (`fill`); `refill`, the bowl filled again and on its way back to them */
+    again?: boolean; fill?: number; refill?: boolean
     /** how long they've waited at the counter for a server (as the plating place's slots count it: readyFor) */
     wait: number }
   const passQ = useRef<PassBowls[]>([])
@@ -2240,7 +2250,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     const pass = b.row >= 0 ? passAt(b.row, b.rice ? 'rice' : 'soup') : b.from
     if (pass && b.up < 1) {
-      const k = b.up * b.up * (3 - 2 * b.up)
+      // (item 1603: one filled in their own hands left where it was filled till their hands are on it (GRAB), then up with them)
+      const u = b.from ? bowlLift(b.up) : b.up, k = u * u * (3 - 2 * u)
       out.lerpVectors(pass, out, k)
       out.y += Math.sin(Math.PI * k) * (b.from ? 0.015 : 0.04)
     }
@@ -2403,7 +2414,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const riceOk = RICE.kama.state === 'done' && RICE.rice > 0 && fill.rice, soupOk = soupReady(SOUP.pot, SOUP.left) && fill.soup
     // (what can be had of it now taken out first, the rest left asked for: the soup while the rice is still cooking, or the other way; one
     // not at the bar just now (in the toilet) passed over for the next, not keeping everyone after them waiting)
-    const k = BOWLS.want.findIndex((x) => ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0 && (at === undefined || guestSeat(x.guest) === at))
+    // (item 1604: not one's own bowl to be filled again: a server's to go for (againStart), no clean one out of the cabinets for it)
+    const k = BOWLS.want.findIndex((x) => !x.again && ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0 && (at === undefined || guestSeat(x.guest) === at))
     if (k < 0) return null
     const w = BOWLS.want[k], seat = guestSeat(w.guest)
     const rice = w.rice && riceOk, soup = w.soup && soupOk
@@ -2417,14 +2429,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const bowlsNow = () => {
     const fill = canFill(WARE.cab)
     const riceOk = RICE.kama.state === 'done' && RICE.rice > 0 && fill.rice, soupOk = soupReady(SOUP.pot, SOUP.left) && fill.soup
-    return BOWLS.want.some((x) => ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0)
+    return BOWLS.want.some((x) => !x.again && ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0)
   }
   /** (item 1098) how long (the game's minutes) the customer who's waited longest for bowls that can be filled now has waited since asking
    * for them (-1 none) */
   const fillableWait = () => {
     const fill = canFill(WARE.cab), now = minutesNow()
     const riceOk = RICE.kama.state === 'done' && RICE.rice > 0 && fill.rice, soupOk = soupReady(SOUP.pot, SOUP.left) && fill.soup
-    return BOWLS.want.reduce((m, x) => (((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0 ? Math.max(m, now - (x.min ?? now)) : m), -1)
+    return BOWLS.want.reduce((m, x) => (!x.again && ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0 ? Math.max(m, now - (x.min ?? now)) : m), -1)
   }
   /** (item 1098, the owner's 「我覺得打飯 + 味僧湯，可以交給服務員就好，動線規劃好即可。」) whether a customer's rice and soup are the servers'
    * to fill now (kitchenCrew's bowlsByServers): one of them in at their place and not gone home, the owner serving it all, or no crew; with
@@ -6836,6 +6848,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1005: and their tokkuri, poured, waiting at the station or on its way out: the Tester window's 874 saw one set down the minute its
     // customer was sent off at their time)
     if (sakeJob.current) ON_ITS_WAY.add(sakeJob.current.guest)
+    // (item 1604: and theirs whose own bowl's gone back to be filled again; and one who's asked for it and not been gone to yet: they wait
+    // for it as for anything else coming (game/guests/stay's HOLD_MAX at most), not up and out with their fish eaten)
+    if (bowlJob.current?.own) ON_ITS_WAY.add(bowlJob.current.guest)
+    for (const x of BOWLS.want) if (x.again) ON_ITS_WAY.add(x.guest)
     const sitting = (n: number) => shownRef.current.some((x) => x.seat === n && (x.phase === 'sit' || x.phase.startsWith('wc')))
     /** a slot of the plating place ready to go, for a customer sat at their place, that no server's on their way for */
     // (the one that's waited the longest, not the first along: in a rush the plating place's last slot waited behind the others coming
@@ -7166,7 +7182,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const ageOf = (g: number, at?: number) => (guestSeat(g) >= 0 ? tq - (at ?? tq) : -1)
           const jobAges = {
             // (item 1098: only with no server in to fill them)
-            bowls: atBar && !bowlJob.current && !bowlsToServers() && freeRow() >= 0 && bowlsNow() ? BOWLS.want.reduce((m, x) => Math.max(m, ageOf(x.guest, x.at)), -1) : -1,
+            bowls: atBar && !bowlJob.current && !bowlsToServers() && freeRow() >= 0 && bowlsNow() ? BOWLS.want.reduce((m, x) => (x.again ? m : Math.max(m, ageOf(x.guest, x.at))), -1) : -1,
             kitchen: atBar && !kitchenJob.current ? KITCHEN.want.reduce((m, x) => (stationBusy(x.id) ? m : Math.max(m, ageOf(x.guest, x.at))), -1) : -1,
             sake: atBar && !sakeJob.current ? SAKE.want.reduce((m, g) => Math.max(m, ageOf(g, SAKE_AT.get(g))), -1) : -1,
           }
@@ -9391,7 +9407,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       /** (item 207) what a server's filled themself, on their tray at once (no counter between), and the filling done */
       const trayFilled = (j: BowlJob) => {
-        passQ.current.push({ guest: j.guest, seat: j.seat, rice: j.rice, soup: j.soup, row: -1, server: wi, up: 1, down: 0, wait: 0 })
+        passQ.current.push({ guest: j.guest, seat: j.seat, rice: j.rice, soup: j.soup, row: -1, server: wi, up: 1, down: 0, wait: 0, ...(j.own ? { refill: true } : {}) })
         bowlJob.current = null
       }
       /** (item 1098) a customer's bowls begun by this server: the clean ones out of the cabinets, over to the cooker (or the pot) for them;
@@ -9404,6 +9420,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const to = b.rice ? riceStand() : soupFillAt().stand, path = kitchenRoute(w.pos, to)
         if (!path.length || path[path.length - 1].distanceTo(to) > 0.02) path.push(to.clone())
         go(path, b.rice ? 'toRiceFill' : 'toSoupFill')
+      }
+      /** (item 1604, おかわり) a customer at the bar who's asked for their bowl filled again (BOWLS.want's `again`, Roasting), the first asked
+       * whose bowl's at their place: claimed, and out to their place for it (the rice cooked and some in the pot). Whether they went */
+      const againStart = () => {
+        if (RICE.kama.state !== 'done' || RICE.rice <= 0) return false
+        const k = BOWLS.want.findIndex((x) => x.again && guestSeat(x.guest) >= 0 && RICE_SEATS.has(guestSeat(x.guest)))
+        if (k < 0) return false
+        const a = BOWLS.want[k], seat = guestSeat(a.guest)
+        BOWLS.want.splice(k, 1)
+        bowlJob.current = { guest: a.guest, seat, rice: true, soup: false, by: wi, server: wi, stage: 'again', t: 0, riceFill: 0, soupFill: 0, W: null, own: true }
+        w.again = { guest: a.guest, seat }
+        go(outWay(wi, w.pos, seat), 'toAgain')
+        return true
       }
       /** the bowls filled and on the tray: out to the customer with them; (item 1098) their food ready, over to the plating place for it
        * first, the bowls either side of where its plate goes, and out with it (as with bowls taken up at the counter with it, item 207) */
@@ -9442,7 +9471,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       /** (item 1029) how long the oldest of those sat at the bar has waited for their bowls, or their tokkuri (the game's minutes; -1 none) */
       const oldestWait = (kind: 'bowls' | 'sake') => {
         const now = minutesNow()
-        return kind === 'bowls' ? BOWLS.want.reduce((m, x) => Math.max(m, guestSeat(x.guest) >= 0 ? now - (x.min ?? now) : -1), -1)
+        return kind === 'bowls' ? BOWLS.want.reduce((m, x) => (x.again ? m : Math.max(m, guestSeat(x.guest) >= 0 ? now - (x.min ?? now) : -1)), -1)
           : SAKE.want.reduce((m, g) => Math.max(m, guestSeat(g) >= 0 ? now - (SAKE_MIN.get(g) ?? now) : -1), -1)
       }
       const platerSwamped = (kind: 'bowls' | 'sake', second = false) => {
@@ -9501,7 +9530,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const jobs = helperJobs({ free, serversBusy, foodWait: ready >= 0 ? firstFor.current[ready] : -1, bowlsWait,
               boxWait: box ? mNow - (box.readyMin ?? mNow) : -1,
               // (item 1098: the servers' with both busy, as the third cook's were with him at a job of his own)
-              swampedBowls: !!STATION_OBJ.group && !bowlJob.current && BOWLS.want.length > 0
+              swampedBowls: !!STATION_OBJ.group && !bowlJob.current && BOWLS.want.some((x) => !x.again)
                 && (bowlsToServers() ? serversBusy && oldestWait('bowls') >= HELP_AFTER : platerSwamped('bowls', true)),
               swampedSake: !!STATION_OBJ.group && !sj && SAKE.want.length > 0 && platerSwamped('sake', true),
               pouredWait: poured ? minutesNow() - (SAKE_MIN.get(sj.guest) ?? minutesNow()) : -1,
@@ -9624,7 +9653,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // carry out apart from the food: the customer whose food's ready with their bowls to fill has them filled on the way to it and goes
           // out with both on one tray; others' as soon as there's nothing ready to carry, or ahead of what's plated that's waited less
           // (kitchenCrew's bowlsBeforeFood))
-          const fills = !!STATION_OBJ.group && !SHOP.leaving && open && (duty !== 'dish' || nServers < 2) && !bowlJob.current && BOWLS.want.length > 0 && bowlsToServers()
+          const fills = !!STATION_OBJ.group && !SHOP.leaving && open && (duty !== 'dish' || nServers < 2) && !bowlJob.current && BOWLS.want.some((x) => !x.again) && bowlsToServers()
           if (fills && ready >= 0) {
             const b = nextBowls(PLATING.slots[ready]!.seat)
             if (b) { fillFor(b, ready); return }
@@ -9651,6 +9680,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1300, the owner's 「在閉店時，會隨機觸發去拿飲料喝」: the shop shut and the floor his, free at his fire (CAT_FEED.free: nothing
           // asked of him, the player not at his fire), no cat calling: now and then a drink of his own from the fridges (sipStart))
           if (ownerServes && !open && !SHOP.leaving && CAT_FEED.free && !CAT_FEED.call && sipStart(false)) return
+          // (item 1604, おかわり: a customer at the bar who's asked for another bowl of rice: their own bowl gone for, filled again at the cooker
+          // and brought back to them (one bowl job at a time; not the second cook's, nor the dishes' while the floor has another). Before the
+          // new customers' bowls: in a rush those took every free turn of the one bowl job, and one who'd asked (the probe's, 19 s of it at x2)
+          // ate the last of their fish and went without it)
+          if (STATION_OBJ.group && open && !SHOP.leaving && wi !== H && (duty !== 'dish' || nServers < 2) && !bowlJob.current && againStart()) return
           // (a customer's rice and soup waiting at the serving counter (items 205, 206): over for them and out to them on the tray; with no one
           // in the kitchen to fill them (the owner serving it all), filled by the server, at the cooker and the pot, and taken straight out)
           if (STATION_OBJ.group && !SHOP.leaving && (duty !== 'dish' || nServers < 2)) {
@@ -10480,8 +10514,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const mine = passQ.current.filter((b) => b.server === wi)
         if (!mine.length) go(kitchenRoute(homeOf(wi).at, w.pos), 'back')
         else {
-          for (const b of mine) b.up = Math.min(1, w.t / BOWL_UP_S)
-          if (w.t >= BOWL_UP_S) {
+          // (item 1603: one filled in their own hands: their hands onto it first (GRAB_S), then up with it over BOWL_UP_S)
+          const len = mine.some((b) => b.from) ? GRAB_S + BOWL_UP_S : BOWL_UP_S
+          for (const b of mine) b.up = Math.min(1, w.t / len)
+          if (w.t >= len) {
             // (on the tray: back across the kitchen to their place, out through their gate, along the aisle and in beside the first customer)
             go(outWay(wi, w.pos, mine[0].seat), 'bowlGo')
           }
@@ -10493,7 +10529,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.phase = 'bowlSet'
         faceBar(w, b.seat)
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, LINES[lang].sideServe(b.guest, b.rice, b.soup), 2600))
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, b.refill ? LINES[lang].againServe(b.guest) : LINES[lang].sideServe(b.guest, b.rice, b.soup), 2600))
         lookUpAt(b.seat, w.pos)
       })
       else if (w.phase === 'bowlSet') {
@@ -10511,6 +10547,54 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           else go(backPath(wi, seat).slice(0, -1).concat(w.pos.clone()), 'back')
         }
       }
+      // (item 1604, おかわり: at the customer's place for their own bowl: a word, and it's taken up off their place into the server's hands
+      // (their place's bowl now the one in their hands: SeatBowls no longer draws it), back with it to the cooker the way they came, and
+      // filled again there (bowlRice, `own`), then out to them as any bowl filled by a server; they gone meanwhile, or their bowl not at
+      // their place, back without it; gone by the time it's at the cooker, it's put in the sink)
+      else if (w.phase === 'toAgain') walk(() => {
+        const a = w.again, j = bowlJob.current
+        if (!a || !j || j.stage !== 'again' || !guestSits(a.guest, a.seat) || !RICE_SEATS.has(a.seat) || !BOWLS.setAt.has(`rice:${a.seat}`)) {
+          if (j && j.stage === 'again' && j.server === wi) bowlJob.current = null
+          w.again = undefined
+          go(backPath(wi, a?.seat ?? nearestSeat(w.pos)).slice(0, -1).concat(w.pos.clone()), 'back')
+          return
+        }
+        faceBar(w, a.seat)
+        const id = ownerServes ? 'owner' : crewAt(wi)?.id
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, LINES[lang].againTake(a.guest), 2600))
+        lookUpAt(a.seat, w.pos)
+        const fill = leftOf(`rice:${a.seat}`)
+        RICE_SEATS.delete(a.seat); BOWLS.setAt.delete(`rice:${a.seat}`); BOWLS.ver++
+        passQ.current.push({ guest: a.guest, seat: a.seat, rice: true, soup: false, row: -1, server: wi, up: 1, down: 1, wait: 0, again: true, fill })
+        j.left = fill
+        w.byHand = true
+        w.phase = 'againUp'; w.t = 0
+      })
+      else if (w.phase === 'againUp') {
+        const b = passQ.current.find((x) => x.server === wi && x.again)
+        if (b) b.down = Math.max(0, 1 - w.t / BOWL_SET_S)
+        if (!b || w.t >= BOWL_SET_S) {
+          // (back to the cooker with it the way they came out (outWay's, the other way round), from where they stand)
+          const stand = riceStand(), way = outWay(wi, stand, w.again?.seat ?? nearestSeat(w.pos)).reverse()
+          if (way.length) way[0] = w.pos.clone(); else way.push(w.pos.clone())
+          if (way[way.length - 1].distanceTo(stand) > 0.02) way.push(stand.clone())
+          go(way, 'againBack')
+        }
+      }
+      else if (w.phase === 'againBack') walk(() => {
+        const b = passQ.current.find((x) => x.server === wi && x.again), j = bowlJob.current, a = w.again
+        w.again = undefined
+        const from = b ? handBowlAt(b, handAt(), new THREE.Vector3()) : undefined
+        if (b) passQ.current = passQ.current.filter((x) => x !== b)
+        if (!j || j.stage !== 'again' || !a || !guestSits(a.guest, a.seat)) {
+          if (b) { WARE.sink = addWares(WARE.sink, { rice: 1, soup: 0, renge: 0 }); WARE.ver++ }
+          if (j && j.stage === 'again') bowlJob.current = null
+          go(kitchenRoute(homeOf(wi).at, w.pos), 'back')
+          return
+        }
+        j.stage = 'rice'; j.W = riceFillAt(); j.t = 0; j.riceFill = j.left ?? 0; j.from = from
+        w.yaw = Math.atan2(j.W.face.x, j.W.face.z); w.phase = 'bowlRice'; w.t = 0
+      })
       else if (w.phase === 'pickup' && (w.pick !== undefined || pickupReady(w.slot, w.t))) {
         if (w.pick === undefined) {
           // (what's set out for the seat taken up off the plating place, once nothing more's flying to it: its plate, if one's laid there, onto the
@@ -11962,23 +12046,30 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const f = frame.current, b = passQ.current.find((x) => x.server === wi)
         if (!w.byHand || !f || wi >= HAND_BOWL_HANDS.length || !b) return false
         const toPass = w.phase === 'toBowlPass' ? w.len - rampedAlong(w.t, w.len) : Infinity
-        if (toPass >= BOWL_AHEAD && w.phase !== 'bowlUp' && w.phase !== 'bowlGo' && w.phase !== 'bowlSet') return false
+        if (toPass >= BOWL_AHEAD && w.phase !== 'bowlUp' && w.phase !== 'bowlGo' && w.phase !== 'bowlSet' && w.phase !== 'againUp' && w.phase !== 'againBack') return false
         const yaw = w.look ?? w.yaw, H2 = HAND_BOWL_HANDS[wi], at = handBowlAt(b, handAt(), HAND_BOWL_AT)
         // (their own +x: the hand StaffFigure puts on that side's at its side, the other under it, a little the other way. At a counter, coming
         // up to it, taking it up and setting it down at the place, both at its sides up its walls (HAND_GRIP_UP: the hands' bottoms over the
         // counter's top it stands on), set down with both hands; the left under it only as they walk with it, slid under in the way's first
         // HAND_IN (down its side, then in under it) and out again in its last: the hands are as big as the bowl, and one under it as it was
-        // taken up or set down was in the counter's top. Filled in their own hands (b.from): under it from the first)
+        // taken up or set down was in the counter's top. Filled in their own hands (b.from): the same, their hands onto it first (item 1603))
         HAND_RT.set(Math.cos(yaw), 0, -Math.sin(yaw))
-        const walked = w.phase === 'bowlGo' ? rampedAlong(w.t, w.len) : 0
-        const held = w.phase === 'bowlGo' ? Math.min(b.from ? 1 : THREE.MathUtils.smoothstep(walked, 0, HAND_IN), THREE.MathUtils.smoothstep(w.len - walked, 0, HAND_IN))
-          : w.phase === 'bowlUp' && b.from ? 1 : 0
+        // (item 1604: and walking back to the cooker with a customer's own bowl, to fill it again)
+        const walking = w.phase === 'bowlGo' || w.phase === 'againBack'
+        const walked = walking ? rampedAlong(w.t, w.len) : 0
+        const held = walking ? Math.min(THREE.MathUtils.smoothstep(walked, 0, HAND_IN), THREE.MathUtils.smoothstep(w.len - walked, 0, HAND_IN)) : 0
         const down = THREE.MathUtils.smoothstep(held, 0, 0.5), under = THREE.MathUtils.smoothstep(held, 0.5, 1)
         f.localToWorld(H2.left.copy(at).addScaledVector(HAND_RT, -HAND_SIDE + (HAND_SIDE - 0.006) * under).setY(at.y + HAND_GRIP_UP - (HAND_GRIP_UP + HAND_UNDER) * down))
         f.localToWorld(H2.right.copy(at).addScaledVector(HAND_RT, HAND_SIDE).setY(at.y + HAND_GRIP_UP + (HAND_SIDE_UP - HAND_GRIP_UP) * held))
         const up = b.up * b.up * (3 - 2 * b.up)
-        if (b.from && b.up < 1) { H2.left.lerpVectors(HAND_BOWL_FROM[wi].left, H2.left, up); H2.right.lerpVectors(HAND_BOWL_FROM[wi].right, H2.right, up) }
-        handLean = w.phase === 'bowlSet' ? BOWL_LEAN * Math.sin(Math.PI * b.down) : w.phase === 'bowlUp' ? (b.from ? 0 : BOWL_LEAN * (1 - up))
+        // (item 1603: from where they were as they filled it (the left steadying it at its rim, the right on the cooker's lid or the ladle)
+        // onto its sides where it stands, before it's taken up: the left was eased from the rim to under it as it rose, the bowl coming up out
+        // of their hands, the left 5 cm over its rim a third of the way)
+        if (b.from && b.up < GRAB) {
+          const g = THREE.MathUtils.smoothstep(b.up, 0, GRAB)
+          H2.left.lerpVectors(HAND_BOWL_FROM[wi].left, H2.left, g); H2.right.lerpVectors(HAND_BOWL_FROM[wi].right, H2.right, g)
+        }
+        handLean = w.phase === 'bowlSet' || w.phase === 'againUp' ? BOWL_LEAN * Math.sin(Math.PI * b.down) : w.phase === 'bowlUp' ? (b.from ? 0 : BOWL_LEAN * (1 - up))
           : w.phase === 'toBowlPass' ? BOWL_LEAN * Math.min(1, Math.max(0, 1 - toPass / BOWL_AHEAD)) : 0
         return true
       }
@@ -12494,7 +12585,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (j && j.W && (j.stage === 'rice' || j.stage === 'soup')) {
         const filling = j.by === 'plater' ? (platerRun.current.phase === 'riceBowl' || platerRun.current.phase === 'soupBowl')
           : (waiters.current[j.by]?.phase === 'bowlRice' || waiters.current[j.by]?.phase === 'bowlSoup')
-        if (filling) pose = j.stage === 'rice' ? riceFillPose(j.W, j.t) : soupFillPose(j.W, j.t)
+        if (filling) pose = j.stage === 'rice' ? riceFillPose(j.W, j.t, !!j.own) : soupFillPose(j.W, j.t)
       }
       BOWL_HANDS_ON.v = !!pose && !!f
       BOWL_CARRY_ON.v = false
@@ -12509,7 +12600,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (where each bowl is, and how full)
       let riceAt: THREE.Vector3 | null = null, soupAt: THREE.Vector3 | null = null
       if (j) {
-        if (pose && j.stage === 'rice') { j.riceFill = pose.fill; riceAt = pose.bowl }
+        if (pose && j.stage === 'rice') {
+          // (item 1604: their own bowl, what was left in it in it still; from where it was in the server's hands as they came up to the cooker,
+          // eased to where the filling has it)
+          j.riceFill = j.own ? Math.max(pose.fill, j.left ?? 0) : pose.fill; riceAt = pose.bowl
+          if (j.own && j.from && riceAt && j.t < AGAIN_EASE) riceAt = j.from.clone().lerp(riceAt, THREE.MathUtils.smoothstep(j.t, 0, AGAIN_EASE))
+        }
         if (pose && j.stage === 'soup') { j.soupFill = pose.fill; soupAt = pose.bowl; if (j.rice) riceAt = null }
         // (in front of them, in their hands, as they go to the counter, or to the pot with the rice)
         const holder = j.by === 'plater' ? platerRun.current : waiters.current[j.by]
@@ -12586,7 +12682,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
           return onTray
         }
-        if (b.rice) { const at = place('rice'); if (at) mv.rice.push({ key: `pass:rice:${b.guest}`, at, yaw: 0 }) }
+        if (b.rice) { const at = place('rice'); if (at) mv.rice.push(b.again ? { key: `pass:rice:${b.guest}`, at, yaw: 0, fill: b.fill ?? 0 } : { key: `pass:rice:${b.guest}`, at, yaw: 0 }) }
         if (b.soup) { const at = place('soup'); if (at) mv.soup.push({ key: `pass:soup:${b.guest}`, at, yaw: 0 }) }
         if (b.dish) {
           const at = place('dish')
@@ -13759,8 +13855,16 @@ const HAND_GRIP_UP = 0.048, HAND_IN = 0.5
 const HAND_BOWL_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 /** (item 1595) where the hands were at the cooker or the pot (the world's) as the one who filled it took it up from there: eased from */
 const HAND_BOWL_FROM = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+/** (item 1603) a bowl filled in their own hands: how long their hands take to come onto its sides where it was filled (game seconds), before
+ * it's taken up over BOWL_UP_S; the share of the whole of its taking up that is (its `up`); and how far up it is at an `up` */
+const GRAB_S = 0.2
+const GRAB = GRAB_S / (GRAB_S + BOWL_UP_S)
+const bowlLift = (up: number) => Math.max(0, (up - GRAB) / (1 - GRAB))
 /** (item 1595) the phases a server taking a single bowl out is going for it or has it in their hands, the tray put by; and scratch */
-const HAND_BOWL_PHASES = new Set(['toBowlPass', 'bowlUp', 'bowlGo', 'bowlSet'])
+const HAND_BOWL_PHASES = new Set(['toBowlPass', 'bowlUp', 'bowlGo', 'bowlSet', 'againUp', 'againBack'])
+/** (item 1604) how long (s) a customer's own bowl, brought back to the cooker in the server's hands, takes to come from there to where the
+ * filling has it (in the left hand as the lid comes off) */
+const AGAIN_EASE = 0.3
 const HAND_RT = new THREE.Vector3(), HAND_BOWL_AT = new THREE.Vector3()
 /** (item 1595) dev `__handCarry.on = false`: a single bowl on the tray, as before (for pictures before and after) */
 const HAND_CARRY = { on: true }

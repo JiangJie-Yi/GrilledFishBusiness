@@ -1760,8 +1760,13 @@ export const PREP_JOB = keep(import.meta.hot, 'PREP_JOB', { id: null as string |
  * change, for the drawing to see.
  */
 // (`at` on each wanted: when it was asked for (performance.now()), item 835: the third cook's jobs taken whichever's waited longest)
-export const BOWLS = keep(import.meta.hot, 'BOWLS', { want: [] as { guest: number; rice: boolean; soup: boolean; at?: number; min?: number }[], asked: new Set<number>(), got: new Set<string>(),
+// (item 1604: `again`, a second bowl of rice asked for (おかわり): their own bowl taken up off their place by a server, filled again at the
+// cooker and brought back)
+export const BOWLS = keep(import.meta.hot, 'BOWLS', { want: [] as { guest: number; rice: boolean; soup: boolean; at?: number; min?: number; again?: boolean }[], asked: new Set<number>(), got: new Set<string>(),
   setAt: new Map<string, number>(), ver: 0 })
+/** (item 1604) those at the bar who've had the question of another bowl of rice put this visit (おかわり: game/guests/okawari), asked for
+ * or not: once a visit. Its own keep, not one of BOWLS': a page kept through a hot update keeps the BOWLS it had, without it */
+export const RICE_AGAIN = keep(import.meta.hot, 'RICE_AGAIN', new Set<number>())
 /**
  * The kitchen's made-to-order dishes (items 461, 469: data/kitchenDishes): Roasting asks for each a customer's ordered (`want`: the
  * customer and the dish; `asked`, each customer's asked for), the third cook makes it at its station (`cooking`: which, where, how far
