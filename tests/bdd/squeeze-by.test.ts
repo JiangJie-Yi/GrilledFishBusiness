@@ -15,21 +15,23 @@ const BOSS = { head: 0.55, deep: 0.64, belly: 0.68, headIn: 0.37, bellyIn: 0.31 
 const STAFF = { head: 0.56, deep: 0.6, body: 0.48 }
 /** room to spare not to touch */
 const SPARE = 0.015
-/** the floor outside the gate as the shop's floor map had it (12-19, its 10 cm squares' middles): where a round body 0.35 each way (`room`) or
- * 0.14 (`turned`, one turned sideways) stands clear. From the gate's line out along the doorway's middle to the first counter's aisle, between
- * the bar's stools (the end one, stool 3, by the gate) and the benches; the genkan's step 0.44 along from the middle */
+/** the floor outside the gate as the shop's floor map had it (12-19, after item 1678 slid the kitchen 0.4 along the bar; its 10 cm squares'
+ * middles): where a round body 0.35 each way (`room`) or 0.14 (`turned`, one turned sideways) stands clear. From the gate's line out along the
+ * doorway's middle (0.4 wide for the round body now, 0 before item 1678) to the first counter's aisle, between the bar's stools (the end one,
+ * stool 3, by the gate) and the benches; the genkan's step 0.64 along from the middle */
 function room(s: number, a: number) {
   const i = Math.round(s * 10) / 10, j = Math.round(a * 10) / 10
-  if (i <= -1.6 && i >= -2.5) return j >= -2.5 && j <= 0
-  if (i <= -1.4 && i >= -1.5) return (j >= -2.5 && j <= -2.0) || (j >= -0.8 && j <= 0)
-  if (i <= -0.3 && i >= -1.3) return j === 0
+  if (i <= -1.6 && i >= -2.5) return j >= -2.5 && j <= 0.2
+  if (i <= -1.4 && i >= -1.5) return (j >= -2.5 && j <= -2.2) || (j >= -1.0 && j <= 0.2)
+  if (i <= -0.7 && i >= -1.3) return j >= -0.2 && j <= 0.2
+  if (i <= -0.3 && i >= -0.6) return j >= -0.2 && j <= 0.1
   return false
 }
 function turned(s: number, a: number) {
   const i = Math.round(s * 10) / 10, j = Math.round(a * 10) / 10
-  if (i <= -1.4 && i >= -2.7) return j >= -2.5 && j <= 0.2
-  if (i <= -1.2 && i >= -1.3) return (j >= -2.5 && j <= -1.9) || (j >= -0.9 && j <= 0.2)
-  if (i <= -0.1 && i >= -1.1) return j >= -0.2 && j <= 0.2
+  if (i <= -1.4 && i >= -2.7) return j >= -2.5 && j <= 0.4
+  if (i <= -1.2 && i >= -1.3) return (j >= -2.5 && j <= -2.1) || (j >= -1.1 && j <= 0.4)
+  if (i <= -0.1 && i >= -1.1) return j >= -0.4 && j <= 0.4
   return false
 }
 /** his ways out through the gate (12-13: straight out along the doorway's middle to the aisle's, then along it) as [s, a] points: turning along
