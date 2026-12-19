@@ -18,6 +18,7 @@ import { crewOf, onShift as worksOn, type Rota, type Shift } from '@/game/staff/
 import { dayPay } from '@/game/world/hours'
 import { Avatar } from '@/ui/art/Avatar'
 import { Relations } from './Relations'
+import type { Ties } from '@/game/staff/romance'
 import { bondOf, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, stageOf } from '@/game/staff/affinity'
 import { DORM_CAP, lodgeWhy, wantsLodging } from '@/game/staff/lodging'
 import type { GiftId } from '@/game/staff/gifts'
@@ -47,6 +48,8 @@ type Props = {
    * out to dinner again (0: now) and what it'd cost; a word of praise for one of them, the dinner for those on today. (Item 1679) the same of
    * the staff trip, all of them hired, on a day the shop's shut */
   pairs: Record<string, number>
+  /** (item 1684) what's between each pair beyond their bond: going out, at odds (game/staff/romance) */
+  ties?: Ties
   atmos: number
   mealWait: number
   mealCost: number
@@ -106,7 +109,7 @@ const Stat = ({ label, v }: { label: string; v: number }) => (
  * fill it. (Buying in is done on the 試做 board itself, tag by tag.)
  */
 export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, recipes, ledger, shopOpen = false, rollsLeft, onRoll, today, onShift,
-  pairs, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
+  pairs, ties, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
   onLodge, onGift, onStay, bossFatigue = 0 }: Props) {
   const roles = ROLES[dish.id] ?? []
   const people = CANDIDATES[dish.id] ?? []
@@ -186,7 +189,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
         <button type="button" className="panel-x" onClick={onClose} aria-label={t('關閉', '閉じる')}>×</button>
       </header>
       {tab === 'book' ? book : tab === 'recipes' ? recipes : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
-        : tab === 'bonds' ? <div className="ofc-bonds"><Relations people={people} hired={hired} pairs={pairs} atmos={atmos} today={today} lang={lang}
+        : tab === 'bonds' ? <div className="ofc-bonds"><Relations people={people} hired={hired} pairs={pairs} ties={ties} atmos={atmos} today={today} lang={lang}
           cash={cash} lodgers={lodgers} roleName={roleName} onGift={onGift} onStay={onStay} /></div> : (
         <div className="ofc-staff" onScroll={(e) => { e.currentTarget.querySelector('.ofc-roster-bar')?.classList.toggle('is-scrolled', e.currentTarget.scrollTop > 2) }}>
           {/* the team as it stands, a strip of seats by job (the owner's: the big cards took over half the panel): the owner, then each job's

@@ -104,6 +104,8 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-dorm-key path { fill: #d9a441; stroke: #6b4a30; stroke-width: 1; }
 /* (his companion's heart (item 696), by her face and in the key; one asking him something, a bubble by hers) */
 .rel-heart { fill: #d9546e; stroke: #7a2a3a; stroke-width: 0.8; }
+/* (item 1684) a couple at odds: their heart cracked and greyed */
+.rel-heart.is-spat { fill: #a8908a; stroke: #5a4440; }
 .rel-ask-mark path { fill: #fffaf0; stroke: #6b4a30; stroke-width: 1; }
 .rel-ask-mark circle { fill: #6b4a30; }
 /* (a face on the chart: a button, the one shown in full ringed (item 696)) */
