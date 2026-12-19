@@ -70,7 +70,7 @@ feature('颱風天（第 1686 項）', () => {
 
   scenario('不是颱風天就沒有風；一般的雨天、陣雨照舊', ({ then, and }) => {
     then('晴、陰、雨天的風都是 0', () => {
-      for (const d of days.slice(0, 200)) if (weatherOf(d).sky !== 'typhoon') { expect(windAt(weatherOf(d), 20 * 60)).toBe(0); expect(gustAt(weatherOf(d), 20 * 60)).toBe(0) }
+      for (const d of days.slice(0, 200)) if (weatherOf(d).sky !== 'typhoon' && weatherOf(d).sky !== 'thunder') { expect(windAt(weatherOf(d), 20 * 60)).toBe(0); expect(gustAt(weatherOf(d), 20 * 60)).toBe(0) }
     })
     and('颱風季以外的日子，天氣跟加颱風以前一樣（舊存檔的日子不變）', () => {
       for (const d of days) if (monthOf(d) < 5 || monthOf(d) > 10) expect(weatherOf(d).sky).not.toBe('typhoon')

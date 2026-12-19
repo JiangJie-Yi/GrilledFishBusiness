@@ -204,8 +204,8 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       </Movable>
       <Movable id="till-mat" label="木質台座（含抽屜）">
       <group position={at} rotation-y={yaw}>
-      {/* the walnut stand the reader, the printer, the pens and the tablet stand on (blender/tilldesk.py); its drawers, the shop's spare money in them, open
-          with a click, lock with one on their keyholes (not batched) */}
+      {/* the walnut stand the reader, the printer, the pens and the tablet stand on (blender/tilldesk.py); its drawers, the shop's spare money in them,
+          opened by the owner's key ring dragged to their locks, shut and locked with a click (not batched) */}
       <group position={[-0.21, top, -0.005]}>
         <TillMatLive editing={() => getEdit().on} />
       </group>
@@ -243,8 +243,9 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         <group position={at} rotation-y={yaw}><TillBoxes part="manual" lang={lang} /></group>
       </Movable>
       {/* (item 1589, the owner's 「…重新拓完後都集中在側邊，像掛鑰匙圈那樣，然後統一由這支開啟或鎖這兩個抽屜」: the shop's keys on one ring (till/TillKeys),
-          hung on a little hook on the walnut stand's left side; its door key opens either drawer, sent for by a click on the drawer) */}
-      <Movable id="till-keyring" label="鑰匙圈">
+          hung on a little hook on the walnut stand's left side; its door key opens either drawer. Item 1637, the owner's 「然後要叫老闆的鑰匙圈」: the
+          owner's key ring, dragged off its hook and its key touched to a drawer's lock) */}
+      <Movable id="till-keyring" label="老闆的鑰匙圈">
         <group position={at} rotation-y={yaw}>
           <group position={[-0.21 + KEY_RING_ON_STAND[0], top + KEY_RING_ON_STAND[1], -0.005 + KEY_RING_ON_STAND[2]]}><TillKeyRing editing={() => getEdit().on} /></group>
         </group>

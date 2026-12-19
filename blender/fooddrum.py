@@ -64,6 +64,17 @@ PROF = [(0.205, 0.000), (0.214, 0.100), (0.221, 0.108), (0.221, 0.132), (0.217, 
 INSIDE_FROM = 12          # the bands from this ring on are its inside (the rim's inner edge and the wall down to the floor)
 RIM_TOP = 0.640
 FLOOR_Y = 0.380
+# (item 1704, the owner's 「廚餘桶要有腳踏板，人在互動的時候需要有。」: a pedal bin's works (game/service/drumPedal, the same numbers): a
+# steel lever each side of its foot (LEVER_X across, its middle; LEVER_T square) on one pivot (y, z), on brackets out of its wall
+# (PEDAL_BRACKET: from inside its wall, to across); the pedal across their front ends 10 cm out past its lid's lip (a foot on it clear of the drum) (its middle PEDAL_FRONT forward of the pivot, its front edge
+# PEDAL_EDGE, its back edge PEDAL_BACK_EDGE, 8 mm thick), their back ends LEVER_BACK behind the pivot; from each a rod up the drum's back
+# (ROD_X across, ROD_T square) to its pin on a tab off the lid (TAB_PIN: y, z, the lid shut), the tab an L from the lid's skirt out to it)
+PEDAL_PIVOT = (0.08, 0.12)
+PEDAL_FRONT, PEDAL_EDGE, PEDAL_BACK_EDGE, PEDAL_T = 0.195, 0.27, 0.12, 0.008
+LEVER_X, LEVER_T, LEVER_BACK = 0.24, 0.012, 0.34
+PEDAL_BRACKET = (0.15, 0.232)
+ROD_X, ROD_T = 0.256, 0.01
+TAB_PIN = (0.585, -0.245)
 # (its lid: under it 6 mm over the rim, its skirt 3 mm out from the lip and down 2.4 cm round it, its top 2.4 cm over the rim)
 LID = [(0.262, 0.646), (0.262, 0.622), (0.268, 0.622), (0.268, 0.652), (0.256, 0.664)]
 LID_TOP = 0.664
@@ -146,6 +157,9 @@ bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 for sx in (-1, 1):
     add_box(bm, (sx * 0.256, 0.556, 0.0), (0.04, 0.024, 0.13), 0)
     add_box(bm, (sx * 0.13, 0.600, -0.270), (0.034, 0.03, 0.036), 2)
+    # (item 1704: the pedal's levers' pivot brackets, one each side of its foot, out from its wall to 2 mm short of the levers)
+    add_box(bm, (sx * (PEDAL_BRACKET[0] + PEDAL_BRACKET[1]) / 2, PEDAL_PIVOT[0], PEDAL_PIVOT[1]),
+            (PEDAL_BRACKET[1] - PEDAL_BRACKET[0], 0.03, 0.03), 2)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 body = link("FoodDrumBody", bm, (M["blue"], M["inner"], M["dark"]))
 body.data.set_sharp_from_angle(angle=math.radians(35))
@@ -161,6 +175,11 @@ ladder_fill(bm, lr[-1])
 add_box(bm, (0.0, 0.645, 0.279), (0.11, 0.014, 0.022))
 for sx in (-1, 1):
     add_box(bm, (sx * 0.075, 0.612, -0.276), (0.04, 0.026, 0.02))
+    # (item 1704: the rod's tab, an L off its skirt's back corner: back along from the skirt, out across past the rod's pin, a plate down
+    # beside the rod to its pin)
+    add_box(bm, (sx * 0.16, 0.638, -0.235), (0.012, 0.012, 0.034))
+    add_box(bm, (sx * 0.202, 0.638, TAB_PIN[1]), (0.096, 0.012, 0.012))
+    add_box(bm, (sx * 0.243, (TAB_PIN[0] - 0.007 + 0.644) / 2, TAB_PIN[1]), (0.014, 0.644 - TAB_PIN[0] + 0.007, 0.012))
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 lid = link("FoodDrumLid", bm, (M["blue"],))
 lid.data.set_sharp_from_angle(angle=math.radians(35))
@@ -168,6 +187,38 @@ lid.data.set_sharp_from_angle(angle=math.radians(35))
 hinge = P(0.0, HINGE[0], HINGE[1])
 lid.data.transform(Matrix.Translation(-hinge))
 lid.location = hinge
+
+# ---------------------------------------------------------------- (item 1704) the pedal and its rods
+# ("FoodDrumPedal": the levers and the pedal across them, its origin on the pivot: the game turns it about x, its front down. "FoodDrumRod":
+# the two rods, its origin on their foot pins, straight up from there; the game puts it at the levers' ends and turns it about x to the
+# tabs' pins: as it stands shut, turned the little it leans back to them)
+bm = bmesh.new()
+py, pz = PEDAL_PIVOT
+for sx in (-1, 1):
+    add_box(bm, (sx * LEVER_X, py, pz + (PEDAL_EDGE - LEVER_BACK) / 2 - 0.005), (LEVER_T, LEVER_T, PEDAL_EDGE + LEVER_BACK + 0.01), 2)
+add_box(bm, (0.0, py, pz + (PEDAL_BACK_EDGE + PEDAL_EDGE) / 2), (2 * LEVER_X + LEVER_T, PEDAL_T, PEDAL_EDGE - PEDAL_BACK_EDGE), 2)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+pedal = link("FoodDrumPedal", bm, (M["dark"],), smooth=False)
+piv = P(0.0, py, pz)
+pedal.data.transform(Matrix.Translation(-piv))
+pedal.location = piv
+foot_pin = (py, pz - LEVER_BACK)
+ROD_LEN = math.hypot(TAB_PIN[0] - foot_pin[0], TAB_PIN[1] - foot_pin[1])
+bm = bmesh.new()
+for sx in (-1, 1):
+    add_box(bm, (sx * ROD_X, ROD_LEN / 2, 0.0), (ROD_T, ROD_LEN + 0.008, ROD_T), 2)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+rod = link("FoodDrumRod", bm, (M["dark"],), smooth=False)
+rod.location = P(0.0, foot_pin[0], foot_pin[1])
+# (leaning back to the tabs' pins: turned about x by the lean, as three turns it (Blender's x the same axis and sense))
+rod.rotation_euler = (math.atan2(TAB_PIN[1] - foot_pin[1], TAB_PIN[0] - foot_pin[0]), 0.0, 0.0)
+print("FOODDRUM_ROD_LEN", round(ROD_LEN, 4))
+# (clear: the levers outside the drum's foot and lowest hoop, the pedal's back edge before its foot, its front edge's underside off the ground
+# trodden right down (game/service/drumPedal's PEDAL_DOWN, about 9.5 degrees: 10 for the check))
+assert LEVER_X - LEVER_T / 2 - PROF[3][0] > 0.01, "lever on the hoop"
+assert pz + PEDAL_BACK_EDGE - PROF[1][0] > 0.015, "pedal on the foot"
+assert py - PEDAL_T / 2 - PEDAL_EDGE * math.sin(math.radians(10)) > 0.015, "pedal on the ground"
+assert PEDAL_BRACKET[1] < LEVER_X - LEVER_T / 2 - 0.001 and ROD_X - ROD_T / 2 > 0.243 + 0.007, "bracket or rod on the lever or tab"
 
 # ---------------------------------------------------------------- the words on it
 # (item 1703, the owner's 「廚餘的文字很糊，看不清。」「然後上面的貼圖也會根據語系做切換。」: from before the shop the lid's top is seen
