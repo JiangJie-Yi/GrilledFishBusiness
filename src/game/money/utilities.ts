@@ -57,7 +57,7 @@ export function energyOver(seconds: number, c: Conditions): Record<string, numbe
 }
 
 /** what uses water (litres each time) and, heated, power (kWh each time) */
-export type Use = 'dish' | 'flush' | 'washlet' | 'handwash' | 'cooking' | 'mop' | 'dipper' | 'tap' | 'wcTap'
+export type Use = 'dish' | 'flush' | 'washlet' | 'handwash' | 'cooking' | 'mop' | 'dipper' | 'tap' | 'wcTap' | 'cup'
 export const USES: Record<Use, { zh: string; ja: string; en: string; litres: number; kwh: number }> = {
   // (a plate washed in hot water: a litre or so warmed 20℃ by the instant heater, two more cold to rinse)
   dish: { zh: '洗碗（熱水）', ja: '皿洗い（湯）', en: 'Washing up (hot)', litres: 3, kwh: 0.025 },
@@ -73,6 +73,8 @@ export const USES: Record<Use, { zh: string; ja: string; en: string; litres: num
   tap: { zh: '流理台水龍頭（每分鐘）', ja: '流しの蛇口（毎分）', en: "The sink's tap (a minute)", litres: 6, kwh: 0 },
   // (a toilet's washstand tap left running, turned on by hand: a basin tap's aerated flow, a minute's worth)
   wcTap: { zh: '廁所洗手台水龍頭（每分鐘）', ja: 'トイレの洗面台の蛇口（毎分）', en: "A toilet's washstand tap (a minute)", litres: 5, kwh: 0 },
+  // (item 1717: a paper cup of water drawn at the dispenser by a customer: plumbed in, its cooler keeping it cold a little longer for it)
+  cup: { zh: '飲水機（一杯）', ja: 'ウォーターサーバー（一杯）', en: 'Water dispenser (a cup)', litres: 0.25, kwh: 0.002 },
 }
 
 /** a tier of a tariff: the rate for what's used up to `upTo` this month */
@@ -105,16 +107,36 @@ export function tierCost(tiers: Tier[], from: number, to: number) {
   return cost
 }
 
-/** the month so far: its day (0 before the shop's first opening), the kWh and m³ used, by what, and what it's cost */
-export type Meter = { day: number; kwh: number; m3: number; power: Record<string, number>; water: Record<string, number>; cost: number }
+/** the month so far: its day (0 before the shop's first opening), the kWh and m³ used, by what, and what it's cost; and (items 1715, 1716)
+ * what the meters themselves have counted since the shop's first day (`read`, never back to nothing as the month's totals are: a save from
+ * before them starts it from the month's), and the opening day's own so far (`today`: its kWh, m³ and what each cost) */
+export type Meter = { day: number; kwh: number; m3: number; power: Record<string, number>; water: Record<string, number>; cost: number
+  read?: { kwh: number; m3: number }; today?: DayUse }
+/** an opening day's power and water so far, and what each cost (the month's basic charges not in it) */
+export type DayUse = { kwh: number; m3: number; power: number; water: number }
+const noDay = (): DayUse => ({ kwh: 0, m3: 0, power: 0, water: 0 })
 export const freshMeter = (): Meter => ({ day: 0, kwh: 0, m3: 0, power: {}, water: {}, cost: 0 })
 /** a new opening day: the next day of the month, or the first of a new one (the totals back to nothing); and what that day's start costs
  * (the month's basic charges, on its first day) */
 export function nextDay(m: Meter): { meter: Meter; charge: number } {
-  if (m.day >= BILL_DAYS) return { meter: { ...freshMeter(), day: 1, cost: MONTH_BASE }, charge: MONTH_BASE }
-  if (m.day === 0) return { meter: { ...m, day: 1, cost: m.cost + MONTH_BASE }, charge: MONTH_BASE }
-  return { meter: { ...m, day: m.day + 1 }, charge: 0 }
+  // (the meters' own count carried on over the month's end, the day's begun afresh)
+  const read = readOf(m), today = noDay()
+  if (m.day >= BILL_DAYS) return { meter: { ...freshMeter(), day: 1, cost: MONTH_BASE, read, today }, charge: MONTH_BASE }
+  if (m.day === 0) return { meter: { ...m, day: 1, cost: m.cost + MONTH_BASE, read, today }, charge: MONTH_BASE }
+  return { meter: { ...m, day: m.day + 1, read, today }, charge: 0 }
 }
+/** what the meters have counted since the shop's first day (a save from before items 1715 and 1716: the month's so far) */
+export const readOf = (m: Meter) => ({ kwh: m.read?.kwh ?? m.kwh, m3: m.read?.m3 ?? m.m3 })
+/** (items 1715, 1716) what the meters on the wall and in the yard read: an old shop's, taken over with these on them, and what's been counted
+ * since (kWh; m³) */
+export const METER_START = { kwh: 4817.6, m3: 1263.408 }
+export const dialOf = (m: Meter) => { const r = readOf(m); return { kwh: METER_START.kwh + r.kwh, m3: METER_START.m3 + r.m3 } }
+/** the opening day's power and water so far (nothing yet before the first) */
+export const todayOf = (m: Meter): DayUse => m.today ?? noDay()
+/** the electricity meter's readout (its LCD: kWh to two places) and the water meter's (its black wheels, whole m³ to five places; its red
+ * ones, the litres) */
+export const kwhText = (kwh: number) => kwh.toFixed(2).padStart(8, '0')
+export const m3Text = (m3: number) => { const l = Math.floor(m3 * 1000 + 1e-6); return { whole: String(Math.floor(l / 1000)).padStart(5, '0'), litres: String(l % 1000).padStart(3, '0') } }
 /** power drawn (kWh by load) and water used (litres by use, with the power heating it) added to the month: the new meter, and what it cost
  * (at the tiers the month's totals have reached) */
 export function meterAdd(m: Meter, kwhBy: Record<string, number>, uses: Partial<Record<Use, number>> = {}): { meter: Meter; cost: number } {
@@ -128,6 +150,9 @@ export function meterAdd(m: Meter, kwhBy: Record<string, number>, uses: Partial<
     if (spec.kwh) { power[`heat:${u}`] = (power[`heat:${u}`] ?? 0) + n * spec.kwh; kwh += n * spec.kwh }
   }
   const m3 = litres / 1000
-  const cost = tierCost(POWER_TIERS, m.kwh, m.kwh + kwh) + tierCost(WATER_TIERS, m.m3, m.m3 + m3)
-  return { meter: { ...m, kwh: m.kwh + kwh, m3: m.m3 + m3, power, water, cost: m.cost + cost }, cost }
+  const pc = tierCost(POWER_TIERS, m.kwh, m.kwh + kwh), wc = tierCost(WATER_TIERS, m.m3, m.m3 + m3)
+  const cost = pc + wc
+  const r = readOf(m), t = todayOf(m)
+  return { meter: { ...m, kwh: m.kwh + kwh, m3: m.m3 + m3, power, water, cost: m.cost + cost, read: { kwh: r.kwh + kwh, m3: r.m3 + m3 },
+    today: { kwh: t.kwh + kwh, m3: t.m3 + m3, power: t.power + pc, water: t.water + wc } }, cost }
 }

@@ -37,6 +37,7 @@ import { OBON_FIG } from '@/game/service/obon'
 import { CLOTH_SHAPE, FLAT_UNDER, WAIST, makeCloth, setCloth, type ClothMesh, type HeldCloth, type WaistPlace } from '@/scene/props/clothShapes'
 import { tick } from '@/scene/kit/speed'
 import type { DormDoing } from '@/game/staff/dormTv'
+import { THUNDER_JOLT } from '@/scene/effects/lightning'
 
 /*
  * The staff, made as the boss is (blender/boss.py with CREW=<variant>): an Overcooked cook's big round head on a short plump body rounding
@@ -298,6 +299,9 @@ function poseSweepSet(broom: THREE.Object3D, pan: THREE.Object3D, job: SweepJob 
   broom.position.lerpVectors(SET_HANG, SET_B, e)
   broom.quaternion.copy(SET_LEVEL).slerp(SET_Q, e)
 }
+/** (item 1718) how far the hand goes in a frame (their own units) for the cloth under it to be bunched up all it is, and how much that is; how quickly
+ * it goes over to how bunched it is for that, each frame */
+const RUB_MOVE = 0.006, RUB_MOST = 0.85, RUB_EASE = 0.2
 const HOME_P = new THREE.Vector3(), HOME_Q = new THREE.Quaternion(), HELD_P = new THREE.Vector3(), HELD_Q = new THREE.Quaternion(), HELD_SWAY = new THREE.Quaternion()
 /**
  * (item 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿…」) a cloth of theirs (scene/props/clothShapes) where their hands are drawn this frame: `k` of the way
@@ -309,7 +313,17 @@ function poseHeld(c: ClothMesh, held: HeldCloth, k: number, home: number, hand: 
   m.fill(0)
   m[home] = 1 - k
   m[CLOTH_SHAPE.hung] = k * hang
-  m[CLOTH_SHAPE.flat] = k * held.flat
+  // (item 1718, the owner's 「抹布樣式要升級」: flat under the palm, bunched up as the hand pushes it along and smoothed out again as it stops)
+  // (not a hair moved: the game's held still, and it's held as it is with the rest)
+  const moved = c.last.distanceTo(hand)
+  c.last.copy(hand)
+  if (moved > 0) {
+    c.rub += ((held.flat > 0.5 && moved < 0.05 ? Math.min(1, moved / RUB_MOVE) : 0) - c.rub) * RUB_EASE
+    if (c.rub < 0.01) c.rub = 0
+    c.mesh.userData.rub = c.rub
+  }
+  m[CLOTH_SHAPE.flat] = k * held.flat * (1 - RUB_MOST * c.rub)
+  m[CLOTH_SHAPE.rub] = k * held.flat * RUB_MOST * c.rub
   m[CLOTH_SHAPE.soak] = k * held.soak
   m[CLOTH_SHAPE.roll] = k * held.roll
   setCloth(c, held.used, held.wet)
@@ -814,6 +828,9 @@ const DOZE_BEND = 0.2, STARTLE_BACK = -0.12
  * world's) and how far that rocks the one shaken (radians to the side); their start awake, a little hop (their frame); the shoulder's
  * height on them (of how tall they are) and how far in from their middle toward the one at it (m) */
 const SHAKE_PUSH = 0.045, SHAKE_ROCK = 0.14, STARTLE_HOP = 0.03, SHOULDER = { up: 0.5, in: 0.16 }
+/** (item 1707) a clap of thunder right over the shop (scene/effects/lightning's THUNDER_JOLT): each of the staff a moment after it's heard
+ * (their own start, s), a hop (JOLT_HOP up, over JOLT_S), jolted back, the face wide a while (JOLT_FACE s) */
+const JOLT_REACT = [0.08, 0.24] as const, JOLT_HOP = 0.035, JOLT_S = 0.32, JOLT_BACK = 0.09, JOLT_FACE = 0.9
 const SHOULDER_AT = new THREE.Vector3()
 /** (item 1613) where the hand of one shaking a colleague awake goes (the world's): on the near shoulder of them, pushed across them and
  * back (a little in and out with it); none when they aren't shaking anyone, nor in the shake's last moment (the hand back as the reach
@@ -1423,6 +1440,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1551: asleep on their feet, the eyes shut (half open at the top of a jerk); starting awake, wide; caught at it, a blush)
     if (!asked && nap === 'doze') face = droopK.current < 0.35 ? 'half' : 'blink'
     else if (!asked && nap === 'startle') face = 'surprised'
+    // (item 1707: a clap of thunder overhead: wide-eyed a moment)
+    const jolted = (now - THUNDER_JOLT.at) / 1000 - (JOLT_REACT[0] + (JOLT_REACT[1] - JOLT_REACT[0]) * ((seed * 37) % 100) / 100)
+    if (!asked && jolted >= 0 && jolted < JOLT_FACE) face = 'surprised'
     else if (!asked && nap === 'sheepish' && dozeS.current?.by !== 'self') face = 'shy'
     // (and the face's life over it (game/faceLife): a blink at no fixed beat that closes and opens, a new face through a blink, the mouth in
     // syllables while a word's up, a glance aside now and then while they're free, the eyes first where the head's turning)
@@ -1540,6 +1560,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const shaken = NUDGES.size ? NUDGES.get(id) : undefined
     if (shaken?.phase === 'shake' && dz?.phase === 'doze') fig.body.rotation.z += SHAKE_ROCK * shakeAt(NUDGE_CLOCK.t - shaken.at).push
     if (dz?.phase === 'startle' && t - dz.at < 0.3) fig.body.position.y += STARTLE_HOP * Math.sin(((t - dz.at) / 0.3) * Math.PI)
+    // (item 1707: and at a clap of thunder overhead, a hop, the body jolted back)
+    if (jolted >= 0 && jolted < JOLT_S) { const j = Math.sin((jolted / JOLT_S) * Math.PI); fig.body.position.y += JOLT_HOP * j; fig.body.rotation.x -= JOLT_BACK * j }
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a
     // quarter second, not at once)

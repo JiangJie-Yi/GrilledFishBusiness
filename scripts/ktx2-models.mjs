@@ -32,7 +32,9 @@ export const KTX2_MODELS = [
   { file: 'produce.glb', skip: /^(ProduceSack|CharcoalSack)/ },
   // (the genkan's floor and rug (GuestBar3D), the sink (Sink.tsx), the room upstairs (DormRoom.tsx), the straw-wrapped sake barrels
   // (DiningRoom's, beside the rice sacks: those are read, riceSacks.glb, not on this list): none read back)
-  { file: 'genkanFloor.glb' },
+  // (but the rug's colour picture, item 1708: ETC1S's coarse colour lost the thin red line inside its navy border and the red dot of its
+  // corner flowers, seen from the genkan's own view (WebP 1024x768: 4.2 MB on the card against 1 MB); its normal map's still KTX2)
+  { file: 'genkanFloor.glb', skip: /^genkan_rug$/ },
   { file: 'sink.glb' },
   { file: 'dorm.glb' },
   { file: 'komodaru.glb' },

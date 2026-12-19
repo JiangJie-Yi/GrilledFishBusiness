@@ -219,7 +219,7 @@ export function AdminApp() {
         <section className="ad-card">
           <h3>{T.skyTitle}</h3>
           <div className="ad-btns">
-            {(['auto', 'clear', 'cloudy', 'rain', 'typhoon'] as const).map((k) => (
+            {(['auto', 'clear', 'cloudy', 'rain', 'thunder', 'typhoon'] as const).map((k) => (
               <button key={k} type="button" className={(s.sky?.forced ?? 'auto') === k ? 'is-on' : ''} onClick={() => ask.current({ kind: 'sky', sky: k === 'auto' ? null : k })}>{T.skies[k]}</button>
             ))}
           </div>

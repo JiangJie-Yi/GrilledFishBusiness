@@ -48,7 +48,7 @@ export type AdminSnap = {
 /** what the back office can ask the game to do */
 export type AdminCmd = { kind: 'speed'; x: number } | { kind: 'clock'; day: number; minute: number }
   // (item 1686: a sky to see, a typhoon's without waiting for its season; null the days' own. Not saved)
-  | { kind: 'sky'; sky: 'clear' | 'cloudy' | 'rain' | 'typhoon' | null }
+  | { kind: 'sky'; sky: 'clear' | 'cloudy' | 'rain' | 'typhoon' | 'thunder' | null }
 export type AdminMsg = { type: 'hello' } | { type: 'snap'; snap: AdminSnap } | { type: 'cmd'; cmd: AdminCmd }
 
 /** how long after the back office's last hello the game keeps telling it (ms) */
