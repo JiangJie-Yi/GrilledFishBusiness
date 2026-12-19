@@ -4,8 +4,7 @@
 import * as THREE from 'three'
 import type { Rect } from '@/game/kitchen/kitchenPath'
 import { BESIDE, type HandWay } from '@/game/staff/gateHands'
-import { besideFelt, besideWay, evenly, lengthOf, roomBeside, roomFelt, roomOn, roomyWay, type Girth } from '@/game/staff/roomyWay'
-import { drawnFor } from '@/game/staff/firstGate'
+import { besideFelt, besideWay, drawnFor, evenly, lengthOf, roomBeside, roomFelt, roomOn, roomyWay, type Girth } from '@/game/staff/roomyWay'
 import { keep } from '@/game/system/hotKeep'
 import { BAR_GATES, BOSS_BED, COOK_NOTCH, GRILL_COUNTERS, GRILL_SCALE, gateOf, kitchenOf } from '@/shops/grill/bar'
 import { COOK_TABLE, fromBar } from '@/shops/grill/roasting/kitchen'
@@ -38,7 +37,7 @@ const GIRTH: Girth = { free: 0.35, body: 0.215 }
 const WADDLE = 0.25
 /** (item 1646) how far out from his middle he is as he walks where his way's narrow, his waddle held (the bar's units: the towel at his waist 0.46 m
  * out, turned a little toward the food waste bin as he went by it, his belly 0.40 at the prep counter's top; tests/e2e/_trips1476.mjs outside git),
- * and how far off what's beside him he's drawn in to be where there's less room than that (game/staff/firstGate's drawnFor; item 1678: drawn in, held
+ * and how far off what's beside him he's drawn in to be where there's less room than that (game/staff/roomyWay's drawnFor; item 1678: drawn in, held
  * still, his waddle, rock and sway, no narrower) */
 const SNUG = { half: 0.235, off: 0.01 } as const
 /** this near the first gate's middle (the bar's units) his way's left as it was: in between the warmer and the till counter's end, and through the

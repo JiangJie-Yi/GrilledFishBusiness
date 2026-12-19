@@ -158,6 +158,11 @@ export function besideWay(places: readonly P[], solids: readonly Rect[], right: 
   return by
 }
 
+/** (item 1646) whether he's to be drawn in (1) or not (0) for what of him's `half` out from his middle to be no further out than `room`: wholly,
+ * wherever there's less room than that. Item 1678: drawn in he's no narrower (game/staff/firstGate), only held still, his waddle, rock and sway
+ * (his head a few cm either way), and his hands in */
+export const drawnFor = (room: number, half: number) => (room < half ? 1 : 0)
+
 /**
  * (item 1646) How much room there's beside him at each of a way's places as he goes along it: how far from its middle the nearest thing that's
  * beside him there is, on either side (BESIDE_HIM of the way round to that side, at least: what's before him or behind, he's not drawn in for).

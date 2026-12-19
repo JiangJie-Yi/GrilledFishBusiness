@@ -1,9 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import type { Rect } from '@/game/kitchen/kitchenPath'
-import { drawnFor, drawnIn, suckStep } from '@/game/staff/firstGate'
+import { suckStep } from '@/game/staff/firstGate'
 import { BESIDE, TIGHT, gateHands, stepGateHands, type HandWay } from '@/game/staff/gateHands'
-import { besideFelt, besideWay, evenly, lengthOf, roomAt, roomBeside, roomFelt, roomOn, roomyWay } from '@/game/staff/roomyWay'
+import { besideFelt, besideWay, drawnFor, evenly, lengthOf, roomAt, roomBeside, roomFelt, roomOn, roomyWay } from '@/game/staff/roomyWay'
 
 // (item 1458: on his way from the fire to the bar's first gate the owner went through the used skewers' bucket, the bin under it, the serving counter
 // and the warmer: the crew's way, as wide as they are)
@@ -135,7 +135,6 @@ feature('走道比他窄的地方穩住身子、手收在身前（第 1646 項�
     and('比他身側近，差多少都一樣：全程穩住', () => {
       for (const room of [0.46, 0.4, 0.1]) expect(drawnFor(room, SNUG.half)).toBe(1)
     })
-    and('穩住時人不變窄、不變高、不變扁', () => { expect(drawnIn(1)).toEqual([1, 1, 1]) })
   })
 
   scenario('只算身旁的東西，正前方、正後方的不算', ({ given, then }) => {

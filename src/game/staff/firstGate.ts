@@ -101,10 +101,6 @@ export function suckStep(s: { at: number; vel: number }, to: number, dt: number,
 /** his size drawn in `k` (0 to 1; a little past either as the spring easing it swings): across, up, front to back, as shares of his own */
 export const drawnIn = (k: number): [number, number, number] => [1 - FIRST_GATE.wide * k, 1 + FIRST_GATE.tall * k, 1 + FIRST_GATE.deep * k]
 
-/** (item 1646) how far he's to be drawn in (0 to 1) for what of him's `half` out from his middle as he is to be no further out than `room`
- * (somewhere narrower than he is: as much as it asks, no more). Item 1678: drawn in he's no narrower (FIRST_GATE.wide 0), only held still,
- * his waddle, rock and sway (his head a few cm either way) and his hands in: wholly, wherever there's less room than that */
-export const drawnFor = (room: number, half: number) => FIRST_GATE.wide > 0 ? unit((1 - room / half) / FIRST_GATE.wide) : room < half ? 1 : 0
 
 /** on his way, drawn in `k`: where he's kept across it (`off` of the doorway's middle, the world's metres), eased onto the line through it */
 export const keptOn = (off: number, k: number) => off + (FIRST_GATE.aim - off) * unit(k)
