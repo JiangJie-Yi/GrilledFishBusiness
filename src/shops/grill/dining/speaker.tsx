@@ -41,7 +41,7 @@ export function WallSpeaker() {
   const card = (e: { camera?: THREE.Camera; nativeEvent?: Event }) => {
     const canvas = e.nativeEvent?.target as HTMLElement | null
     // (over the speaker itself, not the notes drifting up off it)
-    if (e.camera && canvas) holdPlayer({ obj: model.root, camera: e.camera, canvas })
+    if (e.camera && canvas) holdPlayer({ obj: model.card, camera: e.camera, canvas })
   }
   const press = (e: { stopPropagation: () => void }) => {
     e.stopPropagation()
@@ -96,7 +96,11 @@ export function WallSpeaker() {
     let grille: THREE.Object3D | null = null
     root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'SpeakerGrille') grille = m })
     const g = grille as THREE.Object3D | null
-    return { root, led: led as THREE.MeshBasicMaterial | null, toon: [...toon.values()], thump, grille: g ? { o: g, z: g.position.z } : null }
+    // (item 1682: the card stands over the speaker's body, tipped on its bracket: not over the whole of it, the arm back to the corner and the
+    // cable looping down, which from near stood it a hand's breadth up the wall, off the speaker; the whole, if the body's parts were merged away)
+    const body = root.getObjectByName('SpeakerTilt')
+    const card = body && !new THREE.Box3().setFromObject(body).isEmpty() ? body : root
+    return { root, card, led: led as THREE.MeshBasicMaterial | null, toon: [...toon.values()], thump, grille: g ? { o: g, z: g.position.z } : null }
   }, [gltf])
   // (the bass while the music plays (the owner's): every half beat at 120 a minute the woofer's cone pushes out along the speaker's face and
   // swells a little, then springs back; the grille in front of it, which hides most of it, nudged out with it)
@@ -156,6 +160,9 @@ export function WallSpeaker() {
   useEffect(() => { for (const t of model.toon) t.emissive.set(lit ? '#2a2a30' : '#000000') }, [model, lit])
   return (
     <group ref={outer} name="look-speaker" onClick={press} onPointerOver={(e: { stopPropagation: () => void }) => { e.stopPropagation(); if (getEdit().on) return; setLit(true); handOver.onPointerOver(e as never); setTip(null); card(e as never) }}
+      // (item 1682: on every move over it too: let go of a bar dragged off the card, the room still had the speaker as the one under the
+      // pointer, its card gone and no new 'over' to bring it back)
+      onPointerMove={(e: unknown) => { if (!getEdit().on) card(e as never) }}
       onPointerOut={(e: { stopPropagation: () => void }) => { setLit(false); handOver.onPointerOut(e as never); setTip(null); letPlayerGo() }} >
       <MusicNotes playing={!off} />
       {/* (the handlers on a group round it: a primitive's own aren't attached) */}

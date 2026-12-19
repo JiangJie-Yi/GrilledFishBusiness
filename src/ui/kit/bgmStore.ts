@@ -77,7 +77,8 @@ export const usePlayerAim = () => useSyncExternalStore((f) => { aimSubs.add(f); 
 /** the pointer's come onto the speaker (or the card): up, or kept up */
 export function holdPlayer(a?: PlayerAim) {
   window.clearTimeout(shutAt)
-  if (a) putAim(a)
+  // (put up anew only if it's down or over something else: asked on every move over the speaker, it's drawn once)
+  if (a && (!aim || aim.obj !== a.obj || aim.camera !== a.camera)) putAim(a)
 }
 /** the pointer's gone off the speaker (or the card): down after `ms`, time enough to get from the one to the other */
 export function letPlayerGo(ms = 350) {
