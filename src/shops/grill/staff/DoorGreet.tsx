@@ -12,7 +12,7 @@ import { dayPart, doorGreets, DOOR_GREETED, DOOR_NEAR, type DoorAct, type Mate }
 import { doorLines } from '@/data/doorGreetLines'
 import { pairKey } from '@/game/staff/affinity'
 import { CREW_NOD, TIES_NOW } from '@/game/world/dormNow'
-import { CREW_ROLES, moodFor, ON_DUTY, OWNER_AT, STAFF_GAZE, STAFF_IDLE, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_ROLES, moodFor, ON_DUTY, OWNER_AT, STAFF_GAZE, STAFF_TALK } from '@/game/world/shopState'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { COMMUTERS } from './commuteWalk'
 import { sayOver } from './crewTalk'
@@ -22,9 +22,13 @@ import { chainShown } from './staffFigures'
 const EVERY = 0.2, FIND_EVERY = 2, MOVING = 0.3, LOOK_MS = 1800
 /** what the one at the door says first (to the owner) waited for this long (ms) before the rest begins; the rest a beat after it's out */
 const WAIT_SAY = 900, AFTER_SAY = 350
+/** going home, a word of theirs as near ago as this (ms) was their goodbye */
+const SAID_MS = 10000
 /** (in development, `__doorGreets`: the last few, who, which way, what, when) */
 const LOG: { id: string; dir: 'in' | 'out'; acts: DoorAct[]; at: number }[] = []
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __doorGreets: LOG })
+/** (in development, `__doorSeen`: every walk in or home seen, with how many were near enough to greet them, of how many shown) */
+const SEEN: { id: string; dir: 'in' | 'out'; mates: number; all: number; at: number }[] = []
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __doorGreets: LOG, __doorSeen: SEEN })
 
 const langNow = () => (document.documentElement.lang.startsWith('ja') ? 'ja' : document.documentElement.lang.startsWith('en') ? 'en' : 'zh') as Lang
 
@@ -56,15 +60,16 @@ export const DoorGreet = memo(function DoorGreet() {
       if (w) w.copy(p)
       else st.was.set(id, p)
     }
-    // (a walk in or home just begun: one of the staff newly on their way, seen)
+    // (a walk home just begun: greeted by those near then, once. A walk in: greeted as soon as they're near one of those in on the same floor
+    // (through the door a few steps; down the stair from their room, at its foot), once; not at all if nobody's near all the way in)
     for (const id of st.seen) if (!COMMUTERS.get(id)?.trip) st.seen.delete(id)
     for (const [id, c] of COMMUTERS) {
       if (!c.trip || st.seen.has(id)) continue
-      st.seen.add(id)
-      const dir: 'in' | 'out' = ON_DUTY.out.has(id) ? 'out' : 'in'
-      greet(id, dir, c.p)
+      const dir: 'in' | 'out' = c.dir ?? (ON_DUTY.out.has(id) ? 'out' : 'in')
+      if (greet(id, dir, c.p) || dir === 'out') st.seen.add(id)
     }
   })
+  /** greeted (or, going home, looked for anyone near to): whether it's done */
   function greet(me: string, dir: 'in' | 'out', at: THREE.Vector3) {
     const st = s.current, now = performance.now()
     const { ties, pairs } = TIES_NOW
@@ -76,10 +81,15 @@ export const DoorGreet = memo(function DoorGreet() {
       const d = Math.hypot(p.x - at.x, p.z - at.z)
       if (d > DOOR_NEAR) continue
       const k = pairKey(me, id)
-      mates.push({ id, d, busy: (st.v.get(id) ?? 0) > MOVING || !STAFF_IDLE.has(id), tie: ties[k], bond: pairs[k] })
+      // (busy: walking somewhere. One stood at their work (their board, the till) nods and says hello as they work: head and voice only)
+      mates.push({ id, d, busy: (st.v.get(id) ?? 0) > MOVING, tie: ties[k], bond: pairs[k] })
     }
-    const acts = doorGreets(dir, me, mates, Math.random(), now - OWNER_AT.hereAt < 600)
-    if (!acts.length) return
+    if (dir === 'in' && !mates.length) return false
+    // (going home, their 「先走了」 said to the owner just now (closedTalk's goodbye) or he's there to say it to: not said again to the rest)
+    const said = now - OWNER_AT.hereAt < 600 || STAFF_TALK.some((w) => w.id === me && now - w.at < SAID_MS)
+    const acts = doorGreets(dir, me, mates, Math.random(), said)
+    if (import.meta.env?.DEV) { SEEN.push({ id: me, dir, mates: mates.length, all: st.figs.size, at: now }); if (SEEN.length > 40) SEEN.splice(0, 20) }
+    if (!acts.length) return true
     LOG.push({ id: me, dir, acts, at: now })
     if (LOG.length > 30) LOG.splice(0, 15)
     for (const a of acts) if (a.who !== me) DOOR_GREETED.set(pairKey(me, a.who), now)
@@ -93,6 +103,7 @@ export const DoorGreet = memo(function DoorGreet() {
       const base = lead(), part = dayPart(minutesNow() % 1440), lang = langNow()
       for (const a of acts) later(base + a.at, () => act(a, part, lang))
     })
+    return true
   }
   function act(a: DoorAct, part: ReturnType<typeof dayPart>, lang: Lang) {
     const st = s.current, now = performance.now()
