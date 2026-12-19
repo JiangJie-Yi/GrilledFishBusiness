@@ -145,7 +145,7 @@ import { addWares, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount
 import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import { binDropSound, binLidSound, drinkOpenSound, sipGulp } from '@/shops/grill/sounds/restroomSound'
-import { LAST_CALL, LATE_IN, LODGERS, ON_DUTY, SHOP, clockIn, comeInNow, staffAtDoor } from '@/game/world/shopState'
+import { COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, SHOP, clockIn, comeInNow, staffAtDoor } from '@/game/world/shopState'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { murmur } from '@/game/kitchen/fireSound'
 import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
@@ -1105,6 +1105,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1693, the owner's 「下班後，記得員工要收好椅子」) the nearest stool left out or turned (STOOL_REST) that no other server's on, nobody's
    * at, and no customer still has (one up and going lets go of theirs a few steps off it: holdsStool); -1 none */
   const stoolNext = (wi: number) => {
+    // (a stool still held out (SEAT_PULL) by nobody here (no customer at it, the companion not sat: those who sat there lost in a hot
+    // update, a load): left as an abandoned one, put away with the rest)
+    if (SEAT_PULL.size && !COMPANION.down) {
+      for (const [seat, k] of SEAT_PULL) {
+        let held = false
+        for (const x of shownRef.current) if (x.seat === seat) { held = true; break }
+        if (held) continue
+        SEAT_PULL.delete(seat)
+        STOOL_REST.set(seat, abandoned(seat, SHOP.day, k, STOOL_TUCK))
+      }
+    }
     const w = waiters.current[wi]
     if (!w || !STOOL_REST.size) return -1
     stoolTaken.clear()
@@ -5201,6 +5212,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     blocksMade.current = null
     clearHomes.current.clear()
   }, [open])
+  // (item 1693: put in afresh (a hot update of this file, the 3D view back after it was lost) nobody's at the stools, but SEAT_PULL
+  // (kept over a hot update) still had them where those sat: three left out in the aisle, nobody to put them away, the seats counted
+  // taken all night. Each one left as an abandoned stool, put away with the rest; the owner's companion's, sat down, left be)
+  useEffect(() => {
+    if (COMPANION.down) return
+    for (const [seat, k] of SEAT_PULL) {
+      SEAT_PULL.delete(seat)
+      STOOL_REST.set(seat, abandoned(seat, SHOP.day, k, STOOL_TUCK))
+    }
+  }, [])
   useEffect(() => {
     if (open) return
     // (item 1693, the owner's 「下班後，記得員工要收好椅子」: those still at their stools taken from them at once: each stool left where it was
