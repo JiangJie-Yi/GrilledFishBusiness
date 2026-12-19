@@ -11,6 +11,7 @@ import { CREW_NOD, TIES_NOW } from '@/game/world/dormNow'
 import { COMFORT_AT, SCOLD_NOW, stung } from '@/game/staff/scold'
 import { CREW_ROLES, moodFor, ON_DUTY, STAFF_GAZE } from '@/game/world/shopState'
 import { chainShown } from './staffFigures'
+import { DOOR_GREETED } from '@/game/staff/doorGreet'
 
 /** how often they're looked at (s), and the figures found again (s) */
 const EVERY = 0.2, FIND_EVERY = 2
@@ -74,6 +75,8 @@ export const CrewGreet = memo(function CrewGreet() {
       if (d > GREET_NEAR || Math.abs(A.p.y - B.p.y) > 0.5) continue
       const k = pairKey(a, b)
       if (now - (st.last.get(k) ?? -1e9) < GREET_GAP * 1000) continue
+      // (item 1701: greeted each other at the door a moment ago (DoorGreet): not again as they pass)
+      if (now - (DOOR_GREETED.get(k) ?? -1e9) < GREET_GAP * 1000) continue
       // (item 1694: one of them told off by the owner a little while ago, a colleague who gets on with them gives them a nod, a look of
       // sympathy; nothing back from them but a sheepish look)
       const sa = stung(SCOLD_NOW.get(a)?.at, now) && now - SCOLD_NOW.get(a)!.at > 5000, sb = stung(SCOLD_NOW.get(b)?.at, now) && now - SCOLD_NOW.get(b)!.at > 5000

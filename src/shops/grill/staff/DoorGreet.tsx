@@ -1,0 +1,113 @@
+// (item 1701, the owner's 「員工進門，彼此的互動及打招呼要有，必較有活人感。」) One of the staff come in at a door for the day, or setting off home:
+// those of their colleagues in and near see them and greet them as game/staff/doorGreet has it (a look, a nod, a wave, a hand raised, a pat on
+// the shoulder; a hello for the time of day, 「辛苦了」), over their heads (crewTalk's sayOver, after whatever the one at the door is saying
+// to the owner: closedTalk's hello and goodbye). Nothing of where anyone goes or what they're at changes: StaffFigure turns the head and a
+// free hand only (CREW_NOD, STAFF_GAZE), so none of it's in anyone's way or eats into their work. Those two greeted at the door aren't
+// greeted again as they pass (CrewGreet's, by DOOR_GREETED).
+import { memo, useEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import type { Lang } from '@/data/i18n'
+import { dayPart, doorGreets, DOOR_GREETED, DOOR_NEAR, type DoorAct, type Mate } from '@/game/staff/doorGreet'
+import { doorLines } from '@/data/doorGreetLines'
+import { pairKey } from '@/game/staff/affinity'
+import { CREW_NOD, TIES_NOW } from '@/game/world/dormNow'
+import { CREW_ROLES, moodFor, ON_DUTY, OWNER_AT, STAFF_GAZE, STAFF_IDLE, STAFF_TALK } from '@/game/world/shopState'
+import { minutesNow } from '@/ui/kit/clockStore'
+import { COMMUTERS } from './commuteWalk'
+import { sayOver } from './crewTalk'
+import { chainShown } from './staffFigures'
+
+/** how often they're looked at (s), and the figures found again (s); going faster than this (m/s), at something; how long a look's held (ms) */
+const EVERY = 0.2, FIND_EVERY = 2, MOVING = 0.3, LOOK_MS = 1800
+/** what the one at the door says first (to the owner) waited for this long (ms) before the rest begins; the rest a beat after it's out */
+const WAIT_SAY = 900, AFTER_SAY = 350
+/** (in development, `__doorGreets`: the last few, who, which way, what, when) */
+const LOG: { id: string; dir: 'in' | 'out'; acts: DoorAct[]; at: number }[] = []
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __doorGreets: LOG })
+
+const langNow = () => (document.documentElement.lang.startsWith('ja') ? 'ja' : document.documentElement.lang.startsWith('en') ? 'en' : 'zh') as Lang
+
+export const DoorGreet = memo(function DoorGreet() {
+  const scene = useThree((s) => s.scene)
+  const s = useRef({ t: 0, find: 1e9, figs: new Map<string, THREE.Object3D>(), was: new Map<string, THREE.Vector3>(), v: new Map<string, number>(), seen: new Set<string>() })
+  const timers = useRef<number[]>([])
+  useEffect(() => () => { for (const h of timers.current) window.clearTimeout(h); timers.current.length = 0 }, [])
+  useFrame((_, dt) => {
+    const st = s.current
+    st.t += dt
+    st.find += dt
+    if (st.t < EVERY) return
+    const step = st.t
+    st.t = 0
+    if (st.find >= FIND_EVERY) {
+      st.find = 0
+      st.figs.clear()
+      scene.traverse((q) => {
+        const id = q.userData.staffId as string | undefined
+        if (id && CREW_ROLES.has(id) && q.parent && chainShown(q)) st.figs.set(id, q)
+      })
+    }
+    // (how fast each one shown is going: at something, or free)
+    for (const [id, o] of st.figs) {
+      const p = o.getWorldPosition(new THREE.Vector3())
+      const w = st.was.get(id)
+      st.v.set(id, w ? Math.hypot(p.x - w.x, p.z - w.z) / step : 0)
+      if (w) w.copy(p)
+      else st.was.set(id, p)
+    }
+    // (a walk in or home just begun: one of the staff newly on their way, seen)
+    for (const id of st.seen) if (!COMMUTERS.get(id)?.trip) st.seen.delete(id)
+    for (const [id, c] of COMMUTERS) {
+      if (!c.trip || st.seen.has(id)) continue
+      st.seen.add(id)
+      const dir: 'in' | 'out' = ON_DUTY.out.has(id) ? 'out' : 'in'
+      greet(id, dir, c.p)
+    }
+  })
+  function greet(me: string, dir: 'in' | 'out', at: THREE.Vector3) {
+    const st = s.current, now = performance.now()
+    const { ties, pairs } = TIES_NOW
+    const mates: Mate[] = []
+    for (const [id, o] of st.figs) {
+      if (id === me || !ON_DUTY.in.has(id) || ON_DUTY.out.has(id) || COMMUTERS.get(id)?.trip) continue
+      const p = st.was.get(id)
+      if (!p || Math.abs(p.y - at.y) > 0.6 || !o.parent) continue
+      const d = Math.hypot(p.x - at.x, p.z - at.z)
+      if (d > DOOR_NEAR) continue
+      const k = pairKey(me, id)
+      mates.push({ id, d, busy: (st.v.get(id) ?? 0) > MOVING || !STAFF_IDLE.has(id), tie: ties[k], bond: pairs[k] })
+    }
+    const acts = doorGreets(dir, me, mates, Math.random(), now - OWNER_AT.hereAt < 600)
+    if (!acts.length) return
+    LOG.push({ id: me, dir, acts, at: now })
+    if (LOG.length > 30) LOG.splice(0, 15)
+    for (const a of acts) if (a.who !== me) DOOR_GREETED.set(pairKey(me, a.who), now)
+    // (what the one at the door's saying first (to the owner) out before the rest begins: nobody talks over them)
+    const lead = () => {
+      const w = STAFF_TALK.find((x) => x.id === me && x.out > performance.now() - 200)
+      return w ? Math.max(0, w.out - performance.now() + AFTER_SAY) : 0
+    }
+    const later = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)) }
+    later(WAIT_SAY, () => {
+      const base = lead(), part = dayPart(minutesNow() % 1440), lang = langNow()
+      for (const a of acts) later(base + a.at, () => act(a, part, lang))
+    })
+  }
+  function act(a: DoorAct, part: ReturnType<typeof dayPart>, lang: Lang) {
+    const st = s.current, now = performance.now()
+    const me = st.was.get(a.who) ?? COMMUTERS.get(a.who)?.p, to = st.was.get(a.to) ?? COMMUTERS.get(a.to)?.p
+    if (!me || !to) return
+    const away = a.act === 'away'
+    STAFF_GAZE.set(a.who, { x: away ? me.x * 2 - to.x : to.x, z: away ? me.z * 2 - to.z : to.z, from: now, until: now + LOOK_MS })
+    if (a.act === 'nod' || a.act === 'wave') CREW_NOD.set(a.who, { at: now, wave: a.act === 'wave' })
+    else if (a.act === 'hand') CREW_NOD.set(a.who, { at: now, wave: true, hand: true })
+    else if (a.act === 'pat') CREW_NOD.set(a.who, { at: now, wave: false, pat: { x: to.x, z: to.z } })
+    if (a.mood) moodFor(a.who, a.mood, LOOK_MS + 400)
+    if (a.say) {
+      const pool = doorLines(a.say, part, lang)
+      sayOver(a.who, pool[Math.floor(Math.random() * pool.length)], 0, 2200)
+    }
+  }
+  return null
+})
