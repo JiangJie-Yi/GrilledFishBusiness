@@ -45,10 +45,10 @@ feature('門口上方的電視：營業時自己開著，傍晚轉播職棒、�
 
   scenario<{ wrong: number[]; chances: Record<string, number[]> }>('天氣預報報的是下一個營業日，跟它真的天氣一樣，下雨的話前一晚就看得到', ({ given, then, and }) => {
     given('第 2 到第 400 天的預報與遊戲裡的天氣', (w) => {
-      w.wrong = []; w.chances = { clear: [], cloudy: [], shower: [], rain: [], typhoon: [] }
+      w.wrong = []; w.chances = { clear: [], cloudy: [], shower: [], rain: [], typhoon: [], thunder: [] }
       for (let d = 2; d <= 400; d++) {
         const f = forecastOf(d), real = weatherOf(d)
-        const sky = real.sky === 'typhoon' ? 'typhoon' : real.sky === 'rain' ? 'rain' : real.sky === 'cloudy' ? (real.showers.length ? 'shower' : 'cloudy') : 'clear'
+        const sky = real.sky === 'typhoon' ? 'typhoon' : real.sky === 'thunder' ? 'thunder' : real.sky === 'rain' ? 'rain' : real.sky === 'cloudy' ? (real.showers.length ? 'shower' : 'cloudy') : 'clear'
         if (f.sky !== sky) w.wrong.push(d)
         w.chances[f.sky].push(f.rain)
       }
@@ -58,6 +58,8 @@ feature('門口上方的電視：營業時自己開著，傍晚轉播職棒、�
       expect(Math.min(...w.chances.rain)).toBeGreaterThanOrEqual(80)
       // (item 1686: a typhoon's 90% and over)
       for (const r of w.chances.typhoon) expect(r).toBeGreaterThanOrEqual(90)
+      // (item 1707: a thunderstorm's 70–80%)
+      for (const r of w.chances.thunder) { expect(r).toBeGreaterThanOrEqual(70); expect(r).toBeLessThanOrEqual(80) }
       expect(Math.min(...w.chances.shower)).toBeGreaterThanOrEqual(60)
       expect(Math.max(...w.chances.shower)).toBeLessThanOrEqual(70)
       expect(Math.max(...w.chances.cloudy)).toBeLessThanOrEqual(30)

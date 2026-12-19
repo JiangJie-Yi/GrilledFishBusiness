@@ -17,11 +17,17 @@
 //   it (typhoonPhone: their riders kept off the road, as the platforms do once the day's work is called off for one), a takeaway rung in still
 //   taken, fetched by whoever rang. Nothing of it saved: a save's day is a typhoon or not as its date has it (the days before item 1686 kept
 //   their skies but for the few in its season it falls on).
+// - (Item 1707, the owner's 「增添氣候，偶爾會有雷雨天」) A thunderstorm now and then (THUNDER_SUMMER of the days May to September, Taiwan's
+//   afternoon storms; THUNDER_EDGE in March, April and October; none in the cool months): more often than a typhoon, less than a rain day. Its
+//   day's fine till the storm builds in the afternoon: the sky darkening and a wind getting up an hour before it breaks (stormAt, windAt's
+//   gust front), then a hard rain for an hour or three, lightning all through it (boltAt: far off mostly, now and then a near one), going off
+//   to a clear night. Its trade a dry day's, thinner while it storms (showerGap), more ordering to take away (stormTakeaway); the delivery apps
+//   keep taking orders (their riders out in raincoats).
 import { unit2 } from '@/game/staff/commute'
 import { flowOf, type FlowKind } from '@/game/guests/flow'
 import { dateAt } from './clock'
 
-export type Sky = 'clear' | 'cloudy' | 'rain' | 'typhoon'
+export type Sky = 'clear' | 'cloudy' | 'rain' | 'typhoon' | 'thunder'
 /** a business day's weather: its sky, and when it rains (session minutes: from that day's midnight, past 24 * 60 after the next) */
 export type Weather = { sky: Sky; showers: readonly { from: number; to: number }[]; hard: number }
 /** how many days in a hundred are a rain day; a cloudy one; and how many cloudy evenings in a hundred have a shower */
@@ -45,6 +51,18 @@ const typhoonRoll = (day: number) => {
 const typhoonStarts = (day: number) => day > 1 && typhoonRoll(day) && !typhoonRoll(day - 1) && !typhoonRoll(day - 2)
 /** (item 1686) whether a business day is a typhoon's: the day one starts, or the day after for one that lasts two */
 export const isTyphoon = (day: number) => typhoonStarts(day) || (day > 2 && typhoonStarts(day - 1) && unit2(day - 1, 22) < TYPHOON_TWO)
+/** (item 1707) how many days in a hundred have a thunderstorm, May to September and in the months either side (March, April, October); when its
+ * rain breaks (session minutes: 15:30 on, within STORM_FROM_SPAN), how long it lasts (STORM_LONG), and how long before it the sky darkens and the
+ * wind gets up (STORM_OMEN), how long after it the clouds take to go */
+export const THUNDER_SUMMER = 0.1, THUNDER_EDGE = 0.03
+export const STORM_FROM = 15.5 * 60, STORM_FROM_SPAN = 4 * 60, STORM_LONG = [70, 180] as const, STORM_OMEN = 60, STORM_AFTER = 30
+const thunderRoll = (day: number) => {
+  const m = monthOf(day)
+  const p = m >= 4 && m <= 8 ? THUNDER_SUMMER : m === 2 || m === 3 || m === 9 ? THUNDER_EDGE : 0
+  return p > 0 && unit2(day, 23) < p
+}
+/** (item 1707) whether a business day has a thunderstorm (never a typhoon's, nor the shop's first) */
+export const isThunder = (day: number) => day > 1 && !isTyphoon(day) && thunderRoll(day)
 /** (dev, the admin: a sky to see whatever the day; null as the days have it. Never saved) */
 let forced: Sky | null = null
 export function forceSky(s: Sky | null) { forced = s; last = null }
@@ -65,9 +83,15 @@ export function weatherOf(day: number): Weather {
 }
 function weatherFresh(day: number): Weather {
   const r = unit2(day, 1), hard = 0.55 + 0.45 * unit2(day, 2)
-  if (forced) return forced === 'clear' || forced === 'cloudy' ? { sky: forced, showers: [], hard } : { sky: forced, showers: [{ from: 12 * 60, to: 36 * 60 }], hard: forced === 'typhoon' ? 0.85 + 0.15 * unit2(day, 2) : hard }
+  // (item 1707: a thunderstorm called up for the admin or a probe storms all evening, at once)
+  if (forced) return forced === 'clear' || forced === 'cloudy' ? { sky: forced, showers: [], hard } : { sky: forced, showers: [{ from: 12 * 60, to: 36 * 60 }], hard: forced === 'typhoon' || forced === 'thunder' ? 0.85 + 0.15 * unit2(day, 2) : hard }
   // (item 1686: a typhoon's day: rain all through it, hard)
   if (isTyphoon(day)) return { sky: 'typhoon', showers: [{ from: 12 * 60, to: 36 * 60 }], hard: 0.85 + 0.15 * unit2(day, 2) }
+  // (item 1707: a thunderstorm's: its one hard rain in the afternoon or evening)
+  if (isThunder(day)) {
+    const from = STORM_FROM + Math.floor(unit2(day, 24) * STORM_FROM_SPAN), long = STORM_LONG[0] + Math.floor(unit2(day, 25) * (STORM_LONG[1] - STORM_LONG[0]))
+    return { sky: 'thunder', showers: [{ from, to: from + long }], hard: 0.85 + 0.15 * unit2(day, 2) }
+  }
   // (the shop's first day fine: its guide's day, its first customers (item 175); a wet first day had the rainy trade's few)
   if (day <= 1) return { sky: 'clear', showers: [], hard }
   if (r < RAIN_DAY) return { sky: 'rain', showers: [{ from: 12 * 60, to: 36 * 60 }], hard }
@@ -90,7 +114,8 @@ export function rainAt(w: Weather, minute: number) {
   if (!k) return 0
   // (a rain day's heavier and lighter spells (slow waves); a shower as hard as the day's; item 1686: a typhoon's driven in with its gusts)
   if (w.sky === 'typhoon') return k * w.hard * (0.8 + 0.2 * gustAt(w, minute))
-  const swell = w.sky === 'rain' ? 0.8 + 0.2 * Math.sin(m / 37) * Math.sin(m / 23 + 1.3) : 1
+  // (item 1707: a thunderstorm's in bursts, quicker)
+  const swell = w.sky === 'rain' ? 0.8 + 0.2 * Math.sin(m / 37) * Math.sin(m / 23 + 1.3) : w.sky === 'thunder' ? 0.85 + 0.15 * Math.sin(m / 9) * Math.sin(m / 5 + 0.7) : 1
   return k * w.hard * swell
 }
 
@@ -121,13 +146,76 @@ export function gustAt(w: Weather, minute: number) {
 /** (item 1686) how hard the wind is at a moment of the clock (0 still .. 1 the hardest gust): a typhoon's never still, its gusts on it; coming
  * on as its rain does. None on any other day (the street's own air is the noren's, as it always was) */
 export function windAt(w: Weather, minute: number) {
+  if (w.sky === 'thunder') return stormWind(w, minute)
   if (w.sky !== 'typhoon') return 0
   const m = sessionMinute(minute), s = w.showers[0]
   const on = s ? Math.max(0, Math.min(1, (m - s.from) / RAIN_EASE, (s.to - m) / (2 * RAIN_EASE))) : 0
   return on * (WIND_BASE + (1 - WIND_BASE) * gustAt(w, minute))
 }
-/** the gap between customers against the usual while a passing shower lasts (a rain day's own trade has its rain in it already, a typhoon's too) */
-export const showerGap = (w: Weather, minute: number) => (w.sky === 'rain' || w.sky === 'typhoon' ? 1 : 1 + 0.4 * rainAt(w, minute))
+/** the gap between customers against the usual while a passing shower lasts (a rain day's own trade has its rain in it already, a typhoon's too);
+ * (item 1707) a thunderstorm's thins it more while it storms (STORM_GAP), few out walking in it */
+export const STORM_GAP = 0.9
+export const showerGap = (w: Weather, minute: number) => (w.sky === 'rain' || w.sky === 'typhoon' ? 1 : w.sky === 'thunder' ? 1 + STORM_GAP * stormAt(w, minute) : 1 + 0.4 * rainAt(w, minute))
+/** (item 1707) the gap between orders to take away against the usual: while it storms, more of them (those kept in, ringing or on the apps) */
+export const STORM_TAKEAWAY = 0.45
+export const stormTakeaway = (w: Weather, minute: number) => (w.sky === 'thunder' ? 1 - STORM_TAKEAWAY * Math.min(1, rainAt(w, minute) / 0.5) : 1)
+
+// ---- (item 1707) the thunderstorm
+/** how far on the storm is (0 none .. 1 in it): the sky darkening and the wind getting up over STORM_OMEN before its rain breaks, in it while
+ * it rains, clearing over STORM_AFTER after; 0 any other day */
+export function stormAt(w: Weather, minute: number) {
+  if (w.sky !== 'thunder' || !w.showers.length) return 0
+  const m = sessionMinute(minute), s = w.showers[0]
+  if (m < s.from) return ease((m - (s.from - STORM_OMEN)) / STORM_OMEN)
+  if (m <= s.to) return 1
+  return ease((s.to + STORM_AFTER - m) / STORM_AFTER)
+}
+/** its wind: the gust front ahead of the rain (STORM_FRONT strong, its middle STORM_FRONT_AT before it breaks, STORM_FRONT_W wide), and a
+ * little (STORM_BREEZE) all through it: never as strong as a typhoon's once it rains, kept under what blows an umbrella inside out (game/guests
+ * /rainGear's blowing needs WIND_NOW over 0.2) */
+export const STORM_FRONT = 0.38, STORM_FRONT_AT = 12, STORM_FRONT_W = 9, STORM_BREEZE = 0.12
+function stormWind(w: Weather, minute: number) {
+  const s = w.showers[0]
+  if (!s) return 0
+  const m = sessionMinute(minute), front = STORM_FRONT * Math.exp(-(((m - (s.from - STORM_FRONT_AT)) / STORM_FRONT_W) ** 2))
+  return Math.max(front, STORM_BREEZE * stormAt(w, minute))
+}
+/** the lightning: a strike may come in each BOLT_EVERY minutes of the clock (a game minute a second: one every few seconds at its height),
+ * more likely the further on the storm is and in the first half of its rain (BOLT_ODDS at its height); how far off each is (0 overhead .. 1
+ * on the horizon), BOLT_NEAR of them close (far under NEAR_FAR) */
+export const BOLT_EVERY = 7, BOLT_ODDS = 0.8, BOLT_NEAR = 0.12, NEAR_FAR = 0.15
+export type Bolt = { id: number; at: number; far: number }
+/** the strike in the slot of the clock a moment's in, or the slot before, if it's struck by then (the latest), or null */
+export function boltAt(w: Weather, minute: number): Bolt | null {
+  if (w.sky !== 'thunder' || !w.showers.length) return null
+  const m = sessionMinute(minute), s = w.showers[0], slot = Math.floor(m / BOLT_EVERY), seed = Math.floor(w.hard * 1e6) + s.from
+  for (const j of [slot, slot - 1]) {
+    const at = j * BOLT_EVERY + unit2(seed + j, 71) * BOLT_EVERY * 0.8
+    if (at > m) continue
+    // (how likely there's one: the storm's own build (its omen's last third), most in the first half of its rain, fewer as it goes off)
+    const into = (at - s.from) / Math.max(1, s.to - s.from)
+    const odds = BOLT_ODDS * ease((at - (s.from - STORM_OMEN / 3)) / (STORM_OMEN / 3)) * (into < 0.5 ? 1 : into < 1 ? 1 - 0.6 * (into - 0.5) / 0.5 : ease((s.to + STORM_AFTER / 2 - at) / (STORM_AFTER / 2)) * 0.4)
+    if (unit2(seed + j, 72) >= odds) continue
+    const far = unit2(seed + j, 73) < BOLT_NEAR ? NEAR_FAR * unit2(seed + j, 74) : NEAR_FAR + (1 - NEAR_FAR) * unit2(seed + j, 74)
+    return { id: j, at, far }
+  }
+  return null
+}
+/** a flash's light (0..1) `t` seconds (the page's) after its strike: a flash, a dark beat, a second one (BOLT_FLICKER after, `seed` choosing
+ * a third for some), then dying away slowly over FLASH_FADE: as a strike's stroke and its return strokes are seen */
+export const BOLT_FLICKER = [0.12, 0.26] as const, FLASH_FADE = 0.9
+export function flashAt(t: number, seed: number) {
+  if (t < 0 || t >= FLASH_FADE * 1.5) return 0
+  const spike = (at: number, k: number, w: number) => (t < at ? 0 : k * Math.exp(-(t - at) / w))
+  const second = BOLT_FLICKER[0] + (BOLT_FLICKER[1] - BOLT_FLICKER[0]) * unit2(seed, 75), third = unit2(seed, 76) < 0.45 ? second + 0.14 + 0.1 * unit2(seed, 77) : -1
+  const f = Math.max(spike(0, 1, 0.045), spike(second, 0.85, 0.06), third > 0 ? spike(third, 0.55, 0.05) : 0)
+  // (the glow after them, the cloud lit from within, dying away)
+  const glow = t < FLASH_FADE * 1.5 ? 0.22 * Math.exp(-t / (FLASH_FADE * 0.4)) : 0
+  return Math.min(1, Math.max(f, glow))
+}
+/** the thunder after a strike: how long after it it's heard (seconds: three a kilometre, the farthest about eight kilometres off, the near
+ * ones at once), how loud (0..1) and how much of its crack is left (0 a low rumble .. 1 the crack) */
+export const thunderOf = (far: number) => ({ delay: 0.15 + 7.5 * far, loud: 1 - 0.7 * far, crack: Math.max(0, 1 - far / NEAR_FAR) })
 
 /** (item 1686) how an order to take away comes on a typhoon's day: none through the apps (their riders off the road); rung in or walked in for
  * as ever */
@@ -138,6 +226,7 @@ export const typhoonPhone = <T extends string>(sky: Sky, by: T): T | 'call' => (
 export function flowFor(n: number, sky: Sky): FlowKind {
   if (sky === 'typhoon') return 'typhoon'
   if (sky === 'rain') return 'rainy'
+  // (item 1707: a thunderstorm's day drawn as a dry one's: its storm thins it while it lasts, showerGap)
   const f = flowOf(n)
   return f === 'rainy' ? 'steady' : f
 }
