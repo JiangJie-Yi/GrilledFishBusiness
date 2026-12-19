@@ -275,9 +275,15 @@ function standAsideDrawn() {
  * frame after the stepping aside and before the table's guard. Dev: `__passRound.on = false` as before
  */
 export const PASS_ROUND = { on: true }
-if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __passRound: PASS_ROUND })
+/** (in development: this frame's going round: whether he's out on the floor, stood still how long, how many near him, the most any's drawn moved,
+ * how many wanted moving and had no floor for it) */
+const ROUND_DBG = { here: false, still: 0, near: 0, most: 0, want: 0, noFloor: 0 }
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __passRound: PASS_ROUND, __passRoundDbg: ROUND_DBG })
 const ROUND_STILL = 0.25, ROUND_GO = 0.3, ROUND_SPEED = 2.2, ROUND_UP = 0.5
 const ROUND_CLOCK = { at: 0 }
+/** what one going round him stood still had no floor for (the world's, the way they'd have gone), the last asked; the most of it this frame, the
+ * other way: for him to give */
+const SHORT = new THREE.Vector3(), BOSS_GIVE = new THREE.Vector3()
 /** the nearest of the staff stood still by him walking (where, how far), this frame */
 const NEAREST = { at: null as THREE.Vector3 | null, d: Infinity }
 type Round = { side: number; off: THREE.Vector3; offL: THREE.Vector3; drawn: THREE.Vector3; last: THREE.Vector3; go: number; still: number; sq: number }
@@ -293,6 +299,7 @@ function inKitchen(w: THREE.Vector3) {
  * (chosen now if not yet), as far as there's floor for a body `half` wide; into `out` */
 function roundOff(at: THREE.Vector3, mid: THREE.Vector3, fwd: THREE.Vector3, side: { side: number }, half: number, fits: (w: THREE.Vector3, r: number) => boolean, out: THREE.Vector3) {
   out.set(0, 0, 0)
+  SHORT.set(0, 0, 0)
   const fl = Math.hypot(fwd.x, fwd.z)
   if (fl < 1e-6) return out
   const fx = fwd.x / fl, fz = fwd.z / fl, lx = fz, lz = -fx
@@ -304,12 +311,16 @@ function roundOff(at: THREE.Vector3, mid: THREE.Vector3, fwd: THREE.Vector3, sid
   const s = roundBy(x, y, side.side, SQUEEZE.clear)
   if (!s) return out
   const k = roundFit((q) => fits(RB_TRY.set(at.x + lx * s * q, at.y, at.z + lz * s * q), half) && !inKitchen(RB_TRY))
+  if (import.meta.env.DEV) { ROUND_DBG.want++; if (!k) ROUND_DBG.noFloor++ }
+  // (what there was no floor for: he gives that much the other way, if he's stood still)
+  SHORT.set(lx * s * (1 - k), 0, lz * s * (1 - k))
   return out.set(lx * s * k, 0, lz * s * k)
 }
 /** the frame's going round (HearthGuard's, after the stepping aside); `boss` his mover */
 function passRound(boss: THREE.Object3D | null, dt: number) {
   const fits = BOSS_BED.clear, round = BOSS_BED.round
   if (!PASS_ROUND.on || !boss || !boss.parent || !boss.visible || !fits || !round) {
+    if (import.meta.env.DEV) { ROUND_DBG.here = false; ROUND_DBG.near = !boss ? -1 : !fits || !round ? -2 : -3 }
     if (ROUNDS.size) ROUNDS.forEach((r, o) => { if (r.sq) askPass(o, 0, null) })
     ROUNDS.clear()
     return
@@ -323,8 +334,10 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
   const bossStill = ROUND_BOSS.still >= ROUND_STILL
   // (out on the floor and the first gate: not his kitchen; only those on the same floor as he is (ROUND_UP: not the dorm's over him))
   const here = !inKitchen(RB_AT)
+  if (import.meta.env.DEV) { ROUND_DBG.here = here; ROUND_DBG.still = ROUND_BOSS.still; ROUND_DBG.near = 0; ROUND_DBG.most = 0 }
   boss.getWorldDirection(RB_FWD)
   NEAREST.at = null; NEAREST.d = Infinity
+  BOSS_GIVE.set(0, 0, 0)
   FIGURES.forEach((role, o) => {
     if (o === boss || o.name === 'BossFollow' || role === 'owner' || o.userData.dozeVisit) return
     let r = ROUNDS.get(o)
@@ -352,19 +365,33 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
       o.getWorldDirection(RB_FWD)
       roundOff(RB_W, RB_AT, RB_FWD, r, AWAY_HALF, fits, RB_WANT)
       boss.getWorldDirection(RB_FWD)
+      if (SHORT.lengthSq() > BOSS_GIVE.lengthSq()) BOSS_GIVE.copy(SHORT).negate()
+    } else if (bossStill && o.userData.staffId != null && r.still >= ROUND_STILL && d < SQUEEZE.clear && d > 1e-3 && !AWAYS.has(o)) {
+      // (one of the staff stood by him stood still, nearer than a body (one stood aside for him as he came, his stop by their nook): a step
+      // off from him, as far as there's floor; he the rest the other way)
+      r.side = 0
+      const ux = (RB_W.x - RB_AT.x) / d, uz = (RB_W.z - RB_AT.z) / d, s = SQUEEZE.clear - d
+      const k = roundFit((q) => fits(RB_TRY.set(RB_W.x + ux * s * q, RB_W.y, RB_W.z + uz * s * q), AWAY_HALF) && !inKitchen(RB_TRY))
+      RB_WANT.set(ux * s * k, 0, uz * s * k)
+      SHORT.set(-ux * s * (1 - k), 0, -uz * s * (1 - k))
+      if (SHORT.lengthSq() > BOSS_GIVE.lengthSq()) BOSS_GIVE.copy(SHORT)
     } else {
       r.side = 0
       if (!bossStill && o.userData.staffId != null && r.still >= ROUND_STILL && d < NEAREST.d) { NEAREST.d = d; NEAREST.at = r.last }
     }
     // (eased onto it and off it, at a quick step)
     RB_TRY.subVectors(RB_WANT, r.off)
-    const left = RB_TRY.length(), step = left > 1e-5 ? Math.min(ROUND_SPEED * dt, left * Math.min(1, dt * 12)) : 0
+    // (as quick as they're going, those going by: the way round him is smooth along their way, so followed it's smooth; one hurrying by in a
+    // rush (twice the clock, a server at a run: some 9 m/s) is only a few frames by him)
+    const rate = Math.max(ROUND_SPEED, 1.2 * own / Math.max(dt, 1e-3))
+    const left = RB_TRY.length(), step = left > 1e-5 ? Math.min(rate * dt, r.go > 0 ? left : left * Math.min(1, dt * 12)) : 0
     if (step) r.off.addScaledVector(RB_TRY, step / left)
     if (r.off.lengthSq() < 1e-10 && d > 2 * SQUEEZE.clear + 0.3) {
       if (r.sq) askPass(o, 0, null)
       ROUNDS.delete(o)
       return
     }
+    if (import.meta.env.DEV) { ROUND_DBG.near++; ROUND_DBG.most = Math.max(ROUND_DBG.most, r.off.length()) }
     RB_TRY.copy(RB_W).add(r.off)
     o.parent.worldToLocal(RB_TRY)
     r.offL.subVectors(RB_TRY, o.position)
@@ -393,7 +420,15 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
   const bo = ROUND_BOSS
   RB_WANT.set(0, 0, 0)
   if (here && !bossStill && NEAREST.at) roundOff(RB_AT, NEAREST.at, RB_FWD, bo, BOSS_BED_ROUND, round, RB_WANT)
-  else bo.side = 0
+  else {
+    bo.side = 0
+    // (stood still, what those going by him had no floor for: as much of it as there's floor for his round body)
+    const g = BOSS_GIVE.length()
+    if (here && bossStill && g > 1e-3) {
+      const k = roundFit((q) => round(RB_TRY.set(RB_AT.x + BOSS_GIVE.x * q, RB_AT.y, RB_AT.z + BOSS_GIVE.z * q), BOSS_BED_ROUND) && !inKitchen(RB_TRY))
+      RB_WANT.copy(BOSS_GIVE).multiplyScalar(k)
+    }
+  }
   RB_TRY.subVectors(RB_WANT, bo.off)
   const left = RB_TRY.length(), step = left > 1e-5 ? Math.min(ROUND_SPEED * dt, left * Math.min(1, dt * 12)) : 0
   if (step) bo.off.addScaledVector(RB_TRY, step / left)
