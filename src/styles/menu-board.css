@@ -352,6 +352,8 @@
 
 .ofc-who b {
   display: block;
+  /* (item 1666: the spirit bar that held the column at 120 px gone, 'Ching-hsiung Wang' went onto two lines) */
+  white-space: nowrap;
 }
 
 .ofc-stars {
