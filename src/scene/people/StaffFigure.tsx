@@ -25,7 +25,7 @@ import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
 import { EMOTE_VIEW, makeEmote, type Emote } from './crewEmote'
 import { OVERHEAD_MARKS } from './overheadMarks'
 import { SHOWN_WALKERS } from './staffWalkers'
-import { applyPassPose, passPoseOf } from './passPose'
+import { applyPassPose, newPassHold, PASS_HOLD, passHoldOf, passPoseOf } from './passPose'
 import { activityOf } from '@/data/staff'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
@@ -800,6 +800,8 @@ const MOOD_SAID = { busy: -1e9, tired: -1e9, by: new Map<string, number>() }
  * (BURST_CROWD) */
 const CREW_SPOTS = new Map<string, { x: number; z: number; sweat: boolean; seen: number }>()
 const SPOT_STALE = 500
+/** (item 1691) how one's holding themselves squeezing past, this frame (passHoldOf: one figure at a time) */
+const PASS_HOLD_NOW = newPassHold()
 // (item 1551) who's watching one of the staff and what they're at, as game/staff/doze weighs it: one of each, filled in for each figure in turn
 const WATCH: Watch = { boss: Infinity, mate: Infinity, cam: Infinity }
 const DOZE_IN: DozeIn = { now: 0, dt: 0, tired: false, can: false, still: false, late: false, watch: WATCH, wake: null }
@@ -989,7 +991,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const clock = useRef(0)
   const outer = useRef<THREE.Group>(null)
   /** (item 1555) how much of squeezing past they can take now, eased: turned and the hands in, leant, drawn in */
-  const passGate = useRef(new Float32Array(3))
+  const passGate = useRef(new Float32Array(4))
   const last = useRef<THREE.Vector3 | null>(null)
   const pace = useRef(0)
   /** (item 1133) how far they're turned round to what they look at (STAFF_GAZE), eased */
@@ -1532,10 +1534,15 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 675: the tray lifted over the sink's top as they come up to it and go from it (GuestBar3D's trayLift, their own frame), the
     // hands under it with it)
     const lift = trays ? job?.trayLift ?? 0 : 0
-    // (item 1555: squeezing past someone where it's tight (scene/people/passPose): side on, leant off them, drawn in, the hands in before them. Sat,
-    // none of it; at a job with their hands (the board, the fan, a cloth, the broom, a reach, their game, asleep on their feet), drawn in only; with
-    // something held before them (a tray, what they carry), none of it on the figure: what's laid on a tray is the shop's to place, off it as the
-    // figure turned or shrank under it; a server's turned by the shop, the tray and all, the tray lifted (pp.held))
+    // (item 1555: squeezing past someone where it's tight (scene/people/passPose): side on, leant off them, the hands in before them. Sat, none of it;
+    // at a job with their hands (the board, the fan, a cloth, the broom, a reach, their game, asleep on their feet), held in only; with something
+    // held before them (a tray, what they carry), not turned nor leant by the figure: what's laid on a tray is the shop's to place, off it as the
+    // figure turned under it; a server's turned by the shop, the tray and all, the tray lifted (pp.held))
+    // (item 1691, the owner's 「我覺得這樣做狹窄空間的穿越很怪，動作請做細緻些。」: drawn in was their frame sized (narrower, taller), a server from
+    // behind a narrow capsule. Held in now: the upper body a little back about the waist (the chest up, the belly in), the head and shoulders
+    // turned to the other on it, a nod on it, all of it above the hands (they're on the body), so a tray held too; up on their toes and their steps
+    // small (the body: a tray's kept level and still by STEADY below whatever the body does), not at a job with their hands, where it'd lift them
+    // off it)
     let passTuck = 0
     {
       const pp = passPoseOf(o), satNow = sat || satK > 0
@@ -1545,9 +1552,18 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       if (pp) { pp.sat = satNow; pp.held = held && !satNow }
       g[0] += ((satNow || busy || held ? 0 : 1) - g[0]) * e
       g[1] += ((satNow || busy || held ? 0 : 1) - g[1]) * e
-      g[2] += ((satNow || held ? 0 : 1) - g[2]) * e
-      applyPassPose(o, pp, g[0], g[1], g[2])
+      g[2] += ((satNow ? 0 : 1) - g[2]) * e
+      g[3] += ((satNow || busy ? 0 : 1) - g[3]) * e
+      applyPassPose(o, pp, g[0], g[1])
       passTuck = pp ? pp.tuck * g[0] : 0
+      const up = passHoldOf(pp, g[2], PASS_HOLD_NOW)
+      if (fig.waist) {
+        if (up.back !== 0 || up.nod !== 0) fig.waist.rotation.x += up.nod - up.back
+        const tw = up.look * PASS_HOLD.twist
+        if (fig.waist.rotation.y !== tw) fig.waist.rotation.y = tw
+      }
+      const feet = passHoldOf(pp, g[3], PASS_HOLD_NOW)
+      if (feet.step < 1 || feet.rise !== 0) fig.body.position.y = fig.body.position.y * feet.step + feet.rise
     }
     // (item 1406: and put down on the bar beside a place they clear: where it is from them)
     const offX = trays ? job?.trayOff?.[0] ?? 0 : 0, offZ = trays ? job?.trayOff?.[1] ?? 0 : 0, trayTurn = trays ? job?.trayTurn ?? 0 : 0
