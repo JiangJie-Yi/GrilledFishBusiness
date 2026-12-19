@@ -16,7 +16,7 @@ import { FridgeStock } from '@/shops/grill/dining/fridgeStock'
 import { StoolModel } from '@/shops/grill/decor/BarFurnish'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { dishLines } from '@/game/money/till'
-import { SEAT_PULL, STOOL_TUCK, SHOE_CELLS, BENCH_SEATS, billOf, GUEST_BILLS, DRINKS, fridgesOf, type DrinkId, seatsOf } from '@/shops/grill/bar'
+import { SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, BENCH_SEATS, billOf, GUEST_BILLS, DRINKS, fridgesOf, type DrinkId, seatsOf } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { PEOPLE_SCALE } from './fixedSizes'
 import { RAIN_NOW } from './shopFront'
@@ -27,6 +27,7 @@ import { SPEED, onWay } from './walking'
 import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, shoeWayOut, shoeWayS, spinOf, turnOf, type ShoeWalk, type ShoeWay, type ShoeWays } from '@/game/guests/shoeWalk'
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
+import type { StoolRest } from '@/game/staff/stoolTidy'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
@@ -85,6 +86,9 @@ export type Shown = { payK?: number;
   empties?: DrinkId[]
   /** at their stool: seconds into pulling it out and stepping up onto it (coming in), into sliding in with it (sat) */
   pullT?: number; slideT?: number; pulledSound?: boolean
+  /** (item 1693) where their stool was as they began to pull it out (left by the last one there), and how they leave it as they go
+   * (game/staff/stoolTidy's leftAs: null, put all the way away) */
+  pullFrom?: StoolRest; leftAs?: StoolRest | null
   /** called to their stool off the genkan's bench: where they sat, and their way in from there */
   from?: THREE.Vector3
   fromWay?: { path: THREE.Vector3[]; len: number }
@@ -234,6 +238,8 @@ export function billFor(x: { id: number; items?: number; drink?: DrinkId }) {
  * is carried on it, and at their place they hold it */
 export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo', 'handwash', 'toBox', 'boxTake', 'toTill', 'hand', 'toStand', 'standPut', 'skTrayGo', 'skTake',
   'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepPass', 'prepLay', 'closeGo', 'closeTake',
+  // (item 1693: both hands on a stool, putting it away)
+  'stoolGo', 'stoolPush',
   // (item 1304: to the sweeping things in the stock room and back with them)
   'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut',
   // (item 1407: with the floor's cloth; and their own for the bar washed at the sink, hung up on the stock room's hooks, a dry one taken)
@@ -733,9 +739,13 @@ export const Stools = memo(function Stools({ seats }: { seats: ReturnType<typeof
     seats.forEach((st, n) => {
       const o = pulls.current[n]
       if (!o) return
-      const k = SEAT_PULL.get(n) ?? -STOOL_TUCK
+      // (item 1693: or where it was left, nobody at it, and turned off square about its own middle (STOOL_REST))
+      const rest = STOOL_REST.get(n)
+      const k = SEAT_PULL.get(n) ?? rest?.pull ?? -STOOL_TUCK, a = rest?.yaw ?? 0
       const b = backOf(st, STOOL_BACK)
-      if (Math.abs(o.position.x - b.x * k) > 1e-5 || Math.abs(o.position.z - b.z * k) > 1e-5) o.position.set(b.x * k, 0, b.z * k)
+      const c = Math.cos(a), s = Math.sin(a)
+      const x = b.x * k + st.stool.x - (st.stool.x * c + st.stool.z * s), z = b.z * k + st.stool.z - (-st.stool.x * s + st.stool.z * c)
+      if (Math.abs(o.position.x - x) > 1e-5 || Math.abs(o.position.z - z) > 1e-5 || Math.abs(o.rotation.y - a) > 1e-5) { o.position.set(x, 0, z); o.rotation.y = a }
     })
   })
   return (
