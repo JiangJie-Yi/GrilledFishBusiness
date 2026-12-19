@@ -57,8 +57,9 @@ export function footDust(s: Steps, feet: THREE.Vector3, walk: number, height: nu
   puff(AT, -fx * height * 0.3, -fz * height * 0.3, height * (0.11 + Math.random() * 0.04))
 }
 
-const GEO = new THREE.IcosahedronGeometry(0.5, 1)
-const MAT = new THREE.MeshToonMaterial({ color: '#f5f2eb' })
+/** (item 1705: shared with a cat fight's brawl cloud, guestbar/catBrawl: the same program) */
+export const GEO = new THREE.IcosahedronGeometry(0.5, 1)
+export const MAT = new THREE.MeshToonMaterial({ color: '#f5f2eb' })
 const M = new THREE.Matrix4()
 const Q = new THREE.Quaternion()
 const S = new THREE.Vector3()

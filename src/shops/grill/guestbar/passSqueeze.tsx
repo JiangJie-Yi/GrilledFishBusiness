@@ -39,6 +39,12 @@ export const passUp = (o: THREE.Object3D | null | undefined) => (o ? PASS_POSES.
 /** how far whoever moves them turns them as they squeeze past (radians, + to their left): only one with something held their figure doesn't turn
  * (a server's tray, what's on it laid by the shop), the tray and all */
 export const passTurn = (o: THREE.Object3D | null | undefined) => { const p = o ? PASS_POSES.get(o) : undefined; return p?.held ? p.turn : 0 }
+/** (item 1687) one asked to squeeze past someone not found here (roasting/hearthGuard: one of the staff stood aside for the owner by the bar's first
+ * gate, he not among FIGURES): how much (0..1), where the other is and the way they're going by (the world's, a length of one), and when
+ * (performance.now's ms). Kept by the asker, let go of as it's done; one older than ASK_FRESH not heeded */
+export type PassAsk = { k: number; x: number; z: number; ux: number; uz: number; at: number }
+export const PASS_ASKS = new Map<THREE.Object3D, PassAsk>()
+const ASK_FRESH = 150
 
 /** going slower than this (a second) they're stood; further apart than this, two aren't looked at; more of a step up or down between them, not
  * on the same floor; the floor's height here (from the street's earth to the kitchen's dais, and a stool's step) */
@@ -130,6 +136,7 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
     }
     T.frame++
     if (!(step > 0)) return
+    const now = performance.now()
     // (every two near enough, going by each other: how much each of them squeezes, and for the one wanting it most, which way and how far each turns)
     const head = SQUEEZE_ROOM.head
     for (let i = 0; i < n; i++) {
@@ -165,16 +172,33 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
       // (item 1691: where the one they're going by is from the way they face, for the head to follow them; once they're by, where they were last)
       const w = m.with
       if (w) m.sq.look = angleTo(m.fx, m.fz, w.x - m.x, w.z - m.z)
+      // (item 1687: one asked to by whoever stood them aside, as much as they're asked if that's more: side on to the way the other's going by)
+      const ask = PASS_ASKS.size ? PASS_ASKS.get(m.o) : undefined
+      if (ask && ask.k > m.want && now - ask.at < ASK_FRESH) asked(m, ask)
       squeezeStep(m.sq, m.pose.sat ? 0 : m.want, m.turn, m.side, step)
       passOut(m.sq, m.pose)
     }
     // (those gone from the scene let go of, now and then)
-    if (frameNo % 120 === 0) MOVERS.forEach(forget)
+    if (frameNo % 120 === 0) { MOVERS.forEach(forget); PASS_ASKS.forEach(forgetAsk) }
   })
   return <group ref={g} name="pass-squeeze" />
 })
+/** (item 1687) one squeezing past someone as they're asked to (PASS_ASKS): where the other is from them and the way they go by, in the bar's frame */
+function asked(m: Mover, ask: PassAsk) {
+  V.set(ask.x, 0, ask.z).applyMatrix4(INV)
+  D.set(ask.ux, 0, ask.uz).transformDirection(INV)
+  const ul = Math.hypot(D.x, D.z)
+  if (!(ul > 1e-6)) return
+  const ux = D.x / ul, uz = D.z / ul, px = V.x - m.x, pz = V.z - m.z, along = px * ux + pz * uz
+  m.want = ask.k
+  m.turn = sideOnTurn(m.fx, m.fz, ux, uz, px, pz, m.stood)
+  // (the side they'll pass on: where the other is from them as they're abreast)
+  m.side = sideOf(m.fx, m.fz, px - ux * along, pz - uz * along)
+  m.sq.look = angleTo(m.fx, m.fz, px, pz)
+}
 function forget(m: Mover, o: THREE.Object3D) {
   if (m.f < frameNo - 60 && !FIGURES.has(o)) { MOVERS.delete(o); PASS_POSES.delete(o) }
 }
+function forgetAsk(a: PassAsk, o: THREE.Object3D) { if (performance.now() - a.at > 1000) PASS_ASKS.delete(o) }
 
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __pass: { MOVERS, FLOOR_TALLY, SQUEEZE_ROOM } })

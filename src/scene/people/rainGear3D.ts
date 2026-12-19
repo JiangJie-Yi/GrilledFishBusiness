@@ -51,7 +51,12 @@ export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null
    * their left (coming in, the pull's on their left; going out, the right) */
   door?: { at: THREE.Vector3; k: number; left: boolean }
   /** (item 1686) the way a typhoon's wind blows (the world's, level, unit), for an umbrella it's pulling at (UmbPose's pull) */
-  wind?: THREE.Vector3 | null }
+  wind?: THREE.Vector3 | null
+  /** (item 1688) the hook on the rack by the door their raincoat goes on or comes off (the world's: its loop's place on it), while they're
+   * at it (CoatPose's reach) */
+  hookAt?: THREE.Vector3 | null
+  /** (item 1688) the rack's turn in the world, for the coat in their hands to hang as the rack's do as it goes onto its hook */
+  hookQ?: THREE.Quaternion | null }
 
 /** the shapes, shared (the model's own, never let go); their colours three plain floats a point, as the shop's other pieces have theirs (the
  * glTF's come as four shorts a point: the room's merging of like pieces (WorldBatch) failed on the jar's, again and again) */
@@ -84,6 +89,24 @@ export function useKasa() {
   return k
 }
 if (typeof window !== 'undefined') useGLTF.preload(KASA_URL)
+
+/** (item 1688) the raincoats hung up by the door (blender/raincoat.py): one hung from its hood's loop, and the rack its hooks are on */
+export const RAINCOAT_URL = import.meta.env.BASE_URL + 'models/raincoat.glb'
+/** each hook's coat's loop on its peg, the rack's own frame (raincoat.py's HOOK lines: the middle peg longer, its coat a layer out) */
+export const HOOK_AT: readonly (readonly [number, number, number])[] = [[-0.065, 0.0085, 0.039], [0, 0.0085, 0.104], [0.065, 0.0085, 0.039]]
+/** how far under its loop a coat's shoulders are (where it's held up by them), and how long it is (raincoat.py's COAT_RINGS) */
+export const COAT_SHOULDER = 0.088, COAT_LONG = 0.262
+const COATS3D = new WeakMap<object, { hung: THREE.BufferGeometry; rack: THREE.BufferGeometry }>()
+export function useRaincoat() {
+  const gltf = useGLTF(RAINCOAT_URL) as unknown as { nodes: Record<string, THREE.Mesh> }
+  let k = COATS3D.get(gltf)
+  if (!k) {
+    k = { hung: floatColours(gltf.nodes.CoatHung.geometry), rack: floatColours(gltf.nodes.CoatRack.geometry) }
+    COATS3D.set(gltf, k)
+  }
+  return k
+}
+if (typeof window !== 'undefined') useGLTF.preload(RAINCOAT_URL)
 
 type Mats = { canopy: THREE.MeshToonMaterial[]; vinylOpen: THREE.MeshToonMaterial; rod: THREE.MeshToonMaterial; stand: THREE.MeshToonMaterial
   standCanopy: THREE.MeshToonMaterial; bundle: THREE.MeshToonMaterial[] }

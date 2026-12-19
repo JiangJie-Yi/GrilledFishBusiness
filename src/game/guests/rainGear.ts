@@ -3,6 +3,7 @@
 // umbrella closed and put in the stand coming in, taken out and opened going) and at the genkan's step (a raincoat off and folded coming
 // in, put on going), each a pose at a time into it. Pure rules: the shop (GuestBar3D) times them, the figure (FolkFigure) takes the pose.
 
+import { RIDER_KINDS, type GuestKind } from '@/data/guests'
 import { unit2 } from '@/game/staff/commute'
 import { rainGear } from '@/game/world/weather'
 
@@ -18,11 +19,32 @@ export const COAT_COLOURS = [
   { name: 'navy', hex: '#2c4a7c' }, { name: 'olive', hex: '#66703f' }, { name: 'yellow', hex: '#e8b62c' }, { name: 'grey', hex: '#aeb9c0' },
 ] as const
 
-/** what a customer coming in now has against the rain: as the weather has it (an umbrella, a raincoat, nothing), but one carrying a
- * briefcase brings an umbrella rather than a raincoat (their left hand's the briefcase's, where a folded raincoat would go) */
-export function gearOf(id: number, rain: number, briefcase: boolean): 'umbrella' | 'coat' | null {
-  const g = rainGear(id, rain)
-  return g === 'coat' && briefcase ? 'umbrella' : g
+/**
+ * (Item 1688, the owner's 「然後可以有穿雨衣的客人，進門口前會在玄關脫掉。」) Of those who come in with something against the rain, how likely
+ * one of each kind is in a raincoat rather than under an umbrella (COAT_LEAN; COAT_USUAL any other): those who ride here on a scooter in it
+ * (data/guests' RIDER_KINDS: in Taiwan a scooter's rider wears one, an umbrella's no use on one), the building site's and the fish market's
+ * hands out in the weather all day, a child in a yellow one; least a suit's, a yukata's, the taxi driver's (from the car to the door)
+ */
+export const COAT_USUAL = 0.22
+export const COAT_RIDER = 0.72
+export const COAT_LEAN: Partial<Record<GuestKind, number>> = {
+  constructionWorker: 0.8, marketWorker: 0.75, kid: 0.5, offShiftChef: 0.35,
+  salaryman: 0.08, officeLady: 0.06, civilServant: 0.08, yukataLady: 0.03, taxiDriver: 0.05, maidCoser: 0.1,
+}
+/** on a typhoon's day an umbrella's blown inside out: more come in a raincoat (by COAT_TYPHOON, to COAT_MOST), and fewer with nothing
+ * (TYPHOON_BARE of those who'd have come so) */
+export const COAT_TYPHOON = 1.6, COAT_MOST = 0.92, TYPHOON_BARE = 0.3
+export const coatLean = (kind: GuestKind | undefined) => (kind === undefined ? COAT_USUAL : COAT_LEAN[kind] ?? (RIDER_KINDS.has(kind) ? COAT_RIDER : COAT_USUAL))
+
+/** what a customer coming in now has against the rain: none when the weather has them with nothing (game/world/weather's rainGear: its
+ * share's theirs alone); else a raincoat or an umbrella by their kind (coatLean, more of them on a typhoon's day), but one carrying a
+ * briefcase brings an umbrella rather than a raincoat (their left hand's the briefcase's) */
+export function gearOf(id: number, rain: number, briefcase: boolean, kind?: GuestKind, typhoon = false): 'umbrella' | 'coat' | null {
+  let g = rainGear(id, rain)
+  if (!g && typhoon && rain >= 0.15 && unit2(id, 16) >= TYPHOON_BARE) g = 'umbrella'
+  if (!g) return null
+  const coat = unit2(id, 15) < Math.min(COAT_MOST, coatLean(kind) * (typhoon ? COAT_TYPHOON : 1))
+  return coat && !briefcase ? 'coat' : 'umbrella'
 }
 
 /** their umbrella's colour (its index in UMB_COLOURS): about a third the clear vinyl kind, the rest the others alike */
@@ -171,9 +193,13 @@ export function umbOutBeat(t: number, raining: boolean, p: UmbPose): UmbPose {
 }
 
 /** a raincoat's moment: whether it's on them; their hands at its collar, spread out and back as it's shrugged off (or on), folding it in
- * front (0..1 each); the folded coat: 0 none, 1 between their hands, 2 in their left hand */
-export type CoatPose = { worn: boolean; collar: number; spread: number; fold: number; bundle: 0 | 1 | 2 }
-export const newCoatPose = (): CoatPose => ({ worn: true, collar: 0, spread: 0, fold: 0, bundle: 0 })
+ * front (0..1 each); the folded coat: 0 none, 1 between their hands, 2 in their left hand.
+ * (Item 1688) and at the rack by the door: how far it's held up open before them by its shoulders (0..1, `held`); a shake's jolt (`shake`:
+ * up under 0 as it's lifted for it, 1 its snap down); how far they're turned to the rack (`turn`), their hands out to its hook (`reach`)
+ * and up over it (`lift`, 1: the hood's loop clear over the peg); whether it hangs there (`onHook`) */
+export type CoatPose = { worn: boolean; collar: number; spread: number; fold: number; bundle: 0 | 1 | 2
+  held: number; shake: number; turn: number; reach: number; lift: number; onHook: boolean }
+export const newCoatPose = (): CoatPose => ({ worn: true, collar: 0, spread: 0, fold: 0, bundle: 0, held: 0, shake: 0, turn: 0, reach: 0, lift: 0, onHook: false })
 
 /** how long taking a raincoat off at the step takes, and putting it on (s), on top of the shoes */
 export const COAT_OFF_S = 1.0, COAT_ON_S = 1.0
@@ -193,5 +219,63 @@ export function coatOnBeat(t: number, p: CoatPose): CoatPose {
   p.spread = ss(t, 0.3, 0.45) * (1 - ss(t, 0.5, 0.65))
   p.worn = t >= 0.45
   p.collar = ss(t, 0.55, 0.7) * (1 - ss(t, 0.85, 1.0))
+  return p
+}
+
+// ---- (item 1688) the raincoat hung up by the door: taken off just in from it (where an umbrella's put in the stand), shaken out, hung on
+// the rack's hook over the stand, and taken down and put on there going; not carried folded to the stool any more
+/** the rack's hooks */
+export const HOOK_SLOTS = 3
+/** one shake's jolt at `u` (0..1 through it): lifted a little first (its anticipation, under 0), snapped down (to 1, over the shortest
+ * part), let swing back up past where it was held, settling */
+function jolt(u: number) {
+  if (u <= 0 || u >= 1) return 0
+  if (u < 0.35) return -0.45 * Math.sin((Math.PI / 2) * (u / 0.35))
+  if (u < 0.5) return -0.45 + 1.45 * ss(u, 0.35, 0.5)
+  return Math.cos(((u - 0.5) / 0.5) * Math.PI * 1.5) * (1 - ss(u, 0.5, 1)) * (1 - 0.4 * ss(u, 0.5, 0.7))
+}
+/** coming in with a raincoat, their moment stopped just in from the door (s) */
+export const COAT_HANG_S = 3.0
+/**
+ * Coming in with a raincoat, on the beat's own clock `t` (s), stood just in from the door: the hands to its collar (its hood pushed back),
+ * shrugged off over the shoulders (off at 0.55), held up open before them by its shoulders; shaken out twice (each lifted first, snapped
+ * down, swinging back); turned to the rack, held up over its hook and let down onto it (hung at 2.3), the hands back, turned back to the
+ * way in. Writes into `p`.
+ */
+export function coatHangBeat(t: number, p: CoatPose): CoatPose {
+  p.collar = ss(t, 0, 0.3) * (1 - ss(t, 0.35, 0.5))
+  p.spread = ss(t, 0.35, 0.55) * (1 - ss(t, 0.6, 0.8))
+  p.worn = t < 0.55
+  p.fold = 0
+  p.bundle = 0
+  p.onHook = t >= 2.3
+  p.held = p.onHook ? 0 : ss(t, 0.55, 0.8)
+  p.shake = t < 0.85 || t > 1.75 ? 0 : jolt((t - 0.85) / 0.45 - (t >= 1.3 ? 1 : 0))
+  const back = ss(t, 2.45, 2.9)
+  p.turn = ss(t, 1.7, 2.0) * (1 - back)
+  p.reach = ss(t, 1.8, 2.15) * (1 - back)
+  p.lift = t < 2.15 ? 1 : 1 - ss(t, 2.15, 2.35)
+  return p
+}
+/** going out, their moment at the rack just in from the door (s) */
+export const COAT_TAKE_S = 2.8
+/**
+ * Going out with their raincoat on the rack, on the beat's own clock `t` (s), stood just in from the door: turned to it, the hands up to
+ * the hook, lifted off it (at 0.5) and over the peg, turned back holding it up open; shaken out once; put on: arms in as it's swung round
+ * (on at 1.75), its collar set, the hood up; the hands down. Writes into `p`.
+ */
+export function coatTakeBeat(t: number, p: CoatPose): CoatPose {
+  const back = ss(t, 0.75, 1.05)
+  p.turn = ss(t, 0, 0.3) * (1 - back)
+  p.reach = ss(t, 0.1, 0.45) * (1 - back)
+  p.lift = (t < 0.5 ? 0 : ss(t, 0.5, 0.7)) * (1 - back)
+  p.onHook = t < 0.5
+  p.held = p.onHook ? 0 : 1 - ss(t, 1.6, 1.8)
+  p.shake = jolt((t - 1.05) / 0.45)
+  p.spread = ss(t, 1.55, 1.75) * (1 - ss(t, 1.85, 2.05))
+  p.worn = t >= 1.75
+  p.collar = ss(t, 1.95, 2.2) * (1 - ss(t, 2.45, 2.75))
+  p.fold = 0
+  p.bundle = 0
   return p
 }
