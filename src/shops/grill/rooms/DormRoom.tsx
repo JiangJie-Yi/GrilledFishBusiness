@@ -11,6 +11,7 @@ import { QUILT_OVER, overAcross, overLift } from '@/game/staff/sleepQuilt'
 import { bedFit } from '@/game/staff/nightTogether'
 import { TV_FREE, nextChannel, pastimeOf, tvNow, tvSwitched, upstairsDoing, type DormDoing, type TvHold } from '@/game/staff/dormTv'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
+import { windowSlant } from '@/shops/grill/guestbar/windNow'
 import { COMPANION, SHOP, PREP_CREW, SPEAKERS } from '@/game/world/shopState'
 import { BATH_BEAT, OWNER_BATH, afterBath, afterLength, bathBeat, bathDoor as doorBeat, bathOf, behindDoor, changePuff, inYukata, newBathNow, offBath,
   type AfterNow, type BathNow, type BathWay } from '@/game/staff/dormBath'
@@ -1468,6 +1469,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       // (item 623: the rain out there by the day's weather, eased on and off; its streaks on their own time)
       const c = getClock(), u = ALLEY.mat.uniforms
       u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
+      u.uRainSlant.value = windowSlant()
       u.uRainT.value += Math.min(dt, 0.1)
     }
     alleyTo()

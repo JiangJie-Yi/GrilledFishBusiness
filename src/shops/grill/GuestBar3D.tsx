@@ -25,8 +25,12 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
   COAT_OFF_S, COAT_ON_S, STAND_SLOTS as UMB_SLOTS, UMB_CLOSE_AT, UMB_DOOR_S, UMB_IN_S, UMB_PUT_S, UMB_TAKE_S, coatOffBeat, coatOnBeat,
-  freeSlot, newCoatPose, umbInBeat, umbOutBeat, umbOutS
+  freeSlot, newCoatPose, umbInBeat, umbOutBeat, umbOutS, BLOW_DRIFT, BLOW_FURL_S, BLOW_GUST, BLOW_HURRY, BLOW_S, BLOWN_SHARE, FURL_SHARE,
+  blowDrift, blowLean, umbBlowBeat, type UmbPose
 } from '@/game/guests/rainGear'
+import type { GearAt } from '@/scene/people/rainGear3D'
+import { WIND_NOW, WIND_W } from './guestbar/windNow'
+import { unit2 } from '@/game/staff/commute'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
@@ -360,6 +364,60 @@ const KITCHEN_THROUGH = { n: 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchenThrough: KITCHEN_THROUGH })
 
 /** the counter itself (for the shops that don't draw their own): hinoki top, panelled dark front, a lip */
+/** (item 1686) where along their way in from the street (the bar's units; the door's 1.34 on, DOOR_LANE's street to its wait) a gust can catch
+ * an umbrella: from BLOW_FROM in (faded in enough by then) to BLOW_TO, no nearer the door than BLOW_ROOM short of it: out over the earth
+ * before the bed, the door's bamboo behind them (its leaves to 1.36 out from the front, they 1.5 and more), nothing of the fight in the
+ * door's way. Caught in a gust there; or, theirs to be blown and no gust yet as they come to BLOW_TO, by one of its own round them there
+ * (the street's wind a typhoon's, never still: WIND_BASE of a gust between them) */
+const BLOW_FROM = 0.3, BLOW_TO = 0.65, BLOW_ROOM = 0.5
+const BLOW_AT = new THREE.Vector3(), BLOW_WL = new THREE.Vector3(), BLOW_PM = new THREE.Matrix4()
+/**
+ * (item 1686) A customer walking in from the street under an open umbrella, `raw0` along their way (`waitD` the door's place on it), this
+ * frame `went` of their time: the first time a typhoon's gust is hard enough (windNow's WIND_NOW) while they're out there, most of them have
+ * it blown inside out (game/guests/rainGear's umbBlowBeat into `pose`; whether: their own roll, BLOWN_SHARE), the rest walk on under it. While
+ * it lasts their walk's held where it caught them (s.held, as a queue holds them), they're carried a step aside with the wind and leant into
+ * it (on their figure's group, after its place on their way is set), the umbrella pulled at in their hand (FolkFigure, by `ga.wind`); a
+ * whoomph as it goes, a snap as it's turned back or closed. After it, furled or turned back the right way, they hurry on to the door
+ * (BLOW_HURRY), a furled one carried tip down and not opened again (its beat at the door closing nothing)
+ */
+function blowAlong(s: Shown, g: THREE.Group, ga: GearAt, pose: UmbPose, raw0: number, waitD: number, went: number) {
+  const outside = raw0 < waitD
+  const last = waitD - BLOW_ROOM, to = Math.min(BLOW_TO, last - 0.05)
+  if (s.blow === undefined && outside && raw0 > BLOW_FROM && raw0 < last && pose.open > 0.95 && WIND_NOW.k > 0.2) {
+    const theirs = unit2(s.id, 77) < BLOWN_SHARE
+    if (!theirs) s.blow = null
+    else if (WIND_NOW.gust > BLOW_GUST || raw0 >= to) s.blow = { t: 0, furl: unit2(s.id, 78) < FURL_SHARE, said: 0 }
+  }
+  const b = s.blow
+  if (!b) { if (pose.pull || pose.bloom || pose.grab || pose.flutter) umbBlowBeat(0, false, pose); return }
+  const end = b.furl ? BLOW_FURL_S : BLOW_S
+  if (b.t < end) {
+    b.t = Math.min(end, b.t + went)
+    umbBlowBeat(b.t, b.furl, pose)
+    s.held = true
+    ga.wind = WIND_W
+    g.getWorldPosition(BLOW_AT)
+    if (b.said < 1 && b.t >= 0.16) { b.said = 1; umbrellaSound(BLOW_AT, 'open') }
+    if (b.said < 2 && b.t >= (b.furl ? 1.6 : 1.5)) { b.said = 2; umbrellaSound(BLOW_AT, 'close') }
+    // (carried aside with the wind and leant over with it, in their group's own frame: tilted about the level, their turn kept)
+    if (g.parent) {
+      BLOW_WL.copy(WIND_W).transformDirection(BLOW_PM.copy(g.parent.matrixWorld).invert())
+      BLOW_WL.y = 0
+      if (BLOW_WL.lengthSq() > 1e-8) BLOW_WL.normalize()
+      g.position.addScaledVector(BLOW_WL, BLOW_DRIFT * blowDrift(b.t, b.furl))
+      const lean = blowLean(b.t, b.furl)
+      if (g.rotation.order !== 'ZXY') g.rotation.order = 'ZXY'
+      g.rotation.x = lean * BLOW_WL.z
+      g.rotation.z = -lean * BLOW_WL.x
+    }
+    if (b.t >= end) { g.rotation.x = 0; g.rotation.z = 0 }
+    return
+  }
+  // (after it: furled, tip down, not opened again; hurrying on to the door)
+  if (b.furl) { pose.open = 0; pose.flip = 1 }
+  if (outside) s.stepHold = (s.stepHold ?? 0) - went * (BLOW_HURRY - 1)
+}
+
 function Counter({ length }: { length: number }) {
   const top = useMemo(() => new THREE.BoxGeometry(length + 0.3, 0.07, 0.62), [length])
   const front = useMemo(() => new THREE.BoxGeometry(length + 0.2, 0.4, 0.5), [length])
@@ -5622,6 +5680,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const bt = Math.max(0, s.t - (s.stepHold ?? 0) - doorLead.waitD / v), ga = gearAtOf(s), put = (rawDoor - doorLead.len) / v
           if (put <= UMB_PUT_S) {
             const pose = umbInBeat(bt <= UMB_DOOR_S ? bt : UMB_DOOR_S + Math.max(0, put), ga.pose)
+            // (item 1686, the owner's 「傘會被吹開花」: out in the street under it, a typhoon's gust hard enough the first time: blown inside out,
+            // most of them (game/guests/rainGear's umbBlowBeat); stood fighting it where it caught them, carried aside a step and leant over with it,
+            // then turned back the right way or furled, and on to the door at a hurry. Only well short of the door: none of it in its way)
+            blowAlong(s, g, ga, pose, raw0, doorLead.waitD, went)
             ga.umb = s.umbC ?? 0
             if (pose.reach > 0 && (s.umbSlot ?? -1) < 0) {
               const used = Array.from({ length: UMB_SLOTS }, (_, i) => shown.some((o) => o !== s && o.umbSlot === i))

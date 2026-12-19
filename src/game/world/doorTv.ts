@@ -90,7 +90,7 @@ export function gameAt(day: number, minute: number): GameNow {
 }
 
 // ---------------------------------------------------------------------------------------------------- the weather
-export type ForecastSky = 'clear' | 'cloudy' | 'shower' | 'rain'
+export type ForecastSky = 'clear' | 'cloudy' | 'shower' | 'rain' | 'typhoon'
 /** a business day's forecast: its sky (a cloudy day with a passing shower its own), the chance of rain (in tens, as the weather bureau gives
  * it), the day's high and low (Taipei's for the date: the shop's calendar, game/world/clock's FIRST_DAY on), and when a shower comes (its hour) */
 export type Forecast = { day: number; sky: ForecastSky; rain: number; hi: number; lo: number; from: number | null }
@@ -106,14 +106,14 @@ export function forecastOf(day: number): Forecast {
   const kept = forecasts.get(day)
   if (kept) return kept
   const w = weatherOf(day)
-  const sky: ForecastSky = w.sky === 'rain' ? 'rain' : w.sky === 'cloudy' ? (w.showers.length ? 'shower' : 'cloudy') : 'clear'
+  const sky: ForecastSky = w.sky === 'typhoon' ? 'typhoon' : w.sky === 'rain' ? 'rain' : w.sky === 'cloudy' ? (w.showers.length ? 'shower' : 'cloudy') : 'clear'
   const ten = unit2(day, 51) < 0.5 ? 0 : 10
-  const rain = sky === 'rain' ? 80 + ten : sky === 'shower' ? 60 + ten : sky === 'cloudy' ? 20 + ten : ten
+  const rain = sky === 'typhoon' ? 90 + ten : sky === 'rain' ? 80 + ten : sky === 'shower' ? 60 + ten : sky === 'cloudy' ? 20 + ten : ten
   // (the month's usual, a few degrees either way; a wet day cooler, a clear night colder)
   const { month, date } = dateOfDay(day)
   const next = (month + (date >= 15 ? 1 : 11)) % 12, k = date >= 15 ? (date - 15) / 30 : (15 - date) / 30
   const usual = (a: number[]) => a[month] + (a[next] - a[month]) * k
-  const hi = Math.round(usual(HI) + (unit2(day, 52) - 0.5) * 4 - (sky === 'rain' ? 2 : sky === 'clear' ? 0 : 1))
+  const hi = Math.round(usual(HI) + (unit2(day, 52) - 0.5) * 4 - (sky === 'typhoon' ? 3 : sky === 'rain' ? 2 : sky === 'clear' ? 0 : 1))
   const lo = Math.min(hi - 3, Math.round(usual(LO) + (unit2(day, 53) - 0.5) * 3 - (sky === 'clear' ? 1 : 0)))
   const from = sky === 'shower' ? Math.floor((w.showers[0].from % 1440) / 60) : null
   const f = { day, sky, rain, hi, lo, from }

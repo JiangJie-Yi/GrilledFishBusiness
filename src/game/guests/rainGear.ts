@@ -49,8 +49,62 @@ const ss = (x: number, a: number, b: number) => (x <= a ? 0 : x >= b ? 1 : ((x -
 /** an umbrella's pose at a moment of a beat: how open (1) or furled (0); how far turned over, tip down (1); a jolt down as it's shaken
  * (0..1); how far the hand's out to the stand (0..1) and raised over it (1: its tip clear of the rim); how far they're turned to the stand
  * (0..1); whether it's stood in the stand (out of the hand) */
-export type UmbPose = { open: number; flip: number; shake: number; reach: number; lift: number; turn: number; inStand: boolean }
-export const newUmbPose = (): UmbPose => ({ open: 1, flip: 0, shake: 0, reach: 0, lift: 0, turn: 0, inStand: false })
+export type UmbPose = { open: number; flip: number; shake: number; reach: number; lift: number; turn: number; inStand: boolean
+  /** (item 1686, umbBlowBeat) blown inside out: 0 as it's made, 1 its ribs swung right over (a little past and under: its overshoot and its
+   * pressing down as the gust gets under it); how hard its cloth's flapping (0..1); how hard the wind's pulling the hand that holds it (0..1);
+   * how far the other hand's up to the shaft to hold it with both (0..1) */
+  bloom: number; flutter: number; pull: number; grab: number }
+export const newUmbPose = (): UmbPose => ({ open: 1, flip: 0, shake: 0, reach: 0, lift: 0, turn: 0, inStand: false, bloom: 0, flutter: 0, pull: 0, grab: 0 })
+
+/**
+ * (Item 1686, the owner's 「傘會被吹開花」) A typhoon's gust catching an open umbrella out in the street, on the beat's own clock `t` (s), they
+ * stood where it caught them (their walk held: BLOW_S, or BLOW_FURL_S as they furl it), written into `p`:
+ * - a moment's breath (0 to 0.16): the gust under it, its canopy pressed down deeper (bloom a little under 0), the hand jerked up;
+ * - it goes (0.16 to 0.34): its ribs swung over, inside out, a little past (bloom 1.12) and back, its cloth flapping, the hand pulled hard
+ *   the way the wind goes;
+ * - they fight it (to 1.45): tugged this way and that, the other hand up to the shaft (by 0.7), its cloth flapping all the while;
+ * - then either turned into the wind and pulled down (to 1.85), its ribs snapping back over (a little past the other way, settled by 2.0),
+ *   the hands easing off, the other let go (by 2.3); or (`furl`) closed as it is, inside out (open to 0 by 2.1), its ribs drawn in and
+ *   straight again with it, turned over tip down (by 2.4), the other hand let go: on with it furled (and at the door no opening it again).
+ * Outside it, all of these 0. What it does to the open, the turn over, the rest of the pose is left to the beat it's in (umbInBeat's)
+ */
+export const BLOW_S = 2.4, BLOW_FURL_S = 2.6
+/** how far a gust carries them aside (the bar's units) as it catches them, in its first half second; stepped back in its last */
+export const BLOW_DRIFT = 0.09
+/** how much faster than their walk they hurry on to the door afterwards */
+export const BLOW_HURRY = 1.35
+const back1 = (x: number) => { const c = 1.9, y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y }
+export function umbBlowBeat(t: number, furl: boolean, p: UmbPose): UmbPose {
+  const end = furl ? BLOW_FURL_S : BLOW_S
+  if (t <= 0 || t >= end) { p.bloom = 0; p.flutter = 0; p.pull = 0; p.grab = 0; return p }
+  // (the breath, then over with its overshoot)
+  const pop = t < 0.16 ? -0.12 * ss(t, 0, 0.16) : t < 0.34 ? -0.12 + 1.12 * back1((t - 0.16) / 0.18) : 1
+  if (!furl) {
+    const snap = (t - 1.45) / 0.4
+    p.bloom = snap <= 0 ? pop : snap < 1 ? 1 - back1(snap) * 1.08 + 0.08 * snap : 0
+    p.flutter = t < 0.2 ? 0 : (1 - ss(t, 1.5, 1.95)) * ss(t, 0.2, 0.34)
+    p.pull = ss(t, 0, 0.12) * (0.75 + 0.25 * Math.sin(t * 9.3) * (1 - ss(t, 1.2, 1.5))) * (1 - ss(t, 1.6, 2.2))
+    p.grab = ss(t, 0.35, 0.7) * (1 - ss(t, 1.95, 2.3))
+    p.open = Math.min(p.open, 1)
+  } else {
+    p.open = Math.min(p.open, 1 - ss(t, 1.45, 2.1))
+    p.bloom = (t < 0.34 ? pop : 1) * (1 - ss(t, 1.7, 2.1))
+    p.flutter = (t < 0.2 ? 0 : ss(t, 0.2, 0.34)) * (1 - ss(t, 1.45, 2.0))
+    p.pull = ss(t, 0, 0.12) * (0.75 + 0.25 * Math.sin(t * 9.3) * (1 - ss(t, 1.2, 1.45))) * (1 - ss(t, 1.5, 2.1))
+    p.grab = ss(t, 0.35, 0.7) * (1 - ss(t, 2.1, 2.5))
+    p.flip = Math.max(p.flip, ss(t, 2.05, 2.4))
+  }
+  return p
+}
+/** (item 1686) how far aside they've been carried at `t` into the beat (0..1 of BLOW_DRIFT): quickly as it catches them, a step back at its end */
+export const blowDrift = (t: number, furl: boolean) => ss(t, 0.12, 0.5) * (1 - ss(t, (furl ? BLOW_FURL_S : BLOW_S) - 0.7, furl ? BLOW_FURL_S : BLOW_S))
+/** (item 1686) how far they lean the way it pulls them (radians) at `t` into the beat: pulled over as it goes, braced back as they fight it */
+export const blowLean = (t: number, furl: boolean) => 0.16 * ss(t, 0.1, 0.32) * (1 - 0.5 * ss(t, 0.5, 1.0)) * (1 - ss(t, (furl ? BLOW_FURL_S : BLOW_S) - 0.8, furl ? BLOW_FURL_S : BLOW_S))
+/** (item 1686) how many of those walking in with an umbrella up have it blown inside out the first time a gust catches them out in the street
+ * (a roll of theirs under it); and how many of those then furl it (the rest turn it back the right way) */
+export const BLOWN_SHARE = 0.7, FURL_SHARE = 0.4
+/** how hard a gust must be blowing to catch one (game/world/weather's gustAt, eased) */
+export const BLOW_GUST = 0.6
 
 /**
  * (item 1431) How an umbrella's carried furled, tip down, `long` from its grip to its point: the hand out to the side and before them (UMB_HAND, the figure's own

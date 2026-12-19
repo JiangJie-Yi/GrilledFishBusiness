@@ -149,6 +149,9 @@ export type Shown = { payK?: number;
   coatLeave?: boolean
   /** (item 623) the last of their door moment's sounds played (closed, shaken; taken out, opened), so each plays once */
   umbSaid?: number
+  /** (item 1686) a typhoon's gust catching their umbrella out in the street: how far into it (s), whether they furl it after; null: it
+   * didn't (once a walk in, decided the first time a gust's hard enough while they're out there) */
+  blow?: { t: number; furl: boolean; said: number } | null
   /** in the house's slippers (inside, past the genkan's step), or their own shoes */
   slippers?: boolean
   /** (item 1463) bent forward from their feet the way they face (radians: their figure's stoop), at the shoe cupboard; how far through it
