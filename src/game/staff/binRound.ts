@@ -356,8 +356,17 @@ export const POUR: Beats<PourBeat> = (() => {
     ['fold', SORT_S.fold], ['done', SORT_S.done]] as const) { out.push([name, t, t + d]); t += d }
   return out
 })()
-/** whether the drum's lid's to be up at `t` into the pour: from its lifting till it's let down */
-export const pourLidUp = (t: number) => t >= startOf(POUR, 'lift') && t < startOf(POUR, 'shut') + 0.3 * SORT_S.shut
+/** whether the drum's lid's to be up at `t` into the pour: from its lifting till it's let down. (Item 1704, the owner's 「廚餘桶要有腳踏板，
+ * 人在互動的時候需要有。」) its pedal trodden down and held: his foot on it by then (pourFoot), the pedal let up as the shut begins */
+export const pourLidUp = (t: number) => t >= startOf(POUR, 'lift') && t < startOf(POUR, 'shut') + 0.1 * SORT_S.shut
+/** (item 1704) how far his foot's out from under him onto the drum's pedal at `t` (0 under him .. 1 on it): put out onto it as he reaches it
+ * (`reach`), on it as it's trodden down and held (the lid up) till the shut, taken back once it's let up (the lid falling) */
+export function pourFoot(t: number): number {
+  const b = beatAt(POUR, t)
+  if (b.name === 'reach') return ease(b.k)
+  if (b.name === 'shut') return 1 - ease((b.k - 0.15) / 0.6)
+  return t > startOf(POUR, 'reach') && t < startOf(POUR, 'shut') ? 1 : 0
+}
 /** how far over the bag's turned at `t` (radians about his left and right: 0 hanging from its knot, POUR_OVER its foot up over its neck) */
 export const POUR_OVER = 2.6
 export function pourTurn(t: number): number {

@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { BAG_HELD_IN, DUMP, DUMP_IN, dumpStep, dropBag, dropTime, HOLD_Y, holdAngle, hoistKnot, LET_DOWN, lidAngle, lipAt, sideKnot, TAKE_BACK, pullKnot, takeStep, EMPTY_MAX,
   LET_GO, PUT_IN, TAKE_OUT, bagSqueeze, beatAt, carrySwing, endOf, fitRound, ONE_AT, putBagIn, putLidUp, startOf, takeBagOut, takeLidUp, tieHands, tossBeats,
   tossLidUp, tossLid, tossPlan, SHUT_TAKE, READY, SORT_LONG, SORT_QUICK, SORT_S, capOf, crushOf, oneOf, sortAt, sortBeats, sortPace, type Beats, type SortBeat,
-  POUR, POUR_OVER, pourBack, pourLeft, pourLidUp, pourTurn } from '@/game/staff/binRound'
+  POUR, POUR_OVER, pourBack, pourFoot, pourLeft, pourLidUp, pourTurn } from '@/game/staff/binRound'
 import type { Recyclable } from '@/game/service/bins'
 
 // (item 1381, the owner's, 2026-12-09: 「記得丟垃圾或做資源回收時，要有該動作」「及垃圾袋的模型」)
@@ -409,5 +409,15 @@ feature('廚餘倒進門外的廚餘回收桶（第 1553 項）', () => {
       expect(pourBack(startOf(POUR, 'shake') + 0.1)).toBe(0)
     })
     and('整趟倒完不超過 4.5 秒', () => { expect(endOf(POUR)).toBeLessThanOrEqual(4.5) })
+    and('（第 1704 項）腳先伸出去踩上踏板，蓋子才掀；踏板放開、蓋子開始落下以後，腳才收回來', () => {
+      const lift = startOf(POUR, 'lift'), shut = startOf(POUR, 'shut')
+      expect(pourFoot(startOf(POUR, 'reach'))).toBe(0)
+      expect(pourFoot(lift)).toBeCloseTo(1, 6)
+      for (let t = lift; t < shut; t += 0.05) { expect(pourFoot(t)).toBe(1); expect(pourLidUp(t)).toBe(true) }
+      let off = shut
+      while (pourLidUp(off)) off += 0.001
+      expect(pourFoot(off)).toBe(1)
+      expect(pourFoot(startOf(POUR, 'fold'))).toBe(0)
+    })
   })
 })
