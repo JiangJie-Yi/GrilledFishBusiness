@@ -4912,9 +4912,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1546: and in along behind the low stool to the till's chair, up onto it and down off it, out again (tillTight): the way between the stool's back
     // and the takeaways' bags on the barrel is about as wide as he is, and his belly went 1.5 cm into the stool's back and 2 cm into the bags)
     if (!sat && !!tr && tr.minded !== 'stool' && tillTight(tr, bd.phase, s.x, s.z)) sqTo = 1
-    // (item 1646: and where his own way's narrower than he is, as much as it asks (game/staff/gateHands' snug, as his hands went along it last
-    // frame): between the food waste bin and the prep counter, 0.76 apart, the towel at his waist went 4.6 cm into the bin on his way back from
-    // the till, 7.4 home from the cat, turned a little to it, and his belly 2.6 into the prep counter's top)
+    // (item 1646: and where his own way's narrower than he is (game/staff/gateHands' snug, as his hands went along it last frame): between the food
+    // waste bin and the prep counter, 0.76 apart, the towel at his waist went 4.6 cm into the bin on his way back from the till, 7.4 home from the
+    // cat, turned a little to it, and his belly 2.6 into the prep counter's top. Item 1678: held still there, his waddle, rock and sway, no narrower)
     if (gateHold.current.snug > sqTo) sqTo = gateHold.current.snug
     suckStep(sk, sqTo, dt)
     const loose = 1 - Math.min(1, Math.max(0, sk.at)), [inX, inY, inZ] = drawnIn(sk.at)

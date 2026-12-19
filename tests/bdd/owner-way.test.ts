@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import type { Rect } from '@/game/kitchen/kitchenPath'
-import { FIRST_GATE, drawnFor, drawnIn, suckStep } from '@/game/staff/firstGate'
+import { drawnFor, drawnIn, suckStep } from '@/game/staff/firstGate'
 import { BESIDE, TIGHT, gateHands, stepGateHands, type HandWay } from '@/game/staff/gateHands'
 import { besideFelt, besideWay, evenly, lengthOf, roomAt, roomBeside, roomFelt, roomOn, roomyWay } from '@/game/staff/roomyWay'
 
@@ -99,9 +99,10 @@ feature('老闆從火爐走到櫃檯尾的閘門，照他自己的身寬走（�
   })
 })
 
-// (item 1646) between the food waste bin and the prep counter his way's narrower than he is as he walks: drawn in for it as through the bar's first
-// gate (game/staff/firstGate), as much as it asks, from before he's there till he's out of it (game/staff/gateHands' snug)
-/** how far out from his middle he is as he walks there, his waddle held, and how far off what's beside him he's drawn in to be (ownerWay's SNUG, the
+// (item 1646) between the food waste bin and the prep counter his way's narrower than he is as he walks: held still for it as through the bar's first
+// gate (game/staff/firstGate), his waddle, rock and sway, from before he's there till he's out of it (game/staff/gateHands' snug). Item 1678: held so he's
+// no narrower (FIRST_GATE's wide 0: the owner's 「門應該夠走」, and item 1691's 「這樣做狹窄空間的穿越很怪」, not squeezed thin)
+/** how far out from his middle he is as he walks there, his waddle held, and how far off what's beside him he's held still from (ownerWay's SNUG, the
  * world's metres) */
 const SNUG = { half: 0.47, off: 0.02 }
 /** how fast he walks there (the world's metres a second): as he went by it on his way back from the till; hurried home, the shop open */
@@ -125,21 +126,16 @@ function walkSnug(way: P[], pace: number, dt = 1 / 60): Snugged[] {
     return { x, z, room: room[i], at: s.at }
   })
 }
-/** how far his side's off what's beside him, drawn in as he is there */
-const clearBy = (f: Snugged) => f.room - SNUG.half * drawnIn(f.at)[0]
+/** held still, near enough wholly (his spring's share): his waddle, rock and sway a tenth of what they'd be at most */
+const HELD = 0.9
 
-feature('走道比他窄的地方縮腹，縮到剛好過得去（第 1646 項）', () => {
-  scenario('縮多少照那裡有多窄', ({ then, and }) => {
-    then('兩邊離他中線比他身側遠：不縮', () => { expect(drawnFor(SNUG.half, SNUG.half)).toBe(0); expect(drawnFor(0.7, SNUG.half)).toBe(0) })
-    and('窄到全縮才過得去，或更窄：全縮，不再多', () => {
-      expect(drawnFor(SNUG.half * (1 - FIRST_GATE.wide), SNUG.half)).toBeCloseTo(1, 6)
-      expect(drawnFor(0.1, SNUG.half)).toBe(1)
+feature('走道比他窄的地方穩住身子、手收在身前（第 1646 項；第 1678 項起不再把他縮窄）', () => {
+  scenario('哪裡比他窄就全程穩住，夠寬就照常走', ({ then, and }) => {
+    then('兩邊離他中線比他身側遠：照常走', () => { expect(drawnFor(SNUG.half, SNUG.half)).toBe(0); expect(drawnFor(0.7, SNUG.half)).toBe(0) })
+    and('比他身側近，差多少都一樣：全程穩住', () => {
+      for (const room of [0.46, 0.4, 0.1]) expect(drawnFor(room, SNUG.half)).toBe(1)
     })
-    and('在兩者之間：縮到身側剛好在那裡', () => {
-      const k = drawnFor(0.4, SNUG.half)
-      expect(k).toBeGreaterThan(0); expect(k).toBeLessThan(1)
-      expect(SNUG.half * drawnIn(k)[0]).toBeCloseTo(0.4, 6)
-    })
+    and('穩住時人不變窄、不變高、不變扁', () => { expect(drawnIn(1)).toEqual([1, 1, 1]) })
   })
 
   scenario('只算身旁的東西，正前方、正後方的不算', ({ given, then }) => {
@@ -147,18 +143,17 @@ feature('走道比他窄的地方縮腹，縮到剛好過得去（第 1646 項�
     then('走到盡頭身旁還是空的', (w) => { for (const r of w.room as Float32Array) expect(r).toBe(Infinity) })
   })
 
-  scenario('廚餘桶與備餐檯之間：走過去時身側離兩邊都還有空隙', ({ given, when, then, and }) => {
+  scenario('廚餘桶與備餐檯之間：經過桶子旁的那一整段都穩住', ({ given, when, then, and }) => {
     given('照他的身寬排好的路，桶子旁兩邊只隔 76 公分', (w) => {
       w.way = laid(CREW, [0, GATE])
       expect(piece('廚餘桶')[0].z0 - piece('備餐檯')[0].z1).toBeLessThan(2 * SNUG.half)
     })
     when('照平常走路的速度走過去', (w) => { w.walked = walkSnug(w.way as P[], WALK) })
-    then('經過桶子旁時已經縮進去，身側離兩邊至少一公分', (w) => {
+    then('走到桶子旁之前就已經穩住，一直到走出那一段', (w) => {
       const by = (w.walked as Snugged[]).filter((f) => f.room < SNUG.half + SNUG.off)
       expect(by.length).toBeGreaterThan(20)
-      for (const f of by) expect(clearBy(f), `走到 ${f.x.toFixed(2)}、${f.z.toFixed(2)}`).toBeGreaterThan(0.01)
+      for (const f of by) expect(f.at, `走到 ${f.x.toFixed(2)}、${f.z.toFixed(2)}`).toBeGreaterThan(HELD)
     })
-    and('只縮到剛好：桶子旁最多縮九成', (w) => { expect(Math.max(...(w.walked as Snugged[]).map((f) => f.at))).toBeLessThan(0.9) })
     and('從火爐前出發時沒縮，過了備餐檯、沿著保溫座走時已經放開', (w) => {
       const walked = w.walked as Snugged[], along = walked.filter((f) => f.x > 0 && f.z > -4.3 && f.z < -2.5)
       expect(walked[0].at).toBe(0)
@@ -169,13 +164,13 @@ feature('走道比他窄的地方縮腹，縮到剛好過得去（第 1646 項�
 
   scenario('走快一點也來得及', ({ when, then }) => {
     when('照開店時趕回去的速度（每秒 2 公尺）走過去', (w) => { w.walked = walkSnug(laid(CREW, [0, GATE]), HURRIED) })
-    then('經過桶子旁時身側離兩邊至少一公分', (w) => {
-      for (const f of (w.walked as Snugged[]).filter((g) => g.room < SNUG.half + SNUG.off)) expect(clearBy(f), `走到 ${f.x.toFixed(2)}、${f.z.toFixed(2)}`).toBeGreaterThan(0.01)
+    then('經過桶子旁時已經穩住', (w) => {
+      for (const f of (w.walked as Snugged[]).filter((g) => g.room < SNUG.half + SNUG.off)) expect(f.at, `走到 ${f.x.toFixed(2)}、${f.z.toFixed(2)}`).toBeGreaterThan(HELD)
     })
   })
 
-  scenario('不在自己的路上就不縮', ({ then }) => {
-    then('沒給路：不縮', () => {
+  scenario('不在自己的路上就照常走', ({ then }) => {
+    then('沒給路：不穩住', () => {
       const h = gateHands()
       for (let i = 0; i < 60; i++) stepGateHands(h, [], -4.5, -5.26 + i * 0.02, 1, 0, true, 1 / 60, null)
       expect(h.snug).toBe(0)

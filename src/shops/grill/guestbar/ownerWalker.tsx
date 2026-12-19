@@ -217,7 +217,7 @@ function OwnerWalkerImpl() {
       }
     }
     // (item 1646: and through the way in's sliding door, out to light the stone lantern and in again (game/staff/firstGate's doorIn): only drawn in, his
-    // way through it's down its middle; and where his own way's narrower than he is, as his own figure is (game/staff/gateHands' snug, as his hands went
+    // way through it's down its middle; and held still where his own way's narrower than he is, as his own figure is (game/staff/gateHands' snug, as his hands went
     // along it last frame))
     const dl = o.parent?.visible ? doorLane() : null
     let dTo = 0

@@ -38,7 +38,8 @@ const GIRTH: Girth = { free: 0.35, body: 0.215 }
 const WADDLE = 0.25
 /** (item 1646) how far out from his middle he is as he walks where his way's narrow, his waddle held (the bar's units: the towel at his waist 0.46 m
  * out, turned a little toward the food waste bin as he went by it, his belly 0.40 at the prep counter's top; tests/e2e/_trips1476.mjs outside git),
- * and how far off what's beside him he's drawn in to be where there's less room than that (game/staff/firstGate's drawnFor) */
+ * and how far off what's beside him he's drawn in to be where there's less room than that (game/staff/firstGate's drawnFor; item 1678: drawn in, held
+ * still, his waddle, rock and sway, no narrower) */
 const SNUG = { half: 0.235, off: 0.01 } as const
 /** this near the first gate's middle (the bar's units) his way's left as it was: in between the warmer and the till counter's end, and through the
  * doorway (items 1034, 1452) */
@@ -150,7 +151,7 @@ function handsAlong(way: readonly P[], gate: P): HandWay | null {
   const at = places.map(world), right = Math.sign(along.x * lay.z - along.z * lay.x)
   return {
     x: Float32Array.from(at, (w) => w.x), z: Float32Array.from(at, (w) => w.z), by: besideWay(places, OWNER_WAY.solids, right, BESIDE.reach / GRILL_SCALE, WADDLE),
-    // (item 1646: drawn in where it's narrower than he is)
+    // (item 1646: drawn in, held still, where it's narrower than he is)
     snug: Float32Array.from(roomBeside(places, OWNER_WAY.solids), (r) => drawnFor(r - SNUG.off, SNUG.half)),
   }
 }

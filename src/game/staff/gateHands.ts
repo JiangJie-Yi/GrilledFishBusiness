@@ -67,7 +67,8 @@ export function feelBeside(lane: GateLane, taken: (x: number, z: number) => bool
  */
 export type HandWay = {
   x: Float32Array; z: Float32Array; by: Uint8Array
-  /** (item 1646) how far he's to be drawn in at each of them (game/staff/firstGate's drawnIn, 0 to 1), where it's narrower than he is */
+  /** (item 1646) how far he's to be drawn in at each of them (game/staff/firstGate's drawnFor, 0 to 1), where it's narrower than he is: item 1678,
+   * held still there, no narrower */
   snug?: Float32Array
 }
 export const TIGHT = 8
