@@ -1,6 +1,7 @@
 import { toss, type Waste } from '@/game/service/bins'
+import { DISH_ROW } from '@/game/service/placeSetting'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { warmLater } from '@/scene/render/Prewarm'
 import { PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
 import { CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
@@ -62,6 +63,8 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   scraps?: number
   /** (done with) the whole fish eaten off it, their bones left on it; and the customer's emptied glass beside it, cleared with it */
   bones?: number; glass?: [number, number, number]
+  /** (item 1689) its cup's (a sake's, a beer's) from the glass, in the plate's frame as `glass` */
+  glassCup?: [number, number, number]
   /** (done with) what they drank, its bottle or can left where it stood (and a sake's cup), and how much was left in it */
   drink?: DrinkId; level?: number
   /** (done with, item 1178) the empties of the drinks they'd had before that one, and whether the place's used paper was taken up with it:
@@ -343,14 +346,14 @@ export const KIND_SCALE: Record<PlateKind, number> = { round: PLATE_DIMS.round.w
 /** a place's dishes from the stove and the fryer (items 461, 469; their plates 0.138 across, Stove's DISH_SCALE): the first this far either
  * side of the place's middle (the long plate's end at 0.15, 2 cm clear), each next pair this much further out, all this far in front of the
  * counter's line (the plate's back at 0.04, the chopsticks' front row at -0.135 and only 0.11 to either side; the drink, the soup and the soy
- * dish behind at 0.08 to 0.13) */
-export const DISH_ALONG = 0.24, DISH_STEP = 0.155, DISH_LAY = -0.06
+ * dish behind at 0.07 to 0.18, item 1689). Its numbers game/service/placeSetting's DISH_ROW, where the drink's kept clear of them */
+export const DISH_ALONG = DISH_ROW.along, DISH_STEP = 0.155, DISH_LAY = DISH_ROW.lay
 /** (item 1154, the owner's 「這蛋包飯也太小盤了」) each dish's plate's half length along the counter where it's set: the round plate's, and
  * past it the omurice's own long oval (0.27 by 0.19 at the dishes' 0.75): each side's dishes laid out from the long plate's end in turn by
  * their own lengths (the same places as before for the round ones); and how far a dish is turned on a tray off lying along it (the oval's
  * length along the tray's way forward, its width toward the bowls either side of it, as the round plate's was) */
-export const DISH_HALF_ROUND = 0.069
-export const DISH_HALF: Record<string, number> = { Omurice: (0.27 * 0.75) / 2 }
+export const DISH_HALF_ROUND = DISH_ROW.halfRound
+export const DISH_HALF: Record<string, number> = { Omurice: DISH_ROW.halfOval }
 export const DISH_TRAY_TURN: Record<string, number> = { Omurice: Math.PI / 2 }
 /** how long (ms, real time) a dish from the stove, the fryer or the board is waited on before the third cook makes it ahead of pouring the
  * sake, fetching plates and filling bowls (item 461's evening: last of them, it was never come to) */
@@ -416,18 +419,28 @@ export const STICKS_ON = [[-0.02, 0.6], [0.015, -0.4], [-0.035, 1.3], [0.03, 0.1
 export const BONES_ON = [[0.0, -0.025, 0.25], [0.01, 0.03, -0.35]] as const
 /** where it rides once the plate's up on the tray: on the plate, at its middle */
 export const GLASS_ON: [number, number, number] = [0.02, 0, 0.02]
-/** a used tissue crumpled into a ball (a lumpy little ball, its points pushed in and out); on the plate once it's taken up with it */
+/** a used tissue crumpled into a ball (a lumpy little ball, its points pushed in and out); on the plate once it's taken up with it. (Item 1670,
+ * the owner's 「衛生紙球要有黑邊」: inked as the plates round it are (plates' inkTissue). Each corner pushed by where it is, not by its place in
+ * the list: three's polyhedra come with every face's own corners, so a corner three faces share was pushed three ways and the ball came apart
+ * in cracks; its corners then welded, one corner one normal, so the line goes round it unbroken) */
 export const CRUMPLE_GEO = (() => {
   const g = new THREE.IcosahedronGeometry(0.018, 1)
   const p = g.attributes.position as THREE.BufferAttribute
   for (let i = 0; i < p.count; i++) {
-    const k = 0.72 + 0.5 * Math.abs((Math.sin(i * 12.9898 + p.getX(i) * 311) * 43758.5453) % 1)
-    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k)
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const k = 0.72 + 0.5 * Math.abs((Math.sin(Math.round(x * 1e4) * 12.9898 + Math.round(y * 1e4) * 78.233 + Math.round(z * 1e4) * 37.719) * 43758.5453) % 1)
+    p.setXYZ(i, x * k, y * k * 0.8, z * k)
   }
-  g.computeVertexNormals()
-  return g
+  g.deleteAttribute('normal')
+  g.deleteAttribute('uv')
+  const w = mergeVertices(g, 1e-6)
+  g.dispose()
+  w.computeVertexNormals()
+  return w
 })()
 export const CRUMPLE_MAT = new THREE.MeshToonMaterial({ color: '#f7f5ef' })
+/** (item 1670) the tissue's ink line's width (its plate's frame, the bar's: the plate's own line, its back faces 3% out, is about 3 mm of it) */
+export const CRUMPLE_INK = 0.0022
 export const TISSUE_ON: [number, number, number] = [-0.035, 0.006, 0.025]
 /** how long a customer wipes their mouth with a tissue before getting up */
 // (the reach down to their drawer for the tissue first (item 269), then the wipe; item 1565: then it crumpled and put down by their plate

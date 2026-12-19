@@ -1,7 +1,7 @@
 import { type HearthZones } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
 import type { Look, Role } from '@/data/staff'
-import { ALONG, inKitchen, kitchenOf, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, SIDE_PULL, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, SOUS_NOTCH, SOUS_STAND_IN } from '@/shops/grill/bar'
+import { ALONG, inKitchen, kitchenOf, GRILL_COUNTERS, GRILL_OFFSET, ROAST_OFFSET, GRILL_SCALE, SIDE_PULL, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, SOUS_NOTCH, SOUS_STAND_IN } from '@/shops/grill/bar'
 import { HEARTH_HALF, HEARTH_LONG } from './hearth'
 
 /**
@@ -66,7 +66,7 @@ export const HOUSE_SERVER: CrewMember = { id: 'house-server', role: 'server', lo
 export const KITCHEN_YAW = Math.atan2(-ALONG.x, -ALONG.z)
 /** a place in the bar's plan (the first counter's frame) as the crew stand (Roasting's frame: the fire FIRE_SHIFT along from the bar's), and back */
 export const fromBar = (v: THREE.Vector3) => toGrillScene(v).sub(FIRE_SHIFT)
-export const toBar = (v: THREE.Vector3) => v.clone().add(FIRE_SHIFT).sub(GRILL_OFFSET).divideScalar(GRILL_SCALE)
+export const toBar = (v: THREE.Vector3) => v.clone().add(FIRE_SHIFT).sub(ROAST_OFFSET).divideScalar(GRILL_SCALE)
 /** the floor under a place (Roasting's frame): the kitchen's raised floor, or the customers' */
 export const floorAt = (v: THREE.Vector3) => (inKitchen(GRILL_COUNTERS, toBar(v)) ? GRILL_OFFSET.y - KITCHEN_DROP : GRILL_OFFSET.y)
 /** the kitchen's floor's top in this frame, as CookTable lays it (the customers' floor, GRILL_OFFSET's height; the kitchen's dais up off

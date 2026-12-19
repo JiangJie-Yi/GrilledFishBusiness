@@ -6,7 +6,7 @@ import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
 import { atGates, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
-import { alongWay, drawnIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
+import { alongWay, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
 import { OWNER_OUT } from '@/shops/grill/bar'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { tick } from '@/scene/kit/speed'
@@ -67,8 +67,12 @@ const HUFF_S = 0.5, HUFF = 0.05, HUFF_UP = 0.06
  * it, his head too, as a cartoon's squeezed through) and up (`tall`), his waddle held still and both hands before his belly; let out as he's
  * through, a little wider than he is for a moment and settling (a spring: `k`, `c`, a little under half damped). From `hands` of the way in,
  * both hands
+ * (item 1691, the owner's 「我覺得這樣做狹窄空間的穿越很怪，動作請做細緻些。」 on him from behind there, a narrow capsule: never sized now (`wide` 0.16
+ * and `tall` 0.07 gone): his waddle held and his hands in before him only. Measured 12-19 (tests/e2e/_door1691.mjs outside git) after items
+ * 1609 and 1678, at his head's height it's 3.4 m clear; its narrowest is at his knees and belly, 0.98 to 1.03 between the plate rack and the
+ * vegetable crate's end, his belly 0.9 across)
  */
-const SUCK = { wide: 0.16, tall: 0.07, k: 90, c: 9, hands: 0.15 } as const
+const SUCK = { k: 90, c: 9, hands: 0.15 } as const
 /**
  * (item 1328) his head bowed `a` about his neck's top (Boss's nodHead, by the numbers styledBoss put on his head's bone, `nod`), his
  * moustache (a bone of its own beside it) with it: its height kept as where BossModel bobs it from (its userData.rest), so the two agree
@@ -249,8 +253,8 @@ function OwnerWalkerImpl() {
     o.position.y = Math.abs(Math.sin(ph)) * BOB_OF * (tall.current?.own ?? 0) * k * (1 - (1 - STEPS_BOB) * onSteps)
     if (body.current) {
       const q = 1 - Math.abs(Math.cos(ph)) * SQUASH * waddle
-      const wide = (1 - HUFF_UP * 0.5 * puff) * (1 - SUCK.wide * sk.at), [fx, fy, fz] = drawnIn(fk.at)
-      body.current.scale.set(OWNER_IN_STAFF * (2 - q) * wide * fx, OWNER_IN_STAFF * q * (1 + HUFF_UP * puff) * (1 + SUCK.tall * sk.at) * fy, OWNER_IN_STAFF * (2 - q) * wide * fz)
+      const wide = 1 - HUFF_UP * 0.5 * puff
+      body.current.scale.set(OWNER_IN_STAFF * (2 - q) * wide, OWNER_IN_STAFF * q * (1 + HUFF_UP * puff), OWNER_IN_STAFF * (2 - q) * wide)
     }
     // (sweeping up broken glass, or the broom carried: the tray put by)
     // (nor while he's down sweeping or wiping the floor (item 116: the tray showed in his hands as he wiped, a black disc on the floor))

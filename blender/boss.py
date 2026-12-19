@@ -462,17 +462,88 @@ if WEAR in ("band", "bun", "hair"):
 #: + NIGHT_EDGE[1] z: his hairline 1.9 cm over the tenugui's edge in front (the forehead between, as it is under the tenugui), 2.1 at his
 #: sides, 6 at the back (where the tenugui comes lower)
 NIGHT_EDGE = (0.15, 0.08)
+#: (item 1677, the owner's 「然後老闆沒戴頭巾是有點捲毛。」) his hair over his crown a little curly: NIGHT_CURL `lobes` soft locks round it
+#: in two staggered rows (the lower row's over the hairline, scalloped down `drop` between its points (m), the upper row's between them),
+#: standing up off it by `rise` (m); `segs` round (24) and `rows` from its crown to its hairline; each lock a C of a curl painted on it
+#: (boss_hair_curl). Put on over him from his head's middle, as big as it was at its least (R + HT * 1.3) and bigger at its locks: the
+#: tenugui's tied on over it of a morning pressed (game/staff/bossBand's BAND_ON.press) to go under it, its flats never through it
+NIGHT_CURL = dict(lobes=8, segs=24, rows=6, top=0.22, drop=0.016, rise=0.010)
 if CREW is None:
     # (item 1568, the owner's 「睡覺如果有更衣，頭巾要拆下」: his tenugui comes off of a night with his clothes (the game hides it then, and shows
-    # this); short, a little fuller than the shell round his sides as the crew's crowns are, the same 16 by 8 as the tenugui (each of its
-    # flats parallel to the tenugui's, 6 mm inside it: never through it, nor in its plane))
-    ring_ball(radius=R + HT * 1.3, segs=16, rings=8, location=P(*C))
-    night = active()
-    bm = bmesh.new(); bm.from_mesh(night.data)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector(P(0, NIGHT_EDGE[0], 0)),
-                           plane_no=Vector(P(0, -1, NIGHT_EDGE[1])).normalized(), clear_outer=True)
-    bm.to_mesh(night.data); bm.free()
-    fin(night, "BossHairNight", M["hair"])
+    # this); its edge where it was (NIGHT_EDGE), a little fuller than the shell round his sides as the crew's crowns are)
+    _nc = NIGHT_CURL
+    _r0 = R + HT * 1.3
+    _segs, _rows, _lob = _nc["segs"], _nc["rows"], _nc["lobes"]
+
+    def _edge_phi(th):
+        # (from his crown, where the sphere of _r0 meets NIGHT_EDGE's plane at bearing th: r cos(phi) = e0 + e1 r sin(phi) cos(th))
+        a, b = NIGHT_EDGE[1] * math.cos(th), NIGHT_EDGE[0] / _r0
+        return math.acos(b / math.sqrt(1 + a * a)) - math.atan(a)
+
+    def _lobe(th, shift=0.0):
+        # (1 at a lock's middle, 0 between two: the lower row's middles at the front and every 1/lobes round, the upper row's between)
+        return math.cos(_lob / 2 * th + shift) ** 2
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    grid = []
+    for k in range(_rows):
+        f = k / (_rows - 1)
+        row = []
+        for i in range(_segs):
+            th = 2 * math.pi * i / _segs
+            pe = _edge_phi(th) + (_nc["drop"] / _r0) * _lobe(th)
+            ph = _nc["top"] + (pe - _nc["top"]) * f
+            # (the upper row's locks over rows 1..2, the lower's over 3..4; the crown's ring and the hairline's a little up at the lower's)
+            up = ((_lobe(th, math.pi / 2) if 0 < k < _rows // 2 else _lobe(th) if _rows // 2 <= k < _rows - 1 else 0.6 * _lobe(th) - 0.15)
+                  * _nc["rise"] * (0.5 if k == 0 else 1.0))
+            n = Vector((math.sin(ph) * math.sin(th), math.cos(ph), math.sin(ph) * math.cos(th)))
+            row.append(bm.verts.new(P(*(C + n * (_r0 + up)))))
+        grid.append(row)
+
+    def _uv(i, k):
+        return (i / _segs, 1 - k / (_rows - 1))
+    for k in range(_rows - 1):
+        for i in range(_segs):
+            j = (i + 1) % _segs
+            fc = bm.faces.new((grid[k][i], grid[k + 1][i], grid[k + 1][j], grid[k][j]))
+            for lp, (ii, kk) in zip(fc.loops, ((i, k), (i, k + 1), (i + 1, k + 1), (i + 1, k))):
+                lp[uvl].uv = _uv(ii, kk)
+    # (its crown shut with a ladder of quads across, no fan: item 12's rule)
+    for fc in ladder_fill(bm, grid[0]):
+        for lp in fc.loops:
+            lp[uvl].uv = _uv(grid[0].index(lp.vert), 0)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # (outward: its faces' normals away from his head's middle)
+    _cP = Vector(P(*C))
+    if sum((fc.calc_center_median() - _cP).dot(fc.normal) for fc in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("BossHairNight"); bm.to_mesh(me); bm.free()
+    night = bpy.data.objects.new("BossHairNight", me); bpy.context.collection.objects.link(night)
+    # (its picture: the hair's brown, each lock's middle lighter and the cusps between them darker, a C of a curl on each lock)
+    _cw, _ch = 256, 128
+    _cu, _cv = np.meshgrid((np.arange(_cw) + 0.5) / _cw, (np.arange(_ch) + 0.5) / _ch)
+    _th = _cu * 2 * np.pi
+    _kk = (1 - _cv) * (_rows - 1)
+    _low = (_kk >= _rows // 2 - 0.5)
+    _lb = np.where(_low, np.cos(_lob / 2 * _th) ** 2, np.cos(_lob / 2 * _th + np.pi / 2) ** 2)
+    _shade = 0.8 + 0.3 * _lb
+    # (a curl's C: round each lock's middle, 0.3 of the way out, open toward his face's side of it)
+    _cell = _lob / (2 * np.pi) * _th + np.where(_low, 0.5, 0.0)
+    _cx = (_cell % 1.0) - 0.5
+    _rowmid = np.where(_low, (_rows - 1) * 0.75, (_rows - 1) * 0.3)
+    _cy = (_kk - _rowmid) / (_rows - 1) * 2.2
+    _rad = np.sqrt(_cx ** 2 + _cy ** 2)
+    _ang = np.arctan2(_cy, _cx)
+    # (a dark C, three quarters of a ring open toward its lower right, and a hook of a smaller one inside it on the other side: a curl;
+    # a soft light on its lock's upper side)
+    _open = np.clip((np.cos(_ang - 2.4) + 0.62) / 0.25, 0, 1)
+    _hook = np.clip(1 - np.abs(np.hypot(_cx - 0.04, _cy + 0.03) - 0.11) / 0.04, 0, 1) * np.clip((np.cos(_ang + 0.7) + 0.1) / 0.25, 0, 1)
+    _ring = np.maximum(np.clip(1 - np.abs(_rad - 0.24) / 0.045, 0, 1) * _open, _hook)
+    _shade = _shade * (1 - 0.5 * _ring)
+    _shade = _shade + 0.16 * np.clip(1 - np.hypot(_cx + 0.1, _cy - 0.16) / 0.12, 0, 1)
+    _curl = (np.array([0.36, 0.23, 0.16], np.float32)[None, None, :] * _shade[..., None]).astype(np.float32)
+    M["hairCurl"] = pbr("BossHairCurl", (1, 1, 1), tex=image("boss_hair_curl", np.clip(_curl, 0, 1)), rough=0.6)
+    fin(night, "BossHairNight", M["hairCurl"])
 def tuft(name, at, d, r, ln, flat=1.0):
     """a lock of hair: a soft cone from `at` out along `d`, `r` across at its root, `ln` long, flattened across by `flat`"""
     d = d.normalized()
@@ -793,7 +864,6 @@ if CREW in ("serverF", "yukata", "yukataF"):
 # ---- the little things about him
 M["gold"] = pbr("BossGold", lin("#e0b040"), rough=0.3, metal=1.0) if "metal" in pbr.__code__.co_varnames else pbr("BossGold", lin("#e0b040"), rough=0.3)
 M["towel"] = pbr("BossTowel", lin("#f4f1e8"), rough=0.8)
-M["blue"] = pbr("BossTowelBlue", lin("#2c4a8a"), rough=0.8)
 M["pencil"] = pbr("BossPencil", lin("#f2c230"), rough=0.6)
 M["pink"] = pbr("BossEraser", lin("#ec8a9a"), rough=0.7)
 _before_bits = len(parts)
@@ -806,16 +876,48 @@ bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.016, radius2=0.0, depth=0.
 o = active(); o.rotation_euler = (0, math.pi / 2, 0); o.scale = (1, 0.4, 1)
 fin(o, "BossPinTail", M["gold"], smooth=False)
 disc("BossPinEye", fp + Vector((-0.015, 0.004, 0.0085)), Vector((0, 0, 1)), 0.003, M["dark"], segs=4)
-# (a hand towel (手拭い) tucked under the cord at his right, hanging down, two blue stripes across it)
-ta = math.radians(-62)
-tt = Vector((math.sin(ta) * (rb(BELT) + 0.012), BELT, math.cos(ta) * (rb(BELT) + 0.012)))
-tw = Vector((math.cos(ta), 0, -math.sin(ta)))
-for k, (y0, y1, mat, out) in enumerate(((0.0, 0.17, M["towel"], 0.0), (0.035, 0.05, M["blue"], 0.004), (0.12, 0.135, M["blue"], 0.004))):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=P(*(tt + Vector((0, -(y0 + y1) / 2 + 0.01, 0)) + Vector((math.sin(ta), 0, math.cos(ta))) * (0.006 + out))))
-    o = active(); o.scale = (0.075 + out * 2, 0.012 + out, y1 - y0)
-    o.rotation_euler = (0, 0, ta)
-    bpy.ops.object.transform_apply(scale=True)
-    fin(o, f"BossTowel{k}", mat, smooth=False)
+# (a hand towel (手拭い) tucked under the cord at his right, hanging down. Item 1630: it was a flat board standing off him, its top 1.2 cm
+# out from the cord and its foot 4 to 5 cm out where he narrows (its two blue stripes went with the clean figure below): from behind or
+# the side a white pole by his hip. Now it lies on the body the clean figure's turned on (16 round through PROFILE, the cord and the coat
+# painted on it), just clear of his ink (0.006 out), bent at the one edge of that turned shape it crosses; out thin from under the cord,
+# its fold's thickness a few centimetres down, as wide (0.075) all the way down)
+TOWEL_A, TOWEL_W, TOWEL_OFF, TOWEL_T = math.radians(-62), 0.075, 0.008, 0.012
+_TSTEP = 2 * math.pi / 16
+
+
+def _towel_at(a, y, off):
+    """the point `off` out from the clean body's face (16 round through PROFILE[1:]) at angle a (from +z toward +x) and height y: where the
+    line out from the axis at a meets that face moved out by off (at an edge between two faces, both)"""
+    k = math.floor(a / _TSTEP + 1e-9)
+    mid = (k + 0.5) * _TSTEP
+    d = (rb(y) * math.cos(_TSTEP / 2) + off) / math.cos(a - mid)
+    return Vector((math.sin(a) * d, y, math.cos(a) * d))
+
+
+# (its rows down from just under the cord's top (the cord painted BELT +- 0.009), thin there; the coat's hem where he narrows; its foot)
+_rows = [(BELT - 0.006, 0.002), (BELT - 0.03, TOWEL_T), (HEM, TOWEL_T), (BELT - 0.16, TOWEL_T)]
+_edges = [k * _TSTEP for k in range(-16, 17)]
+_tbm = bmesh.new()
+_tin, _tout = [], []
+for (y, th) in _rows:
+    h = TOWEL_W / 2 / rb(y)
+    cols = [TOWEL_A - h] + [e for e in _edges if TOWEL_A - h < e < TOWEL_A + h] + [TOWEL_A + h]
+    assert len(cols) == 3, cols
+    _tin.append([_tbm.verts.new(P(*_towel_at(a, y, TOWEL_OFF))) for a in cols])
+    _tout.append([_tbm.verts.new(P(*_towel_at(a, y, TOWEL_OFF + th))) for a in cols])
+for j in range(len(_rows) - 1):
+    for c in range(2):
+        _tbm.faces.new((_tout[j][c], _tout[j][c + 1], _tout[j + 1][c + 1], _tout[j + 1][c]))
+        _tbm.faces.new((_tin[j][c + 1], _tin[j][c], _tin[j + 1][c], _tin[j + 1][c + 1]))
+    for c in (0, 2):
+        _tbm.faces.new((_tin[j][c], _tout[j][c], _tout[j + 1][c], _tin[j + 1][c]))
+for j in (0, len(_rows) - 1):
+    for c in range(2):
+        _tbm.faces.new((_tin[j][c], _tin[j][c + 1], _tout[j][c + 1], _tout[j][c]))
+bmesh.ops.recalc_face_normals(_tbm, faces=_tbm.faces)
+_tme = bpy.data.meshes.new("BossTowel0"); _tbm.to_mesh(_tme); _tbm.free()
+_to = bpy.data.objects.new("BossTowel0", _tme); bpy.context.collection.objects.link(_to)
+fin(_to, "BossTowel0", M["towel"], smooth=False)
 # (a pencil behind his right ear)
 ep = Vector((-(R - 0.01), C.y + 0.03, -0.0))
 d = Vector((0.15, 0.95, -0.35)).normalized()
