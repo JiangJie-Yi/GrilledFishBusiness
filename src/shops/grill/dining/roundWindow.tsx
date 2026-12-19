@@ -8,6 +8,7 @@ import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { inkModel } from '@/scene/render/inkHull'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { RAIN_GLSL, rainUniforms } from '@/scene/effects/rainGlsl'
+import { windowSlant } from '@/shops/grill/guestbar/windNow'
 import { getClock } from '@/ui/kit/clockStore'
 import { useGLTF } from '@react-three/drei'
 import { tipOver } from '@/shops/grill/bar'
@@ -980,6 +981,7 @@ export function RoundShoji() {
     if (ROUND_VIEW) {
       const c = getClock(), u = ROUND_VIEW.uniforms
       u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
+      u.uRainSlant.value = windowSlant()
       u.uRainT.value = u.uTime.value
     }
     // (the light under the sill: its part of the day's colour, eased)
