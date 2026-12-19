@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { bakeable } from '@/scene/render/StaticBatch'
 import { OUTFIT_DEFAULT, colourOf, getOutfit, nightwearPixels, outfitKey, recolourPixels, subscribeOutfit, type Dye, type Outfit } from '@/game/staff/bossOutfit'
 import { OUTFIT_PARTS, type OutfitPart } from '@/data/bossOutfit'
-import { atlasModel, repaintPatch } from '@/scene/render/atlasMerge'
+import { atlasModel, FIGURE_SHEET, repaintPatch } from '@/scene/render/atlasMerge'
 import { SPECS_FOLDS, hingeSpecs, putSpecs, specsAway, specsState, stepSpecs } from './specsAside'
 import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
@@ -203,7 +203,8 @@ import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
-import { addArmParts, ARM_PARTS, bodyRound } from './bossArms'
+import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
+import { capShare } from '@/game/staff/armReach'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -1778,7 +1779,7 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
     // ---- all of him one material, his face's sheet in it too
     // (his clothes' folds and weave in the light (item 375): their normal map packed beside his picture (blender/boss.py's _body_normals))
     atlasModel(r, () => true, (atlas, normals) => paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: atlas, vertexColors: true, gradientMap,
-      ...(normals ? { normalMap: normals } : {}) })), { decal: true }))
+      ...(normals ? { normalMap: normals } : {}) })), { decal: true }), 16, FIGURE_SHEET)
     // ---- each piece of him in his frame, with its part, inked or not, flat or not
     r.updateMatrixWorld(true)
     const inv = r.matrixWorld.clone().invert()
@@ -1801,11 +1802,17 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       m.removeFromParent()
       m.geometry.dispose()
     }
-    // (items 1692, 1700: each sleeve moved by its part at the shoulder, all of it)
+    // (items 1692, 1700: each sleeve moved by its part at the shoulder; item 1706: but the ring its top lies on him by his body's
+    // (game/staff/armReach's capShare, by how far down the sleeve each point is), so his shoulder's line stays whole as it swings)
     meshes.forEach((m, k) => {
       const s = /^BossArm([LR])$/.exec(m.name)?.[1]
       const up = s ? bones.findIndex((b) => b.name === `BossUpper${s}`) : -1
-      if (up > 0) pieces[k].bone = up
+      if (up <= 0) return
+      pieces[k].bone = up
+      const arm = armOf(s === 'L' ? -1 : 1), to = new THREE.Matrix4().multiplyMatrices(inv, bones[up].parent!.matrixWorld)
+      const T = new THREE.Vector3().fromArray(arm.T).applyMatrix4(to), W = new THREE.Vector3().fromArray(arm.W).applyMatrix4(to)
+      const unit = W.distanceTo(T) / Math.hypot(arm.W[0] - arm.T[0], arm.W[1] - arm.T[1], arm.W[2] - arm.T[2]), a = W.sub(T).normalize()
+      pieces[k].blend = { bone: 0, w: (x, y, z) => capShare(((x - T.x) * a.x + (y - T.y) * a.y + (z - T.z) * a.z) / unit) }
     })
     // (items 1110, 1111: his body's lower part his hips', below his waist, shared with his body through HIP_BAND (smoothly))
     const hipBone = bones.findIndex((b) => b.name === 'BossHips'), band = r.userData.hipBand as [number, number] | undefined

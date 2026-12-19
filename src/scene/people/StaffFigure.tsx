@@ -10,7 +10,7 @@ import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import type { Look as StaffLook, Role } from '@/data/staff'
-import { atlasModel } from '@/scene/render/atlasMerge'
+import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
@@ -711,7 +711,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   })
   // (their clothes' folds and weave in the light (item 375), as the owner's: blender/boss.py's _body_normals, packed beside their picture)
   const mat = atlasModel(s, (m) => partOf(m) !== 'drop', (atlas, normals) => paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: atlas, vertexColors: true, gradientMap,
-    alphaHash: true, ...(normals ? { normalMap: normals } : {}) })), { decal: true }))!
+    alphaHash: true, ...(normals ? { normalMap: normals } : {}) })), { decal: true }), 16, FIGURE_SHEET)!
   // (every piece of it in the figure's frame, its part, inked or not, flat or not, skin or hair)
   const pieces: (SkinPiece & { tint?: Tint['tint']; head?: boolean })[] = []
   let face = -1
