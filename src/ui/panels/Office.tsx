@@ -8,9 +8,9 @@ import { useDrag } from '@/ui/kit/useDrag'
 import type { Lang } from '@/data/i18n'
 import { peopleIn } from '@/data/peopleText'
 import type { Dish } from '@/data/menu'
-import { hireCap, hireWant, isTired, ROLES, SKILLS, TIERS, type Worker } from '@/data/staff'
+import { hireCap, isTired, ROLES, SKILLS, TIERS, type Worker } from '@/data/staff'
 import { atCounter, counterFits, counterRoom } from '@/game/staff/counterCrew'
-import { CANDIDATES, pickHires, replaceOf, ROLLS_PER_DAY } from '@/game/staff/hiring'
+import { CANDIDATES, fillHires, pickHires, replaceOf, ROLLS_PER_DAY } from '@/game/staff/hiring'
 import { DiceIcon, Glyph, SkillIcon, StatusIcon } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -99,6 +99,17 @@ const Stat = ({ label, v }: { label: string; v: number }) => (
     <em>{v}</em>
   </span>
 )
+/** (item 444: the owner's; item 1666, the owner's 「精神統一像老闆那樣做在外圈」: everyone's, on the roster and on their card) one's spirit round their
+ * face: a faint track and the spirit's arc from the top round, green, amber below half (`is-low` on the face's holder), red worn out (`is-worn`) */
+const SPIRIT_C = 2 * Math.PI * 20.5
+const SpiritRing = ({ spirit }: { spirit: number }) => (
+  <svg className="ofc-seat-spirit" viewBox="0 0 44 44" aria-hidden="true">
+    <circle cx="22" cy="22" r="20.5" />
+    <circle cx="22" cy="22" r="20.5" strokeDasharray={`${(SPIRIT_C * spirit) / 100} ${SPIRIT_C}`} />
+  </svg>
+)
+const spiritOf = (fatigue: number) => Math.round(100 - fatigue)
+const spiritCls = (fatigue: number) => (isTired(fatigue) ? ' is-worn' : spiritOf(fatigue) < 50 ? ' is-low' : '')
 
 /**
  * The back office of the shop on screen: 人事, the kitchen and the floor as places to fill — the owner as head chef,
@@ -129,8 +140,9 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   // (a skill's label taken away with the office, if it was up when it shut)
   useEffect(() => () => setTip(null), [])
   // (two shifts' worth of every job (game/shifts, the owner's), for the one-click hiring: one a shift at the counter (item 1409), where two may be,
-  // the second the player's to take on; item 1549: the manager the player's to take on, none of him; the wages are the shift on duty's)
-  const shiftRoles = roles.map((r) => ({ ...r, max: hireWant(r) }))
+  // the second the player's to take on; item 1666: the manager too, as the auto-run takes him on (game/staff/hiring's fillHires); the wages are the
+  // shift on duty's)
+  const openHires = fillHires(people, roles, hired)
   // (item 1549: the counter's two places a shift its cashiers' and the manager's together: one more of them taken on only with room for them on a
   // shift (game/staff/counterCrew's counterRoom); a shift's button, only one it has room on)
   const counterHands = people.filter((x) => atCounter(x.role) && hired[x.id]).map((x) => ({ id: x.id, role: x.role, shift: hired[x.id].shift }))
@@ -200,16 +212,12 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                 {/* (his spirit round his face (item 444): green, amber as he tires, red worn out; asleep on his futon down in the shop, a 睡 by
                     it) */}
                 {(() => {
-                  const spirit = Math.round(100 - bossFatigue), worn = isTired(bossFatigue), asleep = BOSS_BODY.bed === 'asleep' || BOSS_BODY.bed === 'laying'
-                  const C = 2 * Math.PI * 20.5
+                  const spirit = spiritOf(bossFatigue), worn = isTired(bossFatigue), asleep = BOSS_BODY.bed === 'asleep' || BOSS_BODY.bed === 'laying'
                   return (
-                    <span className={`ofc-seat is-owner${worn ? ' is-worn' : spirit < 50 ? ' is-low' : ''}`}
+                    <span className={`ofc-seat is-owner${spiritCls(bossFatigue)}`}
                       title={`${owner || t('老闆', '店主')}${dot}${t('大廚（你）', '大将（あなた）')}${dot}${t('精神', '元気')} ${spirit}${worn ? `${dot}${t('疲勞', '疲労')}` : ''}${asleep ? `${dot}${t3('在一樓打地舖睡', '一階で布団を敷いて寝ている', 'asleep on a futon downstairs')}` : ''}`}>
                       <Avatar id="owner" look={{ female: false, age: 'middle' }} role="owner" size={38} />
-                      <svg className="ofc-seat-spirit" viewBox="0 0 44 44" aria-hidden="true">
-                        <circle cx="22" cy="22" r="20.5" />
-                        <circle cx="22" cy="22" r="20.5" strokeDasharray={`${(C * spirit) / 100} ${C}`} />
-                      </svg>
+                      <SpiritRing spirit={spirit} />
                       {asleep && <span className="ofc-seat-zz">{t3('睡', '寝', 'Zz')}</span>}
                     </span>
                   )
@@ -226,11 +234,14 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                     {Array.from({ length: hireCap(r) }, (_, i) => {
                       const w = mine[i]
                       if (w) {
-                        const k = hired[w.id].shift ?? 'A'
+                        // (item 1666: their spirit round their face, as the owner's)
+                        const k = hired[w.id].shift ?? 'A', f = hired[w.id].fatigue
                         return (
-                          <button key={i} type="button" className={`ofc-seat${onToday(w) ? '' : ' is-off'}`} title={personName(w, lang)}
+                          <button key={i} type="button" className={`ofc-seat${spiritCls(f)}${onToday(w) ? '' : ' is-off'}`}
+                            title={`${personName(w, lang)}${dot}${t('精神', '元気')} ${spiritOf(f)}${isTired(f) ? `${dot}${t('疲勞', '疲労')}` : ''}`}
                             onClick={() => document.getElementById(`ofc-${w.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
                             <Avatar id={w.id} look={w.look} role={w.role} size={38} />
+                            <SpiritRing spirit={spiritOf(f)} />
                             <span className={`ofc-shift-tag is-${k}`}>{k === 'both' ? t('全', '通') : k}</span>
                           </button>
                         )
@@ -319,8 +330,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
               <small>{t3(`一天約 ${money(dayPay(wages))}（含深夜、加班加給）`, `1 日 約 ${money(dayPay(wages))}（深夜・残業割増込み）`,
                 `About ${money(dayPay(wages))} a day, night and overtime pay in`)}</small></span>
             {/* every open job filled at once, by who's the best value for their pay */}
-            <button type="button" className="ofc-hireall" disabled={!pickHires(people, shiftRoles, hired).length}
-              onClick={() => { for (const w of pickHires(people, shiftRoles, hired)) onHire(w) }}
+            <button type="button" className="ofc-hireall" disabled={!openHires.length}
+              onClick={() => { for (const w of openHires) onHire(w) }}
               title={t('每個空缺各雇一位最划算的人', '空いている枠に一番お得な人を雇う')}><Glyph id="hire" size={13} className="is-lead" />{t('一鍵徵人', 'おまかせ採用')}</button>
             {/* (the dice: the applicants drawn again, twice a day; a new lot comes each day by itself as well) */}
             <button type="button" className="ofc-roll" disabled={rollsLeft <= 0} onClick={onRoll}
@@ -335,13 +346,15 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                 <h4>{roleOf(r)} <small>{mine.length}/{hireCap(r)}</small></h4>
                 {mine.map((w) => (
                   <div key={w.id} id={`ofc-${w.id}`} className="ofc-person is-hired">
-                    <Avatar id={w.id} look={w.look} role={w.role} />
+                    {/* (item 1666, the owner's 「精神統一像老闆那樣做在外圈。這一條可以拿掉。」: their spirit round their face, as on the roster; the bar
+                        that was under their name gone, its number kept beside their bond) */}
+                    <span className={`ofc-face${spiritCls(hired[w.id].fatigue)}`}>
+                      <Avatar id={w.id} look={w.look} role={w.role} size={38} />
+                      <SpiritRing spirit={spiritOf(hired[w.id].fatigue)} />
+                    </span>
                     <div className="ofc-who">
                       <b>{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
                         {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><Traits w={w} lang={lang} /></b>
-                      <span className="ofc-energy" title={t('精神', '元気')}>
-                        <i style={{ width: `${100 - hired[w.id].fatigue}%` }} />
-                      </span>
                       <small>{t('精神', '元気')} {Math.round(100 - hired[w.id].fatigue)}{isTired(hired[w.id].fatigue) && <em className="ofc-tired" title={t('能力減半・動作變慢', '能力半減・動きが遅い')}>{t('疲勞', '疲労')}</em>}</small>
                       {/* (their feeling for the owner, and a word of praise, once a day (item 323)) */}
                       {(() => {
