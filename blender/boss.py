@@ -1,7 +1,7 @@
 """The owner (老闆), standing at his grill when the shop's shut: boss.glb, node "Boss", about 0.95 tall, facing +z three, resting on y 0.
 
 Made as the cooks of Overcooked 2 are: a big round head set straight down on a plump body about as tall as the head is wide, rounding
-off underneath (no legs, no feet), no arms, floating mitten hands (a plump paddle and a thumb). His face is the one on his picture
+off underneath (no legs, no feet), short round arms (item 1692; the crew's figures none yet), mitten hands (a plump paddle and a thumb). His face is the one on his picture
 (ui/Avatar.tsx, role 'owner'); dressed as a Japanese cook: his head wrapped in an indigo tenugui, a white fish pressed on its front, knotted at the back,
 its front edge rolled, a little brown hair at the sides and the nape; round-cornered glasses over small dark eyes, short thick brows, a round
 button nose, a moustache and a smile, ears, a pencil behind his right one; a white kappōgi crossed at the front over an indigo under-collar,
@@ -1262,6 +1262,69 @@ bmesh.ops.recalc_face_normals(_bm, faces=_bm.faces)
 _me = bpy.data.meshes.new("BossBody"); _bm.to_mesh(_me); _bm.free()
 _o = bpy.data.objects.new("BossBody", _me); bpy.context.collection.objects.link(_o)
 fin(_o, "BossBody", M["body"])
+
+# ---- his arms (item 1692, the owner's 「試著長出短臂膀，先從老闆開始」): short round sleeves from his shoulders down into his mittens, the
+# kappogi's white (its picture the body's own, from the coat at his side under the arm: dyed as his coat's dyed, his nightwear's sleeves as
+# he changes); each one tube made straight from shoulder to wrist as he hangs his hands (the game bends it at its elbow: upper arm and
+# forearm two parts, the rings round the elbow shared between them smoothly, its hand where the game's put it), 6 round (92 triangles, a
+# small thing's most; as round as his mittens, 5), three rings close at the elbow so it bends round, a little flare at the cuff, both ends shut with ladders (the shoulder's end inside him, the wrist's inside
+# the mitt). Named BossArmL, BossArmR; its shoulder and wrist (S, W) the game's BOSS_ARM (staff/bossArms.ts), kept the same
+ARM_SEG = 6
+ARM_AT = {}
+if CREW is None:
+    for sd in (-1, 1):
+        S = Vector((sd * 0.19, 0.46, 0.0))
+        W = Vector((sd * 0.31, 0.322, 0.05))
+        L = (W - S).length
+        a = (W - S) / L
+        # (round the tube: one way out to his side and down, the other forward)
+        e1 = a.cross(Vector((0, 0, 1))).normalized()
+        e2 = a.cross(e1).normalized()
+        # (along it, from his shoulder: how far, and how thick; the elbow at half way)
+        rows = [(-0.03, 0.032), (0.01, 0.05),
+                (L / 2 - 0.024, 0.044), (L / 2, 0.042), (L / 2 + 0.024, 0.041),
+                (L - 0.045, 0.039), (L - 0.022, 0.046), (L, 0.031)]
+        bm = bmesh.new()
+        uvl = bm.loops.layers.uv.new()
+        rings = []
+        for (d, r) in rows:
+            c = S + a * d
+            rings.append([bm.verts.new(P(*(c + (e1 * math.cos(2 * math.pi * i / ARM_SEG) + e2 * math.sin(2 * math.pi * i / ARM_SEG)) * r)))
+                          for i in range(ARM_SEG)])
+        # (its picture: a strip of the coat at his side, under his arm (u a quarter round from his front, v up the body from 0.33 to 0.45 of
+        # BODY_TOP): the weave and the dye the coat's)
+        U0 = 0.25 if sd > 0 else 0.75
+        V0, V1 = 0.62, 0.74
+
+        def uv_of(i, j):
+            return (U0 + 0.03 * (i / ARM_SEG - 0.5), V1 - (V1 - V0) * (rows[j][0] - rows[0][0]) / (rows[-1][0] - rows[0][0]))
+        for j in range(len(rings) - 1):
+            for i in range(ARM_SEG):
+                k = (i + 1) % ARM_SEG
+                f = bm.faces.new((rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i]))
+                for lp, (ii, jj) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
+                    lp[uvl].uv = uv_of(ii, jj)
+        for ring, j in ((rings[0][::-1], 0), (rings[-1], len(rings) - 1)):
+            for f in ladder_fill(bm, ring):
+                for lp in f.loops:
+                    lp[uvl].uv = uv_of(rings[j].index(lp.vert), j)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # (each face turned out from the tube's line)
+        for f in bm.faces:
+            q = f.calc_center_median()
+            q3 = Vector((q.x, q.z, -q.y))
+            dd = (q3 - S).dot(a)
+            # (its two caps out along it; the rest out from its line)
+            out3 = -a if dd < -0.029 else a if dd > L - 0.001 else q3 - (S + a * dd)
+            out = Vector(P(*out3))
+            if f.normal.dot(out) < 0:
+                f.normal_flip()
+        me = bpy.data.meshes.new("BossArm"); bm.to_mesh(me); bm.free()
+        o = bpy.data.objects.new(f"BossArm{'L' if sd < 0 else 'R'}", me); bpy.context.collection.objects.link(o)
+        fin(o, o.name, M["body"])
+        ARM_AT[sd] = (S, W)
+    print("ARMS", {k: round((v[1] - v[0]).length, 3) for k, v in ARM_AT.items()},
+          [len(o.data.polygons) for o in parts if o.name.startswith("BossArm")])
 
 # ---- the face: the head's own front faces (16 round: the four columns and four rows within 45 degrees of its middle), their UVs on the
 # first frame of the game's sheet of expressions (scene/faceSheet: az -45..45 across a quarter of it, el 45..-45 down half), split off as
