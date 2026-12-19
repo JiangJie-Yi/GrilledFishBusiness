@@ -17,10 +17,13 @@ const NAMES: Record<Sky, [string, string, string]> = {
 }
 const AFTER: Record<Sky, Sky> = { dawn: 'day', day: 'dusk', dusk: 'night', night: 'dawn' }
 /** the weather's word (item 623, game/weather): clear, cloudy, a rain day's rain, a passing shower */
-const WX = { clear: ['晴', '晴れ', 'Clear'], cloudy: ['陰', '曇り', 'Cloudy'], rain: ['下雨', '雨', 'Rain'], shower: ['陣雨', 'にわか雨', 'Shower'] } as const
+const WX = { clear: ['晴', '晴れ', 'Clear'], cloudy: ['陰', '曇り', 'Cloudy'], rain: ['下雨', '雨', 'Rain'], shower: ['陣雨', 'にわか雨', 'Shower'], typhoon: ['颱風', '台風', 'Typhoon'] } as const
 /** a cloud over the part of the day's mark, at its foot to the right; the rain falling from it */
 const CLOUD = 'M7.2 13.4h6.1a2.1 2.1 0 0 0 .3-4.2 3.1 3.1 0 0 0-5.9-.4 2.3 2.3 0 0 0-.5 4.6Z'
 const RAIN = 'M8.3 14.5l-.6 1.2M10.7 14.5l-.6 1.2M13.1 14.5l-.6 1.2'
+/** (item 1686) a typhoon's: its rain blown over, and the wind's two curls at the mark's left */
+const RAIN_BLOWN = 'M8.9 14.4l-1.4 1.1M11.3 14.4l-1.4 1.1M13.7 14.4l-1.4 1.1'
+const WIND = 'M.7 11.6h3.6a1.1 1.1 0 1 0-1.1-1.1M.7 13.7h5.2a1 1 0 1 1-1 1'
 const nameOf = (lang: Lang, s: Sky) => tl(lang, ...NAMES[s])
 
 /** rays round (x, y) from r0 out to r1, n of them over the turn from a0 to a1 */
@@ -49,7 +52,8 @@ function GameClockImpl({ lang }: { lang: Lang }) {
   const sky = skyAt(minute)
   // (the day's weather (item 623): a cloud over the mark when it's cloudy, the rain from it while it rains; said in its name)
   const w = weatherOf(businessDay(day, minute)), wet = rainAt(w, minute) > 0.15
-  const wx = WX[wet ? (w.sky === 'rain' ? 'rain' : 'shower') : w.sky]
+  const typhoon = w.sky === 'typhoon'
+  const wx = WX[typhoon ? 'typhoon' : wet ? (w.sky === 'rain' ? 'rain' : 'shower') : w.sky]
   const hovered = useRef(false)
   // (item 1059: in English a middle dot of its own, not the Japanese one)
   const tip = () => setTip({ title: `${nameOf(lang, sky)}${lang === 'en' ? ' · ' : '・'}${tl(lang, wx[0], wx[1], wx[2])}`, hint: tl(lang, `點一下換到${nameOf(lang, AFTER[sky])}`, `クリックで${nameOf(lang, AFTER[sky])}へ`, `Click for ${nameOf(lang, AFTER[sky]).toLowerCase()}`) })
@@ -68,7 +72,7 @@ function GameClockImpl({ lang }: { lang: Lang }) {
       <button type="button" className={`game-clock-sky is-${sky}`} onClick={() => setClock(nextSky(getClock()))}
         aria-label={tl(lang, `${nameOf(lang, sky)}・${wx[0]}，換到${nameOf(lang, AFTER[sky])}`, `${nameOf(lang, sky)}・${wx[1]}、${nameOf(lang, AFTER[sky])}へ`, `${nameOf(lang, sky)}, ${wx[2].toLowerCase()}: go on to ${nameOf(lang, AFTER[sky]).toLowerCase()}`)}
         onPointerEnter={() => { hovered.current = true; tip() }} onPointerLeave={() => { hovered.current = false; setTip(null) }}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><SkyIcon sky={sky} />{(wet || w.sky !== 'clear') && <path className="game-clock-cloud" d={CLOUD} />}{wet && <path className="game-clock-rain" d={RAIN} />}</svg>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><SkyIcon sky={sky} />{(wet || w.sky !== 'clear') && <path className="game-clock-cloud" d={CLOUD} />}{wet && <path className="game-clock-rain" d={typhoon ? RAIN_BLOWN : RAIN} />}{typhoon && <path className="game-clock-wind" d={WIND} />}</svg>
       </button>
       <span className="game-clock-day">{tl(lang, `第 ${day} 天`, `${day} 日目`, `Day ${day}`)}</span>
       <span className="game-clock-time">{hhmm(minute)}</span>

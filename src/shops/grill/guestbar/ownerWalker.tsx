@@ -5,8 +5,8 @@ import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerS
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
-import { atGates, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
-import { alongWay, drawnIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
+import { atGates, doorLane, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
+import { alongWay, doorIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
 import { OWNER_OUT } from '@/shops/grill/bar'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { tick } from '@/scene/kit/speed'
@@ -49,6 +49,9 @@ const STEP_OF = 0.2, BOB_OF = 0.025, ROCK = 0.09, LEAN = 0.09, SQUASH = 0.04, SW
  * about his feet), so his sweeping's places by the bar (GuestBar3D's STOOP_CLEAR) hold. In development `__ownerStoop`
  */
 const STOOP = { bend: 0.7, squat: 0.42, back: 0.12, nod: 0.3 }
+/** (item 1680) how he gets down, as STOOP: a job's own (his group's userData.stoop an object of these, e.g. crouched to stroke a cat: down on
+ * his heels, his body near upright, only his head bowed: bent at the waist as for the sweep, his big head went right down onto the cat's) */
+export type StoopShape = typeof STOOP
 /** (item 1328) how far his right hand's held up off the cloth he wipes the floor with (his frame), past a server's: set a hand's thickness
  * over it as the server's is (StaffFigure's floorWipePose, 0.03 then), his bigger mitt went 3 cm into the boards under it (its lowest point
  * -0.036); 0.07 over it in all */
@@ -64,8 +67,12 @@ const HUFF_S = 0.5, HUFF = 0.05, HUFF_UP = 0.06
  * it, his head too, as a cartoon's squeezed through) and up (`tall`), his waddle held still and both hands before his belly; let out as he's
  * through, a little wider than he is for a moment and settling (a spring: `k`, `c`, a little under half damped). From `hands` of the way in,
  * both hands
+ * (item 1691, the owner's 「我覺得這樣做狹窄空間的穿越很怪，動作請做細緻些。」 on him from behind there, a narrow capsule: never sized now (`wide` 0.16
+ * and `tall` 0.07 gone): his waddle held and his hands in before him only. Measured 12-19 (tests/e2e/_door1691.mjs outside git) after items
+ * 1609 and 1678, at his head's height it's 3.4 m clear; its narrowest is at his knees and belly, 0.98 to 1.03 between the plate rack and the
+ * vegetable crate's end, his belly 0.9 across)
  */
-const SUCK = { wide: 0.16, tall: 0.07, k: 90, c: 9, hands: 0.15 } as const
+const SUCK = { k: 90, c: 9, hands: 0.15 } as const
 /**
  * (item 1328) his head bowed `a` about his neck's top (Boss's nodHead, by the numbers styledBoss put on his head's bone, `nod`), his
  * moustache (a bone of its own beside it) with it: its height kept as where BossModel bobs it from (its userData.rest), so the two agree
@@ -96,7 +103,7 @@ const TRAY_M = new THREE.Matrix4()
  * rests to there (its bone's parent's frame); up */
 const TRAY_TURN_M = new THREE.Matrix4(), HOLD_P = new THREE.Vector3(), HOLD_BASE = [new THREE.Vector3(), new THREE.Vector3()]
 const UP = new THREE.Vector3(0, 1, 0)
-const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3(), FIRST_AT = new THREE.Vector3()
+const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3(), FIRST_AT = new THREE.Vector3(), DOOR_AT = new THREE.Vector3()
 /** (item 1298) his head's top in his own frame, for the mark over it: his drawn body's own box as he stands, its skin's bones put on it (the
  * box round all of his figure, what he carries hidden too, came out two thirds again as tall: the mark and its steam hung half his height
  * over his head) */
@@ -142,6 +149,8 @@ function OwnerWalkerImpl() {
   const carryLin = useRef(0)
   /** (item 1129) how far he's bent at the waist just now, and where his model stands in his figure upright */
   const stoop = useRef(0)
+  /** (item 1680) the way he's getting down, or last got down (kept as he gets up again) */
+  const stoopShape = useRef<StoopShape>(STOOP)
   const squat = useRef(0)
   const modelAt = useRef<THREE.Vector3 | null>(null)
   // (item 1298: his face as the floor's work has it (GuestBar3D's userData.face: cross at glass broken), his own otherwise)
@@ -216,7 +225,16 @@ function OwnerWalkerImpl() {
         o.rotation.y = alongWay(Math.atan2(e[8], e[10]), Math.atan2(lane.outX, lane.outZ)) * fTo
       }
     }
-    if (!o.parent?.visible) { fk.at = 0; fk.vel = 0 } else suckStep(fk, fTo, dt)
+    // (item 1646: and through the way in's sliding door, out to light the stone lantern and in again (game/staff/firstGate's doorIn): only drawn in, his
+    // way through it's down its middle; and held still where his own way's narrower than he is, as his own figure is (game/staff/gateHands' snug, as his hands went
+    // along it last frame))
+    const dl = o.parent?.visible ? doorLane() : null
+    let dTo = 0
+    if (dl && o.parent) {
+      const at = o.parent.getWorldPosition(DOOR_AT), ox = at.x - dl.x, oz = at.z - dl.z
+      dTo = doorIn(ox * dl.outX + oz * dl.outZ, ox * dl.offX + oz * dl.offZ)
+    }
+    if (!o.parent?.visible) { fk.at = 0; fk.vel = 0 } else suckStep(fk, Math.max(fTo, dTo, gateHold.current.snug), dt)
     const held = Math.max(Math.min(1, Math.max(0, sk.at)), Math.min(1, Math.max(0, fk.at)))
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate; item 1508: none of it squeezed through)
     const k = pace.current, waddle = k * waddleLeft(gateHold.current) * (1 - held * held * (3 - 2 * held))
@@ -244,8 +262,8 @@ function OwnerWalkerImpl() {
     o.position.y = Math.abs(Math.sin(ph)) * BOB_OF * (tall.current?.own ?? 0) * k * (1 - (1 - STEPS_BOB) * onSteps)
     if (body.current) {
       const q = 1 - Math.abs(Math.cos(ph)) * SQUASH * waddle
-      const wide = (1 - HUFF_UP * 0.5 * puff) * (1 - SUCK.wide * sk.at), [fx, fy, fz] = drawnIn(fk.at)
-      body.current.scale.set(OWNER_IN_STAFF * (2 - q) * wide * fx, OWNER_IN_STAFF * q * (1 + HUFF_UP * puff) * (1 + SUCK.tall * sk.at) * fy, OWNER_IN_STAFF * (2 - q) * wide * fz)
+      const wide = 1 - HUFF_UP * 0.5 * puff
+      body.current.scale.set(OWNER_IN_STAFF * (2 - q) * wide, OWNER_IN_STAFF * q * (1 + HUFF_UP * puff), OWNER_IN_STAFF * (2 - q) * wide)
     }
     // (sweeping up broken glass, or the broom carried: the tray put by)
     // (nor while he's down sweeping or wiping the floor (item 116: the tray showed in his hands as he wiped, a black disc on the floor))
@@ -291,6 +309,9 @@ function OwnerWalkerImpl() {
     // (stooped over the small broom while he sweeps, upright after: bent at the waist, item 1129, his figure upright under it)
     // (leant in a little as he walks, item 1055)
     const stooped = sweep !== undefined || floorWipe !== undefined || !!o.parent?.userData.stoop
+    const how = o.parent?.userData.stoop as boolean | StoopShape | undefined
+    if (stooped) stoopShape.current = typeof how === 'object' && how ? how : STOOP
+    const shape = stoopShape.current
     // (item 1406: clearing a place, his tray down on the bar beside it, as far as his hands go out over the bar (GuestBar3D's lean))
     const trayOff = o.parent?.userData.trayOff as [number, number] | undefined
     const leant = trayOff ? (o.parent?.userData.lean as number | undefined) ?? 0 : OWNER_BEND * 0.35
@@ -303,8 +324,8 @@ function OwnerWalkerImpl() {
       if (body.current) { ps.wide = body.current.scale.x / OWNER_IN_STAFF; ps.tall = body.current.scale.y / OWNER_IN_STAFF }
       o.parent.userData.ownerPose = ps
     }
-    stoop.current += ((stooped ? STOOP.bend : 0) - stoop.current) * 0.2
-    squat.current += ((stooped ? STOOP.squat : 0) - squat.current) * 0.2
+    stoop.current += ((stooped ? shape.bend : 0) - stoop.current) * 0.2
+    squat.current += ((stooped ? shape.squat : 0) - squat.current) * 0.2
     {
       const model = body.current?.children[0], hips = model?.getObjectByName('BossHips')
       if (model && hips) {
@@ -314,13 +335,13 @@ function OwnerWalkerImpl() {
         // (item 1298: and his hips' part folded down (squatted), shorter by `sq` of it about the joint, the whole of him lowered as much)
         const th = stoop.current, sq = squat.current, J = hips.position, c = Math.cos(th), s = Math.sin(th)
         // (item 1328: back over his heels and his head bowed as far as he's got down, eased in and out with it)
-        const down = STOOP.bend > 0 ? Math.min(1, th / STOOP.bend) : 0
+        const down = shape.bend > 0 ? Math.min(1, th / shape.bend) : shape.squat > 0 ? Math.min(1, sq / shape.squat) : 0
         model.rotation.x = th
         hips.rotation.x = -th
         hips.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5)
         model.position.set(modelAt.current.x, modelAt.current.y + J.y - (J.y * c - J.z * s) - J.y * sq,
-          modelAt.current.z + J.z - (J.y * s + J.z * c) - STOOP.back * down)
-        bowHead(model, STOOP.nod * down)
+          modelAt.current.z + J.z - (J.y * s + J.z * c) - shape.back * down)
+        bowHead(model, shape.nod * down)
       }
     }
     const posing = sweep !== undefined || scrub !== undefined || floorWipe !== undefined || !!washHands || holdK > 0

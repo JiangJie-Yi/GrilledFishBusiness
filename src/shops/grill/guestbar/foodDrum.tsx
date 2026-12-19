@@ -18,6 +18,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { binLidSound } from '@/shops/grill/sounds/restroomSound'
 import { RECYCLE_CART } from './recycleCart'
 import { GRAVEL_Y } from './fixedSizes'
+import { followLang } from './langPrint'
 
 const URL = import.meta.env.BASE_URL + 'models/foodDrum.glb'
 useGLTF.preload(URL)
@@ -59,7 +60,8 @@ function toon(made: THREE.Material) {
   const m = made as THREE.MeshStandardMaterial
   let t = TOONS.get(m.uuid)
   if (!t) {
-    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: m.color })
+    // (item 1703: the words' picture see-through round its letters, as made (it was drawn solid: a pale card where the words were))
+    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: m.color, transparent: m.transparent, depthWrite: !m.transparent })
     t.name = m.name
     TOONS.set(m.uuid, t)
   }
@@ -75,9 +77,11 @@ function FoodDrumImpl() {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       m.material = toon(m.material as THREE.Material)
-      // (the words on its lid and what's in it cast nothing)
+      // (the words on its lid and its front and what's in it cast nothing)
       m.castShadow = !WORDS.test(m.name) && m.name !== 'FoodDrumHeap'
       m.receiveShadow = true
+      // (item 1703: its words in the page's language)
+      if (WORDS.test(m.name)) followLang((m.material as THREE.MeshToonMaterial).map)
     })
     inkModel(r, (m) => WORDS.test(m.name), { width: 0.0018, weld: true })
     return { model: r, lid: r.getObjectByName('FoodDrumLid') ?? null, heap: r.getObjectByName('FoodDrumHeap') ?? null }

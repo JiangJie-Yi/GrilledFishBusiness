@@ -22,6 +22,7 @@ import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import type { CalmSide } from '@/game/guests/calmSide'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
+import { SETTING } from '@/game/service/placeSetting'
 import { cabinetAtStart, noWares, type Wares } from '@/game/service/ware'
 import { PILE_START } from '@/game/service/sinkPile'
 import type { Flower } from '@/game/world/shrineFlowers'
@@ -30,11 +31,13 @@ import { emptyBasin } from '@/game/service/basin'
 import { SOAP_FULL, TOWEL_FULL } from '@/game/guests/washroom'
 import { emptyFridge, moveBetween, putInPlace, readDrinks, startBack, takeFromPlace, writeDrinks, type Back, type Places, type Delivery } from '@/game/stock/drinkStock'
 import { emptyBins, type BinKind, type Bins } from '@/game/service/bins'
-import { replaces } from '@/scene/kit/hot'
+import { keepsInSave } from '@/game/system/savePoint'
+import { keptText } from '@/ui/kit/saveStore'
 import { ROLL_SLIPS } from '@/game/money/receipts'
 import { CLEANER_SCRUBS, DISH_SOAP, DISH_SOAP_SQUEEZES, TOILET_CLEANER, takeDose } from '@/game/stock/household'
 import { SOAP_PUMP } from '@/game/service/handWash'
 import { bookBath, newBathQueue, settleFor } from '@/game/staff/dormBath'
+import type { StoolRest } from '@/game/staff/stoolTidy'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 /** (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」, a red line up the wall from its top to the floor)
@@ -90,10 +93,12 @@ export const AISLE = 1.15
  * Where each thing at a place stands, from the place's middle on the counter's line (along: + toward the customer's left as they sit;
  * lay: + toward the cook): the plate a little back from the middle, the chopsticks across before it, the soy dish behind on the left
  * (the owner's), what they drink behind on the right, and the soy bottle and wasabi that each two places share, at the back between them.
+ * (item 1689: the plate, chopsticks, soy dish and soup bowl from game/service/placeSetting's SETTING, `soup` its lay (along, the other side
+ * of the plate from the soy: GuestBar3D's soupSpotOf); the drink and its cup there too, by drinkSpots, on the soup's side)
  */
 // (`rack`: the soy pot and wasabi each two places share hung on the lip's face over the counter (its customer side, the lip 0.28 and 0.06
 // thick), their little basket under it (`basket`) (item 334, the owner's, 2026-11-18: 「醬料用掛的、垃圾桶在它下面」))
-export const PLACE = { plate: 0.04, chop: -0.135, sauce: [0.21, 0.13] as const, drink: [-0.2, 0.08] as const, shared: 0.17, rack: 0.25, basket: 0.155 }
+export const PLACE = { plate: SETTING.plate, chop: SETTING.chop, sauce: SETTING.sauce, soup: SETTING.soup[1], shared: 0.17, rack: 0.25, basket: 0.155 }
 /** along the counter, from its middle: where each pair of places' soy bottle and wasabi stand (between the two; an odd last place has its
  * own, on its right) */
 export const sharedAlong = (c: Counter) => Array.from({ length: Math.ceil(c.seats / 2) }, (_, k) =>
@@ -250,6 +255,12 @@ export const SEAT_PULL = keep(import.meta.hot, 'SEAT_PULL', new Map<number, numb
  * where it stands sat at: none in SEAT_PULL is put away; its seat clear under the drawer case, its far edge clear of the counter's base */
 export const STOOL_TUCK = 0.3
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __seatPull?: unknown }).__seatPull = SEAT_PULL
+/** (item 1693, the owner's 「下班後，記得員工要收好椅子」) each stool nobody's at that isn't put away: how far out it was left (SEAT_PULL's
+ * terms) and how far turned off square (game/staff/stoolTidy). A customer's own push home a little short of it (leftAs), one taken from it
+ * at once as the shop stopped (abandoned); the floor's servers put each away as the shop's left, or in the getting ready (GuestBar3D). While
+ * a customer's pulling it out (SEAT_PULL), its turn here is eased square */
+export const STOOL_REST = keep(import.meta.hot, 'STOOL_REST', new Map<number, StoolRest>())
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stoolRest: STOOL_REST })
 /** those living upstairs on their way (item 339): when each set foot on the stair coming up after their walk out at the day's end, and when
  * each set off down it as the shop opens (performance.now()); the room upstairs (DormRoom) plays them from these */
 export const DORM_LIFE = keep(import.meta.hot, 'DORM_LIFE', { upAt: new Map<string, number>(), downAt: new Map<string, number>() })
@@ -300,17 +311,18 @@ export const SHOE_CELLS = keep(import.meta.hot, 'SHOE_CELLS', { shoes: new Map<n
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __shoes?: typeof SHOE_CELLS }).__shoes = SHOE_CELLS
 export const TISSUES_KEY = 'jgs-tissues-1'
 /** each place's box of tissues (sheets left; game/tissues): a customer takes a few as they finish, the owner one at a time from the
- * drawer; swapped for a full box from the spares before each opening (App); kept in the browser */
+ * drawer; swapped for a full box from the spares before each opening (App); kept in the browser (item 1671: at the save points, with the
+ * rest of the game: game/system/savePoint) */
 export const TISSUES: { boxes: number[] } = keep(import.meta.hot, 'TISSUES', { boxes: (() => {
-  try { const v = JSON.parse(localStorage.getItem(TISSUES_KEY) ?? 'null'); if (Array.isArray(v) && v.every((n) => typeof n === 'number')) return v as number[] } catch { /* (none kept) */ }
+  try { const v = JSON.parse(keptText(TISSUES_KEY) ?? 'null'); if (Array.isArray(v) && v.every((n) => typeof n === 'number')) return v as number[] } catch { /* (none kept) */ }
   return []
 })() })
+keepsInSave(TISSUES_KEY, () => JSON.stringify(TISSUES.boxes))
 /** a place's box (full, for a place never seen before) */
 export const tissuesAt = (seat: number) => TISSUES.boxes[seat] ?? BOX_SHEETS
 export function setTissues(seat: number, sheets: number) {
   while (TISSUES.boxes.length <= seat) TISSUES.boxes.push(BOX_SHEETS)
   TISSUES.boxes[seat] = sheets
-  try { localStorage.setItem(TISSUES_KEY, JSON.stringify(TISSUES.boxes)) } catch { /* (not kept) */ }
 }
 /** what's put each customer out while they're here (game/reputation's gripes), for their visit's score as they go (Roasting) */
 export const GRIPES = keep(import.meta.hot, 'GRIPES', new Map<number, Set<Gripe>>())
@@ -472,6 +484,21 @@ CAT_FEED.roll ??= 'no'
 CAT_FEED.belly ??= new THREE.Vector3()
 CAT_FEED.rubbed ??= false
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
+/**
+ * (item 1680, the owner's 「如果老闆出門有看到貓，記得摸一下貓。」) a stray cat out on the street (guestbar/strayCat's) and the owner out on his
+ * round to the stone lantern (guestbar/lanternRound's) going over to it to stroke it (game/world/catPet), between them; the world's points.
+ * The cat's, each frame: whether there's one out that may be stroked just now (`ok`: on the front's strip, shown, on its feet, not being fed,
+ * in the rain, up on the dumpster, playing or startled off), its visit (CAT_FEED.visits as it came), where it is (`at`) and where he'd crouch
+ * beside it (`stand`: on the side he's coming from (`boss`), out of the door's way), the tops of its head and its back (on its fur: his hand
+ * strokes it). His: on his way to it or at it (`coming`: it waits for him, turned to him, its tail up, and minds no one else), where he is
+ * (`boss`), when he last began a stroke (`petAt`, performance.now()'s ms: it pushes its head up into his hand, a chirp, its hearts up), and
+ * whether it's gone off (`gone`: waited too long for him, or its visit's over: he goes on with his round)
+ */
+export const CAT_PET = keep(import.meta.hot, 'CAT_PET', {
+  ok: false, visit: 0, at: new THREE.Vector3(), stand: new THREE.Vector3(), head: new THREE.Vector3(), back: new THREE.Vector3(),
+  coming: false, boss: new THREE.Vector3(), petAt: 0, gone: false,
+})
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catPet?: typeof CAT_PET }).__catPet = CAT_PET
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last
  * squared up and started yowling (performance.now()'s ms; staff/Boss says something about it, once a fight), and whether they're at it now
  * (from then till they're both gone: his everyday muttering waits, and what he'd read off his phone) */
@@ -953,10 +980,12 @@ export const fridgeUnitOf = (id: DrinkId) => Math.max(0, FRIDGE_UNITS.findIndex(
  * again. `ver` goes up with every change, for the drawing to follow.
  */
 /** the drinks in the fridges and in the back, kept in the browser: a new shop's fridges are empty (stocked from the back by hand, in the drinks'
- * panel, or by a hired stocker), its back two cases of each */
+ * panel, or by a hired stocker), its back two cases of each. (CLAUDE.md's fixed rule 1: this key's name and its text, writeDrinks's, stay as
+ * they are; item 1671 changed only when it's written: at the save points, a new game's start and each day's end, with the rest of the game,
+ * never as the fridges change, so a reload never has one moment's drinks with another's books) */
 export const DRINKS_KEY = 'jgs-drinks-1'
 const DRINK_HOMES = FRIDGE_UNITS.map((u) => u.shelves.map((sh) => [...sh.ids] as string[]))
-const keptDrinks = (() => { try { return readDrinks(localStorage.getItem(DRINKS_KEY), DRINK_HOMES) } catch { return null } })()
+const keptDrinks = (() => { try { return readDrinks(keptText(DRINKS_KEY), DRINK_HOMES) } catch { return null } })()
 /** the drinks kept in the back (the crates and cartons by the fridges, game/drinkStock): what's carried out to the fridges, bought by the case */
 export const DRINK_BACK: { back: Back; ver: number } = keep(import.meta.hot, 'DRINK_BACK', { back: keptDrinks?.back ?? startBack(), ver: 0 })
 /** the cases ordered from the liquor shop on their way (game/drinkStock's Delivery, item 243): the stocker's orders and the fridge panel's;
@@ -998,18 +1027,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** a fridge's places as game/drinkStock takes them (its own rows and counts, changed in place) */
 export const placesOf = (unit: number): Places<DrinkId> => ({ rows: FRIDGE_STOCK.units[unit], counts: FRIDGE_STOCK.counts[unit] })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stock: FRIDGE_STOCK, __fridgeUnits: FRIDGE_UNITS })
-// (kept again whenever the fridges or the back change: looked at every second and a half)
-if (typeof window !== 'undefined') {
-  let seen = ''
-  const id = window.setInterval(() => {
-    const v = `${FRIDGE_STOCK.ver}|${DRINK_BACK.ver}`
-    if (v === seen) return
-    seen = v
-    try { localStorage.setItem(DRINKS_KEY, writeDrinks({ units: FRIDGE_STOCK.units, counts: FRIDGE_STOCK.counts, back: DRINK_BACK.back })) } catch { /* (not kept) */ }
-  }, 1500)
-  // (stopped when a hot update swaps this module for a new copy: one more of them with every edit, before)
-  replaces(import.meta.hot, () => window.clearInterval(id))
-}
+// (item 1671: kept at the save points (game/system/savePoint), with the rest of the game; it was kept every second and a half the fridges or
+// the back had changed, the game's books every 4 s on their own)
+keepsInSave(DRINKS_KEY, () => writeDrinks({ units: FRIDGE_STOCK.units, counts: FRIDGE_STOCK.counts, back: DRINK_BACK.back }))
 /**
  * Glass broken on the floor (game/spills; the owner's, 2026-11-10): a bottle let fall from high enough, its shards and its drink there, a
  * hazard (hazard_spill) till a floor server sweeps it up (GuestBar3D). Where it hit (the scene's frame, on the floor); its drink's colour
@@ -1844,14 +1864,16 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * `station`: whether there's a station and someone to pour at it (none, Roasting sets it at their place itself after SAKE_WAIT_S);
  * `unpoured`: who's been sold a tokkuri that's still to be poured (its sake, taken from the stock as it was ordered, still in the bottle)
  */
-/** the stand's makes the owner's tasted (item 363, game/sakeTasting): kept in the browser (TASTED_KEY; cleared only by starting over), read
- * by the orders (Roasting: more add a tokkuri) and the stand (Decor: their notes on the bottles) */
+/** the stand's makes the owner's tasted (item 363, game/sakeTasting): kept in the browser (TASTED_KEY; cleared only by starting over; item
+ * 1671: at the save points with the rest of the game), read by the orders (Roasting: more add a tokkuri) and the stand (Decor: their notes on
+ * the bottles) */
 export const TASTED_KEY = 'jgs-sake-tasted-1'
-export const SAKE_TASTED = keep(import.meta.hot, 'SAKE_TASTED', { list: (() => { try { return readTasted(localStorage.getItem(TASTED_KEY)) } catch { return [] as number[] } })() })
-/** bottle `k` drunk from at the stand: its first tasting kept (and said whether it was) */
+export const SAKE_TASTED = keep(import.meta.hot, 'SAKE_TASTED', { list: (() => { try { return readTasted(keptText(TASTED_KEY)) } catch { return [] as number[] } })() })
+keepsInSave(TASTED_KEY, () => JSON.stringify(SAKE_TASTED.list))
+/** bottle `k` drunk from at the stand: its first tasting noted (and said whether it was) */
 export const tasteSake = (k: number) => {
   const r = taste(SAKE_TASTED.list, k)
-  if (r.first) { SAKE_TASTED.list = r.list; try { localStorage.setItem(TASTED_KEY, JSON.stringify(r.list)) } catch { /* storage blocked */ } }
+  if (r.first) SAKE_TASTED.list = r.list
   return r.first
 }
 export const SAKE: { levels: number[]; served: number; want: number[]; ready: Set<number>; open: number; station: boolean; unpoured: Set<number> } =

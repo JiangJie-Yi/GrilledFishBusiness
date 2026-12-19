@@ -1,6 +1,7 @@
 // (item 1140: out of App.tsx) the staff: pairs, applicants, praise, pay, lodging, gifts, meals and hiring
 import { useState, useRef, useMemo, useEffect, useCallback } from 'react'
 import { BOSS_FATIGUE_KEY } from '@/app/keys'
+import { keptText } from '@/ui/kit/saveStore'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { SAVED } from '@/app/saved'
 import { type Rota, onShift, type Shift } from '@/game/staff/shifts'
@@ -12,6 +13,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { tiePace, type Tie, type Ties } from '@/game/staff/romance'
 import { TIES_NOW } from '@/game/world/dormNow'
 import { useDormTalk } from './dormTalk'
+import { useBossTell } from './bossTell'
 import { type SkillId, type Worker as Hand, type Role, effective } from '@/data/staff'
 import { personName } from '@/data/people'
 import { urgeOk, URGE_BOND } from '@/game/staff/urge'
@@ -65,10 +67,11 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const { book, cash } = moneyCore
   const { ai, hired, hiredOf, hoursToday, newDay, setHired, staffOf } = shopCore
   const { sayStaff } = shopDayPart
-  // (the owner's own tiredness (item 444, game/bossStamina): kept in its own key, brought back as the page loads; ticked with the staff's)
+  // (the owner's own tiredness (item 444, game/bossStamina): kept in its own key, brought back as the page loads; ticked with the staff's;
+  // item 1671: kept at the save points with the rest of the game, device's)
   const [bossFatigue, setBossFatigue] = useState(() => {
     let f = 0
-    try { f = Math.max(0, Math.min(100, Number(localStorage.getItem(BOSS_FATIGUE_KEY) ?? 0) || 0)) } catch { /* (storage blocked) */ }
+    try { f = Math.max(0, Math.min(100, Number(keptText(BOSS_FATIGUE_KEY) ?? 0) || 0)) } catch { /* (storage blocked) */ }
     BOSS_BODY.fatigue = f
     return f
   })
@@ -94,6 +97,8 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     __setTie: (a: string, b: string, t: Tie) => setTies((x) => ({ ...x, [pairKey(a, b)]: t })) })
   // (item 1684: and two living upstairs, sat there awake together, have a word now and then)
   useDormTalk(chatCore, hiredNow, pairsNow, tiesNow, shopCore.visitsNow)
+  // (item 1694: the owner tells one off as he sees them let the shop down, and thanks them after a rush got through)
+  useBossTell(chatCore, shopCore, hiredNow, sayStaff)
   // (in development, each hand's feeling for the owner set by hand, to try what follows from it: __setBond(id, 90))
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, {
     __setBond: (id: string, v: number) => setHired((h) => Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, ws[id] ? { ...ws, [id]: { ...ws[id], bond: v } } : ws]))),

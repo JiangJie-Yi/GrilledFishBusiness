@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, alongWay, drawnIn, firstGateIn, headingThrough, keptOn, keptTo, openFor, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import * as firstGate from '@/game/staff/firstGate'
+import { BOSS_TURN, BOSS_TURN_ID, DOOR_SQUEEZE, FIRST_GATE, alongWay, doorIn, firstGateIn, headingThrough, keptOn, keptTo, openFor, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_TURN, gateGo, gateTurn } from '@/game/staff/gateTurn'
 import { GATE_LEAF, leafAxis, leafPoint } from '@/game/staff/gateSwing'
 import { BAR_GATES, GRILL_SCALE } from '@/shops/grill/bar'
@@ -48,7 +49,7 @@ const HEAD_AHEAD = 0.08, HEAD_ROUND = 0.575, SWAY = 0.12, MARBLE_END = 0.6
 function headOverMarble(out: number, k: number) {
   const d = Math.max(0, out - HEAD_AHEAD - MARBLE_END)
   if (d >= HEAD_ROUND) return -Infinity
-  const half = HEAD * Math.sqrt(1 - (d / HEAD_ROUND) ** 2) * drawnIn(Math.min(1, k))[0]
+  const half = HEAD * Math.sqrt(1 - (d / HEAD_ROUND) ** 2)
   return FIRST_GATE.aim + half + SWAY * Math.max(0, 1 - k) - MARBLE
 }
 /** the ways he took through it before (tests/e2e/_trips1476.mjs outside git, 12-11): to the shrine down its middle, to light the stone lantern
@@ -83,7 +84,7 @@ feature('老闆過櫃檯尾的閘門（第 1678 項起門夠寬，不用縮身�
 
   scenario('走在那條線上時，頭和肚子兩邊都不碰，不用縮', ({ given, when, then, and }) => {
     given('老闆走在穿過門口的那條線上', (w) => { w.at = FIRST_GATE.aim })
-    when('整個縮著', (w) => { const [x] = drawnIn(1); w.head = HEAD * x; w.belly = BELLY * x })
+    when('照原本的身材（第 1691 項起不縮放人物）', (w) => { w.head = HEAD; w.belly = BELLY })
     then('頭不碰竹格擋板的末端，也不碰收銀櫃的大理石邊', (w) => {
       expect(w.at - w.head - LIP).toBeGreaterThan(SPARE)
       expect(MARBLE - (w.at + w.head)).toBeGreaterThan(SPARE)
@@ -93,7 +94,8 @@ feature('老闆過櫃檯尾的閘門（第 1678 項起門夠寬，不用縮身�
       expect(TILL_BODY - (w.at + w.belly)).toBeGreaterThan(SPARE)
     })
     and('第 1678 項門加寬以後，照原本的身材走也不碰（以前頭兩邊都會擦進去 14 公分）', () => {
-      expect(drawnIn(1)).toEqual([1, 1, 1])
+      expect(Object.keys(firstGate)).not.toContain('drawnIn')
+      expect(FIRST_GATE).not.toHaveProperty('wide')
       expect(FIRST_GATE.aim - HEAD - LIP).toBeGreaterThan(SPARE)
       expect(MARBLE - (FIRST_GATE.aim + HEAD)).toBeGreaterThan(SPARE)
       expect(-0.5).toBeLessThan(-0.36)
@@ -128,7 +130,7 @@ feature('老闆過櫃檯尾的閘門（第 1678 項起門夠寬，不用縮身�
     and('櫃檯尾這個門開到 90 度（第 1609 項以前開到 1.5 弧度），門板連鉸鏈片都留得出空', () => {
       const a = openFor(1.4, true)
       expect(a).toBe(FIRST_GATE.open)
-      expect(FIRST_GATE.aim - BELLY * drawnIn(1)[0] - leafFace(a)).toBeGreaterThan(SPARE)
+      expect(FIRST_GATE.aim - BELLY - leafFace(a)).toBeGreaterThan(SPARE)
     })
     and('留得比以前開到 1.5 弧度時多（第 1609 項：門板變薄、繞開門那一面的邊轉）', () => {
       expect(leafFace(FIRST_GATE.open)).toBeLessThan(oldLeafFace(1.5))
@@ -223,8 +225,54 @@ feature('老闆過櫃檯尾的閘門（第 1678 項起門夠寬，不用縮身�
       let least = Infinity
       for (let i = 0; i < 60; i++) { suckStep(w.s, 0, FRAME); least = Math.min(least, w.s.at) }
       expect(least).toBeLessThan(0)
-      expect(drawnIn(least)[0]).toBeLessThan(1.08)
+      expect(least).toBeGreaterThan(-0.25)
       expect(Math.abs(w.s.at)).toBeLessThan(0.03)
+    })
+  })
+})
+
+// (item 1646) and through the way in's sliding door, out to a cat at it or to light the stone lantern and in again: the world's metres from its leaves'
+// line (`out` toward the street, his feet) and from the line through its open way's middle (`off`), as tests/e2e/_trips1476.mjs (outside git, 12-13)
+// found him there
+/** half its open way; where he first touched something on his way through it going out (the shoe cupboard's end, slanting over from the aisle) and
+ * coming in (the edge of its leaves slid open, his head first), his feet */
+const DOOR_HALF = 0.56, DOOR_FIRST_OUT = -0.67, DOOR_FIRST_IN = 0.61
+/** where he stands out past it, to the cat and to the stone lantern; and on the aisle beside it, back in the shop (its line 0.42 off the door's) */
+const CAT_AT = [2.28, 1.84], LANTERN_AT = [1.61, 1.73], AISLE_OFF = 0.42
+
+feature('老闆穩住身子過玄關的拉門（第 1646 項；第 1691 項起不縮放人物）', () => {
+  scenario('門前門後那一段整個穩住，離門遠就照常走', ({ then, and }) => {
+    then('從第一個碰到東西的地方，到最後一個，整個穩住（從走道斜過來門中間那段也是）', () => {
+      for (const out of [-DOOR_SQUEEZE.in, DOOR_FIRST_OUT, -0.3, 0, 0.3, DOOR_FIRST_IN, DOOR_SQUEEZE.out]) expect(doorIn(out, 0)).toBe(1)
+      for (const off of [-0.3, 0.3, DOOR_SQUEEZE.side]) expect(doorIn(DOOR_FIRST_OUT, off)).toBe(1)
+    })
+    and('在門外顧貓、點石燈籠的地方，和店裡走道深處，一點都不穩住（照常搖擺）', () => {
+      for (const [out, off] of [CAT_AT, LANTERN_AT, [-1.6, AISLE_OFF], [-3, AISLE_OFF], [-3, 0], [3, 0]]) expect(doorIn(out, off)).toBe(0)
+    })
+  })
+
+  scenario('慢慢穩住、慢慢放開，不會一下子變', ({ then }) => {
+    then('沿門的中線、沿走道，每走 1 公分穩住的程度變不到 6%', () => {
+      for (const off of [0, AISLE_OFF]) for (let out = -2.5; out < 2.5; out += 0.01) expect(Math.abs(doorIn(out + 0.01, off) - doorIn(out, off))).toBeLessThan(0.06)
+    })
+  })
+
+  scenario('走過去的時候頭不碰門板：彈簧來得及', ({ when, then }) => {
+    when('照平常、開店趕回去、用方向鍵的速度，每秒 60 格和每秒 10 格，出門再進門', (w) => {
+      w.runs = [] as { pace: number; dt: number; dir: number; at: { out: number; k: number }[] }[]
+      for (const pace of [1.5, 2, 2.4]) for (const dt of [1 / 60, 0.1]) for (const dir of [1, -1]) {
+        const s = { at: 0, vel: 0 }, at: { out: number; k: number }[] = []
+        for (let out = -3 * dir; dir * out <= 3; out += dir * pace * dt) { suckStep(s, doorIn(out, 0), dt); at.push({ out, k: s.at }) }
+        ;(w.runs as unknown[]).push({ pace, dt, dir, at })
+      }
+    })
+    then('從第一個碰到東西的地方到最後一個都穩住了九成五以上，頭（左右各 0.5、晃 0.12）離門框至少 1.5 公分', (w) => {
+      for (const r of w.runs as { pace: number; dt: number; dir: number; at: { out: number; k: number }[] }[]) for (const f of r.at) {
+        if (f.out < DOOR_FIRST_OUT || f.out > DOOR_FIRST_IN) continue
+        const say = `每秒 ${r.pace} 公尺、${r.dir > 0 ? '出門' : '進門'}、腳在 ${f.out.toFixed(2)}`
+        expect(f.k, say).toBeGreaterThan(0.95)
+        expect(DOOR_HALF - HEAD - SWAY * Math.max(0, 1 - f.k), say).toBeGreaterThan(SPARE)
+      }
     })
   })
 })
