@@ -245,6 +245,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 const BARE = { on: false }
 /** his face with his glasses off or on: its picture in his atlas drawn over again as they come off and go on (nothing else made again:
  * every figure of him shares the atlas, one of them on show at a time) */
+/** (item 1674) whether he's in his nightwear, bare-headed (layFromHead's lieTiltOf: he lies the flatter for it) */
+export const inNightwear = () => DRESS.yukata
 export function setBossBare(on: boolean) {
   if (BARE.on === on || !DRESS.mat) return
   BARE.on = on
