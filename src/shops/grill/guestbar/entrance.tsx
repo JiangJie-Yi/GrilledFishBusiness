@@ -15,7 +15,7 @@ import { crestNorenTexture } from './decorTex'
 import { ShopFront, DOOR_SPILL, SPILL_IN, SPILL_OUT, DOOR_OPEN, RAIN_NOW, doorLight, DOOR_RUN, DOOR_INV, GenkanDoor, FACADE_DROP } from './shopFront'
 import { NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, FISH_MID, FISH_K, FishLantern } from './lanterns'
 import { ShoeVases, CAT_STAND_Z, SHOE_CAB_Z, SHOE_CAB_X, ShoeCupboard, CAT_TOP, FELT_TOP, DOOR_CATS, CatStand, CatStandDoors } from './genkan'
-import { KASA_AT, KasaStand, RainGearWarm } from './seats'
+import { COAT_RACK_AT, CoatRack, KASA_AT, KasaStand, RainGearWarm } from './seats'
 import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { DoorRain } from './doorRain'
@@ -306,6 +306,9 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
       </Movable>
       {/* (item 623, part three: the umbrella stand out on the step before the fixed leaf, the customers' umbrellas stood in it while they're in) */}
       <Movable id="kasatate" label="傘架" ground={KASA_AT[1]}><group position={KASA_AT}><KasaStand /></group></Movable>
+      {/* (item 1688, the owner's 「然後可以有穿雨衣的客人，進門口前會在玄關脫掉。」: the raincoat rack on the wall over the umbrella stand, the
+          coats hung on it while their owners are in) */}
+      <Movable id="coatrack" label="雨衣掛勾"><group position={COAT_RACK_AT} rotation-y={-Math.PI / 2}><CoatRack /></group></Movable>
       <RainGearWarm />
       {/* (item 703, the owner's 「這邊加上一株綠竹，要高的。」: a tall clump of green bamboo in a charred-cedar box out on the street's ground right
           of the way in, under the eave, beside the fish lantern (blender/bamboo.py, its branches and leaves kept clear of the lantern and the

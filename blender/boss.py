@@ -638,10 +638,13 @@ fin(active(), "BossNose", M["nose"])
 for sd in ((-1, 1) if not CREW else ()):
     tube(f"BossMoustache{sd}", [on_head(sd * (0.012 + 0.07 * u), -0.094 + 0.006 * math.sin(math.pi * u) + 0.034 * u ** 2.5, 0.016)[0]
                                 for u in [k / 3 for k in range(4)]], 0.019, M["hair"], most=4)
-# (ears)
+# (ears: round seen from the side (item 1683, the owner's: 「耳多不為方，應為圓。」; they were a ball 5 round by 3 squashed flat, a block
+# from the side): a lens 16 round about an axis straight out of the head, 4 bands, its two faces shut with ladders (46 quads, 92
+# triangles); its rim out past the hair (R + 0.012) so the whole round of it shows, its inner face sunk in the hair, 2 mm clear of the head)
+EAR_R, EAR_OUT, EAR_FLAT = 0.035, 0.017, 0.6
 for sd in (-1, 1):
-    ring_ball(radius=0.048, segs=5, rings=3, location=P(sd * (R + 0.006), C.y - 0.005, -0.015))
-    e = active(); e.scale = (0.45, 0.85, 0.95)
+    ring_ball(radius=EAR_R, segs=16, rings=4, location=P(sd * (R + EAR_OUT), C.y - 0.005, -0.015))
+    e = active(); e.rotation_euler = (0.0, math.pi / 2, 0.0); e.scale = (1.0, 1.0, EAR_FLAT)
     fin(e, f"BossEar{sd}", M["skin"])
 
 # ---- the tenugui: indigo with a white fish pressed on the front (押花), wrapped over the crown like a cap down to the brow, its front edge rolled, knotted at the back with
