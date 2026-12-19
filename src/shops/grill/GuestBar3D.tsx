@@ -1103,13 +1103,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const stoolPlaces = useMemo(() => seats.map(() => ({ d: 0, own: false })), [seats])
   const stoolTaken = useRef(new Set<number>()).current
   /** (item 1693, the owner's 「下班後，記得員工要收好椅子」) the nearest stool left out or turned (STOOL_REST) that no other server's on, nobody's
-   * at, and no customer still has (one on their way out keeps theirs till they're out: holdsStool); -1 none */
+   * at, and no customer still has (one up and going lets go of theirs a few steps off it: holdsStool); -1 none */
   const stoolNext = (wi: number) => {
     const w = waiters.current[wi]
     if (!w || !STOOL_REST.size) return -1
     stoolTaken.clear()
     waiters.current.forEach((x, j) => { if (j !== wi && x.seat >= 0 && (x.phase === 'stoolGo' || x.phase === 'stoolPush')) stoolTaken.add(x.seat) })
-    for (const x of shownRef.current) stoolTaken.add(x.seat)
+    for (const x of shownRef.current) if (holdsStool(x)) stoolTaken.add(x.seat)
     for (const s of SEAT_PULL.keys()) stoolTaken.add(s)
     const own = homes[wi]?.counter ?? 0
     for (let s = 0; s < seats.length; s++) {
