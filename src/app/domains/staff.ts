@@ -7,7 +7,7 @@ import { type Rota, onShift, type Shift } from '@/game/staff/shifts'
 import { CANDIDATES, ROLLS_PER_DAY, refreshApplicants } from '@/game/staff/hiring'
 import { atCounter, counterShift } from '@/game/staff/counterCrew'
 import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, COMPANION, LATE } from '@/game/world/shopState'
-import { bondOf, pairKey, atmosphere, bondPace, moodPace, canPraise, bondAfter, bondLogged, CUT_MAX, RAISE_MAX, RAISE_STEP, raiseBond, CUT_BOND, MEAL_COST } from '@/game/staff/affinity'
+import { bondOf, pairKey, atmosphere, bondPace, moodPace, canPraise, bondAfter, bondLogged, CUT_MAX, RAISE_MAX, RAISE_STEP, raiseBond, CUT_BOND, MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, outingPairs, outingWait } from '@/game/staff/affinity'
 import { getClock } from '@/ui/kit/clockStore'
 import { type SkillId, type Worker as Hand, type Role, effective } from '@/data/staff'
 import { personName } from '@/data/people'
@@ -41,10 +41,26 @@ const GIFT_SAYS: Record<Taste | 'again', { zh: string[]; ja: string[]; en: strin
   again: { zh: ['又是這個呀……不過還是謝謝老闆。'], ja: ['またこれですか……でも、ありがとうございます。'], en: ['This again... thanks all the same, boss.'] },
 }
 
+/** (item 1679) where the staff dinner goes, round in turn (the shop's in Taiwan: the places a crew goes after a late close), and where the staff
+ * trip goes, one a fortnight in turn: zh, ja, en */
+const MEAL_OUT: readonly (readonly [string, string, string])[] = [
+  ['巷口的熱炒店', '路地の熱炒（台湾居酒屋）', 'the stir-fry house down the lane'],
+  ['漁港邊的海產店', '漁港そばの海鮮料理店', 'the seafood place by the harbour'],
+  ['二十四小時的火鍋店', '24時間営業の火鍋店', 'the all-night hotpot place'],
+  ['燒肉店', '焼肉店', 'the barbecue place'],
+]
+const TRIP_TO: readonly (readonly [string, string, string])[] = [
+  ['墾丁', '墾丁', 'Kenting'],
+  ['花蓮', '花蓮', 'Hualien'],
+  ['日月潭', '日月潭', 'Sun Moon Lake'],
+  ['九份', '九份', 'Jiufen'],
+  ['阿里山', '阿里山', 'Alishan'],
+]
+
 export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, shopDayPart: ShopDayPart) {
   const { lang, talk } = chatCore
   const { book, cash } = moneyCore
-  const { ai, hired, hoursToday, newDay, setHired, staffOf } = shopCore
+  const { ai, hired, hiredOf, hoursToday, newDay, setHired, staffOf } = shopCore
   const { sayStaff } = shopDayPart
   // (the owner's own tiredness (item 444, game/bossStamina): kept in its own key, brought back as the page loads; ticked with the staff's)
   const [bossFatigue, setBossFatigue] = useState(() => {
@@ -58,6 +74,8 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   // (the staff's feeling for each other, pair by pair, and the business day they last had their meal (game/affinity, item 323))
   const [pairs, setPairs] = useState<Record<string, number>>(() => SAVED?.pairs ?? {})
   const [mealDay, setMealDay] = useState(() => SAVED?.mealDay ?? -1)
+  // (item 1679: and of their last staff trip; an older game's had none)
+  const [tripDay, setTripDay] = useState(() => SAVED?.tripDay ?? -1)
   // (in development, `__pairs()`: the staff's feeling for each other as it stands)
   const pairsNow = useRef(pairs)
   pairsNow.current = pairs
@@ -304,19 +322,44 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     const today = dutyDay(ai)
     const on = staffOf(dishId)
     const cost = MEAL_COST * on.length
-    if (mealDay === today || !on.length || cash < cost) return
-    book('food', cost, 'meal')
+    if (outingWait(mealDay, today, MEAL_EVERY) > 0 || !on.length || cash < cost) return
+    // (item 1679: a meal out is the staff's, not the kitchen's: booked with their gifts, as the staff's perks)
+    book('gift', cost, 'meal')
     setMealDay(today)
+    setPairs((p) => outingPairs(p, on.map((w) => w.id), 'meal'))
     setHired((h) => ({ ...h, [dishId]: Object.fromEntries(Object.entries(h[dishId] ?? {}).map(([id, r]) => {
       if (!on.some((w) => w.id === id)) return [id, r]
       const bond = bondAfter(r.bond, 'meal')
       return [id, { ...r, bond, bondLog: bondLogged(r.bondLog, { d: today, k: 'meal', v: bond - bondOf(r.bond) }) }]
     })) }))
     for (const w of on) moodFor(w.id, 'happy', 4000)
-    // (item 1247: a dinner together, 員工聚餐, the owner's treat)
-    talk('owner', tl(lang, `員工聚餐，老闆請客：白飯、味噌湯、烤魚，今天上班的大家圍在一起吃（${on.length} 人，NT$${cost.toLocaleString('en-US')}）`,
-      `スタッフの食事会、店長のおごり：ご飯、味噌汁、焼き魚を今日のみんなで囲む（${on.length}人、NT$${cost.toLocaleString('en-US')}）`,
-      `A staff dinner, on the boss: rice, miso soup and grilled fish, today's crew round one table (${on.length}, NT$${cost.toLocaleString('en-US')})`))
+    // (item 1247: a dinner together, 員工聚餐, the owner's treat; item 1679, the owner's 「應該是外出吃」: out after closing, a different
+    // place each time, round the four)
+    const [zh, ja, en] = MEAL_OUT[today % MEAL_OUT.length]
+    talk('owner', tl(lang, `員工聚餐，老闆請客：收店後帶今天上班的大家去${zh}吃一頓（${on.length} 人，NT$${cost.toLocaleString('en-US')}）`,
+      `スタッフの食事会、店長のおごり：閉店後、今日のみんなを${ja}へ連れて行った（${on.length}人、NT$${cost.toLocaleString('en-US')}）`,
+      `A staff dinner, on the boss: today's crew taken out after closing to ${en} (${on.length}, NT$${cost.toLocaleString('en-US')})`))
+  }
+  /** (item 1679, the owner's 「可以增加員工旅遊，有更好的的approve 效果」) a day out for every one hired, on a day the shop's shut: the owner pays,
+   * they come back rested (tiredness, its floor and their run of days gone), fonder of him (+14) and of each other (+6 a pair) */
+  const giveTrip = (dishId: string) => {
+    const today = dutyDay(ai)
+    const all = hiredOf(dishId)
+    const cost = TRIP_COST * all.length
+    if (ai || outingWait(tripDay, today, TRIP_EVERY) > 0 || !all.length || cash < cost) return
+    book('gift', cost, 'trip')
+    setTripDay(today)
+    setPairs((p) => outingPairs(p, all.map((w) => w.id), 'trip'))
+    setHired((h) => ({ ...h, [dishId]: Object.fromEntries(Object.entries(h[dishId] ?? {}).map(([id, r]) => {
+      if (!all.some((w) => w.id === id)) return [id, r]
+      const bond = bondAfter(r.bond, 'trip')
+      return [id, { ...r, fatigue: 0, floor: 0, streak: 0, bond, bondLog: bondLogged(r.bondLog, { d: today, k: 'trip', v: bond - bondOf(r.bond) }) }]
+    })) }))
+    for (const w of all) moodFor(w.id, 'happy', 6000)
+    const [zh, ja, en] = TRIP_TO[Math.floor(today / TRIP_EVERY) % TRIP_TO.length]
+    talk('owner', tl(lang, `員工旅遊，老闆出錢：全店的人包車去${zh}玩一天，回來大家都很有精神（${all.length} 人，NT$${cost.toLocaleString('en-US')}）`,
+      `社員旅行、店長のおごり：店のみんなで貸切バスに乗って${ja}へ日帰り旅行、みんな元気いっぱいで帰ってきた（${all.length}人、NT$${cost.toLocaleString('en-US')}）`,
+      `A staff trip, on the boss: the whole crew by hired coach for a day at ${en}, all back full of life (${all.length}, NT$${cost.toLocaleString('en-US')})`))
   }
   /** a new hand's shift: the one of the two short of this job (A first); (item 1549) at the counter, as its two places go (its cashiers' and the
    * manager's together, game/staff/counterCrew's counterShift): the manager on both where there's room on both */
@@ -350,6 +393,6 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       pullAt: pullAtOf(best.e), seasonChance: Math.min(1, 0.25 + best.e * 0.8),
       wagePerHour: staffOf(dishId).reduce((n, w) => n + payOf(dishId, w), 0), skill: best.e, cooks: all.length + 1 }
   }
-  return { afterWith, atmosNow, bossFatigue, changePay, chefOf, closeStaffPop, gift, giveMeal, hire, hiredNow, lodge, lodgerCount, mealDay, pairs, pairsNow, payOf, praise, rollApplicants, rolls, setBossFatigue, setPairs, setStaffPop, staffPop, stay, urge }
+  return { afterWith, atmosNow, bossFatigue, changePay, chefOf, closeStaffPop, gift, giveMeal, giveTrip, hire, hiredNow, lodge, lodgerCount, mealDay, tripDay, pairs, pairsNow, payOf, praise, rollApplicants, rolls, setBossFatigue, setPairs, setStaffPop, staffPop, stay, urge }
 }
 export type StaffPart = ReturnType<typeof useStaff>

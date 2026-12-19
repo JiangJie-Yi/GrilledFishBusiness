@@ -49,10 +49,10 @@ function into(k: number, a: number) {
 }
 /** the same for the leaves as they hung till item 1609: 0.075 thick, turned about the middle of their edge (from 0.005), their hinges' leaves
  * and screws to 0.046 off their middle, from 0.004 along them */
-function oldInto(k: number, a: number) {
+function oldInto(k: number, a: number, tip = tipOf(k)) {
   const c = Math.cos(Math.abs(a)), s = Math.sin(Math.abs(a))
   let most = -Infinity
-  for (const u of along(0.005, tipOf(k), 0.005)) most = Math.max(most, u * c + 0.0375 * s)
+  for (const u of along(0.005, tip, 0.005)) most = Math.max(most, u * c + 0.0375 * s)
   for (const u of along(0.004, 0.04, 0.004)) most = Math.max(most, u * c + 0.046 * s)
   return most
 }
@@ -106,12 +106,13 @@ feature('閘門的門板轉到哪裡都不進吧台端柱', () => {
 
 feature('開到底的門板不比以前多擋門口', () => {
   scenario('櫃檯尾的門：老闆縮著肚子過門時，跟門板之間留得比以前多', ({ given, then, and }) => {
-    given('門口中線算起（世界的公尺）：鉸鏈 0.479 在吧台那一邊，老闆縮著的肚子邊在 0.289', (w) => { w.hinge = -0.479; w.belly = -0.289 })
-    then('以前開到 1.5 弧度，門板尾端離他的肚子 5.3 公分', (w) => {
-      expect(w.belly - (w.hinge + oldInto(0, 1.5) * GRILL_SCALE)).toBeCloseTo(0.053, 2)
+    given('門口中線算起（世界的公尺）：以前鉸鏈 0.479 在吧台那一邊，老闆縮著的肚子邊在 0.289；第 1678 項門口加寬 0.4，鉸鏈 0.679，肚子不縮 0.433',
+      (w) => { w.hinge = -0.479; w.belly = -0.289; w.hingeNow = -0.679; w.bellyNow = FIRST_GATE.aim - 0.45 })
+    then('以前開到 1.5 弧度，門板（當時 0.47 長）尾端離他的肚子 5.3 公分', (w) => {
+      expect(w.belly - (w.hinge + oldInto(0, 1.5, 0.47 - 0.015) * GRILL_SCALE)).toBeCloseTo(0.053, 2)
     })
-    and('現在開到 90 度，門板連鉸鏈片離他的肚子 8 公分以上', (w) => {
-      expect(w.belly - (w.hinge + into(0, FIRST_GATE.open) * GRILL_SCALE)).toBeGreaterThan(0.08)
+    and('現在開到 90 度，門板連鉸鏈片離他（不縮）的肚子 8 公分以上', (w) => {
+      expect(w.bellyNow - (w.hingeNow + into(0, FIRST_GATE.open) * GRILL_SCALE)).toBeGreaterThan(0.08)
     })
   })
   scenario('飲料櫃旁的門：靠鉸鏈那段比以前開到 1.65 弧度時近不到 1 公分', ({ then }) => {

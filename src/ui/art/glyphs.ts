@@ -15,7 +15,7 @@ export type GlyphId =
   | 'ledger' | 'staff' | 'bonds' | 'pot' | 'book' | 'snow' | 'fridge' | 'sack' | 'bottle' | 'bowl' | 'star' | 'info' | 'restart'
   | 'hire' | 'dismiss' | 'swap' | 'cheers' | 'raise' | 'cut' | 'home' | 'moveOut' | 'clock' | 'arrowD' | 'spark' | 'image' | 'coins'
   | 'heartBreak' | 'gift' | 'send' | 'chat' | 'cart' | 'play' | 'skip' | 'lantern' | 'chef' | 'flag' | 'delivery' | 'shogi' | 'baseball'
-  | 'tea' | 'sorry' | 'autoplay'
+  | 'tea' | 'sorry' | 'autoplay' | 'trip'
 
 const S = 1.6
 export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
@@ -79,6 +79,9 @@ export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
     { d: 'M3.57 5.25A5.4 4.8 0 0 1 12.43 5.25ZM3.12 5.95h9.76a5.4 4.8 0 0 1 .51 1.7H2.61a5.4 4.8 0 0 1 .51-1.7ZM2.61 8.35h10.78a5.4 4.8 0 0 1-.51 1.7H3.12a5.4 4.8 0 0 1-.51-1.7ZM3.57 10.75h8.86A5.4 4.8 0 0 1 3.57 10.75Z' }],
   chef: [{ d: 'M4.2 9.6C2.4 9.2 1.5 7.8 1.9 6.3 2.3 4.9 3.7 4.1 5.1 4.4 5.5 2.9 6.6 1.9 8 1.9s2.5 1 2.9 2.5c1.4-.3 2.8.5 3.2 1.9.4 1.5-.5 2.9-2.3 3.3v2.6H4.2Z' },
     { d: 'M4.2 13h7.6v1.6H4.2Z' }],
+  // (item 1679: the staff trip, two peaks under the sun, snow on the higher)
+  trip: [{ d: 'M12.2 1.6a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 1 1 0-3.8Z' }, { d: 'M.8 14.4 6 5.4l2.7 4.6 1.7-2.6 4.8 7Z' },
+    { d: 'M6 5.4 7.6 8.2 6.7 7.6 6 8.4 5.3 7.6 4.4 8.2Z', cut: true }],
   flag: [{ d: 'M3.6 1.6v12.8', stroke: 1.5 }, { d: 'M4.4 2.2h9.4l-2.2 3.1 2.2 3.1H4.4Z' }],
   delivery: [{ d: 'M6.2 3.6h8.4v9.2H6.2ZM9.7 3.6v3.2h1.4V3.6Z', eo: true }, { d: 'M1 6h3.4M2 8.6h2.4M1 11.2h3.4', stroke: 1.3 }],
   shogi: [{ d: 'M8 1.4 12.4 3.4l1.8 11.2H1.8L3.6 3.4Z' }],

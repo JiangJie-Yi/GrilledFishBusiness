@@ -43,14 +43,18 @@ type Props = {
   onFire: (w: Worker) => void
   /** the shop's open: no one can be let go until it's shut */
   shopOpen?: boolean
-  /** (item 323) each pair of the staff's feeling for each other, the shop's atmosphere (0..100), whether today's staff meal's been had and
-   * what it'd cost; a word of praise for one of them, the meal for those on today */
+  /** (item 323) each pair of the staff's feeling for each other, the shop's atmosphere (0..100), how many days till the staff can be taken
+   * out to dinner again (0: now) and what it'd cost; a word of praise for one of them, the dinner for those on today. (Item 1679) the same of
+   * the staff trip, all of them hired, on a day the shop's shut */
   pairs: Record<string, number>
   atmos: number
-  mealDone: boolean
+  mealWait: number
   mealCost: number
+  tripWait: number
+  tripCost: number
   onPraise: (w: Worker) => void
   onMeal: () => void
+  onTrip: () => void
   /** (item 370) whether a word of praise means anything now (game/affinity's canPraise), their hours on today; their pay an hour and the going
    * rate for them; a raise or a cut */
   praiseOk?: (w: Worker) => boolean
@@ -83,9 +87,9 @@ type Props = {
 const money = (n: number) => `NT$${Math.round(n).toLocaleString()}`
 /** what moves the bond, in a line each way (items 359, 370, 361) */
 const BOND_HOW = {
-  zh: '↑ 稱讚（上班滿 4 小時，一天一次）+3｜員工聚餐 +4｜休息夠 +1｜加薪 +5 起｜薪水高於行情 每天 +1｜住二樓（想住的人）每天 +1　↓ 超過 10 小時 -2｜累壞 -3｜發不出薪水 -8｜減薪 -8｜薪水低於行情 每天 -1｜拒絕住宿 -4',
-  ja: '↑ 褒める（4時間以上、1日1回）+3｜食事会 +4｜よく休む +1｜昇給 +5〜｜相場より高い 毎日 +1｜二階住み（希望者）毎日 +1　↓ 10時間超え -2｜疲労 -3｜給料未払い -8｜減給 -8｜相場より低い 毎日 -1｜住み込み拒否 -4',
-  en: 'Up: praise (after 4 h, once a day) +3 | staff dinner +4 | rested +1 | a raise +5 and down | pay over the going rate +1 a day | living upstairs (if wanted) +1 a day   Down: past 10 h -2 | worn out -3 | unpaid -8 | a cut -8 | pay under the going rate -1 a day | lodging refused -4',
+  zh: '↑ 稱讚（上班滿 4 小時，一天一次）+3｜員工聚餐 +6｜員工旅遊 +14｜休息夠 +1｜加薪 +5 起｜薪水高於行情 每天 +1｜住二樓（想住的人）每天 +1　↓ 超過 10 小時 -2｜累壞 -3｜發不出薪水 -8｜減薪 -8｜薪水低於行情 每天 -1｜拒絕住宿 -4',
+  ja: '↑ 褒める（4時間以上、1日1回）+3｜食事会 +6｜社員旅行 +14｜よく休む +1｜昇給 +5〜｜相場より高い 毎日 +1｜二階住み（希望者）毎日 +1　↓ 10時間超え -2｜疲労 -3｜給料未払い -8｜減給 -8｜相場より低い 毎日 -1｜住み込み拒否 -4',
+  en: 'Up: praise (after 4 h, once a day) +3 | staff dinner +6 | staff trip +14 | rested +1 | a raise +5 and down | pay over the going rate +1 a day | living upstairs (if wanted) +1 a day   Down: past 10 h -2 | worn out -3 | unpaid -8 | a cut -8 | pay under the going rate -1 a day | lodging refused -4',
 }
 /** a 1..100 rating as a short bar, with its number */
 const Stat = ({ label, v }: { label: string; v: number }) => (
@@ -102,7 +106,7 @@ const Stat = ({ label, v }: { label: string; v: number }) => (
  * fill it. (Buying in is done on the 試做 board itself, tag by tag.)
  */
 export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, recipes, ledger, shopOpen = false, rollsLeft, onRoll, today, onShift,
-  pairs, atmos, mealDone, mealCost, onPraise, onMeal, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
+  pairs, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
   onLodge, onGift, onStay, bossFatigue = 0 }: Props) {
   const roles = ROLES[dish.id] ?? []
   const people = CANDIDATES[dish.id] ?? []
@@ -284,9 +288,23 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
               their own under the day's note (in the wages' row they ran over its words). Item 1247, the owner's 「這邊改成員工聚餐」: named a
               dinner together (員工聚餐, 食事会), what it does the same */}
           <div className="ofc-care">
-            <button type="button" className="ofc-meal" disabled={mealDone || mealCost <= 0} onClick={onMeal}
-              title={mealDone ? t3('今天已經聚餐過了', '今日の食事会は済み', 'Already had one today') : t3(`請今天上班的人一起聚餐（${money(mealCost)}），好感度 +4`,
-                `今日のスタッフと食事会（${money(mealCost)}）、好感度 +4`, `A dinner together for today's crew (${money(mealCost)}): bond +4`)}><Glyph id="cheers" size={13} className="is-lead" />{t3('員工聚餐', '食事会', 'Staff dinner')}</button>
+            {/* (item 1679, the owner's 「應該是外出吃，可以增加員工旅遊」: the dinner's out now, every three days; the trip beside it, every two
+                weeks, all of them, only while shut; the days still to go on each, when there are) */}
+            <button type="button" className="ofc-meal" disabled={mealWait > 0 || mealCost <= 0 || cash < mealCost} onClick={onMeal}
+              title={cash < mealCost && mealWait <= 0 ? t3('現金不夠', '現金が足りない', 'Not enough cash') : mealWait > 0 ? t3(`${mealWait} 天後才能再聚餐（三天一次）`, `次の食事会は ${mealWait} 日後（3 日に 1 回）`, `Another in ${mealWait} day${mealWait > 1 ? 's' : ''} (one every three days)`)
+                : t3(`收店後帶今天上班的人出去吃（${money(mealCost)}），好感度 +6，一起去的人彼此 +3`,
+                  `閉店後、今日のスタッフと外で食事（${money(mealCost)}）、好感度 +6、一緒に行った人同士 +3`,
+                  `Take today's crew out to eat after closing (${money(mealCost)}): bond +6, +3 between those who went`)}>
+              <Glyph id="cheers" size={13} className="is-lead" />{t3('員工聚餐', '食事会', 'Staff dinner')}
+              {mealWait > 0 && <small className="ofc-wait">{t3(`${mealWait} 天後`, `${mealWait} 日後`, `in ${mealWait} d`)}</small>}</button>
+            <button type="button" className="ofc-meal" disabled={shopOpen || tripWait > 0 || tripCost <= 0 || cash < tripCost} onClick={onTrip}
+              title={cash < tripCost && tripWait <= 0 ? t3('現金不夠', '現金が足りない', 'Not enough cash') : tripWait > 0 ? t3(`${tripWait} 天後才能再去旅遊（兩星期一次）`, `次の社員旅行は ${tripWait} 日後（2 週間に 1 回）`, `Another in ${tripWait} day${tripWait > 1 ? 's' : ''} (one a fortnight)`)
+                : shopOpen ? t3('營業中不能去，收店後再說', '営業中は行けない。閉店後に', 'Not while open: after closing')
+                : t3(`全店的人包車出去玩一天（${money(tripCost)}），好感度 +14、疲勞全消，彼此 +6`,
+                  `店のみんなで日帰り旅行（${money(tripCost)}）、好感度 +14、疲れが全部取れる、互いに +6`,
+                  `A day out for the whole crew (${money(tripCost)}): bond +14, all tiredness gone, +6 between each pair`)}>
+              <Glyph id="trip" size={13} className="is-lead" />{t3('員工旅遊', '社員旅行', 'Staff trip')}
+              {tripWait > 0 && <small className="ofc-wait">{t3(`${tripWait} 天後`, `${tripWait} 日後`, `in ${tripWait} d`)}</small>}</button>
             <span className="ofc-mood" title={t3('工作氣氛：大家對老闆與彼此的好感度，影響做事的速度', '職場の空気：店主と互いへの好感度。作業の速さに影響',
               'The atmosphere: how they all feel for you and each other; it speeds or slows the work')}>
               {t3('氣氛', '空気', 'Mood')} {[t3('冷淡', 'ぎすぎす', 'cold'), t3('生硬', 'ぎこちない', 'stiff'), t3('普通', 'ふつう', 'usual'), t3('融洽', 'なごやか', 'good'), t3('熱絡', 'にぎやか', 'warm')][moodWord(atmos)]}</span>

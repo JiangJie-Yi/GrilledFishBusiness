@@ -56,6 +56,10 @@ export function gather(k: number) {
 
 /** the stretch's beats, of it: his hands up (from .. to), held there swaying, down again (from .. to); the yawn (from .. to) */
 export const WAKE_STRETCH = { up: [0.05, 0.35] as const, down: [0.68, 0.95] as const, yawn: [0.18, 0.6] as const, lean: 0.06, grow: 0.03 }
+/** (item 1675, the owner's 「眼鏡放旁邊」「老闆醒著的時候如果沒戴眼鏡眼睛就會變成"3"」) how far through his stretch he takes up his glasses
+ * from by his pillow and puts them on (game/staff/specsAside): his arms coming down out of it (WAKE_STRETCH.down), awake without them
+ * till then, his eyes a 3 each */
+export const WAKE_SPECS = 0.88
 
 /** how far up his hands are in the stretch (0 at his sides .. 1 over his head) */
 export const stretchUp = (k: number) => smooth((k - WAKE_STRETCH.up[0]) / (WAKE_STRETCH.up[1] - WAKE_STRETCH.up[0]))

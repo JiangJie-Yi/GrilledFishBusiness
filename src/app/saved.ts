@@ -30,6 +30,8 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
   rentPaid?: number
   /** each pair of the staff's feeling for each other (game/affinity's pairKey); the business day the staff last had their meal (item 323) */
   pairs?: Record<string, number>; mealDay?: number
+  /** (item 1679) the business day of the last staff trip (none: never) */
+  tripDay?: number
   stock: Record<string, number>; hired: Record<string, Record<string, Rota>>; notes: Notes; owner: string | null; opened: Record<string, boolean>
   fresh?: Record<string, number>
   /** each food's lots, as bought (game/lots) */
