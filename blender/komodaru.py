@@ -1002,7 +1002,9 @@ def paint_knot(col, h, xx, yy, n, base):
     # foot's own picture (the lid's) starts)
     rad = KNOT_RINGS[1][0] / rt_ * n / 2 * 0.985
     top = np.hypot(xx - cx, yy - cy) < rad
-    col[top] = base * 0.62
+    # (12-19: the cut ends straw, the twine's tones, not the mat's darkened: from above they read as a dark grey plug, a hole in the lid)
+    straw = ROPE_MID * 0.55 + ROPE_HI * 0.45
+    col[top] = straw * 0.78
     h[top] = 0.35
     step = 9.0
     for gy in np.arange(cy - rad, cy + rad + step, step * 0.866):
@@ -1015,7 +1017,7 @@ def paint_knot(col, h, xx, yy, n, base):
             x0, x1, y0, y1 = int(px_ - rs - 2), int(px_ + rs + 3), int(py_ - rs - 2), int(py_ + rs + 3)
             d = np.hypot(xx[y0:y1, x0:x1] - px_, yy[y0:y1, x0:x1] - py_)
             fill = np.clip(rs + 0.5 - d, 0, 1)
-            c_ = base * rng_.uniform(0.9, 1.02) * (1 - 0.45 * line_cov(d - rs + 0.9, 1.6))[..., None] * (1 - 0.3 * np.clip(1.6 - d, 0, 1))[..., None]
+            c_ = straw * rng_.uniform(0.95, 1.08) * (1 - 0.22 * line_cov(d - rs + 0.9, 1.6))[..., None] * (1 - 0.18 * np.clip(1.6 - d, 0, 1))[..., None]
             col[y0:y1, x0:x1] = mix(col[y0:y1, x0:x1], c_, fill)
             h[y0:y1, x0:x1] = h[y0:y1, x0:x1] * (1 - fill) + fill * (0.6 + 0.25 * np.sqrt(np.clip(1 - (d / rs) ** 2, 0, 1)))
 
