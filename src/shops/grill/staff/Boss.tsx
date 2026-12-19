@@ -191,10 +191,10 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
 import { GIVE, backOn2, follow, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
-import { steppingAside } from '@/shops/grill/roasting/hearthGuard'
+import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn } from './ownerHands'
+import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, waitLag } from './ownerHands'
 import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { ownerWay } from './ownerWay'
@@ -2292,6 +2292,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const gateHold = useRef(gateHands())
   /** (item 1493) how far he's drawn in through the first gate just now (0 to 1, the spring's), and how fast that's changing */
   const suck = useRef({ at: 0, vel: 0 })
+  // (item 1687: how far he's holding himself in as he goes by one stood aside for him by the first gate, his hands in and his waddle held: its
+  // own spring)
+  const passSuck = useRef({ at: 0, vel: 0 })
   /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
    * he was on a turn at it the frame before (his own way through it, or the keys) */
   const keysTurn = useRef({ side: 0 }), turnHeld = useRef(false)
@@ -3736,13 +3739,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1493: his turn at the first gate, as the staff take theirs (game/staff/gateTurn, item 1459): while someone else is going through
         // it (the other way, or just ahead of him the same way) he's stood FIRST_GATE.hold short of its line till they're by, out of the swing
         // of its leaf they push open toward him (12-13: he'd stopped 1.35 in to give way to one coming in, and it swung 5 cm into his legs);
-        // and they wait for him as he comes up to it)
+        // and they wait for him as he comes up to it; item 1687: a body behind any of them waiting for it before him on his side (ownerHands' waitLag),
+        // not FIRST_GATE.hold short of its line whoever's there: 12-13, 0.19 behind the server waiting there, their heads 0.69 into each other)
         let turnHold = Infinity
         if (m.parent && firstLineIn(m.parent, wsc) && crossingAhead(bd.pts, null, FIRST_LINE, bd.d, wsc, TURN_CROSS)) {
           turned = true
-          if (!gateGo(GATE_TURNS[0], BOSS_TURN_ID, TURN_CROSS.to, TURN_CROSS.side, performance.now() / 1000, dt, BOSS_TURN)) {
-            if (bedSpeed > 0) bedSpeed *= turnPace(TURN_CROSS.to)
-            turnHold = bd.d + (TURN_CROSS.to - FIRST_GATE.hold) / wsc
+          const to = TURN_CROSS.to - waitLag(TURN_CROSS.side, TURN_CROSS.to)
+          if (!gateGo(GATE_TURNS[0], BOSS_TURN_ID, to, TURN_CROSS.side, performance.now() / 1000, dt, BOSS_TURN)) {
+            if (bedSpeed > 0) bedSpeed *= turnPace(to)
+            turnHold = bd.d + (to - FIRST_GATE.hold) / wsc
           }
         }
         const d0 = bd.d
@@ -4583,9 +4588,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (kt.side && across > L.half + KEYS_TURN_OFF) { gatesLeft(GATE_TURNS, BOSS_TURN_ID); kt.side = 0 }
         if (kt.side) {
           turned = true
-          const to = sb * kt.side
+          // (item 1687: and a body behind any of the staff waiting there before him on his side, as on his own ways)
+          const lag = waitLag(kt.side, sb * kt.side), to = sb * kt.side - lag
           if (!gateGo(GATE_TURNS[0], BOSS_TURN_ID, to, kt.side, performance.now() / 1000, dt, BOSS_TURN)) {
-            const least = Math.min(FIRST_GATE.hold, Math.max(0, sa * kt.side))
+            const least = Math.min(FIRST_GATE.hold, Math.max(0, sa * kt.side - lag))
             if (to < least) { par.worldToLocal(b.set(b.x + L.lx * kt.side * (least - to), 0, b.z + L.lz * kt.side * (least - to))); nx = b.x; nz = b.z }
           }
           if (!GATE_TURNS[0].by.has(BOSS_TURN_ID) && !GATE_TURNS[0].waits.has(BOSS_TURN_ID)) kt.side = 0
@@ -4917,8 +4923,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // cat, turned a little to it, and his belly 2.6 into the prep counter's top. Item 1678: held still there, his waddle, rock and sway, no narrower)
     if (gateHold.current.snug > sqTo) sqTo = gateHold.current.snug
     suckStep(sk, sqTo, dt)
-    // (item 1691: his waddle held through it, his size his own: drawnIn's sizing is gone)
-    const loose = 1 - Math.min(1, Math.max(0, sk.at))
+    // (item 1687: and going by one stood aside for him by the first gate closer than a body (roasting/hearthGuard's GATE_SQUEEZE: they turned
+    // side on to him as they squeeze past, guestbar/passSqueeze), the owner's 「如果過窄人物就會縮腹彼此讓道」: his hands in by his belly (below) and
+    // his waddle held; his size his own (item 1691: never sized)
+    const ps = passSuck.current
+    suckStep(ps, bedOn ? GATE_SQUEEZE.k : 0, dt)
+    const loose = 1 - Math.min(1, Math.max(0, sk.at, ps.at))
     // (item 1458: less of his waddle in the narrow places on his way to the bar's first gate)
     const steady = waddleLeft(gateHold.current) * loose
     const squash = 1 - squashOf(gait) * steady + Math.sin(T * 1.6) * 0.012 * (1 - gait.walk) * loose
@@ -5276,7 +5286,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1476: stepped aside for one coming by, or stepping aside or back: both drawn in before him; item 1493: and drawn in through the
       // first gate and along the till counter)
       // (item 1546: and in along behind the low stool to the till's chair, up onto it, down off it and out again (tillTight))
-      const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE || suck.current.at > SUCK_HANDS
+      const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE || suck.current.at > SUCK_HANDS || passSuck.current.at > SUCK_HANDS
         || (!sat && !!tr && tillTight(tr, bd.phase, s.x, s.z))
       atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt, going, before, squeeze)
       if (hang) { drawIn(gh, true, R); drawIn(gh, false, L) }
