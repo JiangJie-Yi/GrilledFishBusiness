@@ -134,7 +134,7 @@ type SceneProps = {
 /** (item 1707) a thunderstorm on the key light (out of doors only, item 721): this much less of it at the storm's darkest, this much more of
  * it at a lightning strike's height (whatever the hour: the night's is 0.9), its colour then; and a near one's flash in the room, its fill so
  * much brighter again (scene/render/indoorSun's setIndoorFlash) */
-const STORM_DARK = 0.35, KEY_FLASH = 3.2, KEY_FLASH_TINT = new THREE.Color('#dfe8ff'), ROOM_FLASH = 0.7
+const STORM_DARK = 0.35, KEY_FLASH = 3.2, KEY_FLASH_TINT = new THREE.Color('#dfe8ff'), ROOM_FLASH = 0.7, WINDOW_FLASH = 1.5
 const BOSS_EYE = { up: 0.84, out: 0.28, down: 0.8,
   /** (item 1386) through a figure of him out on the floor's jobs: as far on from its middle as puts its eyes as far on from its head as his
    * own are from his at the fire, where he stands bent over it (his head 0.107 m on from his middle; the floor's figure stands upright, its
@@ -275,12 +275,15 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     // (item 1686: darker still under a typhoon's clouds, the more as it gusts)
     // (item 1707: and under a thunderstorm's, darkening ahead of its rain (stormAt's gloom), lit by its lightning a moment)
     const f = FLASH_NOW.k
+    let gain = 1
     if (k) {
-      k.intensity = keyBase.current * keyUnderRain(RAIN_NOW.k, WIND_NOW.k) * (1 - STORM_DARK * FLASH_NOW.gloom) + KEY_FLASH * f
+      const base = keyBase.current * keyUnderRain(RAIN_NOW.k, WIND_NOW.k) * (1 - STORM_DARK * FLASH_NOW.gloom)
+      k.intensity = base + KEY_FLASH * f
+      gain = f > 0 && base > 1e-3 ? k.intensity / base : 1
       if (f > 0 || flashed.current) { k.color.copy(keyColour).lerp(KEY_FLASH_TINT, Math.min(1, f * 1.4)); flashed.current = f > 0 }
     }
-    // (a near one's in the room too, all over it)
-    setIndoorFlash(ROOM_FLASH * FLASH_NOW.near)
+    // (not in the room as on the street: there only by the windows, and a near one's all over it)
+    setIndoorFlash(ROOM_FLASH * FLASH_NOW.near, gain, WINDOW_FLASH * f)
     if (st.clock.elapsedTime - moonAt.current < 0.5) return
     moonAt.current = st.clock.elapsedTime
     placeKey()
