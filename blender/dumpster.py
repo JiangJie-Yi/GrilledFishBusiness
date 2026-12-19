@@ -214,15 +214,10 @@ def stencil(text, cx, cy, h, max_w, col):
     return mix(pic, col, lay[..., 0])
 
 
-PAINT = hx("#eeede6")
-pic = stencil("可燃ごみ", fx(0.0), fy(0.53), 0.16 * ppm_y, 0.95 * ppm_x, PAINT)
-pic = stencil("容量 1.5m³", fx(0.58), fy(0.22), 0.036 * ppm_y, 0.3 * ppm_x, PAINT)
+# (item 1703, the owner's 「然後上面的貼圖也會根據語系做切換」: the stickers' paper painted here, all their words and the stencilled ones
+# printed over the front in each of the page's languages (DUMPSTER_WORDS below, a picture of their own); they were painted here in Japanese)
 sticker(pic, int(fx(-0.68)), int(fy(0.79)), int(fx(-0.30)), int(fy(0.97)), hx("#f4f3ee"), hx("#2c6e3a"))
-write(pic, "事業系一般廃棄物", (fx(-0.68) + fx(-0.30)) / 2, fy(0.915), 0.038 * ppm_y, hx("#1d3a25"), (fx(-0.30) - fx(-0.68)) * 0.88, ASPECT)
-write(pic, "火鉢居酒屋 専用", (fx(-0.68) + fx(-0.30)) / 2, fy(0.845), 0.03 * ppm_y, hx("#1d3a25"), (fx(-0.30) - fx(-0.68)) * 0.7, ASPECT)
 sticker(pic, int(fx(0.30)), int(fy(0.79)), int(fx(0.70)), int(fy(0.97)), hx("#f6f5f0"), hx("#c62a22"))
-write(pic, "無断投棄禁止", (fx(0.30) + fx(0.70)) / 2, fy(0.905), 0.06 * ppm_y, hx("#c62a22"), (fx(0.70) - fx(0.30)) * 0.84, ASPECT)
-write(pic, "関係者以外使用禁止", (fx(0.30) + fx(0.70)) / 2, fy(0.83), 0.03 * ppm_y, hx("#1a1a1a"), (fx(0.70) - fx(0.30)) * 0.8, ASPECT)
 PIC = image("dumpster", np.clip(pic, 0, 1).astype(np.float32))
 
 # (item 1168) the bags' plastic: a picture 256 by 128, the black bags' at its left half, the white one's at its right; each a sheen pulled
@@ -552,6 +547,39 @@ bm = bmesh.new()
 for wx, wz in WHEELS:
     cylinder(bm, (wx - WHEEL_W / 2, WHEEL_R, wz), (wx + WHEEL_W / 2, WHEEL_R, wz), WHEEL_R, 10)
 link("DumpsterRubber", bm, M["rubber"])
+
+# ---------------------------------------------------------------- its words (item 1703): in each of the page's languages, one picture with a
+# band for each (common.py's LangDecalAtlas; the game shows the page's band, game/world/printLang); each a quad on the front, leaning out as
+# it does, 2 mm off it: the stencilled word big between the bands, its size small at its lower right, the label's two lines and the
+# sticker's two over their paper (painted on the steel). As a Taiwan shop's are, a Japanese one's (as they were), and English
+PAINT, LABEL_INK, RED, BLACK = "#eeede6", "#1d3a25", "#c62a22", "#1a1a1a"
+DUMPSTER_WORDS = [
+    # (its name, its middle (x, y up the front), letters' height, no wider than, colour, its words: zh, ja, en)
+    ("DumpsterWordBig", (0.0, 0.53), 0.16, 1.30, PAINT, ("一般垃圾", "可燃ごみ", "BURNABLE")),
+    ("DumpsterWordSize", (0.58, 0.22), 0.036, 0.30, PAINT, ("容量 1.5m³", "容量 1.5m³", "CAPACITY 1.5m³")),
+    ("DumpsterWordLabel", (-0.49, 0.915), 0.038, 0.33, LABEL_INK, ("營業用一般廢棄物", "事業系一般廃棄物", "COMMERCIAL WASTE")),
+    ("DumpsterWordLabel2", (-0.49, 0.845), 0.030, 0.27, LABEL_INK, ("火鉢居酒屋 專用", "火鉢居酒屋 専用", "HIBACHI IZAKAYA ONLY")),
+    ("DumpsterWordSticker", (0.50, 0.905), 0.060, 0.34, RED, ("禁止亂丟", "無断投棄禁止", "NO DUMPING")),
+    ("DumpsterWordSticker2", (0.50, 0.83), 0.030, 0.32, BLACK, ("非本店人員禁止使用", "関係者以外使用禁止", "STAFF USE ONLY")),
+]
+LEAN = math.atan2(FRONT_TOP - FRONT_FOOT, TOP_Y - FOOT_Y)
+WORD_OUT = 0.002
+PRINT = LangDecalAtlas("DumpsterPrint", ppm=900, size=(1024, 1536), bold=0.8)
+for name, (wx, wy), h, w, col, texts in DUMPSTER_WORDS:
+    # (its middle on the front, out along the front's own facing)
+    at = P(wx, wy, front_z(wy)) + P(0.0, -math.sin(LEAN), math.cos(LEAN)) * WORD_OUT
+    PRINT.add_lang([lang_word(name, t, l, h, w, col, at, (math.radians(90) + LEAN, 0.0, 0.0)) for t, l in zip(texts, LANGS)], lift=0.0)
+PRINT.finish()
+for sl in PRINT.slots:
+    s0, t0, s1, t1 = sl["box"]
+    q = sl["quad"]
+    ys = [(q.matrix_world @ Vector((0.0, t, 0.0))).z for t in (t0, t1)]
+    xs = [(q.matrix_world @ Vector((s, 0.0, 0.0))).x for s in (s0, s1)]
+    # (clear of the bands, the lip and the front's edges)
+    for yb in BAND_Y:
+        assert ys[1] < yb - BAND_H / 2 - 0.004 or ys[0] > yb + BAND_H / 2 + 0.004, (sl["name"], "on a band", ys)
+    assert ys[0] > FOOT_Y + 0.02 and ys[1] < LIP_Y[0] - 0.01 and max(abs(x) for x in xs) < HALF_FOOT - 0.03, (sl["name"], ys, xs)
+    parts.append(q)
 
 root = bpy.data.objects.new("Dumpster", None)
 bpy.context.collection.objects.link(root)

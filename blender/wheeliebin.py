@@ -221,20 +221,10 @@ front = np.where(chan, front * 0.93, front)
 mark_h = np.zeros_like(front)
 sx_, sy_ = fw / (FX1 - FX0), fh / (FY1 - FY0)
 to_px = lambda t: [((x - FX0) * sx_, (y - FY0) * sy_) for x, y in t]
-# (on the shoulder's flare (0.62 to 0.70), its letters 3.4 cm, clear of the channel's head under it and the sticker over it)
+# (on the shoulder's flare (0.62 to 0.70), its letters 3.4 cm, clear of the channel's head under it and the sticker over it. Item 1703: in
+# each of the page's languages, so no longer in this picture: a quad of its own over the flare (WheelieMould), its letters in the stickers'
+# picture (MOULD below))
 MOULD_Y, MOULD_H = 0.664, 0.034
-g = glyphs("資源ごみ", FONT_GOTHIC)
-if g:
-    ys = [p[1] for t in g for p in t]
-    xs = [p[0] for t in g for p in t]
-    k = MOULD_H / max(1e-6, max(ys) - min(ys))
-    k = min(k, 0.20 / max(1e-6, max(xs) - min(xs)))
-    mark_h = np.maximum(mark_h, raster([to_px([(x * k, MOULD_Y + y * k) for x, y in t]) for t in g], fh, fw))
-# (item 1279: the moulding's edge, a step darker down and right of the letters (rows up: 3 px down, 3 right), the letters white over it)
-edge_h = np.zeros_like(mark_h)
-edge_h[:-3, 3:] = mark_h[3:, :-3]
-front = front * (1 - 0.2 * np.clip(edge_h - mark_h, 0, 1))
-front = front * (1 - mark_h) + 1.0 * mark_h
 BODY[TOP_V[1]:, FRONT_U[0]:FRONT_U[1]] = front
 # ---- the sides and back: the plastic, upright moulding lines every so often (a line darker)
 sw = SIDE_U[1] - SIDE_U[0]
@@ -410,7 +400,7 @@ for k, s in enumerate(strips):
 # under it the thing's picture and the marks Japan prints on it in its colour, along its foot what to do first in a dark grey; its colours a
 # shade faded (item 1279: clean, as the shop's cartoon pictures are; it was worn a little: its paper's grain, grime toward its edges, a
 # scratch or two)
-ATLAS_W, ATLAS_H = AT_W, 2 * AT_H
+ATLAS_W, ATLAS_H = AT_W, AT_H
 SW, SH = 512, 256
 LBL_W, LBL_H, LBL_Y, LBL_R, LBL_OUT = 0.40, 0.20, 0.84, 0.016, 0.003   # on the front: across, up, its middle's height, its corners, off it
 STICKERS = [
@@ -419,13 +409,22 @@ STICKERS = [
     ("#d4682a", "か　ん", "中を軽くすすいでください"),
     ("#2e7a54", "び　ん", "キャップをはずし、中をすすいでください"),
 ]
+# (item 1703, the owner's 「然後上面的貼圖也會根據語系做切換」: each sticker's words in each of the page's languages (the Japanese as they were);
+# the cans' marks' metal names too; and the moulded word (MOULD))
+STICKER_WORDS = {
+    "zh": [("寶特瓶", "請取下瓶蓋與標籤"), ("鐵鋁罐", "請先稍微沖洗"), ("玻璃瓶", "請取下瓶蓋並沖洗乾淨")],
+    "ja": [(w, n) for _, w, n in STICKERS],
+    "en": [("PET Bottles", "Remove caps and labels"), ("Cans", "Rinse lightly"), ("Bottles", "Remove caps and rinse")],
+}
+METALS = {"zh": ("鋁", "鐵"), "ja": ("アルミ", "スチール"), "en": ("ALU", "STEEL")}
+MOULD = {"zh": "資源回收", "ja": "資源ごみ", "en": "RECYCLING"}
 PAPER, INK, WHITE = hx("#f4f2eb"), hx("#34343a"), (1.0, 1.0, 1.0)
 HEAD_Y = 174                 # its band's foot (px up the sticker)
 
 
-def t_text(text, cx, cy, em, max_w=None):
+def t_text(text, cx, cy, em, max_w=None, font=FONT_GOTHIC):
     """a text's letters as triangles: `em` px a letter's size, its middle at (cx, cy), squeezed to `max_w` across"""
-    g = glyphs(text, FONT_GOTHIC)
+    g = glyphs(text, font)
     if not g:
         return []
     xs = [q[0] for t in g for q in t]
@@ -547,14 +546,14 @@ def pet_mark(cx, cy, R):
     return tris
 
 
-def ring_mark(cx, cy, rx, ry, word, em, w=7.0):
+def ring_mark(cx, cy, rx, ry, word, em, w=7.0, font=FONT_GOTHIC):
     """the cans' marks: two arrows chasing round a ring (rx x ry, its line w across), the metal's name in it"""
     pts = [(cx + rx * math.cos(a), cy + ry * math.sin(a)) for a in np.linspace(math.pi * 2, 0, 72, endpoint=False)]
     # (its breaks at its upper left and its lower right)
     _, total, cum = along(pts, 0, 1)
     b0 = cum[int(72 * (1 - 135 / 360)) % 72]
     tris = chasing(pts, [b0, (b0 + total / 2) % total], w * 1.7, w, w * 1.9, w * 2.6)
-    tris += t_text(word, cx, cy, em, 2 * rx - 3 * w - 10)
+    tris += t_text(word, cx, cy, em, 2 * rx - 3 * w - 10, font)
     return tris
 
 
@@ -570,9 +569,11 @@ PIC_SHO = [(y * 0.89, r) for y, r in [(0, 22), (4, 25), (8, 26), (86, 26), (94, 
 PIC_SHOCHU = [(0, 20), (4, 22), (8, 23), (62, 23), (68, 21), (76, 15), (82, 11), (86, 9), (104, 8.5), (104, 10), (110, 10)]
 
 
-def sticker(kind):
-    """one sticker's picture (SH x SW, rows from its foot up)"""
-    col, word, note = STICKERS[kind]
+def sticker(kind, lang="ja"):
+    """one sticker's picture (SH x SW, rows from its foot up), its words in `lang`"""
+    col = STICKERS[kind][0]
+    word, note = STICKER_WORDS[lang][kind]
+    font = LANG_FONTS[lang] if os.path.exists(LANG_FONTS[lang]) else FONT_GOTHIC
     acc = np.array(hx(col), np.float32)
     st = np.zeros((SH, SW, 3), np.float32) + np.array(PAPER, np.float32)
 
@@ -585,7 +586,7 @@ def sticker(kind):
     # (its frame round it and its band across its top, its word white in the band)
     lay(t_line(round_rect(6, 6, SW - 6, SH - 6, 16), 5, closed=True), acc)
     lay(t_rect(0, HEAD_Y, SW, SH), acc)
-    lay(t_text(word, SW / 2, (HEAD_Y + SH - 4) / 2, 64, SW - 60), WHITE)
+    lay(t_text(word, SW / 2, (HEAD_Y + SH - 4) / 2, 64, SW - 60, font), WHITE)
     if kind == 0:
         # (a PET bottle: its grooves, a gleam down its body, the cap set off; the mark beside it)
         cx, y0 = 140, 36
@@ -606,8 +607,8 @@ def sticker(kind):
             lay(t_rect(cx - half, y0 + 9, cx + half, y0 + 11) + t_rect(cx - half, y0 + h_ - 17, cx + half, y0 + h_ - 15), WHITE)
             lay(t_rect(cx - half + 9, y0 + gleam[0], cx - half + 15, y0 + gleam[1]), WHITE, 0.45)
         lay(t_rect(105, 40 + 110, 117, 40 + 114), WHITE)
-        lay(ring_mark(380, 132, 70, 27, "アルミ", 24), acc)
-        lay(ring_mark(380, 70, 70, 27, "スチール", 22), acc)
+        lay(ring_mark(380, 132, 70, 27, METALS[lang][0], 24, font=font), acc)
+        lay(ring_mark(380, 70, 70, 27, METALS[lang][1], 22, font=font), acc)
     else:
         # (glass bottles have no mark: a beer bottle, an isshōbin and a shōchū bottle, each its paper label, a gleam)
         for cx, prof, lab in ((166, PIC_BEER, (16, 46)), (256, PIC_SHO, (22, 60)), (346, PIC_SHOCHU, (14, 46))):
@@ -616,19 +617,55 @@ def sticker(kind):
             lay(t_profile(cx, y0, prof), acc)
             lay(t_rect(cx - half + 3, y0 + lab[0], cx + half - 3, y0 + lab[1]), WHITE)
             lay(t_rect(cx - half + 6, y0 + lab[1] + 6, cx - half + 11, y0 + lab[1] + 26), WHITE, 0.45)
-    lay(t_text(note, SW / 2, 22, 20, SW - 70), INK)
+    lay(t_text(note, SW / 2, 22, 20, SW - 70, font), INK)
     return st * 0.95 + np.array(PAPER, np.float32) * 0.05
 
 
-labels_pic = np.zeros((ATLAS_H - AT_H, ATLAS_W, 3), np.float32) + np.array(PAPER, np.float32)
-for kind in range(3):
-    r0, c0 = (kind // 2) * SH, (kind % 2) * SW
-    labels_pic[r0:r0 + SH, c0:c0 + SW] = sticker(kind)
-BAGS_PIC = image("wheelie_insides", np.clip(np.concatenate([pic, labels_pic], 0), 0, 1).astype(np.float32))
+# (item 1703: the stickers a picture of their own, a band for each of the page's languages (common.py's lang_stack: the game shows the
+# page's, game/world/printLang), each band the three stickers in three of its cells and the moulded word in the fourth (MOULD_CELL: white
+# letters, their edge's shade a see-through dark down and right of them, nothing else there: the tub's own tinted plastic shows through);
+# the insides' picture back to its own (it was these over it, item 1191))
+MOULD_PPM = 1600                                  # (the moulding's pixels a metre)
+MOULD_BOX = (0.25, 0.052)                         # (its quad: across, up)
+MOULD_CELL = (SW + (SW - MOULD_BOX[0] * MOULD_PPM) / 2, SH + (SH - MOULD_BOX[1] * MOULD_PPM) / 2)   # (its quad's corner in the band, px)
+
+
+def labels_band(lang):
+    rgb = np.zeros((AT_H, ATLAS_W, 3), np.float32) + np.array(PAPER, np.float32)
+    alpha = np.ones((AT_H, ATLAS_W), np.float32)
+    for kind in range(3):
+        r0, c0 = (kind // 2) * SH, (kind % 2) * SW
+        rgb[r0:r0 + SH, c0:c0 + SW] = sticker(kind, lang)
+    # (the moulding's cell: its letters MOULD_H tall, no wider than 0.20, in the middle of its quad's place)
+    rgb[SH:, SW:] = 1.0
+    alpha[SH:, SW:] = 0.0
+    font = LANG_FONTS[lang] if os.path.exists(LANG_FONTS[lang]) else FONT_GOTHIC
+    g = glyphs(MOULD[lang], font)
+    if g:
+        ys = [q[1] for t in g for q in t]
+        xs = [q[0] for t in g for q in t]
+        k = min(MOULD_H / max(1e-6, max(ys) - min(ys)), 0.20 / max(1e-6, max(xs) - min(xs))) * MOULD_PPM
+        cx, cy = SW / 2, SH / 2
+        mark = raster([[(cx + x * k, cy + y * k) for x, y in t] for t in g], SH, SW)
+        mark = thicken(mark, 0.8)
+        # (item 1279's edge: a step darker down and right of the letters (here 6 px, 4 mm), the letters white over it)
+        edge = np.zeros_like(mark)
+        edge[:-6, 6:] = mark[6:, :-6]
+        shade = np.clip(edge - mark, 0, 1) * 0.2
+        rgb[SH:, SW:] = (mark[..., None] * 1.0 + shade[..., None] * 0.0) / np.maximum(1e-6, mark + shade)[..., None]
+        alpha[SH:, SW:] = np.clip(mark + shade, 0, 1)
+    return rgb, alpha
+
+
+bands = [labels_band(l) for l in LANGS]
+labels_pic = lang_stack([b[0] for b in bands])
+labels_alpha = lang_stack([b[1] for b in bands])
+LABELS_PIC = image("wheelie_labels", np.clip(labels_pic, 0, 1).astype(np.float32), alpha=labels_alpha)
+BAGS_PIC = image("wheelie_insides", np.clip(pic, 0, 1).astype(np.float32))
 if PREVIEW:
     # (the stickers as they're painted, to look at)
-    sv = bpy.data.images.new("wheelie_labels_preview", ATLAS_W, ATLAS_H - AT_H)
-    sv.pixels.foreach_set(np.concatenate([np.clip(labels_pic, 0, 1), np.ones(labels_pic.shape[:2] + (1,), np.float32)], -1).ravel())
+    sv = bpy.data.images.new("wheelie_labels_preview", ATLAS_W, labels_pic.shape[0])
+    sv.pixels.foreach_set(np.concatenate([np.clip(labels_pic, 0, 1), labels_alpha[..., None]], -1).astype(np.float32).ravel())
     sv.filepath_raw = PREVIEW.replace(".png", "-labels.png")
     sv.file_format = "PNG"
     sv.save()
@@ -637,6 +674,7 @@ M = {
     "body": pbr("WheelieBody", (1, 1, 1), tex=BODY_PIC, rough=0.6),
     "lid": pbr("WheelieLid", (1, 1, 1), tex=LID_PIC, rough=0.5),
     "bags": pbr("WheelieInsides", (1, 1, 1), tex=BAGS_PIC, rough=0.4),
+    "labels": pbr("WheelieLabels", (1, 1, 1), tex=LABELS_PIC, rough=0.5, blend=True),
     "rubber": pbr("WheelieRubber", hx("#202022"), rough=0.85),
     "steel": pbr("WheelieSteel", hx("#8d949a"), rough=0.35, metal=0.8),
     "dark": pbr("WheelieDark", hx("#2b2c30"), rough=0.6),
@@ -904,15 +942,30 @@ for kind in range(3):
             pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
     ring = [bm.verts.new(P(x, y, size_at(y)[1] / 2 + LBL_OUT)) for x, y in pts]
     faces = mirror_fill(bm, ring, 3)
-    c0, r0 = (kind % 2) * SW, AT_H + (kind // 2) * SH
+    c0, r0 = (kind % 2) * SW, (kind // 2) * SH
     for f in faces:
         f.normal_update()
         if f.normal.dot(P(0, 0, 1)) < 0:
             f.normal_flip()
         for lp in f.loops:
             uu, vv = (lp.vert.co.x - x0) / (x1 - x0), (lp.vert.co.z - yb) / (yt - yb)
-            lp[uvl].uv = ((c0 + 2 + uu * (SW - 4)) / ATLAS_W, (r0 + 2 + vv * (SH - 4)) / ATLAS_H)
-    link(f"WheelieLabel{kind}", bm, M["bags"], smooth=False)
+            lp[uvl].uv = ((c0 + 2 + uu * (SW - 4)) / ATLAS_W, band_v((r0 + 2 + vv * (SH - 4)) / AT_H))
+    link(f"WheelieLabel{kind}", bm, M["labels"], smooth=False)
+# (item 1703: the moulded word, a quad over the shoulder's flare (one plane from LEVELS[1] to LEVELS[2]), 1.5 mm off it; its letters in the
+# labels' picture, the zh band's fourth cell (MOULD_CELL), the game showing the page's band)
+MOULD_OUT = 0.0015
+mx0, mx1 = -MOULD_BOX[0] / 2, MOULD_BOX[0] / 2
+my0, my1 = MOULD_Y - MOULD_BOX[1] / 2, MOULD_Y + MOULD_BOX[1] / 2
+assert LEVELS[1][0] < my0 and my1 < LEVELS[2][0] and mx1 < size_at(my0)[0] / 2 - CORNER_R and my0 > CH_Y[3], "the moulding off the flare"
+bm = bmesh.new()
+uvl = bm.loops.layers.uv.new()
+vs = [bm.verts.new(P(x, y, size_at(y)[1] / 2 + MOULD_OUT)) for x, y in ((mx0, my0), (mx1, my0), (mx1, my1), (mx0, my1))]
+f = bm.faces.new(vs)
+for lp in f.loops:
+    uu = (lp.vert.co.x - mx0) / (mx1 - mx0)
+    vv = (lp.vert.co.z - my0) / (my1 - my0)
+    lp[uvl].uv = ((MOULD_CELL[0] + uu * MOULD_BOX[0] * MOULD_PPM) / ATLAS_W, band_v((MOULD_CELL[1] + vv * MOULD_BOX[1] * MOULD_PPM) / AT_H))
+link("WheelieMould", bm, M["labels"], smooth=False)
 
 # ---------------------------------------------------------------- the lid
 LID_W = w_r + 2 * (LIP + LID_OVER)

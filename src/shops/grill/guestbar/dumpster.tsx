@@ -13,6 +13,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
+import { followLang } from './langPrint'
 import { lipOf, shutMid } from '@/scene/kit/lidLip'
 import { setTip } from '@/scene/interact/hoverTip'
 import { handOver } from '@/shops/grill/bar'
@@ -76,12 +77,16 @@ function toon(made: THREE.Material) {
   const m = made as THREE.MeshStandardMaterial
   let t = TOONS.get(m.uuid)
   if (!t) {
-    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: m.color })
+    // (item 1703: its words' picture see-through round its letters)
+    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: m.color, transparent: m.transparent, depthWrite: !m.transparent })
     t.name = m.name
     TOONS.set(m.uuid, t)
   }
   return t
 }
+
+/** (item 1703) its words, printed over its front (blender/dumpster.py's DUMPSTER_WORDS): no ink round them */
+const WORDS = /^DumpsterWord/
 
 export function Dumpster() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
@@ -91,11 +96,13 @@ export function Dumpster() {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       m.material = toon(m.material as THREE.Material)
-      // (the bags inside cast nothing: seen only with a lid up, deep in it)
-      m.castShadow = m.name !== 'DumpsterBags'
+      // (the bags inside cast nothing: seen only with a lid up, deep in it; nor its words, on its front)
+      m.castShadow = m.name !== 'DumpsterBags' && !WORDS.test(m.name)
       m.receiveShadow = true
+      // (item 1703: its words printed over its front in the page's language)
+      if (WORDS.test(m.name)) followLang((m.material as THREE.MeshToonMaterial).map)
     })
-    inkModel(r, undefined, { width: 0.0018, weld: true })
+    inkModel(r, (m) => WORDS.test(m.name), { width: 0.0018, weld: true })
     // (its two lids, each turned about its own x: their origins are their hinges (blender/dumpster.py), left as one faces it, then right)
     const lids = ['DumpsterLidL', 'DumpsterLidR'].map((n) => r.getObjectByName(n) ?? null)
     return { model: r, lids }
