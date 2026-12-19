@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { norenBreeze } from '@/shops/grill/guestbar/lanterns'
+import { AIR_MORE, WIND_NOW } from '@/shops/grill/guestbar/windNow'
 import { reflectStudio } from '@/scene/render/studio'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -134,6 +135,11 @@ export function DoorBambooModel() {
  * at a culm's top in a full gust, about 2% of its height
  */
 const SWAY_SOIL = 0.27, SWAY_H = 2.3, SWAY_AMP = 0.045, SWAY_FLUTTER = 0.006, SWAY_BANDS = 16
+/** (item 1686) in a typhoon's wind: leant over along the street the way it blows (SWAY_LEAN at a culm's top in the hardest gust, 4% of its
+ * height, a bamboo bowed), its leaves fluttering SWAY_GUST_FLUTTER times as much; the gusts' own sway more already (norenBreeze's airMul) */
+const SWAY_LEAN = 0.09, SWAY_GUST_FLUTTER = 2.5
+/** the most it's carried anywhere (its bounds grown by it) */
+const SWAY_REACH = SWAY_AMP * (1 + AIR_MORE) + SWAY_LEAN + SWAY_FLUTTER * (1 + SWAY_GUST_FLUTTER)
 const SWAY_DX = 0.3 / Math.hypot(0.3, 0.95), SWAY_DZ = 0.95 / Math.hypot(0.3, 0.95)
 type SwayPart = { geo: THREE.BufferGeometry; attr: THREE.BufferAttribute; base: Float32Array; k: Float32Array; band: Uint8Array; ph: Float32Array | null }
 /** (only while it's in view, or nearly: SWAY_NEAR more round it in its own units, for its shadow on the ground beside it) */
@@ -176,14 +182,14 @@ export function DoorBambooSway() {
         if (ph) ph[i] = x * 31 + z * 27 + y * 13
       }
       geo.computeBoundingSphere()
-      if (geo.boundingSphere) geo.boundingSphere.radius += SWAY_AMP * 2
+      if (geo.boundingSphere) geo.boundingSphere.radius += SWAY_REACH * 2
       parts.push({ geo, attr, base, k, band, ph })
     }
     // (all of it in one sphere, in its own frame (its parts' points are), for the test whether it's in view)
     const box = new THREE.Box3()
     for (const p of parts) { p.geo.computeBoundingBox(); if (p.geo.boundingBox) box.union(p.geo.boundingBox) }
     const sphere = box.getBoundingSphere(new THREE.Sphere())
-    sphere.radius += SWAY_AMP * 2 + SWAY_NEAR
+    sphere.radius += SWAY_REACH * 2 + SWAY_NEAR
     return { o, parts, sphere }
   }, [gltf])
   // (its points' own copies, let go as it goes)
@@ -197,16 +203,18 @@ export function DoorBambooSway() {
     if (!SWAY_FRUSTUM.intersectsSphere(SWAY_SPHERE.copy(sway.sphere).applyMatrix4(sway.o.matrixWorld))) return
     const t = clock.elapsedTime
     for (let b = 0; b < SWAY_BANDS; b++) wind[b] = norenBreeze(t, b * 0.22) * SWAY_AMP
+    // (item 1686: leant along the street with the typhoon's wind, the more in a gust; its leaves all a-flutter)
+    const lean = WIND_NOW.dir * SWAY_LEAN * WIND_NOW.k, flutter = SWAY_FLUTTER * (1 + SWAY_GUST_FLUTTER * WIND_NOW.k)
     for (const p of sway.parts) {
       const a = p.attr.array as Float32Array, n = p.attr.count, { base, k, band, ph } = p
       for (let i = 0; i < n; i++) {
         const kk = k[i]
         if (kk === 0) continue
         let d = kk * wind[band[i]], fy = 0
-        if (ph) { const f = kk * SWAY_FLUTTER * Math.sin(t * 7.1 + ph[i]); d += f; fy = f * 0.5 }
-        const j = 3 * i
-        a[j] = base[j] + d * SWAY_DX
-        a[j + 1] = base[j + 1] - Math.abs(d) * 0.12 * kk + fy
+        if (ph) { const f = kk * flutter * Math.sin(t * 7.1 + ph[i]); d += f; fy = f * 0.5 }
+        const j = 3 * i, ln = kk * lean
+        a[j] = base[j] + d * SWAY_DX + ln
+        a[j + 1] = base[j + 1] - (Math.abs(d) + Math.abs(ln)) * 0.12 * kk + fy
         a[j + 2] = base[j + 2] + d * SWAY_DZ
       }
       p.attr.needsUpdate = true

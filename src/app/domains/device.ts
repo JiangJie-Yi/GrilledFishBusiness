@@ -22,6 +22,7 @@ import { keepsInSave, savedAs } from '@/game/system/savePoint'
 import { saveProgress } from '@/ui/kit/saveStore'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { hhmm } from '@/game/world/clock'
+import { businessDay, forceSky, forcedSky, weatherOf } from '@/game/world/weather'
 import { setEditLang } from '@/shops/grill/edit'
 import type { ChatCore } from '@/app/core/chat'
 import type { KitchenCore } from '@/app/core/kitchen'
@@ -69,11 +70,13 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       staff: (CANDIDATES[dish.id] ?? []).filter((w) => hired[dish.id]?.[w.id]).map((w) => ({ id: w.id, role: w.role, name: personName(w, lang), on: working.has(w.id) })),
       log: chat.slice(-80),
       ware: { ...traysAt(SERVICE.servers), kakubat: KAKUBAT.out ? KAKUBAT.n : null },
+      sky: { today: weatherOf(businessDay(c.day, c.minute)).sky, forced: forcedSky() },
     }
   }
   useEffect(() => startAdminLink(() => adminSnap.current(), (cmd) => {
     if (cmd.kind === 'speed') setSpeed(cmd.x > 1 ? 2 : 1)
     else if (cmd.kind === 'clock') setClock({ day: cmd.day, minute: Math.max(0, Math.min(1439, Math.round(cmd.minute))) })
+    else if (cmd.kind === 'sky') forceSky(cmd.sky)
   }), [setSpeed])
   // (each speaker's tag over their bubbles: the role and the name, in the game's language; the till's whoever's at it, the owner if nobody.
   // Every one of the hired named, not only today's shift (item 1164: one living upstairs on their day off sat there as 外場 alone, no name),

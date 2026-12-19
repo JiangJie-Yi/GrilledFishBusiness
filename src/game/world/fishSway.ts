@@ -21,7 +21,10 @@ export const FLAP = 0.006, FAN_FLAP = 2
 const FLAP_K = 9
 /** the most it can be carried anywhere along it by its wave and its fins' flutter, in the hardest rain (its own units: its bounds are grown
  * by this) */
-export const FISH_REACH = (WAVE * Math.hypot(1, WAVE_UP) + FLAP * FAN_FLAP) * (1 + RAIN_GUST)
+/** (item 1686) a typhoon's gust (0..1, game/world/weather's gustAt, eased): how much more it's turned on its chain in the hardest one (about the
+ * upright only: nothing lifts it nearer the rafter), and its fins' flutter */
+export const GUST_YAW = 0.7, GUST_FLAP = 1
+export const FISH_REACH = (WAVE * Math.hypot(1, WAVE_UP) + FLAP * FAN_FLAP * (1 + GUST_FLAP)) * (1 + RAIN_GUST)
 
 /** how it hangs just now: see fishPose */
 export type FishPose = { wind: number; yaw: number; swing: number; pitch: number; wave: number; wavePhase: number; flap: number; flapPhase: number }
@@ -42,16 +45,17 @@ export const fishPoseNew = (): FishPose => ({ wind: 0, yaw: 0, swing: 0, pitch: 
  * - `wave`, `wavePhase`: its paper's wave down it from its head to its tail (3 s, wandering), how far at its tail's tip (waveAt, waveUpAt);
  * - `flap`, `flapPhase`: its fins fluttering (1.2 s), how far at their edges (flapAt).
  */
-export function fishPose(t: number, rain: number, out: FishPose): FishPose {
+export function fishPose(t: number, rain: number, out: FishPose, gust = 0): FishPose {
   const swell = 0.55 + 0.45 * Math.sin(t * 0.29 + 0.8) * Math.sin(t * 0.47 + 2.1)
   const wind = (0.35 + 0.65 * swell) * (1 + RAIN_GUST * Math.min(1, Math.max(0, rain)))
   out.wind = wind
-  out.yaw = wind * (0.08 * Math.sin(t * 0.37 + 0.6) + 0.05 * Math.sin(t * 0.83 + 2.2))
+  const g = Math.min(1, Math.max(0, gust))
+  out.yaw = wind * (0.08 * Math.sin(t * 0.37 + 0.6) + 0.05 * Math.sin(t * 0.83 + 2.2)) * (1 + GUST_YAW * g)
   out.swing = wind * (0.03 * Math.sin(t * 0.9 + 1.1) + 0.02 * Math.sin(t * 1.7 + 0.3))
   out.pitch = wind * (0.02 * Math.sin(t * 0.61 + 2.7) + 0.015 * Math.sin(t * 1.31))
   out.wave = WAVE * wind
   out.wavePhase = t * 2.1 + 0.6 * Math.sin(t * 0.23)
-  out.flap = FLAP * wind
+  out.flap = FLAP * wind * (1 + GUST_FLAP * g)
   out.flapPhase = t * 5.2 + 0.8 * Math.sin(t * 0.41)
   return out
 }

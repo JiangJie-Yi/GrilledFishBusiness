@@ -10,7 +10,8 @@ import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
 import { keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
 import { isSupply, supplyName } from '@/game/stock/supplies'
-import { UI, nameIn } from '@/data/i18n'
+import { UI } from '@/data/i18n'
+import { ingredientName } from '@/data/storage'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
 import { buyingNow, isLate, lastCall, hoursEnd, crewPay, tallyPay } from '@/game/world/hours'
@@ -96,7 +97,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const tossed = Object.keys(stockRef.current).filter((k) => !isSupply(k) && !keepsDry(k)).map((k) => [k, tossRef.current(k)] as const).filter(([, n]) => n > 0)
         if (tossed.length && DISHES[active].id === d.id) talk('stock', UI[lang].tossed(personName(keeper ?? buyer, lang), tossed.map(([k, n]) => {
           const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
-          return `${(it ? nameIn(lang, it) : null) ?? k} ${n}`
+          return `${(it ? ingredientName(it, lang) : null) ?? k} ${n}`
         }).join('、')))
         // (item 787: bought only from an hour and a half before the hours (game/hours' buyingNow); the rest of the day what's gone off is thrown
         // out and nothing bought: from six in the morning on the chilled was bought at once, half gone by the opening and out the morning after)
@@ -118,9 +119,10 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           return next
         })
         if (DISHES[active].id === d.id) {
+          // (item 1665: what's ordered in, as the stock's cards name it: the ingredient, 鮮蝦 not 蝦串)
           const names = Object.entries(buy).map(([k, n]) => {
             const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
-            return `${(it ? nameIn(lang, it) : null) ?? supplyName(k, lang) ?? k} ${n}`
+            return `${(it ? ingredientName(it, lang) : null) ?? supplyName(k, lang) ?? k} ${n}`
           })
           talk('stock', UI[lang].restocked(personName(buyer, lang), names.join('、')))
           // (the manager's put through from the counter: said over his head, the stool's tablet to it at once (guestbar/register))

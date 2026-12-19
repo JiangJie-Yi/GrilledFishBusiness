@@ -1,0 +1,124 @@
+/* (item 1682) the speaker's card (ui/hud/SpeakerPlayer): its tag's paper, made a little player, up over the speaker's top */
+.speaker-player {
+  position: fixed;
+  z-index: 60;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  width: 232px;
+  padding: 7px 10px 6px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  color: var(--ink);
+  background: linear-gradient(90deg, #d9b97f, #e8cfa0 20%, #e8cfa0 80%, #d9b97f);
+  box-shadow: inset 0 0 0 1px rgb(59 42 32 / 0.2), 0 4px 10px -5px rgb(59 42 32 / 0.6);
+  font: 700 14px/1.15 var(--brush);
+  white-space: nowrap;
+  pointer-events: auto;
+  will-change: transform;
+  animation: tip-in 120ms ease-out;
+}
+
+.speaker-player small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-soft);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.speaker-player .sp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.speaker-player button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  background: rgb(59 42 32 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(59 42 32 / 0.22);
+  font: 700 12px/1 var(--brush);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.speaker-player button:hover:not(:disabled) { background: rgb(59 42 32 / 0.2); }
+.speaker-player button:disabled { opacity: 0.4; cursor: default; }
+
+.speaker-player .sp-power { padding: 4px 8px; }
+.speaker-player .sp-power.is-on { color: #fbf3e2; background: #7a4a24; }
+
+.speaker-player .sp-song {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.speaker-player .sp-step { flex: none; width: 24px; height: 22px; padding: 0; }
+
+.speaker-player .sp-name {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 13px;
+}
+
+.speaker-player .sp-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.speaker-player .sp-volume .game-icon { flex: none; }
+
+/* (the bar: a groove in the paper, filled with the shop's dark wood as far as it's turned up, a round knob on it) */
+.speaker-player .sp-volume input {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  margin: 0;
+  border-radius: 3px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(90deg, #7a4a24 var(--sp-fill, 35%), rgb(59 42 32 / 0.18) var(--sp-fill, 35%));
+  box-shadow: inset 0 1px 1px rgb(59 42 32 / 0.3);
+  cursor: pointer;
+}
+
+.speaker-player .sp-volume input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  -webkit-appearance: none;
+  appearance: none;
+  background: #fbf3e2;
+  box-shadow: 0 0 0 1.5px #7a4a24, 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.speaker-player .sp-volume input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fbf3e2;
+  box-shadow: 0 0 0 1.5px #7a4a24, 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.speaker-player .sp-pct {
+  flex: none;
+  width: 2.2em;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

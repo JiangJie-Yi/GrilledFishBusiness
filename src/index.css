@@ -43,4 +43,5 @@
 @import './styles/office-books.css';     /* the books' day by day, special skills, the rota */
 @import './styles/recipes.css';          /* the office's recipe book (item 1156) */
 @import './styles/icons-toasts.css';     /* the game's drawn icons, the view's name, 人事's 替換 */
+@import './styles/speaker-player.css';   /* the speaker's card: the music's switch, its songs, how loud (item 1682) */
 @import './styles/editor.css';           /* the shop's editor (editor.html) */

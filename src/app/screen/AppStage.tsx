@@ -22,7 +22,7 @@ import { MENU_MAX, type Entry } from '@/data/recipes'
 import { stampSound, tabSound } from '@/ui/kit/uiSound'
 import { entriesBySection } from '@/data/kitchenDishes'
 import { dutyDay } from '@/game/world/shopState'
-import { MEAL_COST, canPraise } from '@/game/staff/affinity'
+import { MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, canPraise, outingWait } from '@/game/staff/affinity'
 import { wageOf } from '@/game/staff/hiring'
 import { ChatLog } from '@/app/chatLog'
 import { DishSwitcher } from '@/ui/hud/DishSwitcher'
@@ -57,14 +57,14 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { chat, lang, notice, say } = chatCore
   const { goView, office, setOffice, setViewMenu, showRating, tillOpen, view, viewMenu } = viewCore
   const { cash, entriesOf, ledger, menuBy, setMenuBy } = moneyCore
-  const { ai, auto, hired, hoursToday, setAuto, setHired, shopRating, shopReviews, staffOf } = shopCore
+  const { ai, auto, hired, hiredOf, hoursToday, setAuto, setHired, shopRating, shopReviews, staffOf } = shopCore
   const { active, dish, setActive } = kitchenCore
   const { kcal, lastTry, notes, rating } = tastingPart
   const { editOn, hand, showFire, showFull } = panelsPart
   const { replayGuide } = guidePart
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
-  const { atmosNow, bossFatigue, changePay, gift, giveMeal, hire, lodge, lodgerCount, mealDay, pairs, payOf, praise, rollApplicants, rolls, stay } = staffPart
+  const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, stay } = staffPart
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
   const { menuByRef } = menuPart
@@ -183,8 +183,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                   <b className="money">{Math.round(drawerTotal(TILL_CASH.drawer)).toLocaleString()}</b></p>
                 <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{Math.round(ledger.offering ?? 0).toLocaleString()}</b></p>
                 <p><span>{tl(lang, '宣傳費（買評價）', '宣伝費（クチコミ）', 'Promotion (reviews)')}</span><b className="money">−{Math.round(ledger.promo ?? 0).toLocaleString()}</b></p>
-                {/* (item 696: what's gone on gifts for the staff) */}
-                <p><span>{tl(lang, '員工禮物', 'スタッフへの贈り物', 'Gifts for the staff')}</span><b className="money">−{Math.round(ledger.gift ?? 0).toLocaleString()}</b></p>
+                {/* (item 696: what's gone on gifts for the staff; item 1679, their dinners out and trips with it) */}
+                <p><span>{tl(lang, '員工福利', '福利厚生', 'Staff perks')}</span><b className="money">−{Math.round(ledger.gift ?? 0).toLocaleString()}</b></p>
                 {/* (and the rent, the delivery platform's cut and the card company's fee (item 210: a shop in Osaka)) */}
                 {([['revenue', ledger.revenue], ['foodCost', -ledger.food], ['fuel', -ledger.fuel], ['utility', -(ledger.utility ?? 0)], ['wage', -ledger.wage],
                   ['rent', -(ledger.rent ?? 0)], ['platform', -(ledger.platform ?? 0)], ['cardFee', -(ledger.cardFee ?? 0)]] as const)
@@ -248,7 +248,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             today={dutyDay(ai)}
             onShift={(w, k) => setHired((h) => ({ ...h, [dish.id]: { ...(h[dish.id] ?? {}), [w.id]: { ...h[dish.id][w.id], shift: k } } }))}
             shopOpen={ai}
-            pairs={pairs} atmos={atmosNow} mealDone={mealDay === dutyDay(ai)} mealCost={MEAL_COST * staffOf(dish.id).length}
+            pairs={pairs} ties={ties} atmos={atmosNow} mealWait={outingWait(mealDay, dutyDay(ai), MEAL_EVERY)} mealCost={MEAL_COST * staffOf(dish.id).length}
+            tripWait={outingWait(tripDay, dutyDay(ai), TRIP_EVERY)} tripCost={TRIP_COST * hiredOf(dish.id).length} onTrip={() => giveTrip(dish.id)}
             onPraise={(w) => praise(dish.id, w)} onMeal={() => giveMeal(dish.id)}
             praiseOk={(w) => canPraise(hoursToday(w.id), hired[dish.id]?.[w.id]?.praised === dutyDay(ai))} hoursOf={(w) => hoursToday(w.id)}
             bossFatigue={bossFatigue}

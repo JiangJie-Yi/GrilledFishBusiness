@@ -25,8 +25,10 @@ export const FIRST_GATE = {
   out: 1.4, in: 1.35, ease: 0.3,
   /** wholly as far as this either side of the doorway's middle line, and none of it past `side + ease` (going by on the floor's side) */
   side: 0.3,
-  /** how much narrower across he's drawn wholly in (his head 0.34 either side, his belly 0.31), how much taller, how much deeper front to back */
-  wide: 0.32, tall: 0.07, deep: 0.05,
+  // (item 1678, the owner's 「這樣不對吧! 門應該夠走」: the kitchen slid 0.4 off the till, the doorway's that much wider (0.96 to 1.36 at his feet,
+  // 0.9 to 1.3 at the bar top's lip, the marble 0.594 off its middle): his head (0.5 either side) and belly (0.45) go by as he is, 6 and 11 cm
+  // to spare, so he wasn't drawn in at all (wide, tall, deep 0); item 1691, the owner's 「我覺得這樣做狹窄空間的穿越很怪，動作請做細緻些。」:
+  // nor is he ever sized for it now (drawnIn gone): kept to the line, turned along it, his waddle held, his hands in)
   /** the line he's kept to through it: this far toward the till counter's side of the doorway's middle, the middle of what's clear at his
    * head's height (his head drawn in, 3.7 cm off the lip's end and the marble either side) */
   aim: 0.017,
@@ -43,7 +45,9 @@ export const FIRST_GATE = {
    * slowed to that over `slow`. Its leaf swung open toward him for them reaches 1.02 in on the line he's kept to and 1.15 at his belly's
    * side toward its hinge (0.62 and 0.76 out on the floor's side), his legs 0.45 before his feet: from 1.62 short of it he's clear. 12-13
    * he'd stopped 1.35 in to give way to one coming in from the floor, and the leaf they pushed swung 5 cm into his legs, twice */
-  wait: 2.1, hold: 1.7, slow: 0.4,
+  // (item 1678: the leaf as long again as the doorway's wider (0.47 to 0.67 of the bar's, 1.34 m), pushed open toward him it reaches 1.53 in
+  // past his legs' 0.45: stood 2.0 short, 2.4 asked)
+  wait: 2.4, hold: 2.0, slow: 0.4,
 } as const
 
 /** (item 1493) his turn at the first gate: gateTurn's measures, asked for from further off (FIRST_GATE.wait); his id among those taking it */
@@ -76,9 +80,6 @@ export function suckStep(s: { at: number; vel: number }, to: number, dt: number,
   }
   return s
 }
-
-/** his size drawn in `k` (0 to 1; a little past either as the spring easing it swings): across, up, front to back, as shares of his own */
-export const drawnIn = (k: number): [number, number, number] => [1 - FIRST_GATE.wide * k, 1 + FIRST_GATE.tall * k, 1 + FIRST_GATE.deep * k]
 
 /** on his way, drawn in `k`: where he's kept across it (`off` of the doorway's middle, the world's metres), eased onto the line through it */
 export const keptOn = (off: number, k: number) => off + (FIRST_GATE.aim - off) * unit(k)
