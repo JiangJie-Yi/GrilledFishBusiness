@@ -107,55 +107,134 @@ const pan = shapeOf((p) => {
     ring(p, j, [-0.033, y, z], [-1, 0, 0], [0, -(b[1] - a[1]) / l, (b[0] - a[0]) / l], 0.023, [0, 0.002, 0.002, 0.002, 0], [0, -0.002, -0.002, -0.002, 0])
   })
 })
-const SHAPES = [hung, flat, soak, roll, waistF, waistM, pan] as const
+/** (item 1718, the owner's 「抹布樣式要升級」) folded flat under the palm as it's pushed along: bunched up before and behind the hand, a ridge each side of
+ * it and its ends curled up off what it's on; flat under the palm itself (as `flat` there), so the hand on it stays where it was. Its underside no lower
+ * than flat's: it goes on no further into what it wipes */
+const rub = shapeOf((p) => {
+  ;[[-0.084, 0.06, 0.004, 0.0068], [-0.07, 0.073, 0.0012, 0.0112], [-0.03, 0.079, 0, 0.0068], [0.026, 0.079, 0, 0.0073], [0.068, 0.072, 0.0014, 0.0118], [0.086, 0.062, 0.0046, 0.0066]].forEach(([z, w, up, t], j) => {
+    const b = Math.min(t, 0.0073)
+    ring(p, j, [0, -FLAT_UNDER + up, z], RIGHT, UP, w, [0, t * 1.25, t * 0.75, t * 1.15, 0], [0, -b, -b, -b, 0])
+  })
+})
+const SHAPES = [hung, flat, soak, roll, waistF, waistM, pan, rub] as const
 /** which is which, in a mix of them */
-export const CLOTH_SHAPE = { hung: 0, flat: 1, soak: 2, roll: 3, waistF: 4, waistM: 5, pan: 6 } as const
+export const CLOTH_SHAPE = { hung: 0, flat: 1, soak: 2, roll: 3, waistF: 4, waistM: 5, pan: 6, rub: 7 } as const
 export const newMix = () => new Float32Array(SHAPES.length)
 
-/** the two kinds' pictures side by side: a bar cloth (台ふき), blue with fine waves and white bands at its ends (item 1216: white, it wasn't seen on the pale
- * wood beside the paper); a floor cloth (雑巾), unbleached cotton stitched in indigo round its edge and corner to corner */
-const ART = (() => {
-  if (typeof document === 'undefined') return null
-  const n = 128, c = document.createElement('canvas')
-  c.width = n * 2
-  c.height = n
-  const g = c.getContext('2d')!
-  g.fillStyle = '#4a86c2'
-  g.fillRect(0, 0, n, n)
-  g.lineWidth = 1.7
-  g.strokeStyle = 'rgba(224,240,255,0.42)'
-  for (let y = 4; y < n + 4; y += 9) {
-    g.beginPath()
-    for (let x = 0; x <= n; x += 2) g.lineTo(x, y + Math.sin((x / 16) * Math.PI) * 2.2)
-    g.stroke()
-  }
-  g.fillStyle = '#f2f5f4'
-  for (const [y, h] of [[8, 8], [20, 3], [n - 16, 8], [n - 23, 3]]) g.fillRect(0, y, n, h)
-  g.fillStyle = 'rgba(24,52,92,0.5)'
-  for (const [x, y, w, h] of [[0, 0, n, 3], [0, n - 3, n, 3], [0, 0, 3, n], [n - 3, 0, 3, n]]) g.fillRect(x, y, w, h)
+/** (item 1718, the owner's 「抹布樣式要升級」: it was a flat blue sheet, a blue plastic plate on the board) the two kinds' pictures side by side, drawn on a
+ * 128 a side and put down at twice that: a bar cloth (台ふき), the absorbent cotton ones of a Taiwanese shop: blue in a twill, a check of paler threads
+ * through it, white bands at its ends (item 1216: white, it wasn't seen on the pale wood beside the paper), bound round in navy tape and stitched along
+ * it; a floor cloth (雑巾), unbleached cotton, its weave, bound in a faded green, stitched in indigo round its edge and corner to corner, a stain or two.
+ * Over both, the creases of a cloth that's been wrung and used: a few long soft shadows painted in, and the same in its bumps (BUMP) */
+const ART_N = 128, ART_K = 2
+/** where each kind's creases run, in its 128 (from, bend, to; and dark or light) */
+const CREASES: Record<ClothKind, [number, number, number, number, number, number, boolean][]> = {
+  table: [[6, 30, 60, 42, 122, 26, true], [10, 86, 70, 70, 120, 98, false], [30, 4, 44, 60, 58, 124, true], [84, 10, 92, 64, 80, 122, false], [4, 58, 64, 66, 124, 60, true], [96, 20, 70, 50, 104, 110, true]],
+  floor: [[4, 40, 54, 26, 124, 46, true], [8, 94, 64, 84, 122, 104, true], [40, 6, 30, 64, 46, 122, false], [90, 4, 104, 70, 86, 124, true], [6, 66, 70, 58, 122, 74, false]],
+}
+/** a kind's cloth drawn into its square (`x0`, in the 128s), as its colours (`bump` false) or as its heights, white the higher (`bump` true) */
+function drawCloth(g: CanvasRenderingContext2D, x0: number, kind: ClothKind, bump: boolean) {
+  const n = ART_N, table = kind === 'table'
   g.save()
   g.beginPath()
-  g.rect(n, 0, n, n)
+  g.rect(x0, 0, n, n)
   g.clip()
-  g.fillStyle = '#ece6d6'
-  g.fillRect(n, 0, n, n)
-  g.strokeStyle = 'rgba(150,134,104,0.2)'
-  g.lineWidth = 1
-  for (let k = 2; k < n; k += 4) { g.beginPath(); g.moveTo(n + k, 0); g.lineTo(n + k, n); g.moveTo(n, k); g.lineTo(n * 2, k); g.stroke() }
-  g.strokeStyle = '#3c5a8c'
-  g.lineWidth = 2.6
-  g.setLineDash([7, 4.5])
-  for (const i of [8, 17]) g.strokeRect(n + i, i, n - i * 2, n - i * 2)
-  g.beginPath()
-  for (const [x0, x1] of [[20, n - 20], [n - 20, 20]]) { g.moveTo(n + x0, 20); g.lineTo(n + x1, n - 20) }
-  g.stroke()
+  g.translate(x0, 0)
+  g.fillStyle = bump ? '#808080' : table ? '#3d7cbd' : '#e4dccb'
+  g.fillRect(0, 0, n, n)
+  // (its weave: a twill's fine diagonals, the light and the dark in turn)
+  g.lineWidth = 0.5
+  for (let k = -n, i = 0; k < n; k += 1.5, i++) {
+    g.strokeStyle = bump ? (i % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.16)') : table ? (i % 2 ? 'rgba(160,200,240,0.16)' : 'rgba(10,30,70,0.14)') : (i % 2 ? 'rgba(255,252,240,0.22)' : 'rgba(120,104,76,0.14)')
+    g.beginPath(); g.moveTo(k, 0); g.lineTo(k + n, n); g.stroke()
+  }
+  if (table) {
+    // (the check: a paler thread's band each way, a darker one by it)
+    for (let a = 9; a < n; a += 16) for (const [o, w, c, b] of [[0, 2.2, 'rgba(214,232,252,0.34)', 'rgba(255,255,255,0.12)'], [2.6, 0.8, 'rgba(16,40,86,0.3)', 'rgba(0,0,0,0.08)']] as const) {
+      g.fillStyle = bump ? b : c
+      g.fillRect(a + o, 0, w, n)
+      g.fillRect(0, a + o, n, w)
+    }
+    // (its white bands at the ends, the twill still through them)
+    g.fillStyle = bump ? 'rgba(255,255,255,0.1)' : 'rgba(244,247,248,0.9)'
+    for (const [y, h] of [[8, 8], [20, 3], [n - 16, 8], [n - 23, 3]]) g.fillRect(0, y, n, h)
+  } else {
+    g.strokeStyle = bump ? 'rgba(255,255,255,0.12)' : 'rgba(150,134,104,0.22)'
+    g.lineWidth = 0.6
+    for (let k = 2; k < n; k += 3) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, n); g.moveTo(0, k); g.lineTo(n, k); g.stroke() }
+    if (!bump) for (const [x, y, r] of [[34, 78, 13], [92, 36, 9], [70, 100, 7]]) {
+      const s = g.createRadialGradient(x, y, 0, x, y, r)
+      s.addColorStop(0, 'rgba(150,118,70,0.16)'); s.addColorStop(1, 'rgba(150,118,70,0)')
+      g.fillStyle = s
+      g.fillRect(x - r, y - r, r * 2, r * 2)
+    }
+  }
+  // (the creases: soft, long)
+  g.filter = `blur(${bump ? 4 : 3}px)`
+  for (const [ax, ay, bx, by, cx, cy, dark] of CREASES[kind]) {
+    g.strokeStyle = bump ? (dark ? 'rgba(0,0,0,0.42)' : 'rgba(255,255,255,0.42)') : dark ? (table ? 'rgba(6,24,60,0.16)' : 'rgba(90,70,40,0.13)') : 'rgba(255,255,255,0.1)'
+    g.lineWidth = dark ? 5 : 7
+    g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo(bx, by, cx, cy); g.stroke()
+  }
+  g.filter = 'none'
+  // (bound round in tape, raised a little, stitched along its inner edge)
+  const tape = table ? 3.6 : 3
+  g.strokeStyle = bump ? 'rgba(255,255,255,0.55)' : table ? '#1f3d6e' : '#7f9286'
+  g.lineWidth = tape
+  g.strokeRect(tape / 2, tape / 2, n - tape, n - tape)
+  if (bump) { g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 0.7; g.strokeRect(tape + 0.4, tape + 0.4, n - 2 * tape - 0.8, n - 2 * tape - 0.8) }
+  g.setLineDash([2.6, 1.6])
+  g.lineWidth = 0.8
+  g.strokeStyle = bump ? 'rgba(0,0,0,0.5)' : table ? 'rgba(226,236,250,0.8)' : 'rgba(240,236,222,0.8)'
+  g.strokeRect(tape / 2, tape / 2, n - tape, n - tape)
+  if (!table) {
+    g.strokeStyle = bump ? 'rgba(0,0,0,0.45)' : '#3c5a8c'
+    g.lineWidth = 2.2
+    g.setLineDash([5.5, 3.2])
+    for (const i of [9, 17]) g.strokeRect(i, i, n - i * 2, n - i * 2)
+    g.beginPath()
+    for (const [a, b] of [[20, n - 20], [n - 20, 20]]) { g.moveTo(a, 20); g.lineTo(b, n - 20) }
+    g.stroke()
+  }
+  g.setLineDash([])
   g.restore()
-  const t = new THREE.CanvasTexture(c)
+}
+const artCanvas = (bump: boolean) => {
+  const c = document.createElement('canvas')
+  c.width = ART_N * 2 * ART_K
+  c.height = ART_N * ART_K
+  const g = c.getContext('2d', { willReadFrequently: bump })!
+  g.scale(ART_K, ART_K)
+  drawCloth(g, 0, 'table', bump)
+  drawCloth(g, ART_N, 'floor', bump)
+  return c
+}
+const ART = (() => {
+  if (typeof document === 'undefined') return null
+  const t = new THREE.CanvasTexture(artCanvas(false))
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 4
   return t
 })()
-export const CLOTH_MAT = new THREE.MeshToonMaterial({ vertexColors: true, ...(ART ? { map: ART } : {}) })
+/** its bumps as a normal map: each pixel's slope across and up its heights (the picture's up its v) */
+const BUMP = (() => {
+  if (typeof document === 'undefined') return null
+  const c = artCanvas(true), w = c.width, h = c.height, src = c.getContext('2d')!.getImageData(0, 0, w, h).data
+  const out = new ImageData(w, h), d = out.data, k = 2.2 / 255
+  const at = (x: number, y: number) => src[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4]
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const nx = -(at(x + 1, y) - at(x - 1, y)) * k, ny = (at(x, y + 1) - at(x, y - 1)) * k, l = Math.hypot(nx, ny, 1), i = (y * w + x) * 4
+    d[i] = (nx / l * 0.5 + 0.5) * 255; d[i + 1] = (ny / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255
+  }
+  const o = document.createElement('canvas')
+  o.width = w
+  o.height = h
+  o.getContext('2d')!.putImageData(out, 0, 0)
+  const t = new THREE.CanvasTexture(o)
+  t.anisotropy = 4
+  return t
+})()
+export const CLOTH_MAT = new THREE.MeshToonMaterial({ vertexColors: true, ...(ART ? { map: ART } : {}), ...(BUMP ? { normalMap: BUMP, normalScale: new THREE.Vector2(0.9, 0.9) } : {}) })
 /** a kind's picture across (its left to its right), a hair in from the other's */
 const artFrom = (kind: ClothKind) => (kind === 'table' ? 0.004 : 0.504), ART_WIDE = 0.492
 
@@ -175,9 +254,11 @@ function normals(pos: Float32Array, out: Float32Array) {
     out[i] /= l; out[i + 1] /= l; out[i + 2] /= l
   }
 }
-/** a cloth's look over its picture: a little browner the more it's wiped since it was washed, darker the wetter */
-function paint(to: Float32Array, from: number, n: number, used: number, wet: number) {
-  const u = Math.min(1, used / CLOTH_MUST), r = (1 - 0.1 * u) * (1 - 0.5 * wet), g = (1 - 0.15 * u) * (1 - 0.48 * wet), b = (1 - 0.24 * u) * (1 - 0.44 * wet)
+/** a cloth's look over its picture: a little browner the more it's wiped since it was washed, darker the wetter; and (item 1718) wet, its own colour the
+ * deeper for it, as wet cotton's is: a bar cloth's blue the bluer, a floor cloth's the greyer brown */
+const WET: Record<ClothKind, readonly [number, number, number]> = { table: [0.5, 0.42, 0.22], floor: [0.36, 0.38, 0.42] }
+function paint(to: Float32Array, from: number, n: number, used: number, wet: number, kind: ClothKind) {
+  const u = Math.min(1, used / CLOTH_MUST), d = WET[kind], r = (1 - 0.1 * u) * (1 - d[0] * wet), g = (1 - 0.15 * u) * (1 - d[1] * wet), b = (1 - 0.24 * u) * (1 - d[2] * wet)
   for (let i = from; i < from + n; i++) { to[i * 3] = r; to[i * 3 + 1] = g; to[i * 3 + 2] = b }
 }
 
@@ -197,7 +278,9 @@ export interface HeldCloth {
 export const newHeld = (): HeldCloth => ({ used: 0, wet: 0, k: 0, at: 0, flat: 0, soak: 0, roll: 0, turn: 0 })
 
 /** one a figure has: its own points, written again only as its shape or its look changes */
-export interface ClothMesh { mesh: THREE.Mesh; mix: Float32Array; was: Float32Array; used: number; wet: number }
+export interface ClothMesh { mesh: THREE.Mesh; kind: ClothKind; mix: Float32Array; was: Float32Array; used: number; wet: number
+  /** (item 1718) where the hand it's under was last frame, and how bunched up it is under it (0..1): it bunches as the hand pushes it along */
+  last: THREE.Vector3; rub: number }
 export function makeCloth(kind: ClothKind): ClothMesh {
   const g = new THREE.BufferGeometry(), uv = new Float32Array(POINTS * 2)
   for (let j = 0; j < RINGS; j++) for (let i = 0; i < ROUND; i++) { const k = (j * ROUND + i) * 2; uv[k] = artFrom(kind) + ART_WIDE * (ACROSS[i] + 1) / 2; uv[k + 1] = 1 - j / (RINGS - 1) }
@@ -211,7 +294,7 @@ export function makeCloth(kind: ClothKind): ClothMesh {
   mesh.visible = false
   mesh.receiveShadow = true
   mesh.raycast = () => {}
-  return { mesh, mix: newMix(), was: newMix().fill(-1), used: -1, wet: -1 }
+  return { mesh, kind, mix: newMix(), was: newMix().fill(-1), used: -1, wet: -1, last: new THREE.Vector3(), rub: 0 }
 }
 /** drawn as its `mix` of the shapes has it (shares adding up to one), and as used and as wet as it is */
 export function setCloth(c: ClothMesh, used: number, wet: number) {
@@ -231,7 +314,7 @@ export function setCloth(c: ClothMesh, used: number, wet: number) {
   if (used !== c.used || Math.abs(wet - c.wet) > 0.02) {
     c.used = used
     c.wet = wet
-    paint(at.color.array as Float32Array, 0, POINTS, used, wet)
+    paint(at.color.array as Float32Array, 0, POINTS, used, wet, c.kind)
     at.color.needsUpdate = true
   }
 }
@@ -239,7 +322,7 @@ export function setCloth(c: ClothMesh, used: number, wet: number) {
 /** a peg of the rack's (its own frame): where its cloth's held, how its cloth's turned, its size and which way round (no two alike) */
 export interface Peg { at: THREE.Vector3; turn: number; size: number; flip: boolean; kind: ClothKind }
 /** the cloths on their pegs, one draw: each its points and its tape's loop round the peg; one that's out has its points all in one place */
-export interface ClothRack { geo: THREE.BufferGeometry; home: Float32Array; shown: boolean[]; used: number[]; wet: number[] }
+export interface ClothRack { geo: THREE.BufferGeometry; home: Float32Array; kinds: ClothKind[]; shown: boolean[]; used: number[]; wet: number[] }
 /** the loop it hangs by: a strip up each side of the hook's iron and over it, its ends in the cloth's gathers (6 triangles, facing out) */
 const LOOP = [[-0.0098, -0.016], [-0.0098, 0.0087], [0.0098, 0.0087], [0.0098, -0.016], [-0.0056, -0.016], [-0.0056, 0.0045], [0.0056, 0.0045], [0.0056, -0.016]]
 const LOOP_FACES = [0, 4, 1, 4, 5, 1, 1, 5, 2, 5, 6, 2, 2, 6, 3, 6, 7, 3]
@@ -270,7 +353,7 @@ export function makeRack(pegs: readonly Peg[], scale: number): ClothRack {
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * EACH * 3).fill(1), 3))
   geo.setIndex(idx)
   geo.computeBoundingSphere()
-  return { geo, home: pos.slice(), shown: pegs.map(() => true), used: pegs.map(() => 0), wet: pegs.map(() => 0) }
+  return { geo, home: pos.slice(), kinds: pegs.map((p) => p.kind), shown: pegs.map(() => true), used: pegs.map(() => 0), wet: pegs.map(() => 0) }
 }
 /** a peg's cloth on it or out, and as used and as wet as it is */
 export function setPeg(r: ClothRack, k: number, shown: boolean, used: number, wet: number) {
@@ -284,7 +367,80 @@ export function setPeg(r: ClothRack, k: number, shown: boolean, used: number, we
   if (used !== r.used[k] || Math.abs(wet - r.wet[k]) > 0.01 || (!wet && r.wet[k])) {
     r.used[k] = used
     r.wet[k] = wet
-    paint(r.geo.attributes.color.array as Float32Array, k * EACH, EACH, used, wet)
+    paint(r.geo.attributes.color.array as Float32Array, k * EACH, EACH, used, wet, r.kinds[k])
     r.geo.attributes.color.needsUpdate = true
   }
+}
+
+/**
+ * (item 1718, the owner's 「抹布樣式要升級」: the boss's left lying on his board was a rounded box, a blue plastic plate) one folded and laid down on what it's
+ * on: a towel folded in three, `w` along its folds, `d` across them, `t` high (its middle where its middle's to be, its underside half a millimetre over
+ * where its foot's to be: never in what it's on, nor in its face's plane). Seen across: its fold rounded on its far side (+z); on its near side its three
+ * layers' edges in steps, the top one's in from the middle one's, that one's in from the bottom one's; its top's middle risen in a crease across it, its
+ * top layer's corners curled up off the one under it (the one at -x the more), its edges not quite straight. Cut across in four places (13 points round,
+ * 100 triangles: its two ends filled by ear-clipping, no fan into one point). Its picture the kind's own, its top layer's end band by its top edge, the
+ * other end's by its layers' edges; as wet as `wet` is (in its points' colours: CLOTH_MAT's, the picture and the creases the hooks' and the hands' have)
+ */
+const FOOT = 0.0005
+export function foldedCloth(kind: ClothKind, w: number, t: number, d: number, wet: number): THREE.BufferGeometry {
+  const h = d / 2, L = t / 3, r = t / 2, s = Math.min(0.13 * d, 2.4 * t), bump = 0.08 * t
+  // (round it: the top layer's edge, along its top, over its fold, back along its underside; then up its near side over the layers' steps)
+  const A: [number, number][] = [[-h + s, t / 2 - 0.5 * L], [-h + s + 0.6 * L, t / 2], [-0.1 * h, t / 2 + bump], [h - r, t / 2], [h - 0.29 * r, t / 2 - 0.29 * r], [h, 0], [h - 0.29 * r, -t / 2 + 0.29 * r], [h - r, -t / 2], [-h, -t / 2]]
+  const B: [number, number][] = [[-h, -t / 2], [-h, -t / 2 + L], [-h + s / 2, -t / 2 + L], [-h + s / 2, t / 2 - L], [-h + s, t / 2 - L], [-h + s, t / 2 - 0.5 * L]]
+  /** which points are the top layer's, which the middle one's: they're lifted at the corners */
+  const TOP_A = [1, 1, 0.5, 0, 0, 0, 0, 0, 0], TOP_B = [0, 0, 0, 0.35, 1, 1]
+  const XS = [-0.5, -1 / 6, 1 / 6, 0.5]
+  /** each cut: how far its top layer's curled up (of t), its crease's rise (of t) and where across (of h), its top layer's edge in or out (of s), its fold out */
+  const CUT = [[0.24, 0, 0, 0.12, -0.01], [0.02, 0.12, -0.08, -0.12, 0.015], [0, -0.06, 0.1, 0.1, 0], [0.13, 0, 0, -0.05, 0.01]]
+  const un = 3 * d, arc = (l: [number, number][]) => l.map((_, i) => l.slice(1, i + 1).reduce((a, p, k) => a + Math.hypot(p[0] - l[k][0], p[1] - l[k][1]), 0))
+  const vA = arc(A).map((a) => 0.975 - a / un), vB = arc(B).map((a) => 0.02 + a / un)
+  const pos: number[] = [], uv: number[] = [], idx: number[] = []
+  const u0 = artFrom(kind), at = (z: number, y: number, top: number, c: number, edge: boolean, fold: boolean, crest: boolean) => {
+    const [lift, rise, along, inOut, out] = CUT[c]
+    return [z + (edge ? inOut * s : 0) + (crest ? along * h : 0) + (fold ? out * h : 0), y + top * lift * t + (crest ? rise * t : 0) + (c === 3 && fold && y > 0 ? 0.06 * t : 0)]
+  }
+  const put = (l: [number, number][], v: number[], top: number[], edgeOf: (i: number) => boolean, foldOf: (i: number) => boolean, crestAt: number) => {
+    const from = pos.length / 3
+    XS.forEach((f, c) => l.forEach(([z, y], i) => {
+      const [zz, yy] = at(z, y, top[i], c, edgeOf(i), foldOf(i), i === crestAt)
+      pos.push(f * w, yy + FOOT, zz)
+      uv.push(u0 + ART_WIDE * (f + 0.5), v[i])
+    }))
+    const n = l.length
+    for (let c = 0; c < XS.length - 1; c++) for (let i = 0; i < n - 1; i++) {
+      const a = from + c * n + i, b = a + 1, a2 = a + n, b2 = b + n
+      idx.push(a, b, b2, a, b2, a2)
+    }
+  }
+  put(A, vA, TOP_A, (i) => i <= 1, (i) => i >= 3 && i <= 6, 2)
+  put(B, vB, TOP_B, (i) => i >= 4, () => false, -1)
+  // (its two ends: the points round it once, filled in)
+  const ring = [...A.slice(0, -1).map((p, i) => ({ p, top: TOP_A[i], edge: i <= 1, fold: i >= 3 && i <= 6, crest: i === 2, v: vA[i] })),
+    ...B.slice(0, -1).map((p, i) => ({ p, top: TOP_B[i], edge: i >= 4, fold: false, crest: false, v: vB[i] }))]
+  const tris = THREE.ShapeUtils.triangulateShape(ring.map(({ p }) => new THREE.Vector2(p[0], p[1])), [])
+  for (const c of [0, XS.length - 1]) {
+    const from = pos.length / 3, f = XS[c]
+    for (const q of ring) {
+      const [zz, yy] = at(q.p[0], q.p[1], q.top, c, q.edge, q.fold, q.crest)
+      pos.push(f * w, yy + FOOT, zz)
+      uv.push(u0 + ART_WIDE * (f + 0.5), q.v)
+    }
+    for (const [a, b, e] of tris) {
+      // (facing out of its end)
+      const ax = pos[(from + a) * 3 + 2], ay = pos[(from + a) * 3 + 1], bx = pos[(from + b) * 3 + 2], by = pos[(from + b) * 3 + 1], ex = pos[(from + e) * 3 + 2], ey = pos[(from + e) * 3 + 1]
+      const cross = (by - ay) * (ex - ax) - (bx - ax) * (ey - ay)
+      if ((cross > 0) === (f > 0)) idx.push(from + a, from + b, from + e)
+      else idx.push(from + a, from + e, from + b)
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  const col = new Float32Array(pos.length)
+  paint(col, 0, pos.length / 3, 0, wet, kind)
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  g.computeBoundingSphere()
+  return g
 }

@@ -1,9 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
+import { CLOTH_MAT, foldedCloth } from '@/scene/props/clothShapes'
 import { newPrepNow, prepAt, PRESS_AT } from '@/game/staff/tillPrep'
 import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { Omamori } from '@/shops/grill/decor/Omamori'
@@ -377,9 +377,9 @@ const PREP_UNDER = 0.055, PREP_LIFT = 0.035, PREP_SLIDE = 0.03, PREP_OTHER_X = -
 const PREP_RIM = { coin: 0.039 * REG_SC, note: 0.05 * REG_SC }, PREP_FRONT_Y = 0.074, PREP_FRONT_IZ = -0.172, PREP_PUSH_IZ = -0.2525
 const PREP_CLOTH = [0.16, 0.0075, 0.1] as const, PREP_GRIP = 0.022
 const PREP_PATCH_X = [-0.03, 0.09, 0.21], PREP_PATCH_Z = 0.391, PREP_ALONG = 0.035, PREP_IN = 0.022, PREP_REST = new THREE.Vector3(-0.17, 0, 0.055)
-const PREP_CLOTH_GEO = new RoundedBoxGeometry(PREP_CLOTH[0], PREP_CLOTH[1], PREP_CLOTH[2], 1, 0.002)
-const PREP_CLOTH_MAT = new THREE.MeshToonMaterial({ color: '#3f78b5' })
-if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(PREP_CLOTH_GEO, PREP_CLOTH_MAT)); warmLater(g) }
+// (item 1718, the owner's 「抹布樣式要升級」: a rounded box in the rag's blue) a bar cloth folded in three, the servers' own (scene/props/clothShapes), damp
+const PREP_CLOTH_GEO = foldedCloth('table', PREP_CLOTH[0], PREP_CLOTH[1], PREP_CLOTH[2], 0.3)
+if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(PREP_CLOTH_GEO, CLOTH_MAT)); warmLater(g) }
 const PREP_V = new THREE.Vector3(), PREP_W = new THREE.Vector3(), PREP_KEY = new THREE.Vector3(), PREP_NOW = newPrepNow()
 /**
  * (item 1356, the owner's 「如果有找零錢的話，記得員工要拿零錢盤並把錢放在上面給客人，以及與客人的互動」, and item 1382, his 「放在零錢盤上給
@@ -1278,7 +1278,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       {HELD.phone && <primitive object={HELD.phone} />}
       {HELD.card && <primitive object={HELD.card} />}
       {/* (item 1238: the cashier's cloth, out as she wipes the counter before the doors open) */}
-      <mesh ref={prepCloth} name="till-prep-cloth" geometry={PREP_CLOTH_GEO} material={PREP_CLOTH_MAT} visible={false} raycast={NO_RAY} />
+      <mesh ref={prepCloth} name="till-prep-cloth" geometry={PREP_CLOTH_GEO} material={CLOTH_MAT} visible={false} raycast={NO_RAY} />
       {/* (the change on the tray (item 1356: laid out in the tray's own frame, its group turned as the tray is): the notes along it, the coins
           in a row or two beside them) */}
       <group ref={change} visible={false}>

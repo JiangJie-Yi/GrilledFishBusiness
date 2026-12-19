@@ -297,6 +297,9 @@ function poseSweepSet(broom: THREE.Object3D, pan: THREE.Object3D, job: SweepJob 
   broom.position.lerpVectors(SET_HANG, SET_B, e)
   broom.quaternion.copy(SET_LEVEL).slerp(SET_Q, e)
 }
+/** (item 1718) how far the hand goes in a frame (their own units) for the cloth under it to be bunched up all it is, and how much that is; how quickly
+ * it goes over to how bunched it is for that, each frame */
+const RUB_MOVE = 0.006, RUB_MOST = 0.85, RUB_EASE = 0.2
 const HOME_P = new THREE.Vector3(), HOME_Q = new THREE.Quaternion(), HELD_P = new THREE.Vector3(), HELD_Q = new THREE.Quaternion(), HELD_SWAY = new THREE.Quaternion()
 /**
  * (item 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿…」) a cloth of theirs (scene/props/clothShapes) where their hands are drawn this frame: `k` of the way
@@ -308,7 +311,13 @@ function poseHeld(c: ClothMesh, held: HeldCloth, k: number, home: number, hand: 
   m.fill(0)
   m[home] = 1 - k
   m[CLOTH_SHAPE.hung] = k * hang
-  m[CLOTH_SHAPE.flat] = k * held.flat
+  // (item 1718, the owner's 「抹布樣式要升級」: flat under the palm, bunched up as the hand pushes it along and smoothed out again as it stops)
+  const moved = c.last.distanceTo(hand)
+  c.last.copy(hand)
+  c.rub += ((held.flat > 0.5 && moved < 0.05 ? Math.min(1, moved / RUB_MOVE) : 0) - c.rub) * RUB_EASE
+  if (c.rub < 0.01) c.rub = 0
+  m[CLOTH_SHAPE.flat] = k * held.flat * (1 - RUB_MOST * c.rub)
+  m[CLOTH_SHAPE.rub] = k * held.flat * RUB_MOST * c.rub
   m[CLOTH_SHAPE.soak] = k * held.soak
   m[CLOTH_SHAPE.roll] = k * held.roll
   setCloth(c, held.used, held.wet)
