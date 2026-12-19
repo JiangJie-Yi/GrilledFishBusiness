@@ -265,3 +265,50 @@ export function screechSound(at: THREE.Vector3, len = 2) {
   n.connect(hp).connect(o)
   n.start(t)
 }
+
+/**
+ * (item 1705, a fight's scuffle a cartoon's brawl: game/world/catBrawl) its cloud bursting out round the two: a soft low thump under a
+ * puff of breath falling away (a cushion hit), or (`small`) its breaking up, a breath only, softer
+ */
+export function poofSound(at: THREE.Vector3, small = false) {
+  const a = ctx()
+  const { near, pan } = fightHeard(at)
+  if (!a || near < 0.02 || !gate(small ? 'cat-poof-small' : 'cat-poof', 250)) return
+  const t = a.currentTime, len = small ? 0.35 : 0.5
+  const o = out(a, (small ? 0.08 : 0.16) * near, pan)
+  const n = breath(a, len, (x) => (x < 0.04 ? x / 0.04 : Math.exp(-(x - 0.04) * (small ? 6 : 8))))
+  const lp = a.createBiquadFilter()
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(small ? 1400 : 2400, t); lp.frequency.exponentialRampToValueAtTime(300, t + len)
+  n.connect(lp).connect(o)
+  n.start(t)
+  if (small) return
+  const v = a.createOscillator(), env = a.createGain()
+  v.type = 'sine'
+  v.frequency.setValueAtTime(150, t); v.frequency.exponentialRampToValueAtTime(55, t + 0.18)
+  env.gain.setValueAtTime(0.0001, t)
+  env.gain.exponentialRampToValueAtTime(0.9, t + 0.01)
+  env.gain.exponentialRampToValueAtTime(0.0001, t + 0.22)
+  v.connect(env).connect(o)
+  v.start(t); v.stop(t + 0.25)
+}
+/** (item 1705) a blow landing in the brawl (a star out of the cloud): a quick dull thwack, a bonk falling in pitch */
+export function thwackSound(at: THREE.Vector3, pitch = 1) {
+  const a = ctx()
+  const { near, pan } = fightHeard(at)
+  if (!a || near < 0.02 || !gate('cat-thwack', 90)) return
+  const t = a.currentTime
+  const o = out(a, 0.11 * near, pan)
+  const v = a.createOscillator(), env = a.createGain()
+  v.type = 'triangle'
+  v.frequency.setValueAtTime(520 * pitch, t); v.frequency.exponentialRampToValueAtTime(190 * pitch, t + 0.09)
+  env.gain.setValueAtTime(0.0001, t)
+  env.gain.exponentialRampToValueAtTime(0.7, t + 0.005)
+  env.gain.exponentialRampToValueAtTime(0.0001, t + 0.12)
+  v.connect(env).connect(o)
+  v.start(t); v.stop(t + 0.14)
+  const n = breath(a, 0.05, (x) => 1 - x)
+  const bp = a.createBiquadFilter()
+  bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.9
+  n.connect(bp).connect(o)
+  n.start(t)
+}

@@ -15,6 +15,11 @@ const onMac = typeof navigator !== 'undefined' && isMac(navigator.platform, navi
  * them at 1024); at 512 they're about a third of that) */
 export const texCap = () => asked > 0 ? asked : (onMac || lowPower() || QUALITY.tier !== 'high') ? 512 : 1024
 
+/** the anisotropic filtering a picture's given that was left at three's 1 (item 1708, the owner's 「貼圖品質要再提升」: of the pixels the shop's
+ * pictures covered in views 1 to 9, 72% were drawn with none, the bar's top, the benches, the plate racks and the sink's basket seen
+ * slantwise among them, tests/e2e/_tex1708.mjs); less on the levels below, where the GPU's the weaker */
+export const texAniso = () => QUALITY.tier === 'high' ? 8 : QUALITY.tier === 'medium' ? 4 : 1
+
 type Picture = HTMLCanvasElement | OffscreenCanvas | ImageBitmap | HTMLImageElement
 const isPicture = (x: unknown): x is Picture => (typeof HTMLCanvasElement !== 'undefined' && x instanceof HTMLCanvasElement)
   || (typeof OffscreenCanvas !== 'undefined' && x instanceof OffscreenCanvas)
@@ -35,6 +40,8 @@ function shrink(full: Picture, small: HTMLCanvasElement) {
 /** the texture's picture brought within the cap (once per picture) */
 export function capTexture(t: THREE.Texture | null | undefined) {
   if (!t || !t.isTexture || (t as THREE.DataTexture).isDataTexture || (t as THREE.CubeTexture).isCubeTexture || t.isRenderTargetTexture) return
+  // (before its first upload, as its size: three sets the filtering as it uploads)
+  if (t.anisotropy <= 1) t.anisotropy = texAniso()
   const src = t.source
   if (done.has(src)) return
   // (a compressed picture (a model's KTX2, item 571) can't be drawn smaller: its own smaller levels taken instead, the top ones left out
