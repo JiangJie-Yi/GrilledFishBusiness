@@ -41,7 +41,10 @@ export type Rota = { fatigue: number; shift?: Shift; streak?: number; last?: num
   giftDay?: number; giftLast?: string; gifts?: Record<string, string>; companion?: boolean; compAsk?: number; compNo?: number
   bondLog?: BondNote[]
   /** (items 770, 796, game/afterWork) the business day of their last hour with the owner after work, and of his last word of thanks */
-  afterDay?: number; thankDay?: number }
+  afterDay?: number; thankDay?: number
+  /** (item 1694, game/staff/scold) the business days they were told off by the owner (the last SCOLD_KEEP of them), and the day of his last
+   * word of thanks to them after a rush */
+  scolds?: number[]; cheered?: number }
 /** a thing that moved someone's bond (item 696): the business day, what (praise, meal, gift, raise, cut, lodgeYes, lodgeNo, stayYes, stayNo,
  * night, day: the day's own ups and downs together), by how much, the gift if it was one */
 export type BondNote = { d: number; k: string; v: number; g?: string }
