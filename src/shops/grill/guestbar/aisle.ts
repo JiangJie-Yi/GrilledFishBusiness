@@ -17,7 +17,8 @@ export const WALL_PAST = 0.3
 const WALL_REACH: Record<string, number> = { shoecab: 0.35 }
 const WALL_V = new THREE.Vector3(), WALL_INV = new THREE.Matrix4()
 /** (and where they stood when last measured, `sig`; when that was, `full`; when those not found were last looked for, `looked`) */
-export type WallKeep = { at: number; boxes: { a0: number; a1: number; front: number; reach?: number }[]; roots: Map<string, THREE.Object3D>; sig: number; full: number; looked: number }
+// (item 1646: each with its piece's id, the owner's way through the genkan kept off the shoe cupboard alone)
+export type WallKeep = { at: number; boxes: { a0: number; a1: number; front: number; reach?: number; id?: string }[]; roots: Map<string, THREE.Object3D>; sig: number; full: number; looked: number }
 /** (item 1494) how far past a piece's ends what reaches further than a body is kept off it too: a hand's or a bag's breadth at their side (past that, their body's half,
  * round its corner, as by any of them: kept so a body's half past its ends, those coming in at the door or up to the genkan's step had no room to step its way there) */
 const REACH_PAST = 0.1
@@ -92,7 +93,7 @@ export function measureWall(scene: THREE.Object3D, frame: THREE.Object3D, c: { a
         if (ly > front) front = ly
       }
     })
-    if (front > -Infinity) keep.boxes.push({ a0, a1, front, reach: WALL_REACH[id] ?? 0 })
+    if (front > -Infinity) keep.boxes.push({ a0, a1, front, reach: WALL_REACH[id] ?? 0, id })
   }
 }
 /** a server's half width (their round body; their hands hanging out past it as they walk): the bar's measure */

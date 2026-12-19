@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import type { Rect } from '@/game/kitchen/kitchenPath'
 import { suckStep } from '@/game/staff/firstGate'
 import { BESIDE, TIGHT, gateHands, stepGateHands, type HandWay } from '@/game/staff/gateHands'
-import { besideFelt, besideWay, drawnFor, evenly, lengthOf, roomAt, roomBeside, roomFelt, roomOn, roomyWay } from '@/game/staff/roomyWay'
+import { besideFelt, besideWay, drawnFor, evenly, lengthOf, roomAt, roomBeside, roomFelt, roomOn, roomyWay, skirtWall, type WallBox } from '@/game/staff/roomyWay'
 
 // (item 1458: on his way from the fire to the bar's first gate the owner went through the used skewers' bucket, the bin under it, the serving counter
 // and the warmer: the crew's way, as wide as they are)
@@ -278,5 +278,58 @@ feature('出了櫃檯尾的閘門沿走道到玄關：伸手會碰到擺設的�
       expect(room[1]).toBeCloseTo(AISLE[0].z0 - 2.45, 2)
     })
     and('兩邊都沒東西：Infinity', () => { expect(roomFelt([[0.5, 1.0], [0.5, 1.1]], aisleTaken, 1, 0.3, 0.02)[0]).toBe(Infinity) })
+  })
+})
+
+// (item 1646) by the shoe cupboard in the way in's genkan, the first counter's frame turned flat: x along the wall toward the door, z out from the wall.
+// The cupboard against it from 0 to 1 along, its front 0.37 out; his way along the aisle 0.62 out, over toward the wall to the door's middle line
+// (0.45 out) past the cupboard's end, along that out through the door (the doorway, held as it is)
+const CUPBOARD: WallBox[] = [{ a0: 0, a1: 1, front: 0.37 }]
+const PAST: P[] = [[-1, 0.62], [0.8, 0.62], [1.25, 0.45], [2, 0.45]]
+/** how far (x, z) is from what stands against the wall: a box from the wall out to its front */
+const offBox = (b: WallBox, [x, z]: P) => { const d = x < b.a0 ? b.a0 - x : x > b.a1 ? x - b.a1 : 0; return z >= b.front ? Math.hypot(d, z - b.front) : d }
+/** his lower body's half where the cupboard is, and a centimetre */
+const KEEP = 0.19
+
+feature('進出玄關：路離鞋櫃正面和轉角都留他一個身寬（第 1646 項）', () => {
+  scenario('從走道斜進門口那段經過鞋櫃角：繞著它的角走，不切進去', ({ given, when, then, and }) => {
+    given('原本的路斜過鞋櫃那頭的角，最近只有 ' + Math.min(...evenly(PAST, 0.005).map((p) => offBox(CUPBOARD[0], p))).toFixed(2), () => {
+      expect(Math.min(...evenly(PAST, 0.005).map((p) => offBox(CUPBOARD[0], p)))).toBeLessThan(KEEP)
+    })
+    when('照鞋櫃的位置重新鋪，門口那段（最後 0.75）照原樣', (w) => { w.way = skirtWall(PAST, CUPBOARD, KEEP, 0.01, [0, 0.75]) })
+    then('一路上每一點離鞋櫃（正面、角）都至少那麼遠', (w) => {
+      for (const p of evenly(w.way as P[], 0.005)) expect(offBox(CUPBOARD[0], p), `走到 ${p[0].toFixed(3)}`).toBeGreaterThanOrEqual(KEEP - 1e-3)
+    })
+    and('起點、終點、門口那段都照原樣', (w) => {
+      const way = w.way as P[]
+      expect(way[0]).toEqual(PAST[0]); expect(way[way.length - 1]).toEqual(PAST[PAST.length - 1])
+      for (const p of evenly(w.way as P[], 0.01)) if (p[0] >= 1.26) expect(p[1]).toBeCloseTo(0.45, 6)
+    })
+    and('只往離牆的方向挪，挪的只是從走道上那個轉彎斜向門口的那一段', (w) => {
+      const before = (x: number) => (x <= 0.8 ? 0.62 : x <= 1.25 ? 0.62 - ((x - 0.8) * 0.17) / 0.45 : 0.45)
+      for (const p of evenly(w.way as P[], 0.01)) {
+        expect(p[1], `走到 ${p[0].toFixed(3)}`).toBeGreaterThanOrEqual(before(p[0]) - 1e-6)
+        if (p[0] <= 0.8 || p[0] >= 1.25) expect(p[1], `走到 ${p[0].toFixed(3)}`).toBeCloseTo(before(p[0]), 6)
+      }
+    })
+    and('路變長不到 1 公分；那段一路只往牆那邊轉、不左右折，最急的轉彎（三十公分內）不到 35 度（原來 21 度）', (w) => {
+      const way = w.way as P[]
+      expect(lengthOf(way) - lengthOf(PAST)).toBeLessThan(0.01)
+      way.forEach((p, i) => {
+        if (i === 0 || i === way.length - 1 || p[0] < 0.8 - 1e-6 || p[0] > 1.25 - 1e-6) return
+        const [u, v] = [way[i - 1], way[i + 1]]
+        expect((p[0] - u[0]) * (v[1] - p[1]) - (p[1] - u[1]) * (v[0] - p[0]), `走到 ${p[0].toFixed(3)}`).toBeLessThanOrEqual(1e-12)
+      })
+      expect(sharpest(PAST)).toBeLessThan(21)
+      expect(sharpest(way)).toBeLessThan(35)
+    })
+  })
+
+  scenario('離得夠遠就照原路走；沒有擺設也照原路', ({ then, and }) => {
+    then('一路都離鞋櫃夠遠', () => {
+      const way: P[] = [[-1, 0.62], [2, 0.62]]
+      expect(skirtWall(way, CUPBOARD, KEEP, 0.01)).toEqual(way)
+    })
+    and('沒量到靠牆的擺設', () => { expect(skirtWall(PAST, [], KEEP, 0.01)).toEqual(PAST) })
   })
 })

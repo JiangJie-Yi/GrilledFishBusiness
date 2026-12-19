@@ -226,6 +226,90 @@ export function besideFelt(places: readonly P[], taken: (x: number, z: number) =
   })
   return by
 }
+/** (item 1646) what stands against a wall by a way (guestbar/aisle's measureWall has the first counter's aisle's so): from `a0` to `a1` along the wall
+ * (x), out from it as far as `front` (z: + out from the wall); skirtWall keeps a way off it */
+export type WallBox = { a0: number; a1: number; front: number }
+/** (item 1646) how much further out than asked a way's put where it's moved: between its points round a corner's round it's a little inside it */
+const WALL_SPARE = 0.002
+/**
+ * (item 1646) A way (its corners; x along the wall, z out from it) kept `clear` off what stands against the wall (`boxes`), its front and round the
+ * corners of its ends: where it's nearer than that, it's drawn tight from its corner before there to its corner after, as a string pulled round
+ * what's by it (out from the wall no further than it takes, nowhere nearer it than it was, turning the one way all along there), the rest of it as
+ * it was; looked at every `step` along it. Its first and last `hold` (along it) left as they were: the doorway it goes through. From the aisle in through the way in's genkan he went straight from its middle to the door's, by the shoe cupboard's end, his
+ * body 2.2 cm into its front (tests/e2e/_trips1646.mjs outside git, 12-19; item 1678's kitchen slid on, his size his own: drawn in before)
+ */
+export function skirtWall(way: readonly P[], boxes: readonly WallBox[], clear: number, step: number, hold: readonly [number, number] = [0, 0]): P[] {
+  const was = way.map((p): P => [p[0], p[1]]), len = lengthOf(was), h0 = Math.max(0, hold[0]), h1 = Math.max(0, hold[1])
+  if (!boxes.length || way.length < 2 || len - h0 - h1 < step * 2) return was
+  // (between what's held of it at either end, looked at every step: its ends there stay, as what's held does)
+  const [A, a] = along(was, h0), [B, b] = along(was, len - h1), mid: P[] = [A, ...was.slice(a, b), B]
+  const ml = lengthOf(mid), pts = evenly(mid, step), n = pts.length - 1, moved = new Uint8Array(n + 1)
+  const r = clear + WALL_SPARE
+  /** how far out from the wall it's to be at x (-Infinity: nothing there) */
+  const need = (x: number) => {
+    let z = -Infinity
+    for (const box of boxes) {
+      const d = x < box.a0 ? box.a0 - x : x > box.a1 ? x - box.a1 : 0
+      if (d < r) z = Math.max(z, box.front + Math.sqrt(r * r - d * d))
+    }
+    return z
+  }
+  for (let k = 1; k < n; k++) { const z = need(pts[k][0]); if (pts[k][1] < z) { pts[k][1] = z; moved[k] = 1 } }
+  if (!moved.includes(1)) return was
+  // (each stretch of it moved, from the last of its corners before it that's far enough off to the first after it (the held ends, if there's
+  // none); stretches whose corners are within another's taken with it)
+  const at = mid.map((_, i) => lengthOf(mid.slice(0, i + 1))), offIt = (p: P) => p[1] >= need(p[0]), spans: [number, number][] = []
+  for (let k = 1; k < n; k++) {
+    if (!moved[k]) continue
+    let j = k
+    while (moved[j + 1]) j++
+    const s0 = (ml * (k - 1)) / n, s1 = (ml * (j + 1)) / n
+    let i0 = 0, i1 = mid.length - 1
+    for (let i = 1; i < mid.length - 1; i++) if (at[i] <= s0 + 1e-9 && offIt(mid[i])) i0 = i
+    for (let i = mid.length - 2; i > 0; i--) if (at[i] >= s1 - 1e-9 && offIt(mid[i])) i1 = i
+    const last = spans[spans.length - 1]
+    if (last && i0 < last[1]) last[1] = Math.max(last[1], i1)
+    else spans.push([i0, i1])
+    k = j
+  }
+  const out: P[] = []
+  const put = (p: P) => { if (!out.length || far(out[out.length - 1], p) > 1e-9) out.push(p) }
+  let c = 0
+  for (const [i0, i1] of spans) {
+    while (c < i0) put(mid[c++])
+    // (its corners there and its points between, each as far out as it's to be, the string pulled over them)
+    const its: P[] = [mid[i0]]
+    let k = 0
+    while (k <= n && (ml * k) / n <= at[i0] + 1e-9) k++
+    for (let i = i0 + 1; i <= i1; i++) {
+      for (; k <= n && (ml * k) / n < at[i] - 1e-9; k++) its.push(pts[k])
+      while (k <= n && (ml * k) / n <= at[i] + 1e-9) k++
+      const p = mid[i], z = need(p[0])
+      its.push(i < i1 && p[1] < z ? [p[0], z] : p)
+    }
+    for (const p of drawnTight(its)) put(p)
+    c = i1 + 1
+  }
+  while (c < mid.length) put(mid[c++])
+  return [...was.slice(0, a).filter((p) => far(p, A) > 1e-9), ...out, ...was.slice(b).filter((p) => far(p, B) > 1e-9)]
+}
+/** points one after another along a wall (x along it, either way on), a string pulled tight over them from the first to the last from the side away
+ * from it (+z): those it rests on. As they were if they don't go on along it */
+function drawnTight(pts: readonly P[]): P[] {
+  const flip = pts[pts.length - 1][0] < pts[0][0], seq = flip ? [...pts].reverse() : [...pts]
+  if (seq.some((p, i) => i > 0 && p[0] <= seq[i - 1][0])) return [...pts]
+  const on: P[] = []
+  for (const p of seq) {
+    while (on.length > 1) {
+      const o = on[on.length - 2], q = on[on.length - 1]
+      if ((q[0] - o[0]) * (p[1] - o[1]) - (q[1] - o[1]) * (p[0] - o[0]) < 0) break
+      on.pop()
+    }
+    on.push(p)
+  }
+  return flip ? on.reverse() : on
+}
+
 /** (item 1646) how much room there's beside each of a way's places, felt for as besideFelt does, the nearer side; Infinity, nothing as near as `most` */
 export function roomFelt(places: readonly P[], taken: (x: number, z: number) => boolean, right: number, most: number, step: number) {
   const room = new Float32Array(places.length)
