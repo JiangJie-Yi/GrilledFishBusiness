@@ -100,6 +100,8 @@ export const UI = {
     waste: '太浪費了！烤得好好的…',
     fullWords: ['餓', '小飽', '半飽', '很飽', '撐'],
     langLabel: '切換成日文',
+    // (item 1671: the save point's tag under the sign, at each day's end)
+    autoSaving: '自動存儲中..',
   },
   ja: {
     menuTitle: '品書',
@@ -183,6 +185,7 @@ export const UI = {
     waste: 'もったいない！せっかく焼けたのに…',
     fullWords: ['空腹', '腹三分', '腹八分', '満腹', '食べ過ぎ'],
     langLabel: '英語に切り替え',
+    autoSaving: 'オートセーブ中..',
   },
   en: {
     menuTitle: 'Menu',
@@ -266,5 +269,6 @@ export const UI = {
     waste: 'What a waste! It was done just right…',
     fullWords: ['Hungry', 'Peckish', 'Half full', 'Full', 'Stuffed'],
     langLabel: 'Switch to Chinese',
+    autoSaving: 'Auto-saving..',
   },
 } as const

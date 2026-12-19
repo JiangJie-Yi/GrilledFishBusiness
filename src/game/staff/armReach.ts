@@ -1,30 +1,16 @@
 /*
- * (item 1692, the owner's 「然後試著長出短臂膀，先從老闆開始」) a short arm from a shoulder to a hand put anywhere: the hand's where the game
- * puts it (as it always was, a mitten floating at his side), the arm follows. Two parts the same length, upper arm and forearm; its elbow
- * in the plane through the shoulder and the wrist that's turned least from out to his side and a little back (as an arm hangs and bends),
- * turned further round only as far as keeps the elbow and the forearm out of his round body; past its length the arm straight, drawn that
- * much longer down its line (a cartoon's, as round as ever: the hands reach as far as they did with none). Plain numbers, no three.
+ * (item 1692, the owner's 「然後試著長出短臂膀，先從老闆開始」; items 1699, 1700: 「紅圈部份挖空，肩膀要寬一些」, 「留紅圈部份即可」) the
+ * owner's short sleeves: the upper arm only, from his shoulder out to about his elbow, its cuff open; his hand floats below it where the game
+ * puts it (as it always did). The sleeve swings about his shoulder part of the way toward his hand (a hand held out in front, up over his
+ * head, out at the fire: the sleeve lifted that way, as if the arm in it reached there), as far as `most`, and out of his round body (a hand
+ * in front of his belly: the sleeve round its side, not into it). Plain numbers, no three.
  */
 
-/** the elbow's way (`pole`: out to his side (x, by `side`), down, back); the turns round the shoulder-wrist line tried (radians from the
- * pole); how much further out of that line than its two halves would put it the elbow's tried (`out`, metres: past its reach, or round his
- * belly, the arm drawn longer down each part's line, as round as ever); how far its forearm's line is kept out of his body (`fore`, of its
- * radius: the elbow's line may touch him, its inside against his side as an arm hangs); what a turn off the pole, a reach out (past the
- * bend it's given, `bent`) and a change from the last frame weigh against a metre in him; and how fast the elbow goes over to a new place (`ease`, a second's) */
-export const ARM = {
-  pole: [0.8, -0.15, -0.55] as const,
-  tries: [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5] as const,
-  out: [0, 0.03, 0.06, 0.09, 0.12, 0.16, 0.2] as const,
-  fore: 0.5,
-  offPole: 0.002,
-  reachOut: 0.02,
-  /** (reached past its length, the elbow still a little out to his side and back, not a pole: as much as `bent` of the arm's reach past
-   * its length, up to `most` out; a hand in front of his chest held with its elbow out, as an arm holds a thing) */
-  bent: 0.18,
-  most: 0.06,
-  fromWas: 0.004,
-  ease: 12,
-}
+/** how much of the turn from the sleeve's hang toward his hand it takes (`follow`), at most (`most`, radians); how far its line is kept out
+ * of his body at its middle and its cuff (`pad`, metres: 0 its line on his surface; it hangs against his side as made, its line 5 mm
+ * inside his round at its middle, so up to 1 cm in is let be); how much a step out from him turns it when it's in him
+ * (`push`) and at most how many steps; how fast it goes over to a new way (`ease`, a second's) */
+export const SLEEVE = { follow: 0.55, most: 1.4, pad: -0.01, push: 0.25, steps: 8, ease: 10 }
 
 /** his body's round as it goes up him: pairs of (height, radius) up it, heights rising */
 export type BodyRound = readonly number[]
@@ -43,81 +29,57 @@ export function roundAt(body: BodyRound, y: number) {
   return body[(n - 1) * 2 + 1]
 }
 
-/** how far a point of the arm's line is into him, `pad` out from his body counting as in: + in, - clear */
+/** how far a point is into him, `pad` out from his body counting as in: + in, - clear */
 export function into(body: BodyRound, x: number, y: number, z: number, pad: number) {
   const r = roundAt(body, y)
   return r > 0 ? r + pad - Math.hypot(x, z) : -1
 }
 
-/** the arm this frame: its elbow, how much longer each part's drawn than made (1: as made), the turn of its bend round the shoulder-wrist
- * line and how far out it is, and how deep into him its elbow and forearm are (0: clear) */
-export type Reach = { ex: number; ey: number; ez: number; up: number; fore: number; turn: number; out: number; deep: number }
-export const newReach = (): Reach => ({ ex: 0, ey: 0, ez: 0, up: 1, fore: 1, turn: 0, out: 0, deep: 0 })
+/** the sleeve this frame: the way down it (unit), the angle it's turned from its hang (radians), how many steps out of him it took, and how
+ * deep its middle or cuff still is in him (0: clear) */
+export type Aim = { x: number; y: number; z: number; turn: number; pushed: number; deep: number }
+export const newAim = (): Aim => ({ x: 0, y: -1, z: 0, turn: 0, pushed: 0, deep: 0 })
 
-const V = new Float64Array(12)
-/** where down the forearm it's looked at, from the elbow (as well as the elbow itself), and how much of its `fore` round each is kept off
- * him (by the wrist only its line: a hand held to his chest, a book or a cup, has its wrist at him) */
-const ALONG = [1 / 3, 2 / 3] as const, PADS = [1, 0] as const
-
-/** the elbow for a turn `t` round the line and `h` out of it (into V[6..8]), and how deep that arm is in him */
-function elbowAt(sx: number, sy: number, sz: number, tx: number, ty: number, tz: number, d: number, h: number, t: number, body: BodyRound, round: number) {
-  const dx = V[0], dy = V[1], dz = V[2], px = V[3], py = V[4], pz = V[5]
-  // (the pole's way out of the line, turned round it by t: p cos t + (dir x p) sin t)
-  const c = Math.cos(t), s = Math.sin(t)
-  const qx = px * c + (dy * pz - dz * py) * s, qy = py * c + (dz * px - dx * pz) * s, qz = pz * c + (dx * py - dy * px) * s
-  const ex = sx + dx * d * 0.5 + qx * h, ey = sy + dy * d * 0.5 + qy * h, ez = sz + dz * d * 0.5 + qz * h
-  V[6] = ex; V[7] = ey; V[8] = ez
-  // (the elbow's line may lie against him; the forearm's kept off him by part of its round. The upper arm's start is in him at his
-  // shoulder, as made)
-  let deep = Math.max(0, into(body, ex, ey, ez, 0))
-  for (let i = 0; i < ALONG.length; i++) {
-    const k = ALONG[i]
-    deep += Math.max(0, into(body, ex + (tx - ex) * k, ey + (ty - ey) * k, ez + (tz - ez) * k, round * ARM.fore * PADS[i]))
-  }
+/** how deep the sleeve's line from (tx, ty, tz) along (dx, dy, dz) is in him at its middle and its cuff */
+function deepOf(body: BodyRound, tx: number, ty: number, tz: number, dx: number, dy: number, dz: number, len: number) {
+  let deep = 0
+  for (const k of [0.5, 1]) deep = Math.max(deep, into(body, tx + dx * len * k, ty + dy * len * k, tz + dz * len * k, SLEEVE.pad))
   return deep
 }
 
 /**
- * The arm of the shoulder at s to the wrist at w (his frame), `length` long from shoulder to wrist as made (its two parts each half), on his
- * `side` (-1 his left, +1 his right), `round` its radius, last frame's turn and reach out `was` ([turn, out]) and `dt` since: into `out`.
+ * The way the sleeve hangs now: from its shoulder (t), its hang as made (a, unit), toward the hand's wrist (w); `len` its length, `body`
+ * his round. Turned from `a` toward the wrist by `follow` of the angle between (up to `most`), then stepped out from him (out from his
+ * middle at its cuff's height) while its middle or cuff is in him.
  */
-export function reach(sx: number, sy: number, sz: number, wx: number, wy: number, wz: number, length: number, side: number, round: number,
-  body: BodyRound, was: readonly [number, number], dt: number, out: Reach): Reach {
-  let dx = wx - sx, dy = wy - sy, dz = wz - sz
-  const d = Math.hypot(dx, dy, dz)
-  if (d < 1e-6) { dx = 0; dy = -1; dz = 0 } else { dx /= d; dy /= d; dz /= d }
-  V[0] = dx; V[1] = dy; V[2] = dz
-  // (the pole's way, square to the line)
-  let px: number = ARM.pole[0] * side, py: number = ARM.pole[1], pz: number = ARM.pole[2]
-  const along = px * dx + py * dy + pz * dz
-  px -= dx * along; py -= dy * along; pz -= dz * along
-  let pl = Math.hypot(px, py, pz)
-  if (pl < 1e-4) { px = 0; py = 0; pz = -1; pl = 1 }
-  V[3] = px / pl; V[4] = py / pl; V[5] = pz / pl
-  const half = length / 2
-  // (how far out of the line its two halves as made put the elbow: none, straight, past its reach)
-  const h0 = d >= length ? 0 : Math.sqrt(Math.max(0, half * half - d * d / 4))
-  // (and how far out it's let bend reached past its length)
-  const give = Math.min(ARM.most, Math.max(0, d - length) * ARM.bent)
-  let bt = was[0], bo = was[1], cost = Infinity
-  for (const t of ARM.tries) {
-    for (const o of ARM.out) {
-      const deep = elbowAt(sx, sy, sz, wx, wy, wz, d, h0 + o, t, body, round)
-      const c = deep + Math.abs(t) * ARM.offPole + Math.abs(o - give) * ARM.reachOut + (Math.abs(t - was[0]) + Math.abs(o - was[1])) * ARM.fromWas
-      if (c < cost) { cost = c; bt = t; bo = o }
-      // (no need to reach further out at this turn once it's clear, past the bend it's given)
-      if (deep === 0 && o >= give) break
+export function aimSleeve(tx: number, ty: number, tz: number, ax: number, ay: number, az: number, wx: number, wy: number, wz: number,
+  len: number, body: BodyRound, out: Aim) {
+  let ux = wx - tx, uy = wy - ty, uz = wz - tz
+  const ul = Math.hypot(ux, uy, uz)
+  let dx = ax, dy = ay, dz = az
+  if (ul > 1e-6) {
+    ux /= ul; uy /= ul; uz /= ul
+    const cos = Math.max(-1, Math.min(1, ax * ux + ay * uy + az * uz)), th = Math.acos(cos)
+    if (th > 1e-4) {
+      // (turned in the plane of the hang and the hand: slerp from a toward u by the angle taken)
+      const take = Math.min(th * SLEEVE.follow, SLEEVE.most), s = Math.sin(th)
+      const k0 = Math.sin(th - take) / s, k1 = Math.sin(take) / s
+      dx = ax * k0 + ux * k1; dy = ay * k0 + uy * k1; dz = az * k0 + uz * k1
     }
   }
-  const k = Math.min(1, Math.max(0, dt) * ARM.ease)
-  out.turn = was[0] + (bt - was[0]) * k
-  out.out = was[1] + (bo - was[1]) * k
-  out.deep = elbowAt(sx, sy, sz, wx, wy, wz, d, h0 + out.out, out.turn, body, round)
-  out.ex = V[6]; out.ey = V[7]; out.ez = V[8]
-  out.up = Math.hypot(out.ex - sx, out.ey - sy, out.ez - sz) / half
-  out.fore = Math.hypot(wx - out.ex, wy - out.ey, wz - out.ez) / half
-  // (its parts never drawn shorter than made: a hand at the shoulder folds the arm, it doesn't shrink it)
-  out.up = Math.max(1, out.up)
-  out.fore = Math.max(1, out.fore)
+  let pushed = 0, deep = deepOf(body, tx, ty, tz, dx, dy, dz, len)
+  while (deep > 0 && pushed < SLEEVE.steps) {
+    // (out from his middle at its cuff, level)
+    const cx = tx + dx * len, cz = tz + dz * len, cl = Math.hypot(cx, cz) || 1
+    dx += cx / cl * SLEEVE.push; dz += cz / cl * SLEEVE.push
+    const l = Math.hypot(dx, dy, dz)
+    dx /= l; dy /= l; dz /= l
+    pushed++
+    deep = deepOf(body, tx, ty, tz, dx, dy, dz, len)
+  }
+  out.x = dx; out.y = dy; out.z = dz
+  out.turn = Math.acos(Math.max(-1, Math.min(1, dx * ax + dy * ay + dz * az)))
+  out.pushed = pushed
+  out.deep = Math.max(0, deep)
   return out
 }
