@@ -4,6 +4,7 @@ import { useRef, useState, useEffect } from 'react'
 import { SUPPLIES } from '@/shops/grill/bar'
 import { CHARCOAL, crateRefill, dabFrom, supplyName, seasonId } from '@/game/stock/supplies'
 import { tl } from '@/data/i18n'
+import { stockBudget } from '@/game/money/economy'
 import { dutyList, seatCrew, type Placed } from '@/game/staff/handover'
 import { HOUSE_CHEF, HOUSE_SERVER, type CrewAt, type CrewMember } from '@/shops/grill/roasting/kitchen'
 import type { Seasoning } from '@/data/recipes'
@@ -15,7 +16,7 @@ import type { MoneyCore } from '@/app/core/money'
 
 export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, staffPart: StaffPart) {
   const { lang, say } = chatCore
-  const { cash, menuBy } = moneyCore
+  const { menuBy, savings } = moneyCore
   const { ai, hired, staffOf } = shopCore
   const { active, shiftStock, shiftStockRef, stock, stockRef } = kitchenCore
   const { payOf } = staffPart
@@ -83,8 +84,10 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   }, [stockRef, shiftStockRef])
   // the stock keeper (倉儲) at each shop goes round now and then and orders in whatever its menu is running low on:
   // a quicker one checks more often, a tired one less often, a skilled one gets a better price
-  const restockRef = useRef({ cash, menuBy, hired, active, lang })
-  restockRef.current = { cash, menuBy, hired, active, lang }
+  // (item 1645: what the stock keeper may spend, past nought on the suppliers' credit (game/money/economy's stockBudget))
+  const budget = stockBudget(savings)
+  const restockRef = useRef({ budget, menuBy, hired, active, lang })
+  restockRef.current = { budget, menuBy, hired, active, lang }
   const lastRound = useRef<Record<string, number>>({})
   /** each shop's stock as the stock keeper left it at their last round (item 343): what's gone since is what's being used */
   const roundLeft = useRef<Record<string, Record<string, number>>>({})

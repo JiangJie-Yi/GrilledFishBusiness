@@ -34,7 +34,7 @@ type Line = { zh: string; ja: string; en: string }
  * his hands, grill a few ahead) none was ever done: those put as what he sees or feels instead, and the one he does do kept with what it has
  * him do (a line's `does`): `riceDue` the afternoon's rice his to wash and put on, him free to go (game/kitchen/rice's riceErrandDue,
  * staff/Boss). The door's lights named as what's on their circuit with or without the long red lanterns (item 1590 took them down): the
- * fish lanterns out front, 表の魚の提灯)
+ * fish lantern out front, 表の魚の提灯 (one since item 1621))
  * (item 1614, the owner's 「老闆說營業額還不錯，但財務是赤字」: 「昨天的營業額……嗯，還不錯。」 over his book after any night with customers
  * in, the cash top right at NT$-10,948 in its deep red) and what the money's come to as he goes over it (game/money/moneyWord's moneyCues):
  * `madeLast` the last day's closing sheet (the day before's) came out over nought, `lostLast` under it, `lostRun` it and the sheet before
@@ -93,7 +93,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
   closedEvening: [
     { zh: '該開店了吧……', ja: 'そろそろ開けるか……', en: 'Time we opened…' },
     { zh: '門口的菜單都寫好了，就差開門。', ja: '表の品書きは書いてある、あとは開けるだけだ。', en: "The board out front's written up; just open the door.", when: ['menu'] },
-    { zh: '門口的魚燈還沒點……', ja: '表の魚の提灯、まだ灯してないな……', en: "The fish lanterns out front aren't lit yet…", when: ['unlit'] },
+    { zh: '門口的魚燈還沒點……', ja: '表の魚の提灯、まだ灯してないな……', en: "The fish lantern out front isn't lit yet…", when: ['unlit'] },
     { zh: '別家這時候都開門了吧……', ja: 'よその店はもう開けてる頃だな……', en: 'Everyone else will be open by now…' },
     { zh: '今天要不要休息一天呢……', ja: '今日は休みにするか……', en: 'Maybe a day off today…' },
     { zh: '肚子有點餓了。', ja: 'ちょっと腹が減ったな。', en: 'Getting a bit peckish.' },
@@ -106,7 +106,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '外面好安靜啊。', ja: '外は静かだねえ。', en: 'So quiet outside.', when: ['dry'] },
     { zh: '這時間，別家也都打烊了吧。', ja: 'この時間じゃ、よその店も閉まってるだろうな。', en: 'Everyone else will have shut by now.' },
     { zh: '明天要進什麼魚呢……', ja: '明日はなにを仕入れるか……', en: 'What fish tomorrow…' },
-    { zh: '門口的魚燈還亮著。', ja: '表の魚の提灯、まだ灯ってるな。', en: 'The fish lanterns out front are still lit.', when: ['lanterns'] },
+    { zh: '門口的魚燈還亮著。', ja: '表の魚の提灯、まだ灯ってるな。', en: 'The fish lantern out front is still lit.', when: ['lanterns'] },
     { zh: '野貓又在叫了。', ja: 'また野良猫が鳴いてる。', en: "That stray's yowling again.", when: ['cat'] },
     { zh: '火還沒熄呢。', ja: 'まだ火が残ってるな。', en: "The fire's still going.", when: ['lit'] },
     { zh: '呼～好睏。', ja: 'ふあ、眠い。', en: 'Mm, sleepy.' },
@@ -143,7 +143,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
   openNight: [
     { zh: '晚上就是要配一杯啊。', ja: '夜はやっぱり一杯だよな。', en: 'Night calls for a drink.' },
     { zh: '清酒還夠嗎？', ja: '酒はまだあるか？', en: 'Enough sake left?' },
-    { zh: '門口的魚燈亮著，客人就會來。', ja: '表の魚の提灯が灯れば、客が来る。', en: 'Light the fish lanterns and they come.', when: ['lanterns'] },
+    { zh: '門口的魚燈亮著，客人就會來。', ja: '表の魚の提灯が灯れば、客が来る。', en: 'Light the fish lantern and they come.', when: ['lanterns'] },
     { zh: '喝第二攤的客人來了。', ja: '二軒目のお客さんが来る頃だ。', en: 'Here come the second-round drinkers.', when: ['guests'] },
     { zh: '這個時間，烤飯糰最受歡迎。', ja: 'この時間は焼きおにぎりが出るんだよな。', en: "This time of night, it's the grilled rice balls.", when: ['riceBalls'] },
     { zh: '尖峰過了，喘口氣。', ja: 'ピークは過ぎた、ひと息だ。', en: 'Rush is over; breathe.' },
@@ -365,14 +365,14 @@ export const phoneLine = (r: number, now?: BossNow, not?: string) => pickFit(PHO
  * night's takings gone over, a pen in his hand), a moment into it, and the face he makes at it.
  * (Item 1516, the owner's 「老闆說的話要能對的上」: it had 「竹莢魚還有三尾」「備長炭還剩兩箱」「米快沒了」 whatever there was. What he tells of
  * the stock is the stock as it is: the fish and the charcoal counted (fishCountLine, charcoalLine: game/staff/bossBook's bookSay has them
- * said with these); the rice the sacks in the store room, several and not used up; the sauce, not stocked, what he means to do; the night
+ * said with these; item 1656: the rice too, riceLine, by the sacks in the store room: 「米還有好幾袋，這個月夠了。」 was said whatever
+ * there was, the cooker saying the sack was empty); the sauce, not stocked, what he means to do; the night
  * before's takings only after a night with guests in, the saury's season only in its months, the mackerel the special only with it on
  * the menu (`when`)). (Item 1614: the night before's takings by what its closing sheet came to and the cash as it stands (game/money/
  * moneyWord): 「還不錯」 only with the night over nought and the cash in hand out of the red; over nought with the cash still in the red,
  * the till's takings to be taken up first or more work to be done; under it, worried, and the more so a second night running) */
 export const BOOK_LINES: (BossLine & { face: BookFace })[] = [
   { zh: '醬汁明天再熬一鍋吧。', ja: 'タレは明日また仕込もう。', en: 'Another pot of sauce tomorrow, I think.', face: 'focused' },
-  { zh: '米還有好幾袋，這個月夠了。', ja: '米はまだ何袋もある、今月は足りるな。', en: 'Plenty of sacks of rice. Enough for the month.', face: 'happy' },
   { zh: '昨天的營業額……嗯，還不錯。', ja: '昨日の売上は……うん、悪くない。', en: "Yesterday's takings... not bad at all.", face: 'happy', when: ['madeLast', 'black'] },
   { zh: '昨天有賺，收銀機的錢收起來就不是赤字了。', ja: '昨日は黒字。レジの売上を回収すれば赤字じゃなくなるな。', en: "Made money yesterday. Take up what's in the till and we're out of the red.", face: 'focused', when: ['madeLast', 'tillBlack'] },
   { zh: '昨天有賺，不過帳上還是赤字，得再加把勁。', ja: '昨日は黒字だったが、帳簿はまだ赤字だ。もうひと踏ん張りだな。', en: 'Made money yesterday, but the books are still in the red. Got to push on.', face: 'focused', when: ['madeLast', 'red'] },
@@ -402,6 +402,19 @@ export function charcoalLine(sticks: number, perSack: number): BossLine & { face
   const k = Math.floor(sticks / perSack), more = sticks % perSack > 0
   return { zh: `備長炭還剩${zhCount(k)}袋${more ? '多' : ''}，記一下。`, ja: `備長炭はあと${k}袋${more ? 'ちょっと' : ''}、メモしとこう。`,
     en: `${more ? 'Just over ' : ''}${k} sack${k === 1 ? '' : 's'} of binchotan left. Noting that.`, face: 'focused' }
+}
+/** (item 1656) a store room this many sacks full of rice or more: 「好幾袋」 */
+export const RICE_PLENTY = 3
+/** (item 1656) the rice counted in his book, as the charcoal is: `portions` of it, `perSack` to a sack (a 5 kg one, game/money/economy's
+ * PACK). Item 1516 had kept 「米還有好幾袋，這個月夠了。」 as one of his book's lines whatever there was: the owner's shot (item 1655) had the
+ * rice cooker saying the sack was empty, and him saying that over it */
+export function riceLine(portions: number, perSack: number): BossLine & { face: BookFace } {
+  if (portions <= 0) return { zh: '米袋空了，今天得先叫米。', ja: '米が切れた、今日はまず米を頼まないと。', en: "The rice sack's empty. Rice first today.", face: 'half' }
+  if (portions < perSack) return { zh: '米剩不到一袋了，記得叫。', ja: '米はもう一袋もないな、頼んでおこう。', en: 'Less than a sack of rice left. Must order.', face: 'focused' }
+  const k = Math.floor(portions / perSack), more = portions % perSack > 0
+  if (k >= RICE_PLENTY) return { zh: '米還有好幾袋，這幾天夠了。', ja: '米はまだ何袋もある、しばらくは足りるな。', en: 'Plenty of sacks of rice. Enough for a while.', face: 'happy' }
+  return { zh: `米還剩${zhCount(k)}袋${more ? '多' : ''}，記一下。`, ja: `米はあと${k}袋${more ? 'ちょっと' : ''}、メモしとこう。`,
+    en: `${more ? 'Just over ' : ''}${k} sack${k === 1 ? '' : 's'} of rice left. Noting that.`, face: 'focused' }
 }
 export const lineIn = (l: Line, lang: Lang) => (lang === 'ja' ? l.ja : lang === 'en' ? l.en : l.zh)
 /** what the owner says, worn out, as he sets off to lay his futon down by the stair instead of going up it (item 444) */

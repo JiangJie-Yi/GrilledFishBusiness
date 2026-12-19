@@ -18,11 +18,12 @@ export const CLOSE_DORM: Lines = {
 /** the owner as the shop's shut for the day (closing time, 04:30): no one more comes in, those here finish. Said as it's shut, after the last
  * orders were called (04:00, the chef's): it said "nearly last orders" then, the other way round (the owner's item 39); the door's lanterns
  * are in by then (they go out at the last orders), named (item 1481): the stone lantern by the steps burns on till the dawn; item 1580:
- * named as the fish lanterns, the door's circuit's with or without the long red lanterns (item 1590 took them down), out, not taken in */
+ * named as the fish lantern (one since item 1621), the door's circuit's with or without the long red lanterns (item 1590 took them down),
+ * out, not taken in */
 export const LAST_ORDER: Lines = {
   zh: ['今天打烊囉～慢慢吃，不用急！', '各位，今天就到這裡，謝謝光臨！慢慢吃不用急。', '打烊囉～門口的魚燈已經熄了，大家慢慢吃。'],
   ja: ['本日はこれで閉店です～ごゆっくりどうぞ！', '閉店のお時間です、ありがとうございました！お食事はごゆっくり。', '閉店です～表の魚の提灯ももう消しました、ごゆっくり。'],
-  en: ["We're closed for today~ take your time, no rush!", "That's closing time, everyone. Thank you for coming! No rush finishing up.", "We're closed~ the fish lanterns out front are already out, take your time."],
+  en: ["We're closed for today~ take your time, no rush!", "That's closing time, everyone. Thank you for coming! No rush finishing up.", "We're closed~ the fish lantern out front is already out, take your time."],
 }
 /** the owner, or one coming down the stair, as the shop opens: at half past four in the afternoon or later, so no good morning (item 372,
  * the owner's 「老闆的話要能對得上時間」: 「早安」 at the opening) */
@@ -74,6 +75,29 @@ export const NEW_HERE: Lines = {
   ja: ['はじめまして、今日からお世話になります！', '店長、新人です！すぐ手伝います！', '初日です。何でも言ってください！'],
   en: ["Hi, everyone! It's my first day, nice to meet you!", "Hi, boss! I'm the new one. I'll get right to it!", 'First day on the job. Give me anything!'],
 }
+/** coming in at the front door to a dark shop, on the way to the switch by the door (the owner's) */
+/** (item 1645, game/staff/nightOff) the owner calling the night off, the shop unable to open: those in for it sent home (they answer with
+ * NOT_OPENED's) */
+export const NIGHT_OFF_CALL: Lines = {
+  zh: ['今天開不了店了，大家先回去吧，路上小心。', '店今天開不成，先收工吧，大家辛苦了。'],
+  ja: ['今日は店を開けられない。みんな、もう上がってくれ。気をつけて帰れよ。', '今日は営業できそうにない。お疲れさん、上がってくれ。'],
+  en: ["We can't open tonight. Head on home, everyone, and take care.", "No opening tonight, I'm afraid. Call it a day, all of you."],
+}
+/** (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」) coming in after a day or two the shop couldn't pay its
+ * way (game/affinity's owedDays): said in place of their good evening */
+export const OWED_IN: Lines = {
+  zh: ['老闆……上次的薪水還沒入帳耶，我先去準備了。', '薪水的事，老闆有空再跟我說一下喔，我先上工。'],
+  ja: ['店長……この前のお給料、まだ入ってないみたいです。とりあえず準備します。', 'お給料のこと、あとで聞かせてください。先に入ります。'],
+  en: ["Boss... my last pay hasn't come through yet. I'll get ready anyway.", "About my pay, let me know when you've a moment. I'll get started."],
+}
+/** (item 1645) and after three or more running: near the end of their patience (under LOW_BOND three days running, they give notice) */
+export const OWED_LONG: Lines = {
+  zh: ['薪水已經好幾天沒發了……再這樣下去我真的撐不住。', '老闆，欠的薪水什麼時候會發？我也要付房租的……'],
+  ja: ['もう何日もお給料が出ていません……このままだと続けられません。', '店長、未払いのお給料はいつ出ますか？家賃もあるんです……'],
+  en: ["My pay's been held back for days now... I can't keep this up.", "Boss, when will I get the pay I'm owed? I've got rent too..."],
+}
+/** (item 1645) what one of them coming in says of it, by how many days running they've gone unpaid: nothing at none */
+export const owedLines = (days: number | undefined): Lines | null => (!days ? null : days >= 3 ? OWED_LONG : OWED_IN)
 /** coming in at the front door to a dark shop, on the way to the switch by the door (the owner's) */
 export const LIGHTS_ON: Lines = {
   zh: ['店裡好暗，來開燈吧！', '怎麼黑漆漆的，我先開個燈。'],

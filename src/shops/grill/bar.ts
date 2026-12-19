@@ -62,7 +62,10 @@ export type Counter = { at: THREE.Vector3; along: THREE.Vector3; lay: THREE.Vect
   far?: number
   /** how far behind its middle line those walking its aisle go (AISLE unless it's drawn in, clear of what stands against its wall; the wall
    * stays where AISLE puts it) */
-  aisle?: number }
+  aisle?: number
+  /** (item 1678) how far it was slid along -along with the kitchen, away from the till toward the drinks fridges (KITCHEN_SLIDE): what the room
+   * round its end goes by (the till, the genkan, the door, the room's end) stays where it was laid out (roomEnd) */
+  slid?: number }
 export type Seat = {
   /** the place's middle on the counter's line (y 0): what's laid there goes by it (PLACE) */
   mid: THREE.Vector3
@@ -103,6 +106,20 @@ export const FLOOR_FAR = -(AISLE + 0.5)
 export const farOf = (c: Counter) => c.far ?? FLOOR_FAR
 /** how far behind a counter's middle line its aisle's walkers go */
 export const aisleOf = (c: Counter) => c.aisle ?? AISLE
+/**
+ * (item 1678, the owner's 「這樣不對吧! 門應該夠走，先算一下，如果不夠再把整個廚房區域往旁邊移，你先量一下。」) How far the whole kitchen
+ * (both counters, their stools and places and lamps, the kitchen's floor and all on it, the cook table and the hearth) is slid along the
+ * first counter, away from the till toward the drinks fridges. The way in through the first gate, between the till counter and the
+ * counter's end (the rice warmer's cabinet past it inside), was 0.48 across (0.96 in the scene, 0.43 under the bar top's lip): the boss
+ * is 1.0 to 1.26 across as he walks, his hands at his sides, and squeezed through it between the miso pot and the till (the owner's
+ * picture; tests/e2e/_door1678.mjs, _room1678.mjs outside git). Slid 0.2 it's 0.68 (1.36), its door as wide (BAR_GATES); the side
+ * counter's aisle 0.5 off the fridges' fronts before, 0.39 after (its aisle drawn in as the long counter's). The room round it stays
+ * where it was: its floor and walls, the genkan, the till, the door (roomEnd), the side wall with the fridges and the toilets (the side
+ * counter's `far`); the kitchen's own frame (Roasting's) slides with it in the scene (KITCHEN_SLID)
+ */
+export const KITCHEN_SLIDE = 0.2
+/** (item 1678) where a counter's end stood along it, from its middle, before it was slid with the kitchen: what the room round it goes by */
+export const roomEnd = (c: Counter) => c.length / 2 + (c.slid ?? 0)
 
 /**
  * The seats with a customer's plate set down at them just now (GuestBar3D keeps it, every frame): what's grilled for
@@ -559,8 +576,11 @@ export type Gate = { end: 1 | -1; w: number; leaf: number
   out?: number }
 // (item 1508: the one by the drinks' fridges out only, and wide open: the plate rack's end and the root sacks are right inside it (swung in, its
 // leaf went through the rack's end and lay along the sacks, the way in narrower than the owner); a little past square to its doorway, its leaf's
-// side clear of one walking its way's middle as they come up to it)
-export const BAR_GATES: Gate[] = [{ end: 1, w: 0.43, leaf: 0.47 }, { end: -1, w: 0.56, leaf: 0.55, out: 1.65 }]
+// side clear of one walking its way's middle as they come up to it. Item 1609: square, a quarter turn, on its double-acting hinge (game/staff/
+// gateSwing's GATE_LEAF): turned about the barrel on its floor's face it goes no further without going into the post; at 1.65 about the middle of
+// its edge, it was 9.6 cm into the bar's end)
+// (item 1678: the first one's door as wide again as the kitchen's slid from the till, so it still reaches across to the till counter, 1 cm off it)
+export const BAR_GATES: Gate[] = [{ end: 1, w: 0.43, leaf: 0.47 + KITCHEN_SLIDE }, { end: -1, w: 0.56, leaf: 0.55, out: Math.PI / 2 }]
 /** (item 1508) how far each gate's leaf is swung out toward the floor just now, 0 (shut, or in toward the kitchen) to 1 (as far as it goes:
  * roasting/barGate); and when (performance.now()) someone coming in from the floor last called for one that swings out only (GuestBar3D walks
  * them up to it: they stand off its swing till it's open) */
@@ -943,8 +963,9 @@ export const DRINK_BACK: { back: Back; ver: number } = keep(import.meta.hot, 'DR
  * brought in, paid for and put in the back as each comes (GuestBar3D) */
 export const DRINK_COMING: { list: Delivery[] } = keep(import.meta.hot, 'DRINK_COMING', { list: [] })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __drinkBack?: typeof DRINK_BACK }).__drinkBack = DRINK_BACK
-/** the shop's cash, for buying from the room itself (App fills it in): how much there is, and paying out (a purchase in the ledger) */
-export const SHOP_PURSE = keep(import.meta.hot, 'SHOP_PURSE', { cash: () => Infinity as number, spend: (n: number) => { void n } })
+/** the shop's cash, for buying from the room itself (App fills it in): how much there is, and paying out (a purchase in the ledger); (item
+ * 1645) what may be spent on its stock, past nought on the suppliers' credit (game/money/economy's stockBudget): the cases bought by it */
+export const SHOP_PURSE = keep(import.meta.hot, 'SHOP_PURSE', { cash: () => Infinity as number, budget: () => Infinity as number, spend: (n: number) => { void n } })
 const NEW_FRIDGES = FRIDGE_UNITS.map((u) => emptyFridge<DrinkId>(u.shelves.map((sh) => sh.ids)))
 export const FRIDGE_STOCK = keep(import.meta.hot, 'FRIDGE_STOCK', {
   units: (keptDrinks?.units as (DrinkId | null)[][][] | undefined) ?? NEW_FRIDGES.map((f) => f.rows),
@@ -1072,8 +1093,9 @@ export function tableHit(ray: THREE.Ray): THREE.Vector3 | null {
     const p = ray.origin.clone().addScaledVector(ray.direction, t)
     if (ok(p)) best.push({ p, t })
   }
-  // (the cook's table: its top is the scene's y = 0)
-  at(0, (p) => {
+  // (the cook's table: its top is the scene's y = 0; item 1678: slid in the world with the kitchen)
+  at(0, (w) => {
+    const p = w.clone().sub(KITCHEN_SLID)
     const lay = p.dot(LAY), along = p.dot(ALONG)
     if (lay < -2.0 || lay > 2.6 || along < -2.3 || along > 3.0) return false
     if (Math.hypot(p.x, p.z) < 2.0) return false
@@ -1206,7 +1228,7 @@ export function kitchenOf(cs: Counter[]) {
   const c0 = cs[0], c1 = cs[1]
   const room = roomOf(cs)
   const along0 = c1 ? c1.at.clone().addScaledVector(c1.lay, 0.28).sub(c0.at).dot(c0.along) : -c0.length / 2
-  return { along: [along0, c0.length / 2 + 0.15] as [number, number], lay: [0.28, room.lay[1]] as [number, number] }
+  return { along: [along0, roomEnd(c0) + 0.15] as [number, number], lay: [0.28, room.lay[1]] as [number, number] }
 }
 /** where the staff's way through each counter's gate lies on the kitchen's edge: along the first counter's cook's face, and
  * along (in lay) the kitchen's side by the side counter */
@@ -1215,8 +1237,9 @@ const SIDE_STEP_EXTRA = 0.22
 export function kitchenGatesOf(cs: Counter[]) {
   const c0 = cs[0], c1 = cs[1]
   const g0 = gateOf(c0, BAR_GATES[0])
-  // (the way through is the gap in the base, from the hinge's post to the counter's end: its width w, not the door leaf's)
-  const a = [g0.hinge, g0.hinge + BAR_GATES[0].end * gateCut(BAR_GATES[0])].sort((p, q) => p - q) as [number, number]
+  // (the way through is the gap in the base, from the hinge's post to the counter's end: its width w, not the door leaf's; item 1678: and on
+  // past the end, as far again as the kitchen's slid from the till)
+  const a = [g0.hinge, g0.hinge + BAR_GATES[0].end * (gateCut(BAR_GATES[0]) + (c0.slid ?? 0))].sort((p, q) => p - q) as [number, number]
   let side: [number, number] | null = null
   if (c1 && BAR_GATES[1]) {
     const g1 = gateOf(c1, BAR_GATES[1])
@@ -1401,7 +1424,7 @@ const TILL_FRONT = 0.17
  */
 export function payOf(cs: Counter[]) {
   const c0 = cs[0]
-  const at = (along: number, lay: number) => c0.at.clone().addScaledVector(c0.along, c0.length / 2 + along).addScaledVector(c0.lay, lay)
+  const at = (along: number, lay: number) => c0.at.clone().addScaledVector(c0.along, roomEnd(c0) + along).addScaledVector(c0.lay, lay)
   // (stood a step back from the counter's marble edge, which comes to their chest: close, it went into them)
   // (item 1219: and PAY_BACK further in along the till than its middle: the takeaway waiting in the genkan's corner was taken in off the
   // sliding door (guestbar/service's TAKEOUT_WAIT), and stood 0.3 from those paying, in them, both a good 0.3 round)
@@ -1429,7 +1452,7 @@ export const LIP_H = 0.3
 export const PLATING_SPOT = { along: 2.86, lay: 1.8, stackLay: 0.75, serverLay: 2.6, platerAlong: 3.4 }
 /** a place in the scene's frame (ALONG, LAY, height) into the bar's (what toGrillScene undoes) */
 const sceneToBar = (along: number, lay: number, y = 0) => new THREE.Vector3().addScaledVector(ALONG, along).addScaledVector(LAY, lay).setY(y)
-  .sub(GRILL_OFFSET).divideScalar(GRILL_SCALE)
+  .sub(ROAST_OFFSET).divideScalar(GRILL_SCALE)
 /** how many plates can stand ready at the plating place at once (one seat's each: the owner's, 2026-11-10, three places, A B C, and no
  * more: what's done for a fourth waits by the fire); and where each stands (from the ready place back across the table, the bar's units:
  * a row down the table's end, the plates and what's on them clear of each other), their stack of clean plates behind them */
@@ -1571,7 +1594,7 @@ export const takeoutOf = () => {
   return { at: sceneToBar(TAKEOUT_SPOT.along, TAKEOUT_SPOT.lay).setY(top), out: sceneToBar(TAKEOUT_SPOT.along, PLATING_SPOT.serverLay).setY(0) }
 }
 /** a place in the bar's frame into the scene's (Roasting's, the fire's own: FIRE_SHIFT back), as sceneToBar undoes */
-export const barToFire = (v: THREE.Vector3) => v.clone().multiplyScalar(GRILL_SCALE).add(GRILL_OFFSET).sub(FIRE_SHIFT)
+export const barToFire = (v: THREE.Vector3) => v.clone().multiplyScalar(GRILL_SCALE).add(ROAST_OFFSET).sub(FIRE_SHIFT)
 /** the seats whose plate is out (set down at them, or on its way there): their later food is set out at the plating place loose, for adding to it */
 export const PLATES_OUT = keep(import.meta.hot, 'PLATES_OUT', new Set<number>())
 /** the kitchen's plater (the third cook, or the second) off their place, fetching plates for the plating place: GuestBar3D walks a figure of them,
@@ -1757,8 +1780,13 @@ export const PREP_JOB = keep(import.meta.hot, 'PREP_JOB', { id: null as string |
  * change, for the drawing to see.
  */
 // (`at` on each wanted: when it was asked for (performance.now()), item 835: the third cook's jobs taken whichever's waited longest)
-export const BOWLS = keep(import.meta.hot, 'BOWLS', { want: [] as { guest: number; rice: boolean; soup: boolean; at?: number; min?: number }[], asked: new Set<number>(), got: new Set<string>(),
+// (item 1604: `again`, a second bowl of rice asked for (おかわり): their own bowl taken up off their place by a server, filled again at the
+// cooker and brought back)
+export const BOWLS = keep(import.meta.hot, 'BOWLS', { want: [] as { guest: number; rice: boolean; soup: boolean; at?: number; min?: number; again?: boolean }[], asked: new Set<number>(), got: new Set<string>(),
   setAt: new Map<string, number>(), ver: 0 })
+/** (item 1604) those at the bar who've had the question of another bowl of rice put this visit (おかわり: game/guests/okawari), asked for
+ * or not: once a visit. Its own keep, not one of BOWLS': a page kept through a hot update keeps the BOWLS it had, without it */
+export const RICE_AGAIN = keep(import.meta.hot, 'RICE_AGAIN', new Set<number>())
 /**
  * The kitchen's made-to-order dishes (items 461, 469: data/kitchenDishes): Roasting asks for each a customer's ordered (`want`: the
  * customer and the dish; `asked`, each customer's asked for), the third cook makes it at its station (`cooking`: which, where, how far
@@ -1913,7 +1941,7 @@ export function roomOf(cs: Counter[]) {
     for (const a of along) for (const l of lay) pts.push(c.at.clone().addScaledVector(c.along, a).addScaledVector(c.lay, l))
   }
   // (the first counter's floor runs on past its end to the door, with the till's strip behind it)
-  add(c0, [-c0.length / 2 - 0.35, c0.length / 2 + 1.45], [FLOOR_FAR, 1.1])
+  add(c0, [-c0.length / 2 - 0.35 + (c0.slid ?? 0), roomEnd(c0) + 1.45], [FLOOR_FAR, 1.1])
   for (const c of cs.slice(1)) add(c, [-c.length / 2 - 0.35, c.length / 2], [farOf(c), FLOOR_NEAR])
   const al = pts.map((p) => p.clone().sub(c0.at).dot(c0.along)), ly = pts.map((p) => p.clone().sub(c0.at).dot(c0.lay))
   return { along: [Math.min(...al), Math.max(...al)] as [number, number], lay: [Math.min(...ly), Math.max(...ly)] as [number, number] }
@@ -1983,7 +2011,7 @@ const STREET_Y = DOOR_STEPS[DOOR_STEPS.length - 1][1], PLINTH_OUT = 0.03
 export function genkanY(cs: Counter[], p: THREE.Vector3) {
   if (!inGenkan(cs, p)) {
     const c0 = cs[0], d = GENKAN_D.copy(p).sub(c0.at)
-    const out = d.dot(c0.along) - c0.length / 2 - GENKAN.along[1], l = d.dot(c0.lay)
+    const out = d.dot(c0.along) - roomEnd(c0) - GENKAN.along[1], l = d.dot(c0.lay)
     if (out > 0.01 && l > GENKAN.lay[0] - 0.01 && l < GENKAN.lay[1]) for (const [to, y] of DOOR_STEPS) if (out <= to) return y
     // (item 1189, the owner's 「人會浮空」: out to either side of the door's way, or further out than its steps and bed reach, it gave the
     // room's floor, 0.46 over the earth: the second takeaway waiting out to the side of the way in (guestbar/service's TAKEOUT_OUT_X), a
@@ -1992,14 +2020,14 @@ export function genkanY(cs: Counter[], p: THREE.Vector3) {
     return 0
   }
   const c0 = cs[0], d = GENKAN_D.copy(p).sub(c0.at)
-  const a = d.dot(c0.along) - c0.length / 2, l = d.dot(c0.lay)
+  const a = d.dot(c0.along) - roomEnd(c0), l = d.dot(c0.lay)
   const on = a > GENKAN_RUG.along[0] && a < GENKAN_RUG.along[1] && l > GENKAN_RUG.lay[0] && l < GENKAN_RUG.lay[1]
   return -GENKAN.depth + (on ? GENKAN_RUG.top : 0)
 }
 /** whether a point (the bar's frame) is down in the genkan */
 export function inGenkan(cs: Counter[], p: THREE.Vector3) {
   const c0 = cs[0], d = IN_GENKAN_D.copy(p).sub(c0.at)
-  const a = d.dot(c0.along) - c0.length / 2, l = d.dot(c0.lay)
+  const a = d.dot(c0.along) - roomEnd(c0), l = d.dot(c0.lay)
   return a > GENKAN.along[0] && a < GENKAN.along[1] + 0.01 && l > GENKAN.lay[0] - 0.01 && l < GENKAN.lay[1]
 }
 /** (item 1342) a point less the first counter's middle, for genkanY and for inGenkan (which genkanY asks first): worked out in these, not in a
@@ -2012,7 +2040,7 @@ export function aisleCornerOf(cs: Counter[], c: Counter) {
   return p0.clone().addScaledVector(c0.along, c.at.clone().addScaledVector(c.lay, -aisleOf(c)).sub(p0).dot(c0.along))
 }
 /** the doorway (the noren's hung there, the cat stand by it): on the first counter's aisle, just past its far end */
-export const doorOf = (cs: Counter[]) => cs[0].at.clone().addScaledVector(cs[0].along, cs[0].length / 2 + 1.0)
+export const doorOf = (cs: Counter[]) => cs[0].at.clone().addScaledVector(cs[0].along, roomEnd(cs[0]) + 1.0)
   .addScaledVector(cs[0].lay, -AISLE)
 /** where the customers come in at the door and go out: the doorway's place, on their line along the first counter's aisle */
 export const wayInOf = (cs: Counter[]) => doorOf(cs).addScaledVector(cs[0].lay, AISLE - aisleOf(cs[0]))
@@ -2094,15 +2122,18 @@ export const GRILL_COUNTERS: Counter[] = [
   // (GuestBar3D's R / 2), so those going by brushed their fronts (tests/e2e/paths.mjs: 9 clashes into the benches' legs, the stand's), and a
   // step aside toward the wall for anyone took them 0.11 to 0.24 into a bench's seat; drawn in, 0.08 clear of them going by, 0.09 clear of
   // the stools' backs (at -0.79); the wall stays where AISLE puts it)
-  { at: new THREE.Vector3().addScaledVector(LAY, -2.45).addScaledVector(ALONG, -0.35 + SIDE_PULL / 2 - BAR_TRIM / 2), along: ALONG, lay: LAY, length: 5.2 - SIDE_PULL - BAR_TRIM, seats: 4,
-    ...spread(4, -1.5, 1.45), aisle: AISLE - 0.08 },
+  // (item 1678: and the whole of it slid KITCHEN_SLIDE away from the till, the room round its end left where it was)
+  { at: new THREE.Vector3().addScaledVector(LAY, -2.45).addScaledVector(ALONG, -0.35 + SIDE_PULL / 2 - BAR_TRIM / 2 - KITCHEN_SLIDE), along: ALONG, lay: LAY, length: 5.2 - SIDE_PULL - BAR_TRIM, seats: 4,
+    ...spread(4, -1.5, 1.45), aisle: AISLE - 0.08, slid: KITCHEN_SLIDE },
   // (the side counter drawn back from its wall by SIDE_PULL, so the fridges' doors swing clear of its stools)
   // (four places (the long counter's by the corner brought round, four and four) spread evenly over its whole run (the owner's: the corner
   // end was left bare): from the one by the gate, where it was, to one by the corner, its stool clear of the long counter's back)
-  { at: new THREE.Vector3().addScaledVector(LAY, -0.42 + 0.25).addScaledVector(ALONG, -2.75 + SIDE_PULL), along: LAY.clone().negate(), lay: ALONG, length: 3.14 + 0.5, seats: 4,
-    ...spread(4, -0.875, 1.62),
+  // (item 1678: slid with the long one toward its own wall (along its lay), the wall staying where it was (`far`), and its aisle drawn in as the
+  // long counter's (AISLE - 0.08: 0.09 clear of the stools' backs), its walkers 0.39 off the drinks fridges' fronts, 0.5 before)
+  { at: new THREE.Vector3().addScaledVector(LAY, -0.42 + 0.25).addScaledVector(ALONG, -2.75 + SIDE_PULL - KITCHEN_SLIDE), along: LAY.clone().negate(), lay: ALONG, length: 3.14 + 0.5, seats: 4,
+    ...spread(4, -0.875, 1.62), aisle: AISLE - 0.08,
     // (its wall set further back, for the drinks fridges by the toilets: where it was, the counter having moved off it)
-    far: FLOOR_FAR - 0.45 - SIDE_PULL },
+    far: FLOOR_FAR - 0.45 - SIDE_PULL + KITCHEN_SLIDE },
 ]
 export const GRILL_SEATS = seatsOf(GRILL_COUNTERS)
 /** the number a place shows on its tag (the owner's: the bar's places numbered): from the door in, along the long counter to the corner, then
@@ -2159,6 +2190,12 @@ export const GRILL_BAR_RISE = 0
 const GRILL_PIVOT = new THREE.Vector3().addScaledVector(LAY, -2.14).addScaledVector(ALONG, -2.44)
 /** where the scaled bar's group goes (with scale GRILL_SCALE) */
 export const GRILL_OFFSET = GRILL_PIVOT.clone().multiplyScalar(1 - GRILL_SCALE).setY(GRILL_BAR_RISE - GRILL_BAR_TOP * GRILL_SCALE)
+/** (item 1678) how far the kitchen's own frame (Roasting's: the cook table, the hearth's model and fire, all on the kitchen's floor) stands slid
+ * in the scene, with the counters (KITCHEN_SLIDE, in the bar's sizes, drawn GRILL_SCALE times): app/Scene's groups */
+export const KITCHEN_SLID = new THREE.Vector3().addScaledVector(ALONG, -KITCHEN_SLIDE * GRILL_SCALE)
+/** (item 1678) the bar's group's offset (GRILL_OFFSET) as the kitchen's slid frame has it: what the kitchen's sums between the bar's sizes and
+ * its own frame go by (toGrillScene, sceneToBar, barToFire, kitchen's fromBar and toBar) */
+export const ROAST_OFFSET = GRILL_OFFSET.clone().sub(KITCHEN_SLID)
 /**
  * The cubby cut into the cook's table under its top, in its front face (the cook's side): open to the front, a low plinth
  * at its foot and one shelf over its right-hand part (the customers' plates aren't kept here any more: all of them are on the dish racks).
@@ -2190,8 +2227,9 @@ export const CUBBY_SHELF_Y = CUBBY_FLOOR_Y + 0.3
 /** a place in the cubby (along, lay, and which tier it is on), in the scene */
 export const cubbyAt = (along: number, lay: number, tier: 'floor' | 'shelf') =>
   new THREE.Vector3().addScaledVector(ALONG, along).addScaledVector(LAY, lay).setY(tier === 'floor' ? CUBBY_FLOOR_Y : CUBBY_SHELF_Y)
-/** a point given in the bar's own sizes, where it is in the scene as drawn */
-export const toGrillScene = (v: THREE.Vector3) => v.clone().multiplyScalar(GRILL_SCALE).add(GRILL_OFFSET)
+/** a point given in the bar's own sizes, where it is in the scene as drawn (item 1678: the kitchen's scene, as the kitchen's frame is slid in
+ * the world with the counters (KITCHEN_SLID): the same as before for all the kitchen goes by) */
+export const toGrillScene = (v: THREE.Vector3) => v.clone().multiplyScalar(GRILL_SCALE).add(ROAST_OFFSET)
 
 /** the flowers standing in the shrine's two vases, left and right (game/shrineFlowers: each kind its own blessing); kept in the browser */
 const FLOWERS_KEY = 'jgs-shrine-flowers-1'

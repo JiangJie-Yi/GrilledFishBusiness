@@ -26,14 +26,18 @@ export const FIRST_GATE = {
   /** wholly as far as this either side of the doorway's middle line, and none of it past `side + ease` (going by on the floor's side) */
   side: 0.3,
   /** how much narrower across he's drawn wholly in (his head 0.34 either side, his belly 0.31), how much taller, how much deeper front to back */
-  wide: 0.32, tall: 0.07, deep: 0.05,
+  // (item 1678, the owner's 「這樣不對吧! 門應該夠走」: the kitchen slid 0.4 off the till, the doorway's that much wider (0.96 to 1.36 at his feet,
+  // 0.9 to 1.3 at the bar top's lip, the marble 0.594 off its middle): his head (0.5 either side) and belly (0.45) go by as he is, 6 and 11 cm
+  // to spare, so he isn't drawn in at all; still kept to the line, turned along it, his waddle held, his hands in)
+  wide: 0, tall: 0, deep: 0,
   /** the line he's kept to through it: this far toward the till counter's side of the doorway's middle, the middle of what's clear at his
    * head's height (his head drawn in, 3.7 cm off the lip's end and the marble either side) */
   aim: 0.017,
   /** the leaf swung open this far (rad), not barGate's 1.4 (its tip 0.255 off the middle line there: 3.4 cm into his belly drawn in): at 1.5,
-   * 0.342, 5.3 cm clear of it. Into nothing more than at 1.4 either way it swings (tests/e2e/_leaf1493.mjs outside git: the bar's top's end
-   * 6.0 cm into its top rail, the bar's end post 8.5 to 8.9 into its hinge's stile, the kitchen's floor 6.0 into its foot as it was) */
-  open: 1.5,
+   * 0.342, 5.3 cm clear of it. Item 1609: a quarter turn, square to the doorway, on its double-acting hinge (game/staff/gateSwing's
+   * GATE_LEAF: turned about the barrel on the face it swings toward, it goes no further without going into the post), thinner: its inner
+   * face 0.39 off the middle line, its hinges' leaves 0.38, 9 cm clear of his belly */
+  open: Math.PI / 2,
   /** walked by the keys: how quickly he's kept to that line and turned along it, wholly drawn in and heading through (a share of it a metre
    * walked); and heading how near along it (the cosine of how far off it he's turned) it's wholly so, and none of it */
   keep: 8, heading: [0.9, 0.6],
@@ -42,7 +46,9 @@ export const FIRST_GATE = {
    * slowed to that over `slow`. Its leaf swung open toward him for them reaches 1.02 in on the line he's kept to and 1.15 at his belly's
    * side toward its hinge (0.62 and 0.76 out on the floor's side), his legs 0.45 before his feet: from 1.62 short of it he's clear. 12-13
    * he'd stopped 1.35 in to give way to one coming in from the floor, and the leaf they pushed swung 5 cm into his legs, twice */
-  wait: 2.1, hold: 1.7, slow: 0.4,
+  // (item 1678: the leaf as long again as the doorway's wider (0.47 to 0.67 of the bar's, 1.34 m), pushed open toward him it reaches 1.53 in
+  // past his legs' 0.45: stood 2.0 short, 2.4 asked)
+  wait: 2.4, hold: 2.0, slow: 0.4,
 } as const
 
 /** (item 1493) his turn at the first gate: gateTurn's measures, asked for from further off (FIRST_GATE.wait); his id among those taking it */

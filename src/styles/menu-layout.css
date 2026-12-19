@@ -286,7 +286,8 @@
   }
 }
 
-/* the game's speed, ▶▶ / ×2, in the round buttons top right (經營 and 自動營運 to its left on a wide screen) */
+/* the game's speed, ▶▶ / ×2, in the round buttons top right (經營 and 自動營運 to its left on a wide screen); item 1610: on, the ▶▶ over
+   the ×2 */
 .speed-toggle {
   position: fixed;
   z-index: 10;
@@ -294,12 +295,19 @@
   right: 124px;
   width: 44px;
   height: 44px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0;
   border: 1.5px solid var(--text-soft);
   border-radius: 50%;
   background: var(--page);
   color: var(--text);
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1;
   letter-spacing: -0.05em;
   cursor: pointer;
 }
@@ -318,6 +326,8 @@
 
 /* language toggle, at the right end of the row of round buttons (the day/night button was beyond it: the game's clock turns day and night
    now) */
+/* (item 1610: the globe; the language it goes to, under it, taken off in item 1644: the pointer's tip says it. Item 1660, the owner's
+   「語系要用文字」: the language it's in now in a word, 中／日／EN, as big as the other buttons' pictures) */
 .lang-toggle {
   position: fixed;
   z-index: 10;
@@ -325,12 +335,20 @@
   right: 20px;
   width: 44px;
   height: 44px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0;
   border: 1.5px solid var(--text-soft);
   border-radius: 50%;
   background: var(--page);
   color: var(--text);
   font-size: 17px;
   font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
 }
 

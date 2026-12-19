@@ -1,14 +1,13 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { StaticBatch } from '@/scene/render/StaticBatch'
 import { unlitShade } from '@/game/world/roomLights'
 import { inkModel } from '@/scene/render/inkHull'
-import type { nameOver } from '@/shops/grill/bar'
 import { getLights } from '@/scene/render/lightsStore'
 import { tick } from '@/scene/kit/speed'
+import { FISH_REACH, fishPose, fishPoseNew, fishWave, fishWaveNew, flapAt, type FishPose, type FishWave } from '@/game/world/fishSway'
 import { panelTex } from './decorTex'
 
 /** the noren (blender/genkan.py): its lacquered rod with brass caps, and three cloth panels in soft folds with their tabs over the rod, each painted
@@ -149,7 +148,7 @@ export const NOREN_CORD = 0.18
  * the sun lit and its other side a step darker with a clean edge between (MeshToonMaterial's two tones); lit, its flame's light from within
  * (its own picture, `emissive` in `tint`). No shadow taken on it (its meshes': items 120, 125, the owner's, 2026-11-15: lit by the room's
  * lights and shadowed by the eave, put out it stood dark and heavily shadowed; drawn flat since, no light and shade at all, and the owner
- * wanted the toon's edge on it). Its colour white, its picture's own. (The fish lanterns' since item 1590: the door's paper lanterns gone)
+ * wanted the toon's edge on it). Its colour white, its picture's own. (The fish lantern's since item 1590: the door's paper lanterns gone)
  */
 const paperMat = (map: THREE.Texture | null, fin = false) => new THREE.MeshToonMaterial({ map, emissiveMap: map, emissive: 0x000000,
   side: fin ? THREE.DoubleSide : THREE.FrontSide, alphaTest: fin ? 0.5 : 0 })
@@ -169,30 +168,21 @@ const NOREN_URL = import.meta.env.BASE_URL + 'models/noren.glb'
 useGLTF.preload(NOREN_URL)
 
 /**
- * (item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間，然後另外把魚加到門兩旁」, his picture of a shrine's two big lanterns each under a small
- * roof of its own beside it) the fish lanterns at the way in, three of one model (blender/fishlantern.py: the fish alone, the round 焼魚
- * lantern it hung under gone with the door's other lanterns): their places in the way in's frame (look-door: x along the front, + toward the
- * north wall; z out to the street), each the top of the ring it hangs by, and their size and turn.
- * - the middle one under the swept-up eave, in the doorway's middle where the big red lantern hung (its cord's top there): its ring screwed
- *   up into the middle rafter's underside (blender/facade.py: that rafter at x -0.117, 3.5 cm wide, its underside 1.861 at z 0.64);
- * - one either side of the doorway, as far from its middle (-0.12) as the north one hung (item 1311's place, measured
- *   tests/e2e/_fishframe1311.mjs: its ring at x 0.896, z 0.550), past the eave's ends (-0.95, 0.716; their end boards 1.4 cm more), on an
- *   arm out of the head beam's end, each under a little roof of its own standing on the arm (blender/fishroof.py)
- * Their size the north one's (0.85 ROOM_K, and the owner's 1.15 on that); each turned a quarter, its flank to the street (the owner's, the
- * north one's turn), the middle one as the north one was, the two either side mirrored: the tops of their heads, their eyes, to the doorway.
+ * (item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間」) the fish lantern at the way in (blender/fishlantern.py: the fish alone, the round 焼魚
+ * lantern it hung under gone with the door's other lanterns), under the swept-up eave in the doorway's middle, where the big red lantern
+ * hung: its place in the way in's frame (look-door: x along the front, + toward the north wall; z out to the street), the top of the eye
+ * it hangs by, screwed up into the middle rafter's underside (blender/facade.py: that rafter at x -0.117, 3.5 cm wide, its underside 1.861
+ * at z 0.64); its size the north one's that was (0.85 ROOM_K, and the owner's 1.15 on that). (Item 1621, the owner's 「這拿掉，你誤會了」:
+ * the two item 1590 hung either side of the doorway, each on an arm out of the head beam's end under a little roof of its own, taken
+ * away, their roofs and arms with them.) (Item 1622, the owner's 「中間的魚燈籠打橫放」: hung level by its back, its flank to the street and
+ * its head to the left as one looks at the shop, made so: not turned here)
  */
 export const FISH_MID: [number, number, number] = [-0.12, 1.861, 0.64]
-const FISH_SIDE = { out: 1.016, z: 0.55 }
 export const FISH_K = 0.85 * 0.75 * 1.15
-/** the side ones' arms (as the north one's was, item 1311): level, their tops 1.762 (their feet just over the north wall's top, 1.725, as
- * it was), out of the head beam's end (blender/facade.py's beam: x -0.964 to 0.73, z 0.2 to 0.34, 1.704 to 1.819 up; item 1592: out to the
- * front's two ends, flush with its end boards' faces, where its south end had stopped 5 cm past the post, -0.87) at the middle of its
- * depth, slantwise to over the ring, 2.2 cm on past it and 4.8 cm on into the beam; 3.3 high, 3.7 wide */
-const ARM = { top: 1.762, h: 0.033, w: 0.0367, tip: 0.022, into: 0.048, beamZ: 0.27, beamEnd: { [-1]: -0.964, 1: 0.73 } as Record<number, number> }
 const FISH_LANTERN_URL = import.meta.env.BASE_URL + 'models/fishLantern.glb'
 useGLTF.preload(FISH_LANTERN_URL)
 
-/** the fish's radius down its length (t 0 its head's top, 1 the root of its tail), as blender/fishlantern.py turns it: to paint its flowers
+/** the fish's radius down its length (t 0 its head's tip, 1 the root of its tail), as blender/fishlantern.py turns it: to paint its flowers
  * round wherever they are on it (the paper's u is the same width round its narrow tail as round its shoulders) */
 const FISH_RT: [number, number][] = [[0, 0], [0.02, 0.026], [0.06, 0.047], [0.12, 0.063], [0.2, 0.076], [0.3, 0.085], [0.4, 0.086], [0.5, 0.081],
   [0.6, 0.072], [0.7, 0.059], [0.8, 0.044], [0.9, 0.031], [0.96, 0.026], [1, 0.024]]
@@ -203,10 +193,10 @@ const fishR = (t: number) => {
   }
   return FISH_RT[FISH_RT.length - 1][1]
 }
-/** the fish lantern's pictures, painted once: the fish's indigo washi, lit from within (brightest down the middle of its front and back, darker
- * to its sides and ends, mottled as dyed paper is), printed with white blossoms of four and five petals, its eyes gold-ringed; its fins and
- * tail ribbed, indigo at the root going pale to a scalloped edge (cut out: alphaTest). u round the fish reads left to right from its front,
- * 0.75 the middle of its front; v from its head down */
+/** the fish lantern's pictures, painted once: the fish's indigo washi, lit from within (brightest down the middle of its two flanks, darker
+ * to its back and belly and its ends, mottled as dyed paper is), printed with white blossoms of four and five petals, its eyes gold-ringed;
+ * its fins and tail ribbed, indigo at the root going pale to a scalloped edge (cut out: alphaTest). u round the fish: 0 along its back,
+ * 0.75 the middle of its flank to the street, 0.5 along its belly, 0.25 its other flank's middle; v from its head to the root of its tail */
 const FISH_LANTERN_TEX = (() => {
   if (typeof document === 'undefined') return null
   const W = 1024, H = 1024, L = 0.56
@@ -236,7 +226,8 @@ const FISH_LANTERN_TEX = (() => {
   // (pixels to a metre round it at t, and down it)
   const across = (t: number) => W / (2 * Math.PI * Math.max(0.012, fishR(t)) * 0.914)
   const down = H / L
-  const EYES: [number, number][] = [[1 - 35 / 360, 0.1], [1 - 145 / 360, 0.1]]
+  // (its eyes, one on each flank a little over its middle (68 degrees round from its back), near its head (item 1622: as it lies level))
+  const EYES: [number, number][] = [[1 - 68 / 360, 0.1], [1 - 292 / 360, 0.1]]
   /** a blossom (world radius `r` metres) at u, t: `petals` round petals, white, its heart a dot; drawn again across the seam if it runs over */
   const blossom = (u: number, t: number, r: number, petals: number, turn: number) => {
     for (const shift of [-W, 0, W]) {
@@ -328,8 +319,8 @@ const FISH_GLOW = (() => {
   g.fillRect(0, 0, 128, 128)
   return new THREE.CanvasTexture(c)
 })()
-/** (item 1590) the fish lanterns' looks, one set for all three: their indigo paper and their fins', lit together by the door's switch
- * (fishLight), their iron, and the pale blue glow round each */
+/** (item 1590) the fish lantern's looks: its indigo paper and its fins', lit by the door's switch (fishLight), its iron, and the pale blue
+ * glow round it */
 const FISH_MATS = {
   body: paperMat(FISH_LANTERN_TEX?.bodyTex ?? null),
   fin: paperMat(FISH_LANTERN_TEX?.finTex ?? null, true),
@@ -337,9 +328,8 @@ const FISH_MATS = {
   glow: new THREE.SpriteMaterial({ map: FISH_GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     opacity: 0.35, color: '#bcd0ff' }),
 }
-/** how lit they are (0 out .. 1 lit: -1 not yet known, as they're put up it's at once their switch's way), going to their switch's way over
- * some 0.4 s, as a flame's lit or put out; and the frame (its clock's time) that was last worked out for: each one's frame asks, the first of
- * a frame works it out for all three */
+/** how lit it is (0 out .. 1 lit: -1 not yet known, as it's put up it's at once its switch's way), going to its switch's way over some
+ * 0.4 s, as a flame's lit or put out; and the frame (its clock's time) that was last worked out for: worked out once a frame */
 const FISH_LIT = { k: -1, at: -1 }
 const fishLight = (t: number, dt: number) => {
   if (FISH_LIT.at === t) return
@@ -351,21 +341,68 @@ const fishLight = (t: number, dt: number) => {
   paperColour(FISH_MATS.fin, k, flame, '#fff4dc')
   FISH_MATS.glow.opacity = 0.35 * k
 }
+/** (item 1622) a part of the fish that bends: its own copy of its shape (the loaded model's left as made), its points and normals as made,
+ * and for a fin how far out from its root each point is (its picture's u: 0 at the root .. 1 at the edge) */
+type FishBend = { geo: THREE.BufferGeometry; pos: THREE.BufferAttribute; nrm: THREE.BufferAttribute; base: Float32Array; baseN: Float32Array; edge: Float32Array | null }
+const fishBend = (geo: THREE.BufferGeometry, fin: boolean): FishBend => {
+  const pos = geo.attributes.position as THREE.BufferAttribute, nrm = geo.attributes.normal as THREE.BufferAttribute
+  const uv = geo.attributes.uv as THREE.BufferAttribute | undefined
+  const edge = fin && uv ? Float32Array.from({ length: uv.count }, (_, i) => uv.getX(i)) : null
+  // (its sphere grown by the most it can be carried: never culled as it bends out past it; its box measured again as it bends (bendFish),
+  // for what points at it, and as it is at rest for the editor's piece, measured before it sways)
+  geo.computeBoundingSphere()
+  if (geo.boundingSphere) geo.boundingSphere.radius += FISH_REACH
+  return { geo, pos, nrm, base: Float32Array.from(pos.array as ArrayLike<number>), baseN: Float32Array.from(nrm.array as ArrayLike<number>), edge }
+}
+/** its parts bent to `p` (game/world/fishSway): each point carried sideways and up by its paper's wave where it is along the fish, a fin's
+ * moved along its own face by its flutter too; the normals turned with the paper's slopes there (the toon's light edge and the ink line's
+ * push go with it). `w` the wave at a point, made once */
+const bendFish = (bends: FishBend[], p: FishPose, w: FishWave) => {
+  for (const b of bends) {
+    const a = b.pos.array as Float32Array, na = b.nrm.array as Float32Array, { base, baseN, edge } = b
+    for (let i = 0, n = b.pos.count; i < n; i++) {
+      const j = 3 * i, x = base[j], nx = baseN[j], ny = baseN[j + 1], nz = baseN[j + 2]
+      fishWave(x, p, w)
+      const f = edge ? flapAt(x, edge[i], p) : 0
+      a[j] = base[j] + nx * f
+      a[j + 1] = base[j + 1] + ny * f + w.up
+      a[j + 2] = base[j + 2] + nz * f + w.side
+      // (turned about the upright by the sideways slope, then about z by the upward one)
+      const cs = 1 / Math.sqrt(1 + w.sideSlope * w.sideSlope), cu = 1 / Math.sqrt(1 + w.upSlope * w.upSlope)
+      const mx = (nx - nz * w.sideSlope) * cs
+      na[j] = (mx - ny * w.upSlope) * cu
+      na[j + 1] = (ny + mx * w.upSlope) * cu
+      na[j + 2] = (nz + nx * w.sideSlope) * cs
+    }
+    b.pos.needsUpdate = true
+    b.nrm.needsUpdate = true
+    b.geo.computeBoundingBox()
+  }
+}
+/** (its paper bent only while it's in view, as the door's bamboo's is: its sphere, in its own frame) */
+const FISH_FRUSTUM = new THREE.Frustum(), FISH_PROJ = new THREE.Matrix4(), FISH_SPHERE = new THREE.Sphere()
 /**
- * A fish lantern at the way in (the owner's, after their photograph of one: blender/fishlantern.py): a paper fish hung head up from an eye
- * screwed into what it hangs from, on a short chain, its indigo washi printed with white blossoms, gold-ringed eyes, ribbed fins spread out
- * on either side and its tail fanned at the foot, lit from within. It sways a touch from its eye, the fish on its chain a moment behind;
- * its glow breathes like the flame in it. `phase`: where in its sway it is, so the three don't swing as one.
+ * The fish lantern at the way in (the owner's, after their photograph of one: blender/fishlantern.py): a paper fish hung level by its back
+ * on a chain of two links from an eye screwed up into the eave, its indigo washi printed with white blossoms, gold-ringed eyes, ribbed fins
+ * and its tail fanned out upright, lit from within; its glow breathes like the flame in it. (Item 1622, the owner's 「它需要有飄動感」) it
+ * floats in the street's air (game/world/fishSway): turned this way and that on its chain, swung and rocked a touch, its paper rippling
+ * down it from its head to its tail as a koinobori's does, its fins fluttering; with the noren's gusts, and more as the rain comes (`rain`:
+ * guestbar/shopFront's RAIN_NOW, handed down by the way in: shopFront takes its paper's colour from here). Its paper and fins bent on
+ * their own copies of their shapes each frame it's in view (no program of its own, as the door's bamboo), out of the room's merge
+ * (noWorld); its glow round its middle, swinging with it.
  */
-export function FishLantern({ phase = 0 }: { phase?: number }) {
+export function FishLantern({ rain }: { rain?: { k: number } }) {
   const gltf = useGLTF(FISH_LANTERN_URL) as unknown as { scene: THREE.Group }
+  const root = useRef<THREE.Group>(null)
   const hang = useRef<THREE.Group>(null)
   /** (item 1311) when it starts to sway (its clock's time): not till it's shown. Its piece is turned and sized about the middle of its box
    * (Movable, a hanging one's), measured as it's put up and kept out of sight till then: taken with it hanging straight, the same every time;
    * taken wherever its sway was, the lantern and its arm came up as much as a centimetre off from one load to the next */
   const swayFrom = useRef(-1)
-  const { model, fish } = useMemo(() => {
-    // (its shapes the loaded model's, shared by all three; their looks the three's own, shared too)
+  const pose = useMemo(() => fishPoseNew(), [])
+  const wave = useMemo(() => fishWaveNew(), [])
+  const fish = useMemo(() => {
+    // (its shapes the loaded model's but for what bends, the paper and the fins: their own copies; its looks the shared ones)
     const r = gltf.scene.clone(true)
     r.traverse((o) => {
       const m = o as THREE.Mesh
@@ -374,103 +411,57 @@ export function FishLantern({ phase = 0 }: { phase?: number }) {
       m.material = name === 'FishLanternPaper' ? FISH_MATS.body : name === 'FishLanternFinPaper' ? FISH_MATS.fin : FISH_MATS.iron
       m.castShadow = false
       if (/Paper/.test(name)) m.receiveShadow = false
+      if (/Body|Fins/.test(m.name)) m.geometry = m.geometry.clone()
     })
     inkModel(r, (m) => /Fins|Chain/.test(m.name), { width: 0.0015, weld: true })
-    // (the fish and its fins on a pivot at its head, where the chain holds it, to swing a little after the chain)
-    const body = r.getObjectByName('FishLanternBody') as THREE.Mesh | undefined
-    const fins = r.getObjectByName('FishLanternFins')
-    const fish = new THREE.Group()
-    if (body && fins) {
-      body.geometry.computeBoundingBox()
-      const head = body.geometry.boundingBox!.max.y
-      fish.position.y = head
-      const holder = body.parent ?? r
-      holder.add(fish)
-      for (const o of [body, fins]) { fish.add(o); o.position.y -= head }
-    }
-    return { model: r, fish }
+    // (what bends: the paper, its ink line (its own welded shape, made from the paper's copy) and the fins)
+    const bends: FishBend[] = []
+    r.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      m.userData.noWorld = true
+      if (/Body|Fins/.test(m.name)) bends.push(fishBend(m.geometry, /Fins/.test(m.name)))
+      else if (m.userData.inked && m.parent && /Body/.test(m.parent.name)) bends.push(fishBend(m.geometry, false))
+    })
+    // (all of it in one sphere, in its own frame, for the test whether it's in view)
+    const box = new THREE.Box3()
+    for (const b of bends) { b.geo.computeBoundingBox(); if (b.geo.boundingBox) box.union(b.geo.boundingBox) }
+    const sphere = box.getBoundingSphere(new THREE.Sphere())
+    sphere.radius += FISH_REACH
+    return { model: r, bends, sphere }
   }, [gltf])
-  const root = useRef<THREE.Group>(null)
-  useFrame(({ clock }, dt) => {
+  // (its shapes' own copies let go as it goes: the paper's, the fins', the paper's ink line's)
+  useEffect(() => () => { for (const b of fish.bends) b.geo.dispose() }, [fish])
+  useFrame(({ clock, camera }, dt) => {
     const t = clock.elapsedTime
     fishLight(t, dt)
+    const h = hang.current
+    if (!h) return
     if (swayFrom.current < 0 && root.current) {
       let shown = true
       for (let o: THREE.Object3D | null = root.current; o; o = o.parent) if (!o.visible) { shown = false; break }
       if (shown) swayFrom.current = t + 0.5
     }
-    const u = swayFrom.current < 0 ? 0 : Math.min(1, Math.max(0, (t - swayFrom.current) / 2)), sway = u * u * (3 - 2 * u)
-    const a = t + phase * 1.7
-    if (hang.current) { hang.current.rotation.z = Math.sin(a * 0.8) * 0.025 * sway; hang.current.rotation.x = Math.sin(a * 0.55 + 1) * 0.015 * sway }
-    fish.rotation.z = Math.sin(a * 0.8 - 0.7) * 0.045 * sway
+    if (swayFrom.current < 0 || t < swayFrom.current) return
+    const u = Math.min(1, (t - swayFrom.current) / 2), sway = u * u * (3 - 2 * u)
+    fishPose(t, rain ? rain.k : 0, pose)
+    // (on its chain, about the eye: turned round the upright last, so it's always about the true upright)
+    h.rotation.set(-pose.swing * sway, pose.yaw * sway, pose.pitch * sway, 'YXZ')
+    // (its paper bent only while it's in view: back in view, at once where the time has it)
+    FISH_PROJ.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    FISH_FRUSTUM.setFromProjectionMatrix(FISH_PROJ)
+    if (!FISH_FRUSTUM.intersectsSphere(FISH_SPHERE.copy(fish.sphere).applyMatrix4(fish.model.matrixWorld))) return
+    pose.wave *= sway
+    pose.flap *= sway
+    bendFish(fish.bends, pose, wave)
   })
   return (
     <group ref={root}>
       <group ref={hang}>
-        <primitive object={model} />
-        {/* (its glow round the fish's middle, pale blue through the indigo; the warm one round the round lantern gone with it) */}
-        <sprite position-y={-0.36} scale={[0.5, 0.95, 1]} material={FISH_MATS.glow} raycast={NO_RAY} />
+        <primitive object={fish.model} />
+        {/* (its glow round the fish's middle, pale blue through the indigo, long as it lies) */}
+        <sprite position={[-0.02, -0.195, 0]} scale={[0.95, 0.5, 1]} material={FISH_MATS.glow} raycast={NO_RAY} />
       </group>
-    </group>
-  )
-}
-
-const FISH_ROOF_URL = import.meta.env.BASE_URL + 'models/fishRoof.glb'
-useGLTF.preload(FISH_ROOF_URL)
-/** the little roofs' looks as the front's are (shopFront's FacadeModel: toon, their pictures and the tiles' normal map), one each for both
- * roofs, by the model's material: the tiles' and the timber's (the arms the timber's too) */
-const FISH_ROOF_MATS = new Map<string, THREE.MeshToonMaterial>()
-const fishRoofMat = (src: THREE.MeshStandardMaterial) => {
-  let m = FISH_ROOF_MATS.get(src.name)
-  if (!m) {
-    m = new THREE.MeshToonMaterial({ color: '#ffffff', map: src.map ?? null, normalMap: src.normalMap ?? null })
-    if (src.normalMap) m.normalScale.copy(src.normalScale)
-    m.name = src.name
-    FISH_ROOF_MATS.set(src.name, m)
-  }
-  return m
-}
-/** a side fish lantern's arm and little roof, still: drawn as one (StaticBatch), the arm's timber with the roof's. `side` -1 the till's
- * side of the doorway, 1 the north wall's; in its own frame, its origin the arm's top over the ring */
-function FishRoofAndArm({ side }: { side: -1 | 1 }) {
-  const gltf = useGLTF(FISH_ROOF_URL) as unknown as { scene: THREE.Group }
-  const { roof, wood } = useMemo(() => {
-    const r = gltf.scene.clone(true)
-    let wood: THREE.MeshToonMaterial | null = null
-    r.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      const t = fishRoofMat(m.material as THREE.MeshStandardMaterial)
-      m.material = t
-      if (/Wood/.test(t.name)) wood = t
-    })
-    // (lined as the front's eave is: its tiles' edge, not the timber)
-    inkModel(r, (m) => !/Tiles/.test(m.name), { width: 0.0015, weld: true })
-    return { roof: r, wood: wood as THREE.MeshToonMaterial | null }
-  }, [gltf])
-  // (the arm: from 2.2 cm past the ring back along the line to the middle of the beam's end, and 4.8 cm on into it)
-  const x = -0.12 + side * FISH_SIDE.out
-  const dx = ARM.beamEnd[side] - x, dz = ARM.beamZ - FISH_SIDE.z, run = Math.hypot(dx, dz)
-  const mid = (run + ARM.into - ARM.tip) / 2
-  return (
-    <StaticBatch>
-      <primitive object={roof} />
-      <mesh position={[dx / run * mid, -ARM.h / 2, dz / run * mid]} rotation-y={Math.atan2(-dz, dx)} material={wood ?? undefined}>
-        <boxGeometry args={[run + ARM.into + ARM.tip, ARM.h, ARM.w]} />
-      </mesh>
-    </StaticBatch>
-  )
-}
-/**
- * (item 1590) a fish lantern either side of the doorway (`side` -1 the till's side, 1 the north wall's): out past the eave's end, on an arm
- * out of the head beam's end, a little gabled roof standing on the arm over it (blender/fishroof.py), the fish hung from an eye screwed up
- * into the arm's underside. In the way in's frame; `says`, what it says when pointed at
- */
-export function FishLanternSide({ side, says }: { side: -1 | 1; says: ReturnType<typeof nameOver> }) {
-  return (
-    <group position={[-0.12 + side * FISH_SIDE.out, ARM.top, FISH_SIDE.z]}>
-      <FishRoofAndArm side={side} />
-      <group position-y={-ARM.h} rotation-y={-side * Math.PI / 2} scale={FISH_K} {...says}><FishLantern phase={side} /></group>
     </group>
   )
 }

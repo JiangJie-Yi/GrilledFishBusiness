@@ -3,6 +3,7 @@ import { feature, scenario } from './bdd'
 import { BOSS_LINES, PRAYERS, nextBossLine, phoneLine, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bookSay } from '@/game/staff/bossBook'
 import { CHARCOAL, SACK_STICKS } from '@/game/stock/supplies'
+import { PACK } from '@/game/money/economy'
 import { CLAPS, PRAY_HOLD, PRAY_S, morningPrayDue, prayBeat, prayHoldFor, prayerKind, prayerPick, praySFor } from '@/game/staff/bossPrayer'
 import { OWNER_PACE, WORN_PACE, typedMs } from '@/game/world/speechPace'
 import { LAST_ORDER, OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
@@ -119,11 +120,11 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
     then('有三句：傍晚該開沒開時的「還沒點」、太晚時的「還亮著」、打烊時的「已經熄了」', (w) => {
       expect((w.lines as unknown[]).length).toBe(3)
     })
-    and('中文說「門口的魚燈」、日文說「表の魚の提灯」、英文說 the fish lanterns out front；沒有一句叫它石燈籠', (w) => {
+    and('中文說「門口的魚燈」、日文說「表の魚の提灯」、英文說 the fish lantern out front（第 1621 項起只有一盞）；沒有一句叫它石燈籠', (w) => {
       for (const l of w.lines as { zh: string; ja: string; en: string }[]) {
         expect(l.zh).toContain('門口的魚燈')
         expect(l.ja).toContain('表の魚の提灯')
-        expect(l.en).toMatch(/fish lanterns out front/)
+        expect(l.en).toMatch(/fish lantern out front/)
         expect(l.zh + l.ja + l.en).not.toMatch(/石燈籠|石灯籠|stone/i)
       }
     })
@@ -197,6 +198,24 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
     })
   })
 
+  scenario('看進貨簿說的米就是倉庫的米袋數：米袋空了不說「米還有好幾袋」（第 1656 項：電鍋說米袋沒米了，老闆卻說米還有好幾袋，這個月夠了）', ({ given, when, then }) => {
+    const rice = (n: number) => {
+      const out = new Set<string>()
+      for (let i = 0; i < 400; i++) out.add(bookSay((i + 0.5) / 400, {}, { Onigiri: n, [CHARCOAL]: SACK_STICKS }, []).zh)
+      return [...out].filter((l) => l.includes('米'))
+    }
+    let lines: string[] = []
+    given('倉庫裡一粒米都沒有', () => { lines = rice(0) })
+    then('說米袋空了、得先叫米，不說還有好幾袋', () => { expect(lines).toEqual(['米袋空了，今天得先叫米。']) })
+    when('米剩半袋', () => { lines = rice(PACK.Onigiri / 2) })
+    then('說剩不到一袋了', () => { expect(lines).toEqual(['米剩不到一袋了，記得叫。']) })
+    when('米一袋多', () => { lines = rice(PACK.Onigiri + 10) })
+    then('說還剩一袋多', () => { expect(lines).toEqual(['米還剩一袋多，記一下。']) })
+    when('米剛好兩袋', () => { lines = rice(2 * PACK.Onigiri) })
+    then('說還剩兩袋', () => { expect(lines).toEqual(['米還剩兩袋，記一下。']) })
+    when('米還有四袋', () => { lines = rice(4 * PACK.Onigiri) })
+    then('這時才說還有好幾袋，也不說「這個月夠了」', () => { expect(lines).toEqual(['米還有好幾袋，這幾天夠了。']) })
+  })
   scenario('手機上看到明天下雨，只在明天真的是雨天時說；放晴也一樣；有客人來過才有人稱讚烤魚（第 1516 項）', ({ then, and }) => {
     const said = (now: BossNow) => [...new Set(Array.from({ length: 300 }, (_, i) => phoneLine((i + 0.5) / 300, now).zh))]
     then('明天不是雨天也不是晴天時，不說明天的天氣', () => { for (const l of said({})) expect(l).not.toMatch(/明天/) })

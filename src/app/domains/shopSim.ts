@@ -4,13 +4,14 @@ import { paused, GAME_SPEED } from '@/scene/kit/speed'
 import { DISHES } from '@/data/menu'
 import { buyerIn, keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK } from '@/game/world/shopState'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
 import { keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
 import { isSupply, supplyName } from '@/game/stock/supplies'
-import { UI, nameIn } from '@/data/i18n'
+import { UI } from '@/data/i18n'
+import { ingredientName } from '@/data/storage'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
 import { buyingNow, isLate, lastCall, hoursEnd, crewPay, tallyPay } from '@/game/world/hours'
@@ -27,7 +28,7 @@ import { atCounter, chairFirst, counterOrder } from '@/game/staff/counterCrew'
 import { COUNTER_CREW, PAYING } from '@/shops/grill/till/paying'
 import { comingAfter, comingLater, crewChange, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
 import { businessDay } from '@/game/world/weather'
-import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF } from '@/data/commuteLines'
+import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
 import { meterAdd, energyOver, nextDay } from '@/game/money/utilities'
@@ -72,8 +73,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   useEffect(() => {
     const id = window.setInterval(() => {
       if (paused()) return
-      const { cash, menuBy, hired, active, lang } = restockRef.current
-      let money = cash
+      const { budget, menuBy, hired, active, lang } = restockRef.current
+      // (item 1645: past nought, on the suppliers' credit down to the line where it closes (game/money/economy's stockBudget))
+      let money = budget
       for (const d of DISHES) {
         // (item 1100: the keeper in the shop just now, the shop open and they clocked in and not gone home (game/stock/stocker's keeperIn),
         // not just one hired: after the night's shut their rounds went on all night in their name. With none in, nothing's thrown out or
@@ -96,7 +98,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const tossed = Object.keys(stockRef.current).filter((k) => !isSupply(k) && !keepsDry(k)).map((k) => [k, tossRef.current(k)] as const).filter(([, n]) => n > 0)
         if (tossed.length && DISHES[active].id === d.id) talk('stock', UI[lang].tossed(personName(keeper ?? buyer, lang), tossed.map(([k, n]) => {
           const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
-          return `${(it ? nameIn(lang, it) : null) ?? k} ${n}`
+          return `${(it ? ingredientName(it, lang) : null) ?? k} ${n}`
         }).join('、')))
         // (item 787: bought only from an hour and a half before the hours (game/hours' buyingNow); the rest of the day what's gone off is thrown
         // out and nothing bought: from six in the morning on the chilled was bought at once, half gone by the opening and out the morning after)
@@ -118,9 +120,10 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           return next
         })
         if (DISHES[active].id === d.id) {
+          // (item 1665: what's ordered in, as the stock's cards name it: the ingredient, 鮮蝦 not 蝦串)
           const names = Object.entries(buy).map(([k, n]) => {
             const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
-            return `${(it ? nameIn(lang, it) : null) ?? supplyName(k, lang) ?? k} ${n}`
+            return `${(it ? ingredientName(it, lang) : null) ?? supplyName(k, lang) ?? k} ${n}`
           })
           talk('stock', UI[lang].restocked(personName(buyer, lang), names.join('、')))
           // (the manager's put through from the counter: said over his head, the stool's tablet to it at once (guestbar/register))
@@ -221,7 +224,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         }
         // (item 1393: on past midnight if it's still not opened, till closing time (handover's gettingReady): it ended at midnight, everyone
         // in gone at once)
-        const readying = !opened && gettingReady(c.day, c.minute, lastOpenDay.current, prepRef.current) && PREP_CREW.day === dutyDay(false)
+        // (item 1645: not on a night the auto-run's called off (app/domains/autoPilot): those in for it off home, as at closing time)
+        const readying = !opened && NIGHT_OFF.day !== businessDay(c.day, c.minute) && gettingReady(c.day, c.minute, lastOpenDay.current, prepRef.current)
+          && PREP_CREW.day === dutyDay(false)
         const begins = readying && !prepRef.current
         if (begins) {
           PREP_CREW.at = times()
@@ -297,7 +302,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           for (const x of prepSaid.current) if (LATE_IN.has(x) === late) before++
           prepSaid.current.add(id)
           const said = before < 2 && !id.startsWith('house-')
-          if (said) sayStaff.current(id, first ? NEW_HERE : OPEN_HOME, PREP_CREW.day, before)
+          // (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」: they still come in, their pay owed or not, and say so)
+          const owed = owedLines(restockRef.current.hired[aiRef.current.shop]?.[id]?.unpaid)
+          if (said) sayStaff.current(id, first ? NEW_HERE : owed ?? OPEN_HOME, PREP_CREW.day, before)
           if (readying) closedArrive(id, said, talkIn)
         }
         let came = 0

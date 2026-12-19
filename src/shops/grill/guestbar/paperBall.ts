@@ -1,5 +1,8 @@
 import * as THREE from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S } from '@/game/service/barWipe'
+import { NO_RAY } from '@/scene/interact/pickable'
+import { INK } from './part'
 
 /**
  * (item 1186, the owner's 「然後客人離開在收桌上的墊紙時，是縮小再不見，這樣不太對，應該是有揉捏的感覺，把它捏成紙團或直接收走，最後記得進垃圾桶。」)
@@ -42,6 +45,33 @@ export const PAPER_BALL_GEO = (() => {
   g.setAttribute('shikiSide', new THREE.InstancedBufferAttribute(new Float32Array(64), 1))
   return g
 })()
+
+/** (item 1670, the owner's 「衛生紙球要有黑邊」) the balls' ink line, as round everything else at the bar: their shape welded (its faces' corners
+ * shared, so the line isn't broken at its creases), pushed out BALL_INK along its smoothed normals, drawn by its back faces in the shop's ink */
+const BALL_INK = 0.0026
+const BALL_INK_GEO = (() => {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', PAPER_BALL_GEO.attributes.position)
+  const w = mergeVertices(g, 1e-6)
+  w.computeVertexNormals()
+  const p = w.attributes.position as THREE.BufferAttribute, n = w.attributes.normal as THREE.BufferAttribute
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * BALL_INK, p.getY(i) + n.getY(i) * BALL_INK, p.getZ(i) + n.getZ(i) * BALL_INK)
+  w.deleteAttribute('normal')
+  w.computeBoundingSphere()
+  return w
+})()
+const BALL_INK_MAT = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide })
+/** (item 1670) give the balls' instanced mesh its line, once: one more instanced draw, on the balls' own instance matrices (the very same
+ * buffer, so it's moved, grown, squeezed and tossed with them, nothing to keep in step); in the scene from the start with them */
+export function inkBalls(balls: THREE.InstancedMesh) {
+  const ink = new THREE.InstancedMesh(BALL_INK_GEO, BALL_INK_MAT, balls.count)
+  ink.instanceMatrix = balls.instanceMatrix
+  ink.frustumCulled = false
+  ink.raycast = NO_RAY
+  ink.name = 'paper-balls-ink'
+  ink.userData.inked = true
+  balls.add(ink)
+}
 
 /** the ball's scale as it's crumpled (c: the crumpling's progress, 0..1): none till the sheet's been gathered a third of the way in, then
  * grown, and squeezed in the hands three times as it forms (squashed and drawn up by turns, less each time as it firms) */

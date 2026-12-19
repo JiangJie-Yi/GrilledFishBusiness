@@ -14,10 +14,10 @@ import * as THREE from 'three'
  * its figures stood at the world's middle, in the shop's box, lit by its own lights).
  */
 // (the shop's five and the dorm's (item 758: a fourth of the shop's, the boards along its front; item 1338: a fifth, the strip along its open
-// side over the boards))
-const BOXES = 6
+// side over the boards); item 1649: a sixth, the front's inside face over the room's walls, for the light only (`shadeOnly`))
+const BOXES = 7
 /** (item 1223) the shop's own boxes, the first ones (the dorm's is the last): where the daylight comes in by the windows only */
-const SHOP_BOXES = 5
+const SHOP_BOXES = 6
 /**
  * (item 1223, the owner's 「雖然是白天，但光源還是不對，你想看看有光源進來的地方就那幾扇窗，怎裡面亮的跟外面一樣」) The daylight in the shop
  * comes in by its windows and its door: away from them a point indoors has only so much (DAYLIGHT, by the hour) of the sun's share (given
@@ -60,6 +60,10 @@ DAYLIGHT[8] = 1
 const MATS: Float32Array[] = []
 /** the boxes' edges' softness as set (the last of each matrix), kept while they're paused */
 const SOFT = new Float32Array(BOXES)
+/** (item 1649) the boxes set `shadeOnly`: what's in them lit as indoors, but the sun's map not drawn by them (insideIndoors, centreIndoors,
+ * meshIndoors pass them by): a thin shell over a face (the front's inside face), nothing in it casting, whose being "indoors" would have
+ * left the casters round it (the eave's roof, the room's merged stretches by the front) out of the sun's map */
+const SHADE_ONLY = new Uint8Array(BOXES)
 /** the sun's share inside given back from all round: so much of it whatever way a face looks, and so much more as it looks up */
 const FILL_BASE = 0.8, FILL_UP = 0.14
 
@@ -280,10 +284,12 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = new THREE.Vecto
  * Box `i` indoors: `frame` its frame in the world (a group's matrixWorld: its scale taken as the box's units), `min`/`max` its corners in
  * that frame's own units, `soft` how far in (the frame's units) the sun's gone entirely; `null` takes it away.
  */
-export function setIndoorBox(i: number, box: { frame: THREE.Matrix4; min: THREE.Vector3Tuple; max: THREE.Vector3Tuple; soft: number } | null) {
+// (item 1649: `shadeOnly`, a box for the light only, SHADE_ONLY)
+export function setIndoorBox(i: number, box: { frame: THREE.Matrix4; min: THREE.Vector3Tuple; max: THREE.Vector3Tuple; soft: number; shadeOnly?: boolean } | null) {
   const e = MATS[i]
   if (!e) return
-  if (!box) { e.fill(0); SOFT[i] = 0; return }
+  SHADE_ONLY[i] = box?.shadeOnly ? 1 : 0
+  if (!box) { e.fill(0); SOFT[i] = 0; boxesSet++; return }
   const pos = new THREE.Vector3(), scale = new THREE.Vector3()
   box.frame.decompose(pos, Q, scale)
   const s = scale.x
@@ -296,6 +302,7 @@ export function setIndoorBox(i: number, box: { frame: THREE.Matrix4; min: THREE.
   e[11] = ((box.max[2] - box.min[2]) / 2) * s
   SOFT[i] = box.soft * s
   e[15] = paused ? 0 : SOFT[i]
+  boxesSet++
 }
 /**
  * Whether a sphere in the world (`x, y, z` its middle, `r` its radius) lies wholly within one of the indoor boxes, `margin` (world units)
@@ -305,7 +312,7 @@ export function setIndoorBox(i: number, box: { frame: THREE.Matrix4; min: THREE.
 export function insideIndoors(x: number, y: number, z: number, r: number, margin: number) {
   for (let i = 0; i < BOXES; i++) {
     const e = MATS[i]
-    if (!e || e[15] <= 0) continue
+    if (!e || e[15] <= 0 || SHADE_ONLY[i]) continue
     const k = r + margin
     if (Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) + k > e[3]) continue
     if (Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) + k > e[7]) continue
@@ -323,7 +330,7 @@ export function insideIndoors(x: number, y: number, z: number, r: number, margin
 export function centreIndoors(x: number, y: number, z: number, out: number) {
   for (let i = 0; i < BOXES; i++) {
     const e = MATS[i]
-    if (!e || e[15] <= 0) continue
+    if (!e || e[15] <= 0 || SHADE_ONLY[i]) continue
     if (Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) > e[3] + out) continue
     if (Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) > e[7] + out) continue
     if (Math.abs(e[2] * x + e[6] * y + e[10] * z + e[14]) > e[11] + out) continue
@@ -332,10 +339,14 @@ export function centreIndoors(x: number, y: number, z: number, out: number) {
   return false
 }
 let paused = false
+/** (item 1581) how many times the boxes have been set, taken away, paused or put back: what meshIndoors found for a mesh holds while this hasn't
+ * changed */
+let boxesSet = 0
 /** while another canvas draws (the editor's character viewer): the boxes off, the sun everywhere; and back on */
 export function indoorSunPaused(on: boolean) {
   paused = on
   for (let i = 0; i < BOXES; i++) if (MATS[i]) MATS[i][15] = on ? 0 : SOFT[i]
+  boxesSet++
 }
 
 // ---- (moved here from app/sceneParts' ShadowPacer, item 767: the room merge's drawing (scene/render/cellRuns) leaves its stretches out of
@@ -359,5 +370,65 @@ export const SUN_EDGE = 0.1
  * indoor box, SUN_IN_MARGIN clear of its sides, or a piece under SUN_PIECE_R whose middle's in one (SUN_EDGE out past its side at most) */
 export const sunLeavesOut = (x: number, y: number, z: number, r: number) =>
   insideIndoors(x, y, z, r, SUN_IN_MARGIN) || (r < SUN_PIECE_R && centreIndoors(x, y, z, SUN_EDGE))
+/** (item 1581) on: the room's own big pieces left out of the sun's map by every point of theirs as well, and the room merge's furniture
+ * piece by piece (sunLeavesOutMesh; scene/render/cellRuns' `sunless`); dev: `__sunRoom.on = false` judges them as before, to set one
+ * against the other in the same page */
+export const SUN_ROOM = { on: true }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __sunRoom: SUN_ROOM })
+/** (item 1581) the most points meshIndoors goes over in a mesh (the room merge's looks, hundreds of thousands, are judged stretch by stretch
+ * by scene/render/cellRuns instead) */
+const WHOLE_MAX = 65536
+const POINT = new THREE.Vector3()
+/** (item 1581) what meshIndoors found for each mesh: for its geometry, its matrixWorld then and the boxes then (`boxesSet`) */
+const WHOLE = new WeakMap<THREE.Mesh, { g: THREE.BufferGeometry; at: Float64Array; set: number; inside: boolean }>()
+/**
+ * (item 1581) Whether every point of a mesh (its geometry's, where its matrixWorld puts them) lies within one and the same of the indoor boxes,
+ * `margin` (world units) clear of its every side; worked out again only when its geometry, its matrixWorld or the boxes have changed (the
+ * room's batches stand still: once). None while they're paused, nor for one of more than WHOLE_MAX points, nor a skinned or instanced one
+ * (drawn elsewhere than its geometry's points).
+ */
+export function meshIndoors(m: THREE.Mesh, margin: number) {
+  const g = m.geometry, w = m.matrixWorld.elements
+  let c = WHOLE.get(m)
+  if (c && c.g === g && c.set === boxesSet) {
+    let same = true
+    for (let k = 0; k < 16 && same; k++) same = c.at[k] === w[k]
+    if (same) return c.inside
+  }
+  if (!c) { c = { g, at: new Float64Array(16), set: boxesSet, inside: false }; WHOLE.set(m, c) }
+  c.g = g; c.set = boxesSet; c.at.set(w)
+  c.inside = false
+  // (one whose points have gone to the graphics card and been let go of here (the room merge's looks, item 1520: scene/render/worldMerge's
+  // positionsOnGpu) can't be gone over: kept, as before)
+  const pos = g.attributes.position as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined
+  if (!pos || pos.count === 0 || pos.count > WHOLE_MAX || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh) return false
+  if (!((pos as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (pos as THREE.InterleavedBufferAttribute).data.array : (pos as THREE.BufferAttribute).array)) return false
+  for (let i = 0; i < BOXES && !c.inside; i++) {
+    const e = MATS[i]
+    if (!e || e[15] <= 0 || SHADE_ONLY[i]) continue
+    let all = true
+    for (let k = 0; k < pos.count && all; k++) {
+      POINT.fromBufferAttribute(pos, k).applyMatrix4(m.matrixWorld)
+      const x = POINT.x, y = POINT.y, z = POINT.z
+      all = Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) + margin <= e[3] && Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) + margin <= e[7]
+        && Math.abs(e[2] * x + e[6] * y + e[10] * z + e[14]) + margin <= e[11]
+    }
+    c.inside = all
+  }
+  return c.inside
+}
+/**
+ * (item 1581, the owner's 「陰影要修正」) whether the sun's map is drawn without a mesh, its sphere in the world `x, y, z` and `r`: by
+ * sunLeavesOut, or, one SUN_PIECE_R or bigger whose middle's indoors, every point of it in an indoor box (SUN_IN_MARGIN clear of its sides:
+ * meshIndoors). A long piece's sphere reaches far past what it is: the bar's batches (its counters' bodies, and their top and lip with
+ * their trim, 6.2 and 6.6 round) reached out past the room's open side by their spheres (and by the corners of their boxes, square to the
+ * world's axes, the room turned to them), so were kept in the sun's map with the walls, and the evening sun threw the side
+ * counter's long shadow out over the plinth and the earth by the drink fridges, though every point of them is 0.77 in from the open edge
+ */
+export function sunLeavesOutMesh(m: THREE.Mesh, x: number, y: number, z: number, r: number) {
+  if (sunLeavesOut(x, y, z, r)) return true
+  if (!SUN_ROOM.on || r < SUN_PIECE_R || !centreIndoors(x, y, z, SUN_EDGE)) return false
+  return meshIndoors(m, SUN_IN_MARGIN)
+}
 /** the sun's shadow map's camera, as the ShadowPacer last found the sun: a draw with it is a draw of the sun's map */
 export const SUN_MAP: { camera: THREE.Camera | null } = { camera: null }

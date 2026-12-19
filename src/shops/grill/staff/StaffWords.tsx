@@ -11,8 +11,9 @@ import { Typed } from '@/ui/kit/Typed'
 import { activityOf } from '@/data/staff'
 import { Glyph } from '@/ui/art/GameIcons'
 import { setTip } from '@/scene/interact/hoverTip'
-import { OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
+import { MARK_SHARE, OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
 import { anyGone, chainShown, figuresOf, shownOf } from './staffFigures'
+import { DORM_MASK } from '@/scene/props/floors'
 
 const STYLE = { pointerEvents: 'none' } as const
 const Z = [21, 11]
@@ -43,8 +44,6 @@ const AWAY_MS = 1500
 /** (item 1221) how high on the page anything's lifted: the room's top (the canvas's), less GAP (a bubble lifted off the top of the screen
  * was cut off there); whose badges and chip give way this time (see putBubble), and whose gave way the time before */
 const TOP = { at: 0 }, YIELDING = new Set<string>(), YIELDED = new Set<string>()
-/** a sticker's share of its sprite (the canvas's empty margin round its white edge) */
-const MARK_SHARE = 0.8
 /** what's been put this time, five numbers each (left, top, right, bottom on the page, and 1 for a bubble or its tail, 2 for a badge or the
  * chip, 0 for the rest), and
  * whose each is (PUT_WHO, one a thing: the data-who of it or of the label it's in, a mark's userData.who; '' no one's): the marks, the faces
@@ -368,6 +367,10 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
     o.visible = shown
     showEl(el.current, o.visible)
     if (!t) return
+    // (item 1684: over one in the room upstairs (two living in talking there): shown while it's the floor drawn, not while the shop is; the
+    // page's rule hides every other label upstairs, styles/stage.css)
+    const up = t.layers.mask === DORM_MASK
+    if (el.current && el.current.classList.contains('is-up') !== up) el.current.classList.toggle('is-up', up)
     o.position.copy(o.parent.worldToLocal(t.localToWorld(AT.copy(HEAD))))
   })
   return (

@@ -160,7 +160,7 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
         </div>
         {/* (under the sums, in sight however far they're scrolled (item 715)) */}
         <footer className="day-sum-foot">
-          <button type="button" className="day-sum-ok" onClick={onClose}>{t('收工', 'お疲れさま', 'Done for the day')}</button>
+          <button type="button" className="day-sum-ok" onClick={onClose}><Glyph id="check" size={15} className="is-lead" />{t('收工', 'お疲れさま', 'Done for the day')}</button>
           <small className="day-sum-auto">{t(`${left} 秒後自動關閉`, `${left} 秒後に閉じます`, `Closing in ${left}s`)}</small>
         </footer>
         <i className="day-sum-timer" style={{ animationDuration: `${auto}s` }} aria-hidden="true" />

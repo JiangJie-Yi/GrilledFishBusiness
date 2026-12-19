@@ -8,6 +8,7 @@ import { laterPending, laterSeen, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
 import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, inRoom, inRoomOf, mergeAway, mergeState, positionsOnGpu, putBack, remakeWhole, rootsToFind, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { CELLS } from './cellRuns'
+import { sunLeavesOutMesh } from './indoorSun'
 import { STILL, markRecord, worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
 import { NO_RAY } from '@/scene/interact/pickable'
@@ -261,6 +262,10 @@ export const WorldBatch = memo(function WorldBatch() {
     const groups = new Map<string, { mat: THREE.Material; list: THREE.Mesh[]; cast: boolean; take: boolean; order: number; colours: boolean; root: THREE.Object3D; layers: number; plain: boolean }>()
     /** (item 767) each mesh's stretch of the room, its look's mesh laid out stretch by stretch (RUNS) */
     const cellOf = new Map<THREE.Mesh, string>()
+    /** (item 1581) the pieces the sun's map leaves out, each by itself as the shadow pacer would were it drawn by itself (indoorSun's
+     * sunLeavesOutMesh: the room's furniture, the bar's batches; or `userData.sunless`): laid out after the rest of their stretch of the room,
+     * in a stretch of their own the sun's map leaves out (cellRuns' `sunless`), whatever the sphere that stretch is judged by */
+    const sunlessOf = new Set<THREE.Mesh>()
     for (const m of list) {
       if ((strikes.current.get(m) ?? 0) >= 2 || !mergeable(m) || !m.visible || !inRoom(m, scene)) continue
       // (a plain colour drawn with the material every plain colour drawn its way shares, its colour on its points (item 598): one draw a
@@ -274,6 +279,7 @@ export const WorldBatch = memo(function WorldBatch() {
         if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere()
         const c = CENTRE.copy(m.geometry.boundingSphere!.center).applyMatrix4(m.matrixWorld)
         cell = `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`
+        if (RUNS && m.castShadow && (m.userData.sunless === true || sunLeavesOutMesh(m, c.x, c.y, c.z, m.geometry.boundingSphere!.radius * m.matrixWorld.getMaxScaleOnAxis()))) sunlessOf.add(m)
       }
       // (an ink hull's width left out of its look (item 598): each one's pushed out by its own as it's baked, the merged one drawn with none;
       // apart by width, the ink was 38 of the room's draws)
@@ -308,7 +314,8 @@ export const WorldBatch = memo(function WorldBatch() {
     for (const g of groups.values()) {
       if (g.list.length < 2) continue
       // (item 767: laid out stretch by stretch of the room, each stretch's run of points one after another; the same order within one)
-      if (RUNS && g.root === scene) g.list.sort((a, b) => cellOrder(cellOf.get(a) ?? '0,0', cellOf.get(b) ?? '0,0'))
+      // (item 1581: and within each, the pieces the sun's map leaves out after the rest)
+      if (RUNS && g.root === scene) g.list.sort((a, b) => cellOrder(cellOf.get(a) ?? '0,0', cellOf.get(b) ?? '0,0') || Number(sunlessOf.has(a)) - Number(sunlessOf.has(b)))
       // (in its root's frame: under the wall it's on, it goes where the wall goes)
       g.root.updateWorldMatrix(true, false)
       const toRoot = g.root === scene ? null : new THREE.Matrix4().copy(g.root.matrixWorld).invert()
@@ -332,13 +339,16 @@ export const WorldBatch = memo(function WorldBatch() {
       // (item 767) each stretch's run and box (the box round its pieces as they're baked, in the look's mesh's frame), and which stretch each
       // piece is in; kept with the mesh only where it spans more than one
       const cellIx: number[] = []
-      let runs: { first: number[]; count: number[]; box: number[]; key: string[] } | null = null
+      let runs: { first: number[]; count: number[]; box: number[]; key: string[]; sun: number[] } | null = null
       if (RUNS && g.root === scene) {
-        runs = { first: [], count: [], box: [], key: [] }
-        let at = 0, last: string | undefined
+        runs = { first: [], count: [], box: [], key: [], sun: [] }
+        let at = 0, last: string | undefined, lastSun = false
         g.list.forEach((m, i) => {
-          const c = cellOf.get(m) ?? '0,0'
-          if (c !== last) { last = c; runs!.first.push(at); runs!.count.push(0); runs!.box.push(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity); runs!.key.push(c) }
+          const c = cellOf.get(m) ?? '0,0', sun = sunlessOf.has(m)
+          if (c !== last || sun !== lastSun) {
+            last = c; lastSun = sun
+            runs!.first.push(at); runs!.count.push(0); runs!.box.push(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity); runs!.key.push(c); runs!.sun.push(sun ? 1 : 0)
+          }
           const k = runs!.first.length - 1
           runs!.count[k] += counts[i]
           at += counts[i]
@@ -406,7 +416,8 @@ export const WorldBatch = memo(function WorldBatch() {
           }
           for (const k of list) sphere.set([cx, cy, cz, Math.sqrt(far)], 4 * k)
         }
-        CELLS.set(mesh, { first: Int32Array.from(runs.first), count: Int32Array.from(runs.count), box: Float32Array.from(runs.box), sphere, total })
+        CELLS.set(mesh, { first: Int32Array.from(runs.first), count: Int32Array.from(runs.count), box: Float32Array.from(runs.box), sphere, total,
+          sunless: runs.sun.includes(1) ? Uint8Array.from(runs.sun) : undefined })
       }
       let from = 0
       g.list.forEach((m, i) => {

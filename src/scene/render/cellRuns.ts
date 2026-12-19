@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { CASTER_R, SUN_MAP, sunLeavesOut } from './indoorSun'
+import { CASTER_R, SUN_MAP, SUN_ROOM, sunLeavesOut } from './indoorSun'
 
 /**
  * (item 767) A look of the room's merge drawn in one call however much of the room is in view. Its triangles are laid out stretch by stretch
@@ -20,6 +20,10 @@ export type CellRuns = {
   sphere: Float32Array
   /** all its points (what a draw of the whole of it draws) */
   total: number
+  /** (item 1581) 1 for a stretch of pieces the sun's map leaves out each by itself, as the shadow pacer would each drawn by itself
+   * (indoorSun's sunLeavesOutMesh: the room's furniture; WorldBatch lays them out in a stretch of their own in each stretch of the room),
+   * left out of the sun's map whatever its sphere; 0 for the rest, judged by `sphere` */
+  sunless?: Uint8Array
 }
 /** a merged mesh's stretches (none: a mesh drawn whole, as ever) */
 export const CELLS = new WeakMap<THREE.Object3D, CellRuns>()
@@ -100,8 +104,11 @@ export function cellDrawing(r: THREE.WebGLRenderer) {
   }
 }
 const AT = new THREE.Vector3()
-/** whether a stretch casts nothing in this shadow map: smaller than CASTER_R, or (the sun's) indoors by the pacer's rule */
+/** whether a stretch casts nothing in this shadow map: smaller than CASTER_R, or (the sun's) indoors by the pacer's rule, or the furniture's */
+// (item 1581, the owner's 「陰影要修正」: a six-across stretch of the room by its open side reaches out past it (the floor's and the walls'
+// batches in it), so what's merged into it with them was kept in the sun's map, though each by itself would be left out)
 function unlit(c: CellRuns, k: number, world: THREE.Matrix4 | null, sun: boolean) {
+  if (sun && c.sunless !== undefined && c.sunless[k] === 1 && SUN_ROOM.on) return true
   const s = c.sphere, o = 4 * k
   let r = s[o + 3]
   AT.set(s[o], s[o + 1], s[o + 2])

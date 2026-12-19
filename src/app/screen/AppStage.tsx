@@ -22,7 +22,7 @@ import { MENU_MAX, type Entry } from '@/data/recipes'
 import { stampSound, tabSound } from '@/ui/kit/uiSound'
 import { entriesBySection } from '@/data/kitchenDishes'
 import { dutyDay } from '@/game/world/shopState'
-import { MEAL_COST, canPraise } from '@/game/staff/affinity'
+import { MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, canPraise, outingWait } from '@/game/staff/affinity'
 import { wageOf } from '@/game/staff/hiring'
 import { ChatLog } from '@/app/chatLog'
 import { DishSwitcher } from '@/ui/hud/DishSwitcher'
@@ -57,14 +57,14 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { chat, lang, notice, say } = chatCore
   const { goView, office, setOffice, setViewMenu, showRating, tillOpen, view, viewMenu } = viewCore
   const { cash, entriesOf, ledger, menuBy, setMenuBy } = moneyCore
-  const { ai, auto, hired, hoursToday, setAuto, setHired, shopRating, shopReviews, staffOf } = shopCore
+  const { ai, auto, hired, hiredOf, hoursToday, setAuto, setHired, shopRating, shopReviews, staffOf } = shopCore
   const { active, dish, setActive } = kitchenCore
   const { kcal, lastTry, notes, rating } = tastingPart
   const { editOn, hand, showFire, showFull } = panelsPart
   const { replayGuide } = guidePart
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
-  const { atmosNow, bossFatigue, changePay, gift, giveMeal, hire, lodge, lodgerCount, mealDay, pairs, payOf, praise, rollApplicants, rolls, stay } = staffPart
+  const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, stay } = staffPart
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
   const { menuByRef } = menuPart
@@ -97,16 +97,9 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
 <div className="stage" ref={stageRef}>
         <Brand night={theme === 'dark'} late={lateNow} lang={lang} shop={dish.id} dark={!opened[dish.id]} ignite={ignite}
           onClick={editOn ? undefined : toggleRating} />
-        {/* (item 1588, the owner's 「沒有另起爐灶的Button?」: starting the game over, beside the sign where it's seen, always there once the shop's
-            open (put away before, opening.css); the game's own card asks first (ui/panels/StartOver)) */}
-        {!editOn && (
-          <button type="button" className="start-over-chip" onClick={askStartOver}
-            title={tl(lang, '資金、庫存與飲料櫃、員工、菜單、評價與試吃筆記都清空，從第 1 天重新開店', '資金・在庫と飲料ケース・スタッフ・メニュー・評価・試食ノートを消して 1 日目から', 'Money, stock and drink fridges, staff, menu, reviews and tasting notes cleared: open again from day 1')}>
-            <Glyph id="undo" size={15} /><span>{tl(lang, '另起爐灶', '一からやり直す', 'Start over')}</span>
-          </button>
-        )}
         {/* (the shop's rating, from its sign (the owner's): every customer's satisfaction made into its stars; a drawer out from the left, kept
-            drawn so it slides back in as it slid out) */}
+            drawn so it slides back in as it slid out; starting the game over its third tab (item 1610, the owner's 「另起爐灶遷移進去」: item
+            1588's button beside the sign moved in there)) */}
         {!editOn && <Suspense fallback={null}><Reputation open={showRating} lang={lang} rating={shopRating} visits={shopReviews} today={clockDay} cash={cash} onBuy={onBuyReviews} onClose={closeRating} /></Suspense>}
         {!editOn && !showRating && <ReviewPop pop={reviewPop} lang={lang} onOpen={openRating} />}
         {/* (the fire is the grill's own (research, at the grill's view); how full is the owner's own, on his view: the rest of the time they're
@@ -171,7 +164,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             setAuto((v) => !v)
             say(auto ? UI[lang].autoOff : UI[lang].autoOn)
           }}>
-          <span className="auto-lamp" aria-hidden="true" /><b className="auto-short" aria-hidden="true">{tl(lang, '自', '自', 'A')}</b>
+          {/* (item 1610: a ring going round with a play in it, the lamp at its rim; the 自 that was under it taken off (item 1644, the owner's 「紅框內的字或圖拿掉」): the pointer's tip and the screen reader say what it is) */}
+          <span className="auto-lamp" aria-hidden="true" /><Glyph id="autoplay" size={22} />
           <span className="auto-long">{UI[lang].auto}</span>
         </button>
         {/* (the drinks' stock, opened from the back stock by the fridges) */}
@@ -189,8 +183,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                   <b className="money">{Math.round(drawerTotal(TILL_CASH.drawer)).toLocaleString()}</b></p>
                 <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{Math.round(ledger.offering ?? 0).toLocaleString()}</b></p>
                 <p><span>{tl(lang, '宣傳費（買評價）', '宣伝費（クチコミ）', 'Promotion (reviews)')}</span><b className="money">−{Math.round(ledger.promo ?? 0).toLocaleString()}</b></p>
-                {/* (item 696: what's gone on gifts for the staff) */}
-                <p><span>{tl(lang, '員工禮物', 'スタッフへの贈り物', 'Gifts for the staff')}</span><b className="money">−{Math.round(ledger.gift ?? 0).toLocaleString()}</b></p>
+                {/* (item 696: what's gone on gifts for the staff; item 1679, their dinners out and trips with it) */}
+                <p><span>{tl(lang, '員工福利', '福利厚生', 'Staff perks')}</span><b className="money">−{Math.round(ledger.gift ?? 0).toLocaleString()}</b></p>
                 {/* (and the rent, the delivery platform's cut and the card company's fee (item 210: a shop in Osaka)) */}
                 {([['revenue', ledger.revenue], ['foodCost', -ledger.food], ['fuel', -ledger.fuel], ['utility', -(ledger.utility ?? 0)], ['wage', -ledger.wage],
                   ['rent', -(ledger.rent ?? 0)], ['platform', -(ledger.platform ?? 0)], ['cardFee', -(ledger.cardFee ?? 0)]] as const)
@@ -254,7 +248,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             today={dutyDay(ai)}
             onShift={(w, k) => setHired((h) => ({ ...h, [dish.id]: { ...(h[dish.id] ?? {}), [w.id]: { ...h[dish.id][w.id], shift: k } } }))}
             shopOpen={ai}
-            pairs={pairs} atmos={atmosNow} mealDone={mealDay === dutyDay(ai)} mealCost={MEAL_COST * staffOf(dish.id).length}
+            pairs={pairs} ties={ties} atmos={atmosNow} mealWait={outingWait(mealDay, dutyDay(ai), MEAL_EVERY)} mealCost={MEAL_COST * staffOf(dish.id).length}
+            tripWait={outingWait(tripDay, dutyDay(ai), TRIP_EVERY)} tripCost={TRIP_COST * hiredOf(dish.id).length} onTrip={() => giveTrip(dish.id)}
             onPraise={(w) => praise(dish.id, w)} onMeal={() => giveMeal(dish.id)}
             praiseOk={(w) => canPraise(hoursToday(w.id), hired[dish.id]?.[w.id]?.praised === dutyDay(ai))} hoursOf={(w) => hoursToday(w.id)}
             bossFatigue={bossFatigue}
@@ -301,6 +296,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
           <button type="button" className="unopened-hint" onClick={() => setAsking(true)}
             onPointerEnter={() => setSpotOn(true)} onPointerLeave={() => setSpotOn(false)}
             onFocus={() => setSpotOn(true)} onBlur={() => setSpotOn(false)}>
+            {/* (item 1610: the shop's lantern over its word, as on the round sign that opens it each night) */}
+            <Glyph id="lantern" size={34} />
             <b>{tl(lang, '開業', '開業する', 'Open the shop')}</b>
             <small>{`「${nameIn(lang, dish)}」・NT$${SHOP_COST.toLocaleString()}`}</small>
           </button>
