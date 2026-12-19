@@ -314,10 +314,14 @@ function poseHeld(c: ClothMesh, held: HeldCloth, k: number, home: number, hand: 
   m[home] = 1 - k
   m[CLOTH_SHAPE.hung] = k * hang
   // (item 1718, the owner's 「抹布樣式要升級」: flat under the palm, bunched up as the hand pushes it along and smoothed out again as it stops)
+  // (not a hair moved: the game's held still, and it's held as it is with the rest)
   const moved = c.last.distanceTo(hand)
   c.last.copy(hand)
-  c.rub += ((held.flat > 0.5 && moved < 0.05 ? Math.min(1, moved / RUB_MOVE) : 0) - c.rub) * RUB_EASE
-  if (c.rub < 0.01) c.rub = 0
+  if (moved > 0) {
+    c.rub += ((held.flat > 0.5 && moved < 0.05 ? Math.min(1, moved / RUB_MOVE) : 0) - c.rub) * RUB_EASE
+    if (c.rub < 0.01) c.rub = 0
+    c.mesh.userData.rub = c.rub
+  }
   m[CLOTH_SHAPE.flat] = k * held.flat * (1 - RUB_MOST * c.rub)
   m[CLOTH_SHAPE.rub] = k * held.flat * RUB_MOST * c.rub
   m[CLOTH_SHAPE.soak] = k * held.soak
