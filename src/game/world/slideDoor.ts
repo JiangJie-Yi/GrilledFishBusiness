@@ -135,6 +135,8 @@ export function doorStep(st: DoorState, wanted: boolean, dt: number): DoorState 
   return { k, opening, idle }
 }
 
+/** (shutting) how far from the end of its run it's knocked against the jamb */
+const SHUT_KNOCK = 0.15
 /** how far open it shows at `k` along its run (0 shut, 1 open): opening, a beat as the hand takes it, then rolled quickly and slowing to its
  * stop; shutting, run in and knocked against the jamb a little before the end, a small rebound out, and home. Never past shut */
 export function doorShown(k: number, opening: boolean): number {
@@ -144,9 +146,8 @@ export function doorShown(k: number, opening: boolean): number {
     const u = (t - 0.06) / 0.94
     return 1 - (1 - u) ** 3
   }
-  const KNOCK = 0.15
-  if (t > KNOCK) { const u = (t - KNOCK) / (1 - KNOCK); return u * u * (3 - 2 * u) }
-  return 0.018 * Math.sin((Math.PI * t) / KNOCK)
+  if (t > SHUT_KNOCK) { const u = (t - SHUT_KNOCK) / (1 - SHUT_KNOCK); return u * u * (3 - 2 * u) }
+  return 0.018 * Math.sin((Math.PI * t) / SHUT_KNOCK)
 }
 
 /** (item 1146, the owner's item 410: 「客人進來的時候會先開拉門再脫鞋」: a customer slides it open themselves, it doesn't open on its own as
@@ -197,4 +198,42 @@ export function doorShoveBeat(t: number): { side: number; inward: number; along:
 export function doorKOpening(shown: number): number {
   const s = Math.min(1, Math.max(0, shown))
   return s <= 0 ? 0 : 0.06 + 0.94 * (1 - Math.cbrt(1 - s))
+}
+
+/** (item 1733) the run's place at which, shutting, it shows `shown` open: doorShown's shutting curve (past the knock) backwards, for the leaf
+ * slid shut to there by a hand, to roll on home from there */
+export function doorKShutting(shown: number): number {
+  const s = Math.min(1, Math.max(0, shown))
+  if (s <= 0) return 0
+  return SHUT_KNOCK + (1 - SHUT_KNOCK) * (0.5 - Math.sin(Math.asin(1 - 2 * s) / 3))
+}
+/**
+ * (item 1733, the owner's 「老闆端魚出去餵食貓咪時開門，一手開門的細節要做到，畫面要合理。」) the owner at the way in with the cat's plate in his
+ * other hand, going out to it or in from it: stopped before the door shut, his free hand out to its pull and on it, sliding it open as a
+ * customer does (doorPullBeat: the leaf with the hand, let go, rolling open on), his hand back to his side; on through it as it rolls the last
+ * of its way (OWN_GO). Through, stopped a step past it, turned back round to it (OWN_TURN_S: about half a turn, eased), his hand out to its pull, on it, and the leaf
+ * drawn shut with it, slow to begin with and quicker, let go a little short of shut (OWN_LET), it runs home on its own and knocks; his hand
+ * back to his side and turned back round to his way, on.
+ * `hand` how far his hand's out on the pull (0 to 1), `drawn` how far open the leaf is as his hand has it (null: not his), `turn` how far
+ * he's turned back to the door (0 to 1), `go` whether he walks on
+ */
+export const OWN_LEAD_S = 0.15, OWN_GO = 0.85, OWN_TURN_S = 0.55, OWN_LET = 0.12
+/** the shutting's times (s, from his being turned back to it): the hand on the pull; let go; back to his side */
+const SHUT_ON_S = 0.3, SHUT_LET_S = 0.75, SHUT_BACK_S = 1.0
+export const OWN_OPEN_S = OWN_LEAD_S + DOOR_PULL_S, OWN_SHUT_S = OWN_TURN_S + SHUT_BACK_S + OWN_TURN_S * 0.6
+export function doorShutBeat(t: number): { hand: number; drawn: number | null } {
+  const hand = t <= 0 ? 0 : t < SHUT_ON_S ? ease01(t / SHUT_ON_S) : t < SHUT_LET_S ? 1 : t < SHUT_BACK_S ? 1 - ease01((t - SHUT_LET_S) / (SHUT_BACK_S - SHUT_LET_S)) : 0
+  if (t <= SHUT_ON_S) return { hand, drawn: 1 }
+  if (t < SHUT_LET_S) { const x = (t - SHUT_ON_S) / (SHUT_LET_S - SHUT_ON_S); return { hand, drawn: 1 - (1 - OWN_LET) * x * x } }
+  return { hand, drawn: null }
+}
+export function ownerDoorBeat(kind: 'open' | 'shut', t: number): { hand: number; drawn: number | null; turn: number; go: boolean } {
+  if (kind === 'open') {
+    const b = doorPullBeat(t - OWN_LEAD_S)
+    return { hand: b.hand, drawn: b.drawn, turn: 0, go: t >= OWN_LEAD_S && b.drawn >= OWN_GO }
+  }
+  const back = OWN_TURN_S + SHUT_BACK_S - OWN_TURN_S * 0.4
+  const turn = t <= 0 ? 0 : t < OWN_TURN_S ? ease01(t / OWN_TURN_S) : t < back ? 1 : 1 - ease01((t - back) / OWN_TURN_S)
+  const b = doorShutBeat(t - OWN_TURN_S)
+  return { hand: b.hand, drawn: b.drawn, turn, go: t >= OWN_SHUT_S }
 }
