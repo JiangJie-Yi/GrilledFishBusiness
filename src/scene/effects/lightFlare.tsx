@@ -66,8 +66,8 @@ void main() {
   float k = length(near) / max(d, 1e-4);
   float tw = 1.0 + aAmp.w * (0.06 * sin(uTime * 2.3 + aColour.r * 17.0 + aShape.x * 41.0) + 0.04 * sin(uTime * 5.9 + aShape.y * 23.0));
   // (a lens draws its star about as long however near the lamp: up close it doesn't outgrow a share of the view; the halo, the air's
-  // glow round the lamp, may fill more of it)
-  float arm = min(aShape.y, d * 0.2) * tw;
+  // glow round the lamp, may fill more of it; item 1726: the star's share halved with its length, 0.2 to 0.1)
+  float arm = min(aShape.y, d * 0.1) * tw;
   float halo = min(aShape.x, d * 0.3);
   float R = max(halo, arm);
   vAt = position.xy * R;

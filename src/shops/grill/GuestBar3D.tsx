@@ -1,4 +1,6 @@
 import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, stationOf } from '@/game/kitchen/station'
+import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SERVE, SIDE_BOTH, SIDE_RICE, SIDE_SOUP } from '@/data/talkLines'
+import { sayNow } from './staff/talkNow'
 import type { Station } from '@/data/kitchenDishes'
 import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -77,7 +79,7 @@ import { GASSHO_LEAD, GASSHO_SAY, GASSHO_WAIT, gasshoOn, saysItadaki, type PairC
 import { askMotion } from '@/game/guests/motion'
 import { TOAST_ANSWER, TOAST_SAY, doesCue, sipLength, toastK, toastLetGo, toastsNow, type ToastSide } from '@/game/guests/motionCues'
 import { MOTIONS } from '@/data/motions'
-import { pairChatFrame } from './guestbar/pairChat'
+import { pairChatFrame, pairLines } from './guestbar/pairChat'
 import { PILE_LINE, bossCleans, pileLeft, staffSink } from '@/game/service/sinkPile'
 import { HAND_WASH_LINES, SPONGE_S, beatLength, handClean, handSays, handStops, scrubbed, washBeat, washPlateS, type HandAt } from '@/game/service/handWash'
 import { POUR_TOTAL, SAKE_SET_S, SAKE_UP_S, STREAM_FROM, STREAM_TO, pourBeat, pouredBy, streaming } from '@/game/kitchen/sakePour'
@@ -114,6 +116,7 @@ import { BlobShadow, blobOf } from '@/scene/effects/BlobShadow'
 import { type Look as StaffLook } from '@/data/staff'
 import type { Lang } from '@/data/i18n'
 import { sayTip, setTip, shownOver } from '@/scene/interact/hoverTip'
+import { setCursor } from '@/scene/interact/cursors'
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getLights, setLightSwitch } from '@/scene/render/lightsStore'
 import { Later } from '@/scene/render/Later'
@@ -227,7 +230,7 @@ import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HO
   TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, foodOf, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
   tossHand, type TossAt, type TossJob } from './guestbar/binToss'
 import { isStrong } from '@/game/guests/leftovers'
-import { atSinkBins, sinkBinsBusy, roomEnd, KITCHEN_SLID } from './bar'
+import { atSinkBins, sinkBinsBusy, roomEnd, KITCHEN_SLID, PLATE_DISHES } from './bar'
 
 /** (item 1546) asked down off the till's chair, how long a stand-in ringing up stays sat while their hands come back off the till (s: StaffFigure's REACH_S) */
 const TILL_HANDS_BACK_S = 0.3
@@ -4786,7 +4789,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     handListen.current?.()
     HAND_WASH.held = false
     if (handCtl) handCtl.enabled = true
-    document.body.style.cursor = ''
+    setCursor(document.body, '')
     document.body.classList.remove('is-carrying')
     if (!bossWash.current && hand.current?.phase !== 'soak') HAND_WASH.stream = null
   }
@@ -4839,7 +4842,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     showKind(handIn.current, kind)
     // (off the top of the stack: it goes from there after the pointer)
     if (handObj.current) { handObj.current.position.copy(dirtyAt(Math.max(0, Math.min(n, SINK_SHOWN) - 1))); handObj.current.visible = true }
-    document.body.style.cursor = 'grabbing'
+    setCursor(document.body, 'hold')
     document.body.classList.add('is-carrying')
     guideOff()
     plateOver.current = dropOn(x, y)
@@ -4856,7 +4859,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     h.phase = 'drag'; h.fromWater = true; h.rub = false; h.px = x; h.py = y; h.pt = performance.now(); h.scrub = 0
     HAND_WASH.held = true
     HAND_WASH.soaking = false
-    document.body.style.cursor = 'grabbing'
+    setCursor(document.body, 'hold')
     document.body.classList.add('is-carrying')
     guideOff()
     plateOver.current = dropOn(x, y)
@@ -4878,7 +4881,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const h = hand.current
     if (h) { h.px = x; h.py = y; h.pt = performance.now(); h.scrub = 0 }
     rubNow.current.px = x; rubNow.current.py = y; rubNow.current.pt = performance.now(); rubNow.current.scrub = 0
-    document.body.style.cursor = 'grabbing'
+    setCursor(document.body, 'hold')
     document.body.classList.add('is-carrying')
     holdPress(() => {
       SINK.sponge = false
@@ -5607,10 +5610,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const letBy = (pos: number, at: number) => !mine && pos >= at + 0.05
     if (step < 2) {
       if (letBy(u, CARRIER.ask)) q.said = 2
-      else if (mine && turn(u, CARRIER.ask, rungU)) { q.said = 2; heard(tillSays(0, L.askCarrier(q.id, q.id), 1900)) }
+      else if (mine && turn(u, CARRIER.ask, rungU)) { q.said = 2; heard(tillSays(0, sayNow(ASK_CARRIER[lang]), 1900)) }
     } else if (step < 2.2) {
       if (letBy(u, CARRIER.answer)) q.said = 2.2
-      else if (mine && turn(u, CARRIER.answer, rungU)) { q.said = 2.2; guestSays(carrier ? L.carrierYes(q.id, q.id + 1) : L.carrierNo(q.id, q.id + 1)) }
+      else if (mine && turn(u, CARRIER.answer, rungU)) { q.said = 2.2; guestSays(sayNow((carrier ? CARRIER_YES : CARRIER_NO)[lang])) }
     } else if (step < 2.4) {
       if (letBy(u, totalAt(carrier))) q.said = 2.4
       else if (mine && turn(u, totalAt(carrier), rungU)) { q.said = 2.4; heard(tillSays(0.1, L.billIs(`NT$${yen(TILL_STATE.bill)}`, carrier), 2600)) }
@@ -5637,12 +5640,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1403: one fetching a takeaway, their bag's still to come, the thanks with it)
     } else if (bag) return hold
     else if (step < 4) {
-      if (turn(k, PT.thanks, thanksK)) { q.said = 4; guestSays(L.payThanks(q.id, q.id + 1)) }
+      if (turn(k, PT.thanks, thanksK)) { q.said = 4; guestSays(sayNow(PAY_THANKS[lang])) }
     // (item 1409: the cashier's thanks to them as they go, after theirs: said before the bill was rung up, it was over before they'd paid)
     } else if (step < 5 && turn(k, PT.thanks + 0.06, endK)) {
       q.said = 5
       const by = tillVoice()
-      tillSays(0.5, L.cashierThanks(Math.floor(getClock().minute / 60)), 3400)
+      tillSays(0.5, sayNow(SEE_OFF[lang]), 3400)
       // (and thanks from one or two more of those in (item 324))
       // (item 1133: and those saying it look round at them as they say it, free and stood (StaffFigure), as at the welcome: they said it
       // to the wall, their board or the fire)
@@ -6019,7 +6022,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const first = mate === undefined || s.id < mate
           if (toastK(clock.current - s.sipAt, SIP_S) >= (first ? TOAST_SAY : TOAST_ANSWER)) {
             s.toastSaid = true
-            onSay?.('guest', LINES[lang].kanpai(s.id, s.id + (first ? 0 : 1)), s.id)
+            onSay?.('guest', sayNow(KANPAI[lang]), s.id)
           }
         }
         // (their drink, sipped now and then as they sit (the owner's, 2026-11-10: it stood untouched, gone the moment they left): one every
@@ -6523,7 +6526,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (said < 1 && s.t > 0.3) {
           s.said = 1
           if (payD && guestsRef.current.find((x) => x.id === s.id)?.state !== 'angry') {
-            const line = LINES[lang].payGo(s.id, s.id)
+            const line = sayNow(PAY_GO[lang])
             onSay?.('guest', line, s.id)
             // (item 1526: answered from the till once it's said: nobody had)
             crewPayGo(lang, echoAfter(line, guestPace(s.id), guestBreath(s.id)))
@@ -6779,7 +6782,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const nowG = performance.now()
     for (const s of shown) {
       if (s.gassho !== undefined) {
-        if (s.gassho >= 0 && !s.gasshoSaid && nowG >= s.gassho + GASSHO_SAY) { s.gasshoSaid = true; onSay?.('guest', LINES[lang].itadaki(s.id, s.id), s.id) }
+        if (s.gassho >= 0 && !s.gasshoSaid && nowG >= s.gassho + GASSHO_SAY) { s.gasshoSaid = true; onSay?.('guest', sayNow(ITADAKI[lang]), s.id) }
         continue
       }
       if (s.phase !== 'sit' || !FED.has(s.id)) continue
@@ -6788,7 +6791,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (s.sipAt === undefined && s.soupSipAt === undefined && !HANDS_BUSY.get(s.id)) s.gassho = saysItadaki(s.id, kindOf(s.id).kind === 'kid') ? nowG + GASSHO_LEAD : -1
     }
     // (item 1526, the owner's 「客人的互動要更真實一點」: two who came in together talk between themselves, one then the other)
-    pairChatFrame(pairChats.current, shown, guests, LINES[lang].pairTalk, clock.current, performance.now(), pairSay)
+    pairChatFrame(pairChats.current, shown, guests, pairLines(lang), clock.current, performance.now(), pairSay)
     // (item 1403, 「取餐付款」: what one fetching a takeaway owes for it paid the same way, up at the till before their bag's given them (the visitors' part, below: a
     // takeaway was paid for by itself the moment it was ordered); a rider's isn't: the platform pays the shop)
     if (!paying) for (const v of visitors.current.values()) {
@@ -11144,7 +11147,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.phase = 'bowlSet'
         faceBar(w, b.seat)
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, b.refill ? LINES[lang].againServe(b.guest) : LINES[lang].sideServe(b.guest, b.rice, b.soup), 2600))
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, b.refill ? LINES[lang].againServe(b.guest) : sayNow((b.rice && b.soup ? SIDE_BOTH : b.rice ? SIDE_RICE : SIDE_SOUP)[lang]), 2600))
         lookUpAt(b.seat, w.pos)
       })
       else if (w.phase === 'bowlSet') {
@@ -11276,7 +11279,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else if (w.phase === 'go') walk(() => {
         w.phase = 'set'; faceBar(w, w.seat)
         const id = crewAt(wi)?.id
-        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, LINES[lang].serveSay(Math.floor(Math.random() * 3)), 2600))
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, sayNow(SERVE[lang]), 2600))
         lookUpAt(w.seat, w.pos)
       })
       else if (w.phase === 'set' && w.t > 0.4) {
@@ -13845,7 +13848,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             of the shop's plates, it goes with the food) */}
         {given && Array.from({ length: READY_SLOTS }, (_, k) => (
           <group key={`carrier${k}`} name={`plating-carrier-${k}`} ref={(o) => { carriers.current[k] = o }} position={platingPlace(readyAlong(k))} scale={ON_TABLE * 0.8} visible={false}
-            {...shownOver('盤子', '裝盤處｜下一道菜放在這裡等')}><Plate design={k + 3} /></group>
+            {...shownOver(() => PLATE_DISHES.title(null, k) ?? '盤子', '裝盤處｜下一道菜放在這裡等')}><Plate design={k + 3} /></group>
         ))}
         {/* the plating place's stack of clean plates (the kitchen brings them from the racks; one's laid for a seat as its first food comes off the fire) */}
         {given && (
@@ -14237,9 +14240,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (o && !o.userData.cleared) { for (let s = 0; s < BALL_TURN.length; s++) o.setMatrixAt(s, BALL_NONE); o.instanceMatrix.needsUpdate = true; o.userData.cleared = true; inkBalls(o) }
         }} />
       {runs.current.map((r) => (
-        // (pointed at, it says whose it is and where it is in its round (item 279): read as the pointer comes onto it, the run as it is then)
+        // (pointed at, it says whose it is and where it is in its round (item 279): read as the pointer comes onto it, the run as it is then;
+        // titled by the dishes on it while there's food on it (item 1669, the owner's 「我hover過去應該要標示出是甚麼料理」), its own name after)
         <group key={r.key} name={`plate-run-${r.key}`}
-          {...shownOver(PLATE_NAME[r.kind ?? 'round'], () => plateSays({ phase: r.phase, seat: r.seat, bones: r.bones, sticks: r.sticks, tissue: !!r.tissue, drink: !!r.glass }))}
+          {...shownOver(() => PLATE_DISHES.title(r.guest, r.phase === 'ready' ? r.slot : undefined) ?? PLATE_NAME[r.kind ?? 'round'], () => plateSays({ phase: r.phase, seat: r.seat, bones: r.bones, sticks: r.sticks, tissue: !!r.tissue, drink: !!r.glass }))}
           ref={(o) => {
           if (!o) { const was = runObjs.current.get(r.key); if (was) PLATE_FACES.delete(was); return void runObjs.current.delete(r.key) }
           runObjs.current.set(r.key, o)
