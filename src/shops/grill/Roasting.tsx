@@ -326,7 +326,7 @@ const TONG_UNDER = 0.015, TONG_UP_MIN = 0.045, TONG_UP_MOST = 0.6
  * to its place as he straightens (the old long chopsticks' reach) */
 const TONG_CATCH = 0.012, TONG_WAIT_S = 1
 const ROD_INV = new THREE.Matrix4(), ROD_M = new THREE.Matrix4(), ROD_V = new THREE.Vector3(), ROD_S = new THREE.Vector3()
-type TongHold = { at: THREE.Vector3; w: number }
+type TongHold = { at: THREE.Vector3; w: number; s: number }
 /** (item 1732) where on a piece the owner's tongs take it (its own frame, so it turns with it), and how thick it is there (the world's);
  * worked out once, kept on it: a skewer by its rod (its bamboo's points: the line through its two furthest apart, its end in the salt the
  * lower as it stands on the fire), just under what's on it; else (a potato) low on its middle, across its width */
@@ -391,13 +391,13 @@ function holdOf(p: Piece): TongHold {
     const s = Math.min(len * TONG_UP_MOST, Math.max(TONG_UP_MIN / sw, s0 - TONG_UNDER / sw))
     // (how thick: twice the middling of its points' distances from its line (its point's few, near none))
     const ds = rod.map((q) => { const t = ROD_V.copy(q).sub(a).dot(u); return ROD_V.addScaledVector(u, -t).length() }).sort((x, y) => x - y)
-    hold = { at: a.clone().addScaledVector(u, s), w: Math.max(0.003, 2 * ds[Math.floor(ds.length * 0.6)] * sw) }
+    hold = { at: a.clone().addScaledVector(u, s), w: Math.max(0.003, 2 * ds[Math.floor(ds.length * 0.6)] * sw), s: sw }
   } else {
     const box = new THREE.Box3().setFromPoints(food)
     const at = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3())
     const sz = box.isEmpty() ? ROD_V.set(0.02, 0.02, 0.02) : box.getSize(ROD_V)
     at.y -= sz.y * 0.25
-    hold = { at, w: Math.min(0.08, Math.max(0.004, Math.min(sz.x, sz.z) * sw)) }
+    hold = { at, w: Math.min(0.08, Math.max(0.004, Math.min(sz.x, sz.z) * sw)), s: sw }
   }
   n.userData.tongHold = hold
   return hold
@@ -5429,7 +5429,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         p.under = carried || p.under === undefined ? under : p.under + (under - p.under) * Math.min(1, dt * 8)
         const plated = p.container === 'takeout' ? BAR_FOOD_SCALE
           : BAR_FOOD_SCALE * p.under * (p.crowd ?? 1) * servedFit(p, menuIds.has(p.id) ? (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s : undefined)
-        shrink *= (p.small ? plated : THREE.MathUtils.lerp(1, plated, THREE.MathUtils.smoothstep(p.flight, 0, 1))) * (p.container === 'takeout' ? TAKEOUT_FOOD : 1)
+        // (item 1732: as the owner sets it down there in his tongs, down to it with his setting it down (userData.placeK): at the fire's size
+        // to the last, it came down in its box 86 cm off where his tongs could get to)
+        const flown = Math.max(p.flight, (p.node.userData.placeK as number | undefined) ?? 0)
+        shrink *= (p.small ? plated : THREE.MathUtils.lerp(1, plated, THREE.MathUtils.smoothstep(flown, 0, 1))) * (p.container === 'takeout' ? TAKEOUT_FOOD : 1)
       }
       if (p.eaten || waiting(p) || inFridge.has(p)) shrink = 0.0001
       const bounce = bounces.current.get(p)
@@ -5498,6 +5501,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (item 1562: his hands on the torch (kitchen/torch holds them with TORCH_KEY, no piece's): left to it, not let go of here)
       if (C.key && C.key !== TORCH_KEY && (!p || !present(p) || p.eaten || p.trash >= 0 || performance.now() - OWNER_GRILL.seenAt > 1000)) {
         // (gone meanwhile, or nobody to carry it: let go, it goes on by itself)
+        if (p) p.node.userData.placeK = 0
         C.key = null; C.phase = 'idle'; C.lean = 0; C.hold = false
       } else if (p && C.phase !== 'idle') {
         C.t += dt
@@ -5537,7 +5541,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (C.phase === 'reach') TONGS_AIM.at.copy(w(C.from.clone().add(grip(C.fromQ))))
           else if (C.phase === 'place') TONGS_AIM.at.copy(w(dest.clone().add(grip(destQ))))
           TONGS_AIM.holding = C.phase !== 'reach'
-          TONGS_AIM.rod = tongHold.w
+          // (as thick as it is now: it comes down to its plate's size as it's set down)
+          TONGS_AIM.rod = tongHold.w * (p.node.getWorldScale(ROD_S).x / tongHold.s)
           TONGS_AIM.piece = p.node
         }
         // (item 1732: his tongs' teeth on it yet: where he takes it, or its place)
@@ -5564,11 +5569,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         } else if (C.phase === 'place') {
           // (leaning in, the skewer pushed into the ash at its place, or the fish laid on the plate)
           p.node.quaternion.slerpQuaternions(C.heldQ, destQ, e)
+          // (item 1732: onto a plate or into a box: coming down to its size there as it's set down)
+          if (tongHold && C.kind === 'toPlate') p.node.userData.placeK = e
           // (item 1732: in his tongs' teeth all the way to its place)
           if (tongHold) p.node.position.copy(hand).sub(grip(p.node.quaternion))
           else p.node.position.lerpVectors(hand.clone().sub(grip(C.heldQ)), dest, e)
-          // (item 1732: with his tongs, leaning in till they're there)
-          C.lean = CARRY_LEAN * (tongHold ? Math.min(1, k * 2) : Math.sin(Math.PI * Math.min(1, k * 1.2))); C.hold = true
+          // (item 1732: with his tongs, leaning in till they're there: further the further it is, as he reaches for one (the fire's far
+          // corner was out of his tongs' reach))
+          const far = tongHold ? Math.min(1, dest.clone().sub(home).setY(0).length() / 1.2) : 0.5
+          C.lean = CARRY_LEAN * (tongHold ? (0.6 + 0.8 * far) * Math.min(1, k * 2) : Math.sin(Math.PI * Math.min(1, k * 1.2))); C.hold = true
         } else {
           // (set: it's in its place; he straightens and steps back (item 1732: let go short of it, out of his tongs' reach, slid the rest))
           if (C.slide) p.node.position.lerpVectors(C.from, dest, e)
@@ -5577,11 +5586,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           C.stand.copy(home); C.lean = 0; C.hold = false
         }
         if (k >= 1 && caught) {
+          // (dev: how far his tongs' teeth were from where they took it up or set it down, as they did (tests/e2e/_carry1732.mjs))
+          if (import.meta.env.DEV && tongHold && TONGS_AIM.aim) {
+            const log = ((window as unknown as { __tongsCaught?: object[] }).__tongsCaught ??= [])
+            if (log.length < 400) log.push({ phase: C.phase, kind: C.kind, cm: +(TONGS_TIP.at.distanceTo(TONGS_AIM.at) * 100).toFixed(2), waited: +(C.t - CARRY_S[C.phase]).toFixed(2), dA: +dest.dot(ALONG).toFixed(3), dL: +dest.dot(LAY).toFixed(3) })
+          }
           C.t = 0
           if (C.phase === 'reach') C.phase = 'carry'
           else if (C.phase === 'carry') C.phase = 'place'
           else if (C.phase === 'place') {
             C.phase = 'back'
+            p.node.userData.placeK = 0
             // (item 1732: let go out of his tongs' reach: slid from there)
             C.slide = !!tongHold && p.node.position.distanceTo(dest) > TONG_CATCH
             if (C.slide) C.from.copy(p.node.position)
