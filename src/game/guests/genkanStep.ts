@@ -14,10 +14,11 @@
 export const holdOn = (hold: number | undefined, went: number) => (hold ?? 0) + went
 
 /** who has the step (a customer's id, -1 no one) and the frame they were last seen with it; this frame; those waiting for it in turn, and
- * the frame each was last seen (one not walked a frame, gone from the shop's list, is out of it); (item 1495) those of them going out, down from the room */
-export type StepTurn = { by: number; tick: number; now: number; line: number[]; seen: Map<number, number>; out: Set<number> }
+ * the frame each was last seen (one not walked a frame, gone from the shop's list, is out of it); (item 1495) those of them going out, down from the room;
+ * (item 1511) those of them coming in still out at the sliding door, not yet past their stop at it */
+export type StepTurn = { by: number; tick: number; now: number; line: number[]; seen: Map<number, number>; out: Set<number>; door: Set<number> }
 
-export const newStepTurn = (): StepTurn => ({ by: -1, tick: 0, now: 0, line: [], seen: new Map(), out: new Set() })
+export const newStepTurn = (): StepTurn => ({ by: -1, tick: 0, now: 0, line: [], seen: new Map(), out: new Set(), door: new Set() })
 
 /** a new frame (before the customers are walked in it): one who had the step, or was waiting for it, and wasn't walked the frame before (gone
  * from the shop's list: sent away, out of the door, the shop shut) no longer has it, or their place in the line */
@@ -26,16 +27,23 @@ export function stepFrame(t: StepTurn) {
   if (t.by >= 0 && t.tick < t.now - 1) t.by = -1
   for (let i = t.line.length - 1; i >= 0; i--) {
     const id = t.line[i]
-    if ((t.seen.get(id) ?? -1) < t.now - 1) { t.seen.delete(id); t.out.delete(id); t.line.splice(i, 1) }
+    if ((t.seen.get(id) ?? -1) < t.now - 1) { t.seen.delete(id); t.out.delete(id); t.door.delete(id); t.line.splice(i, 1) }
   }
 }
 
 /** (item 1462) how far short of their stop at the sliding door the second in line and on wait, coming in: their hand not on it yet */
 const DOOR_SHORT = 0.12
 /** how far back from the step one `d` along their way waits with `k` others before them: a body's length (`gap`) for each. `door`: coming in, how far back from it their stop at
- * the sliding door is: the second and on out there, not in its way (item 1462: stood just in from it, those going out went through them); past it as another came to the
- * line before them, where they'd have stood */
-const backOf = (k: number, d: number, at: number, gap: number, door: number) => (k > 0 && door > 0 && d <= at - door + 1e-6 ? door + DOOR_SHORT + gap * (k - 1) : gap * (k + 1))
+ * the sliding door is: still out there, they wait out there, not in its way (item 1462: the second and on stood just in from it, those going out went through them), a body's
+ * length further out for each before them waiting out there too (`t.door`); past it as another came to the line before them, where they'd have stood. (item 1511: the first in
+ * line too: they'd come in and wait a body's length short of the step, in the genkan by the cupboard, where the one on the step walks over to their cubby and back (its
+ * stand 0.05 to 0.12 from them, a body's 0.38 wide): they wait at the door, the genkan the one changing their shoes', and come in when it's theirs) */
+const backOf = (t: StepTurn, k: number, d: number, at: number, gap: number, door: number) => {
+  if (!(door > 0 && d <= at - door + 1e-6)) return gap * (k + 1)
+  let n = 0
+  for (let i = 0; i < k && i < t.line.length; i++) if (t.door.has(t.line[i])) n++
+  return door + DOOR_SHORT + gap * n
+}
 /** (item 1495) how many of the first `k` in its line one `same` (down from the room for their shoes, first in line for the till, or in that line on their way to
  * where it waits up in the room: waitsForStep's `first`, `own`) waits back from it for: those
  * going out, down from the room, as they are; not one coming in, waiting the far side of it by the cupboard (behind them they stood a body's length further up in
@@ -50,7 +58,7 @@ const backFor = (t: StepTurn, k: number, same: boolean) => {
  * `first` (item 1495): the first in line for the till, down for their shoes (waitsForStep's) */
 export function stepStop(t: StepTurn, id: number, d: number, at: number, gap: number, door = 0, first = false, own = false) {
   const k = t.line.indexOf(id), ahead = k < 0 ? (first ? Math.min(1, t.line.length) : t.line.length) : k
-  return t.by === id || (t.by < 0 && ahead === 0) ? at : at - backOf(backFor(t, ahead, first || own), d, at, gap, door)
+  return t.by === id || (t.by < 0 && ahead === 0) ? at : at - backOf(t, backFor(t, ahead, first || own), d, at, gap, door)
 }
 
 /**
@@ -74,20 +82,22 @@ export function waitsForStep(t: StepTurn, id: number, d: number, at: number, unt
   // (where they'd join it: at its back, or `first`, next after the first in it)
   const joins = first ? Math.min(1, t.line.length) : t.line.length
   // (past it, or not yet up to the back of the line: not waiting, and out of the line if they were in it)
-  if (d >= until || (k < 0 && d < at - backOf(backFor(t, joins, first || own), d, at, gap, door))) {
-    if (k >= 0) { t.line.splice(k, 1); t.seen.delete(id); t.out.delete(id) }
+  if (d >= until || (k < 0 && d < at - backOf(t, backFor(t, joins, first || own), d, at, gap, door))) {
+    if (k >= 0) { t.line.splice(k, 1); t.seen.delete(id); t.out.delete(id); t.door.delete(id) }
     return false
   }
+  // (item 1511: in line, still out at the sliding door or come in past it)
+  if (door > 0 && d <= at - door + 1e-6) t.door.add(id); else t.door.delete(id)
   // (no one on it, and no one ahead of them: theirs once they're within a body's length of it)
   if (t.by < 0 && (k === 0 || (k < 0 && t.line.length === 0))) {
     if (d < at - gap) { if (k === 0) t.seen.set(id, t.now); return false }
     if (k === 0) t.line.shift()
-    t.seen.delete(id); t.out.delete(id)
+    t.seen.delete(id); t.out.delete(id); t.door.delete(id)
     t.by = id; t.tick = t.now
     return false
   }
   if (k < 0) { t.line.splice(joins, 0, id); k = joins }
   if (out) t.out.add(id)
   t.seen.set(id, t.now)
-  return d >= at - backOf(backFor(t, k, first || own), d, at, gap, door)
+  return d >= at - backOf(t, backFor(t, k, first || own), d, at, gap, door)
 }

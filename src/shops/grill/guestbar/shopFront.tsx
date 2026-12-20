@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { addFlare } from '@/scene/effects/lightFlare'
 import { FLARE, throughPaper } from '@/shops/grill/decor/lampFlares'
-import { DOOR_OPEN_S, DOOR_R, DOOR_SHUT_S, DOOR_THROUGH, doorClicked, doorKOpening, doorShown, doorShut, doorSide, doorStep, doorWantOpen, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
+import { DOOR_HOLD_S, DOOR_OPEN_S, DOOR_R, DOOR_SHUT_S, DOOR_THROUGH, doorClicked, doorKOpening, doorKShutting, doorShown, doorShut, doorSide, doorStep, doorWantOpen, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
 import { inkModel } from '@/scene/render/inkHull'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { getLights } from '@/scene/render/lightsStore'
@@ -221,9 +221,11 @@ export const DOOR_BOUND = new WeakSet<THREE.Object3D>()
 /** (item 1146, the owner's item 410: 「客人進來的時候會先開拉門再脫鞋」) a customer's hand sliding it open: whose, how far open they've slid it
  * (as shown, game/slideDoor's doorPullBeat: drawn by the hand, then rolling on after it's let go), and where its pull is in the world: this
  * frame (its middle, and a hand's breadth out from each of its faces, the street's and the genkan's), and shut, the leaf's whole run and
- * a hand's breadth out to the street, for the hand's place at however far it's drawn (the same `drawn` as the door's, not a frame behind) */
+ * a hand's breadth out to the street, for the hand's place at however far it's drawn (the same `drawn` as the door's, not a frame behind).
+ * (Item 1733, the owner's 「一手開門的細節要做到」) `shutting`: the hand's drawing it shut (the owner, back through it with the cat's plate), the
+ * door's own run going on shutting from where it's let go; `wanted`: whether anyone else wants it open just now (then it's theirs: he lets go) */
 export const DOOR_PULL = { by: null as THREE.Object3D | null, drawn: 0, at: new THREE.Vector3(), outside: new THREE.Vector3(), inside: new THREE.Vector3(),
-  shut: new THREE.Vector3(), run: new THREE.Vector3(), face: new THREE.Vector3() }
+  shut: new THREE.Vector3(), run: new THREE.Vector3(), face: new THREE.Vector3(), shutting: false, wanted: false }
 /** (item 1146) customers on their way up to it who'll slide it open themselves: not counted as wanting it open till they've done it (it
  * opened on its own as they came near, and a hand at its pull would have found it gone) */
 export const DOOR_PULLERS = new WeakSet<THREE.Object3D>()
@@ -469,12 +471,13 @@ function GenkanDoorImpl() {
       if (moved) blobsAgain()
       seen.forEach(forget)
       wanted.current = doorWantOpen(ws, held.current, st.current.opening)
+      DOOR_PULL.wanted = wanted.current
       // (item 1146: a hand on its pull, and no one else wanting it open: the leaf where that hand has it this frame. The customers come and
       // go, each frame worked out after the door's own (their hand where they've drawn it this frame, the leaf where it was the last): the
       // hand a frame ahead of the pull, 5 to 8 cm as it ran quickest)
       if (DOOR_PULL.by?.parent && !wanted.current) {
         const k = DOOR_PULL.drawn
-        st.current = { k: doorKOpening(k), opening: true, idle: 0 }
+        st.current = DOOR_PULL.shutting ? { k: doorKShutting(k), opening: false, idle: DOOR_HOLD_S } : { k: doorKOpening(k), opening: true, idle: 0 }
         DOOR_OPEN.k = k
         for (const m of moving) m.o.position.x = m.x0 + m.run * k
         if (pull) {
@@ -498,7 +501,9 @@ function GenkanDoorImpl() {
     if (DOOR_PULL.by && !DOOR_PULL.by.parent) DOOR_PULL.by = null
     // (as far as the hand's slid it and no further, unless someone else wants it open (the player's holding it, another going through): left
     // to its own run it went on opening by itself each frame, past the hand, half open with the hand on its pull at a fifth)
-    if (DOOR_PULL.by) { const kk = doorKOpening(DOOR_PULL.drawn); now = { k: wanted.current ? Math.max(kk, now.k) : kk, opening: true, idle: 0 } }
+    // (item 1733: drawn shut by a hand: as far shut as it has it, unless someone else wants it open (then it's theirs, opening))
+    if (DOOR_PULL.by && DOOR_PULL.shutting) { if (!wanted.current) now = { k: doorKShutting(DOOR_PULL.drawn), opening: false, idle: DOOR_HOLD_S } }
+    else if (DOOR_PULL.by) { const kk = doorKOpening(DOOR_PULL.drawn); now = { k: wanted.current ? Math.max(kk, now.k) : kk, opening: true, idle: 0 } }
     st.current = now
     const k = doorShown(now.k, now.opening)
     DOOR_OPEN.k = k

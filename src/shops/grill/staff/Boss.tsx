@@ -34,7 +34,8 @@ import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
-import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
+import { DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
+import { frontGateLet, frontGateOf, frontGateStep, type FrontGate, type GateNow } from './frontDoorHand'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
 import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
@@ -1021,7 +1022,9 @@ type CatTrip = { since: number; stand: THREE.Vector3; yaw: number; t: number; gr
   rubbed: boolean
   /** (item 1430) the way in's frame in his parent's: where it's from, as high as the room's floor (under that, he's on the door's steps or out
    * past them), and one of its units out to the street */
-  door: { at: THREE.Vector3; out: THREE.Vector3 } }
+  door: { at: THREE.Vector3; out: THREE.Vector3 }
+  /** (item 1733) the shop's way in on his way, slid open and shut behind him by his free hand, the plate in his other (staff/frontDoorHand) */
+  gate?: FrontGate }
 /** (item 1204) not off to a cat again (called back, or it went) for this long (ms); how long after its first call he goes (ms: he's heard a
  * call or two first); how long he takes over the plate off his table (s), his hands on it GRAB_AT into it; (item 1225) how long he takes
  * over putting it back down there, home (s: off his hands 1 - GRAB_AT into it); half of either his hands' way out to it or back from it
@@ -1204,6 +1207,10 @@ const PET_UP_BELLY = 0.12, RUB_R = 0.025
 /** (item 1204) scratch (the world's); his palms' aims out with the cat (dev's __bossCat) */
 const CAT_F = new THREE.Vector3(), CAT_SIDE = new THREE.Vector3(), CAT_FEET = new THREE.Vector3(), CAT_REST_R = new THREE.Vector3(), CAT_REST_L = new THREE.Vector3()
 const CAT_CARRY = new THREE.Vector3(), CAT_KNEE_R = new THREE.Vector3(), CAT_KNEE_L = new THREE.Vector3()
+/** (item 1733) the plate in his left hand at the door: drawn over to that side and in toward him (the world's), his palm under its middle
+ * (UNDER_D under its foot's middle, his mitten's own half) */
+const ONE_SIDE = 0.1, ONE_IN = 0.05, UNDER_D = 0.035
+const CAT_ONE = new THREE.Vector3(), CAT_UNDER = new THREE.Vector3(), GATE_HAND = new THREE.Vector3()
 const CAT_HERE = new THREE.Vector3(), CAT_F0 = new THREE.Vector3(), CAT_R0 = new THREE.Vector3(), CAT_STAND = new THREE.Vector3()
 const CAT_A = new THREE.Vector3(), CAT_B = new THREE.Vector3(), CAT_C = new THREE.Vector3(), CAT_GR = new THREE.Vector3(), CAT_GL = new THREE.Vector3()
 /** (item 1364) futonHeld's scratch */
@@ -2078,8 +2085,8 @@ export function bossStep(at: [number, number], goal: [number, number], aisle?: B
 }
 /** `to`: the far end of his walk; `aisle`: the way he walks (BossAisle); `open`: the shop's open (his chef has the grill, he stays put); he
  * mutters in `lang` */
-export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }: { to?: [number, number]; aisle?: BossAisle; open?: boolean; lang?: Lang
-  children?: ReactNode }) {
+export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', children }: { to?: [number, number]; aside?: [number, number]; aisle?: BossAisle
+  open?: boolean; lang?: Lang; children?: ReactNode }) {
   // ---- muttering to himself, always: by the game's clock, open or shut (game/talkTime's bossSituation, data/bossLines; item 372), never the
   // same twice running. Shut, with the place to himself, a line every 7 to 11 s; open, he's at the grill and the shop's talk is the crew's
   // (crewTalk): a line every 14 to 24 s (it was every 5 to 7 s, open or shut, and over the shop's own calls he was never quiet)
@@ -2325,6 +2332,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1204) his going out to feed a cat at the door (CatTrip), from his taking the fish off his table till he's home; when he last set
    * off for one or was called back from one (performance.now()) */
   const catTrip = useRef<CatTrip | null>(null)
+  /** (item 1606) whether he was out of the research view's way last frame (Boss's `aside`) */
+  const asideWas = useRef(false)
   /** (item 1430) his soft shadow (BossSpot's), on the step under him as he goes over the door's */
   const shade = useRef<THREE.Group>(null)
   const catTried = useRef(-1e9)
@@ -2967,9 +2976,25 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const lane = firstGateLane(), ox = lane ? carry.x - lane.x : 0, oz = lane ? carry.z - lane.z : 0
         const near = lane ? firstGateIn(ox * lane.outX + oz * lane.outZ, ox * lane.offX + oz * lane.offZ) : 0
         gw = (1 - hi) * (1 - Math.max(near, Math.min(1, Math.max(0, suck.current.at))))
+        // (item 1733: at the shop's way in, in his left hand, his palm under its middle, drawn over to that side; his right off it, at his side
+        // or out to the door's pull)
+        const g = ct.gate
+        if (g && g.one > 0) {
+          const e1 = ease(g.one)
+          const c1 = CAT_ONE.copy(carry).addScaledVector(side, -ONE_SIDE * e1).addScaledVector(f, -ONE_IN * e1)
+          hold(c1, yaw)
+          l.lerp(CAT_UNDER.copy(c1).addScaledVector(UP, -UNDER_D), e1)
+          r.lerp(restR, e1)
+          GRIP_POSE.w = gw * (1 - e1)
+          if (g.hand > 0) r.lerp(GATE_HAND.copy(g.at), ease(g.hand))
+          return true
+        }
         hold(carry, yaw)
         return true
       }
+      // (item 1733: nothing in his hands (out for the plate left there), the door slid by his right)
+      const g = ct.gate
+      if (g && g.hand > 0) { r.copy(restR).lerp(GATE_HAND.copy(g.at), ease(g.hand)); l.copy(restL); return true }
       return false
     }
     // (out with the cat: either side of it whenever it's in his hands)
@@ -3291,6 +3316,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       && !TILL_DUE.on && !TO_BED.now && Math.hypot(s.x, s.z) < 0.05 && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at
       && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat && !SELF_GRILL.on && fanIn
     CAT_FEED.free = catFree
+    // ---- (item 1606) the research view (key 2 with the shop shut: the player at the fire by hand, game/kitchen/mode): stood at his place he was
+    // on its camera's line to the hearth, his back to it, his head over the net and the coals. Free as for a cat (all of catFree's but where he
+    // stands and the view), he steps out of the notch onto the aisle beside it (`aside`, roasting/kitchen's BOSS_ASIDE) and keeps his book
+    // there, turned to the fire, watching; anything asked of him, or the view left, and he's back to his place (his round's run home)
+    const asideNow = !!aside && !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue
+      && !upDue && !TILL_DUE.on && !TO_BED.now && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at && VIEW_NOW.id === 'grill'
+      && noKeys(keys.current) && !SELF_GRILL.on && !catTrip.current && !tillTrip.current
     // ---- (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling (guestbar/catFight): he hears it
     // and says so, once a fight (on his phone too: it has him look up from it), unless he's saying something else (to the shop, to a cat), out
     // to a cat, in bed, tasting or drinking (and not long after: not saved up for when he's next free)
@@ -3952,6 +3984,20 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 659 d: slowed or waiting for those walking near him, as they come by)
         GIVE_ROOM.plate = !!ct?.has
         if (m.parent) bedSpeed *= giveWayNow(m, m.parent, bd, bedSpeed, T, dt, giving.current)
+        // (item 1733, the owner's 「老闆端魚出去餵食貓咪時開門，一手開門的細節要做到，畫面要合理。」: the shop's way in on his way out to the cat
+        // and in again, slid open by his free hand, the plate in his other; side on through it; shut behind him (staff/frontDoorHand))
+        let gateNow: GateNow | null = null
+        if (ct && (bd.phase === 'toCat' || bd.phase === 'back') && m.parent) {
+          ct.gate = frontGateOf(ct.gate, bd.pts, bd.len, m.parent, wsc) ?? ct.gate
+          const g = ct.gate
+          if (g && g.pts === bd.pts && !g.none) {
+            // (his right hand's side of him, as it rests: not where it is this frame (out across him to the door's pull, it flips sides)
+            const rs = Math.sign(REST.R.x) || 1
+            gateNow = frontGateStep(g, m, m.parent, bd.d, dt, s.x, s.z, s.yaw, rs, ct.has)
+            if (gateNow.stop) bedSpeed = 0
+          }
+        }
+        const gateAside = gateNow?.aside ?? 0
         // (item 1493: his turn at the first gate, as the staff take theirs (game/staff/gateTurn, item 1459): while someone else is going through
         // it (the other way, or just ahead of him the same way) he's stood FIRST_GATE.hold short of its line till they're by, out of the swing
         // of its leaf they push open toward him (12-13: he'd stopped 1.35 in to give way to one coming in, and it swung 5 cm into his legs);
@@ -3976,6 +4022,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (grabbing && ct && d0 < 1e-6 && !squareTo(s.yaw, ct.tableYaw, TURN_FIRST)) bd.d = d0
         if (stowing && ct) bd.d = Math.min(bd.d, stowAt)
         if (futonOn && bd.turnAt !== undefined) bd.d = Math.min(bd.d, bd.turnAt)
+        // (item 1733: not on past where he stops before the door, nor past where he turns back to shut it, till he's done there)
+        if (gateNow && d0 <= gateNow.dMax + 1e-6) bd.d = Math.min(bd.d, gateNow.dMax)
         // (item 1364: nor past where he waits for the door with his futon while it's not right open (a moment and a half at most, as above): at
         // a run a frame's step had taken him 8 cm on past it, his mittens' tips 1 cm short of the door's plane, into its panel still across
         // that side of the doorway. Only from before there: not held where he is, past it)
@@ -4022,7 +4070,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         else if (ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) {
           const r = CARRY_F / (m.parent ? m.parent.getWorldScale(CAT_WS).x || 1 : 1)
           const ahead = keptThrough(reachAlong(bd.pts, bd.d, bd.phase === 'back' ? stowAt : bd.len, p, r, CAT_AHEAD), m.parent)
-          if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) turnOn(Math.atan2(ahead.x - p.x, ahead.z - p.z))
+          if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) turnOn(Math.atan2(ahead.x - p.x, ahead.z - p.z) + gateAside)
         }
         // (item 1364: his futon in his arms, so too: turned to the point on his way as far on as the stack's middle is out before him, the stack
         // over his way as it bends, as far as where he turns in to the doorway)
@@ -4038,9 +4086,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1476: not as he backs along it to let one by: facing on along it as he was)
         else if (bd.d > d0 && p.distanceTo(was) > 1e-5) {
           const ah = ownView ? keptThrough(alongPts(bd.pts, Math.min(bd.len, bd.d + OWN_EYES.lead), OWN_AT), m.parent) : null
-          if (ah && Math.hypot(ah.x - p.x, ah.z - p.z) > 1e-4) turnOn(Math.atan2(ah.x - p.x, ah.z - p.z))
-          else turnOn(Math.atan2(p.x - was.x, p.z - was.z))
+          if (ah && Math.hypot(ah.x - p.x, ah.z - p.z) > 1e-4) turnOn(Math.atan2(ah.x - p.x, ah.z - p.z) + gateAside)
+          else turnOn(Math.atan2(p.x - was.x, p.z - was.z) + gateAside)
         }
+        // (item 1733: turned to the door's pull at it, as his hand goes out; turned back to it past it to shut it)
+        if (gateNow?.face != null) s.yaw = gateNow.face
         if (bd.d >= bd.len - 1e-6) {
           // (item 1352: up to her with his bath had tonight, in his day's clothes still: into his nightwear on the stair, out of sight, before
           // the room upstairs has him by her (OwnerBeside's figure dressed as he is))
@@ -4720,6 +4770,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // GuestBar3D's walker comes to take him out on it (RICE_GO_AFTER_MS on, a moment over); held up there longer, back to it meanwhile)
     if (!edit && RICE_ERRAND.saidAt > 0 && !RICE_ERRAND.on && performance.now() - RICE_ERRAND.saidAt < RICE_GO_AFTER_MS + RICE_LOOK_OVER_MS
       && (act === 'book' || act === 'phone')) act = 'look'
+    // (item 1606: out of the research view's way, at his book there (or as shutAct has him: his phone with the place to himself, a look round,
+    // a stretch); his tongs, his fan and the board's cloth are for his place. Back from it, his round's run home next)
+    const asideTo = asideNow ? aside! : null
+    if (asideTo) {
+      if (Math.hypot(asideTo[0] - s.x, asideTo[1] - s.z) > 0.02) act = 'walk'
+      else if (act === 'tongs' || act === 'fan' || act === 'wipe' || act === 'walk' || act === 'run' || act === 'idle' || act === 'wave') act = 'book'
+    } else if (asideWas.current && !edit && !away.current && !carry.current && !sit.current && bd.phase === 'off' && !OWNER_OUT.on && Math.hypot(s.x, s.z) >= 0.05) {
+      const runIx = ROUNDS.findIndex((x) => x.act === 'run')
+      s.phase = runIx >= 0 ? runIx : 0; s.t = 0
+      act = 'run'
+    }
+    asideWas.current = !!asideTo
     // (round and round from where his cloth was left last time: it doesn't jump to start)
     if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
     const wipeA = wipeCloth.current.a
@@ -4926,11 +4988,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const f = m.parent.worldToLocal(HAND_AT.copy(OWNER_GRILL.face))
       turnTo(s, Math.atan2(f.x - s.x, f.z - s.z), dt, 10)
       act = 'hold'
-    } else if (!edit && !OWNER_OUT.on && performance.now() < OWNER_GRILL.pierceUntil && m.parent) {
+    } else if (!edit && !OWNER_OUT.on && performance.now() < OWNER_GRILL.pierceUntil && m.parent && !asideTo) {
       // (the player skewering something on the board by hand (item 105): he stops where he is, turns to it and pushes the rod through with them)
       const f = m.parent.worldToLocal(HAND_AT.copy(OWNER_GRILL.pierceAt))
       turnTo(s, Math.atan2(f.x - s.x, f.z - s.z), dt, 10)
       act = 'pierce'
+    } else if (asideTo && act !== 'walk' && !edit && performance.now() < OWNER_GRILL.pierceUntil && m.parent) {
+      // (item 1606: out of the research view's way as the player skewers something by hand: turned to watch it, from there)
+      const f = m.parent.worldToLocal(HAND_AT.copy(OWNER_GRILL.pierceAt))
+      turnTo(s, Math.atan2(f.x - s.x, f.z - s.z), dt, 6)
+      act = 'idle'
     } else if (grill && performance.now() < OWNER_GRILL.dabUntil) {
       // (seasoning something on the fire: turned to it, a hand out over it)
       turnTo(s, 0, dt, 6)
@@ -4941,15 +5008,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       act = 'fan'
     } else if (act === 'walk' || act === 'run') {
       // (out along the aisle and back home, by way of the notch's mouth)
-      const [gx, gz] = act === 'walk' ? to : [0, 0]
+      const [gx, gz] = act === 'walk' ? asideTo ?? to : [0, 0]
       const [wx, wz] = bossStep([s.x, s.z], [gx, gz], aisle)
       const dx = wx - s.x, dz = wz - s.z
       const d = Math.hypot(dx, dz)
       speed = act === 'walk' ? WALK_SPEED : RUN_SPEED
       if (Math.hypot(gx - s.x, gz - s.z) < 0.02) {
         s.x = gx; s.z = gz
-        s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0
-        if (s.phase === 0) s.rounds++
+        // (item 1606: come out of the research view's way, his round goes on there, not on to its next beat)
+        if (!asideTo) { s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0; if (s.phase === 0) s.rounds++ }
         speed = 0
       } else {
         const step = Math.min(d, speed * dt)
@@ -5574,6 +5641,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // table till he's put it down before the cat, and from taking it up again till it's down on his table again (walking with nothing in his
     // hands, they're his walk's own); aimed in the world, the bones put for them (palmAt))
     const trip = catTrip.current
+    // (item 1733: out to the cat and back, he slides the door himself (not opened for him as he comes up to it); his hand off it otherwise)
+    if (trip?.gate && !trip.gate.none && bedOn && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) DOOR_PULLERS.add(m)
+    else { DOOR_PULLERS.delete(m); if (DOOR_PULL.by === m) frontGateLet(trip?.gate, m) }
     let catHands = false
     PLATE_HELD.on = false
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {

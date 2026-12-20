@@ -16,6 +16,7 @@ import { BLIND, ROUND_AIR } from '@/shops/grill/dining/roundWindow'
 import { DOOR_OPEN, FACADE_DROP } from '@/shops/grill/guestbar/shopFront'
 import { OUT_NOW, asDrawn } from '@/scene/render/worldMerge'
 import { DORM_AT } from '@/shops/grill/rooms/DormRoom'
+import { GRILL_COUNTERS } from '@/shops/grill/bar'
 import { VIEWCAM_TURN } from '@/app/camera'
 
 /** the shop's insides where the sun doesn't shine (item 721, scene/render/indoorSun), in the room floor's frame (bar units: x across the
@@ -64,6 +65,16 @@ const FRONT_BOX = SHOP_INDOORS.length, DORM_BOX = SHOP_INDOORS.length + 1
 const DORM_INDOORS = { min: [DORM_AT.x - 15, DORM_AT.y - 12, DORM_AT.z - 15] as THREE.Vector3Tuple, max: [DORM_AT.x + 15, DORM_AT.y + 12, DORM_AT.z + 15] as THREE.Vector3Tuple }
 const WORLD_FRAME = new THREE.Matrix4()
 /**
+ * (item 1724, the owner's 「室內與室外的光源沒切好」, again 「這點還沒改」) The room floor's frame is its first counter's (guestbar/floors'
+ * `room-floor`, at the counter's middle); item 1678 slid the counter with the kitchen KITCHEN_SLIDE along it, away from the till, the room
+ * round it left where it was (roomEnd): the frame went with the counter, and everything here measured in it before then (the indoor boxes,
+ * the windows, the till's default box) went 0.2 (0.4 in the scene) toward the back with it. Along the front the last 0.2 of the boards in
+ * from the wall (the till's stools, the rice tub, the round table, the tatami's edge, the komo barrel) was out of doors in the sun's full
+ * light, 60 against 104 of brightness by day across the line (tests/e2e/_sun1724.mjs), and as much of the yard past the back wall in. Set
+ * from the frame as the room was measured in: slid back by the counter's slide. The bar's own body slid with it, measured in it as it is
+ */
+const ROOM_FRAME = new THREE.Matrix4(), ROOM_SLID = new THREE.Matrix4().makeTranslation(0, 0, GRILL_COUNTERS[0].slid ?? 0)
+/**
  * (item 1223) the windows and the door the daylight comes into the shop by (scene/render/indoorSun's windows), in the room floor's frame as
  * the indoor boxes (measured, tests/e2e/_daylight1223.mjs): each one's middle, the way out of it, how far into the room its light goes and
  * how much it lets in. The round window, the room's biggest; the door, its lattice and the transom over it; the paper window by the till;
@@ -111,16 +122,17 @@ export const IndoorSun = memo(function IndoorSun() {
       const f = scene.getObjectByName('room-floor')
       if (!f) return
       f.updateWorldMatrix(true, false)
-      SHOP_INDOORS.forEach((b, i) => setIndoorBox(i, { frame: f.matrixWorld, ...b, soft: INDOOR_SOFT }))
+      ROOM_FRAME.copy(f.matrixWorld).multiply(ROOM_SLID)
+      SHOP_INDOORS.forEach((b, i) => setIndoorBox(i, { frame: ROOM_FRAME, ...b, soft: INDOOR_SOFT }))
       setIndoorBox(DORM_BOX, { frame: WORLD_FRAME, ...DORM_INDOORS, soft: 0.1 })
       // (item 1223: and the windows the daylight comes in by, out into the world with it)
       const s = f.getWorldScale(new THREE.Vector3()).x
-      SHOP_WINDOWS.forEach((w, i) => setIndoorWindow(i, { at: new THREE.Vector3(...w.at).applyMatrix4(f.matrixWorld),
-        out: new THREE.Vector3(...w.out).transformDirection(f.matrixWorld), reach: w.reach * s, gain: w.gain,
-        spill: w.spill && { at: new THREE.Vector3(...w.spill.at).applyMatrix4(f.matrixWorld), r: w.spill.r * s } }))
+      SHOP_WINDOWS.forEach((w, i) => setIndoorWindow(i, { at: new THREE.Vector3(...w.at).applyMatrix4(ROOM_FRAME),
+        out: new THREE.Vector3(...w.out).transformDirection(ROOM_FRAME), reach: w.reach * s, gain: w.gain,
+        spill: w.spill && { at: new THREE.Vector3(...w.spill.at).applyMatrix4(ROOM_FRAME), r: w.spill.r * s } }))
       // (item 1250, 1255: and what keeps the light off what's behind it)
       setIndoorOccluder(0, { frame: f.matrixWorld, ...BAR_BODY })
-      setIndoorOccluder(1, { frame: f.matrixWorld, ...TILL_BODY })
+      setIndoorOccluder(1, { frame: ROOM_FRAME, ...TILL_BODY })
       floor.current = f
       done.current = true
     }
