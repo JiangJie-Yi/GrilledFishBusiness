@@ -242,6 +242,8 @@ export const METER_LIVE = keep(import.meta.hot, 'METER_LIVE', { meter: freshMete
  * in each (drawn there, sipped, cleared with the plates), and how many have been drunk since the page was opened */
 export const WATER_DISP = keep(import.meta.hot, 'WATER_DISP', {
   pourUntil: 0, tap: 'cold' as WaterTap, cups: freshCups(), tubAt: 0, drunk: 0, atSeat: new Map<number, { left: number; spot: number }>(),
+  /** (item 1777) the tap pushed in for nothing: its bottle and tank run dry (decor/waterJugState), no water running from it */
+  dry: false,
   /** (the floor going round the cups: which server (-1: none), and whether they're at the stand just now, where the customers wait for them) */
   run: { by: -1, atStand: false },
 })

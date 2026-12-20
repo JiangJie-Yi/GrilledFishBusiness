@@ -18,7 +18,11 @@ import { joinAt, leaveAt } from '@/game/staff/aisleCut'
 import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
 import { MOP_S, MOP_STRETCH_S, takesMop, wringAt, WRING_S } from '@/game/service/floorCare'
 import { strayHomeOf, strayMutters, strayPair, strayReady } from '@/game/service/strayDrinks'
-import { CUP_PUT_S, CUP_TAKE_S, STAND_LOW, TUB_STALE, WATER_SIPS, cupFromSeat, cupRunDue, cupToSeat, cupToTub, cupWashS, cupsWashed, drinkWhere, takeCup, tapFor, tubToSink, type Cups } from '@/game/service/waterCups'
+import { CUP_PUT_S, CUP_TAKE_S, STAND_LOW, TUB_STALE, WATER_SIPS, cupBack, cupFromSeat, cupRunDue, cupToSeat, cupToTub, cupWashS, cupsWashed, drinkWhere, takeCup, tapFor, tubToSink, type Cups } from '@/game/service/waterCups'
+import { drawCup } from '@/game/service/waterJug'
+import { WATER_DRY } from '@/data/waterLines'
+import { WATER_JUG, setJug } from './decor/waterJugState'
+import { tapDrySound } from './sounds/waterJugSound'
 import { drinkSpots, toPlateFrame } from '@/game/service/placeSetting'
 import { SIP_FIZZ, SIP_HOLD, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
 import { binOf, toss, type BinKind } from '@/game/service/bins'
@@ -211,7 +215,7 @@ import { STOOLS_HELD } from './guestbar/stoolsHeld'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { FoodDrumYard } from './guestbar/foodDrum'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, BENCH_MARKS, SEAT_SHIFT, BENCH_AT, BENCH_A, BENCH_B, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, COAT_RACK, hookGrip, hookTurn, freeHook, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
-import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, waterRate, WATER_FILL, WATER_DRINK, WATER_TURN, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, WATER_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
+import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, waterRate, WATER_FILL, WATER_DRINK, WATER_TURN, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_GO, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, WATER_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
 import { GuestLabel, BenchSay, SeatDrink, SeatCup, PersonClock } from './guestbar/labels'
@@ -333,6 +337,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 const SERVER_HOLD = { on: true }
 const SERVER_HOLD_AHEAD = 0.55, SERVER_HOLD_STOP = 0.28, SERVER_HOLD_SIDE = 0.22, SERVER_HOLD_MOST = 1.5
 const SERVER_HOLD_AT = new THREE.Vector3()
+/** (item 1777) where a customer pressing the dispenser's dry tap is, for its sound (the world's) */
+const DRY_AT = new THREE.Vector3()
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __serverHold: SERVER_HOLD })
 /** (item 722) how long (s) the floor's server stands at their place with nothing to do before going down to wait by the takeaway stand: a
  * moment, so one plate after another doesn't send them there and back between */
@@ -5746,6 +5752,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     GUESTS_AFOOT.clear()
     // (item 1744: the cat free again if whoever'd gone to it has gone)
     catFrame(shown)
+    // (item 1777: those up for water just now (on their way to the dispenser, at it, coming back from it): the stock keeper waits for them
+    // to change its bottle)
+    let upForWater = 0
+    for (const s of shown) if (s.wc?.who === 'water' && s.phase.startsWith('wc')) upForWater++
+    WATER_JUG.guests = upForWater
     for (const s of shown) {
       if (s.phase !== 'sit') sideEaters.current.delete(s.id)
       // (item 1530: off their stool (at the fridge, the toilet), their rice and soup left as they are till they're back (SideBowls' holdBowls);
@@ -6182,7 +6193,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         // (item 1717: a cup of water at the dispenser by the wall, once a visit, while they wait or eat; one at it at a time, and not while the
         // floor's there going round the cups; a clean cup on its stand for them; none once the shop's shutting or they're done)
+        // (item 1777: nor while the stock keeper's changing its bottle; nor again, once they've found it dry, till it's been changed)
         } else if (!SHOP.closing && !s.watered && (guest?.state === 'waiting' || guest?.state === 'eating') && !s.wipeAt && markOf('water-front')
+          && !WATER_JUG.busy && s.dryAt !== WATER_JUG.swaps
           && (s.upFor === 'water' || Math.random() < waterRate() * tick(dt)) && WATER_DISP.cups.clean > 0 && !WATER_DISP.run.atStand
           // (nor while the tub's due a round of the floor's (cupRunDue) and they've not come for it yet: the one at it done, they go to it)
           && !(WATER_DISP.run.by < 0 && WATER_DISP.cups.used > 0 && cupRunDue(WATER_DISP.cups, minutesNow() - WATER_DISP.tubAt))
@@ -6328,15 +6341,48 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           g.rotation.y = turnToward(g.rotation.y, Math.atan2(face.x - at.x, face.z - at.z), dt * 4)
           s.still = true
           // (their figure told as they get there, and as the cup's full (its pose, what's in their hand))
-          if (s.t - tick(dt) <= 0) { WATER_DISP.cups = takeCup(WATER_DISP.cups) ?? WATER_DISP.cups; redraw() }
-          if (s.t < WATER_FILL) { WATER_DISP.pourUntil = performance.now() + 150; WATER_DISP.tap = s.wc.tap ?? 'cold' }
-          else if (s.t - tick(dt) < WATER_FILL) { UTILITY.uses.cup = (UTILITY.uses.cup ?? 0) + 1; redraw() }
+          const was = s.t - tick(dt)
+          if (was <= 0) {
+            WATER_DISP.cups = takeCup(WATER_DISP.cups) ?? WATER_DISP.cups
+            // (item 1777: the cup's water out of the tank under the taps, the tank filled again at once from the bottle on top (its glug);
+            // the bottle and the tank run dry, nothing comes: not taken back to their seat)
+            const r = drawCup(WATER_JUG.jug)
+            if (r.poured) {
+              setJug(r.jug)
+              if (r.fed > 0) { WATER_JUG.glug = r.fed; WATER_JUG.glugAt = performance.now() }
+            } else { s.wc.dry = true; s.wc.keep = false }
+            redraw()
+          }
+          if (s.wc.dry) {
+            // (item 1777: pressed and nothing, the paddle in and no water, twice; a look up at the bottle; the clean cup back on its stand,
+            // a word, and back to their seat; not tried again till it's been changed)
+            if (s.t < WATER_DRY_TRY && s.t % WATER_DRY_PRESS < WATER_DRY_PRESS * 0.6) {
+              WATER_DISP.pourUntil = performance.now() + 150; WATER_DISP.tap = s.wc.tap ?? 'cold'; WATER_DISP.dry = true
+              if (Math.floor(Math.max(0, was) / WATER_DRY_PRESS) !== Math.floor(s.t / WATER_DRY_PRESS) || was <= 0) tapDrySound(g.getWorldPosition(DRY_AT))
+            }
+            // (and up at the bottle over the taps a moment, till the cup's put back: FolkFigure's GAZE, in the page's time)
+            if (s.t >= WATER_DRY_TRY && was < WATER_DRY_TRY && WATER_JUG.seat) {
+              WATER_JUG.seat.getWorldPosition(DRY_AT)
+              GAZE.set(s.id, { x: DRY_AT.x, z: DRY_AT.z, until: performance.now() + ((WATER_DRY_PUT - WATER_DRY_TRY) * 1000) / Math.max(0.25, GAME_SPEED.value) })
+            }
+            if (s.t >= WATER_DRY_PUT && was < WATER_DRY_PUT) {
+              WATER_DISP.cups = cupBack(WATER_DISP.cups)
+              s.dryAt = WATER_JUG.swaps
+              const dry = WATER_DRY[lang]
+              onSay?.('guest', dry[s.id % dry.length], s.id)
+              redraw()
+            }
+          } else if (s.t < WATER_FILL) { WATER_DISP.pourUntil = performance.now() + 150; WATER_DISP.tap = s.wc.tap ?? 'cold'; WATER_DISP.dry = false }
+          else if (was < WATER_FILL) { UTILITY.uses.cup = (UTILITY.uses.cup ?? 0) + 1; redraw() }
         }
-        if (toiletDone && (s.wc?.who === 'drink' ? s.t > DRINK_STAY : s.wc?.who === 'water' ? s.t > WATER_FILL + (s.wc.keep ? WATER_TURN : WATER_DRINK) : s.wcOut?.t === 0)) {
+        if (toiletDone && (s.wc?.who === 'drink' ? s.t > DRINK_STAY : s.wc?.who === 'water' ? s.t > (s.wc.dry ? WATER_DRY_GO : WATER_FILL + (s.wc.keep ? WATER_TURN : WATER_DRINK)) : s.wcOut?.t === 0)) {
           // (item 1717: drunk there, the cup into the tub; to take back, it goes with them (set down at their place as they sit))
+          // (item 1777: none had, the dispenser dry: back to their seat as they were)
           if (s.wc?.who === 'water') {
-            s.watered = true
-            if (!s.wc.keep) { cupsOut(cupToTub); WATER_DISP.drunk++ }
+            if (!s.wc.dry) {
+              s.watered = true
+              if (!s.wc.keep) { cupsOut(cupToTub); WATER_DISP.drunk++ }
+            }
             redraw()
           }
           // (out of the toilet: it flushes behind them, and they say what they thought of it, if it's worth saying)

@@ -16,6 +16,8 @@ export const cupsAdd = (c: Cups) => c.clean + c.atSeats + c.used + c.washing
 
 /** a customer takes one from the stand (null: none clean, they don't go) */
 export const takeCup = (c: Cups): Cups | null => (c.clean > 0 ? { ...c, clean: c.clean - 1 } : null)
+/** (item 1777) a clean cup taken and put back on the stand unused (the dispenser dry: nothing came out of its tap) */
+export const cupBack = (c: Cups): Cups => ({ ...c, clean: c.clean + 1 })
 /** drunk standing at the dispenser: into the tub */
 export const cupToTub = (c: Cups): Cups => ({ ...c, used: c.used + 1 })
 /** taken back to their seat: on the counter at their place */

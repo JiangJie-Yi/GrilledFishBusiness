@@ -23,7 +23,7 @@ import { tl } from '@/data/i18n'
 import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 import { FOLK_FIT } from './decorTex'
 import { type Shown } from './seats'
-import { SIP_S, SOUP_SIP_S, WATER_FILL } from './service'
+import { SIP_S, SOUP_SIP_S, WATER_DRY_PUT, WATER_FILL } from './service'
 import { HeldCup } from '@/shops/grill/decor/waterDispenser'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
 import type { GlyphId } from '@/ui/art/glyphs'
@@ -211,7 +211,9 @@ function PersonClockImpl({ s, water, keepCup, eating, clock, talk, mate, mood, p
   // (item 1717: at the water dispenser, a cup in hand: filled under the tap, drunk there and into the tub, or taken back to their place;
   // there, sipped as a drink is)
   const atWater = s.phase === 'wcIn' && s.wc?.who === 'water'
-  const inHand = atWater || (s.phase === 'wcBack' && keepCup) || (sat && water && !s.drink) ? (
+  // (item 1777: nothing came out of the tap: the clean cup put back on its stand, nothing in their hands after)
+  const putBack = atWater && !!s.wc?.dry && s.t >= WATER_DRY_PUT
+  const inHand = (atWater && !putBack) || (s.phase === 'wcBack' && keepCup) || (sat && water && !s.drink) ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}><group position-y={-0.022}><HeldCup /></group></group>
   ) : s.wc?.who === 'water' && !sat ? undefined : s.drink && (s.phase === 'wcBack' || sat || refill) ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}>
@@ -223,7 +225,7 @@ function PersonClockImpl({ s, water, keepCup, eating, clock, talk, mate, mood, p
   return <Suspense fallback={null}><FolkFigure id={s.id} eating={eating} walking={s.phase !== 'sit' && !s.wcSit} still={() => !!s.still} clock={clock} talk={talk} partner={mate} gassho={() => s.gassho ?? -1} mood={mood}
     toast={() => (s.phase === 'sit' && s.toast && s.sipAt !== undefined ? toastK(clock.current - s.sipAt, SIP_S) : -1)}
     gear={() => s.gearAt ?? null} gearScale={1 / (FOLK_FIT * folkSpec(s.id).size * PEOPLE_SCALE)}
-    fade={() => s.fade ?? 1} slippers={() => s.slippers ?? true} pose={atFridge ? 'Fetch' : atWater ? (s.t < WATER_FILL || keepCup ? 'Pour' : 'Gulp') : s.phase === 'wcWash' ? 'Wash' : s.phase === 'sit' && s.wipeAt && !((s.stretchAt ?? -1) >= 0) ? 'Wipe' : undefined} fit={FOLK_FIT}
+    fade={() => s.fade ?? 1} slippers={() => s.slippers ?? true} pose={atFridge ? 'Fetch' : atWater ? (s.wc?.dry ? (putBack ? undefined : 'Pour') : s.t < WATER_FILL || keepCup ? 'Pour' : 'Gulp') : s.phase === 'wcWash' ? 'Wash' : s.phase === 'sit' && s.wipeAt && !((s.stretchAt ?? -1) >= 0) ? 'Wipe' : undefined} fit={FOLK_FIT}
     washAt={() => (s.phase === 'wcWash' && (s.wc?.who === 'm' || s.wc?.who === 'f') ? WASH_SPOT[s.wc.who] : null)}
     // (item 1138: and their first second sat again (their clock begins again as they sit down from the toilet or the fridge): their figure's
     // `walking` is told at its next drawing, a frame or two on, and what they'd left by the stool was taken up into their hand that while;

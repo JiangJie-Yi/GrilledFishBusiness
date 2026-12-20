@@ -19,7 +19,8 @@ import { moneyFine } from '@/data/currency'
  *   with a window, a seal at its latch, its cable down a conduit from above: its readout counting up the kWh, its pulse light blinking
  *   with the power drawn (fast while the shop's open, slow with only the fridges going after it shuts)
  * - WaterMeter: the water meter in the yard behind (「水表放後院」), a brass one on the main in a little concrete box, its lid propped open:
- *   its wheels counting the m³ and litres, its red pointer turning with the water run (the washing up, the rice, a flush, a cup drawn)
+ *   its wheels counting the m³ and litres, its red pointer turning with the water run (the washing up, the rice, a flush; the water
+ *   dispenser's own out of its bottle, item 1777)
  * Pointed at, each says what's gone through it today and what that's cost. blender/meters.py makes both (elecMeter.glb, waterMeter.glb).
  */
 /** the size the meters are drawn at (their metres to the room's units): the room's doors' and fridges' own, as the water dispenser's */
@@ -179,7 +180,7 @@ const ELEC_SAYS = liveOver(() => {
 })
 const WATER_SAYS = liveOver(() => {
   const m = METER_LIVE.meter, t = todayOf(m), r = m3Text(dialOf(m).m3)
-  return { title: '水表', hint: `今天用水 ${Math.round(t.m3 * 1000)} 公升・水費 ${moneyFine(t.water)}｜表上 ${r.whole}.${r.litres} 立方公尺｜洗碗、煮飯、沖馬桶、洗手、飲水機的水都從這裡過` }
+  return { title: '水表', hint: `今天用水 ${Math.round(t.m3 * 1000)} 公升・水費 ${moneyFine(t.water)}｜表上 ${r.whole}.${r.litres} 立方公尺｜洗碗、煮飯、沖馬桶、洗手的水都從這裡過` }
 })
 
 /** a loaded model made the room's: its colours toon ones, the pictures and the glass their own; ink round its solids */

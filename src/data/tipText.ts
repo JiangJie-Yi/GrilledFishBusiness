@@ -45,9 +45,14 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   水表: ['水道メーター', 'Water meter'],
   飲水機: ['ウォーターサーバー', 'Water dispenser'],
   '開店時燈、冷氣、排煙機都在跑；打烊後只剩冰箱、冷凍櫃慢慢走': ['営業中は照明・エアコン・排煙機が回り、閉店後は冷蔵庫と冷凍庫だけがゆっくり進む', 'Open, the lights, the air conditioner and the extractor all run; shut, only the fridges and the freezer tick it on'],
-  '洗碗、煮飯、沖馬桶、洗手、飲水機的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗い・ウォーターサーバーの水はみなここを通る', 'The washing up, the rice, the toilets, hand washing and the water dispenser all run through it'],
+  '洗碗、煮飯、沖馬桶、洗手的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗いの水はみなここを通る', 'The washing up, the rice, the toilets and hand washing all run through it'],
   '冷、溫、熱水，客人自己裝水喝': ['冷水・温水・熱湯、お客さんがセルフで水を汲んで飲む', 'Cold, warm and hot: customers help themselves to a cup'],
   '杯子在旁邊的架上，用過的放回收盆，外場收去洗': ['コップは隣の台に、使ったものは回収かごへ。ホールが下げて洗う', 'Cups on the stand beside it, used ones in its tub; the floor takes them to wash'],
+  // (item 1777: its 20 litre bottle (how much is left, the spares: SHAPES), run dry, being changed)
+  沒水了: ['水切れ', 'Out of water'],
+  倉儲正在換桶: ['倉庫係がボトルを交換中', 'The stock keeper is changing the bottle'],
+  點一下換上備用桶: ['クリックで予備のボトルに交換', 'Click to put a spare bottle on'],
+  '沒有備用桶：到庫存補貨': ['予備のボトルなし：在庫から補充', 'No spare bottles: restock them'],
   // (item 1407: the cloths' hooks on the stock room's end wall)
   抹布掛勾: ['布巾掛け', 'Cloth hooks'],
   '擦吧檯的、擦地板的分開掛': ['台ふきと床用の雑巾は分けて掛ける', 'Bar cloths and floor cloths, kept apart'],
@@ -522,6 +527,10 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^今天用水 (\d+) 公升$/, (m) => `今日の水 ${m[1]} L`, (m) => `Water today: ${m[1]} L`],
   [/^水費 ((?:NT\$|¥|US\$)-?[\d.,]+)$/, (m) => `水道代 ${m[1]}`, (m) => `Water bill: ${m[1]}`],
   [/^表上 ([\d.]+) 立方公尺$/, (m) => `メーター ${m[1]} m³`, (m) => `Meter: ${m[1]} m³`],
+  // (item 1777: the water dispenser's bottle, how much is left in it, the spares, the cups still in its tank once it's dry)
+  [/^桶裝水 ([\d.]+) \/ (\d+) 公升$/, (m) => `ボトル ${m[1]} / ${m[2]} L`, (m) => `Water bottle: ${m[1]} / ${m[2]} L`],
+  [/^備用 (\d+) 桶$/, (m) => `予備 ${m[1]} 本`, (m) => `${m[1]} spare`],
+  [/^機內還剩 (\d+) 杯$/, (m) => `本体に残り ${m[1]} 杯`, (m) => `${m[1]} cups left in it`],
   // (item 1244: who's in the bath upstairs (their tag already in the page's language: SPEAKERS), and their answer to a knock)
   [/^使用中：(.+)在洗澡$/, (m) => `使用中：${m[1]}が入浴中`, (m) => `Occupied: ${m[1]} is in the bath`],
   [/^(.+)在裡面：「有人喔，馬上好。」$/, (m) => `${m[1]}（中から）：「入ってます、すぐ出ます。」`, (m) => `${m[1]}, from inside: "Someone's in. Won't be long."`],

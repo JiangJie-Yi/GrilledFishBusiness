@@ -5,6 +5,7 @@ import { ROLL, SOAP, TOWEL, WASHROOM_LOW, washroomOrder } from '@/game/guests/wa
 import { RECEIPT, RECEIPT_LOW, receiptOrder } from './receipts'
 import { HOUSEHOLD, HOUSEHOLD_LOW, householdOrder } from '@/game/stock/household'
 import { lanternOrder } from '@/game/stock/candleStock'
+import { jugRestock } from '@/game/stock/jugStock'
 import { DISHES, type Dish } from '@/data/menu'
 import { findItem, SEASON_COST, suggestPrice, type Entry, type Part, type Seasoning } from '@/data/recipes'
 import { CHARCOAL, CHARCOAL_LOW, charcoalOrder, FRYOIL, GARNISH, GARNISH_GOODS, GARNISH_PAR, NORI, SEASON_GOODS, SEASON_PAR, seasonId, isSeasonId } from '@/game/stock/supplies'
@@ -377,6 +378,11 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
   }
   // (item 1652: and the stone lantern's candles and matches, a pack of each once it's low: spare candles under two, no unopened box of matches)
   if (menu.length) for (const o of lanternOrder(stock)) {
+    const c = Math.round(o.cost * off)
+    if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
+  }
+  // (item 1777: and the water dispenser's bottles, a pack of two once there are fewer than two spares)
+  if (menu.length) for (const o of jugRestock(stock)) {
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
   }

@@ -26,6 +26,7 @@ import { washroomOrder } from '@/game/guests/washroom'
 import { receiptOrder, RECEIPT } from '@/game/money/receipts'
 import { type Household, householdOrder } from '@/game/stock/household'
 import { CANDLE as CANDLE_ID, candleOrder, matchOrder, type LanternSupply } from '@/game/stock/candleStock'
+import { JUG, jugOrder } from '@/game/stock/jugStock'
 import type { KitchenCore } from '@/app/core/kitchen'
 import type { ChatCore } from '@/app/core/chat'
 import type { MoneyCore } from '@/app/core/money'
@@ -366,6 +367,14 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     shiftStock({ [id]: o.n })
     return o.cost
   }
+  /** (item 1777) the water dispenser's 20 L bottles bought in by the pack (game/stock/jugStock), paid as stock bought */
+  const buyJug = (packs: number): number => {
+    const o = jugOrder(packs)
+    if (o.cost > budget) return 0
+    book('bought', o.cost)
+    shiftStock({ [JUG]: o.n })
+    return o.cost
+  }
   /** sacks of binchotan bought in (the stock's supplies), paid as fuel */
   const buyCharcoal = (sacks: number): number => {
     const o = charcoalOrder(sacks)
@@ -374,6 +383,6 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     shiftStock({ [CHARCOAL]: o.sticks })
     return o.cost
   }
-  return { addTalk, buyCharcoal, buyHousehold, buyIn, buyLantern, buyReceipts, buyTissues, buyWashroom, chefChat, cooksNow, makeMenu, putAllBack, restock, talkBy, tossFood, tossRef }
+  return { addTalk, buyCharcoal, buyHousehold, buyIn, buyJug, buyLantern, buyReceipts, buyTissues, buyWashroom, chefChat, cooksNow, makeMenu, putAllBack, restock, talkBy, tossFood, tossRef }
 }
 export type ChefPart = ReturnType<typeof useChef>

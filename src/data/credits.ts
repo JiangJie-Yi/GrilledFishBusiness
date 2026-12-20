@@ -38,6 +38,11 @@ export const CREDITS: { kind: CreditKind; what: Words; title: string; author: st
   { kind: 'model', what: KEY, title: 'Key with Tag', author: 'AxonFXDesigns', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
   { kind: 'model', what: KEY, title: 'Keys', author: 'stfuaahil', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
   { kind: 'model', what: KEY, title: 'Motorbike key', author: 'sheffrator', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
+  // (item 1777) the water dispenser's bottle: the owner's model of one, made again as a low-poly lathe (blender/waterbottle.py), its ribs and
+  // label's relief baked into a normal map and its shading into the colour, the water in it a shape of its own
+  { kind: 'model', what: { zh: '桶裝水模型', ja: 'ウォーターボトルのモデル', en: 'Water bottle model' }, title: '20L Blue Water Dispenser Bottle', author: 'adityarr',
+    licence: 'CC BY 4.0', from: 'Sketchfab',
+    changed: { zh: '重做成低面數、細節烘成貼圖、加上水', ja: 'ローポリで作り直し、細部を焼き込み、水を追加', en: 'remade low-poly, detail baked, water added' } },
 ]
 /** the licence's own page */
 export const CC_BY_URL = 'https://creativecommons.org/licenses/by/4.0/'

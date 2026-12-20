@@ -75,8 +75,9 @@ export const USES: Record<Use, { zh: string; ja: string; en: string; litres: num
   tap: { zh: '流理台水龍頭（每分鐘）', ja: '流しの蛇口（毎分）', en: "The sink's tap (a minute)", litres: 6, kwh: 0 },
   // (a toilet's washstand tap left running, turned on by hand: a basin tap's aerated flow, a minute's worth)
   wcTap: { zh: '廁所洗手台水龍頭（每分鐘）', ja: 'トイレの洗面台の蛇口（毎分）', en: "A toilet's washstand tap (a minute)", litres: 5, kwh: 0 },
-  // (item 1717: a paper cup of water drawn at the dispenser by a customer: plumbed in, its cooler keeping it cold a little longer for it)
-  cup: { zh: '飲水機（一杯）', ja: 'ウォーターサーバー（一杯）', en: 'Water dispenser (a cup)', litres: 0.25, kwh: 0.002 },
+  // (item 1717: a paper cup of water drawn at the dispenser by a customer, its cooler keeping it cold a little longer for it; item 1777: from
+  // the bottle on its top (game/service/waterJug), bought in, not the mains': none of it through the water meter, only the power)
+  cup: { zh: '飲水機（一杯）', ja: 'ウォーターサーバー（一杯）', en: 'Water dispenser (a cup)', litres: 0, kwh: 0.002 },
 }
 
 /** a tier of a tariff: the rate for what's used up to `upTo` this month */
@@ -147,8 +148,11 @@ export function meterAdd(m: Meter, kwhBy: Record<string, number>, uses: Partial<
   for (const [id, k] of Object.entries(kwhBy)) { power[id] = (power[id] ?? 0) + k; kwh += k }
   for (const [u, n] of Object.entries(uses) as [Use, number][]) {
     const spec = USES[u]
-    water[u] = (water[u] ?? 0) + n * spec.litres
-    litres += n * spec.litres
+    // (item 1777: what uses no mains water (the dispenser's cups, from its bottle) not listed under the water at all)
+    if (spec.litres > 0) {
+      water[u] = (water[u] ?? 0) + n * spec.litres
+      litres += n * spec.litres
+    }
     if (spec.kwh) { power[`heat:${u}`] = (power[`heat:${u}`] ?? 0) + n * spec.kwh; kwh += n * spec.kwh }
   }
   const m3 = litres / 1000
