@@ -520,6 +520,9 @@ export function boardWait(v: BoardWaiter, all: ReadonlyMap<number, BoardWaiter>,
     const backS = v.pos.distanceTo(lead.outside) / (sp * PACE) + TURN_S
     const done = r.stage === 'read' && r.readT >= r.readS
     if (done || !SLATE.ok || !boardStay(turnLeast(aheadOf(v, all), mineOf(v), AHEAD_RIDER.on), backS, v.order.gone, SHOP.hurry || SHOP.closing)) {
+      // (called back before their nod, their lines read: what caught their eye up over them all the same as they turn to go, their mind
+      // made up; not if they've given up waiting)
+      if (r.stage === 'read' && !r.thought && r.readT >= BEAT.trace + 1 && SLATE.ok && !v.order.gone) { r.thought = true; think(v.id, o, r.eye, now, THINK_MS) }
       r.stage = 'back'; r.t = 0
       wayTo(r, v.pos, lead.outside)
     }
