@@ -40,6 +40,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+import wardrobe  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1375,6 +1376,13 @@ if YUKATA:
     _body = np.where(_ob[..., None], _og, _body)
     _body = np.where((np.abs(np.abs(_by_ - BELT) - (_hw - 0.002)) < 0.004)[..., None], _body * 0.72, _body)
 
+# (item 1745, the owner's 「然後每個角色的服裝須優化及細緻化」: each one's clothes sewn as a real one's (blender/wardrobe.py): the collar bands
+# stitched down, the back seam and the yoke, the side seams, the hem; a breast pocket (a thermometer and a marker in a cook's, a name tag and
+# a pen over the stock clerk's, cargo pockets on his trousers), the samue's ties, the obi's 献上 weave, the obi-age; and their edges and seams
+# as a height for the normal map below)
+_wd = wardrobe.crew(CREW, _body, dict(aw=_aw, rb=_rb, by=_by_, bx=_bx, front=_front, DY=DY, BELT=BELT, HEM=HEM, apron=None if NOAPRON else _ain,
+                                     coat=COAT, pants=PANTS, collar=_cc, kimono=KIMONO))
+
 
 def _body_height():
     """(item 375, the owner's 「衣服質感陰影要有」: the customers' clothes got their folds and weave in the light; the owner's and the crew's
@@ -1420,7 +1428,7 @@ def _body_height():
     return h.astype(np.float32)
 
 
-_bh = _body_height()
+_bh = _body_height() + _wd
 
 
 def _body_normals():

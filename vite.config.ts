@@ -5,7 +5,7 @@ import { writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, normalizePath, type Plugin } from 'vite'
 import { bootMarkup } from './src/ui/art/loadingLook.ts'
 
 const LIVE_STATE = fileURLToPath(new URL('./blender/live_state.json', import.meta.url))
@@ -149,9 +149,82 @@ function musicList(): Plugin {
   }
 }
 
+/**
+ * (item 1768) Many of the page's own files changed at once (a merge or a fast-forward into this folder while the game's open: the owner's
+ * 12-20 night, 5,331 "hmr invalidate"s in the dev server's log, the modules that can't be Fast Refreshed running their importers again one
+ * after another till parts of the page talked to old copies of others: the door's render hook dropped, the stock panels on old lists, his
+ * nightwear painted on an old copy's material) load the page again whole, once they've all come; one or two saved at a time hot-update as
+ * ever. Counted are only the files the page has loaded (a screenshot or a page another window writes into shots/ is none of them), each once
+ * however often it's written: BURST of them, each within SPAN of the one before.
+ * A model or a picture of public/ the page has asked for (public/models/x.glb, by its address) loads it again whole by itself: the page keeps
+ * them by address (drei's useGLTF, useLoader), no hot update reaches them, and Vite does nothing as one changes (no module is it). So the
+ * page went on with the old one while code that came with the new was hot-updated, and read the old one for parts it hasn't: 12-20
+ * 11:45-12:28, 99 TypeErrors in Stove's foodOf (the side dishes, 7c43414a, asked of the stove's food model as the page had it before)
+ */
+function wholeOnBurst(): Plugin {
+  const BURST = 3, SPAN = 350
+  const ASSET = /\.(glb|gltf|bin|png|jpe?g|webp|ktx2|hdr|exr)$/i
+  const seen = new Map<string, number>()
+  let reload: ReturnType<typeof setTimeout> | null = null, assets = 0
+  // (the public files a page has asked for, as files on disk: the only models and pictures of public/ it can have)
+  const asked = new Set<string>()
+  const key = (p: string) => (process.platform === 'win32' ? normalizePath(p).toLowerCase() : normalizePath(p))
+  let pub = '', base = '/'
+  return {
+    name: 'whole-on-burst',
+    apply: 'serve',
+    configResolved(config) {
+      pub = config.publicDir
+      base = config.base
+    },
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        try {
+          const url = decodeURIComponent((req.url ?? '').split('?')[0])
+          if (pub && url.startsWith(base) && ASSET.test(url)) asked.add(key(join(pub, url.slice(base.length))))
+        } catch { /* (an address that isn't one: nothing asked for) */ }
+        next()
+      })
+    },
+    async hotUpdate({ file, modules, timestamp }) {
+      if (this.environment.name !== 'client') return
+      const asset = !modules.length && asked.has(key(file))
+      if (!modules.length && !asset) return
+      seen.set(file, Date.now())
+      if (asset) assets++
+      // (with the page to be loaded again already in hand (a model's, put in hand at once, or a burst's), one more joins it at once: the code
+      // that comes with a model, written after it (git writes public/ before src/), isn't hot-updated onto the old one)
+      else if (!reload) {
+        // (a moment for the rest of a merge's files to come)
+        await new Promise((r) => setTimeout(r, SPAN))
+        const now = Date.now()
+        for (const [f, t] of seen) if (now - t > SPAN * 3) seen.delete(f)
+        if (seen.size < BURST && !reload) return
+      }
+      // (item 1789: the ones left out of the hot update are still read afresh when the page loads again. Vite forgets a file's old code as
+      // it's saved over, but one git puts back new (taken away and written again: a 'create') only as the hot update runs it, and left out of
+      // that, the page loaded again whole was given its old code: 12-21, Scene.tsx after item 1758 was merged into the batch)
+      const graph = this.environment.moduleGraph, cleared = new Set<(typeof modules)[number]>()
+      for (const m of modules) graph.invalidateModule(m, cleared, timestamp, true)
+      // (each further one puts the reload off a moment: it goes once, after the last)
+      if (reload) clearTimeout(reload)
+      const env = this.environment
+      reload = setTimeout(() => {
+        reload = null
+        const n = seen.size, m = assets
+        seen.clear()
+        assets = 0
+        env.logger.info(`whole-on-burst: ${n} files at once${m ? ` (${m} of them models or pictures the page has)` : ''}, the page loaded again whole`, { timestamp: true })
+        env.hot.send({ type: 'full-reload' })
+      }, SPAN)
+      return []
+    },
+  }
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? `/${REPO}/` : '/',
-  plugins: [react(), blenderBridge(), bootLook(), noDevMaps(), musicList()],
+  plugins: [react(), blenderBridge(), bootLook(), noDevMaps(), musicList(), wholeOnBurst()],
   // (the game's version, shown on the about tab: up 0.01 with every push to main, gameVersion above)
   // (and, built, each model's and picture's content hash: scene/render/assetVersions)
   define: { __GAME_VERSION__: JSON.stringify(gameVersion()), __ASSET_HASH__: JSON.stringify(command === 'build' ? assetHashes() : {}) },
@@ -163,7 +236,9 @@ export default defineConfig(({ command, isPreview }) => ({
     // (IPv4 loopback, item 1214: vite's own 'localhost' was ::1 alone here (node binds the first address it resolves), and the owner's
     // Chrome goes to 127.0.0.1 for localhost:5173 and was refused; a browser that tries ::1 first is refused there and comes here)
     host: '127.0.0.1',
-    // the bridge rewrites this file constantly; don't reload the page for it
-    watch: { ignored: ['**/blender/**'] },
+    // the bridge rewrites this file constantly; don't reload the page for it. (item 1788) Nor for what isn't the game's: a worktree made or
+    // removed in .claude/worktrees had its tsconfig.json seen, and vite threw its whole cache away and reloaded every page (the owner's game
+    // 12 times from 12-20 09:25); the probes' shots, the build's output and the server's own log are written all the time
+    watch: { ignored: ['**/blender/**', '**/.claude/**', '**/shots/**', '**/dist/**', '**/logs/**'] },
   },
 }))

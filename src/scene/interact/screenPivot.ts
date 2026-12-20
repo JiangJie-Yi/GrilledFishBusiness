@@ -13,12 +13,14 @@ const UP = new THREE.Vector3(0, 1, 0)
 const S0 = new THREE.Spherical(), S1 = new THREE.Spherical()
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3()
 const Q = new THREE.Quaternion(), QY = new THREE.Quaternion()
-const LOOK = new THREE.Matrix4()
+const LOOK = new THREE.Matrix4(), LOOK_INV = new THREE.Matrix4()
+const AT = new THREE.Vector2()
 
 /**
  * How far to carry a camera and its target, turned round the target from `from` to `to` (the camera's offset from the target, before and
- * after: the orbit's turn, up or down over its right, then round the up axis), so that it's as though they were turned round `pivot`
- * instead: (I − R)(pivot − target), into `out`.
+ * after: the orbit's turn, up or down over its right, then round the up axis; and (item 1758) brought nearer or further, k = |to| / |from|),
+ * so that it's as though they were turned and brought in round `pivot` instead: (I − kR)(pivot − target), into `out`. A slide (the same
+ * offset) is carried nowhere.
  */
 export function pivotShift(target: THREE.Vector3, pivot: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3, out: THREE.Vector3) {
   S0.setFromVector3(from)
@@ -29,7 +31,7 @@ export function pivotShift(target: THREE.Vector3, pivot: THREE.Vector3, from: TH
   QY.setFromAxisAngle(UP, S1.theta - S0.theta)
   Q.premultiply(QY)
   out.subVectors(pivot, target)
-  C.copy(out).applyQuaternion(Q)
+  C.copy(out).applyQuaternion(Q).multiplyScalar(S0.radius > 1e-9 ? S1.radius / S0.radius : 1)
   return out.sub(C)
 }
 
@@ -47,6 +49,47 @@ export function pointUnder(pos: THREE.Vector3, target: THREE.Vector3, projInv: T
   const along = A.dot(B)
   if (along < 1e-9) return out.copy(target)
   return out.copy(pos).addScaledVector(A, depth / along)
+}
+
+/**
+ * (item 1758) A camera at `pos` looking at `target` slid across (not turned, not brought nearer) so that `point` is under the canvas's `nx`,
+ * `ny` (as pointUnder has them), and its target set on its line as far on as the point is: pointUnder there then gives the point itself, so
+ * a turn round it (pivotShift) and the wheel into it keep it where it is. Into `pos` and `target`.
+ */
+export function bringUnder(point: THREE.Vector3, pos: THREE.Vector3, target: THREE.Vector3, projInv: THREE.Matrix4, nx: number, ny: number) {
+  LOOK.lookAt(pos, target, UP)
+  A.set(nx, ny, 0.5).applyMatrix4(projInv).applyMatrix4(LOOK)
+  B.subVectors(target, pos)
+  if (B.lengthSq() < 1e-18) return
+  B.normalize()
+  const depth = C.subVectors(point, pos).dot(B), along = A.dot(B)
+  if (depth < 1e-9 || along < 1e-9) return
+  pos.copy(point).addScaledVector(A, -depth / along)
+  target.copy(pos).addScaledVector(B, depth)
+}
+
+/**
+ * (item 1758) Where `point` is drawn on the canvas (−1..1, as pointUnder has them) for a camera at `pos` looking at `target`, through the
+ * projection `proj` (its view offset and all): into `out` (x, y).
+ */
+export function ndcOf(point: THREE.Vector3, pos: THREE.Vector3, target: THREE.Vector3, proj: THREE.Matrix4, out: THREE.Vector2) {
+  LOOK_INV.lookAt(pos, target, UP).transpose()
+  C.subVectors(point, pos).applyMatrix4(LOOK_INV).applyMatrix4(proj)
+  return out.set(C.x, C.y)
+}
+
+/**
+ * (item 1758) Whether `point` is still where a framing about it left it for a camera at `pos` looking at `target` through `proj`: as deep as
+ * the target (to a thousandth), and under the canvas's `nx`, `ny` (−1..1, to 0.01; any column if `anyColumn`, as while it's slid across to a
+ * new one). Turned or brought in round it since (pivotShift), it still is; moved any other way (onto something else, slid by hand), it isn't.
+ */
+export function heldUnder(point: THREE.Vector3, pos: THREE.Vector3, target: THREE.Vector3, proj: THREE.Matrix4, nx: number, ny: number, anyColumn = false) {
+  B.subVectors(target, pos)
+  const deep = B.length()
+  if (deep < 1e-6) return false
+  if (Math.abs(C.subVectors(point, pos).dot(B) / deep - deep) > deep * 1e-3) return false
+  ndcOf(point, pos, target, proj, AT)
+  return Math.abs(AT.y - ny) < 0.01 && (anyColumn || Math.abs(AT.x - nx) < 0.01)
 }
 
 /**

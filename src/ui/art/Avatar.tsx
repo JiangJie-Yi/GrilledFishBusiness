@@ -56,8 +56,9 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
       </defs>
       <circle cx="24" cy="24" r="23" fill={`url(#${uid}g)`} stroke={INK} strokeWidth="1.5" />
       <g clipPath={`url(#${uid}c)`}>
-        {/* a faint ring pattern in the ground */}
-        <circle cx="24" cy="24" r="19" fill="none" stroke="#fff" strokeOpacity=".14" strokeWidth="1" strokeDasharray="2 3" />
+        {/* a faint ring pattern in the ground (item 1761: a shade darker than the ground, not white: its pale dots near the edge read as a white
+            rim inside the ink, 「SVG頭像有白邊感」) */}
+        <circle cx="24" cy="24" r="19" fill="none" stroke={INK} strokeOpacity=".1" strokeWidth="1" strokeDasharray="2 3" />
 
         {/* shoulders, in what they wear for the job, and what's on its cloth: the samue's pale grid, the kimono's little flowers */}
         <path d={SHOULDERS} fill={coat} stroke={INK} strokeWidth="1.2" />
@@ -143,14 +144,15 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
           </g>
         ) : wear?.head === 'bun' ? (
           // the hair swept up into a bun on top, as the kimono's worn: a full bun, the lacquered red comb (kushi) set across its front
-          // (item 1746: the figure's, blender/boss.py BossComb; it was a small ball, a man's topknot in grey)
+          // (item 1746: the figure's, blender/boss.py BossComb; it was a small ball, a man's topknot in grey); its sheen and the comb's lacquer a
+          // lighter tone of their own, not white (item 1761: white lines along the inked edges read as a white rim)
           <g>
             <ellipse cx="24" cy="8.6" rx="5.6" ry="4.6" fill={hair} stroke={INK} strokeWidth="1.1" />
-            <path d="M20.6 7.4q3.4-2.4 6.8 0" stroke="#fff" strokeOpacity=".3" strokeWidth=".9" strokeLinecap="round" fill="none" />
+            <path d="M20.6 7.4q3.4-2.4 6.8 0" stroke={shade(hair, 0.3)} strokeWidth=".9" strokeLinecap="round" fill="none" />
             <path d="M14.4 22.8c-.4-8.2 3.8-12.5 9.6-12.5s10 4.3 9.6 12.5c-2.6-4.4-6.2-6.6-9.6-6.6s-7 2.2-9.6 6.6z" fill={hair} stroke={INK} strokeWidth="1.1" />
-            <path d="M18.6 12.8q1.4-1.2 2.6-1.5M18 14.6c1.6-1.2 2.8-1.8 4-2" stroke="#fff" strokeOpacity=".3" strokeWidth=".8" strokeLinecap="round" fill="none" />
+            <path d="M18.6 12.8q1.4-1.2 2.6-1.5M18 14.6c1.6-1.2 2.8-1.8 4-2" stroke={shade(hair, 0.3)} strokeWidth=".8" strokeLinecap="round" fill="none" />
             <path d="M18.8 11.1q5.2-3.3 10.4 0l-.7 1.9q-4.5-2.6-9 0z" fill="#b8261c" stroke={INK} strokeWidth=".8" strokeLinejoin="round" />
-            <path d="M20.3 10.9q3.7-2 7.4 0" stroke="#fff" strokeOpacity=".55" strokeWidth=".5" fill="none" />
+            <path d="M20.3 10.9q3.7-2 7.4 0" stroke="#e0705f" strokeWidth=".5" fill="none" />
           </g>
         ) : (
           // the band: white tenugui tied round the brow over cropped hair, its knot to one side
