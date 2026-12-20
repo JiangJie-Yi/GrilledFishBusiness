@@ -935,9 +935,11 @@ def band(name, pts, ups, w, t, mat):
             ns[k] = carry(ns[k - 1], tans[k - 1], tans[k])
     bm = bmesh.new()
     rows = []
-    for p_, tan, nn in zip(pts, tans, ns):
+    # (`w` one width all along, or one for each point (item 1754: the backpack's straps padded and wide down the chest, webbing under the arm))
+    ws = list(w) if isinstance(w, (list, tuple)) else [w] * m
+    for p_, tan, nn, w_ in zip(pts, tans, ns, ws):
         side = tan.cross(nn).normalized()
-        rows.append([bm.verts.new(P(*(p_ + side * (sx * w / 2) + nn * (sy * t / 2)))) for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
+        rows.append([bm.verts.new(P(*(p_ + side * (sx * w_ / 2) + nn * (sy * t / 2)))) for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
     for k in range(len(rows) - 1):
         # (its face (sy +1), its two edges (sx -1, +1); not the underside, 2)
         for i in (0, 1, 3):
@@ -956,22 +958,40 @@ def band(name, pts, ups, w, t, mat):
 BELT_WAY = [(137, 0.535), (108, 0.556), (82, 0.556), (64, 0.54), (54, 0.515), (50, 0.49), (52, 0.465), (60, 0.445), (72, 0.43), (88, 0.415), (108, 0.395), (130, 0.35), (150, 0.28)]
 # (how far its underside is off the shirt: two to five millimetres, the shirt's flat sides and all)
 BELT_GAP = 0.0035
+# (item 1754, the owner's 「後背包的背袋，長得真的不大對，修好看一些」: on the student BELT_WAY read as a hook on the chest, a thin strap over
+# the shoulder curling a few centimetres down the chest and back out under the sleeve (item 1729's). The sleeve hides the body only from 74
+# to 100 degrees round, 0.42 to 0.52 up (measured: rays out from the body), and the chest is all in front of it, so any strap down the chest
+# turns back into the armpit in sight; tried: down the chest to 0.37 and round under the cuff (a bigger C, a bar along the side), straight
+# down beside the sleeve and tucked in tight (a tighter curl). What makes it a backpack's is a backpack's harness: the straps padded and
+# wide (PACK_PAD) over the shoulder and down the chest, close to the sleeve's front (54 degrees), tucked under it into the armpit (70 to 86
+# degrees, 0.42 to 0.40), webbing (PACK_WEB) from there round the back to the bag's foot; and the chest strap across between them
+# (PACK_CHEST, over them, its ends under their middles): an H on the chest, front on and three quarters, not two hooks)
+BACKPACK_WAY = [(137, 0.535), (108, 0.556), (82, 0.556), (66, 0.54), (57, 0.51), (54, 0.48), (55, 0.455), (60, 0.435), (70, 0.42),
+                (86, 0.405), (106, 0.385), (128, 0.345), (150, 0.28)]
+# (its straps padded and wide over the shoulder and down the chest, webbing from the armpit to the bag's foot: widths by height, the one
+# blended into the other between these two)
+PACK_PAD, PACK_WEB, PACK_PAD_Y = 0.044, 0.026, (0.40, 0.43)
+# (the chest strap: its way from the middle out to the right strap's middle (the left's the same the other way), dipping a little at the
+# middle as a strap pulled across a round chest does; its width)
+PACK_CHEST = [(0, 0.452), (28, 0.455), (55, 0.46)]
+PACK_CHEST_W = 0.018
 
 
-def straps(name, top, foot, mat, w=0.034, t=0.007):
+def straps(name, top, foot, mat, w=0.034, t=0.007, belt_way=BELT_WAY, width=None):
     """a bag's two shoulder straps, laid on the body as a randoseru's lie on a child (the owner's, 2026-11-10: they turned down the chest in a
     hard fold and ran from it straight back through the air to the bag's foot, over the arm; before that, straight through the body): from
     under the bag's top up the back and in an arch over the shoulder, straight down the chest, round in a wide U at the chest's foot above the
     hand, round the side and the back and down to the bag's foot (BELT_WAY), smooth all the way; off the body as it's made by half the strap
     and BELT_GAP. `top(sd)`, `foot(sd)`: where each side's is made fast to the bag (and the way the bag faces there: not used, the belt goes
     to it as it bends): the belt starts and ends on the body under them, and goes on to them where they're further off it than its own
-    thickness and a little"""
+    thickness and a little. `belt_way` the way (the backpack's its own, BACKPACK_WAY); `width(p)` its width at each point where given (w
+    where not)"""
     out = t / 2 + BELT_GAP
     objs = []
     for sd in (-1, 1):
         ends = [top(sd)[0], foot(sd)[0]]
         under = [(math.degrees(math.atan2(e.x, e.z)), e.y) for e in ends]
-        way = body_way([under[0]] + [(sd * a, y) for (a, y) in BELT_WAY] + [under[1]], out)
+        way = body_way([under[0]] + [(sd * a, y) for (a, y) in belt_way] + [under[1]], out)
         pts, ups = [p_ for p_, _ in way], [n_ for _, n_ in way]
         for k, e in enumerate(ends):
             if (e - (pts[0] if k == 0 else pts[-1])).length > t + 0.012:
@@ -981,7 +1001,7 @@ def straps(name, top, foot, mat, w=0.034, t=0.007):
                 else:
                     pts.append(e)
                     ups.append(None)
-        objs.append(band(f"{name}{sd}", pts, ups, w, t, mat))
+        objs.append(band(f"{name}{sd}", pts, ups, [width(p_) for p_ in pts] if width else w, t, mat))
     return objs
 
 
@@ -1148,10 +1168,18 @@ def backpack(name, mat, w, hgt, d, y0, round_top=0.05):
     bpy.context.view_layer.objects.active = b
     bpy.ops.object.modifier_apply(modifier="b")
     fin(b, name + "box", mat)
-    # (its straps round the body, not through it, as the randoseru's)
+    # (its straps round the body, not through it, as the randoseru's; their own way (BACKPACK_WAY), padded down the chest (item 1754))
     outward = Vector((0.0, 0.0, -1.0))
+
+    def pad(p_):
+        k = min(1.0, max(0.0, (p_.y - PACK_PAD_Y[0]) / (PACK_PAD_Y[1] - PACK_PAD_Y[0])))
+        k = k * k * (3 - 2 * k)
+        return PACK_WEB + (PACK_PAD - PACK_WEB) * k
     belts = straps(f"{name}s", lambda sd: (Vector((sd * 0.09, y0 + hgt - 0.02, z + d / 2 - 0.02)), outward),
-                   lambda sd: (Vector((sd * 0.12, y0 + 0.04, z + d / 2 - 0.02)), outward), mat)
+                   lambda sd: (Vector((sd * 0.12, y0 + 0.04, z + d / 2 - 0.02)), outward), mat, t=0.009, belt_way=BACKPACK_WAY, width=pad)
+    # (and the chest strap across between them, over them: a backpack's harness, the two straps an H on the chest, not two hooks)
+    cw = body_way([(-a, y) for (a, y) in reversed(PACK_CHEST)] + PACK_CHEST[1:], 0.009 + BELT_GAP + 0.003)
+    belts.append(band(f"{name}c", [p_ for p_, _ in cw], [n_ for _, n_ in cw], PACK_CHEST_W, 0.005, mat))
     return [b] + belts
 
 
