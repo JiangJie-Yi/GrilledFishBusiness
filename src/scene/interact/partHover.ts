@@ -31,8 +31,10 @@ export function partHover<K>(part: (o: THREE.Object3D) => K | null, over: (k: K,
     at = k
     if (was !== null) out(was)
     if (k === null) { LIVE.delete(live); return }
+    // (an event without its model (not R3F's own) can't be looked for among R3F's: left to its own out)
     live.obj = e.eventObject ?? null
-    LIVE.add(live)
+    if (live.obj) LIVE.add(live)
+    else LIVE.delete(live)
     over(k, e)
   }
   return {
