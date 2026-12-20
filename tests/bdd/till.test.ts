@@ -264,7 +264,7 @@ feature('零錢不夠時，收銀員拿千圓鈔去備用金抽屜換一把零�
     })
   })
 
-  scenario('一趟最多換三張，零錢都夠了就不再換', ({ given, when, then, and }) => {
+  scenario(`一趟最多換 ${TOP_UP_MOST} 張，每種零錢都補回 10 個就不再換（第 1503 項）`, ({ given, when, then, and }) => {
     given('百圓、十圓快沒了，沒有五百圓、五十圓的抽屜', (w) => { w.d = short() })
     when('收銀員趁沒人結帳去換錢', (w) => { w.t = topUp(w.d) })
     then(`換了不超過 ${TOP_UP_MOST} 張千圓鈔，抽屜的總額一樣`, (w) => {
@@ -274,6 +274,7 @@ feature('零錢不夠時，收銀員拿千圓鈔去備用金抽屜換一把零�
       expect(drawerTotal(w.t.drawer)).toBe(drawerTotal(w.d))
     })
     and('每種零錢都至少有 3 個', (w) => { expect(coinsLow(w.t.drawer)).toBe(false) })
+    and('沒用完那幾張的話，每種零錢都回到 10 個', (w) => { if (w.t.notes.length < TOP_UP_MOST) for (const k of [500, 100, 50, 10, 5, 1] as const) expect(w.t.drawer[k]).toBeGreaterThanOrEqual(10) })
     and('零錢夠的抽屜不用跑一趟', () => { expect(topUp(openingFloat())).toBe(null) })
   })
 

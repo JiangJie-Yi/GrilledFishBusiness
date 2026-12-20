@@ -286,8 +286,6 @@ export function slide(closing: boolean) {
 /** (items 1403, 1589) the phone's ringing on the marble under the drawers: whichever's out pushed in (and locked, the key ring hung on its
  * hook again); asked every frame it rings, nothing done once it's so (nor while the ring's in the hand: item 1637) */
 export function shutDrawers() { wantDrawer(null) }
-/** (item 1639) how long a drawer's left out on a trip for change (ms): the coins' long enough for a handful, the notes' a moment */
-const TRIP_COINS_MS = 1600, TRIP_NOTES_MS = 900
 /** how far a drawer comes out at its fullest (the till's metres, along its own +z), and how near in it's taken as home for its bolt to go across */
 const DRAWER_OUT = 0.2, HOME_AT = 0.02
 /** the plug's turn locked: a quarter, lying (the model's made upright, open) */
@@ -390,8 +388,6 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
     && performance.now() - rattle.current[k] > RATTLE_MS, [])
   /** whether drawer k's in far enough for its bolt to go across (the run waits for it to lock) */
   const homeOf = useMemo(() => (k: 0 | 1) => at.current[k] < HOME_AT, [])
-  /** (item 1639) the cashier's trip to a drawer for change being seen: which, and when it's to be shut again (ms); -1 none */
-  const trip = useRef({ k: -1, until: 0 })
   useFrame((_, dt) => {
     const r = KEY_RUN
     // (item 1639, the owner's 「開店時掌櫃會拿鑰匙來開右邊的，下班後會鎖回去」: the coins' drawer kept unlocked with the key in it while the
@@ -399,20 +395,10 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
     // off)
     const sat = performance.now() - TAKEOUT_STAND.cashierAt < 1500
     r.ready = coinsDrawerOpen(sat, { prepping: TILL_PREP.on, open: SHOP.open, closing: SHOP.closing }) ? 1 : null
-    // (her trips for change (bar's payIn, TILL_CASH.trips: 1 the coins', 0 the notes' 「大鈔不夠用才會再打開左邊，但會馬上鎖回去」), seen one at a
-    // time with nobody paying: the drawer opened, a moment, shut (the notes' locked again at once, the key back in the coins'); none while the
-    // player has the key, nor with her away from the till)
+    // (her trips for change (bar's payIn, TILL_CASH.trips: 1 the coins', 0 the notes' 「大鈔不夠用才會再打開左邊，但會馬上鎖回去」): made by her
+    // own hands as she's free (item 1503, till/spareHands, which also has the drawer wanted open); let go of with her away from the till)
     const trips = TILL_CASH.trips ?? (TILL_CASH.trips = [])
-    const tr = trip.current, now = performance.now()
     if (!sat && trips.length) trips.length = 0
-    if (tr.k >= 0 && (r.hand || r.want !== tr.k)) tr.k = -1
-    else if (tr.k >= 0 && r.now.drawers[tr.k].out && tr.until === 0) tr.until = now + (tr.k ? TRIP_COINS_MS : TRIP_NOTES_MS)
-    else if (tr.k >= 0 && tr.until > 0 && now >= tr.until) { r.want = null; tr.k = -1 }
-    if (tr.k < 0 && trips.length && !r.hand && r.want === null && !r.step && TILL_STATE.k < 0) {
-      tr.k = trips.shift() as 0 | 1
-      tr.until = 0
-      r.want = tr.k as 0 | 1
-    }
     const began = runKeys(r, dt, homeOf)
     // (a drawer pulled or pushed: its runners, and its coins heard shifting)
     if (began && (began.do === 'pull' || began.do === 'push')) {
@@ -438,6 +424,7 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
       // (out along the drawer's own +z, toward the cashier, about two thirds of its depth; tugged against its bolt, a hair out and back twice)
       const rt = (performance.now() - rattle.current[k]) / RATTLE_MS
       drawers[k].position.z = at.current[k] * DRAWER_OUT + (rt < 1 ? RATTLE_Z * Math.abs(Math.sin(rt * 2 * Math.PI)) * (1 - rt) : 0)
+      STAND.out[k] = at.current[k]
       cash[k].position.z = drawers[k].position.z
       if (cash[k].visible !== at.current[k] > 0.002) cash[k].visible = at.current[k] > 0.002
     }

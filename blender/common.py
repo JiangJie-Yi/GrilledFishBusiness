@@ -1347,3 +1347,82 @@ def sleeve(sd, T, W, rb, body_top, body_uv, u_side, shape=None, seg=8, body_seg=
         if f.normal.dot(Vector(B(w))) < 0:
             f.normal_flip()
     return bm, top
+
+
+# =====================================================================
+# Hair (item 1734, the owner's 「模型頭髮的細節都需要提高，目前都太死板，然後老闆應該是微捲髮」)
+# =====================================================================
+
+def hair_picture(w, h, locks=32, wave=0.0, waves=10, seed=5, sheen=0.68):
+    """hair as locks laid side by side round the head (u round it, v up it, the bottom row first): each lock rounded (lighter down its
+    middle, a dark groove where it meets the next), fine strands down it, a broken band of sheen across the locks at `sheen` of the way up;
+    `wave` (of a lock's width) bends each lock from side to side `waves` times up the picture (a little curl); each lock its own width and
+    phase. Returns its shade (h, w: about 0.55 to 1.1, to multiply the hair's colour by) and its height (h, w: 0..1, for its normals)"""
+    rng = np.random.default_rng(seed)
+    u = np.tile((np.arange(w) + 0.5) / w, (h, 1))
+    v = np.tile(((np.arange(h) + 0.5) / h)[:, None], (1, w))
+    ph = rng.random(locks + 1) * 2 * np.pi
+    k0 = np.floor(u * locks).astype(int) % locks
+    uu = u * locks + wave * np.sin(v * 2 * np.pi * waves + ph[k0])
+    k = np.floor(uu).astype(int) % locks
+    f = uu - np.floor(uu)
+    # (each lock's own fullness and where its sheen falls)
+    full = 0.75 + 0.5 * rng.random(locks)
+    lift = (rng.random(locks) - 0.5) * 0.08
+    prof = np.sin(np.pi * f) ** 0.7 * full[k]
+    # (the strands: a few fine lines across each lock, fixed in it as it waves)
+    st = np.zeros_like(u)
+    for n, a in ((7, 0.5), (13, 0.3), (23, 0.2)):
+        st += a * np.sin(2 * np.pi * (uu * n) + ph[(k + n) % (locks + 1)] * n)
+    st = st / 1.0
+    sh = np.exp(-((v - sheen - lift[k]) / 0.045) ** 2) * np.clip(prof, 0, 1) * (0.6 + 0.4 * np.sin(2 * np.pi * uu * 3 + ph[k]) ** 2)
+    shade = 0.6 + 0.32 * np.clip(prof, 0, 1.2) + 0.06 * st + 0.22 * sh
+    height = np.clip(0.75 * np.clip(prof, 0, 1) + 0.12 * st + 0.12, 0, 1)
+    return shade.astype(np.float32), height.astype(np.float32)
+
+
+def normals_of(height, k=4.0):
+    """a tangent-space normal map (h, w, 3, 0..1) from a height (h, w; the bottom row first, as the pictures here are)"""
+    gy, gx = np.gradient(height)
+    nx, ny, nz = -gx * k, -gy * k, np.ones_like(height)
+    n = np.sqrt(nx * nx + ny * ny + nz * nz)
+    return np.stack([nx / n * 0.5 + 0.5, ny / n * 0.5 + 0.5, nz / n * 0.5 + 0.5], axis=-1).astype(np.float32)
+
+
+def scallop(o, centre, drop=0.008, out=0.0, every=2, keep_y=None):
+    """a hair shell's open edges cut into locks: going round each edge, every `every`th point left where it is and the rest moved `drop`
+    further down the head (round it from `centre`, Blender's frame) and `out` off it, so its edge comes to a row of lock tips; nothing added
+    (its faces as they were). `keep_y`: points over that height (Blender's z) left alone (an edge under a cap, a band)"""
+    from mathutils import Vector
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.verts.ensure_lookup_table()
+    edge = [e for e in bm.edges if e.is_boundary]
+    seen, moved = set(), 0
+    for e0 in edge:
+        if e0 in seen:
+            continue
+        # (walk the loop this edge is on)
+        loop, e, v = [], e0, e0.verts[0]
+        while e is not None and e not in seen:
+            seen.add(e)
+            loop.append(v)
+            v = e.other_vert(v)
+            nxt = [x for x in v.link_edges if x.is_boundary and x not in seen]
+            e = nxt[0] if nxt else None
+        for i, vv in enumerate(loop):
+            if i % every == 0:
+                continue
+            p = o.matrix_world @ vv.co
+            if keep_y is not None and p.z > keep_y:
+                continue
+            d = p - centre
+            r = d.length
+            # (down the head: along its surface, away from its crown)
+            down = (Vector((0, 0, -1)) - d.normalized() * (-d.normalized().z)).normalized()
+            q = centre + (d + down * drop).normalized() * (r + out)
+            vv.co = o.matrix_world.inverted() @ q
+            moved += 1
+    bm.to_mesh(o.data)
+    bm.free()
+    return moved
