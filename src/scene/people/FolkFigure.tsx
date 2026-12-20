@@ -410,6 +410,15 @@ const ONE3 = new THREE.Vector3(1, 1, 1)
 const RP_EDGE = new THREE.Vector3(0.17, 0.31, 0.36)
 /** how tall the figure stands, to the top of its head (blender/folk.py: the head's top), in its own frame */
 export const FOLK_HEIGHT = 1.07
+/** (item 1778) how much higher than that a hairstyle stands where it does: the pompadours' rolls (blender/folk.py's POMP_PROF, POMP_BIG:
+ * their tops 1.207 and 1.305, the rest's 1.09 to 1.19), so the foot of a label's bubble over the head (GuestBar3D's labelY, 0.08 over
+ * it) stays just over the roll, not on it */
+const HAIR_RISE: Readonly<Record<string, number>> = { pomp: 0.055, pompBig: 0.155 }
+/** a customer's height to the top of their head, their hair's if it stands higher (FOLK_HEIGHT's frame), their size in it */
+export function folkTop(id: number) {
+  const s = folkSpec(id)
+  return (FOLK_HEIGHT + (HAIR_RISE[s.hair] ?? 0)) * s.size
+}
 /** parts with no ink line round them (by their material: the face's picture, the glasses' frames, gold, the little red ties and flowers; the
  * randoseru's piping, its silver and the light on it) */
 // (item 1743: the school cap's name tag and its chin elastic, a card and a line too fine for one)
