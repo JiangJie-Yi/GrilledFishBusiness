@@ -19,8 +19,7 @@ import { moneyFine } from '@/data/currency'
  *   with a window, a seal at its latch, its cable down a conduit from above: its readout counting up the kWh, its pulse light blinking
  *   with the power drawn (fast while the shop's open, slow with only the fridges going after it shuts)
  * - WaterMeter: the water meter in the yard behind (「水表放後院」), a brass one on the main in a little concrete box, its lid propped open:
- *   its wheels counting the m³ and litres, its red pointer turning with the water run (the washing up, the rice, a flush; the water
- *   dispenser's own out of its bottle, item 1777)
+ *   its wheels counting the m³ and litres, its red pointer turning with the water run (the washing up, the rice, a flush, a cup drawn)
  * Pointed at, each says what's gone through it today and what that's cost. blender/meters.py makes both (elecMeter.glb, waterMeter.glb).
  */
 /** the size the meters are drawn at (their metres to the room's units): the room's doors' and fridges' own, as the water dispenser's */
