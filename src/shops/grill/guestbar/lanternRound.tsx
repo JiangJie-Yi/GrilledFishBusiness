@@ -24,8 +24,7 @@ import {
 } from '@/game/world/stoneCandle'
 import { CANDLE as CANDLE_ID, MATCH as MATCH_ID } from '@/game/stock/candleStock'
 import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
-import { CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT, CANDLE_NO_CANDLE, CANDLE_NO_MATCH, CANDLE_RAIN } from '@/data/candleLines'
-import { RAIN_GEAR } from '@/game/world/weather'
+import { CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT, CANDLE_NO_CANDLE, CANDLE_NO_MATCH } from '@/data/candleLines'
 import { overTread, shadeSize } from '@/game/staff/doorSteps'
 import { type Dais, daisOut } from '@/game/world/daisEdge'
 import { VIEW_NOW } from '@/scene/kit/viewNow'
@@ -45,7 +44,6 @@ import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from '@/shops/grill/staff/Boss'
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisIn, floorWay } from '@/shops/grill/staff/daisFrame'
 import { lanternDoorSound, matchStrikeSound } from '@/shops/grill/sounds/candleSound'
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, STICK_GEO, STICK_MAT, STONE_CANDLE, flicker, setCandle } from './candleParts'
-import { RAIN_NOW } from './shopFront'
 import { type OwnerPose, ownerOverDais } from './doorStand'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
 import { STAFF_SCALE } from './fixedSizes'
@@ -301,20 +299,8 @@ export const LanternRound = memo(function LanternRound() {
       const plan = dueNow ? lightPlan(STONE_CANDLE.candle, c.day, c.minute, stockOf(CANDLE_ID), stockOf(MATCH_ID)) : null
       const due = dueNow && !!plan?.ok, late = overdue(c.minute)
       // (free to go but for his fire: its window and his way out known, at his place, on nothing else)
-      const free = STONE_CANDLE.win.ok && !!BOSS_BED.cat && !!BOSS_BED.frame && ownerFree('lantern') && OWNER_OUT.by === null && !bossAway()
+      const canGo = STONE_CANDLE.win.ok && !!BOSS_BED.cat && !!BOSS_BED.frame && ownerFree('lantern') && OWNER_OUT.by === null && !bossAway()
         && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
-      // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: not out into the rain (the candle'd be put out, and him wet): he waits till it's
-      // stopped, his fire not held for him meanwhile (a rain day's would have been all night), and says so once a night as he'd have gone)
-      const wet = RAIN_NOW.k > RAIN_GEAR, canGo = free && (!wet || STONE_CANDLE.force)
-      if (wet && free && dueNow && plan?.ok && STONE_CANDLE.hand.t < 0 && !STONE_CANDLE.force) {
-        // (said at his place, free, as the time to light it comes, not waiting for his fire to be bare as his going out does (mayGoOut): open,
-        // it's bare only once it's held for him to go, and it isn't held for one who won't go, so it was never said)
-        const night = nightOf(c.day, c.minute) ?? -1
-        if (STONE_CANDLE.rainNight !== night && !closing) {
-          STONE_CANDLE.rainNight = night
-          STAFF_SAY.say('owner', CANDLE_RAIN)
-        }
-      }
       // (item 1383: kept waiting too long with the doors open, his fire's let clear for him to go, nothing more put on it; never for longer
       // than HOLD_MS at a stretch, then let be a while)
       const hold = holdsFire({ open, closing, due, overdue: late, canGo, out: false }) && now >= holdRest.current

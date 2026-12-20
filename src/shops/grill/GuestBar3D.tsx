@@ -14304,9 +14304,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       nod: () => { const v = visitors.current.get(id); return PAY_REACH.nodId === id ? PAY_REACH.nod : v?.takeAt ? v.bow : 0 },
       // (item 1764: their raincoat, if they came in the rain; item 1764's review: or a folding umbrella)
       gear: () => visitors.current.get(id)?.gear ?? null,
-      // (item 1764's review: their bag not drawn while a folding umbrella's in their hand: FolkFigure holds both in the one hand (its `held`
-      // rides on the umbrella's), so it went up by their head with it; till it's carried in the other)
-      bagShown: () => (visitors.current.get(id)?.gear?.umb ?? -1) < 0,
     }))
     return c
   }
@@ -14707,7 +14704,7 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
 /** (item 1134) what a takeaway's figure reads frame by frame: how far they've faded in or out, whether they're stood still, their hand out for
  * the bag and their bow of thanks */
 type VisitorCalls = { fade: () => number; still: () => boolean; reach: () => number; reachAt: () => THREE.Vector3 | null; reachHand: (at: THREE.Vector3) => void; bow: () => number; nod: () => number
-  gear: () => GearAt | null; bagShown: () => boolean }
+  gear: () => GearAt | null }
 const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, calls, objs }: { id: number; rider: boolean; has: boolean; clock: { current: number }
   calls: VisitorCalls; objs: Held }) {
   // (item 1494: which of their hands to draw in said on it from the first, as the bench's)
@@ -14727,7 +14724,7 @@ const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, cal
         <Suspense fallback={null}>
           <FolkFigure id={id} eating={false} walking still={calls.still} clock={clock} fade={calls.fade} fit={FOLK_FIT} held={has ? bag : undefined} heldAt={bagAt}
             reach={calls.reach} reachAt={calls.reachAt} reachHand={calls.reachHand} bow={calls.bow} nod={calls.nod} phoneOften={rider} hat={hat} pack={pack}
-            gear={calls.gear} gearScale={1 / (FOLK_FIT * size * PEOPLE_SCALE)} heldShown={calls.bagShown} />
+            gear={calls.gear} gearScale={1 / (FOLK_FIT * size * PEOPLE_SCALE)} />
         </Suspense>
       </group>
     </group>

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -34,6 +34,7 @@ import { CARRY_L, CARRY_R, CLEAN_URL, SWEEP_STOOP, levelIn, mopPose, ownerSweepP
 export { ownerSweepPose, SWEEP_TIP } from './cleanTools'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
+import { HeldUmbrella, type Carrier } from './heldUmbrella'
 import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchiwa'
 import { WAIST_BEAT } from '@/game/service/barCloth'
 import { OBON_FIG } from '@/game/service/obon'
@@ -816,6 +817,16 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const fanning = useRef(false)
   const clock = useRef(0)
   const outer = useRef<THREE.Group>(null)
+  /** (item 1764, the owner's 「下雨天人在外面應該要撐傘」) the stock keeper out to the bins at the front in the rain: the shop's umbrella over his
+   * shoulder from the door out and back (scene/people/heldUmbrella, by where he is and the rain), on his waist (it goes over with him as he
+   * stoops), the waist's own place in his figure as it rests; his hands to see whether one's up over his head; faded with him (his walk home along the front at closing) */
+  const brolly = useMemo<Carrier | null>(() => {
+    if (role !== 'stock') return null
+    const hands = [fig.handL, fig.handR] as const, at = fig.waist?.position
+    // (his fade: on the group round his outer one (fig.root's in that, drawn as its child))
+    return { on: () => fig.waist, base: [at?.x ?? 0, at?.y ?? 0, at?.z ?? 0], hands: () => hands,
+      fade: () => (fig.root.parent?.parent?.userData as { fade?: number } | undefined)?.fade ?? 1 }
+  }, [role, fig])
   /** (item 1555) how much of squeezing past they can take now, eased: turned and the hands in, leant, drawn in */
   const passGate = useRef(new Float32Array(4))
   const last = useRef<THREE.Vector3 | null>(null)
@@ -1167,6 +1178,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       fig.root.traverse((q) => {
         const m = q as THREE.Mesh
         if (!m.isMesh) return
+        // (item 1764: the shop's umbrella on the stock keeper's shoulder, its materials everyone's: faded through its own copies instead (heldUmbrella))
+        if (m.userData.rainGear) return
         if ((m.material as THREE.Material).type === 'ShaderMaterial') { thinWithFade(m); inks.current.push(m); return }
         was.set(m, m.material)
         const one = (x: THREE.Material) => { const c = fadeOf(x); mats.push(c); return c }
@@ -1809,6 +1822,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} cursor={hitCursor} />}
       {/* (a server's tray with a cup of tea on it, the stock keeper's clipboard: parts of the one mesh, shown as they're held) */}
       <primitive object={fig.root} />
+      {brolly && <Suspense fallback={null}><HeldUmbrella carry={brolly} /></Suspense>}
     </group>
   )
 }

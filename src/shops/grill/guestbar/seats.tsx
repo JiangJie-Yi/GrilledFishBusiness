@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { COAT_COLOURS, HOOK_SLOTS, STAND_SLOTS as UMB_SLOTS, coatOf, gearOf, newCoatPose, newUmbPose, umbrellaOf } from '@/game/guests/rainGear'
-import { HOOK_AT, KASA_FLOOR, ROD_TIP, TIP_END, canopyScale, coatPictures, rainMats, rainWarmGroup, standCanopyColour, useKasa, useRaincoat, type GearAt } from '@/scene/people/rainGear3D'
+import { HOOK_AT, KASA_FLOOR, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFadeCopy, rainMats, rainWarmGroup, standCanopyColour, useKasa, useRaincoat, type GearAt } from '@/scene/people/rainGear3D'
 import { businessDay, weatherOf } from '@/game/world/weather'
 import { getClock } from '@/ui/kit/clockStore'
 import { kindOf } from '@/data/guests'
@@ -462,9 +462,16 @@ export function RainGearWarm() {
   const gl = useThree((st) => st.gl)
   useEffect(() => {
     // (item 1688: and the raincoat in hand, the rack's coats' shape in a coat's material)
-    const g = rainWarmGroup(kasa), coat = new THREE.Mesh(coats.hung, rainMats().bundle[0])
+    const m = rainMats(), g = rainWarmGroup(kasa), coat = new THREE.Mesh(coats.hung, m.bundle[0])
     coat.castShadow = false
     g.add(coat)
+    // (item 1764's review: and each as a figure has it while it fades in or out (rainGear3D's gearFadeCopy, dithered), on its own shape: these
+    // copies are never let go, so the program stays made for every figure's own copy after)
+    for (const [geo, mat] of [[kasa.canopy, m.canopy[0]], [kasa.rod, m.rod], [kasa.bundle, m.bundle[0]], [coats.hung, m.bundle[0]]] as const) {
+      const x = new THREE.Mesh(geo, gearFadeCopy(mat))
+      x.castShadow = false
+      g.add(x)
+    }
     warmLater(g)
     for (const t of coatPictures() ?? []) gl.initTexture(t)
   }, [kasa, coats, gl])

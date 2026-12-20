@@ -14,8 +14,8 @@ export const EAVE_Z = 1.11
 export const wetNow = (rain: number) => rain >= RAIN_GEAR
 /** whether a point `z` out from the doorway (its own frame) is out past the eave, in the rain */
 export const outPastEave = (z: number) => z > EAVE_Z
-/** how much of a figure must be faded in for what's in its hand to be drawn (FolkFigure shows the rain things only once it's half there):
- * one less than that isn't seen opening anything */
+/** how much of a figure must be faded in for it to be seen opening an umbrella (stopped for it, heard): one fainter than that, far off at the
+ * street's end, has it up at once, unheard. Its rain things are drawn faded with it from GEAR_SHOWN (scene/people/rainGear3D) */
 export const UMB_SEEN = 0.5
 
 /**

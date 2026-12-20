@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { Html } from '@/scene/interact/Html'
@@ -10,6 +10,8 @@ import { atlasModel, FIGURE_SHEET, repaintPatch } from '@/scene/render/atlasMerg
 import { SPECS_FOLDS, hingeSpecs, putSpecs, specsAway, specsState, stepSpecs } from './specsAside'
 import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
+import { HeldUmbrella, type Carrier } from '@/scene/people/heldUmbrella'
+import { OUT_RAIN } from '@/game/staff/rainTrip'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
 import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
@@ -2261,6 +2263,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     band: root.getObjectByName('BossBand'),
     nightHair: root.getObjectByName('BossNightHair'),
   }), [root])
+  /** (item 1764, the owner's 「下雨天人在外面應該要撐傘」) out before the shop in the rain (to the cats at the door, and for their plate after):
+   * the shop's umbrella over his shoulder from the door out and back (scene/people/heldUmbrella, by where he is and the rain), on his body's
+   * group (leant, bobbed and squashed with him) at his figure's place in it (not on his figure itself: it's the one his copies are made from,
+   * BossModel's, every part of it put back as it rests by the order they come in); his hands to see whether one's up over his head */
+  const brolly = useMemo<Carrier>(() => {
+    const chain = [root] as const, hands = [parts.handL, parts.handR] as const
+    return { on: () => body.current, chain: () => chain, hands: () => hands }
+  }, [root, parts])
   // (item 1568: where his tenugui sits on his head, to lift it off that as it's put on)
   const bandAt = useMemo(() => parts.band?.position.clone() ?? new THREE.Vector3(), [parts])
   // (items 1110, 1111: where his hips' part turns, in his body's frame; whether his glasses are off by his pillow, and since when)
@@ -3153,6 +3163,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (the step from the clock itself, as the frame's delta runs short while the frames are paced)
     const dt = Math.min(Math.max(0, T - s.last), 0.1)
     s.last = T
+    // (item 1764: how hard it's raining out front, for the umbrellas over those of the shop out in it (scene/people/heldUmbrella): the scene's
+    // own figures can't read the shop front's)
+    OUT_RAIN.k = RAIN_NOW.k
     if (import.meta.env.DEV) { root.userData.st = s; root.userData.gait = waddle.current }
     // (item 1569: his words asleep taken down once they're said and read)
     if (sleepSayUntil.current && performance.now() > sleepSayUntil.current) { sleepSayUntil.current = 0; setSleepSay(null) }
@@ -6345,6 +6358,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         </Html>
       )}
       <group ref={body}><primitive object={root} />
+        <Suspense fallback={null}><HeldUmbrella carry={brolly} /></Suspense>
         {/* (asleep on his futon (item 444): Zz rising off his head, as he lies) */}
         {/* (item 1635: lying awake, no Zz: his sighs where they'd rise, as he says them awake) */}
         {(asleep || (lyingAwake && sleepSay)) && !getEdit().on && (

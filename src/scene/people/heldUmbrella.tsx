@@ -1,0 +1,190 @@
+// (item 1764, the owner's 「下雨天人在外面應該要撐傘」) The shop's own umbrella over the shoulder of one of its people out before the shop in
+// the rain: the stock keeper out to the bins at the front, the owner out to light the stone lantern and to the cats at the door. Taken up furled
+// from beside the door as they come out past it, opened as they head out from under the eave (all the way by its edge), furled as they come
+// back under it, put back as they step in: by where they are and the rain (game/staff/rainTrip), never by what they're out for, the same for
+// every figure it's on (StaffFigure's stock keeper, guestbar/ownerWalker's and staff/Boss's owner).
+//
+// Their hands are at what they're out for (a bag and a bin's lid, the match and the box, a cat's dish), so it rests on the shoulder: its rod
+// up by the left of the head from a grip on the shoulder's top, its canopy over the crown and a little behind (SHOULDER). Opened by growing
+// about its tip, not by its ribs swinging out from the rod as a customer's does (rainGear3D's canopyScale): its rod's beside the head, and a
+// canopy part open hangs its rim down round the rod, through the head; grown about its tip it's the open canopy's own cone at every size, over
+// the head. Leant back as they stoop, by most of the stoop (kept off what's before them), and further back, drawn in a little, while a hand's
+// held up over the head (the dumpster's lid lifted over it). The rain things' own shapes and materials (rainGear3D: useKasa, rainMats, warmed
+// as the page loads), plain meshes casting no shadow as a customer's umbrella's are: no program of their own. Faded with the figure as a
+// customer's is (item 1764's review), through its own copies of those materials (rainGear3D's gearFader, warmed as the page loads too): the
+// stock keeper's walk home at closing fades out along the front, in the rain.
+import { memo, useEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { useFrame, useThree } from '@react-three/fiber'
+import { GEAR_SHOWN, OPEN_DROP, OPEN_R, ROD_TIP, gearFader, rainMats, useKasa } from './rainGear3D'
+import { UMB_COLOURS } from '@/game/guests/rainGear'
+import { NO_RAY } from '@/scene/interact/pickable'
+import { tick } from '@/scene/kit/speed'
+import { OUT_RAIN, brollyStep, newBrolly, roomAt, type PropBox } from '@/game/staff/rainTrip'
+
+/**
+ * Where it rests in the figures' own frame (boss.py's base shape, every one of them alike: the head's crown at 1.06, its sides ±0.27, the ears
+ * out to 0.303, the shoulders' tops at 0.55): its grip (the rod's root, over its crook) on the left shoulder's top, how far its rod's leant
+ * back and out, and how big it's drawn against the bar's units (the shop's own big one, half again as big as a customer's: at their size its
+ * canopy reached no higher than the crown from the shoulder). The left: the right hand hoists the bag up at the side into the dumpster
+ * (game/staff/binRound's SIDE_AT), and going out of the door the bamboo's on the right. On the meshes (kasatate.glb's rod and canopy against
+ * crewStock.glb's and boss.glb's every triangle, the figures' units, leant back 0.15 to BACK_MOST and open 0.1 to 1): the rod 0.039 at the
+ * nearest off the left ear and arm, the canopy 0.073 off the stock keeper's hair and 0.044 off the owner's tenugui (0.025 with the grip at
+ * 0.52, part open); nothing of it in either.
+ */
+const SHOULDER = { grip: [-0.32, 0.54, 0.1] as const, back: 0.15, out: 0.1, size: 1.5 } as const
+/** how much of their body's lean forward it's leant back by (stooping to a bin, a cat's dish: kept from tipping into what's before them); as
+ * far back as it goes; how high (the figure's frame) a hand's held to be up over the head */
+const LEVEL = 0.75, BACK_MOST = 0.9, RAISED = 0.9
+/** furled: the canopy drawn in to this much of its size about the tip, a little bundle at the rod's top */
+const FURLED = 0.1
+/** the shop's own umbrella's colour: a plain dark one, the navy of the shop's noren */
+const COLOUR = Math.max(0, UMB_COLOURS.findIndex((c) => c.name === 'navy'))
+/** the tall things out front a canopy keeps off (the way in's own pieces, entrance.tsx): the stone lantern, the door's bamboo, the menu board;
+ * measured by bands of their height this deep (the bamboo's branches spread wider up by the eave than at a canopy's height) */
+const OUT_PROPS = new Set(['stonelantern', 'doorbamboo', 'menuboard'])
+const BAND = 0.1
+/** (ms) how often the way in is looked for while it isn't found; how often those things' places are measured again while one's out */
+const DOOR_LOOK_MS = 2000, PROPS_MS = 20000
+
+/** what it's carried on, for each frame: the part it's on (their waist, his model, his body's group), and a chain of parts below that one whose
+ * places it follows (their transforms composed: his figure in his body's group), where that frame's origin is in the figure's own (a waist's
+ * up the body), their hands' parts, how much of them shows (0..1) */
+export type Carrier = {
+  on: () => THREE.Object3D | null | undefined
+  chain?: () => readonly (THREE.Object3D | null | undefined)[]
+  base?: readonly [number, number, number]
+  hands?: () => readonly (THREE.Object3D | null | undefined)[]
+  fade?: () => number
+}
+
+const INV = new THREE.Matrix4(), FINV = new THREE.Matrix4(), M = new THREE.Matrix4()
+const AT = new THREE.Vector3(), TIP = new THREE.Vector3(), HAND = new THREE.Vector3(), V = new THREE.Vector3()
+const NONE: readonly PropBox[] = []
+
+/** the way in's frame (scene's look-door) in each scene, found once (looked for again only now and then while it isn't: the viewer's has none) */
+const DOORS = new WeakMap<THREE.Object3D, { o: THREE.Object3D | null; looked: number }>()
+function doorOf(scene: THREE.Object3D, now: number) {
+  let d = DOORS.get(scene)
+  if (!d) DOORS.set(scene, (d = { o: null, looked: -Infinity }))
+  if ((!d.o || !d.o.parent) && now - d.looked > DOOR_LOOK_MS) { d.looked = now; d.o = scene.getObjectByName('look-door') ?? null }
+  return d.o
+}
+
+/** the tall things' bands in the way in's frame, from their shown meshes' points as they stand (moved in the editor, the bamboo swaying):
+ * each mesh's own, BAND deep (not their hit boxes, hidden; their shadows on the ground are under any canopy) */
+function measureProps(door: THREE.Object3D, inv: THREE.Matrix4, out: PropBox[]) {
+  out.length = 0
+  door.traverse((o) => {
+    if (!OUT_PROPS.has(o.userData.editId as string)) return
+    o.traverseVisible((q) => {
+      const m = q as THREE.Mesh, pos = m.isMesh ? m.geometry?.attributes?.position : undefined
+      if (!pos) return
+      M.multiplyMatrices(inv, m.matrixWorld)
+      const bands = new Map<number, PropBox>()
+      for (let i = 0; i < pos.count; i++) {
+        V.fromBufferAttribute(pos, i).applyMatrix4(M)
+        const k = Math.floor(V.y / BAND)
+        let b = bands.get(k)
+        if (!b) bands.set(k, (b = { x0: V.x, x1: V.x, z0: V.z, z1: V.z, y0: k * BAND, y1: (k + 1) * BAND }))
+        else { b.x0 = Math.min(b.x0, V.x); b.x1 = Math.max(b.x1, V.x); b.z0 = Math.min(b.z0, V.z); b.z1 = Math.max(b.z1, V.z) }
+      }
+      bands.forEach((b) => out.push(b))
+    })
+  })
+}
+
+const norm3 = (e: ArrayLike<number>, i: number) => Math.hypot(e[i], e[i + 1], e[i + 2]) || 1
+
+export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carrier }) {
+  const kasa = useKasa()
+  const scene = useThree((s) => s.scene)
+  const u = useMemo(() => {
+    const m = rainMats()
+    // (follow: on the part it's carried on, at the place of the chain's last; anchor: at the grip, its size the world's, round however the
+    // body's squashed; tilt: the rod's lean; the canopy on a pivot at the rod's tip, as a customer's)
+    const follow = new THREE.Group(), anchor = new THREE.Group(), tilt = new THREE.Group(), pivot = new THREE.Group()
+    const rod = new THREE.Mesh(kasa.rod, m.rod), canopy = new THREE.Mesh(kasa.canopy, m.canopy[COLOUR])
+    pivot.position.y = ROD_TIP
+    pivot.add(canopy)
+    tilt.add(rod, pivot)
+    anchor.add(tilt)
+    follow.add(anchor)
+    follow.name = 'held-umbrella'
+    for (const x of [rod, canopy]) { x.castShadow = false; x.userData.rainGear = true; x.raycast = NO_RAY }
+    follow.visible = false
+    const b = newBrolly()
+    // (for the probes: how it is, as it goes (game/staff/rainTrip's Brolly), and how far open the room round it lets it be)
+    if (import.meta.env.DEV) follow.userData.brolly = b
+    return { follow, anchor, tilt, pivot, rod, canopy, rodMat: m.rod, canopyMat: m.canopy[COLOUR], fader: gearFader(), b, props: [] as PropBox[] }
+  }, [kasa])
+  /** (ms) when the tall things out front were last measured (measureProps) */
+  const measured = useRef(-Infinity)
+  useEffect(() => () => { u.follow.removeFromParent(); u.fader.dispose() }, [u])
+  useFrame((_, dt0) => {
+    const dt = tick(dt0), now = performance.now(), { follow, anchor, tilt, pivot, b } = u
+    const p = carry.on()
+    if (!p) { follow.visible = false; return }
+    if (follow.parent !== p) p.add(follow)
+    const door = doorOf(scene, now)
+    if (!door) { follow.visible = false; return }
+    // (at the chain's place in the part it's on: each one's own transform, composed)
+    const chain = carry.chain?.()
+    if (chain) {
+      follow.matrixAutoUpdate = false
+      follow.matrix.identity()
+      for (let i = 0; i < chain.length; i++) {
+        const c = chain[i]
+        if (c) follow.matrix.multiply(M.compose(c.position, c.quaternion, c.scale))
+      }
+      follow.matrixWorldNeedsUpdate = true
+    }
+    // (where they are this frame, in the way in's frame, and how far forward they're leant: from the frame just drawn)
+    INV.copy(door.matrixWorld).invert()
+    const e = follow.matrixWorld.elements
+    AT.set(e[12], e[13], e[14]).applyMatrix4(INV)
+    const ys = norm3(e, 4), zh = Math.hypot(e[8], e[10]) || 1
+    const lean = Math.atan2((e[4] * e[8] + e[6] * e[10]) / (ys * zh), e[5] / ys)
+    const base = carry.base, by = base ? base[1] : 0
+    // (a hand held up over the head: in the figure's frame)
+    let overhead = false
+    const hands = b.held ? carry.hands?.() : undefined
+    if (hands) {
+      FINV.copy(follow.matrixWorld).invert()
+      for (let i = 0; i < hands.length; i++) {
+        const h = hands[i]
+        if (h && HAND.setFromMatrixPosition(h.matrixWorld).applyMatrix4(FINV).y + by > RAISED) overhead = true
+      }
+    }
+    // (at the grip, its size the world's whatever the frame it's in: the bar's units' umbrella SHOULDER.size big, the body's squash undone;
+    // set each frame, shown or not, so its tip's place below is where it'd be drawn)
+    const back = Math.min(BACK_MOST, SHOULDER.back + Math.max(LEVEL * Math.max(0, lean), b.back * (BACK_MOST - SHOULDER.back)))
+    const g = SHOULDER.grip, k = SHOULDER.size * norm3(door.matrixWorld.elements, 0)
+    anchor.position.set(g[0] - (base ? base[0] : 0), g[1] - by, g[2] - (base ? base[2] : 0))
+    anchor.scale.set(k / norm3(e, 0), k / ys, k / norm3(e, 8))
+    tilt.rotation.set(-back, 0, SHOULDER.out)
+    // (the room round its canopy: its tip's place as drawn, how far its rim reaches all the way open and how low it comes)
+    let room = 1
+    if (b.held || AT.z > 0) {
+      if (b.held && now - measured.current > PROPS_MS) { measured.current = now; measureProps(door, INV, u.props) }
+      TIP.setFromMatrixPosition(pivot.matrixWorld).applyMatrix4(INV)
+      const reach = (OPEN_R + OPEN_DROP * Math.sin(back)) * SHOULDER.size
+      room = roomAt(TIP.x, TIP.z, TIP.y - Math.hypot(OPEN_R, OPEN_DROP) * SHOULDER.size, TIP.y, reach, b.held ? u.props : NONE)
+    }
+    const was = b.held
+    brollyStep(b, { x: AT.x, y: AT.y, z: AT.z, rain: OUT_RAIN.k, room, overhead }, dt)
+    if (import.meta.env.DEV) follow.userData.room = room
+    // (taken up: the tall things' places measured afresh for this time out)
+    if (b.held && !was) measured.current = -Infinity
+    // (faded with them, through its own copies of the shared materials while they're fading: gearFader)
+    const fade = carry.fade?.() ?? 1
+    follow.visible = b.held && fade > GEAR_SHOWN
+    if (follow.visible) {
+      const rm = u.fader.mat(u.rodMat, fade), cm = u.fader.mat(u.canopyMat, fade)
+      if (u.rod.material !== rm) u.rod.material = rm
+      if (u.canopy.material !== cm) u.canopy.material = cm
+    }
+    pivot.scale.setScalar(FURLED + (1 - FURLED) * b.open)
+  })
+  return null
+})
