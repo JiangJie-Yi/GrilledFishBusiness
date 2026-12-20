@@ -1,7 +1,12 @@
 import type * as THREE from 'three'
 
-/** what a pointer event over a model gives a part's own handlers: the mesh under the pointer, and a stop to its going on up to the parents */
-export type PartEvent = { object: THREE.Object3D; stopPropagation: () => void }
+/** what a pointer event over a model gives a part's own handlers: the mesh under the pointer, the model the handlers are on (R3F's
+ * eventObject), and a stop to its going on up to the parents */
+export type PartEvent = { object: THREE.Object3D; eventObject?: THREE.Object3D; stopPropagation: () => void }
+
+/** (item 1763) a part pointed at now: the model its handlers are on, and its letting go */
+type Live = { obj: THREE.Object3D | null; off: () => void }
+const LIVE = new Set<Live>()
 
 /**
  * The parts of one model that answer the pointer apart (a cupboard's doors, the stand's bottles, a toilet's door), item 1763 (the owner's
@@ -16,6 +21,7 @@ export type PartEvent = { object: THREE.Object3D; stopPropagation: () => void }
  */
 export function partHover<K>(part: (o: THREE.Object3D) => K | null, over: (k: K, e: PartEvent) => void, out: (k: K) => void) {
   let at: K | null = null
+  const live: Live = { obj: null, off: () => { const was = at; at = null; LIVE.delete(live); if (was !== null) out(was) } }
   const go = (e: PartEvent) => {
     const k = part(e.object)
     // (stopped before anything's changed here: R3F may call this one's onPointerOut from inside it, the hover it began by the rest of the model)
@@ -24,7 +30,10 @@ export function partHover<K>(part: (o: THREE.Object3D) => K | null, over: (k: K,
     const was = at
     at = k
     if (was !== null) out(was)
-    if (k !== null) over(k, e)
+    if (k === null) { LIVE.delete(live); return }
+    live.obj = e.eventObject ?? null
+    LIVE.add(live)
+    over(k, e)
   }
   return {
     onPointerOver: go,
@@ -32,7 +41,25 @@ export function partHover<K>(part: (o: THREE.Object3D) => K | null, over: (k: K,
     onPointerOut: () => {
       const was = at
       at = null
+      LIVE.delete(live)
       if (was !== null) out(was)
     },
+  }
+}
+
+/**
+ * (item 1763) on every move of the pointer, before R3F's own for it (Roasting's onMove, the canvas's listener; R3F's is on its parent): a
+ * part whose model R3F no longer has under the pointer, let go of. A part's event stopped (above), R3F puts out the hover the rest of the
+ * model began, the model's own with it, and takes the model up again only on its next move over it; the pointer gone off the model at once
+ * (swept across the sake stand: one move on a bottle, the next past it), R3F had nothing of it to put out: the bottle's open hand and its tag
+ * stayed up over the floor, and the magnifier could come up over nothing after (cursors' lookOn: only where there's no other pointer).
+ * Still over the part, it's let go of here and taken up again by R3F's over in the same move: nothing's drawn in between
+ */
+export function partSweep(hovered: { values(): Iterable<{ eventObject: THREE.Object3D }> }) {
+  if (!LIVE.size) return
+  for (const l of [...LIVE]) {
+    let on = false
+    for (const h of hovered.values()) if (h.eventObject === l.obj) { on = true; break }
+    if (!on) l.off()
   }
 }

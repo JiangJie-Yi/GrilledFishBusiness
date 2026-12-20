@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { partHover, type PartEvent } from '@/scene/interact/partHover'
+import { partHover, partSweep, type PartEvent } from '@/scene/interact/partHover'
 import { handOver, handReset, handSweep, POINTER_HINT } from '@/shops/grill/bar'
 import { TIP_AIM, tipSweep, whoOver } from '@/scene/interact/hoverTip'
 import { cursorOf } from '@/scene/interact/cursors'
@@ -63,6 +63,28 @@ feature('指著一件擺設的零件：游標與提示跟著指到的那個零�
     })
     then('門只出現一次，沒有先收再出', (w) => {
       expect(w.c.said).toEqual(['over 0'])
+    })
+  })
+  scenario('從酒台移到瓶子上，下一步就離開酒台（R3F 攔下事件時收起了酒台自己那一筆，離開時沒有東西可收）', ({ given, when, then, and }) => {
+    given('指標從本體進來，移到門上：攔下事件的那一刻 R3F 收起這件擺設那一筆（叫了 onPointerOut），還沒有下一步把它記回去', (w) => {
+      w.c = cupboard()
+      w.model = part('Cupboard')
+      const on = (o: THREE.Object3D, onStop?: () => void): PartEvent => ({ object: o, eventObject: w.model, stopPropagation: () => onStop?.() })
+      w.c.h.onPointerOver(on(w.c.body))
+      w.c.h.onPointerMove(on(w.c.doors[0], () => w.c.h.onPointerOut(on(w.c.body))))
+    })
+    then('門出現了', (w) => {
+      expect(w.c.said).toEqual(['over 0'])
+    })
+    and('下一步指標還在門上（R3F 底下還有這件擺設）：什麼都不收', (w) => {
+      partSweep(new Map([['k', { eventObject: w.model }]]))
+      expect(w.c.said).toEqual(['over 0'])
+    })
+    when('下一步指標已經離開櫃子：R3F 底下沒有它，也不會叫它的 onPointerOut', (w) => { partSweep(new Map()) })
+    then('門照樣收起（手與門的提示不會留在地板上），只收一次', (w) => {
+      expect(w.c.said).toEqual(['over 0', 'out 0'])
+      partSweep(new Map())
+      expect(w.c.said).toEqual(['over 0', 'out 0'])
     })
   })
 })

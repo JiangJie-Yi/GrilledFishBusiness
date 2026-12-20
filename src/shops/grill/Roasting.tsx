@@ -95,6 +95,7 @@ import { MODEL_LEN, MODEL_R, useBinchotan } from '@/shops/grill/kitchen/binchota
 import { coalLayer, coalLook, type CoalLook } from '@/shops/grill/kitchen/coalLayer'
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip, tipSweep } from '@/scene/interact/hoverTip'
+import { partSweep } from '@/scene/interact/partHover'
 import { setCursor } from '@/scene/interact/cursors'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { crowdFor, plateFor, plateSpotFor, servedBoost, servedVary, type PlateSpot } from '@/game/service/plateSize'
@@ -1746,7 +1747,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
 
   // pointer: hovering food on the fire or the plate makes it glow and turns the cursor into a hand; a click (not
   // a drag that orbits the camera) takes it off the fire, or eats it once it's on the plate
-  const { gl, camera, raycaster, scene: world } = useThree()
+  const { gl, camera, raycaster, scene: world, get: three } = useThree()
   const shift = useRef<{ key: string; start: THREE.Vector3; from: THREE.Vector3 } | null>(null)
   /** soup bowls: sips left, and how full it looks (eased toward what's left) */
   const sips = useRef(new Map<string, { left: number; level: number }>())
@@ -3733,9 +3734,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     let ownGlow = false
     const onMove = (e: PointerEvent) => {
       if (lockedRef.current) { if (ownGlow) { glowOnly(null); ownGlow = false } if (ownTip) { setTip(null); ownTip = false } return }
-      // (item 1763: what's gone out of the scene from under the pointer since its last move let go of: its hand, its tag and magnifier)
+      // (item 1763: what's gone out of the scene from under the pointer since its last move let go of: its hand, its tag and magnifier; and a
+      // model's part whose model R3F has forgotten under the pointer (partHover))
       handSweep()
       tipSweep()
+      partSweep(three().internal.hovered)
       if (drag.current || held.current) return
       if (e.buttons) return
       aim(e)
