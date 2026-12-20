@@ -175,7 +175,7 @@ import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowl
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
 import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, REST_GRAB, REST_S, ballsFor, basketOf, cabinetOvernight, chopsPlace, chopsWashS, onPlace,
-  pairToTake, placeClear } from '@/game/service/closeUp'
+  pairToTake, placeClear, closeUpHolds } from '@/game/service/closeUp'
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { MOP_KIT, SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
 import { STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
@@ -1321,7 +1321,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 1392) as the doors open: every place whose paper's down set at once, but for those on a server's tray (they set them as they go) */
   const setBare = () => { for (let s = 0; s < seats.length; s++) if (!SHIKI.away.has(s) && !onSetTray(s)) setNow(s) }
-  /** (item 1349) when the shop began to be left (performance.now(); -1 not leaving): the floor's close-up waited for CH_HOLD_MS from it at most */
+  /** (item 1349) when the shop began to be left (item 1793: the game's minute, minutesNow(); -1 not leaving): the floor's close-up waited for
+   * closeUp's CLOSE_UP_HOLD_MIN from it at most */
   const closeFrom = useRef(-1)
   /** (item 1238) once the bar's ready before the doors open, the nearest place whose stretch of the aisle no floor server has swept yet or
    * is on; -1 none left */
@@ -9142,19 +9143,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (one of the staff at it as the shop's being left: the night's shutting waits for them (App's leaving poll))
     if (OWN_SIP.by !== null && SHOP.leaving && waiters.current[OWN_SIP.by]?.sipOwner === false) SHOP.sipAt = performance.now()
     // (item 1349: and the floor's close-up as the shop's left: the papers taken up, the pairs and the baskets' tissues after them, to the sink,
-    // washed and put away; the night's shutting waits for it, as for a drink of their own, at most CH_HOLD_MS from when the leaving began. The
+    // washed and put away; the night's shutting waits for it, as for a drink of their own, at most closeUp's CLOSE_UP_HOLD_MIN (item 1793:
+    // the game's minutes; it was CH_HOLD_MS, the wall's 150 s, five of the shop's hours at ×2) from when the leaving began. The
     // stock keeper takes the rubbish bin's bag out once the tissues are in it (BASKETS.busy: any still in a basket, or on a hand or a tray on
     // its way to the bin): waiting for all of it, the pairs' washing and putting away as well, he set off 8 s later)
     {
       const now = performance.now()
       if (!SHOP.leaving) { closeFrom.current = -1; BASKETS.busy = false }
       else {
-        if (closeFrom.current < 0) closeFrom.current = now
+        if (closeFrom.current < 0) closeFrom.current = minutesNow()
         // (item 1407: and their cloths washed and hung up)
         // (item 1608: and what the last customers left at the places taken up before those)
         const left = !!given && !ownerServes && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out
           && (x.phase !== 'idle' || closeNext(j) >= 0 || chFor(j) || ragLeft(j) || leftToClear().length > 0 || stoolNext(j) >= 0 || floorLeft(j)))
-        const hold = left && now - closeFrom.current < CH_HOLD_MS
+        const hold = closeUpHolds(left, closeFrom.current, minutesNow())
         if (hold) SHOP.sipAt = now
         let tissues = waiters.current.some((x) => (x.chBalls ?? 0) > 0 || (x.chHand ?? 0) > 0)
         if (!tissues) for (const v of BASKETS.n.values()) if (v > 0) { tissues = true; break }
@@ -9171,6 +9173,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         SWEEP_KIT.by[k] = null
         SWEEP_KIT.out[k] = false
       }
+    }
+    // (item 1793: the mop likewise, its holder gone from it (the shop shut with it out: the floor's servers set back at their places, none of
+    // it in hand, it was kept out of its bucket and taken from then on, no spill nor aisle mopped again till the page was loaded afresh); not
+    // as it's stood back in the bucket (mopPut: let go of before it's done there))
+    if (MOP_KIT.by !== null) {
+      const hw = waiters.current[MOP_KIT.by]
+      if (!hw || (!hw.mop && hw.mopNext === undefined && hw.phase !== 'mopPut')) { MOP_KIT.by = null; MOP_KIT.out = false; MOP_KIT.press = 0 }
     }
     // (item 1407: a cloth whose holder's let it go (a server gone, the owner serving the floor himself; whoever swept back from it) on its hook again)
     for (const c of CLOTHS.list) {
@@ -13096,8 +13105,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (a trip out dropped, the shop not leaving any more: not still walking either (item 1040))
         if (w.out) { SHOP.walking.delete(servers[wi]?.id ?? `server${wi}`); walked(o) }
         w.out = undefined
-        // (still finishing as the others go: the shop waits for them too)
-        if (SHOP.leaving && !ownerServes && wi !== H) SHOP.walking.add(servers[wi]?.id ?? `server${wi}`)
+        // (still finishing as the others go: the shop waits for them too; item 1793: as long as it waits for the close-up (closeUp's
+        // CLOSE_UP_HOLD_MIN), not after: taken off those it waits for then (they were in it from the frames before), those still at it
+        // finishing once it's shut (nightShut), not holding it the 45 minutes more the leaving gives those on their way out)
+        if (SHOP.leaving && !ownerServes && wi !== H) {
+          const id = servers[wi]?.id ?? `server${wi}`
+          if (closeUpHolds(true, closeFrom.current, minutesNow())) SHOP.walking.add(id)
+          else SHOP.walking.delete(id)
+        }
         // (the owner's figure here only while he's out serving: at his place, Roasting draws him; out washing up, his washing figure (item 216:
         // this one was shown whenever he was out for anything, a second owner standing by the pass while he washed at the sink))
         o.visible = wi === H ? !!aide && (HELPER_OUT.id === aide.id || (w.handBack ?? 0) > 0) : !ownerServes || OWNER_OUT.by === 'serve'
@@ -15045,8 +15060,8 @@ const PR = { ready: new THREE.Vector3(), stackAt: new THREE.Vector3(), ax: new T
 const HIDE_M = new THREE.Matrix4().makeScale(0, 0, 0)
 /** (item 1349) the round for the pairs and the baskets as the shop shuts: the hand out over a basket's mouth (CH_DIP, its fingers in by
  * closeUp's BALLS_UP); at the sink the tray tipped, CH_TIP_S (its tissues tossed into the rubbish bin over CH_TOSS_S, its pairs into the
- * soaking pot over CH_POUR_S); the floor's close-up waited for CH_HOLD_MS from the shut's start at most */
-const CH_DIP = 0.35, CH_TIP_S = 0.55, CH_TOSS_S = 0.42, CH_POUR_S = 0.45, CH_HOLD_MS = 150000
+ * soaking pot over CH_POUR_S); the floor's close-up waited for at most closeUp's CLOSE_UP_HOLD_MIN from the shut's start (item 1793) */
+const CH_DIP = 0.35, CH_TIP_S = 0.55, CH_TOSS_S = 0.42, CH_POUR_S = 0.45
 /** how far they've got at a place (chGot's bits): the pair off its rest, on the tray; the tissues up out of the basket, on the tray */
 const CH_GOT = { grab: 1, pair: 2, take: 4, balls: 8, restUp: 16, rest: 32, dishUp: 64, dish: 128 } as const
 /** (item 1693) a stool's place's back (stoolStand, stoolHands); where its sound's made (the world's) */
