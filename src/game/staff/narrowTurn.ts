@@ -56,6 +56,39 @@ export const NARROW = {
   by: 0.3,
 } as const
 
+/** how a set of stretches is taken in turn: how long one waits at the most, how far behind one going the same way the next goes on, how far
+ * short of it one waits, how far past its other end one has to be to let it go (NARROW's own, for the staff's narrow stretches) */
+export type NarrowRule = { most: number; gap: number; wait: number; clear: number
+  /** (item 1721's tail) one whose way comes out of it across its side (onto a stool) lets it go this far past there (else `clear`, as at its
+   * ends): out of the way of those walking it, stepping in to their seat */
+  side?: number
+  /** (item 1721's tail) how much to spare (along it) between one's way still to go in it and that of one coming the other way (else `gap`) */
+  meet?: number
+  /** (item 1721's tail) in it, one going the same way less than `gap` ahead of them holds them (they follow on behind; `most` at the most) */
+  follow?: boolean
+  /** not taken in turn at all (for measuring the one against the other: the page's `?aisle=0`, dev only) */
+  off?: boolean }
+/**
+ * (item 1721's tail, Origin 12-20: the owner walking the first counter's aisle met customers in it head on and they went through each other,
+ * 62 cm at the most; it's 0.8 m from the stools' backs to the wall, and two bodies' outlines touch 0.85 to 0.9 m apart between their middles,
+ * so no two go by each other in it) the whole aisle along the stools taken one way at a time, by everyone walking it (the customers, the
+ * owner, the servers): as in a real shop, one waits at its end while one comes through it the other way. Those going the same way a metre
+ * behind each other (gap), in it too (follow); waited for 0.6 short of it (wait), let go of 0.9 past it (clear), or 0.15 past the stools'
+ * backs stepping in to a stool (side); one's way still to go in it and one's coming the other way 0.4 apart at least (meet); no one waits
+ * longer than 4 s (most), and no two wait for each other (whoever's waited longer goes first; one carrying a dish or plates, come up to it
+ * within AISLE_PRI of the other, first). Measured (_pass1696 ×2 rush, 2 pairs): the owner walking in customers 2.2 s (76 cm at the most) to
+ * 1.5 s (61 cm); flowhealth ×2: customers waiting for their food 2.28 to 2.82 at a look, dishes waiting to be taken out 0.62 to 0.95
+ */
+export const AISLE: NarrowRule = { most: 4, gap: 1, wait: 0.6, clear: 0.9, side: 0.15, meet: 0.4, follow: true }
+/** (item 1721's tail) how much later than another at the aisle's other end one carrying may come and still go first (seconds) */
+export const AISLE_PRI = 2
+/** (item 1721's tail) how far short of it (beyond `wait`) one carrying is counted coming to it: those coming to its other end meanwhile wait for them */
+export const AISLE_PRI_REACH = 2
+/** (item 1721's tail) the aisle's one stretch's turn (AISLE's) */
+export const AISLE_TURNS: NarrowTurn[] = keep(import.meta.hot, 'aisleTurns1721', [] as NarrowTurn[])
+/** (item 1721's tail) the first counter's aisle along its stools as one stretch (the counter's frame): their line, from the wall to their backs */
+export const aisleStretch = (stools: StoolLine): Stretch[] => [{ a0: stools.a0, a1: stools.a1, l0: -1e3, l1: stools.back }]
+
 /** taking the aisle's narrow stretches in turn at all (off: everyone on as before; for measuring the one against the other). Dev `__narrowTurn` */
 export const NARROW_SWITCH = { on: true }
 /** one of the narrow stretches' turns: those going through it (on their way to it and within `wait` of it, in it, or out of it by less than
@@ -64,8 +97,10 @@ export const NARROW_SWITCH = { on: true }
  * when last heard of; (item 1531) those stood at the bar at a place along it: how far along it, whether at their work there (narrowStand's;
  * else waiting there to step out of it: narrowGo's), when last heard of */
 export type NarrowTurn = {
-  by: Map<string, { a: number; side: number; out: number; heard: number }>
-  waits: Map<string, { side: number; s: number; since: number; heard: number }>
+  /** (item 1721's tail) `f`: how long (the game's seconds) they've been held behind one ahead of them in it (NarrowRule's `follow`) */
+  by: Map<string, { a: number; side: number; out: number; heard: number; f?: number }>
+  /** (item 1721's tail) pri: carrying, first on a tie (AISLE_PRI) */
+  waits: Map<string, { side: number; s: number; since: number; heard: number; pri?: boolean }>
   stood: Map<string, { a: number; work: boolean; heard: number }>
 }
 export const narrowTurn = (): NarrowTurn => ({ by: new Map(), waits: new Map(), stood: new Map() })
@@ -142,12 +177,12 @@ function clip(s: Stretch, pa: number, pl: number, qa: number, ql: number) {
  * its legs, the whole of it. Nothing made: called for every walker every frame.
  */
 export function stretchAhead(way: ArrayLike<{ x: number; y?: number; z: number }>, f: AisleFrame, stretches: readonly Stretch[], d: number,
-  out: InStretch, back = false): boolean {
+  out: InStretch, back = false, clear: number = NARROW.clear): boolean {
   const n = way.length
   let run = 0, k = -1, e0 = 0, e1 = 0, s0 = 0, s1 = 0, dir0 = 0, here = NaN
   // (the one being followed, as far as it's been: if it's not wholly behind them, theirs)
   const ahead = () => {
-    if (e1 - d < -NARROW.clear) return false
+    if (e1 - d < -clear) return false
     out.at = k; out.to = e0 - d; out.past = e1 - d
     out.side = Math.abs(s1 - s0) > 0.05 ? Math.sign(s1 - s0) : dir0 || 1
     out.inA = s0; out.outA = s1; out.hereA = here
@@ -219,8 +254,8 @@ function alongNow(s: Stretch, n: InStretch, fromPlace: boolean) {
 
 /** (item 1531) whether `k` (their wait `w`) has been waiting for the stretch since before `id` (waiting since `since`; on a tie, the one first
  * by name), and is waiting still (not gone on after NARROW.most) */
-const before = (w: { s: number; since: number }, k: string, id: string, since: number) =>
-  w.s < NARROW.most && (w.since < since || (w.since === since && k < id))
+const before = (w: { s: number; since: number }, k: string, id: string, since: number, rule: NarrowRule = NARROW) =>
+  w.s < rule.most && (w.since < since || (w.since === since && k < id))
 
 /**
  * (item 1531) Whether one `a` along a stretch, going `side` along it and out of it at `out`, has to wait for those in its turn `t` (but `id`,
@@ -231,29 +266,35 @@ const before = (w: { s: number; since: number }, k: string, id: string, since: n
  * there, or one waiting to step out of theirs since before them (two each with the other on their way out, the first first). Coming into it at
  * an end, one going their way behind them doesn't hold them up (they go on ahead; followHold keeps the one behind back)
  */
-function held(t: NarrowTurn, id: string, a: number, side: number, out: number, fromPlace: boolean, since: number) {
+function held(t: NarrowTurn, id: string, a: number, side: number, out: number, fromPlace: boolean, since: number, rule: NarrowRule = NARROW) {
   const me = a * side, end = out * side
   for (const [k, b] of t.by) {
     if (k === id) continue
     const them = b.a * side
     if (b.side !== side) {
       // (coming at them from `them` back to where they come out; out of it already, just where they are)
-      if (me < them + NARROW.gap && Math.min(them, b.out * side) < end + NARROW.gap) return true
-    } else if (them >= me ? them - me < NARROW.gap : fromPlace && b.out * side > me - NARROW.gap) return true
+      const meet = rule.meet ?? rule.gap
+      if (me < them + meet && Math.min(them, b.out * side) < end + meet) return true
+    } else if (them >= me ? them - me < rule.gap : fromPlace && b.out * side > me - rule.gap) return true
   }
   for (const [k, s] of t.stood) {
     if (k === id || s.a * side <= me || s.a * side >= end + NARROW.by) continue
     if (!fromPlace || s.work) return true
     const w = t.waits.get(k)
-    if (w && before(w, k, id, since)) return true
+    if (w && before(w, k, id, since, rule)) return true
   }
   return false
 }
 
 /** whether someone other than `id` (waiting since `since`) has waited for the stretch since before them to come into it at its other end,
  * `side` theirs: theirs first as it's let go (not those waiting at a place along it, who wait for those walking in it) */
-function waitedLonger(t: NarrowTurn, id: string, since: number, side: number) {
-  for (const [k, w] of t.waits) if (k !== id && w.side !== side && !t.stood.has(k) && before(w, k, id, since)) return true
+function waitedLonger(t: NarrowTurn, id: string, since: number, side: number, rule: NarrowRule = NARROW, pri = false) {
+  for (const [k, w] of t.waits) {
+    if (k === id || w.side === side || t.stood.has(k)) continue
+    // (item 1721's tail: one carrying first, come up to it within AISLE_PRI of the other)
+    const by = !!w.pri === pri ? 0 : w.pri ? AISLE_PRI : -AISLE_PRI
+    if (w.s < rule.most && (w.since < since + by || (w.since === since + by && k < id))) return true
+  }
   return false
 }
 
@@ -266,8 +307,8 @@ function waitedLonger(t: NarrowTurn, id: string, since: number, side: number) {
  * wait, those at a place still stood there (narrowStand's, no longer at their work), NARROW.most at the most.
  */
 export function narrowGo(turns: NarrowTurn[], id: string, way: ArrayLike<{ x: number; y?: number; z: number }>, f: AisleFrame, stretches: readonly Stretch[],
-  d: number, now: number, dt: number, back = false): boolean {
-  if (!NARROW_SWITCH.on || !stretchAhead(way, f, stretches, d, IN, back)) { narrowLeft(turns, id); return true }
+  d: number, now: number, dt: number, back = false, rule: NarrowRule = NARROW, pri = false): boolean {
+  if (!NARROW_SWITCH.on || rule.off || !stretchAhead(way, f, stretches, d, IN, back, rule.clear)) { narrowLeft(turns, id); return true }
   while (turns.length < stretches.length) turns.push(narrowTurn())
   narrowLeft(turns, id, IN.at)
   const t = turns[IN.at], s = stretches[IN.at]
@@ -276,15 +317,28 @@ export function narrowGo(turns: NarrowTurn[], id: string, way: ArrayLike<{ x: nu
   const fromPlace = !atEnd(s, IN.inA), a = alongNow(s, IN, fromPlace), mine = t.by.get(id)
   if (mine) {
     // (through it and clear, or their way's turned off from it: let go)
-    if (IN.past < -NARROW.clear || IN.to > NARROW.wait) { t.by.delete(id); return true }
+    if (IN.past < -(rule.side !== undefined && !atEnd(s, IN.outA) ? rule.side : rule.clear) || IN.to > rule.wait) { t.by.delete(id); return true }
     mine.a = a; mine.side = IN.side; mine.out = IN.outA; mine.heard = now
+    // (item 1721's tail: following on behind one going their way less than `gap` ahead of them in it)
+    if (rule.follow) {
+      let close = false
+      for (const [k, b] of t.by) if (k !== id && b.side === IN.side && (b.a - a) * IN.side > 0 && (b.a - a) * IN.side < rule.gap) { close = true; break }
+      mine.f = close ? (mine.f ?? 0) + dt : 0
+      if (close && mine.f < rule.most) return false
+    }
     return true
   }
   // (short of it by more than a step: on, nothing held yet)
-  if (IN.to > NARROW.wait) { t.waits.delete(id); return true }
+  // (item 1721's tail: one carrying, a little further off still, counted as coming to it: first, as though there already)
+  if (pri && IN.to > rule.wait && IN.to <= rule.wait + AISLE_PRI_REACH) {
+    const w = t.waits.get(id)
+    if (w) { w.side = IN.side; w.heard = now; w.pri = true } else t.waits.set(id, { side: IN.side, s: 0, since: now, heard: now, pri: true })
+    return true
+  }
+  if (IN.to > rule.wait) { t.waits.delete(id); return true }
   const w0 = t.waits.get(id), since = w0 ? w0.since : now
   // (in it already, or theirs: no one in it or stood along it holding them up, nor (coming in at an end) anyone who's waited longer at its other end)
-  if (IN.to <= 0 || (!held(t, id, a, IN.side, IN.outA, fromPlace, since) && (fromPlace || !waitedLonger(t, id, since, IN.side)))) {
+  if (IN.to <= 0 || (!held(t, id, a, IN.side, IN.outA, fromPlace, since, rule) && (fromPlace || !waitedLonger(t, id, since, IN.side, rule, pri)))) {
     t.waits.delete(id); t.stood.delete(id)
     t.by.set(id, { a, side: IN.side, out: IN.outA, heard: now })
     return true
@@ -296,8 +350,8 @@ export function narrowGo(turns: NarrowTurn[], id: string, way: ArrayLike<{ x: nu
   }
   let w = w0
   if (!w) { w = { side: IN.side, s: 0, since: now, heard: now }; t.waits.set(id, w) }
-  w.side = IN.side; w.s += dt; w.heard = now
-  return w.s >= NARROW.most
+  w.side = IN.side; w.s += dt; w.heard = now; w.pri = pri
+  return w.s >= rule.most
 }
 
 /**
@@ -325,7 +379,7 @@ export function narrowStand(turns: NarrowTurn[], id: string, p: { x: number; z: 
 }
 
 /** whether `id` is waiting for one of the stretches just now (held back, not yet let on) */
-export function narrowWaiting(turns: readonly NarrowTurn[], id: string) {
-  for (const t of turns) { const w = t.waits.get(id); if (w && w.s < NARROW.most && !t.by.has(id)) return true }
+export function narrowWaiting(turns: readonly NarrowTurn[], id: string, rule: NarrowRule = NARROW) {
+  for (const t of turns) { const w = t.waits.get(id); if (w && w.s < rule.most && !t.by.has(id)) return true }
   return false
 }
