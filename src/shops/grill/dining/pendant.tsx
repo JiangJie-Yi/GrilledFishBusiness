@@ -5,6 +5,8 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { signTexture } from '@/scene/props/signFont'
 import { getLights } from '@/scene/render/lightsStore'
+import { useFlare } from '@/scene/effects/lightFlare'
+import { FLARE, throughPaper } from '@/shops/grill/decor/lampFlares'
 import { AnchoredLight } from '@/scene/render/AnchoredLight'
 import { QUALITY } from '@/scene/render/quality'
 import { lampLit } from '@/shops/grill/decor/lampShades'
@@ -202,9 +204,14 @@ const PENDANT_POOL = nightGlow(new THREE.MeshBasicMaterial({ map: GLOW, transpar
 /** and the same paper with no light in it: plain washi, a little cream, its fibres and its band */
 const LANTERN_SKIN_OFF = signTexture(1024, 300, (g) => lanternPaper(g, false))
 const LANTERN_SHADE = lampLit(new THREE.MeshBasicMaterial({ color: '#ffffff', map: LANTERN_SKIN, toneMapped: false, side: THREE.DoubleSide }), { offMap: LANTERN_SKIN_OFF })
+/** (item 1712) lit, the lanterns' washi lit through from inside (decor/lampFlares' throughPaper: brightest where it faces the eye), with the
+ * room's lights */
+const PENDANT_PAPER_LIT = { value: getLights().on ? 1 : 0 }
+throughPaper(LANTERN_SHADE, PENDANT_PAPER_LIT, 'pendant-paper-1712')
 /** every other lantern's: the same washi, its band 立涌 */
 const LANTERN_SHADE_TATEWAKU = lampLit(new THREE.MeshBasicMaterial({ color: '#ffffff', map: signTexture(1024, 300, (g) => lanternPaper(g, true, 'tatewaku')),
   toneMapped: false, side: THREE.DoubleSide }), { offMap: signTexture(1024, 300, (g) => lanternPaper(g, false, 'tatewaku')) })
+throughPaper(LANTERN_SHADE_TATEWAKU, PENDANT_PAPER_LIT, 'pendant-paper-1712')
 /**
  * Each pendant's own light (item 194, the owner's, 2026-11-16: "the shop's light by night isn't enough, and isn't real"): a warm lamp's
  * light (about 2700 K) from inside the lantern, a pool of it on the bar and on the faces and plates round it, falling away to the room's
@@ -368,12 +375,16 @@ function lampLight(scene: THREE.Scene, eye: () => THREE.Camera) {
   if (import.meta.env.DEV) Object.assign(window, { __lamps: { lamps: LAMPS, meshes } })
   return { meshes, off: () => { scene.onBeforeRender = was; for (const m of meshes) { m.removeFromParent(); m.dispose() } } }
 }
+const roomLit = () => (getLights().on ? 1 : 0)
 /** a pendant lamp, an oval washi lantern, its band 鱗 or 立涌 (`band` 0 or 1; the owner's: every one the plain lantern again, the round
  * one with 日式烤魚 and the fish taken down) */
 export function Pendant({ z, drop, pool, band = 0, hang = 0 }: { z: number; drop: number; pool: number; band?: number
   /** how far under the room's top its cord starts (the shelf over the bar's foot, item 450: the lamps hang from it) */
   hang?: number }) {
   const top = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), shade = useRef<THREE.Mesh>(null)
+  // (item 1712: its glow and star to the eye, with the room's lights)
+  useFlare(body, FLARE.pendant, roomLit)
+  useFrame(() => { PENDANT_PAPER_LIT.value = roomLit() })
   const scene = useThree((s) => s.scene), get = useThree((s) => s.get)
   // (its halo, its bloom, its pool of light on the bar top below (down from the lamp's height) and its ink line drawn with the other lamps',
   // from its place (item 1184, lampLight above); and its cord (item 1270), in the room's scale (ROOM_K) as the lamp is, down from where it

@@ -10,6 +10,8 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { setTip } from '@/scene/interact/hoverTip'
 import { heard } from '@/scene/interact/sfx'
 import { getLights } from '@/scene/render/lightsStore'
+import { useFlare } from '@/scene/effects/lightFlare'
+import { FLARE } from './lampFlares'
 import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio } from '@/scene/render/studio'
 import { tipOver } from '@/shops/grill/bar'
@@ -190,6 +192,8 @@ function HearthLampImpl() {
   /** how lit it is (0 out .. 1 lit), eased as the spot's light is; and what its colours were last set for */
   const lit = useRef(getLights().on ? 1 : 0)
   const shown = useRef(-1)
+  // (item 1712: its glow and star to the eye, seen up into the hood's mouth)
+  useFlare(glow, FLARE.hood, () => lit.current)
   useFrame((_, dt) => {
     const m = mark.current
     if (m) { m.getWorldPosition(HEARTH_LAMP.at); HEARTH_LAMP.set = true }

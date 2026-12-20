@@ -12,7 +12,10 @@ const FROM = new THREE.Vector3(-4.2, 7.5, 2.6)
 
 // (item 374: drawn again only as its own props change: it does its work in its frames and effects, and was drawn again with every redraw
 // of the page or the scene, about three times a second, for nothing)
-export const OpeningSpot = memo(function OpeningSpot({ on, focusY }: { on: boolean; focusY: number }) {
+// (`at`: where the grill stands off the scene's middle, item 1678: the light, its pool and its shaft all carried there)
+export const OpeningSpot = memo(function OpeningSpot({ on, focusY, at }: { on: boolean; focusY: number; at?: THREE.Vector3 }) {
+  const ax = at?.x ?? 0, az = at?.z ?? 0
+  const from = useMemo(() => FROM.clone().add(new THREE.Vector3(ax, 0, az)), [ax, az])
   const scene = useThree((s) => s.scene)
   const light = useRef<THREE.SpotLight>(null)
   const pool = useRef<THREE.Mesh>(null)
@@ -88,31 +91,32 @@ export const OpeningSpot = memo(function OpeningSpot({ on, focusY }: { on: boole
       // (its shadow drawn only while it's lit: off, it would still cost a whole extra shadow pass of the room every frame)
       l.castShadow = v > 0.01
       // it swings in: from a little off to the left onto the shop
-      l.target.position.set(-1.2 * (1 - v), focusY * 0.5, 0)
+      l.target.position.set(ax - 1.2 * (1 - v), focusY * 0.5, az)
       l.visible = v > 0.01
     }
     if (pool.current) {
       ;(pool.current.material as THREE.MeshBasicMaterial).opacity = v * 0.38
-      pool.current.position.x = -1.2 * (1 - v)
+      pool.current.position.x = ax - 1.2 * (1 - v)
+      pool.current.position.z = az
       pool.current.visible = v > 0.01
     }
     if (shaft.current) {
       shaftMat.uniforms.uStrength.value = v * 0.32
       shaft.current.visible = v > 0.01
-      const dir = new THREE.Vector3(-1.2 * (1 - v), 0, 0).sub(FROM).normalize()
+      const dir = new THREE.Vector3(ax - 1.2 * (1 - v), 0, az).sub(from).normalize()
       shaft.current.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir)
     }
   })
 
   return (
     <>
-      <spotLight ref={light} position={FROM} angle={0.3} penumbra={1} decay={1.2} distance={18} color="#ffe2b0"
+      <spotLight ref={light} position={from} angle={0.3} penumbra={1} decay={1.2} distance={18} color="#ffe2b0"
         intensity={0} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0005} />
       <mesh ref={pool} rotation-x={-Math.PI / 2} position-y={0.003} scale={[4.6, 4.6, 1]}>
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={poolTex} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
       </mesh>
-      <mesh ref={shaft} geometry={shaftGeo} position={FROM} material={shaftMat} />
+      <mesh ref={shaft} geometry={shaftGeo} position={from} material={shaftMat} />
     </>
   )
 })

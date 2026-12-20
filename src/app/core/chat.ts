@@ -8,13 +8,15 @@ import { guestLabel } from '@/data/guests'
 import { LOG_MAX } from '@/app/chatLog'
 import { saidAgain } from '@/game/kitchen/orderTally'
 import { SAVED } from '@/app/saved'
+import { LANG_KEY } from '@/app/keys'
+import { langAtStart } from '@/game/system/savePoint'
 import type { AskLink } from '@/ui/kit/officeFocus'
 
 export function useChatCore() {
   const langRef = useRef<Lang>('zh')
   const phoneRef = useRef(false)
   // (item 1224: `link`, a staff member's request's, to where it's answered in the office: the line's button)
-  const [chat, setChat] = useState<{ id: number; who: 'chef' | 'guest' | 'stock' | 'order' | 'staff' | 'owner'; text: string; link?: AskLink }[]>([])
+  const [chat, setChat] = useState<{ id: number; who: 'chef' | 'guest' | 'stock' | 'order' | 'staff' | 'owner' | 'dorm'; text: string; link?: AskLink }[]>([])
   const chatPinned = useRef(true)
   // (what each customer's saying just now, over their head: ui/speechStore's, not the page's state)
   const chatId = useRef(0)
@@ -22,7 +24,7 @@ export function useChatCore() {
   const ordered = (name: string) => (lang === 'ja' ? `${name}を注文` : lang === 'en' ? `ordered ${name}` : `點了 ${name}`)
   /** (the last line written in the log, and when: the same words again at once aren't written twice (item 56)) */
   const lastSaid = useRef<{ text: string; at: number; line: number } | null>(null)
-  const talk = useCallback((who: 'chef' | 'guest' | 'stock' | 'order' | 'staff' | 'owner', raw: string, guest?: number, replace?: number, link?: AskLink): number | undefined => {
+  const talk = useCallback((who: 'chef' | 'guest' | 'stock' | 'order' | 'staff' | 'owner' | 'dorm', raw: string, guest?: number, replace?: number, link?: AskLink): number | undefined => {
     // what a customer says is shown in a bubble over their head, where there's a 3D bar to show it on: whose it is passed with it (their
     // words carry no number now: the bubble's yellow tag says who)
     if (who === 'guest' && guest !== undefined && !phoneRef.current) {
@@ -55,7 +57,12 @@ export function useChatCore() {
     lastSaid.current = { text, at, line: id }
     return id
   }, [])
-  const [lang, setLang] = useState<Lang>(() => SAVED?.lang ?? 'zh')
+  // (item 1671: the language a setting, kept the moment it's changed (device's toggleLang), read first; an older game's kept it with the game's)
+  const [lang, setLang] = useState<Lang>(() => {
+    let kept: string | null = null
+    try { kept = localStorage.getItem(LANG_KEY) } catch { /* (storage blocked) */ }
+    return langAtStart(kept, SAVED)
+  })
   const [notice, setNotice] = useState<string | null>(null)
   const noticeTimer = useRef(0)
   const say = (text: string) => {

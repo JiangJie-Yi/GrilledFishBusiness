@@ -8,6 +8,7 @@ import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { inkModel } from '@/scene/render/inkHull'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { RAIN_GLSL, rainUniforms } from '@/scene/effects/rainGlsl'
+import { windowSlant } from '@/shops/grill/guestbar/windNow'
 import { getClock } from '@/ui/kit/clockStore'
 import { useGLTF } from '@react-three/drei'
 import { tipOver } from '@/shops/grill/bar'
@@ -16,6 +17,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import type { Sky } from '@/game/world/clock'
 import { skyNow, onSky } from './ambient'
 import { seeded } from './pendant'
+import { FLASH_NOW } from '@/scene/effects/lightning'
 
 /**
  * The round window's paper, as the light outside falls on it: by day the sky's cool blue through it; by night dark blue, a street lantern's
@@ -863,6 +865,8 @@ void main() {
   vec3 dir = normalize(vLocal - uCam);
   vec2 slope = dir.xy / max(-dir.z, 0.15);
   vec3 c = layerOn(uSky, vLocal.xy + slope * ${L.sky.d.toFixed(1)}, ${L.sky.H.toFixed(2)}).rgb;
+  // (item 1707: a lightning strike's flash on the sky, the city and the bamboo dark against it)
+  if (uFlash > 0.002) c = flashSky(c, vLocal.y / ${L.sky.H.toFixed(2)} + 0.5);
   // (the far city and the street across hazed into the sky by the air between (the owner's: softer, less contrast, the eye kept on the
   // window and the bamboo); the near bamboo stirring a little in the wind, more toward their tops)
   vec3 air = c;
@@ -881,6 +885,7 @@ void main() {
   vec4 n = layer(uNear, vLocal.xy + slope * ${L.near.d.toFixed(1)} + sway, ${L.near.H.toFixed(2)}); c = mix(c, n.rgb, n.a);
   // (the bamboo out in the wet too, a little duller)
   if (uRain > 0.002) c = mix(c, rainDull(c, uRain), 0.4);
+  if (uFlash > 0.002) c = flashAll(c);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`,
@@ -980,7 +985,16 @@ export function RoundShoji() {
     if (ROUND_VIEW) {
       const c = getClock(), u = ROUND_VIEW.uniforms
       u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
+      u.uRainSlant.value = windowSlant()
       u.uRainT.value = u.uTime.value
+      u.uFlash.value = FLASH_NOW.sky
+    }
+    // (item 1707: the glows round the window and its paper lit by a lightning strike's flash, then as they were)
+    const fl = FLASH_NOW.sky
+    if (fl > 0.002 || glowFlash.k > 0) {
+      glowFlash.k = fl > 0.002 ? fl : 0
+      applySkyGlows()
+      round.paper.color.setRGB(1 + PAPER_FLASH[0] * glowFlash.k, 1 + PAPER_FLASH[1] * glowFlash.k, 1 + PAPER_FLASH[2] * glowFlash.k)
     }
     // (the light under the sill: its part of the day's colour, eased)
     if (sill.current) {
@@ -1148,9 +1162,19 @@ function skyGlow(m: THREE.MeshBasicMaterial, looks: Record<Sky, [string, number]
 }
 /** every glow as the part of the day and the blind have it now */
 function applySkyGlows() {
-  const s = skyNow(), k = 1 - (1 - BLIND_PASS) * BLIND.cover
-  for (const { m, looks, blinded, opened } of SKY_GLOWS) { m.color.set(looks[s][0]); m.opacity = looks[s][1] * (blinded ? k : 1) * (1 + opened * ROUND_AIR.k) }
+  const s = skyNow(), k = 1 - (1 - BLIND_PASS) * BLIND.cover, f = glowFlash.k
+  for (const { m, looks, blinded, opened } of SKY_GLOWS) {
+    m.color.set(looks[s][0])
+    m.opacity = looks[s][1] * (blinded ? k : 1) * (1 + opened * ROUND_AIR.k)
+    // (item 1707: and a lightning strike's flash, white-blue over it, as much again whatever the hour)
+    if (f > 0) { m.color.lerp(GLOW_FLASH_TINT, f); m.opacity += GLOW_FLASH * f * (blinded ? k : 1) }
+  }
 }
+/** (item 1707) how far a lightning strike's flash is on the window's glows now (0 none), their colour toward, how much more of them, and how
+ * much brighter its paper (red, green, blue: a cold white) */
+const glowFlash = { k: 0 }
+const GLOW_FLASH_TINT = new THREE.Color('#dfe8ff'), GLOW_FLASH = 0.32
+const PAPER_FLASH = [0.55, 0.62, 0.8] as const
 if (typeof document !== 'undefined') onSky(applySkyGlows)
 // (by night the moon's faint blue glow round the window and its shaft slanting in, dust drifting in it (WindowDust); at dusk the evening
 // sun's, orange and stronger; at dawn only a faint rose glow round it (the morning sun's on the room's other side); by day none)

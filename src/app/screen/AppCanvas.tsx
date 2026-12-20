@@ -6,8 +6,9 @@ import { Crash } from '@/ui/screens/Crash'
 import { Canvas } from '@react-three/fiber'
 import { markDrawn } from '@/scene/render/flatGate'
 import * as THREE from 'three'
-import { RESUME_KEY } from '@/app/saved'
+import { RESUME_KEY, GAME_KEY } from '@/app/saved'
 import { keptForResume } from '@/game/system/resume'
+import { partsNow } from '@/game/system/savePoint'
 import { CAMERA_POSITION, CAMERA_FOV } from '@/app/camera'
 import { FramePacer } from '@/scene/render/FramePacer'
 import { DrawnProbe, SfxEar } from '@/app/sceneParts'
@@ -16,6 +17,7 @@ import { WorldBatch } from '@/scene/render/WorldBatch'
 import { DustPuffs } from '@/scene/effects/DustPuffs'
 import { NO_SCENE } from '@/scene/render/Later'
 import { Spills } from '@/shops/grill/kitchen/Spills'
+import { WetFloor } from '@/scene/effects/WetFloor'
 import { FpsMeter } from '@/scene/render/FpsMeter'
 import { Scene } from '@/app/Scene'
 import { CANDIDATES } from '@/game/staff/hiring'
@@ -112,8 +114,9 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
               stepDown()                 // (and start lighter next time)
               setGlLost(true)
               // (the game as it is now, kept: if the browser doesn't give the view back in a few seconds the page is brought back, and goes on
-              // from here (game/resume))
-              try { sessionStorage.setItem(RESUME_KEY, keptForResume(resumeRef.current(), Date.now())) } catch { /* (not kept) */ }
+              // from here (game/resume); item 1671: with every other part of the progress as it is this moment (the drinks, the reviews, the
+              // day sheets...), this tab's only: what's kept between visits is still the last save point's, the two never mixed)
+              try { sessionStorage.setItem(RESUME_KEY, keptForResume({ ...resumeRef.current(), parts: partsNow('close', GAME_KEY) }, Date.now())) } catch { /* (not kept) */ }
               window.clearTimeout(lostTimer.current)
               lostTimer.current = window.setTimeout(() => window.location.replace(window.location.pathname + '?v=' + Date.now()), 4000)
             })
@@ -137,6 +140,8 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
           <DustPuffs />
           {/* (glass broken on the floor, its drink spilt round it, till it's swept up: in the scene's own frame) */}
           {!NO_SCENE && <Spills />}
+          {/* (item 1710: the boards wet where the mop's been, drying) */}
+          {!NO_SCENE && <WetFloor />}
           <FpsMeter />
           {!NO_SCENE && <Scene active={active} orders={orders} theme={theme} sky={sky} reducedMotion={reducedMotion}
             fire={fire} heat={heat} frame={frame} menuFolded={menuFolded} onOffFire={sceneOffFire}
