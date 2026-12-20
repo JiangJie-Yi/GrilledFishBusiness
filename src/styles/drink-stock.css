@@ -32,7 +32,16 @@
    (item 961: the chip couldn't shrink and ran out over both, "Stock" and "Cash", in English)) */
 .drink-stock-head > b { flex: none; font-size: 16px; letter-spacing: var(--title-track); white-space: nowrap; }
 .drink-stock-cash { flex: none; margin-left: auto; font-weight: 700; white-space: nowrap; }
-.drink-stock-cash .money { color: #a6ecb4 !important; }
+/* (item 1737: its colour a property of its own, so the flash of red as money's paid out (ui/kit/spendFx's MoneyCount) can move it) */
+@property --cash-tint { syntax: '<color>'; inherits: true; initial-value: #a6ecb4; }
+.drink-stock-cash .money { display: inline-block; color: var(--cash-tint) !important; }
+.drink-stock-cash .money.is-spent { animation: money-spent 520ms ease-out; }
+@keyframes money-spent {
+  0% { --cash-tint: #a6ecb4; transform: scale(1); }
+  14% { --cash-tint: #ff6b5a; transform: scale(1.08); }
+  55% { --cash-tint: #ff6b5a; transform: scale(1); }
+  100% { --cash-tint: #a6ecb4; transform: scale(1); }
+}
 .drink-stock .chiller-bins { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
 .chiller-zone.is-drinks-alcohol .chiller-zone-head { background: linear-gradient(180deg, #8a3a30, #6e2c24); }
 .chiller-zone.is-chilled .chiller-zone-head { background: linear-gradient(180deg, #4a7a6a, #3d6a5a); }

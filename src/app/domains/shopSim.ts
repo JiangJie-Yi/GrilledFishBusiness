@@ -9,6 +9,7 @@ import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
 import { keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
+import { marketDay, pricesOn } from '@/game/money/market'
 import { isSupply, supplyName } from '@/game/stock/supplies'
 import { UI } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
@@ -103,7 +104,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // (item 787: bought only from an hour and a half before the hours (game/hours' buyingNow); the rest of the day what's gone off is thrown
         // out and nothing bought: from six in the morning on the chilled was bought at once, half gone by the opening and out the morning after)
         const { buy, cost, fuel } = buyingNow(getClock().minute)
-          ? restockOrder(d, menuBy[d.id] ?? [], stockRef.current, money, effective(buyer, fatigue, LATE.on) * 100, use)
+          ? restockOrder(d, menuBy[d.id] ?? [], stockRef.current, money, effective(buyer, fatigue, LATE.on) * 100, use, pricesOn(marketDay(getClock())))
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         roundLeft.current[d.id] = { ...stockRef.current }
         for (const [k, n] of Object.entries(buy)) roundLeft.current[d.id][k] = (roundLeft.current[d.id][k] ?? 0) + n

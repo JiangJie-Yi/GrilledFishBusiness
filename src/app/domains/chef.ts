@@ -15,6 +15,8 @@ import { personName } from '@/data/people'
 import { useState, useRef } from 'react'
 import type { Talk } from '@/game/types'
 import { ALL_ITEMS } from '@/app/dishes'
+import { dayPrice, marketDay, pricesOn } from '@/game/money/market'
+import { getClock } from '@/ui/kit/clockStore'
 import { SEASON_GOODS, GARNISH_GOODS, charcoalOrder, CHARCOAL } from '@/game/stock/supplies'
 import { tossSpoiled } from '@/game/stock/lots'
 import type { Restock } from '@/ui/panels/Menu'
@@ -259,16 +261,18 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     // (a moment to answer, as a person would)
     window.setTimeout(() => addTalk(d.id, 'chef', reply), 350 + Math.random() * 300)
   }
-  /** buy in n of something (paid from the cash in hand) */
-  const buyIn = (d: DishInfo, id: string, want: number) => {
+  /** buy in n of something (paid from the cash in hand, at the day's market price (item 1737, game/money/market)); what was paid, nought
+   * if nothing was bought (the stock panel's float of what it cost, or its button's shake) */
+  const buyIn = (d: DishInfo, id: string, want: number): number => {
     const it = ALL_ITEMS.get(id) ?? d.bases.find((b) => b.id === id) ?? SEASON_GOODS.find((g) => g.id === id) ?? GARNISH_GOODS.find((g) => g.id === id)
     // (no more than there's room for (economy's STOCK_CAP): the rest isn't bought)
     const n = Math.min(want, roomFor(id, stock[id] ?? 0))
-    if (n <= 0) return
-    const cost = costOf(it ?? { price: 0 }) * n
-    if (cost > budget) return
+    if (n <= 0) return 0
+    const cost = dayPrice(it ?? { price: 0 }, marketDay(getClock())) * n
+    if (cost > budget) return 0
     book('bought', cost)
     setStock((st) => ({ ...st, [id]: (st[id] ?? 0) + n }))
+    return cost
   }
   /** a food's portions gone off past eating thrown out (item 203: spoiled stock couldn't be got rid of; it was counted as stock, never
    * reordered, and used first): out of the stock and its lots together (the dish next made not taken for made of them), what they cost
@@ -288,7 +292,11 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const tossRef = useRef(tossFood)
   tossRef.current = tossFood
   /** the three ways to restock all at once: 補到平均 (whatever's under the average, up to it), 各補 5, 補滿 (everything up to PAR) */
-  const restockOf = (d: DishInfo, how: Restock) => (how === 'avg' ? averageOrder(d, stock) : how === 'each' ? eachOrder(d, 5, stock) : topUpOrder(d, stock))
+  // (item 1737: at the day's market prices, as the buttons show them (stage's restockCostNow))
+  const restockOf = (d: DishInfo, how: Restock) => {
+    const price = pricesOn(marketDay(getClock()))
+    return how === 'avg' ? averageOrder(d, stock, price) : how === 'each' ? eachOrder(d, 5, stock, price) : topUpOrder(d, stock, undefined, price)
+  }
   /** everything out on the board to try put back: refunded (nothing was made) */
   const putAllBack = () => {
     for (const x of [...dish.bases, ...dish.items]) {
@@ -305,9 +313,9 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     }
     setOrders((all) => ({ ...all, [dish.id]: {} }))
   }
-  const restock = (d: DishInfo, how: Restock) => {
+  const restock = (d: DishInfo, how: Restock): number => {
     const { buy, cost } = restockOf(d, how)
-    if (!cost || cost > budget) return
+    if (!cost || cost > budget) return 0
     book('bought', cost)
     // (the boxes heard set down as they come in (item 320))
     boxesSound()
@@ -316,48 +324,55 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       for (const [k, n] of Object.entries(buy)) next[k] = (next[k] ?? 0) + n
       return next
     })
+    return cost
   }
   /** packs of tissue boxes bought in (the stock's supplies), paid as purchasing */
-  const buyTissues = (packs: number) => {
+  const buyTissues = (packs: number): number => {
     const o = tissueOrder(packs)
-    if (o.cost > budget) return
+    if (o.cost > budget) return 0
     book('bought', o.cost)
     shiftStock({ [TISSUE]: o.boxes })
+    return o.cost
   }
   /** packs of the washrooms' spares bought (game/washroom: toilet rolls, paper towels, hand soap refills), paid as stock bought */
-  const buyWashroom = (id: string, packs: number) => {
+  const buyWashroom = (id: string, packs: number): number => {
     const o = washroomOrder(id, packs)
-    if (!o.n || o.cost > budget) return
+    if (!o.n || o.cost > budget) return 0
     book('bought', o.cost)
     shiftStock({ [id]: o.n })
+    return o.cost
   }
   /** packs of receipt paper bought (game/receipts), paid as stock bought */
-  const buyReceipts = (packs: number) => {
+  const buyReceipts = (packs: number): number => {
     const o = receiptOrder(packs)
-    if (o.cost > budget) return
+    if (o.cost > budget) return 0
     book('bought', o.cost)
     shiftStock({ [RECEIPT]: o.rolls })
+    return o.cost
   }
   /** the cleaning things bought in by the pack (game/household, item 83) */
-  const buyHousehold = (id: Household, packs: number) => {
+  const buyHousehold = (id: Household, packs: number): number => {
     const o = householdOrder(id, packs)
-    if (o.cost > budget) return
+    if (o.cost > budget) return 0
     book('bought', o.cost)
     shiftStock({ [id]: o.bottles })
+    return o.cost
   }
   /** (item 1652) the stone lantern's candles and matches bought in by the pack (game/stock/candleStock), paid as stock bought */
-  const buyLantern = (id: LanternSupply, packs: number) => {
+  const buyLantern = (id: LanternSupply, packs: number): number => {
     const o = id === CANDLE_ID ? candleOrder(packs) : matchOrder(packs)
-    if (o.cost > budget) return
+    if (o.cost > budget) return 0
     book('bought', o.cost)
     shiftStock({ [id]: o.n })
+    return o.cost
   }
   /** sacks of binchotan bought in (the stock's supplies), paid as fuel */
-  const buyCharcoal = (sacks: number) => {
+  const buyCharcoal = (sacks: number): number => {
     const o = charcoalOrder(sacks)
-    if (o.cost > budget) return
+    if (o.cost > budget) return 0
     book('fuel', o.cost)
     shiftStock({ [CHARCOAL]: o.sticks })
+    return o.cost
   }
   return { addTalk, buyCharcoal, buyHousehold, buyIn, buyLantern, buyReceipts, buyTissues, buyWashroom, chefChat, cooksNow, makeMenu, putAllBack, restock, talkBy, tossFood, tossRef }
 }

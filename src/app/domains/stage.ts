@@ -7,6 +7,8 @@ import { setFireGauge } from '@/shops/grill/kitchen/FireControl'
 import { FIRE_BURN_PER_TICK } from '@/app/timing'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { canAddCharcoal, STICKS_PER_PORTION, coalCharge, afterCharcoal, portionsLeft, averageOrder, eachOrder, topUpOrder } from '@/game/money/economy'
+import { marketDay, pricesOn } from '@/game/money/market'
+import { useClock } from '@/ui/kit/clockStore'
 import { UI, tl, nameIn } from '@/data/i18n'
 import { CHARCOAL } from '@/game/stock/supplies'
 import { FIRE_FLARE } from '@/shops/grill/bar'
@@ -155,7 +157,12 @@ export function useStage(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const entryStockNow = useMemo(() => Object.fromEntries((menuBy[dish.id] ?? []).map((e) =>
     [e.key, portionsLeft(e, stock)])), [dish, menuBy, stock])
   /** what each of the three ways to restock all at once would cost now (the menu board's and the stock's buttons) */
-  const restockCostNow = useMemo(() => ({ avg: averageOrder(dish, stock).cost, each: eachOrder(dish, 5, stock).cost, full: topUpOrder(dish, stock).cost }), [dish, stock])
+  // (item 1737: at the day's market prices (game/money/market), as chef's restock pays them; the day read off the clock, drawn again only as it turns)
+  const day = useClock(marketDay)
+  const restockCostNow = useMemo(() => {
+    const price = pricesOn(day)
+    return { avg: averageOrder(dish, stock, price).cost, each: eachOrder(dish, 5, stock, price).cost, full: topUpOrder(dish, stock, undefined, price).cost }
+  }, [dish, stock, day])
   // dev only: mirror what's on screen into the open Blender (vite.config.ts -> blender/open_live.py)
   useEffect(() => {
     if (!import.meta.env.DEV) return

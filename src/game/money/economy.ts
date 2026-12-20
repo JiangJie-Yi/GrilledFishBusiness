@@ -131,6 +131,9 @@ export const costOf = (x: { id?: string; price: number; cost?: number; madeOf?: 
     const c = CUTS[k], g = FOOD_BY_ID.get(c ? c.from : k)
     return n + (g && !g.madeOf ? costOf(g) : 0) * q / (c ? c.per : 1)
   }, 0)) : Math.round(x.price * (COST_SHARE[x.id ?? ''] ?? COST_SHARE_ELSE)))
+/** (item 1737) what one of a good costs to buy in, as the orders below are priced: costOf (the usual), or the day's market's (game/money/market's
+ * pricesOn) where buying in is paid at the day's price */
+export type PriceOf = (x: { id?: string; price: number; cost?: number; madeOf?: Stock }) => number
 
 const shopOf = (e: Entry) => DISHES.find((x) => x.id === e.shop)!
 /** what a dish on the menu is worth (item 210): its parts at their own prices (menuPrice), a set at all of them */
@@ -314,7 +317,7 @@ export const supplierDiscount = (skill: number) => Math.max(0, Math.min(0.05, (s
  * What a stock keeper orders in for a shop: everything its menu uses that's running low, topped back up to PAR (more
  * for what a dish takes several of). Only what there's cash for is ordered, cheapest first left out last.
  */
-export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, skill: number, use?: Stock) {
+export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, skill: number, use?: Stock, price: PriceOf = costOf) {
   const per: Stock = {}
   // (item 1362: what's cut, as the whole ones it's cut from: the tempura's slices ordered as sweet potatoes)
   for (const e of menu) for (const [k, q] of Object.entries(asBought(needOf(e)))) per[k] = Math.max(per[k] ?? 0, q)
@@ -339,7 +342,7 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
     if (!g || have > (kept ? kept / 3 : lean ? Math.max(LEAN_LOW * q, Math.ceil((use?.[id] ?? 0) * 0.5)) : Math.max(REORDER_AT * q, (SIDE_LOW[id] ?? 0) - 1))) continue
     const n = Math.min(inPacks(id, par - have), roomFor(id, have))
     if (n <= 0) continue
-    const c = Math.round(costOf(g) * n * off)
+    const c = Math.round(price(g) * n * off)
     if (cost + c > cash) continue
     buy[id] = n
     cost += c
@@ -387,7 +390,7 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
 
 /** 一鍵補貨: everything the shop sells topped up to PAR portions, and every seasoning to its own usual stock (what's already over it is left as
  * it is) */
-export function topUpOrder(d: Dish, stock: Stock, par = PAR) {
+export function topUpOrder(d: Dish, stock: Stock, par = PAR, price: PriceOf = costOf) {
   const buy: Stock = {}
   let cost = 0
   for (const g of goodsOf(d)) {
@@ -395,13 +398,13 @@ export function topUpOrder(d: Dish, stock: Stock, par = PAR) {
     const n = Math.min(inPacks(g.id, Math.max(par === PAR ? parOf(g.id) : par, packOf(g.id)) - have), roomFor(g.id, have))
     if (n <= 0) continue
     buy[g.id] = n
-    cost += costOf(g) * n
+    cost += price(g) * n
   }
   for (const g of [...SEASON_GOODS, ...GARNISH_GOODS]) {
     const n = (GARNISH_PAR[g.id] ?? SEASON_PAR) - (stock[g.id] ?? 0)
     if (n <= 0) continue
     buy[g.id] = n
-    cost += costOf(g) * n
+    cost += price(g) * n
   }
   return { buy, cost }
 }
@@ -412,8 +415,8 @@ export function topUpOrder(d: Dish, stock: Stock, par = PAR) {
  * stock the moment they're ordered), not every good the shop sells topped up to PAR (topUpOrder: on the menu or not, and the chilled and the
  * ambient went off before they were used)
  */
-export function autoOpeningOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, menuReady = true) {
-  if (menuReady) return restockOrder(d, menu, stock, cash, 60)
+export function autoOpeningOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, menuReady = true, price: PriceOf = costOf) {
+  if (menuReady) return restockOrder(d, menu, stock, cash, 60, undefined, price)
   // (no menu yet, a new shop's: what its cooks can make one from (App's makeMenu puts up only what's in stock), each good it sells a lean few,
   // the chilled three portions, the ambient two (item 343's), the frozen three (item 787: to PAR, what the menu didn't take went off), what
   // keeps (the rice, the soup) to PAR; the menu's own ordered once it's made. With the menu's alone, there was nothing to make one from, and
@@ -426,7 +429,7 @@ export function autoOpeningOrder(d: Dish, menu: Entry[], stock: Stock, cash: num
     if (have >= want) continue
     const n = Math.min(inPacks(g.id, want - have), roomFor(g.id, have))
     if (n <= 0) continue
-    const c = costOf(g) * n
+    const c = price(g) * n
     if (cost + c > cash) continue
     buy[g.id] = n
     cost += c
@@ -438,7 +441,7 @@ export function autoOpeningOrder(d: Dish, menu: Entry[], stock: Stock, cash: num
 export const keeperEvery = (speed: number, fatigue: number, gameSpeed: number) => ((45 - speed * 0.3) * (1 + fatigue / 100)) / Math.max(0.25, gameSpeed)
 
 /** 補到平均: every good below the average stock (over all of this shop's goods, rounded) is brought up to it; the rest left as they are */
-export function averageOrder(d: Dish, stock: Stock) {
+export function averageOrder(d: Dish, stock: Stock, price: PriceOf = costOf) {
   const goods = goodsOf(d)
   const avg = Math.round(goods.reduce((n, g) => n + (stock[g.id] ?? 0), 0) / Math.max(1, goods.length))
   const buy: Stock = {}
@@ -448,20 +451,20 @@ export function averageOrder(d: Dish, stock: Stock) {
     const n = Math.min(inPacks(g.id, avg - have), roomFor(g.id, have))
     if (n <= 0) continue
     buy[g.id] = n
-    cost += costOf(g) * n
+    cost += price(g) * n
   }
   return { buy, cost, avg }
 }
 
 /** 各補 n: n more of every good, as much of it as there's room for (none of what's full) */
-export function eachOrder(d: Dish, n: number, stock: Stock = {}) {
+export function eachOrder(d: Dish, n: number, stock: Stock = {}, price: PriceOf = costOf) {
   const buy: Stock = {}
   let cost = 0
   for (const g of goodsOf(d)) {
     const k = Math.min(inPacks(g.id, n), roomFor(g.id, stock[g.id] ?? 0))
     if (k <= 0) continue
     buy[g.id] = k
-    cost += costOf(g) * k
+    cost += price(g) * k
   }
   return { buy, cost }
 }
