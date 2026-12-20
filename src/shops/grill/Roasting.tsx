@@ -39,6 +39,7 @@ import { wakeFirst } from '@/game/guests/benchDoze'
 import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, weatherOf } from '@/game/world/weather'
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
+import { stampBuffs } from '@/ui/kit/stampStore'
 import { bedStick, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, roomFor, settleBed, surfaceY, type Lay, throwForce } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -409,6 +410,9 @@ function pieceByKey(all: readonly Piece[], key: string) {
 }
 /** (item 1084) what the crowd's cap is asked with, one kept and filled in each time (asked as often as the customers are run) */
 const CROWD_IN: CrowdIn = { stars: null, streak: 0, blessed: false, music: false, crewFull: false, menu: 0, minute: 0, rain: false, flow: 'steady' }
+/** (item 1775) what the crowd was last told with (RoastingImpl's tellCrowd): how many in and may be, and what the player brings on, looked
+ * at each frame for a change (nothing made for it) */
+const CROWD_TOLD = { n: 0, cap: 0, blessed: false, music: false, crew: false, menu: -1, day: -1 }
 /** whether a customer's takeaway order is ready (a test made for each piece every frame before: TAKEOUT.orders.some) */
 function takeoutReady(guest: unknown) {
   for (let i = 0; i < TAKEOUT.orders.length; i++) { const o = TAKEOUT.orders[i]; if (o.id === guest && o.ready) return true }
@@ -2559,6 +2563,26 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   }
 
   /**
+   * (item 1084) What the crowd's buffs come to (game/guests/crowdCap), told as they stand: how many are in and may be (the HUD's chip,
+   * ui/kit/crowdStore), kept in CROWD_TOLD for the round of customers that asked. Item 1775: and the cards stamped for those come on (ui/kit/
+   * stampStore: the shop's own buffs, not the checks' all-on); asked each round of customers (runGuests) and, between rounds, the frame one
+   * the player brings on changes (the frame's loop, below: the sake offered, the music put on, the crew or the menu made full, the day opened)
+   */
+  const tellCrowd = () => {
+    const crowdMinute = getClock().minute, crowdSky = weatherOf(businessDay(getClock().day, crowdMinute))
+    CROWD_IN.stars = CROWD.stars; CROWD_IN.streak = CROWD.streak; CROWD_IN.blessed = blessed; CROWD_IN.music = MUSIC.on; CROWD_IN.crewFull = CROWD.crewFull
+    CROWD_IN.menu = CROWD.menu; CROWD_IN.minute = crowdMinute; CROWD_IN.rain = crowdSky.sky === 'rain' || rainAt(crowdSky, crowdMinute) > 0; CROWD_IN.flow = flow.current
+    let crowdSat = 0
+    for (const g of guests.current) if (!g.takeout && (g.state === 'waiting' || g.state === 'eating')) crowdSat++
+    const own = crowdMask(CROWD_IN), crowdOn = CROWD.all ? CROWD_ALL : own
+    const t = CROWD_TOLD
+    t.n = crowdSat + (bar ? BENCH.ids.length : 0)
+    t.cap = crowdCap(MAX_SEATED, bar ? BENCH_SEATS : 0, crowdOn)
+    setCrowdNow(t.n, t.cap, crowdOn, MAX_SEATED)
+    stampBuffs(own, SHOP.day, SHOP.counted, flow.current)
+    t.blessed = blessed; t.music = MUSIC.on; t.crew = CROWD.crewFull; t.menu = CROWD.menu; t.day = SHOP.day
+  }
+  /**
    * AI customers, each one followed from the door to the bill: now and then one comes in (while there's a seat),
    * orders one to three things off the menu, eats only what they ordered as it comes off the grill (one piece at
    * a time), and when they've had it all leaves with their rating, the average of how good each was. Kept
@@ -2785,15 +2809,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1084, the owner's 「客人如要爆滿需要各種增益Buff條件達成才會有可能」: how many may be in at once, from what's going for the shop just
     // now (game/guests/crowdCap): six tenths of the stools with nothing, more for each buff, the bar full only with five or six of them; those
     // in already (sat, waiting on the bench) never sent away, takeaways (below) not counted. What it comes to handed to the HUD's chip)
-    const crowdMinute = getClock().minute, crowdSky = weatherOf(businessDay(getClock().day, crowdMinute))
-    CROWD_IN.stars = CROWD.stars; CROWD_IN.streak = CROWD.streak; CROWD_IN.blessed = blessed; CROWD_IN.music = MUSIC.on; CROWD_IN.crewFull = CROWD.crewFull
-    CROWD_IN.menu = CROWD.menu; CROWD_IN.minute = crowdMinute; CROWD_IN.rain = crowdSky.sky === 'rain' || rainAt(crowdSky, crowdMinute) > 0; CROWD_IN.flow = flow.current
     // (those sat counted now, not from `seated`: that was made before the bench was looked at, and one called up from it this moment was
-    // neither on it nor counted as sat, one more let in at the door than the cap has room for)
-    let crowdSat = 0
-    for (const g of guests.current) if (!g.takeout && (g.state === 'waiting' || g.state === 'eating')) crowdSat++
-    const crowdOn = CROWD.all ? CROWD_ALL : crowdMask(CROWD_IN), crowdMost = crowdCap(MAX_SEATED, bar ? BENCH_SEATS : 0, crowdOn), crowdIn = crowdSat + (bar ? BENCH.ids.length : 0)
-    setCrowdNow(crowdIn, crowdMost, crowdOn, MAX_SEATED)
+    // neither on it nor counted as sat, one more let in at the door than the cap has room for; item 1775, told by tellCrowd, above)
+    tellCrowd()
+    const crowdIn = CROWD_TOLD.n, crowdMost = CROWD_TOLD.cap
     // (no one more sat down in the last half hour before closing (game/hours' lastCall): takeaways only then, below)
     // (every stool taken, still one comes in if there's room on the bench to wait)
     const crowdArrive = onOrder && !SHOP.closing && !LAST_CALL.on && comesIn(mood) && (seated.length < MAX_SEATED || (bar && BENCH.ids.length < BENCH_SEATS)) && guestClock.current > (7 + Math.random() * 6) * crowd * fl.gap(dayK) * hourGap(getClock().minute) * showerGap(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) / RATING_FLOW.more
@@ -4271,7 +4290,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const h = dt / steps
     const n = new THREE.Vector3()
     const d = new THREE.Vector3()
-    for (let k = 0; k < steps; k++) {
+    // (the steps counted by `s`, not `k` (item 1757): item 553's `k`, the basket's size, was shadowed by the step loop's counter, so each
+    // frame's first step had the rim at 0 (every piece thrown through the middle to the other side) and the floor rose 3 cm a step: the
+    // potatoes jumped 7 cm every frame, never at rest)
+    for (let s = 0; s < steps; s++) {
       for (const p of live) {
         const b = p.body!
         const pos = p.node.position
@@ -5680,6 +5702,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (selfClock.current > 0.3) { selfClock.current = 0; runSelfGrill() }
     }
     if (ai && active) {
+      // (item 1775, the owner's 「好比放說，供完神桌的酒後」: a buff the player brings on told the frame it changes, its card up at once, not at
+      // the next round of customers (up to 0.8 s on))
+      const told = CROWD_TOLD
+      if (told.blessed !== blessed || told.music !== MUSIC.on || told.crew !== CROWD.crewFull || told.menu !== CROWD.menu || told.day !== SHOP.day) tellCrowd()
       aiClock.current += dt
       chefClock.current += dt
       if (chefClock.current > chef.pace) {

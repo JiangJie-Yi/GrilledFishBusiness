@@ -103,10 +103,13 @@ const Stat = ({ label, v }: { label: string; v: number }) => (
   </span>
 )
 /** (item 444: the owner's; item 1666, the owner's 「精神統一像老闆那樣做在外圈」: everyone's, on the roster and on their card) one's spirit round their
- * face: a faint track and the spirit's arc from the top round, green, amber below half (`is-low` on the face's holder), red worn out (`is-worn`) */
+ * face: a faint track and the spirit's arc from the top round, green, amber below half (`is-low` on the face's holder), red worn out (`is-worn`);
+ * under them an ink rim, from inside the face's own inked edge to under the ring (item 1761, the owner's 「SVG頭像有白邊感，要處理掉」: the 38 px
+ * face's edge ends 18.8 px out and the ring begins at 19.2, the paper showed between them, a pale line all round the face) */
 const SPIRIT_C = 2 * Math.PI * 20.5
 const SpiritRing = ({ spirit }: { spirit: number }) => (
   <svg className="ofc-seat-spirit" viewBox="0 0 44 44" aria-hidden="true">
+    <circle cx="22" cy="22" r="18.9" />
     <circle cx="22" cy="22" r="20.5" />
     <circle cx="22" cy="22" r="20.5" strokeDasharray={`${(SPIRIT_C * spirit) / 100} ${SPIRIT_C}`} />
   </svg>

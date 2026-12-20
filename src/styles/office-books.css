@@ -82,7 +82,8 @@
   right: -4px;
   min-width: 16px;
   padding: 0 3px;
-  border: 1.5px solid #fffaf0;
+  /* (item 1761: inked, as the faces and the dark page's are: a cream rim here read as a white edge cut round the face's corner) */
+  border: 1.5px solid #3b2a20;
   border-radius: 9px;
   background: #3f9a4f;
   color: #fff;

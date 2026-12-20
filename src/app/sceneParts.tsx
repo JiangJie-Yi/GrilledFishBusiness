@@ -18,6 +18,7 @@ import { OUT_NOW, asDrawn } from '@/scene/render/worldMerge'
 import { DORM_AT } from '@/shops/grill/rooms/DormRoom'
 import { GRILL_COUNTERS } from '@/shops/grill/bar'
 import { VIEWCAM_TURN } from '@/app/camera'
+import { hookRender } from '@/scene/kit/sceneHook'
 
 /** the shop's insides where the sun doesn't shine (item 721, scene/render/indoorSun), in the room floor's frame (bar units: x across the
  * room, + to the round window's wall; y up from the boards; z along it, + to the door), measured (tests/e2e/_indoor721.mjs): the room with
@@ -265,11 +266,12 @@ export const ShadowPacer = memo(function ShadowPacer() {
       }
       if (fresh) gl.shadowMap.needsUpdate = true
     }
-    const was = scene.onAfterRender, wasBefore = scene.onBeforeRender
-    scene.onAfterRender = function (...a) { back(); was.apply(this, a) }
-    scene.onBeforeRender = function (...a) { litInView(a[2]); wasBefore.apply(this, a) }
+    // (item 1768: hooked in beside the others, before them as before: taken off by a hot update, those hooked in after it are kept (the
+    // genkan door's pass among them))
+    const offAfter = hookRender(scene, 'onAfterRender', () => back(), true)
+    const offBefore = hookRender(scene, 'onBeforeRender', (...a) => litInView(a[2]), true)
     return () => {
-      back(); scene.onAfterRender = was; scene.onBeforeRender = wasBefore; gl.shadowMap.autoUpdate = true
+      back(); offAfter(); offBefore(); gl.shadowMap.autoUpdate = true
       for (const l of [sun.current, ...others.current]) if (l?.shadow) l.shadow.autoUpdate = true
     }
   }, [gl, scene])

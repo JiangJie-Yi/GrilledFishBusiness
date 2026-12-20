@@ -226,6 +226,8 @@ const PUDDLE_U = {
   uSun: { value: new THREE.Vector3(-0.35, 0.75, 0.55).normalize() }, uSunCol: { value: new THREE.Color(0, 0, 0) },
   uLamp: { value: v3s(PUDDLE_LAMPS) }, uLampCol: { value: v3s(PUDDLE_LAMPS) }, uStep: { value: v3s(PUDDLE_STEPS) },
   uDrops: { value: 0 }, uStir: { value: 0 }, uFoam: { value: new THREE.Color('#dfe6ea') },
+  // (item 1767) the shop's own warm light seen in the water wherever it lies, and the light the rings' crests catch
+  uGlow: { value: new THREE.Color(0, 0, 0) }, uGlint: { value: new THREE.Color(0, 0, 0) },
 }
 // (unlit, as before (item 1341): a puddle shows what it mirrors, however the light falls on the earth round it; one program, made at load
 // with the rest (its mesh's in the scene from the start, hidden while the ground's dry: Prewarm compiles the hidden too))
@@ -235,7 +237,7 @@ const PUDDLE_MAT = new THREE.ShaderMaterial({
 varying vec3 vP;
 void main() { vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `uniform sampler2D uMap;
-uniform vec3 uEye, uSun, uSunCol, uSkyTop, uSkyLow, uBody, uRim, uFoam;
+uniform vec3 uEye, uSun, uSunCol, uSkyTop, uSkyLow, uBody, uRim, uFoam, uGlow, uGlint;
 uniform vec4 uLamp[${PUDDLE_LAMPS}], uLampCol[${PUDDLE_LAMPS}], uStep[${PUDDLE_STEPS}];
 uniform float uT, uWaterY, uDrops, uStir;
 varying vec2 vUv;
@@ -323,6 +325,12 @@ void main() {
     float k = exp(-a2 / (wa * wa) - l2 / (wl * wl)) * 0.55 + exp(-a2 / (0.12 * wa * wa) - l2 / (0.3 * wl * wl)) * 1.3;
     lit += C.rgb * L.w * k * (0.45 + 0.55 * f);
   }
+  // (item 1767, the owner's 「水坑應有反光」: a puddle away from the door's lights (behind the shop, by the bins) was a black patch by night.
+  // Every one shows now the shop's warm light, broad and soft as it's mirrored from its windows and eaves, more the lower it's seen; and
+  // each ring's crest catches the light as it passes, a fine bright line on the dark water, as the puddles by the door's do)
+  lit += uGlow * (0.35 + 0.65 * f) * (0.75 + 0.5 * pCloud(p * 3.1 + g * 0.6));
+  float slope = length(g);
+  lit += uGlint * smoothstep(0.18, 0.75, slope);
   float deep = smoothstep(0.0, 0.05, tx.r);
   vec3 water = uBody * (0.8 + 0.35 * tx.b) * (1.0 - f) + lit;
   // (a wet shine round its line, where the bank meets it)
@@ -342,13 +350,16 @@ const PUDDLE_SKY: Record<string, { top: THREE.Color; low: THREE.Color; body: THR
   day: { top: new THREE.Color('#8994a0'), low: new THREE.Color('#e4eaef'), body: new THREE.Color('#2c3238'), sun: new THREE.Color('#fff4dc') },
   dawn: { top: new THREE.Color('#9aa4c4'), low: new THREE.Color('#f0cfc0'), body: new THREE.Color('#2a2a32'), sun: new THREE.Color('#ffc8a8') },
   dusk: { top: new THREE.Color('#8e88a8'), low: new THREE.Color('#f2b884'), body: new THREE.Color('#2a2628'), sun: new THREE.Color('#ffb070') },
-  night: { top: new THREE.Color('#0c1220'), low: new THREE.Color('#26314a'), body: new THREE.Color('#0a0d12'), sun: new THREE.Color('#9fb8e8') },
+  // (item 1767: a town's night, the low cloud lit from under by the street: lighter at the horizon, a little warm, not near black)
+  night: { top: new THREE.Color('#1a2232'), low: new THREE.Color('#4a4a58'), body: new THREE.Color('#0d1016'), sun: new THREE.Color('#9fb8e8') },
 }
 const PUDDLE_RAIN_DIM = 0.3
 /** the soaked earth's rim round them, by day, and how lit it is by the time of day */
 const SOAK_RIM = new THREE.Color('#2a2018'), RIM_LIT: Record<string, number> = { day: 1, dawn: 0.6, dusk: 0.6, night: 0.28 }
 /** the warm lights the puddles mirror: their colour (red, green, blue) and how big each's seen (world units, its half width) */
 const LAMP_LOOKS: readonly (readonly [string, number])[] = [['#ffc27a', 0.09], ['#ffb25e', 0.16], ['#ffb25e', 0.16], ['#ffd9a0', 0.14]]
+/** (item 1767) the shop's light mirrored in the puddles by night, and the light on the rings' crests by day and by night */
+const GLOW_WARM = new THREE.Color('#5a3c1c'), GLINT_DAY = new THREE.Color('#f4f7fa'), GLINT_NIGHT = new THREE.Color('#ffd7a0')
 const FLASH_WHITE = new THREE.Color('#dfe8ff'), LAMP_TMP = new THREE.Color(), SPLASH_AT = new THREE.Vector3()
 /** (item 1709) who may step in the puddles: the customers' figures (GuestBar3D's, by id), and others (a cat: strayCat); the staff's are
  * scene/people/staffWalkers' own. A splash where a foot comes down in the water, a stride apart (game/world/puddles' splashes) */
@@ -1247,13 +1258,21 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     frame.inv.copy(pm.matrixWorld).invert()
     U.uEye.value.copy(state.camera.position).applyMatrix4(frame.inv)
     // (the sky in it, as the hour and the rain and a storm have it; a lightning strike's flash)
-    const sk = skyNow(), look = PUDDLE_SKY[sk] ?? PUDDLE_SKY.day, dim = (1 - PUDDLE_RAIN_DIM * RAIN_NOW.k) * (1 - 0.35 * FLASH_NOW.gloom), fl = FLASH_NOW.sky
+    // (by night the rain's cloud is lit from under by the town: it doesn't darken the water as a day's does)
+    const sk = skyNow(), look = PUDDLE_SKY[sk] ?? PUDDLE_SKY.day, dim = (1 - PUDDLE_RAIN_DIM * RAIN_NOW.k * (sk === 'night' ? 0.3 : 1)) * (1 - 0.35 * FLASH_NOW.gloom), fl = FLASH_NOW.sky
     U.uSkyTop.value.copy(look.top).multiplyScalar(dim).lerp(FLASH_WHITE, fl * 0.85)
     U.uSkyLow.value.copy(look.low).multiplyScalar(dim).lerp(FLASH_WHITE, fl)
     U.uBody.value.copy(look.body).multiplyScalar(dim)
     // (the soaked earth round it as dark as the earth's lit: an unlit colour a halo lighter than the earth by night)
     U.uRim.value.copy(SOAK_RIM).multiplyScalar(dim * (RIM_LIT[sk] ?? 1))
     U.uSunCol.value.copy(look.sun).multiplyScalar(Math.max(0, 1 - 1.6 * RAIN_NOW.k) * (sk === 'night' ? 0.55 : 0.8))
+    // (item 1767: the shop's warm light in every puddle, the more the darker it is out and with its lights on; the crests' glint, the sky's
+    // own light by day, the lamps' warm by night)
+    {
+      const dark = sk === 'night' ? 1 : sk === 'day' ? 0 : 0.55, on = getLights().on ? 1 : 0.35
+      U.uGlow.value.copy(GLOW_WARM).multiplyScalar(dark * on * dim)
+      U.uGlint.value.copy(sk === 'night' ? GLINT_NIGHT : GLINT_DAY).multiplyScalar((sk === 'night' ? 0.55 : 0.35) * (0.4 + 0.6 * Math.min(1, frame.calm * 4)))
+    }
     // (rain's rings as thick as it falls, a thunderstorm's thickest (its rain's the hardest); after it's stopped, the water settling slowly to a
     // still glass, a drop now and then from the eave and the leaves)
     frame.calm = ringsStep(frame.calm, ringsFor(RAIN_NOW.k), dt)

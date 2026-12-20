@@ -1,5 +1,5 @@
 // (item 1140: out of App.tsx) the talk log on the page, the goals and the house
-import { useRef, useCallback, type UIEvent, useLayoutEffect, useEffect, useState } from 'react'
+import { useRef, useCallback, type UIEvent, useLayoutEffect, useEffect } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
 import { goalBonus } from '@/game/money/dayGoal'
 import { tl } from '@/data/i18n'
@@ -7,7 +7,8 @@ import { DISHES } from '@/data/menu'
 import { fullHouse } from '@/game/money/fullHouse'
 import { GRILL_SEATS } from '@/shops/grill/bar'
 import { stampSound } from '@/ui/kit/uiSound'
-import { LINES } from '@/data/lines'
+import { onStampUp, stampHouse } from '@/ui/kit/stampStore'
+import { stampLine } from '@/ui/hud/crowdWords'
 import type { ChatCore } from '@/app/core/chat'
 import type { MoneyCore } from '@/app/core/money'
 import type { GuestsPart } from './guests'
@@ -60,18 +61,21 @@ export function useChatLog(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
    * in a busy evening's log)) */
   // (a full house (大入り, item 209, game/fullHouse): every stool at the bar taken by someone sat at it; a red stamp over the room, its drum
   // and bell, and the owner's word in the log; once as it fills, again only once it's emptied a little and filled again)
+  // (item 1775: its card one in the queue with the buffs' (ui/kit/stampStore), ahead of any of theirs waiting; its thump and word as it
+  // comes up, below)
   const house = useRef({ armed: true })
-  const [ooiri, setOoiri] = useState(0)
   useEffect(() => {
     const g = guestsBy[DISHES[active].id] ?? []
     const seated = g.filter((x) => x.seat !== undefined && x.seat >= 0 && (x.state === 'waiting' || x.state === 'eating')).length
     const r = fullHouse(house.current, seated, ai ? GRILL_SEATS.length : 0)
     house.current = { armed: r.armed }
-    if (!r.full) return
-    setOoiri(performance.now())
+    if (r.full) stampHouse()
+  }, [guestsBy, active, ai])
+  // (item 1775: as each card comes up (the full house's, a buff's come on): the drum and the bell, and the owner's word in the log)
+  useEffect(() => onStampUp((s) => {
     stampSound()
-    talk('owner', LINES[langRef.current].fullHouse)
-  }, [guestsBy, active, ai, talk, langRef])
-  return { chatEl, onChatScroll, onGoal, ooiri, setOoiri }
+    talk('owner', stampLine(s, langRef.current))
+  }), [talk, langRef])
+  return { chatEl, onChatScroll, onGoal }
 }
 export type ChatLogPart = ReturnType<typeof useChatLog>
