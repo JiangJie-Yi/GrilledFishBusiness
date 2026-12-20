@@ -4,6 +4,7 @@ import { TISSUE, TISSUE_LOW, tissueOrder } from '@/game/stock/tissues'
 import { ROLL, SOAP, TOWEL, WASHROOM_LOW, washroomOrder } from '@/game/guests/washroom'
 import { RECEIPT, RECEIPT_LOW, receiptOrder } from './receipts'
 import { HOUSEHOLD, HOUSEHOLD_LOW, householdOrder } from '@/game/stock/household'
+import { lanternOrder } from '@/game/stock/candleStock'
 import { DISHES, type Dish } from '@/data/menu'
 import { findItem, SEASON_COST, suggestPrice, type Entry, type Part, type Seasoning } from '@/data/recipes'
 import { CHARCOAL, CHARCOAL_LOW, charcoalOrder, FRYOIL, GARNISH, GARNISH_GOODS, GARNISH_PAR, NORI, SEASON_GOODS, SEASON_PAR, seasonId, isSeasonId } from '@/game/stock/supplies'
@@ -368,6 +369,11 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
     const r = receiptOrder(1)
     const c = Math.round(r.cost * off)
     if (cost + c <= cash) { buy[RECEIPT] = r.rolls; cost += c }
+  }
+  // (item 1652: and the stone lantern's candles and matches, a pack of each once it's low: spare candles under two, no unopened box of matches)
+  if (menu.length) for (const o of lanternOrder(stock)) {
+    const c = Math.round(o.cost * off)
+    if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
   }
   // (and the charcoal, a sack at a time, once the sack's running low: paid as fuel)
   let fuel = 0
