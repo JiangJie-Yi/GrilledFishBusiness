@@ -180,7 +180,10 @@ export function regionAtlas(root: THREE.Object3D, only: (m: THREE.Mesh) => boole
   root.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh || Array.isArray(m.material) || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh) return
-    if (m.userData.atlased || !only(m) || !fit(m.material)) return
+    // (item 1755: nor one whose index or draw range is written again as the game goes (StaticBatch's countedBatch, pileBatch and homeCopy,
+    // marked liveShape; or drawn only so far): the atlas's copy of its shape has no index and is drawn whole)
+    const dr = m.geometry.drawRange
+    if (m.userData.atlased || m.userData.liveShape || dr.start !== 0 || dr.count !== Infinity || !only(m) || !fit(m.material)) return
     const t = m.material
     if (!ready(t.map!) || (own(t.normalMap) && !ready(t.normalMap!))) { waiting = true; return }
     const key = restOf(t)
@@ -204,6 +207,7 @@ export function regionAtlas(root: THREE.Object3D, only: (m: THREE.Mesh) => boole
   })
   if (waiting) return null
   const replaced = new Set<THREE.Texture>()
+  const shapes = new Set<THREE.BufferGeometry>()
   for (const [gk, g] of groups) {
     // (one look already: nothing to gain)
     if (g.members.size < 2) continue
@@ -246,10 +250,11 @@ export function regionAtlas(root: THREE.Object3D, only: (m: THREE.Mesh) => boole
         const col = new Float32Array(geo.attributes.position.count * 3).fill(1)
         geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
       }
-      // (a batch's own merged shape let go off the GPU (kept to be given back: drawn again, it's sent again); a shape shared with others left
-      // as it is)
+      // (a batch's own merged shape let go off the GPU (kept to be given back: drawn again, it's sent again); another's too once nothing else
+      // in the scene draws it (releaseShapes))
       kept.push({ m, geo: m.geometry, mat: m.material, made: geo })
       if (batchMade(m)) m.geometry.dispose()
+      else shapes.add(m.geometry)
       m.geometry = geo
       m.material = mat
       m.userData.atlased = true
@@ -261,6 +266,7 @@ export function regionAtlas(root: THREE.Object3D, only: (m: THREE.Mesh) => boole
     }
   }
   if (replaced.size) releaseUnused(root, replaced)
+  if (shapes.size) releaseShapes(root, shapes)
   return stats
 }
 
@@ -288,6 +294,19 @@ function releaseUnused(root: THREE.Object3D, maps: Set<THREE.Texture>) {
   })
   // (a model's own only (flipY false): the program-drawn pictures of the regions done before are left as they were)
   for (const t of maps) if (!t.flipY && !used.has(t)) t.dispose()
+}
+/** (item 1755) the shapes an atlas has taken the place of that weren't a batch's own (`all`'s: the kitchen's pieces' and the cook table's,
+ * each merged by material in its own piece) let go off the GPU as their pictures are (releaseUnused): kept, for undo, and sent again if
+ * they're drawn again; those no other mesh in the scene uses, shown or hidden, and still whole (not one whose arrays were let go once it was
+ * sent: it couldn't be sent again). Left there, each stayed on the GPU beside the atlas's copy of it, one more shape each */
+function releaseShapes(root: THREE.Object3D, shapes: Set<THREE.BufferGeometry>) {
+  let top = root
+  while (top.parent) top = top.parent
+  top.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.atlased) shapes.delete(m.geometry) })
+  for (const g of shapes) {
+    const parts: { array?: unknown }[] = [...Object.values(g.attributes), ...(g.index ? [g.index] : [])]
+    if (parts.every((a) => a.array)) g.dispose()
+  }
 }
 
 /** (item 574's till region) a group's patches on as few pages as keep each page within `limit` on a side: packed all on one if it does,
