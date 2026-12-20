@@ -22,6 +22,24 @@ export const aimTip = (e: { eventObject?: THREE.Object3D; camera?: THREE.Camera;
   TIP_AIM.camera = e.camera ?? null
   TIP_AIM.canvas = (e.nativeEvent?.target as HTMLElement | null) ?? null
 }
+/** whether it's still in the scene (or another's root: a preview's): R3F calls no onPointerOut on what's taken out of it from under the pointer */
+const inScene = (o: THREE.Object3D) => {
+  let q = o
+  while (q.parent) q = q.parent
+  return (q as THREE.Scene).isScene === true
+}
+/**
+ * (item 1763) on every move of the pointer (Roasting's, after R3F's own): a tag put up over something since taken out of the scene from
+ * under the pointer (a customer gone out of the door, a plate cleared away: R3F calls it no onPointerOut) taken down, and the magnifier it put
+ * up with it. The tag had stayed in the air where they'd been, the magnifier over everything after, till something else was pointed at
+ */
+export const tipSweep = () => {
+  const o = TIP_AIM.obj
+  if (!o || inScene(o)) return
+  TIP_AIM.obj = null
+  setTip(null)
+  lookOff()
+}
 /** a word said on a press or a letting go (a no, what came of it): kept up for a while over the tags the pointer's over puts up again every
  * frame (item 642: the basin's own, refreshed each frame while the pointer's over the sink, went over "the basin's full" the frame it was
  * said, never to be read); the pointer leaving, or another word said, takes it down as ever */

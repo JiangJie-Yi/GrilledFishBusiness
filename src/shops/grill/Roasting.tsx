@@ -6,7 +6,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/game/kitchen/skewers'
 import { BOWL_HAND_MAX, BOWL_WARM_MAX, bowlPlace, warmToEat } from '@/game/service/plates'
 import { TONG_S, TONG_TAKE_S, TRAY_PLACES, trayPlace } from '@/game/service/tray'
-import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SELF_GRILL, PLATE_DISHES } from './bar'
+import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SELF_GRILL, PLATE_DISHES, handSweep } from './bar'
 import { clearLay, laidPositions, planLay, shareLay, stepLay, unlayCopy } from './roasting/plateLay'
 import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
@@ -94,7 +94,7 @@ import { BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { MODEL_LEN, MODEL_R, useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
 import { coalLayer, coalLook, type CoalLook } from '@/shops/grill/kitchen/coalLayer'
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
-import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
+import { figureCursorOn, setTip, tipSweep } from '@/scene/interact/hoverTip'
 import { setCursor } from '@/scene/interact/cursors'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { crowdFor, plateFor, plateSpotFor, servedBoost, servedVary, type PlateSpot } from '@/game/service/plateSize'
@@ -3733,6 +3733,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     let ownGlow = false
     const onMove = (e: PointerEvent) => {
       if (lockedRef.current) { if (ownGlow) { glowOnly(null); ownGlow = false } if (ownTip) { setTip(null); ownTip = false } return }
+      // (item 1763: what's gone out of the scene from under the pointer since its last move let go of: its hand, its tag and magnifier)
+      handSweep()
+      tipSweep()
       if (drag.current || held.current) return
       if (e.buttons) return
       aim(e)

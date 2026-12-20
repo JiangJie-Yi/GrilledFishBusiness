@@ -713,6 +713,9 @@ const inScene = (o: THREE.Object3D) => {
 const sweepHanded = () => {
   for (const o of HANDED) if (!inScene(o)) { HANDED.delete(o); POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1) }
 }
+/** (item 1763) on every move of the pointer (Roasting's, after R3F's own, before it puts the hand up for what's counted): what's been taken
+ * out of the scene from under it let go of, not only as the next thing comes or goes (the hand had stayed up over everything till then) */
+export const handSweep = () => { if (HANDED.size) sweepHanded() }
 /** (item 1763) nothing's under the hand (edit mode's come up: the outs of what was under the pointer aren't heard while it's on) */
 export const handReset = () => { HANDED.clear(); POINTER_HINT.hand = 0 }
 /** handlers for one of those: a hand over it */

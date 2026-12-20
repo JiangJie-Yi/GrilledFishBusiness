@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { partHover, type PartEvent } from '@/scene/interact/partHover'
-import { handOver, handReset, POINTER_HINT } from '@/shops/grill/bar'
+import { handOver, handReset, handSweep, POINTER_HINT } from '@/shops/grill/bar'
+import { TIP_AIM, tipSweep, whoOver } from '@/scene/interact/hoverTip'
+import { cursorOf } from '@/scene/interact/cursors'
 
 // (item 1763, the owner's 「你做的cursor 品質不太OK，且不直覺，請修正，而且有些應該是手卻是放大鏡。」) what the pointer shows over a model's parts,
 // and the pointing hand's count of what's under it
@@ -104,5 +106,66 @@ feature('能點的東西上的手：一件只算一次（第 1763 項）', () =>
       expect(w.mid).toBe(1)
       expect(POINTER_HINT.hand).toBe(0)
     })
+  })
+})
+
+/** the page's body, as much of the page as the pointer's set on (the canvas draws no picture in the test: each kind's plain pointer) */
+function page() {
+  const body = { style: { cursor: '' }, dataset: {} as Record<string, string> } as unknown as HTMLElement
+  ;(globalThis as unknown as { document?: unknown }).document = {
+    body, documentElement: { style: { setProperty: () => {} } }, createElement: () => ({ width: 0, height: 0, getContext: () => null }),
+  }
+  return body
+}
+
+feature('東西在指標下被拿走：名牌、放大鏡、手跟著收起（第 1763 項）', () => {
+  scenario('指著客人時客人出門了（模型被拿出場景，R3F 不叫 onPointerOut），滑鼠再動一下', ({ given, when, then, and }) => {
+    given('指標在一位客人身上：名牌與放大鏡', (w) => {
+      w.body = page()
+      w.scene = new THREE.Scene()
+      w.guest = new THREE.Object3D()
+      w.scene.add(w.guest)
+      whoOver(() => '阿明').onPointerOver({ eventObject: w.guest })
+      w.had = cursorOf(w.body)
+    })
+    when('客人出門、模型拿掉，滑鼠在空地上動了一下', (w) => {
+      w.scene.remove(w.guest)
+      tipSweep()
+    })
+    then('先前是放大鏡', (w) => { expect(w.had).toBe('look') })
+    and('名牌收起、放大鏡拿掉', (w) => {
+      expect(TIP_AIM.obj).toBe(null)
+      expect(cursorOf(w.body)).toBe('')
+      delete (globalThis as unknown as { document?: unknown }).document
+    })
+  })
+  scenario('指著還在的東西：不動它', ({ given, when, then }) => {
+    given('指標在一位還坐著的客人身上', (w) => {
+      w.body = page()
+      w.scene = new THREE.Scene()
+      w.guest = new THREE.Object3D()
+      w.scene.add(w.guest)
+      whoOver(() => '阿明').onPointerOver({ eventObject: w.guest })
+    })
+    when('滑鼠動了一下', () => { tipSweep() })
+    then('名牌與放大鏡都還在', (w) => {
+      expect(TIP_AIM.obj).toBe(w.guest)
+      expect(cursorOf(w.body)).toBe('look')
+      delete (globalThis as unknown as { document?: unknown }).document
+    })
+  })
+  scenario('指著能點的盤子時盤子被收走，滑鼠在原地動一下（沒有指到別的東西）', ({ given, when, then }) => {
+    given('指標在盤子上：手', (w) => {
+      handReset()
+      w.scene = new THREE.Scene()
+      w.plate = new THREE.Object3D()
+      w.scene.add(w.plate)
+      handOver.onPointerOver(handAt(w.plate))
+    })
+    when('盤子收走，滑鼠動一下', (w) => {
+      w.scene.remove(w.plate)
+      handSweep()
+    })
+    then('手收起', () => { expect(POINTER_HINT.hand).toBe(0) })
   })
 })
