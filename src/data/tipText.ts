@@ -50,7 +50,21 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '開店時燈、冷氣、排煙機都在跑；打烊後只剩冰箱、冷凍櫃慢慢走': ['営業中は照明・エアコン・排煙機が回り、閉店後は冷蔵庫と冷凍庫だけがゆっくり進む', 'Open, the lights, the air conditioner and the extractor all run; shut, only the fridges and the freezer tick it on'],
   '洗碗、煮飯、沖馬桶、洗手的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗いの水はみなここを通る', 'The washing up, the rice, the toilets and hand washing all run through it'],
   '冷、溫、熱水，客人自己裝水喝': ['冷水・温水・熱湯、お客さんがセルフで水を汲んで飲む', 'Cold, warm and hot: customers help themselves to a cup'],
-  '杯子在旁邊的架上，用過的放回收盆，外場收去洗': ['コップは隣の台に、使ったものは回収かごへ。ホールが下げて洗う', 'Cups on the stand beside it, used ones in its tub; the floor takes them to wash'],
+  // (item 1792: the paper cups now, on the wall to its right; the stand's for the shop's own; the tube and the bin (their counts: SHAPES))
+  '紙杯在右邊牆上，喝完丟左邊的回收桶': ['紙コップは右の壁に、飲んだら左の回収箱へ', 'Paper cups on the wall to the right, empties in the bin on the left'],
+  紙杯架: ['紙コップホルダー', 'Paper cup dispenser'],
+  紙杯回收桶: ['紙コップ回収箱', 'Paper cup bin'],
+  倉儲正在補紙杯: ['倉庫係が紙コップを補充中', 'The stock keeper is filling it'],
+  沒杯子了: ['コップ切れ', 'Out of cups'],
+  快用完了: ['残りわずか', 'Running low'],
+  點一下補一條: ['クリックで1本補充', 'Click to put a sleeve in'],
+  '沒有備用紙杯：到庫存補貨': ['予備の紙コップなし：在庫から補充', 'No spare cups: restock them'],
+  '客人從下面抽一個，喝完丟旁邊的回收桶': ['お客さんが下から1個取り、飲んだら横の回収箱へ', 'Customers pull one from the bottom and drop it in the bin beside it'],
+  倉儲正在收: ['倉庫係が回収中', 'The stock keeper is emptying it'],
+  '滿了：客人會把杯子帶回座位': ['満杯：お客さんはコップを席に持ち帰る', 'Full: customers take their cups back to their seats'],
+  '快滿了：倉儲會來收': ['もうすぐ満杯：倉庫係が回収に来る', 'Nearly full: the stock keeper will empty it'],
+  點一下把袋子拿去倉庫回收: ['クリックで袋を倉庫の資源ごみへ', 'Click to take the bag to the store room'],
+  '只喝過水的紙杯，資源回收': ['水を飲んだだけの紙コップ、資源ごみ', 'Paper cups used only for water: recycled'],
   // (item 1777: its 20 litre bottle (how much is left, the spares: SHAPES), run dry, being changed)
   沒水了: ['水切れ', 'Out of water'],
   倉儲正在換桶: ['倉庫係がボトルを交換中', 'The stock keeper is changing the bottle'],
@@ -534,6 +548,10 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^桶裝水 ([\d.]+) \/ (\d+) 公升$/, (m) => `ボトル ${m[1]} / ${m[2]} L`, (m) => `Water bottle: ${m[1]} / ${m[2]} L`],
   [/^備用 (\d+) 桶$/, (m) => `予備 ${m[1]} 本`, (m) => `${m[1]} spare`],
   [/^機內還剩 (\d+) 杯$/, (m) => `本体に残り ${m[1]} 杯`, (m) => `${m[1]} cups left in it`],
+  // (item 1792: the paper cups' tube, how many are left in it and the spare sleeves; their bin, how many are in it)
+  [/^杯管裡 (\d+) \/ (\d+) 個$/, (m) => `ホルダーに ${m[1]} / ${m[2]} 個`, (m) => `${m[1]} / ${m[2]} cups in the tube`],
+  [/^備用 (\d+) 條$/, (m) => `予備 ${m[1]} 本`, (m) => `${m[1]} spare sleeves`],
+  [/^紙杯 (\d+) \/ (\d+) 個$/, (m) => `紙コップ ${m[1]} / ${m[2]} 個`, (m) => `${m[1]} / ${m[2]} cups`],
   // (item 1244: who's in the bath upstairs (their tag already in the page's language: SPEAKERS), and their answer to a knock)
   [/^使用中：(.+)在洗澡$/, (m) => `使用中：${m[1]}が入浴中`, (m) => `Occupied: ${m[1]} is in the bath`],
   [/^(.+)在裡面：「有人喔，馬上好。」$/, (m) => `${m[1]}（中から）：「入ってます、すぐ出ます。」`, (m) => `${m[1]}, from inside: "Someone's in. Won't be long."`],

@@ -382,6 +382,11 @@ PIECES_JA['水表'] = '水道メーター'
 PIECES_EN['水表'] = 'Water meter'
 PIECES_JA['飲水機'] = 'ウォーターサーバー'
 PIECES_EN['飲水機'] = 'Water dispenser'
+// (item 1792) the dispenser's paper cups: the tube on the wall they're pulled out of, the bin they're dropped in
+PIECES_JA['紙杯架'] = '紙コップホルダー'
+PIECES_EN['紙杯架'] = 'Paper cup dispenser'
+PIECES_JA['紙杯回收桶'] = '紙コップ回収箱'
+PIECES_EN['紙杯回收桶'] = 'Paper cup bin'
 // (item 1395: the wall TV in the stock room, the front door's camera's picture on it)
 PIECES_JA['倉庫電視'] = '倉庫のテレビ'
 PIECES_EN['倉庫電視'] = 'Stock room TV'

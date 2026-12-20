@@ -53,6 +53,13 @@ import { JUG_GO, JUG_NO_SPARE } from '@/data/waterLines'
 import { CarriedJug, useJugShapes } from '@/shops/grill/decor/waterDispenser'
 import { WATER_JUG, setJug } from '@/shops/grill/decor/waterJugState'
 import { jugSetSound } from '@/shops/grill/sounds/waterJugSound'
+import { binDue, binEmptied, feedSleeve, tubeWants } from '@/game/service/paperCups'
+import { CUPS } from '@/game/stock/cupStock'
+import { BAG_BEATS, BAG_IN_AT, BAG_OUT_AT, BAG_S, DROP_AT, FEED_BEATS, FEED_S, LANDED_AT, bagBendAt, beatOf, capOffAt, feedingAt } from '@/game/staff/cupChores'
+import { CUPS_GO, CUPS_NO_SPARE, CUP_BIN_GO } from '@/data/waterLines'
+import { CUP_BIN_H, CarriedSleeve, SLEEVE_HALF } from '@/shops/grill/decor/cupTube'
+import { PAPER_CUPS, setPaperCups } from '@/shops/grill/decor/paperCupState'
+import { binBagSound, sleeveFeedSound } from '@/shops/grill/sounds/paperCupSound'
 
 /**
  * The stocker (倉儲), there only once one's hired and while the shop's open (drawn as that hire): stands by the crates of drinks at the
@@ -68,6 +75,12 @@ const JUG_STAND = 0.36, JUG_IN = 0.5
 const JUG_AT = new THREE.Vector3(), HUG_HANDS = { left: [0, 0, 0] as Out3, right: [0, 0, 0] as Out3 }
 /** (item 1218) at the fridge's open back, a beat before the first of the drinks in his arms goes in */
 const PUT_AFTER_S = 0.15
+/** (item 1792) the paper cups' sleeve carried before his chest (its middle, his own frame), his hands either side of it that far out; his
+ * left hand at his side with the bin's bag (his frame, at least so high: the bag clear of the floor); his last stretch in to the dispenser's
+ * cups held this far short of where the customers come to it from, while one's up for water; (scratch: the world's, his frame's) */
+const SLEEVE_CARRY = new THREE.Vector3(0.02, 0.42, 0.22), SLEEVE_GRIP = 0.05, BAG_SIDE = new THREE.Vector3(-0.3, 0.3, 0.06), CUP_HOLD_BACK = 0.4
+const CUP_AT = new THREE.Vector3(), CUP_L = new THREE.Vector3(), CUP_R = new THREE.Vector3(), CUP_A = new THREE.Vector3(), CUP_B = new THREE.Vector3()
+const CUP_C = new THREE.Vector3(), CUP_D = new THREE.Vector3(), CUP_E = new THREE.Vector3()
 /** (item 854) taking a case from the stock along the stock room's back wall: how far before him it reaches bent to it (the case's far side,
  * tests/e2e/_stock852.mjs: 0.41 to 0.42 before him at its deepest) and a hair to spare; the most he backs off toward the fridge for it; how
  * far either side of him the stock counts; how long he takes to turn back to the fridge and step up to it (seconds) */
@@ -419,6 +432,16 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   const jug = useRef({ pose: swapPose(), stand: new THREE.Vector3(), in: new THREE.Vector3(), from: new THREE.Vector3(), yaw: 0, last: 0,
     k: 1, h: 0.4, r: 0.12, seat: [0, 0, 0] as Out3, mid: new THREE.Vector3(), hands: { left: new THREE.Vector3(), right: new THREE.Vector3() }, stow: 0 })
   const jugShapes = useJugShapes()
+  // (item 1792: the paper cups' sleeve in his hands and the cups' bin's bag (a copy of the recycling's, its shape and look shared); his way
+  // in to the dispenser's cups and where he stands to the tube on the wall or the bin on the floor (his parent's frame), how long the last
+  // stretch is, the way he faces; their size in his frame (the dispenser's metres to his: the sleeve's, the bag's); the tube's cap's pivot,
+  // where the sleeve's held over its top, the bin's rim (the world's found from them each frame); his hands (the world's); whether this
+  // round's sleeve came out of stock; how far he's set the bag down at home)
+  const sleeveHeld = useRef<THREE.Group>(null), cupBag = useRef<THREE.Group>(null)
+  const cupRun = useRef({ stand: new THREE.Vector3(), from: new THREE.Vector3(), yaw: 0, last: 0, k: 1, bagK: 1,
+    cap: null as THREE.Object3D | null, over: null as THREE.Object3D | null, rim: null as THREE.Object3D | null,
+    hands: { left: new THREE.Vector3(), right: new THREE.Vector3() }, fed: false, stow: 0 })
+  const cupBagObj = useMemo(() => { const o = bags.recycle.clone(); o.visible = true; return o }, [bags])
   /** (item 1553) the food poured out at the drum out front: how much the bag held (of the food bin), whether he's lifted its lid, the clump
    * falling out of the bag (its mesh, when it was let go of on the round's clock, from where, how far it falls, -1 none) and how many have
    * gone in; the drum's mouth and its lid's lip in his frame this frame */
@@ -512,6 +535,132 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     j.r = jugShapes.r * j.k
     j.last = j.in.distanceTo(j.stand)
     return true
+  }
+  /** (item 1792) his way in to the dispenser's paper cups and where he stands to the tube on the wall (to feed it) or the bin (to empty it),
+   * square before it, and their size in his frame: worked out as he sets off (they may have been moved in the editor since); false if it
+   * isn't there */
+  const cupWay = (kind: 'cups' | 'cupBin') => {
+    const o = kind === 'cups' ? PAPER_CUPS.tube : PAPER_CUPS.bin, par = g.current?.parent, r = cupRun.current
+    const keep = o?.getObjectByName(kind === 'cups' ? 'cup-keep' : 'bin-keep'), aim = o?.getObjectByName(kind === 'cups' ? 'cup-lip' : 'bin-rim')
+    if (!o || !par || !keep || !aim) return false
+    o.updateWorldMatrix(true, true)
+    par.updateWorldMatrix(true, false)
+    par.worldToLocal(keep.getWorldPosition(r.stand)).setY(home.y)
+    const at = par.worldToLocal(aim.getWorldPosition(CUP_A))
+    r.yaw = Math.atan2(at.x - r.stand.x, at.z - r.stand.z)
+    // (by the way the customers come to the dispenser: from out in front of it)
+    const from = scene.getObjectByName('water-from')
+    if (from) par.worldToLocal(from.getWorldPosition(r.from)).setY(home.y)
+    else r.from.copy(r.stand)
+    r.last = r.from.distanceTo(r.stand)
+    r.k = o.getWorldScale(CUP_A).x / (par.getWorldScale(CUP_B).x * STAFF_SCALE)
+    // (the bag as long as the bin's deep, near enough: the recycling's bag's own measure to its knot, BAG_KNOT)
+    r.bagK = ((CUP_BIN_H * 0.85) / BAG_KNOT) * r.k
+    r.cap = o.getObjectByName('cup-cap') ?? null
+    r.over = o.getObjectByName('cup-sleeve-at') ?? null
+    r.rim = o.getObjectByName('bin-rim') ?? null
+    return true
+  }
+  /** (item 1792) the paper cups' sleeve and the bin's bag this frame, his hands on them and his bend (game/staff/cupChores): the sleeve held
+   * before him on his way; at the tube, his right hand up to its cap and on it while it's off, the sleeve in his left raised over the tube's
+   * top and let go (the tube draws it going down); at the bin, both hands to its rim, the bag's top gathered up and lifted out by it, into
+   * his left hand at his side; his right shaking a new one into the bin; home with it, set down on the stock room's floor */
+  const cupDraw = (c: StockChore, s: typeof st.current) => {
+    const fig = g.current, r = cupRun.current, sl = sleeveHeld.current, bg = cupBag.current
+    const on = !!fig && (c?.kind === 'cups' || c?.kind === 'cupBin')
+    let sleeveAt: THREE.Vector3 | null = null, bagAt: THREE.Vector3 | null = null, hands = false, lean = 0
+    const L = CUP_L.copy(REST_L), R = CUP_R.copy(REST_R)
+    if (fig && on) {
+      fig.updateWorldMatrix(true, false)
+      const grip = (at: THREE.Vector3, left: boolean, right: boolean) => {
+        const half = SLEEVE_HALF * r.k
+        if (left) L.set(at.x - SLEEVE_GRIP, at.y + half * 0.3, at.z)
+        if (right) R.set(at.x + SLEEVE_GRIP, at.y - half * 0.2, at.z)
+      }
+      if (c?.kind === 'cups') {
+        const carry = CUP_A.copy(SLEEVE_CARRY)
+        if (s.phase === 'take') { if (s.t > TAKE_S * 0.5) { sleeveAt = carry; grip(carry, true, true); hands = true } }
+        else if (s.phase === 'go') { sleeveAt = carry; grip(carry, true, true); hands = true }
+        else if (s.phase === 'work') {
+          const b = beatOf(FEED_BEATS, s.t), k = easeK(b.k)
+          const cap = r.cap ? ownOf(r.cap.getWorldPosition(CUP_B)) : null, over = r.over ? ownOf(r.over.getWorldPosition(CUP_C)) : null
+          hands = true
+          // (his right hand: off the sleeve and up to the cap, on it while it's lifted off and put back, then down)
+          const onSleeve = CUP_D.set(carry.x + SLEEVE_GRIP, carry.y - SLEEVE_HALF * r.k * 0.2, carry.z)
+          if (cap) {
+            if (b.beat === 'reach') R.lerpVectors(onSleeve, cap, k)
+            else if (b.beat === 'down') R.lerpVectors(cap, REST_R, k)
+            else if (b.beat !== 'done') R.copy(cap)
+            reachable(R, 1)
+          }
+          // (the sleeve in his left: held before him, raised over the tube's top and let go into it; his hand back after)
+          if (b.beat === 'reach' || b.beat === 'lift') { sleeveAt = carry; grip(carry, true, false) }
+          else if (b.beat === 'raise' && over) { sleeveAt = CUP_E.lerpVectors(carry, over, k); grip(sleeveAt, true, false) }
+          else if (over && (b.beat === 'drop' || b.beat === 'cap')) {
+            const from = CUP_E.copy(over).set(over.x - SLEEVE_GRIP, over.y + SLEEVE_HALF * r.k * 0.3, over.z)
+            L.lerpVectors(from, REST_L, b.beat === 'drop' ? k * 0.5 : 0.5 + 0.5 * k)
+          }
+          reachable(L, -1)
+        }
+      } else if (c?.kind === 'cupBin') {
+        const hang = BAG_KNOT * r.bagK
+        const side = CUP_A.set(BAG_SIDE.x, Math.max(BAG_SIDE.y, hang + 0.06), BAG_SIDE.z)
+        if (s.phase === 'work') {
+          const b = beatOf(BAG_BEATS, s.t), k = easeK(b.k), rim = r.rim ? ownOf(r.rim.getWorldPosition(CUP_B)) : null
+          lean = 0.34 * bagBendAt(s.t)
+          hands = true
+          if (rim) {
+            // (its rim either side, the bag's top gathered up off it into a knot, lifted out by that straight up, then over to his side)
+            const atL = CUP_C.set(rim.x - 0.08, rim.y, rim.z - 0.02), atR = CUP_D.set(rim.x + 0.08, rim.y, rim.z - 0.02)
+            const knot = CUP_E.set(rim.x, rim.y + 0.02, rim.z)
+            if (b.beat === 'bend') { L.lerpVectors(REST_L, atL, k); R.lerpVectors(REST_R, atR, k) }
+            else if (b.beat === 'gather') {
+              L.lerpVectors(atL, CUP_AT.set(knot.x - KNOT_HALF, knot.y, knot.z), k)
+              R.lerpVectors(atR, CUP_AT.set(knot.x + KNOT_HALF, knot.y, knot.z), k)
+            } else if (b.beat === 'lift') {
+              const up = Math.min(1, b.k / 0.55), over = Math.max(0, (b.k - 0.55) / 0.45)
+              const K = CUP_AT.copy(knot).setY(knot.y + (hang + 0.03) * easeK(up)).lerp(side, easeK(over))
+              bagAt = K
+              L.set(K.x - KNOT_HALF * (1 - over), K.y, K.z)
+              R.set(K.x + KNOT_HALF * (1 - over), K.y, K.z).lerp(REST_R, easeK(over))
+            } else {
+              bagAt = side
+              L.copy(side)
+              // (a new bag shaken out into it: his right hand down into its mouth and back)
+              if (b.beat === 'fresh') R.lerpVectors(REST_R, CUP_D.set(rim.x, rim.y + 0.02, rim.z), Math.sin(Math.PI * b.k))
+            }
+            reachable(L, -1)
+            reachable(R, 1)
+          }
+        } else if (s.phase === 'back') {
+          // (home with it at his side; set down on the floor before him there, his bend down to it and up)
+          hands = true
+          if (r.stow < 1) {
+            const k = easeK(r.stow), down = CUP_C.set(0.05, hang + 0.005, 0.3)
+            bagAt = CUP_B.lerpVectors(side, down, Math.min(1, k * 1.6))
+            L.copy(bagAt)
+            lean = 0.3 * Math.sin(Math.PI * r.stow)
+          }
+        }
+      }
+    }
+    if (sl) {
+      const show = !!sleeveAt
+      if (sl.visible !== show) sl.visible = show
+      if (sleeveAt) { sl.position.copy(sleeveAt); sl.scale.setScalar(r.k) }
+    }
+    if (bg) {
+      const show = !!bagAt
+      if (bg.visible !== show) bg.visible = show
+      if (bagAt) { bg.position.copy(bagAt); bg.scale.setScalar(r.bagK) }
+    }
+    if (!fig) return
+    if (on && hands) {
+      fig.localToWorld(r.hands.left.copy(L))
+      fig.localToWorld(r.hands.right.copy(R))
+      fig.userData.handsAt = r.hands
+    } else if (fig.userData.handsAt === r.hands) fig.userData.handsAt = undefined
+    if (on) fig.userData.lean = lean
   }
   /** (item 1777) a bottle drawn where its pose has it in his frame (its middle, turned about his x; the model's own turn half round, as the one
    * on the seat is to him), or put away */
@@ -1670,6 +1819,12 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         // so the once till it's been changed (it's bought in the stock's supplies))
         const jugNeed = WATER_JUG.seat && !SHOP.leaving && !who.off && !SHOP.closing ? jugWants(WATER_JUG.jug, SUPPLIES.has(JUG)) : null
         if (jugNeed === 'restock' && SHOP.open && WATER_JUG.saidDry !== WATER_JUG.swaps) { WATER_JUG.saidDry = WATER_JUG.swaps; STAFF_SAY.say(who.id, JUG_NO_SPARE) }
+        // (item 1792: the paper cups' tube by it with room for a whole sleeve: one carried up from here and fed in at its top, if there's one
+        // in stock; none, he says so the once till it's been fed (they're bought in the stock's supplies); and the used cups' bin beside it
+        // full enough: its bag taken out and back here to the recycling)
+        const cupsUp = !SHOP.leaving && !who.off && !SHOP.closing
+        const cupNeed = PAPER_CUPS.tube && cupsUp ? tubeWants(PAPER_CUPS.cups, SUPPLIES.has(CUPS)) : null
+        if (cupNeed === 'restock' && SHOP.open && PAPER_CUPS.saidLow !== PAPER_CUPS.feeds) { PAPER_CUPS.saidLow = PAPER_CUPS.feeds; STAFF_SAY.say(who.id, CUPS_NO_SPARE) }
         const next: StockChore = SHOP.leaving || who.off ? (closeBinK ? { kind: 'bin', which: closeBinK } : null) : SHOP.closing ? null : stockerChore({
           rolls: { m: TOILETS.m.room.paper, f: TOILETS.f.room.paper }, wcBusy: { m: busy('m'), f: busy('f') },
           fridgeShort: fridges.map((f) => emptyFillable(placesOf(f.n), FRIDGE_UNITS[f.n].shelves.map((sh) => sh.ids), DRINK_BACK.back)),
@@ -1681,9 +1836,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           // (a bin by the sink full enough to empty (item 208), none of its bags out already)
           bin: SINK_BIN.out ? null : binToEmpty(SINK_BIN.b),
           jug: jugNeed === 'swap',
+          cups: cupNeed === 'feed', cupBin: !!PAPER_CUPS.bin && cupsUp && binDue(PAPER_CUPS.cups),
         })
         const ways = next?.kind === 'bin' ? binWays() : null
-        if (next && !(next.kind === 'roll' && !wcs) && !(next.kind === 'bin' && !ways) && !(next.kind === 'jug' && !jugWay())) {
+        if (next && !(next.kind === 'roll' && !wcs) && !(next.kind === 'bin' && !ways) && !(next.kind === 'jug' && !jugWay())
+          && !((next.kind === 'cups' || next.kind === 'cupBin') && !cupWay(next.kind))) {
           s.chore = next
           s.done = false
           s.slide = 0; s.fill = 0; s.filled = false; s.backOff = NaN; s.shove = 0; s.shut = 0; s.turnNow = false
@@ -1725,6 +1882,16 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             j.stow = 0
             WATER_JUG.busy = true
             STAFF_SAY.say(who.id, JUG_GO)
+          } else if (next.kind === 'cups' || next.kind === 'cupBin') {
+            // (item 1792: up out of the stock room (a sleeve off the shelf first), along the side counter's aisle to the dispenser's paper cups,
+            // in by the way the customers come to it, squared up to the tube on the wall or the bin on the floor; no customer comes for water
+            // meanwhile)
+            const r = cupRun.current
+            set([home.clone(), ...outOfStore(), homeAisle.clone(), r.from.clone(), r.stand.clone()])
+            r.fed = false
+            r.stow = 0
+            PAPER_CUPS.doing = next.kind === 'cups' ? 'feed' : 'empty'
+            STAFF_SAY.say(who.id, next.kind === 'cups' ? CUPS_GO : CUP_BIN_GO)
           } else {
             const seat = seats[next.seat]
             // (beside the stool, on the drawer's side (the customer's left, + along), facing the bar)
@@ -1734,11 +1901,13 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           // (the drinks: first bent to the cartons for a case, then off with it; with the stock room, in there first, the case taken from the
           // stock along its back wall behind him, then turned to the fridge's back)
           // (item 1777: the water bottle taken up off the floor before him first)
-          if ((next.kind === 'drinks' && !storeWay) || next.kind === 'jug') { s.phase = 'take'; s.t = 0 } else { s.phase = 'go'; s.t = 0 }
+          // (item 1792: the paper cups' sleeve off the stock room's shelf before him first)
+          if ((next.kind === 'drinks' && !storeWay) || next.kind === 'jug' || next.kind === 'cups') { s.phase = 'take'; s.t = 0 } else { s.phase = 'go'; s.t = 0 }
         }
       }
-    } else if (s.phase === 'take' && c?.kind === 'jug') {
-      // (item 1777: the full bottle taken up off the stock room's floor before him, hugged to carry (jugDraw))
+    } else if (s.phase === 'take' && (c?.kind === 'jug' || c?.kind === 'cups')) {
+      // (item 1777: the full bottle taken up off the stock room's floor before him, hugged to carry (jugDraw); item 1792: or a sleeve of the
+      // paper cups off the shelf, held before him (cupDraw))
       s.t += dt
       s.yaw += Math.atan2(Math.sin(s.face - s.yaw), Math.cos(s.face - s.yaw)) * Math.min(1, dt * 4)
       if (s.t >= TAKE_S) { s.phase = 'go'; s.t = 0 }
@@ -1782,8 +1951,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const toBins = c?.kind === 'bin' && (s.leg === 0 || s.leg === 4) && s.len - s.d < BIN_HOLD
       // (item 1777: the last stretch in to the water dispenser held, facing it, while a customer's still up for water)
       const toJug = c?.kind === 'jug' && s.len - s.d <= jug.current.last + 0.02 && WATER_JUG.guests > 0
+      // (item 1792: and to its paper cups, a little short of where the customers come to it from)
+      const toCups = (c?.kind === 'cups' || c?.kind === 'cupBin') && s.len - s.d <= cupRun.current.last + CUP_HOLD_BACK && WATER_JUG.guests > 0
       if (toBins && sinkBinsBusy('stock')) { /* waiting a step short of them */ }
       else if (toJug) { s.yaw = jug.current.yaw; waits = true }
+      else if (toCups) { s.yaw = cupRun.current.yaw; waits = true }
       else {
         if (toBins) atSinkBins('stock')
         if (walk()) { s.phase = storeWay && c?.kind === 'drinks' ? 'take' : 'work'; s.t = 0 }
@@ -2057,7 +2229,41 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         if (g.current && was < SWAP_BEATS[0][2] && s.t >= SWAP_BEATS[0][2]) jugSetSound(g.current.getWorldPosition(JUG_AT), true)
         if (g.current && was < SWAP_BEATS[3][2] && s.t >= SWAP_BEATS[3][2]) jugSetSound(g.current.getWorldPosition(JUG_AT), false)
         if (s.t >= SWAP_S) { s.phase = 'back'; s.turnNow = false; WATER_JUG.busy = false }
-      } else {
+      } else if (c.kind === 'cups' || c.kind === 'cupBin') {
+        // (item 1792: squared up to the tube on the wall: its cap lifted off, a sleeve let go in at its top, its cups down onto the stack, the
+        // cap back on; or to the bin beside the dispenser: its bag of used cups lifted out, a new one put in (game/staff/cupChores))
+        const r = cupRun.current, was = s.t - dt
+        s.yaw = r.yaw
+        s.pos.copy(r.stand)
+        if (c.kind === 'cups') {
+          PAPER_CUPS.capOff = capOffAt(s.t)
+          if (was < DROP_AT && s.t >= DROP_AT) {
+            // (let go into the tube, if there's one in the stock for him to have brought)
+            r.fed = SUPPLIES.has(CUPS) > 0
+            if (r.fed && PAPER_CUPS.tube) sleeveFeedSound(PAPER_CUPS.tube.getWorldPosition(CUP_AT))
+          }
+          PAPER_CUPS.feeding = r.fed ? feedingAt(s.t) : -1
+          if (r.fed && was < LANDED_AT && s.t >= LANDED_AT) {
+            // (down on the stack: out of the stock and its cups the tube's at once, the stack settling from a step up; a day's end saved on
+            // his way over finds it still in the stock room, and taken off it before it's down (gone home), it's still there)
+            if (SUPPLIES.take(CUPS, 1)) {
+              setPaperCups(feedSleeve(PAPER_CUPS.cups))
+              PAPER_CUPS.feeds++
+              PAPER_CUPS.drops++
+            }
+            r.fed = false
+          }
+          if (s.t >= FEED_S) { s.phase = 'back'; PAPER_CUPS.doing = null; PAPER_CUPS.capOff = 0; PAPER_CUPS.feeding = -1 }
+        } else {
+          if (was < BAG_OUT_AT && s.t >= BAG_OUT_AT) {
+            PAPER_CUPS.bagOut = true
+            setPaperCups(binEmptied(PAPER_CUPS.cups))
+            if (PAPER_CUPS.bin) binBagSound(PAPER_CUPS.bin.getWorldPosition(CUP_AT))
+          }
+          if (was < BAG_IN_AT && s.t >= BAG_IN_AT) { PAPER_CUPS.bagOut = false; if (PAPER_CUPS.bin) bagRustle(PAPER_CUPS.bin.getWorldPosition(CUP_AT), 0.5) }
+          if (s.t >= BAG_S) { s.phase = 'back'; PAPER_CUPS.doing = null; PAPER_CUPS.bagOut = false; r.stow = 0 }
+        }
+      } else if (c.kind === 'tissue') {
         // (the drawer out, the box in it changed for a spare, the drawer back in)
         const seat = seats[c.seat]
         const at = seat.mid
@@ -2085,6 +2291,13 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         waits = true
         s.yaw += Math.atan2(Math.sin(s.face - s.yaw), Math.cos(s.face - s.yaw)) * Math.min(1, dt * 4)
         if (j.stow >= 1 && g.current) jugSetSound(g.current.getWorldPosition(JUG_AT), false)
+      } else if (arrived && c?.kind === 'cupBin' && cupRun.current.stow < 1) {
+        // (item 1792: home with the bag of used paper cups: set down on the stock room's floor with the recycling, then standing by)
+        const r = cupRun.current
+        r.stow = Math.min(1, r.stow + dt / STOW_S)
+        waits = true
+        s.yaw += Math.atan2(Math.sin(s.face - s.yaw), Math.cos(s.face - s.yaw)) * Math.min(1, dt * 4)
+        if (r.stow >= 1 && g.current) bagThud(g.current.getWorldPosition(CUP_AT))
       } else if (arrived) {
         s.phase = 'idle'
         s.t = 0
@@ -2110,8 +2323,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // his place, and come to take a case till it's in them (item 854: held out they went into the cartons, the fridges' backs and the milk
     // crates); held out as before going about the shop (down at his sides there, his left hand went 22 cm into the cats' stand at the door))
     const inStore = !!storeWay && behindOf(s.pos) > 0.15
-    // (item 1777: never down with a water bottle in them)
-    if (g.current) g.current.userData.handsDown = c?.kind === 'jug' && s.phase !== 'idle' ? false
+    // (item 1777: never down with a water bottle in them; item 1792: nor with the paper cups' sleeve or their bin's bag)
+    const cupHands = (c?.kind === 'cups' && s.phase !== 'idle' && s.phase !== 'back') || (c?.kind === 'cupBin' && (s.phase === 'work' || s.phase === 'back'))
+    if (g.current) g.current.userData.handsDown = (c?.kind === 'jug' && s.phase !== 'idle') || cupHands ? false
       : settling || away.current.go || ((s.phase === 'go' || s.phase === 'back') && inStore) || (s.phase === 'take' && !inArms())
       || (c?.kind === 'drinks' && s.phase === 'work' && s.filled && !inArms())
     // (at a toilet's door: near enough to have it open; in, past it)
@@ -2148,6 +2362,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     if (g.current) holdHands(g.current, inArms())
     // (item 1777: the water dispenser's bottles in his arms or set down by him, his hands on them)
     jugDraw(c, s)
+    // (item 1792: the paper cups' sleeve, the bin's bag; and the tube and the bin let go of should he be taken off them (gone home mid-round))
+    cupDraw(c, s)
+    // (his chore as it is now, not as the frame began: one taken on this frame (`s.chore = next` above) is his already, its `doing` kept)
+    const cupChore = s.chore?.kind === 'cups' || s.chore?.kind === 'cupBin'
+    if (PAPER_CUPS.doing && !cupChore) { PAPER_CUPS.doing = null; PAPER_CUPS.capOff = 0; PAPER_CUPS.feeding = -1; PAPER_CUPS.bagOut = false }
     // (what he's at, over his head (the owner's: standing about, nobody could tell): as words, the run's share done while it's under way)
     const el = statusEl.current
     if (el) {
@@ -2156,11 +2375,17 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const pct = (k: number) => ` ${Math.round(Math.min(1, k) * 100)}%`
       const slacking = s.phase === 'idle' && activityOf(STAFF_IDLE.get(who.id)) === 'slack'
       const text = s.phase === 'idle' ? (s.t % 14 > 9 && !slacking ? tl3('庫存清點中', '在庫チェック中', 'Counting stock') : tl3('待命', '待機中', 'Standing by'))
-        : s.phase === 'take' ? (c?.kind === 'jug' ? tl3('搬桶裝水', 'ボトル運搬中', 'Carrying a water bottle') : tl3('取貨中', '荷出し中', 'Picking up a case'))
+        : s.phase === 'take' ? (c?.kind === 'jug' ? tl3('搬桶裝水', 'ボトル運搬中', 'Carrying a water bottle')
+          : c?.kind === 'cups' ? tl3('拿紙杯', '紙コップを出す', 'Taking out paper cups') : tl3('取貨中', '荷出し中', 'Picking up a case'))
+        // (item 1792: the used paper cups' bag carried back to the recycling)
+        : s.phase === 'back' && c?.kind === 'cupBin' ? tl3('紙杯拿去回收', '紙コップを回収へ', 'Taking the cups to recycling')
         : s.phase === 'back' ? tl3('返回待命', '戻り中', 'Heading back')
         : c?.kind === 'drinks' ? (s.phase === 'work' ? tl3('補貨中', '補充中', 'Restocking') + pct(loadDone()) : tl3('搬運飲料中', '飲み物運搬中', 'Carrying drinks'))
         // (item 1777: the water dispenser's bottle carried over and changed)
         : c?.kind === 'jug' ? (s.phase === 'work' ? tl3('更換桶裝水', 'ボトル交換', 'Changing the water bottle') + pct(s.t / SWAP_S) : tl3('搬桶裝水', 'ボトル運搬中', 'Carrying a water bottle'))
+        // (item 1792: the paper cups' tube fed, their bin emptied)
+        : c?.kind === 'cups' ? (s.phase === 'work' ? tl3('補紙杯', '紙コップ補充', 'Filling the cup tube') + pct(s.t / FEED_S) : tl3('搬紙杯', '紙コップ運搬中', 'Carrying paper cups'))
+        : c?.kind === 'cupBin' ? (s.phase === 'work' ? tl3('收紙杯回收袋', '回収袋の交換', 'Changing the cup bin bag') + pct(s.t / BAG_S) : tl3('去收紙杯', '紙コップ回収へ', 'Going for the cup bin'))
         : c?.kind === 'roll' ? (rolling(c.who) ? tl3('更換衛生紙', 'トイレ紙交換', 'Changing the toilet roll') : tl3('補充洗手間用品', 'トイレ用品の補充', 'Restocking the washroom'))
           + (s.phase === 'work' ? pct(s.t / 2.8) : '')
         : c?.kind === 'bin' ? (s.leg === 3 ? tl3('換新垃圾袋', 'ゴミ袋の交換', 'Putting in a new bag')
@@ -2184,13 +2409,15 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // beat has them)
     binPose(c, s, dt)
     // (item 854: his hands out for what's in them (StaffFigure's carrying), at his sides going with nothing)
-    if (g.current) g.current.userData.carry = !!(inArms() || holds || h.bag?.visible)
+    if (g.current) g.current.userData.carry = !!(inArms() || holds || h.bag?.visible || sleeveHeld.current?.visible || cupBag.current?.visible)
   })
   // (shut, nothing of his left about: no drawer held out, no toilet waiting on him)
   useEffect(() => () => {
     STOCKER_WC.who = null; STOCKER_WC.near = false; STOCKER_WC.inside = false; DRAWER_HELD.clear(); for (const f of FRIDGE_STATE) { f.stocker = false; f.rearBy = null }
     // (item 1777: the water dispenser's bottle back on its seat as it was, its customers free to come to it)
     WATER_JUG.busy = false; WATER_JUG.off = false
+    // (item 1792: the paper cups' tube capped and the bin's bag in, their customers free to come to them)
+    PAPER_CUPS.doing = null; PAPER_CUPS.capOff = 0; PAPER_CUPS.feeding = -1; PAPER_CUPS.bagOut = false
     unload(null)
     // (a bin's bag he had out: put back in as it was (gone home or let go mid-round), the bin as he left it)
     SINK_BIN.out = null
@@ -2207,6 +2434,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       {/* (item 1777: the water dispenser's bottles: the full one he brings, the empty one he takes away) */}
       <group ref={jugFull} visible={false}><CarriedJug full /></group>
       <group ref={jugEmpty} visible={false}><CarriedJug full={false} /></group>
+      {/* (item 1792: the paper cups' sleeve he feeds the tube by the dispenser, the bag of used ones he takes out of their bin) */}
+      <group ref={sleeveHeld} visible={false}><CarriedSleeve /></group>
+      <group ref={cupBag} visible={false}><primitive object={cupBagObj} /></group>
       {/* (item 1542: the recycling sorted at the bins out front: the thing in his hand, a PET bottle's cap, the last let go of falling in) */}
       {[0, 1, 2].map((j) => <mesh key={j} ref={(m) => { shaken.current[j] = m }} geometry={j === 1 ? CAP_GEO : ITEM_GEO[0]} material={j === 1 ? CAP_MAT : ITEM_MAT[0]} visible={false} />)}
       {/* (a bin's bag by its knot in his hands, hanging below them; or the new ones' roll (item 208)) */}

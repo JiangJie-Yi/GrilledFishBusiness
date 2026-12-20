@@ -1,0 +1,350 @@
+import { memo, useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
+import { StaticBatch } from '@/scene/render/StaticBatch'
+import { HOVER } from '@/scene/interact/hoverGlow'
+import { aimTip, setTip } from '@/scene/interact/hoverTip'
+import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
+import { paused, tick } from '@/scene/kit/speed'
+import { SUPPLIES } from '@/shops/grill/bar'
+import { getEdit } from '@/shops/grill/edit'
+import { BIN_MOST, SLEEVE, TUBE_LOW, TUBE_MOST, binDue, binEmptied, binLevel, binRoom, feedSleeve } from '@/game/service/paperCups'
+import { CUPS } from '@/game/stock/cupStock'
+import { stackDrop } from '@/game/guests/waterErrand'
+import { binBagSound, cupTossSound, sleeveFeedSound, stackDropSound } from '@/shops/grill/sounds/paperCupSound'
+import { useModel } from './meters'
+import { PAPER_CUPS, setPaperCups } from './paperCupState'
+import { JUG_BACK, JUG_FRONT, JUG_ORDER } from './waterJugLook'
+import { WATER_PIC_MAT } from './waterPic'
+import { DISP_SCALE, useJugShapes } from './waterDispenser'
+
+/**
+ * (item 1792, the owner's 「飲水機細節再多一些，然後杯子要像台灣小吃那樣，從牆壁上取。」) The water dispenser's paper cups, as a Taiwanese
+ * 小吃店 has them: a clear tube on the wall to the right of the dispenser's cup stand, the cups in it mouth down and nested, the bottom one's rim
+ * on the grey collar's lip at its foot (game/service/paperCups: how many there are). A customer up for water (GuestBar3D's 'water' errand,
+ * game/guests/waterErrand) puts a hand up to its foot and tugs the bottom one out (PAPER_CUPS.slide: it gives a little, then comes free), and
+ * the rest drop onto the lip a step and settle (stackDrop); fills it at the taps; drinks it there and drops it in the bin beside the
+ * dispenser, or takes it back to their place. The stock keeper (guestbar/stocker) lifts the tube's cap and feeds a new sleeve in at its top
+ * once there's room for a whole one, and takes the bin's bag back to the stock room's recycling once it's full enough; with nobody hired, a
+ * click does either. blender/cuptube.py makes them (cupTube.glb, metres; drawn at the dispenser's size, DISP_SCALE).
+ */
+const TUBE_URL = import.meta.env.BASE_URL + 'models/cupTube.glb'
+useGLTF.preload(TUBE_URL)
+/** (blender/cuptube.py) a cup's height and the step between two nested ones; the bottom cup's rim where it rests on the collar's lip, the
+ * tube's axis out from the wall, its top; a sleeve's length */
+export const CUP_H = 0.082
+const STEP = 0.007, RIM_Y = 0.016, TUBE_Z = 0.061, TUBE_Y1 = 0.299, SLEEVE_LEN = (SLEEVE - 1) * STEP + CUP_H
+/** (the same) half a sleeve's length (the stock keeper's hands on it, guestbar/stocker) */
+export const SLEEVE_HALF = SLEEVE_LEN / 2
+/** (the same) the bin's height (its bag's in the stock keeper's hands that long); its heap's top's foot at rest, and how far up it's raised
+ * full (to 4 cm under the rim) */
+export const CUP_BIN_H = 0.36
+const BIN_H = CUP_BIN_H, HEAP_Y = 0.032, HEAP_RISE = BIN_H - 0.04 - (HEAP_Y + 0.03)
+/** where a customer stands to the tube (the dispenser's side of it, out past the cup stand's corner, its foot a reach before them) and to the
+ * bin (out in front of it, to its right), in each one's frame */
+export const TUBE_STAND: [number, number, number] = [0.08, 0, 0.44], BIN_STAND: [number, number, number] = [0.05, 0, 0.405]
+/** where the stock keeper stands to them (square before each) */
+export const TUBE_KEEP: [number, number, number] = [0.07, 0, 0.46], BIN_KEEP: [number, number, number] = [0, 0, 0.38]
+/** (the stock keeper's sleeve) its middle over the tube's top as it's let go into it, and how long the cups take to slide down (s) */
+export const SLEEVE_START = TUBE_Y1 + SLEEVE_LEN / 2 - 0.03
+/** the tube's cap: its middle (its skirt's), and how far up and out it's lifted off (its frame's metres) */
+const CAP_Y = TUBE_Y1 + 0.003, CAP_UP = 0.07, CAP_OUT = 0.06
+/** a cup dropped into the bin: how long it falls at most (s) */
+const FALL_S = 0.45
+/** a pull not told for so long (ms: the customer taken off it) is let go of, the cup back up in the tube; not while the game's paused
+ * (developer mode during business: nobody's telling it anything then, the cup held where it was) */
+const SLIDE_STALE = 300
+
+/** the paper's look (the cups, the bin's heap: their picture and its relief) and the stack's (its rims repeated: one a step), and the tube's
+ * own copy of that, its repeats as many as the cups in it; given the model's pictures once it's loaded (cupLooks) */
+const toon = (name: string) => { const m = new THREE.MeshToonMaterial({ color: '#ffffff' }); m.name = name; return m }
+export const PAPER_MAT = toon('PaperCupPaper')
+export const STACK_MAT = toon('PaperCupStack')
+const TUBE_STACK_MAT = toon('PaperCupStackTube')
+export type CupLooks = { cup: THREE.BufferGeometry; stack: THREE.BufferGeometry; sleeve: THREE.BufferGeometry }
+let LOOKS: CupLooks | null = null
+/** the cup's, the stack's and the sleeve's shapes out of the loaded model (once; the materials given their pictures then), or null: no model */
+function cupLooks(scene: THREE.Object3D): CupLooks | null {
+  if (LOOKS) return LOOKS
+  const cup = scene.getObjectByName('PaperCup') as THREE.Mesh | undefined, stack = scene.getObjectByName('CupStack') as THREE.Mesh | undefined
+  const sleeve = scene.getObjectByName('CupSleeve') as THREE.Mesh | undefined
+  if (!cup?.isMesh || !stack?.isMesh || !sleeve?.isMesh) return null
+  const paper = cup.material as THREE.MeshStandardMaterial, rims = stack.material as THREE.MeshStandardMaterial
+  PAPER_MAT.map = paper.map
+  PAPER_MAT.normalMap = paper.normalMap
+  if (paper.normalMap) PAPER_MAT.normalScale.copy(paper.normalScale)
+  for (const m of [STACK_MAT, TUBE_STACK_MAT]) {
+    // (the tube's its own copy of the picture (the same pixels, one upload): its repeats changed as cups go)
+    const map = rims.map ? (m === STACK_MAT ? rims.map : rims.map.clone()) : null
+    if (map) { map.wrapS = THREE.RepeatWrapping; map.wrapT = THREE.RepeatWrapping; map.needsUpdate = true }
+    m.map = map
+  }
+  for (const m of [PAPER_MAT, STACK_MAT, TUBE_STACK_MAT]) m.needsUpdate = true
+  LOOKS = { cup: cup.geometry, stack: stack.geometry, sleeve: sleeve.geometry }
+  return LOOKS
+}
+export function useCupLooks() {
+  const gltf = useGLTF(TUBE_URL) as unknown as { scene: THREE.Group }
+  return useMemo(() => cupLooks(gltf.scene), [gltf])
+}
+const noHit = () => {}
+
+/** what the tube says pointed at: how many are in it and the spare sleeves; low, a click feeds one (or there's none to); the stock keeper at it */
+function tubeSays() {
+  const c = PAPER_CUPS.cups, spares = SUPPLIES.has(CUPS)
+  const lines = [`杯管裡 ${c.tube} / ${TUBE_MOST} 個${spares >= 0 ? `・備用 ${spares} 條` : ''}`]
+  if (PAPER_CUPS.doing === 'feed') lines.push('倉儲正在補紙杯')
+  else if (c.tube <= TUBE_LOW) lines.push(`${c.tube === 0 ? '沒杯子了' : '快用完了'}・${spares === 0 ? '沒有備用紙杯：到庫存補貨' : '點一下補一條'}`)
+  lines.push('客人從下面抽一個，喝完丟旁邊的回收桶')
+  return lines.join('｜')
+}
+const canFeed = () => PAPER_CUPS.cups.tube <= TUBE_LOW && !PAPER_CUPS.doing && SUPPLIES.has(CUPS) > 0
+const AT = new THREE.Vector3()
+/** a sleeve fed in at a click (nobody to do it, or the player first): the cups in, the stack settling, the sleeve's sound */
+function feedNow() {
+  if (!canFeed() || !SUPPLIES.take(CUPS, 1)) return false
+  setPaperCups(feedSleeve(PAPER_CUPS.cups))
+  PAPER_CUPS.feeds++
+  PAPER_CUPS.drops++
+  if (PAPER_CUPS.tube) sleeveFeedSound(PAPER_CUPS.tube.getWorldPosition(AT))
+  return true
+}
+/** what the bin says pointed at: how many are in it; full, the customers take theirs back to their places; a click empties it */
+function binSays() {
+  const c = PAPER_CUPS.cups
+  const lines = [`紙杯 ${c.bin} / ${BIN_MOST} 個`]
+  if (PAPER_CUPS.doing === 'empty') lines.push('倉儲正在收')
+  else if (!binRoom(c)) lines.push('滿了：客人會把杯子帶回座位')
+  else if (binDue(c)) lines.push('快滿了：倉儲會來收')
+  if (c.bin > 0 && !PAPER_CUPS.doing) lines.push('點一下把袋子拿去倉庫回收')
+  lines.push('只喝過水的紙杯，資源回收')
+  return lines.join('｜')
+}
+const canEmpty = () => PAPER_CUPS.cups.bin > 0 && !PAPER_CUPS.doing
+function emptyNow() {
+  if (!canEmpty()) return false
+  setPaperCups(binEmptied(PAPER_CUPS.cups))
+  if (PAPER_CUPS.bin) binBagSound(PAPER_CUPS.bin.getWorldPosition(AT))
+  return true
+}
+type Ev = { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }
+const saysOf = (title: string, says: () => string, can: () => boolean, act: () => boolean) => {
+  const tip = () => setTip({ title, hint: says() })
+  return {
+    onPointerOver: (e: Ev) => {
+      e.stopPropagation()
+      if (HOVER.paused) return
+      aimTip(e)
+      tip()
+      if (can() && !getEdit().on) setCursor(document.body, 'point')
+      else lookOn()
+    },
+    onPointerOut: () => { if (HOVER.paused) return; setTip(null); lookOff(); setCursor(document.body, '') },
+    onClick: (e: Ev) => {
+      if (HOVER.paused || getEdit().on) return
+      e.stopPropagation()
+      if (!act()) return
+      tip()
+      setCursor(document.body, '')
+      lookOn()
+    },
+  }
+}
+const TUBE_SAYS = saysOf('紙杯架', tubeSays, canFeed, feedNow)
+const BIN_SAYS = saysOf('紙杯回收桶', binSays, canEmpty, emptyNow)
+
+/** a cup drawn mouth down with its rim at `rim` (its frame's y), on the tube's axis */
+const downAt = (o: THREE.Object3D, rim: number) => { o.position.set(0, rim + CUP_H, TUBE_Z); o.rotation.set(Math.PI, 0, 0) }
+
+/**
+ * The tube on the wall (its back on the wall at z 0, its axis TUBE_Z out from it, the bottom cup's rim RIM_Y up, its front toward +z), and
+ * what's in it as it is: the stack's body (its rims repeated, as many as there are under the top one), the top cup whole over it; the bottom
+ * one as it's pulled out of it, the stack settling after; the cap lifted off and a sleeve going in at the top while the stock keeper feeds it.
+ * Its marks: `cup-front` (where a customer stands to it), `cup-lip` (the bottom cup's rim's middle, where the hand goes), `cup-keep` (where
+ * the stock keeper stands), `cup-top` (the tube's top's middle).
+ */
+export function CupTube() {
+  const looks = useCupLooks()
+  // (its shell the bottle's plastic: the bottle's materials given their pictures first)
+  useJugShapes()
+  const { model, apart } = useModel(TUBE_URL, 'CupTube', { TubeClear: JUG_FRONT, CupTubePic: WATER_PIC_MAT }, /^(TubeShell|TubeLabel)$/, ['TubeShell', 'TubeCap'])
+  const [shell, cap] = apart
+  // (its shell drawn twice: its far wall, through its near one (the bottle's way), after the cups in it)
+  const back = useMemo(() => {
+    const m = shell as THREE.Mesh
+    if (!m.isMesh) return null
+    m.renderOrder = JUG_ORDER.front
+    const b = new THREE.Mesh(m.geometry, JUG_BACK)
+    b.name = 'TubeShellInside'
+    b.renderOrder = JUG_ORDER.back
+    b.raycast = noHit
+    return b
+  }, [shell])
+  const body = useRef<THREE.Mesh>(null), top = useRef<THREE.Mesh>(null), pulled = useRef<THREE.Mesh>(null), sleeve = useRef<THREE.Mesh>(null)
+  const group = useRef<THREE.Group>(null), capPivot = useRef<THREE.Group>(null)
+  useEffect(() => {
+    const g = group.current
+    PAPER_CUPS.tube = g
+    return () => { if (PAPER_CUPS.tube === g) PAPER_CUPS.tube = null }
+  }, [])
+  const live = useRef({ drops: PAPER_CUPS.drops, since: 9, m: -1, lift: -1, slide: -1, cap: -1, feed: -2, feedTo: 0, landed: false })
+  useFrame((_, dt) => {
+    const L = live.current, c = PAPER_CUPS.cups
+    L.since += tick(dt)
+    if (PAPER_CUPS.drops !== L.drops) {
+      L.drops = PAPER_CUPS.drops
+      L.since = 0
+      if (group.current) stackDropSound(group.current.getWorldPosition(AT))
+    }
+    // (being pulled: the rest stood where they were, a step up; else settling onto the lip after a drop)
+    const slide = paused() || performance.now() - PAPER_CUPS.slideAt < SLIDE_STALE ? PAPER_CUPS.slide : 0, pulling = slide > 0
+    const m = Math.max(0, c.tube - (pulling ? 1 : 0)), lift = pulling ? STEP : L.since < 0.4 ? STEP * stackDrop(L.since) : 0
+    if (m !== L.m || lift !== L.lift) {
+      L.m = m; L.lift = lift
+      const b = body.current, t = top.current
+      if (b) {
+        b.visible = m >= 2
+        if (m >= 2) {
+          b.position.set(0, RIM_Y + lift, TUBE_Z)
+          b.scale.set(1, (m - 1) * STEP, 1)
+          if (TUBE_STACK_MAT.map) TUBE_STACK_MAT.map.repeat.set(1, m - 1)
+        }
+      }
+      if (t) { t.visible = m >= 1; if (m >= 1) downAt(t, RIM_Y + lift + (m - 1) * STEP) }
+    }
+    if (slide !== L.slide) {
+      L.slide = slide
+      const p = pulled.current
+      if (p) { p.visible = pulling; if (pulling) downAt(p, RIM_Y - slide * CUP_H) }
+    }
+    // (its cap lifted up and out in the stock keeper's hand (turned up a little about its own middle), and back)
+    const k = PAPER_CUPS.capOff, cp = capPivot.current
+    if (k !== L.cap && cp) {
+      L.cap = k
+      cp.position.set(0, CAP_Y + CAP_UP * k, TUBE_Z + CAP_OUT * k)
+      cp.rotation.x = -0.5 * k
+    }
+    // (a sleeve let go into its top: down it, faster as it goes, onto the stack's top)
+    const f = PAPER_CUPS.feeding, s = sleeve.current
+    if (f !== L.feed && s) {
+      if (L.feed < 0 && f >= 0) L.feedTo = RIM_Y + m * STEP + SLEEVE_LEN / 2
+      L.feed = f
+      s.visible = f >= 0
+      if (f >= 0) s.position.set(0, SLEEVE_START + (L.feedTo - SLEEVE_START) * f * f, TUBE_Z)
+    }
+  })
+  return (
+    <group ref={group} name="look-cuptube" scale={DISP_SCALE}>
+      <StaticBatch plain><group {...TUBE_SAYS}><primitive object={model} /></group></StaticBatch>
+      <primitive object={shell} {...TUBE_SAYS} />
+      {back && <primitive object={back} />}
+      {/* (its cap about its own middle (the model's is the tube's foot): lifted off by its middle, the stock keeper's hand on it, `cup-cap`) */}
+      <group ref={capPivot} name="cup-cap" position={[0, CAP_Y, TUBE_Z]} {...TUBE_SAYS}><primitive object={cap} position={[0, -CAP_Y, -TUBE_Z]} /></group>
+      {looks && (
+        <>
+          <mesh ref={body} name="cup-stack" geometry={looks.stack} material={TUBE_STACK_MAT} raycast={noHit} visible={false} />
+          <mesh ref={top} name="cup-stack-top" geometry={looks.cup} material={PAPER_MAT} raycast={noHit} visible={false} />
+          <mesh ref={pulled} name="cup-pulled" geometry={looks.cup} material={PAPER_MAT} raycast={noHit} visible={false} />
+          <mesh ref={sleeve} name="cup-sleeve-in" geometry={looks.sleeve} material={STACK_MAT} raycast={noHit} visible={false} />
+        </>
+      )}
+      <group name="cup-front" position={TUBE_STAND} userData={{ marker: true }} />
+      <group name="cup-keep" position={TUBE_KEEP} userData={{ marker: true }} />
+      <group name="cup-lip" position={[0, RIM_Y, TUBE_Z]} userData={{ marker: true }} />
+      {/* (and where the bottom cup's rim is once it's out, in the hand pulling it) */}
+      <group name="cup-lip-out" position={[0, RIM_Y - CUP_H, TUBE_Z]} userData={{ marker: true }} />
+      <group name="cup-top" position={[0, TUBE_Y1, TUBE_Z]} userData={{ marker: true }} />
+      <group name="cup-sleeve-at" position={[0, SLEEVE_START, TUBE_Z]} userData={{ marker: true }} />
+    </group>
+  )
+}
+
+/**
+ * The bin for the used cups beside the dispenser (its foot's middle at the origin, its front toward +z): the cups in it a heap raised as it
+ * fills (none drawn with its bag lifted out); a cup let go of over it falling in. Its marks: `bin-front` (where a customer stands to it),
+ * `bin-mouth` (over its opening, where a cup's let go), `bin-keep` (where the stock keeper stands), `bin-rim` (its rim's middle).
+ */
+export function CupBin() {
+  const looks = useCupLooks()
+  const { model, apart } = useModel(TUBE_URL, 'CupBin', { CupTubePic: WATER_PIC_MAT, PaperCupPaper: PAPER_MAT }, /^(BinLabel|BinHeap)$/, ['BinHeap'])
+  const [heap] = apart
+  const fall = useRef<THREE.Mesh>(null), group = useRef<THREE.Group>(null)
+  useEffect(() => {
+    const g = group.current
+    PAPER_CUPS.bin = g
+    return () => { if (PAPER_CUPS.bin === g) PAPER_CUPS.bin = null }
+  }, [])
+  const live = useRef({ level: -1, at: -1e9, from: new THREE.Vector3(), spin: 0 })
+  useFrame(() => {
+    const L = live.current, c = PAPER_CUPS.cups
+    const level = PAPER_CUPS.bagOut || c.bin <= 0 ? 0 : binLevel(c)
+    if (level !== L.level) {
+      L.level = level
+      heap.visible = level > 0
+      heap.position.y = HEAP_RISE * level
+    }
+    // (a cup let go of over it: from the hand, down into it (faster as it falls, turning over a little), gone onto the heap)
+    const f = PAPER_CUPS.fall, o = fall.current, g = group.current
+    if (!o || !g) return
+    if (f.at !== L.at) {
+      L.at = f.at
+      g.updateWorldMatrix(true, false)
+      g.worldToLocal(L.from.copy(f.from))
+      L.spin = (Math.random() - 0.5) * 2.4
+    }
+    const t = (performance.now() - L.at) / 1000
+    const land = HEAP_Y + 0.03 + HEAP_RISE * level
+    const y = L.from.y - 4.9 * (t * t) / DISP_SCALE
+    if (t < 0 || t > FALL_S || y < land) {
+      if (o.visible) { o.visible = false; if (t <= FALL_S + 0.1) cupTossSound(g.getWorldPosition(AT), level < 0.1) }
+      return
+    }
+    const k = Math.min(1, t / 0.3)
+    o.visible = true
+    o.position.set(L.from.x * (1 - k), y, L.from.z * (1 - k))
+    o.rotation.set(L.spin * t * 2, 0, 0.6 * t)
+  })
+  return (
+    <group ref={group} name="look-cupbin" scale={DISP_SCALE}>
+      <StaticBatch plain><group {...BIN_SAYS}><primitive object={model} /></group></StaticBatch>
+      <primitive object={heap} />
+      {looks && <mesh ref={fall} name="cup-falling" geometry={looks.cup} material={PAPER_MAT} raycast={noHit} visible={false} />}
+      <group name="bin-front" position={BIN_STAND} userData={{ marker: true }} />
+      <group name="bin-keep" position={BIN_KEEP} userData={{ marker: true }} />
+      <group name="bin-mouth" position={[0, BIN_H + 0.06, 0]} userData={{ marker: true }} />
+      <group name="bin-rim" position={[0, BIN_H, 0]} userData={{ marker: true }} />
+    </group>
+  )
+}
+
+/** a paper cup of water in a customer's hand or at their place (its metres at the dispenser's size), its foot at the origin, mouth up */
+export const HeldCup = memo(function HeldCup() {
+  const looks = useCupLooks()
+  if (!looks) return null
+  return <group scale={DISP_SCALE}><mesh geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /></group>
+})
+/** the cup just pulled out of the tube, in the hand: turned over from mouth down (as it came out) to mouth up, about its middle, as `turn`
+ * says (0 down .. 1 up) */
+export const PulledCup = memo(function PulledCup({ turn }: { turn: () => number }) {
+  const looks = useCupLooks()
+  const o = useRef<THREE.Group>(null)
+  useFrame(() => {
+    const g = o.current
+    if (!g) return
+    const a = Math.PI * (1 - Math.min(1, Math.max(0, turn())))
+    if (g.rotation.x !== a) g.rotation.x = a
+  })
+  if (!looks) return null
+  return (
+    <group scale={DISP_SCALE}>
+      <group position-y={CUP_H / 2}><group ref={o}><mesh geometry={looks.cup} material={PAPER_MAT} raycast={noHit} position-y={-CUP_H / 2} /></group></group>
+    </group>
+  )
+})
+/** a sleeve of cups as the stock keeper carries it (its middle at the origin, its cups' rims toward -y), at the dispenser's size */
+export const CarriedSleeve = memo(function CarriedSleeve() {
+  const looks = useCupLooks()
+  if (!looks) return null
+  return <mesh geometry={looks.sleeve} material={STACK_MAT} raycast={noHit} />
+})

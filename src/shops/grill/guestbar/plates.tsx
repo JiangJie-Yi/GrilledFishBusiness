@@ -12,7 +12,7 @@ import { PLATING, type DrinkId } from '@/shops/grill/bar'
 import { BONES_GEO, HEAD_GEO } from '@/shops/grill/kitchen/fishBones'
 import { INK } from './part'
 import { inkModel } from '@/scene/render/inkHull'
-import { HeldCup } from '@/shops/grill/decor/waterDispenser'
+import { HeldCup } from '@/shops/grill/decor/cupTube'
 import { PLATE_R, PLATE_GEO, SMEAR_GEO, FLOOR_LONG, FLOOR_ROUND, KIND_SCALE, BONES_ON_LONG, smearOpacity, USED_STICK_GEO, STICKS_ON, BONES_ON, CRUMPLE_GEO, CRUMPLE_MAT, CRUMPLE_INK, GARNISH_MAT, GARNISHES, SCRAPS } from './service'
 
 /** the long plate (長角皿, blender/longplate.py, item 228): made in the bar's units at the size it's drawn, its length along x; its lip a band

@@ -9,7 +9,7 @@ import { USES, freshMeter, meterAdd } from '@/game/money/utilities'
 import { stockerChore } from '@/game/stock/stocker'
 import { SWAP_BEATS, SWAP_OFF, SWAP_ON, SWAP_S, swapAt, swapPose } from '@/game/staff/jugSwap'
 import { YEN } from '@/data/osaka'
-import { cupBack, cupsAdd, freshCups, takeCup, type Cups } from '@/game/service/waterCups'
+import { freshPaperCups, pullCup, tossCup, type PaperCups } from '@/game/service/paperCups'
 import { tipIn } from '@/data/tipText'
 import { feature, scenario } from './bdd'
 
@@ -152,12 +152,12 @@ feature('桶裝水：飲水機上的水桶有容量，會用完', () => {
       for (let i = 1; i < SWAP_BEATS.length; i++) expect(SWAP_BEATS[i][1]).toBeCloseTo(SWAP_BEATS[i - 1][2], 9)
     })
   })
-  scenario('沒水了：客人把沒用到的乾淨杯子放回架上再回座位，杯子一個也不少', ({ given, when, then }) => {
-    given('客人從架上拿了一個杯子', (w) => { w.c = takeCup(freshCups()) })
-    when('按了水龍頭沒有水，把杯子放回去', (w) => { w.c = cupBack(w.c as Cups) })
-    then('架上的乾淨杯子跟原來一樣多，全部的杯子數不變', (w) => {
-      expect((w.c as Cups).clean).toBe(freshCups().clean)
-      expect(cupsAdd(w.c as Cups)).toBe(cupsAdd(freshCups()))
+  scenario('沒水了：客人抽出來的紙杯沒用到，丟進旁邊的回收桶再回座位（第 1792 項：紙杯塞不回杯管）', ({ given, when, then }) => {
+    given('客人從杯管抽了一個紙杯', (w) => { w.c = pullCup(freshPaperCups()) })
+    when('按了水龍頭沒有水，杯子丟進回收桶', (w) => { w.c = tossCup(w.c as PaperCups) })
+    then('杯管少一個、回收桶多一個', (w) => {
+      expect((w.c as PaperCups).tube).toBe(freshPaperCups().tube - 1)
+      expect((w.c as PaperCups).bin).toBe(1)
     })
   })
   scenario('指著飲水機，看得到桶裝水還剩幾公升、備用幾桶（日文、英文也照樣翻）', ({ then, and }) => {
@@ -174,7 +174,8 @@ feature('桶裝水：飲水機上的水桶有容量，會用完', () => {
       expect(tipIn('沒水了・沒有備用桶：到庫存補貨', 'ja')).toBe('水切れ・予備のボトルなし：在庫から補充')
     })
     and('整張標籤翻成英文時不留中文', () => {
-      const tip = '冷、溫、熱水，客人自己裝水喝｜桶裝水 0.0 / 20 公升・備用 0 桶｜沒水了・沒有備用桶：到庫存補貨｜杯子在旁邊的架上，用過的放回收盆，外場收去洗'
+      // (item 1792: the cups' line the paper cups' now)
+      const tip = '冷、溫、熱水，客人自己裝水喝｜桶裝水 0.0 / 20 公升・備用 0 桶｜沒水了・沒有備用桶：到庫存補貨｜紙杯在右邊牆上，喝完丟左邊的回收桶'
       expect(tipIn(tip, 'en')).not.toMatch(/[\u4e00-\u9fff]/)
     })
   })

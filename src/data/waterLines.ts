@@ -22,3 +22,30 @@ export const JUG_NO_SPARE: Lines = {
   ja: ['ウォーターサーバーが空なのに、予備のボトルがない。在庫から補充しておいてくれ。', '水のボトルを切らしてる。補充したら替えに行く。'],
   en: ["The water dispenser's dry and there's no spare bottle. Restock some from the stock.", "We're out of water bottles. I'll change it once there are some."],
 }
+
+// (item 1792) And its paper cups (game/service/paperCups): a customer finding the tube on the wall empty; the stock keeper setting out to feed
+// it a sleeve, finding there's no spare sleeve, and setting out to take the full bin's bag to the stock room's recycling
+/** a customer at the tube, nothing at its foot to pull */
+export const NO_CUPS: Lines = {
+  zh: ['咦，紙杯沒了？', '杯子用完了耶。', '沒有杯子可以拿…', '紙杯沒了，等一下再來。'],
+  ja: ['あれ、紙コップがない？', 'コップが切れてる。', '取れるコップがないな…', 'コップ切れか。あとでまた来よう。'],
+  en: ['Huh, no cups?', "The cups have run out.", "There's no cup to take...", "Out of cups. I'll come back later."],
+}
+/** the stock keeper setting out with a sleeve, the tube nearly empty */
+export const CUPS_GO: Lines = {
+  zh: ['紙杯快沒了，我去補一條。', '飲水機旁的紙杯要補了。'],
+  ja: ['紙コップが少ない。一本補充してくる。', 'サーバーの横のコップを補充しないと。'],
+  en: ["The paper cups are low. I'll put a sleeve in.", 'The cups by the dispenser need topping up.'],
+}
+/** the stock keeper, the tube nearly empty and no spare sleeve in the stock room */
+export const CUPS_NO_SPARE: Lines = {
+  zh: ['紙杯快沒了，倉庫也沒有備用的。記得到庫存補貨。', '紙杯用完了，沒有新的可以補。補了貨我再去。'],
+  ja: ['紙コップが少ないのに、予備がない。在庫から補充しておいてくれ。', 'コップを切らしてる。補充したら入れに行く。'],
+  en: ["The cups are low and there's no spare sleeve. Restock some from the stock.", "We're out of paper cups. I'll fill it once there are some."],
+}
+/** the stock keeper setting out to empty the paper cups' bin */
+export const CUP_BIN_GO: Lines = {
+  zh: ['紙杯回收桶滿了，我去收。', '回收的紙杯拿去倉庫。'],
+  ja: ['紙コップの回収箱がいっぱいだ。片付けてくる。', '使ったコップを倉庫に持っていく。'],
+  en: ["The cup bin's full. I'll take it out.", 'Taking the used cups to the stock room.'],
+}
