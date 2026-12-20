@@ -30,9 +30,10 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, SAFE_EYES, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
 import { SAFE_DROP, crouchOf, dialOf, doorOf, reachOf, safeBeat, type SafeNow } from '@/game/staff/safeTrip'
 import { safeHolds } from '@/game/money/safeBox'
-import { AWAKE_BREATH, AWAKE_SAY, BankBag, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, counterRoll, inNightwear, langNow, nodHead, setBossBare, setBossYukata } from '@/shops/grill/staff/Boss'
+import { AWAKE_BREATH, AWAKE_SAY, BankBag, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, bossSpecs, counterRoll, inNightwear, langNow, nodHead, setBossYukata } from '@/shops/grill/staff/Boss'
 import { drawFuton, useKeptFuton, type FutonParts } from '@/shops/grill/roasting/bossBed'
-import { putSpecs, specsAway, specsState, stepSpecs } from '@/shops/grill/staff/specsAside'
+import { putSpecs, specsAway, specsState, stepSpecs, type Specs } from '@/shops/grill/staff/specsAside'
+import { SPECS_S, type SpecsSay } from '@/game/staff/specsAside'
 import { lieTiltOf } from '@/game/staff/layFromHead'
 import { Html } from '@/scene/interact/Html'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
@@ -1156,10 +1157,25 @@ const ALONE_FACE = 0, ALONE_BREATH = 0.6
 const ALONE_AWAKE = { in: 0.5, lap: 0.6 }
 /** (item 1635) scratch: up on his elbows as he's drawn this frame (the owner upstairs's) */
 const ALONE_EL = { up: 0, gather: 0, land: 0 }
+/** (item 1773) the room upstairs not drawing him (looked away from, him gone from its futon, at its stair down, on his way from its bath): his glasses on his head
+ * again at once (left by the pillow, they came from there the next time he was drawn), and nothing said of them (staff/Boss's bossSpecs:
+ * said off as it let him go, his face stayed bare, and he came down to the shop a 3 each with them on) */
+function specsLetGo(sg: THREE.Object3D | undefined, so: Specs) {
+  if (sg && (so.off || so.from || specsAway(sg, so))) {
+    const now = performance.now()
+    so.off = false
+    putSpecs(sg, false, null, so, now - SPECS_S * 1000)
+    stepSpecs(sg, so, now)
+  }
+  bossSpecs('up', null)
+}
+
 const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonly Living[]; marks: Marks }) {
   const g = useRef<THREE.Group>(null), bed = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), over = useRef<THREE.Group>(null)
   const st = useRef({ key: '', way: [] as THREE.Vector3[], back: [] as THREE.Vector3[], len: 0, endYaw: 0, t: 0, ph: 0, bath: false, first: false,
     toss: null as TossNow | null, wakeRoll: 0, face: 'idle' as CrewFace, sayUntil: 0, breathK: 0, inBed: false, laidAt: -1, specs: specsState(),
+    // (item 1773: what's said of his glasses each frame he's drawn (bossSpecs))
+    bare: { off: false, coming: false } as SpecsSay,
     // (item 1635: lying awake: how far its turning over's eased in, the last of it drawn (for as he wakes), his sigh last put up)
     awakeK: 0, awakeRoll: 0, saidKey: 0,
     parts: null as { head?: THREE.Object3D; tache?: THREE.Object3D; tache0: THREE.Vector3; glasses?: THREE.Object3D; hr?: THREE.Object3D; hl?: THREE.Object3D; hips?: THREE.Object3D; hipJ: THREE.Vector3; hr0: THREE.Vector3; hl0: THREE.Vector3 } | null })
@@ -1172,6 +1188,8 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
   const faceOf = useMemo(() => () => st.current.face, [])
   // (item 1616: none of his face's squash and stretch in his futon (BossModel's bedOf))
   const bedOf = useMemo(() => () => st.current.inBed, [])
+  // (item 1773: the room let go of (looked away from): nothing said of his glasses from here)
+  useEffect(() => () => bossSpecs('up', null), [])
   useFrame((_, dt) => {
     const o = g.current, b = body.current, q = bed.current
     if (!o || !b) return
@@ -1185,6 +1203,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
       if (o.visible) o.visible = false
       if (q?.visible) q.visible = false
       s.key = ''
+      specsLetGo(s.parts?.glasses, s.specs)
       if (asleep) setAsleep(false)
       if (lyingAwake) setLyingAwake(false)
       return
@@ -1209,6 +1228,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
     if (s.bath && OWNER_UP.walking) {
       if (o.visible) o.visible = false
       if (q?.visible) q.visible = false
+      specsLetGo(s.parts?.glasses, s.specs)
       s.t = 0; s.first = false
       return
     }
@@ -1271,6 +1291,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
           // (at the stair: Boss's from here, down it)
           DORM_FUTONS.left = DORM_FUTONS.wake
           if (o.visible) o.visible = false
+          specsLetGo(s.parts?.glasses, s.specs)
           if (asleep) setAsleep(false)
           if (lyingAwake) setLyingAwake(false)
           return
@@ -1415,11 +1436,13 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
       const off = !!q?.visible && (woke >= 0 ? !specsOn && standK < 0 : lie > 0.6), so = s.specs, now = performance.now()
       if (off !== so.off) {
         so.off = off
-        if (off) setBossBare(true)
         putSpecs(sg, off, off ? q : null, so, now)
       } else if (!off && specsAway(sg, so)) putSpecs(sg, false, null, so, now)
-      if (stepSpecs(sg, so, now) && !off) setBossBare(false)
-    }
+      stepSpecs(sg, so, now)
+      // (item 1773: what it has of them said each frame it draws him (staff/Boss's bossSpecs), nothing once it doesn't (specsLetGo))
+      s.bare.off = so.off; s.bare.coming = !so.off && !!so.from
+      bossSpecs('up', s.bare)
+    } else bossSpecs('up', null)
     // (his Zz and his words asleep over his head, wherever it is: up off his figure's feet along it as it lies)
     const hd = 0.8 * BOSS_FIG
     over.current?.position.set(o.position.x, o.position.y + hd * Math.cos(o.rotation.x) + 0.3, o.position.z + hd * Math.sin(o.rotation.x))
