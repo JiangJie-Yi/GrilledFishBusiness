@@ -124,9 +124,11 @@ export function WaterDispenser() {
     ['DispTapWarm', 'DispTapCold', 'Cup'])
   const [warm, cold, cupSrc] = apart
   const tapZ = useMemo(() => warm.position.z, [warm])
-  // (the cups, one mesh for all of them: as many as are clean on the stand and used in the tub)
+  // (the cups, one mesh for all of them: as many as are clean on the stand and used in the tub; none drawn when the model has no cup (an
+  // old one, useModel's stand-in): the shared empty look, see useCup)
   const cups = useMemo(() => {
-    const m = new THREE.InstancedMesh((cupSrc as THREE.Mesh).geometry, (cupSrc as THREE.Mesh).material as THREE.Material, CLEAN_MOST + USED_MOST)
+    const src = cupSrc as THREE.Mesh, has = !!src.isMesh
+    const m = new THREE.InstancedMesh(has ? src.geometry : NO_CUP.geo, has ? src.material as THREE.Material : NO_CUP.mat, CLEAN_MOST + USED_MOST)
     m.name = 'water-cups'
     m.castShadow = false
     return m
@@ -173,11 +175,14 @@ export function WaterDispenser() {
 
 /** the cup itself, its toon look, for a hand or a place (shared: one for the whole page) */
 let CUP: { geo: THREE.BufferGeometry; mat: THREE.Material } | null = null
+/** no cup to draw (a model without one: the old waterDispenser.glb still in the page's hands, item 1722): nothing drawn, not a crash */
+const NO_CUP = { geo: new THREE.BufferGeometry(), mat: new THREE.MeshBasicMaterial({ visible: false }) }
 export function useCup() {
   const gltf = useGLTF(DISP_URL) as unknown as { scene: THREE.Group }
   return useMemo(() => {
     if (!CUP) {
-      const src = gltf.scene.getObjectByName('Cup') as THREE.Mesh
+      const src = gltf.scene.getObjectByName('Cup') as THREE.Mesh | undefined
+      if (!src?.isMesh) return NO_CUP
       CUP = { geo: src.geometry, mat: toonOf(src.material as THREE.MeshStandardMaterial) }
     }
     return CUP
