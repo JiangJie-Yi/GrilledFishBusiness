@@ -5800,6 +5800,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (s.t === 0) raw0 = 0
         // (item 623: with an umbrella, the moment at the door is its closing and shaking out (UMB_DOOR_S); item 700, the stand in the genkan by
         // the shoe cupboard: then in, and a stop just in from the door beside it to stand it in it (UMB_PUT_S), as a genkan's is used)
+        // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: set out from the street dry (their things settled then, gearFor) and it's started
+        // to rain on their way up: a folding one out of their bag and up over them as they walk (umbFoldBeat), and at the door closed and put
+        // in the stand as anyone's umbrella is)
+        if (!s.gear && !s.from && doorLead.len && raw0 < doorLead.waitD && RAIN_NOW.k > RAIN_GEAR) { s.gear = 'umbrella'; s.umbC = foldOf(s.id); s.umbSlot = -1; s.foldIn = 0 }
         const umbIn = s.gear === 'umbrella' && !s.from && !!doorLead.len
         // (item 832: the stop at the door once they've walked up to it from the street: the door's opened as they came (it ran while they
         // walked the last of the way), a beat there and in; with an umbrella, its closing there)
@@ -5921,6 +5925,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // going out wait inside for them, doorWaits; the wind always toward the stone lantern, windNow's WIND_ALONG, clear of the bamboo))
             blowAlong(s, g, ga, pose, raw0, doorLead.waitD, went)
             ga.umb = s.umbC ?? 0
+            // (item 1764: the folding one, coming out of their bag and opening as they walk; up to the door, it's as anyone's)
+            if (s.foldIn !== undefined && bt <= 0 && s.foldIn < FOLD_S) {
+              s.foldIn += tick(dt)
+              umbFoldBeat(s.foldIn, pose)
+              if (s.foldIn < FOLD_AT) ga.umb = -1
+              else if (!s.foldSaid) { s.foldSaid = true; umbrellaSound(g.getWorldPosition(GEAR_P), 'open') }
+            }
             if (pose.reach > 0 && (s.umbSlot ?? -1) < 0) {
               const used = Array.from({ length: UMB_SLOTS }, (_, i) => shown.some((o) => o !== s && o.umbSlot === i))
               const f = freeSlot(used)
