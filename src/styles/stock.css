@@ -80,25 +80,6 @@
 }
 .chiller-trend.is-up { background: #c4442f; }
 .chiller-trend.is-down { background: #2f8a4c; }
-/* (item 1737) what a purchase cost rising out of the button pressed, in red, and fading (ui/kit/spendFx's SpendLayer): popped up a touch
-   larger, then drifting up as it goes; over the docked panels */
-.spend-pops { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
-.spend-pop {
-  position: fixed;
-  white-space: nowrap;
-  font: 800 15px/1 var(--brush);
-  color: #ff5a46;
-  text-shadow: 0 0 3px rgb(0 0 0 / 0.75), 0 1px 0 #4a120c;
-  transform: translate(-50%, -100%);
-  animation: spend-pop 800ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-@keyframes spend-pop {
-  0% { opacity: 0; transform: translate(-50%, -60%) scale(0.6); }
-  16% { opacity: 1; transform: translate(-50%, -110%) scale(1.18); }
-  30% { transform: translate(-50%, -125%) scale(1); }
-  70% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%, -260%) scale(0.96); }
-}
 /* (item 1737) a buy button that couldn't buy: a small shake left and right */
 .chiller-btn.is-denied, .tally-restock.is-denied { animation: buy-denied 320ms ease; }
 @keyframes buy-denied {

@@ -35,6 +35,11 @@ const FLAP_K = 9
 /** (item 1686) a typhoon's gust (0..1, game/world/weather's gustAt, eased): how much more it's turned on its chain in the hardest one (about the
  * upright only: nothing lifts it nearer the rafter), and its fins' flutter */
 export const GUST_YAW = 0.7, GUST_FLAP = 1
+/** (item 1748, the owner's 「居酒屋燈籠拿掉，把魚換上去掛」: the red lantern taken away, the fish hung on the loop at the 焼魚 lantern's foot
+ * in its place, 8 cm before the door's head rail) how much of its turn on its chain and its swing toward the shop it keeps there, hung
+ * from a lantern's loop and not from a rafter of its own: enough that it never touches the door, in a typhoon too (BDD fish-sway); its
+ * paper's wave, its rock and its fins' flutter all its own still */
+export const UNDER_YAW = 0.15, UNDER_SWING = 0.2
 export const FISH_REACH = (WAVE * Math.hypot(1, WAVE_UP) + FLAP * FAN_FLAP * (1 + GUST_FLAP)) * (1 + RAIN_GUST)
 
 /** how it hangs just now: see fishPose */
@@ -67,8 +72,8 @@ export function fishPose(t: number, rain: number, out: FishPose, gust = 0): Fish
   const wind = windAt(t, rain)
   out.wind = wind
   const g = Math.min(1, Math.max(0, gust))
-  out.yaw = wind * (0.08 * Math.sin(t * 0.37 + 0.6) + 0.05 * Math.sin(t * 0.83 + 2.2)) * (1 + GUST_YAW * g)
-  out.swing = wind * (0.03 * Math.sin(t * 0.9 + 1.1) + 0.02 * Math.sin(t * 1.7 + 0.3))
+  out.yaw = UNDER_YAW * wind * (0.08 * Math.sin(t * 0.37 + 0.6) + 0.05 * Math.sin(t * 0.83 + 2.2)) * (1 + GUST_YAW * g)
+  out.swing = UNDER_SWING * wind * (0.03 * Math.sin(t * 0.9 + 1.1) + 0.02 * Math.sin(t * 1.7 + 0.3))
   out.pitch = wind * (0.02 * Math.sin(t * 0.61 + 2.7) + 0.015 * Math.sin(t * 1.31))
   out.wave = WAVE * wind
   out.wavePhase = t * 2.1 + 0.6 * Math.sin(t * 0.23)
