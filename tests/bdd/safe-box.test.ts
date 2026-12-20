@@ -4,8 +4,10 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { bagToSafe, intoBag, intoSafe, newSafeBox, safeFrom, safeHolds, type SafeBox } from '@/game/money/safeBox'
 import { cashInHand, savingsOf, stockBudget, type CashBooks } from '@/game/money/economy'
-import { SAFE_BEAT, SAFE_DROP, crouchOf, dialOf, doorOf, reachOf, safeBeat, safeDropS, safeTripS } from '@/game/staff/safeTrip'
-import { CLIMB_S, WALK_MPS } from '@/game/staff/dormLife'
+import { SAFE_BEAT, SAFE_DROP, SAFE_LATEST, crouchOf, dialOf, doorOf, lodgerWatch, reachOf, safeBeat, safeClear, safeDropS, safeGo, safeLate, safeRewind, safeStartS,
+  safeTripS, safeTurnBack, type LodgerNow, type Watch } from '@/game/staff/safeTrip'
+import { CLIMB_S, SLEEP_TO, WALK_MPS } from '@/game/staff/dormLife'
+import { OPEN_AT, CLOSE_AT } from '@/game/world/hours'
 
 /** a night's books: 30,000 of cash bills paid into the till, nothing taken out of it yet */
 const night = (): CashBooks => ({ revenue: 30000, bought: 5000, fuel: 800, wage: 6000, tillIn: 30000, till: 0 })
@@ -118,6 +120,130 @@ feature('老闆在保險箱前的動作', () => {
       expect(dialOf({ phase: 'unlock', k: 1 })).toBeCloseTo(0.7, 6)
       expect(dialOf({ phase: 'open', k: 0 })).toBeCloseTo(0.7, 6)
       expect(dialOf({ phase: 'lock', k: 1 })).toBeCloseTo(-1, 6)
+    })
+  })
+})
+
+// （第 1741 項，店主 12-20：「老闆在員工面前開保險箱?」）保險箱在二樓員工住的那一間：房裡有人醒著（坐著、走進來、在洗澡、剛洗完）就先不上去，
+// 錢袋帶在身上；開到一半有人進來，錢還沒放進去就關上、帶著下樓；一整晚錢一定會進保險箱（最晚早上 SAFE_LATEST 不管誰在都去）
+const DAY = 3
+/** one living in, up there at `minute` of the morning (the clock's minute of the day), their bath tonight from `bath` (minute of the day) */
+const lodger = (minute: number, o: Partial<LodgerNow> & { bathAt?: number } = {}): LodgerNow => ({
+  here: true, minute, now: DAY * 1440 + minute, upFor: null, ...o,
+  bath: o.bathAt !== undefined ? { from: DAY * 1440 + o.bathAt, to: DAY * 1440 + o.bathAt + 26 } : (o.bath ?? null),
+})
+const at = (h: number, m = 0) => h * 60 + m
+/** the owner's trip as staff/Boss runs it, a frame at a time, the room looked at each frame (`seen`: someone awake up there, `s` into it);
+ * where the money is at the end, and how the door and the bag went */
+function trip(seen: (s: number) => boolean, { walk = 2.4, forced = false, bag = 50000 } = {}) {
+  let t = 0, back = 0 as 0 | 1 | 2, put = false, box = intoBag(newSafeBox(), bag), s = 0, turnedAt = -1, doorAtTurn = 0, doorAfter = 0, deepest = 0
+  const phases: string[] = []
+  for (let guard = 0; guard < 100000 && t < safeTripS(walk); guard++) {
+    const dt = 1 / 60
+    s += dt
+    t = back === 1 ? safeRewind(t, dt, walk) : t + dt
+    if (back === 1 && t >= safeStartS('back', walk)) back = 2
+    if (!put && !back && !forced && seen(s)) {
+      const tb = safeTurnBack(t, walk)
+      if (tb) { doorAtTurn = doorOf(safeBeat(t, walk)); t = tb.t; back = tb.rewind ? 1 : 2; turnedAt = s }
+    }
+    if (!put && !back && t >= safeDropS(walk)) { put = true; box = intoSafe(box) }
+    const b = safeBeat(t, walk)
+    if (phases[phases.length - 1] !== b.phase) phases.push(b.phase)
+    if (turnedAt >= 0) doorAfter = Math.max(doorAfter, doorOf(b) - doorAtTurn)
+    if (b.phase === 'put') deepest = Math.max(deepest, b.k)
+  }
+  if (!put && !back) { put = true; box = intoSafe(box) }
+  return { box, back, turned: turnedAt >= 0, doorAfter, phases, deepest, end: safeBeat(t, walk) }
+}
+
+feature('老闆不在員工面前開保險箱', () => {
+  scenario('房裡有員工醒著時老闆不開保險箱', ({ given, when, then, and }) => {
+    let ws: Watch[] = []
+    given('收店後 05:00，一位住宿的員工坐在矮桌旁等 05:10 輪到洗澡，另一位（今天休假，晚上就洗過了）已經睡了', () => {
+      ws = [lodgerWatch(lodger(at(5), { bathAt: at(5, 10) })), lodgerWatch(lodger(at(5), { bath: { from: (DAY - 1) * 1440 + at(21), to: (DAY - 1) * 1440 + at(21, 26) } }))]
+    })
+    then('第一位醒著，第二位睡著', () => { expect(ws).toEqual(['awake', 'asleep']) })
+    and('老闆不上樓', () => { expect(safeClear(ws)).toBe(false); expect(safeGo(ws, at(5))).toBe(false) })
+    when('換成正在洗澡、剛從樓梯上來、還在樓下往員工門走的', () => {
+      ws = [lodgerWatch(lodger(at(5, 20), { bathAt: at(5, 10) })), lodgerWatch(lodger(at(5), { upFor: 2 })), lodgerWatch(lodger(at(5), { here: false, coming: true }))]
+    })
+    then('都算看得到，老闆也不上樓', () => { expect(ws).toEqual(['awake', 'awake', 'awake']); expect(safeGo(ws, at(5, 20))).toBe(false) })
+    and('白天（十一點起）在房裡休息的也算醒著', () => { expect(lodgerWatch(lodger(at(13)))).toBe('awake') })
+    and('提早收店（晚上八點）大家都還醒著，也不上樓', () => { expect(safeGo([lodgerWatch(lodger(at(20)))], at(20))).toBe(false) })
+  })
+
+  scenario('員工睡著後老闆去存', ({ given, then, and }) => {
+    let ws: Watch[] = []
+    given('05:10 洗澡的那位 05:36 洗完、走回棉被躺下；06:00 兩位都睡了', () => {
+      ws = [lodgerWatch(lodger(at(6), { bathAt: at(5, 10) })), lodgerWatch(lodger(at(6), { bathAt: at(4, 35) }))]
+    })
+    then('兩位都睡著，老闆上樓存錢', () => { expect(ws).toEqual(['asleep', 'asleep']); expect(safeGo(ws, at(6))).toBe(true) })
+    and('剛洗完、還在走回棉被、剛躺下還沒睡著的時候還不去', () => {
+      expect(lodgerWatch(lodger(at(5, 37), { bathAt: at(5, 10) }))).toBe('awake')
+      expect(lodgerWatch(lodger(at(5, 44), { bathAt: at(5, 10) }))).toBe('asleep')
+    })
+    and('房裡沒有人（下樓了、跟老闆在吧台）也去', () => { expect(safeGo([lodgerWatch(lodger(at(5), { here: false }))], at(5))).toBe(true) })
+  })
+
+  scenario('開到一半有人進來，錢沒放就帶著下樓', ({ given, when, then, and }) => {
+    const walk = 2.4, comeIn = safeStartS('open', walk) + SAFE_BEAT.open * 0.6
+    let r = trip(() => false), books = night(), savings = 0
+    given('老闆上樓時房裡沒人醒著；一晚的帳', () => { books = { ...night(), till: 30000 }; savings = savingsOf(cashInHand(books), books) })
+    when('門開到一半，有員工走進房間', () => { r = trip((s) => s >= comeIn) })
+    then('他停下來，照原路關門、轉回密碼、站起來，從那裡走回樓梯下樓', () => {
+      expect(r.turned).toBe(true)
+      expect(r.back).toBe(2)
+      expect(r.doorAfter).toBeLessThan(1e-9)
+      expect(r.end.phase).toBe('done')
+      expect(r.phases.slice(-3)).toEqual(['back', 'down', 'done'])
+      expect(r.phases).not.toContain('lock')
+    })
+    and('錢還在錢袋裡，保險箱是空的，手沒伸進去放', () => { expect(r.box).toEqual({ bag: 50000, safe: 0 }); expect(r.deepest).toBe(0) })
+    and('帳本沒動，存款跟之前一樣', () => { expect(savingsOf(cashInHand(books), books)).toBe(savings) })
+    when('錢已經放進去以後才有人進來', () => { r = trip((s) => s >= safeDropS(walk) + 0.2) })
+    then('照常關門、上鎖、離開，錢在保險箱裡', () => { expect(r.turned).toBe(false); expect(r.box).toEqual({ bag: 0, safe: 50000 }); expect(r.phases).toContain('lock') })
+    when('在樓梯上、走過去的途中、轉向保險箱時有人進來', () => {
+      for (const p of ['climb', 'walk', 'turn'] as const) {
+        const x = trip((s) => s >= safeStartS(p, walk) + 0.1)
+        expect(x.turned).toBe(true)
+        expect(x.box.bag).toBe(50000)
+        expect(x.phases).not.toContain('crouch')
+      }
+    })
+    then('都直接回頭下樓，不蹲下開門', () => { /* (above) */ })
+  })
+
+  scenario('錢一整晚一定進保險箱', ({ given, then, and }) => {
+    const firstGo = (watch: (minute: number) => Watch[]) => {
+      for (let m = CLOSE_AT; m < OPEN_AT; m++) if (safeGo(watch(m), m)) return m
+      return -1
+    }
+    given('收店後老闆拿著錢袋，每分鐘看一次樓上', () => { /* (firstGo) */ })
+    then('兩位員工輪流洗澡（04:40、05:12）後睡下：最晚的那位睡著就去，在早上六點以前', () => {
+      const m = firstGo((m) => [lodgerWatch(lodger(m, { bathAt: at(4, 40) })), lodgerWatch(lodger(m, { bathAt: at(5, 12) }))])
+      expect(m).toBeGreaterThan(at(5, 38))
+      expect(m).toBeLessThan(at(6))
+    })
+    and('員工整晚都醒著（不睡在那間）：照最晚的時間點進去，在開店以前', () => {
+      expect(firstGo(() => ['awake', 'awake'])).toBe(SAFE_LATEST)
+      expect(SAFE_LATEST).toBeLessThan(SLEEP_TO)
+      expect(safeLate(SAFE_LATEST)).toBe(true)
+      expect(safeLate(OPEN_AT)).toBe(false)
+      expect(safeLate(at(5))).toBe(false)
+    })
+    and('最晚的那一趟有人進來也不回頭，錢放進去', () => {
+      const r = trip(() => true, { forced: true })
+      expect(r.turned).toBe(false)
+      expect(r.box).toEqual({ bag: 0, safe: 50000 })
+    })
+    and('被打斷下樓以後，下一趟房裡沒人就把錢放進去', () => {
+      const first = trip((s) => s >= safeStartS('unlock', 2.4) + 0.3)
+      expect(first.box.bag).toBe(50000)
+      let box = first.box
+      const again = trip(() => false, { bag: box.bag })
+      box = again.box
+      expect(box).toEqual({ bag: 0, safe: 50000 })
     })
   })
 })
