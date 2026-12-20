@@ -34,7 +34,7 @@ const GROUND_Y = -0.452
 // shop, a few centimetres in from the ground's edges, from the front's foot out; none under the eave nor through the door's bamboo (spot))
 const AREA = { x: [-5.6, 1.42] as const, z: [0.55, 1.74] as const, top: 3.3 - FACADE_DROP }
 /** (item 1611: as many to a square metre as the 320 were over the ground alone, now over the roof's tiles too: 7.0 m² → 7.85) */
-const STREAKS = 360, DROPS = 40, SPLASHES = 24
+const STREAKS = 360, DROPS = 40, SPLASHES = 32
 /** (item 1686) a typhoon's rain: driven across by its wind, the streaks leant over as they fall (SLANT: how far across for a unit down in the
  * hardest gust, as much less as the wind is: between its gusts game/world/weather's WIND_BASE of it), half as many again as the hardest
  * rain's in a gust (GUST_MORE more of them, the pool made that much bigger: no draw more, the one instanced mesh's count), falling faster in
@@ -135,7 +135,7 @@ function landOf(c: Col, group: THREE.Object3D, targets: THREE.Object3D[]) {
   c.ends = mid && !leaf && up > 0.85 ? ON_FLAT : QUIET
 }
 /** how fast the rain falls (the bar's units a second: twice the metres) and the drips' gravity; how long a splash lasts (s) */
-const FALL = 11, GRAVITY = 19.6, SPLASH_S = 0.32
+const FALL = 11, GRAVITY = 19.6, SPLASH_S = 0.6
 
 /** a streak: two thin cards crossed (seen from the street and from along the front alike), its foot at 0 */
 function streakGeometry(w: number, h: number) {
@@ -167,11 +167,32 @@ const STREAK_TEX = (() => {
 })()
 const DROP_H = 0.06
 const STREAK_GEO = streakGeometry(0.006, 0.19), DROP_GEO = streakGeometry(0.009, DROP_H)
-const SPLASH_GEO = new THREE.RingGeometry(0.55, 1, 12).rotateX(-Math.PI / 2)
+/** (item 1766, the owner's 「水波品質不一，請用最好的品質為主」: the drops' rings on the gravel were a thick twelve-sided band of flat white, two
+ * landing together a white 8, beside the puddles' fine rings (ground.tsx's shader). Drawn now as the puddles' are: a thin crest feathered
+ * both sides with a fainter one following inside it, on a flat card, spreading wider and slower and fading as they do */
+const SPLASH_TEX = (() => {
+  if (typeof document === 'undefined') return null
+  const N = 128, c = document.createElement('canvas')
+  c.width = c.height = N
+  const g = c.getContext('2d')!, img = g.createImageData(N, N)
+  const crest = (d: number, at: number, w: number) => Math.exp(-(((d - at) / w) ** 2))
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const d = Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2) / (N / 2)
+    // (the crest, a lighter shoulder just outside it as the puddles' trough shows, and a second ring following inside at half)
+    const v = d > 1 ? 0 : Math.min(1, crest(d, 0.86, 0.045) + 0.18 * crest(d, 0.95, 0.03) + 0.45 * crest(d, 0.6, 0.04))
+    const k = (y * N + x) * 4
+    img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.round(255 * v); img.data[k + 3] = 255
+  }
+  g.putImageData(img, 0, 0)
+  const t = new THREE.CanvasTexture(c)
+  t.anisotropy = 4
+  return t
+})()
+const SPLASH_GEO = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)
 const STREAK_MAT = new THREE.MeshBasicMaterial({ color: '#d3dbe3', map: STREAK_TEX, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })
 STREAK_MAT.name = 'DoorRain'
 /** (the splashes added on: each one's colour its strength, black gone) */
-const SPLASH_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+const SPLASH_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', map: SPLASH_TEX, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
 SPLASH_MAT.name = 'DoorRainSplash'
 /** the rain's colour by the part of the day (the page's data-sky) */
 export const RAIN_TINT: Record<string, string> = { day: '#d3dbe3', dawn: '#b9c2cb', dusk: '#b4bcc6', night: '#7d8896' }
@@ -313,7 +334,8 @@ export const DoorRain = memo(function DoorRain() {
     for (let i = 0; i < SPLASHES; i++) {
       const s = sp[i]
       if (s.t < 1) s.t = Math.min(1, s.t + dt / SPLASH_S)
-      const r = (0.012 + 0.05 * Math.sqrt(s.t)) * s.r, a = s.t < 1 ? (1 - s.t) * (1 - s.t) * 0.55 : 0
+      // (as the puddles' rings: spreading out to some 8 cm across, easing off, fading as they go; dimmer than the flat white was)
+      const r = (0.01 + 0.075 * (1 - (1 - s.t) ** 2)) * s.r, a = s.t < 1 ? (1 - s.t) * (1 - s.t) * 0.42 : 0
       // (over the stepping stones' tops (1.2 cm over the gravel; item 1401: 4 mm over the ground, one on a stone's edge was cut off under it) and
       // the stone lantern's light on them (stoneLantern.tsx), drawn before the rain)
       m4.makeScale(r, 1, r).setPosition(s.x, s.y, s.z)

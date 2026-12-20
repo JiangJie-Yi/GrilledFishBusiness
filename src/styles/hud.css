@@ -147,5 +147,9 @@
   }
   /* (into the till: in the coins' gold) */
   .cash-pair .cash-up.is-till { color: #ffd36b; text-shadow: 0 0 4px rgb(0 0 0 / 0.85), 0 1px 0 #3a2a08; }
+  /* (paid out (item 1749, the owner's 「扣錢這回饋，統一應由上方」): the figure dips in red a moment; what went out falls away under it in red,
+     popped a touch larger first) */
+  .money-chip .money.is-down { display: inline-block; animation: cash-dip 520ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+  .cash-pair .cash-up.is-out { color: #ff5a46; text-shadow: 0 0 4px rgb(0 0 0 / 0.85), 0 1px 0 #4a120c; animation-name: cash-out; }
 }
 

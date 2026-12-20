@@ -1,10 +1,12 @@
 // The fish lantern at the way in, hung level by its back (item 1622, the owner's 「中間的魚燈籠打橫放」「它需要有飄動感」): it floats in the
 // street's air, its tail more than its head, more in the rain, never on one beat, and never so far it touches the eave or the beam; and over
-// the doorway's middle the round 焼魚 lantern on the middle rafter (item 1648, the owner's 「原本圓形燈籠掛回去」) with item 1713's red one hung
-// from its foot, swinging as one a little and slowly, the red one a touch more on its own ring (game/world/fishSway)
+// the doorway's middle the round 焼魚 lantern on the middle rafter (item 1648, the owner's 「原本圓形燈籠掛回去」), swinging a little and
+// slowly; (item 1748, the owner's 「居酒屋燈籠拿掉，把魚換上去掛」) item 1713's red one taken away, the fish hung on the loop at the 焼魚
+// one's foot in its place, swinging with it, turned and swung less than on a rafter of its own (fishSway's UNDER_YAW, UNDER_SWING)
+// (game/world/fishSway)
 import { expect } from 'vitest'
 import {
-  FISH_SPAN, HANG, LANTERN_R, fishPose, fishPoseNew, fishWave, fishWaveNew, flapAt, lanternPose, lanternPoseNew, waveAt, waveUpAt, windAt,
+  FISH_SPAN, HANG, LANTERN_R, UNDER_YAW, fishPose, fishPoseNew, fishWave, fishWaveNew, flapAt, lanternPose, lanternPoseNew, waveAt, waveUpAt, windAt,
   type FishPose, type LanternPose,
 } from '@/game/world/fishSway'
 import { feature, scenario } from './bdd'
@@ -33,20 +35,15 @@ const ups = (v: number[]) => v.flatMap((x, i) => (i > 0 && v[i - 1] < 0 && x >= 
  * genkandoor.py's head rail; blender/fishlantern.py's, blender/roundlantern.py's, printed):
  * - the round 焼魚 lantern's eye (lanterns.tsx's LANTERN_AT): the middle rafter's underside at x -0.12, z 0.561, its lowest along it
  *   (1.8501 measured, the eave sweeping up out from there and the beam's end rising in from it), 1.85 up;
- * - the fish's eye (FISH_AT) on the next rafter but one toward the stone lantern (x -0.639), 4.7 mm over its underside as it was hung over
- *   the door before (1.7982 there, z 0.8, where the eave's edge doesn't hide its back from the street): the next rafter toward its tail
- *   (x -0.378, 1.8518 up there) 0.38 along it from its eye at its far face, 10.5 cm over its tail's top;
+ * - (item 1748) the fish's eye on the loop at that lantern's foot (HANG.loop), where item 1713's red one hung (its eye before on the next
+ *   rafter but one toward the stone lantern, x -0.639, 1.8029 up, z 0.8);
  * - the door's head rail (the transom's top, z 0.431 its street face, 1.704 up its top), the eave's tiles' edge (z 1.056) and their end
  *   toward the stone lantern (x -0.886);
- * - item 1713's red lantern (roundLantern.glb at the same scale): its ring's inside on the loop at the 焼魚 one's foot (HANG.loop), its
- *   caps' top 0.026 under that (1.595 up, where they were from its bracket), its caps' radius 0.074, its paper's down it (RED_PROFILE, from
- *   its ring's inside); before item 1648 it hung from a hook on a bracket, 1.74 up at z 0.555, 0.172 over the ring's inside, its own swing
- *   0.0555 at the most */
+ * - item 1713's red lantern as it hung there till item 1748 took it away (roundLantern.glb at the same scale): its paper's radius down it
+ *   (RED_PROFILE, from its ring's inside), its back 2.4 cm before the door at rest: the fish never nearer */
 const K = 0.733125
-const EYE = { x: -0.12, y: 1.85, z: 0.561 }, FISH_EYE = { x: -0.639, y: 1.8029, z: 0.8 }
-const TAIL_UNDER = { x: 0.38, room: 0.105 }
+const EYE = { x: -0.12, y: 1.85, z: 0.561 }
 const RAIL = { z: 0.431, top: 1.704 }, EAVE = { front: 1.056, end: -0.886 }
-const RED = { top: -0.026, cap: 0.074, was: { hook: 1.74, z: 0.555, up: 0.172, swing: 0.0555 } }
 const RED_PROFILE: [number, number][] = [[-0.026, 0.074], [-0.075, 0.076], [-0.116, 0.116], [-0.168, 0.138], [-0.213, 0.145], [-0.258, 0.141],
   [-0.31, 0.121], [-0.351, 0.08], [-0.4, 0.074]]
 /** the 焼魚 lantern's paper's radius at `y` (its own units, from its eye): an ellipse's arc between its caps (blender/fishlantern.py's A, B) */
@@ -78,12 +75,15 @@ const turned = (q: P3, rx: number, ry: number, rz: number): P3 => {
   ;[x, z] = [x * Math.cos(ry) + z * Math.sin(ry), -x * Math.sin(ry) + z * Math.cos(ry)]
   return [x, y, z]
 }
-/** every point of its outline where it is just now in the way in's frame (metres): turned on its chain, and how far its paper's wave and
- * (a fin's) its flutter may carry it either side there (`give`, toward the street or the shop) */
-const fishNow = (p: FishPose) => FISH_OUTLINE.map(({ at, fin }) => {
+/** every point of its outline where it is just now in the way in's frame (metres): turned on its chain, its eye on the loop at the 焼魚
+ * lantern's foot (item 1748) swung with that one about its own eye (`l`: lean about x, then tip about z, as guestbar/lanterns turns it),
+ * and how far its paper's wave and (a fin's) its flutter may carry it either side there (`give`, toward the street or the shop); `own`
+ * where it is in its own frame, as it hangs still */
+const fishNow = (p: FishPose, l: LanternPose) => FISH_OUTLINE.map(({ at, fin }) => {
   const q = turned(at, -p.swing, p.yaw, p.pitch)
+  const r = turned([q[0], q[1] + HANG.loop - HANG.lantern, q[2]], l.lean, 0, l.tip)
   const give = K * (Math.abs(waveAt(at[0], p)) + (fin ? Math.abs(flapAt(at[0], 1, p)) : 0))
-  return { x: FISH_EYE.x + K * q[0], y: FISH_EYE.y + K * q[1], z: FISH_EYE.z + K * q[2], give }
+  return { x: EYE.x + K * r[0], y: EYE.y + K * (r[1] + HANG.lantern), z: EYE.z + K * r[2], give, own: at }
 })
 
 feature('門口正中的魚燈隨風飄動', () => {
@@ -174,43 +174,43 @@ feature('門口正中的魚燈隨風飄動', () => {
     })
   })
 
-  scenario<{ poses: FishPose[] }>('擺到最大也碰不到簷下的椽木、後面的門框、屋簷的邊，也不擋到門口正中的兩盞燈籠', ({ given, then, and }) => {
-    given('颱風天（最大的雨、最大的陣風）掛了三十分鐘', (w) => { w.poses = runGust(30) })
-    then('尾巴頂端抬得最高時（翹起加上魚身的起伏），離上面的椽木還有 3 公分以上', (w) => {
-      const rise = Math.max(...w.poses.map((p) => upward(TAIL_UNDER.x, p)))
-      expect(TAIL_UNDER.room - rise * K).toBeGreaterThanOrEqual(0.03)
+  scenario<{ poses: FishPose[]; ls: LanternPose[]; at: ReturnType<typeof fishNow>[] }>('掛在焼魚燈籠底下，擺到最大也碰不到門框、燈籠、屋簷的邊（第 1748 項）', ({ given, then, and }) => {
+    given('颱風天（最大的雨、最大的陣風）掛了三十分鐘，魚跟焼魚燈籠一起擺', (w) => {
+      w.poses = runGust(30); w.ls = hungGust(30)
+      w.at = w.poses.filter((_, i) => i % 3 === 0).map((p, i) => fishNow(p, w.ls[i * 3]))
     })
-    and('擺到最往店裡，離門框（門上的橫木）還有 3 公分以上', (w) => {
-      const back = lo(w.poses.flatMap((p) => fishNow(p).map((q) => q.z - q.give)))
-      expect(back - RAIL.z).toBeGreaterThanOrEqual(0.03)
+    then('擺到最往店裡，離門框（門上的橫木與下面的格子）也不比原本掛在這裡、靜止不動的紅燈籠近（2.4 公分）', (w) => {
+      const back = lo(w.at.flatMap((f) => f.map((q) => q.z - q.give)))
+      const red = EYE.z - K * Math.max(...RED_PROFILE.map(([, r]) => r)) - RAIL.z
+      expect(red).toBeGreaterThan(0.02)
+      expect(back - RAIL.z).toBeGreaterThanOrEqual(red)
     })
     and('最往街上的一點還在屋簷底下，離簷口 2 公分以上（不淋雨）；頭最往外也還在屋簷的這一頭裡面 2 公分以上', (w) => {
-      const ahead = hi(w.poses.flatMap((p) => fishNow(p).map((q) => q.z + q.give)))
+      const ahead = hi(w.at.flatMap((f) => f.map((q) => q.z + q.give)))
       expect(EAVE.front - ahead).toBeGreaterThanOrEqual(0.02)
-      const end = lo(w.poses.flatMap((p) => fishNow(p).map((q) => q.x)))
+      const end = lo(w.at.flatMap((f) => f.map((q) => q.x)))
       expect(end - EAVE.end).toBeGreaterThanOrEqual(0.02)
     })
-    and('從街上正面看，魚最靠門口正中的一點，離兩盞燈籠較寬的那一盞的邊（連燈籠的擺）還有 3 公分以上：一點也不擋到燈籠上的字', (w) => {
-      const near = hi(w.poses.flatMap((p) => fishNow(p).map((q) => q.x)))
-      const widest = Math.max(LANTERN_R.belly, Math.max(...RED_PROFILE.map(([, r]) => r))) * K
-      const swung = Math.max(...hungGust(30).map((l) => Math.abs(l.tip))) * (HANG.lantern - HANG.loop + 0.4) * K
-      expect(EYE.x - widest - swung - near).toBeGreaterThanOrEqual(0.03)
+    and('在焼魚燈籠正下方的背鰭，翹得最高時離燈籠的底蓋還有 3 公分以上', (w) => {
+      const rise = hi(w.at.flatMap((f) => f.filter((q) => Math.abs(q.own[0]) <= LANTERN_R.belly).map((q) => q.y - (EYE.y + K * HANG.foot))))
+      expect(-rise).toBeGreaterThanOrEqual(0.03)
+    })
+    and('掛在原本紅燈籠的位置：吊點在焼魚燈籠底下的環上，1.614 高（差不到 1 毫米），門口正中', () => {
+      expect(Math.abs(EYE.y + K * HANG.loop - 1.614)).toBeLessThan(0.001)
+    })
+    and('掛在燈籠下，在鏈上轉得比以前（自己掛在椽木上）少', () => {
+      expect(UNDER_YAW).toBeLessThan(1)
     })
   })
 })
 
-feature('門口正中的兩盞圓燈籠，一串掛在正中的椽下（第 1648、1713 項）', () => {
-  scenario<{ ls: LanternPose[] }>('擺到最大也碰不到椽木、門框，兩盞也互不相碰', ({ given, then, and }) => {
+feature('門口正中的焼魚燈籠，掛在正中的椽下（第 1648 項；第 1748 項紅燈籠拿掉）', () => {
+  scenario<{ ls: LanternPose[] }>('擺到最大也碰不到椽木、門框', ({ given, then, and }) => {
     given('颱風天（最大的雨、最大的陣風）掛了三十分鐘', (w) => { w.ls = hungGust(30) })
     then('焼魚燈籠斜到最多時，頂蓋的邊離正上方的椽木還有 3 公分以上', (w) => {
       const tilt = Math.max(...w.ls.map((l) => Math.hypot(l.lean, l.tip)))
       const top = HANG.lantern + (HANG.top - HANG.lantern) * Math.cos(tilt) + LANTERN_R.cap * Math.sin(tilt)
       expect(-top * K).toBeGreaterThanOrEqual(0.03)
-    })
-    and('紅燈籠在自己的環上斜到最多時，頂蓋的邊離焼魚燈籠的底蓋還有 3 公分以上', (w) => {
-      const tilt = Math.max(...w.ls.map((l) => Math.hypot(l.redLean, l.redTip)))
-      const top = HANG.loop + RED.top * Math.cos(tilt) + RED.cap * Math.sin(tilt)
-      expect((HANG.foot - top) * K).toBeGreaterThanOrEqual(0.03)
     })
     and('焼魚燈籠擺到最往店裡，紙離門上的橫木還有 3 公分以上', (w) => {
       const lean = Math.max(...w.ls.map((l) => Math.abs(l.lean)))
@@ -221,26 +221,10 @@ feature('門口正中的兩盞圓燈籠，一串掛在正中的椽下（第 1648
       }
       expect(least).toBeGreaterThanOrEqual(0.03)
     })
-    and('紅燈籠擺到最往店裡，離門框不比以前（掛在吊臂上）近；最低的一點也不比以前低（開門進出的客人頭頂上的空間不變）', (w) => {
-      const was = Math.min(...RED_PROFILE.map(([y, r]) => RED.was.z - K * (r * Math.cos(RED.was.swing) + (RED.was.up - y) * Math.sin(RED.was.swing))))
-      const now = lo(w.ls.flatMap((l) => RED_PROFILE.map(([y, r]) => EYE.z - K * (r * Math.cos(l.redLean)
-        + (HANG.lantern - HANG.loop - y) * Math.abs(Math.sin(l.lean)) + -y * Math.abs(Math.sin(l.redLean))))))
-      expect(now).toBeGreaterThanOrEqual(was)
-      const [footY, footR] = RED_PROFILE[RED_PROFILE.length - 1]
-      const wasLow = RED.was.hook + K * ((footY - RED.was.up) * Math.cos(RED.was.swing) - footR * Math.sin(RED.was.swing))
-      const nowLow = Math.min(...w.ls.map((l) => {
-        const a = Math.hypot(l.lean, l.tip), b = Math.hypot(l.redLean, l.redTip)
-        return EYE.y + K * (HANG.lantern + (HANG.loop - HANG.lantern) * Math.cos(a) + footY * Math.cos(a + b) - footR * Math.sin(a + b))
-      }))
-      expect(nowLow).toBeGreaterThanOrEqual(wasLow)
-    })
-    and('紅燈籠掛在原來的高度：頂蓋的頂還在 1.595（差不到 1 毫米）', () => {
-      expect(Math.abs(EYE.y + K * (HANG.loop + RED.top) - (RED.was.hook + K * (RED.top - RED.was.up)))).toBeLessThan(0.001)
-    })
   })
 })
 
-feature('兩盞圓燈籠在焼魚燈籠的環上一起輕輕擺，紅燈籠在自己的環上再多擺一點（第 1648 項）', () => {
+feature('焼魚燈籠在自己的環上輕輕擺，魚跟著（第 1648、1748 項）', () => {
   scenario<{ dry: LanternPose[]; wet: LanternPose[] }>('又慢又小：兩盞串在一起，又長又重', ({ given, then, and }) => {
     given('同一段二十分鐘，一次晴天、一次下大雨', (w) => { w.dry = hung(20, 0); w.wet = hung(20, 1) })
     then('晴天往店裡、往街上傾不超過 1 度，左右不超過 0.5 度', (w) => {
@@ -254,32 +238,17 @@ feature('兩盞圓燈籠在焼魚燈籠的環上一起輕輕擺，紅燈籠在�
       for (const ls of [w.dry, w.wet]) {
         const fast = Math.max(...ls.slice(1).map((l, i) => Math.hypot(l.lean - ls[i].lean, l.tip - ls[i].tip) * HZ))
         expect(fast).toBeLessThan(3 * DEG)
-        const red = Math.max(...ls.slice(1).map((l, i) => Math.hypot(l.redLean - ls[i].redLean, l.redTip - ls[i].redTip) * HZ))
-        expect(red).toBeLessThan(3 * DEG)
       }
     })
     and('比魚自己的擺小：兩盞一起的傾斜不到魚在鏈上晃的一半（平均）', (w) => {
       const fish = run(20, 0)
       expect(rms(w.dry.map((l) => l.lean))).toBeLessThan(0.5 * rms(fish.map((p) => Math.hypot(p.swing, p.pitch))) + 1e-9)
     })
-    and('一直在動：任何十秒裡，紅燈籠的底都至少移動 2 毫米', (w) => {
-      const foot = (HANG.lantern - HANG.loop) * K, own = -RED_PROFILE[RED_PROFILE.length - 1][0] * K
-      const at = w.dry.map((l) => [(foot + own) * Math.sin(l.lean) + own * Math.sin(l.redLean), (foot + own) * Math.sin(l.tip) + own * Math.sin(l.redTip)])
-      for (let i = 0; i + 10 * HZ <= at.length; i += 5 * HZ) {
-        const s = at.slice(i, i + 10 * HZ), a = s.map((v) => v[0]), b = s.map((v) => v[1])
-        const moved = Math.hypot(Math.max(...a) - Math.min(...a), Math.max(...b) - Math.min(...b))
-        expect(moved, `${i / HZ} 秒起`).toBeGreaterThanOrEqual(0.002)
-      }
-    })
     and('下雨時擺得比晴天多五成以上', (w) => {
       expect(rms(w.wet.map((l) => l.lean)) / rms(w.dry.map((l) => l.lean))).toBeGreaterThanOrEqual(1.5)
       expect(rms(w.wet.map((l) => l.tip)) / rms(w.dry.map((l) => l.tip))).toBeGreaterThanOrEqual(1.5)
     })
-    and('颱風最大的陣風時，紅燈籠自己的擺比平常大兩倍以上', (w) => {
-      const gust = hungGust(20)
-      expect(rms(gust.map((l) => l.redLean)) / rms(w.dry.map((l) => l.redLean))).toBeGreaterThanOrEqual(2)
-    })
-    and('兩盞燈籠跟魚吹的是同一陣風', (w) => {
+    and('燈籠跟魚吹的是同一陣風', (w) => {
       w.dry.slice(0, 300).forEach((_, i) => expect(fishPose(i / HZ, 0, fishPoseNew()).wind).toBeCloseTo(windAt(i / HZ, 0), 12))
     })
   })

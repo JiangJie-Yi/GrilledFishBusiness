@@ -34,7 +34,7 @@ import { GRILL_SEATS, KAKUBAT, onPrinter, PLATE_COUNT, PRINTER, SERVICE, tissues
 import { WARE_ALL, type WareKind } from '@/game/service/ware'
 import { DrinkStockBody } from './DrinkStockPanel'
 import { frostSound, usePanelSound } from '@/ui/kit/uiSound'
-import { MoneyCount, SpendLayer } from '@/ui/kit/SpendFx'
+import { MoneyCount } from '@/ui/kit/SpendFx'
 import { spent } from '@/ui/kit/spend'
 import { dayTrend } from '@/game/money/market'
 import type { GlyphId } from '@/ui/art/glyphs'
@@ -222,7 +222,6 @@ export function StockPanel(p: Props) {
         </nav>
         {tab === 'drinks' ? <DrinkStockBody lang={lang} /> : tab === 'supplies' ? <Supplies {...buyP} /> : tab === 'tableware' ? <Tableware lang={lang} /> : <Foods {...buyP} zone={tab} foods={foods} />}
       </section>
-      <SpendLayer />
     </>,
     document.body,
   )
