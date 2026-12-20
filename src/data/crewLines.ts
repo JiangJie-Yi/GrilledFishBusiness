@@ -193,6 +193,20 @@ export const CREW_SELF_TIME: Record<TalkPart, Pool> = {
     en: ['Last orders, nearly there.', 'Almost home time!', 'All the tables to wipe after this.'],
   },
 }
+/**
+ * (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: with nobody in, a server said 「今天客人好多喔。」 and 「那桌的茶要加了。」 to
+ * herself, two had 「三號的魚快好了。」「收到，我去端。」 between them, another 「喝酒的客人變多了。」) which of the lines above speak of customers in
+ * (`guests`), or of work in hand (`work`: customers in, or an order being made, a fish on the go, a plate dressed), by their place in their list (the
+ * same in each language): only said as they fit (game/staff/quietTalk's fitting); the rest fit any time
+ */
+export type TalkNeeds = 'guests' | 'work'
+export const SELF_NEEDS: Partial<Record<Role, Readonly<Record<number, TalkNeeds>>>> = {
+  chef: { 0: 'work', 1: 'work' }, sous: { 0: 'work', 2: 'work' }, server: { 0: 'guests', 1: 'guests' }, manager: { 2: 'work' },
+}
+export const SELF_TIME_NEEDS: Partial<Record<TalkPart, Readonly<Record<number, TalkNeeds>>>> = {
+  early: { 2: 'guests' }, peak: { 0: 'guests', 1: 'guests', 2: 'guests' }, night: { 1: 'guests' },
+}
+export const CHAT_NEEDS: Partial<Record<'warm' | 'usual' | 'cold', Readonly<Record<number, TalkNeeds>>>> = { warm: { 0: 'work', 4: 'guests' }, usual: { 2: 'guests' } }
 /** the owner, the air gone cold: a word to lift it */
 export const OWNER_LIFT: Pool = {
   zh: ['大家辛苦了，忙完一起吃個員工餐吧。', '再撐一下，今天大家都很棒！'],
