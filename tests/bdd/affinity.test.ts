@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { yen } from '@/data/osaka'
 import { atmosphere, BOND_START, bondAfter, bondOf, bondPace, dayBond, dayPairs, givesNotice, LOW_BOND, MEAL_COST, MEAL_EVERY, moodPace, outingPairs, outingWait, pairKey, QUIT_AFTER, TRIP_COST, TRIP_EVERY } from '@/game/staff/affinity'
 
 // (item 323, the owner's, 2026-11-18: 「新增與員工的好感度」「人事旁放一個關係圖」「關係之間會影響工作氣氛」)
@@ -15,7 +16,8 @@ feature('員工對老闆的好感度', () => {
   })
   // (item 1679, the owner's 「員工聚餐內容改一下，應該是外出吃，可以增加員工旅遊，有更好的的approve 效果。」)
   scenario('員工聚餐是外出吃，三天一次；員工旅遊兩星期一次，花得多', ({ then, and }) => {
-    then('聚餐一人 NT$450，旅遊一人 NT$3,200', () => { expect(MEAL_COST).toBe(450); expect(TRIP_COST).toBe(3200) })
+    // (item 1738: at Osaka's prices, in yen)
+    then('聚餐一人 ¥3,000，旅遊一人 ¥12,000', () => { expect(MEAL_COST).toBe(yen(3000)); expect(TRIP_COST).toBe(yen(12000)) })
     and('第 5 天聚餐過，第 7 天還要等 1 天，第 8 天可以', () => {
       expect(outingWait(5, 7, MEAL_EVERY)).toBe(1); expect(outingWait(5, 8, MEAL_EVERY)).toBe(0)
     })

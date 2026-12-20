@@ -11,7 +11,7 @@ import { CHARCOAL, CHARCOAL_LOW, charcoalOrder, FRYOIL, GARNISH, GARNISH_GOODS, 
 import { RICE_FULL } from '@/game/kitchen/rice'
 import { SOUP_BOWLS } from '@/game/kitchen/soup'
 import { storageOf } from '@/data/storage'
-import { onYenGrid } from '@/data/osaka'
+import { onYenGrid, yen } from '@/data/osaka'
 
 export type Stock = Record<string, number>
 
@@ -61,12 +61,13 @@ export const savingsOf = (cash: number, b: Pick<CashBooks, 'tillIn' | 'till'>) =
 export const cashInHand = (b: CashBooks, owed = 0) => CAPITAL + b.revenue - b.bought - b.fuel - b.wage - (b.utility ?? 0) - (b.setup ?? 0)
   - (b.offering ?? 0) - (b.promo ?? 0) - (b.rent ?? 0) - (b.platform ?? 0) - (b.cardFee ?? 0) - (b.gift ?? 0) - owed - (b.tillIn ?? 0) + (b.till ?? 0)
 /** running costs, NT$: a bag's worth of charcoal added, and a cassette gas canister's worth burnt per hour at full */
-export const CHARCOAL_COST = 18
+// (item 1738: a portion's sticks at the sack's price (supplies' SACK_COST, ¥1,800 for 60), a little under; by hand ¥30 a stick)
+export const CHARCOAL_COST = yen(180)
 /** how much one load of charcoal raises the fire (0..1), and whether more can go on: at 100% the bed is full, so no more is added (nor paid for) */
 export const CHARCOAL_BOOST = 0.18
 export const canAddCharcoal = (level: number) => level < 1 - 1e-6
 /** one stick of binchotan dragged from the crate onto the fire by hand: what it costs and how much it raises the fire */
-export const STICK_COST = 3
+export const STICK_COST = yen(30)
 export const STICK_BOOST = 0.05
 export const afterCharcoal = (level: number, boost = CHARCOAL_BOOST) => (canAddCharcoal(level) ? Math.min(1, level + boost) : level)
 /**
@@ -90,7 +91,7 @@ export function coalCharge(placed: number, byHand = false) {
   if (placed <= 0) return { cost: 0, boost: 0 }
   return byHand
     ? { cost: placed * STICK_COST, boost: placed * STICK_BOOST }
-    : { cost: Math.round((CHARCOAL_COST * placed) / STICKS_PER_PORTION), boost: (CHARCOAL_BOOST * placed) / STICKS_PER_PORTION }
+    : { cost: Math.round((CHARCOAL_COST * placed * 100) / STICKS_PER_PORTION) / 100, boost: (CHARCOAL_BOOST * placed) / STICKS_PER_PORTION }
 }
 
 /**

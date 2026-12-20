@@ -7,7 +7,7 @@ import { TISSUE } from '@/game/stock/tissues'
 import { RECEIPT } from '@/game/money/receipts'
 import { describe, expect, it } from 'vitest'
 import { DISHES } from '@/data/menu'
-import { findItem, MENU_MAX, MENU_MIN, partName, recipeKey, signature, suggestPrice, type Entry } from '@/data/recipes'
+import { SEASON_COST, findItem, MENU_MAX, MENU_MIN, partName, recipeKey, signature, suggestPrice, type Entry } from '@/data/recipes'
 import { YEN, yen } from '@/data/osaka'
 import { ROLES } from '@/data/staff'
 import { KINDS, kindOf } from '@/data/guests'
@@ -94,8 +94,8 @@ describe('economy: cost and stock', () => {
   it('adds the seasonings to a part’s cost', () => {
     const g = shop('grilledfish')
     const plain = partCost(g, { id: 'GrilledCorn', dabs: [], name: '', ja: '' })
-    expect(partCost(g, { id: 'GrilledCorn', dabs: ['salt', 'soy'], name: '', ja: '' })).toBe(plain + 1 + 2)
-    expect(entryCost(entry('grilledfish', ['GrilledCorn', 'GrilledCorn'], ['salt']))).toBe((plain + 1) * 2)
+    expect(partCost(g, { id: 'GrilledCorn', dabs: ['salt', 'soy'], name: '', ja: '' })).toBeCloseTo(plain + SEASON_COST.salt + SEASON_COST.soy, 6)
+    expect(entryCost(entry('grilledfish', ['GrilledCorn', 'GrilledCorn'], ['salt']))).toBeCloseTo((plain + SEASON_COST.salt) * 2, 6)
   })
   it('takes a set’s parts, not the set, out of stock', () => {
     const e = entry('grilledfish', ['ayu'])

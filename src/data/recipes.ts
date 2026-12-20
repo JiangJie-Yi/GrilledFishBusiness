@@ -27,10 +27,13 @@ export const MENU_MIN: Record<string, number> = { grilledfish: 20 }
 export const MENU_MAKE = MENU_MAX
 
 /**
- * What a portion's seasoning costs, NT$, as in a Taiwanese stall: a pinch of salt next to nothing, a brush of soy
- * glaze a little more, peanut powder (with sugar) more, condensed milk most.
+ * What a portion's seasoning costs: a pinch of salt next to nothing, a brush of soy glaze a little more, peanut powder (with sugar) more,
+ * condensed milk most. (Item 1738: in yen, at what an Osaka kitchen pays its wholesaler for them (業務用: a kilo of salt ¥150, a litre of
+ * soy ¥400, a tube of wasabi ¥300 for about a dozen dabs...), in the books' NT$.)
  */
-export const SEASON_COST: Record<Seasoning, number> = { salt: 1, soy: 2, peanut: 3, milk: 4, miso: 3, wasabi: 5, shichimi: 2, yuzu: 4, lemon: 3 }
+export const SEASON_COST: Record<Seasoning, number> = Object.fromEntries(Object.entries({
+  salt: 5, soy: 10, peanut: 15, milk: 20, miso: 15, wasabi: 25, shichimi: 10, yuzu: 20, lemon: 15,
+}).map(([k, v]) => [k, yen(v)])) as Record<Seasoning, number>
 export const SEASON_NAME: Record<Lang, Record<Seasoning, string>> = {
   zh: { salt: '鹽', soy: '醬油', milk: '煉乳', peanut: '花生粉', miso: '味噌', wasabi: '山葵', shichimi: '七味粉', yuzu: '柚子胡椒', lemon: '檸檬' },
   ja: { salt: '塩', soy: '醤油', milk: '練乳', peanut: 'きな粉', miso: '味噌', wasabi: 'わさび', shichimi: '七味', yuzu: '柚子胡椒', lemon: 'レモン' },
