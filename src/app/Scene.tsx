@@ -60,6 +60,7 @@ import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighti
 import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCams, Drawn, IndoorSun } from '@/app/sceneParts'
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
+import { pivotShift, pointUnder, seenMiddle } from '@/scene/interact/screenPivot'
 import { PAN_BOX, keepPivot, lensRatio, letsGo } from '@/scene/interact/orbitGuard'
 import { FLASH_NOW } from '@/scene/effects/lightning'
 
@@ -154,6 +155,12 @@ const PIVOT_TO = new THREE.Vector3(), PIVOT_BY = new THREE.Vector3()
 /** (item 1386) a following view handed from one figure of him to another (his own, one out on the floor's jobs): how long it's eased onto
  * the new one's eyes (s); and scratch for it */
 const HANDOVER_S = 0.35, HAND_AIM = new THREE.Vector3()
+/** (item 1681) scratch for turning the view round the seen middle (scene/interact/screenPivot): the point there, the camera's offset before,
+ * after, the shift; and held at camera 1, its unturned place */
+const PIV_P = new THREE.Vector3(), PIV_FROM = new THREE.Vector3(), PIV_TO = new THREE.Vector3(), PIV_D = new THREE.Vector3(), PIV_AT = new THREE.Vector3()
+/** (item 1681) how long after a turn's let go its easing to a stop is still carried round the seen middle (ms): the damping's 0.25 a frame is
+ * done well inside it; past it, whatever else moves the view (a view chosen, the following view) is left alone */
+const PIV_TAIL = 700
 /** (item 1492) the shop's outline as points, for the free view to have all of it in (data/views' SHOP_OUTLINE) */
 const OUTLINE = SHOP_OUTLINE.map(([x, y, z]) => new THREE.Vector3(x, y, z))
 /** (item 1678) where the grill's kitchen (its model, Roasting, the fire and its smoke) stands: FIRE_SHIFT, slid with the counters away from the
@@ -500,6 +507,11 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   /** and how far it's turned round its target there (yaw, pitch in radians), by a right-button drag: only a little either way */
   const lockTurn = useRef({ yaw: 0, pitch: 0 })
   const lockTurnNow = useRef({ yaw: 0, pitch: 0 })
+  /** (item 1681) the seen middle (−1..1, the projection's) camera 1 is turned round, read as the right button goes down: null, round its target */
+  const lockSeen = useRef<[number, number] | null>(null)
+  /** (item 1681) where the stage's right edge is in the canvas (px): the seen middle's while the menu stands beside it */
+  const stageRight = useRef(0)
+  stageRight.current = frame.cx + frame.w / 2
   /** (item 1641) a fixed view let go into the free one where the camera is (HOLD_POSE: not flown to the free view's own place), a flight it
    * was in stopped there, the controls' turning, sliding and zooming on at once: what a drag or the wheel on it does */
   const letGoNow = useCallback(() => {
@@ -542,7 +554,11 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     }
     // (held at the grill: a right-button drag turns the view a little round what it looks at; the left button stays for the food)
     let drag: { x: number; y: number } | null = null
-    const onDown = (e: PointerEvent) => { if (lockRef.current && e.button === 2) drag = { x: e.clientX, y: e.clientY } }
+    const onDown = (e: PointerEvent) => {
+      if (!lockRef.current || e.button !== 2) return
+      drag = { x: e.clientX, y: e.clientY }
+      lockSeen.current = seenMiddle(el, stageRight.current)
+    }
     const onMove = (e: PointerEvent) => {
       if (!drag || !lockRef.current) return
       const t = lockTurn.current
@@ -663,6 +679,42 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       c.enabled = true
     }
   }, [editing, gl])
+  // (item 1681, the owner's 「轉模型的時候記得要在畫面正中間的中心點，這樣轉才順。」: the controls turn round their target, which is at the
+  // stage's middle; with the menu folded away (a shop not open yet, developer mode) that's well left of the middle of what's seen. As a turn
+  // begins, the point under the seen middle (as deep as the target) is taken, and each turn of the controls (and its easing to a stop) carries
+  // the camera and its target round that point as well (scene/interact/screenPivot): it stays where it is on the screen and the room goes round
+  // it. A slide or a zoom doesn't turn them, so isn't carried; the picture's framing is as it was)
+  useEffect(() => {
+    const c = controls.current
+    if (!c) return
+    const piv = { on: false, until: Infinity }
+    const begin = () => {
+      piv.on = true
+      piv.until = Infinity
+      const [nx, ny] = seenMiddle(gl.domElement, stageRight.current)
+      pointUnder(camera.position, c.target, camera.projectionMatrixInverse, nx, ny, PIV_P)
+      PIV_FROM.subVectors(camera.position, c.target)
+    }
+    const end = () => { piv.until = performance.now() + PIV_TAIL }
+    const moved = () => {
+      if (!piv.on) return
+      if (performance.now() > piv.until || homing.current || lockRef.current) { piv.on = false; return }
+      PIV_TO.subVectors(camera.position, c.target)
+      pivotShift(c.target, PIV_P, PIV_FROM, PIV_TO, PIV_D)
+      PIV_FROM.copy(PIV_TO)
+      if (PIV_D.lengthSq() < 1e-12) return
+      camera.position.add(PIV_D)
+      c.target.add(PIV_D)
+    }
+    c.addEventListener('start', begin)
+    c.addEventListener('end', end)
+    c.addEventListener('change', moved)
+    return () => {
+      c.removeEventListener('start', begin)
+      c.removeEventListener('end', end)
+      c.removeEventListener('change', moved)
+    }
+  }, [camera, gl])
   useFrame((rs, delta) => {
     const k = reducedMotion ? 1 : Math.min(1, delta * 6)
     // (the lens eased to the view's own; item 1473: flying to a view, changed with the flight instead, there when the camera is)
@@ -793,10 +845,19 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       tn.yaw += (tg.yaw - tn.yaw) * e
       tn.pitch += (tg.pitch - tn.pitch) * e
       const arm = pose.position.sub(pose.target).multiplyScalar(lockZoomNow.current)
+      PIV_FROM.copy(arm)
       const sph = new THREE.Spherical().setFromVector3(arm)
       sph.theta += tn.yaw
       sph.phi = THREE.MathUtils.clamp(sph.phi + tn.pitch, 0.05, Math.PI / 2 - 0.02)
       pose.position.setFromSpherical(sph).add(pose.target)
+      // (item 1681: turned round the point in the middle of what's seen, not round its target off at the stage's middle)
+      const seen = lockSeen.current
+      if (seen && (tn.yaw !== 0 || tn.pitch !== 0)) {
+        pointUnder(PIV_AT.copy(pose.target).add(PIV_FROM), pose.target, pc.projectionMatrixInverse, seen[0], seen[1], PIV_P)
+        pivotShift(pose.target, PIV_P, PIV_FROM, PIV_TO.subVectors(pose.position, pose.target), PIV_D)
+        pose.position.add(PIV_D)
+        pose.target.add(PIV_D)
+      }
       // (item 1473: coming into it, flown there as any other view is (scene/interact/camFlight: a crane's move, its lens with it, carrying on
       // from a flight it cut into), where it was eased a share of the way each frame, off fast and slower and slower on (the owner's
       // 「越近越慢」, over a second and a half); held there after, eased, for the player's nearer and further and turning it round)
