@@ -4,16 +4,24 @@
 // they could have); the shop's stars are the recent visits' average, the newer counting more; and what each said.
 
 /** (`warm`: a drink out of a fridge left open too long, not cold (item 615, game/fridgeTemp); `pest`: a cockroach or a rat seen running in
- * the shop, the shop left too messy (item 1181, game/world/pests)) */
-export type Gripe = 'wait' | 'tissue' | 'toilet' | 'dark' | 'sick' | 'nothing' | 'receipt' | 'dear' | 'warm' | 'pest'
+ * the shop, the shop left too messy (item 1181, game/world/pests); `smoke`: sat in a smoky room (item 1655, game/world/air), what it cost
+ * them by how smoky it was (the visit's `smoke`, smokeCost), not a set amount) */
+export type Gripe = 'wait' | 'tissue' | 'toilet' | 'dark' | 'sick' | 'nothing' | 'receipt' | 'dear' | 'warm' | 'pest' | 'smoke'
 /** one customer's visit, as they leave: what they thought of what they ate (0..100, none if they ate nothing), how long they waited for
  * their first piece (seconds), whether they walked out, and what put them out; the game's day it was, and whether it's a review bought
  * (no customer behind it) */
 export type Visit = { id: number; taste: number | null; waited: number; walkedOut: boolean; gripes: Gripe[]; day?: number; bought?: boolean
   /** whether they wrote a review of it (item 210: only some do; one kept before it was asked, as if they had) */
-  wrote?: boolean }
-/** how much each kind of upset takes off a visit's satisfaction */
-export const GRIPE_COST: Record<Gripe, number> = { wait: 12, tissue: 8, toilet: 10, dark: 18, sick: 35, nothing: 25, receipt: 6, dear: 20, warm: 7, pest: 30 }
+  wrote?: boolean
+  /** (item 1655) how smoky the room was while they sat in it, on the average (0 clean .. 1 thick, game/world/air; none: as clean) */
+  smoke?: number }
+/** how much each kind of upset takes off a visit's satisfaction (the smoke's by how smoky: smokeCost) */
+export const GRIPE_COST: Record<Gripe, number> = { wait: 12, tissue: 8, toilet: 10, dark: 18, sick: 35, nothing: 25, receipt: 6, dear: 20, warm: 7, pest: 30, smoke: 0 }
+/** (item 1655, the owner's 「室內空氣乾淨…評價也比較不會受影響」) a smoky room minded: nothing in clean air or a hint of smoke (under SMOKE_OK,
+ * game/world/air's scale), then more the smokier it was, SMOKE_COST at the thickest: about a dirty toilet's, under the lights off; the place's
+ * side of the review SMOKE_PLACE times that. Over SMOKE_GRIPE on the average it's what they say of it (remarkOf: 「有點嗆」) */
+export const SMOKE_OK = 0.2, SMOKE_COST = 12, SMOKE_PLACE = 2, SMOKE_GRIPE = 0.45
+export const smokeCost = (smoke = 0) => (smoke > SMOKE_OK ? Math.min(SMOKE_COST, (SMOKE_COST * (smoke - SMOKE_OK)) / (1 - SMOKE_OK)) : 0)
 /** how long a wait for the first piece is taken in good part (seconds); after that, a point off every six seconds, up to twenty */
 export const WAIT_OK = 90
 /** waited longer than this for their first piece, it's a gripe of its own as well (Roasting adds it as they go; item 1560's faces too) */
@@ -26,6 +34,7 @@ export function satisfaction(v: Visit) {
   let s = v.taste ?? (v.walkedOut ? 15 : 40)
   s -= Math.min(20, Math.max(0, v.waited - WAIT_OK) / 6)
   for (const g of new Set(v.gripes)) s -= GRIPE_COST[g]
+  s -= smokeCost(v.smoke)
   if (v.walkedOut) s = Math.min(s, 25)
   return clamp(s, 0, 100)
 }
@@ -66,11 +75,11 @@ function weighed(food: number | null, service: number | null, place: number | nu
 }
 const has = (v: Visit, g: Gripe) => v.gripes.includes(g)
 /** a visit's three sides (0..100): the food (what was eaten; none, nothing), the service (the wait, walking out (nothing at all), nothing to
- * be had, no receipt), the place (tissues, the toilet, the light, stomachs) */
+ * be had, no receipt), the place (tissues, the toilet, the light, stomachs, the smoke in the air) */
 const foodScore = (v: Visit) => v.taste
 const serviceScore = (v: Visit) => (v.walkedOut ? 0 : clamp(100 - Math.min(60, Math.max(0, v.waited - 60) / 2) - (has(v, 'nothing') ? 30 : 0) - (has(v, 'receipt') ? 20 : 0) - (has(v, 'warm') ? 15 : 0), 0, 100))
 const placeScore = (v: Visit) => clamp(100 - (has(v, 'tissue') ? 25 : 0) - (has(v, 'toilet') ? 30 : 0) - (has(v, 'dark') ? 35 : 0) - (has(v, 'sick') ? 40 : 0)
-  - (has(v, 'pest') ? 45 : 0), 0, 100)
+  - (has(v, 'pest') ? 45 : 0) - SMOKE_PLACE * smokeCost(v.smoke), 0, 100)
 /** one visit's own stars, by the same weighing as the shop's; walked out without eating, one */
 export function visitStars(v: Visit) {
   if (v.walkedOut) return 1
@@ -95,7 +104,9 @@ export function flowOf(stars: number | null): { more: number; patience: number }
 export type Remark = 'walkedOut' | Gripe | 'great' | 'good' | 'fine' | 'poor'
 export function remarkOf(v: Visit): Remark {
   if (v.walkedOut) return 'walkedOut'
-  const worst = [...v.gripes].sort((a, b) => GRIPE_COST[b] - GRIPE_COST[a])[0]
+  // (the smoke as much as it cost them (item 1655): over a set gripe that cost them less)
+  const cost = (g: Gripe) => (g === 'smoke' ? smokeCost(v.smoke) : GRIPE_COST[g])
+  const worst = [...v.gripes].sort((a, b) => cost(b) - cost(a))[0]
   if (worst) return worst
   const t = v.taste ?? 0
   return t >= 80 ? 'great' : t >= 60 ? 'good' : t >= 40 ? 'fine' : 'poor'

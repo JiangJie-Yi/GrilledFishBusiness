@@ -19,7 +19,7 @@ feature('爐子、油炸台與手卷的菜', () => {
       expect(sectionOf('EggDropSoup')).toBe('soup')
       expect(sectionOf('Fries')).toBe('fried')
       expect(sectionOf('Tempura')).toBe('fried')
-      expect(SECTIONS.map((s) => s.id)).toEqual(['grill', 'fried', 'egg', 'rice', 'soup', 'drink'])
+      expect(SECTIONS.map((s) => s.id)).toEqual(['grill', 'side', 'fried', 'egg', 'rice', 'soup', 'drink'])
     })
   })
 

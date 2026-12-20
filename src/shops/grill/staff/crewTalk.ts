@@ -11,7 +11,7 @@
  * of them call to each other at their work (CREW_BUSY) every 8 to 14 s; and each of those in has a word to themselves now and then, of
  * their own job or the part of the night it is (CREW_SELF, CREW_SELF_TIME).)
  */
-import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_CHAT_MOMENT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SORRY, CREW_TAKE, type MomentChat, CREW_THANKS, CREW_WELCOME, OWNER_LIFT } from '@/data/crewLines'
+import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_CHAT_MOMENT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SORRY, CREW_TAKE, CREW_THANKS, CREW_WELCOME, OWNER_LIFT, CHAT_NEEDS, SELF_NEEDS, SELF_TIME_NEEDS, type MomentChat } from '@/data/crewLines'
 import type { Lang } from '@/data/i18n'
 import type { Said } from '@/data/talkLines'
 import { fits, freshIndex, sayFresh, talkCtx } from '@/game/guests/talkPick'
@@ -20,7 +20,11 @@ import { echoOf, TICKET_HEARD } from '@/data/lines'
 import type { Role } from '@/data/staff'
 import { answerDue, answerer, type TicketKind } from '@/game/kitchen/orderTickets'
 import { pairKey } from '@/game/staff/affinity'
-import { ATMOS, CREW_ROLES, HEARING, moodFor, ON_DUTY, SPEAKERS, STAFF_TALK, TILL_TALK } from '@/game/world/shopState'
+import { ATMOS, CREW_ROLES, HEARING, moodFor, ON_DUTY, SHOP, SPEAKERS, STAFF_GAZE, STAFF_TALK, TILL_TALK } from '@/game/world/shopState'
+import { DOZE_SEEN } from '@/game/staff/dozeNudge'
+import { fitting, type TalkNow } from '@/game/staff/quietTalk'
+import { QUIET_TILL } from '@/shops/grill/till/paying'
+import { TAKEOUT } from '@/shops/grill/bar'
 import { busyUntil, WORD_LATE } from '@/game/money/payTalk'
 import { crewBreath, crewPace, crewWord, echoAfter, holdFor } from '@/game/world/speechPace'
 import { talkPart } from '@/game/staff/talkTime'
@@ -184,6 +188,33 @@ export function crewCall(lang: Lang, kind: 'plates' | 'coal', id: string) {
 }
 
 const chat = { wait: 12, self: 6 }
+/** (item 1654) how near two of the staff are for a word between them when it's quiet (the world's m, as their figures were last drawn: game/staff/
+ * dozeNudge's DOZE_SEEN) */
+const CHAT_NEAR = 3
+/** (item 1654) two of `ids` near each other, each awake and at their post (not at a job of their hands, not walking to one): the first such two
+ * in the order they're in (shuffled: not the same two each time, the till's two sat side by side always the nearest); none, null */
+function nearPair(ids: readonly string[]): [string, string] | null {
+  const now = performance.now()
+  for (let i = 0; i < ids.length; i++) {
+    const p = DOZE_SEEN.get(ids[i])
+    if (!p || now - p.seen > 500 || !p.awake || p.busy) continue
+    for (let j = i + 1; j < ids.length; j++) {
+      const q = DOZE_SEEN.get(ids[j])
+      if (q && now - q.seen <= 500 && q.awake && !q.busy && Math.hypot(p.x - q.x, p.z - q.z) < CHAT_NEAR) return [ids[i], ids[j]]
+    }
+  }
+  return null
+}
+/** (item 1654) `id` turned to `to` from `from` ms on for `len` (StaffFigure's STAFF_GAZE: stood free, or sat at the till with nothing to do), not over a
+ * look of theirs at someone just now (the welcome to a customer come in); over a look about at the till, yes (QUIET_TILL's) */
+function lookTo(id: string, to: string, from: number, len: number) {
+  const p = DOZE_SEEN.get(to), g = STAFF_GAZE.get(id), now = performance.now()
+  if (!p || (g && now < g.until && g !== QUIET_TILL.chair.gaze && g !== QUIET_TILL.stool.gaze)) return
+  STAFF_GAZE.set(id, { x: p.x, z: p.z, from: now + from, until: now + from + len })
+}
+/** (item 1654) what's going on for the crew's words (game/staff/quietTalk's TalkNow): the customers in the room, the takeaways and deliveries in hand */
+const TALK_NOW: TalkNow = { guests: 0, orders: 0 }
+const talkNow = () => { TALK_NOW.guests = SHOP.inRoom; TALK_NOW.orders = TAKEOUT.orders.length; return TALK_NOW }
 /** how long since one last had a word (ms): none of the staff says a thing to themselves within this of their last */
 const SELF_GAP = 14000
 /**
@@ -203,8 +234,13 @@ export function crewChatTick(lang: Lang, dt: number, busy: boolean, pairs: Recor
     const role = id ? roleOf(id) : undefined
     if (id) {
       const part = talkPart(minute)
-      const own = role && role !== 'owner' && Math.random() < 0.6
-      sayOver(id, line(own ? CREW_SELF[role][lang] : CREW_SELF_TIME[part][lang]), 0, 2600)
+      // (item 1654: only what fits what's going on: nothing of customers with nobody in, nor of work in hand with none (data/crewLines' *_NEEDS);
+      // their own job's word or the night's, whichever has one, else nothing)
+      const now = talkNow(), all = role && role !== 'owner' ? CREW_SELF[role][lang] : null, times = CREW_SELF_TIME[part][lang]
+      const mine = all && role !== 'owner' && role ? fitting(all, SELF_NEEDS[role], now) : null, time = fitting(times, SELF_TIME_NEEDS[part], now)
+      const own = !!mine?.length && (Math.random() < 0.6 || !time.length)
+      if (own && mine) sayOver(id, line(mine), 0, 2600)
+      else if (time.length) sayOver(id, line(time), 0, 2600)
     }
   }
   if (chat.wait > 0) return
@@ -228,12 +264,18 @@ export function crewChatTick(lang: Lang, dt: number, busy: boolean, pairs: Recor
   if (warm < 35 && Math.random() < 0.35) { sayOver('owner', line(OWNER_LIFT[lang]), 0, 3200); return }
   const staff = shuffled(inShop().filter((id) => id !== 'owner'))
   if (staff.length < 2) return
-  const [a, b] = staff
+  // (item 1654: two near each other at their posts if there are (the two at the till, a cook and the one at the board by him), turned to each other
+  // as they have their word; else any two, as it was)
+  const near = nearPair(staff), [a, b] = near ?? staff
   const v = pairs[pairKey(a, b)] ?? 50
   const tone = v >= 65 ? 'warm' : v <= 35 ? 'cold' : 'usual'
-  // (item 1723: about the moment (the rain, a storm, the deep night, the rush) now and then, if one fits, between two not at odds)
+  // (item 1723: about the moment (the rain, a storm, the deep night, the rush) now and then, if one fits, between two not at odds;
+  // else (item 1654) a word that fits what's going on: not table three's fish with nobody in (data/crewLines' CHAT_NEEDS), not one said lately)
   const moment = tone !== 'cold' && Math.random() < MOMENT_CHANCE ? pickMoment(CREW_CHAT_MOMENT[lang]) : null
-  const [said, answer] = moment ?? pickTwo(CREW_CHAT[tone][lang])
+  const lines = moment ? null : fitting(CREW_CHAT[tone][lang], CHAT_NEEDS[tone], talkNow())
+  if (!moment && !lines?.length) return
+  if (near) { lookTo(a, b, 0, 4300); lookTo(b, a, 500, 3900) }
+  const [said, answer] = moment ?? pickTwo(lines!)
   sayOver(a, said, 0, 2800)
   sayOver(b, answer, 1700, 2800)
   // (and their faces as they say it (item 368): glad between two who get on, cross between two who don't)

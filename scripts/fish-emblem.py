@@ -262,6 +262,16 @@ BACKLIT = inset([bez((100, 66), (116, 58), (140, 54), (160, 58), t / 10) for t i
 # bean's crease. Now a fish grill's bed of binchotan: its sticks broken to lengths (cut flat at their ends, the cut face showing), a few
 # angular lumps of it between, laid every which way one over another; black and grey, not brown, pale ash along their tops; the heat in the
 # gaps between them (.fe-heat's glow behind them), along their undersides and in the cracks that ring a stick across, never along it)
+# (item 1659, the owner's 「木炭要有堆疊感」, the bed circled: item 1537's sticks and lumps lay in one band along the well's foot, all of a
+# size, their tops in a line: one flat row of small bits. Now a heap, mounded up to its middle (crest) and four rows deep, each row a size
+# bigger and further down its face than the one behind it (looked at from a little over it): the back row along the crest, small, dark and
+# plain against the flames, edged with their light (.fe-rim); the next laid on half a stick from it, as bricks are, the gaps of the one over
+# the other; two sticks laid across the heap's top; a row of lengths with two sticks seen end on between them (`butt`: a broken face a
+# little out of round, ash crusted on its upper rim, cracks split out from near its middle, its side going back into the heap); and the
+# nearest, biggest, cut off by the well's edge. The heat between them: the flames' own picture through the gaps along the crest, the heap's
+# heart (.fe-heart) through the lower ones; as the shop loads (--done) the bed catches from its middle out (.fe-t1 to .fe-t3): more of its
+# cracks glowing, more undersides red, the broken ends lit, the heart's glow spreading, warm air coming up off its top (.fe-haze); its glow
+# breathing (.fe-breathe), a few flecks of ash going up off it (.fe-flecks))
 coal_seed = 11
 
 
@@ -275,10 +285,54 @@ def poly(P):
     return 'L'.join(f'{r1(x)} {r1(y)}' for x, y in P)
 
 
-def stick(cx, cy, ln, th, ang, hot):
-    """a length of binchotan lying at `ang` degrees (+: its right end down): its body (a little thicker at one end, its long sides rough, its
-    ends broken off slanted with a notch in them), its ash in patches along its top, its underside glowing if it's `hot` (through
-    .fe-hot), the cracks ringing it across (`hot` of them glowing), its right end's broken face (glowing, the hottest)"""
+def crest(x):
+    """the heap's top at x: highest over the middle, down to where the well's edge cuts it"""
+    return 166 + 0.00344 * (x - 150) ** 2
+
+
+def slope(x):
+    """the heap's side at x, in degrees (+: going down to the right)"""
+    return math.degrees(math.atan(0.00688 * (x - 150)))
+
+
+def oval(cx, cy, rx, ry, ang=0):
+    """an ellipse as a path, `rx` along `ang` degrees (so a row's are one path)"""
+    c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    a, b = (cx - c * rx, cy - s * rx), (cx + c * rx, cy + s * rx)
+    arc = f'A{r1(rx)} {r1(ry)} {r1(ang)} 0 1'
+    return f'M{r1(a[0])} {r1(a[1])}{arc} {r1(b[0])} {r1(b[1])}{arc} {r1(a[0])} {r1(a[1])}Z'
+
+
+def tier(k):
+    return f' fe-t{k}' if k else ''
+
+
+class Row:
+    """one row of the heap: its pieces' bodies, each its own (its shading by its own box), then what's on them, one path of each kind for
+    the whole row (no piece of a row lies over another of it); `far`: the back row, darker, edged with the flames' light; `beat`: how far
+    into its breath its glow starts (s)"""
+
+    def __init__(self, far=False, beat=0.0):
+        self.far, self.beat = far, beat
+        self.body, self.under = [], []
+        self.edge = self.groove = self.ash = self.crack = self.end = ''
+        self.glow, self.hotend = {}, {}
+
+    def svg(self):
+        over = (''.join(f'<path class="fe-glow{tier(k)}" d="{d}"/>' for k, d in sorted(self.glow.items()))
+                + ''.join(f'<path class="fe-end fe-hotend{tier(k)}" d="{d}"/>' for k, d in sorted(self.hotend.items())))
+        breathe = lambda s: f'<g class="fe-breathe" style="animation-delay:{-self.beat:.2f}s">{s}</g>' if s else ''
+        part = lambda cls, d: f'<path class="{cls}" d="{d}"/>' if d else ''
+        return (''.join(self.body) + breathe(''.join(self.under)) + part('fe-rim' if self.far else 'fe-sheen', self.edge)
+                + part('fe-groove', self.groove) + part('fe-ash', self.ash) + part('fe-crack', self.crack)
+                + part('fe-end', self.end) + breathe(over))
+
+
+def rod(row, cx, cy, ln, th, ang, hot=None):
+    """a length of binchotan seen from its side, lying at `ang` degrees (+: its right end down): a little thicker at one end, its long sides
+    rough, its ends broken off slanted with a notch in them; a groove along it, its top edge catching the light, ash in patches along its
+    top, cracks ringing it part way across. From tier `hot` (None: it doesn't catch) its underside red and its cracks up from its underside
+    glowing, its right end's broken face a tier on"""
     c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
     at = lambda Q: [(cx + c * u - s * v, cy + s * u + c * v) for u, v in Q]
     L = ln / 2
@@ -291,65 +345,116 @@ def stick(cx, cy, ln, th, ang, hot):
     right = [(L + sr / 2, -h1 * 0.8), (L - 0.5 - rnd() * 0.9, -h1 * 0.15), (L + 0.2, h1 * 0.35), (L - sr / 2, h1 * 0.88)]
     left = [(-L - sl / 2, h0 * 0.88), (-L + 0.5 + rnd() * 0.9, h0 * 0.2), (-L - 0.2, -h0 * 0.25), (-L + sl / 2, -h0 * 0.8)]
     body = f'M{poly(at(top + right + bot + left))}Z'
-    out = f'<path class="fe-cb" d="{body}"/>'
-    if hot:
-        out += f'<path class="fe-heat fe-hot" d="{body}"/>'
-    for k0, k1 in ((0.06, 0.22 + 0.12 * rnd()), (0.4 + 0.1 * rnd(), 0.58 + 0.1 * rnd()), (0.76 + 0.06 * rnd(), 0.94)):
-        if rnd() < 0.8:
-            seg = [(-L + ln * k, -hw(-L + ln * k) + 0.75) for k in (k0, (k0 + k1) / 2, k1)]
-            out += f'<path class="fe-ash" d="M{poly(at(seg))}"/>'
-    for _ in range(1 + (rnd() < 0.5)):
-        (x, y), = at([(-L + ln * (0.1 + 0.8 * rnd()), -hw(0) * (0.25 + 0.35 * rnd()))])
-        out += f'<circle class="fe-speck" cx="{r1(x)}" cy="{r1(y)}" r="{r1(0.3 + 0.2 * rnd())}"/>'
+    row.body.append(f'<path class="fe-cb{" fe-far" if row.far else ""}" d="{body}"/>')
+    if hot is not None:
+        row.under.append(f'<path class="fe-hot{tier(hot)}" d="{body}"/>')
+    row.edge += 'M' + poly(at([(u, v + (0.5 if row.far else 0.95)) for u, v in top]))
+    # (the back row in the flames' light, its edge all that's seen of it: no groove nor ash on it, small as it is, only a busier picture)
+    if not row.far:
+        row.groove += 'M' + poly(at([(-L + ln * k, -hw(-L + ln * k) * 0.22 + (rnd() - 0.5) * 0.5) for k in (0.12, 0.5, 0.88)]))
+        for k0, k1 in ((0.06, 0.22 + 0.12 * rnd()), (0.4 + 0.1 * rnd(), 0.58 + 0.1 * rnd()), (0.76 + 0.06 * rnd(), 0.94)):
+            if rnd() < 0.8:
+                row.ash += 'M' + poly(at([(-L + ln * k, -hw(-L + ln * k) + 0.75) for k in (k0, (k0 + k1) / 2, k1)]))
     # (its cracks: part way across it, crooked; a hot one up from its underside, the heat showing in it, a cold one down from its top)
     rings = sorted(0.2 + 0.6 * rnd() for _ in range(1 + (rnd() < 0.7)))
     for j, k in enumerate(rings):
         u, w = -L + ln * k, hw(-L + ln * k)
         reach = 0.45 + 0.3 * rnd()
         Q = [(u + (rnd() - 0.5) * 0.6, w - 0.2)] + [(u + (rnd() - 0.5) * 1.6, w - 2 * w * reach * f) for f in (0.35, 0.7, 1)]
-        if j >= hot:
+        glows = hot is not None and j < (2 if hot == 0 else 1)
+        if not glows:
             Q = [(x, -y) for x, y in Q]
-        out += f'<path class="fe-crack" d="M{poly(at(Q))}"/>'
-        if j < hot:
-            out += f'<path class="fe-heat fe-glow" d="M{poly(at(Q[:3]))}"/>'
+        row.crack += 'M' + poly(at(Q))
+        if glows:
+            row.glow[hot] = row.glow.get(hot, '') + 'M' + poly(at(Q[:3]))
     (ex, ey), = at([(L - 0.6, 0.15)])
-    out += (f'<ellipse class="fe-end{" fe-heat" if hot > 1 else ""}" cx="{r1(ex)}" cy="{r1(ey)}" rx="1.3" ry="{r1(h1 * 0.68)}"'
-            f' transform="rotate({r1(ang)} {r1(ex)} {r1(ey)})"/>')
+    face = oval(ex, ey, 1.3, h1 * 0.68, ang)
+    row.end += face
+    if hot is not None and hot < 2 and not row.far:
+        row.hotend[hot + 1] = row.hotend.get(hot + 1, '') + face
+
+
+def hull(P):
+    """the convex hull of these points, round the right way"""
+    P = sorted(set(P))
+    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, hi = [], []
+    for p in P:
+        while len(lo) > 1 and cross(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    for p in reversed(P):
+        while len(hi) > 1 and cross(hi[-2], hi[-1], p) <= 0:
+            hi.pop()
+        hi.append(p)
+    return lo[:-1] + hi[:-1]
+
+
+def butt(row, cx, cy, r, hot=None):
+    """a stick seen end on, going back into the heap up to its left (looked at from a little over it): its broken face a little out of
+    round, ash crusted along its upper rim, three cracks split out from near its middle; from tier `hot` the heat along its underside and in
+    its cracks, as a length's"""
+    ry = r * 0.9
+    ring = lambda x, y, a, b: [(x + math.cos(t) * a, y + math.sin(t) * b) for t in (i / 14 * 2 * math.pi for i in range(14))]
+    side = hull(ring(cx, cy, r, ry) + ring(cx - r * 0.45, cy - r * 0.95, r * 0.72, ry * 0.72))
+    row.body.append(f'<path class="fe-cb" d="M{poly(side)}Z"/>')
+    face = [(cx + math.cos(t) * r * (0.93 + 0.12 * rnd()), cy + math.sin(t) * ry * (0.93 + 0.12 * rnd())) for t in (i / 11 * 2 * math.pi for i in range(11))]
+    fd = f'M{poly(face)}Z'
+    row.body.append(f'<path class="fe-face" d="{fd}"/>')
+    if hot is not None:
+        row.under.append(f'<path class="fe-hot{tier(hot)}" d="{fd}"/>')
+    row.ash += 'M' + poly([(cx + math.cos(math.radians(a)) * r * 0.8, cy + math.sin(math.radians(a)) * ry * 0.8) for a in (200 + rnd() * 15, 240, 280, 300 + rnd() * 20)])
+    a0 = rnd() * math.pi * 2
+    for i in range(3):
+        a = a0 + i * 2 * math.pi / 3 + (rnd() - 0.5) * 0.8
+        Q = [(cx + (rnd() - 0.5) * r * 0.25, cy + (rnd() - 0.5) * ry * 0.25)] + [
+            (cx + math.cos(a + (rnd() - 0.5) * 0.3) * r * f, cy + math.sin(a + (rnd() - 0.5) * 0.3) * ry * f) for f in (0.45, 0.88 if i == 0 else 0.6 + 0.2 * rnd())]
+        row.crack += 'M' + poly(Q)
+        if hot is not None:
+            row.glow[hot] = row.glow.get(hot, '') + 'M' + poly(Q)
+
+
+# (back to front, each row over the ones before: its top `off` under the crest, its sticks leaning `follow` as much as the heap's side does;
+# a stick ('s', x, length, thickness, its own lean on that, the tier it catches at: None not), a stick seen end on ('b', x, radius, tier),
+# or one laid across the heap ('x', x, y, length, thickness, degrees, tier))
+HEAP = [
+    dict(far=True, off=0, follow=0.55, beat=0, pieces=[
+        ('s', 86, 20, 6.4, -2, 3), ('s', 109, 22, 6.8, 3, 2), ('s', 133, 23, 7.2, -3, 1), ('s', 158, 24, 7.2, 2, 1),
+        ('s', 183, 22, 7.0, -2, 2), ('s', 206, 21, 6.6, 3, 3)]),
+    dict(off=5, follow=0.45, beat=1.1, pieces=[
+        ('s', 95, 25, 8.8, 3, 2), ('s', 124, 27, 9.4, -2, 1), ('s', 153, 28, 9.6, 2, 0), ('s', 182, 27, 9.2, -3, 1),
+        ('s', 210, 24, 8.8, 2, 2)]),
+    dict(beat=1.7, pieces=[('x', 124, 171.5, 26, 8.2, 24, 1), ('x', 178, 172.5, 24, 8.0, -20, 2)]),
+    dict(off=12.5, follow=0.3, beat=2.2, pieces=[
+        ('s', 103, 30, 11, 5, 2), ('b', 127, 6.2, 1), ('s', 152, 32, 11.8, -2, 0), ('b', 178, 5.8, 1), ('s', 202, 28, 11, -4, 2)]),
+    dict(off=24, follow=0.2, beat=0.6, pieces=[
+        ('s', 118, 34, 13, 4, 2), ('s', 156, 38, 14.5, -2, 1), ('s', 194, 32, 13, -5, 3)]),
+]
+
+
+def heap():
+    out = ''
+    for spec in HEAP:
+        row = Row(spec.get('far', False), spec['beat'])
+        off, follow = spec.get('off', 0), spec.get('follow', 0)
+        for p in spec['pieces']:
+            if p[0] == 's':
+                _, x, ln, th, lean, hot = p
+                rod(row, x, crest(x) + off + th / 2, ln, th, slope(x) * follow + lean, hot)
+            elif p[0] == 'b':
+                _, x, r, hot = p
+                butt(row, x, crest(x) + off + r * 0.95 + r * 0.9 * 0.72, r, hot)
+            else:
+                _, x, y, ln, th, ang, hot = p
+                rod(row, x, y, ln, th, ang, hot)
+        out += row.svg()
     return out
 
 
-def chunk(cx, cy, rx, ry, turn, hot):
-    """an angular lump of it: five to seven sharp corners (none rounded off), its top facet pale with ash, its underside glowing if it's
-    `hot`, a crack down into it from its top edge (glowing if it's `hot`)"""
-    n = 5 + int(rnd() * 3)
-    P = []
-    for i in range(n):
-        a = (i + 0.35 * (rnd() - 0.5)) / n * math.pi * 2 + turn
-        k = 0.78 + rnd() * 0.32
-        P.append((cx + math.cos(a) * rx * k, cy + math.sin(a) * ry * k))
-    body = f'M{poly(P)}Z'
-    out = f'<path class="fe-cb" d="{body}"/>'
-    if hot:
-        out += f'<path class="fe-heat fe-hot" d="{body}"/>'
-    j = min(range(n), key=lambda i: P[i][1])
-    out += f'<path class="fe-facet" d="M{poly([P[j - 1], P[j], P[(j + 1) % n], (cx + (rnd() - 0.5) * rx * 0.4, cy - ry * 0.15)])}Z"/>'
-    x0 = cx + (rnd() - 0.5) * rx
-    Q = [(x0, cy - ry * 0.7), (x0 + (rnd() - 0.5) * 2.4, cy), (x0 + (rnd() - 0.5) * 3, cy + ry * 0.55)]
-    out += f'<path class="fe-crack" d="M{poly(Q)}"/>'
-    if hot:
-        out += f'<path class="fe-heat fe-glow" d="M{poly(Q)}"/>'
-    return out
-
-
-# (back to front, each over the ones before: a stick (x, y, length, thickness, degrees, how hot: how many of its cracks glow, and 2 its end
-# too) or a lump (x, y, its two half-widths, its turn, whether it's hot); close, as a bed is, the heat between them in slivers; in the
-# well's bottom, where the medallion's edge cuts them off)
-BED = [('s', 98, 188, 24, 8, -14, 1), ('k', 116, 183.5, 7, 5.5, 0.3, 0), ('s', 137, 182.2, 30, 8.6, 4, 1), ('s', 166, 182.4, 26, 8.4, -6, 1),
-       ('k', 184, 184, 7.2, 5.6, 1.9, 1), ('s', 202, 188.5, 22, 8, 16, 1), ('k', 89, 196, 7, 5.6, 1.3, 0), ('s', 111, 193.6, 28, 9.4, 11, 1),
-       ('s', 143, 191.8, 32, 9.8, -3, 2), ('s', 176, 192.8, 28, 9.4, -12, 1), ('k', 200, 197.5, 7.5, 6, 0.6, 1), ('s', 122, 202.5, 26, 9.4, -8, 1),
-       ('k', 147, 201.5, 8.5, 6.4, 2.6, 1), ('s', 172, 203, 26, 9.2, 10, 2), ('k', 103, 204, 7, 5.6, 0.9, 0), ('s', 146, 208.5, 30, 9.6, 2, 1),
-       ('k', 190, 206, 7, 5.4, 1.7, 0)]
-coals = ''.join(stick(*b[1:]) if b[0] == 's' else chunk(*b[1:]) for b in BED)
+coals = heap()
+# (a few flecks of ash going up off the heap, each its own way and time (.fe-flecks))
+flecks = ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" style="animation-delay:{dl:.2f}s;--dx:{dx}px"/>'
+                 for x, y, r, dl, dx in ((128, 169, 1, -0.4, -5), (149, 166, 0.85, -2.1, 3), (171, 168, 1.05, -3.3, 6), (112, 173, 0.8, -1.2, -3)))
 
 # (item 1236, the owner's 「外面的圓圈可以做成圓圈造型」「做成盤子造型」: the medallion a plate seen from over it: its rim from the well (r 88)
 # out to its lip (r 106), glazed amber, darker down its slope into the well, the glaze thin and the clay pale at its lip; a fine gold line round
@@ -382,8 +487,10 @@ svg = f'''<svg class="fish-emblem fe-back" viewBox="0 0 300 220" aria-hidden="tr
 <linearGradient id="fe-scale" x1="0" y1="54" x2="0" y2="134" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0.36"/><stop offset="0.45" stop-color="#fff" stop-opacity="0.24"/><stop offset="0.8" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <radialGradient id="fe-hearth" cx="150" cy="198" r="104" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff9a3c" stop-opacity="0.7"/><stop offset="0.4" stop-color="#f2601c" stop-opacity="0.42"/><stop offset="0.72" stop-color="#a8320c" stop-opacity="0.18"/><stop offset="1" stop-color="#7a1f06" stop-opacity="0"/></radialGradient>
 <linearGradient id="fe-coalhot" x1="0" y1="0" x2="0" y2="1"><stop offset="0.45" stop-color="#ff5a14" stop-opacity="0"/><stop offset="0.82" stop-color="#ff5a14" stop-opacity="0.5"/><stop offset="1" stop-color="#ffa53c" stop-opacity="0.92"/></linearGradient>
-<linearGradient id="fe-coal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b655f"/><stop offset="0.32" stop-color="#3b3632"/><stop offset="0.75" stop-color="#1d1a18"/><stop offset="1" stop-color="#2b1209"/></linearGradient>
-<linearGradient id="fe-heat" x1="0" y1="180" x2="0" y2="208" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd98a"/><stop offset="0.45" stop-color="#ff8a2c"/><stop offset="1" stop-color="#c23408"/></linearGradient>
+<linearGradient id="fe-coal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#48433f"/><stop offset="0.3" stop-color="#2b2725"/><stop offset="0.72" stop-color="#161312"/><stop offset="1" stop-color="#2a1007"/></linearGradient>
+<linearGradient id="fe-coalfar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3532"/><stop offset="0.4" stop-color="#211d1b"/><stop offset="0.8" stop-color="#121010"/><stop offset="1" stop-color="#2e0f05"/></linearGradient>
+<radialGradient id="fe-core"><stop offset="0" stop-color="#fff0b8"/><stop offset="0.3" stop-color="#ffbf5a"/><stop offset="0.62" stop-color="#ff7a24" stop-opacity="0.9"/><stop offset="0.85" stop-color="#c8380c" stop-opacity="0.55"/><stop offset="1" stop-color="#7a1a04" stop-opacity="0"/></radialGradient>
+<radialGradient id="fe-core2"><stop offset="0" stop-color="#ff9a3c" stop-opacity="0.8"/><stop offset="0.6" stop-color="#e0521a" stop-opacity="0.5"/><stop offset="1" stop-color="#a02a08" stop-opacity="0"/></radialGradient>
 <linearGradient id="fe-lit" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffac4a" stop-opacity="0.8"/><stop offset="0.2" stop-color="#ff8a34" stop-opacity="0.4"/><stop offset="0.5" stop-color="#ff7a2a" stop-opacity="0"/></linearGradient>
 <filter id="fe-mist" x="-60%" y="-60%" width="220%" height="220%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="18"/><feGaussianBlur stdDeviation="5"/></filter>
 <radialGradient id="fe-smoke"><stop offset="0" stop-color="#f4ead8" stop-opacity="0.55"/><stop offset="1" stop-color="#f4ead8" stop-opacity="0"/></radialGradient>
@@ -411,8 +518,10 @@ svg = f'''<svg class="fish-emblem fe-back" viewBox="0 0 300 220" aria-hidden="tr
 <div class="fe-fire" aria-hidden="true"><i><img src="/textures/loading-fire.webp" decoding="sync" alt="" draggable="false"></i></div>
 <svg class="fish-emblem fe-front" viewBox="0 0 300 220" aria-hidden="true">
 <g clip-path="url(#fe-in)">
-<path class="fe-heat" d="M80 190C98 181 126 178 150 177.5C174 178 202 181 220 190C212 204 180 210 150 210C120 210 88 204 80 190Z" fill="url(#fe-heat)"/>
+<g class="fe-breathe fe-heart"><ellipse class="fe-t2" cx="150" cy="199" rx="98" ry="21" fill="url(#fe-core2)"/><ellipse cx="150" cy="197" rx="74" ry="22" fill="url(#fe-core)"/></g>
 <g class="fe-coals">{coals}</g>
+<g class="fe-haze fe-t2" fill="url(#fe-glow)"><ellipse cx="150" cy="167" rx="46" ry="7"/><ellipse cx="150" cy="167" rx="46" ry="7" style="animation-delay:-1.4s"/></g>
+<g class="fe-flecks" fill="#efe9df">{flecks}</g>
 <g class="fe-sparks" fill="#ffd27a">{sparks}</g>
 </g>
 <circle cx="150" cy="110" r="97.5" fill="none" stroke="url(#fe-gold)" stroke-width="1.5" opacity="0.9"/>
@@ -511,16 +620,24 @@ CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -1
 .fe-fire img { position: absolute; left: 0; top: 0; width: FIRE_COLS; max-width: none; height: auto; will-change: transform; animation: fe-fire FIRE_S step-end infinite; }
 .fish-emblem .fe-hearth { animation: fe-flare 2.3s ease-in-out infinite; }
 .fish-emblem .fe-lit { animation: fe-flare 1.7s ease-in-out infinite; }
-.fish-emblem .fe-heat { animation: fe-flare 3.1s ease-in-out infinite; }
+.fish-emblem .fe-breathe { animation: fe-breathe 3.4s ease-in-out infinite; }
 .fish-emblem .fe-cb { fill: url(#fe-coal); stroke: #0b0908; stroke-width: 0.7px; stroke-linejoin: round; }
+.fish-emblem .fe-cb.fe-far { fill: url(#fe-coalfar); }
+.fish-emblem .fe-face { fill: #1d1a18; stroke: #0b0908; stroke-width: 0.7px; stroke-linejoin: round; }
 .fish-emblem .fe-hot { fill: url(#fe-coalhot); }
-.fish-emblem .fe-ash { fill: none; stroke: #c9c1b6; stroke-width: 1.2px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
-.fish-emblem .fe-speck { fill: #ddd5ca; opacity: 0.45; }
-.fish-emblem .fe-facet { fill: #a39b92; opacity: 0.5; }
+.fish-emblem .fe-sheen { fill: none; stroke: #8d867e; stroke-width: 0.7px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.4; }
+.fish-emblem .fe-rim { fill: none; stroke: #ff9b4c; stroke-width: 0.9px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
+.fish-emblem .fe-groove { fill: none; stroke: #050403; stroke-width: 0.6px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
+.fish-emblem .fe-ash { fill: none; stroke: #e2dbd0; stroke-width: 1.4px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; }
 .fish-emblem .fe-crack { fill: none; stroke: #050403; stroke-width: 1.1px; stroke-linecap: round; stroke-linejoin: round; }
-.fish-emblem .fe-glow { fill: none; stroke: #ff9d44; stroke-width: 0.6px; stroke-linecap: round; stroke-linejoin: round; }
-.fish-emblem .fe-end { fill: #4b4641; stroke: #8a8279; stroke-width: 0.5px; }
-.fish-emblem .fe-end.fe-heat { fill: #ff8a36; stroke: #ffc27a; }
+.fish-emblem .fe-glow { fill: none; stroke: #ffa04a; stroke-width: 0.7px; stroke-linecap: round; stroke-linejoin: round; }
+.fish-emblem .fe-end { fill: #2e2a27; stroke: #9b948b; stroke-width: 0.6px; }
+.fish-emblem .fe-end.fe-hotend { fill: #f07c34; stroke: #ffb067; }
+.fish-emblem .fe-t1 { fill-opacity: clamp(0, (var(--done, 0) - 0.1) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.1) / 0.3, 1); }
+.fish-emblem .fe-t2 { fill-opacity: clamp(0, (var(--done, 0) - 0.35) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.35) / 0.3, 1); }
+.fish-emblem .fe-t3 { fill-opacity: clamp(0, (var(--done, 0) - 0.6) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.6) / 0.3, 1); }
+.fish-emblem .fe-flecks circle { opacity: 0; animation: fe-fleck 4.8s ease-out infinite; }
+.fish-emblem .fe-haze ellipse { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: fe-haze 2.8s ease-out infinite; }
 .fish-emblem .fe-eye-raw { opacity: calc(1 - var(--fe-x)); }
 .fish-emblem .fe-eye-done { opacity: var(--fe-x); }
 .fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
@@ -538,6 +655,9 @@ CSS = """.fish-emblem { width: min(300px, 64vw); height: auto; margin-bottom: -1
 .fish-emblem .fe-salt { opacity: calc(0.35 + var(--done, 0) * 0.6); }
 @keyframes fe-fire { FIRE_STEPS }
 @keyframes fe-flare { 0%, 100% { opacity: 0.86; } 18% { opacity: 1; } 34% { opacity: 0.78; } 52% { opacity: 0.95; } 70% { opacity: 0.8; } 84% { opacity: 1; } }
+@keyframes fe-breathe { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
+@keyframes fe-fleck { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 0.95; } 100% { opacity: 0; transform: translate(var(--dx, 0), -24px); } }
+@keyframes fe-haze { 0% { opacity: 0; transform: translateY(2px) scale(0.8, 0.7); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px) scale(1.15, 1.6); } }
 @keyframes fe-spark { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -70px); } }
 @keyframes fe-sea { to { transform: translateX(-22px); } }
 @keyframes fe-roll { 50% { transform: translateY(-3px); } }

@@ -116,6 +116,7 @@ import { BlobShadow, blobOf } from '@/scene/effects/BlobShadow'
 import { type Look as StaffLook } from '@/data/staff'
 import type { Lang } from '@/data/i18n'
 import { sayTip, setTip, shownOver } from '@/scene/interact/hoverTip'
+import { setCursor } from '@/scene/interact/cursors'
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getLights, setLightSwitch } from '@/scene/render/lightsStore'
 import { Later } from '@/scene/render/Later'
@@ -229,7 +230,7 @@ import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HO
   TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, foodOf, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
   tossHand, type TossAt, type TossJob } from './guestbar/binToss'
 import { isStrong } from '@/game/guests/leftovers'
-import { atSinkBins, sinkBinsBusy, roomEnd, KITCHEN_SLID } from './bar'
+import { atSinkBins, sinkBinsBusy, roomEnd, KITCHEN_SLID, PLATE_DISHES } from './bar'
 
 /** (item 1546) asked down off the till's chair, how long a stand-in ringing up stays sat while their hands come back off the till (s: StaffFigure's REACH_S) */
 const TILL_HANDS_BACK_S = 0.3
@@ -4788,7 +4789,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     handListen.current?.()
     HAND_WASH.held = false
     if (handCtl) handCtl.enabled = true
-    document.body.style.cursor = ''
+    setCursor(document.body, '')
     document.body.classList.remove('is-carrying')
     if (!bossWash.current && hand.current?.phase !== 'soak') HAND_WASH.stream = null
   }
@@ -4841,7 +4842,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     showKind(handIn.current, kind)
     // (off the top of the stack: it goes from there after the pointer)
     if (handObj.current) { handObj.current.position.copy(dirtyAt(Math.max(0, Math.min(n, SINK_SHOWN) - 1))); handObj.current.visible = true }
-    document.body.style.cursor = 'grabbing'
+    setCursor(document.body, 'hold')
     document.body.classList.add('is-carrying')
     guideOff()
     plateOver.current = dropOn(x, y)
@@ -4858,7 +4859,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     h.phase = 'drag'; h.fromWater = true; h.rub = false; h.px = x; h.py = y; h.pt = performance.now(); h.scrub = 0
     HAND_WASH.held = true
     HAND_WASH.soaking = false
-    document.body.style.cursor = 'grabbing'
+    setCursor(document.body, 'hold')
     document.body.classList.add('is-carrying')
     guideOff()
     plateOver.current = dropOn(x, y)
@@ -4880,7 +4881,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const h = hand.current
     if (h) { h.px = x; h.py = y; h.pt = performance.now(); h.scrub = 0 }
     rubNow.current.px = x; rubNow.current.py = y; rubNow.current.pt = performance.now(); rubNow.current.scrub = 0
-    document.body.style.cursor = 'grabbing'
+    setCursor(document.body, 'hold')
     document.body.classList.add('is-carrying')
     holdPress(() => {
       SINK.sponge = false
@@ -13847,7 +13848,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             of the shop's plates, it goes with the food) */}
         {given && Array.from({ length: READY_SLOTS }, (_, k) => (
           <group key={`carrier${k}`} name={`plating-carrier-${k}`} ref={(o) => { carriers.current[k] = o }} position={platingPlace(readyAlong(k))} scale={ON_TABLE * 0.8} visible={false}
-            {...shownOver('盤子', '裝盤處｜下一道菜放在這裡等')}><Plate design={k + 3} /></group>
+            {...shownOver(() => PLATE_DISHES.title(null, k) ?? '盤子', '裝盤處｜下一道菜放在這裡等')}><Plate design={k + 3} /></group>
         ))}
         {/* the plating place's stack of clean plates (the kitchen brings them from the racks; one's laid for a seat as its first food comes off the fire) */}
         {given && (
@@ -14239,9 +14240,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (o && !o.userData.cleared) { for (let s = 0; s < BALL_TURN.length; s++) o.setMatrixAt(s, BALL_NONE); o.instanceMatrix.needsUpdate = true; o.userData.cleared = true; inkBalls(o) }
         }} />
       {runs.current.map((r) => (
-        // (pointed at, it says whose it is and where it is in its round (item 279): read as the pointer comes onto it, the run as it is then)
+        // (pointed at, it says whose it is and where it is in its round (item 279): read as the pointer comes onto it, the run as it is then;
+        // titled by the dishes on it while there's food on it (item 1669, the owner's 「我hover過去應該要標示出是甚麼料理」), its own name after)
         <group key={r.key} name={`plate-run-${r.key}`}
-          {...shownOver(PLATE_NAME[r.kind ?? 'round'], () => plateSays({ phase: r.phase, seat: r.seat, bones: r.bones, sticks: r.sticks, tissue: !!r.tissue, drink: !!r.glass }))}
+          {...shownOver(() => PLATE_DISHES.title(r.guest, r.phase === 'ready' ? r.slot : undefined) ?? PLATE_NAME[r.kind ?? 'round'], () => plateSays({ phase: r.phase, seat: r.seat, bones: r.bones, sticks: r.sticks, tissue: !!r.tissue, drink: !!r.glass }))}
           ref={(o) => {
           if (!o) { const was = runObjs.current.get(r.key); if (was) PLATE_FACES.delete(was); return void runObjs.current.delete(r.key) }
           runObjs.current.set(r.key, o)

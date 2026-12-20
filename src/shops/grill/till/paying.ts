@@ -6,6 +6,7 @@ import { keep } from '@/game/system/hotKeep'
 import { invoiceTimes, payK, type InvoiceTimes } from '@/game/money/invoice'
 import { payTimes } from '@/game/money/till'
 import { manned, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
+import { newQuiet, type QuietState } from '@/game/staff/quietTill'
 import { printSlip, RECEIPT } from '@/game/money/receipts'
 import { cashierIn, PRINTER, setPrinter, SUPPLIES, TILL_STATE } from '@/shops/grill/bar'
 import { CREW_ROLES } from '@/game/world/shopState'
@@ -69,6 +70,20 @@ export const STOOL_HANDS = { on: false, left: new THREE.Vector3(), right: new TH
 export const COUNTER_REST: Record<CounterSeat, { on: boolean; left: THREE.Vector3; right: THREE.Vector3 }> = {
   chair: { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() }, stool: { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() },
 }
+/**
+ * (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」) each counter seat between its bills (game/staff/quietTill): its quiet,
+ * stepped by whoever of the crew is sat there (roasting/crewWalk; `who` whose it is, someone new sat down starts afresh), and their hands at
+ * its small job as guestbar/register puts them (the world; `on` while it says, `seen` when it last did, performance.now()) with how far they
+ * lean and are turned to it (as roasting/crewWalk's payTurn); `work` when the register last had the stool's tablet at real work (an order of
+ * the manager's, the day's menu before the doors open); their look about as it's turned to (shopState's STAFF_GAZE, this one kept: eased
+ * round to it and back, `lx`, `lz` where it's to, the world's) and the last of them begun (QuietState's lookSeq)
+ */
+export type QuietSeat = { q: QuietState; who: string; on: boolean; left: THREE.Vector3; right: THREE.Vector3; lean: number; turn: number; seen: number
+  work: number; gaze: { x: number; z: number; from: number; until: number }; lx: number; lz: number; looked: number }
+const quietSeat = (): QuietSeat => ({ q: newQuiet(Math.random), who: '', on: false, left: new THREE.Vector3(), right: new THREE.Vector3(), lean: 0, turn: 0,
+  seen: -1e9, work: -1e9, gaze: { x: 0, z: 0, from: 0, until: 0 }, lx: 0, lz: 0, looked: -1 })
+export const QUIET_TILL = keep(import.meta.hot, 'QUIET_TILL', { chair: quietSeat(), stool: quietSeat() } as Record<CounterSeat, QuietSeat>)
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __quietTill: QUIET_TILL })
 /** the cashiers on tonight, whose seat's whose (roasting/crewWalk, while they're on the list, in yet or not): the owner's is what's left of the two */
 export const COUNTER_CREW = keep(import.meta.hot, 'COUNTER_CREW', new Map<string, CounterSeat>())
 /** (item 1549) the manager's order just put through (app/domains/shopSim's rounds): his id and when (performance.now()); on the stool he's at the tablet to it
