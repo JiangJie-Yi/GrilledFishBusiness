@@ -2218,6 +2218,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const boxDue = (o: TakeoutOrder) => o.ready && !o.taken && !boxClaimed.current.has(o.id) && (visitors.current.get(o.id)?.phase === 'wait' || ((o.by === 'call' || o.by === 'app') && bagsIn()))
   const [visitorList, setVisitorList] = useState<{ id: number; rider: boolean; has: boolean }[]>([])
   const visitorObjs = useRef(new Map<number, THREE.Group>())
+  // (dev, the probes: the takeaway's customers and riders, and their figures (item 1764: whether those out in the rain have their raincoats on))
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __visitors: visitors, __visitorObjs: visitorObjs })
   /** (item 1134) a bag just handed over (the cashier's, or a server's at the step): whose, and how long since; the cashier's copy kept in their
    * hand till their own's drawn there */
   const handOff = useRef<{ id: number; t: number } | null>(null)
