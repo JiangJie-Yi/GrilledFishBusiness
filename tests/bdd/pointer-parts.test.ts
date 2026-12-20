@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { partHover, partSweep, type PartEvent } from '@/scene/interact/partHover'
-import { handOver, handReset, handSweep, POINTER_HINT } from '@/shops/grill/bar'
+import { liveOff, liveOn, partHover, partSweep, type PartEvent } from '@/scene/interact/partHover'
+import { grabOver, handHas, handHold, handNow, handOver, handReset, handSweep, POINTER_HINT, tipOver } from '@/shops/grill/bar'
 import { TIP_AIM, tipSweep, whoOver } from '@/scene/interact/hoverTip'
-import { cursorOf } from '@/scene/interact/cursors'
+import { cursorOf, GAME_CURSORS } from '@/scene/interact/cursors'
+
+/** (the magnifier is the game's own pointer: with them off (cursors' GAME_CURSORS, item 1776), nothing's put up for it) */
+const LOOK = GAME_CURSORS ? 'look' : ''
 
 // (item 1763, the owner's 「你做的cursor 品質不太OK，且不直覺，請修正，而且有些應該是手卻是放大鏡。」) what the pointer shows over a model's parts,
 // and the pointing hand's count of what's under it
@@ -154,7 +157,7 @@ feature('東西在指標下被拿走：名牌、放大鏡、手跟著收起（�
       w.scene.remove(w.guest)
       tipSweep()
     })
-    then('先前是放大鏡', (w) => { expect(w.had).toBe('look') })
+    then('先前是放大鏡', (w) => { expect(w.had).toBe(LOOK) })
     and('名牌收起、放大鏡拿掉', (w) => {
       expect(TIP_AIM.obj).toBe(null)
       expect(cursorOf(w.body)).toBe('')
@@ -172,7 +175,7 @@ feature('東西在指標下被拿走：名牌、放大鏡、手跟著收起（�
     when('滑鼠動了一下', () => { tipSweep() })
     then('名牌與放大鏡都還在', (w) => {
       expect(TIP_AIM.obj).toBe(w.guest)
-      expect(cursorOf(w.body)).toBe('look')
+      expect(cursorOf(w.body)).toBe(LOOK)
       delete (globalThis as unknown as { document?: unknown }).document
     })
   })
@@ -189,5 +192,91 @@ feature('東西在指標下被拿走：名牌、放大鏡、手跟著收起（�
       handSweep()
     })
     then('手收起', () => { expect(POINTER_HINT.hand).toBe(0) })
+  })
+})
+
+feature('能點的是指的手、拿得起來的是張開的手：各算各的（第 1763 項）', () => {
+  scenario('水槽的流理台：有髒盤時是張開的手，盤子拿完就不算了', ({ given, when, then, and }) => {
+    given('流理台裡有髒盤，指標在上面', (w) => {
+      handReset()
+      w.scene = new THREE.Scene()
+      w.basin = new THREE.Object3D()
+      w.scene.add(w.basin)
+      handHold(w.basin, 'grab', null)
+    })
+    then('指標下有一件拿得起來的，游標是張開的手', (w) => {
+      expect(POINTER_HINT.grab).toBe(1)
+      expect(POINTER_HINT.hand).toBe(0)
+      expect(handNow()).toBe('grab')
+      expect(handHas(w.basin)).toBe(true)
+    })
+    when('同一格又登記一次（每一格都重看）', (w) => { handHold(w.basin, 'grab', null) })
+    then('還是只算一件', () => { expect(POINTER_HINT.grab).toBe(1) })
+    when('最後一個髒盤被拿走（不再拿得起東西）', (w) => { handHold(w.basin, null, null) })
+    then('不算了，游標交回去（沒有別的能點的：空的）', (w) => {
+      expect(POINTER_HINT.grab).toBe(0)
+      expect(handNow()).toBe('')
+      expect(handHas(w.basin)).toBe(false)
+    })
+    and('同一件換種類（拿得起 → 只能點），不會多算或少算', (w) => {
+      handHold(w.basin, 'grab', null)
+      handHold(w.basin, 'point', null)
+      expect([POINTER_HINT.grab, POINTER_HINT.hand]).toEqual([0, 1])
+      handHold(w.basin, null, null)
+      expect([POINTER_HINT.grab, POINTER_HINT.hand]).toEqual([0, 0])
+    })
+  })
+  scenario('菜瓜布（拿得起）在洗碗機的門（能點）前面：兩件都在指標下時，張開的手優先', ({ given, then, when }) => {
+    given('指標下同時有門與菜瓜布', (w) => {
+      handReset()
+      w.scene = new THREE.Scene()
+      w.door = new THREE.Object3D(); w.sponge = new THREE.Object3D()
+      w.scene.add(w.door, w.sponge)
+      handOver.onPointerOver(handAt(w.door))
+      tipOver('菜瓜布', '', 'grab').onPointerOver(handAt(w.sponge))
+    })
+    then('游標是張開的手', () => { expect(handNow()).toBe('grab') })
+    when('離開菜瓜布', (w) => { grabOver.onPointerOut(handAt(w.sponge)) })
+    then('剩下門：指的手', () => { expect(handNow()).toBe('point') })
+  })
+  scenario('拿著盤子時離開髒盤堆，盤子堆不會一直算在指標下', ({ given, when, then }) => {
+    given('指標在髒盤堆上（張開的手），按下去拿起一個', (w) => {
+      handReset()
+      w.scene = new THREE.Scene()
+      w.pile = new THREE.Object3D()
+      w.scene.add(w.pile)
+      tipOver('髒盤子', '', 'grab').onPointerOver(handAt(w.pile))
+    })
+    when('拿著盤子離開（離開時照樣收）', (w) => { if (handHas(w.pile)) tipOver('髒盤子', '', 'grab').onPointerOut(handAt(w.pile)) })
+    then('指標下沒有拿得起的了', () => { expect(POINTER_HINT.grab).toBe(0) })
+  })
+})
+
+feature('自己記零件的擺設（鞋櫃的門、收銀機的鍵）：R3F 弄丟了也會收（第 1763 項）', () => {
+  scenario('門亮著時 R3F 把整個鞋櫃那一筆清掉，下一步指標離開鞋櫃', ({ given, when, then, and }) => {
+    given('鞋櫃的一扇門亮著（手與名牌），登記給 partSweep', (w) => {
+      handReset()
+      w.scene = new THREE.Scene()
+      w.cupboard = new THREE.Object3D()
+      w.scene.add(w.cupboard)
+      w.me = {}
+      w.off = 0
+      handHold(w.me, 'point', null)
+      liveOn(w.me, w.cupboard, () => { w.off++; liveOff(w.me); handHold(w.me, null, null) })
+    })
+    when('還在鞋櫃上動（R3F 底下有它）', (w) => { partSweep(new Map([['k', { eventObject: w.cupboard }]])) })
+    then('不動它', (w) => {
+      expect(w.off).toBe(0)
+      expect(POINTER_HINT.hand).toBe(1)
+    })
+    when('下一步已經離開鞋櫃：R3F 底下沒有它，也不會叫它的 onPointerOut', () => { partSweep(new Map()) })
+    then('門收起、手不留在整個畫面上', (w) => {
+      expect(w.off).toBe(1)
+      expect(POINTER_HINT.hand).toBe(0)
+    })
+    and('再掃一次也不會再收', (w) => {
+      partSweep(new Map())
+      expect(w.off).toBe(1)
+    })
   })
 })

@@ -16,6 +16,7 @@ import { HOVER } from '@/scene/interact/hoverGlow'
 import { wareGeometry } from './ware'
 import { mergeByMaterial, StaticBatch } from '@/scene/render/StaticBatch'
 import { roundGlaze } from './wareGlazes'
+import { lookOff, lookOn } from '@/scene/interact/cursors'
 /** how many of the round plates' designs the racks show: each is one instanced mesh, so five, as the racks had (item 278: all eight of the
  * glazes made it six draws more); the plates at the places show all eight */
 const DESIGN_COUNT = 5
@@ -338,8 +339,9 @@ export function PlateRack({ part = 0 }: { part?: number }) {
       {/* (what the editor's pointer finds: the rack over the cupboard, unseen; its wood is merged, a few draws, and takes no pointing; the
           cupboard's doors and drawers take their own) */}
       <mesh position={[0, CAB + H / 2, 0.02]} visible={false}
-        onPointerOver={(e) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title: '碗盤架', hint: rackSays(part) }) }}
-        onPointerOut={() => { if (!HOVER.paused) setTip(null) }}>
+        // (item 1763: only to be read about, the magnifier (cursors' look), as the rest that are; it had kept the plain arrow)
+        onPointerOver={(e) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title: '碗盤架', hint: rackSays(part) }); lookOn() }}
+        onPointerOut={() => { if (HOVER.paused) return; setTip(null); lookOff() }}>
         <boxGeometry args={[W + 0.06, H, D + 0.08]} />
       </mesh>
       {/* (where a server stands for a plate, and where it's lifted off) */}
@@ -441,8 +443,8 @@ export function LowPlateRack() {
   return (
     <group>
       <mesh position={[0, 0.22, 0]} visible={false}
-        onPointerOver={(e) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title: '矮碗盤架', hint: `乾淨盤子 ${LOW_RACK.n}/${LOW_FULL}｜裝盤處的盤子從這裡補，快空了三廚會去碗盤架搬` }) }}
-        onPointerOut={() => { if (!HOVER.paused) setTip(null) }}>
+        onPointerOver={(e) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); lookOn(); setTip({ title: '矮碗盤架', hint: `乾淨盤子 ${LOW_RACK.n}/${LOW_FULL}｜裝盤處的盤子從這裡補，快空了三廚會去碗盤架搬` }) }}
+        onPointerOut={() => { if (HOVER.paused) return; setTip(null); lookOff() }}>
         <boxGeometry args={[0.66, 0.46, 0.42]} />
       </mesh>
       <group name="lowrack-front" position={[0, 0, LOW_D / 2 + 0.45]} />

@@ -1993,7 +1993,7 @@ function SakeStand() {
   useStudio()
   const gltf = useGLTF(SAKESTAND_URL) as unknown as { scene: THREE.Group }
   const sho = useGLTF(SHOCHU_URL) as unknown as { scene: THREE.Group }
-  const { camera, gl } = useThree()
+  const { camera, gl, get: three } = useThree()
   const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null
   const obj = useMemo(() => {
     const r = (gltf.scene.getObjectByName('SakeStand') ?? gltf.scene).clone(true)
@@ -2119,7 +2119,9 @@ function SakeStand() {
         b.node.position.lerpVectors(d.from, b.pos, k)
         b.node.quaternion.slerpQuaternions(d.fromQ, b.q, k)
         showStream(null, null)
-        if (d.back >= 1) drag.current = null
+        // (item 1763: set down, what's under the pointer looked at again as if it had moved (R3F's events.update, its last move again): the
+        // pointer still over the tokkuri just poured into, or a glass, it had kept the stand's magnifier and name till it moved off and on)
+        if (d.back >= 1) { drag.current = null; three().events.update?.() }
         return
       }
       // (over the tokkuri (sake only) or a glass not yet full: tipped and poured, the drink in it rising; done, it's full; an empty bottle
@@ -2286,9 +2288,7 @@ function SakeStand() {
   }
   // (item 1763: a full one's emptied with a click, the pointing hand; an empty one's only told about (a bottle's dragged over it to pour),
   // the magnifier. The jug had shown the arrow; a glass neither, nor stopped there: the stand's own name went over its tag)
-  const onJugOver = (e: { stopPropagation: () => void }) => {
-    if (getEdit().on || drag.current) return
-    e.stopPropagation()
+  const jugOver = () => {
     setCursor(document.body, full.current[0] ? 'point' : 'look')
     setTip({ title: '德利', hint: full.current[0] ? '倒滿了｜點一下喝掉（試飲）' : '空的｜閉店時拖一支清酒到上方倒一杯' })
   }
@@ -2303,6 +2303,10 @@ function SakeStand() {
   // next, the first one's tag)
   const free = () => !getEdit().on && !drag.current
   const standHover = useMemo(() => partHover((o) => { const k = free() ? bottleOf(o) : -1; return k >= 0 ? k : null }, bottleOver, onOut), [bottles, targets])
+  // (item 1763: the tokkuri looked at again on every move as the glasses are (partHover): pointed at once, while a bottle was in the hand or
+  // still going back to its place after the pour, it had answered nothing then and never again while the pointer stayed on it: the full
+  // one a click empties under the stand's magnifier and name)
+  const jugHover = useMemo(() => partHover(() => (free() ? 'jug' : null), jugOver, onOut), [])
   const shochuHover = useMemo(() => partHover((o): string | null => {
     if (!free()) return null
     const k = bottleOf(o)
@@ -2316,7 +2320,7 @@ function SakeStand() {
       <primitive object={shochu} onPointerDown={onDown} {...shochuHover} onClick={onCupClick} />
       {/* (the tokkuri on the front step, poured into by hand (item 107); full, a click empties it (item 177: a customer's is poured at the sake
           station on the serving counter and carried out, not this one, out of everyone's reach)) */}
-      <group ref={jug} position={JUG_AT} onClick={onJugClick} onPointerOver={onJugOver} onPointerOut={onOut}><Tokkuri /></group>
+      <group ref={jug} position={JUG_AT} onClick={onJugClick} {...jugHover}><Tokkuri /></group>
       <mesh geometry={STREAM_GEO} material={STREAM_MAT} scale={[1, 0.0001, 1]} ref={stream} />
     </group>
   )

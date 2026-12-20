@@ -29,7 +29,8 @@ import { getEdit } from '@/shops/grill/edit'
 import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
 import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
-import { cashierIn, LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
+import { cashierIn, LATE_GRIPE, TILL_CASH, TILL_STATE, handHold, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
+import { liveOff, liveOn } from '@/scene/interact/partHover'
 import { BUYING, COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, QUIET_TILL, slipOff, STOOL_HANDS, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { bagOf, TILL_FRAME } from '@/shops/grill/till/bagOver'
 import { COUNTER_SEATS, spellOf, stoolTuck, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
@@ -45,7 +46,6 @@ import { dateAt } from '@/game/world/clock'
 import { tl } from '@/data/i18n'
 import { FOLK_FIT } from './decorTex'
 import { PEOPLE_SCALE } from './fixedSizes'
-import { setCursor } from '@/scene/interact/cursors'
 
 /** the boxes on the till's low shelf, each its own piece, and its name in the developer panel */
 const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀紙捲'], ['coasters', '杯墊'], ['chopsticks', '割箸']] as const
@@ -659,25 +659,29 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   const drawer = useRef<THREE.Group>(null)
   const drawerHover = useRef(false)
   const keyHover = useRef(false)
-  const setDrawerKeyHover = (on: boolean, ev: Event) => {
+  // (item 1763: the drawer's and its key's pointing hand counted once each under the pointer (bar's handHold), not added to and taken from
+  // straight; and let go of by partSweep (liveOn) once R3F's lost the drawer under the pointer (its move stopped here put out the hover
+  // its other meshes began, and the pointer gone off at the next move had left the hand up over everything, the key lifted, its tag up))
+  const keyBy = useMemo(() => ({ el: null as HTMLElement | null }), [])
+  const drawerBy = useMemo(() => ({ el: null as HTMLElement | null }), [])
+  const setDrawerKeyHover = (on: boolean, ev: Event | null) => {
     if (keyHover.current === on) return
     keyHover.current = on
     const key = useRegisterModel.cached()?.drawerKey ?? null
     liftOn(key, on)
     showKeyTip(on ? 'DRAWER_KEY' : null, lang)
-    POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
-    const el = ev.target as HTMLElement | null
-    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
+    if (ev) keyBy.el = ev.target as HTMLElement | null
+    handHold(keyBy, on ? 'point' : null, keyBy.el)
   }
-  const setDrawerHover = (on: boolean, ev: Event) => {
+  const setDrawerHover = (on: boolean, ev: Event | null) => {
     if (drawerHover.current === on) return
     drawerHover.current = on
     liftOn(useRegisterModel.cached()?.drawer ?? null, on)
     setTip(on ? { title: tl(lang, '收銀抽屜', 'レジのドロア', 'Till drawer'), hint: tl(lang, '點一下拉開／推回（上鎖時拉不開）', 'クリックで開閉（施錠中は開かない）', 'Click to open / close (won’t open locked)') } : null)
-    POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
-    const el = ev.target as HTMLElement | null
-    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
+    if (ev) drawerBy.el = ev.target as HTMLElement | null
+    handHold(drawerBy, on ? 'point' : null, drawerBy.el)
   }
+  const drawerOff = () => { liveOff(drawerBy); setDrawerHover(false, null); setDrawerKeyHover(false, null) }
   const cash = useRef<THREE.Group>(null)
   const tender = useRef<THREE.Group>(null)
   const change = useRef<THREE.Group>(null)
@@ -1410,7 +1414,9 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
           const onKey = seen && DRAWER_KEY.test(e.object.name)
           setDrawerKeyHover(onKey, e.nativeEvent)
           setDrawerHover(seen && !onKey && DRAWER_FRONT.test(e.object.name), e.nativeEvent)
-        }} onPointerOut={(e) => { setDrawerHover(false, e.nativeEvent); setDrawerKeyHover(false, e.nativeEvent) }}>
+          if (keyHover.current || drawerHover.current) liveOn(drawerBy, e.eventObject, drawerOff)
+          else liveOff(drawerBy)
+        }} onPointerOut={(e) => { liveOff(drawerBy); setDrawerHover(false, e.nativeEvent); setDrawerKeyHover(false, e.nativeEvent) }}>
           {/* (its front and its tray, from the model) */}
           <RegisterDrawer />
           {/* (the insert: each compartment and cup where the model has it, the money in it at the till's own scale) */}

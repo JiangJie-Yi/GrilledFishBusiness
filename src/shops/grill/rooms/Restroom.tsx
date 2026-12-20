@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
-import { glowOff, glowOn } from '@/scene/interact/hoverGlow'
+import { glowLeave, glowOff, glowOn, HOVER } from '@/scene/interact/hoverGlow'
 import { tissuePull } from '@/shops/grill/sounds/paperSound'
 import * as THREE from 'three'
 import { setTip } from '@/scene/interact/hoverTip'
 import { FLIES_AT, DIRTY_AT, newRoll, pullSheet, ROLL_USES, scrubRoom } from '@/game/guests/restroom'
 import { mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { toonOf } from '@/shops/grill/decor/BarFurnish'
-import { handOver, TOILETS, meterWater, SUPPLIES, scrubDose, WASH_SPOT } from '@/shops/grill/bar'
+import { handHold, handOver, TOILETS, meterWater, SUPPLIES, scrubDose, WASH_SPOT } from '@/shops/grill/bar'
 import { ROLL, SOAP, SOAP_FULL, takeOne, TOWEL, TOWEL_FULL } from '@/game/guests/washroom'
 import { getEdit } from '@/shops/grill/edit'
 import { roundMirror } from '@/shops/grill/decor/mirror'
@@ -21,7 +21,7 @@ import { basinStep, draining, overflowing, DRAIN_S, FILM } from '@/game/service/
 import { reflectStudio } from '@/scene/render/studio'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tick } from '@/scene/kit/speed'
-import { setCursor } from '@/scene/interact/cursors'
+import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
 import { partHover } from '@/scene/interact/partHover'
 
 /**
@@ -256,20 +256,25 @@ export function ToiletLive({ who, at }: { who: Who; at: [number, number, number]
     if (arm) { setTip({ title: '免治馬桶操作面板', hint: '點一下：溫水洗淨' }); return }
     setTip({ title: '免治馬桶', hint: r.clean < 0.999 ? `清潔度 ${Math.round(r.clean * 100)}%・點一下打掃` : '很乾淨・點一下沖水' })
   }
-  /** (item 1763) whether it's the panel under the pointer just now (null: the pointer's off it): looked at again on every move, the toilet
-   * being behind the panel on the pointer's ray (R3F keeps the hover begun by the toilet, no onPointerOver for the panel: its tag the toilet's) */
-  const armAt = useRef<boolean | null>(null)
-  const over = (e: Parameters<typeof handOver.onPointerOver>[0] & { object: THREE.Object3D }) => {
-    handOver.onPointerOver(e)
-    armAt.current = isArm(e.object)
-    tell(armAt.current)
-  }
-  const move = (e: { stopPropagation: () => void; object: THREE.Object3D }) => {
-    e.stopPropagation()
-    if (getEdit().on) return
-    const a = isArm(e.object)
-    if (a !== armAt.current) { armAt.current = a; tell(a) }
-  }
+  /** (item 1763) the seat's panel or the toilet under the pointer, looked at again on every move (scene/interact/partHover), the toilet being
+   * behind the panel on the pointer's ray (R3F keeps the hover begun by the toilet, no onPointerOver for the panel: its tag the toilet's). Its
+   * own move had looked at it so; stopped there, R3F put out the hover the toilet began, and the pointer gone off the toilet at the next move,
+   * the panel's tag stayed up over the floor (partSweep lets it go). Both a click does something with: the pointing hand, the toilet lit */
+  const litBy = useRef<{ obj: THREE.Object3D | null; el: HTMLElement | null }>({ obj: null, el: null })
+  const hover = useMemo(() => partHover<'arm' | 'toilet', Parameters<typeof handOver.onPointerOver>[0] & { object: THREE.Object3D }>(
+    (o) => (getEdit().on || HOVER.paused ? null : isArm(o) ? 'arm' : 'toilet'),
+    (k, e) => {
+      handOver.onPointerOver(e)
+      litBy.current.obj = e.eventObject ?? null
+      litBy.current.el = e.nativeEvent.target as HTMLElement | null
+      tell(k === 'arm')
+    },
+    () => {
+      const l = litBy.current
+      if (l.obj) { glowLeave(l.obj); handHold(l.obj, null, l.el) }
+      l.obj = l.el = null
+      setTip(null)
+    }), [who])
   return (
     <group position={at}>
       <group onClick={(e) => {
@@ -287,7 +292,7 @@ export function ToiletLive({ who, at }: { who: Who; at: [number, number, number]
         // (its tag again, as it is now; item 1763: not its whole onPointerOver again, which counted the hand up once more each click
         // (POINTER_HINT), and the pointing hand stayed over everything after, to the next thing that took it down)
         tell(isArm(e.object))
-      }} onPointerOver={over} onPointerMove={move} onPointerOut={(e) => { armAt.current = null; handOver.onPointerOut(e); setTip(null) }}>
+      }} {...hover}>
         <primitive object={parts.root} />
       </group>
       {/* the swirl on the water as it goes down */}
@@ -853,12 +858,12 @@ export function WcBin() {
 }
 
 /** the sanitary pads (the women's; the owner's: 女廁有提供衛生棉): a basket of them on a little shelf on the wall (z=0, facing +z), free to take;
- * pointed at, only named (nothing to click: no glow, the cursor as it is) */
+ * pointed at, only named (nothing to click: no glow; item 1763: the magnifier, as everything only to be read about (cursors' look)) */
 export function WcPads() {
   const b = useBits('pads')
   return (
-    <group onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; setTip({ title: '衛生棉', hint: '免費提供・歡迎取用' }) }}
-      onPointerOut={() => setTip(null)}>
+    <group onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; setTip({ title: '衛生棉', hint: '免費提供・歡迎取用' }); lookOn() }}
+      onPointerOut={() => { setTip(null); lookOff() }}>
       <primitive object={b.pads} />
     </group>
   )
