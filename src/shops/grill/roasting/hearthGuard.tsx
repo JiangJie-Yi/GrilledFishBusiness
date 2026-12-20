@@ -288,9 +288,24 @@ const ROUND_CLOCK = { at: 0 }
 /** what one going round him stood still had no floor for (the world's, the way they'd have gone), the last asked; the most of it this frame, the
  * other way: for him to give */
 const SHORT = new THREE.Vector3(), BOSS_GIVE = new THREE.Vector3()
+/** (item 1721's tail) what customers stood or sat still by him ask of him, all together: one either side of him and he's
+ * between them, not off one onto the other */
+const SAT_GIVE = new THREE.Vector3()
 /** the nearest of the staff stood still by him walking (where, how far), this frame */
 const NEAREST = { at: null as THREE.Vector3 | null, d: Infinity }
-/** (item 1721) the nearest stood still by him this frame (anyone: a customer sat on the stool by the shrine too), and how near */
+/** (item 1721's tail) how far off a customer stood or sat still by him he keeps, stood still himself (the world's, their middles): bowing by
+ * one on a stool 0.9 off, their outlines went 16 cm into each other at the most (_pass1696); a little short of a body (SQUEEZE.clear 1.2),
+ * so he isn't edging off from one across the till's counter or one he's greeting at the door */
+const SAT_CLEAR = 1.15
+/** (item 1721's tail) whether there's floor between him and one stood or sat still by him, the near two thirds of the way to them (a stool's
+ * on the floor map, its customer on it; a wall isn't gone through: the waiting bench's customers outside the front wall, 0.84 off him by
+ * the stools, had him edged over onto the stool's) */
+const FLOOR_TO = new THREE.Vector3()
+function floorTo(a: THREE.Vector3, b: THREE.Vector3, fits: (w: THREE.Vector3, r: number) => boolean) {
+  for (const t of [0.2, 0.35, 0.5, 0.65]) if (!fits(FLOOR_TO.lerpVectors(a, b, t), 0.02)) return false
+  return true
+}
+/** (item 1721) the nearest stood still by him this frame (anyone: a customer sat on a stool by the aisle too; not one the other side of a wall), and how near */
 const STOOD_BY = { at: new THREE.Vector3(), d: Infinity }
 /** (`dir`: the way they're going, by how they've moved, eased: a customer's figure faces its group's way, not always its walk's) */
 type Round = { side: number; off: THREE.Vector3; offL: THREE.Vector3; drawn: THREE.Vector3; last: THREE.Vector3; dir: THREE.Vector3; go: number; still: number; sq: number }
@@ -372,6 +387,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
   NEAREST.at = null; NEAREST.d = Infinity
   STOOD_BY.d = Infinity
   BOSS_GIVE.set(0, 0, 0)
+  SAT_GIVE.set(0, 0, 0)
   FIGURES.forEach((role, o) => {
     if (o === boss || o.name === 'BossFollow' || role === 'owner' || o.userData.dozeVisit) return
     let r = ROUNDS.get(o)
@@ -393,7 +409,8 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
     r.last.copy(RB_W)
     r.go = own > 0.004 ? ROUND_GO : Math.max(0, r.go - dt)
     r.still = own < 0.004 ? r.still + dt : 0
-    if (r.still >= ROUND_STILL && d < STOOD_BY.d) { STOOD_BY.d = d; STOOD_BY.at.copy(RB_W) }
+    // (item 1721's tail: not one the other side of a wall from him)
+    if (r.still >= ROUND_STILL && d < STOOD_BY.d && floorTo(RB_AT, RB_W, fits)) { STOOD_BY.d = d; STOOD_BY.at.copy(RB_W) }
     RB_WANT.set(0, 0, 0)
     // (walking by him stood still: round him, their way the way they face; one of the staff stood still by him walking: he goes round them,
     // the nearest)
@@ -405,15 +422,19 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
       roundOff(RB_W, RB_AT, RB_FWD, r, AWAY_HALF, fits, RB_WANT)
       boss.getWorldDirection(RB_FWD)
       if (SHORT.lengthSq() > BOSS_GIVE.lengthSq()) BOSS_GIVE.copy(SHORT).negate()
-    } else if (bossStill && o.userData.staffId != null && r.still >= ROUND_STILL && d < SQUEEZE.clear && d > 1e-3 && !nook) {
+    } else if (bossStill && r.still >= ROUND_STILL && d < (o.userData.staffId == null ? SAT_CLEAR : SQUEEZE.clear) && d > 1e-3 && !nook
+      && (o.userData.staffId != null || floorTo(RB_AT, RB_W, fits))) {
       // (one of the staff stood by him stood still, nearer than a body (one stood aside for him as he came, his stop by their nook): a step
-      // off from him, as far as there's floor; he the rest the other way)
+      // off from him, as far as there's floor; he the rest the other way. Item 1721's tail (Origin 12-20: he and a customer sat on the
+      // nearest stool touched by 1 to 16 cm as he stood by it bowing, _pass1696's stand spot 0.9 from it): a customer stood or sat still, all
+      // of it his (they're on their stool, or waiting their turn: not stepped off it for him), to SAT_CLEAR off them)
       r.side = 0
-      const ux = (RB_W.x - RB_AT.x) / d, uz = (RB_W.z - RB_AT.z) / d, s = SQUEEZE.clear - d
-      const k = roundFit((q) => fits(RB_TRY.set(RB_W.x + ux * s * q, RB_W.y, RB_W.z + uz * s * q), AWAY_HALF) && !inKitchen(RB_TRY))
+      const ux = (RB_W.x - RB_AT.x) / d, uz = (RB_W.z - RB_AT.z) / d, s = (o.userData.staffId == null ? SAT_CLEAR : SQUEEZE.clear) - d
+      const k = o.userData.staffId == null ? 0 : roundFit((q) => fits(RB_TRY.set(RB_W.x + ux * s * q, RB_W.y, RB_W.z + uz * s * q), AWAY_HALF) && !inKitchen(RB_TRY))
       RB_WANT.set(ux * s * k, 0, uz * s * k)
       SHORT.set(-ux * s * (1 - k), 0, -uz * s * (1 - k))
-      if (SHORT.lengthSq() > BOSS_GIVE.lengthSq()) BOSS_GIVE.copy(SHORT)
+      if (o.userData.staffId == null) SAT_GIVE.add(SHORT)
+      else if (SHORT.lengthSq() > BOSS_GIVE.lengthSq()) BOSS_GIVE.copy(SHORT)
     } else {
       r.side = 0
       if (!bossStill && o.userData.staffId != null && r.still >= ROUND_STILL && d < NEAREST.d) { NEAREST.d = d; NEAREST.at = r.last }
@@ -469,6 +490,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
       r.sq = k
     }
   })
+  if (SAT_GIVE.lengthSq() > BOSS_GIVE.lengthSq()) BOSS_GIVE.copy(SAT_GIVE)
   // (he walking by one of the staff stood still: he's drawn round them, his round body's room on the floor (BOSS_BED.round), and squeezes
   // by the rest (theirs the stepping aside's, if they've stepped aside))
   const bo = ROUND_BOSS
@@ -479,7 +501,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
     // (stood still, what those going by him had no floor for: as much of it as there's floor for his round body)
     const g = BOSS_GIVE.length()
     if (here && bossStill && g > 1e-3) {
-      // (item 1721: not over onto one stood or sat by him: giving way to a server by the shrine he went 0.14 into the customer on the stool there)
+      // (item 1721: not over onto one stood or sat by him: giving way to a server in the aisle outside the first gate he went 0.14 into the customer on the stool there)
       const keep = Math.min(STOOD_BY.d, SQUEEZE.clear)
       const k = roundFit((q) => round(RB_TRY.set(RB_AT.x + BOSS_GIVE.x * q, RB_AT.y, RB_AT.z + BOSS_GIVE.z * q), BOSS_BED_ROUND) && !inKitchen(RB_TRY)
         && (STOOD_BY.d === Infinity || Math.hypot(RB_TRY.x - STOOD_BY.at.x, RB_TRY.z - STOOD_BY.at.z) >= keep))
