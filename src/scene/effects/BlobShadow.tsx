@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
 import { shadeShow } from '@/game/world/groundEdge'
 import { BLOB_GROUND } from './blobGround'
+import { hookRender } from '@/scene/kit/sceneHook'
 
 /** a soft round shadow, black in the middle and fading out: one texture for all */
 const BLOB = (() => {
@@ -135,11 +136,11 @@ export const BlobShadows = memo(function BlobShadows() {
       }
       for (const m of meshes.values()) m.instanceMatrix.needsUpdate = true
     }
-    const was = scene.onBeforeRender
-    scene.onBeforeRender = function (...args) { was.apply(this, args); fill() }
+    // (item 1768: hooked in beside the others, kept in through a hot update of one hooked in before it)
+    const off = hookRender(scene, 'onBeforeRender', () => fill())
     FILL.again = fill
     return () => {
-      scene.onBeforeRender = was
+      off()
       FILL.again = null
       for (const m of meshes.values()) { m.removeFromParent(); m.dispose() }
     }
