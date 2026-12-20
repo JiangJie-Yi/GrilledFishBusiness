@@ -189,8 +189,9 @@ export function poseSweepSet(broom: THREE.Object3D, pan: THREE.Object3D, job: Sw
  * `mopAt` (wrung out in its bucket's wringer, or taken up out of it and put back), upright */
 export type MopJob = { mop?: boolean; mopping?: number; mopAt?: THREE.Vector3 }
 const MOP_W = new THREE.Vector3()
-/** how big a wet patch the mop's head leaves (the world's: its strips splay 0.19 across at the shop's scale) */
-const WET_R = 0.075
+/** how big a wet patch the mop's head leaves, in its own frame (its strips splay 0.095 out from the handle at the model's 1.0, TOOL_K on):
+ * in the world as big as the mop's drawn */
+const WET_R = 0.11 * TOOL_K, MOP_S3 = new THREE.Vector3()
 /**
  * The mop as its holder's userData has it (hands in the frame it's drawn in); while it's worked over the floor, the boards left wet under its
  * head (WET, at the page's clock)
@@ -203,7 +204,7 @@ export function poseMop(mop: THREE.Object3D, job: MopJob | undefined, handR: THR
     mop.quaternion.setFromUnitVectors(UP_Y, p.dir)
     mop.getWorldPosition(MOP_W)
     WET.y = MOP_W.y
-    WET.leave(MOP_W.x, MOP_W.z, WET_R * scale)
+    WET.leave(MOP_W.x, MOP_W.z, WET_R * mop.getWorldScale(MOP_S3).x * scale)
     return
   }
   mop.visible = !!job?.mop || !!job?.mopAt

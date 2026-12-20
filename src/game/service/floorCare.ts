@@ -57,7 +57,7 @@ export function wringAt(t: number): { press: number; dip: number } {
 /** a wet patch the mop's left on the floor (the world's: x, z, its radius r, when it was left in seconds) */
 export type Wet = { x: number; z: number; r: number; at: number }
 /** how long the boards take to dry (seconds), how far apart the patches are laid as the mop goes, and how many are kept at most */
-export const DRY_S = 40, WET_GAP = 0.05, WET_MOST = 96
+export const DRY_S = 90, WET_GAP = 0.05, WET_MOST = 192
 /** how wet a patch is `age` seconds after it was left (1 just mopped, 0 dry): it stays wet a while and dries faster toward the end */
 export function wetness(age: number): number {
   if (age <= 0) return 1
@@ -68,13 +68,20 @@ export function wetness(age: number): number {
 /** a patch's radius as it dries: from its edges in (what's left of it the wettest middle), gone when dry */
 export const wetRadius = (w: Wet, now: number) => w.r * Math.sqrt(wetness(now - w.at))
 /**
- * A patch left where the mop's head is (the world's x, z, at `now`), unless one laid just now is still under it (nearer than WET_GAP):
- * the dried ones dropped, the oldest let go past WET_MOST. Returns the list (the same one, changed)
+ * A patch left where the mop's head is (the world's x, z, at `now`), unless one still wet lies under it (nearer than WET_GAP, or most of its
+ * size): that one laid just now, nothing; laid a while ago (the mop back over it), wet again from now (its time reset, moved last) rather
+ * than another laid on it: drawn see-through, patches laid over each other added up to near black where the mop went over a spot twice.
+ * The dried ones dropped, the oldest let go past WET_MOST. Returns the list (the same one, changed)
  */
 export function leaveWet(list: Wet[], x: number, z: number, r: number, now: number): Wet[] {
   for (let i = list.length - 1; i >= 0; i--) if (now - list[i].at >= DRY_S) list.splice(i, 1)
-  const last = list[list.length - 1]
-  if (last && Math.hypot(last.x - x, last.z - z) < WET_GAP && now - last.at < 1) return list
+  const near = Math.max(WET_GAP, r * 0.85)
+  for (let i = list.length - 1; i >= 0; i--) {
+    const w = list[i]
+    if (Math.hypot(w.x - x, w.z - z) >= near) continue
+    if (now - w.at >= 1) { list.splice(i, 1); w.at = now; list.push(w) }
+    return list
+  }
   if (list.length >= WET_MOST) list.shift()
   list.push({ x, z, r, at: now })
   return list

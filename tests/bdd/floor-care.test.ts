@@ -82,6 +82,21 @@ feature('長柄掃把、長柄畚箕與拖把：站著掃、八字拖，拖過�
     })
   })
 
+  scenario('拖把來回拖同一個地方，那一塊重新變濕，不會一塊疊一塊', ({ given, when, then }) => {
+    given('拖過一個地方，再拖到別處', (w) => {
+      w.list = [] as Wet[]
+      leaveWet(w.list, 0, 0, 0.2, 0)
+      leaveWet(w.list, 1, 0, 0.2, 1.5)
+    })
+    when('3 秒後拖把又回到第一個地方', (w) => { leaveWet(w.list, 0.03, 0, 0.2, 3) })
+    then('還是兩塊，回到的那一塊從現在起算濕', (w) => {
+      expect(w.list.length).toBe(2)
+      const back = w.list.find((x: Wet) => x.x === 0)!
+      expect(back.at).toBe(3)
+      expect(w.list[w.list.length - 1]).toBe(back)
+    })
+  })
+
   scenario('收店後只有一支拖把：先放回掃把的人去拖，拖把不在或拖過了就只放回去', ({ then }) => {
     then('拖把在桶裡、還沒拖過才拿', () => {
       expect(takesMop(false, false)).toBe(true)

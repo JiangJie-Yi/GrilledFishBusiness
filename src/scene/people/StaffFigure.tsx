@@ -1717,7 +1717,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // up again at their place, item 249)
     // (picked up again once their hands are out for it (item 675: they come out to it eased now); lifted with them over the sink's top)
     // (item 1381: kept in the left hand while the right works at the bins by the sink, both at their places then)
-    fig.tray?.scale.setScalar(trays && !offDuty && !job?.broom && job?.floorWipe === undefined && !job?.trayDown && (reachK.current < 0.5 || trayKept.current) && hold > 0.9 ? 1 : 0)
+    fig.tray?.scale.setScalar(trays && !offDuty && !job?.broom && !job?.mop && job?.mopping === undefined && job?.mopAt === undefined && job?.floorWipe === undefined && !job?.trayDown && (reachK.current < 0.5 || trayKept.current) && hold > 0.9 ? 1 : 0)
     if (fig.tray) {
       // (item 1392) held out flat: level and steady in their upright frame whatever the body does (its bob and sway as they walk, its lean
       // into a stride or to their work, its looking round, its breath and its jelly's stretch), where GuestBar3D lays what's carried on it
