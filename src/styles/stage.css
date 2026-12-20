@@ -235,9 +235,10 @@
 /* the game's day and time (ui/GameClock), under the round buttons top right (the owner's: the day's count moved there; a second of ours
    a minute of the game's, and day and night come round with it, no button for them): smoked glass like the cash, a sun or a moon, the day,
    the time; only to read, nothing to press */
+/* (item 1738: a step over the next-day button under it (z-index 10), for the currency's list to open over it) */
 .game-clock {
   position: fixed;
-  z-index: 10;
+  z-index: 11;
   top: 72px;
   right: 20px;
   display: flex;
