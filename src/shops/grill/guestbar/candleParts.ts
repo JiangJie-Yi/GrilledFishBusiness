@@ -5,6 +5,8 @@
 import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import { CANDLE_KEY, HAND_OPEN, LIGHT_BEATS, NEW_CANDLE, readCandle, writeCandle, type Beats, type Candle } from '@/game/world/stoneCandle'
+import { keepsInSave } from '@/game/system/savePoint'
+import { keptText } from '@/ui/kit/saveStore'
 
 export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
   /** (item 1388) the candle in it: how much of a new one's left as it was lit (or now, out), when, and the night it was last seen to
@@ -47,14 +49,16 @@ export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
 })
 if (!STONE_CANDLE.candleRead && typeof localStorage !== 'undefined') {
   STONE_CANDLE.candleRead = true
-  try { STONE_CANDLE.candle = readCandle(localStorage.getItem(CANDLE_KEY)) } catch { /* (storage blocked: a new one, not lit) */ }
+  try { STONE_CANDLE.candle = readCandle(keptText(CANDLE_KEY)) } catch { /* (storage blocked: a new one, not lit) */ }
 }
+// (item 1671: kept at the save points with the rest of the game (game/system/savePoint), not as it's lit, put out or put in new)
+keepsInSave(CANDLE_KEY, () => writeCandle(STONE_CANDLE.candle))
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stoneCandle: STONE_CANDLE })
 
-/** (item 1388) the candle as it is now (lit, put out, a new one put in): kept, a reload finds it so, as short as it's burnt */
+/** (item 1388) the candle as it is now (lit, put out, a new one put in): kept (item 1671: at the next save point), a reload finds it so, as
+ * short as it's burnt */
 export function setCandle(c: Candle) {
   STONE_CANDLE.candle = c
-  try { localStorage.setItem(CANDLE_KEY, writeCandle(c)) } catch { /* (storage blocked) */ }
 }
 
 /** (the world's, item 1365) the match, a long one (an altar's), its stick pale and its head dark, shared: his (lanternRound.tsx) and, item

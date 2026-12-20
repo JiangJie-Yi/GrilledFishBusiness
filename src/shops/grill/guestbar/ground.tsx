@@ -21,10 +21,16 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { curbStones, earthSquare, frontBed, groundPlan, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
-import { groundWet, PUDDLE_POOLS, puddleLine, puddleWater, type PuddleWater } from '@/game/world/puddles'
+import { groundWet, inWater, PUDDLE_POOLS, puddleLine, puddleWater, ringsFor, ringsStep, splashes, type PuddleWater } from '@/game/world/puddles'
 import { signTexture } from '@/scene/props/signFont'
 import { getClock } from '@/ui/kit/clockStore'
-import { RAIN_NOW } from './shopFront'
+import { DOOR_OPEN, LANTERN_GLOW, RAIN_NOW } from './shopFront'
+import { WIND_NOW } from './windNow'
+import { DOOR_GAP } from './lanterns'
+import { FLASH_NOW } from '@/scene/effects/lightning'
+import { getLights } from '@/scene/render/lightsStore'
+import { SHOWN_WALKERS } from '@/scene/people/staffWalkers'
+import { puddleSplash } from '@/shops/grill/sounds/restroomSound'
 import { GRANITE_TILE, graniteDetail } from './castleWall'
 import { skyNow } from '@/shops/grill/dining/ambient'
 import { GROUND_AREA } from './onGround'
@@ -170,23 +176,20 @@ const PUDDLE_GEO = (() => {
 // the earth bulges in, and in one a little pool of its own beside it; the water dark and flat, a little lighter toward its far side
 // straight across, whatever its line; a thin light line round it where the sky's caught, broader on its far side; two short glints there;
 // then the soaked earth's rim outside it. Unlit (PUDDLE_MAT): a puddle shows what it mirrors, however the light falls on the earth round it)
-/** where in each shape its rain's rings start: well in its water */
-const PUDDLE_INSIDE = PUDDLE_POOLS.map((_, k) => {
-  const out: [number, number][] = []
-  for (let v = -0.4; v <= 0.4; v += 0.025) for (let u = -0.4; u <= 0.4; u += 0.025) if (puddleLine(k, u, v) < -0.06) out.push([u, v])
-  return out
-})
-/** the glints: each a stroke (its middle, its half length, its turn, its half width, how bright), in the quarter's frame, where every
- * shape has water */
-const PUDDLE_GLINTS: [number, number, number, number, number, number][] = [[-0.03, -0.14, 0.09, 0.3, 0.013, 0.85], [0.015, -0.084, 0.05, 0.3, 0.01, 0.65]]
+/**
+ * (item 1709, the owner's 「水坑品質要再提升，會有光澤與波紋」: a flat dark grey patch, a pale ring round it, two short white strokes, read as
+ * a grey sticker on the earth, not water) The puddle's picture now only says where its water is: red how far into the water a point is (0 at
+ * its line .. 1 well in), green the soaked earth's rim outside it, blue lighter toward its far side, alpha how much of it's drawn. What's in
+ * the water is worked out where it's drawn (PUDDLE_MAT's shader): the sky mirrored in it as the eye looks (its light the more toward the
+ * horizon, as water's is: the bright band moving with the eye), the warm lights at the door in it (the fish lantern, the band's lanterns, the
+ * way in's light) each a streak drawn out toward the eye, the moon's or the sun's glint; a wet shine round its line, the soaked earth's
+ * sheen; and its surface: rain's rings spreading over it, crossing (the harder it rains the more), a stir in the wind, the rings of a foot
+ * stepping in it, all bending what's mirrored. No reflection of the scene drawn, no light added (the fixed rules).
+ */
 const PUDDLE_TEX = (() => {
   const Q = 128, N = 2 * Q, data = new Uint8Array(N * N * 4)
-  const near = [52, 58, 64], far = [74, 84, 94], sky = [168, 180, 192], glint = [232, 238, 242], rim = [42, 32, 24]
   const ease = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
-  const glints = Float64Array.from(PUDDLE_GLINTS.flatMap(([gu, gv, len, turn, wid, b]) => [gu, gv, len, Math.cos(turn), Math.sin(turn), wid, b]))
-  // (each pixel's way from its line worked out once (its slope from its neighbours'), clear past its pools' reach: a quarter's, then its
-  // colour)
-  const D = new Float32Array(Q * Q), at = (x: number, y: number) => D[Math.min(Q - 1, Math.max(0, y)) * Q + Math.min(Q - 1, Math.max(0, x))]
+  const D = new Float32Array(Q * Q)
   for (let k = 0; k < PUDDLE_POOLS.length; k++) {
     const ox = (k % 2) * Q, oy = Math.floor(k / 2) * Q
     for (let y = 0; y < Q; y++) for (let x = 0; x < Q; x++) {
@@ -196,50 +199,163 @@ const PUDDLE_TEX = (() => {
     for (let y = 0; y < Q; y++) for (let x = 0; x < Q; x++) {
       const d = D[y * Q + x], i = ((oy + y) * N + ox + x) * 4
       if (d >= 0) {
-        // (the soaked earth round it, dark, fading out over a narrow rim)
+        // (the soaked earth round it, fading out over a narrow rim)
         const r = Math.max(0, 1 - d / 0.045)
-        data[i] = rim[0]; data[i + 1] = rim[1]; data[i + 2] = rim[2]; data[i + 3] = Math.round(204 * r * r)
+        data[i] = 0; data[i + 1] = Math.round(255 * r * r); data[i + 2] = 0; data[i + 3] = Math.round(204 * r * r)
         continue
       }
-      // (the water: dark, a little lighter toward its far side, straight across; the sky caught along its line, a thin light line round
-      // it, broader on its far side, where the bank falls toward the eye (a hollow's lit side: lit round its middle, it was a dome); its
-      // glints there)
-      const u = (x + 0.5) / Q - 0.5, v = (y + 0.5) / Q - 0.5, g = ease(0.22, -0.3, v + 0.3 * u)
-      let lip = 0
-      if (d > -0.05) {
-        const dv = at(x, y + 1) - at(x, y - 1), du = at(x + 1, y) - at(x - 1, y), f = Math.max(0, -dv / (Math.sqrt(du * du + dv * dv) || 1))
-        lip = Math.max((1 - ease(0.004, 0.016, -d)) * 0.55, (1 - ease(0.01, 0.05, -d)) * f * f * 0.8)
-      }
-      let shine = 0
-      for (let j = 0; j < glints.length; j += 7) {
-        const du = u - glints[j], dv = v - glints[j + 1], c = glints[j + 3], sn = glints[j + 4], wid = glints[j + 5]
-        const across = -du * sn + dv * c
-        if (across >= wid || across <= -wid) continue
-        const along = Math.abs(du * c + dv * sn), len = glints[j + 2], past = Math.max(0, along - len)
-        if (past >= wid) continue
-        shine = Math.max(shine, glints[j + 6] * (1 - ease(wid * 0.4, wid, Math.sqrt(past * past + across * across))) * (1 - 0.5 * ease(len * 0.4, len, along)))
-      }
-      for (let c = 0; c < 3; c++) data[i + c] = Math.round(((near[c] + (far[c] - near[c]) * g) * (1 - lip) + sky[c] * lip) * (1 - shine) + glint[c] * shine)
+      const u = (x + 0.5) / Q - 0.5, v = (y + 0.5) / Q - 0.5
+      data[i] = Math.round(255 * Math.min(1, -d / 0.06)); data[i + 1] = 0; data[i + 2] = Math.round(255 * ease(0.22, -0.3, v + 0.3 * u))
       data[i + 3] = Math.round(255 * Math.min(1, -d / 0.012 + 0.75))
     }
   }
   const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat)
-  t.colorSpace = THREE.SRGBColorSpace
   t.magFilter = THREE.LinearFilter
   t.minFilter = THREE.LinearMipmapLinearFilter
   t.generateMipmaps = true
   t.needsUpdate = true
   return t
 })()
-// (item 1341: unlit, as the ground's soft shadow under the shop is (guestbar/floors: the same program); it was the earth's toon, lit as it is)
-const PUDDLE_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', map: PUDDLE_TEX, transparent: true, depthWrite: false, toneMapped: false,
-  polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
+/** (item 1709) how many warm lights the puddles mirror (the fish lantern, the band's lanterns either side, the way in's light), and how many
+ * footsteps' rings they show at once */
+export const PUDDLE_LAMPS = 4, PUDDLE_STEPS = 4
+const v3s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4())
+const PUDDLE_U = {
+  uMap: { value: PUDDLE_TEX }, uEye: { value: new THREE.Vector3(0, 3, 3) }, uT: { value: 0 }, uWaterY: { value: 0 },
+  uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uBody: { value: new THREE.Color() }, uRim: { value: new THREE.Color('#2a2018') },
+  uSun: { value: new THREE.Vector3(-0.35, 0.75, 0.55).normalize() }, uSunCol: { value: new THREE.Color(0, 0, 0) },
+  uLamp: { value: v3s(PUDDLE_LAMPS) }, uLampCol: { value: v3s(PUDDLE_LAMPS) }, uStep: { value: v3s(PUDDLE_STEPS) },
+  uDrops: { value: 0 }, uStir: { value: 0 }, uFoam: { value: new THREE.Color('#dfe6ea') },
+}
+// (unlit, as before (item 1341): a puddle shows what it mirrors, however the light falls on the earth round it; one program, made at load
+// with the rest (its mesh's in the scene from the start, hidden while the ground's dry: Prewarm compiles the hidden too))
+const PUDDLE_MAT = new THREE.ShaderMaterial({
+  uniforms: PUDDLE_U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+  vertexShader: `varying vec2 vUv;
+varying vec3 vP;
+void main() { vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D uMap;
+uniform vec3 uEye, uSun, uSunCol, uSkyTop, uSkyLow, uBody, uRim, uFoam;
+uniform vec4 uLamp[${PUDDLE_LAMPS}], uLampCol[${PUDDLE_LAMPS}], uStep[${PUDDLE_STEPS}];
+uniform float uT, uWaterY, uDrops, uStir;
+varying vec2 vUv;
+varying vec3 vP;
+float pHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// (the clouds mirrored in it: soft lighter and darker patches across the sky, for the rings to bend: a flat sky shows nothing of them)
+float pCloud(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  float a = mix(mix(pHash(i), pHash(i + vec2(1.0, 0.0)), u.x), mix(pHash(i + vec2(0.0, 1.0)), pHash(i + vec2(1.0)), u.x), u.y);
+  i = floor(p * 2.3 + 5.1); f = fract(p * 2.3 + 5.1); u = f * f * (3.0 - 2.0 * f);
+  float b = mix(mix(pHash(i), pHash(i + vec2(1.0, 0.0)), u.x), mix(pHash(i + vec2(0.0, 1.0)), pHash(i + vec2(1.0)), u.x), u.y);
+  return a * 0.65 + b * 0.35;
+}
+// (a ring's slope across it, x its distance from the crest in its widths: a crest and the trough after it)
+float crest(float x) { return (2.4 * cos(2.4 * x) - x * sin(2.4 * x)) * exp(-0.5 * x * x); }
+// (rain's rings on the water: a drop in each cell of a grid now and then (as many cells as uDrops has falling), each ring spreading from where
+// it fell and fading, a new place each time round; the slope of the water they make at p)
+vec2 drops(vec2 p, float cell, float seed, float rate) {
+  vec2 g = vec2(0.0), id0 = floor(p / cell);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 id = id0 + vec2(float(i), float(j));
+    float h = pHash(id + seed), life = uT * rate + h, n = floor(life), t = fract(life);
+    if (pHash(id + seed + n * 1.37 + 7.3) > uDrops) continue;
+    vec2 c = (id + 0.15 + 0.7 * vec2(pHash(id + n * 2.11 + seed + 3.1), pHash(id + n * 1.73 + seed + 5.7))) * cell;
+    vec2 dv = p - c;
+    float d = length(dv) + 1e-4, w = 0.0045 + 0.004 * t, x = (d - t * cell * 1.15) / w;
+    if (abs(x) > 3.5) continue;
+    g += dv / d * (0.0024 * (1.0 - t) * (1.0 - t) / w) * crest(x);
+  }
+  return g;
+}
+void main() {
+  vec4 tx = texture2D(uMap, vUv);
+  if (tx.a < 0.004) discard;
+  vec2 p = vP.xz;
+  // (the surface: rain's rings in two sizes, crossing; the wind's stir; the footsteps' rings, and their splash's crown)
+  vec2 g = vec2(0.0);
+  if (uDrops > 0.002) g += drops(p, 0.075, 1.7, 0.85) + drops(p + 0.031, 0.11, 9.2, 0.62) * 0.8;
+  g += uStir * 0.05 * vec2(sin(p.x * 31.0 + uT * 1.7 + p.y * 13.0) + 0.5 * sin(p.y * 57.0 - uT * 2.9), cos(p.y * 27.0 - uT * 1.3 + p.x * 9.0) + 0.5 * cos(p.x * 49.0 + uT * 2.3));
+  float foam = 0.0;
+  for (int i = 0; i < ${PUDDLE_STEPS}; i++) {
+    vec4 s = uStep[i];
+    float age = uT - s.z;
+    if (s.w <= 0.0 || age < 0.0 || age > 1.6) continue;
+    vec2 dv = p - s.xy;
+    // (a foot's rings spread a hand or two, not over the earth into the next puddle)
+    float d = length(dv) + 1e-4, fade = (1.0 - age / 1.6) * smoothstep(0.16, 0.07, d);
+    for (int k = 0; k < 3; k++) {
+      float a = age - float(k) * 0.16;
+      if (a < 0.0) continue;
+      float w = 0.007 + 0.009 * a, x = (d - a * 0.11) / w;
+      if (abs(x) < 3.5) {
+        g += dv / d * (0.005 * s.w * fade * fade / w) * crest(x) * (1.0 - 0.25 * float(k));
+        // (each ring's crest catching the light: a foot's rings show on a still sky too)
+        foam += 0.7 * s.w * fade * fade * exp(-x * x) * (1.0 - 0.3 * float(k));
+      }
+    }
+    float cr = (d - 0.015 - age * 0.1) / 0.016;
+    foam += 1.6 * s.w * exp(-age * 3.0) * exp(-cr * cr);
+  }
+  vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+  vec3 at = vec3(p.x, uWaterY, p.y), v = normalize(uEye - at), r = reflect(-v, n);
+  float facing = max(dot(n, v), 0.0), f = 0.16 + 0.84 * pow(1.0 - facing, 3.0);
+  // (the sky in it: lighter toward its horizon; the sun's or the moon's glint, and the broad sheen round it)
+  vec3 sky = mix(uSkyLow, uSkyTop, smoothstep(-0.05, 0.75, r.y)) * (0.72 + 0.56 * pCloud(r.xz / max(r.y, 0.2) * 1.3 + uT * 0.015));
+  float sd = max(dot(r, uSun), 0.0);
+  vec3 lit = sky * f + uSunCol * (pow(sd, 380.0) * 2.5 + pow(sd, 18.0) * 0.18);
+  // (each warm light at the door: where its mirror image is met on the water's plane, from the eye; a streak about it drawn out toward the
+  // eye (the lower the eye, the longer), as wide as the light is seen; bent by the rings)
+  vec2 pw = p + g * 0.18;
+  for (int i = 0; i < ${PUDDLE_LAMPS}; i++) {
+    vec4 L = uLamp[i], C = uLampCol[i];
+    if (L.w < 0.01) continue;
+    vec3 m = vec3(L.x, 2.0 * uWaterY - L.y, L.z), e2m = m - uEye;
+    float tq = (uEye.y - uWaterY) / max(uEye.y - m.y, 1e-3);
+    vec3 q = uEye + e2m * tq;
+    vec2 fw = q.xz - uEye.xz;
+    float fl = length(fw);
+    fw = fl > 1e-4 ? fw / fl : vec2(0.0, 1.0);
+    vec2 dq = pw - q.xz;
+    float across = dot(dq, vec2(-fw.y, fw.x)), along = dot(dq, fw);
+    float dist = length(q - uEye), elev = max((uEye.y - uWaterY) / max(dist, 1e-3), 0.12);
+    float wa = C.w * tq * 0.55 + 0.003, wl = wa / elev * 2.2;
+    float a2 = across * across, l2 = along * along;
+    float k = exp(-a2 / (wa * wa) - l2 / (wl * wl)) * 0.55 + exp(-a2 / (0.12 * wa * wa) - l2 / (0.3 * wl * wl)) * 1.3;
+    lit += C.rgb * L.w * k * (0.45 + 0.55 * f);
+  }
+  float deep = smoothstep(0.0, 0.05, tx.r);
+  vec3 water = uBody * (0.8 + 0.35 * tx.b) * (1.0 - f) + lit;
+  // (a wet shine round its line, where the bank meets it)
+  water += sky * (1.0 - smoothstep(0.0, 0.3, tx.r)) * deep * 0.12;
+  water += uFoam * min(foam, 1.0) * 0.8;
+  // (the soaked earth's rim outside it: dark, a little of the sky's sheen on it)
+  vec3 rim = uRim + sky * 0.1 * f * tx.g;
+  gl_FragColor = vec4(mix(rim, water, deep), tx.a);
+  #include <colorspace_fragment>
+}`,
+})
 PUDDLE_MAT.name = 'ShopPuddle'
-/** (item 1341) the sky in them by the time of day (the overcast day's light grey; the dawn's and the dusk's warm; the night's deep blue),
- * darker under the rain's cloud (PUDDLE_RAIN_DIM at the hardest); their rain's rings darker than the sky in them by day, lighter by night */
-const PUDDLE_TINT: Record<string, THREE.Color> = { day: new THREE.Color('#ffffff'), dawn: new THREE.Color('#ecd9cc'), dusk: new THREE.Color('#dcbaa0'), night: new THREE.Color('#5a6886') }
+/** (item 1709) the sky in them by the time of day, overhead and at the horizon (the overcast day's light grey; the dawn's and the dusk's warm;
+ * the night's deep blue), the water's own dark under it, and the sun's or the moon's glint; darker under the rain's cloud (PUDDLE_RAIN_DIM at
+ * the hardest) and a thunderstorm's (its gloom), lit by its lightning (scene/effects/lightning's FLASH_NOW.sky) */
+const PUDDLE_SKY: Record<string, { top: THREE.Color; low: THREE.Color; body: THREE.Color; sun: THREE.Color }> = {
+  day: { top: new THREE.Color('#8994a0'), low: new THREE.Color('#e4eaef'), body: new THREE.Color('#2c3238'), sun: new THREE.Color('#fff4dc') },
+  dawn: { top: new THREE.Color('#9aa4c4'), low: new THREE.Color('#f0cfc0'), body: new THREE.Color('#2a2a32'), sun: new THREE.Color('#ffc8a8') },
+  dusk: { top: new THREE.Color('#8e88a8'), low: new THREE.Color('#f2b884'), body: new THREE.Color('#2a2628'), sun: new THREE.Color('#ffb070') },
+  night: { top: new THREE.Color('#0c1220'), low: new THREE.Color('#26314a'), body: new THREE.Color('#0a0d12'), sun: new THREE.Color('#9fb8e8') },
+}
 const PUDDLE_RAIN_DIM = 0.3
-const RIPPLE_TINT: Record<string, THREE.Color> = { day: new THREE.Color('#6f7b85'), dawn: new THREE.Color('#7c7470'), dusk: new THREE.Color('#7a6a5e'), night: new THREE.Color('#c4d2de') }
+/** the soaked earth's rim round them, by day, and how lit it is by the time of day */
+const SOAK_RIM = new THREE.Color('#2a2018'), RIM_LIT: Record<string, number> = { day: 1, dawn: 0.6, dusk: 0.6, night: 0.28 }
+/** the warm lights the puddles mirror: their colour (red, green, blue) and how big each's seen (world units, its half width) */
+const LAMP_LOOKS: readonly (readonly [string, number])[] = [['#ffc27a', 0.09], ['#ffb25e', 0.16], ['#ffb25e', 0.16], ['#ffd9a0', 0.14]]
+const FLASH_WHITE = new THREE.Color('#dfe8ff'), LAMP_TMP = new THREE.Color(), SPLASH_AT = new THREE.Vector3()
+/** (item 1709) who may step in the puddles: the customers' figures (GuestBar3D's, by id), and others (a cat: strayCat); the staff's are
+ * scene/people/staffWalkers' own. A splash where a foot comes down in the water, a stride apart (game/world/puddles' splashes) */
+/** (dev, the probes: item 1709) the puddles held this full (0..1; below 0, as the weather has them) */
+export const PUDDLE_HOLD = { fill: -1 }
+export const PUDDLE_WADERS = { guests: null as ReadonlyMap<number, THREE.Object3D> | null, more: new Set<THREE.Object3D>() }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __puddleHold: PUDDLE_HOLD, __puddleWaders: PUDDLE_WADERS })
 type Puddle = { x: number; z: number; r: number; turn: number; long: number }
 /** the puddles' mesh laid `s` as full as they get (1 full): each the shape stretched `long` along its turn and `r` across, flat on the earth */
 function layPuddles(g: THREE.BufferGeometry, puddles: readonly Puddle[], s: number) {
@@ -256,8 +372,6 @@ function layPuddles(g: THREE.BufferGeometry, puddles: readonly Puddle[], s: numb
   })
   pos.needsUpdate = true
 }
-const RIPPLE_GEO = new THREE.RingGeometry(0.72, 1, 16).rotateX(-Math.PI / 2)
-const RIPPLE_MATS = Array.from({ length: 8 }, () => new THREE.MeshBasicMaterial({ color: '#dfe8ec', transparent: true, opacity: 0, depthWrite: false, toneMapped: false }))
 
 /** a small seeded random (the same ground each time it's made) */
 function seeded(seed: number) {
@@ -1064,14 +1178,43 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     wet.current.shown = -1
     return () => { WATER_GROUND.walkable = null; WATER_GROUND.water = NO_WATER }
   }, [made])
-  const rings = useRef<(THREE.Mesh | null)[]>([])
-  const ringLife = useRef(RIPPLE_MATS.map(() => ({ t: 1, at: 0, x: 0, z: 0, r: 0, g: 0 })))
-  useFrame((_, dt) => {
+  // (item 1709) the warm lights the puddles mirror (the world's), found in the scene now and then (the editor may move them); the puddles'
+  // frame inverted, the eye and the lights in it; each one walking (customers, staff, a cat) and where they were, for their steps in the water
+  const lamps = useRef({ found: -1e9, fish: null as THREE.Object3D | null, band: null as THREE.Mesh | null, door: null as THREE.Object3D | null,
+    at: Array.from({ length: PUDDLE_LAMPS }, () => new THREE.Vector3()), on: [false, false, false, false], placed: -1e9, lit: -1 })
+  const frame = useMemo(() => ({ inv: new THREE.Matrix4(), v: new THREE.Vector3(), box: new THREE.Box3(), m: new THREE.Matrix4(), steps: 0,
+    calm: 0, stir: 0, water: NO_WATER as readonly PuddleWater[], t: 0, dt: 0 }), [])
+  /** (made once: not a new function each frame) one walking: their step in the water, if it's in it */
+  const wade = useMemo(() => {
+    const seen = new WeakMap<THREE.Object3D, { x: number; z: number; went: number; wet: boolean }>()
+    return (o: THREE.Object3D) => {
+      const e = o.matrixWorld.elements, U = PUDDLE_U
+      frame.v.set(e[12], e[13], e[14]).applyMatrix4(frame.inv)
+      const x = frame.v.x, z = frame.v.z
+      let st = seen.get(o)
+      if (!st) { seen.set(o, (st = { x, z, went: 0, wet: false })); return }
+      const moved = Math.hypot(x - st.x, z - st.z)
+      st.x = x; st.z = z
+      if (moved > 0.3 || Math.abs(frame.v.y - EARTH_Y) > 0.25) { st.wet = false; return }
+      const inside = inWater(frame.water, x, z)
+      if (inside) st.went += moved
+      if (splashes(inside, st.wet, st.went) && moved > 0.0005) {
+        st.went = 0
+        const sv = U.uStep.value[frame.steps++ % PUDDLE_STEPS]
+        sv.set(x, z, frame.t, Math.min(1, 0.45 + moved / Math.max(frame.dt, 1e-3) / 1.2))
+        puddleSplash(o.getWorldPosition(SPLASH_AT))
+      }
+      st.wet = inside
+    }
+  }, [frame])
+  useFrame((state, dt) => {
     if (!made) return
     const w = wet.current, c = getClock()
     // (the ground's wet worked out once a minute of the clock; eased toward it)
     const key = `${c.day}:${Math.floor(c.minute)}`
     if (key !== w.key) { w.key = key; w.want = groundWet(c.day, Math.floor(c.minute)) }
+    // (dev, the probes: the puddles held as full as asked, whatever the weather before)
+    if (PUDDLE_HOLD.fill >= 0) { w.want.puddles = PUDDLE_HOLD.fill; w.want.damp = Math.max(w.want.damp, 0.6 * PUDDLE_HOLD.fill) }
     const k = Math.min(1, dt * 2.5)
     const fill = w.fill < 0 ? w.want.puddles : w.fill + (w.want.puddles - w.fill) * k
     const damp = w.damp < 0 ? w.want.damp : w.damp + (w.want.damp - w.damp) * k
@@ -1084,13 +1227,6 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       STONE_MAT.color.setScalar(1 - 0.18 * damp)
     }
     w.damp = damp
-    // (the sky in them, and their rings', set as the time of day or the rain's strength changes)
-    const sk = skyNow(), rk = Math.round(RAIN_NOW.k * 20) / 20
-    if (sk !== w.sky || rk !== w.rain) {
-      w.sky = sk; w.rain = rk
-      PUDDLE_MAT.color.copy(PUDDLE_TINT[sk] ?? PUDDLE_TINT.day).multiplyScalar(1 - PUDDLE_RAIN_DIM * rk)
-      for (const m of RIPPLE_MATS) m.color.copy(RIPPLE_TINT[sk] ?? RIPPLE_TINT.day)
-    }
     const pm = puddleMesh
     // (their size as drawn: laid again only as it changes by a little, and gone below a trace)
     const s = fill > 0.02 ? 0.3 + 0.7 * Math.sqrt(fill) : 0
@@ -1103,29 +1239,76 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       WATER_GROUND.water = s > 0 ? made.water : NO_WATER
     }
     w.fill = fill
-    // (rain on them: a ring here and there spreading out and fading, each in a puddle as full as it is)
-    const raining = RAIN_NOW.k > 0.05 && fill > 0.15
-    ringLife.current.forEach((L, i) => {
-      const mesh = rings.current[i]
-      if (!mesh) return
-      L.t += dt / 0.7
-      if (L.t >= 1) {
-        if (!raining || Math.random() > RAIN_NOW.k * 0.5) { mesh.visible = false; return }
-        // (item 1341: a puddle the more often the bigger it is; within it at a spot well in its shape's water, along its own turn (they
-        // were laid unturned, some of them off the end of a long one turned across, and round, some of them on a pool's earth); as big as
-        // a drop's ring is against its size (a hand across, they were as wide as a small puddle))
-        let pick = Math.random() * made.area, qi = 0
-        for (; qi < made.puddles.length - 1; qi++) { const p = made.puddles[qi]; pick -= p.r * p.r * p.long; if (pick <= 0) break }
-        const q = made.puddles[qi], spots = PUDDLE_INSIDE[qi % PUDDLE_POOLS.length], [u, v] = spots[Math.floor(Math.random() * spots.length)]
-        const s = 0.3 + 0.7 * Math.sqrt(fill), lx = u * PUDDLE_UV * q.r * q.long * s, lz = v * PUDDLE_UV * q.r * s, c = Math.cos(q.turn), sn = Math.sin(q.turn)
-        L.t = 0; L.x = q.x + lx * c + lz * sn; L.z = q.z - lx * sn + lz * c; L.r = (0.08 + Math.random() * 0.08) * q.r * s; L.g = 0.3 * q.r * s
+    if (!pm || s === 0) return
+    // ---- (item 1709) the water's look this frame
+    const U = PUDDLE_U, t = state.clock.elapsedTime
+    U.uT.value = t
+    U.uWaterY.value = EARTH_Y + 0.0022
+    frame.inv.copy(pm.matrixWorld).invert()
+    U.uEye.value.copy(state.camera.position).applyMatrix4(frame.inv)
+    // (the sky in it, as the hour and the rain and a storm have it; a lightning strike's flash)
+    const sk = skyNow(), look = PUDDLE_SKY[sk] ?? PUDDLE_SKY.day, dim = (1 - PUDDLE_RAIN_DIM * RAIN_NOW.k) * (1 - 0.35 * FLASH_NOW.gloom), fl = FLASH_NOW.sky
+    U.uSkyTop.value.copy(look.top).multiplyScalar(dim).lerp(FLASH_WHITE, fl * 0.85)
+    U.uSkyLow.value.copy(look.low).multiplyScalar(dim).lerp(FLASH_WHITE, fl)
+    U.uBody.value.copy(look.body).multiplyScalar(dim)
+    // (the soaked earth round it as dark as the earth's lit: an unlit colour a halo lighter than the earth by night)
+    U.uRim.value.copy(SOAK_RIM).multiplyScalar(dim * (RIM_LIT[sk] ?? 1))
+    U.uSunCol.value.copy(look.sun).multiplyScalar(Math.max(0, 1 - 1.6 * RAIN_NOW.k) * (sk === 'night' ? 0.55 : 0.8))
+    // (rain's rings as thick as it falls, a thunderstorm's thickest (its rain's the hardest); after it's stopped, the water settling slowly to a
+    // still glass, a drop now and then from the eave and the leaves)
+    frame.calm = ringsStep(frame.calm, ringsFor(RAIN_NOW.k), dt)
+    U.uDrops.value = frame.calm
+    const stirWant = 0.35 * RAIN_NOW.k + 1.4 * WIND_NOW.k
+    frame.stir += (stirWant - frame.stir) * Math.min(1, dt * (stirWant > frame.stir ? 1.2 : 0.06))
+    U.uStir.value = frame.stir
+    // (the lights at the door: found now and then; where they are worked out each second (they're moved in the editor); how lit, each frame)
+    const L = lamps.current
+    if (t - L.found > 6 && (!L.fish || !L.band || !L.door)) {
+      L.found = t
+      state.scene.traverse((o) => {
+        if (o.userData?.editId === 'fishlantern') L.fish = o
+        else if (o.name === 'look-door') L.door = o
+        else if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material === LANTERN_GLOW) L.band = o as THREE.Mesh
+      })
+      L.placed = -1e9
+    }
+    if (t - L.placed > 1) {
+      L.placed = t
+      if (L.fish) { frame.box.setFromObject(L.fish); frame.box.getCenter(L.at[0]); L.at[0].y -= 0.05 }
+      L.on[0] = !!L.fish
+      if (L.band && L.door) {
+        // (the band's two rows of lanterns, either side of the door: its glows' extent in the doorway's frame, a light at each row's middle)
+        const g = L.band.geometry
+        if (!g.boundingBox) g.computeBoundingBox()
+        L.door.updateWorldMatrix(true, false)
+        frame.m.copy(L.door.matrixWorld).invert().multiply(L.band.matrixWorld)
+        frame.box.copy(g.boundingBox!).applyMatrix4(frame.m)
+        const span = frame.box.max.x - frame.box.min.x, y = (frame.box.min.y + frame.box.max.y) / 2, z = (frame.box.min.z + frame.box.max.z) / 2
+        L.at[1].set(frame.box.min.x + 0.2 * span, y, z).applyMatrix4(L.door.matrixWorld)
+        L.at[2].set(frame.box.max.x - 0.2 * span, y, z).applyMatrix4(L.door.matrixWorld)
       }
-      mesh.visible = true
-      mesh.position.set(L.x, EARTH_Y + 0.0026, L.z)
-      const w2 = L.r + L.g * L.t
-      mesh.scale.set(w2, 1, w2)
-      RIPPLE_MATS[i].opacity = (1 - L.t) * 0.5 * RAIN_NOW.k
-    })
+      L.on[1] = L.on[2] = !!(L.band && L.door)
+      if (L.door) L.at[3].set((DOOR_GAP.x[0] + DOOR_GAP.x[1]) / 2, 0.75, DOOR_GAP.leaves + 0.02).applyMatrix4(L.door.matrixWorld)
+      L.on[3] = !!L.door
+    }
+    const lights = getLights()
+    L.lit = L.lit < 0 ? (lights.door ? 1 : 0) : L.lit + ((lights.door ? 1 : 0) - L.lit) * Math.min(1, dt * 7)
+    const night = sk === 'night' ? 1 : sk === 'day' ? 0.25 : 0.6
+    for (let i = 0; i < PUDDLE_LAMPS; i++) {
+      const lv = U.uLamp.value[i], lc = U.uLampCol.value[i], [col, size] = LAMP_LOOKS[i]
+      if (!L.on[i]) { lv.w = 0; continue }
+      frame.v.copy(L.at[i]).applyMatrix4(frame.inv)
+      // (the door's light the room's, the more with the door open; the lanterns the door's switch's)
+      const on = i === 3 ? (lights.on ? 1 : 0) * (0.35 + 0.65 * DOOR_OPEN.k) * 0.7 : L.lit
+      lv.set(frame.v.x, frame.v.y, frame.v.z, on * (0.4 + 0.6 * night) * 1.6)
+      LAMP_TMP.set(col)
+      lc.set(LAMP_TMP.r, LAMP_TMP.g, LAMP_TMP.b, size)
+    }
+    // (steps in the water: each one walking out front, a splash and its rings where a foot comes down in it, a stride apart)
+    frame.water = made.water; frame.t = t; frame.dt = dt
+    PUDDLE_WADERS.guests?.forEach(wade)
+    SHOWN_WALKERS.forEach(wade)
+    PUDDLE_WADERS.more.forEach(wade)
   })
   if (!made) return null
   return (
@@ -1138,9 +1321,6 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       <mesh name="shop-ground-side" geometry={made.side} material={SIDE_MAT} receiveShadow raycast={() => null} />
       {tuftMesh && <primitive object={tuftMesh} />}
       {puddleMesh && <primitive object={puddleMesh} />}
-      {RIPPLE_MATS.map((m, i) => (
-        <mesh key={i} ref={(o) => { rings.current[i] = o }} geometry={RIPPLE_GEO} material={m} visible={false} renderOrder={2} raycast={() => null} />
-      ))}
     </group>
   )
 })

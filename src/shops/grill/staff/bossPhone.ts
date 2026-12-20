@@ -220,7 +220,7 @@ const T = {
     review: '烤魚超好吃！外皮酥脆、魚肉多汁，老闆人也很好，下次還要再來！', helpful: '有幫助', older: [['佐藤 美咲', '3 天前', '氣氛很好，炭火的香味很棒。', 5], ['Kevin 林', '1 週前', '串燒好吃，價格也合理。', 4]] as [string, string, string, number][],
     mapTabs: ['探索', '已儲存', '貢獻', '更新'],
     city: '大阪市北區', here: '目前位置', today: '今天', tomorrow: '明天', week: ['週日', '週一', '週二', '週三', '週四', '週五', '週六'], hi: '最高', lo: '最低',
-    rainP: '降雨機率', sky: { clear: '晴', cloudy: '多雲', rain: '雨' } as Record<Sky, string>, days5: '五日預報', humid: '濕度', wind: '風速', windDir: '北風',
+    rainP: '降雨機率', sky: { clear: '晴', cloudy: '多雲', rain: '雨', typhoon: '颱風' } as Record<Sky, string>, days5: '五日預報', humid: '濕度', wind: '風速', windDir: '北風',
     news: '每日新聞', newsTabs: ['焦點', '生活', '國際', '財經', '運動'], lead: '備長炭價格再漲　燒烤店業者叫苦', leadMeta: '財經・1 小時前',
     body: '備長炭的批發價格本月再度上漲。不少燒烤店和居酒屋表示，炭的成本一年比一年重，有的店已經在考慮調整菜單的價格。',
     related: '相關新聞', h2: '老字號醬油店　百年木桶還在用', meta2: '生活・3 小時前', h3: '研究：每天散步三十分鐘有助睡眠', meta3: '健康・4 小時前', newsTabsFoot: ['首頁', '影音', '追蹤', '我的'],
@@ -236,7 +236,7 @@ const T = {
     review: '焼き魚が最高！皮はパリッと身はふっくら、大将も気さくでまた来たいお店です。', helpful: '参考になった', older: [['佐藤 美咲', '3日前', '雰囲気が良くて炭の香りが最高。', 5], ['Kevin 林', '1週間前', '串焼きが美味しくて値段も手頃。', 4]] as [string, string, string, number][],
     mapTabs: ['見つける', '保存済み', '投稿', '最新'],
     city: '大阪市北区', here: '現在地', today: '今日', tomorrow: '明日', week: ['日曜', '月曜', '火曜', '水曜', '木曜', '金曜', '土曜'], hi: '最高', lo: '最低',
-    rainP: '降水確率', sky: { clear: '晴れ', cloudy: 'くもり', rain: '雨' } as Record<Sky, string>, days5: '週間天気', humid: '湿度', wind: '風速', windDir: '北の風',
+    rainP: '降水確率', sky: { clear: '晴れ', cloudy: 'くもり', rain: '雨', typhoon: '台風' } as Record<Sky, string>, days5: '週間天気', humid: '湿度', wind: '風速', windDir: '北の風',
     news: '毎日ニュース', newsTabs: ['トップ', '生活', '国際', '経済', 'スポーツ'], lead: '備長炭がまた値上がり　焼き鳥店に悲鳴', leadMeta: '経済・1時間前',
     body: '備長炭の卸値が今月また上がった。焼き鳥店や居酒屋からは、炭代が年々重くなっているとの声が上がり、メニューの値上げを考える店も出てきた。',
     related: '関連ニュース', h2: '老舗の醤油蔵、百年の木桶いまも現役', meta2: '生活・3時間前', h3: '1日30分の散歩で睡眠の質が向上　新研究', meta3: '健康・4時間前', newsTabsFoot: ['ホーム', '動画', 'フォロー', 'マイページ'],
@@ -252,7 +252,7 @@ const T = {
     review: 'The grilled fish is amazing! Crisp skin, juicy inside, and the owner is lovely. Coming back for sure!', helpful: 'Helpful', older: [['Sarah Lee', '3 days ago', 'Lovely atmosphere, great charcoal smell.', 5], ['Kevin 林', 'a week ago', 'Tasty skewers, fair prices.', 4]] as [string, string, string, number][],
     mapTabs: ['Explore', 'Saved', 'Contribute', 'Updates'],
     city: 'Kita, Osaka', here: 'Current location', today: 'Today', tomorrow: 'Tomorrow', week: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], hi: 'H', lo: 'L',
-    rainP: 'Chance of rain', sky: { clear: 'Sunny', cloudy: 'Cloudy', rain: 'Rain' } as Record<Sky, string>, days5: '5-day forecast', humid: 'Humidity', wind: 'Wind', windDir: 'N',
+    rainP: 'Chance of rain', sky: { clear: 'Sunny', cloudy: 'Cloudy', rain: 'Rain', typhoon: 'Typhoon' } as Record<Sky, string>, days5: '5-day forecast', humid: 'Humidity', wind: 'Wind', windDir: 'N',
     news: 'Daily News', newsTabs: ['Top', 'Life', 'World', 'Business', 'Sports'], lead: 'Charcoal prices rise again, and grill shops feel it', leadMeta: 'Business · 1 hour ago',
     body: 'Wholesale binchotan prices went up again this month. Grill shops and izakayas say charcoal costs more every year, and some are thinking of raising their menu prices.',
     related: 'Related', h2: 'Old soy sauce maker still uses 100-year-old barrels', meta2: 'Life · 3 hours ago', h3: 'Study: a 30-minute daily walk helps you sleep', meta3: 'Health · 4 hours ago', newsTabsFoot: ['Home', 'Video', 'Following', 'Me'],
@@ -299,9 +299,20 @@ function skyIcon(c: C, x: number, y: number, s: number, sky: Sky, night = false)
   } else if (sky === 'cloudy') {
     if (night) moon(x + s * 0.2, y - s * 0.18, s * 0.2); else dot(c, x + s * 0.18, y - s * 0.16, s * 0.2, '#ffc531')
     cloud(x, y + s * 0.06, s * 0.9, '#e9eef4'); cloud(x + s * 0.02, y + s * 0.1, s * 0.82, '#ffffff')
+  } else if (sky === 'typhoon') {
+    // (item 1686: the typhoon's mark as the weather bureau draws it, two arms swept round its eye, behind a dark cloud; the rain from it blown
+    // over hard)
+    c.strokeStyle = '#ff6a5a'; c.lineWidth = Math.max(1.4, s * 0.08); c.lineCap = 'round'
+    c.beginPath(); c.arc(x + s * 0.22, y - s * 0.2, s * 0.13, 0, Math.PI * 2); c.stroke()
+    c.beginPath(); c.arc(x + s * 0.22, y - s * 0.2, s * 0.25, Math.PI * 1.05, Math.PI * 1.55); c.stroke()
+    c.beginPath(); c.arc(x + s * 0.22, y - s * 0.2, s * 0.25, Math.PI * 0.05, Math.PI * 0.55); c.stroke()
+    cloud(x - s * 0.04, y + s * 0.02, s * 0.86, '#9aa6b6')
+    for (let i = 0; i < 4; i++) stroke(c, [x - s * 0.3 + i * s * 0.2, y + s * 0.26, x - s * 0.46 + i * s * 0.2, y + s * 0.42], '#4aa3ff', Math.max(1.4, s * 0.07))
   } else {
-    cloud(x, y - s * 0.06, s * 0.9, '#c9d3df')
+    cloud(x, y - s * 0.06, s * 0.9, sky === 'thunder' ? '#9aa6b6' : '#c9d3df')
     for (let i = 0; i < 3; i++) stroke(c, [x - s * 0.22 + i * s * 0.22, y + s * 0.22, x - s * 0.3 + i * s * 0.22, y + s * 0.42], '#4aa3ff', Math.max(1.4, s * 0.07))
+    // (item 1707: a thunderstorm's, a bolt from its cloud over the rain)
+    if (sky === 'thunder') stroke(c, [x + s * 0.06, y + s * 0.12, x - s * 0.06, y + s * 0.3, x + s * 0.06, y + s * 0.3, x - s * 0.06, y + s * 0.48], '#ffd23f', Math.max(1.6, s * 0.08))
   }
 }
 
@@ -552,7 +563,8 @@ const APPS: Record<BossPhoneApp, App> = {
         if (k < 5) rule(c, 24, y + 20, W - 48, 'rgba(255,255,255,0.14)')
       })
       // (how damp it is, the wind)
-      const wet = d0.sky === 'rain' ? 88 : d0.sky === 'cloudy' ? 71 : 56, wind = 2 + Math.floor(seq(ck.day)() * 4)
+      // (item 1686: a typhoon's, damp through and a gale)
+      const wet = d0.sky === 'typhoon' ? 96 : d0.sky === 'rain' ? 88 : d0.sky === 'thunder' ? 82 : d0.sky === 'cloudy' ? 71 : 56, wind = (d0.sky === 'typhoon' ? 17 : 2) + Math.floor(seq(ck.day)() * 4)
       box(c, 12, 552, 112, 84, 14, 'rgba(255,255,255,0.16)'); box(c, 132, 552, 112, 84, 14, 'rgba(255,255,255,0.16)')
       text(c, t.humid, 24, 570, 9, 'rgba(255,255,255,0.8)', { weight: 700 }); text(c, `${wet}%`, 24, 600, 22, '#ffffff', { weight: 700 })
       text(c, t.wind, 144, 570, 9, 'rgba(255,255,255,0.8)', { weight: 700 }); text(c, `${wind} m/s`, 144, 600, 20, '#ffffff', { weight: 700 })

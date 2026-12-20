@@ -326,7 +326,8 @@
 
 /* language toggle, at the right end of the row of round buttons (the day/night button was beyond it: the game's clock turns day and night
    now) */
-/* (item 1610: the globe; the language it goes to, under it, taken off in item 1644: the pointer's tip says it) */
+/* (item 1610: the globe; the language it goes to, under it, taken off in item 1644: the pointer's tip says it. Item 1660, the owner's
+   「語系要用文字」: the language it's in now in a word, 中／日／EN, as big as the other buttons' pictures) */
 .lang-toggle {
   position: fixed;
   z-index: 10;
@@ -344,9 +345,10 @@
   border-radius: 50%;
   background: var(--page);
   color: var(--text);
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 700;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
 }
 

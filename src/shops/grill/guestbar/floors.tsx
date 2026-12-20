@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { FloorPiece } from '@/scene/props/FloorPiece'
 import { inkModel } from '@/scene/render/inkHull'
-import { WC_W, WC_ROOM, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, farOf, type Counter } from '@/shops/grill/bar'
+import { WC_W, WC_ROOM, roomEnd, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, farOf, type Counter } from '@/shops/grill/bar'
 import { WC_BACK_LINE } from '@/shops/grill/dining/wc'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { setShell } from '@/shops/grill/edit'
@@ -21,6 +21,7 @@ import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
 import { StrayCat, type CatBed, type CatStone } from './strayCat'
 import { CatFight } from './catFight'
+import { METER_K, WaterMeter } from '@/shops/grill/decor/meters'
 import type { CatStreet } from '@/game/world/strayCats'
 import { lidAt } from '@/game/world/catPlay'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
@@ -624,7 +625,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   const { along: [a0, a1], lay: [l0, l1] } = useMemo(() => roomOf(counters), [counters])
   const kitchen = useMemo(() => kitchenOf(counters), [counters])
   // (the genkan's corner, by the door, is left out of the boards: it's a step down, in stone)
-  const g0 = c.length / 2 + GENKAN.along[0], gl = GENKAN.lay[1], D = GENKAN.depth
+  const g0 = roomEnd(c) + GENKAN.along[0], gl = GENKAN.lay[1], D = GENKAN.depth
   // (how far down the base's top lies: below the sunk kitchen's floor, or the genkan's stone, whichever's lower)
   const baseDrop = Math.max(drop, D + 0.02)
   // (and out behind the room's back edge (item 423, the owner's 「模型地板延伸到這邊」「廁所地板也得有」): the toilets' rooms stood out past it with
@@ -736,7 +737,12 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const run = runAt(plinth.runs, d.x, d.z)
     if (!run) return null
     const out = GUTTER.w + GUTTER.curb + GUTTER_CLEAR
-    return { run, keep: [[run.a[0] - 0.01, run.a[1] - out, run.b[0] + 0.01, run.a[1] + 0.01]] as Rect[] }
+    // (item 1716, the owner's 「水表放後院」: the water meter in the yard behind, out on the earth past the gutter's curb, 0.6 in from the
+    // gutter's end by the stock room's base, its face away from the house and its lid propped back toward it (its box 0.32 across and 0.23
+    // deep at METER_K, the lid's lean 5 cm more behind): 3 cm clear of the curb, the tufts kept off it)
+    const along = run.b[0] > run.a[0] ? -1 : 1
+    const meter: [number, number, number] = [run.b[0] + along * 0.6, EARTH_Y, run.a[1] - out - 0.03 - 0.17]
+    return { run, meter, keep: [[run.a[0] - 0.01, run.a[1] - out, run.b[0] + 0.01, run.a[1] + 0.01], [meter[0] - 0.22, meter[2] - 0.17, meter[0] + 0.22, meter[2] + 0.2]] as Rect[] }
   }, [back, bump, plinth])
   // (the recycling cart (item 853, the owner's 「這邊增加子母回收車」, a red box on the front gravel's end at the building's corner under the
   // sake; its three bins wheelie bins since item 1114, our own since item 1125): on the gravel there, its end 6 cm in from the gravel's end (ShopGround's
@@ -826,8 +832,11 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {gutter && <Movable id="gutter" label="排水溝" ground={EARTH_Y}>
         <ShopGutter a={gutter.run.a[0]} b={gutter.run.b[0]} z={gutter.run.a[1]} capA={gutter.run.convexA} capB={gutter.run.convexB} />
       </Movable>}
+      {gutter && <Movable id="watermeter" label="水表" ground={EARTH_Y}>
+        <group position={gutter.meter} rotation-y={Math.PI} scale={METER_K}><Suspense fallback={null}><WaterMeter /></Suspense></group>
+      </Movable>}
       {/* (the rush mat under the rice by the sake (item 717)) */}
-      <Movable id="ricemat" label="草蓆" ground={0}><RiceMat /></Movable>
+      <Movable id="ricemat" label="草蓆" ground={0}><RiceMat slid={c.slid ?? 0} /></Movable>
       {/* (the recycling bins on the gravel at the corner under the sake: item 853's cart, wheelie bins for it since item 1114 (ours since 1125)) */}
       <Movable id="recyclecart" label="分類回收桶" ground={GRAVEL_Y} baseScale={RECYCLE_CART.scale}>
         <group position={cartAt}><RecycleCart /></group>
@@ -1043,8 +1052,9 @@ function riceMatGeometry(x0: number, x1: number, z0: number, z1: number, y0: num
   }
   return { rush, bind: matGeo(bP, bN, bU) }
 }
-const RiceMat = memo(function RiceMat() {
-  const [x0, x1] = RICE_MAT.x, [z0, z1] = RICE_MAT.z
+const RiceMat = memo(function RiceMat({ slid }: { slid: number }) {
+  // (item 1678: where it was laid, the counter's frame slid off it with the kitchen)
+  const [x0, x1] = RICE_MAT.x, z0 = RICE_MAT.z[0] + slid, z1 = RICE_MAT.z[1] + slid
   // (its long sides along x; 1 mm over the floor's boards at its foot, its top RICE_MAT.t)
   const geo = useMemo(() => riceMatGeometry(x0, x1, z0, z1, 0.001, RICE_MAT.t), [x0, x1, z0, z1])
   useEffect(() => () => { geo.rush.dispose(); geo.bind.dispose() }, [geo])

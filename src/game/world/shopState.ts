@@ -3,6 +3,7 @@ import { keep } from '@/game/system/hotKeep'
 import { urgePace } from '@/game/staff/urge'
 import { dozePace } from '@/game/staff/doze'
 import { nudgePace } from '@/game/staff/dozeNudge'
+import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
 import { musicBuffs } from '@/game/world/music'
 
 /**
@@ -135,6 +136,8 @@ export const paceOfStaff = (id: string | null | undefined) =>
     * dozePace(id)
     // (item 1613: over waking a colleague asleep at theirs, and on the way back, theirs waits too)
     * nudgePace(id)
+    // (item 1694: just told off by the owner, they mind their work a while)
+    * (SCOLD_NOW.size ? stungPace(SCOLD_NOW.get(id)?.at, typeof performance === 'undefined' ? 0 : performance.now()) : 1)
 /** a customer looking at something in the room a while (item 348: the shrine, the round window, the fridge, the lucky cat, as they say a word
  * of it): where (the world's x, z), till when (performance.now()); FolkFigure turns their head to it */
 // (item 1133: `from` when it began and `nod`: a little nod of thanks half way through it (to a server setting their food down before them))

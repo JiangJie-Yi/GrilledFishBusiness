@@ -259,3 +259,15 @@ export const OUT_BOTH: Lines = {
   ja: ['{n}、お疲れさん！', 'おう、{n}、今日もお疲れ。ゆっくり休めよ！'],
   en: ['Good work today, {n}!', 'Thanks, {n}. Get some rest!'],
 }
+/** (item 1693, the owner's 「下班後，記得員工要收好椅子」) one of the floor, the bar's stools all put away as the shop's left, telling the owner so */
+export const STOOLS_SAY: Lines = {
+  zh: ['老闆，椅子都收好了。', '老闆，吧台的椅子都推回去了。'],
+  ja: ['店長、椅子、全部しまいました。', '店長、カウンターの椅子、戻しておきました。'],
+  en: ["Boss, the stools are all put away.", "Boss, the bar's stools are all pushed in."],
+}
+/** and his answer, a look along the bar first */
+export const STOOLS_OK: Lines = {
+  zh: ['嗯，整齊。{n}辛苦了。', '好，{n}，謝啦。'],
+  ja: ['うん、きれいだ。{n}、ご苦労さん。', 'よし、{n}、ありがとな。'],
+  en: ['Mm, neat. Thanks, {n}.', 'Good, {n}. Thanks.'],
+}

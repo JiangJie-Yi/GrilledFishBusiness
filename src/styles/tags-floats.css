@@ -220,6 +220,11 @@
   background: #8a4a2a;
 }
 
+/* (item 1684) what two living upstairs say to each other in private */
+.ai-dorm .ai-who {
+  background: #7a4a68;
+}
+
 /* the foods a pointed-at set includes: their tags go a darker, oiled wood */
 .strip.is-included {
   --wood: #c9a46c;
