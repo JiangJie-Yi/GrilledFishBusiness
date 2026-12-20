@@ -1,6 +1,7 @@
 // (item 1140: out of App.tsx) running the shop on its own, and going bust
 import { useState, useRef, useEffect } from 'react'
 import { warningsDue, bankrupt, restockOrder, autoOpeningOrder, hasFood, stockBudget } from '@/game/money/economy'
+import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
 import { SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW } from '@/game/world/shopState'
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
@@ -402,7 +403,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       const buyer = buyerIn(CANDIDATES[d.id] ?? [], mine, ON_DUTY, ai)
       if (!buyer) {
         // (item 1645: past nought, on the suppliers' credit down to the line where it closes)
-        const { buy, cost, fuel } = restockOrder(d, entriesOf(d.id), stock, stockBudget(savings), 60)
+        const { buy, cost, fuel } = restockOrder(d, entriesOf(d.id), stock, stockBudget(savings), 60, undefined, pricesOn(marketDay(getClock())))
         if (cost || fuel) {
           book('bought', cost)
           if (fuel) book('fuel', fuel)
@@ -458,7 +459,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // hours early, and what goes off was half gone by the opening)
     // (item 1645: past nought, on the suppliers' credit down to the line where it closes (economy's stockBudget))
     const budget = stockBudget(savings)
-    const order = buyingNow(getClock().minute) ? autoOpeningOrder(d, entriesOf(d.id), stock, budget, mix.ok) : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
+    const order = buyingNow(getClock().minute) ? autoOpeningOrder(d, entriesOf(d.id), stock, budget, mix.ok, pricesOn(marketDay(getClock()))) : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
     if (order.cost + order.fuel > 0) {
       book('bought', order.cost)
       if (order.fuel) book('fuel', order.fuel)
@@ -479,7 +480,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     if (ready || !inHours(clk.minute) || offTries.current.day !== bd) offTries.current = { day: bd, n: 0 }
     else offTries.current.n++
     if (callsNightOff({ minute: clk.minute, ready, tries: offTries.current.n })) {
-      if (creditGone(autoOpeningOrder(d, entriesOf(d.id), stock, Infinity, mix.ok).cost, budget)) { goBust('credit'); return }
+      if (creditGone(autoOpeningOrder(d, entriesOf(d.id), stock, Infinity, mix.ok, pricesOn(marketDay(clk))).cost, budget)) { goBust('credit'); return }
       // (only a night it hasn't opened on: opened tonight already and shut since (sold out), those who worked it went home at its close,
       // none kept waiting; it goes on trying to open again, as before)
       if (lastOpenDay.current < bd) { callOff(bd); return }

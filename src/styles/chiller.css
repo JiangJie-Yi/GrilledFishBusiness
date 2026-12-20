@@ -89,6 +89,7 @@
 }
 
 /* (an empty bin clicked: a short shake, and its order buttons glow to say "buy some first") */
+/* (item 1737: a buy button that couldn't buy (short of money, nothing to fill) still takes the click, and shakes: ui/kit/spendFx's denyShake) */
 .chiller-bin.is-nudged { animation: bin-nudge 0.5s ease; }
 .chiller-bin.is-nudged .chiller-btn:not(.is-off) { animation: bin-buy-glow 0.5s ease 2; }
 @keyframes bin-nudge {
@@ -351,7 +352,7 @@
 
 .chiller-btn.is-off {
   opacity: 0.4;
-  pointer-events: none;
+  cursor: default;
 }
 
 /* at the grill, researching: a little fridge, top right beside the edit button; it opens and shuts the ingredients' panel. Item 1650, the
@@ -447,8 +448,8 @@
 .tally-restock.is-full { background: #c4442f; border-color: #c4442f; }
 .tally-restock small { font-weight: 400; opacity: 0.9; }
 .tally-restock .money { color: #e8f6ff !important; }
-.tally-restock:hover:not(:disabled) { filter: brightness(1.12); }
-.tally-restock:disabled { opacity: 0.4; cursor: default; }
+.tally-restock:hover:not(:disabled):not(.is-off) { filter: brightness(1.12); }
+.tally-restock:disabled, .tally-restock.is-off { opacity: 0.4; cursor: default; }
 
 /* the world axes at the bottom left while editing */
 .axis-widget {
