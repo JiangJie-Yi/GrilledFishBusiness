@@ -1,7 +1,7 @@
 """The owner (老闆), standing at his grill when the shop's shut: boss.glb, node "Boss", about 0.95 tall, facing +z three, resting on y 0.
 
 Made as the cooks of Overcooked 2 are: a big round head set straight down on a plump body about as tall as the head is wide, rounding
-off underneath (no legs, no feet), short round arms (item 1692; the crew's figures none yet), mitten hands (a plump paddle and a thumb). His face is the one on his picture
+off underneath (no legs, no feet), short round sleeves (item 1692; the crew's too, item 1729: common.sleeve), mitten hands (a plump paddle and a thumb). His face is the one on his picture
 (ui/Avatar.tsx, role 'owner'); dressed as a Japanese cook: his head wrapped in an indigo tenugui, a white fish pressed on its front, knotted at the back,
 its front edge rolled, a little brown hair at the sides and the nape; round-cornered glasses over small dark eyes, short thick brows, a round
 button nose, a moustache and a smile, ears, a pencil behind his right one; a white kappōgi crossed at the front over an indigo under-collar,
@@ -318,9 +318,9 @@ def tube(name, pts, r, mat, cyclic=False, most=None):
     return fin(active(), name, mat)
 
 
-def ribbon(name, pts, outs, width, thick, mat):
+def ribbon(name, pts, outs, width, thick, mat, closed=False):
     """a flat band of cloth through points (three's frame) lying on a surface whose outward normals are `outs`: `width` across it, `thick`
-    off the surface, its edges eased"""
+    off the surface, its edges eased; `closed`: its underside too (hanging free, seen from below)"""
     bm = bmesh.new()
     rows = []
     n = len(pts)
@@ -333,8 +333,8 @@ def ribbon(name, pts, outs, width, thick, mat):
             row.append(bm.verts.new(P(*(q + side * width * a + o * thick * b))))
         rows.append(row)
     for i in range(n - 1):
-        for k in range(3):
-            bm.faces.new((rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]))
+        for k in range(4 if closed else 3):
+            bm.faces.new((rows[i][k], rows[i][(k + 1) % 4], rows[i + 1][(k + 1) % 4], rows[i + 1][k]))
     bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
@@ -651,7 +651,11 @@ for sd in (-1, 1):
 # its two corners sticking out
 BE = math.asin(0.12 / R)
 CAPPED = WEAR in ("boss", "cap")
-ring_ball(radius=R + 0.022, segs=16, rings=8, location=P(*C))
+# (item 1731, the owner's 「老闆頭巾給些厚度」: his cap out a size from his head (3 cm off it, was 2.2), its edge on the line his folded band
+# is tied along (below), hidden inside the band)
+OWN_BAND = WEAR == "boss"
+CAP_OFF = 0.03 if OWN_BAND else 0.022
+ring_ball(radius=R + CAP_OFF, segs=16, rings=8, location=P(*C))
 cap = active()
 bm = bmesh.new(); bm.from_mesh(cap.data)
 gone = []
@@ -663,6 +667,23 @@ for f in bm.faces:
     if y < edge:
         gone.append(f)
 bmesh.ops.delete(bm, geom=gone, context="FACES")
+
+
+def band_e(a):
+    """the elevation of the cap's edge, where its band is tied, at bearing a (round from the front toward +x): at the brow in front, lower
+    over the ears and the back"""
+    return math.asin(max(-0.9, ((R + 0.02) * math.sin(BE) - 0.07 * max(0.0, -math.cos(a))) / (R + 0.02)))
+
+
+if OWN_BAND:
+    # (item 1731: its edge's points (the faces were kept whole, so its edge went round in steps of the ball's rings, 12 cm apart) moved up or
+    # down the ball onto the band's line, so the band hides it all the way round)
+    for v in bm.verts:
+        if v.is_boundary:
+            x, y, z = v.co.x, v.co.z, -v.co.y
+            a, e = math.atan2(x, z), band_e(math.atan2(x, z))
+            rr = R + CAP_OFF
+            v.co = Vector(P(rr * math.sin(a) * math.cos(e), rr * math.sin(e), rr * math.cos(a) * math.cos(e)))
 # (where on its picture the front of the crown falls, for the fish)
 uvl = bm.loops.layers.uv.active
 front = Vector(P(0, math.sin(0.72), math.cos(0.72)))
@@ -720,16 +741,52 @@ for i in range(NROLL):
     # 2.3 cm off the head it lay inside the hair over the crown (1.56 cm thick, BossHairTop), and from the front only the hair showed, the
     # band and its knot seen from behind alone; 3.2 cm, it rides on the hair all round)
     roll.append(head_at(a, e, 0.022 if CAPPED else 0.032))
-if WEAR not in ("bun", "hair"):
+if WEAR not in ("bun", "hair") and not OWN_BAND:
     tube("BossTenuguiRoll", roll, 0.013 if CAPPED else 0.017, M["tenugui"], cyclic=True, most=16 if WEAR == "band" else 8)
+# (item 1731, the owner's 「老闆頭巾給些厚度」: his cap's edge was a round 4-sided roll 1.3 cm thick sunk half into the cap, and the cap a skin
+# on his head: no thickness to it. Now a band of the cloth folded over on itself, round his head on the cap's edge: 3.6 cm high, 1.5 cm thick
+# (4.1 cm off his head at its fullest, the cap's edge inside it), a fold down its middle (its outside two rounded bands, the crease between
+# them a little in); 16 round, 7 to its section, every face a quad (112). Its picture the plain indigo's, along it and across)
+BAND_RC = R + 0.032
+BAND_SEC = [(0.006, -0.018), (0.009, -0.009), (0.0065, 0.0), (0.009, 0.009), (0.006, 0.018), (-0.006, 0.017), (-0.006, -0.017)]
+BAND_N = 16
+if OWN_BAND:
+    _bb = bmesh.new()
+    _buv = _bb.loops.layers.uv.new()
+
+    def _band_at(a):
+        e = band_e(a)
+        return Vector((math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e)))
+    _rings = []
+    for i in range(BAND_N):
+        a = 2 * math.pi * i / BAND_N
+        n = _band_at(a)
+        t = (_band_at(a + 0.01) - _band_at(a - 0.01)).normalized()
+        up = n.cross(t).normalized()
+        if up.y < 0:
+            up = -up
+        _rings.append([_bb.verts.new(P(*(C + n * (BAND_RC + o) + up * u))) for (o, u) in BAND_SEC])
+    for i in range(BAND_N):
+        for k in range(len(BAND_SEC)):
+            i2, k2 = (i + 1) % BAND_N, (k + 1) % len(BAND_SEC)
+            f = _bb.faces.new((_rings[i][k], _rings[i2][k], _rings[i2][k2], _rings[i][k2]))
+            for lp, (ii, kk) in zip(f.loops, ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))):
+                lp[_buv].uv = (ii / BAND_N * 3, kk / len(BAND_SEC) * 0.25)
+    bmesh.ops.recalc_face_normals(_bb, faces=_bb.faces)
+    _bm_ = bpy.data.meshes.new("BossTenuguiRoll"); _bb.to_mesh(_bm_); _bb.free()
+    _bo = bpy.data.objects.new("BossTenuguiRoll", _bm_); bpy.context.collection.objects.link(_bo)
+    fin(_bo, "BossTenuguiRoll", M["tenugui"])
 # (the knot at the back, and its two corners: flat flaps of the cloth, hanging and flaring out)
 # (the cooks' white caps (item 518, the owner's 「二廚有BUG」): tied 3.5 cm out from the hair, under the cap's edge, its corners hanging back
 # and out from there, seen from the side it stood off the head like a white hook; now tied snug at the cap's back edge, its corners lying
 # down along the back of the head, a little apart, as a tenugui's tied ends do. The owner's indigo one as it was)
 SNUG = CAPPED and CREW is not None
 kp = head_at(math.pi, (0.19 if SNUG else 0.14) if CAPPED else HB - 0.12, (0.016 if SNUG else 0.035) if CAPPED else 0.05)
-ring_ball(radius=0.034, segs=5, rings=3, location=P(*kp))
-k_ = active(); k_.scale = (1.35, 0.95, 0.85)
+if OWN_BAND:
+    # (item 1731: the knot on his band behind, out from it (the band 4.1 cm off his head), a size up, as a thick cloth's knot is)
+    kp = head_at(math.pi, band_e(math.pi), BAND_RC - R + 0.024)
+ring_ball(radius=0.034, segs=6 if OWN_BAND else 5, rings=4 if OWN_BAND else 3, location=P(*kp))
+k_ = active(); k_.scale = (1.5, 0.95, 1.05) if OWN_BAND else (1.35, 0.95, 0.85)
 fin(k_, "BossKnot", M["tenugui"])
 # (a woman cook's bun is where its corners would lie: the knot alone, over the bun (they were in it))
 for k, sd in enumerate(() if SNUG and FEMALE else (-1, 1)):
@@ -743,7 +800,8 @@ for k, sd in enumerate(() if SNUG and FEMALE else (-1, 1)):
         else:
             q = kp + Vector((sd * (0.02 + 0.07 * t), -0.02 - 0.09 * t * t, -0.025 - 0.02 * t))
             pts.append(q); outs.append(Vector((sd * 0.3, 0.1, -1)))
-    o = ribbon(f"BossKnotEnd{k}", pts, outs, 0.04 if SNUG else 0.045 if CAPPED else 0.032, 0.006, M["tenugui"])
+    # (item 1731: his own ends the cloth's thickness (1.2 cm, its underside shut): they were a lid of 6 mm open beneath)
+    o = ribbon(f"BossKnotEnd{k}", pts, outs, 0.04 if SNUG else 0.045 if CAPPED else 0.032, 0.012 if OWN_BAND else 0.006, M["tenugui"], closed=OWN_BAND)
 if WEAR in ("bun", "hair"):
     for o in [x for x in parts if x.name.startswith("BossKnot")]:
         parts.remove(o); bpy.data.objects.remove(o)
@@ -1101,9 +1159,9 @@ props.append(fan)
 # ==================================================================== the clean figure (the owner's, 2026-11-06: no patches over the face, no
 # boxes stuck on the chest, nothing left inside the head): what's painted is painted on the shape it's on
 # (a hachimaki's band kept, round the head over its hair (item 321): dropped with the cap's rolled edge, the floor's and the stock keeper's
-# figures had only its knot at the back, nothing round the brow)
+# figures had only its knot at the back, nothing round the brow; item 1731: the owner's folded band kept too, his cap's edge tied in it)
 _drop = ("BossObiCord", "BossFace", "BossGlass", "BossSideburn", "BossPencil", "BossPin", "BossCollar", "BossHem", "BossCord", "BossApron",
-         *(() if WEAR == "band" else ("BossTenuguiRoll",)), "BossPants", "BossBody", "BossTowel1", "BossTowel2")
+         *(() if WEAR in ("band", "boss") else ("BossTenuguiRoll",)), "BossPants", "BossBody", "BossTowel1", "BossTowel2")
 for o in [x for x in parts if (x.name.startswith(_drop) or x.name == "BossObi") and not x.name.startswith("BossGlassArm")]:
     parts.remove(o)
     bpy.data.objects.remove(o)
@@ -1310,7 +1368,8 @@ _body = _body + (1 - _body) * (np.clip(_bh, 0, 1.2)[..., None] * 0.08)
 # (items 1699, 1700: the band at the top of the picture, above where the body's turned shape ends (v 0.971, inside his head), darker: his
 # sleeves' insides, looked into at the cuff. Item 1719: at 0.45 of the outside, in the shade as well, a sleeve held up to the front read as a
 # black hole; a quarter darker, it's the cloth's back seen in the shade of the sleeve)
-_body = np.where((_bv > 0.98)[..., None], _body * 0.75, _body)
+# (item 1730, the owner's 「袖口內給些暗面處理」: lighter at the lip, darker in (common.sleeve_band))
+_body = sleeve_band(_body, _bv)
 M["body"] = pbr("BossCoat", (1, 1, 1), tex=image(f"{CREW or 'boss'}_body", np.clip(_body, 0, 1).astype(np.float32)),
                 nrm=image(f"{CREW or 'boss'}_body_normal", _body_normals(), data=True), rough=0.8)
 if not CREW:
@@ -1351,18 +1410,11 @@ fin(_o, "BossBody", M["body"])
 # cuff, a hole. 8 round, 46 quads (92 triangles). Its picture the body's own, the coat's white at his side under the arm: dyed as his coat's
 # dyed, his nightwear's sleeves as he changes. Named BossArmL, BossArmR; its shoulder (T) and the way it hangs (toward W) the game's BOSS_ARM
 # (staff/bossArms.ts), kept the same
-ARM_SEG = 8
+# (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」: the staff's too, made by common.sleeve as his are; a kimono's
+# (the yukatas', the manager's, the server's) longer and wider at the cuff, as a kimono's sleeve hangs open; the rest a work jacket's as his)
 ARM_AT = {}
-SLEEVE_IN_V = 0.99
-# (item 1706, the owner's 「肩膀留意一下，要有連貫感，記得貼圖也得同步」: the sleeve was a tube stuck into him, its top standing out of his shoulder's
-# slope at an angle (a notch in the line from his neck), its picture a strip 3 hundredths of the body's wide (the coat's weave drawn out 7
-# times round it) from lower down his side than his shoulder: two pieces, their white and their shade not the same. Now its top's a ring
-# lying on him (SLEEVE_TOP, in his body's face, 2 mm under it; its upper side up his shoulder's slope toward his neck), the sleeve's top
-# coming out of it as his shoulder does, its normals there his body's (the join shaded as one); the top ring's picture his body's own at
-# that place, the sleeve's below it his coat at his side at the body's own scale (as many pixels to a centimetre round it and down it), so
-# the cloth, the weave, the folds and whatever he's dressed in (his dyes, his nightwear: game/staff/bossOutfit) go on over his shoulder;
-# the game keeps the top ring on his body as the sleeve swings (staff/bossArms' capShare))
-SLEEVE_TOP = {"back": 0.03, "up": 0.04, "under": 0.002}
+SLEEVE_FOR = {"serverF": "kimono", "yukata": "kimono", "yukataF": "kimono", "manager": "kimono", "managerF": "kimono"}
+SLEEVES = {"kimono": {"end": 0.125, "r1": 0.062, "cuff": 0.08, "deep": 0.04, "deep_r": 0.058}}
 BODY_RINGS = 16
 
 
@@ -1379,111 +1431,22 @@ def body_uv(q):
     return ((math.atan2(q.x, q.z) / (2 * math.pi)) % 1.0, q.y / BODY_TOP)
 
 
-if CREW is None:
-    for sd in (-1, 1):
-        T = Vector((sd * 0.21, 0.475, 0.0))
-        W = Vector((sd * 0.31, 0.322, 0.05))
-        a = (W - T).normalized()
-        # (round the tube: one way in to his side and down, the other back)
-        e1 = a.cross(Vector((0, 0, 1))).normalized()
-        e2 = a.cross(e1).normalized()
-        # (down it from his shoulder: how far, how thick; three runs of rings, each its own vertices, so the cuff's edges are sharp: the
-        # outside (0), the lip (1), the inside (2); the cuff opened out a little (a bell, 7 cm round against the sleeve's 6))
-        END, THICK, DEEP = 0.115, 0.01, 0.035
-        rows = [(0.0, 0.058, 0), (0.05, 0.06, 0), (END, 0.07, 0),
-                (END, 0.07, 1), (END, 0.07 - THICK, 1),
-                (END, 0.07 - THICK, 2), (END - DEEP, 0.054 - THICK, 2)]
-        bm = bmesh.new()
-        uvl = bm.loops.layers.uv.new()
-        dirs = [e1 * math.cos(2 * math.pi * i / ARM_SEG) + e2 * math.sin(2 * math.pi * i / ARM_SEG) for i in range(ARM_SEG)]
-        # (the cuff's opening tipped toward his front (e2 is his back), so from his front and a little above it's seen into)
-        CUFF_TIP = math.tan(math.radians(30))
-        pts = []
-        for (d, r, _w) in rows:
-            c = T + a * d
-            tip = CUFF_TIP if d > END - DEEP - 1e-6 else 0.0
-            pts.append([c + dirs[i] * r + a * (tip * r * math.sin(2 * math.pi * i / ARM_SEG)) for i in range(ARM_SEG)])
-        # (its top ring on him: back up the sleeve from its first ring, its upper side further up his shoulder toward his neck, onto his
-        # body's face and 2 mm under it; what's inside him already (under his arm) left there)
-        top = []
-        for i in range(ARM_SEG):
-            q = pts[0][i] - a * SLEEVE_TOP["back"] + Vector((-sd * 0.4, 1, 0)).normalized() * SLEEVE_TOP["up"] * max(0.0, dirs[i].y)
-            h = math.hypot(q.x, q.z)
-            on = rb(q.y) - SLEEVE_TOP["under"]
-            if h > on:
-                q = Vector((q.x * on / h, q.y, q.z * on / h))
-            top.append(q)
-        pts.insert(0, top)
-        rows.insert(0, (-SLEEVE_TOP["back"], 0.0, 0))
-        rings = [[bm.verts.new(P(*q)) for q in ring] for ring in pts]
-        # (its picture: the top ring his body's own there; the rest his coat at his side, round the sleeve as many pixels to the centimetre as
-        # round him there, down it as up him; the seam under his arm (the ring's way furthest in toward him), round it toward his back as his
-        # body's picture goes (u up toward his back on his right, down on his left))
-        U_C = 0.25 if sd > 0 else 0.75
-        i_out = max(range(ARM_SEG), key=lambda i: dirs[i].x * sd)
-        back = 1 if dirs[(i_out + 1) % ARM_SEG].z < 0 else -1
-        r_side = rb(T.y - 0.03)
-        span = (2 * math.pi * 0.06) / (2 * math.pi * r_side)
-
-        def turn_of(ii):
-            return ((ii - i_out) / ARM_SEG + 0.5) % 1.0 - 0.5
-
-        def uv_of(ii, jj, t):
-            i = ii % ARM_SEG
-            if jj == 0:
-                return body_uv(pts[0][i])
-            u = U_C + sd * back * t * span
-            if rows[jj][2] == 2:
-                return (u, SLEEVE_IN_V)
-            down = rows[jj][0] + (THICK if rows[jj][2] == 1 and jj == 5 else 0.0)
-            return (u, (pts[1][i].y - down) / BODY_TOP)
-        bands = []
-        for j in range(len(rings) - 1):
-            if rows[j][2] != rows[j + 1][2]:
-                continue
-            for i in range(ARM_SEG):
-                k = (i + 1) % ARM_SEG
-                f = bm.faces.new((rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i]))
-                ts = [turn_of(i), turn_of(i + 1)]
-                if ts[1] < ts[0]:
-                    ts[1] += 1.0
-                for lp, (ii, jj, t) in zip(f.loops, ((i, j, ts[0]), (i + 1, j, ts[1]), (i + 1, j + 1, ts[1]), (i, j + 1, ts[0]))):
-                    lp[uvl].uv = uv_of(ii, jj, t)
-                bands.append((f, j))
-        caps = []
-        for ring, j in ((rings[0][::-1], 0), (rings[-1], len(rings) - 1)):
-            for f in ladder_fill(bm, ring):
-                for lp in f.loops:
-                    lp[uvl].uv = uv_of(rings[j].index(lp.vert), j, turn_of(rings[j].index(lp.vert)))
-                caps.append((f, j))
-
-        # (each face turned the way it's seen from: the outside out from the tube's line, the lip out of the cuff, the inside in to the line,
-        # the top end in to him, the inside's end out of the cuff)
-        def want(f, j, cap):
-            q = f.calc_center_median()
-            q3 = Vector((q.x, q.z, -q.y))
-            dd = (q3 - T).dot(a)
-            off = q3 - (T + a * dd)
-            if cap:
-                return -a if j == 0 else a
-            return (off, a, -off)[rows[j][2]]
-        for f, j in bands:
-            if f.normal.dot(Vector(P(*want(f, j, False)))) < 0:
-                f.normal_flip()
-        for f, j in caps:
-            if f.normal.dot(Vector(P(*want(f, j, True)))) < 0:
-                f.normal_flip()
-        me = bpy.data.meshes.new("BossArm"); bm.to_mesh(me); bm.free()
-        o = bpy.data.objects.new(f"BossArm{'L' if sd < 0 else 'R'}", me); bpy.context.collection.objects.link(o)
-        fin(o, o.name, M["body"])
-        # (its normals: the top ring's his body's there, so the join's shaded as one; the rest as the shape rounds them)
-        _vn = [Vector(v.normal) for v in o.data.vertices]
-        for k in range(ARM_SEG):
-            _vn[k] = Vector(P(*body_normal(pts[0][k])))
-        o.data.normals_split_custom_set_from_vertices(_vn)
-        ARM_AT[sd] = (T, T + a * END)
-    print("ARMS", {k: round((v[1] - v[0]).length, 3) for k, v in ARM_AT.items()},
-          [len(o.data.polygons) for o in parts if o.name.startswith("BossArm")])
+for sd in (-1, 1):
+    T = Vector((sd * 0.21, 0.475, 0.0))
+    W = Vector((sd * 0.31, 0.322, 0.05))
+    shape = SLEEVES.get(SLEEVE_FOR.get(CREW, ""), {})
+    bm, top = sleeve(sd, T, W, rb, BODY_TOP, body_uv, 0.25 if sd > 0 else 0.75, shape)
+    me = bpy.data.meshes.new("BossArm"); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(f"BossArm{'L' if sd < 0 else 'R'}", me); bpy.context.collection.objects.link(o)
+    fin(o, o.name, M["body"])
+    # (its normals: the top ring's his body's there, so the join's shaded as one; the rest as the shape rounds them)
+    _vn = [Vector(v.normal) for v in o.data.vertices]
+    for k in range(len(top)):
+        _vn[k] = Vector(P(*body_normal(top[k])))
+    o.data.normals_split_custom_set_from_vertices(_vn)
+    ARM_AT[sd] = (T, T + (W - T).normalized() * {**SLEEVE_SHAPE, **shape}["end"])
+print("ARMS", {k: round((v[1] - v[0]).length, 3) for k, v in ARM_AT.items()},
+      [len(o.data.polygons) for o in parts if o.name.startswith("BossArm")])
 
 # ---- the face: the head's own front faces (16 round: the four columns and four rows within 45 degrees of its middle), their UVs on the
 # first frame of the game's sheet of expressions (scene/faceSheet: az -45..45 across a quarter of it, el 45..-45 down half), split off as
