@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BEAT_S, BOX, BOX_IN, BOX_REST, BOX_SHARE, BOX_SPOT, BOX_STAY, BOX_TURN, CAT_REACH, REJOIN_ON, SWAY, boxBeatAt, boxGoes, boxHop, boxHopAt,
-  boxLeave, boxOk, boxRejoin, boxSheltered, boxStay, boxTurnOff, planBoxBeats, rockTilt, springStep, type BoxHop, type BoxWhen } from '@/game/world/catBox'
+import { BEAT_S, BOX, BOX_IN, BOX_REST, BOX_SHARE, BOX_SPOT, BOX_STAY, BOX_TURN, CAT_REACH, PAT_S, PERCH_S, REJOIN_ON, ROLL_MIN, SWAY, boxBeatAt,
+  boxGoes, boxHop, boxHopAt, boxLeave, boxOk, boxRejoin, boxSheltered, boxStay, boxTurnOff, patDown, patsBy, perchStep, planBoxBeats, rockTilt, rollMay,
+  springStep, type BoxHop, type BoxPerch, type BoxWhen, type PerchStage, type RollNow } from '@/game/world/catBox'
 
 // (item 1786, the owner's 「C:\...\cardboard_box__psx_style.glb，幫我放門口旁，偶爾小貓會進去玩耍。」)
 /** a seeded random (mulberry32) */
@@ -16,8 +17,19 @@ const CLEAR: BoxWhen = { beg: false, wet: false, sheltered: false, shutting: fal
 /** the eave over the door as the shop has it (the street's frame: guestbar/floors), and the box where it stands by the steps */
 const EAVE = { x: [0.24, 1.83] as const, z: 4.37 }, AT = { x: 1.88, z: 4.26 }
 /** the cat as a few points (ahead of its root along its heading, up from its lowest): its nose, chest, forepaws, hind paws, belly, rump, hocks,
- * crown, back and its tail's root (as tests/bdd/cat-play has them) */
-const BODY: [number, number][] = [[0.19, 0.12], [0.1, 0.03], [0.15, 0], [-0.15, 0], [0, 0.04], [-0.09, 0.07], [-0.12, 0.03], [0.16, 0.2], [0, 0.15], [-0.16, 0.1]]
+ * crown, back and its tail's root (as tests/bdd/cat-play has them; its tail's root where its skin is as it lands, CAT_REACH) */
+const BODY: [number, number][] = [[0.19, 0.12], [0.1, 0.03], [0.15, 0], [-0.15, 0], [0, 0.04], [-0.09, 0.07], [-0.12, 0.03], [0.16, 0.2], [0, 0.15],
+  [-CAT_REACH.tail, 0.1]]
+/** its forepaws through the first half of its hop out (`u`, ahead, up), tucked up at its chest till its front's over the rim (strayCat's
+ * boxLeapOut: the middle of its right forepaw, measured on its skin, item 1786); from halfway, reaching down to land as in any leap */
+const OUT_PAWS: [number, number, number][] = [[0, 0.139, 0.011], [0.06, 0.149, 0.083], [0.12, 0.14, 0.146], [0.18, 0.126, 0.192], [0.24, 0.118, 0.217],
+  [0.29, 0.122, 0.22], [0.35, 0.144, 0.196], [0.41, 0.173, 0.148], [0.47, 0.196, 0.086]]
+const outPaws = (u: number): [number, number] => {
+  let i = 1
+  while (i < OUT_PAWS.length - 1 && OUT_PAWS[i][0] < u) i++
+  const [u0, f0, h0] = OUT_PAWS[i - 1], [u1, f1, h1] = OUT_PAWS[i], k = Math.min(1, Math.max(0, (u - u0) / (u1 - u0)))
+  return [f0 + (f1 - f0) * k, h0 + (h1 - h0) * k]
+}
 /** the ground just past the curb, from the box's foot (the earth under the gravel's top, the box 2 mm over the gravel) */
 const EARTH = -0.0105
 /** what's under a point of the box's frame: its walls' rims, its floor inside, the ground round it */
@@ -29,17 +41,19 @@ function under(x: number, z: number) {
 }
 const ease = (v: number) => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c) }
 /** its paws as strayCat's leapPose has them through a leap up (`u` 0..1): its forepaws reaching up ahead of it at first, down again by 0.9 of
- * it; its hind legs drawn up under it from 0.3 to 0.7 of it (their paws and hocks so far forward and up, near enough) */
-const posedBody = (u: number): [number, number][] => {
+ * it (hopping out, tucked up at its chest first: OUT_PAWS); its hind legs drawn up under it from 0.3 to 0.7 of it (their paws and hocks so far
+ * forward and up, near enough) */
+const posedBody = (u: number, out = false): [number, number][] => {
   const tuck = ease((u - 0.3) / 0.4), reach = 1 - ease((u - 0.5) / 0.4)
-  return BODY.map(([f, h], k) => (k === 3 || k === 6 ? [f + 0.05 * tuck, h + 0.07 * tuck] : k === 2 ? [f + 0.06 * reach, h + 0.08 * reach] : [f, h]))
+  return BODY.map(([f, h], k) => (k === 3 || k === 6 ? [f + 0.05 * tuck, h + 0.07 * tuck] : k === 2 ? (out && u < 0.47 ? outPaws(u)
+    : [f + 0.06 * reach, h + 0.08 * reach]) : [f, h]))
 }
 /** the least any of it is over what's under it through a hop (leaving out its first and last 3%: on the ground or the floor there) */
-function hopClear(h: BoxHop) {
+function hopClear(h: BoxHop, out = false) {
   const d = { x: h.b.x - h.a.x, z: h.b.z - h.a.z }, n = Math.hypot(d.x, d.z), dir = { x: d.x / n, z: d.z / n }
   let worst = Infinity
   for (let i = 18; i <= 582; i++) {
-    const a = boxHopAt(h, (h.T * i) / 600), body = posedBody(a.u)
+    const a = boxHopAt(h, (h.T * i) / 600), body = posedBody(a.u, out)
     const low = Math.min(...body.map(([f, u]) => f * Math.sin(a.th) + u * Math.cos(a.th)))
     for (const [f, u] of body) {
       const along = f * Math.cos(a.th) - u * Math.sin(a.th)
@@ -157,7 +171,7 @@ feature('門口旁的紙箱，偶爾有小貓進去玩（第 1786 項）', () =>
   scenario('跳進箱子：從前面斜斜地跳過前緣，整隻在空中都不碰到箱子，落進去時鼻子和尾巴根都在箱壁裡面', ({ given, then, and }) => {
     given('從箱子右前方的地上跳到箱子中間', (w) => { w.h = boxHop(BOX_SPOT.from, BOX_SPOT.land, EARTH, BOX.T) })
     then('在空中整隻都離箱緣、箱底與地面 5 毫米以上（街的單位 0.004）', (w) => { expect(hopClear(w.h)).toBeGreaterThan(0.004) })
-    and('落地時鼻子和尾巴根離箱壁 3 毫米以上', (w) => { expect(inside(BOX_SPOT.land, unit(BOX_SPOT.from, BOX_SPOT.land), 0.003)).toBe(true) })
+    and('落地時鼻子和尾巴根離箱壁 3 毫米以上', () => { expect(inside(BOX_SPOT.land, unit(BOX_SPOT.from, BOX_SPOT.land), 0.003)).toBe(true) })
     and('起跳時整隻在箱子外面（鼻子在垂下的前蓋外）', () => {
       const dir = unit(BOX_SPOT.from, BOX_SPOT.land)
       expect(BOX_SPOT.from.z + dir.z * CAT_REACH.nose).toBeGreaterThan(BOX.D / 2 + BOX.flapOut)
@@ -167,10 +181,68 @@ feature('門口旁的紙箱，偶爾有小貓進去玩（第 1786 項）', () =>
   scenario('跳出箱子：從原路斜斜地跳出去，蹲著準備時整隻在箱子裡，在空中不碰到箱子', ({ given, then, and }) => {
     given('從箱子裡蹲好的地方跳到前面的地上', (w) => { w.h = boxHop(BOX_SPOT.gather, BOX_SPOT.out, BOX.T, EARTH) })
     then('蹲好時鼻子和尾巴根在箱壁裡面', () => { expect(inside(BOX_SPOT.gather, unit(BOX_SPOT.gather, BOX_SPOT.out), 0.003)).toBe(true) })
-    and('在空中整隻都離箱緣與地面 5 毫米以上', (w) => { expect(hopClear(w.h)).toBeGreaterThan(0.004) })
+    and('在空中整隻都離箱緣與地面 5 毫米以上（前腳先收在胸前，過了前緣才往前伸）', (w) => { expect(hopClear(w.h, true)).toBeGreaterThan(0.004) })
     and('躺著時（沿著箱子長邊）鼻子和尾巴根在箱壁裡面', () => {
       expect(inside({ x: -BOX_SPOT.lie.x, z: BOX_SPOT.lie.z }, { x: 1, z: 0 }, 0.002)).toBe(true)
       expect(inside({ x: BOX_SPOT.lie.x, z: BOX_SPOT.lie.z }, { x: -1, z: 0 }, 0.002)).toBe(true)
+    })
+  })
+  scenario('拍蓋片：先站起來兩手搭上箱緣，拍到快結束放下手、坐回去，整段在這一拍裡做完', ({ given, when, then, and }) => {
+    given(`一段 ${BEAT_S.paw[0]} 秒的拍蓋片`, (w) => { w.secs = BEAT_S.paw[0] })
+    when('一格一格（每秒六十格）做下去', (w) => {
+      const p: BoxPerch = { st: 'no', t: 0 }, seen: PerchStage[] = []
+      for (let tt = 0; tt < w.secs; tt += 1 / 60) { perchStep(p, true, tt, w.secs, 1 / 60); if (seen[seen.length - 1] !== p.st) seen.push(p.st) }
+      w.seen = seen; w.last = p.st
+    })
+    then('依序：站起來、手搭上去、拍、放下手、坐回去，再沒站起來', (w) => {
+      expect(w.seen).toEqual(['rise', 'reach', 'pat', 'letgo', 'back', 'no'])
+    })
+    and('這一拍結束時已經坐回去', (w) => { expect(w.last).toBe('no') })
+  })
+  scenario('拍蓋片的時間不夠站起來又坐回去，就不站起來', ({ then }) => {
+    then('剩下的時間不夠就一直坐著', () => {
+      const S = PERCH_S, need = S.rise + S.reach + S.letgo + S.back
+      const p: BoxPerch = { st: 'no', t: 0 }
+      for (let tt = 0; tt < need; tt += 1 / 60) { perchStep(p, true, tt, need, 1 / 60); expect(p.st).toBe('no') }
+    })
+  })
+  scenario('拍到一半有人靠近：先放下手、坐回去，才縮下去，手不會停在半空', ({ given, when, then }) => {
+    given('正在拍蓋片', (w) => {
+      w.p = { st: 'no', t: 0 } as BoxPerch
+      for (let tt = 0; tt < 1.2; tt += 1 / 60) perchStep(w.p, true, tt, 4, 1 / 60)
+      expect(w.p.st).toBe('pat')
+    })
+    when('有人靠近（不再拍）', (w) => {
+      w.seen = [] as PerchStage[]
+      for (let k = 0; k < 120; k++) { perchStep(w.p, false, 1.2, 4, 1 / 60); if (w.seen[w.seen.length - 1] !== w.p.st) w.seen.push(w.p.st) }
+    })
+    then('放下手、坐回去，之後才算坐下', (w) => { expect(w.seen).toEqual(['letgo', 'back', 'no']) })
+  })
+  scenario('每拍一下，手掌落在箱緣上停一下再抬起來，一秒拍不到兩下', ({ then, and }) => {
+    then('落下、停在箱緣上、抬起、停在上面', () => {
+      expect(patDown(0)).toBe(0)
+      expect(patDown(PAT_S.down)).toBe(1)
+      expect(patDown((PAT_S.down + PAT_S.on) / 2)).toBe(1)
+      expect(patDown(PAT_S.up)).toBeCloseTo(0, 6)
+      expect(patDown(PAT_S.every + PAT_S.down)).toBe(1)
+    })
+    and('三秒拍五下：每落下一次算一下', () => {
+      expect(patsBy(0)).toBe(0)
+      expect(patsBy(PAT_S.down)).toBe(1)
+      expect(patsBy(3)).toBe(5)
+      expect(1 / PAT_S.every).toBeLessThan(2)
+    })
+  })
+  scenario('打滾：先躺好、轉好方向才開始；有人靠近、被點、還在坐著或轉身時不開始；被打斷後這一段不再滾', ({ given, then, and }) => {
+    given('躺好在打滾的那一段，時間還夠', (w) => {
+      w.o = { beat: 'roll', duck: false, poke: false, perched: false, turning: false, there: true, over: false, rolled: false, left: 4 } as RollNow
+    })
+    then('開始滾', (w) => { expect(rollMay(w.o)).toBe(true) })
+    and('還沒躺到位置、還在轉身、剛被打斷還沒翻回來、這一段滾過了、剩下的時間不夠：不滾', (w) => {
+      for (const k of ['duck', 'poke', 'perched', 'turning', 'over', 'rolled'] as const) expect(rollMay({ ...w.o, [k]: true }), k).toBe(false)
+      expect(rollMay({ ...w.o, there: false })).toBe(false)
+      expect(rollMay({ ...w.o, left: ROLL_MIN - 0.01 })).toBe(false)
+      expect(rollMay({ ...w.o, beat: 'hide' })).toBe(false)
     })
   })
   scenario('箱子被踢一下會晃，晃幾下就停，不會晃過頭', ({ given, when, then }) => {

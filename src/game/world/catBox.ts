@@ -3,9 +3,9 @@
  * it and swings it; blender/cardboardbox.py makes it), and a stray kitten now and then at play in it (guestbar/strayCat walks it through
  * it): one on its way along the front comes off it to the box, sniffs at its front, paces along it, squares up to it from its corner,
  * crouches and wiggles its rump twice, and hops in over its front; settles down in it and plays a while (lain low with only its ears over
- * the rim, sat up peeking out over the front this way and that, patting the front flap from inside, rolling about on its back so the box
- * rocks, its tail up out over the rim and flicking), from twenty seconds to two minutes; sits up and looks out, hops out, stretches and
- * goes on its way.
+ * the rim, sat up peeking out over the front this way and that, up on its hind legs at the front with its forepaws on the rim patting the
+ * front flap, rolling about on its back so the box rocks, its tail up out over the rim and flicking), from twenty seconds to two minutes;
+ * sits up and looks out, hops out, stretches and goes on its way.
  *
  * Not every one, nor at every time: about one in three passing it, none for a while after one has (BOX_REST), none come to be fed (it has
  * the door on its mind), none in the rain unless the box stands under the eave, none while the shop's shutting (the staff going out past
@@ -54,7 +54,8 @@ export const boxStay = (r: number) => BOX_STAY[0] + (BOX_STAY[1] - BOX_STAY[0]) 
  * (last, before it hops out) */
 export type BoxBeat = 'settle' | 'hide' | 'peek' | 'paw' | 'roll' | 'tail' | 'look'
 /** each one's length (s, least and most) */
-export const BEAT_S: Record<BoxBeat, readonly [number, number]> = { settle: [1.8, 1.8], hide: [5, 10], peek: [3, 5], paw: [2.4, 3.6], roll: [3.4, 5],
+// (the paw beat a little longer than the rest's least: sat up at the rim and down again takes 1.4 s of it, PERCH_S; three pats or more)
+export const BEAT_S: Record<BoxBeat, readonly [number, number]> = { settle: [1.8, 1.8], hide: [5, 10], peek: [3, 5], paw: [3.2, 4.4], roll: [3.4, 5],
   tail: [3.5, 6], look: [2.4, 2.4] }
 const MIDDLE: BoxBeat[] = ['hide', 'peek', 'paw', 'roll', 'tail']
 export type BoxPlan = { beat: BoxBeat; secs: number }[]
@@ -90,6 +91,58 @@ export function boxBeatAt(plan: BoxPlan, t: number) {
   return { i: 0, beat: plan[0].beat, k: 0, at: t }
 }
 
+// ---- its paw beat: sat up at the front, its forepaws on the rim, patting the front flap
+
+/** how long each part of it takes (s): up off its haunches onto its hind legs at the front, its forepaws curled at its chest (`rise`); its
+ * forepaws onto the rim, the left to rest there, the right up to pat (`reach`); its paws off the rim and curled at its chest again
+ * (`letgo`); back down onto its haunches (`back`), down a little before the beat's end (`spare`). Its patting is the rest of the beat */
+export const PERCH_S = { rise: 0.45, reach: 0.3, letgo: 0.3, back: 0.35, spare: 0.1 } as const
+/** where it is in its paw beat: not up; rising, reaching, patting, letting go, back down; and how long it's been at it (s) */
+export type PerchStage = 'no' | 'rise' | 'reach' | 'pat' | 'letgo' | 'back'
+export type BoxPerch = { st: PerchStage; t: number }
+function perchGo(p: BoxPerch, st: PerchStage) { p.st = st; p.t = 0 }
+/**
+ * its paw beat on through a frame (`dt` s), `tt` s into the beat (`secs` long), `pawing` whether it's to be at it still (not ducked down nor
+ * leaving; not turning round, to begin it): up as the beat begins, if there's time in it for all of it; patting till it's time to come down
+ * for the beat's end; down then, or as soon as it's to stop. Always all the way down (its paws off the rim, back onto its haunches) before
+ * it's anything else: its paws never left in mid-air
+ */
+export function perchStep(p: BoxPerch, pawing: boolean, tt: number, secs: number, dt: number) {
+  const S = PERCH_S, end = secs - S.letgo - S.back - S.spare
+  p.t += dt
+  if (p.st === 'no') { if (pawing && tt < end - S.rise - S.reach) perchGo(p, 'rise') }
+  else if (p.st === 'rise') { if (!pawing) perchGo(p, 'letgo'); else if (p.t >= S.rise) perchGo(p, 'reach') }
+  else if (p.st === 'reach') { if (!pawing || tt >= end) perchGo(p, 'letgo'); else if (p.t >= S.reach) perchGo(p, 'pat') }
+  else if (p.st === 'pat') { if (!pawing || tt >= end) perchGo(p, 'letgo') }
+  else if (p.st === 'letgo') { if (p.t >= S.letgo) perchGo(p, 'back') }
+  else if (p.t >= S.back) perchGo(p, 'no')
+}
+/** a pat (s into it): its right paw down onto the rim's fold by `down`, held there till `on` (the flap shaken as it comes down), lifted back up
+ * by `up`, held up till the next (`every`) */
+export const PAT_S = { down: 0.12, on: 0.22, up: 0.48, every: 0.6 } as const
+const smooth = (u: number) => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c) }
+/** `t` s into its patting: how far down its paw is (0 up, 1 down on the rim) */
+export function patDown(t: number) {
+  const P = PAT_S, u = t - Math.floor(t / P.every) * P.every
+  return u < P.down ? smooth(u / P.down) : u < P.on ? 1 : u < P.up ? 1 - smooth((u - P.on) / (P.up - P.on)) : 0
+}
+/** `t` s into its patting: how many times its paw's come down on the rim */
+export const patsBy = (t: number) => (t < PAT_S.down ? 0 : Math.floor((t - PAT_S.down) / PAT_S.every) + 1)
+
+// ---- its roll in it
+
+/** a roll in it (s): none shorter (over, on its back a while, back and up takes that), none longer */
+export const ROLL_MIN = 2.4, ROLL_MOST = 5
+/** what's going on as its roll might begin: its beat, ducked down, looking out at a poke, sat up at the rim, turning, lain in its place facing
+ * its way (as near as makes no odds), still coming back over from a roll cut short, rolled already in this beat, and what's left of it (s) */
+export type RollNow = { beat: BoxBeat; duck: boolean; poke: boolean; perched: boolean; turning: boolean; there: boolean; over: boolean; rolled: boolean
+  left: number }
+/** whether its roll begins: at its roll beat with time enough left, lain in its place and turned its way first (rolled as it turned, it went
+ * over against the end wall), not while it's ducked down, looking out, up at the rim or still coming back over; once a beat (cut short, it
+ * lies there the rest of it) */
+export const rollMay = (o: RollNow) =>
+  o.beat === 'roll' && !o.duck && !o.poke && !o.perched && !o.turning && o.there && !o.over && !o.rolled && o.left >= ROLL_MIN
+
 /** in it, what it does about what's going on: plays on; ducks down in it (someone near it, or a clap of thunder: it doesn't run, a box is
  * safe); hops out (its time's up, or rain on it); hops out to be fed (the owner come free to come out to it since it got in: the shop shut
  * and him done) */
@@ -105,19 +158,22 @@ export function boxLeave(o: BoxNow): 'play' | 'duck' | 'out' | 'beg' {
 
 export type BoxPt = { x: number; z: number }
 /** where it goes about the box (its root, the middle of its feet; the box's frame): sniffing at its front flap (its nose at the flap's
- * foot); along its front to its corner; squared up to hop in from there, over the front slantwise (0.35 from its nose to its tail's root,
- * the inside 0.378 by 0.298 deep: straight in it wouldn't fit), landed with its nose and its tail's root clear of the walls; lain along it
- * (`lie`: its root that far from the middle toward its tail's end: boxLie); sat facing out (its root in the middle: its forepaws 5 cm
- * short of the front, its tail tucked round it 13 cm behind it, 2 cm short of the back); gathered to hop out the way it came in, and
- * landed out there */
+ * foot); along its front to its corner; squared up to hop in from there, over the front slantwise (0.33 from its nose to its rump, the
+ * inside 0.378 by 0.298 deep: straight in it wouldn't fit), landed with its nose and its rump clear of the walls; lain along it (`lie`: its
+ * root that far from the middle toward its tail's end: boxLie); sat facing out (its root a centimetre back of the middle, its tail tucked
+ * round it, its root against the back); sat up on its hind legs at the front (`perch`: its forepaws on the rim, their pads on its
+ * fold, their toes over it); gathered to hop out the way it came in (its rump touching the back as it crouches), and landed out there.
+ * (Item 1786: measured on its skin through whole visits, not on CAT_REACH alone: landed where it was, its head went 7 mm through the
+ * back as it came down; gathered there, its chin over the front wall's top) */
 export const BOX_SPOT = {
-  sniff: { x: -0.1, z: 0.4 }, pace: { x: 0.31, z: 0.43 }, from: { x: 0.26, z: 0.39 }, land: { x: -0.005, z: 0.012 }, lie: { x: 0.015, z: 0 },
-  sit: { x: -0.01, z: 0 }, gather: { x: -0.04, z: -0.0125 }, out: { x: 0.25, z: 0.4 },
+  sniff: { x: -0.1, z: 0.4 }, pace: { x: 0.31, z: 0.43 }, from: { x: 0.26, z: 0.39 }, land: { x: -0.005, z: 0.02 }, lie: { x: 0.015, z: 0 },
+  sit: { x: -0.01, z: -0.01 }, perch: { x: -0.01, z: 0.04 }, gather: { x: -0.04, z: -0.025 }, out: { x: 0.25, z: 0.4 },
 } as const
 /** lain along the box facing +x (`k` 1) or -x (-1): where its root is */
 export const boxLie = (k: 1 | -1): BoxPt => ({ x: -k * BOX_SPOT.lie.x, z: BOX_SPOT.lie.z })
-/** how far ahead of its root its nose reaches, and behind it its tail's root (the street's units; the cat as strayCat draws it, standing) */
-export const CAT_REACH = { nose: 0.19, tail: 0.16 } as const
+/** how far ahead of its root its nose reaches, and behind it its rump (the street's units; the cat as strayCat draws it, landing or crouched:
+ * measured on its skin, item 1786. Its tail's root as cat-play has it standing, 0.16, is further back than its skin as it lands) */
+export const CAT_REACH = { nose: 0.19, tail: 0.145 } as const
 /** its way from where it leaves the front's line (`lane`, the box's frame) to where it hops in: to its front, along it, round to its corner */
 export const boxWayIn = (lane: BoxPt): BoxPt[] => [lane, BOX_SPOT.sniff, BOX_SPOT.pace, BOX_SPOT.from]
 /** its way back onto the front's line from where it lands hopping out */
