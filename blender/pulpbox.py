@@ -9,7 +9,7 @@ low-poly rule): each part rounded squares of 12 points (3 to a corner) joined in
 (common.ladder_fill), never fanned into a point; a wall of 3 to 4.5 mm (the source has none: a rim seen from the side, and the inside once
 it's open, wanted one); what it had of its own (the fibres, the five ribs on its lid, the rounded foot, the groove round the lid's rim)
 baked onto it from the source (docs/BAKING.md stage A: Cycles, selected to active): its colour with the source's own occlusion multiplied
-in (never under 0.6), and a normal picture. The base baked from the source's base and the lid from its lid, apart: the two rims lie one
+in (never under 0.6), lifted from the source's mid grey to the cream of sugar-cane pulp (BAGASSE), and a normal picture. The base baked from the source's base and the lid from its lid, apart: the two rims lie one
 over the other 2 to 5 mm apart, and baked together the lid's underside caught the base's lip.
 
 Its normals: a flat side's own all over it, a rounded corner's turned round it (where a side meets a corner, the side's; across the corner,
@@ -390,6 +390,14 @@ print("PULPBOX_BAKE islands", round(float(isl.mean()) * 100, 1), "% of the pictu
 col[missed] = col[~missed & isl].mean(axis=0)
 col = np.clip(col, 0, 1)
 col = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(col, 1 / 2.4) - 0.055).astype(np.float32)
+# (item 1780, seen in the game: the source's base colour is a mid grey (0.6 on its mean, sRGB), lit white in its own renders by their
+# exposure; under the shop's toon light at night it read a grey-brown block, darker than the paper on the cedar box beside it. Lifted to
+# the cream of sugar-cane pulp: a curve on its brightness taking its mean to BAGASSE, its fibres and its occlusion kept where they lie,
+# only gentler (its darkest 0.30 to 0.73, its lightest 0.71 to 0.95))
+BAGASSE = np.array((0.894, 0.859, 0.784), np.float32)
+lift = math.log(float(BAGASSE.mean())) / math.log(float(col[isl].mean()))
+col = np.clip(np.power(col, lift) * (BAGASSE / BAGASSE.mean()), 0, 1).astype(np.float32)
+print("PULPBOX_COLOUR lifted to the pulp's cream, power", round(lift, 3))
 nrm = np.array(nrm_img.pixels[:], np.float32).reshape(BAKE, BAKE, 4)[..., :3].copy()
 # (the inside, the floor and the rims' hidden sides found the source's surface from behind, its normal turned away from them: turned
 # round, the same surface seen from the other side (none of the outside's faces turned more than square from the source's))

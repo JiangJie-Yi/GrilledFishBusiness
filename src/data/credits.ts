@@ -33,7 +33,7 @@ export const CREDITS: { kind: CreditKind; what: Words; title: string; author: st
   // (blender/pulpbox.py), its lid on a hinge of its own
   { kind: 'model', what: { zh: '外帶紙餐盒模型', ja: '持ち帰り用紙容器のモデル', en: 'Takeaway pulp box model' }, title: 'Compostable Burger Box - Game Ready', author: '-Arthur-',
     licence: 'CC BY 4.0', from: 'Sketchfab',
-    changed: { zh: '重新拓撲減面、貼圖重烘、盒蓋可開合', ja: 'リトポで軽量化、テクスチャ再焼き込み、蓋を開閉式に', en: 'retopologised, textures rebaked, hinged lid' } },
+    changed: { zh: '重新拓撲減面、貼圖重烘並調成米白、盒蓋可開合', ja: 'リトポで軽量化、テクスチャを再焼き込みして生成り色に、蓋を開閉式に', en: 'retopologised, textures rebaked and lightened to cream, hinged lid' } },
   // (items 1390, 1408) the cockroaches of a dirty shop: the owner's model of one, made again as 96 triangles (blender/roach.py)
   { kind: 'model', what: { zh: '蟑螂模型', ja: 'ゴキブリのモデル', en: 'Cockroach model' }, title: 'Cockroach', author: 'CK (@xcellf)', licence: 'CC BY 4.0', from: 'Sketchfab',
     changed: { zh: '重做成低面數、貼圖重烘、不用骨架', ja: 'ローポリで作り直し、テクスチャ再焼き込み、リグなし', en: 'remade low-poly, textures rebaked, no rig' } },
