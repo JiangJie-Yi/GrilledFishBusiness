@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { DORM_LIFE, bathAfterWork } from '@/shops/grill/bar'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { tick } from '@/scene/kit/speed'
+import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { commuteOf, delayOf, paceOf, unit } from '@/game/staff/commute'
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
@@ -19,12 +19,14 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
-import { TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
+import { TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { CHAIR_ON, chairHop, chairOffYaw, chairOn, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
-import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, STOOL_HANDS, stoolBusy, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
+import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, QUIET_TILL, STOOL_HANDS, stoolBusy, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
-import { onPhone } from '@/shops/grill/till/phoneState'
+import { onPhone, PHONE } from '@/shops/grill/till/phoneState'
 import { keepsHands, tillReach } from '@/game/staff/tillHands'
+import { jobsOf, lookK, newQuiet, quietStep, tillHour, type LookTo } from '@/game/staff/quietTill'
+import { STAFF_DOZE } from '@/game/staff/doze'
 /** (item 1382) the cashier rocked forward in her chair as she leans out to the change tray, bent low about her middle and not at a standing
  * figure's waist: where she's bent, of her height from her seat (StaffFigure's leanAt: its LEAN_WAIST, 0.55, otherwise), how far she's
  * lifted for her bottom's front tipped down into the seat (the world's measure: StaffFigure tips her about her seat, sat back SAT_TIP), and
@@ -33,7 +35,7 @@ import { keepsHands, tillReach } from '@/game/staff/tillHands'
 const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SEAT_FROM = 0.07, SEAT_TO = 0.12
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
-import { LATE_IN, SHOP, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
 import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
@@ -105,17 +107,51 @@ function atTill(o: THREE.Object3D, seated: false): void
 function atTill(o: THREE.Object3D, seated: true, prep: boolean, dt: number): void
 function atTill(o: THREE.Object3D, seated: boolean, prep = false, dt = 0) {
   const r = tillReach({ seated, bag: bagOf('chair') && BAG_OVER.hands, paying: PAY_HANDS.on, prep })
-  o.userData.handsAt = swapTo(o, r === 'bag' ? BAG_HANDS : r === 'pay' ? PAY_HANDS : r === 'prep' ? TILL_PREP : undefined, dt)
+  // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: at none of its work, between bills: at a small job of the till's
+  // (QUIET_TILL), or resting on its counter before her (COUNTER_REST), not her own hands tapping at its keys)
+  const q = seated && r === null && quietOn('chair'), rest = seated && r === null && !q
+  o.userData.handsAt = swapTo(o, r === 'bag' ? BAG_HANDS : r === 'pay' ? PAY_HANDS : r === 'prep' ? TILL_PREP : q ? QUIET_TILL.chair : rest && COUNTER_REST.chair.on ? COUNTER_REST.chair : undefined, dt)
   o.userData.handsKeep = keepsHands(r) ? true : undefined
+  o.userData.counter = seated ? true : undefined
+  o.userData.rest = rest ? true : undefined
 }
 /** (item 1409) the same for the second, on the stool: at a takeaway's bag, a card's payment or the tablet (till/paying's STOOL_HANDS), else at rest over the
  * counter (COUNTER_REST), only while they're sat there */
 function atStool(o: THREE.Object3D, seated: false): void
 function atStool(o: THREE.Object3D, seated: true, dt: number): void
 function atStool(o: THREE.Object3D, seated: boolean, dt = 0) {
-  const at = swapTo(o, !seated ? undefined : bagOf('stool') && BAG_OVER.hands ? BAG_HANDS : STOOL_HANDS.on ? STOOL_HANDS : COUNTER_REST.stool.on ? COUNTER_REST.stool : undefined, dt)
+  // (item 1654: and between bills at a small job of the till's (QUIET_TILL: the change tray squared; the tablet's is STOOL_HANDS), else at rest)
+  const bag = seated && bagOf('stool') && BAG_OVER.hands, q = seated && !bag && !STOOL_HANDS.on && quietOn('stool')
+  const at = swapTo(o, !seated ? undefined : bag ? BAG_HANDS : STOOL_HANDS.on ? STOOL_HANDS : q ? QUIET_TILL.stool : COUNTER_REST.stool.on ? COUNTER_REST.stool : undefined, dt)
   o.userData.handsAt = at
   o.userData.handsKeep = at ? true : undefined
+  o.userData.counter = seated ? true : undefined
+  o.userData.rest = seated && !bag && !STOOL_HANDS.on && !q ? true : undefined
+}
+/** (item 1654) whether guestbar/register has the hands of whoever's at `seat` at a small job of the till's just now (QUIET_TILL) */
+const quietOn = (seat: 'chair' | 'stool') => QUIET_TILL[seat].on && QUIET_TILL[seat].q.act !== 'rest' && performance.now() - QUIET_TILL[seat].seen < 250
+/** (item 1654) where those sat at the till look now and then (game/staff/quietTill's LookTo), the world's: the way in (guestbar/entrance's look-door),
+ * the cat clock on the wall (DiningRoom's catclock); found as they're first wanted (looked for again a few times if they're not there yet); the room,
+ * out before them over the counter, to one side or the other */
+const LOOK_PIECES = { door: null as THREE.Object3D | null, clock: null as THREE.Object3D | null, tries: 0, at: -1e9 }
+const LOOK_W = new THREE.Vector3(), LOOK_TO = new THREE.Vector3()
+/** (item 1654) what's going on at the till for a seat this frame (game/staff/quietTill's TillNow: scratch, none made anew each frame) */
+const TILL_NOW = { job: false, calls: false, guests: 0 }
+function lookPoint(scene: THREE.Object3D, to: LookTo, o: THREE.Object3D, side: number, out: THREE.Vector3) {
+  const L = LOOK_PIECES, now = performance.now()
+  if ((!L.door?.parent || !L.clock?.parent) && L.tries < 6 && now - L.at > 5000) {
+    L.tries++
+    L.at = now
+    L.door = scene.getObjectByName('look-door') ?? null
+    L.clock = null
+    scene.traverse((c) => { if (!L.clock && c.userData?.editId === 'catclock') L.clock = c })
+  }
+  const p = to === 'door' ? L.door : to === 'clock' ? L.clock : null
+  if (p?.parent) return p.getWorldPosition(out)
+  const e = o.matrixWorld.elements
+  o.getWorldPosition(out)
+  LOOK_W.set(e[8], 0, e[10]).normalize()
+  return out.addScaledVector(LOOK_W, 3).add(LOOK_W.set(e[0], 0, e[2]).normalize().multiplyScalar(side * 1.2))
 }
 /** (item 1409) how much further back on the stool they are, turned right round to the takeaways' table (Roasting's units) */
 const STOOL_OFF = 0.06
@@ -708,7 +744,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
             // (items 1356 and 1382: and toward the change tray on the stand on her left (the till's -x) as she's at it, between it and the
             // drawer (guestbar/register's PAY_HANDS.turn: her +y turns her that way), eased)
             const payTurn = (o.userData.payTurn as number | undefined) ?? 0
-            o.userData.payTurn = payTurn + ((bag ? 0 : hands.turn) - payTurn) * Math.min(1, tick(dt) * 10)
+            // (item 1654: and between bills turned as a small job of the till's has them (QUIET_TILL: to the change tray as for a payment))
+            const qn = chair ? 'chair' : 'stool', qs = QUIET_TILL[qn], qOn = quietOn(qn)
+            o.userData.payTurn = payTurn + ((bag ? 0 : qOn ? qs.turn : hands.turn) - payTurn) * Math.min(1, tick(dt) * 10)
             // (item 1409: turned round to the table behind, a little further back on the stool: leant to it with a nod as they said the bag was ready, their
             // back was 2.4 cm in the marble's edge)
             if (bag && !chair) {
@@ -727,13 +765,47 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
               TILL_PREP.t += tick(dt)
               TILL_PREP.at = performance.now()
             }
-            if (chair) TILL_PREP.on = prepping
-            const prepHands = prepping && performance.now() - TILL_PREP.seen < 250
+            // (item 1654: or between bills with nobody in, the change counted once (QUIET_TILL's count): the till's own count as before the doors
+            // open, its time the job's (guestbar/register counts game/staff/quietTill's QUIET_COUNT then: the notes and the big coins))
+            const counting = chair && !prepping && qs.q.act === 'count' && qs.who === id && sat.current >= 1 && !PAY_HANDS.on && !bag
+            if (counting) { TILL_PREP.t = qs.q.t; TILL_PREP.at = performance.now() }
+            if (chair) TILL_PREP.on = prepping || counting
+            const prepHands = (prepping || counting) && performance.now() - TILL_PREP.seen < 250
+            // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: between bills, the till's quiet (game/staff/quietTill): sat easy, a
+            // look about now and then, a small job of the till's now and then (the counter wiped, the change counted, the tray squared, the tablet), longer
+            // between with nobody in; none at its work (a payment, a bag, the phone, the manager's order, the till before the doors open), nor dozing.
+            // Someone new sat there starts afresh. Their hands where guestbar/register says for it)
+            if (qs.who !== id) { qs.who = id; qs.q = newQuiet(Math.random); qs.looked = -1 }
+            const atWork = (TILL_STATE.k >= 0 && PAYING.seat === qn) || (chair ? PAY_HANDS.on || prepping : performance.now() - qs.work < 250) || !!bag || onPhone(qn)
+              || sat.current < 1 || STAFF_DOZE.has(id) || (!SHOP.open && !SHOP.leaving && !SHOP.closing)
+            const otherAct = QUIET_TILL[chair ? 'stool' : 'chair'].q.act
+            TILL_NOW.job = atWork; TILL_NOW.calls = TILL_STATE.queue > 0 || !!PHONE.ring; TILL_NOW.guests = SHOP.inRoom + TAKEOUT.orders.length
+            quietStep(qs.q, tick(dt), tillHour(TILL_NOW), jobsOf(qn), Math.random, otherAct === 'rest' ? null : otherAct)
+            // (a look about: turned in their seat to it (StaffFigure's, as far as one sat turns), not over someone else's look at them just now (the
+            // welcome as a customer comes in); what they look at eased round from before them to it and back (quietTill's lookK), so the turn
+            // starts and stops softly, not at once)
+            if (qs.q.look && qs.q.lookSeq !== qs.looked) {
+              qs.looked = qs.q.lookSeq
+              const g = STAFF_GAZE.get(id), nowMs = performance.now(), mine = qs.gaze
+              if (!g || g === mine || nowMs >= g.until) {
+                lookPoint(scene, qs.q.look, o, qs.q.lookSeq % 2 ? 1 : -1, LOOK_TO)
+                qs.lx = LOOK_TO.x; qs.lz = LOOK_TO.z; mine.from = nowMs
+                mine.until = nowMs + ((qs.q.lookLen - qs.q.lookT) / Math.max(0.25, GAME_SPEED.value)) * 1000 + 100
+                STAFF_GAZE.set(id, mine)
+              }
+            }
+            if (qs.q.look && STAFF_GAZE.get(id) === qs.gaze) {
+              const e = o.matrixWorld.elements, k = lookK(qs.q.lookT, qs.q.lookLen)
+              LOOK_W.set(e[8], 0, e[10]).normalize()
+              o.getWorldPosition(LOOK_TO).addScaledVector(LOOK_W, 3)
+              qs.gaze.x = LOOK_TO.x + (qs.lx - LOOK_TO.x) * k
+              qs.gaze.z = LOOK_TO.z + (qs.lz - LOOK_TO.z) * k
+            }
             // (item 1134: leaning out over the till with the bag as it's held out to its customer, and back, eased; item 1238: in a little to
             // what she's at as she gets the till ready)
             const lean = (o.userData.lean as number | undefined) ?? 0
             // (item 1356: out over the counter to the change tray, and a small bow as she sits back (PAY_HANDS.lean))
-            const leanTo = Math.max(bag ? BAG_OVER.lean : 0, prepHands ? TILL_PREP.lean : 0, hands.lean)
+            const leanTo = Math.max(bag ? BAG_OVER.lean : 0, prepHands ? TILL_PREP.lean : 0, hands.lean, qOn ? qs.lean : 0)
             o.userData.lean = lean + (leanTo - lean) * Math.min(1, tick(dt) * 8)
             // (item 1382: rocked forward in her chair as she leans out to the change tray, bent low about her middle: bent at a standing one's
             // waist (StaffFigure's leanAt, 0.55 of her height), her bottom went 24 cm back through the chair's kumiko back, its top rail 9 cm
@@ -747,7 +819,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, off = f
             // lifted all at once as she was bent low (x2, a 40 ms frame). Eased in and out, never a jump; the till's getting ready as it was)
             // (item 1409: and all through a takeaway's bag, leant further out with it than she was)
             const bend = (o.userData.leanAt as number | undefined) ?? WAIST_BEND
-            const paying = hands.on || hands.lean > 0.001 || bag
+            const paying = hands.on || hands.lean > 0.001 || bag || (qOn && qs.q.act === 'tray')
             const liftK = (o.userData.liftK as number | undefined) ?? 0
             o.userData.liftK = liftK + ((paying ? 1 : (WAIST_BEND - bend) / (WAIST_BEND - SEAT_BEND)) - liftK) * Math.min(1, tick(dt) * 8)
             let fb = FIG_BODY.get(o)

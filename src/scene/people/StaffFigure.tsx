@@ -647,6 +647,8 @@ const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = ne
 /** (item 1133) turned round to what they look at (STAFF_GAZE): as far as LOOK_MOST either way of how they stand, eased at LOOK_RATE (a
  * second's share); where it is, in their own frame */
 const LOOK_MOST = 0.9, LOOK_RATE = 5, LOOK_V = new THREE.Vector3()
+/** (item 1654) as far round as one sat at the till turns to look, their hands left resting on its counter (round in the seat, not as far as stood) */
+const LOOK_SAT = 0.45
 /** (item 1701) the busy one's hand lifted, a pat's hand and where it goes, scratch */
 const HAND_UP_V = new THREE.Vector3(), PAT_V = new THREE.Vector3(), PAT_T = { x: 0, y: 0, z: 0 }
 /** (item 1684) where the right hand is at a little wave's top, in their own frame: beside the shoulder, close in */
@@ -961,7 +963,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       WATCH.cam = st.camera.position.distanceTo(at)
       const jb = o.parent?.userData as { carry?: boolean; prep?: boolean; fanNow?: boolean; wipe?: number; sweep?: number; floorWipe?: number; broom?: boolean; mop?: boolean; mopping?: number
-        stoop?: boolean; handsAt?: unknown; reachR?: unknown; stretch?: boolean; walking?: boolean } | undefined
+        stoop?: boolean; handsAt?: unknown; rest?: boolean; reachR?: unknown; stretch?: boolean; walking?: boolean } | undefined
       DOZE_IN.now = t
       DOZE_IN.dt = dt
       DOZE_IN.tired = STAFF_TIRED.has(id)
@@ -970,7 +972,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       // till, and _doze1551h found none of them could while sat): not walking, carrying, or at a job with their hands)
       // (item 1613: at a job of theirs, walking or not, kept for a colleague's eyes too: one taken up by theirs doesn't go over to wake anyone)
       const busy = moving || !!jb?.walking || !!jb?.carry || !!jb?.prep || !!jb?.fanNow || jb?.wipe !== undefined || jb?.sweep !== undefined
-        || jb?.floorWipe !== undefined || !!jb?.broom || !!jb?.mop || jb?.mopping !== undefined || !!jb?.stoop || !!jb?.handsAt || !!jb?.reachR || !!jb?.stretch
+        || jb?.floorWipe !== undefined || !!jb?.broom || !!jb?.mop || jb?.mopping !== undefined || !!jb?.stoop || (!!jb?.handsAt && !jb?.rest) || !!jb?.reachR || !!jb?.stretch
       DOZE_IN.still = walk < 0.12 && !busy
       DOZE_IN.late = LATE.on
       const heardAgo = nowMs - heard.current.t
@@ -1090,6 +1092,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       holds?: 'roll' | 'tissue' | null
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
       handsAt?: { left: THREE.Vector3; right: THREE.Vector3 }
+      /** (item 1654) sat at the till (roasting/crewWalk), and there with nothing to do just now: their hands where they rest on its counter
+       * (handsAt), held there as they look about; nothing they're at */
+      counter?: boolean
+      rest?: boolean
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
        * cook at the freezer, one hand holding its lid up by the edge and the other reaching in under it, their places near one line from him */
       handsKeep?: boolean
@@ -1207,7 +1213,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const slack = (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack')) && job?.sweep === undefined && !job?.broom && !job?.mop && job?.mopping === undefined && nap !== 'doze'
     const word = talkOf(id)
     // (item 1551: not asleep over the keys, nor as they start awake)
-    const tapping = seated === true && satK >= 1 && (t + seed) % 7 < 2.2 && nap !== 'doze' && nap !== 'startle'
+    // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: nor at the till, sat over its keys with nobody to ring up: tapped
+    // at them two seconds in every seven the whole of a dead hour; its own work, a payment or a takeaway's bag, puts their hands to it)
+    const tapping = seated === true && satK >= 1 && (t + seed) % 7 < 2.2 && nap !== 'doze' && nap !== 'startle' && !job?.counter
     const asked = faceAsked ?? job?.face
     let face: CrewFace = asked ?? (now - RUSH.at < 2500 ? 'panic' : job?.prep || job?.fanNow || (cook && fanning.current) || tapping || job?.wipe !== undefined || job?.sweep !== undefined || job?.floorWipe !== undefined || slack ? 'focused'
       : job?.carry || job?.stretch || (job?.nod ?? 0) > 0.2 ? 'happy' : 'idle')
@@ -1296,14 +1304,17 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     fig.body.rotation.x += fig.waist ? sorry * (1 - hang) : Math.max(sorry, HANG_BOW * hang)
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
     const free = satK < 1 && !slack && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && job?.mopping === undefined && !job?.broom && !job?.mop && !id.startsWith('viewer-')
+    // (item 1654: and sat at the till with nothing to do, their hands resting where they are on its counter: round in the seat to the door, the
+    // clock, the room (roasting/crewWalk's look about, game/staff/quietTill), or whoever's come in, not as far as stood (LOOK_SAT); not dozing)
+    const sitLook = satK >= 1 && !!job?.counter && !!job?.rest && !slack && nap === 'awake'
     // (item 1133: and turned round to whoever they're looking at (STAFF_GAZE: the one come in at the door, as they call the welcome), free and
     // stood, as far as LOOK_MOST either way, eased there and back; they called it to the wall)
     const gz = STAFF_GAZE.get(id), gzNow = performance.now()
     let lookWant = 0
     if (gz && gzNow >= gz.until) STAFF_GAZE.delete(id)
-    else if (gz && free && walk < 0.5 && gzNow >= gz.from && !greet?.hand) {
-      const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z))
-      lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -LOOK_MOST, LOOK_MOST) * (1 - walk)
+    else if (gz && (free || sitLook) && walk < 0.5 && gzNow >= gz.from && !greet?.hand) {
+      const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z)), most = free ? LOOK_MOST : LOOK_SAT
+      lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -most, most) * (1 - walk)
     }
     // (item 1701: and to the one they pat on the shoulder, stood and free)
     if (greet?.pat && !greet.hand && !patFar && free && walk < 0.5) {
