@@ -2238,16 +2238,19 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         if (c.kind === 'cups') {
           PAPER_CUPS.capOff = capOffAt(s.t)
           if (was < DROP_AT && s.t >= DROP_AT) {
-            // (out of the stock as it's let go into the tube: a day's end saved on his way over finds it still in the stock room)
-            r.fed = SUPPLIES.take(CUPS, 1)
+            // (let go into the tube, if there's one in the stock for him to have brought)
+            r.fed = SUPPLIES.has(CUPS) > 0
             if (r.fed && PAPER_CUPS.tube) sleeveFeedSound(PAPER_CUPS.tube.getWorldPosition(CUP_AT))
           }
           PAPER_CUPS.feeding = r.fed ? feedingAt(s.t) : -1
           if (r.fed && was < LANDED_AT && s.t >= LANDED_AT) {
-            // (down on the stack: its cups the tube's, the stack settling from a step up)
-            setPaperCups(feedSleeve(PAPER_CUPS.cups))
-            PAPER_CUPS.feeds++
-            PAPER_CUPS.drops++
+            // (down on the stack: out of the stock and its cups the tube's at once, the stack settling from a step up; a day's end saved on
+            // his way over finds it still in the stock room, and taken off it before it's down (gone home), it's still there)
+            if (SUPPLIES.take(CUPS, 1)) {
+              setPaperCups(feedSleeve(PAPER_CUPS.cups))
+              PAPER_CUPS.feeds++
+              PAPER_CUPS.drops++
+            }
             r.fed = false
           }
           if (s.t >= FEED_S) { s.phase = 'back'; PAPER_CUPS.doing = null; PAPER_CUPS.capOff = 0; PAPER_CUPS.feeding = -1 }
@@ -2361,7 +2364,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     jugDraw(c, s)
     // (item 1792: the paper cups' sleeve, the bin's bag; and the tube and the bin let go of should he be taken off them (gone home mid-round))
     cupDraw(c, s)
-    if (PAPER_CUPS.doing && c?.kind !== 'cups' && c?.kind !== 'cupBin') { PAPER_CUPS.doing = null; PAPER_CUPS.capOff = 0; PAPER_CUPS.feeding = -1; PAPER_CUPS.bagOut = false }
+    // (his chore as it is now, not as the frame began: one taken on this frame (`s.chore = next` above) is his already, its `doing` kept)
+    const cupChore = s.chore?.kind === 'cups' || s.chore?.kind === 'cupBin'
+    if (PAPER_CUPS.doing && !cupChore) { PAPER_CUPS.doing = null; PAPER_CUPS.capOff = 0; PAPER_CUPS.feeding = -1; PAPER_CUPS.bagOut = false }
     // (what he's at, over his head (the owner's: standing about, nobody could tell): as words, the run's share done while it's under way)
     const el = statusEl.current
     if (el) {

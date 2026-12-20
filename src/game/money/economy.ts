@@ -387,7 +387,7 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
   }
-  // (item 1792: and the paper cups for the tube by the dispenser, a case of twenty sleeves once there are fewer than two spare)
+  // (item 1792: and the paper cups for the tube by the dispenser, a case (CUP_CASE: forty sleeves) once there are fewer than CUPS_LOW (three) spare)
   if (menu.length) for (const o of cupRestock(stock)) {
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[o.id] = o.n; cost += c }

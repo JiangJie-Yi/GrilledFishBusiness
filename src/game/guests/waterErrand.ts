@@ -23,12 +23,19 @@ export const TOSS_LET = 0.45, TOSS_S = 0.9
  * from GROPE_DOWN, done by GROPE_S */
 export const GROPE_LOOK = 1.1, GROPE_SAY = 1.4, GROPE_DOWN = 1.9, GROPE_S = 2.4
 
+type Beats = readonly (readonly [WaterBeat, number])[]
+/** the five ways it goes, made once (read every frame a customer's at it: nothing made each time) */
+const HEAD: Beats = [['pull', PULL_S], ['toTaps', STEP_S]]
+const GROPE: Beats = [['grope', GROPE_S]]
+const DRY_KEEP: Beats = [...HEAD, ['dry', WATER_DRY_GO]]
+const DRY_TOSS: Beats = [...HEAD, ['dry', WATER_DRY_GO], ['toBin', STEP_S], ['toss', TOSS_S]]
+const KEEP: Beats = [...HEAD, ['pour', WATER_FILL], ['turn', WATER_TURN]]
+const DRINK: Beats = [...HEAD, ['pour', WATER_FILL], ['drink', WATER_DRINK], ['toBin', STEP_S], ['toss', TOSS_S]]
 /** the beats, in turn, as far as what's known says */
-export function waterBeats(r: WaterRun): readonly (readonly [WaterBeat, number])[] {
-  if (!r.cup) return [['grope', GROPE_S]]
-  const head: [WaterBeat, number][] = [['pull', PULL_S], ['toTaps', STEP_S]]
-  if (r.dry) return r.keep ? [...head, ['dry', WATER_DRY_GO]] : [...head, ['dry', WATER_DRY_GO], ['toBin', STEP_S], ['toss', TOSS_S]]
-  return r.keep ? [...head, ['pour', WATER_FILL], ['turn', WATER_TURN]] : [...head, ['pour', WATER_FILL], ['drink', WATER_DRINK], ['toBin', STEP_S], ['toss', TOSS_S]]
+export function waterBeats(r: WaterRun): Beats {
+  if (!r.cup) return GROPE
+  if (r.dry) return r.keep ? DRY_KEEP : DRY_TOSS
+  return r.keep ? KEEP : DRINK
 }
 
 /** the beat they're at `t` seconds in: which, when it began, how long it is, and how far through it they are (0..1); past the last, 'done' */

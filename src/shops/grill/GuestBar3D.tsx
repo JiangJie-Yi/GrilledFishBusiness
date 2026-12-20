@@ -344,6 +344,8 @@ const SERVER_HOLD_AT = new THREE.Vector3()
 const DRY_AT = new THREE.Vector3()
 /** (item 1792) where a customer up for water stands this frame (between the tube, the taps and the bin), and a mark's place (scratch) */
 let WATER_P: THREE.Vector3 | null = null
+/** (item 1792) a step's easing between the tube, the taps and the bin, and the customer's hand to the tube and the bin (smoothstep) */
+const waterEase = (k: number) => k * k * (3 - 2 * k)
 const WATER_Q = new THREE.Vector3()
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __serverHold: SERVER_HOLD })
 /** (item 722) how long (s) the floor's server stands at their place with nothing to do before going down to wait by the takeaway stand: a
@@ -6261,8 +6263,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1717: back with a cup of water: set down at their place (where a drink of theirs would stand), sipped as they sit; item 1792:
           // the paper cup that came out of the tube for nothing (the taps dry, the bin full) set down there empty, cleared with their plate)
           if (s.phase === 'wcBack' && w.who === 'water' && w.run?.cup && w.run.keep) {
-            WATER_DISP.atSeat.set(s.seat, { left: w.run.dry ? 0 : 1, spot: 0 })
-            if (!w.run.dry) WATER_DISP.drunk++
+            // (where a drink of theirs would stand, or out past it if there's one there already (the bin full, theirs taken back anyway: as one
+            // brought later moves it along); sipped only with no drink there)
+            WATER_DISP.atSeat.set(s.seat, { left: w.run.dry ? 0 : 1, spot: s.drink ? (cupped(s.drink) ? 2 : 1) : 0 })
+            if (!w.run.dry && !s.drink) WATER_DISP.drunk++
             w.run.keep = false
             redraw()
           }
@@ -6334,17 +6338,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             w.spots = { tube, taps: inBar('water-front', tube).setY(tube.y), bin: inBar('bin-front', tube).setY(tube.y), lip: inBar('cup-lip', tube),
               face: inBar('water-face', tube), mouth: inBar('bin-mouth', tube) }
             run.cup = PAPER_CUPS.cups.tube > 0
+            // (found empty: not tried again till a sleeve's been fed in after this (one fed while they feel for a cup counts))
+            if (!run.cup) s.noCupAt = PAPER_CUPS.feeds
             w.beat = undefined
           }
           const sp = w.spots, b = waterBeat(s.t, run)
           // (each beat's own pose for their figure (labels' PersonClock): told it as it changes)
           const beat = b.beat === 'dry' && b.at + WATER_DRY_PUT <= s.t ? 'dried' : b.beat
           if (beat !== w.beat) { w.beat = beat; redraw() }
-          const ease = (k: number) => k * k * (3 - 2 * k)
           // (stood at the tube, the taps or the bin; stepping between them bowed out a little from the wall, clear of the stand's corner)
           const P = (WATER_P ??= new THREE.Vector3())
           if (b.beat === 'toTaps' || b.beat === 'toBin') {
-            const [a, c] = b.beat === 'toTaps' ? [sp.tube, sp.taps] : [sp.taps, sp.bin], k = ease(b.k)
+            const toTaps = b.beat === 'toTaps', a = toTaps ? sp.tube : sp.taps, c = toTaps ? sp.taps : sp.bin, k = waterEase(b.k)
             P.lerpVectors(a, c, k)
             const ox = sp.taps.x - sp.face.x, oz = sp.taps.z - sp.face.z, ol = Math.hypot(ox, oz) || 1
             P.x += (ox / ol) * 0.07 * Math.sin(Math.PI * k); P.z += (oz / ol) * 0.07 * Math.sin(Math.PI * k)
@@ -6360,7 +6365,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (b.beat === 'pull') {
             // (the hand up to the bottom cup's rim, on it while it's tugged down out of the tube (with it as it comes), then down with it)
             const t = s.t - b.at, slide = pullSlide(t)
-            s.cupK = t < PULL_REACH ? ease(t / PULL_REACH) : t < PULL_TUG ? 1 : 1 - ease((t - PULL_TUG) / (b.len - PULL_TUG))
+            s.cupK = t < PULL_REACH ? waterEase(t / PULL_REACH) : t < PULL_TUG ? 1 : 1 - waterEase((t - PULL_TUG) / (b.len - PULL_TUG))
             const lip = markOf('cup-lip'), out = markOf('cup-lip-out')
             if (lip) lip.getWorldPosition(cupAt)
             if (lip && out) cupAt.lerp(out.getWorldPosition(WATER_Q), Math.min(1, slide))
@@ -6378,7 +6383,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else if (b.beat === 'grope') {
             // (the hand up to the tube's foot, felt round its lip for a cup that isn't there; a look up into it; a word; the hand down)
             const t = s.t - b.at
-            s.cupK = t < 0.4 ? ease(t / 0.4) : t < GROPE_DOWN ? 1 : 1 - ease((t - GROPE_DOWN) / (b.len - GROPE_DOWN))
+            s.cupK = t < 0.4 ? waterEase(t / 0.4) : t < GROPE_DOWN ? 1 : 1 - waterEase((t - GROPE_DOWN) / (b.len - GROPE_DOWN))
             const lip = markOf('cup-lip')
             if (lip) lip.getWorldPosition(cupAt)
             if (t > 0.4 && t < GROPE_DOWN) { cupAt.x += 0.012 * Math.sin(t * 9); cupAt.z += 0.012 * Math.cos(t * 9); cupAt.y += 0.008 * Math.sin(t * 13) }
@@ -6388,15 +6393,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               topMark.getWorldPosition(DRY_AT)
               GAZE.set(s.id, { x: DRY_AT.x, z: DRY_AT.z, until: performance.now() + ((GROPE_DOWN - GROPE_LOOK) * 1000) / Math.max(0.25, GAME_SPEED.value) })
             }
-            if (was - b.at < GROPE_SAY && t >= GROPE_SAY) {
-              s.noCupAt = PAPER_CUPS.feeds
+            // (a word, unless a sleeve's gone in meanwhile (a click on the tube): back to their place quietly, up for one again soon)
+            if (was - b.at < GROPE_SAY && t >= GROPE_SAY && PAPER_CUPS.cups.tube <= 0) {
               const said = NO_CUPS[lang]
               onSay?.('guest', said[s.id % said.length], s.id)
             }
           } else if (b.beat === 'toss') {
             // (the hand out over the bin's mouth, the cup let go of into it, the hand back)
             const t = s.t - b.at
-            s.cupK = t < TOSS_LET ? ease(t / TOSS_LET) : 1 - ease((t - TOSS_LET) / (CUP_TOSS_S - TOSS_LET))
+            s.cupK = t < TOSS_LET ? waterEase(t / TOSS_LET) : 1 - waterEase((t - TOSS_LET) / (CUP_TOSS_S - TOSS_LET))
             const m = markOf('bin-mouth')
             if (m) m.getWorldPosition(cupAt)
             if (was - b.at < TOSS_LET && t >= TOSS_LET) {
@@ -6418,6 +6423,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             } else { run.dry = true; run.keep = !binRoom(PAPER_CUPS.cups) }
             redraw()
           }
+          // (the cup full: its power metered (item 1777: the dispenser's 0.002 kWh a cup; its water's the bottle's, not the mains')), as the
+          // pour beat ends: past it, not in it (the beat's `t` never reaches its length)
+          if (run.cup && !run.dry && was < pourAt + WATER_FILL && s.t >= pourAt + WATER_FILL) UTILITY.uses.cup = (UTILITY.uses.cup ?? 0) + 1
           if (b.beat === 'dry') {
             // (item 1777: pressed and nothing, the paddle in and no water, twice; a look up at the bottle; a word; not tried again till it's
             // been changed)
@@ -6439,7 +6447,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else if (b.beat === 'pour' && !run.dry) {
             const t = s.t - b.at
             if (t < WATER_FILL) { WATER_DISP.pourUntil = performance.now() + 150; WATER_DISP.tap = w.tap ?? 'cold'; WATER_DISP.dry = false }
-            if (was - b.at < WATER_FILL && t >= WATER_FILL) UTILITY.uses.cup = (UTILITY.uses.cup ?? 0) + 1
           }
         }
         if (toiletDone && (s.wc?.who === 'drink' ? s.t > DRINK_STAY : s.wc?.who === 'water' ? !s.wc.run || s.t >= errandLength(s.wc.run) : s.wcOut?.t === 0)) {
