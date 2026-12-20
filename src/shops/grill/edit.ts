@@ -634,6 +634,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1648: the round 焼魚 lantern back on the middle rafter, item 1713's red one hung from its foot (no bracket any more, its piece's origin
   // its ring), the fish on its own rafter beside them: what was kept for the two dropped once)
   ['jgs-edit-relaid-81', ['fishlantern', 'roundlantern']],
+  // (item 1748, the owner's 「居酒屋燈籠拿掉，把魚換上去掛」: the red lantern taken away, the fish hung on the loop under the 焼魚 one in its
+  // place (lanterns.tsx's FISH_FROM): what was kept for the fish lantern dropped once)
+  ['jgs-edit-relaid-82', ['fishlantern', 'roundlantern']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

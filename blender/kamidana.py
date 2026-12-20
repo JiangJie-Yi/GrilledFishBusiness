@@ -861,8 +861,9 @@ for sz in (-1, 1):
 _K[0] = False
 # =====================================================================
 # Inside: in the middle bay the god's own talisman (御札; item 1517, the owner's 「石像拿掉，換成紙製「御札」（おふだ / 神符），然後前面要放一個
-# 八咫鏡。」: a little stone Ebisu sat there), a flat board cut to a point at its top (剣先; item 1628, the owner's 「神龕內神札應該是平的」:
-# its face one plane, its paper one sheet), 惠比壽大神 written down it with a brush and the shrine's seal stamped large under its lower half,
+# 八咫鏡。」: a little stone Ebisu sat there), a flat oblong board, its top square (item 1752, the owner's 「神禮應該是長方形」: items 1517
+# and 1628 had cut it to a point, 剣先; item 1628, the owner's 「神龕內神札應該是平的」: its face one plane, its paper one sheet), 惠比壽大神
+# written down it with a brush and the shrine's seal stamped large under its lower half,
 # stood in a slot along a block of hinoki against the gilt back. Where the shrine's built (item 1131's frame: these measured off its bay as
 # built), a piece of its own that the game sets in the bay and shows while its doors are open (item 567); in each side bay a talisman in
 # its paper wrapper, stood against the back wall.
@@ -909,29 +910,31 @@ SH_WOOD = M["wood"][2]
 FS_D, FS_H, FS_W = 0.012, 0.006, 0.054
 FS_X = SH_BACK - 0.0015 - FS_D / 2
 sh.append(box("KamiOfudaBase", (FS_D, FS_W, FS_H), P0(FS_X, SH_FLOOR + SH_LIFT + FS_H / 2, 0), SH_WOOD))
-# ---- the talisman: 4.4 cm across, 10.4 cm to its shoulders and its point 1.4 cm above them, its foot 2 mm down in the slot, its back 1 mm
+# ---- the talisman: 4.4 cm across and 10.4 cm high, an oblong (item 1752: its point, 1.4 cm over these shoulders, taken off), its foot
+# 2 mm down in the slot, its back 1 mm
 # before the stand's (2.5 mm off the gilt); its face toward the room the written picture (made with the shrine's writing, below: u across
 # it as seen from the room (+z), v up it), its back and edges a plain point of the paper. A flat board 2 mm thick (item 1628: 4 mm, its
-# edges' bands catching the light along its point, a block), its faces and edges flat, square to each other
-OF_T, OF_W, OF_H, OF_TIP = 0.002, 0.044, 0.104, 0.014
+# edges' bands catching the light along its point, a block), its faces and edges flat, square to each other: two faces and four edges, quads
+OF_T, OF_W, OF_H = 0.002, 0.044, 0.104
 OF_XB = SH_BACK - 0.0025
 OF_XF = OF_XB - OF_T
 OF_Y0 = SH_FLOOR + SH_LIFT + FS_H - 0.002
-_of = [(-OF_W / 2, 0.0), (OF_W / 2, 0.0), (OF_W / 2, OF_H), (0.0, OF_H + OF_TIP), (-OF_W / 2, OF_H)]
+_of = [(-OF_W / 2, 0.0), (OF_W / 2, 0.0), (OF_W / 2, OF_H), (-OF_W / 2, OF_H)]
 _ov = [P0(OF_XF, OF_Y0 + y, z) for z, y in _of] + [P0(OF_XB, OF_Y0 + y, z) for z, y in _of]
-_ofaces = [(0, 1, 2, 4), (4, 2, 3), (5, 9, 7, 6), (9, 8, 7)] + [(k, (k + 1) % 5, (k + 1) % 5 + 5, k + 5) for k in range(5)]
-# (its own material now; its picture, blank till the shrine's writing's made below (print_glyphs), filled in there)
-OF_PX = (384, 1024)
+_ofaces = [(0, 1, 2, 3), (4, 7, 6, 5)] + [(k, (k + 1) % 4, (k + 1) % 4 + 4, k + 4) for k in range(4)]
+# (its own material now; its picture, blank till the shrine's writing's made below (print_glyphs), filled in there: the whole oblong, its
+# pixels square as they were over the pointed one (384 across 4.4 cm; 908 up 10.4, where 1,024 were up 11.8))
+OF_PX = (384, 908)
 ofuda_face = bpy.data.images.new("KamiFudaMainFace", *OF_PX)
 M["fudaMain"] = pbr("KamiFudaMain", (1, 1, 1), tex=ofuda_face, rough=0.8)
 ofuda_ = _faced(mesh_obj("KamiFudaMain", _ov, _ofaces, M["fudaMain"]))
 ofuda_.data.uv_layers.new()
 _uvl = ofuda_.data.uv_layers.active.data
 for _p in ofuda_.data.polygons:
-    _front = all(_i < 5 for _i in _p.vertices)
+    _front = all(_i < 4 for _i in _p.vertices)
     for _li in _p.loop_indices:
-        _z, _y = _of[ofuda_.data.loops[_li].vertex_index % 5]
-        _uvl[_li].uv = ((_z + OF_W / 2) / OF_W, _y / (OF_H + OF_TIP)) if _front else (0.08, 0.03)
+        _z, _y = _of[ofuda_.data.loops[_li].vertex_index % 4]
+        _uvl[_li].uv = ((_z + OF_W / 2) / OF_W, _y / OF_H) if _front else (0.08, 0.03)
 sh.append(ofuda_)
 # ---- the mirror's stand (item 1518), before the doors at the steps' foot: a base of dark hinoki on the shelf, a post standing on it and on
 # that a board cut to clouds (雲形), the mirror's foot sat in the hollow at its middle; all three the one dark hinoki (one draw). Its back
@@ -1017,7 +1020,7 @@ for _p in mirror_.data.polygons:
         # (Blender's -y the game's z, across it to the right as seen from the room; its z the game's y)
         _uvm[_li].uv = (0.5 - _wv.y / (2 * MR_R), 0.5 + (_wv.z - MS_Y) / (2 * MR_R))
 sk.append(mirror_)
-print("SHINTAI", "talisman face", round(OF_XF, 5), "foot", round(OF_Y0, 5), "top", round(OF_Y0 + OF_H + OF_TIP, 5), "gilt", round(SH_BACK, 5),
+print("SHINTAI", "talisman face", round(OF_XF, 5), "foot", round(OF_Y0, 5), "top", round(OF_Y0 + OF_H, 5), "gilt", round(SH_BACK, 5),
       "front", round(SH_FRONT, 5), "gohei", round(SH_GOHEI, 5))
 print("SHINKYO", "mirror middle", round(MS_X, 5), round(MS_Y, 5), "base", round(MS_X - MB_D / 2, 5), round(MS_X + MB_D / 2, 5), "step front",
       round(STEP_FRONT, 5), "post top", round(NECK_TOP, 5), "mirror top", round(MS_Y + MR_R, 5))
@@ -1890,7 +1893,7 @@ sx_.append(slip)
 # (the five from 5.6 to 13.4 cm, over the talisman's stand (5.1) and under the rope's middle tassel as the room sees it).
 # Item 1628 (the owner's 「神龕內神札（おふだ，Ofuda）應該是平的，且印章要大」): a talisman is a flat board, its face one plane. Its top had been
 # painted as its wrapper's flap folded down to the point, a shade darker (0.93) behind a crease at the shoulders, and in the room's light it
-# read as a second face bent back there: now the paper's one sheet from its foot to its point, warm and a little uneven, pale fibres in it
+# read as a second face bent back there: now the paper's one sheet from its foot to its top, warm and a little uneven, pale fibres in it
 # (and the board half as thick, above). The seal as a shrine stamps one on its talisman, large over the lower half of the name: 2.86 cm
 # square (65 % of the talisman's width; it was 1.6 cm, item 1554), its middle on 大, from the foot of 壽 to the top of 神, the name's black
 # over its vermilion (stamped under the writing: the vermilion multiplying the paper's colour, the ink laid over that); its edge a little
@@ -1898,7 +1901,7 @@ sx_.append(slip)
 # a little of the vermilion in them, so the name reads over them. Its noise (and the fibres') its own generators', not the shared rng
 _rng_was = (_cm.rng.bit_generator.state, jit.bit_generator.state)
 _ow, _oh = OF_PX
-_OH = OF_H + OF_TIP
+_OH = OF_H
 _ou, _ovv = np.meshgrid(np.arange(_ow) + 0.5, np.arange(_oh) + 0.5)
 _face = mix(srgb("#f9f5ea"), srgb("#ebe3cd"), fbm(1024, 6, 6, 4)[:_oh, :_ow] * 0.4)
 # (the washi's fibres: short pale threads lying every way, a breath lighter than the sheet)
@@ -1948,6 +1951,7 @@ _dries = (0.12, 0.22, 0.34, 0.12, 0.4)
 _inks = [brush_ink(brush_cover(ch), _dries[k], 16290 + k) for k, ch in enumerate(OF_TEXT)]
 _text = print_inked(_oh, _ow, _inks, [(_ow / 2, (OF_TOP - k * OF_STEP) / _OH * _oh) for k in range(len(OF_TEXT))], _em)
 _face = mix(_face, srgb(INK), _text)
+print("OFUDA", "name top", round(OF_TOP + OF_EM / 2, 5), "seal", round(SEAL_AT - SEAL_W / 2, 5), round(SEAL_AT + SEAL_W / 2, 5), "of", OF_H)
 ofuda_face.pixels.foreach_set(np.concatenate([np.clip(_face, 0, 1), np.ones((_oh, _ow, 1), np.float32)], -1).astype(np.float32).ravel())
 ofuda_face.file_format = "PNG"
 ofuda_face.pack()
