@@ -783,7 +783,9 @@ if OWN_BAND:
             i2, k2 = (i + 1) % BAND_N, (k + 1) % len(BAND_SEC)
             f = _bb.faces.new((_rings[i][k], _rings[i2][k], _rings[i2][k2], _rings[i][k2]))
             for lp, (ii, kk) in zip(f.loops, ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))):
-                lp[_buv].uv = (ii / BAND_N * 3, kk / len(BAND_SEC) * 0.25)
+                # (inside the picture: the game packs every picture of a figure in one sheet (atlasMerge), so a UV past 1 reads the next
+                # picture over (u ran to 3: half the band came out the kappogi's white))
+                lp[_buv].uv = (0.02 + 0.96 * ii / BAND_N, 0.02 + kk / len(BAND_SEC) * 0.25)
     bmesh.ops.recalc_face_normals(_bb, faces=_bb.faces)
     _bm_ = bpy.data.meshes.new("BossTenuguiRoll"); _bb.to_mesh(_bm_); _bb.free()
     _bo = bpy.data.objects.new("BossTenuguiRoll", _bm_); bpy.context.collection.objects.link(_bo)
