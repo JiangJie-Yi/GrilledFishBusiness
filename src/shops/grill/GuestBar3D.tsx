@@ -158,6 +158,8 @@ import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, 
 import { binDropSound, binLidSound, drinkOpenSound, sipGulp } from '@/shops/grill/sounds/restroomSound'
 import { COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, SHOP, clockIn, comeInNow, staffAtDoor } from '@/game/world/shopState'
 import { CAT_ASK, benchBusy, catFrame, catWord, guestCat, othersComing } from './guestbar/guestCat'
+import { boardFrame, boardWait, boardWalks } from './guestbar/menuRead'
+import { BoardThoughts } from './guestbar/boardThought'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { murmur } from '@/game/kitchen/fireSound'
 import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
@@ -8452,6 +8454,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     {
       const way = takeoutWay
       let changed = false
+      // (item 1781: the menu board at the door, read by those waiting out before it and those coming in past it (guestbar/menuRead))
+      boardFrame(given ? counters : null, frame.current, shown, groups.current, sitters.current, sitterObjs.current, visitors.current, step)
       // (item 1134: one up at the till, or thanking there and stepping away from it (a body's length and a little): the next bag's not turned
       // for and those paying wait meanwhile, both from the next frame)
       // (item 1403: and how many orders nobody's come for yet: the shop doesn't shut on them)
@@ -8553,6 +8557,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (stood out there, turned to the door they're waiting to go in at)
           v.yaw = v.outside ? Math.atan2(doorLead.pts[1].x - v.pos.x, doorLead.pts[1].z - v.pos.z) : Math.atan2(dir.x, dir.z)
           v.fade = Math.min(1, d / 0.6 + v.t / FADE_S)
+          // (item 1781: stood out there with a while to wait, over to the menu board at the door to read it and back, or a turn of the head to it)
+          if (v.via) boardWait(v, visitors.current, doorLead, sp, step, visitorObjs.current.get(v.id))
           if (d >= len) {
             v.phase = 'wait'; v.t = 0
             // (item 1134: a word as they come up to the till (a rider's: the order they've come for), the cashier's answer a moment on)
@@ -14138,7 +14144,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1409: up at the till, their hand to the bag over the counter (`takeAt`), and a nod, the head alone: bowed, it went into the marble's edge)
     if (!c) visitorCalls.current.set(id, (c = {
       fade: () => visitors.current.get(id)?.fade ?? 0,
-      still: () => { const v = visitors.current.get(id); return !!v && ((v.phase === 'wait' && !v.moving) || v.phase === 'atTill' || (v.phase === 'out' && v.t < v.thankS) || (v.phase === 'in' && !!v.outside)) },
+      // (item 1781: walking over to the menu board at the door and back, they walk)
+      still: () => { const v = visitors.current.get(id); return !!v && ((v.phase === 'wait' && !v.moving) || v.phase === 'atTill' || (v.phase === 'out' && v.t < v.thankS) || (v.phase === 'in' && !!v.outside && !boardWalks(id))) },
       // (item 1403: and paying at the till, their hand where the payment has it (bar's PAY_REACH), as those sat in)
       reach: () => (PAY_REACH.id === id ? PAY_REACH.k : visitors.current.get(id)?.reach ?? 0),
       reachAt: () => (PAY_REACH.id === id ? PAY_REACH.at : visitors.current.get(id)?.takeAt ?? null),
@@ -14477,6 +14484,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {people && given && <BenchShoes sitters={sitters} />}
       {/* takeaway customers and riders waiting in the genkan, and the boxes the servers carry out to them */}
       {people && visitorList.map((v) => <TakeoutVisitor key={`takeout${v.id}`} id={v.id} rider={v.rider} has={v.has} clock={clock} calls={visitorOf(v.id)} objs={visitorObjs} />)}
+      {/* (item 1781: what caught the eye of those reading the menu board at the door, in a thought bubble over them) */}
+      {people && <BoardThoughts />}
       {/* (and one past the servers' for the second cook, out with a takeaway (item 1004): his place in the list is the one after theirs) */}
       {people && [...homes, null].map((_, i) => (
         <group key={`box${i}`} ref={(o) => { waiterBoxes.current[i] = o }} visible={false}><KraftBag /></group>

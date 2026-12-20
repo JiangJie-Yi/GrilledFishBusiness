@@ -227,6 +227,86 @@
   to { opacity: 0; transform: translateY(-4px) scale(0.96); }
 }
 
+/* (item 1781) a thought over one reading the menu board at the door (guestbar/boardThought): the dish that caught their eye, in a little
+   cloud of the speech bubbles' glass off to the side over their head, two small rounds of it trailing down to them (a thought's tail, not
+   a speech's). The rounds come one after another up from their head, the cloud pops up after them, over-grown a little and settling,
+   floats a hair while it's up, and fades as its time ends (--out: how long till then). Its box is nothing at the point over their head,
+   the rest drawn off it, so drei's Html centres that point on them */
+.g3-think {
+  --glass: rgb(24 20 18 / 0.78);
+  --rim: rgb(230 200 160 / 0.22);
+  position: relative;
+  width: 0;
+  height: 0;
+}
+.g3-think .think-dot,
+.g3-think .think-cloud {
+  position: absolute;
+  border: 1px solid var(--rim);
+  background: var(--glass);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.3);
+}
+.g3-think .think-dot {
+  border-radius: 50%;
+  animation: think-dot 0.18s ease-out both, think-out 0.26s ease-in var(--out, 600s) forwards;
+}
+.g3-think .think-dot.is-small {
+  left: 3px;
+  top: -10px;
+  width: 5px;
+  height: 5px;
+}
+.g3-think .think-dot.is-mid {
+  left: 9px;
+  top: -21px;
+  width: 8px;
+  height: 7px;
+  animation-delay: 0.08s, var(--out, 600s);
+}
+.g3-think .think-cloud {
+  left: 13px;
+  top: -57px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 36px;
+  border-radius: 21px / 18px;
+  color: #fbf7ef;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  transform-origin: 20% 100%;
+  animation: think-in 0.4s cubic-bezier(0.3, 0.7, 0.4, 1) 0.16s both, think-float 1.8s ease-in-out 0.56s infinite alternate,
+    think-out 0.26s ease-in var(--out, 600s) forwards;
+}
+.g3-think .think-cloud .food-art {
+  display: block;
+}
+
+@keyframes think-dot {
+  from { opacity: 0; scale: 0.2; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes think-in {
+  0% { opacity: 0; scale: 0.4; }
+  60% { opacity: 1; scale: 1.1; }
+  100% { opacity: 1; scale: 1; }
+}
+
+@keyframes think-float {
+  from { translate: 0 0; }
+  to { translate: 0 -2px; }
+}
+
+@keyframes think-out {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g3-think .think-dot,
+  .g3-think .think-cloud { animation: think-out 0.26s ease-in var(--out, 600s) forwards; }
+}
+
 .ai-order .ai-who {
   background: #7a6a3e;
 }
