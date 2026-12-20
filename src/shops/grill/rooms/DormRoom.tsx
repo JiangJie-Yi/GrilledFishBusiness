@@ -502,7 +502,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
   const g = useRef<THREE.Group>(null), bedG = useRef<THREE.Group>(null)
   /** (item 1769, the owner's 「睡覺得ZZZ不建了」) where their Zz rise as they lie asleep, and whether they're up: as the owner's (OwnerAlone's),
   * the same three letters rising over their head on the pillow; none while they're up, walking, in the bath or not up here */
-  const zzG = useRef<THREE.Group>(null)
+  const zzG = useRef<THREE.Group>(null), zzNow = useRef(false)
   const [zzUp, setZzUp] = useState(false)
   /** (item 1674) when their futon was laid (performance's seconds; -1 put away), and whether it's shown this frame */
   const bedSt = useRef({ laidAt: -1, shown: false })
@@ -526,6 +526,8 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
   }, [marks, k])
   const after = useRef<AfterNow>({ phase: 'walk', k: 0 }), offTurn = useRef({ from: 0, to: 0 })
   useFrame((_, dt) => {
+    // (item 1769: none unless this frame finds them lying asleep (below): not while they're in the bath, getting up, not up here)
+    zzNow.current = false
     const o = g.current
     if (!o) return
     // (item 1244: their turn in the bath tonight (those off today, theirs of an evening): waited for on their cushion, not in bed)
@@ -537,7 +539,6 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
     const way = asleepNow ? ways.upBed : ways.upSeat, walk = asleepNow ? ways.upBedLen : ways.upSeatLen
     const { here, downFor, upFor } = upNow(m.id, open, walk, off)
     o.visible = here
-    if (!here && zzUp) setZzUp(false)
     // (item 1674, the owner's 「員工也是套用老闆的那套標準」: their futon the owner's set (its quilt their own print), spread out as they come to it
     // and its quilt drawn up over them to their chin (as far as `cv`), let out over the two of them the night he's here (widen, shift))
     const fb = bedG.current, fs = RES_BED[k].parts, rs = bedSt.current
@@ -713,8 +714,10 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
       (move.current ? (move.current.was ? 'woke' : 'bed') : walkingBack && moving ? (asleepNow ? 'bed' : 'up') : moving ? (downFor !== null ? 'down' : 'up') : sat ? doing : null) as DormDoing | null,
       yukata, false)
     if (want !== pose) setPose(want)
-    if (want.asleep !== zzUp) setZzUp(want.asleep)
+    zzNow.current = want.asleep
   })
+  // (item 1769: their Zz up or down as the frame above found them, after it: its every way out of the frame leaves them down)
+  useFrame(() => { if (zzNow.current !== zzUp) setZzUp(zzNow.current) })
   return (
     <>
       <group ref={g} visible={false}>
