@@ -1805,6 +1805,11 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 export const SEAT_STICKS = keep(import.meta.hot, 'SEAT_STICKS', new Map<number, number>())
 /** the whole fish each seat's eaten (their bones left on the plate, the owner's), and which of the foods are a whole fish to leave them */
 export const SEAT_BONES = keep(import.meta.hot, 'SEAT_BONES', new Map<number, number>())
+/** (item 1669, the owner's 「我hover過去應該要標示出是甚麼料理」) what a plate pointed at is titled while there's food on it: the dishes still on
+ * it, as the menu names them in the page's language (game/service/plateTip's dishTitle); `guest` whose plate, or `slot` the plating place's
+ * slot it's laid on. Roasting's, set as it's drawn (it knows what's on each plate); GuestBar3D's plates ask it as the pointer comes onto
+ * them. Null: nothing on it to eat, named as a plate */
+export const PLATE_DISHES = keep(import.meta.hot, 'PLATE_DISHES', { title: (_guest: number | null, _slot?: number): string | null => null })
 /** (item 1553) what each seat's plate has left on it uneaten, in dishes (a quarter for each bite left: game/guests/leftovers; Roasting counts
  * it as a customer puts down what they can't finish, GuestBar3D clears it with the plate: scraped into the food bin by the sink) */
 export const SEAT_SCRAPS = keep(import.meta.hot, 'SEAT_SCRAPS', new Map<number, number>())
