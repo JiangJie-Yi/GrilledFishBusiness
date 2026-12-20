@@ -1,36 +1,44 @@
-// (item 1503, Origin's own, the next step of item 1414) The cashier's trip to the spare money in the walnut stand's locked drawers, seen: the
-// coins in the register's drawer running low, she takes a thousand (or more) out of it, turns round in her chair to the stand, has the key
-// put in the left drawer's lock (the notes'), lays the note in there, has the key taken across to the right one (the coins'), takes up a
-// handful of coins, has it locked again, turns back to the register and tips the coins into its cups. Item 1414 changed the money in the
-// books at once, out of sight (bar's payIn); now it changes as her hand brings the coins out of the stand. The beats and their timing here;
-// till/spareHands puts her hands where they say, the stand's drawers and their key go as game/money/spareDrawer has them.
-import { coinsLow, noteToBreak, topUp, type DrawerCash } from './till'
+// (item 1503, Origin's own, the next step of item 1414) The cashier's trip to the spare money in the walnut stand's drawers, seen: the coins
+// in the register's drawer running low, she takes a thousand (or more) out of it, turns round in her chair to the stand, pulls out the right
+// drawer (the coins'; item 1639 keeps it unlocked through her shift, the key left in its lock), lays the note in there, takes up a handful of
+// coins, pushes it in again, turns back to the register and tips the coins into its cups. Item 1414 changed the money in the books at once,
+// out of sight (bar's payIn); now it changes as her hand brings the coins into the register. Item 1639's own trips, made in the middle of a
+// payment (the change wanted then: a note changed for coins at the right drawer, or a big note for smaller ones at the left, which has the
+// key taken across to it, and is locked again at once after), are already in the books: she makes them as she's free after, the same way.
+// The beats and their timing here; till/spareHands puts her hands where they say, the drawers and their key go as game/money/spareDrawer has
+// them.
+import { NOTES, topUpFromSpare, type Spare } from './spareCash'
+import { coinsLow, noteToBreak, type Denom, type DrawerCash } from './till'
 
 /**
- * One trip's beats, in order: `take` the register's drawer out, a note picked up out of its compartment, the drawer pushed home; `turn`
- * round in the chair to the stand (the key sent for meanwhile); `open0` the key in the notes' drawer, turned, the drawer out (waited on:
- * the key's own steps); `note` the note laid on the bundles in it; `open1` the drawer pushed in, locked, the key across to the coins'
- * drawer, turned, it out (waited on); `scoop` a handful of coins taken up out of it; `shut` it pushed in and locked, the key back on its hook
- * (waited on); `back` turned back to the register; `pour` its drawer out, the coins tipped into its cups along the front; `close` it pushed
- * home, the hands back to rest.
+ * One trip's beats, in order: `take` the register's drawer out, a note picked up out of its compartment, the drawer pushed home; `turn` round
+ * in the chair to the stand; `open` the drawer pulled out by its front (waited on: the left one has the key brought across to it and turned
+ * first); `note` the note laid on the money in it; `scoop` a handful taken up out of it (coins, or the left one's smaller notes); `shut` the
+ * drawer pushed in (waited on: the left one locked again and the key back in the right one's lock); `back` turned back to the register; `pour`
+ * its drawer out, the coins tipped into its cups along the front (or the notes laid in their compartment); `close` it pushed home, the hands
+ * back to rest.
  */
-export const TRIP_PHASES = ['take', 'turn', 'open0', 'note', 'open1', 'scoop', 'shut', 'back', 'pour', 'close'] as const
+export const TRIP_PHASES = ['take', 'turn', 'open', 'note', 'scoop', 'shut', 'back', 'pour', 'close'] as const
 export type TripPhase = (typeof TRIP_PHASES)[number]
 /** how long each takes (the shop's seconds); the waits at most this long (they go on as soon as the drawers and the key are so) */
-export const TRIP_S: Readonly<Record<TripPhase, number>> = { take: 1.3, turn: 0.7, open0: 2.4, note: 1.0, open1: 3.2, scoop: 1.2, shut: 2.6, back: 0.7, pour: 1.5, close: 0.6 }
+export const TRIP_S: Readonly<Record<TripPhase, number>> = { take: 1.3, turn: 0.7, open: 2.4, note: 1.0, scoop: 1.2, shut: 2.4, back: 0.7, pour: 1.5, close: 0.6 }
 /** the beats that wait on the key and the drawers (till/spareHands says when they're so), and how long at least each takes even then (the
- * hand's own reach to the lock and back, never a snap) */
-export const TRIP_WAITS: ReadonlySet<TripPhase> = new Set(['open0', 'open1', 'shut'])
+ * hand's own reach to the drawer's front and its pull, never a snap) */
+export const TRIP_WAITS: ReadonlySet<TripPhase> = new Set(['open', 'shut'])
 export const TRIP_WAIT_MIN = 0.45
 /** how long the till's to have been quiet (nobody paying, no call, no bag) before she goes: not between one customer and the next in line */
 export const TRIP_QUIET_S = 2
-/** when in the trip the coins come out of the stand (into the books: the register's drawer as it'll be once they're in its cups), and when
- * in the pour they land in the register's cups (drawn there from then) */
-export const COINS_OUT: { phase: TripPhase; k: number } = { phase: 'scoop', k: 0.55 }
+/** when in the trip what she's brought back lands in the register (into the books then: a top-up of her own, not one of a payment's) */
 export const COINS_IN: { phase: TripPhase; k: number } = { phase: 'pour', k: 0.45 }
+/** when in the scoop it's in her hand */
+export const COINS_OUT: { phase: TripPhase; k: number } = { phase: 'scoop', k: 0.55 }
+/** the most notes one trip takes (a payment's few changes at the same drawer made as one) */
+export const TRIP_NOTES_MOST = 4
 
-/** a trip as it goes: the beat, the seconds into it, the notes she's taking (how many), and the drawer as it'll be after (the top-up) */
-export type Trip = { phase: TripPhase; t: number; notes: number; drawer: DrawerCash; out: boolean }
+/** a trip as it goes: the beat, the seconds into it; the drawer she goes to (0 the notes', the left; 1 the coins', the right), the notes she
+ * takes there (how many, and the first of them), and whether it's in the books already (a payment's own, item 1639) or is to be as the coins
+ * land in the register (her own top-up) */
+export type Trip = { phase: TripPhase; t: number; drawer: 0 | 1; notes: number; note: Denom; paid: boolean }
 
 /** what the till's like just now, for whether she sets off */
 export type TripNow = {
@@ -45,13 +53,25 @@ export type TripNow = {
   /** the owner taking the drawer up after closing, or the till being got ready before the doors open */
   counting: boolean
 }
-/** whether she sets off for the stand now: a coin's cup low (item 1414's COIN_LOW), a note to change, sat there, the till quiet a while */
-export const tripWanted = (s: TripNow) => s.seated && !s.counting && !s.keyBusy && s.quiet >= TRIP_QUIET_S && coinsLow(s.drawer) && noteToBreak(s.drawer) !== null
+/** whether she can set off for the stand now: sat there, the till quiet a while, nobody else at the drawers */
+export const tripFree = (s: TripNow) => s.seated && !s.counting && !s.keyBusy && s.quiet >= TRIP_QUIET_S
+/** whether she sets off to top the coins up: free, a coin's cup low (item 1414's COIN_LOW), a note to change */
+export const tripWanted = (s: TripNow) => tripFree(s) && coinsLow(s.drawer) && noteToBreak(s.drawer) !== null
 
-/** a trip begun from the drawer as it is: the notes she'll take and the drawer after (game/money/till's topUp); null with nothing to do */
-export function startTrip(d: DrawerCash): Trip | null {
-  const up = topUp(d)
-  return up ? { phase: 'take', t: 0, notes: up.notes.length, drawer: up.drawer, out: false } : null
+/** a trip of her own begun from the till as it is (the coins' drawer): the notes she'll take (topUpFromSpare); null with nothing to do or
+ * no coins left there */
+export function startTrip(d: DrawerCash, spare: Spare): Trip | null {
+  const up = topUpFromSpare(d, spare), note = noteToBreak(d)
+  return up && note !== null ? { phase: 'take', t: 0, drawer: 1, notes: up.notes, note, paid: false } : null
+}
+/** (item 1639) the next of a payment's own trips, made as she's free: the first waiting, and as many after it at the same drawer as there are
+ * (one trip for them all, TRIP_NOTES_MOST at most), taken off `queue`; null with none */
+export function tripFromQueue(queue: (0 | 1)[]): Trip | null {
+  if (!queue.length) return null
+  const drawer = queue[0]
+  let notes = 0
+  while (queue.length && queue[0] === drawer && notes < TRIP_NOTES_MOST) { queue.shift(); notes++ }
+  return { phase: 'take', t: 0, drawer, notes, note: drawer ? 1000 : NOTES[0], paid: true }
 }
 
 /** the trip `dt` seconds (the shop's) on: `ready` whether the drawers and the key are as its wait wants (only asked at the waits); null once
