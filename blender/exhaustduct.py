@@ -22,6 +22,12 @@ Item 1643 (the owner's, 2026-12-13: 「你還是改直的好了，要銀色」�
         hairline grain (along each of the duct's pieces, round the hood as it was spun), only a thin ring of soot under the hood's rolled
         rim, a faint film of smoke low on it, no grease run down it; no knocks and no mallet's marks (a spun hood is smooth: they'd break up
         what it reflects); the game's material shinier (hearthLamp's STEEL), its shut-in shade lighter in its colour
+Item 1655 (the owner's, 2026-12-13: 「都稍微放大些，抽油煙管放大1.15倍」, a shot of the whole shop from over it, the duct ringed): the whole of
+    it GROW (1.15) times as big, made at item 1643's size and grown about its mouth before it's written (its pictures, baked at that size,
+    as they were: a uniform growth keeps the relief's tangent normals and the shut-in shade true); the hood 56.0 cm across its rolled
+    mouth (48.7 it was), the duct 19.7 to 22.4 cm across (17.1 to 19.5), the plate's top 1.129 m over the mouth (0.982): the game
+    hangs it from the same place under the room's top, its mouth 14.7 cm lower, still 22 cm over the tallest cook's head (hearthLamp's
+    MOUTH_AT)
 
 Made as the shop's turned things are (docs/MODELING.md): quads, no fan of faces into a point (the ceiling plate's top and the grease filter
 laddered), each piece's faces round its own axis 24 (the hood), 16 (the duct) or 20 (the plate) round; the detail baked into a normal map
@@ -45,8 +51,9 @@ Nodes: ExhaustDuct (the root, at the mouth), DuctBody (stainless since item 1643
 
 Run:
     blender -b --factory-startup --python blender/exhaustduct.py -- <project path> [preview.png]
-Writes public/models/exhaustDuct.glb and blender/exhaustduct.blend. DUCT_TOP (env, metres over the mouth) sets the plate's top: the room's
-top (2.51 in the kitchen's frame) less the mouth's height (1.526) less 2 mm.
+Writes public/models/exhaustDuct.glb and blender/exhaustduct.blend. DUCT_TOP (env, metres over the mouth, before it's grown GROW times)
+sets the plate's top: item 1643's, the room's top (2.51 in the kitchen's frame) less the mouth's height (1.526 then) less 2 mm; grown, it's
+1.129 over the mouth, the game's mouth 1.379 (hearthLamp's MOUTH_AT: the room's top less 2 mm less that).
 """
 import math
 import os
@@ -55,7 +62,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -70,6 +77,7 @@ rng = np.random.default_rng(1620)
 
 TOP = float(os.environ.get("DUCT_TOP", "0.982"))
 K = 1.18                    # (item 1620) the hood and the duct this much bigger than item 1564's
+GROW = 1.15                 # (item 1655) and the whole of it this much bigger again, grown about its mouth as it's written
 N_HOOD, N_DUCT, N_PLATE, N_BULB, N_STEM = 24, 16, 20, 10, 8
 HI_HOOD, HI = 512, 128      # the smooth copies, round (the hood's finer: its mallet marks)
 SIZE = 1024                 # the pictures, square
@@ -952,9 +960,14 @@ for o in ALL_HI:
     bpy.data.objects.remove(o, do_unlink=True)
 bpy.data.images.remove(img_ao)
 
+# (item 1655: grown GROW times about its mouth (the origin), the body and its inside alike: made, baked and painted at item 1643's size)
+for o in (body, inside):
+    o.data.transform(Matrix.Scale(GROW, 4))
+    o.data.update()
 # (its size, for the game: the mouth's radius inside its rim, the lowest of its rim, the duct's top's place)
 lo_z = min(v.co.z for v in body.data.vertices)
-print("EXHAUST_MOUTH_R", round(HOOD[0][0], 4), "rim lowest", round(lo_z, 4), "outer r", round(HOOD[2][0], 4))
+print("EXHAUST_MOUTH_R", round(HOOD[0][0] * GROW, 4), "rim lowest", round(lo_z, 4), "outer r", round(HOOD[2][0] * GROW, 4),
+      "plate top", round(max(v.co.z for v in body.data.vertices), 4), "bulb", round(BULB_MID * GROW, 4))
 bb = [min(v.co[i] for v in body.data.vertices) for i in range(3)], [max(v.co[i] for v in body.data.vertices) for i in range(3)]
 print("EXHAUST_BOX", [round(v, 4) for v in bb[0]], [round(v, 4) for v in bb[1]])
 
