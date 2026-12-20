@@ -2234,9 +2234,10 @@ function SakeStand() {
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up, { once: true })
   }
-  // (pointed at, a bottle shows the hand that takes it up; a full glass, that it's emptied with a click)
+  // (pointed at, a bottle shows the hand that takes it up; a full glass, that it's emptied with a click. Item 1763: the shop open, a bottle
+  // pressed on only says what it is (onDown: the customers' is poured at the pass), so the magnifier, not a hand that can't take it)
   const bottleOver = (k: number) => {
-    setCursor(document.body, 'grab')
+    setCursor(document.body, canTaste(!!SHOP.open) ? 'grab' : 'look')
     const shochu_ = k === SHOCHU_K
     // (an empty one: whether there's a new one to be had (item 199))
     const more = shochu_ ? (DRINK_BACK.back.shochu ?? 0) > 0 : SUPPLIES.has('Sake') !== 0
