@@ -164,7 +164,7 @@ function wholeOnBurst(): Plugin {
   return {
     name: 'whole-on-burst',
     apply: 'serve',
-    async hotUpdate({ file, modules }) {
+    async hotUpdate({ file, modules, timestamp }) {
       if (this.environment.name !== 'client' || !modules.length) return
       seen.set(file, Date.now())
       // (a moment for the rest of a merge's files to come)
@@ -172,6 +172,11 @@ function wholeOnBurst(): Plugin {
       const now = Date.now()
       for (const [f, t] of seen) if (now - t > SPAN * 3) seen.delete(f)
       if (seen.size < BURST && !reload) return
+      // (item 1789: the ones left out of the hot update are still read afresh when the page loads again. Vite forgets a file's old code as
+      // it's saved over, but one git puts back new (taken away and written again: a 'create') only as the hot update runs it, and left out of
+      // that, the page loaded again whole was given its old code: 12-21, Scene.tsx after item 1758 was merged into the batch)
+      const graph = this.environment.moduleGraph, cleared = new Set<(typeof modules)[number]>()
+      for (const m of modules) graph.invalidateModule(m, cleared, timestamp, true)
       // (each further one puts the reload off a moment: it goes once, after the last)
       if (reload) clearTimeout(reload)
       const env = this.environment
