@@ -7,6 +7,10 @@ import { crossedSheets } from './sheets'
 
 /** (item 1564) how far into a hood steam drawn up into it goes, past its mouth (where it's gone) */
 const HOOD_IN = 0.1
+/** (item 1655) a hood that isn't drawing (its fan off): how wide the steam spreads out under it, of its width, before it's gone into the
+ * room; and how much quicker it all moves with the fan full on (its puffs rising, its swirl) */
+const HOOD_SPREAD = 1.7
+const HOOD_HURRY = 0.6
 // (item 804: a steam's sheets in one geometry, drawn at once: each vertex with its sheet's seed (aSeed) and its sheet's turn about the upright
 // (aTurn, its cos and sin), already turned by it; the twist is about the upright too, so it comes out the same either side of the turn, and
 // the drift, in the sheet's own frame as each sheet was drawn by itself, is turned with it)
@@ -17,9 +21,12 @@ const HOOD_IN = 0.1
 // light under the lit mouth, not smoke drawn in. Now the draught takes it only in the last of the way, a funnel under the mouth; its puffs
 // keep their width as the sheet narrows (vNarrow: the fragment shader reads across it at the sheet's width there, about its middle), stretch
 // less, and swirl about as they go in, each sheet its own way; its drift settles only by half, the narrowing doing the rest)
+// (item 1655: only as much as the hood's fan draws (uPull, 0 off .. 1 full on): off, the steam rises to its mouth and, not taken, spreads
+// out under it (HOOD_SPREAD wide) and drifts off into the room, fading as it goes, its puffs not hurried; on, it's drawn in as it was)
 const vertexShader = /* glsl */ `
 uniform float uTime;
 uniform vec4 uHood;
+uniform float uPull;
 attribute float aSeed;
 attribute vec2 aTurn;
 varying vec2 vUv;
@@ -34,19 +41,19 @@ void main() {
   float h = uv.y;
   float draw = 0.0;
   if (uHood.w > 0.0) {
-    p.y = h * (uHood.y + ${HOOD_IN.toFixed(3)});
+    p.y = h * (uHood.y + ${HOOD_IN.toFixed(3)} * uPull);
     draw = smoothstep(0.45, 1.0, p.y / uHood.y);
   }
-  vDraw = draw;
-  vNarrow = uHood.w > 0.0 ? mix(1.0, uHood.w, draw) : 1.0;
+  vDraw = draw * uPull;
+  vNarrow = uHood.w > 0.0 ? mix(1.0, mix(${HOOD_SPREAD.toFixed(3)}, uHood.w, uPull), draw) : 1.0;
   // twist and drift more the higher the steam rises (and, drawn into a hood, swirled about as it's taken)
-  float twist = snoise(vec2(h * 0.6 - uTime * 0.05, aSeed)) * 2.5 * h + draw * draw * 0.6 * sin(uTime * 0.9 + aSeed * 1.7 + h * 4.0);
+  float twist = snoise(vec2(h * 0.6 - uTime * 0.05, aSeed)) * 2.5 * h + vDraw * draw * 0.6 * sin(uTime * 0.9 + aSeed * 1.7 + h * 4.0);
   float s = sin(twist);
   float c = cos(twist);
   p.xz = mat2(c, -s, s, c) * p.xz;
-  vec2 drift = vec2(snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 10.0)), snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 20.0))) * 0.3 * h * h * (1.0 - 0.5 * draw);
+  vec2 drift = vec2(snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 10.0)), snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 20.0))) * 0.3 * h * h * (1.0 - 0.5 * vDraw);
   p.xz += mat2(aTurn.x, -aTurn.y, aTurn.y, aTurn.x) * drift;
-  if (uHood.w > 0.0) p.xz = p.xz * vNarrow + uHood.xz * draw;
+  if (uHood.w > 0.0) p.xz = p.xz * vNarrow + uHood.xz * vDraw;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `
@@ -102,7 +109,10 @@ type SteamProps = ThreeElements['group'] & {
   /** (item 1564) a hood over it, read every frame (its mouth's middle in the world, its radius there; `set` once it's hung): the steam's drawn
    * up into it, its full height whatever its level, narrowing into its mouth and gone a little inside it (the grill's smoke into the exhaust
    * duct's hood, shops/grill/decor/hearthLamp's HEARTH_HOOD) */
-  hood?: { mouth: THREE.Vector3; r: number; set: boolean }
+  hood?: { mouth: THREE.Vector3; r: number; set: boolean
+    /** (item 1655) how hard it's drawing just now: 0 its fan off (the steam spreads out under it into the room) .. 1 full on (drawn in);
+     * none said, full on */
+    pull?: number }
 }
 const FACE_AT = new THREE.Vector3()
 /** scratch: a hood's mouth in the steam's own frame */
@@ -146,6 +156,7 @@ function steamMaterial() {
       uShade: { value: new THREE.Color() },
       uSpeed: { value: 0 },
       uHood: { value: new THREE.Vector4() },
+      uPull: { value: 1 },
       uFade: { value: new THREE.Vector2(0.4, 1) },
       uStretch: { value: 1 },
     },
@@ -155,6 +166,7 @@ function steamMaterial() {
   })
   m.uniforms.uOpacity.value = 0
   m.uniforms.uHood.value.set(0, 0, 0, 0)
+  m.uniforms.uPull.value = 1
   m.uniforms.uFade.value.set(0.4, 1)
   m.uniforms.uStretch.value = 1
   return m
@@ -177,8 +189,10 @@ function SteamImpl({ layers = 4, width = 1.1, height = 1.6, opacity = 0.55, colo
   const time = useRef(0)
   const group = useRef<THREE.Group>(null)
   useFrame(({ camera }, delta) => {
-    time.current += delta
     const drawn = !!(hood?.set && group.current)
+    // (item 1655: how hard the hood's drawing; its draught hurries it all along (its time run on faster, not its rate changed: no jump))
+    const pull = drawn ? Math.min(1, Math.max(0, hood!.pull ?? 1)) : 0
+    time.current += delta * (1 + HOOD_HURRY * pull)
     // gentle steam is also lower: wisps hug the surface, a full boil rises its whole height (drawn into a hood: all of it, faint or thick)
     if (group.current && level) group.current.scale.y = drawn ? 1 : 0.35 + 0.65 * level.current
     // (none at all: not drawn (item 227: the grill's black smoke, at nothing but while something burns, and its pale smoke between batches,
@@ -206,9 +220,12 @@ function SteamImpl({ layers = 4, width = 1.1, height = 1.6, opacity = 0.55, colo
         g.worldToLocal(HOOD_AT.copy(hood.mouth))
         const y = Math.max(0.05, HOOD_AT.y)
         u.uHood.value.set(HOOD_AT.x, y, HOOD_AT.z, Math.min(1, (hood.r * 0.9) / (width / 2)))
-        // (item 1605: thinning from a little under the mouth, as it's taken, not a bright column right up to it)
-        u.uFade.value.set((y * 0.9) / (y + HOOD_IN), 1)
-        u.uStretch.value = (y + HOOD_IN) / height
+        u.uPull.value = pull
+        // (item 1605: thinning from a little under the mouth, as it's taken, not a bright column right up to it; item 1655: not taken, from
+        // lower, as it spreads out under the hood into the room)
+        const top = y + HOOD_IN * pull
+        u.uFade.value.set((y * (0.62 + 0.28 * pull)) / top, 1)
+        u.uStretch.value = top / height
       } else if (u.uHood.value.w !== 0) {
         u.uHood.value.w = 0
         u.uFade.value.set(0.4, 1)

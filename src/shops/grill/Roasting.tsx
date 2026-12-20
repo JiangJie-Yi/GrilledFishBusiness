@@ -9,6 +9,7 @@ import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, typ
 import { tasteVerdict, type TasteVerdict } from '@/data/bossLines'
 import { calmedSince } from '@/game/guests/calm'
 import { musicBuffs } from '@/game/world/music'
+import { AIR, sitInSmoke, smokeOf, smokeSatIn, smokySaysAt } from '@/game/world/air'
 import { CALM_GUEST, CALM_OWNER, PROP_TALK, calmSideLines } from '@/data/calmLines'
 import { SkewerStore } from '@/shops/grill/kitchen/SkewerStore'
 import { OrderRail } from '@/shops/grill/kitchen/orderRail'
@@ -17,7 +18,7 @@ import { TORCH, TORCH_KEY, torchKindle } from '@/shops/grill/kitchen/torchJob'
 import { clinkSound, pierceSound } from '@/shops/grill/sounds/skewerSound'
 import { sizzleBurst } from '@/shops/grill/sounds/restroomSound'
 import { BONES_GEO, HEAD_GEO, BONE_MAT, BONE_HEAD_MAT } from '@/shops/grill/kitchen/fishBones'
-import { WAIT_GRIPE_AT, type Gripe } from '@/game/guests/reputation'
+import { SMOKE_GRIPE, WAIT_GRIPE_AT, type Gripe } from '@/game/guests/reputation'
 import { faceOf, nextWaitShare, type FaceIn } from '@/game/guests/guestFace'
 import { BASE_MATERIAL } from '@/scene/render/baseMaterial'
 import { SOFT_DOT } from '@/scene/effects/softDot'
@@ -326,6 +327,8 @@ const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
 /** (item 1389) a stick of charcoal's own colour, under its ash (read from its '#6a6a6a' for every stick every frame before: the words taken
  * apart each time, some 125 KB a second thrown away in a rush, tests/e2e/_alloc1345.mjs) */
 const COAL_GREY = new THREE.Color('#6a6a6a')
+/** (item 1655) rounds of the guests' (0.8 s each) after one's said how smoky it is before another may: some 5 s */
+const SMOKY_QUIET = 6
 /** (item 1604, in development) customers to ask for another bowl of rice at once (window.__okawari.ask.add(id)), whatever's before them */
 const OKAWARI_DEV = { ask: new Set<number>() }
 function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false, fire, heat, onOffFire, onEat,
@@ -1875,6 +1878,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   }
   /** the customers who've said how dark it is (once each) */
   const darkSaid = useRef(new Set<number>())
+  /** (item 1655) and how smoky (once each), and how many rounds (0.8 s each) till another may say it: now and then, not the whole room
+   * at once as it thickens */
+  const smokySaid = useRef(new Set<number>())
+  const smokyQuiet = useRef(0)
   /** what's been ordered off the menu and not yet brought out: each food, as which dish */
   const wants = useRef<{ id: string; dabs: string[]; name: string }[]>([])
   // (said in the page's language: the menu's own Japanese name for it, its English made the menu's way; the bare food's name in it otherwise
@@ -2455,6 +2462,16 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         break
       }
     }
+    // (item 1655: the room's smoke each one sits in, counted for their visit (game/world/air's SMOKED; the hood's off and the room shut, it
+    // thickens); and one sat in it thick enough for them says so, once each, one a round)
+    if (smokyQuiet.current > 0) smokyQuiet.current--
+    for (const g of seated) {
+      sitInSmoke(g.id, AIR.smoke)
+      if (smokyQuiet.current > 0 || AIR.smoke < smokySaysAt(g.id) || smokySaid.current.has(g.id)) continue
+      smokySaid.current.add(g.id)
+      smokyQuiet.current = SMOKY_QUIET
+      onSay?.('guest', L().smoky(g.id), g.id)
+    }
     /** what someone (number `id`) orders, `want` dishes at most: off the menu as listed (each charged and its stock taken), a portion kept
      * warm in the bowl or one cleared away made again where there is (the dine-in's and the takeaway's alike) */
     /** a bowl of rice or miso soup a customer would have had, and none in stock (item 229, the owner's 「明明有白飯 卻沒人點，味僧湯也是」: there was
@@ -2920,6 +2937,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       FACE_IN.gripes = GRIPES.get(g.id)
       FACE_IN.sick = SICK.has(g.id)
       FACE_IN.toilet = WC_GRUMBLE.has(g.id)
+      FACE_IN.smoke = smokeSatIn(g.id)
       const f = faceOf(FACE_IN)
       if (f !== (g.face ?? null)) { g.face = f; faced = true }
     }
@@ -2970,7 +2988,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (WC_GRUMBLE.has(g.id)) gr.add('toilet')
       const waited = (g.firstAte ?? now) - g.since
       if (waited > WAIT_GRIPE_AT) gr.add('wait')
-      onVisit?.({ id: g.id, taste: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, waited, walkedOut: g.state === 'angry', gripes: [...gr] })
+      // (item 1655: and the smoke they sat in, its mean over their stay)
+      const smoke = smokeSatIn(g.id, true)
+      if (smoke >= SMOKE_GRIPE) gr.add('smoke')
+      onVisit?.({ id: g.id, taste: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, waited, walkedOut: g.state === 'angry', gripes: [...gr], smoke })
       GRIPES.delete(g.id)
       GUEST_DRANK.delete(g.id)
       // (item 1553) what they left of what they put down, counted for their place in quarters of a dish as they get up from it: their bitten
@@ -5474,14 +5495,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const p = all[pi]
         if (!present(p) || p.collected || waiting(p)) continue
         const r = p.progress / roast.times[p.id]
-        // (pale smoke while it cooks; once it's burning there's only the black)
-        s += THREE.MathUtils.smoothstep(r, 0.4, 1.05) * 0.32 * (1 - THREE.MathUtils.smoothstep(r, 1.8, 2.2))
+        // (pale smoke while it cooks; once it's burning there's only the black. Item 1655: the fattier the more (game/world/air's smokeOf))
+        s += THREE.MathUtils.smoothstep(r, 0.4, 1.05) * 0.32 * smokeOf(p.id) * (1 - THREE.MathUtils.smoothstep(r, 1.8, 2.2))
         // food left to burn sends up thick black smoke
         b += THREE.MathUtils.smoothstep(r, 2.0, 2.8) * 0.45
       }
       const glow = Math.min(1, heatOf() * 1.5)
       smoke.current += (Math.min(1, s) * glow - smoke.current) * Math.min(1, dt * 0.8)
       if (blackSmoke) blackSmoke.current += (Math.min(1, b) * glow - blackSmoke.current) * Math.min(1, dt * 0.6)
+      // (item 1655: and into the room's air, what isn't drawn up the hood (game/world/air; the hood's own steps it, decor/hearthLamp))
+      AIR.pale = smoke.current
+      AIR.black = blackSmoke ? blackSmoke.current : 0
     }
 
     since.current += delta

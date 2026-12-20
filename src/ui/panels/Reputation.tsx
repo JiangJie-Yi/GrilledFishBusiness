@@ -115,6 +115,12 @@ const REMARK: Record<Remark, [string, string, string][]> = {
     ['竟然有老鼠…不敢再來了', 'ネズミがいた…もう来られない', 'There was a rat… never again'],
     ['店裡衛生太差了', 'お店の衛生がひどい', 'The place is filthy'],
   ],
+  // (item 1655: sat in the grill's smoke, the hood off and the door and window shut (game/world/air))
+  smoke: [
+    ['店裡有點嗆，抽油煙機好像沒開', '店内が煙たい、換気扇が回っていないみたい', 'Smoky inside. The extractor didn’t seem to be on'],
+    ['吃完整身都是煙味', '食べ終わったら全身煙の匂い', 'Came out smelling of smoke'],
+    ['煙太大，眼睛有點刺痛', '煙がひどくて目が痛い', 'Too much smoke, my eyes stung'],
+  ],
 }
 /** which of a remark's ways a visit says it: by who they were and how long they waited and how it tasted, so the same kind of visit isn't
  * always the same words */
