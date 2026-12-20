@@ -111,7 +111,11 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
         <path d="M29.5 15.5c3 3 3.6 10 .4 14.5-1.5 2-3.6 3.4-5.9 3.9 4.5-3 6.5-10 5.5-18.4z" fill={INK} opacity=".07" />
 
         {/* a woman's locks down in front of her ears, from under what's on her head (item 1746) */}
-        {female && <path d={LOCKS} fill={hair} stroke={INK} strokeWidth=".8" strokeLinejoin="round" />}
+        {female && <>
+          <path d={LOCKS} fill={hair} stroke={INK} strokeWidth=".8" strokeLinejoin="round" />
+          {/* (strands down them, inked: an older one's grey locks read in grey too) */}
+          <path d="M16.5 18.6c-.8 3.6-.7 7.6.1 11.2M31.5 18.6c.8 3.6.7 7.6-.1 11.2" stroke={INK} strokeWidth=".5" opacity=".6" fill="none" strokeLinecap="round" />
+        </>}
 
         {/* what's on the head, over their hair */}
         {owner ? (
