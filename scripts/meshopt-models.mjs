@@ -12,9 +12,11 @@
 // nodes, meshes, materials and textures, and every vertex buffer's stride the size of one vertex of its attributes (a padded one,
 // say a 3-byte colour, three would read as an interleaved attribute, which the game's merging and ink outlines can't write into: the
 // ktx2 step's note on item 367). A file that fails, or that comes out no smaller once gzipped (GitHub Pages serves .glb gzipped), is left
-// as it was, and said so. The one thing that isn't byte for byte: meshopt's triangle codec may start a triangle at another of its three
-// corners (the same triangle, the same winding, so the same face normal and the same pixels; a raycast's face.a/b/c come round in
-// another order); the check takes that and nothing else.
+// as it was, and said so. The triangles' indices go in meshopt's index-sequence codec, not its triangle one: the triangle codec starts a
+// triangle at another of its corners as it likes (the same triangle and winding), and that alone moved the last bit of a few pixels on
+// the card (the lucky cat 9, the rice tub 1, of 110,592) and flipped which face won where two lie in one plane (the stools' two cushion
+// colours, both drawn in the check though the game shows one). The sequence codec keeps every index where it was, so the file decodes to
+// the very bytes it was made from and draws the very same pixels.
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
@@ -43,6 +45,19 @@ if (!files.length) { console.error('meshopt-models: no models given'); process.e
 
 await MeshoptDecoder.ready
 await MeshoptEncoder.ready
+/** EXT_meshopt_compression with a primitive's triangles written as an index sequence (the note at the top): glTF-Transform picks the
+ * triangle codec for every triangle list, so its buffer views' mode is put back to INDICES just before they're encoded (its own
+ * _encoderBufferViews, as glTF-Transform 4.5 keeps them; a later one that renames them stops at the check's index comparison, and the
+ * model is left as it was) */
+class MeshoptInOrder extends EXTMeshoptCompression {
+  _prewriteBuffers(context) {
+    for (const key in this._encoderBufferViews ?? {}) {
+      const ext = this._encoderBufferViews[key].extensions?.EXT_meshopt_compression
+      if (ext?.mode === 'TRIANGLES') ext.mode = 'INDICES'
+    }
+    return super._prewriteBuffers(context)
+  }
+}
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
 
 /** every accessor the document reaches, in a fixed walk (so two copies of a file list theirs in the same order) */
@@ -67,15 +82,6 @@ const sameBytes = (a, b) => {
   const x = Buffer.from(a.buffer, a.byteOffset, a.byteLength), y = Buffer.from(b.buffer, b.byteOffset, b.byteLength)
   return x.equals(y)
 }
-/** the same triangles, each maybe started at another of its corners (the same winding) */
-function sameTriangles(a, b) {
-  if (a.length !== b.length || a.length % 3) return false
-  for (let i = 0; i < a.length; i += 3) {
-    const [p, q, r] = [a[i], a[i + 1], a[i + 2]], [u, v, w] = [b[i], b[i + 1], b[i + 2]]
-    if (!((p === u && q === v && r === w) || (p === v && q === w && r === u) || (p === w && q === u && r === v))) return false
-  }
-  return true
-}
 /** what's different between the file and its compressed copy, or null when nothing is */
 function differs(before, after) {
   if (names(before) !== names(after)) return 'names or counts'
@@ -84,7 +90,7 @@ function differs(before, after) {
   for (let i = 0; i < a.length; i++) {
     const [where, x] = a[i], y = b[i][1]
     if (x.getType() !== y.getType() || x.getComponentType() !== y.getComponentType() || x.getNormalized() !== y.getNormalized() || x.getCount() !== y.getCount()) return `${where}: type`
-    if (!sameBytes(x.getArray(), y.getArray()) && !(where.endsWith('indices') && sameTriangles(x.getArray(), y.getArray()))) return `${where}: values`
+    if (!sameBytes(x.getArray(), y.getArray())) return `${where}: values`
   }
   return null
 }
@@ -124,7 +130,7 @@ for (const file of files) {
   const doc = await io.readBinary(new Uint8Array(src))
   if (doc.getRoot().listExtensionsUsed().some((e) => e.extensionName === 'EXT_meshopt_compression')) { await keep('already meshopt', true); continue }
   if (!walk(doc).length) { await keep('no geometry', true); continue }
-  doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })
+  doc.createExtension(MeshoptInOrder).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })
   const bin = Buffer.from(await io.writeBinary(doc))
   const back = await io.readBinary(new Uint8Array(bin))
   const original = await io.readBinary(new Uint8Array(src))
