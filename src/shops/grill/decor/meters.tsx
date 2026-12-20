@@ -388,7 +388,14 @@ export function WaterMeter() {
   const reach = useMemo(() => {
     const hole = model.getObjectByName('WaterHole')
     if (hole) { hole.renderOrder = 1; hole.raycast = NO_RAY }
-    if ((lid as THREE.Mesh).isMesh) { lid.receiveShadow = true; inkModel(lid, () => false, { width: 0.0015, weld: true }) }
+    if ((lid as THREE.Mesh).isMesh) {
+      lid.receiveShadow = true
+      inkModel(lid, () => false, { width: 0.0015, weld: true })
+      // (the lid and its line drawn by themselves, never by the room's merge (scene/render/WorldBatch): the lid, a look of its own with
+      // nothing to merge it with, was drawn by itself, but its line, one of the room's ink, was merged, and as the lid swung open its line
+      // was left lying shut for the lid's first frame (till the merge's watch saw it had moved): a dark slab over the pit at every opening)
+      lid.traverse((o) => { o.userData.noWorld = true })
+    }
     const m = new THREE.Mesh(TIP_REACH, HOLE_MAT)
     m.name = 'WaterTipReach'
     m.visible = false
