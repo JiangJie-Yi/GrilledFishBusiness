@@ -28,6 +28,11 @@ export const buyingNow = (minute: number) => {
 export const hoursBegin = (was: number, now: number) => !inHours(was) && inHours(now)
 /** the hours just over between the minute before and now */
 export const hoursEnd = (was: number, now: number) => inHours(was) && !inHours(now)
+/** (item 1791) the hours over by a tick of the shop's clock: from the minute this tick began at to now, or from the minute the last tick
+ * left the clock at (`seen`; null before the first). The clock set on between two ticks (the sky's button on the clock jumps to the next
+ * dawn at night, the back office's jump, the dev __clock.set) is read already past 04:30 as the tick begins: only the last tick's minute
+ * shows it was crossed, and the shop went on open all day */
+export const hoursEndBy = (seen: number | null, was: number, now: number) => hoursEnd(was, now) || (seen !== null && hoursEnd(seen, now))
 /**
  * Deep night (深夜, the owner's): from midnight till the sky lightens (05:00, game/clock's dawn): the staff tire faster (data/staff's
  * LATE_TIRE, but for the night owls), and they order more (data/guests' LATE_MORE); who comes in is by the part of the night (data/guests'

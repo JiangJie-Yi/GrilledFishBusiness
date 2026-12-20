@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CLOSE_AT, OPEN_AT, PAY, crewPay, dayPay, hoursBegin, hoursEnd, hoursText, inHours, isLate, isNightWork, lateBy, minutesOf, paidSheet, payFor, payRate, tallyPay, type Paid } from '@/game/world/hours'
+import { CLOSE_AT, OPEN_AT, PAY, crewPay, dayPay, hoursBegin, hoursEnd, hoursEndBy, hoursText, inHours, isLate, isNightWork, lateBy, minutesOf, paidSheet, payFor, payRate, tallyPay, type Paid } from '@/game/world/hours'
 
 const at = (h: number, m = 0) => h * 60 + m
 
@@ -14,6 +14,20 @@ feature('固定營業時間 16:30–04:30（12 小時）與深夜模式', () => 
     then('16:29 → 16:30 是開門的那一刻', () => { expect(hoursBegin(at(16, 29), at(16, 30))).toBe(true); expect(hoursEnd(at(16, 29), at(16, 30))).toBe(false) })
     and('04:29 → 04:30 是打烊的那一刻', () => { expect(hoursEnd(at(4, 29), at(4, 30))).toBe(true) })
     and('營業中一分鐘一分鐘走不會重複觸發', () => { expect(hoursBegin(at(20), at(20, 1))).toBe(false); expect(hoursEnd(at(20), at(20, 1))).toBe(false) })
+  })
+  scenario('時鐘被直接設過 04:30（夜裡按時鐘的天色鈕跳到天亮、後台跳時間）也照樣打烊（第 1791 項）', ({ given, then, and, but }) => {
+    given('上一刻走完是 19:00，兩刻之間時鐘被設到隔天 05:00，這一刻從 05:00 走到 05:01', () => {})
+    then('這一刻要打烊', () => { expect(hoursEndBy(at(19), at(5), at(5, 1))).toBe(true) })
+    but('只看這一刻自己的開頭（05:00 → 05:01）看不出來', () => { expect(hoursEnd(at(5), at(5, 1))).toBe(false) })
+    and('從 03:00 設到 05:00 也一樣', () => { expect(hoursEndBy(at(3), at(5), at(5, 1))).toBe(true) })
+    and('第一刻（還沒有上一刻）照舊：04:29 → 04:30 打烊，05:00 → 05:01 不會', () => {
+      expect(hoursEndBy(null, at(4, 29), at(4, 30))).toBe(true)
+      expect(hoursEndBy(null, at(5), at(5, 1))).toBe(false)
+    })
+    and('營業中一分鐘一分鐘走、打烊後再跳時間都不會觸發', () => {
+      expect(hoursEndBy(at(20), at(20), at(20, 1))).toBe(false)
+      expect(hoursEndBy(at(5), at(6, 30), at(6, 31))).toBe(false)
+    })
   })
   scenario('過了午夜 12 點進入深夜模式，到天亮（05:00）', ({ then, and, but }) => {
     then('00:00 起是深夜', () => { expect(isLate(at(0))).toBe(true); expect(isLate(at(3, 30))).toBe(true); expect(isLate(at(4, 59))).toBe(true) })
