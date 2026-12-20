@@ -19,6 +19,7 @@ import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
+import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
 import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/money/till'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import type { CalmSide } from '@/game/guests/calmSide'
@@ -676,21 +677,22 @@ export const handOver = {
     POINTER_HINT.hand++
     const el = e.nativeEvent.target as HTMLElement | null
     // (not over a person stood in front of it with their own pointer (item 643))
-    if (el?.style && !figureCursorOn(el)) el.style.cursor = 'pointer'
+    if (el?.style && !figureCursorOn(el)) setCursor(el, 'point')
   },
   onPointerOut: (e: { nativeEvent: Event; eventObject?: THREE.Object3D }) => {
     if (HOVER.paused) return
     glowLeave(e.eventObject)
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
     const el = e.nativeEvent.target as HTMLElement | null
-    if (el?.style && !POINTER_HINT.hand) el.style.cursor = ''
+    if (el?.style && !POINTER_HINT.hand) setCursor(el, '')
   },
 }
 /** a thing that's only named when pointed at, with nothing to do with it (an omamori, a helmet, an offering): its tag by the pointer, but
- * no glow and the cursor left as it is (the owner's: a glow and a pointing hand say it can be clicked, and these can't) */
+ * no glow and no pointing hand (the owner's: a glow and a pointing hand say it can be clicked, and these can't); the magnifier (item 1672,
+ * scene/interact/cursors' look: only to be read about) */
 export const nameOver = (title: string, hint: string) => ({
-  onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }) },
-  onPointerOut: () => { if (HOVER.paused) return; setTip(null) },
+  onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }); lookOn() },
+  onPointerOut: () => { if (HOVER.paused) return; setTip(null); lookOff() },
 })
 /** `handOver` that also names the thing and says what to do with it, in a tag by the pointer */
 export const tipOver = (title: string, hint: string) => ({
@@ -1947,9 +1949,13 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * seasoning something on the fire (`dabUntil`), how: a pinch of salt rubbed over it, a glaze brushed on, a powder tapped off a spoon (`dab`).
  */
 export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, stand: new THREE.Vector3(), face: new THREE.Vector3(), lean: 0, hold: false, hand: new THREE.Vector3(), seenAt: -1e9, fanUntil: 0,
-  /** his own uchiwa in his hand just now (Boss): the one in the holder on the table taken up for it, not drawn there meanwhile (item 203: two
-   * fans, his out of nothing and the table's still in its holder) */
+  /** his own uchiwa in his hand just now, fanning the coals (Boss; what he says reads it): the one from the holder on the table (item 203: two
+   * fans, his out of nothing and the table's still in its holder); whether it's out of its holder, and that one not drawn, is `fanOut`'s
+   * (item 1561: kept at his waist between bouts; and this while it's on its way to his hand or back too: the torch waits for him till then) */
   fanning: false,
+  /** (item 1561) his uchiwa out of its holder: at his waist, in his hand, or on its way between them and it (Boss, game/staff/bossFan); the
+   * one stood in the holder isn't drawn meanwhile, nor taken up by the player */
+  fanOut: false,
   /** the fan stood in its holder (Decor's Fan) while it's there, not in the player's hand: shown or hidden by the owner the frame he takes it
    * up or puts it back (item 522: read in the fan's own frame, before his, it came a frame late: both drawn as he took it, neither as he put
    * it back) */

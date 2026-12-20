@@ -196,8 +196,17 @@ export function useModel(url: string, root: string, own: Record<string, THREE.Ma
       m.receiveShadow = !own[src.name]
     })
     inkModel(r, (m) => skipInk.test(m.name) || !!own[(m.material as THREE.Material).name], { width: 0.0015, weld: true })
-    // (what moves (the pointer) or changes colour on its own (the light) kept out of the batch: drawn by itself)
-    const apart = keepOut.map((n) => { const o = r.getObjectByName(n)!; o.removeFromParent(); return o })
+    // (what moves (the pointer) or changes colour on its own (the light) kept out of the batch: drawn by itself; a part the model doesn't
+    // have, an empty stand-in in its place, said in the console: the page still held the old waterDispenser.glb, without the taps and the
+    // cup, the moment the code that wants them came in, and the whole page fell over on it (item 1722))
+    const apart = keepOut.map((n) => {
+      const o = r.getObjectByName(n)
+      if (o) { o.removeFromParent(); return o }
+      console.warn(`useModel: ${url} has no "${n}"; an empty stand-in in its place`)
+      const stand = new THREE.Object3D()
+      stand.name = n
+      return stand
+    })
     return { model: r, apart }
   // (made once for the model: what's passed in is the module's own, the same each time)
   // eslint-disable-next-line react-hooks/exhaustive-deps
