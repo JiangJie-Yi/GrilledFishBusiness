@@ -7,7 +7,9 @@ import { bakeable, letGoOf } from '@/scene/render/StaticBatch'
 import { atlasModel } from '@/scene/render/atlasMerge'
 import { warmLater } from '@/scene/render/Prewarm'
 import { baseName } from './tuning'
-import { type Piece } from './piece'
+// (item 1795: types only, so not an import when it runs: as `import { type … }` it stayed one (tsconfig's verbatimModuleSyntax) and piece.tsx
+// and pieceLook.tsx, each importing the other, ran each other again in hot updates, a page reload now and then as a circular import)
+import type { Piece } from './piece'
 import { CHAR_COLOR } from './tools'
 
 type Uniform = { value: number }
