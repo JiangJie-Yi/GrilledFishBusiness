@@ -13,6 +13,7 @@ import { SHOP } from '@/game/world/shopState'
 import { setClock } from '@/ui/kit/clockStore'
 import { RESUME_KEY, SAVE_OFF, TAB_RESUME } from '@/ui/kit/saveStore'
 import { drawerFrom } from '@/game/money/till'
+import { newSafeBox, safeFrom } from '@/game/money/safeBox'
 import { TILL_CASH } from '@/shops/grill/bar'
 
 export const SAVE_KEY = 'canteen-save'
@@ -47,8 +48,9 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
    * applied for the jobs (made at random each visit: the staff taken on are some of them) */
   menuBy?: Record<string, Entry[]>; clock?: Clock; lang?: Lang; candidates?: typeof CANDIDATES; rolls?: { day: number; left: number }
   /** (kept across a lost 3D view and between visits) the till's drawer, as it was (an older one's coin rolls let go: item 204, there are none
-   * now) */
-  till?: { drawer: unknown; rolls?: unknown }
+   * now); (item 1639) what's in the safe upstairs (game/money/safeBox: where the cash is, nothing booked by it; a game kept from before it
+   * has none: empty) */
+  till?: { drawer: unknown; rolls?: unknown; safe?: unknown }
   /** (item 1480) the auto-run on or not; the customers come in, today and all told; the shop open when it was kept */
   auto?: boolean; served?: { today: number; total: number }; open?: boolean
   /** (item 1480) the business day the day's tip was put off (guide's tipPut) */
@@ -90,5 +92,8 @@ export const SAVED: Saved | null = (() => {
   // lost, and the float and the rolls there to be taken again)
   const drawer = drawerFrom(back?.till?.drawer)
   if (drawer) TILL_CASH.drawer = drawer
+  // (item 1639: and what's in the safe upstairs, his bag empty)
+  const safe = safeFrom(back?.till?.safe)
+  if (safe !== null) TILL_CASH.box = newSafeBox(safe)
   return back
 })()
