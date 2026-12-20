@@ -1,10 +1,11 @@
 // (item 1140: out of App.tsx) the ledger, the cash in hand and the day by its takings
-import { useCallback, useState, useRef } from 'react'
+import { useCallback, useState, useRef, type SetStateAction } from 'react'
 import { SAVED } from '@/app/saved'
 import { SHOP_COST, cashInHand, savingsOf, retire } from '@/game/money/economy'
 import { type Tab, owedAtTill } from '@/game/money/till'
 import { type Entry, oneOfEach } from '@/data/recipes'
 import { entriesBySection } from '@/data/kitchenDishes'
+import { capSides } from '@/game/kitchen/sideDish'
 
 export function useMoneyCore() {
   // how many customers came in, today (since midnight on the game's clock) and all told (the day itself is the clock's, shown under the round
@@ -28,7 +29,16 @@ export function useMoneyCore() {
   // 研發菜單: what's on each shop's menu (nothing to begin with: it's worked out with the shop closed)
   // (each shop's menu kept in its sections' order (item 470), a saved one put in it as it's loaded)
   // (and one of each dish: a menu saved with the same dish twice, its seasonings in another order (miso and soy, soy and miso), keeps the first)
-  const [menuBy, setMenuBy] = useState<Record<string, Entry[]>>(() => Object.fromEntries(Object.entries(SAVED?.menuBy ?? {}).map(([k, v]) => [k, entriesBySection(oneOfEach(v))])))
+  // (item 1673, the owner's 「標價要注意不要有小菜價格大於主菜」: every change to a menu, whoever makes it (a dish put up or taken off, a price
+  // changed, the cooks' menu), with its small plates kept at or under its cheapest main (game/kitchen/sideDish's capSides); a saved one too)
+  const [menuBy, setMenuRaw] = useState<Record<string, Entry[]>>(() => Object.fromEntries(Object.entries(SAVED?.menuBy ?? {}).map(([k, v]) => [k, capSides(entriesBySection(oneOfEach(v)))])))
+  const setMenuBy = useCallback((next: SetStateAction<Record<string, Entry[]>>) => setMenuRaw((m) => {
+    const n = typeof next === 'function' ? next(m) : next
+    let changed = false
+    const out: Record<string, Entry[]> = {}
+    for (const [k, v] of Object.entries(n)) { const c = capSides(v); out[k] = c; if (c !== v) changed = true }
+    return changed ? out : n
+  }), [])
   const entriesOf = (id: string) => menuBy[id] ?? []
   // how many of each dish on the menu have been ordered (for the menu board while open)
   const [entryCount, setEntryCount] = useState<Record<string, number>>({})

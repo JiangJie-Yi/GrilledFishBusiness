@@ -108,6 +108,8 @@ export const COST_SHARE: Record<string, number> = {
   // (the kitchen's dishes (data/kitchenDishes): their own food's share, their eggs, oil and nori bought apart (supplies' GARNISH))
   // (item 1362: the fries and the tempura none: they cost what they're made of, `madeOf`)
   Tamagoyaki: 0.12, Omurice: 0.2, HandRoll: 0.28, EggDropSoup: 0.12,
+  // (item 1673: the small plates, cheap to make, as an izakaya's otsumami are)
+  Edamame: 0.22, Hiyayakko: 0.2, Tsukemono: 0.25,
 }
 /** the share for anything not in the list */
 export const COST_SHARE_ELSE = 0.29
