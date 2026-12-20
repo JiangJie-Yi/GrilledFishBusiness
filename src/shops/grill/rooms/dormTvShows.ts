@@ -3,6 +3,8 @@
 // sea's bottom), the picture coming on out of a line and going off into one, a moment's static as the channel's changed, its number in the
 // corner a while. Plain canvas drawing (no React, no three): DormRoom puts it on the screen.
 
+import type { Lang } from '@/data/i18n'
+import { FACE } from '@/shops/grill/dining/doorTvShows'
 type G = CanvasRenderingContext2D
 /** the canvas's size (the screen's 0.63 by 0.35 of the room's metres: 16 by 9 near enough) */
 export const TV_W = 288
@@ -10,6 +12,13 @@ export const TV_H = 160
 /** (item 1736, the owner's 「電視品質提升，樓上與樓下都要」: 288 dots across a 0.79 m screen blurred its words) its canvas twice as many dots
  * each way, the drawing as it was (scaled by this as it's made) */
 export const TV_PIX = 2
+
+/** (item 1736) the news' words: the evening's headlines as the set over the shop's door reads them (game/world/doorTv's headlinesAt), put
+ * here by DormRoom as it draws; the strip under the newsreader one of them a while each, the ticker under it all of them going by */
+const NEWS: { list: readonly { text: string }[]; lang: Lang } = { list: [], lang: 'zh' }
+export function tvNews(list: readonly { text: string }[], lang: Lang) { NEWS.list = list; NEWS.lang = lang }
+const NEWS_TAB: Record<Lang, string> = { zh: '新聞', ja: 'ニュース', en: 'NEWS' }
+const HEAD_S = 7, TICK_PX = 30, TICK_GAP = 24
 const W = TV_W, H = TV_H
 
 /** each channel's name (the set's tag says it) and the colour its picture throws about it (the glow round the set) */
@@ -101,14 +110,29 @@ function news(g: G, t: number) {
   g.fillStyle = '#c5d3e7'; g.fillRect(18, 100, 150, 22)
   g.fillStyle = '#9fb2cf'; g.fillRect(18, 100, 150, 3)
   // (the strip under them: a red tab, lines of what's being said; the ticker running under it)
+  // (item 1736: their words, as the set downstairs has them, where grey lines stood for them)
+  const face = FACE[NEWS.lang], list = NEWS.list
   g.fillStyle = '#f4f6fa'; g.fillRect(0, 122, W, 21)
   g.fillStyle = '#c8303a'; g.fillRect(0, 122, 42, 21)
-  g.fillStyle = '#ffffff'; g.fillRect(9, 129, 24, 7)
-  g.fillStyle = '#97a4b8'; g.fillRect(52, 127, 150, 5); g.fillRect(52, 135, 96, 4)
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = '#ffffff'
+  g.font = `700 ${NEWS.lang === 'zh' ? 10 : 8}px ${face}`
+  g.fillText(NEWS_TAB[NEWS.lang], 21, 133, 38)
+  g.textAlign = 'left'; g.fillStyle = '#1c2a44'; g.font = `700 11px ${face}`
+  if (list.length) g.fillText(list[Math.floor(t / HEAD_S) % list.length].text, 49, 133, W - 55)
   g.fillStyle = '#0c1a33'; g.fillRect(0, 143, W, 17)
-  g.fillStyle = '#e6eef9'
-  const run = (t * 38) % 64
-  for (let x = -run; x < W; x += 64) g.fillRect(x, 149, 40, 4)
+  g.fillStyle = '#e6eef9'; g.font = `600 10px ${face}`
+  if (list.length) {
+    // (the whole round of them one after another, a dot between, going by from the right; as many rounds as fill the strip)
+    let round = 0
+    for (const h of list) round += g.measureText(h.text).width + TICK_GAP
+    let x = W - ((t * TICK_PX) % round) - round
+    for (; x < W; ) for (const h of list) {
+      const w = g.measureText(h.text).width
+      if (x + w > 0 && x < W) g.fillText(h.text, x, 152)
+      g.fillStyle = '#f2c230'; if (x + w + TICK_GAP / 2 > 0 && x + w < W) dot(g, x + w + TICK_GAP / 2, 152, 2); g.fillStyle = '#e6eef9'
+      x += w + TICK_GAP
+    }
+  }
   if (Math.floor(t * 1.4) % 2 === 0) { g.fillStyle = '#ff3d3d'; dot(g, 13, 11, 4) }
 }
 

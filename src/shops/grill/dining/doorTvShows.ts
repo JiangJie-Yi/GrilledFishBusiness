@@ -22,7 +22,7 @@ export const TICK_ROWS = 36, TICK_W = 1024, TICK_LABEL = 0.15, TICK_SPEED = 64
 type G = CanvasRenderingContext2D
 
 // ------------------------------------------------------------------------------------------------ words and shapes
-const FACE: Record<Lang, string> = {
+export const FACE: Record<Lang, string> = {
   zh: '"Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif',
   ja: '"Yu Gothic UI", "Meiryo", "Hiragino Sans", "Noto Sans JP", sans-serif',
   en: '"Segoe UI", "Helvetica Neue", Arial, sans-serif',

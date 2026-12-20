@@ -25,6 +25,7 @@ import { heard } from '@/scene/interact/sfx'
 import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { StaffFigure, YUKATA_URLS } from '@/scene/people/StaffFigure'
 import { isFigureHit } from '@/scene/people/FigureHit'
+import { headlinesAt } from '@/game/world/doorTv'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
 import { SAFE_DROP, crouchOf, dialOf, doorOf, reachOf, safeBeat, type SafeNow } from '@/game/staff/safeTrip'
@@ -42,7 +43,7 @@ import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart,
 import { BOSS_RESTLESS, RESTLESS_TOSS, SIGH, WORRY, elbowsPose, restlessFace, sighBreath } from '@/game/staff/bossWorry'
 import { typeTimes } from '@/game/world/speechPace'
 import { coolerDoorSound, knockSound, latchSound, plipSound, slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound, washSplash } from '@/shops/grill/sounds/restroomSound'
-import { TV_H, TV_PIX, TV_SHOWS, TV_W, drawTv, tvBusy, type TvPicture } from './dormTvShows'
+import { TV_H, TV_PIX, TV_SHOWS, TV_W, drawTv, tvNews, tvBusy, type TvPicture } from './dormTvShows'
 import { doorAlong } from '@/shops/grill/kitchen/ServeCounter'
 import { getEdit } from '@/shops/grill/edit'
 import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
@@ -1729,6 +1730,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     tvSet(set.on)
     const t = performance.now() / 1000, busy = tvBusy(DORM_TV, t)
     if (DORM_TV.on ? busy || t - tv.last >= 1 / 12 : busy || !tv.dark) {
+      // (item 1736: the news reads the evening's headlines, the set downstairs' (the same list while it's the same, asked every frame))
+      if (DORM_TV.ch === 0) { const ck = getClock(), lang = langNow(); tvNews(headlinesAt(ck.day, ck.minute, lang), lang) }
       drawTv(tv.g, DORM_TV, t)
       tv.tex.needsUpdate = true
       tv.last = t
