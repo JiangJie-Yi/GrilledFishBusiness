@@ -34,3 +34,10 @@ export const CANDLE_NO_CANDLE: Lines = {
   ja: ['石灯籠のろうそくが燃え尽きて、予備もない。在庫から補充しておいてくれ。', '替えのろうそくがない。今夜は石灯籠に火が入れられないな。'],
   en: ["The stone lantern's candle is burnt down and there's no spare. Restock candles from the stock.", "No candle to put in. The stone lantern stays dark until we get some."],
 }
+/** (item 1764, the owner's 「下雨天人在外面應該要撐傘」) he'd set out, but it's raining: he waits for it to stop (a candle out there in the rain,
+ * and him out in it), and goes then */
+export const CANDLE_RAIN: Lines = {
+  zh: ['外面在下雨，石燈籠等雨停了再去點。', '雨還在下，蠟燭點了也會被打熄，等雨停再去。'],
+  ja: ['外は雨だな。石灯籠は雨が上がってから点けに行こう。', 'まだ降ってる。今点けても消えちまう、止んでからにしよう。'],
+  en: ["It's raining out. I'll light the stone lantern once it stops.", "Still raining: it'd only go out. I'll light it when it stops."],
+}

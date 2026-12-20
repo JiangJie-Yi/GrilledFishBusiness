@@ -3,6 +3,7 @@ import { feature, scenario } from './bdd'
 import {
   COAT_COLOURS, COAT_OFF_S, COAT_ON_S, STAND_SLOTS, UMB_COLOURS, UMB_IN_S, coatOf, coatOffBeat, coatOnBeat, freeSlot, gearOf, newCoatPose,
   newUmbPose, umbInBeat, umbOutBeat, umbOutS, umbrellaOf, UMB_DOOR_S, UMB_HAND, UMB_TAKE_S, furledHold, turnOverY,
+  umbFoldBeat, foldOf, FOLD_AT, FOLD_S, VINYL,
 } from '@/game/guests/rainGear'
 import { DOOR_GROUND, DOOR_STOPS, doorStandY } from '@/game/world/doorGround'
 import { DOOR_LANE } from '@/shops/grill/bar'
@@ -12,12 +13,13 @@ const ids = Array.from({ length: 400 }, (_, i) => i + 1)
 feature('客人的傘與雨衣（第 623 項第三段）', () => {
   scenario('下雨時進門的客人帶傘或穿雨衣；提公事包的不穿雨衣', ({ then, and }) => {
     then('不下雨就什麼都沒有', () => { for (const id of ids) expect(gearOf(id, 0, false)).toBe(null) })
-    and('下雨時傘最多，雨衣其次，也有什麼都沒帶的', () => {
+    // (item 1764, the owner's 「下雨天人在外面應該要撐傘」)
+    and('下雨時傘最多，雨衣其次，沒有人什麼都沒帶', () => {
       const g = ids.map((id) => gearOf(id, 1, false))
       const n = (k: string | null) => g.filter((x) => x === k).length
       expect(n('umbrella')).toBeGreaterThan(n('coat'))
       expect(n('coat')).toBeGreaterThan(0)
-      expect(n(null)).toBeGreaterThan(0)
+      expect(n(null)).toBe(0)
     })
     and('提公事包的人改帶傘', () => { for (const id of ids) expect(gearOf(id, 1, true)).not.toBe('coat') })
   })
@@ -135,5 +137,23 @@ feature('客人的傘與雨衣（第 623 項第三段）', () => {
       expect(w.p.worn).toBe(true)
       expect(w.p.bundle).toBe(0)
     })
+  })
+})
+
+// (item 1764, the owner's 「下雨天人在外面應該要撐傘」)
+feature('沒帶傘進來、走的時候在下雨的客人（第 1764 項）', () => {
+  scenario('走出門外，從包包拿出折疊傘、舉起來打開，打開了才走', ({ then, and }) => {
+    then('拿出來以前手上沒有傘；拿出來時是收著、傘尖朝上', () => {
+      const p = umbFoldBeat(FOLD_AT, newUmbPose())
+      expect(p.open).toBe(0)
+      expect(p.flip).toBe(0)
+      expect(p.inStand).toBe(false)
+    })
+    and('慢慢打開，到 FOLD_S 全開', () => {
+      let last = -1
+      for (let t = FOLD_AT; t <= FOLD_S + 0.2; t += 0.05) { const o = umbFoldBeat(t, newUmbPose()).open; expect(o).toBeGreaterThanOrEqual(last); last = o }
+      expect(umbFoldBeat(FOLD_S, newUmbPose()).open).toBe(1)
+    })
+    and('折疊傘不是透明塑膠傘（那是長傘）', () => { for (const id of ids) expect(foldOf(id)).not.toBe(VINYL) })
   })
 })

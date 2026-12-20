@@ -53,15 +53,17 @@ feature('天氣（第 623 項）', () => {
     and('雨天：不再另外拉長', (w) => { expect(showerGap(w.rainDay as Weather, 20 * 60)).toBe(1) })
   })
 
-  scenario('下雨時進門的客人多半帶傘、一些穿雨衣、少數什麼都沒有；不下雨時都沒有', ({ given, then, and }) => {
+  // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: none any more with nothing over them; as soon as the rain's seen)
+  scenario('下雨時進門的客人帶傘或穿雨衣，沒有人淋雨；不下雨時都沒有', ({ given, then, and }) => {
     given('兩百位客人在大雨中進門', (w) => { w.gear = Array.from({ length: 200 }, (_, i) => rainGear(i + 1, 0.9)) })
     then('帶傘的最多', (w) => {
       const g = w.gear as ReturnType<typeof rainGear>[]
       const n = (x: ReturnType<typeof rainGear>) => g.filter((y) => y === x).length
       expect(n('umbrella')).toBeGreaterThan(n('coat'))
       expect(n('coat')).toBeGreaterThan(0)
-      expect(n(null)).toBeGreaterThan(0)
+      expect(n(null)).toBe(0)
     })
+    and('看得到雨（剛下、快停的毛毛雨）就要帶', () => { for (let i = 1; i < 50; i++) expect(rainGear(i, 0.05)).not.toBe(null) })
     and('沒下雨：沒有人帶', () => { for (let i = 1; i < 50; i++) expect(rainGear(i, 0)).toBe(null) })
   })
 

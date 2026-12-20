@@ -31,7 +31,7 @@ import * as THREE from 'three'
 import {
   COAT_HANG_S, COAT_OFF_S, COAT_ON_S, COAT_TAKE_S, HOOK_SLOTS, coatHangBeat, coatTakeBeat, STAND_SLOTS as UMB_SLOTS, UMB_CLOSE_AT, UMB_DOOR_S, UMB_IN_S, UMB_PUT_S, UMB_TAKE_S, coatOffBeat, coatOnBeat,
   freeSlot, newCoatPose, umbInBeat, umbOutBeat, umbOutS, BLOW_DRIFT, BLOW_FURL_S, BLOW_GUST, BLOW_HURRY, BLOW_S, BLOWN_SHARE, FURL_SHARE,
-  blowDrift, blowLean, umbBlowBeat, type UmbPose
+  blowDrift, blowLean, umbBlowBeat, type UmbPose, umbFoldBeat, foldOf, FOLD_AT, FOLD_S
 } from '@/game/guests/rainGear'
 import type { GearAt } from '@/scene/people/rainGear3D'
 import { WIND_NOW, WIND_W } from './guestbar/windNow'
@@ -149,7 +149,7 @@ import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTic
 import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
-import { businessDay } from '@/game/world/weather'
+import { businessDay, RAIN_GEAR } from '@/game/world/weather'
 import { MAKE_S, SOUP_BOWLS, emptyPot, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SeatBowls, fillRice, fillSoup, holdBowls, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
@@ -6744,7 +6744,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const take = s.umbLeave ? (toDoor - inAt) / v : -1
         if (s.umbLeave && g && take >= 0) {
           const ga = gearAtOf(s)
-          s.outWet ??= RAIN_NOW.k > 0.15
+          s.outWet ??= RAIN_NOW.k > RAIN_GEAR
           if (d >= lp.len - 0.005) s.outT = s.outT === undefined ? 0 : s.outT + tick(dt)
           const ot = s.outT !== undefined ? UMB_TAKE_S + s.outT : Math.min(take, UMB_TAKE_S)
           const pose = umbOutBeat(ot, s.outWet, ga.pose)
@@ -6760,6 +6760,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const far = Math.hypot(st.x - g.position.x, st.z - g.position.z)
             if (far > 1e-4) g.position.addScaledVector(GEAR_Q.set(st.x - g.position.x, 0, st.z - g.position.z).divideScalar(far), Math.max(0, far - 0.42) * 0.6 * pose.reach)
           }
+        }
+        // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: come in dry, going out into the rain with no umbrella in the stand and no raincoat:
+        // whether, fixed as they come up to the door (as the door's pull); out past it, stopped on the step, a folding one out of their bag, up
+        // over them and opened (game/guests/rainGear's umbFoldBeat), and only then on (and faded))
+        if (doorLead.len && s.foldOut === undefined && toDoor >= inAt) s.foldOut = !s.umbLeave && s.gear !== 'coat' && RAIN_NOW.k > RAIN_GEAR
+        if (s.foldOut && g && d >= lp.len - 0.005) {
+          const ga = gearAtOf(s)
+          s.foldT = (s.foldT ?? -tick(dt)) + tick(dt)
+          umbFoldBeat(s.foldT, ga.pose)
+          ga.umb = s.foldT >= FOLD_AT ? foldOf(s.id) : -1
+          ga.standAt = null
+          if ((s.umbSaid ?? 0) < 3 && s.foldT >= FOLD_AT + 0.15) { s.umbSaid = 3; umbrellaSound(g.getWorldPosition(GEAR_P), 'open') }
         }
         // (at the till, facing it: the register's reading follows what they owe)
         // (waiting to pay: on the way out and not yet past the till)
@@ -6780,7 +6792,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const leaveFade = doorLead.len ? 0.3 : 0.9
         // (item 623: not while they're at the stand taking their umbrella: they fade once they've it in hand, open or furled)
         // (item 700: taken out just inside, and raining, not till it's opened out past the door)
+        // (item 1764: nor while their folding one's coming out and opening)
         const atStand = (!!s.umbLeave && (s.umbIn || (!!s.outWet && (s.outT ?? 0) < umbOutS(true) - UMB_TAKE_S))) || (!!s.hookLeave && !!s.coatHung)
+          || (!!s.foldOut && (s.foldT ?? 0) < FOLD_S)
         if (atStand) s.fadeT = 0
         else if (lp.len - d < leaveFade) s.fadeT = (s.fadeT ?? 0) + dt
         s.fade = Math.max(0, Math.min(1, Math.max((lp.len - d) / leaveFade, 1 - (s.fadeT ?? 0) / FADE_S)))

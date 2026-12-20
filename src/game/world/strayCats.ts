@@ -25,6 +25,7 @@
  * a look round.
  */
 import { skyAt } from './clock'
+import { RAIN_GEAR } from './weather'
 import { BEG_WAIT, begSpot } from './catFeed'
 import { LEAP_G, PERCH, PLAY_RUN, PLAY_S, ROLL_REACH, catLeap, perchSpots, type CatLid, type Leap } from './catPlay'
 
@@ -214,9 +215,10 @@ export function catYield(cat: CatPoint, dir: CatPoint, people: readonly CatPoint
 // ---- (item 1281) keeping out of the rain
 
 /** how hard it has to rain (weather's rainAt as the shop front has it, eased: guestbar/shopFront's RAIN_NOW) for a cat out there to make for
- * cover: as hard as has the customers coming in under umbrellas (weather's rainGear); how little before it's over for a cat (not on and off
- * as it hovers about the one line); how long it's been that before one sat out under the eave comes out (s: a lull isn't the end of it) */
-export const RAIN_WET = 0.15, RAIN_DRY = 0.08, DRY_S = 4
+ * cover: as hard as has the customers coming in under umbrellas (weather's rainGear: item 1764, as soon as it's seen, RAIN_GEAR); how little
+ * before it's over for a cat (not on and off as it hovers about the one line: half that); how long it's been that before one sat out under
+ * the eave comes out (s: a lull isn't the end of it) */
+export const RAIN_WET = RAIN_GEAR, RAIN_DRY = RAIN_GEAR / 2, DRY_S = 4
 /** whether it's raining, for a cat, as it was (`was`) */
 export const catWet = (rain: number, was: boolean) => (was ? rain >= RAIN_DRY : rain >= RAIN_WET)
 /** sat out under the eave: how long at most while it keeps on (s, of the game's pace; then it hurries on through it, as one passing in the

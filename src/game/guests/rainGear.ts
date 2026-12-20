@@ -31,18 +31,16 @@ export const COAT_LEAN: Partial<Record<GuestKind, number>> = {
   constructionWorker: 0.8, marketWorker: 0.75, kid: 0.5, offShiftChef: 0.35,
   salaryman: 0.08, officeLady: 0.06, civilServant: 0.08, yukataLady: 0.03, taxiDriver: 0.05, maidCoser: 0.1,
 }
-/** on a typhoon's day an umbrella's blown inside out: more come in a raincoat (by COAT_TYPHOON, to COAT_MOST), and fewer with nothing
- * (TYPHOON_BARE of those who'd have come so) */
-export const COAT_TYPHOON = 1.6, COAT_MOST = 0.92, TYPHOON_BARE = 0.3
+/** on a typhoon's day an umbrella's blown inside out: more come in a raincoat (by COAT_TYPHOON, to COAT_MOST). (Item 1764: none with nothing
+ * any more, on any wet day: TYPHOON_BARE, fewer of them on a typhoon's, went with them) */
+export const COAT_TYPHOON = 1.6, COAT_MOST = 0.92
 export const coatLean = (kind: GuestKind | undefined) => (kind === undefined ? COAT_USUAL : COAT_LEAN[kind] ?? (RIDER_KINDS.has(kind) ? COAT_RIDER : COAT_USUAL))
 
-/** what a customer coming in now has against the rain: none when the weather has them with nothing (game/world/weather's rainGear: its
- * share's theirs alone); else a raincoat or an umbrella by their kind (coatLean, more of them on a typhoon's day), but one carrying a
- * briefcase brings an umbrella rather than a raincoat (their left hand's the briefcase's) */
+/** what a customer coming in now has against the rain: none when it isn't raining (game/world/weather's rainGear); else a raincoat or an
+ * umbrella by their kind (coatLean, more of them on a typhoon's day), but one carrying a briefcase brings an umbrella rather than a raincoat
+ * (their left hand's the briefcase's) */
 export function gearOf(id: number, rain: number, briefcase: boolean, kind?: GuestKind, typhoon = false): 'umbrella' | 'coat' | null {
-  let g = rainGear(id, rain)
-  if (!g && typhoon && rain >= 0.15 && unit2(id, 16) >= TYPHOON_BARE) g = 'umbrella'
-  if (!g) return null
+  if (!rainGear(id, rain)) return null
   const coat = unit2(id, 15) < Math.min(COAT_MOST, coatLean(kind) * (typhoon ? COAT_TYPHOON : 1))
   return coat && !briefcase ? 'coat' : 'umbrella'
 }
@@ -191,6 +189,22 @@ export function umbOutBeat(t: number, raining: boolean, p: UmbPose): UmbPose {
   p.open = raining ? ss(t, 1.45, 1.95) : 0
   return p
 }
+
+/**
+ * (Item 1764, the owner's 「下雨天人在外面應該要撐傘」) Going out into the rain with no umbrella in the stand and no raincoat (they came in
+ * dry): out past the door, stopped on the step, a folding one out of their bag, up over them and opened (as one does who keeps one in it),
+ * on the beat's own clock `t` (s): nothing in the hand till FOLD_AT (its getting out), then held up furled, tip up, opened from FOLD_OPEN
+ * to FOLD_S; they go on (and fade) once it's open. Writes into `p`; whether there's one in the hand yet is `t >= FOLD_AT`.
+ */
+export const FOLD_AT = 0.3, FOLD_OPEN = 0.45, FOLD_S = 0.95
+export function umbFoldBeat(t: number, p: UmbPose): UmbPose {
+  p.flip = 0; p.shake = 0; p.reach = 0; p.lift = 0; p.turn = 0; p.inStand = false
+  p.open = ss(t, FOLD_OPEN, FOLD_S)
+  return p
+}
+/** (item 1764) a folding umbrella's colour (UMB_COLOURS): theirs (umbrellaOf), but none's the clear vinyl kind (that's the long one bought
+ * at a shop: a folding one's cloth), black for those */
+export const foldOf = (id: number) => { const c = umbrellaOf(id); return c === VINYL ? UMB_COLOURS.findIndex((u) => u.name === 'black') : c }
 
 /** a raincoat's moment: whether it's on them; their hands at its collar, spread out and back as it's shrugged off (or on), folding it in
  * front (0..1 each); the folded coat: 0 none, 1 between their hands, 2 in their left hand.

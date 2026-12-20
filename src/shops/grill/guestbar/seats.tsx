@@ -161,6 +161,9 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   outT?: number; outWet?: boolean; gearAt?: GearAt
   /** (item 700) going out, whether they'll take their umbrella out of the stand at the stop just in from the door: fixed as they set off */
   umbLeave?: boolean
+  /** (item 1764) going out into the rain with nothing of theirs over them (come in dry): a folding one out of their bag on the step (fixed as
+   * they come up to the door), and how long since they stopped out there with it (s) */
+  foldOut?: boolean; foldT?: number
   /** (item 623) going out, whether they'll put their raincoat on at the step: fixed as they set off */
   coatLeave?: boolean
   /** (item 623) the last of their door moment's sounds played (closed, shaken; taken out, opened), so each plays once */

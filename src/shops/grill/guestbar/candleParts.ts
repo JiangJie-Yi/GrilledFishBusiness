@@ -32,6 +32,8 @@ export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
   rattle: 0,
   /** (item 1652) the night the owner last said there was nothing to light it with (once a night: lanternRound.tsx) */
   lackNight: -1,
+  /** (item 1764) the night he last said he'd wait for the rain to stop before he goes out to it (once a night: lanternRound.tsx) */
+  rainNight: -1,
   /** (item 1652) the spare candle lying at the fire box's back (one of those in stock: none there, none shown; set only while its door's
    * shut, so it's never seen to come or go), and the stub set aside in its corner as a new one's put in (its height, the model's units; 0
    * none: gone, tidied away, once the door's shut) and the spent match laid on its floor (likewise) */
