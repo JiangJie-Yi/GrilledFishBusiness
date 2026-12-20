@@ -23,6 +23,8 @@ export const TOSS = {
   /** the push the other way first (of the turn) and the settle past where it stops (of the turn) */
   push: 0.12, settle: 0.1,
 }
+/** (item 1635) how he turns over as TOSS's, its times any (lying awake: game/staff/bossWorry's RESTLESS_TOSS) */
+export type TossSet = Omit<typeof TOSS, 'every' | 'hold'> & { every: readonly [number, number]; hold: readonly [number, number] }
 /** between words in his sleep (s); how long they stay up (s) */
 export const SLEEP_TALK = { every: [24, 70] as const, up: 4.5 }
 
@@ -33,7 +35,7 @@ const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t 
 
 /** how far over he is (-1 on his side to the wall .. 0 on his back .. 1 to the room) `t` seconds into turning from `from` to `to`: a little
  * the other way first, eased over, a touch past and back; `to` from `move` on */
-export function rollAt(from: number, to: number, t: number, s = TOSS) {
+export function rollAt(from: number, to: number, t: number, s: TossSet = TOSS) {
   const k = Math.min(1, Math.max(0, t / s.move))
   if (k >= 1) return to
   const d = to - from
@@ -44,7 +46,7 @@ export function rollAt(from: number, to: number, t: number, s = TOSS) {
 }
 
 /** how far up he heaves (0..1, of TOSS.heave) `t` seconds into a turn: up as he goes over, down as he settles */
-export const heaveAt = (t: number, s = TOSS) => (t >= 0 && t < s.move ? Math.sin(Math.PI * (t / s.move)) : 0)
+export const heaveAt = (t: number, s: TossSet = TOSS) => (t >= 0 && t < s.move ? Math.sin(Math.PI * (t / s.move)) : 0)
 
 /** his face's turn on its pillow (radians, the room's way +) at `r` over (-1..1), on his back `back` (Boss's SLEEP_TURN: to the room) */
 export const faceTurn = (r: number, back: number, s = TOSS) => (r >= 0 ? back + (s.room - back) * r : back - (s.wall + back) * -r)
@@ -57,22 +59,24 @@ export const nextSide = (was: number, last: number) => (was !== 0 ? 0 : last > 0
  * till the next turn and the next words (s), the last words' index */
 export type TossNow = { from: number; to: number; t: number; last: number; next: number; talk: number; line: number }
 
-/** a new night's: on his back, settled; his first turn and words a while off (`r1`, `r2` 0..1; `r3` the side he'll turn to first) */
-export const tossStart = (r1: number, r2: number, r3: number): TossNow => ({
-  from: 0, to: 0, t: TOSS.move, last: r3 < 0.5 ? 1 : -1, next: nextIn(TOSS.every, r1), talk: nextIn(SLEEP_TALK.every, r2), line: -1,
+/** a new night's: on his back, settled; his first turn and words a while off (`r1`, `r2` 0..1; `r3` the side he'll turn to first). (Item
+ * 1635: `s` how he turns over: lying awake, game/staff/bossWorry's RESTLESS_TOSS) */
+export const tossStart = (r1: number, r2: number, r3: number, s: Pick<TossSet, 'every' | 'move'> = TOSS): TossNow => ({
+  from: 0, to: 0, t: s.move, last: r3 < 0.5 ? 1 : -1, next: nextIn(s.every, r1), talk: nextIn(SLEEP_TALK.every, r2), line: -1,
 })
 
-/** on `dt` seconds (`r` 0..1 for when the next comes): turned over once it's time (not stirred meanwhile: `still`); true as he begins a turn */
-export function tossOn(n: TossNow, dt: number, still: boolean, r: number) {
+/** on `dt` seconds (`r` 0..1 for when the next comes): turned over once it's time (not stirred meanwhile: `still`); true as he begins a turn.
+ * (Item 1635: `s` how he turns over, as tossStart's) */
+export function tossOn(n: TossNow, dt: number, still: boolean, r: number, s: Pick<TossSet, 'every' | 'hold' | 'move'> = TOSS) {
   n.t += dt
   if (!still) return false
   n.next -= dt
-  if (n.next > 0 || n.t < TOSS.move) return false
+  if (n.next > 0 || n.t < s.move) return false
   n.from = n.to
   n.to = nextSide(n.from, n.last)
   if (n.to !== 0) n.last = n.to
   n.t = 0
-  n.next = nextIn(n.to !== 0 ? TOSS.hold : TOSS.every, r)
+  n.next = nextIn(n.to !== 0 ? s.hold : s.every, r)
   return true
 }
 

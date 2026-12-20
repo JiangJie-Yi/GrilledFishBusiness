@@ -31,6 +31,7 @@ import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
 import { meterAdd, energyOver, nextDay, USES, type Use } from '@/game/money/utilities'
+import { AIR } from '@/game/world/air'
 import { getLights } from '@/scene/render/lightsStore'
 import { getBgmOff } from '@/ui/kit/bgmStore'
 import { FREEZER_TEMP, FREEZER } from '@/shops/grill/decor/Decor'
@@ -351,7 +352,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // (and the toilets' washstand taps, turned on by hand and left running)
       for (const w of [TOILETS.m, TOILETS.f]) if (w.tap) { uses.wcTap = (uses.wcTap ?? 0) + k; pour(DRAIN_FLOW, 'wcTap', k / 60) }
       // (and the power drawn over the tick's k minutes of the game's clock (item 210: drawn over k seconds, a sixtieth of it))
-      const drawn = energyOver(k * 60, { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: fire.current > 0, music: !getBgmOff(),
+      const drawn = energyOver(k * 60, { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: fire.current > 0, music: !getBgmOff(), hood: AIR.hood,
         freezerSet: FREEZER_TEMP.set, freezerOpen: FREEZER.open, fridgeOpen: CUBBY_OPEN.left || CUBBY_OPEN.right })
       const m = meterAdd(meterRef.current, drawn, uses)
       meterRef.current = m.meter

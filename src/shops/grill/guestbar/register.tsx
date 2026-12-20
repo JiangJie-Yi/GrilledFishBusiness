@@ -15,6 +15,7 @@ import { LuckyCat } from '@/shops/grill/decor/LuckyCat'
 import { IpadModel } from '@/shops/grill/till/Ipad'
 import { OrderPhone } from '@/shops/grill/till/OrderPhone'
 import { phoneHands } from '@/shops/grill/till/phoneHands'
+import { SPARE, SpareHeld, spareHands, type RegisterSpots } from '@/shops/grill/till/spareHands'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { TillBoxes } from '@/shops/grill/till/TillBoxes'
 import { TillKeyRing } from '@/shops/grill/till/TillKeys'
@@ -44,6 +45,7 @@ import { dateAt } from '@/game/world/clock'
 import { tl } from '@/data/i18n'
 import { FOLK_FIT } from './decorTex'
 import { PEOPLE_SCALE } from './fixedSizes'
+import { setCursor } from '@/scene/interact/cursors'
 
 /** the boxes on the till's low shelf, each its own piece, and its name in the developer panel */
 const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀紙捲'], ['coasters', '杯墊'], ['chopsticks', '割箸']] as const
@@ -318,6 +320,15 @@ const COIN_Z = -0.079, COIN_Y = 0.02, COIN_TILT = -0.12
 const insertToTill = (ix: number, iy: number, iz: number, top: number, open: number, out = new THREE.Vector3()) =>
   out.set(REG_AT.x - ix * REG_SC, top + iy * REG_SC, REG_AT.z - iz * REG_SC + DRAWER_OUT * open)
 const smooth = (e0: number, e1: number, x: number) => THREE.MathUtils.smoothstep(x, e0, e1)
+/** (item 1503) the register's places the cashier goes to with the spare money, its drawer out as far as `open`: over its thousands, its notes' near
+ * end (as the owner's hand takes them up, item 1213), and along its coin cups' floors, the 500s' end to the 1s' (made once, the frame's own numbers
+ * put in as it's asked) */
+const REG_SPOTS = { top: 0, open: 0 }
+const SPOTS: RegisterSpots = {
+  note: (kind, out) => { insertToTill(NOTE_X[kind], NOTE_Y + 0.011, NOTE_Z, REG_SPOTS.top, REG_SPOTS.open, out); out.z += BUNDLE_NEAR; return out },
+  cups: (u, out) => insertToTill(COIN_CUPS[0][1] + (COIN_CUPS[COIN_CUPS.length - 1][1] - COIN_CUPS[0][1]) * u, COIN_Y + 0.007, COIN_Z, REG_SPOTS.top, REG_SPOTS.open, out),
+}
+const regSpots = (top: number, open: number) => { REG_SPOTS.top = top; REG_SPOTS.open = open; return SPOTS }
 // (item 1356: the note held out over the tray and the cashier's hands at the drawer (NOTE_HELD, DRAWER_LEFT, off TRAY_AT, the tray's old
 // place before the register: the owner's since put it at the till's end, and the money was laid where it had been) went with the tray's way)
 const PAY_H = new THREE.Vector3()
@@ -656,7 +667,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     showKeyTip(on ? 'DRAWER_KEY' : null, lang)
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
     const el = ev.target as HTMLElement | null
-    if (el?.style) el.style.cursor = on || POINTER_HINT.hand ? 'pointer' : ''
+    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
   }
   const setDrawerHover = (on: boolean, ev: Event) => {
     if (drawerHover.current === on) return
@@ -665,7 +676,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     setTip(on ? { title: tl(lang, '收銀抽屜', 'レジのドロア', 'Till drawer'), hint: tl(lang, '點一下拉開／推回（上鎖時拉不開）', 'クリックで開閉（施錠中は開かない）', 'Click to open / close (won’t open locked)') } : null)
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
     const el = ev.target as HTMLElement | null
-    if (el?.style) el.style.cursor = on || POINTER_HINT.hand ? 'pointer' : ''
+    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
   }
   const cash = useRef<THREE.Group>(null)
   const tender = useRef<THREE.Group>(null)
@@ -748,7 +759,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (item 1654: or once in a quiet hour, the notes and the big coins (till/paying's QUIET_TILL, game/staff/quietTill's QUIET_COUNT))
     const prep = TILL_PREP.on && performance.now() - TILL_PREP.at < 250
       ? prepAt(TILL_PREP.t, PREP_NOW, QUIET_TILL.chair.q.act === 'count' ? QUIET_COUNT : undefined) : null
-    const want = Math.max(TILL_STATE.drawer, TILL_STATE.manual ? 1 : 0, TILL_COUNT.on ? 1 : 0, prep?.drawer ? 1 : 0, drawerHover.current ? 0.025 : 0)
+    // (item 1503: and while the cashier takes a note out of it for the spare money, and tips what she brings back from there into it)
+    const want = Math.max(TILL_STATE.drawer, TILL_STATE.manual ? 1 : 0, TILL_COUNT.on ? 1 : 0, prep?.drawer ? 1 : 0, SPARE.reg, drawerHover.current ? 0.025 : 0)
     if (want > 0.5 !== sentOut.current) {
       sentOut.current = want > 0.5
       if (sentOut.current) chime()
@@ -1221,6 +1233,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     } else if (sp.n) { sp.t = 0; sp.n = 0; sp.rest = TABLET.rest[0] }
     // (item 1403: whoever's on the shop's phone: their hands at it, and it in them)
     if (root) phoneHands(fr.scene, root, top, COUNTER, (s) => (s === 'stool' && stoolNow ? sp.turn : 0))
+    // (item 1503: the cashier off to the spare money in the walnut stand's drawers, the till quiet: her hands at it, the register's drawer out for her)
+    if (root && !getEdit().on) spareHands(fr.scene, root, top, tick(delta), COUNTER.chair, regSpots(top, open.current))
     w.k = tn ? k : -1
     w.u = tn ? u : -1
     // (item 1213: the owner at the drawer after closing: where his hand goes for the compartment or cup he's at, with the drawer as far out
@@ -1358,6 +1372,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   return (
     <group position={at} rotation-y={yaw}>
       {/* (the note the customer lays down: on the coin tray's dish) */}
+      {/* (item 1503: the note the cashier takes to the spare money, and the coins she brings back) */}
+      <SpareHeld />
       <group ref={tender} visible={false}>
         {pay.tender.map((v, i) => <NoteStack key={i} kind={v} n={1} position={[i * 0.006, i * NOTE_THICK, i * 0.006]} rotation-y={0.07 * i} />)}
       </group>

@@ -13,6 +13,10 @@ Nodes (each its own; its origin the middle of its foot, where it sits on the pla
 - "Fries": a paper cone of chips standing, a dozen chips out of its top.
 - "Tempura": two prawns in their golden batter, their red tails; a slice of sweet potato and a leaf of shiso, battered on one side; on a
   folded paper (kaishi).
+- "Edamame", "Hiyayakko", "Tsukemono" (item 1673, the owner's 「菜單新增毛豆之類的小菜」): the small plates, on the round plate: a little heap
+  of salted edamame pods (each a flattened pod swelling over its three beans); a block of chilled silken tofu with grated ginger, spring
+  onion and bonito flakes on its top; three pickles side by side (half-moons of yellow takuan, rounds of cucumber, a heap of purple
+  shibazuke).
 - "EggDropTop": egg-drop soup's face (a disc): a clear golden broth with ribbons of egg and green onion (a picture), for the soup bowl.
 - "PanEgg": beaten egg spread thin in the frying pan (an irregular round), and "PanRoll": the half-rolled omelette in the square pan.
 - "DishPlate": the round white plate the dishes are set on (but the omurice and the soup); "OmuPlate": the omurice's long oval plate
@@ -118,6 +122,15 @@ M = {
     "potskin": pbr("FoodSweetPotatoSkin", lin("#7a2f5a"), rough=0.6),
     "shiso": pbr("FoodShiso", lin("#3e7f34"), rough=0.6),
     "soup": pbr("FoodEggDropSoup", (1, 1, 1), tex=SOUP_TEX, rough=0.2),
+    # (item 1673: the small plates')
+    "edamame": pbr("FoodEdamame", lin("#6fae3e"), rough=0.6),
+    "tofu": pbr("FoodTofu", lin("#f6f1e2"), rough=0.55),
+    "ginger": pbr("FoodGinger", lin("#e8cf6a"), rough=0.7),
+    "negi": pbr("FoodNegiRing", lin("#5da23a"), rough=0.6),
+    "katsuo": pbr("FoodKatsuobushi", lin("#c98a5a"), rough=0.8),
+    "takuan": pbr("FoodTakuan", lin("#f0bf1c"), rough=0.5),
+    "cukeflesh": pbr("FoodCucumberFlesh", lin("#d3e6a2"), rough=0.6),
+    "shiba": pbr("FoodShibazuke", lin("#8a2f5c"), rough=0.5),
 }
 parts = []
 
@@ -374,6 +387,101 @@ top_ = [bm.verts.new(P(-0.05 + x, 0.01 + y * 0.25, 0.03 - y * 0.6)) for x, y in 
 for f in ladder_fill(bm, top_):
     f.material_index = 5
 obj_of("Tempura", bm, [M["paper"], M["batter"], M["tail"], M["potato"], M["potskin"], M["shiso"]])
+
+# ---- the small plates (item 1673): each kept inside the round plate's flat floor (0.05 out from its middle), sitting on it
+
+
+def moved(vs, dx, dy, dz):
+    """the verts given moved by (dx, dy, dz) in the game's frame"""
+    for v_ in vs:
+        v_.co += P(dx, dy, dz)
+
+
+def flat(rr):
+    return [v_ for r_ in rr for v_ in r_]
+
+
+def pod(bm, cx, cy, cz, yaw, tilt, length, mi=0):
+    """an edamame pod lying along `yaw` (tilted `tilt` up at its far end): a flattened tube of four sides, swelling over its three beans and
+    pinched between them, its ends drawn in (each shut by a quad); smooth shaded, it reads round"""
+    prof = ((0.0, 0.3), (0.17, 1.0), (0.34, 0.74), (0.5, 1.0), (0.66, 0.74), (0.83, 1.0), (1.0, 0.3))
+    w, h = 0.0066, 0.0054
+    ca, sa = math.cos(yaw), math.sin(yaw)
+    rings = []
+    for t, k in prof:
+        a = (t - 0.5) * length
+        # (a slight curve across it, as a pod's)
+        bow = 0.006 * (1 - (2 * t - 1) ** 2)
+        x, z = cx + a * ca - bow * sa, cz + a * sa + bow * ca
+        y = cy + h + (t - 0.5) * length * math.sin(tilt)
+        rings.append([bm.verts.new(P(x + dx * k * w * -sa, y + dy * k * h, z + dx * k * w * ca)) for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1))])
+    for i in range(len(rings) - 1):
+        for j in range(4):
+            f = bm.faces.new((rings[i][j], rings[i][(j + 1) % 4], rings[i + 1][(j + 1) % 4], rings[i + 1][j]))
+            f.material_index = mi
+    for f in (bm.faces.new(rings[0][::-1]), bm.faces.new(rings[-1])):
+        f.material_index = mi
+
+
+# (edamame: five pods, three lying on the plate's floor and two over them, crossed)
+bm = bmesh.new()
+for cx, cy, cz, yaw, tilt in ((-0.012, 0.0, -0.016, 0.3, 0.0), (0.004, 0.0, 0.006, -0.2, 0.0), (-0.016, 0.0, 0.02, 0.15, 0.0),
+                             (0.0, 0.0085, -0.004, 1.35, 0.05), (-0.006, 0.0085, 0.012, -1.1, -0.06)):
+    pod(bm, cx, cy, cz, yaw, tilt, 0.056)
+obj_of("Edamame", bm, [M["edamame"]], smooth_=True, sharp=130)
+
+# (chilled tofu: a block of silken tofu, a little mound of grated ginger on its top, rings of spring onion and four bonito flakes by it)
+bm = bmesh.new()
+box(bm, (-0.03, 0.0, -0.024), (0.03, 0.028, 0.024), mi=0)
+moved(flat(dome(bm, 0.012, -0.006, 0.009, 0.008, 0.006, segs=8, rings=2, mi=1)), 0, 0.0285, 0)
+# (the spring onion: little green rings, each a flat hexagon)
+for k, (x, z) in enumerate(((-0.014, 0.008), (-0.004, 0.012), (-0.018, -0.004), (0.002, 0.002), (-0.008, -0.012))):
+    hx = [[bm.verts.new(P(x + 0.0038 * math.cos(math.pi * j / 3 + k), y_, z + 0.0038 * math.sin(math.pi * j / 3 + k))) for j in range(6)] for y_ in (0.0285, 0.0305)]
+    for j in range(6):
+        f = bm.faces.new((hx[0][j], hx[0][(j + 1) % 6], hx[1][(j + 1) % 6], hx[1][j]))
+        f.material_index = 2
+    for f in ladder_fill(bm, hx[1]):
+        f.material_index = 2
+for k, (x, z, a) in enumerate(((0.016, 0.012, 0.4), (0.006, -0.016, -0.8), (-0.02, 0.014, 1.2), (0.02, -0.014, 2.0))):
+    box(bm, (x - 0.006, 0.0286 + 0.0012 * k, z - 0.004), (x + 0.006, 0.0294 + 0.0012 * k, z + 0.004), mi=3, rot=a, about=(x, 0, z))
+obj_of("Hiyayakko", bm, [M["tofu"], M["ginger"], M["negi"], M["katsuo"]])
+
+# (pickles: three half-moons of takuan leaning one on the next, three rounds of cucumber, a little heap of shibazuke, side by side)
+bm = bmesh.new()
+for k in range(3):
+    x0, r0 = -0.033 + k * 0.0085, 0.016
+    arc = [(r0 * math.cos(math.pi * j / 6), r0 * math.sin(math.pi * j / 6)) for j in range(7)]
+    # (each standing on its cut edge, leaning 0.35 rad toward +x; its two faces 7 mm apart along x, 1.5 mm between one and the next)
+    lean = 0.35
+    sides_ = [[bm.verts.new(P(x0 + th + yy * math.sin(lean), yy * math.cos(lean), -0.012 + zz)) for zz, yy in arc] for th in (0.0, 0.007)]
+    for j in range(6):
+        f = bm.faces.new((sides_[0][j], sides_[0][j + 1], sides_[1][j + 1], sides_[1][j]))
+        f.material_index = 0
+    f = bm.faces.new((sides_[0][6], sides_[0][0], sides_[1][0], sides_[1][6]))
+    f.material_index = 0
+    # (each face laddered from the arc's top down to its cut edge: rungs straight across it, its corners not fanned)
+    a_, b_ = sides_[0][3:] + sides_[0][:3], sides_[1][3:] + sides_[1][:3]
+    for f in ladder_fill(bm, a_[::-1]) + ladder_fill(bm, b_):
+        f.material_index = 0
+n = 8
+for x, z in ((0.006, -0.026), (0.028, -0.026), (0.017, -0.007)):
+    rr = [[bm.verts.new(P(x + 0.01 * math.cos(2 * math.pi * j / n), yy, z + 0.01 * math.sin(2 * math.pi * j / n))) for j in range(n)] for yy in (0.0, 0.005)]
+    for j in range(n):
+        f = bm.faces.new((rr[0][j], rr[0][(j + 1) % n], rr[1][(j + 1) % n], rr[1][j]))
+        f.material_index = 1
+    for f in ladder_fill(bm, rr[0][::-1]) + ladder_fill(bm, rr[1]):
+        f.material_index = 1
+    # (its pale flesh, a round a hair over its cut face, the green rind round it)
+    fl = [bm.verts.new(P(x + 0.0076 * math.cos(2 * math.pi * j / n), 0.0055, z + 0.0076 * math.sin(2 * math.pi * j / n))) for j in range(n)]
+    for f in ladder_fill(bm, fl):
+        f.material_index = 3
+# (the shibazuke: a loose heap, its round pushed in and out a little)
+for i_, r_ in enumerate(dome(bm, 0.012, 0.018, 0.017, 0.014, 0.012, segs=8, rings=2, mi=2)):
+    for j, v_ in enumerate(r_):
+        k_ = 1.0 + 0.12 * math.sin(3.1 * j + 1.7 * i_)
+        c_ = P(0.012, v_.co.z, 0.018)
+        v_.co = c_ + (v_.co - c_) * Vector((k_, k_, 1.0))
+obj_of("Tsukemono", bm, [M["takuan"], M["cucumber"], M["shiba"], M["cukeflesh"]])
 
 # ---- egg-drop soup's face: a round of the picture, for the soup bowl (in its broth's place)
 bm = bmesh.new()

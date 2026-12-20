@@ -4,22 +4,25 @@
 // on (game/affinity). Each in Chinese, Japanese and English; shops/grill/crewTalk picks who says what and never the same twice running.
 import type { Lang } from './i18n'
 import type { Role } from './staff'
+import type { Said, TalkWhen } from './talkLines'
 
 /** the part of the night it is, as game/talkTime's talkPart says it (a type only: data imports no game) */
 export type TalkPart = 'early' | 'peak' | 'night' | 'late' | 'last'
-type Pool = Record<Lang, readonly string[]>
+// (item 1723: a pool's lines may be for a moment only (data/talkLines' `when`), picked by game/guests/talkPick)
+type Pool = Record<Lang, readonly Said[]>
+const w = (t: string, when: TalkWhen): Said => ({ t, when })
 
 /** the welcome, each one's own way of calling it as it's passed along the floor */
 export const CREW_WELCOME: Pool = {
-  zh: ['歡迎光臨！', '歡迎光臨～', '您好，歡迎光臨！', '歡迎～裡面請！'],
-  ja: ['いらっしゃいませー！', 'いらっしゃいませ！', 'らっしゃいませー！', 'いらっしゃいませ、どうぞー！'],
-  en: ['Welcome!', 'Irasshaimase!', 'Welcome in!', 'Evening, welcome!'],
+  zh: ['歡迎光臨！', '歡迎光臨～', '您好，歡迎光臨！', '歡迎～裡面請！', '晚安，歡迎光臨！', '歡迎光臨，幾位呢？', w('歡迎光臨，外面雨很大吧！', { wet: true }), w('歡迎光臨，雷好大，快進來！', { storm: true }), w('這麼晚了，歡迎光臨！', { late: true }), w('歡迎光臨！不好意思現在比較滿喔！', { busy: true }), w('啊，歡迎回來！', { regular: true })],
+  ja: ['いらっしゃいませー！', 'いらっしゃいませ！', 'らっしゃいませー！', 'いらっしゃいませ、どうぞー！', 'いらっしゃいませ、何名様ですか？', 'こんばんは、いらっしゃいませ！', w('いらっしゃいませ、雨すごいですね！', { wet: true }), w('いらっしゃいませ、雷すごいですね、どうぞ中へ！', { storm: true }), w('遅くまでようこそ、いらっしゃいませ！', { late: true }), w('いらっしゃいませ！ただいま混み合ってます！', { busy: true }), w('あ、おかえりなさい！', { regular: true })],
+  en: ['Welcome!', 'Irasshaimase!', 'Welcome in!', 'Evening, welcome!', 'Evening, welcome!', 'Welcome, how many?', w('Welcome! Pouring out there, isn\'t it?', { wet: true }), w('Welcome, quick, out of the thunder!', { storm: true }), w('Welcome, night owls!', { late: true }), w('Welcome! It is a bit full right now!', { busy: true }), w('Oh, welcome back!', { regular: true })],
 }
 /** a customer gone out of the door: thanks together */
 export const CREW_THANKS: Pool = {
-  zh: ['謝謝光臨！', '謝謝～再來喔！', '謝謝您，路上小心！', '謝謝光臨，慢走！'],
-  ja: ['ありがとうございましたー！', 'またお越しくださいませー！', 'ありがとうございました、お気をつけて！', 'まいどありがとうございます！'],
-  en: ['Thank you!', 'Come again!', 'Thanks, take care!', 'Thank you, good night!'],
+  zh: ['謝謝光臨！', '謝謝～再來喔！', '謝謝您，路上小心！', '謝謝光臨，慢走！', '謝謝光臨，下次見！', '謝謝～慢走喔！', w('謝謝光臨，雨天小心路滑！', { wet: true }), w('謝謝光臨，打雷了，路上小心！', { storm: true }), w('謝謝光臨，早點回家休息！', { late: true }), w('謝謝，下次再來報到！', { regular: true })],
+  ja: ['ありがとうございましたー！', 'またお越しくださいませー！', 'ありがとうございました、お気をつけて！', 'まいどありがとうございます！', 'ありがとうございました、またね！', 'ありがとうございましたー、お気をつけて！', w('ありがとうございました、足元お気をつけて！', { wet: true }), w('雷が鳴ってます、お気をつけて！', { storm: true }), w('ありがとうございました、おやすみなさい！', { late: true }), w('またいつでもどうぞ！', { regular: true })],
+  en: ['Thank you!', 'Come again!', 'Thanks, take care!', 'Thank you, good night!', 'Thanks, see you!', 'Thank you, safe home!', w('Thank you, mind the wet roads!', { wet: true }), w('Careful in that thunder, thanks!', { storm: true }), w('Thank you, good night!', { late: true }), w('See you next time, as always!', { regular: true })],
 }
 /** an order said back as it's taken (the dish's name put in) */
 export const CREW_ECHO: Record<Lang, readonly ((dish: string, one: boolean) => string)[]> = {
@@ -31,9 +34,9 @@ export const CREW_ECHO: Record<Lang, readonly ((dish: string, one: boolean) => s
 /** (item 1526, the owner's 「客人的互動要更真實一點」) a customer's word of praise for their dish, answered from the fire; one who didn't
  * like it, sorry; one up to pay, answered from the till. Nobody had ever answered anything a customer said */
 export const CREW_PRAISED: Pool = {
-  zh: ['謝謝！', '謝謝您～', '太好了，謝謝！', '喜歡就好！'],
-  ja: ['ありがとうございます！', 'どうもー！', 'うれしいです！', 'ありがとうございまーす！'],
-  en: ['Thank you!', 'Glad you like it!', 'Thanks so much!', 'Happy to hear it!'],
+  zh: ['謝謝！', '謝謝您～', '太好了，謝謝！', '喜歡就好！', '嘿嘿，謝謝誇獎！', '我們老闆會很開心的！', '好吃就多來喔！', w('下雨天能讓您開心就好！', { wet: true }), w('謝謝！今天忙但很值得！', { busy: true })],
+  ja: ['ありがとうございます！', 'どうもー！', 'うれしいです！', 'ありがとうございまーす！', 'へへ、ありがとうございます！', '大将が喜びます！', 'また食べに来てくださいね！', w('雨の日に喜んでもらえてよかった！', { wet: true }), w('ありがとうございます！忙しい甲斐があります！', { busy: true })],
+  en: ['Thank you!', 'Glad you like it!', 'Thanks so much!', 'Happy to hear it!', 'Aw, thank you!', 'The chef will be thrilled!', 'Come back for more!', w('Glad it brightened a rainy day!', { wet: true }), w('Thanks! Worth the rush!', { busy: true })],
 }
 export const CREW_SORRY: Pool = {
   zh: ['不好意思！', '抱歉，下次會更好！'],
@@ -41,27 +44,27 @@ export const CREW_SORRY: Pool = {
   en: ['Sorry about that!', "Sorry, we'll do better!"],
 }
 export const CREW_PAYGO: Pool = {
-  zh: ['好的，這邊結帳～', '好的，請到櫃檯～', '來了，這邊請！'],
-  ja: ['はーい、お会計こちらへどうぞ！', 'お会計ですね、こちらへ！', 'はい、ただいま！'],
-  en: ['Sure, over here please!', 'Right this way to pay!', "Coming, I'll ring you up!"],
+  zh: ['好的，這邊結帳～', '好的，請到櫃檯～', '來了，這邊請！', '好的，這邊幫您結帳！', '來了來了，櫃檯這邊！', w('好的，稍等一下喔，現在比較多人！', { busy: true })],
+  ja: ['はーい、お会計こちらへどうぞ！', 'お会計ですね、こちらへ！', 'はい、ただいま！', 'はい、こちらでお会計です！', 'はいはい、レジこちらです！', w('少々お待ちください、ただいま混んでます！', { busy: true })],
+  en: ['Sure, over here please!', 'Right this way to pay!', "Coming, I'll ring you up!", 'Sure, I will ring you up here!', 'Coming, the till is this way!', w('One moment, it is busy right now!', { busy: true })],
 }
 /** a dish called ready at the grill, answered from the floor (item 372) */
 export const CREW_ANSWER: Pool = {
-  zh: ['來了！', '好，我來端！', '收到！'],
-  ja: ['はーい！', '今行きます！', 'はい、持っていきます！'],
-  en: ['Coming!', 'On my way!', 'Got it!'],
+  zh: ['來了！', '好，我來端！', '收到！', '馬上去！', '我來！', w('來了，等我一下！', { busy: true })],
+  ja: ['はーい！', '今行きます！', 'はい、持っていきます！', 'すぐ行きます！', '行きます！', w('はい、少々お待ちを！', { busy: true })],
+  en: ['Coming!', 'On my way!', 'Got it!', 'Right away!', 'I have got it!', w('Coming, one sec!', { busy: true })],
 }
 /** (item 1133) a plate taken up off the plating place: the owner at the fire hands it over, and the server taking it answers */
 export const CREW_HANDOFF: Pool = {
-  zh: ['麻煩了！', '小心燙！', '這盤拜託了！'],
-  ja: ['お願いします！', '熱いから気をつけて！', '頼んだよ！'],
-  en: ['All yours!', "Careful, it's hot!", 'Thanks!'],
+  zh: ['麻煩了！', '小心燙！', '這盤拜託了！', '這盤剛好，快送！', '端穩喔！', w('快快快，客人在等！', { busy: true })],
+  ja: ['お願いします！', '熱いから気をつけて！', '頼んだよ！', 'ちょうどいい焼き加減、急いで！', 'しっかり持ってね！', w('急いで、お待ちかねだ！', { busy: true })],
+  en: ['All yours!', "Careful, it's hot!", 'Thanks!', 'Perfect, quick, out it goes!', 'Steady with it!', w('Quick, they are waiting!', { busy: true })],
 }
 /** (item 1133) squeezing past behind one of the cooks at their work, no room to go round: the server says so, the cook now and then answers */
 export const CREW_BEHIND: Pool = {
-  zh: ['借過！', '後面借過一下！', '小心後面！'],
-  ja: ['後ろ通ります！', '後ろ失礼します！', '後ろ、通ります！'],
-  en: ['Behind you!', 'Coming through behind!', 'Behind!'],
+  zh: ['借過！', '後面借過一下！', '小心後面！', '不好意思，借過！', '後面過喔！'],
+  ja: ['後ろ通ります！', '後ろ失礼します！', '後ろ、通ります！', 'すみません、通ります！', '失礼します、後ろです！'],
+  en: ['Behind you!', 'Coming through behind!', 'Behind!', 'Excuse me, behind!', 'Passing behind!'],
 }
 export const CREW_BEHIND_OK: Pool = {
   zh: ['好！', '請過！'],
@@ -69,9 +72,9 @@ export const CREW_BEHIND_OK: Pool = {
   en: ['Go ahead!', 'Okay!'],
 }
 export const CREW_TAKE: Pool = {
-  zh: ['好！', '收到！', '我端過去！'],
-  ja: ['はい！', 'お預かりします！', '持っていきます！'],
-  en: ['Got it!', 'On it!', 'Taking it out!'],
+  zh: ['好！', '收到！', '我端過去！', '交給我！', '好，送過去！', w('好，這盤先送！', { busy: true })],
+  ja: ['はい！', 'お預かりします！', '持っていきます！', '任せて！', 'はい、運びます！', w('はい、これ先に出します！', { busy: true })],
+  en: ['Got it!', 'On it!', 'Taking it out!', 'Leave it to me!', 'Taking it over!', w('Right, this one goes first!', { busy: true })],
 }
 /** busy: the plates running short, the fire wanting coal */
 export const CREW_PLATES: Pool = {
@@ -88,16 +91,16 @@ export const CREW_COAL: Pool = {
 export const CREW_CHAT: Record<'warm' | 'usual' | 'cold', Record<Lang, readonly [string, string][]>> = {
   warm: {
     zh: [['剛那串烤得真漂亮。', '嘿嘿，跟老闆偷學的。'], ['好香，我都餓了。', '忍一下，等員工餐！'], ['收工去吃拉麵？', '好啊，你請客！'],
-      ['今天手感不錯喔。', '因為有你幫忙啊。'], ['那桌客人好有趣。', '對啊，一直誇魚好吃。']],
+      ['今天手感不錯喔。', '因為有你幫忙啊。'], ['那桌客人好有趣。', '對啊，一直誇魚好吃。'], ['你今天的頭巾綁得好帥。', '少來，快去端菜啦。'], ['等一下休息要不要喝飲料？', '好啊，我請你！']],
     ja: [['今の串、きれいに焼けてるね。', 'へへ、店長の見て覚えた。'], ['いい匂い、お腹すいた。', 'まかないまで我慢！'], ['上がったらラーメン行く？', '行く行く、おごりね！'],
-      ['今日調子いいね。', '手伝ってくれるからだよ。'], ['あのお客さん面白いね。', 'ね、魚ずっと褒めてた。']],
+      ['今日調子いいね。', '手伝ってくれるからだよ。'], ['あのお客さん面白いね。', 'ね、魚ずっと褒めてた。'], ['今日のハチマキ、かっこいいね。', 'からかわないで、ほら料理運んで。'], ['休憩でジュース飲む？', 'いいね、おごるよ！']],
     en: [['That skewer came out beautifully.', 'Learned it watching the boss.'], ['Smells so good, I am starving.', 'Hold on till the staff meal!'],
-      ['Ramen after close?', 'Sure, your treat!'], ['You are on form today.', 'Because you have my back.'], ['That table is fun.', 'Right? They keep praising the fish.']],
+      ['Ramen after close?', 'Sure, your treat!'], ['You are on form today.', 'Because you have my back.'], ['That table is fun.', 'Right? They keep praising the fish.'], ['Your headband looks sharp today.', 'Stop it, go take the food out.'], ['Drink on our break?', 'Sure, my treat!']],
   },
   usual: {
-    zh: [['那邊桌子我擦好了。', '好，謝了。'], ['醬油還夠嗎？', '剛補過了。'], ['三號的魚快好了。', '收到，我去端。'], ['這批串洗好了。', '放回架上吧。']],
-    ja: [['あっちのテーブル拭いときました。', 'はい、ありがとう。'], ['醤油まだある？', 'さっき足しました。'], ['三番の魚、もうすぐです。', '了解、持っていきます。'], ['串、洗い終わりました。', '棚に戻しといて。']],
-    en: [['Wiped that table down.', 'Thanks.'], ['Enough soy out there?', 'Just topped it up.'], ['The fish for three is nearly up.', 'Got it, I will take it.'], ['Skewers are washed.', 'Rack them, please.']],
+    zh: [['那邊桌子我擦好了。', '好，謝了。'], ['醬油還夠嗎？', '剛補過了。'], ['三號的魚快好了。', '收到，我去端。'], ['這批串洗好了。', '放回架上吧。'], ['筷子我補好了。', '好，謝謝。'], ['二號那桌要加水。', '我去倒。'], ['紙巾快沒了。', '倉庫還有一箱。']],
+    ja: [['あっちのテーブル拭いときました。', 'はい、ありがとう。'], ['醤油まだある？', 'さっき足しました。'], ['三番の魚、もうすぐです。', '了解、持っていきます。'], ['串、洗い終わりました。', '棚に戻しといて。'], ['お箸、補充しときました。', 'はい、ありがとう。'], ['二番さん、お水です。', '注いできます。'], ['紙ナプキンが切れそう。', '倉庫に一箱あります。']],
+    en: [['Wiped that table down.', 'Thanks.'], ['Enough soy out there?', 'Just topped it up.'], ['The fish for three is nearly up.', 'Got it, I will take it.'], ['Skewers are washed.', 'Rack them, please.'], ['Chopsticks topped up.', 'Thanks.'], ['Table two needs water.', 'I will pour it.'], ['Napkins are running out.', 'There is a box in the store room.']],
   },
   cold: {
     zh: [['你那邊快一點。', '……知道啦。'], ['又是我洗？', '不然呢。'], ['……', '……嗯。']],
@@ -105,23 +108,44 @@ export const CREW_CHAT: Record<'warm' | 'usual' | 'cold', Record<Lang, readonly 
     en: [['Hurry up over there.', '...I know.'], ['Me washing again?', 'Who else.'], ['...', '...yeah.']],
   },
 }
+/** (item 1723) a few words between two about the moment (the rain, a storm, the deep night, the rush, a quiet spell): said in a quiet
+ * moment, as CREW_CHAT's, instead of them when they fit */
+export type MomentChat = { a: string; b: string; when: TalkWhen }
+const mc = (a: string, b: string, when: TalkWhen): MomentChat => ({ a, b, when })
+export const CREW_CHAT_MOMENT: Record<Lang, readonly MomentChat[]> = {
+  zh: [mc('雨越下越大了。', '等一下客人進來地板會濕，我去鋪墊子。', { wet: true }), mc('下雨天客人好像比較少。', '來的都是真愛啦。', { wet: true, calm: true }),
+    mc('剛剛那個雷好近！', '燈有閃一下，嚇死我。', { storm: true }), mc('這種天氣還開店喔……', '老闆說熟客一定會來。', { storm: true }),
+    mc('好睏喔……', '撐住，再兩個小時。', { late: true }), mc('這時間的客人都好安靜。', '累了吧，跟我們一樣。', { late: true }),
+    mc('今天怎麼這麼多人！', '別說了，先端菜！', { busy: true }), mc('盤子快洗不完了。', '我等一下來幫你。', { busy: true }),
+    mc('現在好閒喔。', '趁現在把桌子擦一擦。', { calm: true }), mc('今天好多熟面孔。', '那位大叔又坐老位子了。', { regular: true })],
+  ja: [mc('雨、強くなってきた。', '床が濡れるから、マット敷いてくる。', { wet: true }), mc('雨の日はお客さん少ないね。', '来てくれるのは常連さんだよ。', { wet: true, calm: true }),
+    mc('今の雷、近かった！', '電気がちょっと消えたよね、びっくりした。', { storm: true }), mc('こんな天気でも営業するの……', '大将が、常連さんは必ず来るって。', { storm: true }),
+    mc('眠い……', 'がんばれ、あと二時間。', { late: true }), mc('この時間のお客さん、静かだね。', '疲れてるんだよ、私たちと同じで。', { late: true }),
+    mc('今日、なんでこんなに混んでるの！', 'いいから、まず運んで！', { busy: true }), mc('お皿、洗っても洗っても終わらない。', 'あとで手伝うよ。', { busy: true }),
+    mc('今、暇だね。', '今のうちにテーブル拭いとこう。', { calm: true }), mc('今日は顔なじみが多いね。', 'あのおじさん、またいつもの席だ。', { regular: true })],
+  en: [mc('The rain is getting heavier.', 'I will put a mat down for wet shoes.', { wet: true }), mc('Fewer customers on rainy days.', 'The ones who come are the faithful.', { wet: true, calm: true }),
+    mc('That thunder was close!', 'The lights flickered, scared me.', { storm: true }), mc('Open in weather like this…', 'The boss says the regulars always come.', { storm: true }),
+    mc('So sleepy…', 'Hang on, two more hours.', { late: true }), mc('The customers are so quiet this late.', 'Tired, like us.', { late: true }),
+    mc('Why is it so packed today!', 'No time, just take the food out!', { busy: true }), mc('The dishes never end.', 'I will help you in a bit.', { busy: true }),
+    mc('So quiet right now.', 'Let us wipe the tables while we can.', { calm: true }), mc('Lots of familiar faces today.', 'That uncle is in his usual seat again.', { regular: true })],
+}
 /** busy (item 372, the owner's 「員工都沒說話很怪」: the shop full, they used to fall silent but for the welcome): calls between two at their
  * work, and the other's answer: the floor asking the kitchen, the kitchen calling the floor, the cooks to each other */
 export const CREW_BUSY: Record<'ask' | 'call' | 'kitchen', Record<Lang, readonly [string, string][]>> = {
   ask: {
     zh: [['三號的魚好了嗎？', '馬上好！'], ['白飯還有嗎？', '剛煮好一鍋！'], ['客人問今天推薦什麼。', '跟他說紅喉很肥！'], ['清酒一合，幫我溫一下！', '好，溫上了！'],
-      ['外帶兩份，要快一點喔。', '收到，排前面！'], ['吧台那位要加一碗飯。', '好，馬上盛！']],
+      ['外帶兩份，要快一點喔。', '收到，排前面！'], ['吧台那位要加一碗飯。', '好，馬上盛！'], ['那位客人問有沒有不辣的。', '鹽烤的都不辣！'], ['吧台說魚要烤熟一點。', '好，多烤一分鐘！']],
     ja: [['三番の魚、上がりますか？', 'すぐ上がるよ！'], ['ご飯まだありますか？', '今炊けたとこ！'], ['お客さんがおすすめ聞いてます。', 'のどぐろが脂のってるって！'],
-      ['お酒一合、燗お願いします！', 'はいよ、つけた！'], ['お持ち帰り二つ、急ぎで！', '了解、先にやる！'], ['カウンターの方、ご飯おかわりです。', 'はい、すぐよそう！']],
+      ['お酒一合、燗お願いします！', 'はいよ、つけた！'], ['お持ち帰り二つ、急ぎで！', '了解、先にやる！'], ['カウンターの方、ご飯おかわりです。', 'はい、すぐよそう！'], ['辛くないのあるかって聞かれました。', '塩焼きは全部辛くないよ！'], ['カウンターの方、よく焼きでって。', 'はいよ、一分長めに！']],
     en: [['Is the fish for three ready?', 'Coming right up!'], ['Any rice left?', 'Fresh pot just done!'], ['They want to know what is good today.', 'Tell them the rosy seabass is rich!'],
-      ['One flask of sake, warmed please!', 'On it, warming!'], ['Two takeaways, quick as you can.', 'Got it, they go first!'], ['Counter wants another bowl of rice.', 'Scooping it now!']],
+      ['One flask of sake, warmed please!', 'On it, warming!'], ['Two takeaways, quick as you can.', 'Got it, they go first!'], ['Counter wants another bowl of rice.', 'Scooping it now!'], ['They are asking for something not spicy.', 'All the salt-grilled ones are mild!'], ['Counter wants it well done.', 'Right, one more minute!']],
   },
   call: {
-    zh: [['鹽烤好了，端出去！', '來了！'], ['這盤小心燙！', '好！'], ['吧台那位的味噌湯！', '馬上送！'], ['盤子！盤子！', '來了來了！'], ['一號桌可以收了。', '我去收！']],
+    zh: [['鹽烤好了，端出去！', '來了！'], ['這盤小心燙！', '好！'], ['吧台那位的味噌湯！', '馬上送！'], ['盤子！盤子！', '來了來了！'], ['一號桌可以收了。', '我去收！'], ['外帶的好了！', '我拿去櫃檯！'], ['這串是三號的！', '收到！']],
     ja: [['塩焼き上がり、お願い！', 'はーい！'], ['これ熱いから気をつけて！', 'はい！'], ['カウンターの方の味噌汁！', 'すぐ持っていきます！'], ['皿！皿！', '今行きます！'],
-      ['一番さん、下げていいよ。', '下げてきます！']],
+      ['一番さん、下げていいよ。', '下げてきます！'], ['お持ち帰り、上がり！', 'レジに持っていきます！'], ['この串、三番さん！', 'はい！']],
     en: [['Salt-grilled is up, take it out!', 'Coming!'], ['Careful, this one is hot!', 'Right!'], ['Miso soup for the counter!', 'On its way!'], ['Plates! Plates!', 'Coming, coming!'],
-      ['Table one can be cleared.', 'I will clear it!']],
+      ['Table one can be cleared.', 'I will clear it!'], ['Takeaway is up!', 'Taking it to the till!'], ['This skewer is for three!', 'Got it!']],
   },
   kitchen: {
     zh: [['炭再加一點！', '好，馬上！'], ['串子還有嗎？', '剛洗好一批！'], ['這條翻面了嗎？', '翻了！'], ['飯還要多久？', '再五分鐘！'], ['鹽遞給我一下。', '給你！']],

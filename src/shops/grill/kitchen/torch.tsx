@@ -59,8 +59,10 @@ const HANDS_AT = new THREE.Vector3().addScaledVector(ALONG, TORCH_ALONG).addScal
 const HANDS_FLAT = { x: HANDS_AT.x, z: HANDS_AT.z }
 const COLD_REACH = 1.1
 /** his hands' height over the table's top as he holds it before him, and as he plays it into the bed: up over the rack's low dishes there
- * (0.25 to 0.3 up, their spoons to 0.4: the can's underside 4 cm over them), below his chin (his mouth 0.62 up, his eyes 0.7) */
-const HOLD_UP = 0.3, AIM_UP = 0.52
+ * (0.25 to 0.3 up, their spoons to 0.4: the can's underside 4 cm over them), below his chin (his mouth 0.62 up, his eyes 0.7). (item 1625:
+ * 0.52 put the can before his mouth and nose seen from across the hearth, the customers' side: 0.46, the can down at his chest, his wand
+ * still over the spoons) */
+const HOLD_UP = 0.3, AIM_UP = 0.46
 /** how far from its user's feet his hands are, the owner's (Boss's hold act: reaching 0.66 out, holding 0.6) and the second cook's (his
  * arms' reach as StaffFigure bends them: 0.5, 0.49; at his chest 0.36) */
 const OWNER_OUT = { reach: 0.66, hold: 0.6 }, SECOND_OUT = { reach: 0.5, hold: 0.49 }, SECOND_CHEST = 0.36

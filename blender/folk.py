@@ -32,7 +32,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import pbr, export_dish, ladder_fill, edo_pattern  # noqa: E402
+from common import pbr, export_dish, ladder_fill, edo_pattern, sleeve, sleeve_band, hair_picture, normals_of, scallop  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -387,6 +387,30 @@ for sd, at in HAND_AT.items():
     th = sphere("thumb", at + Vector((-sd * 0.036, 0.014, 0.024)), 1.0, M["skin"], seg=5, rings=3, scale=(0.019, 0.019, 0.03))
     th.rotation_euler = (0.5, 0, -sd * 0.6)
     join([hm, th], f"FolkHand{'L' if sd < 0 else 'R'}")
+
+# (sleeves (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」): the owner's (blender/boss.py, common.sleeve), the same
+# shoulder and the same hang toward the hand, the body here 12 sided; their picture the clothes' at the side (round from the front at 0.5),
+# so each customer's are what they wear, and the inside the dark band painted at the top of every picture (sleeve_band); 48 quads each)
+def body_uv(q):
+    return ((math.atan2(q.x, q.z) / (2 * math.pi) + 0.5) % 1.0, q.y / BODY_TOP)
+
+
+def body_normal(q):
+    dr = (rb(q.y + 0.005) - rb(q.y - 0.005)) / 0.01
+    return (Vector((q.x, 0, q.z)).normalized() + Vector((0, -dr, 0))).normalized()
+
+
+for sd in (-1, 1):
+    _sb, _top = sleeve(sd, Vector((sd * 0.21, 0.475, 0.0)), Vector((sd * 0.31, 0.322, 0.05)), rb, BODY_TOP, body_uv, 0.75 if sd > 0 else 0.25,
+                       body_seg=12)
+    _me = bpy.data.meshes.new("FolkArm"); _sb.to_mesh(_me); _sb.free()
+    _ao = bpy.data.objects.new(f"FolkArm{'L' if sd < 0 else 'R'}", _me); bpy.context.collection.objects.link(_ao)
+    fin(_ao, _ao.name, M["body"])
+    _vn = [Vector(v.normal) for v in _ao.data.vertices]
+    for k in range(len(_top)):
+        _vn[k] = Vector(P(*body_normal(_top[k])))
+    _ao.data.normals_split_custom_set_from_vertices(_vn)
+print("FOLK_ARMS", [len(o.data.polygons) for o in parts if o.name.startswith("FolkArm")])
 
 # ===================================================================== hairstyles
 # (the hair this far off the scalp: its shells are coarse (10 round), and their faces sag in between their corners nearer the head than their
@@ -2212,7 +2236,8 @@ for kind in KINDS:
         if _only and f"{kind}:{n}" not in _only:
             continue
         _png = os.path.join(TEX_DIR, f"outfit_{kind}_{n}.png")
-        write_png(_png, outfit(kind, n))
+        # (item 1730: the band the sleeves' insides take, lighter at the lip, darker in)
+        write_png(_png, sleeve_band(outfit(kind, n), V))
         _im = bpy.data.images.load(_png)
         _im.save_render(os.path.join(TEX_DIR, f"outfit_{kind}_{n}.jpg"), scene=bpy.context.scene)
         bpy.data.images.remove(_im)
@@ -2332,6 +2357,38 @@ if PREVIEW:
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.5, 0.5, 0.5, 1)
     bpy.context.scene.world = w
+# ---- (item 1734, the owner's 「模型頭髮的細節都需要提高，目前都太死板」) every hairstyle's hair: it was its colour alone, one smooth shell. Its
+# faces in the hair's colour given a place on one picture shared by every customer (textures/folk/hair.png: locks side by side round the
+# head, a groove between two, strands down them, a broken band of sheen; its normals in its colour, its shade in its alpha; the game lays it
+# over their own hair's colour), by where they are round the head's middle (round it, u; up it, v: the locks fall from the crown); and the
+# shells' open edges (the fringe, the nape, the sides) cut into locks (common.scallop): nothing added. The grandmother's perm (its curls a
+# picture of their own) and the perm's lobes left as they were
+_hp_shade, _hp_h = hair_picture(256, 256, locks=36, wave=0.05, waves=6, seed=7, sheen=0.74)
+write_png(os.path.join(TEX_DIR, "hair.png"), np.concatenate([normals_of(_hp_h, 2.0), np.clip(_hp_shade / 1.15, 0, 1)[..., None]], -1))
+_cB = Vector(P(*C))
+for _o in [o for o in parts if o.name.startswith("Folk_hair_") and not any(k in o.name for k in ("Perm", "perm"))]:
+    _me = _o.data
+    _hairs = {i for i, m in enumerate(_me.materials) if m and m.name == "FolkHair"}
+    _uvl = _me.uv_layers.active or (_me.uv_layers[0] if _me.uv_layers else _me.uv_layers.new(name="UVMap"))
+    _uvd = _uvl.data
+    _mw = _o.matrix_world
+    for _f in _me.polygons:
+        if _f.material_index not in _hairs:
+            continue
+        _uvs = []
+        for _li in _f.loop_indices:
+            _d = _mw @ _me.vertices[_me.loops[_li].vertex_index].co - _cB
+            _x, _y, _z = _d.x, _d.z, -_d.y
+            _uvs.append([(math.atan2(_x, _z) / (2 * math.pi)) % 1.0, (math.atan2(_y, math.hypot(_x, _z)) + math.pi / 2) / math.pi])
+        # (a face across the back, where round the head comes back to 0: its points on one side of it (the picture repeats round)
+        if max(q[0] for q in _uvs) - min(q[0] for q in _uvs) > 0.5:
+            for q in _uvs:
+                if q[0] < 0.5:
+                    q[0] += 1.0
+        for _li, q in zip(_f.loop_indices, _uvs):
+            _uvd[_li].uv = q
+    scallop(_o, _cB, drop=0.013, out=0.003)
+print("FOLK_HAIR", [o.name for o in parts if o.name.startswith("Folk_hair_")])
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "folk.glb"), os.path.join(PROJECT, "blender", "folk.blend"), PREVIEW)
 tris = 0
 for o in parts:
