@@ -31,6 +31,7 @@ import { GameGuide } from '@/ui/screens/GameGuide'
 import { ViewToast } from '@/ui/hud/ViewToast'
 import { VIEW_SPOTS, viewKey, viewName } from '@/data/views'
 import { PullRefresh } from '@/ui/screens/PullRefresh'
+import { StampCards } from '@/ui/hud/StampCard'
 import type { ChatCore } from '@/app/core/chat'
 import type { ViewCore } from '@/app/core/view'
 import type { MoneyCore } from '@/app/core/money'
@@ -70,7 +71,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
   const { menuByRef } = menuPart
   const { chefChat, talkBy } = chefPart
-  const { chatEl, onChatScroll, ooiri, setOoiri } = chatLogPart
+  const { chatEl, onChatScroll } = chatLogPart
   const { theme } = skyPart
   const { addCharcoal, stageRef } = stagePart
   // (item 1224: a staff member's request in the day's log: its button opens the office on the tab it's answered on (its opening heard, or the
@@ -118,25 +119,9 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
         {/* (on a wide screen 經營 and 自動營運 are round buttons in the row top right, and the cash stands on its own here, where 經營 was:
             a click on it opens the books) */}
         {/* (and a click again shuts it, whichever of its pages is open (the owner's)) */}
-        {/* (the full house's stamp, come down over the room and gone (item 209)) */}
-        {ooiri > 0 && (
-          <div key={ooiri} className="ooiri" aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setOoiri(0) }}>
-            {/* (as an ooiri-bukuro (大入袋, item 319, the owner's: 「稍微優化精美下」): a tall red card in a gold double line, gold knots at its
-                corners, 大入 down it in the brush; under it a little seal; stamped down with a puff of dust) */}
-            <span className="ooiri-card">
-              <svg className="ooiri-corners" viewBox="0 0 84 124" aria-hidden="true">
-                {[[8, 8, 1, 1], [76, 8, -1, 1], [8, 116, 1, -1], [76, 116, -1, -1]].map(([x, y, sx, sy]) => (
-                  <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${sx} ${sy})`}>
-                    <path d="M0 13 V0 H13" />
-                    <path d="M4 4 l3.2 -3.2 l3.2 3.2 l-3.2 3.2 z" transform="translate(-0.6 3.6)" />
-                  </g>
-                ))}
-              </svg>
-              <b>大入</b>
-            </span>
-            <small>{tl(lang, '滿座', '満席', 'Full house')}</small>
-          </div>
-        )}
+        {/* (the full house's stamp, come down over the room and gone (item 209); item 1775, a buff's as it comes on too: one at a time,
+            ui/hud/StampCard) */}
+        <StampCards lang={lang} />
         {/* (counting up as money comes in, what came in floating out of it: item 209) */}
         {/* (item 1614, the owner's 「老闆說營業額還不錯，但財務是赤字」: the two side by side read as one sum, the till's 17,557 against the cash's
             -10,948, 16,660 of it the float kept in the drawer for change: each says what it holds and what it leaves out) */}
