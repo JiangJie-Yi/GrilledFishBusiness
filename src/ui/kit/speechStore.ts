@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { guestDone, guestSays } from '@/game/world/speechPace'
+import { keep } from '@/game/system/hotKeep'
 
 /**
  * What each customer is saying just now, over their head (App's talk puts it here, GuestBar3D's label over each customer reads its own).
@@ -7,24 +8,25 @@ import { guestDone, guestSays } from '@/game/world/speechPace'
  * second while the shop was busy, the page's slowest redraw; now only the one label that shows it is drawn again.
  */
 export type Said = { key: number; text: string; ms: number }
-let said: Record<number, Said> = {}
-const subs = new Set<() => void>()
-const emit = () => subs.forEach((f) => f())
-const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+const SAID = keep(import.meta.hot, 'said', { said: {} as Record<number, Said>, subs: new Set<() => void>() })
+const emit = () => SAID.subs.forEach((f) => f())
+const sub = (f: () => void) => { SAID.subs.add(f); return () => { SAID.subs.delete(f) } }
 /** a customer's line put up over them (it replaces what they were saying); their mouth going till it's said (item 1099, guestSays) */
 export function sayOver(id: number, s: Said) {
-  said = { ...said, [id]: s }
+  SAID.said = { ...SAID.said, [id]: s }
   guestSays(id, s.key, s.text)
   emit()
 }
 /** that line taken down, if it's still the one up (a newer one stays) */
 export function unsayOver(id: number, key: number) {
   guestDone(id, key)
-  if (said[id]?.key !== key) return
-  const next = { ...said }
+  if (SAID.said[id]?.key !== key) return
+  const next = { ...SAID.said }
   delete next[id]
-  said = next
+  SAID.said = next
   emit()
 }
 /** what the customer `id` is saying now, if anything: drawn again only when that changes */
-export const useSaid = (id: number) => useSyncExternalStore(sub, () => said[id])
+export const useSaid = (id: number) => useSyncExternalStore(sub, () => SAID.said[id])

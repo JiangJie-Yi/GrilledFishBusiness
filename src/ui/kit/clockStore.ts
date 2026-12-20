@@ -2,22 +2,24 @@
 // the time of day (only what each reads redraws it: the clock's face each minute, the app at dusk and dawn, a new day at midnight).
 import { useSyncExternalStore } from 'react'
 import { START, tick, type Clock } from '@/game/world/clock'
+import { keep } from '@/game/system/hotKeep'
 
-let clock: Clock = START
-const subs = new Set<() => void>()
-const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+const CLOCK_NOW = keep(import.meta.hot, 'clock', { clock: START as Clock, subs: new Set<() => void>() })
+const subscribe = (f: () => void) => { CLOCK_NOW.subs.add(f); return () => { CLOCK_NOW.subs.delete(f) } }
 
-export const getClock = () => clock
+export const getClock = () => CLOCK_NOW.clock
 export function setClock(c: Clock) {
-  if (c === clock) return
-  clock = c
-  subs.forEach((f) => f())
+  if (c === CLOCK_NOW.clock) return
+  CLOCK_NOW.clock = c
+  CLOCK_NOW.subs.forEach((f) => f())
 }
 /** the game's minutes from day 0 just now (the staff's clocking in, item 336) */
-export const minutesNow = () => clock.day * 1440 + clock.minute
+export const minutesNow = () => CLOCK_NOW.clock.day * 1440 + CLOCK_NOW.clock.minute
 /** on by so many real seconds (already sped up by the game's speed) */
-export const advanceClock = (seconds: number) => setClock(tick(clock, seconds))
+export const advanceClock = (seconds: number) => setClock(tick(CLOCK_NOW.clock, seconds))
 /** one thing about the clock, redrawing only when that changes (a number, a string: compared as they are) */
 export function useClock<T extends string | number | boolean>(pick: (c: Clock) => T): T {
-  return useSyncExternalStore(subscribe, () => pick(clock))
+  return useSyncExternalStore(subscribe, () => pick(CLOCK_NOW.clock))
 }

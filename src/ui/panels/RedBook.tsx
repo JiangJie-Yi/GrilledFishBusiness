@@ -7,6 +7,7 @@ import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { pageFlip } from '@/ui/panels/RegisterManual'
 import type { GlyphId } from '@/ui/art/glyphs'
+import { keep } from '@/game/system/hotKeep'
 
 /**
  * The shop's red book opened (item 1405: the book on the till counter's low shelf, shops/grill/till/RedBook3D; item 1470, its name the owner's:
@@ -15,11 +16,12 @@ import type { GlyphId } from '@/ui/art/glyphs'
  * a seal. Its pages turned with the arrows (on from one part's last page to the next part's first, as a book's are), the paper's sound with
  * each; shut with its own button, Esc or a click outside; its sound as every panel's (usePanelSound).
  */
-let open = false
-const subs = new Set<() => void>()
-const set = (v: boolean) => { open = v; subs.forEach((f) => f()) }
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+const BOOK = keep(import.meta.hot, 'open', { open: false, subs: new Set<() => void>() })
+const set = (v: boolean) => { BOOK.open = v; BOOK.subs.forEach((f) => f()) }
 export const openRedBook = () => set(true)
-const useOpen = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, () => open)
+const useOpen = () => useSyncExternalStore((f) => { BOOK.subs.add(f); return () => { BOOK.subs.delete(f) } }, () => BOOK.open)
 
 /** every page of the book in order, with the part it's in */
 const PAGES = RED_BOOK.flatMap((part, p) => part.pages.map((page) => ({ part: p, page })))
