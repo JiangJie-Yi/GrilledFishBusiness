@@ -75,6 +75,13 @@ export function tripPast(tr: Trip, at: { phase: TripPhase; k: number }) {
   const i = TRIP_PHASES.indexOf(tr.phase), j = TRIP_PHASES.indexOf(at.phase)
   return i > j || (i === j && tripK(tr) >= at.k)
 }
+/** about how long till a trip's done (s), its waits taken as their least: for those coming to pay, who wait in line till then */
+export function tripLeft(tr: Trip) {
+  const i = TRIP_PHASES.indexOf(tr.phase)
+  let left = Math.max(0, (TRIP_WAITS.has(tr.phase) ? TRIP_WAIT_MIN : TRIP_S[tr.phase]) - tr.t)
+  for (let j = i + 1; j < TRIP_PHASES.length; j++) left += TRIP_WAITS.has(TRIP_PHASES[j]) ? TRIP_WAIT_MIN : TRIP_S[TRIP_PHASES[j]]
+  return left
+}
 /** the least a trip takes, every wait over at once (s) */
 export const TRIP_LEAST = TRIP_PHASES.reduce((a, p) => a + (TRIP_WAITS.has(p) ? TRIP_WAIT_MIN : TRIP_S[p]), 0)
 /** the most it can take, every wait to its end (s) */

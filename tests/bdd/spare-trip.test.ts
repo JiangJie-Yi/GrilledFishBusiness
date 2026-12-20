@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { COIN_LOW, COINS, drawerTotal, openingFloat, TILL_FLOAT, TOP_UP_MOST, type DrawerCash } from '@/game/money/till'
-import { COINS_IN, COINS_OUT, startTrip, TRIP_LEAST, TRIP_MOST, TRIP_PHASES, TRIP_QUIET_S, TRIP_S, TRIP_WAIT_MIN, tripPast, tripTick, tripWanted, type Trip, type TripNow } from '@/game/money/spareTrip'
+import { COINS_IN, COINS_OUT, startTrip, TRIP_LEAST, TRIP_MOST, TRIP_PHASES, TRIP_QUIET_S, TRIP_S, TRIP_WAIT_MIN, tripLeft, tripPast, tripTick, tripWanted, type Trip, type TripNow } from '@/game/money/spareTrip'
 
 /** a drawer some way into a busy night: the hundreds and the tens nearly gone, no five hundreds or fifties left */
 const short = (): DrawerCash => ({ ...openingFloat(), 500: 0, 100: 1, 50: 0, 10: 2 })
@@ -68,6 +68,17 @@ feature('收銀員去備用金抽屜換零錢，畫面上看得到（第 1503 �
       tripTick(tr, TRIP_S.open0 + 0.01, false)
       expect(tr.phase).toBe('note')
       expect(runThrough(startTrip(short())!, false).t).toBeLessThan(TRIP_MOST + 0.3)
+    })
+  })
+
+  scenario('她去換零錢時，來結帳的客人在隊伍裡等她回來（像接電話時一樣）', ({ given, then, and }) => {
+    given('剛出發的一趟', (w) => { w.tr = startTrip(short()) })
+    then(`估計還要約 ${TRIP_LEAST.toFixed(1)} 秒`, (w) => { expect(tripLeft(w.tr)).toBeCloseTo(TRIP_LEAST, 5) })
+    and('做到一半，剩的時間跟著變少', (w) => {
+      const was = tripLeft(w.tr)
+      while (w.tr.phase !== 'scoop') tripTick(w.tr, 0.1, true)
+      expect(tripLeft(w.tr)).toBeLessThan(was / 2 + 1)
+      expect(tripLeft(w.tr)).toBeGreaterThan(0)
     })
   })
 

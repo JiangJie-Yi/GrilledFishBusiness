@@ -6,7 +6,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
-import { COINS_IN, COINS_OUT, startTrip, tripK, tripPast, tripTick, tripWanted, type Trip } from '@/game/money/spareTrip'
+import { COINS_IN, COINS_OUT, startTrip, tripK, tripLeft, tripPast, tripTick, tripWanted, type Trip } from '@/game/money/spareTrip'
 import { topUp } from '@/game/money/till'
 import { cashierIn, PAY_HANDS, TILL_CASH, TILL_COUNT, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { jingleSound } from '@/shops/grill/sounds/coinSound'
@@ -20,23 +20,27 @@ import { KEY_STEP_S } from '@/game/money/spareDrawer'
 /** the trip as it goes, kept through a hot update: the trip itself (none: she's not on one), how long the till's been quiet (the shop's s),
  * the register's drawer wanted out for her (0 .. 1), whether the coins are in its books yet, and how many trips she's made (for the probes) */
 export const SPARE = keep(import.meta.hot, 'SPARE_TRIP', { trip: null as Trip | null, quiet: 0, reg: 0, counted: false, made: 0, cut: 0, jingled: '' })
-if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __spare?: typeof SPARE }).__spare = SPARE
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __spare: SPARE, __payHands: PAY_HANDS })
+/** whether whoever'd take a customer's money at `seat` is off at the spare money: those coming to pay wait in line till she's back, as for the
+ * phone (GuestBar3D's tillBusy); and about how long till then (s, the shop's) */
+export const spareFirst = (seat: 'chair' | 'stool') => seat === 'chair' && !!SPARE.trip
+export const spareLeft = () => (SPARE.trip ? tripLeft(SPARE.trip) : 0)
 
 /** the register's places she goes to, its drawer out as far as it is (the till's frame): over its thousands' compartment, and over its coin cups
  * from the 500s' end (u 0) to the 1s' (u 1) */
 export type RegisterSpots = { note: (out: THREE.Vector3) => THREE.Vector3; cups: (u: number, out: THREE.Vector3) => THREE.Vector3 }
 type Seat = { readonly mark: string; readonly ready: readonly [number, number, number]; readonly other: readonly [number, number, number] }
 
-/** how far over the money her hand's middle is as it lays the note down and takes the coins up (the staff's hand's half its height and a
- * little), and over the register's cups as she tips them in; her hand before her with what's in it, over the stand (of the way from her
- * resting hand to the drawers' front) and up */
-const OVER_MONEY = 0.045, OVER_CUPS = 0.07, CARRY_K = 0.45, CARRY_UP = 0.1, OVER_LIFT = 0.07
+/** how far over the money her hand's middle is as it lays the note down and takes the coins up (the staff's hand's half its height, as the
+ * register's PREP_UNDER), and over the register's cups as she tips them in; her hand before her with what's in it, over the stand (of the way
+ * from her resting hand to the drawers' front) and up */
+const OVER_MONEY = 0.055, OVER_CUPS = 0.08, CARRY_K = 0.45, CARRY_UP = 0.1, OVER_LIFT = 0.07
 /** her other hand at a drawer's lock: a hair before it, to her side (the stand's own +z, the way its drawers come out) */
 const AT_LOCK = 0.035
 /** how far she turns round to the stand (of the way from how she sits to it), and leans to it */
 const TURN_TO = 0.8, LEAN = 0.16
-/** the money in her hand, from her hand's middle: under her fingers */
-const HELD_DOWN = 0.03
+/** the money in her hand, from her hand's middle: just under her palm (as the register's change in her palm, IN_PALM), its ends out past it */
+const HELD_DOWN = 0.06
 const smooth = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b)
 const V3 = THREE.Vector3
 const W = { r: new V3(), l: new V3(), fromR: new V3(), fromL: new V3(), a: new V3(), b: new V3(), c: new V3(), seat: new V3(), face: new V3(), lockA: new V3(), lockB: new V3(),
