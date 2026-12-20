@@ -155,6 +155,22 @@ export const SERVE: SaidPool = {
     w('Eat it while the skin is crisp!', { dish: 'fish' }), w('Mind the little bones.', { dish: 'fish' }), w('Straight off the grill, it is hot.', { dish: 'meat' }), w('Grilled veg, nice and sweet.', { dish: 'veg' }),
     w('Seafood is best piping hot!', { dish: 'sea' }), w('Sorry for the wait, busy night!', { busy: true }), w('Raining out, something hot to warm you.', { wet: true }), w('No rush at this hour, take your time.', { late: true })],
 }
+/** a customer's rice, their miso soup, or both, set at their place by the server who carried them out (data/lines' sideServe) */
+export const SIDE_RICE: SaidPool = {
+  zh: ['白飯來了，請慢用。', '您的白飯，剛盛的，請慢用。', '白飯幫您放這邊喔。', '熱騰騰的白飯來了。', w('剛煮好的一鍋，很香喔。', { early: true }), w('白飯來了，配魚剛好。', { dish: 'fish' })],
+  ja: ['ご飯です、どうぞ。', 'ご飯、炊きたてです、どうぞ。', 'ご飯、こちらに置きますね。', 'ほかほかのご飯です。', w('炊きたての一釜目です、いい香りですよ。', { early: true }), w('ご飯です、焼き魚にぴったりですよ。', { dish: 'fish' })],
+  en: ['Your rice. Enjoy.', 'Your rice, fresh from the pot.', 'I will put your rice here.', 'Steaming rice for you.', w('First pot of the night, smells great.', { early: true }), w('Your rice, perfect with the fish.', { dish: 'fish' })],
+}
+export const SIDE_SOUP: SaidPool = {
+  zh: ['味噌湯來了，小心燙。', '您的味噌湯，請慢用。', '味噌湯幫您放這邊，小心燙。', '熱湯來了，慢慢喝。', w('外面雨大，喝碗熱湯暖暖。', { wet: true }), w('這麼晚了，喝點熱湯暖胃。', { late: true })],
+  ja: ['お味噌汁です、熱いのでお気をつけて。', 'お味噌汁です、どうぞ。', 'お味噌汁、こちらに置きます、熱いですよ。', '温かい汁物です、ゆっくりどうぞ。', w('外は雨ですね、温かいお味噌汁でどうぞ。', { wet: true }), w('遅い時間ですし、温かいのでほっとしてください。', { late: true })],
+  en: ['Your miso soup. Careful, it is hot.', 'Your miso soup. Enjoy.', 'Miso soup here, mind, it is hot.', 'Hot soup, take your time.', w('Raining out, a hot soup to warm up.', { wet: true }), w('At this hour, something hot for the stomach.', { late: true })],
+}
+export const SIDE_BOTH: SaidPool = {
+  zh: ['白飯跟味噌湯來了，請慢用。', '您的白飯、味噌湯，小心燙。', '飯和湯幫您放這邊，請慢用。', '飯湯都來了，配著吃喔。', w('熱飯熱湯，下雨天剛好。', { wet: true }), w('飯湯來了，宵夜慢慢吃。', { late: true })],
+  ja: ['ご飯とお味噌汁です、どうぞ。', 'ご飯とお味噌汁、熱いのでお気をつけて。', 'ご飯と汁物、こちらに置きますね。', 'ご飯とお味噌汁、そろいました。', w('雨の日は温かいご飯と汁物ですね。', { wet: true }), w('ご飯と汁物です、夜食にゆっくりどうぞ。', { late: true })],
+  en: ['Your rice and miso soup. Enjoy.', 'Rice and miso soup, careful, hot.', 'Rice and soup here for you.', 'Rice and soup, all set.', w('Hot rice and soup, just right for the rain.', { wet: true }), w('Rice and soup, a late supper. Take your time.', { late: true })],
+}
 /** the cashier asking for their carrier as they step up (data/lines' askCarrier) */
 export const ASK_CARRIER: SaidPool = {
   zh: ['請問有載具嗎？', '您好，要刷載具嗎？', '請問發票要存載具嗎？', '發票要存載具還是印出來？', '請問需要載具嗎？', '有手機條碼嗎？'],
