@@ -29,9 +29,10 @@ const inScene = (o: THREE.Object3D) => {
   return (q as THREE.Scene).isScene === true
 }
 /**
- * (item 1763) on every move of the pointer (Roasting's, after R3F's own): a tag put up over something since taken out of the scene from
- * under the pointer (a customer gone out of the door, a plate cleared away: R3F calls it no onPointerOut) taken down, and the magnifier it put
- * up with it. The tag had stayed in the air where they'd been, the magnifier over everything after, till something else was pointed at
+ * (item 1763) on every move of the pointer (Roasting's, the canvas's own listener: before R3F's for the same move, on the canvas's parent):
+ * a tag put up over something since taken out of the scene from under the pointer (a customer gone out of the door, a plate cleared away:
+ * R3F calls it no onPointerOut) taken down, and the magnifier it put up with it. The tag had stayed in the air where they'd been, the
+ * magnifier over everything after, till something else was pointed at
  */
 export const tipSweep = () => {
   const o = TIP_AIM.obj
