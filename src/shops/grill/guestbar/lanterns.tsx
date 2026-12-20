@@ -15,6 +15,7 @@ import {
 import { brushText, signTexture } from '@/scene/props/signFont'
 import { panelTex } from './decorTex'
 import { WIND_NOW, airMul } from './windNow'
+import { STACK_NOW } from './roundLantern'
 
 /** the noren (blender/genkan.py): its lacquered rod with brass caps, and three cloth panels in soft folds with their tabs over the rod, each painted
  * with its third of the shop's cloth and swung from its top edge */
@@ -185,13 +186,20 @@ useGLTF.preload(NOREN_URL)
  * 「原本圓形燈籠掛回去，且要有花紋」: item 1590 had taken the round 焼魚 lantern it hung under away with the door's other lanterns, the owner
  * counting it the fish lamp's own: back from the eye, as it was, the fish under it on its chain)
  */
-// (item 1648, the coordinator's call over the owner's two asks (1648's round lantern over the fish, 12-13; 1713's red one under it, 12-20), none
-// of them made smaller: not room for the three one over another (19 cm short), nor for the fish behind the red one (the door's frame 2 cm
-// behind it) nor the red one out in front (past the eave's edge); so the fish with its lantern hung 22 cm further out, in front of the red
-// one, from the same middle rafter, where the swept-up eave's underside is 5.9 cm higher (its eye's top 1 mm into it, as before): in the
-// typhoon's hardest gust its back still 3.9 cm in front of the red one's paper, its front still under the eave (tests/bdd/fish-sway))
-export const FISH_MID: [number, number, number] = [-0.12, 1.9205, 0.86]
+// (item 1648 with item 1713, the coordinator's call over the owner's two asks (1648's round lantern on the middle rafter he circled, 12-13;
+// 1713's red one over the door's middle, 12-20, its characters whole from the street), none of the three made smaller: the two round ones in
+// one line over the doorway, the 焼魚 one from its eye on the middle rafter (the eave's lowest there along it, 1.850 up at z 0.561: its top
+// cap 3.4 cm under it), the red one hung on the loop at its foot (roundLantern.tsx: its caps' top 3.2 cm under this one's foot, at 1.595
+// up as before; both 6 mm further out than the red one hung from its bracket, the 焼魚 one's paper 3 cm before the door's head rail). The
+// fish not under them (no room: 19 cm short), nor before them (it hid the red one's characters) but on its own eye on the next rafter but
+// one toward the stone lantern (x -0.639; on the next one its tail would be in the lanterns' line), hung as it was over the door before item 1648 (its
+// eye 4.7 mm over that rafter's underside, so 2.9 cm lower than it hung: the eave's lower off its middle), its head to the stone lantern as
+// it was (turned the other way, its tail would be past the eave's end; on the north side the same, the eave shorter): tests/bdd/fish-sway)
+export const LANTERN_AT: [number, number, number] = [-0.12, 1.85, 0.561]
+export const FISH_AT: [number, number, number] = [-0.639, 1.8319, 0.64]
 export const FISH_K = 0.85 * 0.75 * 1.15
+/** (item 1648) the fish's eye from the round lantern's, in the piece's own units (its group's, scaled FISH_K) */
+const FISH_FROM: [number, number, number] = [0, 1, 2].map((i) => (FISH_AT[i] - LANTERN_AT[i]) / FISH_K) as [number, number, number]
 const FISH_LANTERN_URL = import.meta.env.BASE_URL + 'models/fishLantern.glb'
 useGLTF.preload(FISH_LANTERN_URL)
 
@@ -519,20 +527,21 @@ const bendFish = (bends: FishBend[], p: FishPose, w: FishWave) => {
 const FISH_FRUSTUM = new THREE.Frustum(), FISH_PROJ = new THREE.Matrix4(), FISH_SPHERE = new THREE.Sphere()
 /**
  * The fish lantern at the way in (the owner's, after their photograph of one: blender/fishlantern.py): a round paper lantern on its ring
- * from an eye screwed up into the eave (item 1648: back, as it was before item 1590, its waves new), and under it on a chain of two links a
- * paper fish hung level by its back, its indigo washi printed with white blossoms, gold-ringed eyes, ribbed fins and its tail fanned out
+ * from an eye screwed up into the eave's middle rafter (item 1648: back, as it was before item 1590, its waves new; item 1713's red one hung
+ * on the loop at its foot, roundLantern.tsx), and beside them, from its own eye on a chain of two links (LANTERN_AT, FISH_AT), a paper fish
+ * hung level by its back, its indigo washi printed with white blossoms, gold-ringed eyes, ribbed fins and its tail fanned out
  * upright, both lit from within; their glows breathe like the flame in them. (Item 1622, the owner's 「它需要有飄動感」) it floats in the
  * street's air (game/world/fishSway): turned this way and that on its chain, swung and rocked a touch, its paper rippling down it from its
  * head to its tail as a koinobori's does, its fins fluttering; with the noren's gusts, and more as the rain comes (`rain`: guestbar/
  * shopFront's RAIN_NOW, handed down by the way in: shopFront takes its paper's colour from here). (Item 1648) the round lantern swings on
- * its ring a little and slowly in the same gusts, carrying the fish, which follows it a moment behind (lanternPose). Its paper and fins
+ * its ring a little and slowly in the same gusts, carrying the red one (lanternPose: STACK_NOW hands it on). Its paper and fins
  * bent on their own copies of their shapes each frame it's in view (no program of its own, as the door's bamboo), out of the room's merge
  * (noWorld); the glows round the lantern and the fish's middle, swinging with them.
  */
 export function FishLantern({ rain }: { rain?: { k: number } }) {
   const gltf = useGLTF(FISH_LANTERN_URL) as unknown as { scene: THREE.Group }
   const root = useRef<THREE.Group>(null)
-  /** (item 1648) the round lantern on its ring, about the eye; the fish on its chain under it, about the loop at the lantern's foot */
+  /** (item 1648) the round lantern on its ring, about its eye; the fish on its chain, about its own */
   const swing = useRef<THREE.Group>(null)
   const hang = useRef<THREE.Group>(null)
   // (item 1712: its flame's glow and soft star to the eye, swinging with it)
@@ -599,13 +608,16 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
     }
     if (swayFrom.current < 0 || t < swayFrom.current) return
     const u = Math.min(1, (t - swayFrom.current) / 2), sway = u * u * (3 - 2 * u)
-    // (item 1686: turned more on its chain, its fins fluttering harder, in a typhoon's gusts; item 1648: the round lantern over it leans more too)
+    // (item 1686: turned more on its chain, its fins fluttering harder, in a typhoon's gusts; item 1648: the round lanterns lean more too)
     fishPose(t, rain ? rain.k : 0, pose, WIND_NOW.gust)
     lanternPose(t, rain ? rain.k : 0, held, WIND_NOW.gust)
-    // (the round lantern on its ring, about the eye; the fish on its chain under it, about the loop at its foot, leaning as the lantern did a
-    // moment ago, and its own sway on that: turned round the upright last, so it's always about the lantern's upright)
+    // (the round lantern on its ring, about its eye, the red one under it with it (and on its own ring a little more); the fish on its chain)
     swing.current?.rotation.set(held.lean * sway, 0, held.tip * sway)
-    h.rotation.set((held.fishLean - pose.swing) * sway, pose.yaw * sway, (held.fishTip + pose.pitch) * sway, 'YXZ')
+    STACK_NOW.lean = held.lean * sway
+    STACK_NOW.tip = held.tip * sway
+    STACK_NOW.redLean = held.redLean * sway
+    STACK_NOW.redTip = held.redTip * sway
+    h.rotation.set(-pose.swing * sway, pose.yaw * sway, pose.pitch * sway, 'YXZ')
     // (its paper bent only while it's in view: back in view, at once where the time has it)
     FISH_PROJ.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     FISH_FRUSTUM.setFromProjectionMatrix(FISH_PROJ)
@@ -623,14 +635,14 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
           <sprite position-y={HANG.lanternMid} scale={[0.62, 0.55, 1]} material={FISH_MATS.topGlow} raycast={NO_RAY} />
           {/* (item 1712's halo and star on it too, as on the fish and the red lantern under it) */}
           <object3D ref={topFlareAt} position-y={HANG.lanternMid} />
-          <group ref={hang} position-y={HANG.fish}>
-            <group position-y={-HANG.fish}>
-              <primitive object={fish.model} />
-              {/* (its glow round the fish's middle, pale blue through the indigo, long as it lies) */}
-              <sprite position={[-0.02, HANG.body, 0]} scale={[0.95, 0.5, 1]} material={FISH_MATS.glow} raycast={NO_RAY} />
-              <object3D ref={flareAt} position={[-0.02, HANG.body, 0]} />
-            </group>
-          </group>
+        </group>
+      </group>
+      <group position={FISH_FROM}>
+        <group ref={hang}>
+          <primitive object={fish.model} />
+          {/* (its glow round the fish's middle, pale blue through the indigo, long as it lies) */}
+          <sprite position={[-0.02, HANG.body, 0]} scale={[0.95, 0.5, 1]} material={FISH_MATS.glow} raycast={NO_RAY} />
+          <object3D ref={flareAt} position={[-0.02, HANG.body, 0]} />
         </group>
       </group>
     </group>

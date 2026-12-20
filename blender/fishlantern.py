@@ -1,24 +1,25 @@
-"""The fish lantern (the owner's, after their photograph of one: a round paper lantern with a fish lantern hung under it on a short chain),
-one, over the doorway's middle (item 1590 moved it there from beside the north wall; item 1621 took away the two either side of the door, the
-owner's 「這拿掉，你誤會了」), the fish hung level (item 1622, the owner's 「中間的魚燈籠打橫放」「它需要有飄動感」), and the round lantern it
-hangs from back over it (item 1648, the owner's 「原本圓形燈籠掛回去，且要有花紋」: item 1590 had taken it away with the door's paper lanterns,
-the owner counting it the fish lamp's own): from an eye screwed up into the eave's middle rafter, the round lantern on its ring, and under
-it on a chain of two links from the loop at its foot, a paper fish swimming in the street's air, its flank to the street and its head to the
-left as one looks at the shop (as a whole grilled fish is laid on its plate, 頭左), hung from its back where it balances (its paper's
-middle). Built in the way in's frame (x along the front, + toward the north wall; y up; z out to the street), its origin the rafter's
-underside over the eye: everything hangs below it. The game sways it: the lantern on its ring, the fish on its chain under it, its body's
-wave and its fins' flutter (guestbar/lanterns.tsx, game/world/fishSway.ts).
+"""The fish lantern (the owner's, after their photograph of one), at the doorway (item 1590 moved it there from beside the north wall; item
+1621 took away the two either side of the door, the owner's 「這拿掉，你誤會了」), the fish hung level (item 1622, the owner's
+「中間的魚燈籠打橫放」「它需要有飄動感」), and the round 焼魚 lantern it was hung with back (item 1648, the owner's 「原本圓形燈籠掛回去，且要
+有花紋」: item 1590 had taken it away with the door's paper lanterns, the owner counting it the fish lamp's own). Two things hung from two
+eyes, each eye's top this model's origin (the game hangs them apart: guestbar/lanterns.tsx's LANTERN_AT, FISH_AT): the round lantern on its
+ring from an eye screwed up into the eave's middle rafter, over the doorway's middle (item 1713's red lantern hung on the loop at its foot,
+blender/roundlantern.py); and from its own eye on a rafter beside it, on a chain of two links, a paper fish swimming in the street's air, its
+flank to the street and its head to the left as one looks at the shop (as a whole grilled fish is laid on its plate, 頭左), hung from its
+back where it balances (its paper's middle). Built in the way in's frame (x along the front, + toward the north wall; y up; z out to the
+street): everything hangs below the origin. The game sways them: the lantern on its ring, the fish on its chain, its body's wave and its
+fins' flutter (guestbar/lanterns.tsx, game/world/fishSway.ts).
 
 - "FishLanternTopPaper": the round lantern (丸提灯) as it was before item 1590, its size and shape: a little squat, turned (16 round, 8
   bands, smooth), its paper painted and lit by the game (u round it, reading left to right from the street: 0.75 the middle of its face to
   the street, 0.25 its face to the shop, 0 at its north side (+x); v from its top (0) down to its foot (1), both its ends inside the caps).
 - "FishLanternCaps": what's dark of the lantern, one mesh and one look ("FishLanternLacquer"): its two black-lacquered caps (16 round, their
   outer rims eased, their ends flat), the eye screwed up into the rafter (its ring flush against the wood, its shank in it), the lantern's
-  ring through the eye square to it, and the loop under its foot the fish's chain hooks on. They swing with the lantern, about the eye's
+  ring through the eye square to it, and the loop under its foot the red lantern's ring hangs on. They swing with the lantern, about the eye's
   middle: the eye round as it is, turned in itself.
-- "FishLanternChain": the fish's chain, two links: through the loop square to it, and through that one along the fish's spine, its foot
-  through the paper into its back; some 3 px on the screen, so as few faces as hold its shape, its links' wire as thick all round (no
-  slivers: scripts/topo-audit.mjs).
+- "FishLanternChain": the fish's eye (its shank 1.2 cm up into its rafter) and its chain, two links: through the eye square to it, and
+  through that one along the fish's spine, its foot through the paper into its back; some 3 px on the screen, so as few faces as hold its
+  shape, its links' wire as thick all round (no slivers: scripts/topo-audit.mjs).
 - "FishLanternBody": the fish, turned along its length (16 sides), blunt-headed and full in the shoulder, narrowing to the root of its tail,
   flattened flank to flank as a fish is. Its paper ("FishLanternPaper", painted and lit by the game): u round it, 0.75 the middle of its
   flank to the street, 0.25 the other's, 0 along its back, 0.5 along its belly; v from its head (0) to the root of its tail (1).
@@ -286,7 +287,7 @@ Y_P = middle_y([body] + fins)
 print("FishLantern balances at t", round(T_P, 4), "then", round(-Y_P / L, 4))
 
 # =====================================================================
-# What it hangs by, from the rafter down: the eye, the round lantern on its ring, the loop at its foot, the fish's two links
+# What they hang by: the round lantern's eye, its ring and the loop at its foot; the fish's eye and its two links
 # =====================================================================
 
 
@@ -297,36 +298,29 @@ def inside(R, r, stretch=1.0):
 
 # (the eye: a ring screwed up into the rafter facing the street, flush against the wood (its top corner 1 mm into it; its shank in the wood
 # and never seen, so not made); the lantern's ring through it, square to it, the two rings' insides on each other, as the fish's links
-# hang; the lantern's top cap under its ring, the ring's foot corner 1 mm into the cap)
+# hang; the lantern's top cap under its ring, the ring's foot corner 1 mm into the cap. Item 1648 with item 1713: the eye and the ring 1.13
+# round, not 1.3 (the fish's eye's): between the middle rafter and item 1713's red lantern, hung on the loop at this one's foot where it
+# was, there's 25.5 cm, the lantern 18.9 of it, 3 cm and more over it and under it, its rings in that)
 RING_R, RING_W = 0.013, 0.003
-EYE_Y = -(RING_R + RING_W) + 0.001
-# (item 1648, with item 1713's red lantern under the doorway: the whole of it hung 22 cm further out to the street, in front of the red one,
-# where the middle rafter's underside rises with the swept-up eave, 22 degrees: a link between the eye and the lantern's ring, as the
-# rings hang (one more ring, square to both), lets the top cap's back edge hang clear of the rafter there by more than 3 cm)
-MID_RING_Y = EYE_Y - inside(RING_R, RING_W) - inside(RING_R, RING_W)
-TOP_RING_Y = MID_RING_Y - inside(RING_R, RING_W) - inside(RING_R, RING_W)
+EYE_R = 0.0113
+EYE_Y = -(EYE_R + RING_W) + 0.001
+TOP_RING_Y = EYE_Y - inside(EYE_R, RING_W) - inside(EYE_R, RING_W)
 # (the round lantern, as it was before item 1590: its belly's radius A, its half height were it whole B, its paper's ends where the caps
 # take it (0.062 round, inside the caps' 0.066), each end 8 mm up into its cap; the caps 2.6 cm deep, the loop under the foot 1.5 mm into it)
 A, B = 0.135, 0.125
 PHI = math.acos(0.062 / A)
 CAP_R, CAP_H, CAP_IN = 0.066, 0.026, 0.008
-CAP_TOP = TOP_RING_Y - (RING_R + RING_W) + 0.001
+CAP_TOP = TOP_RING_Y - (EYE_R + RING_W) + 0.001
 TOP_Y = CAP_TOP - CAP_H + CAP_IN
 YC = TOP_Y - B * math.sin(PHI)
 BOT_Y = YC - B * math.sin(PHI)
 FOOT = BOT_Y - (CAP_H - CAP_IN)
 LOOP_R, LOOP_W = 0.009, 0.0025
 LOOP_Y = FOOT - (LOOP_R + LOOP_W) + 0.0015
-# (the fish's two links from the loop: through it square to it, and through that along the fish's spine, its foot through the paper into the
-# fish's back where it balances (its lower half inside); two, not one: the fin along its back rises 5 cm behind the chain, under the foot's
-# cap, and its top clear of the cap by some 4 cm)
-LR, LW, LS = 0.0075, 0.0022, 3.2
-LINK_Y = LOOP_Y - inside(LOOP_R, LOOP_W) - inside(LR, LW, LS)
-low_y = LINK_Y - 2 * inside(LR, LW, LS)
-back = low_y - 0.002
-# (the fish laid level: its head to -x, its back up, its flank to the street still +z; where it balances under the eye (x 0), its length's
-# line BODY_Y under the rafter: its back `back`. In Blender's frame: (x, y, z) -> (-(z - Y_P), y, x + BODY_Y))
-BODY_Y = back - r_at(T_P)
+# (item 1648 with item 1713: the round lantern on the middle rafter, item 1713's red one hung on the loop at its foot under it, the fish on its
+# own rafter beside them (the game puts it there: guestbar/lanterns' FISH_AT): hung as it was before item 1648, from its own eye by its own
+# chain, its back some 8 cm under its rafter. Its origin its own eye's top, as the lantern's is the middle eye's)
+BODY_Y = -0.1937
 LEVEL = Matrix(((0, 0, -1, Y_P), (0, 1, 0, 0), (1, 0, 0, BODY_Y), (0, 0, 0, 1)))
 for o in [body] + fins:
     o.data.transform(LEVEL)
@@ -344,17 +338,34 @@ dark = [cap("FishLanternCapTop", CAP_TOP - CAP_H, CAP_TOP, CAP_R, M["lacquer"], 
         # (the foot's corners half a side round from the top's: their sides never in one plane (scripts/bentflat-audit.mjs took the two
         # caps' sides, each a smooth round, for one flat face bent))
         cap("FishLanternCapFoot", FOOT, FOOT + CAP_H, CAP_R, M["lacquer"], "foot", turn=math.pi / 16),
-        torus("FishLanternEye", (0, EYE_Y, 0), RING_R, RING_W, M["lacquer"], turn=0.0, segs=6, sides=3, phase=math.pi / 2),
-        torus("FishLanternMidRing", (0, MID_RING_Y, 0), RING_R, RING_W, M["lacquer"], turn=math.pi / 2, segs=6, sides=3, phase=math.pi / 2),
-        torus("FishLanternTopRing", (0, TOP_RING_Y, 0), RING_R, RING_W, M["lacquer"], turn=0.0, segs=6, sides=3, phase=math.pi / 2),
+        torus("FishLanternEye", (0, EYE_Y, 0), EYE_R, RING_W, M["lacquer"], turn=0.0, segs=6, sides=3, phase=math.pi / 2),
+        torus("FishLanternTopRing", (0, TOP_RING_Y, 0), EYE_R, RING_W, M["lacquer"], turn=math.pi / 2, segs=6, sides=3, phase=math.pi / 2),
         torus("FishLanternLoop", (0, LOOP_Y, 0), LOOP_R, LOOP_W, M["lacquer"], turn=0.0, segs=6, sides=3, phase=math.pi / 2)]
-iron = [torus("FishLanternLink", (0, LINK_Y, 0), LR, LW, M["iron"], turn=math.pi / 2, stretch=LS, segs=4, sides=3, phase=math.pi / 2),
+# (the fish's eye and chain as before item 1648: an eye screwed up into its rafter, facing the street (its shank 1.2 cm up in the wood), a
+# chain of two links from it, the first through it square to it, the second through that along the fish's spine, its foot through the paper
+# into the fish's back where it balances)
+LR, LW, LS = 0.0075, 0.0022, 3.2
+back = BODY_Y + r_at(T_P)
+low_y = back + 0.002
+fish_top = low_y + 3 * inside(LR, LW, LS)
+fish_ring_y = fish_top + inside(RING_R, RING_W)
+shank = bmesh.new()
+sh_lo, sh_hi = fish_ring_y + RING_R, 0.012
+bmesh.ops.create_cone(shank, cap_ends=False, segments=4, radius1=0.0026, radius2=0.0026, depth=sh_hi - sh_lo)
+for v in shank.verts:
+    v.co.z += (sh_hi + sh_lo) / 2
+mesh_shank = mesh_obj("FishLanternShank", shank, smooth=False)
+mesh_shank.data.materials.append(M["iron"])
+iron = [mesh_shank,
+        torus("FishLanternRing", (0, fish_ring_y, 0), RING_R, RING_W, M["iron"], turn=0.0, segs=6, sides=3, phase=math.pi / 2),
+        torus("FishLanternLink", (0, low_y + 2 * inside(LR, LW, LS), 0), LR, LW, M["iron"], turn=math.pi / 2, stretch=LS, segs=4, sides=3, phase=math.pi / 2),
         torus("FishLanternBackLink", (0, low_y, 0), LR, LW, M["iron"], turn=0.0, stretch=LS, segs=4, sides=3, phase=math.pi / 2)]
-# (what each swings about: the lantern the eye's middle; the fish the loop's inside at its foot, where its first link bears)
+# (what each swings about: the lantern its eye's middle; the fish its own eye's ring; the red lantern bears on the loop's inside at its foot)
 HANG_LANTERN = EYE_Y
-HANG_FISH = LOOP_Y - inside(LOOP_R, LOOP_W)
-print("FishLantern hang: lantern", round(HANG_LANTERN, 5), "fish", round(HANG_FISH, 5), "body", round(BODY_Y, 5), "back", round(back, 5),
-      "lantern middle", round(YC, 5), "caps", round(CAP_TOP, 5), round(FOOT, 5), "fish lowered by", round(back - (-0.1937 + r_at(T_P)), 5))
+HANG_FISH = fish_ring_y
+HANG_LOOP = LOOP_Y - inside(LOOP_R, LOOP_W)
+print("FishLantern hang: lantern", round(HANG_LANTERN, 5), "fish", round(HANG_FISH, 5), "loop", round(HANG_LOOP, 5), "body", round(BODY_Y, 5),
+      "back", round(back, 5), "lantern middle", round(YC, 5), "caps", round(CAP_TOP, 5), round(FOOT, 5), "loop foot", round(LOOP_Y - (LOOP_R + LOOP_W), 5))
 
 
 def joined(name, objs):
