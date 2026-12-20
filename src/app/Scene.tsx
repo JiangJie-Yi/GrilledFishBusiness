@@ -55,6 +55,7 @@ import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighti
 import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCams, Drawn, IndoorSun } from '@/app/sceneParts'
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
+import { PAN_BOX, keepPivot, lensRatio, letsGo } from '@/scene/interact/orbitGuard'
 
 type SceneProps = {
   /** the room upstairs in the scene (item 350, the owner's 「2F 可以跑進度條讀取，你這樣的方法不好」: it stood in the scene all the time, off in
@@ -138,6 +139,8 @@ const BOSS_EYE = { up: 0.84, out: 0.28, down: 0.8,
 /** (item 1386) how slow a figure of him on the floor goes to count as standing still (m/s), for how long before its eyes are drawn in (s), and
  * how fast they're drawn in or out (per s); scratch for it */
 const STAND_STILL = { speed: 0.05, after: 0.3, rate: 3 }, STAND_AT = new THREE.Vector3()
+/** (item 1641) scratch for keeping the orbit's pivot over the shop as it's slid by hand */
+const PIVOT_TO = new THREE.Vector3(), PIVOT_BY = new THREE.Vector3()
 /** (item 1386) a following view handed from one figure of him to another (his own, one out on the floor's jobs): how long it's eased onto
  * the new one's eyes (s); and scratch for it */
 const HANDOVER_S = 0.35, HAND_AIM = new THREE.Vector3()
@@ -160,9 +163,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const lockView = holdsCameraOne(modeOf(ai, research), editing) && !!DISHES[active].roast && !(import.meta.env.DEV && (window as unknown as { __freeCam?: boolean }).__freeCam)
   const lockRef = useRef(lockView)
   lockRef.current = lockView
-  // (every view but the free one is fixed where it's set: no turning, sliding or zooming it; the developer mode leaves them all free)
+  // (every view but the free one is fixed where it's set: no turning, sliding or zooming it; the developer mode leaves them all free; a drag
+  // or the wheel on one lets it go into the free view where the camera is (item 1641, below))
   // (but upstairs (item 426, the owner's 「2F也可以轉視角」): turned round it within its open front's side, kept by the controls' bounds below)
-  const spotLock = !editing && !lockView && view !== 'free' && view !== 'upstairs' && !(import.meta.env.DEV && (window as unknown as { __freeCam?: boolean }).__freeCam)
+  const spotLock =!editing && !lockView && view !== 'free' && view !== 'upstairs' && !(import.meta.env.DEV && (window as unknown as { __freeCam?: boolean }).__freeCam)
   const spotRef = useRef(spotLock)
   spotRef.current = spotLock
   const editRef = useRef(editing)
@@ -174,6 +178,15 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const spotNow = VIEW_SPOTS.find((v) => v.id === view)
   const fovGoal = useRef(CAMERA_FOV)
   fovGoal.current = editing ? CAMERA_FOV : spotNow?.follow ? WIDE_FOV : spotNow?.fov ?? CAMERA_FOV
+  // (item 1641) through the owner's eyes the view goes with him: nothing there to let go of; and a fixed view let go into the free one (by a
+  // drag or the wheel, below): from then turned, slid and zoomed as the free view is, its lens eased to the free view's with the camera backed
+  // off or brought in along its line to keep the picture, till the lens is there (false: not let go)
+  const followView = !!spotNow?.follow
+  const followRef = useRef(followView)
+  followRef.current = followView
+  const letGo = useRef(false)
+  const onViewRef = useRef(onView)
+  onViewRef.current = onView
   const scene = useThree((s) => s.scene)
   const size = useThree((s) => s.size)
   // frame the dish on the stage rather than the whole canvas: shift the projection so the stage's centre is
@@ -442,11 +455,14 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     homing.current = true
     fly.current = false
     zoomGoal.current = null
+    letGo.current = false
   }, [active, aspect, resetView, view, frame.w, frame.h, size.width, size.height, camTry])
 
   // smooth wheel zoom: each notch nudges a target distance and the camera eases toward it
   const gl = useThree((s) => s.gl)
   const zoomGoal = useRef<number | null>(null)
+  /** (item 1641) where the orbit's pivot was the frame before: a pivot slid by hand off the shop is kept from going further off than that */
+  const pivotWas = useMemo(() => new THREE.Vector3(), [])
   /** whether upstairs' bounds are on the controls now (item 426) */
   const upBounds = useRef(false)
   /** how near the grill's held view is drawn (1: camera 1 as it is; smaller nearer), by the wheel */
@@ -455,6 +471,18 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   /** and how far it's turned round its target there (yaw, pitch in radians), by a right-button drag: only a little either way */
   const lockTurn = useRef({ yaw: 0, pitch: 0 })
   const lockTurnNow = useRef({ yaw: 0, pitch: 0 })
+  /** (item 1641) a fixed view let go into the free one where the camera is (HOLD_POSE: not flown to the free view's own place), a flight it
+   * was in stopped there, the controls' turning, sliding and zooming on at once: what a drag or the wheel on it does */
+  const letGoNow = useCallback(() => {
+    if (letGo.current) return
+    letGo.current = true
+    homing.current = false
+    fly.current = false
+    const c = controls.current
+    if (c) { c.rotateSpeed = 1; c.panSpeed = 1; c.zoomSpeed = 1 }
+    HOLD_POSE.next = true
+    onViewRef.current('free')
+  }, [])
   useEffect(() => {
     const el = gl.domElement
     const onWheel = (e: WheelEvent) => {
@@ -463,7 +491,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       e.preventDefault()
       // (held at the grill: the wheel only brings the camera a little nearer, along its line, never further out than camera 1)
       if (lockRef.current) { lockZoom.current = THREE.MathUtils.clamp(lockZoom.current * Math.exp(e.deltaY * 0.0011), 0.75, 1); return }
-      if (spotRef.current) return
+      // (a fixed view: let go into the free one where it is, and zoomed as that one is (item 1641); through the owner's eyes, nothing)
+      if (spotRef.current) { if (followRef.current) return; letGoNow() }
       homing.current = false
       // (developer mode: two fingers on a trackpad slide the view across, a pinch zooms; a mouse's wheel zooms as ever)
       const how = editRef.current ? wheelIntent(e as WheelEvent & { wheelDeltaY?: number }) : 'zoom'
@@ -506,7 +535,52 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       window.removeEventListener('pointerup', onUp)
       el.removeEventListener('contextmenu', onMenu)
     }
-  }, [gl, camera])
+  }, [gl, camera, letGoNow])
+  // (item 1641, the owner's 「再轉的時候，有時候3D鏡頭會卡卡，會需要 Reset」: a drag on a fixed view did nothing, its controls off, and only the
+  // eye button's menu brought the turning back.) The controls are on in a fixed view too, turning, sliding and zooming nothing (their speeds
+  // 0, the frame below) till a press they took has moved LET_GO_PX (a carry that took the press turned them off first: the owner, the cat, a
+  // drink, a plate): then the view's let go into the free one where the camera is, and the rest of the drag turns or slides it from where
+  // the pointer is then (no jump); under that it's a click, and the view's as it was. And a press whose letting go the page never heard (the
+  // button let go of outside the window, the window left in the middle of a drag): ended at the next move over the page with no button held,
+  // the controls' and any carry's, where the view went on turning with every move after it, the button up, till the next click
+  useEffect(() => {
+    const c = controls.current
+    if (!c) return
+    let at: { x: number; y: number } | null = null
+    let press: { x: number; y: number } | null = null
+    let held = false
+    const down = (e: PointerEvent) => { at = { x: e.clientX, y: e.clientY }; if (e.pointerType === 'mouse') held = true }
+    const up = () => { held = false }
+    const start = () => { press = spotRef.current && !letGo.current ? at : null }
+    const end = () => { press = null }
+    const move = (e: PointerEvent) => {
+      if (held && e.pointerType === 'mouse' && e.buttons === 0) {
+        held = false
+        press = null
+        document.dispatchEvent(new PointerEvent('pointerup', { pointerId: e.pointerId, pointerType: 'mouse', isPrimary: true, clientX: e.clientX, clientY: e.clientY,
+          screenX: e.screenX, screenY: e.screenY, bubbles: true }))
+        return
+      }
+      if (press && letsGo({ fixed: spotRef.current, follow: followRef.current, taken: true, moved: Math.hypot(e.clientX - press.x, e.clientY - press.y) })) {
+        press = null
+        letGoNow()
+      }
+    }
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('pointerup', up, true)
+    window.addEventListener('pointercancel', up, true)
+    window.addEventListener('pointermove', move, true)
+    c.addEventListener('start', start)
+    c.addEventListener('end', end)
+    return () => {
+      window.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('pointercancel', up, true)
+      window.removeEventListener('pointermove', move, true)
+      c.removeEventListener('start', start)
+      c.removeEventListener('end', end)
+    }
+  }, [letGoNow])
   const zoomDir = useRef(new THREE.Vector3())
   /** (item 1386) which figure of him a following view is on (null: his own), whether it was on one last frame, and from the last hand-over:
    * how long ago, where the view was and which way it looked */
@@ -564,7 +638,18 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     const k = reducedMotion ? 1 : Math.min(1, delta * 6)
     // (the lens eased to the view's own; item 1473: flying to a view, changed with the flight instead, there when the camera is)
     const pc = camera as THREE.PerspectiveCamera
-    if (!((homing.current && fly.current) || lockFly.current) && Math.abs(pc.fov - fovGoal.current) > 0.01) { pc.fov += (fovGoal.current - pc.fov) * (reducedMotion ? 1 : Math.min(1, delta * 4)); pc.updateProjectionMatrix() }
+    if (!((homing.current && fly.current) || lockFly.current) && Math.abs(pc.fov - fovGoal.current) > 0.01) {
+      const was = pc.fov
+      pc.fov += (fovGoal.current - pc.fov) * (reducedMotion ? 1 : Math.min(1, delta * 4)); pc.updateProjectionMatrix()
+      // (item 1641: a fixed view let go into the free one, its lens eased to the free view's: the camera backed off or brought in along its line
+      // with it (orbitGuard's lensRatio), what it looks at kept as big as it was: nothing zooms in or out as the drag begins)
+      const c = controls.current
+      if (letGo.current && !spotLock && c) {
+        const kd = lensRatio(was, pc.fov)
+        camera.position.sub(c.target).multiplyScalar(kd).add(c.target)
+        if (zoomGoal.current !== null) zoomGoal.current *= kd
+      }
+    } else if (letGo.current && !spotLock) letGo.current = false
     // slide dishes along X; a dish that wraps from one side to the other jumps instead of crossing the stage
     groups.current.forEach((g, i) => {
       if (!g) return
@@ -626,6 +711,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       // (item 1492: as far off as the free view stands to have the whole shop in, and a little further; upstairs, its own bounds)
       if (!upBounds.current) c.maxDistance = farLook.current
     }
+    // (item 1641: a fixed view's controls on, turning, sliding and zooming nothing till a drag on it lets it go into the free view (above);
+    // off only through the owner's eyes, the view held to them, and at the grill's hold below)
+    if (c) { const s = spotLock && !followView && !letGo.current ? 0 : 1; c.rotateSpeed = s; c.panSpeed = s; c.zoomSpeed = s }
+    const wantOn = !(followView && spotLock)
     // (item 1386: a figure of him out on the floor standing still at a job: its eyes drawn in to its face (BOSS_EYE.standInStill), out again as
     // it sets off)
     const si = FOLLOW_STAND_IN.obj, st = standStill.current
@@ -711,11 +800,11 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       wasLocked.current = true
     } else if (c && wasLocked.current) {
       // (let go: the view is where it was, free to be turned and moved again)
-      c.enabled = !spotLock
+      c.enabled = wantOn
       wasLocked.current = false
       lockFly.current = false
     } else if (c && homing.current) {
-      c.enabled = !spotLock
+      c.enabled = wantOn
       // (flown there (the owner's: 0.8 to 1 s, smooth; any panning undone too). Item 1473, the owner's 「運鏡」: as a crane is moved
       // (scene/interact/camFlight): its time by how far it goes, lifted a little in the middle, off gently and set down long, the look a little
       // ahead and a hair past before it settles, the lens changed with it; a view chosen in the middle of a flight carries on from the way it
@@ -744,15 +833,34 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         }
         if (flight.done) { homing.current = false; fly.current = false; flyVel.at = -1 }
       }
-    } else if (c && c.enabled === spotLock) {
-      // (a fixed view: the controls off; the free view and the developer mode: on)
-      c.enabled = !spotLock
+    } else if (c && c.enabled !== wantOn) {
+      // (the controls on, a carry having turned them off for its press; off through the owner's eyes. Item 1641: a fixed view's were off too,
+      // and a drag there did nothing)
+      c.enabled = wantOn
     } else if (c && zoomGoal.current !== null) {
       const dir = zoomDir.current.copy(camera.position).sub(c.target)
       const dist = dir.length()
-      const next = dist + (zoomGoal.current - dist) * (reducedMotion ? 1 : Math.min(1, delta * 7))
+      // (item 1641: to a goal within the controls' bounds as they are now: one past them, they'd hold the camera off it every frame and the
+      // glide would never end)
+      const goal = THREE.MathUtils.clamp(zoomGoal.current, Math.max(1.8, c.minDistance), c.maxDistance)
+      const next = dist + (goal - dist) * (reducedMotion ? 1 : Math.min(1, delta * 7))
       camera.position.copy(c.target).addScaledVector(dir.normalize(), next)
-      if (Math.abs(next - zoomGoal.current) < 0.002) zoomGoal.current = null
+      if (Math.abs(next - goal) < 0.002) zoomGoal.current = null
+    }
+    // (item 1641: the orbit's pivot, slid by hand (the right button), kept over the shop's plot, ground to roofs (orbitGuard's keepPivot): slid
+    // under the floor or off over the street (the window's probe: y -2.23, 19.6 off), a turn swung the shop out of the picture round a point in
+    // the ground and only the reset brought it back. Not while a view's flown to (its own aim may be off the plot: from there it's only kept
+    // from going further off), nor in the developer mode)
+    if (c) {
+      if (!editing && !lockView && !homing.current && c.enabled && c.enablePan) {
+        keepPivot(pivotWas, c.target, PAN_BOX, PIVOT_TO)
+        if (PIVOT_TO.distanceToSquared(c.target) > 0) {
+          PIVOT_BY.subVectors(PIVOT_TO, c.target)
+          c.target.add(PIVOT_BY)
+          camera.position.add(PIVOT_BY)
+        }
+      }
+      pivotWas.copy(c.target)
     }
   })
 
@@ -936,7 +1044,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         enableDamping
         dampingFactor={0.25}
         autoRotate={false}
-        onStart={() => { homing.current = false }}
+        // (a press on a fixed view stops nothing: a click there's a click; a drag lets it go, its flight with it (item 1641))
+        onStart={() => { if (!spotRef.current || letGo.current) homing.current = false }}
       />
     </>
   )
