@@ -165,7 +165,7 @@ import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, 
   pairToTake, placeClear } from '@/game/service/closeUp'
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { MOP_KIT, SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
+import { bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
 import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
@@ -6112,14 +6112,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (handFull) { s.upFor = 'fridge'; DRINK_DUE.add(s.id) }
           else {
             s.upFor = undefined
-            // (they choose what they want, and go to the fridge it's in)
-            const pick = drinkFor(kindOf(s.id).kind, s.id)
-            const fr = fridges[fridgeUnitOf(pick)]
-            const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
-            const path = [st.stool.clone(), st.aisle.clone(), ...turn, fr.aisle.clone(), fr.front.clone()]
-            s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick }
-            s.phase = 'wcGo'
-            s.t = 0
+            // (they choose what they want, and go to the fridge it's in; item 1725, the owner's 「冰箱是空的，但是客人拿的到?」: what's there
+            // (theirs, else another of their kind's, else whatever there is); the fridges empty, they stay sat, and say so the once)
+            const pick = fridgePick(kindOf(s.id).kind, s.id)
+            if (!pick) {
+              if (!s.saidDry) { s.saidDry = true; onSay?.('guest', LINES[lang].fridgeEmpty(s.id), s.id) }
+            } else {
+              const fr = fridges[fridgeUnitOf(pick)]
+              const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
+              const path = [st.stool.clone(), st.aisle.clone(), ...turn, fr.aisle.clone(), fr.front.clone()]
+              s.wc = { who: 'drink', path, len: pathLength(path), unit: fr.n, pick }
+              s.phase = 'wcGo'
+              s.t = 0
+            }
           }
         // (item 1717: a cup of water at the dispenser by the wall, once a visit, while they wait or eat; one at it at a time, and not while the
         // floor's there going round the cups; a clean cup on its stand for them; none once the shop's shutting or they're done)
@@ -6301,23 +6306,31 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (s.drink) (s.empties ??= []).push(s.drink as DrinkId)
             // (item 1553: and how many with alcohol in them they've had, for Roasting: the more, the more they leave of their food)
             if (s.drink && isStrong(s.drink)) GUEST_DRANK.set(s.id, (GUEST_DRANK.get(s.id) ?? 0) + 1)
-            s.drink = s.wc.pick ?? drinkFor(kindOf(s.id).kind, s.id)
-            // (item 1717: a cup of water at their place moved along for it, out past it (and past its cup, a sake's))
-            const wcup = WATER_DISP.atSeat.get(s.seat)
-            if (wcup) wcup.spot = cupped(s.drink) ? 2 : 1
-            s.drunk = 0
-            s.sipAt = undefined
-            s.sipNext = undefined
-            s.drinks = (s.drinks ?? 0) + 1
-            // (taken from among the others on its shelf: its clink, glass or a can, heard at the fridge)
-            const u = takeDrink(s.drink)
-            if (u >= 0) bottleClink(isCan(s.drink), FRIDGE_AT[u])
-            // (out of a fridge left open too long, not cold: they mind (item 615, game/fridgeTemp; game/reputation's 'warm'), and say so)
-            // (item 1469: by the drinks' own temperature, following the air slowly (dining/drinkChill): not as warm as the air a restock let in)
-            if (u >= 0 && servedWarm(drinksAt(u, DRINK_FRIDGE_TEMP.units[u]?.now ?? 0))) { gripe(s.id, 'warm'); onSay?.('guest', LINES[lang].warmDrink(s.id), s.id) }
-            // (item 1293: a child's on the house: not on their bill, its cost the shop's (App's onTreat))
-            if (s.wc.treat) CALM_ASK.onTreat?.(s.id, s.drink)
-            else onDrink?.(s.id, s.drink)
+            // (item 1725: taken out of the fridge as they get there: what's in it (another kind, if someone had the last of theirs); nothing
+            // at all, back with nothing, not on their bill)
+            const took = takeDrink(s.wc.pick ?? drinkFor(kindOf(s.id).kind, s.id))
+            if (!took) {
+              s.drink = undefined
+              onSay?.('guest', LINES[lang].fridgeGone(s.id), s.id)
+            } else {
+              s.drink = took.id
+              // (item 1717: a cup of water at their place moved along for it, out past it (and past its cup, a sake's))
+              const wcup = WATER_DISP.atSeat.get(s.seat)
+              if (wcup) wcup.spot = cupped(s.drink) ? 2 : 1
+              s.drunk = 0
+              s.sipAt = undefined
+              s.sipNext = undefined
+              s.drinks = (s.drinks ?? 0) + 1
+              // (taken from among the others on its shelf: its clink, glass or a can, heard at the fridge)
+              const u = took.unit
+              bottleClink(isCan(s.drink), FRIDGE_AT[u])
+              // (out of a fridge left open too long, not cold: they mind (item 615, game/fridgeTemp; game/reputation's 'warm'), and say so)
+              // (item 1469: by the drinks' own temperature, following the air slowly (dining/drinkChill): not as warm as the air a restock let in)
+              if (servedWarm(drinksAt(u, DRINK_FRIDGE_TEMP.units[u]?.now ?? 0))) { gripe(s.id, 'warm'); onSay?.('guest', LINES[lang].warmDrink(s.id), s.id) }
+              // (item 1293: a child's on the house: not on their bill, its cost the shop's (App's onTreat))
+              if (s.wc.treat) CALM_ASK.onTreat?.(s.id, s.drink)
+              else onDrink?.(s.id, s.drink)
+            }
             redraw()
           }
           if (s.wc && (s.wc.who === 'm' || s.wc.who === 'f') && wcs) {

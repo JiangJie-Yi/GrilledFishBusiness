@@ -21,6 +21,7 @@ import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/money/till'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
+import { drinkPick } from '@/game/guests/drinkPick'
 import type { CalmSide } from '@/game/guests/calmSide'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
 import { SETTING } from '@/game/service/placeSetting'
@@ -1097,25 +1098,27 @@ export const onPantryAsk = (f: PantryAsk) => { pantryAsks.add(f); return () => {
 const pantryShuts = new Set<() => void>()
 export function shutPantry() { pantryShuts.forEach((f) => f()) }
 export const onPantryShut = (f: () => void) => { pantryShuts.add(f); return () => { pantryShuts.delete(f) } }
-/** a customer takes a drink: the front one of the last place holding that kind (any kind at all if it's run out); the fridge it was in, or -1 */
-export function takeDrink(id: DrinkId): number {
+/** a customer takes a drink: the front one of the last place holding that kind (any kind at all if it's run out); the fridge it was in and
+ * what was taken, or null: none there at all (item 1725: taken by someone before them; they'd had one for nothing, and paid for it) */
+export function takeDrink(id: DrinkId): { unit: number; id: DrinkId } | null {
   const home = fridgeUnitOf(id)
   for (const u of [home, ...FRIDGE_STOCK.units.map((_, i) => i).filter((i) => i !== home)]) {
     const rows = FRIDGE_STOCK.units[u]
     for (const want of [id, null as DrinkId | null]) {
       for (let r = rows.length - 1; r >= 0; r--) {
         for (let k = rows[r].length - 1; k >= 0; k--) {
-          if (want ? rows[r][k] === want : rows[r][k]) {
+          const got = rows[r][k]
+          if (got && (!want || got === want)) {
             takeFromPlace(placesOf(u), r, k)
             FRIDGE_STOCK.ver++
-            return u
+            return { unit: u, id: got }
           }
         }
       }
     }
     if (u === home) break
   }
-  return -1
+  return null
 }
 /** the player moves a drink from one place to another in a fridge (into an empty one or among its own kind, or a lone one swapped with a
  * lone one): whether it moved */
@@ -1215,23 +1218,25 @@ export const SELF_DRINK = keep(import.meta.hot, 'SELF_DRINK', { onTake: null as 
 
 /** (item 1293) the children's drinks (one's own pick of them, drinkFor; given one to calm them, kidTreat) */
 export const KID_DRINKS: readonly DrinkId[] = ['ramune', 'yakult', 'cola', 'yuzuSoda', 'yogurt', 'lacticSoda', 'appleJuice']
-/** what each kind of customer takes from the fridge: the children a ramune, the old folk tea, the rest any */
-export const drinkFor = (kind: string, id: number): DrinkId => {
-  const of = (l: readonly DrinkId[]) => l[id % l.length]
-  if (kind === 'kid') return of(KID_DRINKS)
-  if (kind === 'grandma' || kind === 'grandpa' || kind === 'ama') return of(['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
-  if (kind === 'schoolgirl' || kind === 'schoolboy') return of(['cola', 'ramune', 'greenTea', 'coffee', 'yakult', 'cafeAuLait', 'yuzuSoda', 'lacticSoda', 'yogurt', 'appleJuice', 'vegJuice'])
-  if (kind === 'salaryman' || kind === 'civilServant') return of(['beerCan', 'coffee', 'highball', 'beer', 'blackCoffee', 'darkBeer', 'shochu'])
-  if (kind === 'uncle') return of(['beer', 'sake', 'highball', 'beerCan', 'shochu', 'darkBeer'])
-  if (kind === 'delinquent' || kind === 'bosozoku' || kind === 'gyaru' || kind === 'collegeStudent') return of(['shochu', 'grapeSoju', 'chuhai', 'highball', 'beerCan', 'cola'])
+/** what each kind of customer takes from the fridge: the children a ramune, the old folk tea, the rest any (item 1725: the list, what
+ * they'd have instead if theirs has run out taken from it) */
+export const drinksOf = (kind: string): readonly DrinkId[] => {
+  if (kind === 'kid') return KID_DRINKS
+  if (kind === 'grandma' || kind === 'grandpa' || kind === 'ama') return (['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
+  if (kind === 'schoolgirl' || kind === 'schoolboy') return (['cola', 'ramune', 'greenTea', 'coffee', 'yakult', 'cafeAuLait', 'yuzuSoda', 'lacticSoda', 'yogurt', 'appleJuice', 'vegJuice'])
+  if (kind === 'salaryman' || kind === 'civilServant') return (['beerCan', 'coffee', 'highball', 'beer', 'blackCoffee', 'darkBeer', 'shochu'])
+  if (kind === 'uncle') return (['beer', 'sake', 'highball', 'beerCan', 'shochu', 'darkBeer'])
+  if (kind === 'delinquent' || kind === 'bosozoku' || kind === 'gyaru' || kind === 'collegeStudent') return (['shochu', 'grapeSoju', 'chuhai', 'highball', 'beerCan', 'cola'])
   // (item 377: the taxi driver on duty nothing with alcohol in it; the night's trades after their work a drink of their own)
-  if (kind === 'taxiDriver') return of(['blackCoffee', 'coffee', 'oolong', 'greenTea', 'cola', 'barleyTea'])
-  if (kind === 'housewife') return of(['oolong', 'greenTea', 'yuzuSoda', 'umeshu', 'barleyTea', 'cafeAuLait'])
-  if (kind === 'constructionWorker' || kind === 'marketWorker') return of(['beer', 'shochu', 'sake', 'highball', 'beerCan', 'oolong'])
-  if (kind === 'offShiftChef') return of(['sake', 'shochu', 'beer', 'umeshu', 'darkBeer'])
-  if (kind === 'bandman' || kind === 'nurse') return of(['highball', 'beer', 'chuhai', 'lacticSoda', 'grapeSoju', 'beerCan'])
-  return of(['beer', 'highball', 'sake', 'beerCan', 'oolong', 'coffee', 'cola', 'umeshu', 'yuzuSoda', 'cafeAuLait', 'grapeSoju', 'lacticSoda', 'vegJuice', 'barleyTea'])
+  if (kind === 'taxiDriver') return (['blackCoffee', 'coffee', 'oolong', 'greenTea', 'cola', 'barleyTea'])
+  if (kind === 'housewife') return (['oolong', 'greenTea', 'yuzuSoda', 'umeshu', 'barleyTea', 'cafeAuLait'])
+  if (kind === 'constructionWorker' || kind === 'marketWorker') return (['beer', 'shochu', 'sake', 'highball', 'beerCan', 'oolong'])
+  if (kind === 'offShiftChef') return (['sake', 'shochu', 'beer', 'umeshu', 'darkBeer'])
+  if (kind === 'bandman' || kind === 'nurse') return (['highball', 'beer', 'chuhai', 'lacticSoda', 'grapeSoju', 'beerCan'])
+  return (['beer', 'highball', 'sake', 'beerCan', 'oolong', 'coffee', 'cola', 'umeshu', 'yuzuSoda', 'cafeAuLait', 'grapeSoju', 'lacticSoda', 'vegJuice', 'barleyTea'])
 }
+/** the one of them customer `id` would choose */
+export const drinkFor = (kind: string, id: number): DrinkId => { const l = drinksOf(kind); return l[id % l.length] }
 
 /** (item 1293) how many of a drink stand in the fridge it lives in (where a customer goes for it: takeDrink looks there), in any of its places */
 export const inItsFridge = (id: DrinkId) => {
@@ -1243,6 +1248,10 @@ export const inItsFridge = (id: DrinkId) => {
 /** (item 1293) the drink child `id` would be given to calm them, as the fridges stand now (game/calm's treatOf): theirs, else another of the
  * children's; null, none */
 export const kidTreat = (id: number) => treatOf(drinkFor('kid', id), KID_DRINKS, inItsFridge)
+/** (item 1725, the owner's 「冰箱是空的，但是客人拿的到?」) what customer `id` of `kind` gets up for, as the fridges stand now (game/guests/
+ * drinkPick): theirs, else another of their kind's, else whatever there is; null, the fridges empty: they stay sat */
+export const fridgePick = (kind: string, id: number) => drinkPick(drinkFor(kind, id), drinksOf(kind), DRINK_IDS, inItsFridge)
+const DRINK_IDS: readonly DrinkId[] = DRINKS.map((d) => d.id)
 
 /** each toilet: how many are going through its door just now and whether someone's inside, locked (GuestBar3D); whether the player's
  * opened it; its upkeep (game/restroom: how clean, how much paper); whether its washstand's tap's been turned on by hand (metered by the
