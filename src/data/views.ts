@@ -94,8 +94,22 @@ export const SHOP_OUTLINE: readonly (readonly [number, number, number])[] = [
   [10.84, 1.04, -0.849], [-2.142, 2.51, 9.161], [3.037, 4.129, -10.297], [5.245, 4.392, -7.783], [5.117, 4.392, -7.624],
   [-9.558, 2.723, -0.512],
 ]
+/** (item 1758, the owner's 「整個模型的 Center Pointer 應為正中間」「這樣模型在轉才不會有偏差」, again 「pointer center 要在正中心，我在旋轉才不會偏移太多」
+ * with a red cross from straight above, in the middle of all of it: the plot out back, the shelves, the entrance's eaves) the whole shop's
+ * middle, as the views turn round it: its outline's box's (SHOP_OUTLINE's) middle across and along, on the box's foot (the plot's ground).
+ * Seen from straight above it's the cross; the free view puts it dead in the middle of what's seen, and turns, zooms and changes its lens round
+ * it (app/Scene). (The box's middle up and down, 3.1 m over it, was tried: the plot's nearer half drawn bigger, nearly all of the shop's
+ * picture was under that point, and the overview had to stand 45.2 off to have it all in, the shop a quarter smaller than at 34.7, sitting low
+ * with the top third empty) */
+export function footMiddle(points: readonly (readonly [number, number, number])[]): [number, number, number] {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
+  for (const p of points) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]) }
+  return [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]
+}
+export const SHOP_MIDDLE = footMiddle(SHOP_OUTLINE)
 /** the room the free view leaves round the shop: shares of the stage's half width either side, and of its half height above (the shop's
  * sign over the top left corner) and below (item 1515: 6% below, as the owner's picture has it); and the shop a hair left of the middle,
  * 2.4% of the half width (item 1515: as in the owner's picture, set by hand, 23 px at 1920; dead in the middle the two laid over each other
- * matched 0.90, so, 0.97) */
+ * matched 0.90, so, 0.97; since item 1758 the free view holds the shop's own middle, SHOP_MIDDLE, dead in the middle instead, and this lean
+ * isn't used there) */
 export const FREE_ROOM = { side: 0.04, top: 0.1, bottom: 0.06, lean: 0.024 }

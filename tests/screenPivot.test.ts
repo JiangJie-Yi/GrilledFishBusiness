@@ -63,10 +63,27 @@ describe('轉視角以畫面正中間為軸心（第 1681 項）', () => {
     const [x, y] = pixelOf(cam, p)
     expect(Math.hypot(x - 800, y - 450)).toBeGreaterThan(50)
   })
-  it('只拉遠拉近、只平移時，不帶', () => {
+  it('只平移時（攝影機與目標一起移，偏移不變），不帶', () => {
     const { cam, target } = framed()
     const p = pointUnder(cam.position, target, cam.projectionMatrixInverse, 0, 0, new THREE.Vector3())
     const from = cam.position.clone().sub(target)
-    expect(pivotShift(target, p, from, from.clone().multiplyScalar(0.7), new THREE.Vector3()).length()).toBeLessThan(1e-9)
+    expect(pivotShift(target, p, from, from.clone(), new THREE.Vector3()).length()).toBeLessThan(1e-9)
+  })
+  it('軌道自己拉近拉遠（觸控雙指）時也帶著（第 1758 項）：那一點還在畫面正中間', () => {
+    const { cam, target } = framed()
+    const p = pointUnder(cam.position, target, cam.projectionMatrixInverse, 0, 0, new THREE.Vector3())
+    const from = cam.position.clone().sub(target)
+    // (as OrbitControls brings it in: along its line to the target, 0.7 as far, and turned a little as the fingers go round)
+    const s = new THREE.Spherical().setFromVector3(from)
+    s.radius *= 0.7
+    s.theta += 0.2
+    const to = new THREE.Vector3().setFromSpherical(s)
+    cam.position.copy(target).add(to)
+    const d = pivotShift(target, p, from, to, new THREE.Vector3())
+    cam.position.add(d)
+    target.add(d)
+    cam.lookAt(target)
+    const [x, y] = pixelOf(cam, p)
+    expect(Math.hypot(x - 800, y - 450)).toBeLessThan(0.01)
   })
 })

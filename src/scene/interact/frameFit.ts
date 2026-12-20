@@ -19,15 +19,18 @@ const RIGHT = new THREE.Vector3(), UP = new THREE.Vector3(), WORLD_UP = new THRE
  * the two are. `share`: how much of the lens's height the frame is (the stage the view's centred on, inside a taller canvas: its height over
  * the canvas's; 1, the whole of it). `shift`: how far the frame's middle is to the right of where the camera looks, in the frame's half
  * heights (item 1515: the whole window, the menu folded away, while the camera still looks through the stage's middle at its left; 0, the
- * same).
+ * same). `about` (item 1758): a point to have dead in the frame's middle instead (the shop's own middle, data/views' SHOP_MIDDLE): the
+ * camera stands where it's there and the points are all inside the frame less the room, as near as that lets it (`room.lean` not used); the
+ * target is on its line as far on as the point is, so the point under the frame's middle at the target's depth is that point itself.
  */
 export function fitAll(points: readonly THREE.Vector3[], fwd: THREE.Vector3, fovY: number, aspect: number, room: FitRoom, share: number,
-  eye: THREE.Vector3, target: THREE.Vector3, shift = 0) {
+  eye: THREE.Vector3, target: THREE.Vector3, shift = 0, about?: THREE.Vector3) {
   RIGHT.crossVectors(fwd, WORLD_UP).normalize()
   UP.crossVectors(RIGHT, fwd).normalize()
   const ky = Math.tan(THREE.MathUtils.degToRad(fovY) / 2) * share
   const half = ky * aspect * (1 - room.side), mid = ky * shift
   const right = half + mid, left = half - mid, above = ky * (1 - room.top), below = ky * (1 - room.bottom)
+  if (about) return fitAbout(points, fwd, about, half, mid, right, left, above, below, eye, target)
   // (a point x across, y up and z on, along the camera's own axes from the world's middle, is inside the frame of a camera at X, Y, Z when
   // -left * (z - Z) <= x - X <= right * (z - Z), y - Y <= above * (z - Z) and Y - y <= below * (z - Z): each a bound on where it stands)
   let r = -Infinity, l = -Infinity, t = -Infinity, b = -Infinity, near = Infinity, far = -Infinity
@@ -50,6 +53,26 @@ export function fitAll(points: readonly THREE.Vector3[], fwd: THREE.Vector3, fov
   const y = middle(ys, zs, z, above, below, t + above * z, -b - below * z)
   eye.set(0, 0, 0).addScaledVector(RIGHT, x).addScaledVector(UP, y).addScaledVector(fwd, z)
   target.copy(eye).addScaledVector(fwd, (near + far) / 2 - z)
+  return eye.distanceTo(target)
+}
+
+/** (item 1758) fitAll about a point held in the frame's middle: the camera at X, Y, Z along its own axes, the point at cx, cy, cz, has it
+ * there when cx - X = mid * (cz - Z) and cy = Y; each of the points inside the frame is then a bound on Z alone, the camera as far on as the
+ * nearest of them lets it */
+function fitAbout(points: readonly THREE.Vector3[], fwd: THREE.Vector3, about: THREE.Vector3, half: number, mid: number, right: number, left: number,
+  above: number, below: number, eye: THREE.Vector3, target: THREE.Vector3) {
+  const cx = about.dot(RIGHT), cy = about.dot(UP), cz = about.dot(fwd)
+  let Z = Infinity
+  for (const p of points) {
+    const x = p.dot(RIGHT), y = p.dot(UP), z = p.dot(fwd)
+    // (x - X <= right (z - Z), -left (z - Z) <= x - X, y - Y <= above (z - Z), Y - y <= below (z - Z), X and Y as above)
+    Z = Math.min(Z, (right * z - x + cx - mid * cz) / half, (x - cx + mid * cz + left * z) / half, z - (y - cy) / above, z - (cy - y) / below)
+  }
+  // (no points: a metre back of it)
+  if (!Number.isFinite(Z)) Z = cz - 1
+  const X = cx - mid * (cz - Z)
+  eye.set(0, 0, 0).addScaledVector(RIGHT, X).addScaledVector(UP, cy).addScaledVector(fwd, Z)
+  target.copy(eye).addScaledVector(fwd, cz - Z)
   return eye.distanceTo(target)
 }
 
