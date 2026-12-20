@@ -4235,7 +4235,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const h = dt / steps
     const n = new THREE.Vector3()
     const d = new THREE.Vector3()
-    for (let k = 0; k < steps; k++) {
+    // (the steps counted by `s`, not `k` (item 1757): item 553's `k`, the basket's size, was shadowed by the step loop's counter, so each
+    // frame's first step had the rim at 0 (every piece thrown through the middle to the other side) and the floor rose 3 cm a step: the
+    // potatoes jumped 7 cm every frame, never at rest)
+    for (let s = 0; s < steps; s++) {
       for (const p of live) {
         const b = p.body!
         const pos = p.node.position
