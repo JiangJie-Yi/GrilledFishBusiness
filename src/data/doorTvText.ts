@@ -47,7 +47,7 @@ export const TV_WORDS: Record<Lang, {
   city: string
   when: (tomorrow: boolean) => string
   date: (month: number, date: number, weekday: number) => string
-  sky: { clear: string; cloudy: string; shower: string; rain: string }
+  sky: { clear: string; cloudy: string; shower: string; rain: string; typhoon: string; thunder: string }
   showerFrom: (hour: number) => string
   rain: string
   /** tomorrow's weather as a headline */
@@ -68,7 +68,7 @@ export const TV_WORDS: Record<Lang, {
     city: '台北',
     when: (t) => (t ? '明天' : '今天'),
     date: (m, d, wd) => `${m}/${d}（${'日一二三四五六'[wd]}）`,
-    sky: { clear: '晴天', cloudy: '多雲', shower: '多雲 短暫陣雨', rain: '陰天 有雨' },
+    sky: { clear: '晴天', cloudy: '多雲', shower: '多雲 短暫陣雨', rain: '陰天 有雨', typhoon: '颱風 強風豪雨', thunder: '午後雷陣雨' },
     showerFrom: (h) => `約 ${h} 點起有陣雨`,
     rain: '降雨機率',
     forecast: (t, s, r) => `${t ? '明天' : '今天'}台北 ${s} 降雨機率 ${r}%`,
@@ -88,7 +88,7 @@ export const TV_WORDS: Record<Lang, {
     city: '台北',
     when: (t) => (t ? '明日' : '今日'),
     date: (m, d, wd) => `${m}/${d}（${'日月火水木金土'[wd]}）`,
-    sky: { clear: '晴れ', cloudy: 'くもり', shower: 'くもり 一時雨', rain: '雨' },
+    sky: { clear: '晴れ', cloudy: 'くもり', shower: 'くもり 一時雨', rain: '雨', typhoon: '台風 暴風雨', thunder: '午後 雷雨' },
     showerFrom: (h) => `${h}時ごろから一時雨`,
     rain: '降水確率',
     forecast: (t, s, r) => `${t ? '明日' : '今日'}の台北 ${s} 降水確率 ${r}%`,
@@ -108,7 +108,7 @@ export const TV_WORDS: Record<Lang, {
     city: 'TAIPEI',
     when: (t) => (t ? 'TOMORROW' : 'TODAY'),
     date: (m, d, wd) => `${['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][wd]} ${m}/${d}`,
-    sky: { clear: 'Fair', cloudy: 'Cloudy', shower: 'Showers', rain: 'Rain' },
+    sky: { clear: 'Fair', cloudy: 'Cloudy', shower: 'Showers', rain: 'Rain', typhoon: 'Typhoon', thunder: 'Thunderstorms' },
     showerFrom: (h) => `Showers from about ${h}:00`,
     rain: 'RAIN',
     forecast: (t, s, r) => `${t ? 'Tomorrow' : 'Today'} in Taipei: ${s}, ${r}% chance of rain`,

@@ -18,7 +18,7 @@
  */
 import * as THREE from 'three'
 import { DONE_THANKS, IDLE_CHAT, IN_COOL, IN_GROUP, IN_REPLY, IN_SAY, OK_COOL, OUT_BOTH, OUT_COOL, OUT_REPLY, OUT_SAY, PREP_ASK, PREP_DONE, PREP_OK, READY_SAY, READY_THANKS,
-  UP_REPLY, UP_SAY } from '@/data/closedTalk'
+  STOOLS_OK, STOOLS_SAY, UP_REPLY, UP_SAY } from '@/data/closedTalk'
 import type { Lang } from '@/data/i18n'
 import { HOUSE_STAFF, personName } from '@/data/people'
 import type { Role } from '@/data/staff'
@@ -27,6 +27,8 @@ import { platesToBring } from '@/game/service/plates'
 import { ASK_GAP, callName, cameTogether, CHAT_GAP, chatTopic, COOL_BOND, DONE_AFTER, gapMs, joinNames, LEAVE_MOST, leaveTimes, named, nextAsk, prepJobOf, replyKindIn,
   replyKindOut } from '@/game/staff/closedTalk'
 import { delayOf } from '@/game/staff/commute'
+import { coolWithOwner } from '@/game/staff/doorGreet'
+import { SCOLD_NOW, stung } from '@/game/staff/scold'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { OPEN_AT } from '@/game/world/hours'
 import { CREW_BONDS, CREW_ROLES, ON_DUTY, OWNER_AT, OWNER_CHAT, SHOP, STAFF_GAZE, STAFF_IDLE, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
@@ -160,7 +162,7 @@ export function closedArrive(id: string, said: boolean, ctx: ClosedCtx) {
   const now = performance.now()
   if (S.off || !ownerHere(now)) return
   const role = CREW_ROLES.get(id)
-  if (!said && role) sayOver(id, pick(`in-${role}`, (bondOf(id) <= COOL_BOND ? IN_COOL : IN_SAY[role])[ctx.lang]), 300, 2400)
+  if (!said && role) sayOver(id, pick(`in-${role}`, (coolWithOwner(bondOf(id), COOL_BOND, stung(SCOLD_NOW.get(id)?.at, now)) ? IN_COOL : IN_SAY[role])[ctx.lang]), 300, 2400)
   S.pending.push({ id, at: now })
   // (he looks round at them as they come in at the door)
   heLooks(id, 200, 3600)
@@ -296,7 +298,7 @@ export function closedLeave(ctx: ClosedCtx, goers: readonly string[], talkers: r
     left--
     const now = performance.now()
     if (!ownerHere(now) || !inNow(g.id)) return
-    const said = pick(g.up ? 'up' : 'out', (g.up ? UP_SAY : bondOf(g.id) <= COOL_BOND ? OUT_COOL : OUT_SAY)[ctx.lang])
+    const said = pick(g.up ? 'up' : 'out', (g.up ? UP_SAY : coolWithOwner(bondOf(g.id), COOL_BOND, stung(SCOLD_NOW.get(g.id)?.at, now)) ? OUT_COOL : OUT_SAY)[ctx.lang])
     const x = sayOver(g.id, said, 0, 2600)
     const out = now + x.after + typedMs(said, crewPace(g.id), crewBreath(g.id))
     lookAtHim(g.id, x.after, out - now + 2400)
@@ -328,4 +330,15 @@ export function closedLeave(ctx: ClosedCtx, goers: readonly string[], talkers: r
     if ((left > 0 || owed.length) && now < endAt) later(300, answer)
   }
   later(dormAt + 300, answer)
+}
+
+/** (item 1693, the owner's 「下班後，記得員工要收好椅子」) one of the floor done putting the bar's stools away as the shop's left: they tell him so,
+ * and he looks their way (heLooks) and answers by name. Only with him in the shop and nothing else being said between them; the stools are
+ * put away either way, and they go home after it */
+export function tidiedUp(ctx: ClosedCtx, id: string) {
+  if (S.off || !id) return
+  const now = performance.now()
+  if (!ownerHere(now) || now < S.busyUntil || speaking(id, now) || speaking('owner', now)) return
+  const end = exchange(id, pick('stools', STOOLS_SAY[ctx.lang]), 'owner', named(pick('stools-ok', STOOLS_OK[ctx.lang]), callOf(id, ctx)))
+  S.busyUntil = now + end + 600
 }

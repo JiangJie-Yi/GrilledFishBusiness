@@ -30,10 +30,13 @@ export const CREEP = 0.05
 export const STARE_S: [number, number] = [3.5, 5.5]
 export const SWAT_S = 0.8
 export const SWATS: [number, number] = [1, 3]
-export const SCUFFLE_S: [number, number] = [1.6, 2.4]
+/** (item 1705: the scuffle a cartoon's brawl (game/world/catBrawl), its cloud churning a few seconds with things sticking out of it: it
+ * was 1.6 to 2.4, up on their hind legs at each other) */
+export const SCUFFLE_S: [number, number] = [3.4, 4.6]
 /** of the fights, how many never come to blows: one backs off after the stare (a swat at most) */
 export const BACK_DOWN = 0.3
-/** how far the winner chases the loser (the street's units), how long it stands glaring after it (s) */
+/** how far the winner chased the loser (the street's units: none since item 1705, each bolting its own way), how long it stands glaring
+ * after it (s) */
 export const CHASE: [number, number] = [0.8, 1.5]
 export const GLARE_S: [number, number] = [2.2, 3.4]
 /** how far either side of the door's way they keep (the face-off, the chase): clear of who comes and goes, and room for both */
@@ -72,7 +75,9 @@ export function planCatFight(rnd: () => number, st: CatStreet): FightPlan {
   // (each at its place; the winner after the loser toward the loser's end, short of the door's way (going toward it) or of the corner)
   const at: [number, number] = [meetX - gap / 2, meetX + gap / 2]
   const w = (1 - loser) as 0 | 1
-  const want = backDown ? 0 : span(rnd, CHASE)
+  // (item 1705: one that came to blows ends as its cloud breaks up, each bolting its own way: no chase, no glaring after it (it was CHASE
+  // after the loser); one that backed down, the other stood its ground)
+  const want = 0
   const toX = w === 0 ? Math.min(at[0] + want, st.door[0] - FIGHT_CLEAR) : Math.max(at[1] - want, st.sideX[0] + st.round + 0.3)
   const chase = Math.max(0, Math.abs(toX - at[w]))
   const visit = (i: 0 | 1): CatVisit => {

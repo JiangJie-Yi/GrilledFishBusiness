@@ -14,12 +14,39 @@
  */
 export const BOND_START = 50
 /** what each thing does to someone's bond with the owner */
-export const BOND_DELTA = { praise: 3, meal: 4, rested: 1, overwork: -2, worn: -3, unpaid: -8, wasted: -2 } as const
+// (item 1679: the dinner out, 6 (4 while it was the shop's own rice, soup and fish at the counter); the trip, 14)
+// (item 1694, the owner's 「員工表現不好的時候，老闆會念他，而且這會影響老闆和員工之間的關係。」: told off by the owner (game/staff/scold),
+// scold; a second time the same day, nag, harder to take; worn out and nodding off, only a word (chide); his word of thanks after a rush got
+// through, cheer)
+export const BOND_DELTA = { praise: 3, meal: 6, trip: 14, rested: 1, overwork: -2, worn: -3, unpaid: -8, wasted: -2, chide: -2, scold: -4, nag: -6, cheer: 2 } as const
 export type BondEvent = keyof typeof BOND_DELTA
 /** the most praise counts for, a day (a second word the same day is just words) */
 export const PRAISE_PER_DAY = 1
-/** a staff meal for each one on today, NT$ (まかない: a bowl of rice, soup, a piece of fish) */
-export const MEAL_COST = 180
+/**
+ * (item 1679, the owner's 「員工聚餐內容改一下，應該是外出吃，可以增加員工旅遊，有更好的的approve 效果。」) The staff taken out, the owner
+ * paying. The dinner (員工聚餐): those on today, out after closing to a place nearby (a stir-fry house, a seafood place, a hotpot or a barbecue
+ * place: NT$450 a head, as a meal out with beer is in Taiwan), not the shop's own rice, soup and fish at the counter any more; every
+ * MEAL_EVERY days. The trip (員工旅遊): all of them, a day out on a day the shop's shut (a coach, the sights, a meal there: NT$3,200 a head),
+ * every TRIP_EVERY days; they come back rested (their tiredness gone) and closer to each other. Each pair of those who went closer by
+ * OUTING_PAIR, as a day side by side does by 2.
+ */
+export const MEAL_COST = 450
+export const TRIP_COST = 3200
+export const MEAL_EVERY = 3
+export const TRIP_EVERY = 14
+export const OUTING_PAIR = { meal: 3, trip: 6 } as const
+/** how many days till another can be had (0: now), the last on `last` (-1 or none: never), `every` days apart */
+export const outingWait = (last: number | undefined, today: number, every: number) =>
+  last === undefined || last < 0 ? 0 : Math.max(0, last + every - today)
+/** the pairs' bonds after an outing of `ids` together */
+export function outingPairs(pairs: Record<string, number>, ids: readonly string[], kind: keyof typeof OUTING_PAIR) {
+  const out = { ...pairs }
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const k = pairKey(ids[i], ids[j])
+    out[k] = clamp((out[k] ?? BOND_START) + OUTING_PAIR[kind])
+  }
+  return out
+}
 /** under this, unhappy; this many days running and they give notice */
 export const LOW_BOND = 15
 export const QUIT_AFTER = 3

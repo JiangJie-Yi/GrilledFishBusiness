@@ -6,8 +6,10 @@
  * chin would come up through it, so it slips down off his chin as he lifts, back to his neck at the top of it, and up over it again as he settles.
  */
 /** how much longer than its own length the quilt is, drawn all the way up over him (0.155, the tip of his moustache went into its end as he's
- * shaken, wobbling: Boss's sin(T * 42) * 0.08 about his feet) */
-export const CHIN_REACH = 0.145
+ * shaken, wobbling: Boss's sin(T * 42) * 0.08 about his feet). Item 1675, the owner's 「跟初版一樣露出鬍子」: its end down on him again
+ * (QUILT_OVER), over his chin and his mouth and 2 cm short of his moustache (at 0.145 it came over his moustache's lowest by 3 cm; measured
+ * lying under it, tests/e2e/_head1675.mjs's OVERS) */
+export const CHIN_REACH = 0.116
 /** how far it's drawn up (BOSS_BED.futon.cover, 1 all the way) at the top of his stir: its head's end back at his neck */
 export const STIR_COVER = 0.72
 /** the quilt's length as it lies, of its own (its z scale): drawn up `cv` of the way (0 folded back to a third of it at his feet, 1 over his chin) */
@@ -35,7 +37,11 @@ export const QUILT_RISE = { up: 0.07, from: 0.59, full: 0.86, flat: 0.3, edge: 0
  * BOSS_BED.futon.cover: as he stirs it slips back off his chin with it, stirCover) and following his breath under it (`breath` more of it
  * for each of Boss's br, his chin up and down with it)
  */
-export const QUILT_OVER = { lift: [[0.62, 0], [0.8, 0.02], [0.9, 0.07], [1, 0.12]] as [number, number][], reach: 0, reachFrom: 0.85, flat: 0.6, edge: 0.9,
+// (item 1675, the owner's 「眼鏡放旁邊，然後跟初版一樣露出鬍子」: raised over his face (0.12 at its end) it came over his moustache, and its
+// end's middle went into his head under his chin (6 of its points, 22 cm in), its collar cut across his face at his mouth; any of it raised
+// at all went into his head (at 0.3 of it, 5 cm in). So its end's down on him: over his chin and his mouth all the same, short of his
+// moustache, as CHIN_REACH has its length. Left a shape for the dorm's (rooms/DormRoom's ALONE_OVER, its own lift))
+export const QUILT_OVER = { lift: [[0.62, 0], [1, 0]] as [number, number][], reach: 0, reachFrom: 0.85, flat: 0.6, edge: 0.9,
   from: 0.85, breath: 0 }
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** how far its end's middle is raised `along` its length (0 its foot .. 1 its end): straight between the strips measured */
