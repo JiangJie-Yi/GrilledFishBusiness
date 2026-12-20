@@ -5,6 +5,8 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { unlitShade } from '@/game/world/roomLights'
 import { inkModel } from '@/scene/render/inkHull'
+import { useFlare } from '@/scene/effects/lightFlare'
+import { FLARE } from '@/shops/grill/decor/lampFlares'
 import { getLights } from '@/scene/render/lightsStore'
 import { tick } from '@/scene/kit/speed'
 import { FISH_REACH, fishPose, fishPoseNew, fishWave, fishWaveNew, flapAt, type FishPose, type FishWave } from '@/game/world/fishSway'
@@ -333,6 +335,7 @@ const FISH_MATS = {
 /** how lit it is (0 out .. 1 lit: -1 not yet known, as it's put up it's at once its switch's way), going to its switch's way over some
  * 0.4 s, as a flame's lit or put out; and the frame (its clock's time) that was last worked out for: worked out once a frame */
 const FISH_LIT = { k: -1, at: -1 }
+const fishLit = () => Math.max(0, FISH_LIT.k)
 const fishLight = (t: number, dt: number) => {
   if (FISH_LIT.at === t) return
   FISH_LIT.at = t
@@ -397,6 +400,9 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
   const gltf = useGLTF(FISH_LANTERN_URL) as unknown as { scene: THREE.Group }
   const root = useRef<THREE.Group>(null)
   const hang = useRef<THREE.Group>(null)
+  // (item 1712: its flame's glow and soft star to the eye, swinging with it)
+  const flareAt = useRef<THREE.Object3D>(null)
+  useFlare(flareAt, FLARE.fish, fishLit)
   /** (item 1311) when it starts to sway (its clock's time): not till it's shown. Its piece is turned and sized about the middle of its box
    * (Movable, a hanging one's), measured as it's put up and kept out of sight till then: taken with it hanging straight, the same every time;
    * taken wherever its sway was, the lantern and its arm came up as much as a centimetre off from one load to the next */
@@ -464,6 +470,7 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
         <primitive object={fish.model} />
         {/* (its glow round the fish's middle, pale blue through the indigo, long as it lies) */}
         <sprite position={[-0.02, -0.195, 0]} scale={[0.95, 0.5, 1]} material={FISH_MATS.glow} raycast={NO_RAY} />
+        <object3D ref={flareAt} position={[-0.02, -0.195, 0]} />
       </group>
     </group>
   )

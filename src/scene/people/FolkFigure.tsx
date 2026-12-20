@@ -2150,6 +2150,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // (item 1431: and no lower than that whatever the hand's at: into their pocket for their phone, the briefcase in it went 0.04 into the edge by the till)
       if (walking && spec.briefcase) rp.y = Math.max(rp.y, REST.R.y + CASE_OVER * stance.up)
       if (pose === 'Fetch') { rp.set(0.16, 0.52, 0.38); rr = -1.2 }
+      // (item 1717: at the water dispenser, the paper cup in the hand: held out under its tap ('Pour'), then up at the mouth, tipped, drunk
+      // ('Gulp'))
+      if (pose === 'Pour') { lp.set(-0.05, 0.5, 0.34); lr = 0 }
+      if (pose === 'Gulp') { lp.copy(SIP_MOUTH_CUP); lr = -0.9 - Math.max(0, Math.sin(t * 2.4 + id)) * 0.35 }
       // (washing their hands at a basin: both out in front, rubbing round each other under the tap)
       if (pose === 'Wash') {
         const r = Math.sin(t * 11 + id) * 0.025, q = Math.cos(t * 11 + id) * 0.015

@@ -28,6 +28,7 @@ import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, s
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
 import type { StoolRest } from '@/game/staff/stoolTidy'
+import type { WaterTap } from '@/game/service/waterCups'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
@@ -70,7 +71,9 @@ export type Shown = { payK?: number;
   wipeAt?: number
   /** (item 1565) minded to get up (for the fridge, the toilet, or away in a huff) and waiting for their chopsticks to be laid down on the rest
    * first: up with them in hand, the pair had gone back onto the rest at once as they stood */
-  upFor?: 'fridge' | 'wc' | 'leave'
+  upFor?: 'fridge' | 'wc' | 'leave' | 'water'
+  /** (item 1717) been for their cup of water at the dispenser (once a visit) */
+  watered?: boolean
   /** their drink, sipped now and then as they sit (the bar's clock): when this sip began (none under way: undefined), when the next is
    * due; how much of it's gone (0 to 1) */
   sipAt?: number; sipNext?: number; drunk?: number
@@ -133,7 +136,8 @@ export type Shown = { payK?: number;
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
    * meanwhile, they do once they're back */
   // (item 1293: `treat`, a child's for a drink on the house, to calm them)
-  wc?: { who: 'm' | 'f' | 'drink'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean }
+  // (item 1717: for a cup of water, the tap it's filled at and whether it's taken back to their seat)
+  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap; keep?: boolean }
   /** what they've fetched from the fridge, stood by their plate */
   drink?: DrinkId
   leaving?: boolean

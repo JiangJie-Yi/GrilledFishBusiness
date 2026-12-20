@@ -83,3 +83,15 @@ export function aimSleeve(tx: number, ty: number, tz: number, ax: number, ay: nu
   out.deep = Math.max(0, deep)
   return out
 }
+
+/**
+ * (item 1706, the owner's 「肩膀留意一下，要有連貫感」) How much of a point of the sleeve goes with his body rather than the sleeve, by how far
+ * down the sleeve it is from its shoulder (`d`, boss.py's units, along the way it hangs; up into his shoulder is less than 0): the ring its top
+ * lies on him by (SLEEVE_TOP: 3 cm and more back up it) all his body's, so it stays on him as the sleeve swings and the join never opens;
+ * from just above the sleeve's own first ring down, all the sleeve's; eased between
+ */
+export const CAP = { on: -0.02, off: -0.006 }
+export function capShare(d: number) {
+  const t = Math.min(1, Math.max(0, (CAP.off - d) / (CAP.off - CAP.on)))
+  return t * t * (3 - 2 * t)
+}

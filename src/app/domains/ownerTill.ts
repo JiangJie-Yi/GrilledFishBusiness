@@ -108,17 +108,18 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
     window.addEventListener('scene-blank-click', blank)
     return () => window.removeEventListener('scene-blank-click', blank)
   }, [office, fridgeOpen, drinksOpen, showRating, setOffice, setFridgeOpen, setShowRating])
-  // (the number keys choose a view, as the eye's list numbers them: 1 the overview ... 9 the window, 0 the owner's own eyes; not in edit mode,
+  // (the number keys choose a view, as the eye's list numbers them: 1 the overview ... 9 the sink, 0 the stockroom (item 1714); not in edit mode,
   // which has keys of its own (4, 5), nor while something's being typed)
   useEffect(() => {
     if (editOn) return
     const key = (e: KeyboardEvent) => {
-      // (and ` (the key left of 1, by its place on the keyboard: any layout, an IME on) the top-down view, item 181)
+      // (and ` (the key left of 1, by its place on the keyboard: any layout, an IME on) the owner's eyes (item 1714: the top-down view's
+      // key, item 181, now his; 0 the stockroom)
       const top = e.code === 'Backquote'
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (!top && !/^[0-9]$/.test(e.key))) return
       const t = e.target
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return
-      const v = top ? VIEW_SPOTS.find((x) => x.id === 'top') : VIEW_SPOTS[e.key === '0' ? 9 : +e.key - 1]
+      const v = top ? VIEW_SPOTS.find((x) => x.id === 'boss') : VIEW_SPOTS[e.key === '0' ? 9 : +e.key - 1]
       if (!v) return
       e.preventDefault()
       goView(v.id)

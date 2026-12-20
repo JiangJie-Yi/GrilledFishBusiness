@@ -19,7 +19,7 @@ import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
 import { autoWants, onShift } from '@/game/staff/shifts'
-import { TILL_STATE, UTILITY, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
+import { TILL_STATE, UTILITY, METER_LIVE, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, talkersOf } from '@/game/staff/commute'
@@ -30,7 +30,7 @@ import { businessDay } from '@/game/world/weather'
 import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
-import { meterAdd, energyOver, nextDay } from '@/game/money/utilities'
+import { meterAdd, energyOver, nextDay, USES, type Use } from '@/game/money/utilities'
 import { getLights } from '@/scene/render/lightsStore'
 import { getBgmOff } from '@/ui/kit/bgmStore'
 import { FREEZER_TEMP, FREEZER } from '@/shops/grill/decor/Decor'
@@ -351,9 +351,20 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // (and the toilets' washstand taps, turned on by hand and left running)
       for (const w of [TOILETS.m, TOILETS.f]) if (w.tap) { uses.wcTap = (uses.wcTap ?? 0) + k; pour(DRAIN_FLOW, 'wcTap', k / 60) }
       // (and the power drawn over the tick's k minutes of the game's clock (item 210: drawn over k seconds, a sixtieth of it))
-      const m = meterAdd(meterRef.current, energyOver(k * 60, { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: fire.current > 0, music: !getBgmOff(),
-        freezerSet: FREEZER_TEMP.set, freezerOpen: FREEZER.open, fridgeOpen: CUBBY_OPEN.left || CUBBY_OPEN.right }), uses)
+      const drawn = energyOver(k * 60, { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: fire.current > 0, music: !getBgmOff(),
+        freezerSet: FREEZER_TEMP.set, freezerOpen: FREEZER.open, fridgeOpen: CUBBY_OPEN.left || CUBBY_OPEN.right })
+      const m = meterAdd(meterRef.current, drawn, uses)
       meterRef.current = m.meter
+      // (items 1715, 1716: for the meters on the wall and in the yard: the month's meter, the power drawn just now, the water run this tick a
+      // minute of the game's clock)
+      if (k > 0) {
+        let kwh = 0, litres = 0
+        for (const v of Object.values(drawn)) kwh += v
+        for (const u in uses) litres += (uses[u as Use] ?? 0) * USES[u as Use].litres
+        METER_LIVE.watts = (kwh * 3600 * 1000) / (k * 60)
+        METER_LIVE.lpm = litres / k
+      }
+      METER_LIVE.meter = m.meter
       if (m.cost > 0) st5.utility += m.cost
       // (booked every fifth second, together: one redraw)
       if (fifth) {
@@ -374,6 +385,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
     if (!ai) return
     const d = nextDay(meterRef.current)
     meterRef.current = d.meter
+    METER_LIVE.meter = d.meter
     if (d.charge) book('utility', d.charge)
     UTILITY.uses.mop = (UTILITY.uses.mop ?? 0) + 1
     // (the mop's bucket emptied down the drain at the back (item 764))

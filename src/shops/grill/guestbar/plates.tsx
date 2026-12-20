@@ -12,6 +12,7 @@ import { PLATING, type DrinkId } from '@/shops/grill/bar'
 import { BONES_GEO, HEAD_GEO } from '@/shops/grill/kitchen/fishBones'
 import { INK } from './part'
 import { inkModel } from '@/scene/render/inkHull'
+import { HeldCup } from '@/shops/grill/decor/waterDispenser'
 import { PLATE_R, PLATE_GEO, SMEAR_GEO, FLOOR_LONG, FLOOR_ROUND, KIND_SCALE, BONES_ON_LONG, smearOpacity, USED_STICK_GEO, STICKS_ON, BONES_ON, CRUMPLE_GEO, CRUMPLE_MAT, CRUMPLE_INK, GARNISH_MAT, GARNISHES, SCRAPS } from './service'
 
 /** the long plate (長角皿, blender/longplate.py, item 228): made in the bar's units at the size it's drawn, its length along x; its lip a band
@@ -47,7 +48,9 @@ export const Plate = memo(PlateImpl)
 /** (item 1670, the owner's 「衛生紙球要有黑邊」) the crumpled tissue's ink line: given once as it's put down (its hull shares its shape) */
 const inkTissue = (m: THREE.Mesh | null) => { if (m) inkModel(m, undefined, { width: CRUMPLE_INK }) }
 
-function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, glassCup, tissue, drink, level = 0, garnish, scraps = 0 }: { dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
+function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, glassCup, tissue, drink, level = 0, garnish, scraps = 0, water }: { dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
+  /** (item 1717) a cup of water from the dispenser riding on it to the sink, from its middle */
+  water?: readonly [number, number, number]
   /** (item 1553) what the customer left of their food on it, in quarters of a dish (game/guests/leftovers): drawn on it once it's done with */
   scraps?: number
   /** what's set with the food (item 272): all of it with the food on it, what's left of it once it's eaten, none on a plate with nothing */
@@ -115,6 +118,7 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
         <>
           {/* (the tissue they wiped their mouth with, crumpled up) */}
           {tissue && <mesh name="plate-tissue" geometry={CRUMPLE_GEO} position={[tissue[0], tissue[1] + 0.016, tissue[2]]} material={CRUMPLE_MAT} ref={inkTissue} />}
+          {water && <group name="plate-water" position={[water[0], water[1], water[2]]}><HeldCup /></group>}
           {/* (what they drank, its bottle or can left, drunk down (and a sake's cup by it)) */}
           {glass && drink && (
             <group name="plate-glass" position={[glass[0], glass[1], glass[2]]}>

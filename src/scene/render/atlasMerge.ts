@@ -10,7 +10,19 @@ import { isDummyMap, isFlatNormal } from './materialNormalize'
  * rest are left as they are); `make` makes the one material from the atlas. The meshes' geometries are made their own (copies) first.
  * Their UVs must lie within 0..1 (a picture tiled over a mesh can't be packed).
  */
-type Patch = { img: CanvasImageSource; w: number; h: number; x: number; y: number }
+/** `iw`, `ih` its picture's own size; `w`, `h` its patch's (smaller where the atlas is fitted: below) */
+type Patch = { img: CanvasImageSource; w: number; h: number; x: number; y: number; iw: number; ih: number }
+/**
+ * (item 1708, the owner's 「貼圖品質要再提升」) The sheet a figure's pictures are fitted in (`w` by `h`), sent to the GPU whole: twice the
+ * machine's cap (scene/render/textureCap's capScale). It was a square as wide as they'd go in, 2048 (a body's picture 1024 wide, a face's
+ * sheet 800 square, a headband's 512 and a few of 256 would not go in 1024), sent at half that: every picture on the figure at half its
+ * pixels each way, the clothes' at 512 round him. Fitted, its widest picture (the body's) is kept whole and the rest made smaller together
+ * till they all go in beside it (a face's sheet at some 0.7, still nearly half again what it was sent at); the normals' atlas, laid out the
+ * same, is sent at the cap (the body's normals were made at half its picture's size)
+ */
+export type AtlasFit = { w: number; h: number }
+/** a figure's (the owner's, the staff's): its body's picture whole beside the rest */
+export const FIGURE_SHEET: AtlasFit = { w: 2048, h: 1024 }
 /** a picture into its patch (`p`), and round it a margin of itself as it wraps: drawn three by three, kept to its own patch */
 function drawPatch(g: CanvasRenderingContext2D, p: Patch, img: CanvasImageSource, pad: number) {
   g.save()
@@ -39,7 +51,8 @@ export function repaintPatch(mat: THREE.Material, was: unknown, now: CanvasImage
   atlas.needsUpdate = true
   return true
 }
-export function atlasModel(root: THREE.Object3D, pick: (m: THREE.Mesh) => boolean, make: (atlas: THREE.Texture, normals: THREE.Texture | null) => THREE.Material, pad = 16): THREE.Material | null {
+export function atlasModel(root: THREE.Object3D, pick: (m: THREE.Mesh) => boolean, make: (atlas: THREE.Texture, normals: THREE.Texture | null) => THREE.Material, pad = 16,
+  fit?: AtlasFit): THREE.Material | null {
   if (typeof document === 'undefined') return null
   const meshes: THREE.Mesh[] = []
   root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !Array.isArray(m.material) && pick(m)) meshes.push(m) })
@@ -51,28 +64,47 @@ export function atlasModel(root: THREE.Object3D, pick: (m: THREE.Mesh) => boolea
   const picOf = (mt: THREE.MeshStandardMaterial) => (mt.map && !isDummyMap(mt.map) ? mt.map : null)
   for (const m of meshes) {
     const img = picOf(m.material as THREE.MeshStandardMaterial)?.image as (CanvasImageSource & { width: number; height: number }) | undefined
-    if (img && img.width && !pics.has(img)) pics.set(img, { img, w: img.width, h: img.height, x: 0, y: 0 })
+    if (img && img.width && !pics.has(img)) pics.set(img, { img, w: img.width, h: img.height, x: 0, y: 0, iw: img.width, ih: img.height })
     const nm = (m.material as THREE.MeshStandardMaterial).normalMap
     if (img && nm && !isFlatNormal(nm) && (nm.image as { width?: number } | undefined)?.width) normalsOf.set(img, nm.image as CanvasImageSource)
   }
   // (packed in shelves, the tallest first, across a sheet a power of two wide; a white patch for the plain after them)
   const list = [...pics.values()].sort((a, b) => b.h - a.h)
-  const area = list.reduce((s, p) => s + (p.w + 2 * pad) * (p.h + 2 * pad), 0)
   const pow2 = (n: number) => 2 ** Math.ceil(Math.log2(Math.max(1, n)))
-  const W = pow2(Math.max(64, Math.sqrt(area * 1.15), ...list.map((p) => p.w + 2 * pad)))
-  let x = 0, y = 0, rowH = 0
-  for (const p of list) {
-    if (x + p.w + 2 * pad > W) { x = 0; y += rowH; rowH = 0 }
-    p.x = x + pad
-    p.y = y + pad
-    x += p.w + 2 * pad
-    rowH = Math.max(rowH, p.h + 2 * pad)
-  }
   const WHITE = 16
-  if (x + WHITE > W) { x = 0; y += rowH; rowH = 0 }
-  const white = { x: x + WHITE / 2, y: y + WHITE / 2 }
-  rowH = Math.max(rowH, WHITE)
-  const H = pow2(y + rowH)
+  let white = { x: 0, y: 0 }
+  /** laid in shelves `W` across: how far down it went */
+  const shelve = (W: number) => {
+    let x = 0, y = 0, rowH = 0
+    for (const p of list) {
+      if (x + p.w + 2 * pad > W) { x = 0; y += rowH; rowH = 0 }
+      p.x = x + pad
+      p.y = y + pad
+      x += p.w + 2 * pad
+      rowH = Math.max(rowH, p.h + 2 * pad)
+    }
+    if (x + WHITE > W) { x = 0; y += rowH; rowH = 0 }
+    white = { x: x + WHITE / 2, y: y + WHITE / 2 }
+    return y + Math.max(rowH, WHITE)
+  }
+  let W: number, H: number
+  if (fit) {
+    // (the widest kept whole, the rest a twentieth smaller each time till all go in (no smaller than a third))
+    const whole = list.reduce((a, b) => (b.w > a.w ? b : a), list[0])
+    W = fit.w
+    H = fit.h
+    for (let k = 1; k > 0.32; k -= 0.05) {
+      for (const p of list) if (p !== whole) { p.w = Math.max(8, Math.round(p.iw * k)); p.h = Math.max(8, Math.round(p.ih * k)) }
+      list.sort((a, b) => b.h - a.h)
+      if (shelve(W) <= H) break
+    }
+    // (a third of their size and still not in: the sheet made taller)
+    H = Math.max(H, pow2(shelve(W)))
+  } else {
+    const area = list.reduce((s, p) => s + (p.w + 2 * pad) * (p.h + 2 * pad), 0)
+    W = pow2(Math.max(64, Math.sqrt(area * 1.15), ...list.map((p) => p.w + 2 * pad)))
+    H = pow2(shelve(W))
+  }
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
@@ -85,6 +117,7 @@ export function atlasModel(root: THREE.Object3D, pick: (m: THREE.Mesh) => boolea
   g.fillStyle = '#ffffff'
   g.fillRect(white.x - WHITE / 2, white.y - WHITE / 2, WHITE, WHITE)
   const atlas = new THREE.CanvasTexture(canvas)
+  if (fit) atlas.userData.capScale = 2
   atlas.colorSpace = THREE.SRGBColorSpace
   atlas.flipY = false
   atlas.anisotropy = 4

@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
+import { CARRY_L, CARRY_R, mopPose } from '@/scene/people/cleanTools'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
@@ -49,6 +50,8 @@ const STEP_OF = 0.2, BOB_OF = 0.025, ROCK = 0.09, LEAN = 0.09, SQUASH = 0.04, SW
  * about his feet), so his sweeping's places by the bar (GuestBar3D's STOOP_CLEAR) hold. In development `__ownerStoop`
  */
 const STOOP = { bend: 0.7, squat: 0.42, back: 0.12, nod: 0.3 }
+/** (item 1710) stood over the long broom or the mop, a little bent, no squat */
+const STOOP_LONG = { bend: 0.22, squat: 0, back: 0.02, nod: 0.12 }
 /** (item 1680) how he gets down, as STOOP: a job's own (his group's userData.stoop an object of these, e.g. crouched to stroke a cat: down on
  * his heels, his body near upright, only his head bowed: bent at the waist as for the sweep, his big head went right down onto the cat's) */
 export type StoopShape = typeof STOOP
@@ -269,7 +272,7 @@ function OwnerWalkerImpl() {
     // (nor while he's down sweeping or wiping the floor (item 116: the tray showed in his hands as he wiped, a black disc on the floor))
     // (nor on an errand, the till, the skewers, the sink or sweeping up, there and back (trayDown, item 249: back from sweeping up broken glass
     // he had it in his hands again, an empty black disc, "a black plate"))
-    if (tray.current) tray.current.visible = !o.parent?.userData.broom && o.parent?.userData.scrub === undefined && o.parent?.userData.sweep === undefined
+    if (tray.current) tray.current.visible = !o.parent?.userData.broom && !o.parent?.userData.mop && o.parent?.userData.mopping === undefined && o.parent?.userData.scrub === undefined && o.parent?.userData.sweep === undefined
       && o.parent?.userData.floorWipe === undefined && o.parent?.userData.washHands === undefined
       // (item 1381: kept in his left hand while his right works at the bins by the sink)
       && (o.parent?.userData.handsAt === undefined || !!o.parent?.userData.trayHeld)
@@ -284,6 +287,9 @@ function OwnerWalkerImpl() {
       if (l && r && l.parent && r.parent) hands.current = [l, r].map((node, k) => ({ node, at: node.position.clone(), q: node.quaternion.clone(), upper: k === 1 }))
     }
     const sweep = o.parent?.userData.sweep as number | undefined
+    // (item 1710: mopping the floor (seconds in), and the long things carried up at his belly (the broom and the pan, or the mop))
+    const mopping = o.parent?.userData.mopping as number | undefined
+    const toting = !!o.parent?.userData.broom || !!o.parent?.userData.mop
     // (wiping a spill off the floor after (item 164): stooped as for the sweep, the broom put by, a hand on the cloth)
     const floorWipe = o.parent?.userData.floorWipe as number | undefined
     const wipeAt = o.parent?.userData.wipeAt as [number, number, number] | undefined
@@ -308,9 +314,9 @@ function OwnerWalkerImpl() {
     const holdKL = holdLinL.current * holdLinL.current * (3 - 2 * holdLinL.current)
     // (stooped over the small broom while he sweeps, upright after: bent at the waist, item 1129, his figure upright under it)
     // (leant in a little as he walks, item 1055)
-    const stooped = sweep !== undefined || floorWipe !== undefined || !!o.parent?.userData.stoop
+    const stooped = sweep !== undefined || mopping !== undefined || floorWipe !== undefined || !!o.parent?.userData.stoop
     const how = o.parent?.userData.stoop as boolean | StoopShape | undefined
-    if (stooped) stoopShape.current = typeof how === 'object' && how ? how : STOOP
+    if (stooped) stoopShape.current = typeof how === 'object' && how ? how : sweep !== undefined || mopping !== undefined ? STOOP_LONG : STOOP
     const shape = stoopShape.current
     // (item 1406: clearing a place, his tray down on the bar beside it, as far as his hands go out over the bar (GuestBar3D's lean))
     const trayOff = o.parent?.userData.trayOff as [number, number] | undefined
@@ -344,7 +350,7 @@ function OwnerWalkerImpl() {
         bowHead(model, shape.nod * down)
       }
     }
-    const posing = sweep !== undefined || scrub !== undefined || floorWipe !== undefined || !!washHands || holdK > 0
+    const posing = sweep !== undefined || mopping !== undefined || toting || scrub !== undefined || floorWipe !== undefined || !!washHands || holdK > 0
     // (item 1420: carrying his tray, no job's hands: his hands at its short ends, as a server's are (StaffFigure's OBON_HAND_X), turned with
     // it as it's put down, eased there from his sides as he takes it up and back as he puts it by; at a job's start and end, from and to
     // there. They hung at his sides as he carried it, the tray before him on nothing)
@@ -357,7 +363,7 @@ function OwnerWalkerImpl() {
     // came out a hand's width off, and stayed so: his hands a hand's width off the plate and the sponge, the broom's handle, the cloth))
     if ((posing || holds) && hands.current) { o.updateWorldMatrix(true, false); o.updateMatrixWorld(true) }
     // (his hands free as he walks (no tray shown, no broom, no job): swinging, item 1055)
-    const free = !posing && !o.parent?.userData.broom && !tray.current?.visible
+    const free = !posing && !tray.current?.visible
     const sw = free ? Math.sin(ph) * SWING * k : 0
     // (item 1452: and drawn in before his belly through the bar's gates and by what stands at them, as his own figure's; his right hand's side
     // the world's, as he was turned last frame)
@@ -425,7 +431,18 @@ function OwnerWalkerImpl() {
         h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND))).sub(palm)
         continue
       }
-      const p = ownerSweepPose(sweep!)
+      // (item 1710: both hands on the long broom's handle or the mop's; carrying them, up at his belly)
+      if (mopping !== undefined) {
+        const p = mopPose(mopping)
+        h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND.copy(h.upper ? p.upper : p.lower)))).sub(palm)
+        continue
+      }
+      if (sweep === undefined) {
+        h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND.copy(h.upper ? CARRY_R : CARRY_L)))).sub(palm)
+        if (!h.upper && !o.parent?.userData.broom) h.node.position.copy(base)
+        continue
+      }
+      const p = ownerSweepPose(sweep)
       h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND.copy(h.upper ? p.upper : p.lower)))).sub(palm)
     }
     // (item 1406: his tray steady as he rocks, bobs and leans, as what's on it is (GuestBar3D lays it by where he is, not by his figure), as high
@@ -444,7 +461,7 @@ function OwnerWalkerImpl() {
     <group ref={g}>
       <group ref={body} scale={OWNER_IN_STAFF}><BossModel faceOf={faceOf} /></group>
       {/* (the broom, when he sweeps up broken glass in a server's stead) */}
-      <SweepBroom owner />
+      <SweepBroom />
       <mesh ref={tray} position={[OBON_AT[0], TRAY_FOOT, OBON_AT[2]]} geometry={OWNER_TRAY_GEO}>
         <meshToonMaterial color="#3a1a14" />
       </mesh>

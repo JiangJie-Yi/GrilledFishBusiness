@@ -17,6 +17,7 @@ import { WorldBatch } from '@/scene/render/WorldBatch'
 import { DustPuffs } from '@/scene/effects/DustPuffs'
 import { NO_SCENE } from '@/scene/render/Later'
 import { Spills } from '@/shops/grill/kitchen/Spills'
+import { WetFloor } from '@/scene/effects/WetFloor'
 import { FpsMeter } from '@/scene/render/FpsMeter'
 import { Scene } from '@/app/Scene'
 import { CANDIDATES } from '@/game/staff/hiring'
@@ -139,6 +140,8 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
           <DustPuffs />
           {/* (glass broken on the floor, its drink spilt round it, till it's swept up: in the scene's own frame) */}
           {!NO_SCENE && <Spills />}
+          {/* (item 1710: the boards wet where the mop's been, drying) */}
+          {!NO_SCENE && <WetFloor />}
           <FpsMeter />
           {!NO_SCENE && <Scene active={active} orders={orders} theme={theme} sky={sky} reducedMotion={reducedMotion}
             fire={fire} heat={heat} frame={frame} menuFolded={menuFolded} onOffFire={sceneOffFire}

@@ -2,6 +2,7 @@ import type { Station } from '@/data/kitchenDishes'
 import type { PlateKind, PlateSpot } from '@/game/service/plateSize'
 import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
+import { freshCups, type WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
 import { RUSH } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
@@ -13,7 +14,7 @@ import { readTasted, taste } from '@/game/kitchen/sakeTasting'
 import type { Gripe } from '@/game/guests/reputation'
 import { DRINK_DEFAULT, DRINK_MAX, DRINK_MIN, stepDrinkTemp } from '@/game/stock/fridgeTemp'
 import { BOX_SHEETS } from '@/game/stock/tissues'
-import type { Use } from '@/game/money/utilities'
+import { freshMeter, type Use } from '@/game/money/utilities'
 import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
@@ -211,6 +212,20 @@ export const PANTRY = keep(import.meta.hot, 'PANTRY', { fresh: {} as Record<stri
 /** water (and the power heating it) used about the shop since App last metered it (game/utilities' uses: a plate washed, a flush, the
  * washlet, hands washed, the dipper...): App drains it every second into the month's meter */
 export const UTILITY: { uses: Partial<Record<Use, number>> } = keep(import.meta.hot, 'UTILITY', { uses: {} })
+/** (items 1715, 1716) the meters as they are just now, for the one on the front wall and the one in the yard (decor/meters): the month's
+ * meter (what they've counted, the opening day's use and cost), the power drawn just now (W) and the water run over the last tick (litres a
+ * minute of the game's clock); the App's metering writes it every second (app/domains/shopSim) */
+export const METER_LIVE = keep(import.meta.hot, 'METER_LIVE', { meter: freshMeter(), watts: 0, lpm: 0 })
+/** (item 1717) the water dispenser by the dining room's wall (decor/waterDispenser): the tap `tap` running till `pourUntil` (performance.now()
+ * ms; a customer filling a cup, GuestBar3D's 'water' errand); where the shop's cups are (game/service/waterCups: clean on the stand, at
+ * places, used in the tub, at the sink) and the game's minute the floor last went round them; the cups at places, by seat, how much is left
+ * in each (drawn there, sipped, cleared with the plates), and how many have been drunk since the page was opened */
+export const WATER_DISP = keep(import.meta.hot, 'WATER_DISP', {
+  pourUntil: 0, tap: 'cold' as WaterTap, cups: freshCups(), tubAt: 0, drunk: 0, atSeat: new Map<number, { left: number; spot: number }>(),
+  /** (the floor going round the cups: which server (-1: none), and whether they're at the stand just now, where the customers wait for them) */
+  run: { by: -1, atStand: false },
+})
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __water?: typeof WATER_DISP }).__water = WATER_DISP
 /** the water on its way out of the drain at the back (item 764, game/world/drain): run on by the gutter there (guestbar/drain's ShopGutter, item 959) */
 export const DRAIN_FLOW = keep(import.meta.hot, 'DRAIN_FLOW', newDrain())
 // (what's metered goes down the drain too, a little later (item 764): the flush, the hands washed, the washing-up...)
@@ -869,11 +884,17 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * the room; a square tin can for what's swept up, in the corner beside it; and where whoever comes to them stands (the lane's middle: the
  * room's 0.63 between the shop's wall and the crates, a figure's hands at their sides 0.5 across)
  */
+// (item 1710, the owner's 「增加等身高的掃把與拖把。」: the stand and its hand brooms gone for the long things: each set (a long-handled
+// dustpan, the long broom clipped behind it) stood against the wall hung by its pan's grip on a peg of a rail (`rail`: its height and its
+// ends), its pan's middle `setBack` out from the wall, its mouth to the room; the mop standing in its bucket's wringer at `mop` (its bucket's
+// middle), leant back against the wall, and where to stand to it (`mopSpot`))
 export const KIT = {
-  stand: { x0: 0.415, x1: 0.785, front: 0.17, top: 0.17 },
-  sets: [0.505, 0.695], setBack: 0.09,
+  sets: [0.505, 0.695], setBack: 0.2,
+  rail: { y: 0.5, x0: 0.43, x1: 0.77 },
   can: { x: 0.31, back: 0.1, side: 0.15, h: 0.215 },
-  spot: { x: 0.52, back: 0.46 },
+  spot: { x: 0.6, back: 0.6 },
+  mop: { x: 0.86, back: 0.1 },
+  mopSpot: { x: 0.78, back: 0.46 },
 }
 /** (item 1304) who has each set out (a floor server's index, the owner's too when he's serving; null on the stand), and whether it's off the
  * stand yet; where its dustpan's grip's end and its broom's handle are on the stand, the can's mouth, where to stand to them and a point
@@ -888,6 +909,24 @@ export const SWEEP_KIT = keep(import.meta.hot, 'SWEEP_KIT', {
   ahead: new THREE.Vector3(),
   ready: false,
 })
+/**
+ * (item 1710) the mop and its bucket in the stock room's corner (dining/sweepKit keeps where they are in the world): who has it out (a floor
+ * server's index; the owner's when he's serving), whether it's out of the bucket, how far its wringer's lever is pressed (0..1, as it's
+ * wrung); its handle where it's taken by as it stands in the bucket, its head's middle there (in the wringer), the lever's grip let up and
+ * pressed down, where to stand to it and a point straight before them there
+ */
+export const MOP_KIT = keep(import.meta.hot, 'MOP_KIT', {
+  by: null as number | null,
+  out: false,
+  press: 0,
+  handle: new THREE.Vector3(),
+  head: new THREE.Vector3(),
+  lever: [new THREE.Vector3(), new THREE.Vector3()],
+  stand: new THREE.Vector3(),
+  ahead: new THREE.Vector3(),
+  ready: false,
+})
+if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __mopKit?: typeof MOP_KIT }).__mopKit = MOP_KIT
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __sweepKit?: typeof SWEEP_KIT }).__sweepKit = SWEEP_KIT
 /** (item 1304) the stock room's lane wanted by one of the floor's staff on a trip to the sweeping things and back (`until`, performance.now's
  * milliseconds: kept while one holds it, one at a time (GuestBar3D's): the stock keeper takes no new chore on meanwhile); the stock keeper
@@ -1714,7 +1753,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * getting ready (all of them first, each laid only once it's wiped: game/service/barPrep); `fresh`, the page just opened (a new page's
  * papers are all down: GuestBar3D takes them all up at once if the shop's shut) */
 export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), away: new Set<number>(),
-  swap: new Map<number, { off: number; lay: number; at: number; bare?: boolean }>(), wiped: new Set<number>(), fresh: true, swept: new Set<number>() })
+  swap: new Map<number, { off: number; lay: number; at: number; bare?: boolean }>(), wiped: new Set<number>(), fresh: true, swept: new Set<number>(),
+  /** (item 1710) the places whose stretch of the aisle is mopped */
+  mopped: new Set<number>() })
 SHIKI.wiped ??= new Set()
 // (item 1238: the places whose stretch of the aisle's been swept in this getting ready: GuestBar3D's servers, once the bar's ready)
 SHIKI.swept ??= new Set()
