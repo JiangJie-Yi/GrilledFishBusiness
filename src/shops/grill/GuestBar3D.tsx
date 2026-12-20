@@ -130,6 +130,9 @@ import { drinksAt } from './dining/drinkChill'
 import { FridgeGlow, FRIDGE_GLOW_OUT } from './dining/fridge'
 import { Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
 import { SakeStation, STATION, STATION_OBJ, stationPose, STATION_STREAM_TO } from '@/shops/grill/kitchen/SakeStation'
+import { PULP_PACK_S, PULP_STAND, PulpBoxes } from '@/shops/grill/kitchen/PulpBoxes'
+import { pulpTierFor } from '@/game/guests/takeoutPack'
+import { PULP_PACK } from './bar'
 import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
 import { CARRIER, hasCarrier, invoiceTimes, payK, paySpan, payU, RUNG_K, rungLines, TORN_K, totalAt } from '@/game/money/invoice'
 import { CHAIR_ON, CHAIR_SIDE, chairHop, chairOffYaw, chairOn, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
@@ -2316,6 +2319,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'turnCrate' | 'turnBack' | 'toCoalSack' | 'liftSack' | 'toFill' | 'fillCrate' | 'toSake' | 'pourSake' | 'toShape' | 'shape'
     | 'toRiceBowl' | 'riceBowl' | 'toSoupBowl' | 'soupBowl' | 'toBowlPass' | 'bowlPut' | 'toGrate' | 'grate'
     | 'toStation' | 'cookStation' | 'toDishPass' | 'dishPut' | 'toPrep' | 'prepCut'
+    // (item 1780: a takeaway's dish to the serving counter, packed into its pulp clamshell there)
+    | 'toPulp' | 'pulpPack'
     t: number; path: THREE.Vector3[]; len: number
     pos: THREE.Vector3; yaw: number; n: number
     /** what they've gone for for the fire: the charcoal or the water (what's in their hands to the hearth, whatever the grill asks meanwhile) */
@@ -2431,7 +2436,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** the dish the plater's making at a station (items 461, 469): whose, which, where, how long it takes, the counter's row it's to go in */
   const kitchenJob = useRef<{ guest: number; seat: number; id: string; station: Station; of: number; row: number; more: { guest: number; seat: number }[]
     /** (item 1006) come back to it, left to cook by itself (KITCHEN.left), how far along it was then */
-    back?: boolean; t0?: number } | null>(null)
+    back?: boolean; t0?: number
+    /** (item 1780) a takeaway's (`guest` its order's number, no seat, no row): packed in its pulp clamshell, not set out for a server */
+    takeout?: boolean } | null>(null)
   /** the dishes on the move (at the counter, on a tray, being set down), laid out every frame, drawn as the places' are (KitchenDishes) */
   const movingDishes = useRef<{ key: string; id: string; at: THREE.Vector3; yaw: number }[]>([])
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __passQ: passQ })
@@ -7563,23 +7570,31 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
        * free at the serving counter to set them out in */
       const takeKitchen = () => {
         // (item 1006: not one for a station with something left cooking at it)
-        const k = KITCHEN.want.findIndex((x) => guestSeat(x.guest) >= 0 && !stationBusy(x.id))
+        const k = KITCHEN.want.findIndex(kitchenOpen)
         if (k < 0) return
         const w = KITCHEN.want.splice(k, 1)[0]
         const station = stationOf(w.id) ?? 'stove'
         // (not kept from starting while the serving counter's full: it's set out when it's made, the rows freed by then, or held till one is)
+        // (item 1780: a takeaway's made on its own, for its clamshell: none of the seated ones' with it)
         const free = Math.max(1, freeRowsNow()), more: { guest: number; seat: number }[] = []
-        for (let i = 0; i < KITCHEN.want.length && 1 + more.length < Math.min(kitchenBatch(w.id), free); ) {
+        if (!w.takeout) for (let i = 0; i < KITCHEN.want.length && 1 + more.length < Math.min(kitchenBatch(w.id), free); ) {
           const x = KITCHEN.want[i]
-          if (x.id === w.id && guestSeat(x.guest) >= 0) { more.push({ guest: x.guest, seat: guestSeat(x.guest) }); KITCHEN.want.splice(i, 1) } else i++
+          if (x.id === w.id && !x.takeout && guestSeat(x.guest) >= 0) { more.push({ guest: x.guest, seat: guestSeat(x.guest) }); KITCHEN.want.splice(i, 1) } else i++
         }
-        kitchenJob.current = { guest: w.guest, seat: guestSeat(w.guest), id: w.id, station, of: batchSeconds(w.id, 1 + more.length), row: freeRow(), more }
+        kitchenJob.current = w.takeout ? { guest: w.guest, seat: -1, id: w.id, station, of: batchSeconds(w.id, 1), row: -1, more, takeout: true }
+          : { guest: w.guest, seat: guestSeat(w.guest), id: w.id, station, of: batchSeconds(w.id, 1 + more.length), row: freeRow(), more }
         pl.pos.copy(home())
         // (item 1362: what's made of the shop's own food got ready at the board first (the potatoes peeled and cut, the sweet potato sliced and
         // all of it dipped in the batter), then to its station)
         if (prepSeconds(w.id, 1 + more.length) > 0) setOff(prepSpot(), 'toPrep')
         else setOff(station === 'board' ? prepSpot() : inBar(`${station}-front`, home()).setY(0), 'toStation')
         away(true)
+      }
+      /** (item 1780) a takeaway's order still waiting for its food (not gone, not taken out yet) */
+      function takeawayWaits(id: number) { return TAKEOUT.orders.some((o) => o.id === id && !o.gone && !o.taken) }
+      /** a dish asked for that can be begun now: its customer sat at the bar (item 1780: or its takeaway still waiting), its station free */
+      function kitchenOpen(x: { guest: number; id: string; takeout?: boolean }) {
+        return (x.takeout ? takeawayWaits(x.guest) : guestSeat(x.guest) >= 0) && !stationBusy(x.id)
       }
       /** (item 1006) whether a dish's station has something left cooking at it by itself (its basket down, its pot on) */
       function stationBusy(id: string) {
@@ -7680,7 +7695,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const jobAges = {
             // (item 1098: only with no server in to fill them)
             bowls: atBar && !bowlJob.current && !bowlsToServers() && freeRow() >= 0 && bowlsNow() ? BOWLS.want.reduce((m, x) => (x.again ? m : Math.max(m, ageOf(x.guest, x.at))), -1) : -1,
-            kitchen: atBar && !kitchenJob.current ? KITCHEN.want.reduce((m, x) => (stationBusy(x.id) ? m : Math.max(m, ageOf(x.guest, x.at))), -1) : -1,
+            // (item 1780: a takeaway's from when it was ordered, as a seated customer's from when they ordered at the door)
+            kitchen: atBar && !kitchenJob.current ? KITCHEN.want.reduce((m, x) => (!kitchenOpen(x) ? m : Math.max(m, x.takeout ? tq - (x.at ?? tq) : ageOf(x.guest, x.at))), -1) : -1,
             sake: atBar && !sakeJob.current ? SAKE.want.reduce((m, g) => Math.max(m, ageOf(g, SAKE_AT.get(g))), -1) : -1,
           }
           // (item 1005, the Tester window's 874: a tokkuri asked for SAKE_FIRST of the game's minutes ago poured next, ahead of the rice and
@@ -7710,7 +7726,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // the fire (the fries or the soup kept from going over))
             const k = KITCHEN.left.findIndex((l) => l.t >= l.of - FINISH_S)
             const l = KITCHEN.left.splice(k, 1)[0]
-            kitchenJob.current = { guest: l.guest, seat: l.seat, id: l.id, station: l.station, of: l.of, row: l.row, more: l.more, back: true, t0: l.t }
+            kitchenJob.current = { guest: l.guest, seat: l.seat, id: l.id, station: l.station, of: l.of, row: l.row, more: l.more, back: true, t0: l.t, takeout: l.takeout }
             pl.pos.copy(home())
             setOff(l.station === 'board' ? prepSpot() : inBar(`${l.station}-front`, home()).setY(0), 'toStation')
             away(true)
@@ -7776,12 +7792,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               setOff(stationSpot(), 'toSake')
               away(true)
             }
-          } else if (open && !SHOP.leaving && !kitchenJob.current && STATION_OBJ.group && KITCHEN.want.some((x) => guestSeat(x.guest) >= 0 && !stationBusy(x.id))
+          } else if (open && !SHOP.leaving && !kitchenJob.current && STATION_OBJ.group && KITCHEN.want.some(kitchenOpen)
             && PLATING.stock + PLATING.coming < STACK_CAP && PLATE_RACK.n + LOW_RACK.n > 0) {
             // (a dish at its station is a long while away from the plating place: its stack topped up first (item 630: with it gone, what
             // came off the fire waited for a plate))
             goPlates()
-          } else if (open && !SHOP.leaving && !kitchenJob.current && STATION_OBJ.group && KITCHEN.want.some((x) => guestSeat(x.guest) >= 0 && !stationBusy(x.id))) {
+          } else if (open && !SHOP.leaving && !kitchenJob.current && STATION_OBJ.group && KITCHEN.want.some(kitchenOpen)) {
             takeKitchen()
           } else if (tillCall.current.who >= 0 && tillCall.current.staff < 0 && !cashierIn() && given) {
             // (someone waiting at the till with no cashier sat at it, no server free for it: round to the back of it to ring them up (item 203);
@@ -7966,16 +7982,40 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         else if (!j.back && leftToCook(j.id) && pl.t >= LOAD_S && pl.t < j.of - FINISH_S) {
           // (item 1006: in, and left to cook by itself (the basket on its timer, the pot coming to the simmer): back to his other work, and
           // to it again at its end)
-          KITCHEN.left.push({ guest: j.guest, seat: j.seat, id: j.id, station: j.station, of: j.of, t: pl.t, row: j.row, more: j.more })
+          KITCHEN.left.push({ guest: j.guest, seat: j.seat, id: j.id, station: j.station, of: j.of, t: pl.t, row: j.row, more: j.more, takeout: j.takeout })
           kitchenJob.current = null
           KITCHEN.cooking = null
           setOff(home(), 'home')
         } else {
           KITCHEN.cooking = { id: j.id, station: j.station, t: pl.t, of: j.of }
-          if (pl.t >= j.of) { KITCHEN.cooking = null; setOff(passSpot(), 'toDishPass') }
+          // (item 1780: a takeaway's to the serving counter's clamshells, to be packed)
+          if (pl.t >= j.of) { KITCHEN.cooking = null; if (j.takeout) setOff(stationIn(PULP_STAND).setY(0), 'toPulp'); else setOff(passSpot(), 'toDishPass') }
         }
       }
       else if (pl.phase === 'toDishPass') walk(() => { pl.phase = 'dishPut'; pl.yawTo = stationYaw() })
+      // (item 1780: a takeaway's dish packed at the serving counter, by the cedar box: its clamshell set down open on the stack (the lowest
+      // tier free: game/guests/takeoutPack), the dish laid in, the lid swung down and its tab pressed in (kitchen/PulpBoxes draws it by
+      // PULP_PACK), then it's in; its order gone meanwhile, put by. Every tier held, he waits there with it for one to come free)
+      else if (pl.phase === 'toPulp') walk(() => { pl.phase = 'pulpPack'; pl.yawTo = stationYaw() })
+      else if (pl.phase === 'pulpPack') {
+        const j = kitchenJob.current, o = j ? TAKEOUT.orders.find((x) => x.id === j.guest && !x.gone && !x.taken) : undefined
+        if (!j || !o) { PULP_PACK.id = -1; kitchenJob.current = null; setOff(home(), 'home') }
+        else {
+          if (o.ptier === undefined) {
+            let held = 0
+            for (const x of TAKEOUT.orders) if (x !== o && x.ptier !== undefined && !x.taken && !x.gone) held |= 1 << x.ptier
+            const tier = pulpTierFor([0, 1, 2].filter((k) => held & (1 << k)))
+            if (tier >= 0) o.ptier = tier
+            else pl.t = 0
+          }
+          if (o.ptier !== undefined) {
+            PULP_PACK.id = o.id
+            PULP_PACK.dish = j.id
+            PULP_PACK.t = pl.t
+            if (pl.t >= PULP_PACK_S) { o.pulpIn = true; PULP_PACK.id = -1; kitchenJob.current = null; setOff(home(), 'home') }
+          }
+        }
+      }
       else if (pl.phase === 'dishPut' && pl.t > BOWL_PUT_S) {
         // (each portion set out in a row of its own, for those still sat; one with no row free yet held on to till one is (a server's
         // lifted what was there))
@@ -8160,7 +8200,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         o.userData.lean = pl.phase === 'liftSack' ? 0.5 * bend(0.8) : pl.phase === 'feedCoal' || pl.phase === 'sprinkle' || pl.phase === 'scoopWater' ? 0.32 * bend(0.8)
           : pl.phase === 'rake' ? 0.26 * bend(RAKE_S)
           : pl.phase === 'takeCoal' ? 0.18 * bend(0.6) : pl.phase === 'fillCrate' ? 0.22 * Math.sin(Math.PI * Math.max(0, Math.min(1, (pl.t - 0.2) / 0.7))) : pl.phase === 'stir' ? 0.14
-          : pl.phase === 'shape' ? 0.12 : pl.phase === 'grate' ? 0.16 : pl.phase === 'pourSake' ? 0.06 : pl.phase === 'cookStation' || pl.phase === 'prepCut' ? 0.12 : 0
+          : pl.phase === 'shape' ? 0.12 : pl.phase === 'grate' ? 0.16 : pl.phase === 'pourSake' || pl.phase === 'pulpPack' ? 0.06 : pl.phase === 'cookStation' || pl.phase === 'prepCut' ? 0.12 : 0
         // (item 1133, its ninth batch: one squeezing past behind them at their work: leaned in to it a little more, out of the way, eased in and out)
         const atWork = pl.phase === 'cookStation' || pl.phase === 'stir' || pl.phase === 'shape' || pl.phase === 'grate' || pl.phase === 'prepCut'
         platerTuck.current += ((atWork && (SQUEEZE_BY.get(o) ?? 0) > performance.now() ? 1 : 0) - platerTuck.current) * Math.min(1, dt * SQUEEZE_RATE)
@@ -8186,6 +8226,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (pouring the sake: both hands on the open bottle, a tokkuri, a cup, where the pour has them (item 177))
         o.userData.handsAt = pl.phase === 'pourSake' && SAKE_HANDS_ON.v ? SAKE_HANDS
+          // (item 1780: packing a takeaway's clamshell: where kitchen/PulpBoxes has his hands on it)
+          : pl.phase === 'pulpPack' && PULP_PACK.hands.on && PULP_PACK.id >= 0 ? PULP_PACK.hands
           : (pl.phase === 'riceBowl' || pl.phase === 'soupBowl') && BOWL_HANDS_ON.v ? BOWL_HANDS
             : pl.phase === 'stir' && STIR_HANDS_ON.v ? STIR_HANDS : pl.phase === 'grate' && GRATE_ON.v ? GRATE_HANDS
               : pl.phase === 'cookStation' && COOK_HANDS_ON.v ? COOK_HANDS
@@ -14164,7 +14206,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // render, they and all in them were drawn again with every redraw of the bar, 3.4 times a second (Movable 13.5 a second))
   const servePiece = useMemo(() => servePlace && (
     <Movable id="servecounter" label="備餐檯" ground={0} blocks>
-      <group name="look-servecounter" position={servePlace.at.toArray()} rotation-y={servePlace.yaw}><ServeCounter /><SakeStation /></group>
+      <group name="look-servecounter" position={servePlace.at.toArray()} rotation-y={servePlace.yaw}><ServeCounter /><SakeStation /><PulpBoxes /></group>
     </Movable>
   ), [servePlace])
   const standPiece = useMemo(() => given && (

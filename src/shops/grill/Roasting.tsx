@@ -72,6 +72,7 @@ import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
 import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
 import { fitsBeforeClose, TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy } from '@/game/guests/takeout'
+import { allPacked, boxFor, packOf, settleTiers } from '@/game/guests/takeoutPack'
 import { CALL, fitsByPhone, hasCome, orderBy, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
 import { platformOf } from '@/data/platforms'
 import { phoneList, phoneMark, phonePaused, phoneRung } from '@/ui/kit/phoneStore'
@@ -422,6 +423,9 @@ const COAL_GREY = new THREE.Color('#6a6a6a')
 const SMOKY_QUIET = 6
 /** (item 1604, in development) customers to ask for another bowl of rice at once (window.__okawari.ask.add(id)), whatever's before them */
 const OKAWARI_DEV = { ask: new Set<number>() }
+/** (item 1780, in development) the next takeaway, walked in for in a few seconds, of these dishes only (window.__takeoutNext.dishes =
+ * ['Tamagoyaki']): for tests/e2e's probe of a clamshell packed and carried out */
+const TAKEOUT_NEXT_DEV = { dishes: [] as string[] }
 function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false, fire, heat, onOffFire, onEat,
   onNotice, smoke, blackSmoke, ai = false, research = false, onOrder, onAddCharcoal, onSay, chef = CHEFS[1], onGuests, space = 'closed', crewIn = false,
   locked = false, notes = {}, crowd = 1, blessed = false, onDrink, onWalkOut, onVisit, lang = 'zh', names = {}, crew = [], bar = true,
@@ -1965,7 +1969,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const guests = useRef<Guest[]>([])
   /** the shop's seconds since the last takeaway order (game/takeout) */
   const takeoutClock = useRef(0)
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __roastGuests: guests, __okawari: OKAWARI_DEV })
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __roastGuests: guests, __okawari: OKAWARI_DEV, __takeoutNext: TAKEOUT_NEXT_DEV })
   SAY_SEATED.say = (id, text) => {
     onSay?.('guest', text, id)
     // (item 1526: their order said back once they've said it all, a beat after (game/world/speechPace's echoAfter); their verdict, answered)
@@ -2627,14 +2631,18 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (each dish they want picked among what can still be had (game/orderPick, item 203: two picks at random, two sold out, and they went
       // out with "nothing to be had", one star, the menu still with dishes to be had): one that can't be had now tried once, another picked)
       // (item 1594: each drawn by its pull (data/appeal): the fish the most, the sweet potato and the potato more than an ordinary dish)
-      if (entries) pickOrders(entries, Math.min(want, dishCap(blessed, seated)), (e) => {
+      // (in development, a probe's takeaway of the dishes it names: only the entries made of them (TAKEOUT_NEXT_DEV))
+      const devNext = import.meta.env.DEV && by === 'walk' && TAKEOUT_NEXT_DEV.dishes.length ? TAKEOUT_NEXT_DEV.dishes : null
+      const pool = devNext && entries ? entries.filter((e) => e.parts.every((pt) => devNext.includes(pt.id))) : entries
+      if (pool) pickOrders(pool, Math.min(want, dishCap(blessed, seated)), (e) => {
         // a dish (or a set) off the menu, made the way it's listed
         // (the miso soup too, ladled from the pot (the owner's, 2026-11-11): it was left off, not grilled, and every set with it never ordered)
         if (!e.parts.every((pt) => pt.id in roast.times || pt.id === 'MisoSoup' || KITCHEN_IDS.has(pt.id))) return false
         // (item 1595: the miso soup on the menu on its own only after a dish, as the rice and the soup alongside are)
         if (e.parts.every((pt) => pt.id === 'MisoSoup') && !hasDish(orders)) return false
-        // (a dish off the stove, the fryer or the board: not to take away, and one a customer (game/station's sideAllowed, item 461's evening:
-        // a takeaway with one was never ready, 'cooking' 228 shop minutes; with one or two each, those who'd ordered them sat hours))
+        // (a dish off the stove, the fryer or the board: one a customer (game/station's sideAllowed, item 461's evening: with one or two each,
+        // those who'd ordered them sat hours); to take away (item 1780) in a pulp clamshell of its own, the egg-drop soup not at all (a
+        // takeaway with one was never ready before, 'cooking' 228 shop minutes: its box was packed only with what's grilled))
         if (!sideAllowed(orders, e.parts.map((pt) => pt.id), seated)) return false
         // (a takeaway in the last half hour: only what can be grilled, packed and handed over by closing (game/takeout's fitsBeforeClose,
         // item 329), each part's time on the fire as it burns now; the soup's ladled)
@@ -2675,7 +2683,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         wants.current.splice(wants.current.length - e.parts.length, e.parts.length)
         return false
       }, Math.random, entryPull)
-      else pickOrders(itemIds.filter((x) => x in roast.times || x === 'MisoSoup' || (seated && KITCHEN_IDS.has(x))), want, (pick) => {
+      else pickOrders(itemIds.filter((x) => x in roast.times || x === 'MisoSoup' || (KITCHEN_IDS.has(x) && (seated || boxFor(x) === 'pulp'))), want, (pick) => {
         if (!sideAllowed(orders, [pick], seated)) return false
         if (pick === 'MisoSoup' && !hasDish(orders)) return false
         const warm = warmFor(pick, new Set())
@@ -2877,8 +2885,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     /** one taken on: waited for, its box to be packed */
     const toTake = (id: number, orders: string[], more: { rider: boolean; by: OrderBy; told?: number }) => {
       guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat: -1, takeout: true })
-      // (its soup in a cup of its own, not in the box: only what's grilled is packed there)
-      TAKEOUT.orders.push({ id, ...more, r: Math.random(), items: orders.filter((x) => x !== 'MisoSoup' && !KITCHEN_IDS.has(x)).length, packed: 0, ready: false, taken: false, handed: false, gone: false })
+      // (its soup in a cup of its own, not in the box: only what's grilled is packed there; item 1780: its dish from the stove, the fryer or
+      // the board in a pulp clamshell of its own, made by the third cook and packed at the serving counter (GuestBar3D))
+      const pk = packOf(orders)
+      TAKEOUT.orders.push({ id, ...more, r: Math.random(), items: pk.cedar, ...(pk.pulp ? { pulp: pk.pulp } : {}), packed: 0, ready: false, taken: false, handed: false, gone: false })
     }
     // (item 1403, the owner's 「新增手機，用來接外送訂單+外帶」「收銀員還有任務就是接電話外帶及外送平台的訂單。」: one taken on the phone (till/phoneState) put through here,
     // the kitchen at it at once; whoever fetches it comes about when they were told, or once it's packed (game/guests/phoneOrders))
@@ -2905,12 +2915,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) < TAKEOUT_MAX &&
       // (item 1707: more of them while a thunderstorm's on, those kept in by it ringing or on the apps)
-      takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)) {
+      (takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)
+        || (import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0 && takeoutClock.current > 3))) {
       takeoutClock.current = 0
       // (through an app, rung in or walked in for; nothing on the menu done and fetched by closing any more, they walk in)
       // (nor with the phone's orders paused on its list (ui/panels/PhoneOrders))
       // (item 1686: on a typhoon's day none through the apps, their riders kept off the road: rung in instead)
-      const ahead = queued(), by = !phonePaused() && (!entries || entries.some((e) => fitsByPhone(cookMin(e.parts), toClosing(), ahead))) ? typhoonPhone(weatherOf(businessDay(getClock().day, getClock().minute)).sky, orderBy(Math.random())) : 'walk', rider = by === 'app'
+      const ahead = queued(), dev = import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0
+      const by = !dev && !phonePaused() && (!entries || entries.some((e) => fitsByPhone(cookMin(e.parts), toClosing(), ahead))) ? typhoonPhone(weatherOf(businessDay(getClock().day, getClock().minute)).sky, orderBy(Math.random())) : 'walk', rider = by === 'app'
       // (a rider the next number that'd take the work (data/guests' canRide): a yukata lady came for a delivery, helmet and box on her back)
       let id = guestSeq.current + 1
       // (one who comes for it themselves, one who'd be about then (item 377: no child at the till at three in the morning))
@@ -2918,13 +2930,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (item 1685: nor a pupil come for a takeaway, or ringing one in, on their own (comesAlone))
       while ((rider ? !canRide(id) : !comesAlone(id, minute)) && id < guestSeq.current + 400) id++
       guestSeq.current = id
-      const want = takeoutSize(rider, Math.random())
+      const want = dev ? TAKEOUT_NEXT_DEV.dishes.length : takeoutSize(rider, Math.random())
       if (by !== 'walk') {
         PHONE.ring = { id, by, want, t: 0 }
         phoneRung(id, by, minutesNow())
       } else {
         const { orders, said, lines } = placeOrders(id, want, by)
         if (orders.length) {
+          if (dev) TAKEOUT_NEXT_DEV.dishes = []
           toTake(id, orders, { rider, by })
           // (item 1539: its ticket made ready, sent to the kitchen's printer as the one at the till answers them (GuestBar3D); they held
           // at the door, a while on all the same)
@@ -2940,18 +2953,28 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (!g) {
         o.gone = true; RIDERS.delete(o.id)
         if (TICKET_MARK.get(o) !== -1) { TICKET_MARK.set(o, -1); ticketDown(o.id) }
+        // (item 1780: its clamshell's dish not to be begun now; one being made is put by when it's done (GuestBar3D))
+        if (o.pulp && KITCHEN.want.some((x) => x.guest === o.id)) KITCHEN.want = KITCHEN.want.filter((x) => x.guest !== o.id)
         continue
       }
       const mine = pieces.current.filter((p) => p.guest === o.id && p.container === 'takeout' && !p.eaten)
       o.packed = mine.filter((p) => p.flight >= 1 && !p.carried).length
+      // (item 1780: its dish from the stove, the fryer or the board asked of the third cook once (bar.ts's KITCHEN, `takeout`: GuestBar3D
+      // makes it and packs it into its clamshell at the serving counter, then marks it in); only in a shop with its kitchen drawn, else had
+      // as made once its time's gone by, as a seated customer's is with no room drawn)
+      if (o.pulp && !o.pulpIn) {
+        if (space !== 'open' || !bar) { if (now - g.since > cookSeconds(o.pulp) + 6) o.pulpIn = true }
+        else if (!o.pulpAsked) { o.pulpAsked = true; KITCHEN.want.push({ guest: o.id, id: o.pulp, at: performance.now(), takeout: true }) }
+      }
       // (item 1539: its ticket's lines crossed off as they're packed (the soup's as it's ladled); taken down once it's out to them, or gone)
-      const mark = o.taken || o.handed || o.gone ? -1 : o.packed * 64 + g.ate.length
+      const mark = o.taken || o.handed || o.gone ? -1 : o.packed * 64 + g.ate.length + (o.pulpIn ? 4096 : 0)
       if (TICKET_MARK.get(o) !== mark) {
         TICKET_MARK.set(o, mark)
         if (mark < 0) ticketDown(o.id)
-        else ticketCross(o.id, [...mine.filter((p) => p.flight >= 1 && !p.carried).map((p) => p.id), ...g.ate])
+        else ticketCross(o.id, [...mine.filter((p) => p.flight >= 1 && !p.carried).map((p) => p.id), ...g.ate, ...(o.pulpIn && o.pulp ? [o.pulp] : [])])
       }
-      o.ready = o.packed >= o.items
+      // (item 1780: and its clamshell shut over its dish, if it has one: a clamshell-only order isn't ready from the start)
+      o.ready = allPacked(o)
       // (item 1004: when it was all packed, by the game's clock: how long it's waited for someone to take it out)
       if (o.ready && o.readyMin === undefined) o.readyMin = minutesNow()
       // (item 1403: nobody there for it yet: their wait's from when they come)
@@ -2973,6 +2996,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       o.tier = k
       for (const p of pieces.current) if (p.guest === o.id && p.container === 'takeout' && !p.eaten) { p.local.y -= d; p.toP.y -= d; p.fromP.y -= d }
     })
+    // (item 1780: and the clamshells stacked beside them, the same: one under another taken away, those over it down onto the next, in the
+    // order they stood (game/guests/takeoutPack's settleTiers; kitchen/PulpBoxes lets them fall))
+    {
+      const held = TAKEOUT.orders.filter((o) => !o.taken && o.ptier !== undefined)
+      if (held.some((o, i) => o.ptier! >= held.length || held.findIndex((x) => x.ptier === o.ptier) !== i)) {
+        const k = settleTiers(held.map((o) => o.ptier!))
+        held.forEach((o, i) => { o.ptier = k[i] })
+      }
+    }
     // someone kept waiting too long goes: till something off the fire's come, a soup or a sake before it no reason to wait longer for the rest
     // (item 203: a bowl of soup started the between-dishes clock, half an hour, and a fish that takes three quarters of an hour at a middling
     // fire never reached them: up and off mid-meal, refunded, a bad word left)
@@ -3199,8 +3231,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const owed = [...g.orders]
       for (const id of g.ate) owed.splice(owed.indexOf(id), 1)
       // (their dishes from the stove, the fryer and the board (items 461, 469): each asked for once (bar.ts's KITCHEN), made at its station by
-      // the third cook and carried out to them (GuestBar3D); theirs, and eaten, once set at their place. A takeaway's, or with no room drawn,
-      // made meanwhile: had once its time's gone by)
+      // the third cook and carried out to them (GuestBar3D); theirs, and eaten, once set at their place. With no room drawn, made meanwhile:
+      // had once its time's gone by. Item 1780: a takeaway's packed in its clamshell (the takeaways' round above), not had here: had here,
+      // their wait was over ('done'), and so never cleared as their bag was taken out to them (only one still waiting is))
       const dishOwed = owed.filter((id) => KITCHEN_IDS.has(id))
       if (space === 'open' && dishOwed.length) {
         if (bar && !g.takeout) {
@@ -3228,7 +3261,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             report()
             return
           }
-        } else if (now - g.since > cookSeconds(dishOwed[0]) + 6) {
+        } else if (!g.takeout && now - g.since > cookSeconds(dishOwed[0]) + 6) {
           g.firstAte ??= now
           // (item 836: whatever they ate, kitchen dish, rice, soup or sake, not only what's grilled: had their first bite been one of those,
           // they never gave up waiting on the next (gaveUpOnNext of undefined) and sat on till STAY_MAX)

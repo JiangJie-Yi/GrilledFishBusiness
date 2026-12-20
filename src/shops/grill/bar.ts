@@ -1947,13 +1947,14 @@ export const RICE_AGAIN = keep(import.meta.hot, 'RICE_AGAIN', new Set<number>())
  */
 export const KITCHEN = keep(import.meta.hot, 'KITCHEN', {
   // (`at`: when it was asked for (performance.now()): one waited on long enough is made before the sake's poured (GuestBar3D's plater))
-  want: [] as { guest: number; id: string; at?: number }[],
+  // (item 1780: `takeout`, a takeaway's, its order's number for `guest`: packed in a pulp clamshell at the serving counter, not set out)
+  want: [] as { guest: number; id: string; at?: number; takeout?: boolean }[],
   asked: new Map<number, string[]>(),
   got: new Map<string, number>(),
   cooking: null as null | { id: string; station: Station; t: number; of: number },
   /** (item 1006) what's left at its station to cook by itself (the fryer's basket, the soup's pot: game/station's leftToCook), the third
    * cook back to it at its end: whose, how far along (`t` of `of`), and where it's to go on the serving counter */
-  left: [] as { guest: number; seat: number; id: string; station: Station; of: number; t: number; row: number; more: { guest: number; seat: number }[] }[],
+  left: [] as { guest: number; seat: number; id: string; station: Station; of: number; t: number; row: number; more: { guest: number; seat: number }[]; takeout?: boolean }[],
   seats: new Map<number, string[]>(),
   ver: 0,
 })
@@ -1964,6 +1965,13 @@ export const cookingAt = (st: Station): { id: string; station: Station; t: numbe
   return null
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchen: KITCHEN })
+/**
+ * (item 1780) a takeaway's dish being packed into its pulp clamshell at the serving counter by the third cook (GuestBar3D's plater, its
+ * phase `pulpPack`; kitchen/PulpBoxes draws it by this): whose order (-1: none), which dish, how far on (s); the box set down open, the dish
+ * laid in, the lid swung down onto it and its tab pressed in. `hands`: where his hands are on it as it goes (the world), `on` while there's
+ * a place for them (PulpBoxes puts them there, his figure reaches for them)
+ */
+export const PULP_PACK = keep(import.meta.hot, 'PULP_PACK', { id: -1, dish: '', t: 0, hands: { on: false, left: new THREE.Vector3(), right: new THREE.Vector3() } })
 /** the places with a bowl of rice set at them (as SOUP_SEATS has the soup's) */
 export const RICE_SEATS = keep(import.meta.hot, 'RICE_SEATS', new Set<number>())
 /** a bowl of rice sold to a customer as they order (App's: its price on their bill, a portion of rice off the stock); false: none to be had */

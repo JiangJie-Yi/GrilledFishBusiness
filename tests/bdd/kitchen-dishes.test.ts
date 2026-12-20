@@ -112,10 +112,16 @@ feature('爐子、油炸台與手卷的菜', () => {
     })
   })
 
-  scenario('客人點新菜：外帶不賣、內用每人最多一道', ({ then, and }) => {
-    then('外帶不能點爐子、油炸台、砧板的菜', () => {
-      expect(sideAllowed([], ['Fries'], false)).toBe(false)
+  scenario('客人點新菜：外帶一道裝紙餐盒（蛋花湯不外帶）、內用每人最多一道', ({ then, and }) => {
+    then('外帶可以點一道爐子、油炸台、砧板的菜（第 1780 項：裝紙餐盒）', () => {
+      expect(sideAllowed([], ['Fries'], false)).toBe(true)
+      expect(sideAllowed([], ['Tamagoyaki'], false)).toBe(true)
       expect(sideAllowed([], ['Saury'], false)).toBe(true)
+    })
+    and('外帶的第二道新菜、蛋花湯都不點', () => {
+      expect(sideAllowed(['Tamagoyaki'], ['Fries'], false)).toBe(false)
+      expect(sideAllowed([], ['Tamagoyaki', 'Edamame'], false)).toBe(false)
+      expect(sideAllowed([], ['EggDropSoup'], false)).toBe(false)
     })
     and('內用點了一道新菜，第二道新菜就不點', () => {
       expect(sideAllowed([], ['Omurice'], true)).toBe(true)

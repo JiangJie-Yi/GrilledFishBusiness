@@ -2,6 +2,7 @@
 // stock (its own food, and its eggs, its frying oil, its nori: supplies' GARNISH). Pure: GuestBar3D's cooks and the stations' looks go by it.
 import { KITCHEN_IDS, kitchenDish, type Station } from '@/data/kitchenDishes'
 import { GARNISH } from '@/game/stock/supplies'
+import { boxFor } from '@/game/guests/takeoutPack'
 import { takeNeed, type Stock } from '@/game/money/economy'
 
 /** which station a dish is made at (null: not one of the stations': grilled, or a side) */
@@ -41,14 +42,17 @@ export const leftToCook = (id: string) => {
 export const LOAD_S = 1.5, FINISH_S = 1.5
 
 /**
- * Whether a customer may order a menu entry of `parts`, given what they've `ordered` already (item 461's evening, the flow's check): a dish
- * from the stove, the fryer or the board isn't sold to take away (the takeaway's box is packed with what's grilled: an order with one was
- * never ready), and one of them a customer at most, a side to what's grilled, as at a grilled-fish shop (half the menu, everyone ordered
- * one or two, and the one cook who makes them kept them waiting hours)
+ * Whether a customer may order a menu entry of `parts`, given what they've `ordered` already (item 461's evening, the flow's check): one dish
+ * from the stove, the fryer or the board a customer at most, a side to what's grilled, as at a grilled-fish shop (half the menu, everyone
+ * ordered one or two, and the one cook who makes them kept them waiting hours). To take away (item 1780, the owner's 「做為不同種類便當的樣式，
+ * 比方說玉子燒、小菜類..」) the one dish goes in a pulp clamshell of its own (game/guests/takeoutPack); never the egg-drop soup, with no cup
+ * for it (before, none was sold to take away: the box was packed only with what's grilled, and an order with one was never ready)
  */
 export function sideAllowed(ordered: readonly string[], parts: readonly string[], seated: boolean) {
-  if (!parts.some((id) => KITCHEN_IDS.has(id))) return true
-  return seated && !ordered.some((id) => KITCHEN_IDS.has(id))
+  const mine = parts.filter((id) => KITCHEN_IDS.has(id))
+  if (!mine.length) return true
+  if (ordered.some((id) => KITCHEN_IDS.has(id))) return false
+  return seated || (mine.length === 1 && boxFor(mine[0]) === 'pulp')
 }
 
 /** what a dish uses beside its own food, a portion */

@@ -40,7 +40,11 @@ export type TakeoutOrder = { id: number; rider: boolean; items: number; packed: 
   readyMin?: number
   /** (item 1403) taken on the shop's phone: how it came, the minute it was told for, how soon or late whoever fetches it is (0 to 1), and whether
    * they've come (phoneOrders' hasCome); none of them, they walked in for it */
-  by?: OrderBy; told?: number; r?: number; came?: boolean }
+  by?: OrderBy; told?: number; r?: number; came?: boolean
+  /** (item 1780) its dish from the stove, the fryer or the board, packed in a pulp clamshell of its own (game/guests/takeoutPack's packOf):
+   * which; whether it's been asked of the kitchen; whether the clamshell's shut over it; the tier it stands on in the serving counter's stack
+   * of them (from the bottom) */
+  pulp?: string; pulpAsked?: boolean; pulpIn?: boolean; ptier?: number }
 
 /** how many takeaways the warming tub on the takeaway table is keeping warm (the owner's, 2026-11-11: it holds the takeaways, not rice): those
  * packed and ready that haven't been handed over yet, as many as it holds */

@@ -346,7 +346,8 @@ const OneBox = memo(function OneBox({ tier }: { tier: number }) {
   useFrame(() => {
     const o = TAKEOUT.orders.find((x) => !x.taken && (x.packed > 0 || !!x.opened) && x.tier === tier)
     if (g.current) g.current.visible = !!o
-    if (lid.current) lid.current.visible = !!o?.ready
+    // (item 1780: its own food all in, not the order's: its clamshell's packed apart, and may be later)
+    if (lid.current) lid.current.visible = !!o && o.packed >= o.items
   })
   return (
     <group ref={g} position-y={tier * BOX_TIER} visible={false}>
