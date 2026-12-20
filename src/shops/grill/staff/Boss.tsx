@@ -31,7 +31,7 @@ import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff
 import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { AISLE_LANE, BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
@@ -258,7 +258,6 @@ import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/u
 import { FAN_MOVES, canFan, fanBeat, fanBeatOf, fanHome, fanStart, fanStep, type FanMoveKind, type FanNow } from '@/game/staff/bossFan'
 import { FAN_LEAN, WAIST_P, WAIST_Q, fanMoving, fanPoseOf, fanRest, holderPose, type FanFrom } from './bossFanPose'
 import { GIVE, backOn2, follow, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
-import { AISLE, AISLE_TURNS, narrowGo } from '@/game/staff/narrowTurn'
 import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
@@ -1304,19 +1303,6 @@ const newGiving = (): Giving => ({ k: 1, x: 0, z: 0, wantX: 0, wantZ: 0, for: 0,
 type Going = { x: number; z: number; vx: number; vz: number; t: number; f: number }
 const GOING = new Map<THREE.Object3D, Going>()
 const GIVE_OTHERS: number[] = []
-/** (item 1721's tail) each of his ways in the bar's frame (the first counter's aisle's: bar's AISLE_LANE), and how long its metre is to his
- * frame's: made once a way (they don't change as he walks them) */
-const LANE_WAYS = new WeakMap<THREE.Vector3[], { pts: THREE.Vector3[]; k: number; frame: THREE.Object3D }>()
-function laneWayOf(pts: THREE.Vector3[], par: THREE.Object3D, frame: THREE.Object3D) {
-  const had = LANE_WAYS.get(pts)
-  if (had && had.frame === frame) return had
-  const out = pts.map((p) => frame.worldToLocal(par.localToWorld(p.clone())))
-  let a = 0, b = 0
-  for (let i = 1; i < pts.length; i++) { a += pts[i].distanceTo(pts[i - 1]); b += out[i].distanceTo(out[i - 1]) }
-  const w = { pts: out, k: a > 1e-9 ? b / a : 1, frame }
-  LANE_WAYS.set(pts, w)
-  return w
-}
 const GIVE_OUT: GiveWay = { k: 1, dx: 0, dz: 0, near2: 0 }
 const GIVE_A = new THREE.Vector3(), GIVE_B = new THREE.Vector3(), GIVE_C = new THREE.Vector3()
 const GIVE_NOW = { me: null as THREE.Object3D | null, x: 0, z: 0, T: 0, f: 0, look2: 0 }
@@ -4026,14 +4012,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (item 659 d: slowed or waiting for those walking near him, as they come by)
         GIVE_ROOM.plate = !!ct?.has
         if (m.parent) bedSpeed *= giveWayNow(m, m.parent, bd, bedSpeed, T, dt, giving.current)
-        // (item 1721's tail, Origin 12-20: the first counter's aisle along the stools one way at a time, as the customers and the servers take it
-        // (game/staff/narrowTurn's AISLE): someone coming through it the other way, he waits 0.6 short of it; the cat's plate in his hands,
-        // first on a tie)
-        const lane = AISLE_LANE
-        if (m.parent && lane.frame && lane.f && lane.list.length && bd.pts.length > 1) {
-          const lw = laneWayOf(bd.pts, m.parent, lane.frame)
-          if (!narrowGo(AISLE_TURNS, 'owner', lw.pts, lane.f, lane.list, bd.d * lw.k, performance.now() / 1000, dt, false, AISLE, !!ct?.has)) bedSpeed = 0
-        }
         // (item 1733, the owner's 「老闆端魚出去餵食貓咪時開門，一手開門的細節要做到，畫面要合理。」: the shop's way in on his way out to the cat
         // and in again, slid open by his free hand, the plate in his other; side on through it; shut behind him (staff/frontDoorHand))
         let gateNow: GateNow | null = null

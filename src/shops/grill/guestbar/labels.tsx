@@ -238,7 +238,8 @@ function PersonClockImpl({ s, water, keepCup, eating, clock, talk, mate, mood, p
     // their place's rest and laid back on it)
     plate={() => (s.phase !== 'sit' ? null : FED.has(s.id) || !eating ? plateOf(s.seat) : sideOf?.(s.seat) ?? plateOf(s.seat))}
     chops={chopsOf ? () => (s.phase === 'sit' ? chopsOf(s.seat) : null) : undefined}
-    reach={() => (PAY_REACH.id === s.id ? PAY_REACH.k : 0)} reachAt={() => (PAY_REACH.id === s.id ? PAY_REACH.at : null)}
+    // (item 1744: or down to a cat out on the street, crouched by it, its head and along its back: guestbar/guestCat)
+    reach={() => (PAY_REACH.id === s.id ? PAY_REACH.k : s.petK ?? 0)} reachAt={() => (PAY_REACH.id === s.id ? PAY_REACH.at : s.petK ? s.petHand ?? null : null)}
     reachHand={(v) => { if (PAY_REACH.id === s.id) { PAY_REACH.hand.copy(v); PAY_REACH.handAt = performance.now(); PAY_REACH.follow?.(v) } }}
     // (item 1356: a nod with their thanks, their change taken up off the tray: the head alone, the till's top as high as their heads)
     nod={() => (PAY_REACH.nodId === s.id ? PAY_REACH.nod : 0)}

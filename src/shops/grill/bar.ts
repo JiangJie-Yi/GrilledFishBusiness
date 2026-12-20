@@ -6,7 +6,6 @@ import { freshCups, type WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
 import { RUSH } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
-import type { AisleFrame, Stretch } from '@/game/staff/narrowTurn'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
 import type { PrepJob } from '@/game/staff/closedTalk'
 import { emptyPot, type Heat, type SoupPot } from '@/game/kitchen/soup'
@@ -213,10 +212,6 @@ export const STOOL_WAIT_MOST = 2
 /** (item 1721's tail, Origin 12-20: one walking in stopped 0.2 off the owner stood still, 32 cm into him for 0.3 s) the customers on their feet
  * this frame (coming in, going, to the toilet and back: GuestBar3D lists them afresh each frame): stopped by him stood still, they're drawn back
  * along the way they came to the first place clear of him (roasting/hearthGuard's passRound), not on their stools */
-/** (item 1721's tail) the first counter's aisle along its stools, taken one way at a time (game/staff/narrowTurn's AISLE, AISLE_TURNS): its
- * stretch and the counter's frame it's in (the bar's measure), and the bar's frame itself (GuestBar3D sets them each frame), for the owner's
- * ways through it (staff/Boss) */
-export const AISLE_LANE = keep(import.meta.hot, 'AISLE_LANE', { f: null as AisleFrame | null, list: [] as Stretch[], frame: null as THREE.Object3D | null })
 export const GUESTS_AFOOT = keep(import.meta.hot, 'GUESTS_AFOOT', new Set<THREE.Object3D>())
 /** what each of the kitchen's people has in hand this frame (GuestBar3D lists it as it lays it out): the hearth's guard moves it as far as it
  * moves them, so nothing carried is left in the air where they were put out of the cook table from (the owner, 2026-11-15: plates stood over
@@ -540,7 +535,17 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 export const CAT_PET = keep(import.meta.hot, 'CAT_PET', {
   ok: false, visit: 0, at: new THREE.Vector3(), stand: new THREE.Vector3(), head: new THREE.Vector3(), back: new THREE.Vector3(),
   coming: false, boss: new THREE.Vector3(), petAt: 0, gone: false,
+  /** (item 1744) a customer come over to it instead of him (their id; -1 none: `coming` his): through CAT_PET as his is, the cat none the
+   * wiser; how many customers have stroked one tonight (back to none while the shop's shut), on which visit the last was and how many on it,
+   * and when the last was done (the bar's clock, s) */
+  guest: -1, guests: 0, guestVisit: 0, visitGuests: 0, guestDone: -1e9,
 })
+// (a page kept from before item 1744)
+CAT_PET.guest ??= -1
+CAT_PET.guests ??= 0
+CAT_PET.guestVisit ??= 0
+CAT_PET.visitGuests ??= 0
+CAT_PET.guestDone ??= -1e9
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catPet?: typeof CAT_PET }).__catPet = CAT_PET
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last
  * squared up and started yowling (performance.now()'s ms; staff/Boss says something about it, once a fight), and whether they're at it now
