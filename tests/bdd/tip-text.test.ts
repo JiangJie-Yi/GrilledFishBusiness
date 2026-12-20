@@ -36,6 +36,18 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
       expect(tipIn('3/6 個盤子・還要 12 秒瀝乾', 'ja')).toBe('皿 3/6・あと 12 秒で乾く')
     })
   })
+  scenario('門口石燈籠與它的火柴盒的標籤兩行講完，也照語言顯示（第 1652 項）', ({ then, and }) => {
+    then('點著或熄著、還能燒多久，與點一下做什麼', () => {
+      expect(tipIn('點著・還能燒約 13 小時｜點一下：吹熄', 'en')).toBe('Lit · About 13 hours left｜Click: blow it out')
+      expect(tipIn('熄著・還能燒約 40 分鐘｜點一下：開門點燈', 'ja')).toBe('消えている・残り約 40 分｜クリック：扉を開けて灯す')
+    })
+    and('門開著等火柴盒、火柴盒還剩幾根、缺什麼', () => {
+      expect(tipIn('蠟燭燒完了｜點火柴盒：點燈｜點一下：關上', 'en')).toBe('The candle has burnt down｜Click the matchbox: light it｜Click: shut it')
+      expect(tipIn('這盒剩 12 根｜點一下：換新蠟燭點燈', 'ja')).toBe('この箱は残り 12 本｜クリック：新しいろうそくに替えて灯す')
+      expect(tipIn('這盒空了｜沒有火柴了：到庫存補貨', 'en')).toBe('This box is empty｜No matches: restock them')
+      expect(tipIn('【石燈籠】火柴盒', 'ja')).toBe('【石灯籠】マッチ箱')
+    })
+  })
   scenario('中文介面原樣顯示，對照表沒有的也原樣', ({ then }) => {
     then('不變', () => {
       expect(tipIn('飯桶', 'zh')).toBe('飯桶')

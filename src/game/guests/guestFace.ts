@@ -1,5 +1,5 @@
 import { CALM_FROM } from './calm'
-import { GRIPE_COST, WAIT_GRIPE_AT, WAIT_OK, type Gripe } from './reputation'
+import { GRIPE_COST, WAIT_GRIPE_AT, WAIT_OK, smokeCost, type Gripe } from './reputation'
 import { EAT_MINUTES, NEXT_WAIT } from './stay'
 
 /**
@@ -46,6 +46,8 @@ export type FaceIn = {
   gripes?: ReadonlySet<Gripe>
   sick?: boolean
   toilet?: boolean
+  /** (item 1655) how smoky the room's been while they've sat in it, on the average (0..1, game/world/air: reputation's smokeCost) */
+  smoke?: number
 }
 
 const KINDS = Object.keys(GRIPE_COST) as Gripe[]
@@ -68,8 +70,8 @@ function gripesCost(m: FaceIn, waitGripe: boolean) {
 /** how satisfied they are just now (0..100): eaten, as their visit would be scored if they went now (reputation's satisfaction); not yet,
  * what they hope for less what's put them out (their wait shows on its own: faceOf) */
 export function satisfiedNow(m: FaceIn) {
-  if (m.taste === null) return clamp(HOPE - gripesCost(m, false), 0, 100)
-  const s = m.taste - Math.min(20, Math.max(0, m.waited - WAIT_OK) / 6) - gripesCost(m, m.waited > WAIT_GRIPE_AT)
+  if (m.taste === null) return clamp(HOPE - gripesCost(m, false) - smokeCost(m.smoke), 0, 100)
+  const s = m.taste - Math.min(20, Math.max(0, m.waited - WAIT_OK) / 6) - gripesCost(m, m.waited > WAIT_GRIPE_AT) - smokeCost(m.smoke)
   return clamp(s, 0, 100)
 }
 

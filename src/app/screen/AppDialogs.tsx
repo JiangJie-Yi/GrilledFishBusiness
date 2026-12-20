@@ -31,7 +31,7 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
   const { editOn, fridgeOpen, hand, setFridgeOpen, setStockTab, stockFocus, stockTab } = panelsPart
   const { feed, meterShown } = guestsPart
   const { asking, owner, saveRef, setAsking, setIgnite, setOpened, setOwner } = ownerTillPart
-  const { buyCharcoal, buyHousehold, buyIn, buyReceipts, buyTissues, buyWashroom, putAllBack, restock, tossFood } = chefPart
+  const { buyCharcoal, buyHousehold, buyIn, buyLantern, buyReceipts, buyTissues, buyWashroom, putAllBack, restock, tossFood } = chefPart
   const { phone } = devicePart
   const { entryStockNow, restockCostNow } = stagePart
   const { menuBoard, menuCost, menuEv, menuLayout } = boardPart
@@ -93,7 +93,7 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
           research={hand} quantities={orders[dish.id] ?? {}} onAdd={(id) => changeQty(id, 1)} onRemove={(id) => changeQty(id, -1)} onClear={putAllBack}
           onBuy={(id, n) => buyIn(dish, id, n)} onRestock={(how) => restock(dish, how)} onToss={(id) => { tossFood(id) }}
           restockCost={restockCostNow}
-          onBuyCharcoal={buyCharcoal} onBuyTissues={buyTissues} onBuyReceipts={buyReceipts} onBuyHousehold={buyHousehold} onBuyWashroom={buyWashroom} onClose={() => setFridgeOpen(false)} />
+          onBuyCharcoal={buyCharcoal} onBuyTissues={buyTissues} onBuyReceipts={buyReceipts} onBuyHousehold={buyHousehold} onBuyLantern={buyLantern} onBuyWashroom={buyWashroom} onClose={() => setFridgeOpen(false)} />
       </Suspense>)}
     </>
   )
