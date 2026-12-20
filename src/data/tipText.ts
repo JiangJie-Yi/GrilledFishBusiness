@@ -11,18 +11,25 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '【廊燈】神前廊燈': ['【灯籠】神前灯籠', '[Lantern] Shrine lantern'],
   // (item 1260: the stone lantern before the way in, its paper lit with the door's lanterns)
   '【門口】石燈籠': ['【入口】石灯籠', '[Entrance] Stone lantern'],
-  '花崗岩的石燈籠，木框格子紙窗': ['御影石の灯籠、木枠に格子の障子窓', 'A granite lantern, its window a papered wooden lattice'],
-  // (item 1365: a candle inside, lit by hand by the owner each evening, burnt down by daybreak; item 1318's 'lit after dark' before it)
-  // (item 1388: its candle burning down as the clock goes, how long it has left (SHAPES), and a click lighting it by hand or blowing it out)
-  '裡面是蠟燭：傍晚老闆出來點上': ['中はろうそく：夕方に店主が灯す', 'A candle inside: the owner lights it at dusk'],
-  '蠟燭慢慢燒短，天亮燒完自己熄': ['ゆっくり短くなり、夜明けに燃え尽きて消える', 'It burns down slowly, out by daybreak'],
+  // (item 1388: its candle burning down as the clock goes, how long it has left (SHAPES), and a click lighting it by hand or blowing it out;
+  // item 1652, the owner's 「這解說有點攏長，講重點即可」: two lines, lit or out and how long it has left (・ between: SHAPES), and what a click
+  // does or what's missing to light it; the matchbox kept in it, clicked with its door open to light it)
+  '點著': ['灯っている', 'Lit'],
+  '熄著': ['消えている', 'Out'],
   '蠟燭燒完了': ['ろうそくは燃え尽きた', 'The candle has burnt down'],
-  '點一下把蠟燭點上': ['クリックでろうそくを灯す', 'Click to light the candle'],
+  '點一下：吹熄': ['クリック：吹き消す', 'Click: blow it out'],
+  '點一下：開門點燈': ['クリック：扉を開けて灯す', 'Click: open it to light'],
+  '點火柴盒：點燈': ['マッチ箱をクリック：灯す', 'Click the matchbox: light it'],
+  '點一下：關上': ['クリック：閉める', 'Click: shut it'],
+  '沒有火柴了：到庫存補貨': ['マッチ切れ：在庫から補充', 'No matches: restock them'],
+  '沒有蠟燭了：到庫存補貨': ['ろうそく切れ：在庫から補充', 'No candles: restock them'],
+  '【石燈籠】火柴盒': ['【石灯籠】マッチ箱', '[Stone lantern] Matchbox'],
+  '這盒空了': ['この箱は空', 'This box is empty'],
+  '點一下：點燈': ['クリック：灯す', 'Click: light it'],
+  '點一下：換新蠟燭點燈': ['クリック：新しいろうそくに替えて灯す', 'Click: change the candle, light it'],
   // (item 1498: the menu board out before the door, the menu chalked on it; clicked, the menu's opened, as the wall's tags)
   '【門口】菜單看板': ['【入口】メニュー看板', '[Entrance] Menu board'],
   '黑板上用粉筆寫著店裡的菜單': ['黒板にチョークで書いたお品書き', 'The menu, chalked on a blackboard'],
-  '點一下換新蠟燭點上': ['クリックで新しいろうそくに替えて灯す', 'Click to put in a new candle and light it'],
-  '點一下吹熄，剩下的下次再點': ['クリックで吹き消す（残りは次に灯す）', 'Click to blow it out (the rest keeps)'],
   '老闆正要去點': ['店主が灯しに向かっている', 'The owner is on his way to light it'],
   // (item 1590: the fish lantern at the way in, over the doorway's middle, the door's paper lanterns gone; item 1621: the two either side
   // taken away again; item 1622: hung level, swaying in the wind)
@@ -86,6 +93,16 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下放下: ['クリックで下ろす', 'Click to let it down'],
   點一下捲起: ['クリックで巻き上げる', 'Click to roll it up'],
   點一下放到一半: ['クリックで半分まで下ろす', 'Click to let it halfway down'],
+  // (item 1655: the hood over the hearth: its switch, what it's doing and the room's air in a word, and what a click does)
+  抽油煙機: ['換気扇', 'Extractor hood'],
+  運轉中: ['運転中', 'Running'],
+  停著: ['止まっている', 'Off'],
+  空氣清新: ['空気はきれい', 'Air clean'],
+  有點煙味: ['少し煙のにおい', 'A hint of smoke'],
+  煙很重: ['煙たい', 'Smoky'],
+  很嗆: ['煙が充満', 'Thick with smoke'],
+  '點一下開啟（把燒烤的煙抽走）': ['クリックで回す（焼き物の煙を吸い出す）', 'Click to switch on (draws the smoke out)'],
+  '點一下關閉（開著會計電費）': ['クリックで止める（回す間は電気代）', 'Click to switch off (metered while on)'],
   頭盔木櫃的拉門: ['兜の台の引き戸', 'Helmet cabinet door'],
   '點一下拉開・裡面是頭盔的收納盒': ['クリックで引き開ける・中は兜の収納箱', 'Click to slide it open · the helmet’s box is inside'],
   '【照片】員工旅遊合照': ['【写真】社員旅行の記念写真', '[Photo] Staff trip'],
@@ -508,9 +525,10 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   // (the television's channel (item 660): its number, and what's on, looked up as a name is)
   [/^第 (\d+) 台：(.+)$/, (m) => `${m[1]}チャンネル：${TIP_TEXT[m[2]]?.[0] ?? m[2]}`, (m) => `Channel ${m[1]}: ${TIP_TEXT[m[2]]?.[1] ?? m[2]}`],
   [/^點一下抽一張$/, () => 'クリックで1枚取る', () => 'Click to take one'],
-  // (item 1388: the stone lantern's candle, how long it has left)
-  [/^蠟燭還能燒約 (\d+) 小時$/, (m) => `ろうそくは残り約 ${m[1]} 時間`, (m) => `About ${m[1]} hours of candle left`],
-  [/^蠟燭還能燒約 (\d+) 分鐘$/, (m) => `ろうそくは残り約 ${m[1]} 分`, (m) => `About ${m[1]} minutes of candle left`],
+  // (item 1388: the stone lantern's candle, how long it has left; item 1652: after 點著・ or 熄著・, and the matches left in its box)
+  [/^還能燒約 (\d+) 小時$/, (m) => `残り約 ${m[1]} 時間`, (m) => `About ${m[1]} hours left`],
+  [/^還能燒約 (\d+) 分鐘$/, (m) => `残り約 ${m[1]} 分`, (m) => `About ${m[1]} minutes left`],
+  [/^這盒剩 (\d+) 根$/, (m) => `この箱は残り ${m[1]} 本`, (m) => `${m[1]} left in this box`],
   [/^(\d+)\/(\d+)$/, (m) => `${m[1]}/${m[2]}`, (m) => `${m[1]}/${m[2]}`],
   [/^空了，開店前會換新的一盒$/, () => '空、開店前に新しい箱に替える', () => 'Empty: a new box goes in before opening'],
   [/^一個座位一盒衛生紙（(\d+)\/(\d+)）$/, (m) => `一席にティッシュ一箱（${m[1]}/${m[2]}）`, (m) => `A box of tissues to each place (${m[1]}/${m[2]})`],

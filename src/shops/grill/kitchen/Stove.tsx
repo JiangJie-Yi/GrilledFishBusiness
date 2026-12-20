@@ -300,6 +300,9 @@ const DISH_LOOK: Record<string, { node: string; bowl: boolean; lift: number; siz
   Tamagoyaki: { node: 'Tamagoyaki', bowl: false, lift: 0.012, size: 0.78 }, Omurice: { node: 'Omurice', bowl: false, lift: 0.010, plate: 'OmuPlate' },
   HandRoll: { node: 'HandRoll', bowl: false, lift: 0.012 }, Fries: { node: 'Fries', bowl: false, lift: 0.012 },
   Tempura: { node: 'Tempura', bowl: false, lift: 0.012, size: 0.82 }, EggDropSoup: { node: 'EggDropTop', bowl: true, lift: 0.042 },
+  // (item 1673: the small plates, on the round plate)
+  Edamame: { node: 'Edamame', bowl: false, lift: 0.012 }, Hiyayakko: { node: 'Hiyayakko', bowl: false, lift: 0.012 },
+  Tsukemono: { node: 'Tsukemono', bowl: false, lift: 0.012 },
 }
 /** (item 1420) what a dish lies in on a tray (game/service/obon's DishKind): its own bowl, the omurice's oval, or the round plate */
 export const dishOnTray = (id: string): 'plate' | 'omurice' | 'bowl' => (DISH_LOOK[id]?.bowl ? 'bowl' : DISH_LOOK[id]?.plate === 'OmuPlate' ? 'omurice' : 'plate')
