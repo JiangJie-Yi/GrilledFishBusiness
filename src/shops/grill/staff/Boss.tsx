@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { Html } from '@/scene/interact/Html'
@@ -32,9 +32,10 @@ import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
+  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
-import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
+import { DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
+import { frontGateLet, frontGateOf, frontGateStep, type FrontGate, type GateNow } from './frontDoorHand'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
 import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
@@ -53,6 +54,9 @@ import { bandOf } from '@/game/staff/bossBand'
 import { WAKE_SIT, WAKE_SPECS, WAKE_STRETCH, gather as wakeGather, quiltBack, sitUp, stretchUp as wakeStretchUp, wakeBeat, wakeFace, wakeTotal, WAKE_RUSH_S } from '@/game/staff/bossWake'
 import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart, type TossNow } from '@/game/staff/sleepTurn'
 import { typeTimes } from '@/game/world/speechPace'
+import { BOSS_RESTLESS, RESTLESS_TOSS, SIGH, WORRY, debtWorry, elbowsPose, nervousLine, restlessFace, restlessOn, restlessStart, sighBreath,
+  sleeplessNight, worryDue, worryNow, type RestlessBeat } from '@/game/staff/bossWorry'
+import { LYING_AWAKE, WORRY_LINES, nextWorry, worryText } from '@/data/worryLines'
 import { carryWay, type Flat } from '@/game/staff/carryWay'
 import { crossRoom } from '@/game/staff/directWay'
 import { BREATH_UP, OFF_S, STOP_S, STRAIGHT_S, TURN_BACK, edgeUp, faceRound, lieLift, lieTiltOf, offBeat, pillowLeft, straightBow, turnRound, turnStep, upLean, walkAlong } from '@/game/staff/layFromHead'
@@ -66,6 +70,8 @@ import { BOOK_DAYS, inRed, moneyCues, nightLost } from '@/game/money/moneyWord'
 import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, type TillStep } from '@/game/staff/tillCount'
 import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
+import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
+import { safeDropS, safeTripS } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, RUB, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
@@ -79,7 +85,7 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
   const p = m.getWorldPosition(HEARD_AT), t = now - heardAt(RUSH, p.x, p.z)
   return t >= 0 && t < 2500
 }
-import { LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_BONDS, LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
 import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { onPhone } from '@/shops/grill/till/phoneState'
@@ -114,7 +120,64 @@ export function counterRoll(v: THREE.Vector3, hang: THREE.Vector3, a: number) {
 }
 /** (item 1568) after the room upstairs's had him up off its futon, how long he'd take to its stair unseen (s): stood up, turned, a few steps */
 const UP_LEAVE_S = 3
+/** (item 1635) up there alone, how long after he's come up before he's lying under its quilt (s): walked from the stair's head (or the
+ * bath's door) to its foot, turned, lain back, the quilt drawn up (DormRoom's OwnerAlone); lying awake is worked out from then */
+const UP_ABED_S = 8
 const pick3 = (zh: string, ja: string, en: string) => { const l = document.documentElement.lang; return l.startsWith('ja') ? ja : l.startsWith('en') ? en : zh }
+/** (item 1635) the worries of the money he said last, and his words lying awake, the latest last (data/worryLines' nextWorry: none of the
+ * last few again while another fits); how many of each are kept from being said again for a while */
+const WORRIED: number[] = [], SIGHED: number[] = []
+const WORRY_RECENT = 4, SIGH_RECENT = 3
+const remember = (list: number[], i: number, n: number) => { list.push(i); if (list.length > n) list.shift() }
+/** (item 1635) his face worn with a worry of the money a while after it's said (s); his words lying awake as he says them (scene's Typed: a
+ * little slower than by day, a breath between, not as slow as in his sleep: 0.6, 1.6); how far down the quilt's slipped, up on his elbows
+ * (BOSS_BED.futon.cover: his chest up out of it, its end at his belly; between the stir's top, 0.72, and sat up, COVER_SIT) */
+const WORRY_FACE_AFTER = 1.2
+export const AWAKE_SAY = { pace: 0.8, breath: 1.3 }
+const ELBOWS_COVER = 0.5
+/** (item 1635) lying awake, how much of his breath asleep he has (Boss's breathK: lighter, awake) */
+export const AWAKE_BREATH = 0.55
+/** (dev: `__bossWorry.sleepless = true`, every night he goes to bed alone he lies awake, whatever the cash (false: never); null, as it falls) */
+const WORRY_FORCE = { sleepless: null as boolean | null }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossWorry: WORRY_FORCE, __bossRestless: BOSS_RESTLESS })
+/** (item 1635) as he lies down alone for the night, whether he lies awake (game/staff/bossWorry's sleeplessNight, the cash as it's shown top
+ * right): BOSS_RESTLESS his lying awake as it begins, or none; true lying awake */
+function lieAwake() {
+  const w = debtWorry(SHOP_PURSE.cash()), awake = WORRY_FORCE.sleepless ?? sleeplessNight(w, Math.random())
+  BOSS_RESTLESS.toss = null
+  BOSS_RESTLESS.now = awake ? restlessStart(w, Math.random(), Math.random(), Math.random()) : null
+  return awake
+}
+const NO_CUES = {}
+/**
+ * (item 1635) on `dt` seconds lying awake (BOSS_RESTLESS.now; worked out here, downstairs and up there alike): over onto his side and back
+ * far more often than asleep (RESTLESS_TOSS; not while he's up on his elbows, nor `held`: shaken, stirring); a sigh or a word of it now and
+ * then (data/worryLines' LYING_AWAKE, put in BOSS_RESTLESS.said); up on his elbows a while and down; asleep at last only on his back (on his
+ * side still, a moment later: he turns back onto it first). What happened
+ */
+function restlessTick(dt: number, held: boolean): RestlessBeat {
+  const rs = BOSS_RESTLESS.now
+  if (!rs) return null
+  const ts = (BOSS_RESTLESS.toss ??= tossStart(Math.random(), Math.random(), Math.random(), RESTLESS_TOSS))
+  tossOn(ts, dt, !held && rs.up < 0, Math.random(), RESTLESS_TOSS)
+  const onBack = ts.to === 0 && ts.t >= RESTLESS_TOSS.move
+  const beat = restlessOn(rs, dt, Math.random(), onBack && !held)
+  if (beat === 'asleep' && !onBack) { rs.left = 0.25; return null }
+  if (beat === 'asleep') { BOSS_RESTLESS.now = null; BOSS_RESTLESS.toss = null }
+  else if (beat === 'sigh') {
+    const cash = SHOP_PURSE.cash()
+    const i = nextWorry(LYING_AWAKE, worryNow(cash, CREW_BONDS.size, false, false, NO_CUES), Math.random(), SIGHED)
+    if (i >= 0) {
+      remember(SIGHED, i, SIGH_RECENT)
+      const sd = BOSS_RESTLESS.said, text = worryText(LYING_AWAKE[i], langNow(), -Math.round(cash))
+      sd.text = text; sd.key = (sd.key || 0) + 1; sd.at = performance.now()
+      sd.until = sd.at + typeTimes(text, AWAKE_SAY.pace, AWAKE_SAY.breath).end + SLEEP_TALK.up * 1000
+    }
+  }
+  return beat
+}
+/** (item 1635) scratch: up on his elbows as he's drawn this frame (bossWorry's elbowsPose) */
+const EL_POSE = { up: 0, gather: 0, land: 0 }
 /** (item 1359) the prayer he said last, of each kind (its index in data/bossLines' PRAYERS): not the same one next time */
 const PRAYED: Record<'morning' | 'night' | 'quiet' | 'lean', number> = { morning: -1, night: -1, quiet: -1, lean: -1 }
 /** the hands over him (item 624, the owner's 「hover 會變成手的符號，需另外設計 cursor」): shaking him awake, taking hold, holding him up */
@@ -209,6 +272,9 @@ import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
+import { tongsOpen } from '@/game/staff/tongsBeat'
+import { TORCH } from '@/shops/grill/kitchen/torchJob'
+import { holdTongs, restTongs } from './bossTongs'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -509,8 +575,13 @@ const ON_STAIR = { y: 0, back: 0 }
  * there, his tenugui's knot pulled tight; then the shrine or home */
 /** (item 1352) to bed in his day's clothes with his bath had tonight: 'toUndress' to the staff's door and through it; 'undressing' behind it,
  * out of sight, into his nightwear; then 'go' from the door to his futon as from his bath */
+/** (item 1639, the owner's 「下班後老闆會把錢都收走不會留...都會把錢拿到2樓保險箱」) home from the till with the night's money in his bag:
+ * 'safeUp' to the staff's door and through it, up the stair behind it, as to his bath; 'safing' up there (the room upstairs draws him: game/
+ * staff/safeTrip's beats, the bag into the safe); then 'back' down the stair and home, and on with his night (`safeBack`) */
 type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'waking' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray' | 'toTill' | 'till' | 'toCat' | 'cat' | 'bathUp' | 'bathing'
-    | 'toDress' | 'dressing' | 'fromDress' | 'tie' | 'toUndress' | 'undressing'; pts: THREE.Vector3[]; len: number; d: number; t: number
+    | 'toDress' | 'dressing' | 'fromDress' | 'tie' | 'toUndress' | 'undressing' | 'safeUp' | 'safing'; pts: THREE.Vector3[]; len: number; d: number; t: number
+  /** (item 1639) on his way home from the safe upstairs: once home, off to his futon if he's worn out, as from the till */
+  safeBack?: boolean
   /** (item 1557) up the stair (or changed behind the staff's door) for the room's free futon, alone: not her (item 637) */
   upAlone?: boolean
   /** (item 1343) the staff's door from his futon's night (his parent's frame): behind it at the stair's foot, and the floor before it; whether
@@ -678,6 +749,9 @@ function shrineStand(scene: THREE.Object3D): { at: THREE.Vector3; face: THREE.Ve
 /** (item 624) how far he lifts, stirring (0 lying .. STIR_LIFT: a stir under the quilt, not a sit up through it, item 631): and down over STIR_MS */
 const STIR_LIFT = 0.08
 const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return STIR_LIFT * Math.sin(Math.PI * k) }
+/** scratch for his tongs in his hand (item 1732): where the old pair was held, in their parent's frame */
+const TONGS_POS = new THREE.Vector3(), TONGS_OFF = new THREE.Vector3(-0.02, 0, 0.02), TONGS_ROT = new THREE.Euler(), TONGS_Q = new THREE.Quaternion(),
+  TONGS_ONE = new THREE.Vector3(1, 1, 1), TONGS_M = new THREE.Matrix4()
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
 const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 /** how far in from the futon's foot his feet go as he lies down, so his head comes to the pillow (the bar's units) */
@@ -859,6 +933,17 @@ const BAG_ZIP_MAT = new THREE.MeshToonMaterial({ color: '#c9a24a' })
 const BAG_TAG_GEO = new THREE.PlaneGeometry(0.05, 0.03).rotateX(-Math.PI / 2)
 const BAG_TAG_MAT = new THREE.MeshToonMaterial({ color: '#efe9dc' })
 if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(BAG_GEO, BAG_MAT), new THREE.Mesh(BAG_ZIP_GEO, BAG_ZIP_MAT), new THREE.Mesh(BAG_TAG_GEO, BAG_TAG_MAT)); warmLater(g) }
+/** (item 1639) the bag as it's drawn at the till (its middle's foot at its origin), for the room upstairs to put in his hand up the stair to
+ * the safe (its programs his own, made with him) */
+export function BankBag() {
+  return (
+    <>
+      <mesh geometry={BAG_GEO} material={BAG_MAT} position-y={BAG_H / 2} castShadow />
+      <mesh geometry={BAG_ZIP_GEO} material={BAG_ZIP_MAT} position={[0, BAG_H + 0.0006, BAG_ZIP_Z]} />
+      <mesh geometry={BAG_TAG_GEO} material={BAG_TAG_MAT} position={[BAG_W * 0.24, BAG_H + 0.0006, BAG_TAG_Z]} />
+    </>
+  )
+}
 /** (item 1213) its zip across its top toward its far edge (the till's: its +z), its label toward him, and how far over the zip the money's
  * let go into it (the till's units) */
 const BAG_ZIP_Z = 0.032, BAG_TAG_Z = -0.03, BAG_MOUTH_UP = 0.03
@@ -943,7 +1028,9 @@ type CatTrip = { since: number; stand: THREE.Vector3; yaw: number; t: number; gr
   rubbed: boolean
   /** (item 1430) the way in's frame in his parent's: where it's from, as high as the room's floor (under that, he's on the door's steps or out
    * past them), and one of its units out to the street */
-  door: { at: THREE.Vector3; out: THREE.Vector3 } }
+  door: { at: THREE.Vector3; out: THREE.Vector3 }
+  /** (item 1733) the shop's way in on his way, slid open and shut behind him by his free hand, the plate in his other (staff/frontDoorHand) */
+  gate?: FrontGate }
 /** (item 1204) not off to a cat again (called back, or it went) for this long (ms); how long after its first call he goes (ms: he's heard a
  * call or two first); how long he takes over the plate off his table (s), his hands on it GRAB_AT into it; (item 1225) how long he takes
  * over putting it back down there, home (s: off his hands 1 - GRAB_AT into it); half of either his hands' way out to it or back from it
@@ -1126,6 +1213,10 @@ const PET_UP_BELLY = 0.12, RUB_R = 0.025
 /** (item 1204) scratch (the world's); his palms' aims out with the cat (dev's __bossCat) */
 const CAT_F = new THREE.Vector3(), CAT_SIDE = new THREE.Vector3(), CAT_FEET = new THREE.Vector3(), CAT_REST_R = new THREE.Vector3(), CAT_REST_L = new THREE.Vector3()
 const CAT_CARRY = new THREE.Vector3(), CAT_KNEE_R = new THREE.Vector3(), CAT_KNEE_L = new THREE.Vector3()
+/** (item 1733) the plate in his left hand at the door: drawn over to that side and in toward him (the world's), his palm under its middle
+ * (UNDER_D under its foot's middle, his mitten's own half) */
+const ONE_SIDE = 0.1, ONE_IN = 0.05, UNDER_D = 0.035
+const CAT_ONE = new THREE.Vector3(), CAT_UNDER = new THREE.Vector3(), GATE_HAND = new THREE.Vector3()
 const CAT_HERE = new THREE.Vector3(), CAT_F0 = new THREE.Vector3(), CAT_R0 = new THREE.Vector3(), CAT_STAND = new THREE.Vector3()
 const CAT_A = new THREE.Vector3(), CAT_B = new THREE.Vector3(), CAT_C = new THREE.Vector3(), CAT_GR = new THREE.Vector3(), CAT_GL = new THREE.Vector3()
 /** (item 1364) futonHeld's scratch */
@@ -2000,12 +2091,17 @@ export function bossStep(at: [number, number], goal: [number, number], aisle?: B
 }
 /** `to`: the far end of his walk; `aisle`: the way he walks (BossAisle); `open`: the shop's open (his chef has the grill, he stays put); he
  * mutters in `lang` */
-export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }: { to?: [number, number]; aisle?: BossAisle; open?: boolean; lang?: Lang
-  children?: ReactNode }) {
+export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', children }: { to?: [number, number]; aside?: [number, number]; aisle?: BossAisle
+  open?: boolean; lang?: Lang; children?: ReactNode }) {
   // ---- muttering to himself, always: by the game's clock, open or shut (game/talkTime's bossSituation, data/bossLines; item 372), never the
   // same twice running. Shut, with the place to himself, a line every 7 to 11 s; open, he's at the grill and the shop's talk is the crew's
   // (crewTalk): a line every 14 to 24 s (it was every 5 to 7 s, open or shut, and over the shop's own calls he was never quiet)
-  const [say, setSay] = useState<{ text: string; key: number } | null>(null)
+  const [say, setSayAsIs] = useState<{ text: string; key: number } | null>(null)
+  /** (item 1635, the owner's 「當負債變得嚴重的時候，老闆說話會開始變緊張」) what he says himself comes out as worried as the cash top right
+   * has him (game/staff/bossWorry's nervousLine: now and then a stammer on its first word, trailing off at its end, the more the deeper in
+   * the red); to a customer as ever (setSayAsIs: he holds himself together in front of them), and his worries of the money as they're written */
+  const setSay = useCallback((v: SetStateAction<{ text: string; key: number } | null>) => setSayAsIs(typeof v === 'function' || !v ? v
+    : { text: nervousLine(v.text, langNow(), debtWorry(SHOP_PURSE.cash()), Math.random(), Math.random()), key: v.key }), [])
   /** (he's said he's munching, this taste) */
   const chewSaid = useRef(false)
   // (a drink he's been handed, in his hand while he drinks it)
@@ -2084,8 +2180,20 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1580: a line that says he'll go and do something has him do it: the rice, GuestBar3D's walker taking him out on it as it's
       // read out (RICE_GO_AFTER_MS on))
       if (BOSS_LINES[s][i].does === 'rice') RICE_ERRAND.saidAt = performance.now()
-      const text = bossLineText(s, i, lang)
-      setSay({ text, key: ++n })
+      // (item 1635, the owner's 「當負債變得嚴重的時候，老闆說話會開始變緊張」: in the red (game/staff/bossWorry's debtWorry, the cash as it's
+      // shown top right), now and then a worry of the money in its place (data/worryLines: of what's so as he says it, not one of the last
+      // few he said), his face worn with it (its brows up, his lids heavy; at the brink, the cold sweat); else his line as he'd say it so
+      // worried (a stammer on its first word, trailing off). Not one that has him go and do something: that's said, and done)
+      const cash = SHOP_PURSE.cash(), w = debtWorry(cash)
+      const wi = !BOSS_LINES[s][i].does && worryDue(w, Math.random())
+        ? nextWorry(WORRY_LINES, worryNow(cash, CREW_BONDS.size, open, s === 'closedEvening' || s === 'closedLate', bn), Math.random(), WORRIED) : -1
+      let text: string
+      if (wi >= 0) {
+        remember(WORRIED, wi, WORRY_RECENT)
+        text = worryText(WORRY_LINES[wi], lang, -Math.round(cash))
+        setBossExpression(WORRY_LINES[wi].face ?? 'tired', typedMs(text, crewPace('owner')) / 1000 + WORRY_FACE_AFTER)
+      } else text = nervousLine(bossLineText(s, i, lang), lang, w, Math.random(), Math.random())
+      setSayAsIs({ text, key: ++n })
       OWNER_CHAT.selfAt = performance.now()
       // (taken down once it's said and read (below, item 1088), then a while quiet before the next; item 1264: shut with his staff in, a
       // little longer (his words are with them now, staff/closedTalk), to himself as often as before with the place to himself)
@@ -2230,6 +2338,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1204) his going out to feed a cat at the door (CatTrip), from his taking the fish off his table till he's home; when he last set
    * off for one or was called back from one (performance.now()) */
   const catTrip = useRef<CatTrip | null>(null)
+  /** (item 1606) whether he was out of the research view's way last frame (Boss's `aside`) */
+  const asideWas = useRef(false)
   /** (item 1430) his soft shadow (BossSpot's), on the step under him as he goes over the door's */
   const shade = useRef<THREE.Group>(null)
   const catTried = useRef(-1e9)
@@ -2504,6 +2614,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null
   // (asleep on it: the Zz over him)
   const [asleep, setAsleep] = useState(false)
+  // (item 1635: lying awake on it (game/staff/bossWorry's BOSS_RESTLESS): no Zz over him, his sighs where they'd rise)
+  const [lyingAwake, setLyingAwake] = useState(false)
   // (item 1569: his words asleep, where his Zz rise (none meanwhile), and till when)
   const [sleepSay, setSleepSay] = useState<{ text: string; key: number } | null>(null)
   const sleepSayUntil = useRef(0)
@@ -2575,7 +2687,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (out on the floor serving, drawn there by GuestBar3D: not here at his place meanwhile)
     // (nor while he's upstairs with her (item 637), or in the bath up there (item 1244))
     // (item 1343: nor while he's changing behind the staff's door of a morning; item 1352: or of a night)
+    // (item 1639: nor while he's up at the safe)
     m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs' && bed.current.phase !== 'bathing' && bed.current.phase !== 'dressing' && bed.current.phase !== 'undressing'
+      && bed.current.phase !== 'safing'
     // (nor through his own eyes (item 769, the owner's 「第一人稱應該看不到老闆自己對話」): his words, gulps and coins floated in front of
     // the camera that is his eyes)
     const own = VIEW_NOW.id === 'boss'
@@ -2868,9 +2982,25 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const lane = firstGateLane(), ox = lane ? carry.x - lane.x : 0, oz = lane ? carry.z - lane.z : 0
         const near = lane ? firstGateIn(ox * lane.outX + oz * lane.outZ, ox * lane.offX + oz * lane.offZ) : 0
         gw = (1 - hi) * (1 - Math.max(near, Math.min(1, Math.max(0, suck.current.at))))
+        // (item 1733: at the shop's way in, in his left hand, his palm under its middle, drawn over to that side; his right off it, at his side
+        // or out to the door's pull)
+        const g = ct.gate
+        if (g && g.one > 0) {
+          const e1 = ease(g.one)
+          const c1 = CAT_ONE.copy(carry).addScaledVector(side, -ONE_SIDE * e1).addScaledVector(f, -ONE_IN * e1)
+          hold(c1, yaw)
+          l.lerp(CAT_UNDER.copy(c1).addScaledVector(UP, -UNDER_D), e1)
+          r.lerp(restR, e1)
+          GRIP_POSE.w = gw * (1 - e1)
+          if (g.hand > 0) r.lerp(GATE_HAND.copy(g.at), ease(g.hand))
+          return true
+        }
         hold(carry, yaw)
         return true
       }
+      // (item 1733: nothing in his hands (out for the plate left there), the door slid by his right)
+      const g = ct.gate
+      if (g && g.hand > 0) { r.copy(restR).lerp(GATE_HAND.copy(g.at), ease(g.hand)); l.copy(restL); return true }
       return false
     }
     // (out with the cat: either side of it whenever it's in his hands)
@@ -3126,6 +3256,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     }
     // (...nor asleep in the shop's eyes (App rests him by it, the office says so) when he isn't on his way or at it)
     if (bd.phase === 'off' && BOSS_BODY.bed !== 'off') BOSS_BODY.bed = 'off'
+    // (item 1635: lying awake only in his futon down here, or up there alone till he's woken: none of it kept past that (up off it, into the
+    // editor, down the stair); the Zz's place over him down here has his sighs while it's so, no Zz)
+    if (BOSS_RESTLESS.now && bd.phase !== 'sleep' && !(bd.phase === 'upstairs' && bd.upAlone && !(DORM_FUTONS.wake > DORM_FUTONS.at))) { BOSS_RESTLESS.now = null; BOSS_RESTLESS.toss = null }
+    const awakeHere = !!BOSS_RESTLESS.now && bd.phase === 'sleep'
+    if (awakeHere !== lyingAwake) setLyingAwake(awakeHere)
     // ---- (item 770) an hour together at the bar after hours still to come tonight (App's UP_WITH; CompanionAtBar sits them by his fire):
     // he stays up for it, at his fire, neither off to his futon nor up the stair, till it's over
     const ckNow = getClock()
@@ -3187,6 +3322,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       && !TILL_DUE.on && !TO_BED.now && Math.hypot(s.x, s.z) < 0.05 && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at
       && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat && !SELF_GRILL.on && fanIn
     CAT_FEED.free = catFree
+    // ---- (item 1606) the research view (key 2 with the shop shut: the player at the fire by hand, game/kitchen/mode): stood at his place he was
+    // on its camera's line to the hearth, his back to it, his head over the net and the coals. Free as for a cat (all of catFree's but where he
+    // stands and the view), he steps out of the notch onto the aisle beside it (`aside`, roasting/kitchen's BOSS_ASIDE) and keeps his book
+    // there, turned to the fire, watching; anything asked of him, or the view left, and he's back to his place (his round's run home)
+    const asideNow = !!aside && !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue
+      && !upDue && !TILL_DUE.on && !TO_BED.now && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at && VIEW_NOW.id === 'grill'
+      && noKeys(keys.current) && !SELF_GRILL.on && !catTrip.current && !tillTrip.current
     // ---- (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling (guestbar/catFight): he hears it
     // and says so, once a fight (on his phone too: it has him look up from it), unless he's saying something else (to the shop, to a cat), out
     // to a cat, in bed, tasting or drinking (and not long after: not saved up for when he's next free)
@@ -3475,7 +3617,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (item 1056: sat on the bench, up off it once his sit's over (a short one with the shop open), or as soon as those coming in to wait
       // want its places: given up to them with a word)
       const giveUp = !!aw.bench && BOSS_BENCH.taken.size >= BENCH_SEATS - 1
-      if (giveUp) setSay({ text: pick3('來來，請坐請坐。', 'どうぞどうぞ、座って。', 'Here, have a seat.'), key: Date.now() })
+      // (item 1635: to those coming in to wait, as ever: not nervous in front of them)
+      if (giveUp) setSayAsIs({ text: pick3('來來，請坐請坐。', 'どうぞどうぞ、座って。', 'Here, have a seat.'), key: Date.now() })
       // (item 1103: at the till, his while there over (ringing them up, not while anyone's still to pay: game/money/ownerTill), wanted or not)
       // (item 1409: nor in the middle of a payment of his, or with a takeaway's bag in his hands; item 1403: or on the shop's phone)
       const tillOver = !!aw.till && tillMindOver((performance.now() - aw.since) / 1000, aw.stay, aw.till, TILL_STATE.queue,
@@ -3619,8 +3762,22 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 659 d: off his way (at his place, taken up, laying his futon), none of his giving way kept)
     const gv = giving.current
     const walking = bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up' || bd.phase === 'toPray' || bd.phase === 'fromPray' || bd.phase === 'toTill' || bd.phase === 'toCat'
-      || bd.phase === 'bathUp' || bd.phase === 'toDress' || bd.phase === 'fromDress' || bd.phase === 'toUndress'
+      || bd.phase === 'bathUp' || bd.phase === 'toDress' || bd.phase === 'fromDress' || bd.phase === 'toUndress' || bd.phase === 'safeUp'
     if (!(bedOn && walking) && (gv.k !== 1 || gv.x || gv.z || gv.for)) { Object.assign(gv, newGiving()); GOING.clear() }
+    // (item 1639: home from the till with the night's money in his bag: on through the staff's door and up the stair behind it to the safe,
+    // the way he goes up to his bath (bossBed's `up`, upTheStair))
+    const startSafe = () => {
+      const frame = BOSS_BED.frame, par = m.parent
+      if (!frame || !par || !BOSS_BED.way) return false
+      const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
+      if (!w) return false
+      const mine = (p: THREE.Vector3) => par.worldToLocal(frame.localToWorld(p.clone()))
+      const { pts, len, door: upDoor } = upTheStair(w.up.map(mine))
+      bd.pts = pts; bd.len = len; bd.d = 0; bd.t = 0; bd.lie = 0; bd.door = upDoor
+      bd.phase = 'safeUp'; bd.safeBack = false
+      BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
+      return true
+    }
     // (item 1201) some nights, at his futon's foot, to the shrine first: his way there round what's in the room (BOSS_BED.route), his way to
     // his futon kept; once a night, whether he gets there or not
     const startPray = () => {
@@ -3833,6 +3990,20 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 659 d: slowed or waiting for those walking near him, as they come by)
         GIVE_ROOM.plate = !!ct?.has
         if (m.parent) bedSpeed *= giveWayNow(m, m.parent, bd, bedSpeed, T, dt, giving.current)
+        // (item 1733, the owner's 「老闆端魚出去餵食貓咪時開門，一手開門的細節要做到，畫面要合理。」: the shop's way in on his way out to the cat
+        // and in again, slid open by his free hand, the plate in his other; side on through it; shut behind him (staff/frontDoorHand))
+        let gateNow: GateNow | null = null
+        if (ct && (bd.phase === 'toCat' || bd.phase === 'back') && m.parent) {
+          ct.gate = frontGateOf(ct.gate, bd.pts, bd.len, m.parent, wsc) ?? ct.gate
+          const g = ct.gate
+          if (g && g.pts === bd.pts && !g.none) {
+            // (his right hand's side of him, as it rests: not where it is this frame (out across him to the door's pull, it flips sides)
+            const rs = Math.sign(REST.R.x) || 1
+            gateNow = frontGateStep(g, m, m.parent, bd.d, dt, s.x, s.z, s.yaw, rs, ct.has)
+            if (gateNow.stop) bedSpeed = 0
+          }
+        }
+        const gateAside = gateNow?.aside ?? 0
         // (item 1493: his turn at the first gate, as the staff take theirs (game/staff/gateTurn, item 1459): while someone else is going through
         // it (the other way, or just ahead of him the same way) he's stood FIRST_GATE.hold short of its line till they're by, out of the swing
         // of its leaf they push open toward him (12-13: he'd stopped 1.35 in to give way to one coming in, and it swung 5 cm into his legs);
@@ -3857,6 +4028,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         if (grabbing && ct && d0 < 1e-6 && !squareTo(s.yaw, ct.tableYaw, TURN_FIRST)) bd.d = d0
         if (stowing && ct) bd.d = Math.min(bd.d, stowAt)
         if (futonOn && bd.turnAt !== undefined) bd.d = Math.min(bd.d, bd.turnAt)
+        // (item 1733: not on past where he stops before the door, nor past where he turns back to shut it, till he's done there)
+        if (gateNow && d0 <= gateNow.dMax + 1e-6) bd.d = Math.min(bd.d, gateNow.dMax)
         // (item 1364: nor past where he waits for the door with his futon while it's not right open (a moment and a half at most, as above): at
         // a run a frame's step had taken him 8 cm on past it, his mittens' tips 1 cm short of the door's plane, into its panel still across
         // that side of the doorway. Only from before there: not held where he is, past it)
@@ -3903,7 +4076,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         else if (ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) {
           const r = CARRY_F / (m.parent ? m.parent.getWorldScale(CAT_WS).x || 1 : 1)
           const ahead = keptThrough(reachAlong(bd.pts, bd.d, bd.phase === 'back' ? stowAt : bd.len, p, r, CAT_AHEAD), m.parent)
-          if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) turnOn(Math.atan2(ahead.x - p.x, ahead.z - p.z))
+          if (Math.hypot(ahead.x - p.x, ahead.z - p.z) > 1e-3) turnOn(Math.atan2(ahead.x - p.x, ahead.z - p.z) + gateAside)
         }
         // (item 1364: his futon in his arms, so too: turned to the point on his way as far on as the stack's middle is out before him, the stack
         // over his way as it bends, as far as where he turns in to the doorway)
@@ -3919,9 +4092,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1476: not as he backs along it to let one by: facing on along it as he was)
         else if (bd.d > d0 && p.distanceTo(was) > 1e-5) {
           const ah = ownView ? keptThrough(alongPts(bd.pts, Math.min(bd.len, bd.d + OWN_EYES.lead), OWN_AT), m.parent) : null
-          if (ah && Math.hypot(ah.x - p.x, ah.z - p.z) > 1e-4) turnOn(Math.atan2(ah.x - p.x, ah.z - p.z))
-          else turnOn(Math.atan2(p.x - was.x, p.z - was.z))
+          if (ah && Math.hypot(ah.x - p.x, ah.z - p.z) > 1e-4) turnOn(Math.atan2(ah.x - p.x, ah.z - p.z) + gateAside)
+          else turnOn(Math.atan2(p.x - was.x, p.z - was.z) + gateAside)
         }
+        // (item 1733: turned to the door's pull at it, as his hand goes out; turned back to it past it to shut it)
+        if (gateNow?.face != null) s.yaw = gateNow.face
         if (bd.d >= bd.len - 1e-6) {
           // (item 1352: up to her with his bath had tonight, in his day's clothes still: into his nightwear on the stair, out of sight, before
           // the room upstairs has him by her (OwnerBeside's figure dressed as he is))
@@ -3929,11 +4104,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           // (item 1557: alone, to the room's free futon (still free: else down again and to his own down here))
           if (bd.phase === 'up' && bd.upAlone) {
             const k = upFutonOf(livingUpstairs(LODGERS.size))
-            if (k >= 0) { bd.phase = 'upstairs'; bd.t = 0; DORM_FUTONS.k = k; DORM_FUTONS.on = true; DORM_FUTONS.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now() }
+            if (k >= 0) { bd.phase = 'upstairs'; bd.t = 0; DORM_FUTONS.k = k; DORM_FUTONS.on = true; DORM_FUTONS.at = performance.now(); BOSS_BODY.bed = lieAwake() ? 'laying' : 'asleep'; BOSS_BODY.since = performance.now() }
             else { bd.upAlone = false; backDown(); TO_BED.now = true; STAFF_DOOR_HOLD.until = performance.now() + 900 }
           } else if (bd.phase === 'up') { bd.phase = 'upstairs'; bd.t = 0; NIGHT_WITH.up = true; NIGHT_WITH.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now() }
           // (item 1244: through the staff's door, up the stair to his bath: the room upstairs has him from here)
           else if (bd.phase === 'bathUp') { bd.phase = 'bathing'; bd.t = 0; BOSS_BATH.up = true; BOSS_BATH.upMin = minutesNow() }
+          // (item 1639: through the staff's door, up the stair behind it to the safe: the room upstairs has him from here)
+          else if (bd.phase === 'safeUp') { bd.phase = 'safing'; bd.t = 0; SAFE_TRIP.on = true; SAFE_TRIP.t = 0; SAFE_TRIP.put = false; SAFE_TRIP.at = performance.now() }
           // (item 1343: through the staff's door, item 1366: up the stair behind it, through the opening at its top and past its wall:
           // changing there, out of sight (not drawn from this frame); down again and out in his clothes, before the door: his tenugui tied fast)
           // (item 1364: his futon in his arms put away there, as he goes out of sight with it)
@@ -3960,7 +4137,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
             bd.phase = 'off'; bd.home = false; bd.morning = false; BOSS_BODY.bed = 'off'; s.x = 0; s.z = 0; s.y = aisle?.step?.h ?? 0; s.phase = 0; s.t = 0
             // (item 1422: at his place up on its wooden step: down on the floor, in it, he was for a frame)
             // (item 1213: home from the till: off to his futon now if he's worn out, as he'd have been as the shop shut)
-            if (tr) { tillTrip.current = null; if (!tr.minded && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
+            // (item 1639: with the night's money in his bag, on up to the safe first)
+            if (tr) { tillTrip.current = null; if (!tr.minded && bagToSafe(TILL_CASH.box) && startSafe()) { /* (up to the safe) */ } else if (!tr.minded && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
+            else if (bd.safeBack) { bd.safeBack = false; if (sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
             // (item 1204: in from the cat)
             if (ct) { catTrip.current = null; CAT_FEED.coming = false }
           }
@@ -4046,7 +4225,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
             if (!tr.moved && tr.t >= moneyAt(st)) {
               tr.moved = true
               const d = TILL_CASH.drawer, n = d[st.k] - TILL_FLOAT[st.k]
-              if (n) { TILL_CASH.drawer = { ...d, [st.k]: TILL_FLOAT[st.k] }; tr.took += st.k * n; TILL_CASH.onSettle?.(st.k * n) }
+              // (item 1639: and into his bag, for the safe upstairs (game/money/safeBox: where it is, nothing booked by it))
+              if (n) { TILL_CASH.drawer = { ...d, [st.k]: TILL_FLOAT[st.k] }; tr.took += st.k * n; TILL_CASH.box = intoBag(TILL_CASH.box, st.k * n); TILL_CASH.onSettle?.(st.k * n) }
             }
             // (counting the notes: a soft snap of paper at each flick of his thumb)
             const sb = stepAt(st, tr.t)
@@ -4174,7 +4354,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           setBossYukata(true)
           bd.phase = 'upstairs'; bd.t = 0
           DORM_FUTONS.k = upFutonOf(livingUpstairs(LODGERS.size)); DORM_FUTONS.on = true; DORM_FUTONS.at = performance.now()
-          BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now()
+          // (item 1635: and lying awake up there alone or not, as down here: the room upstairs draws it)
+          BOSS_BODY.bed = lieAwake() ? 'laying' : 'asleep'; BOSS_BODY.since = performance.now()
           setSay({ text: pick3('換好了，上樓睡覺。', 'よし、着替えた。上で寝るか。', 'There. Up to bed.'), key: Date.now() })
         } else if (bd.t >= changeS(false) && downToFuton(w)) {
           bd.upAlone = false
@@ -4185,6 +4366,17 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // head, his apron smoothed (tieHands, below); then on (the shrine of a morning, or his fire))
         bd.t += dt
         if (bd.t >= tieS(!!bd.rush)) { bd.nightwear = false; bd.rush = false; offUp() }
+      } else if (bd.phase === 'safing') {
+        // (item 1639: up at the safe (rooms/DormRoom draws him: game/staff/safeTrip's beats): the bag in as he lets go of it inside (the money's
+        // place in the books with it: TILL_CASH.box, the shop's cash the same), down the stair once he's back at its head, and home)
+        SAFE_TRIP.t += dt; SAFE_TRIP.at = performance.now()
+        if (!SAFE_TRIP.put && SAFE_TRIP.t >= safeDropS(SAFE_TRIP.walk)) { SAFE_TRIP.put = true; TILL_CASH.box = intoSafe(TILL_CASH.box, SHOP_PURSE.cash()) }
+        if (SAFE_TRIP.t >= safeTripS(SAFE_TRIP.walk)) {
+          if (!SAFE_TRIP.put) { SAFE_TRIP.put = true; TILL_CASH.box = intoSafe(TILL_CASH.box, SHOP_PURSE.cash()) }
+          SAFE_TRIP.on = false
+          backDown(); bd.safeBack = true
+          STAFF_DOOR_HOLD.until = performance.now() + 900
+        }
       } else if (bd.phase === 'bathing') {
         // (item 1244: up in the bath (the room upstairs draws him: in, undressed, his soak, his yukata on, out); his turn over, down the stair
         // in his yukata and through the staff's door to his futon (laid by it as every night, the shrine first some nights), or across the
@@ -4205,7 +4397,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
             // (item 1557: the room's free futon: the room upstairs walks him across to it from the bath's door, and lays him down on it)
             bd.phase = 'upstairs'; bd.t = 0; bd.upAlone = true
             DORM_FUTONS.k = upFutonOf(livingUpstairs(LODGERS.size)); DORM_FUTONS.on = true; DORM_FUTONS.at = performance.now()
-            BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now()
+            BOSS_BODY.bed = lieAwake() ? 'laying' : 'asleep'; BOSS_BODY.since = performance.now()
             setSay({ text: pick3('啊～洗完澡真舒服，上床睡覺。', 'ああ～、いい湯だった。寝るか。', 'Ahh, a good soak. Bed.'), key: Date.now() })
           } else if (w && frame && m.parent) {
             bd.upAlone = false
@@ -4230,6 +4422,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           STAFF_DOOR_HOLD.until = performance.now() + 900
         }
         const futonStays = DORM_FUTONS.on && upFutonOf(livingUpstairs(LODGERS.size)) === DORM_FUTONS.k
+        // (item 1635: lying awake up there alone (lieAwake), from when he'd be under its quilt (UP_ABED_S): worked out here whether the room's
+        // looked at or not (it's drawn only while it is), the room upstairs drawing it (BOSS_RESTLESS); asleep at last, his Zz from then)
+        if (bd.upAlone && BOSS_RESTLESS.now && !(DORM_FUTONS.wake > DORM_FUTONS.at) && bd.t >= UP_ABED_S && restlessTick(dt, TOSS_DEV.off) === 'asleep') {
+          BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now()
+        }
         if (bd.upAlone && DORM_FUTONS.wake > DORM_FUTONS.at) {
           // (item 1568, the owner's 「起床瞬間要有合適的動畫」: woken up there, the room upstairs has him wake on its futon (game/staff/bossWake), up
           // off it and back across to its stair (it vanished from under him before, and he was down the stair); down it once he's there, or
@@ -4237,7 +4434,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           const since = (performance.now() - DORM_FUTONS.wake) / 1000, seen = performance.now() - DORM_FUTONS.seen < 400
           if (DORM_FUTONS.left === DORM_FUTONS.wake || (!seen && since > wakeTotal(DORM_FUTONS.rush) + UP_LEAVE_S) || !futonStays) leave()
         } else if (bd.upAlone ? wakesUp(BOSS_BODY.fatigue, wantedUp) || !futonStays : wantedUp || dormDoing(getClock().minute) !== 'sleep') {
-          if (bd.upAlone && futonStays) { DORM_FUTONS.wake = performance.now(); DORM_FUTONS.rush = wantedUp; BOSS_BODY.bed = 'rising'; BOSS_BODY.since = performance.now() }
+          // (item 1635: lying awake, his eyes open already: at the quick pace)
+          if (bd.upAlone && futonStays) { DORM_FUTONS.wake = performance.now(); DORM_FUTONS.rush = wantedUp || !!BOSS_RESTLESS.now; BOSS_BODY.bed = 'rising'; BOSS_BODY.since = performance.now() }
           else leave()
         }
       } else if (bd.phase === 'lay') {
@@ -4326,7 +4524,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           ff.cover = beat.phase === 'cover' ? beat.k : 1
           // (item 1287: asleep, the night's work behind him: none of its lines once he's up (bossLines' `worked`: 「收工的一杯最好喝。」 he said on his
           // way home to his fire woken at dawn, off his futon)
-          if (beat.phase === 'asleep') { bd.phase = 'sleep'; bd.toss = undefined; bd.wakeRoll = 0; BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now(); setAsleep(true); talkWas.current.lastOpen = -1e9 }
+          if (beat.phase === 'asleep') {
+            bd.phase = 'sleep'; bd.toss = undefined; bd.wakeRoll = 0; BOSS_BODY.since = performance.now(); talkWas.current.lastOpen = -1e9
+            // (item 1635, the owner's 「當負債變得嚴重的時候，……且睡覺容易失眠。」: deep in the red, most nights down here alone he doesn't drop
+            // off (lieAwake): eyes open under the quilt, rested as lying down is, not as asleep (game/staff/bossStamina's bossRest, App's), till
+            // he does)
+            if (lieAwake()) { BOSS_BODY.bed = 'laying'; setLyingAwake(true) } else { BOSS_BODY.bed = 'asleep'; setAsleep(true) }
+          }
         }
       } else if (bd.phase === 'sleep') {
         // (item 624: shaken with nothing to get up for: he lifts a little and settles again, the quilt left over him (item 631: sat up
@@ -4334,20 +4538,34 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1398, the owner's 「睡覺棉被可蓋住下巴」: the quilt over his chin, slipped down off it as he lifts stirring (game/staff/
         // sleepQuilt), his chin up through it else)
         bd.lie = 1; bd.legs = 1; ff.cover = stirCover(stirUp(bd) / STIR_LIFT)
-        // (item 1569, the owner's 「然後老闆睡眠時，會翻身說夢話。」: now and then over onto his side and back, and a few words in his sleep
-        // (game/staff/sleepTurn); not as he's shaken or stirs, nor a word as he's turning)
-        const ts = bd.toss ??= tossStart(Math.random(), Math.random(), Math.random())
-        const still = !TOSS_DEV.off && stirUp(bd) === 0 && performance.now() >= (bd.shake ?? 0)
-        if (TOSS_DEV.talk) { TOSS_DEV.talk = 0; ts.talk = 0; ts.t = Math.max(ts.t, TOSS.move) }
-        tossOn(ts, dt, still, Math.random())
-        const words = talkOn(ts, dt, still && ts.t >= TOSS.move, Math.random(), Math.random(), langNow())
-        if (words) { setSleepSay({ text: words, key: Date.now() }); sleepSayUntil.current = performance.now() + typeTimes(words, 0.6, 1.6).end + SLEEP_TALK.up * 1000 }
-        // (as he wakes, from as far over as he is: eased back onto his back as his eyes open)
-        const wasOver = rollAt(ts.from, ts.to, ts.t)
+        let wasOver = 0
+        const lyingUp = !!BOSS_RESTLESS.now
+        if (lyingUp) {
+          // (item 1635, the owner's 「……且睡覺容易失眠。」: lying awake (game/staff/bossWorry, restlessTick): over onto his side and back far
+          // more often than asleep, a sigh or a word of it where his Zz would rise, up on his elbows a while (the quilt slipped down off his
+          // chest with him) and back down; asleep at last, on his back, his Zz from then)
+          const beat = restlessTick(dt, TOSS_DEV.off || stirUp(bd) > 0 || performance.now() < (bd.shake ?? 0))
+          if (beat === 'sigh') { setSleepSay({ text: BOSS_RESTLESS.said.text, key: BOSS_RESTLESS.said.key }); sleepSayUntil.current = BOSS_RESTLESS.said.until }
+          else if (beat === 'asleep') { BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now(); setLyingAwake(false); setAsleep(true); bd.toss = undefined }
+          if (BOSS_RESTLESS.now) ff.cover = Math.min(ff.cover, 1 - (1 - ELBOWS_COVER) * Math.min(1, elbowsPose(BOSS_RESTLESS.now, EL_POSE).up))
+          const rt = BOSS_RESTLESS.toss
+          if (rt) wasOver = rollAt(rt.from, rt.to, rt.t, RESTLESS_TOSS)
+        } else {
+          // (item 1569, the owner's 「然後老闆睡眠時，會翻身說夢話。」: now and then over onto his side and back, and a few words in his sleep
+          // (game/staff/sleepTurn); not as he's shaken or stirs, nor a word as he's turning)
+          const ts = bd.toss ??= tossStart(Math.random(), Math.random(), Math.random())
+          const still = !TOSS_DEV.off && stirUp(bd) === 0 && performance.now() >= (bd.shake ?? 0)
+          if (TOSS_DEV.talk) { TOSS_DEV.talk = 0; ts.talk = 0; ts.t = Math.max(ts.t, TOSS.move) }
+          tossOn(ts, dt, still, Math.random())
+          const words = talkOn(ts, dt, still && ts.t >= TOSS.move, Math.random(), Math.random(), langNow())
+          if (words) { setSleepSay({ text: words, key: Date.now() }); sleepSayUntil.current = performance.now() + typeTimes(words, 0.6, 1.6).end + SLEEP_TALK.up * 1000 }
+          // (as he wakes, from as far over as he is: eased back onto his back as his eyes open)
+          wasOver = rollAt(ts.from, ts.to, ts.t)
+        }
         // (item 1568, the owner's 「起床瞬間要有合適的動畫」: woken, he wakes first (his eyes, the quilt back, up he sits, a stretch), then gets up;
-        // wanted (the shop opening, called), quicker and no stretch)
+        // wanted (the shop opening, called), quicker and no stretch. Item 1635: lying awake, his eyes open already: at the quick pace)
         if (wakesUp(BOSS_BODY.fatigue, BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since)) {
-          bd.wakeRush = BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since
+          bd.wakeRush = lyingUp || BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since
           bd.wakeRoll = wasOver; bd.toss = undefined
           bd.phase = 'waking'; bd.t = 0; bd.sitOnly = false; BOSS_BODY.bed = 'rising'; BOSS_BODY.since = performance.now(); setAsleep(false)
         }
@@ -4558,6 +4776,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // GuestBar3D's walker comes to take him out on it (RICE_GO_AFTER_MS on, a moment over); held up there longer, back to it meanwhile)
     if (!edit && RICE_ERRAND.saidAt > 0 && !RICE_ERRAND.on && performance.now() - RICE_ERRAND.saidAt < RICE_GO_AFTER_MS + RICE_LOOK_OVER_MS
       && (act === 'book' || act === 'phone')) act = 'look'
+    // (item 1606: out of the research view's way, at his book there (or as shutAct has him: his phone with the place to himself, a look round,
+    // a stretch); his tongs, his fan and the board's cloth are for his place. Back from it, his round's run home next)
+    const asideTo = asideNow ? aside! : null
+    if (asideTo) {
+      if (Math.hypot(asideTo[0] - s.x, asideTo[1] - s.z) > 0.02) act = 'walk'
+      else if (act === 'tongs' || act === 'fan' || act === 'wipe' || act === 'walk' || act === 'run' || act === 'idle' || act === 'wave') act = 'book'
+    } else if (asideWas.current && !edit && !away.current && !carry.current && !sit.current && bd.phase === 'off' && !OWNER_OUT.on && Math.hypot(s.x, s.z) >= 0.05) {
+      const runIx = ROUNDS.findIndex((x) => x.act === 'run')
+      s.phase = runIx >= 0 ? runIx : 0; s.t = 0
+      act = 'run'
+    }
+    asideWas.current = !!asideTo
     // (round and round from where his cloth was left last time: it doesn't jump to start)
     if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
     const wipeA = wipeCloth.current.a
@@ -4601,7 +4831,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (catTrip.current && !edit && m.parent) {
       m.parent.localToWorld(CAT_FEED.boss.set(s.x, s.y, s.z))
       BOSS_BED.drivenAt = bd.phase === 'toCat' || bd.phase === 'back' ? DRIVEN_AT.copy(CAT_FEED.boss) : null
-    } else if (!edit && m.parent && (bd.phase === 'go' || bd.phase === 'up' || bd.phase === 'bathUp' || bd.phase === 'back' || bd.phase === 'toPray'
+    } else if (!edit && m.parent && (bd.phase === 'go' || bd.phase === 'up' || bd.phase === 'bathUp' || bd.phase === 'safeUp' || bd.phase === 'back' || bd.phase === 'toPray'
       || bd.phase === 'fromPray' || bd.phase === 'toTill' || bd.phase === 'toDress' || bd.phase === 'toUndress')) {
       // (item 1243: and to the shrine of a morning and home from it, through the bar's gate; item 1287: and on all his own ways out of the
       // kitchen and back in through it (to his futon, up to his bath or to her, home after, to the till): it swung only for those, and he
@@ -4764,11 +4994,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const f = m.parent.worldToLocal(HAND_AT.copy(OWNER_GRILL.face))
       turnTo(s, Math.atan2(f.x - s.x, f.z - s.z), dt, 10)
       act = 'hold'
-    } else if (!edit && !OWNER_OUT.on && performance.now() < OWNER_GRILL.pierceUntil && m.parent) {
+    } else if (!edit && !OWNER_OUT.on && performance.now() < OWNER_GRILL.pierceUntil && m.parent && !asideTo) {
       // (the player skewering something on the board by hand (item 105): he stops where he is, turns to it and pushes the rod through with them)
       const f = m.parent.worldToLocal(HAND_AT.copy(OWNER_GRILL.pierceAt))
       turnTo(s, Math.atan2(f.x - s.x, f.z - s.z), dt, 10)
       act = 'pierce'
+    } else if (asideTo && act !== 'walk' && !edit && performance.now() < OWNER_GRILL.pierceUntil && m.parent) {
+      // (item 1606: out of the research view's way as the player skewers something by hand: turned to watch it, from there)
+      const f = m.parent.worldToLocal(HAND_AT.copy(OWNER_GRILL.pierceAt))
+      turnTo(s, Math.atan2(f.x - s.x, f.z - s.z), dt, 6)
+      act = 'idle'
     } else if (grill && performance.now() < OWNER_GRILL.dabUntil) {
       // (seasoning something on the fire: turned to it, a hand out over it)
       turnTo(s, 0, dt, 6)
@@ -4779,15 +5014,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       act = 'fan'
     } else if (act === 'walk' || act === 'run') {
       // (out along the aisle and back home, by way of the notch's mouth)
-      const [gx, gz] = act === 'walk' ? to : [0, 0]
+      const [gx, gz] = act === 'walk' ? asideTo ?? to : [0, 0]
       const [wx, wz] = bossStep([s.x, s.z], [gx, gz], aisle)
       const dx = wx - s.x, dz = wz - s.z
       const d = Math.hypot(dx, dz)
       speed = act === 'walk' ? WALK_SPEED : RUN_SPEED
       if (Math.hypot(gx - s.x, gz - s.z) < 0.02) {
         s.x = gx; s.z = gz
-        s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0
-        if (s.phase === 0) s.rounds++
+        // (item 1606: come out of the research view's way, his round goes on there, not on to its next beat)
+        if (!asideTo) { s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0; if (s.phase === 0) s.rounds++ }
         speed = 0
       } else {
         const step = Math.min(d, speed * dt)
@@ -5085,7 +5320,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const bare = DRESS.yukata, tilt = lieTiltOf(bare)
     // (item 1475: his breath asleep (below), eased in as he falls asleep and out as he wakes, 3 a second: put straight in and out, as he woke
     // he came up 1.6 cm in a frame and 1.7 % wider, as much as it had him just then (up to 1.9 cm and 2 %))
-    breathK.current += ((bedOn && bd.phase === 'sleep' ? 1 : 0) - breathK.current) * Math.min(1, dt * 3)
+    // (item 1635: lying awake, a waking man's lighter breath)
+    breathK.current += ((bedOn && bd.phase === 'sleep' ? (BOSS_RESTLESS.now ? AWAKE_BREATH : 1) : 0) - breathK.current) * Math.min(1, dt * 3)
+    // (item 1635: lying awake down here: how he's turning over, and how far up on his elbows he is (game/staff/bossWorry's elbowsPose), for
+    // his pose and his hands below)
+    const restless = bedOn && bd.phase === 'sleep' ? BOSS_RESTLESS.now : null, restToss = restless ? BOSS_RESTLESS.toss : null
+    const elbows = elbowsPose(restless, EL_POSE)
     if (bedOn) {
       // (item 1364: bowed over it as he folds it and takes it up, as far as the rise has him (bd.bow); item 1378: and as he lays it out, as far
       // as the stack before him lets him (the lay's: bowed 0.5 whatever was before him, his belly went into it))
@@ -5097,14 +5337,17 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // again by as much with his legs out, so it lies along the futon as he sits up; and his feet moved for his hips to stay where they lay:
         // sat up about his middle, not stood up stiff about his feet at the futon's foot)
         // (item 1475: lain back short of flat, his head up on his pillow (game/staff/layFromHead))
-        const th = bd.lie * (1 - stirUp(bd)) * (Math.PI / 2 - tilt) - (bd.lean ?? 0)
+        // (item 1635: up on his elbows lying awake, as far of the way to sitting up as WORRY.elbows: sat up about his middle as he stirs)
+        const th = bd.lie * (1 - stirUp(bd)) * (1 - WORRY.elbows * elbows.up) * (Math.PI / 2 - tilt) - (bd.lean ?? 0)
         b.rotation.x = -th
         // (item 1285: his face to the room as he's all but flat on his back, straight again as he sits up)
         // (item 1569, the owner's 「然後老闆睡眠時，會翻身說夢話。」: over on his side asleep (game/staff/sleepTurn): his round body rolled about
         // its length (none of it deeper into the mattress for it, the ball of him), his face round on its pillow to that side (its turn on
         // his neck what's left of that past his body's); eased back onto his back as he wakes)
-        const flat = THREE.MathUtils.smoothstep(bd.lie * (1 - stirUp(bd)), 0.75, 1), side = bd.roomSide ?? 1
-        const over = bd.phase === 'sleep' && TOSS_DEV.force !== null ? TOSS_DEV.force : bd.phase === 'sleep' && bd.toss ? rollAt(bd.toss.from, bd.toss.to, bd.toss.t)
+        // (item 1635: lying awake, turned over as RESTLESS_TOSS has him; his face straight ahead as he comes up on his elbows)
+        const flat = THREE.MathUtils.smoothstep(bd.lie * (1 - stirUp(bd)) * (1 - WORRY.elbows * elbows.up), 0.75, 1), side = bd.roomSide ?? 1
+        const over = bd.phase === 'sleep' && TOSS_DEV.force !== null ? TOSS_DEV.force : restToss ? rollAt(restToss.from, restToss.to, restToss.t, RESTLESS_TOSS)
+          : bd.phase === 'sleep' && bd.toss ? rollAt(bd.toss.from, bd.toss.to, bd.toss.t)
           : (bd.phase === 'waking' || bd.phase === 'rise') && bd.wakeRoll ? bd.wakeRoll * (1 - THREE.MathUtils.smoothstep(bd.t, 0, 0.6)) : 0
         // (back on it by then: none left over for a rise later, from its start)
         if (bd.wakeRoll && bd.t >= 0.6 && (bd.phase === 'waking' || bd.phase === 'rise')) bd.wakeRoll = 0
@@ -5118,7 +5361,10 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         // (item 1475: and up off the futon by as much as has none of him in it, sitting down and lying back (layFromHead's lieLift); asleep,
         // by as much again as his breath swells him down into it)
         // (item 1569: and heaved up a little as he goes over, the quilt with him)
-        const br = Math.sin(T * 1.3) * 0.02 * breathK.current + (bd.phase === 'sleep' && bd.toss ? TOSS.heave * heaveAt(bd.toss.t) : 0)
+        // (item 1635: lying awake, heaved up more as he goes over, quicker; and a sigh's breath drawn in and let out slow (bossWorry's sighBreath))
+        const br = Math.sin(T * 1.3) * 0.02 * breathK.current
+          + (restToss ? RESTLESS_TOSS.heave * heaveAt(restToss.t, RESTLESS_TOSS) : bd.phase === 'sleep' && bd.toss ? TOSS.heave * heaveAt(bd.toss.t) : 0)
+          + (restless ? SIGH.depth * sighBreath((performance.now() - BOSS_RESTLESS.said.at) / 1000) : 0)
         b.position.y = Math.max(bd.lie, legs) * LIE_LIFT * bd.bar + legs * (hipJ.z - (hipJ.y * c + hipJ.z * sn))
           + (lieLift(legs, th / (Math.PI / 2 - tilt), bare) + BREATH_UP * br) * bd.bar
         // (item 1475: and of his size only his breath asleep, none of what he has standing (his idle sway, his waddle's squash, the squash and
@@ -5138,6 +5384,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           b.scale.z *= 1 + WAKE_SIT.squash * 0.5 * g
           b.rotation.x -= WAKE_STRETCH.lean * up
           nod = WAKE_SIT.tuck * g
+        }
+        // (item 1635: up onto his elbows lying awake: a breath caught before he comes up, his chin tucked, squashed a little (the anticipation);
+        // his round body settling into the mattress as he's back down (the follow-through))
+        if (restless) {
+          const g = elbows.gather + elbows.land
+          b.scale.y *= 1 - WAKE_SIT.squash * g
+          b.scale.x *= 1 + WAKE_SIT.squash * 0.5 * g
+          b.scale.z *= 1 + WAKE_SIT.squash * 0.5 * g
+          nod = WAKE_SIT.tuck * elbows.gather
         }
         // (item 1475: what's under the quilt, for its middle to go up and down with (game/staff/sleepQuilt's quiltRiseBy))
         QUILT_UNDER.breath = br; QUILT_UNDER.stir = bd.phase === 'sleep' ? stirUp(bd) / STIR_LIFT : 0
@@ -5379,6 +5634,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
           L.set(L.x + STRETCH.inX * k + sway, L.y + up, L.z + fwd)
         }
       }
+      // (item 1635: up on his elbows lying awake, his hands pressed down by his hips, propped on them (as he sits up waking))
+      if (restless && elbows.up > 0) {
+        const p = Math.min(1, elbows.up)
+        R.x += 0.03 * p; L.x -= 0.03 * p; R.y -= 0.05 * p; L.y -= 0.05 * p
+      }
       // (item 1569: turned over asleep, his hands kept where they lay under the quilt, his body turned under them)
       if (bedOn && tossRoll) { counterRoll(R, HAND_HANG_R, tossRoll); counterRoll(L, HAND_HANG_L, tossRoll) }
       hang = true
@@ -5387,6 +5647,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // table till he's put it down before the cat, and from taking it up again till it's down on his table again (walking with nothing in his
     // hands, they're his walk's own); aimed in the world, the bones put for them (palmAt))
     const trip = catTrip.current
+    // (item 1733: out to the cat and back, he slides the door himself (not opened for him as he comes up to it); his hand off it otherwise)
+    if (trip?.gate && !trip.gate.none && bedOn && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) DOOR_PULLERS.add(m)
+    else { DOOR_PULLERS.delete(m); if (DOOR_PULL.by === m) frontGateLet(trip?.gate, m) }
     let catHands = false
     PLATE_HELD.on = false
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {
@@ -5655,9 +5918,17 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // his round, and back))
       // (and in his hand still where he's been taken from it in business: he didn't put them down)
       // (item 1561: put out of it while his fan's in it, or his hand's on its way to it or back)
-      parts.tongs.scale.setScalar((act === 'tongs' || (onDuty && act === 'idle')) && !fanBusy ? 1 : 0)
-      parts.tongs.position.copy(hand).add(new THREE.Vector3(-0.02, 0.0, 0.02))
-      parts.tongs.rotation.set(0.5 - Math.max(0, Math.sin(s.t * 2.2)) ** 6 * 0.5, -0.25, 0)
+      // (item 1732: his good tongs (bossTongs) where the plain pair in his model was held, that pair never drawn; opened and shut by what
+      // he's doing (game/staff/tongsBeat); put down on their rest by his place at the fire the rest of the time, while his fan's busy, and
+      // while the torch is his)
+      parts.tongs.scale.setScalar(0)
+      const inHand = (act === 'tongs' || act === 'hold' || (onDuty && act === 'idle')) && !fanBusy && TORCH.who !== 'owner'
+      if (inHand && parts.tongs.parent) {
+        TONGS_POS.copy(hand).add(TONGS_OFF)
+        TONGS_ROT.set(0.5 - Math.max(0, Math.sin(s.t * 2.2)) ** 6 * 0.5, -0.25, 0)
+        holdTongs(parts.tongs.parent, TONGS_M.compose(TONGS_POS, TONGS_Q.setFromEuler(TONGS_ROT), TONGS_ONE),
+          tongsOpen(act === 'tongs' ? 'tongs' : act === 'hold' ? 'hold' : 'idle', s.t, OWNER_GRILL.hold))
+      } else restTongs()
     }
     // (his uchiwa the one from the holder on the table, fanning with it just now (his fan drawn above, item 1561); and while it's on its way
     // to his hand or back (item 1561: the torch waits till it's put away (kitchen/torch's ownerFree): taken up as he tucked it in, its
@@ -5687,6 +5958,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 750: shaken in his sleep, his face screwed up tight, eyes squeezed shut, brows pressed down (the gulp's face), as long as he's
     // shaken; sat up awake, a yawn first, then sleepy; lying back down, his eyes shut as his head comes down)
     if (bedPhase === 'sleep' && now < (bed.current.struggle ?? 0)) face = 'drink'
+    // (item 1635: lying awake, his eyes open and worn (no sleeping face), wide a moment as a thought of the money jolts him up onto his elbows)
+    else if (bedPhase === 'sleep' && BOSS_RESTLESS.now) face = restlessFace(BOSS_RESTLESS.now)
     else if (bedPhase === 'sleep' || (bedPhase === 'lay' && bed.current.lie > 0.6) || (bedPhase === 'relie' && bed.current.lie > 0.8)) face = 'blink'
     // (item 1568: waking, his eyes opening heavy, a yawn as he stretches (game/staff/bossWake))
     else if (bedPhase === 'waking') { const wb = wakeBeat(bed.current.t, !!bed.current.wakeRush); face = wb.phase === 'done' ? 'tired' : wakeFace(wb.phase, wb.k) }
@@ -5750,6 +6023,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     bd.stir = now + STIR_MS
     if (bd.shakes === 1) setSay({ text: pick3('嗯……還沒開店吧……讓我再睡一下……', 'んん……まだ開店前だろ……もうちょっと……', 'Mm... not open yet... five more minutes...'), key: Date.now() })
   }
+  /** (item 1635) lying awake, a click on him: awake already, he answers and up he gets (as called: the quick pace, his futon folded away) */
+  const heardUp = () => {
+    BOSS_BED.callAt = performance.now()
+    setSay({ text: pick3('……我還沒睡。怎麼了？', '……まだ起きてるよ。どうした？', '...Still awake. What is it?'), key: Date.now() })
+  }
   /** (item 750) sat up awake: a click on him is the word he waited for: up he gets, folds his futon away and back to his fire */
   const callUp = () => {
     BOSS_BED.callAt = performance.now()
@@ -5760,11 +6038,14 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   // (item 652: and on his way back from where he was put, he can be taken up again)
   const canCarry = useMemo(() => () => !getEdit().on && (bed.current.phase === 'off' || (bed.current.phase === 'back' && !!bed.current.home)) && !OWNER_GRILL.on
     && !OWNER_OUT.on && !BOSS_TASTE.at && !BOSS_DRINK.at && !catTrip.current, [])
-  const bossHint = useMemo(() => () => (bed.current.phase === 'sleep' ? pick3('睡著了｜多搖幾下把他搖醒（沒事的話會再睡）', '眠っている｜何度か揺すると起きる（用がなければまた寝る）', 'Asleep | shake him a few times to wake him (nothing to do, he sleeps on)')
+  // (item 1635: lying awake, awake: a click has him up)
+  const bossHint = useMemo(() => () => (bed.current.phase === 'sleep' && BOSS_RESTLESS.now ? pick3('睡不著｜按一下叫他起來', '眠れない｜クリックで起こす', "Can't sleep | click to get him up")
+    : bed.current.phase === 'sleep' ? pick3('睡著了｜多搖幾下把他搖醒（沒事的話會再睡）', '眠っている｜何度か揺すると起きる（用がなければまた寝る）', 'Asleep | shake him a few times to wake him (nothing to do, he sleeps on)')
     : bed.current.phase === 'awake' ? pick3('醒了｜按一下叫他起來（三秒內不叫就再睡）', '起きた｜クリックで起こす（3秒以内に呼ばないとまた寝る）', 'Awake | click to get him up (3 s, or he lies back down)')
     : canCarry() ? pick3('按住拖著走，放在哪裡就站在哪裡', 'ドラッグで運べる（下ろした所に立つ）', "Drag to carry him (he stands where he's put)") : ''), [canCarry])
   // (held, the closed hand: the pointer back onto him as he's carried, it had turned to the open one)
-  const bossCursor = useMemo(() => () => (carry.current?.on ? CURSOR_HOLD : bed.current.phase === 'sleep' ? CURSOR_SHAKE : bed.current.phase === 'awake' ? CURSOR_GRAB : canCarry() ? CURSOR_GRAB : null), [canCarry])
+  // (item 1635: lying awake, a hand to call him up, not to shake him)
+  const bossCursor = useMemo(() => () => (carry.current?.on ? CURSOR_HOLD : bed.current.phase === 'sleep' ? (BOSS_RESTLESS.now ? CURSOR_GRAB : CURSOR_SHAKE) : bed.current.phase === 'awake' ? CURSOR_GRAB : canCarry() ? CURSOR_GRAB : null), [canCarry])
   /** (item 635) taken up by the pointer: carried after it, held off the floor, swinging; let go, down on his round's line near there and on
    * with his round from it; (item 652) let go anywhere else in the shop, down there (or as near it as he'd stand clear), where he stays a
    * while before he finds his way back */
@@ -5861,7 +6142,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         const [least, more] = openRef.current ? TILL_MIND.open : TILL_MIND.shut
         away.current = { since: performance.now(), stay: least + Math.random() * more, till: tillAt.till }
         const r = Math.floor(Math.random() * 3)
-        setSay({ text: tillAt.till === 'cashier'
+        // (item 1635: what he calls out to the customers (this way to pay) as ever, not nervous in front of them)
+        ;(tillAt.till === 'cashier' && r === 1 ? setSayAsIs : setSay)({ text: tillAt.till === 'cashier'
           ? [pick3('好，收銀我來顧！', 'よし、レジは任せとけ！', "Right, I'll mind the till!"),
             pick3('來來，要結帳的這邊請～', 'はいはい、お会計はこちらへ〜', 'This way to pay, folks~'),
             pick3('偶爾坐坐收銀台也不錯。', 'たまには帳場に座るのもいいな。', 'The till, for a change. Not bad.')][r]
@@ -5952,7 +6234,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       <FigureHit title={bossName} hint={bossHint} cursor={bossCursor} grabbable={canCarry} onPointerDown={(e) => {
         if ((e.nativeEvent as PointerEvent).button !== 0 || getEdit().on) return
         e.stopPropagation()
-        if (bed.current.phase === 'sleep') { poke(); return }
+        if (bed.current.phase === 'sleep') { if (BOSS_RESTLESS.now) heardUp(); else poke(); return }
         if (bed.current.phase === 'awake') { callUp(); return }
         if (canCarry()) takeUp(e.nativeEvent.clientX, e.nativeEvent.clientY, e.nativeEvent.target as HTMLElement | null)
       }} />
@@ -5983,11 +6265,12 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       )}
       <group ref={body}><primitive object={root} />
         {/* (asleep on his futon (item 444): Zz rising off his head, as he lies) */}
-        {asleep && !getEdit().on && (
+        {/* (item 1635: lying awake, no Zz: his sighs where they'd rise, as he says them awake) */}
+        {(asleep || (lyingAwake && sleepSay)) && !getEdit().on && (
           <Html position={[0, 1.3, 0]} center zIndexRange={zr(20, 10)} style={NO_POINTER}>
             {/* (item 1569: his words asleep where his Zz rise, slow and trailing off; the Zz again after) */}
             {sleepSay
-              ? <div className="g3-label" ref={floatEl}><span key={sleepSay.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={sleepSay.text} pace={0.6} breath={1.6} /></span></div>
+              ? <div className="g3-label" ref={floatEl}><span key={sleepSay.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={sleepSay.text} pace={asleep ? 0.6 : AWAKE_SAY.pace} breath={asleep ? 1.6 : AWAKE_SAY.breath} /></span></div>
               : <span ref={floatEl} className="boss-zz" aria-hidden="true"><i>Z</i><i>z</i><i>z</i></span>}
           </Html>
         )}

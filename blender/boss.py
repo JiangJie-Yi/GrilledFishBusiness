@@ -276,10 +276,17 @@ if CREW == "serverF":
     _pt = (edo_pattern("shippou", 256, 256, 256 / 5, PANTS, (0.86, 0.78, 0.7), lw=1.1) * _weave_k(0.1)).clip(0, 1).astype(np.float32)
 M["pants"] = pbr("BossPants", (1, 1, 1), tex=image(f"{CREW or 'boss'}_indigo", _pt), rough=0.85)
 M["apron"] = pbr("BossApron", (1, 1, 1), tex=image(f"{CREW or 'boss'}_navy", _weave(APRON, 0.12, 128)), rough=0.85)
-# (hair: brown with strands combed down from the crown, lighter and darker by turns)
-_hs = 0.75 + 0.25 * np.sin(_u * 2 * np.pi * 60 + np.sin(_u * 2 * np.pi * 7) * 2) * (0.6 + 0.4 * _grain)
-M["hair"] = (pbr("CrewHair", lin("#3a2a20"), rough=0.5) if CREW else
-             pbr("BossHair", (1, 1, 1), tex=image("boss_hair", (np.array([0.36, 0.23, 0.16], np.float32)[None, None, :] * _hs[..., None]).astype(np.float32)), rough=0.6))
+# (hair: brown with strands combed down from the crown, lighter and darker by turns. Item 1734, the owner's 「模型頭髮的細節都需要提高，
+# 目前都太死板，然後老闆應該是微捲髮」: it was one smooth shell, straight stripes on it; now locks side by side round the head (common's
+# hair_picture: each rounded, a dark groove between two, fine strands down it, a broken band of sheen across them), their folds in the light
+# by a normal map of their own (packed beside it in the figure's atlas of normals); his a little curly (each lock waving side to side up
+# it), the staff's straight. The staff's light, for the game to colour each one's (CrewHair, by their vertices), his his own brown)
+_hsh, _hht = hair_picture(512, 256, locks=32 if CREW is None else 40, wave=0.35 if CREW is None else 0.05, waves=7 if CREW is None else 6, seed=5,
+                          sheen=0.56)
+_hn = image(f"{CREW or 'boss'}_hair_normal", normals_of(_hht, 2.5), data=True)
+M["hair"] = (pbr("CrewHair", lin("#3a2a20"), tex=image(f"{CREW}_hair", np.repeat(np.clip(_hsh / 1.08, 0, 1)[..., None], 3, -1)), nrm=_hn, rough=0.5) if CREW else
+             pbr("BossHair", (1, 1, 1), tex=image("boss_hair", (np.array([0.36, 0.23, 0.16], np.float32)[None, None, :] * _hsh[..., None]).clip(0, 1).astype(np.float32)),
+                 nrm=_hn, rough=0.6))
 # (the cook's trousers: a small grey-and-charcoal check, its squares square round the body)
 _n = 512
 _u, _v = grid01(_n)
@@ -449,6 +456,9 @@ for co, no in ((Vector(P(0, 0, 0.055)), Vector(P(0, 0, 1))),                    
     bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_outer=True)  # (the shell's own frame: its middle at the head's)
 bm.to_mesh(hair.data); bm.free()
 fin(hair, "BossHair", M["hair"])
+# (item 1734: its edge cut into locks (common.scallop), the sides' and the nape's; his curling out a little at their tips, from under his
+# tenugui's band; the edge under the cap or the crown's hair (over the head's middle 0.1 up) left as it was)
+scallop(hair, Vector(P(*C)), drop=0.014 if CREW is None else 0.011, out=0.006 if CREW is None else 0.002, keep_y=C.y + 0.1)
 if WEAR in ("band", "bun", "hair"):
     # (the crown's hair standing a little fuller than the shell round the sides: its edge just over the brows in front, down to the nape behind)
     ring_ball(radius=R + HT * 1.3, segs=16, rings=8, location=P(*C))
@@ -458,6 +468,8 @@ if WEAR in ("band", "bun", "hair"):
                            plane_no=Vector(P(0, -1, 0.47 if FEMALE else 0.4)).normalized(), clear_outer=True)
     bm.to_mesh(top.data); bm.free()
     fin(top, "BossHairTop", M["hair"])
+    # (item 1734: the fringe and its edge round to the nape cut into locks, a little out at their tips)
+    scallop(top, Vector(P(*C)), drop=0.013, out=0.003)
 #: (item 1568) the owner's hair over his crown, under his tenugui: its edge (y over the head's middle, along its front z) at NIGHT_EDGE[0]
 #: + NIGHT_EDGE[1] z: his hairline 1.9 cm over the tenugui's edge in front (the forehead between, as it is under the tenugui), 2.1 at his
 #: sides, 6 at the back (where the tenugui comes lower)
@@ -771,7 +783,9 @@ if OWN_BAND:
             i2, k2 = (i + 1) % BAND_N, (k + 1) % len(BAND_SEC)
             f = _bb.faces.new((_rings[i][k], _rings[i2][k], _rings[i2][k2], _rings[i][k2]))
             for lp, (ii, kk) in zip(f.loops, ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))):
-                lp[_buv].uv = (ii / BAND_N * 3, kk / len(BAND_SEC) * 0.25)
+                # (inside the picture: the game packs every picture of a figure in one sheet (atlasMerge), so a UV past 1 reads the next
+                # picture over (u ran to 3: half the band came out the kappogi's white))
+                lp[_buv].uv = (0.02 + 0.96 * ii / BAND_N, 0.02 + kk / len(BAND_SEC) * 0.25)
     bmesh.ops.recalc_face_normals(_bb, faces=_bb.faces)
     _bm_ = bpy.data.meshes.new("BossTenuguiRoll"); _bb.to_mesh(_bm_); _bb.free()
     _bo = bpy.data.objects.new("BossTenuguiRoll", _bm_); bpy.context.collection.objects.link(_bo)
@@ -1375,7 +1389,9 @@ _body = _body + (1 - _body) * (np.clip(_bh, 0, 1.2)[..., None] * 0.08)
 # sleeves' insides, looked into at the cuff. Item 1719: at 0.45 of the outside, in the shade as well, a sleeve held up to the front read as a
 # black hole; a quarter darker, it's the cloth's back seen in the shade of the sleeve)
 # (item 1730, the owner's 「袖口內給些暗面處理」: lighter at the lip, darker in (common.sleeve_band))
-_body = sleeve_band(_body, _bv)
+# (item 1735, the owner's 「老闆袖口內不染黑好了」: on him that shading read as the inside dyed black. His own inside the cloth's back alone,
+# 0.92 all the way in, the opening shown by his cuff's turned-up fold (common.sleeve's `fold`); the staff's as item 1730 had them)
+_body = sleeve_band(_body, _bv, (0.92, 0.92, 0.92) if not CREW else SLEEVE_SHADE)
 M["body"] = pbr("BossCoat", (1, 1, 1), tex=image(f"{CREW or 'boss'}_body", np.clip(_body, 0, 1).astype(np.float32)),
                 nrm=image(f"{CREW or 'boss'}_body_normal", _body_normals(), data=True), rough=0.8)
 if not CREW:
@@ -1420,7 +1436,9 @@ fin(_o, "BossBody", M["body"])
 # (the yukatas', the manager's, the server's) longer and wider at the cuff, as a kimono's sleeve hangs open; the rest a work jacket's as his)
 ARM_AT = {}
 SLEEVE_FOR = {"serverF": "kimono", "yukata": "kimono", "yukataF": "kimono", "manager": "kimono", "managerF": "kimono"}
-SLEEVES = {"kimono": {"end": 0.125, "r1": 0.062, "cuff": 0.08, "deep": 0.04, "deep_r": 0.058}}
+SLEEVES = {"kimono": {"end": 0.125, "r1": 0.062, "cuff": 0.08, "deep": 0.04, "deep_r": 0.058},
+           # (item 1735: his own cuff turned up 2.2 cm, its fold 4 mm proud of the sleeve; its length and its cuff's round as they were)
+           "boss": {"fold": 0.022, "fold_out": 0.004}}
 BODY_RINGS = 16
 
 
@@ -1440,7 +1458,7 @@ def body_uv(q):
 for sd in (-1, 1):
     T = Vector((sd * 0.21, 0.475, 0.0))
     W = Vector((sd * 0.31, 0.322, 0.05))
-    shape = SLEEVES.get(SLEEVE_FOR.get(CREW, ""), {})
+    shape = SLEEVES.get(SLEEVE_FOR.get(CREW, "") if CREW else "boss", {})
     bm, top = sleeve(sd, T, W, rb, BODY_TOP, body_uv, 0.25 if sd > 0 else 0.75, shape)
     me = bpy.data.meshes.new("BossArm"); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(f"BossArm{'L' if sd < 0 else 'R'}", me); bpy.context.collection.objects.link(o)

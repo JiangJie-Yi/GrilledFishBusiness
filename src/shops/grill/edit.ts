@@ -712,6 +712,11 @@ export const BASES: Record<string, V3> = {
   // the fire's frame: its middle 0.953 along to his left, 1.0385 out: 2.7 cm clear of the notch's edge, the basket's rim, the rack and the
   // board, tests/e2e/_torch1562c.mjs outside git); its foot 1.5 mm over the top)
   torch: [-0.1589, 0.0015, 1.4005],
+  // (item 1732: the owner's tongs' rest, on the cook table to the right of his notch, in the bare strip between the plating platter and the
+  // fire's side (the fire's frame: 1.015 along from his place, 0.76 in toward the fire), the tongs on it along the table, their grip toward
+  // him (staff/bossTongs): its back end 0.75 along, 7 cm past the notch's edge; 11 cm clear of the platter, 9 of the seasonings' rack
+  // (tests/e2e/_tongspick1732.mjs outside git))
+  tongsrest: [1.422, 0, 0.297],
   // (every place's chopsticks and their rest along the bar together (item 157, the owner's, 2026-11-15: Z 0.3125 in the chopsticks' own frame,
   // the rest going with them): along the bar at both bars, each set 0.40 beside its place and away from the corner, the long bar's toward
   // its door, the side bar's toward its gate (item 198, the owner's: 「客人桌檯的規畫有夠隨便」: the side bar's were put along its z, which there

@@ -1,0 +1,126 @@
+import { memo, useEffect, useMemo, useRef } from 'react'
+import { useGLTF } from '@react-three/drei'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import { tl, type Lang } from '@/data/i18n'
+import { inkModel } from '@/scene/render/inkHull'
+import { ALONG, tipOver } from '@/shops/grill/bar'
+import { Movable } from '@/shops/grill/editor/Movable'
+
+/**
+ * (item 1732, the owner's 「老闆要給一個燒烤夾做使用，高級的那種」) The boss's own tongs (blender/bbqtongs.py): long stainless steel, their tips
+ * fine-toothed, their back half black walnut with a copper ferrule, and the walnut rest by his place at the fire they lie on when they're not
+ * in his hand. One small picture of three colours for all of it (the steel's two, the walnut's grain, the copper), as the room's plain
+ * toon (no new program): an arm a draw, the rest a draw, and their ink.
+ *
+ * In his hand Boss puts them each frame (holdTongs: where the old plain pair in his model was held, that pair never drawn now), opened and
+ * shut by what he's doing (game/staff/tongsBeat); not in it, they lie on the rest (restTongs), shut, their tips up off the table.
+ */
+export const BBQ_TONGS_URL = import.meta.env.BASE_URL + 'models/bbqTongs.glb'
+useGLTF.preload(BBQ_TONGS_URL)
+
+/** the rest turned so the tongs on it lie along the table, their tips away from his notch (ALONG), their grips toward him */
+const REST_YAW = Math.atan2(ALONG.x, ALONG.z)
+/** the tongs lying on the rest, in its frame (blender/bbqtongs.py's 'onrest' line): where their grip is, and how far their tips are tipped
+ * up (radians), their wood's back end on the table and their arms in its groove */
+const ON_REST = { at: new THREE.Vector3(0, 0.0116, -0.0621), pitch: (6.23 * Math.PI) / 180 }
+const X_AXIS = new THREE.Vector3(1, 0, 0), ONE = new THREE.Vector3(1, 1, 1)
+/** how far each arm swings out from as it was modelled (radians): shut (the teeth touching) .. wide */
+const SHUT = -0.011, WIDE = 0.07
+
+/** the tongs as drawn: set by the rest's component as it's made */
+const NOW = {
+  tongs: null as THREE.Object3D | null, armL: null as THREE.Object3D | null, armR: null as THREE.Object3D | null,
+  /** where they lie on the rest, in its group's frame */
+  onRest: new THREE.Matrix4(),
+  held: false,
+}
+const M = new THREE.Matrix4(), INV = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Vector3()
+
+function setOpen(k: number) {
+  const g = SHUT + (WIDE - SHUT) * Math.min(1, Math.max(0, k))
+  if (NOW.armL) NOW.armL.rotation.y = -g
+  if (NOW.armR) NOW.armR.rotation.y = g
+}
+
+/** in his hand this frame: `local` where the old pair was held in `parent`'s frame (his model's), `open` 0 shut .. 1 wide */
+export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: number) {
+  const t = NOW.tongs
+  if (!t?.parent) return
+  parent.updateWorldMatrix(true, false)
+  t.parent.updateWorldMatrix(true, false)
+  t.matrix.copy(INV.copy(t.parent.matrixWorld).invert()).multiply(M.multiplyMatrices(parent.matrixWorld, local))
+  t.matrixWorldNeedsUpdate = true
+  NOW.held = true
+  setOpen(open)
+}
+
+/** put down: on their rest, shut */
+export function restTongs() {
+  const t = NOW.tongs
+  if (!t || !NOW.held) return
+  t.matrix.copy(NOW.onRest)
+  t.matrixWorldNeedsUpdate = true
+  NOW.held = false
+  setOpen(0)
+}
+
+/** the rest by his place at the fire, and the tongs (lying on it till he takes them up) */
+export const BossTongs = memo(function BossTongs({ lang }: { lang: Lang }) {
+  const gltf = useGLTF(BBQ_TONGS_URL)
+  const scene = useThree((s) => s.scene)
+  const { rest, tongs, armL, armR, onRest } = useMemo(() => {
+    const src = gltf.scene
+    const map = (src.getObjectByName('BbqTongsRest') as THREE.Mesh).material as THREE.MeshStandardMaterial
+    const mat = new THREE.MeshToonMaterial({ map: map.map })
+    mat.name = 'BbqTongs'
+    const rest = (src.getObjectByName('BbqTongsRest') as THREE.Mesh).clone()
+    rest.position.set(0, 0, 0)
+    rest.material = mat
+    const tongs = new THREE.Group()
+    tongs.name = 'boss-bbq-tongs'
+    const arms = ['BbqTongsArmL', 'BbqTongsArmR'].map((n) => {
+      const a = (src.getObjectByName(n) as THREE.Mesh).clone()
+      a.material = mat
+      tongs.add(a)
+      return a
+    })
+    // (where they lie on it, in its frame: bbqtongs.py works it out and prints it (its empties aren't exported))
+    const onRest = new THREE.Matrix4().compose(ON_REST.at, new THREE.Quaternion().setFromAxisAngle(X_AXIS, -ON_REST.pitch), ONE)
+    for (const m of [rest, ...arms]) { m.castShadow = false; m.receiveShadow = true }
+    inkModel(rest, undefined, { width: 0.0012, weld: true })
+    inkModel(tongs, undefined, { width: 0.0009, weld: true })
+    tongs.matrixAutoUpdate = false
+    tongs.matrix.copy(onRest)
+    return { rest, tongs, armL: arms[0], armR: arms[1], onRest }
+  }, [gltf])
+  useEffect(() => {
+    NOW.tongs = tongs; NOW.armL = armL; NOW.armR = armR; NOW.onRest.copy(onRest); NOW.held = true
+    restTongs()
+    return () => { if (NOW.tongs === tongs) NOW.tongs = NOW.armL = NOW.armR = null }
+  }, [tongs, armL, armR, onRest])
+  // (the rest and the tongs at his size: their model in his model's units, as big in the world as the pair in his hand)
+  const sized = useRef<THREE.Group>(null)
+  const scaled = useRef(false)
+  useFrame(() => {
+    if (scaled.current || !sized.current?.parent) return
+    const his = scene.getObjectByName('BossTongs')?.parent
+    if (!his) return
+    his.updateWorldMatrix(true, false); sized.current.parent.updateWorldMatrix(true, false)
+    his.matrixWorld.decompose(P, Q, S)
+    const k = S.x
+    sized.current.parent.matrixWorld.decompose(P, Q, S)
+    sized.current.scale.setScalar(k / S.x)
+    scaled.current = true
+  })
+  const words = { title: tl(lang, '夾架', 'トングレスト', 'Tongs rest'),
+    hint: tl(lang, '老闆的燒烤夾：不鏽鋼夾身、黑胡桃木柄、銅箍；不用時放在這裡', '店主のトング：ステンレスにウォルナットの柄と銅の口金、使わない時はここに', "The owner's grill tongs: steel, walnut and copper; they rest here when he's not using them") }
+  return (
+    <Movable id="tongsrest" label="夾架">
+      <group ref={sized} name="tongsrest" rotation-y={REST_YAW} {...tipOver(words.title, words.hint)}>
+        <primitive object={rest} />
+        <primitive object={tongs} />
+      </group>
+    </Movable>
+  )
+}, (a, b) => a.lang === b.lang)

@@ -156,6 +156,10 @@ export const BOSS_AISLE = { ...bossAisle(CHEF_AT),
     half: ((COOK_NOTCH.along[1] - COOK_NOTCH.along[0]) / 2 + STEP_FIT) / BOSS_SCALE } }
 // (his walk on his round: out of the notch (straight back) and along the aisle)
 export const BOSS_WALK = bossFrame(ALONG.clone().multiplyScalar(1.7).addScaledVector(LAY, WALK_LAY - CHEF_AT.dot(LAY)))
+/** (item 1606) where he stands out of the research view's way (Boss's `aside`): out of the notch (straight back) onto his walk's line and
+ * ASIDE_ALONG along it, as his walk goes; stood at his place he's on that view's camera's line to the hearth, his head over its net */
+const ASIDE_ALONG = 1.5
+export const BOSS_ASIDE = bossFrame(ALONG.clone().multiplyScalar(ASIDE_ALONG).addScaledVector(LAY, WALK_LAY - CHEF_AT.dot(LAY)))
 /**
  * The cook table and its hearth on the floor plan, in the table's own frame (its corners' markers' frame: along it, across it, the hearth's
  * middle at FIRE_SHIFT): what no one may stand in (game/hearthGuard)

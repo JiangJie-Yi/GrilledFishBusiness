@@ -15,8 +15,10 @@ export const LIGHTING: Record<Sky, { sun: string; sunIntensity: number; sky: str
   // (item 1223, the owner's 「怎裡面亮的跟外面一樣」: indoors the daylight's what comes in by the windows, the room away from them dim, the
   // lamps carrying it)
   // (item 1473: the lamp over the hearth a little weaker by day (18), its orange over the cook table had the morning looking like evening)
+  // (item 1727, the owner's 「白天的室內環境要更暗一些，與室外呈現對比」: indoors away from the windows dimmer again (0.38, 0.55): the street
+  // in full day, the room behind its walls in shade, the windows and the door the bright openings, the lamps lighting the rest)
   day: { sun: '#ffe7c2', sunIntensity: 2.4, sky: '#cfe0ff', ground: '#7a6450', hemi: 0.68, spot: 15, fire: 2,
-    shadow: '#000000', shadowOpacity: 0.28, env: 0.8, indoorSun: 0.38, indoorSky: 0.55 },
+    shadow: '#000000', shadowOpacity: 0.28, env: 0.8, indoorSun: 0.22, indoorSky: 0.34 },
   // the early sun, rosy and not yet strong, low from the room's far side; the rest of the room still in the cool of the night going
   // (the owner's: dawn and dusk between day and night)
   dawn: { sun: '#ffbfa6', sunIntensity: 1.15, sky: '#a9b4e6', ground: '#54464c', hemi: 0.85, spot: 22, fire: 2.5,

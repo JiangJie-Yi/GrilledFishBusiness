@@ -22,7 +22,9 @@ import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
 import { openingFloat, type DrawerCash, type Tab } from '@/game/money/till'
 import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
+import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
+import { drinkPick } from '@/game/guests/drinkPick'
 import type { CalmSide } from '@/game/guests/calmSide'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
 import { SETTING } from '@/game/service/placeSetting'
@@ -195,6 +197,20 @@ export const KITCHEN_FOLK = keep(import.meta.hot, 'KITCHEN_FOLK', new Set<THREE.
  * HearthGuard puts them out of it the last thing before each frame's drawn, after all that moves them). One no longer in the scene is let go.
  */
 export const FIGURES = keep(import.meta.hot, 'FIGURES', new Map<THREE.Object3D, HearthRole>())
+/**
+ * (item 1721's tail, Origin 12-20: a customer getting on or off their stool went 31 cm into the owner stood by it) the customers getting on
+ * or off their stools this frame (GuestBar3D lists them as it moves them, the frame's first): the way they step, from where they stand in the
+ * aisle to the stool's place (the world's), for the owner stood still by it to give way to, the way they go not moved (roasting/hearthGuard's
+ * passRound). STOOL_WAITS: those of them he's still too near (no floor left him to give): they wait for him before stepping (at most
+ * STOOL_WAIT_MOST s, then on)
+ */
+export const STOOL_STEPPERS = keep(import.meta.hot, 'STOOL_STEPPERS', new Map<THREE.Object3D, { a: THREE.Vector3; b: THREE.Vector3 }>())
+export const STOOL_WAITS = keep(import.meta.hot, 'STOOL_WAITS', new Set<THREE.Object3D>())
+export const STOOL_WAIT_MOST = 2
+/** (item 1721's tail, Origin 12-20: one walking in stopped 0.2 off the owner stood still, 32 cm into him for 0.3 s) the customers on their feet
+ * this frame (coming in, going, to the toilet and back: GuestBar3D lists them afresh each frame): stopped by him stood still, they're drawn back
+ * along the way they came to the first place clear of him (roasting/hearthGuard's passRound), not on their stools */
+export const GUESTS_AFOOT = keep(import.meta.hot, 'GUESTS_AFOOT', new Set<THREE.Object3D>())
 /** what each of the kitchen's people has in hand this frame (GuestBar3D lists it as it lays it out): the hearth's guard moves it as far as it
  * moves them, so nothing carried is left in the air where they were put out of the cook table from (the owner, 2026-11-15: plates stood over
  * the fire bed and by the lantern) */
@@ -420,6 +436,9 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   /** (item 659) on his way home now, back to his place from where he was put down (Boss): those standing in his way stand aside for him
    * (Roasting's HearthGuard), the customers walking step round him (GuestBar3D's step aside) */
   passing: false,
+  /** (item 1721) stood still out on the floor (or waiting his turn just inside the first gate), not on his way anywhere (Roasting's HearthGuard's
+   * going round): the customers walking step round him as they do round him on his way home (GuestBar3D's step aside) */
+  stood: false,
   /** (item 659) his way home as it's set out (the world's): those in it stand aside off it */
   wayW: [] as THREE.Vector3[],
   /** (item 659) whether one could stand at a point (the world's) on the shop's floor map (Roasting's BossBedWays, once it's made): his
@@ -1100,25 +1119,27 @@ export const onPantryAsk = (f: PantryAsk) => { pantryAsks.add(f); return () => {
 const pantryShuts = new Set<() => void>()
 export function shutPantry() { pantryShuts.forEach((f) => f()) }
 export const onPantryShut = (f: () => void) => { pantryShuts.add(f); return () => { pantryShuts.delete(f) } }
-/** a customer takes a drink: the front one of the last place holding that kind (any kind at all if it's run out); the fridge it was in, or -1 */
-export function takeDrink(id: DrinkId): number {
+/** a customer takes a drink: the front one of the last place holding that kind (any kind at all if it's run out); the fridge it was in and
+ * what was taken, or null: none there at all (item 1725: taken by someone before them; they'd had one for nothing, and paid for it) */
+export function takeDrink(id: DrinkId): { unit: number; id: DrinkId } | null {
   const home = fridgeUnitOf(id)
   for (const u of [home, ...FRIDGE_STOCK.units.map((_, i) => i).filter((i) => i !== home)]) {
     const rows = FRIDGE_STOCK.units[u]
     for (const want of [id, null as DrinkId | null]) {
       for (let r = rows.length - 1; r >= 0; r--) {
         for (let k = rows[r].length - 1; k >= 0; k--) {
-          if (want ? rows[r][k] === want : rows[r][k]) {
+          const got = rows[r][k]
+          if (got && (!want || got === want)) {
             takeFromPlace(placesOf(u), r, k)
             FRIDGE_STOCK.ver++
-            return u
+            return { unit: u, id: got }
           }
         }
       }
     }
     if (u === home) break
   }
-  return -1
+  return null
 }
 /** the player moves a drink from one place to another in a fridge (into an empty one or among its own kind, or a lone one swapped with a
  * lone one): whether it moved */
@@ -1218,23 +1239,25 @@ export const SELF_DRINK = keep(import.meta.hot, 'SELF_DRINK', { onTake: null as 
 
 /** (item 1293) the children's drinks (one's own pick of them, drinkFor; given one to calm them, kidTreat) */
 export const KID_DRINKS: readonly DrinkId[] = ['ramune', 'yakult', 'cola', 'yuzuSoda', 'yogurt', 'lacticSoda', 'appleJuice']
-/** what each kind of customer takes from the fridge: the children a ramune, the old folk tea, the rest any */
-export const drinkFor = (kind: string, id: number): DrinkId => {
-  const of = (l: readonly DrinkId[]) => l[id % l.length]
-  if (kind === 'kid') return of(KID_DRINKS)
-  if (kind === 'grandma' || kind === 'grandpa' || kind === 'ama') return of(['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
-  if (kind === 'schoolgirl' || kind === 'schoolboy') return of(['cola', 'ramune', 'greenTea', 'coffee', 'yakult', 'cafeAuLait', 'yuzuSoda', 'lacticSoda', 'yogurt', 'appleJuice', 'vegJuice'])
-  if (kind === 'salaryman' || kind === 'civilServant') return of(['beerCan', 'coffee', 'highball', 'beer', 'blackCoffee', 'darkBeer', 'shochu'])
-  if (kind === 'uncle') return of(['beer', 'sake', 'highball', 'beerCan', 'shochu', 'darkBeer'])
-  if (kind === 'delinquent' || kind === 'bosozoku' || kind === 'gyaru' || kind === 'collegeStudent') return of(['shochu', 'grapeSoju', 'chuhai', 'highball', 'beerCan', 'cola'])
+/** what each kind of customer takes from the fridge: the children a ramune, the old folk tea, the rest any (item 1725: the list, what
+ * they'd have instead if theirs has run out taken from it) */
+export const drinksOf = (kind: string): readonly DrinkId[] => {
+  if (kind === 'kid') return KID_DRINKS
+  if (kind === 'grandma' || kind === 'grandpa' || kind === 'ama') return (['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
+  if (kind === 'schoolgirl' || kind === 'schoolboy') return (['cola', 'ramune', 'greenTea', 'coffee', 'yakult', 'cafeAuLait', 'yuzuSoda', 'lacticSoda', 'yogurt', 'appleJuice', 'vegJuice'])
+  if (kind === 'salaryman' || kind === 'civilServant') return (['beerCan', 'coffee', 'highball', 'beer', 'blackCoffee', 'darkBeer', 'shochu'])
+  if (kind === 'uncle') return (['beer', 'sake', 'highball', 'beerCan', 'shochu', 'darkBeer'])
+  if (kind === 'delinquent' || kind === 'bosozoku' || kind === 'gyaru' || kind === 'collegeStudent') return (['shochu', 'grapeSoju', 'chuhai', 'highball', 'beerCan', 'cola'])
   // (item 377: the taxi driver on duty nothing with alcohol in it; the night's trades after their work a drink of their own)
-  if (kind === 'taxiDriver') return of(['blackCoffee', 'coffee', 'oolong', 'greenTea', 'cola', 'barleyTea'])
-  if (kind === 'housewife') return of(['oolong', 'greenTea', 'yuzuSoda', 'umeshu', 'barleyTea', 'cafeAuLait'])
-  if (kind === 'constructionWorker' || kind === 'marketWorker') return of(['beer', 'shochu', 'sake', 'highball', 'beerCan', 'oolong'])
-  if (kind === 'offShiftChef') return of(['sake', 'shochu', 'beer', 'umeshu', 'darkBeer'])
-  if (kind === 'bandman' || kind === 'nurse') return of(['highball', 'beer', 'chuhai', 'lacticSoda', 'grapeSoju', 'beerCan'])
-  return of(['beer', 'highball', 'sake', 'beerCan', 'oolong', 'coffee', 'cola', 'umeshu', 'yuzuSoda', 'cafeAuLait', 'grapeSoju', 'lacticSoda', 'vegJuice', 'barleyTea'])
+  if (kind === 'taxiDriver') return (['blackCoffee', 'coffee', 'oolong', 'greenTea', 'cola', 'barleyTea'])
+  if (kind === 'housewife') return (['oolong', 'greenTea', 'yuzuSoda', 'umeshu', 'barleyTea', 'cafeAuLait'])
+  if (kind === 'constructionWorker' || kind === 'marketWorker') return (['beer', 'shochu', 'sake', 'highball', 'beerCan', 'oolong'])
+  if (kind === 'offShiftChef') return (['sake', 'shochu', 'beer', 'umeshu', 'darkBeer'])
+  if (kind === 'bandman' || kind === 'nurse') return (['highball', 'beer', 'chuhai', 'lacticSoda', 'grapeSoju', 'beerCan'])
+  return (['beer', 'highball', 'sake', 'beerCan', 'oolong', 'coffee', 'cola', 'umeshu', 'yuzuSoda', 'cafeAuLait', 'grapeSoju', 'lacticSoda', 'vegJuice', 'barleyTea'])
 }
+/** the one of them customer `id` would choose */
+export const drinkFor = (kind: string, id: number): DrinkId => { const l = drinksOf(kind); return l[id % l.length] }
 
 /** (item 1293) how many of a drink stand in the fridge it lives in (where a customer goes for it: takeDrink looks there), in any of its places */
 export const inItsFridge = (id: DrinkId) => {
@@ -1246,6 +1269,10 @@ export const inItsFridge = (id: DrinkId) => {
 /** (item 1293) the drink child `id` would be given to calm them, as the fridges stand now (game/calm's treatOf): theirs, else another of the
  * children's; null, none */
 export const kidTreat = (id: number) => treatOf(drinkFor('kid', id), KID_DRINKS, inItsFridge)
+/** (item 1725, the owner's 「冰箱是空的，但是客人拿的到?」) what customer `id` of `kind` gets up for, as the fridges stand now (game/guests/
+ * drinkPick): theirs, else another of their kind's, else whatever there is; null, the fridges empty: they stay sat */
+export const fridgePick = (kind: string, id: number) => drinkPick(drinkFor(kind, id), drinksOf(kind), DRINK_IDS, inItsFridge)
+const DRINK_IDS: readonly DrinkId[] = DRINKS.map((d) => d.id)
 
 /** each toilet: how many are going through its door just now and whether someone's inside, locked (GuestBar3D); whether the player's
  * opened it; its upkeep (game/restroom: how clean, how much paper); whether its washstand's tap's been turned on by hand (metered by the
@@ -1345,10 +1372,23 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // (item 1639: `spare`, the money counted in the stand's two drawers (game/money/spareCash: notes left, coins right), put back as it started
 // each night once the owner's taken the day's money up (restockSpare); `trips`, the drawers the cashier's been to for change and not yet seen
 // opened (0 the notes', 1 the coins'): till/TillDesk opens each a moment, in turn)
+// (item 1639: `box`, where the night's money is once he's taken it out (game/money/safeBox): in his bank bag up the stair, then in the safe
+// upstairs; only where it is, nothing booked by it)
 export const TILL_CASH: { drawer: DrawerCash; onTake: ((amount: number) => void) | null
   onPaid: ((guest: number, amount: number, card: boolean) => void) | null; paid: Set<number>
-  onSettle: ((step: number, done?: number) => void) | null; spare: Spare; trips: (0 | 1)[] } =
-  keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null, spare: spareStart(), trips: [] })
+  onSettle: ((step: number, done?: number) => void) | null; spare: Spare; trips: (0 | 1)[]; box: SafeBox } =
+  keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null, spare: spareStart(), trips: [], box: newSafeBox() })
+// (a page kept over a hot reload from before `box` was: an empty one)
+TILL_CASH.box ??= newSafeBox()
+/**
+ * (item 1639, the owner's 「...都會把錢拿到2樓保險箱」) the owner's trip up to the safe with the night's money (game/staff/safeTrip's beats):
+ * `on` from his foot on the stair behind the staff's door till he's down it again (staff/Boss: not drawn downstairs meanwhile; rooms/DormRoom
+ * draws him up there), `t` how far into it (s, the game's), `walk` how far it is from the stair's head to where he crouches before the safe
+ * (the room's units: DormRoom's, as it sets it out), `put` whether the bag's in it yet, `at` when Boss last moved it on (performance.now():
+ * the room leaves him undrawn once it's stood a while, Boss gone)
+ */
+export const SAFE_TRIP = keep(import.meta.hot, 'SAFE_TRIP', { on: false, t: 0, walk: 2.4, put: false, at: 0 })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __safeTrip: SAFE_TRIP, __tillCash: TILL_CASH })
 /** (item 1639) the stand's drawers put back as they started (the fixed float), the owner's done with the day's money: no trips owed */
 export function restockSpare() { TILL_CASH.spare = spareStart(); TILL_CASH.trips = [] }
 /**
@@ -1392,7 +1432,9 @@ export function payIn(guest: number, amount: number, card: boolean, tender = amo
   // (item 1639: the drawers counted, game/money/spareCash: the coins' drawer for coins, the notes' only for notes the change needs; the trips
   // made remembered, for the drawers to be seen opened)
   if (!card) {
-    const p = payWithSpare(TILL_CASH.drawer, TILL_CASH.spare ?? spareStart(), amount, tender)
+    // (item 1503: with the cashier sat at the till, the coins' cups brought up again after is her own trip to the stand, seen, once the
+    // till's quiet (till/spareHands); a stand-in ringing it up, or the auto-run, as before)
+    const p = payWithSpare(TILL_CASH.drawer, TILL_CASH.spare ?? spareStart(), amount, tender, !cashierIn())
     TILL_CASH.drawer = p.drawer
     TILL_CASH.spare = p.spare
     if (p.trips.length) (TILL_CASH.trips ??= []).push(...p.trips.slice(0, 4))
