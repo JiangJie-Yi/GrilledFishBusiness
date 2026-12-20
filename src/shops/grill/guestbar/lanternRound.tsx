@@ -375,7 +375,8 @@ export const LanternRound = memo(function LanternRound() {
     // (item 1680: out of the door with a cat out on the street near enough (the shop not busy, none stroked yet this round): over to it on his
     // way, back along the way he came as far as the way out to it (out of the door, along its lane), on along that to beside it; it waits for
     // him. Gone off before he's there (waited too long, taken up), on with his round from where he is)
-    if ((r.phase === 'go' || r.phase === 'back') && !r.petted && now - r.petLook > 250 && BOSS_BED.cat && BOSS_BED.frame) {
+    // (item 1744: not while a customer's on their way to it or at it: one at a time)
+    if ((r.phase === 'go' || r.phase === 'back') && !r.petted && !CAT_PET.coming && now - r.petLook > 250 && BOSS_BED.cat && BOSS_BED.frame) {
       r.petLook = now
       o.updateWorldMatrix(true, false)
       const me = o.getWorldPosition(V1)
@@ -391,7 +392,7 @@ export const LanternRound = memo(function LanternRound() {
         if (pts && pts.length > 1) {
           r.after = r.phase === 'go' ? 'go' : 'back'
           r.phase = 'toPet'; r.pts = pts; r.cum = runOf(pts); r.d = 0; r.stroke = -1
-          CAT_PET.coming = true; CAT_PET.gone = false; CAT_PET.visit = CAT_FEED.visits
+          CAT_PET.coming = true; CAT_PET.gone = false; CAT_PET.visit = CAT_FEED.visits; CAT_PET.guest = -1
         } else r.petted = true
       }
     }

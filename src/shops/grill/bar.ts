@@ -535,7 +535,17 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 export const CAT_PET = keep(import.meta.hot, 'CAT_PET', {
   ok: false, visit: 0, at: new THREE.Vector3(), stand: new THREE.Vector3(), head: new THREE.Vector3(), back: new THREE.Vector3(),
   coming: false, boss: new THREE.Vector3(), petAt: 0, gone: false,
+  /** (item 1744) a customer come over to it instead of him (their id; -1 none: `coming` his): through CAT_PET as his is, the cat none the
+   * wiser; how many customers have stroked one tonight (back to none while the shop's shut), on which visit the last was and how many on it,
+   * and when the last was done (the bar's clock, s) */
+  guest: -1, guests: 0, guestVisit: 0, visitGuests: 0, guestDone: -1e9,
 })
+// (a page kept from before item 1744)
+CAT_PET.guest ??= -1
+CAT_PET.guests ??= 0
+CAT_PET.guestVisit ??= 0
+CAT_PET.visitGuests ??= 0
+CAT_PET.guestDone ??= -1e9
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catPet?: typeof CAT_PET }).__catPet = CAT_PET
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last
  * squared up and started yowling (performance.now()'s ms; staff/Boss says something about it, once a fight), and whether they're at it now
@@ -1391,8 +1401,16 @@ TILL_CASH.box ??= newSafeBox()
  * (the room's units: DormRoom's, as it sets it out), `put` whether the bag's in it yet, `at` when Boss last moved it on (performance.now():
  * the room leaves him undrawn once it's stood a while, Boss gone)
  */
-export const SAFE_TRIP = keep(import.meta.hot, 'SAFE_TRIP', { on: false, t: 0, walk: 2.4, put: false, at: 0 })
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __safeTrip: SAFE_TRIP, __tillCash: TILL_CASH })
+// (item 1741: `back`, one come in on him before the money was in: 1 going back over what he'd done (the door pushed to, the bag back out:
+// game/staff/safeTrip's safeRewind), 2 on his way down again with it; `forced`, gone up late in the morning whoever's there (safeLate):
+// on with it then)
+export const SAFE_TRIP = keep(import.meta.hot, 'SAFE_TRIP', { on: false, t: 0, walk: 2.4, put: false, at: 0, back: 0 as 0 | 1 | 2, forced: false })
+// (a page kept over a hot reload from before `back` was)
+SAFE_TRIP.back ??= 0
+/** (item 1741) whether each of those living in could see the owner at the safe this frame, as the room upstairs draws them (rooms/DormRoom's
+ * Resident, while it's drawn: `at`, performance.now()); rooms/safeWatch reckons it from the clock and the shop besides, the room or not */
+export const SAFE_EYES = keep(import.meta.hot, 'SAFE_EYES', new Map<string, { sees: boolean; at: number }>())
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __safeTrip: SAFE_TRIP, __tillCash: TILL_CASH, __safeEyes: SAFE_EYES })
 /** (item 1639) the stand's drawers put back as they started (the fixed float), the owner's done with the day's money: no trips owed */
 export function restockSpare() { TILL_CASH.spare = spareStart(); TILL_CASH.trips = [] }
 /**

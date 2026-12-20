@@ -71,7 +71,8 @@ import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, ty
 import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
-import { safeDropS, safeTripS } from '@/game/staff/safeTrip'
+import { safeWatch } from '@/shops/grill/rooms/safeWatch'
+import { safeClear, safeDropS, safeGo, safeLate, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, RUB, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
@@ -3571,6 +3572,25 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       return true
     }
     if (catFree && !CAT_FEED.call && !catTrip.current && (PRAY_FORCE.am || morningPrayDue(ckNow.day, ckNow.minute, AM_PRAY.day))) amPray(true)
+    // (item 1639: home from the till with the night's money in his bag: on through the staff's door and up the stair behind it to the safe,
+    // the way he goes up to his bath (bossBed's `up`, upTheStair))
+    const startSafe = () => {
+      const frame = BOSS_BED.frame, par = m.parent
+      if (!frame || !par || !BOSS_BED.way) return false
+      const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
+      if (!w) return false
+      const mine = (p: THREE.Vector3) => par.worldToLocal(frame.localToWorld(p.clone()))
+      const { pts, len, door: upDoor } = upTheStair(w.up.map(mine))
+      bd.pts = pts; bd.len = len; bd.d = 0; bd.t = 0; bd.lie = 0; bd.door = upDoor
+      bd.phase = 'safeUp'; bd.safeBack = false
+      // (item 1741: late in the morning, whoever's up there: on with it then)
+      SAFE_TRIP.forced = safeLate(getClock().minute)
+      BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
+      return true
+    }
+    // (item 1741, the owner's 「老闆在員工面前開保險箱?」: with the night's money still in his bag (those living in awake up there as he came
+    // home from the till), not off to his futon, his bath or her till it's in the safe (rooms/safeWatch, game/staff/safeTrip's safeGo))
+    const bagUp = bagToSafe(TILL_CASH.box)
     // ---- (item 637, the owner's 「只要住宿是女生，好感度達到一定程度，在睡覺時間上樓有機率會恩愛」) a night together upstairs (App's
     // NIGHT_WITH, settled as the shop shut): not to his futon but out by the staff's door and up the stair to her, once that night, worn out
     // or not; the room upstairs draws him by her while he's up there; down again and back to his fire as she wakes (eleven: game/dormLife),
@@ -3586,7 +3606,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (herAtWork) { BATH_NIGHT.slots.delete(OWNER_BATH); bathWait.current = null }
     }
     if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && BOSS_BED.way && BOSS_BED.frame
-      && dormDoing(getClock().minute) === 'sleep' && !hourDue && !herAtWork && fanIn) {
+      && dormDoing(getClock().minute) === 'sleep' && !hourDue && !herAtWork && fanIn && !bagUp) {
       const frame = BOSS_BED.frame
       const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
       if (w) {
@@ -3673,7 +3693,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     }
     // (item 1561: worn out as the shop shuts with his fan still on him, his futon kept in mind (TO_BED) till it's back in its holder)
     if (!fanIn && bd.phase === 'off' && !edit && !open && (shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
-    if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue && !bathWait.current && !nightHer && fanIn
+    if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue && !bathWait.current && !nightHer && fanIn && !bagUp
       && (((shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) || TO_BED.now)) {
       TO_BED.now = false
       const frame = BOSS_BED.frame
@@ -3740,7 +3760,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         bathWait.current = null
         if (slot && slot.to > nowB) BATH_NIGHT.slots.delete(OWNER_BATH)
       } else if (bd.phase === 'off' && !away.current && !carry.current && !sit.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue
-        && !tillTrip.current && !catTrip.current && Math.hypot(s.x, s.z) < 0.05 && nowB >= slot.from - bw.travel && fanIn) {
+        && !tillTrip.current && !catTrip.current && Math.hypot(s.x, s.z) < 0.05 && nowB >= slot.from - bw.travel && fanIn && !bagUp) {
         const frame = BOSS_BED.frame
         const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
         if (w) {
@@ -3760,6 +3780,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         }
       }
     }
+    // ---- (item 1741) the night's money still in his bag, at his place on his round with nothing else on: up with it as soon as nobody's
+    // awake up there to see him at it (or it's late in the morning: safeLate)
+    if (bagUp && bd.phase === 'off' && !edit && !open && !away.current && !carry.current && !sit.current && !hourDue && !tillTrip.current && !catTrip.current
+      && Math.hypot(s.x, s.z) < 0.05 && fanIn && safeGo(safeWatch(open), getClock().minute) && startSafe()) {
+      setSay({ text: pick3('好，把錢拿上去收好。', 'よし、金を上に仕舞ってくる。', "Right, the money up to the safe."), key: Date.now() })
+    }
     const bedOn = bd.phase !== 'off' && !edit
     const tr = tillTrip.current
     const ct = catTrip.current
@@ -3772,20 +3798,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const walking = bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up' || bd.phase === 'toPray' || bd.phase === 'fromPray' || bd.phase === 'toTill' || bd.phase === 'toCat'
       || bd.phase === 'bathUp' || bd.phase === 'toDress' || bd.phase === 'fromDress' || bd.phase === 'toUndress' || bd.phase === 'safeUp'
     if (!(bedOn && walking) && (gv.k !== 1 || gv.x || gv.z || gv.for)) { Object.assign(gv, newGiving()); GOING.clear() }
-    // (item 1639: home from the till with the night's money in his bag: on through the staff's door and up the stair behind it to the safe,
-    // the way he goes up to his bath (bossBed's `up`, upTheStair))
-    const startSafe = () => {
-      const frame = BOSS_BED.frame, par = m.parent
-      if (!frame || !par || !BOSS_BED.way) return false
-      const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
-      if (!w) return false
-      const mine = (p: THREE.Vector3) => par.worldToLocal(frame.localToWorld(p.clone()))
-      const { pts, len, door: upDoor } = upTheStair(w.up.map(mine))
-      bd.pts = pts; bd.len = len; bd.d = 0; bd.t = 0; bd.lie = 0; bd.door = upDoor
-      bd.phase = 'safeUp'; bd.safeBack = false
-      BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
-      return true
-    }
     // (item 1201) some nights, at his futon's foot, to the shrine first: his way there round what's in the room (BOSS_BED.route), his way to
     // his futon kept; once a night, whether he gets there or not
     const startPray = () => {
@@ -4118,7 +4130,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           // (item 1244: through the staff's door, up the stair to his bath: the room upstairs has him from here)
           else if (bd.phase === 'bathUp') { bd.phase = 'bathing'; bd.t = 0; BOSS_BATH.up = true; BOSS_BATH.upMin = minutesNow() }
           // (item 1639: through the staff's door, up the stair behind it to the safe: the room upstairs has him from here)
-          else if (bd.phase === 'safeUp') { bd.phase = 'safing'; bd.t = 0; SAFE_TRIP.on = true; SAFE_TRIP.t = 0; SAFE_TRIP.put = false; SAFE_TRIP.at = performance.now() }
+          else if (bd.phase === 'safeUp') { bd.phase = 'safing'; bd.t = 0; SAFE_TRIP.on = true; SAFE_TRIP.t = 0; SAFE_TRIP.put = false; SAFE_TRIP.back = 0; SAFE_TRIP.at = performance.now() }
           // (item 1343: through the staff's door, item 1366: up the stair behind it, through the opening at its top and past its wall:
           // changing there, out of sight (not drawn from this frame); down again and out in his clothes, before the door: his tenugui tied fast)
           // (item 1364: his futon in his arms put away there, as he goes out of sight with it)
@@ -4146,8 +4158,19 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             // (item 1422: at his place up on its wooden step: down on the floor, in it, he was for a frame)
             // (item 1213: home from the till: off to his futon now if he's worn out, as he'd have been as the shop shut)
             // (item 1639: with the night's money in his bag, on up to the safe first)
-            if (tr) { tillTrip.current = null; if (!tr.minded && bagToSafe(TILL_CASH.box) && startSafe()) { /* (up to the safe) */ } else if (!tr.minded && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
-            else if (bd.safeBack) { bd.safeBack = false; if (sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
+            // (item 1741: not with any of those living in awake up there: the bag kept on him meanwhile, at his round)
+            if (tr) {
+              tillTrip.current = null
+              if (!tr.minded && bagToSafe(TILL_CASH.box) && safeGo(safeWatch(open), getClock().minute) && startSafe()) { /* (up to the safe) */ }
+              else if (!tr.minded && bagToSafe(TILL_CASH.box)) setSay({ text: pick3('樓上還有人醒著，錢先帶在身上，晚點再收。', '上はまだ起きてるな。金は持っておいて後で仕舞おう。', "They're still up upstairs. I'll keep the money on me and put it away later."), key: Date.now() })
+              else if (!tr.minded && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
+            }
+            // (item 1741: down again with it, one come in on him at it: later, then)
+            else if (bd.safeBack) {
+              bd.safeBack = false
+              if (bagToSafe(TILL_CASH.box)) setSay({ text: pick3('有人上來了，錢晚點再收進去。', '誰か来たな。金は後で仕舞おう。', "Someone came up. The money can wait."), key: Date.now() })
+              else if (sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
+            }
             // (item 1204: in from the cat)
             if (ct) { catTrip.current = null; CAT_FEED.coming = false }
           }
@@ -4377,10 +4400,18 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       } else if (bd.phase === 'safing') {
         // (item 1639: up at the safe (rooms/DormRoom draws him: game/staff/safeTrip's beats): the bag in as he lets go of it inside (the money's
         // place in the books with it: TILL_CASH.box, the shop's cash the same), down the stair once he's back at its head, and home)
-        SAFE_TRIP.t += dt; SAFE_TRIP.at = performance.now()
-        if (!SAFE_TRIP.put && SAFE_TRIP.t >= safeDropS(SAFE_TRIP.walk)) { SAFE_TRIP.put = true; TILL_CASH.box = intoSafe(TILL_CASH.box, SHOP_PURSE.cash()) }
-        if (SAFE_TRIP.t >= safeTripS(SAFE_TRIP.walk)) {
-          if (!SAFE_TRIP.put) { SAFE_TRIP.put = true; TILL_CASH.box = intoSafe(TILL_CASH.box, SHOP_PURSE.cash()) }
+        // (item 1741: one of those living in come in on him before the money's in (awake up there, or on their way up): back over what he'd
+        // done, the bag still in his hand, and down again (game/staff/safeTrip's safeTurnBack, safeRewind); the money in, on as ever)
+        const st = SAFE_TRIP
+        st.t = st.back === 1 ? safeRewind(st.t, dt, st.walk) : st.t + dt; st.at = performance.now()
+        if (st.back === 1 && st.t >= safeStartS('back', st.walk)) st.back = 2
+        if (!st.put && !st.back && !st.forced && !safeClear(safeWatch(open))) {
+          const tb = safeTurnBack(st.t, st.walk)
+          if (tb) { st.t = tb.t; st.back = tb.rewind ? 1 : 2 }
+        }
+        if (!st.put && !st.back && st.t >= safeDropS(st.walk)) { st.put = true; TILL_CASH.box = intoSafe(TILL_CASH.box, SHOP_PURSE.cash()) }
+        if (st.t >= safeTripS(st.walk)) {
+          if (!st.put && !st.back) { st.put = true; TILL_CASH.box = intoSafe(TILL_CASH.box, SHOP_PURSE.cash()) }
           SAFE_TRIP.on = false
           backDown(); bd.safeBack = true
           STAFF_DOOR_HOLD.until = performance.now() + 900
