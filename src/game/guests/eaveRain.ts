@@ -1,0 +1,38 @@
+// (Item 1764, the owner's 「下雨天人在外面應該要撐傘」) Out before the shop in the rain: where the eave over the way in ends, and what one out past
+// it with nothing over them does as it's raining: they stop where they are and put something over them (an umbrella out of the stand that's
+// in their hand opened, else a folding one out of their bag, a takeaway's customer's or a rider's too), then walk on. Checked every frame for
+// those coming in, going out and come for a takeaway, so rain that comes on after they've set out (their things settled as they were put in,
+// as they came to the door) catches them all the same. Pure rules: the shop (GuestBar3D) asks, the figure takes the pose (rainGear's beats).
+
+import { RAIN_GEAR } from '@/game/world/weather'
+import { FOLD_S, UMB_TAKE_S, umbOutS } from './rainGear'
+
+/** the eave's front edge over the way in, out from the doorway (its own frame, look-door's: z out to the street; measured,
+ * tests/e2e/_eave834.mjs, 1.06 to 1.11 along it): guestbar/doorRain's rain falls past it, none under it */
+export const EAVE_Z = 1.11
+/** whether it's raining enough to want something over them: as soon as a drop's drawn (game/world/weather's RAIN_GEAR) */
+export const wetNow = (rain: number) => rain >= RAIN_GEAR
+/** whether a point `z` out from the doorway (its own frame) is out past the eave, in the rain */
+export const outPastEave = (z: number) => z > EAVE_Z
+/** how much of a figure must be faded in for what's in its hand to be drawn (FolkFigure shows the rain things only once it's half there):
+ * one less than that isn't seen opening anything */
+export const UMB_SEEN = 0.5
+
+/**
+ * What one out before the shop does about the rain this moment, `z` out from the doorway (its own frame), it raining `rain` hard:
+ * - 'stop': stop where they are and open one (its beat, heard), then on;
+ * - 'open': it's open (or on) as they come into sight, no beat and no sound: they're not seen (held at the start of their way, or faded);
+ * - null: nothing to do: dry, under the eave, something over them already (`covered`: a raincoat on, an umbrella open or being opened), or
+ *   busy at something else there (`busy`: at a cat, up to it or with it; on their way back from it they're caught as anywhere).
+ */
+export type RainCatch = 'stop' | 'open' | null
+export function rainCatch(z: number, rain: number, covered: boolean, seen: boolean, busy = false): RainCatch {
+  if (covered || busy || !wetNow(rain) || !outPastEave(z)) return null
+  return seen ? 'stop' : 'open'
+}
+/**
+ * How long (s) one caught out past the eave stands where they are putting theirs up before they walk on (the shop holds their walk while
+ * the beat's clock is under it): the stand's long one already in their hand opened (the rest of umbOutBeat past UMB_TAKE_S: turned tip up,
+ * opened), else a folding one out of their bag (umbFoldBeat). Its whole beat: they walk on under it open, never with it opening
+ */
+export const catchHoldS = (fromStand: boolean) => (fromStand ? umbOutS(true) - UMB_TAKE_S : FOLD_S)

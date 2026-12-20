@@ -222,8 +222,21 @@ export function umbFoldBeat(t: number, p: UmbPose): UmbPose {
   return p
 }
 /** (item 1764) a folding umbrella's colour (UMB_COLOURS): theirs (umbrellaOf), but none's the clear vinyl kind (that's the long one bought
- * at a shop: a folding one's cloth), black for those */
-export const foldOf = (id: number) => { const c = umbrellaOf(id); return c === VINYL ? UMB_COLOURS.findIndex((u) => u.name === 'black') : c }
+ * at a shop: a folding one's cloth), black for those (FOLD_BLACK: found once, not looked for each time one's asked; the shop keeps each
+ * one's on them as it comes out) */
+export const FOLD_BLACK = UMB_COLOURS.findIndex((u) => u.name === 'black')
+export const foldOf = (id: number) => { const c = umbrellaOf(id); return c === VINYL ? FOLD_BLACK : c }
+/**
+ * (item 1764) a takeaway's customer come in under a folding one (opened out in the street, rained on on their way up or waiting out there
+ * for their turn): at the step in at the door it's closed, held up as it is, and put back in their bag, on the beat's own clock `t` (s):
+ * closed by 0.45, gone from the hand at FOLD_AWAY_S (the shop stops showing it then); they keep it (no stand for them). Writes into `p`.
+ */
+export const FOLD_AWAY_S = 0.7
+export function umbFoldAwayBeat(t: number, p: UmbPose): UmbPose {
+  p.flip = 0; p.shake = 0; p.reach = 0; p.lift = 0; p.turn = 0; p.inStand = false
+  p.open = 1 - ss(t, 0, 0.45)
+  return p
+}
 
 /** a raincoat's moment: whether it's on them; their hands at its collar, spread out and back as it's shrugged off (or on), folding it in
  * front (0..1 each); the folded coat: 0 none, 1 between their hands, 2 in their left hand.

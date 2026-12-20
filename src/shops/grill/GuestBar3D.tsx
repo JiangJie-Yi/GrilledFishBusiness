@@ -31,8 +31,10 @@ import * as THREE from 'three'
 import {
   COAT_HANG_S, COAT_OFF_S, COAT_ON_S, COAT_TAKE_S, HOOK_SLOTS, coatHangBeat, coatTakeBeat, STAND_SLOTS as UMB_SLOTS, UMB_CLOSE_AT, UMB_DOOR_S, UMB_IN_S, UMB_PUT_S, UMB_TAKE_S, coatOffBeat, coatOnBeat,
   freeSlot, newCoatPose, umbInBeat, umbOutBeat, umbOutS, BLOW_DRIFT, BLOW_FURL_S, BLOW_GUST, BLOW_HURRY, BLOW_S, BLOWN_SHARE, FURL_SHARE,
-  blowDrift, blowLean, umbBlowBeat, type UmbPose, umbFoldBeat, foldOf, FOLD_AT, FOLD_S, newUmbPose, visitorCoat, visitAhead, eaveHoldS
+  blowDrift, blowLean, umbBlowBeat, type UmbPose, umbFoldBeat, foldOf, FOLD_AT, FOLD_S, newUmbPose, visitorCoat, visitAhead, eaveHoldS,
+  umbFoldAwayBeat, FOLD_AWAY_S
 } from '@/game/guests/rainGear'
+import { UMB_SEEN, catchHoldS, rainCatch, wetNow } from '@/game/guests/eaveRain'
 import type { GearAt } from '@/scene/people/rainGear3D'
 import { WIND_NOW, WIND_W } from './guestbar/windNow'
 import { unit2 } from '@/game/staff/commute'
@@ -149,7 +151,7 @@ import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTic
 import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
-import { businessDay, dryAhead, RAIN_GEAR, weatherOf } from '@/game/world/weather'
+import { businessDay, dryAhead, weatherOf } from '@/game/world/weather'
 import { MAKE_S, SOUP_BOWLS, emptyPot, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SeatBowls, fillRice, fillSoup, holdBowls, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
@@ -445,6 +447,11 @@ function coatSounds(s: Shown, g: THREE.Group, t: number, hanging: boolean) {
  */
 /** (item 1686) whether `s` is stood on the street with their umbrella blown inside out, as blowAlong has them, this moment */
 const blownNow = (s: Shown) => !!s.blow && s.blow.t < (s.blow.furl ? BLOW_FURL_S : BLOW_S)
+/** (item 1764's review) whether one going out is stood where the rain caught them out past the eave, theirs not up yet (game/guests/eaveRain's
+ * catchHoldS: the stand's one opened, or a folding one out of their bag) */
+const lateUp = (s: Shown) => !!s.late && (s.umbLeave ? (s.outT ?? 0) < catchHoldS(true) : (s.foldT ?? 0) < catchHoldS(false))
+/** (item 1764's review) a takeaway's things against the rain, none yet: made once, as a folding umbrella of theirs comes out */
+const bareGear = (): GearAt => ({ umb: -1, pose: newUmbPose(), standAt: null, coat: -1, worn: false, coatPose: null, bundle: 0 })
 function blowAlong(s: Shown, g: THREE.Group, ga: GearAt, pose: UmbPose, raw0: number, waitD: number, went: number) {
   const outside = raw0 < waitD
   const last = waitD - BLOW_ROOM, to = last - BLOW_LATE
@@ -631,6 +638,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return { pts, len: pathLength(pts), start, waitD: pts.length ? pts[0].distanceTo(pts[1]) : 0,
       outside, via, outD: outside ? pts[0].distanceTo(outside) : 0, viaWaitD: outside ? pts[0].distanceTo(outside) + outside.distanceTo(pts[1]) : 0 }
   }, [counters, given])
+  /** (item 1764's review) how far out from the doorway toward the street a point of the bar's frame is: its z in the doorway's own frame
+   * (DOOR_LANE's; doorAt's, back out of it), as game/guests/eaveRain's EAVE_Z is: whether one's out past the eave, wherever they are on the
+   * earth before the shop (on their way, by a cat, waiting to the side of the way in) */
+  const doorZ = useMemo(() => {
+    const o = doorOf(counters), a = ALONG.clone().normalize()
+    return (p: THREE.Vector3) => (p.x - o.x) * a.x + (p.z - o.z) * a.z
+  }, [counters])
   const paths = useMemo(() => seats.map((st) => {
     const path = [...doorLead.pts.map((v) => v.clone()), ...pathTo(counters, st)]
     return { path, len: pathLength(path) }
@@ -2177,8 +2191,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** (item 1409) where their hand goes for it there (the world): up over the counter to it, then back with it to their side (`home`, the till's frame) */
     takeAt?: THREE.Vector3; home?: readonly Pt[]
     /** (item 1764) what they've on against the rain: their raincoat worn the whole visit, come while it's raining or about to (rainGear's
-     * visitorCoat); none, dry */
+     * visitorCoat); none, dry (item 1764's review: made as a folding one comes out, below) */
     gear: GearAt | null
+    /** (item 1764's review) a folding umbrella of theirs out of their bag: how long since it came out (s; none in hand, none), its colour, its
+     * opening and closing heard (1, 2); whether they're stood where the rain caught them out past the eave while it's opened (`late`: their
+     * walk held), and going out, how long they stand under the eave opening it (settled as they come to the stop there; 0 none) */
+    fold?: number; foldC?: number; foldSaid?: number; late?: boolean; eaveS?: number
     /** (item 1134) theirs the corner by the till's end (0), or next (1: out before the door till it's free); stepping to their place just
      * now; stood out before the door */
     slot: 0 | 1; moving?: boolean; outside?: boolean; via?: boolean
@@ -2218,8 +2236,29 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const boxDue = (o: TakeoutOrder) => o.ready && !o.taken && !boxClaimed.current.has(o.id) && (visitors.current.get(o.id)?.phase === 'wait' || ((o.by === 'call' || o.by === 'app') && bagsIn()))
   const [visitorList, setVisitorList] = useState<{ id: number; rider: boolean; has: boolean }[]>([])
   const visitorObjs = useRef(new Map<number, THREE.Group>())
-  // (dev, the probes: the takeaway's customers and riders, and their figures (item 1764: whether those out in the rain have their raincoats on))
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __visitors: visitors, __visitorObjs: visitorObjs })
+  // (dev, the probes: the takeaway's customers and riders, and their figures (item 1764: what those out in the rain have over them). Item
+  // 1764's review: put up once as the bar's mounted and taken down as it goes, not put again at every redraw of it (here only: the dev
+  // handles' list further on put them up as well))
+  useEffect(() => {
+    if (!import.meta.env?.DEV || typeof window === 'undefined') return
+    const w = window as unknown as { __visitors?: typeof visitors; __visitorObjs?: typeof visitorObjs }
+    w.__visitors = visitors; w.__visitorObjs = visitorObjs
+    return () => { if (w.__visitors === visitors) delete w.__visitors; if (w.__visitorObjs === visitorObjs) delete w.__visitorObjs }
+  }, [])
+  /** (item 1764's review) a takeaway's folding umbrella out of their bag and opening, on by `step` (s): its pose, in their hand from FOLD_AT, its
+   * opening heard once (if they're seen) */
+  const foldUp = (v: Visitor, step: number) => {
+    const ga = v.gear
+    if (!ga || v.fold === undefined) return
+    v.fold += step
+    umbFoldBeat(v.fold, ga.pose)
+    ga.umb = v.fold >= FOLD_AT ? v.foldC ?? 0 : -1
+    if ((v.foldSaid ?? 0) < 1 && v.fold >= FOLD_AT + 0.15) {
+      v.foldSaid = 1
+      const vg = visitorObjs.current.get(v.id)
+      if (vg && v.fade > UMB_SEEN) umbrellaSound(vg.getWorldPosition(GEAR_P), 'open')
+    }
+  }
   /** (item 1134) a bag just handed over (the cashier's, or a server's at the step): whose, and how long since; the cashier's copy kept in their
    * hand till their own's drawn there */
   const handOff = useRef<{ id: number; t: number } | null>(null)
@@ -5400,7 +5439,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const labels = useRef(new Map<number, HTMLElement>())
   const labelEl = useCallback((id: number, el: HTMLElement | null) => { if (el) labels.current.set(id, el); else labels.current.delete(id) }, [])
   if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __shown?: typeof shownRef }).__shown = shownRef
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __gateTurn: { turns: GATE_TURNS, lines: GATE_LINES, sw: GATE_SWITCH }, __waiters: waiters, __visitors: visitors, __bagGo: bagGo, __visitorObjs: visitorObjs, __waiterBoxes: waiterBoxes, __takeoutWay: takeoutWay, __tillSide: () => (takeoutWay ? tillSide(takeoutWay.wait) : null), __inGenkan: (v: THREE.Vector3) => inGenkan(counters, v), __dirty: dirty, __barFrame: frame, __platingAt: plating.at, __platingOut: plating.out, __platerRun: platerRun, __sakeJob: sakeJob, __sakeSpot: (n: number) => sakeSpotOf(n), __sakeAround: (n: number) => { const st = seats[n], c = counters[st.counter], x = st.mid.clone().sub(c.at).dot(c.along); return { plate: st.plate.clone(), soup: st.mid.clone().addScaledVector(c.along, -sauceSide(c, BAR_GATES[st.counter], x) * 1.15).addScaledVector(c.lay, PLACE.soup), drink: new THREE.Vector3(...drinkSpot(n, false)), cup: new THREE.Vector3(...drinkSpot(n, true)) } }, __runs: runs, __sitters: sitters, __tillCall: tillCall, __kitchenBlocks: () => kitchenBlocks(), __kitchenRoute: (a: THREE.Vector3, b: THREE.Vector3) => kitchenRoute(a, b), __kitchenRoom: () => kitchenOf(counters), __pickupSpot: () => pickupSpot, __homeOf: (wi: number) => homeOf(wi), __flat: (v: THREE.Vector3) => flat(v), __shown: shownRef, __guestGroups: groups, __guestClock: clock, __grateNow: () => { grateAt.current = -1e9 }, __waiterObjs: waiterObjs, __storeLane: storeLane })
+  // (item 1764's review: the takeaways' __visitors and __visitorObjs not here, put up by their effect with the bar's mount, above)
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __gateTurn: { turns: GATE_TURNS, lines: GATE_LINES, sw: GATE_SWITCH }, __waiters: waiters, __bagGo: bagGo, __waiterBoxes: waiterBoxes, __takeoutWay: takeoutWay, __tillSide: () => (takeoutWay ? tillSide(takeoutWay.wait) : null), __inGenkan: (v: THREE.Vector3) => inGenkan(counters, v), __dirty: dirty, __barFrame: frame, __platingAt: plating.at, __platingOut: plating.out, __platerRun: platerRun, __sakeJob: sakeJob, __sakeSpot: (n: number) => sakeSpotOf(n), __sakeAround: (n: number) => { const st = seats[n], c = counters[st.counter], x = st.mid.clone().sub(c.at).dot(c.along); return { plate: st.plate.clone(), soup: st.mid.clone().addScaledVector(c.along, -sauceSide(c, BAR_GATES[st.counter], x) * 1.15).addScaledVector(c.lay, PLACE.soup), drink: new THREE.Vector3(...drinkSpot(n, false)), cup: new THREE.Vector3(...drinkSpot(n, true)) } }, __runs: runs, __sitters: sitters, __tillCall: tillCall, __kitchenBlocks: () => kitchenBlocks(), __kitchenRoute: (a: THREE.Vector3, b: THREE.Vector3) => kitchenRoute(a, b), __kitchenRoom: () => kitchenOf(counters), __pickupSpot: () => pickupSpot, __homeOf: (wi: number) => homeOf(wi), __flat: (v: THREE.Vector3) => flat(v), __shown: shownRef, __guestGroups: groups, __guestClock: clock, __grateNow: () => { grateAt.current = -1e9 }, __waiterObjs: waiterObjs, __storeLane: storeLane })
 
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __runObjs: runObjs })
   shownRef.current = shown
@@ -5806,9 +5846,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 623: with an umbrella, the moment at the door is its closing and shaking out (UMB_DOOR_S); item 700, the stand in the genkan by
         // the shoe cupboard: then in, and a stop just in from the door beside it to stand it in it (UMB_PUT_S), as a genkan's is used)
         // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: set out from the street dry (their things settled then, gearFor) and it's started
-        // to rain on their way up: a folding one out of their bag and up over them as they walk (umbFoldBeat), and at the door closed and put
-        // in the stand as anyone's umbrella is)
-        if (!s.gear && !s.from && doorLead.len && raw0 < doorLead.waitD && RAIN_NOW.k > RAIN_GEAR) { s.gear = 'umbrella'; s.umbC = foldOf(s.id); s.umbSlot = -1; s.foldIn = 0 }
+        // to rain on their way up: a folding one out of their bag and up over them (umbFoldBeat), and at the door closed and put in the stand
+        // as anyone's umbrella is. Item 1764's review: only out past the eave (game/guests/eaveRain's rainCatch: under it they're dry, and go
+        // on in with nothing), and stood where it caught them till it's open (catchHoldS, below), then on: opened as they walked, one caught
+        // near the door had it cut off there by the door's own beat, from nothing in the hand to open in a frame. One not seen yet (held unseen
+        // at the start of their way while the one before is in, or still coming into sight over the earth's edge) has it up as they're seen,
+        // no beat and no sound. One at a cat out there as it came on, as they're up from it (guestCat's 'back', its walk back held meanwhile))
+        if (!s.gear && !s.from && doorLead.len) {
+          const c = rainCatch(s.cat && g ? doorZ(g.position) : DOOR_LANE.street - raw0, RAIN_NOW.k, false, s.lastD !== undefined && (s.fade ?? 1) > UMB_SEEN,
+            !!s.cat && s.cat.stage !== 'back')
+          if (c) { s.gear = 'umbrella'; s.umbC = foldOf(s.id); s.umbSlot = -1; s.foldIn = c === 'stop' ? 0 : catchHoldS(false); s.foldSaid = c === 'open' }
+        }
         const umbIn = s.gear === 'umbrella' && !s.from && !!doorLead.len
         // (item 832: the stop at the door once they've walked up to it from the street: the door's opened as they came (it ran while they
         // walked the last of the way), a beat there and in; with an umbrella, its closing there)
@@ -5924,18 +5972,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const bt = Math.max(0, s.t - (s.stepHold ?? 0) - doorLead.waitD / v), ga = gearAtOf(s), put = (rawDoor - doorLead.len) / v
           if (put <= UMB_PUT_S) {
             const pose = umbInBeat(bt <= UMB_DOOR_S ? bt : UMB_DOOR_S + Math.max(0, put), ga.pose)
-            // (item 1686, the owner's 「傘會被吹開花」: out in the street under it, a typhoon's gust hard enough the first time: blown inside out,
-            // most of them (game/guests/rainGear's umbBlowBeat); stood fighting it where it caught them, carried aside a step and leant over with it,
-            // then turned back the right way or furled, and on to the door at a hurry. Only once wholly in sight, just out from the door (those
-            // going out wait inside for them, doorWaits; the wind always toward the stone lantern, windNow's WIND_ALONG, clear of the bamboo))
-            blowAlong(s, g, ga, pose, raw0, doorLead.waitD, went)
             ga.umb = s.umbC ?? 0
-            // (item 1764: the folding one, coming out of their bag and opening as they walk; up to the door, it's as anyone's)
-            if (s.foldIn !== undefined && bt <= 0 && s.foldIn < FOLD_S) {
-              s.foldIn += tick(dt)
+            // (item 1764: the folding one, out of their bag and opened over them; item 1764's review: where the rain caught them out past the
+            // eave, their walk held meanwhile (catchHoldS), then on with it open: up to the door it's as anyone's, the door's beat (umbInBeat,
+            // from open and tip up) on from it. No typhoon's gust at it till it's open)
+            const foldS = catchHoldS(false)
+            if (s.foldIn !== undefined && s.foldIn < foldS) {
+              s.foldIn = Math.min(foldS, s.foldIn + tick(dt))
               umbFoldBeat(s.foldIn, pose)
+              if (s.foldIn < foldS) s.held = true
               if (s.foldIn < FOLD_AT) ga.umb = -1
               else if (!s.foldSaid) { s.foldSaid = true; umbrellaSound(g.getWorldPosition(GEAR_P), 'open') }
+            } else {
+              // (item 1686, the owner's 「傘會被吹開花」: out in the street under it, a typhoon's gust hard enough the first time: blown inside out,
+              // most of them (game/guests/rainGear's umbBlowBeat); stood fighting it where it caught them, carried aside a step and leant over with it,
+              // then turned back the right way or furled, and on to the door at a hurry. Only once wholly in sight, just out from the door (those
+              // going out wait inside for them, doorWaits; the wind always toward the stone lantern, windNow's WIND_ALONG, clear of the bamboo))
+              blowAlong(s, g, ga, pose, raw0, doorLead.waitD, went)
             }
             if (pose.reach > 0 && (s.umbSlot ?? -1) < 0) {
               const used = Array.from({ length: UMB_SLOTS }, (_, i) => shown.some((o) => o !== s && o.umbSlot === i))
@@ -6021,9 +6074,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!s.from && doorLead.len) {
           const A = CAT_ASK
           A.out = !!s.cat || (s.catRolled !== 'enter' && d > 0.45 && d < doorLead.waitD - 0.15)
-          A.angry = false; A.hurry = SHOP.hurry || !!s.gear
+          // (item 1764's review: none over to it in the rain; one at it as it came on has theirs up as they're up from it (above), stood by it
+          // till it's open, their walk back to their way held (A.dt))
+          A.angry = false; A.hurry = SHOP.hurry || !!s.gear || wetNow(RAIN_NOW.k)
           A.queue = A.out && !s.cat && (benchBusy(sitters.current) || othersComing(shown, s, doorLead.waitD))
-          A.v = v; A.dt = tick(dt); A.now = clock.current
+          A.v = v; A.dt = s.cat?.stage === 'back' && s.foldIn !== undefined && s.foldIn < catchHoldS(false) ? 0 : tick(dt); A.now = clock.current
           if (guestCat(s, g, 'enter', A)) onSay?.('guest', catWord(lang), s.id)
         }
         s.slippers = !!s.from || d > stepAt(path)
@@ -6636,10 +6691,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: raining as they go, stopped on the step out past the door, under the eave, where
         // those coming in close theirs (doorLead.waitD short of the street), their umbrella opened there, out of the stand or a folding one out of
         // their bag, and only then on out into it. They'd walked on out to the street first, furled or with nothing over them, and opened it
-        // there: the owner's screenshot, one by the bamboo in the rain with their umbrella furled. Both settled at the door, before they're here)
-        const eaveAt = lp.len - doorLead.waitD
-        const eaveHold = doorLead.len ? eaveHoldS(!!s.umbLeave, !!s.outWet, !!s.foldOut) * v : 0
-        const d = Math.max(0, Math.min(lp.len, Math.max(back, withPause(withPause(toDoor, inAt, inHold), eaveAt, eaveHold))))
+        // there: the owner's screenshot, one by the bamboo in the rain with their umbrella furled. Item 1764's review: settled as they come to
+        // that stop, by the rain then, and how long it is with it (`eaveS`, fixed then, so their walk never jumps): settled at the door inside,
+        // rain come on as they waited there had them out into it with nothing over them. Rain come on after, out past the eave, catches them
+        // where they are (below))
+        const eaveAt = lp.len - doorLead.waitD, toEave = withPause(toDoor, inAt, inHold)
+        if (doorLead.len && s.eaveS === undefined && toEave >= eaveAt - 0.005) {
+          const wet = wetNow(RAIN_NOW.k)
+          if (s.umbLeave) s.outWet = wet
+          s.foldOut = !s.umbLeave && s.gear !== 'coat' && wet
+          s.eaveS = eaveHoldS(!!s.umbLeave, !!s.outWet, !!s.foldOut)
+        }
+        const d = Math.max(0, Math.min(lp.len, Math.max(back, withPause(toEave, eaveAt, (s.eaveS ?? 0) * v))))
         // (item 1462: whoever's on their way in through it, the staff too, let by first, stood there, the last of their moment at it)
         if (toDoor < inAt) s.doorWait = 0
         else if (toDoor >= inAt + inHold - DOOR_SLIDE_S * v && toDoor < inAt + inHold && doorWaits(true, s.doorWait ?? 0)) {
@@ -6709,8 +6772,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const A = CAT_ASK, left = lp.len - d
           A.out = !!s.cat || (s.catRolled !== 'leave' && left < doorLead.waitD - 0.15 && left > 0.45)
           A.angry = A.out && !s.cat && guestsRef.current.find((x) => x.id === s.id)?.state === 'angry'
-          A.hurry = SHOP.hurry || !!s.gear; A.queue = false
-          A.v = v; A.dt = tick(dt); A.now = clock.current
+          // (item 1764's review: none over to it in the rain, nor under a folding one; one at it as it came on has theirs up as they're up from it
+          // (below), stood by it till it's open, their walk back to their way held (A.dt))
+          A.hurry = SHOP.hurry || !!s.gear || !!s.foldOut || wetNow(RAIN_NOW.k); A.queue = false
+          A.v = v; A.dt = s.cat?.stage === 'back' && lateUp(s) ? 0 : tick(dt); A.now = clock.current
           if (guestCat(s, g, 'leave', A)) onSay?.('guest', catWord(lang), s.id)
         }
         // (item 623, part three: then the raincoat: out of the left hand, shaken open, arms into it, the collar set)
@@ -6763,13 +6828,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // turned back; carried out furled, tip down; out past the door, raining, opened over them, dry held furled; then they go. The beat's
         // clock the time stood by the stand, held as they walk out, on by the time they've been out there; whether it's raining taken as
         // it's taken out, so one going to open it out there isn't let fade as they walk out to it)
+        // (item 1764's review: rain come on after they'd passed the stop under the eave dry, or while they were at a cat out there (as they're up
+        // from it), out past the eave with nothing over them: stopped where it caught them and theirs put up there, the stand's one in their
+        // hand opened (umbOutBeat on from where it was, furled, tip down) or a folding one out of their bag (catchHoldS), then on; one not seen
+        // (faded at the earth's edge) has it up at once, unheard. Held meanwhile as a queue holds them, their fade's clock with them (atStand))
+        if (doorLead.len && g && s.eaveS !== undefined) {
+          const c = rainCatch(doorZ(g.position), RAIN_NOW.k, s.gear === 'coat' || (!!s.umbLeave && !!s.outWet) || !!s.foldOut, (s.fade ?? 1) > UMB_SEEN,
+            !!s.cat && s.cat.stage !== 'back')
+          if (c) {
+            s.late = true
+            if (c === 'open') s.umbSaid = 3
+            if (s.umbLeave) { s.outWet = true; s.outT = c === 'stop' ? 0 : catchHoldS(true) } else { s.foldOut = true; s.foldT = c === 'stop' ? undefined : catchHoldS(false) }
+          }
+        }
+        if (lateUp(s)) s.held = true
         const take = s.umbLeave ? (toDoor - inAt) / v : -1
         if (s.umbLeave && g && take >= 0) {
           const ga = gearAtOf(s)
-          s.outWet ??= RAIN_NOW.k > RAIN_GEAR
           if (d >= eaveAt - 0.005) s.outT = s.outT === undefined ? 0 : s.outT + tick(dt)
           const ot = s.outT !== undefined ? UMB_TAKE_S + s.outT : Math.min(take, UMB_TAKE_S)
-          const pose = umbOutBeat(ot, s.outWet, ga.pose)
+          const pose = umbOutBeat(ot, !!s.outWet, ga.pose)
           ga.umb = s.umbC ?? 0
           ga.standAt = UMB_STAND.ready && (s.umbSlot ?? -1) >= 0 ? standGrip(s.umbSlot!, ga.standAt ?? new THREE.Vector3()) : null
           if (!pose.inStand && s.umbIn) { s.umbIn = false; if (ga.standAt) umbrellaSound(ga.standAt, 'out') }
@@ -6784,14 +6862,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         }
         // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: come in dry, going out into the rain with no umbrella in the stand and no raincoat:
-        // whether, fixed as they come up to the door (as the door's pull); out past it, stopped on the step, a folding one out of their bag, up
-        // over them and opened (game/guests/rainGear's umbFoldBeat), and only then on (and faded))
-        if (doorLead.len && s.foldOut === undefined && toDoor >= inAt) s.foldOut = !s.umbLeave && s.gear !== 'coat' && RAIN_NOW.k > RAIN_GEAR
+        // stopped on the step out past the door, under the eave (item 1764's review: whether, and how long, settled as they come to it, above),
+        // or where the rain caught them out past it (`late`), a folding one out of their bag, up over them and opened (game/guests/rainGear's
+        // umbFoldBeat), and only then on (and faded); its colour found once, as it comes out)
         if (s.foldOut && g && d >= eaveAt - 0.005) {
           const ga = gearAtOf(s)
           s.foldT = (s.foldT ?? -tick(dt)) + tick(dt)
+          s.foldC ??= foldOf(s.id)
           umbFoldBeat(s.foldT, ga.pose)
-          ga.umb = s.foldT >= FOLD_AT ? foldOf(s.id) : -1
+          ga.umb = s.foldT >= FOLD_AT ? s.foldC : -1
           ga.standAt = null
           if ((s.umbSaid ?? 0) < 3 && s.foldT >= FOLD_AT + 0.15) { s.umbSaid = 3; umbrellaSound(g.getWorldPosition(GEAR_P), 'open') }
         }
@@ -8537,7 +8616,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // two orders, and an order's kept till its customer's out of the door))
         const slot: 0 | 1 = taken(0, null) ? 1 : 0
         // (item 1764: come in the rain, or with it coming, their raincoat on)
-        const ck = getClock(), coat = visitorCoat(o.id, RAIN_NOW.k > RAIN_GEAR || !dryAhead(weatherOf(businessDay(ck.day, ck.minute)), ck.minute, visitAhead(!o.by || o.by === 'walk')))
+        const ck = getClock(), coat = visitorCoat(o.id, wetNow(RAIN_NOW.k) || !dryAhead(weatherOf(businessDay(ck.day, ck.minute)), ck.minute, visitAhead(!o.by || o.by === 'walk')))
         visitors.current.set(o.id, { id: o.id, rider: o.rider, order: o, phase: 'in', t: 0, fade: 0, fadeT: 0, pos: (doorLead.start ?? way.door).clone(), yaw: 0,
           wait: way.wait.clone(), slot, reach: 0, bow: 0, thankS: 0, lean: 0, leanAt: 0, hi: 0,
           gear: coat >= 0 ? { umb: -1, pose: newUmbPose(), standAt: null, coat, worn: true, coatPose: null, bundle: 0 } : null })
@@ -8575,6 +8654,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             v.side = v.wait.clone().add(counters[0].lay)
             v.cutVia = cutBy(way.door, v.wait, way.wait)
           }
+          // (item 1764's review: stood where the rain caught them out past the eave while a folding one's opened (below): their walk held)
+          if (v.late && (v.fold ?? 0) < catchHoldS(false)) v.t -= step
           const out = v.slot === 1 && v.via && !v.cut && !firstFree(v)
           if (v.slot === 1 && !out && !v.cut) v.slot = 0
           if (out && v.t * sp > doorLead.outD) v.t = doorLead.outD / sp
@@ -8582,18 +8663,34 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const by = v.cutVia ? [v.cutVia] : []
           const path = doorLead.len ? [...(v.via ? doorLead.via : doorLead.pts), way.door, ...by, v.wait] : [way.door, ...by, v.wait]
           const len = pathLength(path), raw = v.t * sp, doorD = v.via ? doorLead.viaWaitD : doorLead.waitD
-          const d = Math.min(len, doorLead.len ? withPause(raw, doorD, DOOR_STEP_IN_S * sp) : raw)
+          // (item 1764's review: come up under a folding one, their moment at the door its closing and putting back in their bag (rainGear's
+          // umbFoldAwayBeat, FOLD_AWAY_S): fixed before they're there, it's only put up out past the eave)
+          const doorS = v.fold !== undefined ? Math.max(DOOR_STEP_IN_S, FOLD_AWAY_S) : DOOR_STEP_IN_S
+          const d = Math.min(len, doorLead.len ? withPause(raw, doorD, doorS * sp) : raw)
           // (item 1393: one of the staff in the doorway just then let by first, stood at the door)
           // (item 1462: and whoever's on their way out through it)
-          if (doorLead.len && raw >= doorD && raw < doorD + DOOR_STEP_IN_S * sp && (staffAtDoor() || doorWaits(false, v.doorWait ?? 0))) { v.t -= step; v.doorWait = (v.doorWait ?? 0) + step }
+          if (doorLead.len && raw >= doorD && raw < doorD + doorS * sp && (staffAtDoor() || doorWaits(false, v.doorWait ?? 0))) { v.t -= step; v.doorWait = (v.doorWait ?? 0) + step }
           const { p, dir } = alongPath(path, d)
           onWay(visitorObjs.current.get(v.id), path, d, false, doorLead.len ? doorD : undefined, out ? doorLead.outD : undefined)
           v.pos.copy(p).setY(0)
           // (stood out there, turned to the door they're waiting to go in at)
           v.yaw = v.outside ? Math.atan2(doorLead.pts[1].x - v.pos.x, doorLead.pts[1].z - v.pos.z) : Math.atan2(dir.x, dir.z)
           v.fade = Math.min(1, d / 0.6 + v.t / FADE_S)
+          // (item 1764's review: their folding one: opened where the rain caught them, held up over them on in, and at the door closed and put
+          // away, gone from the hand)
+          if (v.fold !== undefined && v.gear) {
+            if (doorLead.len && raw >= doorD) {
+              const k = (raw - doorD) / sp
+              umbFoldAwayBeat(Math.min(k, FOLD_AWAY_S), v.gear.pose)
+              v.gear.umb = k < FOLD_AWAY_S ? v.foldC ?? 0 : -1
+              if ((v.foldSaid ?? 0) < 2 && k >= 0.2) { v.foldSaid = 2; const vg = visitorObjs.current.get(v.id); if (vg) umbrellaSound(vg.getWorldPosition(GEAR_P), 'close') }
+            } else foldUp(v, step)
+          }
           if (d >= len) {
             v.phase = 'wait'; v.t = 0
+            // (item 1764's review: theirs put away at the door)
+            v.fold = undefined; v.late = false
+            if (v.gear) v.gear.umb = -1
             // (item 1134: a word as they come up to the till (a rider's: the order they've come for), the cashier's answer a moment on)
             const hi = LINES[lang].takeoutHi(v.id, v.rider, v.order.by === 'call'), hearer = bagsIn() ? speakerOf(COUNTER_WHO[bagSeat()] || 'role:cashier') : null
             onSay?.('guest', hi, v.id)
@@ -8666,6 +8763,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else v.reach = v.takeAt ? 0 : Math.max(0, v.reach - step / TAKE_REACH_S)
           // (back out of the door with it, fading on the last stretch, and no quicker than FADE_S; item 832: out through the sliding door (a
           // moment just in from it as it's slid), down the steps and out over the bed to the street, faded there)
+          // (item 1764's review: stood where the rain caught them out past the eave while a folding one's opened (below): their walk held)
+          if (v.late && (v.fold ?? 0) < catchHoldS(false)) v.t -= step
           if (v.t >= v.thankS) {
             const by = v.cutVia ? [v.cutVia] : []
             const path = doorLead.len ? [v.wait, ...by, way.door, ...[...doorLead.pts].reverse()] : [v.wait, ...by, way.door]
@@ -8674,7 +8773,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // through its shut leaves), and held at it as it's slid open for them (DOOR_BOUND, the door's: stood still, it didn't know they
             // were going, and opened only as they set off again, their front in its leaves before it was open), till they're out past it)
             const stopAt = Math.max(0, len - doorLead.len - DOOR_PULL_BACK)
-            const d = Math.min(len, doorLead.len ? withPause(raw, stopAt, DOOR_SLIDE_S * sp) : raw)
+            // (item 1764's review: and as the customers (eaveHoldS), raining as they come out to the stop under the eave with nothing over them,
+            // stood there while a folding one's out of their bag and up, then on; whether, and how long, settled as they come to it)
+            const toEave = doorLead.len ? withPause(raw, stopAt, DOOR_SLIDE_S * sp) : raw, eaveAt = len - doorLead.waitD
+            if (doorLead.len && v.eaveS === undefined && toEave >= eaveAt - 0.005) {
+              v.eaveS = wetNow(RAIN_NOW.k) && v.fold === undefined && !(v.gear && v.gear.coat >= 0 && v.gear.worn) ? eaveHoldS(false, false, true) : 0
+              if (v.eaveS > 0) { v.gear ??= bareGear(); v.fold = Math.max(0, (toEave - eaveAt) / sp); v.foldC = foldOf(v.id); v.foldSaid = 0 }
+            }
+            const d = Math.min(len, doorLead.len ? withPause(toEave, eaveAt, (v.eaveS ?? 0) * sp) : raw)
             // (item 1462: whoever's on their way in through it let by first, stood there)
             if (raw < stopAt) v.doorWait = 0
             else if (doorLead.len && raw < stopAt + DOOR_SLIDE_S * sp && doorWaits(true, v.doorWait ?? 0)) { v.t -= step; v.doorWait = (v.doorWait ?? 0) + step }
@@ -8684,7 +8790,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             onWay(vg, path, d, false, doorLead.len ? stopAt : undefined)
             v.pos.copy(p).setY(0)
             v.yaw = Math.atan2(dir.x, dir.z)
-            if (len - d < fadeOver) v.fadeT += step
+            // (item 1764's review: their folding one coming out and opening, at the stop under the eave or where the rain caught them; not faded
+            // meanwhile)
+            if (v.fold !== undefined) foldUp(v, step)
+            if (len - d < fadeOver && !(v.fold !== undefined && v.fold < FOLD_S)) v.fadeT += step
             v.fade = Math.max(0, Math.min(1, Math.max((len - d) / fadeOver, 1 - v.fadeT / FADE_S)))
             if (d >= len && v.fade <= 0) { v.order.gone = true; visitors.current.delete(v.id); changed = true }
           }
@@ -8710,6 +8819,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (g.visible !== onGround > 0) g.visible = onGround > 0
           const shade = blobOf(g)
           if (shade) shade.userData.k = onGround
+        }
+        // (item 1764's review: out past the eave with nothing over them, coming in, stood out there for their turn, or going, as soon as it rains:
+        // stopped where they are, a folding one out of their bag and up (a rider's too), then on; one not seen yet has it up at once, unheard.
+        // Under the eave they're dry, and a raincoat on is enough)
+        if ((v.phase === 'in' || (v.phase === 'out' && v.t >= v.thankS)) && doorLead.len && v.fold === undefined) {
+          const c = rainCatch(doorZ(v.pos), RAIN_NOW.k, !!v.gear && v.gear.coat >= 0 && v.gear.worn, v.fade > UMB_SEEN)
+          if (c) { v.gear ??= bareGear(); v.fold = c === 'stop' ? 0 : catchHoldS(false); v.foldC = foldOf(v.id); v.foldSaid = c === 'open' ? 1 : 0; v.late = c === 'stop' }
         }
       }
       // (the stand: with someone at the counter, the first bag on it whose customer's waiting turned round for, taken up and brought round, and (its
@@ -14177,15 +14293,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1409: up at the till, their hand to the bag over the counter (`takeAt`), and a nod, the head alone: bowed, it went into the marble's edge)
     if (!c) visitorCalls.current.set(id, (c = {
       fade: () => visitors.current.get(id)?.fade ?? 0,
-      still: () => { const v = visitors.current.get(id); return !!v && ((v.phase === 'wait' && !v.moving) || v.phase === 'atTill' || (v.phase === 'out' && v.t < v.thankS) || (v.phase === 'in' && !!v.outside)) },
+      still: () => { const v = visitors.current.get(id); return !!v && ((v.phase === 'wait' && !v.moving) || v.phase === 'atTill' || (v.phase === 'out' && v.t < v.thankS) || (v.phase === 'in' && !!v.outside)
+        // (item 1764's review: and while a folding one's opened over them out before the shop)
+        || ((v.phase === 'in' || v.phase === 'out') && v.fold !== undefined && v.fold < FOLD_S)) },
       // (item 1403: and paying at the till, their hand where the payment has it (bar's PAY_REACH), as those sat in)
       reach: () => (PAY_REACH.id === id ? PAY_REACH.k : visitors.current.get(id)?.reach ?? 0),
       reachAt: () => (PAY_REACH.id === id ? PAY_REACH.at : visitors.current.get(id)?.takeAt ?? null),
       reachHand: (at) => { if (PAY_REACH.id === id) { PAY_REACH.hand.copy(at); PAY_REACH.handAt = performance.now(); PAY_REACH.follow?.(at) } },
       bow: () => { const v = visitors.current.get(id); return v && !v.takeAt ? v.bow : 0 },
       nod: () => { const v = visitors.current.get(id); return PAY_REACH.nodId === id ? PAY_REACH.nod : v?.takeAt ? v.bow : 0 },
-      // (item 1764: their raincoat, if they came in the rain)
+      // (item 1764: their raincoat, if they came in the rain; item 1764's review: or a folding umbrella)
       gear: () => visitors.current.get(id)?.gear ?? null,
+      // (item 1764's review: their bag not drawn while a folding umbrella's in their hand: FolkFigure holds both in the one hand (its `held`
+      // rides on the umbrella's), so it went up by their head with it; till it's carried in the other)
+      bagShown: () => (visitors.current.get(id)?.gear?.umb ?? -1) < 0,
     }))
     return c
   }
@@ -14586,7 +14707,7 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
 /** (item 1134) what a takeaway's figure reads frame by frame: how far they've faded in or out, whether they're stood still, their hand out for
  * the bag and their bow of thanks */
 type VisitorCalls = { fade: () => number; still: () => boolean; reach: () => number; reachAt: () => THREE.Vector3 | null; reachHand: (at: THREE.Vector3) => void; bow: () => number; nod: () => number
-  gear: () => GearAt | null }
+  gear: () => GearAt | null; bagShown: () => boolean }
 const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, calls, objs }: { id: number; rider: boolean; has: boolean; clock: { current: number }
   calls: VisitorCalls; objs: Held }) {
   // (item 1494: which of their hands to draw in said on it from the first, as the bench's)
@@ -14606,7 +14727,7 @@ const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, cal
         <Suspense fallback={null}>
           <FolkFigure id={id} eating={false} walking still={calls.still} clock={clock} fade={calls.fade} fit={FOLK_FIT} held={has ? bag : undefined} heldAt={bagAt}
             reach={calls.reach} reachAt={calls.reachAt} reachHand={calls.reachHand} bow={calls.bow} nod={calls.nod} phoneOften={rider} hat={hat} pack={pack}
-            gear={calls.gear} gearScale={1 / (FOLK_FIT * size * PEOPLE_SCALE)} />
+            gear={calls.gear} gearScale={1 / (FOLK_FIT * size * PEOPLE_SCALE)} heldShown={calls.bagShown} />
         </Suspense>
       </group>
     </group>

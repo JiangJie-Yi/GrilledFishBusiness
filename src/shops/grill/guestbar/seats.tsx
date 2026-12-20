@@ -161,9 +161,11 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   outT?: number; outWet?: boolean; gearAt?: GearAt
   /** (item 700) going out, whether they'll take their umbrella out of the stand at the stop just in from the door: fixed as they set off */
   umbLeave?: boolean
-  /** (item 1764) going out into the rain with nothing of theirs over them (come in dry): a folding one out of their bag on the step (fixed as
-   * they come up to the door), and how long since they stopped out there with it (s) */
-  foldOut?: boolean; foldT?: number
+  /** (item 1764) going out into the rain with nothing of theirs over them (come in dry): a folding one out of their bag on the step, and how
+   * long since they stopped out there with it (s), its colour (rainGear's foldOf, kept as it comes out). Fixed as they come to the stop under
+   * the eave (`eaveS`: how long they stand there opening theirs, this one or the stand's, 0 none), or out past it if the rain comes on after
+   * (`late`: stood where it caught them till theirs is open, game/guests/eaveRain's rainCatch) */
+  foldOut?: boolean; foldT?: number; foldC?: number; eaveS?: number; late?: boolean
   /** (item 1764) coming in: set out dry, rained on on the way up, a folding one out of their bag as they walk: how long since (s), and its
    * opening heard */
   foldIn?: number; foldSaid?: boolean

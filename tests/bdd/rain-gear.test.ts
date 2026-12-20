@@ -6,6 +6,7 @@ import {
   umbFoldBeat, foldOf, FOLD_AT, FOLD_S, VINYL, eaveHoldS, visitorCoat, visitAhead,
 } from '@/game/guests/rainGear'
 import { DOOR_GROUND, DOOR_STOPS, doorStandY } from '@/game/world/doorGround'
+import { dryAhead, type Weather } from '@/game/world/weather'
 import { DOOR_LANE } from '@/shops/grill/bar'
 
 const ids = Array.from({ length: 400 }, (_, i) => i + 1)
@@ -182,9 +183,18 @@ feature('雨天來拿外帶、外送的人穿雨衣（第 1764 項）', () => {
     then('每一位都有雨衣，顏色是大人的（不是兒童的黃色）', () => {
       for (const id of ids) { const c = visitorCoat(id, true); expect(c).toBeGreaterThanOrEqual(0); expect(c).not.toBe(2); expect(c).toBeLessThan(COAT_COLOURS.length) }
     })
-    and('打電話、用 app 訂的快好了才來，看接下來半小時；走進來點的要在店裡等現做，看接下來一小時', () => {
-      expect(visitAhead(false)).toBe(30)
-      expect(visitAhead(true)).toBe(60)
+    // (item 1764's review: what it does with the day's sky, not its numbers copied: a shower due at eight)
+    and('打電話、用 app 訂的快好了才來，只看他在的那一小段；走進來點的要在店裡等現做，看得比較遠', () => {
+      const shower = 20 * 60, w: Weather = { sky: 'cloudy', showers: [{ from: shower, to: shower + 100 }], hard: 1 }
+      const coatAt = (minute: number, walkIn: boolean) => visitorCoat(7, !dryAhead(w, minute, visitAhead(walkIn)))
+      // (three quarters of an hour before it: one walking in to wait for theirs is still there as it starts, one fetching theirs is gone)
+      expect(coatAt(shower - 45, true)).toBeGreaterThanOrEqual(0)
+      expect(coatAt(shower - 45, false)).toBe(-1)
+      // (twenty minutes before it, both; two hours before it, neither)
+      expect(coatAt(shower - 20, true)).toBeGreaterThanOrEqual(0)
+      expect(coatAt(shower - 20, false)).toBeGreaterThanOrEqual(0)
+      expect(coatAt(shower - 120, true)).toBe(-1)
+      expect(visitAhead(true)).toBeGreaterThan(visitAhead(false))
     })
   })
   scenario('天氣好：不穿', ({ then }) => {
