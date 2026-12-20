@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { RAIN_EASE, businessDay, flowFor, rainAt, rainGear, showerGap, weatherOf, type Weather } from '@/game/world/weather'
+import { RAIN_EASE, RAIN_GEAR, businessDay, dryAhead, flowFor, rainAt, rainGear, showerGap, weatherOf, type Weather } from '@/game/world/weather'
 
 const days = Array.from({ length: 600 }, (_, i) => i + 1)
 
@@ -83,6 +83,34 @@ feature('天氣（第 623 項）', () => {
       const rain = (w.ws as Weather[]).filter((x) => x.sky === 'rain').length / 2000
       expect(rain).toBeGreaterThan(0.13)
       expect(rain).toBeLessThan(0.21)
+    })
+  })
+})
+
+feature('下雨時倉儲不出門倒垃圾（第 1764 項）', () => {
+  // (a shower from 20:00 to 21:00, as hard as a day's gets)
+  const w: Weather = { sky: 'cloudy', showers: [{ from: 20 * 60, to: 21 * 60 }], hard: 1 }
+  scenario('雨還沒來、接下來一小時也不會下：可以出門', ({ then }) => {
+    then('18:00 起一小時都乾的', () => { expect(dryAhead(w, 18 * 60, 60)).toBe(true) })
+  })
+  scenario('雨快來了：一趟走不完就會淋到，不出門', ({ then }) => {
+    then('19:30 出門，一小時內 20:00 就開始下', () => { expect(dryAhead(w, 19 * 60 + 30, 60)).toBe(false) })
+  })
+  scenario('正在下：不出門；雨停、地上看不到雨了才去', ({ then, and }) => {
+    then('20:30 正在下', () => { expect(dryAhead(w, 20 * 60 + 30, 60)).toBe(false) })
+    and('21:00 雨停，之後一小時都乾的', () => {
+      expect(rainAt(w, 21 * 60)).toBeLessThan(RAIN_GEAR)
+      expect(dryAhead(w, 21 * 60, 60)).toBe(true)
+    })
+  })
+  scenario('過了午夜也照同一天的雨算', ({ given, then }) => {
+    given('一場 00:30 到 01:30 的雨（營業日的深夜）', (c) => { c.w = { sky: 'cloudy', showers: [{ from: 24 * 60 + 30, to: 25 * 60 + 30 }], hard: 1 } })
+    then('23:50 出門，一小時內就會下', (c) => { expect(dryAhead(c.w as Weather, 23 * 60 + 50, 60)).toBe(false) })
+  })
+  scenario('雨天整晚都在下：整晚都不出門', ({ given, then }) => {
+    given('一個雨天', (c) => { c.w = { sky: 'rain', showers: [{ from: 12 * 60, to: 36 * 60 }], hard: 0.55 } })
+    then('16:30 到 04:30 每半小時看一次都不乾', (c) => {
+      for (let m = 16 * 60 + 30; m <= 28 * 60 + 30; m += 30) expect(dryAhead(c.w as Weather, m % (24 * 60), 60)).toBe(false)
     })
   })
 })

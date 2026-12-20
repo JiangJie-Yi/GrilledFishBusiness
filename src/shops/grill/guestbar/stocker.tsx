@@ -24,7 +24,8 @@ import { newRoll } from '@/game/guests/restroom'
 import { bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorAt, doorOutOf, pathLength, seatsOf, type Counter, genkanY, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps, orderCase } from '@/game/stock/drinkStock'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
-import { DOOR_BOUND } from './shopFront'
+import { DOOR_BOUND, RAIN_NOW } from './shopFront'
+import { businessDay, dryAhead, RAIN_GEAR, weatherOf } from '@/game/world/weather'
 import { LANE_TAKEN } from './walking'
 import { laneClearOf, laneWaits } from '@/game/staff/storeLane'
 import { EARTH_Y, STAFF_SCALE } from './fixedSizes'
@@ -304,6 +305,18 @@ const BIN_HOLD = 0.55
 /** (item 1349) as the shop's left, how long he waits at most for the floor's staff to be done with the bar's close-up before taking the bins
  * out (ms from the leaving's start), and how long the night's shutting waits for him at them at most */
 const CLOSE_BIN_WAIT = 120000, CLOSE_BIN_HOLD = 200000
+/**
+ * (item 1764, the owner's 「下雨天人在外面應該要撐傘」) how many of the clock's minutes a trip out to the bins at the front takes at most (out
+ * of the front door, heaved in or sorted, back: about a minute at the clock's minute a second), and whether it's dry for that long: he goes
+ * out to them only then. Both his hands on the bag and the lids, there's none for an umbrella: in the rain the full bags wait in their bins
+ * (heaped at most: bins' OVER) till it's stopped, and as the shop's left in it, for the morning (the commute's walk home is through the door)
+ */
+const BIN_TRIP_MIN = 60
+const binsDry = () => {
+  if (RAIN_NOW.k >= RAIN_GEAR) return false
+  const c = getClock()
+  return dryAhead(weatherOf(businessDay(c.day, c.minute)), c.minute, BIN_TRIP_MIN)
+}
 /** (item 855) how far before the bins (the bar's units, square out from their fronts) he comes in to them from, and goes out from */
 const BIN_APPROACH = 0.3
 /** (item 859) how far from the bins he goes turned away from the sink's cabinet as he sets off, before turning on out */
@@ -1462,7 +1475,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       }
       const binLeft = ending && c.arrived && !c.trip && cb.n < 1
       const binWait = binLeft && BASKETS.busy && now - cb.from < CLOSE_BIN_WAIT
-      closeBinK = binLeft && !binWait && !SINK_BIN.out ? binAtClose(SINK_BIN.b) : null
+      closeBinK = binLeft && !binWait && !SINK_BIN.out && binsDry() ? binAtClose(SINK_BIN.b) : null
       // (shut: once back from what he was about, finishing up, then home; item 1393: the same for one off today)
       if (SHOP.leaving || who.off) {
         if (SHOP.leaving || c.trip) SHOP.walking.add(who.id)
@@ -1565,7 +1578,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           // (a roll changed only with a spare in stock; and the washrooms' paper towels and soap topped up from theirs, on the same round)
           rollSpares: Math.max(0, SUPPLIES.has(ROLL)), wcLow: { m: wcLow('m'), f: wcLow('f') },
           // (a bin by the sink full enough to empty (item 208), none of its bags out already)
-          bin: SINK_BIN.out ? null : binToEmpty(SINK_BIN.b),
+          // (item 1764: and dry out at the front for the trip there and back: binsDry)
+          bin: SINK_BIN.out || !binsDry() ? null : binToEmpty(SINK_BIN.b),
         })
         const ways = next?.kind === 'bin' ? binWays() : null
         if (next && !(next.kind === 'roll' && !wcs) && !(next.kind === 'bin' && !ways)) {
