@@ -9,16 +9,24 @@
 .fe-fire img { position: absolute; left: 0; top: 0; width: 800%; max-width: none; height: auto; will-change: transform; animation: fe-fire 1.7s step-end infinite; }
 .fish-emblem .fe-hearth { animation: fe-flare 2.3s ease-in-out infinite; }
 .fish-emblem .fe-lit { animation: fe-flare 1.7s ease-in-out infinite; }
-.fish-emblem .fe-heat { animation: fe-flare 3.1s ease-in-out infinite; }
+.fish-emblem .fe-breathe { animation: fe-breathe 3.4s ease-in-out infinite; }
 .fish-emblem .fe-cb { fill: url(#fe-coal); stroke: #0b0908; stroke-width: 0.7px; stroke-linejoin: round; }
+.fish-emblem .fe-cb.fe-far { fill: url(#fe-coalfar); }
+.fish-emblem .fe-face { fill: #1d1a18; stroke: #0b0908; stroke-width: 0.7px; stroke-linejoin: round; }
 .fish-emblem .fe-hot { fill: url(#fe-coalhot); }
-.fish-emblem .fe-ash { fill: none; stroke: #c9c1b6; stroke-width: 1.2px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
-.fish-emblem .fe-speck { fill: #ddd5ca; opacity: 0.45; }
-.fish-emblem .fe-facet { fill: #a39b92; opacity: 0.5; }
+.fish-emblem .fe-sheen { fill: none; stroke: #8d867e; stroke-width: 0.7px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.4; }
+.fish-emblem .fe-rim { fill: none; stroke: #ff9b4c; stroke-width: 0.9px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
+.fish-emblem .fe-groove { fill: none; stroke: #050403; stroke-width: 0.6px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
+.fish-emblem .fe-ash { fill: none; stroke: #e2dbd0; stroke-width: 1.4px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.62; }
 .fish-emblem .fe-crack { fill: none; stroke: #050403; stroke-width: 1.1px; stroke-linecap: round; stroke-linejoin: round; }
-.fish-emblem .fe-glow { fill: none; stroke: #ff9d44; stroke-width: 0.6px; stroke-linecap: round; stroke-linejoin: round; }
-.fish-emblem .fe-end { fill: #4b4641; stroke: #8a8279; stroke-width: 0.5px; }
-.fish-emblem .fe-end.fe-heat { fill: #ff8a36; stroke: #ffc27a; }
+.fish-emblem .fe-glow { fill: none; stroke: #ffa04a; stroke-width: 0.7px; stroke-linecap: round; stroke-linejoin: round; }
+.fish-emblem .fe-end { fill: #2e2a27; stroke: #9b948b; stroke-width: 0.6px; }
+.fish-emblem .fe-end.fe-hotend { fill: #f07c34; stroke: #ffb067; }
+.fish-emblem .fe-t1 { fill-opacity: clamp(0, (var(--done, 0) - 0.1) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.1) / 0.3, 1); }
+.fish-emblem .fe-t2 { fill-opacity: clamp(0, (var(--done, 0) - 0.35) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.35) / 0.3, 1); }
+.fish-emblem .fe-t3 { fill-opacity: clamp(0, (var(--done, 0) - 0.6) / 0.3, 1); stroke-opacity: clamp(0, (var(--done, 0) - 0.6) / 0.3, 1); }
+.fish-emblem .fe-flecks circle { opacity: 0; animation: fe-fleck 4.8s ease-out infinite; }
+.fish-emblem .fe-haze ellipse { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation: fe-haze 2.8s ease-out infinite; }
 .fish-emblem .fe-eye-raw { opacity: calc(1 - var(--fe-x)); }
 .fish-emblem .fe-eye-done { opacity: var(--fe-x); }
 .fish-emblem .fe-mouth-shut { opacity: calc(1 - var(--fe-cooked)); }
@@ -36,6 +44,9 @@
 .fish-emblem .fe-salt { opacity: calc(0.35 + var(--done, 0) * 0.6); }
 @keyframes fe-fire { 0% { transform: translate(0%, 0%); } 2.5% { transform: translate(-12.5%, 0%); } 5% { transform: translate(-25%, 0%); } 7.5% { transform: translate(-37.5%, 0%); } 10% { transform: translate(-50%, 0%); } 12.5% { transform: translate(-62.5%, 0%); } 15% { transform: translate(-75%, 0%); } 17.5% { transform: translate(-87.5%, 0%); } 20% { transform: translate(0%, -20%); } 22.5% { transform: translate(-12.5%, -20%); } 25% { transform: translate(-25%, -20%); } 27.5% { transform: translate(-37.5%, -20%); } 30% { transform: translate(-50%, -20%); } 32.5% { transform: translate(-62.5%, -20%); } 35% { transform: translate(-75%, -20%); } 37.5% { transform: translate(-87.5%, -20%); } 40% { transform: translate(0%, -40%); } 42.5% { transform: translate(-12.5%, -40%); } 45% { transform: translate(-25%, -40%); } 47.5% { transform: translate(-37.5%, -40%); } 50% { transform: translate(-50%, -40%); } 52.5% { transform: translate(-62.5%, -40%); } 55% { transform: translate(-75%, -40%); } 57.5% { transform: translate(-87.5%, -40%); } 60% { transform: translate(0%, -60%); } 62.5% { transform: translate(-12.5%, -60%); } 65% { transform: translate(-25%, -60%); } 67.5% { transform: translate(-37.5%, -60%); } 70% { transform: translate(-50%, -60%); } 72.5% { transform: translate(-62.5%, -60%); } 75% { transform: translate(-75%, -60%); } 77.5% { transform: translate(-87.5%, -60%); } 80% { transform: translate(0%, -80%); } 82.5% { transform: translate(-12.5%, -80%); } 85% { transform: translate(-25%, -80%); } 87.5% { transform: translate(-37.5%, -80%); } 90% { transform: translate(-50%, -80%); } 92.5% { transform: translate(-62.5%, -80%); } 95% { transform: translate(-75%, -80%); } 97.5% { transform: translate(-87.5%, -80%); } }
 @keyframes fe-flare { 0%, 100% { opacity: 0.86; } 18% { opacity: 1; } 34% { opacity: 0.78; } 52% { opacity: 0.95; } 70% { opacity: 0.8; } 84% { opacity: 1; } }
+@keyframes fe-breathe { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
+@keyframes fe-fleck { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 0.95; } 100% { opacity: 0; transform: translate(var(--dx, 0), -24px); } }
+@keyframes fe-haze { 0% { opacity: 0; transform: translateY(2px) scale(0.8, 0.7); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px) scale(1.15, 1.6); } }
 @keyframes fe-spark { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -70px); } }
 @keyframes fe-sea { to { transform: translateX(-22px); } }
 @keyframes fe-roll { 50% { transform: translateY(-3px); } }
