@@ -6,10 +6,13 @@ import { inkModel } from '@/scene/render/inkHull'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
-import { SIGN_FONT } from '@/scene/props/signFont'
+import { NO_RAY } from '@/scene/interact/pickable'
+import { heard, inView } from '@/scene/interact/sfx'
+import { replaces } from '@/scene/kit/hot'
 import { dialOf, kwhText, m3Text, todayOf } from '@/game/money/utilities'
 import { METER_LIVE } from '@/shops/grill/bar'
 import { ON_LANG } from '@/shops/grill/dining/ambient'
+import { coolerDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { moneyFine } from '@/data/currency'
 
 /**
@@ -18,8 +21,10 @@ import { moneyFine } from '@/data/currency'
  * - ElecMeter: the electricity meter on the front wall (the owner's: 「增加一個水表」「電表才對」), a smart meter in a grey steel cabinet
  *   with a window, a seal at its latch, its cable down a conduit from above: its readout counting up the kWh, its pulse light blinking
  *   with the power drawn (fast while the shop's open, slow with only the fridges going after it shuts)
- * - WaterMeter: the water meter in the yard behind (「水表放後院」), a brass one on the main in a little concrete box, its lid propped open:
- *   its wheels counting the m³ and litres, its red pointer turning with the water run (the washing up, the rice, a flush, a cup drawn)
+ * - WaterMeter: the water meter in the yard behind (「水表放後院」), a brass one on the main down in a concrete box sunk in the earth
+ *   (item 1779, the owner's 「水表這樣很怪」 of the box standing on it, its lid propped open), its blue lid shut on its rim and swung open
+ *   as it's pointed at: its wheels counting the m³ and litres, its red pointer turning with the water run (the washing up, the rice, a
+ *   flush, a cup drawn)
  * Pointed at, each says what's gone through it today and what that's cost. blender/meters.py makes both (elecMeter.glb, waterMeter.glb).
  */
 /** the size the meters are drawn at (their metres to the room's units): the room's doors' and fridges' own, as the water dispenser's */
@@ -114,31 +119,128 @@ LED_MAT.name = 'ElecLedRed'
  * no more than 4 */
 const blinkRate = (watts: number) => Math.min(4, (watts / 1000) * 1.2)
 
-// ---- the water meter: its dial (the picture's upper half) and its lid's face (the lower half)
+// ---- the water meter: its dial (WaterDial, under the bezel's opening) and its lid (WaterLid: the words cast in its top, the ribs under
+// it), a picture each (item 1779): the dial's drawn again as the count goes up, the lid's only as the page's language is switched
 const PIC = 256
-const WATER_PIC = livePicture(PIC, PIC * 2)
+const WATER_PIC = livePicture(PIC, PIC)
+/** the dial's marks and wheels drawn this much of its picture, about its middle: the bezel's opening (0.040) over the dial's edge (0.046) */
+const DIAL_K = 0.86
+const LID_PIC = 512
+const WATER_LID = livePicture(LID_PIC, LID_PIC)
+/** the rows the lid's top takes (blender/meters.py's TOP_ROWS: the picture's width over the lid's, 0.372, its depth 0.252), its hinge at
+ * the top row; under them its underside (x 0-236, rows 350-510, its front edge at the top) and its edges' plain patch */
+const LID_TOP = Math.round((LID_PIC * 0.252) / 0.372)
 const LID_WORDS: Record<string, string> = { zh: '水表', ja: '量水器', en: 'WATER' }
+/** the words' letters: a heavy gothic, as a moulded lid's are */
+const LID_FONT: Record<string, string> = {
+  zh: '"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif',
+  ja: '"Noto Sans JP", "Yu Gothic", "Meiryo", "Hiragino Sans", sans-serif',
+  en: '"Arial Black", "Arial", sans-serif',
+}
+/** numbers from a seed, the same each time (the lid's wear the same at every load) */
+const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
+/** a shape moulded in relief: drawn as its shadow (down and to the right), its lit edge (up and to the left), then its face over them */
+function relief(g: CanvasRenderingContext2D, shape: () => void, face: string, lit: string, shade: string, d = 2) {
+  g.save(); g.translate(d, d); g.fillStyle = shade; shape(); g.restore()
+  g.save(); g.translate(-d * 0.6, -d * 0.6); g.fillStyle = lit; shape(); g.restore()
+  g.fillStyle = face; shape()
+}
+function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath(); g.roundRect(x, y, w, h, r); g.fill()
+}
+/** (item 1779) the lid: blue moulded plastic, as a yard's meter box in Taiwan has (Japan's 量水器 lids too): its rim, its studs against
+ * slipping, its raised panel with the words and the water's way, the notch it's lifted by at its front, its hinge's knuckles at the back,
+ * earth and scuffs on it; under it, its ribs */
 function drawWaterLid() {
-  const { g } = WATER_PIC, y0 = PIC
-  // (the lid's iron grey, its cast diamonds, the words cast in it raised and paler)
-  g.fillStyle = '#5c6064'; g.fillRect(0, y0, PIC, PIC)
-  g.strokeStyle = '#4e5256'; g.lineWidth = 3
-  for (let k = -PIC; k < PIC * 2; k += 22) {
-    g.beginPath(); g.moveTo(k, y0); g.lineTo(k + PIC, y0 + PIC); g.stroke()
-    g.beginPath(); g.moveTo(k + PIC, y0); g.lineTo(k, y0 + PIC); g.stroke()
+  const { g } = WATER_LID, W = LID_PIC, H = LID_TOP
+  const rnd = seeded(1779)
+  const BASE = '#2f6aab', FACE = '#3574b8', LIT = '#5d95d0', SHADE = '#1d4a7e'
+  g.fillStyle = BASE; g.fillRect(0, 0, LID_PIC, LID_PIC)
+  // (its rim: lit along the back and the left, shaded along the front and the right, a groove inside it)
+  g.fillStyle = '#4682c3'; g.fillRect(0, 0, W, 12); g.fillRect(0, 0, 12, H)
+  g.fillStyle = '#24578f'; g.fillRect(0, H - 12, W, 12); g.fillRect(W - 12, 0, 12, H)
+  g.strokeStyle = SHADE; g.lineWidth = 2; g.strokeRect(15, 15, W - 30, H - 30)
+  g.strokeStyle = LIT; g.lineWidth = 1; g.strokeRect(17.5, 17.5, W - 35, H - 35)
+  // (the studs over it all but the panel)
+  const panel = { x: 96, y: 70, w: W - 192, h: 196 }
+  for (let row = 0, y = 30; y < H - 34; row++, y += 19) {
+    for (let x = 30 + (row % 2) * 9.5; x < W - 34; x += 19) {
+      if (x > panel.x - 16 && x < panel.x + panel.w + 6 && y > panel.y - 16 && y < panel.y + panel.h + 6) continue
+      relief(g, () => g.fillRect(x, y, 9, 9), FACE, LIT, SHADE, 1.5)
+    }
   }
-  g.fillStyle = '#5c6064'; g.fillRect(40, y0 + 78, PIC - 80, 100)
-  g.strokeStyle = '#7c8186'; g.lineWidth = 4; g.strokeRect(40, y0 + 78, PIC - 80, 100)
+  // (the panel, raised, the words cast in it raised again, the water's way under them)
+  relief(g, () => roundRect(g, panel.x, panel.y, panel.w, panel.h, 18), FACE, LIT, SHADE, 2.5)
   const lang = pageLang(), word = LID_WORDS[lang] ?? LID_WORDS.zh
-  g.fillStyle = '#8b9095'; g.textAlign = 'center'; g.textBaseline = 'middle'
-  g.font = lang === 'en' ? `bold 44px "Arial", sans-serif` : `bold 60px ${SIGN_FONT}`
-  g.fillText(word, PIC / 2, y0 + 130, PIC - 100)
+  g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.font = lang === 'en' ? `900 82px ${LID_FONT.en}` : `900 ${lang === 'ja' ? 92 : 112}px ${LID_FONT[lang] ?? LID_FONT.zh}`
+  relief(g, () => g.fillText(word, W / 2, panel.y + 82, panel.w - 36), '#3d7fc4', '#6ea3da', '#173f6e', 2.5)
+  relief(g, () => {
+    const y = panel.y + 160
+    g.fillRect(W / 2 - 62, y - 5, 96, 10)
+    g.beginPath(); g.moveTo(W / 2 + 30, y - 15); g.lineTo(W / 2 + 62, y); g.lineTo(W / 2 + 30, y + 15); g.closePath(); g.fill()
+  }, '#3d7fc4', '#6ea3da', '#173f6e', 2)
+  // (the notch at its front it's lifted by: sunk, its shadow inside its top edge)
+  g.fillStyle = '#163a64'; roundRect(g, W / 2 - 32, H - 34, 64, 18, 8)
+  g.fillStyle = '#0f2b4c'; roundRect(g, W / 2 - 32, H - 34, 64, 7, 4)
+  g.fillStyle = '#4d86c2'; g.fillRect(W / 2 - 26, H - 17, 52, 2)
+  // (its hinge's two knuckles at the back)
+  for (const x of [92, W - 152]) {
+    g.fillStyle = '#23517f'; g.fillRect(x, 0, 60, 13)
+    g.fillStyle = '#5b8fc4'; g.fillRect(x, 2, 60, 2)
+    g.fillStyle = '#163a60'; g.fillRect(x, 11, 60, 2)
+  }
+  // (worn: darker at its edges where the earth's trodden in, earth in specks, a few light scuffs, the sun's fade in its middle)
+  const edge = (x0: number, y0: number, x1: number, y1: number, x: number, y: number, w: number, h: number) => {
+    const gr = g.createLinearGradient(x0, y0, x1, y1)
+    gr.addColorStop(0, 'rgba(48, 36, 24, 0.32)'); gr.addColorStop(1, 'rgba(48, 36, 24, 0)')
+    g.fillStyle = gr; g.fillRect(x, y, w, h)
+  }
+  edge(0, 0, 0, 40, 0, 0, W, 40); edge(0, H, 0, H - 46, 0, H - 46, W, 46)
+  edge(0, 0, 40, 0, 0, 0, 40, H); edge(W, 0, W - 40, 0, W - 40, 0, 40, H)
+  const sun = g.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, W / 2)
+  sun.addColorStop(0, 'rgba(255, 255, 255, 0.06)'); sun.addColorStop(1, 'rgba(255, 255, 255, 0)')
+  g.fillStyle = sun; g.fillRect(0, 0, W, H)
+  for (let i = 0; i < 170; i++) {
+    // (more of them near its edges)
+    const ex = rnd(), ey = rnd()
+    const x = ex < 0.5 ? (ex * 2) ** 2.2 * (W / 2) : W - ((1 - ex) * 2) ** 2.2 * (W / 2)
+    const y = ey < 0.5 ? (ey * 2) ** 1.6 * (H / 2) : H - ((1 - ey) * 2) ** 1.6 * (H / 2)
+    g.fillStyle = `rgba(${86 + rnd() * 30 | 0}, ${66 + rnd() * 20 | 0}, ${42 + rnd() * 14 | 0}, ${0.3 + rnd() * 0.35})`
+    g.beginPath(); g.arc(x, y, 0.7 + rnd() * 1.8, 0, Math.PI * 2); g.fill()
+  }
+  g.lineWidth = 1.2
+  for (let i = 0; i < 16; i++) {
+    const x = 40 + rnd() * (W - 80), y = 36 + rnd() * (H - 72), a = rnd() * Math.PI, l = 10 + rnd() * 30
+    g.strokeStyle = `rgba(205, 225, 245, ${0.12 + rnd() * 0.12})`
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke()
+  }
+  // (its underside: darker, its skirt round it, its ribs in thirds each way, damp earth at its hinge's end)
+  const U = { x: 0, y: 350, w: 236, h: 160 }
+  g.fillStyle = '#28588d'; g.fillRect(U.x, U.y, U.w, U.h)
+  g.strokeStyle = '#1b406a'; g.lineWidth = 8; g.strokeRect(U.x + 4, U.y + 4, U.w - 8, U.h - 8)
+  for (const k of [1, 2]) {
+    relief(g, () => g.fillRect(U.x + (U.w * k) / 3 - 3, U.y + 8, 6, U.h - 16), '#2e64a0', '#4a80bd', '#163a62', 1.5)
+    relief(g, () => g.fillRect(U.x + 8, U.y + (U.h * k) / 3 - 3, U.w - 16, 6), '#2e64a0', '#4a80bd', '#163a62', 1.5)
+  }
+  const damp = g.createLinearGradient(0, U.y + U.h, 0, U.y + U.h - 50)
+  damp.addColorStop(0, 'rgba(52, 40, 26, 0.45)'); damp.addColorStop(1, 'rgba(52, 40, 26, 0)')
+  g.fillStyle = damp; g.fillRect(U.x, U.y + U.h - 50, U.w, 50)
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = `rgba(70, 54, 36, ${0.3 + rnd() * 0.3})`
+    g.beginPath(); g.arc(U.x + rnd() * U.w, U.y + U.h - (rnd() ** 1.5) * 60, 0.8 + rnd() * 1.6, 0, Math.PI * 2); g.fill()
+  }
+  // (its edges: plain blue)
+  g.fillStyle = '#2c64a2'; g.fillRect(300, 410, 180, 40)
+  WATER_LID.tex.needsUpdate = true
 }
 function drawWaterDial(whole: string, litres: string) {
   const { g } = WATER_PIC, c = PIC / 2
-  // (the dial: white, its rim's shadow, its ten marks round for the pointer (a turn ten litres), the wheels' window: black for the m³,
-  // red for the litres)
+  // (the register's dark inside round it; then the dial, a little smaller than its picture: white, its rim's shadow, its ten marks round
+  // for the pointer (a turn ten litres), the wheels' window: black for the m³, red for the litres)
+  g.setTransform(1, 0, 0, 1, 0, 0)
   g.fillStyle = '#2a2c2e'; g.fillRect(0, 0, PIC, PIC)
+  g.setTransform(DIAL_K, 0, 0, DIAL_K, c * (1 - DIAL_K), c * (1 - DIAL_K))
   g.fillStyle = '#f2f1ec'; g.beginPath(); g.arc(c, c, c - 2, 0, Math.PI * 2); g.fill()
   g.strokeStyle = '#2a2c2e'; g.lineWidth = 3
   for (let i = 0; i < 10; i++) {
@@ -153,17 +255,30 @@ function drawWaterDial(whole: string, litres: string) {
   digits(g, litres, 36 + 5 * 23 + 2, 152, 23, 36, '#ffffff', '#b21c16', `bold 28px "Consolas", "Courier New", monospace`)
   g.fillStyle = '#2a2c2e'; g.font = `bold 16px "Arial", sans-serif`
   g.fillText('m³', c, 208)
+  g.setTransform(1, 0, 0, 1, 0, 0)
   WATER_PIC.tex.needsUpdate = true
 }
 const WATER_PIC_MAT = new THREE.MeshToonMaterial({ map: WATER_PIC.tex })
 WATER_PIC_MAT.name = 'WaterMeterPic'
+const WATER_LID_MAT = new THREE.MeshToonMaterial({ map: WATER_LID.tex })
+WATER_LID_MAT.name = 'WaterLidPic'
+/**
+ * (item 1779) the earth's hole over the pit (WaterHole): depth only, no colour, drawn after everything solid (renderOrder 1, after what's in
+ * the pit, which it doesn't hide: it's drawn over them, nearer, writing only how near it is). The earth (guestbar/ground's ShopGround) is
+ * drawn see-through and after the solid (transparent, no depth of its own), the ground's shadow too: both lie a few millimetres under it,
+ * and in the hole they're kept off what's in the pit. Were the earth made solid, the pit would be covered over
+ */
+const HOLE_MAT = new THREE.MeshBasicMaterial({ colorWrite: false })
+HOLE_MAT.name = 'WaterHoleMask'
 if (typeof document !== 'undefined') {
   drawElec(kwhText(dialOf(METER_LIVE.meter).kwh))
   drawWaterLid()
   const r = m3Text(dialOf(METER_LIVE.meter).m3)
   drawWaterDial(r.whole, r.litres)
-  // (the lid's words in the page's language as it's switched)
-  ON_LANG.add(() => { drawWaterLid(); WATER_PIC.tex.needsUpdate = true })
+  // (the lid's words in the page's language as it's switched; taken off again by the next copy of this module, a hot update's)
+  const relang = () => drawWaterLid()
+  ON_LANG.add(relang)
+  replaces(import.meta.hot, () => { ON_LANG.delete(relang) })
 }
 
 /** a meter's label as it's pointed at: worked out then, from what it's counted today (no tag drawn in edit mode) */
@@ -239,11 +354,56 @@ export function ElecMeter() {
   )
 }
 
-/** the water meter in the yard behind (its foot's middle on the ground at the origin, its front toward +z) */
+/** (item 1779) the lid's swing (radians, its front up about its hinge) open: a little past standing, leaning back on its hinge */
+const LID_OPEN = 1.75
+/** how long it stays open after the pointer's left it (s) */
+const LID_HOLD = 1
+/** its spring open: quick (some 0.28 s to the top of its swing), a little over and back (some 5%), still in 0.4 s */
+const LID_W = 15.7, LID_Z = 0.7
+/** shutting, let fall (rad/s², lying flat: its weight's lever is longest there, cos of its angle; standing, a push at least) */
+const LID_FALL = 60
+/** how much of its speed it keeps coming back up off the rim; slower than LID_STOP (rad/s) it lies still */
+const LID_BOUNCE = 0.28, LID_STOP = 0.9
+const LID_AT = new THREE.Vector3()
+/** the lid coming down on its rim, heard where it is (as loud as it's near and hard: a knock and the click of its edge), not out of view */
+function lidKnock(lid: THREE.Object3D, speed: number) {
+  lid.getWorldPosition(LID_AT)
+  if (!inView(LID_AT)) return
+  coolerDoorSound(false, heard(LID_AT).near * Math.min(1, speed / 10), true)
+}
+/** (item 1779) what the tag's measured over: where the lid stands open (its tag over that, not over the pit it opens), none of it drawn */
+const TIP_REACH = new THREE.BoxGeometry(0.42, 0.3, 0.065).translate(0, 0.15, -0.1425)
+
+/**
+ * The water meter in the yard behind (the earth's level at the origin, its front toward +z): its box sunk in the earth, its lid shut on its
+ * rim; pointed at, its lid swings open about its hinge (sprung, a little over and back), the meter down in the pit seen, its pointer
+ * turning and its wheels counting; a second after the pointer's gone, it's let fall shut, a knock and a little bounce
+ */
 export function WaterMeter() {
-  const { model, apart } = useModel(WATER_URL, 'WaterMeter', { WaterMeterPic: WATER_PIC_MAT }, /^Water(Pipe|BodyPipe)$/, ['WaterPointer'])
-  const pointer = apart[0]
+  const { model, apart } = useModel(WATER_URL, 'WaterMeter', { WaterMeterPic: WATER_PIC_MAT, WaterLidPic: WATER_LID_MAT, WaterHoleMask: HOLE_MAT },
+    /^Water(Pipe|BodyPipe|PitFloor)$/, ['WaterPointer', 'WaterLid'])
+  const [pointer, lid] = apart
+  // (made with the model, before it's batched: the hole drawn after what's in the pit, no ray on it (the pointer's on what's under it); the
+  // lid's line its own, as it swings out of the batch's; and what the tag's measured over)
+  const reach = useMemo(() => {
+    const hole = model.getObjectByName('WaterHole')
+    if (hole) { hole.renderOrder = 1; hole.raycast = NO_RAY }
+    if ((lid as THREE.Mesh).isMesh) { lid.receiveShadow = true; inkModel(lid, () => false, { width: 0.0015, weld: true }) }
+    const m = new THREE.Mesh(TIP_REACH, HOLE_MAT)
+    m.name = 'WaterTipReach'
+    m.visible = false
+    m.raycast = NO_RAY
+    return m
+  }, [model, lid])
   const shown = useRef({ m3: -1, text: '' })
+  const swing = useRef({ over: false, away: LID_HOLD, a: 0, v: 0 })
+  const says = useMemo(() => ({
+    onPointerOver: (e: { stopPropagation: () => void; camera: THREE.Camera; nativeEvent: Event }) => {
+      swing.current.over = true
+      WATER_SAYS.onPointerOver({ stopPropagation: () => e.stopPropagation(), eventObject: reach, camera: e.camera, nativeEvent: e.nativeEvent })
+    },
+    onPointerOut: () => { swing.current.over = false; WATER_SAYS.onPointerOut() },
+  }), [reach])
   useFrame((_, dt) => {
     const s = shown.current, want = dialOf(METER_LIVE.meter).m3
     s.m3 = s.m3 < 0 || Math.abs(want - s.m3) > 0.05 ? want : s.m3 + (want - s.m3) * Math.min(1, dt * 1.2)
@@ -251,11 +411,35 @@ export function WaterMeter() {
     pointer.rotation.y = -((s.m3 * 1000) % 10) / 10 * Math.PI * 2
     const r = m3Text(s.m3), text = r.whole + r.litres
     if (text !== s.text) { s.text = text; drawWaterDial(r.whole, r.litres) }
+    // (the lid: open while it's pointed at (not in edit mode, nor with the owner carried) and a second after, then let fall)
+    const L = swing.current
+    L.away = L.over && !HOVER.paused && !HOVER.carry ? 0 : L.away + dt
+    const open = L.away < LID_HOLD
+    if (open ? Math.abs(L.a - LID_OPEN) < 1e-4 && Math.abs(L.v) < 1e-3 : L.a === 0 && L.v === 0) return
+    // (in steps of no more than a 240th of a second: the spring's stiff; a long frame (the tab away) taken as a twentieth)
+    for (let left = Math.min(dt, 0.05); left > 0; left -= 1 / 240) {
+      const h = Math.min(left, 1 / 240)
+      if (open) {
+        L.v += (LID_W * LID_W * (LID_OPEN - L.a) - 2 * LID_Z * LID_W * L.v) * h
+        L.a += L.v * h
+        continue
+      }
+      L.v -= LID_FALL * Math.max(Math.cos(L.a), 0.3) * h
+      L.a += L.v * h
+      if (L.a > 0) continue
+      const hit = -L.v
+      L.a = 0
+      L.v = hit > LID_STOP ? hit * LID_BOUNCE : 0
+      if (hit > 0.5) lidKnock(lid, hit)
+    }
+    lid.rotation.x = -L.a
   })
   return (
-    <group name="look-watermeter">
-      <StaticBatch plain><group {...WATER_SAYS}><primitive object={model} /></group></StaticBatch>
+    <group name="look-watermeter" {...says}>
+      <StaticBatch plain><primitive object={model} /></StaticBatch>
+      <primitive object={lid} />
       <primitive object={pointer} />
+      <primitive object={reach} />
     </group>
   )
 }
