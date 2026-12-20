@@ -15,7 +15,9 @@ import { type DrinkId } from '@/shops/grill/bar'
 import { PLATE_R } from './tuning'
 import { type CrewAt } from './kitchen'
 import { wareOnce } from './tools'
-import { type Looks, type Bites } from './pieceLook'
+// (item 1795: types only, so not an import when it runs: as `import { type … }` it stayed one (tsconfig's verbatimModuleSyntax) and piece.tsx
+// and pieceLook.tsx, each importing the other, ran each other again in hot updates, a page reload now and then as a circular import)
+import type { Looks, Bites } from './pieceLook'
 import type { PlateSpot } from '@/game/service/plateSize'
 
 /** something on the table drawn only while `holds` says it holds something (a plate, a side dish: brought from the dish cabinet when it's
