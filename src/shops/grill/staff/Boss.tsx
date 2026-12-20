@@ -274,7 +274,7 @@ import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { tongsOpen } from '@/game/staff/tongsBeat'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
-import { holdTongs, restTongs } from './bossTongs'
+import { TONGS_AIM, TONGS_TIP, holdTongs, openOn, restTongs } from './bossTongs'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -751,7 +751,14 @@ const STIR_LIFT = 0.08
 const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return STIR_LIFT * Math.sin(Math.PI * k) }
 /** scratch for his tongs in his hand (item 1732): where the old pair was held, in their parent's frame */
 const TONGS_POS = new THREE.Vector3(), TONGS_OFF = new THREE.Vector3(-0.02, 0, 0.02), TONGS_ROT = new THREE.Euler(), TONGS_Q = new THREE.Quaternion(),
-  TONGS_ONE = new THREE.Vector3(1, 1, 1), TONGS_M = new THREE.Matrix4()
+  TONGS_ONE = new THREE.Vector3(1, 1, 1), TONGS_M = new THREE.Matrix4(), TONGS_AT = new THREE.Vector3(), TONGS_UP = new THREE.Vector3(0, 1, 0),
+  TONGS_G = new THREE.Vector3(), TONGS_H = new THREE.Vector3(), TONGS_PALM = new THREE.Vector3(), TONGS_BODY = new THREE.Vector3()
+/** (item 1732) reaching with his tongs to what he takes up or sets down: their teeth to it, coming down onto it at this angle (radians under
+ * level) if his hand can stay this far over the table's top (the world's), and his hand no further out from where it holds them carrying
+ * than this (his model's frame: an arm's length, not into the fire) */
+const TONGS_DIP = 0.6, TONGS_OVER = 0.1, TONGS_ARM = 0.6
+/** (item 1732) how quickly his hand eases out to where his tongs reach (a frame's step, per second) */
+const TONGS_RATE = 30
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
 const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 /** how far in from the futon's foot his feet go as he lies down, so his head comes to the pillow (the bar's units) */
@@ -5542,6 +5549,27 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // world as Roasting has them (OWNER_GRILL.handY))
       wantR = wantL = Number.isFinite(OWNER_GRILL.handY) ? OWNER_GRILL.handY : at(OWNER_GRILL.hold ? 0.2 : 0.1)
       if (OWNER_GRILL.hold) { R.set(-0.07, 0, 0.3); L.set(0.07, 0, 0.3) } else { R.set(-0.05, 0, 0.34); L.set(0.06, 0, 0.3) }
+      // (item 1732: with his tongs, his right hand out where their teeth come to it from over it at TONGS_DIP (as far over the table's top
+      // as his hand must stay, the teeth not past it), his left at his chest; held as he carries it)
+      if (TONGS_TIP.on && TORCH.who !== 'owner' && parts.handR && palm.current && m.parent) {
+        L.set(0.08, 0, 0.18); wantL = at(0.12)
+        if (TONGS_AIM.aim) {
+          const len = TONGS_TIP.reach, a = TONGS_AIM.at
+          m.getWorldPosition(TONGS_BODY)
+          TONGS_H.set(a.x - TONGS_BODY.x, 0, a.z - TONGS_BODY.z).normalize()
+          const dy = Math.min(len * 0.95, Math.max(len * Math.sin(TONGS_DIP), OWNER_GRILL.top + TONGS_OVER - a.y))
+          const h = Math.sqrt(Math.max(0, len * len - dy * dy))
+          TONGS_G.copy(a).addScaledVector(TONGS_H, -h).setY(a.y + dy)
+          // (the palm where that puts the grip: as far from it as it is now)
+          parts.handR.updateWorldMatrix(true, false)
+          TONGS_PALM.copy(TONGS_G).add(parts.handR.localToWorld(HAND_AT.copy(palm.current)).sub(TONGS_TIP.grip))
+          palmAt(parts.handR, palm.current, TONGS_PALM, R)
+          // (no further out than an arm's length from where he carries them)
+          const dx = R.x + 0.07, dz = R.z - 0.3, d = Math.hypot(dx, dz)
+          if (d > TONGS_ARM) { R.x = -0.07 + (dx * TONGS_ARM) / d; R.z = 0.3 + (dz * TONGS_ARM) / d }
+          wantR = NaN
+        }
+      }
     } else if (act === 'dab') {
       // (the right hand out over the fire: the fingers rubbing salt off in quick little flicks, a brush drawn to and fro, a spoon tapped;
       // the left held at his chest)
@@ -5711,7 +5739,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       overTo(R, reachFrom.current.r, reachT.current / reachS)
       overTo(L, reachFrom.current.l, reachT.current / reachS)
     }
-    const handRate = atCounter || reaching ? 1e3 : futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
+    // (item 1732: his tongs out to what he takes or where it goes: there in the time he reaches (eased at 12 they came 14 cm short))
+    const tongsAim = act === 'hold' && TONGS_AIM.aim && TONGS_TIP.on && TORCH.who !== 'owner'
+    const handRate = atCounter || reaching ? 1e3 : tongsAim ? TONGS_RATE : futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
     // (item 1452: a hand coming in, close on its way round his belly: eased after it at 12 it cut in through his side)
     const inR = hang ? 24 * closeOn(gh, true) : 0, inL = hang ? 24 * closeOn(gh, false) : 0
     // (item 1561: from where his act had it last frame, not from where his fan took it: kept apart (fanHand.own) while the fan has it)
@@ -5925,9 +5955,19 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       const inHand = (act === 'tongs' || act === 'hold' || (onDuty && act === 'idle')) && !fanBusy && TORCH.who !== 'owner'
       if (inHand && parts.tongs.parent) {
         TONGS_POS.copy(hand).add(TONGS_OFF)
-        TONGS_ROT.set(0.5 - Math.max(0, Math.sin(s.t * 2.2)) ** 6 * 0.5, -0.25, 0)
-        holdTongs(parts.tongs.parent, TONGS_M.compose(TONGS_POS, TONGS_Q.setFromEuler(TONGS_ROT), TONGS_ONE),
-          tongsOpen(act === 'tongs' ? 'tongs' : act === 'hold' ? 'hold' : 'idle', s.t, OWNER_GRILL.hold))
+        const pr = parts.tongs.parent
+        if (act === 'hold' && TONGS_AIM.aim) {
+          // (pointing at what they're to take, or where it goes: their teeth onto it, their arms either side of it, level)
+          pr.updateWorldMatrix(true, false)
+          pr.worldToLocal(TONGS_AT.copy(TONGS_AIM.at))
+          TONGS_Q.setFromRotationMatrix(TONGS_M.lookAt(TONGS_AT, TONGS_POS, TONGS_UP))
+        } else {
+          // (carrying something in them: held out before him, nearly level, what's in them up off the table)
+          TONGS_ROT.set(act === 'hold' && TONGS_AIM.holding ? 0.15 : 0.5 - Math.max(0, Math.sin(s.t * 2.2)) ** 6 * 0.5, -0.25, 0)
+          TONGS_Q.setFromEuler(TONGS_ROT)
+        }
+        holdTongs(pr, TONGS_M.compose(TONGS_POS, TONGS_Q, TONGS_ONE),
+          act === 'hold' && TONGS_AIM.holding ? openOn(TONGS_AIM.rod) : tongsOpen(act === 'tongs' ? 'tongs' : act === 'hold' ? 'hold' : 'idle', s.t, OWNER_GRILL.hold))
       } else restTongs()
     }
     // (his uchiwa the one from the holder on the table, fanning with it just now (his fan drawn above, item 1561); and while it's on its way

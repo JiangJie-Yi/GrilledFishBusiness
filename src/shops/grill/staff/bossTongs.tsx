@@ -28,6 +28,18 @@ const X_AXIS = new THREE.Vector3(1, 0, 0), ONE = new THREE.Vector3(1, 1, 1)
 /** how far each arm swings out from as it was modelled (radians): shut (the teeth touching) .. wide */
 const SHUT = -0.011, WIDE = 0.07
 
+/** (Origin's, after item 1732's first go: 「看起來像拿著夾子卻用手拿串」) what the tongs are to do just now, Roasting's each frame as the owner
+ * takes a skewer up off the fire or the board and sets it down: `aim`, their teeth to `at` (the world: where he's to take it by, or where
+ * it's to go); `holding`, something in them (carried or being set down), `rod` thick there (the world), shut on it */
+export const TONGS_AIM = { aim: false, at: new THREE.Vector3(), holding: false, rod: 0, piece: null as THREE.Object3D | null }
+/** where the teeth's middle is (the world), and the grip's, as drawn last; `on` while they're in his hand; `reach` from grip to teeth */
+export const TONGS_TIP = { on: false, at: new THREE.Vector3(), grip: new THREE.Vector3(), reach: 0 }
+/** the teeth's middle on each arm, in its own frame (its origin the hinge; blender/bbqtongs.py: the teeth 0.1755..0.1881 along, the hinge
+ * at -0.078: their middle 0.26 from it), at the teeth's edge (the arm's middle 7.1 mm out there, the strip 2.6 mm thick, the teeth 1.9 mm proud) */
+const TEETH = { z: 0.26, x: 0.0039 }
+const TL = new THREE.Vector3(), TR = new THREE.Vector3()
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tongsAim: TONGS_AIM, __tongsTip: TONGS_TIP })
+
 /** the tongs as drawn: set by the rest's component as it's made */
 const NOW = {
   tongs: null as THREE.Object3D | null, armL: null as THREE.Object3D | null, armR: null as THREE.Object3D | null,
@@ -53,6 +65,25 @@ export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: nu
   t.matrixWorldNeedsUpdate = true
   NOW.held = true
   setOpen(open)
+  // (where the teeth are now, for what's carried in them)
+  t.updateMatrixWorld(true)
+  if (NOW.armL && NOW.armR) {
+    NOW.armL.localToWorld(TL.set(-TEETH.x, 0, TEETH.z)); NOW.armR.localToWorld(TR.set(TEETH.x, 0, TEETH.z))
+    TONGS_TIP.at.copy(TL).add(TR).multiplyScalar(0.5)
+    t.getWorldPosition(TONGS_TIP.grip)
+    TONGS_TIP.reach = TONGS_TIP.at.distanceTo(TONGS_TIP.grip)
+    TONGS_TIP.on = true
+  }
+}
+
+/** how open (0 shut .. 1 wide) for their teeth to close on something `w` thick (the world): each arm turned out till its teeth's edge is
+ * half of it out from their middle (at their size as drawn) */
+export function openOn(w: number) {
+  const t = NOW.tongs
+  if (!t) return 0
+  t.matrixWorld.decompose(P, Q, S)
+  const g = (w / 2 / (S.x || 1) - TEETH.x) / TEETH.z
+  return Math.min(1, Math.max(0, (g - SHUT) / (WIDE - SHUT)))
 }
 
 /** put down: on their rest, shut */
@@ -62,6 +93,7 @@ export function restTongs() {
   t.matrix.copy(NOW.onRest)
   t.matrixWorldNeedsUpdate = true
   NOW.held = false
+  TONGS_TIP.on = false
   setOpen(0)
 }
 

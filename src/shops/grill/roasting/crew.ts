@@ -83,6 +83,8 @@ export const CHEF_CARRY = {
   stand: new THREE.Vector3(), face: new THREE.Vector3(), lean: 0, hold: false,
   /** what he holds it by, in the piece's own frame: its foot (footOf) */
   foot: new THREE.Vector3(),
+  /** (item 1732) let go out of his tongs' reach: slid the rest of the way to its place (from `from`) as he straightens */
+  slide: false,
 }
 /** each step's seconds: reaching, carrying (a turn and a step or two), setting it down, back */
 export const CARRY_S = { reach: 0.3, carry: 0.5, place: 0.35, back: 0.3, idle: 0 }
