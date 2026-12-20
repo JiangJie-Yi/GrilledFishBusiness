@@ -11,7 +11,7 @@ import { echoAfter } from '@/game/world/speechPace'
 import { GAZE, LATE } from '@/game/world/shopState'
 import type { CrewEmote } from '@/game/staff/crewMood'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
-import { BENCH_SEAT, FOLK_HEIGHT, folkSpec } from '@/scene/people/FolkFigure'
+import { BENCH_SEAT, FOLK_HEIGHT, folkSpec, folkTop } from '@/scene/people/FolkFigure'
 import { OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
 import { BENCH_EACH } from '@/shops/grill/bar'
 import { FOLK_FIT } from './decorTex'
@@ -97,10 +97,12 @@ function markOf(id: number, g: THREE.Group): Mark {
   if (m && m.on === g) return m
   if (m) m.on?.remove(m.e.g)
   else { m = spare.pop() ?? { e: makeEmote(1, 0.3, MARK_SIZE), on: null }; marks.set(id, m) }
-  // (sized to them as they'd stand (as the staff's to theirs), the head's top where they sit)
-  const stand = FOLK_HEIGHT * FOLK_FIT * folkSpec(id).size * PEOPLE_SCALE
+  // (sized to them as they'd stand (as the staff's to theirs), the head's top where they sit; item 1778: a pompadour's roll over the head's
+  // top (folkTop), the marks lifted by as much, over it as the label is, not in it)
+  const size = folkSpec(id).size
+  const stand = FOLK_HEIGHT * FOLK_FIT * size * PEOPLE_SCALE
   m.e.g.scale.setScalar(stand)
-  m.e.g.position.set(0, BENCH_SEAT * PEOPLE_SCALE, 0)
+  m.e.g.position.set(0, (BENCH_SEAT + (folkTop(id) - FOLK_HEIGHT * size) * FOLK_FIT) * PEOPLE_SCALE, 0)
   g.add(m.e.g)
   m.on = g
   m.e.main.userData.who = `g${id}`
