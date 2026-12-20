@@ -1246,10 +1246,10 @@ SLEEVE_SHADE = (0.88, 0.62, 0.4)
 SLEEVE_BAND = 0.972
 
 
-def sleeve_band(img, v):
-    """the dark band the sleeves' insides take their picture from: from SLEEVE_BAND up, the cloth shaded from SLEEVE_SHADE's first at the lip
+def sleeve_band(img, v, shade=SLEEVE_SHADE):
+    """the dark band the sleeves' insides take their picture from: from SLEEVE_BAND up, the cloth shaded from `shade`'s first at the lip
     to its last deep in (img (h, w, 3), v its rows' heights 0..1, the bottom first)"""
-    k = np.interp(v, (SLEEVE_BAND, *SLEEVE_IN), (SLEEVE_SHADE[0], *SLEEVE_SHADE)).astype(np.float32)
+    k = np.interp(v, (SLEEVE_BAND, *SLEEVE_IN), (shade[0], *shade)).astype(np.float32)
     return np.where((v > SLEEVE_BAND)[..., None], img * k[..., None], img)
 
 
@@ -1274,6 +1274,17 @@ def sleeve(sd, T, W, rb, body_top, body_uv, u_side, shape=None, seg=8, body_seg=
     rows = [(0.0, s["r0"], 0), (0.05, s["r1"], 0), (END, s["cuff"], 0),
             (END, s["cuff"], 1), (END, s["cuff"] - THICK, 1),
             (END, s["cuff"] - THICK, 2), (END - DEEP, s["deep_r"] - THICK, 2)]
+    if s.get("fold"):
+        # (item 1735, the owner's own: its cuff turned up, as a cook rolls his sleeves: the last `fold` of it a band of the cloth standing
+        # `fold_out` proud of the sleeve, a narrow step up to it (its own points: the crease a hard edge in the light), its foot the cuff
+        # where it was (its round and the sleeve's length as they were: the sleeve to its top a little in); the lip and the inside as they
+        # were. The ring at the shoulder's puff left out (5.8 cm round there, 6 by 5 cm down: all but straight) for the fold's band: still
+        # 46 quads, 92 triangles)
+        F, OUT = s["fold"], s["fold_out"]
+        rows = [(END - F, s["cuff"] - OUT - 0.001, 0),
+                (END - F, s["cuff"] - OUT - 0.001, 3), (END - F + 0.002, s["cuff"] - 0.001, 3), (END, s["cuff"], 3),
+                (END, s["cuff"], 1), (END, s["cuff"] - THICK, 1),
+                (END, s["cuff"] - THICK, 2), (END - DEEP, s["deep_r"] - THICK, 2)]
     dirs = [e1 * math.cos(2 * math.pi * i / seg) + e2 * math.sin(2 * math.pi * i / seg) for i in range(seg)]
     tip_k = math.tan(math.radians(s["tip"]))
     pts = []
@@ -1281,9 +1292,11 @@ def sleeve(sd, T, W, rb, body_top, body_uv, u_side, shape=None, seg=8, body_seg=
         c = T + a * d
         tip = tip_k if d > END - DEEP - 1e-6 else 0.0
         pts.append([c + dirs[i] * r + a * (tip * r * math.sin(2 * math.pi * i / seg)) for i in range(seg)])
+    # (its picture's rows down from its top, d 0, as the puffed ring there has it)
+    ref = [T + dirs[i] * s["r0"] for i in range(seg)]
     top = []
     for i in range(seg):
-        q = pts[0][i] - a * SLEEVE_TOP["back"] + Vector((-sd * 0.4, 1, 0)).normalized() * SLEEVE_TOP["up"] * max(0.0, dirs[i].y)
+        q = ref[i] - a * SLEEVE_TOP["back"] + Vector((-sd * 0.4, 1, 0)).normalized() * SLEEVE_TOP["up"] * max(0.0, dirs[i].y)
         h = math.hypot(q.x, q.z)
         ph = (math.atan2(q.x, q.z) % (2 * math.pi / body_seg)) - math.pi / body_seg
         on = rb(q.y) * math.cos(math.pi / body_seg) / math.cos(ph) - SLEEVE_TOP["under"]
@@ -1311,8 +1324,8 @@ def sleeve(sd, T, W, rb, body_top, body_uv, u_side, shape=None, seg=8, body_seg=
         u = u_side + sd * back * t * span
         if rows[jj][2] == 2:
             return (u, SLEEVE_IN[0] if jj == inside[0] else SLEEVE_IN[-1])
-        down = rows[jj][0] + (THICK if rows[jj][2] == 1 and jj == 5 else 0.0)
-        return (u, (pts[1][i].y - down) / body_top)
+        down = rows[jj][0] + (THICK if rows[jj][2] == 1 and rows[jj - 1][2] == 1 else 0.0)
+        return (u, (ref[i].y - down) / body_top)
     bands, caps = [], []
     for j in range(len(rings) - 1):
         if rows[j][2] != rows[j + 1][2]:
@@ -1341,7 +1354,7 @@ def sleeve(sd, T, W, rb, body_top, body_uv, u_side, shape=None, seg=8, body_seg=
         off = q3 - (T + a * dd)
         if cap:
             return -a if j == 0 else a
-        return (off, a, -off)[rows[j][2]]
+        return {0: off, 1: a, 2: -off, 3: off}[rows[j][2]]
     for f, j in bands + [(f, j) for f, j in caps]:
         w = want(f, j, (f, j) in caps)
         if f.normal.dot(Vector(B(w))) < 0:
