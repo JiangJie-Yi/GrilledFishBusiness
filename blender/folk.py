@@ -1802,9 +1802,11 @@ def soft(x, w=0.004):
     return np.clip(0.5 + x / w, 0, 1)
 
 
-def weave(img, k=0.05):
+def weave(img, k=0.02):
     # (its unevenness in little patches of four by four (at twice the pixels, the old grain's size), not a speck a pixel: a speck a pixel
     # made each picture five times the bytes, the page slower to load (item 347))
+    # (item 1784, the owner's 「老闆的貼圖有點不協調」: two fifths as strong (0.05 it was), the clothes clean blocks of colour from a step
+    # away, as the game's toon figures are; the normal map's twill (fold_normals) their feel up close)
     rng = np.random.default_rng(3)
     # (item 1745: its patches the same size on the cloth when it's painted at twice the pixels)
     n = np.kron(rng.random((64, 128)), np.ones((OH // 64, OW // 128))).astype(np.float32)
@@ -1876,7 +1878,9 @@ def drape():
     from under each arm; two or three soft creases round the waist; the hem turned up. Every customer's the same body, so one for all"""
     h = np.zeros((OH, OW), np.float32)
     ph = U * 2 * np.pi
-    hang = np.clip((NECK - 0.12 - V) / (NECK - 0.12), 0, 1) ** 1.2
+    # (item 1784: and on up to the shoulders a third as deep, where the sleeves take their picture from the body's sides (common.sleeve):
+    # their sleeves were flat cloth beside the folds under them)
+    hang = 0.3 + 0.7 * np.clip((NECK - 0.12 - V) / (NECK - 0.12), 0, 1) ** 1.2
     # (the hanging folds: a few sines at odd ratios, so no two folds alike, their ridges round, their valleys sharper)
     f = 0.6 * np.sin(ph * 5 + 0.7) + 0.35 * np.sin(ph * 8.3 + 2.0 + 1.5 * V) + 0.2 * np.sin(ph * 13.7 + 4.1)
     h += hang * (np.tanh(f * 1.6) * 0.95)
@@ -1901,16 +1905,20 @@ def drape():
 
 def fold_shade(img, h):
     """the folds painted in: a crease's shadow, a fold's top lighter (the normal map gives them light and shade as they're lit; this keeps them
-    there in the dark and from far off)"""
-    dim(img, np.clip(-h, 0, 1.2), 0.4)
-    lift(img, np.clip(h, 0, 1.2), 0.1)
+    there in the dark and from far off). (Item 1784, the owner's 「老闆的貼圖有點不協調」: a crease was up to two fifths darker, grey streaks a
+    photograph's; now a hint, the clothes clean blocks of colour from a step away)"""
+    dim(img, np.clip(-h, 0, 1.2), 0.12)
+    lift(img, np.clip(h, 0, 1.2), 0.035)
 
 
 def fold_normals():
     """the folds' normal map (tangent space, +y up the body), with a twill's fine weave over it: one picture for every customer's clothes"""
     # (item 1745: and the seams every one of them has sunk into it (wardrobe.folk_relief))
-    h = drape() * 1.0 + wardrobe.folk_relief(U, V, DU, NECK)
-    weave_ = 0.055 * np.sin((U * OW + V * OH) * 2 * np.pi / 5.0) + 0.03 * np.sin(U * OW * 2 * np.pi / 2.5)
+    # (item 1784, the owner's 「老闆的貼圖有點不協調」: the folds at 0.45 of their height and the seams' grooves at 0.3, the twill one rib every
+    # 5 pixels, fainter: in the toon light the folds stood out as a photograph's, a seam's groove a pixel wide tipped the light either side of
+    # it, and the twill's second rib (every 2.5 pixels, finer than the picture holds) was noise)
+    h = drape() * 0.45 + wardrobe.folk_relief(U, V, DU, NECK) * 0.3
+    weave_ = 0.022 * np.sin((U * OW + V * OH) * 2 * np.pi / 5.0)
     hh = h + weave_
     gy, gx = np.gradient(hh)
     k = 5.0
@@ -1929,10 +1937,12 @@ def body_shade(img):
 
 
 def seams(img):
-    """the side seams and the shoulders' (a darker line), the hem's stitching (a dashed line just over it)"""
-    dim(img, np.abs(np.abs(DU) - 0.25) < 0.0022, 0.28)
-    dim(img, np.abs(V - 0.935) < 0.0028, 0.22)
-    dim(img, (np.abs(V - 0.05) < 0.0022) & (((U / 0.01) % 1.0) < 0.55), 0.35)
+    """the side seams and the shoulders' (a darker line), the hem's stitching (a line just over it). (Item 1784: each one clean thin line,
+    fainter; the hem's was dashes, dotted noise blown up; and the side seams only from under the arms down (wardrobe.folk_relief's): above
+    that the sleeves take the picture's sides, and the seam ran down the outside of every sleeve)"""
+    dim(img, (np.abs(np.abs(DU) - 0.25) < 0.0022) & (V < 0.57), 0.18)
+    dim(img, np.abs(V - 0.935) < 0.0028, 0.15)
+    dim(img, np.abs(V - 0.05) < 0.0022, 0.16)
 
 
 def pocket(img, x, v, w, h, col=None, flap=True):
@@ -1941,7 +1951,8 @@ def pocket(img, x, v, w, h, col=None, flap=True):
     if col:
         put(img, inside, col)
     edge = inside & ((np.abs(np.abs(DU - x) - w / 2) < 0.003) | (np.abs(V - v + h / 2) < 0.003))
-    dim(img, edge & (((U / 0.008 + V / 0.008) % 1.0) < 0.6), 0.3)
+    # (item 1784: its stitching one clean thin line, fainter; it was dashes a pixel or two long, dotted noise blown up)
+    dim(img, edge, 0.18)
     if flap:
         dim(img, (np.abs(DU - x) < w / 2) & (V < v + h / 2) & (V > v + h / 2 - 0.012), 0.22)
         dim(img, (np.abs(DU - x) < w / 2) & (np.abs(V - (v + h / 2)) < 0.002), 0.4)
@@ -2071,7 +2082,8 @@ def more_outfits(kind, n):
         put(img, V < 0.09, kim)
         for x_ in (-0.11, 0.11):
             pocket(img, x_, 0.3, 0.09, 0.07, flap=False)
-        dim(img, (np.abs(V - 0.1) < 0.006) & (((U / 0.012) % 1.0) < 0.5), 0.2)
+        # (its hem stitched: item 1784, one clean line, it was dashes)
+        dim(img, np.abs(V - 0.1) < 0.003, 0.14)
     elif kind == "grandpa":
         # (a samue: the work clothes in indigo or brown, their front crossed and tied at his side, a running stitch along their edges)
         sam = ["#2e3e5e", "#5a4632"][c]
