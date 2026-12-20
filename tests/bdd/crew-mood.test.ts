@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ALARM_MS, BURST_CROWD, crewMood, firstBurstOf, FIRST_BURST, FIRST_SPREAD, HEAR_MOST, HEAR_R, heardAt, loadFor, loadOf, newCrewMood, PRESS_HOLD, SPELL_MS, SWEAT_AFTER_ALARM_MS, SWEAT_MS, URGE_MS, type CrewMoodIn } from '@/game/staff/crewMood'
+import { ALARM_MS, BURST_CROWD, crewMood, firstBurstOf, FIRST_BURST, FIRST_SPREAD, HEAR_MOST, HEAR_R, heardAt, loadFor, loadOf, newCrewMood, PRESS_HOLD, SIGH_GAP, SPELL_MS, SWEAT_AFTER_ALARM_MS, SWEAT_MS, TIRED_FIRST_MS, TIRED_GAP, TIRED_SPELL_MS, TIRED_SPREAD, URGE_MS, type CrewMoodIn } from '@/game/staff/crewMood'
 
 /** one of the staff as the shop stands: an ordinary bond, an ordinary shop, nothing going on */
 const calm = (now: number, more: Partial<CrewMoodIn> = {}): CrewMoodIn => ({ now, tired: false, load: 0, bond: 50, atmos: 50, rushAt: -1e9, ...more })
@@ -71,6 +71,35 @@ feature('員工有自己的情緒，頭上看得出來（第 381 項：「員工
     })
   })
 
+  scenario('累了不是一直頂著烏雲線：累起來的時候一下，之後偶爾一下，肩膀一直垮著（第 1654 項）', ({ when, then, and }) => {
+    const w = { seen: [] as string[], slump: [] as number[] }
+    when('累了兩分鐘', () => {
+      const s = newCrewMood(0, 3)
+      for (let t = 0; t <= 120000; t += 100) { const o = crewMood(s, calm(t, { tired: true }), 3); w.seen.push(o.emote); w.slump.push(o.slump) }
+    })
+    then('累起來的時候頭上有烏雲線，一下就收', () => {
+      expect(w.seen[0]).toBe('gloom')
+      expect(w.seen[TIRED_FIRST_MS / 100 + 1]).toBe('none')
+    })
+    and('大部分時間頭上什麼都沒有', () => { expect(w.seen.filter((e) => e === 'none').length).toBeGreaterThan(w.seen.length * 0.75) })
+    and('之後隔二三十秒才又冒一下，每次不到三秒', () => {
+      const starts: number[] = []
+      let n = 0, longest = 0
+      w.seen.forEach((e, k) => {
+        if (e !== 'gloom') { n = 0; return }
+        if (k > 0 && w.seen[k - 1] !== 'gloom') starts.push(k * 100)
+        n++
+        if (starts.length) longest = Math.max(longest, n * 100)
+      })
+      expect(starts.length).toBeGreaterThanOrEqual(2)
+      expect(longest).toBeLessThanOrEqual(TIRED_SPELL_MS + 100)
+      expect(starts[0]).toBeGreaterThanOrEqual(TIRED_FIRST_MS + TIRED_GAP - 100)
+      for (let k = 1; k < starts.length; k++) expect(starts[k] - starts[k - 1]).toBeGreaterThanOrEqual(TIRED_SPELL_MS + TIRED_GAP - 100)
+      for (let k = 1; k < starts.length; k++) expect(starts[k] - starts[k - 1]).toBeLessThanOrEqual(TIRED_SPELL_MS + TIRED_GAP + TIRED_SPREAD + 100)
+    })
+    and('看得出累：肩膀一直垮著', () => { expect(Math.min(...w.slump)).toBe(1) })
+  })
+
   scenario('被稱讚會害羞，加薪或員工聚餐會開心，被減薪會生氣，一陣子後恢復', ({ then, and }) => {
     then('被稱讚：害羞（臉紅的線），腳步輕快一點', () => {
       const o = crewMood(newCrewMood(0, 3), calm(1000, { feel: { face: 'shy', until: 4000 } }), 3)
@@ -130,6 +159,27 @@ feature('員工有自己的情緒，頭上看得出來（第 381 項：「員工
       run(s, 0, PRESS_HOLD + 200, () => ({ bond: 15, load: 0.9 }))
       expect(crewMood(s, calm(PRESS_HOLD + 300, { bond: 15, load: 0.9 }), 3).emote).toBe('anger')
     })
+  })
+
+  scenario('嘆氣是偶爾一口，不是每十幾秒就一次（第 1654 項：「測到這邊明明沒有客人，有點像在瞎忙，不像真人」）', ({ when, then, and, but }) => {
+    const w = { starts: [] as number[][], hums: 0 }
+    when('跟老闆關係冷淡的幾位員工，在不忙的店裡待十分鐘', () => {
+      for (const seed of [3, 7, 11, 19]) {
+        const seen = run(newCrewMood(0, seed), 0, 600000, () => ({ bond: 15 }))
+        const starts: number[] = []
+        seen.forEach((e, i) => { if (e === 'gloom' && seen[i - 1] !== 'gloom') starts.push(i * 100) })
+        w.starts.push(starts)
+      }
+      const hum = run(newCrewMood(0, 3), 0, 600000, () => ({ bond: 85, atmos: 70 }))
+      w.hums = hum.filter((e, i) => e === 'note' && hum[i - 1] !== 'note').length
+    })
+    then('每個人十分鐘裡嘆個幾次（不是三四十次）', () => {
+      for (const s of w.starts) { expect(s.length).toBeGreaterThanOrEqual(6); expect(s.length).toBeLessThanOrEqual(20) }
+    })
+    and('兩次嘆氣之間至少隔半分鐘', () => {
+      for (const s of w.starts) for (let i = 1; i < s.length; i++) expect(s[i] - s[i - 1]).toBeGreaterThanOrEqual(SIGH_GAP - 100)
+    })
+    but('處得好的哼歌照舊（十幾秒一次）', () => { expect(w.hums).toBeGreaterThanOrEqual(20) })
   })
 
   scenario('一般的員工，店裡平常的時候', ({ then }) => {
