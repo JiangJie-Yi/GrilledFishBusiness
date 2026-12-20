@@ -25,9 +25,10 @@ export function wantDrawer(k: DrawerWant) { if (KEY_RUN.want !== k) KEY_RUN.want
  * each frame. `near`: the lock the key in the hand is near just now (-1 none; its drawer's drawn by itself, not in the stand's one copy, for
  * its glow to show); `touch`: how far the key's tip was from the lock's mouth as it last went in (m, the stand's frame; for the checks)
  */
+// (item 1503: `out`, how far each drawer's out as it's drawn this frame (0 in .. 1 out), for the cashier's hands to wait on)
 export const STAND: { mat: THREE.Object3D | null; box: StandBox | null; locks: (THREE.Object3D | null)[]; plugs: (THREE.Object3D | null)[]
-  pulls: FrontBox[]; pose: ((dt: number) => void) | null; near: number; touch: number } =
-  keep(import.meta.hot, 'standKeyLink', { mat: null, box: null, locks: [null, null], plugs: [null, null], pulls: [], pose: null, near: -1, touch: -1 })
+  pulls: FrontBox[]; pose: ((dt: number) => void) | null; near: number; touch: number; out: number[] } =
+  keep(import.meta.hot, 'standKeyLink', { mat: null, box: null, locks: [null, null], plugs: [null, null], pulls: [], pose: null, near: -1, touch: -1, out: [0, 0] })
 /** (item 1637) while the ring's being dragged, and when it was last let go (performance.now()): a click that ends a drag isn't a click on
  * what it's let go over */
 export const RING_DRAG = keep(import.meta.hot, 'standKeyDrag', { on: false, endedAt: -1e9 })

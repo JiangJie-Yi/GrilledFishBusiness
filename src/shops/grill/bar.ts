@@ -1381,9 +1381,11 @@ export function payIn(guest: number, amount: number, card: boolean, tender = amo
   // (cash: the note they handed over into the drawer, their change out of it (game/till's payCash, item 210); item 1414: the drawer short
   // of the coins for it, a note changed for coins from the spare money in the stand's drawer first (it ran out some eight cash bills in,
   // and every cash customer after found the money exactly), and a coin's cup left low after, brought up again from there the same way)
+  // (item 1503: with the cashier sat at the till, she goes to the stand for it herself, seen, once the till's quiet (till/spareHands); a
+  // stand-in ringing it up, or the auto-run, as before)
   if (!card) {
     TILL_CASH.drawer = payCash(TILL_CASH.drawer, amount, tender, true)
-    const up = topUp(TILL_CASH.drawer)
+    const up = cashierIn() ? null : topUp(TILL_CASH.drawer)
     if (up) TILL_CASH.drawer = up.drawer
   }
   TILL_CASH.onPaid?.(guest, amount, card)

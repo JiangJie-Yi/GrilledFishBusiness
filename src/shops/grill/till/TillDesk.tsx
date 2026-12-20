@@ -413,6 +413,7 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
       // (out along the drawer's own +z, toward the cashier, about two thirds of its depth; tugged against its bolt, a hair out and back twice)
       const rt = (performance.now() - rattle.current[k]) / RATTLE_MS
       drawers[k].position.z = at.current[k] * DRAWER_OUT + (rt < 1 ? RATTLE_Z * Math.abs(Math.sin(rt * 2 * Math.PI)) * (1 - rt) : 0)
+      STAND.out[k] = at.current[k]
       cash[k].position.z = drawers[k].position.z
       if (cash[k].visible !== at.current[k] > 0.002) cash[k].visible = at.current[k] > 0.002
     }

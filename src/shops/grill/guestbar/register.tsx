@@ -14,6 +14,7 @@ import { LuckyCat } from '@/shops/grill/decor/LuckyCat'
 import { IpadModel } from '@/shops/grill/till/Ipad'
 import { OrderPhone } from '@/shops/grill/till/OrderPhone'
 import { phoneHands } from '@/shops/grill/till/phoneHands'
+import { SPARE, SpareHeld, spareHands, type RegisterSpots } from '@/shops/grill/till/spareHands'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { TillBoxes } from '@/shops/grill/till/TillBoxes'
 import { TillKeyRing } from '@/shops/grill/till/TillKeys'
@@ -317,6 +318,15 @@ const COIN_Z = -0.079, COIN_Y = 0.02, COIN_TILT = -0.12
 const insertToTill = (ix: number, iy: number, iz: number, top: number, open: number, out = new THREE.Vector3()) =>
   out.set(REG_AT.x - ix * REG_SC, top + iy * REG_SC, REG_AT.z - iz * REG_SC + DRAWER_OUT * open)
 const smooth = (e0: number, e1: number, x: number) => THREE.MathUtils.smoothstep(x, e0, e1)
+/** (item 1503) the register's places the cashier goes to with the spare money, its drawer out as far as `open`: over its thousands, its notes' near
+ * end (as the owner's hand takes them up, item 1213), and along its coin cups' floors, the 500s' end to the 1s' (made once, the frame's own numbers
+ * put in as it's asked) */
+const REG_SPOTS = { top: 0, open: 0 }
+const SPOTS: RegisterSpots = {
+  note: (out) => { insertToTill(NOTE_X[1000], NOTE_Y + 0.011, NOTE_Z, REG_SPOTS.top, REG_SPOTS.open, out); out.z += BUNDLE_NEAR; return out },
+  cups: (u, out) => insertToTill(COIN_CUPS[0][1] + (COIN_CUPS[COIN_CUPS.length - 1][1] - COIN_CUPS[0][1]) * u, COIN_Y + 0.007, COIN_Z, REG_SPOTS.top, REG_SPOTS.open, out),
+}
+const regSpots = (top: number, open: number) => { REG_SPOTS.top = top; REG_SPOTS.open = open; return SPOTS }
 // (item 1356: the note held out over the tray and the cashier's hands at the drawer (NOTE_HELD, DRAWER_LEFT, off TRAY_AT, the tray's old
 // place before the register: the owner's since put it at the till's end, and the money was laid where it had been) went with the tray's way)
 const PAY_H = new THREE.Vector3()
@@ -722,7 +732,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (item 1213: and while the owner's sat at it taking the night's money up (staff/Boss.tsx's TILL_COUNT): locked or not, it's his key)
     // (item 1238: and while the cashier's counting the day's change before the doors open (TILL_PREP))
     const prep = TILL_PREP.on && performance.now() - TILL_PREP.at < 250 ? prepAt(TILL_PREP.t, PREP_NOW) : null
-    const want = Math.max(TILL_STATE.drawer, TILL_STATE.manual ? 1 : 0, TILL_COUNT.on ? 1 : 0, prep?.drawer ? 1 : 0, drawerHover.current ? 0.025 : 0)
+    // (item 1503: and while the cashier takes a note out of it for the spare money, and tips the coins from there into its cups)
+    const want = Math.max(TILL_STATE.drawer, TILL_STATE.manual ? 1 : 0, TILL_COUNT.on ? 1 : 0, prep?.drawer ? 1 : 0, SPARE.reg, drawerHover.current ? 0.025 : 0)
     if (want > 0.5 !== sentOut.current) {
       sentOut.current = want > 0.5
       if (sentOut.current) chime()
@@ -1180,6 +1191,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     } else if (sp.n) { sp.t = 0; sp.n = 0; sp.rest = TABLET.rest[0] }
     // (item 1403: whoever's on the shop's phone: their hands at it, and it in them)
     if (root) phoneHands(fr.scene, root, top, COUNTER, (s) => (s === 'stool' && stoolNow ? sp.turn : 0))
+    // (item 1503: the cashier off to the spare money in the walnut stand's drawers, the till quiet: her hands at it, the register's drawer out for her)
+    if (root && !getEdit().on) spareHands(fr.scene, root, top, tick(delta), COUNTER.chair, regSpots(top, open.current))
     w.k = tn ? k : -1
     w.u = tn ? u : -1
     // (item 1213: the owner at the drawer after closing: where his hand goes for the compartment or cup he's at, with the drawer as far out
@@ -1271,6 +1284,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   return (
     <group position={at} rotation-y={yaw}>
       {/* (the note the customer lays down: on the coin tray's dish) */}
+      {/* (item 1503: the note the cashier takes to the spare money, and the coins she brings back) */}
+      <SpareHeld />
       <group ref={tender} visible={false}>
         {pay.tender.map((v, i) => <NoteStack key={i} kind={v} n={1} position={[i * 0.006, i * NOTE_THICK, i * 0.006]} rotation-y={0.07 * i} />)}
       </group>
