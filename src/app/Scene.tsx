@@ -14,6 +14,7 @@ import { type Entry } from '@/data/recipes'
 import { OpeningSpot } from '@/scene/props/OpeningSpot'
 import { OccluderFade } from '@/scene/render/OccluderFade'
 import { BlobShadows } from '@/scene/effects/BlobShadow'
+import { LampFlares } from '@/shops/grill/decor/lampFlares'
 import { RenderPrefsApply } from '@/shops/grill/editor/renderPrefs'
 import { SceneTally } from '@/shops/grill/editor/SceneTally'
 import { useLights } from '@/scene/render/lightsStore'
@@ -925,6 +926,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       <OccluderFade target={occluderTarget} />
       {/* (every round shadow under someone, drawn at once (item 804)) */}
       <BlobShadows />
+      {/* (every lit lamp's glow and star to the eye, drawn at once (item 1712)) */}
+      <LampFlares />
       {/* (how each piece is drawn, as set piece by piece in developer mode's Render section) */}
       <RenderPrefsApply />
       <SceneTally />

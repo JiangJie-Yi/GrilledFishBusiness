@@ -14,11 +14,11 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { NO_RAY } from '@/scene/interact/pickable'
+import { useFlare } from '@/scene/effects/lightFlare'
 import { inkModel } from '@/scene/render/inkHull'
-import { warmLater } from '@/scene/render/Prewarm'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { nameOver } from '@/shops/grill/bar'
+import { FLARE } from '@/shops/grill/decor/lampFlares'
 import { BIN_LIT, BinLamp, litNow } from './binLamp'
 import { DOOR_EYE } from './doorEye'
 
@@ -84,27 +84,29 @@ const BOARD = (() => {
   t.colorSpace = THREE.SRGBColorSpace
   return t
 })()
-const LENS_DAY = new THREE.Color(0.75, 0.75, 0.75), LENS_NIGHT = new THREE.Color(2.1, 1.95, 1.6)
+const LENS_DAY = new THREE.Color(0.75, 0.75, 0.75)
 const LENS_MAT = new THREE.MeshBasicMaterial({ map: BOARD, color: LENS_DAY, toneMapped: false })
 LENS_MAT.name = 'FloodLens'
-/** the soft glow round the lit lens (the door lanterns' kind: light added, unlit, fading out to its edge), how big it is (the shop front's
- * units: about two and a half times the lamp's width) and how strong at its strongest */
-const GLOW_TEX = (() => {
-  const c = document.createElement('canvas')
-  c.width = c.height = 64
-  const g = c.getContext('2d')!
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  r.addColorStop(0, 'rgba(255,238,200,0.85)')
-  r.addColorStop(0.3, 'rgba(255,216,150,0.3)')
-  r.addColorStop(1, 'rgba(255,200,130,0)')
-  g.fillStyle = r
-  g.fillRect(0, 0, 64, 64)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-})()
-const GLOW_MAT = new THREE.SpriteMaterial({ map: GLOW_TEX, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 })
-const GLOW_SIZE = 0.32, GLOW_MAX = 0.6
+/** (item 1712, the owner's 「增加光源的擬真感」, his shot of it lit: one flat white) lit, the board as an LED floodlight's is to the eye: each
+ * chip a white-hot point past white, the reflector's cup round it lit in the LED's colour, the board between them dimmer; all of it
+ * brightest at its middle, falling to the LED's colour toward its edge. By day as drawn (dulled). How lit: BIN_LIT, each frame. Its program
+ * its own, made with the page (in the scene from the first) */
+const LENS_LIT = { value: 0 }
+LENS_MAT.onBeforeCompile = (s) => {
+  s.uniforms.uLit = LENS_LIT
+  s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uLit;\nvoid main() {').replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    vec3 t = sampledDiffuseColor.rgb;
+    float chip = smoothstep(0.12, 0.35, t.r - t.b);
+    float cup = smoothstep(0.42, 0.6, dot(t, vec3(0.3, 0.59, 0.11))) * (1.0 - chip);
+    vec2 q = (vMapUv - 0.5) * vec2(1.0, 1.33);
+    float hot = exp(-dot(q, q) * 7.0);
+    vec3 led = vec3(1.0, 0.92, 0.82);
+    vec3 lit = led * (0.16 + 0.62 * cup + 0.55 * hot) + vec3(1.0, 0.98, 0.93) * chip * (1.6 + 2.0 * hot);
+    diffuseColor.rgb = mix(diffuseColor.rgb, lit, uLit);
+  }`)
+}
+LENS_MAT.customProgramCacheKey = () => 'flood-lens-1712'
 /** how fast the camera's infrared ring comes on and goes off (half a second) */
 const IR_FADE = 2
 
@@ -172,6 +174,7 @@ function lensOf(cam: THREE.Object3D) {
 const EYE_OUT = 0.022
 const eyeRef = (o: THREE.Object3D | null) => { DOOR_EYE.o = o }
 
+const binLit = () => BIN_LIT.k
 /** the floodlight on the shop front's top (entrance.tsx's piece `binflood`), its glow, and the light on the bins thrown from it */
 export function BinFlood() {
   const gltf = useGLTF(FLOOD_URL) as unknown as { scene: THREE.Group }
@@ -196,32 +199,16 @@ export function BinFlood() {
     return { model: r, from: from.toArray(), to: to.toArray(), glowAt: glowAt.toArray() }
   }, [gltf])
   useEffect(() => () => letGo(gltf.scene, model), [gltf, model])
-  const glow = useRef<THREE.Sprite>(null)
-  // (its glow hidden by day: its program made as the page loads, not the first evening)
-  useEffect(() => { if (glow.current) warmLater(glow.current) }, [])
-  const w = useMemo(() => ({ k: -1, p: new THREE.Vector3(), d: new THREE.Vector3(), c: new THREE.Vector3() }), [])
-  useFrame(({ camera }) => {
-    const k = BIN_LIT.k, s = glow.current
-    if (k !== w.k) {
-      w.k = k
-      LENS_MAT.color.lerpColors(LENS_DAY, LENS_NIGHT, k)
-    }
-    if (!s) return
-    // (seen from before the lens, all of it; from its side less; from behind it none)
-    let f = 0
-    if (k > 0.002) {
-      s.getWorldPosition(w.p)
-      w.d.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]).transformDirection(s.parent!.matrixWorld)
-      w.c.copy(camera.position).sub(w.p).normalize()
-      f = THREE.MathUtils.smoothstep(w.d.dot(w.c), -0.2, 0.6)
-    }
-    s.visible = k * f > 0.002
-    GLOW_MAT.opacity = GLOW_MAX * k * f
-  })
+  // (item 1712: its glow and star drawn with the other lamps' (decor/lampFlares' FLARE.flood), seen down its beam, less from its side, none
+  // from behind it; its lens lit as an LED board is)
+  const glow = useRef<THREE.Object3D>(null)
+  const look = useMemo(() => ({ ...FLARE.flood, face: new THREE.Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]).normalize().toArray() }), [from, to])
+  useFlare(glow, look, binLit)
+  useFrame(() => { LENS_LIT.value = BIN_LIT.k })
   return (
     <group position={FLOOD_AT}>
       <StaticBatch plain><group {...FLOOD_SAYS}><primitive object={model} /></group></StaticBatch>
-      <sprite ref={glow} material={GLOW_MAT} position={glowAt} scale={GLOW_SIZE} raycast={NO_RAY} visible={false} />
+      <object3D ref={glow} position={glowAt} />
       <BinLamp from={from} to={to} />
     </group>
   )

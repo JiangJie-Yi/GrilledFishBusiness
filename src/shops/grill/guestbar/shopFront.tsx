@@ -6,6 +6,8 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
+import { addFlare } from '@/scene/effects/lightFlare'
+import { FLARE, throughPaper } from '@/shops/grill/decor/lampFlares'
 import { DOOR_OPEN_S, DOOR_R, DOOR_SHUT_S, DOOR_THROUGH, doorClicked, doorKOpening, doorShown, doorShut, doorSide, doorStep, doorWantOpen, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
 import { inkModel } from '@/scene/render/inkHull'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
@@ -38,6 +40,13 @@ useGLTF.preload(FACADE_URL)
 /** the band's little lanterns' paper (item 349, the owner's 「牌子換成一排排的燈籠」: the menu's boards gone for two rows of them): lit with
  * the door lanterns (their switch, their breath), no light of its own (rule 6); made at load, its colour all that changes */
 const LANTERN_PAPER = new THREE.MeshBasicMaterial({ toneMapped: false })
+/** (item 1712) lit, their paper lit through (decor/lampFlares' throughPaper), its ribs dark across it (their picture's, every fourteenth of
+ * its height: blender/facade.py's lantern_picture); how lit: the band's own, each frame (ShopFrontImpl) */
+const PAPER_LIT = { value: 0 }
+throughPaper(LANTERN_PAPER, PAPER_LIT, 'facade-paper-1712', 14)
+/** the band's lanterns' middles (in the front's frame, as it's drawn), from their glows on the board behind them, out to the paper's
+ * middle; each a small glow and star (decor/lampFlares' FLARE.band), lit with them */
+const bandLit = () => PAPER_LIT.value
 /** (item 385, the owner's 「燈籠要有些黃光」) the warm light the band's lanterns throw on the dark board behind them: a soft yellow halo round
  * each (blender/facade.py's FacadeLanternGlow), laid on as light (added, not painted over), as strong as they're lit */
 export const LANTERN_GLOW = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0,
@@ -104,6 +113,18 @@ function FacadeModel() {
     inkModel(r, (m) => !/Lattice|EaveTiles|Roof|Glow/.test(m.name), { width: 0.002, weld: true })
     return r
   }, [gltf])
+  // (item 1712: each of the band's lanterns' glow and star at its paper's middle: the glows' squares (one each, two triangles) told apart by
+  // what they share, their middles brought out to the papers' depth)
+  useEffect(() => {
+    obj.updateWorldMatrix(true, true)
+    const glow = obj.getObjectByName('FacadeLanternGlow') as THREE.Mesh | undefined, papers = obj.getObjectByName('FacadeLanternPapers') as THREE.Mesh | undefined
+    if (!glow || !papers) return
+    const toObj = obj.matrixWorld.clone().invert()
+    const pz = new THREE.Box3().setFromObject(papers).getCenter(new THREE.Vector3()).applyMatrix4(toObj).z
+    const offs = lanternMiddles(glow).map((p) => { p.applyMatrix4(toObj); return [p.x, p.y, pz] as THREE.Vector3Tuple })
+    const gone = offs.map((o) => addFlare(obj, FLARE.band, bandLit, o))
+    return () => { for (const g of gone) g() }
+  }, [obj])
   // (item 1611: the tiles out in the rain darker as they're wet (wetTiles, roofRain.tsx): the roof's, the end tiles', the round ends' and the
   // ridge plate's, not the timber's (the bargeboard's material is the rafters' under the eave, dry))
   useEffect(() => {
@@ -117,6 +138,32 @@ function FacadeModel() {
   }, [obj])
   return <primitive object={obj} />
 }
+/** (item 1712) the middles of a mesh's separate pieces (joined by the points their triangles share), in the scene's frame */
+function lanternMiddles(m: THREE.Mesh) {
+  const pos = m.geometry.attributes.position, idx = m.geometry.index
+  const up = Array.from({ length: pos.count }, (_, i) => i)
+  const find = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i] } return i }
+  // (points at the same place are one: a square's corners can come as copies, split by its picture's seams)
+  const at = new Map<string, number>()
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`
+    const j = at.get(key)
+    if (j === undefined) at.set(key, i)
+    else up[find(i)] = find(j)
+  }
+  if (idx) for (let t = 0; t < idx.count; t += 3) {
+    const a = find(idx.getX(t)), b = find(idx.getX(t + 1)), c = find(idx.getX(t + 2))
+    up[b] = a; up[find(c)] = a
+  }
+  const sums = new Map<number, THREE.Vector3>(), counts = new Map<number, number>(), v = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    const r = find(i)
+    if (!sums.has(r)) { sums.set(r, new THREE.Vector3()); counts.set(r, 0) }
+    sums.get(r)!.add(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld))
+    counts.set(r, counts.get(r)! + 1)
+  }
+  return [...sums].map(([r, s]) => s.divideScalar(counts.get(r)!))
+}
 function ShopFrontImpl() {
   const lit = useRef(getLights().door ? 1 : 0)
   useFrame(({ clock }, dt) => {
@@ -126,6 +173,7 @@ function ShopFrontImpl() {
     lit.current += ((getLights().door ? 1 : 0) - lit.current) * Math.min(1, tick(dt) * 7)
     const flame = 0.95 + 0.03 * Math.sin(clock.elapsedTime * 1.9)
     paperColour(LANTERN_PAPER, lit.current, flame, '#ffd88a')
+    PAPER_LIT.value = lit.current
     LANTERN_GLOW.opacity = 0.95 * lit.current * flame
   })
   return <StaticBatch><FacadeModel /></StaticBatch>

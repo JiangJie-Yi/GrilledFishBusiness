@@ -10,7 +10,7 @@ import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import type { Look as StaffLook, Role } from '@/data/staff'
-import { atlasModel } from '@/scene/render/atlasMerge'
+import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
@@ -111,6 +111,9 @@ const UP_Y = new THREE.Vector3(0, 1, 0), X_AXIS = new THREE.Vector3(1, 0, 0), SE
 const SET_DOWN = new THREE.Vector3(-0.3, 0.003, 0.3)
 /** (item 1407) and the hand on the cloth over its back there */
 const PAN_CLOTH = new THREE.Vector3(SET_DOWN.x - 0.033, 0.1, SET_DOWN.z - 0.05)
+/** (item 1718) how far the hand goes in a frame (their own units) for the cloth under it to be bunched up all it is, and how much that is; how quickly
+ * it goes over to how bunched it is for that, each frame */
+const RUB_MOVE = 0.006, RUB_MOST = 0.85, RUB_EASE = 0.2
 const HOME_P = new THREE.Vector3(), HOME_Q = new THREE.Quaternion(), HELD_P = new THREE.Vector3(), HELD_Q = new THREE.Quaternion(), HELD_SWAY = new THREE.Quaternion()
 /**
  * (item 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿…」) a cloth of theirs (scene/props/clothShapes) where their hands are drawn this frame: `k` of the way
@@ -122,7 +125,17 @@ function poseHeld(c: ClothMesh, held: HeldCloth, k: number, home: number, hand: 
   m.fill(0)
   m[home] = 1 - k
   m[CLOTH_SHAPE.hung] = k * hang
-  m[CLOTH_SHAPE.flat] = k * held.flat
+  // (item 1718, the owner's 「抹布樣式要升級」: flat under the palm, bunched up as the hand pushes it along and smoothed out again as it stops)
+  // (not a hair moved: the game's held still, and it's held as it is with the rest)
+  const moved = c.last.distanceTo(hand)
+  c.last.copy(hand)
+  if (moved > 0) {
+    c.rub += ((held.flat > 0.5 && moved < 0.05 ? Math.min(1, moved / RUB_MOVE) : 0) - c.rub) * RUB_EASE
+    if (c.rub < 0.01) c.rub = 0
+    c.mesh.userData.rub = c.rub
+  }
+  m[CLOTH_SHAPE.flat] = k * held.flat * (1 - RUB_MOST * c.rub)
+  m[CLOTH_SHAPE.rub] = k * held.flat * RUB_MOST * c.rub
   m[CLOTH_SHAPE.soak] = k * held.soak
   m[CLOTH_SHAPE.roll] = k * held.roll
   setCloth(c, held.used, held.wet)
@@ -492,7 +505,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   })
   // (their clothes' folds and weave in the light (item 375), as the owner's: blender/boss.py's _body_normals, packed beside their picture)
   const mat = atlasModel(s, (m) => partOf(m) !== 'drop', (atlas, normals) => paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: atlas, vertexColors: true, gradientMap,
-    alphaHash: true, ...(normals ? { normalMap: normals } : {}) })), { decal: true }))!
+    alphaHash: true, ...(normals ? { normalMap: normals } : {}) })), { decal: true }), 16, FIGURE_SHEET)!
   // (every piece of it in the figure's frame, its part, inked or not, flat or not, skin or hair)
   const pieces: (SkinPiece & { tint?: Tint['tint']; head?: boolean })[] = []
   let face = -1

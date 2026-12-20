@@ -807,24 +807,86 @@ for poly in ap.data.polygons:
         poly.flip()
 # (the letters in white on it, as they were (the font's at the size they stood, a little above its middle): the letters made as a mesh once,
 # each of its triangles filled into the picture, the mesh let go: two letters were five hundred triangles)
-_aw, _ah = 512, max(64, round(512 * AP_H / AP_W))
-_ap = _weave_at(APRON, _aw, _ah, 0.12, 128)
+# (item 1708, the owner's 「貼圖品質要再提升」; item 1711, 「並把日式烤魚的圍裙增加細緻度，並把字換成居酒屋」: drawn at four times the pixels it has
+# in the body's picture across it (it was 512 across, taken into the body's picture a pixel at a time by the nearest: its letters' edges
+# stepped and blurred both), and taken down into it 4 by 4 samples a pixel (the body's picture's _apron_into); its lines, its letters, its
+# stitches all drawn at their own width, softened at their edges a sample wide)
+APR = 4
+_aw = APR * round(1024 * AP_A / math.pi)
+_ah = max(64, round(_aw * AP_H / AP_W))
+_ppm = _aw / AP_W
+# (its canvas: a plain weave, coarser and stronger than the coat's cotton, its threads about 2.4 of the body's pixels apart; and a slub here and
+# there along the weft)
+_ap = _weave_at(APRON, _aw, _ah, 0.16, 160)
+_ap = _ap * (1 + 0.05 * np.sin(np.tile((np.arange(_ah, dtype=np.float32) + 0.5)[:, None], (1, _aw)) * 0.9 + np.random.default_rng(5).random((_ah, 1)).astype(np.float32) * 6))[..., None]
 if CREW in (None, "chef", "chefF"):
     # (item 793, and the owner's 「老闆的也行」: the navy dyed with 青海波, its waves a shade lighter than the ground, the letters over them)
     # (at 9 across, its lines a 0.9 px half width and 1.6 times the navy, they were all but lost on the apron at the game's distance: 7 across,
-    # 1.3 px, 2.2 times)
-    _ap = (_ap * edo_pattern("seigaiha", _aw, _ah, _aw / 7, (1.0, 1.0, 1.0), (2.2, 2.1, 1.9), lw=1.3)).clip(0, 1).astype(np.float32)
+    # 1.3 px (of 512), 2.2 times; item 1711: drawn at 4 times the pixels, its lines with them)
+    _ap = (_ap * edo_pattern("seigaiha", _aw, _ah, _aw / 7, (1.0, 1.0, 1.0), (2.2, 2.1, 1.9), lw=1.3 * _aw / 512)).clip(0, 1).astype(np.float32)
+_AX = np.tile((np.arange(_aw, dtype=np.float32) + 0.5), (_ah, 1))
+_AY = np.tile((np.arange(_ah, dtype=np.float32) + 0.5)[:, None], (1, _aw))
+
+
+def _ap_line(d, hw):
+    """a line `hw` (metres) half wide `d` (metres) off it, softened a sample wide at its edge"""
+    return np.clip((hw - np.abs(d)) * _ppm + 0.5, 0, 1)
+
+
+def _ap_paint(mask, col):
+    global _ap
+    m = np.clip(mask, 0, 1)[..., None]
+    _ap = _ap * (1 - m) + np.asarray(col, np.float32) * m
+
+
+# (where each pixel is on it, in metres: in from its left and right edges, up from its hem, down from its top)
+_dl, _dr = _AX / _ppm, (_aw - _AX) / _ppm
+_db, _dt = _AY / _ppm, (_ah - _AY) / _ppm
+_navy = np.asarray(APRON, np.float32)
+# (its waistband: a band of the cloth doubled over along its top, 2.4 cm, a darker line where it's sewn down)
+WB = 0.024
+_ap_paint((_dt < WB).astype(np.float32) * 0.6, _navy * 0.86)
+_ap_paint(_ap_line(_dt - WB, 0.0012), _navy * 0.6)
+# (its binding (滾邊) round its sides and hem: a tape of a deeper dye folded over the edge, 7 mm, its inner edge catching the light)
+PIPE = 0.007
+_side = np.minimum(np.minimum(_dl, _dr), _db)
+_ap_paint(np.clip((PIPE - _side) * _ppm + 0.5, 0, 1) * (_dt > WB), _navy * 0.62)
+_ap_paint(_ap_line(_side - PIPE, 0.0008) * (_dt > WB), np.minimum(_navy * 1.5, 1))
+# (the stitching (車線): pale cotton thread in dashes a little in from the binding and under the waistband, each dash 5 mm, 3 between)
+THREAD = (0.8, 0.76, 0.64)
+
+
+def _dash(along):
+    ph = np.mod(along / 0.008, 1.0)
+    return np.clip((0.62 - ph) * 8, 0, 1) * np.clip(ph * 8, 0, 1)
+
+
+_st_in = PIPE + 0.006
+_ap_paint(_ap_line(_dl - _st_in, 0.0011) * _dash(_AY / _ppm) * (_dt > WB + 0.004) * (_db > _st_in - 0.001), THREAD)
+_ap_paint(_ap_line(_dr - _st_in, 0.0011) * _dash(_AY / _ppm) * (_dt > WB + 0.004) * (_db > _st_in - 0.001), THREAD)
+_ap_paint(_ap_line(_db - _st_in, 0.0011) * _dash(_AX / _ppm) * (_dl > _st_in - 0.001) * (_dr > _st_in - 0.001), THREAD)
+_ap_paint(_ap_line(_dt - WB - 0.005, 0.0011) * _dash(_AX / _ppm), THREAD)
+# (where its cord gathers it at his waist: soft folds down from under the waistband, a few uneven ones, fading out 6 cm down (the canvas
+# drawn in a little there and falling free below); shade in their hollows, a little light on their tops)
+_fold = sum(0.5 ** k * np.sin(_AX / _ppm * (2 * math.pi / w) + ph) for k, (w, ph) in enumerate(((0.045, 0.3), (0.027, 1.7), (0.017, 4.1))))
+_fall = np.exp(-np.maximum(_dt - WB, 0) / 0.022) * (_dt > WB)
+_ap = _ap * (1 + 0.09 * np.clip(_fold, -1.5, 1.5) * _fall)[..., None]
 if not NOAPRON:
     bpy.ops.object.text_add(location=(0, 0, 0))
     tx = active()
-    # (日式烤魚 on every apron (the owner's), in a Chinese bold (the Japanese face has no 烤))
-    tx.data.body = "日式烤魚"
-    _fp = next((f for f in ("C:/Windows/Fonts/msjhbd.ttc", "C:/Windows/Fonts/YuGothB.ttc") if os.path.exists(f)), None)
+    # (item 1711: 居酒屋 on every apron (the owner's: it was 日式烤魚), the same in Chinese and Japanese, so not by the page's language; in a
+    # brush's regular hand (楷書, 標楷體: this machine has no Japanese mincho or brush face, and the three are written the same), a printed dye's
+    # off-white)
+    tx.data.body = "居酒屋"
+    _fp = next((f for f in ("C:/Windows/Fonts/kaiu.ttf", "C:/Windows/Fonts/msjhbd.ttc", "C:/Windows/Fonts/YuGothB.ttc") if os.path.exists(f)), None)
     JP = bpy.data.fonts.load(_fp) if _fp else None
     if JP:
         tx.data.font = JP
-    tx.data.size = 0.075
-    tx.data.resolution_u = 6
+    tx.data.size = 0.095
+    tx.data.space_character = 1.12
+    # (its strokes thickened a little (the brush's hand is thin for a dye seen across the shop))
+    tx.data.offset = 0.0012
+    tx.data.resolution_u = 12
     tx.data.align_x = "CENTER"; tx.data.align_y = "CENTER"
     bpy.ops.object.convert(target="MESH")
     tx = active()
@@ -833,25 +895,30 @@ if not NOAPRON:
     # (the letters' middle on the apron: half across it, at 0.15 up the body)
     _cu, _cv = 0.5, (0.15 - AP[0][0]) / AP_H
     _mask = np.zeros((_ah, _aw), np.float32)
-    _yy, _xx = np.mgrid[0:_ah, 0:_aw].astype(np.float32)
+    # (each triangle's cover of each pixel, 3 by 3 samples a pixel: its edge as soft as it is (it was a pixel's yes or no))
+    _SS3 = [(ox, oy) for ox in (-1 / 3, 0, 1 / 3) for oy in (-1 / 3, 0, 1 / 3)]
     for f in _tb.faces:
         q = [((_cu + l.vert.co.x / AP_W) * _aw, (_cv + l.vert.co.y / AP_H) * _ah) for l in f.loops]
         x0, x1 = int(max(0, min(t[0] for t in q) - 1)), int(min(_aw, max(t[0] for t in q) + 2))
         y0, y1 = int(max(0, min(t[1] for t in q) - 1)), int(min(_ah, max(t[1] for t in q) + 2))
         if x1 <= x0 or y1 <= y0:
             continue
-        X, Y = _xx[y0:y1, x0:x1] + 0.5, _yy[y0:y1, x0:x1] + 0.5
         (ax, ay), (bx, by), (cx, cy) = q
-        d1 = (bx - ax) * (Y - ay) - (by - ay) * (X - ax)
-        d2 = (cx - bx) * (Y - by) - (cy - by) * (X - bx)
-        d3 = (ax - cx) * (Y - cy) - (ay - cy) * (X - cx)
-        inside = ((d1 >= 0) & (d2 >= 0) & (d3 >= 0)) | ((d1 <= 0) & (d2 <= 0) & (d3 <= 0))
-        _mask[y0:y1, x0:x1] = np.maximum(_mask[y0:y1, x0:x1], inside.astype(np.float32))
+        cov = np.zeros((y1 - y0, x1 - x0), np.float32)
+        for ox, oy in _SS3:
+            X, Y = _AX[y0:y1, x0:x1] + ox, _AY[y0:y1, x0:x1] + oy
+            d1 = (bx - ax) * (Y - ay) - (by - ay) * (X - ax)
+            d2 = (cx - bx) * (Y - by) - (cy - by) * (X - bx)
+            d3 = (ax - cx) * (Y - cy) - (ay - cy) * (X - cx)
+            cov += (((d1 >= 0) & (d2 >= 0) & (d3 >= 0)) | ((d1 <= 0) & (d2 <= 0) & (d3 <= 0))).astype(np.float32)
+        _mask[y0:y1, x0:x1] = np.minimum(1.0, _mask[y0:y1, x0:x1] + cov / len(_SS3))
     _tb.free()
     bpy.data.objects.remove(tx)
-    # (its edge soft, as a print's)
-    _mask = 0.4 * _mask + 0.6 * np.clip((_mask + np.roll(_mask, 1, 0) + np.roll(_mask, -1, 0) + np.roll(_mask, 1, 1) + np.roll(_mask, -1, 1)) / 5, 0, 1)
-    _ap = _ap * (1 - _mask[..., None]) + np.array([0.94, 0.92, 0.86], np.float32) * _mask[..., None]
+    # (the dye taken a little unevenly by the canvas, as a print is)
+    _ink = np.array([0.94, 0.92, 0.86], np.float32)
+    _ap = _ap * (1 - _mask[..., None]) + (_ink * (0.97 + 0.03 * (_ap / np.maximum(_navy, 1e-3)).mean(-1, keepdims=True))) * _mask[..., None]
+    print("APRON", _aw, _ah, round(float(_mask.sum()) / (APR * APR)), "px of letters in the body's picture")
+_ap = _ap.clip(0, 1).astype(np.float32)
 # (the plain cloth it was turned in let go first, so this one keeps the name)
 ap.data.materials.clear()
 bpy.data.materials.remove(M["apron"])
@@ -1082,7 +1149,15 @@ _kind = np.where(_by_ < HEM, 3, 1).astype(np.uint8)
 _body = _body * np.where(((_by_ >= HEM) & (_by_ < HEM + 0.01))[..., None], 1.0 if KIMONO else 0.84, 1.0)
 if not NOAPRON:
     _ain = (np.abs(_aw) < AP_A) & (_by_ >= AP[0][0]) & (_by_ <= AP[-1][0])
-    _apc = _sample(_ap, (_aw + AP_A) / (2 * AP_A), (_by_ - AP[0][0]) / AP_H)
+    # (item 1708: its picture taken down into the body's, 4 by 4 samples each pixel between the apron picture's pixels (it was the nearest
+    # one: steps at every edge))
+    _apc = np.zeros(_aw.shape + (3,), np.float32)
+    for _ox in ((np.arange(APR) + 0.5) / APR - 0.5):
+        for _oy in ((np.arange(APR) + 0.5) / APR - 0.5):
+            _a2 = _aw + _ox * 2 * math.pi / _TW
+            _y2 = _by_ + _oy * BODY_TOP / _TH
+            _apc += _sample_lin(_ap, np.clip((_a2 + AP_A) / (2 * AP_A), 0, 0.99999), (_y2 - AP[0][0]) / AP_H)
+    _apc /= APR * APR
     # (its sides a touch darker, as a cloth's edge turning away)
     _edge = np.clip((AP_A - np.abs(_aw)) / 0.08, 0.75, 1.0)
     _body = np.where(_ain[..., None], _apc * _edge[..., None], _body)
@@ -1278,43 +1353,89 @@ fin(_o, "BossBody", M["body"])
 ARM_SEG = 8
 ARM_AT = {}
 SLEEVE_IN_V = 0.99
+# (item 1706, the owner's 「肩膀留意一下，要有連貫感，記得貼圖也得同步」: the sleeve was a tube stuck into him, its top standing out of his shoulder's
+# slope at an angle (a notch in the line from his neck), its picture a strip 3 hundredths of the body's wide (the coat's weave drawn out 7
+# times round it) from lower down his side than his shoulder: two pieces, their white and their shade not the same. Now its top's a ring
+# lying on him (SLEEVE_TOP, in his body's face, 2 mm under it; its upper side up his shoulder's slope toward his neck), the sleeve's top
+# coming out of it as his shoulder does, its normals there his body's (the join shaded as one); the top ring's picture his body's own at
+# that place, the sleeve's below it his coat at his side at the body's own scale (as many pixels to a centimetre round it and down it), so
+# the cloth, the weave, the folds and whatever he's dressed in (his dyes, his nightwear: game/staff/bossOutfit) go on over his shoulder;
+# the game keeps the top ring on his body as the sleeve swings (staff/bossArms' capShare))
+SLEEVE_TOP = {"back": 0.03, "up": 0.04, "under": 0.002}
+BODY_RINGS = 16
+
+
+def body_normal(q):
+    """his turned body's normal at q (three's frame): out from his middle, tipped up as his round narrows"""
+    y = q.y
+    dr = (rb(y + 0.005) - rb(y - 0.005)) / 0.01
+    h = Vector((q.x, 0, q.z)).normalized()
+    return (h + Vector((0, -dr, 0))).normalized()
+
+
+def body_uv(q):
+    """his body's picture's place for q (three's frame): round him from his front (u), up him (v)"""
+    return ((math.atan2(q.x, q.z) / (2 * math.pi)) % 1.0, q.y / BODY_TOP)
+
+
 if CREW is None:
     for sd in (-1, 1):
         T = Vector((sd * 0.21, 0.475, 0.0))
         W = Vector((sd * 0.31, 0.322, 0.05))
         a = (W - T).normalized()
-        # (round the tube: one way out to his side and down, the other forward)
+        # (round the tube: one way in to his side and down, the other back)
         e1 = a.cross(Vector((0, 0, 1))).normalized()
         e2 = a.cross(e1).normalized()
-        # (down it from his shoulder: how far, how thick, and which way its faces look (1 out, -1 in, 0 its ends): its top end shut inside
-        # him, the puff of the shoulder, the cuff; the cuff's lip in to the inside, the inside up to its shut end)
+        # (down it from his shoulder: how far, how thick; three runs of rings, each its own vertices, so the cuff's edges are sharp: the
+        # outside (0), the lip (1), the inside (2); the cuff opened out a little (a bell, 7 cm round against the sleeve's 6))
         END, THICK, DEEP = 0.115, 0.01, 0.035
-        # (three runs of rings, each its own vertices, so the cuff's edges are sharp: the outside, the lip, the inside)
-        # (the cuff opened out a little (a bell, 7 cm round against the sleeve's 6): seen from his front and above, into it, its dark inside)
-        rows = [(-0.04, 0.03, 0), (-0.005, 0.056, 0), (0.05, 0.06, 0), (END, 0.07, 0),
+        rows = [(0.0, 0.058, 0), (0.05, 0.06, 0), (END, 0.07, 0),
                 (END, 0.07, 1), (END, 0.07 - THICK, 1),
                 (END, 0.07 - THICK, 2), (END - DEEP, 0.054 - THICK, 2)]
         bm = bmesh.new()
         uvl = bm.loops.layers.uv.new()
-        rings = []
-        # (the cuff's opening tipped toward his front, CUFF_TIP: its front edge up the sleeve, its back edge down it (e2 is his back), so
-        # from his front and a little above the opening's seen into, not edge on (the owner's circled view))
+        dirs = [e1 * math.cos(2 * math.pi * i / ARM_SEG) + e2 * math.sin(2 * math.pi * i / ARM_SEG) for i in range(ARM_SEG)]
+        # (the cuff's opening tipped toward his front (e2 is his back), so from his front and a little above it's seen into)
         CUFF_TIP = math.tan(math.radians(30))
+        pts = []
         for (d, r, _w) in rows:
             c = T + a * d
             tip = CUFF_TIP if d > END - DEEP - 1e-6 else 0.0
-            rings.append([bm.verts.new(P(*(c + (e1 * math.cos(2 * math.pi * i / ARM_SEG) + e2 * math.sin(2 * math.pi * i / ARM_SEG)) * r
-                                             + a * (tip * r * math.sin(2 * math.pi * i / ARM_SEG)))))
-                          for i in range(ARM_SEG)])
-        # (its picture: a strip of the coat at his side, under his arm (u a quarter round from his front, v up the body from 0.62 to 0.74 of
-        # BODY_TOP): the weave and the dye the coat's; the cuff's lip the coat's too (its cloth), its inside the darker band)
-        U0 = 0.25 if sd > 0 else 0.75
-        V0, V1 = 0.62, 0.74
+            pts.append([c + dirs[i] * r + a * (tip * r * math.sin(2 * math.pi * i / ARM_SEG)) for i in range(ARM_SEG)])
+        # (its top ring on him: back up the sleeve from its first ring, its upper side further up his shoulder toward his neck, onto his
+        # body's face and 2 mm under it; what's inside him already (under his arm) left there)
+        top = []
+        for i in range(ARM_SEG):
+            q = pts[0][i] - a * SLEEVE_TOP["back"] + Vector((-sd * 0.4, 1, 0)).normalized() * SLEEVE_TOP["up"] * max(0.0, dirs[i].y)
+            h = math.hypot(q.x, q.z)
+            on = rb(q.y) - SLEEVE_TOP["under"]
+            if h > on:
+                q = Vector((q.x * on / h, q.y, q.z * on / h))
+            top.append(q)
+        pts.insert(0, top)
+        rows.insert(0, (-SLEEVE_TOP["back"], 0.0, 0))
+        rings = [[bm.verts.new(P(*q)) for q in ring] for ring in pts]
+        # (its picture: the top ring his body's own there; the rest his coat at his side, round the sleeve as many pixels to the centimetre as
+        # round him there, down it as up him; the seam under his arm (the ring's way furthest in toward him), round it toward his back as his
+        # body's picture goes (u up toward his back on his right, down on his left))
+        U_C = 0.25 if sd > 0 else 0.75
+        i_out = max(range(ARM_SEG), key=lambda i: dirs[i].x * sd)
+        back = 1 if dirs[(i_out + 1) % ARM_SEG].z < 0 else -1
+        r_side = rb(T.y - 0.03)
+        span = (2 * math.pi * 0.06) / (2 * math.pi * r_side)
 
-        def uv_of(i, j):
-            if j >= 6:
-                return (U0 + 0.03 * (i / ARM_SEG - 0.5), SLEEVE_IN_V)
-            return (U0 + 0.03 * (i / ARM_SEG - 0.5), V1 - (V1 - V0) * (min(rows[j][0], END) - rows[0][0]) / (END - rows[0][0]))
+        def turn_of(ii):
+            return ((ii - i_out) / ARM_SEG + 0.5) % 1.0 - 0.5
+
+        def uv_of(ii, jj, t):
+            i = ii % ARM_SEG
+            if jj == 0:
+                return body_uv(pts[0][i])
+            u = U_C + sd * back * t * span
+            if rows[jj][2] == 2:
+                return (u, SLEEVE_IN_V)
+            down = rows[jj][0] + (THICK if rows[jj][2] == 1 and jj == 5 else 0.0)
+            return (u, (pts[1][i].y - down) / BODY_TOP)
         bands = []
         for j in range(len(rings) - 1):
             if rows[j][2] != rows[j + 1][2]:
@@ -1322,17 +1443,21 @@ if CREW is None:
             for i in range(ARM_SEG):
                 k = (i + 1) % ARM_SEG
                 f = bm.faces.new((rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i]))
-                for lp, (ii, jj) in zip(f.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
-                    lp[uvl].uv = uv_of(ii, jj)
+                ts = [turn_of(i), turn_of(i + 1)]
+                if ts[1] < ts[0]:
+                    ts[1] += 1.0
+                for lp, (ii, jj, t) in zip(f.loops, ((i, j, ts[0]), (i + 1, j, ts[1]), (i + 1, j + 1, ts[1]), (i, j + 1, ts[0]))):
+                    lp[uvl].uv = uv_of(ii, jj, t)
                 bands.append((f, j))
         caps = []
         for ring, j in ((rings[0][::-1], 0), (rings[-1], len(rings) - 1)):
             for f in ladder_fill(bm, ring):
                 for lp in f.loops:
-                    lp[uvl].uv = uv_of(rings[j].index(lp.vert), j)
+                    lp[uvl].uv = uv_of(rings[j].index(lp.vert), j, turn_of(rings[j].index(lp.vert)))
                 caps.append((f, j))
+
         # (each face turned the way it's seen from: the outside out from the tube's line, the lip out of the cuff, the inside in to the line,
-        # the top end up into him, the inside's end out of the cuff)
+        # the top end in to him, the inside's end out of the cuff)
         def want(f, j, cap):
             q = f.calc_center_median()
             q3 = Vector((q.x, q.z, -q.y))
@@ -1350,6 +1475,11 @@ if CREW is None:
         me = bpy.data.meshes.new("BossArm"); bm.to_mesh(me); bm.free()
         o = bpy.data.objects.new(f"BossArm{'L' if sd < 0 else 'R'}", me); bpy.context.collection.objects.link(o)
         fin(o, o.name, M["body"])
+        # (its normals: the top ring's his body's there, so the join's shaded as one; the rest as the shape rounds them)
+        _vn = [Vector(v.normal) for v in o.data.vertices]
+        for k in range(ARM_SEG):
+            _vn[k] = Vector(P(*body_normal(pts[0][k])))
+        o.data.normals_split_custom_set_from_vertices(_vn)
         ARM_AT[sd] = (T, T + a * END)
     print("ARMS", {k: round((v[1] - v[0]).length, 3) for k, v in ARM_AT.items()},
           [len(o.data.polygons) for o in parts if o.name.startswith("BossArm")])

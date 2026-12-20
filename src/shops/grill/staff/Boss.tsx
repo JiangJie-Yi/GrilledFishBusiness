@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { bakeable } from '@/scene/render/StaticBatch'
 import { OUTFIT_DEFAULT, colourOf, getOutfit, nightwearPixels, outfitKey, recolourPixels, subscribeOutfit, type Dye, type Outfit } from '@/game/staff/bossOutfit'
 import { OUTFIT_PARTS, type OutfitPart } from '@/data/bossOutfit'
-import { atlasModel, repaintPatch } from '@/scene/render/atlasMerge'
+import { atlasModel, FIGURE_SHEET, repaintPatch } from '@/scene/render/atlasMerge'
 import { SPECS_FOLDS, hingeSpecs, putSpecs, specsAway, specsState, stepSpecs } from './specsAside'
 import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
@@ -188,6 +188,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { treeLater, treeRaycast } from '@/scene/render/rayTree'
 import { NO_RAY } from '@/scene/interact/pickable'
+import { CLOTH_MAT, foldedCloth } from '@/scene/props/clothShapes'
 import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
 import { GIVE, backOn2, follow, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
@@ -203,7 +204,8 @@ import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
 import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
-import { addArmParts, ARM_PARTS, bodyRound } from './bossArms'
+import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
+import { capShare } from '@/game/staff/armReach'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -1440,9 +1442,12 @@ const WIPE_CLOTH = [0.22, 0.015, 0.14] as const
 /** (how far the rounds' middle may be from his place (his place's frame, its own units) and to which side: further, or across him, the board's
  * been moved off from him and he doesn't wipe it; how far round to it he turns, of the way it is from him, and at most) */
 const WIPE_REACH = 0.66, WIPE_SIDE = 0.2, WIPE_TURN = 0.4, WIPE_TURN_MAX = 0.7
-const WIPE_CLOTH_GEO = new RoundedBoxGeometry(WIPE_CLOTH[0], WIPE_CLOTH[1], WIPE_CLOTH[2], 1, 0.004)
-const WIPE_CLOTH_MAT = new THREE.MeshToonMaterial({ color: '#3f78b5' })
-if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(WIPE_CLOTH_GEO, WIPE_CLOTH_MAT)); warmLater(g) }
+// (item 1718, the owner's 「抹布樣式要升級」: it was a rounded box in the rag's blue, a plastic plate on the board) a bar cloth folded in three, the
+// servers' own (scene/props/clothShapes: its twill, its check, its bound edge, its creases; damp from wiping), their material: no program of its own
+const WIPE_CLOTH_GEO = foldedCloth('table', WIPE_CLOTH[0], WIPE_CLOTH[1], WIPE_CLOTH[2], 0.35)
+if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(WIPE_CLOTH_GEO, CLOTH_MAT)); warmLater(g) }
+/** (item 1718) as he wipes, the cloth under his mitten worked to and fro with it: pushed out along the way it goes and in across it, this much */
+const WIPE_WORK = 0.045
 const WIPE_HAND = new THREE.Vector3(), WIPE_AT_P = new THREE.Vector3(), WIPE_CLOTH_W = new THREE.Vector3(), WIPE_S = new THREE.Vector3()
 const WIPE_Q = new THREE.Quaternion(), WIPE_Q2 = new THREE.Quaternion()
 /** (the board's editor proxy, found in the scene once (and again, a while after, if it's gone); and how far round to it he turns) */
@@ -1778,7 +1783,7 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
     // ---- all of him one material, his face's sheet in it too
     // (his clothes' folds and weave in the light (item 375): their normal map packed beside his picture (blender/boss.py's _body_normals))
     atlasModel(r, () => true, (atlas, normals) => paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: atlas, vertexColors: true, gradientMap,
-      ...(normals ? { normalMap: normals } : {}) })), { decal: true }))
+      ...(normals ? { normalMap: normals } : {}) })), { decal: true }), 16, FIGURE_SHEET)
     // ---- each piece of him in his frame, with its part, inked or not, flat or not
     r.updateMatrixWorld(true)
     const inv = r.matrixWorld.clone().invert()
@@ -1801,11 +1806,17 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       m.removeFromParent()
       m.geometry.dispose()
     }
-    // (items 1692, 1700: each sleeve moved by its part at the shoulder, all of it)
+    // (items 1692, 1700: each sleeve moved by its part at the shoulder; item 1706: but the ring its top lies on him by his body's
+    // (game/staff/armReach's capShare, by how far down the sleeve each point is), so his shoulder's line stays whole as it swings)
     meshes.forEach((m, k) => {
       const s = /^BossArm([LR])$/.exec(m.name)?.[1]
       const up = s ? bones.findIndex((b) => b.name === `BossUpper${s}`) : -1
-      if (up > 0) pieces[k].bone = up
+      if (up <= 0) return
+      pieces[k].bone = up
+      const arm = armOf(s === 'L' ? -1 : 1), to = new THREE.Matrix4().multiplyMatrices(inv, bones[up].parent!.matrixWorld)
+      const T = new THREE.Vector3().fromArray(arm.T).applyMatrix4(to), W = new THREE.Vector3().fromArray(arm.W).applyMatrix4(to)
+      const unit = W.distanceTo(T) / Math.hypot(arm.W[0] - arm.T[0], arm.W[1] - arm.T[1], arm.W[2] - arm.T[2]), a = W.sub(T).normalize()
+      pieces[k].blend = { bone: 0, w: (x, y, z) => capShare(((x - T.x) * a.x + (y - T.y) * a.y + (z - T.z) * a.z) / unit) }
     })
     // (items 1110, 1111: his body's lower part his hips', below his waist, shared with his body through HIP_BAND (smoothly))
     const hipBone = bones.findIndex((b) => b.name === 'BossHips'), band = r.userData.hipBand as [number, number] | undefined
@@ -5359,6 +5370,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         clothOn.getWorldQuaternion(WIPE_Q).multiply(WIPE_Q2.setFromAxisAngle(UP, Math.sin(wc.a * 2) * 0.12))
         cl.quaternion.copy(m.getWorldQuaternion(WIPE_Q2).invert().multiply(WIPE_Q))
         cl.scale.setScalar(1 / (m.getWorldScale(WIPE_S).x || 1))
+        if (act === 'wipe') { const k = Math.sin(wc.a * 2) * WIPE_WORK; cl.scale.x *= 1 + k; cl.scale.z *= 1 - k * 0.6 }
       }
     }
     // (item 1213: his bag and the money in his hand at the till, where his palms now are)
@@ -5767,7 +5779,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       </group>
       {/* (item 1233: the folded cloth he wipes the big chopping board down with, the shop shut and his fire cold: hidden till then (its
           program the chopsticks' own, made with him; warmLater too)) */}
-      <mesh ref={clothRef} name="boss-wipe-cloth" geometry={WIPE_CLOTH_GEO} material={WIPE_CLOTH_MAT} visible={false} raycast={NO_RAY} />
+      <mesh ref={clothRef} name="boss-wipe-cloth" geometry={WIPE_CLOTH_GEO} material={CLOTH_MAT} visible={false} raycast={NO_RAY} />
       {/* (item 1204: the sardine he takes out to a cat at the door, hanging from his hand: hidden till he takes it off his table) */}
       {catFish && <primitive object={catFish} />}
       {/* (item 1225: the plate it's on, in both his hands: hidden till he takes it up) */}
