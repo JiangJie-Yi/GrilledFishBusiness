@@ -31,7 +31,7 @@ import * as THREE from 'three'
 import {
   COAT_HANG_S, COAT_OFF_S, COAT_ON_S, COAT_TAKE_S, HOOK_SLOTS, coatHangBeat, coatTakeBeat, STAND_SLOTS as UMB_SLOTS, UMB_CLOSE_AT, UMB_DOOR_S, UMB_IN_S, UMB_PUT_S, UMB_TAKE_S, coatOffBeat, coatOnBeat,
   freeSlot, newCoatPose, umbInBeat, umbOutBeat, umbOutS, BLOW_DRIFT, BLOW_FURL_S, BLOW_GUST, BLOW_HURRY, BLOW_S, BLOWN_SHARE, FURL_SHARE,
-  blowDrift, blowLean, umbBlowBeat, type UmbPose, umbFoldBeat, foldOf, FOLD_AT, FOLD_S, newUmbPose, visitorCoat, VISIT_AHEAD, eaveHoldS
+  blowDrift, blowLean, umbBlowBeat, type UmbPose, umbFoldBeat, foldOf, FOLD_AT, FOLD_S, newUmbPose, visitorCoat, visitAhead, eaveHoldS
 } from '@/game/guests/rainGear'
 import type { GearAt } from '@/scene/people/rainGear3D'
 import { WIND_NOW, WIND_W } from './guestbar/windNow'
@@ -8537,7 +8537,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // two orders, and an order's kept till its customer's out of the door))
         const slot: 0 | 1 = taken(0, null) ? 1 : 0
         // (item 1764: come in the rain, or with it coming, their raincoat on)
-        const ck = getClock(), coat = visitorCoat(o.id, RAIN_NOW.k > RAIN_GEAR || !dryAhead(weatherOf(businessDay(ck.day, ck.minute)), ck.minute, VISIT_AHEAD))
+        const ck = getClock(), coat = visitorCoat(o.id, RAIN_NOW.k > RAIN_GEAR || !dryAhead(weatherOf(businessDay(ck.day, ck.minute)), ck.minute, visitAhead(!o.by || o.by === 'walk')))
         visitors.current.set(o.id, { id: o.id, rider: o.rider, order: o, phase: 'in', t: 0, fade: 0, fadeT: 0, pos: (doorLead.start ?? way.door).clone(), yaw: 0,
           wait: way.wait.clone(), slot, reach: 0, bow: 0, thankS: 0, lean: 0, leanAt: 0, hi: 0,
           gear: coat >= 0 ? { umb: -1, pose: newUmbPose(), standAt: null, coat, worn: true, coatPose: null, bundle: 0 } : null })

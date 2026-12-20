@@ -57,8 +57,10 @@ export function coatOf(id: number, kid: boolean): number {
   const r = unit2(id, 13)
   return r < 0.45 ? 0 : r < 0.75 ? 1 : 3
 }
-/** (item 1764) how far ahead (the clock's minutes) one come for a takeaway looks at the sky: in and waiting and out again within about it */
-export const VISIT_AHEAD = 30
+/** (item 1764) how far ahead (the clock's minutes) one come for a takeaway looks at the sky: in, waiting and out again within about it. One
+ * who rang or ordered on the app comes about as it's ready (phoneOrders' fetchedAt); one who walks in waits there while it's cooked */
+export const VISIT_AHEAD = { fetch: 30, walk: 60 } as const
+export const visitAhead = (walkIn: boolean) => (walkIn ? VISIT_AHEAD.walk : VISIT_AHEAD.fetch)
 /**
  * (Item 1764, the owner's 「下雨天人在外面應該要撐傘」) a takeaway's customer or a delivery rider come while it's raining, or about to (`wet`):
  * their raincoat on the whole of their visit (its colour; -1 none, dry). They come on their scooters, as Taiwan does in the rain, and both
