@@ -156,7 +156,9 @@ export function spareHands(scene: THREE.Object3D, root: THREE.Object3D, top: num
   const ph = tr.phase, k0 = tr.drawer
   wantDrawer((ph === 'open' && tr.t >= PULL_AT) || ph === 'note' || ph === 'scoop' ? k0 : null)
   const d = KEY_RUN.now.drawers, out = STAND.out
-  const ready = ph === 'open' ? d[k0].out && out[k0] > 0.85 : ph === 'shut' ? !KEY_RUN.step && !d[k0].out && out[k0] < 0.05 : true
+  // (shut: in; the left one locked again too, the key out of it and back in the right one's lock (unlocked again), item 1639's 「馬上鎖回去」)
+  const ready = ph === 'open' ? d[k0].out && out[k0] > 0.85
+    : ph === 'shut' ? !KEY_RUN.step && !d[k0].out && out[k0] < 0.05 && (k0 === 1 || (d[0].locked && KEY_RUN.now.key !== 0)) : true
   if (!tripTick(tr, dt, ready)) { endTrip(tr, false); return false }
   const k = tripK(tr)
   // (her own top-up into the books as it goes into the register)
