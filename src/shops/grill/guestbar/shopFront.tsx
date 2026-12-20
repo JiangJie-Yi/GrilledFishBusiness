@@ -24,6 +24,7 @@ import { dryTile, wetTile } from './wetTiles'
 import { windNow } from './windNow'
 import { FLASH_HOLD, FLASH_NOW, lightningNow, strikeNow } from '@/scene/effects/lightning'
 import { thunderSound } from '@/shops/grill/sounds/restroomSound'
+import { setCursor } from '@/scene/interact/cursors'
 
 /**
  * The shop's front over the way in (item 300, the owner's, 2026-11-17: 「玄關門的門改成，這樣。」「指屋頂」, after a picture of an izakaya's
@@ -534,12 +535,12 @@ function GenkanDoorImpl() {
         onPointerOver={(e: ThreeEvent<PointerEvent>) => {
           if (getEdit().on) return
           e.stopPropagation()
-          document.body.style.cursor = 'pointer'
+          setCursor(document.body, 'point')
           glowOnly(leaves)
           aimTip(e)
           setTip({ title: DOOR_TIP, hint: doorHint(st.current.opening) })
         }}
-        onPointerOut={() => { glowLeave(leaves); document.body.style.cursor = ''; setTip(null) }}
+        onPointerOut={() => { glowLeave(leaves); setCursor(document.body, ''); setTip(null) }}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           if (getEdit().on) return
           e.stopPropagation()
