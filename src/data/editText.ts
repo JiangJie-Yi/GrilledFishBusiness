@@ -274,6 +274,7 @@ export const EDIT_TEXT = {
 const PIECES_JA: Record<string, string> = {
   出單機與單架: 'キッチンプリンターと伝票レール',
   噴燈: 'ガストーチ',
+  夾架: 'トングレスト',
   油炸台: 'フライヤー台',
   掃地用具: '掃除道具',
   抹布掛勾: '布巾掛け',
@@ -303,6 +304,7 @@ const PIECES_JA: Record<string, string> = {
 const PIECES_EN: Record<string, string> = {
   出單機與單架: 'Order printer and ticket rail',
   噴燈: 'Gas torch',
+  夾架: 'Tongs rest',
   油炸台: 'Frying station',
   掃地用具: 'Sweeping kit',
   抹布掛勾: 'Cloth hooks',

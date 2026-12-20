@@ -13,6 +13,7 @@ import { CALM_GUEST, CALM_OWNER, PROP_TALK, calmSideLines } from '@/data/calmLin
 import { SkewerStore } from '@/shops/grill/kitchen/SkewerStore'
 import { OrderRail } from '@/shops/grill/kitchen/orderRail'
 import { Torch } from '@/shops/grill/kitchen/torch'
+import { BossTongs } from '@/shops/grill/staff/bossTongs'
 import { TORCH, TORCH_KEY, torchKindle } from '@/shops/grill/kitchen/torchJob'
 import { clinkSound, pierceSound } from '@/shops/grill/sounds/skewerSound'
 import { sizzleBurst } from '@/shops/grill/sounds/restroomSound'
@@ -5622,6 +5623,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         <NotchStep id="soustep" label="三廚木台階" node="SousStep" at={SOUS_STEP_AT} yaw={SOUS_STEP_YAW} />
         {/* (item 1562: the cassette torch on the table by his notch, taken up with the shop busy and the fire slow to catch) */}
         <Suspense fallback={null}><Torch fire={fire} heat={heat} lang={lang} /></Suspense>
+        {/* (item 1732: the owner's good tongs' rest on the table at his right, the tongs on it when they're not in his hand) */}
+        <Suspense fallback={null}><BossTongs lang={lang} /></Suspense>
         {/* (the chef's long chopsticks, out while he reaches across the hearth) */}
         <mesh ref={tongs} name="chef-tongs" geometry={TONGS_GEO} material={TONGS_MAT} visible={false} raycast={() => {}} />
         {/* (the staff's outfits drawn a moment under the notch's floor as the shop loads: their programs made then, not as they first walk in) */}

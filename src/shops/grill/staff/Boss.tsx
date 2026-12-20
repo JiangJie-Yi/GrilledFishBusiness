@@ -206,6 +206,9 @@ import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
+import { tongsOpen } from '@/game/staff/tongsBeat'
+import { TORCH } from '@/shops/grill/kitchen/torchJob'
+import { holdTongs, restTongs } from './bossTongs'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -646,6 +649,9 @@ function shrineStand(scene: THREE.Object3D): { at: THREE.Vector3; face: THREE.Ve
 /** (item 624) how far he lifts, stirring (0 lying .. STIR_LIFT: a stir under the quilt, not a sit up through it, item 631): and down over STIR_MS */
 const STIR_LIFT = 0.08
 const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return STIR_LIFT * Math.sin(Math.PI * k) }
+/** scratch for his tongs in his hand (item 1732): where the old pair was held, in their parent's frame */
+const TONGS_POS = new THREE.Vector3(), TONGS_OFF = new THREE.Vector3(-0.02, 0, 0.02), TONGS_ROT = new THREE.Euler(), TONGS_Q = new THREE.Quaternion(),
+  TONGS_ONE = new THREE.Vector3(1, 1, 1), TONGS_M = new THREE.Matrix4()
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
 const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 /** how far in from the futon's foot his feet go as he lies down, so his head comes to the pillow (the bar's units) */
@@ -5486,9 +5492,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (kept in his hand through the breath between turning things at his fire (item 203: put out of being every 8.5 s, at each change of
       // his round, and back))
       // (and in his hand still where he's been taken from it in business: he didn't put them down)
-      parts.tongs.scale.setScalar(act === 'tongs' || (onDuty && act === 'idle') ? 1 : 0)
-      parts.tongs.position.copy(hand).add(new THREE.Vector3(-0.02, 0.0, 0.02))
-      parts.tongs.rotation.set(0.5 - Math.max(0, Math.sin(s.t * 2.2)) ** 6 * 0.5, -0.25, 0)
+      // (item 1732: his good tongs (bossTongs) where the plain pair in his model was held, that pair never drawn; opened and shut by what
+      // he's doing (game/staff/tongsBeat); put down on their rest by his place at the fire the rest of the time, and while the torch is his)
+      parts.tongs.scale.setScalar(0)
+      const inHand = (act === 'tongs' || act === 'hold' || (onDuty && act === 'idle')) && TORCH.who !== 'owner'
+      if (inHand && parts.tongs.parent) {
+        TONGS_POS.copy(hand).add(TONGS_OFF)
+        TONGS_ROT.set(0.5 - Math.max(0, Math.sin(s.t * 2.2)) ** 6 * 0.5, -0.25, 0)
+        holdTongs(parts.tongs.parent, TONGS_M.compose(TONGS_POS, TONGS_Q.setFromEuler(TONGS_ROT), TONGS_ONE),
+          tongsOpen(act === 'tongs' ? 'tongs' : act === 'hold' ? 'hold' : 'idle', s.t, OWNER_GRILL.hold))
+      } else restTongs()
     }
     // (his uchiwa the one from the holder on the table: that one's not drawn there while it's in his hand (Decor's Fan))
     OWNER_GRILL.fanning = act === 'fan'
