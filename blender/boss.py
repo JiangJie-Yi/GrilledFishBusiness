@@ -1308,8 +1308,9 @@ def _body_normals():
 _body = _body * (1 - np.clip(-_bh, 0, 1.2)[..., None] * 0.25)
 _body = _body + (1 - _body) * (np.clip(_bh, 0, 1.2)[..., None] * 0.08)
 # (items 1699, 1700: the band at the top of the picture, above where the body's turned shape ends (v 0.971, inside his head), darker: his
-# sleeves' insides, looked into at the cuff)
-_body = np.where((_bv > 0.98)[..., None], _body * 0.45, _body)
+# sleeves' insides, looked into at the cuff. Item 1719: at 0.45 of the outside, in the shade as well, a sleeve held up to the front read as a
+# black hole; a quarter darker, it's the cloth's back seen in the shade of the sleeve)
+_body = np.where((_bv > 0.98)[..., None], _body * 0.75, _body)
 M["body"] = pbr("BossCoat", (1, 1, 1), tex=image(f"{CREW or 'boss'}_body", np.clip(_body, 0, 1).astype(np.float32)),
                 nrm=image(f"{CREW or 'boss'}_body_normal", _body_normals(), data=True), rough=0.8)
 if not CREW:
