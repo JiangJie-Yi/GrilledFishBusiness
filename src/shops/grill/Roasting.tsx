@@ -2134,6 +2134,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       C.from.copy(p.node.position); C.fromQ.copy(p.node.quaternion)
       footOf(p, C.foot)
     }
+    // (item 845: how many of the orders wait in their stores for him; item 1525: the floor's helper is the third cook now, so it's only the
+    // torch's (item 1562) to call him with none)
+    let queued = 0
+    for (const p of pieces.current) if (p.fetching && present(p)) queued++
+    HELPER_OUT.queued = queued
     // (not while he's off plating or at the charcoal, or out carrying for the floor: the orders wait till he's back at the board)
     // (item 1393: nor one off today, finishing up to go home, nor one not in at the board yet: they wait for him)
     // (item 1562: nor while he's at the torch, over at the owner's place at the fire or on his way there or back)

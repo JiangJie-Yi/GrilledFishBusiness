@@ -1670,10 +1670,12 @@ export const PLATER_OUT: { id: string | null } = keep(import.meta.hot, 'PLATER_O
  * stood there (not out for plates, the rice, the coal: PLATER_OUT); no job of his begun while he's out (GuestBar3D's plater); `spareAt`, when
  * the plater's round of his own work last found nothing wanting him (performance.now(); GuestBar3D); `wanted`, whether there's something
  * for him to carry out just now, so the odd jobs that fill his spare time (the rice balls, the soup stirred, the daikon) wait for it;
- * `heldFrom`, since when they've waited for it (-1: not), not for ever (GuestBar3D's RUNNER_HOLD_MS: what's wanted may be none he can take)
+ * `heldFrom`, since when they've waited for it (-1: not), not for ever (GuestBar3D's RUNNER_HOLD_MS: what's wanted may be none he can take);
+ * `queued`, how many of the orders wait in their stores for the second cook (Roasting): the torch (kitchen/torch, item 1562) calls him only
+ * with none
  */
 export const HELPER_OUT = keep(import.meta.hot, 'HELPER_OUT', { id: null as string | null, home: new THREE.Vector3(), face: new THREE.Vector3(0, 0, 1),
-  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1 })
+  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1, queued: 0 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __helperOut: HELPER_OUT })
 /** the dish dryer in the sink's cabinet (game/plates' Dryer: what's in it, its time left); `open`, its door down (0..1) to load or unload it
  * (Sink.tsx draws it, GuestBar3D runs it) */
