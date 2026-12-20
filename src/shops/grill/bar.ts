@@ -371,7 +371,8 @@ export const LATE_GRIPE: { add: (id: number, g: Gripe) => void } = { add: gripe 
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __lateGripe?: typeof LATE_GRIPE }).__lateGripe = LATE_GRIPE
 /** the receipt printer's roll (game/receipts): slips left on it; `ver` counts its changes, for the stock's panel to follow */
 export const PRINTER = keep(import.meta.hot, 'PRINTER', { slips: ROLL_SLIPS, ver: 0 })
-const printerSubs = new Set<() => void>()
+// (item 1751: kept over a hot update, as the pantry's listeners below)
+const printerSubs = keep(import.meta.hot, 'printerSubs', new Set<() => void>())
 export const onPrinter = (f: () => void) => { printerSubs.add(f); return () => { printerSubs.delete(f) } }
 export function setPrinter(slips: number) { if (PRINTER.slips === slips) return; PRINTER.slips = slips; PRINTER.ver++; printerSubs.forEach((f) => f()) }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __printer?: typeof PRINTER }).__printer = PRINTER
@@ -1119,18 +1120,20 @@ export const SPILLS: { list: Spill[]; next: number } = keep(import.meta.hot, 'SP
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __spills?: typeof SPILLS }).__spills = SPILLS
 /** the drinks' stock panel (shops/grill/DrinkStockPanel), opened from the back stock by the fridges: open or not, and who's watching */
 export const DRINK_PANEL = keep(import.meta.hot, 'DRINK_PANEL', { open: false })
-const drinkPanelSubs = new Set<() => void>()
+// (item 1751, the owner's 「壞掉了，原本點這些也會打開庫存」: who's listening kept over a hot update of this file, as the rest of its state
+// is (keep): a new empty one, and the panels' listeners left on the old, nothing clicked in the room opened the stock till the page was reloaded)
+const drinkPanelSubs = keep(import.meta.hot, 'drinkPanelSubs', new Set<() => void>())
 export function setDrinkPanel(open: boolean) { if (DRINK_PANEL.open === open) return; DRINK_PANEL.open = open; drinkPanelSubs.forEach((f) => f()) }
 export const onDrinkPanel = (f: () => void) => { drinkPanelSubs.add(f); return () => { drinkPanelSubs.delete(f) } }
 /** the ingredients' freezer clicked open (Decor): App takes the camera to the grill and opens the pantry's panel there, while the shop's shut */
 /** the stock panel asked for from the room, on a tab: by the freezer opened, a fridge's doors under the cook table opened, the charcoal's sack
  * clicked; `close`, how what asked is shut again when the panel's shut (the freezer's lid, the fridge's doors) */
 type PantryAsk = (tab: string, from: 'freezer' | 'sack' | 'cubby', close?: () => void, focus?: string) => void
-const pantryAsks = new Set<PantryAsk>()
+const pantryAsks = keep(import.meta.hot, 'pantryAsks', new Set<PantryAsk>())
 export function askPantry(tab: string = 'frozen', from: 'freezer' | 'sack' | 'cubby' = 'freezer', close?: () => void, focus?: string) { pantryAsks.forEach((f) => f(tab, from, close, focus)) }
 export const onPantryAsk = (f: PantryAsk) => { pantryAsks.add(f); return () => { pantryAsks.delete(f) } }
 /** the freezer's lid (or a fridge's doors) shut in the room: the stock panel it opened shuts with it (the owner's) */
-const pantryShuts = new Set<() => void>()
+const pantryShuts = keep(import.meta.hot, 'pantryShuts', new Set<() => void>())
 export function shutPantry() { pantryShuts.forEach((f) => f()) }
 export const onPantryShut = (f: () => void) => { pantryShuts.add(f); return () => { pantryShuts.delete(f) } }
 /** a customer takes a drink: the front one of the last place holding that kind (any kind at all if it's run out); the fridge it was in and
