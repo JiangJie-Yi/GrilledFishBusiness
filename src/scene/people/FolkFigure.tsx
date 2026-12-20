@@ -1314,7 +1314,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     // (the head takes no shadows: the shop's one shadow map is too coarse for a face, and the hair's and the hat's fell on it in blotches and
     // streaks; its toon light shades it)
     pieces.push({ geo, bone: FOLK_BONES.indexOf(part), inked: !UNINKED.test(src.name) && !UNINKED.test(named), pic, tint, shadowless: part === 'head',
-      flat: FLAT.test(src.name), ...(part === 'armL' || part === 'armR' ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(part === 'armL' ? -1 : 1) } } : {}) })
+      flat: FLAT.test(src.name), sleeve: part === 'armL' || part === 'armR', ...(part === 'armL' || part === 'armR' ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(part === 'armL' ? -1 : 1) } } : {}) })
   })
   // (the hands a cartoon's, item 1060)
   growParts(pieces, [FOLK_BONES.indexOf('handL'), FOLK_BONES.indexOf('handR')], HAND_BIG)

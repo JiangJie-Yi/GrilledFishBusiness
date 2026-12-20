@@ -522,7 +522,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     if (part === 'drop' || (part === 'fan' && !holds.includes('fan'))) return
     if (m.name === 'BossFace') face = pieces.length
     pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: BONES.indexOf(part),
-      inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint, head: HEAD.test(m.name) })
+      inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint, head: HEAD.test(m.name), sleeve: /^BossArm[LR]$/.test(m.name) })
     if (m.name === 'BossBody' || m.name === 'BossHead') shapes.push(pieces[pieces.length - 1].geo)
   })
   // (the hands a cartoon's, item 1060)
