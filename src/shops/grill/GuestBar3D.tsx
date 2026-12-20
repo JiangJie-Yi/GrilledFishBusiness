@@ -115,8 +115,8 @@ import { hash as hashOf } from '@/scene/people/Person3D'
 import { BlobShadow, blobOf } from '@/scene/effects/BlobShadow'
 import { type Look as StaffLook } from '@/data/staff'
 import type { Lang } from '@/data/i18n'
-import { sayTip, setTip, shownOver } from '@/scene/interact/hoverTip'
-import { setCursor } from '@/scene/interact/cursors'
+import { FIGURE_CURSOR, sayTip, setTip, shownOver } from '@/scene/interact/hoverTip'
+import { cursorOf, setCursor } from '@/scene/interact/cursors'
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getLights, setLightSwitch } from '@/scene/render/lightsStore'
 import { Later } from '@/scene/render/Later'
@@ -4811,12 +4811,22 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     h.scrub = Math.min(1, h.scrub * 0.6 + (Math.hypot(x - h.px, y - h.py) / dt) * 0.5)
     h.px = x; h.py = y; h.pt = now
   }
+  /** (item 1763) the closed hand while a plate or the sponge is carried, the canvas's own too: over the basin the canvas has the open hand
+   * (Sink's basinOver, kept as a person's), and the canvas's own pointer is over the page's: the open hand had stayed up all the carry. Kept
+   * as a person's (FIGURE_CURSOR) the grill's pointer (Roasting's, on every move) leaves it be; let go, both taken down */
+  const carryCursor = (on: boolean) => {
+    const cv = handGl.domElement
+    if (on) { setCursor(document.body, 'hold'); setCursor(cv, 'hold'); FIGURE_CURSOR.cursor = 'hold'; return }
+    setCursor(document.body, '')
+    if (FIGURE_CURSOR.cursor === 'hold') FIGURE_CURSOR.cursor = ''
+    if (cursorOf(cv) === 'hold') setCursor(cv, '')
+  }
   /** the press let go of (the plate carried, or the rubbing): the view's to be turned again, the pointer and the tap's stream as they were */
   const endWash = () => {
     handListen.current?.()
     HAND_WASH.held = false
     if (handCtl) handCtl.enabled = true
-    setCursor(document.body, '')
+    carryCursor(false)
     document.body.classList.remove('is-carrying')
     if (!bossWash.current && hand.current?.phase !== 'soak') HAND_WASH.stream = null
   }
@@ -4869,7 +4879,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     showKind(handIn.current, kind)
     // (off the top of the stack: it goes from there after the pointer)
     if (handObj.current) { handObj.current.position.copy(dirtyAt(Math.max(0, Math.min(n, SINK_SHOWN) - 1))); handObj.current.visible = true }
-    setCursor(document.body, 'hold')
+    carryCursor(true)
     document.body.classList.add('is-carrying')
     guideOff()
     plateOver.current = dropOn(x, y)
@@ -4886,7 +4896,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     h.phase = 'drag'; h.fromWater = true; h.rub = false; h.px = x; h.py = y; h.pt = performance.now(); h.scrub = 0
     HAND_WASH.held = true
     HAND_WASH.soaking = false
-    setCursor(document.body, 'hold')
+    carryCursor(true)
     document.body.classList.add('is-carrying')
     guideOff()
     plateOver.current = dropOn(x, y)
@@ -4908,7 +4918,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const h = hand.current
     if (h) { h.px = x; h.py = y; h.pt = performance.now(); h.scrub = 0 }
     rubNow.current.px = x; rubNow.current.py = y; rubNow.current.pt = performance.now(); rubNow.current.scrub = 0
-    setCursor(document.body, 'hold')
+    carryCursor(true)
     document.body.classList.add('is-carrying')
     holdPress(() => {
       SINK.sponge = false
