@@ -6991,8 +6991,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (given && wallC && frame.current && (nowS - keep.at > 3 || nowS < keep.at)) { keep.at = nowS; measureWall(scene, frame.current, wallC, keep) }
       // (and those walking the first counter's aisle past what stands out from its wall keep in toward the counter, eased in and out as a
       // step aside is (item 387: by the cats' stand, kept to the aisle's line, customers went into the cat at its front: aisleSqueeze))
+      // (item 1601: and kept there as they're drawn, below)
+      let sqZones: ReturnType<typeof aisleSqueeze> = [], sqLine = 0
       if (wallC && stoolLine && keep.boxes.length) {
         const line = -aisleOf(wallC), zones = aisleSqueeze(keep.boxes, line, stoolLine.back, CROWD_R / 2)
+        sqZones = zones; sqLine = line
         if (zones.length) for (let i = 0; i < c.n; i++) {
           const w = c.list[i], dx = w.x - wallC.at.x, dz = w.z - wallC.at.z, ly = dx * wallC.lay.x + dz * wallC.lay.z
           if (!w.give || ly > line + 0.12 || ly < line - 0.3) continue
@@ -7006,6 +7009,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const off = c.off.get(x.id), g = off && groups.current.get(x.id)
         if (!g) continue
         g.position.x += off.x; g.position.z += off.z
+        // (item 1601: not nearer the cats' stand than its stretch of the aisle has them, as the servers' ways are bent in past it (squeezePath): their
+        // own ways run on the aisle's line, 0.124 off its front, a body's half 0.19, and the step in toward the counter asked for above wasn't always
+        // taken (stepped aside for someone or not let to, 0.12 of a body's middle off it, and once 0.01; sinkin's hands 5 to 9 cm, bodies 8 cm, in it).
+        // Drawn there, as the step aside is; eased in and out along its ramps as the stretch is)
+        if (sqZones.length && x.phase !== 'sit') {
+          const dx = g.position.x - wallC.at.x, dz = g.position.z - wallC.at.z, ly = dx * wallC.lay.x + dz * wallC.lay.z
+          if (ly <= sqLine + 0.12 && ly >= sqLine - 0.3) {
+            const al = dx * wallC.along.x + dz * wallC.along.z, by = squeezeBy(sqZones, al, ly)
+            if (by > 0) { g.position.x += wallC.lay.x * by; g.position.z += wallC.lay.z * by }
+            // (and their hands drawn in before them along it and its ramps, as by the shoe cupboard let up to it (item 1494): kept there, 0.21 off its front, hanging
+            // at their sides they reach 0.32 to 0.35 out, and the floor's map (tuckOf) didn't have them drawn in: 5 to 9 cm into its tiers)
+            if (squeezeBy(sqZones, al, sqLine - 1) > 0) { g.userData.tuckL = 1; g.userData.tuckR = 1 }
+          }
+        }
         // (a step aside is a step: stood in a queue or at the genkan's step, eased aside they slid across the floor, their feet still (item 50))
         if (off.moved > 0.002 && x.phase !== 'sit') x.still = false
       }
