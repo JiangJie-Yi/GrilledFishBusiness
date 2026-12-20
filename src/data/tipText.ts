@@ -153,6 +153,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下關上並上鎖: ['クリックで閉めて鍵をかける', 'Click to shut and lock it'],
   正在開鎖: ['鍵を開けている', 'Unlocking'],
   正在上鎖: ['鍵をかけている', 'Locking'],
+  沒上鎖: ['鍵は開いている', 'Unlocked'],
+  收銀員營業中換零錢用: ['営業中はレジ係が両替に使う', 'The cashier changes money here while open'],
   再靠近一點就插進去開鎖: ['もう少し近づけると鍵が入る', 'A little closer and the key goes in'],
   老闆的鑰匙圈: ['店主のキーリング', "The owner's key ring"],
   抽屜的鑰匙也在上面: ['引き出しの鍵もここに', 'The drawers’ key is on it too'],

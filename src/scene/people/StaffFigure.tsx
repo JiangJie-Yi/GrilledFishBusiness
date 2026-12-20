@@ -13,6 +13,7 @@ import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
+import { addSleeves, bodyRound, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
@@ -382,7 +383,8 @@ type Built = { root: THREE.Group }
 /** the parts that move (the figure's bones), in the order the mesh's vertices name them */
 // (item 1602: the stock keeper's new toilet roll and box of tissues last, carried to the washroom and the bar: parts of his one mesh as his
 // clipboard is; they were meshes of their own beside him in guestbar/stocker, a draw and a material each)
-const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue'] as const
+// (item 1729: their sleeves last, on the waist (scene/people/sleeves), as the owner's)
+const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue', 'armL', 'armR'] as const
 /** (item 1129, the owner's 「再打掃的時候應該要彎喲?」, a shot of one of the staff sweeping, the whole of them tipped forward about their
  * feet like a tumbler going over) where they bend to stoop: STOOP_AT of their body's height up from its foot, its upper part on the waist's
  * bone, blended into the lower over STOOP_BAND of their height either side; how far they bend over a hand broom or a cloth on the floor (no
@@ -408,6 +410,8 @@ function fadeOf(m: THREE.Material) {
 function partOf(o: THREE.Object3D): Part | 'drop' {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) {
     const n = p.name
+    if (n === 'BossArmL') return 'armL'
+    if (n === 'BossArmR') return 'armR'
     if (/^BossHandL/.test(n)) return 'handL'
     if (/^BossHandR/.test(n)) return 'handR'
     if (/^BossFan/.test(n)) return 'fan'
@@ -509,6 +513,8 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   // (every piece of it in the figure's frame, its part, inked or not, flat or not, skin or hair)
   const pieces: (SkinPiece & { tint?: Tint['tint']; head?: boolean })[] = []
   let face = -1
+  // (item 1729: their body's and head's shapes, for their sleeves to keep out of)
+  const shapes: THREE.BufferGeometry[] = []
   s.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh || Array.isArray(m.material)) return
@@ -517,6 +523,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     if (m.name === 'BossFace') face = pieces.length
     pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: BONES.indexOf(part),
       inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint, head: HEAD.test(m.name) })
+    if (m.name === 'BossBody' || m.name === 'BossHead') shapes.push(pieces[pieces.length - 1].geo)
   })
   // (the hands a cartoon's, item 1060)
   growParts(pieces, [BONES.indexOf('handL'), BONES.indexOf('handR')], HAND_BIG)
@@ -535,6 +542,8 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   root.name = 'body'
   const bones: THREE.Object3D[] = [root]
   for (const name of BONES.slice(1)) {
+    // (the sleeves' parts made on the waist once it's placed, below)
+    if (name === 'armL' || name === 'armR') { bones.push(root); continue }
     const g = new THREE.Group()
     g.name = name
     if (name === 'handL') g.position.copy(REST.L)
@@ -568,6 +577,17 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     for (const n of ['eyes', 'glasses'] as const) { const g = bones[BONES.indexOf(n)]; g.position.y -= wy; waist.add(g) }
     const wb = BONES.indexOf('waist')
     for (const p of pieces) if (p.bone === 0) p.blend = { bone: wb, w: (_x, y) => smooth01((y - (wy - band)) / (2 * band)) }
+    // (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀」: their sleeves, the owner's (scene/people/sleeves), on the waist (stooping, they
+    // go over with it), turned toward their hands (on the body, resting where they hang); each one's top ring the waist's, as the body's
+    // there, so the shoulder's line stays whole)
+    const arms = addSleeves(waist, bodyRound(shapes.map((g) => g.attributes.position), 0.02, -wy), { name: (k) => `arm${k}`, hand: (k) => `hand${k}`,
+      rest: (k) => (k === 'L' ? REST.L : REST.R).toArray(), from: [0, wy, 0] })
+    bones[BONES.indexOf('armL')] = arms[0]
+    bones[BONES.indexOf('armR')] = arms[1]
+    for (const p of pieces) {
+      if (p.bone === BONES.indexOf('armL')) p.blend = { bone: wb, w: sleeveShare(-1) }
+      if (p.bone === BONES.indexOf('armR')) p.blend = { bone: wb, w: sleeveShare(1) }
+    }
   }
   const { mesh } = rigidFigure(root, pieces, mat, bones, 0.006)
   markFace(mesh, faceRange(pieces, face))

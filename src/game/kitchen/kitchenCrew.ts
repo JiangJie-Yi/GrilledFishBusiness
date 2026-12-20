@@ -14,12 +14,17 @@ export function platerOf<T extends Cook>(crew: T[], house: T): T {
 export const platerFree = (isFetcher: boolean, fetching: boolean) => !(isFetcher && fetching)
 
 /**
- * (item 845, the Tester window's 872) who lends the floor a hand: the second cook (hired, or `house`, the shop's own), only while there's a
- * third cook at the plating (with none, the second plates himself); none else
+ * (item 845, the Tester window's 872) who lends the floor a hand: the second cook (hired, or the shop's own) it was, only while there's a
+ * third cook at the plating (with none, the second plates himself); none else.
+ * (item 1525, the Origin window's own, from item 1490's night: at the rush the servers were busy 97% of the time (clearing the seats 38 to
+ * 48%, the food 28 to 38%, the rice and soup 16 to 19%), the third cook idle 53% of it, and from a customer getting up to their plates
+ * cleared took 38 minutes on average, the bench never empty for 46% of the evening with half the seats sat at) the third cook now, as the
+ * kitchen's youngest hand runs the food in a real shop when he's nothing of his own: only when he hasn't (the fire, the plates, the rice and
+ * the soup, a tokkuri, the skewers all seen to); the second cook stays at his board with the orders. With no third cook, none (the second
+ * plates); `_house` (the shop's own second cook) is no longer asked
  */
-export function helperOf<T extends Cook>(crew: T[], house: T): T | null {
-  if (!crew.some((w) => w.role === 'sous')) return null
-  return crew.find((w) => w.role === 'chef') ?? house
+export function helperOf<T extends Cook>(crew: T[], _house: T): T | null {
+  return crew.find((w) => w.role === 'sous') ?? null
 }
 
 /** (item 842) how long a customer's bowls or tokkuri wait on the busy third cook before a free hand fills or pours them (the game's minutes) */
@@ -32,6 +37,9 @@ export const HELP_FILL = 20
 /** (item 845) how long what's plated, or the bowls filled at the counter, wait with both servers busy before the second cook carries them out
  * (the game's minutes: late at night, the servers tired at half their pace, they waited as long as an hour) */
 export const HELPER_AFTER = 4
+/** (item 1525) the same for the third cook out of his own work (helperJobs' `after`): sooner, with no orders of his own waiting on him at a
+ * board; still not at once, the servers' first */
+export const RUNNER_AFTER = 2
 /** (item 1005, the Tester window's 874) how long a tokkuri's been asked for (the game's minutes) before it's poured ahead of the rice and
  * soup, the bowls and the dishes: a pour's a few seconds at the station, and at the back of everyone's list 6 of 19 were never poured in three
  * days, 4 more too late, the customer gone */
@@ -57,11 +65,15 @@ export function helperJobs(s: { free: boolean; serversBusy: boolean; foodWait: n
   boxWait?: number
   /** (item 1029) with the third cook swamped, how long the oldest customer's bowls and the oldest tokkuri have been asked for (the game's
    * minutes; none given: just come to HELP_AFTER) */
-  fillWait?: number; pourWait?: number }) {
+  fillWait?: number; pourWait?: number
+  /** (item 1525) how long what's plated, the bowls at the counter and a takeaway wait with the servers busy before he takes them (the game's
+   * minutes; HELPER_AFTER, the second cook's, if not given) */
+  after?: number }) {
   type Job = 'box' | 'food' | 'bowls' | 'fill' | 'pour' | 'tokkuri'
   const jobs: Job[] = []
   if (!s.free) return jobs
-  if (s.serversBusy && (s.boxWait ?? -1) >= HELPER_AFTER) jobs.push('box')
+  const after = s.after ?? HELPER_AFTER
+  if (s.serversBusy && (s.boxWait ?? -1) >= after) jobs.push('box')
   // (item 1033, the Tester window's 886: what's plated and has waited as long as the bowls do before he's sent for them (HELP_AFTER) next,
   // before the rest: by how far past alone, he went off to fill bowls with a dish waiting 6 to 8 minutes at the plating place, some over 10,
   // and carried dishes 4 or 5 times an evening where he had 7; the later grilled courses came the later. A grilled fish cools as it waits,
@@ -69,8 +81,8 @@ export function helperJobs(s: { free: boolean; serversBusy: boolean; foodWait: n
   const foodFirst = s.serversBusy && s.foodWait >= HELP_AFTER
   if (foodFirst) jobs.push('food')
   const rest: [Job, number][] = []
-  if (!foodFirst && s.serversBusy && s.foodWait >= HELPER_AFTER) rest.push(['food', s.foodWait - HELPER_AFTER])
-  if (s.serversBusy && s.bowlsWait >= HELPER_AFTER) rest.push(['bowls', s.bowlsWait - HELPER_AFTER])
+  if (!foodFirst && s.serversBusy && s.foodWait >= after) rest.push(['food', s.foodWait - after])
+  if (s.serversBusy && s.bowlsWait >= after) rest.push(['bowls', s.bowlsWait - after])
   if (s.serversBusy && s.pouredWait >= HELP_AFTER) rest.push(['tokkuri', s.pouredWait - HELP_AFTER])
   if (s.swampedSake) rest.push(['pour', Math.max(0, (s.pourWait ?? HELP_AFTER) - HELP_AFTER)])
   // (item 1037: his own orders first; the bowls only once they've waited HELP_FILL, how far past it)

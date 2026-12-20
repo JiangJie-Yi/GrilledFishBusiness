@@ -1050,9 +1050,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
                   })() : null}
                   stocker={dish.roast && (ai || prep) ? crewOf(dish.id).find((w) => w.role === 'stock') ?? null : null}
                   helper={dish.roast && (ai || prep) ? (() => {
-                    // (item 845: with a third cook at the plating, the second (hired, or the shop's own) lends the floor a hand between his rounds)
+                    // (item 845: with a third cook at the plating, the second (hired, or the shop's own) lent the floor a hand between his rounds;
+                    // item 1525: the third cook now, when he's nothing of his own to do)
                     const m = helperOf<CrewMember & { off?: boolean }>(kitchenNow(crewOf(dish.id)), HOUSE_CHEF)
-                    return m && !m.off ? { id: m.id, look: m.look } : null
+                    return m && !m.off ? { id: m.id, role: m.role as 'chef' | 'sous', look: m.look } : null
                   })() : null}
                   mark={dish.roast ? '火鉢' : '食堂'}
                   top={dish.roast ? BAR_TOP : 0.465} counters={dish.roast ? GRILL_COUNTERS : undefined} scale={dish.roast ? GRILL_SCALE : 1} offset={dish.roast ? GRILL_OFFSET : undefined}

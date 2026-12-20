@@ -32,7 +32,7 @@ import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
+  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
@@ -4064,8 +4064,11 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
               tr.said = true; tr.saidAt = performance.now()
               if (tr.at > 0) {
                 TILL_CASH.onSettle?.(0, tr.took)
+                // (item 1639, the owner's 「下班後老闆會把錢都收走不會留...都會把錢拿到2樓保險箱」: the night's money's for the safe upstairs (rooms/
+                // DormRoom's), and the stand's two drawers put back as they started (bar's restockSpare: the fixed float))
+                restockSpare()
                 const n = Math.abs(tr.took).toLocaleString()
-                setSay({ text: tr.took > 0 ? pick3(`今天收了 NT$${n}，找零留好了。`, `今日は NT$${n}、釣り銭は残したぞ。`, `NT$${n} tonight, and the change left in.`)
+                setSay({ text: tr.took > 0 ? pick3(`今天收了 NT$${n}，拿上樓收進保險箱。`, `今日は NT$${n}、二階の金庫にしまっておく。`, `NT$${n} tonight. Up to the safe with it.`)
                   : pick3('找零補好了，明天也能開。', '釣り銭を補充した、明日も開けられる。', "Change topped up. Ready for tomorrow."), key: Date.now() })
                 if (tr.took > 0) setJoy((v) => v + 1)
               }
