@@ -24,7 +24,7 @@ import { moneyFine } from '@/data/currency'
  * - WaterMeter: the water meter in the yard behind (「水表放後院」), a brass one on the main down in a concrete box sunk in the earth
  *   (item 1779, the owner's 「水表這樣很怪」 of the box standing on it, its lid propped open), its blue lid shut on its rim and swung open
  *   as it's pointed at: its wheels counting the m³ and litres, its red pointer turning with the water run (the washing up, the rice, a
- *   flush, a cup drawn)
+ *   flush)
  * Pointed at, each says what's gone through it today and what that's cost. blender/meters.py makes both (elecMeter.glb, waterMeter.glb).
  */
 /** the size the meters are drawn at (their metres to the room's units): the room's doors' and fridges' own, as the water dispenser's */
