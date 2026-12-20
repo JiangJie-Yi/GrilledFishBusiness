@@ -409,12 +409,15 @@ const RP_EDGE = new THREE.Vector3(0.17, 0.31, 0.36)
 export const FOLK_HEIGHT = 1.07
 /** parts with no ink line round them (by their material: the face's picture, the glasses' frames, gold, the little red ties and flowers; the
  * randoseru's piping, its silver and the light on it) */
-const UNINKED = /FolkFrame|FolkGold|FolkRed|FolkBagTrim|FolkSilver|FolkGloss|FolkGuitarZip/
+// (item 1743: the school cap's name tag and its chin elastic, a card and a line too fine for one)
+const UNINKED = /FolkFrame|FolkGold|FolkRed|FolkBagTrim|FolkSilver|FolkGloss|FolkGuitarZip|FolkCapTag|FolkCapElastic/
 /** parts drawn flat, unlit, as they're coloured (the light caught on the randoseru's leather: its gloss painted, the figure one toon material) */
 const FLAT = /FolkGloss/
 /** which picture a vertex is painted from (its `paint`'s z): its colour alone, the clothes', the face's strip over the skin's colour, the knit's */
 // (item 1734: the hair (8) its locks' shade and normals from textures/folk/hair.png, over their hair's colour)
-const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8 } as const
+// (item 1743: the school cap (9) its seams', stitches', band's, eyelets' and name tag's shade and normals from textures/folk/cap.png, over
+// the cap's colour)
+const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8, cap: 9 } as const
 /** the parts that move, in the order the vertices name them: the body, the head and the hands, what's in the hands, the briefcase by the stool;
  * (item 1332) what they read, in the left hand: the book (its right half, its turning leaf and that leaf's outer half), the word cards (the
  * front card), the newspaper (as the book) */
@@ -438,9 +441,13 @@ export type FolkSpec = { kind: GuestKind; hair: string; acc: string[]; face: Fac
   /** which of their face type's designs their face is (scene/faceSheet's LOOKS; item 466, the owner's 「你的臉都豆子臉??」) */
   faceLook: number
   /** (item 1332) what they've brought to read (game/guests/pastime's readingOf), and if it's a book, which cover it's in */
-  reading: Reading | null; cover: number }
+  reading: Reading | null; cover: number
+  /** (item 1743) a schoolchild's cap's colour: yellow or orange, theirs */
+  capColor: string }
 /** a customer's face's picture's name: their face type's, and its design's number after it but for the first */
 export const faceKey = (s: Pick<FolkSpec, 'face' | 'faceLook'>) => `face_${s.face}${s.faceLook ? `_${s.faceLook}` : ''}`
+/** (item 1743, the owner's 「橘色也很好」) the school cap's colours, one each child: the classic yellow, and orange */
+const CAP_COLOURS = ['#f2c62a', '#f28a26']
 /** how this customer looks: their kind's hair and things, their colours */
 export function folkSpec(id: number): FolkSpec {
   const kind = FORCE_KIND ?? kindOf(id).kind
@@ -463,21 +470,23 @@ export function folkSpec(id: number): FolkSpec {
   const reading = FORCE_READ === 'book' || FORCE_READ === 'cards' || FORCE_READ === 'paper' ? FORCE_READ : FORCE_READ === 'none' ? null : readingOf(kind, id)
   return { kind, hair, acc, face, outfit: `outfit_${kind}_${style + (id % 2)}`, size: l.size, skin: l.skin, hairColor: l.hair, top: l.top,
     briefcase: (kind === 'salaryman' && id % 2 === 0) || kind === 'civilServant', faceLook: Math.floor(hash(id, 59) * LOOKS[face].length) % LOOKS[face].length,
-    reading, cover: coverOf(kind, id) }
+    reading, cover: coverOf(kind, id), capColor: CAP_COLOURS[Math.floor(hash(id, 67) * CAP_COLOURS.length) % CAP_COLOURS.length] }
 }
 
 /** the pictures: every kind's clothes (two ways, two colours each: item 377) and their folds, loaded together before any customer's drawn;
  * the faces are painted in the page (item 767: their four PNGs were fetched and decoded only to be painted over, faceSheet's strips put in
  * their place) */
 const KINDS: GuestKind[] = GUEST_KINDS.map((k) => k.kind)
-const PICTURES = [...KINDS.flatMap((k) => [0, 1, 2, 3].map((n) => `outfit_${k}_${n}`)), 'outfit_normal', 'hair']
+const PICTURES = [...KINDS.flatMap((k) => [0, 1, 2, 3].map((n) => `outfit_${k}_${n}`)), 'outfit_normal', 'hair', 'cap']
 /** the clothes' folds and weave as a normal map (item 375, blender/folk.py's fold_normals): one for every customer's clothes, set as the
  * pictures load, on every customer's material (one program for them all) */
 const FOLD_N: { t: THREE.Texture | null } = { t: null }
 /** the hair's locks (item 1734, blender/folk.py: their normals in its colour, their shade in its alpha), one for every customer */
 const HAIR_PIC: { t: THREE.Texture | null } = { t: null }
+/** the school cap's seams and stitches, its band, eyelets and name tag (item 1743, blender/folk.py's cap_picture: as the hair's) */
+const CAP_PIC: { t: THREE.Texture | null } = { t: null }
 // (the clothes JPEGs (item 347: at twice the pixels, PNGs were four times the bytes), the folds' PNG)
-const PICTURE_URLS = PICTURES.map((n) => TEX + n + (n !== 'outfit_normal' && n !== 'hair' ? '.jpg' : '.png'))
+const PICTURE_URLS = PICTURES.map((n) => TEX + n + (n !== 'outfit_normal' && n !== 'hair' && n !== 'cap' ? '.jpg' : '.png'))
 const prepared = new WeakSet<THREE.Texture>()
 const otherFaces = new Map<string, THREE.Texture>()
 /** a face type's design's strip (the first, `face_<type>`, too), painted, as a picture set up as the loaded pictures are */
@@ -508,6 +517,7 @@ function usePictures() {
         // (the folds' normal map: data, not a colour)
         if (PICTURES[i] === 'outfit_normal') { t.colorSpace = THREE.NoColorSpace; FOLD_N.t = t }
         if (PICTURES[i] === 'hair') { t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; HAIR_PIC.t = t }
+        if (PICTURES[i] === 'cap') { t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; CAP_PIC.t = t }
         t.needsUpdate = true
       }
       out.set(PICTURES[i], t)
@@ -523,7 +533,7 @@ function usePictures() {
 }
 
 /** where in the one mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each customer */
-type Tint = { start: number; count: number; tint: 'skin' | 'hair' }
+type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'cap' }
 type Template = { root: THREE.Group; tints: Tint[] }
 const templates = new Map<string, Template>()
 
@@ -538,7 +548,7 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
     // colour, theirs)
     screenMap: { value: phoneScreens() }, screenOffset: { value: new THREE.Vector2() }, caseTint: { value: new THREE.Color('#ffffff') },
     // (item 1332: what they read: its print (scene/people/readLook's picture), a book's cover slid to theirs)
-    printMap: { value: printAtlas() }, coverOffset: { value: new THREE.Vector2() }, hairMap: { value: HAIR_PIC.t } }
+    printMap: { value: printAtlas() }, coverOffset: { value: new THREE.Vector2() }, hairMap: { value: HAIR_PIC.t }, capMap: { value: CAP_PIC.t } }
   // (hashed from the start, so a fade (theirs as they come in and go) only moves its opacity: switched on and off for each, the last fade
   // over let the hashed program go and the next one linked it again, a hitch at every customer's coming and going; at full opacity nothing's
   // cut)
@@ -550,13 +560,14 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r)
     Object.assign(sh.uniforms, u)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;\nuniform sampler2D capMap;')
       // (item 1251: the phone's screen (its paint 4) from the apps' picture; its case (5) their colour)
       // (item 1332: what they read (6) from its print, a book's cover (7) slid to theirs; the word cards' backs their colour, as the case)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
   if (vPaint.z > 0.5 && vPaint.z < 1.5) diffuseColor *= texture2D(map, vMapUv);
   else if (vPaint.z > 3.5 && vPaint.z < 4.5) diffuseColor *= texture2D(screenMap, vMapUv + screenOffset);
   else if (vPaint.z > 2.5 && vPaint.z < 3.5) diffuseColor *= texture2D(knitMap, vMapUv * knitRepeat);
+  else if (vPaint.z > 8.5) diffuseColor.rgb *= texture2D(capMap, vMapUv).a;
   else if (vPaint.z > 7.5) diffuseColor.rgb *= texture2D(hairMap, vMapUv).a * 1.15;
   else if (vPaint.z > 5.5) diffuseColor *= texture2D(printMap, vMapUv + (vPaint.z > 6.5 ? coverOffset : vec2(0.0)));
 #endif
@@ -568,6 +579,9 @@ if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
   if (vPaint.z > 0.5 && vPaint.z < 1.5) {
     vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
     mapN.xy *= normalScale;
+    normal = normalize( tbn * mapN );
+  } else if (vPaint.z > 8.5) {
+    vec3 mapN = texture2D( capMap, vMapUv ).xyz * 2.0 - 1.0;
     normal = normalize( tbn * mapN );
   } else if (vPaint.z > 7.5) {
     vec3 mapN = texture2D( hairMap, vMapUv ).xyz * 2.0 - 1.0;
@@ -1292,7 +1306,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
   root.updateMatrixWorld(true)
   const bones = FOLK_BONES.map((n) => groups.get(n)!)
   // ---- every piece of the figure in its frame, with its part, its picture or its colour, inked or not, shadowed or not
-  const pieces: (SkinPiece & { tint?: 'skin' | 'hair' })[] = []
+  const pieces: (SkinPiece & { tint?: 'skin' | 'hair' | 'cap' })[] = []
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
@@ -1304,8 +1318,10 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     const src = mesh.material as THREE.MeshStandardMaterial
     const geo = bakeable(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld))
     // (item 1567: the Taiwanese grandmother's perm in her hair's colour, its curls a picture over it as the shawl's knit is (patterns' curls))
-    const tint = src.name === 'FolkSkin' || src.name === 'FolkFace' ? 'skin' : src.name === 'FolkHair' || src.name === 'FolkCurl' ? 'hair' : undefined
-    const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit : src.name === 'FolkHair' && HAIR_PIC.t ? PIC.hair : PIC.none
+    const tint = src.name === 'FolkSkin' || src.name === 'FolkFace' ? 'skin' : src.name === 'FolkHair' || src.name === 'FolkCurl' ? 'hair'
+      : src.name === 'FolkSchoolCap' ? 'cap' : undefined
+    const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit : src.name === 'FolkHair' && HAIR_PIC.t ? PIC.hair
+      : (src.name === 'FolkSchoolCap' || src.name === 'FolkCapTag') && CAP_PIC.t ? PIC.cap : PIC.none
     // (the clothes' picture white under it; the knit over its own colour, as its material had it; the plain ones' colours, the gold's too, in
     // their vertices)
     colourVertices(geo, pic === PIC.outfit ? new THREE.Color('#ffffff') : src.name === 'FolkGold' ? new THREE.Color('#e0b040') : src.color)
@@ -1512,9 +1528,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     const g = new THREE.BufferGeometry()
     for (const [k, a] of Object.entries(src.attributes)) if (k !== 'color') g.setAttribute(k, a)
     const col = (src.attributes.color as THREE.BufferAttribute).clone()
-    const skin = new THREE.Color(spec.skin), hairC = new THREE.Color(spec.hairColor)
+    const skin = new THREE.Color(spec.skin), hairC = new THREE.Color(spec.hairColor), capC = new THREE.Color(spec.capColor)
     for (const t of fig.tints) {
-      const c = t.tint === 'skin' ? skin : hairC
+      const c = t.tint === 'skin' ? skin : t.tint === 'cap' ? capC : hairC
       for (let i = t.start; i < t.start + t.count; i++) col.setXYZ(i, c.r, c.g, c.b)
     }
     g.setAttribute('color', col)
