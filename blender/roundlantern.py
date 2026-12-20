@@ -1,16 +1,16 @@
 """The round paper lantern under the fish lantern (item 1713, the owner's 「要再加一個圓形燈籠」, his shot the fish lantern over the doorway by
 night and the empty space under it, before the head beam): a 丸提灯, its red washi round on its bamboo ribs between a black lacquered
-cap at its top and one at its foot, hung by the ring on its top cap from an iron bracket screwed into the head beam's face. Built in the way
-in's frame (x along the front, y up, z out to the street) as the fish lantern is, its origin the hook's foot (where its cord's tied
-to the bracket): all of it below it, but for the bracket, back from it to the beam.
+cap at its top and one at its foot, hung by the ring on its top cap (item 1648: from the loop under the foot of the round 焼魚 lantern hung back on the middle
+rafter over it, blender/fishlantern.py's; before, from an iron bracket screwed into the head beam's face). Built in the way in's frame (x
+along the front, y up, z out to the street) as the fish lantern is, its origin the inside of its ring at its top, where it bears on the
+loop: all of it below it.
 
 - "RoundLanternBody": the paper, turned (16 sides), fullest a little under its middle as a hung one sags, open at its ends under the caps.
   Its picture the game's (guestbar/roundLantern.tsx: the red paper, its ribs, 居酒屋 on its front and its back): u round it, 0.75 the middle
   of its front (to the street), 0.25 its back's; v from its foot (0) to its top (1).
 - "RoundLanternCaps": the top cap and the foot cap, black lacquer, short drums closed across (ladders, not fans), a little wider than the
   paper's ends (the paper goes up inside them).
-- "RoundLanternIron": the ring on the top cap (swinging with the lantern); "RoundLanternBracket": a hook down into the ring from an arm
-  reaching out from a plate on the beam (still).
+- "RoundLanternIron": the ring on the top cap, through the loop it hangs on (swinging with the lantern).
 
 Clean quads, few of them. Run:
     blender -b --factory-startup --python blender/roundlantern.py -- <project path> [preview.png]
@@ -33,17 +33,12 @@ PREVIEW = argv[1] if len(argv) > 1 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # (sizes in the way in's frame, before the game's scale (FISH_K, the fish lantern's): the paper 0.29 across at its fullest and 0.31 high
-# between the caps; each cap 0.032 high; the ring on top; the bracket's arm back to the beam's face)
+# between the caps; each cap 0.032 high; the ring on top)
 R = 0.145
 H = 0.31
 CAP_H = 0.032
 CAP_R = 0.074
 RING_R, RING_W = 0.016, 0.004
-# (the bracket's arm, from the beam's face out to the hook (the lantern's middle 22 cm out from the beam, in the game: under the fish, its back 2 cm
-# clear of the door's lattice behind it); the cord from the hook down to the ring, so the lantern hangs below the fish's belly, not before it)
-ARM = float(os.environ.get("RL_ARM", "0.297"))
-CORD = float(os.environ.get("RL_CORD", "0.17"))
-PLATE = (0.05, 0.06, 0.008)
 SEGS = 20
 CAP_SEGS = 16
 
@@ -93,7 +88,7 @@ M = {
     "iron": pbr("RoundLanternIron", (0.12, 0.11, 0.1), rough=0.5, metal=0.8),
 }
 
-TOP = -(CORD + RING_R * 2 - RING_W)  # the top cap's top: the ring's foot sunk into it
+TOP = -(RING_R * 2 - RING_W * 1.5)  # the top cap's top: the ring's foot sunk into it
 PAPER_TOP, PAPER_FOOT = TOP - CAP_H + 0.006, TOP - CAP_H - H - 0.006
 FOOT_TOP = PAPER_FOOT + 0.006
 MID = (PAPER_TOP + PAPER_FOOT) / 2
@@ -139,49 +134,13 @@ def ring(bm, at, Rr, r, segs=8, sides=4, turn=0.0):
             bm.faces.new((vs[i][j], vs[(i + 1) % segs][j], vs[(i + 1) % segs][(j + 1) % sides], vs[i][(j + 1) % sides]))
 
 
-def bar(bm, pts, r, sides=4, side=None):
-    """a square wire along the points (its corners turned to the diagonals), each joint mitred; a wire bent in one plane gives that
-    plane's normal as `side`, so every ring keeps the same frame and its faces stay flat round the bend (not twisted where the up flips)"""
-    rings = []
-    for i, p in enumerate(pts):
-        d = (Vector(pts[min(i + 1, len(pts) - 1)]) - Vector(pts[max(i - 1, 0)])).normalized()
-        if side is not None:
-            a = Vector(side).normalized()
-        else:
-            up = Vector((0, 1, 0)) if abs(d.y) < 0.9 else Vector((1, 0, 0))
-            a = d.cross(up).normalized()
-        b = d.cross(a).normalized()
-        rings.append([bm.verts.new(P(*(Vector(p) + r * (math.cos(2 * math.pi * j / sides + math.pi / 4) * a + math.sin(2 * math.pi * j / sides + math.pi / 4) * b))))
-                      for j in range(sides)])
-    for i in range(len(rings) - 1):
-        for j in range(sides):
-            bm.faces.new((rings[i][j], rings[i][(j + 1) % sides], rings[i + 1][(j + 1) % sides], rings[i + 1][j]))
-    for rg in (rings[0], rings[-1]):
-        bm.faces.new(rg)
-
-
 bm = bmesh.new()
-# (the ring on the top cap, facing the street: the hook through it from behind; it swings with the lantern)
-ring(bm, (0, -CORD - RING_R, 0), RING_R, RING_W)
-# (the cord, from the hook down to the ring: dark hemp, thin)
-bar(bm, [(0, -0.001, 0), (0, -CORD / 2, 0), (0, -CORD + 0.001, 0)], 0.0022)
+# (the ring on the top cap, square to the street (the loop over it, facing the street, through it); it swings with the lantern)
+ring(bm, (0, -(RING_R - RING_W / 2), 0), RING_R, RING_W, turn=math.pi / 2)
 ring_o = mesh_obj("RoundLanternIron", bm, M["iron"], smooth=False)
-bm = bmesh.new()
-# (the hook: up from the ring's top, over and back along the arm to the plate)
-W = 0.0045
-hook = [(0, -0.002, 0.0), (0, 0.022, 0.0), (0, 0.034, -0.012), (0, 0.034, -ARM + PLATE[2])]
-bar(bm, hook, W, side=(1, 0, 0))
-# (the plate on the beam's face)
-px, py, pz = PLATE
-x0, x1, y0, y1, z0, z1 = -px / 2, px / 2, 0.034 - py / 2, 0.034 + py / 2, -ARM, -ARM + pz
-vs = [bm.verts.new(P(x, y, z)) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
-for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
-    bm.faces.new([vs[i] for i in q])
-bracket = mesh_obj("RoundLanternBracket", bm, M["iron"], smooth=False)
-
 root = bpy.data.objects.new("RoundLantern", None)
 bpy.context.collection.objects.link(root)
-parts = [body, caps, ring_o, bracket]
+parts = [body, caps, ring_o]
 for o in parts:
     o.parent = root
 
