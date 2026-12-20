@@ -1465,10 +1465,31 @@ acc("schoolhat", school_cap())
 # ---- (item 1760, the owner's 「這幾個地方看起來很怪」, seen from above: a thin tube over the top with five coarse balls on it, half sunk in the
 # hair: from above a row of broken white blocks) the headdress (ホワイトブリム) as it's worn: one piece, a band lying on the hair from over one
 # ear, across the top a little before the crown, to over the other (round the head's middle in a plane leaned 22 degrees forward of upright),
-# and out of it the frill standing up off it, pleated (its top edge in and out by turns), its top edge in round scallops (lace), narrowing into the band at
-# its two ends; laid on the hair itself (each point of it 3 mm off where a ray from outside meets the crown both the twin tails and the long
-# hair wear), not on a ball round the head: the crown is ten-sided, its faces in between their corners up to 1.5 cm nearer the head)
-CAP_TILT, CAP_HALF, CAP_N = 0.38, 1.2, 24
+# laid on the hair itself (3 mm off where a ray from the head's middle meets the crown both the twin tails and the long hair wear), not on a
+# ball round the head: the crown is ten-sided, its faces in between their corners up to 1.5 cm nearer the head.
+# (and then, Origin's: seen from the side it was a white stick stuck in the hair and up over the head: its frill stood straight out of the
+# hair 1.2 to 5 cm, a fin 8 mm across at its top, and from the side, square to the band's plane, the whole band is seen along its edge:
+# from over the ear to over the top one straight thin stick, and its top 5 cm out of the head's outline.) So the frill lies down with the
+# head and the band follows the head's round: the band 1.6 to 2.8 cm wide flat on the hair, its front edge 5 mm proud, and from it the
+# frill rising back over the band, its edge 1.2 cm off the hair (0.8 at the ends), a lace scallop every four segments (to 2.2 cm), pleated
+# (its edge 2 mm forward and back by turns), 5 to 8 mm behind the band's middle; its ends swept back and down the sides of the head to
+# 1.2 cm short of the twin tails' scrunchies, so the band is no plane: from the side a low crest along the head's round, from the front
+# its frill's face toward you, from above a band over the hair from tie to tie; narrowed to its ends. Its underside, on the hair, never
+# seen, not made (as band()'s)
+CAP_TILT, CAP_HALF, CAP_N = 0.38, 0.95, 24
+# (its ends swept back down the sides to just before the twin tails' scrunchies: the band's plane leaned forward CAP_TILT over the top, back
+# CAP_TILT_END at its ends, by the square of the way out: so it's no plane, and from the side a curve along the head, not a straight edge)
+CAP_TILT_END = -0.3
+CAP_GAP, CAP_HW = 0.003, (0.008, 0.014)
+CAP_FRONT, CAP_BACK = 0.005, 0.003
+CAP_TIP_OUT, CAP_TIP_BACK = (0.008, 0.012, 0.022), (-0.005, -0.008)
+CAP_SCALLOP = (0.0, 0.85, 1.0, 0.85)
+
+
+def cap_way(s):
+    """the band's middle s along it (radians round, 0 over the top): the way from the head's middle (three's)"""
+    t = CAP_TILT + (CAP_TILT_END - CAP_TILT) * (s / CAP_HALF) ** 2
+    return Vector((math.sin(s), math.cos(s) * math.cos(t), math.cos(s) * math.sin(t)))
 
 
 def maid_cap():
@@ -1478,27 +1499,36 @@ def maid_cap():
     tree = BVHTree.FromPolygons([probe.matrix_world @ v.co for v in me_.vertices], [list(pl.vertices) for pl in me_.polygons])
     parts.remove(probe)
     bpy.data.objects.remove(probe)
-    fwd = Vector((0.0, -math.sin(CAP_TILT), math.cos(CAP_TILT)))
+
+    def on_hair(v, out):
+        """the point `out` off the hair (and CAP_GAP more) along the way v (three's, from the head's middle)"""
+        v = v.normalized()
+        hit = tree.ray_cast(Vector(P(*(C + v * 0.6))), -Vector(P(*v)), 0.6)[0]
+        rho = (Vector(hit) - Vector(P(*C))).length if hit is not None else R + HT * 1.4
+        return C + v * (rho + CAP_GAP + out)
     bm = bmesh.new()
     rings = []
     for i in range(CAP_N + 1):
         s = CAP_HALF * (2 * i / CAP_N - 1)
-        d = Vector((math.sin(s), math.cos(s) * math.cos(CAP_TILT), math.cos(s) * math.sin(CAP_TILT)))
-        hit = tree.ray_cast(Vector(P(*(C + d * 0.6))), -Vector(P(*d)), 0.6)[0]
-        rho = (Vector(hit) - Vector(P(*C))).length if hit is not None else R + HT * 1.4
-        base = C + d * (rho + 0.003)
-        # (the ends: the frill drawn down into the band, the band narrowed)
+        d = cap_way(s)
+        # (across the band, toward the face over the top (the way along it, left to right, crossed with the way out): square to both)
+        fwd = (cap_way(s + 0.01) - cap_way(s - 0.01)).cross(d).normalized()
+        # (the ends: the band narrowed, the frill drawn down into it)
         end = min(1.0, (CAP_N / 2 - abs(i - CAP_N / 2)) / 3.0)
-        hgt = 0.012 + (0.026 + 0.012 * (0.0, 0.85, 1.0, 0.85)[i % 4]) * end
-        pleat = (0.003 if i % 2 else -0.003) * end
-        half = 0.008 + 0.006 * end
-        lean = -0.006
-        prof = [(0.0, half), (0.008, half), (hgt, 0.004 + pleat + lean), (hgt, -0.004 + pleat + lean), (0.008, -half), (0.0, -half)]
-        rings.append([bm.verts.new(P(*(base + d * o + fwd * a))) for o, a in prof])
+        hw = CAP_HW[0] + (CAP_HW[1] - CAP_HW[0]) * end
+        tip = CAP_TIP_OUT[0] + (CAP_TIP_OUT[1] - CAP_TIP_OUT[0] + (CAP_TIP_OUT[2] - CAP_TIP_OUT[1]) * CAP_SCALLOP[i % 4]) * end
+        back = CAP_TIP_BACK[0] + (CAP_TIP_BACK[1] - CAP_TIP_BACK[0]) * end + (0.002 if i % 2 else -0.002) * end
+
+        def way(a):
+            # (across the band: a along fwd, as an angle round the hair at about its radius)
+            return d + fwd * (a / (R + HT * 1.4))
+        k = 0.6 + 0.4 * end
+        prof = [on_hair(way(hw), 0.0), on_hair(way(hw - 0.0015), CAP_FRONT * k), on_hair(way(back), tip),
+                on_hair(way(-hw + 0.001), CAP_BACK * k), on_hair(way(-hw), 0.0)]
+        rings.append([bm.verts.new(P(*q)) for q in prof])
     for i in range(CAP_N):
-        for k in range(6):
-            k2 = (k + 1) % 6
-            bm.faces.new((rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k]))
+        for k in range(4):
+            bm.faces.new((rings[i][k], rings[i][k + 1], rings[i + 1][k + 1], rings[i + 1][k]))
     ladder_fill(bm, rings[0][::-1])
     ladder_fill(bm, rings[-1])
     return from_bm("mcap", bm, M["white"])
