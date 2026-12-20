@@ -104,16 +104,47 @@ feature('玄關台階一次站一位客人', () => {
     when('第三位走到拉門前', () => { now = go({ 1: AT + 0.3, 2: AT - GAP, 3: outside - 0.1 }) })
     then('他在門外停下，離開門的地方還差一點，手還沒碰到門', () => { expect(now[3]).toBe(true); expect(stepStop(t, 3, outside - 0.1, AT, GAP, DOOR)).toBeLessThan(outside - 0.05) })
     and('隊伍的順序照先來後到', () => expect(t.line).toEqual([2, 3]))
-    and('第一位走上去、第二位上台階以後，他不用再等，一路走到台階前一個身位', () => {
+    // (item 1511: first in line now, still out at the door: they wait out there while the one on the step changes their shoes (over to their cubby
+    // and back), and come in once it's theirs; they used to come in and wait a body's length short of the step, by the cupboard's cubbies)
+    and('第一位走上去、第二位上台階以後，他排第一個，仍在門外等；第二位脫好鞋，他才一路走到台階', () => {
       now = go({ 1: AT + HOLD, 2: AT - GAP, 3: outside - 0.1 })
-      for (let d = outside - 0.1; d < AT - GAP - 0.01; d += 0.05) expect(go({ 2: AT + 0.1, 3: d })[3]).toBe(false)
-      expect(go({ 2: AT + 0.1, 3: AT - GAP })[3]).toBe(true)
+      expect(now[3]).toBe(true)
+      expect(go({ 2: AT + 0.1, 3: outside - 0.1 })[3]).toBe(true)
+      expect(stepStop(t, 3, outside - 0.1, AT, GAP, DOOR)).toBeLessThan(outside - 0.05)
+      go({ 2: AT + HOLD, 3: outside - 0.1 })
+      for (let d = outside - 0.1; d < AT; d += 0.05) expect(go({ 3: d })[3]).toBe(false)
+      expect(t.by).toBe(3)
     })
     and('已經走進門才有人排到他前面，就像以前一樣站在後面兩個身位', () => {
       const u = newStepTurn(), f = (ds: Record<number, number>) => { stepFrame(u); return Object.fromEntries(Object.entries(ds).map(([id, d]) => [id, waitsForStep(u, +id, d, AT, AT + HOLD, GAP, DOOR)])) }
       f({ 1: AT - 0.5 }); f({ 1: AT + 0.1, 2: AT - GAP })
       expect(f({ 1: AT + 0.1, 2: AT - GAP, 3: AT - 2 * GAP - 0.1 })[3]).toBe(false)
       expect(f({ 1: AT + 0.1, 2: AT - GAP, 3: AT - 2 * GAP })[3]).toBe(true)
+    })
+  })
+
+  // (item 1511: the first in line in from outside waited a body's length short of the step, in the genkan by the cupboard, 0.05 to 0.12 from where the
+  // one on the step stood to their cubby; a body 0.38 wide)
+  scenario('台階上有人在換鞋（會走去鞋櫃格放鞋）：從外面進來排第一的人在拉門外等，不進玄關站在鞋櫃格前；兩位都在門外就一前一後', ({ given, when, then, and }) => {
+    const DOOR = 0.78, t = newStepTurn(), outside = AT - DOOR
+    const go = (ds: Record<number, number>) => { stepFrame(t); return Object.fromEntries(Object.entries(ds).map(([id, d]) => [id, waitsForStep(t, +id, d, AT, AT + HOLD, GAP, DOOR)])) }
+    let now: Record<string, boolean> = {}
+    given('一位客人剛進門，走上台階脫鞋', () => { go({ 1: AT - 0.5 }); go({ 1: AT + 0.1 }) })
+    when('下一位客人走到拉門前', () => { now = go({ 1: AT + 0.2, 2: outside - 0.11 }) })
+    then('他在門外停下，手還沒碰到門', () => { expect(now[2]).toBe(true); expect(stepStop(t, 2, outside - 0.11, AT, GAP, DOOR)).toBeLessThan(outside - 0.05) })
+    and('第三位來了，停在他後面一個身位', () => {
+      now = go({ 1: AT + 0.3, 2: outside - 0.12, 3: outside - 0.12 - GAP - 0.01 })
+      expect(now[3]).toBe(false)
+      now = go({ 1: AT + 0.35, 2: outside - 0.12, 3: outside - 0.12 - GAP })
+      expect(now[3]).toBe(true)
+      expect(stepStop(t, 3, outside - 0.12 - GAP, AT, GAP, DOOR)).toBeCloseTo(outside - 0.12 - GAP, 9)
+    })
+    and('台階上那一位換好鞋走上去，排第一的才開門進來、走到台階；第三位往前補到門外', () => {
+      now = go({ 1: AT + HOLD, 2: outside - 0.12, 3: outside - 0.12 - GAP })
+      expect(now[2]).toBe(false)
+      for (let d = outside - 0.12; d < AT; d += 0.05) expect(go({ 2: d, 3: outside - 0.12 - GAP })[2]).toBe(false)
+      expect(t.by).toBe(2)
+      expect(stepStop(t, 3, outside - 0.12 - GAP, AT, GAP, DOOR)).toBeCloseTo(outside - 0.12, 9)
     })
   })
 
