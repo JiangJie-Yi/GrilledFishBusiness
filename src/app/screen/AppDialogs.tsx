@@ -22,6 +22,7 @@ import type { BoardPart } from '@/app/domains/board'
 import { Glyph } from '@/ui/art/GameIcons'
 import { dayPrice, marketDay } from '@/game/money/market'
 import { useClock } from '@/ui/kit/clockStore'
+import { money } from '@/data/currency'
 
 export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsPart, guestsPart, ownerTillPart, chefPart, devicePart, stagePart, boardPart }: { chatCore: ChatCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; chefPart: ChefPart; devicePart: DevicePart; stagePart: StagePart; boardPart: BoardPart }) {
   const { lang, say } = chatCore
@@ -58,8 +59,8 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
         <div className="welcome" role="dialog" aria-modal="true">
           <div className="welcome-card">
             <h2>{tl(lang, '要開業嗎？', '開業しますか？', 'Open the shop?')}</h2>
-            <p>{tl(lang, `開一間「${nameIn(lang, dish)}」需要 NT$${SHOP_COST.toLocaleString()}`, `「${nameIn(lang, dish)}」の開業費は NT$${SHOP_COST.toLocaleString()}`, `Opening "${nameIn(lang, dish)}" costs NT$${SHOP_COST.toLocaleString()}`)}</p>
-            <p className="welcome-sub">{tl(lang, `手上現金 NT$${Math.round(cash).toLocaleString()}`, `手持ち NT$${Math.round(cash).toLocaleString()}`, `Cash in hand NT$${Math.round(cash).toLocaleString()}`)}</p>
+            <p>{tl(lang, `開一間「${nameIn(lang, dish)}」需要 ${money(SHOP_COST)}`, `「${nameIn(lang, dish)}」の開業費は ${money(SHOP_COST)}`, `Opening "${nameIn(lang, dish)}" costs ${money(SHOP_COST)}`)}</p>
+            <p className="welcome-sub">{tl(lang, `手上現金 ${money(cash)}`, `手持ち ${money(cash)}`, `Cash in hand ${money(cash)}`)}</p>
             {cash < SHOP_COST && <p className="welcome-warn">{tl(lang, '資金不足，還開不了', '資金が足りません', 'Not enough money to open yet')}</p>}
             <button type="button" className="welcome-go" disabled={cash < SHOP_COST} onClick={() => {
               book('setup', SHOP_COST)

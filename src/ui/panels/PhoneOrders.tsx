@@ -10,8 +10,9 @@ import { Glyph } from '@/ui/art/GameIcons'
 import { FitLine } from '@/ui/kit/FitLine'
 import { openPhone, pausePhone, usePhoneList, usePhoneOpen, usePhonePaused } from '@/ui/kit/phoneStore'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { money } from '@/data/currency'
 
-const nt = (n: number) => `NT$${Math.round(n).toLocaleString()}`
+const nt = (n: number) => `${money(n)}`
 const orders = (n: number, lang: Lang) => tl(lang, `${n} 單`, `${n}件`, `${n} ${n === 1 ? 'order' : 'orders'}`)
 /** how one stands, in a word or two; one on its way with the time it's for */
 function stands(o: PhoneOrder, lang: Lang) {

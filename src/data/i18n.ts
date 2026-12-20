@@ -1,3 +1,4 @@
+import { money } from './currency'
 // UI language for the menu and the stage. Both modes show English small under the main name.
 export type Lang = 'zh' | 'ja' | 'en'
 
@@ -32,7 +33,7 @@ export const UI = {
     // (item 1469: the auto-run's shifts for the counter and the stock keeper, said as it opens)
     autoShifts: (till: string | null, stock: string | null, who?: string, counter = false) => `${byZh(who)}今天${[till ? `${counter ? '櫃台' : '收銀'} ${till}` : '', stock ? `倉儲 ${stock}` : ''].filter(Boolean).join('、')} 起各做八小時，廚房和外場整晚`,
     autoRest: (k = 0, who?: string) => [`${byZh(who)}大家累了，先打烊休息一下`, `${byZh(who)}撐不住了，今天早點收`, `${byZh(who)}讓員工喘口氣，先關店`][k % 3],
-    autoRestock: (cost: number, k = 0, who?: string) => [`${byZh(who)}叫了一批貨，花了 ${cost.toLocaleString()} 元`, `${byZh(who)}庫存見底了，補貨 ${cost.toLocaleString()} 元`, `${byZh(who)}跟市場訂了貨，${cost.toLocaleString()} 元`][k % 3],
+    autoRestock: (cost: number, k = 0, who?: string) => [`${byZh(who)}叫了一批貨，花了 ${money(cost)}`, `${byZh(who)}庫存見底了，補貨 ${money(cost)}`, `${byZh(who)}跟市場訂了貨，${money(cost)}`][k % 3],
     autoRota: (k = 0, who?: string) => [`${byZh(who)}重新排了班表`, `${byZh(who)}調了一下班，A、B 兩班輪著來`, `${byZh(who)}班表排好了，兩班交替`][k % 3],
     pullMore: '往下拉重新整理',
     lockedHint: '營業中：由客人點餐，你只能看',
@@ -73,8 +74,8 @@ export const UI = {
     showMenu: '打開菜單',
     // what's been ordered: the sets by name and how many portions in all, or, open for business, what the customers
     // have ordered so far and what it comes to
-    tally: (base: string | null, count: number, total: number, open: boolean) => (open ? ['客人已點 ', count, ' 份・營收 ', total, ' 元']
-      : !count ? ['尚未點餐', null, '', null, ''] : base ? [`${base}，共 `, count, ' 份・合計 ', total, ' 元'] : ['已點 ', count, ' 份・合計 ', total, ' 元']) as readonly [string, number | null, string, number | null, string],
+    tally: (base: string | null, count: number, total: number, open: boolean) => (open ? ['客人已點 ', count, ' 份・營收 ', total, '']
+      : !count ? ['尚未點餐', null, '', null, ''] : base ? [`${base}，共 `, count, ' 份・合計 ', total, ''] : ['已點 ', count, ' 份・合計 ', total, '']) as readonly [string, number | null, string, number | null, string],
     clear: '全部取消',
     hint: '點一下拿一份來試做，右鍵減一份；吃過的到「經營／食譜」上架',
     hintTouch: '點一下加一份，長按減一份',
@@ -119,7 +120,7 @@ export const UI = {
     autoOpen: (k = 0, who?: string) => [`${byJa(who)}献立も在庫も揃いました、開店！`, `${byJa(who)}魚の提灯に灯を入れて、商い始めます`, `${byJa(who)}炭もおこりました、今日も開店`][k % 3],
     autoShifts: (till: string | null, stock: string | null, who?: string, counter = false) => `${byJa(who)}今日は${[till ? `${counter ? 'カウンター' : 'レジ'} ${till}` : '', stock ? `仕入れ ${stock}` : ''].filter(Boolean).join('、')} から8時間、厨房とホールは通しです`,
     autoRest: (k = 0, who?: string) => [`${byJa(who)}みんな疲れたので、ひと休み`, `${byJa(who)}もう限界、今日は早じまい`, `${byJa(who)}スタッフを休ませます、閉店`][k % 3],
-    autoRestock: (cost: number, k = 0, who?: string) => [`${byJa(who)}仕入れました、${cost.toLocaleString()} 円`, `${byJa(who)}在庫が尽きかけ、${cost.toLocaleString()} 円分補充`, `${byJa(who)}市場に注文、${cost.toLocaleString()} 円`][k % 3],
+    autoRestock: (cost: number, k = 0, who?: string) => [`${byJa(who)}仕入れました、${money(cost)}`, `${byJa(who)}在庫が尽きかけ、${money(cost)}分補充`, `${byJa(who)}市場に注文、${money(cost)}`][k % 3],
     autoRota: (k = 0, who?: string) => [`${byJa(who)}シフトを組み直しました`, `${byJa(who)}A 番と B 番、交代で回します`, `${byJa(who)}シフト表できました`][k % 3],
     pullMore: '引っ張って更新',
     lockedHint: '営業中：お客さんが注文、見るだけ',
@@ -158,8 +159,8 @@ export const UI = {
     eating: '食事中',
     leftAngry: '待ちきれず帰った',
     showMenu: '品書を開く',
-    tally: (base: string | null, count: number, total: number, open: boolean) => (open ? ['お客の注文 ', count, ' 品・売上 ', total, ' 円']
-      : !count ? ['ご注文なし', null, '', null, ''] : base ? [`${base}・計 `, count, ' 品・合計 ', total, ' 円'] : ['注文 ', count, ' 品・合計 ', total, ' 円']) as readonly [string, number | null, string, number | null, string],
+    tally: (base: string | null, count: number, total: number, open: boolean) => (open ? ['お客の注文 ', count, ' 品・売上 ', total, '']
+      : !count ? ['ご注文なし', null, '', null, ''] : base ? [`${base}・計 `, count, ' 品・合計 ', total, ''] : ['注文 ', count, ' 品・合計 ', total, '']) as readonly [string, number | null, string, number | null, string],
     clear: '全て取消',
     hint: 'クリックで追加、右クリックで減らす',
     hintTouch: 'タップで追加、長押しで減らす',
@@ -203,7 +204,7 @@ export const UI = {
     autoOpen: (k = 0, who?: string) => [`${byEn(who)}menu and stock are ready, opening up!`, `${byEn(who)}fish lantern lit, open for business`, `${byEn(who)}the charcoal's going, open again today`][k % 3],
     autoShifts: (till: string | null, stock: string | null, who?: string, counter = false) => `${byEn(who)}today ${[till ? `${counter ? 'the counter' : 'the till'} from ${till}` : '', stock ? `stock from ${stock}` : ''].filter(Boolean).join(', ')}, eight hours each; the kitchen and the floor all night`,
     autoRest: (k = 0, who?: string) => [`${byEn(who)}everyone's tired, closing for a rest`, `${byEn(who)}we're done in, closing early today`, `${byEn(who)}giving the staff a breather, closing up`][k % 3],
-    autoRestock: (cost: number, k = 0, who?: string) => [`${byEn(who)}ordered stock in, NT$${cost.toLocaleString()}`, `${byEn(who)}we were running out, restocked NT$${cost.toLocaleString()}`, `${byEn(who)}ordered from the market, NT$${cost.toLocaleString()}`][k % 3],
+    autoRestock: (cost: number, k = 0, who?: string) => [`${byEn(who)}ordered stock in, ${money(cost)}`, `${byEn(who)}we were running out, restocked ${money(cost)}`, `${byEn(who)}ordered from the market, ${money(cost)}`][k % 3],
     autoRota: (k = 0, who?: string) => [`${byEn(who)}redid the rota`, `${byEn(who)}shifts A and B, turn about`, `${byEn(who)}rota's sorted, two shifts alternating`][k % 3],
     pullMore: 'Pull down to refresh',
     lockedHint: 'Open: customers order, you watch',
@@ -242,8 +243,8 @@ export const UI = {
     eating: 'Eating',
     leftAngry: 'Left after waiting too long',
     showMenu: 'Show menu',
-    tally: (base: string | null, count: number, total: number, open: boolean) => (open ? ['Guests ordered ', count, ' · revenue NT$', total, '']
-      : !count ? ['Nothing ordered yet', null, '', null, ''] : base ? [`${base}: `, count, ' in all · NT$', total, ''] : ['Ordered ', count, ' · NT$', total, '']) as readonly [string, number | null, string, number | null, string],
+    tally: (base: string | null, count: number, total: number, open: boolean) => (open ? ['Guests ordered ', count, ' · revenue ', total, '']
+      : !count ? ['Nothing ordered yet', null, '', null, ''] : base ? [`${base}: `, count, ' in all · ', total, ''] : ['Ordered ', count, ' · ', total, '']) as readonly [string, number | null, string, number | null, string],
     clear: 'Clear all',
     hint: 'Tap to take one to try, right-click for one less; once tasted, list it under Office / Recipes',
     hintTouch: 'Tap for one more, hold for one less',

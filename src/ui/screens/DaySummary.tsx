@@ -10,12 +10,13 @@ import { adviceOf, type DaySummary as Summary } from '@/game/money/daySummary'
 import { goalBonus } from '@/game/money/dayGoal'
 import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { FitLine } from '@/ui/kit/FitLine'
+import { money } from '@/data/currency'
 
 /** how long (s, of real time: the game's clock stands still meanwhile) it stays up by itself; a few more with things to point out, to
  * read them (item 329) */
 export const AUTO_S = 10
 const AUTO_TIPS_S = 16
-const nt = (n: number) => `NT$${Math.round(n).toLocaleString('en-US')}`
+const nt = (n: number) => `${money(Math.round(n).toLocaleString('en-US'))}`
 
 export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = false, lang, nameOf, onClose }: { s: Summary; day: number; hours?: [string, string]; goal?: number
   /** the day's target passed while it was open (refunds after don't take it back) */

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { COUNT_MS, dropPop, readPops, subscribePops } from './spend'
+import { money } from '@/data/currency'
 
 // (item 1737) what's drawn of money paid out (ui/kit/spend): the floats rising out of the buttons, and the cash counting down to what's left
 
@@ -10,7 +11,7 @@ export function SpendLayer() {
   return (
     <div className="spend-pops" aria-hidden="true">
       {list.map((p) => (
-        <span key={p.id} className="spend-pop" style={{ left: p.x, top: p.y }} onAnimationEnd={() => dropPop(p.id)}>−NT${p.n.toLocaleString()}</span>
+        <span key={p.id} className="spend-pop" style={{ left: p.x, top: p.y }} onAnimationEnd={() => dropPop(p.id)}>−{money(p.n)}</span>
       ))}
     </div>
   )
@@ -23,7 +24,7 @@ export function MoneyCount({ value, className }: { value: number; className?: st
   const shown = useRef(value), was = useRef(value), raf = useRef(0)
   const paint = (v: number) => {
     shown.current = v
-    if (el.current) el.current.textContent = `NT$${Math.round(v).toLocaleString()}`
+    if (el.current) el.current.textContent = `${money(v)}`
   }
   useLayoutEffect(() => { paint(shown.current) })
   useEffect(() => {

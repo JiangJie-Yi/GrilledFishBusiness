@@ -275,6 +275,7 @@ import { capShare } from '@/game/staff/armReach'
 import { tongsOpen } from '@/game/staff/tongsBeat'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { holdTongs, restTongs } from './bossTongs'
+import { money } from '@/data/currency'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -4248,7 +4249,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
                 // DormRoom's), and the stand's two drawers put back as they started (bar's restockSpare: the fixed float))
                 restockSpare()
                 const n = Math.abs(tr.took).toLocaleString()
-                setSay({ text: tr.took > 0 ? pick3(`今天收了 NT$${n}，拿上樓收進保險箱。`, `今日は NT$${n}、二階の金庫にしまっておく。`, `NT$${n} tonight. Up to the safe with it.`)
+                setSay({ text: tr.took > 0 ? pick3(`今天收了 ${money(n)}，拿上樓收進保險箱。`, `今日は ${money(n)}、二階の金庫にしまっておく。`, `${money(n)} tonight. Up to the safe with it.`)
                   : pick3('找零補好了，明天也能開。', '釣り銭を補充した、明日も開けられる。', "Change topped up. Ready for tomorrow."), key: Date.now() })
                 if (tr.took > 0) setJoy((v) => v + 1)
               }

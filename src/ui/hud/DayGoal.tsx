@@ -6,8 +6,9 @@ import { tl, type Lang } from '@/data/i18n'
 import { GOAL_BONUS_MAX, GOAL_BONUS_STEP, goalBonus, goalProgress } from '@/game/money/dayGoal'
 import { Glyph } from '@/ui/art/GameIcons'
 import { goalSound } from '@/ui/kit/uiSound'
+import { money } from '@/data/currency'
 
-const nt = (n: number) => `NT$${Math.round(n).toLocaleString('en-US')}`
+const nt = (n: number) => `${money(Math.round(n).toLocaleString('en-US'))}`
 
 function DayGoalImpl({ lang, goal, takings, day, streak = 0, bonus = 0, onReached }: { lang: Lang; goal: number; takings: number; day: number
   /** (item 650) the days running the target was met before today, and the word of it today (customers that much more often) */

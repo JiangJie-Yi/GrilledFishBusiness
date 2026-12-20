@@ -49,6 +49,7 @@ import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
 import { warmLater } from '@/scene/render/Prewarm'
 import { FLASH_NOW } from '@/scene/effects/lightning'
 import { setCursor } from '@/scene/interact/cursors'
+import { money } from '@/data/currency'
 
 /**
  * The staff room upstairs (二樓員工休息室兼宿舍, blender/dorm.py; item 325, the owner's, 2026-11-18: 「然後捏個2F小房間，會切換場景，可以上樓
@@ -102,9 +103,9 @@ const SAFE_BOX = { at: [-0.97, 0.31, -1.13], size: [0.46, 0.54, 0.44] } as const
 const safeTip = () => {
   const l = typeof document === 'undefined' ? 'zh' : document.documentElement.lang
   const box = TILL_CASH.box, n = safeHolds(box, SHOP_PURSE.cash()).toLocaleString(), bag = box.bag > 0 ? box.bag.toLocaleString() : ''
-  return l.startsWith('ja') ? { title: '金庫', hint: bag ? `中に NT$${n}・店主が NT$${bag} を持って上がってくる` : `中に NT$${n}・閉店後に店主が売上をしまう` }
-    : l.startsWith('en') ? { title: 'Safe', hint: bag ? `NT$${n} in it. The owner's bringing up NT$${bag}` : `NT$${n} in it. The owner puts the takings in after closing` }
-      : { title: '保險箱', hint: bag ? `裡面 NT$${n}・老闆正拿著 NT$${bag} 上樓` : `裡面 NT$${n}・打烊後老闆把營收收進這裡` }
+  return l.startsWith('ja') ? { title: '金庫', hint: bag ? `中に ${money(n)}・店主が ${money(bag)} を持って上がってくる` : `中に ${money(n)}・閉店後に店主が売上をしまう` }
+    : l.startsWith('en') ? { title: 'Safe', hint: bag ? `${money(n)} in it. The owner's bringing up ${money(bag)}` : `${money(n)} in it. The owner puts the takings in after closing` }
+      : { title: '保險箱', hint: bag ? `裡面 ${money(n)}・老闆正拿著 ${money(bag)} 上樓` : `裡面 ${money(n)}・打烊後老闆把營收收進這裡` }
 }
 /** where it stands if the room's model hasn't its mark (blender/dorm.py's DormBinSpot: on the mats, 20 cm in from their right and front) */
 const BIN_SPOT = new THREE.Vector3(0.7, 0.055, 1.15)

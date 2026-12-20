@@ -1,5 +1,6 @@
 // Dishes and their menus. Each item `id` is the object-name prefix in that dish's .glb (see blender/*.py).
 import { KITCHEN_DISHES } from './kitchenDishes'
+import { currencyNow, inCurrency, moneyFigure, type Currency } from './currency'
 export type MenuItem = {
   id: string
   name: string
@@ -309,9 +310,13 @@ export const DISHES: Dish[] = [
 
 const DIGITS = '〇一二三四五六七八九'
 
-/** 25 -> 二十五, 120 -> 一百二十: the way prices are brushed on menu strips. */
+/** 25 -> 二十五, 120 -> 一百二十, 1280 -> 一千二百八十: the way prices are brushed on menu strips (item 1738: the yen's thousands too). */
 export function toChineseNumber(n: number): string {
   if (n === 0) return DIGITS[0]
+  if (n >= 1000) {
+    const rest = n % 1000
+    return `${DIGITS[Math.floor(n / 1000)]}千${rest ? (rest < 100 ? '〇' : '') + toChineseNumber(rest) : ''}`
+  }
   const parts: string[] = []
   const hundreds = Math.floor(n / 100)
   const tens = Math.floor((n % 100) / 10)
@@ -321,4 +326,12 @@ export function toChineseNumber(n: number): string {
   else if (hundreds && ones) parts.push('〇')
   if (ones) parts.push(DIGITS[ones])
   return parts.join('')
+}
+
+/** a price on a menu board or a tag (item 1738): in the currency shown, in kanji numerals where it's brushed so (in yen and NT$, whole);
+ * in figures in English, and in US dollars (4.95: the cents have no kanji a board would brush) */
+export function boardPrice(ntd: number, kanji: boolean, cur: Currency = currencyNow()): string {
+  if (cur === 'USD') return moneyFigure(ntd, cur)
+  const n = Math.round(inCurrency(ntd, cur))
+  return kanji ? toChineseNumber(n) : String(n)
 }

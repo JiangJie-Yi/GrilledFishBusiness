@@ -27,6 +27,7 @@ import { SIP_S, SOUP_SIP_S, WATER_FILL } from './service'
 import { HeldCup } from '@/shops/grill/decor/waterDispenser'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
 import type { GlyphId } from '@/ui/art/glyphs'
+import { money } from '@/data/currency'
 
 /** the whole line (the owner's: said a piece at a time, each piece ended in …, it looked cut short), wrapping inside the bubble, laid out
  * whole and said a character at a time at their `pace`, stopping `breath` as long after a mark (item 1088, ui/kit/Typed; item 1099: their
@@ -122,20 +123,20 @@ const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: La
   // what it's on the menu for and what it costs the shop; none in stock, greyed and said why. It was edamame at a flat NT$30, not on the menu)
   const side = !kid && open ? CALM_ASK.sideNow?.() ?? null : null
   const label: Record<CalmKind, string> = { greet: t3('招呼', '声かけ', 'A word'), sorry: t3('道歉', 'お詫び', 'Apologise'),
-    side: side ? t3(`送${side.names.zh}（成本 NT$${side.cost}）`, `${side.names.ja}をサービス（原価 NT$${side.cost}）`, `Give ${side.names.en} (cost NT$${side.cost})`)
+    side: side ? t3(`送${side.names.zh}（成本 ${money(side.cost)}）`, `${side.names.ja}をサービス（原価 ${money(side.cost)}）`, `Give ${side.names.en} (cost ${money(side.cost)})`)
       : t3('送小菜（缺貨）', 'サービス（品切れ）', 'A dish (out of stock)'),
-    drink: treat ? t3(`給飲料（成本 NT$${tc}）`, `ジュース（原価 NT$${tc}）`, `A drink (cost NT$${tc})`) : t3('給飲料', 'ジュース', 'A drink') }
+    drink: treat ? t3(`給飲料（成本 ${money(tc)}）`, `ジュース（原価 ${money(tc)}）`, `A drink (cost ${money(tc)})`) : t3('給飲料', 'ジュース', 'A drink') }
   const tip: Record<CalmKind, string> = {
     greet: t3(`跟他說馬上就好：可以多等 ${pct('greet')}%`, `すぐですと声をかける：${pct('greet')}% 長く待てる`, `Tell them it's nearly done: ${pct('greet')}% more patience`),
     sorry: t3(`跟他道歉：可以多等 ${pct('sorry')}%`, `お詫びする：${pct('sorry')}% 長く待てる`, `Apologise: ${pct('sorry')}% more patience`),
-    side: side ? t3(`招待一份${side.names.zh}（菜單價 NT$${side.price}，成本 NT$${side.cost}）：可以多等 ${pct('side')}%`,
-      `${side.names.ja}を一皿サービス（メニュー価格 NT$${side.price}、原価 NT$${side.cost}）：${pct('side')}% 長く待てる`,
-      `${side.names.en} on the house (menu NT$${side.price}, cost NT$${side.cost}): ${pct('side')}% more patience`)
+    side: side ? t3(`招待一份${side.names.zh}（菜單價 ${money(side.price)}，成本 ${money(side.cost)}）：可以多等 ${pct('side')}%`,
+      `${side.names.ja}を一皿サービス（メニュー価格 ${money(side.price)}、原価 ${money(side.cost)}）：${pct('side')}% 長く待てる`,
+      `${side.names.en} on the house (menu ${money(side.price)}, cost ${money(side.cost)}): ${pct('side')}% more patience`)
       : t3('今晚菜單上的菜都沒有庫存了，沒有小菜可以送', '今夜のメニューの料理はどれも在庫切れで、サービスできる一品がありません',
         "Nothing on tonight's menu is in stock to give"),
-    drink: td ? t3(`請他去冰箱拿一瓶${td.zh}，店裡招待（售價 NT$${td.price}，成本 NT$${tc}）：可以多等 ${pct('drink')}%`,
-      `冷蔵庫の${td.ja}を一本サービス（売価 NT$${td.price}、原価 NT$${tc}）：${pct('drink')}% 長く待てる`,
-      `A ${td.en.toLowerCase()} from the fridge on the house (sells for NT$${td.price}, cost NT$${tc}): ${pct('drink')}% more patience`)
+    drink: td ? t3(`請他去冰箱拿一瓶${td.zh}，店裡招待（售價 ${money(td.price)}，成本 ${money(tc)}）：可以多等 ${pct('drink')}%`,
+      `冷蔵庫の${td.ja}を一本サービス（売価 ${money(td.price)}、原価 ${money(tc)}）：${pct('drink')}% 長く待てる`,
+      `A ${td.en.toLowerCase()} from the fridge on the house (sells for ${money(td.price)}, cost ${money(tc)}): ${pct('drink')}% more patience`)
       : t3('冰箱裡沒有小孩喝的飲料了', '冷蔵庫に子ども向けの飲み物がありません', "There's nothing in the fridges for a child to drink"),
   }
   return (

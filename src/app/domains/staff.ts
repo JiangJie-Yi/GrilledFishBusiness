@@ -33,6 +33,7 @@ import type { ShopCore } from '@/app/core/shop'
 import type { ChatCore } from '@/app/core/chat'
 import type { ShopDayPart } from './shopDay'
 import type { MoneyCore } from '@/app/core/money'
+import { money } from '@/data/currency'
 
 /** (item 696) what one of the staff says to a gift, as they take to it (and to the same thing as last time again) */
 const GIFT_SAYS: Record<Taste | 'again', { zh: string[]; ja: string[]; en: string[] }> = {
@@ -230,7 +231,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       bondLog: bondLogged(h[dishId][w.id].bondLog, { d: dutyDay(ai), k: dir > 0 ? 'raise' : 'cut', v: bond - bondOf(r.bond) }) } } }))
     // (glad of a raise, cross at a cut, on their face in the room (item 368))
     moodFor(w.id, dir > 0 ? 'happy' : 'mad', 3600)
-    const name = personName(w, lang), pay = 'NT$' + (w.wage + now).toLocaleString('en-US')
+    const name = personName(w, lang), pay = money(w.wage + now)
     talk('staff', dir > 0
       ? tl(lang, `幫${name}加薪到 ${pay}/時。${name}：「真的嗎？謝謝老闆，我會更努力！」`, `${name}の時給を${pay}に上げた。${name}「本当ですか？ありがとうございます、頑張ります！」`,
         `Gave ${name} a raise to ${pay}/h. ${name}: "Really? Thank you, boss, I will work even harder!"`)
@@ -360,9 +361,9 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     // (item 1247: a dinner together, 員工聚餐, the owner's treat; item 1679, the owner's 「應該是外出吃」: out after closing, a different
     // place each time, round the four)
     const [zh, ja, en] = MEAL_OUT[today % MEAL_OUT.length]
-    talk('owner', tl(lang, `員工聚餐，老闆請客：收店後帶今天上班的大家去${zh}吃一頓（${on.length} 人，NT$${cost.toLocaleString('en-US')}）`,
-      `スタッフの食事会、店長のおごり：閉店後、今日のみんなを${ja}へ連れて行った（${on.length}人、NT$${cost.toLocaleString('en-US')}）`,
-      `A staff dinner, on the boss: today's crew taken out after closing to ${en} (${on.length}, NT$${cost.toLocaleString('en-US')})`))
+    talk('owner', tl(lang, `員工聚餐，老闆請客：收店後帶今天上班的大家去${zh}吃一頓（${on.length} 人，${money(cost.toLocaleString('en-US'))}）`,
+      `スタッフの食事会、店長のおごり：閉店後、今日のみんなを${ja}へ連れて行った（${on.length}人、${money(cost.toLocaleString('en-US'))}）`,
+      `A staff dinner, on the boss: today's crew taken out after closing to ${en} (${on.length}, ${money(cost.toLocaleString('en-US'))})`))
   }
   /** (item 1679, the owner's 「可以增加員工旅遊，有更好的的approve 效果」) a day out for every one hired, on a day the shop's shut: the owner pays,
    * they come back rested (tiredness, its floor and their run of days gone), fonder of him (+14) and of each other (+6 a pair) */
@@ -381,9 +382,9 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     })) }))
     for (const w of all) moodFor(w.id, 'happy', 6000)
     const [zh, ja, en] = TRIP_TO[Math.floor(today / TRIP_EVERY) % TRIP_TO.length]
-    talk('owner', tl(lang, `員工旅遊，老闆出錢：全店的人包車去${zh}玩一天，回來大家都很有精神（${all.length} 人，NT$${cost.toLocaleString('en-US')}）`,
-      `社員旅行、店長のおごり：店のみんなで貸切バスに乗って${ja}へ日帰り旅行、みんな元気いっぱいで帰ってきた（${all.length}人、NT$${cost.toLocaleString('en-US')}）`,
-      `A staff trip, on the boss: the whole crew by hired coach for a day at ${en}, all back full of life (${all.length}, NT$${cost.toLocaleString('en-US')})`))
+    talk('owner', tl(lang, `員工旅遊，老闆出錢：全店的人包車去${zh}玩一天，回來大家都很有精神（${all.length} 人，${money(cost.toLocaleString('en-US'))}）`,
+      `社員旅行、店長のおごり：店のみんなで貸切バスに乗って${ja}へ日帰り旅行、みんな元気いっぱいで帰ってきた（${all.length}人、${money(cost.toLocaleString('en-US'))}）`,
+      `A staff trip, on the boss: the whole crew by hired coach for a day at ${en}, all back full of life (${all.length}, ${money(cost.toLocaleString('en-US'))})`))
   }
   /** a new hand's shift: the one of the two short of this job (A first); (item 1549) at the counter, as its two places go (its cashiers' and the
    * manager's together, game/staff/counterCrew's counterShift): the manager on both where there's room on both */

@@ -49,6 +49,7 @@ import type { StaffPart } from './staff'
 import type { DayLogPart } from './dayLog'
 import type { OwnerTillPart } from './ownerTill'
 import type { ChefPart } from './chef'
+import { money } from '@/data/currency'
 
 /** (item 1645: out of the night's close, said too on a night the auto-run calls off) one giving notice */
 const quitText = (w: Hand, lang: Lang) => tl(lang, `${personName(w, lang)}遞了辭呈：「老闆，我做到今天就好……」（好感度連續 ${QUIT_AFTER} 天低於 ${LOW_BOND}）`,
@@ -100,9 +101,9 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       warnedAt.current = [...warnedAt.current, w]
       // (item 1645: from under nought what's bought in for the shop goes on credit, down to the line)
       say(w === 0
-        ? tl(lang, '存款見底了：之後進貨先賒帳，跌到 NT$-100,000 就得收店', '貯金が底をつきました：仕入れはツケにします。NT$-100,000 で閉店です',
-          'Savings gone: stock is bought on credit from now on; at NT$-100,000 the shop closes for good')
-        : tl(lang, '存款跌破 NT$-50,000：再少 5 萬就得收店', '貯金が NT$-50,000 を割りました：あと 5 万で閉店です', 'Savings under NT$-50,000: 50,000 more and the shop closes'))
+        ? tl(lang, `存款見底了：之後進貨先賒帳，跌到 ${money(-100_000)} 就得收店`, `貯金が底をつきました：仕入れはツケにします。${money(-100_000)} で閉店です`,
+          `Savings gone: stock is bought on credit from now on; at ${money(-100_000)} the shop closes for good`)
+        : tl(lang, `存款跌破 ${money(-50_000)}：再少 5 萬就得收店`, `貯金が ${money(-50_000)} を割りました：あと 5 万で閉店です`, `Savings under ${money(-50_000)}: 50,000 more and the shop closes`))
     }
     if (!bankrupt(savings)) return
     goBust()

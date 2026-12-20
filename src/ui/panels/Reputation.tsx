@@ -28,6 +28,7 @@ const CREDIT_TABS = (['model', 'texture'] as const).map((kind) => {
 import { ReviewerAvatar } from '@/ui/art/ReviewerAvatar'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import type { GlyphId } from '@/ui/art/glyphs'
+import { money } from '@/data/currency'
 
 /** what a customer says as they go, a few ways each (the owner's: every one said the same line), picked by who they were and how it went */
 const REMARK: Record<Remark, [string, string, string][]> = {
@@ -182,7 +183,6 @@ function sidesText(s: ReturnType<typeof visitSides>, lang: Lang) {
 function RestartTab({ lang, today, cash }: { lang: Lang; today: number; cash: number }) {
   const pick = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const day = (d: number) => tl(lang, `第 ${d} 天`, `${d} 日目`, `Day ${d}`)
-  const money = (n: number) => `NT$${Math.round(n).toLocaleString('en-US')}`
   const name = pick('另起爐灶', '一からやり直す', 'Start over')
   return (
     <div className="rep-restart">
@@ -269,9 +269,9 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
               </header>
               <p>{STORY[lang].open}</p>
               <dl className="rep-ledger">
-                <dt>{STORY[lang].ledger[0]}</dt><dd>NT${CAPITAL.toLocaleString('en-US')}</dd>
-                <dt>{STORY[lang].ledger[1]}</dt><dd>−NT${SHOP_COST.toLocaleString('en-US')}</dd>
-                <dt>{STORY[lang].ledger[2]}</dt><dd>NT${(CAPITAL - SHOP_COST).toLocaleString('en-US')}</dd>
+                <dt>{STORY[lang].ledger[0]}</dt><dd>{money(CAPITAL.toLocaleString('en-US'))}</dd>
+                <dt>{STORY[lang].ledger[1]}</dt><dd>−{money(SHOP_COST.toLocaleString('en-US'))}</dd>
+                <dt>{STORY[lang].ledger[2]}</dt><dd>{money((CAPITAL - SHOP_COST).toLocaleString('en-US'))}</dd>
               </dl>
               {STORY[lang].body.map((t) => <p key={t}>{t}</p>)}
               <p className="rep-story-end">{STORY[lang].end}</p>
@@ -363,7 +363,7 @@ export const Reputation = memo(function Reputation({ open, lang, rating, visits,
                   {REVIEW_PACKS.map((pk, i) => (
                     <li key={pk.n}>
                       <span>{tl(lang, `${pk.n} 則好評`, `高評価 ${pk.n} 件`, `${pk.n} good reviews`)}</span>
-                      <b className="money">NT${pk.cost.toLocaleString('en-US')}</b>
+                      <b className="money">{money(pk.cost.toLocaleString('en-US'))}</b>
                       <button type="button" disabled={cash < pk.cost} title={cash < pk.cost ? tl(lang, '現金不足', 'お金が足りない', 'Not enough cash') : undefined}
                         onClick={() => onBuy(i)}><Glyph id="cart" size={13} />{tl(lang, '購買', '買う', 'Buy')}</button>
                     </li>

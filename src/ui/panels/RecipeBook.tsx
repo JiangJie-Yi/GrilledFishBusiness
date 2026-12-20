@@ -13,6 +13,7 @@ import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { FoodArt } from '@/ui/art/FoodArt'
 import { FitLine } from '@/ui/kit/FitLine'
 import { donenessWord, MenuProgress, recipesOf, UnlistButton, type Recipe } from './Notebook'
+import { money } from '@/data/currency'
 
 /*
  * The office's recipe book (item 1156, the owner's 「這邊增加一個食譜，然後食譜圖用該SVG的正面照」: a tab beside 廚房): every dish the kitchen
@@ -119,7 +120,7 @@ export function RecipeBook({ dish, lang, notes, entries, partCost, onPublish, on
           <div className="rcp-head">
             <FitLine className="rcp-name">{nameOf(r.part)}</FitLine>
             <span className="rcp-stars"><Stars value={starsOf(r.best.taste)} size="1em" /></span>
-            {price !== undefined ? <span className="rcp-on">{t(lang, '菜單上', 'お品書き', 'On menu')} NT${price}</span>
+            {price !== undefined ? <span className="rcp-on">{t(lang, '菜單上', 'お品書き', 'On menu')} {money(price)}</span>
               : <span className="rcp-off">{t(lang, '未上架', '未掲載', 'Not listed')}</span>}
           </div>
           <p className="rcp-needs"><b>{t(lang, '材料', '材料', 'Needs')}</b>{needs(r)}</p>
@@ -132,7 +133,7 @@ export function RecipeBook({ dish, lang, notes, entries, partCost, onPublish, on
               return (
                 <button type="button" className="rcp-put" disabled={full}
                   title={full ? t(lang, `菜單滿了（${MENU_MAX} 樣）`, `メニューがいっぱい（${MENU_MAX} 品）`, `The menu’s full (${MENU_MAX})`)
-                    : t(lang, `放上菜單：NT$${at}（價錢在廚房的菜單改）`, `メニューに載せる：NT$${at}（値段は厨房のメニューで）`, `On the menu at NT$${at} (priced on the kitchen’s menu)`)}
+                    : t(lang, `放上菜單：${money(at)}（價錢在廚房的菜單改）`, `メニューに載せる：${money(at)}（値段は厨房のメニューで）`, `On the menu at ${money(at)} (priced on the kitchen’s menu)`)}
                   onClick={() => onPublish({ key: r.key, shop: dish.id, name: r.part.name, ja: r.part.ja, price: at, parts: [r.part] })}>
                   <Glyph id="plus" size="12px" />{t(lang, '上架', '掲載', 'List')}</button>
               )

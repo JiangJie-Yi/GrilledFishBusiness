@@ -12,6 +12,7 @@ import type { MoneyCore } from '@/app/core/money'
 import type { ShopCore } from '@/app/core/shop'
 import type { ViewCore } from '@/app/core/view'
 import type { ChatCore } from '@/app/core/chat'
+import { money } from '@/data/currency'
 
 export function useGuests(chatCore: ChatCore, viewCore: ViewCore, moneyCore: MoneyCore, shopCore: ShopCore) {
   const { lang, say } = chatCore
@@ -88,12 +89,12 @@ export function useGuests(chatCore: ChatCore, viewCore: ViewCore, moneyCore: Mon
     const pk = REVIEW_PACKS[pack]
     if (!pk) return
     if (cash < pk.cost) {
-      say(tl(lang, `現金不足：買 ${pk.n} 則評價需要 NT$${pk.cost.toLocaleString('en-US')}`, `お金が足りません：クチコミ ${pk.n} 件は NT$${pk.cost.toLocaleString('en-US')}`, `Not enough cash: ${pk.n} reviews cost NT$${pk.cost.toLocaleString('en-US')}`))
+      say(tl(lang, `現金不足：買 ${pk.n} 則評價需要 ${money(pk.cost.toLocaleString('en-US'))}`, `お金が足りません：クチコミ ${pk.n} 件は ${money(pk.cost.toLocaleString('en-US'))}`, `Not enough cash: ${pk.n} reviews cost ${money(pk.cost.toLocaleString('en-US'))}`))
       return
     }
     book('promo', pk.cost)
     setShopVisits((vs) => keepVisits([...vs, ...boughtVisits(pk.n, Math.min(0, ...vs.map((v) => v.id)) - 1, getClock().day)]))
-    say(tl(lang, `買了 ${pk.n} 則好評（NT$${pk.cost.toLocaleString('en-US')}）`, `高評価を ${pk.n} 件買った（NT$${pk.cost.toLocaleString('en-US')}）`, `Bought ${pk.n} good reviews (NT$${pk.cost.toLocaleString('en-US')})`))
+    say(tl(lang, `買了 ${pk.n} 則好評（${money(pk.cost.toLocaleString('en-US'))}）`, `高評価を ${pk.n} 件買った（${money(pk.cost.toLocaleString('en-US'))}）`, `Bought ${pk.n} good reviews (${money(pk.cost.toLocaleString('en-US'))})`))
   }
   const buyRef = useRef(buyReviews)
   buyRef.current = buyReviews

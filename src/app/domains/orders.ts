@@ -24,6 +24,7 @@ import type { KitchenCore } from '@/app/core/kitchen'
 import type { StockPart } from './stock'
 import type { GuestsPart } from './guests'
 import type { MenuPart } from './menu'
+import { money } from '@/data/currency'
 
 export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore: KitchenCore, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, menuPart: MenuPart) {
   const { lang, langRef, say, talk } = chatCore
@@ -69,7 +70,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       book('till', amount)
       // (and the boss, wherever he is, delighted (the owner's): a line, a hop, coins and hearts)
       BOSS_FX.joyAt = performance.now()
-      sayRef.current(tl(langRef.current, `從收銀機取出 NT$${amount.toLocaleString()}`, `レジから NT$${amount.toLocaleString()} を取り出しました`, `Took NT$${amount.toLocaleString()} from the till`))
+      sayRef.current(tl(langRef.current, `從收銀機取出 ${money(amount)}`, `レジから ${money(amount)} を取り出しました`, `Took ${money(amount)} from the till`))
     }
     // (a bill paid at the till, as the cash key's pressed (bar's payIn): settled; cash into the drawer, apart from the cash in hand till it's
     // taken out; a card's in hand at once)
@@ -84,9 +85,9 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       if (!s) return null
       shiftStockRef.current(s.take)
       book('food', s.cost, 'calmSide')
-      sayRef.current(tl(lang, `招待等太久的客人一份${s.names.zh}（菜單價 NT$${s.price}，成本 NT$${s.cost}）`,
-        `お待たせしたお客さんに${s.names.ja}を一皿サービス（メニュー価格 NT$${s.price}、原価 NT$${s.cost}）`,
-        `${s.names.en} on the house for a customer kept waiting (menu NT$${s.price}, cost NT$${s.cost})`))
+      sayRef.current(tl(lang, `招待等太久的客人一份${s.names.zh}（菜單價 ${money(s.price)}，成本 ${money(s.cost)}）`,
+        `お待たせしたお客さんに${s.names.ja}を一皿サービス（メニュー価格 ${money(s.price)}、原価 ${money(s.cost)}）`,
+        `${s.names.en} on the house for a customer kept waiting (menu ${money(s.price)}, cost ${money(s.cost)})`))
       return s
     }
     // (item 1293: a child calmed with a drink taken from the fridge on the house: what the bottle cost the shop into its food, as the dish's;
@@ -97,8 +98,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       if (!d) return
       const zhUnit = d.shape === 'can' ? '罐' : d.shape === 'pack' ? '盒' : '瓶', jaUnit = d.shape === 'pack' ? 'パック' : '本'
       const zhName = zhUnit === '罐' ? d.zh.replace(/^罐裝/, '') : d.zh
-      sayRef.current(tl(lang, `招待小朋友一${zhUnit}${zhName}（售價 NT$${d.price}，成本 NT$${cost}）`, `お子さんに${d.ja}を1${jaUnit}サービス（売価 NT$${d.price}、原価 NT$${cost}）`,
-        `A ${d.en.toLowerCase()} on the house for a child (sells for NT$${d.price}, cost NT$${cost})`))
+      sayRef.current(tl(lang, `招待小朋友一${zhUnit}${zhName}（售價 ${money(d.price)}，成本 ${money(cost)}）`, `お子さんに${d.ja}を1${jaUnit}サービス（売価 ${money(d.price)}、原価 ${money(cost)}）`,
+        `A ${d.en.toLowerCase()} on the house for a child (sells for ${money(d.price)}, cost ${money(cost)})`))
     }
     // (item 1213: the owner taking the night's money up at the till after closing (staff/Boss.tsx), a compartment at a time: each into the
     // shop's cash as it comes out of the drawer (change put back in from it, out of it); once he's done, the log says what he took and the
@@ -108,8 +109,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       if (done === undefined) return
       const left = drawerTotal(TILL_FLOAT).toLocaleString(), n = Math.abs(done).toLocaleString()
       sayRef.current(done > 0
-        ? tl(langRef.current, `老闆收店：從收銀機收起 NT$${n}，留下找零 ${left}`, `店主が閉店後にレジを締めました：NT$${n} を回収、釣り銭 ${left} を残す`, `Closing up, the owner took NT$${n} from the till, leaving ${left} in change`)
-        : tl(langRef.current, `老闆收店：收銀機的找零補到 ${left}（從現金放進 NT$${n}）`, `店主が閉店後にレジの釣り銭を ${left} に補充（現金から NT$${n}）`, `Closing up, the owner topped the till's change up to ${left} (NT$${n} from the cash)`))
+        ? tl(langRef.current, `老闆收店：從收銀機收起 ${money(n)}，留下找零 ${left}`, `店主が閉店後にレジを締めました：${money(n)} を回収、釣り銭 ${left} を残す`, `Closing up, the owner took ${money(n)} from the till, leaving ${left} in change`)
+        : tl(langRef.current, `老闆收店：收銀機的找零補到 ${left}（從現金放進 ${money(n)}）`, `店主が閉店後にレジの釣り銭を ${left} に補充（現金から ${money(n)}）`, `Closing up, the owner topped the till's change up to ${left} (${money(n)} from the cash)`))
     }
     TILL_CASH.onPaid = (guest, amount, card) => {
       for (const tabs of Object.values(bills.current)) { const t = tabs[guest]; if (t) { t.settled = true; owing.current.delete(t) } }
@@ -131,9 +132,9 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       const zhUnit = d.shape === 'can' ? '罐' : d.shape === 'pack' ? '盒' : '瓶', jaUnit = d.shape === 'pack' ? 'パック' : '本'
       // (「一罐啤酒」, not 「一罐罐裝啤酒」)
       const zhName = zhUnit === '罐' ? d.zh.replace(/^罐裝/, '') : d.zh
-      sayRef.current(tl(lang, `${name}從冰箱拿了一${zhUnit}${zhName}來喝（成本 NT$${cost}，記為店內自用）`,
-        `${name}が冷蔵庫から${d.ja}を1${jaUnit}取って飲んだ（原価 NT$${cost}、店の自家消費）`,
-        `${name} took one ${d.en.toLowerCase()} from the fridge to drink (cost NT$${cost}, the shop's own use)`))
+      sayRef.current(tl(lang, `${name}從冰箱拿了一${zhUnit}${zhName}來喝（成本 ${money(cost)}，記為店內自用）`,
+        `${name}が冷蔵庫から${d.ja}を1${jaUnit}取って飲んだ（原価 ${money(cost)}、店の自家消費）`,
+        `${name} took one ${d.en.toLowerCase()} from the fridge to drink (cost ${money(cost)}, the shop's own use)`))
     }
     return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.giveSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SELF_DRINK.onTake = null }
   }, [langRef, sellSideRef, bills, owing, setPaidTick, book, menuByRef, stockRef, shiftStockRef])

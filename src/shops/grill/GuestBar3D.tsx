@@ -232,6 +232,7 @@ import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HO
   tossHand, type TossAt, type TossJob } from './guestbar/binToss'
 import { isStrong } from '@/game/guests/leftovers'
 import { atSinkBins, sinkBinsBusy, roomEnd, KITCHEN_SLID, PLATE_DISHES } from './bar'
+import { money } from '@/data/currency'
 
 /** (item 1546) asked down off the till's chair, how long a stand-in ringing up stays sat while their hands come back off the till (s: StaffFigure's REACH_S) */
 const TILL_HANDS_BACK_S = 0.3
@@ -5641,17 +5642,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (mine && turn(u, CARRIER.answer, rungU)) { q.said = 2.2; guestSays(sayNow((carrier ? CARRIER_YES : CARRIER_NO)[lang])) }
     } else if (step < 2.4) {
       if (letBy(u, totalAt(carrier))) q.said = 2.4
-      else if (mine && turn(u, totalAt(carrier), rungU)) { q.said = 2.4; heard(tillSays(0.1, L.billIs(`NT$${yen(TILL_STATE.bill)}`, carrier), 2600)) }
+      else if (mine && turn(u, totalAt(carrier), rungU)) { q.said = 2.4; heard(tillSays(0.1, L.billIs(`${money(yen(TILL_STATE.bill))}`, carrier), 2600)) }
     } else if (step < 2.5) {
       // (item 1356: by the change tray, what's been given said as the note's taken off it (given exactly, just so), and what the change comes
       // to as it's laid on it for them, in the same voice as the thanks)
       if (byCard || letBy(k, PT.payIn)) q.said = 2.5
-      else if (mine && turn(k, PT.payIn, thanksK)) { q.said = 2.5; heard(tillSays(0.2, L.cashTaken(`NT$${yen(TILL_STATE.tender)}`, TILL_STATE.change <= 0), 2600)) }
+      else if (mine && turn(k, PT.payIn, thanksK)) { q.said = 2.5; heard(tillSays(0.2, L.cashTaken(`${money(yen(TILL_STATE.tender))}`, TILL_STATE.change <= 0), 2600)) }
     } else if (step < 3) {
       if (letBy(k, PT.float)) q.said = 3
       else if (k > PT.float && mine) {
         q.said = 3
-        setPayFloats((all) => [...all, { key: performance.now() + q.id, id: q.id, text: `+NT$${yen(TILL_STATE.bill)}` }])
+        setPayFloats((all) => [...all, { key: performance.now() + q.id, id: q.id, text: `+${money(yen(TILL_STATE.bill))}` }])
       }
     } else if (step < 3.5) {
       // (item 1409: and their invoice with it; a card's as it's torn off for them)
@@ -5659,7 +5660,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if ((byCard && !PAYING.paper) || letBy(k, at)) q.said = 3.5
       else if (mine && turn(k, at, thanksK)) {
         q.said = 3.5
-        if (!byCard && TILL_STATE.change > 0) heard(tillSays(0.4, L.changeBack(`NT$${yen(TILL_STATE.change)}`, PAYING.paper), 3000))
+        if (!byCard && TILL_STATE.change > 0) heard(tillSays(0.4, L.changeBack(`${money(yen(TILL_STATE.change))}`, PAYING.paper), 3000))
         else if (PAYING.paper) heard(tillSays(0.4, L.invoiceHere(byCard), 2400))
       }
     // (item 1403: one fetching a takeaway, their bag's still to come, the thanks with it)

@@ -8,6 +8,7 @@ import { DRINK_BACK, DRINK_COMING, DRINK_FRIDGE_TEMP, DRINKS, FRIDGE_STOCK, FRID
 import { DRINK_MAX, DRINK_MIN, servedWarm } from '@/game/stock/fridgeTemp'
 import { drinksAt } from '@/shops/grill/dining/drinkChill'
 import { Glyph } from '@/ui/art/GameIcons'
+import { money } from '@/data/currency'
 
 /** (item 615) a fridge's temperature as it is (game/fridgeTemp: it drifts outside React, read twice a second), red once it's too warm for
  * a cold drink, and its setting a degree colder or warmer either side (as the display over its doors takes a left or a right click; the
@@ -164,7 +165,7 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
                     </span>
                     <span className="chiller-buy drink-bin-buy">
                       <span role="button" tabIndex={0} className={`chiller-btn${budget >= cost ? '' : ' is-off'}`}
-                        title={tl(lang, `訂一箱（${CASE_SIZE[id]} 瓶，NT$${cost}）`, `1ケース注文（${CASE_SIZE[id]}本、NT$${cost}）`, `Order a case (${CASE_SIZE[id]}, NT$${cost})`)}
+                        title={tl(lang, `訂一箱（${CASE_SIZE[id]} 瓶，${money(cost)}）`, `1ケース注文（${CASE_SIZE[id]}本、${money(cost)}）`, `Order a case (${CASE_SIZE[id]}, ${money(cost)})`)}
                         onClick={() => buy(id)} onKeyDown={(e) => { if (e.key === 'Enter') buy(id) }}>{tl(lang, '訂一箱', '注文', 'Order')}</span>
                       <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${back > 0 && c.have < c.places ? '' : ' is-off'}`}
                         title={tl(lang, '從後場補進櫃子', 'バックから補充', 'Fill from the back')}

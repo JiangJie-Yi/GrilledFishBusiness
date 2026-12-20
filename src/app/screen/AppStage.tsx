@@ -49,6 +49,7 @@ import type { ChefPart } from '@/app/domains/chef'
 import type { ChatLogPart } from '@/app/domains/chatLog'
 import type { SkyPart } from '@/app/domains/sky'
 import type { StagePart } from '@/app/domains/stage'
+import { money } from '@/data/currency'
 
 /** (item 1614) the till's float all told, as its chip's title says it (16,660: it stays in the drawer for change) */
 const FLOAT_TEXT = drawerTotal(TILL_FLOAT).toLocaleString('en-US')
@@ -142,9 +143,9 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
         <CashChip cash={cash} open={!!office} onClick={openLedger}
           title={tl(lang, '現金（不含收銀機裡的錢；點一下看帳簿，再點一下關上）', '現金（レジの中のお金は含まない。クリックで帳簿、もう一度で閉じる）', "Cash (not counting the till's; click for the ledger, again to close it)")}
           tillRead={tillSum} tillOpen={tillOpen} onTill={toggleTill}
-          tillTitle={tl(lang, `收銀機裡的錢，含找零 NT$${FLOAT_TEXT}（點一下打開收銀機；取出來或老闆收店時收起來，才算進現金）`,
-            `レジの中のお金、釣り銭 NT$${FLOAT_TEXT} を含む（クリックでレジを開く。取り出すか、閉店後に店主が回収すると現金に入る）`,
-            `The money in the till, NT$${FLOAT_TEXT} of it change (click to open it; it's cash once taken out, or taken up by the owner after closing)`)} />
+          tillTitle={tl(lang, `收銀機裡的錢，含找零 ${money(FLOAT_TEXT)}（點一下打開收銀機；取出來或老闆收店時收起來，才算進現金）`,
+            `レジの中のお金、釣り銭 ${money(FLOAT_TEXT)} を含む（クリックでレジを開く。取り出すか、閉店後に店主が回収すると現金に入る）`,
+            `The money in the till, ${money(FLOAT_TEXT)} of it change (click to open it; it's cash once taken out, or taken up by the owner after closing)`)} />
         <button type="button" className="office-toggle" onClick={() => setOffice((o) => (o ? null : 'book'))} aria-expanded={!!office}
           aria-label={tl(lang, '經營', '経営', 'Office')} title={tl(lang, '經營（廚房・人事・帳簿）', '開発ノート・人事・帳簿', 'Office (kitchen · staff · ledger)')}>
           <svg className="office-icon" viewBox="0 0 28 28" aria-hidden="true">
@@ -157,7 +158,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             <circle cx="14" cy="14.4" r="1.6" fill="none" stroke="#fbf3e4" strokeWidth=".9" />
             <rect x="11.5" y="19.5" width="5" height="4.5" fill="#5a3a26" />
             <ellipse cx="24.6" cy="15" rx="1.6" ry="2.2" fill="#f2b84b" stroke="#3b2a20" strokeWidth=".7" />
-          </svg><em>{tl(lang, '經營', '経営', 'Office')}</em><b className="money">NT${Math.round(cash).toLocaleString()}</b>
+          </svg><em>{tl(lang, '經營', '経営', 'Office')}</em><b className="money">{money(cash)}</b>
         </button>
         <button type="button" className={`auto-toggle${auto ? ' is-on' : ''}`} aria-pressed={auto} title={UI[lang].autoLabel} aria-label={UI[lang].auto}
           onClick={() => {
@@ -174,7 +175,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             tab={office} onTab={setOffice}
             ledger={(
               <>
-                <p className="ledger-cash"><span>{tl(lang, '現金', '現金', 'Cash')}</span><b className="money">NT${Math.round(cash).toLocaleString()}</b></p>
+                <p className="ledger-cash"><span>{tl(lang, '現金', '現金', 'Cash')}</span><b className="money">{money(cash)}</b></p>
                 <p><span>{tl(lang, '開業費用', '開業費', 'Opening cost')}</span><b className="money">−{Math.round(ledger.setup ?? 0).toLocaleString()}</b></p>
                 <p><span>{tl(lang, '採買支出', '仕入れ', 'Purchasing')}</span><b className="money">−{Math.round(ledger.bought).toLocaleString()}</b></p>
                 <p><span>{tl(lang, '收銀機取款', 'レジから取り出し', 'Taken from till')}</span><b className="money">+{Math.round(ledger.till ?? 0).toLocaleString()}</b></p>
@@ -198,7 +199,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                   return (
                     <>
                       <p className={`ledger-profit${profit < 0 ? ' is-loss' : ''}`}><span>{UI[lang].profit}</span>
-                        <b className={profit < 0 ? '' : 'money'}>{profit < 0 ? '−' : ''}NT${Math.abs(profit).toFixed(0)}</b></p>
+                        <b className={profit < 0 ? '' : 'money'}>{profit < 0 ? '−' : ''}{money(Math.abs(profit))}</b></p>
                       <p className="ledger-margin"><span>{UI[lang].margin}</span>
                         <b>{ledger.revenue > 0 ? `${((profit / ledger.revenue) * 100).toFixed(1)}%` : '—'}</b></p>
                       {/* (the wages over the takings (人件費率, item 210): what a shop's run on, beside the food's) */}
@@ -299,7 +300,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             {/* (item 1610: the shop's lantern over its word, as on the round sign that opens it each night) */}
             <Glyph id="lantern" size={34} />
             <b>{tl(lang, '開業', '開業する', 'Open the shop')}</b>
-            <small>{`「${nameIn(lang, dish)}」・NT$${SHOP_COST.toLocaleString()}`}</small>
+            <small>{`「${nameIn(lang, dish)}」・${money(SHOP_COST)}`}</small>
           </button>
         )}
         <p className={`notice${notice ? ' is-shown' : ''}`} role="status" aria-live="polite">{notice}</p>

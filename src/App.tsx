@@ -35,6 +35,7 @@ import { AppStage } from '@/app/screen/AppStage'
 import { AppDialogs } from '@/app/screen/AppDialogs'
 import { AppHud } from '@/app/screen/AppHud'
 import { AppOverlays } from '@/app/screen/AppOverlays'
+import { useCurrency } from '@/ui/kit/currency'
 // (the owner's clothes as last chosen (item 376), on him before he's first drawn: kept across visits and a new game alike, his look, not the game's)
 try { setOutfit(readOutfit(JSON.parse(localStorage.getItem(OUTFIT_KEY) ?? 'null'))) } catch { /* (storage blocked, or nothing kept: as he's made) */ }
 // (dev: the game's clock in hand, to see a dusk or a dawn without waiting: __clock.set(17 * 60 + 59))
@@ -75,6 +76,9 @@ export default function App() {
   const { opened, owner, spotOn } = ownerTillPart
   const { menuFolded } = skyPart
   const { appRef, flatGrill } = stagePart
+  // (item 1738: the currency the sums are shown in (ui/kit/currency): the panels, buttons and overlays drawn afresh in it as it's picked, the
+  // 3D shop left as it is (what it says in sums is drawn as it's said, or redrawn by data/currency's onCurrency))
+  const cur = useCurrency()
   // (what the five screen parts are handed: each takes out of it the hooks' results it shows, as App did)
   const parts = { chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, guestsPart, stockPart, ownerTillPart, menuPart, chefPart, chatLogPart, skyPart, navigationPart, devicePart, stagePart, prepPart, autoPilotPart, ordersPart, boardPart }
   // (a phone: its card alone (PhoneClosed), the game going on unseen as it did; the shop's panels, buttons and boards laid out under the card
@@ -83,10 +87,10 @@ export default function App() {
   return (
     <div className={`app${menuFolded || (owner !== null && !opened[dish.id]) ? ' menu-folded' : ''}${toolsOpen ? ' tools-open' : ''}${ai ? ' is-open-shop' : ''}${owner !== null && !opened[dish.id] ? ' is-unopened' : ''}${!opened[dish.id] ? ' is-hushed' : ''}${spotOn && !opened[dish.id] ? ' is-spotlit' : ''}${flatGrill ? ' is-flatgrill' : ''}${editOn ? ' is-editing' : ''}${!!dish.roast && !editOn ? ' has-fridge' : ''}${office || fridgeOpen ? ' is-docked' : ''} hud-rows-${hudRows}`} ref={appRef}>
       <AppCanvas {...parts} />
-      <AppStage {...parts} />
-      <AppDialogs {...parts} />
-      <AppHud {...parts} />
-      <AppOverlays {...parts} />
+      <AppStage key={`stage-${cur}`} {...parts} />
+      <AppDialogs key={`dialogs-${cur}`} {...parts} />
+      <AppHud key={`hud-${cur}`} {...parts} />
+      <AppOverlays key={`overlays-${cur}`} {...parts} />
     </div>
   )
 }

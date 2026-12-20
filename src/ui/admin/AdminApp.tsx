@@ -5,6 +5,7 @@ import { EDITOR_URL, GAME_URL } from '@/scene/interact/toolPage'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import type { GlyphId } from '@/ui/art/glyphs'
 import { listenToGame, type AdminCmd, type AdminSnap } from './link'
+import { money } from '@/data/currency'
 
 /**
  * The back office (item 184, admin.html): a console on the game being played in another tab of this browser (ui/admin/link), as a game
@@ -21,7 +22,6 @@ const PAGES: { id: Page; icon: GlyphId }[] = [
 const PAGE_KEY = 'jgs-admin-page-1'
 /** the costs in the books (what's taken off the cash), in the order they're listed */
 const COSTS = ['bought', 'fuel', 'wage', 'overtime', 'utility', 'setup', 'offering', 'promo']
-const money = (n: number) => `${n < 0 ? '-' : ''}NT$${Math.abs(Math.round(n)).toLocaleString('en-US')}`
 const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m) % 60).padStart(2, '0')}`
 /** the clock's presets, as minutes of the day */
 const PRESETS: Record<string, number> = { morning: 600, prep: 960, opening: 990, late: 30, closing: 240 }

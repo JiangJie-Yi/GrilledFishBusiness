@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent,
   type PointerEvent as ReactPointerEvent } from 'react'
 import { nameIn, UI, type Lang } from '@/data/i18n'
-import { toChineseNumber, type Dish } from '@/data/menu'
+import { boardPrice, type Dish } from '@/data/menu'
 import { PAR } from '@/game/money/economy'
 import { STORAGES, storageName, storageOf } from '@/data/storage'
 import { sectionName, sectionOf, sectionRank, type Section } from '@/data/kitchenDishes'
@@ -11,6 +11,7 @@ import { freshGrade } from '@/game/stock/freshness'
 import { FitLine } from '@/ui/kit/FitLine'
 import { FoodArt, hasFoodArt } from '@/ui/art/FoodArt'
 import { Glyph } from '@/ui/art/GameIcons'
+import { money, moneyFigure } from '@/data/currency'
 
 export type Restock = 'avg' | 'each' | 'full'
 
@@ -185,7 +186,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
 
   // every tag on the board is lettered the same size: the size the longest one needs (with room for its stamp)
   // (the price in kanji numerals, the board's way; in English in figures, which an English reader can read)
-  const priceText = (x: { price: number }) => (research ? '' : lang === 'en' ? String(x.price) : toChineseNumber(x.price))
+  const priceText = (x: { price: number }) => (research ? '' : boardPrice(x.price, lang !== 'en'))
   const boardFit = Math.min(1, ...all.map((x) => tagFit(nameIn(lang, x), lang === 'en' ? undefined : x.en, priceText(x), true, research && !!onBuy, !!layoutLike)))
   const fitStyle = { '--fit': boardFit.toFixed(3) } as CSSProperties
 
@@ -199,7 +200,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
     const name = nameIn(lang, x)
     // (the test kitchen's board shows what it costs)
     const cost = research && unitCost ? unitCost(x.id) : 0
-    const price = research ? `${cost}` : priceText(x)
+    const price = research ? moneyFigure(cost) : priceText(x)
     const hasSet = base && !!(x as { includes?: object }).includes
     const filling = feed.filter((f) => f.id === x.id)
     const parts = (x as { includes?: Record<string, number> }).includes ?? { [x.id]: 1 }
@@ -207,7 +208,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
     return (
       <button key={x.id} type="button" aria-pressed={n > 0} data-id={x.id}
         className={`strip${research ? ' is-research' : ''}${base ? ' strip-base' : ''}${incl ? ' is-included' : ''}${filling.length ? ' is-filling' : ''}${out ? ' is-out' : ''}`}
-        aria-label={`${name} ${x.en ?? ''}，${x.price}${n ? `，${t.ordered(n)}` : ''}`}
+        aria-label={`${name} ${x.en ?? ''}，${money(x.price)}${n ? `，${t.ordered(n)}` : ''}`}
         style={layoutLike ? { ...fitStyle, '--two-col-rows': name.length > TWO_COL_FROM ? Math.ceil(name.length / 2) : name.length } as CSSProperties : fitStyle}
         onClick={() => {
           const fired = press.current?.fired
@@ -238,7 +239,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
           // (stocked right here: it isn't the tag itself, which takes one to try)
           <span className="strip-stock" aria-hidden="true">
             {/* (label over number, so a four-figure cost still fits a narrow tag) */}
-            <small>{tl(lang, '成本', '原価', 'Cost')}<em>{cost}</em></small>
+            <small>{tl(lang, '成本', '原価', 'Cost')}<em>{money(cost)}</em></small>
             <b>{tl(lang, '庫存', '在庫', 'Stock')}<em>{stock?.[x.id] ?? 0}</em></b>
             <span role="button" tabIndex={-1} className={`strip-buy${cash < cost * 10 ? ' is-off' : ''}`}
               onPointerDown={(e) => e.stopPropagation()}
@@ -291,7 +292,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
         <span className={`chiller-level${out ? ' is-zero' : have < PAR ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (have / PAR) * 100)}%` }} /></span>
         <span className="chiller-bin-info" aria-hidden="true">
           <b className={out ? 'is-zero' : ''}>{tl(lang, '庫存', '在庫', 'Stock')} <em>{have}</em></b>
-          <small>{tl(lang, '成本', '原価', 'Cost')} <em>{cost}</em></small>
+          <small>{tl(lang, '成本', '原価', 'Cost')} <em>{money(cost)}</em></small>
         </span>
         {/* (how fresh what's in stock is: a leaf and a bar, green fresh, amber going, red tired; nothing to show with none in) */}
         {!out && (() => {
@@ -314,7 +315,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
             <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`} title={tl(lang, '叫 10 份', '10個仕入れる', 'Order 10')}
               onPointerDown={(e) => e.stopPropagation()} onClick={buy(10)}>+10</span>
             <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
-              title={need ? tl(lang, `補到 ${PAR} 份（${need} 份，NT$${cost * need}）`, `${PAR}まで補充（${need}）`, `Fill up to ${PAR} (${need}, NT$${cost * need})`) : (tl(lang, '已經夠了', '十分あります', 'Enough already'))}
+              title={need ? tl(lang, `補到 ${PAR} 份（${need} 份，${money(cost * need)}）`, `${PAR}まで補充（${need}）`, `Fill up to ${PAR} (${need}, ${money(cost * need)})`) : (tl(lang, '已經夠了', '十分あります', 'Enough already'))}
               onPointerDown={(e) => e.stopPropagation()} onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>
           </span>
         )}
@@ -490,7 +491,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
                 ['each', tl(lang, '各補 5', '各 +5', '+5 each'), tl(lang, '每樣多 5 份', 'すべて5つずつ', '5 more of each')],
                 ['full', tl(lang, '補滿', '満タン', 'Fill up'), tl(lang, `每樣補到 ${PAR} 份`, `すべて${PAR}まで`, `Everything up to ${PAR}`)]] as [Restock, string, string][]).map(([k, label, title]) => (
                 <button key={k} type="button" className={`tally-restock is-${k}`} disabled={!restockCost[k] || cash < restockCost[k]} onClick={() => onRestock(k)} title={title}>
-                  <Glyph id={k === 'avg' ? 'arrowU' : k === 'each' ? 'plus' : 'box'} size={13} />{label}{restockCost[k] > 0 && <small className="money">NT${restockCost[k].toLocaleString()}</small>}
+                  <Glyph id={k === 'avg' ? 'arrowU' : k === 'each' ? 'plus' : 'box'} size={13} />{label}{restockCost[k] > 0 && <small className="money">{money(restockCost[k])}</small>}
                 </button>
               ))}
             </span>
@@ -507,7 +508,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
           </p>
         )}
         <p>
-          {beforeCount}{n1 !== null && <strong>{n1}</strong>}{beforeTotal}{n2 !== null && <strong className="money">{n2}</strong>}{after}
+          {beforeCount}{n1 !== null && <strong>{n1}</strong>}{beforeTotal}{n2 !== null && <strong className="money">{money(n2)}</strong>}{after}
         </p>
         {/* (open, the customers order: there's nothing of yours to take back) */}
         {!locked && (
