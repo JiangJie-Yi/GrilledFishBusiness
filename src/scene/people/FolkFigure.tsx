@@ -251,6 +251,8 @@ const CH_SETTLE = 0.82
 // partition (item 1382), their hand up over the partition and down to it (guestbar/register's PAYER_LIFT): a grown-up's hand comes to
 // within 4 mm of its middle, a child's 2 to 3 cm off it (7 at most), tests/e2e/_tray1382.mjs)
 const ARM_TILL = 1.45, TILL_RISE = 0.07, TILL_STRETCH = 0.03, TILL_PAST = 0.3
+/** (item 1744) how high in the body's frame a reach's place is at least for them to go up on their toes for it (their middle: the till's counter is up past it) */
+const LOW_REACH = 0.3
 /** (item 1356) how far their head nods with their thanks at the till (radians: the head alone; bowed from their feet (`bow`), it went
  * into the till's marble edge) */
 const NOD_PITCH = 0.22
@@ -2311,7 +2313,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
           // (item 1356: over the till's counter, as far as ARM_TILL: up on their toes as far as it's past the arm, not leant in; the hand up
           // first and then in over the counter's edge, coming back out first and then down)
           const d = REACH_AT.distanceTo(SHOULDER_R)
-          tillRiseWant.current = Math.min(1, Math.max(0, (d - ARM) / TILL_PAST)) * rk
+          // (item 1744: not for a reach down below their middle (a cat on the street, bent down to it): up on their toes for that, they rose off it)
+          tillRiseWant.current = REACH_AT.y < LOW_REACH ? 0 : Math.min(1, Math.max(0, (d - ARM) / TILL_PAST)) * rk
           // (past ARM_TILL, short of it across the counter at its height: drawn in along the line from the shoulder, a child's hand (the
           // till's top as high as their eyes) went down into the marble's edge short of the tray and grazed the bell's dome on its way back)
           if (d > ARM_TILL) {

@@ -157,6 +157,7 @@ import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomS
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import { binDropSound, binLidSound, drinkOpenSound, sipGulp } from '@/shops/grill/sounds/restroomSound'
 import { COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, SHOP, clockIn, comeInNow, staffAtDoor } from '@/game/world/shopState'
+import { CAT_ASK, benchBusy, catFrame, catWord, guestCat, othersComing } from './guestbar/guestCat'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { murmur } from '@/game/kitchen/fireSound'
 import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
@@ -5755,6 +5756,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     GUESTS_AFOOT.clear()
     // (item 1721's tail: the aisle taken one way at a time, for the owner's ways through it too)
     AISLE_LANE.f = narrowNow().f; AISLE_LANE.list = aisleList; AISLE_LANE.frame = frame.current
+    // (item 1744: the cat free again if whoever'd gone to it has gone)
+    catFrame(shown)
     for (const s of shown) {
       if (s.phase !== 'sit') sideEaters.current.delete(s.id)
       // (item 1721's tail, Origin 12-20: the first counter's aisle along the stools, 0.8 m from their backs to the wall, taken one way at a time
@@ -5778,6 +5781,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1495: and stood there, waiting: not on their way (game/guests/tillQueue))
       s.stood = !!s.held
       if (s.held) { s.held = false; if (s.phase === 'enter') s.stepHold = holdOn(s.stepHold, went); else s.hold = holdOn(s.hold, went) }
+      // (item 1744: off their way to a cat out on the street (guestbar/guestCat): their walk's time held meanwhile, on from where they left it)
+      else if (s.cat) { if (s.phase === 'enter') s.stepHold = (s.stepHold ?? 0) + went; else if (s.phase === 'leave') s.hold = (s.hold ?? 0) + went }
       // (they come and go whether or not they're drawn: on a phone they aren't, but their plates still follow them)
       const g = groups.current.get(s.id)
       const st = seats[s.seat]
@@ -6017,6 +6022,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1496: walked over and back at their pace, and turned at the end of it to their way on into the room)
         if (!s.from) shoeStep(s, g, into - coatS, true, v, Math.atan2(dir.x, dir.z))
         else if (!s.shoesIn) { s.shoesIn = true; SHOE_CELLS.shoes.set(s.seat % SHOE_CUBBIES, shoeKey(s.id)) }
+        // (item 1744: out on the earth before the door, coming into sight, a cat out there near their way: maybe over to it first (guestbar/guestCat);
+        // not one called off the bench, nor while others wait there for a seat or someone's coming in behind them)
+        if (!s.from && doorLead.len) {
+          const A = CAT_ASK
+          A.out = !!s.cat || (s.catRolled !== 'enter' && d > 0.45 && d < doorLead.waitD - 0.15)
+          A.angry = false; A.hurry = SHOP.hurry || !!s.gear
+          A.queue = A.out && !s.cat && (benchBusy(sitters.current) || othersComing(shown, s, doorLead.waitD))
+          A.v = v; A.dt = tick(dt); A.now = clock.current
+          if (guestCat(s, g, 'enter', A)) onSay?.('guest', catWord(lang), s.id)
+        }
         s.slippers = !!s.from || d > stepAt(path)
         if (d >= stand && (s.pullT ?? 0) >= STOOL_PULL_S + STOOL_STEP_S) {
           s.phase = 'sit'
@@ -6691,6 +6706,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (at the step on the way out: their shoes out of their cubby and on)
         // (item 1496: walked, and at the step at the end of it turned round to their way out)
         shoeStep(s, g, (raw - shoeRaw) / v, false, v, Math.atan2(-dir.x, -dir.z))
+        // (item 1744: out of the door and down off its steps onto the earth, before they've faded at its edge, a cat out there near their way:
+        // maybe over to it before they go (guestbar/guestCat); not one going off in a huff, nor hurried out at closing)
+        if (doorLead.len) {
+          const A = CAT_ASK, left = lp.len - d
+          A.out = !!s.cat || (s.catRolled !== 'leave' && left < doorLead.waitD - 0.15 && left > 0.45)
+          A.angry = A.out && !s.cat && guestsRef.current.find((x) => x.id === s.id)?.state === 'angry'
+          A.hurry = SHOP.hurry || !!s.gear; A.queue = false
+          A.v = v; A.dt = tick(dt); A.now = clock.current
+          if (guestCat(s, g, 'leave', A)) onSay?.('guest', catWord(lang), s.id)
+        }
         // (item 623, part three: then the raincoat: out of the left hand, shaken open, arms into it, the collar set)
         if (s.gear === 'coat' && !s.hookLeave) {
           const ga = gearAtOf(s), intoC = (raw - shoeRaw) / v - shoesS(s, false)
@@ -6805,7 +6830,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // far as it had them the frame before; by their way alone, one stepped in toward the door for a server walking out beside them was
       // gone 16 cm short of the edge)
       const aside = g && crowd.current.off.get(s.id)
-      const onGround = g ? groundShow(inwardAt(g.parent, g.position.x + (aside ? aside.x : 0), g.position.y, g.position.z + (aside ? aside.z : 0)), GROUND_FADE.walk) : 1
+      const inward = g ? inwardAt(g.parent, g.position.x + (aside ? aside.x : 0), g.position.y, g.position.z + (aside ? aside.z : 0)) : Infinity
+      // (item 1744: by a cat out on its strip, near the earth's edge, as whole as it is: shown up to the edge's own last hand's breadth)
+      const onGround = g ? Math.max(groundShow(inward, GROUND_FADE.walk), s.cat ? groundShow(inward, GROUND_FADE.edge) * s.cat.lit : 0) : 1
       if (onGround < 1) s.fade = Math.min(s.fade ?? 1, onGround)
       s.ground = onGround
       const shade = g && blobOf(g)
@@ -7123,7 +7150,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else standGuest(counters, g, s.id, tick(dt))
       // (item 1585: and kept to the ground where they're drawn now, their step aside for whoever's passing taken (above, after their name
       // tag's: a step out toward its edge as they went had one drawn 6 cm past it for a frame))
-      const onGround = groundShowOf(g, GROUND_FADE.walk)
+      // (item 1744: by a cat out on its strip, as whole as it is, as above)
+      const onGround = s.cat ? Math.max(groundShowOf(g, GROUND_FADE.walk), groundShowOf(g, GROUND_FADE.edge) * s.cat.lit) : groundShowOf(g, GROUND_FADE.walk)
       if (onGround < 1) {
         s.fade = Math.min(s.fade ?? 1, onGround)
         const shade = blobOf(g)
