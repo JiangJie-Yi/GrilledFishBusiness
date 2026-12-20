@@ -626,6 +626,9 @@ const RELAIDS: [string, string[]][] = [
   // (items 1621, 1622, the owner's 「這拿掉，你誤會了」 and 「中間的魚燈籠打橫放」: the two either side of the doorway taken away, the middle one
   // hung level (made so: blender/fishlantern.py, no turn of its own any more): what was kept for the three dropped once)
   ['jgs-edit-relaid-79', ['fishlantern', 'fishlantern-l', 'fishlantern-r']],
+  // (item 1649, the owner's 「電視大台一點」: the TV over the door made bigger and hung 3 cm higher (BASES), in the middle of the board between the
+  // beam and the top rail: what was kept for it dropped once, so it isn't left where the smaller one was)
+  ['jgs-edit-relaid-80', ['doortv']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -855,7 +858,9 @@ export const BASES: Record<string, V3> = {
   storenoren: [0, -0.04, 0],
   // (item 1598, the owner's 「這邊塞一台電視」: the TV's bracket on the shop front's board inside (its face at z 0.215 in the way in's frame), over
   // the middle of the noren; its middle 2.12 up, its foot 11 cm over the beam's top, its top under the frame's top rail (tests/e2e/_tv1598box.mjs))
-  doortv: [-0.12, 2.16, 0.215],
+  // (item 1649, the owner's 「電視大台一點」: the set 1.46 times as big (blender/doortv.py), its bracket 3 cm higher: the panel's middle in the
+  // middle of the board between the beam's top (1.819) and the top rail's foot (2.439), 3.5 cm clear of each (doortv.py's FIELD, HANG_Y))
+  doortv: [-0.12, 2.19, 0.215],
 }
 export const isGroup = (id: string | null) => !!id && id in state.groups
 /** the group a piece (or a group) is in, if any: the one holding it directly (that one may be in a view's area in its turn) */
@@ -883,7 +888,7 @@ export const pivotOf = (id: string): V3 => state.pivots[id] ?? [0, 0, 0]
  * sat half way up each piece; a chair's, a counter's, a fridge's, a vase's, a sack's at the middle of its base, as Maya's are set): turned
  * about it, it turns where it stands; sized about it, it grows up from where it stands and doesn't sink into it. A new piece that hangs goes on here.
  */
-export const HANGS = /^(barlamp|sidelamp|hearthlamp$|fishlantern|noren$|storenoren$|facade$|menutags$|outingphoto$|wallsigns$|catclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
+export const HANGS = /^(barlamp|sidelamp|hearthlamp$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallsigns$|catclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
 // (each piece and each group whose pivot has been brought down to its foot, once: what was saved for it made up for then, so nothing moved)
 const KEY_FOOT = 'jgs-edit-foot-1'
 const KEY_GFOOT = 'jgs-edit-group-foot-2'
@@ -1584,7 +1589,7 @@ const known = (): Set<string> => { try { return new Set([...JSON.parse(localStor
 /** what the views' own words (views.ts's about) say they're of, where their cameras alone don't settle it: the entrance is framed a little into
  * the room, so its lanterns, its noren, the shoe rack (and the helmet on it) and the lucky cats' stand by the door are at the edge of its frame or
  * out of it, and nearer what the till's or the shrine's camera looks at */
-const AREA_OF: Record<string, string> = { noren: 'genkan', fishlantern: 'genkan', shoecab: 'genkan',
+const AREA_OF: Record<string, string> = { noren: 'genkan', fishlantern: 'genkan', roundlantern: 'genkan', shoecab: 'genkan',
   facade: 'genkan', doorcam: 'genkan', binflood: 'genkan', doortv: 'genkan',
   // (the door's cat stand by the round window since it was moved along the wall (item 218, the owner's 「招財貓台應該在圓窗?」))
   'grp-doorcats': 'window', koban: 'window', catclock: 'window', bench: 'genkan', bench2: 'genkan', takeoutstand: 'till', lowrack: 'back', produce: 'back', vegcrate: 'back', vegcrate2: 'back', vegbasket: 'back', coalsack: 'back',

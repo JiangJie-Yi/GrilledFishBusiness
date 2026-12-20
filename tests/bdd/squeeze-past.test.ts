@@ -2,17 +2,19 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BODY } from '@/game/guests/stepAside'
 import { CELL, cellOf, crowdLevel, crowdNear, newTally, tallyAdd, tallyAt, tallyCell, tallyClear } from '@/game/guests/floorGrid'
-import { LEAN, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnIn, type PassOut } from '@/game/guests/squeezePast'
+import { LEAN, LOOK, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnIn, type PassOut } from '@/game/guests/squeezePast'
 
 type At = [number, number]
 /** two walking past each other along x (a going +x, b going -x), `apart` across (z), each at `v` a second, starting `gap` apart along; `room` the room
  * across for their middles (Infinity: open floor); frames of `dt`. Each one's k frame by frame, and their turn, lean and how drawn in, at the most */
-function pass({ apart = 0.36, v = 1, gap = 3, room = Infinity, dt = 1 / 60, others = 0, bStood = false } = {}) {
-  const a = { p: [-gap / 2, apart / 2] as At, v: [v, 0] as At, s: newSqueezing(), ks: [] as number[], out: {} as PassOut, f: [1, 0] as At }
+function pass({ apart = 0.36, v = 1, gap = 3, room = Infinity, dt = 1 / 60, others = 0, bStood = false, sa = newSqueezing() } = {}) {
+  const a = { p: [-gap / 2, apart / 2] as At, v: [v, 0] as At, s: sa, ks: [] as number[], out: {} as PassOut, f: [1, 0] as At,
+    /** (item 1691) frame by frame: the head to the other, the breath, the nod, and whether the other's on their left */
+    looks: [] as number[], breaths: [] as number[], nods: [] as number[] }
   const b = { p: [gap / 2, -apart / 2] as At, v: (bStood ? [0, 0] : [-v, 0]) as At, s: newSqueezing(), ks: [] as number[], out: {} as PassOut, f: [-1, 0] as At }
   if (bStood) b.p = [0, -apart / 2]
   const meet = { along: 0, across: 0, rel: 0 }
-  const most = { turnA: 0, turnB: 0, leanA: 0, shrinkA: 0, tuckA: 0 }
+  const most = { turnA: 0, turnB: 0, leanA: 0, holdA: 0, tuckA: 0, upA: 0, lookA: 0, nodA: 0 }
   for (let t = 0; t < (gap + 2) / v + 2; t += dt) {
     for (const [me, other, stood] of [[a, b, false], [b, a, bStood]] as const) {
       const ox = other.p[0] - me.p[0], oz = other.p[1] - me.p[1]
@@ -21,12 +23,16 @@ function pass({ apart = 0.36, v = 1, gap = 3, room = Infinity, dt = 1 / 60, othe
       const ux = (other.v[0] - me.v[0]) / (meet.rel || 1), uz = (other.v[1] - me.v[1]) / (meet.rel || 1)
       // (facing their way as a figure's yaw has it: +z ahead; here along x, so the turn's taken in that frame)
       const turn = sideOnTurn(me.f[0], me.f[1], ux, uz, ox, oz, stood)
+      // (where the other is from the way they face, as the shop keeps it up while they're going by (guestbar/passSqueeze))
+      if (want > 0) me.s.look = angleTo(me.f[0], me.f[1], ox, oz)
       squeezeStep(me.s, want, turn, sideOf(me.f[0], me.f[1], ox, oz), dt)
       me.ks.push(me.s.k)
       passOut(me.s, me.out)
     }
     most.turnA = Math.max(most.turnA, Math.abs(a.out.turn)); most.turnB = Math.max(most.turnB, Math.abs(b.out.turn))
-    most.leanA = Math.max(most.leanA, Math.abs(a.out.lean)); most.shrinkA = Math.max(most.shrinkA, a.out.shrink); most.tuckA = Math.max(most.tuckA, a.out.tuck)
+    most.leanA = Math.max(most.leanA, Math.abs(a.out.lean)); most.holdA = Math.max(most.holdA, a.out.hold); most.tuckA = Math.max(most.tuckA, a.out.tuck)
+    most.upA = Math.max(most.upA, a.out.up); most.lookA = Math.max(most.lookA, Math.abs(a.out.look)); most.nodA = Math.max(most.nodA, a.out.nod)
+    a.looks.push(a.out.look); a.breaths.push(a.out.breath); a.nods.push(a.out.nod)
     for (const o of [a, b]) { o.p[0] += o.v[0] * dt; o.p[1] += o.v[1] * dt }
   }
   return { a, b, most }
@@ -35,16 +41,17 @@ function pass({ apart = 0.36, v = 1, gap = 3, room = Infinity, dt = 1 / 60, othe
 const jump = (ks: number[]) => ks.reduce((m, k, i) => (i ? Math.max(m, Math.abs(k - ks[i - 1])) : m), 0)
 
 feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
-  scenario('窄走道上迎面走來的兩人都側身、縮身、往牆那邊靠，過了才回來', ({ given, when, then, and }) => {
+  scenario('窄走道上迎面走來的兩人都側身、收腹、往牆那邊靠，過了才回來', ({ given, when, then, and }) => {
     given('兩個人在只容得下一人多一點的走道上迎面走，中心不到一個身寬', (w) => { w.r = pass({ apart: BODY - 0.06, room: BODY + 0.1 }) })
     then('兩個人都轉成側身（接近最大的轉身）', (w) => {
       expect(w.r.most.turnA).toBeGreaterThan(TURN_MOST * 0.9)
       expect(w.r.most.turnB).toBeGreaterThan(TURN_MOST * 0.9)
     })
-    and('身體往牆那邊傾、縮起來、手收到身前', (w) => {
+    and('身體往牆那邊傾、收腹踮腳、手收到身前、托盤舉高', (w) => {
       expect(w.r.most.leanA).toBeGreaterThan(LEAN * 0.9)
-      expect(w.r.most.shrinkA).toBeGreaterThan(0.9)
+      expect(w.r.most.holdA).toBeGreaterThan(0.9)
       expect(w.r.most.tuckA).toBeGreaterThan(0.9)
+      expect(w.r.most.upA).toBeGreaterThan(0.9)
     })
     when('兩人走遠了', () => {})
     then('兩個人都回到原本的樣子', (w) => {
@@ -157,6 +164,49 @@ feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
     })
     and('有人朝站著的人直直走過來（要排在後面）不算錯身', () => {
       expect(squeezeWant(0.3, 0.02, 1, Infinity, 0, true)).toBe(0)
+    })
+  })
+
+  scenario('不縮放人物：錯身只給角度與手、托盤的位置（第 1691 項）', ({ given, then }) => {
+    given('兩人在窄走道上迎面錯身', (w) => { w.r = pass({ apart: BODY - 0.06, room: BODY + 0.1 }) })
+    then('交給人物的只有轉身、側傾、收腹、吸氣、手、托盤、頭與點頭，沒有任何大小的比例', (w) => {
+      expect(Object.keys(w.r.a.out).sort()).toEqual(['breath', 'hold', 'k', 'lean', 'look', 'nod', 'tuck', 'turn', 'up'])
+    })
+  })
+
+  scenario('先看對方一眼、吸一口氣，頭轉向對方，偶爾點頭，過了頭最後才轉回來（第 1691 項）', ({ given, when, then, and, but }) => {
+    given('兩人在窄走道上迎面錯身（每秒 60 格）', (w) => { w.r = pass({ apart: BODY - 0.06, room: BODY + 0.1 }) })
+    then('身體還沒轉到一半，頭已經轉向對方、先吸一口氣', (w) => {
+      const half = w.r.a.ks.findIndex((k: number) => k > 0.5)
+      const looked = w.r.a.looks.findIndex((l: number) => Math.abs(l) > 0.15)
+      expect(looked).toBeGreaterThanOrEqual(0)
+      expect(looked).toBeLessThan(half)
+      expect(Math.max(...w.r.a.breaths.slice(0, half))).toBeGreaterThan(0.6)
+    })
+    and('頭轉向對方那一邊，最多轉到脖子轉得到的角度', (w) => {
+      expect(w.r.most.lookA).toBeGreaterThan(0.25)
+      expect(w.r.most.lookA).toBeLessThanOrEqual(LOOK.most + 1e-9)
+    })
+    and('對面來的人在自己左邊，頭往左轉（角度是正的）', (w) => {
+      // (a goes +x, b comes the other way at -z: to a's left, a's facing turned to the other side on is toward b)
+      const looks: number[] = w.r.a.looks
+      const most = looks.reduce((m, l) => (Math.abs(l) > Math.abs(m) ? l : m), 0)
+      expect(Math.sign(most)).toBe(sideOf(1, 0, 0.5, -(BODY - 0.06)))
+    })
+    and('第一次錯身點一下頭致意，點頭前後都是靜止的（沒有一格跳下去）', (w) => {
+      const nods: number[] = w.r.a.nods
+      expect(w.r.most.nodA).toBeGreaterThan(0.9)
+      expect(nods[0]).toBe(0)
+      expect(jump(nods)).toBeLessThan(0.15)
+    })
+    when('同一個人再跟下一個人錯身一次', (w) => { w.again = pass({ apart: BODY - 0.06, room: BODY + 0.1, sa: w.r.a.s }) })
+    but('這次不點頭（每兩次點一次，不是每次都點）', (w) => { expect(w.again.most.nodA).toBe(0) })
+    and('身體轉回來以後，頭還慢一點才回正（餘勢）', (w) => {
+      const ks: number[] = w.r.a.ks, looks: number[] = w.r.a.looks
+      const top = ks.indexOf(Math.max(...ks)), back = ks.findIndex((k, i) => i > top && Math.abs(k) < 0.02)
+      expect(back).toBeGreaterThan(0)
+      expect(Math.abs(looks[back])).toBeGreaterThan(0.05)
+      expect(looks[looks.length - 1]).toBeCloseTo(0, 3)
     })
   })
 

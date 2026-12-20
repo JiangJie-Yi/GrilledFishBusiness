@@ -42,7 +42,8 @@ if (await hire.count()) await hire.click()
 await page.locator('.ofc-tabs [data-tab=book]').click()
 await page.waitForTimeout(200)
 await page.locator('.nb-views [data-view=chef]').click()
-await page.locator('.nb-chef-acts button').nth(0).click()
+// (the chef's buttons only while there's one to take on (shop.mjs's openShop does the same): gone, the check stopped here)
+if (await page.locator('.nb-chef-acts button').count()) await page.locator('.nb-chef-acts button').nth(0).click()
 await page.waitForTimeout(900)
 await page.locator('.ofc-tabs [data-tab=recipes]').click()
 const publish = page.locator('.rcp .rcp-put:not([disabled])')
@@ -61,7 +62,8 @@ const sitAt = new Map()
 for (let t = 0; t < WATCH; t += 300) {
   await page.waitForTimeout(300)
   const found = await page.evaluate(async () => {
-    const THREE = await import('/node_modules/.vite/deps/three.js')
+    // (the page's own three (dev: __THREE): a dev server with a cache folder of its own (a second one's) has no .vite/deps; the import threw and nothing was counted)
+    const THREE = window.__THREE ?? await import('/node_modules/.vite/deps/three.js')
     const groups = window.__guestGroups?.current, shown = window.__shown?.current
     if (!groups || !shown) return { list: [], walking: 0 }
     const scene = window.__scene

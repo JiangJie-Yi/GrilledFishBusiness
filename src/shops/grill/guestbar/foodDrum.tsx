@@ -8,7 +8,8 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { DRUM_LID, DRUM_LIFT, DRUM_PUSH, lidLetGo } from '@/game/service/lidSwing'
+import { DRUM_LID, lidLetGo } from '@/game/service/lidSwing'
+import { DRUM_PEDAL, pedalFor, rodAt } from '@/game/service/drumPedal'
 import { inkModel } from '@/scene/render/inkHull'
 import { lipOf, shutMid } from '@/scene/kit/lidLip'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -18,6 +19,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { binLidSound } from '@/shops/grill/sounds/restroomSound'
 import { RECYCLE_CART } from './recycleCart'
 import { GRAVEL_Y } from './fixedSizes'
+import { followLang } from './langPrint'
 
 const URL = import.meta.env.BASE_URL + 'models/foodDrum.glb'
 useGLTF.preload(URL)
@@ -29,21 +31,29 @@ export const FOOD_DRUM = { x: [-0.276, 0.276] as const, z: [-0.296, 0.29] as con
 const BESIDE = 0.06
 /** where its heap lies (the model's metres, its foot over the drum's floor): none in it, its foot on the floor (hidden); full, 18 cm up */
 const HEAP_Y = { empty: 0.38, full: 0.56 }
-/** its lid's swing, in radians up from shut (turned the other way about x as it's drawn), and the hand's moves on it (game/service/lidSwing) */
-const LID = DRUM_LID, LIFT = DRUM_LIFT, PUSH = DRUM_PUSH
+/** its lid's swing, in radians up from shut (turned the other way about x as it's drawn: game/service/lidSwing) */
+const LID = DRUM_LID
+/** (item 1704) the foot on its pedal: how long the pedal takes trodden right down (the lid up with it, game/service/drumPedal), slower
+ * from part way; and let up, how fast its spring sends the lid on its way down (radians a second): let go still from 80 degrees, its
+ * weight barely turned it at first (11 degrees in the first third of a second, the stock keeper's pour in the browser) */
+const TREAD = { t: 0.32, back: 1.1 }
 const NAME = '廚餘回收桶'
 const WHAT = '客人吃剩的菜倒這裡，袋子另丟一般垃圾｜回收業者每晚收走'
 
 type LidState = {
   open: boolean; a: number; v: number; moving: boolean; hit: boolean
+  /** (item 1704) its pedal trodden and held down: its lid held up by it */
+  held: boolean
   hand: { a0: number; a1: number; v0: number; v1: number; t: number; T: number } | null
 }
-/** its lid for the stock keeper's hands, worked as a click works it: lifted or let down; how far up it is (radians up from shut); where its lip
- * is in the world now, as it's turned (his hand takes it there), and its middle as it lies shut (over the drum's mouth, where the bag's
- * poured out); nothing while it isn't there */
+/** its lid for the stock keeper, worked as a click works it: (item 1704) its pedal trodden down and held (the lid up with it), or let up
+ * (the lid falls shut by its weight); how far up it is (radians up from shut); where its lip is in the world now, as it's turned, and its
+ * middle as it lies shut (over the drum's mouth, where the bag's poured out); where the pedal's tread is in the world now (its middle, on
+ * top: where his foot goes); nothing while it isn't there */
 export const FOOD_DRUM_LID: { set: ((open: boolean) => void) | null; up: () => number
-  lip: ((out: THREE.Vector3) => THREE.Vector3 | null) | null; mid: ((out: THREE.Vector3) => THREE.Vector3 | null) | null } = {
-  set: null, up: () => 0, lip: null, mid: null }
+  lip: ((out: THREE.Vector3) => THREE.Vector3 | null) | null; mid: ((out: THREE.Vector3) => THREE.Vector3 | null) | null
+  pedal: ((out: THREE.Vector3) => THREE.Vector3 | null) | null } = {
+  set: null, up: () => 0, lip: null, mid: null, pedal: null }
 /** how full it is (0 empty .. 1), and the shop's day it's of: what the stock keeper pours in adds to it (pourIn), the next day it's empty
  * again (the collector's been) */
 export const FOOD_DRUM_FILL = { k: 0, day: -1 }
@@ -59,7 +69,8 @@ function toon(made: THREE.Material) {
   const m = made as THREE.MeshStandardMaterial
   let t = TOONS.get(m.uuid)
   if (!t) {
-    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: m.color })
+    // (item 1703: the words' picture see-through round its letters, as made (it was drawn solid: a pale card where the words were))
+    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: m.color, transparent: m.transparent, depthWrite: !m.transparent })
     t.name = m.name
     TOONS.set(m.uuid, t)
   }
@@ -69,40 +80,42 @@ const WORDS = /^FoodDrumWord/
 
 function FoodDrumImpl() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
-  const { model, lid, heap } = useMemo(() => {
+  const { model, lid, heap, pedal, rod } = useMemo(() => {
     const r = gltf.scene.clone(true)
     r.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       m.material = toon(m.material as THREE.Material)
-      // (the words on its lid and what's in it cast nothing)
+      // (the words on its lid and its front and what's in it cast nothing)
       m.castShadow = !WORDS.test(m.name) && m.name !== 'FoodDrumHeap'
       m.receiveShadow = true
+      // (item 1703: its words in the page's language)
+      if (WORDS.test(m.name)) followLang((m.material as THREE.MeshToonMaterial).map)
     })
     inkModel(r, (m) => WORDS.test(m.name), { width: 0.0018, weld: true })
-    return { model: r, lid: r.getObjectByName('FoodDrumLid') ?? null, heap: r.getObjectByName('FoodDrumHeap') ?? null }
+    return { model: r, lid: r.getObjectByName('FoodDrumLid') ?? null, heap: r.getObjectByName('FoodDrumHeap') ?? null,
+      pedal: r.getObjectByName('FoodDrumPedal') ?? null, rod: r.getObjectByName('FoodDrumRod') ?? null }
   }, [gltf])
-  const st = useRef<LidState>({ open: false, a: 0, v: 0, moving: false, hit: false, hand: null })
+  const st = useRef<LidState>({ open: false, a: 0, v: 0, moving: false, hit: false, held: false, hand: null })
   const at = useRef(new THREE.Vector3())
   const where = () => (lid ?? model).getWorldPosition(at.current)
   const hint = () => `${WHAT}｜${st.current.open ? '點一下蓋上' : '點一下打開蓋子'}`
-  /** its lid lifted or let down, by a click or by the stock keeper */
+  /** (item 1704) its pedal trodden down or let up, by a click or by the stock keeper's foot: trodden, the lid comes up with it (off the rim
+   * with a pop, if it was shut), eased up as the foot goes down, held up as long as it's held down (DRUM_PEDAL.open: short of upright);
+   * let up, the lid's let go of where it is and falls shut by its weight, knocking down on the rim with a little bounce (lidLetGo), the
+   * pedal coming up with it. Before, the lid was lifted by a hand at its lip and swung on over onto its stop past upright */
   function flip(open: boolean) {
     const s = st.current
     s.open = open
     s.moving = true
     s.hit = false
     s.hand = null
-    if (s.open) {
-      // (lifted: the hand takes its lip (let go of the rim with a pop, if it was shut), lifts it quicker as it goes and lets it go short of
-      // upright, still turning: on over by itself onto its stop)
+    s.held = open
+    if (open) {
       if (s.a > -0.05) binLidSound('lift', where())
-      if (s.a > -LID.lifted) s.hand = { a0: s.a, a1: -LID.lifted, v0: s.v, v1: -LIFT.v, t: 0, T: Math.max(0.1, LIFT.t * (s.a + LID.lifted) / LID.lifted) }
-      else s.v = Math.min(s.v, -1)
-    } else if (s.a < -LID.pushed) {
-      // (let down: pushed back over upright, and let go to fall shut by its own weight)
-      s.hand = { a0: s.a, a1: -LID.pushed, v0: s.v, v1: PUSH.v, t: 0, T: Math.max(0.1, PUSH.t * (-LID.pushed - s.a) / (LID.stop - LID.pushed)) }
-    } else s.v = Math.max(s.v, 0)
+      const to = -DRUM_PEDAL.open
+      s.hand = { a0: s.a, a1: to, v0: Math.min(0, s.v), v1: 0, t: 0, T: Math.max(0.08, TREAD.t * (s.a - to) / DRUM_PEDAL.open) }
+    } else s.v = Math.max(s.v, TREAD.back)
   }
   const handlers = useMemo(() => ({
     onPointerOver: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOver(e); if (!getEdit().on) setTip({ title: NAME, hint: hint() }) },
@@ -125,7 +138,9 @@ function FoodDrumImpl() {
     const lipOfLid = () => lp ?? (lp = lipOf(lid))
     FOOD_DRUM_LID.lip = (out) => { lid.updateWorldMatrix(true, false); return lid.localToWorld(out.copy(lipOfLid())) }
     FOOD_DRUM_LID.mid = (out) => shutMid(lid, lipOfLid(), out)
-    return () => { FOOD_DRUM_LID.set = null; FOOD_DRUM_LID.up = () => 0; FOOD_DRUM_LID.lip = null; FOOD_DRUM_LID.mid = null }
+    // (item 1704: the pedal's tread, its middle on top (its own frame: forward of its pivot by its middle's reach, over its 8 mm), as turned)
+    FOOD_DRUM_LID.pedal = pedal ? (out) => { pedal.updateWorldMatrix(true, false); return pedal.localToWorld(out.set(0, 0.004, DRUM_PEDAL.front)) } : null
+    return () => { FOOD_DRUM_LID.set = null; FOOD_DRUM_LID.up = () => 0; FOOD_DRUM_LID.lip = null; FOOD_DRUM_LID.mid = null; FOOD_DRUM_LID.pedal = null }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, lid])
   const shownK = useRef(-1)
@@ -147,7 +162,9 @@ function FoodDrumImpl() {
       const u = h.t / h.T, u2 = u * u, u3 = u2 * u, d = h.a1 - h.a0
       s.a = h.a0 + d * (3 * u2 - 2 * u3) + h.v0 * h.T * (u3 - 2 * u2 + u) + h.v1 * h.T * (u3 - u2)
       s.v = (d * (6 * u - 6 * u2) + h.v0 * h.T * (3 * u2 - 4 * u + 1) + h.v1 * h.T * (3 * u2 - 2 * u)) / h.T
-      if (u >= 1) { s.hand = null; s.v = h.v1 }
+      if (u >= 1) { s.hand = null; s.v = h.v1; if (s.held) s.moving = false }
+    } else if (s.held) {
+      s.moving = false
     } else {
       // (let go: its weight turns it toward where it falls, shut short of upright, onto its stop past it, never back off it over upright
       // (game/service/lidSwing); the first knock heard: onto its stop if it came hard, down on the rim always)
@@ -156,6 +173,9 @@ function FoodDrumImpl() {
       if (s.v === 0 && (s.a === 0 || s.a === -LID.stop)) { s.moving = false; s.open = s.a !== 0 }
     }
     lid.rotation.x = s.a
+    // (item 1704: the pedal down as far as the lid's up, its rods from the levers' ends up to the lid's tabs (game/service/drumPedal))
+    if (pedal) pedal.rotation.x = pedalFor(s.a)
+    if (rod) { const r = rodAt(s.a); rod.position.y = r.y; rod.position.z = r.z; rod.rotation.x = r.tilt }
   })
   return <primitive object={model} {...handlers} />
 }

@@ -215,6 +215,17 @@ export function AdminApp() {
           </div>
           <p className="ad-dim">{T.controlNote}</p>
         </section>
+        {/* (item 1686: the day's weather, a typhoon's to see without waiting for its season) */}
+        <section className="ad-card">
+          <h3>{T.skyTitle}</h3>
+          <div className="ad-btns">
+            {(['auto', 'clear', 'cloudy', 'rain', 'thunder', 'typhoon'] as const).map((k) => (
+              <button key={k} type="button" className={(s.sky?.forced ?? 'auto') === k ? 'is-on' : ''} onClick={() => ask.current({ kind: 'sky', sky: k === 'auto' ? null : k })}>{T.skies[k]}</button>
+            ))}
+          </div>
+          {s.sky && <p className="ad-dim">{T.skyNow(T.skies[s.sky.today] ?? s.sky.today)}</p>}
+          <p className="ad-dim">{T.skyNote}</p>
+        </section>
       </>
     )
   }

@@ -8,6 +8,7 @@ import { dutyDay, ON_DUTY } from '@/game/world/shopState'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { type Visit, reviewsOf, rateShop } from '@/game/guests/reputation'
 import { VISITS_KEY } from '@/app/keys'
+import { keptText } from '@/ui/kit/saveStore'
 
 export function useShopCore() {
   // AI simulation: a chef and customers, and what they've said lately
@@ -27,7 +28,8 @@ export function useShopCore() {
   const hoursToday = (id: string) => { const since = ON_DUTY.in.get(id); return since === undefined || !ai ? 0 : Math.max(0, (minutesNow() - since) / 60) }
   // the customers' visits, scored as they went (game/reputation): the shop's rating, shown from its sign (the owner's); kept in the browser
   const [shopVisits, setShopVisits] = useState<Visit[]>(() => {
-    try { const v = JSON.parse(localStorage.getItem(VISITS_KEY) ?? 'null'); if (Array.isArray(v)) return v as Visit[] } catch { /* (none kept) */ }
+    // (item 1671: as kept at the last save point, with the rest of the game; this tab's from a lost 3D view first)
+    try { const v = JSON.parse(keptText(VISITS_KEY) ?? 'null'); if (Array.isArray(v)) return v as Visit[] } catch { /* (none kept) */ }
     return []
   })
   // (the reviews: the visits written up; the rating's of them (item 210))
