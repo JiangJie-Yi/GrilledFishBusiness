@@ -38,7 +38,7 @@ function wetPatch() {
   return t
 }
 const GEO = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)
-const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
+const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3()
 
 export function WetFloor() {
   const { mesh, mat } = useMemo(() => {
@@ -64,8 +64,8 @@ export function WetFloor() {
       const w = l[i]
       if (now - w.at >= DRY_S) continue
       const r = wetRadius(w, now)
-      // (each turned a little its own way (from where it lies), so the streaks along a trail aren't all one stamp)
-      M.compose(P.set(w.x, WET.y + 0.0015, w.z), Q.setFromAxisAngle(UP, Math.sin(w.x * 12.9898 + w.z * 78.233) * 0.5), S.set(r, 1, r))
+      // (round, the same every way: none turned (item 1765: each was turned its own way for the streak of sheen on it, gone))
+      M.compose(P.set(w.x, WET.y + 0.0015, w.z), Q, S.set(r, 1, r))
       mesh.setMatrixAt(n++, M)
     }
     if (n !== mesh.count || n > 0) { mesh.count = n; mesh.instanceMatrix.needsUpdate = true }
