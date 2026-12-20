@@ -230,6 +230,8 @@ const ZH = {
   angry: (id: number) => pick(id, ['等太久了，不吃了。', '菜一直沒來，我先走了。', '算了，下次再說。']),
   dark: (_id: number) => `怎麼瞬間眼前一片黑？！跳電還是打烊啦？`,
   darkGone: (_id: number) => `伸手不見五指黑漆漆的，連魚刺都看不見怎麼吃？走人了！`,
+  // (item 1655: the room's air thick with the grill's smoke, the hood off and the door and window shut (game/world/air): said once a visit)
+  smoky: (id: number) => pick(id, ['咳咳，有點嗆耶…', '煙好大，眼睛有點辣。', '整間都是煙，衣服都是烤魚味了。', '抽油煙機沒開嗎？好嗆。']),
   // (every stool taken: sat on the bench in the genkan to wait a turn; waited too long there, off)
   benchWait: (id: number) => pick(id, [`客滿了啊⋯⋯那我在這邊坐著等一下。`, `生意真好！我坐這裡排一下。`, `沒位子了？那我等等，一定要吃到！`]),
   benchGone: (id: number) => pick(id, [`等不到位子，下次再來吧。`, `還是沒空位……改天早點來好了。`, `肚子等不及了，先去別家！`]),
@@ -406,6 +408,7 @@ const JA: typeof ZH = {
   angry: (id: number) => pick(id, ['待ちすぎ、もういいです。', '来ないから帰ります。', 'また今度にします。']),
   dark: (_id) => `うわっ、急に真っ暗？！停電か？それとも閉店かい？`,
   darkGone: (_id) => `一寸先も闇じゃ魚の骨も見えやしない！お暇させてもらうよ！`,
+  smoky: (id) => pick(id, ['ゴホッ、ちょっと煙たいな…', '煙がすごい、目にしみる。', '店中煙だらけ、服まで焼き魚の匂いだ。', '換気扇、回ってないの？煙たいよ。']),
   benchWait: (id) => pick(id, [`満席かぁ⋯⋯じゃあここで座って待つよ。`, `繁盛してるね！ここで順番待ちするよ。`, `席がない？じゃあ待つよ、絶対食べたいし！`]),
   benchGone: (id) => pick(id, [`席が空かないな、また今度にするよ。`, `やっぱり空かないか……次は早めに来よう。`, `腹が限界だ、他を当たるよ！`]),
   verdict: (id: number, _n: string, stars: number) => pick(id, [
@@ -583,6 +586,7 @@ const EN: typeof ZH = {
   angry: (id: number) => pick(id, ['Too long a wait. I am off.', 'Still nothing... I am leaving.', 'Never mind, another time.']),
   dark: (_id) => `Whoa, lights out?! Did a breaker flip or are we closing?!`,
   darkGone: (_id) => `Pitch black in here—can’t even see the fish bones! I’m out!`,
+  smoky: (id) => pick(id, ['Cough, cough… bit smoky in here.', 'So much smoke, my eyes are stinging.', 'The whole place is smoke. My clothes smell of fish now.', 'Is the extractor off? It’s so smoky.']),
   benchWait: (id) => pick(id, [`Full up, huh… I’ll sit here and wait my turn.`, `Busy place! I’ll wait here in line.`, `No seats? I’ll wait, I really want to eat here!`]),
   benchGone: (id) => pick(id, [`No seat coming free. Another time, then.`, `Still nothing… I’ll come earlier next time.`, `I’m too hungry to wait, trying elsewhere!`]),
   verdict: (id: number, _n: string, stars: number) => pick(id, [
