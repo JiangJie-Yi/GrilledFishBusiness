@@ -1268,3 +1268,4 @@
 - 12-20 Origin 接手的幫手：第 1672 項（`7fc6c39c`，合 main `589189d8`，沒推）：一整套 hover 游標。判斷：照點下去會發生什麼分八種（不是照東西分），讓玩家看游標就知道下一步；畫風跟 `glyphs.ts` 一樣；全部集中到 `scene/interact/cursors.ts`，以後新擺設只寫 `setCursor(el, 'point')`。開發者模式的工具游標照舊（那是編輯用的）。合 main 時 1654 動過的 `StaffFigure.tsx`、`register.tsx` 自動合併，掃過 main 沒有留下直接寫 `style.cursor` 的地方。
 - 12-20 Origin 接手的幫手：第 1561 項老闆的扇子插在腰間（搧火抽出、插回、放到扇架）合進本機 main `d3f796eb`，沒推；合 main 時 `BossModel` 留下第 1616 項 `bedOf` 與本項 `waistFan`。
 - 12-20 Origin 接手的幫手：第 1615 項野貓躲雨沿牆腳走、跳上門口上階坐好，合進本機 main `d0b31f56`，沒推；合 main 時 `strayCat.tsx` 留下第 1680 項摸貓、第 1720 項打雷與本項的跳階。
+- 12-20 Origin 接手：第 1669 項（店主再提「還是有一串的感覺」＋hover 說菜名）：上次的擺盤純邏輯沒接進 Roasting，這次接上（serveTo 排、每格 stepLay、servedLie 照擺好的位置量、外帶 clearLay）；盤子 hover 標題改說菜名（中日英、一行放得下）。合進本機 main `f8cf8288`。
