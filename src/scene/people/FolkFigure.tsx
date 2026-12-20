@@ -71,7 +71,8 @@ type Expr = GuestFace
 const HAIR: Record<GuestKind, string[]> = {
   salaryman: ['part', 'crop'], officeLady: ['bob', 'bunLow'], schoolgirl: ['twin', 'long', 'pony'], schoolboy: ['crop', 'spiky'],
   grandma: ['perm'], grandpa: ['bald'], kid: ['kid'], uncle: ['crop', 'bald'], collegeStudent: ['crop', 'spiky'], yukataLady: ['bunHigh'],
-  delinquent: ['pomp'], bosozoku: ['pomp', 'spiky'], foreignTourist: ['crop', 'pony'], civilServant: ['part'], maidCoser: ['twin', 'long'], gyaru: ['gyaru'],
+  // (item 1778: the bōsōzoku's pompadour the big one, standing up over his hachimaki)
+  delinquent: ['pomp'], bosozoku: ['pompBig', 'spiky'], foreignTourist: ['crop', 'pony'], civilServant: ['part'], maidCoser: ['twin', 'long'], gyaru: ['gyaru'],
   // (item 377: those in a hat with their hair cropped under it)
   housewife: ['bob', 'bunLow', 'pony'], taxiDriver: ['crop'], nurse: ['bunLow', 'bob', 'pony'], constructionWorker: ['crop'], marketWorker: ['crop', 'bald'],
   bandman: ['long', 'spiky'], offShiftChef: ['crop'],
@@ -535,9 +536,17 @@ function usePictures() {
 }
 
 /** where in the one mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each customer */
-type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'cap' }
+// (item 1778: and the band of shine on a pompadour's roll, `gloss`, in a lighter shade of their hair's colour: sheenOf)
+type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'cap' | 'gloss' }
 type Template = { root: THREE.Group; tints: Tint[] }
 const templates = new Map<string, Template>()
+const SHEEN_HSL = { h: 0, s: 0, l: 0 }
+/** (item 1778) the shine on a pompadour's roll: their hair's own colour lighter, its hue kept (sRGB lightness: black hair a cool grey with a
+ * touch of blue in it, blond a pale gold, auburn a light copper), so a black pompadour shows its roll, not a black lump */
+function sheenOf(hair: THREE.Color) {
+  hair.getHSL(SHEEN_HSL, THREE.SRGBColorSpace)
+  return new THREE.Color().setHSL(SHEEN_HSL.h, Math.max(0.16, SHEEN_HSL.s * 0.9), SHEEN_HSL.l + (1 - SHEEN_HSL.l) * 0.45, THREE.SRGBColorSpace)
+}
 
 /**
  * A customer's own material: toon light with the people's airbrush, its vertices' paint (scene/rigidSkin), and three pictures picked by it:
@@ -1308,7 +1317,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
   root.updateMatrixWorld(true)
   const bones = FOLK_BONES.map((n) => groups.get(n)!)
   // ---- every piece of the figure in its frame, with its part, its picture or its colour, inked or not, shadowed or not
-  const pieces: (SkinPiece & { tint?: 'skin' | 'hair' | 'cap' })[] = []
+  const pieces: (SkinPiece & { tint?: Tint['tint'] })[] = []
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
@@ -1320,9 +1329,11 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     const src = mesh.material as THREE.MeshStandardMaterial
     const geo = bakeable(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld))
     // (item 1567: the Taiwanese grandmother's perm in her hair's colour, its curls a picture over it as the shawl's knit is (patterns' curls))
+    // (item 1778: the shine on a pompadour's roll its own shade of the hair's colour, its locks the hair's picture's as the rest's are)
     const tint = src.name === 'FolkSkin' || src.name === 'FolkFace' ? 'skin' : src.name === 'FolkHair' || src.name === 'FolkCurl' ? 'hair'
-      : src.name === 'FolkSchoolCap' ? 'cap' : undefined
-    const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit : src.name === 'FolkHair' && HAIR_PIC.t ? PIC.hair
+      : src.name === 'FolkHairGloss' ? 'gloss' : src.name === 'FolkSchoolCap' ? 'cap' : undefined
+    const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit
+      : (src.name === 'FolkHair' || src.name === 'FolkHairGloss') && HAIR_PIC.t ? PIC.hair
       : (src.name === 'FolkSchoolCap' || src.name === 'FolkCapTag') && CAP_PIC.t ? PIC.cap : PIC.none
     // (the clothes' picture white under it; the knit over its own colour, as its material had it; the plain ones' colours, the gold's too, in
     // their vertices)
@@ -1531,8 +1542,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     for (const [k, a] of Object.entries(src.attributes)) if (k !== 'color') g.setAttribute(k, a)
     const col = (src.attributes.color as THREE.BufferAttribute).clone()
     const skin = new THREE.Color(spec.skin), hairC = new THREE.Color(spec.hairColor), capC = new THREE.Color(spec.capColor)
+    const glossC = sheenOf(hairC)
     for (const t of fig.tints) {
-      const c = t.tint === 'skin' ? skin : t.tint === 'cap' ? capC : hairC
+      const c = t.tint === 'skin' ? skin : t.tint === 'cap' ? capC : t.tint === 'gloss' ? glossC : hairC
       for (let i = t.start; i < t.start + t.count; i++) col.setXYZ(i, c.r, c.g, c.b)
     }
     g.setAttribute('color', col)
