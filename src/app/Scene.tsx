@@ -14,13 +14,15 @@ import { type Entry } from '@/data/recipes'
 import { OpeningSpot } from '@/scene/props/OpeningSpot'
 import { OccluderFade } from '@/scene/render/OccluderFade'
 import { BlobShadows } from '@/scene/effects/BlobShadow'
+import { LampFlares } from '@/shops/grill/decor/lampFlares'
 import { RenderPrefsApply } from '@/shops/grill/editor/renderPrefs'
 import { SceneTally } from '@/shops/grill/editor/SceneTally'
 import { useLights } from '@/scene/render/lightsStore'
 import { indoorShare, keyLightFrom, keyUnderRain, lampGlow, roomDim, shadowDepth, shadowSoft, studioLight } from '@/game/world/roomLights'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
+import { WIND_NOW } from '@/shops/grill/guestbar/windNow'
 import { setStudioLight } from '@/scene/render/studio'
-import { setIndoorDaylight, setIndoorTone } from '@/scene/render/indoorSun'
+import { setIndoorDaylight, setIndoorFlash, setIndoorTone } from '@/scene/render/indoorSun'
 import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
 import { fitAll } from '@/scene/interact/frameFit'
 import { indoorTone } from '@/game/world/indoorTone'
@@ -47,6 +49,9 @@ import { Steam } from '@/scene/effects/Steam'
 import { DISHES, type Dish as DishInfo } from '@/data/menu'
 import { FREE_ROOM, SHOP_OUTLINE, VIEW_SPOTS, type ViewId } from '@/data/views'
 import { DormRoom } from '@/shops/grill/rooms/DormRoom'
+import { CrewGreet } from '@/shops/grill/staff/CrewGreet'
+import { DoorGreet } from '@/shops/grill/staff/DoorGreet'
+import { BossScold } from '@/shops/grill/staff/BossScold'
 import { type Sky } from '@/game/world/clock'
 import { SPACING, ITEM_IDS, slot, servings, onTable, orderedBase, type Frame } from '@/app/dishes'
 import { IS_TOUCH } from '@/app/renderer'
@@ -56,6 +61,7 @@ import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCa
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { pivotShift, pointUnder, seenMiddle } from '@/scene/interact/screenPivot'
+import { FLASH_NOW } from '@/scene/effects/lightning'
 
 type SceneProps = {
   /** the room upstairs in the scene (item 350, the owner's 「2F 可以跑進度條讀取，你這樣的方法不好」: it stood in the scene all the time, off in
@@ -128,6 +134,10 @@ type SceneProps = {
 
 /** the owner's eyes in his first-person view (item 771): how high (his frame's units) and how far in front of his middle (at his eyes, inside
  * his head: it's folded away for this view's own draw, staff/Boss), and how far down it looks over 1.6 on (0.55 was 19 degrees; 0.8, 27) */
+/** (item 1707) a thunderstorm on the key light (out of doors only, item 721): this much less of it at the storm's darkest, this much more of
+ * it at a lightning strike's height (whatever the hour: the night's is 0.9), its colour then; and a near one's flash in the room, its fill so
+ * much brighter again (scene/render/indoorSun's setIndoorFlash) */
+const STORM_DARK = 0.35, KEY_FLASH = 3.2, KEY_FLASH_TINT = new THREE.Color('#dfe8ff'), ROOM_FLASH = 0.7, WINDOW_FLASH = 1.5
 const BOSS_EYE = { up: 0.84, out: 0.28, down: 0.8,
   /** (item 1386) through a figure of him out on the floor's jobs: as far on from its middle as puts its eyes as far on from its head as his
    * own are from his at the fire, where he stands bent over it (his head 0.107 m on from his middle; the floor's figure stands upright, its
@@ -266,9 +276,23 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   // (item 834: its own light thinned under rain every frame, from what it's set to as the lights and the time of day are (keyBase))
   const keyBase = useRef(0)
   keyBase.current = look.sunIntensity
+  // (item 1707: its colour as the part of the day has it, for a lightning strike's flash to go white-blue from and back to)
+  const keyColour = useMemo(() => new THREE.Color(look.sun), [look.sun])
+  const flashed = useRef(false)
   useFrame((st) => {
     const k = keyLight.current
-    if (k) k.intensity = keyBase.current * keyUnderRain(RAIN_NOW.k)
+    // (item 1686: darker still under a typhoon's clouds, the more as it gusts)
+    // (item 1707: and under a thunderstorm's, darkening ahead of its rain (stormAt's gloom), lit by its lightning a moment)
+    const f = FLASH_NOW.k
+    let gain = 1
+    if (k) {
+      const base = keyBase.current * keyUnderRain(RAIN_NOW.k, WIND_NOW.k) * (1 - STORM_DARK * FLASH_NOW.gloom)
+      k.intensity = base + KEY_FLASH * f
+      gain = f > 0 && base > 1e-3 ? k.intensity / base : 1
+      if (f > 0 || flashed.current) { k.color.copy(keyColour).lerp(KEY_FLASH_TINT, Math.min(1, f * 1.4)); flashed.current = f > 0 }
+    }
+    // (not in the room as on the street: there only by the windows, and a near one's all over it)
+    setIndoorFlash(ROOM_FLASH * FLASH_NOW.near, gain, WINDOW_FLASH * f)
     if (st.clock.elapsedTime - moonAt.current < 0.5) return
     moonAt.current = st.clock.elapsedTime
     placeKey()
@@ -839,6 +863,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       )}
       {/* (where things meet what they stand on, darker: their contact shades, one mesh (item 306)) */}
       <ContactShades />
+      {/* (item 1684: two of the staff who get on (or don't) greeting each other as they come near at work) */}
+      <CrewGreet />
+      <DoorGreet />
+      <BossScold />
       {/* (the sky's fill: indoors as much as the room's switch leaves (item 1338, indoorShare), out of doors whatever it is) */}
       <hemisphereLight args={[look.sky, look.ground, look.hemi]} />
       <IndoorHDRI night={theme === 'dark'} intensity={(theme === 'dark' ? 0.3 + look.hemi * 0.4 : 0.5 + look.hemi * 0.5) * look.env * dim} />
@@ -961,6 +989,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       <OccluderFade target={occluderTarget} />
       {/* (every round shadow under someone, drawn at once (item 804)) */}
       <BlobShadows />
+      {/* (every lit lamp's glow and star to the eye, drawn at once (item 1712)) */}
+      <LampFlares />
       {/* (how each piece is drawn, as set piece by piece in developer mode's Render section) */}
       <RenderPrefsApply />
       <SceneTally />

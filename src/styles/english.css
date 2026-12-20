@@ -104,6 +104,13 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-dorm-key path { fill: #d9a441; stroke: #6b4a30; stroke-width: 1; }
 /* (his companion's heart (item 696), by her face and in the key; one asking him something, a bubble by hers) */
 .rel-heart { fill: #d9546e; stroke: #7a2a3a; stroke-width: 0.8; }
+/* (item 1684) a couple at odds: their heart cracked and greyed */
+.rel-heart.is-spat { fill: #a8908a; stroke: #5a4440; }
+/* (item 1694) told off by the owner this past week: a cross little face on the line to them, red told off often */
+.rel-scold { fill: none; stroke: #6a5446; stroke-linecap: round; }
+.rel-scold .rel-scold-disc { fill: #f4e6d4; stroke: none; }
+.rel-scold.is-often { stroke: #b3402c; }
+.rel-scold.is-often .rel-scold-disc { fill: #fbe0d8; }
 .rel-ask-mark path { fill: #fffaf0; stroke: #6b4a30; stroke-width: 1; }
 .rel-ask-mark circle { fill: #6b4a30; }
 /* (a face on the chart: a button, the one shown in full ringed (item 696)) */
@@ -130,6 +137,7 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-chips em.is-on { background: rgb(63 154 90 / 0.14); color: #2f7a45; }
 .rel-chips em.is-dorm { background: rgb(217 164 65 / 0.18); color: #8a5a1c; }
 .rel-chips em.is-mate { background: rgb(217 84 110 / 0.16); color: #a3324a; }
+.rel-chips em.is-sore { background: rgb(192 80 58 / 0.14); color: #a3402c; }
 .rel-bond { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .rel-bond > span { font-size: 12px; font-weight: 700; color: #6a5040; }
 .rel-bond i { position: relative; flex: 1; height: 9px; border-radius: 5px; background: rgb(59 42 32 / 0.12); overflow: hidden; }

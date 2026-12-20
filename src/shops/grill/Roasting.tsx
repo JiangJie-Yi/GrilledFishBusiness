@@ -30,7 +30,7 @@ import { canCookByHand, modeOf, showsProgress } from '@/game/kitchen/mode'
 import { FLOWS, hourGap, wantOf, type FlowKind } from '@/game/guests/flow'
 import { REGULARS_DAY } from '@/game/guests/acquaint'
 import { wakeFirst } from '@/game/guests/benchDoze'
-import { businessDay, flowFor, rainAt, showerGap, weatherOf } from '@/game/world/weather'
+import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, weatherOf } from '@/game/world/weather'
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { bedStick, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, roomFor, settleBed, surfaceY, type Lay, throwForce } from '@/game/kitchen/coalPile'
@@ -64,7 +64,7 @@ import { seasonSound, sprinkleTick } from '@/shops/grill/sounds/seasonSound'
 import { biteSound, chewSound } from '@/shops/grill/sounds/chewSound'
 import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
-import { canRide, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
+import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
 import { fitsBeforeClose, TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy } from '@/game/guests/takeout'
 import { CALL, fitsByPhone, hasCome, orderBy, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
 import { platformOf } from '@/data/platforms'
@@ -2659,18 +2659,24 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const free = (n: number) => n < BAR_SEATS && !used.has(n)
       // now and then a couple comes in together, if two stools side by side on one counter are free: a young man and
       // a young woman (the next ids that are), sat next to each other
-      const pairAt = Math.random() < Math.min(0.9, fl.pairs * flowerBuffs(SHRINE_FLOWERS).pairs)
-        ? Array.from({ length: BAR_SEATS - 1 }, (_, n) => n).find((n) => free(n) && free(n + 1) && GRILL_SEATS[n].counter === GRILL_SEATS[n + 1].counter)
-        : undefined
       // (each part of the night its own crowd: the next number that would come in then (data/guests' comesAt, item 377: no child after eight,
       // no high schooler after ten, the taxis and the fish market's hands at dawn))
       const minute = getClock().minute
       const crowdOk = (i: number) => comesAt(i, minute)
-      let first = guestSeq.current + 1
-      while (!crowdOk(first) && first < guestSeq.current + 400) first++
+      // (item 1685, the owner's 「通常小學生不會自己來，都是長輩帶(爺孫or爸媽帶)」: the next who'd come being a pupil, they come brought, a
+      // grown-up of theirs and them, if two stools side by side are free; one on their own never a pupil (data/guests' comesAlone))
+      let next = guestSeq.current + 1
+      while (!crowdOk(next) && next < guestSeq.current + 400) next++
+      const brought = kindOf(next).kind === 'kid'
+      const pairAt = brought || Math.random() < Math.min(0.9, fl.pairs * flowerBuffs(SHRINE_FLOWERS).pairs)
+        ? Array.from({ length: BAR_SEATS - 1 }, (_, n) => n).find((n) => free(n) && free(n + 1) && GRILL_SEATS[n].counter === GRILL_SEATS[n + 1].counter)
+        : undefined
+      let first = next
+      while (!comesAlone(first, minute) && first < guestSeq.current + 400) first++
       let ids = [first]
-      // (a pair: in the early evening and at dinner as often as not a grown-up and their child (data/guests' familyShare), else a couple)
-      const withChild = pairAt !== undefined && Math.random() < familyShare(minute)
+      // (a pair: in the early evening and at dinner as often as not a grown-up and their child (data/guests' familyShare), else a couple;
+      // the pupil who was next always with theirs)
+      const withChild = pairAt !== undefined && (brought || Math.random() < familyShare(minute))
       if (pairAt !== undefined) {
         const pairOk = (i: number) => (withChild ? WITH_CHILD.has(kindOf(i).kind) && kindOf(i + 1).kind === 'kid'
           : COUPLE_HIM.has(kindOf(i).kind) && COUPLE_HER.has(kindOf(i + 1).kind)) && crowdOk(i) && crowdOk(i + 1)
@@ -2757,16 +2763,19 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
     }
     if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) < TAKEOUT_MAX &&
-      takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * (0.6 + Math.random() * 0.8)) {
+      // (item 1707: more of them while a thunderstorm's on, those kept in by it ringing or on the apps)
+      takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)) {
       takeoutClock.current = 0
       // (through an app, rung in or walked in for; nothing on the menu done and fetched by closing any more, they walk in)
       // (nor with the phone's orders paused on its list (ui/panels/PhoneOrders))
-      const ahead = queued(), by = !phonePaused() && (!entries || entries.some((e) => fitsByPhone(cookMin(e.parts), toClosing(), ahead))) ? orderBy(Math.random()) : 'walk', rider = by === 'app'
+      // (item 1686: on a typhoon's day none through the apps, their riders kept off the road: rung in instead)
+      const ahead = queued(), by = !phonePaused() && (!entries || entries.some((e) => fitsByPhone(cookMin(e.parts), toClosing(), ahead))) ? typhoonPhone(weatherOf(businessDay(getClock().day, getClock().minute)).sky, orderBy(Math.random())) : 'walk', rider = by === 'app'
       // (a rider the next number that'd take the work (data/guests' canRide): a yukata lady came for a delivery, helmet and box on her back)
       let id = guestSeq.current + 1
       // (one who comes for it themselves, one who'd be about then (item 377: no child at the till at three in the morning))
       const minute = getClock().minute
-      while ((rider ? !canRide(id) : !comesAt(id, minute)) && id < guestSeq.current + 400) id++
+      // (item 1685: nor a pupil come for a takeaway, or ringing one in, on their own (comesAlone))
+      while ((rider ? !canRide(id) : !comesAlone(id, minute)) && id < guestSeq.current + 400) id++
       guestSeq.current = id
       const want = takeoutSize(rider, Math.random())
       if (by !== 'walk') {

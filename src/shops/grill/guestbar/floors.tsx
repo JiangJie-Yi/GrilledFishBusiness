@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -21,6 +21,7 @@ import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
 import { StrayCat, type CatBed, type CatStone } from './strayCat'
 import { CatFight } from './catFight'
+import { METER_K, WaterMeter } from '@/shops/grill/decor/meters'
 import type { CatStreet } from '@/game/world/strayCats'
 import { lidAt } from '@/game/world/catPlay'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
@@ -736,7 +737,12 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const run = runAt(plinth.runs, d.x, d.z)
     if (!run) return null
     const out = GUTTER.w + GUTTER.curb + GUTTER_CLEAR
-    return { run, keep: [[run.a[0] - 0.01, run.a[1] - out, run.b[0] + 0.01, run.a[1] + 0.01]] as Rect[] }
+    // (item 1716, the owner's 「水表放後院」: the water meter in the yard behind, out on the earth past the gutter's curb, 0.6 in from the
+    // gutter's end by the stock room's base, its face away from the house and its lid propped back toward it (its box 0.32 across and 0.23
+    // deep at METER_K, the lid's lean 5 cm more behind): 3 cm clear of the curb, the tufts kept off it)
+    const along = run.b[0] > run.a[0] ? -1 : 1
+    const meter: [number, number, number] = [run.b[0] + along * 0.6, EARTH_Y, run.a[1] - out - 0.03 - 0.17]
+    return { run, meter, keep: [[run.a[0] - 0.01, run.a[1] - out, run.b[0] + 0.01, run.a[1] + 0.01], [meter[0] - 0.22, meter[2] - 0.17, meter[0] + 0.22, meter[2] + 0.2]] as Rect[] }
   }, [back, bump, plinth])
   // (the recycling cart (item 853, the owner's 「這邊增加子母回收車」, a red box on the front gravel's end at the building's corner under the
   // sake; its three bins wheelie bins since item 1114, our own since item 1125): on the gravel there, its end 6 cm in from the gravel's end (ShopGround's
@@ -825,6 +831,9 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {/* (the gutter along the back: its pebbles and its curb (item 959; the toilets' drain of item 755 there before)) */}
       {gutter && <Movable id="gutter" label="排水溝" ground={EARTH_Y}>
         <ShopGutter a={gutter.run.a[0]} b={gutter.run.b[0]} z={gutter.run.a[1]} capA={gutter.run.convexA} capB={gutter.run.convexB} />
+      </Movable>}
+      {gutter && <Movable id="watermeter" label="水表" ground={EARTH_Y}>
+        <group position={gutter.meter} rotation-y={Math.PI} scale={METER_K}><Suspense fallback={null}><WaterMeter /></Suspense></group>
       </Movable>}
       {/* (the rush mat under the rice by the sake (item 717)) */}
       <Movable id="ricemat" label="草蓆" ground={0}><RiceMat slid={c.slid ?? 0} /></Movable>

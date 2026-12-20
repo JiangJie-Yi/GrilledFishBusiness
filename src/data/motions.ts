@@ -264,6 +264,22 @@ export const MOTIONS = {
       { at: 1, pitch: 0, lean: 0, rise: 0, yaw: 0 },
     ],
   },
+  /** (item 1707) a clap of thunder right over the shop: a jump (shoulders up, back, the head up and round to the window), held a beat, and
+   * let go with a breath and a sheepish laugh; the body and head only, so done whatever they're doing (eating, a drink in hand) */
+  jolt: {
+    ms: 1500, prio: 6, in: 0.05, out: 0.22, where: 'any', eating: true,
+    faces: [[0.02, 0.45, 'surprised'], [0.52, 0.9, 'laugh']],
+    keys: [
+      { at: 0, pitch: 0, lean: 0, rise: 0, yaw: 0 },
+      { at: 0.09, pitch: 0.2, lean: -0.12, rise: 0.04 },
+      { at: 0.14, pitch: 0.16, lean: -0.09, rise: 0.022, yaw: 0.22 },
+      { at: 0.34, pitch: 0.12, lean: -0.06, rise: 0.016, yaw: 0.28 },
+      { at: 0.5, pitch: -0.05, lean: 0.05, rise: -0.004, yaw: 0.06 },
+      { at: 0.66, pitch: 0.04, lean: -0.02, rise: 0.004 },
+      { at: 0.82, pitch: -0.02, lean: 0.01, rise: 0, yaw: 0 },
+      { at: 1, pitch: 0, lean: 0, rise: 0, yaw: 0 },
+    ],
+  },
   /** (item 1550) come to of themselves on the bench: the head up slowly out of the nap, an eye rubbed with the back of the hand, a blink
    * round (no start: no one woke them) */
   comeTo: {

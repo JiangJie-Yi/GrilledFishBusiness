@@ -15,7 +15,7 @@ export type GlyphId =
   | 'ledger' | 'staff' | 'bonds' | 'pot' | 'book' | 'snow' | 'fridge' | 'sack' | 'bottle' | 'bowl' | 'star' | 'info' | 'restart'
   | 'hire' | 'dismiss' | 'swap' | 'cheers' | 'raise' | 'cut' | 'home' | 'moveOut' | 'clock' | 'arrowD' | 'spark' | 'image' | 'coins'
   | 'heartBreak' | 'gift' | 'send' | 'chat' | 'cart' | 'play' | 'skip' | 'lantern' | 'chef' | 'flag' | 'delivery' | 'shogi' | 'baseball'
-  | 'tea' | 'sorry' | 'autoplay' | 'trip'
+  | 'tea' | 'sorry' | 'autoplay' | 'autosave' | 'trip' | 'volume' | 'back'
 
 const S = 1.6
 export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
@@ -73,6 +73,9 @@ export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
     { d: 'M6.2 11.9a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 1 1 0-2.6ZM12 11.9a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 1 1 0-2.6Z' }],
   play: [{ d: 'M4.4 2.6 13.4 8l-9 5.4Z' }],
   skip: [{ d: 'M2.6 2.8 10.4 8l-7.8 5.2ZM11.6 2.8h2v10.4h-2Z' }],
+  // (item 1682, the speaker's card: the song before, the skip turned round; how loud, a speaker's cone and two waves off it)
+  back: [{ d: 'M13.4 2.8 5.6 8l7.8 5.2ZM4.4 2.8h-2v10.4h2Z' }],
+  volume: [{ d: 'M1.6 5.8h2.8L8.2 2.8v10.4L4.4 10.2H1.6Z' }, { d: 'M10.4 5.5a3.6 3.6 0 0 1 0 5', stroke: 1.4 }, { d: 'M12.4 3.4a6.4 6.4 0 0 1 0 9.2', stroke: 1.4 }],
   // (opening the shop: its paper lantern, its ribs; the chef's own view: a chef's hat; the guide's first page, a flag; a delivery, a box sped
   // along; the staff's evenings after work: a shogi piece, a baseball, a cup of tea; an apology, a face with a bead of sweat)
   lantern: [{ d: 'M5.8 1.2h4.4v1.4H5.8ZM5.8 13.4h4.4v1.4H5.8Z' },
@@ -92,6 +95,9 @@ export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
   // (the HUD's round signs: the shop running itself, a ring going round with a play in it; the shop's own sign is the lantern, the language
   // the globe)
   autoplay: [{ d: 'M12.8 9.2A5 5 0 1 1 11 4.2', stroke: S }, { d: 'M13.4 1.8v4.4H9Z' }, { d: 'M6.6 5.7 10.3 8 6.6 10.3Z' }],
+  // (item 1671: the game saved at the day's end, the tag under the sign: two arrows chasing each other round, clockwise, each its arrowhead
+  // on its leading end; it turns as it saves)
+  autosave: [{ d: 'M3.11 6.22A5.2 5.2 0 0 1 12.5 5.4M12.89 9.78A5.2 5.2 0 0 1 3.5 10.6', stroke: S }, { d: 'M13.87 4.27 13.55 7.22 10.83 6.02ZM2.13 11.73 2.45 8.78 5.17 9.98Z' }],
   // (item 1403, the shop's phone: a telephone's handset, its ear and mouth ends to the top left and bottom right; a carrier bag, its handles over it)
   call: [{ d: 'M3.6 2.2 5.9 1.7c.4-.1.8.1 1 .5l1 2.4c.2.4.1.8-.2 1.1L6.4 6.8c.6 1.2 1.6 2.2 2.8 2.8l1.1-1.3c.3-.3.7-.4 1.1-.2l2.4 1c.4.2.6.6.5 1l-.5 2.3c-.1.5-.5.8-1 .8C7.6 13.2 2.8 8.4 2.8 3.2c0-.5.3-.9.8-1Z' }],
   // (item 1552: the game paused, two upright bars, their corners rounded a little)

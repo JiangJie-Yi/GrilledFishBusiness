@@ -14,6 +14,8 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { unlitShade, lightOn } from '@/game/world/roomLights'
 import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
+import { useFlare } from '@/scene/effects/lightFlare'
+import { FLARE } from '@/shops/grill/decor/lampFlares'
 import { QUALITY } from '@/scene/render/quality'
 import { tick } from '@/scene/kit/speed'
 import { lightSwitchSound, slideDoorSound } from '@/shops/grill/sounds/restroomSound'
@@ -21,6 +23,7 @@ import { norenBreeze } from '@/shops/grill/guestbar/lanterns'
 import { getClock } from '@/ui/kit/clockStore'
 import { skyAt } from '@/game/world/clock'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
+import { windowSlant } from '@/shops/grill/guestbar/windNow'
 import { makeLaneView, pageSky } from '@/scene/props/alleyView'
 import { warmLater } from '@/scene/render/Prewarm'
 import { EARTH_Y } from '@/shops/grill/guestbar/fixedSizes'
@@ -30,6 +33,7 @@ import { GLOW } from './shrine'
 import { SweepKit } from './sweepKit'
 import { StoreTv } from './storeTv'
 import { ClothHooks } from './clothHooks'
+import { FLASH_NOW } from '@/scene/effects/lightning'
 
 /** the stock room's doorway's frame (items 430): its posts' width in the wall's line, its head's height over the opening */
 export const STORE_POST = STORE.post, STORE_HEAD = 0.07
@@ -369,6 +373,8 @@ function StoreLamp({ at }: { at: [number, number, number] }) {
     l.userData.litBox = new THREE.Box3(new THREE.Vector3(-R, -H, -R), new THREE.Vector3(R, 0.05, R))
   }, [bulbY])
   const shown = useRef(-1)
+  // (item 1712: its bare bulb's glow and sharp star to the eye)
+  useFlare(glow, FLARE.bulb, () => k.current)
   useFrame((_, dt) => {
     const want = lightOn(getLights(), 'store') ? 1 : 0
     const was = k.current
@@ -1093,6 +1099,9 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     OUTSIDE?.paint(pageSky())
     const c = getClock(), u = OUT_MAT.uniforms
     u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
+    u.uRainSlant.value = windowSlant()
+    // (item 1707: a lightning strike's flash on its sky)
+    u.uFlash.value = FLASH_NOW.sky
     u.uRainT.value += Math.min(dt, 0.1)
   })
   const says = () => ({ title: WIN_SAYS.title, hint: STORE_STATE.win ? WIN_SAYS.open : WIN_SAYS.shut })

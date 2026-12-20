@@ -7,6 +7,7 @@ import { Suspense, memo } from 'react'
 import { DaySummary } from '@/app/lazyPanels'
 import { nameIn, tl } from '@/data/i18n'
 import { HoverTip } from '@/ui/hud/HoverTip'
+import { SpeakerPlayer } from '@/ui/hud/SpeakerPlayer'
 import { tipFor, tipShown } from '@/game/play/dailyTip'
 import { DayTip } from '@/ui/hud/DayTip'
 import { PhoneOrders } from '@/ui/panels/PhoneOrders'
@@ -81,6 +82,8 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       {daySum && <Suspense fallback={null}><DaySummary s={daySum.s} day={daySum.day} hours={[daySum.from, daySum.to]} goal={daySum.goal} goalMade={daySum.made} streak={daySum.streak} broke={daySum.broke} lang={lang} onClose={dayDone}
         nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : key }} /></Suspense>}
       <HoverTip hidden={editOn} />
+      {/* (the speaker's own card: the music's switch, the songs, how loud (item 1682)) */}
+      <SpeakerPlayer lang={lang} hidden={editOn} />
       {guide && guideShop && !editOn && !flatGrill && (
         <FirstDayGuideM lang={lang} takings={ledger.revenue} shop={guideShop} onSkipTime={guideEv.onSkipTime} onDone={guideDone} />
       )}

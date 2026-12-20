@@ -5,7 +5,7 @@ import { Glyph } from '@/ui/art/GameIcons'
 
 /** the most lines the log keeps (a day's worth, the oldest written over past it) */
 export const LOG_MAX = 300
-export type LogLine = { id: number; who: 'chef' | 'guest' | 'stock' | 'order' | 'staff' | 'owner'; text: string; link?: AskLink }
+export type LogLine = { id: number; who: 'chef' | 'guest' | 'stock' | 'order' | 'staff' | 'owner' | 'dorm'; text: string; link?: AskLink }
 type OnLink = (l: AskLink) => void
 type IsOpen = (l: AskLink) => boolean
 /** a line's row as it was last made, and what it was made with */
@@ -26,7 +26,7 @@ export function rowOf(m: LogLine, lang: Lang, onLink?: OnLink, open?: IsOpen): R
   const el = (
     <li key={m.id} className={`ai-line ai-${m.who}`}>
       <span className="ai-who">{m.who === 'chef' ? UI[lang].chef : m.who === 'stock' ? UI[lang].stock : m.who === 'order' ? (tl(lang, '點單', '注文', 'Orders'))
-        : m.who === 'staff' ? tl(lang, '員工', 'スタッフ', 'Staff') : m.who === 'owner' ? tl(lang, '老闆', '店主', 'Owner') : UI[lang].guest}</span>{m.text}
+        : m.who === 'staff' ? tl(lang, '員工', 'スタッフ', 'Staff') : m.who === 'dorm' ? tl(lang, '二樓', '二階', 'Upstairs') : m.who === 'owner' ? tl(lang, '老闆', '店主', 'Owner') : UI[lang].guest}</span>{m.text}
       {l && onLink && (
         <button type="button" className="ai-link" disabled={!waiting} onClick={() => onLink(l)}
           title={waiting ? (l.ask === 'stay' ? tl(lang, '打開辦公室的「關係」回答', '事務所の「関係」で答える', "Answer in the office's Relations")

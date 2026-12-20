@@ -14,7 +14,9 @@ import { type ArtKey, ART_ZH, PRINTS, SCROLLS, Framed, KOI_SAYS, BIJIN_SAYS, BAM
 import { Sudare, RoundShoji, ROUND_AT, WindowDust, RoundWindow } from './dining/roundWindow'
 import { MenuTags } from './dining/menuTags'
 import { WallSigns } from './dining/wallSigns'
-import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W } from './dining/wc'
+import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W, WING_PLASTER } from './dining/wc'
+import { ElecMeter, METER_K } from '@/shops/grill/decor/meters'
+import { WaterDispenser, DISP_BACK, DISP_MID, DISP_SCALE } from '@/shops/grill/decor/waterDispenser'
 import { STORE_POST, STORE_OPEN_TOP, STORE_ROD_TOP, StoreRoom } from './dining/storeRoom'
 import { CornerSupplies } from './dining/supplies'
 import { STAFF_W, KSTAND_H, KSTAND_OFF, KSTAND_ALONG, OUTING_T, OUTING_ALONG, OutingPhoto, KabutoStandModel, StaffDoor } from './dining/staffDoor'
@@ -187,6 +189,16 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   // (the pictures just past the staff's door hung a little further along, clear of its frame (the owner's: the scroll there was right up
   // against it); each one's piece keeps its name, so where it's been moved by hand still holds)
   const nudgeArt = (z: number) => (staffDoor !== undefined && z > staffDoor && z - staffDoor < 1.6 ? 0.42 : 0)
+  // (item 1717, the owner's 「這邊放一個飲水機」「要給客人裝水及喝水的地方」, circled on the floor under the koi print: the water dispenser
+  // there, against the wall between the drinks fridges and the men's room's doorway; it and its cups' stand together under the print's
+  // middle (the stand on its right, DISP_MID of its metres off its middle), its top 22 under the print)
+  const koiZ = hang.find((h) => h.print === 'koi')?.z
+  const dispZ = koiZ === undefined ? undefined : koiZ + nudgeArt(koiZ) - DISP_MID * DISP_SCALE
+  // (item 1715, the owner's 「電表才對」, circled on the middle of the plaster of the women's room's wing outside (its end's wall made out to
+  // the shop's other wall's outer face, item 747): the electricity meter there, 3 mm off the face, its conduit up past the wing's cap)
+  const wcMid = door === undefined ? 0 : door + WC_W / 2 + 0.06
+  const elecAt: [number, number, number] | null = door !== undefined && Math.abs(wcMid + WC_W / 2 + WC_ROOM.E + WC_T - to) < 0.03
+    ? [(WING_PLASTER.x[0] + WING_PLASTER.x[1]) / 2, (WING_PLASTER.y[0] + WING_PLASTER.y[1]) / 2, to + WALL_OUT + 0.004] : null
   // (the supplies' place (item 852, the owner's 「移到倉庫去」, its picture the stack by the drinks fridges): in the stock room behind this
   // wall, in its near corner across from the doorway (the only floor there free: the goods along the back wall from the milk crates to the
   // far corner, the fridges' restocking doors along this wall, the doorway's mat and the stocker's way in), its back to the back wall and its
@@ -395,6 +407,12 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
           <group key={who} name={`look-wc-${who}`} position-z={door + (k ? 1 : -1) * (WC_W / 2 + 0.06)}><ToiletPanel who={who} /><ToiletHit who={who} /></group>
         ))}
         </EditBlock>
+        {elecAt && <Movable id="elecmeter" label="電表"><group position={elecAt} scale={METER_K}><Suspense fallback={null}><ElecMeter /></Suspense></group></Movable>}
+        {dispZ !== undefined && (
+          <Movable id="waterdisp" label="飲水機" ground={0}>
+            <group position={[-DISP_BACK, 0, dispZ]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><WaterDispenser /></Suspense></group>
+          </Movable>
+        )}
       </group>
       {/* pendant lamps over the bar's customer side, low: one between each two places, midway (the owner's: a lamp between one customer and
           the next; bar's lampsAlong), their bands 鱗 and 立涌 in turn */}
