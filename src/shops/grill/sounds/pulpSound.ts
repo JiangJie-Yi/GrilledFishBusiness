@@ -29,9 +29,10 @@ const AT = new THREE.Vector3()
 
 /**
  * `down`: the empty box set down on the counter (a soft hollow tap, its card body under it); `shut`: its lid swung down onto its rim (a dry
- * papery clap) and, a beat on, its tab pressed in through the slot (a small bright click, the one that says it's shut)
+ * papery clap) and, a beat on, its tab pressed in through the slot (a small bright click, the one that says it's shut); `snap` (item 1783):
+ * a set bento's clear lid pressed on over its tray's rim (no clap: thin plastic, two hard clicks close together as its two long sides go on)
  */
-export function pulpBoxSound(at: THREE.Vector3, kind: 'down' | 'shut') {
+export function pulpBoxSound(at: THREE.Vector3, kind: 'down' | 'shut' | 'snap') {
   const a = ctx()
   const { near, pan } = heard(AT.copy(at))
   if (!a || near < 0.02 || !gate(`pulp-${kind}`, 150)) return
@@ -41,6 +42,15 @@ export function pulpBoxSound(at: THREE.Vector3, kind: 'down' | 'shut') {
     const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700
     const g = a.createGain(); g.gain.value = 1.1
     k.connect(lp).connect(g).connect(o); k.start(t)
+    return
+  }
+  if (kind === 'snap') {
+    for (const [dt, g0, f] of [[0, 0.8, 3800], [0.028, 0.6, 4600]] as const) {
+      const k = burst(a, 0.007, (x) => (1 - x) ** 2, 0.08, 'pulp-tick')
+      const hp = a.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = f; hp.Q.value = 3
+      const g = a.createGain(); g.gain.value = g0
+      k.connect(hp).connect(g).connect(o); k.start(t + dt)
+    }
     return
   }
   // (the lid on the rim: a wide band of noise, short, a hollow box under it)
