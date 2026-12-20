@@ -5,6 +5,7 @@ import { StaticBatch } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { CLOTH_MAT, foldedCloth } from '@/scene/props/clothShapes'
 import { newPrepNow, prepAt, PRESS_AT } from '@/game/staff/tillPrep'
+import { QUIET, QUIET_COUNT, SQUARE_BEATS, squareAt, WIPE_EDGE, wipeAt } from '@/game/staff/quietTill'
 import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { Omamori } from '@/shops/grill/decor/Omamori'
 import type { Lang } from '@/data/i18n'
@@ -27,8 +28,8 @@ import { getEdit } from '@/shops/grill/edit'
 import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
 import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
-import { LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
-import { BUYING, COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, slipOff, STOOL_HANDS, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
+import { cashierIn, LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
+import { BUYING, COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, QUIET_TILL, slipOff, STOOL_HANDS, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { bagOf, TILL_FRAME } from '@/shops/grill/till/bagOver'
 import { COUNTER_SEATS, spellOf, stoolTuck, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
 import { SHOP } from '@/game/world/shopState'
@@ -520,6 +521,14 @@ export const COUNTER = {
 } as const
 /** where the owner's hands lie on the marble before him, sat in either with nothing to do (till/paying's COUNTER_REST) */
 const HIS_REST = { chair: { right: [-0.17, 0.075, 0.4], left: [0.17, 0.075, 0.4] }, stool: { right: [-0.61, 0.075, 0.4], left: [-0.345, 0.075, 0.4] } } as const
+/** (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: with nobody to serve, the one in the chair tapped at the register's keys
+ * two seconds in every seven (StaffFigure's own hands), the second on the stool held one hand over the tablet and the other by the register
+ * (COUNTER.stool's ready hands) all the while they sat) where the crew's hands rest on the marble before them with nothing to do (till/paying's
+ * COUNTER_REST): lying on it, in from its near edge, clear of the register, the tablet and what stands on the counter; and how far round to the
+ * tablet the stool's one sits then, of the turn to it (`turn`: turned right round to it to work at it, a payment by card or its touches) */
+export const CHAIR_REST = { right: [-0.15, 0.06, 0.41], left: [0.13, 0.06, 0.41] }
+export const STOOL_REST = { right: [-0.56, 0.06, 0.41], left: [-0.41, 0.06, 0.41], turn: 1 }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stoolRest: STOOL_REST, __chairRest: CHAIR_REST })
 /** her working hand waiting for the card, before the tablet; the tablet's button it's settled with, off its screen's middle (along it, up it), and the
  * cards of its menu she touches (till/Ipad's: four along, three down; none where her hand would meet the printer by it) */
 const CARD_WAIT = [-0.43, 0.215, 0.35] as const, PAY_BTN = [0.086, -0.074] as const
@@ -555,6 +564,18 @@ const TO_PAY = 0.08, RING_BACK = 0.29
 const SPELL_CUT = 0.3
 const SCAN_NOW = newScanNow()
 const TABLET_NOW: TabletNow = { reach: 0, at: 0, down: 0 }
+/** (item 1654) a small job of the till's between bills (till/paying's QUIET_TILL) as it is this frame: the counter's wipe, the change tray squared; how
+ * high the hand's middle comes over the tray's floor as it squares it, and how far it nudges it (the till's frame); where the hand is (scratch) */
+const WIPE_NOW = { cloth: false, k: 0, along: 0, across: 0 }, SQUARE_NOW = { reach: 0, nudge: 0 }
+const SQUARE_UP = 0.015, SQUARE_NUDGE = 0.02, QUIET_LEAN_WIPE = 0.12, QV_A = new THREE.Vector3(), QV_R = new THREE.Vector3()
+/** (item 1654) where a seat's mark is in the till's frame and the way it faces (SEAT_P, SEAT_F), as a payment's turn has them; whether it's there */
+function seatFrame(scene: THREE.Object3D, root: THREE.Object3D, mark: string) {
+  let sm = PIECES.get(mark)
+  if (!sm?.parent) { sm = scene.getObjectByName(mark); if (!sm) return false; PIECES.set(mark, sm) }
+  root.worldToLocal(SEAT_P.copy(sm.getWorldPosition(SEAT_W)))
+  root.worldToLocal(SEAT_F.set(0, 0, -1).transformDirection(sm.matrixWorld).add(SEAT_W)).sub(SEAT_P)
+  return true
+}
 /** how far the second turns on the stool to the tablet before them, from how the stool's turned to the chair */
 function stoolTurn(scene: THREE.Object3D, root: THREE.Object3D) {
   const name = COUNTER.stool.mark
@@ -714,7 +735,10 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   /** (item 1409) the second at the counter: sat there (`here`), how far they're turned on the stool to the tablet; and at it with nobody's card to
    * take (counterCrew's spells): how far into this one, how many touches, the rest after it, and which dish of its menu each is on; where their hand was
    * at it last (the till's frame), and how far it's come away from there to the card that cut it short */
-  const spell = useRef({ here: false, turn: 0, t: 0, n: 0, rest: 1, on: [] as number[], last: new THREE.Vector3(), cut: 1, bought: -1e9 })
+  // (item 1654: `seq` the till's quiet's tablet job last begun (QUIET_TILL), `work` whether this one's work (an order, the day's menu) or a look at it
+  // between bills; `turnK` how far round to the tablet they are of `turn` (STOOL_REST's), eased)
+  const spell = useRef({ here: false, turn: 0, t: 0, n: 0, rest: 1, on: [] as number[], last: new THREE.Vector3(), cut: 1, bought: -1e9, seq: -1, work: false,
+    turnK: 1 })
   useFrame((fr, delta) => {
     // (the drawer: out while a customer's paying, or when it's been clicked open, easing out and in)
     // (a spring: opening, the latch lets go and it shoots out, meets its stop and settles back; shutting, it's pushed home and meets its stop with a
@@ -722,7 +746,9 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (pointed at while shut, it comes out a hair, as if a finger's on it)
     // (item 1213: and while the owner's sat at it taking the night's money up (staff/Boss.tsx's TILL_COUNT): locked or not, it's his key)
     // (item 1238: and while the cashier's counting the day's change before the doors open (TILL_PREP))
-    const prep = TILL_PREP.on && performance.now() - TILL_PREP.at < 250 ? prepAt(TILL_PREP.t, PREP_NOW) : null
+    // (item 1654: or once in a quiet hour, the notes and the big coins (till/paying's QUIET_TILL, game/staff/quietTill's QUIET_COUNT))
+    const prep = TILL_PREP.on && performance.now() - TILL_PREP.at < 250
+      ? prepAt(TILL_PREP.t, PREP_NOW, QUIET_TILL.chair.q.act === 'count' ? QUIET_COUNT : undefined) : null
     const want = Math.max(TILL_STATE.drawer, TILL_STATE.manual ? 1 : 0, TILL_COUNT.on ? 1 : 0, prep?.drawer ? 1 : 0, drawerHover.current ? 0.025 : 0)
     if (want > 0.5 !== sentOut.current) {
       sentOut.current = want > 0.5
@@ -1113,7 +1139,11 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     const base = PAYING.seat === 'stool' && stoolNow ? sp.turn : 0
     others.on = false
     others.lean = 0
-    others.turn = PAYING.seat !== 'stool' && stoolNow ? sp.turn : 0
+    // (item 1654: round to the tablet at work at it (its touches, a bag, the phone, a small job, before the doors open; the owner always), else only
+    // as far as STOOL_REST's turn, eased)
+    const stoolWork = (sp.n > 0 && sp.t < tabletEnd(sp.n)) || bagOf('stool') || onPhone('stool') || QUIET_TILL.stool.q.act !== 'rest' || COUNTER_WHO.stool === 'owner' || !SHOP.open
+    sp.turnK += ((stoolWork ? 1 : STOOL_REST.turn) - sp.turnK) * Math.min(1, tick(delta) * 3)
+    others.turn = PAYING.seat !== 'stool' && stoolNow ? sp.turn * sp.turnK : 0
     hands.on = !!tn && (tn.hands || (!card && k < 0.4))
     if (tn && PAYING.seat === 'stool') {
       if (sp.n && sp.t < tabletEnd(sp.n)) sp.cut = 0
@@ -1125,8 +1155,10 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // taken up meanwhile, the payment held the moment it takes (till/phoneState's busy call))
     PAYING.still = !!tn && (card ? u > RING_BACK + 0.01 && k < CARD_TAP - 0.09
       : u > Math.max(RUNG_K + 0.09, PAYING.carrier ? CARRIER.home + 0.01 : 0) && k < PT.payIn - 0.09)
+    // (item 1654: the crew resting their hands on the marble before them, not over the tablet nor at the register's keys: CHAIR_REST, STOOL_REST)
     if (root) for (const s of COUNTER_SEATS) {
-      const his = COUNTER_WHO[s] === 'owner', right = his ? HIS_REST[s].right : COUNTER[s].ready, left = his ? HIS_REST[s].left : COUNTER[s].other, to = COUNTER_REST[s]
+      const his = COUNTER_WHO[s] === 'owner', to = COUNTER_REST[s], mine = s === 'chair' ? CHAIR_REST : STOOL_REST
+      const right = his ? HIS_REST[s].right : mine.right, left = his ? HIS_REST[s].left : mine.left
       root.localToWorld(to.right.set(right[0], top + right[1], right[2]))
       root.localToWorld(to.left.set(left[0], top + left[1], left[2]))
       to.on = true
@@ -1156,27 +1188,36 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (item 1409: the second, on the stool with nobody's card to take: at the tablet now and then, a few of its dishes touched one after another, the
     // orders in and what's on tonight; before the doors open hardly a rest between, the day's menu set up on it (item 1238's 「閉店時，有人物
     // 在店內時，應該要找事做。」)
+    // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: open, not every six to twelve seconds whatever's going on: at it for the
+    // manager's order, and between bills now and then as the till's quiet has it (QUIET_TILL: the orders looked over with customers in, a touch or
+    // two with nobody), the other small jobs and sitting easy between)
     if (root && stoolNow && !(tn && PAYING.seat === 'stool') && !bagOf('stool') && !onPhone('stool')) {
       sp.t += tick(delta)
       // (item 1549: the manager's order just put through (app/domains/shopSim's rounds): at the tablet to it as soon as he's done with the touches he's at,
       // no rest first; let go if he's been at something else a while)
       const now = performance.now(), buying = BUYING.at > sp.bought && now - BUYING.at < 20000 && COUNTER_WHO.stool === BUYING.who && !(sp.n && sp.t < tabletEnd(sp.n))
-      if (buying || sp.t >= (sp.n ? tabletEnd(sp.n) : 0) + sp.rest) {
+      const ready = !SHOP.open && !SHOP.leaving && !SHOP.closing, qs = QUIET_TILL.stool, quiet = qs.q.act === 'tablet' && qs.q.seq !== sp.seq && qs.who === COUNTER_WHO.stool
+      if (buying || quiet || (ready && sp.t >= (sp.n ? tabletEnd(sp.n) : 0) + sp.rest)) {
         if (buying) sp.bought = BUYING.at
-        const s = spellOf(Math.random, !SHOP.open)
-        sp.t = 0; sp.n = s.n; sp.rest = s.rest
+        if (quiet) sp.seq = qs.q.seq
+        const s = spellOf(Math.random, ready)
+        sp.t = 0; sp.n = quiet && !buying ? Math.max(1, qs.q.n) : s.n; sp.rest = s.rest; sp.work = buying || !quiet
         sp.on.length = 0
-        for (let i = 0; i < s.n; i++) { const d = Math.floor(Math.random() * (DISHES.length - 1)); sp.on.push(i && d >= sp.on[i - 1] ? d + 1 : d) }
+        for (let i = 0; i < sp.n; i++) { const d = Math.floor(Math.random() * (DISHES.length - 1)); sp.on.push(i && d >= sp.on[i - 1] ? d + 1 : d) }
         takeSpots(fr.scene, root)
         sp.turn = stoolTurn(fr.scene, root)
       }
       if (sp.n && sp.t < tabletEnd(sp.n)) {
         const T = tabletAt(sp.t, sp.n, TABLET_NOW), i = Math.floor(T.at), a = DISHES[sp.on[i]], b = DISHES[sp.on[Math.min(sp.n - 1, i + 1)]], S = COUNTER.stool
-        TV_A.set(S.ready[0], top + S.ready[1], S.ready[2]).lerp(onScreen(a[0] + (b[0] - a[0]) * (T.at - i), a[1] + (b[1] - a[1]) * (T.at - i), TAP_UP * (1 - T.down), TV_B), T.reach)
+        // (item 1654: the crew's hand out to it from where it rests on the marble and back there, the other left lying (STOOL_REST); the owner's as it was)
+        const mine = COUNTER_WHO.stool !== 'owner', from = mine ? STOOL_REST.right : S.ready, other = mine ? STOOL_REST.left : S.other
+        TV_A.set(from[0], top + from[1], from[2]).lerp(onScreen(a[0] + (b[0] - a[0]) * (T.at - i), a[1] + (b[1] - a[1]) * (T.at - i), TAP_UP * (1 - T.down), TV_B), T.reach)
         root.localToWorld(STOOL_HANDS.right.copy(sp.last.copy(TV_A)))
-        root.localToWorld(STOOL_HANDS.left.set(S.other[0], top + S.other[1], S.other[2]))
+        root.localToWorld(STOOL_HANDS.left.set(other[0], top + other[1], other[2]))
         STOOL_HANDS.on = true
         STOOL_HANDS.lean = LEAN_SOME * T.reach
+        // (item 1654: at work at it, not between bills: the till's quiet holds off its small jobs the while (roasting/crewWalk))
+        if (sp.work) QUIET_TILL.stool.work = now
       }
     } else if (sp.n) { sp.t = 0; sp.n = 0; sp.rest = TABLET.rest[0] }
     // (item 1403: whoever's on the shop's phone: their hands at it, and it in them)
@@ -1244,7 +1285,53 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       root.localToWorld(TILL_PREP.left.copy(PREP_W))
       TILL_PREP.lean = prep.act === 'key' ? 0.16 : prep.act === 'wipe' || prep.act === 'shift' ? 0.12 : 0.1
       TILL_PREP.seen = performance.now()
-    } else if (cl?.visible) cl.visible = false
+    }
+    // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: the counter between its bills (till/paying's QUIET_TILL, game/staff/
+    // quietTill), a small job of the till's now and then: the chair's cloth over the counter before the register once (the patches it's readied
+    // with before the doors open, tillPrep's 1 and 2), put down under her hand and taken up again; the change tray squared on its stand from
+    // either seat, the hand round to it the way it goes there with a payment (the chair's round the pen cup, the stool's round the tablet's side
+    // and over the reader), a nudge, and back, turned to it and leant out as for a payment there. The working hand from where it rests and back
+    // to it (CHAIR_REST, STOOL_REST), eased; the other left lying where it is. Their hands where it says, the world's)
+    let wiping = false
+    for (const s of COUNTER_SEATS) {
+      const qs = QUIET_TILL[s], act = qs.q.act
+      qs.on = !!root && !getEdit().on && COUNTER_WHO[s] !== 'owner' && qs.who === COUNTER_WHO[s] && (s === 'chair' ? cashierIn() : stoolNow) && (act === 'wipe' || act === 'tray')
+      if (!qs.on || !root) continue
+      const chair = s === 'chair', t = qs.q.t, rest = chair ? CHAIR_REST : STOOL_REST
+      // (where the working hand rests, the till's frame, and the other, the world's)
+      QV_R.set(rest.right[0], top + rest.right[1], rest.right[2])
+      root.localToWorld(qs.left.set(rest.left[0], top + rest.left[1], rest.left[2]))
+      if (act === 'wipe') {
+        const wp = wipeAt(t, WIPE_NOW), px = PREP_PATCH_X[1] + (PREP_PATCH_X[2] - PREP_PATCH_X[1]) * wp.k
+        const into = smooth(0, WIPE_EDGE, t) * (1 - smooth(QUIET.wipe - WIPE_EDGE, QUIET.wipe, t))
+        PREP_V.set(px + wp.along * PREP_ALONG, top + PREP_CLOTH[1] + PREP_UNDER, PREP_PATCH_Z + wp.across * PREP_IN)
+        if (cl && wp.cloth) { cl.position.set(PREP_V.x, top + PREP_CLOTH[1] / 2 + 0.001, PREP_V.z - PREP_GRIP); cl.rotation.y = wp.along * 0.12; wiping = true }
+        root.localToWorld(qs.right.lerpVectors(QV_R, PREP_V, into))
+        qs.lean = QUIET_LEAN_WIPE * into
+        qs.turn = 0
+      } else {
+        if (!trayObj.current?.parent) trayObj.current = fr.scene.getObjectByName('TillTray') ?? null
+        if (!trayObj.current || !seatFrame(fr.scene, root, COUNTER[s].mark)) { qs.on = false; continue }
+        trayFrames(root, trayObj.current)
+        const sq = squareAt(t, SQUARE_NOW)
+        onTray(0, TRAY_FLOOR + PREP_UNDER + SQUARE_UP, sq.nudge * SQUARE_NUDGE, TV_C)
+        WAY_PTS[0].copy(QV_R)
+        if (chair) { WAY_PTS[1].set(WAY_X, top + WAY_Y, WAY_NEAR_Z); WAY_PTS[2].set(WAY_X, top + WAY_Y, WAY_FAR_Z) }
+        else { WAY_PTS[1].set(SPOT.printer.x + PRN_NEAR[0], top + PRN_NEAR[1], PRN_NEAR[2]); WAY_PTS[2].set(READER_OVER[0], top + READER_OVER[1], READER_OVER[2]) }
+        WAY_PTS[3].copy(TV_C)
+        if (t < SQUARE_BEATS.out) alongWay(4, t / SQUARE_BEATS.out, QV_A)
+        else if (t > QUIET.tray - SQUARE_BEATS.back) alongWay(4, (QUIET.tray - t) / SQUARE_BEATS.back, QV_A)
+        else QV_A.copy(TV_C)
+        root.localToWorld(qs.right.copy(QV_A))
+        if (chair) { onTray(0, 0, 0, TURN_AT); TV_A.lerpVectors(TURN_AT, insertToTill(NOTE_X[1000], 0, NOTE_Z, top, 1, TV_B), TURN_DRAWER).sub(SEAT_P) }
+        else TV_A.lerpVectors(SPOT.screen, SPOT.printer, TURN_PRINTER).sub(SEAT_P)
+        const base = chair ? 0 : sp.turn * sp.turnK, far = Math.hypot(QV_A.x - SEAT_P.x, QV_A.z - SEAT_P.z)
+        qs.turn = base + (Math.atan2(SEAT_F.z * TV_A.x - SEAT_F.x * TV_A.z, SEAT_F.x * TV_A.x + SEAT_F.z * TV_A.z) - base) * sq.reach
+        qs.lean = (LEAN_SOME + LEAN_MORE * smooth(LEAN_NEAR, LEAN_FAR, far)) * sq.reach
+      }
+      qs.seen = performance.now()
+    }
+    if (cl && !(prep && root) && cl.visible !== wiping) cl.visible = wiping
     const text = registerText()
     const tag = registerTag()
     if (shown.current === `${tag}|${text}`) return
