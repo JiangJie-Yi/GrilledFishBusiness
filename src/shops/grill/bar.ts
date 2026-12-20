@@ -22,6 +22,7 @@ import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
 import { openingFloat, type DrawerCash, type Tab } from '@/game/money/till'
 import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
+import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import { drinkPick } from '@/game/guests/drinkPick'
 import type { CalmSide } from '@/game/guests/calmSide'
@@ -1357,10 +1358,23 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // (item 1639: `spare`, the money counted in the stand's two drawers (game/money/spareCash: notes left, coins right), put back as it started
 // each night once the owner's taken the day's money up (restockSpare); `trips`, the drawers the cashier's been to for change and not yet seen
 // opened (0 the notes', 1 the coins'): till/TillDesk opens each a moment, in turn)
+// (item 1639: `box`, where the night's money is once he's taken it out (game/money/safeBox): in his bank bag up the stair, then in the safe
+// upstairs; only where it is, nothing booked by it)
 export const TILL_CASH: { drawer: DrawerCash; onTake: ((amount: number) => void) | null
   onPaid: ((guest: number, amount: number, card: boolean) => void) | null; paid: Set<number>
-  onSettle: ((step: number, done?: number) => void) | null; spare: Spare; trips: (0 | 1)[] } =
-  keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null, spare: spareStart(), trips: [] })
+  onSettle: ((step: number, done?: number) => void) | null; spare: Spare; trips: (0 | 1)[]; box: SafeBox } =
+  keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null, spare: spareStart(), trips: [], box: newSafeBox() })
+// (a page kept over a hot reload from before `box` was: an empty one)
+TILL_CASH.box ??= newSafeBox()
+/**
+ * (item 1639, the owner's 「...都會把錢拿到2樓保險箱」) the owner's trip up to the safe with the night's money (game/staff/safeTrip's beats):
+ * `on` from his foot on the stair behind the staff's door till he's down it again (staff/Boss: not drawn downstairs meanwhile; rooms/DormRoom
+ * draws him up there), `t` how far into it (s, the game's), `walk` how far it is from the stair's head to where he crouches before the safe
+ * (the room's units: DormRoom's, as it sets it out), `put` whether the bag's in it yet, `at` when Boss last moved it on (performance.now():
+ * the room leaves him undrawn once it's stood a while, Boss gone)
+ */
+export const SAFE_TRIP = keep(import.meta.hot, 'SAFE_TRIP', { on: false, t: 0, walk: 2.4, put: false, at: 0 })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __safeTrip: SAFE_TRIP, __tillCash: TILL_CASH })
 /** (item 1639) the stand's drawers put back as they started (the fixed float), the owner's done with the day's money: no trips owed */
 export function restockSpare() { TILL_CASH.spare = spareStart(); TILL_CASH.trips = [] }
 /**

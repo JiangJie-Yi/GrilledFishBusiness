@@ -32,7 +32,7 @@ import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
-  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
+  inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
 import { DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { frontGateLet, frontGateOf, frontGateStep, type FrontGate, type GateNow } from './frontDoorHand'
@@ -70,6 +70,8 @@ import { BOOK_DAYS, inRed, moneyCues, nightLost } from '@/game/money/moneyWord'
 import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, type TillStep } from '@/game/staff/tillCount'
 import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
+import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
+import { safeDropS, safeTripS } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, RUB, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
@@ -270,6 +272,9 @@ import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game
 import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
+import { tongsOpen } from '@/game/staff/tongsBeat'
+import { TORCH } from '@/shops/grill/kitchen/torchJob'
+import { holdTongs, restTongs } from './bossTongs'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -570,8 +575,13 @@ const ON_STAIR = { y: 0, back: 0 }
  * there, his tenugui's knot pulled tight; then the shrine or home */
 /** (item 1352) to bed in his day's clothes with his bath had tonight: 'toUndress' to the staff's door and through it; 'undressing' behind it,
  * out of sight, into his nightwear; then 'go' from the door to his futon as from his bath */
+/** (item 1639, the owner's 「下班後老闆會把錢都收走不會留...都會把錢拿到2樓保險箱」) home from the till with the night's money in his bag:
+ * 'safeUp' to the staff's door and through it, up the stair behind it, as to his bath; 'safing' up there (the room upstairs draws him: game/
+ * staff/safeTrip's beats, the bag into the safe); then 'back' down the stair and home, and on with his night (`safeBack`) */
 type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'waking' | 'rise' | 'awake' | 'relie' | 'back' | 'up' | 'upstairs' | 'toPray' | 'pray' | 'fromPray' | 'toTill' | 'till' | 'toCat' | 'cat' | 'bathUp' | 'bathing'
-    | 'toDress' | 'dressing' | 'fromDress' | 'tie' | 'toUndress' | 'undressing'; pts: THREE.Vector3[]; len: number; d: number; t: number
+    | 'toDress' | 'dressing' | 'fromDress' | 'tie' | 'toUndress' | 'undressing' | 'safeUp' | 'safing'; pts: THREE.Vector3[]; len: number; d: number; t: number
+  /** (item 1639) on his way home from the safe upstairs: once home, off to his futon if he's worn out, as from the till */
+  safeBack?: boolean
   /** (item 1557) up the stair (or changed behind the staff's door) for the room's free futon, alone: not her (item 637) */
   upAlone?: boolean
   /** (item 1343) the staff's door from his futon's night (his parent's frame): behind it at the stair's foot, and the floor before it; whether
@@ -739,6 +749,9 @@ function shrineStand(scene: THREE.Object3D): { at: THREE.Vector3; face: THREE.Ve
 /** (item 624) how far he lifts, stirring (0 lying .. STIR_LIFT: a stir under the quilt, not a sit up through it, item 631): and down over STIR_MS */
 const STIR_LIFT = 0.08
 const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return STIR_LIFT * Math.sin(Math.PI * k) }
+/** scratch for his tongs in his hand (item 1732): where the old pair was held, in their parent's frame */
+const TONGS_POS = new THREE.Vector3(), TONGS_OFF = new THREE.Vector3(-0.02, 0, 0.02), TONGS_ROT = new THREE.Euler(), TONGS_Q = new THREE.Quaternion(),
+  TONGS_ONE = new THREE.Vector3(1, 1, 1), TONGS_M = new THREE.Matrix4()
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
 const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 /** how far in from the futon's foot his feet go as he lies down, so his head comes to the pillow (the bar's units) */
@@ -920,6 +933,17 @@ const BAG_ZIP_MAT = new THREE.MeshToonMaterial({ color: '#c9a24a' })
 const BAG_TAG_GEO = new THREE.PlaneGeometry(0.05, 0.03).rotateX(-Math.PI / 2)
 const BAG_TAG_MAT = new THREE.MeshToonMaterial({ color: '#efe9dc' })
 if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(BAG_GEO, BAG_MAT), new THREE.Mesh(BAG_ZIP_GEO, BAG_ZIP_MAT), new THREE.Mesh(BAG_TAG_GEO, BAG_TAG_MAT)); warmLater(g) }
+/** (item 1639) the bag as it's drawn at the till (its middle's foot at its origin), for the room upstairs to put in his hand up the stair to
+ * the safe (its programs his own, made with him) */
+export function BankBag() {
+  return (
+    <>
+      <mesh geometry={BAG_GEO} material={BAG_MAT} position-y={BAG_H / 2} castShadow />
+      <mesh geometry={BAG_ZIP_GEO} material={BAG_ZIP_MAT} position={[0, BAG_H + 0.0006, BAG_ZIP_Z]} />
+      <mesh geometry={BAG_TAG_GEO} material={BAG_TAG_MAT} position={[BAG_W * 0.24, BAG_H + 0.0006, BAG_TAG_Z]} />
+    </>
+  )
+}
 /** (item 1213) its zip across its top toward its far edge (the till's: its +z), its label toward him, and how far over the zip the money's
  * let go into it (the till's units) */
 const BAG_ZIP_Z = 0.032, BAG_TAG_Z = -0.03, BAG_MOUTH_UP = 0.03
@@ -2663,7 +2687,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (out on the floor serving, drawn there by GuestBar3D: not here at his place meanwhile)
     // (nor while he's upstairs with her (item 637), or in the bath up there (item 1244))
     // (item 1343: nor while he's changing behind the staff's door of a morning; item 1352: or of a night)
+    // (item 1639: nor while he's up at the safe)
     m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs' && bed.current.phase !== 'bathing' && bed.current.phase !== 'dressing' && bed.current.phase !== 'undressing'
+      && bed.current.phase !== 'safing'
     // (nor through his own eyes (item 769, the owner's 「第一人稱應該看不到老闆自己對話」): his words, gulps and coins floated in front of
     // the camera that is his eyes)
     const own = VIEW_NOW.id === 'boss'
@@ -3736,8 +3762,22 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 659 d: off his way (at his place, taken up, laying his futon), none of his giving way kept)
     const gv = giving.current
     const walking = bd.phase === 'go' || bd.phase === 'back' || bd.phase === 'up' || bd.phase === 'toPray' || bd.phase === 'fromPray' || bd.phase === 'toTill' || bd.phase === 'toCat'
-      || bd.phase === 'bathUp' || bd.phase === 'toDress' || bd.phase === 'fromDress' || bd.phase === 'toUndress'
+      || bd.phase === 'bathUp' || bd.phase === 'toDress' || bd.phase === 'fromDress' || bd.phase === 'toUndress' || bd.phase === 'safeUp'
     if (!(bedOn && walking) && (gv.k !== 1 || gv.x || gv.z || gv.for)) { Object.assign(gv, newGiving()); GOING.clear() }
+    // (item 1639: home from the till with the night's money in his bag: on through the staff's door and up the stair behind it to the safe,
+    // the way he goes up to his bath (bossBed's `up`, upTheStair))
+    const startSafe = () => {
+      const frame = BOSS_BED.frame, par = m.parent
+      if (!frame || !par || !BOSS_BED.way) return false
+      const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
+      if (!w) return false
+      const mine = (p: THREE.Vector3) => par.worldToLocal(frame.localToWorld(p.clone()))
+      const { pts, len, door: upDoor } = upTheStair(w.up.map(mine))
+      bd.pts = pts; bd.len = len; bd.d = 0; bd.t = 0; bd.lie = 0; bd.door = upDoor
+      bd.phase = 'safeUp'; bd.safeBack = false
+      BOSS_BED.wayW = pts.map((p) => par.localToWorld(p.clone()))
+      return true
+    }
     // (item 1201) some nights, at his futon's foot, to the shrine first: his way there round what's in the room (BOSS_BED.route), his way to
     // his futon kept; once a night, whether he gets there or not
     const startPray = () => {
@@ -4069,6 +4109,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           } else if (bd.phase === 'up') { bd.phase = 'upstairs'; bd.t = 0; NIGHT_WITH.up = true; NIGHT_WITH.at = performance.now(); BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now() }
           // (item 1244: through the staff's door, up the stair to his bath: the room upstairs has him from here)
           else if (bd.phase === 'bathUp') { bd.phase = 'bathing'; bd.t = 0; BOSS_BATH.up = true; BOSS_BATH.upMin = minutesNow() }
+          // (item 1639: through the staff's door, up the stair behind it to the safe: the room upstairs has him from here)
+          else if (bd.phase === 'safeUp') { bd.phase = 'safing'; bd.t = 0; SAFE_TRIP.on = true; SAFE_TRIP.t = 0; SAFE_TRIP.put = false; SAFE_TRIP.at = performance.now() }
           // (item 1343: through the staff's door, item 1366: up the stair behind it, through the opening at its top and past its wall:
           // changing there, out of sight (not drawn from this frame); down again and out in his clothes, before the door: his tenugui tied fast)
           // (item 1364: his futon in his arms put away there, as he goes out of sight with it)
@@ -4095,7 +4137,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             bd.phase = 'off'; bd.home = false; bd.morning = false; BOSS_BODY.bed = 'off'; s.x = 0; s.z = 0; s.y = aisle?.step?.h ?? 0; s.phase = 0; s.t = 0
             // (item 1422: at his place up on its wooden step: down on the floor, in it, he was for a frame)
             // (item 1213: home from the till: off to his futon now if he's worn out, as he'd have been as the shop shut)
-            if (tr) { tillTrip.current = null; if (!tr.minded && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
+            // (item 1639: with the night's money in his bag, on up to the safe first)
+            if (tr) { tillTrip.current = null; if (!tr.minded && bagToSafe(TILL_CASH.box) && startSafe()) { /* (up to the safe) */ } else if (!tr.minded && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
+            else if (bd.safeBack) { bd.safeBack = false; if (sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true }
             // (item 1204: in from the cat)
             if (ct) { catTrip.current = null; CAT_FEED.coming = false }
           }
@@ -4181,7 +4225,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             if (!tr.moved && tr.t >= moneyAt(st)) {
               tr.moved = true
               const d = TILL_CASH.drawer, n = d[st.k] - TILL_FLOAT[st.k]
-              if (n) { TILL_CASH.drawer = { ...d, [st.k]: TILL_FLOAT[st.k] }; tr.took += st.k * n; TILL_CASH.onSettle?.(st.k * n) }
+              // (item 1639: and into his bag, for the safe upstairs (game/money/safeBox: where it is, nothing booked by it))
+              if (n) { TILL_CASH.drawer = { ...d, [st.k]: TILL_FLOAT[st.k] }; tr.took += st.k * n; TILL_CASH.box = intoBag(TILL_CASH.box, st.k * n); TILL_CASH.onSettle?.(st.k * n) }
             }
             // (counting the notes: a soft snap of paper at each flick of his thumb)
             const sb = stepAt(st, tr.t)
@@ -4321,6 +4366,17 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // head, his apron smoothed (tieHands, below); then on (the shrine of a morning, or his fire))
         bd.t += dt
         if (bd.t >= tieS(!!bd.rush)) { bd.nightwear = false; bd.rush = false; offUp() }
+      } else if (bd.phase === 'safing') {
+        // (item 1639: up at the safe (rooms/DormRoom draws him: game/staff/safeTrip's beats): the bag in as he lets go of it inside (the money's
+        // place in the books with it: TILL_CASH.box, the shop's cash the same), down the stair once he's back at its head, and home)
+        SAFE_TRIP.t += dt; SAFE_TRIP.at = performance.now()
+        if (!SAFE_TRIP.put && SAFE_TRIP.t >= safeDropS(SAFE_TRIP.walk)) { SAFE_TRIP.put = true; TILL_CASH.box = intoSafe(TILL_CASH.box, SHOP_PURSE.cash()) }
+        if (SAFE_TRIP.t >= safeTripS(SAFE_TRIP.walk)) {
+          if (!SAFE_TRIP.put) { SAFE_TRIP.put = true; TILL_CASH.box = intoSafe(TILL_CASH.box, SHOP_PURSE.cash()) }
+          SAFE_TRIP.on = false
+          backDown(); bd.safeBack = true
+          STAFF_DOOR_HOLD.until = performance.now() + 900
+        }
       } else if (bd.phase === 'bathing') {
         // (item 1244: up in the bath (the room upstairs draws him: in, undressed, his soak, his yukata on, out); his turn over, down the stair
         // in his yukata and through the staff's door to his futon (laid by it as every night, the shrine first some nights), or across the
@@ -4775,7 +4831,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (catTrip.current && !edit && m.parent) {
       m.parent.localToWorld(CAT_FEED.boss.set(s.x, s.y, s.z))
       BOSS_BED.drivenAt = bd.phase === 'toCat' || bd.phase === 'back' ? DRIVEN_AT.copy(CAT_FEED.boss) : null
-    } else if (!edit && m.parent && (bd.phase === 'go' || bd.phase === 'up' || bd.phase === 'bathUp' || bd.phase === 'back' || bd.phase === 'toPray'
+    } else if (!edit && m.parent && (bd.phase === 'go' || bd.phase === 'up' || bd.phase === 'bathUp' || bd.phase === 'safeUp' || bd.phase === 'back' || bd.phase === 'toPray'
       || bd.phase === 'fromPray' || bd.phase === 'toTill' || bd.phase === 'toDress' || bd.phase === 'toUndress')) {
       // (item 1243: and to the shrine of a morning and home from it, through the bar's gate; item 1287: and on all his own ways out of the
       // kitchen and back in through it (to his futon, up to his bath or to her, home after, to the till): it swung only for those, and he
@@ -5862,9 +5918,17 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // his round, and back))
       // (and in his hand still where he's been taken from it in business: he didn't put them down)
       // (item 1561: put out of it while his fan's in it, or his hand's on its way to it or back)
-      parts.tongs.scale.setScalar((act === 'tongs' || (onDuty && act === 'idle')) && !fanBusy ? 1 : 0)
-      parts.tongs.position.copy(hand).add(new THREE.Vector3(-0.02, 0.0, 0.02))
-      parts.tongs.rotation.set(0.5 - Math.max(0, Math.sin(s.t * 2.2)) ** 6 * 0.5, -0.25, 0)
+      // (item 1732: his good tongs (bossTongs) where the plain pair in his model was held, that pair never drawn; opened and shut by what
+      // he's doing (game/staff/tongsBeat); put down on their rest by his place at the fire the rest of the time, while his fan's busy, and
+      // while the torch is his)
+      parts.tongs.scale.setScalar(0)
+      const inHand = (act === 'tongs' || act === 'hold' || (onDuty && act === 'idle')) && !fanBusy && TORCH.who !== 'owner'
+      if (inHand && parts.tongs.parent) {
+        TONGS_POS.copy(hand).add(TONGS_OFF)
+        TONGS_ROT.set(0.5 - Math.max(0, Math.sin(s.t * 2.2)) ** 6 * 0.5, -0.25, 0)
+        holdTongs(parts.tongs.parent, TONGS_M.compose(TONGS_POS, TONGS_Q.setFromEuler(TONGS_ROT), TONGS_ONE),
+          tongsOpen(act === 'tongs' ? 'tongs' : act === 'hold' ? 'hold' : 'idle', s.t, OWNER_GRILL.hold))
+      } else restTongs()
     }
     // (his uchiwa the one from the holder on the table, fanning with it just now (his fan drawn above, item 1561); and while it's on its way
     // to his hand or back (item 1561: the torch waits till it's put away (kitchen/torch's ownerFree): taken up as he tucked it in, its
