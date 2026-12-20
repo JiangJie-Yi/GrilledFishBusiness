@@ -413,7 +413,8 @@ const UNINKED = /FolkFrame|FolkGold|FolkRed|FolkBagTrim|FolkSilver|FolkGloss|Fol
 /** parts drawn flat, unlit, as they're coloured (the light caught on the randoseru's leather: its gloss painted, the figure one toon material) */
 const FLAT = /FolkGloss/
 /** which picture a vertex is painted from (its `paint`'s z): its colour alone, the clothes', the face's strip over the skin's colour, the knit's */
-const PIC = { none: 0, outfit: 1, face: 2, knit: 3 } as const
+// (item 1734: the hair (8) its locks' shade and normals from textures/folk/hair.png, over their hair's colour)
+const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8 } as const
 /** the parts that move, in the order the vertices name them: the body, the head and the hands, what's in the hands, the briefcase by the stool;
  * (item 1332) what they read, in the left hand: the book (its right half, its turning leaf and that leaf's outer half), the word cards (the
  * front card), the newspaper (as the book) */
@@ -469,12 +470,14 @@ export function folkSpec(id: number): FolkSpec {
  * the faces are painted in the page (item 767: their four PNGs were fetched and decoded only to be painted over, faceSheet's strips put in
  * their place) */
 const KINDS: GuestKind[] = GUEST_KINDS.map((k) => k.kind)
-const PICTURES = [...KINDS.flatMap((k) => [0, 1, 2, 3].map((n) => `outfit_${k}_${n}`)), 'outfit_normal']
+const PICTURES = [...KINDS.flatMap((k) => [0, 1, 2, 3].map((n) => `outfit_${k}_${n}`)), 'outfit_normal', 'hair']
 /** the clothes' folds and weave as a normal map (item 375, blender/folk.py's fold_normals): one for every customer's clothes, set as the
  * pictures load, on every customer's material (one program for them all) */
 const FOLD_N: { t: THREE.Texture | null } = { t: null }
+/** the hair's locks (item 1734, blender/folk.py: their normals in its colour, their shade in its alpha), one for every customer */
+const HAIR_PIC: { t: THREE.Texture | null } = { t: null }
 // (the clothes JPEGs (item 347: at twice the pixels, PNGs were four times the bytes), the folds' PNG)
-const PICTURE_URLS = PICTURES.map((n) => TEX + n + (n !== 'outfit_normal' ? '.jpg' : '.png'))
+const PICTURE_URLS = PICTURES.map((n) => TEX + n + (n !== 'outfit_normal' && n !== 'hair' ? '.jpg' : '.png'))
 const prepared = new WeakSet<THREE.Texture>()
 const otherFaces = new Map<string, THREE.Texture>()
 /** a face type's design's strip (the first, `face_<type>`, too), painted, as a picture set up as the loaded pictures are */
@@ -504,6 +507,7 @@ function usePictures() {
         if (PICTURES[i].startsWith('outfit')) t.wrapS = THREE.RepeatWrapping
         // (the folds' normal map: data, not a colour)
         if (PICTURES[i] === 'outfit_normal') { t.colorSpace = THREE.NoColorSpace; FOLD_N.t = t }
+        if (PICTURES[i] === 'hair') { t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; HAIR_PIC.t = t }
         t.needsUpdate = true
       }
       out.set(PICTURES[i], t)
@@ -534,7 +538,7 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
     // colour, theirs)
     screenMap: { value: phoneScreens() }, screenOffset: { value: new THREE.Vector2() }, caseTint: { value: new THREE.Color('#ffffff') },
     // (item 1332: what they read: its print (scene/people/readLook's picture), a book's cover slid to theirs)
-    printMap: { value: printAtlas() }, coverOffset: { value: new THREE.Vector2() } }
+    printMap: { value: printAtlas() }, coverOffset: { value: new THREE.Vector2() }, hairMap: { value: HAIR_PIC.t } }
   // (hashed from the start, so a fade (theirs as they come in and go) only moves its opacity: switched on and off for each, the last fade
   // over let the hashed program go and the next one linked it again, a hitch at every customer's coming and going; at full opacity nothing's
   // cut)
@@ -546,13 +550,14 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r)
     Object.assign(sh.uniforms, u)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;')
       // (item 1251: the phone's screen (its paint 4) from the apps' picture; its case (5) their colour)
       // (item 1332: what they read (6) from its print, a book's cover (7) slid to theirs; the word cards' backs their colour, as the case)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
   if (vPaint.z > 0.5 && vPaint.z < 1.5) diffuseColor *= texture2D(map, vMapUv);
   else if (vPaint.z > 3.5 && vPaint.z < 4.5) diffuseColor *= texture2D(screenMap, vMapUv + screenOffset);
   else if (vPaint.z > 2.5 && vPaint.z < 3.5) diffuseColor *= texture2D(knitMap, vMapUv * knitRepeat);
+  else if (vPaint.z > 7.5) diffuseColor.rgb *= texture2D(hairMap, vMapUv).a * 1.15;
   else if (vPaint.z > 5.5) diffuseColor *= texture2D(printMap, vMapUv + (vPaint.z > 6.5 ? coverOffset : vec2(0.0)));
 #endif
 if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
@@ -563,6 +568,9 @@ if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
   if (vPaint.z > 0.5 && vPaint.z < 1.5) {
     vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
     mapN.xy *= normalScale;
+    normal = normalize( tbn * mapN );
+  } else if (vPaint.z > 7.5) {
+    vec3 mapN = texture2D( hairMap, vMapUv ).xyz * 2.0 - 1.0;
     normal = normalize( tbn * mapN );
   }
 #endif`)
@@ -1297,7 +1305,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     const geo = bakeable(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld))
     // (item 1567: the Taiwanese grandmother's perm in her hair's colour, its curls a picture over it as the shawl's knit is (patterns' curls))
     const tint = src.name === 'FolkSkin' || src.name === 'FolkFace' ? 'skin' : src.name === 'FolkHair' || src.name === 'FolkCurl' ? 'hair' : undefined
-    const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit : PIC.none
+    const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit : src.name === 'FolkHair' && HAIR_PIC.t ? PIC.hair : PIC.none
     // (the clothes' picture white under it; the knit over its own colour, as its material had it; the plain ones' colours, the gold's too, in
     // their vertices)
     colourVertices(geo, pic === PIC.outfit ? new THREE.Color('#ffffff') : src.name === 'FolkGold' ? new THREE.Color('#e0b040') : src.color)
