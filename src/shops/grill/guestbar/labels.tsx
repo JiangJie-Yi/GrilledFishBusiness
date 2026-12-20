@@ -21,8 +21,11 @@ import { kindOf } from '@/data/guests'
 import { unitCost } from '@/game/stock/drinkStock'
 import { tl } from '@/data/i18n'
 import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
+import { LABEL_STYLE, LABEL_Z } from './labelStyle'
 import { FOLK_FIT } from './decorTex'
-import { type Shown } from './seats'
+// (item 1795: a type only, so not an import when it runs (tsconfig's verbatimModuleSyntax keeps `import { type … }` as one): seats.tsx's
+// hot updates no longer run this file again)
+import type { Shown } from './seats'
 import { SIP_S, SOUP_SIP_S, WATER_FILL } from './service'
 import { HeldCup } from '@/shops/grill/decor/waterDispenser'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
@@ -37,8 +40,6 @@ function Say({ text, who, heart, ms, pace, breath }: { text: string; who: string
   return <span className="g3-bubble g3-say" style={{ '--out': `${Math.max(0, ms - 300)}ms` } as CSSProperties}><b className="say-who">{heart && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{who}</b><Typed text={text} pace={pace} breath={breath} /></span>
 }
 
-export const LABEL_STYLE = { pointerEvents: 'none' } as const
-export const LABEL_Z = [20, 10]
 /** what bursts out of their face as they love it (item 209; game/guests/guestFace's 'love') */
 const JOY_BITS = ['heart', 'star', 'heart', 'star', 'heart', 'star'] as const
 /** one customer's label over their head (what they're saying, or the dots while they wait; their face once they've eaten; their number): drawn

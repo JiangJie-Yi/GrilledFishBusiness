@@ -22,7 +22,7 @@ import { PEOPLE_SCALE } from './fixedSizes'
 import { RAIN_NOW } from './shopFront'
 import { SHOE_CUBBIES } from './genkan'
 import { shoeKey } from '@/game/guests/shoes'
-import { LABEL_STYLE, LABEL_Z } from './labels'
+import { LABEL_STYLE, LABEL_Z } from './labelStyle'
 import { SPEED, onWay } from './walking'
 import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, shoeWayOut, shoeWayS, spinOf, turnOf, type ShoeWalk, type ShoeWay, type ShoeWays } from '@/game/guests/shoeWalk'
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
@@ -46,10 +46,8 @@ export const STOOL_TOP = 0.268, STOOL_TRAY_NEAR = 0.29, STOOL_TRAY_EASE = 0.12
  * where the bench is
  */
 export const SEAT_MARKS = new Map<number, THREE.Object3D>()
-export const BENCH_MARKS = new Map<number, THREE.Object3D>()
 export const SEAT_SHIFT = new THREE.Vector3()
 export const BENCH_AT = Array.from({ length: BENCH_SEATS }, () => new THREE.Vector3())
-export const BENCH_A = new THREE.Vector3(), BENCH_B = new THREE.Vector3()
 export const STOOL_PULL_S = 0.25, STOOL_STEP_S = 0.3, STOOL_SLIDE_S = 0.4, STOOL_HOME_AT = 0.4
 /** the way back from a place's stool toward the aisle (level); (item 1342) into `out` if given (a vector kept for it, for a caller every
  * frame), else into a new one */

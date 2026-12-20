@@ -51,6 +51,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { FLASH_NOW } from '@/scene/effects/lightning'
 import { setCursor } from '@/scene/interact/cursors'
 import { money } from '@/data/currency'
+import { askView } from './askView'
 
 /**
  * The staff room upstairs (二樓員工休息室兼宿舍, blender/dorm.py; item 325, the owner's, 2026-11-18: 「然後捏個2F小房間，會切換場景，可以上樓
@@ -214,9 +215,6 @@ const CAM_IN = new THREE.Vector3()
 function rayWithWall(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
   if (this.parent?.visible) THREE.Mesh.prototype.raycast.call(this, ray, hits)
 }
-
-/** asks the app's views for one (the stair up behind the staff door, the stair down here) */
-export const askView = (id: string) => window.dispatchEvent(new CustomEvent('jgs-view', { detail: id }))
 
 type Living = { id: string; role: Role; look: Look }
 /** the room's marks (blender/dorm.py's empties), in its own frame */
