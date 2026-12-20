@@ -27,6 +27,8 @@ const Embers = memo(function Embers() {
  * shows when its counts go wrong), and, when nothing has come in for a while or a file failed (a model being rewritten while it's read, the
  * dev server restarting), a word saying so and a button to load the page again.
  */
+/** (item 1738) lifted once for the page: the overlays drawn afresh (the currency picked: App's keys) don't put the veil up over the shop again */
+const LIFTED = { once: false }
 // (item 374: drawn again only as its own props change; it was with every redraw of the page, 3.3 a second)
 export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { scene?: boolean }) {
   // (read a few times a second, not on every file: dozens of textures finishing at once fired an update apiece, and that storm of renders
@@ -80,7 +82,7 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
   // never bringing the veil back over the game; and a count that never started (nothing went through the loaders' tally) isn't waited on)
   // (the shop has come in when nothing's loading and every staged part (scene/Later: the decor, the fixtures, the customers) is in, and has
   // stayed so a moment: it lifted once the first files were in, and the stools, the fridges and the crates came in seconds after it)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState(() => LIFTED.once)
   // (`scene`: a 3D shop is coming, whose staged parts are waited for once they've begun; without one (a phone's 2D grill) only the files)
   // (and, with a 3D shop, drawn: not lifted on an empty room while the shop's tree is still suspended (files in, a model still parsing))
   const allIn = () => !useProgress.getState().active && laterPending() === 0 && (!scene || (laterSeen() && sceneDrawn()))
@@ -109,10 +111,10 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
   const failed = errors.length > 0 && stuck
   // (once it's all in, lifted (item 798: it was cut away in a frame): the veil faded off the shop (loading.css
   // .is-leaving), nothing under it held up meanwhile, then gone)
-  const [gone, setGone] = useState(false)
+  const [gone, setGone] = useState(() => LIFTED.once)
   useEffect(() => {
     if (!done) return
-    const t = window.setTimeout(() => setGone(true), LIFT_MS)
+    const t = window.setTimeout(() => { LIFTED.once = true; setGone(true) }, LIFT_MS)
     return () => window.clearTimeout(t)
   }, [done])
   // (shown until the shop's all in: between one stage's files and the next's nothing's loading, and it went away in that gap)
