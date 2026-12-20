@@ -40,6 +40,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+import wardrobe  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -650,14 +651,71 @@ fin(active(), "BossNose", M["nose"])
 for sd in ((-1, 1) if not CREW else ()):
     tube(f"BossMoustache{sd}", [on_head(sd * (0.012 + 0.07 * u), -0.094 + 0.006 * math.sin(math.pi * u) + 0.034 * u ** 2.5, 0.016)[0]
                                 for u in [k / 3 for k in range(4)]], 0.019, M["hair"], most=4)
-# (ears: round seen from the side (item 1683, the owner's: 「耳多不為方，應為圓。」; they were a ball 5 round by 3 squashed flat, a block
-# from the side): a lens 16 round about an axis straight out of the head, 4 bands, its two faces shut with ladders (46 quads, 92
-# triangles); its rim out past the hair (R + 0.012) so the whole round of it shows, its inner face sunk in the hair, 2 mm clear of the head)
-EAR_R, EAR_OUT, EAR_FLAT = 0.035, 0.017, 0.6
+# (ears: an ear's shape (item 1753, the owner's: 「應該是要有耳朵的形狀」, after item 1683 made them round discs, which read as a disc and
+# not an ear): seen from the side broad and round at the top and back, narrowing to a lobe below, its front edge straight down the cheek
+# where it grows from the head; standing off the head more at the back than at the front; a rolled rim (the helix) round a bowl sunk in it
+# (the concha), the bowl toward the front and down, where the ear opens. Four rings of the outline (16 points, the ear's own shape, not a
+# circle): its foot sunk in the head, the rim's outer edge, its lip (curled in over the bowl), the bowl's floor shut with a ladder; 55 quads,
+# 110 triangles an ear, no fan into a point; the bowl (inside the lip) in the nose's rosier skin, its own mesh BossEarIn. Its top no
+# higher than the round ones' were (the tenugui's edge over it), its lobe 2 cm lower)
+EAR_LINE = [(0.020, 0.024), (0.012, 0.036), (0.000, 0.042), (-0.014, 0.041), (-0.026, 0.034), (-0.033, 0.022), (-0.035, 0.008),
+            (-0.032, -0.006), (-0.025, -0.019), (-0.016, -0.031), (-0.006, -0.040), (0.006, -0.044), (0.016, -0.040), (0.021, -0.028),
+            (0.022, -0.012), (0.022, 0.006)]   # (forward, up) about the ear's middle: front-top, over the top, down the back, the lobe, up the front
+EAR_AT = (-0.015, -0.017)                       # (its middle: a little behind the head's, below the eyes' line)
+# (the lip and the bowl: their size in the outline's and their middles in it; toward the front, so the rim's a C: 1.5 cm over the top and down
+# the back, 5 mm at the front where it meets the head, the lobe below solid)
+EAR_LIP, EAR_LIP_AT, EAR_BOWL, EAR_BOWL_AT = 0.66, (0.008, -0.002), 0.42, (0.010, -0.004)
+
+
+def ear_mesh(name, sd, part):
+    """one ear's, `part` 'rim' (its foot, the rim's outside and its lip, in the skin) or 'bowl' (inside the lip down to the floor, in the
+    nose's rosier skin: an ear's inside is pinker, and the bowl reads as a bowl from across the shop, not only in the light)"""
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    f_lo, f_hi = min(p[0] for p in EAR_LINE), max(p[0] for p in EAR_LINE)
+
+    def surf(f, u):
+        return math.sqrt(max(R * R - f * f - u * u, 0.0))
+
+    def ring(scale, mid, out):
+        pts = []
+        for f, u in EAR_LINE:
+            f2, u2 = mid[0] + (f - mid[0]) * scale, mid[1] + (u - mid[1]) * scale
+            back = (f_hi - f2) / (f_hi - f_lo)                        # (0 at the front edge, 1 at the back)
+            ff, uu = EAR_AT[0] + f2, EAR_AT[1] + u2
+            pts.append((Vector(P(sd * (surf(ff, uu) + out(back)), C.y + uu, ff)), (f2 - f_lo) / (f_hi - f_lo), (u2 + 0.05) / 0.1))
+        return pts
+    rings = [ring(1.0, (0.0, 0.0), lambda b: -0.004),                        # (its foot, in the head)
+             ring(1.0, (0.0, 0.0), lambda b: 0.016 + 0.018 * b),             # (the rim's outer edge: past the hair, further at the back)
+             ring(EAR_LIP, EAR_LIP_AT, lambda b: 0.022 + 0.018 * b),   # (its lip, curled in over the bowl)
+             ring(EAR_BOWL, EAR_BOWL_AT, lambda b: 0.015 + 0.006 * b)]      # (the bowl's floor: over the hair (HT), 0.7 to 1.9 cm under the lip)
+    vs = [[bm.verts.new(p) for p, _, _ in rg] for rg in rings]
+    uv = {v: (a, b) for rg, row in zip(rings, vs) for v, (_, a, b) in zip(row, rg)}
+    n = len(EAR_LINE)
+    for k in ((0, 1) if part == 'rim' else (2,)):
+        for i in range(n):
+            bm.faces.new((vs[k][i], vs[k][(i + 1) % n], vs[k + 1][(i + 1) % n], vs[k + 1][i]))
+    if part == 'bowl':
+        ladder_fill(bm, vs[-1])
+    bm.verts.ensure_lookup_table()
+    for v in [v for v in bm.verts if not v.link_faces]:
+        bm.verts.remove(v)
+    for f in bm.faces:
+        for lp in f.loops:
+            lp[uvl].uv = uv[lp.vert]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+    # (facing out of the head: its outermost face's normal away from the head's middle)
+    top = max(o.data.polygons, key=lambda pl: abs(pl.center.x))
+    if (top.normal.x > 0) != (sd > 0):
+        o.data.flip_normals()
+    return fin(o, name, M["skin"] if part == 'rim' else M["nose"])
+
+
 for sd in (-1, 1):
-    ring_ball(radius=EAR_R, segs=16, rings=4, location=P(sd * (R + EAR_OUT), C.y - 0.005, -0.015))
-    e = active(); e.rotation_euler = (0.0, math.pi / 2, 0.0); e.scale = (1.0, 1.0, EAR_FLAT)
-    fin(e, f"BossEar{sd}", M["skin"])
+    ear_mesh(f"BossEar{sd}", sd, 'rim')
+    ear_mesh(f"BossEarIn{sd}", sd, 'bowl')
 
 # ---- the tenugui: indigo with a white fish pressed on the front (押花), wrapped over the crown like a cap down to the brow, its front edge rolled, knotted at the back with
 # its two corners sticking out
@@ -1318,6 +1376,13 @@ if YUKATA:
     _body = np.where(_ob[..., None], _og, _body)
     _body = np.where((np.abs(np.abs(_by_ - BELT) - (_hw - 0.002)) < 0.004)[..., None], _body * 0.72, _body)
 
+# (item 1745, the owner's 「然後每個角色的服裝須優化及細緻化」: each one's clothes sewn as a real one's (blender/wardrobe.py): the collar bands
+# stitched down, the back seam and the yoke, the side seams, the hem; a breast pocket (a thermometer and a marker in a cook's, a name tag and
+# a pen over the stock clerk's, cargo pockets on his trousers), the samue's ties, the obi's 献上 weave, the obi-age; and their edges and seams
+# as a height for the normal map below)
+_wd = wardrobe.crew(CREW, _body, dict(aw=_aw, rb=_rb, by=_by_, bx=_bx, front=_front, DY=DY, BELT=BELT, HEM=HEM, apron=None if NOAPRON else _ain,
+                                     coat=COAT, pants=PANTS, collar=_cc, kimono=KIMONO))
+
 
 def _body_height():
     """(item 375, the owner's 「衣服質感陰影要有」: the customers' clothes got their folds and weave in the light; the owner's and the crew's
@@ -1363,7 +1428,7 @@ def _body_height():
     return h.astype(np.float32)
 
 
-_bh = _body_height()
+_bh = _body_height() + _wd
 
 
 def _body_normals():
@@ -1592,9 +1657,9 @@ _cut = {}
 # hair, not under the tenugui (they showed through it, a hole over his brow and his sides); his tenugui covers that hair and more by day)
 _UNDER = ("BossHairNight",) if CREW is None else ("BossTenugui", "BossKnot")
 _cut["BossHead"] = cull_hidden(_by.get("BossHead"), [_by.get(n) for n in _UNDER + ("BossHair", "BossHairTop", "BossHairBun", "BossBody", "BossEar1",
-                                                                                   "BossEar-1")])
+                                                                                   "BossEar-1", "BossEarIn1", "BossEarIn-1")])
 _cut["BossBody"] = cull_hidden(_by.get("BossBody"), [_by.get(n) for n in ("BossHead", "BossFace")])
-_cut["BossHair"] = cull_hidden(_by.get("BossHair"), [_by.get(n) for n in _UNDER[:1] + ("BossHairTop", "BossEar1", "BossEar-1")])
+_cut["BossHair"] = cull_hidden(_by.get("BossHair"), [_by.get(n) for n in _UNDER[:1] + ("BossHairTop", "BossEar1", "BossEar-1", "BossEarIn1", "BossEarIn-1")])
 print("CULLED", _cut)
 root = bpy.data.objects.new("Crew" if CREW else "Boss", None)
 bpy.context.collection.objects.link(root)

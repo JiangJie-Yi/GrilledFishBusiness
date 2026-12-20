@@ -33,6 +33,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import pbr, export_dish, ladder_fill, edo_pattern, sleeve, sleeve_band, hair_picture, normals_of, scallop  # noqa: E402
+import wardrobe  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1584,7 +1585,8 @@ def weave(img, k=0.05):
     # (its unevenness in little patches of four by four (at twice the pixels, the old grain's size), not a speck a pixel: a speck a pixel
     # made each picture five times the bytes, the page slower to load (item 347))
     rng = np.random.default_rng(3)
-    n = np.kron(rng.random((OH // 4, OW // 4)), np.ones((4, 4))).astype(np.float32)
+    # (item 1745: its patches the same size on the cloth when it's painted at twice the pixels)
+    n = np.kron(rng.random((64, 128)), np.ones((OH // 64, OW // 128))).astype(np.float32)
     t = 1.0 + (np.sin(U * 2 * np.pi * 96) * np.sin(V * 2 * np.pi * 48)) * k * 0.5 + (n - 0.5) * k
     img *= t[..., None]
 
@@ -1685,7 +1687,8 @@ def fold_shade(img, h):
 
 def fold_normals():
     """the folds' normal map (tangent space, +y up the body), with a twill's fine weave over it: one picture for every customer's clothes"""
-    h = drape() * 1.0
+    # (item 1745: and the seams every one of them has sunk into it (wardrobe.folk_relief))
+    h = drape() * 1.0 + wardrobe.folk_relief(U, V, DU, NECK)
     weave_ = 0.055 * np.sin((U * OW + V * OH) * 2 * np.pi / 5.0) + 0.03 * np.sin(U * OW * 2 * np.pi / 2.5)
     hh = h + weave_
     gy, gx = np.gradient(hh)
@@ -2290,9 +2293,9 @@ def outfit(kind, n):
         # dots on both); the picture's stretched up 1.19 on her (its height 0.42 of its width round her), so each drawn as tall again)
         stretch = OH / (0.42 * OW)
         if n == 0:
-            img = edo_pattern("ume", OW, OH, OW / 9, rgb("#1d1c22"), rgb("#cbc6bc"), flower=rgb("#f4efe6"), lw=0.8, aspect=stretch)
+            img = edo_pattern("ume", OW, OH, OW / 9, rgb("#1d1c22"), rgb("#cbc6bc"), flower=rgb("#f4efe6"), lw=0.8 * OW / 512, aspect=stretch)
         else:
-            img = edo_pattern("asanoha", OW, OH, OW / 14, rgb("#f1a8a4"), rgb("#bf4b6d"), lw=0.75, aspect=stretch)
+            img = edo_pattern("asanoha", OW, OH, OW / 14, rgb("#f1a8a4"), rgb("#bf4b6d"), lw=0.75 * OW / 512, aspect=stretch)
         cross =(np.abs(DU - (V - 0.6) * 0.32) < 0.03) & (V > 0.6) | (np.abs(DU + (V - 0.6) * 0.32) < 0.03) & (V > 0.66)
         put(img, cross, "#f4efe6")
         put(img, (V > 0.42) & (V < 0.58), ["#e8b84a", "#e8d8a8"][n])
@@ -2384,12 +2387,32 @@ def outfit(kind, n):
     return img
 
 
+def outfit_fine(kind, n, ss=2):
+    """(item 1745, the owner's 「然後每個角色的服裝須優化及細緻化」) `kind`'s `n`th clothes painted at `ss` times the pixels each way, each kind's
+    own details sewn on (blender/wardrobe.py: its cloth, stitching, pockets, buttons...), and averaged down to the picture's size: every edge
+    soft to a part of a pixel (they stepped a pixel at a time), the stitches' dashes fine enough to read"""
+    global OW, OH, U, V, DU, AY
+    keep = OW, OH, U, V, DU, AY
+    OW, OH = keep[0] * ss, keep[1] * ss
+    U = np.tile((np.arange(OW) + 0.5) / OW, (OH, 1))
+    V = np.tile(((np.arange(OH) + 0.5) / OH)[:, None], (1, OW))
+    DU, AY = U - 0.5, V * BODY_TOP
+    try:
+        img = outfit(kind, n)
+        XS = BODY_TOP / 0.42
+        wardrobe.folk(kind, n, img, dict(U=U, V=V, DU=DU, X=DU * XS, Y=AY, XS=XS, px=XS / OW, BODY_TOP=BODY_TOP, WAIST=WAIST, NECK=NECK))
+    finally:
+        OW, OH, U, V, DU, AY = keep
+    return np.clip(img, 0, 1).reshape(OH, ss, OW, ss, 3).mean(axis=(1, 3)).astype(np.float32)
+
+
 KINDS = ["salaryman", "officeLady", "schoolgirl", "schoolboy", "grandma", "grandpa", "kid", "uncle", "collegeStudent", "yukataLady", "delinquent",
          "bosozoku", "foreignTourist", "civilServant", "maidCoser", "gyaru",
          "housewife", "taxiDriver", "nurse", "constructionWorker", "marketWorker", "bandman", "offShiftChef", "ama"]
 # (written as a PNG, then made a JPEG at 88 (item 347): at twice the pixels each way the weave's grain made the PNGs four times the bytes; a
 # JPEG holds the clothes as well at less than the old PNGs. The PNG let go)
-if not os.environ.get("OUTFITS"):
+# (FOLD_NORMAL=1 with OUTFITS: the folds' normal map written too, the model left as it is (item 1745))
+if not os.environ.get("OUTFITS") or os.environ.get("FOLD_NORMAL"):
     write_png(os.path.join(TEX_DIR, "outfit_normal.png"), fold_normals())
 _jpg = bpy.context.scene.render.image_settings
 _jpg.file_format = "JPEG"
@@ -2404,7 +2427,7 @@ for kind in KINDS:
             continue
         _png = os.path.join(TEX_DIR, f"outfit_{kind}_{n}.png")
         # (item 1730: the band the sleeves' insides take, lighter at the lip, darker in)
-        write_png(_png, sleeve_band(outfit(kind, n), V))
+        write_png(_png, sleeve_band(outfit_fine(kind, n), V))
         _im = bpy.data.images.load(_png)
         _im.save_render(os.path.join(TEX_DIR, f"outfit_{kind}_{n}.jpg"), scene=bpy.context.scene)
         bpy.data.images.remove(_im)
