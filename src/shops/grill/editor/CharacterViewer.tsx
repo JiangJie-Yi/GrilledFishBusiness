@@ -2,7 +2,7 @@
 // staff in each of their outfits, every kind of customer (another of the same kind at a click), turned with the mouse and zoomed with the
 // wheel; a customer's moods and anyone's walk to try; how many triangles and draws each one is. Its own little canvas (its own GL context),
 // mounted only while developer mode is on.
-import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -69,17 +69,29 @@ function Stand() {
   )
 }
 
-/** the figure scaled to stand STAND_H tall on the stand, its feet's middle at its middle; its triangles and draws counted */
+/** the figure's points (skinned, as posed) gathered for fitting it, reused frame to frame: x, y, z in a row */
+const PTS: number[] = []
+const PT = new THREE.Vector3()
+
+/**
+ * The figure scaled to stand STAND_H tall on the stand, the middle of its feet on the turntable's axis; its triangles and draws counted.
+ * (item 1759, the owner's: 「在看模型勘台時會一直跑偏」: it was centred by its bounding box's middle measured in the world while the
+ * turntable was already turning, so the offset was the box's middle turned by however far the stand had gone, and set back in the
+ * turntable's own frame: the figure stood off the axis by up to twice that and swung round it; and a pose that moved its box (walking, a
+ * customer's idle sway) kept it measured, and moved, every frame. Now it's measured with the turntable at its start (its turn put back
+ * after), centred on its feet (the middle of its lowest points, not the box's: a backpack or a guitar case on the back no longer pulls it
+ * off), settled by its height alone (a walk's swing doesn't count) and then left; the camera aimed on the axis, so the disc's in the
+ * canvas's middle.)
+ */
 function Fitted({ children, onStats, spin, look, normals }: { children: React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean }) {
   const inner = useRef<THREE.Group>(null)
   const outer = useRef<THREE.Group>(null)
-  // (measured until it's held the same size for a while: a model loads, and grows, some frames after it's mounted, and on a long session
-  // or with the panel tucked away that's well past the first forty frames (only those were measured, and a figure that came later stood
-  // at its model's own size, a speck on the stand); frames with nothing in them yet don't count)
+  // (measured until it's held the same height and the same points for a while: a model loads, and grows, some frames after it's mounted,
+  // and on a long session or with the panel tucked away that's well past the first forty frames; frames with nothing in them yet don't count)
   const still = useRef(0)
+  const seen = useRef(0)
   const [ready, setReady] = useState(false)
-  const was = useRef(new THREE.Vector3())
-  const box = useMemo(() => new THREE.Box3(), [])
+  const was = useRef({ h: 0, n: 0 })
   const camera = useThree((t) => t.camera) as THREE.PerspectiveCamera
   const controls = useThree((t) => t.controls) as unknown as { target: THREE.Vector3; update: () => void; minDistance: number; maxDistance: number } | null
   useFrame((_, dt) => {
@@ -87,10 +99,13 @@ function Fitted({ children, onStats, spin, look, normals }: { children: React.Re
     if (!o || !g) return
     if (spin) o.rotation.y += Math.min(dt, 0.1) * 0.45
     if (still.current > 8) return
+    // (measured unturned: the turntable's own frame is the world's then (it stands at the world's middle))
+    const turn = o.rotation.y
+    o.rotation.y = 0
     g.scale.setScalar(1)
     g.position.set(0, 0, 0)
-    g.updateMatrixWorld(true)
-    box.makeEmpty()
+    o.updateMatrixWorld(true)
+    PTS.length = 0
     // (the model's own triangles apart from its outline's (the owner's: the count is the figure's body; the ink hull, the stand, the
     // normals' lines and a wireframe's copies aren't it): the hull's a back-faced copy, counted on its own)
     let tris = 0, ink = 0, draws = 0
@@ -101,31 +116,50 @@ function Fitted({ children, onStats, spin, look, normals }: { children: React.Re
       const geo = m.geometry
       const n = (geo.index ? geo.index.count : geo.attributes.position.count) / 3
       const mats = Array.isArray(m.material) ? m.material : [m.material]
-      if (mats.every(isInk)) ink += n
-      // (a skinned figure (the owner, the staff, the customers: one mesh on bones) measured as it's posed, point by point: its bounding box is
-      // worked out once at rest and never follows the bones, and the owner stood on it sank to his middle in the stand (the owner saw))
-      else { tris += n; box.expandByObject(m, (m as THREE.SkinnedMesh).isSkinnedMesh) }
+      if (mats.every(isInk)) { ink += n; return }
+      tris += n
+      // (each point as it's posed, through its bones (a skinned figure's bounding box is worked out once at rest and never follows them:
+      // the owner stood on it sank to his middle in the stand))
+      const pos = geo.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        m.getVertexPosition(i, PT).applyMatrix4(m.matrixWorld)
+        if (Number.isFinite(PT.x) && Number.isFinite(PT.y) && Number.isFinite(PT.z)) PTS.push(PT.x, PT.y, PT.z)
+      }
     })
-    if (box.isEmpty()) return
-    const size = box.getSize(new THREE.Vector3())
-    still.current = size.distanceTo(was.current) < 1e-4 ? still.current + 1 : 0
-    was.current.copy(size)
-    const k = STAND_H / Math.max(0.01, size.y)
+    o.rotation.y = turn
+    if (!PTS.length) return
+    let lo = Infinity, hi = -Infinity
+    for (let i = 1; i < PTS.length; i += 3) { if (PTS[i] < lo) lo = PTS[i]; if (PTS[i] > hi) hi = PTS[i] }
+    const h = Math.max(0.01, hi - lo)
+    // (its feet's middle: the points in its lowest 6%, both soles (a long skirt's hem with them))
+    const cut = lo + h * 0.06
+    let fx = 0, fz = 0, fn = 0
+    for (let i = 0; i < PTS.length; i += 3) if (PTS[i + 1] <= cut) { fx += PTS[i]; fz += PTS[i + 2]; fn++ }
+    fx /= fn; fz /= fn
+    // (how far it reaches out from that axis, for the camera's distance: all of it in view at every turn)
+    let reach = 0
+    for (let i = 0; i < PTS.length; i += 3) reach = Math.max(reach, Math.hypot(PTS[i] - fx, PTS[i + 2] - fz))
+    const n = PTS.length / 3
+    // (or the same points for a second and a half: a walk's bob never holds its height still, and it was fitted afresh every frame, its
+    // feet's middle swinging with its steps)
+    const steady = Math.abs(h - was.current.h) < h * 0.005 && n === was.current.n
+    seen.current = n === was.current.n ? seen.current + 1 : 0
+    still.current = seen.current > 90 ? 9 : steady ? still.current + 1 : 0
+    was.current = { h, n }
+    const k = STAND_H / h
     g.scale.setScalar(k)
-    const c = box.getCenter(new THREE.Vector3())
-    g.position.set(-c.x * k, -box.min.y * k, -c.z * k)
+    g.position.set(-fx * k, -lo * k, -fz * k)
     onStats({ tris: Math.round(tris), ink: Math.round(ink), draws })
-    // (once it's settled, the camera fitted to it (the owner's): the controls aimed at its middle, the camera back far enough that its
-    // bounding sphere fills the view with a fifth to spare, a little above its middle; the near and far planes by that distance)
+    // (once it's settled, the camera fitted to it (the owner's): the controls aimed at its middle on the turntable's axis, the camera back
+    // far enough that its bounding sphere round the axis fills the view with a fifth to spare, a little above its middle; the near and far
+    // planes by that distance)
     if (still.current > 8) {
       setReady(true)
-      g.updateMatrixWorld(true)
-      const b = new THREE.Box3().setFromObject(g)
-      const centre = b.getCenter(new THREE.Vector3()), tall = b.getSize(new THREE.Vector3())
-      const radius = b.getBoundingSphere(new THREE.Sphere()).radius
+      const centre = new THREE.Vector3(0, STAND_H / 2, 0)
+      const radius = Math.hypot(STAND_H / 2, reach * k)
       const fov = camera.fov * (Math.PI / 180)
       const d = Math.abs(radius / Math.sin(fov / 2)) * 1.25
-      camera.position.set(centre.x, centre.y + tall.y * 0.1, centre.z + d)
+      camera.position.set(0, centre.y + STAND_H * 0.1, d)
       camera.near = d / 100
       camera.far = d * 100
       camera.updateProjectionMatrix()
