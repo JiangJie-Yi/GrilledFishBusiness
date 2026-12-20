@@ -1768,11 +1768,14 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     clicked.current = true
     window.dispatchEvent(new CustomEvent('jgs-staff', { detail: { id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }))
   }, [id, asleep])
+  // (item 1672, the owner's 「hover要有專屬的游標」: over one of the staff, the pointer says a click's a word with them (the owner's ways, item 348),
+  // or, nodding off at their post (item 1551), that it shakes them awake; asleep in the dorm, let be (item 1043), only named)
+  const hitCursor = useCallback(() => (asleep ? null : STAFF_DOZE.get(id)?.phase === 'doze' ? 'shake' as const : 'talk' as const), [id, asleep])
   return (
     <group ref={outer} userData={{ staffRole: role, staffId: id }}>
       {/* (named as the pointer's over them: their role and name; never to be dragged, they keep to their work. Not in the viewer) */}
       {/* (and clicked: the owner's ways with them, praise or a push (App's popover, item 348)) */}
-      {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} />}
+      {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} cursor={hitCursor} />}
       {/* (a server's tray with a cup of tea on it, the stock keeper's clipboard: parts of the one mesh, shown as they're held) */}
       <primitive object={fig.root} />
     </group>
