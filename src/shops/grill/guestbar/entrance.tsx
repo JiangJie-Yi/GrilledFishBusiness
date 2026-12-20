@@ -14,7 +14,6 @@ import { ALONG } from './walking'
 import { crestNorenTexture } from './decorTex'
 import { ShopFront, DOOR_SPILL, SPILL_IN, SPILL_OUT, DOOR_OPEN, RAIN_NOW, doorLight, DOOR_RUN, DOOR_INV, GenkanDoor, FACADE_DROP } from './shopFront'
 import { NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, LANTERN_AT, FISH_K, FishLantern } from './lanterns'
-import { RoundLantern } from './roundLantern'
 import { ShoeVases, CAT_STAND_Z, SHOE_CAB_Z, SHOE_CAB_X, ShoeCupboard, CAT_TOP, FELT_TOP, DOOR_CATS, CatStand, CatStandDoors } from './genkan'
 import { COAT_RACK_AT, CoatRack, KASA_AT, KasaStand, RainGearWarm } from './seats'
 import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
@@ -66,13 +65,9 @@ const MENU_BOARD_TURN = 0.35
 const MENU_ROCK = 0.03, MENU_RATTLE = 0.004, MENU_ROCK_FOOT = 0.22
 /** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop)
  * (item 1590: the door's paper lanterns gone; item 1621: one again, over the doorway's middle; item 1622: hung level, swaying) */
-const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '紙糊的魚燈，橫掛門口的屋簷下，隨風輕擺｜開店就亮，告訴街上的人這裡是烤魚店')
-/** (item 1713, the owner's 「要再加一個圓形燈籠」) the round red lantern under the fish, before the head beam: where its bracket's hook is (the
- * way in's frame; the fish's scale, FISH_K), measured from the fish's box and the beam's face (tests/e2e/_flare1712.mjs's door1713, boxes1713: the paper's back 2.3 cm before the door's lattice, its top 4.3 cm under the fish's belly) */
-// (item 1648: hung on the loop at the round 焼魚 lantern's foot (lanterns.tsx's LANTERN_AT, HANG.loop under it), its caps' top where they
-// were (1.595 up), 6 mm further out with that one: its paper 3 cm before the door's head rail)
-const ROUND_AT: [number, number, number] = [-0.12, 1.6139, 0.561]
-const ROUND_LANTERN_SAYS = nameOver('【門口】圓燈籠', '紅紙丸提灯，掛在魚燈下、門的上方，寫著居酒屋｜跟魚燈同一個開關，開店就亮、最後點餐就熄')
+// (item 1748: hung under the round 焼魚 lantern, where the red one was)
+const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '紙糊的魚燈，橫掛在門口焼魚燈籠的下面，隨風輕擺｜開店就亮，告訴街上的人這裡是烤魚店')
+// (item 1748, the owner's 「居酒屋燈籠拿掉」: item 1713's round red lantern under the 焼魚 one taken away, the fish hung in its place)
 
 /**
  * The way in: a noren hanging just past the end of the bar, three panels that sway a little.
@@ -256,12 +251,9 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
             from beside the north wall to the doorway's middle, where the big one hung, its eye screwed up into the eave's middle rafter (item
             1621, the owner's 「這拿掉，你誤會了」: the two item 1590 hung either side of the doorway, under little roofs of their own, taken away);
             item 1622, the owner's 「中間的魚燈籠打橫放」「它需要有飄動感」: hung level, its flank to the street, floating in the street's air,
-            more in the rain (lanterns.tsx: LANTERN_AT, FISH_AT, FishLantern; game/world/fishSway). Its own piece, hanging from the front: moved, the
+            more in the rain (lanterns.tsx: LANTERN_AT, FISH_FROM, FishLantern; item 1748: under the 焼魚 lantern; game/world/fishSway). Its own piece, hanging from the front: moved, the
             front takes it along) */}
         <Movable id="fishlantern" label="魚燈"><group position={LANTERN_AT} scale={FISH_K} {...FISH_LANTERN_SAYS}><FishLantern rain={RAIN_NOW} /></group></Movable>
-        {/* (item 1713, the owner's 「要再加一個圓形燈籠」: a round red paper lantern under the fish, hung from the head beam's face, lit with
-            the door's line (roundLantern.tsx)) */}
-        <Movable id="roundlantern" label="圓燈籠"><group position={ROUND_AT} scale={FISH_K} {...ROUND_LANTERN_SAYS}><RoundLantern /></group></Movable>
       </Movable>
       {/* the sliding door in the doorway (item 410) */}
       <Movable id="genkandoor" label="玄關拉門"><GenkanDoor /></Movable>

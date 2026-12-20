@@ -35,6 +35,18 @@
   35% { transform: scale(1.14); filter: drop-shadow(0 0 6px rgb(79 255 133 / 0.8)); }
   100% { transform: scale(1); }
 }
+@keyframes cash-dip {
+  0% { transform: scale(1); }
+  30% { transform: scale(0.9) translateY(2px); color: #ff5a46; filter: drop-shadow(0 0 6px rgb(255 70 50 / 0.75)); }
+  100% { transform: scale(1); }
+}
+@keyframes cash-out {
+  0% { opacity: 0; transform: translateY(-8px) scale(0.7); }
+  16% { opacity: 1; transform: translateY(0) scale(1.2); }
+  30% { transform: translateY(2px) scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(22px) scale(0.96); }
+}
 @keyframes cash-up {
   0% { opacity: 0; transform: translateY(-6px) scale(0.9); }
   18% { opacity: 1; transform: translateY(0) scale(1.05); }
@@ -43,7 +55,8 @@
 /* the full house (大入り, item 209): a red seal stamped down over the top of the room, its brush letters white, a word under it; held a
    moment, then gone */
 /* (the full house's stamp as an ooiri-bukuro (item 319): a tall red card, its paper's fine fibres, a gold double line round it and gold
-   knots at its corners, 大入 down it in the brush with a gold edge; under it a small seal; it comes down hard with a puff of dust) */
+   knots at its corners, 大入 down it in the brush with a gold edge; under it a small seal; it comes down hard with a puff of dust. Item 1775:
+   the same card for a buff come on, its two characters and its name instead (ui/hud/StampCard), one up at a time) */
 /* (a review just written (item 320): a little card under the sign, its stars filling, then rising away; gold for a good one, plain for a
    middling one, a dusk blue for a poor one) */
 .review-pop {
