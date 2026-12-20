@@ -1,8 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { coinSound } from '@/ui/kit/uiSound'
+import { coinSound, tabSound } from '@/ui/kit/uiSound'
+import { tl, type Lang } from '@/data/i18n'
+import { pickCurrency, useCurrency } from '@/ui/kit/currency'
 import { debtTone } from '@/game/money/debt'
 import { TillGlyph } from '@/ui/panels/TillPanel'
-import { SYMBOL, currencyNow, money, moneyFigure } from '@/data/currency'
+import { CURRENCIES, SYMBOL, money, moneyFigure, type Currency } from '@/data/currency'
 
 /**
  * The cash, top right (item 209, the owner's, 2026-11-16: 「我要讓這遊戲看起來覺得好玩」): money coming in is seen coming in: the figure counts
@@ -14,14 +16,25 @@ import { SYMBOL, currencyNow, money, moneyFigure } from '@/data/currency'
  * (item 366: the till's chip beside it, one capsule with it: what's in the register's drawer, counting up as cash customers pay, a click
  * opening the till's own panel (ui/TillPanel))
  */
+/** the currencies' names, for the symbol's hint (item 1756) */
+const CUR_NAMES: Record<Currency, [string, string, string]> = {
+  NTD: ['新台幣', '台湾ドル', 'Taiwan dollar'], JPY: ['日圓', '日本円', 'Japanese yen'], USD: ['美元', '米ドル', 'US dollar'],
+}
 /** (item 1749) sums paid out this close together (ms) shown as one: a run of clicks on a buy button */
 const LOSS_MERGE_MS = 700
 
-export const CashChip = memo(function CashChip({ cash, title, open, onClick, tillRead, tillOpen = false, onTill, tillTitle = '' }: { cash: number; title: string
+export const CashChip = memo(function CashChip({ cash, title, open, onClick, tillRead, tillOpen = false, onTill, tillTitle = '', lang }: { cash: number; title: string; lang: Lang
   open: boolean; onClick: () => void
   /** what's in the till's drawer (read a few times a second), whether its panel's open, opening it */
   tillRead?: () => number; tillOpen?: boolean; onTill?: () => void; tillTitle?: string }) {
   const shown = useRef(cash)
+  // (item 1756, the owner's 「請直接點選數字前的單位做切換即可」: the symbol before the figure is the currency's switch, a click the next of
+  // the three (NT$, ¥, US$) and round again; the figure itself opens the ledger as before. Item 1738's list by the clock is gone)
+  const cur = useCurrency()
+  const next = CURRENCIES[(CURRENCIES.indexOf(cur) + 1) % CURRENCIES.length]
+  const curTitle = tl(lang, `顯示的貨幣：${CUR_NAMES[cur][0]}（點一下換成${CUR_NAMES[next][0]}）`, `表示する通貨：${CUR_NAMES[cur][1]}（クリックで${CUR_NAMES[next][1]}に）`,
+    `Currency shown: ${CUR_NAMES[cur][2]} (click for ${CUR_NAMES[next][2]})`)
+  const flip = (e: { stopPropagation: () => void; preventDefault: () => void }) => { e.stopPropagation(); e.preventDefault(); pickCurrency(next); tabSound() }
   const num = useRef<HTMLSpanElement>(null), chip = useRef<HTMLButtonElement>(null)
   // (item 1363: in the red, its figure light red, and deep red from NT$-10,000 (game/money/debt): by the figure shown, as it counts)
   const paint = (v: number) => {
@@ -73,7 +86,8 @@ export const CashChip = memo(function CashChip({ cash, title, open, onClick, til
       {tillRead && onTill && <TillChip read={tillRead} open={tillOpen} onClick={onTill} title={tillTitle} />}
       <button ref={chip} type="button" className="money-chip" onClick={onClick} aria-expanded={open} title={title}>
         {/* (each its own key: the figure drawn afresh for its bob, the float for its rise, at each sum come in) */}
-        <b key={`sum-${gain?.key ?? 0}-${loss?.key ?? 0}`} className={`money${gain ? ' is-up' : loss ? ' is-down' : ''}`}><small className="money-cur">{SYMBOL[currencyNow()]}</small><span ref={num} /></b>
+        <b key={`sum-${gain?.key ?? 0}-${loss?.key ?? 0}`} className={`money${gain ? ' is-up' : loss ? ' is-down' : ''}`}><small className="money-cur" role="button" tabIndex={0} title={curTitle} aria-label={curTitle} onClick={flip}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') flip(e) }}>{SYMBOL[cur]}</small><span ref={num} /></b>
         {gain && <span key={`in-${gain.key}`} className="cash-up" aria-hidden="true">+{money(gain.n)}</span>}
         {loss && <span key={`out-${loss.key}`} className="cash-up is-out" aria-hidden="true">−{money(loss.n)}</span>}
       </button>
