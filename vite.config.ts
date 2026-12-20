@@ -149,9 +149,47 @@ function musicList(): Plugin {
   }
 }
 
+/**
+ * (item 1768) Many of the page's own files changed at once (a merge or a fast-forward into this folder while the game's open: the owner's
+ * 12-20 night, 5,331 "hmr invalidate"s in the dev server's log, the modules that can't be Fast Refreshed running their importers again one
+ * after another till parts of the page talked to old copies of others: the door's render hook dropped, the stock panels on old lists, his
+ * nightwear painted on an old copy's material) load the page again whole, once they've all come; one or two saved at a time hot-update as
+ * ever. Counted are only the files the page has loaded (a screenshot or a page another window writes into shots/ is none of them), each once
+ * however often it's written: BURST of them, each within SPAN of the one before
+ */
+function wholeOnBurst(): Plugin {
+  const BURST = 3, SPAN = 350
+  const seen = new Map<string, number>()
+  let reload: ReturnType<typeof setTimeout> | null = null
+  return {
+    name: 'whole-on-burst',
+    apply: 'serve',
+    async hotUpdate({ file, modules }) {
+      if (this.environment.name !== 'client' || !modules.length) return
+      seen.set(file, Date.now())
+      // (a moment for the rest of a merge's files to come)
+      await new Promise((r) => setTimeout(r, SPAN))
+      const now = Date.now()
+      for (const [f, t] of seen) if (now - t > SPAN * 3) seen.delete(f)
+      if (seen.size < BURST && !reload) return
+      // (each further one puts the reload off a moment: it goes once, after the last)
+      if (reload) clearTimeout(reload)
+      const env = this.environment
+      reload = setTimeout(() => {
+        reload = null
+        const n = seen.size
+        seen.clear()
+        env.logger.info(`whole-on-burst: ${n} files at once, the page loaded again whole`, { timestamp: true })
+        env.hot.send({ type: 'full-reload' })
+      }, SPAN)
+      return []
+    },
+  }
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? `/${REPO}/` : '/',
-  plugins: [react(), blenderBridge(), bootLook(), noDevMaps(), musicList()],
+  plugins: [react(), blenderBridge(), bootLook(), noDevMaps(), musicList(), wholeOnBurst()],
   // (the game's version, shown on the about tab: up 0.01 with every push to main, gameVersion above)
   // (and, built, each model's and picture's content hash: scene/render/assetVersions)
   define: { __GAME_VERSION__: JSON.stringify(gameVersion()), __ASSET_HASH__: JSON.stringify(command === 'build' ? assetHashes() : {}) },
