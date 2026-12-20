@@ -28,6 +28,7 @@ import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, s
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
 import type { StoolRest } from '@/game/staff/stoolTidy'
+import type { WaterTap } from '@/game/service/waterCups'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
@@ -135,7 +136,8 @@ export type Shown = { payK?: number;
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
    * meanwhile, they do once they're back */
   // (item 1293: `treat`, a child's for a drink on the house, to calm them)
-  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean }
+  // (item 1717: for a cup of water, the tap it's filled at and whether it's taken back to their seat)
+  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap; keep?: boolean }
   /** what they've fetched from the fridge, stood by their plate */
   drink?: DrinkId
   leaving?: boolean

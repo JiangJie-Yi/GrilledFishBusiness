@@ -1,14 +1,19 @@
 """The water dispenser (飲水機, item 1717, the owner's: 「這邊放一個飲水機」「要給客人裝水及喝水的地方」): a standing hot-and-cold one of
 the kind every shop in Taiwan has, for the customers to help themselves to a cup of water. White body on a dark plinth, plumbed in (a
 hose from its back to a stop valve on the wall: its water through the shop's meter), a grey lid on top, a recess in its front with two taps (hot, red, on the left; cold, blue, on the right) over a drip tray,
-the panel over them painted by the game (scene: the words in the language on screen); a tube of paper cups at its right side, a bin for
-the used ones beside it, and one paper cup on its own for a hand to hold.
+the panel over them painted by the game (scene: the words in the language on screen). Beside it on its right a little wooden stand for the
+cups (item 1717, Origin's brief: clean cups beside it, and a place to put the used ones, stacked): stainless tumblers, the usual in a
+Taiwanese eatery, washed and used again; on the stand's top a tray where the clean ones stand upside down in two stacks, and a tub the
+used ones go into, nested; the stand's front says which is which (the game's picture). The cups themselves are drawn by the game (as many
+as there are), from the one "Cup" here.
 
 Nodes (three's frame: y up, its front toward +z, its foot's middle at the origin, its back at z = -D/2):
 - "DispBody" (white enamel), "DispPlinth", "DispRecess" (the dark back of the recess), "DispTray" (the drip tray, its grille painted),
-  "DispPanel" (the panel's face: UVs 0..1 over it, its picture the game's), "DispTapHot", "DispTapCold" (the paddles), "DispNozzle",
-  "DispLid", "DispFeed" and "DispValve" (the hose and the stop valve on the wall, WALL_GAP behind its back), "DispCupTube" (clear), "DispCupStack" (the cups in it), "DispBracket"
-- "CupBin" (the used cups' bin, beside it, its own foot at the origin's level) and "PaperCup" (a cup on its own, foot at its origin)
+  "DispPanel" (the panel's face: the picture's top 60 %, the game's), "DispTapHot", "DispTapWarm", "DispTapCold" (the paddles: hot, warm,
+  cold, left to right), "DispNozzleHot/Warm/Cold", "DispLid", "DispFeed" and "DispValve" (the hose and the stop valve on the wall,
+  WALL_GAP behind its back)
+- "CupStand" (the wooden stand beside it), "CupTray" (its tray for the clean cups), "CupTub" (the used cups' tub), "CupSignClean" and
+  "CupSignUsed" (the words on the stand's front: the picture's next two fifths), "Cup" (one stainless tumbler, its foot at its origin)
 
 Run:
     blender -b --factory-startup --python blender/waterdispenser.py -- <project path> [preview.png]
@@ -33,8 +38,10 @@ W, D, H = 0.31, 0.33, 0.95
 PLINTH = 0.05
 REC_Y0, REC_Y1, REC_W, REC_D = 0.40, 0.62, 0.24, 0.07
 PANEL_Y0, PANEL_Y1 = 0.66, 0.78
-TAP_X = 0.055
-BIN_X = W / 2 + 0.17
+TAP_X = 0.07
+# (the cups' stand: beside it on its right, as deep as its body less its plinth's lip, to a little lower than its drip tray's top)
+ST_X0, ST_X1, ST_Z0, ST_Z1, ST_H = W / 2 + 0.03, W / 2 + 0.39, -0.14, 0.14, 0.62
+CUP_H = 0.085
 
 
 def P(x, y, z):
@@ -101,13 +108,13 @@ def box(name, x0, x1, y0, y1, z0, z1, mat):
     return mesh_of(name, bm, mat)
 
 
-def quad(name, pts, mat):
-    """one face (three's frame), UVs from its first corner: (0,0) (1,0) (1,1) (0,1)"""
+def quad(name, pts, mat, v=(0.0, 1.0)):
+    """one face (three's frame), UVs from its first corner: (0,0) (1,0) (1,1) (0,1), v squeezed into `v` (a strip of the picture)"""
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
     f = bm.faces.new([bm.verts.new(P(*p)) for p in pts])
     for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-        lp[uvl].uv = uv
+        lp[uvl].uv = (uv[0], v[0] + uv[1] * (v[1] - v[0]))
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -127,9 +134,10 @@ M = {
     "hot": pbr("DispHotRed", (0.82, 0.12, 0.1), rough=0.4),
     "cold": pbr("DispColdBlue", (0.1, 0.36, 0.8), rough=0.4),
     "nozzle": pbr("DispNozzleSteel", (0.75, 0.76, 0.78), rough=0.3, metal=1.0),
-    "clear": pbr("DispTubeClear", (0.85, 0.92, 0.97), rough=0.15),
-    "cup": pbr("DispPaperCup", (0.97, 0.97, 0.95), rough=0.7),
-    "bin": pbr("DispBinGrey", (0.42, 0.45, 0.48), rough=0.55),
+    "warm": pbr("DispWarmOrange", (0.95, 0.55, 0.12), rough=0.4),
+    "cup": pbr("CupSteel", (0.8, 0.82, 0.84), rough=0.3, metal=1.0),
+    "wood": pbr("CupStandWood", (0.42, 0.27, 0.15), rough=0.6),
+    "tub": pbr("CupTubGrey", (0.5, 0.55, 0.58), rough=0.5),
 }
 parts = []
 
@@ -147,16 +155,15 @@ parts.append(box("DispHood", -REC_W / 2, REC_W / 2, REC_Y1 - 0.035, REC_Y1, fron
 # ---- the panel over the recess: its face 3 mm proud of the body, its picture the game's
 parts.append(box("DispPanelBox", -0.12, 0.12, PANEL_Y0, PANEL_Y1, front - 0.01, front + 0.004, M["body"]))
 parts.append(quad("DispPanel", [(-0.115, PANEL_Y0 + 0.005, front + 0.0055), (0.115, PANEL_Y0 + 0.005, front + 0.0055),
-                                (0.115, PANEL_Y1 - 0.005, front + 0.0055), (-0.115, PANEL_Y1 - 0.005, front + 0.0055)], M["panel"]))
+                                (0.115, PANEL_Y1 - 0.005, front + 0.0055), (-0.115, PANEL_Y1 - 0.005, front + 0.0055)], M["panel"], (0.4, 1.0)))
 # ---- the drip tray at the recess's foot: a grey slab standing out, its top's grille painted by the game too (on the panel's picture's
 # foot); and the two taps: a steel nozzle down out of the hood each side, a paddle in its colour in front of it
 parts.append(box("DispTray", -REC_W / 2 + 0.01, REC_W / 2 - 0.01, REC_Y0 - 0.012, REC_Y0 + 0.02, front, front + REC_D + 0.02, M["tray"]))
-for sd, mat, name in ((-1, "hot", "DispTapHot"), (1, "cold", "DispTapCold")):
+for sd, mat, kind in ((-1, "hot", "Hot"), (0, "warm", "Warm"), (1, "cold", "Cold")):
     x = sd * TAP_X
-    parts.append(lathe(f"DispNozzle{'Hot' if sd < 0 else 'Cold'}", [(0.011, REC_Y1 - 0.075), (0.011, REC_Y1 - 0.04), (0.016, REC_Y1 - 0.034)], 8,
+    parts.append(lathe(f"DispNozzle{kind}", [(0.01, REC_Y1 - 0.075), (0.01, REC_Y1 - 0.04), (0.014, REC_Y1 - 0.034)], 8,
                        M["nozzle"], at=(x, 0.0, front + REC_D - 0.032)))
-    # (the paddle: pushed back to pour; a rounded slab hanging from the hood's lip, in front of the nozzle)
-    parts.append(box(name, x - 0.022, x + 0.022, REC_Y1 - 0.085, REC_Y1 - 0.034, front + REC_D - 0.012, front + REC_D + 0.004, M[mat]))
+    parts.append(box(f"DispTap{kind}", x - 0.02, x + 0.02, REC_Y1 - 0.085, REC_Y1 - 0.034, front + REC_D - 0.012, front + REC_D + 0.004, M[mat]))
 
 # ---- its top: plumbed in (no bottle on it: every cup drawn goes through the shop's water meter, item 1716), a grey lid over the tanks set
 # into the body's top, 2 mm proud of it, its front edge rounded down a little
@@ -167,21 +174,19 @@ WALL_GAP = 0.068
 parts.append(box("DispFeed", 0.083, 0.097, 0.113, 0.127, -D / 2 - WALL_GAP + 0.012, -D / 2 + 0.01, M["body"]))
 parts.append(box("DispValve", 0.09 - 0.025, 0.09 + 0.025, 0.12 - 0.03, 0.12 + 0.03, -D / 2 - WALL_GAP + 0.002, -D / 2 - WALL_GAP + 0.014, M["nozzle"]))
 
-# ---- the paper cups: a clear tube on a bracket at its right side, the cups stacked in it (their lips a ring each, painted on the stack)
-tx, tz, ty0, ty1 = W / 2 + 0.05, 0.06, 0.46, 0.8
-parts.append(box("DispBracket", W / 2 - 0.002, tx - 0.03, ty1 - 0.05, ty1 - 0.02, tz - 0.012, tz + 0.012, M["plinth"]))
-parts.append(lathe("DispCupTube", [(0.042, ty0), (0.042, ty1)], 16, M["clear"], at=(tx, 0.0, tz), cap0=False, cap1=False))
-parts.append(lathe("DispCupStack", [(0.031, ty0 + 0.012), (0.036, ty0 + 0.02), (0.036, ty1 - 0.03), (0.033, ty1 - 0.02)], 12, M["cup"],
-                   at=(tx, 0.0, tz), v_scale=12))
-
-# ---- the bin for the used cups, standing beside it on the floor: a grey drum, its lid a shallow dome with a round mouth
-parts.append(lathe("CupBin", [(0.1, 0.0), (0.11, 0.025), (0.11, 0.37), (0.085, 0.39), (0.045, 0.385)], 16, M["bin"],
-                   at=(BIN_X, 0.0, 0.0), cap1=False))
-# (the dark of its mouth, a little in from the lid's rim (in front of the inside, never in a face's plane))
-parts.append(lathe("CupBinMouth", [(0.045, 0.374)], 16, M["recess"], at=(BIN_X, 0.0, 0.0), cap0=True, cap1=False))
-
-# ---- a paper cup on its own (for a hand, and the ones left about): 12 round, its rolled lip, its foot shut
-cup = lathe("PaperCup", [(0.026, 0.0), (0.035, 0.075), (0.037, 0.078), (0.036, 0.081)], 12, M["cup"], cap1=False)
+# ---- the cups' stand (item 1717)
+# (the cups' stand: a little wooden cabinet, its top's edge rounded; on it the clean cups' tray (left) and the used cups' tub (right))
+parts.append(chunky_box("CupStand", ST_X0, ST_X1, -ST_Z1, -ST_Z0, 0.0, ST_H, 0.012, 2, M["wood"], M["wood"], bottom=False))
+TRAY_X0, TRAY_X1 = ST_X0 + 0.015, ST_X0 + 0.185
+parts.append(box("CupTray", TRAY_X0, TRAY_X1, ST_H, ST_H + 0.012, -0.075, 0.095, M["tub"]))
+TUB_X = ST_X1 - 0.095
+parts.append(lathe("CupTub", [(0.07, 0.0), (0.08, 0.075), (0.066, 0.008)], 16, M["tub"], at=(TUB_X, ST_H, 0.01)))
+# (the words on its front, under each: 2 mm off the stand's face)
+sz = ST_Z1 + 0.002
+parts.append(quad("CupSignClean", [(TRAY_X0, 0.47, sz), (TRAY_X1, 0.47, sz), (TRAY_X1, 0.55, sz), (TRAY_X0, 0.47 + 0.08, sz)], M["panel"], (0.2, 0.4)))
+parts.append(quad("CupSignUsed", [(TUB_X - 0.085, 0.47, sz), (TUB_X + 0.085, 0.47, sz), (TUB_X + 0.085, 0.55, sz), (TUB_X - 0.085, 0.55, sz)], M["panel"], (0.0, 0.2)))
+# (one stainless tumbler, open at the top: out and up its side, over its lip, down inside to its floor)
+cup = lathe("Cup", [(0.029, 0.0), (0.0385, CUP_H), (0.0345, CUP_H - 0.001), (0.027, 0.006)], 12, M["cup"])
 cup.location = (0.0, 0.0, 0.0)
 parts.append(cup)
 
@@ -192,7 +197,7 @@ for o in parts:
 tri = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in parts}
 print("DISPENSER_TRIS", sum(tri.values()), tri)
 if PREVIEW:
-    target = P(0.08, 0.7, 0)
+    target = P(0.2, 0.6, 0)
     cam = bpy.data.objects.new("PreviewCam", bpy.data.cameras.new("PreviewCam"))
     bpy.context.collection.objects.link(cam)
     cam.location = P(1.1, 1.3, 2.2)
