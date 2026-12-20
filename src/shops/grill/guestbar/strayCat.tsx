@@ -61,7 +61,7 @@ import { HOVER, glowOff, glowOn } from '@/scene/interact/hoverGlow'
 import { FIGURE_CURSOR, aimTip, setTip } from '@/scene/interact/hoverTip'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { Glyph } from '@/ui/art/GameIcons'
-import { glyphCursor, glyphPicture } from '@/ui/art/glyphs'
+import { cursorOf, cursorPicture, setCursor } from '@/scene/interact/cursors'
 import { CAT_FEED, CAT_PET } from '@/shops/grill/bar'
 import { PET_STAND, PET_WAIT_MOST, petLen, petSide } from '@/game/world/catPet'
 import { SHOP } from '@/game/world/shopState'
@@ -111,15 +111,16 @@ const catTipDry = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，在屋簷
 const catTipPerch = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，跳到子母垃圾桶的蓋子上歇著`
 /** (item 1376, the owner's 「野貓可以手動拖曳，cursor會呈現手的符號」「就是另外設計過的那種」「可以把貓拎起來」) what its tag adds while it
  * can be taken up; the pointer's own pictures over it: the open hand, and closed on its scruff as it's held (the owner's hands, as over him:
- * ui/art/glyphs) */
+ * ui/art/glyphs; item 1672: the game's own set, scene/interact/cursors) */
 const LIFT_HINT = '｜按住可以拎起來'
-const CURSOR_GRAB = glyphCursor('handOpen', [8, 8])
+const CURSOR_GRAB = 'grab' as const
 /** (item 1376) while it's held, the closed hand drawn holding its scruff, the pointer's own picture hidden (none on the page: it can't hang
  * as low as the pointer can be put, on the ground at its feet, and the hand held below it read as not holding it at all: measured, a street
  * seen low, its scruff 280 px over the pointer): the closed hand's picture (glyphs' handFist, as the pointer's own is over the boss held), its
  * size, and the foot of the fist under its knuckles, the middle of its lower edge (px of it: 9.1 and 14.8 of its 16, a unit in from the
- * picture's edge), set where it holds it */
-const HAND_PX = 32, HAND_FOOT_X = Math.round((10.1 * HAND_PX) / 18), HAND_FOOT_Y = Math.round((15.8 * HAND_PX) / 18)
+ * picture's edge), set where it holds it (item 1672: the game's own closed hand, scene/interact/cursors' hold, drawn at 2x for a sharp edge
+ * on a high-density screen: the foot of its folded fingers, 17 and 27 of its 32) */
+const HAND_PX = 32, HAND_FOOT_X = 17, HAND_FOOT_Y = 27
 let handPic: HTMLDivElement | null = null
 /** the hand drawn on the page (made once, kept over a hot update: found again by its id), shown at a point of the page (px) or not */
 function handAt(sx: number | null, sy = 0) {
@@ -130,7 +131,7 @@ function handAt(sx: number | null, sy = 0) {
     handPic = document.createElement('div')
     handPic.id = 'cat-hand'
     handPic.style.cssText = `position:fixed;left:0;top:0;width:${HAND_PX}px;height:${HAND_PX}px;pointer-events:none;z-index:2147483000;`
-      + `background:url("${glyphPicture('handFist', HAND_PX)}") no-repeat;display:none`
+      + `background:url("${cursorPicture('hold', 2)}") 0 0/${HAND_PX}px ${HAND_PX}px no-repeat;display:none`
     document.body.appendChild(handPic)
   }
   if (sx === null) { handPic.style.display = 'none'; return }
@@ -1341,10 +1342,10 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const el = overEl.current
     if (on) {
       glowOn(fig.body)
-      if (el?.style) { el.style.cursor = CURSOR_GRAB; FIGURE_CURSOR.cursor = CURSOR_GRAB }
+      if (el?.style) { setCursor(el, CURSOR_GRAB); FIGURE_CURSOR.cursor = CURSOR_GRAB }
     } else {
       glowOff(fig.body)
-      if (el?.style && el.style.cursor === CURSOR_GRAB) el.style.cursor = ''
+      if (cursorOf(el) === CURSOR_GRAB) setCursor(el, '')
       if (FIGURE_CURSOR.cursor === CURSOR_GRAB) FIGURE_CURSOR.cursor = ''
     }
   }
@@ -1383,8 +1384,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       // (the pointer's own picture hidden while it's held: the closed hand drawn on its scruff instead (handAt, liftOn), first where it's
       // pressed)
       FIGURE_CURSOR.cursor = 'none'
-      if (el?.style) el.style.cursor = 'none'
-      document.body.style.cursor = 'none'
+      setCursor(el, 'none')
+      setCursor(document.body, 'none')
       handAt(ne.clientX, ne.clientY)
       const move = (ev: PointerEvent) => { h.px = ev.clientX; h.py = ev.clientY }
       const up = () => h.off?.()
@@ -1398,8 +1399,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
         HOVER.carry = false
         // (let go: the hand drawn on it gone, the pointer's own back where the pointer is)
         handAt(null)
-        document.body.style.cursor = ''
-        if (h.el?.style && h.el.style.cursor === 'none') h.el.style.cursor = ''
+        setCursor(document.body, '')
+        if (cursorOf(h.el) === 'none') setCursor(h.el, '')
         if (FIGURE_CURSOR.cursor === 'none') FIGURE_CURSOR.cursor = ''
       }
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)

@@ -89,6 +89,7 @@ import { MODEL_LEN, MODEL_R, useBinchotan } from '@/shops/grill/kitchen/binchota
 import { coalLayer, coalLook, type CoalLook } from '@/shops/grill/kitchen/coalLayer'
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
+import { setCursor } from '@/scene/interact/cursors'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { crowdFor, plateFor, plateSpotFor, servedBoost, servedVary, type PlateSpot } from '@/game/service/plateSize'
 import { CREW_LOAD, GAZE, ON_DUTY, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
@@ -3480,7 +3481,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const el = gl.domElement
     if (!active) {
       hovered.current = null
-      el.style.cursor = ''
+      setCursor(el, '')
       return
     }
     const pointer = { x: 0, y: 0 }
@@ -3621,7 +3622,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (only its own tag is cleared here: the scene's other things set theirs through the pointer events)
       if (!tool && !p && !soup && !dec && cont) { setTip(CONTAINER_TIP(cont, TRAY_SWAP.k > 0.5)); ownTip = true } else if (ownTip) { setTip(null); ownTip = false }
       // (a person under the pointer keeps their own (FigureHit, item 643: the owner's hand over him asleep, put back here on the next move))
-      if (!figureCursorOn(el)) el.style.cursor = tool || dec ? 'grab' : p || soup ? 'pointer' : pickContainer() ? 'grab' : POINTER_HINT.hand ? 'pointer' : ''
+      // (item 1672: the game's own pointers, scene/interact/cursors: the open hand over what's taken up, the pointing one over what's clicked)
+      if (!figureCursorOn(el)) setCursor(el, tool || dec ? 'grab' : p || soup ? 'point' : pickContainer() ? 'grab' : POINTER_HINT.hand ? 'point' : '')
     }
     const onDown = (e: PointerEvent) => {
       down = { x: e.clientX, y: e.clientY }
@@ -3651,7 +3653,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           setDecorTip(null)
           if (controls) controls.enabled = false
           document.body.classList.add('is-carrying')
-          el.style.cursor = 'grabbing'
+          setCursor(el, 'hold')
           holdDecor(e)
           window.addEventListener('pointermove', holdDecor)
           window.addEventListener('pointerup', dropDecor, { once: true })
@@ -3688,7 +3690,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         base: tool.node.position.clone(), t: 0, on: null, dwell: 0, since: DAB_EVERY, dabbed: new Set(), acc: 0, tick: 0 }
       if (tool.kind === 'salt') setSaltInHand(true)
       if (controls) controls.enabled = false
-      el.style.cursor = 'grabbing'
+      setCursor(el, 'hold')
       document.body.classList.add('is-carrying')
       setToolLabel(null)
       carry(e)
@@ -3722,7 +3724,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       drag.current = null
       setSaltInHand(false)
       if (controls) controls.enabled = true
-      el.style.cursor = ''
+      setCursor(el, '')
       setHover(null)
     }
     /** the crate of charcoal or the fan under the pointer */
@@ -3824,7 +3826,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       held.current = null
       if (controls) controls.enabled = true
-      el.style.cursor = ''
+      setCursor(el, '')
     }
     /** the plate / dish / basket under the pointer, by the container key its group carries */
     const pickContainer = () => {
@@ -4059,7 +4061,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       hoveredTool.current = null
       setToolLabel(null)
       setHover(null)
-      el.style.cursor = ''
+      setCursor(el, '')
     }
     el.addEventListener('pointermove', onMove)
     el.addEventListener('pointerdown', onDown)

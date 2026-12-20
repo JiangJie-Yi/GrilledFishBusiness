@@ -89,7 +89,7 @@ import { heardAt } from '@/game/staff/crewMood'
 import { crewPace, holdFor, typedMs } from '@/game/world/speechPace'
 import { Typed } from '@/ui/kit/Typed'
 import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
-import { glyphCursor } from '@/ui/art/glyphs'
+import { cursorOf, setCursor } from '@/scene/interact/cursors'
 import { Glyph } from '@/ui/art/GameIcons'
 /** the skin's own colour on a figure (its BossSkin material's) */
 const skinOf = (r: THREE.Object3D) => {
@@ -118,7 +118,8 @@ const pick3 = (zh: string, ja: string, en: string) => { const l = document.docum
 /** (item 1359) the prayer he said last, of each kind (its index in data/bossLines' PRAYERS): not the same one next time */
 const PRAYED: Record<'morning' | 'night' | 'quiet' | 'lean', number> = { morning: -1, night: -1, quiet: -1, lean: -1 }
 /** the hands over him (item 624, the owner's 「hover 會變成手的符號，需另外設計 cursor」): shaking him awake, taking hold, holding him up */
-const CURSOR_SHAKE = glyphCursor('handShake', [8, 8]), CURSOR_GRAB = glyphCursor('handOpen', [8, 8]), CURSOR_HOLD = glyphCursor('handFist', [8, 8])
+// (item 1672: the game's own pointers (scene/interact/cursors): asleep, the hand that shakes him; to be taken up, the open hand; carried, the fist)
+const CURSOR_SHAKE = 'shake' as const, CURSOR_GRAB = 'grab' as const, CURSOR_HOLD = 'hold' as const
 /** (item 624) how long he stirs, woken with nothing to get up for, before he's off again (ms); (item 635) how high he's held off the floor
  * as he's carried (his parent's units); how near his round's line he must be let down to stand there (else he's put back where he was) */
 const STIR_MS = 2600, CARRY_UP = 0.16
@@ -5793,16 +5794,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (AWAY_RULE.on) OWNER_GRILL.seenAt = -1e9
     if (controls) controls.enabled = false
     GRABBING.on = true
-    if (el?.style) el.style.cursor = CURSOR_HOLD
-    document.body.style.cursor = CURSOR_HOLD
+    setCursor(el, CURSOR_HOLD)
+    setCursor(document.body, CURSOR_HOLD)
     const move = (ev: PointerEvent) => { const c = carry.current; if (c) { c.px = ev.clientX; c.py = ev.clientY } }
     const up = () => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
       if (controls) controls.enabled = true
       GRABBING.on = false
       endDrop()
-      document.body.style.cursor = ''
-      if (el?.style && el.style.cursor === CURSOR_HOLD) el.style.cursor = ''
+      setCursor(document.body, '')
+      if (cursorOf(el) === CURSOR_HOLD) setCursor(el, '')
       const c = carry.current
       if (!c) return
       // (item 652, the owner's 「老闆被拖曳是可以放下位置的」: he comes down where he's let go, or the nearest place round it he'd stand clear
