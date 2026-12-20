@@ -149,8 +149,10 @@ export function doorPicture(): Picture {
   const lens = new THREE.PerspectiveCamera(LENS.fov, PIC_W / PIC_H, LENS.near, LENS.far)
   const size = new THREE.Vector3(), clear = new THREE.Color()
   const canvas = document.createElement('canvas')
-  canvas.width = PIC_W; canvas.height = PIC_H
+  // (item 1736: its words at twice the picture's dots each way, sharper over it; drawn in the picture's dots)
+  canvas.width = PIC_W * 2; canvas.height = PIC_H * 2
   const g = canvas.getContext('2d')!
+  g.scale(2, 2)
   const words = new THREE.CanvasTexture(canvas)
   // (its dots as they're written, as the picture's are; laid over it by their own see-through)
   words.colorSpace = THREE.NoColorSpace

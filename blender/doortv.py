@@ -82,6 +82,9 @@ M = {
     "chin": pbr("TvChin", lin("#33373c"), rough=0.4),
     "metal": pbr("TvMetal", lin("#50555a"), rough=0.5, metal=0.3),
     "screen": pbr("TvScreen", lin("#0b0f13"), rough=0.15),
+    # (item 1736: the tuner box's dark display and its power light (the game draws the light unlit))
+    "show": pbr("TvBoxShow", lin("#24565a"), rough=0.15),
+    "led": pbr("TvLed", lin("#6dffa0"), rough=0.3),
 }
 parts = []
 
@@ -212,6 +215,26 @@ for side in (-1, 1):
         [f00, b00, b10, f10],          # its foot
     ]
 make("TvMount", M["metal"], mount, tip=False)
+
+# ---- (item 1736, the owner's 「機上盒也要畫」) the cable's tuner box, on a little black shelf on the board beside the set: on the side
+# away from the set's picture's right (+x here is the room's left of it as hung: the board there 37 cm clear past the set's edge, over the
+# exit sign under the beam), its top 6 cm under the bracket's middle, its webs' feet 1.7 cm over the band's foot rail behind the set (the
+# rail 1.5 cm proud of the board). In the bracket's frame,
+# not tipped: the shelf's plate from the board out 15 cm, two webs under it (3 mm thick, their slant edge closed); the box 20 x 3.5 x 13 cm on it, its display and light toward
+# the room
+SHELF_X = (-0.785, -0.555)
+SHELF_Y, SHELF_T, SHELF_D = -0.06, 0.004, 0.15
+WEB = 0.05
+make("TvShelf", M["metal"], box(SHELF_X[0], SHELF_X[1], SHELF_Y - SHELF_T, SHELF_Y, 0.0003, SHELF_D, skip="K")
+     + [f for x in (SHELF_X[0] + 0.02, SHELF_X[1] - 0.02) for f in (
+         [(x, SHELF_Y - SHELF_T, 0.0003), (x, SHELF_Y - SHELF_T - WEB, 0.0003), (x, SHELF_Y - SHELF_T, WEB + 0.02)],
+         [(x + 0.003, SHELF_Y - SHELF_T, 0.0003), (x + 0.003, SHELF_Y - SHELF_T, WEB + 0.02), (x + 0.003, SHELF_Y - SHELF_T - WEB, 0.0003)],
+         [(x, SHELF_Y - SHELF_T, WEB + 0.02), (x + 0.003, SHELF_Y - SHELF_T, WEB + 0.02), (x + 0.003, SHELF_Y - SHELF_T - WEB, 0.0003), (x, SHELF_Y - SHELF_T - WEB, 0.0003)])], tip=False)
+BX0, BX1, BY0, BY1, BZ0, BZ1 = SHELF_X[0] + 0.015, SHELF_X[1] - 0.015, SHELF_Y + 0.0005, SHELF_Y + 0.0355, 0.008, 0.138
+make("TvBox", M["case"], box(BX0, BX1, BY0, BY1, BZ0, BZ1), tip=False)
+make("TvBoxShow", M["show"], [[(BX0 + 0.03, BY0 + 0.009, BZ1 + 0.0008), (BX0 + 0.095, BY0 + 0.009, BZ1 + 0.0008),
+                                (BX0 + 0.095, BY1 - 0.009, BZ1 + 0.0008), (BX0 + 0.03, BY1 - 0.009, BZ1 + 0.0008)]], tip=False)
+make("TvLed", M["led"], box(BX1 - 0.022, BX1 - 0.016, BY0 + 0.015, BY0 + 0.021, BZ1, BZ1 + 0.0015, skip="K"), tip=False)
 
 root = bpy.data.objects.new("DoorTv", None)
 bpy.context.collection.objects.link(root)

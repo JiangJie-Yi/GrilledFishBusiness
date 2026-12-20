@@ -22,7 +22,7 @@ import { showName, tvClicked, tvRedraws, tvSet, tvShowAt, tvTick, tvWish, type T
 import { handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { tvSwitchSound } from '@/shops/grill/sounds/restroomSound'
-import { PIC_H, PIC_W, TICK_LABEL, TICK_SPEED, TICK_W, drawDoorTv, drawOff, makeTicker, tickerOn, tickerSay } from './doorTvShows'
+import { PIC_H, PIC_W, PIX, TICK_LABEL, TICK_SPEED, TICK_W, drawDoorTv, drawOff, makeTicker, tickerOn, tickerSay } from './doorTvShows'
 
 const TV_URL = import.meta.env.BASE_URL + 'models/doorTv.glb'
 useGLTF.preload(TV_URL)
@@ -45,6 +45,8 @@ const toonOf = (src: THREE.MeshStandardMaterial) => {
   }
   return t
 }
+/** (item 1736) the tuner box's power light, lit */
+const LED_MAT = new THREE.MeshBasicMaterial({ color: '#8affb4' })
 /** the pointer's box round it: not drawn */
 const HIT_MAT = new THREE.MeshBasicMaterial({ visible: false })
 const langNow = (): Lang => { const l = document.documentElement.lang; return l.startsWith('ja') ? 'ja' : l.startsWith('en') ? 'en' : 'zh' }
@@ -73,13 +75,13 @@ export const DoorTv = memo(function DoorTv() {
     r.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
-      m.material = toonOf(m.material as THREE.MeshStandardMaterial)
+      m.material = m.name === 'TvLed' ? LED_MAT : toonOf(m.material as THREE.MeshStandardMaterial)
       m.castShadow = false
       m.receiveShadow = true
     })
     // (the pointer's box: round the panel as it hangs, tipped, and its bracket)
     const hit = new THREE.Box3().setFromObject(r)
-    inkModel(r, (m) => /^Tv(Chin|Mount)$/.test(m.name), { width: 0.004, weld: true })
+    inkModel(r, (m) => /^Tv(Chin|Mount|Shelf|BoxShow|Led)$/.test(m.name), { width: 0.004, weld: true })
     // (item 1649: the bracket merged by itself, apart from the set: merged with it, the pointer's glow lit them both (item 1633's rule: the
     // set's panel only); where it was, the model's root at the origin)
     const mount = new THREE.Group()
@@ -99,12 +101,15 @@ export const DoorTv = memo(function DoorTv() {
   // (its two pictures: the screen's, the ticker's strip's; laid on as the model's pictures are, from their top down)
   const pic = useMemo(() => {
     const canvas = document.createElement('canvas')
-    canvas.width = PIC_W; canvas.height = PIC_H
+    canvas.width = PIC_W * PIX; canvas.height = PIC_H * PIX
     const g = canvas.getContext('2d')!
+    g.scale(PIX, PIX)
     drawOff(g)
     const tex = new THREE.CanvasTexture(canvas)
     tex.colorSpace = THREE.SRGBColorSpace
     tex.flipY = false
+    // (item 1736: 1024 across, kept so where pictures are held at half (a Mac))
+    tex.userData.capScale = 2
     const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })
     const tk = makeTicker()
     const tickTex = new THREE.CanvasTexture(tk.canvas)

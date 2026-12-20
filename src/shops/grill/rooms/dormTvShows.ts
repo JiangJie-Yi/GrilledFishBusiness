@@ -7,6 +7,9 @@ type G = CanvasRenderingContext2D
 /** the canvas's size (the screen's 0.63 by 0.35 of the room's metres: 16 by 9 near enough) */
 export const TV_W = 288
 export const TV_H = 160
+/** (item 1736, the owner's 「電視品質提升，樓上與樓下都要」: 288 dots across a 0.79 m screen blurred its words) its canvas twice as many dots
+ * each way, the drawing as it was (scaled by this as it's made) */
+export const TV_PIX = 2
 const W = TV_W, H = TV_H
 
 /** each channel's name (the set's tag says it) and the colour its picture throws about it (the glow round the set) */
