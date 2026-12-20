@@ -124,6 +124,15 @@ export const CURSOR_KINDS = Object.keys(ART) as CursorKind[]
 /** the plain pointer after each picture, where a picture's not taken */
 const FALLBACK: Record<CursorKind, string> = { point: 'pointer', talk: 'pointer', look: 'pointer', grab: 'grab', hold: 'grabbing', no: 'not-allowed',
   climb: 'pointer', shake: 'pointer' }
+/**
+ * Whether the game's own pictures are put up as the pointer (item 1672's set). Item 1776, the owner's 「剛剛看一下遊戲 cursor 整個亂掉」 and
+ * 「可以先改回原本的，然後再重新繪製一套新版的來套上，cursor icon 的放大鏡別亂用」: off, the pointers as they were before it, the browser's own
+ * (each kind's plain one, FALLBACK: the pointing hand over what a click does something with, the open and closed hand over what's taken up
+ * and while it's carried, no entry), and over what's only named nothing at all (the plain arrow: no magnifier). The new set (item 1763) goes
+ * on by turning this on again, the magnifier only where there's nothing to do but read. Its pictures are still drawn for the page where the
+ * pointer itself can't be (strayCat's hand as it strokes the cat: cursorPicture).
+ */
+export const GAME_CURSORS: boolean = false
 
 /** a picture's point in the 32 px it's shown at (whole px) */
 export function cursorHot(kind: CursorKind): [number, number] {
@@ -222,14 +231,16 @@ export function cursorKit(draw: (kind: CursorKind, scale: number) => string = dr
 }
 
 const KIT = cursorKit()
+/** (item 1776) the pointers put up: the game's own pictures, or (GAME_CURSORS off) a kit that draws none, each kind its plain pointer */
+const SHOWN = GAME_CURSORS ? KIT : cursorKit(() => '', () => '')
 /** an element's pointer set to one of the game's (the canvas's, or the page's body under it), or '' back to the browser's */
-export const setCursor = KIT.set
+export const setCursor = SHOWN.set
 /** the kind an element's pointer is set to ('' none) */
 export const cursorOf = KIT.of
 /** a kind's picture (a PNG's data url, 32 px at 1, 48 at 1.5, 64 at 2): drawn on the page where the pointer itself can't be (strayCat's hand) */
 export const cursorPicture = KIT.picture
 /** The magnifier over what's only named, nothing to do with it (bar's nameOver, hoverTip's shownOver and whoOver): the page's body's, under
  * any other: it's put up only where there's no other pointer, and the canvas's own (set over whatever's under the pointer) covers it */
-export const lookOn = () => { if (typeof document !== 'undefined' && !cursorOf(document.body)) setCursor(document.body, 'look') }
+export const lookOn = () => { if (GAME_CURSORS && typeof document !== 'undefined' && !cursorOf(document.body)) setCursor(document.body, 'look') }
 /** and taken down, if it's still the one up */
-export const lookOff = () => { if (typeof document !== 'undefined' && cursorOf(document.body) === 'look') setCursor(document.body, '') }
+export const lookOff = () => { if (GAME_CURSORS && typeof document !== 'undefined' && cursorOf(document.body) === 'look') setCursor(document.body, '') }
