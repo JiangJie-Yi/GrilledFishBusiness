@@ -14,8 +14,10 @@ export const FISH_SPAN = { head: -0.2912, tail: 0.433, fan: 0.238 }
  * fish's middle line (`body`) and its back where the chain goes in (`back`), the lowest of it (`low`: its tail's foot), the top of the fin
  * along its back (`fin`: 5 cm under the foot's cap, behind the chain) */
 export const HANG = {
-  lantern: -0.015, fish: -0.32883, top: -0.053, lanternMid: -0.18204, foot: -0.31108, body: -0.47737, back: -0.39953, low: -0.5924, fin: -0.3616,
+  lantern: -0.015, fish: -0.35183, top: -0.076, lanternMid: -0.20504, foot: -0.33408, body: -0.50037, back: -0.42253, low: -0.6154, fin: -0.3846,
 }
+// (item 1648, with item 1713's red lantern under the doorway: all but the eye 0.023 lower, a link between the eye and the lantern's ring:
+// hung 22 cm further out, where the eave sweeps up, the rafter's underside slopes 22 degrees over the top cap)
 /** (item 1648) the round lantern's radius at its belly, its caps' (its own units) */
 export const LANTERN_R = { belly: 0.135, cap: 0.066 }
 /** how much more wind in the hardest rain than in none (1 + RAIN_GUST times) */

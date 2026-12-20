@@ -185,7 +185,12 @@ useGLTF.preload(NOREN_URL)
  * 「原本圓形燈籠掛回去，且要有花紋」: item 1590 had taken the round 焼魚 lantern it hung under away with the door's other lanterns, the owner
  * counting it the fish lamp's own: back from the eye, as it was, the fish under it on its chain)
  */
-export const FISH_MID: [number, number, number] = [-0.12, 1.861, 0.64]
+// (item 1648, the coordinator's call over the owner's two asks (1648's round lantern over the fish, 12-13; 1713's red one under it, 12-20), none
+// of them made smaller: not room for the three one over another (19 cm short), nor for the fish behind the red one (the door's frame 2 cm
+// behind it) nor the red one out in front (past the eave's edge); so the fish with its lantern hung 22 cm further out, in front of the red
+// one, from the same middle rafter, where the swept-up eave's underside is 5.9 cm higher (its eye's top 1 mm into it, as before): in the
+// typhoon's hardest gust its back still 3.9 cm in front of the red one's paper, its front still under the eave (tests/bdd/fish-sway))
+export const FISH_MID: [number, number, number] = [-0.12, 1.9205, 0.86]
 export const FISH_K = 0.85 * 0.75 * 1.15
 const FISH_LANTERN_URL = import.meta.env.BASE_URL + 'models/fishLantern.glb'
 useGLTF.preload(FISH_LANTERN_URL)

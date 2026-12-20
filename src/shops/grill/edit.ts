@@ -630,6 +630,8 @@ const RELAIDS: [string, string[]][] = [
   // (item 1649, the owner's 「電視大台一點」: the TV over the door made bigger and hung 3 cm higher (BASES), in the middle of the board between the
   // beam and the top rail: what was kept for it dropped once, so it isn't left where the smaller one was)
   ['jgs-edit-relaid-80', ['doortv']],
+  // (item 1648: the fish lantern hung 22 cm further out to the street, in front of item 1713's red lantern: what was kept for it dropped once)
+  ['jgs-edit-relaid-81', ['fishlantern']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

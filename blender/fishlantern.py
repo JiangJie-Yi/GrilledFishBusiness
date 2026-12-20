@@ -300,7 +300,11 @@ def inside(R, r, stretch=1.0):
 # hang; the lantern's top cap under its ring, the ring's foot corner 1 mm into the cap)
 RING_R, RING_W = 0.013, 0.003
 EYE_Y = -(RING_R + RING_W) + 0.001
-TOP_RING_Y = EYE_Y - inside(RING_R, RING_W) - inside(RING_R, RING_W)
+# (item 1648, with item 1713's red lantern under the doorway: the whole of it hung 22 cm further out to the street, in front of the red one,
+# where the middle rafter's underside rises with the swept-up eave, 22 degrees: a link between the eye and the lantern's ring, as the
+# rings hang (one more ring, square to both), lets the top cap's back edge hang clear of the rafter there by more than 3 cm)
+MID_RING_Y = EYE_Y - inside(RING_R, RING_W) - inside(RING_R, RING_W)
+TOP_RING_Y = MID_RING_Y - inside(RING_R, RING_W) - inside(RING_R, RING_W)
 # (the round lantern, as it was before item 1590: its belly's radius A, its half height were it whole B, its paper's ends where the caps
 # take it (0.062 round, inside the caps' 0.066), each end 8 mm up into its cap; the caps 2.6 cm deep, the loop under the foot 1.5 mm into it)
 A, B = 0.135, 0.125
@@ -341,7 +345,8 @@ dark = [cap("FishLanternCapTop", CAP_TOP - CAP_H, CAP_TOP, CAP_R, M["lacquer"], 
         # caps' sides, each a smooth round, for one flat face bent))
         cap("FishLanternCapFoot", FOOT, FOOT + CAP_H, CAP_R, M["lacquer"], "foot", turn=math.pi / 16),
         torus("FishLanternEye", (0, EYE_Y, 0), RING_R, RING_W, M["lacquer"], turn=0.0, segs=6, sides=3, phase=math.pi / 2),
-        torus("FishLanternTopRing", (0, TOP_RING_Y, 0), RING_R, RING_W, M["lacquer"], turn=math.pi / 2, segs=6, sides=3, phase=math.pi / 2),
+        torus("FishLanternMidRing", (0, MID_RING_Y, 0), RING_R, RING_W, M["lacquer"], turn=math.pi / 2, segs=6, sides=3, phase=math.pi / 2),
+        torus("FishLanternTopRing", (0, TOP_RING_Y, 0), RING_R, RING_W, M["lacquer"], turn=0.0, segs=6, sides=3, phase=math.pi / 2),
         torus("FishLanternLoop", (0, LOOP_Y, 0), LOOP_R, LOOP_W, M["lacquer"], turn=0.0, segs=6, sides=3, phase=math.pi / 2)]
 iron = [torus("FishLanternLink", (0, LINK_Y, 0), LR, LW, M["iron"], turn=math.pi / 2, stretch=LS, segs=4, sides=3, phase=math.pi / 2),
         torus("FishLanternBackLink", (0, low_y, 0), LR, LW, M["iron"], turn=0.0, stretch=LS, segs=4, sides=3, phase=math.pi / 2)]
