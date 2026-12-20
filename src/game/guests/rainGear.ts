@@ -121,8 +121,10 @@ export const blowDrift = (t: number, furl: boolean) => ss(t, 0.12, 0.5) * (1 - s
 /** (item 1686) how far they lean the way it pulls them (radians) at `t` into the beat: pulled over as it goes, braced back as they fight it */
 export const blowLean = (t: number, furl: boolean) => 0.16 * ss(t, 0.1, 0.32) * (1 - 0.5 * ss(t, 0.5, 1.0)) * (1 - ss(t, (furl ? BLOW_FURL_S : BLOW_S) - 0.8, furl ? BLOW_FURL_S : BLOW_S))
 /** (item 1686) how many of those walking in with an umbrella up have it blown inside out the first time a gust catches them out in the street
- * (a roll of theirs under it); and how many of those then furl it (the rest turn it back the right way) */
-export const BLOWN_SHARE = 0.7, FURL_SHARE = 0.4
+ * (a roll of theirs under it); and how many of those then furl it (the rest turn it back the right way). (Item 1764, the owner's 「下雨天人在
+ * 外面應該要撐傘」: none furls it any more, 0.4 did, and walked on to the door in the rain under nothing: all turn it back and go on under it;
+ * the furling beat kept, umbBlowBeat's `furl`) */
+export const BLOWN_SHARE = 0.7, FURL_SHARE = 0
 /** how hard a gust must be blowing to catch one (game/world/weather's gustAt, eased) */
 export const BLOW_GUST = 0.6
 
