@@ -1936,7 +1936,7 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       mat = m.material as THREE.Material
       if (m.name === 'BossFace') face = pieces.length
       if (m.userData.towel) towels.push(pieces.length)
-      pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: boneOf(m), inked: !UNINKED.test(m.name), shadowless: HEAD.test(m.name), decal: m.name === 'BossFace' })
+      pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: boneOf(m), inked: !UNINKED.test(m.name), shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', sleeve: /^BossArm[LR]$/.test(m.name) })
       m.removeFromParent()
       m.geometry.dispose()
     }
