@@ -756,9 +756,11 @@ const TONGS_POS = new THREE.Vector3(), TONGS_OFF = new THREE.Vector3(-0.02, 0, 0
   TONGS_ONE = new THREE.Vector3(1, 1, 1), TONGS_M = new THREE.Matrix4(), TONGS_AT = new THREE.Vector3(), TONGS_UP = new THREE.Vector3(0, 1, 0),
   TONGS_G = new THREE.Vector3(), TONGS_H = new THREE.Vector3(), TONGS_PALM = new THREE.Vector3(), TONGS_BODY = new THREE.Vector3()
 /** (item 1732) reaching with his tongs to what he takes up or sets down: their teeth to it, coming down onto it at this angle (radians under
- * level) if his hand can stay this far over the table's top (the world's), and his hand no further out from where it holds them carrying
- * than this (his model's frame: an arm's length, not into the fire) */
-const TONGS_DIP = 0.6, TONGS_OVER = 0.1, TONGS_ARM = 0.6
+ * level) if his hand can stay this far over the table's top (the world's), and his hand no further out
+ * from his shoulder (where it hangs at rest) than this (his model's frame: an arm's length) */
+const TONGS_DIP = 0.6, TONGS_OVER = 0.1, TONGS_ARM = 1.15
+/** (item 1732) what's made up of where his hand put the tongs' grip short of where it was sent, while they reach to something */
+const TONGS_FIX = { on: false, v: new THREE.Vector3(), sent: new THREE.Vector3() }, TONGS_D = new THREE.Vector3()
 /** (item 1732) how quickly his hand eases out to where his tongs reach (a frame's step, per second) */
 const TONGS_RATE = 30
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
@@ -5592,13 +5594,19 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           const dy = Math.min(len * 0.95, Math.max(len * Math.sin(TONGS_DIP), OWNER_GRILL.top + TONGS_OVER - a.y))
           const h = Math.sqrt(Math.max(0, len * len - dy * dy))
           TONGS_G.copy(a).addScaledVector(TONGS_H, -h).setY(a.y + dy)
+          // (where last frame's put the grip short of where it was sent (his palm's way to the grip turns with the tongs: it stayed 2 cm off,
+          // and he waited on it): made up a little each frame)
+          if (TONGS_FIX.on) TONGS_FIX.v.addScaledVector(TONGS_D.copy(TONGS_FIX.sent).sub(TONGS_TIP.grip), 0.3).clampLength(0, 0.1)
+          else TONGS_FIX.v.set(0, 0, 0)
+          TONGS_FIX.on = true; TONGS_FIX.sent.copy(TONGS_G)
           // (the palm where that puts the grip: as far from it as it is now)
           parts.handR.updateWorldMatrix(true, false)
-          TONGS_PALM.copy(TONGS_G).add(parts.handR.localToWorld(HAND_AT.copy(palm.current)).sub(TONGS_TIP.grip))
+          TONGS_PALM.copy(TONGS_G).add(TONGS_FIX.v).add(parts.handR.localToWorld(HAND_AT.copy(palm.current)).sub(TONGS_TIP.grip))
           palmAt(parts.handR, palm.current, TONGS_PALM, R)
-          // (no further out than an arm's length from where he carries them)
-          const dx = R.x + 0.07, dz = R.z - 0.3, d = Math.hypot(dx, dz)
-          if (d > TONGS_ARM) { R.x = -0.07 + (dx * TONGS_ARM) / d; R.z = 0.3 + (dz * TONGS_ARM) / d }
+          // (no further out than an arm's length from his shoulder (where his hand hangs at rest, R's 0): out before him as far as it was
+          // from where he carries them, and to his side and behind him too (a plate behind him: from before his chest it was 1.0 off))
+          const d = Math.hypot(R.x, R.z)
+          if (d > TONGS_ARM) { R.x *= TONGS_ARM / d; R.z *= TONGS_ARM / d }
           wantR = NaN
         }
       }
@@ -5773,6 +5781,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     }
     // (item 1732: his tongs out to what he takes or where it goes: there in the time he reaches (eased at 12 they came 14 cm short))
     const tongsAim = act === 'hold' && TONGS_AIM.aim && TONGS_TIP.on && TORCH.who !== 'owner'
+    if (!tongsAim) TONGS_FIX.on = false
     const handRate = atCounter || reaching ? 1e3 : tongsAim ? TONGS_RATE : futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
     // (item 1452: a hand coming in, close on its way round his belly: eased after it at 12 it cut in through his side)
     const inR = hang ? 24 * closeOn(gh, true) : 0, inL = hang ? 24 * closeOn(gh, false) : 0
