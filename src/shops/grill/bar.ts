@@ -207,6 +207,10 @@ export const FIGURES = keep(import.meta.hot, 'FIGURES', new Map<THREE.Object3D, 
 export const STOOL_STEPPERS = keep(import.meta.hot, 'STOOL_STEPPERS', new Map<THREE.Object3D, { a: THREE.Vector3; b: THREE.Vector3 }>())
 export const STOOL_WAITS = keep(import.meta.hot, 'STOOL_WAITS', new Set<THREE.Object3D>())
 export const STOOL_WAIT_MOST = 2
+/** (item 1721's tail, Origin 12-20: one walking in stopped 0.2 off the owner stood still, 32 cm into him for 0.3 s) the customers on their feet
+ * this frame (coming in, going, to the toilet and back: GuestBar3D lists them afresh each frame): stopped by him stood still, they're drawn back
+ * along the way they came to the first place clear of him (roasting/hearthGuard's passRound), not on their stools */
+export const GUESTS_AFOOT = keep(import.meta.hot, 'GUESTS_AFOOT', new Set<THREE.Object3D>())
 /** what each of the kitchen's people has in hand this frame (GuestBar3D lists it as it lays it out): the hearth's guard moves it as far as it
  * moves them, so nothing carried is left in the air where they were put out of the cook table from (the owner, 2026-11-15: plates stood over
  * the fire bed and by the lantern) */

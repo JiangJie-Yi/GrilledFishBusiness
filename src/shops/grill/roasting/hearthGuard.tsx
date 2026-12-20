@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { BOSS_BED, STOOL_STEPPERS, STOOL_WAITS } from '@/shops/grill/bar'
+import { BOSS_BED, STOOL_STEPPERS, STOOL_WAITS, GUESTS_AFOOT } from '@/shops/grill/bar'
 import { useThree } from '@react-three/fiber'
 import { keepOut, nearTable, type HearthRole } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
@@ -297,6 +297,11 @@ const NEAREST = { at: null as THREE.Vector3 | null, d: Infinity }
  * one on a stool 0.9 off, their outlines went 16 cm into each other at the most (_pass1696); a little short of a body (SQUEEZE.clear 1.2),
  * so he isn't edging off from one across the till's counter or one he's greeting at the door */
 const SAT_CLEAR = 1.15
+/** (item 1721's tail, Origin 12-20) a customer on their feet stopped by him stood still: no nearer his middle than this (his outline and theirs,
+ * and 3 cm, as _pass1696 measured them: a customer stopped 0.2 off him was 32 cm into him), drawn back along the way they came (TRAIL_N of
+ * their places, TRAIL_STEP apart) to the first place of it clear of him, as he's drawn now; he gives way to where they'd stopped as before,
+ * not to where they're drawn, so the two don't push each other back and forth */
+const STOP_CLEAR = 1.15, TRAIL_N = 40, TRAIL_STEP = 0.05
 /** (item 1721's tail) whether there's floor between him and one stood or sat still by him, the near two thirds of the way to them (a stool's
  * on the floor map, its customer on it; a wall isn't gone through: the waiting bench's customers outside the front wall, 0.84 off him by
  * the stools, had him edged over onto the stool's) */
@@ -318,7 +323,9 @@ function nearestOn(a: THREE.Vector3, b: THREE.Vector3, p: THREE.Vector3, out: TH
   return out.set(a.x + dx * k, a.y + (b.y - a.y) * k, a.z + dz * k)
 }
 /** (`dir`: the way they're going, by how they've moved, eased: a customer's figure faces its group's way, not always its walk's) */
-type Round = { side: number; off: THREE.Vector3; offL: THREE.Vector3; drawn: THREE.Vector3; last: THREE.Vector3; dir: THREE.Vector3; go: number; still: number; sq: number }
+type Round = { side: number; off: THREE.Vector3; offL: THREE.Vector3; drawn: THREE.Vector3; last: THREE.Vector3; dir: THREE.Vector3; go: number; still: number; sq: number;
+  /** (item 1721's tail) the way they came: TRAIL_N places (x, z), `ti` the next to write, `tn` how many */
+  trail: Float32Array; tn: number; ti: number }
 const ROUNDS = new Map<THREE.Object3D, Round>()
 const ROUND_BOSS = { last: new THREE.Vector3(), still: 0, side: 0, off: new THREE.Vector3(), offL: new THREE.Vector3(), drawn: new THREE.Vector3(), seen: false, here: false }
 const RB_AT = new THREE.Vector3(), RB_W = new THREE.Vector3(), RB_FWD = new THREE.Vector3(), RB_TRY = new THREE.Vector3(), RB_WANT = new THREE.Vector3()
@@ -413,12 +420,18 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
     const d = Math.hypot(RB_W.x - RB_AT.x, RB_W.z - RB_AT.z)
     if (!r) {
       if (d > 2 * SQUEEZE.clear + 0.3) return
-      r = { side: 0, off: new THREE.Vector3(), offL: new THREE.Vector3(), drawn: new THREE.Vector3(), last: RB_W.clone(), dir: new THREE.Vector3(), go: 0, still: 0, sq: 0 }
+      r = { side: 0, off: new THREE.Vector3(), offL: new THREE.Vector3(), drawn: new THREE.Vector3(), last: RB_W.clone(), dir: new THREE.Vector3(), go: 0, still: 0, sq: 0, trail: new Float32Array(TRAIL_N * 2), tn: 0, ti: 0 }
       ROUNDS.set(o, r)
     }
     const own = Math.hypot(RB_W.x - r.last.x, RB_W.z - r.last.z)
     if (own > 0.004) { r.dir.x = r.dir.x * 0.5 + ((RB_W.x - r.last.x) / own) * 0.5; r.dir.z = r.dir.z * 0.5 + ((RB_W.z - r.last.z) / own) * 0.5; r.dir.y = 0 }
     r.last.copy(RB_W)
+    // (item 1721's tail: the way they came, a place every TRAIL_STEP; put somewhere else at once (called off the bench), begun afresh)
+    if (own > 0.5) r.tn = 0
+    const tl = r.tn ? (r.ti + TRAIL_N - 1) % TRAIL_N : -1
+    if (tl < 0 || Math.hypot(RB_W.x - r.trail[tl * 2], RB_W.z - r.trail[tl * 2 + 1]) >= TRAIL_STEP) {
+      r.trail[r.ti * 2] = RB_W.x; r.trail[r.ti * 2 + 1] = RB_W.z; r.ti = (r.ti + 1) % TRAIL_N; r.tn = Math.min(TRAIL_N, r.tn + 1)
+    }
     r.go = own > 0.004 ? ROUND_GO : Math.max(0, r.go - dt)
     r.still = own < 0.004 ? r.still + dt : 0
     // (item 1721's tail: not one the other side of a wall from him)
@@ -437,7 +450,24 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
       const dq = Math.hypot(q.x - RB_AT.x, q.z - RB_AT.z)
       if (dq < SAT_CLEAR + 0.3 && floorTo(RB_AT, q, fits)) { stepQ = q; STEP_NEAR.push({ o, q }) }
     }
-    if (stepQ) {
+    // (item 1721's tail: a customer on their feet stopped by him stood still, nearer than STOP_CLEAR: drawn back along the way they came to the
+    // first place clear of him as he's drawn; he gives way to where they stopped, as to any stood still)
+    const stopBack = !stepQ && bossStill && r.still > 0 && d < STOP_CLEAR && d > 1e-3 && GUESTS_AFOOT.has(o) && !nook && floorTo(RB_AT, RB_W, fits)
+    if (stopBack) {
+      r.side = 0
+      const bx = RB_AT.x + ROUND_BOSS.off.x, bz = RB_AT.z + ROUND_BOSS.off.z
+      if (Math.hypot(RB_W.x - bx, RB_W.z - bz) < STOP_CLEAR) {
+        let fx = RB_W.x, fz = RB_W.z, fd = -1
+        for (let i = 1; i <= r.tn; i++) {
+          const j = (r.ti + TRAIL_N - i) % TRAIL_N, px = r.trail[j * 2], pz = r.trail[j * 2 + 1], pd = Math.hypot(px - bx, pz - bz)
+          if (pd > fd) { fd = pd; fx = px; fz = pz }
+          if (pd >= STOP_CLEAR) break
+        }
+        RB_WANT.set(fx - RB_W.x, 0, fz - RB_W.z)
+      }
+      const ux = (RB_W.x - RB_AT.x) / d, uz = (RB_W.z - RB_AT.z) / d
+      SAT_GIVE.add(SHORT.set(-ux * (SAT_CLEAR - d), 0, -uz * (SAT_CLEAR - d)))
+    } else if (stepQ) {
       r.side = 0
       const dq = Math.hypot(stepQ.x - RB_AT.x, stepQ.z - RB_AT.z)
       if (dq < SAT_CLEAR && dq > 1e-3) SAT_GIVE.add(SHORT.set(-(stepQ.x - RB_AT.x) / dq * (SAT_CLEAR - dq), 0, -(stepQ.z - RB_AT.z) / dq * (SAT_CLEAR - dq)))
@@ -474,7 +504,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
     // (item 1721: going round him, never nearer his middle than SQUEEZE.clear, as far as there's floor (he gives the rest): the bump keeps a
     // straight way out of it; one whose way turns a corner at him (a server down past the shrine and along to the bench) had their bump turn
     // with them, eased across from one side of him to the other, and through him on the way)
-    if (bossStill && r.go > 0 && !nook && !stepQ) {
+    if (bossStill && r.go > 0 && !nook && !stepQ && !stopBack) {
       const px = RB_W.x + r.off.x - RB_AT.x, pz = RB_W.z + r.off.z - RB_AT.z, pd = Math.hypot(px, pz)
       if (pd < SQUEEZE.clear && pd > 1e-3) {
         const need = SQUEEZE.clear - pd, ux = px / pd, uz = pz / pd
