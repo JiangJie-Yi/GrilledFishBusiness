@@ -1,0 +1,43 @@
+import * as THREE from 'three'
+import { SHOP_OUTLINE } from '@/data/views'
+
+// (item 1641, the owner's 「再轉的時候，有時候3D鏡頭會卡卡，會需要 Reset；這有解法?」) What keeps the view turnable by hand without the reset
+// button (app/Scene's orbit controls):
+// - a fixed view (every one but the free view, upstairs and the owner's own eyes; the grill's hold while the kitchen's tried out is no fixed
+//   view) did nothing at a drag, its controls off, and only the eye button's menu brought the turning back: a press the controls take there
+//   (`letsGo`: not one a carry took first, the owner, the cat, a drink, a plate) moved LET_GO_PX lets it go into the free view where the
+//   camera is, and the drag goes on turning it; under that it's a click, and the view is as it was;
+// - the orbit's pivot slid by hand (the right button) went under the floor and off over the street (the window's probe: y -2.23, 19.6 off),
+//   and a turn then swung the shop out of the picture round a point in the ground: kept over the shop's plot, ground to roofs (`keepPivot`);
+// - the lens: a fixed view's own eased to the free view's as it's let go, the camera backed off or brought in along its line with it
+//   (`lensRatio`), so nothing zooms in or out as the drag begins.
+
+/** how far (px) a press on a fixed view moves before it's a drag that lets the view go: under it, a click */
+export const LET_GO_PX = 6
+
+/** whether a press on the view lets a fixed view go into the free one: on a fixed view and not through the owner's eyes, taken by the
+ * controls (a carry that took the press turned them off first), moved `moved` px from where it was pressed */
+export const letsGo = (p: { fixed: boolean; follow: boolean; taken: boolean; moved: number }) => p.fixed && !p.follow && p.taken && p.moved >= LET_GO_PX
+
+/** where the orbit's pivot may be slid to by hand (world units): over the shop's plot, a metre round its outline (data/views' SHOP_OUTLINE:
+ * its corners, walls' and roofs' tops), from its ground to its highest roof */
+export const PAN_BOX = (() => {
+  const box = new THREE.Box3()
+  for (const [x, y, z] of SHOP_OUTLINE) box.expandByPoint(new THREE.Vector3(x, y, z))
+  box.min.x -= 1; box.min.z -= 1; box.max.x += 1; box.max.z += 1
+  return box
+})()
+
+/** the pivot slid from `prev` to `next`, kept in `box` (into `out`): one inside it stays in, at its edge where it'd have gone past; one
+ * already outside it (a view's own aim, a pivot left there before) may come back toward it, never go further off */
+export function keepPivot(prev: THREE.Vector3, next: THREE.Vector3, box: THREE.Box3, out = new THREE.Vector3()) {
+  return out.set(
+    THREE.MathUtils.clamp(next.x, Math.min(box.min.x, prev.x), Math.max(box.max.x, prev.x)),
+    THREE.MathUtils.clamp(next.y, Math.min(box.min.y, prev.y), Math.max(box.max.y, prev.y)),
+    THREE.MathUtils.clamp(next.z, Math.min(box.min.z, prev.z), Math.max(box.max.z, prev.z)))
+}
+
+/** how much further off what it looks at the camera stands for the same picture of it, its lens changed from `fromFov` to `toFov` (vertical,
+ * degrees): a narrower lens further back, a wider one nearer */
+export const lensRatio = (fromFov: number, toFov: number) =>
+  Math.tan(THREE.MathUtils.degToRad(fromFov) / 2) / Math.tan(THREE.MathUtils.degToRad(toFov) / 2)

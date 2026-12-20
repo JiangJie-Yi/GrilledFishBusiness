@@ -375,7 +375,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
                   one to a key): the old figure was left in the scene, drawn, its frames and effects still running, and every figure picked
                   stood on the stand one inside another) */}
               <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin} look={look} normals={normals}>
-                {e.group === 'boss' && <BossModel face={face} />}
+                {e.group === 'boss' && <BossModel face={face} waistFan />}
                 {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={walk} face={face} />}
                 {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk} mood={mood} ground />}
               </Fitted>
