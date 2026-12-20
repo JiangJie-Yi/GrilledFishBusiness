@@ -24,6 +24,7 @@ import { drinkName } from './drinkKinds'
 import { shelfSize, shelfLayout } from './shelves'
 import { DrinkBottle } from './bottles'
 import { SakeCup } from './cups'
+import { money, onCurrency } from '@/data/currency'
 
 const FRIDGE_URL = import.meta.env.BASE_URL + 'models/drinkFridge.glb'
 /**
@@ -301,7 +302,7 @@ const fridgeTagTex = (n: number) => {
         g.fillStyle = '#fbf8f0'; g.fillRect(cx - w / 2, y0 + 8, w, 48)
         g.fillStyle = d?.label[0] ?? '#888'; g.fillRect(cx - w / 2, y0 + 8, w, 7)
         g.strokeStyle = '#3a3530'; g.lineWidth = 1.2; g.strokeRect(cx - w / 2 + 0.5, y0 + 8.5, w - 1, 47)
-        const name = drinkName(id), price = `NT$${d?.price ?? 0}`
+        const name = drinkName(id), price = `${money(d?.price ?? 0)}`
         const FONT = '"Noto Sans TC", "Noto Sans JP", "Microsoft JhengHei", sans-serif'
         // (the name on one line, shrunk to the card's width; the price under it in red, smaller)
         g.font = `700 22px ${FONT}`
@@ -322,7 +323,9 @@ const fridgeTagTex = (n: number) => {
     // (drawn again in the new language when it's changed; let go with the picture)
     const again = () => { const c = t.image as HTMLCanvasElement; draw(c.getContext('2d')!); t.needsUpdate = true }
     ON_LANG.add(again)
-    t.addEventListener('dispose', () => ON_LANG.delete(again))
+    // (item 1738: and in the currency picked, its prices)
+    const offCur = onCurrency(again)
+    t.addEventListener('dispose', () => { ON_LANG.delete(again); offCur() })
   }
   return t
 }

@@ -33,6 +33,7 @@ import type { ShopCore } from '@/app/core/shop'
 import type { ChatCore } from '@/app/core/chat'
 import type { KitchenCore } from '@/app/core/kitchen'
 import type { MoneyCore } from '@/app/core/money'
+import { money } from '@/data/currency'
 
 export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, dayLogPart: DayLogPart) {
   const { chatId, chatPinned, lang, say, setChat, talk } = chatCore
@@ -188,14 +189,14 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       return
     }
     if (cash < OFFERING_COST) {
-      say(tl(lang, '現金不足：供清酒需要 NT$1,000', 'お金が足りません：お神酒をお供えするには NT$1,000 かかります', 'Not enough cash: offering sake costs NT$1,000'))
+      say(tl(lang, `現金不足：供清酒需要 ${money(1_000)}`, `お金が足りません：お神酒をお供えするには ${money(1_000)} かかります`, `Not enough cash: offering sake costs ${money(1_000)}`))
       return
     }
     book('offering', OFFERING_COST)
     setOmikiAt(performance.now())
     setBlessed(true)
     window.setTimeout(() => setBlessed(false), OMIKI_MS)
-    say(tl(lang, '供了一杯清酒（花費 NT$1,000）：這三分鐘客人會變多，也點得比較多', 'お神酒をお供えしました（NT$1,000）：三分間、お客さんが増えて、よく注文してくれます', 'Sake offered (NT$1,000): for three minutes more customers come, and order more'))
+    say(tl(lang, `供了一杯清酒（花費 ${money(1_000)}）：這三分鐘客人會變多，也點得比較多`, `お神酒をお供えしました（${money(1_000)}）：三分間、お客さんが増えて、よく注文してくれます`, `Sake offered (${money(1_000)}): for three minutes more customers come, and order more`))
   }
   // (the shrine's offering as the room is given it: the same object until it's offered again, its handler always the latest (it reads the
   // cash), so the wall it hangs on isn't drawn again with every redraw of the app)

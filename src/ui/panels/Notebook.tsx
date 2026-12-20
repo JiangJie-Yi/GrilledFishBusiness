@@ -9,6 +9,11 @@ import { Glyph } from '@/ui/art/GameIcons'
 import { panelSound } from '@/ui/kit/uiSound'
 import { sectionName, sectionOf, sectionRank, type Section } from '@/data/kitchenDishes'
 import type { Notes, Talk, Try } from '@/game/types'
+import { SYMBOL, currencyNow, inCurrency, money, PLACES, RATE } from '@/data/currency'
+import { onYenGrid } from '@/data/osaka'
+/** (item 1738) a price in the books (NT$) as typed in the currency shown, and back (to the books' cent) */
+const shown = (ntd: number) => { const p = PLACES[currencyNow()]; return Math.round(inCurrency(ntd) * 10 ** p) / 10 ** p }
+const fromShown = (v: number) => (currencyNow() === 'NTD' ? Math.round(v) : Math.round(v * RATE[currencyNow()] * 100) / 100)
 
 
 
@@ -122,9 +127,10 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
   }
   const nameOf = (p: { name: string; ja: string; id?: string; dabs?: Seasoning[]; parts?: { id: string; dabs: Seasoning[]; name: string }[] }) =>
     lang === 'ja' ? p.ja : lang !== 'en' ? p.name : p.parts ? p.parts.map(enOf).join(' & ') : p.id && p.dabs ? enOf({ id: p.id, dabs: p.dabs, name: p.name }) : p.name
+  // (item 1738: a price typed in the currency shown, kept in the books' NT$ (to the cent: ¥780 is NT$163.80, shown again as ¥780))
   const priceOf = (key: string, fallback: number) => {
     const v = Number(prices[key])
-    return Number.isFinite(v) && v > 0 ? Math.round(v) : fallback
+    return Number.isFinite(v) && v > 0 ? fromShown(v) : fallback
   }
 
 
@@ -172,9 +178,9 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                           {e.parts.length > 1 && <small>{e.parts.map((p) => nameOf(p)).join('＋')}</small>}
                         </div>
                         <div className="nb-publish">
-                          <label>NT$<input type="number" min={1} inputMode="numeric" value={e.price}
-                            onChange={(ev) => { const v = Math.round(Number(ev.target.value)); if (v > 0) onReprice(e.key, v) }} /></label>
-                          <small>{t(lang, '成本', '原価', 'Cost')} {cost}・{t(lang, '毛利', '粗利', 'Margin')} {Math.round((1 - cost / e.price) * 100)}%</small>
+                          <label>{SYMBOL[currencyNow()]}<input type="number" min={currencyNow() === 'USD' ? 0.01 : 1} step={currencyNow() === 'USD' ? 0.01 : 1} inputMode="decimal" value={shown(e.price)}
+                            onChange={(ev) => { const v = Number(ev.target.value); if (v > 0) onReprice(e.key, fromShown(v)) }} /></label>
+                          <small>{t(lang, '成本', '原価', 'Cost')} {money(cost)}・{t(lang, '毛利', '粗利', 'Margin')} {Math.round((1 - cost / e.price) * 100)}%</small>
                           <UnlistButton lang={lang} onConfirm={() => onUnpublish(e.key)} />
                         </div>
                       </li>
@@ -199,13 +205,13 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                     <div className="nb-publish">
                       <input className="nb-set-name" value={setName} placeholder={t(lang, `${setParts[0].name}套餐`, `${setParts[0].ja}セット`, `${setParts[0].ja} set`)}
                         onChange={(e) => setSetName(e.target.value)} maxLength={14} />
-                      <label>NT$<input type="number" min={1} inputMode="numeric" value={prices.__set ?? Math.round((setSum * 0.9) / 5) * 5}
+                      <label>{SYMBOL[currencyNow()]}<input type="number" min={currencyNow() === 'USD' ? 0.01 : 1} step={currencyNow() === 'USD' ? 0.01 : 1} inputMode="decimal" value={prices.__set ?? shown(onYenGrid(setSum * 0.9))}
                         onChange={(e) => setPrices((p) => ({ ...p, __set: e.target.value }))} /></label>
-                      <small>{t(lang, `單點合計 ${setSum}`, `単品計 ${setSum}`, `À la carte ${setSum}`)}</small>
+                      <small>{t(lang, `單點合計 ${money(setSum)}`, `単品計 ${money(setSum)}`, `À la carte ${money(setSum)}`)}</small>
                       <button type="button" disabled={full} onClick={() => {
                         const name = setName.trim() || `${setParts[0].name}套餐`
                         onPublish({ key: `set|${picked.join(',')}|${Date.now()}`, shop: dish.id, name, ja: setName.trim() || `${setParts[0].ja}セット`,
-                          price: priceOf('__set', Math.round((setSum * 0.9) / 5) * 5), parts: setParts.flatMap((e) => e.parts) })
+                          price: priceOf('__set', onYenGrid(setSum * 0.9)), parts: setParts.flatMap((e) => e.parts) })
                         setPicked([])
                         setSetName('')
                         setPrices((p) => ({ ...p, __set: '' }))

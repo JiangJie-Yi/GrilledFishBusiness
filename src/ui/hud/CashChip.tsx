@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { coinSound } from '@/ui/kit/uiSound'
 import { debtTone } from '@/game/money/debt'
 import { TillGlyph } from '@/ui/panels/TillPanel'
+import { SYMBOL, currencyNow, money, moneyFigure } from '@/data/currency'
 
 /**
  * The cash, top right (item 209, the owner's, 2026-11-16: 「我要讓這遊戲看起來覺得好玩」): money coming in is seen coming in: the figure counts
@@ -20,7 +21,7 @@ export const CashChip = memo(function CashChip({ cash, title, open, onClick, til
   // (item 1363: in the red, its figure light red, and deep red from NT$-10,000 (game/money/debt): by the figure shown, as it counts)
   const paint = (v: number) => {
     shown.current = v
-    if (num.current) num.current.textContent = Math.round(v).toLocaleString()
+    if (num.current) num.current.textContent = moneyFigure(v)
     const tone = debtTone(v), c = chip.current
     if (c && (c.dataset.debt ?? null) !== tone) { if (tone) c.dataset.debt = tone; else delete c.dataset.debt }
   }
@@ -57,8 +58,8 @@ export const CashChip = memo(function CashChip({ cash, title, open, onClick, til
       {tillRead && onTill && <TillChip read={tillRead} open={tillOpen} onClick={onTill} title={tillTitle} />}
       <button ref={chip} type="button" className="money-chip" onClick={onClick} aria-expanded={open} title={title}>
         {/* (each its own key: the figure drawn afresh for its bob, the float for its rise, at each sum come in) */}
-        <b key={`sum-${gain?.key ?? 0}`} className={`money${gain ? ' is-up' : ''}`}><small className="money-cur">NT$</small><span ref={num} /></b>
-        {gain && <span key={`in-${gain.key}`} className="cash-up" aria-hidden="true">+NT${gain.n.toLocaleString()}</span>}
+        <b key={`sum-${gain?.key ?? 0}`} className={`money${gain ? ' is-up' : ''}`}><small className="money-cur">{SYMBOL[currencyNow()]}</small><span ref={num} /></b>
+        {gain && <span key={`in-${gain.key}`} className="cash-up" aria-hidden="true">+{money(gain.n)}</span>}
       </button>
     </div>
   )
@@ -70,7 +71,7 @@ const TillChip = memo(function TillChip({ read, open, onClick, title }: { read: 
   const [sum, setSum] = useState(read)
   const shown = useRef(sum)
   const num = useRef<HTMLElement>(null)
-  const paint = (v: number) => { shown.current = v; if (num.current) num.current.textContent = Math.round(v).toLocaleString() }
+  const paint = (v: number) => { shown.current = v; if (num.current) num.current.textContent = moneyFigure(v) }
   useLayoutEffect(() => { paint(shown.current) })
   const [gain, setGain] = useState<{ n: number; key: number } | null>(null)
   const was = useRef(sum)
@@ -104,7 +105,7 @@ const TillChip = memo(function TillChip({ read, open, onClick, title }: { read: 
     <button type="button" className="till-chip" onClick={onClick} aria-expanded={open} title={title}>
       <TillGlyph size={20} />
       <b key={`till-${gain?.key ?? 0}`} ref={num} className={`till-chip-sum${gain ? ' is-up' : ''}`} />
-      {gain && <span key={`in-${gain.key}`} className="cash-up is-till" aria-hidden="true">+{gain.n.toLocaleString()}</span>}
+      {gain && <span key={`in-${gain.key}`} className="cash-up is-till" aria-hidden="true">+{moneyFigure(gain.n)}</span>}
     </button>
   )
 })

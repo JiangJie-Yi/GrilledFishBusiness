@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { yen } from '@/data/osaka'
 import { DISHES } from '@/data/menu'
 import { findItem, partName, recipeKey, type Entry, type Seasoning } from '@/data/recipes'
 import { entryCost, menuPrice, takeNeed, needOf } from '@/game/money/economy'
@@ -101,9 +102,10 @@ feature('給小孩的飲料照冰箱裡那瓶的進貨價（第 1582 項）', ()
     then('每一種都在售價的 35% 到 45% 之間', () => {
       for (const x of DRINKS) { const r = unitCost(x.id) / x.price; expect(r, x.id).toBeGreaterThanOrEqual(0.35); expect(r, x.id).toBeLessThanOrEqual(0.45) }
     })
-    and('小孩喝的飲料：彈珠汽水 NT$24、養樂多 NT$8、可樂 NT$16，各是自己的進貨價', () => {
+    // (item 1738: the wholesaler's prices in Osaka, in yen)
+    and('小孩喝的飲料：彈珠汽水 ¥120、養樂多 ¥40、可樂 ¥95，各是自己的進貨價', () => {
       expect(KID_DRINKS.every((id) => hasUnitCost(id))).toBe(true)
-      expect([unitCost('ramune'), unitCost('yakult'), unitCost('cola')]).toEqual([24, 8, 16])
+      expect([unitCost('ramune'), unitCost('yakult'), unitCost('cola')]).toEqual([yen(120), yen(40), yen(95)])
     })
   })
 })

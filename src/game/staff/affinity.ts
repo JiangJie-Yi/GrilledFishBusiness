@@ -12,6 +12,7 @@
  * - **The shop's atmosphere** (工作氣氛, 0..100): what those on today feel for the owner and for each other, together. A warm shop works a
  *   little quicker and talks more; a cold one, slower and quiet.
  */
+import { yen } from '@/data/osaka'
 export const BOND_START = 50
 /** what each thing does to someone's bond with the owner */
 // (item 1679: the dinner out, 6 (4 while it was the shop's own rice, soup and fish at the counter); the trip, 14)
@@ -25,13 +26,13 @@ export const PRAISE_PER_DAY = 1
 /**
  * (item 1679, the owner's 「員工聚餐內容改一下，應該是外出吃，可以增加員工旅遊，有更好的的approve 效果。」) The staff taken out, the owner
  * paying. The dinner (員工聚餐): those on today, out after closing to a place nearby (a stir-fry house, a seafood place, a hotpot or a barbecue
- * place: NT$450 a head, as a meal out with beer is in Taiwan), not the shop's own rice, soup and fish at the counter any more; every
- * MEAL_EVERY days. The trip (員工旅遊): all of them, a day out on a day the shop's shut (a coach, the sights, a meal there: NT$3,200 a head),
+ * place: ¥3,000 a head, as a meal out with beer is in Tenma; item 1738, it was NT$450, Taiwan's), not the shop's own rice, soup and fish at the counter any more; every
+ * MEAL_EVERY days. The trip (員工旅遊): all of them, a day out on a day the shop's shut (a coach, the sights, a meal there: ¥12,000 a head, a Kansai day trip by coach; it was NT$3,200),
  * every TRIP_EVERY days; they come back rested (their tiredness gone) and closer to each other. Each pair of those who went closer by
  * OUTING_PAIR, as a day side by side does by 2.
  */
-export const MEAL_COST = 450
-export const TRIP_COST = 3200
+export const MEAL_COST = yen(3000)
+export const TRIP_COST = yen(12000)
 export const MEAL_EVERY = 3
 export const TRIP_EVERY = 14
 export const OUTING_PAIR = { meal: 3, trip: 6 } as const

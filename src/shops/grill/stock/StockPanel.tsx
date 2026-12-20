@@ -32,6 +32,7 @@ import { MoneyCount, SpendLayer } from '@/ui/kit/SpendFx'
 import { spent } from '@/ui/kit/spend'
 import { dayTrend } from '@/game/money/market'
 import type { GlyphId } from '@/ui/art/glyphs'
+import { money, moneyFine } from '@/data/currency'
 
 /** the stock panel's tabs: the freezer, the fridge (the cupboards' under the cook table), the larder at room temperature, the drinks, and what
  * isn't food (the charcoal); each with its picture before its name (item 1610, the owner's 「Button 都要加入 icon」): a snowflake, the fridge's
@@ -289,10 +290,10 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
     const { trend, by } = dayTrend(cost, usual)
     const pct = Math.round(Math.abs(by) * 100)
     const priceTip = trend === 'same'
-      ? tl(lang, `平常 NT$${usual * pack}，今天跟平常差不多`, `通常 NT$${usual * pack}、今日はいつも通り`, `Usually NT$${usual * pack}; about the same today`)
+      ? tl(lang, `平常 ${money(usual * pack)}，今天跟平常差不多`, `通常 ${money(usual * pack)}、今日はいつも通り`, `Usually ${money(usual * pack)}; about the same today`)
       : trend === 'up'
-        ? tl(lang, `平常 NT$${usual * pack}，今天比平常貴 ${pct}%`, `通常 NT$${usual * pack}、今日は ${pct}% 高い`, `Usually NT$${usual * pack}; ${pct}% dearer today`)
-        : tl(lang, `平常 NT$${usual * pack}，今天比平常便宜 ${pct}%`, `通常 NT$${usual * pack}、今日は ${pct}% 安い`, `Usually NT$${usual * pack}; ${pct}% cheaper today`)
+        ? tl(lang, `平常 ${money(usual * pack)}，今天比平常貴 ${pct}%`, `通常 ${money(usual * pack)}、今日は ${pct}% 高い`, `Usually ${money(usual * pack)}; ${pct}% dearer today`)
+        : tl(lang, `平常 ${money(usual * pack)}，今天比平常便宜 ${pct}%`, `通常 ${money(usual * pack)}、今日は ${pct}% 安い`, `Usually ${money(usual * pack)}; ${pct}% cheaper today`)
     const f = Math.round(p.fresh[x.id] ?? 100)
     const grade = freshGrade(f)
     return (
@@ -319,7 +320,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         <StockMeter lang={lang} have={have} par={par} state={out ? 'out' : full ? 'full' : have < par ? 'low' : 'ok'}
           unit={pack > 1 ? tl(lang, '份', '人前', '') : tl(lang, '份', '個', '')}
           cost={<small className="chiller-day-price" title={pack > 1 ? `${tl(lang, `一袋 ${pack} 份`, `1袋 ${pack}人前`, `${pack} a bag`)}，${priceTip}` : priceTip}>
-            <FitLine min={8}>{tl(lang, '今日', '本日', 'Today')} <em>NT${cost * pack}</em>{trend !== 'same' && <i className={`chiller-trend is-${trend}`}>{trend === 'up' ? tl(lang, '漲', '高', 'up') : tl(lang, '跌', '安', 'down')}</i>}</FitLine>
+            <FitLine min={8}>{tl(lang, '今日', '本日', 'Today')} <em>{money(cost * pack)}</em>{trend !== 'same' && <i className={`chiller-trend is-${trend}`}>{trend === 'up' ? tl(lang, '漲', '高', 'up') : tl(lang, '跌', '安', 'down')}</i>}</FitLine>
           </small>} />
         {!out && !keepsDry(x.id) && (
           <span className={`chiller-fresh is-${grade}`} aria-hidden="true" title={grade === 'spoiled'
@@ -333,7 +334,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
               const bad = lotGrades(p.lots?.[x.id]).spoiled
               return bad > 0 && (
                 <span role="button" tabIndex={-1} className="chiller-toss"
-                  title={tl(lang, `丟掉壞掉的 ${bad} 份（NT$${cost * bad} 記成食材損耗）`, `傷んだ ${bad} 個を処分（NT$${cost * bad} を食材の損失に）`, `Throw out the ${bad} spoiled (NT$${cost * bad}, a loss on food)`)}
+                  title={tl(lang, `丟掉壞掉的 ${bad} 份（${money(cost * bad)} 記成食材損耗）`, `傷んだ ${bad} 個を処分（${money(cost * bad)} を食材の損失に）`, `Throw out the ${bad} spoiled (${money(cost * bad)}, a loss on food)`)}
                   onClick={(e) => { e.stopPropagation(); e.preventDefault(); p.onToss?.(x.id) }}>{tl(lang, '丟掉', '処分', 'Toss')}</span>
               )
             })()}
@@ -352,7 +353,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
                 : room < 10 ? tl(lang, `只放得下 ${room} 份`, `あと ${room} しか入らない`, `Room for ${room} only`) : tl(lang, '叫 10 份', '10個仕入れる', 'Order 10')} onClick={buy(10)}>+10</span>
           </>}
           <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
-            title={need ? tl(lang, `補到 ${par} 份（${need} 份，NT$${cost * need}）`, `${par}まで補充（${need}）`, `Fill up to ${par} (${need}, NT$${cost * need})`) : tl(lang, '已經夠了', '十分あります', 'Enough already')}
+            title={need ? tl(lang, `補到 ${par} 份（${need} 份，${money(cost * need)}）`, `${par}まで補充（${need}）`, `Fill up to ${par} (${need}, ${money(cost * need)})`) : tl(lang, '已經夠了', '十分あります', 'Enough already')}
             onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>
         </span>
       </div>
@@ -384,7 +385,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         <span className="chiller-buy season-buy">
           <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`} title={tl(lang, `叫 10${unit.trim()}`, `10${unit.trim()}仕入れる`, 'Order 10')} onClick={buy(10)}>+10</span>
           <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
-            title={need ? tl(lang, `補到 ${par}${unit}（NT$${unitCost * need}）`, `${par}${unit.trim()}まで補充`, `Fill up to ${par} (NT$${unitCost * need})`) : tl(lang, '已經夠了', '十分あります', 'Enough already')}
+            title={need ? tl(lang, `補到 ${par}${unit}（${money(unitCost * need)}）`, `${par}${unit.trim()}まで補充`, `Fill up to ${par} (${money(unitCost * need)})`) : tl(lang, '已經夠了', '十分あります', 'Enough already')}
             onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>
         </span>
       </div>
@@ -402,11 +403,11 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
       <div key={id} className={`chiller-bin season-bin is-still${out ? ' is-out' : ''}`} aria-label={`${supplyName(id, lang)}，${tl(lang, '庫存', '在庫', 'Stock')} ${have}`}>
         <span className="chiller-bin-head"><SeasonIcon k={k} /><FitLine className="chiller-bin-name">{supplyName(id, lang)}</FitLine></span>
         <StockMeter lang={lang} have={have} par={SEASON_PAR} state={out ? 'out' : have < SEASON_PAR / 3 ? 'low' : 'ok'} unit={tl(lang, '份', '回', '')}
-          cost={<small>{tl(lang, '每份', '1回', 'Each')} <em>{cost}</em></small>} />
+          cost={<small>{tl(lang, '每份', '1回', 'Each')} <em>{money(cost)}</em></small>} />
         <span className="chiller-buy season-buy">
           <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`} title={tl(lang, '叫 10 份', '10回分仕入れる', 'Order 10')} onClick={buy(10)}>+10</span>
           <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
-            title={need ? tl(lang, `補到 ${SEASON_PAR} 份（NT$${cost * need}）`, `${SEASON_PAR}まで補充`, `Fill up to ${SEASON_PAR} (NT$${cost * need})`) : tl(lang, '已經夠了', '十分あります', 'Enough already')}
+            title={need ? tl(lang, `補到 ${SEASON_PAR} 份（${money(cost * need)}）`, `${SEASON_PAR}まで補充`, `Fill up to ${SEASON_PAR} (${money(cost * need)})`) : tl(lang, '已經夠了', '十分あります', 'Enough already')}
             onClick={buy(need)}>{tl(lang, '補', '補', '+')}</span>
         </span>
       </div>
@@ -458,7 +459,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
             ['full', tl(lang, '補滿', '満タン', 'Fill up'), tl(lang, `每樣補到 ${PAR} 份，調味料補到 ${SEASON_PAR} 份`, `すべて${PAR}まで（調味料は${SEASON_PAR}）`, `Everything up to ${PAR}, the seasonings to ${SEASON_PAR}`)]] as [Restock, string, string][]).map(([k, label, title]) => (
             <button key={k} type="button" className={`tally-restock is-${k}${cash < p.restockCost[k] ? ' is-off' : ''}`} disabled={!p.restockCost[k]} aria-disabled={cash < p.restockCost[k] || undefined}
               onClick={(e) => spent(e, cash >= p.restockCost[k] && p.onRestock(k))} title={title}>
-              <Glyph id={RESTOCK_ICON[k]} size={13} />{label}{p.restockCost[k] > 0 && <small className="money">NT${p.restockCost[k].toLocaleString()}</small>}
+              <Glyph id={RESTOCK_ICON[k]} size={13} />{label}{p.restockCost[k] > 0 && <small className="money">{money(p.restockCost[k])}</small>}
             </button>
           ))}
         </span>
@@ -481,7 +482,7 @@ function Supplies(p: Props) {
           <div className="chiller-bins">
             <div className={`chiller-bin season-bin supply-bin is-still${out ? ' is-out' : ''}`}>
               <span className="chiller-bin-head"><CharcoalIcon /><FitLine className="chiller-bin-name">{supplyName(CHARCOAL, lang)}</FitLine></span>
-              <FitLine className="drink-bin-sub" min={9}>{tl(lang, `一袋 ${SACK_STICKS} 根・NT$${SACK_COST}`, `1袋 ${SACK_STICKS}本・NT$${SACK_COST}`, `${SACK_STICKS} a sack, NT$${SACK_COST}`)}</FitLine>
+              <FitLine className="drink-bin-sub" min={9}>{tl(lang, `一袋 ${SACK_STICKS} 根・${money(SACK_COST)}`, `1袋 ${SACK_STICKS}本・${money(SACK_COST)}`, `${SACK_STICKS} a sack, ${money(SACK_COST)}`)}</FitLine>
               <span className={`chiller-level${out ? ' is-zero' : sack < SACK_STICKS ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (sack / (2 * SACK_STICKS)) * 100)}%` }} /></span>
               <span className="chiller-bin-info" aria-hidden="true">
                 <b className={sack <= 0 ? 'is-zero' : ''}>{tl(lang, '麻袋', '袋', 'Sack')} <em>{sack}</em></b>
@@ -489,9 +490,9 @@ function Supplies(p: Props) {
               </span>
               <span className="chiller-buy season-buy">
                 <span role="button" tabIndex={0} className={`chiller-btn${cash >= SACK_COST ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= SACK_COST && p.onBuyCharcoal(1))}
-                  title={tl(lang, `訂一袋（${SACK_STICKS} 根，NT$${SACK_COST}）`, `1袋注文`, `Order a sack`)}>{tl(lang, '訂一袋', '1袋', '+1 sack')}</span>
+                  title={tl(lang, `訂一袋（${SACK_STICKS} 根，${money(SACK_COST)}）`, `1袋注文`, `Order a sack`)}>{tl(lang, '訂一袋', '1袋', '+1 sack')}</span>
                 <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${cash >= 2 * SACK_COST ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= 2 * SACK_COST && p.onBuyCharcoal(2))}
-                  title={tl(lang, `訂兩袋（NT$${2 * SACK_COST}）`, `2袋注文`, `Order two sacks`)}>{tl(lang, '兩袋', '2袋', '+2')}</span>
+                  title={tl(lang, `訂兩袋（${money(2 * SACK_COST)}）`, `2袋注文`, `Order two sacks`)}>{tl(lang, '兩袋', '2袋', '+2')}</span>
               </span>
             </div>
           </div>
@@ -519,7 +520,7 @@ function HouseholdZone(p: Props) {
           return (
             <div key={id} className={`chiller-bin season-bin supply-bin is-still${out ? ' is-out' : ''}`}>
               <span className="chiller-bin-head"><BottleIcon kind={id} /><FitLine className="chiller-bin-name">{householdName(id, lang)}</FitLine></span>
-              <FitLine className="drink-bin-sub" min={9}>{tl(lang, `一組 ${pk.bottles} 瓶・NT$${pk.cost}`, `1組 ${pk.bottles}本・NT$${pk.cost}`, `${pk.bottles} bottles, NT$${pk.cost}`)}</FitLine>
+              <FitLine className="drink-bin-sub" min={9}>{tl(lang, `一組 ${pk.bottles} 瓶・${money(pk.cost)}`, `1組 ${pk.bottles}本・${money(pk.cost)}`, `${pk.bottles} bottles, ${money(pk.cost)}`)}</FitLine>
               <span className={`chiller-level${out ? ' is-zero' : have < pk.bottles ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (have / (2 * pk.bottles)) * 100)}%` }} /></span>
               <span className="chiller-bin-info" aria-hidden="true">
                 <b className={out ? 'is-zero' : ''}>{tl(lang, '備品', '予備', 'Spare')} <em>{have}</em></b>
@@ -527,9 +528,9 @@ function HouseholdZone(p: Props) {
               </span>
               <span className="chiller-buy season-buy">
                 <span role="button" tabIndex={0} className={`chiller-btn${cash >= pk.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= pk.cost && p.onBuyHousehold(id, 1))}
-                  title={tl(lang, `訂一組（${pk.bottles} 瓶，NT$${pk.cost}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
+                  title={tl(lang, `訂一組（${pk.bottles} 瓶，${money(pk.cost)}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
                 <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${cash >= 2 * pk.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= 2 * pk.cost && p.onBuyHousehold(id, 2))}
-                  title={tl(lang, `訂兩組（NT$${2 * pk.cost}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
+                  title={tl(lang, `訂兩組（${money(2 * pk.cost)}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
               </span>
             </div>
           )
@@ -546,10 +547,10 @@ function LanternZone(p: Props) {
   const candles = stock[CANDLE_ID] ?? 0, matches = stock[MATCH_ID] ?? 0
   const cards: { id: LanternSupply; have: number; full: number; sub: string; info: [string, number]; more: string; cost: number }[] = [
     { id: CANDLE_ID, have: candles, full: 2 * CANDLE_PACK.candles, cost: CANDLE_PACK.cost,
-      sub: tl(lang, `一組 ${CANDLE_PACK.candles} 根・NT$${CANDLE_PACK.cost}`, `1組 ${CANDLE_PACK.candles}本・NT$${CANDLE_PACK.cost}`, `${CANDLE_PACK.candles} a pack, NT$${CANDLE_PACK.cost}`),
+      sub: tl(lang, `一組 ${CANDLE_PACK.candles} 根・${money(CANDLE_PACK.cost)}`, `1組 ${CANDLE_PACK.candles}本・${money(CANDLE_PACK.cost)}`, `${CANDLE_PACK.candles} a pack, ${money(CANDLE_PACK.cost)}`),
       info: [tl(lang, '備品', '予備', 'Spare'), candles], more: tl(lang, '根', '本', 'candles') },
     { id: MATCH_ID, have: matches, full: 2 * MATCH_PACK.boxes * BOX_MATCHES, cost: MATCH_PACK.cost,
-      sub: tl(lang, `一組 ${MATCH_PACK.boxes} 盒・NT$${MATCH_PACK.cost}`, `1組 ${MATCH_PACK.boxes}箱・NT$${MATCH_PACK.cost}`, `${MATCH_PACK.boxes} boxes, NT$${MATCH_PACK.cost}`),
+      sub: tl(lang, `一組 ${MATCH_PACK.boxes} 盒・${money(MATCH_PACK.cost)}`, `1組 ${MATCH_PACK.boxes}箱・${money(MATCH_PACK.cost)}`, `${MATCH_PACK.boxes} boxes, ${money(MATCH_PACK.cost)}`),
       info: [tl(lang, '這盒', 'この箱', 'This box'), inBox(matches)], more: tl(lang, `備品 ${boxesLeft(matches)} 盒`, `予備 ${boxesLeft(matches)}箱`, `${boxesLeft(matches)} spare`) },
   ]
   return (
@@ -569,9 +570,9 @@ function LanternZone(p: Props) {
               </span>
               <span className="chiller-buy season-buy">
                 <span role="button" tabIndex={0} className={`chiller-btn${cash >= k.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= k.cost && p.onBuyLantern(k.id, 1))}
-                  title={tl(lang, `訂一組（NT$${k.cost}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
+                  title={tl(lang, `訂一組（${money(k.cost)}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
                 <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${cash >= 2 * k.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= 2 * k.cost && p.onBuyLantern(k.id, 2))}
-                  title={tl(lang, `訂兩組（NT$${2 * k.cost}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
+                  title={tl(lang, `訂兩組（${money(2 * k.cost)}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
               </span>
             </div>
           )
@@ -850,7 +851,7 @@ function ReceiptZone(p: Props) {
       <div className="chiller-bins">
         <div className={`chiller-bin season-bin supply-bin is-still${out ? ' is-out' : ''}`}>
           <span className="chiller-bin-head"><PaperIcon kind="receipt" /><FitLine className="chiller-bin-name">{supplyName(RECEIPT, lang)}</FitLine></span>
-          <FitLine className="drink-bin-sub" min={9}>{tl(lang, `57mm 感熱紙 × ${RECEIPT_PACK.rolls}捲・NT$${RECEIPT_PACK.cost}`, `57mm 感熱紙 × ${RECEIPT_PACK.rolls}巻・NT$${RECEIPT_PACK.cost}`, `57 mm thermal × ${RECEIPT_PACK.rolls}, NT$${RECEIPT_PACK.cost}`)}</FitLine>
+          <FitLine className="drink-bin-sub" min={9}>{tl(lang, `57mm 感熱紙 × ${RECEIPT_PACK.rolls}捲・${money(RECEIPT_PACK.cost)}`, `57mm 感熱紙 × ${RECEIPT_PACK.rolls}巻・${money(RECEIPT_PACK.cost)}`, `57 mm thermal × ${RECEIPT_PACK.rolls}, ${money(RECEIPT_PACK.cost)}`)}</FitLine>
           <span className={`chiller-level${slips <= 0 ? ' is-zero' : slips < ROLL_SLIPS / 5 ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (slips / ROLL_SLIPS) * 100)}%` }} /></span>
           <span className="chiller-bin-info" aria-hidden="true">
             <b className={spares <= 0 ? 'is-zero' : ''}>{tl(lang, '備品', '予備', 'Spare')} <em>{spares}</em></b>
@@ -859,9 +860,9 @@ function ReceiptZone(p: Props) {
           <FitLine className="drink-bin-sub" min={8}>{tl(lang, `印表機剩 ${slips} 張`, `プリンター残り ${slips} 枚`, `${slips} slips in the printer`)}</FitLine>
           <span className="chiller-buy season-buy">
             <span role="button" tabIndex={0} className={`chiller-btn${cash >= RECEIPT_PACK.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= RECEIPT_PACK.cost && p.onBuyReceipts(1))}
-              title={tl(lang, `訂一組（${RECEIPT_PACK.rolls} 捲，NT$${RECEIPT_PACK.cost}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
+              title={tl(lang, `訂一組（${RECEIPT_PACK.rolls} 捲，${money(RECEIPT_PACK.cost)}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
             <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${cash >= 2 * RECEIPT_PACK.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= 2 * RECEIPT_PACK.cost && p.onBuyReceipts(2))}
-              title={tl(lang, `訂兩組（NT$${2 * RECEIPT_PACK.cost}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
+              title={tl(lang, `訂兩組（${money(2 * RECEIPT_PACK.cost)}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
           </span>
         </div>
       </div>
@@ -885,7 +886,8 @@ function MeterChip({ lang, meter: m }: { lang: Lang; meter: Meter }) {
   }
   const power = Object.entries(m.power).sort((a, b) => b[1] - a[1])
   const water = Object.entries(m.water).sort((a, b) => b[1] - a[1]) as [Use, number][]
-  const tiers = (t: { upTo: number; rate: number }[], unit: string) => t.map((x, i) => `${i ? t[i - 1].upTo + 1 : 1}${x.upTo === Infinity ? '+' : `–${x.upTo}`} ${unit} ${x.rate}`).join('・')
+  // (item 1738: the rates in the currency shown, to its small sums' places)
+  const tiers = (t: { upTo: number; rate: number }[], unit: string) => t.map((x, i) => `${i ? t[i - 1].upTo + 1 : 1}${x.upTo === Infinity ? '+' : `–${x.upTo}`} ${unit} ${moneyFine(x.rate)}`).join('・')
   return (
     <span className="stock-meter-wrap">
       <button type="button" className={`stock-meter${open ? ' is-open' : ''}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}
@@ -895,23 +897,23 @@ function MeterChip({ lang, meter: m }: { lang: Lang; meter: Meter }) {
           <i>{tl(lang, `第 ${Math.max(1, m.day)} 營業日`, `${Math.max(1, m.day)} 営業日目`, `Opening day ${Math.max(1, m.day)}`)}</i>
           <span><Glyph id="bolt" size="1em" className="meter-bolt" />{m.kwh.toFixed(1)}</span>
           <span><Glyph id="drop" size="1em" className="meter-drop" />{(m.m3 * 1000).toFixed(0)}L</span>
-          <b>NT${m.cost.toFixed(0)}</b>
+          <b>{money(m.cost)}</b>
         </FitLine>
       </button>
       {open && (
         <div className="stock-meter-detail" role="dialog">
           <h4>{tl(lang, `這個月的水電（${BILL_DAYS} 個營業日一期，第 ${Math.max(1, m.day)} 個營業日）`, `今月の水道光熱費（${BILL_DAYS} 営業日で一期、${Math.max(1, m.day)} 営業日目）`, `This month's water and power (${BILL_DAYS} opening days a bill; opening day ${Math.max(1, m.day)})`)}</h4>
-          <p className="stock-meter-sum">{tl(lang, `用電 ${m.kwh.toFixed(2)} 度・用水 ${m.m3.toFixed(3)} 度（${(m.m3 * 1000).toFixed(0)} 公升）・共 NT$${m.cost.toFixed(1)}`,
-            `電気 ${m.kwh.toFixed(2)} kWh・水 ${m.m3.toFixed(3)} m³（${(m.m3 * 1000).toFixed(0)} L）・計 NT$${m.cost.toFixed(1)}`,
-            `${m.kwh.toFixed(2)} kWh・${m.m3.toFixed(3)} m³ (${(m.m3 * 1000).toFixed(0)} L)・NT$${m.cost.toFixed(1)} in all`)}</p>
+          <p className="stock-meter-sum">{tl(lang, `用電 ${m.kwh.toFixed(2)} 度・用水 ${m.m3.toFixed(3)} 度（${(m.m3 * 1000).toFixed(0)} 公升）・共 ${moneyFine(m.cost)}`,
+            `電気 ${m.kwh.toFixed(2)} kWh・水 ${m.m3.toFixed(3)} m³（${(m.m3 * 1000).toFixed(0)} L）・計 ${moneyFine(m.cost)}`,
+            `${m.kwh.toFixed(2)} kWh・${m.m3.toFixed(3)} m³ (${(m.m3 * 1000).toFixed(0)} L)・${moneyFine(m.cost)} in all`)}</p>
           <h5>{tl(lang, '用電（度）', '電気（kWh）', 'Power (kWh)')}</h5>
           <ul>{power.length ? power.map(([id, k]) => <li key={id}><span>{name(id)}</span><b>{k.toFixed(3)}</b></li>) : <li><span>—</span></li>}</ul>
           <h5>{tl(lang, '用水（公升）', '水（L）', 'Water (litres)')}</h5>
           <ul>{water.length ? water.map(([u, l]) => <li key={u}><span>{tl(lang, USES[u].zh, USES[u].ja, USES[u].en)}</span><b>{l.toFixed(1)}</b></li>) : <li><span>—</span></li>}</ul>
           <p className="stock-meter-note">{tl(lang,
-            `電費：關西電力（從量電燈 A），每月最低電費 ${POWER_BASE} 元，每度另照累進 ${tiers(POWER_TIERS, '度')} 元（含再生能源附加費）。水費：大阪市上下水道每度 ${WATER_TIERS[0].rate} 元。日圓以 1 圓 NT$${YEN} 換算。沒有瓦斯（全靠炭火）。`,
-            `電気：関西電力（従量電灯A）、最低料金 ${POWER_BASE} 元／月、従量 ${tiers(POWER_TIERS, 'kWh')} 元（再エネ賦課金込み）。上下水道：大阪市 ${WATER_TIERS[0].rate} 元／m³。1 円 = NT$${YEN} で換算。ガスなし（炭火のみ）。`,
-            `Power: Kansai Electric (Juryo Dento A), a ${POWER_BASE} NT$ minimum a month, then tiered ${tiers(POWER_TIERS, 'kWh')} NT$, the renewables surcharge in. Water and sewerage: Osaka City, ${WATER_TIERS[0].rate} NT$ a m³. Yen at NT$${YEN}. No gas (it's all charcoal).`)}</p>
+            `電費：關西電力（從量電燈 A），每月最低電費 ${money(POWER_BASE)}，每度另照累進 ${tiers(POWER_TIERS, '度')}（含再生能源附加費）。水費：大阪市上下水道每度 ${moneyFine(WATER_TIERS[0].rate)}。日圓以 1 圓 NT$${YEN} 換算。沒有瓦斯（全靠炭火）。`,
+            `電気：関西電力（従量電灯A）、最低料金 ${money(POWER_BASE)}／月、従量 ${tiers(POWER_TIERS, 'kWh')}（再エネ賦課金込み）。上下水道：大阪市 ${moneyFine(WATER_TIERS[0].rate)}／m³。1 円 = NT$${YEN} で換算。ガスなし（炭火のみ）。`,
+            `Power: Kansai Electric (Juryo Dento A), a ${money(POWER_BASE)} minimum a month, then tiered ${tiers(POWER_TIERS, 'kWh')}, the renewables surcharge in. Water and sewerage: Osaka City, ${moneyFine(WATER_TIERS[0].rate)} a m³. Yen at NT$${YEN}. No gas (it's all charcoal).`)}</p>
         </div>
       )}
     </span>
@@ -932,7 +934,7 @@ function TissueZone(p: Props) {
       <div className="chiller-bins">
         <div className={`chiller-bin season-bin supply-bin is-still${empty ? ' is-out' : ''}`}>
           <span className="chiller-bin-head"><PaperIcon kind="box" /><FitLine className="chiller-bin-name">{supplyName(TISSUE, lang)}</FitLine></span>
-          <FitLine className="drink-bin-sub" min={9}>{tl(lang, `${BOX_SHEETS}抽 × ${TISSUE_PACK.boxes}盒・NT$${TISSUE_PACK.cost}`, `${BOX_SHEETS}枚 × ${TISSUE_PACK.boxes}箱・NT$${TISSUE_PACK.cost}`, `${BOX_SHEETS} × ${TISSUE_PACK.boxes} boxes, NT$${TISSUE_PACK.cost}`)}</FitLine>
+          <FitLine className="drink-bin-sub" min={9}>{tl(lang, `${BOX_SHEETS}抽 × ${TISSUE_PACK.boxes}盒・${money(TISSUE_PACK.cost)}`, `${BOX_SHEETS}枚 × ${TISSUE_PACK.boxes}箱・${money(TISSUE_PACK.cost)}`, `${BOX_SHEETS} × ${TISSUE_PACK.boxes} boxes, ${money(TISSUE_PACK.cost)}`)}</FitLine>
           <span className={`chiller-level${empty ? ' is-zero' : low ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (sheets / (boxes.length * BOX_SHEETS || 1)) * 100)}%` }} /></span>
           <span className="chiller-bin-info" aria-hidden="true">
             <b className={spares <= 0 ? 'is-zero' : ''}>{tl(lang, '備品', '予備', 'Spare')} <em>{spares}</em></b>
@@ -940,9 +942,9 @@ function TissueZone(p: Props) {
           <FitLine className="drink-bin-sub" min={8}>{tl(lang, `座位 ${boxes.length} 盒：空 ${empty}・快沒 ${low}`, `席 ${boxes.length}箱：空 ${empty}・残少 ${low}`, `${boxes.length} at places: ${empty} empty, ${low} low`)}</FitLine>
           <span className="chiller-buy season-buy">
             <span role="button" tabIndex={0} className={`chiller-btn${cash >= TISSUE_PACK.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= TISSUE_PACK.cost && p.onBuyTissues(1))}
-              title={tl(lang, `訂一組（${TISSUE_PACK.boxes} 盒，NT$${TISSUE_PACK.cost}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
+              title={tl(lang, `訂一組（${TISSUE_PACK.boxes} 盒，${money(TISSUE_PACK.cost)}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
             <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${cash >= 2 * TISSUE_PACK.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= 2 * TISSUE_PACK.cost && p.onBuyTissues(2))}
-              title={tl(lang, `訂兩組（NT$${2 * TISSUE_PACK.cost}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
+              title={tl(lang, `訂兩組（${money(2 * TISSUE_PACK.cost)}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
           </span>
         </div>
         {WASHROOM_CARDS.map((c) => <WashroomCard key={c.id} {...p} card={c} />)}
@@ -959,13 +961,13 @@ function TissueZone(p: Props) {
  * out there */
 const WASHROOM_CARDS = [
   { id: ROLL, icon: 'roll' as const, level: () => (TOILETS.m.room.paper + TOILETS.f.room.paper) / 2, low: () => TOILETS.m.room.paper < ROLL_LOW || TOILETS.f.room.paper < ROLL_LOW,
-    sub: (lang: Lang) => tl(lang, `${WASHROOM_PACKS[ROLL].n} 捲一串・NT$${WASHROOM_PACKS[ROLL].cost}`, `${WASHROOM_PACKS[ROLL].n}ロール・NT$${WASHROOM_PACKS[ROLL].cost}`, `${WASHROOM_PACKS[ROLL].n} rolls, NT$${WASHROOM_PACKS[ROLL].cost}`),
+    sub: (lang: Lang) => tl(lang, `${WASHROOM_PACKS[ROLL].n} 捲一串・${money(WASHROOM_PACKS[ROLL].cost)}`, `${WASHROOM_PACKS[ROLL].n}ロール・${money(WASHROOM_PACKS[ROLL].cost)}`, `${WASHROOM_PACKS[ROLL].n} rolls, ${money(WASHROOM_PACKS[ROLL].cost)}`),
     inUse: (lang: Lang) => tl(lang, `男廁 ${pctOf(TOILETS.m.room.paper)}・女廁 ${pctOf(TOILETS.f.room.paper)}`, `男 ${pctOf(TOILETS.m.room.paper)}・女 ${pctOf(TOILETS.f.room.paper)}`, `Men’s ${pctOf(TOILETS.m.room.paper)}, women’s ${pctOf(TOILETS.f.room.paper)}`) },
   { id: TOWEL, icon: 'towel' as const, level: () => (TOILETS.m.towels + TOILETS.f.towels) / (2 * TOWEL_FULL), low: () => Math.min(TOILETS.m.towels, TOILETS.f.towels) < TOWEL_REFILL_AT,
-    sub: (lang: Lang) => tl(lang, `${TOWEL_FULL}張 × ${WASHROOM_PACKS[TOWEL].n}包・NT$${WASHROOM_PACKS[TOWEL].cost}`, `${TOWEL_FULL}枚 × ${WASHROOM_PACKS[TOWEL].n}パック・NT$${WASHROOM_PACKS[TOWEL].cost}`, `${TOWEL_FULL} × ${WASHROOM_PACKS[TOWEL].n} packs, NT$${WASHROOM_PACKS[TOWEL].cost}`),
+    sub: (lang: Lang) => tl(lang, `${TOWEL_FULL}張 × ${WASHROOM_PACKS[TOWEL].n}包・${money(WASHROOM_PACKS[TOWEL].cost)}`, `${TOWEL_FULL}枚 × ${WASHROOM_PACKS[TOWEL].n}パック・${money(WASHROOM_PACKS[TOWEL].cost)}`, `${TOWEL_FULL} × ${WASHROOM_PACKS[TOWEL].n} packs, ${money(WASHROOM_PACKS[TOWEL].cost)}`),
     inUse: (lang: Lang) => tl(lang, `盒內 男 ${TOILETS.m.towels}・女 ${TOILETS.f.towels}`, `箱内 男 ${TOILETS.m.towels}・女 ${TOILETS.f.towels}`, `In the boxes: ${TOILETS.m.towels} / ${TOILETS.f.towels}`) },
   { id: SOAP, icon: 'soap' as const, level: () => (TOILETS.m.soap + TOILETS.f.soap) / (2 * SOAP_FULL), low: () => Math.min(TOILETS.m.soap, TOILETS.f.soap) < SOAP_REFILL_AT,
-    sub: (lang: Lang) => tl(lang, `${WASHROOM_PACKS[SOAP].n} 包・NT$${WASHROOM_PACKS[SOAP].cost}`, `${WASHROOM_PACKS[SOAP].n}袋・NT$${WASHROOM_PACKS[SOAP].cost}`, `${WASHROOM_PACKS[SOAP].n} refills, NT$${WASHROOM_PACKS[SOAP].cost}`),
+    sub: (lang: Lang) => tl(lang, `${WASHROOM_PACKS[SOAP].n} 包・${money(WASHROOM_PACKS[SOAP].cost)}`, `${WASHROOM_PACKS[SOAP].n}袋・${money(WASHROOM_PACKS[SOAP].cost)}`, `${WASHROOM_PACKS[SOAP].n} refills, ${money(WASHROOM_PACKS[SOAP].cost)}`),
     inUse: (lang: Lang) => tl(lang, `瓶內 男 ${pctOf(TOILETS.m.soap / SOAP_FULL)}・女 ${pctOf(TOILETS.f.soap / SOAP_FULL)}`, `ボトル 男 ${pctOf(TOILETS.m.soap / SOAP_FULL)}・女 ${pctOf(TOILETS.f.soap / SOAP_FULL)}`, `Bottles: ${pctOf(TOILETS.m.soap / SOAP_FULL)} / ${pctOf(TOILETS.f.soap / SOAP_FULL)}`) },
 ]
 const pctOf = (k: number) => `${Math.round(Math.max(0, Math.min(1, k)) * 100)}%`
@@ -983,9 +985,9 @@ function WashroomCard(p: Props & { card: (typeof WASHROOM_CARDS)[number] }) {
       <FitLine className="drink-bin-sub" min={8}>{card.inUse(lang)}</FitLine>
       <span className="chiller-buy season-buy">
         <span role="button" tabIndex={0} className={`chiller-btn${cash >= pack.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= pack.cost && p.onBuyWashroom(card.id, 1))}
-          title={tl(lang, `訂一組（NT$${pack.cost}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
+          title={tl(lang, `訂一組（${money(pack.cost)}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
         <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${cash >= 2 * pack.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= 2 * pack.cost && p.onBuyWashroom(card.id, 2))}
-          title={tl(lang, `訂兩組（NT$${2 * pack.cost}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
+          title={tl(lang, `訂兩組（${money(2 * pack.cost)}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
       </span>
     </div>
   )

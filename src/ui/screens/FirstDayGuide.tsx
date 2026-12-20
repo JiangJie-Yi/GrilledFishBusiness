@@ -5,6 +5,7 @@ import { GUIDE_DOTS, dotOf, guideStep, type GuideState, type GuideStep } from '@
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { money } from '@/data/currency'
 
 /**
  * The first day's guide (item 175, the owner's: someone who doesn't care for games should want to play on once they see it): a little
@@ -70,7 +71,7 @@ export function FirstDayGuide({ lang, shop, takings, onSkipTime, onDone }: Props
   }, [step])
   if (!open) return null
   const t = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
-  const money = `NT$${Math.round(takings).toLocaleString()}`
+  const sum = money(takings)
   const line: Record<Exclude<GuideStep, 'done'>, [string, string]> = {
     intro: [t('歡迎來到你的烤魚店！', '焼き魚屋へようこそ！', 'Welcome to your grilled fish shop!'),
       t('你是這裡的老闆。先讓第一位客人上門吧，跟著發亮的地方點就好。', 'あなたが店主。まず最初のお客さんを迎えよう。光るところを押すだけ。',
@@ -87,7 +88,7 @@ export function FirstDayGuide({ lang, shop, takings, onSkipTime, onDone }: Props
       t('按右上角發亮的按鈕開店，客人就會上門', '右上の光るボタンで開店、お客さんが来る', 'Click the glowing button top right to open')],
     firstSale: [t('開店了，客人快來了', '開店、お客さんがもうすぐ', "You're open: customers are on their way"),
       t('看他們入座、點菜、吃完到櫃檯付錢', '席について、注文して、食べてレジで払う', 'Watch them sit, order, eat and pay at the till')],
-    outro: [t(`第一筆收入 ${money}！`, `初めての売上 ${money}！`, `Your first takings: ${money}!`),
+    outro: [t(`第一筆收入 ${sum}！`, `初めての売上 ${sum}！`, `Your first takings: ${sum}!`),
       t('之後每天傍晚開店；想自己烤魚，按 2 到灶台', 'これから毎日夕方に開店。自分で焼くなら 2 で炉端へ', 'Open every evening; to grill yourself, press 2 for the hearth')],
   }
   const [title, hint] = line[step]

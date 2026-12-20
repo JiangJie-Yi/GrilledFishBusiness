@@ -17,6 +17,8 @@ import '@/scene/render/triProfiler'
 import '@/scene/render/hiddenMatrices'
 // (every sound effect through one switch: muted together from the clock, top right)
 import '@/scene/interact/sfx'
+// (item 1738: the currency the sums are shown in, a setting, read before anything's drawn)
+import '@/ui/kit/currency'
 // (every button's press sinks at once and springs back as it's let go, as an iPhone's: item 179)
 import '@/ui/kit/pressFeel'
 import { Fragment, StrictMode } from 'react'

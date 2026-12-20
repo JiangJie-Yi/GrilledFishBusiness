@@ -33,7 +33,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { glowOnly } from '@/scene/interact/hoverGlow'
 import { canCookByHand, modeOf, showsProgress } from '@/game/kitchen/mode'
-import { FLOWS, hourGap, wantOf, type FlowKind } from '@/game/guests/flow'
+import { dishCap, FLOWS, hourGap, wantOf, type FlowKind } from '@/game/guests/flow'
 import { REGULARS_DAY } from '@/game/guests/acquaint'
 import { wakeFirst } from '@/game/guests/benchDoze'
 import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, weatherOf } from '@/game/world/weather'
@@ -2627,7 +2627,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (each dish they want picked among what can still be had (game/orderPick, item 203: two picks at random, two sold out, and they went
       // out with "nothing to be had", one star, the menu still with dishes to be had): one that can't be had now tried once, another picked)
       // (item 1594: each drawn by its pull (data/appeal): the fish the most, the sweet potato and the potato more than an ordinary dish)
-      if (entries) pickOrders(entries, Math.min(want, blessed ? 3 : 2), (e) => {
+      if (entries) pickOrders(entries, Math.min(want, dishCap(blessed, seated)), (e) => {
         // a dish (or a set) off the menu, made the way it's listed
         // (the miso soup too, ladled from the pot (the owner's, 2026-11-11): it was left off, not grilled, and every set with it never ordered)
         if (!e.parts.every((pt) => pt.id in roast.times || pt.id === 'MisoSoup' || KITCHEN_IDS.has(pt.id))) return false

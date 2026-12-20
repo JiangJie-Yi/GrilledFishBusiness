@@ -3,7 +3,8 @@ import { tagPlace, tagSplit } from '@/game/kitchen/menuTags'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkTogether } from '@/scene/render/inkHull'
-import { toChineseNumber } from '@/data/menu'
+import { boardPrice } from '@/data/menu'
+import { currencyNow } from '@/data/currency'
 import { sectionName, sectionOf, type Section } from '@/data/kitchenDishes'
 import { tapSound } from '@/scene/interact/tapSound'
 import { signTexture } from '@/scene/props/signFont'
@@ -86,7 +87,7 @@ function paintTags(g: CanvasRenderingContext2D, rows: TagRow[]) {
     g.beginPath(); g.arc(x0 + w / 2, y0 + 9, 2.6, 0, Math.PI * 2); g.fill()
     // (the dish down it, as big as fits, a long one in two columns read right then left, split where its seasoning starts (佐…, …焼き);
     // its price in kanji under it, smaller)
-    const chars = [...r.name], price = [...toChineseNumber(r.price)]
+    const chars = [...r.name], price = [...boardPrice(r.price, true)]
     const at = chars.length <= 6 ? chars.length : r.name.indexOf('佐') > 1 ? [...r.name.slice(0, r.name.indexOf('佐'))].length
       : r.name.indexOf('焼き') > 1 ? [...r.name.slice(0, r.name.indexOf('焼き'))].length : Math.ceil(chars.length / 2)
     const cols = at >= chars.length ? [chars] : [chars.slice(0, at), chars.slice(at)]
@@ -197,7 +198,7 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
     return { g, tags, rails, ink: null as THREE.Mesh | null }
   }, [z0, z1])
   useEffect(() => () => { parts.tags.geometry.dispose(); parts.ink?.geometry.dispose(); for (const r of parts.rails) r.geometry.dispose() }, [parts])
-  const said = useRef({ v: -1, lang: '' })
+  const said = useRef({ v: -1, lang: '', cur: '' })
   // (the tags being hung (item 471): which, by their place along the rows, in the order they go up; when it began (waiting till the wall's
   // in view); the geometry's resting places; how many have landed)
   const hang = useRef({ fresh: [] as number[], at: 0, base: null as Float32Array | null, baseUv: null as Float32Array | null, pending: false, landed: 0 })
@@ -217,7 +218,8 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
   useFrame((state) => {
     const lang = document.documentElement.lang
     if (replay.current) { replay.current = false; hangNew(lang, true) }
-    else if (said.current.v !== SHOP_MENU.v || said.current.lang !== lang) hangNew(lang)
+    // (item 1738: written again in the currency picked, the same tags)
+    else if (said.current.v !== SHOP_MENU.v || said.current.lang !== lang || said.current.cur !== currencyNow()) hangNew(lang)
     const h = hang.current
     if (!h.fresh.length || !h.base) return
     if (h.pending) {
@@ -269,7 +271,7 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
     // (the menu as it is: the new ones hung one by one (not on loading, when they're up already, nor in another language, the same tags
     // written again), the rest as they were; `again`: every one of them hung anew)
     const first = !again && said.current.v < 0, sameMenu = !again && said.current.v === SHOP_MENU.v
-    said.current = { v: SHOP_MENU.v, lang }
+    said.current = { v: SHOP_MENU.v, lang, cur: currencyNow() }
     const before = again ? [] : TAG_ROWS_NOW
     const rows = tagRows(lang)
     TAG_ROWS_NOW = rows
@@ -303,7 +305,7 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
     const g = c.getContext('2d')!
     paintTags(g, rows)
     TAG_TEX.needsUpdate = true
-    const text = rows.map((r) => r.name + toChineseNumber(r.price)).join('')
+    const text = rows.map((r) => r.name + boardPrice(r.price, true)).join('')
     void document.fonts?.load(`700 40px "LXGW WenKai TC"`, text).then(() => {
       if (TAG_ROWS_NOW !== rows) return
       paintTags(g, rows)

@@ -2,6 +2,7 @@ import { CREDITS } from '@/data/credits'
 import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
 import { Glyph } from '@/ui/art/GameIcons'
+import { money } from '@/data/currency'
 
 /**
  * The first time in: the owner founds the business (創業). Only then does the shop sign light up. Shown again
@@ -9,7 +10,7 @@ import { Glyph } from '@/ui/art/GameIcons'
  */
 export function Welcome({ lang, onStart, capital, shopCost }:
   { lang: Lang; onStart: (name: string) => void; capital: number; shopCost: number }) {
-  const nt = (n: number) => `NT$${n.toLocaleString()}`
+  const nt = (n: number) => `${money(n)}`
   return (
     <div className="welcome" role="dialog" aria-modal="true" aria-label={tl(lang, '歡迎', 'ようこそ', 'Welcome')}>
       <div className="welcome-card">

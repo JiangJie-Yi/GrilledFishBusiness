@@ -34,8 +34,10 @@ export const HAND_DRY_S = 1.5
 /** and to go and get themselves a drink from the fridge: soon after they've sat down, waiting or eating (item 210: an izakaya in Osaka, とりあえず
  * ビール: about half of them had one, once), and another once it's drunk, up to DRINKS_MAX; how long they stand choosing */
 const DRINK_RATE = 1 / 12
-export const REFILL_RATE = 1 / 10
-export const DRINKS_MAX = 3
+/** (item 1738, balanced to Osaka's prices: おかわり as the glass is emptied, three or four in an evening at a Tenma izakaya; 1 / 10 and three
+ * at most before, about 1.2 drinks a head over a whole night, tests/e2e/_night1525) */
+export const REFILL_RATE = 1 / 4
+export const DRINKS_MAX = 4
 /** (in development, `__drinkRate` in the console makes them thirstier, for watching it) */
 export const drinkRate = () => (import.meta.env.DEV ? (window as unknown as { __drinkRate?: number }).__drinkRate : undefined) ?? DRINK_RATE
 /** (and `__wcRate` readier for the toilet) */

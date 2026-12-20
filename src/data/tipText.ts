@@ -515,11 +515,12 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
 const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   // (items 1715, 1716: what the meters have counted today, and read)
   [/^今天用電 ([\d.]+) 度$/, (m) => `今日の電気 ${m[1]} kWh`, (m) => `Power today: ${m[1]} kWh`],
-  [/^電費 NT\$([\d.]+)$/, (m) => `電気代 NT$${m[1]}`, (m) => `Power bill: NT$${m[1]}`],
+  // (item 1738: the sum already in the currency shown, ui/data/currency's moneyFine: said as it is)
+  [/^電費 ((?:NT\$|¥|US\$)-?[\d.,]+)$/, (m) => `電気代 ${m[1]}`, (m) => `Power bill: ${m[1]}`],
   [/^表上 ([\d.]+) 度$/, (m) => `メーター ${m[1]} kWh`, (m) => `Meter: ${m[1]} kWh`],
   [/^現在 (\d+) 瓦$/, (m) => `いま ${m[1]} W`, (m) => `Drawing ${m[1]} W now`],
   [/^今天用水 (\d+) 公升$/, (m) => `今日の水 ${m[1]} L`, (m) => `Water today: ${m[1]} L`],
-  [/^水費 NT\$([\d.]+)$/, (m) => `水道代 NT$${m[1]}`, (m) => `Water bill: NT$${m[1]}`],
+  [/^水費 ((?:NT\$|¥|US\$)-?[\d.,]+)$/, (m) => `水道代 ${m[1]}`, (m) => `Water bill: ${m[1]}`],
   [/^表上 ([\d.]+) 立方公尺$/, (m) => `メーター ${m[1]} m³`, (m) => `Meter: ${m[1]} m³`],
   // (item 1244: who's in the bath upstairs (their tag already in the page's language: SPEAKERS), and their answer to a knock)
   [/^使用中：(.+)在洗澡$/, (m) => `使用中：${m[1]}が入浴中`, (m) => `Occupied: ${m[1]} is in the bath`],

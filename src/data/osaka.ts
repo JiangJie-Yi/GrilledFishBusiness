@@ -6,6 +6,8 @@
 export const YEN = 0.21
 /** a sum in yen as NT$ (to the cent: the tariffs' rates are fractions of a dollar) */
 export const yen = (n: number) => Math.round(n * YEN * 100) / 100
+/** (item 1738) a sum in NT$ put on the menu's grid: the nearest ¥10 (¥780, not ¥783), as NT$ */
+export const onYenGrid = (ntd: number, step = 10) => yen(Math.round(ntd / YEN / step) * step)
 
 /** Osaka's minimum wage (大阪府最低賃金: ¥1,231 an hour from 2026-10-01; ¥1,177 before it), no one paid under it */
 export const MIN_WAGE_YEN = 1231

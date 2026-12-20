@@ -6,6 +6,7 @@
  * nothing to keep them under.
  */
 import { SIDE_IDS, sectionOf } from '@/data/kitchenDishes'
+import { YEN, yen } from '@/data/osaka'
 import { MENU_BASICS } from '@/game/kitchen/menuMix'
 
 type Priced = { price: number; parts: readonly { id: string }[] }
@@ -21,11 +22,12 @@ export function isMain(e: Priced) {
 }
 /** the most a small plate may be on this menu: the cheapest main's price (Infinity: no main on it) */
 export const sideCap = (menu: readonly Priced[]) => menu.reduce((n, e) => (isMain(e) ? Math.min(n, e.price) : n), Infinity)
-/** the menu with every small plate dearer than its cheapest main brought down to it (on the menu's 5s, down); the same array when none is */
+/** the menu with every small plate dearer than its cheapest main brought down to it (on the menu's ¥10 grid, down: item 1738, it was NT$5);
+ * the same array when none is */
 export function capSides<E extends Priced>(menu: E[]): E[] {
   const cap = sideCap(menu)
   if (!Number.isFinite(cap)) return menu
-  const most = Math.max(5, Math.floor(cap / 5) * 5)
+  const most = Math.max(yen(10), yen(Math.floor(cap / YEN / 10 + 1e-6) * 10))
   if (!menu.some((e) => isSide(e) && e.price > most)) return menu
   return menu.map((e) => (isSide(e) && e.price > most ? { ...e, price: most } : e))
 }

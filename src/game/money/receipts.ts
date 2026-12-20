@@ -1,13 +1,15 @@
 // The receipt paper (the owner's: a consumable, as the tissues and the charcoal are): rolls of it in stock, one in the register's printer, a
 // slip off it for every customer who pays (the cashier always gives one while the shop's open); the roll run out, the cashier puts in a
 // spare; none spare, there's no receipt, and the customer's put out a little (game/reputation's 'receipt'). Bought by the pack.
+import { yen } from '@/data/osaka'
 
 /** the spare rolls in stock */
 export const RECEIPT = 'supply:receipt'
 /** how many slips a roll gives (a 57 mm thermal roll, a slip a customer) */
 export const ROLL_SLIPS = 100
 /** a pack of rolls: how many, and what it costs */
-export const RECEIPT_PACK = { rolls: 10, cost: 150 }
+// (item 1738: what it costs in Osaka, in yen, in the books' NT$): ten rolls of 58 mm till paper, about ¥1,000
+export const RECEIPT_PACK = { rolls: 10, cost: yen(1000) }
 /** a new shop's spare rolls (its printer has a full one in it besides) */
 export const RECEIPT_START = 5
 /** a stock keeper orders a pack once the spares are down to fewer than this */

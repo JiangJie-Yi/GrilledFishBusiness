@@ -14,6 +14,7 @@ import { Avatar } from '@/ui/art/Avatar'
 import { Glyph } from '@/ui/art/GameIcons'
 import { GLYPHS } from '@/ui/art/glyphs'
 import { partnerOf, ROOF_DELTA, DATE_AT, DATE_AFTER, type Ties } from '@/game/staff/romance'
+import { money } from '@/data/currency'
 
 /**
  * The relations chart beside 人事 (item 323, the owner's, 2026-11-18: 「人事旁放一個關係圖，是老闆與員工，員工與員工之間，以及誰留宿」): the
@@ -226,10 +227,10 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
                       : t3('還不知道喜不喜歡', '好みはまだわからない', 'Not yet known')
                   return (
                     <button type="button" key={g.id} className={`rel-gift${known ? ` is-${known}` : ''}`} disabled={!ok || given || short}
-                      onClick={() => onGift?.(sel, g.id)} title={`${nm(g)} NT$${g.price.toLocaleString('en-US')}${colon}${why}`}>
+                      onClick={() => onGift?.(sel, g.id)} title={`${nm(g)} ${money(g.price.toLocaleString('en-US'))}${colon}${why}`}>
                       {/* (item 1610: a gift's ribbon before its name) */}
                       <span><Glyph id="gift" size={11} className="is-lead" />{nm(g)}</span>
-                      <small>NT${g.price.toLocaleString('en-US')}</small>
+                      <small>{money(g.price.toLocaleString('en-US'))}</small>
                       <em>{known ? t3(...TASTE_WORDS[known]) : t3('未知', '未知', 'Unknown')}</em>
                     </button>
                   )

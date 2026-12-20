@@ -9,6 +9,7 @@
 import type { Lang } from '@/data/i18n'
 import { dateAt, hhmm, type Clock } from '@/game/world/clock'
 import { drawGlyph } from '@/ui/art/glyphs'
+import { money } from '@/data/currency'
 
 type G = CanvasRenderingContext2D
 /** the screen's own proportions (2752 x 2064, 4:3) */
@@ -48,7 +49,8 @@ export const shown = (tab: number) => ITEMS.filter((it) => tab === 0 || it.tab =
 export const orderLines = (order: ReadonlyMap<string, number>) => [...order].filter(([, n]) => n > 0)
   .map(([name, n]) => [name, n, n * (ITEMS.find((i) => i.name === name)?.price ?? 0)] as [string, number, number])
 export const orderTotal = (order: ReadonlyMap<string, number>) => orderLines(order).reduce((a, o) => a + o[2], 0)
-const yen = (n: number) => '¥' + n.toLocaleString('ja-JP')
+// (item 1738: in the currency shown, its symbol and figure; it was the books' NT$ figure under a yen sign)
+const yen = (n: number) => money(n)
 
 /** the layout's measures (an 8-point grid, 20 in from the sides), shared by the drawing and the touches. The status bar's strip at the top
  * is all its own (it's drawn again alone as the minute turns); the header under it; the menu down the left, the order panel down the right */

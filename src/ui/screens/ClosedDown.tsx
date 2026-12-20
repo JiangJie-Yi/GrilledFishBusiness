@@ -7,8 +7,10 @@ import { createPortal } from 'react-dom'
 import { tl, type Lang } from '@/data/i18n'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
+import { money } from '@/data/currency'
+import { BANKRUPT_AT } from '@/game/money/economy'
 
-const nt = (n: number) => `NT$${Math.round(n).toLocaleString('en-US')}`
+const nt = (n: number) => `${money(Math.round(n).toLocaleString('en-US'))}`
 
 export function ClosedDown({ lang, day, savings, takings, spent, onRestart, why }: { lang: Lang; day: number; savings: number; takings: number
   spent: number; onRestart: () => void; why?: 'credit' }) {
@@ -19,9 +21,9 @@ export function ClosedDown({ lang, day, savings, takings, spent, onRestart, why 
         <header><h2><FitLine>{t('收店了', '店をたたみました', 'Closed for good')}</FitLine></h2></header>
         <div className="closed-down-body">
           <p className="closed-down-why"><FitLine>{why === 'credit'
-            ? t('存款快到 NT$-100,000，連進貨都賒不到了，店撐不下去了', '貯金が NT$-100,000 目前、仕入れのツケも利かず、店を続けられません',
-              "Savings near NT$-100,000 and no more stock on credit: the shop can't go on")
-            : t('存款跌破 NT$-100,000，店撐不下去了', '貯金が NT$-100,000 を割り、店を続けられません', "Savings under NT$-100,000: the shop can't go on")}</FitLine></p>
+            ? t(`存款快到 ${money(BANKRUPT_AT)}，連進貨都賒不到了，店撐不下去了`, `貯金が ${money(BANKRUPT_AT)} 目前、仕入れのツケも利かず、店を続けられません`,
+              `Savings near ${money(BANKRUPT_AT)} and no more stock on credit: the shop can't go on`)
+            : t(`存款跌破 ${money(BANKRUPT_AT)}，店撐不下去了`, `貯金が ${money(BANKRUPT_AT)} を割り、店を続けられません`, `Savings under ${money(BANKRUPT_AT)}: the shop can't go on`)}</FitLine></p>
           <dl className="closed-down-books">
             <dt>{t('開店第幾天', '開店から', 'Day')}</dt><dd>{t(`第 ${day} 天`, `${day} 日目`, `Day ${day}`)}</dd>
             <dt>{t('存款', '貯金', 'Savings')}</dt><dd className="is-loss">{nt(savings)}</dd>

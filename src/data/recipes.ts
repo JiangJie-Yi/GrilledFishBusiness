@@ -5,6 +5,7 @@
 import type { Lang } from './i18n'
 import type { Dish, MenuItem } from './menu'
 import { KITCHEN_IDS } from './kitchenDishes'
+import { onYenGrid, yen } from './osaka'
 
 export type Seasoning = 'salt' | 'soy' | 'milk' | 'peanut' | 'miso' | 'wasabi' | 'shichimi' | 'yuzu' | 'lemon'
 /** at the grill: salt and soy, the Taiwanese condensed milk and peanut powder, and what a Japanese yakitori counter
@@ -26,10 +27,13 @@ export const MENU_MIN: Record<string, number> = { grilledfish: 20 }
 export const MENU_MAKE = MENU_MAX
 
 /**
- * What a portion's seasoning costs, NT$, as in a Taiwanese stall: a pinch of salt next to nothing, a brush of soy
- * glaze a little more, peanut powder (with sugar) more, condensed milk most.
+ * What a portion's seasoning costs: a pinch of salt next to nothing, a brush of soy glaze a little more, peanut powder (with sugar) more,
+ * condensed milk most. (Item 1738: in yen, at what an Osaka kitchen pays its wholesaler for them (業務用: a kilo of salt ¥150, a litre of
+ * soy ¥400, a tube of wasabi ¥300 for about a dozen dabs...), in the books' NT$.)
  */
-export const SEASON_COST: Record<Seasoning, number> = { salt: 1, soy: 2, peanut: 3, milk: 4, miso: 3, wasabi: 5, shichimi: 2, yuzu: 4, lemon: 3 }
+export const SEASON_COST: Record<Seasoning, number> = Object.fromEntries(Object.entries({
+  salt: 5, soy: 10, peanut: 15, milk: 20, miso: 15, wasabi: 25, shichimi: 10, yuzu: 20, lemon: 15,
+}).map(([k, v]) => [k, yen(v)])) as Record<Seasoning, number>
 export const SEASON_NAME: Record<Lang, Record<Seasoning, string>> = {
   zh: { salt: '鹽', soy: '醬油', milk: '煉乳', peanut: '花生粉', miso: '味噌', wasabi: '山葵', shichimi: '七味粉', yuzu: '柚子胡椒', lemon: '檸檬' },
   ja: { salt: '塩', soy: '醤油', milk: '練乳', peanut: 'きな粉', miso: '味噌', wasabi: 'わさび', shichimi: '七味', yuzu: '柚子胡椒', lemon: 'レモン' },
@@ -136,5 +140,6 @@ export function partEn(en: string | undefined, dabs: Seasoning[], kind: 'grill' 
 export const findItem = (d: Dish, id: string): (MenuItem | Dish['bases'][number]) | undefined =>
   d.items.find((x) => x.id === id) ?? d.bases.find((b) => b.id === id)
 
-/** a good price for something that costs this much to make: about three times over, rounded to NT$5 */
-export const suggestPrice = (cost: number) => Math.max(10, Math.round((cost * 3) / 5) * 5)
+/** a good price for something that costs this much to make: about three times over, on the menu's ¥10 grid (item 1738; it was NT$5), ¥50
+ * the least */
+export const suggestPrice = (cost: number) => Math.max(yen(50), onYenGrid(cost * 3))

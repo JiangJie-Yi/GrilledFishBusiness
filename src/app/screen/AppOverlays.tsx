@@ -47,6 +47,7 @@ import type { StagePart } from '@/app/domains/stage'
 import type { AutoPilotPart } from '@/app/domains/autoPilot'
 import type { OrdersPart } from '@/app/domains/orders'
 import type { BoardPart } from '@/app/domains/board'
+import { money } from '@/data/currency'
 
 // (item 804: with the shop open the page is drawn again two or three times a second (the ledger, the talk, the customers), and the menu board
 // and the first day's guide were drawn again with it, handed their callbacks made afresh though nothing they show had changed: these drawn again
@@ -112,8 +113,8 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
         const busy = UP_WITH.id !== null && UP_WITH.day === aday && !UP_WITH.done && UP_WITH.id !== w?.id
         const after = off && w && r ? afterActs({ female: w.look.female, lives: !!r.lives, bond: bondOf(r.bond) }, r, aday, busy).map(({ act, why }) => ({
           id: act.id, label: act.label[li],
-          hint: tl(lang, `${act.hint[0]}（好感 +${act.bond}${act.cost ? `，NT$${act.cost}` : ''}）`, `${act.hint[1]}（好感度 +${act.bond}${act.cost ? `、NT$${act.cost}` : ''}）`,
-            `${act.hint[2]} (bond +${act.bond}${act.cost ? `, NT$${act.cost}` : ''})`),
+          hint: tl(lang, `${act.hint[0]}（好感 +${act.bond}${act.cost ? `，${money(act.cost)}` : ''}）`, `${act.hint[1]}（好感度 +${act.bond}${act.cost ? `、${money(act.cost)}` : ''}）`,
+            `${act.hint[2]} (bond +${act.bond}${act.cost ? `, ${money(act.cost)}` : ''})`),
           why: why === 'done' ? (act.dorm ? tl(lang, '今晚已經一起度過了', '今夜はもう一緒に過ごした', 'Already spent the evening together') : tl(lang, '今天已經說過了', '今日はもう声をかけた', 'Already thanked today'))
             : why === 'busy' ? tl(lang, '老闆今晚已經跟別人約好了', '今夜はもう先約がある', 'The owner’s evening is already spoken for')
             : why === 'bond' ? tl(lang, `再熟一點才行（好感 ${act.minBond} 以上）`, `もう少し打ち解けてから（好感度 ${act.minBond} 以上）`, `Once closer (bond ${act.minBond} or more)`) : null })) : null

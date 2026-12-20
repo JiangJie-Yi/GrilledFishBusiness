@@ -13,6 +13,7 @@ import type { MoneyCore } from '@/app/core/money'
 import type { GuestsPart } from './guests'
 import type { KitchenCore } from '@/app/core/kitchen'
 import type { ShopCore } from '@/app/core/shop'
+import { money } from '@/data/currency'
 
 export function useChatLog(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, guestsPart: GuestsPart) {
   const { chat, chatPinned, langRef, talk } = chatCore
@@ -47,7 +48,7 @@ export function useChatLog(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
     // after the shop had cheered it)
     st.made = true
     BOSS_FX.joyAt = performance.now()
-    const sum = `NT$${st.goal.toLocaleString('en-US')}`
+    const sum = `${money(st.goal.toLocaleString('en-US'))}`
     // (and what it brings (item 650): word going round, more in tomorrow; days running, said so)
     const run = st.streak + 1, more = Math.round(goalBonus(run) * 100)
     talk('owner', run > 1

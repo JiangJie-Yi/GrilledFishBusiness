@@ -4,6 +4,7 @@ import { tl } from '@/data/i18n'
 import { drawerTotal, takeTakings, type Denom, type DrawerCash } from '@/game/money/till'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { Glyph } from '@/ui/art/GameIcons'
+import { money } from '@/data/currency'
 
 /**
  * The till's own panel (item 366, the owner's, 2026-11-19: 「收銀櫃的錢要另外畫個介面，可以與總金額結合」): opened from the till's chip beside
@@ -23,7 +24,6 @@ const COIN_LOOK: Record<number, { base: string; edge: string; hole?: boolean }> 
 }
 const NOTES: Denom[] = [10000, 5000, 1000]
 const COINS: Denom[] = [500, 100, 50, 10, 5, 1]
-const money = (n: number) => `NT$${Math.round(n).toLocaleString()}`
 
 /** the day so far, as the closing sheet reckons it (App's, from the books at the opening): null before the shop's opened */
 export type TillDay = { from: string; revenue: number; cashIn: number; taken: number; spent: number; profit: number } | null

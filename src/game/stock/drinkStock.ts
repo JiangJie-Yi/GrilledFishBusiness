@@ -4,6 +4,7 @@
  * drink it's meant for (`home`), and how many of it stand there one behind another (the owner's, 2026-11-10: a place was one drink, and the
  * ones seen behind it went with it when it was taken; now each is a bottle of its own, taken from the front).
  */
+import { yen } from '@/data/osaka'
 export type Back = Record<string, number>
 
 /** how many come in a case (bottles in a crate, cans in a carton) */
@@ -12,12 +13,13 @@ export const CASE_SIZE: Record<string, number> = {
   yakult: 50, sports: 24, milk: 20, chuhai: 24, blackCoffee: 30, cafeAuLait: 30, yuzuSoda: 24, darkBeer: 20, shochu: 20, umeshu: 6,
   grapeSoju: 20, yogurt: 30, lacticSoda: 24, appleJuice: 24, barleyTea: 24, vegJuice: 24,
 }
-/** what a case costs the shop (NT$), about four tenths of what it sells for */
-const UNIT_COST: Record<string, number> = {
-  beer: 48, sake: 60, oolong: 20, ramune: 24, beerCan: 40, highball: 44, coffee: 18, greenTea: 16, cola: 16, yakult: 8, sports: 20, milk: 18, chuhai: 36,
-  blackCoffee: 18, cafeAuLait: 18, yuzuSoda: 24, darkBeer: 52, shochu: 46, umeshu: 52, grapeSoju: 50, yogurt: 18, lacticSoda: 20,
-  appleJuice: 16, barleyTea: 14, vegJuice: 18,
-}
+// (item 1738: what a bottle or can costs from the drinks wholesaler (酒販店), in yen, about four tenths of its price in the fridge as
+// before (item 203; tests/bdd/calm-side), in the books' NT$)
+const UNIT_COST: Record<string, number> = Object.fromEntries(Object.entries({
+  beer: 260, sake: 300, oolong: 110, ramune: 120, beerCan: 190, highball: 170, coffee: 75, greenTea: 75, cola: 95,
+  yakult: 40, sports: 95, milk: 80, chuhai: 150, blackCoffee: 75, cafeAuLait: 75, yuzuSoda: 110, darkBeer: 280, shochu: 250,
+  umeshu: 220, grapeSoju: 250, yogurt: 80, lacticSoda: 95, appleJuice: 95, barleyTea: 75, vegJuice: 80,
+}).map(([k, v]) => [k, yen(v)]))
 export const caseCost = (id: string) => (CASE_SIZE[id] ?? 24) * (UNIT_COST[id] ?? 20)
 /** what one bottle or can cost the shop: its case over how many are in it (item 203: a drink sold was costed at 35% of its price, a case
  * costing about 40%) */

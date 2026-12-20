@@ -6,6 +6,7 @@
 /** (`warm`: a drink out of a fridge left open too long, not cold (item 615, game/fridgeTemp); `pest`: a cockroach or a rat seen running in
  * the shop, the shop left too messy (item 1181, game/world/pests); `smoke`: sat in a smoky room (item 1655, game/world/air), what it cost
  * them by how smoky it was (the visit's `smoke`, smokeCost), not a set amount) */
+import { yen } from '@/data/osaka'
 export type Gripe = 'wait' | 'tissue' | 'toilet' | 'dark' | 'sick' | 'nothing' | 'receipt' | 'dear' | 'warm' | 'pest' | 'smoke'
 /** one customer's visit, as they leave: what they thought of what they ate (0..100, none if they ate nothing), how long they waited for
  * their first piece (seconds), whether they walked out, and what put them out; the game's day it was, and whether it's a review bought
@@ -163,8 +164,9 @@ export function agoOf(day: number | undefined, today: number): { n: number; unit
   if (d < 30) return { n: Math.floor(d / 7), unit: 'week' }
   return { n: Math.floor(d / 30), unit: 'month' }
 }
-/** reviews to be bought (the owner's: a shop can pay for its stars), so many at so much (NT$) */
-export const REVIEW_PACKS = [{ n: 5, cost: 2500 }, { n: 10, cost: 4500 }, { n: 30, cost: 12000 }] as const
+/** reviews to be bought (the owner's: a shop can pay for its stars), so many at so much (item 1738: an Osaka review agency's price in yen,
+ * about ¥2,400 a review, less by the thirty; in the books' NT$) */
+export const REVIEW_PACKS = [{ n: 5, cost: yen(12000) }, { n: 10, cost: yen(21000) }, { n: 30, cost: yen(57000) }] as const
 /** the reviews a pack brings: four and five stars, nothing to complain of, dated `day`, numbered down from `first` (bought ones are numbered
  * below every customer's, who count up from one) */
 export function boughtVisits(n: number, first: number, day: number): Visit[] {

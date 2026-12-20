@@ -7,7 +7,8 @@ import { TISSUE } from '@/game/stock/tissues'
 import { RECEIPT } from '@/game/money/receipts'
 import { describe, expect, it } from 'vitest'
 import { DISHES } from '@/data/menu'
-import { findItem, MENU_MAX, MENU_MIN, partName, recipeKey, signature, suggestPrice, type Entry } from '@/data/recipes'
+import { SEASON_COST, findItem, MENU_MAX, MENU_MIN, partName, recipeKey, signature, suggestPrice, type Entry } from '@/data/recipes'
+import { YEN, yen } from '@/data/osaka'
 import { ROLES } from '@/data/staff'
 import { KINDS, kindOf } from '@/data/guests'
 import { SAY_CHUNK, sayChunks } from '@/game/guests/say'
@@ -76,10 +77,11 @@ describe('recipes: names and keys', () => {
     expect(partName(corn, '玉米', 'GrilledCorn', [], 'zh')).toBe('烤玉米')
     expect(partName({ name: '杏鮑菇' }, '杏鮑菇', 'KingOyster', ['soy', 'peanut'], 'zh')).toBe('醬烤杏鮑菇佐花生粉')
   })
-  it('suggests about three times the cost, in fives, at least NT$10', () => {
-    expect(suggestPrice(20)).toBe(60)
-    expect(suggestPrice(21) % 5).toBe(0)
-    expect(suggestPrice(1)).toBe(10)
+  // (item 1738: on the menu's ¥10 grid, as an Osaka menu's prices are; it was NT$5)
+  it('suggests about three times the cost, on the ¥10 grid, at least ¥50', () => {
+    expect(suggestPrice(20)).toBe(yen(290))
+    expect(Math.round(suggestPrice(21) / YEN) % 10).toBe(0)
+    expect(suggestPrice(1)).toBe(yen(50))
   })
 })
 
@@ -92,8 +94,8 @@ describe('economy: cost and stock', () => {
   it('adds the seasonings to a part’s cost', () => {
     const g = shop('grilledfish')
     const plain = partCost(g, { id: 'GrilledCorn', dabs: [], name: '', ja: '' })
-    expect(partCost(g, { id: 'GrilledCorn', dabs: ['salt', 'soy'], name: '', ja: '' })).toBe(plain + 1 + 2)
-    expect(entryCost(entry('grilledfish', ['GrilledCorn', 'GrilledCorn'], ['salt']))).toBe((plain + 1) * 2)
+    expect(partCost(g, { id: 'GrilledCorn', dabs: ['salt', 'soy'], name: '', ja: '' })).toBeCloseTo(plain + SEASON_COST.salt + SEASON_COST.soy, 6)
+    expect(entryCost(entry('grilledfish', ['GrilledCorn', 'GrilledCorn'], ['salt']))).toBeCloseTo((plain + SEASON_COST.salt) * 2, 6)
   })
   it('takes a set’s parts, not the set, out of stock', () => {
     const e = entry('grilledfish', ['ayu'])

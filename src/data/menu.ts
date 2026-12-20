@@ -1,5 +1,7 @@
 // Dishes and their menus. Each item `id` is the object-name prefix in that dish's .glb (see blender/*.py).
 import { KITCHEN_DISHES } from './kitchenDishes'
+import { currencyNow, inCurrency, moneyFigure, type Currency } from './currency'
+import { yen } from './osaka'
 export type MenuItem = {
   id: string
   name: string
@@ -150,67 +152,69 @@ export const DISHES: Dish[] = [
     ja: '炭火焼き',
     model: asset('models/grilledFish.glb'),
     // every set comes with one fish, a rice ball, shishito, king oyster mushroom and a potato; extras on top are ordered separately
+    // (item 1738, the owner's 「原物料及價位需要按照大阪那邊的價位」: every price in yen, as a Tenma izakaya's menu has it (tax in), taken
+    // into the books' NT$ at data/osaka's rate (yen(): to the cent, so ¥780 is shown again as ¥780); the sources in docs/DETAILS)
     bases: [
-      { id: 'ayu', name: '鹽烤香魚套餐', ja: '鮎定食', en: 'Ayu Set', price: 420,
+      { id: 'ayu', name: '鹽烤香魚套餐', ja: '鮎定食', en: 'Ayu Set', price: yen(1580),
         includes: { ExtraFish: 1, Onigiri: 1, Shishito: 1, KingOyster: 1, Potato: 1, MisoSoup: 1 } },
-      { id: 'saury', name: '鹽烤秋刀魚套餐', ja: '秋刀魚定食', en: 'Saury Set', price: 400,
+      { id: 'saury', name: '鹽烤秋刀魚套餐', ja: '秋刀魚定食', en: 'Saury Set', price: yen(1380),
         includes: { Saury: 1, Onigiri: 1, Shishito: 1, KingOyster: 1, Potato: 1, MisoSoup: 1 } },
-      { id: 'mackerel', name: '鹽烤鯖魚套餐', ja: '鯖定食', en: 'Mackerel Set', price: 420,
+      { id: 'mackerel', name: '鹽烤鯖魚套餐', ja: '鯖定食', en: 'Mackerel Set', price: yen(1380),
         includes: { Mackerel: 1, Onigiri: 1, Shishito: 1, KingOyster: 1, Potato: 1, MisoSoup: 1 } },
     ],
     items: [
-      { id: 'ExtraFish', name: '香魚', ja: '鮎', en: 'Ayu', price: 220, kcal: 110 },
-      { id: 'Saury', name: '秋刀魚', ja: '秋刀魚', en: 'Saury', price: 200, kcal: 300 },
-      { id: 'Mackerel', name: '鯖魚', ja: '鯖', en: 'Mackerel', price: 220, kcal: 290 },
+      { id: 'ExtraFish', name: '香魚', ja: '鮎', en: 'Ayu', price: yen(880), kcal: 110 },
+      { id: 'Saury', name: '秋刀魚', ja: '秋刀魚', en: 'Saury', price: yen(780), kcal: 300 },
+      { id: 'Mackerel', name: '鯖魚', ja: '鯖', en: 'Mackerel', price: yen(750), kcal: 290 },
       // more of what a Japanese grilled-fish shop (焼き魚定食屋) has: horse mackerel, sardines and shishamo cheap;
       // salmon, atka mackerel and yellowtail in between; black cod dear; blackthroat seaperch dearest.
       // Priced as at a mid-range robata / 串燒 izakaya in Taipei (2025-26): skewers NT$50-80, a whole grilled fish
       // NT$150-420 (紅喉 near NT$900), a set meal around NT$400, a tokkuri of sake NT$280
-      { id: 'Aji', name: '竹筴魚', ja: '鯵', en: 'Horse Mackerel', price: 220, kcal: 150 },
-      { id: 'Iwashi', name: '沙丁魚', ja: '鰯', en: 'Sardine', price: 160, kcal: 160 },
-      { id: 'Shishamo', name: '柳葉魚', ja: 'ししゃも', en: 'Shishamo', price: 150, kcal: 120 },
-      { id: 'Salmon', name: '鮭魚', ja: '鮭', en: 'Salmon', price: 260, kcal: 230 },
-      { id: 'Hokke', name: '花魚', ja: 'ほっけ', en: 'Atka Mackerel', price: 380, kcal: 280 },
-      { id: 'Buri', name: '鰤魚', ja: '鰤', en: 'Yellowtail', price: 320, kcal: 260 },
-      { id: 'Gindara', name: '銀鱈', ja: '銀鱈', en: 'Black Cod', price: 420, kcal: 250 },
-      { id: 'Nodoguro', name: '紅喉', ja: 'のどぐろ', en: 'Blackthroat Seaperch', price: 880, kcal: 200 },
-      { id: 'GrilledCorn', name: '玉米', ja: 'とうもろこし', en: 'Grilled Corn', price: 80, kcal: 120 },
-      { id: 'GrilledShiitake', name: '香菇', ja: '椎茸', en: 'Shiitake', price: 60, kcal: 15 },
-      { id: 'Onigiri', name: '飯糰', ja: 'おにぎり', en: 'Soy Onigiri', price: 60, kcal: 220 },
-      { id: 'ShrimpSkewer', name: '蝦串', ja: '海老串', en: 'Shrimp', price: 120, kcal: 60 },
-      { id: 'Sausage', name: '香腸', ja: 'ソーセージ', en: 'Sausage', price: 70, kcal: 190 },
-      { id: 'Potato', name: '馬鈴薯', ja: 'じゃがいも', en: 'Potato', price: 90, kcal: 130 },
-      { id: 'SweetPotato', name: '地瓜', ja: 'さつまいも', en: 'Sweet Potato', price: 80, kcal: 170 },
-      { id: 'Yakitori', name: '雞肉蔥串', ja: 'ねぎま', en: 'Negima', price: 70, kcal: 170 },
-      { id: 'PorkBelly', name: '豬五花串', ja: '豚バラ', en: 'Pork Belly', price: 70, kcal: 280 },
-      { id: 'Squid', name: '魷魚', ja: 'イカ', en: 'Squid', price: 220, kcal: 120 },
+      { id: 'Aji', name: '竹筴魚', ja: '鯵', en: 'Horse Mackerel', price: yen(750), kcal: 150 },
+      { id: 'Iwashi', name: '沙丁魚', ja: '鰯', en: 'Sardine', price: yen(580), kcal: 160 },
+      { id: 'Shishamo', name: '柳葉魚', ja: 'ししゃも', en: 'Shishamo', price: yen(530), kcal: 120 },
+      { id: 'Salmon', name: '鮭魚', ja: '鮭', en: 'Salmon', price: yen(850), kcal: 230 },
+      { id: 'Hokke', name: '花魚', ja: 'ほっけ', en: 'Atka Mackerel', price: yen(970), kcal: 280 },
+      { id: 'Buri', name: '鰤魚', ja: '鰤', en: 'Yellowtail', price: yen(880), kcal: 260 },
+      { id: 'Gindara', name: '銀鱈', ja: '銀鱈', en: 'Black Cod', price: yen(1280), kcal: 250 },
+      { id: 'Nodoguro', name: '紅喉', ja: 'のどぐろ', en: 'Blackthroat Seaperch', price: yen(2800), kcal: 200 },
+      { id: 'GrilledCorn', name: '玉米', ja: 'とうもろこし', en: 'Grilled Corn', price: yen(380), kcal: 120 },
+      { id: 'GrilledShiitake', name: '香菇', ja: '椎茸', en: 'Shiitake', price: yen(330), kcal: 15 },
+      { id: 'Onigiri', name: '飯糰', ja: 'おにぎり', en: 'Soy Onigiri', price: yen(250), kcal: 220 },
+      { id: 'ShrimpSkewer', name: '蝦串', ja: '海老串', en: 'Shrimp', price: yen(450), kcal: 60 },
+      { id: 'Sausage', name: '香腸', ja: 'ソーセージ', en: 'Sausage', price: yen(450), kcal: 190 },
+      { id: 'Potato', name: '馬鈴薯', ja: 'じゃがいも', en: 'Potato', price: yen(400), kcal: 130 },
+      { id: 'SweetPotato', name: '地瓜', ja: 'さつまいも', en: 'Sweet Potato', price: yen(380), kcal: 170 },
+      { id: 'Yakitori', name: '雞肉蔥串', ja: 'ねぎま', en: 'Negima', price: yen(200), kcal: 170 },
+      { id: 'PorkBelly', name: '豬五花串', ja: '豚バラ', en: 'Pork Belly', price: yen(220), kcal: 280 },
+      { id: 'Squid', name: '魷魚', ja: 'イカ', en: 'Squid', price: yen(880), kcal: 120 },
       // (the little Japanese pepper called 獅子唐 now: 青椒 is the bell-shaped green pepper (the owner's, 2026-11-12))
-      { id: 'Shishito', name: '獅子唐', ja: 'ししとう', en: 'Shishito', price: 50, kcal: 20 },
-      { id: 'KingOyster', name: '杏鮑菇', ja: 'エリンギ', en: 'King Oyster', price: 60, kcal: 25 },
-      { id: 'Asparagus', name: '蘆筍', ja: 'アスパラ', en: 'Asparagus', price: 70, kcal: 20 },
-      { id: 'Okra', name: '秋葵', ja: 'オクラ', en: 'Okra', price: 60, kcal: 25 },
+      { id: 'Shishito', name: '獅子唐', ja: 'ししとう', en: 'Shishito', price: yen(200), kcal: 20 },
+      { id: 'KingOyster', name: '杏鮑菇', ja: 'エリンギ', en: 'King Oyster', price: yen(250), kcal: 25 },
+      { id: 'Asparagus', name: '蘆筍', ja: 'アスパラ', en: 'Asparagus', price: yen(300), kcal: 20 },
+      { id: 'Okra', name: '秋葵', ja: 'オクラ', en: 'Okra', price: yen(200), kcal: 25 },
       // (the root vegetables and leeks a robata grills (the owner's): thick rounds of onion, lengths of leek, carrot, burdock root cut on
       // the slant, a daikon steak)
-      { id: 'Onion', name: '烤洋蔥', ja: '玉ねぎ焼き', en: 'Grilled Onion', price: 60, kcal: 40 },
-      { id: 'Negi', name: '烤大蔥', ja: 'ねぎ焼き', en: 'Grilled Leek', price: 50, kcal: 30 },
-      { id: 'Carrot', name: '烤紅蘿蔔', ja: '人参焼き', en: 'Grilled Carrot', price: 50, kcal: 35 },
-      { id: 'Gobo', name: '烤牛蒡', ja: 'ごぼう焼き', en: 'Grilled Burdock', price: 60, kcal: 50 },
-      { id: 'Daikon', name: '烤白蘿蔔', ja: '大根ステーキ', en: 'Daikon Steak', price: 60, kcal: 30 },
+      { id: 'Onion', name: '烤洋蔥', ja: '玉ねぎ焼き', en: 'Grilled Onion', price: yen(200), kcal: 40 },
+      { id: 'Negi', name: '烤大蔥', ja: 'ねぎ焼き', en: 'Grilled Leek', price: yen(200), kcal: 30 },
+      { id: 'Carrot', name: '烤紅蘿蔔', ja: '人参焼き', en: 'Grilled Carrot', price: yen(180), kcal: 35 },
+      { id: 'Gobo', name: '烤牛蒡', ja: 'ごぼう焼き', en: 'Grilled Burdock', price: yen(220), kcal: 50 },
+      { id: 'Daikon', name: '烤白蘿蔔', ja: '大根ステーキ', en: 'Daikon Steak', price: yen(200), kcal: 30 },
       // (the summer vegetables kept at room temperature in wooden baskets (the owner's, 2026-11-12): cherry tomatoes, rounds of cucumber and
       // of eggplant, green pepper and red and yellow bell pepper, each on its skewer)
-      { id: 'Tomato', name: '番茄串', ja: 'トマト串', en: 'Cherry Tomatoes', price: 60, kcal: 20 },
-      { id: 'Cucumber', name: '烤小黃瓜', ja: 'きゅうり焼き', en: 'Grilled Cucumber', price: 50, kcal: 15 },
-      { id: 'Eggplant', name: '烤茄子', ja: '焼きなす', en: 'Grilled Eggplant', price: 70, kcal: 30 },
-      { id: 'Piman', name: '青椒串', ja: 'ピーマン串', en: 'Green Pepper', price: 50, kcal: 20 },
-      { id: 'Paprika', name: '甜椒串', ja: 'パプリカ串', en: 'Bell Pepper', price: 70, kcal: 30 },
-      { id: 'Scallop', name: '干貝串', ja: 'ホタテ串', en: 'Scallop', price: 160, kcal: 90 },
-      { id: 'BloodCake', name: '米血', ja: '米血糕', en: 'Rice Blood Cake', price: 50, kcal: 160 },
+      { id: 'Tomato', name: '番茄串', ja: 'トマト串', en: 'Cherry Tomatoes', price: yen(250), kcal: 20 },
+      { id: 'Cucumber', name: '烤小黃瓜', ja: 'きゅうり焼き', en: 'Grilled Cucumber', price: yen(180), kcal: 15 },
+      { id: 'Eggplant', name: '烤茄子', ja: '焼きなす', en: 'Grilled Eggplant', price: yen(280), kcal: 30 },
+      { id: 'Piman', name: '青椒串', ja: 'ピーマン串', en: 'Green Pepper', price: yen(180), kcal: 20 },
+      { id: 'Paprika', name: '甜椒串', ja: 'パプリカ串', en: 'Bell Pepper', price: yen(250), kcal: 30 },
+      { id: 'Scallop', name: '干貝串', ja: 'ホタテ串', en: 'Scallop', price: yen(550), kcal: 90 },
+      { id: 'BloodCake', name: '米血', ja: '米血糕', en: 'Rice Blood Cake', price: yen(250), kcal: 160 },
       // toasted on the grill net, three at a time; more wait their turn
-      { id: 'NetMochi', name: '年糕', ja: '餅', en: 'Grilled Mochi', price: 60, kcal: 120 },
+      { id: 'NetMochi', name: '年糕', ja: '餅', en: 'Grilled Mochi', price: yen(250), kcal: 120 },
       // in a lacquered bowl on the table in front, beside the plates; comes with every set too
-      { id: 'MisoSoup', name: '味噌湯', ja: '味噌汁', en: 'Miso Soup', price: 50, kcal: 40, max: 2 },
+      { id: 'MisoSoup', name: '味噌湯', ja: '味噌汁', en: 'Miso Soup', price: yen(250), kcal: 40, max: 2 },
       // a tokkuri of warm sake with its cup, on a little tray in the row beside the soup
-      { id: 'Sake', name: '清酒', ja: '日本酒', en: 'Sake', price: 280, kcal: 110, max: 1 },
+      { id: 'Sake', name: '清酒', ja: '日本酒', en: 'Sake', price: yen(650), kcal: 110, max: 1 },
       // (the dishes made off the fire, at the stove, the fryer and the board (items 461, 469: data/kitchenDishes))
       ...KITCHEN_DISHES.map(({ id, name, ja, en, price, kcal, madeOf }) => ({ id, name, ja, en, price, kcal, ...(madeOf ? { madeOf } : {}) })),
     ],
@@ -309,9 +313,13 @@ export const DISHES: Dish[] = [
 
 const DIGITS = '〇一二三四五六七八九'
 
-/** 25 -> 二十五, 120 -> 一百二十: the way prices are brushed on menu strips. */
+/** 25 -> 二十五, 120 -> 一百二十, 1280 -> 一千二百八十: the way prices are brushed on menu strips (item 1738: the yen's thousands too). */
 export function toChineseNumber(n: number): string {
   if (n === 0) return DIGITS[0]
+  if (n >= 1000) {
+    const rest = n % 1000
+    return `${DIGITS[Math.floor(n / 1000)]}千${rest ? (rest < 100 ? '〇' : '') + toChineseNumber(rest) : ''}`
+  }
   const parts: string[] = []
   const hundreds = Math.floor(n / 100)
   const tens = Math.floor((n % 100) / 10)
@@ -321,4 +329,12 @@ export function toChineseNumber(n: number): string {
   else if (hundreds && ones) parts.push('〇')
   if (ones) parts.push(DIGITS[ones])
   return parts.join('')
+}
+
+/** a price on a menu board or a tag (item 1738): in the currency shown, in kanji numerals where it's brushed so (in yen and NT$, whole);
+ * in figures in English, and in US dollars (4.95: the cents have no kanji a board would brush) */
+export function boardPrice(ntd: number, kanji: boolean, cur: Currency = currencyNow()): string {
+  if (cur === 'USD') return moneyFigure(ntd, cur)
+  const n = Math.round(inCurrency(ntd, cur))
+  return kanji ? toChineseNumber(n) : String(n)
 }

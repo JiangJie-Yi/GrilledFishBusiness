@@ -22,6 +22,7 @@ import type { Ties } from '@/game/staff/romance'
 import { bondOf, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, stageOf } from '@/game/staff/affinity'
 import { DORM_CAP, lodgeWhy, wantsLodging } from '@/game/staff/lodging'
 import type { GiftId } from '@/game/staff/gifts'
+import { money } from '@/data/currency'
 
 /** (item 1224) a request's card asked for from the log: lit this long (its glow's two pulses, styles' ofc-asked); asked for longer ago than
  * ASK_FRESH_MS (the panel's first loading, its tab turned), not lit again */
@@ -87,7 +88,6 @@ type Props = {
   owner: string
 }
 
-const money = (n: number) => `NT$${Math.round(n).toLocaleString()}`
 /** what moves the bond, in a line each way (items 359, 370, 361) */
 const BOND_HOW = {
   zh: '↑ 稱讚（上班滿 4 小時，一天一次）+3｜員工聚餐 +6｜員工旅遊 +14｜休息夠 +1｜加薪 +5 起｜薪水高於行情 每天 +1｜住二樓（想住的人）每天 +1　↓ 超過 10 小時 -2｜累壞 -3｜發不出薪水 -8｜減薪 -8｜薪水低於行情 每天 -1｜拒絕住宿 -4',
@@ -393,10 +393,10 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                             <span className="ofc-pay" title={t3(`時薪 ${money(pay)}（行情 ${money(mk)}）｜${vs}`, `時給 ${money(pay)}（相場 ${money(mk)}）｜${vs}`, `${money(pay)}/h (going rate ${money(mk)}) | ${vs}`)}>
                               {money(pay)}/h{raised !== 0 && <em className={raised > 0 ? 'is-up' : 'is-down'}>{raised > 0 ? `+${raised}` : raised}</em>}</span>
                             <button type="button" className="ofc-praise" disabled={raised >= RAISE_MAX} onClick={() => onPay?.(w, 1)}
-                              title={t3(`加薪 NT$${RAISE_STEP}/時：好感上升（第一次 +5，之後遞減）`, `時給 NT$${RAISE_STEP} 上げる：好感度アップ（初回 +5、以後減る）`, `A raise of NT$${RAISE_STEP}/h: closer (+5 the first time, less after)`)}>
+                              title={t3(`加薪 ${money(RAISE_STEP)}/時：好感上升（第一次 +5，之後遞減）`, `時給 ${money(RAISE_STEP)} 上げる：好感度アップ（初回 +5、以後減る）`, `A raise of ${money(RAISE_STEP)}/h: closer (+5 the first time, less after)`)}>
                               <Glyph id="raise" size={11} className="is-lead" />{t3('加薪', '昇給', 'Raise')}</button>
                             <button type="button" className="ofc-praise" disabled={raised <= -CUT_MAX} onClick={() => onPay?.(w, -1)}
-                              title={t3(`減薪 NT$${RAISE_STEP}/時：好感 -8`, `時給 NT$${RAISE_STEP} 下げる：好感度 -8`, `A cut of NT$${RAISE_STEP}/h: bond -8`)}>
+                              title={t3(`減薪 ${money(RAISE_STEP)}/時：好感 -8`, `時給 ${money(RAISE_STEP)} 下げる：好感度 -8`, `A cut of ${money(RAISE_STEP)}/h: bond -8`)}>
                               <Glyph id="cut" size={11} className="is-lead" />{t3('減薪', '減給', 'Cut')}</button>
                           </>)
                         })()}

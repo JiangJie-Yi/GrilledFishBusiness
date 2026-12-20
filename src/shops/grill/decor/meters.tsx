@@ -10,6 +10,7 @@ import { SIGN_FONT } from '@/scene/props/signFont'
 import { dialOf, kwhText, m3Text, todayOf } from '@/game/money/utilities'
 import { METER_LIVE } from '@/shops/grill/bar'
 import { ON_LANG } from '@/shops/grill/dining/ambient'
+import { moneyFine } from '@/data/currency'
 
 /**
  * The shop's two meters (items 1715 and 1716), both reading what the game meters (game/money/utilities, written every second into
@@ -174,11 +175,11 @@ const liveOver = (say: () => { title: string; hint: string }) => ({
 })
 const ELEC_SAYS = liveOver(() => {
   const m = METER_LIVE.meter, t = todayOf(m)
-  return { title: '電表', hint: `今天用電 ${t.kwh.toFixed(2)} 度・電費 NT$${t.power.toFixed(1)}｜表上 ${kwhText(dialOf(m).kwh)} 度・現在 ${Math.round(METER_LIVE.watts)} 瓦｜開店時燈、冷氣、排煙機都在跑；打烊後只剩冰箱、冷凍櫃慢慢走` }
+  return { title: '電表', hint: `今天用電 ${t.kwh.toFixed(2)} 度・電費 ${moneyFine(t.power)}｜表上 ${kwhText(dialOf(m).kwh)} 度・現在 ${Math.round(METER_LIVE.watts)} 瓦｜開店時燈、冷氣、排煙機都在跑；打烊後只剩冰箱、冷凍櫃慢慢走` }
 })
 const WATER_SAYS = liveOver(() => {
   const m = METER_LIVE.meter, t = todayOf(m), r = m3Text(dialOf(m).m3)
-  return { title: '水表', hint: `今天用水 ${Math.round(t.m3 * 1000)} 公升・水費 NT$${t.water.toFixed(1)}｜表上 ${r.whole}.${r.litres} 立方公尺｜洗碗、煮飯、沖馬桶、洗手、飲水機的水都從這裡過` }
+  return { title: '水表', hint: `今天用水 ${Math.round(t.m3 * 1000)} 公升・水費 ${moneyFine(t.water)}｜表上 ${r.whole}.${r.litres} 立方公尺｜洗碗、煮飯、沖馬桶、洗手、飲水機的水都從這裡過` }
 })
 
 /** a loaded model made the room's: its colours toon ones, the pictures and the glass their own; ink round its solids */

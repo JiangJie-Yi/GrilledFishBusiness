@@ -4,6 +4,7 @@
 // match (game/world/stoneCandle's lightPlan). The matches are counted one by one: those left in the box kept in the lantern (BOX_MATCHES in a
 // full one) and the unopened boxes' (BOX_MATCHES each); the lantern's box used up, the next one's opened from the spares.
 import type { Lang } from '@/data/i18n'
+import { yen } from '@/data/osaka'
 
 /** spare candles, one by one (a new one is put in the lantern as the one in it burns down) */
 export const CANDLE = 'supply:candle'
@@ -15,8 +16,9 @@ export const isLanternSupply = (id: string): id is LanternSupply => id === CANDL
 /** matches in a full box (a small household box's) */
 export const BOX_MATCHES = 30
 /** a pack of candles (a big 和ろうそく a night: NT$40 each) and of matches (three boxes, NT$20 a box) */
-export const CANDLE_PACK = { candles: 6, cost: 240 }
-export const MATCH_PACK = { boxes: 3, cost: 60 }
+// (item 1738: what it costs in Osaka, in yen, in the books' NT$): six candles about ¥1,200, three boxes of matches ¥300
+export const CANDLE_PACK = { candles: 6, cost: yen(1200) }
+export const MATCH_PACK = { boxes: 3, cost: yen(300) }
 /** a new shop's: six spare candles (the one in the lantern besides, new), the lantern's box full and one more unopened */
 export const CANDLE_START = 6
 export const MATCH_START = 2 * BOX_MATCHES

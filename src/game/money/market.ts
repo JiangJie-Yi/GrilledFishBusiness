@@ -5,6 +5,7 @@
 // fish and seafood swing most (the catch, the weather at sea), meat and vegetables a little, and what's dry, made or kept (the rice, the miso,
 // the sake, the seasonings, the garnish, the supplies) not at all. Pure: nothing saved, the day the clock's.
 import { costOf } from './economy'
+import { YEN, yen } from '@/data/osaka'
 import { businessDay } from '@/game/world/weather'
 import type { Clock } from '@/game/world/clock'
 
@@ -55,8 +56,9 @@ export function dayFactor(id: string, day: number) {
  * for what costs something */
 export function dayPrice(x: { id?: string; price: number; cost?: number; madeOf?: Record<string, number> }, day: number) {
   const c = costOf(x)
-  if (!x.id || c <= 0) return c
-  return Math.max(1, Math.round(c * dayFactor(x.id, day)))
+  if (!x.id || c <= 0 || !floats(x.id)) return c
+  // (item 1738: to the yen, as the market prices it)
+  return Math.max(yen(1), yen(Math.round((c * dayFactor(x.id, day)) / YEN)))
 }
 
 /** the market's day for a moment of the clock: its business day */
