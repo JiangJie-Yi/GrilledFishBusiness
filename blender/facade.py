@@ -601,6 +601,9 @@ M = {
     "lanternglow": pbr("FacadeLanternGlow", (1, 1, 1), tex=image("facadelanternglow", glow_picture()), rough=1.0),
     "trim": pbr("FacadeTrim", (0.86, 0.8, 0.66), rough=0.6),
     "back": pbr("FacadeBack", (0.11, 0.075, 0.05), rough=0.9),
+    # (item 1668: the north wall's end, beside the door's right post: an earthen plaster (聚楽), the room's walls' tone; a light lime one
+    # stood out white at night)
+    "plaster": pbr("FacadePlaster", (0.60, 0.50, 0.37), rough=0.95),
 }
 lat_rgb, lat_a = lattice_picture()
 M["lattice"] = pbr("FacadeLattice", (1, 1, 1), tex=image("facadelattice", lat_rgb, alpha=lat_a), rough=0.8, blend=True)
@@ -616,6 +619,19 @@ def keep(o, mat):
 
 # the post, the beam
 keep(box_obj("FacadePost", [((POST_X[0], 0.002, POST_Z[0]), (POST_X[1], BEAM[0] - 0.003, POST_Z[1]), "y")]), M["wood"])
+# (item 1668, the owner's 「大門的梁左右邊應要對稱，依照左邊的為主」, a red box round the post left of the door and round the whole dark
+# stretch right of it: there, from the door's north end (x 0.43) to the north wall's outer face (XR), stood the room wall's end, 28 cm of its
+# dark slab and the door's jamb (genkandoor's JAMB) side by side, as one post two and a half times the left one's width. Now its street face
+# is as the left side: a post of the left one's wood and width from the door's end, the left one's mirror about the doorway's middle, and the
+# rest of the wall's end an earthen plaster (聚楽) to the corner, the post standing 1.2 cm proud of it, as a post stands out of a wall
+# (真壁). Both on the wall's end face (WALL_END_Z, measured in the game: tests/e2e/_posts1668.mjs: its dark face x 0.428 to 0.71), 2 mm off
+# it, so nothing in it; the post from the face's door side (its mirror about the doorway's middle, 0.4305, left 2.5 mm of the dark face
+# showing), 2 cm deep (the doorway's guard keeps people out of it as out of the frame: shopFront's FRONT_POST_Z1)
+WALL_END_Z = 0.443
+POST_N_X = (0.428, 0.428 + (POST_X[1] - POST_X[0]))
+POST_N_Z = (WALL_END_Z + 0.002, WALL_END_Z + 0.022)
+keep(box_obj("FacadePostN", [((POST_N_X[0], 0.002, POST_N_Z[0]), (POST_N_X[1], BEAM[0] - 0.003, POST_N_Z[1]), "y")]), M["wood"])
+keep(box_obj("FacadeWallN", [((POST_N_X[1], 0.002, POST_N_Z[0]), (XR + 0.002, BEAM[0] - 0.003, POST_N_Z[0] + 0.007), "y")]), M["plaster"])
 # (item 790, the owner's 「有缺角」: the beam stopped at the north wall's outer face (XR), the eave, the band over it and the wall behind it went
 # on 45 cm past it to the eave's end, and under that stretch the corner stood open to the sky, a notch out of the front's lower edge; now
 # the beam runs on out to the eave's end board (a beam's end out past the wall, 出桁), the lattice strip over it with it; item 1592: to the end

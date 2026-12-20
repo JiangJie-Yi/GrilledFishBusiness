@@ -12,7 +12,8 @@
  * - alarm (a customer's just complained, or they've been startled): a "!" over them
  * - anger (a cut, a curt word with a colleague, or cold with the owner and pressed hard): the anger mark, steam off the top
  * - shy (praised): blush lines; happy, proud (a raise, the staff meal, a good word with a friend): sparkles, a spring in their step
- * - gloom (worn out): the gloom lines over them, their shoulders down, slower
+ * - gloom (worn out): the gloom lines over them, their shoulders down, slower (item 1654: the lines a moment as it comes over them and now and
+ *   then after, TIRED_*; their shoulders and their face as long as it lasts)
  * - sweat (the shop hard pressed, or just urged on): sweat flying off them, leaning into it, quicker; in bursts (item 510, the owner's
  *   「有一些突發狀況的時候老闆或員工會一直冷汗直流」: it ran the whole time they were pressed): a burst as it comes on, and after a fright,
  *   another now and then while it lasts, between them only their hurry
@@ -60,10 +61,12 @@ export type CrewMoodIn = {
 /** what they carry from one frame to the next: whether they're feeling pressed (and since when the load's been up), their next hum or sigh;
  * their burst of cold sweat (till when) and when the next one comes while they're still pressed, and whether they were pressed last frame */
 export type CrewMoodState = { loadSince: number; pressed: boolean; nextAt: number; spellUntil: number; spell: 'none' | 'note' | 'gloom'
-  burstUntil: number; nextBurstAt: number; wasPressed: boolean }
+  burstUntil: number; nextBurstAt: number; wasPressed: boolean
+  /** (item 1654) worn out last frame; the gloom lines up till, and the next of them; the soonest the next sigh may come */
+  wasTired: boolean; tiredUntil: number; tiredNext: number; sighNext: number }
 
 export const newCrewMood = (now: number, seed: number): CrewMoodState => ({ loadSince: -1, pressed: false, nextAt: now + spellGap(seed, 0), spellUntil: 0,
-  spell: 'none', burstUntil: 0, nextBurstAt: 0, wasPressed: false })
+  spell: 'none', burstUntil: 0, nextBurstAt: 0, wasPressed: false, wasTired: false, tiredUntil: 0, tiredNext: 0, sighNext: 0 })
 
 /** what shows, how strongly (0..1), and their bearing: `slump` (shoulders down, slower), `bounce` (a spring in their step), `hurry` (leaning in,
  * quicker) */
@@ -116,6 +119,23 @@ export const COLD_BOND = 25
 /** a hum's or a sigh's length (ms), and the time between them: 12 to 26 s, each their own */
 export const SPELL_MS = 2600
 const spellGap = (seed: number, n: number) => 12000 + 14000 * frac(Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453)
+/** (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」 over a cashier under the gloom lines at a quiet till) a sigh comes no sooner
+ * than SIGH_GAP after the last, and up to SIGH_SPREAD more, each their own (it came at each hum's or sigh's turn, every 12 to 26 s: under the
+ * lines three times a minute through a quiet hour) */
+export const SIGH_GAP = 30000
+export const SIGH_SPREAD = 30000
+const sighGap = (seed: number, n: number) => SIGH_GAP + SIGH_SPREAD * frac(Math.sin(seed * 27.4419 + n * 31.917) * 23421.6311)
+/**
+ * (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」 over a worn-out cashier sat at a quiet till under the gloom lines the
+ * whole night: they stood over them as long as they were worn out, a sticker, not a feeling) Worn out: the lines over them as it comes over
+ * them (TIRED_FIRST_MS), then a moment of them now and then (TIRED_SPELL_MS, every TIRED_GAP to TIRED_GAP + TIRED_SPREAD, each their own: a
+ * heavy sigh); between, nothing over their head, but their shoulders down, slower, their tired face and its shade (StaffFigure, item 1087)
+ */
+export const TIRED_FIRST_MS = 4000
+export const TIRED_SPELL_MS = 2800
+export const TIRED_GAP = 20000
+export const TIRED_SPREAD = 20000
+const tiredGap = (seed: number, n: number) => TIRED_GAP + TIRED_SPREAD * frac(Math.sin(seed * 63.7264 + n * 10.873) * 51734.1235)
 const frac = (x: number) => x - Math.floor(x)
 
 /** the shop's load from its waiting customers (CREW_LOAD): the most impatient one's patience used (0..1, item 347's FUMING; from a tenth of it
@@ -141,6 +161,10 @@ export function crewMood(s: CrewMoodState, i: CrewMoodIn, seed: number): CrewMoo
     else { s.burstUntil = now + SWEAT_MS; s.nextBurstAt = now + SWEAT_MS + sweatGap(seed, now / 1000) }
   }
   s.wasPressed = s.pressed
+  // (item 1654: worn out, the gloom lines a moment as it comes over them, and now and then after)
+  if (i.tired && !s.wasTired) { s.tiredUntil = now + TIRED_FIRST_MS; s.tiredNext = now + TIRED_FIRST_MS + tiredGap(seed, now / 1000) }
+  else if (i.tired && now >= s.tiredNext) { s.tiredUntil = now + TIRED_SPELL_MS; s.tiredNext = now + TIRED_SPELL_MS + tiredGap(seed, now / 1000) }
+  s.wasTired = i.tired
   const urged = i.urgedAt !== undefined && now - i.urgedAt < URGE_MS
   const sinceRush = now - i.rushAt
   const sweating = (s.pressed && now < s.burstUntil) || (i.urgedAt !== undefined && now - i.urgedAt < SWEAT_MS)
@@ -153,7 +177,12 @@ export function crewMood(s: CrewMoodState, i: CrewMoodIn, seed: number): CrewMoo
   if (s.spell !== 'none' && now >= s.spellUntil) s.spell = 'none'
   if (now >= s.nextAt) {
     s.nextAt = now + spellGap(seed, now / 1000)
-    if (!s.pressed && !i.tired && !urged && (warm || cold)) { s.spell = warm ? 'note' : 'gloom'; s.spellUntil = now + SPELL_MS }
+    // (item 1654: a sigh not before its own while after the last)
+    if (!s.pressed && !i.tired && !urged && (warm || (cold && now >= s.sighNext))) {
+      s.spell = warm ? 'note' : 'gloom'
+      s.spellUntil = now + SPELL_MS
+      if (!warm) s.sighNext = now + sighGap(seed, now / 1000)
+    }
   }
   if (s.pressed || i.tired || urged) s.spell = 'none'
 
@@ -168,7 +197,7 @@ export function crewMood(s: CrewMoodState, i: CrewMoodIn, seed: number): CrewMoo
   if (cold && s.pressed && i.load >= 0.8) return { ...out, emote: 'anger', level: 0.6 }
   if (feel?.face === 'shy') return { ...out, emote: 'shy', level: Math.max(0.6, left), bounce: 0.5 }
   if (feel?.face === 'happy' || feel?.face === 'proud') return { ...out, emote: 'sparkle', level: Math.max(0.6, left), bounce: 1 }
-  if (i.tired) return { ...out, emote: 'gloom', level: 1 }
+  if (i.tired) return now < s.tiredUntil ? { ...out, emote: 'gloom', level: 1 } : out
   if (sweating) return { ...out, emote: 'sweat', level: s.pressed ? Math.min(1, 0.5 + i.load * 0.5) : 0.6 }
   if (s.spell === 'note') return { ...out, emote: 'note', level: 1, bounce: 0.6 }
   if (s.spell === 'gloom') return { ...out, emote: 'gloom', level: 0.5, slump: 0.4 }

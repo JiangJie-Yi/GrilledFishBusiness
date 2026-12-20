@@ -53,7 +53,7 @@ export const EditorShell = memo(function EditorShell({ lang }: { lang: Lang }) {
     return () => { window.removeEventListener('pointerdown', off, true); window.removeEventListener('keydown', esc, true) }
   }, [menu])
   // (the tab's title says when something's unsaved; leaving then asks, and what's unsaved is let go of: it's kept as it's made)
-  useEffect(() => { document.title = `${T.appTitle}${dirty ? `（${T.dirty}）` : ''} · 烤魚經營` }, [dirty, T])
+  useEffect(() => { document.title = `${T.appTitle}${dirty ? `（${T.dirty}）` : ''} · 火鉢居酒屋` }, [dirty, T])
   useEffect(() => {
     const ask = (e: BeforeUnloadEvent) => { if (isDirty()) { e.preventDefault(); e.returnValue = T.leaveDirty } }
     const gone = () => { if (isDirty()) discardEdit() }

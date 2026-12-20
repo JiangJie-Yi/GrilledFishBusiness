@@ -49,6 +49,7 @@ import { Tokkuri, TOKKURI_H } from '@/shops/grill/kitchen/Tokkuri'
 import { AnchoredLight } from '@/scene/render/AnchoredLight'
 import { UCHIWA_URL, uchiwaModel } from '@/scene/people/uchiwa'
 import { tick } from '@/scene/kit/speed'
+import { setCursor } from '@/scene/interact/cursors'
 
 type Spot = { at: [number, number]; r: number }
 /** where each one stands (x, z) and how much room it takes */
@@ -243,7 +244,8 @@ function Crate() {
 
 /** A round paper fan (団扇) lying by the seasoning boxes; picked up, it's held upright and swings as it's waved. The shop's uchiwa (scene/uchiwa,
  * item 511: its own model, its face the shop's sea bream in a red crest with clouds over a sea of waves, its back a sea of clouds with a shoal
- * of fish; no 聞 on it now), the same one the owner fans his fire with (not drawn here while it's in his hand). */
+ * of fish; no 聞 on it now), the same one the owner fans his fire with (not drawn here while he has it: at his waist or in his hand, item
+ * 1561). */
 /** the fan stood in its holder (団扇立て, on the seasonings' ledge's left end; the owner's: hung from a hook on a post, it looked odd): handle
  * down, its paper toward the cook (turned up off the table the other way, and round half a turn to face along the table's lay again) */
 const FAN_HUNG = new THREE.Euler(Math.PI / 2, Math.atan2(-LAY.x, -LAY.z) + Math.PI, 0, 'YXZ')
@@ -279,10 +281,10 @@ function Fan({ held, at }: { held: RefObject<Held>; at: [number, number, number]
       // face to the camera's side, handle down, rocking side to side as it fans
       o.rotation.set(1.45 + Math.sin(phase.current) * 0.35 * beat.current, -0.6, swing.current, 'XYZ')
     } else {
-      // (back in its holder; not there while the owner has it in his hand, fanning (Boss, item 203); he shows and hides it himself as he
-      // takes it up and puts it back, the same frame (item 522))
+      // (back in its holder; not there while the owner has it out of it, at his waist or in his hand (Boss, items 203, 1561); he shows and
+      // hides it himself as he takes it up and puts it back, the same frame (item 522))
       OWNER_GRILL.stood = o
-      o.visible = !OWNER_GRILL.fanning
+      o.visible = !OWNER_GRILL.fanOut
       let k = hook.current
       if (!k || !k.mesh.parent) {
         const mesh = scene.getObjectByName('FanHolder') as THREE.Mesh | undefined
@@ -443,8 +445,8 @@ function Lantern({ at }: { at: [number, number, number] }) {
   return (
     <group position={at} rotation-y={0.4} scale={LANTERN_SCALE} userData={{ container: 'lantern' }}
       onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; setTip({ title: '行燈', hint: on ? '點一下點燈' : '點一下熄燈' }); pressLightSwitch('andon') }}
-      onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; document.body.style.cursor = 'pointer'; glowOnly(e.eventObject); setTip({ title: '行燈', hint: on ? '點一下熄燈' : '點一下點燈' }) }}
-      onPointerOut={(e) => { document.body.style.cursor = ''; glowLeave(e.eventObject); setTip(null) }}>
+      onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; setCursor(document.body, 'point'); glowOnly(e.eventObject); setTip({ title: '行燈', hint: on ? '點一下熄燈' : '點一下點燈' }) }}
+      onPointerOut={(e) => { setCursor(document.body, ''); glowLeave(e.eventObject); setTip(null) }}>
       <primitive object={model.r} scale={K} />
       {/* the flame inside, seen through the paper */}
       {/* (a soft glow, not a solid shape: a hard cone showing through the paper cut dark wedges across it) */}
@@ -1590,17 +1592,17 @@ function Warmer() {
           if (i < 0 || getEdit().on) return
           e.stopPropagation()
           hovered.current = i
-          document.body.style.cursor = 'pointer'
+          setCursor(document.body, 'point')
           // (lit as everything that can be clicked is (the owner, 2026-11-15: "it should light when pointed at"))
           glowOnly(model.doors[i])
           setTip({ title: '櫃門', hint: doorSays(i) })
         }}
-        onPointerOut={() => { if (hovered.current >= 0) glowLeave(model.doors[hovered.current]); hovered.current = -1; document.body.style.cursor = '' }} />
+        onPointerOut={() => { if (hovered.current >= 0) glowLeave(model.doors[hovered.current]); hovered.current = -1; setCursor(document.body, '') }} />
       {/* (the warming well's knob, its dial and pilot lamp under the top's front: clicked, its heat turned on round (the owner's)) */}
       <mesh position={[0, WORK_TOP - 0.145, 0.49]} visible={false}
         onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; SOUP.heat = nextHeat(SOUP.heat); setTip({ title: '加熱座旋鈕', hint: heatSays() }) }}
-        onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; setTip({ title: '加熱座旋鈕', hint: heatSays() }) }}
-        onPointerOut={() => { document.body.style.cursor = ''; setTip(null) }}>
+        onPointerOver={(e) => { e.stopPropagation(); setCursor(document.body, 'point'); setTip({ title: '加熱座旋鈕', hint: heatSays() }) }}
+        onPointerOut={() => { setCursor(document.body, ''); setTip(null) }}>
         <boxGeometry args={[0.36, 0.11, 0.06]} />
       </mesh>
     </group>
@@ -2214,7 +2216,7 @@ function SakeStand() {
     const aim = b.pos.clone().add(b.off).setY(CARRY_Y)
     drag.current = { b: k, aim, ray: null, tip: 0, over: -1, t: 0, back: -1, from: new THREE.Vector3(), fromQ: new THREE.Quaternion() }
     if (controls) controls.enabled = false
-    document.body.style.cursor = 'grabbing'
+    setCursor(document.body, 'hold')
     document.body.classList.add('is-carrying')
     const move = (ev: PointerEvent) => { const d = drag.current; if (d && d.back < 0) aimAt(ev.clientX, ev.clientY, d.aim) }
     const up = () => {
@@ -2222,7 +2224,7 @@ function SakeStand() {
       const d = drag.current
       if (d) { d.back = 0; d.from.copy(bottles[d.b].node.position); d.fromQ.copy(bottles[d.b].node.quaternion) }
       if (controls) controls.enabled = true
-      document.body.style.cursor = ''
+      setCursor(document.body, '')
       document.body.classList.remove('is-carrying')
     }
     window.addEventListener('pointermove', move)
@@ -2234,7 +2236,7 @@ function SakeStand() {
     const k = bottleOf(e.object)
     if (k >= 0) {
       e.stopPropagation()
-      document.body.style.cursor = 'grab'
+      setCursor(document.body, 'grab')
       const shochu_ = k === SHOCHU_K
       // (an empty one: whether there's a new one to be had (item 199))
       const more = shochu_ ? (DRINK_BACK.back.shochu ?? 0) > 0 : SUPPLIES.has('Sake') !== 0
@@ -2242,7 +2244,7 @@ function SakeStand() {
         : bottleSays(k))
     }
   }
-  const onOut = () => { if (!drag.current) { document.body.style.cursor = ''; setTip(null) } }
+  const onOut = () => { if (!drag.current) { setCursor(document.body, ''); setTip(null) } }
   const cupOf = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) { const m = /^ShochuCup(\d)$/.exec(q.name); if (m) return +m[1] } return -1 }
   const onCupClick = (e: { stopPropagation: () => void; object: THREE.Object3D }) => {
     const c = cupOf(e.object)

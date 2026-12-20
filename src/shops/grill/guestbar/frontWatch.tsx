@@ -170,8 +170,8 @@ function lensOf(cam: THREE.Object3D) {
   const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(at, v.copy(at).add(to), new THREE.Vector3(0, 1, 0)))
   return { at, turn }
 }
-/** how far before its lens the camera's eye is (its hood's front: 2 cm on from the lens) */
-const EYE_OUT = 0.022
+/** how far before its lens the camera's eye is (its hood's front: 1.4 cm on from the lens since item 1667 shortened the camera, 2.1 before) */
+const EYE_OUT = 0.0155
 const eyeRef = (o: THREE.Object3D | null) => { DOOR_EYE.o = o }
 
 const binLit = () => BIN_LIT.k

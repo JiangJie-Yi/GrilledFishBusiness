@@ -62,7 +62,7 @@ export function AdminApp() {
   }, [])
   useEffect(() => { if (!said) return; const t = window.setTimeout(() => setSaid(''), 2400); return () => window.clearTimeout(t) }, [said])
   const T = ADMIN_TEXT[snap?.lang ?? 'zh']
-  useEffect(() => { document.title = `${T.title} · 烤魚經營` }, [T])
+  useEffect(() => { document.title = `${T.title} · 火鉢居酒屋` }, [T])
   // (connected while a snapshot's come in the last four seconds)
   const live = !!snap && now - got < 4000
   const go = (p: Page) => { setPage(p); try { localStorage.setItem(PAGE_KEY, p) } catch { /* (not kept) */ } }

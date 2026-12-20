@@ -26,7 +26,7 @@ import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { StaffFigure, YUKATA_URLS } from '@/scene/people/StaffFigure'
 import { isFigureHit } from '@/scene/people/FigureHit'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
+import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, SHOP_PURSE, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
 import { AWAKE_BREATH, AWAKE_SAY, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, counterRoll, inNightwear, langNow, nodHead, setBossBare, setBossYukata } from '@/shops/grill/staff/Boss'
 import { drawFuton, useKeptFuton, type FutonParts } from '@/shops/grill/roasting/bossBed'
 import { putSpecs, specsAway, specsState, stepSpecs } from '@/shops/grill/staff/specsAside'
@@ -46,6 +46,7 @@ import { getEdit } from '@/shops/grill/edit'
 import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
 import { warmLater } from '@/scene/render/Prewarm'
 import { FLASH_NOW } from '@/scene/effects/lightning'
+import { setCursor } from '@/scene/interact/cursors'
 
 /**
  * The staff room upstairs (二樓員工休息室兼宿舍, blender/dorm.py; item 325, the owner's, 2026-11-18: 「然後捏個2F小房間，會切換場景，可以上樓
@@ -88,6 +89,19 @@ const DORM_URL = import.meta.env.BASE_URL + 'models/dorm.glb'
 // (the wastebasket by the stair (item 1163, the owner's 「追加了room_Trash_Can.glb，幫我放在2樓，然後重畫。」「一樣重畫候移除」): his model
 // drawn again as our own (blender/roomTrashCan.py, a steel-mesh cone between two rolled rims), fetched with the room as the room is)
 const BIN_URL = import.meta.env.BASE_URL + 'models/roomTrashCan.glb'
+// (item 1639, the owner's 「下班後老闆會把錢都收走不會留...都會把錢拿到2樓保險箱儲(紅框位置)」: the safe in the corner between the chest of
+// drawers and the window (blender/dormsafe.py, built in the room's own frame), fetched with the room)
+const SAFE_URL = import.meta.env.BASE_URL + 'models/dormSafe.glb'
+/** the safe's box in the room's frame (blender/dormsafe.py: x -1.18..-0.76, its front at z -0.95, 50 cm tall off the mats), a little round
+ * it: pointed at, what's in it */
+const SAFE_BOX = { at: [-0.97, 0.31, -1.13], size: [0.46, 0.54, 0.44] } as const
+const safeTip = () => {
+  const l = typeof document === 'undefined' ? 'zh' : document.documentElement.lang
+  const cash = SHOP_PURSE.cash(), n = Number.isFinite(cash) ? Math.round(cash).toLocaleString() : ''
+  return l.startsWith('ja') ? { title: '金庫', hint: n ? `店の現金 NT$${n}・閉店後に店主が売上をしまう` : '閉店後に店主が売上をしまう' }
+    : l.startsWith('en') ? { title: 'Safe', hint: n ? `The shop's cash: NT$${n}. The owner puts the takings in after closing` : 'The owner puts the takings in after closing' }
+      : { title: '保險箱', hint: n ? `店裡的現金 NT$${n}・打烊後老闆把營收收進這裡` : '打烊後老闆把營收收進這裡' }
+}
 /** where it stands if the room's model hasn't its mark (blender/dorm.py's DormBinSpot: on the mats, 20 cm in from their right and front) */
 const BIN_SPOT = new THREE.Vector3(0.7, 0.055, 1.15)
 /** its mesh's toon: drawn both sides (the far side's wires seen through the near side's) and blended, writing no depth; its program made
@@ -172,13 +186,13 @@ function roomThing(tip: () => Parameters<typeof setTip>[0], go: () => void, alt?
     const mine = !behindSomeone(e)
     if (mine === on) return
     on = mine
-    document.body.style.cursor = on ? 'pointer' : ''
+    setCursor(document.body, on ? 'point' : '')
     if (on) setTip(tip())
   }
   return {
     onPointerOver: point,
     onPointerMove: point,
-    onPointerOut: () => { if (!on) return; on = false; document.body.style.cursor = ''; setTip(null) },
+    onPointerOut: () => { if (!on) return; on = false; setCursor(document.body, ''); setTip(null) },
     onClick: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; go() },
     // (a right click, where it does something else (the television's next channel, items 612, 613))
     ...(alt ? { onContextMenu: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; alt() } } : {}),
@@ -1286,6 +1300,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
   working?: readonly string[] }) {
   const gltf = useGLTF(DORM_URL) as unknown as { scene: THREE.Group }
   const binGltf = useGLTF(BIN_URL) as unknown as { scene: THREE.Group }
+  const safeGltf = useGLTF(SAFE_URL) as unknown as { scene: THREE.Group }
   // (item 1244: the yukatas they're in after their bath, loaded with the room (none fetched as the first of them comes out of the tub))
   useGLTF(YUKATA_URLS[0])
   useGLTF(YUKATA_URLS[1])
@@ -1298,6 +1313,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     const bin = binGltf.scene.clone(true)
     bin.position.copy(binAt)
     r.add(bin)
+    // (item 1639: the safe, built where it stands in the room's frame; the room's toon, its line, merged with the rest)
+    r.add(safeGltf.scene.clone(true))
     const made = new Map<THREE.Material, THREE.Material>()
     // (the television's screen (items 612, 613): its own small canvas, what's on drawn into it (dormTvShows); unlit, as the drink fridges'
     // thermostats' displays are (the one shader for both, made with theirs as the shop loads: none made going up the stair))
@@ -1380,7 +1397,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       mats: [...made.values(), halo],
       tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false }, binAt,
       lid: tubLid ? { o: tubLid, at: tubLid.position.clone() } : null }
-  }, [gltf, binGltf])
+  }, [gltf, binGltf, safeGltf])
   // (what's on the television heard low across the room while it's on (items 612, 613), let go as the room's gone down from)
   const hum = useMemo(() => tvMurmur(), [])
   useEffect(() => {
@@ -1569,6 +1586,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     }),
     // (the closet and the chest: the owner's clothes opened, never shut by a second click (item 556: App's jgs-outfit, 'open'))
     wardrobe: WARDROBE.map((w) => roomThing(() => wardrobeTip(w), () => { setTip(null); window.dispatchEvent(new CustomEvent('jgs-outfit', { detail: 'open' })) })),
+    // (item 1639: the safe, named with what's in it; a click says it again)
+    safe: roomThing(safeTip, () => setTip(safeTip())),
   }), [])
   const tvMid = marks.tv, tvSize = useMemo(() => tv.box?.getSize(new THREE.Vector3()) ?? new THREE.Vector3(), [tv])
   return (
@@ -1644,6 +1663,9 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
           <boxGeometry args={w.size as unknown as THREE.Vector3Tuple} />
         </mesh>
       ))}
+      <mesh position={SAFE_BOX.at as unknown as THREE.Vector3Tuple} visible={false} {...things.safe}>
+        <boxGeometry args={SAFE_BOX.size as unknown as THREE.Vector3Tuple} />
+      </mesh>
     </group>
   )
 }
