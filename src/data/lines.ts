@@ -127,6 +127,9 @@ const ZH = {
   wcDirty: (_id: number) => `哇…這洗手間地板跟馬桶有點嚇人，該打掃啦！`,
   // (item 615: a drink out of a fridge left open too long)
   warmDrink: (_id: number) => `咦？這瓶一點都不冰，冰箱是不是一直開著…`,
+  // (item 1725: the fridges empty, they don't get up for one; gone by the time they're there, back with nothing)
+  fridgeEmpty: (id: number) => [`老闆，冰箱的飲料都賣光了喔？`, `飲料櫃空空的耶，等下有補嗎？`, `想喝一杯，櫃子裡竟然什麼都沒有…`][id % 3],
+  fridgeGone: (id: number) => [`欸，最後一瓶被拿走了…`, `晚一步，飲料沒了。`, `白跑一趟，櫃子空了。`][id % 3],
   // (item 1181: a customer who sees a cockroach or a rat run by; and the chef, as the first one's seen about the shop)
   pestSeen: (_id: number, rat: boolean): string => (rat ? `呀！有老鼠跑過去…這家店也太髒了吧` : `咦！地上有蟑螂…這裡是不是該打掃了`),
   pestWarn: (rat: boolean): string => (rat ? `店裡跑出老鼠了！快把碗洗一洗、垃圾倒一倒、廁所刷一刷！` : `廚房出現蟑螂了！太髒了，快把水槽的碗洗一洗、垃圾倒一倒！`),
@@ -230,6 +233,8 @@ const ZH = {
   angry: (id: number) => pick(id, ['等太久了，不吃了。', '菜一直沒來，我先走了。', '算了，下次再說。']),
   dark: (_id: number) => `怎麼瞬間眼前一片黑？！跳電還是打烊啦？`,
   darkGone: (_id: number) => `伸手不見五指黑漆漆的，連魚刺都看不見怎麼吃？走人了！`,
+  // (item 1655: the room's air thick with the grill's smoke, the hood off and the door and window shut (game/world/air): said once a visit)
+  smoky: (id: number) => pick(id, ['咳咳，有點嗆耶…', '煙好大，眼睛有點辣。', '整間都是煙，衣服都是烤魚味了。', '抽油煙機沒開嗎？好嗆。']),
   // (every stool taken: sat on the bench in the genkan to wait a turn; waited too long there, off)
   benchWait: (id: number) => pick(id, [`客滿了啊⋯⋯那我在這邊坐著等一下。`, `生意真好！我坐這裡排一下。`, `沒位子了？那我等等，一定要吃到！`]),
   benchGone: (id: number) => pick(id, [`等不到位子，下次再來吧。`, `還是沒空位……改天早點來好了。`, `肚子等不及了，先去別家！`]),
@@ -322,6 +327,8 @@ const JA: typeof ZH = {
   dear: (_id) => `うーん、ちょっと高いな…今日はやめとくよ。`,
   wcDirty: (_id) => `おっと…トイレの床がちょっと汚れてるな。掃除した方がいいかも。`,
   warmDrink: (_id) => `あれ？これ全然冷えてない…冷蔵庫、開けっぱなしだったのかな。`,
+  fridgeEmpty: (id) => [`大将、冷蔵庫の飲み物、売り切れ？`, `飲み物の棚、空っぽだね。補充まだかな。`, `一杯やりたいのに、冷蔵庫に何もない…`][id % 3],
+  fridgeGone: (id) => [`あ、最後の一本取られちゃった…`, `一足遅かった、もうないや。`, `無駄足だった、空っぽだ。`][id % 3],
   pestSeen: (_id, rat) => (rat ? `きゃっ、ネズミが走った…この店、汚すぎない？` : `え、床にゴキブリが…ちゃんと掃除してるのかな`),
   pestWarn: (rat) => (rat ? `店にネズミが出た！皿を洗って、ゴミを出して、トイレも磨いて！` : `厨房にゴキブリが出た！汚すぎる、流しの皿を洗ってゴミを出して！`),
   wcPaper: (_id) => `大変だ！トイレットペーパーが完全に切れてるぞ？！`,
@@ -406,6 +413,7 @@ const JA: typeof ZH = {
   angry: (id: number) => pick(id, ['待ちすぎ、もういいです。', '来ないから帰ります。', 'また今度にします。']),
   dark: (_id) => `うわっ、急に真っ暗？！停電か？それとも閉店かい？`,
   darkGone: (_id) => `一寸先も闇じゃ魚の骨も見えやしない！お暇させてもらうよ！`,
+  smoky: (id) => pick(id, ['ゴホッ、ちょっと煙たいな…', '煙がすごい、目にしみる。', '店中煙だらけ、服まで焼き魚の匂いだ。', '換気扇、回ってないの？煙たいよ。']),
   benchWait: (id) => pick(id, [`満席かぁ⋯⋯じゃあここで座って待つよ。`, `繁盛してるね！ここで順番待ちするよ。`, `席がない？じゃあ待つよ、絶対食べたいし！`]),
   benchGone: (id) => pick(id, [`席が空かないな、また今度にするよ。`, `やっぱり空かないか……次は早めに来よう。`, `腹が限界だ、他を当たるよ！`]),
   verdict: (id: number, _n: string, stars: number) => pick(id, [
@@ -499,6 +507,8 @@ const EN: typeof ZH = {
   dear: (_id) => `A bit pricey for me... maybe another time.`,
   wcDirty: (_id) => `Yikes... the restroom floor is rather grimy. Needs a scrub!`,
   warmDrink: (_id) => `Huh? This isn't cold at all... was the fridge left open?`,
+  fridgeEmpty: (id) => [`The fridges are sold out?`, `Not a drink left in there. Restocking soon?`, `I wanted a drink, and the fridge is empty...`][id % 3],
+  fridgeGone: (id) => [`Oh, someone took the last one...`, `Too late, they're all gone.`, `Walked over for nothing. It's empty.`][id % 3],
   pestSeen: (_id, rat) => (rat ? `Eek, a rat just ran past... this place is filthy` : `Ugh, a cockroach on the floor... doesn't anyone clean here?`),
   pestWarn: (rat) => (rat ? `There's a rat in the shop! Wash the dishes, take the rubbish out, scrub the toilets!` : `Cockroaches in the kitchen! It's too dirty: wash what's in the sink and take the rubbish out!`),
   wcPaper: (_id) => `Emergency! There is not a single scrap of toilet paper in here?!`,
@@ -583,6 +593,7 @@ const EN: typeof ZH = {
   angry: (id: number) => pick(id, ['Too long a wait. I am off.', 'Still nothing... I am leaving.', 'Never mind, another time.']),
   dark: (_id) => `Whoa, lights out?! Did a breaker flip or are we closing?!`,
   darkGone: (_id) => `Pitch black in here—can’t even see the fish bones! I’m out!`,
+  smoky: (id) => pick(id, ['Cough, cough… bit smoky in here.', 'So much smoke, my eyes are stinging.', 'The whole place is smoke. My clothes smell of fish now.', 'Is the extractor off? It’s so smoky.']),
   benchWait: (id) => pick(id, [`Full up, huh… I’ll sit here and wait my turn.`, `Busy place! I’ll wait here in line.`, `No seats? I’ll wait, I really want to eat here!`]),
   benchGone: (id) => pick(id, [`No seat coming free. Another time, then.`, `Still nothing… I’ll come earlier next time.`, `I’m too hungry to wait, trying elsewhere!`]),
   verdict: (id: number, _n: string, stars: number) => pick(id, [

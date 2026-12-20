@@ -44,14 +44,24 @@ export const KITCHEN_DISHES: KitchenDish[] = [
     madeOf: { Potato: 1 }, prepS: 8 },
   { id: 'Tempura', name: '天婦羅', ja: '天ぷら', en: 'Tempura', price: 220, kcal: 420, station: 'fryer', ware: 'basket', cookS: 30, eggs: 0, oil: 1, nori: 0,
     shiso: 2, batter: 1, madeOf: { ShrimpSkewer: 1, 'cut:SweetPotato': 1 }, prepS: 10 },
+  // (小菜 (item 1673, the owner's 「菜單新增毛豆之類的小菜，給客人道歉時可用，就不用主菜了」): the little cold plates an izakaya puts out
+  // at once, made ready ahead and only set on a plate at the board: salted edamame (boiled and frozen, thawed in the fridge), chilled silken
+  // tofu with its spring onion, bonito flakes and ginger, and three pickles. A few seconds' work each, cheaper than any main dish (game/
+  // kitchen/sideDish's capSides keeps them so on the menu), and what the owner sends out to one kept waiting (game/guests/calmSide))
+  { id: 'Edamame', name: '毛豆', ja: '枝豆', en: 'Edamame', price: 40, kcal: 120, station: 'board', ware: 'board', cookS: 5, eggs: 0, oil: 0, nori: 0 },
+  { id: 'Hiyayakko', name: '冷豆腐', ja: '冷奴', en: 'Chilled Tofu', price: 45, kcal: 90, station: 'board', ware: 'board', cookS: 7, eggs: 0, oil: 0, nori: 0 },
+  { id: 'Tsukemono', name: '日式漬物', ja: 'お新香', en: 'Pickles', price: 40, kcal: 30, station: 'board', ware: 'board', cookS: 5, eggs: 0, oil: 0, nori: 0 },
 ]
+/** (item 1673) the small cold plates (小菜): the menu's own section, never dearer than a main dish, given to calm one kept waiting */
+export const SIDE_IDS: ReadonlySet<string> = new Set(['Edamame', 'Hiyayakko', 'Tsukemono'])
 export const KITCHEN_IDS: ReadonlySet<string> = new Set(KITCHEN_DISHES.map((d) => d.id))
 export const kitchenDish = (id: string) => KITCHEN_DISHES.find((d) => d.id === id)
 
 /** the menu's sections, in their order */
-export type Section = 'grill' | 'fried' | 'egg' | 'rice' | 'soup' | 'drink'
+export type Section = 'grill' | 'side' | 'fried' | 'egg' | 'rice' | 'soup' | 'drink'
 export const SECTIONS: { id: Section; zh: string; ja: string; en: string }[] = [
   { id: 'grill', zh: '烤物', ja: '焼き物', en: 'Grilled' },
+  { id: 'side', zh: '小菜', ja: '小鉢', en: 'Small Plates' },
   { id: 'fried', zh: '炸物', ja: '揚げ物', en: 'Fried' },
   { id: 'egg', zh: '玉子・蛋料理', ja: '玉子料理', en: 'Egg Dishes' },
   { id: 'rice', zh: '飯物', ja: 'ご飯もの', en: 'Rice' },
@@ -62,7 +72,7 @@ export const SECTIONS: { id: Section; zh: string; ja: string; en: string }[] = [
  * drinks, the new dishes by their kind */
 const SECTION_OF: Record<string, Section> = {
   Tamagoyaki: 'egg', Omurice: 'rice', HandRoll: 'rice', Onigiri: 'rice', Rice: 'rice', EggDropSoup: 'soup', MisoSoup: 'soup',
-  Fries: 'fried', Tempura: 'fried', Sake: 'drink',
+  Fries: 'fried', Tempura: 'fried', Sake: 'drink', Edamame: 'side', Hiyayakko: 'side', Tsukemono: 'side',
 }
 /** which section of the menu a dish is in (anything grilled, and anything not named, in the grilled) */
 export const sectionOf = (id: string): Section => SECTION_OF[id] ?? 'grill'

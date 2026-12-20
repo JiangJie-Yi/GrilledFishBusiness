@@ -7,7 +7,7 @@ import { homeCopy, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { dropTip, FIGURE_CURSOR, setTip, TIP_AIM } from '@/scene/interact/hoverTip'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
 import { GRABBING } from '@/scene/people/FigureHit'
-import { glyphCursor } from '@/ui/art/glyphs'
+import { cursorOf, setCursor } from '@/scene/interact/cursors'
 import { tipOver } from '@/shops/grill/bar'
 import { feelLocks, grabFor, KEY_GLIDE, KEY_NEAR, KEY_STEP_S, keyAim, keyPathAt, keyWayPoints, nearFor, newKeyFeel, type KeyFeel, type KeyStep } from '@/game/money/spareDrawer'
 import { clickStandDrawer, holdRing, justDragged, KEY_RUN, letGoRing, nearWords, RING_DRAG, STAND, touchRingLock } from './standKey'
@@ -129,7 +129,8 @@ const A_MIN = -1.4, A_MAX = 1.4, A_N = 57, A_STEP = (A_MAX - A_MIN) / (A_N - 1),
  * (px), before it's a drag and not a click */
 const FOLLOW = 22, FOLLOW_TURN = 14, AIM_SIDE = 0.1, AIM_EDGE = 0.03, AIM_LOW = 0.08, AIM_HIGH = 0.08, HOLD_MS = 180, HOLD_PX = 4
 /** the pointer over it (the open hand: it can be taken up) and while it's held (the closed one), as over the owner and the cats */
-const CURSOR_GRAB = glyphCursor('handOpen', [8, 8]), CURSOR_HOLD = glyphCursor('handFist', [8, 8])
+// (item 1672: the game's own pointers, scene/interact/cursors: the open hand where it can be taken up, the fist while it's held)
+const CURSOR_GRAB = 'grab' as const, CURSOR_HOLD = 'hold' as const
 /** an unseen box round the bunch takes the pointer (its keys are a few millimetres across) */
 const HIT_BOX = new THREE.BoxGeometry(1, 1, 1), HIT_MAT = new THREE.MeshBasicMaterial()
 
@@ -732,7 +733,7 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
     if (over) lit.current = R.held
     ;(over ? t.onPointerOver : t.onPointerOut)({ ...e, eventObject: lit.current, stopPropagation: () => e.stopPropagation() } as unknown as Ev)
     const el = e.nativeEvent?.target as HTMLElement | null
-    if (over && el?.style && canTake()) el.style.cursor = CURSOR_GRAB
+    if (over && el?.style && canTake()) setCursor(el, CURSOR_GRAB)
   }
   /**
    * (item 1637) The hand on it: a press (where, when, on what), taken up once it's moved a few pixels or held a moment (else it's a click), then
@@ -751,8 +752,8 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
       HOVER.carry = false
       GRABBING.on = false
       if (FIGURE_CURSOR.cursor === CURSOR_HOLD) FIGURE_CURSOR.cursor = ''
-      document.body.style.cursor = ''
-      if (el?.style && el.style.cursor === CURSOR_HOLD) el.style.cursor = ''
+      setCursor(document.body, '')
+      if (cursorOf(el) === CURSOR_HOLD) setCursor(el, '')
       R.litK = -1
       R.said = null
       STAND.near = -1
@@ -786,8 +787,8 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
       HOVER.carry = true
       GRABBING.on = true
       FIGURE_CURSOR.cursor = CURSOR_HOLD
-      if (el?.style) el.style.cursor = CURSOR_HOLD
-      document.body.style.cursor = CURSOR_HOLD
+      setCursor(el, CURSOR_HOLD)
+      setCursor(document.body, CURSOR_HOLD)
       // (named by the pointer: what to do with it, or, coming out of an open drawer's lock, that the drawer's shut first)
       TIP_AIM.obj = null
       R.said = KEY_RUN.now.key === 'ring' ? RING_HELD : RING_COMING
