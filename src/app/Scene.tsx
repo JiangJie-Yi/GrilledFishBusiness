@@ -61,6 +61,9 @@ import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCa
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { FLASH_NOW } from '@/scene/effects/lightning'
+/** (item 1634) how long after the page's first look the free view's framing still follows the stage settling (the shop kept open coming back
+ * on, its board out a moment after the look), the camera untouched: the look the page opens on is camera 1's */
+const OPENING_MS = 30000
 
 type SceneProps = {
   /** the room upstairs in the scene (item 350, the owner's 「2F 可以跑進度條讀取，你這樣的方法不好」: it stood in the scene all the time, off in
@@ -325,7 +328,15 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const homeTarget = useMemo(() => new THREE.Vector3(), [])
   // (what the camera was last homed for: a change in the canvas's own shape alone (the menu folding or opening, edit mode folding it) isn't a reason to
   // glide it back: it stays as it is, and only a new dish, the reset button, the overview or a resized window homes it)
-  const homedFor = useRef<{ active: number; resetView: number; view: ViewId; w: number; h: number; camTry: number } | null>(null)
+  const homedFor = useRef<{ active: number; resetView: number; view: ViewId; w: number; h: number; camTry: number; fw: number; fh: number; fx: number; across: boolean } | null>(null)
+  /** (item 1634, the owner's 「啟示畫面位置應該就是camera 的1位置」) the camera not yet moved by the player since the page opened (not dragged, not
+   * wheeled, no other view chosen): till then the free view's framing follows the stage as it settles (the board coming out as a kept game's
+   * shop opens by itself once loaded, the stage narrowed to its 60%), so the look the page opens on is always camera 1's, the same as pressing
+   * 1; after, the board coming or going slides nothing (item 1515) */
+  const untouched = useRef(true)
+  /** when the free view was first homed (ms): the opening look's settling lasts OPENING_MS from then, no longer (item 1515: the board coming
+   * or going later slides nothing) */
+  const firstHomed = useRef(-1)
   /** a view's placed camera not yet laid out when it was wanted (just loaded: turned about a middle not yet measured): looked for again */
   const [camTry, setCamTry] = useState(0)
   // (where the camera glides to and looks at: the grill's home view, the whole shop, or a part of it; `home` itself stays the grill's, camera 1's base)
@@ -409,9 +420,15 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   }, [scene, camera])
   useEffect(() => {
     const was = homedFor.current
-    homedFor.current = { active, resetView, view, w: size.width, h: size.height, camTry }
+    // (item 1515: with no board out, the free view fitted to the whole window; with it out, to the stage beside it)
+    const acrossNow = (!ai || menuFolded) && frame.w > 0 && frame.h > 0 && frame.w < size.width - 1
+    homedFor.current = { active, resetView, view, w: size.width, h: size.height, camTry, fw: frame.w, fh: frame.h, fx: frame.cx, across: acrossNow }
+    if (view !== 'free') untouched.current = false
+    // (item 1634: the stage settled differently while the opening look's untouched: framed again for it)
+    const opening = firstHomed.current < 0 || performance.now() - firstHomed.current < OPENING_MS
+    const restaged = untouched.current && opening && view === 'free' && !editing && !!was && (was.fw !== frame.w || was.fh !== frame.h || was.fx !== frame.cx || was.across !== acrossNow)
     if (was && was.active === active && was.resetView === resetView && was.view === view && was.w === size.width && was.h === size.height && was.camTry === camTry
-      && frame.w > 0 && frame.h > 0) return
+      && frame.w > 0 && frame.h > 0 && !restaged) return
     // (gone over to the free view where the camera stands (entering edit mode): not homed)
     if (HOLD_POSE.next && view === 'free') { HOLD_POSE.next = false; return }
     const focus = new THREE.Vector3(0, DISHES[active].focusY, 0)
@@ -458,7 +475,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       // as it goes). With no board out (shut, or its menu folded), fitted to the whole window: the camera still looks through the stage's
       // middle, the shop set off to the window's. The board out, to the stage beside it, as before. As the view's chosen (1, its menu, coming
       // back to it), not as the board comes or goes)
-      const across = (!ai || menuFolded) && frame.w > 0 && frame.h > 0 && frame.w < size.width - 1
+      const across = acrossNow
       const wide = across ? size.width / frame.h : aspect, shift = across ? (size.width / 2 - frame.cx) / (frame.h / 2) : 0
       const off = fitAll(OUTLINE, fwd, lens, wide, FREE_ROOM, frame.h > 0 ? frame.h / size.height : 1, aimPos.current, aimTarget, shift)
       farLook.current = Math.max(LOOK_FAR, off * FAR_SPARE)
@@ -468,10 +485,11 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       arm.setLength(Math.min(arm.length(), 20) * Math.tan((CAMERA_FOV * Math.PI) / 360) / Math.tan((lens * Math.PI) / 360))
       aimPos.current.copy(aimTarget).add(arm)
     }
+    if (view === 'free' && firstHomed.current < 0) firstHomed.current = performance.now()
     homing.current = true
     fly.current = false
     zoomGoal.current = null
-  }, [active, aspect, resetView, view, frame.w, frame.h, size.width, size.height, camTry])
+  }, [active, aspect, resetView, view, frame.w, frame.h, frame.cx, size.width, size.height, camTry, ai, menuFolded])
 
   // smooth wheel zoom: each notch nudges a target distance and the camera eases toward it
   const gl = useThree((s) => s.gl)
@@ -494,6 +512,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       if (lockRef.current) { lockZoom.current = THREE.MathUtils.clamp(lockZoom.current * Math.exp(e.deltaY * 0.0011), 0.75, 1); return }
       if (spotRef.current) return
       homing.current = false
+      untouched.current = false
       // (developer mode: two fingers on a trackpad slide the view across, a pinch zooms; a mouse's wheel zooms as ever)
       const how = editRef.current ? wheelIntent(e as WheelEvent & { wheelDeltaY?: number }) : 'zoom'
       if (how === 'pan') {
@@ -967,7 +986,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         enableDamping
         dampingFactor={0.25}
         autoRotate={false}
-        onStart={() => { homing.current = false }}
+        onStart={() => { homing.current = false; untouched.current = false }}
       />
     </>
   )
