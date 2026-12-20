@@ -7,11 +7,16 @@ import { SYMBOL, currencyNow, money, moneyFigure } from '@/data/currency'
 /**
  * The cash, top right (item 209, the owner's, 2026-11-16: 「我要讓這遊戲看起來覺得好玩」): money coming in is seen coming in: the figure counts
  * up to it over a moment rather than jumping, bobbing as it does, a coin's ping heard, and what came in floats up out of it (+NT$…); money
- * going out (a purchase) only counts down to it. Its figure written straight into its text as it counts (item 374: drawn again by React
+ * going out counts down to it, the figure dipping red, and what went out falls away under it in red (−NT$…): (item 1749, the owner's
+ * 「扣錢這回饋，統一應由上方」) every sum paid out told here, the stock panel's buttons no longer each raising their own (ui/kit/spend);
+ * paid out again within LOSS_MERGE_MS, the one figure adds up rather than a pile of them. Its figure written straight into its text as it counts (item 374: drawn again by React
  * each frame of a count, forty times a count, some five times a second at the busiest), not the page nor the chip. A click opens the ledger (App's), as it did.
  * (item 366: the till's chip beside it, one capsule with it: what's in the register's drawer, counting up as cash customers pay, a click
  * opening the till's own panel (ui/TillPanel))
  */
+/** (item 1749) sums paid out this close together (ms) shown as one: a run of clicks on a buy button */
+const LOSS_MERGE_MS = 700
+
 export const CashChip = memo(function CashChip({ cash, title, open, onClick, tillRead, tillOpen = false, onTill, tillTitle = '' }: { cash: number; title: string
   open: boolean; onClick: () => void
   /** what's in the till's drawer (read a few times a second), whether its panel's open, opening it */
@@ -28,14 +33,19 @@ export const CashChip = memo(function CashChip({ cash, title, open, onClick, til
   // (and after every redraw: the figure's span is a new one each time a sum comes in, for its bob)
   useLayoutEffect(() => { paint(shown.current) })
   const [gain, setGain] = useState<{ n: number; key: number } | null>(null)
+  const [loss, setLoss] = useState<{ n: number; key: number } | null>(null)
   const was = useRef(cash)
   const raf = useRef(0)
   useEffect(() => {
     const from = was.current, to = cash
     was.current = cash
     if (Math.round(from) === Math.round(to)) { paint(to); return }
-    // (a coin's worth or more come in: told; a purchase or the ledger's own moves: just counted)
+    // (a coin's worth or more come in: told; paid out (item 1749): told too, in red, a quick run of buys one sum (its sound the buy's own))
     if (to - from >= 1) { setGain({ n: Math.round(to - from), key: performance.now() }); coinSound() }
+    else if (from - to >= 1) {
+      const now = performance.now(), n = Math.round(from - to)
+      setLoss((l) => ({ n: l && now - l.key < LOSS_MERGE_MS ? l.n + n : n, key: now }))
+    }
     const t0 = performance.now(), dur = 650
     cancelAnimationFrame(raf.current)
     const step = () => {
@@ -53,13 +63,19 @@ export const CashChip = memo(function CashChip({ cash, title, open, onClick, til
     const t = window.setTimeout(() => setGain(null), 1500)
     return () => window.clearTimeout(t)
   }, [gain])
+  useEffect(() => {
+    if (!loss) return
+    const t = window.setTimeout(() => setLoss(null), 1500)
+    return () => window.clearTimeout(t)
+  }, [loss])
   return (
     <div className="cash-pair">
       {tillRead && onTill && <TillChip read={tillRead} open={tillOpen} onClick={onTill} title={tillTitle} />}
       <button ref={chip} type="button" className="money-chip" onClick={onClick} aria-expanded={open} title={title}>
         {/* (each its own key: the figure drawn afresh for its bob, the float for its rise, at each sum come in) */}
-        <b key={`sum-${gain?.key ?? 0}`} className={`money${gain ? ' is-up' : ''}`}><small className="money-cur">{SYMBOL[currencyNow()]}</small><span ref={num} /></b>
+        <b key={`sum-${gain?.key ?? 0}-${loss?.key ?? 0}`} className={`money${gain ? ' is-up' : loss ? ' is-down' : ''}`}><small className="money-cur">{SYMBOL[currencyNow()]}</small><span ref={num} /></b>
         {gain && <span key={`in-${gain.key}`} className="cash-up" aria-hidden="true">+{money(gain.n)}</span>}
+        {loss && <span key={`out-${loss.key}`} className="cash-up is-out" aria-hidden="true">−{money(loss.n)}</span>}
       </button>
     </div>
   )

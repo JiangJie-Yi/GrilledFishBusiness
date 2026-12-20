@@ -35,6 +35,18 @@
   35% { transform: scale(1.14); filter: drop-shadow(0 0 6px rgb(79 255 133 / 0.8)); }
   100% { transform: scale(1); }
 }
+@keyframes cash-dip {
+  0% { transform: scale(1); }
+  30% { transform: scale(0.9) translateY(2px); color: #ff5a46; filter: drop-shadow(0 0 6px rgb(255 70 50 / 0.75)); }
+  100% { transform: scale(1); }
+}
+@keyframes cash-out {
+  0% { opacity: 0; transform: translateY(-8px) scale(0.7); }
+  16% { opacity: 1; transform: translateY(0) scale(1.2); }
+  30% { transform: translateY(2px) scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(22px) scale(0.96); }
+}
 @keyframes cash-up {
   0% { opacity: 0; transform: translateY(-6px) scale(0.9); }
   18% { opacity: 1; transform: translateY(0) scale(1.05); }
