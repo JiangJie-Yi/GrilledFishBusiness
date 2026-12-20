@@ -8,7 +8,8 @@ import { inkModel } from '@/scene/render/inkHull'
 import { getEdit } from '@/shops/grill/edit'
 import { WARM_TUB_HOLDS, keptWarm } from '@/game/guests/takeout'
 import { BAG_GRIP } from '@/game/guests/bagGive'
-import { nameOver, TAKEOUT } from '@/shops/grill/bar'
+import { nameOver, tipOver, TAKEOUT } from '@/shops/grill/bar'
+import { setTip } from '@/scene/interact/hoverTip'
 import { tick } from '@/scene/kit/speed'
 import { useRiderBag, useOwnLooks, fading } from './looks'
 
@@ -178,9 +179,9 @@ export const WarmTub = memo(function WarmTub() {
   const packs = useRef<(THREE.Group | null)[]>([])
   const cloth = useRef<THREE.Mesh>(null)
   const lidT = useRef(0)
-  const says = () => {
+  const says = (lidOpen = open) => {
     const n = keptWarm(TAKEOUT.orders)
-    return `外型像盛白飯的木飯桶（おひつ），裡面保溫著打包好的外帶（${n} 份）｜點一下${open ? '蓋上' : '打開'}`
+    return `外型像盛白飯的木飯桶（おひつ），裡面保溫著打包好的外帶（${n} 份）｜點一下${lidOpen ? '蓋上' : '打開'}`
   }
   useFrame((_, dt) => {
     lidT.current = THREE.MathUtils.clamp(lidT.current + (open ? 1 : -1) * tick(dt) * 2.2, 0, 1)
@@ -201,8 +202,10 @@ export const WarmTub = memo(function WarmTub() {
   })
   return (
     <group scale={WARM_TUB_SCALE}
-      onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; setOpen((v) => !v) }}
-      onPointerOver={(e) => nameOver('保溫桶', says()).onPointerOver(e)} onPointerOut={() => nameOver('保溫桶', '').onPointerOut()}>
+      onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; setOpen(!open); setTip({ title: '保溫桶', hint: says(!open) }) }}
+      // (item 1763: a click opens its lid, so the pointing hand and its glow, as everything a click does something with; it had the
+      // magnifier, as what's only to be read about)
+      onPointerOver={(e) => tipOver('保溫桶', says()).onPointerOver(e)} onPointerOut={(e) => tipOver('保溫桶', '').onPointerOut(e)}>
       <primitive object={tub.body} />
       <mesh geometry={LINER_GEO} material={LINER_MAT} receiveShadow />
       <mesh ref={cloth} geometry={TENUGUI_GEO} material={TENUGUI_MAT} position={[0, 0.034, 0.005]} rotation-y={0.12} castShadow receiveShadow />
