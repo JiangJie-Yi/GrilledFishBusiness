@@ -164,6 +164,10 @@ M = {
     "lamp": pbr("DormLampShade", lin("#fff1d6"), rough=0.9, emit=lin("#ffd9a0"), emit_strength=0.6),
     "tv": pbr("DormTv", lin("#1c1d22"), rough=0.3),
     "screen": pbr("DormScreen", lin("#101521"), rough=0.15),
+    # (item 1736: the set's power light and the box's, lit (the game draws them unlit), the box's dark display, the maker's mark on the chin)
+    "led": pbr("DormLed", lin("#6dffa0"), rough=0.3),
+    "stbface": pbr("DormStbFace", lin("#24565a"), rough=0.15),
+    "mark": pbr("DormTvMark", lin("#8a8e96"), rough=0.3, metal=0.4),
     "happi": pbr("DormHappi", lin("#26365e"), rough=0.9),
     "apron": pbr("DormApron", lin("#e9e4d8"), rough=0.9),
     "slipper": pbr("DormSlipper", lin("#7a5a3a"), rough=0.8),
@@ -473,10 +477,20 @@ block("DormBooks", (VX0 + 0.06, 0.23, VZ0 + 0.06), (VX0 + 0.46, 0.38, VZ1 - 0.08
 # the calendar (from 1.1), short of the bath's doorway's frame (from 0.96); the game lights its screen and changes its programmes. The
 # flask that stood on the stand before its screen's corner moved over onto the chest of drawers)
 # (its foot a millimetre over the stand's top, the neck's ends a few millimetres into the foot and the set: no two faces in one plane)
+# (item 1736, the owner's 「電視品質提升，樓上與樓下都要，機上盒也要畫」: a thin set as sets are now, its picture as big as it was: the panel
+# 1.5 cm deep with a narrow frame (1.3 cm either side, 1.2 over, a 2.4 cm chin with the maker's mark and the power light), the works in a
+# box on its back (3.5 cm, inside its edges), the neck up into that box from the foot; the box of the cable's tuner on the stand's shelf
+# beside the books (its dark display, its light))
 block("DormTvFoot", (0.35, 0.441, VZ0 + 0.12), (0.59, 0.461, VZ0 + 0.26), "tv", 0.3)
-block("DormTvNeck", (0.45, 0.456, VZ0 + 0.17), (0.49, 0.505, VZ0 + 0.21), "tv", 0.3)
-block("DormTvBody", (0.05, 0.5, VZ0 + 0.15), (0.89, 0.98, VZ0 + 0.2), "tv", 0.3)
+block("DormTvNeck", (0.45, 0.456, VZ0 + 0.162), (0.49, 0.565, VZ0 + 0.19), "tv", 0.3)
+block("DormTvBody", (0.062, 0.501, VZ0 + 0.185), (0.878, 0.967, VZ0 + 0.2), "tv", 0.3)
+block("DormTvWorks", (0.2, 0.56, VZ0 + 0.15), (0.74, 0.9, VZ0 + 0.186), "tv", 0.3)
 block("DormTvScreen", (0.075, 0.525, VZ0 + 0.2), (0.865, 0.955, VZ0 + 0.204), "screen", 0.3)
+block("DormTvMark", (0.445, 0.509, VZ0 + 0.2), (0.495, 0.514, VZ0 + 0.2012), "mark", 0.3)
+block("DormTvLed", (0.84, 0.51, VZ0 + 0.2), (0.846, 0.514, VZ0 + 0.2015), "led", 0.3)
+block("DormStb", (0.61, 0.2305, VZ0 + 0.15), (0.77, 0.2655, VZ1 - 0.05), "tv", 0.3)
+block("DormStbFace", (0.625, 0.239, VZ1 - 0.05), (0.69, 0.257, VZ1 - 0.0488), "stbface", 0.3)
+block("DormStbLed", (0.745, 0.245, VZ1 - 0.05), (0.751, 0.251, VZ1 - 0.0485), "led", 0.3)
 lathe("DormFlask", CX0 + 0.44, 0.952, CZ0 + 0.24, [(0.045, 0.0), (0.045, 0.2), (0.03, 0.24), (0.03, 0.27), (0.015, 0.28)], "flask", 12)
 # (the calendar and the clock over the set; the work clothes on their hooks over the board floor: a happi coat and an apron)
 block("DormCalendar", (0.24, 1.1, Z0 + 0.002), (0.66, 1.6, Z0 + 0.008), "cal", 0.5, group=BACK_CUT)

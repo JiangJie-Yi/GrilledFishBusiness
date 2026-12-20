@@ -25,6 +25,7 @@ import { heard } from '@/scene/interact/sfx'
 import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { StaffFigure, YUKATA_URLS } from '@/scene/people/StaffFigure'
 import { isFigureHit } from '@/scene/people/FigureHit'
+import { headlinesAt } from '@/game/world/doorTv'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
 import { SAFE_DROP, crouchOf, dialOf, doorOf, reachOf, safeBeat, type SafeNow } from '@/game/staff/safeTrip'
@@ -42,7 +43,7 @@ import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart,
 import { BOSS_RESTLESS, RESTLESS_TOSS, SIGH, WORRY, elbowsPose, restlessFace, sighBreath } from '@/game/staff/bossWorry'
 import { typeTimes } from '@/game/world/speechPace'
 import { coolerDoorSound, knockSound, latchSound, plipSound, slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound, washSplash } from '@/shops/grill/sounds/restroomSound'
-import { TV_H, TV_SHOWS, TV_W, drawTv, tvBusy, type TvPicture } from './dormTvShows'
+import { TV_H, TV_PIX, TV_SHOWS, TV_W, drawTv, tvNews, tvBusy, type TvPicture } from './dormTvShows'
 import { doorAlong } from '@/shops/grill/kitchen/ServeCounter'
 import { getEdit } from '@/shops/grill/edit'
 import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
@@ -1491,7 +1492,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     // (the television's screen (items 612, 613): its own small canvas, what's on drawn into it (dormTvShows); unlit, as the drink fridges'
     // thermostats' displays are (the one shader for both, made with theirs as the shop loads: none made going up the stair))
     const tvCanvas = document.createElement('canvas')
-    tvCanvas.width = TV_W; tvCanvas.height = TV_H
+    tvCanvas.width = TV_W * TV_PIX; tvCanvas.height = TV_H * TV_PIX
+    tvCanvas.getContext('2d')!.scale(TV_PIX, TV_PIX)
     const tvTex = new THREE.CanvasTexture(tvCanvas)
     tvTex.colorSpace = THREE.SRGBColorSpace
     let screen: THREE.Mesh | null = null
@@ -1504,7 +1506,9 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
         // (the lamp's shade a warm glow of its own (unlit); the model's painted night in the window not drawn (the view's its own pane now,
         // item 452); the rest the room's toon, a little of the lamp's warmth on it (it's off the shop's lamps and its shadows: by night it
         // went near black))
+        // (item 1736: the set's and the tuner box's power lights lit as the shade is)
         t = src.name === 'DormLampShade' ? new THREE.MeshBasicMaterial({ color: '#ffe6b8' })
+          : src.name === 'DormLed' ? new THREE.MeshBasicMaterial({ color: '#8affb4' })
           : src.name === 'DormNightView' ? new THREE.MeshBasicMaterial({ visible: false })
             : src.name === 'DormScreen' ? new THREE.MeshBasicMaterial({ map: tvTex, toneMapped: false })
               : src.name === 'TrashCanMesh' ? new THREE.MeshToonMaterial({ map: src.map ?? null, emissive: new THREE.Color('#2a1f14'), emissiveIntensity: 1, ...BIN_WIRE })
@@ -1519,12 +1523,12 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
         planar(m.geometry)
         screen = m
       }
-      m.castShadow = src.name !== 'DormLampShade' && src.name !== 'DormNightView' && src.name !== 'TrashCanMesh'
+      m.castShadow = src.name !== 'DormLampShade' && src.name !== 'DormNightView' && src.name !== 'TrashCanMesh' && src.name !== 'DormLed'
       m.receiveShadow = src.name !== 'DormScreen'
     })
     // (the room's line, in its own metres: the dining room's 0.0016 a metre; none round the glow, the night, the screen)
     // (nor round the bathroom's water, its mirror, its frosted panes (items 427, 456), nor the wastebasket's mesh (item 1163: its rims are))
-    inkModel(r, (m) => /DormLampShade|DormNightView|DormScreen|DormBathWater|DormMirror|DormFrosted|DormBathWindow|TrashCanMesh/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
+    inkModel(r, (m) => /DormLampShade|DormNightView|DormScreen|DormLed|DormStbFace|DormTvMark|DormBathWater|DormMirror|DormFrosted|DormBathWindow|TrashCanMesh/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
     // (the left wall, its trims and the closet's shell, a piece of their own (blender/dorm.py's DormLeftCut), not merged: the view turned round
     // to that side (item 426), they're taken away as a doll's house's near wall is, the closet's floor, shelf and what's in it left; the
     // wall's inner face's x (the piece's furthest in less its trims' 2.2 cm))
@@ -1727,6 +1731,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     tvSet(set.on)
     const t = performance.now() / 1000, busy = tvBusy(DORM_TV, t)
     if (DORM_TV.on ? busy || t - tv.last >= 1 / 12 : busy || !tv.dark) {
+      // (item 1736: the news reads the evening's headlines, the set downstairs' (the same list while it's the same, asked every frame))
+      if (DORM_TV.ch === 0) { const ck = getClock(), lang = langNow(); tvNews(headlinesAt(ck.day, ck.minute, lang), lang) }
       drawTv(tv.g, DORM_TV, t)
       tv.tex.needsUpdate = true
       tv.last = t
