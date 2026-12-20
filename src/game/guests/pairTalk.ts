@@ -13,6 +13,8 @@ export type PairChat = {
   next: number; count: number; last: number
   /** the answer to come: by whom, what, when it's due (ms, performance.now()) */
   reply?: { id: number; text: string; at: number }
+  /** (item 1723) how far the exchange has got: 0 the first said, 1 the answer said (a three-way one's last word to come) */
+  step?: number
 }
 /** the first a few seconds after they're both sat (their orders said first), then one every so often, a few in a visit (game seconds) */
 export const PAIR_FIRST = [6, 12] as const
@@ -26,13 +28,14 @@ export const newPairChat = (bothSat: number, r: number): PairChat => ({ next: bo
 export const pairDue = (c: PairChat, clockS: number) => c.count < PAIR_MOST && !c.reply && clockS >= c.next
 
 /** which of `lines` they say next (its index, -1 none): one for them (a couple's or a family's; about their food once it's come), not the
- * one they said last, by `r` (0 to 1) */
-export function pickPair(lines: readonly PairLine[], family: boolean, eat: boolean, last: number, r: number): number {
+ * one they said last, by `r` (0 to 1); (item 1723) and only those `ok` lets through (the moment's, not said lately) */
+export function pickPair(lines: readonly PairLine[], family: boolean, eat: boolean, last: number, r: number, ok?: (l: PairLine) => boolean): number {
   let n = 0
-  for (let i = 0; i < lines.length; i++) if (fits(lines[i], family, eat) && i !== last) n++
+  const can = (i: number) => fits(lines[i], family, eat) && i !== last && (!ok || ok(lines[i]))
+  for (let i = 0; i < lines.length; i++) if (can(i)) n++
   if (!n) return -1
   let k = Math.min(n - 1, Math.floor(r * n))
-  for (let i = 0; i < lines.length; i++) if (fits(lines[i], family, eat) && i !== last && k-- === 0) return i
+  for (let i = 0; i < lines.length; i++) if (can(i) && k-- === 0) return i
   return -1
 }
 const fits = (l: PairLine, family: boolean, eat: boolean) => l.kind === (family ? 'family' : 'couple') && l.eat === eat
@@ -49,6 +52,7 @@ export function opener(by: PairLine['by'], a: number, b: number, aKid: boolean, 
 export function pairOpened(c: PairChat, index: number, line: string, other: number, answer: string, clockS: number, nowMs: number, r: number, pace = 1, breath = 1) {
   c.count++
   c.last = index
+  c.step = 0
   c.next = clockS + PAIR_GAP[0] + r * (PAIR_GAP[1] - PAIR_GAP[0])
   c.reply = { id: other, text: answer, at: nowMs + echoAfter(line, pace, breath) }
 }

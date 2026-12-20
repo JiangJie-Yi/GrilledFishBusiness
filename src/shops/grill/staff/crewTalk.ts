@@ -11,8 +11,11 @@
  * of them call to each other at their work (CREW_BUSY) every 8 to 14 s; and each of those in has a word to themselves now and then, of
  * their own job or the part of the night it is (CREW_SELF, CREW_SELF_TIME).)
  */
-import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SORRY, CREW_TAKE, CREW_THANKS, CREW_WELCOME, OWNER_LIFT, CHAT_NEEDS, SELF_NEEDS, SELF_TIME_NEEDS } from '@/data/crewLines'
+import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_CHAT_MOMENT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SORRY, CREW_TAKE, CREW_THANKS, CREW_WELCOME, OWNER_LIFT, CHAT_NEEDS, SELF_NEEDS, SELF_TIME_NEEDS, type MomentChat } from '@/data/crewLines'
 import type { Lang } from '@/data/i18n'
+import type { Said } from '@/data/talkLines'
+import { fits, freshIndex, sayFresh, talkCtx } from '@/game/guests/talkPick'
+import { getClock } from '@/ui/kit/clockStore'
 import { echoOf, TICKET_HEARD } from '@/data/lines'
 import type { Role } from '@/data/staff'
 import { answerDue, answerer, type TicketKind } from '@/game/kitchen/orderTickets'
@@ -38,6 +41,22 @@ const speaker = (id: string) => SPEAKERS.get(id) ?? id
 const aCook = (id: string) => { const r = roleOf(id); return r === 'chef' || r === 'sous' }
 
 const lastPick = new Map<string, number>()
+/** (item 1723) one of a pool of lines, by the moment and not one said lately (game/guests/talkPick) */
+const line = (pool: readonly Said[]) => { const c = getClock(); return sayFresh(pool, c.day, c.minute) }
+/** one of a list of a said and its answer, not one said lately */
+function pickTwo(list: readonly (readonly [string, string])[]): readonly [string, string] {
+  const c = getClock(), i = freshIndex(list.length, (j) => list[j][0], () => undefined, c.day, c.minute)
+  return list[Math.max(0, i)]
+}
+/** how often a quiet word between two is about the moment, when one fits */
+const MOMENT_CHANCE = 0.45
+/** one of CREW_CHAT_MOMENT that fits just now (null: none), not said lately */
+function pickMoment(list: readonly MomentChat[]): readonly [string, string] | null {
+  const c = getClock(), ctx = talkCtx(c.day, c.minute)
+  if (!list.some((m) => fits(m.when, ctx))) return null
+  const i = freshIndex(list.length, (j) => list[j].a, (j) => list[j].when, c.day, c.minute)
+  return i >= 0 && fits(list[i].when, ctx) ? [list[i].a, list[i].b] : null
+}
 /** one of a list, not the one picked last time from it */
 function pick<T>(key: string, list: readonly T[]): T {
   let k = Math.floor(Math.random() * list.length)
@@ -95,9 +114,9 @@ export function crewWelcome(lang: Lang): { id: string; after: number }[] {
   const first = floor[0] ?? shuffled(all.filter((id) => id !== 'owner'))[0] ?? 'owner'
   const more = shuffled(all.filter((id) => id !== first && id !== 'owner')).slice(0, Math.random() < 0.5 ? 1 : 2)
   if (first !== 'owner' && Math.random() < 0.35) more.splice(Math.floor(Math.random() * (more.length + 1)), 0, 'owner')
-  sayOver(first, pick('welcome', CREW_WELCOME[lang]), 0, 2600)
+  sayOver(first, line(CREW_WELCOME[lang]), 0, 2600)
   const callers = [{ id: first, after: 0 }]
-  more.forEach((id, k) => { const after = 280 + k * (260 + Math.random() * 260); callers.push({ id, after }); sayOver(id, pick('welcome', CREW_WELCOME[lang]), after, 2400) })
+  more.forEach((id, k) => { const after = 280 + k * (260 + Math.random() * 260); callers.push({ id, after }); sayOver(id, line(CREW_WELCOME[lang]), after, 2400) })
   return callers
 }
 /** a customer out of the door: thanks from one or two (not `except`, who's said theirs) */
@@ -108,7 +127,7 @@ export function crewThanks(lang: Lang, except?: string): { id: string; after: nu
   const who = shuffled(inShop().filter((id) => id !== except)).slice(0, 1 + (Math.random() < 0.5 ? 1 : 0))
   return who.map((id, k) => {
     const after = 500 + k * 380
-    sayOver(id, pick('thanks', CREW_THANKS[lang]), after, 2400)
+    sayOver(id, line(CREW_THANKS[lang]), after, 2400)
     return { id, after }
   })
 }
@@ -127,7 +146,7 @@ export function crewEcho(lang: Lang, said: readonly string[], by?: string, after
 export function crewPraised(lang: Lang, stars: number, after: number) {
   if (stars === 3 || !due('praised', 4000)) return
   const cook = shuffled(inShop().filter((id) => roleOf(id) === 'chef'))[0]
-  sayOver(cook && Math.random() < 0.4 ? cook : 'owner', pick(stars > 3 ? 'praised' : 'sorry', stars > 3 ? CREW_PRAISED[lang] : CREW_SORRY[lang]), after, 2000)
+  sayOver(cook && Math.random() < 0.4 ? cook : 'owner', line(stars > 3 ? CREW_PRAISED[lang] : CREW_SORRY[lang]), after, 2000)
 }
 /** (item 1526) a customer up to pay, saying so: answered once it's been said and heard (`after`, ms), by the cashier, or one on the floor, the
  * owner with nobody else in */
@@ -136,21 +155,21 @@ export function crewPayGo(lang: Lang, after: number) {
   // (not the one at the till in the middle of someone else's payment: they'd have answered over it)
   const busy = TILL_TALK.until > performance.now() ? speaker(TILL_TALK.by) : null, free = (id: string) => speaker(id) !== busy
   const all = inShop(), by = all.find((id) => roleOf(id) === 'cashier' && free(id)) ?? all.find((id) => roleOf(id) === 'manager' && free(id)) ?? shuffled(all.filter((id) => onFloor(id) && free(id)))[0] ?? 'owner'
-  sayOver(by, pick('paygo', CREW_PAYGO[lang]), after, 2200)
+  sayOver(by, line(CREW_PAYGO[lang]), after, 2200)
 }
 /** a dish called ready at the grill (the owner's call: Roasting): one on the floor answers it, half the time, not oftener than every 3 s */
 export function crewAnswer(lang: Lang) {
   if (Math.random() < 0.5) return
   const id = shuffled(inShop().filter(onFloor))[0]
   if (!id || !due('answer', 3000)) return
-  sayOver(id, pick('answer', CREW_ANSWER[lang]), 700, 1800)
+  sayOver(id, line(CREW_ANSWER[lang]), 700, 1800)
 }
 /** (item 1133) a plate taken up off the plating place by `id` (a server): the owner at the fire hands it over with a word and they answer
  * it, now and then (a third of the time, not oftener than every 9 s: every plate of a rush, the owner was never quiet) */
 export function crewHandOff(lang: Lang, id: string) {
   if (!id || Math.random() > 0.35 || !due('handoff', 9000)) return
-  sayOver('owner', pick('handoff', CREW_HANDOFF[lang]), 0, 1800)
-  sayOver(id, pick('take', CREW_TAKE[lang]), 650, 1500)
+  sayOver('owner', line(CREW_HANDOFF[lang]), 0, 1800)
+  sayOver(id, line(CREW_TAKE[lang]), 650, 1500)
 }
 /** (item 1133) squeezing past behind one of the cooks at their work (`cook`, theirs if known), no room to go round: `id` (a server) says so,
  * the cook now and then answers; not oftener than every 4 s in the shop, nor from the same one within 10 s */
@@ -159,13 +178,13 @@ export function crewBehind(lang: Lang, id: string, cook?: string) {
   if (!id || now - (lastAt.get('behind') ?? -1e9) < 4000 || now - (lastAt.get(`behind-${id}`) ?? -1e9) < 10000) return
   lastAt.set('behind', now)
   lastAt.set(`behind-${id}`, now)
-  sayOver(id, pick('behind', CREW_BEHIND[lang]), 0, 1400)
-  if (cook && cook !== id && Math.random() < 0.4) sayOver(cook, pick('behindOk', CREW_BEHIND_OK[lang]), 550, 1200)
+  sayOver(id, line(CREW_BEHIND[lang]), 0, 1400)
+  if (cook && cook !== id && Math.random() < 0.4) sayOver(cook, line(CREW_BEHIND_OK[lang]), 550, 1200)
 }
 /** busy: a call from `id` (the plates short, the fire wanting coal), not oftener than every half a minute each */
 export function crewCall(lang: Lang, kind: 'plates' | 'coal', id: string) {
   if (!id || !due(kind, 30000)) return
-  sayOver(id, pick(kind, (kind === 'plates' ? CREW_PLATES : CREW_COAL)[lang]), 0, 2400)
+  sayOver(id, line((kind === 'plates' ? CREW_PLATES : CREW_COAL)[lang]), 0, 2400)
 }
 
 const chat = { wait: 12, self: 6 }
@@ -220,8 +239,8 @@ export function crewChatTick(lang: Lang, dt: number, busy: boolean, pairs: Recor
       const now = talkNow(), all = role && role !== 'owner' ? CREW_SELF[role][lang] : null, times = CREW_SELF_TIME[part][lang]
       const mine = all && role !== 'owner' && role ? fitting(all, SELF_NEEDS[role], now) : null, time = fitting(times, SELF_TIME_NEEDS[part], now)
       const own = !!mine?.length && (Math.random() < 0.6 || !time.length)
-      if (own && mine) sayOver(id, pick(mine === all ? `self-${role}` : `self-${role}-q`, mine), 0, 2600)
-      else if (time.length) sayOver(id, pick(time === times ? `self-${part}` : `self-${part}-q`, time), 0, 2600)
+      if (own && mine) sayOver(id, line(mine), 0, 2600)
+      else if (time.length) sayOver(id, line(time), 0, 2600)
     }
   }
   if (chat.wait > 0) return
@@ -236,13 +255,13 @@ export function crewChatTick(lang: Lang, dt: number, busy: boolean, pairs: Recor
     const kind = kinds[Math.floor(Math.random() * kinds.length)]
     const kitchen = cooks[0] ?? 'owner'
     const [a, b] = kind === 'ask' ? [floor[0], kitchen] : kind === 'call' ? [kitchen, floor[0]] : [cooks[0], cooks[1] ?? 'owner']
-    const [said, answer] = pick(`busy-${kind}`, CREW_BUSY[kind][lang])
+    const [said, answer] = pickTwo(CREW_BUSY[kind][lang])
     sayOver(a, said, 0, 2400)
     sayOver(b, answer, 1300, 2200)
     return
   }
   chat.wait = (12 + Math.random() * 14) * (warm < 35 ? 2 : warm > 65 ? 0.75 : 1)
-  if (warm < 35 && Math.random() < 0.35) { sayOver('owner', pick('lift', OWNER_LIFT[lang]), 0, 3200); return }
+  if (warm < 35 && Math.random() < 0.35) { sayOver('owner', line(OWNER_LIFT[lang]), 0, 3200); return }
   const staff = shuffled(inShop().filter((id) => id !== 'owner'))
   if (staff.length < 2) return
   // (item 1654: two near each other at their posts if there are (the two at the till, a cook and the one at the board by him), turned to each other
@@ -250,11 +269,13 @@ export function crewChatTick(lang: Lang, dt: number, busy: boolean, pairs: Recor
   const near = nearPair(staff), [a, b] = near ?? staff
   const v = pairs[pairKey(a, b)] ?? 50
   const tone = v >= 65 ? 'warm' : v <= 35 ? 'cold' : 'usual'
-  // (item 1654: a word that fits what's going on: not table three's fish with nobody in (data/crewLines' CHAT_NEEDS))
-  const all = CREW_CHAT[tone][lang], lines = fitting(all, CHAT_NEEDS[tone], talkNow())
-  if (!lines.length) return
+  // (item 1723: about the moment (the rain, a storm, the deep night, the rush) now and then, if one fits, between two not at odds;
+  // else (item 1654) a word that fits what's going on: not table three's fish with nobody in (data/crewLines' CHAT_NEEDS), not one said lately)
+  const moment = tone !== 'cold' && Math.random() < MOMENT_CHANCE ? pickMoment(CREW_CHAT_MOMENT[lang]) : null
+  const lines = moment ? null : fitting(CREW_CHAT[tone][lang], CHAT_NEEDS[tone], talkNow())
+  if (!moment && !lines?.length) return
   if (near) { lookTo(a, b, 0, 4300); lookTo(b, a, 500, 3900) }
-  const [said, answer] = pick(lines === all ? `chat-${tone}` : `chat-${tone}-q`, lines)
+  const [said, answer] = moment ?? pickTwo(lines!)
   sayOver(a, said, 0, 2800)
   sayOver(b, answer, 1700, 2800)
   // (and their faces as they say it (item 368): glad between two who get on, cross between two who don't)

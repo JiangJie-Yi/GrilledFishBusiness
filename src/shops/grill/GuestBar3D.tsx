@@ -1,4 +1,6 @@
 import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, stationOf } from '@/game/kitchen/station'
+import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SERVE, SIDE_BOTH, SIDE_RICE, SIDE_SOUP } from '@/data/talkLines'
+import { sayNow } from './staff/talkNow'
 import type { Station } from '@/data/kitchenDishes'
 import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -77,7 +79,7 @@ import { GASSHO_LEAD, GASSHO_SAY, GASSHO_WAIT, gasshoOn, saysItadaki, type PairC
 import { askMotion } from '@/game/guests/motion'
 import { TOAST_ANSWER, TOAST_SAY, doesCue, sipLength, toastK, toastLetGo, toastsNow, type ToastSide } from '@/game/guests/motionCues'
 import { MOTIONS } from '@/data/motions'
-import { pairChatFrame } from './guestbar/pairChat'
+import { pairChatFrame, pairLines } from './guestbar/pairChat'
 import { PILE_LINE, bossCleans, pileLeft, staffSink } from '@/game/service/sinkPile'
 import { HAND_WASH_LINES, SPONGE_S, beatLength, handClean, handSays, handStops, scrubbed, washBeat, washPlateS, type HandAt } from '@/game/service/handWash'
 import { POUR_TOTAL, SAKE_SET_S, SAKE_UP_S, STREAM_FROM, STREAM_TO, pourBeat, pouredBy, streaming } from '@/game/kitchen/sakePour'
@@ -5608,10 +5610,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const letBy = (pos: number, at: number) => !mine && pos >= at + 0.05
     if (step < 2) {
       if (letBy(u, CARRIER.ask)) q.said = 2
-      else if (mine && turn(u, CARRIER.ask, rungU)) { q.said = 2; heard(tillSays(0, L.askCarrier(q.id, q.id), 1900)) }
+      else if (mine && turn(u, CARRIER.ask, rungU)) { q.said = 2; heard(tillSays(0, sayNow(ASK_CARRIER[lang]), 1900)) }
     } else if (step < 2.2) {
       if (letBy(u, CARRIER.answer)) q.said = 2.2
-      else if (mine && turn(u, CARRIER.answer, rungU)) { q.said = 2.2; guestSays(carrier ? L.carrierYes(q.id, q.id + 1) : L.carrierNo(q.id, q.id + 1)) }
+      else if (mine && turn(u, CARRIER.answer, rungU)) { q.said = 2.2; guestSays(sayNow((carrier ? CARRIER_YES : CARRIER_NO)[lang])) }
     } else if (step < 2.4) {
       if (letBy(u, totalAt(carrier))) q.said = 2.4
       else if (mine && turn(u, totalAt(carrier), rungU)) { q.said = 2.4; heard(tillSays(0.1, L.billIs(`NT$${yen(TILL_STATE.bill)}`, carrier), 2600)) }
@@ -5638,12 +5640,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1403: one fetching a takeaway, their bag's still to come, the thanks with it)
     } else if (bag) return hold
     else if (step < 4) {
-      if (turn(k, PT.thanks, thanksK)) { q.said = 4; guestSays(L.payThanks(q.id, q.id + 1)) }
+      if (turn(k, PT.thanks, thanksK)) { q.said = 4; guestSays(sayNow(PAY_THANKS[lang])) }
     // (item 1409: the cashier's thanks to them as they go, after theirs: said before the bill was rung up, it was over before they'd paid)
     } else if (step < 5 && turn(k, PT.thanks + 0.06, endK)) {
       q.said = 5
       const by = tillVoice()
-      tillSays(0.5, L.cashierThanks(Math.floor(getClock().minute / 60)), 3400)
+      tillSays(0.5, sayNow(SEE_OFF[lang]), 3400)
       // (and thanks from one or two more of those in (item 324))
       // (item 1133: and those saying it look round at them as they say it, free and stood (StaffFigure), as at the welcome: they said it
       // to the wall, their board or the fire)
@@ -6020,7 +6022,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const first = mate === undefined || s.id < mate
           if (toastK(clock.current - s.sipAt, SIP_S) >= (first ? TOAST_SAY : TOAST_ANSWER)) {
             s.toastSaid = true
-            onSay?.('guest', LINES[lang].kanpai(s.id, s.id + (first ? 0 : 1)), s.id)
+            onSay?.('guest', sayNow(KANPAI[lang]), s.id)
           }
         }
         // (their drink, sipped now and then as they sit (the owner's, 2026-11-10: it stood untouched, gone the moment they left): one every
@@ -6537,7 +6539,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (said < 1 && s.t > 0.3) {
           s.said = 1
           if (payD && guestsRef.current.find((x) => x.id === s.id)?.state !== 'angry') {
-            const line = LINES[lang].payGo(s.id, s.id)
+            const line = sayNow(PAY_GO[lang])
             onSay?.('guest', line, s.id)
             // (item 1526: answered from the till once it's said: nobody had)
             crewPayGo(lang, echoAfter(line, guestPace(s.id), guestBreath(s.id)))
@@ -6793,7 +6795,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const nowG = performance.now()
     for (const s of shown) {
       if (s.gassho !== undefined) {
-        if (s.gassho >= 0 && !s.gasshoSaid && nowG >= s.gassho + GASSHO_SAY) { s.gasshoSaid = true; onSay?.('guest', LINES[lang].itadaki(s.id, s.id), s.id) }
+        if (s.gassho >= 0 && !s.gasshoSaid && nowG >= s.gassho + GASSHO_SAY) { s.gasshoSaid = true; onSay?.('guest', sayNow(ITADAKI[lang]), s.id) }
         continue
       }
       if (s.phase !== 'sit' || !FED.has(s.id)) continue
@@ -6802,7 +6804,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (s.sipAt === undefined && s.soupSipAt === undefined && !HANDS_BUSY.get(s.id)) s.gassho = saysItadaki(s.id, kindOf(s.id).kind === 'kid') ? nowG + GASSHO_LEAD : -1
     }
     // (item 1526, the owner's 「客人的互動要更真實一點」: two who came in together talk between themselves, one then the other)
-    pairChatFrame(pairChats.current, shown, guests, LINES[lang].pairTalk, clock.current, performance.now(), pairSay)
+    pairChatFrame(pairChats.current, shown, guests, pairLines(lang), clock.current, performance.now(), pairSay)
     // (item 1403, 「取餐付款」: what one fetching a takeaway owes for it paid the same way, up at the till before their bag's given them (the visitors' part, below: a
     // takeaway was paid for by itself the moment it was ordered); a rider's isn't: the platform pays the shop)
     if (!paying) for (const v of visitors.current.values()) {
@@ -11158,7 +11160,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.phase = 'bowlSet'
         faceBar(w, b.seat)
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, b.refill ? LINES[lang].againServe(b.guest) : LINES[lang].sideServe(b.guest, b.rice, b.soup), 2600))
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, b.refill ? LINES[lang].againServe(b.guest) : sayNow((b.rice && b.soup ? SIDE_BOTH : b.rice ? SIDE_RICE : SIDE_SOUP)[lang]), 2600))
         lookUpAt(b.seat, w.pos)
       })
       else if (w.phase === 'bowlSet') {
@@ -11290,7 +11292,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else if (w.phase === 'go') walk(() => {
         w.phase = 'set'; faceBar(w, w.seat)
         const id = crewAt(wi)?.id
-        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, LINES[lang].serveSay(Math.floor(Math.random() * 3)), 2600))
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, sayNow(SERVE[lang]), 2600))
         lookUpAt(w.seat, w.pos)
       })
       else if (w.phase === 'set' && w.t > 0.4) {
