@@ -54,6 +54,8 @@ const QUAD = new THREE.PlaneGeometry(1, 1)
 /** each puff's opacity with the room's air at its thickest (1), and from how smoky it shows at all (fading in to AIR_SHOWN) */
 const HAZE_MAX = 0.2
 const AIR_SHOWN = 0.12
+/** a puff's opacity under which there's nothing to see (and nothing's drawn) */
+const SEEN = 0.004
 /** how many puffs at the most (the shop's 7 lanterns, the 6 between them, the hearth's 2) */
 const CAP = 24
 /** a puff's width round a lantern, between two, over the hearth (m); how far over a lantern's middle its puff hangs; two lanterns further
@@ -104,12 +106,14 @@ export function RoomHaze({ hood }: { hood: { mouth: THREE.Vector3; set: boolean 
   const time = useRef(0)
   useFrame(({ camera }, dt) => {
     const smoke = AIR.smoke
-    if (smoke < AIR_SHOWN * 0.25) {
+    const k = HAZE_MAX * Math.min(1, smoke) * THREE.MathUtils.smoothstep(smoke, AIR_SHOWN * 0.25, AIR_SHOWN)
+    // (none to see: not drawn at all (the hood on in a busy evening keeps the air at some 0.03, a draw for nothing))
+    if (k < SEEN) {
       if (mesh.count) mesh.count = 0
       return
     }
     time.current += dt
-    HAZE.opacity = HAZE_MAX * Math.min(1, smoke) * THREE.MathUtils.smoothstep(smoke, AIR_SHOWN * 0.25, AIR_SHOWN)
+    HAZE.opacity = k
     HAZE.color.copy(getLights().on ? LIT : DARK)
     camera.matrixWorld.decompose(CP, CQ, CS)
     PUT.mesh = mesh

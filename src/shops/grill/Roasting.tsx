@@ -324,6 +324,8 @@ const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
 /** (item 1389) a stick of charcoal's own colour, under its ash (read from its '#6a6a6a' for every stick every frame before: the words taken
  * apart each time, some 125 KB a second thrown away in a rush, tests/e2e/_alloc1345.mjs) */
 const COAL_GREY = new THREE.Color('#6a6a6a')
+/** (item 1655) rounds of the guests' (0.8 s each) after one's said how smoky it is before another may: some 5 s */
+const SMOKY_QUIET = 6
 function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false, fire, heat, onOffFire, onEat,
   onNotice, smoke, blackSmoke, ai = false, research = false, onOrder, onAddCharcoal, onSay, chef = CHEFS[1], onGuests, space = 'closed', crewIn = false,
   locked = false, notes = {}, crowd = 1, blessed = false, onDrink, onWalkOut, onVisit, lang = 'zh', names = {}, crew = [], bar = true,
@@ -1871,8 +1873,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   }
   /** the customers who've said how dark it is (once each) */
   const darkSaid = useRef(new Set<number>())
-  /** (item 1655) and how smoky (once each) */
+  /** (item 1655) and how smoky (once each), and how many rounds (0.8 s each) till another may say it: now and then, not the whole room
+   * at once as it thickens */
   const smokySaid = useRef(new Set<number>())
+  const smokyQuiet = useRef(0)
   /** what's been ordered off the menu and not yet brought out: each food, as which dish */
   const wants = useRef<{ id: string; dabs: string[]; name: string }[]>([])
   // (said in the page's language: the menu's own Japanese name for it, its English made the menu's way; the bare food's name in it otherwise
@@ -2455,12 +2459,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     // (item 1655: the room's smoke each one sits in, counted for their visit (game/world/air's SMOKED; the hood's off and the room shut, it
     // thickens); and one sat in it thick enough for them says so, once each, one a round)
-    let smokySpoke = false
+    if (smokyQuiet.current > 0) smokyQuiet.current--
     for (const g of seated) {
       sitInSmoke(g.id, AIR.smoke)
-      if (smokySpoke || AIR.smoke < smokySaysAt(g.id) || smokySaid.current.has(g.id)) continue
+      if (smokyQuiet.current > 0 || AIR.smoke < smokySaysAt(g.id) || smokySaid.current.has(g.id)) continue
       smokySaid.current.add(g.id)
-      smokySpoke = true
+      smokyQuiet.current = SMOKY_QUIET
       onSay?.('guest', L().smoky(g.id), g.id)
     }
     /** what someone (number `id`) orders, `want` dishes at most: off the menu as listed (each charged and its stock taken), a portion kept

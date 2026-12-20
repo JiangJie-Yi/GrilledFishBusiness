@@ -21,8 +21,10 @@ const BUZZ_LOW = 0.3
 /** the slow sway's rate (a second) */
 export const SWAY_HZ = 0.85
 /** how far it turns on its mount (radians): the buzz, the sway, the jolt as the motor kicks in (and as it's cut, this share of it) and how
- * fast that dies away (s) and rings (a second). At the hood's mouth, 1.13 m under the mount: the buzz some 1.5 mm, the sway 2.5, the jolt 4 */
-export const BUZZ_TURN = 0.0013, SWAY_TURN = 0.0022, KICK_TURN = 0.0036, CUT_SHARE = 0.5, KICK_DIE_S = 0.14, KICK_HZ = 7
+ * fast that dies away (s) and rings (a second). At the hood's mouth, 1.13 m under the mount: the buzz up to some 4 mm, the sway 2.7, the
+ * jolt 6.5. Seen: the grill's view has the hood some 0.2 px a millimetre (1440 x 860), so a shiver of a pixel or two there (the first try's
+ * 1.5 mm buzz and 2.5 mm sway were under a pixel: nothing seen to shake); close by, a rattle */
+export const BUZZ_TURN = 0.0034, SWAY_TURN = 0.0024, KICK_TURN = 0.0075, CUT_SHARE = 0.5, KICK_DIE_S = 0.14, KICK_HZ = 7
 
 /** how fast its buzz runs at a spin (a second) */
 export const buzzHz = (spin: number) => BUZZ_HZ * (BUZZ_LOW + (1 - BUZZ_LOW) * spinLook(spin))

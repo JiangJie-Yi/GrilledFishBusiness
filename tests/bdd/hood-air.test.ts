@@ -94,7 +94,7 @@ feature('抽油煙機打開時一直抖動（第 1655 項）', () => {
       w.xs = xs
       w.max = Math.max(...xs.map(Math.abs)) * w.arm
     })
-    then('最多幾公釐（不超過 6 公釐）', (w) => { expect(w.max).toBeLessThan(0.006); expect(w.max).toBeGreaterThan(0.001) })
+    then('最多幾公釐（3～8 公釐：研製視角裡抖一兩個像素，看得出來）', (w) => { expect(w.max).toBeLessThan(0.008); expect(w.max).toBeGreaterThan(0.003) })
     and('嗡嗡的抖動一秒 20～30 下', () => { expect(buzzHz(1)).toBeGreaterThanOrEqual(20); expect(buzzHz(1)).toBeLessThanOrEqual(30) })
     and('剛起步時抖得比較慢', () => { expect(buzzHz(0.1)).toBeLessThan(buzzHz(1) / 2) })
     and('停著、也早就不再晃，完全不動', () => {
@@ -104,9 +104,9 @@ feature('抽油煙機打開時一直抖動（第 1655 項）', () => {
   })
   scenario('一打開馬達一頓，晃一下就停；關掉時也頓一下但比較小', ({ given, then, and }) => {
     given('剛按下開關', (w) => { w.at = (t: number, cut = false) => Math.abs(shakeOf({ x: 0, z: 0 }, { buzz: 0, sway: 0 }, 0, t, cut).x) })
-    then('那一頓約 3 公釐（不到 5.5），很快就沒了', (w) => {
+    then('那一頓約 6 公釐（不到 9），很快就沒了', (w) => {
       const peak = Math.max(...Array.from({ length: 40 }, (_, k) => w.at(k / 400))) * 1.13
-      expect(peak).toBeGreaterThan(0.0025); expect(peak).toBeLessThan(0.0055)
+      expect(peak).toBeGreaterThan(0.005); expect(peak).toBeLessThan(0.009)
       expect(w.at(1.2)).toBeLessThan(1e-5)
     })
     and('關掉時的那一頓比較小', (w) => {

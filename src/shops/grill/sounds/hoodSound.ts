@@ -4,7 +4,7 @@
 // (game/kitchen/hood's spinLook) and falling as it runs down; as loud as the hood is near the view, and quiet: under the room's murmur.
 
 import { replaces } from '@/scene/kit/hot'
-import { sharedAudio } from '@/scene/interact/sfx'
+import { gate, sharedAudio } from '@/scene/interact/sfx'
 
 let ac: AudioContext | null = null
 function ctx() {
@@ -15,10 +15,11 @@ function ctx() {
   return ac?.state === 'running' ? ac : null
 }
 
-/** the switch pressed: on, a clack and the relay's thump as the motor's fed; off, the clack alone, a little softer */
+/** the switch pressed: on, a clack and the relay's thump as the motor's fed; off, the clack alone, a little softer (not twice within 0.12 s:
+ * sfx's gate, which counts it in development, `__sfx.played.hoodSwitch`) */
 export function hoodSwitchSound(on: boolean, near = 1) {
   const a = ctx()
-  if (!a || near <= 0) return
+  if (!a || near <= 0 || !gate('hoodSwitch', 120)) return
   const t = a.currentTime
   const out = a.createGain()
   out.gain.value = Math.min(1, 0.35 + 0.65 * near)
