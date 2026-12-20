@@ -16,7 +16,7 @@ import { MenuTags } from './dining/menuTags'
 import { WallSigns } from './dining/wallSigns'
 import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W, WING_PLASTER } from './dining/wc'
 import { ElecMeter, METER_K } from '@/shops/grill/decor/meters'
-import { WaterDispenser, DISP_BACK, DISP_SCALE } from '@/shops/grill/decor/waterDispenser'
+import { WaterDispenser, DISP_BACK, DISP_MID, DISP_SCALE } from '@/shops/grill/decor/waterDispenser'
 import { STORE_POST, STORE_OPEN_TOP, STORE_ROD_TOP, StoreRoom } from './dining/storeRoom'
 import { CornerSupplies } from './dining/supplies'
 import { STAFF_W, KSTAND_H, KSTAND_OFF, KSTAND_ALONG, OUTING_T, OUTING_ALONG, OutingPhoto, KabutoStandModel, StaffDoor } from './dining/staffDoor'
@@ -190,10 +190,10 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   // against it); each one's piece keeps its name, so where it's been moved by hand still holds)
   const nudgeArt = (z: number) => (staffDoor !== undefined && z > staffDoor && z - staffDoor < 1.6 ? 0.42 : 0)
   // (item 1717, the owner's 「這邊放一個飲水機」「要給客人裝水及喝水的地方」, circled on the floor under the koi print: the water dispenser
-  // there, against the wall between the drinks fridges and the men's room's doorway; it and its bin together under the print's middle
-  // (the bin on its right, 0.14 of its metres off its middle), its top 22 under the print)
+  // there, against the wall between the drinks fridges and the men's room's doorway; it and its cups' stand together under the print's
+  // middle (the stand on its right, DISP_MID of its metres off its middle), its top 22 under the print)
   const koiZ = hang.find((h) => h.print === 'koi')?.z
-  const dispZ = koiZ === undefined ? undefined : koiZ + nudgeArt(koiZ) - 0.14 * DISP_SCALE
+  const dispZ = koiZ === undefined ? undefined : koiZ + nudgeArt(koiZ) - DISP_MID * DISP_SCALE
   // (item 1715, the owner's 「電表才對」, circled on the middle of the plaster of the women's room's wing outside (its end's wall made out to
   // the shop's other wall's outer face, item 747): the electricity meter there, 3 mm off the face, its conduit up past the wing's cap)
   const wcMid = door === undefined ? 0 : door + WC_W / 2 + 0.06
