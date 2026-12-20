@@ -67,6 +67,8 @@ function shadeQuad(c00: THREE.Vector3, c01: THREE.Vector3, c10: THREE.Vector3, t
   }
 }
 
+/** (item 1768, dev) the pieces whose corners have come NaN, said once each */
+const NAN_SEEN = new Set<string>()
 /** the pieces' shades, made from where they stand now (each's box's eight corners in the world, from the editor) */
 function build(): THREE.BufferGeometry | null {
   const pos: number[] = [], uv: number[] = [], idx: number[] = []
@@ -75,6 +77,15 @@ function build(): THREE.BufferGeometry | null {
     const cs = e.corners()
     if (!cs || cs.length < 8) continue
     const v = cs.map((c) => new THREE.Vector3(...c))
+    // (item 1768: a box not yet measured, or measured from a piece at no place (NaN): no shade for it. NaN slipped past every size check
+    // below (each comparison false) and put NaN in the shades' positions: three's "Computed radius is NaN" at every build, the owner's 12-20
+    // 23:31 on)
+    if (!v.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) {
+      // (dev: named once, in the console (and the dev server's log): which piece, to find where its NaN comes from; on a fresh page there was
+      // none (tests/e2e/_regress1768g), the owner's own page had one)
+      if (import.meta.env.DEV && !NAN_SEEN.has(id)) { NAN_SEEN.add(id); console.warn(`[ContactShades] ${id}: its box's corners are NaN (no shade for it)`, cs) }
+      continue
+    }
     // (the box's bottom four (the corners come in pairs, foot then top) and how tall it stands)
     const c00 = v[0], c01 = v[2], c10 = v[4]
     const tall = v[1].y - v[0].y
