@@ -57,19 +57,24 @@ const TAKE: KeyStep = { do: 'take', drawer: null }, STOW: KeyStep = { do: 'stow'
  * The next step toward `want` (the drawer to have open, or none), or null once it's so. `hand`: the ring's held (item 1637): no drawer's to
  * stay open (the key's coming away from it), the key's to come to the hand, out of its lock (its drawer shut and locked first) or off its
  * hook. In the hand and let go of, it goes back onto its hook; it goes into a lock only as it's touched to one (touchLock), never by itself.
+ * (item 1639) `ready`: the drawer kept unlocked through the shift with the key left in it (the coins', opened by the cashier as the shop
+ * opens): with none wanted open, the key goes to it and turns, and the drawer stays shut and unlocked; another wanted, it's locked first
+ * (a lock gives its key up only locked), and once that one's shut and locked again the key comes back to it
  */
-export function nextKeyStep(s: StandLocks, want: DrawerWant, hand = false): KeyStep | null {
+export function nextKeyStep(s: StandLocks, want: DrawerWant, hand = false, ready: DrawerWant = null): KeyStep | null {
   const w = hand ? null : want
+  const r = hand || w !== null ? null : ready
   // (one that's out and not wanted: pushed in first; the key's in it)
   for (const k of [0, 1] as const) if (s.drawers[k].out && w !== k) return STEPS.push[k]
   const key = s.key
-  if (key === 'ring') return hand ? TAKE : w === null ? null : STEPS.fetch[w]
+  if (key === 'ring') return hand ? TAKE : w !== null ? STEPS.fetch[w] : r !== null ? STEPS.fetch[r] : null
   if (key === 'hand') return hand ? null : STOW
   const d = s.drawers[key]
   if (w === key) return d.locked ? STEPS.unlock[key] : d.out ? null : STEPS.pull[key]
+  if (r === key) return d.locked ? STEPS.unlock[key] : null
   // (not wanted open: locked again before the key comes out)
   if (!d.locked) return STEPS.lock[key]
-  return hand ? STEPS.draw[key] : w === null ? STEPS.hang[key] : CARRY[key]
+  return hand ? STEPS.draw[key] : w === null && r === null ? STEPS.hang[key] : CARRY[key]
 }
 
 /** what a step leaves (a step that can't be done as things are leaves them as they are) */
@@ -94,9 +99,9 @@ export function doKeyStep(s: StandLocks, step: KeyStep): StandLocks {
 }
 
 /** the key and the drawers as they go: what they are (`now`), what's wanted, whether the ring's held (item 1637), the step being done and
- * how far into it (s) */
-export type KeyRun = { now: StandLocks; want: DrawerWant; hand: boolean; step: KeyStep | null; t: number }
-export const newKeyRun = (): KeyRun => ({ now: LOCKS_START, want: null, hand: false, step: null, t: 0 })
+ * how far into it (s); (item 1639) `ready`, the drawer kept unlocked with the key in it through the shift (nextKeyStep) */
+export type KeyRun = { now: StandLocks; want: DrawerWant; hand: boolean; step: KeyStep | null; t: number; ready: DrawerWant }
+export const newKeyRun = (): KeyRun => ({ now: LOCKS_START, want: null, hand: false, step: null, t: 0, ready: null })
 
 /**
  * The run moved on by `dt` s: the step being done carried on, and done once its time's up; then the next begun, if there's one to do. The
@@ -115,7 +120,7 @@ export function runKeys(r: KeyRun, dt: number, home: (k: 0 | 1) => boolean): Key
       r.step = null
       r.t = 0
     }
-    const next = nextKeyStep(r.now, r.want, r.hand)
+    const next = nextKeyStep(r.now, r.want, r.hand, r.ready ?? null)
     if (!next || (next.do === 'lock' && !home(next.drawer))) break
     r.step = next
     r.t = 0
@@ -132,6 +137,8 @@ export function runKeys(r: KeyRun, dt: number, home: (k: 0 | 1) => boolean): Key
 export function holdKey(r: KeyRun) {
   r.hand = true
   r.want = null
+  // (item 1639: the player's taken the key; it isn't sent back to the coins' lock by itself till the cashier opens it again)
+  r.ready = null
 }
 /** let go of: back onto its hook from wherever it's got to in the hand (one left in a lock stays there, its drawer open) */
 export function letGoKey(r: KeyRun) { r.hand = false }

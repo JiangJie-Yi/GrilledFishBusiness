@@ -20,7 +20,8 @@ import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
-import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/money/till'
+import { openingFloat, type DrawerCash, type Tab } from '@/game/money/till'
+import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import type { CalmSide } from '@/game/guests/calmSide'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
@@ -1341,10 +1342,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  */
 // (item 1213: `onSettle` (App's too): the owner taking the night's money up at the till after closing (staff/Boss.tsx), a compartment at a
 // time: what's come out of the drawer into the shop's cash with each (below nought: change put in from it), and once he's done, all he took)
+// (item 1639: `spare`, the money counted in the stand's two drawers (game/money/spareCash: notes left, coins right), put back as it started
+// each night once the owner's taken the day's money up (restockSpare); `trips`, the drawers the cashier's been to for change and not yet seen
+// opened (0 the notes', 1 the coins'): till/TillDesk opens each a moment, in turn)
 export const TILL_CASH: { drawer: DrawerCash; onTake: ((amount: number) => void) | null
   onPaid: ((guest: number, amount: number, card: boolean) => void) | null; paid: Set<number>
-  onSettle: ((step: number, done?: number) => void) | null } =
-  keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null })
+  onSettle: ((step: number, done?: number) => void) | null; spare: Spare; trips: (0 | 1)[] } =
+  keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null, spare: spareStart(), trips: [] })
+/** (item 1639) the stand's drawers put back as they started (the fixed float), the owner's done with the day's money: no trips owed */
+export function restockSpare() { TILL_CASH.spare = spareStart(); TILL_CASH.trips = [] }
 /**
  * (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) the owner at the till
  * after closing, taking the drawer up to its float (staff/Boss.tsx): `on` while he's sat at it (the register keeps the drawer out for him:
@@ -1383,10 +1389,13 @@ export function payIn(guest: number, amount: number, card: boolean, tender = amo
   // (cash: the note they handed over into the drawer, their change out of it (game/till's payCash, item 210); item 1414: the drawer short
   // of the coins for it, a note changed for coins from the spare money in the stand's drawer first (it ran out some eight cash bills in,
   // and every cash customer after found the money exactly), and a coin's cup left low after, brought up again from there the same way)
+  // (item 1639: the drawers counted, game/money/spareCash: the coins' drawer for coins, the notes' only for notes the change needs; the trips
+  // made remembered, for the drawers to be seen opened)
   if (!card) {
-    TILL_CASH.drawer = payCash(TILL_CASH.drawer, amount, tender, true)
-    const up = topUp(TILL_CASH.drawer)
-    if (up) TILL_CASH.drawer = up.drawer
+    const p = payWithSpare(TILL_CASH.drawer, TILL_CASH.spare ?? spareStart(), amount, tender)
+    TILL_CASH.drawer = p.drawer
+    TILL_CASH.spare = p.spare
+    if (p.trips.length) (TILL_CASH.trips ??= []).push(...p.trips.slice(0, 4))
   }
   TILL_CASH.onPaid?.(guest, amount, card)
 }
