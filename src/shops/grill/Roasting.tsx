@@ -4,7 +4,9 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/game/kitchen/skewers'
 import { BOWL_HAND_MAX, BOWL_WARM_MAX, bowlPlace, warmToEat } from '@/game/service/plates'
 import { TONG_S, TONG_TAKE_S, TRAY_PLACES, trayPlace } from '@/game/service/tray'
-import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SELF_GRILL } from './bar'
+import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SELF_GRILL, PLATE_DISHES } from './bar'
+import { clearLay, laidPositions, planLay, shareLay, stepLay, unlayCopy } from './roasting/plateLay'
+import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
 import { tasteVerdict, type TasteVerdict } from '@/data/bossLines'
 import { calmedSince } from '@/game/guests/calm'
@@ -225,9 +227,11 @@ function servedLie(p: Piece, q: THREE.Quaternion): boolean {
   for (const m of p.food) {
     const pos = m.visible ? (m.geometry?.attributes?.position as THREE.BufferAttribute | undefined) : undefined
     if (!pos) continue
+    // (item 1669: laid out off its stick on its plate, where its chunks will lie (roasting/plateLay), not the stick's line)
+    const laid = laidPositions(p, m)
     FIT_M.multiplyMatrices(FIT_INV, m.matrixWorld)
     for (let i = 0; i < pos.count; i++) {
-      LIE_V.fromBufferAttribute(pos, i).applyMatrix4(FIT_M).multiply(it.k).applyQuaternion(q)
+      (laid ? LIE_V.fromArray(laid, 3 * i) : LIE_V.fromBufferAttribute(pos, i)).applyMatrix4(FIT_M).multiply(it.k).applyQuaternion(q)
       const a = LIE_V.dot(PLATING_FRAME.across), l = LIE_V.dot(PLATING_FRAME.dir)
       if (a < a0) a0 = a
       if (a > a1) a1 = a
@@ -516,6 +520,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
    */
   const bindMaterials = (p: Piece) => {
     if (p.mats.length) return
+    // (item 1669: copied from a portion laid out on its plate at the time, drawn from the model's own geometry)
+    unlayCopy(p.node)
     const meshes: THREE.Mesh[] = []
     // (not the one ink line round another portion's parts, copied with its node (inkOneLine makes this piece's own): it isn't toon, and a second
     // portion of a whole fish was never bound, its rod never made the standard one nor pulled, drawn as large as the fish (the owner's, a week))
@@ -1358,6 +1364,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     p.keepWarm = false
     // (a takeaway's: packed into the box at the plating place, side by side, the owner's hands taking it there)
     if (owner.takeout) {
+      clearLay(p)
       p.guest = owner.id
       p.seat = -1
       const row = pieces.current.filter((q) => q !== p && q.guest === owner.id && q.container === 'takeout' && !q.eaten).length
@@ -1396,6 +1403,18 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (the middle of its food where its place is, not its origin (a skewer's at its stick's end), and all of it on the plate as it lies; a
     // little smaller on a plate too full for all of it at their sizes (game/plateSize's crowdFor: at most a fifth))
     p.crowd = crowdFor(owner.orders)
+    // (item 1669, the owner's 「那下來還是有一串的感覺，應修正」: taken off its stick, its chunks laid on the plate as a cook lays them (roasting/
+    // plateLay, game/service/offSkewer), the same way each time for this customer's this one; the room it takes so told to the plates' plans
+    // (each kind's first), and its place on the plate planned by where its chunks lie, not by the stick's line)
+    {
+      const home = menuIds.has(p.id) ? (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s : undefined
+      const fit = SERVED_FIT.get(p.node)
+      if (fit) {
+        const unit = (BAR_FOOD_SCALE / GRILL_SCALE) * fit
+        shareLay(p, p.toQ, home, PLATING_FRAME.dir, unit)
+        planLay(p, p.toQ, home, PLATING_FRAME.dir, unit * p.crowd, `${owner.id}|${p.id}|${k}`)
+      } else clearLay(p)
+    }
     const lies = servedLie(p, p.toQ)
     if (lies) for (let i = 0; i < 4; i++) LIE[i] *= p.crowd
     p.spotK = k
@@ -1893,6 +1912,22 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (lang === 'en') return partName({ name: w.name, en: nameOf(p.id) }, nameOf(p.id), p.id, w.dabs as Dab[], 'en')
     return w.name
   }
+  // (item 1669, the owner's 「我hover過去應該要標示出是甚麼料理」: a plate pointed at (GuestBar3D's) titled by the dishes still on it, as the menu
+  // names them in the page's language; the food alone where that's too long for the tag's one line)
+  useEffect(() => {
+    const shortOf = (id: string) => { const it = findItem(DISHES[0], id); return (lang === 'ja' ? it?.ja : lang === 'en' ? it?.en : it?.name) ?? it?.name ?? nameOf(id) }
+    PLATE_DISHES.title = (guest, slot) => {
+      const on: DishName[] = []
+      for (const q of pieces.current) {
+        if (q.container !== 'bar' || !q.collected || q.flight < 1 || q.eaten || q.trash >= 0 || q.stickOnly) continue
+        if (slot !== undefined ? q.via !== 'plated' || q.readyAt !== slot : guest === null || q.guest !== guest) continue
+        on.push({ full: nameOfP(q), short: shortOf(q.id) })
+      }
+      return dishTitle(on, lang)
+    }
+    return () => { PLATE_DISHES.title = () => null }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, names])
   const guestSeq = useRef(0)
   /** when each customer's tokkuri was asked for (the shop's clock): poured at the sake station and carried out to them (GuestBar3D), or with no
    * station set at their place after SAKE_WAIT_S */
@@ -4729,8 +4764,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     // (how far into their dish each customer is, kept afresh each frame below (bar.ts's EAT_PHASE))
     EAT_PHASE.clear()
+    const layNow = performance.now()
     pieces.current.forEach((p, n) => {
       bindMaterials(p)
+      // (item 1669: laid out on its plate once its rod's drawn out of it (or it had none); anywhere else drawn as the model has it)
+      stepLay(p, p.container === 'bar' && p.collected && p.flight >= 1 && !p.eaten && p.trash < 0 && !p.stickOnly
+        && (p.pullAt !== undefined ? layNow - p.pullAt >= PULL_MS * 0.6 : p.skewerAt === undefined), dt)
       // (its one ink line shown while its food is)
       if (p.ink && p.inkOf) p.ink.visible = p.inkOf[0].visible
       if (present(p) && !p.wasPresent) {
