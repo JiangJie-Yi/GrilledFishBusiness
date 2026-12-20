@@ -283,24 +283,30 @@ WHORL_X2 = Vector((0.0, -math.sin(WHORL_BACK), -math.cos(WHORL_BACK)))
 
 
 def whorl_ball(radius, segs=10, location=(0, 0, 0)):
-    """(item 1760) a ball as ring_ball makes one, but its rings round the hair's whorl (WHORL), not round upright: so its rows run round the
-    whorl and its columns from it, as the locks in the hair's picture do (each face between two of them: the picture laid on it straight),
-    and its end shut by a ladder there only 8 degrees across (a ladder straight across a 26 degree cap at the top of the head was the
-    zigzag of strands the owner saw over the top); made the active object at `location`, as the primitive is"""
+    """(item 1760) a ball as ring_ball makes one (its rows 7 bands apart, each end shut by a ladder), but its rows round the hair's whorl
+    (WHORL), not round upright: so its columns run from the whorl as the locks in the hair's picture do, each face between two of them;
+    one more row 12 degrees from the whorl (shut across the first row, 26 degrees out, the ladder's middle came 3 cm inside the shell:
+    the head, a little bigger than that, came through the crown's there, a pink spot at the whorl); its faces marked `hair_shell` (the
+    hair's UVs at the end: the shells' faces near the whorl drawn from the whorl's picture); made the active object at `location`, as the
+    primitive is"""
     bm = bmesh.new()
+    shell = bm.faces.layers.int.new("hair_shell")
     rows = []
     # (a column straight down each side of the head (round the whorl 90 degrees each way): the middle of a face there, ten round, is 5 % of
     # its radius nearer the head, and the head came through it over each ear)
     ph0 = math.pi / 2 - 2 * math.pi * (segs // 4) / segs
-    for th in [math.radians(a) for a in (8.0, 25.7, 51.4, 77.1, 102.9, 128.6, 154.3)]:
+    for th in [math.radians(12.0)] + [math.pi * k / 7 for k in range(1, 7)]:
         rows.append([bm.verts.new(P(*((WHORL * math.cos(th) + (Vector((1, 0, 0)) * math.sin(ph0 + 2 * math.pi * i / segs)
                                                                 + WHORL_X2 * math.cos(ph0 + 2 * math.pi * i / segs)) * math.sin(th)) * radius)))
                      for i in range(segs)])
+    faces = []
     for k in range(len(rows) - 1):
         for i in range(segs):
-            bm.faces.new((rows[k][i], rows[k][(i + 1) % segs], rows[k + 1][(i + 1) % segs], rows[k + 1][i]))
-    ladder_fill(bm, rows[0])
-    ladder_fill(bm, rows[-1][::-1])
+            faces.append(bm.faces.new((rows[k][i], rows[k][(i + 1) % segs], rows[k + 1][(i + 1) % segs], rows[k + 1][i])))
+    faces += ladder_fill(bm, rows[0])
+    faces += ladder_fill(bm, rows[-1][::-1])
+    for f in faces:
+        f[shell] = 1
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new("Ball"); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new("Ball", me); bpy.context.collection.objects.link(o)
@@ -583,7 +589,7 @@ def twin_tail(sd):
     LK = 6 / 36
 
     def uv_of(i, k):
-        return (k / TWIN_SIDES * LK, 0.86 - 0.52 * ts[i])
+        return (k / TWIN_SIDES * LK, 0.5 * (0.86 - 0.52 * ts[i]))
     for i in range(len(ts) - 1):
         for k in range(TWIN_SIDES):
             f = bm.faces.new((rings[i][k], rings[i][(k + 1) % TWIN_SIDES], rings[i + 1][(k + 1) % TWIN_SIDES], rings[i + 1][k]))
@@ -811,43 +817,35 @@ spikes = [clump(f"spike{k}", frm, to, r) for k, (frm, to, r) in enumerate(SPIKY)
 style("spiky", [back_shell(), crown()] + spikes)
 # (no tuft standing up off the crown: every schoolchild wears the yellow cap, and it stood up through it (the owner saw))
 style("kid", [back_shell(), crown(fringe=True)])
-def hair_cap(name, hairline, seg=14, rows=(0.08, 0.3, 0.53, 0.77, 1.0), full=0.02):
+def hair_cap(name, hairline, seg=14, rings=4, full=0.02):
     """a cap of hair in clean quads: every column from the crown down to the hairline (`hairline(bearing)` its elevation there, bearing 0 the
     front), a little off the head and fuller over the top, drawn in to the scalp along its edge so it sits on the head there; a ring of
     thin triangles only round the very top of the crown. (The other styles' shells are balls cut by planes, which leaves slivers and odd
-    faces along each cut and a pole at the top: the owner saw the gyaru's in the wireframe)
-    (item 1760) its columns from the hair's whorl (WHORL, at the back of the crown), not from the top of the head: each one round the whorl
-    out to where it meets the hairline, its rows `rows` of the way there, so they run as the locks in the hair's picture do, and its little
-    ladder (8 % of the way) is at the whorl; from the top they had met at the top of the head, and the picture ran across the ladder there"""
+    faces along each cut and a pole at the top: the owner saw the gyaru's in the wireframe)"""
     bm = bmesh.new()
-
-    def way(th, ph):
-        return WHORL * math.cos(th) + (Vector((1, 0, 0)) * math.sin(ph) + WHORL_X2 * math.cos(ph)) * math.sin(th)
-
-    def above(th, ph):
-        d = way(th, ph)
-        return math.asin(max(-1.0, min(1.0, d.y))) - hairline(math.atan2(d.x, d.z))
+    shell = bm.faces.layers.int.new("hair_shell")
+    top = bm.verts.new(P(*(C + Vector((0, 1, 0)) * (R + HT * 1.4 + full + 0.008))))
     cols = []
     for j in range(seg):
-        ph = 2 * math.pi * j / seg
-        lo, hi = 0.0, 0.05
-        while above(hi, ph) > 0 and hi < math.pi:
-            lo, hi = hi, hi + 0.05
-        for _ in range(30):
-            mid = (lo + hi) / 2
-            lo, hi = (mid, hi) if above(mid, ph) > 0 else (lo, mid)
+        a = 2 * math.pi * j / seg - math.pi
+        e_h = hairline(a)
         col = []
-        for t in rows:
-            d = way(lo * t, ph)
-            e = math.asin(max(-1.0, min(1.0, d.y)))
+        for i in range(1, rings + 1):
+            t = i / rings
+            e = math.pi / 2 - (math.pi / 2 - e_h) * t
             hug = 1 - 0.55 * t ** 4
-            col.append(bm.verts.new(P(*(C + d * (R + (HT * 1.4 + full * max(0.0, math.sin(e)) + 0.008) * hug + 0.002)))))
+            col.append(bm.verts.new(P(*head_at(a, e, (HT * 1.4 + full * max(0.0, math.sin(e)) + 0.008) * hug + 0.002))))
         cols.append(col)
     for j in range(seg):
         j2 = (j + 1) % seg
-        for i in range(len(rows) - 1):
+        for i in range(rings - 1):
             bm.faces.new((cols[j][i], cols[j2][i], cols[j2][i + 1], cols[j][i + 1]))
+    # (the crown shut by a ladder across its first ring, raised a little to the point it had)
+    bm.verts.remove(top)
     ladder_fill(bm, [cols[j][0] for j in range(seg)][::-1])
+    # (item 1760: a shell, as whorl_ball's are: its faces near the whorl drawn from the whorl's picture)
+    for f in bm.faces:
+        f[shell] = 1
     return from_bm(name, bm, M["hair"])
 
 
@@ -1438,7 +1436,9 @@ acc("schoolhat", school_cap())
 # ear, across the top a little before the crown, to over the other (round the head's middle in a plane leaned 22 degrees forward of upright),
 # and out of it the frill standing up off it, pleated (its top edge in and out by turns), its top edge in round scallops (lace), narrowing into the band at
 # its two ends; laid on the hair itself (each point of it 3 mm off where a ray from outside meets the crown both the twin tails and the long
-# hair wear), not on a ball round the head: the crown is ten-sided, its faces in between their corners up to 1.5 cm nearer the head)
+# hair wear), not on a ball round the head: the crown is ten-sided, its faces in between their corners up to 1.5 cm nearer the head). Thin, as
+# lace is (2.8 cm through at its foot and 5 cm tall, from the side it was a plank in its black outline): 2 cm through at its foot, 6 mm at
+# its top, 4.2 cm tall at most
 CAP_TILT, CAP_HALF, CAP_N = 0.38, 1.2, 24
 
 
@@ -1460,11 +1460,11 @@ def maid_cap():
         base = C + d * (rho + 0.003)
         # (the ends: the frill drawn down into the band, the band narrowed)
         end = min(1.0, (CAP_N / 2 - abs(i - CAP_N / 2)) / 3.0)
-        hgt = 0.012 + (0.026 + 0.012 * (0.0, 0.85, 1.0, 0.85)[i % 4]) * end
-        pleat = (0.003 if i % 2 else -0.003) * end
-        half = 0.008 + 0.006 * end
-        lean = -0.006
-        prof = [(0.0, half), (0.008, half), (hgt, 0.004 + pleat + lean), (hgt, -0.004 + pleat + lean), (0.008, -half), (0.0, -half)]
+        hgt = 0.010 + (0.022 + 0.010 * (0.0, 0.85, 1.0, 0.85)[i % 4]) * end
+        pleat = (0.0035 if i % 2 else -0.0035) * end
+        half = 0.006 + 0.004 * end
+        lean = -0.004
+        prof = [(0.0, half), (0.007, half * 0.8), (hgt, 0.003 + pleat + lean), (hgt, -0.003 + pleat + lean), (0.007, -half * 0.8), (0.0, -half)]
         rings.append([bm.verts.new(P(*(base + d * o + fwd * a))) for o, a in prof])
     for i in range(CAP_N):
         for k in range(6):
@@ -2677,8 +2677,62 @@ if PREVIEW:
 # over their own hair's colour), by where they are round the head's middle (round it, u; up it, v: the locks fall from the crown); and the
 # shells' open edges (the fringe, the nape, the sides) cut into locks (common.scallop): nothing added. The grandmother's perm (its curls a
 # picture of their own) and the perm's lobes left as they were
-_hp_shade, _hp_h = hair_picture(256, 256, locks=36, wave=0.05, waves=6, seed=7, sheen=0.74)
-write_png(os.path.join(TEX_DIR, "hair.png"), np.concatenate([normals_of(_hp_h, 2.0), np.clip(_hp_shade / 1.15, 0, 1)[..., None]], -1))
+# ---- (item 1760, the owner's 「且髮絲不順」) the picture made twice as tall: its lower half the locks as they were (u round the hair's whorl,
+# v by the height on the head, as the hair's UVs at the end lay them: their v halved), its upper half the whorl itself, the same locks seen
+# from over the whorl (WHORL), drawn point by point (each point of it the locks' picture where that point of the head is), so the faces
+# round the whorl, laid on it by where they are seen from over it (the hair's UVs at the end), have the locks running straight from it in
+# every face. Laid round the whorl's columns the same locks had kinked at every face's diagonal across those faces (a face round the whorl
+# is narrower nearer it, the picture laid square on it), a zigzag round it, and met in a plain spot. Its locks curl into it a little (as a
+# whorl's do), its middle (1.5 to 14 degrees from the whorl) faded to a little darker than the locks' mean (finer than its pixels there,
+# their normals tilted every way: flat it came out a light spot; the scalp shows a little at a whorl); its normals as the lower half's
+# look at their meeting
+HAIR_LOOK = dict(locks=36, wave=0.05, waves=6, seed=7, sheen=0.74)
+HAIR_W = 256
+WHORL_TO = math.radians(62.0)    # (faces of the shells wholly within this of the whorl taken from its picture)
+WHORL_RIM = math.radians(66.0)   # (its picture's edge)
+WHORL_AU, WHORL_AV = 0.469, 0.234  # (its picture's radius in UVs, round (0.5, 0.75): 120 px each way)
+
+
+WHORL_SWIRL, WHORL_SWIRL_TO = math.radians(35.0), math.radians(48.0)
+
+
+def whorl_turn(th):
+    """how far the locks are turned round the whorl at `th` (radians, an array or a number) from it: they curl into it a little, as a
+    whorl's do (most at its middle, less out to none at WHORL_SWIRL_TO; at most 17 degrees off straight out from it), in its picture and
+    round it alike (the hair's UVs at the end), so the two meet wherever a face of one is next to a face of the other"""
+    s = np.clip(1.0 - np.asarray(th, dtype=np.float64) / WHORL_SWIRL_TO, 0.0, 1.0)
+    return WHORL_SWIRL * s * s
+
+
+def whorl_picture(ss=4):
+    """the whorl's picture (HAIR_W square, the bottom row first): its shade and height, each pixel the mean of ss by ss points in it (its
+    locks narrow to the middle, their fine strands finer than its pixels: taken once at each pixel's middle, they came out in steps)"""
+    n = HAIR_W * ss
+    ys, xs = (np.mgrid[0:n, 0:n].astype(np.float64) + 0.5) / ss
+    du, dv = (xs / HAIR_W - 0.5) / WHORL_AU, (0.5 + ys / (2 * HAIR_W) - 0.75) / WHORL_AV
+    th = np.arcsin(np.minimum(np.hypot(du, dv), 1.0) * math.sin(WHORL_RIM))
+    ph = np.arctan2(du, dv)
+    up = WHORL.y * np.cos(th) + WHORL_X2.y * np.cos(ph) * np.sin(th)
+    v = (np.arcsin(np.clip(up, -1, 1)) + math.pi / 2) / math.pi
+    sh, hh = hair_picture(0, 0, uv=(((ph + whorl_turn(th)) / (2 * math.pi)) % 1.0, v), **HAIR_LOOK)
+    t = np.clip((th - math.radians(1.5)) / math.radians(12.5), 0, 1)
+    fade = t * t * (3 - 2 * t)
+    sh = sh.mean() * 0.86 + (sh - sh.mean() * 0.86) * fade
+    hh = hh.mean() + (hh - hh.mean()) * fade
+    return [a.reshape(HAIR_W, ss, HAIR_W, ss).mean(axis=(1, 3)) for a in (sh, hh)]
+
+
+_hp_shade, _hp_h = hair_picture(HAIR_W, HAIR_W, **HAIR_LOOK)
+_wh_shade, _wh_h = whorl_picture()
+# (the lower half's v halved, so its normals at half the strength they were: across the locks they look as they did; the whorl's from its
+# own heights, scaled to meet them where the two meet (its pixels as wide on the head up it as across, but up it half as far in UVs)
+_gy, _gx = np.gradient(_wh_h)
+_nx, _ny = -_gx * 2.85, -_gy * 5.7
+_nn = np.sqrt(_nx * _nx + _ny * _ny + 1.0)
+_wh_n = np.stack([_nx / _nn * 0.5 + 0.5, _ny / _nn * 0.5 + 0.5, 1.0 / _nn * 0.5 + 0.5], -1).astype(np.float32)
+write_png(os.path.join(TEX_DIR, "hair.png"), np.concatenate([
+    np.concatenate([normals_of(_hp_h, 1.0), np.clip(_hp_shade / 1.15, 0, 1)[..., None]], -1),
+    np.concatenate([_wh_n, np.clip(_wh_shade / 1.15, 0, 1)[..., None]], -1)], 0))
 
 
 def cap_picture(w=512, h=256, seed=11):
@@ -2773,15 +2827,38 @@ _cB = Vector(P(*C))
 # where the crown's shell is shut by a ladder of faces straight across it, each from one side of the head to the other, so the picture ran
 # across those (a zigzag of strands over the whole top, the part seen most from the game's camera above). Now round a line from the head's
 # middle up and back through the crown's whorl (WHORL_BACK behind upright), as hair grows: over the top the locks run forward from it to
-# the fringe, down the sides and the back from it, nowhere across the top; up the picture (its sheen) still by the height on the head. The
-# shells' rows go round the whorl (whorl_ball), so each face lies between two columns of locks; the little ladder shutting them at the whorl
-# itself (round it, it would take all the picture's locks at once) the middle of one lock, a plain spot as a whorl's middle is; faces with
-# their own UVs (the twin tails', own_uv) left as made
+# the fringe, down the sides and the back from it, nowhere across the top; up the picture (its sheen) still by the height on the head, in
+# the picture's lower half. The shells' faces (whorl_ball, hair_cap: hair_shell) wholly within WHORL_TO of the whorl, and any other piece
+# wholly within it (a bun), laid on the whorl's picture (the upper half) by where they are seen from over the whorl; faces with their own
+# UVs (the twin tails', own_uv) left as made
 _WH, _X2 = WHORL, WHORL_X2
+_X1 = Vector((1.0, 0.0, 0.0))
 
 
 def _round_whorl(d):
     return (math.atan2(d.x, d.dot(_X2)) / (2 * math.pi)) % 1.0
+
+
+def _pieces(me):
+    """each face's piece (the faces joined to it by edges), by face"""
+    bm_ = bmesh.new(); bm_.from_mesh(me); bm_.faces.ensure_lookup_table()
+    piece = [-1] * len(bm_.faces)
+    n = 0
+    for f0 in bm_.faces:
+        if piece[f0.index] >= 0:
+            continue
+        piece[f0.index] = n
+        todo = [f0]
+        while todo:
+            f = todo.pop()
+            for e in f.edges:
+                for g in e.link_faces:
+                    if piece[g.index] < 0:
+                        piece[g.index] = n
+                        todo.append(g)
+        n += 1
+    bm_.free()
+    return piece
 
 
 for _o in [o for o in parts if o.name.startswith("Folk_hair_") and not any(k in o.name for k in ("Perm", "perm"))]:
@@ -2791,21 +2868,35 @@ for _o in [o for o in parts if o.name.startswith("Folk_hair_") and not any(k in 
     _uvd = _uvl.data
     _own = _me.attributes.get("own_uv")
     _ownv = [a.value for a in _own.data] if _own is not None else None
+    _shell = _me.attributes.get("hair_shell")
+    _shellv = [a.value for a in _shell.data] if _shell is not None else [0] * len(_me.polygons)
     _mw = _o.matrix_world
+    _dirs = [Vector(((_mw @ v.co - _cB).x, (_mw @ v.co - _cB).z, -(_mw @ v.co - _cB).y)).normalized() for v in _me.vertices]
+    _within = [d.dot(_WH) >= math.cos(WHORL_TO) for d in _dirs]
+    # (a piece that isn't a shell taken from the whorl's picture only if all of it is near it: a lock half in and half out of it would change
+    # its picture where it crosses)
+    _piece = _pieces(_me)
+    _out = set(_piece[f.index] for f in _me.polygons if not _shellv[f.index] and not all(_within[i] for i in f.vertices))
     for _f in _me.polygons:
         if _f.material_index not in _hairs or (_ownv is not None and _ownv[_f.index]):
             continue
+        if all(_within[i] for i in _f.vertices) and (_shellv[_f.index] or _piece[_f.index] not in _out):
+            for _li in _f.loop_indices:
+                d = _dirs[_me.loops[_li].vertex_index]
+                _uvd[_li].uv = (0.5 + WHORL_AU * d.dot(_X1) / math.sin(WHORL_RIM), 0.75 + WHORL_AV * d.dot(_X2) / math.sin(WHORL_RIM))
+            continue
         _uvs, _near = [], []
         for _li in _f.loop_indices:
-            _d = _mw @ _me.vertices[_me.loops[_li].vertex_index].co - _cB
-            _t = Vector((_d.x, _d.z, -_d.y))
-            _uvs.append([_round_whorl(_t), (math.atan2(_t.y, math.hypot(_t.x, _t.z)) + math.pi / 2) / math.pi])
-            _near.append(_t.normalized().dot(_WH) > math.cos(0.06))
+            _t = _dirs[_me.loops[_li].vertex_index]
+            _uvs.append([(_round_whorl(_t) + float(whorl_turn(math.acos(max(-1.0, min(1.0, _t.dot(_WH)))))) / (2 * math.pi)) % 1.0,
+                         0.5 * (math.asin(max(-1.0, min(1.0, _t.y))) + math.pi / 2) / math.pi])
+            _near.append(_t.dot(_WH) > math.cos(0.06))
         # (a face across the back, where round the head comes back to 0: its points on one side of it (the picture repeats round)
         if max(q[0] for q in _uvs) - min(q[0] for q in _uvs) > 0.5:
             for q in _uvs:
                 if q[0] < 0.5:
                     q[0] += 1.0
+        # (a face of a lock that reaches into the whorl: its point at the whorl itself as round as the rest of it, and one round it one lock)
         _far = [q[0] for q, n in zip(_uvs, _near) if not n]
         if len(_far) < len(_uvs) and _far:
             for q, n in zip(_uvs, _near):
@@ -2816,8 +2907,8 @@ for _o in [o for o in parts if o.name.startswith("Folk_hair_") and not any(k in 
                 q[0] = 0.5 / 36
         for _li, q in zip(_f.loop_indices, _uvs):
             _uvd[_li].uv = q
-    if _own is not None:
-        _me.attributes.remove(_own)
+    for _nm in [n for n in ("own_uv", "hair_shell") if n in _me.attributes]:
+        _me.attributes.remove(_me.attributes[_nm])
     scallop(_o, _cB, drop=0.013, out=0.003)
 print("FOLK_HAIR", [o.name for o in parts if o.name.startswith("Folk_hair_")])
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "folk.glb"), os.path.join(PROJECT, "blender", "folk.blend"), PREVIEW)
