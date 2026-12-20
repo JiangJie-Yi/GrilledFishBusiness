@@ -137,6 +137,7 @@ import { BAG_GRIP, BAG_S, TAKE_AT, TAKE_S, alongWay, bagFrom, bagPose, bagReady,
 import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/grill/till/bagOver'
 import { COUNTER_WHO, managerSat, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
 import { PHONE, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
+import { spareFirst, spareLeft } from '@/shops/grill/till/spareHands'
 import { platformOf } from '@/data/platforms'
 import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import type { TakeoutOrder } from '@/game/guests/takeout'
@@ -6499,7 +6500,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1501: and while one who's paid stands at it, waiting their turn at the shoe cupboard)
         const ts = tillStand.current, stoodAt = ts.id >= 0 && ts.id !== s.id && ts.now >= STEP_TURN.now - 1
         const crosses = late && crossesStep(raw, stepShoes, payRaw, STEP_TURN.by === s.id)
-        const tillBusy = (TILL_STATE.k >= 0 && TILL_STATE.payer !== s.id) || !!bagGo.current || tillTaken.current || (!s.goesUp && phoneFirst(payTo)) || stoodAt
+        // (item 1503: and while the cashier's off to the spare money for change (till/spareHands), as for the phone)
+        const tillBusy = (TILL_STATE.k >= 0 && TILL_STATE.payer !== s.id) || !!bagGo.current || tillTaken.current || (!s.goesUp && (phoneFirst(payTo) || spareFirst(payTo))) || stoodAt
         // (item 1495: the line waits up in the room before the step, their shoes not on yet, a body's length back from it for each in it, themselves too; the first of it goes
         // down for their shoes once the till will be free by the time they're on, next at the step after whoever's first in line for it, before those waiting at the door;
         // their shoes on and it still taken, they wait at the step, theirs meanwhile (game/guests/tillQueue). The first stood a body's length back from the till along the
@@ -6512,7 +6514,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // through it, the way up into the room shut meanwhile)
         const ring = PHONE.ring, phoneIn = ring && !s.goesUp && phoneFirst(payTo) ? (PHONE.at ? -PHONE.at.t : Math.max(0, ANSWER_S - ring.t)) + phoneEnd(ring.by) : 0
         const sf = stepFree.current, stepIn = (sf.by >= 0 && sf.by !== s.id ? sf.in : 0) + (sf.front >= 0 && sf.front !== s.id ? sf.frontIn : 0)
-        const freeIn = tillLong ? Infinity : Math.max(tillFreeIn.current, phoneIn)
+        const freeIn = tillLong ? Infinity : Math.max(tillFreeIn.current, phoneIn, !s.goesUp && spareFirst(payTo) ? spareLeft() : 0)
         // (item 1495: where they wait up in the room, a body's length back from the step for each before them still up there, not for those gone down;
         // and up there themselves, their shoes not on yet (waiting for it, on their way to where it waits, or down to the step for their shoes), and how long
         // till they're off down for them as things stand (on their way down: now; the first in it: once the till will be free by the time they're on; those
@@ -7032,8 +7034,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (given && wallC && frame.current && (nowS - keep.at > 3 || nowS < keep.at)) { keep.at = nowS; measureWall(scene, frame.current, wallC, keep) }
       // (and those walking the first counter's aisle past what stands out from its wall keep in toward the counter, eased in and out as a
       // step aside is (item 387: by the cats' stand, kept to the aisle's line, customers went into the cat at its front: aisleSqueeze))
+      // (item 1601: and kept there as they're drawn, below)
+      let sqZones: ReturnType<typeof aisleSqueeze> = [], sqLine = 0
       if (wallC && stoolLine && keep.boxes.length) {
         const line = -aisleOf(wallC), zones = aisleSqueeze(keep.boxes, line, stoolLine.back, CROWD_R / 2)
+        sqZones = zones; sqLine = line
         if (zones.length) for (let i = 0; i < c.n; i++) {
           const w = c.list[i], dx = w.x - wallC.at.x, dz = w.z - wallC.at.z, ly = dx * wallC.lay.x + dz * wallC.lay.z
           if (!w.give || ly > line + 0.12 || ly < line - 0.3) continue
@@ -7047,6 +7052,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const off = c.off.get(x.id), g = off && groups.current.get(x.id)
         if (!g) continue
         g.position.x += off.x; g.position.z += off.z
+        // (item 1601: not nearer the cats' stand than its stretch of the aisle has them, as the servers' ways are bent in past it (squeezePath): their
+        // own ways run on the aisle's line, 0.124 off its front, a body's half 0.19, and the step in toward the counter asked for above wasn't always
+        // taken (stepped aside for someone or not let to, 0.12 of a body's middle off it, and once 0.01; sinkin's hands 5 to 9 cm, bodies 8 cm, in it).
+        // Drawn there, as the step aside is; eased in and out along its ramps as the stretch is)
+        if (sqZones.length && x.phase !== 'sit') {
+          const dx = g.position.x - wallC.at.x, dz = g.position.z - wallC.at.z, ly = dx * wallC.lay.x + dz * wallC.lay.z
+          if (ly <= sqLine + 0.12 && ly >= sqLine - 0.3) {
+            const al = dx * wallC.along.x + dz * wallC.along.z, by = squeezeBy(sqZones, al, ly)
+            if (by > 0) { g.position.x += wallC.lay.x * by; g.position.z += wallC.lay.z * by }
+            // (and their hands drawn in before them along it and its ramps, as by the shoe cupboard let up to it (item 1494): kept there, 0.21 off its front, hanging
+            // at their sides they reach 0.32 to 0.35 out, and the floor's map (tuckOf) didn't have them drawn in: 5 to 9 cm into its tiers)
+            if (squeezeBy(sqZones, al, sqLine - 1) > 0) { g.userData.tuckL = 1; g.userData.tuckR = 1 }
+          }
+        }
         // (a step aside is a step: stood in a queue or at the genkan's step, eased aside they slid across the floor, their feet still (item 50))
         if (off.moved > 0.002 && x.phase !== 'sit') x.still = false
       }

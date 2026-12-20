@@ -32,7 +32,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import pbr, export_dish, ladder_fill, edo_pattern, sleeve, sleeve_band  # noqa: E402
+from common import pbr, export_dish, ladder_fill, edo_pattern, sleeve, sleeve_band, hair_picture, normals_of, scallop  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2357,6 +2357,38 @@ if PREVIEW:
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.5, 0.5, 0.5, 1)
     bpy.context.scene.world = w
+# ---- (item 1734, the owner's 「模型頭髮的細節都需要提高，目前都太死板」) every hairstyle's hair: it was its colour alone, one smooth shell. Its
+# faces in the hair's colour given a place on one picture shared by every customer (textures/folk/hair.png: locks side by side round the
+# head, a groove between two, strands down them, a broken band of sheen; its normals in its colour, its shade in its alpha; the game lays it
+# over their own hair's colour), by where they are round the head's middle (round it, u; up it, v: the locks fall from the crown); and the
+# shells' open edges (the fringe, the nape, the sides) cut into locks (common.scallop): nothing added. The grandmother's perm (its curls a
+# picture of their own) and the perm's lobes left as they were
+_hp_shade, _hp_h = hair_picture(256, 256, locks=36, wave=0.05, waves=6, seed=7, sheen=0.74)
+write_png(os.path.join(TEX_DIR, "hair.png"), np.concatenate([normals_of(_hp_h, 2.0), np.clip(_hp_shade / 1.15, 0, 1)[..., None]], -1))
+_cB = Vector(P(*C))
+for _o in [o for o in parts if o.name.startswith("Folk_hair_") and not any(k in o.name for k in ("Perm", "perm"))]:
+    _me = _o.data
+    _hairs = {i for i, m in enumerate(_me.materials) if m and m.name == "FolkHair"}
+    _uvl = _me.uv_layers.active or (_me.uv_layers[0] if _me.uv_layers else _me.uv_layers.new(name="UVMap"))
+    _uvd = _uvl.data
+    _mw = _o.matrix_world
+    for _f in _me.polygons:
+        if _f.material_index not in _hairs:
+            continue
+        _uvs = []
+        for _li in _f.loop_indices:
+            _d = _mw @ _me.vertices[_me.loops[_li].vertex_index].co - _cB
+            _x, _y, _z = _d.x, _d.z, -_d.y
+            _uvs.append([(math.atan2(_x, _z) / (2 * math.pi)) % 1.0, (math.atan2(_y, math.hypot(_x, _z)) + math.pi / 2) / math.pi])
+        # (a face across the back, where round the head comes back to 0: its points on one side of it (the picture repeats round)
+        if max(q[0] for q in _uvs) - min(q[0] for q in _uvs) > 0.5:
+            for q in _uvs:
+                if q[0] < 0.5:
+                    q[0] += 1.0
+        for _li, q in zip(_f.loop_indices, _uvs):
+            _uvd[_li].uv = q
+    scallop(_o, _cB, drop=0.013, out=0.003)
+print("FOLK_HAIR", [o.name for o in parts if o.name.startswith("Folk_hair_")])
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "folk.glb"), os.path.join(PROJECT, "blender", "folk.blend"), PREVIEW)
 tris = 0
 for o in parts:

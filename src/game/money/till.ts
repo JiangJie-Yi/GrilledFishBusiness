@@ -260,15 +260,19 @@ export function breakNote(d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOA
   return { drawer, note, coins }
 }
 /** how many notes the cashier takes to the spare drawer in one trip, at most */
-export const TOP_UP_MOST = 3
-/** (item 1414) one trip to the spare drawer, the till quiet: a note changed after another while a coin's cup is still low (coinsLow), at most
- * `most`; the drawer after (the same money all told), the notes taken and all the coins brought back; null with nothing to change or
- * nothing low */
+export const TOP_UP_MOST = 4
+/** whether any coin's cup is short of the float (`float`) */
+export const coinsShort = (d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT) => COINS.some((k) => d[k] < float[k])
+/** (item 1414) one trip to the spare drawer, the till quiet: a note changed after another, at most `most`; the drawer after (the same money
+ * all told), the notes taken and all the coins brought back; null with nothing to change or nothing low. (item 1503: once she's going, every
+ * cup brought back up to the float (coinsShort), not only out of the low (coinsLow): fewer trips a night, item 1414's own sums; set off only
+ * with a cup low: bar's payIn, game/money/spareTrip) */
 export function topUp(d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT, most = TOP_UP_MOST):
   { drawer: DrawerCash; notes: Denom[]; coins: DrawerCash } | null {
+  if (!coinsLow(d)) return null
   let drawer = d
   const notes: Denom[] = [], coins = Object.fromEntries(DENOMS.map((k) => [k, 0])) as DrawerCash
-  while (notes.length < most && coinsLow(drawer)) {
+  while (notes.length < most && coinsShort(drawer, float)) {
     const b = breakNote(drawer, float)
     if (!b) break
     drawer = b.drawer
