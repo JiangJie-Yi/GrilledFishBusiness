@@ -17,7 +17,7 @@ import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staff
 import { measureWall, type WallKeep } from '@/shops/grill/guestbar/aisle'
 import { skirtWall, threadPost } from '@/game/staff/roomyWay'
 import { whenWarm } from '@/scene/render/Prewarm'
-import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, HEARTH_ZONES } from './kitchen'
+import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, BOSS_ASIDE, HEARTH_ZONES } from './kitchen'
 import { WALK_IJ } from './hearthGuard'
 import { roundClear } from '@/game/staff/roundClear'
 import { BED, doorStepY, soleUp } from '@/game/staff/doorSteps'
@@ -1349,7 +1349,7 @@ export const BossFuton = memo(function BossFuton() {
 export const BossSpot = memo(function BossSpot({ open, lang }: { open: boolean; lang: Lang }) {
   return (
     <Movable id="boss" label="老闆"><group position={CHEF_AT} rotation-y={CHEF_YAW} scale={BOSS_SCALE}>
-      <Boss to={BOSS_WALK} aisle={BOSS_AISLE} open={open} lang={lang}><BlobShadow r={0.24} /></Boss>
+      <Boss to={BOSS_WALK} aside={BOSS_ASIDE} aisle={BOSS_AISLE} open={open} lang={lang}><BlobShadow r={0.24} /></Boss>
     </group></Movable>
   )
 })

@@ -1955,8 +1955,8 @@ export function bossStep(at: [number, number], goal: [number, number], aisle?: B
 }
 /** `to`: the far end of his walk; `aisle`: the way he walks (BossAisle); `open`: the shop's open (his chef has the grill, he stays put); he
  * mutters in `lang` */
-export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }: { to?: [number, number]; aisle?: BossAisle; open?: boolean; lang?: Lang
-  children?: ReactNode }) {
+export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', children }: { to?: [number, number]; aside?: [number, number]; aisle?: BossAisle
+  open?: boolean; lang?: Lang; children?: ReactNode }) {
   // ---- muttering to himself, always: by the game's clock, open or shut (game/talkTime's bossSituation, data/bossLines; item 372), never the
   // same twice running. Shut, with the place to himself, a line every 7 to 11 s; open, he's at the grill and the shop's talk is the crew's
   // (crewTalk): a line every 14 to 24 s (it was every 5 to 7 s, open or shut, and over the shop's own calls he was never quiet)
@@ -2175,6 +2175,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   /** (item 1204) his going out to feed a cat at the door (CatTrip), from his taking the fish off his table till he's home; when he last set
    * off for one or was called back from one (performance.now()) */
   const catTrip = useRef<CatTrip | null>(null)
+  /** (item 1606) whether he was out of the research view's way last frame (Boss's `aside`) */
+  const asideWas = useRef(false)
   /** (item 1430) his soft shadow (BossSpot's), on the step under him as he goes over the door's */
   const shade = useRef<THREE.Group>(null)
   const catTried = useRef(-1e9)
@@ -3123,6 +3125,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       && !TILL_DUE.on && !TO_BED.now && Math.hypot(s.x, s.z) < 0.05 && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at
       && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat && !SELF_GRILL.on
     CAT_FEED.free = catFree
+    // ---- (item 1606) the research view (key 2 with the shop shut: the player at the fire by hand, game/kitchen/mode): stood at his place he was
+    // on its camera's line to the hearth, his back to it, his head over the net and the coals. Free as for a cat (all of catFree's but where he
+    // stands and the view), he steps out of the notch onto the aisle beside it (`aside`, roasting/kitchen's BOSS_ASIDE) and keeps his book
+    // there, turned to the fire, watching; anything asked of him, or the view left, and he's back to his place (his round's run home)
+    const asideNow = !!aside && !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue
+      && !upDue && !TILL_DUE.on && !TO_BED.now && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at && VIEW_NOW.id === 'grill'
+      && noKeys(keys.current) && !SELF_GRILL.on && !catTrip.current && !tillTrip.current
     // ---- (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling (guestbar/catFight): he hears it
     // and says so, once a fight (on his phone too: it has him look up from it), unless he's saying something else (to the shop, to a cat), out
     // to a cat, in bed, tasting or drinking (and not long after: not saved up for when he's next free)
@@ -4489,6 +4498,18 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // GuestBar3D's walker comes to take him out on it (RICE_GO_AFTER_MS on, a moment over); held up there longer, back to it meanwhile)
     if (!edit && RICE_ERRAND.saidAt > 0 && !RICE_ERRAND.on && performance.now() - RICE_ERRAND.saidAt < RICE_GO_AFTER_MS + RICE_LOOK_OVER_MS
       && (act === 'book' || act === 'phone')) act = 'look'
+    // (item 1606: out of the research view's way, at his book there (or as shutAct has him: his phone with the place to himself, a look round,
+    // a stretch); his tongs, his fan and the board's cloth are for his place. Back from it, his round's run home next)
+    const asideTo = asideNow ? aside! : null
+    if (asideTo) {
+      if (Math.hypot(asideTo[0] - s.x, asideTo[1] - s.z) > 0.02) act = 'walk'
+      else if (act === 'tongs' || act === 'fan' || act === 'wipe' || act === 'walk' || act === 'run' || act === 'idle' || act === 'wave') act = 'book'
+    } else if (asideWas.current && !edit && !away.current && !carry.current && !sit.current && bd.phase === 'off' && !OWNER_OUT.on && Math.hypot(s.x, s.z) >= 0.05) {
+      const runIx = ROUNDS.findIndex((x) => x.act === 'run')
+      s.phase = runIx >= 0 ? runIx : 0; s.t = 0
+      act = 'run'
+    }
+    asideWas.current = !!asideTo
     // (round and round from where his cloth was left last time: it doesn't jump to start)
     if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
     const wipeA = wipeCloth.current.a
@@ -4695,11 +4716,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       const f = m.parent.worldToLocal(HAND_AT.copy(OWNER_GRILL.face))
       turnTo(s, Math.atan2(f.x - s.x, f.z - s.z), dt, 10)
       act = 'hold'
-    } else if (!edit && !OWNER_OUT.on && performance.now() < OWNER_GRILL.pierceUntil && m.parent) {
+    } else if (!edit && !OWNER_OUT.on && performance.now() < OWNER_GRILL.pierceUntil && m.parent && !asideTo) {
       // (the player skewering something on the board by hand (item 105): he stops where he is, turns to it and pushes the rod through with them)
       const f = m.parent.worldToLocal(HAND_AT.copy(OWNER_GRILL.pierceAt))
       turnTo(s, Math.atan2(f.x - s.x, f.z - s.z), dt, 10)
       act = 'pierce'
+    } else if (asideTo && act !== 'walk' && !edit && performance.now() < OWNER_GRILL.pierceUntil && m.parent) {
+      // (item 1606: out of the research view's way as the player skewers something by hand: turned to watch it, from there)
+      const f = m.parent.worldToLocal(HAND_AT.copy(OWNER_GRILL.pierceAt))
+      turnTo(s, Math.atan2(f.x - s.x, f.z - s.z), dt, 6)
+      act = 'idle'
     } else if (grill && performance.now() < OWNER_GRILL.dabUntil) {
       // (seasoning something on the fire: turned to it, a hand out over it)
       turnTo(s, 0, dt, 6)
@@ -4710,15 +4736,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       act = 'fan'
     } else if (act === 'walk' || act === 'run') {
       // (out along the aisle and back home, by way of the notch's mouth)
-      const [gx, gz] = act === 'walk' ? to : [0, 0]
+      const [gx, gz] = act === 'walk' ? asideTo ?? to : [0, 0]
       const [wx, wz] = bossStep([s.x, s.z], [gx, gz], aisle)
       const dx = wx - s.x, dz = wz - s.z
       const d = Math.hypot(dx, dz)
       speed = act === 'walk' ? WALK_SPEED : RUN_SPEED
       if (Math.hypot(gx - s.x, gz - s.z) < 0.02) {
         s.x = gx; s.z = gz
-        s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0
-        if (s.phase === 0) s.rounds++
+        // (item 1606: come out of the research view's way, his round goes on there, not on to its next beat)
+        if (!asideTo) { s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0; if (s.phase === 0) s.rounds++ }
         speed = 0
       } else {
         const step = Math.min(d, speed * dt)
