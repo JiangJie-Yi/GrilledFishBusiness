@@ -29,6 +29,8 @@ describe('游標（第 1672 項）', () => {
     expect(cursorValue('hold', 'a1', 'a2', '')).toBe(`url("a1") ${cursorHot('hold').join(' ')}, grabbing`)
     expect(cursorValue('no', '', '', 'image-set')).toBe('not-allowed')
     expect(cursorValue('talk', '', '', '')).toBe('pointer')
+    // (item 1763: with its 1.5x between)
+    expect(cursorValue('grab', 'a1', 'a2', 'image-set', 'a15')).toBe(`image-set(url("a1") 1x, url("a15") 1.5x, url("a2") 2x) ${cursorHot('grab').join(' ')}, grab`)
   })
 
   it('同一種的圖只畫一次；設上去的是哪一種，問的時候照種類回答', () => {
@@ -39,7 +41,8 @@ describe('游標（第 1672 項）', () => {
     kit.set(el, 'talk')
     kit.set(el, 'grab')
     kit.set(el, 'talk')
-    expect(drawn.filter((d) => d.startsWith('talk'))).toEqual(['talk1', 'talk2'])
+    // (item 1763: a 1.5x too, for a screen scaled 125 to 150 %)
+    expect(drawn.filter((d) => d.startsWith('talk'))).toEqual(['talk1', 'talk2', 'talk1.5'])
     expect(kit.of(el)).toBe('talk')
     expect(el.style.cursor).toContain('pic:talk2')
     kit.set(el, 'none')
@@ -78,8 +81,8 @@ describe('游標（第 1672 項）', () => {
       const [x, y] = cursorHot(k)
       expect(Number.isInteger(x) && Number.isInteger(y)).toBe(true)
     }
-    // (the pointing hand's point the top of its forefinger, straight up: no turn any more)
-    expect(cursorHot('point')).toEqual([11, 2])
+    // (the pointing hand's point the top of its forefinger, straight up: no turn any more; item 1763: its finger 10.5 to 15.5 across)
+    expect(cursorHot('point')).toEqual([13, 2])
     expect(cursorSvg('point')).not.toMatch(/rotate/)
   })
 })

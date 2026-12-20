@@ -6,8 +6,14 @@
 // Item 1747 (the owner's 「cursor 鼠標的白邊要清掉，比例要工整且乾淨。」): no pale rim round the ink any more, and no shadow under it; each
 // picture's washi body is what shows it on the night street, its ink edge what shows it on a pale wall. Drawn to one rule: the outline is 2
 // units of ink (OUTLINE) on whole units, so its edges fall on whole pixels at 1x and 2x; the lines within it are 1 unit (THIN), on whole
-// units too and moved half a pixel at 1x (THIN's odd width on a whole unit would straddle two pixels there); the hands' fingers all 4 units
-// across (FINGER) with the same thumb; the round ones centred on whole units; each about 24 to 27 units of the 32 tall or wide.
+// units too and moved half a pixel at 1x (THIN's odd width on a whole unit would straddle two pixels there); the round ones centred on whole
+// units; each about 24 to 27 units of the 32 tall or wide.
+//
+// Item 1763 (the owner's 「你做的cursor 品質不太OK，且不直覺，請修正，而且有些應該是手卻是放大鏡。」): the hands drawn again as hands, each its
+// own path, not one mitten-shaped maker's: fingers 4.5 across and of their own lengths (the middle the longest, the little one short), the
+// palm rounded down to the wrist, the thumb set in at the forefinger's root; the pointing hand's other three curled, their knuckles stepping
+// down to the right; the fist rounder, its thumb across it; the stair a tile with three treads and a vermilion arrow up them (the little
+// climber in it was too small to read at 32). And a 1.5x picture beside the 1x and 2x, for a screen scaled 125 to 150 %.
 //
 // The pictures are paths (SVG's, so the same ones draw the review sheet off the page): drawn once each, when first wanted, on a canvas at 1x
 // and 2x, the pointer an image-set of the two with its point (the hotspot) and a plain keyword after it. Set through setCursor, which keeps
@@ -25,8 +31,6 @@ const INK = '#24160c', WASHI = '#fff6e6'
 const VERMILION = '#c8442c', GLASS = '#d3ebf4', WOOD = '#b27b45'
 /** the ink round each picture, and the lines within it (units of the 32) */
 export const OUTLINE = 2, THIN = 1
-/** a finger's width (units): every hand's but the small one shaken (4, to leave room for its swing marks) */
-const FINGER = 5
 
 /** a part of a picture: a path (SVG's, absolute commands only, in the 32-unit grid), filled and/or drawn round in ink (`line` wide; `stroke`
  * another colour); `cap`: its ends square */
@@ -37,36 +41,18 @@ type Art = { parts: Part[]; hot: [number, number] }
 /** whether a part is drawn half a pixel over at 1x: a line THIN wide with nothing filled (on whole units, it'd straddle two pixels) */
 const nudged = (p: Part, scale: number) => scale === 1 && p.line === THIN && !p.fill
 
-const fix = (v: number) => +v.toFixed(2)
-/** A hand, palm out: four fingers side by side from x, each `f` across, rounded at the top (their tops' ends at `tops`), the palm under them
- * down to y 28, the thumb out to the lower left, `f` across too, along 3 : 4; and the lines between the fingers, from where they part down
- * `len` units, or down to y `to` */
-function hand(x: number, tops: [number, number, number, number], f = FINGER) {
-  const r = f / 2, cx = x - 0.7 * f, cy = 18
-  // (the thumb: its tip round c, its sides along (0.6, 0.8) to the palm, the upper meeting the forefinger's side, the lower the palm's foot)
-  const p1 = [cx + 0.8 * r, cy - 0.6 * r], p2 = [cx - 0.8 * r, cy + 0.6 * r]
-  const join = fix(p1[1] + (0.8 * (x - p1[0])) / 0.6), foot = [fix(p2[0] + 4.2), fix(p2[1] + 5.6)]
-  let d = `M${x} ${join}`
-  tops.forEach((t, i) => { d += `V${t}A${r} ${r} 0 0 1 ${x + f * (i + 1)} ${t}` })
-  const right = x + 4 * f
-  d += `V22C${right} 25.9 ${right - 2.5} 28 ${right - 6} 28H${x + 7}C${x + 4.5} 28 ${fix(foot[0] + 1.5)} ${fix(foot[1] + 2)} ${foot[0]} ${foot[1]}`
-    + `L${fix(p2[0])} ${fix(p2[1])}A${r} ${r} 0 0 1 ${fix(p1[0])} ${fix(p1[1])}Z`
-  const seams = (opt: { len?: number; to?: number }) => [1, 2, 3].map((i) => {
-    const y = Math.max(tops[i - 1], tops[i])
-    return `M${x + f * i} ${y}V${opt.to ?? y + (opt.len ?? 3)}`
-  }).join('')
-  return { d, seams }
-}
-const OPEN = hand(9, [8, 6, 7, 10]), POINT = hand(9, [5.5, 14, 15, 16]), SHAKE = hand(8, [8, 6, 7, 10], 4)
-
 const ART: Record<CursorKind, Art> = {
-  // (a hand, the forefinger straight up, the other three curled under it, the thumb out at its side: the point the finger's tip)
+  // (the pointing hand: the forefinger straight up, its tip the point; the other three curled under it, their knuckles stepping down to the
+  // right; the thumb in along the forefinger's side; the palm rounded down to the wrist)
   point: {
-    parts: [{ d: POINT.d, fill: WASHI, line: OUTLINE }, { d: POINT.seams({ len: 3 }), line: THIN }],
-    hot: [11, 2],
+    parts: [
+      { d: 'M10.5 17.5V5A2.5 2.5 0 0 1 15.5 5V12.5A2.25 2.25 0 0 1 20 12.75A2.25 2.25 0 0 1 24.5 14A2 2 0 0 1 28.5 15.5V22.5C28.5 26.5 25.5 29.5 21.5 29.5H16C12.5 29.5 10.5 27.5 9 25L5.6 19.6A2.2 2.2 0 0 1 9.4 17.4L10.5 19',
+        fill: WASHI, line: OUTLINE },
+      { d: 'M15.5 12.5V18M20 12.75V18M24.5 14V18.5', line: THIN },
+    ],
+    hot: [13, 2],
   },
-  // (a round speech bubble (11 round its middle), its tail out to the top left corner (the point, its sides 20 degrees either side of the
-  // diagonal), three dots in it in vermilion, 6 apart)
+  // (a round speech bubble (11 round its middle), its tail out to the top left corner (the point), three dots in it in vermilion, 6 apart)
   talk: {
     parts: [
       { d: 'M7.03 12.35L4 4L12.35 7.03A11 11 0 1 1 7.03 12.35Z', fill: WASHI, line: OUTLINE },
@@ -74,49 +60,53 @@ const ART: Record<CursorKind, Art> = {
     ],
     hot: [3, 3],
   },
-  // (the open hand, its point the palm's middle)
+  // (the open hand: four fingers, the middle the longest, the little finger short, the thumb out to the lower left; its point the palm's middle)
   grab: {
-    parts: [{ d: OPEN.d, fill: WASHI, line: OUTLINE }, { d: OPEN.seams({ to: 16 }), line: THIN }],
-    hot: [16, 20],
+    parts: [
+      { d: 'M9.5 17V8A2.25 2.25 0 0 1 14 8V6A2.25 2.25 0 0 1 18.5 6V7A2.25 2.25 0 0 1 23 7V10.5A2 2 0 0 1 27 10.5V22C27 26.4 23.9 29.5 19.5 29.5H16C12.8 29.5 10.9 28 9.3 25.6L4.6 18.6A2.2 2.2 0 0 1 8.2 16Z',
+        fill: WASHI, line: OUTLINE },
+      { d: 'M14 8V16M18.5 7V16M23 10.5V16', line: THIN },
+    ],
+    hot: [16, 19],
   },
-  // (the fist closed on what it holds, seen from the front: four knuckles in a row, the thumb across the first two)
+  // (the hand closed on what it holds: four knuckles in a row over the curled fingers, the thumb across the first two, rounded at the wrist)
   hold: {
     parts: [
-      { d: 'M6 22V9A2.5 2.5 0 0 1 11 9A2.5 2.5 0 0 1 16 9A2.5 2.5 0 0 1 21 9A2.5 2.5 0 0 1 26 9V22C26 25.3 23.3 28 20 28H12C8.7 28 6 25.3 6 22Z',
+      { d: 'M6.5 15V12A2.4 2.4 0 0 1 11.3 12A2.4 2.4 0 0 1 16.1 11.5A2.4 2.4 0 0 1 20.9 12A2.4 2.4 0 0 1 25.7 12.5V22C25.7 26.4 22.6 29.5 18.2 29.5H13.5C9.6 29.5 6.5 26.4 6.5 22.5Z',
         fill: WASHI, line: OUTLINE },
-      { d: 'M11 9V16M16 9V16M21 9V16M6 16H19.5A2.5 2.5 0 0 1 19.5 21H6', line: THIN },
+      { d: 'M11.3 12V15.5M16.1 11.5V15.5M20.9 12V15.5', line: THIN },
+      { d: 'M6.5 17H17A2.5 2.5 0 0 1 17 22H8', fill: WASHI, line: OUTLINE },
     ],
-    hot: [16, 18],
+    hot: [16, 19],
   },
   // (a magnifier: its glass a pale blue with a glint, on a wooden handle down to the right; the point the glass's middle)
   look: {
     parts: [
-      { d: 'M19 19L26 26', line: 3 + 2 * OUTLINE },
-      { d: 'M19 19L26 26', line: 3, stroke: WOOD },
+      { d: 'M19.5 19.5L26.5 26.5', line: 3 + 2 * OUTLINE },
+      { d: 'M19.5 19.5L26.5 26.5', line: 3, stroke: WOOD },
       { d: 'M5 13A8 8 0 1 1 21 13A8 8 0 1 1 5 13Z', fill: GLASS, line: OUTLINE },
-      { d: 'M8.3 11.29A5 5 0 0 1 11.29 8.3', line: OUTLINE, stroke: WASHI },
+      { d: 'M8.6 11.2A5 5 0 0 1 11.2 8.6', line: OUTLINE, stroke: WASHI },
     ],
     hot: [13, 13],
   },
-  // (one going up a stair (item 428, the owner's 「一個人走樓梯的樣子」): a washi tile, four wooden treads rising to the right across its
-  // lower part (6 across, 3 up), and on them one climbing, leaning into it, the back foot on the second tread, the front on the third. The point its middle)
+  // (the way up or down a stair: a washi tile, three wooden treads rising to the right across it, a vermilion arrow up along them; its point the middle)
   climb: {
     parts: [
       { d: 'M8 4H24A4 4 0 0 1 28 8V24A4 4 0 0 1 24 28H8A4 4 0 0 1 4 24V8A4 4 0 0 1 8 4Z', fill: WASHI },
-      { d: 'M4 25H10V22H16V19H22V16H28V24A4 4 0 0 1 24 28H8A4 4 0 0 1 4 24Z', fill: WOOD },
-      { d: 'M4 25H10V22H16V19H22V16H28', line: THIN },
-      { d: 'M15 8A2 2 0 1 1 19 8A2 2 0 1 1 15 8Z', fill: INK },
-      { d: 'M16.5 11L15 16L13.5 18.5L12.5 20.5M15 16L18 15.5L18.5 17.5M16.3 12L13.5 14.5M16.3 12L19.5 13.5', line: OUTLINE },
+      { d: 'M4 24H12V19H20V14H28V24A4 4 0 0 1 24 28H8A4 4 0 0 1 4 24Z', fill: WOOD },
+      { d: 'M4 24H12V19H20V14H28', line: THIN },
+      { d: 'M9 17L19 8M13 8H19V14', line: OUTLINE + 1, stroke: VERMILION },
       { d: 'M8 4H24A4 4 0 0 1 28 8V24A4 4 0 0 1 24 28H8A4 4 0 0 1 4 24V8A4 4 0 0 1 8 4Z', line: OUTLINE },
     ],
     hot: [16, 16],
   },
-  // (one asleep shaken awake: the open hand, smaller (its fingers 4 across), a vermilion swing mark either side of its fingers)
+  // (one asleep shaken awake: the open hand, a vermilion swing mark either side of its fingers)
   shake: {
     parts: [
-      { d: SHAKE.d, fill: WASHI, line: OUTLINE },
-      { d: SHAKE.seams({ to: 16 }), line: THIN },
-      { d: 'M3 12A6 6 0 0 1 5 6M29 12A6 6 0 0 0 27 6', line: OUTLINE, stroke: VERMILION },
+      { d: 'M10.5 17V9.5A2 2 0 0 1 14.5 9.5V7.5A2 2 0 0 1 18.5 7.5V8.5A2 2 0 0 1 22.5 8.5V11.5A1.8 1.8 0 0 1 26.1 11.5V22C26.1 26.1 23.2 29 19.1 29H16.3C13.4 29 11.6 27.6 10.2 25.4L6 19.2A2 2 0 0 1 9.3 16.8Z',
+        fill: WASHI, line: OUTLINE },
+      { d: 'M14.5 9.5V16.5M18.5 8.5V16.5M22.5 11.5V16.5', line: THIN },
+      { d: 'M4 13A7 7 0 0 1 6.5 6M28 6.5A7 7 0 0 1 29.5 13', line: OUTLINE, stroke: VERMILION },
     ],
     hot: [16, 18],
   },
@@ -176,13 +166,14 @@ function imageSetOf(): ImageSet {
   return ok('image-set') ? 'image-set' : ok('-webkit-image-set') ? '-webkit-image-set' : ''
 }
 
-/** the CSS pointer for a kind, given its pictures' urls (1x, 2x) and the browser's spelling of image-set: the point after the picture, the
- * plain keyword after that (alone without a picture) */
-export function cursorValue(kind: CursorKind, one: string, two: string, set: ImageSet) {
+/** the CSS pointer for a kind, given its pictures' urls (1x, 2x, and 1.5x if drawn) and the browser's spelling of image-set: the point after
+ * the picture, the plain keyword after that (alone without a picture). (Item 1763: the 1.5x for a screen scaled 125 to 150 % (Windows'
+ * usual): the 2x's 64 px squeezed to 40 or 48 came out soft) */
+export function cursorValue(kind: CursorKind, one: string, two: string, set: ImageSet, mid = '') {
   const [x, y] = cursorHot(kind), fb = FALLBACK[kind]
   if (!one) return fb
   if (!two || !set) return `url("${one}") ${x} ${y}, ${fb}`
-  return `${set}(url("${one}") 1x, url("${two}") 2x) ${x} ${y}, ${fb}`
+  return `${set}(url("${one}") 1x, ${mid ? `url("${mid}") 1.5x, ` : ''}url("${two}") 2x) ${x} ${y}, ${fb}`
 }
 
 /** whether an element's own style has a pointer set (its style map asked: no string made of an image-set's two data urls on every move) */
@@ -197,7 +188,7 @@ export function cursorKit(draw: (kind: CursorKind, scale: number) => string = dr
   const pics = new Map<string, string>(), css = new Map<CursorKind, string>()
   let set: ImageSet | null = null
   let vars = false
-  const picture = (kind: CursorKind, scale: 1 | 2) => {
+  const picture = (kind: CursorKind, scale: 1 | 1.5 | 2) => {
     const key = `${kind}${scale}`
     let p = pics.get(key)
     if (p === undefined) { p = draw(kind, scale); pics.set(key, p) }
@@ -207,7 +198,7 @@ export function cursorKit(draw: (kind: CursorKind, scale: number) => string = dr
     let v = css.get(kind)
     if (v === undefined) {
       if (set === null) set = spell()
-      v = cursorValue(kind, picture(kind, 1), picture(kind, 2), set)
+      v = cursorValue(kind, picture(kind, 1), picture(kind, 2), set, picture(kind, 1.5))
       css.set(kind, v)
     }
     return v
@@ -235,7 +226,7 @@ const KIT = cursorKit()
 export const setCursor = KIT.set
 /** the kind an element's pointer is set to ('' none) */
 export const cursorOf = KIT.of
-/** a kind's picture (a PNG's data url, 32 px at 1, 64 at 2): drawn on the page where the pointer itself can't be (strayCat's hand) */
+/** a kind's picture (a PNG's data url, 32 px at 1, 48 at 1.5, 64 at 2): drawn on the page where the pointer itself can't be (strayCat's hand) */
 export const cursorPicture = KIT.picture
 /** The magnifier over what's only named, nothing to do with it (bar's nameOver, hoverTip's shownOver and whoOver): the page's body's, under
  * any other: it's put up only where there's no other pointer, and the canvas's own (set over whatever's under the pointer) covers it */
