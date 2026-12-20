@@ -6,11 +6,15 @@
  * cheap, the one with more portions left, then the one first on the menu. Its cost is booked as an order of it is costed (economy's
  * entryCost: its food at costOf, and what's put on it), and a portion of it comes out of stock as an order's does (its seasonings' doses,
  * a rice ball's nori); none on the menu in stock, there's none to give.
+ * (Item 1673, the owner's 「菜單新增毛豆之類的小菜，給客人道歉時可用，就不用主菜了」: a small plate off the menu first (edamame, chilled
+ * tofu, pickles: game/kitchen/sideDish), the cheapest of them to make; only with none of them on the menu in stock, one of its own dishes
+ * as before.)
  */
 import { DISHES } from '@/data/menu'
 import { findItem, partEn, type Entry } from '@/data/recipes'
 import { sectionOf } from '@/data/kitchenDishes'
 import { canServe, entryCost, needOf, portionsLeft, takeNeed, type Stock } from '@/game/money/economy'
+import { isSide } from '@/game/kitchen/sideDish'
 
 export type CalmSide = {
   /** the menu's entry given */
@@ -37,11 +41,13 @@ export function sideFit(e: Entry) {
 
 /** the dish given to calm a grown-up kept waiting, off tonight's `menu` as `stock` stands; null: none of the menu's in stock to give */
 export function calmSideOf(menu: readonly Entry[], stock: Stock): CalmSide | null {
-  let best: Entry | null = null, bestCost = Infinity, bestLeft = 0
+  let best: Entry | null = null, bestCost = Infinity, bestLeft = 0, bestSide = false
   for (const e of menu) {
     if (!sideFit(e) || !canServe(e, stock)) continue
-    const cost = entryCost(e), left = portionsLeft(e, stock)
-    if (cost < bestCost || (cost === bestCost && left > bestLeft)) { best = e; bestCost = cost; bestLeft = left }
+    const cost = entryCost(e), left = portionsLeft(e, stock), side = isSide(e)
+    // (item 1673: a small plate before any other dish, whatever it costs)
+    if (bestSide && !side) continue
+    if ((side && !bestSide) || cost < bestCost || (cost === bestCost && left > bestLeft)) { best = e; bestCost = cost; bestLeft = left; bestSide = side }
   }
   const e = best
   if (!e) return null

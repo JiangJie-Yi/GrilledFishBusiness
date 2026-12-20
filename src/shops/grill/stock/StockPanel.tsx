@@ -4,6 +4,7 @@ import { ROLL, SOAP, SOAP_FULL, SOAP_REFILL_AT, TOWEL, TOWEL_FULL, TOWEL_REFILL_
 import { ROLL_LOW } from '@/game/stock/stocker'
 import { RECEIPT, RECEIPT_PACK, ROLL_SLIPS } from '@/game/money/receipts'
 import { HOUSEHOLD, HOUSEHOLD_PACK, householdName, type Household } from '@/game/stock/household'
+import { BOX_MATCHES, CANDLE as CANDLE_ID, CANDLE_PACK, MATCH as MATCH_ID, MATCH_PACK, boxesLeft, inBox, lanternSupplyName, type LanternSupply } from '@/game/stock/candleStock'
 import { tablewareList, traysAt } from '@/game/service/tableware'
 import { LOADS, USES, POWER_BASE, POWER_TIERS, WATER_TIERS, BILL_DAYS, type Meter, type Use } from '@/game/money/utilities'
 import { YEN } from '@/data/osaka'
@@ -102,6 +103,8 @@ type Props = {
   onBuyReceipts: (packs: number) => void
   /** the cleaning things (game/household) bought by the pack */
   onBuyHousehold: (id: Household, packs: number) => void
+  /** (item 1652) the stone lantern's candles and matches (game/stock/candleStock) bought by the pack */
+  onBuyLantern: (id: LanternSupply, packs: number) => void
   /** packs of the washrooms' spares bought (game/washroom: toilet rolls, paper towels, hand soap refills) */
   onBuyWashroom: (id: string, packs: number) => void
   onClose: () => void
@@ -144,6 +147,7 @@ export function StockPanel(p: Props) {
     if (t === 'supplies') return ((p.stock[CHARCOAL] ?? 0) + CRATE.left <= 0 ? 1 : 0) + ((p.stock[RECEIPT] ?? 0) <= 0 && PRINTER.slips < ROLL_SLIPS / 5 ? 1 : 0)
       + WASHROOM_CARDS.filter((c) => (p.stock[c.id] ?? 0) <= 0 && c.low()).length
       + HOUSEHOLD.filter((id) => (p.stock[id] ?? 0) <= 0).length
+      + [CANDLE_ID, MATCH_ID].filter((id) => (p.stock[id] ?? 0) <= 0).length
     if (t === 'drinks' || t === 'tableware') return 0
     const zone = foods.filter((x) => storageOf(x.id) === t).filter((x) => (p.stock[x.id] ?? 0) <= 0 || freshGrade(p.fresh[x.id] ?? 100) === 'spoiled').length
     const seas = SEASONINGS.filter((k) => storageOf(seasonId(k)) === t && (p.stock[seasonId(k)] ?? 0) <= 0).length
@@ -473,6 +477,7 @@ function Supplies(p: Props) {
         <TissueZone {...p} />
         <ReceiptZone {...p} />
         <HouseholdZone {...p} />
+        <LanternZone {...p} />
       </div>
     </>
   )
@@ -509,6 +514,75 @@ function HouseholdZone(p: Props) {
       </div>
       <p className="stock-note">{tl(lang, '洗碗精放在水槽邊，廁所清潔劑給兩間廁所打掃用。', '食器用洗剤はシンク脇、トイレ用洗剤は2つのトイレの掃除に。', 'The dish soap stands by the sink; the toilet cleaner is for cleaning the two washrooms.')}</p>
     </section>
+  )
+}
+/** (item 1652, the owner's 「火柴盒與蠟燭也是耗材之一」) the stone lantern's: the spare candles (one put in as the one in it burns down) and the
+ * matches (one a lighting: the box kept in it, and the unopened ones), bought by the pack */
+function LanternZone(p: Props) {
+  const { lang, stock, cash } = p
+  const candles = stock[CANDLE_ID] ?? 0, matches = stock[MATCH_ID] ?? 0
+  const cards: { id: LanternSupply; have: number; full: number; sub: string; info: [string, number]; more: string; cost: number }[] = [
+    { id: CANDLE_ID, have: candles, full: 2 * CANDLE_PACK.candles, cost: CANDLE_PACK.cost,
+      sub: tl(lang, `一組 ${CANDLE_PACK.candles} 根・NT$${CANDLE_PACK.cost}`, `1組 ${CANDLE_PACK.candles}本・NT$${CANDLE_PACK.cost}`, `${CANDLE_PACK.candles} a pack, NT$${CANDLE_PACK.cost}`),
+      info: [tl(lang, '備品', '予備', 'Spare'), candles], more: tl(lang, '根', '本', 'candles') },
+    { id: MATCH_ID, have: matches, full: 2 * MATCH_PACK.boxes * BOX_MATCHES, cost: MATCH_PACK.cost,
+      sub: tl(lang, `一組 ${MATCH_PACK.boxes} 盒・NT$${MATCH_PACK.cost}`, `1組 ${MATCH_PACK.boxes}箱・NT$${MATCH_PACK.cost}`, `${MATCH_PACK.boxes} boxes, NT$${MATCH_PACK.cost}`),
+      info: [tl(lang, '這盒', 'この箱', 'This box'), inBox(matches)], more: tl(lang, `備品 ${boxesLeft(matches)} 盒`, `予備 ${boxesLeft(matches)}箱`, `${boxesLeft(matches)} spare`) },
+  ]
+  return (
+    <section className="chiller-zone is-supplies">
+      <h3 className="chiller-zone-head"><span>{tl(lang, '石燈籠', '石灯籠', 'Stone lantern')}</span><i aria-hidden="true">{tl(lang, '耗材', '消耗品', 'consumable')}</i></h3>
+      <div className="chiller-bins">
+        {cards.map((k) => {
+          const out = k.have <= 0
+          return (
+            <div key={k.id} className={`chiller-bin season-bin supply-bin is-still${out ? ' is-out' : ''}`}>
+              <span className="chiller-bin-head">{k.id === CANDLE_ID ? <CandleIcon /> : <MatchIcon />}<FitLine className="chiller-bin-name">{lanternSupplyName(k.id, lang)}</FitLine></span>
+              <FitLine className="drink-bin-sub" min={9}>{k.sub}</FitLine>
+              <span className={`chiller-level${out ? ' is-zero' : k.have < k.full / 4 ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (k.have / k.full) * 100)}%` }} /></span>
+              <span className="chiller-bin-info" aria-hidden="true">
+                <b className={k.info[1] <= 0 ? 'is-zero' : ''}>{k.info[0]} <em>{k.info[1]}</em></b>
+                <small>{k.more}</small>
+              </span>
+              <span className="chiller-buy season-buy">
+                <span role="button" tabIndex={0} className={`chiller-btn${cash >= k.cost ? '' : ' is-off'}`} onClick={() => cash >= k.cost && p.onBuyLantern(k.id, 1)}
+                  title={tl(lang, `訂一組（NT$${k.cost}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
+                <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${cash >= 2 * k.cost ? '' : ' is-off'}`} onClick={() => cash >= 2 * k.cost && p.onBuyLantern(k.id, 2)}
+                  title={tl(lang, `訂兩組（NT$${2 * k.cost}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
+              </span>
+            </div>
+          )
+        })}
+      </div>
+      <p className="stock-note">{tl(lang, '門口的石燈籠每點一次用一根火柴，蠟燭燒完換新的一根；用完就點不了燈。', '入口の石灯籠は灯すたびにマッチ1本、燃え尽きたろうそくは新しい1本に替える。切れると灯せない。', 'The stone lantern by the door takes a match each time it’s lit, and a new candle when one burns down; run out and it can’t be lit.')}</p>
+    </section>
+  )
+}
+/** (item 1652) a candle's picture: a white 和ろうそく, its flame */
+function CandleIcon() {
+  return (
+    <svg className="season-icon" viewBox="0 0 32 32" aria-hidden="true">
+      <ellipse cx="16" cy="29.2" rx="7.5" ry="1.5" fill="#1d2a36" opacity="0.2" />
+      <path d="M12 13 Q12 11.8 13.2 11.8 h5.6 Q20 11.8 20 13 L20.6 27.4 Q20.6 28.6 19.4 28.6 h-6.8 Q11.4 28.6 11.4 27.4 Z" fill="#f4ead2" stroke="#8a7350" strokeWidth="0.9" />
+      <path d="M16 11.8 v-2.2" stroke="#3a2a1e" strokeWidth="1.1" strokeLinecap="round" />
+      <path d="M16 2.8 Q19.4 6.8 16 9.6 Q12.6 6.8 16 2.8 Z" fill="#ffcf6b" stroke="#c9862a" strokeWidth="0.6" />
+      <path d="M16 5.6 Q17.4 7.4 16 8.6 Q14.6 7.4 16 5.6 Z" fill="#fff4cf" />
+    </svg>
+  )
+}
+/** (item 1652) a matchbox's picture: its kraft sleeve, its label with a flame on it, a match laid across */
+function MatchIcon() {
+  return (
+    <svg className="season-icon" viewBox="0 0 32 32" aria-hidden="true">
+      <ellipse cx="16" cy="29.2" rx="11" ry="1.5" fill="#1d2a36" opacity="0.2" />
+      <rect x="5" y="14.5" width="22" height="12.5" rx="1" fill="#c9a36b" stroke="#6a4a26" strokeWidth="0.9" />
+      <rect x="5" y="25.2" width="22" height="1.8" fill="#5a3a2a" />
+      <rect x="8" y="17" width="16" height="6.6" rx="0.8" fill="#f3ead6" stroke="#a3322a" strokeWidth="0.8" />
+      <path d="M12.2 18.4 Q14 20.4 12.2 22.4 Q10.4 20.4 12.2 18.4 Z" fill="#d8452f" />
+      <path d="M15.5 20.4 h6" stroke="#a3322a" strokeWidth="1" />
+      <path d="M9 12.6 L24.6 5.4" stroke="#e4c896" strokeWidth="1.7" strokeLinecap="round" />
+      <circle cx="25" cy="5.2" r="1.7" fill="#8e2a1e" />
+    </svg>
   )
 }
 /** a bottle's picture: the dish soap's pump bottle (green), the toilet cleaner's bent-necked one (blue) */

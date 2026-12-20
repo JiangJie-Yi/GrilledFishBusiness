@@ -11,8 +11,9 @@
 import { yen } from '@/data/osaka'
 
 /** when something draws power: all day and night (the fridges), while the shop's open, while the room's lights are on, while the fire's
- * lit (the extractor over it), while the music's playing, while the door's lanterns or a toilet's lights are on (their own switches) */
-export type When = 'always' | 'open' | 'lights' | 'fire' | 'music' | 'door' | 'wcM' | 'wcF'
+ * lit, while the music's playing, while the door's lanterns or a toilet's lights are on (their own switches), while the hood over the
+ * hearth's switched on (item 1655: its own switch, a click on it; it ran whenever the fire was lit) */
+export type When = 'always' | 'open' | 'lights' | 'fire' | 'music' | 'door' | 'wcM' | 'wcF' | 'hood'
 export type Load = { id: string; zh: string; ja: string; en: string; watts: number; when: When }
 /** what draws power, its average draw (a compressor's cycling averaged in) */
 export const LOADS: Load[] = [
@@ -25,7 +26,8 @@ export const LOADS: Load[] = [
   { id: 'lanterns', zh: '門口燈籠・魚燈', ja: '入口の提灯・魚の提灯', en: 'Door lanterns, fish lantern', watts: 30, when: 'door' },
   { id: 'wcM', zh: '男廁電燈', ja: '男性トイレの照明', en: "Men's toilet lights", watts: 14, when: 'wcM' },
   { id: 'wcF', zh: '女廁電燈', ja: '女性トイレの照明', en: "Women's toilet lights", watts: 14, when: 'wcF' },
-  { id: 'hood', zh: '排煙機', ja: '排煙機', en: 'Smoke extractor', watts: 420, when: 'fire' },
+  // (item 1655: on its own switch (the hood's click); a yakiniku hood's blower, 0.42 kW)
+  { id: 'hood', zh: '排煙機', ja: '排煙機', en: 'Smoke extractor', watts: 420, when: 'hood' },
   // (a shop's packaged air conditioner, cooling against the fire and the room's people, its compressor's cycling averaged in (item 210))
   { id: 'aircon', zh: '冷暖氣（業務用）', ja: '業務用エアコン', en: 'Air conditioner', watts: 650, when: 'open' },
   { id: 'warmer', zh: '味噌湯與飯的保溫', ja: '味噌汁・ご飯の保温', en: 'Soup and rice warmers', watts: 260, when: 'open' },
@@ -33,14 +35,14 @@ export const LOADS: Load[] = [
   { id: 'music', zh: '音箱', ja: 'スピーカー', en: 'Speaker', watts: 20, when: 'music' },
 ]
 /** what's going on that changes the draw: the shop open, the lights, the fire, the music; the freezer's setting and its lid; the cook
- * table's fridges' doors; the door's lanterns and each toilet's lights, on their own switches (off, if not said) */
+ * table's fridges' doors; the door's lanterns, each toilet's lights and the hood over the hearth, on their own switches (off, if not said) */
 export type Conditions = { open: boolean; lights: boolean; fire: boolean; music: boolean; freezerSet: number; freezerOpen: boolean; fridgeOpen: boolean
-  door?: boolean; wcM?: boolean; wcF?: boolean }
+  door?: boolean; wcM?: boolean; wcF?: boolean; hood?: boolean }
 /** a load's draw right now (W): nothing when it's not its time; the freezer harder the colder it's set (4% a degree under -20℃) and twice as
  * hard with its lid up; the fridges half as hard again with their doors open */
 export function drawOf(l: Load, c: Conditions) {
   const on = l.when === 'always' || (l.when === 'open' && c.open) || (l.when === 'lights' && c.lights) || (l.when === 'fire' && c.fire) || (l.when === 'music' && c.music)
-    || (l.when === 'door' && !!c.door) || (l.when === 'wcM' && !!c.wcM) || (l.when === 'wcF' && !!c.wcF)
+    || (l.when === 'door' && !!c.door) || (l.when === 'wcM' && !!c.wcM) || (l.when === 'wcF' && !!c.wcF) || (l.when === 'hood' && !!c.hood)
   if (!on) return 0
   if (l.id === 'freezer') return l.watts * Math.max(0.5, 1 + 0.04 * (-20 - c.freezerSet)) * (c.freezerOpen ? 2 : 1)
   if (l.id === 'fridges') return l.watts * (c.fridgeOpen ? 1.5 : 1)

@@ -1,7 +1,7 @@
 // The back office's words (item 184, admin.html, ui/admin): Chinese, Japanese and English, as the edit panel's are (editText)
 export const ADMIN_TEXT = {
   zh: {
-    title: '後台', sub: '烤魚經營的營運後台', connected: '已連線', waiting: '等待遊戲', updated: (s: number) => `${s} 秒前更新`,
+    title: '後台', sub: '火鉢居酒屋的營運後台', connected: '已連線', waiting: '等待遊戲', updated: (s: number) => `${s} 秒前更新`,
     openGame: '開遊戲', openEditor: '開編輯器',
     emptyTitle: '後台要連著正在跑的遊戲',
     emptyBody: '遊戲只存在它自己的分頁裡（重新整理就從頭開始），所以後台看的是正在跑的那一局。在同一個瀏覽器打開遊戲，這裡會自動連上。',
@@ -13,7 +13,7 @@ export const ADMIN_TEXT = {
     capital: '資本', item: '項目', amount: '金額',
     daysHead: { day: '日', revenue: '營收', profit: '盈虧', guests: '來客', stars: '評價', best: '賣最好' } as Record<string, string>,
     sides: { food: '料理', service: '服務', place: '環境' } as Record<string, string>,
-    remark: { walkedOut: '沒吃就走', wait: '等太久', tissue: '沒衛生紙', toilet: '廁所', dark: '太暗', sick: '吃壞肚子', nothing: '沒東西吃', dear: '太貴', receipt: '沒收據', warm: '飲料不冰', great: '很滿意', good: '滿意', fine: '普通', poor: '不滿意' } as Record<string, string>,
+    remark: { walkedOut: '沒吃就走', wait: '等太久', tissue: '沒衛生紙', toilet: '廁所', dark: '太暗', sick: '吃壞肚子', nothing: '沒東西吃', dear: '太貴', receipt: '沒收據', warm: '飲料不冰', smoke: '煙太嗆', great: '很滿意', good: '滿意', fine: '普通', poor: '不滿意' } as Record<string, string>,
     waited: (s: number) => `等了 ${s} 秒`, guestNo: (n: number) => `客人 ${n}`, seatNo: (n: number) => `座 ${n}`, items: (n: number) => `${n} 道`,
     state: { waiting: '等餐', eating: '用餐中', done: '已離開', angry: '生氣離開' } as Record<string, string>,
     ordersTitle: '待出的單', guestsTitle: '店裡的客人',
@@ -28,7 +28,7 @@ export const ADMIN_TEXT = {
     none: { reviews: '還沒有評價', days: '還沒有結算過', guests: '店裡沒有客人', orders: '沒有待出的單', staff: '還沒請員工', log: '還沒有日誌' } as Record<string, string>,
   },
   ja: {
-    title: '管理画面', sub: '焼き魚経営の運営管理', connected: '接続中', waiting: 'ゲーム待ち', updated: (s: number) => `${s} 秒前に更新`,
+    title: '管理画面', sub: '火鉢居酒屋の運営管理', connected: '接続中', waiting: 'ゲーム待ち', updated: (s: number) => `${s} 秒前に更新`,
     openGame: 'ゲームを開く', openEditor: 'エディターを開く',
     emptyTitle: '管理画面は動いているゲームにつながります',
     emptyBody: 'ゲームはそのタブの中にしかありません（再読み込みで最初から）。同じブラウザでゲームを開くと、ここが自動でつながります。',
@@ -40,7 +40,7 @@ export const ADMIN_TEXT = {
     capital: '資本金', item: '項目', amount: '金額',
     daysHead: { day: '日', revenue: '売上', profit: '損益', guests: '来客', stars: '評価', best: '一番人気' } as Record<string, string>,
     sides: { food: '料理', service: 'サービス', place: '店内' } as Record<string, string>,
-    remark: { walkedOut: '食べずに帰った', wait: '待ちすぎ', tissue: '紙がない', toilet: 'トイレ', dark: '暗すぎ', sick: 'お腹を壊した', nothing: '何もない', dear: '高すぎ', receipt: 'レシートなし', warm: 'ぬるい飲み物', great: '大満足', good: '満足', fine: '普通', poor: '不満' } as Record<string, string>,
+    remark: { walkedOut: '食べずに帰った', wait: '待ちすぎ', tissue: '紙がない', toilet: 'トイレ', dark: '暗すぎ', sick: 'お腹を壊した', nothing: '何もない', dear: '高すぎ', receipt: 'レシートなし', warm: 'ぬるい飲み物', smoke: '煙たい', great: '大満足', good: '満足', fine: '普通', poor: '不満' } as Record<string, string>,
     waited: (s: number) => `${s} 秒待った`, guestNo: (n: number) => `お客 ${n}`, seatNo: (n: number) => `席 ${n}`, items: (n: number) => `${n} 品`,
     state: { waiting: '待ち', eating: '食事中', done: '帰った', angry: '怒って帰った' } as Record<string, string>,
     ordersTitle: '未提供の注文', guestsTitle: '店内のお客',
@@ -55,7 +55,7 @@ export const ADMIN_TEXT = {
     none: { reviews: 'まだ評価がありません', days: 'まだ決算がありません', guests: 'お客はいません', orders: '未提供の注文はありません', staff: 'まだスタッフがいません', log: 'まだログがありません' } as Record<string, string>,
   },
   en: {
-    title: 'Back office', sub: 'Grilled Fish Business operations', connected: 'Connected', waiting: 'Waiting for the game', updated: (s: number) => `updated ${s} s ago`,
+    title: 'Back office', sub: 'Hibachi Izakaya operations', connected: 'Connected', waiting: 'Waiting for the game', updated: (s: number) => `updated ${s} s ago`,
     openGame: 'Open the game', openEditor: 'Open the editor',
     emptyTitle: 'The back office follows a running game',
     emptyBody: 'A game only lives in its own tab (a reload starts it over), so this shows the one being played. Open the game in this browser and it connects by itself.',
@@ -67,7 +67,7 @@ export const ADMIN_TEXT = {
     capital: 'Capital', item: 'Item', amount: 'Amount',
     daysHead: { day: 'Day', revenue: 'Revenue', profit: 'Profit', guests: 'Guests', stars: 'Rating', best: 'Best seller' } as Record<string, string>,
     sides: { food: 'Food', service: 'Service', place: 'Place' } as Record<string, string>,
-    remark: { walkedOut: 'Left without eating', wait: 'Waited too long', tissue: 'No tissue', toilet: 'Toilet', dark: 'Too dark', sick: 'Upset stomach', nothing: 'Nothing to eat', dear: 'Too dear', receipt: 'No receipt', warm: 'Warm drink', great: 'Delighted', good: 'Pleased', fine: 'Fine', poor: 'Unhappy' } as Record<string, string>,
+    remark: { walkedOut: 'Left without eating', wait: 'Waited too long', tissue: 'No tissue', toilet: 'Toilet', dark: 'Too dark', sick: 'Upset stomach', nothing: 'Nothing to eat', dear: 'Too dear', receipt: 'No receipt', warm: 'Warm drink', smoke: 'Smoky', great: 'Delighted', good: 'Pleased', fine: 'Fine', poor: 'Unhappy' } as Record<string, string>,
     waited: (s: number) => `waited ${s} s`, guestNo: (n: number) => `Guest ${n}`, seatNo: (n: number) => `Seat ${n}`, items: (n: number) => `${n} dishes`,
     state: { waiting: 'Waiting', eating: 'Eating', done: 'Left', angry: 'Left angry' } as Record<string, string>,
     ordersTitle: 'Orders to serve', guestsTitle: 'Guests in the shop',

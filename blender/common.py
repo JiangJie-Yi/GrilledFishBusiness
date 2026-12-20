@@ -1227,3 +1227,123 @@ def slot_atlas(name, objects, width, height, skip=lambda m: False, cell=512, pad
     if spill:
         raise RuntimeError(f"slot_atlas {name}: {len(spill)} faces out of their places (SLOT_SPILL above): they'd show the next one's picture")
     return out, cut
+
+
+# =====================================================================
+# The figures' sleeves (boss.py's owner and staff, folk.py's customers)
+# =====================================================================
+
+# (item 1692's sleeve, as the owner's was made (items 1699, 1700, 1706); item 1729: every figure's, the staff's and the customers' too, each
+# its own length and cuff for what they wear)
+SLEEVE_SHAPE = {"end": 0.115, "r0": 0.058, "r1": 0.06, "cuff": 0.07, "thick": 0.01, "deep": 0.035, "deep_r": 0.054, "tip": 30.0}
+SLEEVE_TOP = {"back": 0.03, "up": 0.04, "under": 0.002}
+# (item 1730, the owner's 「袖口內給些暗面處理」: the sleeve's inside, from the lip in to its end, takes the dark band at the top of the body's
+# picture (inside the head, never seen there) from SLEEVE_IN's first to its last; the band painted lighter at the lip, darker in (sleeve_band,
+# through the middle's shade), so it shades off down the inside as the picture's read along it (no ring more: 48 quads, 92 triangles);
+# item 1719's one flat 0.75 read as the outside's white, no opening)
+SLEEVE_IN = (0.976, 0.986, 0.996)
+SLEEVE_SHADE = (0.88, 0.62, 0.4)
+SLEEVE_BAND = 0.972
+
+
+def sleeve_band(img, v):
+    """the dark band the sleeves' insides take their picture from: from SLEEVE_BAND up, the cloth shaded from SLEEVE_SHADE's first at the lip
+    to its last deep in (img (h, w, 3), v its rows' heights 0..1, the bottom first)"""
+    k = np.interp(v, (SLEEVE_BAND, *SLEEVE_IN), (SLEEVE_SHADE[0], *SLEEVE_SHADE)).astype(np.float32)
+    return np.where((v > SLEEVE_BAND)[..., None], img * k[..., None], img)
+
+
+def sleeve(sd, T, W, rb, body_top, body_uv, u_side, shape=None, seg=8, body_seg=16):
+    """one short sleeve from the shoulder at T toward the wrist at W (three's frame, Vectors), its side sd (-1 the figure's left, +x its
+    right): its top ring lying on the body (rb its radius up it) 2 mm under its face, puffed out at the shoulder, an open cuff (the outside,
+    a 1 cm lip, the inside back up it 3.5 cm, shut with a ladder). Its picture the body's own (body_uv: a point's place on it), the top ring
+    there, the rest the body's at its side (u_side) as many pixels to the centimetre round it and down it as round and up the body, its
+    inside SLEEVE_IN on the dark band; body_seg the body's sides (its corners at bearings 2 pi k / body_seg from +z toward +x: the top ring
+    under its flat faces, not under the round through its corners, 7 mm out from a 12-sided one's middles). Returns the bmesh (Blender's
+    frame) and its top ring's points (three's), for their normals the body's"""
+    from mathutils import Vector
+    s = {**SLEEVE_SHAPE, **(shape or {})}
+    END, THICK, DEEP = s["end"], s["thick"], s["deep"]
+
+    def B(q):
+        return (q.x, -q.z, q.y)
+    a = (W - T).normalized()
+    e1 = a.cross(Vector((0, 0, 1))).normalized()
+    e2 = a.cross(e1).normalized()
+    # (three runs of rings, each its own vertices, so the cuff's edges are sharp: the outside (0), the lip (1), the inside (2))
+    rows = [(0.0, s["r0"], 0), (0.05, s["r1"], 0), (END, s["cuff"], 0),
+            (END, s["cuff"], 1), (END, s["cuff"] - THICK, 1),
+            (END, s["cuff"] - THICK, 2), (END - DEEP, s["deep_r"] - THICK, 2)]
+    dirs = [e1 * math.cos(2 * math.pi * i / seg) + e2 * math.sin(2 * math.pi * i / seg) for i in range(seg)]
+    tip_k = math.tan(math.radians(s["tip"]))
+    pts = []
+    for (d, r, _w) in rows:
+        c = T + a * d
+        tip = tip_k if d > END - DEEP - 1e-6 else 0.0
+        pts.append([c + dirs[i] * r + a * (tip * r * math.sin(2 * math.pi * i / seg)) for i in range(seg)])
+    top = []
+    for i in range(seg):
+        q = pts[0][i] - a * SLEEVE_TOP["back"] + Vector((-sd * 0.4, 1, 0)).normalized() * SLEEVE_TOP["up"] * max(0.0, dirs[i].y)
+        h = math.hypot(q.x, q.z)
+        ph = (math.atan2(q.x, q.z) % (2 * math.pi / body_seg)) - math.pi / body_seg
+        on = rb(q.y) * math.cos(math.pi / body_seg) / math.cos(ph) - SLEEVE_TOP["under"]
+        if h > on:
+            q = Vector((q.x * on / h, q.y, q.z * on / h))
+        top.append(q)
+    pts.insert(0, top)
+    rows.insert(0, (-SLEEVE_TOP["back"], 0.0, 0))
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    rings = [[bm.verts.new(B(q)) for q in ring] for ring in pts]
+    i_out = max(range(seg), key=lambda i: dirs[i].x * sd)
+    back = 1 if dirs[(i_out + 1) % seg].z < 0 else -1
+    r_side = rb(T.y - 0.03)
+    span = (2 * math.pi * s["r1"]) / (2 * math.pi * r_side)
+    inside = [j for j, r in enumerate(rows) if r[2] == 2]
+
+    def turn_of(ii):
+        return ((ii - i_out) / seg + 0.5) % 1.0 - 0.5
+
+    def uv_of(ii, jj, t):
+        i = ii % seg
+        if jj == 0:
+            return body_uv(pts[0][i])
+        u = u_side + sd * back * t * span
+        if rows[jj][2] == 2:
+            return (u, SLEEVE_IN[0] if jj == inside[0] else SLEEVE_IN[-1])
+        down = rows[jj][0] + (THICK if rows[jj][2] == 1 and jj == 5 else 0.0)
+        return (u, (pts[1][i].y - down) / body_top)
+    bands, caps = [], []
+    for j in range(len(rings) - 1):
+        if rows[j][2] != rows[j + 1][2]:
+            continue
+        for i in range(seg):
+            k = (i + 1) % seg
+            f = bm.faces.new((rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i]))
+            ts = [turn_of(i), turn_of(i + 1)]
+            if ts[1] < ts[0]:
+                ts[1] += 1.0
+            for lp, (ii, jj, t) in zip(f.loops, ((i, j, ts[0]), (i + 1, j, ts[1]), (i + 1, j + 1, ts[1]), (i, j + 1, ts[0]))):
+                lp[uvl].uv = uv_of(ii, jj, t)
+            bands.append((f, j))
+    for ring, j in ((rings[0][::-1], 0), (rings[-1], len(rings) - 1)):
+        for f in ladder_fill(bm, ring):
+            for lp in f.loops:
+                lp[uvl].uv = uv_of(rings[j].index(lp.vert), j, turn_of(rings[j].index(lp.vert)))
+            caps.append((f, j))
+
+    # (each face turned the way it's seen from: the outside out from the tube's line, the lip out of the cuff, the inside in to the line,
+    # the top end in to the body, the inside's end out of the cuff)
+    def want(f, j, cap):
+        q = f.calc_center_median()
+        q3 = Vector((q.x, q.z, -q.y))
+        dd = (q3 - T).dot(a)
+        off = q3 - (T + a * dd)
+        if cap:
+            return -a if j == 0 else a
+        return (off, a, -off)[rows[j][2]]
+    for f, j in bands + [(f, j) for f, j in caps]:
+        w = want(f, j, (f, j) in caps)
+        if f.normal.dot(Vector(B(w))) < 0:
+            f.normal_flip()
+    return bm, top
