@@ -46,6 +46,8 @@ export const LIGHT_DYE = 0.6
 export type Dye = { base: readonly number[]; target: readonly number[]; flat?: boolean }
 /** how much lighter than its cloth a plain dye's pixel may come out (a fold's light side), its print no lighter */
 export const FLAT_MOST = 1.05
+/** (item 1711) the least shade the apron's place takes on his nightwear: its folds, not its binding's dark edge */
+export const APRON_LEAST = 0.9
 /**
  * A picture's pixels (RGBA bytes, `src`) recoloured into `out` as `recolour` does each one, without a new array a pixel (half a million of
  * them at a click): pixel p by its part, `partOf[p]` (0: as it is; k: `dyes[k - 1]`, null: as it is), or all by `dyes[0]` with no `partOf`
@@ -153,7 +155,9 @@ export function nightwearPixels(src: ArrayLike<number>, out: { [i: number]: numb
         k = (0.2126 * src[q] + 0.7152 * src[q + 1] + 0.0722 * src[q + 2]) / 255 / PART_LUM[part - 1]
         if (part === 2) k /= Math.max(0.75, Math.min(1, (apronA - Math.abs(aws[i])) / 0.08))
         if (part === 1 && hemBand) k /= 0.84
-        k = Math.max(0.55, Math.min(FLAT_MOST, k))
+        // (item 1711: the apron's binding, its waistband and its stitching drawn into it, darker and lighter than its navy: none of them on
+        // his nightwear, only its folds (it was a dark frame where the apron had been))
+        k = Math.max(part === 2 ? APRON_LEAST : 0.55, Math.min(FLAT_MOST, k))
       }
       // ---- the cloth: its checks, the lines crossing a little lighter still
       const s = 1 - (1 - vert[i]) * (1 - horiz)

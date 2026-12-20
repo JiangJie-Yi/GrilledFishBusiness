@@ -206,6 +206,11 @@ function rootable(o: THREE.Object3D) {
   if (!o.visible) return false
   const x = o as THREE.Object3D & { isLight?: boolean; isCamera?: boolean; isLOD?: boolean; isBone?: boolean }
   if (x.isLight || x.isCamera || x.isLOD || x.isBone) return false
+  // (item 1647, the owner's: no soft shadow under the menu board, the stone lantern or the bamboo by the door. A soft shadow's anchor
+  // (BlobShadow) is an empty group, so all it stood in with merged-away meshes was made a root and hidden while the room's drawn, and the
+  // shadows (BlobShadows' underOf) take a hidden one above an anchor for one not shown: never drawn. What's merged beside it still goes
+  // into a root of its own, below)
+  if (o.userData.blob) return false
   if (!drawnThing(o)) return true
   const st = STATE.get(o)
   return !!st && st.hidden && !st.lifted && HIDDEN.has(o as THREE.Mesh)

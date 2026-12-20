@@ -11,7 +11,10 @@ rim, 0.66 tall with its lid shut):
   the rim and down its inside to the floor the food lies on (in its darker inside blue), so what's in it shows with the lid up; the two
   grips, and the hinge's two brackets at its back (dark).
 - "FoodDrumLid": its lid, its origin on the hinge's line along its back (along x): a disc over the rim with a skirt down round the lip, a
-  lip at its front to lift it by, two tabs back to the hinge; the words on its top (its children "FoodDrumWordZh", "FoodDrumWordJa").
+  lip at its front to lift it by, two tabs back to the hinge; the word on its top (its child "FoodDrumWordLid").
+- "FoodDrumWordFront" (item 1703): the word printed on the drum's front, upright, laid on its faces between the hoops (the body's child).
+  Both words' picture (FoodDrumPrint) has a band for each of the page's languages (zh, ja, en: common.py's LangDecalAtlas); the game shows
+  the page's by the picture's offset (game/world/printLang).
 - "FoodDrumHeap": what's in it: a low lumpy heap of scraps (rice, fish, greens, lemon, a chilli), its picture painted flat as the shop's
   cartoon pictures are; its origin at its foot's middle: the game lifts it as it fills (none in it: hidden).
 
@@ -61,6 +64,17 @@ PROF = [(0.205, 0.000), (0.214, 0.100), (0.221, 0.108), (0.221, 0.132), (0.217, 
 INSIDE_FROM = 12          # the bands from this ring on are its inside (the rim's inner edge and the wall down to the floor)
 RIM_TOP = 0.640
 FLOOR_Y = 0.380
+# (item 1704, the owner's 「廚餘桶要有腳踏板，人在互動的時候需要有。」: a pedal bin's works (game/service/drumPedal, the same numbers): a
+# steel lever each side of its foot (LEVER_X across, its middle; LEVER_T square) on one pivot (y, z), on brackets out of its wall
+# (PEDAL_BRACKET: from inside its wall, to across); the pedal across their front ends 10 cm out past its lid's lip (a foot on it clear of the drum) (its middle PEDAL_FRONT forward of the pivot, its front edge
+# PEDAL_EDGE, its back edge PEDAL_BACK_EDGE, 8 mm thick), their back ends LEVER_BACK behind the pivot; from each a rod up the drum's back
+# (ROD_X across, ROD_T square) to its pin on a tab off the lid (TAB_PIN: y, z, the lid shut), the tab an L from the lid's skirt out to it)
+PEDAL_PIVOT = (0.08, 0.12)
+PEDAL_FRONT, PEDAL_EDGE, PEDAL_BACK_EDGE, PEDAL_T = 0.195, 0.27, 0.12, 0.008
+LEVER_X, LEVER_T, LEVER_BACK = 0.24, 0.012, 0.34
+PEDAL_BRACKET = (0.15, 0.232)
+ROD_X, ROD_T = 0.256, 0.01
+TAB_PIN = (0.585, -0.245)
 # (its lid: under it 6 mm over the rim, its skirt 3 mm out from the lip and down 2.4 cm round it, its top 2.4 cm over the rim)
 LID = [(0.262, 0.646), (0.262, 0.622), (0.268, 0.622), (0.268, 0.652), (0.256, 0.664)]
 LID_TOP = 0.664
@@ -143,6 +157,9 @@ bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 for sx in (-1, 1):
     add_box(bm, (sx * 0.256, 0.556, 0.0), (0.04, 0.024, 0.13), 0)
     add_box(bm, (sx * 0.13, 0.600, -0.270), (0.034, 0.03, 0.036), 2)
+    # (item 1704: the pedal's levers' pivot brackets, one each side of its foot, out from its wall to 2 mm short of the levers)
+    add_box(bm, (sx * (PEDAL_BRACKET[0] + PEDAL_BRACKET[1]) / 2, PEDAL_PIVOT[0], PEDAL_PIVOT[1]),
+            (PEDAL_BRACKET[1] - PEDAL_BRACKET[0], 0.03, 0.03), 2)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 body = link("FoodDrumBody", bm, (M["blue"], M["inner"], M["dark"]))
 body.data.set_sharp_from_angle(angle=math.radians(35))
@@ -158,6 +175,11 @@ ladder_fill(bm, lr[-1])
 add_box(bm, (0.0, 0.645, 0.279), (0.11, 0.014, 0.022))
 for sx in (-1, 1):
     add_box(bm, (sx * 0.075, 0.612, -0.276), (0.04, 0.026, 0.02))
+    # (item 1704: the rod's tab, an L off its skirt's back corner: back along from the skirt, out across past the rod's pin, a plate down
+    # beside the rod to its pin)
+    add_box(bm, (sx * 0.16, 0.638, -0.235), (0.012, 0.012, 0.034))
+    add_box(bm, (sx * 0.202, 0.638, TAB_PIN[1]), (0.096, 0.012, 0.012))
+    add_box(bm, (sx * 0.243, (TAB_PIN[0] - 0.007 + 0.644) / 2, TAB_PIN[1]), (0.014, 0.644 - TAB_PIN[0] + 0.007, 0.012))
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 lid = link("FoodDrumLid", bm, (M["blue"],))
 lid.data.set_sharp_from_angle(angle=math.radians(35))
@@ -166,45 +188,157 @@ hinge = P(0.0, HINGE[0], HINGE[1])
 lid.data.transform(Matrix.Translation(-hinge))
 lid.location = hinge
 
-# ---------------------------------------------------------------- the words on its lid
-PRINT = DecalAtlas("FoodDrumPrint", ppm=2400, size=512)
+# ---------------------------------------------------------------- (item 1704) the pedal and its rods
+# ("FoodDrumPedal": the levers and the pedal across them, its origin on the pivot: the game turns it about x, its front down. "FoodDrumRod":
+# the two rods, its origin on their foot pins, straight up from there; the game puts it at the levers' ends and turns it about x to the
+# tabs' pins: as it stands shut, turned the little it leans back to them)
+bm = bmesh.new()
+py, pz = PEDAL_PIVOT
+for sx in (-1, 1):
+    add_box(bm, (sx * LEVER_X, py, pz + (PEDAL_EDGE - LEVER_BACK) / 2 - 0.005), (LEVER_T, LEVER_T, PEDAL_EDGE + LEVER_BACK + 0.01), 2)
+add_box(bm, (0.0, py, pz + (PEDAL_BACK_EDGE + PEDAL_EDGE) / 2), (2 * LEVER_X + LEVER_T, PEDAL_T, PEDAL_EDGE - PEDAL_BACK_EDGE), 2)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+pedal = link("FoodDrumPedal", bm, (M["dark"],), smooth=False)
+piv = P(0.0, py, pz)
+pedal.data.transform(Matrix.Translation(-piv))
+pedal.location = piv
+foot_pin = (py, pz - LEVER_BACK)
+ROD_LEN = math.hypot(TAB_PIN[0] - foot_pin[0], TAB_PIN[1] - foot_pin[1])
+bm = bmesh.new()
+for sx in (-1, 1):
+    add_box(bm, (sx * ROD_X, ROD_LEN / 2, 0.0), (ROD_T, ROD_LEN + 0.008, ROD_T), 2)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+rod = link("FoodDrumRod", bm, (M["dark"],), smooth=False)
+rod.location = P(0.0, foot_pin[0], foot_pin[1])
+# (leaning back to the tabs' pins: turned about x by the lean, as three turns it (Blender's x the same axis and sense))
+rod.rotation_euler = (math.atan2(TAB_PIN[1] - foot_pin[1], TAB_PIN[0] - foot_pin[0]), 0.0, 0.0)
+print("FOODDRUM_ROD_LEN", round(ROD_LEN, 4))
+# (clear: the levers outside the drum's foot and lowest hoop, the pedal's back edge before its foot, its front edge's underside off the ground
+# trodden right down (game/service/drumPedal's PEDAL_DOWN, about 9.5 degrees: 10 for the check))
+assert LEVER_X - LEVER_T / 2 - PROF[3][0] > 0.01, "lever on the hoop"
+assert pz + PEDAL_BACK_EDGE - PROF[1][0] > 0.015, "pedal on the foot"
+assert py - PEDAL_T / 2 - PEDAL_EDGE * math.sin(math.radians(10)) > 0.015, "pedal on the ground"
+assert PEDAL_BRACKET[1] < LEVER_X - LEVER_T / 2 - 0.001 and ROD_X - ROD_T / 2 > 0.243 + 0.007, "bracket or rod on the lever or tab"
+
+# ---------------------------------------------------------------- the words on it
+# (item 1703, the owner's 「廚餘的文字很糊，看不清。」「然後上面的貼圖也會根據語系做切換。」: from before the shop the lid's top is seen
+# nearly edge on, its words squeezed flat; a collector's drum has its word printed big on its side too, upright, read from where people
+# stand. So the word stands on its front, between its hoops, laid on its faces round it; the lid's bigger and bolder; each in Chinese,
+# Japanese and English, one picture with a band for each (common.py's LangDecalAtlas), the game showing the page's (game/world/printLang).
+# Before, 「廚餘」 and 「生ごみ」 lay on the lid alone, 0.15 and 0.05 tall, in a 512 picture at 2400 px a metre)
+PRINT = LangDecalAtlas("FoodDrumPrint", ppm=1500, size=(1024, 1536), bold=1.2)
 FONT_ZH = "C:/Windows/Fonts/msjhbd.ttc"
 FONT_JA = "C:/Windows/Fonts/YuGothB.ttc"
-ZH = bpy.data.fonts.load(FONT_ZH) if os.path.exists(FONT_ZH) else None
-JA = bpy.data.fonts.load(FONT_JA) if os.path.exists(FONT_JA) else ZH
+FONT_EN = "C:/Windows/Fonts/arialbd.ttf"
+FONTS = {k: (bpy.data.fonts.load(f) if os.path.exists(f) else None) for k, f in (("zh", FONT_ZH), ("ja", FONT_JA), ("en", FONT_EN))}
+FONTS["ja"] = FONTS["ja"] or FONTS["zh"]
+FONTS["en"] = FONTS["en"] or FONTS["zh"]
+# (its word in each: the collectors' own on a Taiwan drum, a Japanese shop's, and English's; English's on two lines, its letters smaller)
+WORD = {"zh": ("廚餘", 1.0), "ja": ("生ごみ", 0.8), "en": ("FOOD\nWASTE", 0.5)}
 
 
-def word(name, body_, size, z, font, width):
-    """a word lying on the lid's top, read from before it (its top toward the back), white; drawn into the print's picture (DecalAtlas)"""
-    bpy.ops.object.text_add(location=P(0.0, LID_TOP, z))
+def text_obj(name, body_, size, width, height, font, at, upright):
+    """a text made mesh, its middle at `at` (the game's frame), white: lying on the lid's top read from before it (its top toward the back),
+    or `upright` standing in the plane square to +z (read from before it); no wider than `width` nor taller than `height`"""
+    bpy.ops.object.text_add(location=at)
     t = active()
     t.data.body = body_
     t.data.size = size
+    t.data.space_line = 0.85
     t.data.align_x = "CENTER"
     t.data.align_y = "CENTER"
     t.data.extrude = 0.0
-    t.data.resolution_u = 8
+    t.data.resolution_u = 10
     if font:
         t.data.font = font
+    if upright:
+        t.rotation_euler = (math.radians(90), 0.0, 0.0)
     bpy.ops.object.convert(target="MESH")
     t = active()
-    if t.dimensions.x > width:
-        t.scale.x = width / t.dimensions.x
+    k = min(1.0, width / max(1e-6, t.dimensions.x), height / max(1e-6, t.dimensions.y))
+    if k < 1.0:
+        t.scale = (t.scale.x * k, t.scale.y * k, t.scale.z)
         apply_scale(t)
     t.name = name
     t.data.materials.clear()
     t.data.materials.append(M["white"])
-    q = PRINT.add(t, lift=0.0012)
-    return q
+    return t
 
 
-words = [word("FoodDrumWordZh", "廚餘", 0.15, -0.025, ZH, 0.34), word("FoodDrumWordJa", "生ごみ", 0.05, 0.13, JA, 0.2)]
+def lang_texts(name, size, width, height, at, upright):
+    return [text_obj(name, WORD[l][0], size * WORD[l][1], width, height, FONTS[l], at, upright) for l in LANGS]
+
+
+# (the lid's: across its top's middle, as wide as its top lets it (its top 0.512 across), 0.17 tall)
+lid_slot = PRINT.add_lang(lang_texts("FoodDrumWordLid", 0.19, 0.40, 0.21, P(0.0, LID_TOP, 0.0), False), lift=0.0012)
+# (the front's: on the drum's side between its hoops (0.14 to 0.468 up, a cone 0.217 to 0.239 round), 0.16 tall at 0.30 up, no wider than
+# the six faces before it take (0.36 of their 0.47); laid on those faces by front_print below)
+FRONT_Y = 0.30
+front_slot = PRINT.add_lang(lang_texts("FoodDrumWordFront", 0.16, 0.36, 0.2, P(0.0, FRONT_Y, 0.0), True), quad=False)
 PRINT.finish()
-for q in words:
-    mw = q.matrix_world.copy()
-    q.parent = lid
-    q.matrix_world = mw
-    parts.append(q)
+
+
+def front_print(slot, lift=0.0015):
+    """the front's word laid on the drum's faces round its front, a hair off each (its own plane's): a strip of quads, one each part of a
+    face it crosses; its across along the faces, its up up them"""
+    (r0, y0), (r1, y1) = PROF[4], PROF[5]
+    s0, t0, s1, t1 = slot["box"]
+    u0, v0, u1, v1 = slot["uv"]
+    ya, yb = FRONT_Y + t0, FRONT_Y + t1
+    assert y0 < ya and yb < y1, ("the front's word off its panel", ya, yb)
+    rad = lambda y: r0 + (r1 - r0) * (y - y0) / (y1 - y0)                       # noqa: E731
+    step = 2 * math.pi / SEG
+    chord = 2 * rad(FRONT_Y) * math.sin(step / 2)
+
+    def at(s, y):
+        """the point s along the faces from the front's corner (its across, metres at its middle height), y up, off them"""
+        f = s / chord
+        f = round(f) if abs(f - round(f)) < 1e-9 else f
+        j = math.floor(f)
+        frac = f - j
+        a0, a1 = j * step, (j + 1) * step
+        r = rad(y)
+        p0 = Vector((r * math.sin(a0), y, r * math.cos(a0)))
+        p1 = Vector((r * math.sin(a1), y, r * math.cos(a1)))
+        p = p0.lerp(p1, frac)
+        # (off its face square to it; on a corner, out along the corner's middle, as far off each face either side)
+        am, ln = ((a0, lift / math.cos(step / 2)) if frac < 1e-9 else ((a0 + a1) / 2, lift))
+        p += Vector((math.sin(am), 0.0, math.cos(am))) * ln
+        return P(p.x, p.y, p.z)
+    cols = [s0] + [j * chord for j in range(math.ceil(s0 / chord), math.floor(s1 / chord) + 1) if s0 < j * chord < s1] + [s1]
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    lo = [bm.verts.new(at(s, ya)) for s in cols]
+    hi = [bm.verts.new(at(s, yb)) for s in cols]
+    for i in range(len(cols) - 1):
+        sa, sb = cols[i], cols[i + 1]
+        if sb - sa < 1e-6:
+            continue
+        f = bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
+        for lp in f.loops:
+            k = (lo + hi).index(lp.vert)
+            s = cols[k % len(cols)]
+            up = k >= len(cols)
+            lp[uvl].uv = (u0 + (u1 - u0) * (s - s0) / (s1 - s0), v1 if up else v0)
+    me = bpy.data.meshes.new(slot["name"])
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(slot["name"], me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(PRINT.mat)
+    for p in o.data.polygons:
+        p.use_smooth = False
+    return o
+
+
+front = front_print(front_slot)
+lid_q = lid_slot["quad"]
+mw = lid_q.matrix_world.copy()
+lid_q.parent = lid
+lid_q.matrix_world = mw
+parts.append(lid_q)
+front.parent = body
+parts.append(front)
 
 # ---------------------------------------------------------------- what's in it
 N = 256

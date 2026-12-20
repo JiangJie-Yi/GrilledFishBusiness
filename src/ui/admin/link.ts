@@ -42,9 +42,13 @@ export type AdminSnap = {
   log: { id: number; who: string; text: string }[]
   /** (items 311 and 317) the servers' trays, in their hands and at the pass; the pieces on the square tray by the fire (none: put away) */
   ware?: { hands: number; pass: number; kakubat: number | null }
+  /** (item 1686) today's sky (game/world/weather), and the one asked for from here in its place (null: the days' own) */
+  sky?: { today: string; forced: string | null }
 }
 /** what the back office can ask the game to do */
 export type AdminCmd = { kind: 'speed'; x: number } | { kind: 'clock'; day: number; minute: number }
+  // (item 1686: a sky to see, a typhoon's without waiting for its season; null the days' own. Not saved)
+  | { kind: 'sky'; sky: 'clear' | 'cloudy' | 'rain' | 'typhoon' | 'thunder' | null }
 export type AdminMsg = { type: 'hello' } | { type: 'snap'; snap: AdminSnap } | { type: 'cmd'; cmd: AdminCmd }
 
 /** how long after the back office's last hello the game keeps telling it (ms) */
