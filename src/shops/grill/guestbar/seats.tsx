@@ -30,6 +30,7 @@ import { backFace, stepBack } from '@/game/guests/shoeHands'
 import type { StoolRest } from '@/game/staff/stoolTidy'
 import type { GuestCatRun } from './guestCat'
 import type { WaterTap } from '@/game/service/waterCups'
+import type { WaterRun } from '@/game/guests/waterErrand'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
@@ -78,6 +79,12 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1777) found the dispenser dry when its bottle had been changed so many times (WATER_JUG.swaps): not up for water again till it's
    * been changed */
   dryAt?: number
+  /** (item 1792) found the paper cups' tube empty when it had been fed so many times (PAPER_CUPS.feeds): not up for water again till it's
+   * been fed */
+  noCupAt?: number
+  /** (item 1792) at the dispenser, the hand that takes the cup (their right) put out to the tube's foot, the taps or the bin's mouth: how far
+   * (0..1) and where to (the world's) */
+  cupK?: number; cupAt?: THREE.Vector3
   /** their drink, sipped now and then as they sit (the bar's clock): when this sip began (none under way: undefined), when the next is
    * due; how much of it's gone (0 to 1) */
   sipAt?: number; sipNext?: number; drunk?: number
@@ -140,8 +147,11 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
    * meanwhile, they do once they're back */
   // (item 1293: `treat`, a child's for a drink on the house, to calm them)
-  // (item 1717: for a cup of water, the tap it's filled at and whether it's taken back to their seat; item 1777: whether nothing came out)
-  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap; keep?: boolean; dry?: boolean }
+  // (item 1717: for a cup of water, the tap it's filled at; item 1792: what's known of it beat by beat (game/guests/waterErrand: whether a
+  // cup came out of the tube, whether the taps were dry, whether it's taken back to their seat), where they stand to the tube, the taps and
+  // the bin and what they face at each (the bar's frame, worked out as they come to it), and the beat they're at, told to their figure)
+  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
+    run?: WaterRun; spots?: WaterSpots; beat?: string }
   /** what they've fetched from the fridge, stood by their plate */
   drink?: DrinkId
   leaving?: boolean
@@ -180,6 +190,9 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
    * stroking it, back to where they left their way (their walk's time held meanwhile); which way they've had their draw for it on (once
    * each way); their right hand's reach to it (0..1) and where it is (the world's) */
   cat?: GuestCatRun; catRolled?: 'enter' | 'leave'; petK?: number; petHand?: THREE.Vector3 }
+/** (item 1792) where a customer up for water stands to the paper cups' tube, the dispenser's taps and the cups' bin, and what they face: the
+ * tube's foot (`lip`), the taps (`face`), the bin's mouth (the bar's frame) */
+export type WaterSpots = { tube: THREE.Vector3; taps: THREE.Vector3; bin: THREE.Vector3; lip: THREE.Vector3; face: THREE.Vector3; mouth: THREE.Vector3 }
 /** how long they stand at the genkan's step changing their shoes */
 // (item 1106: 1.2 while they stood at the step and the door swung open by itself; now they go to it, open it, shut it and come back)
 export const SHOES_S = 2.6

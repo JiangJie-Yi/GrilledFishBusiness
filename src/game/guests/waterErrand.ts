@@ -1,0 +1,76 @@
+/**
+ * (item 1792, the owner's 「杯子要像台灣小吃那樣，從牆壁上取」) A customer up for a cup of water at the dispenser, beat by beat, as a Taiwanese
+ * eatery's customer does it: stood before the paper cups' tube on the wall, a hand up to its foot, the bottom cup tugged (it gives a little,
+ * its rim squeezing past the tube's lip, then comes free with a pop and the stack drops a step) and brought down, turned mouth up in the
+ * hand; a step over to the taps; held under one while it fills (game/service/waterJug: or pressed for nothing, the bottle dry); then drunk
+ * there, a step over to the bin beside it and dropped in, or turned from it to take back to their place. The tube empty, a hand up to its
+ * foot finds nothing: felt round its lip, a look up into it, a word, and back to their place. GuestBar3D walks them through it and draws it.
+ */
+import { WATER_DRY_GO, WATER_DRINK, WATER_FILL, WATER_TURN } from './waterTimes'
+
+export type WaterBeat = 'pull' | 'grope' | 'toTaps' | 'pour' | 'dry' | 'drink' | 'turn' | 'toBin' | 'toss' | 'done'
+/** what's known of the errand so far: whether a cup came out of the tube (as they reach for it), whether the taps were dry (as they press
+ * one), whether the cup's going back to their place (as they set off; or once it's drunk, the bin full) */
+export type WaterRun = { cup: boolean; dry: boolean; keep: boolean }
+
+/** the pull, from its start (s): the hand up to the bottom cup by REACH, the cup tugged out by TUG, brought down and turned over by PULL_S */
+export const PULL_REACH = 0.35, PULL_TUG = 0.65, PULL_S = 1.25
+/** a step over to the taps, or from them to the bin (s) */
+export const STEP_S = 0.7
+/** dropping it in the bin (s): the hand out over its mouth, let go at TOSS_LET, back by TOSS_S */
+export const TOSS_LET = 0.45, TOSS_S = 0.9
+/** the tube found empty (s): the hand up at its foot, felt round its lip, a look up into it from GROPE_LOOK, a word at GROPE_SAY, the hand down
+ * from GROPE_DOWN, done by GROPE_S */
+export const GROPE_LOOK = 1.1, GROPE_SAY = 1.4, GROPE_DOWN = 1.9, GROPE_S = 2.4
+
+/** the beats, in turn, as far as what's known says */
+export function waterBeats(r: WaterRun): readonly (readonly [WaterBeat, number])[] {
+  if (!r.cup) return [['grope', GROPE_S]]
+  const head: [WaterBeat, number][] = [['pull', PULL_S], ['toTaps', STEP_S]]
+  if (r.dry) return r.keep ? [...head, ['dry', WATER_DRY_GO]] : [...head, ['dry', WATER_DRY_GO], ['toBin', STEP_S], ['toss', TOSS_S]]
+  return r.keep ? [...head, ['pour', WATER_FILL], ['turn', WATER_TURN]] : [...head, ['pour', WATER_FILL], ['drink', WATER_DRINK], ['toBin', STEP_S], ['toss', TOSS_S]]
+}
+
+/** the beat they're at `t` seconds in: which, when it began, how long it is, and how far through it they are (0..1); past the last, 'done' */
+export function waterBeat(t: number, r: WaterRun): { beat: WaterBeat; at: number; len: number; k: number } {
+  let at = 0
+  for (const [beat, len] of waterBeats(r)) {
+    if (t < at + len) return { beat, at, len, k: Math.max(0, (t - at) / len) }
+    at += len
+  }
+  return { beat: 'done', at, len: 0, k: 1 }
+}
+/** when a beat begins (seconds in), or -1 if it isn't one of theirs */
+export function beatStart(r: WaterRun, beat: WaterBeat): number {
+  let at = 0
+  for (const [b, len] of waterBeats(r)) {
+    if (b === beat) return at
+    at += len
+  }
+  return beat === 'done' ? at : -1
+}
+/** how long the whole errand at the dispenser is (s) */
+export const errandLength = (r: WaterRun) => waterBeats(r).reduce((n, [, len]) => n + len, 0)
+
+const smooth = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k) }
+/**
+ * How far the bottom cup's come out of the tube (0 in it .. 1 free), `t` seconds into the pull: nothing till the hand's on it, then a little
+ * give (its rim squeezing past the lip: a tenth of the way, held there a moment), then out with a rush.
+ */
+export function pullSlide(t: number): number {
+  if (t <= PULL_REACH) return 0
+  const u = (t - PULL_REACH) / (PULL_TUG - PULL_REACH)
+  if (u >= 1) return 1
+  return u < 0.4 ? 0.1 * smooth(u / 0.4) : 0.1 + 0.9 * smooth((u - 0.4) / 0.6) ** 1.6
+}
+/** how far over the cup's turned in the hand (0 mouth down, as it came out of the tube .. 1 mouth up), `t` seconds into the pull */
+export const pullTurn = (t: number) => smooth((t - PULL_TUG) / (PULL_S - PULL_TUG))
+/**
+ * The stack in the tube settling onto the lip after the bottom cup's come free, `s` seconds after (in steps above where it rests: 1, a
+ * cup's step up, as it was, to 0): it drops onto the lip and rebounds a little, the rebound dying away (a stiff spring, a quick one).
+ */
+export function stackDrop(s: number): number {
+  if (s <= 0) return 1
+  if (s >= 0.4) return 0
+  return Math.exp(-s / 0.035) * Math.cos((2 * Math.PI * s) / 0.1)
+}

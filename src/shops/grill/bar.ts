@@ -2,7 +2,7 @@ import type { Station } from '@/data/kitchenDishes'
 import type { PlateKind, PlateSpot } from '@/game/service/plateSize'
 import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
-import { freshCups, type WaterTap } from '@/game/service/waterCups'
+import type { WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
 import { RUSH } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
@@ -237,15 +237,13 @@ export const UTILITY: { uses: Partial<Record<Use, number>> } = keep(import.meta.
  * minute of the game's clock); the App's metering writes it every second (app/domains/shopSim) */
 export const METER_LIVE = keep(import.meta.hot, 'METER_LIVE', { meter: freshMeter(), watts: 0, lpm: 0 })
 /** (item 1717) the water dispenser by the dining room's wall (decor/waterDispenser): the tap `tap` running till `pourUntil` (performance.now()
- * ms; a customer filling a cup, GuestBar3D's 'water' errand); where the shop's cups are (game/service/waterCups: clean on the stand, at
- * places, used in the tub, at the sink) and the game's minute the floor last went round them; the cups at places, by seat, how much is left
- * in each (drawn there, sipped, cleared with the plates), and how many have been drunk since the page was opened */
+ * ms; a customer filling a cup, GuestBar3D's 'water' errand); the cups at places, by seat, how much is left in each (drawn there, sipped,
+ * cleared with the plates; item 1792: paper ones, out of the tube on the wall, decor/paperCupState), and how many have been drunk since the
+ * page was opened */
 export const WATER_DISP = keep(import.meta.hot, 'WATER_DISP', {
-  pourUntil: 0, tap: 'cold' as WaterTap, cups: freshCups(), tubAt: 0, drunk: 0, atSeat: new Map<number, { left: number; spot: number }>(),
+  pourUntil: 0, tap: 'cold' as WaterTap, drunk: 0, atSeat: new Map<number, { left: number; spot: number }>(),
   /** (item 1777) the tap pushed in for nothing: its bottle and tank run dry (decor/waterJugState), no water running from it */
   dry: false,
-  /** (the floor going round the cups: which server (-1: none), and whether they're at the stand just now, where the customers wait for them) */
-  run: { by: -1, atStand: false },
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __water?: typeof WATER_DISP }).__water = WATER_DISP
 /** the water on its way out of the drain at the back (item 764, game/world/drain): run on by the gutter there (guestbar/drain's ShopGutter, item 959) */

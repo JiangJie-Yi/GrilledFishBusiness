@@ -43,16 +43,12 @@ export const drinkRate = () => (import.meta.env.DEV ? (window as unknown as { __
 /** (and `__wcRate` readier for the toilet) */
 export const wcRate = () => (import.meta.env.DEV ? (window as unknown as { __wcRate?: number }).__wcRate : undefined) ?? WC_RATE
 export const DRINK_STAY = 2.25
-export const WATER_TURN = 0.5
+// (item 1792: the water errand's times moved to game/guests/waterTimes, for its beats there (game/guests/waterErrand); the same ones here)
+export { WATER_TURN, WATER_FILL, WATER_DRINK, WATER_DRY_PRESS, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_GO } from '@/game/guests/waterTimes'
 /** (item 1717, the owner's 「要給客人裝水及喝水的地方」) and to get up for a cup of water at the dispenser, once at most while they wait or
- * eat (a second; `__waterRate` in the console in development): how long the cup takes to fill under its tap, and to drink it there (the
- * cup into the used ones' tub after), or to turn from it with the cup to take it back to their seat */
+ * eat (a second; `__waterRate` in the console in development) */
 const WATER_RATE = 1 / 110
 export const waterRate = () => (import.meta.env.DEV ? (window as unknown as { __waterRate?: number }).__waterRate : undefined) ?? WATER_RATE
-export const WATER_FILL = 2.2, WATER_DRINK = 2.8
-/** (item 1777) the dispenser dry: how long its tap's pressed for nothing (each press and the let-go after it, WATER_DRY_PRESS, twice), when the
- * clean cup's put back on its stand (a look up at the bottle between), and when they turn from it back to their seat */
-export const WATER_DRY_PRESS = 0.65, WATER_DRY_TRY = 1.3, WATER_DRY_PUT = 2.2, WATER_DRY_GO = 2.8
 
 /** a plate laid on the plating place for a seat, its food put on it there ('ready'), carried to the seat by a server ('carry'), set at it ('set'), left
  * at it dirty till a server comes for it ('dirty') and on their tray to the sink ('taken'); with no server to carry anything (a bar with
@@ -74,7 +70,7 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
    * into the food bin by the sink with its garnish */
   scraps?: number
   /** (done with, item 1717) a cup of water from the dispenser left at its place (bar.ts's WATER_DISP.atSeat): cleared with it, on it on the
-   * tray (WATER_ON), to the sink, washed with the rest of the cups when the floor goes round them */
+   * tray (WATER_ON), to the sink; (item 1792) a paper cup, squashed into the recycling there (binThrow) */
   water?: boolean
   /** (done with) the whole fish eaten off it, their bones left on it; and the customer's emptied glass beside it, cleared with it */
   bones?: number; glass?: [number, number, number]
@@ -127,6 +123,8 @@ export function binThrow(plates: readonly PlateRun[], lids = true) {
     if (!x.bare && x.kind !== 'mame') b = toss(b, 'garnish')
     for (const id of x.empties ?? []) b = toss(b, emptyOf(id) as Waste)
     if (x.drink) b = toss(b, emptyOf(x.drink) as Waste)
+    // (item 1792: the paper cup of water left at the place, squashed, into the recycling)
+    if (x.water) b = toss(b, 'cup')
   }
   SINK_BIN.b = b
   if (!lids) return
