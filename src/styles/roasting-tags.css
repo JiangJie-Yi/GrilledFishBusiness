@@ -2,8 +2,9 @@
 
 /* while a seasoning is carried, the food tags let the pointer pass through to the food under them */
 .is-carrying,
+/* (item 1672: the game's own closed hand, scene/interact/cursors' hold, set on the page as --cursor-hold) */
 .is-carrying * {
-  cursor: grabbing !important;
+  cursor: var(--cursor-hold, grabbing) !important;
 }
 
 .is-carrying .roast-tag {

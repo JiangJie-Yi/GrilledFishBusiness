@@ -19,6 +19,7 @@ import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
+import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
 import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/money/till'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import { drinkPick } from '@/game/guests/drinkPick'
@@ -677,21 +678,22 @@ export const handOver = {
     POINTER_HINT.hand++
     const el = e.nativeEvent.target as HTMLElement | null
     // (not over a person stood in front of it with their own pointer (item 643))
-    if (el?.style && !figureCursorOn(el)) el.style.cursor = 'pointer'
+    if (el?.style && !figureCursorOn(el)) setCursor(el, 'point')
   },
   onPointerOut: (e: { nativeEvent: Event; eventObject?: THREE.Object3D }) => {
     if (HOVER.paused) return
     glowLeave(e.eventObject)
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
     const el = e.nativeEvent.target as HTMLElement | null
-    if (el?.style && !POINTER_HINT.hand) el.style.cursor = ''
+    if (el?.style && !POINTER_HINT.hand) setCursor(el, '')
   },
 }
 /** a thing that's only named when pointed at, with nothing to do with it (an omamori, a helmet, an offering): its tag by the pointer, but
- * no glow and the cursor left as it is (the owner's: a glow and a pointing hand say it can be clicked, and these can't) */
+ * no glow and no pointing hand (the owner's: a glow and a pointing hand say it can be clicked, and these can't); the magnifier (item 1672,
+ * scene/interact/cursors' look: only to be read about) */
 export const nameOver = (title: string, hint: string) => ({
-  onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }) },
-  onPointerOut: () => { if (HOVER.paused) return; setTip(null) },
+  onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }); lookOn() },
+  onPointerOut: () => { if (HOVER.paused) return; setTip(null); lookOff() },
 })
 /** `handOver` that also names the thing and says what to do with it, in a tag by the pointer */
 export const tipOver = (title: string, hint: string) => ({

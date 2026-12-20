@@ -45,6 +45,7 @@ import { getEdit } from '@/shops/grill/edit'
 import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
 import { warmLater } from '@/scene/render/Prewarm'
 import { FLASH_NOW } from '@/scene/effects/lightning'
+import { setCursor } from '@/scene/interact/cursors'
 
 /**
  * The staff room upstairs (二樓員工休息室兼宿舍, blender/dorm.py; item 325, the owner's, 2026-11-18: 「然後捏個2F小房間，會切換場景，可以上樓
@@ -171,13 +172,13 @@ function roomThing(tip: () => Parameters<typeof setTip>[0], go: () => void, alt?
     const mine = !behindSomeone(e)
     if (mine === on) return
     on = mine
-    document.body.style.cursor = on ? 'pointer' : ''
+    setCursor(document.body, on ? 'point' : '')
     if (on) setTip(tip())
   }
   return {
     onPointerOver: point,
     onPointerMove: point,
-    onPointerOut: () => { if (!on) return; on = false; document.body.style.cursor = ''; setTip(null) },
+    onPointerOut: () => { if (!on) return; on = false; setCursor(document.body, ''); setTip(null) },
     onClick: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; go() },
     // (a right click, where it does something else (the television's next channel, items 612, 613))
     ...(alt ? { onContextMenu: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; alt() } } : {}),

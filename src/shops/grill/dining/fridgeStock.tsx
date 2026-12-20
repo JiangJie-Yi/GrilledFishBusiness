@@ -13,6 +13,7 @@ import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { TIP_AXIS, SPIN_AXIS, TIP_Q, SPIN_Q, ROLL_R, LEAN_AXIS, TUMBLE_Q, TUMBLE_UP, SLIDE_FRICTION, BOUNCE_KEEP, THROW_X, THROW_Z, LIFT_BOX, LIFT_AT, SHELF_TILT, riseAt, SLIDE_S, bakedShelves, drinkName, floorAt, breakBottle, KIND_OF } from './drinkKinds'
 import { rankStep, shelfTall, shelfSize, shelfLayout } from './shelves'
 import { DrinkBottle, DrinkBottleLite } from './bottles'
+import { setCursor } from '@/scene/interact/cursors'
 
 /** (item 1618) what of the stock a fridge's drawing shows: the drink at each of its places, and what's out of it (on the floor, on a table,
  * in a hand). It's drawn again only as this changes: a count going down or up (a customer's drink taken, the stocker's put in) is the
@@ -485,8 +486,8 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
       {FRIDGE_STOCK.units[n].map((row, r) => row.map((id, k) => id && (
         <group key={`${r}-${k}`} ref={reg(`${r}-${k}`)} name={`drink-${n}-${r}-${k}`}
           position={slotAt(r, k).toArray()} onPointerDown={(ev) => begin({ kind: 'slot', r, k }, ev)}
-          onPointerOver={(ev) => { ev.stopPropagation(); if (doorOpen()) { document.body.style.cursor = 'pointer'; setHover(`${r}-${k}`); setRaised(`${r}-${k}`) } aimTip(ev); setTip({ title: drinkName(id), hint: doorOpen() ? '拖出來，放到桌上或客人面前' : '先點櫃門打開' }) }}
-          onPointerOut={() => { document.body.style.cursor = ''; setHover((h) => (h === `${r}-${k}` ? null : h)); setTip(null) }}>
+          onPointerOver={(ev) => { ev.stopPropagation(); setCursor(document.body, doorOpen() ? 'grab' : 'no'); if (doorOpen()) { setHover(`${r}-${k}`); setRaised(`${r}-${k}`) } aimTip(ev); setTip({ title: drinkName(id), hint: doorOpen() ? '拖出來，放到桌上或客人面前' : '先點櫃門打開' }) }}
+          onPointerOut={() => { setCursor(document.body, ''); setHover((h) => (h === `${r}-${k}` ? null : h)); setTip(null) }}>
           {/* (what the pointer finds: the bottle's size, unseen) */}
           <mesh position-y={shelfTall(id) / 2} visible={false}><boxGeometry args={[shelfSize(shelves[r].ids[k])[0] + shelfLayout(n, r).gap * 0.9, shelfTall(id) + 0.02, 0.06]} /></mesh>
           {/* (pointed at, or carried: the very bottle on the shelf (the shelf's own, not a finer one: the owner's, 2026-11-10: it changed under
@@ -515,7 +516,7 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
       {FRIDGE_STOCK.out.map((o, i) => o.unit === n && (
         <group key={o.uid ?? `o${i}-${o.id}`} ref={(g) => { if (g) STRAY.drawn.set(o, g); else if (!FRIDGE_STOCK.out.includes(o)) STRAY.drawn.delete(o) }}
           name={`drink-out-${n}-${i}`} position={[o.x, 0, o.z]} onPointerDown={(ev) => begin({ kind: 'out', i: FRIDGE_STOCK.out.indexOf(o) }, ev)}
-          onPointerOver={(ev) => { document.body.style.cursor = 'grab'; glowOnly(ev.eventObject); aimTip(ev); setTip({ title: drinkName(o.id), hint: '拖曳移動，放回櫃子或遞給客人' }) }} onPointerOut={(ev) => { document.body.style.cursor = ''; glowLeave(ev.eventObject); setTip(null) }}>
+          onPointerOver={(ev) => { setCursor(document.body, 'grab'); glowOnly(ev.eventObject); aimTip(ev); setTip({ title: drinkName(o.id), hint: '拖曳移動，放回櫃子或遞給客人' }) }} onPointerOut={(ev) => { setCursor(document.body, ''); glowLeave(ev.eventObject); setTip(null) }}>
           <DrinkBottle id={o.id} wet />
         </group>
       ))}

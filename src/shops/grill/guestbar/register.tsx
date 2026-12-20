@@ -44,6 +44,7 @@ import { dateAt } from '@/game/world/clock'
 import { tl } from '@/data/i18n'
 import { FOLK_FIT } from './decorTex'
 import { PEOPLE_SCALE } from './fixedSizes'
+import { setCursor } from '@/scene/interact/cursors'
 
 /** the boxes on the till's low shelf, each its own piece, and its name in the developer panel */
 const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀紙捲'], ['coasters', '杯墊'], ['chopsticks', '割箸']] as const
@@ -656,7 +657,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     showKeyTip(on ? 'DRAWER_KEY' : null, lang)
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
     const el = ev.target as HTMLElement | null
-    if (el?.style) el.style.cursor = on || POINTER_HINT.hand ? 'pointer' : ''
+    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
   }
   const setDrawerHover = (on: boolean, ev: Event) => {
     if (drawerHover.current === on) return
@@ -665,7 +666,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     setTip(on ? { title: tl(lang, '收銀抽屜', 'レジのドロア', 'Till drawer'), hint: tl(lang, '點一下拉開／推回（上鎖時拉不開）', 'クリックで開閉（施錠中は開かない）', 'Click to open / close (won’t open locked)') } : null)
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
     const el = ev.target as HTMLElement | null
-    if (el?.style) el.style.cursor = on || POINTER_HINT.hand ? 'pointer' : ''
+    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
   }
   const cash = useRef<THREE.Group>(null)
   const tender = useRef<THREE.Group>(null)
