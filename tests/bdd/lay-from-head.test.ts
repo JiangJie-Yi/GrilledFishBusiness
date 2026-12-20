@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BREATH_UP, LIE_FROM, STOP_S, STRAIGHT_S, WALK_RAMP, edgeUp, lieLift, straightBow, walkAlong } from '@/game/staff/layFromHead'
+import { BREATH_UP, LIE_BARE, LIE_FROM, LIE_TILT, LIE_UP, STOP_S, STRAIGHT_S, WALK_RAMP, edgeUp, lieLift, lieTiltOf, straightBow, walkAlong } from '@/game/staff/layFromHead'
 import { soleUp } from '@/game/staff/doorSteps'
 import { LAY_S, layBeat } from '@/game/staff/bossStamina'
 import { FUTON } from '@/shops/grill/bar'
@@ -29,6 +29,12 @@ const BREATHING: [number, number][] = [[-0.02, 2.6], [0, 1.1], [0.02, -1.2]]
 const STIRRING: [number, number | null, number][] = [[0, 5.8, 6.5], [0.05, 4.9, 6.4], [0.1, 3.2, 6.5], [0.125, 1.9, 6.3], [0.15, 0.7, 6.1],
   [0.175, null, 5.9], [0.25, null, 5.4], [0.3, null, 3.4], [0.35, null, 1.5], [0.375, null, 5], [0.5, null, 4.9], [0.625, null, 1.4],
   [0.65, null, 2.3], [0.7, null, 4.3], [0.8, null, 5.8], [0.825, 0.5, 6], [0.85, 1.4, 6.2], [0.9, 3.7, 6.5], [1, 5.9, 6.5]]
+// (item 1616) as LYING, bare-headed in his nightwear (item 1568: his tenugui off), short of flat by LIE_BARE's tilt: the least of him (his
+// body over the futon, the hair at the back of his head over the pillow), cm, with none of lieLift (tests/e2e/_head1616c.mjs's LIE sweep:
+// the game stopped as he lies back, his beat's time stepped by 0.02 s)
+const LYING_BARE: [number, number][] = [[0, 0.7], [0.204, 0.7], [0.394, 0.7], [0.445, 0.2], [0.497, -0.8], [0.549, -1.8], [0.6, -2.7],
+  [0.65, -3.5], [0.699, -4.2], [0.746, -4.8], [0.791, -5.3], [0.833, -5.7], [0.871, -6], [0.905, -6.2], [0.935, -6.4], [0.959, -6.5],
+  [0.979, -6.6], [0.999, -6.7], [1, -6.9]]
 /** his breath (Boss's br) STIRRING was measured at; how much nearer the quilt's top his chin and his chest come for each of br (cm: 2.9 and
  * 3.4 for 0.02, tests/e2e/_lie1475.mjs); how much of QUILT_RISE's `up` there is over his chin (its end) and over his chest */
 const STIR_BR = -0.0118, CHIN_BY_BR = 145, CHEST_BY_BR = 170, AT_CHIN = 1, AT_CHEST = 0.9
@@ -122,6 +128,25 @@ feature('老闆晚上從被子頭那端鋪被、走上去坐下（第 1475 項�
         expect(chest - CHEST_BY_BR * (br - STIR_BR) + more * AT_CHEST).toBeGreaterThan(0.3)
       }
     })
+  })
+
+  scenario('穿睡衣、沒綁頭巾時躺平一點、低一點，後腦勺的頭髮靠在枕頭上（第 1616 項，店主「老闆的頭有點浮空」）', ({ then, and }) => {
+    then('綁著頭巾（沒換睡衣就睡）照第 1475 項的角度與高度', () => {
+      expect(lieTiltOf(false)).toBe(LIE_TILT)
+      for (const legs of [0, 0.5, 1]) for (const back of [0, 0.4, 0.7, 1]) expect(lieLift(legs, back, false)).toBe(lieLift(legs, back))
+      expect(lieLift(1, 1)).toBeCloseTo(LIE_UP, 12)
+    })
+    and('沒綁頭巾躺得比較平、抬得比較低', () => {
+      expect(lieTiltOf(true)).toBe(LIE_BARE.tilt)
+      expect(LIE_BARE.tilt).toBeGreaterThan(0)
+      expect(LIE_BARE.tilt).toBeLessThan(LIE_TILT)
+      expect(lieLift(1, 1, true)).toBeLessThan(lieLift(1, 1, false))
+    })
+    and('坐下的那段兩種一樣（只差躺下去的那段）', () => {
+      for (const legs of [0, 0.25, 0.5, 0.75, 1]) for (const back of [0, LIE_FROM]) expect(lieLift(legs, back, true)).toBeCloseTo(lieLift(legs, back, false), 12)
+    })
+    and('往後躺的每一刻，身體在墊被上、頭在枕頭上', () => { for (const [back, cm] of LYING_BARE) expect(cm + lieLift(1, back, true) * CM, `back ${back}`).toBeGreaterThan(0.3) })
+    and('躺好時頭離枕頭不到 2 公分（不浮起來；以前頭髮離枕頭 13.1 公分）', () => { expect(LYING_BARE.at(-1)![1] + lieLift(1, 1, true) * CM).toBeLessThan(2) })
   })
 
   scenario('鋪好被子接著走上去（沒有放枕頭那拍）', ({ then }) => {

@@ -11,6 +11,7 @@ import { FloorCover } from '@/app/sceneParts'
 import { GameClock, NextDayButton } from '@/ui/hud/GameClock'
 import { DayGoal } from '@/ui/hud/DayGoal'
 import { CrowdChip } from '@/ui/hud/CrowdChip'
+import { AutoSaveTag } from '@/ui/hud/AutoSaveTag'
 import { PREP_AT } from '@/app/timing'
 import { pauseTagShown } from '@/game/world/pause'
 import { TOOL_PAGE } from '@/scene/interact/toolPage'
@@ -83,17 +84,19 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
         }
       }}
         aria-pressed={ai} title={UI[lang].aiLabel}>
-        {/* (item 1610, the owner's 「Button 都要加入 icon」: the shop's lantern over its word, lit while it's open (orders.css); closing up, its
-            four characters two over two under a smaller lantern, as a sign's stacked words (in Japanese 閉店準備, in English Closing: the round
-            sign's room)) */}
+        {/* (item 1610, the owner's 「Button 都要加入 icon」: the shop's lantern, lit while it's open (orders.css); the word that was under it
+            (營／閉, On／Off) taken off in item 1644 (the owner's 「紅框內的字或圖拿掉」). Closing up, its four characters two over two under a
+            smaller lantern, as a sign's stacked words (in Japanese 閉店準備, in English Closing: the round sign's room): kept, as the x2 is, for
+            it says the click took, the shop shutting once those in have gone) */}
         {ai && closing
           ? <><Glyph id="lantern" size={12} /><span className="ai-long">{tl(lang, '準備', '閉店', 'Closing')}{lang !== 'en' && <><br />{tl(lang, '閉店', '準備', '')}</>}</span></>
-          : <><Glyph id="lantern" size={15} /><span>{ai ? UI[lang].shopOpen : UI[lang].shopClosed}</span></>}
+          : <Glyph id="lantern" size={22} />}
       </button>
       {/* (each round button says what it does as the pointer rests on it (item 273): these three only told a screen reader) */}
       <button type="button" className="lang-toggle" onClick={toggleLang} aria-label={UI[lang].langLabel} title={UI[lang].langLabel}>
-        {/* (item 1610: the globe over the language it goes to) */}
-        <Glyph id="globe" size={15} /><span>{UI[lang].lang}</span>
+        {/* (item 1610: the globe; the language it goes to, that was under it, taken off in item 1644: the pointer's tip says it. Item 1660,
+            the owner's 「icon都太小了，且語系要用文字」: the language it's in now, in a word, not the globe) */}
+        <span className="lang-word" aria-hidden="true">{tl(lang, '中', '日', 'EN')}</span>
       </button>
       {/* (the cover over the move up to the room upstairs and back down (item 350)) */}
       <FloorCover go={floorGo} lang={lang} />
@@ -138,10 +141,13 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
       {pauseTagShown(editOn, TOOL_PAGE) && (
         <div className="pause-tag" role="status"><Glyph id="pause" size="1.05em" /><span>{tl(lang, '遊戲暫停', 'ゲーム一時停止', 'Game paused')}</span></div>
       )}
+      {/* (item 1671, the owner's 「左上角LOGO下方會轉圈提示，icon+自動存儲中..」: the save point's tag under the sign as a day's end is saved,
+          up a moment (ui/kit/saveStore shows it; it reads its own store, nothing here drawn again for it)) */}
+      <AutoSaveTag lang={lang} />
       <button type="button" className={`speed-toggle${speed > 1 ? ' is-on' : ''}`} onClick={() => setSpeed((v) => (v > 1 ? 1 : 2))}
         aria-pressed={speed > 1} title={tl(lang, '快速 ×2', '早送り ×2', 'Fast ×2')}>
         {/* (item 1610: its ▶▶ there on too, over the ×2, as the shop's lantern over its word) */}
-        <Glyph id="fast" size={speed > 1 ? 14 : 16} />{speed > 1 && <span>×2</span>}
+        <Glyph id="fast" size={speed > 1 ? 17 : 22} />{speed > 1 && <span>×2</span>}
       </button>
     </>
   )

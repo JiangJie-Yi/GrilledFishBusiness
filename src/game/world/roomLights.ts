@@ -90,8 +90,10 @@ export const shadowSoft = (night: boolean, rain = 0) => (night ? 5 : 12) + RAIN_
  * own light goes */
 export const RAIN_SHADOW = 0.6, RAIN_SOFT = 10, RAIN_SUN = 0.4
 const rainOf = (r: number) => Math.min(1, Math.max(0, r))
-/** (item 834) the key light's strength under rain, of its own */
-export const keyUnderRain = (rain: number) => 1 - RAIN_SUN * rainOf(rain)
+/** (item 1686) how much more of it goes in a typhoon's wind, its clouds the darker the harder it blows */
+export const WIND_SUN = 0.25
+/** (item 834) the key light's strength under rain, of its own; (item 1686) less again in a typhoon's wind (`wind` 0..1, windNow's, eased) */
+export const keyUnderRain = (rain: number, wind = 0) => 1 - RAIN_SUN * rainOf(rain) - WIND_SUN * rainOf(wind)
 /**
  * Where the key light shines from (a unit vector toward it). By day the sun high (about 55 degrees) out past the round window (item 378: it
  * was straight overhead, every shadow right under what cast it, and the day read as flat): its shadows thrown a little across the floor,

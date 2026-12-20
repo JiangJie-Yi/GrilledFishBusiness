@@ -4,22 +4,22 @@ import { paused, GAME_SPEED } from '@/scene/kit/speed'
 import { DISHES } from '@/data/menu'
 import { buyerIn, keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK } from '@/game/world/shopState'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
 import { keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
 import { isSupply, supplyName } from '@/game/stock/supplies'
-import { UI, nameIn } from '@/data/i18n'
+import { UI } from '@/data/i18n'
+import { ingredientName } from '@/data/storage'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
 import { buyingNow, isLate, lastCall, hoursEnd, crewPay, tallyPay } from '@/game/world/hours'
 import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
-import { BOSS_FATIGUE_KEY, METER_KEY } from '@/app/keys'
 import { autoWants, onShift } from '@/game/staff/shifts'
-import { TILL_STATE, UTILITY, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
+import { TILL_STATE, UTILITY, METER_LIVE, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, talkersOf } from '@/game/staff/commute'
@@ -27,10 +27,10 @@ import { atCounter, chairFirst, counterOrder } from '@/game/staff/counterCrew'
 import { COUNTER_CREW, PAYING } from '@/shops/grill/till/paying'
 import { comingAfter, comingLater, crewChange, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
 import { businessDay } from '@/game/world/weather'
-import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF } from '@/data/commuteLines'
+import { LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
-import { meterAdd, energyOver, nextDay } from '@/game/money/utilities'
+import { meterAdd, energyOver, nextDay, USES, type Use } from '@/game/money/utilities'
 import { getLights } from '@/scene/render/lightsStore'
 import { getBgmOff } from '@/ui/kit/bgmStore'
 import { FREEZER_TEMP, FREEZER } from '@/shops/grill/decor/Decor'
@@ -72,8 +72,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   useEffect(() => {
     const id = window.setInterval(() => {
       if (paused()) return
-      const { cash, menuBy, hired, active, lang } = restockRef.current
-      let money = cash
+      const { budget, menuBy, hired, active, lang } = restockRef.current
+      // (item 1645: past nought, on the suppliers' credit down to the line where it closes (game/money/economy's stockBudget))
+      let money = budget
       for (const d of DISHES) {
         // (item 1100: the keeper in the shop just now, the shop open and they clocked in and not gone home (game/stock/stocker's keeperIn),
         // not just one hired: after the night's shut their rounds went on all night in their name. With none in, nothing's thrown out or
@@ -96,7 +97,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const tossed = Object.keys(stockRef.current).filter((k) => !isSupply(k) && !keepsDry(k)).map((k) => [k, tossRef.current(k)] as const).filter(([, n]) => n > 0)
         if (tossed.length && DISHES[active].id === d.id) talk('stock', UI[lang].tossed(personName(keeper ?? buyer, lang), tossed.map(([k, n]) => {
           const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
-          return `${(it ? nameIn(lang, it) : null) ?? k} ${n}`
+          return `${(it ? ingredientName(it, lang) : null) ?? k} ${n}`
         }).join('、')))
         // (item 787: bought only from an hour and a half before the hours (game/hours' buyingNow); the rest of the day what's gone off is thrown
         // out and nothing bought: from six in the morning on the chilled was bought at once, half gone by the opening and out the morning after)
@@ -118,9 +119,10 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           return next
         })
         if (DISHES[active].id === d.id) {
+          // (item 1665: what's ordered in, as the stock's cards name it: the ingredient, 鮮蝦 not 蝦串)
           const names = Object.entries(buy).map(([k, n]) => {
             const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
-            return `${(it ? nameIn(lang, it) : null) ?? supplyName(k, lang) ?? k} ${n}`
+            return `${(it ? ingredientName(it, lang) : null) ?? supplyName(k, lang) ?? k} ${n}`
           })
           talk('stock', UI[lang].restocked(personName(buyer, lang), names.join('、')))
           // (the manager's put through from the counter: said over his head, the stool's tablet to it at once (guestbar/register))
@@ -152,10 +154,10 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const hours = GAME_SPEED.value * 5 / 60
         const busy = (guestsRef.current[aiRef.current.shop] ?? []).some((g) => g.state === 'waiting')
         const f = aiRef.current.ai ? bossTire(BOSS_BODY.fatigue, hours, busy, LATE.on) : bossRest(BOSS_BODY.fatigue, hours, BOSS_BODY.bed === 'asleep')
+        // (item 1671: kept at the save points with the rest of the game (device's), not as it changes)
         if (Math.abs(f - BOSS_BODY.fatigue) > 1e-6) {
           BOSS_BODY.fatigue = f
           setBossFatigue(Math.round(f * 10) / 10)
-          try { localStorage.setItem(BOSS_FATIGUE_KEY, f.toFixed(2)) } catch { /* (storage blocked) */ }
         }
       }
       if (fifth) setHired((h) => {
@@ -221,7 +223,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         }
         // (item 1393: on past midnight if it's still not opened, till closing time (handover's gettingReady): it ended at midnight, everyone
         // in gone at once)
-        const readying = !opened && gettingReady(c.day, c.minute, lastOpenDay.current, prepRef.current) && PREP_CREW.day === dutyDay(false)
+        // (item 1645: not on a night the auto-run's called off (app/domains/autoPilot): those in for it off home, as at closing time)
+        const readying = !opened && NIGHT_OFF.day !== businessDay(c.day, c.minute) && gettingReady(c.day, c.minute, lastOpenDay.current, prepRef.current)
+          && PREP_CREW.day === dutyDay(false)
         const begins = readying && !prepRef.current
         if (begins) {
           PREP_CREW.at = times()
@@ -297,7 +301,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           for (const x of prepSaid.current) if (LATE_IN.has(x) === late) before++
           prepSaid.current.add(id)
           const said = before < 2 && !id.startsWith('house-')
-          if (said) sayStaff.current(id, first ? NEW_HERE : OPEN_HOME, PREP_CREW.day, before)
+          // (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」: they still come in, their pay owed or not, and say so)
+          const owed = owedLines(restockRef.current.hired[aiRef.current.shop]?.[id]?.unpaid)
+          if (said) sayStaff.current(id, first ? NEW_HERE : owed ?? OPEN_HOME, PREP_CREW.day, before)
           if (readying) closedArrive(id, said, talkIn)
         }
         let came = 0
@@ -345,9 +351,20 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // (and the toilets' washstand taps, turned on by hand and left running)
       for (const w of [TOILETS.m, TOILETS.f]) if (w.tap) { uses.wcTap = (uses.wcTap ?? 0) + k; pour(DRAIN_FLOW, 'wcTap', k / 60) }
       // (and the power drawn over the tick's k minutes of the game's clock (item 210: drawn over k seconds, a sixtieth of it))
-      const m = meterAdd(meterRef.current, energyOver(k * 60, { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: fire.current > 0, music: !getBgmOff(),
-        freezerSet: FREEZER_TEMP.set, freezerOpen: FREEZER.open, fridgeOpen: CUBBY_OPEN.left || CUBBY_OPEN.right }), uses)
+      const drawn = energyOver(k * 60, { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: fire.current > 0, music: !getBgmOff(),
+        freezerSet: FREEZER_TEMP.set, freezerOpen: FREEZER.open, fridgeOpen: CUBBY_OPEN.left || CUBBY_OPEN.right })
+      const m = meterAdd(meterRef.current, drawn, uses)
       meterRef.current = m.meter
+      // (items 1715, 1716: for the meters on the wall and in the yard: the month's meter, the power drawn just now, the water run this tick a
+      // minute of the game's clock)
+      if (k > 0) {
+        let kwh = 0, litres = 0
+        for (const v of Object.values(drawn)) kwh += v
+        for (const u in uses) litres += (uses[u as Use] ?? 0) * USES[u as Use].litres
+        METER_LIVE.watts = (kwh * 3600 * 1000) / (k * 60)
+        METER_LIVE.lpm = litres / k
+      }
+      METER_LIVE.meter = m.meter
       if (m.cost > 0) st5.utility += m.cost
       // (booked every fifth second, together: one redraw)
       if (fifth) {
@@ -358,8 +375,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         st5.wage = 0; st5.utility = 0; st5.overtime = 0; st5.night = 0
       }
       meterTick.current++
+      // (item 1671: the meter kept at the save points with the rest of the game (device's), not every 15 s)
       if (meterTick.current % 5 === 0) setMeterShown(m.meter)
-      if (meterTick.current % 15 === 0) { try { localStorage.setItem(METER_KEY, JSON.stringify(m.meter)) } catch { /* (not kept) */ } }
     }, 1000)
     return () => window.clearInterval(id)
   }, [guestsRef, aiRef, setBossFatigue, setHired, langRef, pairsNow, newDay, lastOpenDay, crewDayRef, prepRef, prepSaid, restockRef, sayStaff, setCrewDay, setPrep, wantedRef, lastCallSay, crowdWas, crowdSay, hoursOver, meterRef, fire, meterTick, setMeterShown, book])
@@ -368,6 +385,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
     if (!ai) return
     const d = nextDay(meterRef.current)
     meterRef.current = d.meter
+    METER_LIVE.meter = d.meter
     if (d.charge) book('utility', d.charge)
     UTILITY.uses.mop = (UTILITY.uses.mop ?? 0) + 1
     // (the mop's bucket emptied down the drain at the back (item 764))

@@ -5,6 +5,8 @@ import * as THREE from 'three'
 import { unlitShade } from '@/game/world/roomLights'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { getLights } from '@/scene/render/lightsStore'
+import { useFlare } from '@/scene/effects/lightFlare'
+import { FLARE } from './lampFlares'
 import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio } from '@/scene/render/studio'
 import { MOUTH_GLOW } from '@/shops/grill/dining/storeRoom'
@@ -16,7 +18,9 @@ import { GLOW } from '@/shops/grill/dining/shrine'
  * room's top. (Item 1620, the owner's 「抽油煙管要銀色，稍微大一些、不規則。」: galvanized sheet steel, its spangle faint in it, soot round its
  * mouth and grease run down from a few of its joints; 18% bigger, the hood 48.7 cm across its rolled mouth (41.3 it was); put up by hand a
  * piece at a time, as a real one is: five pieces of uneven lengths and a little uneven widths, two gored elbows jogging it 17 cm aside on its
- * way up, the hood beaten out a little out of round, its rim a little wavy, dented.) The hearth's lamp is in its hood, as a yakiniku hood's
+ * way up, the hood beaten out a little out of round, its rim a little wavy, dented.) (Item 1643, the owner's 「你還是改直的好了，要銀色」
+ * 「量的」(亮的), a shot of that dark grey duct jogging up in an S: straight up, no elbows, the plate right over the hood; polished stainless
+ * steel, bright, a faint hairline grain, only a thin ring of soot under the hood's rim, no grease, no dents, no mallet's marks.) The hearth's lamp is in its hood, as a yakiniku hood's
  * lamp is (item 1338's: the room's warm spot, app/Scene's, hangs in its bulb, HEARTH_LAMP, each frame): its bulb
  * where the lamp's was (1.56 over the kitchen's floor, the hearth lit as it was, its cone and strength the same), in the middle of the hood's
  * mouth, the mouth 3.4 cm under it. The smoke over the fire is drawn up into the hood (HEARTH_HOOD; app/Scene's Steam `hood`).
@@ -34,16 +38,18 @@ const BULB_AT = 0.034
 /** the hood's mouth's radius, inside its rolled rim (the smoke drawn in narrows to it): 0.194 it was, 18% bigger now (item 1620) */
 const HOOD_R = 0.229
 /** the duct turned so its pictures' seam is at its back, away from the grill's view (its camera from the duct (0.48, 0.88) in the world, the
- * overview's (0.98, 0.18): away from that one too), and (item 1620) its jog across both views: to the right in each, a little away from the
- * grill view's camera, a little toward the overview's; the model's +z toward the grill view's camera */
+ * overview's (0.98, 0.18): away from that one too); the model's +z toward the grill view's camera. (Item 1620's jog it turned across both
+ * views; straight since item 1643, the turn only keeps the seam at its back) */
 const TURN = 0.5
 
-/** (item 1620) galvanized sheet steel, a matte silver: the studio's light in it as the room's lamps are (scene/render/studio), as the copper's
- * was (seen from over it, as the overview sees it, a dull toon metal is a dark disc); its picture the zinc's spangle, the soot, the grease
- * and the shut-in shade baked in, its relief the normal map (beads, the elbows' seams, lock seams, screws, rivets, the mallet's marks, dents).
- * The copper's program (a standard material with its picture, its relief and the studio): only its numbers changed */
-const GALV = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.8, roughness: 0.42, envMapIntensity: 0.9 })
-reflectStudio(GALV)
+/** (item 1643) polished stainless steel, a bright silver: the studio's light in it as the room's lamps are (scene/render/studio), as the
+ * copper's was (seen from over it, as the overview sees it, a dull toon metal is a dark disc); smoother than item 1620's galvanized (0.42),
+ * so the studio's lights are sharp streaks down it, and a little less metal (0.8), so the room's own light still shows on it where the
+ * studio's is low (item 1620's read as a dark grey); its picture the steel's hairline, the soot under its rim and the shut-in shade baked
+ * in, its relief the normal map (beads, lock seams, screws, rivets). The copper's program (a standard material with its picture, its
+ * relief and the studio): only its numbers changed */
+const STEEL = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.7, roughness: 0.22, envMapIntensity: 1.25 })
+reflectStudio(STEEL)
 /** its inside (the hood's inner face, its grease filter, the bulb's stem and the opal bulb), lit warm by the bulb, the room's unlit grey with
  * it out (its own, set as it's lit); its faces turned so it's drawn from behind, as the lamp's inside was (the same program) */
 const INSIDE = new THREE.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false, side: THREE.BackSide })
@@ -83,8 +89,8 @@ function ductParts(scene: THREE.Group) {
     const src = m.material as THREE.MeshStandardMaterial
     if (m.name === 'DuctBody') {
       // (its pictures from the model, the normal map's scale as the loader set it (its y turned for the glTF's frame))
-      if (!GALV.map) { GALV.map = src.map; GALV.normalMap = src.normalMap; GALV.normalScale.copy(src.normalScale); GALV.needsUpdate = true }
-      m.material = GALV
+      if (!STEEL.map) { STEEL.map = src.map; STEEL.normalMap = src.normalMap; STEEL.normalScale.copy(src.normalScale); STEEL.needsUpdate = true }
+      m.material = STEEL
     } else m.material = INSIDE
     m.castShadow = false
     m.receiveShadow = false
@@ -110,6 +116,8 @@ function HearthLampImpl() {
   /** how lit it is (0 out .. 1 lit), eased as the spot's light is; and what its colours were last set for */
   const lit = useRef(getLights().on ? 1 : 0)
   const shown = useRef(-1)
+  // (item 1712: its glow and star to the eye, seen up into the hood's mouth)
+  useFlare(glow, FLARE.hood, () => lit.current)
   useFrame((_, dt) => {
     const m = mark.current
     if (m) { m.getWorldPosition(HEARTH_LAMP.at); HEARTH_LAMP.set = true }

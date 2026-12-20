@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { EditBlock } from '@/shops/grill/editor/Movable'
-import { BAR_GATES, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE } from '@/shops/grill/bar'
+import { BAR_GATES, GRILL_COUNTERS, ROAST_OFFSET, GRILL_SCALE } from '@/shops/grill/bar'
 import { BarGate } from './barGate'
 import { BarTop, LIP_TRIM, lipCorner, BarLip } from './barTop'
 import { BarCounter } from './barCounter'
@@ -18,7 +18,7 @@ function BarImpl() {
   // counter's near end)
   // (and one top over both, in one piece round the corner, its edges rounded and flush where they meet)
   return (
-    <group position={GRILL_OFFSET} scale={GRILL_SCALE}>
+    <group position={ROAST_OFFSET} scale={GRILL_SCALE}>
       {/* (the counters, their top and their drawers stand in edit mode's way: a press on them doesn't go on through to the kitchen floor
           behind (the owner's, 2026-11-15: the bar top beside a pair of chopsticks chose the charcoal sack)) */}
       <EditBlock>

@@ -30,6 +30,8 @@ export const recoverShare = (streak: number) => RECOVER[Math.min(Math.max(0, str
 /** (`bond`: their feeling for the owner, `low` how many days running it's been low, `praised` the business day they were last praised
  * (game/affinity, item 323)) */
 export type Rota = { fatigue: number; shift?: Shift; streak?: number; last?: number; floor?: number; bond?: number; low?: number; praised?: number
+  /** (item 1645, game/affinity's owedDays) how many days running their day's ended with the shop unable to pay its way */
+  unpaid?: number
   /** (game/affinity, item 370) NT$ an hour over (or under) what they were hired at; (game/lodging, item 361) living upstairs, the day they
    * asked to (not yet answered), the day they were last turned down or turned it down */
   raise?: number; lives?: boolean; lodgeAsk?: number; lodgeNo?: number
@@ -39,7 +41,10 @@ export type Rota = { fatigue: number; shift?: Shift; streak?: number; last?: num
   giftDay?: number; giftLast?: string; gifts?: Record<string, string>; companion?: boolean; compAsk?: number; compNo?: number
   bondLog?: BondNote[]
   /** (items 770, 796, game/afterWork) the business day of their last hour with the owner after work, and of his last word of thanks */
-  afterDay?: number; thankDay?: number }
+  afterDay?: number; thankDay?: number
+  /** (item 1694, game/staff/scold) the business days they were told off by the owner (the last SCOLD_KEEP of them), and the day of his last
+   * word of thanks to them after a rush */
+  scolds?: number[]; cheered?: number }
 /** a thing that moved someone's bond (item 696): the business day, what (praise, meal, gift, raise, cut, lodgeYes, lodgeNo, stayYes, stayNo,
  * night, day: the day's own ups and downs together), by how much, the gift if it was one */
 export type BondNote = { d: number; k: string; v: number; g?: string }

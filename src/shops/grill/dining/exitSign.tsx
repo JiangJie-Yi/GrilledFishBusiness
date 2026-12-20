@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFlare } from '@/scene/effects/lightFlare'
+import { FLARE } from '@/shops/grill/decor/lampFlares'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio } from '@/scene/render/studio'
@@ -105,10 +107,14 @@ const EXIT_SPILL = softRect(256, 160, 110, 50, 40)
  */
 /** where the exit sign's little spot is aimed: down from it and out from the wall: its pool on the floor in front, not a streak down the wall */
 const EXIT_SPOT_AIM: [number, number, number] = [0, -1.5, 0.75]
+const alwaysLit = () => 1
 export function ExitSign() {
   const lang = useDocLang()
   const gltf = useGLTF(EXIT_URL) as unknown as { scene: THREE.Group }
   const face = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.FrontSide }), [])
+  // (item 1712: its green glow and faint star to the eye, always lit (its own battery), gone edge on)
+  const flareAt = useRef<THREE.Object3D>(null)
+  useFlare(flareAt, FLARE.exit, alwaysLit)
   useEffect(() => {
     const t = exitFace(lang)
     if (!t) return
@@ -134,6 +140,7 @@ export function ExitSign() {
   return (
     <group>
       <primitive object={model} />
+      <object3D ref={flareAt} position={[0, 0, 0.004]} />
       {/* (its light: a green edge all round the pane, from a glow its own shape just behind it, and the light it throws on the wave frieze
           behind (its face 0.038 in front of it), wider and fainter; it was a round glow, orange-tinted, its bright middle hidden by the pane) */}
       <mesh position={[0, 0, -0.012]}>

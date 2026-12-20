@@ -2,7 +2,8 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import type { GuestView } from '@/game/types'
 import { type Meter, freshMeter } from '@/game/money/utilities'
-import { METER_KEY, VISITS_KEY } from '@/app/keys'
+import { METER_KEY } from '@/app/keys'
+import { keptText } from '@/ui/kit/saveStore'
 import { type Visit, keepVisits, writesReview, visitStars, REVIEW_PACKS, boughtVisits } from '@/game/guests/reputation'
 import { getClock } from '@/ui/kit/clockStore'
 import { LATE_GRIPE, gripe } from '@/shops/grill/bar'
@@ -35,17 +36,17 @@ export function useGuests(chatCore: ChatCore, viewCore: ViewCore, moneyCore: Mon
   // customers' orders as they come in, for the menu to write them down
   const [feed, setFeed] = useState<{ key: number; id: string; guest: number }[]>([])
   const feedSeq = useRef(0)
-  // the water and power: the month so far on the meter (game/utilities), kept in the browser; shown in the stock panel every few seconds
+  // the water and power: the month so far on the meter (game/utilities), kept in the browser (item 1671: at the save points, device's); shown in
+  // the stock panel every few seconds
   const meterRef = useRef<Meter>((() => {
-    try { const v = JSON.parse(localStorage.getItem(METER_KEY) ?? 'null'); if (v && typeof v.kwh === 'number' && typeof v.day === 'number') return v as Meter } catch { /* (none kept) */ }
+    try { const v = JSON.parse(keptText(METER_KEY) ?? 'null'); if (v && typeof v.kwh === 'number' && typeof v.day === 'number') return v as Meter } catch { /* (none kept) */ }
     return freshMeter()
   })())
   const [meterShown, setMeterShown] = useState<Meter>(meterRef.current)
+  // (item 1671: the visits kept at the save points with the rest of the game (device's), not as each comes)
   const addVisit = useCallback((v: Visit) => setShopVisits((vs) => {
     // (dated by the game's day, for the review's "so long ago"; and written up or not (game/reputation's writesReview, item 210))
-    const next = keepVisits([...vs, { ...v, day: v.day ?? getClock().day, wrote: v.wrote ?? writesReview(v, Math.random()) }])
-    try { localStorage.setItem(VISITS_KEY, JSON.stringify(next)) } catch { /* (not kept) */ }
-    return next
+    return keepVisits([...vs, { ...v, day: v.day ?? getClock().day, wrote: v.wrote ?? writesReview(v, Math.random()) }])
   }), [setShopVisits])
   // (a review just written: shown dropping in under the sign, its stars and a sound by how it went, for three seconds (item 320); none for
   // those there when the game's opened, nor bought ones)
@@ -72,9 +73,7 @@ export function useGuests(chatCore: ChatCore, viewCore: ViewCore, moneyCore: Mon
       setShopVisits((vs) => {
         const k = vs.map((v) => v.id).lastIndexOf(id)
         if (k < 0 || vs[k].gripes.includes(g)) return vs
-        const next = vs.map((v, i) => (i === k ? { ...v, gripes: [...v.gripes, g] } : v))
-        try { localStorage.setItem(VISITS_KEY, JSON.stringify(next)) } catch { /* (not kept) */ }
-        return next
+        return vs.map((v, i) => (i === k ? { ...v, gripes: [...v.gripes, g] } : v))
       })
     }
     return () => { LATE_GRIPE.add = gripe }
@@ -93,11 +92,7 @@ export function useGuests(chatCore: ChatCore, viewCore: ViewCore, moneyCore: Mon
       return
     }
     book('promo', pk.cost)
-    setShopVisits((vs) => {
-      const next = keepVisits([...vs, ...boughtVisits(pk.n, Math.min(0, ...vs.map((v) => v.id)) - 1, getClock().day)])
-      try { localStorage.setItem(VISITS_KEY, JSON.stringify(next)) } catch { /* (not kept) */ }
-      return next
-    })
+    setShopVisits((vs) => keepVisits([...vs, ...boughtVisits(pk.n, Math.min(0, ...vs.map((v) => v.id)) - 1, getClock().day)]))
     say(tl(lang, `買了 ${pk.n} 則好評（NT$${pk.cost.toLocaleString('en-US')}）`, `高評価を ${pk.n} 件買った（NT$${pk.cost.toLocaleString('en-US')}）`, `Bought ${pk.n} good reviews (NT$${pk.cost.toLocaleString('en-US')})`))
   }
   const buyRef = useRef(buyReviews)
