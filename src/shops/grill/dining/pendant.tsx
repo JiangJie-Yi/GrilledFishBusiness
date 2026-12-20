@@ -14,6 +14,7 @@ import { nightGlow, skyNow } from './ambient'
 import { pendantByHour } from '@/game/world/indoorTone'
 import { INK, WALL_H, ROOM_K } from './base'
 import { GLOW } from './shrine'
+import { hookRender } from '@/scene/kit/sceneHook'
 
 /**
  * A paper pendant lamp over the bar, lit. Its light is painted, not cast: a halo round the shade and a warm pool on
@@ -364,16 +365,15 @@ function lampLight(scene: THREE.Scene, eye: () => THREE.Camera) {
     }
     counted(halo, n, mh); counted(bloom, n, mb); counted(pool, n, mp); counted(ink, k, mi); counted(cord, k, mc)
   }
-  const was = scene.onBeforeRender
-  scene.onBeforeRender = function (...args) {
-    was.apply(this, args)
+  // (item 1768: hooked in beside the others, kept in through a hot update of one hooked in before it)
+  const unhook = hookRender(scene, 'onBeforeRender', (...args) => {
     // (as the eye's own camera draws: not a mirror's, nor a picture of the room drawn from elsewhere, whose draws can come in the middle of
     // the eye's and would leave the halos turned to them)
     if (args[2] === eye()) place(args[2])
-  }
+  })
   // (in development: the lamps and the drawn copies, for the probes)
   if (import.meta.env.DEV) Object.assign(window, { __lamps: { lamps: LAMPS, meshes } })
-  return { meshes, off: () => { scene.onBeforeRender = was; for (const m of meshes) { m.removeFromParent(); m.dispose() } } }
+  return { meshes, off: () => { unhook(); for (const m of meshes) { m.removeFromParent(); m.dispose() } } }
 }
 const roomLit = () => (getLights().on ? 1 : 0)
 /** a pendant lamp, an oval washi lantern, its band 鱗 or 立涌 (`band` 0 or 1; the owner's: every one the plain lantern again, the round

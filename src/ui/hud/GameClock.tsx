@@ -2,7 +2,7 @@
 // game's, the day's light coming round with it): the part of the day (the sun coming up, the sun, the sun going down, the moon), 第 3 天,
 // 14:25. Only it redraws as the minutes go by. The part of the day is a button (the owner's: to look at the shop's lights in each without
 // waiting): it moves the clock on to where the next part starts, and the room dissolves into that light.
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef } from 'react'
 import { hhmm, nextSky, skyAt, type Sky } from '@/game/world/clock'
 import { isLate } from '@/game/world/hours'
 import { businessDay, rainAt, stormAt, weatherOf } from '@/game/world/weather'
@@ -11,9 +11,6 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { Glyph } from '@/ui/art/GameIcons'
 import { setSfxMuted, useSfxMuted } from '@/scene/interact/sfx'
 import { getClock, setClock, useClock } from '@/ui/kit/clockStore'
-import { CURRENCIES, SYMBOL, type Currency } from '@/data/currency'
-import { pickCurrency, useCurrency } from '@/ui/kit/currency'
-import { usePanelSound } from '@/ui/kit/uiSound'
 
 const NAMES: Record<Sky, [string, string, string]> = {
   dawn: ['清晨', '明け方', 'Dawn'], day: ['白天', '昼', 'Day'], dusk: ['黃昏', '夕暮れ', 'Dusk'], night: ['黑夜', '夜', 'Night'],
@@ -87,7 +84,6 @@ function GameClockImpl({ lang }: { lang: Lang }) {
       {/* (past midnight: the deep night (game/hours' isLate; the owner's), the staff tiring faster, the night's crowd in) */}
       {isLate(minute) && <span className="game-clock-late" title={tl(lang, '深夜模式：員工疲勞加劇、客人換成夜間的客群', '深夜：疲れが早く、夜の客層に', 'Late night: staff tire faster, the night crowd comes in')}>{tl(lang, '深夜', '深夜', 'Late')}</span>}
       <SfxToggle lang={lang} />
-      <CurrencyPick lang={lang} />
     </div>
   )
 }
@@ -134,50 +130,5 @@ function SfxToggle({ lang }: { lang: Lang }) {
         {muted ? <path d="M10.6 6 14 9.8M14 6l-3.4 3.8" /> : <path d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.9a5.8 5.8 0 0 1 0 8.2" />}
       </svg>
     </button>
-  )
-}
-
-/** the currencies' names, for the list */
-const CUR_NAMES: Record<Currency, [string, string, string]> = {
-  NTD: ['新台幣', '台湾ドル', 'Taiwan dollar'], JPY: ['日圓', '日本円', 'Japanese yen'], USD: ['美元', '米ドル', 'US dollar'],
-}
-/**
- * The currency the sums are shown in (item 1738, the owner's 「貨幣單位可以選，有NTD、JPD、USD」), after the sound at the clock's end: its
- * symbol, a little list of the three under it as it's clicked. The books stay in NT$ (data/currency): only what's shown changes, at once
- * everywhere, and it's kept (ui/kit/currency)
- */
-function CurrencyPick({ lang }: { lang: Lang }) {
-  const cur = useCurrency()
-  const [open, setOpen] = useState(false)
-  usePanelSound(open)
-  const box = useRef<HTMLSpanElement>(null)
-  // (shut by a click anywhere else, or Esc)
-  useEffect(() => {
-    if (!open) return
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    window.addEventListener('pointerdown', away, true)
-    window.addEventListener('keydown', esc)
-    return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', esc) }
-  }, [open])
-  const label = tl(lang, '顯示的貨幣', '表示する通貨', 'Currency shown')
-  return (
-    <span ref={box} className="game-clock-cur-wrap">
-      <button type="button" className={`game-clock-cur${open ? ' is-open' : ''}`} aria-haspopup="listbox" aria-expanded={open}
-        aria-label={`${label}: ${tl(lang, ...CUR_NAMES[cur])}`} title={`${label}: ${tl(lang, ...CUR_NAMES[cur])}`}
-        onClick={() => setOpen((v) => !v)}>
-        {SYMBOL[cur]}
-      </button>
-      {open && (
-        <span className="game-clock-cur-list" role="listbox" aria-label={label}>
-          {CURRENCIES.map((c) => (
-            <button key={c} type="button" role="option" aria-selected={c === cur} className={c === cur ? 'is-on' : undefined}
-              onClick={() => { pickCurrency(c); setOpen(false) }}>
-              <b>{SYMBOL[c]}</b><span>{tl(lang, ...CUR_NAMES[c])}</span>
-            </button>
-          ))}
-        </span>
-      )}
-    </span>
   )
 }

@@ -1,21 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
-import { COUNT_MS, dropPop, readPops, subscribePops } from './spend'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { COUNT_MS } from './spend'
 import { money } from '@/data/currency'
 
-// (item 1737) what's drawn of money paid out (ui/kit/spend): the floats rising out of the buttons, and the cash counting down to what's left
-
-/** the floats, where the buttons were (fixed to the page: put in a panel's own portal) */
-export function SpendLayer() {
-  const list = useSyncExternalStore(subscribePops, readPops)
-  if (!list.length) return null
-  return (
-    <div className="spend-pops" aria-hidden="true">
-      {list.map((p) => (
-        <span key={p.id} className="spend-pop" style={{ left: p.x, top: p.y }} onAnimationEnd={() => dropPop(p.id)}>−{money(p.n)}</span>
-      ))}
-    </div>
-  )
-}
+// (item 1737) what's drawn of money paid out in a panel (ui/kit/spend): its cash counting down to what's left (item 1749: the sum itself told
+// at the cash, top right, ui/hud/CashChip)
 
 /** a sum of money that counts to its new figure (spend's COUNT_MS) rather than jumping, flashing red as it goes down; its text written
  * straight in as it counts (not drawn again by React each frame, as ui/hud/CashChip's) */

@@ -297,7 +297,10 @@
    place): a faint track, the spirit's arc from the top round, green, amber below half, red worn out) */
 .ofc-seat-spirit { position: absolute; inset: -2px; width: 44px; height: 44px; transform: rotate(-90deg); pointer-events: none; }
 .ofc-seat-spirit circle { fill: none; stroke-width: 2.6; stroke-linecap: round; }
-.ofc-seat-spirit circle:first-child { stroke: rgb(59 42 32 / 0.16); }
+/* (item 1761: first the ink rim, 18.0–19.8 px out, over the face's inked edge (to 18.8) and under the ring (from 19.2): the paper between them
+   showed as a pale line round every face; then the track) */
+.ofc-seat-spirit circle:first-child { stroke: #3b2a20; stroke-width: 1.8; }
+.ofc-seat-spirit circle:nth-child(2) { stroke: rgb(59 42 32 / 0.16); }
 .ofc-seat-spirit circle:last-child { stroke: #5fa040; transition: stroke-dasharray 0.6s ease, stroke 0.6s ease; }
 :is(.ofc-seat, .ofc-face).is-low .ofc-seat-spirit circle:last-child { stroke: #d49a2a; }
 :is(.ofc-seat, .ofc-face).is-worn .ofc-seat-spirit circle:last-child { stroke: #c4442f; }
