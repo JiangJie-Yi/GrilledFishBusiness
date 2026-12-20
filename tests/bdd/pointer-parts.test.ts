@@ -1,0 +1,108 @@
+import * as THREE from 'three'
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { partHover, type PartEvent } from '@/scene/interact/partHover'
+import { handOver, handReset, POINTER_HINT } from '@/shops/grill/bar'
+
+// (item 1763, the owner's 「你做的cursor 品質不太OK，且不直覺，請修正，而且有些應該是手卻是放大鏡。」) what the pointer shows over a model's parts,
+// and the pointing hand's count of what's under it
+
+/** a part of a model, named as the game's are (a cupboard's door, its body) */
+const part = (name: string) => Object.assign(new THREE.Object3D(), { name })
+/** R3F's event over one of them; its stop, as R3F's may, calling the model's own onPointerOut from inside it */
+const at = (o: THREE.Object3D, onStop?: () => void): PartEvent & { stopped: boolean } => {
+  const e = { object: o, stopped: false, stopPropagation: () => { e.stopped = true; onStop?.() } }
+  return e
+}
+/** a cupboard with two doors in front of its body, and what its parts showed: each over and out in turn */
+function cupboard() {
+  const body = part('Body'), doors = [part('Door0'), part('Door1')]
+  const said: string[] = []
+  const h = partHover((o) => { const i = doors.indexOf(o); return i < 0 ? null : i }, (i) => { said.push(`over ${i}`) }, (i) => { said.push(`out ${i}`) })
+  return { body, doors, said, h }
+}
+
+feature('指著一件擺設的零件：游標與提示跟著指到的那個零件（第 1763 項）', () => {
+  scenario('從櫃子本體移到門上，門要換成手與門的提示', ({ given, when, then, and }) => {
+    given('一個櫃子，指標先從本體進來', (w) => { w.c = cupboard(); w.c.h.onPointerOver(at(w.c.body)) })
+    then('本體不是能點的零件：什麼都不說、也不攔下事件（交給上層的名牌與放大鏡）', (w) => {
+      expect(w.c.said).toEqual([])
+    })
+    when('指標接著移到門上（本體還在射線上，R3F 不會再叫一次 onPointerOver，只叫 onPointerMove）', (w) => { w.e = at(w.c.doors[0]); w.c.h.onPointerMove(w.e) })
+    then('換成那扇門的：手與門的提示，事件攔下，上層的放大鏡收起', (w) => {
+      expect(w.c.said).toEqual(['over 0'])
+      expect(w.e.stopped).toBe(true)
+    })
+    and('在同一扇門上繼續移動，不會一直重來', (w) => {
+      w.c.h.onPointerMove(at(w.c.doors[0]))
+      w.c.h.onPointerMove(at(w.c.doors[0]))
+      expect(w.c.said).toEqual(['over 0'])
+    })
+  })
+  scenario('從一扇門移到另一扇、再移回本體、再離開', ({ given, when, then }) => {
+    given('指標在左邊的門上', (w) => { w.c = cupboard(); w.c.h.onPointerOver(at(w.c.doors[0])) })
+    when('移到右邊的門，再移回本體，再離開櫃子', (w) => {
+      w.c.h.onPointerMove(at(w.c.doors[1]))
+      w.e = at(w.c.body)
+      w.c.h.onPointerMove(w.e)
+      w.c.h.onPointerOut(at(w.c.body))
+    })
+    then('左門收起、右門出現；回到本體時右門收起，本體不攔事件；離開時沒有多收一次', (w) => {
+      expect(w.c.said).toEqual(['over 0', 'out 0', 'over 1', 'out 1'])
+      expect(w.e.stopped).toBe(false)
+    })
+  })
+  scenario('攔下事件時 R3F 從裡面叫了這件擺設自己的 onPointerOut', ({ given, when, then }) => {
+    given('指標從本體進來（R3F 記的是本體）', (w) => { w.c = cupboard(); w.c.h.onPointerOver(at(w.c.body)) })
+    when('移到門上，攔下事件的那一刻 R3F 收起本體那一筆，叫了 onPointerOut', (w) => {
+      w.c.h.onPointerMove(at(w.c.doors[0], () => w.c.h.onPointerOut(at(w.c.body))))
+      w.c.h.onPointerOver(at(w.c.doors[0]))
+      w.c.h.onPointerMove(at(w.c.doors[0]))
+    })
+    then('門只出現一次，沒有先收再出', (w) => {
+      expect(w.c.said).toEqual(['over 0'])
+    })
+  })
+})
+
+/** R3F's event over a thing with handOver: the canvas under it, nothing to set a pointer on in the test */
+const handAt = (o: THREE.Object3D) => ({ stopPropagation: () => {}, nativeEvent: { target: null } as unknown as Event, eventObject: o })
+
+feature('能點的東西上的手：一件只算一次（第 1763 項）', () => {
+  scenario('點了之後提示再出一次（水槽的水龍頭、洗碗機、碗盤櫃、馬桶），離開後手就收起', ({ given, when, then }) => {
+    given('場景裡的一個水龍頭，指標移上去', (w) => {
+      handReset()
+      w.scene = new THREE.Scene()
+      w.tap = new THREE.Object3D()
+      w.scene.add(w.tap)
+      handOver.onPointerOver(handAt(w.tap))
+    })
+    when('點了三下，每一下都再叫一次它的 onPointerOver（把提示換成新的），然後指標離開', (w) => {
+      for (let i = 0; i < 3; i++) handOver.onPointerOver(handAt(w.tap))
+      handOver.onPointerOut(handAt(w.tap))
+    })
+    then('指標底下沒有能點的東西了', () => {
+      expect(POINTER_HINT.hand).toBe(0)
+    })
+  })
+  scenario('指標底下的東西被拿出場景（R3F 不叫 onPointerOut）', ({ given, when, then }) => {
+    given('指標在一個盤子上，盤子被收走了', (w) => {
+      handReset()
+      w.scene = new THREE.Scene()
+      w.plate = new THREE.Object3D()
+      w.cup = new THREE.Object3D()
+      w.scene.add(w.plate, w.cup)
+      handOver.onPointerOver(handAt(w.plate))
+      w.scene.remove(w.plate)
+    })
+    when('指標移到旁邊的杯子上，再離開', (w) => {
+      handOver.onPointerOver(handAt(w.cup))
+      w.mid = POINTER_HINT.hand
+      handOver.onPointerOut(handAt(w.cup))
+    })
+    then('只算杯子一個；離開後一個都不剩', (w) => {
+      expect(w.mid).toBe(1)
+      expect(POINTER_HINT.hand).toBe(0)
+    })
+  })
+})

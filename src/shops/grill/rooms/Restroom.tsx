@@ -22,6 +22,7 @@ import { reflectStudio } from '@/scene/render/studio'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tick } from '@/scene/kit/speed'
 import { setCursor } from '@/scene/interact/cursors'
+import { partHover } from '@/scene/interact/partHover'
 
 /**
  * The toilet rooms' live parts (blender/wc.py): the washlet that lifts its lid as someone comes in and flushes as they go (the water
@@ -249,11 +250,25 @@ export function ToiletLive({ who, at }: { who: Who; at: [number, number, number]
     if (t.washAt > s.lastWash) { s.lastWash = t.washAt; meterWater('washlet') }
   })
   const isArm = (o: THREE.Object3D) => o.name.startsWith('WcArm')
+  /** what's said of what's under the pointer: the seat's panel, or the toilet (how clean it is, what a click does) */
+  const tell = (arm: boolean) => {
+    const r = TOILETS[who].room
+    if (arm) { setTip({ title: '免治馬桶操作面板', hint: '點一下：溫水洗淨' }); return }
+    setTip({ title: '免治馬桶', hint: r.clean < 0.999 ? `清潔度 ${Math.round(r.clean * 100)}%・點一下打掃` : '很乾淨・點一下沖水' })
+  }
+  /** (item 1763) whether it's the panel under the pointer just now (null: the pointer's off it): looked at again on every move, the toilet
+   * being behind the panel on the pointer's ray (R3F keeps the hover begun by the toilet, no onPointerOver for the panel: its tag the toilet's) */
+  const armAt = useRef<boolean | null>(null)
   const over = (e: Parameters<typeof handOver.onPointerOver>[0] & { object: THREE.Object3D }) => {
     handOver.onPointerOver(e)
-    const r = TOILETS[who].room
-    if (isArm(e.object)) { setTip({ title: '免治馬桶操作面板', hint: '點一下：溫水洗淨' }); return }
-    setTip({ title: '免治馬桶', hint: r.clean < 0.999 ? `清潔度 ${Math.round(r.clean * 100)}%・點一下打掃` : '很乾淨・點一下沖水' })
+    armAt.current = isArm(e.object)
+    tell(armAt.current)
+  }
+  const move = (e: { stopPropagation: () => void; object: THREE.Object3D }) => {
+    e.stopPropagation()
+    if (getEdit().on) return
+    const a = isArm(e.object)
+    if (a !== armAt.current) { armAt.current = a; tell(a) }
   }
   return (
     <group position={at}>
@@ -269,8 +284,10 @@ export function ToiletLive({ who, at }: { who: Who; at: [number, number, number]
           t.scrubAt = now()
           scrubSound(near)
         } else t.flushAt = now()
-        over(e)
-      }} onPointerOver={over} onPointerOut={(e) => { handOver.onPointerOut(e); setTip(null) }}>
+        // (its tag again, as it is now; item 1763: not its whole onPointerOver again, which counted the hand up once more each click
+        // (POINTER_HINT), and the pointing hand stayed over everything after, to the next thing that took it down)
+        tell(isArm(e.object))
+      }} onPointerOver={over} onPointerMove={move} onPointerOut={(e) => { armAt.current = null; handOver.onPointerOut(e); setTip(null) }}>
         <primitive object={parts.root} />
       </group>
       {/* the swirl on the water as it goes down */}
@@ -1326,6 +1343,13 @@ export function WashstandLive({ who }: { who: Who }) {
   })
   const onDoor = (o: THREE.Object3D) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (parts.doors.includes(q as THREE.Group)) return true; return false }
   const cabSays = () => (cab.current.open ? '點擊關上' : '點擊打開・備用的衛生紙、擦手紙與洗手乳補充包')
+  // (item 1763: the doors looked at again as the pointer goes on over the washstand (scene/interact/partHover): come on by the stand and on to
+  // its cabinet's doors in front of it, the stand was still on the pointer's ray: no hand over the doors a click opens)
+  const cabHover = useMemo(() => partHover((o) => (onDoor(o) && !getEdit().on ? 0 : null), () => {
+    setCursor(document.body, 'point')
+    for (const d of parts.doors) glowOn(d)
+    setTip({ title: '收納櫃', hint: cabSays() })
+  }, () => { setCursor(document.body, ''); for (const d of parts.doors) glowOff(d); setTip(null) }), [parts])
   const says = () => (TOILETS[who].tap ? '點一下關水' : '點一下開水（開著會一直計水費）')
   const plugSays = () => (TOILETS[who].basin.plugged ? '點一下拔起塞子（放水）' : '點一下壓下塞子（蓄水）')
   /**
@@ -1360,8 +1384,7 @@ export function WashstandLive({ who }: { who: Who }) {
         shrineDoor(cab.current.open)
         setTip({ title: '收納櫃', hint: cabSays() })
       }}
-        onPointerOver={(e) => { if (!onDoor(e.object) || getEdit().on) return; e.stopPropagation(); setCursor(document.body, 'point'); for (const d of parts.doors) glowOn(d); setTip({ title: '收納櫃', hint: cabSays() }) }}
-        onPointerOut={(e) => { if (!onDoor(e.object)) return; setCursor(document.body, ''); for (const d of parts.doors) glowOff(d); setTip(null) }}>
+        {...cabHover}>
         <primitive object={parts.root} />
       </group>
       <primitive object={parts.mirror.glass} />

@@ -697,6 +697,23 @@ export function sauceSide(c: Counter, gate: { end: 1 | -1; w: number; shift?: nu
 }
 /** things in the room that can be clicked (the toilets' doors, the shrine's omiki): how many are under the pointer */
 export const POINTER_HINT = keep(import.meta.hot, 'POINTER_HINT', { hand: 0 })
+/**
+ * (item 1763) the things handOver has counted in POINTER_HINT, each once. Its onPointerOver called again for one already counted (a click
+ * putting its tag up again through it: the sink's tap, plug and dishwasher, the plate cupboards, the toilet) had counted it again, its one
+ * onPointerOut letting one go: the hand stayed up after, over everything (the grill's own pointer too, Roasting), to the end of the day;
+ * and one taken out of the scene under the pointer (R3F calls it no onPointerOut) is let go as the next one comes or goes
+ */
+const HANDED = keep(import.meta.hot, 'HANDED', new Set<THREE.Object3D>())
+const inScene = (o: THREE.Object3D) => {
+  let q = o
+  while (q.parent) q = q.parent
+  return (q as THREE.Scene).isScene === true
+}
+const sweepHanded = () => {
+  for (const o of HANDED) if (!inScene(o)) { HANDED.delete(o); POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1) }
+}
+/** (item 1763) nothing's under the hand (edit mode's come up: the outs of what was under the pointer aren't heard while it's on) */
+export const handReset = () => { HANDED.clear(); POINTER_HINT.hand = 0 }
 /** handlers for one of those: a hand over it */
 export const handOver = {
   onPointerOver: (e: { stopPropagation: () => void; nativeEvent: Event; eventObject?: THREE.Object3D; camera?: THREE.Camera }) => {
@@ -706,7 +723,10 @@ export const handOver = {
     // (and the thing itself lights up, so it's plain which one is under the pointer; its tag stands over it)
     glowOnly(e.eventObject)
     aimTip(e)
-    POINTER_HINT.hand++
+    sweepHanded()
+    const o = e.eventObject
+    if (!o) POINTER_HINT.hand++
+    else if (!HANDED.has(o)) { HANDED.add(o); POINTER_HINT.hand++ }
     const el = e.nativeEvent.target as HTMLElement | null
     // (not over a person stood in front of it with their own pointer (item 643))
     if (el?.style && !figureCursorOn(el)) setCursor(el, 'point')
@@ -714,7 +734,9 @@ export const handOver = {
   onPointerOut: (e: { nativeEvent: Event; eventObject?: THREE.Object3D }) => {
     if (HOVER.paused) return
     glowLeave(e.eventObject)
-    POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
+    const o = e.eventObject
+    if (!o || HANDED.delete(o)) POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
+    sweepHanded()
     const el = e.nativeEvent.target as HTMLElement | null
     if (el?.style && !POINTER_HINT.hand) setCursor(el, '')
   },

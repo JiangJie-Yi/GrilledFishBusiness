@@ -50,6 +50,7 @@ import { AnchoredLight } from '@/scene/render/AnchoredLight'
 import { UCHIWA_URL, uchiwaModel } from '@/scene/people/uchiwa'
 import { tick } from '@/scene/kit/speed'
 import { setCursor } from '@/scene/interact/cursors'
+import { partHover } from '@/scene/interact/partHover'
 
 type Spot = { at: [number, number]; r: number }
 /** where each one stands (x, z) and how much room it takes */
@@ -1574,6 +1575,15 @@ function Warmer() {
     const h = SOUP.heat, n = heatNow(h, SOUP.pot)
     return `${h === 'auto' ? `自動（${n ? '有湯，弱火' : '鍋子空的，不加熱'}）` : ['關', '弱火', '強火'][h]}｜點一下切換：自動、關、弱、強`
   }
+  // (item 1763: the doors looked at again as the pointer goes on over the warmer (scene/interact/partHover): come on by its body and on to a
+  // door in front of it, the body was still on the pointer's ray: the table's name and magnifier stayed over a door a click opens)
+  const doorHover = useMemo(() => partHover((o) => { const i = doorOf(o); return i < 0 || getEdit().on ? null : i }, (i) => {
+    hovered.current = i
+    setCursor(document.body, 'point')
+    // (lit as everything that can be clicked is (the owner, 2026-11-15: "it should light when pointed at"))
+    glowOnly(model.doors[i])
+    setTip({ title: '櫃門', hint: doorSays(i) })
+  }, (i) => { glowLeave(model.doors[i]); hovered.current = -1; setCursor(document.body, ''); setTip(null) }), [model])
   const floor = GRILL_OFFSET.y - KITCHEN_DROP
   const p = new THREE.Vector3().addScaledVector(ALONG, WARMER_AT.along).addScaledVector(LAY, WARMER_AT.lay)
   return (
@@ -1587,17 +1597,7 @@ function Warmer() {
           coolerDoorSound(open.current[i], 0.35)
           setTip({ title: '櫃門', hint: doorSays(i) })
         }}
-        onPointerOver={(e: { stopPropagation: () => void; object: THREE.Object3D }) => {
-          const i = doorOf(e.object)
-          if (i < 0 || getEdit().on) return
-          e.stopPropagation()
-          hovered.current = i
-          setCursor(document.body, 'point')
-          // (lit as everything that can be clicked is (the owner, 2026-11-15: "it should light when pointed at"))
-          glowOnly(model.doors[i])
-          setTip({ title: '櫃門', hint: doorSays(i) })
-        }}
-        onPointerOut={() => { if (hovered.current >= 0) glowLeave(model.doors[hovered.current]); hovered.current = -1; setCursor(document.body, '') }} />
+        {...doorHover} />
       {/* (the warming well's knob, its dial and pilot lamp under the top's front: clicked, its heat turned on round (the owner's)) */}
       <mesh position={[0, WORK_TOP - 0.145, 0.49]} visible={false}
         onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; SOUP.heat = nextHeat(SOUP.heat); setTip({ title: '加熱座旋鈕', hint: heatSays() }) }}
@@ -2231,18 +2231,13 @@ function SakeStand() {
     window.addEventListener('pointerup', up, { once: true })
   }
   // (pointed at, a bottle shows the hand that takes it up; a full glass, that it's emptied with a click)
-  const onOver = (e: { stopPropagation: () => void; object: THREE.Object3D }) => {
-    if (getEdit().on || drag.current) return
-    const k = bottleOf(e.object)
-    if (k >= 0) {
-      e.stopPropagation()
-      setCursor(document.body, 'grab')
-      const shochu_ = k === SHOCHU_K
-      // (an empty one: whether there's a new one to be had (item 199))
-      const more = shochu_ ? (DRINK_BACK.back.shochu ?? 0) > 0 : SUPPLIES.has('Sake') !== 0
-      setTip(dryAt(k) ? { title: shochu_ ? '燒酒' : '清酒', hint: more ? `空瓶｜${shochu_ ? '拿起來從後場拿一瓶新的' : '拿起來從庫存開一瓶新的'}` : dryTip(shochu_, false, false).hint }
-        : bottleSays(k))
-    }
+  const bottleOver = (k: number) => {
+    setCursor(document.body, 'grab')
+    const shochu_ = k === SHOCHU_K
+    // (an empty one: whether there's a new one to be had (item 199))
+    const more = shochu_ ? (DRINK_BACK.back.shochu ?? 0) > 0 : SUPPLIES.has('Sake') !== 0
+    setTip(dryAt(k) ? { title: shochu_ ? '燒酒' : '清酒', hint: more ? `空瓶｜${shochu_ ? '拿起來從後場拿一瓶新的' : '拿起來從庫存開一瓶新的'}` : dryTip(shochu_, false, false).hint }
+      : bottleSays(k))
   }
   const onOut = () => { if (!drag.current) { setCursor(document.body, ''); setTip(null) } }
   const cupOf = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) { const m = /^ShochuCup(\d)$/.exec(q.name); if (m) return +m[1] } return -1 }
@@ -2257,6 +2252,8 @@ function SakeStand() {
     if (l) l.scale.y = 0.001
     stale.current = true
     drunk(i)
+    // (empty now: nothing to click, only to read about (item 1763))
+    setCursor(document.body, 'look')
   }
   /** what was poured into target `i` drunk (item 363): the first of its make a tasting, its notes written down and said, the staff to speak
    * for it; after, just drunk */
@@ -2280,24 +2277,38 @@ function SakeStand() {
     if (!full.current[0]) return
     full.current[0] = false
     drunk(0)
+    setCursor(document.body, 'look')
   }
+  // (item 1763: a full one's emptied with a click, the pointing hand; an empty one's only told about (a bottle's dragged over it to pour),
+  // the magnifier. The jug had shown the arrow; a glass neither, nor stopped there: the stand's own name went over its tag)
   const onJugOver = (e: { stopPropagation: () => void }) => {
     if (getEdit().on || drag.current) return
     e.stopPropagation()
+    setCursor(document.body, full.current[0] ? 'point' : 'look')
     setTip({ title: '德利', hint: full.current[0] ? '倒滿了｜點一下喝掉（試飲）' : '空的｜閉店時拖一支清酒到上方倒一杯' })
   }
-  const onCupOver = (e: { stopPropagation: () => void; object: THREE.Object3D }) => {
-    const c = cupOf(e.object)
-    if (c < 0 || getEdit().on || drag.current) return
+  const cupOver = (c: number) => {
     const i = targets.findIndex((t) => t.cup === c)
+    setCursor(document.body, full.current[i] ? 'point' : 'look')
     // (the owner's own glasses, for tasting (item 235, the owner's 「小酒杯放在那要怎到給客人?」): the customers' cups are at the sake station)
     setTip({ title: '燒酒杯', hint: `${full.current[i] ? '倒滿了｜點一下喝掉（試飲）' : '空的｜閉店時拖一支酒到上方倒一杯'}｜老闆試飲用，客人的酒杯在出餐口` })
   }
+  // (item 1763: the bottles and glasses looked at again as the pointer goes on over them (scene/interact/partHover): from the stand on to a
+  // bottle stood in front of it, the stand stayed under the pointer, its magnifier over a bottle to be taken up; from one bottle on to the
+  // next, the first one's tag)
+  const free = () => !getEdit().on && !drag.current
+  const standHover = useMemo(() => partHover((o) => { const k = free() ? bottleOf(o) : -1; return k >= 0 ? k : null }, bottleOver, onOut), [bottles, targets])
+  const shochuHover = useMemo(() => partHover((o): string | null => {
+    if (!free()) return null
+    const k = bottleOf(o)
+    if (k >= 0) return `b${k}`
+    const c = cupOf(o)
+    return c >= 0 ? `c${c}` : null
+  }, (p) => (p[0] === 'b' ? bottleOver(+p.slice(1)) : cupOver(+p.slice(1))), onOut), [bottles, targets])
   return (
     <group ref={group} position={SAKESTAND_AT} rotation-y={SAKESTAND_TURN} scale={SAKESTAND_SCALE} {...nameOver('酒台', '店裡賣的清酒，擺給客人看｜閉店時老闆可以試飲：拖一支倒一杯、點一下喝掉，記下風味與適合的菜｜試飲過的酒外場會推薦，加點清酒的客人變多｜營業中客人的清酒由三廚在出餐口倒')}>
-      <primitive object={obj} onPointerDown={onDown} onPointerOver={onOver} onPointerOut={onOut} />
-      <primitive object={shochu} onPointerDown={onDown} onPointerOver={(e: { stopPropagation: () => void; object: THREE.Object3D }) => { onOver(e); onCupOver(e) }}
-        onPointerOut={onOut} onClick={onCupClick} />
+      <primitive object={obj} onPointerDown={onDown} {...standHover} />
+      <primitive object={shochu} onPointerDown={onDown} {...shochuHover} onClick={onCupClick} />
       {/* (the tokkuri on the front step, poured into by hand (item 107); full, a click empties it (item 177: a customer's is poured at the sake
           station on the serving counter and carried out, not this one, out of everyone's reach)) */}
       <group ref={jug} position={JUG_AT} onClick={onJugClick} onPointerOver={onJugOver} onPointerOut={onOut}><Tokkuri /></group>
