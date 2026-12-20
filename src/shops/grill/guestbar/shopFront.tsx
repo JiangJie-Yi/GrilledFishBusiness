@@ -25,6 +25,7 @@ import { windNow } from './windNow'
 import { FLASH_HOLD, FLASH_NOW, lightningNow, strikeNow } from '@/scene/effects/lightning'
 import { thunderSound } from '@/shops/grill/sounds/restroomSound'
 import { setCursor } from '@/scene/interact/cursors'
+import { hookRender } from '@/scene/kit/sceneHook'
 
 /**
  * The shop's front over the way in (item 300, the owner's, 2026-11-17: 「玄關門的門改成，這樣。」「指屋頂」, after a picture of an izakaya's
@@ -391,7 +392,6 @@ function GenkanDoorImpl() {
   const seen = useMemo(() => new Map<THREE.Object3D, { z: number; x: number; t: number; since: number; shift: number; r: number }>(), [])
   const walkers = useMemo(() => ({ list: [] as DoorWalker[], pool: [] as DoorWalker[] }), [])
   useEffect(() => {
-    const was = scene.onBeforeRender
     // (each figure in turn by the map's own forEach, and the same function each frame: its for-of made a pair for each one (item 374))
     let g: THREE.Group | null = null, now = 0, moved = false
     const ws = walkers.list
@@ -458,8 +458,8 @@ function GenkanDoorImpl() {
     }
     // (those gone: forgotten, so one put in again is new)
     const forget = (_v: unknown, o: THREE.Object3D) => { if (!FIGURES.has(o) || !o.visible) seen.delete(o) }
-    scene.onBeforeRender = function (...args) {
-      was.apply(this, args)
+    // (item 1768: hooked in beside the others, kept in through a hot update of one hooked in before it)
+    const off = hookRender(scene, 'onBeforeRender', () => {
       g = ref.current
       if (!g) return
       g.updateWorldMatrix(true, false)
@@ -487,8 +487,8 @@ function GenkanDoorImpl() {
           DOOR_PULL.inside.copy(DOOR_PULL.at).sub(DOOR_PULL.face)
         }
       }
-    }
-    return () => { scene.onBeforeRender = was }
+    })
+    return off
   }, [scene, seen, walkers, moving, pull, pullMid])
   const soundAt = useMemo(() => new THREE.Vector3(), [])
   useFrame((_, dt0) => {

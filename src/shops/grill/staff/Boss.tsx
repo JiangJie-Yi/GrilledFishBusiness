@@ -277,6 +277,7 @@ import { tongsOpen } from '@/game/staff/tongsBeat'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { TONGS_AIM, TONGS_TIP, holdTongs, openOn, restTongs } from './bossTongs'
 import { money } from '@/data/currency'
+import { hookRender } from '@/scene/kit/sceneHook'
 
 /**
  * The owner (blender/boss.py): an Overcooked 2 cook (a big round head on a short plump body rounding off underneath, floating mitten
@@ -1936,7 +1937,7 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       mat = m.material as THREE.Material
       if (m.name === 'BossFace') face = pieces.length
       if (m.userData.towel) towels.push(pieces.length)
-      pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: boneOf(m), inked: !UNINKED.test(m.name), shadowless: HEAD.test(m.name), decal: m.name === 'BossFace' })
+      pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: boneOf(m), inked: !UNINKED.test(m.name), shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', sleeve: /^BossArm[LR]$/.test(m.name) })
       m.removeFromParent()
       m.geometry.dispose()
     }
@@ -2277,20 +2278,19 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   useEffect(() => {
     const off = eyeFold(root, () => !FOLLOW_STAND_IN.obj)
     const stack: boolean[] = []
-    const was = sceneNow.onBeforeRender, wasAfter = sceneNow.onAfterRender
-    sceneNow.onBeforeRender = function (...a) {
+    // (item 1768: hooked in beside the others (his fold before them, its undoing after), kept in through a hot update of one hooked in
+    // before it, and his own taken off a new figure of him (root) leaving those hooked in after it)
+    const offBefore = hookRender(sceneNow, 'onBeforeRender', (...a) => {
       const want = VIEW_NOW.id === 'boss' && a[2] === getThree().camera && !getEdit().on
       stack.push(want)
       for (let k = 0; k < EYE_FOLDS.length; k++) foldEye(EYE_FOLDS[k], want && EYE_FOLDS[k].mine())
-      was.apply(this, a)
-    }
-    sceneNow.onAfterRender = function (...a) {
-      wasAfter.apply(this, a)
+    }, true)
+    const offAfter = hookRender(sceneNow, 'onAfterRender', () => {
       stack.pop()
       const want = stack.length ? stack[stack.length - 1] : false
       for (let k = 0; k < EYE_FOLDS.length; k++) if (foldEye(EYE_FOLDS[k], want && EYE_FOLDS[k].mine()) && stack.length) EYE_FOLDS[k].skin.skeleton.update()
-    }
-    return () => { sceneNow.onBeforeRender = was; sceneNow.onAfterRender = wasAfter; off() }
+    })
+    return () => { offBefore(); offAfter(); off() }
   }, [root, sceneNow, getThree])
   /** the face he made last frame (a change sets off a squash and stretch) */
   /** the face his doing set last frame (before faceLife's blink, glance and mouth go over it): a new one sets off his squash (item 1072) */

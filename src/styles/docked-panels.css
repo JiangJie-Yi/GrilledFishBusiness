@@ -65,7 +65,10 @@
   .money-chip .money { color: var(--cash-ink, #4fff85) !important; text-shadow: 0 1px 2px rgb(0 0 0 / 0.55); }
   .money-chip[data-debt='light'] { --cash-ink: #ff9c94; --cash-glow: rgb(255 130 120 / 0.32); }
   .money-chip[data-debt='deep'] { --cash-ink: #ff2630; --cash-glow: rgb(255 38 48 / 0.36); }
-  .money-chip .money-cur { font-size: 0.62em; margin-right: 0.12em; letter-spacing: 0.02em; opacity: 0.85; }
+  /* (item 1756: the symbol is the currency's switch, a little pill lit as it's pointed at) */
+  .money-chip .money-cur { font-size: 0.62em; margin-right: 0.12em; padding: 1px 3px; border-radius: 5px; letter-spacing: 0.02em; opacity: 0.85; cursor: pointer; transition: background-color 120ms ease, opacity 120ms ease; }
+  .money-chip .money-cur:hover { opacity: 1; background-color: rgb(255 255 255 / 0.16); }
+  .money-chip .money-cur:focus-visible { outline: 2px solid #f6ecda; outline-offset: 1px; }
   /* (pointed at, the owner's: the glass a little lighter and the sum glowing, the chip lifted; pressed, a touch darker) */
   .money-chip:hover {
     background: linear-gradient(180deg, rgb(66 54 40 / 0.62), rgb(32 26 20 / 0.5));
