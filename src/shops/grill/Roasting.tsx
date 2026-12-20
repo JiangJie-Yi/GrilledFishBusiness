@@ -1,4 +1,6 @@
 import { KITCHEN_IDS } from '@/data/kitchenDishes'
+import { OFF_BENCH, ON_BENCH, VERDICT } from '@/data/talkLines'
+import { orderLine, sayNow } from './staff/talkNow'
 import { cookSeconds, sideAllowed } from '@/game/kitchen/station'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/game/kitchen/skewers'
@@ -2654,7 +2656,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           BENCH.ids = BENCH.ids.filter((x) => x !== id)
           BENCH.since.delete(id)
           BENCH.gone.add(id)
-          onSay?.('guest', L().benchGone(id), id)
+          onSay?.('guest', sayNow(OFF_BENCH[lang]), id)
           // (item 839, the Tester window's, measured in the reviews kept (jgs-reputation-1): only one who waited out the bench's whole time
           // puts down a visit, a wait they'll grumble of, as long as they did wait; one gone home at their hour (a child at 19:30, the old
           // folk and the housewives at 21:30, the high schoolers at 22:00) was put down as having waited the whole 90 and gone, a star for
@@ -2674,8 +2676,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // (said back by the owner (crewTalk, item 324); item 1526: once they've sat and said it (SAY_SEATED), not as it's placed, as they walk in)
           // (item 1539: its ticket made ready for the kitchen's printer, sent as their order's said back to them (SAY_SEATED.say))
           ticketDraft(id, 'seat', seatLabel(seat), lines, getClock().minute)
-          if (bar) { SAY_SEATED.lines.set(id, L().order(id, said)); SAY_SEATED.echo.set(id, said) }
-          else { onSay?.('guest', L().order(id, said), id); crewEcho(lang, said); ticketSend(id) }
+          if (bar) { SAY_SEATED.lines.set(id, orderLine(lang, said)); SAY_SEATED.echo.set(id, said) }
+          else { onSay?.('guest', orderLine(lang, said), id); crewEcho(lang, said); ticketSend(id) }
         } else {
           BENCH.gone.add(id)
           onSay?.('guest', dear ? L().dear(id) : L().nothing(id), id)
@@ -2748,7 +2750,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           guestSeq.current = Math.max(guestSeq.current, id)
           BENCH.ids.push(id)
           BENCH.since.set(id, now)
-          onSay?.('guest', L().benchWait(id), id)
+          onSay?.('guest', sayNow(ON_BENCH[lang]), id)
           continue
         }
         if (seatFor === undefined || used.has(seatFor)) continue
@@ -2763,8 +2765,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // (said back by the owner (crewTalk, item 324); item 1526: once they've sat and said it (SAY_SEATED), not as it's placed, as they walk in)
           // (item 1539: its ticket made ready for the kitchen's printer, sent as their order's said back to them (SAY_SEATED.say))
           ticketDraft(id, 'seat', seatLabel(seat), lines, getClock().minute)
-          if (bar) { SAY_SEATED.lines.set(id, L().order(id, said)); SAY_SEATED.echo.set(id, said) }
-          else { onSay?.('guest', L().order(id, said), id); crewEcho(lang, said); ticketSend(id) }
+          if (bar) { SAY_SEATED.lines.set(id, orderLine(lang, said)); SAY_SEATED.echo.set(id, said) }
+          else { onSay?.('guest', orderLine(lang, said), id); crewEcho(lang, said); ticketSend(id) }
         } else {
           onSay?.('guest', dear ? L().dear(id) : L().nothing(id), id)
           // (came in and found nothing they could have: a visit of its own, and not a happy one)
@@ -3293,7 +3295,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (sick) SICK.add(g.id)
         // (item 1526: off their stool just now (at the fridge, the toilet), what they think of it said as they're sat again, not from the toilet;
         // and answered from the fire)
-        const line = sick ? L().sick(g.id, nameOfP(dish)) : L().verdict(g.id, nameOfP(dish), stars)
+        const line = sick ? L().sick(g.id, nameOfP(dish)) : sayNow(VERDICT[stars as 1 | 2 | 3 | 4 | 5][lang], dish.id)
         if (bar && !sick && SAY_SEATED.away(g.id) && !SAY_SEATED.lines.has(g.id)) { SAY_SEATED.lines.set(g.id, line); SAY_SEATED.praise.set(g.id, stars) }
         else {
           onSay?.('guest', line, g.id)
