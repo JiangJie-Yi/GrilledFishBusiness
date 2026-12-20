@@ -19,8 +19,11 @@ import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
-import { openingFloat, payCash, topUp, type DrawerCash, type Tab } from '@/game/money/till'
+import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
+import { openingFloat, type DrawerCash, type Tab } from '@/game/money/till'
+import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
+import { drinkPick } from '@/game/guests/drinkPick'
 import type { CalmSide } from '@/game/guests/calmSide'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
 import { SETTING } from '@/game/service/placeSetting'
@@ -418,6 +421,9 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   /** (item 659) on his way home now, back to his place from where he was put down (Boss): those standing in his way stand aside for him
    * (Roasting's HearthGuard), the customers walking step round him (GuestBar3D's step aside) */
   passing: false,
+  /** (item 1721) stood still out on the floor (or waiting his turn just inside the first gate), not on his way anywhere (Roasting's HearthGuard's
+   * going round): the customers walking step round him as they do round him on his way home (GuestBar3D's step aside) */
+  stood: false,
   /** (item 659) his way home as it's set out (the world's): those in it stand aside off it */
   wayW: [] as THREE.Vector3[],
   /** (item 659) whether one could stand at a point (the world's) on the shop's floor map (Roasting's BossBedWays, once it's made): his
@@ -676,21 +682,22 @@ export const handOver = {
     POINTER_HINT.hand++
     const el = e.nativeEvent.target as HTMLElement | null
     // (not over a person stood in front of it with their own pointer (item 643))
-    if (el?.style && !figureCursorOn(el)) el.style.cursor = 'pointer'
+    if (el?.style && !figureCursorOn(el)) setCursor(el, 'point')
   },
   onPointerOut: (e: { nativeEvent: Event; eventObject?: THREE.Object3D }) => {
     if (HOVER.paused) return
     glowLeave(e.eventObject)
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
     const el = e.nativeEvent.target as HTMLElement | null
-    if (el?.style && !POINTER_HINT.hand) el.style.cursor = ''
+    if (el?.style && !POINTER_HINT.hand) setCursor(el, '')
   },
 }
 /** a thing that's only named when pointed at, with nothing to do with it (an omamori, a helmet, an offering): its tag by the pointer, but
- * no glow and the cursor left as it is (the owner's: a glow and a pointing hand say it can be clicked, and these can't) */
+ * no glow and no pointing hand (the owner's: a glow and a pointing hand say it can be clicked, and these can't); the magnifier (item 1672,
+ * scene/interact/cursors' look: only to be read about) */
 export const nameOver = (title: string, hint: string) => ({
-  onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }) },
-  onPointerOut: () => { if (HOVER.paused) return; setTip(null) },
+  onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }); lookOn() },
+  onPointerOut: () => { if (HOVER.paused) return; setTip(null); lookOff() },
 })
 /** `handOver` that also names the thing and says what to do with it, in a tag by the pointer */
 export const tipOver = (title: string, hint: string) => ({
@@ -1097,25 +1104,27 @@ export const onPantryAsk = (f: PantryAsk) => { pantryAsks.add(f); return () => {
 const pantryShuts = new Set<() => void>()
 export function shutPantry() { pantryShuts.forEach((f) => f()) }
 export const onPantryShut = (f: () => void) => { pantryShuts.add(f); return () => { pantryShuts.delete(f) } }
-/** a customer takes a drink: the front one of the last place holding that kind (any kind at all if it's run out); the fridge it was in, or -1 */
-export function takeDrink(id: DrinkId): number {
+/** a customer takes a drink: the front one of the last place holding that kind (any kind at all if it's run out); the fridge it was in and
+ * what was taken, or null: none there at all (item 1725: taken by someone before them; they'd had one for nothing, and paid for it) */
+export function takeDrink(id: DrinkId): { unit: number; id: DrinkId } | null {
   const home = fridgeUnitOf(id)
   for (const u of [home, ...FRIDGE_STOCK.units.map((_, i) => i).filter((i) => i !== home)]) {
     const rows = FRIDGE_STOCK.units[u]
     for (const want of [id, null as DrinkId | null]) {
       for (let r = rows.length - 1; r >= 0; r--) {
         for (let k = rows[r].length - 1; k >= 0; k--) {
-          if (want ? rows[r][k] === want : rows[r][k]) {
+          const got = rows[r][k]
+          if (got && (!want || got === want)) {
             takeFromPlace(placesOf(u), r, k)
             FRIDGE_STOCK.ver++
-            return u
+            return { unit: u, id: got }
           }
         }
       }
     }
     if (u === home) break
   }
-  return -1
+  return null
 }
 /** the player moves a drink from one place to another in a fridge (into an empty one or among its own kind, or a lone one swapped with a
  * lone one): whether it moved */
@@ -1215,23 +1224,25 @@ export const SELF_DRINK = keep(import.meta.hot, 'SELF_DRINK', { onTake: null as 
 
 /** (item 1293) the children's drinks (one's own pick of them, drinkFor; given one to calm them, kidTreat) */
 export const KID_DRINKS: readonly DrinkId[] = ['ramune', 'yakult', 'cola', 'yuzuSoda', 'yogurt', 'lacticSoda', 'appleJuice']
-/** what each kind of customer takes from the fridge: the children a ramune, the old folk tea, the rest any */
-export const drinkFor = (kind: string, id: number): DrinkId => {
-  const of = (l: readonly DrinkId[]) => l[id % l.length]
-  if (kind === 'kid') return of(KID_DRINKS)
-  if (kind === 'grandma' || kind === 'grandpa' || kind === 'ama') return of(['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
-  if (kind === 'schoolgirl' || kind === 'schoolboy') return of(['cola', 'ramune', 'greenTea', 'coffee', 'yakult', 'cafeAuLait', 'yuzuSoda', 'lacticSoda', 'yogurt', 'appleJuice', 'vegJuice'])
-  if (kind === 'salaryman' || kind === 'civilServant') return of(['beerCan', 'coffee', 'highball', 'beer', 'blackCoffee', 'darkBeer', 'shochu'])
-  if (kind === 'uncle') return of(['beer', 'sake', 'highball', 'beerCan', 'shochu', 'darkBeer'])
-  if (kind === 'delinquent' || kind === 'bosozoku' || kind === 'gyaru' || kind === 'collegeStudent') return of(['shochu', 'grapeSoju', 'chuhai', 'highball', 'beerCan', 'cola'])
+/** what each kind of customer takes from the fridge: the children a ramune, the old folk tea, the rest any (item 1725: the list, what
+ * they'd have instead if theirs has run out taken from it) */
+export const drinksOf = (kind: string): readonly DrinkId[] => {
+  if (kind === 'kid') return KID_DRINKS
+  if (kind === 'grandma' || kind === 'grandpa' || kind === 'ama') return (['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
+  if (kind === 'schoolgirl' || kind === 'schoolboy') return (['cola', 'ramune', 'greenTea', 'coffee', 'yakult', 'cafeAuLait', 'yuzuSoda', 'lacticSoda', 'yogurt', 'appleJuice', 'vegJuice'])
+  if (kind === 'salaryman' || kind === 'civilServant') return (['beerCan', 'coffee', 'highball', 'beer', 'blackCoffee', 'darkBeer', 'shochu'])
+  if (kind === 'uncle') return (['beer', 'sake', 'highball', 'beerCan', 'shochu', 'darkBeer'])
+  if (kind === 'delinquent' || kind === 'bosozoku' || kind === 'gyaru' || kind === 'collegeStudent') return (['shochu', 'grapeSoju', 'chuhai', 'highball', 'beerCan', 'cola'])
   // (item 377: the taxi driver on duty nothing with alcohol in it; the night's trades after their work a drink of their own)
-  if (kind === 'taxiDriver') return of(['blackCoffee', 'coffee', 'oolong', 'greenTea', 'cola', 'barleyTea'])
-  if (kind === 'housewife') return of(['oolong', 'greenTea', 'yuzuSoda', 'umeshu', 'barleyTea', 'cafeAuLait'])
-  if (kind === 'constructionWorker' || kind === 'marketWorker') return of(['beer', 'shochu', 'sake', 'highball', 'beerCan', 'oolong'])
-  if (kind === 'offShiftChef') return of(['sake', 'shochu', 'beer', 'umeshu', 'darkBeer'])
-  if (kind === 'bandman' || kind === 'nurse') return of(['highball', 'beer', 'chuhai', 'lacticSoda', 'grapeSoju', 'beerCan'])
-  return of(['beer', 'highball', 'sake', 'beerCan', 'oolong', 'coffee', 'cola', 'umeshu', 'yuzuSoda', 'cafeAuLait', 'grapeSoju', 'lacticSoda', 'vegJuice', 'barleyTea'])
+  if (kind === 'taxiDriver') return (['blackCoffee', 'coffee', 'oolong', 'greenTea', 'cola', 'barleyTea'])
+  if (kind === 'housewife') return (['oolong', 'greenTea', 'yuzuSoda', 'umeshu', 'barleyTea', 'cafeAuLait'])
+  if (kind === 'constructionWorker' || kind === 'marketWorker') return (['beer', 'shochu', 'sake', 'highball', 'beerCan', 'oolong'])
+  if (kind === 'offShiftChef') return (['sake', 'shochu', 'beer', 'umeshu', 'darkBeer'])
+  if (kind === 'bandman' || kind === 'nurse') return (['highball', 'beer', 'chuhai', 'lacticSoda', 'grapeSoju', 'beerCan'])
+  return (['beer', 'highball', 'sake', 'beerCan', 'oolong', 'coffee', 'cola', 'umeshu', 'yuzuSoda', 'cafeAuLait', 'grapeSoju', 'lacticSoda', 'vegJuice', 'barleyTea'])
 }
+/** the one of them customer `id` would choose */
+export const drinkFor = (kind: string, id: number): DrinkId => { const l = drinksOf(kind); return l[id % l.length] }
 
 /** (item 1293) how many of a drink stand in the fridge it lives in (where a customer goes for it: takeDrink looks there), in any of its places */
 export const inItsFridge = (id: DrinkId) => {
@@ -1243,6 +1254,10 @@ export const inItsFridge = (id: DrinkId) => {
 /** (item 1293) the drink child `id` would be given to calm them, as the fridges stand now (game/calm's treatOf): theirs, else another of the
  * children's; null, none */
 export const kidTreat = (id: number) => treatOf(drinkFor('kid', id), KID_DRINKS, inItsFridge)
+/** (item 1725, the owner's 「冰箱是空的，但是客人拿的到?」) what customer `id` of `kind` gets up for, as the fridges stand now (game/guests/
+ * drinkPick): theirs, else another of their kind's, else whatever there is; null, the fridges empty: they stay sat */
+export const fridgePick = (kind: string, id: number) => drinkPick(drinkFor(kind, id), drinksOf(kind), DRINK_IDS, inItsFridge)
+const DRINK_IDS: readonly DrinkId[] = DRINKS.map((d) => d.id)
 
 /** each toilet: how many are going through its door just now and whether someone's inside, locked (GuestBar3D); whether the player's
  * opened it; its upkeep (game/restroom: how clean, how much paper); whether its washstand's tap's been turned on by hand (metered by the
@@ -1339,10 +1354,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  */
 // (item 1213: `onSettle` (App's too): the owner taking the night's money up at the till after closing (staff/Boss.tsx), a compartment at a
 // time: what's come out of the drawer into the shop's cash with each (below nought: change put in from it), and once he's done, all he took)
+// (item 1639: `spare`, the money counted in the stand's two drawers (game/money/spareCash: notes left, coins right), put back as it started
+// each night once the owner's taken the day's money up (restockSpare); `trips`, the drawers the cashier's been to for change and not yet seen
+// opened (0 the notes', 1 the coins'): till/TillDesk opens each a moment, in turn)
 export const TILL_CASH: { drawer: DrawerCash; onTake: ((amount: number) => void) | null
   onPaid: ((guest: number, amount: number, card: boolean) => void) | null; paid: Set<number>
-  onSettle: ((step: number, done?: number) => void) | null } =
-  keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null })
+  onSettle: ((step: number, done?: number) => void) | null; spare: Spare; trips: (0 | 1)[] } =
+  keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null, spare: spareStart(), trips: [] })
+/** (item 1639) the stand's drawers put back as they started (the fixed float), the owner's done with the day's money: no trips owed */
+export function restockSpare() { TILL_CASH.spare = spareStart(); TILL_CASH.trips = [] }
 /**
  * (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) the owner at the till
  * after closing, taking the drawer up to its float (staff/Boss.tsx): `on` while he's sat at it (the register keeps the drawer out for him:
@@ -1381,10 +1401,13 @@ export function payIn(guest: number, amount: number, card: boolean, tender = amo
   // (cash: the note they handed over into the drawer, their change out of it (game/till's payCash, item 210); item 1414: the drawer short
   // of the coins for it, a note changed for coins from the spare money in the stand's drawer first (it ran out some eight cash bills in,
   // and every cash customer after found the money exactly), and a coin's cup left low after, brought up again from there the same way)
+  // (item 1639: the drawers counted, game/money/spareCash: the coins' drawer for coins, the notes' only for notes the change needs; the trips
+  // made remembered, for the drawers to be seen opened)
   if (!card) {
-    TILL_CASH.drawer = payCash(TILL_CASH.drawer, amount, tender, true)
-    const up = topUp(TILL_CASH.drawer)
-    if (up) TILL_CASH.drawer = up.drawer
+    const p = payWithSpare(TILL_CASH.drawer, TILL_CASH.spare ?? spareStart(), amount, tender)
+    TILL_CASH.drawer = p.drawer
+    TILL_CASH.spare = p.spare
+    if (p.trips.length) (TILL_CASH.trips ??= []).push(...p.trips.slice(0, 4))
   }
   TILL_CASH.onPaid?.(guest, amount, card)
 }
@@ -1665,11 +1688,17 @@ export const PLATER_OUT: { id: string | null } = keep(import.meta.hot, 'PLATER_O
  * at the closing hungry with his plate still there), carried out to its customer by him; their bowls or their tokkuri, with the third cook
  * swamped. GuestBar3D walks him meanwhile, as it does the plater (PLATER_OUT), his figure at the board (Roasting's CrewWalk) hidden, and no
  * round of the orders begun while he's out. `home`, his place at the board in the world, and `face`, the way he faces it there (CrewWalk keeps
- * them, `homeSet` once it has); `atBoard`, stood there with no round on (CrewWalk); `queued`, how many of the orders wait in their stores for
- * him (Roasting): he goes only with none
+ * them, `homeSet` once it has); `atBoard`, stood there with no round on (CrewWalk).
+ * (item 1525) the third cook it is now (kitchenCrew's helperOf), out of his own work: `home` and `face` his place at the plating; `atBoard`,
+ * stood there (not out for plates, the rice, the coal: PLATER_OUT); no job of his begun while he's out (GuestBar3D's plater); `spareAt`, when
+ * the plater's round of his own work last found nothing wanting him (performance.now(); GuestBar3D); `wanted`, whether there's something
+ * for him to carry out just now, so the odd jobs that fill his spare time (the rice balls, the soup stirred, the daikon) wait for it;
+ * `heldFrom`, since when they've waited for it (-1: not), not for ever (GuestBar3D's RUNNER_HOLD_MS: what's wanted may be none he can take);
+ * `queued`, how many of the orders wait in their stores for the second cook (Roasting): the torch (kitchen/torch, item 1562) calls him only
+ * with none
  */
 export const HELPER_OUT = keep(import.meta.hot, 'HELPER_OUT', { id: null as string | null, home: new THREE.Vector3(), face: new THREE.Vector3(0, 0, 1),
-  homeSet: false, atBoard: false, queued: 0 })
+  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1, queued: 0 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __helperOut: HELPER_OUT })
 /** the dish dryer in the sink's cabinet (game/plates' Dryer: what's in it, its time left); `open`, its door down (0..1) to load or unload it
  * (Sink.tsx draws it, GuestBar3D runs it) */
@@ -1803,6 +1832,11 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 export const SEAT_STICKS = keep(import.meta.hot, 'SEAT_STICKS', new Map<number, number>())
 /** the whole fish each seat's eaten (their bones left on the plate, the owner's), and which of the foods are a whole fish to leave them */
 export const SEAT_BONES = keep(import.meta.hot, 'SEAT_BONES', new Map<number, number>())
+/** (item 1669, the owner's 「我hover過去應該要標示出是甚麼料理」) what a plate pointed at is titled while there's food on it: the dishes still on
+ * it, as the menu names them in the page's language (game/service/plateTip's dishTitle); `guest` whose plate, or `slot` the plating place's
+ * slot it's laid on. Roasting's, set as it's drawn (it knows what's on each plate); GuestBar3D's plates ask it as the pointer comes onto
+ * them. Null: nothing on it to eat, named as a plate */
+export const PLATE_DISHES = keep(import.meta.hot, 'PLATE_DISHES', { title: (_guest: number | null, _slot?: number): string | null => null })
 /** (item 1553) what each seat's plate has left on it uneaten, in dishes (a quarter for each bite left: game/guests/leftovers; Roasting counts
  * it as a customer puts down what they can't finish, GuestBar3D clears it with the plate: scraped into the food bin by the sink) */
 export const SEAT_SCRAPS = keep(import.meta.hot, 'SEAT_SCRAPS', new Map<number, number>())
@@ -1947,9 +1981,13 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * seasoning something on the fire (`dabUntil`), how: a pinch of salt rubbed over it, a glaze brushed on, a powder tapped off a spoon (`dab`).
  */
 export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, stand: new THREE.Vector3(), face: new THREE.Vector3(), lean: 0, hold: false, hand: new THREE.Vector3(), seenAt: -1e9, fanUntil: 0,
-  /** his own uchiwa in his hand just now (Boss): the one in the holder on the table taken up for it, not drawn there meanwhile (item 203: two
-   * fans, his out of nothing and the table's still in its holder) */
+  /** his own uchiwa in his hand just now, fanning the coals (Boss; what he says reads it): the one from the holder on the table (item 203: two
+   * fans, his out of nothing and the table's still in its holder); whether it's out of its holder, and that one not drawn, is `fanOut`'s
+   * (item 1561: kept at his waist between bouts; and this while it's on its way to his hand or back too: the torch waits for him till then) */
   fanning: false,
+  /** (item 1561) his uchiwa out of its holder: at his waist, in his hand, or on its way between them and it (Boss, game/staff/bossFan); the
+   * one stood in the holder isn't drawn meanwhile, nor taken up by the player */
+  fanOut: false,
   /** the fan stood in its holder (Decor's Fan) while it's there, not in the player's hand: shown or hidden by the owner the frame he takes it
    * up or puts it back (item 522: read in the fan's own frame, before his, it came a frame late: both drawn as he took it, neither as he put
    * it back) */

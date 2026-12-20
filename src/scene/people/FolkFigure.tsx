@@ -29,6 +29,7 @@ import { airbrush, gradientMap, hash, lookOf } from './Person3D'
 import { PHONE, PHONE_APPS, PHONE_CASES, appOffset, phoneApp, phonePieces, phoneScreens } from './phoneLook'
 import { BOOK, CARDS, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
+import { addSleeves, bodyRound, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -418,7 +419,7 @@ const PIC = { none: 0, outfit: 1, face: 2, knit: 3 } as const
  * front card), the newspaper (as the book) */
 // (item 1565: and the tissue from their drawer, in the right hand)
 const FOLK_BONES = ['body', 'head', 'handL', 'handR', 'chop', 'bite', 'phone', 'carried', 'parked',
-  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue'] as const
+  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR'] as const
 type FolkBone = (typeof FOLK_BONES)[number]
 
 /** in development, ?hair=<style> puts every customer in that hairstyle, to look at it */
@@ -1228,8 +1229,8 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
   scene.updateWorldMatrix(true, true)
   const inv = new THREE.Matrix4().copy(scene.matrixWorld).invert()
   const keep = (n: string) => n === 'FolkBody' || n === 'FolkHead' || n === 'FolkFace' || n === 'FolkHandL' || n === 'FolkHandR'
-    || n === `Folk_hair_${hair}` || acc.some((a) => n === `Folk_acc_${a}`)
-  const partOf = (n: string) => n === 'FolkHandL' ? 'handL' : n === 'FolkHandR' ? 'handR'
+    || n === 'FolkArmL' || n === 'FolkArmR' || n === `Folk_hair_${hair}` || acc.some((a) => n === `Folk_acc_${a}`)
+  const partOf = (n: string) => n === 'FolkHandL' ? 'handL' : n === 'FolkHandR' ? 'handR' : n === 'FolkArmL' ? 'armL' : n === 'FolkArmR' ? 'armR'
     : n === 'FolkHead' || n === 'FolkFace' || n.startsWith('Folk_hair_') || (n.startsWith('Folk_acc_') && ON_HEAD.has(n.slice(9))) ? 'head' : 'body'
   // ---- the parts' groups, at the places they're moved about
   const root = new THREE.Group()
@@ -1256,6 +1257,21 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
   carried.scale.setScalar(1.4)
   group('parked', root)
   group('tissue', handL)
+  {
+    // (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」: their sleeves, the owner's (scene/people/sleeves), on the
+    // body as their hands are, turned toward them; kept out of their body's and head's round)
+    const shapes: THREE.BufferGeometry[] = []
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh
+      const n = (m.name.startsWith('Folk') ? m.name : m.parent?.name ?? '').replace(/_\d+$/, '')
+      if (m.isMesh && (n === 'FolkBody' || n === 'FolkHead')) shapes.push(m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)))
+    })
+    const arms = addSleeves(body, bodyRound(shapes.map((g) => g.attributes.position)), { name: (k) => `arm${k}`, hand: (k) => `hand${k}`,
+      rest: (k) => (k === 'L' ? REST.L : REST.R).toArray() })
+    for (const g of shapes) g.dispose()
+    groups.set('armL', arms[0])
+    groups.set('armR', arms[1])
+  }
   // (item 1332: what they read, in the left hand: the book (its right half shutting about the spine, the leaf turning over it at its hinge,
   // the leaf's outer half at its middle), the word cards (the front card at its hole), the newspaper (as the book))
   const book = group('book', handR)
@@ -1288,7 +1304,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     // (the head takes no shadows: the shop's one shadow map is too coarse for a face, and the hair's and the hat's fell on it in blotches and
     // streaks; its toon light shades it)
     pieces.push({ geo, bone: FOLK_BONES.indexOf(part), inked: !UNINKED.test(src.name) && !UNINKED.test(named), pic, tint, shadowless: part === 'head',
-      flat: FLAT.test(src.name) })
+      flat: FLAT.test(src.name), ...(part === 'armL' || part === 'armR' ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(part === 'armL' ? -1 : 1) } } : {}) })
   })
   // (the hands a cartoon's, item 1060)
   growParts(pieces, [FOLK_BONES.indexOf('handL'), FOLK_BONES.indexOf('handR')], HAND_BIG)

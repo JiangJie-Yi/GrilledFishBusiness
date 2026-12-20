@@ -17,6 +17,7 @@ import { getEdit } from '@/shops/grill/edit'
 import { SHOE_CELLS, BENCH_SEATS, nameOver, POINTER_HINT } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { readShoeKey, shoeOf, SHOE_KINDS, type ShoeKind } from '@/game/guests/shoes'
+import { setCursor } from '@/scene/interact/cursors'
 
 /** how much longer the way in's noren is drawn than it was made, and how much wider (kept to the doorway's width) */
 /**
@@ -439,7 +440,7 @@ export function ShoeCupboard() {
   const hand = (on: boolean, e: ThreeEvent<PointerEvent>) => {
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
     const el = e.nativeEvent.target as HTMLElement | null
-    if (el?.style) el.style.cursor = on || POINTER_HINT.hand ? 'pointer' : ''
+    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
   }
   const point = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
@@ -704,7 +705,7 @@ export function CatStandDoors() {
   const hand = (on: boolean, e: ThreeEvent<PointerEvent>) => {
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
     const el = e.nativeEvent.target as HTMLElement | null
-    if (el?.style) el.style.cursor = on || POINTER_HINT.hand ? 'pointer' : ''
+    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
   }
   const point = (e: ThreeEvent<PointerEvent>) => {
     const i = which(e.object)

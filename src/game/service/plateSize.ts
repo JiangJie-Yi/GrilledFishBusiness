@@ -128,7 +128,22 @@ export const SERVED_FOOT: Readonly<Record<string, readonly [number, number]>> = 
   Cucumber: [0.17, 0.068], BloodCake: [0.106, 0.05], GrilledCorn: [0.16, 0.046],
   Potato: [0.077, 0.046], SweetPotato: [0.17, 0.051], NetMochi: [0.062, 0.047], Onigiri: [0.07, 0.066], Onion: [0.07, 0.061], Daikon: [0.068, 0.068],
 }
-const footOf = (id: string): readonly [number, number] => SERVED_FOOT[id] ?? [servedLen(id) || 0.07, 0.05]
+/** (item 1669) what's grilled on a stick laid out on its plate, off it (game/service/offSkewer), as much longer and wider than its stick's line
+ * as it comes out at the most (Roasting's, as each kind's first portion is made): what it's planned by in place of SERVED_FOOT's line */
+const LAID_SHARE = new Map<string, readonly [number, number]>()
+/** (item 1669) note how much longer and wider (along the plate, across it) a kind is laid out than its stick's line (null: as its line); the
+ * plates' plans made afresh */
+export function setLaidShare(id: string, share: readonly [number, number] | null) {
+  const was = LAID_SHARE.get(id)
+  if (share ? was?.[0] === share[0] && was?.[1] === share[1] : !was) return
+  if (share) LAID_SHARE.set(id, share); else LAID_SHARE.delete(id)
+  PLANS.clear()
+  CROWDS.clear()
+}
+const footOf = (id: string): readonly [number, number] => {
+  const f = SERVED_FOOT[id] ?? [servedLen(id) || 0.07, 0.05], k = LAID_SHARE.get(id)
+  return k ? [f[0] * k[0], f[1] * k[1]] : f
+}
 /** (item 1333) how much of the smaller of two things lies under the other: their outlines' overlap (boxes on the plate, `fa` and `fb` their
  * [length, width]) over the smaller's area (0 to 1) */
 export function lapOf(a: PlateSpot, fa: readonly [number, number], b: PlateSpot, fb: readonly [number, number]): number {
