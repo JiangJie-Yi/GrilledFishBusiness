@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { BOSS_BED } from '@/shops/grill/bar'
+import { BOSS_BED, STOOL_STEPPERS, STOOL_WAITS } from '@/shops/grill/bar'
 import { useThree } from '@react-three/fiber'
 import { keepOut, nearTable, type HearthRole } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
@@ -307,6 +307,16 @@ function floorTo(a: THREE.Vector3, b: THREE.Vector3, fits: (w: THREE.Vector3, r:
 }
 /** (item 1721) the nearest stood still by him this frame (anyone: a customer sat on a stool by the aisle too; not one the other side of a wall), and how near */
 const STOOD_BY = { at: new THREE.Vector3(), d: Infinity }
+/** (item 1721's tail, Origin 12-20) those getting on or off their stools by him (bar's STOOL_STEPPERS) this frame, and the nearest point of
+ * their way to him: once he's given way all he can, those he's still nearer than SAT_CLEAR less STEP_LET wait (bar's STOOL_WAITS) */
+const STEP_NEAR: { o: THREE.Object3D; q: THREE.Vector3 }[] = [], STEP_POOL: THREE.Vector3[] = []
+const STEP_LET = 0.05
+/** the nearest point to `p` of the way from `a` to `b` (the floor's plane) */
+function nearestOn(a: THREE.Vector3, b: THREE.Vector3, p: THREE.Vector3, out: THREE.Vector3) {
+  const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz
+  const k = l2 > 1e-9 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)) : 0
+  return out.set(a.x + dx * k, a.y + (b.y - a.y) * k, a.z + dz * k)
+}
 /** (`dir`: the way they're going, by how they've moved, eased: a customer's figure faces its group's way, not always its walk's) */
 type Round = { side: number; off: THREE.Vector3; offL: THREE.Vector3; drawn: THREE.Vector3; last: THREE.Vector3; dir: THREE.Vector3; go: number; still: number; sq: number }
 const ROUNDS = new Map<THREE.Object3D, Round>()
@@ -358,6 +368,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
     ROUND_BOSS.here = false; ROUND_BOSS.still = 0; BOSS_BED.stood = false
     if (ROUNDS.size) ROUNDS.forEach((r, o) => { if (r.sq) askPass(o, 0, null) })
     ROUNDS.clear()
+    STOOL_WAITS.clear()
     return
   }
   // (item 1721: his own place, not where he was drawn round last time: this runs twice a frame, and the second time, or a frame Boss didn't put
@@ -388,6 +399,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
   STOOD_BY.d = Infinity
   BOSS_GIVE.set(0, 0, 0)
   SAT_GIVE.set(0, 0, 0)
+  STEP_NEAR.length = 0
   FIGURES.forEach((role, o) => {
     if (o === boss || o.name === 'BossFollow' || role === 'owner' || o.userData.dozeVisit) return
     let r = ROUNDS.get(o)
@@ -416,7 +428,20 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
     // the nearest)
     // (item 1697: not one stepping to a nook for him just now; one easing back from it onto their way (he's stopped) is gone round as any)
     const nook = !!AWAYS.get(o)?.to
-    if (bossStill && r.go > 0 && !nook) {
+    // (item 1721's tail: getting on or off their stool by him stood still: where their way's nearest him, kept SAT_CLEAR off him, all of it his
+    // (they're not moved off it); walked round him, as any, till they're at it)
+    const stepper = STOOL_STEPPERS.get(o)
+    let stepQ: THREE.Vector3 | null = null
+    if (stepper && bossStill) {
+      const q = nearestOn(stepper.a, stepper.b, RB_AT, STEP_POOL[STEP_NEAR.length] ??= new THREE.Vector3())
+      const dq = Math.hypot(q.x - RB_AT.x, q.z - RB_AT.z)
+      if (dq < SAT_CLEAR + 0.3 && floorTo(RB_AT, q, fits)) { stepQ = q; STEP_NEAR.push({ o, q }) }
+    }
+    if (stepQ) {
+      r.side = 0
+      const dq = Math.hypot(stepQ.x - RB_AT.x, stepQ.z - RB_AT.z)
+      if (dq < SAT_CLEAR && dq > 1e-3) SAT_GIVE.add(SHORT.set(-(stepQ.x - RB_AT.x) / dq * (SAT_CLEAR - dq), 0, -(stepQ.z - RB_AT.z) / dq * (SAT_CLEAR - dq)))
+    } else if (bossStill && r.go > 0 && !nook) {
       if (r.dir.lengthSq() > 0.25) RB_FWD.copy(r.dir)
       else o.getWorldDirection(RB_FWD)
       roundOff(RB_W, RB_AT, RB_FWD, r, AWAY_HALF, fits, RB_WANT)
@@ -449,7 +474,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
     // (item 1721: going round him, never nearer his middle than SQUEEZE.clear, as far as there's floor (he gives the rest): the bump keeps a
     // straight way out of it; one whose way turns a corner at him (a server down past the shrine and along to the bench) had their bump turn
     // with them, eased across from one side of him to the other, and through him on the way)
-    if (bossStill && r.go > 0 && !nook) {
+    if (bossStill && r.go > 0 && !nook && !stepQ) {
       const px = RB_W.x + r.off.x - RB_AT.x, pz = RB_W.z + r.off.z - RB_AT.z, pd = Math.hypot(px, pz)
       if (pd < SQUEEZE.clear && pd > 1e-3) {
         const need = SQUEEZE.clear - pd, ux = px / pd, uz = pz / pd
@@ -490,7 +515,6 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
       r.sq = k
     }
   })
-  if (SAT_GIVE.lengthSq() > BOSS_GIVE.lengthSq()) BOSS_GIVE.copy(SAT_GIVE)
   // (he walking by one of the staff stood still: he's drawn round them, his round body's room on the floor (BOSS_BED.round), and squeezes
   // by the rest (theirs the stepping aside's, if they've stepped aside))
   const bo = ROUND_BOSS
@@ -499,13 +523,21 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
   else {
     bo.side = 0
     // (stood still, what those going by him had no floor for: as much of it as there's floor for his round body)
+    // (item 1721's tail: what customers stood or sat still, or getting on or off their stools, by him ask first, as far as there's floor;
+    // then on top of it what those going by him ask (taken one for the other, the most of either, he went back and forth between the two,
+    // his way given to one walking by put back into the one sat on the stool by him every time one did; added and fitted as one, a server's
+    // ask toward the wall lost him the customer's too))
+    if (here && bossStill && SAT_GIVE.lengthSq() > 1e-6) {
+      const k = roundFit((q) => round(RB_TRY.set(RB_AT.x + SAT_GIVE.x * q, RB_AT.y, RB_AT.z + SAT_GIVE.z * q), BOSS_BED_ROUND) && !inKitchen(RB_TRY))
+      RB_WANT.copy(SAT_GIVE).multiplyScalar(k)
+    }
     const g = BOSS_GIVE.length()
     if (here && bossStill && g > 1e-3) {
       // (item 1721: not over onto one stood or sat by him: giving way to a server in the aisle outside the first gate he went 0.14 into the customer on the stool there)
-      const keep = Math.min(STOOD_BY.d, SQUEEZE.clear)
-      const k = roundFit((q) => round(RB_TRY.set(RB_AT.x + BOSS_GIVE.x * q, RB_AT.y, RB_AT.z + BOSS_GIVE.z * q), BOSS_BED_ROUND) && !inKitchen(RB_TRY)
+      const keep = Math.min(STOOD_BY.d, SQUEEZE.clear), bx = RB_AT.x + RB_WANT.x, bz = RB_AT.z + RB_WANT.z
+      const k = roundFit((q) => round(RB_TRY.set(bx + BOSS_GIVE.x * q, RB_AT.y, bz + BOSS_GIVE.z * q), BOSS_BED_ROUND) && !inKitchen(RB_TRY)
         && (STOOD_BY.d === Infinity || Math.hypot(RB_TRY.x - STOOD_BY.at.x, RB_TRY.z - STOOD_BY.at.z) >= keep))
-      RB_WANT.copy(BOSS_GIVE).multiplyScalar(k)
+      RB_WANT.addScaledVector(BOSS_GIVE, k)
     }
   }
   RB_TRY.subVectors(RB_WANT, bo.off)
@@ -519,6 +551,10 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
     boss.updateMatrixWorld(true)
   } else bo.offL.set(0, 0, 0)
   bo.drawn.copy(boss.position)
+  // (item 1721's tail: those getting on or off their stools he's still too near, as he's drawn now, wait for him (GuestBar3D, at most
+  // STOOL_WAIT_MOST s))
+  STOOL_WAITS.clear()
+  for (const { o, q } of STEP_NEAR) if (Math.hypot(q.x - RB_AT.x - bo.off.x, q.z - RB_AT.z - bo.off.z) < SAT_CLEAR - STEP_LET) STOOL_WAITS.add(o)
 }
 /** his round body's room each way on the floor (squeezeBy's SQUEEZE.room) */
 const BOSS_BED_ROUND = SQUEEZE.room
