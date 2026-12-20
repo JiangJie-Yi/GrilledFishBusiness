@@ -24,8 +24,10 @@ const EVERY = 0.2, FIND_EVERY = 2, MOVING = 0.3, LOOK_MS = 1800
 const WAIT_SAY = 900, AFTER_SAY = 350
 /** going home, a word of theirs as near ago as this (ms) was their goodbye */
 const SAID_MS = 10000
+/** (ms) one who's said a word of greeting at the door this lately only nods to the next in: several in together, the same 「辛苦了」 six times over */
+const HUSH_MS = 8000
 /** (in development, `__doorGreets`: the last few, who, which way, what, when) */
-const LOG: { id: string; dir: 'in' | 'out'; acts: DoorAct[]; at: number }[] = []
+const LOG: { id: string; dir: 'in' | 'out'; acts: DoorAct[]; at: number; p?: number[]; shown?: boolean }[] = []
 /** (in development, `__doorSeen`: every walk in or home seen, with how many were near enough to greet them, of how many shown) */
 const SEEN: { id: string; dir: 'in' | 'out'; mates: number; all: number; at: number }[] = []
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __doorGreets: LOG, __doorSeen: SEEN })
@@ -34,7 +36,7 @@ const langNow = () => (document.documentElement.lang.startsWith('ja') ? 'ja' : d
 
 export const DoorGreet = memo(function DoorGreet() {
   const scene = useThree((s) => s.scene)
-  const s = useRef({ t: 0, find: 1e9, figs: new Map<string, THREE.Object3D>(), was: new Map<string, THREE.Vector3>(), v: new Map<string, number>(), seen: new Set<string>() })
+  const s = useRef({ t: 0, find: 1e9, figs: new Map<string, THREE.Object3D>(), all: new Map<string, THREE.Object3D[]>(), said: new Map<string, number>(), was: new Map<string, THREE.Vector3>(), v: new Map<string, number>(), seen: new Set<string>() })
   const timers = useRef<number[]>([])
   useEffect(() => () => { for (const h of timers.current) window.clearTimeout(h); timers.current.length = 0 }, [])
   useFrame((_, dt) => {
@@ -47,9 +49,14 @@ export const DoorGreet = memo(function DoorGreet() {
     if (st.find >= FIND_EVERY) {
       st.find = 0
       st.figs.clear()
+      st.all.clear()
       scene.traverse((q) => {
         const id = q.userData.staffId as string | undefined
-        if (id && CREW_ROLES.has(id) && q.parent && chainShown(q)) st.figs.set(id, q)
+        if (!id || !CREW_ROLES.has(id) || !q.parent) return
+        const all = st.all.get(id)
+        if (all) all.push(q)
+        else st.all.set(id, [q])
+        if (chainShown(q)) st.figs.set(id, q)
       })
     }
     // (how fast each one shown is going: at something, or free)
@@ -66,9 +73,16 @@ export const DoorGreet = memo(function DoorGreet() {
     for (const [id, c] of COMMUTERS) {
       if (!c.trip || st.seen.has(id)) continue
       const dir: 'in' | 'out' = c.dir ?? (ON_DUTY.out.has(id) ? 'out' : 'in')
+      // (not while they can't be seen: coming down the stair behind the staff's door, drawn in turn with its pane, they were greeted through the
+      // wall; waited for till they're out in the room)
+      if (!seen(id)) continue
       if (greet(id, dir, c.p) || dir === 'out') st.seen.add(id)
     }
   })
+  /** whether they're drawn now (any figure of theirs shown, itself and all over it; one not among the figures at the last look, not yet) */
+  function seen(id: string) {
+    return !!s.current.all.get(id)?.some((o) => !!o.parent && chainShown(o))
+  }
   /** greeted (or, going home, looked for anyone near to): whether it's done */
   function greet(me: string, dir: 'in' | 'out', at: THREE.Vector3) {
     const st = s.current, now = performance.now()
@@ -90,7 +104,7 @@ export const DoorGreet = memo(function DoorGreet() {
     const acts = doorGreets(dir, me, mates, Math.random(), said)
     if (import.meta.env?.DEV) { SEEN.push({ id: me, dir, mates: mates.length, all: st.figs.size, at: now }); if (SEEN.length > 40) SEEN.splice(0, 20) }
     if (!acts.length) return true
-    LOG.push({ id: me, dir, acts, at: now })
+    LOG.push({ id: me, dir, acts, at: now, ...(import.meta.env?.DEV ? { p: [at.x, at.y, at.z].map((v) => Math.round(v * 100) / 100), shown: seen(me) } : {}) })
     if (LOG.length > 30) LOG.splice(0, 15)
     for (const a of acts) if (a.who !== me) DOOR_GREETED.set(pairKey(me, a.who), now)
     // (what the one at the door's saying first (to the owner) out before the rest begins: nobody talks over them)
@@ -115,7 +129,9 @@ export const DoorGreet = memo(function DoorGreet() {
     else if (a.act === 'hand') CREW_NOD.set(a.who, { at: now, wave: true, hand: true })
     else if (a.act === 'pat') CREW_NOD.set(a.who, { at: now, wave: false, pat: { x: to.x, z: to.z } })
     if (a.mood) moodFor(a.who, a.mood, LOOK_MS + 400)
-    if (a.say) {
+    // (greeted at the door just now, a word said: only the nod to the next one in)
+    if (a.say && now - (st.said.get(a.who) ?? -1e9) >= HUSH_MS) {
+      st.said.set(a.who, now)
       const pool = doorLines(a.say, part, lang)
       sayOver(a.who, pool[Math.floor(Math.random() * pool.length)], 0, 2200)
     }
