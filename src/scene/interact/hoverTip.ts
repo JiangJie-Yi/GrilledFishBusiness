@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import type * as THREE from 'three'
 import { HOVER } from './hoverGlow'
-import { cursorOf, lookOff, lookOn, setCursor, type CursorSet } from './cursors'
+import { cursorOf, lookOff, lookOn, type CursorSet } from './cursors'
 import { keep } from '@/game/system/hotKeep'
 
 /** `warn`: a no (no entry, can't be used): its hint in red; `who`: a person's name (dark glass, the name in the speakers' yellow) */
@@ -71,12 +71,12 @@ export const whoOver = (title: () => string, hint: () => string = () => '') => (
     // (item 1672: only named, the magnifier; one who can be clicked or taken up has their own over it (scene/people/FigureHit))
     lookOn()
   },
-  onPointerOut: (e: { nativeEvent?: Event }) => {
+  onPointerOut: (_e?: { nativeEvent?: Event }) => {
     if (HOVER.paused) return
     if (TIP_NOW.tip?.who) setTip(null)
+    // (item 1763: no more the pointing hand taken down here: it was a person's own once (item 643's 'pointer' over them), and since they've had
+    // the magnifier it took down the hand of whatever stood behind them still under the pointer, a fridge's door, the hood, a switch: the arrow)
     lookOff()
-    const el = e.nativeEvent?.target as HTMLElement | null
-    if (cursorOf(el) === 'point') setCursor(el, '')
   },
 })
 /** whether it and everything it hangs from is shown (R3F points at hidden meshes too) */

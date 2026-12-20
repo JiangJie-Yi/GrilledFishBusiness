@@ -17,7 +17,7 @@ import { getEdit } from '@/shops/grill/edit'
 import { SHOE_CELLS, BENCH_SEATS, nameOver, POINTER_HINT } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { readShoeKey, shoeOf, SHOE_KINDS, type ShoeKind } from '@/game/guests/shoes'
-import { setCursor } from '@/scene/interact/cursors'
+import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
 
 /** how much longer the way in's noren is drawn than it was made, and how much wider (kept to the doorway's width) */
 /**
@@ -452,13 +452,16 @@ export function ShoeCupboard() {
     if (cell >= 0) {
       // (a door: it alone lit, drawn by itself while it's pointed at (the doors' one shut drawing let go: useFrame), its tag over it)
       if (was === null || was < 0) hand(true, e)
+      lookOff()
       glowOnly(doorObj(cell))
       aimTip({ eventObject: doorObj(cell) ?? e.eventObject, camera: e.camera, nativeEvent: e.nativeEvent })
       setTip({ title: SHOE_TITLE, hint: shoeHint(st.current.cells.has(cell)) })
     } else {
-      // (the cupboard itself: what it is and where to click, nothing lit, the plain arrow: it can't be clicked)
+      // (the cupboard itself: what it is and where to click, nothing lit: it can't be clicked. Item 1763: the magnifier, as everything that's
+      // only to be read about (cursors' look); it had kept the plain arrow)
       aimTip(e)
       setTip({ title: SHOE_TITLE, hint: shoeHint(false) })
+      lookOn()
     }
   }
   const leave = (e: ThreeEvent<PointerEvent>) => {
@@ -466,6 +469,7 @@ export function ShoeCupboard() {
     hov.current = null
     if (was !== null && was >= 0) { glowLeave(doorObj(was)); hand(false, e) }
     setTip(null)
+    lookOff()
   }
   const g = useRef<THREE.Group>(null)
   /** (item 1167) whether a door's home for the shut doors' one drawing: shut, and not pointed at (made once, asked every frame) */

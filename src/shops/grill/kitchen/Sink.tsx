@@ -22,13 +22,13 @@ import { waterTick } from '@/game/service/sinkWater'
 import { GUIDE_OF, SOAP_X, WASH_WET, handStep, pumpSoap, soapWith } from '@/game/service/handWash'
 import { basinHintOf, doorSays as doorSaysOf, plugSays as plugSaysOf, rackSays as rackSaysOf, tapSays } from '@/game/service/sinkSays'
 import { glowOff, glowOn } from '@/scene/interact/hoverGlow'
-import { aimTip, setTip } from '@/scene/interact/hoverTip'
+import { aimTip, FIGURE_CURSOR, setTip } from '@/scene/interact/hoverTip'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { getEdit } from '@/shops/grill/edit'
 import { coolerDoorSound, plipSound, pumpSound, tapRunning, tapTurnSound, washerBeep, washerChime } from '@/shops/grill/sounds/restroomSound'
 import { drip } from '@/scene/effects/Drips'
 import { tick } from '@/scene/kit/speed'
-import { cursorOf, setCursor } from '@/scene/interact/cursors'
+import { cursorOf, lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
 
 const URL = import.meta.env.BASE_URL + 'models/sink.glb'
 /** the brass, the copper and the dryer's stainless: real metal, reflecting the studio (it only reads as metal by what it reflects) */
@@ -413,11 +413,21 @@ export function SinkModel() {
     DRYER.ask = 1
     window.setTimeout(() => tipOver('洗碗籃', rackSays()).onPointerOver(e), 60)
   }
+  // (item 1763) over the basin: the open hand while there's a dirty plate in it (or one soaking) to be taken up (a press takes it into the
+  // hand, HAND_WASH.take), set as the canvas's own (hoverTip's FIGURE_CURSOR) so the grill's pointer (Roasting's, on every move) leaves it be:
+  // it had the pointing hand, gone back to the arrow at the next move; nothing in it to take, only told about: the magnifier
+  const basinOver = (cur: HTMLElement | null) => {
+    if ((SINK.dirty > 0 || HAND_WASH.soaking) && cur?.style) { setCursor(cur, 'grab'); FIGURE_CURSOR.cursor = 'grab' } else lookOn()
+  }
+  const basinOut = (cur: HTMLElement | null) => {
+    if (FIGURE_CURSOR.cursor === 'grab' && cursorOf(cur) === 'grab') { setCursor(cur, POINTER_HINT.hand ? 'point' : ''); FIGURE_CURSOR.cursor = '' }
+    lookOff()
+  }
   return (
     <group>
       {/* (the sink itself: pointed at, it says how much water's in its basin and whether the plug's in) */}
-      <group ref={(g) => { WASH_GUIDE.basin = g }} onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on || HOVER.paused || HAND_WASH.held) return; hov.current = 'basin'; aimTip(e); const cur = e.nativeEvent?.target as HTMLElement | null; if (SINK.dirty > 0) setCursor(cur, 'point'); setTip({ title: '流理台', hint: basinHint() }); if (SINK.dirty > 0) guideOn() }}
-        onPointerOut={(e) => { if (hov.current === 'basin') hov.current = null; const cur = e.nativeEvent?.target as HTMLElement | null; if (cursorOf(cur) === 'point' && !POINTER_HINT.hand) setCursor(cur, ''); if (!HOVER.paused) setTip(null); guideOff() }}
+      <group ref={(g) => { WASH_GUIDE.basin = g }} onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on || HOVER.paused || HAND_WASH.held) return; hov.current = 'basin'; aimTip(e); const cur = e.nativeEvent?.target as HTMLElement | null; basinOver(cur); setTip({ title: '流理台', hint: basinHint() }); if (SINK.dirty > 0) guideOn() }}
+        onPointerOut={(e) => { if (hov.current === 'basin') hov.current = null; const cur = e.nativeEvent?.target as HTMLElement | null; basinOut(cur); if (!HOVER.paused) setTip(null); guideOff() }}
         onPointerDown={(e) => { if (getEdit().on || HAND_WASH.held || e.nativeEvent.button !== 0) return; if ((SINK.dirty > 0 || HAND_WASH.soaking) && HAND_WASH.take?.(e.nativeEvent.clientX, e.nativeEvent.clientY)) e.stopPropagation() }}
         onClick={(e) => { e.stopPropagation(); if (getEdit().on || HAND_WASH.held) return; setTip({ title: '流理台', hint: basinHint() }); guideOn() }}>
         <primitive object={root} />

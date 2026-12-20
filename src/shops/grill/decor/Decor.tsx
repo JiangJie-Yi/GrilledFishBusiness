@@ -1053,8 +1053,10 @@ function MisoPot() {
       {/* (pointed at, how it's getting on; clicked, its lid off or on, or a pot made (item 260)) */}
       <group position-y={MISO_TOP} scale={MISO_SCALE}
         onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; click() }}
-        onPointerOver={(e) => { e.stopPropagation(); hov.current = true; setTip({ title: '味噌湯鍋', hint: say() }) }}
-        onPointerOut={() => { hov.current = false; setTip(null) }}>
+        // (item 1763: a click does something with it (its lid, or a pot made), so the pointing hand and the pot lit, as everything that's
+        // clicked; it had the plain arrow. Lit, the pot alone, not its steam)
+        onPointerOver={(e) => { e.stopPropagation(); hov.current = true; handOver.onPointerOver({ ...e, eventObject: pot.root }); setTip({ title: '味噌湯鍋', hint: say() }) }}
+        onPointerOut={(e) => { hov.current = false; handOver.onPointerOut({ ...e, eventObject: pot.root }); setTip(null) }}>
         <primitive object={pot.root} />
         <group ref={steam} position={[0, 0.4, 0]} visible={false}>
           <Steam width={0.36} height={0.5} opacity={0.3} layers={2} level={steamLv} face />
@@ -1224,8 +1226,10 @@ function DenkiNabe() {
     <group position={[p.x, 0, p.z]} rotation-y={WARMER_FACE}>
       <group position-y={DENKI_TOP} scale={DENKI_SCALE}
         onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; click() }}
-        onPointerOver={(e) => { e.stopPropagation(); hov.current = true; setTip({ title: '電鍋', hint: say() }) }}
-        onPointerOut={() => { hov.current = false; setTip(null) }}>
+        // (item 1763: a click opens its lid, or sets a pot on: the pointing hand and the cooker lit (not its paddle), as everything that's
+        // clicked; it had the plain arrow)
+        onPointerOver={(e) => { e.stopPropagation(); hov.current = true; handOver.onPointerOver({ ...e, eventObject: model.root }); setTip({ title: '電鍋', hint: say() }) }}
+        onPointerOut={(e) => { hov.current = false; handOver.onPointerOut({ ...e, eventObject: model.root }); setTip(null) }}>
         <primitive object={model.root} />
         {/* (its paddle standing in the holder on its front right (item 618), at the hands' size (theirs is drawn PADDLE_SCALE in the bar's
             frame, GRILL_SCALE; this group's DENKI_SCALE)) */}
