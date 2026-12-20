@@ -33,7 +33,7 @@ const SAY_P = 0.5
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 /** (the question put to game/guests/catPet, one for all: filled in afresh each time) */
-const MAY: Omit<GuestPetAsk, 'roll'> = { way: 'enter', angry: false, hurry: false, queue: false, catOk: false, taken: false, dist: 0, night: 0, visit: 0, since: 0 }
+const MAY: Omit<GuestPetAsk, 'roll'> = { way: 'enter', angry: false, hurry: false, queue: false, catOk: false, inWay: false, taken: false, dist: 0, night: 0, visit: 0, since: 0 }
 
 /** (once a frame, before the customers) nobody's to it whose run's gone (they've left the shop, the shop's shut): it's free again; the
  * night's count back to none while the shop's shut */
@@ -86,7 +86,7 @@ export function guestCat(s: Shown, g: THREE.Object3D | undefined, way: 'enter' |
     g.getWorldPosition(V)
     const visit = CAT_PET.guestVisit === CAT_FEED.visits ? CAT_PET.visitGuests : 0
     const m = MAY
-    m.way = way; m.angry = o.angry; m.hurry = o.hurry; m.queue = o.queue; m.catOk = CAT_PET.ok; m.taken = CAT_PET.coming
+    m.way = way; m.angry = o.angry; m.hurry = o.hurry; m.queue = o.queue; m.catOk = CAT_PET.ok || CAT_PET.guestOk; m.inWay = !CAT_PET.ok; m.taken = CAT_PET.coming
     m.dist = Math.hypot(CAT_PET.at.x - V.x, CAT_PET.at.z - V.z); m.night = CAT_PET.guests; m.visit = visit; m.since = o.now - CAT_PET.guestDone
     if (!guestMayPet(m)) return false
     // (their draw, once each way: seen it and not minded to, they walk on by)

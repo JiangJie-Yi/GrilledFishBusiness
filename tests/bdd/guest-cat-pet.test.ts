@@ -5,7 +5,7 @@ import { catGap } from '@/game/world/strayCats'
 import { OPEN_AT, CLOSE_AT } from '@/game/world/hours'
 
 // (item 1744, the owner's, 2026-12-20: 「其他客人看到看到貓咪有機率會去嚕貓」)
-const OUT: GuestPetAsk = { way: 'leave', angry: false, hurry: false, queue: false, catOk: true, taken: false, dist: 1.2, night: 0, visit: 0, since: 999, roll: 0 }
+const OUT: GuestPetAsk = { way: 'leave', angry: false, hurry: false, queue: false, catOk: true, inWay: false, taken: false, dist: 1.2, night: 0, visit: 0, since: 999, roll: 0 }
 
 /** a seeded random (the same nights every run) */
 function seeded(seed: number) {
@@ -43,7 +43,7 @@ function night(rnd: () => number, m = { guests: 48, okS: 20, nearShare: 0.9, que
     const cat = visits.find((c) => p.t >= c.at && p.t < c.at + m.okS)
     if (!cat || rnd() >= m.nearShare) continue
     const ask: GuestPetAsk = { way: p.way, angry: p.way === 'leave' && rnd() < m.angry, hurry: false, queue: p.way === 'enter' && rnd() < m.queued,
-      catOk: true, taken: p.t < busyTill, dist: GUEST_PET_NEAR[p.way] * rnd(), night: pets, visit: per.get(cat.v) ?? 0, since: p.t - done, roll: rnd() }
+      catOk: true, inWay: false, taken: p.t < busyTill, dist: GUEST_PET_NEAR[p.way] * rnd(), night: pets, visit: per.get(cat.v) ?? 0, since: p.t - done, roll: rnd() }
     if (!guestPetWanted(ask)) continue
     pets++
     per.set(cat.v, (per.get(cat.v) ?? 0) + 1)
@@ -87,6 +87,11 @@ feature('客人看到店外的貓，有機會過去摸', () => {
     then('從長凳叫進來的、或還有人在等位時進店的，不摸', () => { expect(guestMayPet({ ...OUT, way: 'enter', queue: true })).toBe(false) })
     and('進店時沒人排隊，可以摸（座位已經是他的）', () => { expect(guestMayPet({ ...OUT, way: 'enter' })).toBe(true) })
     and('離店時後面有沒有人排隊都不影響（座位已經空出來了）', () => { expect(guestMayPet({ ...OUT, queue: true })).toBe(true) })
+    and('貓坐在門口通道上時，有人要進來就不蹲在那裡擋路（進店、離店都一樣）', () => {
+      expect(guestMayPet({ ...OUT, inWay: true, queue: true })).toBe(false)
+      expect(guestMayPet({ ...OUT, way: 'enter', inWay: true, queue: true })).toBe(false)
+      expect(guestMayPet({ ...OUT, inWay: true })).toBe(true)
+    })
   })
   scenario('一晚大約 2～5 次', ({ given, then, and }) => {
     given('照店裡平常的一晚（48 位客人進出、野貓照天色來，每次在店前能摸約 20 秒），模擬 400 晚', (w) => {

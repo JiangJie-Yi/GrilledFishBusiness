@@ -6712,7 +6712,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const A = CAT_ASK, left = lp.len - d
           A.out = !!s.cat || (s.catRolled !== 'leave' && left < doorLead.waitD - 0.15 && left > 0.45)
           A.angry = A.out && !s.cat && guestsRef.current.find((x) => x.id === s.id)?.state === 'angry'
-          A.hurry = SHOP.hurry || !!s.gear; A.queue = false
+          A.hurry = SHOP.hurry || !!s.gear
+          // (item 1744b: by the door, not while others are on their way in)
+          A.queue = A.out && !s.cat && othersComing(shown, s, doorLead.waitD)
           A.v = v; A.dt = tick(dt); A.now = clock.current
           if (guestCat(s, g, 'leave', A)) onSay?.('guest', catWord(lang), s.id)
         }
