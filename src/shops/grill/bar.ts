@@ -421,6 +421,9 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   /** (item 659) on his way home now, back to his place from where he was put down (Boss): those standing in his way stand aside for him
    * (Roasting's HearthGuard), the customers walking step round him (GuestBar3D's step aside) */
   passing: false,
+  /** (item 1721) stood still out on the floor (or waiting his turn just inside the first gate), not on his way anywhere (Roasting's HearthGuard's
+   * going round): the customers walking step round him as they do round him on his way home (GuestBar3D's step aside) */
+  stood: false,
   /** (item 659) his way home as it's set out (the world's): those in it stand aside off it */
   wayW: [] as THREE.Vector3[],
   /** (item 659) whether one could stand at a point (the world's) on the shop's floor map (Roasting's BossBedWays, once it's made): his
@@ -1401,7 +1404,9 @@ export function payIn(guest: number, amount: number, card: boolean, tender = amo
   // (item 1639: the drawers counted, game/money/spareCash: the coins' drawer for coins, the notes' only for notes the change needs; the trips
   // made remembered, for the drawers to be seen opened)
   if (!card) {
-    const p = payWithSpare(TILL_CASH.drawer, TILL_CASH.spare ?? spareStart(), amount, tender)
+    // (item 1503: with the cashier sat at the till, the coins' cups brought up again after is her own trip to the stand, seen, once the
+    // till's quiet (till/spareHands); a stand-in ringing it up, or the auto-run, as before)
+    const p = payWithSpare(TILL_CASH.drawer, TILL_CASH.spare ?? spareStart(), amount, tender, !cashierIn())
     TILL_CASH.drawer = p.drawer
     TILL_CASH.spare = p.spare
     if (p.trips.length) (TILL_CASH.trips ??= []).push(...p.trips.slice(0, 4))

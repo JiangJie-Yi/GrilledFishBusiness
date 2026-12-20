@@ -6,7 +6,7 @@
 // left one's opened only for a customer's change the till's short of notes for (a ten or five thousand changed there for smaller ones), and
 // locked again at once. It's a fixed float (定額備用金): each night, once the owner's taken the day's money up to the safe upstairs, he puts
 // each drawer back as it started out of it, so every day starts with the same money in them (spareStart), and nothing of it's saved.
-import { breakDown, changeFrom, COINS, coinsLow, deposit, DENOMS, noteToBreak, TILL_FLOAT, TOP_UP_MOST, type Denom, type DrawerCash } from './till'
+import { breakDown, changeFrom, COINS, coinsLow, coinsShort, deposit, DENOMS, noteToBreak, TILL_FLOAT, TOP_UP_MOST, type Denom, type DrawerCash } from './till'
 
 /** the notes, the biggest first */
 export const NOTES: readonly Denom[] = DENOMS.filter((k) => k >= 1000)
@@ -86,9 +86,10 @@ const only = (d: DrawerCash, ks: readonly Denom[]) => Object.fromEntries(DENOMS.
  * their change comes out; the till short of what the change needs, the cashier goes to the spare drawers first, as often as it takes (four
  * times at most): short of notes for its thousands, a big note's changed at the left drawer (`trips` 0); else short of coins, a note's changed
  * for coins at the right one (1). Neither drawer able to help, they find the money exactly, and nothing's changed at either. After, a coin's
- * cup left low (coinsLow) is brought up from the right drawer the same way (topUpFromSpare), each trip one more 1 in `trips`.
+ * cup left low (coinsLow) is brought up from the right drawer the same way (topUpFromSpare), each trip one more 1 in `trips`; (item 1503) not
+ * with `andTopUp` false: the cashier sat at the till goes for that herself once it's quiet (game/money/spareTrip, till/spareHands).
  */
-export function payWithSpare(d: DrawerCash, spare: Spare, bill: number, tender: number):
+export function payWithSpare(d: DrawerCash, spare: Spare, bill: number, tender: number, andTopUp = true):
   { drawer: DrawerCash; spare: Spare; trips: (0 | 1)[] } {
   const due = Math.round(bill), given = Math.max(due, Math.round(tender)), need = given - due
   let withIt = plus(d, breakDown(given)), sp = spare
@@ -105,18 +106,19 @@ export function payWithSpare(d: DrawerCash, spare: Spare, bill: number, tender: 
   }
   let drawer: DrawerCash
   if (!ch) { drawer = deposit(d, bill); sp = spare; trips.length = 0 } else drawer = plus(withIt, ch, -1)
-  const up = topUpFromSpare(drawer, sp)
+  const up = andTopUp ? topUpFromSpare(drawer, sp) : null
   if (up) { drawer = up.drawer; sp = up.spare; for (let i = 0; i < up.notes; i++) trips.push(1) }
   return { drawer, spare: sp, trips }
 }
 
-/** (item 1414 with the right drawer counted) one trip to it, the till quiet: a note changed after another while a coin's cup is still low,
- * at most `most`; the till and the drawers after, and how many notes were changed; null with nothing low, no note to change, or no coins
- * left for it */
+/** (item 1414 with the right drawer counted) one trip to it, the till quiet: a coin's cup low (coinsLow), a note changed after another, at
+ * most `most`; (item 1503) once she's going, till every cup's back up to its float (coinsShort), not only out of the low: fewer trips a
+ * night. The till and the drawers after, and how many notes were changed; null with nothing low, no note to change, or no coins left for it */
 export function topUpFromSpare(d: DrawerCash, spare: Spare, float: Readonly<DrawerCash> = TILL_FLOAT, most = TOP_UP_MOST):
   { drawer: DrawerCash; spare: Spare; notes: number } | null {
+  if (!coinsLow(d)) return null
   let drawer = d, sp = spare, notes = 0
-  while (notes < most && coinsLow(drawer)) {
+  while (notes < most && coinsShort(drawer, float)) {
     const b = changeAtSpare(sp, drawer, float)
     if (!b) break
     drawer = b.drawer
