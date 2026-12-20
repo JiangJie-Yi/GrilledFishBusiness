@@ -1,6 +1,6 @@
 // (item 1140: out of App.tsx) running the shop on its own, and going bust
 import { useState, useRef, useEffect } from 'react'
-import { warningsDue, bankrupt, restockOrder, autoOpeningOrder, hasFood, stockBudget } from '@/game/money/economy'
+import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, hasFood, stockBudget } from '@/game/money/economy'
 import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
 import { SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW } from '@/game/world/shopState'
@@ -99,11 +99,12 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     if (bust) return
     for (const w of warningsDue(savings, warnedAt.current)) {
       warnedAt.current = [...warnedAt.current, w]
-      // (item 1645: from under nought what's bought in for the shop goes on credit, down to the line)
+      // (item 1645: from under nought what's bought in for the shop goes on credit, down to the line; item 1738: the lines said in the
+      // currency shown, the thresholds the books' own NT$)
       say(w === 0
-        ? tl(lang, `存款見底了：之後進貨先賒帳，跌到 ${money(-100_000)} 就得收店`, `貯金が底をつきました：仕入れはツケにします。${money(-100_000)} で閉店です`,
-          `Savings gone: stock is bought on credit from now on; at ${money(-100_000)} the shop closes for good`)
-        : tl(lang, `存款跌破 ${money(-50_000)}：再少 5 萬就得收店`, `貯金が ${money(-50_000)} を割りました：あと 5 万で閉店です`, `Savings under ${money(-50_000)}: 50,000 more and the shop closes`))
+        ? tl(lang, `存款見底了：之後進貨先賒帳，跌到 ${money(BANKRUPT_AT)} 就得收店`, `貯金が底をつきました：仕入れはツケにします。${money(BANKRUPT_AT)} で閉店です`,
+          `Savings gone: stock is bought on credit from now on; at ${money(BANKRUPT_AT)} the shop closes for good`)
+        : tl(lang, `存款跌破 ${money(w)}：再少 ${money(w - BANKRUPT_AT)} 就得收店`, `貯金が ${money(w)} を割りました：あと ${money(w - BANKRUPT_AT)} で閉店です`, `Savings under ${money(w)}: ${money(w - BANKRUPT_AT)} more and the shop closes`))
     }
     if (!bankrupt(savings)) return
     goBust()
