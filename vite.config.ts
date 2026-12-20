@@ -163,7 +163,9 @@ export default defineConfig(({ command, isPreview }) => ({
     // (IPv4 loopback, item 1214: vite's own 'localhost' was ::1 alone here (node binds the first address it resolves), and the owner's
     // Chrome goes to 127.0.0.1 for localhost:5173 and was refused; a browser that tries ::1 first is refused there and comes here)
     host: '127.0.0.1',
-    // the bridge rewrites this file constantly; don't reload the page for it
-    watch: { ignored: ['**/blender/**'] },
+    // the bridge rewrites this file constantly; don't reload the page for it. (item 1787) Nor for what isn't the game's: a worktree made or
+    // removed in .claude/worktrees had its tsconfig.json seen, and vite threw its whole cache away and reloaded every page (the owner's game
+    // 12 times from 12-20 09:25); the probes' shots, the build's output and the server's own log are written all the time
+    watch: { ignored: ['**/blender/**', '**/.claude/**', '**/shots/**', '**/dist/**', '**/logs/**'] },
   },
 }))
