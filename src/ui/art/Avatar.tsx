@@ -22,6 +22,15 @@ const shade = (hex: string, k: number) => {
 }
 /** the shoulders' outline */
 const SHOULDERS = 'M5 48c1-9 8-13.5 19-13.5S42 39 43 48z'
+/*
+ * (item 1746, the owner's: 「角色SVG圖的女性特徵不夠明顯」: in grey, an off-shift picture, the women read as men) A woman's, all of it what her
+ * figure has (blender/boss.py, scene/faceSheet): her hair gathered back, its mass showing beside her face down to the jaw (behind the ears);
+ * a lock down in front of each ear framing her face; her bun (a kimono's high, with the lacquered red comb across it); lashes flicked out at
+ * the eyes' corners, thin arched brows, red lips. Shapes, not colours, so they still read in grey.
+ */
+const HAIR_BACK = 'M13.6 25.5c-.6-6 1.6-12.6 10.4-12.6s11 6.6 10.4 12.6c-.3 2.6-1.4 4.4-2.8 5.2H16.4c-1.4-.8-2.5-2.6-2.8-5.2z'
+const LOCKS = 'M15.4 16.8c-1.3 4.2-1.3 9.4.3 14.2.9.5 1.9.3 2.3-.6-1.2-4.4-1.2-9 .2-13.2zM32.6 16.8c1.3 4.2 1.3 9.4-.3 14.2-.9.5-1.9.3-2.3-.6 1.2-4.4 1.2-9-.2-13.2z'
+const LIPS = '#c4524a'
 
 export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; role: Role | 'owner'; size?: number }) {
   const own = featuresOf(id, look)
@@ -31,6 +40,7 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
   const old = look.age === 'old'
   const young = look.age === 'young'
   const owner = role === 'owner'
+  const female = look.female && !owner
   const wear = owner ? null : WEAR[variantOf(role, look.female)]
   const coat = wear ? wear.coat : '#f7f3ea'
   const ground = GROUND[role]
@@ -89,6 +99,9 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
         <path d="M20.5 29h7v7.5c-2 1.4-5 1.4-7 0z" fill={skin} stroke={INK} strokeWidth=".8" />
         <path d="M20.5 31.5c2 1.4 5 1.4 7 0v-2.5h-7z" fill={INK} opacity=".14" />
 
+        {/* a woman's hair gathered back, showing beside her face (item 1746) */}
+        {female && <path d={HAIR_BACK} fill={hair} stroke={INK} strokeWidth="1.1" />}
+
         {/* ears */}
         <ellipse cx="14.6" cy="24.5" rx="1.9" ry="2.7" fill={skin} stroke={INK} strokeWidth="1" />
         <ellipse cx="33.4" cy="24.5" rx="1.9" ry="2.7" fill={skin} stroke={INK} strokeWidth="1" />
@@ -96,6 +109,13 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
         {/* the face, with a soft shadow down one side */}
         <ellipse cx="24" cy="23.5" rx="9.2" ry="10.4" fill={skin} stroke={INK} strokeWidth="1.3" />
         <path d="M29.5 15.5c3 3 3.6 10 .4 14.5-1.5 2-3.6 3.4-5.9 3.9 4.5-3 6.5-10 5.5-18.4z" fill={INK} opacity=".07" />
+
+        {/* a woman's locks down in front of her ears, from under what's on her head (item 1746) */}
+        {female && <>
+          <path d={LOCKS} fill={hair} stroke={INK} strokeWidth=".8" strokeLinejoin="round" />
+          {/* (strands down them, inked: an older one's grey locks read in grey too) */}
+          <path d="M16.5 18.6c-.8 3.6-.7 7.6.1 11.2M31.5 18.6c.8 3.6.7 7.6-.1 11.2" stroke={INK} strokeWidth=".5" opacity=".6" fill="none" strokeLinecap="round" />
+        </>}
 
         {/* what's on the head, over their hair */}
         {owner ? (
@@ -108,11 +128,10 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
             <path d="M32.8 17.3l3 -1.6 .4 2.6zM32.8 18.4l2.4 2.6-2.6.6z" fill="#fff" stroke={INK} strokeWidth=".8" />
           </g>
         ) : wear?.head === 'cap' ? (
-          // the cook's low white cap (和帽子) of tenugui down to the brows, only their sideburns showing in front of the ears (a woman's a lock
-          // a little longer there), as the figure's are
+          // the cook's low white cap (和帽子) of tenugui down to the brows, only their sideburns showing in front of the ears (a woman's her
+          // locks, drawn above, and her hair gathered back under it), as the figure's are
           <g>
-            <path d={look.female ? 'M15.6 19.6c-.4 2.4-.2 4.6.6 6.6M32.4 19.6c.4 2.4.2 4.6-.6 6.6' : 'M15.6 19.8v3.4M32.4 19.8v3.4'}
-              stroke={hair} strokeWidth={look.female ? 2.4 : 2.2} strokeLinecap="round" fill="none" />
+            {!female && <path d="M15.6 19.8v3.4M32.4 19.8v3.4" stroke={hair} strokeWidth="2.2" strokeLinecap="round" fill="none" />}
             <path d="M15 18c0-5 4-8.5 9-8.5s9 3.5 9 8.5z" fill={TENUGUI} stroke={INK} strokeWidth="1.2" />
             <path d="M15 17.2h18" stroke={INK} strokeWidth=".7" opacity=".6" />
           </g>
@@ -123,11 +142,15 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
             <path d="M19.6 11.8c.9 1.5 1.3 3.2 1.2 4.9" fill="none" stroke={INK} strokeWidth=".6" opacity=".5" strokeLinecap="round" />
           </g>
         ) : wear?.head === 'bun' ? (
-          // the hair swept up into a bun on top, as the kimono's worn
+          // the hair swept up into a bun on top, as the kimono's worn: a full bun, the lacquered red comb (kushi) set across its front
+          // (item 1746: the figure's, blender/boss.py BossComb; it was a small ball, a man's topknot in grey)
           <g>
-            <circle cx="24" cy="10" r="4" fill={hair} stroke={INK} strokeWidth="1.1" />
-            <path d="M14.8 22.5c0-8 4-12 9.2-12s9.2 4 9.2 12c-3-4.2-6.2-6.2-9.2-6.2s-6.2 2-9.2 6.2z" fill={hair} stroke={INK} strokeWidth="1.1" />
-            <path d="M19 13.2c1.6-.9 3.4-1.2 5-1.2" stroke="#fff" strokeOpacity=".35" strokeWidth="1" strokeLinecap="round" fill="none" />
+            <ellipse cx="24" cy="8.6" rx="5.6" ry="4.6" fill={hair} stroke={INK} strokeWidth="1.1" />
+            <path d="M20.6 7.4q3.4-2.4 6.8 0" stroke="#fff" strokeOpacity=".3" strokeWidth=".9" strokeLinecap="round" fill="none" />
+            <path d="M14.4 22.8c-.4-8.2 3.8-12.5 9.6-12.5s10 4.3 9.6 12.5c-2.6-4.4-6.2-6.6-9.6-6.6s-7 2.2-9.6 6.6z" fill={hair} stroke={INK} strokeWidth="1.1" />
+            <path d="M18.6 12.8q1.4-1.2 2.6-1.5M18 14.6c1.6-1.2 2.8-1.8 4-2" stroke="#fff" strokeOpacity=".3" strokeWidth=".8" strokeLinecap="round" fill="none" />
+            <path d="M18.8 11.1q5.2-3.3 10.4 0l-.7 1.9q-4.5-2.6-9 0z" fill="#b8261c" stroke={INK} strokeWidth=".8" strokeLinejoin="round" />
+            <path d="M20.3 10.9q3.7-2 7.4 0" stroke="#fff" strokeOpacity=".55" strokeWidth=".5" fill="none" />
           </g>
         ) : (
           // the band: white tenugui tied round the brow over cropped hair, its knot to one side
@@ -139,29 +162,38 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
         )}
 
         {/* brows */}
-        <path d={(h >>> 2) & 1 ? 'M18.6 20.6q2-1.2 3.8-.2M25.6 20.4q1.8-1 3.8.2' : 'M18.6 20.9l3.6-.7M25.8 20.2l3.6.7'}
-          stroke={old ? shade(hair, -0.4) : hair} strokeWidth={look.female ? 0.9 : 1.3} strokeLinecap="round" fill="none" />
-        {/* eyes: white, iris, pupil and a glint; a lash line over a woman's */}
+        {/* (a woman's always thin and arched, as her figure's: item 1746) */}
+        <path d={female ? 'M18.5 20.7q2-1.7 3.9-.5M25.6 20.2q1.9-1.2 3.9.5' : (h >>> 2) & 1 ? 'M18.6 20.6q2-1.2 3.8-.2M25.6 20.4q1.8-1 3.8.2' : 'M18.6 20.9l3.6-.7M25.8 20.2l3.6.7'}
+          stroke={old ? shade(hair, -0.4) : hair} strokeWidth={female ? 0.8 : 1.3} strokeLinecap="round" fill="none" />
+        {/* eyes: white, iris, pupil and a glint; a woman's a lash line over them, flicked out at the outer corner (item 1746) */}
         {[20.4, 27.6].map((x) => (
           <g key={x}>
             <ellipse cx={x} cy="24" rx="2" ry={old ? 1.2 : 1.6} fill="#fff" stroke={INK} strokeWidth=".6" />
             <circle cx={x} cy="24.1" r={old ? 0.95 : 1.2} fill={(h >>> 15) & 1 ? '#3a2618' : '#24180f'} />
             <circle cx={x + 0.45} cy="23.6" r=".42" fill="#fff" />
-            {look.female && <path d={`M${x - 2.2} 23.1q2.2-1.6 4.4 0`} stroke={INK} strokeWidth=".9" fill="none" strokeLinecap="round" />}
+            {female && (() => {
+              const o = x < 24 ? -1 : 1 // (the outer corner's side)
+              return <path d={`M${x - 2.2} 23.2q2.2-1.8 4.4 0M${x + o * 1.9} 22.7l${o * 1.2} -1M${x + o * 1.1} 22.1l${o * 0.8} -1.1`}
+                stroke={INK} strokeWidth="1.05" fill="none" strokeLinecap="round" />
+            })()}
           </g>
         ))}
         {old && <path d="M16.9 23.4l-1-.6M16.9 24.6l-1 .5M31.1 23.4l1-.6M31.1 24.6l1 .5M20 29.6q4 1 8 0" stroke={INK} strokeWidth=".5" opacity=".6" fill="none" />}
         {/* nose */}
         <path d="M24.4 25.2l.9 2.5-1.6.3" stroke={INK} strokeWidth=".75" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         {/* mouth: a smile, a grin or a small closed one */}
+        {/* (a woman's lips red, as her figure's (faceSheet's): a smile open, or closed lips, the bow on top: item 1746) */}
         {(h >>> 6) % 3 === 0 ? (
-          <path d="M21 29.3q3 2.6 6 0z" fill="#9b3f34" stroke={INK} strokeWidth=".8" strokeLinejoin="round" />
+          <path d="M21 29.3q3 2.6 6 0z" fill={female ? LIPS : '#9b3f34'} stroke={INK} strokeWidth=".8" strokeLinejoin="round" />
+        ) : female ? (
+          <path d="M21.9 29.5q1.1-.9 2.1-.3q1-.6 2.1.3q-2.1 1.7-4.2 0z" fill={LIPS} stroke={INK} strokeWidth=".6" strokeLinejoin="round" />
         ) : (
           <path d={(h >>> 6) % 3 === 1 ? 'M21.3 29.2q2.7 1.8 5.4 0' : 'M22.2 29.5q1.8.8 3.6 0'} stroke={INK} strokeWidth="1" fill="none" strokeLinecap="round" />
         )}
         {/* cheeks */}
-        <ellipse cx="18" cy="27" rx="1.7" ry="1.1" fill="#e88a7a" opacity={look.female || young ? 0.5 : 0.3} />
-        <ellipse cx="30" cy="27" rx="1.7" ry="1.1" fill="#e88a7a" opacity={look.female || young ? 0.5 : 0.3} />
+        {/* (a woman's a little in, off her locks) */}
+        <ellipse cx={female ? 18.9 : 18} cy="27" rx={female ? 1.5 : 1.7} ry="1.1" fill="#e88a7a" opacity={female || young ? 0.5 : 0.3} />
+        <ellipse cx={female ? 29.1 : 30} cy="27" rx={female ? 1.5 : 1.7} ry="1.1" fill="#e88a7a" opacity={female || young ? 0.5 : 0.3} />
         {glasses && (
           <g fill="none" stroke={INK} strokeWidth=".9">
             <rect x="17.6" y="21.8" width="5.6" height="4.4" rx="1.6" fill="#fff" fillOpacity=".15" />
