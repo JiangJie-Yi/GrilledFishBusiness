@@ -6,7 +6,9 @@ import { homeCopy, mergeByMaterial, plainColours } from '@/scene/render/StaticBa
 import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { CARD_OK, PAY_TAP } from '@/game/money/invoice'
-import { TILL_STATE, tipOver, yen } from '@/shops/grill/bar'
+import { TAKEOUT_STAND, TILL_CASH, TILL_PREP, TILL_STATE, tipOver, yen } from '@/shops/grill/bar'
+import { SHOP } from '@/game/world/shopState'
+import { coinsDrawerOpen } from '@/game/money/spareCash'
 import { sharedAudio } from '@/scene/interact/sfx'
 import { setTip } from '@/scene/interact/hoverTip'
 import { KEY_STEP_S, runKeys, type FrontBox, type KeyStep, type StandBox } from '@/game/money/spareDrawer'
@@ -388,6 +390,15 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
   const homeOf = useMemo(() => (k: 0 | 1) => at.current[k] < HOME_AT, [])
   useFrame((_, dt) => {
     const r = KEY_RUN
+    // (item 1639, the owner's 「開店時掌櫃會拿鑰匙來開右邊的，下班後會鎖回去」: the coins' drawer kept unlocked with the key in it while the
+    // cashier's in her chair, from getting the till ready till the shop's shut (game/money/spareCash's coinsDrawerOpen); locked again as she's
+    // off)
+    const sat = performance.now() - TAKEOUT_STAND.cashierAt < 1500
+    r.ready = coinsDrawerOpen(sat, { prepping: TILL_PREP.on, open: SHOP.open, closing: SHOP.closing }) ? 1 : null
+    // (her trips for change (bar's payIn, TILL_CASH.trips: 1 the coins', 0 the notes' 「大鈔不夠用才會再打開左邊，但會馬上鎖回去」): made by her
+    // own hands as she's free (item 1503, till/spareHands, which also has the drawer wanted open); let go of with her away from the till)
+    const trips = TILL_CASH.trips ?? (TILL_CASH.trips = [])
+    if (!sat && trips.length) trips.length = 0
     const began = runKeys(r, dt, homeOf)
     // (a drawer pulled or pushed: its runners, and its coins heard shifting)
     if (began && (began.do === 'pull' || began.do === 'push')) {
@@ -413,6 +424,7 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
       // (out along the drawer's own +z, toward the cashier, about two thirds of its depth; tugged against its bolt, a hair out and back twice)
       const rt = (performance.now() - rattle.current[k]) / RATTLE_MS
       drawers[k].position.z = at.current[k] * DRAWER_OUT + (rt < 1 ? RATTLE_Z * Math.abs(Math.sin(rt * 2 * Math.PI)) * (1 - rt) : 0)
+      STAND.out[k] = at.current[k]
       cash[k].position.z = drawers[k].position.z
       if (cash[k].visible !== at.current[k] > 0.002) cash[k].visible = at.current[k] > 0.002
     }

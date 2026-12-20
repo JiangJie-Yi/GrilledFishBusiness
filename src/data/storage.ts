@@ -5,7 +5,7 @@ import { nameIn, type Lang } from './i18n'
 export type Storage = 'frozen' | 'chilled' | 'ambient'
 
 const FROZEN = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Salmon', 'Hokke', 'Buri', 'Gindara', 'Nodoguro',
-  'ShrimpSkewer', 'Squid', 'Scallop'])
+  'ShrimpSkewer', 'Squid', 'Scallop', 'Edamame'])
 // (and the seasonings that keep dry: salt, the peanut powder, shichimi; the sauces, once opened, go in the fridge)
 // (the rice balls' rice too: white rice keeps at room temperature, in its sacks by the sake (the owner's))
 // (the onions and burdock in their sacks on the floor too; the leeks, the daikon and the carrots chilled (the carrots moved to the fridge, the
@@ -36,6 +36,10 @@ const STOCK_NAMES: Record<string, Names & { has?: Partial<Names> }> = {
   Omurice: { zh: '雞肉炒飯料', ja: 'チキンライスの具', en: 'Chicken rice fixings', has: { zh: '雞肉、洋蔥、番茄醬' } },
   HandRoll: { zh: '手卷料', ja: '手巻きの具', en: 'Hand roll fixings', has: { zh: '醋飯、小黃瓜、鮭魚', ja: '酢飯、きゅうり、鮭' } },
   EggDropSoup: { zh: '蛋花湯湯底', ja: 'かき玉汁の出汁', en: 'Egg-drop soup stock', has: { zh: '高湯、蔥' } },
+  // (item 1673: the small plates' own, as they're bought in: the edamame boiled and frozen in their pods, the tofu silken, the pickles made)
+  Edamame: { zh: '鹽水毛豆（冷凍）', ja: '塩ゆで枝豆（冷凍）', en: 'Salted edamame (frozen)' },
+  Hiyayakko: { zh: '嫩豆腐', ja: '絹ごし豆腐', en: 'Silken tofu', has: { zh: '豆腐、蔥花、柴魚片、薑泥', ja: '豆腐、ねぎ、かつお節、生姜' } },
+  Tsukemono: { zh: '漬物', ja: '漬物', en: 'Pickles', has: { zh: '醃蘿蔔、小黃瓜淺漬、柴漬', ja: 'たくあん、きゅうりの浅漬け、柴漬け' } },
   // (item 1665: the miso soup's makings, as the pot's tip calls them (味噌湯的料), the soup cooked of them a pot at a time)
   MisoSoup: { zh: '味噌湯料', ja: '味噌汁の材料', en: 'Miso soup fixings', has: { zh: '味噌、豆腐、海帶芽、蔥', ja: '味噌、豆腐、わかめ、ねぎ' } },
   // (item 1362: the fries and the tempura are made from the shop's own potatoes, prawns, sweet potatoes, shiso and batter, nothing of their

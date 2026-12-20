@@ -32,7 +32,7 @@ import { REGISTER } from '@/shops/grill/till/cashRegister'
 import { buyerIn } from '@/game/stock/stocker'
 import { shiftRoom } from '@/game/staff/counterCrew'
 import { menuMix, standardsDue } from '@/game/kitchen/menuMix'
-import { MENU_MIN, MENU_MAX } from '@/data/recipes'
+import { MENU_MIN, MENU_MAX, MENU_MAKE } from '@/data/recipes'
 import { CHEF_TALK } from '@/data/chefTalk'
 import { closedLeave } from '@/shops/grill/staff/closedTalk'
 import { paused } from '@/scene/kit/speed'
@@ -485,7 +485,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       if (lastOpenDay.current < bd) { callOff(bd); return }
     }
     if (!mix.ok && cooksNow(d).length) {
-      const { up, who } = makeMenu(d, Math.max(mix.min - mix.n, mix.short.reduce((s, x) => s + x.need - x.have, 0), 1))
+      // (item 1673, the owner's 「菜單自動生成從原本的20改成一次就生成40樣」: the whole menu at once (MENU_MAKE), not only the 20 it needs to open)
+      const { up, who } = makeMenu(d, Math.max(MENU_MAKE - entriesOf(d.id).length, mix.short.reduce((s, x) => s + x.need - x.have, 0), 1))
       if (up.length) addTalk(d.id, 'chef', CHEF_TALK[lang].menuMade(up.map((m) => m.name), who))
       return
     }

@@ -7,21 +7,23 @@ import { FIGURES } from '@/shops/grill/bar'
 
 /**
  * Each kind of lamp's glow (sizes in the scene's units: the room's walls are 2.3 high). The floodlight's white and sharp, the strongest,
- * its star long and thin (an LED's hard point); the paper lanterns' warm and soft, their stars short and broad (a flame behind paper); the
- * exit sign's green, its star faint; the bare bulb's warm white, sharp. Seen from the side less, from behind none, for those that face one
+ * its star long and thin (an LED's hard point); the paper lanterns' warm and soft, their stars short and broad (a flame behind paper).
+ * (item 1726, the owner's 「十字光源淡一些。室內的不用」: the stars out of doors at half their strength and length (1712's flood 0.8 / 1.1,
+ * fish 0.1 / 0.4, band 0.16 / 0.22, round 0.16 / 0.42); the lamps indoors (pendants, the andon, the exit sign, the hood's lamp, the store's
+ * bulb) only their halo, no star (arm 0, so the quad's no bigger than the halo either).) The exit sign's green; the bare bulb's warm white. Seen from the side less, from behind none, for those that face one
  * way (the floodlight down its beam, the hood's lamp down into the hood's mouth); the exit sign lit both sides, gone only edge on.
  */
 export const FLARE = {
-  flood: { colour: '#eef3ff', halo: 0.55, haloK: 0.3, core: 0.75, star: 0.8, arm: 1.1, thin: 0.12, twinkle: 0.8, backBy: -0.35 },
-  fish: { colour: '#ffcf96', halo: 0.3, haloK: 0.3, core: 0.22, star: 0.1, arm: 0.4, thin: 0.55, twinkle: 1 },
-  band: { colour: '#ffb46a', halo: 0.09, haloK: 0.4, core: 0.3, star: 0.16, arm: 0.22, thin: 0.6, twinkle: 1 },
-  pendant: { colour: '#ffd39a', halo: 0.26, haloK: 0.32, core: 0.45, star: 0.42, arm: 0.75, thin: 0.4, twinkle: 0.6 },
-  andon: { colour: '#ffc47a', halo: 0.2, haloK: 0.3, core: 0.35, star: 0.26, arm: 0.45, thin: 0.55, twinkle: 1 },
-  exit: { colour: '#59ff9c', halo: 0.2, haloK: 0.35, core: 0.25, star: 0.3, arm: 0.5, thin: 0.3, twinkle: 0.3, face: [0, 0, 1], both: true },
-  hood: { colour: '#ffdcae', halo: 0.22, haloK: 0.35, core: 0.6, star: 0.5, arm: 0.7, thin: 0.25, twinkle: 0.5, face: [0, -1, 0], backBy: -0.1 },
+  flood: { colour: '#eef3ff', halo: 0.55, haloK: 0.3, core: 0.75, star: 0.4, arm: 0.55, thin: 0.12, twinkle: 0.8, backBy: -0.35 },
+  fish: { colour: '#ffcf96', halo: 0.3, haloK: 0.3, core: 0.22, star: 0.05, arm: 0.2, thin: 0.55, twinkle: 1 },
+  band: { colour: '#ffb46a', halo: 0.09, haloK: 0.4, core: 0.3, star: 0.08, arm: 0.11, thin: 0.6, twinkle: 1 },
+  pendant: { colour: '#ffd39a', halo: 0.26, haloK: 0.32, core: 0.45, star: 0, arm: 0, thin: 0.4, twinkle: 0.6 },
+  andon: { colour: '#ffc47a', halo: 0.2, haloK: 0.3, core: 0.35, star: 0, arm: 0, thin: 0.55, twinkle: 1 },
+  exit: { colour: '#59ff9c', halo: 0.2, haloK: 0.35, core: 0.25, star: 0, arm: 0, thin: 0.3, twinkle: 0.3, face: [0, 0, 1], both: true },
+  hood: { colour: '#ffdcae', halo: 0.22, haloK: 0.35, core: 0.6, star: 0, arm: 0, thin: 0.25, twinkle: 0.5, face: [0, -1, 0], backBy: -0.1 },
   // (item 1713: the round red lantern under the fish, a flame behind red paper: warmer and redder than the fish's)
-  round: { colour: '#ffb488', halo: 0.24, haloK: 0.32, core: 0.28, star: 0.16, arm: 0.42, thin: 0.55, twinkle: 1 },
-  bulb: { colour: '#ffe2b4', halo: 0.16, haloK: 0.4, core: 0.7, star: 0.6, arm: 0.6, thin: 0.2, twinkle: 0.7 },
+  round: { colour: '#ffb488', halo: 0.24, haloK: 0.32, core: 0.28, star: 0.08, arm: 0.21, thin: 0.55, twinkle: 1 },
+  bulb: { colour: '#ffe2b4', halo: 0.16, haloK: 0.4, core: 0.7, star: 0, arm: 0, thin: 0.2, twinkle: 0.7 },
 } satisfies Record<string, FlareLook>
 
 /** a figure drawn at its own scale 1 is this tall and this broad (the scene's units, its feet at its group's place) */

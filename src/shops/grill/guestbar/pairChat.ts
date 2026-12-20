@@ -1,5 +1,9 @@
 import { kindOf } from '@/data/guests'
-import type { PairLine } from '@/data/lines'
+import type { Lang } from '@/data/i18n'
+import { LINES } from '@/data/lines'
+import { PAIR_MORE, type PairMore } from '@/data/talkLines'
+import { fits, FRESH_MIN, heard, talkCtx, talkMinute, TALK_RECENT } from '@/game/guests/talkPick'
+import { getClock } from '@/ui/kit/clockStore'
 import { newPairChat, opener, pairDue, pairOpened, pairReply, pickPair, type PairChat } from '@/game/guests/pairTalk'
 import { GUEST_SAYING, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
 import { askMotion } from '@/game/guests/motion'
@@ -11,6 +15,9 @@ type Sat = { id: number; phase: string }
 
 /** (item 1526) whether `id` is saying something just now (a line over them) */
 const saying = (id: number, nowMs: number) => (GUEST_SAYING.get(id)?.until ?? 0) > nowMs
+/** (item 1723) what two who came together may say: data/lines' pairTalk and data/talkLines' PAIR_MORE (kept, a language's once) */
+const PAIRS = new Map<Lang, readonly PairMore[]>()
+export const pairLines = (lang: Lang): readonly PairMore[] => PAIRS.get(lang) ?? PAIRS.set(lang, [...LINES[lang].pairTalk, ...PAIR_MORE[lang]]).get(lang)!
 const find = <T extends { id: number }>(l: readonly T[], id: number) => { for (let i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return undefined }
 
 /**
@@ -18,7 +25,7 @@ const find = <T extends { id: number }>(l: readonly T[], id: number) => { for (l
  * of them opens an exchange when it's due, neither saying anything else; the other answers once it's been said and heard, if they're still
  * sat. `chats` keeps each pair's, by the lower of their ids, let go as they leave. `clockS` the shop's game seconds, `nowMs` performance.now()
  */
-export function pairChatFrame(chats: Map<number, PairChat>, shown: readonly Sat[], guests: readonly GuestView[], lines: readonly PairLine[],
+export function pairChatFrame(chats: Map<number, PairChat>, shown: readonly Sat[], guests: readonly GuestView[], lines: readonly PairMore[],
   clockS: number, nowMs: number, say: (id: number, text: string) => void) {
   for (let i = 0; i < guests.length; i++) {
     const g = guests[i]
@@ -48,18 +55,30 @@ export function pairChatFrame(chats: Map<number, PairChat>, shown: readonly Sat[
           if (l.laugh !== 'a') askMotion(c.reply.id, 'laugh', heard + 150, 1500)
         } else if (nodsAlong(other, c.count)) askMotion(other, 'nod', heard - 400, 1200)
       }
-      if (turn === 'say' || turn === 'drop') c.reply = undefined
+      // (item 1723: a three-way one: the one who began has a last word once the answer's been heard)
+      const third = turn === 'say' ? lines[c.last]?.c : undefined
+      if (third && !c.step) {
+        c.step = 1
+        c.reply = { id: other, text: third, at: nowMs + echoAfter(c.reply.text, guestPace(c.reply.id), guestBreath(c.reply.id)) + 250 }
+      } else if (turn === 'say' || turn === 'drop') c.reply = undefined
       continue
     }
     if (!bothSat || !o || !pairDue(c, clockS) || saying(g.id, nowMs) || saying(o.id, nowMs)) continue
     if (g.state === 'angry' || o.state === 'angry' || g.state === 'done' || o.state === 'done') continue
     // (about their food once either has had theirs come; a child's the kind 'kid')
     const eat = g.state === 'eating' || o.state === 'eating'
-    const k = pickPair(lines, !!(g.family || o.family), eat, c.last, Math.random())
+    // (item 1723: those for the moment (the rain, the deep night, a day of regulars) and none said lately by another pair; all said lately,
+    // any for the moment)
+    const clk = getClock(), ctx = talkCtx(clk.day, clk.minute), now = talkMinute(clk.day, clk.minute)
+    const moment = (l: PairMore) => fits(l.when, ctx)
+    const fresh = (l: PairMore) => moment(l) && !(now - (TALK_RECENT.get(l.a) ?? -1e9) < FRESH_MIN)
+    let k = pickPair(lines, !!(g.family || o.family), eat, c.last, Math.random(), fresh)
+    if (k < 0) k = pickPair(lines, !!(g.family || o.family), eat, c.last, Math.random(), moment)
     if (k < 0) continue
     const l = lines[k]
     const by = opener(l.by, g.id, o.id, kindOf(g.id).kind === 'kid', kindOf(o.id).kind === 'kid', Math.random()), other = by === g.id ? o.id : g.id
     say(by, l.a)
+    heard(TALK_RECENT, l.a, now)
     pairOpened(c, k, l.a, other, l.b, clockS, nowMs, Math.random(), guestPace(by), guestBreath(by))
   }
   // (pairs gone from the bar: theirs let go)

@@ -1532,6 +1532,56 @@ function HandRollArt({ c }: { c: Ctx }) {
     </g>
   )
 }
+/** (item 1673) edamame: five salted pods in a heap, each swelling over its three beans and pinched between them, flecks of salt on them */
+function EdamameArt({ c }: { c: Ctx }) {
+  const beans = (w: number) => (t: number) => w * (0.62 + 0.38 * Math.abs(Math.sin(Math.PI * 3 * t))) * Math.sqrt(Math.min(1, t * 8, (1 - t) * 8))
+  const ps = [along(12, 60, 56, 52, -1.6, beans(7)), along(60, 54, 108, 50, 1.4, beans(7)), along(16, 80, 60, 74, 1.2, beans(7.2)),
+    along(58, 78, 104, 72, -1.2, beans(7)), along(36, 66, 82, 64, 1.6, beans(7.4))]
+  const ws = ps.map((a, k) => {
+    const d = longD(a)
+    return { ds: [d], el: <PForm key={k} c={c} d={d} fill="#74b043" on={<>
+      <path d={underD(a, 0.3)} fill="#5a9334" />
+      <path d={alongD(a, -0.5, 0.1, 0.9)} fill="none" stroke="#a9d77e" strokeWidth={1.3} strokeLinecap="round" />
+      {[1 / 3, 2 / 3].map((t, i) => <path key={i} d={acrossD(a, t, -0.9, 0.9)} fill="none" stroke="#4f8a2e" strokeWidth={0.6} />)}
+      {dots(0, 30, 128, 100, 5.5, 31 + k, 0.45, '#f4f7ee', 0.9)}
+    </>} /> }
+  })
+  return <g><Rim ds={ws.flatMap((w) => w.ds)} />{ws.map((w) => w.el)}</g>
+}
+/** (item 1673) chilled tofu: a white block, a little mound of yellow grated ginger on top, green rings of spring onion and pink-brown flakes of
+ * bonito by it */
+function HiyayakkoArt({ c }: { c: Ctx }) {
+  const top = 'M30 50 L84 44 L104 56 L50 63 Z', front = 'M30 50 L50 63 L50 88 L30 76 Z', side = 'M50 63 L104 56 L104 80 L50 88 Z'
+  const ginger = lump(70, 53, 7, 4, [1, 1.1, 0.9, 1.05, 0.95, 1.1, 0.9, 1])
+  return (
+    <g>
+      <Rim ds={[top, front, side]} />
+      <PForm c={c} d={side} fill="#efe8d4" sw={FW} />
+      <PForm c={c} d={front} fill="#e2d9c0" sw={FW} />
+      <PForm c={c} d={top} fill="#fbf8ee" sw={FW} />
+      <PForm c={c} d={ginger} fill="#e9cf62" sw={FW} on={dots(60, 46, 80, 60, 2.4, 7, 0.5, '#c9a93c')} />
+      {[[46, 54], [54, 50], [58, 57], [80, 58], [88, 53]].map(([x, y], i) => <path key={i} d={ell(x, y, 2.6, 1.6)} fill="#e6f1cf" stroke="#4f9a32" strokeWidth={1.1} />)}
+      {[[40, 52, 20], [62, 47, -15], [86, 49, 35]].map(([x, y, r], i) => <path key={`k${i}`} d={`M${x - 4} ${y} q4 -3 8 0 q-4 2 -8 0 Z`} fill="#d79a72" stroke={PI} strokeWidth={0.6} transform={`rotate(${r} ${x} ${y})`} />)}
+    </g>
+  )
+}
+/** (item 1673) pickles: three half-moons of yellow takuan in a row, rounds of cucumber with their seeds, a heap of purple shibazuke */
+function TsukemonoArt({ c }: { c: Ctx }) {
+  const moons = [0, 1, 2].map((k) => `M${14 + k * 9} 82 A13 13 0 0 1 ${40 + k * 9} 82 Z`)
+  const cukes = [[66, 76], [84, 80], [76, 62]]
+  const shiba = lump(96, 54, 15, 9, [1, 1.1, 0.95, 1.08, 0.9, 1.1, 1, 0.92, 1.05, 0.95])
+  return (
+    <g>
+      <Rim ds={[...moons, ...cukes.map(([x, y]) => ell(x, y, 10, 7)), shiba]} />
+      {moons.map((d, i) => <PForm key={i} c={c} d={d} fill="#f2c93a" sw={FW} on={<path d={`M${18 + i * 9} 80 A9 9 0 0 1 ${36 + i * 9} 80`} fill="none" stroke="#f8e08a" strokeWidth={1.2} />} />)}
+      <PForm c={c} d={shiba} fill="#8a2f5c" sw={FW} on={<>{dots(80, 44, 112, 64, 3.2, 17, 0.7, '#b0507e')}{dots(80, 44, 112, 64, 4.4, 23, 0.6, '#5e1d3e')}</>} />
+      {cukes.map(([x, y], i) => <PForm key={`u${i}`} c={c} d={ell(x, y, 10, 7)} fill="#4f9a3a" sw={FW} on={<>
+        <path d={ell(x, y, 7.6, 5.2)} fill="#dbe9b4" />
+        {[0, 1, 2, 3, 4].map((j) => <circle key={j} cx={x + 3.4 * Math.cos(j * 1.256)} cy={y + 2.3 * Math.sin(j * 1.256)} r={0.7} fill="#b4c97a" />)}
+      </>} />)}
+    </g>
+  )
+}
 /** egg-drop soup's stock (item 1305): a hammered yukihira pan of golden dashi, rings of green onion floating, its wooden handle */
 function StockPotArt({ c }: { c: Ctx }) {
   const pan = 'M22 54 C22 69 34 79.6 52 79.6 C70 79.6 82 69 82 54 Z', rim = ell(52, 54, 30, 9.2)
@@ -1977,7 +2027,7 @@ const PRINTS: Record<string, (p: { c: Ctx }) => ReactNode> = {
   MisoSoup: MisoArt, Tamagoyaki: DashiArt, Omurice: ChickenRiceArt, HandRoll: HandRollArt, EggDropSoup: StockPotArt, Egg: EggArt,
   GrilledCorn: CornArt, RiceBag: RiceBagArt, Onigiri: OnigiriArt, Potato: PotatoArt, SweetPotato: SweetPotatoArt, Onion: OnionArt, Gobo: GoboArt,
   Tomato: TomatoArt, Cucumber: CucumberArt, Eggplant: EggplantArt, Piman: PimanArt, Paprika: PaprikaArt, Sake: SakeArt, Nori: NoriArt,
-  FryOil: FryOilArt, Shiso: ShisoArt, Batter: BatterArt,
+  FryOil: FryOilArt, Shiso: ShisoArt, Batter: BatterArt, Edamame: EdamameArt, Hiyayakko: HiyayakkoArt, Tsukemono: TsukemonoArt,
 }
 /** what each food looks like (null: not drawn) */
 function draw(id: string, c: Ctx): ReactNode {
@@ -2000,7 +2050,8 @@ export const HABITAT: Record<string, 'deep' | 'fresh' | 'farmed' | 'board' | 'fi
   Piman: 'field', Paprika: 'field', Carrot: 'soil', Daikon: 'soil', Potato: 'soil', SweetPotato: 'soil', Onion: 'soil', Gobo: 'soil',
   GrilledShiitake: 'forest', KingOyster: 'forest', RiceBag: 'paddy', Onigiri: 'paddy', Nori: 'farmed', Sausage: 'board', Yakitori: 'board',
   PorkBelly: 'board', BloodCake: 'board', NetMochi: 'board', MisoSoup: 'board', Tamagoyaki: 'board', Omurice: 'board', HandRoll: 'board',
-  EggDropSoup: 'board', Egg: 'board', Sake: 'board', FryOil: 'board', Shiso: 'field', Batter: 'board' }
+  EggDropSoup: 'board', Egg: 'board', Sake: 'board', FryOil: 'board', Shiso: 'field', Batter: 'board', Edamame: 'field', Hiyayakko: 'board',
+  Tsukemono: 'board' }
 /** (items 1286, 1290, 1305) the foods printed (all of them now), and the view of them on a card's band (long and the band wide: each filling it) */
 export const PRINTED = new Set(Object.keys(PRINTS))
 export const PRINT_VIEW = '3 31 122 60'
