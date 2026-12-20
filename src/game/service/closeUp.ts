@@ -87,3 +87,17 @@ export const CLOSE_MIN = 0.1
  * minutes, tests/e2e/_close1349.mjs); none. (Item 1553) the food bin's first, if there's more than a little in it: what's left of the
  * night's plates isn't left in the kitchen overnight (it smells, and draws the pests); the rubbish keeps (sticks, tissues, bones) */
 export const binAtClose = (b: Readonly<Bins>): BinKind | null => ((b.food ?? 0) >= CLOSE_MIN ? 'food' : b.rubbish >= CLOSE_MIN ? 'rubbish' : null)
+
+/** (item 1793) the night's shutting waits for the floor's close-up as the shop's left (GuestBar3D: the papers, the pairs and the baskets,
+ * the cloths, what the last customers left, the stools, the aisle swept and mopped) this long at most, in the game's minutes from when the
+ * leaving began; those still at it then finish what they're at once it's shut and go home (GuestBar3D's nightShut). It was the wall's 150 s
+ * (item 1349's CH_HOLD_MS), five of the shop's hours at ×2: with the stools (item 1693) and the aisle swept and mopped by one (item 1710) the
+ * day's sheet came at 08:16 to 08:56 (12-21; the owner had seen it at 08:08 once, the cut-offs in autoPilot by the game's clock since) */
+export const CLOSE_UP_HOLD_MIN = 45
+/** (item 1793) whether the night's shutting still waits for those at the close-up: `left`, some of it to do; `from`, the game's minute the
+ * leaving began (below 0: not leaving); `now`, the game's minute now */
+export const closeUpHolds = (left: boolean, from: number, now: number) => left && from >= 0 && now - from < CLOSE_UP_HOLD_MIN
+/** (item 1793) the stock keeper as the shop's left: how long he waits at most for the bar's tissues to be in the rubbish bin before taking
+ * its bag out, and how long the night's shutting waits for him at it, in the game's minutes from when the leaving began (the wall's 120 s
+ * and 200 s before, four and nearly seven of the shop's hours at ×2) */
+export const CLOSE_BIN_WAIT_MIN = 30, CLOSE_BIN_HOLD_MIN = 45

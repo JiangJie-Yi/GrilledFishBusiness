@@ -15,7 +15,7 @@ import { StaffFigure, TRAY_AT as HELD_AT } from '@/scene/people/StaffFigure'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { mergedAway } from '@/scene/render/worldMerge'
 import { STORE_PASS, BASKETS, atSinkBins, sinkBinsBusy } from '@/shops/grill/bar'
-import { binAtClose } from '@/game/service/closeUp'
+import { binAtClose, CLOSE_BIN_HOLD_MIN, CLOSE_BIN_WAIT_MIN } from '@/game/service/closeUp'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
@@ -301,9 +301,6 @@ const STOW_STEP = 0.45, STOW_BEND = 1.1, STOW_LEAN = 0.38
 /** (item 1381) how far short of the bins by the sink, along his way in to them (the bar's units), he's held while a server's at them; the
  * bins his from there on */
 const BIN_HOLD = 0.55
-/** (item 1349) as the shop's left, how long he waits at most for the floor's staff to be done with the bar's close-up before taking the bins
- * out (ms from the leaving's start), and how long the night's shutting waits for him at them at most */
-const CLOSE_BIN_WAIT = 120000, CLOSE_BIN_HOLD = 200000
 /** (item 855) how far before the bins (the bar's units, square out from their fronts) he comes in to them from, and goes out from */
 const BIN_APPROACH = 0.3
 /** (item 859) how far from the bins he goes turned away from the sink's cabinet as he sets off, before turning on out */
@@ -738,7 +735,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   /** (item 1304) how far he's stepped aside from his place for a trip to the sweeping things (0 at his place .. 1 aside), and whether he's on
    * his way there or back this frame */
   const away = useRef({ k: 0, go: false })
-  /** (item 1349) the bins taken out as the shop shuts: when the leaving began (performance.now(); -1 not leaving), the day it's of and how
+  /** (item 1349) the bins taken out as the shop shuts: when the leaving began (item 1793: the game's minute, minutesNow(); -1 not leaving), the day it's of and how
    * many he's taken out so far that night */
   const closeBin = useRef({ from: -1, day: -1, n: 0 })
   useEffect(() => () => { SHOP.walking.delete(who.id) }, [who.id])
@@ -1448,20 +1445,21 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       }
       // (item 1349, the owner's 「垃圾桶也得清」: the rubbish bin's bag taken out as he goes, if there's more than a little in it (closeUp's
       // binAtClose): out of the front door into the dumpster, home from there; once the floor's staff have the bar's tissues in it (the
-      // baskets emptied onto their trays and tipped in: BASKETS.busy), at the latest CLOSE_BIN_WAIT after the leaving began. The night's
-      // shutting waits for him meanwhile, at most CLOSE_BIN_HOLD)
+      // baskets emptied onto their trays and tipped in: BASKETS.busy), at the latest closeUp's CLOSE_BIN_WAIT_MIN after the leaving began.
+      // The night's shutting waits for him meanwhile, at most CLOSE_BIN_HOLD_MIN (item 1793: the game's minutes; they were the wall's 120 s
+      // and 200 s, four and nearly seven of the shop's hours at ×2))
       // (item 1469: and as his shift ends under the auto-run (`who.off`: game/staff/shifts' autoWants), a bag out of the bins as he goes, as at
       // the closing: the rest of the night without him)
       const ending = SHOP.leaving || !!who.off
-      const cb = closeBin.current, now = performance.now()
+      const cb = closeBin.current, now = performance.now(), mins = minutesNow()
       if (!ending) cb.from = -1
       else {
-        if (cb.from < 0) cb.from = now
+        if (cb.from < 0) cb.from = mins
         if (cb.day !== SHOP.day) { cb.day = SHOP.day; cb.n = 0 }
-        if (SHOP.leaving && s.phase !== 'idle' && s.chore?.kind === 'bin' && now - cb.from < CLOSE_BIN_HOLD) SHOP.sipAt = now
+        if (SHOP.leaving && s.phase !== 'idle' && s.chore?.kind === 'bin' && mins - cb.from < CLOSE_BIN_HOLD_MIN) SHOP.sipAt = now
       }
       const binLeft = ending && c.arrived && !c.trip && cb.n < 1
-      const binWait = binLeft && BASKETS.busy && now - cb.from < CLOSE_BIN_WAIT
+      const binWait = binLeft && BASKETS.busy && mins - cb.from < CLOSE_BIN_WAIT_MIN
       closeBinK = binLeft && !binWait && !SINK_BIN.out ? binAtClose(SINK_BIN.b) : null
       // (shut: once back from what he was about, finishing up, then home; item 1393: the same for one off today)
       if (SHOP.leaving || who.off) {
