@@ -10,13 +10,15 @@ import { mergedAway } from './worldMerge'
  * drawn as they are, not batched: the cook table's), its parent holding only what never moves. Done as it's put in (after the batch, which
  * merges as it's put in), or once its pictures are loaded; what it did kept on the parent (`userData.regionAtlas`, for the probes).
  * `?atlas=0` leaves it all as it was, to put the two side by side. `pick` (stable: made once): only the meshes it says, of those (item 574's
- * till region: its pieces sit among the bar's others under the same parent, the till's alone taken).
+ * till region: its pieces sit among the bar's others under the same parent, the till's alone taken). `?atlasoff=<name>,…` (item 1755) leaves
+ * those regions as they were and makes the rest: one region's own worth, set against the others in the same build.
  */
+const SKIP = typeof location === 'undefined' ? [] : (new URLSearchParams(location.search).get('atlasoff') ?? '').split(',').filter(Boolean)
 export function RegionAtlas({ name, all = false, pick }: { name: string; all?: boolean; pick?: (m: THREE.Object3D) => boolean }) {
   const me = useRef<THREE.Group>(null)
   useLayoutEffect(() => {
     const root = me.current?.parent
-    if (!root) return
+    if (!root || SKIP.includes(name)) return
     let timer = 0, tries = 0
     let done: AtlasDone | null = null
     // (shown: it and all it's under up to the parent (a batch's hidden originals aren't); one the room's merge draws for it counts as shown

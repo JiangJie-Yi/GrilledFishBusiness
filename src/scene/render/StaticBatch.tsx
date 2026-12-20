@@ -320,6 +320,8 @@ export function countedBatch(root: THREE.Object3D, pieces: THREE.Mesh[]) {
     const geo = merge(set.geos)
     if (!geo) continue
     const mesh = new THREE.Mesh(geo, mat)
+    // (item 1755) its draw range cut as its pieces show: not the region atlas's (scene/render/slotAtlas: its copy of a shape is drawn whole)
+    mesh.userData.liveShape = true
     mesh.name = set.name
     mesh.castShadow = set.shadow
     mesh.receiveShadow = set.lit
@@ -404,6 +406,8 @@ export function pileBatch(root: THREE.Object3D, items: THREE.Mesh[][]) {
     for (let j = 0; j < n; j++) index[j] = j
     geo.setIndex(new THREE.BufferAttribute(index, 1))
     const mesh = new THREE.Mesh(geo, mat)
+    // (item 1755) its index written again as its pieces show and hide: not the region atlas's (its copy of a shape has none)
+    mesh.userData.liveShape = true
     mesh.name = set.name
     root.add(mesh)
     made.push({ mesh, spans: set.spans, live: set.spans.length })
@@ -502,6 +506,9 @@ export function homeCopy(root: THREE.Object3D, movers: THREE.Object3D[]) {
     letGoOf(geos)
     if (!geo || !geo.index) { whole = false; geo?.dispose(); continue }
     const mesh = new THREE.Mesh(geo, mat)
+    // (item 1755) its index written again as its parts go and come home: not the region atlas's (its copy of a shape has none, and a door
+    // opened would have read the copy's index off it)
+    mesh.userData.liveShape = true
     mesh.castShadow = shadow
     mesh.receiveShadow = take
     mesh.renderOrder = order
