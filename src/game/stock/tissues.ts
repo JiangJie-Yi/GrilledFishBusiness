@@ -1,6 +1,7 @@
 // The tissues at each place (the owner's: a box of two hundred in each place's drawer, a consumable like the charcoal): a customer uses a
 // few as they finish, the box runs down, and one who finds it empty minds it (the shop's rating, game/reputation's 'tissue'). Spare boxes
 // are kept in stock; before each opening an empty (or nearly empty) box is swapped for a full one, as many as there are spares.
+import { yen } from '@/data/osaka'
 
 /** sheets in a full box */
 export const BOX_SHEETS = 200
@@ -9,7 +10,8 @@ export const BOX_LOW = 20
 /** the stock's id for the spare boxes */
 export const TISSUE = 'supply:tissue'
 /** they're bought five boxes to a pack */
-export const TISSUE_PACK = { boxes: 5, cost: 145 }
+// (item 1738: what it costs in Osaka, in yen, in the books' NT$): five boxes, about ¥400
+export const TISSUE_PACK = { boxes: 5, cost: yen(400) }
 /** spare boxes a new shop starts with */
 export const TISSUE_START = 10
 /** the stock keeper orders a pack when the spares fall below this */

@@ -1,6 +1,7 @@
 // The kitchen's and the washrooms' cleaning things (the owner's, 2026-11-13, item 83: "and the everyday things: the dish soap, the toilet
 // cleaner"): kept in stock as the other consumables are (game/supplies), bought by the pack in the stock's supplies tab.
 import type { Lang } from '@/data/i18n'
+import { yen } from '@/data/osaka'
 
 /** the dish soap by the sink, in bottles */
 export const DISH_SOAP = 'supply:dishsoap'
@@ -10,8 +11,9 @@ export const HOUSEHOLD = [DISH_SOAP, TOILET_CLEANER] as const
 export type Household = (typeof HOUSEHOLD)[number]
 /** each one's pack: how many bottles, what it costs, and how many a new shop has */
 export const HOUSEHOLD_PACK: Record<Household, { bottles: number; cost: number; start: number }> = {
-  [DISH_SOAP]: { bottles: 4, cost: 220, start: 4 },
-  [TOILET_CLEANER]: { bottles: 3, cost: 270, start: 3 },
+  // (item 1738: what it costs in Osaka, in yen, in the books' NT$): four bottles of kitchen detergent about ¥1,000, three of toilet cleaner ¥1,000
+  [DISH_SOAP]: { bottles: 4, cost: yen(1000), start: 4 },
+  [TOILET_CLEANER]: { bottles: 3, cost: yen(1000), start: 3 },
 }
 /** a bottle of dish soap: so many squeezes (each into a sinkful that washes game/handWash's SOAP_PUMP plates) */
 export const DISH_SOAP_SQUEEZES = 40

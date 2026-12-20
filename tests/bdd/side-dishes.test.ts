@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { yen } from '@/data/osaka'
 import { DISHES } from '@/data/menu'
 import { findItem, partName, recipeKey, MENU_MAKE, MENU_MAX, MENU_MIN, type Entry, type Seasoning } from '@/data/recipes'
 import { KITCHEN_DISHES, SIDE_IDS, bySection, sectionOf } from '@/data/kitchenDishes'
@@ -53,11 +54,11 @@ feature('菜單上的小菜（第 1673 項，店主：「菜單新增毛豆之�
       const cheapest = Math.min(...mains.map((it) => menuPrice(d, { id: it.id, dabs: [], name: '', ja: '' })))
       for (const id of SIDES) expect(dish(id).price, id).toBeLessThanOrEqual(cheapest)
     })
-    and('主菜被改成比小菜便宜：小菜跟著降到不比它貴（5 元一跳，往下取）', () => {
+    and('主菜被改成比小菜便宜：小菜跟著降到不比它貴（10 日圓一跳，往下取；第 1738 項以前是 5 元）', () => {
       const menu = [dish('Saury', ['salt']), { ...dish('Shishito', ['salt']), price: 32 }, dish('Edamame'), dish('Hiyayakko'), dish('Tsukemono')]
       expect(sideCap(menu)).toBe(32)
       const out = capSides(menu)
-      for (const e of out.filter(isSide)) expect(e.price, e.key).toBe(30)
+      for (const e of out.filter(isSide)) expect(e.price, e.key).toBe(yen(150))
       expect(out[0].price).toBe(menu[0].price)
       expect(out[1].price).toBe(32)
     })

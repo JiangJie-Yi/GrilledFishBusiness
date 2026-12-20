@@ -6,7 +6,7 @@ import { homeCopy, mergeByMaterial, plainColours } from '@/scene/render/StaticBa
 import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { CARD_OK, PAY_TAP } from '@/game/money/invoice'
-import { TAKEOUT_STAND, TILL_CASH, TILL_PREP, TILL_STATE, tipOver, yen } from '@/shops/grill/bar'
+import { TAKEOUT_STAND, TILL_CASH, TILL_PREP, TILL_STATE, tipOver } from '@/shops/grill/bar'
 import { SHOP } from '@/game/world/shopState'
 import { coinsDrawerOpen } from '@/game/money/spareCash'
 import { sharedAudio } from '@/scene/interact/sfx'
@@ -19,6 +19,7 @@ import { jingleSound } from '@/shops/grill/sounds/coinSound'
 import { spareCoins, spareNotesMat } from './spareCash'
 import { boltSound, rattleSound } from './tillSounds'
 import { clickStandDrawer, drawerWords, justDragged, KEY_RUN, plugTurn, STAND, wantDrawer } from './standKey'
+import { money } from '@/data/currency'
 
 /**
  * The small things on the till's counter, from blender/tilldesk.py: the pen cup, the tablet's invoice printer, the card reader, the service
@@ -68,11 +69,11 @@ function drawReader() {
     g.font = font(20, 500); g.fillText('INSERT / TAP CARD', c.width / 2, 114)
   } else if (stage === 'sale') {
     g.font = font(22); g.textAlign = 'left'; g.fillText('CREDIT  SALE', 14, 22)
-    g.textAlign = 'right'; g.font = font(44); g.fillText(`¥${yen(TILL_STATE.bill)}`, c.width - 14, 72)
+    g.textAlign = 'right'; g.font = font(44); g.fillText(money(TILL_STATE.bill), c.width - 14, 72)
     g.textAlign = 'center'; g.font = font(20, 500); g.fillText('INSERT / TAP CARD', c.width / 2, 118)
   } else {
     g.font = font(22); g.textAlign = 'left'; g.fillText('CREDIT  SALE', 14, 22)
-    g.textAlign = 'right'; g.font = font(36); g.fillText(`¥${yen(TILL_STATE.bill)}`, c.width - 14, 64)
+    g.textAlign = 'right'; g.font = font(36); g.fillText(money(TILL_STATE.bill), c.width - 14, 64)
     g.textAlign = 'center'; g.font = font(24); g.fillText('APPROVED  THANK YOU', c.width / 2, 112)
   }
   READER.t.needsUpdate = true

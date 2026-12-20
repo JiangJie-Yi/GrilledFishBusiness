@@ -5,6 +5,7 @@
 import type { Lang } from './i18n'
 import type { Dish, MenuItem } from './menu'
 import { KITCHEN_IDS } from './kitchenDishes'
+import { onYenGrid, yen } from './osaka'
 
 export type Seasoning = 'salt' | 'soy' | 'milk' | 'peanut' | 'miso' | 'wasabi' | 'shichimi' | 'yuzu' | 'lemon'
 /** at the grill: salt and soy, the Taiwanese condensed milk and peanut powder, and what a Japanese yakitori counter
@@ -136,5 +137,6 @@ export function partEn(en: string | undefined, dabs: Seasoning[], kind: 'grill' 
 export const findItem = (d: Dish, id: string): (MenuItem | Dish['bases'][number]) | undefined =>
   d.items.find((x) => x.id === id) ?? d.bases.find((b) => b.id === id)
 
-/** a good price for something that costs this much to make: about three times over, rounded to NT$5 */
-export const suggestPrice = (cost: number) => Math.max(10, Math.round((cost * 3) / 5) * 5)
+/** a good price for something that costs this much to make: about three times over, on the menu's ¥10 grid (item 1738; it was NT$5), ¥50
+ * the least */
+export const suggestPrice = (cost: number) => Math.max(yen(50), onYenGrid(cost * 3))

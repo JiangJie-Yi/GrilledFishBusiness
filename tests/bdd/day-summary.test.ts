@@ -1,5 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { yen } from '@/data/osaka'
 import { addDay, adviceOf, daySummary, KEEP_DAYS, soldBetween } from '@/game/money/daySummary'
 import type { Visit } from '@/game/guests/reputation'
 import { caseCost, CASE_SIZE, unitCost } from '@/game/stock/drinkStock'
@@ -26,10 +27,11 @@ feature('打烊的日結算', () => {
     and('結算單上有這一行', (w) => { expect(w.s.other).toBe(460) })
   })
   scenario('一瓶飲料的成本是整箱的價錢除以瓶數', ({ then }) => {
-    then('瓶裝啤酒一箱 20 瓶、960 元，一瓶 48 元', () => {
+    // (item 1738: a bottle ¥260 from the Osaka wholesaler)
+    then('瓶裝啤酒一箱 20 瓶、¥5,200，一瓶 ¥260', () => {
       expect(CASE_SIZE.beer).toBe(20)
-      expect(caseCost('beer')).toBe(960)
-      expect(unitCost('beer')).toBe(48)
+      expect(caseCost('beer')).toBeCloseTo(20 * yen(260), 6)
+      expect(unitCost('beer')).toBe(yen(260))
     })
   })
   scenario('來客、生氣走掉的與平均星數', ({ given, then, and }) => {

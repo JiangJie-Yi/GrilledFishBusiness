@@ -10,6 +10,7 @@ import { SEASONINGS, SEASON_COST, SEASON_NAME, type Seasoning } from '@/data/rec
 import type { Lang } from '@/data/i18n'
 import type { Stock } from '@/game/money/economy'
 import { KITCHEN_DISHES } from '@/data/kitchenDishes'
+import { yen } from '@/data/osaka'
 
 /** a seasoning's place in the stock (counted in doses: one a dab) */
 export const seasonId = (k: Seasoning) => `season:${k}`
@@ -27,7 +28,8 @@ export const SEASON_PAR = 30
 export const SEASON_START = 30
 /** a sack of binchotan: how many sticks, and what it costs */
 export const SACK_STICKS = 60
-export const SACK_COST = 170
+// (item 1738: what it costs in Osaka, in yen, in the books' NT$): a sack of sawdust binchotan (オガ炭), about 6 kg at ¥300 a kilo
+export const SACK_COST = yen(1800)
 /** a new shop's charcoal: two sacks */
 export const CHARCOAL_START = 2 * SACK_STICKS
 /** a stock keeper orders more charcoal once the sack's down to this many sticks */
@@ -39,24 +41,24 @@ export const SEASON_GOODS = SEASONINGS.map((k) => ({ id: seasonId(k), price: 0, 
 /** nori, by the sheet (the owner's: the rice balls are wrapped in it): one goes round every onigiri made; a new shop has a pack, the stock
  * keeper keeps it to its usual stock like a seasoning; dry, it doesn't go off */
 export const NORI = 'supply:nori'
-export const NORI_COST = 3
+export const NORI_COST = yen(20)
 export const NORI_PAR = 30
 /** eggs (items 461, 470, the owner's 「倉儲加「蛋」」: the tamagoyaki's three, the omurice's two, the egg-drop soup's, the hand roll's
  * tamago), each; kept in the fridge to their usual stock like the nori */
 export const EGG = 'supply:egg'
-export const EGG_COST = 6
+export const EGG_COST = yen(25)
 export const EGG_PAR = 30
 /** frying oil (item 469): a fried portion's share of the fryer's oil, each; kept at room temperature, to its usual stock */
 export const FRYOIL = 'supply:fryoil'
-export const FRYOIL_COST = 8
+export const FRYOIL_COST = yen(40)
 export const FRYOIL_PAR = 20
 /** (item 1362) shiso leaves (大葉), each: two to a plate of tempura, dipped in its batter on one side; kept in the fridge to their usual stock */
 export const SHISO = 'supply:shiso'
-export const SHISO_COST = 3
+export const SHISO_COST = yen(15)
 export const SHISO_PAR = 30
 /** (item 1362) tempura flour (天ぷら粉), a plate's batter each, mixed with cold water as it's wanted; kept dry, to its usual stock */
 export const BATTER = 'supply:batter'
-export const BATTER_COST = 4
+export const BATTER_COST = yen(20)
 export const BATTER_PAR = 20
 /** what each dish uses beside its own food, a portion each (the onigiri's sheet of nori; the kitchen's dishes' eggs, oil and nori:
  * data/kitchenDishes) */

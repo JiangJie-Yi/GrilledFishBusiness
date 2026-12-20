@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
 import { suggestPrice, MENU_MAX, MENU_MIN } from '@/data/recipes'
+import { YEN, yen } from '@/data/osaka'
 import { buyAllCost, CAPITAL, costOf, goodsOf, packOf, SHOP_COST, supplierDiscount } from '@/game/money/economy'
 
 feature('成本與定價', () => {
@@ -11,10 +12,15 @@ feature('成本與定價', () => {
     then('剩下二十萬', (w) => { expect(w.cash).toBe(200000) })
   })
 
-  scenario('建議售價永遠比成本高，而且是 5 元的倍數', ({ when, then }) => {
+  // (item 1738: the menu's prices in yen, as an Osaka izakaya's: on a ¥10 grid; it was NT$5)
+  scenario('建議售價永遠比成本高，而且是 10 日圓的倍數', ({ when, then }) => {
     when('對各種成本求建議售價', (w) => { w.rows = [1, 7, 33, 80, 150, 400].map((c) => [c, suggestPrice(c)]) })
-    then('售價大於成本、是 5 的倍數、至少 10 元', (w) => {
-      for (const [c, p] of w.rows as [number, number][]) { expect(p).toBeGreaterThan(c * 1.5); expect(p % 5).toBe(0); expect(p).toBeGreaterThanOrEqual(10) }
+    then('售價大於成本、換成日圓是 10 的倍數、至少 ¥50', (w) => {
+      for (const [c, p] of w.rows as [number, number][]) {
+        expect(p).toBeGreaterThan(c * 1.5)
+        expect(Math.abs(p / YEN - Math.round(p / YEN / 10) * 10)).toBeLessThan(0.05)
+        expect(p).toBeGreaterThanOrEqual(yen(50))
+      }
     })
   })
 

@@ -45,6 +45,8 @@ import { bookBath, newBathQueue, settleFor } from '@/game/staff/dormBath'
 import type { StoolRest } from '@/game/staff/stoolTidy'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
+import { yen as ofYen } from '@/data/osaka'
+import { moneyFigure } from '@/data/currency'
 /** (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」, a red line up the wall from its top to the floor)
  * the room's heights in the people's measure: its walls and all on them, its doorways, the lamps hung in it and the drinks fridges (item
  * 1097, 「最後飲料櫃也得調整」) this much of what they were, what's hung on them this much the size: the walls stood 4.6 in the world over the
@@ -974,39 +976,41 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 /** what's in it, and what each costs (NT$) */
 export const DRINKS = [
   // bottles
-  { id: 'beer', zh: '瓶裝啤酒', ja: '瓶ビール', en: 'Bottled beer', price: 120, color: '#7a4a1a', cap: '#d4b04a', glass: false, shape: 'bottle', label: ['#c8a040', '#7a1a12', '生ビール'] },
-  { id: 'sake', zh: '清酒', ja: '日本酒', en: 'Sake', price: 150, color: '#e8eef0', cap: '#c4302a', glass: true, shape: 'bottle', label: ['#f4efe2', '#b8261c', '清酒'] },
-  { id: 'oolong', zh: '烏龍茶', ja: 'ウーロン茶', en: 'Oolong tea', price: 50, color: '#9a5a1a', cap: '#2a6a3a', glass: false, shape: 'bottle', label: ['#3a6a3a', '#f2e6c8', '烏龍茶'] },
-  { id: 'ramune', zh: '彈珠汽水', ja: 'ラムネ', en: 'Ramune', price: 60, color: '#8ad0e8', cap: '#2f9e5a', glass: true, shape: 'bottle', label: ['#2a6ab0', '#ffffff', 'ラムネ'] },
+  // (item 1738: a self-serve fridge's prices in an Osaka izakaya, in yen (a Tenma one's: 瓶ビール中瓶 ¥660, ハイボール ¥440, soft drinks ¥330;
+  // a can or a small bottle from the fridge a little under), taken into the books' NT$ at data/osaka's rate)
+  { id: 'beer', zh: '瓶裝啤酒', ja: '瓶ビール', en: 'Bottled beer', price: ofYen(600), color: '#7a4a1a', cap: '#d4b04a', glass: false, shape: 'bottle', label: ['#c8a040', '#7a1a12', '生ビール'] },
+  { id: 'sake', zh: '清酒', ja: '日本酒', en: 'Sake', price: ofYen(700), color: '#e8eef0', cap: '#c4302a', glass: true, shape: 'bottle', label: ['#f4efe2', '#b8261c', '清酒'] },
+  { id: 'oolong', zh: '烏龍茶', ja: 'ウーロン茶', en: 'Oolong tea', price: ofYen(300), color: '#9a5a1a', cap: '#2a6a3a', glass: false, shape: 'bottle', label: ['#3a6a3a', '#f2e6c8', '烏龍茶'] },
+  { id: 'ramune', zh: '彈珠汽水', ja: 'ラムネ', en: 'Ramune', price: ofYen(300), color: '#8ad0e8', cap: '#2f9e5a', glass: true, shape: 'bottle', label: ['#2a6ab0', '#ffffff', 'ラムネ'] },
   // cans
-  { id: 'beerCan', zh: '罐裝啤酒', ja: '缶ビール', en: 'Canned beer', price: 100, color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#e8d070', '#b8261c', 'ビール'] },
-  { id: 'highball', zh: '調酒', ja: 'ハイボール', en: 'Highball', price: 110, color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#1c2a4a', '#e8c45a', 'ハイボール'] },
-  { id: 'coffee', zh: '罐裝咖啡', ja: '缶コーヒー', en: 'Canned coffee', price: 45, color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#4a2a18', '#f2e2c0', '珈琲'] },
-  { id: 'greenTea', zh: '綠茶', ja: '緑茶', en: 'Green tea', price: 40, color: '#9bb85a', cap: '#2f7a3a', glass: false, shape: 'can', label: ['#4a8a3a', '#ffffff', 'お茶'] },
-  { id: 'cola', zh: '可樂', ja: 'コーラ', en: 'Cola', price: 40, color: '#4a2414', cap: '#c4302a', glass: false, shape: 'can', label: ['#b8201c', '#ffffff', 'コーラ'] },
+  { id: 'beerCan', zh: '罐裝啤酒', ja: '缶ビール', en: 'Canned beer', price: ofYen(450), color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#e8d070', '#b8261c', 'ビール'] },
+  { id: 'highball', zh: '調酒', ja: 'ハイボール', en: 'Highball', price: ofYen(450), color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#1c2a4a', '#e8c45a', 'ハイボール'] },
+  { id: 'coffee', zh: '罐裝咖啡', ja: '缶コーヒー', en: 'Canned coffee', price: ofYen(200), color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#4a2a18', '#f2e2c0', '珈琲'] },
+  { id: 'greenTea', zh: '綠茶', ja: '緑茶', en: 'Green tea', price: ofYen(200), color: '#9bb85a', cap: '#2f7a3a', glass: false, shape: 'can', label: ['#4a8a3a', '#ffffff', 'お茶'] },
+  { id: 'cola', zh: '可樂', ja: 'コーラ', en: 'Cola', price: ofYen(250), color: '#4a2414', cap: '#c4302a', glass: false, shape: 'can', label: ['#b8201c', '#ffffff', 'コーラ'] },
   // the little bottles of cultured milk drink
-  { id: 'yakult', zh: '養樂多', ja: '乳酸菌飲料', en: 'Cultured milk', price: 20, color: '#f2ece0', cap: '#c4302a', glass: false, shape: 'small', label: ['#f2ece0', '#c4302a', '乳酸菌'] },
+  { id: 'yakult', zh: '養樂多', ja: '乳酸菌飲料', en: 'Cultured milk', price: ofYen(100), color: '#f2ece0', cap: '#c4302a', glass: false, shape: 'small', label: ['#f2ece0', '#c4302a', '乳酸菌'] },
   // a sports drink in its plastic bottle, the glass milk bottle with its paper cap, a chuhai in a can
-  { id: 'sports', zh: '運動飲料', ja: 'スポーツドリンク', en: 'Sports drink', price: 50, color: '#a8d8ee', cap: '#1f6fb8', glass: true, shape: 'bottle', label: ['#f4f9fc', '#1f6fb8', 'スポーツ'] },
-  { id: 'milk', zh: '牛奶', ja: '牛乳', en: 'Milk', price: 45, color: '#f6f2e6', cap: '#f4efe2', glass: true, shape: 'bottle', label: ['#f4f0e4', '#3a6ab0', '牛乳'] },
+  { id: 'sports', zh: '運動飲料', ja: 'スポーツドリンク', en: 'Sports drink', price: ofYen(250), color: '#a8d8ee', cap: '#1f6fb8', glass: true, shape: 'bottle', label: ['#f4f9fc', '#1f6fb8', 'スポーツ'] },
+  { id: 'milk', zh: '牛奶', ja: '牛乳', en: 'Milk', price: ofYen(200), color: '#f6f2e6', cap: '#f4efe2', glass: true, shape: 'bottle', label: ['#f4f0e4', '#3a6ab0', '牛乳'] },
   // (more to choose from (the owner's, 2026-11-09): canned coffee black and with milk, a yuzu soda; a dark beer, shochu and umeshu in bottles)
-  { id: 'blackCoffee', zh: '無糖黑咖啡', ja: 'ブラック缶コーヒー', en: 'Black coffee', price: 45, color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#141414', '#f2f2f2', 'ブラック'] },
-  { id: 'cafeAuLait', zh: '拿鐵咖啡', ja: 'カフェオレ', en: 'Café au lait', price: 45, color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#e8d2b0', '#5a3418', 'カフェオレ'] },
-  { id: 'yuzuSoda', zh: '柚子蘇打', ja: 'ゆずソーダ', en: 'Yuzu soda', price: 60, color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#e8e070', '#2a5a2a', 'ゆず'] },
-  { id: 'darkBeer', zh: '黑啤酒', ja: '黒ビール', en: 'Dark beer', price: 130, color: '#2a1408', cap: '#c4a040', glass: false, shape: 'bottle', label: ['#1a120c', '#e8c27a', '黒ビール'] },
+  { id: 'blackCoffee', zh: '無糖黑咖啡', ja: 'ブラック缶コーヒー', en: 'Black coffee', price: ofYen(200), color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#141414', '#f2f2f2', 'ブラック'] },
+  { id: 'cafeAuLait', zh: '拿鐵咖啡', ja: 'カフェオレ', en: 'Café au lait', price: ofYen(200), color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#e8d2b0', '#5a3418', 'カフェオレ'] },
+  { id: 'yuzuSoda', zh: '柚子蘇打', ja: 'ゆずソーダ', en: 'Yuzu soda', price: ofYen(300), color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#e8e070', '#2a5a2a', 'ゆず'] },
+  { id: 'darkBeer', zh: '黑啤酒', ja: '黒ビール', en: 'Dark beer', price: ofYen(650), color: '#2a1408', cap: '#c4a040', glass: false, shape: 'bottle', label: ['#1a120c', '#e8c27a', '黒ビール'] },
   // (Korean soju in its green bottle (the owner's, 2026-11-10: it was Japanese shochu), and a green grape one)
-  { id: 'shochu', zh: '韓國燒酒', ja: '韓国焼酎', en: 'Soju', price: 120, color: '#f2f6f0', cap: '#2e7d3a', glass: true, shape: 'bottle', label: ['#f6f8f2', '#1f7a3a', '소주'] },
-  { id: 'umeshu', zh: '梅酒', ja: '梅酒', en: 'Umeshu', price: 130, color: '#c88a3a', cap: '#7a1a1a', glass: true, shape: 'bottle', label: ['#f2e6c8', '#7a1a2a', '梅酒'] },
-  { id: 'chuhai', zh: '檸檬沙瓦', ja: 'チューハイ', en: 'Chu-hi', price: 90, color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#f6b8c4', '#ffffff', 'チューハイ'] },
+  { id: 'shochu', zh: '韓國燒酒', ja: '韓国焼酎', en: 'Soju', price: ofYen(600), color: '#f2f6f0', cap: '#2e7d3a', glass: true, shape: 'bottle', label: ['#f6f8f2', '#1f7a3a', '소주'] },
+  { id: 'umeshu', zh: '梅酒', ja: '梅酒', en: 'Umeshu', price: ofYen(550), color: '#c88a3a', cap: '#7a1a1a', glass: true, shape: 'bottle', label: ['#f2e6c8', '#7a1a2a', '梅酒'] },
+  { id: 'chuhai', zh: '檸檬沙瓦', ja: 'チューハイ', en: 'Chu-hi', price: ofYen(400), color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#f6b8c4', '#ffffff', 'チューハイ'] },
   // (more to the cultured milk's shelf (the owner's, 2026-11-10: a whole shelf of the one kind): drinking yogurt in a bigger little bottle, a
   // cultured soda in a can; and the green grape soju)
-  { id: 'grapeSoju', zh: '青葡萄燒酒', ja: '青ぶどうソジュ', en: 'Green grape soju', price: 130, color: '#e6f2d2', cap: '#2e7d3a', glass: true, shape: 'bottle', label: ['#eaf6d8', '#3a7a2a', '청포도'] },
-  { id: 'yogurt', zh: '優酪乳', ja: '飲むヨーグルト', en: 'Drinking yogurt', price: 45, color: '#f6eef2', cap: '#d94a7a', glass: false, shape: 'small', label: ['#fdf2f6', '#d94a7a', 'ヨーグルト'] },
-  { id: 'lacticSoda', zh: '乳酸蘇打', ja: '乳酸菌ソーダ', en: 'Cultured soda', price: 50, color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#ffffff', '#2a5ab0', '乳酸ソーダ'] },
+  { id: 'grapeSoju', zh: '青葡萄燒酒', ja: '青ぶどうソジュ', en: 'Green grape soju', price: ofYen(600), color: '#e6f2d2', cap: '#2e7d3a', glass: true, shape: 'bottle', label: ['#eaf6d8', '#3a7a2a', '청포도'] },
+  { id: 'yogurt', zh: '優酪乳', ja: '飲むヨーグルト', en: 'Drinking yogurt', price: ofYen(200), color: '#f6eef2', cap: '#d94a7a', glass: false, shape: 'small', label: ['#fdf2f6', '#d94a7a', 'ヨーグルト'] },
+  { id: 'lacticSoda', zh: '乳酸蘇打', ja: '乳酸菌ソーダ', en: 'Cultured soda', price: ofYen(250), color: '#c8ccd2', cap: '#9aa0a8', glass: false, shape: 'can', label: ['#ffffff', '#2a5ab0', '乳酸ソーダ'] },
   // (paper packs (the owner's, 2026-11-10: a Japanese 200 ml brick, its straw stuck to its back): an apple juice, a barley tea, a vegetable juice)
-  { id: 'appleJuice', zh: '蘋果汁', ja: 'りんごジュース', en: 'Apple juice', price: 40, color: '#e8b04a', cap: '#c8302a', glass: false, shape: 'pack', label: ['#fbf6ea', '#c8302a', 'りんご'] },
-  { id: 'barleyTea', zh: '麥茶', ja: '麦茶', en: 'Barley tea', price: 35, color: '#8a5a2a', cap: '#6a3a14', glass: false, shape: 'pack', label: ['#efe2bf', '#6a3a14', '麦茶'] },
-  { id: 'vegJuice', zh: '蔬果汁', ja: '野菜ジュース', en: 'Vegetable juice', price: 45, color: '#d8501a', cap: '#2e7d3a', glass: false, shape: 'pack', label: ['#f8f2e2', '#2e7d3a', '野菜'] },
+  { id: 'appleJuice', zh: '蘋果汁', ja: 'りんごジュース', en: 'Apple juice', price: ofYen(250), color: '#e8b04a', cap: '#c8302a', glass: false, shape: 'pack', label: ['#fbf6ea', '#c8302a', 'りんご'] },
+  { id: 'barleyTea', zh: '麥茶', ja: '麦茶', en: 'Barley tea', price: ofYen(200), color: '#8a5a2a', cap: '#6a3a14', glass: false, shape: 'pack', label: ['#efe2bf', '#6a3a14', '麦茶'] },
+  { id: 'vegJuice', zh: '蔬果汁', ja: '野菜ジュース', en: 'Vegetable juice', price: ofYen(200), color: '#d8501a', cap: '#2e7d3a', glass: false, shape: 'pack', label: ['#f8f2e2', '#2e7d3a', '野菜'] },
 ] as const
 export type DrinkId = (typeof DRINKS)[number]['id']
 /**
@@ -1521,8 +1525,9 @@ export const STOCKER_WC: { who: 'm' | 'f' | null; near: boolean; inside: boolean
 /** the places whose drawer the stock keeper has out just now, changing the box of tissues in it */
 export const DRAWER_HELD = keep(import.meta.hot, 'DRAWER_HELD', new Set<number>())
 export const billOf = (items: number, drink?: DrinkId) => Math.max(1, items) * 380 + (drink ? 320 : 0)
-/** the figures on the register's displays: a number with its thousands comma */
-export const yen = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+/** the figures on the register's displays: a number with its thousands comma, in the currency shown (item 1738: NT$ and yen whole, US
+ * dollars to the cent; it was the books' NT$ figure, under a yen sign on the till's screen) */
+export const yen = (n: number) => moneyFigure(n)
 /** (items 1219, 1356, 1382) how much further in along the till than its middle those paying stand (see payOf): before the change tray on
  * the walnut stand behind the partition, the tray's middle 10 cm to their right (their right hand straight out over the partition to it),
  * and clear of the genkan's step past them (at 0.44 a grown-up's side went 2.7 cm into its kamachi) */

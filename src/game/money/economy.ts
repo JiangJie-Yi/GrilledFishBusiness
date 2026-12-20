@@ -11,6 +11,7 @@ import { CHARCOAL, CHARCOAL_LOW, charcoalOrder, FRYOIL, GARNISH, GARNISH_GOODS, 
 import { RICE_FULL } from '@/game/kitchen/rice'
 import { SOUP_BOWLS } from '@/game/kitchen/soup'
 import { storageOf } from '@/data/storage'
+import { onYenGrid } from '@/data/osaka'
 
 export type Stock = Record<string, number>
 
@@ -474,5 +475,6 @@ export function eachOrder(d: Dish, n: number, stock: Stock = {}, price: PriceOf 
 export const menuPrice = (d: Dish, p: Part) => {
   const it = findItem(d, p.id)
   if (!it?.price) return suggestPrice(partCost(d, p))
-  return Math.round((it.price + p.dabs.reduce((n, k) => n + SEASON_COST[k as Seasoning], 0) * 3) / 5) * 5
+  // (item 1738: on the menu's ¥10 grid, as an Osaka menu's prices are; it was NT$5)
+  return onYenGrid(it.price + p.dabs.reduce((n, k) => n + SEASON_COST[k as Seasoning], 0) * 3)
 }

@@ -3,6 +3,7 @@
 // stock and put in from it: a roll on its holder as the stock keeper (or the owner) changes it (no spare, no new roll), the towel box and
 // the soap bottle topped up from the spares before each day's opening. Each guest presses the soap once as they wash their hands, and
 // one in two takes a paper towel as they dry them.
+import { yen } from '@/data/osaka'
 
 /** the stock's ids for the spares: toilet rolls (one roll each), paper towel packs (each fills a box), hand soap refills (each fills a
  * bottle) */
@@ -14,9 +15,10 @@ export const TOWEL_FULL = 150
 export const SOAP_FULL = 250
 /** how they're bought: so many to a pack, at so much (NT$) */
 export const WASHROOM_PACKS: Record<string, { n: number; cost: number }> = {
-  [ROLL]: { n: 12, cost: 180 },
-  [TOWEL]: { n: 5, cost: 260 },
-  [SOAP]: { n: 3, cost: 240 },
+  // (item 1738: what it costs in Osaka, in yen, in the books' NT$): twelve rolls about ¥600, five packs of paper towels ¥1,000, three soap refills ¥900
+  [ROLL]: { n: 12, cost: yen(600) },
+  [TOWEL]: { n: 5, cost: yen(1000) },
+  [SOAP]: { n: 3, cost: yen(900) },
 }
 /** spares a new shop starts with, and the stock keeper orders a pack once they're below the low mark */
 export const WASHROOM_START: Record<string, number> = { [ROLL]: 12, [TOWEL]: 4, [SOAP]: 2 }
