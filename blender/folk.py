@@ -276,9 +276,47 @@ def lathe(name, profile, mat, seg=12, a0=0.0, a1=2 * math.pi, uv=False, vtop=1.0
     return o
 
 
-def cut_sphere(name, r, mat, planes, seg=10, rings=7, at=None):
-    """a ball round the head's middle (or `at`) with what's on the outer side of each plane (point, normal; three's frame) cut away"""
-    ring_ball(radius=r, segs=seg, rings=rings, location=P(*(at or C)))
+# (item 1760) where the hair's whorl is: up from the head's middle and WHORL_BACK (radians) back from upright, at the back of the crown, as
+# hair grows; the locks in the hair's picture run from it (see the hair's UVs at the end)
+WHORL_BACK = 0.75
+WHORL = Vector((0.0, math.cos(WHORL_BACK), -math.sin(WHORL_BACK)))
+WHORL_X2 = Vector((0.0, -math.sin(WHORL_BACK), -math.cos(WHORL_BACK)))
+
+
+def whorl_ball(radius, segs=10, location=(0, 0, 0)):
+    """(item 1760) a ball as ring_ball makes one, but its rings round the hair's whorl (WHORL), not round upright: so its rows run round the
+    whorl and its columns from it, as the locks in the hair's picture do (each face between two of them: the picture laid on it straight),
+    and its end shut by a ladder there only 8 degrees across (a ladder straight across a 26 degree cap at the top of the head was the
+    zigzag of strands the owner saw over the top); made the active object at `location`, as the primitive is"""
+    bm = bmesh.new()
+    rows = []
+    # (a column straight down each side of the head (round the whorl 90 degrees each way): the middle of a face there, ten round, is 5 % of
+    # its radius nearer the head, and the head came through it over each ear)
+    ph0 = math.pi / 2 - 2 * math.pi * (segs // 4) / segs
+    for th in [math.radians(a) for a in (8.0, 25.7, 51.4, 77.1, 102.9, 128.6, 154.3)]:
+        rows.append([bm.verts.new(P(*((WHORL * math.cos(th) + (Vector((1, 0, 0)) * math.sin(ph0 + 2 * math.pi * i / segs)
+                                                                + WHORL_X2 * math.cos(ph0 + 2 * math.pi * i / segs)) * math.sin(th)) * radius)))
+                     for i in range(segs)])
+    for k in range(len(rows) - 1):
+        for i in range(segs):
+            bm.faces.new((rows[k][i], rows[k][(i + 1) % segs], rows[k + 1][(i + 1) % segs], rows[k + 1][i]))
+    ladder_fill(bm, rows[0])
+    ladder_fill(bm, rows[-1][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("Ball"); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new("Ball", me); bpy.context.collection.objects.link(o)
+    o.location = location
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+    return o
+
+
+def cut_sphere(name, r, mat, planes, seg=10, rings=7, at=None, whorl=False):
+    """a ball round the head's middle (or `at`) with what's on the outer side of each plane (point, normal; three's frame) cut away;
+    `whorl`: its rings round the hair's whorl (whorl_ball)"""
+    if whorl:
+        whorl_ball(r, segs=seg, location=P(*(at or C)))
+    else:
+        ring_ball(radius=r, segs=seg, rings=rings, location=P(*(at or C)))
     o = active()
     bm = bmesh.new()
     bm.from_mesh(o.data)
@@ -425,13 +463,13 @@ HT = 0.02
 
 def back_shell(name="back", nape=-0.15):
     """the hair round the back and sides, from just behind the ears, down to the nape"""
-    return cut_sphere(name, R + HT, M["hair"], [((0, 0, 0.055), (0, 0, 1)), ((0, nape, -R), Vector((0, -1, 0.4)))], seg=10, rings=7)
+    return cut_sphere(name, R + HT, M["hair"], [((0, 0, 0.055), (0, 0, 1)), ((0, nape, -R), Vector((0, -1, 0.4)))], seg=10, rings=7, whorl=True)
 
 
 def crown(name="crown", fringe=False):
     """the hair over the crown: a man's front edge just over the brows; a woman's brought down straight over them (a fringe)"""
     co, no = ((0, -0.03, 0), (0, -1, 0.47)) if fringe else ((0, 0.01, 0), (0, -1, 0.4))
-    return cut_sphere(name, R + HT * 1.4, M["hair"], [(co, no)], seg=10, rings=7)
+    return cut_sphere(name, R + HT * 1.4, M["hair"], [(co, no)], seg=10, rings=7, whorl=True)
 
 
 def side_locks(length=0.13, at_e=0.3):
@@ -497,9 +535,94 @@ style("bob", [back_shell(), crown(fringe=True), bob])
 style("bunLow", [back_shell(nape=-0.2), crown(fringe=True), sphere("bunlo", head_at(math.pi, -0.05, 0.03), 0.075, M["hair"], seg=8, rings=4)] + side_locks())
 style("bunHigh", [back_shell(nape=-0.2), crown(fringe=True), sphere("bunhi", head_at(math.pi, 0.62, 0.05), 0.085, M["hair"], seg=8, rings=4, scale=(1.1, 0.9, 0.85))] + side_locks())
 # (twin tails, tied high either side)
-# (falling a little away from the head: close in, the side of the head came through them by the ears)
-twin = [tuft(f"tail{sd}", head_at(sd * 1.35, 0.42, 0.012), Vector((sd * 0.65, -1, -0.2)), 0.05, 0.3, M["hair"], 0.75) for sd in (-1, 1)]
-ties = [sphere(f"tie{sd}", head_at(sd * 1.35, 0.42, 0.012), 0.022, M["red"], seg=6, rings=3) for sd in (-1, 1)]
+# ---- (item 1760, the owner's 「這幾個地方看起來很怪」「且髮絲不順」, seen from above and in front: each tail was a short cone stuck straight out
+# of the side of the head over the ear, a red ball on its root, so from above they were two pale spikes poking out through the hair) each tail
+# now as a twin tail is tied: high on the back of the head behind the ear (112 degrees round, 29 up), gathered in a red scrunchie, out of it a
+# full lock that lifts a little off the head, swells, and falls down past the ear to the shoulder, narrowing to its end; eight round (an oval:
+# flatter against the head), seven bands down it, both ends shut by ladders (no point); its own UVs (round it six of the picture's locks,
+# down it from the sheen near its top), so its strands run down it, not across it as the head's round it would
+TWIN_AT = (1.95, 0.5)
+TWIN_SIDES = 8
+
+
+def twin_way(sd):
+    """the tail's line (three's frame): its root a little inside the hair, out through the scrunchie, then down to its end"""
+    n0 = (head_at(sd * TWIN_AT[0], TWIN_AT[1]) - C).normalized()
+    h0 = Vector((n0.x, 0.0, n0.z)).normalized()
+    p0 = head_at(sd * TWIN_AT[0], TWIN_AT[1], HT * 1.4 + 0.002)
+    ctl = [p0 - n0 * 0.014, p0 + n0 * 0.035 + h0 * 0.055, p0 + h0 * 0.12 + Vector((0, -0.17, 0)), p0 + h0 * 0.08 + Vector((0, -0.4, -0.03))]
+
+    def at(t):
+        a, b, c, d = ctl
+        s = 1 - t
+        return a * s ** 3 + b * 3 * s * s * t + c * 3 * s * t * t + d * t ** 3
+    return at, h0
+
+
+def twin_r(t):
+    """its half-width t of the way down: gathered tight in the scrunchie (0.07 down it), full a third of the way, narrowing to its end"""
+    if t <= 0.07:
+        return 0.03 - 0.085 * t
+    return 0.024 + 0.042 * math.sin(math.pi * min(1.0, (t - 0.07) / 0.75)) ** 0.7 * (1 - t) ** 0.3 if t < 0.999 else 0.007
+
+
+def twin_tail(sd):
+    at, h0 = twin_way(sd)
+    ts = [0.0, 0.07, 0.16, 0.3, 0.48, 0.66, 0.83, 1.0]
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    own = bm.faces.layers.int.new("own_uv")
+    rings = []
+    for t in ts:
+        c = at(t)
+        tg = (at(min(1.0, t + 0.01)) - at(max(0.0, t - 0.01))).normalized()
+        across = tg.cross(h0).normalized()
+        thick = across.cross(tg).normalized()
+        r = twin_r(t) if t < 1.0 else 0.007
+        rings.append([bm.verts.new(P(*(c + across * math.cos(2 * math.pi * k / TWIN_SIDES) * r + thick * math.sin(2 * math.pi * k / TWIN_SIDES) * r * 0.74)))
+                      for k in range(TWIN_SIDES)])
+    LK = 6 / 36
+
+    def uv_of(i, k):
+        return (k / TWIN_SIDES * LK, 0.86 - 0.52 * ts[i])
+    for i in range(len(ts) - 1):
+        for k in range(TWIN_SIDES):
+            f = bm.faces.new((rings[i][k], rings[i][(k + 1) % TWIN_SIDES], rings[i + 1][(k + 1) % TWIN_SIDES], rings[i + 1][k]))
+            f[own] = 1
+            for lp, (ii, kk) in zip(f.loops, ((i, k), (i, k + 1), (i + 1, k + 1), (i + 1, k))):
+                lp[uvl].uv = uv_of(ii, kk)
+    for i, ring in ((0, rings[0][::-1]), (len(ts) - 1, rings[-1])):
+        for f in ladder_fill(bm, ring):
+            f[own] = 1
+            for lp in f.loops:
+                lp[uvl].uv = uv_of(i, rings[i].index(lp.vert))
+    return from_bm(f"tail{sd}", bm, M["hair"])
+
+
+def scrunchie(sd):
+    """the red scrunchie round the tail's root: a puffy ring of gathered cloth (fatter and thinner by turns round it), eight round by four"""
+    at, h0 = twin_way(sd)
+    c = at(0.07)
+    ax = (at(0.08) - at(0.06)).normalized()
+    a = ax.cross(h0).normalized()
+    b = ax.cross(a).normalized()
+    big = twin_r(0.07) + 0.005
+    bm = bmesh.new()
+    ring = []
+    for i in range(8):
+        small = 0.012 * (1.15 if i % 2 else 0.85)
+        # (round the tail as it is, an oval: snug on it all round, not a round hoop off its flat sides)
+        ca, sb = math.cos(2 * math.pi * i / 8), math.sin(2 * math.pi * i / 8)
+        ring.append([bm.verts.new(P(*(c + (a * ca * big + b * sb * big * 0.74) + (a * ca + b * sb).normalized() * small * math.cos(2 * math.pi * j / 4 + math.pi / 4)
+                                      + ax * small * 1.2 * math.sin(2 * math.pi * j / 4 + math.pi / 4)))) for j in range(4)])
+    for i in range(8):
+        for j in range(4):
+            bm.faces.new((ring[i][j], ring[(i + 1) % 8][j], ring[(i + 1) % 8][(j + 1) % 4], ring[i][(j + 1) % 4]))
+    return from_bm(f"tie{sd}", bm, M["red"])
+
+
+twin = [twin_tail(sd) for sd in (-1, 1)]
+ties = [scrunchie(sd) for sd in (-1, 1)]
 style("twin", [back_shell(), crown(fringe=True)] + twin + ties)
 pony = tuft("pony", head_at(math.pi, 0.45, 0.02), Vector((0, -1, -0.35)), 0.06, 0.32, M["hair"], 0.75)
 style("pony", [back_shell(), crown(fringe=True), pony, sphere("ponytie", head_at(math.pi, 0.45, 0.03), 0.024, M["red"], seg=6, rings=3)])
@@ -689,30 +812,42 @@ spikes = [clump(f"spike{k}", frm, to, r) for k, (frm, to, r) in enumerate(SPIKY)
 style("spiky", [back_shell(), crown()] + spikes)
 # (no tuft standing up off the crown: every schoolchild wears the yellow cap, and it stood up through it (the owner saw))
 style("kid", [back_shell(), crown(fringe=True)])
-def hair_cap(name, hairline, seg=14, rings=4, full=0.02):
+def hair_cap(name, hairline, seg=14, rows=(0.08, 0.3, 0.53, 0.77, 1.0), full=0.02):
     """a cap of hair in clean quads: every column from the crown down to the hairline (`hairline(bearing)` its elevation there, bearing 0 the
     front), a little off the head and fuller over the top, drawn in to the scalp along its edge so it sits on the head there; a ring of
     thin triangles only round the very top of the crown. (The other styles' shells are balls cut by planes, which leaves slivers and odd
-    faces along each cut and a pole at the top: the owner saw the gyaru's in the wireframe)"""
+    faces along each cut and a pole at the top: the owner saw the gyaru's in the wireframe)
+    (item 1760) its columns from the hair's whorl (WHORL, at the back of the crown), not from the top of the head: each one round the whorl
+    out to where it meets the hairline, its rows `rows` of the way there, so they run as the locks in the hair's picture do, and its little
+    ladder (8 % of the way) is at the whorl; from the top they had met at the top of the head, and the picture ran across the ladder there"""
     bm = bmesh.new()
-    top = bm.verts.new(P(*(C + Vector((0, 1, 0)) * (R + HT * 1.4 + full + 0.008))))
+
+    def way(th, ph):
+        return WHORL * math.cos(th) + (Vector((1, 0, 0)) * math.sin(ph) + WHORL_X2 * math.cos(ph)) * math.sin(th)
+
+    def above(th, ph):
+        d = way(th, ph)
+        return math.asin(max(-1.0, min(1.0, d.y))) - hairline(math.atan2(d.x, d.z))
     cols = []
     for j in range(seg):
-        a = 2 * math.pi * j / seg - math.pi
-        e_h = hairline(a)
+        ph = 2 * math.pi * j / seg
+        lo, hi = 0.0, 0.05
+        while above(hi, ph) > 0 and hi < math.pi:
+            lo, hi = hi, hi + 0.05
+        for _ in range(30):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if above(mid, ph) > 0 else (lo, mid)
         col = []
-        for i in range(1, rings + 1):
-            t = i / rings
-            e = math.pi / 2 - (math.pi / 2 - e_h) * t
+        for t in rows:
+            d = way(lo * t, ph)
+            e = math.asin(max(-1.0, min(1.0, d.y)))
             hug = 1 - 0.55 * t ** 4
-            col.append(bm.verts.new(P(*head_at(a, e, (HT * 1.4 + full * max(0.0, math.sin(e)) + 0.008) * hug + 0.002))))
+            col.append(bm.verts.new(P(*(C + d * (R + (HT * 1.4 + full * max(0.0, math.sin(e)) + 0.008) * hug + 0.002)))))
         cols.append(col)
     for j in range(seg):
         j2 = (j + 1) % seg
-        for i in range(rings - 1):
+        for i in range(len(rows) - 1):
             bm.faces.new((cols[j][i], cols[j2][i], cols[j2][i + 1], cols[j][i + 1]))
-    # (the crown shut by a ladder across its first ring, raised a little to the point it had)
-    bm.verts.remove(top)
     ladder_fill(bm, [cols[j][0] for j in range(seg)][::-1])
     return from_bm(name, bm, M["hair"])
 
@@ -1327,9 +1462,49 @@ def school_cap():
 
 acc("schoolhat", school_cap())
 # (the maid's cap: a frilled white band over the crown)
-frill = tube("mfb", [head_at(math.radians(85) * (2 * u - 1), math.radians(60) + math.radians(30) * (1 - abs(2 * u - 1)), 0.03) for u in [k / 10 for k in range(11)]], 0.018, M["white"], most=5)
-frills = [sphere(f"mf{k}", head_at(math.radians(85) * (2 * (k / 4) - 1), math.radians(60) + math.radians(30) * (1 - abs(2 * (k / 4) - 1)), 0.045), 0.032, M["white"], seg=5, rings=3) for k in range(5)]
-acc("maidcap", [frill] + frills)
+# ---- (item 1760, the owner's 「這幾個地方看起來很怪」, seen from above: a thin tube over the top with five coarse balls on it, half sunk in the
+# hair: from above a row of broken white blocks) the headdress (ホワイトブリム) as it's worn: one piece, a band lying on the hair from over one
+# ear, across the top a little before the crown, to over the other (round the head's middle in a plane leaned 22 degrees forward of upright),
+# and out of it the frill standing up off it, pleated (its top edge in and out by turns), its top edge in round scallops (lace), narrowing into the band at
+# its two ends; laid on the hair itself (each point of it 3 mm off where a ray from outside meets the crown both the twin tails and the long
+# hair wear), not on a ball round the head: the crown is ten-sided, its faces in between their corners up to 1.5 cm nearer the head)
+CAP_TILT, CAP_HALF, CAP_N = 0.38, 1.2, 24
+
+
+def maid_cap():
+    probe = crown("capprobe", fringe=True)
+    bpy.context.view_layer.update()
+    me_ = probe.data
+    tree = BVHTree.FromPolygons([probe.matrix_world @ v.co for v in me_.vertices], [list(pl.vertices) for pl in me_.polygons])
+    parts.remove(probe)
+    bpy.data.objects.remove(probe)
+    fwd = Vector((0.0, -math.sin(CAP_TILT), math.cos(CAP_TILT)))
+    bm = bmesh.new()
+    rings = []
+    for i in range(CAP_N + 1):
+        s = CAP_HALF * (2 * i / CAP_N - 1)
+        d = Vector((math.sin(s), math.cos(s) * math.cos(CAP_TILT), math.cos(s) * math.sin(CAP_TILT)))
+        hit = tree.ray_cast(Vector(P(*(C + d * 0.6))), -Vector(P(*d)), 0.6)[0]
+        rho = (Vector(hit) - Vector(P(*C))).length if hit is not None else R + HT * 1.4
+        base = C + d * (rho + 0.003)
+        # (the ends: the frill drawn down into the band, the band narrowed)
+        end = min(1.0, (CAP_N / 2 - abs(i - CAP_N / 2)) / 3.0)
+        hgt = 0.012 + (0.026 + 0.012 * (0.0, 0.85, 1.0, 0.85)[i % 4]) * end
+        pleat = (0.003 if i % 2 else -0.003) * end
+        half = 0.008 + 0.006 * end
+        lean = -0.006
+        prof = [(0.0, half), (0.008, half), (hgt, 0.004 + pleat + lean), (hgt, -0.004 + pleat + lean), (0.008, -half), (0.0, -half)]
+        rings.append([bm.verts.new(P(*(base + d * o + fwd * a))) for o, a in prof])
+    for i in range(CAP_N):
+        for k in range(6):
+            k2 = (k + 1) % 6
+            bm.faces.new((rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k]))
+    ladder_fill(bm, rings[0][::-1])
+    ladder_fill(bm, rings[-1])
+    return from_bm("mcap", bm, M["white"])
+
+
+acc("maidcap", [maid_cap()])
 # (the b?s?zoku's hachimaki: a white band round the brow, the rising sun on its front)
 hb = tube("hcb", [head_at(2 * math.pi * k / 11, math.asin(0.11 / R) - 0.1 * max(0.0, -math.cos(2 * math.pi * k / 11)), 0.022) for k in range(11)], 0.02, M["white"], cyclic=True, most=11)
 sun = sphere("hsun", head_at(0.0, math.asin(0.11 / R), 0.04), 0.026, M["red"], seg=6, rings=3, scale=(1, 1, 0.3))
@@ -2645,27 +2820,55 @@ def cap_picture(w=512, h=256, seed=11):
 _cp_shade, _cp_h = cap_picture()
 write_png(os.path.join(TEX_DIR, "cap.png"), np.concatenate([normals_of(_cp_h, 1.6), _cp_shade[..., None]], -1))
 _cB = Vector(P(*C))
+# ---- (item 1760, the owner's 「且髮絲不順」) the locks' way round the head: round the head's upright, all of them met at the top of the crown,
+# where the crown's shell is shut by a ladder of faces straight across it, each from one side of the head to the other, so the picture ran
+# across those (a zigzag of strands over the whole top, the part seen most from the game's camera above). Now round a line from the head's
+# middle up and back through the crown's whorl (WHORL_BACK behind upright), as hair grows: over the top the locks run forward from it to
+# the fringe, down the sides and the back from it, nowhere across the top; up the picture (its sheen) still by the height on the head. The
+# shells' rows go round the whorl (whorl_ball), so each face lies between two columns of locks; the little ladder shutting them at the whorl
+# itself (round it, it would take all the picture's locks at once) the middle of one lock, a plain spot as a whorl's middle is; faces with
+# their own UVs (the twin tails', own_uv) left as made
+_WH, _X2 = WHORL, WHORL_X2
+
+
+def _round_whorl(d):
+    return (math.atan2(d.x, d.dot(_X2)) / (2 * math.pi)) % 1.0
+
+
 for _o in [o for o in parts if o.name.startswith("Folk_hair_") and not any(k in o.name for k in ("Perm", "perm"))]:
     _me = _o.data
     _hairs = {i for i, m in enumerate(_me.materials) if m and m.name == "FolkHair"}
     _uvl = _me.uv_layers.active or (_me.uv_layers[0] if _me.uv_layers else _me.uv_layers.new(name="UVMap"))
     _uvd = _uvl.data
+    _own = _me.attributes.get("own_uv")
+    _ownv = [a.value for a in _own.data] if _own is not None else None
     _mw = _o.matrix_world
     for _f in _me.polygons:
-        if _f.material_index not in _hairs:
+        if _f.material_index not in _hairs or (_ownv is not None and _ownv[_f.index]):
             continue
-        _uvs = []
+        _uvs, _near = [], []
         for _li in _f.loop_indices:
             _d = _mw @ _me.vertices[_me.loops[_li].vertex_index].co - _cB
-            _x, _y, _z = _d.x, _d.z, -_d.y
-            _uvs.append([(math.atan2(_x, _z) / (2 * math.pi)) % 1.0, (math.atan2(_y, math.hypot(_x, _z)) + math.pi / 2) / math.pi])
+            _t = Vector((_d.x, _d.z, -_d.y))
+            _uvs.append([_round_whorl(_t), (math.atan2(_t.y, math.hypot(_t.x, _t.z)) + math.pi / 2) / math.pi])
+            _near.append(_t.normalized().dot(_WH) > math.cos(0.06))
         # (a face across the back, where round the head comes back to 0: its points on one side of it (the picture repeats round)
         if max(q[0] for q in _uvs) - min(q[0] for q in _uvs) > 0.5:
             for q in _uvs:
                 if q[0] < 0.5:
                     q[0] += 1.0
+        _far = [q[0] for q, n in zip(_uvs, _near) if not n]
+        if len(_far) < len(_uvs) and _far:
+            for q, n in zip(_uvs, _near):
+                if n:
+                    q[0] = sum(_far) / len(_far)
+        if max(q[0] for q in _uvs) - min(q[0] for q in _uvs) > 0.4:
+            for q in _uvs:
+                q[0] = 0.5 / 36
         for _li, q in zip(_f.loop_indices, _uvs):
             _uvd[_li].uv = q
+    if _own is not None:
+        _me.attributes.remove(_own)
     scallop(_o, _cB, drop=0.013, out=0.003)
 print("FOLK_HAIR", [o.name for o in parts if o.name.startswith("Folk_hair_")])
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "folk.glb"), os.path.join(PROJECT, "blender", "folk.blend"), PREVIEW)
