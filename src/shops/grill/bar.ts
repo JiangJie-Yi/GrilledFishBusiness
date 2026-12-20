@@ -421,6 +421,9 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   /** (item 659) on his way home now, back to his place from where he was put down (Boss): those standing in his way stand aside for him
    * (Roasting's HearthGuard), the customers walking step round him (GuestBar3D's step aside) */
   passing: false,
+  /** (item 1721) stood still out on the floor (or waiting his turn just inside the first gate), not on his way anywhere (Roasting's HearthGuard's
+   * going round): the customers walking step round him as they do round him on his way home (GuestBar3D's step aside) */
+  stood: false,
   /** (item 659) his way home as it's set out (the world's): those in it stand aside off it */
   wayW: [] as THREE.Vector3[],
   /** (item 659) whether one could stand at a point (the world's) on the shop's floor map (Roasting's BossBedWays, once it's made): his

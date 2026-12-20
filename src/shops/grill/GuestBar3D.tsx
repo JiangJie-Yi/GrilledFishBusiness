@@ -7000,7 +7000,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         addFolk(c, crewKey(id), p.x, p.z, false, late).trip = true
       }
       // (item 659: and the owner on his way home from where he was put down: they step round him, he keeps to his way)
-      if (BOSS_BED.passing && frame.current) {
+      // (item 1721: and stood still out on the floor (before the shrine, at the till): they went through him there, 2 s a rush)
+      if ((BOSS_BED.passing || BOSS_BED.stood) && frame.current) {
         const b = bossMover.current ?? (bossMover.current = scene.getObjectByName('BossFollow') ?? null)
         if (b?.parent && b.visible) { const p = frame.current.worldToLocal(b.getWorldPosition(BOSS_AT)); addFolk(c, BOSS_KEY, p.x, p.z, false, late) }
         else if (b && !b.parent) bossMover.current = null
