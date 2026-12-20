@@ -13050,9 +13050,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (w.out) { SHOP.walking.delete(servers[wi]?.id ?? `server${wi}`); walked(o) }
         w.out = undefined
         // (still finishing as the others go: the shop waits for them too; item 1793: as long as it waits for the close-up (closeUp's
-        // CLOSE_UP_HOLD_MIN), not after: those still at it then finish once it's shut (nightShut), not holding it the 45 minutes more the
-        // leaving gives those on their way out)
-        if (SHOP.leaving && !ownerServes && wi !== H && closeUpHolds(true, closeFrom.current, minutesNow())) SHOP.walking.add(servers[wi]?.id ?? `server${wi}`)
+        // CLOSE_UP_HOLD_MIN), not after: taken off those it waits for then (they were in it from the frames before), those still at it
+        // finishing once it's shut (nightShut), not holding it the 45 minutes more the leaving gives those on their way out)
+        if (SHOP.leaving && !ownerServes && wi !== H) {
+          const id = servers[wi]?.id ?? `server${wi}`
+          if (closeUpHolds(true, closeFrom.current, minutesNow())) SHOP.walking.add(id)
+          else SHOP.walking.delete(id)
+        }
         // (the owner's figure here only while he's out serving: at his place, Roasting draws him; out washing up, his washing figure (item 216:
         // this one was shown whenever he was out for anything, a second owner standing by the pass while he washed at the sink))
         o.visible = wi === H ? !!aide && (HELPER_OUT.id === aide.id || (w.handBack ?? 0) > 0) : !ownerServes || OWNER_OUT.by === 'serve'
