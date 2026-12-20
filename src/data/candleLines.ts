@@ -1,6 +1,7 @@
 // What the owner says on his round out to the stone lantern before the way in (item 1365, the owner's 「這邊是手動員工或老闆去點燈(蠟燭)」):
 // as he sets out to light its candle at dusk (the shop shut, or with the doors open once his fire's quiet, or let clear for him: item 1383),
-// and once it's lit; (item 1652, the owner's 「火柴盒與蠟燭也是耗材之一」) and as he'd set out with nothing to light it with, once a night
+// and once it's lit; (item 1652, the owner's 「火柴盒與蠟燭也是耗材之一」) and as he'd set out with nothing to light it with, once a night;
+// (item 1782) and as he turns back on his way out, the player's hand at it first
 import type { Lang } from './i18n'
 
 type Lines = Record<Lang, readonly string[]>
@@ -21,6 +22,12 @@ export const CANDLE_LIT: Lines = {
   zh: ['好，點上了。今晚也拜託你囉。', '亮了亮了，這樣客人遠遠就看得到。', '嗯，火苗很穩。'],
   ja: ['よし、点いた。今夜も頼むぞ。', '灯った灯った。これで遠くからでも分かるな。', 'うん、いい火だ。'],
   en: ["There, it's lit. Look after us tonight.", "There we go. They'll see it from down the street.", 'Mm, a nice steady flame.'],
+}
+/** (item 1782) on his way out to it, the player's lighting it instead: he turns back to his fire */
+export const CANDLE_RECALL: Lines = {
+  zh: ['喔，你要自己點？那就交給你了。', '有人先去點了，那我回去顧火。'],
+  ja: ['お、自分で灯すか。じゃあ任せた。', '先に点けてくれるのか。なら火に戻る。'],
+  en: ["Oh, lighting it yourself? It's yours, then.", "Someone's got it. I'll get back to the fire."],
 }
 /** (item 1652) he'd set out, but the matches are used up: it stays dark till they're restocked */
 export const CANDLE_NO_MATCH: Lines = {

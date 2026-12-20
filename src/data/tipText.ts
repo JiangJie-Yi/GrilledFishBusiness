@@ -31,6 +31,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '【門口】菜單看板': ['【入口】メニュー看板', '[Entrance] Menu board'],
   '黑板上用粉筆寫著店裡的菜單': ['黒板にチョークで書いたお品書き', 'The menu, chalked on a blackboard'],
   '老闆正要去點': ['店主が灯しに向かっている', 'The owner is on his way to light it'],
+  // (item 1782: on his way out to it, a click's the player's still (he turns back); at its window lighting it, his)
+  '老闆正要去點・點一下：自己點': ['店主が向かっている・クリック：自分で灯す', 'Owner on his way · Click: light it yourself'],
+  '老闆正在點': ['店主が灯している', 'The owner is lighting it'],
   // (item 1590: the fish lantern at the way in, over the doorway's middle, the door's paper lanterns gone; item 1621: the two either side
   // taken away again; item 1622: hung level, swaying in the wind)
   '【門口】魚燈': ['【入口】魚の提灯', '[Entrance] Fish lantern'],
