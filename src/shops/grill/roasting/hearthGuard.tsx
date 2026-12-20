@@ -11,6 +11,7 @@ import { SQUEEZE, nearFirstGate, nookFor, squeezeOf } from '@/game/staff/squeeze
 import { BUMP_OVER, roundBy, roundFit, sideOf } from '@/game/staff/passRound'
 import { PASS_ASKS } from '@/shops/grill/guestbar/passSqueeze'
 import { HEARTH_ZONES } from './kitchen'
+import { hookRender } from '@/scene/kit/sceneHook'
 
 const GUARD_AT = new THREE.Vector3(), GUARD_LOCAL = new THREE.Vector3(), GUARD_INV = new THREE.Matrix4(), GUARD_SHIFT = new THREE.Vector3(), GUARD_HELD = new THREE.Vector3()
 /** (the shop's floor map's squares asked from a spare: item 659) */
@@ -606,7 +607,6 @@ export function HearthGuard() {
   const mark = useRef<THREE.Group>(null)
   const scene = useThree((st) => st.scene)
   useEffect(() => {
-    const was = scene.onBeforeRender
     // (each figure in turn, by the map's own forEach: its for-of made a pair for each one, every frame (item 374))
     let frame: THREE.Object3D | null | undefined = null
     // (the owner's mover, found once (and again if it's gone))
@@ -643,8 +643,8 @@ export function HearthGuard() {
         c.updateMatrixWorld(true)
       }
     }
-    scene.onBeforeRender = function (...args) {
-      was.apply(this, args)
+    // (item 1768: hooked in beside the others, kept in through a hot update of one hooked in before it)
+    const off = hookRender(scene, 'onBeforeRender', () => {
       frame = mark.current?.parent
       if (!frame) return
       frame.updateWorldMatrix(true, false)
@@ -661,8 +661,8 @@ export function HearthGuard() {
       FIGURES.forEach(guard)
       standAsideDrawn()
       dozeVisitsDrawn()
-    }
-    return () => { scene.onBeforeRender = was }
+    })
+    return off
   }, [scene])
   return <group ref={mark} />
 }

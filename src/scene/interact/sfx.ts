@@ -99,7 +99,8 @@ const at = new THREE.Vector3()
 /** how far left (−1) or right (1) a point is on screen, a little less than all the way (a sound off to one side, not in one ear) */
 export function panOf(p: THREE.Vector3, camera: THREE.Camera) {
   at.copy(p).project(camera)
-  return Math.max(-1, Math.min(1, at.x)) * 0.6
+  // (item 1768: a point at no place (NaN) in the middle: set on a StereoPanner, a NaN throws)
+  return Number.isFinite(at.x) ? Math.max(-1, Math.min(1, at.x)) * 0.6 : 0
 }
 
 /** the camera heard from (App's SfxEar sets it): how near a sound is, and which side */
@@ -113,7 +114,10 @@ export const EAR_REACH = 34
 export function heard(p: THREE.Vector3, reach = EAR_REACH) {
   if (!ear) return { near: 0.6, pan: 0 }
   ear.getWorldPosition(earAt)
-  return { near: Math.max(0, 1 - p.distanceTo(earAt) / reach), pan: panOf(p, ear) }
+  // (item 1768: a sound at no place (its maker's position gone NaN: the owner's 12-21 00:08, four of the chef's sizzles as he seasoned) heard
+  // nowhere: its loudness set on an AudioParam as a NaN threw, and the chef's whole round (Roasting's runChef) stopped there that frame)
+  const near = Math.max(0, 1 - p.distanceTo(earAt) / reach)
+  return Number.isFinite(near) ? { near, pan: panOf(p, ear) } : { near: 0, pan: 0 }
 }
 /** (item 1466) whether a point (world) is in the view heard from, a little past its edges: a small sound whose maker isn't in it can't be
  * placed, and was heard as a noise from nowhere (the owner's 「偶爾會有不知名的沙沙聲」) */
