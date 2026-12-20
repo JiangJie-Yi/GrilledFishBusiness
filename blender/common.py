@@ -1242,8 +1242,14 @@ SLEEVE_TOP = {"back": 0.03, "up": 0.04, "under": 0.002}
 # through the middle's shade), so it shades off down the inside as the picture's read along it (no ring more: 48 quads, 92 triangles);
 # item 1719's one flat 0.75 read as the outside's white, no opening)
 SLEEVE_IN = (0.976, 0.986, 0.996)
-SLEEVE_SHADE = (0.88, 0.62, 0.4)
+# (item 1740, the owner's 「然後其他角色也把袖口黑拿掉」: as item 1735 had the owner's, everyone's inside the cloth's back alone, 0.92 all
+# the way in; the opening shown by the sleeve's shape and the light in it)
+SLEEVE_SHADE = (0.92, 0.92, 0.92)
 SLEEVE_BAND = 0.972
+# (item 1739: the turned-up cuff's patch's width round (u) and height (v) in the body's picture, its middle the sleeve's `fold_uv`)
+FOLD_PATCH = (0.06, 0.012)
+# (the owner's (blender/boss.py) at his back in that band, u 0.5: the sleeves' insides take u 0.1..0.4 and 0.6..0.9 there, v 0.976..0.996)
+BOSS_FOLD_UV = (0.5, 0.988)
 
 
 def sleeve_band(img, v, shade=SLEEVE_SHADE):
@@ -1281,6 +1287,8 @@ def sleeve(sd, T, W, rb, body_top, body_uv, u_side, shape=None, seg=8, body_seg=
         # were. The ring at the shoulder's puff left out (5.8 cm round there, 6 by 5 cm down: all but straight) for the fold's band: still
         # 46 quads, 92 triangles)
         F, OUT = s["fold"], s["fold_out"]
+        # (item 1739, the owner's 「袖口跟他上藍色，搭一下」: `fold_uv` (u, v) a patch of its own colour in the picture the turned-up band
+        # and the lip take, round the patch's middle as round the sleeve, so the cuff's the colour painted there)
         rows = [(END - F, s["cuff"] - OUT - 0.001, 0),
                 (END - F, s["cuff"] - OUT - 0.001, 3), (END - F + 0.002, s["cuff"] - 0.001, 3), (END, s["cuff"], 3),
                 (END, s["cuff"], 1), (END, s["cuff"] - THICK, 1),
@@ -1324,6 +1332,8 @@ def sleeve(sd, T, W, rb, body_top, body_uv, u_side, shape=None, seg=8, body_seg=
         u = u_side + sd * back * t * span
         if rows[jj][2] == 2:
             return (u, SLEEVE_IN[0] if jj == inside[0] else SLEEVE_IN[-1])
+        if s.get("fold_uv") and rows[jj][2] in (1, 3):
+            return (s["fold_uv"][0] + t * FOLD_PATCH[0], s["fold_uv"][1])
         down = rows[jj][0] + (THICK if rows[jj][2] == 1 and rows[jj - 1][2] == 1 else 0.0)
         return (u, (ref[i].y - down) / body_top)
     bands, caps = [], []
