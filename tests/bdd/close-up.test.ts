@@ -131,21 +131,21 @@ feature('下班時筷子洗好收好、桌上的垃圾桶清掉（第 1349 項�
 
 // (item 1793, found by the regression check of 12-21: the day's sheet at 08:16 to 08:56, the owner's 08:08 of before again; the close-up's
 // waits were the wall's seconds, at ×2 twice the shop's hours)
-feature('打烊後的收店最多等 45 分鐘，結算不會拖到早上（第 1793 項）', () => {
-  scenario('外場還在收尾：從開始收店算起，店最多等他們 45 個遊戲分鐘，×1、×2 都一樣', ({ given, then, and }) => {
-    const from = 5 * 60
-    given('05:00 開始收店，外場還有凳子要推、走道要掃要拖', () => {})
-    then('05:44 店還在等他們', () => { expect(closeUpHolds(true, from, from + 44)).toBe(true) })
-    and('05:45 就不等了：店打烊、出結算，還在拖地的拖完手上那段就下班', () => {
+feature('打烊後的收店最多等 90 分鐘，結算不會拖到早上（第 1793 項）', () => {
+  scenario('外場還在收尾：從開始收店算起，店最多等他們 90 個遊戲分鐘，×1、×2 都一樣', ({ given, then, and }) => {
+    const from = 5 * 60 + 20
+    given('05:20 最後的客人走了、開始收店，外場還有筷子、紙、凳子、走道要收', () => {})
+    then('06:49 店還在等他們', () => { expect(closeUpHolds(true, from, from + 89)).toBe(true) })
+    and('06:50 就不等了：店打烊、出結算，還在做的做完手上那件就下班', () => {
       expect(closeUpHolds(true, from, from + CLOSE_UP_HOLD_MIN)).toBe(false)
-      expect(CLOSE_UP_HOLD_MIN).toBe(45)
+      expect(CLOSE_UP_HOLD_MIN).toBe(90)
     })
   })
   scenario('收尾做完了、或還沒開始收店，都不等', ({ then, and }) => {
     then('都做完了：馬上打烊', () => { expect(closeUpHolds(false, 300, 301)).toBe(false) })
     and('還沒開始收店（離店還沒開始）：不算', () => { expect(closeUpHolds(true, -1, 301)).toBe(false) })
   })
-  scenario('倉儲倒垃圾：等桌上的紙巾倒進垃圾桶最多 30 分鐘，店等他倒最多 45 分鐘', ({ then }) => {
+  scenario('倉儲倒垃圾：等桌上的紙巾倒進垃圾桶最多 60 分鐘，店等他倒最多 90 分鐘', ({ then }) => {
     then('等紙巾比等他短，店不會比收尾的上限等得久', () => {
       expect(CLOSE_BIN_WAIT_MIN).toBeLessThan(CLOSE_BIN_HOLD_MIN)
       expect(CLOSE_BIN_HOLD_MIN).toBeLessThanOrEqual(CLOSE_UP_HOLD_MIN)
