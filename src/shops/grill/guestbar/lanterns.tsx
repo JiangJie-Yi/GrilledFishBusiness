@@ -193,10 +193,11 @@ useGLTF.preload(NOREN_URL)
 // up as before; both 6 mm further out than the red one hung from its bracket, the 焼魚 one's paper 3 cm before the door's head rail). The
 // fish not under them (no room: 19 cm short), nor before them (it hid the red one's characters) but on its own eye on the next rafter but
 // one toward the stone lantern (x -0.639; on the next one its tail would be in the lanterns' line), hung as it was over the door before item 1648 (its
-// eye 4.7 mm over that rafter's underside, so 2.9 cm lower than it hung: the eave's lower off its middle), its head to the stone lantern as
+// eye 4.7 mm over that rafter's underside), 16 cm further out than it hung (z 0.8: off its middle the eave's 28 cm lower, and further in,
+// from the street, the eave's edge hid its back; so 5.8 cm lower than it hung, the rafter sloping down to the street), its head to the stone lantern as
 // it was (turned the other way, its tail would be past the eave's end; on the north side the same, the eave shorter): tests/bdd/fish-sway)
 export const LANTERN_AT: [number, number, number] = [-0.12, 1.85, 0.561]
-export const FISH_AT: [number, number, number] = [-0.639, 1.8319, 0.64]
+export const FISH_AT: [number, number, number] = [-0.639, 1.8029, 0.8]
 export const FISH_K = 0.85 * 0.75 * 1.15
 /** (item 1648) the fish's eye from the round lantern's, in the piece's own units (its group's, scaled FISH_K) */
 const FISH_FROM: [number, number, number] = [0, 1, 2].map((i) => (FISH_AT[i] - LANTERN_AT[i]) / FISH_K) as [number, number, number]

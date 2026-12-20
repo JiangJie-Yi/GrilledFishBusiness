@@ -34,8 +34,8 @@ const ups = (v: number[]) => v.flatMap((x, i) => (i > 0 && v[i - 1] < 0 && x >= 
  * - the round 焼魚 lantern's eye (lanterns.tsx's LANTERN_AT): the middle rafter's underside at x -0.12, z 0.561, its lowest along it
  *   (1.8501 measured, the eave sweeping up out from there and the beam's end rising in from it), 1.85 up;
  * - the fish's eye (FISH_AT) on the next rafter but one toward the stone lantern (x -0.639), 4.7 mm over its underside as it was hung over
- *   the door before (1.8272 there, z 0.64): the next rafter toward its tail (x -0.378, 1.8434 up) 0.38 along it from its eye at its far
- *   face, 6.9 cm over its tail's top;
+ *   the door before (1.7982 there, z 0.8, where the eave's edge doesn't hide its back from the street): the next rafter toward its tail
+ *   (x -0.378, 1.8518 up there) 0.38 along it from its eye at its far face, 10.5 cm over its tail's top;
  * - the door's head rail (the transom's top, z 0.431 its street face, 1.704 up its top), the eave's tiles' edge (z 1.056) and their end
  *   toward the stone lantern (x -0.886);
  * - item 1713's red lantern (roundLantern.glb at the same scale): its ring's inside on the loop at the 焼魚 one's foot (HANG.loop), its
@@ -43,8 +43,8 @@ const ups = (v: number[]) => v.flatMap((x, i) => (i > 0 && v[i - 1] < 0 && x >= 
  *   its ring's inside); before item 1648 it hung from a hook on a bracket, 1.74 up at z 0.555, 0.172 over the ring's inside, its own swing
  *   0.0555 at the most */
 const K = 0.733125
-const EYE = { x: -0.12, y: 1.85, z: 0.561 }, FISH_EYE = { x: -0.639, y: 1.8319, z: 0.64 }
-const TAIL_UNDER = { x: 0.38, room: 0.069 }
+const EYE = { x: -0.12, y: 1.85, z: 0.561 }, FISH_EYE = { x: -0.639, y: 1.8029, z: 0.8 }
+const TAIL_UNDER = { x: 0.38, room: 0.105 }
 const RAIL = { z: 0.431, top: 1.704 }, EAVE = { front: 1.056, end: -0.886 }
 const RED = { top: -0.026, cap: 0.074, was: { hook: 1.74, z: 0.555, up: 0.172, swing: 0.0555 } }
 const RED_PROFILE: [number, number][] = [[-0.026, 0.074], [-0.075, 0.076], [-0.116, 0.116], [-0.168, 0.138], [-0.213, 0.145], [-0.258, 0.141],
