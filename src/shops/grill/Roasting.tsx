@@ -2636,6 +2636,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const pool = devNext && entries ? entries.filter((e) => e.parts.every((pt) => devNext.includes(pt.id))) : entries
       if (pool) pickOrders(pool, Math.min(want, dishCap(blessed, seated)), (e) => {
         // a dish (or a set) off the menu, made the way it's listed
+        // (in development, a probe's takeaway: each dish it names once and none else, whatever the draw)
+        if (devNext && e.parts.some((pt) => !devNext.includes(pt.id) || orders.includes(pt.id))) return false
         // (the miso soup too, ladled from the pot (the owner's, 2026-11-11): it was left off, not grilled, and every set with it never ordered)
         if (!e.parts.every((pt) => pt.id in roast.times || pt.id === 'MisoSoup' || KITCHEN_IDS.has(pt.id))) return false
         // (item 1595: the miso soup on the menu on its own only after a dish, as the rice and the soup alongside are)
@@ -2648,7 +2650,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // item 329), each part's time on the fire as it burns now; the soup's ladled)
         if (by === 'walk' && LAST_CALL.on && !fitsBeforeClose(cookMin(e.parts), toClosing())) return false
         if ((by === 'call' || by === 'app') && !fitsByPhone(cookMin(e.parts), toClosing(), ahead)) return false
-        if (Math.random() > takesAt(e.price, fairPrice(e))) { dear++; return false }
+        // (a probe's never passed over for its price)
+        if (!devNext && Math.random() > takesAt(e.price, fairPrice(e))) { dear++; return false }
         wants.current.push(...e.parts)
         // (its parts: one kept warm in the bowl, where there is; else made from portions already used and cleared, where there are any)
         const again: Piece[] = [], warm: Piece[] = []

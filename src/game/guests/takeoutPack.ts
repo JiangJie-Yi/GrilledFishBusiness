@@ -53,5 +53,6 @@ export function settleTiers(tiers: readonly number[]): number[] {
   order.forEach((x, k) => { out[x.i] = k })
   return out
 }
+
 /** what the clamshells on the serving counter say when pointed at (bar.ts's nameOver; their Japanese and English in data/tipText) */
 export const PULP_SAYS = { title: '外帶紙餐盒', hint: '玉子燒、炸物、手卷、小菜外帶裝在這裡｜三廚裝好蓋上扣好，跟便當一起裝袋給客人' }
