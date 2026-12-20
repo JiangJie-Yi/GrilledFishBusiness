@@ -107,9 +107,9 @@ export const GALLOP = 2.0 * CAT_SCALE, GALLOP_STRIDE = 0.6 * CAT_SCALE, CREEP_ST
 export const RAIN_TROT = 1.0 * CAT_SCALE
 /** how far along its way it fades in from where it comes in, and out to where it goes */
 export const FADE_LEN = 0.35
-/** the longest it waits for someone in its way before it turns back (s) */
 // (item 1744b: the front's straight, reused each frame)
 const PET_ENDS: [number, number] = [0, 0]
+/** the longest it waits for someone in its way before it turns back (s) */
 const WAIT_MOST = 9
 /** what it's called, by its coat */
 export const COAT_NAME: Record<CatCoat, string> = { chatora: '茶虎', kijitora: '虎斑', mike: '三花', hachiware: '黑白賓士' }
