@@ -500,6 +500,10 @@ function poseOf(was: Pose, moving: boolean, seated: boolean, asleep: boolean, pl
 }
 const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: Living; k: number; marks: Marks; open: boolean; quilt: THREE.Material[] | null; off: boolean }) {
   const g = useRef<THREE.Group>(null), bedG = useRef<THREE.Group>(null)
+  /** (item 1769, the owner's 「睡覺得ZZZ不建了」) where their Zz rise as they lie asleep, and whether they're up: as the owner's (OwnerAlone's),
+  * the same three letters rising over their head on the pillow; none while they're up, walking, in the bath or not up here */
+  const zzG = useRef<THREE.Group>(null), zzNow = useRef(false)
+  const [zzUp, setZzUp] = useState(false)
   /** (item 1674) when their futon was laid (performance's seconds; -1 put away), and whether it's shown this frame */
   const bedSt = useRef({ laidAt: -1, shown: false })
   const print = ((quilt?.[0] as THREE.MeshToonMaterial | undefined)?.map) ?? null
@@ -522,6 +526,8 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
   }, [marks, k])
   const after = useRef<AfterNow>({ phase: 'walk', k: 0 }), offTurn = useRef({ from: 0, to: 0 })
   useFrame((_, dt) => {
+    // (item 1769: none unless this frame finds them lying asleep (below): not while they're in the bath, getting up, not up here)
+    zzNow.current = false
     const o = g.current
     if (!o) return
     // (item 1244: their turn in the bath tonight (those off today, theirs of an evening): waited for on their cushion, not in bed)
@@ -695,6 +701,12 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
       yaw.current = yaw.current === null ? toTable : yaw.current + wrapPi(aim - yaw.current) * Math.min(1, dt * 3)
       o.rotation.set(0, yaw.current, 0)
     }
+    // (item 1769: their Zz over their head, wherever it is: up off their figure's feet along it as it lies (OwnerAlone's for the owner,
+    // his 0.8 of his figure's height; theirs 2 % shorter))
+    if (zzG.current) {
+      const hd = 0.8 * FIG_SCALE
+      zzG.current.position.set(o.position.x, o.position.y + hd * Math.cos(o.rotation.x) + 0.3, o.position.z + hd * Math.sin(o.rotation.x))
+    }
     // (watching, a laugh at what's on now and then (each at their own moments); at their game, its handheld out)
     // (item 1245) said by the hint over the shop's own second cook: across the room between the futon and the cushion, on the stair, settled
     // (item 1244: and back from the bath)
@@ -702,7 +714,10 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
       (move.current ? (move.current.was ? 'woke' : 'bed') : walkingBack && moving ? (asleepNow ? 'bed' : 'up') : moving ? (downFor !== null ? 'down' : 'up') : sat ? doing : null) as DormDoing | null,
       yukata, false)
     if (want !== pose) setPose(want)
+    zzNow.current = want.asleep
   })
+  // (item 1769: their Zz up or down as the frame above found them, after it: its every way out of the frame leaves them down)
+  useFrame(() => { if (zzNow.current !== zzUp) setZzUp(zzNow.current) })
   return (
     <>
       <group ref={g} visible={false}>
@@ -714,6 +729,14 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
         </group>
       </group>
       <group ref={bedG} name={`resident-futon-${k}`} visible={false}><Suspense fallback={null}><FutonSet into={RES_BED[k]} id={`resident${k}`} print={print} /></Suspense></group>
+      {/* (item 1769: asleep, their Zz rising over their head as the owner's do) */}
+      <group ref={zzG} name={`resident-zz-${k}`}>
+        {zzUp && !getEdit().on && (
+          <Html center zIndexRange={zr(20, 10)} style={NO_POINTER}>
+            <span className="boss-zz" aria-hidden="true"><i>Z</i><i>z</i><i>z</i></span>
+          </Html>
+        )}
+      </group>
     </>
   )
 })
