@@ -28,6 +28,7 @@ import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, s
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
 import type { StoolRest } from '@/game/staff/stoolTidy'
+import type { GuestCatRun } from './guestCat'
 import type { WaterTap } from '@/game/service/waterCups'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
@@ -55,8 +56,7 @@ export const STOOL_PULL_S = 0.25, STOOL_STEP_S = 0.3, STOOL_SLIDE_S = 0.4, STOOL
 export const backOf = (st: { stool: THREE.Vector3; aisle: THREE.Vector3 }, out = new THREE.Vector3()) => out.copy(st.aisle).sub(st.stool).setY(0).normalize()
 /** (item 1342) a stool's way back, worked out in this for each stool every frame (Stools), read off at once */
 const STOOL_BACK = new THREE.Vector3()
-export type Shown = { /** (item 1721's tail) their way just now (the bar's frame), how far along it, whether walked from its end, for the first
-   * counter's aisle taken one way at a time (AISLE); and their name in its turns */ lanePath?: THREE.Vector3[]; laneD?: number; laneBack?: boolean; laneId?: string; /** (item 1721's tail) how long they've waited to get on their stool, and off it, for the owner stood by it */ stoolWait?: number; stoolOffWait?: number; payK?: number; /** (item 1725) said the fridges are empty, the once */ saidDry?: boolean;
+export type Shown = { /** (item 1721's tail) how long they've waited to get on their stool, and off it, for the owner stood by it */ stoolWait?: number; stoolOffWait?: number; payK?: number; /** (item 1725) said the fridges are empty, the once */ saidDry?: boolean;
   /** (item 1409) how long their payment lasts, in its own time (game/money/invoice's paySpan); whether they've stepped up and it's settled, and whether
    * their invoice is printed (till/paying's stepUp) */
   paySpan?: number; payOn?: boolean; payPaper?: boolean
@@ -172,7 +172,11 @@ export type Shown = { /** (item 1721's tail) their way just now (the bar's frame
   slippers?: boolean
   /** (item 1463) bent forward from their feet the way they face (radians: their figure's stoop), at the shoe cupboard; how far through it
    * (shoeStep's `f`) they let go of their cubby's door, it shut */
-  stoop?: number; shoeLet?: number }
+  stoop?: number; shoeLet?: number
+  /** (item 1744) over to a cat out on the street on their way in or out (guestbar/guestCat): walking off their way to beside it, crouched
+   * stroking it, back to where they left their way (their walk's time held meanwhile); which way they've had their draw for it on (once
+   * each way); their right hand's reach to it (0..1) and where it is (the world's) */
+  cat?: GuestCatRun; catRolled?: 'enter' | 'leave'; petK?: number; petHand?: THREE.Vector3 }
 /** how long they stand at the genkan's step changing their shoes */
 // (item 1106: 1.2 while they stood at the step and the door swung open by itself; now they go to it, open it, shut it and come back)
 export const SHOES_S = 2.6

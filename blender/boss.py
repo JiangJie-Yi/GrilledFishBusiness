@@ -1392,6 +1392,12 @@ _body = _body + (1 - _body) * (np.clip(_bh, 0, 1.2)[..., None] * 0.08)
 # (item 1735, the owner's 「老闆袖口內不染黑好了」: on him that shading read as the inside dyed black. His own inside the cloth's back alone,
 # 0.92 all the way in, the opening shown by his cuff's turned-up fold (common.sleeve's `fold`); the staff's as item 1730 had them)
 _body = sleeve_band(_body, _bv, (0.92, 0.92, 0.92) if not CREW else SLEEVE_SHADE)
+# (item 1739, the owner's 「袖口跟他上藍色，搭一下」: his turned-up cuffs the indigo of his under-collar (PANTS), a patch of it in that band
+# (inside his head) at his back (u 0.5), between where the sleeves' insides take theirs; its own part (0: not his coat's, as the collar isn't))
+if not CREW:
+    _fp = (np.abs(_bu - BOSS_FOLD_UV[0]) < FOLD_PATCH[0] * 0.5 + 0.01) & (np.abs(_bv - BOSS_FOLD_UV[1]) < FOLD_PATCH[1] * 0.5)
+    _body = np.where(_fp[..., None], np.array(PANTS, np.float32), _body)
+    _kind = np.where(_fp, 0, _kind)
 M["body"] = pbr("BossCoat", (1, 1, 1), tex=image(f"{CREW or 'boss'}_body", np.clip(_body, 0, 1).astype(np.float32)),
                 nrm=image(f"{CREW or 'boss'}_body_normal", _body_normals(), data=True), rough=0.8)
 if not CREW:
@@ -1438,7 +1444,7 @@ ARM_AT = {}
 SLEEVE_FOR = {"serverF": "kimono", "yukata": "kimono", "yukataF": "kimono", "manager": "kimono", "managerF": "kimono"}
 SLEEVES = {"kimono": {"end": 0.125, "r1": 0.062, "cuff": 0.08, "deep": 0.04, "deep_r": 0.058},
            # (item 1735: his own cuff turned up 2.2 cm, its fold 4 mm proud of the sleeve; its length and its cuff's round as they were)
-           "boss": {"fold": 0.022, "fold_out": 0.004}}
+           "boss": {"fold": 0.022, "fold_out": 0.004, "fold_uv": BOSS_FOLD_UV}}
 BODY_RINGS = 16
 
 
