@@ -3,6 +3,7 @@
 // player card is up and over what.
 import { useSyncExternalStore } from 'react'
 import type * as THREE from 'three'
+import { keep } from '@/game/system/hotKeep'
 import { clampVolume, DEFAULT_VOLUME, songAt, songsOf, stepSong } from '@/game/world/playlist'
 
 /** (item 1682) how loud and which song, kept in the browser (a setting of the player's, not the shop's: a new game keeps them) */
@@ -20,34 +21,41 @@ export type BgmState = {
   at: number
 }
 const saved = read(VOLUME_KEY)
-let state: BgmState = { off: true, volume: saved === null ? DEFAULT_VOLUME : clampVolume(Number(saved)), list: null, at: -1 }
-const subs = new Set<() => void>()
-const put = (next: Partial<BgmState>) => { state = { ...state, ...next }; subs.forEach((f) => f()) }
-const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+const BGM = keep(import.meta.hot, 'bgm', {
+  state: { off: true, volume: saved === null ? DEFAULT_VOLUME : clampVolume(Number(saved)), list: null, at: -1 } as BgmState,
+  subs: new Set<() => void>(),
+  aim: null as PlayerAim | null,
+  aimSubs: new Set<() => void>(),
+  shutAt: 0,
+})
+const put = (next: Partial<BgmState>) => { BGM.state = { ...BGM.state, ...next }; BGM.subs.forEach((f) => f()) }
+const sub = (f: () => void) => { BGM.subs.add(f); return () => { BGM.subs.delete(f) } }
 
-export const getBgmOff = () => state.off
-export const useBgmOff = () => useSyncExternalStore(sub, () => state.off)
-export const setBgmOff = (v: boolean) => { if (v !== state.off) put({ off: v }) }
+export const getBgmOff = () => BGM.state.off
+export const useBgmOff = () => useSyncExternalStore(sub, () => BGM.state.off)
+export const setBgmOff = (v: boolean) => { if (v !== BGM.state.off) put({ off: v }) }
 
-export const getBgm = () => state
-export const useBgm = () => useSyncExternalStore(sub, () => state)
+export const getBgm = () => BGM.state
+export const useBgm = () => useSyncExternalStore(sub, () => BGM.state)
 /** how loud, 0..1: heard at once, kept for next time */
 export const setBgmVolume = (v: number) => {
   const volume = clampVolume(v)
-  if (volume === state.volume) return
+  if (volume === BGM.state.volume) return
   write(VOLUME_KEY, String(volume))
   put({ volume })
 }
 /** the song `dir` from the one playing (1: the next, -1: the one before), round from the last to the first */
 export const stepBgmSong = (dir: number) => {
-  const n = state.list?.length ?? 0
+  const n = BGM.state.list?.length ?? 0
   if (!n) return
-  const at = stepSong(state.at, n, dir)
-  write(SONG_KEY, state.list![at])
+  const at = stepSong(BGM.state.at, n, dir)
+  write(SONG_KEY, BGM.state.list![at])
   put({ at })
 }
 /** the file of the song that plays, or null (none listed) */
-export const bgmFile = () => (state.list && state.at >= 0 ? state.list[state.at] : null)
+export const bgmFile = () => (BGM.state.list && BGM.state.at >= 0 ? BGM.state.list[BGM.state.at] : null)
 
 let asking: Promise<void> | null = null
 /** the folder's songs asked for again (when the music's first put on, and each time the speaker's card comes up, so a song dropped in shows
@@ -60,7 +68,7 @@ export function loadBgmList() {
     .then((files: unknown) => {
       const list = songsOf(Array.isArray(files) ? files.filter((f): f is string => typeof f === 'string') : [])
       const was = bgmFile()
-      if (state.list && list.join('\n') === state.list.join('\n')) return
+      if (BGM.state.list && list.join('\n') === BGM.state.list.join('\n')) return
       put({ list, at: songAt(list, was ?? read(SONG_KEY)) })
     })
     .finally(() => { asking = null })
@@ -69,19 +77,16 @@ export function loadBgmList() {
 
 /** (item 1682) the speaker's card: up over the speaker (`obj`, seen through `camera` on `canvas`) while the pointer's on it or on the card */
 export type PlayerAim = { obj: THREE.Object3D; camera: THREE.Camera; canvas: HTMLElement }
-let aim: PlayerAim | null = null
-const aimSubs = new Set<() => void>()
-let shutAt = 0
-const putAim = (a: PlayerAim | null) => { if (a === aim) return; aim = a; aimSubs.forEach((f) => f()) }
-export const usePlayerAim = () => useSyncExternalStore((f) => { aimSubs.add(f); return () => { aimSubs.delete(f) } }, () => aim)
+const putAim = (a: PlayerAim | null) => { if (a === BGM.aim) return; BGM.aim = a; BGM.aimSubs.forEach((f) => f()) }
+export const usePlayerAim = () => useSyncExternalStore((f) => { BGM.aimSubs.add(f); return () => { BGM.aimSubs.delete(f) } }, () => BGM.aim)
 /** the pointer's come onto the speaker (or the card): up, or kept up */
 export function holdPlayer(a?: PlayerAim) {
-  window.clearTimeout(shutAt)
+  window.clearTimeout(BGM.shutAt)
   // (put up anew only if it's down or over something else: asked on every move over the speaker, it's drawn once)
-  if (a && (!aim || aim.obj !== a.obj || aim.camera !== a.camera)) putAim(a)
+  if (a && (!BGM.aim || BGM.aim.obj !== a.obj || BGM.aim.camera !== a.camera)) putAim(a)
 }
 /** the pointer's gone off the speaker (or the card): down after `ms`, time enough to get from the one to the other */
 export function letPlayerGo(ms = 350) {
-  window.clearTimeout(shutAt)
-  shutAt = window.setTimeout(() => putAim(null), ms)
+  window.clearTimeout(BGM.shutAt)
+  BGM.shutAt = window.setTimeout(() => putAim(null), ms)
 }
