@@ -114,6 +114,10 @@ M = {
     "gold": pbr("FolkGold", lin("#e0b040"), rough=0.3, metal=1.0),
     "red": pbr("FolkRed", lin("#c8302a"), rough=0.5),
     "yellow": pbr("FolkYellow", lin("#f2c62a"), rough=0.5),
+    # (item 1743: the school cap's cloth (the game colours each child's yellow or orange), its name tag, its chin elastic)
+    "schoolcap": pbr("FolkSchoolCap", lin("#f2c62a"), rough=0.6),
+    "captag": pbr("FolkCapTag", lin("#f6f3ec"), rough=0.6),
+    "elastic": pbr("FolkCapElastic", lin("#2c2b30"), rough=0.6),
     "straw": pbr("FolkStraw", lin("#e4c88a"), rough=0.8),
     # (the randoseru: a glossy red leather (the owner's: #c52222, roughness 0.35, a touch of metal), its straps a shade deeper; its piping a
     # dark red, its lock and D-rings silver; the light caught on its flap, drawn flat (unlit) in the game: the figure is one toon material,
@@ -807,11 +811,6 @@ fin(ln, "camlens", M["frame"])
 strap = tube("camstrap", [on_body(-0.05, 0.5, 0.01), on_body(-0.12, 0.58, 0.004), Vector((-0.14, 0.62, 0.0)), Vector((0, 0.6, -0.18)),
                           Vector((0.14, 0.62, 0.0)), on_body(0.12, 0.58, 0.004), on_body(0.05, 0.5, 0.01)], 0.006, M["dark"])
 acc("camera", [cb, ln, strap])
-# (a schoolchild's yellow cap, round, with a short brim all round; big enough to hold the hair under it, even between its ten sides: a
-# ten-sided cap is only cos(18 degrees) of its radius across its faces' middles, and the hair's corners came out through them, black
-# points in the yellow (the owner saw); its crown over the hair's (0.298 up from the head's middle))
-acc("schoolhat", [lathe("sch", [(C.y + 0.06, R + 0.05), (C.y + 0.085, R + 0.045), (C.y + 0.2, R + 0.0), (C.y + 0.28, 0.18), (C.y + 0.315, 0.07)], M["yellow"], seg=10, shut=(False, True)),
-                  lathe("schb", [(C.y + 0.06, R + 0.01), (C.y + 0.055, R + 0.06)], M["yellow"], seg=10, solid=0.008)])
 
 
 # (the body as it's made: the lathe leaves three of the outline's points out, and it's twelve flat sides round, not round: between their
@@ -954,7 +953,7 @@ def band(name, pts, ups, w, t, mat):
 # way round from the middle to the side, then in one long easy curve round and back: under the arm at the side (its lower edge 3 cm over
 # the mitten's top, 0.32), across the back and down to the bag's foot. Side on, one smooth arc from the shoulder out over the chest and
 # back to the bag's foot: no straight runs along the side, no corner)
-BELT_WAY = [(137, 0.535), (108, 0.556), (82, 0.556), (58, 0.535), (38, 0.495), (30, 0.455), (31, 0.42), (40, 0.39), (56, 0.37), (78, 0.36), (104, 0.347), (130, 0.32), (150, 0.28)]
+BELT_WAY = [(137, 0.535), (108, 0.556), (82, 0.556), (64, 0.54), (54, 0.515), (50, 0.49), (52, 0.465), (60, 0.445), (72, 0.43), (88, 0.415), (108, 0.395), (130, 0.35), (150, 0.28)]
 # (how far its underside is off the shirt: two to five millimetres, the shirt's flat sides and all)
 BELT_GAP = 0.0035
 
@@ -1158,6 +1157,146 @@ def backpack(name, mat, w, hgt, d, y0, round_top=0.05):
 
 acc("randoseru", randoseru("rs"))
 acc("backpack", backpack("bp", M["pack"], 0.32, 0.3, 0.14, 0.2, 0.08))
+
+# ---- (item 1743, the owner's 「然後帽子可以再更精緻，橘色也很好」) the schoolchild's cap as a Japanese school cap (通学帽) is: a round crown
+# of six panels sewn together, a button at the top where they meet, a band round its foot, a short brim all round stitched near its edge,
+# two vent eyelets each side, a name tag sewn on its left side and the black chin elastic. Its size as it was (item 1069's: big enough to
+# hold the hair under it, its crown 0.315 over the head's middle), twelve sides now (two to a panel; a twelve-sided cap is cos(15 degrees) of
+# its radius across its faces' middles, more than the ten-sided one's cos(18) that already held the hair's corners under it). The seams,
+# stitches, band and eyelets are painted (textures/folk/cap.png: their shade in its alpha, their normals in its colour, laid over the cap's
+# own colour: the game makes each child's yellow or orange), not modelled
+CAP_SEG = 12
+CAP_PROF = [(0.06, R + 0.05), (0.085, R + 0.045), (0.2, R + 0.0), (0.28, 0.18), (0.315, 0.07)]
+# (where each part's on cap.png (v up it, the bottom row first): the crown from its rim to its top ring, a plain row (the top, the button),
+# the brim from its inner edge to its outer, the tag)
+CAP_CROWN_V, CAP_PLAIN_V, CAP_BRIM_V = (0.0, 0.6), 0.63, (0.66, 0.86)
+CAP_TAG_UV = ((0.02, 0.89), (0.23, 0.99))
+CAP_BRIM = [(0.06, R + 0.01), (0.055, R + 0.06)]
+CAP_ARC = [0.0]
+for (_h0, _r0), (_h1, _r1) in zip(CAP_PROF, CAP_PROF[1:]):
+    CAP_ARC.append(CAP_ARC[-1] + math.hypot(_h1 - _h0, _r1 - _r0))
+
+
+def cap_ring(h, r, seg=CAP_SEG):
+    """a ring round the head's axis at h over its middle, its first point at the front (+z), going round toward +x"""
+    return [Vector((math.sin(2 * math.pi * i / seg) * r, C.y + h, math.cos(2 * math.pi * i / seg) * r)) for i in range(seg)]
+
+
+def school_cap():
+    out = []
+    # ---- the crown: four rows of twelve quads, its top shut by a ladder; u round it (the front at 0.5), v up it by its length
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    rings = [[bm.verts.new(P(*q)) for q in cap_ring(h, r)] for h, r in CAP_PROF]
+    vs = [CAP_CROWN_V[0] + (CAP_CROWN_V[1] - CAP_CROWN_V[0]) * a / CAP_ARC[-1] for a in CAP_ARC]
+    for j in range(len(rings) - 1):
+        for i in range(CAP_SEG):
+            i2 = (i + 1) % CAP_SEG
+            f = bm.faces.new([rings[j][i], rings[j][i2], rings[j + 1][i2], rings[j + 1][i]])
+            u0 = i / CAP_SEG + 0.5
+            u1 = u0 + 1.0 / CAP_SEG
+            for lp, q in zip(f.loops, ((u0, vs[j]), (u1, vs[j]), (u1, vs[j + 1]), (u0, vs[j + 1]))):
+                lp[uvl].uv = q
+    for f in ladder_fill(bm, rings[-1]):
+        for lp in f.loops:
+            lp[uvl].uv = (rings[-1].index(lp.vert) / CAP_SEG + 0.5, CAP_PLAIN_V)
+    out.append(from_bm("schc", bm, M["schoolcap"]))
+    # ---- the brim: its top, its outer edge, its underside (its inner edge in under the crown's rim and the hair, never seen); v out it
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    T = 0.008
+    top = [[bm.verts.new(P(*q)) for q in cap_ring(h, r)] for h, r in CAP_BRIM]
+    under = [[bm.verts.new(P(*q)) for q in cap_ring(h - T, r)] for h, r in CAP_BRIM]
+    vin, vout = CAP_BRIM_V
+    for i in range(CAP_SEG):
+        i2 = (i + 1) % CAP_SEG
+        u0 = i / CAP_SEG + 0.5
+        u1 = u0 + 1.0 / CAP_SEG
+        for quad, uvs in (((top[0][i], top[0][i2], top[1][i2], top[1][i]), ((u0, vin), (u1, vin), (u1, vout), (u0, vout))),
+                          ((top[1][i], top[1][i2], under[1][i2], under[1][i]), ((u0, vout), (u1, vout), (u1, vout + 0.01), (u0, vout + 0.01))),
+                          ((under[1][i], under[1][i2], under[0][i2], under[0][i]), ((u0, vout), (u1, vout), (u1, vin), (u0, vin)))):
+            f = bm.faces.new(quad)
+            for lp, q in zip(f.loops, uvs):
+                lp[uvl].uv = q
+    out.append(from_bm("schb", bm, M["schoolcap"]))
+    # ---- the button at the top where the panels meet: a low eight-sided stud, sunk 3 mm into the crown's top (its own colour, the plain row)
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    ht = CAP_PROF[-1][0]
+    br = [[bm.verts.new(P(*q)) for q in cap_ring(h, r, 8)] for h, r in ((ht - 0.003, 0.026), (ht + 0.008, 0.017))]
+    for i in range(8):
+        f = bm.faces.new([br[0][i], br[0][(i + 1) % 8], br[1][(i + 1) % 8], br[1][i]])
+        for lp in f.loops:
+            lp[uvl].uv = (0.5 + i / 8, CAP_PLAIN_V)
+    for f in ladder_fill(bm, br[1]):
+        for lp in f.loops:
+            lp[uvl].uv = (0.5, CAP_PLAIN_V)
+    out.append(from_bm("schk", bm, M["schoolcap"]))
+    # ---- the name tag: a card on the left side's panel (its face between the crown's points at -60 and -90 degrees, over the band), 2 mm
+    # off it, flat on that face (one plane: it is one); its writing painted (cap.png's tag: a frame, a line for the class, one for the name)
+    a_, b_ = Vector(cap_ring(*CAP_PROF[1])[10]), Vector(cap_ring(*CAP_PROF[1])[9])
+    d_, c_ = Vector(cap_ring(*CAP_PROF[2])[10]), Vector(cap_ring(*CAP_PROF[2])[9])
+    nrm = (b_ - a_).cross(d_ - a_).normalized()
+    mid = (a_ + b_ + c_ + d_) / 4
+    if nrm.dot(mid - Vector((0.0, mid.y, 0.0))) < 0:
+        nrm = -nrm
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    (tu0, tv0), (tu1, tv1) = CAP_TAG_UV
+    corners = []
+    for s_, t_ in ((0.29, 0.26), (0.71, 0.26), (0.71, 0.6), (0.29, 0.6)):
+        q = (a_.lerp(b_, s_)).lerp(d_.lerp(c_, s_), t_) + nrm * 0.002
+        corners.append((bm.verts.new(P(*q)), (tu0 + (tu1 - tu0) * (s_ - 0.29) / 0.42, tv0 + (tv1 - tv0) * (t_ - 0.26) / 0.34)))
+    f = bm.faces.new([v for v, _ in corners])
+    for lp, (_, q) in zip(f.loops, corners):
+        lp[uvl].uv = q
+    out.append(from_bm("scht", bm, M["captag"], smooth=False))
+    # ---- the chin elastic: from inside the crown's rim (a little in front of the ear) down the side of the face to the jaw, where the
+    # head meets the body; laid on the head as it's made (its flats found by a ray from its middle, not the round it's turned from: 16 by
+    # 8, its flats up to a centimetre in from the round), 3 mm off it, its broad face out from the head's middle
+    dg = bpy.context.evaluated_depsgraph_get()
+    trees = [(o, BVHTree.FromObject(o, dg)) for o in (bpy.data.objects["FolkHead"], bpy.data.objects["FolkFace"])]
+    cB = Vector(P(*C))
+
+    def on_skull(a, e, off):
+        d = Vector((math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e)))
+        far = R
+        for o, t in trees:
+            mi = o.matrix_world.inverted()
+            hit = t.ray_cast(mi @ cB, (mi.to_3x3() @ Vector(P(*d))).normalized(), 1.0)
+            if hit[0] is not None:
+                far = (o.matrix_world @ hit[0] - cB).length
+        return C + d * (far + off), d
+    way = [(79, 4), (76, -10), (70, -24), (61, -37), (51, -47), (43, -54)]
+    for sd in (-1, 1):
+        fine = []
+        for (a0, e0), (a1, e1) in zip(way, way[1:]):
+            for k in range(4):
+                fine.append(on_skull(math.radians(sd * (a0 + (a1 - a0) * k / 4)), math.radians(e0 + (e1 - e0) * k / 4), 0.003))
+        fine.append(on_skull(math.radians(sd * way[-1][0]), math.radians(way[-1][1]), 0.003))
+        pts = [p_ for p_, _ in fine]
+        keep = {0, len(pts) - 1}
+
+        def thin(i, j):
+            ab = pts[j] - pts[i]
+            far_, at_ = -1.0, -1
+            for k in range(i + 1, j):
+                v_ = pts[k] - pts[i]
+                dd = (v_ - ab * (v_.dot(ab) / max(1e-12, ab.dot(ab)))).length
+                if dd > far_:
+                    far_, at_ = dd, k
+            if far_ > 0.0025:
+                keep.add(at_)
+                thin(i, at_)
+                thin(at_, j)
+        thin(0, len(pts) - 1)
+        ks = sorted(keep)
+        start = Vector((sd * math.sin(math.radians(80)) * 0.3, C.y + 0.068, math.cos(math.radians(80)) * 0.3))
+        out.append(band(f"sche{sd}", [start] + [pts[k] for k in ks], [None] + [fine[k][1] for k in ks], 0.008, 0.0025, M["elastic"]))
+    return out
+
+
+acc("schoolhat", school_cap())
 # (the maid's cap: a frilled white band over the crown)
 frill = tube("mfb", [head_at(math.radians(85) * (2 * u - 1), math.radians(60) + math.radians(30) * (1 - abs(2 * u - 1)), 0.03) for u in [k / 10 for k in range(11)]], 0.018, M["white"], most=5)
 frills = [sphere(f"mf{k}", head_at(math.radians(85) * (2 * (k / 4) - 1), math.radians(60) + math.radians(30) * (1 - abs(2 * (k / 4) - 1)), 0.045), 0.032, M["white"], seg=5, rings=3) for k in range(5)]
@@ -2365,6 +2504,95 @@ if PREVIEW:
 # picture of their own) and the perm's lobes left as they were
 _hp_shade, _hp_h = hair_picture(256, 256, locks=36, wave=0.05, waves=6, seed=7, sheen=0.74)
 write_png(os.path.join(TEX_DIR, "hair.png"), np.concatenate([normals_of(_hp_h, 2.0), np.clip(_hp_shade / 1.15, 0, 1)[..., None]], -1))
+
+
+def cap_picture(w=512, h=256, seed=11):
+    """the school cap's picture (u round it, the front at 0.5; v up it, the bottom row first; the parts where CAP_*_V say): its shade (to
+    multiply the cap's colour by) and its height (for its normals). The crown: six panels, the seams between them (a groove, a row of top
+    stitches each side of it) at 30 + 60 k degrees from the front, so the front's the middle of a panel; the band round its foot (a little
+    darker, a stitched line along its top and its foot); a vent eyelet (a metal ring, the hole dark in it) on each side's front and back
+    panels; the brim a stitched line near its edge; the tag a frame, a short line of writing for the class and a longer one for the name.
+    Everything sized in metres on the cap as made, so a seam is as wide at the top as at the rim"""
+    rng = np.random.default_rng(seed)
+    U, V = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    shade = np.ones((h, w), np.float32)
+    height = np.zeros((h, w), np.float32)
+    # (the cloth's own grain: a faint twill)
+    shade *= 0.985 + 0.015 * np.sin(2 * np.pi * (U * w + V * h) / 3.0)
+    # ---- the crown
+    v0, v1 = CAP_CROWN_V
+    crown = (V >= v0) & (V <= v1 + 0.004)
+    f = np.clip((V - v0) / (v1 - v0), 0, 1)
+    s_m = f * CAP_ARC[-1]
+    r_m = np.interp(s_m, CAP_ARC, [r for _, r in CAP_PROF])
+    circ = 2 * np.pi * r_m
+    # (round it from the front, in metres, and the nearest seam's distance)
+    du = ((U - 0.5 - 1.0 / 12) * 6 + 0.5) % 1.0 - 0.5
+    seam_m = np.abs(du) / 6 * circ
+    groove = np.exp(-(seam_m / 0.0035) ** 2)
+    dash = (np.sin(2 * np.pi * s_m / 0.011) > -0.2).astype(np.float32)
+    stitch = np.exp(-((seam_m - 0.009) / 0.0016) ** 2) * dash
+    # (no seam over the top's last centimetre: the button's there)
+    upto = np.clip((CAP_ARC[-1] - s_m) / 0.01, 0, 1)
+    shade = np.where(crown, shade * (1 - 0.32 * groove * upto) * (1 - 0.2 * stitch * upto), shade)
+    height = np.where(crown, height - 0.7 * groove * upto - 0.3 * stitch * upto, height)
+    # (each panel a little fuller in its middle than at its seams)
+    height = np.where(crown, height + 0.25 * np.cos(np.pi * du) ** 2, height)
+    # the band round its foot
+    band_m = CAP_ARC[1]
+    in_band = crown & (s_m < band_m)
+    round_m = U * circ
+    bdash = (np.sin(2 * np.pi * round_m / 0.011) > -0.2).astype(np.float32)
+    bst = (np.exp(-((s_m - 0.005) / 0.0015) ** 2) + np.exp(-((s_m - (band_m - 0.004)) / 0.0015) ** 2)) * bdash
+    edge = np.exp(-((s_m - band_m) / 0.002) ** 2)
+    shade = np.where(in_band, shade * 0.9 * (1 - 0.22 * bst), shade)
+    shade = np.where(crown, shade * (1 - 0.25 * edge), shade)
+    height = np.where(in_band, height + 0.3 - 0.3 * bst, height)
+    height = np.where(crown, height - 0.4 * edge, height)
+    # the eyelets: on the panels either side of each side's seam (at 60 and 120 degrees each way), 0.13 m up the crown
+    for b in (60.0, 120.0, -60.0, -120.0):
+        ue = 0.5 + b / 360.0
+        dx = (((U - ue) + 0.5) % 1.0 - 0.5) * circ
+        dy = s_m - 0.13
+        d = np.sqrt(dx * dx + dy * dy)
+        ring = np.exp(-((d - 0.0075) / 0.0022) ** 2)
+        hole = (d < 0.0045).astype(np.float32)
+        shade = np.where(crown, shade * (1 - 0.3 * ring) * (1 - 0.62 * hole), shade)
+        height = np.where(crown, height + 0.6 * ring - 0.5 * hole, height)
+    # ---- the brim: a stitched line 8 mm in from its edge
+    b0, b1 = CAP_BRIM_V
+    brim = (V >= b0) & (V <= b1 + 0.02)
+    rr = CAP_BRIM[0][1] + (CAP_BRIM[1][1] - CAP_BRIM[0][1]) * np.clip((V - b0) / (b1 - b0), 0, 1)
+    rdash = (np.sin(2 * np.pi * U * 2 * np.pi * rr / 0.011) > -0.2).astype(np.float32)
+    bs = np.exp(-((rr - (CAP_BRIM[1][1] - 0.008)) / 0.0013) ** 2) * rdash
+    shade = np.where(brim, shade * (1 - 0.25 * bs), shade)
+    height = np.where(brim, height - 0.3 * bs, height)
+    # ---- the name tag: white (its own colour), a frame in from its edge, its writing a grey hand
+    (tu0, tv0), (tu1, tv1) = CAP_TAG_UV
+    tag = (V >= tv0 - 0.01) & (V <= tv1 + 0.01) & (U >= tu0 - 0.01) & (U <= tu1 + 0.01)
+    x = (U - tu0) / (tu1 - tu0)
+    y = (V - tv0) / (tv1 - tv0)
+    frame = ((np.abs(x - 0.5) < 0.455) & (np.abs(y - 0.5) < 0.42) & ~((np.abs(x - 0.5) < 0.43) & (np.abs(y - 0.5) < 0.37))).astype(np.float32)
+    ink = np.zeros_like(U)
+    for row, x0, x1, amp in ((0.7, 0.12, 0.46, 0.05), (0.33, 0.12, 0.86, 0.07)):
+        k = 0
+        xa = x0
+        while xa < x1:
+            xb = min(x1, xa + 0.07 + 0.06 * rng.random())
+            ph = rng.random() * 6.28
+            cy = row + amp * 0.4 * np.sin(2 * np.pi * (x - xa) / max(0.02, xb - xa) * (1 + rng.integers(0, 3)) + ph)
+            on = (x >= xa) & (x <= xb)
+            ink = np.maximum(ink, on * np.exp(-((y - cy) / 0.035) ** 2))
+            xa = xb + 0.03 + 0.02 * rng.random()
+            k += 1
+    shade = np.where(tag, 1.0 - 0.45 * frame - 0.5 * ink, shade)
+    height = np.where(tag, 0.0, height)
+    return np.clip(shade, 0, 1).astype(np.float32), height.astype(np.float32)
+
+
+# (item 1743: the school cap's picture, written as the hair's is)
+_cp_shade, _cp_h = cap_picture()
+write_png(os.path.join(TEX_DIR, "cap.png"), np.concatenate([normals_of(_cp_h, 1.6), _cp_shade[..., None]], -1))
 _cB = Vector(P(*C))
 for _o in [o for o in parts if o.name.startswith("Folk_hair_") and not any(k in o.name for k in ("Perm", "perm"))]:
     _me = _o.data
