@@ -5,8 +5,10 @@ import { Html } from '@/scene/interact/Html'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
-import { STAND_SLOTS as UMB_SLOTS, coatOf, gearOf, newCoatPose, newUmbPose, umbrellaOf } from '@/game/guests/rainGear'
-import { KASA_FLOOR, ROD_TIP, TIP_END, canopyScale, coatPictures, rainMats, rainWarmGroup, standCanopyColour, useKasa, type GearAt } from '@/scene/people/rainGear3D'
+import { COAT_COLOURS, HOOK_SLOTS, STAND_SLOTS as UMB_SLOTS, coatOf, gearOf, newCoatPose, newUmbPose, umbrellaOf } from '@/game/guests/rainGear'
+import { HOOK_AT, KASA_FLOOR, ROD_TIP, TIP_END, canopyScale, coatPictures, rainMats, rainWarmGroup, standCanopyColour, useKasa, useRaincoat, type GearAt } from '@/scene/people/rainGear3D'
+import { businessDay, weatherOf } from '@/game/world/weather'
+import { getClock } from '@/ui/kit/clockStore'
 import { kindOf } from '@/data/guests'
 import { FOLK_HAND_SWEEP, folkSpec } from '@/scene/people/FolkFigure'
 import { DrinkFridge, FridgeDoor, DrinkWarm } from '@/shops/grill/dining/fridge'
@@ -14,7 +16,7 @@ import { FridgeStock } from '@/shops/grill/dining/fridgeStock'
 import { StoolModel } from '@/shops/grill/decor/BarFurnish'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { dishLines } from '@/game/money/till'
-import { SEAT_PULL, STOOL_TUCK, SHOE_CELLS, BENCH_SEATS, billOf, GUEST_BILLS, DRINKS, fridgesOf, type DrinkId, seatsOf } from '@/shops/grill/bar'
+import { SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, BENCH_SEATS, billOf, GUEST_BILLS, DRINKS, fridgesOf, type DrinkId, seatsOf } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { PEOPLE_SCALE } from './fixedSizes'
 import { RAIN_NOW } from './shopFront'
@@ -25,6 +27,8 @@ import { SPEED, onWay } from './walking'
 import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, shoeWayOut, shoeWayS, spinOf, turnOf, type ShoeWalk, type ShoeWay, type ShoeWays } from '@/game/guests/shoeWalk'
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
+import type { StoolRest } from '@/game/staff/stoolTidy'
+import type { WaterTap } from '@/game/service/waterCups'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
@@ -65,6 +69,11 @@ export type Shown = { payK?: number;
   wcPast?: boolean
   /** done eating, a tissue to their mouth a moment before they get up (the owner's): since when */
   wipeAt?: number
+  /** (item 1565) minded to get up (for the fridge, the toilet, or away in a huff) and waiting for their chopsticks to be laid down on the rest
+   * first: up with them in hand, the pair had gone back onto the rest at once as they stood */
+  upFor?: 'fridge' | 'wc' | 'leave' | 'water'
+  /** (item 1717) been for their cup of water at the dispenser (once a visit) */
+  watered?: boolean
   /** their drink, sipped now and then as they sit (the bar's clock): when this sip began (none under way: undefined), when the next is
    * due; how much of it's gone (0 to 1) */
   sipAt?: number; sipNext?: number; drunk?: number
@@ -80,6 +89,9 @@ export type Shown = { payK?: number;
   empties?: DrinkId[]
   /** at their stool: seconds into pulling it out and stepping up onto it (coming in), into sliding in with it (sat) */
   pullT?: number; slideT?: number; pulledSound?: boolean
+  /** (item 1693) where their stool was as they began to pull it out (left by the last one there), and how they leave it as they go
+   * (game/staff/stoolTidy's leftAs: null, put all the way away) */
+  pullFrom?: StoolRest; leftAs?: StoolRest | null
   /** called to their stool off the genkan's bench: where they sat, and their way in from there */
   from?: THREE.Vector3
   fromWay?: { path: THREE.Vector3[]; len: number }
@@ -124,7 +136,8 @@ export type Shown = { payK?: number;
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
    * meanwhile, they do once they're back */
   // (item 1293: `treat`, a child's for a drink on the house, to calm them)
-  wc?: { who: 'm' | 'f' | 'drink'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean }
+  // (item 1717: for a cup of water, the tap it's filled at and whether it's taken back to their seat)
+  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap; keep?: boolean }
   /** what they've fetched from the fridge, stood by their plate */
   drink?: DrinkId
   leaving?: boolean
@@ -134,11 +147,16 @@ export type Shown = { payK?: number;
   fade?: number
   /** going out of the door: how long (s) they've been fading */
   fadeT?: number
+  /** (item 1686) how much of them the earth round the shop shows, the frame before (groundShow, item 1585): a typhoon's gust takes an umbrella only once it's 1 */
+  ground?: number
   /** (item 623, part three) what they came in with against the rain (decided as they're put in, by the weather then), its colours; their
    * umbrella's place in the stand by the shoe cupboard (-1 none yet) and whether it stands there; their raincoat off (folded, with them);
    * going out, how long they've been out past the door with it (s) and whether it's raining as they take it out; what their figure's told of
    * it each frame */
   gear?: 'umbrella' | 'coat' | null; umbC?: number; coatC?: number; umbSlot?: number; umbIn?: boolean; coatOff?: boolean
+  /** (item 1688) their raincoat's hook on the rack by the door, kept for them as they come up to it (-1: none free, so it's folded and carried
+   * in as before); whether it hangs there now; how far they are into their moment putting it on there going (s) */
+  coatHook?: number; coatHung?: boolean; hookLeave?: boolean; coatSaid?: number
   outT?: number; outWet?: boolean; gearAt?: GearAt
   /** (item 700) going out, whether they'll take their umbrella out of the stand at the stop just in from the door: fixed as they set off */
   umbLeave?: boolean
@@ -146,6 +164,9 @@ export type Shown = { payK?: number;
   coatLeave?: boolean
   /** (item 623) the last of their door moment's sounds played (closed, shaken; taken out, opened), so each plays once */
   umbSaid?: number
+  /** (item 1686) a typhoon's gust catching their umbrella out in the street: how far into it (s), whether they furl it after; null: it
+   * didn't (once a walk in, decided the first time a gust's hard enough while they're out there) */
+  blow?: { t: number; furl: boolean; said: number } | null
   /** in the house's slippers (inside, past the genkan's step), or their own shoes */
   slippers?: boolean
   /** (item 1463) bent forward from their feet the way they face (radians: their figure's stoop), at the shoe cupboard; how far through it
@@ -221,6 +242,8 @@ export function billFor(x: { id: number; items?: number; drink?: DrinkId }) {
  * is carried on it, and at their place they hold it */
 export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo', 'handwash', 'toBox', 'boxTake', 'toTill', 'hand', 'toStand', 'standPut', 'skTrayGo', 'skTake',
   'skSinkGo', 'skWash', 'skHolderGo', 'skPut', 'tillGo', 'tillAt', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'prepGo', 'prepWipe', 'prepPass', 'prepLay', 'closeGo', 'closeTake',
+  // (item 1693: both hands on a stool, putting it away)
+  'stoolGo', 'stoolPush',
   // (item 1304: to the sweeping things in the stock room and back with them)
   'kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitHold', 'kitDump', 'kitPut',
   // (item 1407: with the floor's cloth; and their own for the bar washed at the sink, hung up on the stock room's hooks, a dry one taken)
@@ -243,12 +266,16 @@ export const withPause = (d: number, at: number, hold: number) => (d < at ? d : 
 // ---- (item 623, part three; the owner's 「進來的客人會穿雨衣或帶雨傘」) the rain's things: an umbrella closed and shaken out at the door and
 // stood in the stand just inside it, taken out there going and opened out past the door; a raincoat taken off at the genkan's step and
 // folded, carried to the stool and set down by it, put on again going. game/rainGear's rules and beats, scene/rainGear3D's shapes and
-// materials.
+// materials. (Item 1688: the raincoat now taken off at the stop just in from the door, shaken out and hung on the rack over the stand
+// (CoatRack), taken down and put on there going; folded and carried in as before only when the rack's three hooks are taken.)
 /** where the stand stands (the doorway's frame, look-door's: x along the front, + toward the north wall, z out to the street): in the
  * genkan, in the corner between the shoe cupboard's door end and the front wall (item 700, the owner's 「傘架請放在鞋櫃旁」; it stood out on
  * the second stone step before the fixed leaf), clear of the north wall (x 0.498) by 1.3 cm, of the cupboard's end (z 0.089) by 4.7, of the
  * door's frame (z 0.338) by 5.4, its foot on the stones' highest (domed, -0.090 to -0.093 there) */
 export const KASA_AT: [number, number, number] = [0.411, -0.0905, 0.21]
+/** (item 1688) where the raincoat rack's board's back is (the same frame: on the north wall, over the umbrella stand, its pegs out into the
+ * genkan): its hooks high enough the coats' hems hang clear over the umbrellas' handles in the stand, as low as a guest reaches up to */
+export const COAT_RACK_AT: [number, number, number] = [0.497, 0.74, 0.225]
 /** the stand's places (its own frame, its foot's middle): six round the jar's inside leant out a little, three nearer its middle leant less,
  * their points on its floor (item 700: in the corner, walls on two sides and the way in on the third, none leant against its outside as on
  * the step: a full stand's handles spread over its mouth, as one's are): each its rod's and its furled canopy's placing, and where its grip
@@ -284,7 +311,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 export const standGrip = (slot: number, out: THREE.Vector3) => out.copy(SLOT.grip[Math.max(0, Math.min(UMB_SLOTS - 1, slot))]).applyMatrix4(UMB_STAND.frame)
 /** what a customer brings in against the rain, as they're put in (none for one called off the bench: they came in before) */
 export function gearFor(id: number): Pick<Shown, 'gear' | 'umbC' | 'coatC' | 'umbSlot'> {
-  const g = gearOf(id, RAIN_NOW.k, folkSpec(id).briefcase)
+  // (item 1688: by their kind, the scooter's riders and those working out in it in raincoats; more of them on a typhoon's day)
+  // (item 1707: and in a thunderstorm's downpour, as on a typhoon's)
+  const c = getClock(), sky = weatherOf(businessDay(c.day, c.minute)).sky, typhoon = sky === 'typhoon' || sky === 'thunder'
+  const g = gearOf(id, RAIN_NOW.k, folkSpec(id).briefcase, kindOf(id).kind, typhoon)
   return g ? { gear: g, umbC: umbrellaOf(id), coatC: coatOf(id, kindOf(id).kind === 'kid'), umbSlot: -1 } : {}
 }
 /** a customer's rain things for their figure this frame, written over (made once each) */
@@ -342,14 +372,89 @@ export const KasaStand = memo(function KasaStand() {
     </group>
   )
 })
+/** (item 1688) what hangs on the raincoat rack by the door (each hook's coat's colour, -1 none: worked out again each frame from those in),
+ * its own frame in the world (each frame), and how many times what's on it has changed */
+export const COAT_RACK = { colours: new Int8Array(HOOK_SLOTS).fill(-1), now: new Int8Array(HOOK_SLOTS), ver: 0, frame: new THREE.Matrix4(), ready: false }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __coatRack: COAT_RACK })
+/** a hook's coat's loop in the world (the rack drawn: its frame known) */
+export const hookGrip = (slot: number, out: THREE.Vector3) => {
+  const h = HOOK_AT[Math.max(0, Math.min(HOOK_SLOTS - 1, slot))]
+  return out.set(h[0], h[1], h[2]).applyMatrix4(COAT_RACK.frame)
+}
+const RACK_P = new THREE.Vector3(), RACK_S = new THREE.Vector3()
+/** the rack's turn in the world (its frame known), for a coat in hand to hang as the rack's do as it goes onto its hook */
+export const hookTurn = (out: THREE.Quaternion) => { COAT_RACK.frame.decompose(RACK_P, out, RACK_S); return out }
+/** (item 1688) the shortest who reach the rack's hooks (folkSpec's size): a child (0.78) or a grandmother (0.93, 0.9) folds theirs and carries
+ * it in, as before */
+const HOOK_REACH = 0.95
+/** the first hook free (none kept for anyone else), -1 if they're all taken or they can't reach them */
+export function freeHook(shown: readonly Shown[], s: Shown) {
+  if (folkSpec(s.id).size < HOOK_REACH) return -1
+  for (let i = 0; i < HOOK_SLOTS; i++) if (!shown.some((o) => o !== s && o.coatHook === i)) return i
+  return -1
+}
+/**
+ * (Item 1688, the owner's 「然後可以有穿雨衣的客人，進門口前會在玄關脫掉。」) The raincoat rack out by the door under the eave (blender/
+ * raincoat.py's CoatRack: a keyaki board, three black iron pegs, the middle one longer) and the coats hung on it, one set of instances in
+ * each one's colour (the stand's canopies' material: no program of its own); there from the shop's load, empty on a dry day. Nothing of it
+ * casts a shadow. A wet coat's taken off out here and hung up dripping, as an umbrella's closed and shaken out under the eave, not brought in.
+ */
+export const CoatRack = memo(function CoatRack() {
+  const coats = useRaincoat()
+  const rack = useRef<THREE.Group>(null)
+  const hung = useMemo(() => {
+    const im = new THREE.InstancedMesh(coats.hung, rainMats().standCanopy, HOOK_SLOTS)
+    const c = new THREE.Color('#ffffff')
+    for (let i = 0; i < HOOK_SLOTS; i++) im.setColorAt(i, c)
+    im.count = 0
+    im.castShadow = false
+    im.frustumCulled = false
+    return im
+  }, [coats])
+  useEffect(() => () => hung.dispose(), [hung])
+  const seen = useRef(-1)
+  const col = useMemo(() => new THREE.Color(), [])
+  const m = useMemo(() => new THREE.Matrix4(), [])
+  useFrame(() => {
+    const r = rack.current
+    if (!r) return
+    r.updateWorldMatrix(true, false)
+    COAT_RACK.frame.copy(r.matrixWorld)
+    COAT_RACK.ready = true
+    if (seen.current === COAT_RACK.ver) return
+    seen.current = COAT_RACK.ver
+    let n = 0
+    for (let i = 0; i < HOOK_SLOTS; i++) {
+      const c = COAT_RACK.colours[i]
+      if (c < 0) continue
+      const h = HOOK_AT[i]
+      hung.setMatrixAt(n, m.makeTranslation(h[0], h[1], h[2]))
+      hung.setColorAt(n, col.set(COAT_COLOURS[c].hex))
+      n++
+    }
+    hung.count = n
+    hung.instanceMatrix.needsUpdate = true
+    if (hung.instanceColor) hung.instanceColor.needsUpdate = true
+  })
+  return (
+    <group ref={rack}>
+      <mesh geometry={coats.rack} material={rainMats().stand} />
+      <primitive object={hung} />
+    </group>
+  )
+})
 /** the rain things' programs made as the shop loads (scene/Prewarm), and the raincoats' pictures sent to the card: never while it's open */
 export function RainGearWarm() {
-  const kasa = useKasa()
+  const kasa = useKasa(), coats = useRaincoat()
   const gl = useThree((st) => st.gl)
   useEffect(() => {
-    warmLater(rainWarmGroup(kasa))
+    // (item 1688: and the raincoat in hand, the rack's coats' shape in a coat's material)
+    const g = rainWarmGroup(kasa), coat = new THREE.Mesh(coats.hung, rainMats().bundle[0])
+    coat.castShadow = false
+    g.add(coat)
+    warmLater(g)
     for (const t of coatPictures() ?? []) gl.initTexture(t)
-  }, [kasa, gl])
+  }, [kasa, coats, gl])
   return null
 }
 
@@ -639,9 +744,13 @@ export const Stools = memo(function Stools({ seats }: { seats: ReturnType<typeof
     seats.forEach((st, n) => {
       const o = pulls.current[n]
       if (!o) return
-      const k = SEAT_PULL.get(n) ?? -STOOL_TUCK
+      // (item 1693: or where it was left, nobody at it, and turned off square about its own middle (STOOL_REST))
+      const rest = STOOL_REST.get(n)
+      const k = SEAT_PULL.get(n) ?? rest?.pull ?? -STOOL_TUCK, a = rest?.yaw ?? 0
       const b = backOf(st, STOOL_BACK)
-      if (Math.abs(o.position.x - b.x * k) > 1e-5 || Math.abs(o.position.z - b.z * k) > 1e-5) o.position.set(b.x * k, 0, b.z * k)
+      const c = Math.cos(a), s = Math.sin(a)
+      const x = b.x * k + st.stool.x - (st.stool.x * c + st.stool.z * s), z = b.z * k + st.stool.z - (-st.stool.x * s + st.stool.z * c)
+      if (Math.abs(o.position.x - x) > 1e-5 || Math.abs(o.position.z - z) > 1e-5 || Math.abs(o.rotation.y - a) > 1e-5) { o.position.set(x, 0, z); o.rotation.y = a }
     })
   })
   return (

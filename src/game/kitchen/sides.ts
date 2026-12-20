@@ -4,10 +4,20 @@
  * and the bowl follow these in the scene).
  */
 import { FISH } from '@/data/foodKinds'
+import { sectionOf } from '@/data/kitchenDishes'
+
+/** (item 1595, the owner's 「我發現有人單點白飯，外場還用托盤端過去」) whether something ordered is a dish to have rice or miso soup with: anything
+ * grilled, fried or of eggs, but what's rice already or as filling (the grilled rice ball, the hand roll, the omurice, the mochi toasted on
+ * the net), the soups and the sake. One in a hundred sat at the bar had a bowl of rice with only a hand roll, an egg-drop soup or an omurice */
+export const isDish = (id: string) => (sectionOf(id) === 'grill' || sectionOf(id) === 'fried' || sectionOf(id) === 'egg') && id !== 'NetMochi'
+/** whether what someone's ordered has a dish among it: the rice and the soup are had with one, as at a real shop, never on their own */
+export const hasDish = (orders: readonly string[]) => orders.some(isDish)
 
 /** how likely one sat in adds a bowl of rice, and of miso soup, to what they've ordered: most of those having a fish (a grilled fish with
- * rice and soup is the meal), fewer having only skewers or mochi (the soup was added by one in three, whatever they had; rice by no one) */
+ * rice and soup is the meal), fewer having only skewers or vegetables (the soup was added by one in three, whatever they had; rice by no
+ * one); none with no dish to have them with (item 1595) */
 export function sideChance(kind: 'rice' | 'soup', orders: readonly string[]) {
+  if (!hasDish(orders)) return 0
   const fish = orders.some((x) => FISH.includes(x))
   return kind === 'rice' ? (fish ? 0.7 : 0.35) : (fish ? 0.6 : 0.3)
 }

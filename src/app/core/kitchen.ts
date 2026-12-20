@@ -12,6 +12,7 @@ import { guestLabel } from '@/data/guests'
 import { servings, ALL_ITEMS, FIRE_CAPACITY } from '@/app/dishes'
 import { SHOP_STOCK } from '@/shops/grill/bar'
 import { UI, nameIn } from '@/data/i18n'
+import { ingredientName } from '@/data/storage'
 import { BOARD } from '@/shops/grill/bar'
 import { BOARD_SLOTS } from '@/game/kitchen/fireSlots'
 import { RICE_SIDE, riceName } from '@/data/sides'
@@ -116,11 +117,11 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
     const take = (x: string, n: number) => {
       const need = uses(x), want = Object.fromEntries(need.map(([k, q]) => [k, q * n]))
       if (n > 0 && !takeNeed(stock, want)) {
-        // (what's short named as it's kept: a cut thing as the whole one it's cut from)
+        // (what's short named as it's kept: a cut thing as the whole one it's cut from; item 1665: the ingredient, 鮮蝦 not 蝦串)
         const short = need.find(([k, q]) => !takeNeed(stock, { [k]: q * n })) ?? need[0]
         const id = CUTS[short[0]]?.from ?? short[0]
         const it = ALL_ITEMS.get(id) ?? dish.bases.find((bb) => bb.id === id)
-        if (!ai) say(UI[lang].outOfStock(it ? nameIn(lang, it) : id))
+        if (!ai) say(UI[lang].outOfStock(it ? ingredientName(it, lang) : id))
         return false
       }
       setStock((st) => {

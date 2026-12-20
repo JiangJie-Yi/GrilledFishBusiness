@@ -2,10 +2,12 @@
 import { useState, useRef, useEffect } from 'react'
 import type { DaySummary as DaySum, DayRecord } from '@/game/money/daySummary'
 import { DAYS_KEY } from '@/app/keys'
+import { keptText } from '@/ui/kit/saveStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { gameSpeed } from '@/game/world/pause'
 import { holdPacer } from '@/scene/render/FramePacer'
 import { setTip } from '@/scene/interact/hoverTip'
+import { BOOK_DAYS } from '@/game/money/moneyWord'
 import type { PanelsPart } from './panels'
 import type { ShopCore } from '@/app/core/shop'
 import type { ViewCore } from '@/app/core/view'
@@ -21,11 +23,15 @@ export function useDayLog(viewCore: ViewCore, shopCore: ShopCore, panelsPart: Pa
   const [daySum, setDaySum] = useState<{ s: DaySum; day: number; from: string; to: string; goal?: number; made?: boolean
     /** (item 650) the days running it's met now, counting this one (0: missed), and whether a run was broken by missing it */
     streak?: number; broke?: boolean } | null>(null)
-  // (and each day's sheet kept in the books (the owner's), shown under the ledger: kept in the browser, cleared with a fresh start)
-  const [dayLog, setDayLog] = useState<DayRecord[]>(() => { try { return JSON.parse(localStorage.getItem(DAYS_KEY) ?? '[]') as DayRecord[] } catch { return [] } })
+  // (and each day's sheet kept in the books (the owner's), shown under the ledger: kept in the browser, cleared with a fresh start; item 1671:
+  // written at the save points with the rest of the game, device's)
+  const [dayLog, setDayLog] = useState<DayRecord[]>(() => { try { return JSON.parse(keptText(DAYS_KEY) ?? '[]') as DayRecord[] } catch { return [] } })
   // (for the day's target, set as it opens (game/dayGoal, item 175))
   const dayLogNow = useRef(dayLog)
   dayLogNow.current = dayLog
+  // (item 1614: and for the owner going over them in his book in the room (staff/Boss): what he says of the night before's takings by
+  // what its sheet came to)
+  useEffect(() => { BOOK_DAYS.days = dayLog }, [dayLog])
   // (dev: the books' days, to look at and to set (item 650's check: days running met, before the shop opens))
   useEffect(() => { if (import.meta.env.DEV) Object.assign(window, { __dayLog: { get: () => dayLogNow.current, set: (d: DayRecord[]) => setDayLog(d) } }) }, [])
   // (item 1552: the editor (G) stands the game still whether the shop's open or shut, game/world/pause)

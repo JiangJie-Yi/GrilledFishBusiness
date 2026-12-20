@@ -11,8 +11,9 @@
 // rest.
 
 import { MIN_WAGE } from './osaka'
+import { FATIGUE } from './fatigue'
 
-export type Role = 'chef' | 'sous' | 'cashier' | 'server' | 'stock'
+export type Role = 'chef' | 'sous' | 'cashier' | 'server' | 'stock' | 'manager'
 /** how someone looks, for their picture: a woman or a man, young, middle-aged or older */
 export type Look = { female: boolean; age: 'young' | 'middle' | 'old' }
 export type Worker = {
@@ -38,25 +39,40 @@ export type Worker = {
 // The owner is the head chef (大廚) of every shop, at the fire while it's open. Each can take on two more cooks — a second chef (二廚)
 // fetching each order and skewering it at the board, and a third (三廚) plating, keeping the fire's charcoal and clearing — two people on the floor (外場), one at the till (收銀; item 1409, the owner's
 // 「櫃台總共可以雇用兩位。」: up to two, the second the player's to take on), and a stock keeper (倉儲) who watches what's running low and orders it in
-// before it runs out. (`max` the most on a shift; `want` how many the one-click hiring and the auto-run take on for one, where it's fewer)
+// before it runs out. (`max` the most on a shift; `want` how many the one-click hiring and the auto-run take on for one, where it's fewer; `hires` the
+// most taken on in all, where it's fewer than a shift's worth for each of the two)
+// (Item 1549, the owner's 「我看都有個"掌櫃"在處理進貨事宜，也算個職位是老闆的副手，上班時會在在收銀檯副位幫忙。」) And the manager (掌櫃, 番頭): the owner's
+// deputy, one to a shop, at work on the counter's second place (the low stool by the tablet: the cards, the phone, the bags) beside the cashier, the
+// purchasing his (the stock keeper still carries it in and shelves it). Named next to the owner. (Item 1666, the owner's 「自動模式下也得補掌櫃」: taken on
+// by the one-click hiring and the auto-run too, one, with room for him on both shifts at the counter: game/staff/hiring's fillHires; the two places at
+// the counter are his and the cashiers' together, game/staff/counterCrew)
 const STAFFING = (chef: string, sous: string, chefJa: string, sousJa: string) => [
+  { role: 'manager' as Role, max: 1, hires: 1, zh: '掌櫃（進貨・櫃台副位）', ja: '番頭' },
   { role: 'chef' as Role, max: 1, zh: chef, ja: chefJa },
   { role: 'sous' as Role, max: 1, zh: sous, ja: sousJa },
   { role: 'server' as Role, max: 2, zh: '外場', ja: 'ホール' },
   { role: 'cashier' as Role, max: 2, want: 1, zh: '收銀', ja: 'レジ' },
   { role: 'stock' as Role, max: 1, zh: '倉儲（叫貨・補貨）', ja: '仕入れ' },
 ]
-export const ROLES: Record<string, { role: Role; max: number; want?: number; zh: string; ja: string }[]> = {
+export type Job = { role: Role; max: number; want?: number; hires?: number; zh: string; ja: string }
+export const ROLES: Record<string, Job[]> = {
   grilledfish: STAFFING('二廚（取料・穿串）', '三廚（擺盤・顧火・收拾）', '二番手', '追い回し'),
 }
+/** (item 1549) how many of a job can be taken on in all: `hires`, else a shift's worth (`max`) for each of the two */
+export const hireCap = (r: Pick<Job, 'max' | 'hires'>) => r.hires ?? r.max * 2
+/** (item 1549) how many of a job the one-click hiring and the auto-run take on: `want` a shift (else `max`) for each of the two, no more than hireCap */
+export const hireWant = (r: Pick<Job, 'max' | 'want' | 'hires'>) => Math.min(hireCap(r), (r.want ?? r.max) * 2)
 
 /** what each point of skill is worth over Osaka's minimum wage (NT$ an hour), by job, as Osaka's part-time going rates run (item 210): a
  * cook's skill dearest (the best second cook about ¥2,000 an hour), the junior cook's about ¥1,500 at best, the floor, the stock and the till
- * about ¥1,400 to ¥1,450 */
-const PER_SKILL: Record<Role, number> = { chef: 1.6, sous: 0.55, server: 0.45, stock: 0.45, cashier: 0.35 }
+ * about ¥1,400 to ¥1,450; (item 1549) the manager (掌櫃) a little over the till's for the same hand (the owner's deputy: the money for the
+ * buying goes through him), about ¥1,550 at best */
+const PER_SKILL: Record<Role, number> = { chef: 1.6, sous: 0.55, server: 0.45, stock: 0.45, cashier: 0.35, manager: 0.6 }
+/** over the minimum wage before their skill counts: the second cook in charge of the fire's board, and (item 1549) the manager's deputy's allowance */
+const BASE_UP: Partial<Record<Role, number>> = { chef: 5, manager: 5 }
 // a fair wage for someone this good at this job (NT$/h): from Osaka's minimum wage (data/osaka, the owner's, 2026-11-16: the shop's in Osaka)
 // up, never under it
-export const fair = (role: Role, skill: number) => Math.max(MIN_WAGE, Math.round((MIN_WAGE + (role === 'chef' ? 5 : 0) + skill * PER_SKILL[role]) / 5) * 5)
+export const fair = (role: Role, skill: number) => Math.max(MIN_WAGE, Math.round((MIN_WAGE + (BASE_UP[role] ?? 0) + skill * PER_SKILL[role]) / 5) * 5)
 
 /**
  * Special skills (the owner's): now and then an applicant has one, at random, of a quality: 特殊 green, 菁英 blue, 稀有 purple, 極品 a dark
@@ -98,11 +114,12 @@ export const TIER_ODDS: Record<Tier, number> = { special: 0.15, elite: 0.09, rar
 export const hasSkill = (w: Pick<Worker, 'skills'>, k: SkillId) => !!w.skills?.includes(k)
 const skillsOf = (w: Pick<Worker, 'skills'>) => (w.skills ?? []).map((k) => SKILLS[k])
 const product = (xs: (number | undefined)[]) => xs.reduce<number>((a, x) => a * (x ?? 1), 1)
-/** fatigue (0..100) from which they're worn out (the owner's: then they work at half, and it shows beside them; raised a little, 80 → 85) */
-export const TIRED_AT = 85
+/** fatigue (0..100) from which they're worn out (the owner's: then they work at half, and it shows beside them; raised a little, 80 → 85)
+ * (item 1624: fatigue's numbers are all in data/fatigue now, each under its old name here) */
+export const TIRED_AT = FATIGUE.tiredAt
 export const isTired = (fatigue: number) => fatigue >= TIRED_AT
 /** how much faster the deep night (game/hours' isLate) wears them (but those whose skill says not: the night owl) */
-export const LATE_TIRE = 1.5
+export const LATE_TIRE = FATIGUE.lateTimes
 /** what their skills make of how well they work just now (×; 1 with none) */
 export const skillBoost = (w: Pick<Worker, 'skills'>, late: boolean) => product(skillsOf(w).flatMap((k) => [k.skill, late ? k.late : k.early]))
 /** what their skills make of how fast they get about just now (×; 1 with none) */
@@ -114,15 +131,15 @@ export const effective = (w: Pick<Worker, 'skill' | 'skills'>, fatigue: number, 
 export const paceOf = (fatigue: number, boost = 1) => (isTired(fatigue) ? 0.5 : 1) * boost
 
 /** fatigue gained per hour at work, of the game's clock (from opening till they've gone home: the shop's hours (game/hours) are twelve of
- * them, and the closing up after; the owner's: as in the real world, all the time they're on the clock): the lower the stamina, the faster;
- * one of stamina 30 worn out under six hours in, by the end of the shift even one of 90 */
-export const tirePerHour = (w: Pick<Worker, 'stamina'>) => 6 + (100 - w.stamina) * 0.12
+ * them, and the closing up after; the owner's: as in the real world, all the time they're on the clock): the lower the stamina, the faster.
+ * (item 1624) Busy all night, the hands of middling stamina and up see it out, the weakest worn out in its last two hours (data/fatigue) */
+export const tirePerHour = (w: Pick<Worker, 'stamina'>) => FATIGUE.busyBase + (100 - w.stamina) * FATIGUE.perStaminaShort
 /** fatigue gained per hour at work just now: faster in the deep night (LATE_TIRE, but not for those whose skill says not), and as their
  * skills make it */
 export const tireNow = (w: Pick<Worker, 'stamina' | 'skills'>, late: boolean) =>
   tirePerHour(w) * (late && skillsOf(w).every((k) => k.lateTire !== false) ? LATE_TIRE : 1) * product(skillsOf(w).map((k) => k.tire))
 /** fatigue shed per hour with the shop shut: the twelve hours between closing and opening rest anyone fully */
-export const restPerHour = 12
+export const restPerHour = FATIGUE.restPerHour
 
 /**
  * What they're about just now, at work (the owner's, 2026-11-09): busy at something; standing by with nothing to do (待命), tiring very
@@ -133,8 +150,8 @@ export type Activity = 'busy' | 'idle' | 'slack'
 /** how long (the game's seconds) with nothing to do before standing by turns to slacking */
 export const SLACK_AFTER = 20
 /** standing by: this much of their tiring; slacking: this much of a rest's shedding */
-export const IDLE_TIRE = 0.2
-export const SLACK_REST = 0.35
+export const IDLE_TIRE = FATIGUE.idleShare
+export const SLACK_REST = FATIGUE.slackRestShare
 export const activityOf = (idle: number | undefined): Activity => (idle === undefined ? 'busy' : idle >= SLACK_AFTER ? 'slack' : 'idle')
 /** their fatigue after `hours` (the game's) at work, tiring at `perHour` (tireNow) busy, as they're about */
 export function workFatigue(fatigue: number, perHour: number, act: Activity, hours: number) {

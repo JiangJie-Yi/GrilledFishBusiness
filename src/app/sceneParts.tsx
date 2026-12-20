@@ -11,10 +11,10 @@ import { DORM_LAYER, FLOOR, lightsBoth } from '@/scene/props/floors'
 import { VIEW_SPOTS, viewKey, viewName, type ViewId } from '@/data/views'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { OVERVIEW_TARGET } from '@/app/camera'
-import { CASTER_R, SUN_MAP, setIndoorBox, setIndoorOccluder, setIndoorWindow, setIndoorWindowOpen, sunLeavesOut } from '@/scene/render/indoorSun'
+import { CASTER_R, SUN_MAP, SUN_ROOM, setIndoorBox, setIndoorOccluder, setIndoorWindow, setIndoorWindowOpen, sunLeavesOutMesh } from '@/scene/render/indoorSun'
 import { BLIND, ROUND_AIR } from '@/shops/grill/dining/roundWindow'
-import { DOOR_OPEN } from '@/shops/grill/guestbar/shopFront'
-import { asDrawn } from '@/scene/render/worldMerge'
+import { DOOR_OPEN, FACADE_DROP } from '@/shops/grill/guestbar/shopFront'
+import { OUT_NOW, asDrawn } from '@/scene/render/worldMerge'
 import { DORM_AT } from '@/shops/grill/rooms/DormRoom'
 import { VIEWCAM_TURN } from '@/app/camera'
 
@@ -24,9 +24,15 @@ import { VIEWCAM_TURN } from '@/app/camera'
  * within them (the round window's at 1.65, the plinth's face 1 cm past it at 1.66), up past anything in it, to the facade's back; the
  * facade's own depth, under its eaves (the roof over it and the door's outer face out of doors); the stock room's deeper strip; each from
  * 30 cm under the boards (the ground round the building, at -0.46, out of doors) */
+// (item 1649, the owner's 「怎上面有雙色?」 over the board behind the TV over the door: the facade's depth was measured (item 721) up to the
+// walls' top, 2.3, 5 mm under the head beam (blender/facade.py's BEAM, from 2.305), all of the front over it out of doors; item 1096 let the
+// front down (guestbar/shopFront's FACADE_DROP, 0.6) and this stayed, reaching on up into it: its inside face lit as indoors under 2.3 and
+// as out of doors over it (the TV's top at the line; 44 against 25 of brightness at 06:36, tests/e2e/_wall1649.mjs), its street face the
+// same across the band of lanterns. Let down with it: 5 mm under the beam again (the walls' tops, 1.725 now, run on up into the beam there);
+// the front's inside face, all of it, FRONT_INSIDE's below)
 const SHOP_INDOORS: { min: THREE.Vector3Tuple; max: THREE.Vector3Tuple }[] = [
   { min: [-4.465, -0.3, -5.435], max: [1.655, 9, 3.44] },
-  { min: [-4.465, -0.3, 3.4], max: [1.655, 2.3, 3.62] },
+  { min: [-4.465, -0.3, 3.4], max: [1.655, 2.3 - FACADE_DROP, 3.62] },
   { min: [-4.465, -0.3, -5.675], max: [-1.84, 9, -5.4] },
   // (and the boards along the front past the facade's line, left of the genkan, to 4 mm short of their edge (item 758, the owner's 「注意陰影
   // 不切到室內」: the floor runs on 10 cm past the facade's box, its last strip out of doors, and the eave's shadow lay along it inside the
@@ -41,6 +47,19 @@ const SHOP_INDOORS: { min: THREE.Vector3Tuple; max: THREE.Vector3Tuple }[] = [
 /** how far in (bar units) the sun's gone entirely: its edge eased over 4 mm (the wall within it 5 mm in, the plinth 5 mm out), no stair of
  * light and dark across what stands at the door's line */
 const INDOOR_SOFT = 0.004
+/**
+ * (item 1649, the owner's 「怎上面有雙色?」) the front's inside face over the room's walls, as indoors as they are: in the way in's frame
+ * (guestbar/entrance's look-door: x along the front, + toward the north wall; y up; z out to the street; blender/facade.py's measures, its
+ * heights let down by FACADE_DROP), from the head beam's foot to the coping's top (the beam's underside and the coping's top on its sides,
+ * out of doors, as the walls' tops are), from the front's one end to the other (END_X, its ends' faces on its sides; out past the round
+ * window's wall's line, where the room's box stops: over the north wall the front's inside went on 23 cm lit as out of doors), from 2 cm in
+ * front of the coping's inside face to 5 mm into the board (its inside face, and the frame's and the beam's, 1.5 cm proud of it, indoors,
+ * the board between them and the street: its street face 1.5 cm past, the band's lanterns and the roof out of doors). For the light only
+ * (indoorSun's `shadeOnly`): nothing in it casts, and the sun's map isn't drawn by it
+ */
+const FRONT_INSIDE = { min: [-0.964, 2.305 - FACADE_DROP, 0.16] as THREE.Vector3Tuple, max: [0.73, 3.135 - FACADE_DROP, 0.22] as THREE.Vector3Tuple }
+/** (its slot after the shop's boxes, the dorm's after it) */
+const FRONT_BOX = SHOP_INDOORS.length, DORM_BOX = SHOP_INDOORS.length + 1
 /** the dorm upstairs, a room off on its own (DormRoom's DORM_AT): all of it, nothing else out there */
 const DORM_INDOORS = { min: [DORM_AT.x - 15, DORM_AT.y - 12, DORM_AT.z - 15] as THREE.Vector3Tuple, max: [DORM_AT.x + 15, DORM_AT.y + 12, DORM_AT.z + 15] as THREE.Vector3Tuple }
 const WORLD_FRAME = new THREE.Matrix4()
@@ -85,13 +104,15 @@ export const IndoorSun = memo(function IndoorSun() {
   const done = useRef(false)
   const floor = useRef<THREE.Object3D | null>(null)
   const till = useRef<{ o: THREE.Object3D | null; next: number; tries: number }>({ o: null, next: 0, tries: 0 })
+  /** (item 1649) the front's inside face's box: set once the way in's frame is there (looked for once a second, a while) */
+  const front = useRef({ done: false, next: 0, tries: 0 })
   useFrame(({ clock }) => {
     if (!done.current) {
       const f = scene.getObjectByName('room-floor')
       if (!f) return
       f.updateWorldMatrix(true, false)
       SHOP_INDOORS.forEach((b, i) => setIndoorBox(i, { frame: f.matrixWorld, ...b, soft: INDOOR_SOFT }))
-      setIndoorBox(SHOP_INDOORS.length, { frame: WORLD_FRAME, ...DORM_INDOORS, soft: 0.1 })
+      setIndoorBox(DORM_BOX, { frame: WORLD_FRAME, ...DORM_INDOORS, soft: 0.1 })
       // (item 1223: and the windows the daylight comes in by, out into the world with it)
       const s = f.getWorldScale(new THREE.Vector3()).x
       SHOP_WINDOWS.forEach((w, i) => setIndoorWindow(i, { at: new THREE.Vector3(...w.at).applyMatrix4(f.matrixWorld),
@@ -102,6 +123,17 @@ export const IndoorSun = memo(function IndoorSun() {
       setIndoorOccluder(1, { frame: f.matrixWorld, ...TILL_BODY })
       floor.current = f
       done.current = true
+    }
+    // (item 1649: the front's inside face, in the way in's frame)
+    const fr = front.current
+    if (!fr.done && clock.elapsedTime >= fr.next) {
+      const d = scene.getObjectByName('look-door')
+      if (d) {
+        d.updateWorldMatrix(true, false)
+        setIndoorBox(FRONT_BOX, { frame: d.matrixWorld, ...FRONT_INSIDE, soft: INDOOR_SOFT, shadeOnly: true })
+        fr.done = true
+      } else if (fr.tries++ > 120) fr.done = true
+      else fr.next = clock.elapsedTime + 1
     }
     // (item 1250: the round window's light as open as it is, as much as the blind lets through; item 1255: the door's)
     const k = ROUND_AIR.k, blind = 1 - 0.3 * (BLIND.cover - BLIND_HALF)
@@ -135,7 +167,7 @@ export const IndoorSun = memo(function IndoorSun() {
       max: [TILL_BOX.max.x - 0.005, TILL_BOX.max.y - 0.005, TILL_BOX.max.z - 0.005] })
   })
   useEffect(() => () => {
-    for (let i = 0; i <= SHOP_INDOORS.length; i++) setIndoorBox(i, null)
+    for (let i = 0; i <= DORM_BOX; i++) setIndoorBox(i, null)
     SHOP_WINDOWS.forEach((_, i) => setIndoorWindow(i, null))
     setIndoorOccluder(0, null)
     setIndoorOccluder(1, null)
@@ -242,6 +274,8 @@ export const ShadowPacer = memo(function ShadowPacer() {
       seen.current = clock.elapsedTime
       const v = new THREE.Vector3()
       sun.current = null; others.current.length = 0; casters.current.length = 0
+      // (what the room's merge let out since is shown now, and found by this look: item 1626)
+      OUT_NOW.length = 0
       const whole = scans.current++ % 10 === 0
       // (what's drawn by itself: the room's merged-away meshes as hidden as the renderer has them (worldMerge's asDrawn, item 804))
       asDrawn(() => scene[whole ? 'traverse' : 'traverseVisible']((o) => {
@@ -287,9 +321,21 @@ export const ShadowPacer = memo(function ShadowPacer() {
       if (!s) return
       s.shadow.needsUpdate = true
       // (what's in an indoor box, its sphere clear of the box's sides by SUN_IN_MARGIN, or a piece (under SUN_PIECE_R) whose middle's in one,
-      // left out of this draw of the sun's map; and what casts for a lamp's sake only (`userData.sunless`: the stock room's unseen slabs that
-      // keep its bulb's light in it, item 754))
+      // or (item 1581) a bigger one every point of which is in one (indoorSun's sunLeavesOutMesh: the bar's batches), left out of this draw
+      // of the sun's map; and what casts for a lamp's sake only (`userData.sunless`: the stock room's unseen slabs that keep its bulb's light
+      // in it, item 754))
       const list = casters.current, o = off.current
+      // (item 1626, the owner's 「影子室內、室外要分開」: and what the room's merge has let out to be drawn by itself since the room was last looked
+      // over (the gate's leaf swung, a piece lit by the pointer): judged from this draw on, not up to a second and a half later. Dev:
+      // `__sunRoom.on = false` leaves them to that look, as before)
+      if (OUT_NOW.length) {
+        if (SUN_ROOM.on) for (let i = 0; i < OUT_NOW.length; i++) {
+          const m = OUT_NOW[i], g = m.geometry
+          if (!g.boundingSphere && (g.attributes.position as THREE.BufferAttribute | undefined)?.array) g.computeBoundingSphere()
+          if (m.castShadow && g.boundingSphere) list.push(m)
+        }
+        OUT_NOW.length = 0
+      }
       for (let i = 0; i < list.length; i++) {
         const m = list[i]
         if (!m.castShadow || !m.parent) continue
@@ -297,7 +343,7 @@ export const ShadowPacer = memo(function ShadowPacer() {
         if (!b) continue
         SUN_AT.copy(b.center).applyMatrix4(m.matrixWorld)
         const r = b.radius * m.matrixWorld.getMaxScaleOnAxis()
-        if (!m.userData.sunless && !sunLeavesOut(SUN_AT.x, SUN_AT.y, SUN_AT.z, r)) continue
+        if (!m.userData.sunless && !sunLeavesOutMesh(m, SUN_AT.x, SUN_AT.y, SUN_AT.z, r)) continue
         m.castShadow = false
         o.push(m)
       }

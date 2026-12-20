@@ -1,9 +1,12 @@
 /**
  * Shifts (the owner's: two lots of staff taken on, working turn about): each one hired is on the A shift, the B shift, or both. The shop's
  * business days take turns, the first A, the next B, and so on: on a day it's open only that shift's staff come in (and are paid, and
- * tire). Working days on end, a night's rest doesn't make up all of it: the second day running only four fifths of the day's tiredness goes
- * by morning, the third three quarters, the fourth two thirds, and from then on half, never less; a day off and they're fresh again.
+ * tire). Working days on end, a night's rest doesn't make up all of it: the second day running only 85% of the day's tiredness goes by
+ * morning, the third 80%, the fourth 75%, and from then on 70%, never less (data/fatigue's runRecover; item 1624: it was four fifths, three
+ * quarters, two thirds, then half); a day off and they're fresh again.
  */
+import { FATIGUE } from '@/data/fatigue'
+
 export type Shift = 'A' | 'B' | 'both'
 /** the crew that works business day `day` (1 the first): A on odd days, B on even */
 export const crewOf = (day: number): 'A' | 'B' => (day % 2 === 1 ? 'A' : 'B')
@@ -17,8 +20,9 @@ export const hiredAmong = <W extends { id: string }>(people: readonly W[], hired
 /** those of them on the shift that works business day `day` */
 export const onDutyAmong = <W extends { id: string }>(people: readonly W[], hired: Readonly<Record<string, { shift?: Shift }>> | undefined, day: number): W[] =>
   hiredAmong(people, hired).filter((w) => onShift(hired?.[w.id]?.shift, day))
-/** how much of a day's tiredness a night's rest takes away, by how many days running they've worked (1: the first, all of it) */
-export const RECOVER = [1, 4 / 5, 3 / 4, 2 / 3, 1 / 2]
+/** how much of a day's tiredness a night's rest takes away, by how many days running they've worked (1: the first, all of it) (item 1624:
+ * data/fatigue's runRecover, gentler than the 4/5, 3/4, 2/3, 1/2 it was) */
+export const RECOVER = FATIGUE.runRecover
 export const recoverShare = (streak: number) => RECOVER[Math.min(Math.max(0, streak - 1), RECOVER.length - 1)]
 
 /** one of the staff's place in the rota: their shift, how many days running they've worked (to `last`, the business day), and the tiredness
@@ -26,6 +30,8 @@ export const recoverShare = (streak: number) => RECOVER[Math.min(Math.max(0, str
 /** (`bond`: their feeling for the owner, `low` how many days running it's been low, `praised` the business day they were last praised
  * (game/affinity, item 323)) */
 export type Rota = { fatigue: number; shift?: Shift; streak?: number; last?: number; floor?: number; bond?: number; low?: number; praised?: number
+  /** (item 1645, game/affinity's owedDays) how many days running their day's ended with the shop unable to pay its way */
+  unpaid?: number
   /** (game/affinity, item 370) NT$ an hour over (or under) what they were hired at; (game/lodging, item 361) living upstairs, the day they
    * asked to (not yet answered), the day they were last turned down or turned it down */
   raise?: number; lives?: boolean; lodgeAsk?: number; lodgeNo?: number
@@ -35,7 +41,10 @@ export type Rota = { fatigue: number; shift?: Shift; streak?: number; last?: num
   giftDay?: number; giftLast?: string; gifts?: Record<string, string>; companion?: boolean; compAsk?: number; compNo?: number
   bondLog?: BondNote[]
   /** (items 770, 796, game/afterWork) the business day of their last hour with the owner after work, and of his last word of thanks */
-  afterDay?: number; thankDay?: number }
+  afterDay?: number; thankDay?: number
+  /** (item 1694, game/staff/scold) the business days they were told off by the owner (the last SCOLD_KEEP of them), and the day of his last
+   * word of thanks to them after a rush */
+  scolds?: number[]; cheered?: number }
 /** a thing that moved someone's bond (item 696): the business day, what (praise, meal, gift, raise, cut, lodgeYes, lodgeNo, stayYes, stayNo,
  * night, day: the day's own ups and downs together), by how much, the gift if it was one */
 export type BondNote = { d: number; k: string; v: number; g?: string }
@@ -64,8 +73,9 @@ export function shutDay(r: Rota, day: number): Rota {
  * keeper in, and the fridges are as he left them full the night before. The kitchen and the floor are there the whole night
  */
 export const SHIFT_LEN = 8 * 60
-/** (item 1469) the minute of the day each such job comes in from under the auto-run */
-export const AUTO_SHIFT: Readonly<Record<string, number>> = { cashier: 17 * 60 + 30, stock: 19 * 60 + 30 }
+/** (item 1469) the minute of the day each such job comes in from under the auto-run; (item 1549) the manager (掌櫃) with the cashier, the counter's
+ * two in together (each takes their own place at once: game/staff/counterCrew's counterPlaceFor), till the stock keeper's in he does the buying */
+export const AUTO_SHIFT: Readonly<Record<string, number>> = { cashier: 17 * 60 + 30, stock: 19 * 60 + 30, manager: 17 * 60 + 30 }
 /** a minute of the clock (0..1439) as the business night's: from midnight to noon, on past 24:00 */
 export const nightMinute = (m: number) => (m < 12 * 60 ? m + 1440 : m)
 /** (item 1469) whether one in `role` is wanted just now under the auto-run: `minute` the clock's, `since` the game's minute they came in at

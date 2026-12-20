@@ -38,6 +38,12 @@ export const IN_SAY: Record<Role, Lines> = {
     ja: ['お疲れさまです、倉庫の在庫見てきます。', 'お疲れさまです。冷蔵庫と倉庫、ひと回りしてきます。'],
     en: ["Hi, boss. I'll check what's in the store.", "Evening. I'll go round the fridges and the store."],
   },
+  // (item 1549: the manager, his deputy: the day's goods and the books)
+  manager: {
+    zh: ['老闆好，我先對一下今天進的貨。', '辛苦了，昨天的帳我先對一對。'],
+    ja: ['お疲れさまです、先に今日の入荷を確かめておきます。', 'お疲れさまです。昨日の帳簿、先に合わせておきます。'],
+    en: ["Evening, boss. I'll check today's deliveries first.", "Evening. I'll go over yesterday's books first."],
+  },
 }
 /** come in, cold with him (their bond low): a word, no more */
 export const IN_COOL: Lines = {
@@ -101,6 +107,11 @@ export const PREP_ASK: Record<Role, Lines> = {
     ja: ['{n}、冷蔵庫の飲み物見て、足りないの控えといてくれ。', '{n}、倉庫の炭と米、足りてるか見てくれ。'],
     en: ["{n}, check the drinks in the fridges, note what's short.", '{n}, see if we have enough charcoal and rice in the store.'],
   },
+  manager: {
+    zh: ['{n}，看一下今晚的貨夠不夠，不夠就叫。', '{n}，外帶跟外送的單幫我盯著。'],
+    ja: ['{n}、今夜の在庫見て、足りなきゃ発注頼む。', '{n}、持ち帰りと出前の注文、見といてくれ。'],
+    en: ["{n}, see if we've enough in for tonight, and order what we haven't.", '{n}, keep an eye on the takeaway and delivery orders for me.'],
+  },
 }
 /** (each the same place in its list as what was asked of them in PREP_ASK's) a while after, back to him with it done; the floor's their
  * bar reported ready (READY_SAY) */
@@ -124,6 +135,11 @@ export const PREP_DONE: Record<Exclude<Role, 'server'>, Lines> = {
     zh: ['老闆，冰箱看過了，少的我記下來了。', '老闆，倉庫看過了，開店後再補。'],
     ja: ['店長、冷蔵庫見ました。足りないの控えてあります。', '店長、倉庫見ました。開けたら補充します。'],
     en: ["Boss, I've checked the fridges and noted what's short.", "Boss, I've been through the store. I'll top things up once we open."],
+  },
+  manager: {
+    zh: ['老闆，貨都看過了，缺的已經叫了。', '老闆，外帶跟外送我會盯著。'],
+    ja: ['店長、在庫見ました。足りないのは発注済みです。', '店長、持ち帰りと出前、見ておきます。'],
+    en: ["Boss, I've been through the stock and ordered what was short.", "Boss, I'll keep an eye on the takeaways and deliveries."],
   },
 }
 export const DONE_THANKS: Lines = {
@@ -242,4 +258,16 @@ export const OUT_BOTH: Lines = {
   zh: ['{n}，都辛苦了！', '好，{n}，今天辛苦了，好好休息！'],
   ja: ['{n}、お疲れさん！', 'おう、{n}、今日もお疲れ。ゆっくり休めよ！'],
   en: ['Good work today, {n}!', 'Thanks, {n}. Get some rest!'],
+}
+/** (item 1693, the owner's 「下班後，記得員工要收好椅子」) one of the floor, the bar's stools all put away as the shop's left, telling the owner so */
+export const STOOLS_SAY: Lines = {
+  zh: ['老闆，椅子都收好了。', '老闆，吧台的椅子都推回去了。'],
+  ja: ['店長、椅子、全部しまいました。', '店長、カウンターの椅子、戻しておきました。'],
+  en: ["Boss, the stools are all put away.", "Boss, the bar's stools are all pushed in."],
+}
+/** and his answer, a look along the bar first */
+export const STOOLS_OK: Lines = {
+  zh: ['嗯，整齊。{n}辛苦了。', '好，{n}，謝啦。'],
+  ja: ['うん、きれいだ。{n}、ご苦労さん。', 'よし、{n}、ありがとな。'],
+  en: ['Mm, neat. Thanks, {n}.', 'Good, {n}. Thanks.'],
 }

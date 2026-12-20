@@ -98,6 +98,9 @@ export type DozeIn = {
   watch: Watch
   /** what would wake them this frame (wakeOf), if anything, asleep or not: asleep, it wakes them; awake, it keeps them from nodding off */
   wake: DozeWake | null
+  /** (item 1613) a colleague's hand on their shoulder has just shaken them, or their call or the owner's reached them (game/staff/dozeNudge):
+   * woken by it at once ('mate', or 'boss' the owner's: none of MATE_LINGER, the walk over was the stop), if nothing before it woke them */
+  nudged?: 'mate' | 'boss' | null
 }
 /** one frame of `s` (changed in place, and returned) */
 export function dozeStep(s: DozeState, i: DozeIn, seed: number): DozeState {
@@ -120,7 +123,9 @@ export function dozeStep(s: DozeState, i: DozeIn, seed: number): DozeState {
     case 'doze': {
       // (a colleague stopped beside them a moment, not one going by)
       s.mateFor = i.wake === 'mate' ? s.mateFor + i.dt : 0
-      const wake = i.wake === 'mate' && s.mateFor < MATE_LINGER ? null : i.wake
+      const near = i.wake === 'mate' && s.mateFor < MATE_LINGER ? null : i.wake
+      // (item 1613: shaken by a colleague come over, or called to: theirs, unless something louder woke them first)
+      const wake = i.nudged && (!near || near === 'mate') ? i.nudged : near
       // (off duty, or no longer worn out: they come to of themselves)
       const by = wake ?? (now >= s.until || !i.can || !i.tired ? 'self' : null)
       if (!by) break
@@ -191,8 +196,8 @@ export const DOZE_SIGNALS = keep(import.meta.hot, 'DOZE_SIGNALS', { till: 0, cra
 export const CALL_MS = 1500
 export const CRASH_MS = 900
 export const CRASH_NEAR = 4.5
-/** whether someone's at the till to pay or waiting to now (`nowMs`, performance.now()): it wakes the cashier (`role`) */
-export const tillCalls = (role: string, nowMs: number) => role === 'cashier' && nowMs - DOZE_SIGNALS.till < CALL_MS
+/** whether someone's at the till to pay or waiting to now (`nowMs`, performance.now()): it wakes the cashier (`role`), (item 1549) and the manager beside her */
+export const tillCalls = (role: string, nowMs: number) => (role === 'cashier' || role === 'manager') && nowMs - DOZE_SIGNALS.till < CALL_MS
 /** whether a glass broke on the floor near (x, z) just now: it wakes anyone */
 export function crashNear(x: number, z: number, nowMs: number) {
   const c = DOZE_SIGNALS.crash

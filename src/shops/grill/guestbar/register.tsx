@@ -1,9 +1,9 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
+import { CLOTH_MAT, foldedCloth } from '@/scene/props/clothShapes'
 import { newPrepNow, prepAt, PRESS_AT } from '@/game/staff/tillPrep'
 import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { Omamori } from '@/shops/grill/decor/Omamori'
@@ -28,9 +28,9 @@ import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type N
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
 import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
 import { LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
-import { COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, slipOff, STOOL_HANDS, stoolIn } from '@/shops/grill/till/paying'
+import { BUYING, COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, slipOff, STOOL_HANDS, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { bagOf, TILL_FRAME } from '@/shops/grill/till/bagOver'
-import { COUNTER_SEATS, spellOf, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
+import { COUNTER_SEATS, spellOf, stoolTuck, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
 import { SHOP } from '@/game/world/shopState'
 import { tick } from '@/scene/kit/speed'
 import { bendSlip, drawInvoice, SLIP, SLIP_MAT, slipGeometry } from '@/shops/grill/till/invoiceSlip'
@@ -81,6 +81,25 @@ const TILL_STOOL_YAW = -0.28
 const STOOL_SEAT = 0.352
 /** (item 1409) how far back on the stool its mark is (its own way round): sat on its middle, the second's belly was 1.2 cm in the marble's edge */
 const STOOL_BACK = 0.016
+/** (item 1546) where a hand takes hold of the stool to pull it out or push it in (its own way round, as it stands): its seat's edge on its open side, its top;
+ * the hand's middle a little out past the edge (at the edge, the boss's mittens were 1.9 cm in its seat's frame all the while he pulled it and pushed it) */
+const STOOL_GRIP: [number, number, number] = [-0.215, 0.44, 0]
+/** (item 1546) the stool where its sitter has it (till/paying's TILL_STOOL_OUT: in under the counter's top with nobody on it, out where it's sat on): turned
+ * about its own middle and in toward the counter (the till's frame), set only as it moves */
+const TUCK_NOW = { inward: 0, turn: 0 }
+function StoolTuck({ children }: { children: ReactNode }) {
+  const g = useRef<THREE.Group>(null)
+  const was = useRef(NaN)
+  useFrame(() => {
+    const o = g.current, k = TILL_STOOL_OUT.k
+    if (!o || k === was.current) return
+    was.current = k
+    const { inward, turn } = stoolTuck(k, TUCK_NOW), c = Math.cos(turn), sn = Math.sin(turn), [px, , pz] = TILL_STOOL
+    o.rotation.y = turn
+    o.position.set(px - (c * px + sn * pz), 0, pz - (c * pz - sn * px) - inward)
+  })
+  return <group ref={g}>{children}</group>
+}
 // (the till and all on and about it, some thirty pieces: likewise drawn again only for its own changes)
 export const Register = memo(RegisterImpl, (a, b) => a.yaw === b.yaw && a.top === b.top && a.lang === b.lang && a.at.equals(b.at))
 function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; top: number; lang: Lang }) {
@@ -95,10 +114,15 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         </StaticBatch>
         <group position={at} rotation-y={yaw}><group name="cashier-seat" position={[TILL_CHAIR[0], TILL_SEAT * PEOPLE_SCALE, TILL_CHAIR[2]]} /></group>
       </Movable>
-      <Movable id="till-stool-lo" label="收銀矮凳"><StaticBatch plain>
-        <group position={at} rotation-y={yaw}><group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW} scale={PEOPLE_SCALE}><TillStoolModel which="Low" /></group></group>
-      </StaticBatch>
-        {/* (its seat's mark, as the chair's: the owner's, put at the till with a cashier on (item 1103, staff/Boss.tsx); facing as it does) */}
+      <Movable id="till-stool-lo" label="收銀矮凳">
+        {/* (item 1546: in under the counter's top while nobody's on it, pulled out and pushed back in by whoever sits on it (StoolTuck); and where their hand
+            takes hold of it, its seat's edge on its open side) */}
+        <group position={at} rotation-y={yaw}><StoolTuck><StaticBatch plain>
+          <group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW} scale={PEOPLE_SCALE}><TillStoolModel which="Low" /></group>
+        </StaticBatch>
+          <group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW}><group name="till-stool-grip" position={STOOL_GRIP} /></group>
+        </StoolTuck></group>
+        {/* (its seat's mark, as the chair's: the owner's, put at the till with a cashier on (item 1103, staff/Boss.tsx); facing as it does; where it's sat on, out) */}
         <group position={at} rotation-y={yaw}><group position={TILL_STOOL} rotation-y={TILL_STOOL_YAW}><group name="helper-seat" position={[0, STOOL_SEAT * PEOPLE_SCALE, STOOL_BACK]} /></group></group>
       </Movable>
       <Movable id="till-counter" label="收銀櫃檯" blocks><StaticBatch plain>
@@ -180,8 +204,8 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       </Movable>
       <Movable id="till-mat" label="木質台座（含抽屜）">
       <group position={at} rotation-y={yaw}>
-      {/* the walnut stand the reader, the printer, the pens and the tablet stand on (blender/tilldesk.py); its drawers, the shop's spare money in them, open
-          with a click, lock with one on their keyholes (not batched) */}
+      {/* the walnut stand the reader, the printer, the pens and the tablet stand on (blender/tilldesk.py); its drawers, the shop's spare money in them,
+          opened by the owner's key ring dragged to their locks, shut and locked with a click (not batched) */}
       <group position={[-0.21, top, -0.005]}>
         <TillMatLive editing={() => getEdit().on} />
       </group>
@@ -219,8 +243,9 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         <group position={at} rotation-y={yaw}><TillBoxes part="manual" lang={lang} /></group>
       </Movable>
       {/* (item 1589, the owner's 「…重新拓完後都集中在側邊，像掛鑰匙圈那樣，然後統一由這支開啟或鎖這兩個抽屜」: the shop's keys on one ring (till/TillKeys),
-          hung on a little hook on the walnut stand's left side; its door key opens either drawer, sent for by a click on the drawer) */}
-      <Movable id="till-keyring" label="鑰匙圈">
+          hung on a little hook on the walnut stand's left side; its door key opens either drawer. Item 1637, the owner's 「然後要叫老闆的鑰匙圈」: the
+          owner's key ring, dragged off its hook and its key touched to a drawer's lock) */}
+      <Movable id="till-keyring" label="老闆的鑰匙圈">
         <group position={at} rotation-y={yaw}>
           <group position={[-0.21 + KEY_RING_ON_STAND[0], top + KEY_RING_ON_STAND[1], -0.005 + KEY_RING_ON_STAND[2]]}><TillKeyRing editing={() => getEdit().on} /></group>
         </group>
@@ -353,9 +378,9 @@ const PREP_UNDER = 0.055, PREP_LIFT = 0.035, PREP_SLIDE = 0.03, PREP_OTHER_X = -
 const PREP_RIM = { coin: 0.039 * REG_SC, note: 0.05 * REG_SC }, PREP_FRONT_Y = 0.074, PREP_FRONT_IZ = -0.172, PREP_PUSH_IZ = -0.2525
 const PREP_CLOTH = [0.16, 0.0075, 0.1] as const, PREP_GRIP = 0.022
 const PREP_PATCH_X = [-0.03, 0.09, 0.21], PREP_PATCH_Z = 0.391, PREP_ALONG = 0.035, PREP_IN = 0.022, PREP_REST = new THREE.Vector3(-0.17, 0, 0.055)
-const PREP_CLOTH_GEO = new RoundedBoxGeometry(PREP_CLOTH[0], PREP_CLOTH[1], PREP_CLOTH[2], 1, 0.002)
-const PREP_CLOTH_MAT = new THREE.MeshToonMaterial({ color: '#3f78b5' })
-if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(PREP_CLOTH_GEO, PREP_CLOTH_MAT)); warmLater(g) }
+// (item 1718, the owner's 「抹布樣式要升級」: a rounded box in the rag's blue) a bar cloth folded in three, the servers' own (scene/props/clothShapes), damp
+const PREP_CLOTH_GEO = foldedCloth('table', PREP_CLOTH[0], PREP_CLOTH[1], PREP_CLOTH[2], 0.3)
+if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(PREP_CLOTH_GEO, CLOTH_MAT)); warmLater(g) }
 const PREP_V = new THREE.Vector3(), PREP_W = new THREE.Vector3(), PREP_KEY = new THREE.Vector3(), PREP_NOW = newPrepNow()
 /**
  * (item 1356, the owner's 「如果有找零錢的話，記得員工要拿零錢盤並把錢放在上面給客人，以及與客人的互動」, and item 1382, his 「放在零錢盤上給
@@ -688,7 +713,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   /** (item 1409) the second at the counter: sat there (`here`), how far they're turned on the stool to the tablet; and at it with nobody's card to
    * take (counterCrew's spells): how far into this one, how many touches, the rest after it, and which dish of its menu each is on; where their hand was
    * at it last (the till's frame), and how far it's come away from there to the card that cut it short */
-  const spell = useRef({ here: false, turn: 0, t: 0, n: 0, rest: 1, on: [] as number[], last: new THREE.Vector3(), cut: 1 })
+  const spell = useRef({ here: false, turn: 0, t: 0, n: 0, rest: 1, on: [] as number[], last: new THREE.Vector3(), cut: 1, bought: -1e9 })
   useFrame((fr, delta) => {
     // (the drawer: out while a customer's paying, or when it's been clicked open, easing out and in)
     // (a spring: opening, the latch lets go and it shoots out, meets its stop and settles back; shutting, it's pushed home and meets its stop with a
@@ -1132,7 +1157,11 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // 在店內時，應該要找事做。」)
     if (root && stoolNow && !(tn && PAYING.seat === 'stool') && !bagOf('stool') && !onPhone('stool')) {
       sp.t += tick(delta)
-      if (sp.t >= (sp.n ? tabletEnd(sp.n) : 0) + sp.rest) {
+      // (item 1549: the manager's order just put through (app/domains/shopSim's rounds): at the tablet to it as soon as he's done with the touches he's at,
+      // no rest first; let go if he's been at something else a while)
+      const now = performance.now(), buying = BUYING.at > sp.bought && now - BUYING.at < 20000 && COUNTER_WHO.stool === BUYING.who && !(sp.n && sp.t < tabletEnd(sp.n))
+      if (buying || sp.t >= (sp.n ? tabletEnd(sp.n) : 0) + sp.rest) {
+        if (buying) sp.bought = BUYING.at
         const s = spellOf(Math.random, !SHOP.open)
         sp.t = 0; sp.n = s.n; sp.rest = s.rest
         sp.on.length = 0
@@ -1250,7 +1279,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       {HELD.phone && <primitive object={HELD.phone} />}
       {HELD.card && <primitive object={HELD.card} />}
       {/* (item 1238: the cashier's cloth, out as she wipes the counter before the doors open) */}
-      <mesh ref={prepCloth} name="till-prep-cloth" geometry={PREP_CLOTH_GEO} material={PREP_CLOTH_MAT} visible={false} raycast={NO_RAY} />
+      <mesh ref={prepCloth} name="till-prep-cloth" geometry={PREP_CLOTH_GEO} material={CLOTH_MAT} visible={false} raycast={NO_RAY} />
       {/* (the change on the tray (item 1356: laid out in the tray's own frame, its group turned as the tray is): the notes along it, the coins
           in a row or two beside them) */}
       <group ref={change} visible={false}>

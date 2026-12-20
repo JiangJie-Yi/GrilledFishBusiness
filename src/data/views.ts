@@ -3,7 +3,7 @@
 // the whole shop's have their own framing).
 import type { Lang } from './i18n'
 
-export type ViewId = 'free' | 'grill' | 'till' | 'genkan' | 'altar' | 'drinks' | 'toilet' | 'back' | 'window' | 'boss' | 'top' | 'upstairs'
+export type ViewId = 'free' | 'grill' | 'till' | 'genkan' | 'altar' | 'drinks' | 'toilet' | 'back' | 'window' | 'store' | 'boss' | 'top' | 'upstairs'
 export type ViewSpot = {
   id: ViewId
   zh: string
@@ -51,7 +51,7 @@ export const VIEW_SPOTS: ViewSpot[] = [
   { id: 'till', zh: '櫃檯', ja: 'レジ', en: 'Till', anchor: 'TillMarble', back: 4.8, up: 2.6, from: [0.99, -0.14], shift: [0, 0.7], fov: 40,
     about: { zh: '收銀櫃檯：收銀機、平板、刷卡機、服務鈴', ja: 'レジカウンター：レジ、タブレット、カード端末、呼び鈴', en: 'The till counter: register, tablet, card reader, bell' } },
   { id: 'genkan', zh: '玄關', ja: '玄関', en: 'Entrance', anchor: 'look-door', back: 4.4, up: 3.2, shift: [-1.5, 0], from: [0.4, 0.92], fov: 45,
-    about: { zh: '入口：門簾、魚燈、鞋櫃、招財貓台', ja: '入口：暖簾、魚の提灯、下駄箱、招き猫の台', en: 'The entrance: noren, fish lanterns, shoe rack, lucky cats' } },
+    about: { zh: '入口：門簾、魚燈、鞋櫃、招財貓台', ja: '入口：暖簾、魚の提灯、下駄箱、招き猫の台', en: 'The entrance: noren, fish lantern, shoe rack, lucky cats' } },
   { id: 'altar', zh: '小神龕', ja: '神棚', en: 'Shrine', anchor: 'look-altar', back: 2.3, up: -0.3, aimUp: 0.4, shift: [0, 0.5], fov: 33,
     about: { zh: '神棚與供桌：點御神酒供酒，可招來更多客人', ja: '神棚と供え台：御神酒を供えると客が増える', en: 'The household shrine: offer sake to bring more customers' } },
   { id: 'window', zh: '窗口', ja: '丸窓', en: 'Window', anchor: 'look-window', back: 3.0, up: 0.5, shift: [-0.73, 0.53], faceOn: true, fov: 40,
@@ -62,20 +62,24 @@ export const VIEW_SPOTS: ViewSpot[] = [
     about: { zh: '男女廁所的拉門與洗手台', ja: '男女のお手洗いの引き戸と手洗い', en: 'The toilets: sliding doors and wash basins' } },
   { id: 'back', zh: '流理台', ja: '流し台', en: 'Sink', anchor: 'look-sink', back: 4.4, up: 4.6, shift: [0, 0.5], aimUp: 0.45, faceOn: true, fov: 40,
     about: { zh: '流理台：水槽、瀝水籃、碗盤架與冷凍櫃', ja: '流し台：シンク、水切りかご、食器ラックと冷凍庫', en: 'The sink: basin, draining basket, dish racks and freezer' } },
+  // (item 1714, the owner's 「0為倉庫」: the stock room behind its noren, its shelves of stock, the rice sacks and the stocker at work: the
+  // tenth view, key 0 (the owner's eyes moved to the key left of 1, in the top-down view's stead); framed from over its noren's side, high,
+  // into the room's middle (its noren hangs at its doorway's top, the room behind the drink fridges: aimed 2.8 in and 1.3 along from it,
+  // 2.3 down to its floor): its cartons, the cloths on their hooks, the crates (tests/e2e/_store1714b.mjs, outside git: six framings tried))
+  { id: 'store', zh: '倉庫', ja: '倉庫', en: 'Stockroom', anchor: 'look-store', shift: [-2.8, -1.3], aimUp: -2.3, from: [0.6, 0.8], back: 4.2, up: 4.2, fov: 38,
+    about: { zh: '倉庫：貨架上的庫存、米袋，倉儲在這裡補貨', ja: '倉庫：棚の在庫と米袋、在庫係がここで補充する', en: 'The stockroom: stock on its shelves, rice sacks, where the stocker restocks' } },
+  // (item 1714, the owner's 「換成老闆視角」 at the top-down view's line in the eye's list: the owner's eyes on the key left of 1 (`), the
+  // top-down view (item 181) gone from the list)
   { id: 'boss', zh: '老闆', ja: '店主', en: 'Owner', anchor: 'BossFollow', follow: true,
     about: { zh: '老闆的第一人稱：從他的眼睛看出去；W／S 前進後退、A／D 轉身、空白鍵跳，放開一陣子他會走回爐前', ja: '店主の目線：W／S で前後に歩き、A／D で向きを変え、スペースでジャンプ。しばらく放すと持ち場に戻る', en: 'Through the owner’s eyes: W/S walk, A/D turn, Space jumps; let go a while and he goes back to his fire' } },
-  // (the owner's, item 181, 2026-11-15: "a new view, its key `, from 90 degrees, straight down": the whole shop from right above it, the bar's
-  // length across the screen; a long lens, so the walls and what stands up lean out as little as can be)
-  { id: 'top', zh: '俯視', ja: '真上', en: 'Top-down', fov: 32,
-    about: { zh: '從正上方往下看整間店（90 度）', ja: '真上から店全体を見下ろす（90 度）', en: 'The whole shop from straight above (90°)' } },
   // (the staff room upstairs (item 325, the owner's, 2026-11-18: 「捏個2F小房間，會切換場景，可以上樓去」): up the stair behind the staff
   // door, a scene of its own (shops/grill/DormRoom), seen from its open front as a doll's house is)
   { id: 'upstairs', zh: '二樓', ja: '二階', en: 'Upstairs', anchor: 'look-dorm', back: 11, up: 6.2, faceOn: true, fov: 40, lazy: true,
     about: { zh: '二樓員工休息室兼宿舍：老闆與二廚住這裡，員工休息時上來喝茶', ja: '二階の休憩室兼寮：店主と二番手が住み、スタッフが休憩に上がる',
       en: 'The staff room upstairs: the owner and the sous chef live here; the crew come up for a break' } },
 ]
-/** the key that brings each view up (its place in the list): 1 to 9, 0 the tenth (the owner's eyes), and ` the top-down one */
-export const viewKey = (i: number) => (VIEW_SPOTS[i]?.id === 'top' ? '`' : VIEW_SPOTS[i]?.id === 'upstairs' ? '2F' : i === 9 ? '0' : String(i + 1))
+/** the key that brings each view up (its place in the list): 1 to 9, 0 the tenth (the stockroom, item 1714), ` the owner's eyes */
+export const viewKey = (i: number) => (VIEW_SPOTS[i]?.id === 'boss' ? '`' : VIEW_SPOTS[i]?.id === 'upstairs' ? '2F' : i === 9 ? '0' : String(i + 1))
 
 export const viewName = (v: ViewSpot, lang: Lang) => (lang === 'ja' ? v.ja : lang === 'en' ? v.en : v.zh)
 

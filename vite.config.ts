@@ -95,13 +95,63 @@ function assetHashes(): Record<string, string> {
   return out
 }
 
+/**
+ * (item 1570) In development only, the game's own modules served without a source map. A hot update (another window's work merged into
+ * main, the owner's page taking it) has the browser load a fresh copy of each module it touches, and every copy before is kept for good (a
+ * page's module map never lets one go), its whole text with it. Vite wrote each module's map onto its end, the original source in it and
+ * all of it in base64: two thirds of the text (GuestBar3D.tsx served as 3.08 MB, 2.1 MB of it the map). A hot update of GuestBar3D.tsx
+ * left 4.9 MB on the page for good, 2.4 without its map; Roasting.tsx 2.7 and 2.1 (the heap after a forced collection, the same page
+ * taking each twice as served and twice so: tests/e2e/_hotmap1570.mjs, out of git); the owner's page took 395 hot updates in a day
+ * (GuestBar3D.tsx 113 of them, Roasting.tsx 89, Boss.tsx 85), and showed a 652 MB heap. Without the maps the developer tools show the served
+ * code, not the .tsx; the probes' profiles and stack traces were in the served code's lines already (`DEV_MAPS=1 npm run dev` serves them
+ * with their maps again, for a stepping through the .tsx). Not in the tests (vitest's traces are mapped back to the source through them)
+ * nor in the build.
+ */
+function noDevMaps(): Plugin {
+  return {
+    name: 'no-dev-maps',
+    enforce: 'post',
+    apply: (_, env) => env.command === 'serve' && env.mode !== 'test' && !process.env.VITEST && process.env.DEV_MAPS !== '1',
+    transform(code, id) {
+      const file = id.split('?')[0]
+      if (file.includes('/node_modules/') || !/\/src\/.+\.[cm]?[jt]sx?$/.test(file)) return null
+      // ({ mappings: '' }: the map dropped, and Vite's own fallback map (the code again, as its source) not written in its place either)
+      return { code, map: { mappings: '' } }
+    },
+  }
+}
+
 // https://vite.dev/config/
 // GitHub Pages serves the site from https://<user>.github.io/<repo>/: built on GitHub, the repo's own name (so the site
 // works whatever the repo's called); built here, and in `vite preview`, GrilledFishBusiness
 const REPO = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'GrilledFishBusiness'
+/**
+ * The speaker's songs (item 1682): what sound files are in public/music/, as music/list.json, so a song put in the folder is on the speaker's
+ * list without a line of code. Read afresh at each ask while developing (a song dropped in is there the next time the speaker's pointed at);
+ * written into the build as it is then. Only the names: which are songs, and their order, are game/world/playlist's.
+ */
+function musicList(): Plugin {
+  const dir = fileURLToPath(new URL('./public/music', import.meta.url))
+  const files = () => { try { return readdirSync(dir).filter((f) => statSync(join(dir, f)).isFile() && f !== 'list.json') } catch { return [] } }
+  return {
+    name: 'music-list',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!(req.url ?? '').split('?')[0].endsWith('/music/list.json')) return next()
+        res.setHeader('Content-Type', 'application/json')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(JSON.stringify(files()))
+      })
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'music/list.json', source: JSON.stringify(files()) })
+    },
+  }
+}
+
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? `/${REPO}/` : '/',
-  plugins: [react(), blenderBridge(), bootLook()],
+  plugins: [react(), blenderBridge(), bootLook(), noDevMaps(), musicList()],
   // (the game's version, shown on the about tab: up 0.01 with every push to main, gameVersion above)
   // (and, built, each model's and picture's content hash: scene/render/assetVersions)
   define: { __GAME_VERSION__: JSON.stringify(gameVersion()), __ASSET_HASH__: JSON.stringify(command === 'build' ? assetHashes() : {}) },

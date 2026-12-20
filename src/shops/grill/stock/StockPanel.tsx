@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { BOX_LOW, BOX_SHEETS, TISSUE, TISSUE_PACK } from '@/game/stock/tissues'
 import { ROLL, SOAP, SOAP_FULL, SOAP_REFILL_AT, TOWEL, TOWEL_FULL, TOWEL_REFILL_AT, WASHROOM_PACKS } from '@/game/guests/washroom'
 import { ROLL_LOW } from '@/game/stock/stocker'
@@ -27,18 +27,23 @@ import { GRILL_SEATS, KAKUBAT, onPrinter, PLATE_COUNT, PRINTER, SERVICE, tissues
 import { WARE_ALL, type WareKind } from '@/game/service/ware'
 import { DrinkStockBody } from './DrinkStockPanel'
 import { frostSound, usePanelSound } from '@/ui/kit/uiSound'
+import type { GlyphId } from '@/ui/art/glyphs'
 
 /** the stock panel's tabs: the freezer, the fridge (the cupboards' under the cook table), the larder at room temperature, the drinks, and what
- * isn't food (the charcoal) */
+ * isn't food (the charcoal); each with its picture before its name (item 1610, the owner's 「Button 都要加入 icon」): a snowflake, the fridge's
+ * two doors, a sack tied at its neck, a bottle, a bowl and its chopsticks, the supplies' box */
 export type StockTab = Storage | 'drinks' | 'tableware' | 'supplies'
-const TABS: { id: StockTab; zh: string; ja: string; en: string }[] = [
-  { id: 'frozen', zh: '冷凍櫃', ja: '冷凍庫', en: 'Freezer' },
-  { id: 'chilled', zh: '冷藏櫃', ja: '冷蔵庫', en: 'Fridge' },
-  { id: 'ambient', zh: '常溫區', ja: '常温', en: 'Larder' },
-  { id: 'drinks', zh: '飲料', ja: 'ドリンク', en: 'Drinks' },
-  { id: 'tableware', zh: '餐具', ja: '食器', en: 'Tableware' },
-  { id: 'supplies', zh: '耗材', ja: '消耗品', en: 'Supplies' },
+const TABS: { id: StockTab; zh: string; ja: string; en: string; icon: GlyphId }[] = [
+  { id: 'frozen', zh: '冷凍櫃', ja: '冷凍庫', en: 'Freezer', icon: 'snow' },
+  { id: 'chilled', zh: '冷藏櫃', ja: '冷蔵庫', en: 'Fridge', icon: 'fridge' },
+  { id: 'ambient', zh: '常溫區', ja: '常温', en: 'Larder', icon: 'sack' },
+  { id: 'drinks', zh: '飲料', ja: 'ドリンク', en: 'Drinks', icon: 'bottle' },
+  { id: 'tableware', zh: '餐具', ja: '食器', en: 'Tableware', icon: 'bowl' },
+  { id: 'supplies', zh: '耗材', ja: '消耗品', en: 'Supplies', icon: 'box' },
 ]
+
+/** (item 1610) the three restocks' pictures: up to the average, five more of each, everything filled */
+const RESTOCK_ICON: Record<Restock, GlyphId> = { avg: 'arrowU', each: 'plus', full: 'box' }
 
 /** each seasoning's picture as the panel draws it: its own vessel (ui/SeasoningArt) */
 function SeasonIcon({ k }: { k: Seasoning }) {
@@ -74,6 +79,9 @@ type Props = {
   /** each food's lots, as bought (game/lots): the card shows how many portions are at each freshness */
   lots?: Record<string, Lot[]>
   cash: number
+  /** (item 1645) what may be spent on stock, past nought on the suppliers' credit (game/money/economy's stockBudget): the tabs' buttons go
+   * by it, the cash shown at the top as it is */
+  budget?: number
   /** what one costs to buy in (a food's portion, a seasoning's dose) */
   unitCost: (id: string) => number
   /** researching at the grill: a click on a food takes one out to try, a right-click puts one back */
@@ -108,6 +116,8 @@ type Props = {
  */
 export function StockPanel(p: Props) {
   const { lang, tab, onTab, cash, onClose } = p
+  // (item 1645: the tabs' buttons by what may be spent on stock, on credit past nought)
+  const buyP = p.budget === undefined ? p : { ...p, cash: p.budget }
   // (the crate and the sack move while it's open: the fire, the chef)
   const [, tick] = useState(0)
   useEffect(() => {
@@ -183,12 +193,12 @@ export function StockPanel(p: Props) {
             return (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`stock-tab is-${t.id}${tab === t.id ? ' is-on' : ''}`}
                 onClick={() => onTab(t.id)}>
-                {tl(lang, t.zh, t.ja, t.en)}{n > 0 && <i aria-label={tl(lang, `${n} 樣缺貨`, `${n}品切れ`, `${n} out`)}>{n}</i>}
+                <Glyph id={t.icon} size={14} />{tl(lang, t.zh, t.ja, t.en)}{n > 0 && <i aria-label={tl(lang, `${n} 樣缺貨`, `${n}品切れ`, `${n} out`)}>{n}</i>}
               </button>
             )
           })}
         </nav>
-        {tab === 'drinks' ? <DrinkStockBody lang={lang} /> : tab === 'supplies' ? <Supplies {...p} /> : tab === 'tableware' ? <Tableware lang={lang} /> : <Foods {...p} zone={tab} foods={foods} />}
+        {tab === 'drinks' ? <DrinkStockBody lang={lang} /> : tab === 'supplies' ? <Supplies {...buyP} /> : tab === 'tableware' ? <Tableware lang={lang} /> : <Foods {...buyP} zone={tab} foods={foods} />}
       </section>
     </>,
     document.body,
@@ -207,6 +217,33 @@ function Waters({ id, lang }: { id: string; lang: Lang }) {
 }
 
 /** a food tab: the food kept there, and the seasonings kept there; its foot, what's out to try (researching) and the three ways to restock */
+/**
+ * (item 1695) A card's stock, read at a glance: the count big, what it means beside it (out, under the usual stock, enough, no more room), a bar
+ * filled to the usual stock it's topped up to (full once there's that much, its colour the same meaning), and under it the cost and that usual
+ * stock, so the bar says what it's against. One line each, never wrapped (FitLine where the words run long).
+ */
+type MeterState = 'out' | 'low' | 'ok' | 'full'
+const METER_SAYS: Record<MeterState, [string, string, string]> = {
+  out: ['缺貨', '品切れ', 'Out'], low: ['偏少', '少なめ', 'Low'], ok: ['夠用', '十分', 'OK'], full: ['滿載', '満杯', 'Full'],
+}
+function StockMeter({ lang, have, par, state, unit, cost }: { lang: Lang; have: number; par: number; state: MeterState; unit: string; cost: ReactNode }) {
+  return (
+    <span className={`chiller-stock is-${state}`} aria-hidden="true">
+      <span className="chiller-stock-row">
+        <span className="chiller-stock-label">{tl(lang, '庫存', '在庫', 'Stock')}</span>
+        <b className="chiller-stock-num">{have}</b>
+        {unit && <span className="chiller-stock-unit">{unit}</span>}
+        <span className="chiller-stock-tag">{tl(lang, ...METER_SAYS[state])}</span>
+      </span>
+      <span className="chiller-stock-bar"><i style={{ width: `${Math.min(100, (have / Math.max(1, par)) * 100)}%` }} /></span>
+      <span className="chiller-stock-foot">
+        {cost}
+        <small>{tl(lang, `平常備 ${par}`, `通常 ${par}`, `Usual ${par}`)}</small>
+      </span>
+    </span>
+  )
+}
+
 function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
   const { lang, zone, stock, cash, research } = p
   const [nudge, setNudge] = useState<{ id: string; k: number } | null>(null)
@@ -254,19 +291,12 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
         {/* (its English under it, for the Chinese and Japanese: in English it'd only say the name again, so its line's left blank, the card
             as tall as the others) */}
         {x.en && <span className="chiller-bin-en" lang="en" aria-hidden={lang === 'en' || undefined}>{lang === 'en' ? ' ' : stockLabelOf(x.id, 'en')?.name ?? x.en}</span>}
-        {/* (the bar is how full its room is, said over it (the owner's: a green bar with nothing to say what it was, taken for the freshness
-            under it): its stock against STOCK_CAP, 滿載 once it's full; orange while it's under the usual stock (PAR)) */}
-        <span className={`chiller-cap${full ? ' is-full' : ''}`} aria-hidden="true">
-          <span className="chiller-cap-row">
-            <span>{tl(lang, '庫存容量', '在庫容量', 'Room')}</span>
-            <em>{full && <b>{tl(lang, '滿載', '満杯', 'Full')}</b>}{have}/{STOCK_CAP}</em>
-          </span>
-          <span className={`chiller-level${out ? ' is-zero' : have < par ? ' is-low' : ''}`}><i style={{ width: `${Math.min(100, (have / STOCK_CAP) * 100)}%` }} /></span>
-        </span>
-        <span className="chiller-bin-info" aria-hidden="true">
-          <b className={out ? 'is-zero' : ''}>{tl(lang, '庫存', '在庫', 'Stock')} <em>{have}</em>{pack > 1 && tl(lang, '份', '人前', '')}</b>
-          <small title={pack > 1 ? tl(lang, `一袋 ${pack} 份`, `1袋 ${pack}人前`, `${pack} a bag`) : undefined}>{tl(lang, '成本', '原価', 'Cost')} <em>{cost * pack}</em></small>
-        </span>
+        {/* (item 1695, the owner's 「庫存呈現不是很清楚」: the count said twice (庫存容量 3/100 over its bar, 庫存 3 under it), small, the bar
+            against the room of 100 all but empty whatever's in: now one line, the count big with what it means beside it (out, low, enough,
+            full), the bar against the usual stock (PAR) it's filled up to, and that usual stock said under it with the cost) */}
+        <StockMeter lang={lang} have={have} par={par} state={out ? 'out' : full ? 'full' : have < par ? 'low' : 'ok'}
+          unit={pack > 1 ? tl(lang, '份', '人前', '') : tl(lang, '份', '個', '')}
+          cost={<small title={pack > 1 ? tl(lang, `一袋 ${pack} 份`, `1袋 ${pack}人前`, `${pack} a bag`) : undefined}>{tl(lang, '成本', '原価', 'Cost')} <em>{cost * pack}</em></small>} />
         {!out && !keepsDry(x.id) && (
           <span className={`chiller-fresh is-${grade}`} aria-hidden="true" title={grade === 'spoiled'
             ? tl(lang, `鮮度 ${f}%：已經壞了，不可食用（做出來很難吃，客人吃了容易拉肚子）`, `鮮度 ${f}%：傷んでいて食べられない（まずく、客がお腹を壊しやすい）`, `Freshness ${f}%: spoiled, not fit to eat (it tastes bad, and may well upset a customer's stomach)`)
@@ -325,11 +355,8 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
     return (
       <div key={id} className={`chiller-bin season-bin is-still${out ? ' is-out' : ''}`} aria-label={`${supplyName(id, lang)}，${tl(lang, '庫存', '在庫', 'Stock')} ${have}`}>
         <span className="chiller-bin-head"><FoodArt id={look.art} store={look.store} band /><FitLine className="chiller-bin-name">{supplyName(id, lang)}<Waters id={look.art} lang={lang} /></FitLine></span>
-        <span className={`chiller-level${out ? ' is-zero' : have < par / 3 ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (have / par) * 100)}%` }} /></span>
-        <span className="chiller-bin-info" aria-hidden="true">
-          <b className={out ? 'is-zero' : ''}>{tl(lang, '剩', '残り', 'Left')} <em>{have}</em>{unit}</b>
-          <small>{tl(lang, ...look.each)} <em>{unitCost}</em></small>
-        </span>
+        <StockMeter lang={lang} have={have} par={par} state={out ? 'out' : have < par / 3 ? 'low' : 'ok'} unit={unit.trim()}
+          cost={<small>{tl(lang, ...look.each)} <em>{unitCost}</em></small>} />
         <span className="chiller-buy season-buy">
           <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`} title={tl(lang, `叫 10${unit.trim()}`, `10${unit.trim()}仕入れる`, 'Order 10')} onClick={buy(10)}>+10</span>
           <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
@@ -350,11 +377,8 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
     return (
       <div key={id} className={`chiller-bin season-bin is-still${out ? ' is-out' : ''}`} aria-label={`${supplyName(id, lang)}，${tl(lang, '庫存', '在庫', 'Stock')} ${have}`}>
         <span className="chiller-bin-head"><SeasonIcon k={k} /><FitLine className="chiller-bin-name">{supplyName(id, lang)}</FitLine></span>
-        <span className={`chiller-level${out ? ' is-zero' : have < SEASON_PAR / 3 ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${Math.min(100, (have / SEASON_PAR) * 100)}%` }} /></span>
-        <span className="chiller-bin-info" aria-hidden="true">
-          <b className={out ? 'is-zero' : ''}>{tl(lang, '剩', '残り', 'Left')} <em>{have}</em>{tl(lang, ' 份', '回', '')}</b>
-          <small>{tl(lang, '每份', '1回', 'Each')} <em>{cost}</em></small>
-        </span>
+        <StockMeter lang={lang} have={have} par={SEASON_PAR} state={out ? 'out' : have < SEASON_PAR / 3 ? 'low' : 'ok'} unit={tl(lang, '份', '回', '')}
+          cost={<small>{tl(lang, '每份', '1回', 'Each')} <em>{cost}</em></small>} />
         <span className="chiller-buy season-buy">
           <span role="button" tabIndex={-1} className={`chiller-btn${can(10) ? '' : ' is-off'}`} title={tl(lang, '叫 10 份', '10回分仕入れる', 'Order 10')} onClick={buy(10)}>+10</span>
           <span role="button" tabIndex={-1} className={`chiller-btn chiller-fill${can(need) ? '' : ' is-off'}`}
@@ -401,13 +425,13 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
               : tl(lang, '點食材拿一份到砧板試做（右鍵放回）', '食材をクリックで一つ取り出して試作（右クリックで戻す）', 'Click an ingredient to put one on the board to try (right-click to put back)')}
           </p>
         )}
-        {research && count > 0 && <button type="button" className="clear" onClick={p.onClear}>{tl(lang, '全部放回', '全部戻す', 'Put all back')}</button>}
+        {research && count > 0 && <button type="button" className="clear" onClick={p.onClear}><Glyph id="undo" size={13} className="is-lead" />{tl(lang, '全部放回', '全部戻す', 'Put all back')}</button>}
         <span className="tally-buy">
           {([['avg', tl(lang, '補到平均', '平均まで補充', 'Up to average'), tl(lang, '低於平均的食材補到平均', '平均より少ないものを平均まで', 'Bring anything below average up to average')],
             ['each', tl(lang, '各補 5', '各 +5', '+5 each'), tl(lang, '每樣多 5 份', 'すべて5つずつ', '5 more of each')],
             ['full', tl(lang, '補滿', '満タン', 'Fill up'), tl(lang, `每樣補到 ${PAR} 份，調味料補到 ${SEASON_PAR} 份`, `すべて${PAR}まで（調味料は${SEASON_PAR}）`, `Everything up to ${PAR}, the seasonings to ${SEASON_PAR}`)]] as [Restock, string, string][]).map(([k, label, title]) => (
             <button key={k} type="button" className={`tally-restock is-${k}`} disabled={!p.restockCost[k] || cash < p.restockCost[k]} onClick={() => p.onRestock(k)} title={title}>
-              {label}{p.restockCost[k] > 0 && <small className="money">NT${p.restockCost[k].toLocaleString()}</small>}
+              <Glyph id={RESTOCK_ICON[k]} size={13} />{label}{p.restockCost[k] > 0 && <small className="money">NT${p.restockCost[k].toLocaleString()}</small>}
             </button>
           ))}
         </span>

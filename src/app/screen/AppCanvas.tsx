@@ -6,8 +6,9 @@ import { Crash } from '@/ui/screens/Crash'
 import { Canvas } from '@react-three/fiber'
 import { markDrawn } from '@/scene/render/flatGate'
 import * as THREE from 'three'
-import { RESUME_KEY } from '@/app/saved'
+import { RESUME_KEY, GAME_KEY } from '@/app/saved'
 import { keptForResume } from '@/game/system/resume'
+import { partsNow } from '@/game/system/savePoint'
 import { CAMERA_POSITION, CAMERA_FOV } from '@/app/camera'
 import { FramePacer } from '@/scene/render/FramePacer'
 import { DrawnProbe, SfxEar } from '@/app/sceneParts'
@@ -16,6 +17,7 @@ import { WorldBatch } from '@/scene/render/WorldBatch'
 import { DustPuffs } from '@/scene/effects/DustPuffs'
 import { NO_SCENE } from '@/scene/render/Later'
 import { Spills } from '@/shops/grill/kitchen/Spills'
+import { WetFloor } from '@/scene/effects/WetFloor'
 import { FpsMeter } from '@/scene/render/FpsMeter'
 import { Scene } from '@/app/Scene'
 import { CANDIDATES } from '@/game/staff/hiring'
@@ -37,6 +39,7 @@ import type { DevicePart } from '@/app/domains/device'
 import type { StagePart } from '@/app/domains/stage'
 import type { PrepPart } from '@/app/domains/prep'
 import type { OrdersPart } from '@/app/domains/orders'
+import { Glyph } from '@/ui/art/GameIcons'
 
 export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, shopDayPart, staffPart, guestsPart, ownerTillPart, skyPart, navigationPart, devicePart, stagePart, prepPart, ordersPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; tastingPart: TastingPart; panelsPart: PanelsPart; shopDayPart: ShopDayPart; staffPart: StaffPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; skyPart: SkyPart; navigationPart: NavigationPart; devicePart: DevicePart; stagePart: StagePart; prepPart: PrepPart; ordersPart: OrdersPart }) {
   const { lang, talk } = chatCore
@@ -66,7 +69,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
           {/* (the browser's asked to give it back (the lost event's default prevented): most often it does in a moment, and the view comes back by
               itself, the game going on; else a reload brings it back, the shop's money, stock and staff as they were) */}
           <p>{phone ? '手機的顯示記憶體不足，瀏覽器把 3D 畫面關掉了。' : '顯示卡記憶體不足或驅動程式重設，瀏覽器暫停了 3D 畫面。'}正在自動恢復……幾秒內沒有回來就會自動重新載入，接著現在的進度（錢、庫存、員工、菜單都會保留）。</p>
-          <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}>重新載入</button>
+          <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}><Glyph id="refresh" size={14} className="is-lead" />重新載入</button>
         </div>
       )}
       {NO_WEBGL && (
@@ -74,7 +77,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
           <b>這個瀏覽器現在打不開 3D 畫面</b>
           <p>多半是先前記憶體不足、3D 當掉過幾次，瀏覽器就暫時停用了這個網站的 3D（重新整理沒有用）。請把瀏覽器完全結束再打開：電腦按 ⌘Q（Mac）或關掉所有 Chrome 視窗，手機把 App 完全滑掉；還是不行就確認瀏覽器設定裡的「使用圖形加速」有開，或重開機。菜單一樣可以點。</p>
           <code>{webglReport()}</code>
-          <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}>重新載入</button>
+          <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}><Glyph id="refresh" size={14} className="is-lead" />重新載入</button>
         </div>
       )}
       <div className="canvas-layer" style={glLost || NO_WEBGL ? { visibility: 'hidden' } : undefined}
@@ -111,8 +114,9 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
               stepDown()                 // (and start lighter next time)
               setGlLost(true)
               // (the game as it is now, kept: if the browser doesn't give the view back in a few seconds the page is brought back, and goes on
-              // from here (game/resume))
-              try { sessionStorage.setItem(RESUME_KEY, keptForResume(resumeRef.current(), Date.now())) } catch { /* (not kept) */ }
+              // from here (game/resume); item 1671: with every other part of the progress as it is this moment (the drinks, the reviews, the
+              // day sheets...), this tab's only: what's kept between visits is still the last save point's, the two never mixed)
+              try { sessionStorage.setItem(RESUME_KEY, keptForResume({ ...resumeRef.current(), parts: partsNow('close', GAME_KEY) }, Date.now())) } catch { /* (not kept) */ }
               window.clearTimeout(lostTimer.current)
               lostTimer.current = window.setTimeout(() => window.location.replace(window.location.pathname + '?v=' + Date.now()), 4000)
             })
@@ -136,12 +140,14 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
           <DustPuffs />
           {/* (glass broken on the floor, its drink spilt round it, till it's swept up: in the scene's own frame) */}
           {!NO_SCENE && <Spills />}
+          {/* (item 1710: the boards wet where the mop's been, drying) */}
+          {!NO_SCENE && <WetFloor />}
           <FpsMeter />
           {!NO_SCENE && <Scene active={active} orders={orders} theme={theme} sky={sky} reducedMotion={reducedMotion}
             fire={fire} heat={heat} frame={frame} menuFolded={menuFolded} onOffFire={sceneOffFire}
             onEat={onEat} onNotice={sceneNotice}
             resetView={resetView} pins={viewMenu} view={view} onView={(v) => goView(v)} dorm={dorm} onDormDrawn={onDormDrawn} ai={ai} prep={prep} research={research} onOrder={sceneOrder} onAddCharcoal={addCharcoal} onSay={talk}
-            lang={lang} notes={notes} spotOn={spotOn && !opened[dish.id]} chefOf={chefOf} crowdOf={(id) => (staffOf(id, 'cashier').length ? 1 : 1.8) * (blessed ? 0.65 : 1)} blessed={blessed}
+            lang={lang} notes={notes} spotOn={spotOn && !opened[dish.id]} chefOf={chefOf} crowdOf={(id) => (staffOf(id, 'cashier').length || staffOf(id, 'manager').length ? 1 : 1.8) * (blessed ? 0.65 : 1)} blessed={blessed}
             omiki={omikiProp} onDrink={onDrink} onWalkOut={refund} onVisit={addVisit} entriesOf={entriesOf} onOrderEntry={onOrderEntry}
             guestsBy={guestsBy}
             crewOf={(id) => (id === dish.id ? crewNow : [])} onGuests={setShopGuests}

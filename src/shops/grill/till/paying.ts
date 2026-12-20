@@ -8,6 +8,7 @@ import { payTimes } from '@/game/money/till'
 import { manned, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
 import { printSlip, RECEIPT } from '@/game/money/receipts'
 import { cashierIn, PRINTER, setPrinter, SUPPLIES, TILL_STATE } from '@/shops/grill/bar'
+import { CREW_ROLES } from '@/game/world/shopState'
 
 /**
  * The payment now (`u` its own time from as they stepped up, below 0 nobody paying: TILL_STATE.k is the same with the scan's time out,
@@ -70,12 +71,24 @@ export const COUNTER_REST: Record<CounterSeat, { on: boolean; left: THREE.Vector
 }
 /** the cashiers on tonight, whose seat's whose (roasting/crewWalk, while they're on the list, in yet or not): the owner's is what's left of the two */
 export const COUNTER_CREW = keep(import.meta.hot, 'COUNTER_CREW', new Map<string, CounterSeat>())
+/** (item 1549) the manager's order just put through (app/domains/shopSim's rounds): his id and when (performance.now()); on the stool he's at the tablet to it
+ * at once (guestbar/register) */
+export const BUYING = keep(import.meta.hot, 'BUYING', { who: '', at: -1e9 })
 /** who's sat at the counter's places, for whose words are said there (a figure's id: '' nobody yet) */
 export const COUNTER_WHO = keep(import.meta.hot, 'COUNTER_WHO', { chair: '', stool: '', stoolAt: -1e9 })
 export const stoolIn = () => performance.now() - COUNTER_WHO.stoolAt < 800
+/** (item 1549) the manager sat at the counter just now (his id; '' he isn't): what comes in is looked over by him there */
+export const managerSat = () => (stoolIn() && CREW_ROLES.get(COUNTER_WHO.stool) === 'manager' ? COUNTER_WHO.stool
+  : cashierIn() && CREW_ROLES.get(COUNTER_WHO.chair) === 'manager' ? COUNTER_WHO.chair : '')
 /** when whoever's in the chair last asked to be let by (performance.now(): off with the shop open, sat till the stool's free, then on their way behind it,
  * no wider than one): whoever's on the stool gets down off it, done with what they're at (roasting/crewWalk, staff/Boss) */
 export const COUNTER_BY = { askedAt: -1e9 }
 export const askedBy = () => performance.now() - COUNTER_BY.askedAt < 300
+/** (item 1546; item 1413) how far out the low stool is (game/staff/counterCrew's stoolTuck: 0 in under the counter's top, as it's left with nobody on it .. 1
+ * out where it's sat on), and when someone's hand was last on it (performance.now()): whoever's to sit on it pulls it out and pushes it back in once they're off
+ * it (roasting/crewWalk, staff/Boss); guestbar/register draws it so. The chair's way off is beside it, so the one in the chair waits while it's being moved */
+export const TILL_STOOL_OUT = keep(import.meta.hot, 'TILL_STOOL_OUT', { k: 0, at: -1e9 })
+export const stoolBusy = () => performance.now() - TILL_STOOL_OUT.at < 300
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tillStool: TILL_STOOL_OUT })
 /** whether someone's sat who takes a payment by card, or one by cash (game/staff/counterCrew) */
 export const takesPay = (card: boolean) => manned(card ? 'card' : 'cash', cashierIn(), stoolIn())

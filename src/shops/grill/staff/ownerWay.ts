@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import type { Rect } from '@/game/kitchen/kitchenPath'
 import { BESIDE, type HandWay } from '@/game/staff/gateHands'
-import { besideWay, evenly, lengthOf, roomyWay, type Girth } from '@/game/staff/roomyWay'
+import { besideFelt, besideWay, drawnFor, evenly, lengthOf, roomBeside, roomFelt, roomOn, roomyWay, type Girth } from '@/game/staff/roomyWay'
 import { keep } from '@/game/system/hotKeep'
 import { BAR_GATES, BOSS_BED, COOK_NOTCH, GRILL_COUNTERS, GRILL_SCALE, gateOf, kitchenOf } from '@/shops/grill/bar'
 import { COOK_TABLE, fromBar } from '@/shops/grill/roasting/kitchen'
@@ -35,6 +35,11 @@ export function ownerSolids(solids: readonly Rect[], table: number, c0: P, c1: P
 const GIRTH: Girth = { free: 0.35, body: 0.215 }
 /** with less room than this either side of him (the bar's units: 0.50 m) there's none for his waddle */
 const WADDLE = 0.25
+/** (item 1646) how far out from his middle he is as he walks where his way's narrow, his waddle held (the bar's units: the towel at his waist 0.46 m
+ * out, turned a little toward the food waste bin as he went by it, his belly 0.40 at the prep counter's top; tests/e2e/_trips1476.mjs outside git),
+ * and how far off what's beside him he's drawn in to be where there's less room than that (game/staff/roomyWay's drawnFor; item 1678: drawn in, held
+ * still, his waddle, rock and sway, no narrower) */
+const SNUG = { half: 0.235, off: 0.01 } as const
 /** this near the first gate's middle (the bar's units) his way's left as it was: in between the warmer and the till counter's end, and through the
  * doorway (items 1034, 1452) */
 const AT_GATE = 0.65
@@ -143,6 +148,48 @@ function handsAlong(way: readonly P[], gate: P): HandWay | null {
   const world = (p: P) => f.localToWorld(fromBar(unflat(p))), o = world([0, 0]), along = world([1, 0]).sub(o), lay = world([0, 1]).sub(o)
   const inside = onFloorOf(), places = evenly(way, BESIDE.step / GRILL_SCALE).filter((p) => Math.hypot(p[0] - gate[0], p[1] - gate[1]) < AT_GATE / 2 || inside(p))
   const at = places.map(world), right = Math.sign(along.x * lay.z - along.z * lay.x)
-  return { x: Float32Array.from(at, (w) => w.x), z: Float32Array.from(at, (w) => w.z), by: besideWay(places, OWNER_WAY.solids, right, BESIDE.reach / GRILL_SCALE, WADDLE) }
+  return {
+    x: Float32Array.from(at, (w) => w.x), z: Float32Array.from(at, (w) => w.z), by: besideWay(places, OWNER_WAY.solids, right, BESIDE.reach / GRILL_SCALE, WADDLE),
+    // (item 1646: drawn in, held still, where it's narrower than he is)
+    snug: Float32Array.from(roomBeside(places, OWNER_WAY.solids), (r) => drawnFor(r - SNUG.off, SNUG.half)),
+  }
+}
+/**
+ * (item 1646) His turn-off on the kitchen's floor on his way to `to` (both the bar's frame): moved on toward that, as little as it takes, to be as far off
+ * what stands in the kitchen as the rest of his way across it's kept where there's room for that (GIRTH.free); as it was, the kitchen not looked at yet
+ */
+export function ownerTurn(turn: THREE.Vector3, to: THREE.Vector3): THREE.Vector3 {
+  const { solids } = OWNER_WAY
+  if (!solids.length) return turn
+  return unflat(roomOn(flat(turn), flat(to), solids, GIRTH.free)).setY(turn.y)
+}
+
+/** (item 1646) out on the floor, the shop's map's felt for beside his way every so far (the bar's units), a square half that across asked about each time */
+const FEEL = 0.02, FELT_AT = new THREE.Vector3()
+/**
+ * (item 1646) What's by his way out on the floor from the bar's first gate to the way in's door (`way`, the bar's frame, from the gate's middle), felt for on
+ * the shop's map at his hands' height (`taken`, the world's: bossBed's handsTaken), for his hands and how far he's drawn in as he goes along it
+ * (game/staff/gateHands' HandWay: RIGHT or LEFT where a hand hanging there would be in something, TIGHT where there's no room for his waddle, snug as
+ * across the kitchen), put on the end of `kitchen`'s (what's by his way across the kitchen as ownerWay's just laid it; null, none laid) as OWNER_WAY.hands.
+ * Where the kitchen's has it (by the gate) or it's on the kitchen's floor, not again; the door's own doorway has his hands from its leaves on (ownerHands'
+ * slideLane)
+ */
+export function floorHands(way: readonly THREE.Vector3[], taken: (w: THREE.Vector3, half: number) => boolean, kitchen: HandWay | null) {
+  const f = BOSS_BED.frame
+  if (!f || way.length < 2) return
+  f.updateWorldMatrix(true, false)
+  const world = (p: P) => f.localToWorld(fromBar(unflat(p))), o = world([0, 0]), along = world([1, 0]).sub(o), lay = world([0, 1]).sub(o)
+  const gate = flat(gateOf(GRILL_COUNTERS[0], BAR_GATES[0]).mid), inside = onFloorOf(), right = Math.sign(along.x * lay.z - along.z * lay.x)
+  const places = evenly(way.map(flat), BESIDE.step / GRILL_SCALE).filter((p) => Math.hypot(p[0] - gate[0], p[1] - gate[1]) >= AT_GATE / 2 && !inside(p))
+  if (!places.length) return
+  // (asked about some ten thousand times as his way's laid, as he sets off: the place on the world's floor straight from the bar's, as world() has it)
+  const felt = (x: number, z: number) => taken(FELT_AT.set(o.x + along.x * x + lay.x * z, o.y + along.y * x + lay.y * z, o.z + along.z * x + lay.z * z), (FEEL * GRILL_SCALE) / 2)
+  const by = besideFelt(places, felt, right, BESIDE.reach / GRILL_SCALE, WADDLE, FEEL)
+  const snug = Float32Array.from(roomFelt(places, felt, right, SNUG.half + FEEL, FEEL), (r) => drawnFor(r - SNUG.off, SNUG.half))
+  const at = places.map(world), was = kitchen
+  const n = was ? was.x.length : 0, x = new Float32Array(n + at.length), z = new Float32Array(n + at.length), all = new Uint8Array(n + at.length), sn = new Float32Array(n + at.length)
+  if (was) { x.set(was.x); z.set(was.z); all.set(was.by); if (was.snug) sn.set(was.snug) }
+  at.forEach((w, i) => { x[n + i] = w.x; z[n + i] = w.z; all[n + i] = by[i]; sn[n + i] = snug[i] })
+  OWNER_WAY.hands = { x, z, by: all, snug: sn }
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownerWay: OWNER_WAY })

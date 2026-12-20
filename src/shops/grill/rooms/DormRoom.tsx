@@ -1,15 +1,18 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PatternMat } from '@/scene/props/PatternMat'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import type { Look, Role } from '@/data/staff'
 import { commuteOf } from '@/game/staff/commute'
-import { CLIMB_S, downBeat, downLength, dormDoing, upBeat, upstairs } from '@/game/staff/dormLife'
+import { CLIMB_S, WALK_MPS, downBeat, downLength, dormDoing, upBeat, upstairs } from '@/game/staff/dormLife'
+import { UP_FUTONS } from '@/game/staff/bossBedUp'
 import { bedFit } from '@/game/staff/nightTogether'
 import { TV_FREE, nextChannel, pastimeOf, tvNow, tvSwitched, upstairsDoing, type DormDoing, type TvHold } from '@/game/staff/dormTv'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
+import { windowSlant } from '@/shops/grill/guestbar/windNow'
 import { COMPANION, SHOP, PREP_CREW, SPEAKERS } from '@/game/world/shopState'
+import { DORM_SAT } from '@/game/world/dormNow'
 import { BATH_BEAT, OWNER_BATH, afterBath, afterLength, bathBeat, bathDoor as doorBeat, bathOf, behindDoor, changePuff, inYukata, newBathNow, offBath,
   type AfterNow, type BathNow, type BathWay } from '@/game/staff/dormBath'
 import { GAME_SPEED } from '@/scene/kit/speed'
@@ -23,14 +26,25 @@ import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { StaffFigure, YUKATA_URLS } from '@/scene/people/StaffFigure'
 import { isFigureHit } from '@/scene/people/FigureHit'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { BATH_NIGHT, BOSS_BATH, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, UP_WITH, nameOver } from '@/shops/grill/bar'
-import { BossModel, setBossYukata } from '@/shops/grill/staff/Boss'
+import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
+import { BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, counterRoll, inNightwear, langNow, nodHead, setBossBare, setBossYukata } from '@/shops/grill/staff/Boss'
+import { drawFuton, useKeptFuton, type FutonParts } from '@/shops/grill/roasting/bossBed'
+import { putSpecs, specsAway, specsState, stepSpecs } from '@/shops/grill/staff/specsAside'
+import { lieTiltOf } from '@/game/staff/layFromHead'
+import { Html } from '@/scene/interact/Html'
+import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
+import type { CrewFace } from '@/scene/people/faceSheet'
+import { Typed } from '@/ui/kit/Typed'
+import { WAKE_SIT, WAKE_SPECS, gather as wakeGather, quiltBack, sitUp, stretchUp as wakeStretchUp, wakeBeat, wakeFace, wakeTotal } from '@/game/staff/bossWake'
+import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart, type TossNow } from '@/game/staff/sleepTurn'
+import { typeTimes } from '@/game/world/speechPace'
 import { knockSound, plipSound, slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import { TV_H, TV_SHOWS, TV_W, drawTv, tvBusy, type TvPicture } from './dormTvShows'
 import { doorAlong } from '@/shops/grill/kitchen/ServeCounter'
 import { getEdit } from '@/shops/grill/edit'
 import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
 import { warmLater } from '@/scene/render/Prewarm'
+import { FLASH_NOW } from '@/scene/effects/lightning'
 
 /**
  * The staff room upstairs (二樓員工休息室兼宿舍, blender/dorm.py; item 325, the owner's, 2026-11-18: 「然後捏個2F小房間，會切換場景，可以上樓
@@ -138,6 +152,9 @@ const wardrobeTip = (w: (typeof WARDROBE)[number]) => {
   return l.startsWith('ja') ? { title: w.ja, hint: 'クリック：店主の服を着替える' } : l.startsWith('en') ? { title: w.en, hint: "Click: change the owner's clothes" }
     : { title: w.zh, hint: '點一下：換老闆的衣服' }
 }
+/** (item 1640) how far the pointer may go between pressed and let go for it to be a click (px): further, a drag that turned the view round,
+ * begun and let go over the same thing (the closet, seen from behind the room, under a drag across), not a click on it */
+const CLICK_PX = 6
 /**
  * A thing of the room's the pointer can do something with (the stair down, the bath's door, the closet and the chest): pointed at, its tag
  * and the hand; clicked, `go`. Unless someone's in front of it (what the pointer meets first a person, scene/FigureHit): then it doesn't
@@ -161,9 +178,9 @@ function roomThing(tip: () => Parameters<typeof setTip>[0], go: () => void, alt?
     onPointerOver: point,
     onPointerMove: point,
     onPointerOut: () => { if (!on) return; on = false; document.body.style.cursor = ''; setTip(null) },
-    onClick: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on || behindSomeone(e)) return; go() },
+    onClick: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; go() },
     // (a right click, where it does something else (the television's next channel, items 612, 613))
-    ...(alt ? { onContextMenu: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on || behindSomeone(e)) return; alt() } } : {}),
+    ...(alt ? { onContextMenu: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; alt() } } : {}),
   }
 }
 /** a cook's figure here as big as in the shop (measured there: 1.646 of the world) */
@@ -171,6 +188,11 @@ const FIG_SCALE = 1.646 / DORM_SCALE
 /** the pieces shown or put away by what's going on: the table and its tea, the table folded away, each futon laid */
 const PIECES = /^Dorm(Table|TableAway|Bedding\d)$/
 const CAM_IN = new THREE.Vector3()
+/** (item 1640) pointed at only while the back wall it's on is there (three's ray goes through what's hidden): behind the room, that wall
+ * taken away, the stair and the room's things are pointed at through where the bathroom's door was */
+function rayWithWall(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
+  if (this.parent?.visible) THREE.Mesh.prototype.raycast.call(this, ray, hits)
+}
 
 /** asks the app's views for one (the stair up behind the staff door, the stair down here) */
 export const askView = (id: string) => window.dispatchEvent(new CustomEvent('jgs-view', { detail: id }))
@@ -199,10 +221,13 @@ function wayTo(m: Marks, to: THREE.Vector3, bed: boolean): THREE.Vector3[] {
 const STRIP_X = 0.72, OFF_Z = 0.5, ONTO = { x: 0.2, z: 0.95 }, FEET_Z = 1.08
 const toFutons = (top: THREE.Vector3) => [new THREE.Vector3(STRIP_X, top.y, top.z), new THREE.Vector3(STRIP_X, top.y, OFF_Z),
   new THREE.Vector3(ONTO.x, top.y, ONTO.z)]
-/** (item 1244) a futon laid out, from its pillow's end mark (blender/dorm.py: the mark at Z0 + 0.8, on the mattress's top): its quilt from
- * Z0 + 0.98 to Z0 + 2.58 along, 1.04 across, its top FLOOR + 0.16, 9 cm over the mark's; the mattress under it from Z0 + 0.55 to Z0 + 2.55,
- * 1.0 across (its pillow's end out from under the quilt) */
-const QUILT_ON = { from: 0.18, to: 1.78, half: 0.52, top: 0.09 }, MATTRESS_ON = { from: -0.25, to: 1.75, half: 0.5 }
+/** (item 1244) a futon laid out, from its pillow's end mark (blender/dorm.py's DormBed, on the mattress's top): item 1674, the owner's set
+ * (roasting/bossBed's, laid as UP_FUTON has it: its foot 1.057 along from the mark): its quilt folded at its foot (a third of its 0.74, 0.78
+ * across, 12 cm over the mark as folded), its mattress from 0.193 back of the mark to its foot, 0.62 across. (The room's own were 1.0 by 2.0,
+ * their quilt from 0.18 to 1.78 along) */
+const QUILT_ON = { from: 0.81, to: 1.057, half: 0.39, top: 0.12 }, MATTRESS_ON = { from: -0.193, to: 1.057, half: 0.31 }
+/** (item 1674) the quilt's width (its own units: blender/futon.py's FutonKake), to let it out over two */
+const KAKE_W = 0.78
 /** how far into a futon laid at `b` (x, z) is, its quilt and its mattress (outside them: less than 0, by so much) */
 const intoQuilt = (b: THREE.Vector3, x: number, z: number) => Math.min(QUILT_ON.half - Math.abs(x - b.x), z - (b.z + QUILT_ON.from), b.z + QUILT_ON.to - z)
 const intoMattress = (b: THREE.Vector3, x: number, z: number) => Math.min(MATTRESS_ON.half - Math.abs(x - b.x), z - (b.z + MATTRESS_ON.from), b.z + MATTRESS_ON.to - z)
@@ -350,86 +375,11 @@ function bathPlace(b: BathNow, there: THREE.Vector3[], tubY: number, at: THREE.V
 /** (the owner's figure up here for his bath, walking: OwnerBeside leaves him to it till he's lain down by her (item 637)) */
 const OWNER_UP = { walking: false }
 
-/**
- * The quilt over one asleep (item 474, the owner's 「棉被被拉開的時候破圖了」: it was a rounded box with the futon's picture laid whole on each
- * of its faces, the white crosses drawn out into streaks down its sides and round its edges, popping in and out): a cover laid over the one
- * under it, high over the chest, a little lower over the legs, rising again over the feet, falling at its sides over the futon's edges and
- * tucked at the shoulders; the picture laid over it from above, as the cloth is, once across it, so nothing's drawn out. Its feet's end at
- * its origin, the rest toward -z (the shoulders), so it gathers toward the feet as it's pushed back (QUILT_L long, QUILT_W wide)
- */
-const QUILT_W = 1.04, QUILT_L = 1.25
-/**
- * (item 1373, after the owner's quilt, item 1357: 「棉被應該都是白邊，然後棉被是"魚"的花紋。」) its print the room's quilts' (blender/dorm.py's,
- * the picture repeating every QUILT_TILE: white kasuri marks on the blue, small flowers on the pink, item 1384's 「棉被花紋改回原本樣式」 (item
- * 1373 had them white fish, repeating every 0.48)): laid on by how far over its surface each point is, across from its middle and
- * along from its feet, the marks as big as on the quilt it lies over and not drawn out down its sides or its feet's end (laid on from above,
- * the print ran down its steep sides in streaks; laid along by its length, down its feet's end, three times as long). White (its second
- * group, the sheet's cloth, the room's DormSheet, as the quilt laid out under it is round its edges): its first row, at the shoulders, its
- * collar (8.9 cm, its end rising to them), and down each side a hem, from where that quilt's top meets it to its edge: under that one's top
- * all along, but where it showed past its rounded edge, the print down beside the mattress (the points on the line its edge was drawn on)
- */
-const QUILT_TILE = 0.8
-const QUILT_GEO = (() => {
-  const NX = 12, NZ = 14, pos: number[] = [], uv: number[] = [], idx: number[] = [], white: number[] = []
-  const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-  const height = (u: number, v: number) => {
-    // (across: full over the middle, down over the sides; along: the chest, the legs a little lower, the feet; down at both ends)
-    const across = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 3.2)), 0.5)
-    const body = v < 0.5 ? 1 : v < 0.82 ? 0.9 + 0.02 * Math.sin(((v - 0.5) / 0.32) * Math.PI) : 0.95
-    const ends = 0.35 + 0.65 * smooth(0, 0.08, v) * smooth(1, 0.94, v)
-    // (as high over the chest as the one under it (their apron's front came through at 0.26 over the futon))
-    return -0.06 + 0.4 * across * body * ends
-  }
-  // (each row's points across, and between its last two either side one where the line from the one to the other comes down to 5 mm over
-  // the quilt laid out's top (QUILT_ON.top over the mark, this set 2 cm over it: quiltAt): the hem's edge, so where the two meet it's white
-  // on white (the print met that one's top at a slant, its edge in teeth); where the row's lower than that all its last quad's the hem)
-  const IN = 1 - 2 / NX, EDGE = QUILT_ON.top - 0.02 + 0.005, NC = NX + 3
-  for (let j = 0; j <= NZ; j++) {
-    const v = j / NZ, row: number[][] = [], hi = height(IN, v), lo = height(1, v)
-    for (let i = 0; i <= NX; i++) { const u = (i / NX) * 2 - 1; row.push([u * (QUILT_W / 2), height(u, v)]) }
-    const cut = THREE.MathUtils.clamp((hi - EDGE) / (hi - lo), 0.01, 0.99)
-    const on = (a: number[], b: number[]) => [a[0] + (b[0] - a[0]) * cut, a[1] + (b[1] - a[1]) * cut]
-    for (const [x, y] of [row[0], on(row[1], row[0]), ...row.slice(1, NX), on(row[NX - 1], row[NX]), row[NX]]) pos.push(x, y, -QUILT_L + v * QUILT_L)
-  }
-  // (how far over the surface each point is: along each row from its middle, either way; along each column from the feet (its last row))
-  const gap = (a: number, b: number) => Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1], pos[a * 3 + 2] - pos[b * 3 + 2])
-  const up: number[] = [], MID = (NC - 1) / 2
-  for (let i = 0; i < NC; i++) {
-    up[NZ * NC + i] = 0
-    for (let j = NZ - 1; j >= 0; j--) up[j * NC + i] = up[(j + 1) * NC + i] + gap((j + 1) * NC + i, j * NC + i)
-  }
-  for (let j = 0; j <= NZ; j++) {
-    const row = j * NC, s: number[] = []
-    s[MID] = 0
-    for (let i = MID + 1; i < NC; i++) s[i] = s[i - 1] + gap(row + i - 1, row + i)
-    for (let i = MID - 1; i >= 0; i--) s[i] = s[i + 1] - gap(row + i + 1, row + i)
-    for (let i = 0; i < NC; i++) uv.push(0.5 + s[i] / QUILT_TILE, up[row + i] / QUILT_TILE)
-  }
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NC - 1; i++) {
-    const a = j * NC + i, b = a + 1, c = a + NC, d = c + 1
-    ;(j === 0 || i === 0 || i === NC - 2 ? white : idx).push(a, c, b, b, c, d)
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  g.setIndex([...idx, ...white])
-  g.addGroup(0, idx.length, 0)
-  g.addGroup(idx.length, white.length, 1)
-  g.computeVertexNormals()
-  return g
-})()
-/** (item 1373) the quilts over those asleep, the blue and the pink: each its print and its collar's white (QUILT_GEO's two groups) */
+/** (item 1373) the quilts over those asleep, the blue and the pink: each its print and its collar's white; item 1674: their print on the owner's set's quilt (FutonSet) */
 const quiltsOf = (byName: (n: string) => THREE.Material | null) => ['DormFutonBlue', 'DormFutonPink'].map((n) => {
   const print = byName(n), white = byName('DormSheet')
   return print && white ? [print, white] : null
 })
-/** the quilt where one lies at `spot`, as far drawn up over them as `f` (0 gathered at the feet .. 1 up to the shoulders) */
-function quiltAt(q: THREE.Object3D, spot: THREE.Vector3, f: number) {
-  q.position.set(spot.x, spot.y + 0.02, spot.z + 0.25 + QUILT_L)
-  // (pushed back, folded over on itself at the feet: shorter, a little higher; not a sheet stood on end)
-  q.scale.set(1, 1 + 0.25 * (1 - f), 0.4 + 0.6 * f)
-}
-
 /**
  * One who lives in, up here as the clock and the shop have them (game/dormLife): coming up the stair and across to their place, sat at the
  * table or asleep in their futon under a quilt drawn up to the shoulders, or up and off down the stair as the shop opens.
@@ -528,7 +478,10 @@ function poseOf(was: Pose, moving: boolean, seated: boolean, asleep: boolean, pl
   return { moving, seated, asleep, playing, laugh, doing, yukata, soak }
 }
 const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: Living; k: number; marks: Marks; open: boolean; quilt: THREE.Material[] | null; off: boolean }) {
-  const g = useRef<THREE.Group>(null), cover = useRef<THREE.Group>(null)
+  const g = useRef<THREE.Group>(null), bedG = useRef<THREE.Group>(null)
+  /** (item 1674) when their futon was laid (performance's seconds; -1 put away), and whether it's shown this frame */
+  const bedSt = useRef({ laidAt: -1, shown: false })
+  const print = ((quilt?.[0] as THREE.MeshToonMaterial | undefined)?.map) ?? null
   const [pose, setPose] = useState(POSE_REST)
   /** (from one place to the other as the time of day turns (to bed at four in the morning, up at eleven): up off it, across, down onto the
    * other; the place they're going from and when they set off) */
@@ -559,11 +512,28 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
     const way = asleepNow ? ways.upBed : ways.upSeat, walk = asleepNow ? ways.upBedLen : ways.upSeatLen
     const { here, downFor, upFor } = upNow(m.id, open, walk, off)
     o.visible = here
-    if (cover.current) cover.current.visible = false
+    // (item 1674, the owner's 「員工也是套用老闆的那套標準」: their futon the owner's set (its quilt their own print), spread out as they come to it
+    // and its quilt drawn up over them to their chin (as far as `cv`), let out over the two of them the night he's here (widen, shift))
+    const fb = bedG.current, fs = RES_BED[k].parts, rs = bedSt.current
+    if (!rs.shown) rs.laidAt = -1
+    rs.shown = false
+    if (fb) fb.visible = false
+    const layAt = (at: THREE.Vector3, cv: number, widen = 1, shift = 0, reach = 1) => {
+      if (!fb || !fs) return
+      const now = performance.now() / 1000
+      if (rs.laidAt < 0) rs.laidAt = now
+      rs.shown = true
+      fb.visible = true
+      const spread = THREE.MathUtils.smoothstep(now - rs.laidAt, 0, UP_FUTON.lay)
+      fb.position.set(at.x, at.y + UP_FUTON.y, at.z + UP_FUTON.z)
+      fb.rotation.set(0, Math.PI, 0)
+      fb.scale.setScalar(UP_FUTON.scale)
+      drawFuton(fs, { fold: 0, unroll: spread, cover: cv, pillow: spread, widen, shift, reach: RES_REACH * reach, swell: RES_SWELL, over: 0 }, NO_UNDER)
+    }
     BEDS_LAID[k] = false
     TV_WISH[k] = false
     const bt = BATHERS[k]
-    if (!here) { doingWas.current = null; move.current = null; yaw.current = null; bt.on = false; return }
+    if (!here) { doingWas.current = null; move.current = null; yaw.current = null; bt.on = false; DORM_SAT.delete(m.id); return }
     // ---- (item 1244) in their turn: drawn through it, beat by beat (game/dormBath), nothing else of theirs
     bt.on = !!turn && nowS >= turn.from && nowS < turn.to && downFor === null
     if (bt.on && turn) {
@@ -581,6 +551,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
       if (import.meta.env.DEV) DORM_SEEN[k] = { id: m.id, bath: b.phase, k: +b.k.toFixed(2), x: +o.position.x.toFixed(3), y: +o.position.y.toFixed(3), z: +o.position.z.toFixed(3), shown: BEAT.shown }
       // (the time of day turned meanwhile: once out, to where the time has them, not off from where they were)
       doingWas.current = sleepTime; move.current = null; yaw.current = null
+      DORM_SAT.delete(m.id)
       const want = poseOf(pose, BEAT.moving, rising && b.k < 0.5, false, false, false, BEAT.soak ? 'soak' : 'bath', inYukata(b), BEAT.soak)
       if (want !== pose) setPose(want)
       return
@@ -610,7 +581,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
         const e = THREE.MathUtils.smoothstep(settled, 0, 1), len = 0.95 * FIG_SCALE / 0.823
         o.position.set(mv.from.x, mv.from.y + 0.08 * e, mv.from.z + len * e)
         o.rotation.set(-Math.PI / 2 * e, e > 0.5 ? 0 : Math.PI, 0)
-        if (cover.current) { cover.current.visible = true; quiltAt(cover.current, mv.from, THREE.MathUtils.smoothstep(settled, 0.45, 1)) }
+        layAt(mv.from, THREE.MathUtils.smoothstep(settled, 0.45, 1))
         BEDS_LAID[k] = true
         const woke = poseOf(pose, false, false, false, false, false, 'woke', yukata, false)
         if (woke !== pose) setPose(woke)
@@ -646,10 +617,14 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
     // cushion under it, rising to its mattress's top as they came))
     const bed = marks.beds[k]
     BEDS_LAID[k] = asleepNow && (!moving || (toFuton && Math.max(intoQuilt(bed, AT.x, AT.z), intoMattress(bed, AT.x, AT.z)) > -0.3))
+    // (item 1674: laid, its quilt folded at its foot till they're lying down under it)
+    if (BEDS_LAID[k]) layAt(bed, 0)
     // (what they're doing with their time up here, awake and settled on their cushion (items 612, 613): watching the television, at their
     // handheld game, or at the table with their tea; and whether they'd have the set on)
     const pastime = pastimeOf(m.id, minutesNow())
     const sat = !moving && !asleepNow && settled > 0.5
+    // (item 1684: sat awake on their cushion, since when (app/domains/dormTalk has two of them talk); not in the bath)
+    if (sat) { if (!DORM_SAT.has(m.id)) DORM_SAT.set(m.id, performance.now()) } else DORM_SAT.delete(m.id)
     const doing = upstairsDoing(pastime, DORM_TV.on)
     TV_WISH[k] = sat && pastime === 'tv'
     if (import.meta.env.DEV) DORM_SEEN[k] = { id: m.id, upFor, downFor, climb, moving, settled, y: +o.position.y.toFixed(3), z: +o.position.z.toFixed(3), pastime, doing: sat ? doing : null, yaw: +o.rotation.y.toFixed(2) }
@@ -674,23 +649,16 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
       // (the night she's not alone (item 637): over on her half of it, a little turned to him: OwnerBeside)
       const e = THREE.MathUtils.smoothstep(settled, 0, 1), len = 0.95 * FIG_SCALE / 0.823
       const two = TWO.k * (NIGHT_WITH.id === m.id ? 1 : 0)
-      o.position.set(spot.x - TWO.sd * TWO.side * two, spot.y + 0.08 * e, spot.z + len * e)
+      o.position.set(spot.x - TWO.sd * TWO.side * two, spot.y + 0.08 * e, spot.z + (len - RES_ALONG) * e)
       o.rotation.set(-Math.PI / 2 * e, e > 0.5 ? TWO.sd * TWO_ROLL * two : Math.PI, 0)
       // (the quilt, gathered at their feet, drawn up over them as they settle; lifted a moment and settling again over the two of them as
       // the owner comes in under it, the night he's here (item 637))
-      if (cover.current) {
-        cover.current.visible = e > 0.55
-        quiltAt(cover.current, spot, THREE.MathUtils.smoothstep(e, 0.55, 1))
-        // (over the two of them it's let out wider and fuller (the owner's broad: at its own size his shoulder and arm came out at its side,
-        // as item 631's did through his own), lifted a moment as he comes in under it)
-        if (NIGHT_WITH.id === m.id && TWO.k > 0) {
-          // (let out only toward his side, as far as there's room (the next futon, the wall, the stair's well): its other edge where it was)
-          cover.current.position.x += TWO.sd * (TWO.extra - TWO.extraHer) / 2 * TWO.k
-          cover.current.scale.x *= 1 + (TWO.extra + TWO.extraHer) / QUILT_W * TWO.k
-          cover.current.scale.y *= 1 + 0.35 * Math.sin(Math.PI * TWO.k)
-          cover.current.scale.z *= 1 + (TWO_QUILT_UP - 1) * TWO.k
-        }
-      }
+      // (over the two of them it's let out wider (the owner's broad: at its own size his shoulder and arm came out at its side, as item 631's
+      // did through his own), only toward his side, as far as there's room (the next futon, the wall, the stair's well), and drawn up a
+      // little less far; item 1674: her futon the owner's set, turned about (its x the room's -x))
+      const two2 = NIGHT_WITH.id === m.id && TWO.k > 0 ? TWO.k : 0
+      layAt(spot, THREE.MathUtils.smoothstep(e, 0.55, 1), 1 + (TWO.extra + TWO.extraHer) / (KAKE_W * UP_FUTON.scale) * two2,
+        -TWO.sd * (TWO.extra - TWO.extraHer) / 2 * two2 / UP_FUTON.scale, 1 + (TWO_QUILT_UP - 1) * two2)
     } else {
       // (sat on their cushion, turned to the table; settling onto it a moment) (items 612, 613: round to the television while they watch it,
       // easing round as they turn to it and back)
@@ -719,7 +687,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
             playing={pose.playing} offDuty asleep={pose.asleep} upstairs={pose.doing} yukata={pose.yukata} />
         </group>
       </group>
-      {quilt && <group ref={cover} visible={false}><mesh geometry={QUILT_GEO} material={quilt} raycast={() => {}} /></group>}
+      <group ref={bedG} name={`resident-futon-${k}`} visible={false}><Suspense fallback={null}><FutonSet into={RES_BED[k]} id={`resident${k}`} print={print} /></Suspense></group>
     </>
   )
 })
@@ -736,8 +704,10 @@ const TWO_ROLL = 0.12
  * it; at its own width his shoulder and arm came out at its side, as item 631's did through his own), drawn up a little less far (to their
  * chests: their heads and shoulders on the pillows, seen from the room's front over its top edge) */
 const TWO_EXTRA = 0.36, TWO_QUILT_UP = 0.93
-/** and on her side, as she's moved over toward its edge: as far again, if there's room (her hand came out at its edge) */
-const TWO_EXTRA_HER = 0.12
+/** and on her side, as she's moved over toward its edge: as far again, if there's room (her hand came out at its edge; item 1674: the
+ * owner's quilt up here is 13 cm narrower a side than the old one (0.78 to 1.04), and at 0.12 her hand came out again: 0.25 puts its
+ * edge back where it was) */
+const TWO_EXTRA_HER = 0.25
 /** how far each is from the futon's middle: apart as the quilt's let out, closer where it can't be */
 const TWO_SIDE = [0.14, 0.19] as const
 /** how far over to her half she is (0..1, eased as he comes and goes); the side he's on (+1 her right, the room's +x), how far each lies
@@ -786,7 +756,7 @@ const OwnerBeside = memo(function OwnerBeside({ living, marks, mats, wallX }: { 
     // (which side of her he's on, and how much the quilt can be let out that way: the room either side of her futon, short of the wall
     // (the closet's shell), the stair's well, and the next futon if it's laid)
     const spot = marks.beds[k]
-    Object.assign(TWO, bedFit(spot.x, QUILT_W / 2, wallX, STAIR.x - STAIR.w / 2, marks.beds.filter((_, j) => j !== k).map((b, j) => ({ x: b.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
+    Object.assign(TWO, bedFit(spot.x, KAKE_W * UP_FUTON.scale / 2, wallX, STAIR.x - STAIR.w / 2, marks.beds.filter((_, j) => j !== k).map((b, j) => ({ x: b.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
       { most: TWO_EXTRA, her: TWO_EXTRA_HER, side: TWO_SIDE }))
     // (on her futon's other half, lying as she does, turned a little to her; as he comes in under the quilt, a little low, rising to it)
     const len = 0.95 * BOSS_FIG / 0.823
@@ -795,7 +765,7 @@ const OwnerBeside = memo(function OwnerBeside({ living, marks, mats, wallX }: { 
     // television's stand are 11 and 15 cm from it); the night he came straight up (item 637), there already)
     const lie = BOSS_BATH.up && BOSS_BATH.then === 'her' ? THREE.MathUtils.smoothstep(s.k, 0, 0.6) : 1
     // (stood on its quilt to begin with, as he came onto it: down onto the mattress under it as he lies back)
-    o.position.set(spot.x + TWO.sd * TWO.side, spot.y + 0.04 - 0.04 * (1 - TWO.k) + QUILT_ON.top * (1 - lie), spot.z + len + (TWO_STAND - len) * (1 - lie))
+    o.position.set(spot.x + TWO.sd * TWO.side, spot.y + 0.04 - 0.04 * (1 - TWO.k) + lieRise(lie), spot.z + len + (TWO_STAND - len) * (1 - lie))
     o.rotation.set(-Math.PI / 2 * lie, -TWO.sd * TWO_ROLL * lie, 0)
     // (a small heart now and then, rising from between them, swelling a little, fading as it goes; turned to the eye)
     const t = performance.now() / 1000
@@ -826,7 +796,14 @@ const BOSS_FIG = FIG_SCALE * 1.021
 /** (item 1244) where he stands at her futon's foot come across from his bath, before he lies back onto it (from the pillow's end; past the
  * quilt over her, which ends at 1.5, on the flat quilt to its foot, which runs to 1.78): come to along the futons' feet (toFutons; along
  * the room's front past them at 1.29, as he was first, he went through the bin by the stair's well) */
-const TWO_STAND = 1.6
+// (item 1674: off the foot of the owner's set (at 1.057: UP_FUTON's z), 18 cm out on the floor, clear of its folded quilt (overFutons'
+// step up onto it begins 16 cm out); 1.6 it was, on the room's quilt, which ran to 1.78)
+const TWO_STAND = 1.24
+/** (item 1674) how far over the mark he is as he lies back from standing off its foot (`lie` 0 stood on the floor .. 1 lying on it): from the
+ * floor (UP_FUTON's y) up onto the mattress, and as soon as he's leant back over it, ARC_LIFT more on the way down (his back's arc swings
+ * under where his feet were: lowered only as the floor's height, he went 17 cm into the mattress halfway down) */
+const ARC_LIFT = 0.2
+const lieRise = (lie: number) => (UP_FUTON.y - 0.04 + ARC_LIFT * THREE.MathUtils.smoothstep(lie, 0, 0.12)) * (1 - lie)
 /** his steps a second walking up here (the room's 0.8 m a second, some 28 cm a step) */
 const STEPS_S = 0.8 / 0.28
 /**
@@ -857,7 +834,8 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
     if (slot && nowS < slot.to) {
       // (his turn: from his foot on the stair to its end)
       const from = Math.min(BOSS_BATH.upMin, nowS)
-      const beat = bathBeat(nowS - from, slot.to - from, BOSS_BATH.then === 'her' ? ways.her : ways.bed, bt.b)
+      // (item 1557: to a futon up here after it, hers or the free one (OwnerAlone's): out of its door as to hers, not back to the stair)
+      const beat = bathBeat(nowS - from, slot.to - from, BOSS_BATH.then === 'bed' ? ways.bed : ways.her, bt.b)
       bathPlace(beat, ways.there, WATER_Y + CHIN_OVER - BOSS_CHIN * BOSS_FIG, AT, DIR, SIDE_ON, ways.stair)
       o.position.copy(AT)
       yaw = Number.isNaN(BEAT.yaw) ? 0 : BEAT.yaw
@@ -867,16 +845,18 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
       // (in his own yukata from out of the tub on: the room's figure of him and the shop's dressed as one)
       setBossYukata(inYukata(beat))
       if (import.meta.env.DEV) DORM_SEEN[2] = { id: 'owner', bath: beat.phase, k: +beat.k.toFixed(2), x: +AT.x.toFixed(3), y: +AT.y.toFixed(3), z: +AT.z.toFixed(3), shown }
-    } else if (slot && BOSS_BATH.then === 'her' && NIGHT_WITH.up && NIGHT_WITH.id) {
-      const k = living.findIndex((m) => m.id === NIGHT_WITH.id)
+    } else if (slot && ((BOSS_BATH.then === 'her' && NIGHT_WITH.up && NIGHT_WITH.id) || (BOSS_BATH.then === 'up' && DORM_FUTONS.on && DORM_FUTONS.k >= 0))) {
+      // (item 1557: or to the room's free futon, alone (OwnerAlone lays him down on it): to its foot's middle)
+      const alone = BOSS_BATH.then === 'up'
+      const k = alone ? DORM_FUTONS.k : living.findIndex((m) => m.id === NIGHT_WITH.id)
       if (k >= 0) {
-        const s = st.current, key = `${NIGHT_WITH.day}:${k}`, spot = marks.beds[k]
+        const s = st.current, key = alone ? `up:${DORM_FUTONS.at}:${k}` : `${NIGHT_WITH.day}:${k}`, spot = marks.beds[k]
         if (s.key !== key) {
           // (his side of her futon as OwnerBeside will have it, worked out once as he sets off: round past the stair's head, along past the
           // futons' feet, and up to its foot)
-          const fit = bedFit(spot.x, QUILT_W / 2, wallX, STAIR.x - STAIR.w / 2, marks.beds.filter((_, j) => j !== k).map((bd, j) => ({ x: bd.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
+          const fit = alone ? null : bedFit(spot.x, KAKE_W * UP_FUTON.scale / 2, wallX, STAIR.x - STAIR.w / 2, marks.beds.filter((_, j) => j !== k).map((bd, j) => ({ x: bd.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
             { most: TWO_EXTRA, her: TWO_EXTRA_HER, side: TWO_SIDE })
-          const x = spot.x + fit.sd * fit.side, y = marks.top.y
+          const x = fit ? spot.x + fit.sd * fit.side : spot.x, y = marks.top.y
           s.way = [BATH_AT.front, ...toFutons(marks.top), new THREE.Vector3(x, y, spot.z + TWO_STAND)]
           s.len = lengthOf(s.way); s.key = key
           // (the way he faces as he comes to it, turned round from that)
@@ -891,7 +871,8 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
         AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, AT.x, AT.z)
         o.position.copy(AT)
         setBossYukata(true)
-        // (OwnerBeside's from there, once she's lain down)
+        // (OwnerBeside's from there, once she's lain down; item 1557: OwnerAlone's, his own laid as he comes within 30 cm of it)
+        if (alone) BEDS_LAID[k] = a.phase === 'there' || Math.max(intoQuilt(spot, AT.x, AT.z), intoMattress(spot, AT.x, AT.z)) > -0.3
         OWNER_UP.walking = a.phase !== 'there' || !BEDS_LAID[k]
         shown = OWNER_UP.walking
         if (import.meta.env.DEV) DORM_SEEN[2] = { id: 'owner', toHer: a.phase, k: +a.k.toFixed(2), x: +AT.x.toFixed(3), y: +AT.y.toFixed(3), z: +AT.z.toFixed(3), shown }
@@ -913,6 +894,327 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
         <group ref={body}><BossModel face={soak ? 'half' : 'idle'} /></group>
       </group>
     </group>
+  )
+})
+/**
+ * (item 1557, the owner's, 2026-12-13: 「如果二樓有睡滿兩人，老闆才會下樓睡，不然老闆也會在樓上睡。」) the owner up here for the night alone, on
+ * the room's free futon (bar's DORM_FUTONS: Boss sends him up the stair for it, game/staff/bossBedUp): from the stair's head (straight up, or
+ * changed behind the staff's door) along by the futons' feet to its foot, the futon laid as he comes to it, turned round there (from his
+ * bath, OwnerBath walks him there); back onto it, his head to its pillow, the quilt drawn up over him from his feet (the owner's 「棉被要蓋住
+ * 嘴巴」: over his mouth, his nose and eyes out: ALONE_QUILT_UP); asleep, his breath under it, till Boss has him up and off down the stair.
+ */
+const ALONE = { turn: 0.5, lie: 1.1, cover: 0.9 }
+/**
+ * (item 1674, the owner's 「老闆的寢具是固定的，在二樓也得一樣」) his bed up here his own, as downstairs (roasting/bossBed's: blender/futon.py's
+ * mattress, pillow and quilt, its quilt drawn up over him and down off him as downstairs, game/staff/sleepQuilt), laid in place of the room's
+ * at the free futon's mark, its head the room's pillow's end: `scale` (the room's units a unit of it: he's as big against it as downstairs),
+ * its foot `z` along from the mark and `y` under it (the floor), how long it takes to be spread out as he comes to it (`lay`, s). Before it he
+ * lay on the room's (blender/dorm.py's DormBedding, a quilt of its own over him, the pink or the blue)
+ */
+// (measured lying on it, tests/e2e/_bed1674.mjs: his hips and his head as far up from its foot and over its floor as downstairs, to 0.3 cm
+// of his height; at z 1.0 6.8 % of it nearer its foot; he's as big against it as downstairs, 1.687 to 1.694 the world's a unit of him)
+const UP_FUTON = { scale: 1, y: -0.07, z: 1.057, lay: 0.5 }
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __upFuton?: typeof UP_FUTON }).__upFuton = UP_FUTON
+/** (item 1674) its parts as drawn (UpFutonSet puts them here), and what's under its quilt (sleepQuilt's QUILT_UNDER, his) */
+const UP_BED: { parts: FutonParts | null } = { parts: null }
+const UP_UNDER = { breath: 0, stir: 0 }
+/** (item 1674) each living in's (Resident's), as the owner's; what's under its quilt (nothing that lifts it: they lie still) and how much
+ * longer it's drawn up over them than over him (as far as their chin) */
+const RES_BED: { parts: FutonParts | null }[] = [{ parts: null }, { parts: null }, { parts: null }]
+const NO_UNDER = { breath: 0, stir: 0 }
+// (as long as it comes to their chin: their head's centre RES_ALONG nearer the pillow than it lay on the room's own (on the owner's set, his
+// lies 0.144 from the mark, its pillow's edge at 0.056); at his length its end came up over their mouths and the top of their head, its
+// swell his belly's, a hill over them hiding their faces from every side (shots/1674r); at 0.94 and 0.6 still up to their eyes seen from
+// over them (shots/1674r2); its end not lifted over their chin (slimmer))
+const RES_REACH = 0.88, RES_SWELL = 0.5, RES_ALONG = 0.06
+/** one of the sets up here (kept by `id`, its quilt `print`ed as given), put where `into` has it for the frame loop to draw */
+function FutonSet({ into, id, print = null }: { into: { parts: FutonParts | null }; id: string; print?: THREE.Texture | null }) {
+  const parts = useKeptFuton(id, print)
+  useLayoutEffect(() => { into.parts = parts; return () => { if (into.parts === parts) into.parts = null } }, [into, parts])
+  return <primitive object={parts.r} />
+}
+/**
+ * (item 1616, the owner's 「老闆的頭有點浮空」, in both his beds) where the owner lies on it: `along` it toward its head from where he did (the
+ * room's units), `up` off its mattress (his root, his feet's end, over where it was) and `tilt` short of flat (rad, about his hips), his
+ * back on the mattress and his head on the pillow; `back`, how deep his back is under his middle (his breath's swell kept off the
+ * mattress). Laid flat as item 1557 had him, his back was 36.9 cm into its mattress and his head past its pillow's end, 53 cm into it;
+ * now the hair at the back of his head 0.7 cm over the pillow, his body 0.8 over the mattress. `land`, how much higher he's held as he
+ * comes down onto it (lie 0.55 to 0.93: the round of his back passing over its edge, 8.9 cm into it at lie 0.73 without; 0.2 cm over
+ * it now at the least)
+ */
+const ALONE_LIE = { along: -0.2, up: 0.1784, back: 0.22, land: 0.035 }
+const ALONE_AT = new THREE.Vector3(), ALONE_DIR = new THREE.Vector3()
+/**
+ * (item 1568, the owner's 「起床瞬間要有合適的動畫」) the owner getting up off it as he wakes up here (Boss's DORM_FUTONS.wake): his eyes
+ * opening, the quilt pushed back to his lap (`lap`, of drawn up over him) as he sits up, a stretch (game/staff/bossWake); from sitting up stood
+ * off its foot (`stand` s, a little hop up off it: `hop`, his legs under him again), the quilt left gathered at its foot (`foot`), turned and
+ * back the way he came to the stair. Sat up as he sits up downstairs (Boss's, items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」: not
+ * turned up whole like a daruma): his body turned up about his waist (its bone BossHips), his hips' part turned forward again by as much, lying
+ * along it where it lay, his legs out under the quilt. His hands up over his head as he stretches (Boss's STRETCH's, sat straight up)
+ */
+const ALONE_UP = { stand: 0.8, lap: 0.35, foot: 0.05, hop: 0.05, stretch: { inX: 0.03, upY: 0.86, back: -0.05 } }
+/** (item 1568) a hand's offset from where it hangs, this frame's (the owner upstairs's) */
+const ALONE_HR = new THREE.Vector3(), ALONE_HL = new THREE.Vector3()
+/** (item 1569) his face's turn on its pillow on his back up here (straight up); his breath's rise up here, of Boss's (0.012 of 0.02) */
+const ALONE_FACE = 0, ALONE_BREATH = 0.6
+const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonly Living[]; marks: Marks }) {
+  const g = useRef<THREE.Group>(null), bed = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), over = useRef<THREE.Group>(null)
+  const st = useRef({ key: '', way: [] as THREE.Vector3[], back: [] as THREE.Vector3[], len: 0, endYaw: 0, t: 0, ph: 0, bath: false, first: false,
+    toss: null as TossNow | null, wakeRoll: 0, face: 'idle' as CrewFace, sayUntil: 0, breathK: 0, inBed: false, laidAt: -1, specs: specsState(),
+    parts: null as { head?: THREE.Object3D; tache?: THREE.Object3D; tache0: THREE.Vector3; glasses?: THREE.Object3D; hr?: THREE.Object3D; hl?: THREE.Object3D; hips?: THREE.Object3D; hipJ: THREE.Vector3; hr0: THREE.Vector3; hl0: THREE.Vector3 } | null })
+  const [k, setK] = useState(-1)
+  const [asleep, setAsleep] = useState(false)
+  // (item 1569: his words asleep, where his Zz rise (none meanwhile))
+  const [say, setSay] = useState<{ text: string; key: number } | null>(null)
+  const faceOf = useMemo(() => () => st.current.face, [])
+  // (item 1616: none of his face's squash and stretch in his futon (BossModel's bedOf))
+  const bedOf = useMemo(() => () => st.current.inBed, [])
+  useFrame((_, dt) => {
+    const o = g.current, b = body.current, q = bed.current
+    if (!o || !b) return
+    const on = DORM_FUTONS.on && DORM_FUTONS.k >= living.length && DORM_FUTONS.k < UP_FUTONS ? DORM_FUTONS.k : -1
+    // (the free futons up here: none of them laid but the one he's on or coming onto)
+    for (let j = living.length; j < UP_FUTONS; j++) if (j !== on) BEDS_LAID[j] = false
+    if (on !== k) setK(on)
+    const s = st.current
+    if (s.sayUntil && performance.now() > s.sayUntil) { s.sayUntil = 0; setSay(null) }
+    if (on < 0) {
+      if (o.visible) o.visible = false
+      if (q?.visible) q.visible = false
+      s.key = ''
+      if (asleep) setAsleep(false)
+      return
+    }
+    // (item 1568: drawn (Boss's: as long as it is, he's had up and to the stair by the room; unseen, by the clock))
+    DORM_FUTONS.seen = performance.now()
+    const spot = marks.beds[on], key = `${DORM_FUTONS.at}:${on}`
+    if (s.key !== key) {
+      // (the room's in the scene only while it's looked at (item 350): looked at with him up here a while already, as far along as he is by
+      // now, not up the stair again)
+      s.key = key; s.t = (performance.now() - DORM_FUTONS.at) / 1000; s.first = true
+      s.bath = BOSS_BATH.up && BOSS_BATH.then === 'up'
+      s.way = [marks.top.clone(), ...toFutons(marks.top), new THREE.Vector3(spot.x, marks.top.y, spot.z + TWO_STAND)]
+      s.len = lengthOf(s.way)
+      s.back = [...s.way].reverse()
+      const n = s.way.length
+      s.endYaw = Math.atan2(s.way[n - 1].x - s.way[n - 2].x, s.way[n - 1].z - s.way[n - 2].z)
+      s.toss = null; s.wakeRoll = 0
+    }
+    // (from his bath, OwnerBath has him till he's at its foot, turned round, the futon laid; from there on, lying down onto it (or lain down
+    // already, the room looked at once he was))
+    if (s.bath && OWNER_UP.walking) {
+      if (o.visible) o.visible = false
+      if (q?.visible) q.visible = false
+      s.t = 0; s.first = false
+      return
+    }
+    if (s.first && s.bath) s.t = s.t > 5 ? 99 : 0
+    s.first = false
+    s.t += dt
+    const walkT = s.bath ? 0 : s.len / WALK_MPS
+    let lie = 0, f = 0, moving = false, yaw = 0
+    if (s.t < walkT) {
+      along(s.way, s.t / walkT, ALONE_AT, ALONE_DIR)
+      ALONE_AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, ALONE_AT.x, ALONE_AT.z)
+      yaw = Math.atan2(ALONE_DIR.x, ALONE_DIR.z); moving = true
+    } else {
+      // (there: turned round, his back to its pillow; back onto it; the quilt drawn up over him as he settles)
+      const u = s.t - walkT
+      ALONE_AT.copy(s.way[s.way.length - 1])
+      yaw = s.bath ? 0 : turnFrom(s.endYaw, 0, u / ALONE.turn)
+      lie = THREE.MathUtils.smoothstep(u, s.bath ? 0 : ALONE.turn, (s.bath ? 0 : ALONE.turn) + ALONE.lie)
+      f = THREE.MathUtils.smoothstep(u, (s.bath ? 0 : ALONE.turn) + ALONE.lie * 0.7, (s.bath ? 0 : ALONE.turn) + ALONE.lie + ALONE.cover)
+    }
+    // (item 1568, the owner's 「起床瞬間要有合適的動畫」: woken (Boss's), as far along getting up as he is by now: his eyes, sat up, a stretch;
+    // stood off its foot, turned and back across to the stair; there, Boss has him down it)
+    const woke = DORM_FUTONS.wake > DORM_FUTONS.at ? (performance.now() - DORM_FUTONS.wake) / 1000 : -1
+    let sat = -1, standK = -1, squash = 0, reach = 0, push = 0, face: CrewFace = 'idle', specsOn = true
+    if (woke >= 0) {
+      // (on his side as he woke: eased back onto his back as his eyes open)
+      if (s.toss) { s.wakeRoll = rollAt(s.toss.from, s.toss.to, s.toss.t); s.toss = null }
+      const rush = DORM_FUTONS.rush, W = wakeTotal(rush)
+      if (woke < W) {
+        const wb = wakeBeat(woke, rush)
+        lie = 1; face = wb.phase === 'done' ? 'tired' : wakeFace(wb.phase, wb.k)
+        // (item 1675 up here too: his glasses on again as he's done stretching, as downstairs)
+        specsOn = wb.phase === 'done' || (wb.phase === 'stretch' && wb.k > WAKE_SPECS)
+        if (wb.phase === 'open') { sat = 0; f = 1 }
+        else if (wb.phase === 'sit') {
+          sat = sitUp(wb.k); f = 1 - (1 - ALONE_UP.lap) * quiltBack(wb.k); squash = wakeGather(wb.k)
+          push = Math.sin(Math.PI * THREE.MathUtils.clamp((wb.k - WAKE_SIT.quilt) / (1 - WAKE_SIT.quilt), 0, 1))
+        }
+        else { sat = 1; f = ALONE_UP.lap; reach = wb.phase === 'stretch' ? wakeStretchUp(wb.k) : 0 }
+      } else {
+        const u = woke - W, backT = s.len / WALK_MPS
+        face = 'tired'
+        if (u < ALONE_UP.stand) { standK = u / ALONE_UP.stand; f = ALONE_UP.lap + (ALONE_UP.foot - ALONE_UP.lap) * THREE.MathUtils.smoothstep(standK, 0, 0.6) }
+        else if (u < ALONE_UP.stand + ALONE.turn + backT) {
+          const v = u - ALONE_UP.stand
+          lie = 0; f = ALONE_UP.foot; face = 'idle'
+          if (v < ALONE.turn) {
+            ALONE_AT.copy(s.back[0]); ALONE_AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, ALONE_AT.x, ALONE_AT.z)
+            yaw = turnFrom(0, Math.atan2(s.back[1].x - s.back[0].x, s.back[1].z - s.back[0].z), v / ALONE.turn)
+          }
+          else {
+            along(s.back, (v - ALONE.turn) / backT, ALONE_AT, ALONE_DIR)
+            ALONE_AT.y = marks.top.y + overFutons(marks.beds, marks.top.y, ALONE_AT.x, ALONE_AT.z)
+            yaw = Math.atan2(ALONE_DIR.x, ALONE_DIR.z); moving = true
+          }
+        } else {
+          // (at the stair: Boss's from here, down it)
+          DORM_FUTONS.left = DORM_FUTONS.wake
+          if (o.visible) o.visible = false
+          if (asleep) setAsleep(false)
+          return
+        }
+      }
+    }
+    // (the futon laid as he comes within 30 cm of it, and as long as he's up here after he's off it)
+    BEDS_LAID[on] = woke >= 0 || !moving || Math.max(intoQuilt(spot, ALONE_AT.x, ALONE_AT.z), intoMattress(spot, ALONE_AT.x, ALONE_AT.z)) > -0.3
+    // (item 1569, the owner's 「然後老闆睡眠時，會翻身說夢話。」: asleep under it, now and then over onto his side and back (his round body
+    // rolled about its length, his face round on its pillow), heaved up a little as he goes over, the quilt with him; a few words in his
+    // sleep where his Zz rise (game/staff/sleepTurn))
+    let roll = 0, heave = 0
+    if (woke < 0 && lie >= 1 && f > 0.99) {
+      const ts = s.toss ??= tossStart(Math.random(), Math.random(), Math.random())
+      if (TOSS_DEV.talk) { TOSS_DEV.talk = 0; ts.talk = 0; ts.t = Math.max(ts.t, TOSS.move) }
+      tossOn(ts, dt, !TOSS_DEV.off, Math.random())
+      const words = talkOn(ts, dt, !TOSS_DEV.off && ts.t >= TOSS.move, Math.random(), Math.random(), langNow())
+      if (words) { setSay({ text: words, key: Date.now() }); s.sayUntil = performance.now() + typeTimes(words, 0.6, 1.6).end + SLEEP_TALK.up * 1000 }
+      roll = TOSS_DEV.force ?? rollAt(ts.from, ts.to, ts.t); heave = heaveAt(ts.t)
+    } else if (woke >= 0 && s.wakeRoll) roll = s.wakeRoll * (1 - THREE.MathUtils.smoothstep(woke, 0, 0.6))
+    // (item 1616: his back on its mattress and his head on its pillow: ALONE_LIE)
+    const len = 0.95 * BOSS_FIG / 0.823 + ALONE_LIE.along, yL = spot.y + 0.04 + ALONE_LIE.up, zL = spot.z + len
+    // (item 1674: as short of flat as downstairs (layFromHead's), on the same futon)
+    const tilt = lieTiltOf(inNightwear())
+    // (his parts: his head (round on its pillow as he's turned over, his chin tucked as he gathers himself to sit up), his hands, his hips and
+    // where they bend (his figure's frame, as his figure's put in this group: BOSS_FIG of it)
+    const pr = s.parts ??= (() => {
+      const hr = b.getObjectByName('BossHandR'), hl = b.getObjectByName('BossHandL'), hips = b.getObjectByName('BossHips')
+      const hipJ = new THREE.Vector3()
+      if (hips?.parent) { hips.parent.updateMatrix(); hipJ.copy(hips.position).applyMatrix4(hips.parent.matrix).multiplyScalar(BOSS_FIG) }
+      const tache = b.getObjectByName('BossMoustache')
+      return { head: b.getObjectByName('BossHeadBone'), tache, tache0: tache ? tache.position.clone() : new THREE.Vector3(), glasses: b.getObjectByName('BossGlasses'), hr, hl, hips, hipJ,
+        hr0: hr ? hr.position.clone() : new THREE.Vector3(), hl0: hl ? hl.position.clone() : new THREE.Vector3() }
+    })()
+    // (sat up about his waist, his hips where they lay (from lying, `sat` 0, to sat up, 1, a touch past it and back as he comes up): his
+    // body turned back `th` from upright and his hips forward by what's left of a right angle, along the futon)
+    const hy = pr.hipJ.y, hz = pr.hipJ.z
+    let hipBend = 0
+    if (sat >= 0) {
+      const th = (Math.PI / 2 - tilt) * (1 - sat), c = Math.cos(th), sn = Math.sin(th)
+      o.position.set(spot.x, yL + hz - (hy * c + hz * sn), zL - hy - (-hy * sn + hz * c))
+      o.rotation.set(-th, roll * TOSS.roll, 0)
+      hipBend = -(Math.PI / 2 - th)
+    } else if (standK >= 0) {
+      // (from sat up on it to stood off its foot where he lay down from, a little hop up off it, his legs swung under him as he goes)
+      const e = THREE.MathUtils.smoothstep(standK, 0, 1), to = s.back[0], ty = marks.top.y + overFutons(marks.beds, marks.top.y, to.x, to.z)
+      const sy = yL + hz - hy, sz = zL - hy - hz
+      o.position.set(spot.x + (to.x - spot.x) * e, sy + (ty - sy) * e + ALONE_UP.hop * Math.sin(Math.PI * standK), sz + (to.z - sz) * e)
+      o.rotation.set(0, 0, 0)
+      hipBend = -(Math.PI / 2) * (1 - THREE.MathUtils.smoothstep(standK, 0, 0.6))
+    } else if (lie > 0) {
+      // (item 1616: lain back about his feet from standing at its foot; over the last of it about his hips instead, as he sits up from it
+      // (sat 0 is where this ends), up onto its mattress, short of flat by ALONE_LIE's tilt, his legs along it. Laid flat about his feet
+      // all the way, he was 36 cm into the mattress and his head past its pillow's end)
+      const th = (Math.PI / 2 - tilt) * lie, c = Math.cos(th), sn = Math.sin(th), k = THREE.MathUtils.smoothstep(lie, 0.6, 1)
+      // (and as his back comes down onto its mattress, kept on it (ALONE_LIE's land): lain back about his feet he went 4 to 6 cm into it
+      // from lie 0.6 to 0.9)
+      const land = ALONE_LIE.land * (THREE.MathUtils.smoothstep(lie, 0.55, 0.72) - THREE.MathUtils.smoothstep(lie, 0.8, 0.93))
+      o.position.set(spot.x, spot.y + 0.04 + lieRise(lie) + k * (ALONE_LIE.up + hz - (hy * c + hz * sn)) + land,
+        spot.z + len + (TWO_STAND - len) * (1 - lie) + k * (-hy - (-hy * sn + hz * c)))
+      o.rotation.set(-th, roll * TOSS.roll, 0)
+      hipBend = -(Math.PI / 2 - th) * k
+    } else {
+      o.position.copy(ALONE_AT)
+      o.rotation.set(0, yaw, 0)
+    }
+    if (!o.visible) o.visible = true
+    // (his waddle as he walks, as OwnerBath's; asleep, his breath)
+    if (moving) s.ph += dt * STEPS_S
+    const t = performance.now() / 1000
+    b.position.y = moving ? Math.abs(Math.sin(s.ph * Math.PI)) * 0.035 : 0
+    b.rotation.set(moving ? 0.09 : 0, 0, moving ? Math.sin(s.ph * Math.PI) * 0.09 : 0)
+    // (his breath eased in as he's under it asleep and out as he wakes, as downstairs (item 1475): put straight in and out it popped)
+    s.breathK += ((woke < 0 && f > 0.99 ? 1 : 0) - s.breathK) * Math.min(1, dt * 3)
+    const br = Math.sin(t * 1.4) * 0.012 * s.breathK + TOSS.heave * ALONE_BREATH * heave
+    // (item 1568: a breath drawn in before he sits up, squashed a little; stretched up as he stretches)
+    b.scale.set((1 + br * 0.5) * (1 + WAKE_SIT.squash * 0.5 * squash), 1 - WAKE_SIT.squash * squash + 0.03 * reach, (1 + br) * (1 + WAKE_SIT.squash * 0.5 * squash))
+    // (item 1616: in his futon, his breath and his gathering himself to sit up swell him front to back about his middle (b's scale): his
+    // back and his head down into the mattress and the pillow with it, but up by as much (ALONE_LIE.back, his back's depth), his front up
+    // by twice it)
+    s.inBed = standK < 0 && (sat >= 0 || lie > 0)
+    if (s.inBed) o.position.y += ALONE_LIE.back * (b.scale.z - 1)
+    if (pr.hips) pr.hips.rotation.x = hipBend
+    // (item 1674: his moustache from where it rests each frame, as Boss's: nodHead turns it about his neck from where it is, and up here it
+    // was turned again each frame his face was turned to the room, round under his head (9 cm into his pillow, hidden as he lay down))
+    if (pr.tache) pr.tache.position.copy(pr.tache0)
+    nodHead(pr.head, pr.tache, WAKE_SIT.tuck * squash, faceTurn(roll, ALONE_FACE) - roll * TOSS.roll)
+    // (his hands as they are downstairs (Boss's): lying, out a little and back under the quilt (HAND_LIE: as they hang, its slope over them,
+    // they came up through it); pressed down by his hips as he comes up; up over his head as he stretches, swayed at the top; kept where they
+    // lay as he turns over)
+    const R = ALONE_HR.set(0, 0, 0), L = ALONE_HL.set(0, 0, 0)
+    const flatK = sat >= 0 ? 1 - sat : standK >= 0 || lie <= 0 ? 0 : lie
+    const out = HAND_LIE.out * THREE.MathUtils.smoothstep(flatK, 0, 0.5), back = HAND_LIE.back * flatK
+    R.x += out; L.x -= out; R.z -= back; L.z -= back
+    if (push > 0) { R.x += 0.03 * push; L.x -= 0.03 * push; R.y -= 0.05 * push; L.y -= 0.05 * push }
+    const sway = Math.sin(t * 2.4) * 0.03 * reach, S = ALONE_UP.stretch
+    R.x += -S.inX * reach + sway; R.y += S.upY * reach; R.z += S.back * reach
+    L.x += S.inX * reach + sway; L.y += S.upY * reach; L.z += S.back * reach
+    if (roll) { counterRoll(R, HAND_HANG_R, roll * TOSS.roll); counterRoll(L, HAND_HANG_L, roll * TOSS.roll) }
+    pr.hr?.position.copy(pr.hr0).add(R)
+    pr.hl?.position.copy(pr.hl0).add(L)
+    // (item 1674: his own futon, laid at its mark as the room's was: spread out from its head as he comes to it, its pillow put down, its quilt
+    // drawn up over him and down off him (f), its middle up and down with his breath, as downstairs (bossBed's drawFuton))
+    const fp = UP_BED.parts
+    if (q) {
+      q.visible = !!fp && BEDS_LAID[on]
+      if (q.visible && fp) {
+        if (s.laidAt < 0) s.laidAt = t
+        const spread = THREE.MathUtils.smoothstep(t - s.laidAt, 0, UP_FUTON.lay)
+        q.position.set(spot.x, spot.y + UP_FUTON.y, spot.z + UP_FUTON.z)
+        q.rotation.set(0, Math.PI, 0)
+        q.scale.setScalar(UP_FUTON.scale)
+        UP_UNDER.breath = woke < 0 ? br : 0; UP_UNDER.stir = 0
+        drawFuton(fp, { fold: 0, unroll: spread, cover: f, pillow: spread }, UP_UNDER)
+      } else s.laidAt = -1
+    }
+    // (item 1675 up here (item 1674): his glasses off as he lies back, put down by his pillow on his own futon, his eyes a 3 each while they're
+    // off and he's awake; on again as he's done stretching (Boss's, staff/specsAside))
+    const sg = s.parts?.glasses
+    if (sg) {
+      const off = !!q?.visible && (woke >= 0 ? !specsOn && standK < 0 : lie > 0.6), so = s.specs, now = performance.now()
+      if (off !== so.off) {
+        so.off = off
+        if (off) setBossBare(true)
+        putSpecs(sg, off, off ? q : null, so, now)
+      } else if (!off && specsAway(sg, so)) putSpecs(sg, false, null, so, now)
+      if (stepSpecs(sg, so, now) && !off) setBossBare(false)
+    }
+    // (his Zz and his words asleep over his head, wherever it is: up off his figure's feet along it as it lies)
+    const hd = 0.8 * BOSS_FIG
+    over.current?.position.set(o.position.x, o.position.y + hd * Math.cos(o.rotation.x) + 0.3, o.position.z + hd * Math.sin(o.rotation.x))
+    s.face = lie > 0.6 && woke < 0 ? 'blink' : face
+    const zz = lie > 0.6 && woke < 0
+    if (zz !== asleep) setAsleep(zz)
+    if (import.meta.env.DEV) DORM_SEEN[3] = { id: 'owner-alone', k: on, t: +s.t.toFixed(2), lie: +lie.toFixed(2), f: +f.toFixed(2), bath: s.bath, x: +o.position.x.toFixed(3), z: +o.position.z.toFixed(3), woke: +woke.toFixed(2), sat: +sat.toFixed(2), roll: +roll.toFixed(2) }
+  })
+  return (
+    <>
+      <group ref={g} name="owner-alone-upstairs" visible={false}>
+        <group scale={BOSS_FIG}><group ref={body}><BossModel faceOf={faceOf} bedOf={bedOf} /></group></group>
+      </group>
+      <group ref={bed} name="owner-up-futon" visible={false}><Suspense fallback={null}><FutonSet into={UP_BED} id="owner" /></Suspense></group>
+      <group ref={over} name="owner-alone-over">
+        {asleep && !getEdit().on && (
+          <Html center zIndexRange={zr(20, 10)} style={NO_POINTER}>
+            {say
+              ? <div className="g3-label"><span key={say.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={say.text} pace={0.6} breath={1.6} /></span></div>
+              : <span className="boss-zz" aria-hidden="true"><i>Z</i><i>z</i><i>z</i></span>}
+          </Html>
+        )}
+      </group>
+    </>
   )
 })
 /** (item 1244) where the bath is heard from: its door's middle and the tub's water, in the world (the room's frame's, each frame) */
@@ -945,7 +1247,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
   // (item 1244: the yukatas they're in after their bath, loaded with the room (none fetched as the first of them comes out of the tub))
   useGLTF(YUKATA_URLS[0])
   useGLTF(YUKATA_URLS[1])
-  const { root, look, marks, pieces, quilts, leftCut, leftX, bathDoor, bathX, bathCut, bathCutX, bathWin, mats, tv, binAt, lid: tubLid } = useMemo(() => {
+  const { root, look, marks, pieces, quilts, leftCut, leftX, bathDoor, bathX, bathCut, bathCutX, backCut, backZ, bathWin, mats, tv, binAt, lid: tubLid } = useMemo(() => {
     const r = (gltf.scene.getObjectByName('DormRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
     // (the wastebasket (item 1163): its own model stood on the room's mark, one of the room's things from here on: its toon with the room's
@@ -1004,9 +1306,16 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     const bathDoor = r.getObjectByName('DormBathDoor') ?? null
     const bathCut = r.getObjectByName('DormBathCut') ?? new THREE.Group()
     const bathCutX = new THREE.Box3().setFromObject(bathCut).max.x - 0.104
+    // (item 1640, the owner's 「2樓也能全視角轉」: and the back wall with all on it, and the bathroom's back and left walls with all on theirs
+    // (its DormBackCut), taken away while the view's turned round behind the room, the room looked into from there as from its open front;
+    // the back wall's inner face's z (the model's DormBackFace))
+    const backCut = r.getObjectByName('DormBackCut') ?? new THREE.Group()
+    const backZ = r.getObjectByName('DormBackFace')?.position.z ?? -1.35
     // (item 1244: and the tub's lid's two back boards, taken off it while someone's in it)
     const tubLid = r.getObjectByName('DormTubLid') ?? null
-    mergeByMaterial(r, (o) => PIECES.test(o.name) || o === leftCut || o === bathDoor || o === bathCut || o === tubLid)
+    mergeByMaterial(r, (o) => PIECES.test(o.name) || o === leftCut || o === bathDoor || o === bathCut || o === backCut || o === tubLid)
+    // (item 1640: each cut piece's ink lines one draw, not one for each of its materials (its meshes by material are one each already))
+    for (const cut of [leftCut, bathCut, backCut]) mergeByMaterial(cut)
     // (the screen, alone in its material, left as it was by the merge: where it is, how big)
     const tvBox = screen ? new THREE.Box3().setFromObject(screen) : null
     const at = (n: string, d: THREE.Vector3) => r.getObjectByName(n)?.position.clone() ?? d
@@ -1025,7 +1334,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     // (the glow round the set (its colour and how strong set each frame), let go with the room's own materials)
     const halo = new THREE.MeshBasicMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })
     return { root: r, look: lk ? lk.position.clone() : new THREE.Vector3(0.15, 0.6, 0.1), marks: mk, pieces: ps, quilts: quiltsOf(byName),
-      leftCut, leftX, bathDoor, bathX: bathDoor?.position.x ?? 0, bathCut, bathCutX, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
+      leftCut, leftX, bathDoor, bathX: bathDoor?.position.x ?? 0, bathCut, bathCutX, backCut, backZ, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
       mats: [...made.values(), halo],
       tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false }, binAt,
       lid: tubLid ? { o: tubLid, at: tubLid.position.clone() } : null }
@@ -1052,6 +1361,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
   // (the shop shut with one of them still not up the stair (cut short on their way out, or the shop shut by hand): up it now, from its foot)
   const wasOpen = useRef(open)
   const alley = useRef<THREE.Mesh>(null)
+  /** (item 1640) what the game hangs on the back wall: the bathroom's noren and its door's pointer box, away with the wall */
+  const backHung = useRef<THREE.Group>(null)
   // (item 457: the room on a layer of its own, and only that (scene/floors): drawn, cast into shadows and pointed at only while the camera's up
   // here; what comes into it later (its residents' figures) put there too, a few times a second)
   const outer = useRef<THREE.Group>(null)
@@ -1079,8 +1390,16 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     root.worldToLocal(CAM_IN)
     const out = CAM_IN.x < leftX - 0.05
     if (leftCut.visible === out) leftCut.visible = !out
-    // (and the bathroom's right wall while it's out past that (item 427))
-    const outR = CAM_IN.x > bathCutX + 0.05
+    // (item 1640: the back wall and the bathroom's walls behind it while it's out past the back wall's inner face, the bathroom's door and
+    // what hangs over its way in (its noren, its pointer box) and the window's view with them)
+    const behind = CAM_IN.z < backZ - 0.05
+    if (backCut.visible === behind) backCut.visible = !behind
+    if (bathDoor && bathDoor.visible === behind) bathDoor.visible = !behind
+    const hung = backHung.current, view = alley.current
+    if (hung && hung.visible === behind) hung.visible = !behind
+    if (view && view.visible === behind) view.visible = !behind
+    // (and the bathroom's right wall while it's out past that (item 427), or behind (item 1640: the wall across stood between it and the room))
+    const outR = CAM_IN.x > bathCutX + 0.05 || behind
     if (bathCut.visible === outR) bathCut.visible = !outR
     // (the bathroom's door sliding (item 427): a little pull the other way first, along into the wall's pocket, a few millimetres past and
     // back as it stops)
@@ -1142,6 +1461,9 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       // (item 623: the rain out there by the day's weather, eased on and off; its streaks on their own time)
       const c = getClock(), u = ALLEY.mat.uniforms
       u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
+      u.uRainSlant.value = windowSlant()
+      // (item 1707: a lightning strike's flash on its sky)
+      u.uFlash.value = FLASH_NOW.sky
       u.uRainT.value += Math.min(dt, 0.1)
     }
     alleyTo()
@@ -1151,11 +1473,18 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       // (laid while they lie in it, and while they're getting up out of it (item 474): the futon's put away, and the table brought out, once
       // they're up, not the moment the clock turns with them still under the quilt)
       const laid = BEDS_LAID[k] && upNow(m.id, open, CLIMB_S + 12, offToday(m.id)).here
+      // (item 1674: their own set laid by Resident, the owner's standard, not the room's)
       const bed = pieces[`DormBedding${k}`]
-      if (bed) bed.visible = laid
+      if (bed) bed.visible = false
       anyone ||= laid
     })
-    for (const k of [living.length, 2]) { const bed = pieces[`DormBedding${k}`]; if (bed && k >= living.length) bed.visible = false }
+    // (item 1557: the free ones put away, but the owner's while he's up here on it (OwnerAlone lays it))
+    for (let k = living.length; k <= UP_FUTONS; k++) {
+      const bed = pieces[`DormBedding${k}`], his = DORM_FUTONS.on && DORM_FUTONS.k === k && BEDS_LAID[k]
+      // (item 1674: his own futon laid there by OwnerAlone, not the room's)
+      if (bed) bed.visible = false
+      anyone ||= his
+    }
     if (pieces.DormTable) pieces.DormTable.visible = !anyone
     if (pieces.DormTableAway) pieces.DormTableAway.visible = anyone
     // (the television (items 612, 613): on while one of them wants to watch it, unless the player's switch holds; what's on drawn a dozen
@@ -1208,6 +1537,8 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       <OwnerBath living={living} marks={marks} wallX={leftX} />
       {/* (the night the owner's up here with one of them (item 637)) */}
       <OwnerBeside living={living} marks={marks} mats={mats} wallX={leftX} />
+      {/* (item 1557: the owner up here alone, on the free futon) */}
+      <OwnerAlone living={living} marks={marks} />
       {/* (item 1244: the bath's steam: off the tub's water while its lid's off; a puff on the mat as one goes in and comes out; rolling out of
           its doorway after one coming out) */}
       <Steam position={[BATH_AT.tub.x, WATER_Y, -2.78]} width={0.6} height={0.9} layers={3} opacity={0.3} speed={0.05} level={steamTub} face />
@@ -1245,23 +1576,26 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       <mesh position={[binAt.x, binAt.y + 0.134, binAt.z]} visible={false} {...BIN_TIP}>
         <cylinderGeometry args={[0.136, 0.096, 0.27, 12]} />
       </mesh>
-      {/* (the bathroom's door (item 427): pointed at, what's behind it; clicked, slid open or shut) */}
-      <mesh position={[BATH.x, BATH.y, BATH.z + 0.06]} visible={false} {...things.bath}>
-        <boxGeometry args={[BATH.w, BATH.h, 0.04]} />
-      </mesh>
-      {/* (the bath's half-noren of ゆ over the way in (item 447): its rod on two brackets off the wall, the cloth from it; a click goes
-          through it to the door behind) */}
-      <mesh position={[YU.x, YU.top, YU.z]} rotation-z={Math.PI / 2} material={YU_ROD} raycast={() => {}}>
-        <cylinderGeometry args={[0.008, 0.008, YU.w + 0.06, 10]} />
-      </mesh>
-      {[-1, 1].map((k) => (
-        <mesh key={k} position={[YU.x + k * (YU.w / 2 + 0.02), YU.top, YU.z - 0.014]} material={YU_BRACKET} raycast={() => {}}>
-          <boxGeometry args={[0.012, 0.012, 0.03]} />
+      {/* (item 1640: on the back wall, away with it while the view's behind the room) */}
+      <group ref={backHung}>
+        {/* (the bathroom's door (item 427): pointed at, what's behind it; clicked, slid open or shut) */}
+        <mesh position={[BATH.x, BATH.y, BATH.z + 0.06]} visible={false} raycast={rayWithWall} {...things.bath}>
+          <boxGeometry args={[BATH.w, BATH.h, 0.04]} />
         </mesh>
-      ))}
-      <mesh position={[YU.x, YU.top - 0.008 - YU.l / 2, YU.z]} material={YU_MAT} raycast={() => {}}>
-        <planeGeometry args={[YU.w, YU.l]} />
-      </mesh>
+        {/* (the bath's half-noren of ゆ over the way in (item 447): its rod on two brackets off the wall, the cloth from it; a click goes
+            through it to the door behind) */}
+        <mesh position={[YU.x, YU.top, YU.z]} rotation-z={Math.PI / 2} material={YU_ROD} raycast={() => {}}>
+          <cylinderGeometry args={[0.008, 0.008, YU.w + 0.06, 10]} />
+        </mesh>
+        {[-1, 1].map((k) => (
+          <mesh key={k} position={[YU.x + k * (YU.w / 2 + 0.02), YU.top, YU.z - 0.014]} material={YU_BRACKET} raycast={() => {}}>
+            <boxGeometry args={[0.012, 0.012, 0.03]} />
+          </mesh>
+        ))}
+        <mesh position={[YU.x, YU.top - 0.008 - YU.l / 2, YU.z]} material={YU_MAT} raycast={() => {}}>
+          <planeGeometry args={[YU.w, YU.l]} />
+        </mesh>
+      </group>
       {/* (the closet's doors and the chest: pointed at, named; clicked, the owner's clothes to choose (App's panel, as a click on him opens)) */}
       {WARDROBE.map((w, i) => (
         <mesh key={w.en} position={w.at as unknown as THREE.Vector3Tuple} visible={false} {...things.wardrobe[i]}>

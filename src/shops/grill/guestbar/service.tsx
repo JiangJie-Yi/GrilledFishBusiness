@@ -1,6 +1,7 @@
 import { toss, type Waste } from '@/game/service/bins'
+import { DISH_ROW } from '@/game/service/placeSetting'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { warmLater } from '@/scene/render/Prewarm'
 import { PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
 import { CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
@@ -15,7 +16,7 @@ import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 import { BONES_GEO } from '@/shops/grill/kitchen/fishBones'
 
 /** the women's kinds, who use the women's toilet */
-export const HER = new Set(['officeLady', 'schoolgirl', 'yukataLady', 'grandma', 'maidCoser', 'gyaru', 'housewife', 'nurse'])
+export const HER = new Set(['officeLady', 'schoolgirl', 'yukataLady', 'grandma', 'maidCoser', 'gyaru', 'housewife', 'nurse', 'ama'])
 /** how often one sat waiting gets up to go to the toilet (per second), and how long they're in there */
 const WC_RATE = 1 / 240
 const WC_STAY = 6
@@ -40,6 +41,13 @@ export const drinkRate = () => (import.meta.env.DEV ? (window as unknown as { __
 /** (and `__wcRate` readier for the toilet) */
 export const wcRate = () => (import.meta.env.DEV ? (window as unknown as { __wcRate?: number }).__wcRate : undefined) ?? WC_RATE
 export const DRINK_STAY = 2.25
+export const WATER_TURN = 0.5
+/** (item 1717, the owner's 「要給客人裝水及喝水的地方」) and to get up for a cup of water at the dispenser, once at most while they wait or
+ * eat (a second; `__waterRate` in the console in development): how long the cup takes to fill under its tap, and to drink it there (the
+ * cup into the used ones' tub after), or to turn from it with the cup to take it back to their seat */
+const WATER_RATE = 1 / 110
+export const waterRate = () => (import.meta.env.DEV ? (window as unknown as { __waterRate?: number }).__waterRate : undefined) ?? WATER_RATE
+export const WATER_FILL = 2.2, WATER_DRINK = 2.8
 
 /** a plate laid on the plating place for a seat, its food put on it there ('ready'), carried to the seat by a server ('carry'), set at it ('set'), left
  * at it dirty till a server comes for it ('dirty') and on their tray to the sink ('taken'); with no server to carry anything (a bar with
@@ -57,8 +65,16 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   tissue?: [number, number, number]
   /** (done with) the sticks left on it, of what was eaten off it: into the bin by the sink with them */
   sticks?: number
+  /** (done with, item 1553) what the customer left of their food on it, in quarters of a dish (game/guests/leftovers): drawn on it, scraped
+   * into the food bin by the sink with its garnish */
+  scraps?: number
+  /** (done with, item 1717) a cup of water from the dispenser left at its place (bar.ts's WATER_DISP.atSeat): cleared with it, on it on the
+   * tray (WATER_ON), to the sink, washed with the rest of the cups when the floor goes round them */
+  water?: boolean
   /** (done with) the whole fish eaten off it, their bones left on it; and the customer's emptied glass beside it, cleared with it */
   bones?: number; glass?: [number, number, number]
+  /** (item 1689) its cup's (a sake's, a beer's) from the glass, in the plate's frame as `glass` */
+  glassCup?: [number, number, number]
   /** (done with) what they drank, its bottle or can left where it stood (and a sake's cup), and how much was left in it */
   drink?: DrinkId; level?: number
   /** (done with, item 1178) the empties of the drinks they'd had before that one, and whether the place's used paper was taken up with it:
@@ -101,6 +117,9 @@ export function binThrow(plates: readonly PlateRun[], lids = true) {
     b = toss(b, 'bone', x.bones ?? 0)
     if (x.tissue) b = toss(b, 'tissue')
     if (x.paper) b = toss(b, 'paper')
+    // (item 1553: what was left of the food on it and its garnish into the food bin (Taiwan's 廚餘), the rest as before)
+    if (x.scraps) b = toss(b, 'scrap', x.scraps)
+    if (!x.bare && x.kind !== 'mame') b = toss(b, 'garnish')
     for (const id of x.empties ?? []) b = toss(b, emptyOf(id) as Waste)
     if (x.drink) b = toss(b, emptyOf(x.drink) as Waste)
   }
@@ -109,6 +128,7 @@ export function binThrow(plates: readonly PlateRun[], lids = true) {
   const now = performance.now()
   if (b.rubbish > was.rubbish) SINK_BIN.lids.rubbish.until = now + 1400
   if (b.recycle > was.recycle) SINK_BIN.lids.recycle.until = now + 1400
+  if (b.food > was.food) SINK_BIN.lids.food.until = now + 1400
 }
 export const SERVE_S = 0.55
 export const CLEAR_S = 0.6
@@ -242,7 +262,7 @@ export function frontOf(at: THREE.Vector3, stand: THREE.Vector3, thing: THREE.Ve
   return at.clone().setY(0).addScaledVector(into, -at.clone().sub(stand).setY(0).dot(into))
 }
 /** what stands on the kitchen's floor that a server crossing it to the racks goes round (with the cook's table) */
-export const KITCHEN_BLOCKS = new Set(['warmer', 'prepcounter', 'ricetub', 'misopot', 'denkinabe', 'fryer', 'freezer', 'platerack', 'platerack2', 'lowrack', 'sink', 'sink-bin', 'produce', 'vegcrate', 'vegcrate2', 'vegbasket', 'coalsack', 'servecounter'])
+export const KITCHEN_BLOCKS = new Set(['warmer', 'prepcounter', 'ricetub', 'misopot', 'denkinabe', 'fryer', 'freezer', 'platerack', 'platerack2', 'lowrack', 'sink', 'sink-bin', 'sink-food-bin', 'produce', 'vegcrate', 'vegcrate2', 'vegbasket', 'coalsack', 'servecounter'])
 /** how much room is left round each of them for a server to pass (the bar's units) */
 export const PASS_ROOM = 0.13
 /** what stands up off one of them as high as a head (by its name), and how much room is left round it (item 591): PASS_ROOM is room for a
@@ -336,14 +356,14 @@ export const KIND_SCALE: Record<PlateKind, number> = { round: PLATE_DIMS.round.w
 /** a place's dishes from the stove and the fryer (items 461, 469; their plates 0.138 across, Stove's DISH_SCALE): the first this far either
  * side of the place's middle (the long plate's end at 0.15, 2 cm clear), each next pair this much further out, all this far in front of the
  * counter's line (the plate's back at 0.04, the chopsticks' front row at -0.135 and only 0.11 to either side; the drink, the soup and the soy
- * dish behind at 0.08 to 0.13) */
-export const DISH_ALONG = 0.24, DISH_STEP = 0.155, DISH_LAY = -0.06
+ * dish behind at 0.07 to 0.18, item 1689). Its numbers game/service/placeSetting's DISH_ROW, where the drink's kept clear of them */
+export const DISH_ALONG = DISH_ROW.along, DISH_STEP = 0.155, DISH_LAY = DISH_ROW.lay
 /** (item 1154, the owner's 「這蛋包飯也太小盤了」) each dish's plate's half length along the counter where it's set: the round plate's, and
  * past it the omurice's own long oval (0.27 by 0.19 at the dishes' 0.75): each side's dishes laid out from the long plate's end in turn by
  * their own lengths (the same places as before for the round ones); and how far a dish is turned on a tray off lying along it (the oval's
  * length along the tray's way forward, its width toward the bowls either side of it, as the round plate's was) */
-export const DISH_HALF_ROUND = 0.069
-export const DISH_HALF: Record<string, number> = { Omurice: (0.27 * 0.75) / 2 }
+export const DISH_HALF_ROUND = DISH_ROW.halfRound
+export const DISH_HALF: Record<string, number> = { Omurice: DISH_ROW.halfOval }
 export const DISH_TRAY_TURN: Record<string, number> = { Omurice: Math.PI / 2 }
 /** how long (ms, real time) a dish from the stove, the fryer or the board is waited on before the third cook makes it ahead of pouring the
  * sake, fetching plates and filling bowls (item 461's evening: last of them, it was never come to) */
@@ -409,22 +429,35 @@ export const STICKS_ON = [[-0.02, 0.6], [0.015, -0.4], [-0.035, 1.3], [0.03, 0.1
 export const BONES_ON = [[0.0, -0.025, 0.25], [0.01, 0.03, -0.35]] as const
 /** where it rides once the plate's up on the tray: on the plate, at its middle */
 export const GLASS_ON: [number, number, number] = [0.02, 0, 0.02]
-/** a used tissue crumpled into a ball (a lumpy little ball, its points pushed in and out); on the plate once it's taken up with it */
+/** (item 1717) and a cup of water from the dispenser, beside it on the plate */
+export const WATER_ON: [number, number, number] = [-0.045, 0, -0.03]
+/** a used tissue crumpled into a ball (a lumpy little ball, its points pushed in and out); on the plate once it's taken up with it. (Item 1670,
+ * the owner's 「衛生紙球要有黑邊」: inked as the plates round it are (plates' inkTissue). Each corner pushed by where it is, not by its place in
+ * the list: three's polyhedra come with every face's own corners, so a corner three faces share was pushed three ways and the ball came apart
+ * in cracks; its corners then welded, one corner one normal, so the line goes round it unbroken) */
 export const CRUMPLE_GEO = (() => {
   const g = new THREE.IcosahedronGeometry(0.018, 1)
   const p = g.attributes.position as THREE.BufferAttribute
   for (let i = 0; i < p.count; i++) {
-    const k = 0.72 + 0.5 * Math.abs((Math.sin(i * 12.9898 + p.getX(i) * 311) * 43758.5453) % 1)
-    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k)
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const k = 0.72 + 0.5 * Math.abs((Math.sin(Math.round(x * 1e4) * 12.9898 + Math.round(y * 1e4) * 78.233 + Math.round(z * 1e4) * 37.719) * 43758.5453) % 1)
+    p.setXYZ(i, x * k, y * k * 0.8, z * k)
   }
-  g.computeVertexNormals()
-  return g
+  g.deleteAttribute('normal')
+  g.deleteAttribute('uv')
+  const w = mergeVertices(g, 1e-6)
+  g.dispose()
+  w.computeVertexNormals()
+  return w
 })()
 export const CRUMPLE_MAT = new THREE.MeshToonMaterial({ color: '#f7f5ef' })
+/** (item 1670) the tissue's ink line's width (its plate's frame, the bar's: the plate's own line, its back faces 3% out, is about 3 mm of it) */
+export const CRUMPLE_INK = 0.0022
 export const TISSUE_ON: [number, number, number] = [-0.035, 0.006, 0.025]
 /** how long a customer wipes their mouth with a tissue before getting up */
-// (the reach down to their drawer for the tissue first (item 269), then the wipe)
-export const WIPE_MOUTH_MS = 900 + TISSUE_REACH_MS
+// (the reach down to their drawer for the tissue first (item 269), then the wipe; item 1565: then it crumpled and put down by their plate
+// (600), their hands their own again after it while they wait to go: FolkFigure's wipe, its parts the same)
+export const WIPE_MOUTH_MS = 900 + 600 + TISSUE_REACH_MS
 /** a sip of their drink: how long (the bar's clock), about how long between sips, how many to a drink */
 export const SIP_S = 2.4
 /** how long a mouthful of miso soup takes, the bowl taken up in both hands and put down again (item 345) */
@@ -509,3 +542,34 @@ export const GARNISHES = (() => {
 })()
 // (made with the rest at load: shown only once there's food out)
 if (GARNISHES) { const g = new THREE.Group(); g.add(new THREE.Mesh(GARNISHES.long.full, GARNISH_MAT)); warmLater(g) }
+/** (item 1553) a lump of food left on a plate: twenty faces, flat under, squashed and drawn out along x by `sx`, a little uneven, one colour */
+function lump(r: number, sx: number, seed: number, hex: string) {
+  const g = new THREE.IcosahedronGeometry(r, 0)
+  const p = g.attributes.position
+  let k = seed
+  for (let i = 0; i < p.count; i++) {
+    k = (k * 16807) % 2147483647
+    const j = 0.85 + 0.3 * (k / 2147483647)
+    p.setXYZ(i, p.getX(i) * sx * j, Math.max(0, p.getY(i)) * 0.55 * j, p.getZ(i) * j)
+  }
+  g.computeVertexNormals()
+  return tint(g, hex)
+}
+/**
+ * (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」) what a customer left of their food on a plate cleared from them, by how much (a
+ * quarter of a dish to three: SCRAPS[kind][quarters]): grilled pieces broken off, their browned skin and their pale flesh, a flake or two
+ * by them; in the plate's own units on its floor, at the customer's left front (the garnish is at their right: game/guests/leftovers), clear
+ * of the sticks and the bones. One mesh a plate in the garnish's own material (vertex colours: no shader of its own), 40 to 120 faces
+ */
+export const SCRAPS = (() => {
+  if (typeof document === 'undefined') return null
+  const of = (x0: number, z0: number, floor: number, q: number) => {
+    const y = floor + 0.0015
+    const bits = [lump(0.011, 1.5, 3, '#b8834f').rotateY(0.4).translate(x0, y, z0), lump(0.006, 1.2, 5, '#efe2c6').rotateY(-0.7).translate(x0 + 0.012, y, z0 + 0.008)]
+    if (q >= 2) bits.push(lump(0.01, 1.4, 7, '#a8713f').rotateY(-0.9).translate(x0 - 0.011, y, z0 - 0.011), lump(0.005, 1, 9, '#f4f0e6').translate(x0 + 0.006, y, z0 - 0.016))
+    if (q >= 3) bits.push(lump(0.012, 1.6, 11, '#9c6a3c').rotateY(1.2).translate(x0 + 0.004, y, z0 + 0.017), lump(0.006, 1, 13, '#e9dcc0').translate(x0 - 0.017, y, z0 + 0.008))
+    return mergeGeometries(bits)!
+  }
+  const levels = (x0: number, z0: number, floor: number) => [null, of(x0, z0, floor, 1), of(x0, z0, floor, 2), of(x0, z0, floor, 3)] as const
+  return { long: levels(0.06, -0.004, FLOOR_LONG), round: levels(0.032, -0.03, FLOOR_ROUND) }
+})()

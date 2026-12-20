@@ -12,7 +12,7 @@
 @import './styles/tasting.css';          /* tasting notes */
 @import './styles/back-office.css';      /* the back office: cash, stock, hiring */
 @import './styles/welcome.css';          /* the first visit: the owner's name, 創業 */
-@import './styles/start-over.css';       /* 另起爐灶: the button beside the sign, the card asked first (item 1588) */
+@import './styles/start-over.css';       /* 另起爐灶: the card asked first (item 1588; asked from the sign's drawer, item 1610) */
 @import './styles/opening.css';          /* the shop's controls put away until it opens */
 @import './styles/menu-board.css';       /* the menu as a board */
 @import './styles/office.css';           /* the office (經營) */
@@ -38,8 +38,10 @@
 @import './styles/stock-office.css';     /* the stock panel in the office's finish */
 @import './styles/boss-floats.css';      /* the owner's answers, hearts, Zz, coins, the full house, a review's card */
 @import './styles/day-summary.css';      /* the day's closing sheet */
+@import './styles/autosave.css';         /* the save point's tag under the sign, over the closing sheet's veil (item 1671) */
 @import './styles/staff-badges.css';     /* what's over the staff's heads; the office's staff list */
 @import './styles/office-books.css';     /* the books' day by day, special skills, the rota */
 @import './styles/recipes.css';          /* the office's recipe book (item 1156) */
 @import './styles/icons-toasts.css';     /* the game's drawn icons, the view's name, 人事's 替換 */
+@import './styles/speaker-player.css';   /* the speaker's card: the music's switch, its songs, how loud (item 1682) */
 @import './styles/editor.css';           /* the shop's editor (editor.html) */

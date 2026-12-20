@@ -44,6 +44,15 @@ export const BANKRUPT_WARN: readonly number[] = [0, -50_000]
 export const bankrupt = (savings: number) => savings <= BANKRUPT_AT
 /** the warnings due now: those the savings are under that haven't been said yet, highest first */
 export const warningsDue = (savings: number, said: readonly number[]) => BANKRUPT_WARN.filter((w) => savings < w && !said.includes(w))
+/**
+ * (item 1645, the owner's 「這邊有bug，事件就是當營運資金已經見底了，員工都會瞎等? 老闆還是再說一樣的話。這邊要怎安排?」: with the cash in hand
+ * under nought nothing more was bought in, the menu ran out, the shop couldn't open, no takings came, and the staff came in to wait the
+ * night through, day after day, the savings never getting to the line where it closes) What may be spent on the shop's stock (its food,
+ * drinks, charcoal and supplies): its savings, and past nought what its suppliers let it have on credit (賒帳), down to the line where it
+ * closes (BANKRUPT_AT, the owner's 「存款-10w就直接收店」), never onto it. Gifts, the staff's meals, reviews and offerings only out of the
+ * cash in hand, as before
+ */
+export const stockBudget = (savings: number) => Math.max(0, savings - BANKRUPT_AT - 1)
 /** the shop's savings: the money in hand and what's in the till's drawer not yet taken out (cashInHand leaves the drawer out till it's
  * taken: a shop with its takings in the drawer isn't broke for that) */
 export const savingsOf = (cash: number, b: Pick<CashBooks, 'tillIn' | 'till'>) => cash + Math.max(0, (b.tillIn ?? 0) - (b.till ?? 0))

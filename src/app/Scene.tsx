@@ -14,18 +14,20 @@ import { type Entry } from '@/data/recipes'
 import { OpeningSpot } from '@/scene/props/OpeningSpot'
 import { OccluderFade } from '@/scene/render/OccluderFade'
 import { BlobShadows } from '@/scene/effects/BlobShadow'
+import { LampFlares } from '@/shops/grill/decor/lampFlares'
 import { RenderPrefsApply } from '@/shops/grill/editor/renderPrefs'
 import { SceneTally } from '@/shops/grill/editor/SceneTally'
 import { useLights } from '@/scene/render/lightsStore'
 import { indoorShare, keyLightFrom, keyUnderRain, lampGlow, roomDim, shadowDepth, shadowSoft, studioLight } from '@/game/world/roomLights'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
+import { WIND_NOW } from '@/shops/grill/guestbar/windNow'
 import { setStudioLight } from '@/scene/render/studio'
-import { setIndoorDaylight, setIndoorTone } from '@/scene/render/indoorSun'
+import { setIndoorDaylight, setIndoorFlash, setIndoorTone } from '@/scene/render/indoorSun'
 import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
 import { fitAll } from '@/scene/interact/frameFit'
 import { indoorTone } from '@/game/world/indoorTone'
-import { FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, type DrinkId } from '@/shops/grill/bar'
-import { HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
+import { FIRE_SHIFT, KITCHEN_SLID, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, type DrinkId } from '@/shops/grill/bar'
+import { HEARTH_HOOD, HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
 import { deselectAll, offsetOf, rotationOf, setViewCams, useEditSel } from '@/shops/grill/edit'
 import { EditBlock, GroupGizmo, SelectionDim, ShadeView, WireView } from '@/shops/grill/editor/Movable'
 import { type ViewCam } from '@/game/system/editGroups'
@@ -47,14 +49,18 @@ import { Steam } from '@/scene/effects/Steam'
 import { DISHES, type Dish as DishInfo } from '@/data/menu'
 import { FREE_ROOM, SHOP_OUTLINE, VIEW_SPOTS, type ViewId } from '@/data/views'
 import { DormRoom } from '@/shops/grill/rooms/DormRoom'
+import { CrewGreet } from '@/shops/grill/staff/CrewGreet'
+import { DoorGreet } from '@/shops/grill/staff/DoorGreet'
+import { BossScold } from '@/shops/grill/staff/BossScold'
 import { type Sky } from '@/game/world/clock'
 import { SPACING, ITEM_IDS, slot, servings, onTable, orderedBase, type Frame } from '@/app/dishes'
 import { IS_TOUCH } from '@/app/renderer'
-import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, UP_TURN, OWNER_FACING, cameraDistanceScale, LOOK_FAR, FAR_SPARE } from '@/app/camera'
+import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, OWNER_FACING, cameraDistanceScale, LOOK_FAR, FAR_SPARE } from '@/app/camera'
 import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighting'
 import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCams, Drawn, IndoorSun } from '@/app/sceneParts'
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
+import { FLASH_NOW } from '@/scene/effects/lightning'
 
 type SceneProps = {
   /** the room upstairs in the scene (item 350, the owner's 「2F 可以跑進度條讀取，你這樣的方法不好」: it stood in the scene all the time, off in
@@ -127,6 +133,10 @@ type SceneProps = {
 
 /** the owner's eyes in his first-person view (item 771): how high (his frame's units) and how far in front of his middle (at his eyes, inside
  * his head: it's folded away for this view's own draw, staff/Boss), and how far down it looks over 1.6 on (0.55 was 19 degrees; 0.8, 27) */
+/** (item 1707) a thunderstorm on the key light (out of doors only, item 721): this much less of it at the storm's darkest, this much more of
+ * it at a lightning strike's height (whatever the hour: the night's is 0.9), its colour then; and a near one's flash in the room, its fill so
+ * much brighter again (scene/render/indoorSun's setIndoorFlash) */
+const STORM_DARK = 0.35, KEY_FLASH = 3.2, KEY_FLASH_TINT = new THREE.Color('#dfe8ff'), ROOM_FLASH = 0.7, WINDOW_FLASH = 1.5
 const BOSS_EYE = { up: 0.84, out: 0.28, down: 0.8,
   /** (item 1386) through a figure of him out on the floor's jobs: as far on from its middle as puts its eyes as far on from its head as his
    * own are from his at the fire, where he stands bent over it (his head 0.107 m on from his middle; the floor's figure stands upright, its
@@ -143,6 +153,9 @@ const STAND_STILL = { speed: 0.05, after: 0.3, rate: 3 }, STAND_AT = new THREE.V
 const HANDOVER_S = 0.35, HAND_AIM = new THREE.Vector3()
 /** (item 1492) the shop's outline as points, for the free view to have all of it in (data/views' SHOP_OUTLINE) */
 const OUTLINE = SHOP_OUTLINE.map(([x, y, z]) => new THREE.Vector3(x, y, z))
+/** (item 1678) where the grill's kitchen (its model, Roasting, the fire and its smoke) stands: FIRE_SHIFT, slid with the counters away from the
+ * till (KITCHEN_SLID); the bar's group under it set back by as much, so the room it draws stays where it was */
+const KITCHEN_AT = FIRE_SHIFT.clone().add(KITCHEN_SLID)
 export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, heat, frame, menuFolded = false, onOffFire, onEat, onNotice, resetView, pins = false, view, onView, ai, prep = false, research, lang, spotOn, chefOf, crowdOf, crewOf, livingOf, guestsBy, onWalkOut, onVisit, onGuests, notes, inUse, phone, entriesOf, onOrderEntry,
   onOrder, onAddCharcoal, onSay, blessed = false, onDrink, dorm = false, onDormDrawn }: SceneProps) {
   const groups = useRef<(THREE.Group | null)[]>([])
@@ -256,9 +269,23 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   // (item 834: its own light thinned under rain every frame, from what it's set to as the lights and the time of day are (keyBase))
   const keyBase = useRef(0)
   keyBase.current = look.sunIntensity
+  // (item 1707: its colour as the part of the day has it, for a lightning strike's flash to go white-blue from and back to)
+  const keyColour = useMemo(() => new THREE.Color(look.sun), [look.sun])
+  const flashed = useRef(false)
   useFrame((st) => {
     const k = keyLight.current
-    if (k) k.intensity = keyBase.current * keyUnderRain(RAIN_NOW.k)
+    // (item 1686: darker still under a typhoon's clouds, the more as it gusts)
+    // (item 1707: and under a thunderstorm's, darkening ahead of its rain (stormAt's gloom), lit by its lightning a moment)
+    const f = FLASH_NOW.k
+    let gain = 1
+    if (k) {
+      const base = keyBase.current * keyUnderRain(RAIN_NOW.k, WIND_NOW.k) * (1 - STORM_DARK * FLASH_NOW.gloom)
+      k.intensity = base + KEY_FLASH * f
+      gain = f > 0 && base > 1e-3 ? k.intensity / base : 1
+      if (f > 0 || flashed.current) { k.color.copy(keyColour).lerp(KEY_FLASH_TINT, Math.min(1, f * 1.4)); flashed.current = f > 0 }
+    }
+    // (not in the room as on the street: there only by the windows, and a near one's all over it)
+    setIndoorFlash(ROOM_FLASH * FLASH_NOW.near, gain, WINDOW_FLASH * f)
     if (st.clock.elapsedTime - moonAt.current < 0.5) return
     moonAt.current = st.clock.elapsedTime
     placeKey()
@@ -394,6 +421,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     const scale = phoneStage ? Math.min(3.4, (1.3 / (frame.w / size.height)) * 0.92) : cameraDistanceScale(aspect)
     home.current.set(...CAMERA_POSITION).sub(focus).multiplyScalar(scale).add(focus)
     homeTarget.copy(focus)
+    // (item 1678: looking at the cook table where it stands, slid with the kitchen)
+    if (DISHES[active].roast) { home.current.add(KITCHEN_SLID); homeTarget.add(KITCHEN_SLID) }
     aimPos.current.copy(home.current)
     aimTarget.copy(homeTarget)
     const def = view === 'free' && phoneStage ? null : poseOf(view)
@@ -581,7 +610,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       // hearthLamp: it shone from 2 m over the room's top with nothing there); till then, where the dish's light was)
       const lamp = HEARTH_LAMP.set ? HEARTH_LAMP.at : null
       if (lamp) { s.position.copy(lamp); s.target.position.set(lamp.x, lamp.y - 1, lamp.z) }
-      else { s.target.position.set(0, focusY, 0); s.position.lerp(spotGoal.current.set(...(dishLight.spotPosition ?? SPOT_POSITION)), k) }
+      else { s.target.position.set(0, focusY, 0).add(KITCHEN_SLID); s.position.lerp(spotGoal.current.set(...(dishLight.spotPosition ?? SPOT_POSITION)).add(KITCHEN_SLID), k) }
       // (item 1127, the owner's 「燈都關了，這邊不該亮」「除非有炭火」: the room's lamps' light, out with them (lampGlow, as it's first given;
       // eased straight back up to its full strength here every frame, the cook table lit with the lamps out); a fire lights it with its own)
       s.intensity += (look.spot * (lamp ? HEARTH_LAMP_K : dishLight.spotIntensity ?? 1) * lampGlow(lights.on) - s.intensity) * k
@@ -593,19 +622,15 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     }
 
     const c = controls.current
-    // (upstairs, the view turned by hand within the room's open front (item 426, the owner's 「2F也可以轉視角」): round it up to UP_TURN
-    // either side of straight on, never under its floor nor straight down on it, nearer and further within reason, not slid off it; the
-    // shop's own bounds back as it's left)
+    // (upstairs, the view turned by hand (item 426, the owner's 「2F也可以轉視角」): all the way round it (item 1640, 「2樓也能全視角轉」: the
+    // walls between the view and the room taken away by the room as the view goes round past them, DormRoom's cuts), never under its floor
+    // nor straight down on it, nearer and further within reason, not slid off it; the shop's own bounds back as it's left)
     if (c) {
       const up = view === 'upstairs' && !editing
       if (up && !upBounds.current) {
-        const a = scene.getObjectByName('look-dorm')
-        if (a) {
-          a.updateWorldMatrix(true, false)
-          const f = new THREE.Vector3(0, 0, 1).transformDirection(a.matrixWorld)
-          const th = Math.atan2(f.x, f.z)
-          c.minAzimuthAngle = th - UP_TURN
-          c.maxAzimuthAngle = th + UP_TURN
+        if (scene.getObjectByName('look-dorm')) {
+          c.minAzimuthAngle = -Infinity
+          c.maxAzimuthAngle = Infinity
           c.minPolarAngle = 0.3
           c.maxPolarAngle = 1.25
           c.minDistance = 5
@@ -777,6 +802,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       )}
       {/* (where things meet what they stand on, darker: their contact shades, one mesh (item 306)) */}
       <ContactShades />
+      {/* (item 1684: two of the staff who get on (or don't) greeting each other as they come near at work) */}
+      <CrewGreet />
+      <DoorGreet />
+      <BossScold />
       {/* (the sky's fill: indoors as much as the room's switch leaves (item 1338, indoorShare), out of doors whatever it is) */}
       <hemisphereLight args={[look.sky, look.ground, look.hemi]} />
       <IndoorHDRI night={theme === 'dark'} intensity={(theme === 'dark' ? 0.3 + look.hemi * 0.4 : 0.5 + look.hemi * 0.5) * look.env * dim} />
@@ -800,7 +829,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         shadow-camera-far={HEARTH_LAMP_REACH}
       />
 
-      <OpeningSpot on={spotOn} focusY={DISHES[active].focusY} />
+      <OpeningSpot on={spotOn} focusY={DISHES[active].focusY} at={DISHES[active].roast ? KITCHEN_SLID : undefined} />
 
       {/* invisible floor that only shows the spot's shadow, so there's still no background (not for a shop with its own room: it stood at
           the cook's table's height across the whole scene, and the night's light from the window threw the room's shadow onto it, out past
@@ -818,7 +847,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         const hidden = base?.hide
         // everything drawn from the dish's model (the full one, or its light version)
         const models = (url: string) => (
-          <group position={dish.roast ? FIRE_SHIFT : undefined}>
+          <group position={dish.roast ? KITCHEN_AT : undefined}>
               {/* (looked at by edit mode's pointer: the hearth's frame and stones in it stand in its way (item 162), nothing else of it) */}
               <EditBlock whole={false}>
               <Dish url={url} itemIds={ITEM_IDS[dish.id]} quantities={onTable(dish, orders[dish.id], ai)}
@@ -841,7 +870,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
               {(ai || !!dish.roast) && i === active && !phone && (
                 // the customers, in 3D (a phone has them in 2D on the guest board, and no 3D bar at all), at the bar behind (the grill's bar is drawn by Roasting, which serves onto it);
                 // the grill's room is there before it opens too, empty
-                <group position={dish.roast ? FIRE_SHIFT.clone().negate() : undefined}><GuestBar3D open={ai} guests={ai ? guestsBy[dish.id] ?? [] : []} lang={lang} drawCounter={!dish.roast}
+                <group position={dish.roast ? KITCHEN_AT.clone().negate() : undefined}><GuestBar3D open={ai} guests={ai ? guestsBy[dish.id] ?? [] : []} lang={lang} drawCounter={!dish.roast}
                   servers={dish.roast && (ai || prep) ? floorPlaces(crewOf(dish.id)) : []}
                   plater={dish.roast && (ai || prep) ? (() => {
                     // (who plates at the pass, fetching its plates from the racks, and keeps the fire: the third cook; with none, the second (hired,
@@ -874,19 +903,21 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
               {models(dish.model)}
               {/* toon ramps blow out easily, so the firelight stays modest */}
               {/* (the flames from the salt bed's surface up through the charcoal stood round them, licking out over its top) */}
-              {dish.heat === 'fire' && <group position={dish.roast ? [FIRE_SHIFT.x, PIT_LIFT + 0.19, FIRE_SHIFT.z] : undefined}><Fire width={0.5} height={0.75} baseIntensity={look.fire} level={fire} /></group>}
-              <group position={dish.roast ? [FIRE_SHIFT.x, PIT_LIFT, FIRE_SHIFT.z] : undefined}>
+              {dish.heat === 'fire' && <group position={dish.roast ? [KITCHEN_AT.x, PIT_LIFT + 0.19, KITCHEN_AT.z] : undefined}><Fire width={0.5} height={0.75} baseIntensity={look.fire} level={fire} /></group>}
+              <group position={dish.roast ? [KITCHEN_AT.x, PIT_LIFT, KITCHEN_AT.z] : undefined}>
               {dish.smoke && (
                 // same white puffs as the soup steam, just taller and slower
                 // (more, fainter sheets crossed at more angles, so from above it's a soft haze and not a few bright blades)
+                // (item 1564: drawn up into the exhaust duct's hood over the fire, narrowing into its mouth and gone inside it)
                 <Steam position={[0, dish.smoke.y, 0]} width={dish.smoke.width} height={dish.smoke.height} layers={7}
                   opacity={theme === 'dark' ? 0.3 : 0.4} speed={0.05}
-                  level={dish.heat === 'fire' ? grillSmoke : undefined} face />
+                  level={dish.heat === 'fire' ? grillSmoke : undefined} face hood={dish.roast ? HEARTH_HOOD : undefined} />
               )}
               {dish.smoke && dish.heat === 'fire' && (
                 // burning food: thick dark smoke that boils up faster and rolls about more than the pale smoke
                 <Steam position={[0, dish.smoke.y, 0]} width={dish.smoke.width * 1.25} height={dish.smoke.height * 1.2}
-                  layers={5} opacity={0.75} speed={0.11} color="#3a3430" shade="#1c1916" level={grillBlackSmoke} face />
+                  layers={5} opacity={0.75} speed={0.11} color="#3a3430" shade="#1c1916" level={grillBlackSmoke} face
+                  hood={dish.roast ? HEARTH_HOOD : undefined} />
               )}
               </group>
             </Suspense>}
@@ -898,6 +929,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       <OccluderFade target={occluderTarget} />
       {/* (every round shadow under someone, drawn at once (item 804)) */}
       <BlobShadows />
+      {/* (every lit lamp's glow and star to the eye, drawn at once (item 1712)) */}
+      <LampFlares />
       {/* (how each piece is drawn, as set piece by piece in developer mode's Render section) */}
       <RenderPrefsApply />
       <SceneTally />

@@ -2,6 +2,8 @@ import { paceBoost, paceOf, SLACK_AFTER, TIRED_AT, type Role, type SkillId } fro
 import { keep } from '@/game/system/hotKeep'
 import { urgePace } from '@/game/staff/urge'
 import { dozePace } from '@/game/staff/doze'
+import { nudgePace } from '@/game/staff/dozeNudge'
+import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
 import { musicBuffs } from '@/game/world/music'
 
 /**
@@ -60,6 +62,8 @@ export const PREP_CREW = keep(import.meta.hot, 'PREP_CREW', { day: -1, at: new M
  * shop open (hired, or the rota changed), and when each comes in (the game's minutes from day 0; game/staff/handover's comingLater, App's):
  * with no time of their own they were unseen till the shop opened, and stood at their place at once if it was open */
 export const LATE_IN = keep(import.meta.hot, 'LATE_IN', new Map<string, number>())
+/** (item 1645, game/staff/nightOff) the business day the owner called off, the shop unable to open: those in for it sent home, none in again */
+export const NIGHT_OFF = keep(import.meta.hot, 'NIGHT_OFF', { day: -1 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __prepCrew: PREP_CREW, __lateIn: LATE_IN })
 /** (item 1117) how long past their time someone's taken to have come in while the time was skipped over (the next working day's button):
  * there at their place, not walking in all together from the door */
@@ -130,6 +134,10 @@ export const paceOfStaff = (id: string | null | undefined) =>
     * urgePace(URGED.get(id), typeof performance === 'undefined' ? 0 : performance.now())
     // (item 1551: asleep at their post, their work waits; coming to, slow; caught at it, a little quick)
     * dozePace(id)
+    // (item 1613: over waking a colleague asleep at theirs, and on the way back, theirs waits too)
+    * nudgePace(id)
+    // (item 1694: just told off by the owner, they mind their work a while)
+    * (SCOLD_NOW.size ? stungPace(SCOLD_NOW.get(id)?.at, typeof performance === 'undefined' ? 0 : performance.now()) : 1)
 /** a customer looking at something in the room a while (item 348: the shrine, the round window, the fridge, the lucky cat, as they say a word
  * of it): where (the world's x, z), till when (performance.now()); FolkFigure turns their head to it */
 // (item 1133: `from` when it began and `nod`: a little nod of thanks half way through it (to a server setting their food down before them))

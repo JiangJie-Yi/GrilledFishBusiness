@@ -24,14 +24,22 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '點一下換新蠟燭點上': ['クリックで新しいろうそくに替えて灯す', 'Click to put in a new candle and light it'],
   '點一下吹熄，剩下的下次再點': ['クリックで吹き消す（残りは次に灯す）', 'Click to blow it out (the rest keeps)'],
   '老闆正要去點': ['店主が灯しに向かっている', 'The owner is on his way to light it'],
-  // (item 1590: the fish lanterns at the way in, one over the doorway's middle and one either side under a little roof, the door's paper
-  // lanterns gone)
+  // (item 1590: the fish lantern at the way in, over the doorway's middle, the door's paper lanterns gone; item 1621: the two either side
+  // taken away again; item 1622: hung level, swaying in the wind)
   '【門口】魚燈': ['【入口】魚の提灯', '[Entrance] Fish lantern'],
-  '紙糊的魚燈，正中一盞、兩旁各一盞': ['紙張りの魚の提灯、真ん中にひとつ、両脇にひとつずつ', 'Paper fish lanterns: one in the middle, one either side'],
+  '紙糊的魚燈，橫掛門口正中，隨風輕擺': ['紙張りの魚の提灯、入口の上で横向きに風に揺れる', 'A paper fish hung level over the door, swaying in the wind'],
   '開店就亮，告訴街上的人這裡是烤魚店': ['開店で灯り、焼き魚の店だと通りに知らせる', 'Lit at opening, telling the street: grilled fish here'],
   // (item 1368: the security camera under the head beam's right end beside the way in, and the floodlight on the shop front's top lighting the bins)
   '【門口】監視器': ['【入口】防犯カメラ', '[Entrance] Security camera'],
   '照著門口與旁邊的垃圾區': ['入口と隣のゴミ置き場を映す', 'Watches the way in and the bins beside it'],
+  // (items 1715-1717: the meters (what they've counted today: SHAPES) and the water dispenser)
+  電表: ['電力量計', 'Electricity meter'],
+  水表: ['水道メーター', 'Water meter'],
+  飲水機: ['ウォーターサーバー', 'Water dispenser'],
+  '開店時燈、冷氣、排煙機都在跑；打烊後只剩冰箱、冷凍櫃慢慢走': ['営業中は照明・エアコン・排煙機が回り、閉店後は冷蔵庫と冷凍庫だけがゆっくり進む', 'Open, the lights, the air conditioner and the extractor all run; shut, only the fridges and the freezer tick it on'],
+  '洗碗、煮飯、沖馬桶、洗手、飲水機的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗い・ウォーターサーバーの水はみなここを通る', 'The washing up, the rice, the toilets, hand washing and the water dispenser all run through it'],
+  '冷、溫、熱水，客人自己裝水喝': ['冷水・温水・熱湯、お客さんがセルフで水を汲んで飲む', 'Cold, warm and hot: customers help themselves to a cup'],
+  '杯子在旁邊的架上，用過的放回收盆，外場收去洗': ['コップは隣の台に、使ったものは回収かごへ。ホールが下げて洗う', 'Cups on the stand beside it, used ones in its tub; the floor takes them to wash'],
   // (item 1407: the cloths' hooks on the stock room's end wall)
   抹布掛勾: ['布巾掛け', 'Cloth hooks'],
   '擦吧檯的、擦地板的分開掛': ['台ふきと床用の雑巾は分けて掛ける', 'Bar cloths and floor cloths, kept apart'],
@@ -118,20 +126,25 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   收納櫃: ['収納棚', 'Cupboard'],
   收銀抽屜: ['レジの引き出し', 'Till drawer'],
   // (item 1399: the stand's drawers under the tablet, the spare money in them, their locks; item 1589: both locked as they're left, opened
-  // and locked again by their one key, which goes from its ring on the stand's side to the lock and back by itself)
+  // and locked again by their one key, on the key ring on the stand's side; item 1637: the owner's key ring dragged, its key touched to a
+  // drawer's lock to open it, dragged away to shut it, let go to hang it back up)
   '備用金（鈔票）': ['予備のお金（お札）', 'Spare cash (notes)'],
   '備用金（零錢）': ['予備のお金（小銭）', 'Spare cash (coins)'],
   抽屜的鎖孔: ['引き出しの鍵穴', 'Drawer keyhole'],
   上鎖了: ['鍵がかかっている', 'Locked'],
-  點一下開鎖: ['クリックで鍵を開ける', 'Click to unlock'],
+  把老闆的鑰匙圈拖到鎖上: ['店主のキーリングを鍵穴へ', "Drag the owner's key ring to the lock"],
   點一下關上並上鎖: ['クリックで閉めて鍵をかける', 'Click to shut and lock it'],
   正在開鎖: ['鍵を開けている', 'Unlocking'],
   正在上鎖: ['鍵をかけている', 'Locking'],
-  抽屜的鑰匙: ['引き出しの鍵', 'Drawer key'],
-  鑰匙圈: ['キーリング', 'Key ring'],
+  再靠近一點就插進去開鎖: ['もう少し近づけると鍵が入る', 'A little closer and the key goes in'],
+  老闆的鑰匙圈: ['店主のキーリング', "The owner's key ring"],
   抽屜的鑰匙也在上面: ['引き出しの鍵もここに', 'The drawers’ key is on it too'],
-  '點抽屜，鑰匙會自己去開鎖': ['引き出しをクリックすると鍵が開けに行く', 'Click a drawer and the key goes to unlock it'],
-  抽屜的鑰匙正插在鎖上: ['引き出しの鍵は鍵穴に挿してある', 'The drawers’ key is in its lock'],
+  按住拖到抽屜的鎖上開鎖: ['ドラッグして引き出しの鍵穴へ', "Drag it to a drawer's lock to open it"],
+  插在抽屜的鎖上: ['引き出しの鍵穴に挿してある', "In a drawer's lock"],
+  '按住拖走，抽屜會關上鎖好': ['ドラッグで抜くと引き出しを閉めて施錠', 'Drag it away to shut and lock the drawer'],
+  碰到抽屜的鎖孔就會開鎖: ['引き出しの鍵穴に当てると開く', "Touch it to a drawer's lock to open it"],
+  放開就掛回原位: ['離すとフックに戻る', 'Let go and it goes back on its hook'],
+  '抽屜關上、上鎖，鑰匙才拔得出來': ['引き出しを閉めて施錠してから鍵が抜ける', 'The drawer locks before the key comes out'],
   收銀機操作說明書: ['レジ取扱説明書', 'Register manual'],
   服務鈴: ['呼び鈴', 'Service bell'],
   常溫蔬菜: ['常温の野菜', 'Room-temp vegetables'],
@@ -480,6 +493,14 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
 
 /** what's put together with a number in it: its shape, and the same said in Japanese and in English */
 const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
+  // (items 1715, 1716: what the meters have counted today, and read)
+  [/^今天用電 ([\d.]+) 度$/, (m) => `今日の電気 ${m[1]} kWh`, (m) => `Power today: ${m[1]} kWh`],
+  [/^電費 NT\$([\d.]+)$/, (m) => `電気代 NT$${m[1]}`, (m) => `Power bill: NT$${m[1]}`],
+  [/^表上 ([\d.]+) 度$/, (m) => `メーター ${m[1]} kWh`, (m) => `Meter: ${m[1]} kWh`],
+  [/^現在 (\d+) 瓦$/, (m) => `いま ${m[1]} W`, (m) => `Drawing ${m[1]} W now`],
+  [/^今天用水 (\d+) 公升$/, (m) => `今日の水 ${m[1]} L`, (m) => `Water today: ${m[1]} L`],
+  [/^水費 NT\$([\d.]+)$/, (m) => `水道代 NT$${m[1]}`, (m) => `Water bill: NT$${m[1]}`],
+  [/^表上 ([\d.]+) 立方公尺$/, (m) => `メーター ${m[1]} m³`, (m) => `Meter: ${m[1]} m³`],
   // (item 1244: who's in the bath upstairs (their tag already in the page's language: SPEAKERS), and their answer to a knock)
   [/^使用中：(.+)在洗澡$/, (m) => `使用中：${m[1]}が入浴中`, (m) => `Occupied: ${m[1]} is in the bath`],
   [/^(.+)在裡面：「有人喔，馬上好。」$/, (m) => `${m[1]}（中から）：「入ってます、すぐ出ます。」`, (m) => `${m[1]}, from inside: "Someone's in. Won't be long."`],

@@ -3,7 +3,9 @@
 // glowing behind the stones, which can be moved about like the dishes. Roasting does the carrying (see held); what's dragged across the table is pushed clear of
 // them like anything else (DECOR is their footprint, for its settle()).
 import { NO_RAY } from '@/scene/interact/pickable'
-import { pressLightSwitch, useLights } from '@/scene/render/lightsStore'
+import { getLights, pressLightSwitch, useLights } from '@/scene/render/lightsStore'
+import { useFlare } from '@/scene/effects/lightFlare'
+import { FLARE } from './lampFlares'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject, Suspense } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -359,10 +361,13 @@ const ANDON_URL = import.meta.env.BASE_URL + 'models/andon.glb'
 const KUMIKO_LIT = new THREE.Color('#ffffff')
 const KUMIKO_OUT = new THREE.Color('#5a3a26')
 useGLTF.preload(ANDON_URL)
+const andonLit = () => (getLights().andon ? 1 : 0)
 function Lantern({ at }: { at: [number, number, number] }) {
   const paper = useRef<THREE.MeshBasicMaterial>(null)
   const halo = useRef<THREE.Sprite>(null)
   const flame = useRef<THREE.Sprite>(null)
+  // (item 1712: its glow and soft star to the eye, on its own switch)
+  useFlare(halo, FLARE.andon, andonLit)
   const lamp = useRef<THREE.PointLight>(null)
   // (item 1231, the owner's 「行燈的光，是分開控制」: on its own switch, a click on it, kept with the others (game/world/roomLights' `andon`),
   // whatever the room's lights are; item 1127 had put it on the room's circuit, out with the lamps whatever its own click (the owner's 「燈都
@@ -2313,8 +2318,8 @@ function DecorImpl({ held, lanternAt, fanAt }: { held: RefObject<Held>; lanternA
       <HeldStick held={held} />
       <HeldRod held={held} />
       <Movable id="lantern" label="行燈" baseTurn={[0, -12, 0]}><Lantern at={lanternAt} /></Movable>
-      {/* (item 1338: the lamp over the hearth, the room's warm spot's light in it) */}
-      <Movable id="hearthlamp" label="灶台吊燈"><HearthLamp /></Movable>
+      {/* (item 1338: the lamp over the hearth, the room's warm spot's light in it; item 1564: the exhaust duct over it, that lamp in its hood) */}
+      <Movable id="hearthlamp" label="抽油煙管"><HearthLamp /></Movable>
       <Movable id="sakestand" label="酒台"><SakeStand /></Movable>
       <Movable id="warmer" label="料理台（保溫座）"><Warmer /></Movable>
       <Movable id="prepcounter" label="料理台（飯糰）"><PrepCounter /></Movable>

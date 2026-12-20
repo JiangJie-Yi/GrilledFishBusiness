@@ -24,7 +24,7 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
   const { notes } = tastingPart
   const { drinksOpen, editOn, fridgeOpen, setFridgeOpen, setStockTab } = panelsPart
   const { rentPaid } = shopDayPart
-  const { mealDay, pairs } = staffPart
+  const { mealDay, pairs, tripDay, ties } = staffPart
   // the owner's name ('' while they aren't asked it: they're 老闆); null until they've founded the business, while the
   // welcome is up and the sign is dark
   const [owner, setOwner] = useState<string | null>(() => SAVED?.owner ?? '老闆')
@@ -38,7 +38,7 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
   // the business as it stands, for keeping (device's writer keeps it between visits with the rest, item 1480; startOver puts it back to a
   // new game's)
   const saveRef = useRef<Omit<Saved, 'v'>>({ ledger, stock, hired, notes, owner, opened, fresh, lots })
-  saveRef.current = { ledger, stock, hired, notes, owner, opened, fresh, lots, rentPaid: rentPaid.current, pairs, mealDay }
+  saveRef.current = { ledger, stock, hired, notes, owner, opened, fresh, lots, rentPaid: rentPaid.current, pairs, mealDay, tripDay, ties }
   /** the ledger opened or shut from the cash (the same function every time: the cash chip's drawn again only as the cash changes) */
   // (the ledger and the till's panel (item 366) one at a time: the one opened puts the other away)
   const openLedger = useCallback(() => { setTillOpen(false); setOffice((o) => (o ? null : 'ledger')) }, [setTillOpen, setOffice])
@@ -108,17 +108,18 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
     window.addEventListener('scene-blank-click', blank)
     return () => window.removeEventListener('scene-blank-click', blank)
   }, [office, fridgeOpen, drinksOpen, showRating, setOffice, setFridgeOpen, setShowRating])
-  // (the number keys choose a view, as the eye's list numbers them: 1 the overview ... 9 the window, 0 the owner's own eyes; not in edit mode,
+  // (the number keys choose a view, as the eye's list numbers them: 1 the overview ... 9 the sink, 0 the stockroom (item 1714); not in edit mode,
   // which has keys of its own (4, 5), nor while something's being typed)
   useEffect(() => {
     if (editOn) return
     const key = (e: KeyboardEvent) => {
-      // (and ` (the key left of 1, by its place on the keyboard: any layout, an IME on) the top-down view, item 181)
+      // (and ` (the key left of 1, by its place on the keyboard: any layout, an IME on) the owner's eyes (item 1714: the top-down view's
+      // key, item 181, now his; 0 the stockroom)
       const top = e.code === 'Backquote'
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (!top && !/^[0-9]$/.test(e.key))) return
       const t = e.target
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return
-      const v = top ? VIEW_SPOTS.find((x) => x.id === 'top') : VIEW_SPOTS[e.key === '0' ? 9 : +e.key - 1]
+      const v = top ? VIEW_SPOTS.find((x) => x.id === 'boss') : VIEW_SPOTS[e.key === '0' ? 9 : +e.key - 1]
       if (!v) return
       e.preventDefault()
       goView(v.id)
