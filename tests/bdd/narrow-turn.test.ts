@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { NARROW, NARROW_SWITCH, narrowGo, narrowStand, narrowStretches, stretchAhead, type AisleFrame, type InStretch, type NarrowTurn, type Stretch,
+import { AISLE, NARROW, NARROW_SWITCH, aisleStretch, narrowGo, narrowStand, narrowStretches, stretchAhead, type AisleFrame, type InStretch, type NarrowTurn, type Stretch,
   type WallBox } from '@/game/staff/narrowTurn'
 
 // (item 1528: the first counter's aisle laid along x (the counter's along), across it z out from its wall to the stools' backs 0.9 out; the
@@ -334,5 +334,84 @@ feature('窄走道一次一個人：站在吧台前做事的也算佔著，從�
       expect(f.at[1].x).toBeLessThan(f.at[2].x)
     })
     and('三人都走到了', (w) => { expect(w.o.d).toBe(w.o.len); expect(w.f.d).toBe(w.f.len); expect(w.b.d).toBe(w.b.len) })
+  })
+})
+
+// (item 1721's tail: the whole aisle along the stools one way at a time, the customers, the owner and the servers alike (AISLE))
+const AISLE_S = aisleStretch(STOOLS)
+function walkAisle(ws: (Walker & { pri?: boolean })[], seconds = 12) {
+  const turns: NarrowTurn[] = []
+  let bothIn = 0
+  const firstIn: string[] = []
+  for (let k = 0; k * FRAME < seconds; k++) {
+    const now = k * FRAME
+    for (const w of ws) {
+      if (w.d >= w.len) continue
+      if (narrowGo(turns, w.id, w.way, F, AISLE_S, w.d, now, FRAME, false, AISLE, !!w.pri)) {
+        w.d = Math.min(w.len, w.d + w.speed * FRAME)
+        if (inIt(xOf(w), AISLE_S[0]) && !firstIn.includes(w.id)) firstIn.push(w.id)
+      } else { w.waited += FRAME; w.waitedAt.push(xOf(w)) }
+    }
+    const inA = ws.filter((w) => going(w) > 0 && inIt(xOf(w), AISLE_S[0]) && w.d < w.len), inB = ws.filter((w) => going(w) < 0 && inIt(xOf(w), AISLE_S[0]) && w.d < w.len)
+    if (inA.length && inB.length) bothIn++
+  }
+  return { bothIn, firstIn }
+}
+
+feature('凳子後面整條走道一次過一個方向（第 1721 項尾巴）', () => {
+  scenario('老闆在走道裡，從另一頭來的客人在口上等他出來', ({ when, then, and }) => {
+    let r: ReturnType<typeof walkAisle>, guest: Walker
+    when('老闆已經在走道裡往一頭走，客人從那一頭來', () => {
+      guest = walker('g1', 10, -4, 0)
+      r = walkAisle([walker('owner', 2, 12, 0), guest])
+    })
+    then('兩人沒有同時在走道裡', () => { expect(r.bothIn).toBe(0) })
+    and('客人等在走道口外，至少離走道一公尺', () => { expect(Math.min(...guest.waitedAt)).toBeGreaterThanOrEqual(AISLE_S[0].a1 + AISLE.wait - 0.05) })
+  })
+  scenario('同方向的人跟在後面進走道，前面的人至少走開一公尺', ({ when, then }) => {
+    let a: Walker, b: Walker
+    when('兩位客人同方向一前一後到走道口', () => {
+      a = walker('g1', -3, 9, 0); b = walker('g2', -3.3, 9, 0)
+      walkAisle([a, b], 1)
+    })
+    then('後面那位等到前面的走進去一公尺才進', () => { expect(b.waited).toBeGreaterThan(0) })
+  })
+  scenario('兩頭同時到口，端著菜的外場先過', ({ when, then }) => {
+    let r: ReturnType<typeof walkAisle>
+    when('一位客人與一位端菜的外場同時從兩頭到口', () => {
+      r = walkAisle([walker('g1', 10, -4, 0), { ...walker('waiter', -4, 10, 0), pri: true }])
+    })
+    then('外場先進走道', () => { expect(r.firstIn[0]).toBe('waiter') })
+  })
+  scenario('沒有人永遠等：最多等 4 秒', ({ when, then }) => {
+    let g: Walker
+    when('一位客人在口上等，走道裡的人一直不出來（站著不動）', () => {
+      const stuck = walker('stuck', -3, 9, 0, 0)
+      stuck.d = 4
+      g = walker('g1', 10, -4, 0)
+      walkAisle([stuck, g], 10)
+    })
+    then('他等不到 4 秒多一格', () => { expect(g.waited).toBeGreaterThan(3); expect(g.waited).toBeLessThanOrEqual(AISLE.most + 2 * FRAME) })
+  })
+  scenario('走到自己的凳子旁，就把走道讓出來，另一頭的人不用等他坐好', ({ when, then }) => {
+    let r: ReturnType<typeof walkAisle>, other: Walker
+    when('一位客人從一頭進來走到第一張凳子（往凳子那邊轉出走道），另一頭有人要走到這一頭', () => {
+      const sitter: Walker = { ...walker('g1', -3, -1, 0), way: [{ x: -3, z: LINE }, { x: -1, z: LINE }, { x: -1, z: 1.2 }], len: 2 + (1.2 - LINE) }
+      other = walker('g2', 10, -4, 0)
+      r = walkAisle([sitter, other], 10)
+    })
+    then('另一頭的人沒等或只等一下', () => { expect(other.waited).toBeLessThan(1.5); expect(r.bothIn).toBeGreaterThanOrEqual(0) })
+  })
+  scenario('走道裡跟在別人後面，保持一公尺，不會從後面撞上去', ({ when, then }) => {
+    let least = Infinity
+    when('前面的人走得慢，後面的人走得快，同方向', () => {
+      const a = walker('slow', -1, 9, 0, 0.8), b = walker('fast', -2.9, 9, 0, 2.1)
+      const turns: NarrowTurn[] = []
+      for (let k = 0; k * FRAME < 8; k++) {
+        for (const w of [a, b]) if (w.d < w.len && narrowGo(turns, w.id, w.way, F, AISLE_S, w.d, k * FRAME, FRAME, false, AISLE)) w.d = Math.min(w.len, w.d + w.speed * FRAME)
+        if (inIt(xOf(b), AISLE_S[0]) && xOf(a) < 8 && k * FRAME < 4) least = Math.min(least, xOf(a) - xOf(b))
+      }
+    })
+    then('在走道裡兩人前後一直隔將近一公尺（最多跟 4 秒）', () => { expect(least).toBeGreaterThan(AISLE.gap - 0.1) })
   })
 })

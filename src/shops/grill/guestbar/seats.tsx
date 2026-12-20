@@ -55,7 +55,8 @@ export const STOOL_PULL_S = 0.25, STOOL_STEP_S = 0.3, STOOL_SLIDE_S = 0.4, STOOL
 export const backOf = (st: { stool: THREE.Vector3; aisle: THREE.Vector3 }, out = new THREE.Vector3()) => out.copy(st.aisle).sub(st.stool).setY(0).normalize()
 /** (item 1342) a stool's way back, worked out in this for each stool every frame (Stools), read off at once */
 const STOOL_BACK = new THREE.Vector3()
-export type Shown = { /** (item 1721's tail) how long they've waited to get on their stool, and off it, for the owner stood by it */ stoolWait?: number; stoolOffWait?: number; payK?: number; /** (item 1725) said the fridges are empty, the once */ saidDry?: boolean;
+export type Shown = { /** (item 1721's tail) their way just now (the bar's frame), how far along it, whether walked from its end, for the first
+   * counter's aisle taken one way at a time (AISLE); and their name in its turns */ lanePath?: THREE.Vector3[]; laneD?: number; laneBack?: boolean; laneId?: string; /** (item 1721's tail) how long they've waited to get on their stool, and off it, for the owner stood by it */ stoolWait?: number; stoolOffWait?: number; payK?: number; /** (item 1725) said the fridges are empty, the once */ saidDry?: boolean;
   /** (item 1409) how long their payment lasts, in its own time (game/money/invoice's paySpan); whether they've stepped up and it's settled, and whether
    * their invoice is printed (till/paying's stepUp) */
   paySpan?: number; payOn?: boolean; payPaper?: boolean
