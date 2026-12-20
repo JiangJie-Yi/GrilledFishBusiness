@@ -9050,6 +9050,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         SWEEP_KIT.out[k] = false
       }
     }
+    // (item 1793: the mop likewise, its holder gone from it (the shop shut with it out: the floor's servers set back at their places, none of
+    // it in hand, it was kept out of its bucket and taken from then on, no spill nor aisle mopped again till the page was loaded afresh); not
+    // as it's stood back in the bucket (mopPut: let go of before it's done there))
+    if (MOP_KIT.by !== null) {
+      const hw = waiters.current[MOP_KIT.by]
+      if (!hw || (!hw.mop && hw.mopNext === undefined && hw.phase !== 'mopPut')) { MOP_KIT.by = null; MOP_KIT.out = false; MOP_KIT.press = 0 }
+    }
     // (item 1407: a cloth whose holder's let it go (a server gone, the owner serving the floor himself; whoever swept back from it) on its hook again)
     for (const c of CLOTHS.list) {
       if (c.by < 0) continue
