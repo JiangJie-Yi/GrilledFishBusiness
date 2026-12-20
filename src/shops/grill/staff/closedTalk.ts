@@ -27,6 +27,8 @@ import { platesToBring } from '@/game/service/plates'
 import { ASK_GAP, callName, cameTogether, CHAT_GAP, chatTopic, COOL_BOND, DONE_AFTER, gapMs, joinNames, LEAVE_MOST, leaveTimes, named, nextAsk, prepJobOf, replyKindIn,
   replyKindOut } from '@/game/staff/closedTalk'
 import { delayOf } from '@/game/staff/commute'
+import { coolWithOwner } from '@/game/staff/doorGreet'
+import { SCOLD_NOW, stung } from '@/game/staff/scold'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { OPEN_AT } from '@/game/world/hours'
 import { CREW_BONDS, CREW_ROLES, ON_DUTY, OWNER_AT, OWNER_CHAT, SHOP, STAFF_GAZE, STAFF_IDLE, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
@@ -160,7 +162,7 @@ export function closedArrive(id: string, said: boolean, ctx: ClosedCtx) {
   const now = performance.now()
   if (S.off || !ownerHere(now)) return
   const role = CREW_ROLES.get(id)
-  if (!said && role) sayOver(id, pick(`in-${role}`, (bondOf(id) <= COOL_BOND ? IN_COOL : IN_SAY[role])[ctx.lang]), 300, 2400)
+  if (!said && role) sayOver(id, pick(`in-${role}`, (coolWithOwner(bondOf(id), COOL_BOND, stung(SCOLD_NOW.get(id)?.at, now)) ? IN_COOL : IN_SAY[role])[ctx.lang]), 300, 2400)
   S.pending.push({ id, at: now })
   // (he looks round at them as they come in at the door)
   heLooks(id, 200, 3600)
@@ -296,7 +298,7 @@ export function closedLeave(ctx: ClosedCtx, goers: readonly string[], talkers: r
     left--
     const now = performance.now()
     if (!ownerHere(now) || !inNow(g.id)) return
-    const said = pick(g.up ? 'up' : 'out', (g.up ? UP_SAY : bondOf(g.id) <= COOL_BOND ? OUT_COOL : OUT_SAY)[ctx.lang])
+    const said = pick(g.up ? 'up' : 'out', (g.up ? UP_SAY : coolWithOwner(bondOf(g.id), COOL_BOND, stung(SCOLD_NOW.get(g.id)?.at, now)) ? OUT_COOL : OUT_SAY)[ctx.lang])
     const x = sayOver(g.id, said, 0, 2600)
     const out = now + x.after + typedMs(said, crewPace(g.id), crewBreath(g.id))
     lookAtHim(g.id, x.after, out - now + 2400)
