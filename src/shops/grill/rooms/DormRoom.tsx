@@ -27,7 +27,7 @@ import { StaffFigure, YUKATA_URLS } from '@/scene/people/StaffFigure'
 import { isFigureHit } from '@/scene/people/FigureHit'
 import { headlinesAt } from '@/game/world/doorTv'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
+import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, SAFE_EYES, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
 import { SAFE_DROP, crouchOf, dialOf, doorOf, reachOf, safeBeat, type SafeNow } from '@/game/staff/safeTrip'
 import { safeHolds } from '@/game/money/safeBox'
 import { AWAKE_BREATH, AWAKE_SAY, BankBag, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, counterRoll, inNightwear, langNow, nodHead, setBossBare, setBossYukata } from '@/shops/grill/staff/Boss'
@@ -554,6 +554,9 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
     BEDS_LAID[k] = false
     TV_WISH[k] = false
     const bt = BATHERS[k]
+    // (item 1741: whether they could see the owner at the safe (staff/Boss asks rooms/safeWatch): up here and not lying asleep; set below)
+    const eye = SAFE_EYES.get(m.id) ?? SAFE_EYES.set(m.id, { sees: false, at: 0 }).get(m.id)!
+    eye.at = performance.now(); eye.sees = here
     if (!here) { doingWas.current = null; move.current = null; yaw.current = null; bt.on = false; DORM_SAT.delete(m.id); return }
     // ---- (item 1244) in their turn: drawn through it, beat by beat (game/dormBath), nothing else of theirs
     bt.on = !!turn && nowS >= turn.from && nowS < turn.to && downFor === null
@@ -637,6 +640,8 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
     // walked onto and up to its pillow's end (laid as they stopped there, they walked up the tatami where it was to be, through their
     // cushion under it, rising to its mattress's top as they came))
     const bed = marks.beds[k]
+    // (item 1741: lying asleep in their futon (laid down and settled, back from the bath): nothing seen of him)
+    eye.sees = !(asleepNow && !moving && !walkingBack && settled >= 1 && climb < 0)
     BEDS_LAID[k] = asleepNow && (!moving || (toFuton && Math.max(intoQuilt(bed, AT.x, AT.z), intoMattress(bed, AT.x, AT.z)) > -0.3))
     // (item 1674: laid, its quilt folded at its foot till they're lying down under it)
     if (BEDS_LAID[k]) layAt(bed, 0)
@@ -986,10 +991,12 @@ const OwnerSafe = memo(function OwnerSafe({ marks, door, dial }: { marks: Marks;
     if (dial && dial.rotation.z !== -turn) dial.rotation.z = -turn
     if (!bt || !shown) { s.was = ''; return }
     // (heard where it is: the door's seal let go and its knock home, the bolt thrown as it's locked)
+    // (item 1741: going back over it, one come in on him: its door knocked home as it comes back shut (open played backward), none of the
+    // opening's sound)
     if (bt.phase !== s.was) {
-      const at = door ? door.getWorldPosition(SAFE_W) : o.getWorldPosition(SAFE_W)
-      if (bt.phase === 'open') coolerDoorSound(true, heard(at).near * 0.8, true)
-      else if (bt.phase === 'shut') coolerDoorSound(false, heard(at).near, true)
+      const at = door ? door.getWorldPosition(SAFE_W) : o.getWorldPosition(SAFE_W), rw = SAFE_TRIP.back === 1
+      if (bt.phase === 'open' && !rw) coolerDoorSound(true, heard(at).near * 0.8, true)
+      else if (bt.phase === 'shut' || (rw && bt.phase === 'unlock' && s.was === 'open')) coolerDoorSound(false, heard(at).near, true)
       s.was = bt.phase
     }
     if (bt.phase === 'lock' && bt.k > 0.7 && s.ph >= 0) { latchSound(o.getWorldPosition(SAFE_W)); s.ph = -1 }

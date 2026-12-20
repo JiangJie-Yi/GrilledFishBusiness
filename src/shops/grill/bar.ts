@@ -6,6 +6,7 @@ import { freshCups, type WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
 import { RUSH } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
+import type { AisleFrame, Stretch } from '@/game/staff/narrowTurn'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
 import type { PrepJob } from '@/game/staff/closedTalk'
 import { emptyPot, type Heat, type SoupPot } from '@/game/kitchen/soup'
@@ -212,6 +213,10 @@ export const STOOL_WAIT_MOST = 2
 /** (item 1721's tail, Origin 12-20: one walking in stopped 0.2 off the owner stood still, 32 cm into him for 0.3 s) the customers on their feet
  * this frame (coming in, going, to the toilet and back: GuestBar3D lists them afresh each frame): stopped by him stood still, they're drawn back
  * along the way they came to the first place clear of him (roasting/hearthGuard's passRound), not on their stools */
+/** (item 1721's tail) the first counter's aisle along its stools, taken one way at a time (game/staff/narrowTurn's AISLE, AISLE_TURNS): its
+ * stretch and the counter's frame it's in (the bar's measure), and the bar's frame itself (GuestBar3D sets them each frame), for the owner's
+ * ways through it (staff/Boss) */
+export const AISLE_LANE = keep(import.meta.hot, 'AISLE_LANE', { f: null as AisleFrame | null, list: [] as Stretch[], frame: null as THREE.Object3D | null })
 export const GUESTS_AFOOT = keep(import.meta.hot, 'GUESTS_AFOOT', new Set<THREE.Object3D>())
 /** what each of the kitchen's people has in hand this frame (GuestBar3D lists it as it lays it out): the hearth's guard moves it as far as it
  * moves them, so nothing carried is left in the air where they were put out of the cook table from (the owner, 2026-11-15: plates stood over
@@ -1401,8 +1406,16 @@ TILL_CASH.box ??= newSafeBox()
  * (the room's units: DormRoom's, as it sets it out), `put` whether the bag's in it yet, `at` when Boss last moved it on (performance.now():
  * the room leaves him undrawn once it's stood a while, Boss gone)
  */
-export const SAFE_TRIP = keep(import.meta.hot, 'SAFE_TRIP', { on: false, t: 0, walk: 2.4, put: false, at: 0 })
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __safeTrip: SAFE_TRIP, __tillCash: TILL_CASH })
+// (item 1741: `back`, one come in on him before the money was in: 1 going back over what he'd done (the door pushed to, the bag back out:
+// game/staff/safeTrip's safeRewind), 2 on his way down again with it; `forced`, gone up late in the morning whoever's there (safeLate):
+// on with it then)
+export const SAFE_TRIP = keep(import.meta.hot, 'SAFE_TRIP', { on: false, t: 0, walk: 2.4, put: false, at: 0, back: 0 as 0 | 1 | 2, forced: false })
+// (a page kept over a hot reload from before `back` was)
+SAFE_TRIP.back ??= 0
+/** (item 1741) whether each of those living in could see the owner at the safe this frame, as the room upstairs draws them (rooms/DormRoom's
+ * Resident, while it's drawn: `at`, performance.now()); rooms/safeWatch reckons it from the clock and the shop besides, the room or not */
+export const SAFE_EYES = keep(import.meta.hot, 'SAFE_EYES', new Map<string, { sees: boolean; at: number }>())
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __safeTrip: SAFE_TRIP, __tillCash: TILL_CASH, __safeEyes: SAFE_EYES })
 /** (item 1639) the stand's drawers put back as they started (the fixed float), the owner's done with the day's money: no trips owed */
 export function restockSpare() { TILL_CASH.spare = spareStart(); TILL_CASH.trips = [] }
 /**

@@ -1,4 +1,5 @@
-import { CLIMB_S, WALK_MPS } from './dormLife'
+import { CLIMB_S, SETTLE_S, SLEEP_FROM, WALK_MPS, dormDoing } from './dormLife'
+import { OPEN_AT } from '@/game/world/hours'
 
 /**
  * (item 1639, the owner's 「下班後老闆會把錢都收走不會留，這邊要做改動，都會把錢拿到2樓保險箱」) The owner's trip up to the safe with the night's
@@ -89,4 +90,73 @@ export function reachOf(b: SafeNow): number {
     case 'rise': return 0.35 * (1 - easeIO(b.k))
     default: return 0
   }
+}
+
+// ---- (item 1741, the owner's 「老闆在員工面前開保險箱?」) Not in front of those living in: the safe's in their room upstairs, and he opens it
+// only with none of them awake up there to see (asleep in their futon, back to it, or not up there), or coming in to it (on the stair, walking
+// out to it from the shop, in the bath, back from it). Till then the bag stays on him and he's at his round as ever; once it's clear, up he
+// goes. One coming in while he's at it before the money's in: the door pushed to again, the bag still in his hand, down again till later;
+// the money in already, on as ever. Late in the morning (SAFE_LATEST) up he goes whoever's there, so it's in the safe before the shop opens.
+
+/** what one living in could see of him at it: not up there (or behind the bathroom's door: in its turn, counted as awake, below), asleep,
+ * or awake (sat up, coming up the stair or across the room, in their bath and back from it, getting into bed) */
+export type Watch = 'away' | 'asleep' | 'awake'
+/** one living in as the clock and the shop have them: up there (`here`), or on their way up from the shop (`coming`, walking out to the
+ * staff's door); `minute` the clock's minute of the day, `now` the clock's minutes from day 0; their bath tonight (game/dormBath's turn); how
+ * long since they set foot on the stair coming up (s; null: up since before); `walk` the room's metres from the stair's head to their place */
+export type LodgerNow = { here: boolean; coming?: boolean; minute: number; now: number; bath: { from: number; to: number } | null; upFor: number | null; walk?: number }
+/** lain down so long (the clock's minutes) before they're asleep, their eyes shut */
+export const SAFE_SETTLE_M = 3
+/** up the stair, across to their place and settled onto it, and a little more (s: game/dormLife's beats) */
+const upLength = (walk: number) => CLIMB_S + Math.max(0.01, walk) / WALK_MPS + SETTLE_S + 2
+export function lodgerWatch(l: LodgerNow): Watch {
+  if (l.coming) return 'awake'
+  if (!l.here) return 'away'
+  const walk = l.walk ?? 2.4
+  if (l.upFor !== null && l.upFor < upLength(walk)) return 'awake'
+  const m = ((l.minute % 1440) + 1440) % 1440
+  if (dormDoing(m) !== 'sleep') return 'awake'
+  // (to bed as the clock came to SLEEP_FROM, or once back from their bath, then a moment to fall asleep)
+  let lay = l.now - (m - SLEEP_FROM)
+  if (l.bath && l.bath.to + walk / WALK_MPS + SETTLE_S > lay) lay = l.bath.to + walk / WALK_MPS + SETTLE_S
+  return l.now < lay + SAFE_SETTLE_M ? 'awake' : 'asleep'
+}
+/** none of them awake up there, or coming */
+export function safeClear(ws: Iterable<Watch>): boolean {
+  for (const w of ws) if (w === 'awake') return false
+  return true
+}
+/** past this in the morning (the clock's minute of the day), and before the shop opens, he goes up whoever's there (an hour before those
+ * living in are up: game/dormLife's SLEEP_TO; they're asleep from four, and every bath's long over by then) */
+export const SAFE_LATEST = 10 * 60
+export const safeLate = (minute: number) => { const m = ((minute % 1440) + 1440) % 1440; return m >= SAFE_LATEST && m < OPEN_AT }
+/** whether he takes the bag up now: nobody to see him at it, or it's that late */
+export const safeGo = (ws: Iterable<Watch>, minute: number) => safeLate(minute) || safeClear(ws)
+
+/** when a beat begins, seconds into his trip */
+export function safeStartS(p: SafePhase, walk: number): number {
+  let s = 0
+  for (const q of ORDER) { if (q === p) return s; s += lenOf(q, walk) }
+  return s
+}
+/** going back over what he'd done, this much quicker (the door pushed to, the dial spun off, up off his haunches) */
+export const SAFE_REWIND = 1.4
+/**
+ * One's come in on him `t` seconds into his trip: where he goes on from (`t`), and whether back over what he's done first (`rewind`: the
+ * door, the dial, his crouch, the bag back out, played backward till he's stood before it as he came, then off back as from it). On the
+ * stair, down it again from where he is; crossing to it, back the way he came from where he is; turning to it, off back. Null: the money's in
+ * already (or he's on his way back): on as ever.
+ */
+export function safeTurnBack(t: number, walk: number): { t: number; rewind: boolean } | null {
+  if (t >= safeDropS(walk)) return null
+  const b = safeBeat(t, walk)
+  if (b.phase === 'climb') return { t: safeStartS('down', walk) + (1 - b.k) * CLIMB_S, rewind: false }
+  if (b.phase === 'walk') return { t: safeStartS('back', walk) + (1 - b.k) * lenOf('back', walk), rewind: false }
+  if (b.phase === 'turn') return { t: safeStartS('back', walk), rewind: false }
+  return { t, rewind: true }
+}
+/** a step of going back over it (`dt` s): back to his crouch's start, then on from the start of his way back */
+export function safeRewind(t: number, dt: number, walk: number): number {
+  const to = safeStartS('crouch', walk), n = t - dt * SAFE_REWIND
+  return n > to ? n : safeStartS('back', walk)
 }
