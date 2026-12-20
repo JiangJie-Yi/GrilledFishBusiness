@@ -28,6 +28,7 @@ import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, s
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
 import type { StoolRest } from '@/game/staff/stoolTidy'
+import type { GuestCatRun } from './guestCat'
 import type { WaterTap } from '@/game/service/waterCups'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
@@ -171,7 +172,11 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   slippers?: boolean
   /** (item 1463) bent forward from their feet the way they face (radians: their figure's stoop), at the shoe cupboard; how far through it
    * (shoeStep's `f`) they let go of their cubby's door, it shut */
-  stoop?: number; shoeLet?: number }
+  stoop?: number; shoeLet?: number
+  /** (item 1744) over to a cat out on the street on their way in or out (guestbar/guestCat): walking off their way to beside it, crouched
+   * stroking it, back to where they left their way (their walk's time held meanwhile); which way they've had their draw for it on (once
+   * each way); their right hand's reach to it (0..1) and where it is (the world's) */
+  cat?: GuestCatRun; catRolled?: 'enter' | 'leave'; petK?: number; petHand?: THREE.Vector3 }
 /** how long they stand at the genkan's step changing their shoes */
 // (item 1106: 1.2 while they stood at the step and the door swung open by itself; now they go to it, open it, shut it and come back)
 export const SHOES_S = 2.6
