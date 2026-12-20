@@ -305,7 +305,7 @@ export const LanternRound = memo(function LanternRound() {
         && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
       // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: not out into the rain (the candle'd be put out, and him wet): he waits till it's
       // stopped, his fire not held for him meanwhile (a rain day's would have been all night), and says so once a night as he'd have gone)
-      const wet = RAIN_NOW.k > RAIN_GEAR, canGo = free && !wet
+      const wet = RAIN_NOW.k > RAIN_GEAR, canGo = free && (!wet || STONE_CANDLE.force)
       if (wet && free && dueNow && plan?.ok && STONE_CANDLE.hand.t < 0 && !STONE_CANDLE.force) {
         const night = nightOf(c.day, c.minute) ?? -1
         if (STONE_CANDLE.rainNight !== night && mayGoOut({ open, closing, free: CAT_FEED.free && !CAT_FEED.coming, atFire: VIEW_NOW.id === 'grill',
