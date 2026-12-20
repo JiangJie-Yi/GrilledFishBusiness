@@ -128,7 +128,8 @@ M = {
     "ginger": pbr("FoodGinger", lin("#e8cf6a"), rough=0.7),
     "negi": pbr("FoodNegiRing", lin("#5da23a"), rough=0.6),
     "katsuo": pbr("FoodKatsuobushi", lin("#c98a5a"), rough=0.8),
-    "takuan": pbr("FoodTakuan", lin("#f2c93a"), rough=0.5),
+    "takuan": pbr("FoodTakuan", lin("#f0bf1c"), rough=0.5),
+    "cukeflesh": pbr("FoodCucumberFlesh", lin("#d3e6a2"), rough=0.6),
     "shiba": pbr("FoodShibazuke", lin("#8a2f5c"), rough=0.5),
 }
 parts = []
@@ -403,8 +404,8 @@ def flat(rr):
 def pod(bm, cx, cy, cz, yaw, tilt, length, mi=0):
     """an edamame pod lying along `yaw` (tilted `tilt` up at its far end): a flattened tube of four sides, swelling over its three beans and
     pinched between them, its ends drawn in (each shut by a quad); smooth shaded, it reads round"""
-    prof = ((0.0, 0.25), (0.17, 0.95), (0.34, 0.78), (0.5, 1.0), (0.66, 0.78), (0.83, 0.95), (1.0, 0.25))
-    w, h = 0.0062, 0.0046
+    prof = ((0.0, 0.3), (0.17, 1.0), (0.34, 0.74), (0.5, 1.0), (0.66, 0.74), (0.83, 1.0), (1.0, 0.3))
+    w, h = 0.0066, 0.0054
     ca, sa = math.cos(yaw), math.sin(yaw)
     rings = []
     for t, k in prof:
@@ -427,14 +428,20 @@ bm = bmesh.new()
 for cx, cy, cz, yaw, tilt in ((-0.012, 0.0, -0.016, 0.3, 0.0), (0.004, 0.0, 0.006, -0.2, 0.0), (-0.016, 0.0, 0.02, 0.15, 0.0),
                              (0.0, 0.0085, -0.004, 1.35, 0.05), (-0.006, 0.0085, 0.012, -1.1, -0.06)):
     pod(bm, cx, cy, cz, yaw, tilt, 0.056)
-obj_of("Edamame", bm, [M["edamame"]], smooth_=True, sharp=70)
+obj_of("Edamame", bm, [M["edamame"]], smooth_=True, sharp=130)
 
 # (chilled tofu: a block of silken tofu, a little mound of grated ginger on its top, rings of spring onion and four bonito flakes by it)
 bm = bmesh.new()
 box(bm, (-0.03, 0.0, -0.024), (0.03, 0.028, 0.024), mi=0)
 moved(flat(dome(bm, 0.012, -0.006, 0.009, 0.008, 0.006, segs=8, rings=2, mi=1)), 0, 0.0285, 0)
+# (the spring onion: little green rings, each a flat hexagon)
 for k, (x, z) in enumerate(((-0.014, 0.008), (-0.004, 0.012), (-0.018, -0.004), (0.002, 0.002), (-0.008, -0.012))):
-    box(bm, (x - 0.0035, 0.0285, z - 0.0035), (x + 0.0035, 0.031, z + 0.0035), mi=2, rot=0.7 * k, about=(x, 0, z))
+    hx = [[bm.verts.new(P(x + 0.0038 * math.cos(math.pi * j / 3 + k), y_, z + 0.0038 * math.sin(math.pi * j / 3 + k))) for j in range(6)] for y_ in (0.0285, 0.0305)]
+    for j in range(6):
+        f = bm.faces.new((hx[0][j], hx[0][(j + 1) % 6], hx[1][(j + 1) % 6], hx[1][j]))
+        f.material_index = 2
+    for f in ladder_fill(bm, hx[1]):
+        f.material_index = 2
 for k, (x, z, a) in enumerate(((0.016, 0.012, 0.4), (0.006, -0.016, -0.8), (-0.02, 0.014, 1.2), (0.02, -0.014, 2.0))):
     box(bm, (x - 0.006, 0.0286 + 0.0012 * k, z - 0.004), (x + 0.006, 0.0294 + 0.0012 * k, z + 0.004), mi=3, rot=a, about=(x, 0, z))
 obj_of("Hiyayakko", bm, [M["tofu"], M["ginger"], M["negi"], M["katsuo"]])
@@ -464,8 +471,17 @@ for x, z in ((0.006, -0.026), (0.028, -0.026), (0.017, -0.007)):
         f.material_index = 1
     for f in ladder_fill(bm, rr[0][::-1]) + ladder_fill(bm, rr[1]):
         f.material_index = 1
-dome(bm, 0.012, 0.018, 0.017, 0.014, 0.012, segs=8, rings=2, mi=2)
-obj_of("Tsukemono", bm, [M["takuan"], M["cucumber"], M["shiba"]])
+    # (its pale flesh, a round a hair over its cut face, the green rind round it)
+    fl = [bm.verts.new(P(x + 0.0076 * math.cos(2 * math.pi * j / n), 0.0055, z + 0.0076 * math.sin(2 * math.pi * j / n))) for j in range(n)]
+    for f in ladder_fill(bm, fl):
+        f.material_index = 3
+# (the shibazuke: a loose heap, its round pushed in and out a little)
+for i_, r_ in enumerate(dome(bm, 0.012, 0.018, 0.017, 0.014, 0.012, segs=8, rings=2, mi=2)):
+    for j, v_ in enumerate(r_):
+        k_ = 1.0 + 0.12 * math.sin(3.1 * j + 1.7 * i_)
+        c_ = P(0.012, v_.co.z, 0.018)
+        v_.co = c_ + (v_.co - c_) * Vector((k_, k_, 1.0))
+obj_of("Tsukemono", bm, [M["takuan"], M["cucumber"], M["shiba"], M["cukeflesh"]])
 
 # ---- egg-drop soup's face: a round of the picture, for the soup bowl (in its broth's place)
 bm = bmesh.new()
