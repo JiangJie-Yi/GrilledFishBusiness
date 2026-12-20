@@ -57,6 +57,15 @@ export function coatOf(id: number, kid: boolean): number {
   const r = unit2(id, 13)
   return r < 0.45 ? 0 : r < 0.75 ? 1 : 3
 }
+/** (item 1764) how far ahead (the clock's minutes) one come for a takeaway looks at the sky: in and waiting and out again within about it */
+export const VISIT_AHEAD = 30
+/**
+ * (Item 1764, the owner's 「下雨天人在外面應該要撐傘」) a takeaway's customer or a delivery rider come while it's raining, or about to (`wet`):
+ * their raincoat on the whole of their visit (its colour; -1 none, dry). They come on their scooters, as Taiwan does in the rain, and both
+ * their hands are on the bag, the pay and their phone, none for an umbrella; nor's it taken off for so short a stop. The second one waits out
+ * before the door, past the eave (item 1134): stood there in the rain with nothing over them before
+ */
+export const visitorCoat = (id: number, wet: boolean): number => (wet ? coatOf(id, false) : -1)
 
 /** the stand's places: six round its inside and three nearer its middle (item 700: in the genkan's corner by the shoe cupboard, walls on
  * two sides and the way in on the third, none leant against its outside as on the step out at the door) */
@@ -199,6 +208,12 @@ export function umbOutBeat(t: number, raining: boolean, p: UmbPose): UmbPose {
  * to FOLD_S; they go on (and fade) once it's open. Writes into `p`; whether there's one in the hand yet is `t >= FOLD_AT`.
  */
 export const FOLD_AT = 0.3, FOLD_OPEN = 0.45, FOLD_S = 0.95
+/**
+ * (item 1764) going out, how long (s) they stand on the step out past the door, under the eave (where those coming in close theirs), their
+ * umbrella being opened there before they walk on out into the rain: one out of the stand, raining as it was taken (the rest of umbOutBeat
+ * past UMB_TAKE_S), a folding one out of their bag (umbFoldBeat); nothing, dry. They'd walked on out to the street first and opened it there
+ */
+export const eaveHoldS = (fromStand: boolean, wet: boolean, folding: boolean) => (fromStand && wet ? umbOutS(true) - UMB_TAKE_S : 0) + (folding ? FOLD_S : 0)
 export function umbFoldBeat(t: number, p: UmbPose): UmbPose {
   p.flip = 0; p.shake = 0; p.reach = 0; p.lift = 0; p.turn = 0; p.inStand = false
   p.open = ss(t, FOLD_OPEN, FOLD_S)

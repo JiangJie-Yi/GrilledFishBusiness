@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import {
   COAT_COLOURS, COAT_OFF_S, COAT_ON_S, STAND_SLOTS, UMB_COLOURS, UMB_IN_S, coatOf, coatOffBeat, coatOnBeat, freeSlot, gearOf, newCoatPose,
   newUmbPose, umbInBeat, umbOutBeat, umbOutS, umbrellaOf, UMB_DOOR_S, UMB_HAND, UMB_TAKE_S, furledHold, turnOverY,
-  umbFoldBeat, foldOf, FOLD_AT, FOLD_S, VINYL,
+  umbFoldBeat, foldOf, FOLD_AT, FOLD_S, VINYL, eaveHoldS, visitorCoat, VISIT_AHEAD,
 } from '@/game/guests/rainGear'
 import { DOOR_GROUND, DOOR_STOPS, doorStandY } from '@/game/world/doorGround'
 import { DOOR_LANE } from '@/shops/grill/bar'
@@ -155,5 +155,36 @@ feature('沒帶傘進來、走的時候在下雨的客人（第 1764 項）', ()
       expect(umbFoldBeat(FOLD_S, newUmbPose()).open).toBe(1)
     })
     and('折疊傘不是透明塑膠傘（那是長傘）', () => { for (const id of ids) expect(foldOf(id)).not.toBe(VINYL) })
+  })
+})
+
+feature('雨天離店：在屋簷下把傘打開，才走進雨裡（第 1764 項）', () => {
+  scenario('從傘架拿長傘、出門時在下雨：在門外的屋簷下停下來開傘，停到整把打開', ({ given, then, and }) => {
+    given('停在屋簷下的時間', (w) => { w.hold = eaveHoldS(true, true, false) })
+    then('有停（不是邊走邊開、走到街上才開）', (w) => { expect(w.hold).toBeGreaterThan(0.5) })
+    and('停完的那一刻傘已經整把打開、傘尖朝上', (w) => {
+      const p = umbOutBeat(UMB_TAKE_S + w.hold, true, newUmbPose())
+      expect(p.open).toBe(1)
+      expect(p.flip).toBe(0)
+    })
+  })
+  scenario('沒帶傘來、出門時在下雨：在屋簷下從包包拿出折疊傘打開', ({ given, then }) => {
+    given('停在屋簷下的時間', (w) => { w.hold = eaveHoldS(false, false, true) })
+    then('停完的那一刻折疊傘已經打開', (w) => { expect(umbFoldBeat(w.hold, newUmbPose()).open).toBe(1) })
+  })
+  scenario('沒下雨：不停，收著的傘拿著直接走', ({ then }) => {
+    then('從傘架拿傘、沒下雨，停 0 秒', () => { expect(eaveHoldS(true, false, false)).toBe(0) })
+  })
+})
+
+feature('雨天來拿外帶、外送的人穿雨衣（第 1764 項）', () => {
+  scenario('下雨或快下雨時來的：整趟穿著雨衣（兩手要拿袋子、付錢，沒手撐傘）', ({ then, and }) => {
+    then('每一位都有雨衣，顏色是大人的（不是兒童的黃色）', () => {
+      for (const id of ids) { const c = visitorCoat(id, true); expect(c).toBeGreaterThanOrEqual(0); expect(c).not.toBe(2); expect(c).toBeLessThan(COAT_COLOURS.length) }
+    })
+    and('看天氣看的是接下來半小時', () => { expect(VISIT_AHEAD).toBe(30) })
+  })
+  scenario('天氣好：不穿', ({ then }) => {
+    then('沒有雨衣', () => { for (const id of ids) expect(visitorCoat(id, false)).toBe(-1) })
   })
 })

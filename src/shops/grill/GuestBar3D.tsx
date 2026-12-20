@@ -31,7 +31,7 @@ import * as THREE from 'three'
 import {
   COAT_HANG_S, COAT_OFF_S, COAT_ON_S, COAT_TAKE_S, HOOK_SLOTS, coatHangBeat, coatTakeBeat, STAND_SLOTS as UMB_SLOTS, UMB_CLOSE_AT, UMB_DOOR_S, UMB_IN_S, UMB_PUT_S, UMB_TAKE_S, coatOffBeat, coatOnBeat,
   freeSlot, newCoatPose, umbInBeat, umbOutBeat, umbOutS, BLOW_DRIFT, BLOW_FURL_S, BLOW_GUST, BLOW_HURRY, BLOW_S, BLOWN_SHARE, FURL_SHARE,
-  blowDrift, blowLean, umbBlowBeat, type UmbPose, umbFoldBeat, foldOf, FOLD_AT, FOLD_S
+  blowDrift, blowLean, umbBlowBeat, type UmbPose, umbFoldBeat, foldOf, FOLD_AT, FOLD_S, newUmbPose, visitorCoat, VISIT_AHEAD, eaveHoldS
 } from '@/game/guests/rainGear'
 import type { GearAt } from '@/scene/people/rainGear3D'
 import { WIND_NOW, WIND_W } from './guestbar/windNow'
@@ -149,7 +149,7 @@ import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTic
 import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
-import { businessDay, RAIN_GEAR } from '@/game/world/weather'
+import { businessDay, dryAhead, RAIN_GEAR, weatherOf } from '@/game/world/weather'
 import { MAKE_S, SOUP_BOWLS, emptyPot, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SeatBowls, fillRice, fillSoup, holdBowls, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
@@ -2176,6 +2176,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     wait: THREE.Vector3; side?: THREE.Vector3; till?: THREE.Vector3
     /** (item 1409) where their hand goes for it there (the world): up over the counter to it, then back with it to their side (`home`, the till's frame) */
     takeAt?: THREE.Vector3; home?: readonly Pt[]
+    /** (item 1764) what they've on against the rain: their raincoat worn the whole visit, come while it's raining or about to (rainGear's
+     * visitorCoat); none, dry */
+    gear: GearAt | null
     /** (item 1134) theirs the corner by the till's end (0), or next (1: out before the door till it's free); stepping to their place just
      * now; stood out before the door */
     slot: 0 | 1; moving?: boolean; outside?: boolean; via?: boolean
@@ -6628,7 +6631,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (doorLead.len && s.doorPullOut === undefined && toDoor >= inAt) s.doorPullOut = DOOR_OPEN.k < 0.15 && (!DOOR_PULL.by || DOOR_PULL.by === g)
         const takeS = (s.umbLeave ? UMB_TAKE_S : 0) + (s.hookLeave ? COAT_TAKE_S : 0)
         const inHold = doorLead.len ? ((s.doorPullOut ? DOOR_PULL_S : DOOR_SLIDE_S) + takeS) * v : 0
-        const d = Math.max(0, Math.min(lp.len, Math.max(back, withPause(toDoor, inAt, inHold))))
+        // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: raining as they go, stopped on the step out past the door, under the eave, where
+        // those coming in close theirs (doorLead.waitD short of the street), their umbrella opened there, out of the stand or a folding one out of
+        // their bag, and only then on out into it. They'd walked on out to the street first, furled or with nothing over them, and opened it
+        // there: the owner's screenshot, one by the bamboo in the rain with their umbrella furled. Both settled at the door, before they're here)
+        const eaveAt = lp.len - doorLead.waitD
+        const eaveHold = doorLead.len ? eaveHoldS(!!s.umbLeave, !!s.outWet, !!s.foldOut) * v : 0
+        const d = Math.max(0, Math.min(lp.len, Math.max(back, withPause(withPause(toDoor, inAt, inHold), eaveAt, eaveHold))))
         // (item 1462: whoever's on their way in through it, the staff too, let by first, stood there, the last of their moment at it)
         if (toDoor < inAt) s.doorWait = 0
         else if (toDoor >= inAt + inHold - DOOR_SLIDE_S * v && toDoor < inAt + inHold && doorWaits(true, s.doorWait ?? 0)) {
@@ -6756,7 +6765,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (s.umbLeave && g && take >= 0) {
           const ga = gearAtOf(s)
           s.outWet ??= RAIN_NOW.k > RAIN_GEAR
-          if (d >= lp.len - 0.005) s.outT = s.outT === undefined ? 0 : s.outT + tick(dt)
+          if (d >= eaveAt - 0.005) s.outT = s.outT === undefined ? 0 : s.outT + tick(dt)
           const ot = s.outT !== undefined ? UMB_TAKE_S + s.outT : Math.min(take, UMB_TAKE_S)
           const pose = umbOutBeat(ot, s.outWet, ga.pose)
           ga.umb = s.umbC ?? 0
@@ -6776,7 +6785,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // whether, fixed as they come up to the door (as the door's pull); out past it, stopped on the step, a folding one out of their bag, up
         // over them and opened (game/guests/rainGear's umbFoldBeat), and only then on (and faded))
         if (doorLead.len && s.foldOut === undefined && toDoor >= inAt) s.foldOut = !s.umbLeave && s.gear !== 'coat' && RAIN_NOW.k > RAIN_GEAR
-        if (s.foldOut && g && d >= lp.len - 0.005) {
+        if (s.foldOut && g && d >= eaveAt - 0.005) {
           const ga = gearAtOf(s)
           s.foldT = (s.foldT ?? -tick(dt)) + tick(dt)
           umbFoldBeat(s.foldT, ga.pose)
@@ -8525,8 +8534,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1134: the first place if no one's in it or on their way to it, the second if not (game/takeout's TAKEOUT_MAX: never more than
         // two orders, and an order's kept till its customer's out of the door))
         const slot: 0 | 1 = taken(0, null) ? 1 : 0
+        // (item 1764: come in the rain, or with it coming, their raincoat on)
+        const ck = getClock(), coat = visitorCoat(o.id, RAIN_NOW.k > RAIN_GEAR || !dryAhead(weatherOf(businessDay(ck.day, ck.minute)), ck.minute, VISIT_AHEAD))
         visitors.current.set(o.id, { id: o.id, rider: o.rider, order: o, phase: 'in', t: 0, fade: 0, fadeT: 0, pos: (doorLead.start ?? way.door).clone(), yaw: 0,
-          wait: way.wait.clone(), slot, reach: 0, bow: 0, thankS: 0, lean: 0, leanAt: 0, hi: 0 })
+          wait: way.wait.clone(), slot, reach: 0, bow: 0, thankS: 0, lean: 0, leanAt: 0, hi: 0,
+          gear: coat >= 0 ? { umb: -1, pose: newUmbPose(), standAt: null, coat, worn: true, coatPose: null, bundle: 0 } : null })
         changed = true
       }
       for (const v of visitors.current.values()) {
@@ -14170,6 +14182,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       reachHand: (at) => { if (PAY_REACH.id === id) { PAY_REACH.hand.copy(at); PAY_REACH.handAt = performance.now(); PAY_REACH.follow?.(at) } },
       bow: () => { const v = visitors.current.get(id); return v && !v.takeAt ? v.bow : 0 },
       nod: () => { const v = visitors.current.get(id); return PAY_REACH.nodId === id ? PAY_REACH.nod : v?.takeAt ? v.bow : 0 },
+      // (item 1764: their raincoat, if they came in the rain)
+      gear: () => visitors.current.get(id)?.gear ?? null,
     }))
     return c
   }
@@ -14569,7 +14583,8 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
 /** (item 767) a takeaway customer or a rider waiting in the genkan, the bag in hand once it's been given */
 /** (item 1134) what a takeaway's figure reads frame by frame: how far they've faded in or out, whether they're stood still, their hand out for
  * the bag and their bow of thanks */
-type VisitorCalls = { fade: () => number; still: () => boolean; reach: () => number; reachAt: () => THREE.Vector3 | null; reachHand: (at: THREE.Vector3) => void; bow: () => number; nod: () => number }
+type VisitorCalls = { fade: () => number; still: () => boolean; reach: () => number; reachAt: () => THREE.Vector3 | null; reachHand: (at: THREE.Vector3) => void; bow: () => number; nod: () => number
+  gear: () => GearAt | null }
 const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, calls, objs }: { id: number; rider: boolean; has: boolean; clock: { current: number }
   calls: VisitorCalls; objs: Held }) {
   // (item 1494: which of their hands to draw in said on it from the first, as the bench's)
@@ -14588,7 +14603,8 @@ const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, cal
       <group scale={PEOPLE_SCALE}>
         <Suspense fallback={null}>
           <FolkFigure id={id} eating={false} walking still={calls.still} clock={clock} fade={calls.fade} fit={FOLK_FIT} held={has ? bag : undefined} heldAt={bagAt}
-            reach={calls.reach} reachAt={calls.reachAt} reachHand={calls.reachHand} bow={calls.bow} nod={calls.nod} phoneOften={rider} hat={hat} pack={pack} />
+            reach={calls.reach} reachAt={calls.reachAt} reachHand={calls.reachHand} bow={calls.bow} nod={calls.nod} phoneOften={rider} hat={hat} pack={pack}
+            gear={calls.gear} gearScale={1 / (FOLK_FIT * size * PEOPLE_SCALE)} />
         </Suspense>
       </group>
     </group>

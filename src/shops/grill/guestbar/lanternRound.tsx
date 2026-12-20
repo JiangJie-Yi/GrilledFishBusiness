@@ -307,9 +307,10 @@ export const LanternRound = memo(function LanternRound() {
       // stopped, his fire not held for him meanwhile (a rain day's would have been all night), and says so once a night as he'd have gone)
       const wet = RAIN_NOW.k > RAIN_GEAR, canGo = free && (!wet || STONE_CANDLE.force)
       if (wet && free && dueNow && plan?.ok && STONE_CANDLE.hand.t < 0 && !STONE_CANDLE.force) {
+        // (said at his place, free, as the time to light it comes, not waiting for his fire to be bare as his going out does (mayGoOut): open,
+        // it's bare only once it's held for him to go, and it isn't held for one who won't go, so it was never said)
         const night = nightOf(c.day, c.minute) ?? -1
-        if (STONE_CANDLE.rainNight !== night && mayGoOut({ open, closing, free: CAT_FEED.free && !CAT_FEED.coming, atFire: VIEW_NOW.id === 'grill',
-          onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen: now - SHOP.openedAt, overdue: late })) {
+        if (STONE_CANDLE.rainNight !== night && !closing) {
           STONE_CANDLE.rainNight = night
           STAFF_SAY.say('owner', CANDLE_RAIN)
         }
