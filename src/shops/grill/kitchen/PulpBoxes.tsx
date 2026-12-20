@@ -145,7 +145,8 @@ export const PulpBoxes = memo(function PulpBoxes() {
       const f = src.clone(true)
       f.position.set(0, 0, 0)
       f.rotation.set(0, 0, 0)
-      f.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = foodToon(m.material as THREE.MeshStandardMaterial); m.raycast = () => {} } })
+      // (shaded as the plates' food is (kitchen/Stove): the shadows on it, the same programs)
+      f.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = foodToon(m.material as THREE.MeshStandardMaterial); m.receiveShadow = true; m.raycast = () => {} } })
       // (turned and laid as it lies; its middle over the box's middle, on its floor)
       const hold = new THREE.Group()
       if (look.lay) f.rotation.z = -Math.PI / 2
@@ -160,6 +161,9 @@ export const PulpBoxes = memo(function PulpBoxes() {
       dish.add(hold)
     }
     inkModel(dish, (m) => (m.material as THREE.Material).name === 'FoodKetchup', { width: 0.0012, weld: true })
+    // (in the scene only from the first packing, mid-evening: its food's programs linked now, with the shop's or at once if that's done;
+    // the counter's put in once the floor's measured, maybe after the page's compiling)
+    warmLater(dish)
     return { slots, dish, foods }
   }, [gltf, food])
   /** (the click and the tap each once a packing) */
