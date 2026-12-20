@@ -1,7 +1,7 @@
 // The back office's words (item 184, admin.html, ui/admin): Chinese, Japanese and English, as the edit panel's are (editText)
 export const ADMIN_TEXT = {
   zh: {
-    title: '後台', sub: '烤魚經營的營運後台', connected: '已連線', waiting: '等待遊戲', updated: (s: number) => `${s} 秒前更新`,
+    title: '後台', sub: '火鉢居酒屋的營運後台', connected: '已連線', waiting: '等待遊戲', updated: (s: number) => `${s} 秒前更新`,
     openGame: '開遊戲', openEditor: '開編輯器',
     emptyTitle: '後台要連著正在跑的遊戲',
     emptyBody: '遊戲只存在它自己的分頁裡（重新整理就從頭開始），所以後台看的是正在跑的那一局。在同一個瀏覽器打開遊戲，這裡會自動連上。',
@@ -28,7 +28,7 @@ export const ADMIN_TEXT = {
     none: { reviews: '還沒有評價', days: '還沒有結算過', guests: '店裡沒有客人', orders: '沒有待出的單', staff: '還沒請員工', log: '還沒有日誌' } as Record<string, string>,
   },
   ja: {
-    title: '管理画面', sub: '焼き魚経営の運営管理', connected: '接続中', waiting: 'ゲーム待ち', updated: (s: number) => `${s} 秒前に更新`,
+    title: '管理画面', sub: '火鉢居酒屋の運営管理', connected: '接続中', waiting: 'ゲーム待ち', updated: (s: number) => `${s} 秒前に更新`,
     openGame: 'ゲームを開く', openEditor: 'エディターを開く',
     emptyTitle: '管理画面は動いているゲームにつながります',
     emptyBody: 'ゲームはそのタブの中にしかありません（再読み込みで最初から）。同じブラウザでゲームを開くと、ここが自動でつながります。',
@@ -55,7 +55,7 @@ export const ADMIN_TEXT = {
     none: { reviews: 'まだ評価がありません', days: 'まだ決算がありません', guests: 'お客はいません', orders: '未提供の注文はありません', staff: 'まだスタッフがいません', log: 'まだログがありません' } as Record<string, string>,
   },
   en: {
-    title: 'Back office', sub: 'Grilled Fish Business operations', connected: 'Connected', waiting: 'Waiting for the game', updated: (s: number) => `updated ${s} s ago`,
+    title: 'Back office', sub: 'Hibachi Izakaya operations', connected: 'Connected', waiting: 'Waiting for the game', updated: (s: number) => `updated ${s} s ago`,
     openGame: 'Open the game', openEditor: 'Open the editor',
     emptyTitle: 'The back office follows a running game',
     emptyBody: 'A game only lives in its own tab (a reload starts it over), so this shows the one being played. Open the game in this browser and it connects by itself.',
