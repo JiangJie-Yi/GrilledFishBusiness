@@ -550,11 +550,16 @@ type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'cap' | 'glo
 type Template = { root: THREE.Group; tints: Tint[] }
 const templates = new Map<string, Template>()
 const SHEEN_HSL = { h: 0, s: 0, l: 0 }
-/** (item 1778) the shine on a pompadour's roll: their hair's own colour lighter, its hue kept (sRGB lightness: black hair a cool grey with a
- * touch of blue in it, blond a pale gold, auburn a light copper), so a black pompadour shows its roll, not a black lump */
+const COOL_SHEEN = new THREE.Color()
+/** (item 1778) the shine on a pompadour's roll, so a black pompadour shows its roll, not a black lump: their hair's own colour lighter, its
+ * hue kept (sRGB lightness: blond a pale gold, auburn a light copper); black hair's (dark, next to no colour) a cool blue instead, as black
+ * hair's shine is drawn, for the shop's warm lights turn it a clean light grey (its own grey-blue, #707098, came out a dusty pink in them,
+ * rgb 139, 96, 97 on the screen); between the two by how dark and grey the hair is, mixed as colours (not round the hue wheel) */
 function sheenOf(hair: THREE.Color) {
-  hair.getHSL(SHEEN_HSL, THREE.SRGBColorSpace)
-  return new THREE.Color().setHSL(SHEEN_HSL.h, Math.max(0.16, SHEEN_HSL.s * 0.9), SHEEN_HSL.l + (1 - SHEEN_HSL.l) * 0.45, THREE.SRGBColorSpace)
+  const c = hair.getHSL(SHEEN_HSL, THREE.SRGBColorSpace)
+  const own = new THREE.Color().setHSL(c.h, c.s * 0.9, c.l + (1 - c.l) * 0.45, THREE.SRGBColorSpace)
+  const cool = Math.min(1, Math.max(0, (0.32 - c.l) / 0.2)) * Math.min(1, Math.max(0, (0.25 - c.s) / 0.15))
+  return cool > 0 ? own.lerp(COOL_SHEEN.setHSL(0.583, 0.38, c.l + (1 - c.l) * 0.52, THREE.SRGBColorSpace), cool) : own
 }
 
 /**
