@@ -18,7 +18,9 @@
  */
 import { keep } from '@/game/system/hotKeep'
 import { DEEP_DEBT } from '@/game/money/debt'
-import { TOSS } from './sleepTurn'
+import type { BossNow } from '@/data/bossLines'
+import type { WorryNow } from '@/data/worryLines'
+import { TOSS, type TossNow } from './sleepTurn'
 
 export const WORRY = {
   /** how worried at the deep red's line (NT$-10,000; short of it, as much less as he owes less: item 1645), and the debt from which he's
@@ -92,6 +94,17 @@ export function nervousLine(text: string, lang: Lang, w: number, r1: number, r2:
 /** whether one of his round's words is a worry of the money in its place, `w` worried (`r` 0..1) */
 export const worryDue = (w: number, r: number) => r < byWorry(WORRY.worry, w)
 
+/**
+ * What's so for his worries of the money (data/worryLines' cues): `cash` as it's shown top right; `hands` his staff on the books (their pay
+ * owed with it in the red, item 1645); `open` the shop open, `idle` shut in its hours (the rent owed all the same); `bn` what's so as he
+ * mutters (data/bossLines' BossNow: customers in or none, the last day's closing sheet)
+ */
+export function worryNow(cash: number, hands: number, open: boolean, idle: boolean, bn: BossNow): WorryNow {
+  const owed = -Math.round(cash)
+  return { crew: hands > 0 && owed > 0, open, guests: !!bn.guests, empty: open && !!bn.empty, idle: !open && idle, lostLast: !!bn.lostLast,
+    lostRun: !!bn.lostRun, deep: owed >= DEEP_DEBT, sunk: owed >= WORRY.full }
+}
+
 /** whether tonight's a night he lies awake, `w` worried as he lies down alone (`r` 0..1) */
 export const sleeplessNight = (w: number, r: number) => w > 0 && r < byWorry(WORRY.sleepless, w)
 
@@ -155,9 +168,54 @@ export function elbowsUp(s: Restless | null) {
  * ('tired': its lids heavy, the bags under them) */
 export const restlessFace = (s: Restless | null): 'panic' | 'tired' => (s && s.up >= 0 && s.up < WORRY.jolt ? 'panic' : 'tired')
 
-/** (item 1635) his lying awake as it is (null asleep, or not abed): staff/Boss works it out, rooms/DormRoom draws him so up there; and the
- * last thing he sighed (its key new each time), for the room upstairs to put up over him */
+/**
+ * Up on his elbows as it's drawn (the animator's beats over elbowsUp's plain ease): of coming up (sitMove), the first `gather` a breath
+ * caught and his chin tucked, nothing up yet (the anticipation: his eyes gone wide first, restlessFace), then up quick and a touch past
+ * (`over` of it) and back onto it; going down, all of it down by `land` before the end, his round body settling into the mattress in what's
+ * left (the follow-through). `up` how far up (0 lying .. 1 up as far as he comes, past 1 a moment), `gather` and `land` 0..1. Into `out`
+ */
+export const ELBOWS = { gather: 0.2, over: 0.12, land: 0.25 }
+export type ElbowsPose = { up: number; gather: number; land: number }
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
+const smooth = (x: number) => { const t = clamp01(x); return t * t * (3 - 2 * t) }
+/** eased up past 1 by `give` at three fifths of the way and back onto 1 (0 at 0, 1 at 1, no jump at either end) */
+function overshoot(u: number, give: number) {
+  const p = 0.6
+  if (u <= 0) return 0
+  if (u >= 1) return 1
+  if (u < p) return (1 + give) * smooth(u / p)
+  return 1 + give * (1 - smooth((u - p) / (1 - p)))
+}
+export function elbowsPose(s: Restless | null, out: ElbowsPose = { up: 0, gather: 0, land: 0 }): ElbowsPose {
+  out.up = 0; out.gather = 0; out.land = 0
+  if (!s || s.up < 0) return out
+  const m = WORRY.sitMove
+  if (s.up < m) {
+    const k = s.up / m, g = ELBOWS.gather
+    out.gather = k < g ? smooth(k / g) : 1 - smooth((k - g) / (1 - g) / 0.35)
+    out.up = overshoot((k - g) / (1 - g), ELBOWS.over)
+  } else if (s.up > s.upFor - m) {
+    const j = clamp01((s.upFor - s.up) / m), l = ELBOWS.land
+    out.up = smooth((j - l) / (1 - l))
+    out.land = j < l ? Math.sin(Math.PI * (1 - j / l)) : 0
+  } else out.up = 1
+  return out
+}
+
+/** a sigh as he lies awake: a breath drawn in over `in` (s), let out slow over `out` (s); `depth` how much it swells him (of Boss's breath,
+ * which is 0.02 asleep) */
+export const SIGH = { in: 0.7, out: 1.9, depth: 0.03 }
+/** how far into a sigh's breath he is (0..1 of SIGH.depth), `t` s after it began; none before it or after */
+export function sighBreath(t: number) {
+  if (!(t >= 0) || t > SIGH.in + SIGH.out) return 0
+  return t < SIGH.in ? smooth(t / SIGH.in) : 1 - smooth((t - SIGH.in) / SIGH.out)
+}
+
+/** (item 1635) his lying awake as it is (null asleep, or not abed): staff/Boss works it out, rooms/DormRoom draws him so up there; his turning
+ * over meanwhile (RESTLESS_TOSS's: Boss's, downstairs and up there alike); and the last thing he sighed (its key new each time, when he did:
+ * its breath, sighBreath), for the room upstairs to put up over him */
 export const BOSS_RESTLESS = keep(import.meta.hot, 'BOSS_RESTLESS', {
   now: null as Restless | null,
-  said: { text: '', key: 0, until: 0 },
+  toss: null as TossNow | null,
+  said: { text: '', key: 0, until: 0, at: -1e9 },
 })

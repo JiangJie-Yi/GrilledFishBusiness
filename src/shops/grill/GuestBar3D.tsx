@@ -137,6 +137,7 @@ import { BAG_GRIP, BAG_S, TAKE_AT, TAKE_S, alongWay, bagFrom, bagPose, bagReady,
 import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/grill/till/bagOver'
 import { COUNTER_WHO, managerSat, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
 import { PHONE, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
+import { spareFirst, spareLeft } from '@/shops/grill/till/spareHands'
 import { platformOf } from '@/data/platforms'
 import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import type { TakeoutOrder } from '@/game/guests/takeout'
@@ -6499,7 +6500,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1501: and while one who's paid stands at it, waiting their turn at the shoe cupboard)
         const ts = tillStand.current, stoodAt = ts.id >= 0 && ts.id !== s.id && ts.now >= STEP_TURN.now - 1
         const crosses = late && crossesStep(raw, stepShoes, payRaw, STEP_TURN.by === s.id)
-        const tillBusy = (TILL_STATE.k >= 0 && TILL_STATE.payer !== s.id) || !!bagGo.current || tillTaken.current || (!s.goesUp && phoneFirst(payTo)) || stoodAt
+        // (item 1503: and while the cashier's off to the spare money for change (till/spareHands), as for the phone)
+        const tillBusy = (TILL_STATE.k >= 0 && TILL_STATE.payer !== s.id) || !!bagGo.current || tillTaken.current || (!s.goesUp && (phoneFirst(payTo) || spareFirst(payTo))) || stoodAt
         // (item 1495: the line waits up in the room before the step, their shoes not on yet, a body's length back from it for each in it, themselves too; the first of it goes
         // down for their shoes once the till will be free by the time they're on, next at the step after whoever's first in line for it, before those waiting at the door;
         // their shoes on and it still taken, they wait at the step, theirs meanwhile (game/guests/tillQueue). The first stood a body's length back from the till along the
@@ -6512,7 +6514,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // through it, the way up into the room shut meanwhile)
         const ring = PHONE.ring, phoneIn = ring && !s.goesUp && phoneFirst(payTo) ? (PHONE.at ? -PHONE.at.t : Math.max(0, ANSWER_S - ring.t)) + phoneEnd(ring.by) : 0
         const sf = stepFree.current, stepIn = (sf.by >= 0 && sf.by !== s.id ? sf.in : 0) + (sf.front >= 0 && sf.front !== s.id ? sf.frontIn : 0)
-        const freeIn = tillLong ? Infinity : Math.max(tillFreeIn.current, phoneIn)
+        const freeIn = tillLong ? Infinity : Math.max(tillFreeIn.current, phoneIn, !s.goesUp && spareFirst(payTo) ? spareLeft() : 0)
         // (item 1495: where they wait up in the room, a body's length back from the step for each before them still up there, not for those gone down;
         // and up there themselves, their shoes not on yet (waiting for it, on their way to where it waits, or down to the step for their shoes), and how long
         // till they're off down for them as things stand (on their way down: now; the first in it: once the till will be free by the time they're on; those
