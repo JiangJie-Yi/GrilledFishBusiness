@@ -505,11 +505,11 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
   // (item 1763: the keys' pointing hand and the mode key's each counted once under the pointer (bar's handHold), not added to and taken from
   // straight: a move stopped on a key puts out the hover another key began, and R3F, the pointer gone off the keys at the next move, had
   // nothing to leave: the hand stayed up over everything after, the key lifted and its help up (partSweep lets them go, liveOn))
-  const keysBy = useMemo(() => ({ el: null as HTMLElement | null }), [])
-  const modeBy = useMemo(() => ({ el: null as HTMLElement | null }), [])
-  const point = (e: Ev | null, on: boolean, by: { el: HTMLElement | null } = keysBy) => {
-    if (e) by.el = e.nativeEvent.target as HTMLElement | null
-    handHold(by, on ? 'point' : null, by.el)
+  const keysBy = useRef<HTMLElement | null>(null)
+  const modeBy = useRef<HTMLElement | null>(null)
+  const point = (e: Ev | null, on: boolean, by: { current: HTMLElement | null } = keysBy) => {
+    if (e) by.current = e.nativeEvent.target as HTMLElement | null
+    handHold(by, on ? 'point' : null, by.current)
   }
   const keysOff = () => {
     liveOff(keysBy)

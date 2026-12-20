@@ -442,16 +442,16 @@ export function ShoeCupboard() {
   // straight; and what's up let go of by partSweep (liveOn) once R3F's lost the cupboard under the pointer: a door's event stopped here, R3F
   // put out the hover the cupboard's body began, and the pointer gone off it at the next move, the hand stayed up over everything after, the
   // door lit and its tag up, till the cupboard was pointed at again)
-  const me = useMemo(() => ({ el: null as HTMLElement | null }), [])
+  const me = useRef<HTMLElement | null>(null)
   const hand = (on: boolean, e: ThreeEvent<PointerEvent>) => {
-    me.el = e.nativeEvent.target as HTMLElement | null
-    handHold(me, on ? 'point' : null, me.el)
+    me.current = e.nativeEvent.target as HTMLElement | null
+    handHold(me, on ? 'point' : null, me.current)
   }
   const leaveNow = () => {
     const was = hov.current
     hov.current = null
     liveOff(me)
-    if (was !== null && was >= 0) { glowLeave(doorObj(was)); handHold(me, null, me.el) }
+    if (was !== null && was >= 0) { glowLeave(doorObj(was)); handHold(me, null, me.current) }
     setTip(null)
     lookOff()
   }
@@ -479,7 +479,7 @@ export function ShoeCupboard() {
     }
   }
   const leave = (e: ThreeEvent<PointerEvent>) => {
-    me.el = e.nativeEvent.target as HTMLElement | null
+    me.current = e.nativeEvent.target as HTMLElement | null
     leaveNow()
   }
   const g = useRef<THREE.Group>(null)
@@ -719,10 +719,10 @@ export function CatStandDoors() {
   const which = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) { if (q === model.doors[0]) return 0; if (q === model.doors[1]) return 1 } return -1 }
   // (item 1763: counted once by these doors (bar's handHold), let go of by partSweep once R3F's lost them under the pointer, as the shoe
   // cupboard's)
-  const me = useMemo(() => ({ el: null as HTMLElement | null }), [])
+  const me = useRef<HTMLElement | null>(null)
   const hand = (on: boolean, e: ThreeEvent<PointerEvent>) => {
-    me.el = e.nativeEvent.target as HTMLElement | null
-    handHold(me, on ? 'point' : null, me.el)
+    me.current = e.nativeEvent.target as HTMLElement | null
+    handHold(me, on ? 'point' : null, me.current)
   }
   const leaveNow = () => {
     const s = st.current
@@ -730,7 +730,7 @@ export function CatStandDoors() {
     if (s.hov < 0) return
     glowLeave(model.doors[s.hov])
     s.hov = -1
-    handHold(me, null, me.el)
+    handHold(me, null, me.current)
     setTip(null)
   }
   const point = (e: ThreeEvent<PointerEvent>) => {
@@ -749,7 +749,7 @@ export function CatStandDoors() {
     setTip({ title: CAT_DOOR_TITLE, hint: catDoorHint(i, s.open[i]) })
   }
   const leave = (e: ThreeEvent<PointerEvent>) => {
-    me.el = e.nativeEvent.target as HTMLElement | null
+    me.current = e.nativeEvent.target as HTMLElement | null
     leaveNow()
   }
   return (

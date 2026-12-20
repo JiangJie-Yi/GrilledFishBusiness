@@ -662,24 +662,24 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   // (item 1763: the drawer's and its key's pointing hand counted once each under the pointer (bar's handHold), not added to and taken from
   // straight; and let go of by partSweep (liveOn) once R3F's lost the drawer under the pointer (its move stopped here put out the hover
   // its other meshes began, and the pointer gone off at the next move had left the hand up over everything, the key lifted, its tag up))
-  const keyBy = useMemo(() => ({ el: null as HTMLElement | null }), [])
-  const drawerBy = useMemo(() => ({ el: null as HTMLElement | null }), [])
+  const keyBy = useRef<HTMLElement | null>(null)
+  const drawerBy = useRef<HTMLElement | null>(null)
   const setDrawerKeyHover = (on: boolean, ev: Event | null) => {
     if (keyHover.current === on) return
     keyHover.current = on
     const key = useRegisterModel.cached()?.drawerKey ?? null
     liftOn(key, on)
     showKeyTip(on ? 'DRAWER_KEY' : null, lang)
-    if (ev) keyBy.el = ev.target as HTMLElement | null
-    handHold(keyBy, on ? 'point' : null, keyBy.el)
+    if (ev) keyBy.current = ev.target as HTMLElement | null
+    handHold(keyBy, on ? 'point' : null, keyBy.current)
   }
   const setDrawerHover = (on: boolean, ev: Event | null) => {
     if (drawerHover.current === on) return
     drawerHover.current = on
     liftOn(useRegisterModel.cached()?.drawer ?? null, on)
     setTip(on ? { title: tl(lang, '收銀抽屜', 'レジのドロア', 'Till drawer'), hint: tl(lang, '點一下拉開／推回（上鎖時拉不開）', 'クリックで開閉（施錠中は開かない）', 'Click to open / close (won’t open locked)') } : null)
-    if (ev) drawerBy.el = ev.target as HTMLElement | null
-    handHold(drawerBy, on ? 'point' : null, drawerBy.el)
+    if (ev) drawerBy.current = ev.target as HTMLElement | null
+    handHold(drawerBy, on ? 'point' : null, drawerBy.current)
   }
   const drawerOff = () => { liveOff(drawerBy); setDrawerHover(false, null); setDrawerKeyHover(false, null) }
   const cash = useRef<THREE.Group>(null)
