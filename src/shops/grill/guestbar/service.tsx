@@ -50,6 +50,9 @@ export const WATER_TURN = 0.5
 const WATER_RATE = 1 / 110
 export const waterRate = () => (import.meta.env.DEV ? (window as unknown as { __waterRate?: number }).__waterRate : undefined) ?? WATER_RATE
 export const WATER_FILL = 2.2, WATER_DRINK = 2.8
+/** (item 1777) the dispenser dry: how long its tap's pressed for nothing (each press and the let-go after it, WATER_DRY_PRESS, twice), when the
+ * clean cup's put back on its stand (a look up at the bottle between), and when they turn from it back to their seat */
+export const WATER_DRY_PRESS = 0.65, WATER_DRY_TRY = 1.3, WATER_DRY_PUT = 2.2, WATER_DRY_GO = 2.8
 
 /** a plate laid on the plating place for a seat, its food put on it there ('ready'), carried to the seat by a server ('carry'), set at it ('set'), left
  * at it dirty till a server comes for it ('dirty') and on their tray to the sink ('taken'); with no server to carry anything (a bar with

@@ -19,7 +19,7 @@ import { binAtClose } from '@/game/service/closeUp'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
-import { LATE_IN, LODGERS, SHOP, clockIn, comeInNow } from '@/game/world/shopState'
+import { LATE_IN, LODGERS, SHOP, STAFF_SAY, clockIn, comeInNow } from '@/game/world/shopState'
 import { newRoll } from '@/game/guests/restroom'
 import { bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorAt, doorOutOf, pathLength, seatsOf, type Counter, genkanY, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps, orderCase } from '@/game/stock/drinkStock'
@@ -46,6 +46,13 @@ import { CARRY_AT, DUMP, DUMP_IN, LET_DOWN, LET_GO, ONE_AT, OUT_AT, PUT_IN, SIDE
   POUR, pourBack, pourFoot, pourLeft, pourLidUp, pourShake, pourTurn } from '@/game/staff/binRound'
 import { pedalFor } from '@/game/service/drumPedal'
 import { bagRustle, bagThud, binDropSound, sortSound } from '@/shops/grill/sounds/restroomSound'
+import { jugWants, seatBottle } from '@/game/service/waterJug'
+import { JUG } from '@/game/stock/jugStock'
+import { SWAP, SWAP_BEATS, SWAP_OFF, SWAP_ON, SWAP_S, STOW_S, TAKE_S, floorToArms, swapAt, swapPose, type BottlePose } from '@/game/staff/jugSwap'
+import { JUG_GO, JUG_NO_SPARE } from '@/data/waterLines'
+import { CarriedJug, useJugShapes } from '@/shops/grill/decor/waterDispenser'
+import { WATER_JUG, setJug } from '@/shops/grill/decor/waterJugState'
+import { jugSetSound } from '@/shops/grill/sounds/waterJugSound'
 
 /**
  * The stocker (倉儲), there only once one's hired and while the shop's open (drawn as that hire): stands by the crates of drinks at the
@@ -54,6 +61,11 @@ import { bagRustle, bagThud, binDropSound, sortSound } from '@/shops/grill/sound
  * his arms as they are, stockerLoad), carries them over, puts them in one by one, and goes back to the crates.
  */
 const STOCK_CARRY = 8
+/** (item 1777) changing the water dispenser's bottle: how far out from its axis he stands to it (his own frame: its bottle's middle straight
+ * before him there, game/staff/jugSwap's places round it), and how much further out his way in to it starts, straight on */
+const JUG_STAND = 0.36, JUG_IN = 0.5
+/** (where a bottle's set down, for its sound: the world's; his hands at a bottle's sides as he carries it, his frame) */
+const JUG_AT = new THREE.Vector3(), HUG_HANDS = { left: [0, 0, 0] as Out3, right: [0, 0, 0] as Out3 }
 /** (item 1218) at the fridge's open back, a beat before the first of the drinks in his arms goes in */
 const PUT_AFTER_S = 0.15
 /** (item 854) taking a case from the stock along the stock room's back wall: how far before him it reaches bent to it (the case's far side,
@@ -399,6 +411,14 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   /** (item 1542) the recycling sorted at the bins out front: the thing in his hand, a PET bottle's cap, and the last let go of, falling in */
   const shaken = useRef<(THREE.Mesh | null)[]>([null, null, null])
   const statusEl = useRef<HTMLSpanElement>(null)
+  // (item 1777: the dispenser's bottles in his arms or set down by him (the full one he brings, the empty one he takes away); the swap's
+  // places this frame; the way in to the dispenser and where he stands at it, square before its bottle (his parent's frame), how long the
+  // last stretch is; the bottles' size in his frame (the model's metres to his), their height and width; its bottle's middle on its seat
+  // (his frame, this frame); his hands on a bottle (the world's); how far he's set the empty one down at home)
+  const jugFull = useRef<THREE.Group>(null), jugEmpty = useRef<THREE.Group>(null)
+  const jug = useRef({ pose: swapPose(), stand: new THREE.Vector3(), in: new THREE.Vector3(), from: new THREE.Vector3(), yaw: 0, last: 0,
+    k: 1, h: 0.4, r: 0.12, seat: [0, 0, 0] as Out3, mid: new THREE.Vector3(), hands: { left: new THREE.Vector3(), right: new THREE.Vector3() }, stow: 0 })
+  const jugShapes = useJugShapes()
   /** (item 1553) the food poured out at the drum out front: how much the bag held (of the food bin), whether he's lifted its lid, the clump
    * falling out of the bag (its mesh, when it was let go of on the round's clock, from where, how far it falls, -1 none) and how many have
    * gone in; the drum's mouth and its lid's lip in his frame this frame */
@@ -467,6 +487,96 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   /** (item 1407) how far out that is along his way from his place: past there the stock room's lane's clear of him, and on his way back he waits there for one
    * of the floor's staff to come out of it (game/staff/storeLane) */
   const mark = useMemo(() => (storeWay ? pathLength([home, storeWay.inside, storeWay.mid, storeWay.out, homeAisle]) : 0), [home, storeWay, homeAisle])
+  /** (item 1777) his way in to the water dispenser and where he stands to it (square before its bottle, its axis straight before him), and
+   * the bottles' size in his frame: worked out as he sets off (it may have been moved in the editor since); false if it isn't there */
+  const jugWay = () => {
+    const seat = WATER_JUG.seat, disp = seat?.parent, par = g.current?.parent, j = jug.current
+    if (!seat || !disp || !par || !jugShapes) return false
+    seat.updateWorldMatrix(true, false)
+    par.updateWorldMatrix(true, false)
+    const axis = seat.getWorldPosition(new THREE.Vector3())
+    const front = new THREE.Vector3(0, 0, 1).applyQuaternion(disp.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize()
+    const figK = par.getWorldScale(new THREE.Vector3()).x * STAFF_SCALE
+    j.stand.copy(axis).addScaledVector(front, JUG_STAND * figK)
+    j.in.copy(axis).addScaledVector(front, (JUG_STAND + JUG_IN) * figK)
+    par.worldToLocal(j.stand).setY(home.y)
+    par.worldToLocal(j.in).setY(home.y)
+    par.worldToLocal(axis)
+    j.yaw = Math.atan2(axis.x - j.stand.x, axis.z - j.stand.z)
+    // (by the way the customers come to it: from out in front of it)
+    const from = disp.getObjectByName('water-from')
+    if (from) par.worldToLocal(from.getWorldPosition(j.from)).setY(home.y)
+    else j.from.copy(j.in)
+    j.k = seat.getWorldScale(new THREE.Vector3()).x / figK
+    j.h = jugShapes.h * j.k
+    j.r = jugShapes.r * j.k
+    j.last = j.in.distanceTo(j.stand)
+    return true
+  }
+  /** (item 1777) a bottle drawn where its pose has it in his frame (its middle, turned about his x; the model's own turn half round, as the one
+   * on the seat is to him), or put away */
+  const placeJug = (o: THREE.Group | null, b: BottlePose | null) => {
+    if (!o) return
+    if (!b) { if (o.visible) o.visible = false; return }
+    const j = jug.current, half = j.h / 2
+    o.visible = true
+    o.scale.setScalar(j.k)
+    o.rotation.set(b.turn, Math.PI, 0)
+    o.position.set(b.at[0], b.at[1] - half * Math.cos(b.turn), b.at[2] - half * Math.sin(b.turn))
+  }
+  /** (item 1777) the dispenser's bottles this frame and his hands on them: the full one taken up off the stock room's floor and hugged to
+   * him on his way; the swap's own (jugSwap); the empty one hugged on his way back and set down at home */
+  const jugDraw = (c: StockChore, s: typeof st.current) => {
+    const j = jug.current, fig = g.current, p = j.pose
+    let full: BottlePose | null = null, empty: BottlePose | null = null, lean = 0
+    let hands: { left: Out3; right: Out3 } | null = null
+    const hug = (b: BottlePose) => {
+      const w = j.r + SWAP.grip, hs = HUG_HANDS
+      hs.left[0] = b.at[0] - w; hs.left[1] = b.at[1]; hs.left[2] = b.at[2]
+      hs.right[0] = b.at[0] + w; hs.right[1] = b.at[1]; hs.right[2] = b.at[2]
+      return hs
+    }
+    if (c?.kind === 'jug' && fig) {
+      if (s.phase === 'take') {
+        lean = floorToArms(p.full.at, Math.min(1, s.t / TAKE_S), j.h, true)
+        p.full.turn = 0; full = p.full; hands = hug(full)
+      } else if (s.phase === 'go') {
+        p.full.at[0] = SWAP.carry[0]; p.full.at[1] = SWAP.carry[1]; p.full.at[2] = SWAP.carry[2]
+        p.full.turn = 0; full = p.full; hands = hug(full)
+      } else if (s.phase === 'work') {
+        const seat = WATER_JUG.seat
+        if (seat) {
+          fig.updateWorldMatrix(true, false)
+          seat.updateWorldMatrix(true, false)
+          seat.localToWorld(j.mid.set(0, (jugShapes?.h ?? 0.44) / 2, 0))
+          fig.worldToLocal(j.mid)
+          j.seat[0] = j.mid.x; j.seat[1] = j.mid.y; j.seat[2] = j.mid.z
+        }
+        swapAt(p, s.t, j.seat, j.h, j.r)
+        full = p.full.shown ? p.full : null
+        empty = p.empty.shown ? p.empty : null
+        hands = p.hands
+        lean = p.lean
+      } else if (s.phase === 'back') {
+        if (j.stow > 0) lean = floorToArms(p.empty.at, j.stow, j.h, false)
+        else { p.empty.at[0] = SWAP.carry[0]; p.empty.at[1] = SWAP.carry[1]; p.empty.at[2] = SWAP.carry[2] }
+        p.empty.turn = 0
+        // (set down: let go of as it touches the floor)
+        empty = j.stow < 1 ? p.empty : null
+        hands = j.stow < 0.92 ? hug(p.empty) : null
+      }
+    }
+    placeJug(jugFull.current, full)
+    placeJug(jugEmpty.current, empty)
+    if (!fig || c?.kind !== 'jug') return
+    if (hands) {
+      fig.updateWorldMatrix(true, false)
+      fig.localToWorld(j.hands.left.set(hands.left[0], hands.left[1], hands.left[2]))
+      fig.localToWorld(j.hands.right.set(hands.right[0], hands.right[1], hands.right[2]))
+      fig.userData.handsAt = j.hands
+    } else if (fig.userData.handsAt === j.hands) fig.userData.handsAt = undefined
+    fig.userData.lean = lean
+  }
   const st = useRef({ phase: 'idle' as 'idle' | 'take' | 'go' | 'work' | 'back', t: 0, chore: null as StockChore, path: [] as THREE.Vector3[], len: 0, d: 0,
     pos: home.clone(), yaw: 0, check: 0, done: false,
     /** (a fridge filled from behind, item 535) its hatch let go to close, and he waits by it till it's shut before he turns away */
@@ -1556,6 +1666,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         // (none taken on once the shop's closing (item 838, the Tester window's 873: at 05:12 he went to fill a fridge, at 05:13 to empty the
         // bin, 36 of the game's minutes there at his half pace, and the staff waited on him to shut): what's left is done as the shop opens)
         // (item 1349: as the shop's left, only the bins by the sink, taken out before he goes (above))
+        // (item 1777: the water dispenser's bottle run dry: a full one carried up from here and put on, if there's one in stock; none, he says
+        // so the once till it's been changed (it's bought in the stock's supplies))
+        const jugNeed = WATER_JUG.seat && !SHOP.leaving && !who.off && !SHOP.closing ? jugWants(WATER_JUG.jug, SUPPLIES.has(JUG)) : null
+        if (jugNeed === 'restock' && SHOP.open && WATER_JUG.saidDry !== WATER_JUG.swaps) { WATER_JUG.saidDry = WATER_JUG.swaps; STAFF_SAY.say(who.id, JUG_NO_SPARE) }
         const next: StockChore = SHOP.leaving || who.off ? (closeBinK ? { kind: 'bin', which: closeBinK } : null) : SHOP.closing ? null : stockerChore({
           rolls: { m: TOILETS.m.room.paper, f: TOILETS.f.room.paper }, wcBusy: { m: busy('m'), f: busy('f') },
           fridgeShort: fridges.map((f) => emptyFillable(placesOf(f.n), FRIDGE_UNITS[f.n].shelves.map((sh) => sh.ids), DRINK_BACK.back)),
@@ -1566,9 +1680,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           rollSpares: Math.max(0, SUPPLIES.has(ROLL)), wcLow: { m: wcLow('m'), f: wcLow('f') },
           // (a bin by the sink full enough to empty (item 208), none of its bags out already)
           bin: SINK_BIN.out ? null : binToEmpty(SINK_BIN.b),
+          jug: jugNeed === 'swap',
         })
         const ways = next?.kind === 'bin' ? binWays() : null
-        if (next && !(next.kind === 'roll' && !wcs) && !(next.kind === 'bin' && !ways)) {
+        if (next && !(next.kind === 'roll' && !wcs) && !(next.kind === 'bin' && !ways) && !(next.kind === 'jug' && !jugWay())) {
           s.chore = next
           s.done = false
           s.slide = 0; s.fill = 0; s.filled = false; s.backOff = NaN; s.shove = 0; s.shut = 0; s.turnNow = false
@@ -1602,6 +1717,14 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             STOCKER_WC.who = next.who
             // (in at the door, past the washstand, round the corner to the toilet's paper)
             set([home.clone(), ...outOfStore(), homeAisle.clone(), w.aisle.clone(), w.front.clone(), w.inside.clone(), w.turn.clone(), w.stall.clone()])
+          } else if (next.kind === 'jug') {
+            // (item 1777: up out of the stock room with it, along the side counter's aisle to the water dispenser, the last of the way in to it
+            // straight on; no customer comes for water meanwhile)
+            const j = jug.current
+            set([home.clone(), ...outOfStore(), homeAisle.clone(), j.from.clone(), j.in.clone(), j.stand.clone()])
+            j.stow = 0
+            WATER_JUG.busy = true
+            STAFF_SAY.say(who.id, JUG_GO)
           } else {
             const seat = seats[next.seat]
             // (beside the stool, on the drawer's side (the customer's left, + along), facing the bar)
@@ -1610,9 +1733,15 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           }
           // (the drinks: first bent to the cartons for a case, then off with it; with the stock room, in there first, the case taken from the
           // stock along its back wall behind him, then turned to the fridge's back)
-          if (next.kind === 'drinks' && !storeWay) { s.phase = 'take'; s.t = 0 } else { s.phase = 'go'; s.t = 0 }
+          // (item 1777: the water bottle taken up off the floor before him first)
+          if ((next.kind === 'drinks' && !storeWay) || next.kind === 'jug') { s.phase = 'take'; s.t = 0 } else { s.phase = 'go'; s.t = 0 }
         }
       }
+    } else if (s.phase === 'take' && c?.kind === 'jug') {
+      // (item 1777: the full bottle taken up off the stock room's floor before him, hugged to carry (jugDraw))
+      s.t += dt
+      s.yaw += Math.atan2(Math.sin(s.face - s.yaw), Math.cos(s.face - s.yaw)) * Math.min(1, dt * 4)
+      if (s.t >= TAKE_S) { s.phase = 'go'; s.t = 0 }
     } else if (s.phase === 'take') {
       s.t += dt
       // (item 1218: the trip's very drinks in his arms as he takes them from the stock, those that'll go in, not a case)
@@ -1651,7 +1780,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // (item 1381: the last stretch in to the bins by the sink, a server at them tossing in what they've cleared: held there till they're
       // done (they wait for him the same way, GuestBar3D's tossWait); the bins his from there in)
       const toBins = c?.kind === 'bin' && (s.leg === 0 || s.leg === 4) && s.len - s.d < BIN_HOLD
+      // (item 1777: the last stretch in to the water dispenser held, facing it, while a customer's still up for water)
+      const toJug = c?.kind === 'jug' && s.len - s.d <= jug.current.last + 0.02 && WATER_JUG.guests > 0
       if (toBins && sinkBinsBusy('stock')) { /* waiting a step short of them */ }
+      else if (toJug) { s.yaw = jug.current.yaw; waits = true }
       else {
         if (toBins) atSinkBins('stock')
         if (walk()) { s.phase = storeWay && c?.kind === 'drinks' ? 'take' : 'work'; s.t = 0 }
@@ -1901,6 +2033,30 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             }
           }
         }
+      } else if (c.kind === 'jug') {
+        // (item 1777: changing the dispenser's bottle (game/staff/jugSwap): squared up to it, the full one set down at his right, the empty
+        // one lifted off its seat and set down at his left, the full one heaved up to his chest and over onto the seat, his hands on it as
+        // it glugs, the empty one taken up; the dispenser's own bottle off its seat between (its empty one in his hands, then his full one))
+        const j = jug.current, was = s.t - dt
+        s.yaw = j.yaw
+        s.turnNow = was >= SWAP_BEATS[0][2]
+        s.pos.copy(j.stand)
+        if (was < SWAP_OFF && s.t >= SWAP_OFF) WATER_JUG.off = true
+        if (was < SWAP_ON && s.t >= SWAP_ON) {
+          // (out of the stock as it's put on (a day's end saved while he carried it over finds it still in the stock room))
+          if (SUPPLIES.take(JUG, 1)) {
+            const r = seatBottle(WATER_JUG.jug)
+            setJug(r.jug)
+            WATER_JUG.swaps++
+            if (r.fed > 0) { WATER_JUG.glug = r.fed; WATER_JUG.glugAt = performance.now() }
+          }
+          WATER_JUG.off = false
+          if (WATER_JUG.seat) jugSetSound(WATER_JUG.seat.getWorldPosition(JUG_AT), true)
+        }
+        // (set down on the floor: the full one at the end of the first beat, the empty one at the end of its turn)
+        if (g.current && was < SWAP_BEATS[0][2] && s.t >= SWAP_BEATS[0][2]) jugSetSound(g.current.getWorldPosition(JUG_AT), true)
+        if (g.current && was < SWAP_BEATS[3][2] && s.t >= SWAP_BEATS[3][2]) jugSetSound(g.current.getWorldPosition(JUG_AT), false)
+        if (s.t >= SWAP_S) { s.phase = 'back'; s.turnNow = false; WATER_JUG.busy = false }
       } else {
         // (the drawer out, the box in it changed for a spare, the drawer back in)
         const seat = seats[c.seat]
@@ -1922,7 +2078,14 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // (item 859: setting off from the bins, turned away from the sink's cabinet first, then on out: the way out is the other way round from
       // facing them, and turned the shorter way round to it his hands held out before him swept through the cabinet's end, 19 cm in)
       if (!arrived && c?.kind === 'bin' && s.ways && s.d < BIN_TURN_AWAY) s.yaw = Math.atan2(-s.ways.toward.x, -s.ways.toward.z)
-      if (arrived) {
+      // (item 1777: home with the empty water bottle: set down on the stock room's floor before him, then standing by)
+      if (arrived && c?.kind === 'jug' && jug.current.stow < 1) {
+        const j = jug.current
+        j.stow = Math.min(1, j.stow + dt / STOW_S)
+        waits = true
+        s.yaw += Math.atan2(Math.sin(s.face - s.yaw), Math.cos(s.face - s.yaw)) * Math.min(1, dt * 4)
+        if (j.stow >= 1 && g.current) jugSetSound(g.current.getWorldPosition(JUG_AT), false)
+      } else if (arrived) {
         s.phase = 'idle'
         s.t = 0
         s.pos.copy(home)
@@ -1947,7 +2110,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // his place, and come to take a case till it's in them (item 854: held out they went into the cartons, the fridges' backs and the milk
     // crates); held out as before going about the shop (down at his sides there, his left hand went 22 cm into the cats' stand at the door))
     const inStore = !!storeWay && behindOf(s.pos) > 0.15
-    if (g.current) g.current.userData.handsDown = settling || away.current.go || ((s.phase === 'go' || s.phase === 'back') && inStore) || (s.phase === 'take' && !inArms())
+    // (item 1777: never down with a water bottle in them)
+    if (g.current) g.current.userData.handsDown = c?.kind === 'jug' && s.phase !== 'idle' ? false
+      : settling || away.current.go || ((s.phase === 'go' || s.phase === 'back') && inStore) || (s.phase === 'take' && !inArms())
       || (c?.kind === 'drinks' && s.phase === 'work' && s.filled && !inArms())
     // (at a toilet's door: near enough to have it open; in, past it)
     if (c?.kind === 'roll' && wcs) {
@@ -1981,6 +2146,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     STOCKER_LOAD.held = c?.kind === 'drinks' && ((storeWay ? s.phase === 'work' || (s.phase === 'take' && s.t > 0.45) : out || (s.phase === 'take' && s.t > 0.45)) || s.phase === 'back')
     // (his hands under the bundle's two ends as he carries it, and as he nudges it to the opening to put them in)
     if (g.current) holdHands(g.current, inArms())
+    // (item 1777: the water dispenser's bottles in his arms or set down by him, his hands on them)
+    jugDraw(c, s)
     // (what he's at, over his head (the owner's: standing about, nobody could tell): as words, the run's share done while it's under way)
     const el = statusEl.current
     if (el) {
@@ -1989,9 +2156,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const pct = (k: number) => ` ${Math.round(Math.min(1, k) * 100)}%`
       const slacking = s.phase === 'idle' && activityOf(STAFF_IDLE.get(who.id)) === 'slack'
       const text = s.phase === 'idle' ? (s.t % 14 > 9 && !slacking ? tl3('庫存清點中', '在庫チェック中', 'Counting stock') : tl3('待命', '待機中', 'Standing by'))
-        : s.phase === 'take' ? tl3('取貨中', '荷出し中', 'Picking up a case')
+        : s.phase === 'take' ? (c?.kind === 'jug' ? tl3('搬桶裝水', 'ボトル運搬中', 'Carrying a water bottle') : tl3('取貨中', '荷出し中', 'Picking up a case'))
         : s.phase === 'back' ? tl3('返回待命', '戻り中', 'Heading back')
         : c?.kind === 'drinks' ? (s.phase === 'work' ? tl3('補貨中', '補充中', 'Restocking') + pct(loadDone()) : tl3('搬運飲料中', '飲み物運搬中', 'Carrying drinks'))
+        // (item 1777: the water dispenser's bottle carried over and changed)
+        : c?.kind === 'jug' ? (s.phase === 'work' ? tl3('更換桶裝水', 'ボトル交換', 'Changing the water bottle') + pct(s.t / SWAP_S) : tl3('搬桶裝水', 'ボトル運搬中', 'Carrying a water bottle'))
         : c?.kind === 'roll' ? (rolling(c.who) ? tl3('更換衛生紙', 'トイレ紙交換', 'Changing the toilet roll') : tl3('補充洗手間用品', 'トイレ用品の補充', 'Restocking the washroom'))
           + (s.phase === 'work' ? pct(s.t / 2.8) : '')
         : c?.kind === 'bin' ? (s.leg === 3 ? tl3('換新垃圾袋', 'ゴミ袋の交換', 'Putting in a new bag')
@@ -2020,6 +2189,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   // (shut, nothing of his left about: no drawer held out, no toilet waiting on him)
   useEffect(() => () => {
     STOCKER_WC.who = null; STOCKER_WC.near = false; STOCKER_WC.inside = false; DRAWER_HELD.clear(); for (const f of FRIDGE_STATE) { f.stocker = false; f.rearBy = null }
+    // (item 1777: the water dispenser's bottle back on its seat as it was, its customers free to come to it)
+    WATER_JUG.busy = false; WATER_JUG.off = false
     unload(null)
     // (a bin's bag he had out: put back in as it was (gone home or let go mid-round), the bin as he left it)
     SINK_BIN.out = null
@@ -2033,6 +2204,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       </Html>
       {/* (item 1218: the trip's drinks in his arms, the shelves' own bottles and cans, put in one by one; it was a brown box) */}
       <StockerLoad />
+      {/* (item 1777: the water dispenser's bottles: the full one he brings, the empty one he takes away) */}
+      <group ref={jugFull} visible={false}><CarriedJug full /></group>
+      <group ref={jugEmpty} visible={false}><CarriedJug full={false} /></group>
       {/* (item 1542: the recycling sorted at the bins out front: the thing in his hand, a PET bottle's cap, the last let go of falling in) */}
       {[0, 1, 2].map((j) => <mesh key={j} ref={(m) => { shaken.current[j] = m }} geometry={j === 1 ? CAP_GEO : ITEM_GEO[0]} material={j === 1 ? CAP_MAT : ITEM_MAT[0]} visible={false} />)}
       {/* (a bin's bag by its knot in his hands, hanging below them; or the new ones' roll (item 208)) */}

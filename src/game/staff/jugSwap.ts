@@ -1,0 +1,175 @@
+// (item 1777) The stock keeper changing the water dispenser's bottle (game/service/waterJug, guestbar/stocker): come up to it with a full one
+// hugged before him, he sets it down on the floor at his right, takes the empty one by its sides and lifts it straight up off the seat (its
+// neck up out of the well), turns it stood up (its foot down toward him, its neck away and up) and sets it down at his left; bent to the
+// full one, he heaves it up to his chest, up again and over (its neck out away from him and down) above the seat, and lowers it onto it,
+// his hands on it a moment as it glugs (the tank filling from it); then the empty taken up in his arms and away with him to the stock room.
+// Beat by beat, and where the bottles and his hands are, in his own frame (x across him, y up from his feet, z out before him). The bottles
+// are turned about his x only, through their middles: held by their sides, the line between his hands. Pure rules: guestbar/stocker draws
+// them.
+
+import { beatAt, ease, type Beats, type Out3, type V3 } from './binRound'
+
+export type SwapBeat = 'set' | 'reach' | 'lift' | 'turn' | 'stoop' | 'heave' | 'flip' | 'seat' | 'glug' | 'pick'
+/** his beats at the dispenser, each one's start and end (s) */
+export const SWAP_BEATS: Beats<SwapBeat> = [
+  ['set', 0, 0.9], ['reach', 0.9, 1.3], ['lift', 1.3, 1.9], ['turn', 1.9, 3.0], ['stoop', 3.0, 3.5], ['heave', 3.5, 4.4],
+  ['flip', 4.4, 5.6], ['seat', 5.6, 6.2], ['glug', 6.2, 7.1], ['pick', 7.1, 7.9],
+]
+/** (s) the full one taken up off the stock room's floor before he sets off with it; the empty one set down there as he's back */
+export const TAKE_S = 0.9, STOW_S = 0.8
+
+/**
+ * The places (his frame): the full one's middle hugged as he carries it (and the empty one's, carried back), lifted to his chest before it's
+ * turned over; the floor spots at his right and his left the full one and the empty are set down on (their middles: up off the floor by half
+ * their height); how far up from where it sits the bottle's lifted for its neck to clear the well; how far out from its side his hands hold
+ * it; how far he bends (game's lean) to the floor, and leans back heaving it up. `__jugTune` in the console in development.
+ */
+export const SWAP = {
+  carry: [0, 0.36, 0.42] as [number, number, number],
+  chest: [0, 0.47, 0.43] as [number, number, number],
+  right: [0.36, 0, 0.42] as [number, number, number],
+  left: [-0.36, 0, 0.42] as [number, number, number],
+  clear: 0.09,
+  grip: 0.012,
+  stoop: 0.35,
+  heave: -0.08,
+  /** how far toward him (his -z) the empty's drawn as it's turned stood up, clear of the dispenser's top; how much higher the full one goes
+   * over the top of its swing */
+  pull: 0.1,
+  over: 0.05,
+}
+
+/** a bottle's place: its middle (his frame), its turn about his x (0 stood up, π upside down), drawn or not */
+export type BottlePose = { at: Out3; turn: number; shown: boolean }
+/** what's drawn at a moment of his swap: the full one and the empty one (each his own, in his arms or set down), his hands (null: down, his
+ * own), how far he leans; whether the empty's off its seat (the dispenser's own one hidden) and the full one's on it (the dispenser's own
+ * shown again, full, and his hidden) */
+export type SwapPose = { full: BottlePose; empty: BottlePose; hands: { left: Out3; right: Out3 } | null; lean: number; off: boolean; on: boolean }
+export const swapPose = (): SwapPose => ({
+  full: { at: [0, 0, 0], turn: 0, shown: false }, empty: { at: [0, 0, 0], turn: 0, shown: false }, hands: null, lean: 0, off: false, on: false,
+})
+const HANDS = { left: [0, 0, 0] as Out3, right: [0, 0, 0] as Out3 }
+/** (scratch: the floor spots at his right and left, above the seat; the floor before him at home) */
+const A: Out3 = [0, 0, 0], B: Out3 = [0, 0, 0], ABOVE: Out3 = [0, 0, 0], LOW: Out3 = [0, 0, 0]
+
+const mix = (out: Out3, a: V3, b: V3, k: number): Out3 => {
+  out[0] = a[0] + (b[0] - a[0]) * k; out[1] = a[1] + (b[1] - a[1]) * k; out[2] = a[2] + (b[2] - a[2]) * k
+  return out
+}
+const put = (out: Out3, x: number, y: number, z: number): Out3 => { out[0] = x; out[1] = y; out[2] = z; return out }
+/** his hands at a bottle's two sides, its middle `at` (its width `r` from its axis, out by SWAP.grip): on the line it's turned about */
+function sides(out: { left: Out3; right: Out3 }, at: V3, r: number) {
+  const w = r + SWAP.grip
+  put(out.left, at[0] - w, at[1], at[2])
+  put(out.right, at[0] + w, at[1], at[2])
+  return out
+}
+
+/**
+ * Where everything is `t` seconds into his swap (SWAP_BEATS), into `out` (nothing new made): `seat`, the dispenser's bottle's middle on its
+ * seat in his frame; `h`, `r` a bottle's height and width from its axis, in his frame.
+ */
+export function swapAt(out: SwapPose, t: number, seat: V3, h: number, r: number): SwapPose {
+  const b = beatAt(SWAP_BEATS, t), k = ease(b.k)
+  const half = h / 2
+  const right = put(A, SWAP.right[0], half, SWAP.right[2]), left = put(B, SWAP.left[0], half, SWAP.left[2])
+  const above = put(ABOVE, seat[0], seat[1] + SWAP.clear, seat[2])
+  const f = out.full, e = out.empty
+  out.off = b.name !== 'set' && b.name !== 'reach'
+  out.on = b.name === 'glug' || b.name === 'pick'
+  f.shown = !out.on
+  e.shown = out.off
+  out.hands = HANDS
+  switch (b.name) {
+    case 'set':
+      mix(f.at, SWAP.carry, right, k); f.turn = 0
+      sides(HANDS, f.at, r)
+      out.lean = SWAP.stoop * k
+      break
+    case 'reach': {
+      mix(f.at, right, right, 0); f.turn = 0
+      // (his hands from the full one's sides up to the empty one's)
+      const lo = sides(HANDS, right, r)
+      const lx = lo.left[0], ly = lo.left[1], lz = lo.left[2], rx = lo.right[0], ry = lo.right[1], rz = lo.right[2]
+      sides(HANDS, seat, r)
+      put(HANDS.left, lx + (HANDS.left[0] - lx) * k, ly + (HANDS.left[1] - ly) * k, lz + (HANDS.left[2] - lz) * k)
+      put(HANDS.right, rx + (HANDS.right[0] - rx) * k, ry + (HANDS.right[1] - ry) * k, rz + (HANDS.right[2] - rz) * k)
+      out.lean = SWAP.stoop + (SWAP.heave - SWAP.stoop) * k
+      break
+    }
+    case 'lift':
+      mix(f.at, right, right, 0); f.turn = 0
+      mix(e.at, seat, above, k); e.turn = Math.PI
+      sides(HANDS, e.at, r)
+      out.lean = SWAP.heave
+      break
+    case 'turn':
+      mix(f.at, right, right, 0); f.turn = 0
+      mix(e.at, above, left, k)
+      e.at[2] -= SWAP.pull * Math.sin(Math.PI * b.k)
+      e.turn = Math.PI * (1 - k)
+      sides(HANDS, e.at, r)
+      out.lean = SWAP.heave + (SWAP.stoop - SWAP.heave) * k
+      break
+    case 'stoop': {
+      mix(f.at, right, right, 0); f.turn = 0
+      mix(e.at, left, left, 0); e.turn = 0
+      // (his hands from the empty one's sides, set down at his left, across to the full one's at his right)
+      const lo = sides(HANDS, left, r)
+      const lx = lo.left[0], rx = lo.right[0]
+      sides(HANDS, right, r)
+      HANDS.left[0] = lx + (HANDS.left[0] - lx) * k
+      HANDS.right[0] = rx + (HANDS.right[0] - rx) * k
+      out.lean = SWAP.stoop
+      break
+    }
+    case 'heave':
+      mix(f.at, right, SWAP.chest, k); f.turn = 0
+      mix(e.at, left, left, 0); e.turn = 0
+      sides(HANDS, f.at, r)
+      out.lean = SWAP.stoop + (SWAP.heave - SWAP.stoop) * k
+      break
+    case 'flip':
+      mix(f.at, SWAP.chest, above, k)
+      f.at[1] += SWAP.over * Math.sin(Math.PI * b.k)
+      f.turn = Math.PI * k
+      mix(e.at, left, left, 0); e.turn = 0
+      sides(HANDS, f.at, r)
+      out.lean = SWAP.heave
+      break
+    case 'seat':
+      mix(f.at, above, seat, k); f.turn = Math.PI
+      mix(e.at, left, left, 0); e.turn = 0
+      sides(HANDS, f.at, r)
+      out.lean = SWAP.heave * (1 - k)
+      break
+    case 'glug':
+      mix(e.at, left, left, 0); e.turn = 0
+      // (his hands on it a moment as it settles, then let go)
+      if (b.k < 0.55) sides(HANDS, seat, r)
+      else out.hands = null
+      out.lean = 0
+      break
+    case 'pick':
+      // (bent to the empty one at his left, then up with it in his arms)
+      if (b.k < 0.5) { mix(e.at, left, left, 0); out.lean = SWAP.stoop * ease(b.k * 2) }
+      else { mix(e.at, left, SWAP.carry, ease((b.k - 0.5) * 2)); out.lean = SWAP.stoop * (1 - ease((b.k - 0.5) * 2)) }
+      e.turn = 0
+      sides(HANDS, e.at, r)
+      break
+  }
+  return out
+}
+/** (his frame) the full one taken up off the floor before him at home (`k` 0..1 of TAKE_S), or the empty one set down there (STOW_S, k
+ * 0..1): its middle, and how far he bends */
+export function floorToArms(out: Out3, k: number, h: number, up: boolean): number {
+  const lo = put(LOW, SWAP.carry[0], h / 2, SWAP.carry[2] + 0.02)
+  const e = ease(up ? k : 1 - k)
+  mix(out, lo, SWAP.carry, e)
+  return SWAP.stoop * Math.sin(Math.PI * Math.min(1, Math.max(0, k)))
+}
+
+/** when in his swap the empty's lifted off and when the full one's on (s): the dispenser's own bottle hidden between them */
+export const SWAP_OFF = SWAP_BEATS[2][1]
+export const SWAP_ON = SWAP_BEATS[8][1]
+export const SWAP_S = SWAP_BEATS[SWAP_BEATS.length - 1][2]

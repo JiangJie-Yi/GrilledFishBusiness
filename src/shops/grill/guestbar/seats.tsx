@@ -73,6 +73,9 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   upFor?: 'fridge' | 'wc' | 'leave' | 'water'
   /** (item 1717) been for their cup of water at the dispenser (once a visit) */
   watered?: boolean
+  /** (item 1777) found the dispenser dry when its bottle had been changed so many times (WATER_JUG.swaps): not up for water again till it's
+   * been changed */
+  dryAt?: number
   /** their drink, sipped now and then as they sit (the bar's clock): when this sip began (none under way: undefined), when the next is
    * due; how much of it's gone (0 to 1) */
   sipAt?: number; sipNext?: number; drunk?: number
@@ -135,8 +138,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
    * meanwhile, they do once they're back */
   // (item 1293: `treat`, a child's for a drink on the house, to calm them)
-  // (item 1717: for a cup of water, the tap it's filled at and whether it's taken back to their seat)
-  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap; keep?: boolean }
+  // (item 1717: for a cup of water, the tap it's filled at and whether it's taken back to their seat; item 1777: whether nothing came out)
+  wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap; keep?: boolean; dry?: boolean }
   /** what they've fetched from the fridge, stood by their plate */
   drink?: DrinkId
   leaving?: boolean

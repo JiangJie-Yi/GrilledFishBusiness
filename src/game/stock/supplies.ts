@@ -6,6 +6,7 @@ import { ROLL, SOAP, TOWEL, WASHROOM_START } from '@/game/guests/washroom'
 import { RECEIPT, RECEIPT_START } from '@/game/money/receipts'
 import { householdName, householdStart, isHousehold } from './household'
 import { CANDLE, CANDLE_START, MATCH, MATCH_START, isLanternSupply, lanternSupplyName } from './candleStock'
+import { JUG, JUG_START, isJugSupply, jugName } from './jugStock'
 import { SEASONINGS, SEASON_COST, SEASON_NAME, type Seasoning } from '@/data/recipes'
 import type { Lang } from '@/data/i18n'
 import type { Stock } from '@/game/money/economy'
@@ -95,6 +96,8 @@ export const startingSupplies = (): Stock => ({
   // is read over these (app/core/kitchen), so it starts with them too)
   [CANDLE]: CANDLE_START,
   [MATCH]: MATCH_START,
+  // (item 1777: and the water dispenser's spare bottles: game/stock/jugStock; a save from before it is read over these, so it starts with them)
+  [JUG]: JUG_START,
 })
 
 /** a dab of a seasoning taken from stock (null when there's none left: it can't go on) */
@@ -139,5 +142,6 @@ export function supplyName(id: string, lang: Lang): string | null {
   if (id === SOAP) return lang === 'ja' ? 'ハンドソープ詰替' : lang === 'en' ? 'hand soap refills' : '洗手乳補充包'
   if (isHousehold(id)) return householdName(id, lang)
   if (isLanternSupply(id)) return lanternSupplyName(id, lang)
+  if (isJugSupply(id)) return jugName(lang)
   return id === CHARCOAL ? (lang === 'ja' ? '備長炭' : lang === 'en' ? 'binchotan' : '備長炭') : null
 }

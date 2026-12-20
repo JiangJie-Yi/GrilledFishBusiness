@@ -179,7 +179,7 @@ const ELEC_SAYS = liveOver(() => {
 })
 const WATER_SAYS = liveOver(() => {
   const m = METER_LIVE.meter, t = todayOf(m), r = m3Text(dialOf(m).m3)
-  return { title: '水表', hint: `今天用水 ${Math.round(t.m3 * 1000)} 公升・水費 ${moneyFine(t.water)}｜表上 ${r.whole}.${r.litres} 立方公尺｜洗碗、煮飯、沖馬桶、洗手、飲水機的水都從這裡過` }
+  return { title: '水表', hint: `今天用水 ${Math.round(t.m3 * 1000)} 公升・水費 ${moneyFine(t.water)}｜表上 ${r.whole}.${r.litres} 立方公尺｜洗碗、煮飯、沖馬桶、洗手的水都從這裡過` }
 })
 
 /** a loaded model made the room's: its colours toon ones, the pictures and the glass their own; ink round its solids */
