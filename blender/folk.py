@@ -32,7 +32,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import pbr, export_dish, ladder_fill, edo_pattern  # noqa: E402
+from common import pbr, export_dish, ladder_fill, edo_pattern, sleeve, sleeve_band  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -387,6 +387,30 @@ for sd, at in HAND_AT.items():
     th = sphere("thumb", at + Vector((-sd * 0.036, 0.014, 0.024)), 1.0, M["skin"], seg=5, rings=3, scale=(0.019, 0.019, 0.03))
     th.rotation_euler = (0.5, 0, -sd * 0.6)
     join([hm, th], f"FolkHand{'L' if sd < 0 else 'R'}")
+
+# (sleeves (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」): the owner's (blender/boss.py, common.sleeve), the same
+# shoulder and the same hang toward the hand, the body here 12 sided; their picture the clothes' at the side (round from the front at 0.5),
+# so each customer's are what they wear, and the inside the dark band painted at the top of every picture (sleeve_band); 48 quads each)
+def body_uv(q):
+    return ((math.atan2(q.x, q.z) / (2 * math.pi) + 0.5) % 1.0, q.y / BODY_TOP)
+
+
+def body_normal(q):
+    dr = (rb(q.y + 0.005) - rb(q.y - 0.005)) / 0.01
+    return (Vector((q.x, 0, q.z)).normalized() + Vector((0, -dr, 0))).normalized()
+
+
+for sd in (-1, 1):
+    _sb, _top = sleeve(sd, Vector((sd * 0.21, 0.475, 0.0)), Vector((sd * 0.31, 0.322, 0.05)), rb, BODY_TOP, body_uv, 0.75 if sd > 0 else 0.25,
+                       body_seg=12)
+    _me = bpy.data.meshes.new("FolkArm"); _sb.to_mesh(_me); _sb.free()
+    _ao = bpy.data.objects.new(f"FolkArm{'L' if sd < 0 else 'R'}", _me); bpy.context.collection.objects.link(_ao)
+    fin(_ao, _ao.name, M["body"])
+    _vn = [Vector(v.normal) for v in _ao.data.vertices]
+    for k in range(len(_top)):
+        _vn[k] = Vector(P(*body_normal(_top[k])))
+    _ao.data.normals_split_custom_set_from_vertices(_vn)
+print("FOLK_ARMS", [len(o.data.polygons) for o in parts if o.name.startswith("FolkArm")])
 
 # ===================================================================== hairstyles
 # (the hair this far off the scalp: its shells are coarse (10 round), and their faces sag in between their corners nearer the head than their
@@ -2212,7 +2236,8 @@ for kind in KINDS:
         if _only and f"{kind}:{n}" not in _only:
             continue
         _png = os.path.join(TEX_DIR, f"outfit_{kind}_{n}.png")
-        write_png(_png, outfit(kind, n))
+        # (item 1730: the band the sleeves' insides take, lighter at the lip, darker in)
+        write_png(_png, sleeve_band(outfit(kind, n), V))
         _im = bpy.data.images.load(_png)
         _im.save_render(os.path.join(TEX_DIR, f"outfit_{kind}_{n}.jpg"), scene=bpy.context.scene)
         bpy.data.images.remove(_im)
