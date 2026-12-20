@@ -5754,13 +5754,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1721's tail: those getting on or off their stools this frame, listed afresh as they're moved)
     STOOL_STEPPERS.clear()
     GUESTS_AFOOT.clear()
-<<<<<<< HEAD
-    // (item 1744: the cat free again if whoever'd gone to it has gone)
-    catFrame(shown)
-=======
     // (item 1721's tail: the aisle taken one way at a time, for the owner's ways through it too)
     AISLE_LANE.f = narrowNow().f; AISLE_LANE.list = aisleList; AISLE_LANE.frame = frame.current
->>>>>>> de3ccd2b7f184440618556e6214825e1afd1d3b9
+    // (item 1744: the cat free again if whoever'd gone to it has gone)
+    catFrame(shown)
     for (const s of shown) {
       if (s.phase !== 'sit') sideEaters.current.delete(s.id)
       // (item 1721's tail, Origin 12-20: the first counter's aisle along the stools, 0.8 m from their backs to the wall, taken one way at a time
