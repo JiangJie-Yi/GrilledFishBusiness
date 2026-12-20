@@ -1376,15 +1376,19 @@ def sleeve(sd, T, W, rb, body_top, body_uv, u_side, shape=None, seg=8, body_seg=
 # Hair (item 1734, the owner's 「模型頭髮的細節都需要提高，目前都太死板，然後老闆應該是微捲髮」)
 # =====================================================================
 
-def hair_picture(w, h, locks=32, wave=0.0, waves=10, seed=5, sheen=0.68, scatter=1.0):
+def hair_picture(w, h, locks=32, wave=0.0, waves=10, seed=5, sheen=0.68, scatter=1.0, uv=None):
     """hair as locks laid side by side round the head (u round it, v up it, the bottom row first): each lock rounded (lighter down its
     middle, a soft groove where it meets the next), fine strands down it, a broken band of sheen across the locks at `sheen` of the way up;
     `wave` (of a lock's width) bends each lock from side to side `waves` times up the picture (a little curl), each lock's wave its own way
     by `scatter` (1: any; less, nearer its neighbours', so they wave together); each lock its own width and phase. Returns its shade (h, w:
-    about 0.7 to 1.15, to multiply the hair's colour by) and its height (h, w: 0..1, for its normals)"""
+    about 0.7 to 1.15, to multiply the hair's colour by) and its height (h, w: 0..1, for its normals).
+    `uv` (item 1760): the same picture taken at these points of it (two arrays of one shape, u and v) instead of over a grid w by h"""
     rng = np.random.default_rng(seed)
-    u = np.tile((np.arange(w) + 0.5) / w, (h, 1))
-    v = np.tile(((np.arange(h) + 0.5) / h)[:, None], (1, w))
+    if uv is not None:
+        u, v = uv
+    else:
+        u = np.tile((np.arange(w) + 0.5) / w, (h, 1))
+        v = np.tile(((np.arange(h) + 0.5) / h)[:, None], (1, w))
     ph = rng.random(locks + 1) * 2 * np.pi
     k0 = np.floor(u * locks).astype(int) % locks
     uu = u * locks + wave * np.sin(v * 2 * np.pi * waves + ph[k0] * scatter)
