@@ -5,13 +5,15 @@ import { tl } from '@/data/i18n'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { Glyph } from '@/ui/art/GameIcons'
 import { sharedAudio } from '@/scene/interact/sfx'
+import { keep } from '@/game/system/hotKeep'
 
 /** whether the register's manual is open (opened by clicking the booklet under the till) */
-let open = false
-const subs = new Set<() => void>()
-const set = (v: boolean) => { open = v; subs.forEach((f) => f()) }
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+const MANUAL = keep(import.meta.hot, 'open', { open: false, subs: new Set<() => void>() })
+const set = (v: boolean) => { MANUAL.open = v; MANUAL.subs.forEach((f) => f()) }
 export const openRegisterManual = () => set(true)
-const useOpen = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, () => open)
+const useOpen = () => useSyncExternalStore((f) => { MANUAL.subs.add(f); return () => { MANUAL.subs.delete(f) } }, () => MANUAL.open)
 
 /** a page turned: the paper's soft swish across, rising then falling, and the faint flap as it settles */
 let audio: AudioContext | null = null

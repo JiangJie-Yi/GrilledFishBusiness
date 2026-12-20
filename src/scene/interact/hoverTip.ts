@@ -4,11 +4,13 @@ import { useSyncExternalStore } from 'react'
 import type * as THREE from 'three'
 import { HOVER } from './hoverGlow'
 import { cursorOf, lookOff, lookOn, setCursor, type CursorSet } from './cursors'
+import { keep } from '@/game/system/hotKeep'
 
 /** `warn`: a no (no entry, can't be used): its hint in red; `who`: a person's name (dark glass, the name in the speakers' yellow) */
 export type Tip = { title: string; hint: string; warn?: boolean; who?: boolean } | null
-let tip: Tip = null
-const subs = new Set<() => void>()
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+const TIP_NOW = keep(import.meta.hot, 'tip', { tip: null as Tip, subs: new Set<() => void>() })
 /**
  * What the tag is over, when it's known (the thing pointed at, the camera and the canvas, from the pointer's event): a small thing's tag
  * stands just over its top, not by the pointer, where among the drinks' bottles it lay over the next ones (the owner's); null, by the pointer
@@ -38,15 +40,15 @@ export const setTip = (t: Tip) => {
  * they're carried (staff/Boss.tsx) */
 export const dropTip = (t: Tip) => showTip(t)
 const showTip = (t: Tip) => {
-  if (t && holdTill && performance.now() < holdTill && !(t.title === tip?.title && t.hint === tip?.hint)) return
+  if (t && holdTill && performance.now() < holdTill && !(t.title === TIP_NOW.tip?.title && t.hint === TIP_NOW.tip?.hint)) return
   if (!t) holdTill = 0
   if (t && HOVER.paused) t = null
   if (!t) TIP_AIM.obj = null
-  if (t?.title === tip?.title && t?.hint === tip?.hint && t?.warn === tip?.warn && t?.who === tip?.who) return
-  tip = t
-  subs.forEach((f) => f())
+  if (t?.title === TIP_NOW.tip?.title && t?.hint === TIP_NOW.tip?.hint && t?.warn === TIP_NOW.tip?.warn && t?.who === TIP_NOW.tip?.who) return
+  TIP_NOW.tip = t
+  TIP_NOW.subs.forEach((f) => f())
 }
-export const useTip = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, () => tip)
+export const useTip = () => useSyncExternalStore((f) => { TIP_NOW.subs.add(f); return () => { TIP_NOW.subs.delete(f) } }, () => TIP_NOW.tip)
 /** the pointer a person under it put up over them (scene/FigureHit; item 643): what's behind them, and the kitchen's own pointer set on
  * every move (Roasting), leave it be while it's still that one (the owner's hand over him asleep was put back to the plain arrow 13 ms after
  * it was set, on the next move). By what it is, not a flag: let go of one carried off the pointer, it's put back plain and theirs again */
@@ -71,7 +73,7 @@ export const whoOver = (title: () => string, hint: () => string = () => '') => (
   },
   onPointerOut: (e: { nativeEvent?: Event }) => {
     if (HOVER.paused) return
-    if (tip?.who) setTip(null)
+    if (TIP_NOW.tip?.who) setTip(null)
     lookOff()
     const el = e.nativeEvent?.target as HTMLElement | null
     if (cursorOf(el) === 'point') setCursor(el, '')
@@ -97,7 +99,7 @@ export const shownOver = (title: string | (() => string), hint: string | (() => 
       // (item 1672: only named, the magnifier)
       lookOn()
     },
-    onPointerOut: () => { if (!HOVER.paused && tip?.title === said) { setTip(null); lookOff() } },
+    onPointerOut: () => { if (!HOVER.paused && TIP_NOW.tip?.title === said) { setTip(null); lookOff() } },
   }
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __tip?: typeof setTip }).__tip = setTip
