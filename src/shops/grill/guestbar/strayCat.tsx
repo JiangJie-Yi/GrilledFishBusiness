@@ -127,8 +127,9 @@ const CURSOR_GRAB = 'grab' as const
  * seen low, its scruff 280 px over the pointer): the closed hand's picture (glyphs' handFist, as the pointer's own is over the boss held), its
  * size, and the foot of the fist under its knuckles, the middle of its lower edge (px of it: 9.1 and 14.8 of its 16, a unit in from the
  * picture's edge), set where it holds it (item 1672: the game's own closed hand, scene/interact/cursors' hold, drawn at 2x for a sharp edge
- * on a high-density screen: the foot of its folded fingers, 17 and 27 of its 32) */
-const HAND_PX = 32, HAND_FOOT_X = 17, HAND_FOOT_Y = 27
+ * on a high-density screen: the foot of its folded fingers, 17 and 27 of its 32; item 1747 drew the fist again, square on the middle: 16
+ * and 28) */
+const HAND_PX = 32, HAND_FOOT_X = 16, HAND_FOOT_Y = 28
 let handPic: HTMLDivElement | null = null
 /** the hand drawn on the page (made once, kept over a hot update: found again by its id), shown at a point of the page (px) or not */
 function handAt(sx: number | null, sy = 0) {
