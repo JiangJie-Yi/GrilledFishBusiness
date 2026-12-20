@@ -693,7 +693,9 @@ export type Figure = { face: FaceMoves | null; root: THREE.Group; bones: Record<
  * that paw): for each, its four parts (`bone`, BONES' order; -1 none), how much of it each carries (`w`, summed to 1) and where it is from
  * each one's pivot at rest (`at`, x y z each): what posed grounds, put where its skin puts it (a sole's heel and toe moved with its paw's
  * part alone sat up to 1.2 cm over where the skin, blending its paw with its leg's, drew them: its paws in the gravel) */
-type Pads = { n: number; bone: Int8Array; w: Float32Array; at: Float32Array }
+type Pads = { n: number; bone: Int8Array; w: Float32Array; at: Float32Array
+  /** which paw each is under (PAWS' order: its forepaws 0 and 1, its hind ones 2 and 3) */
+  paw: Int8Array }
 const PAD_BAND = 0.04, PAD_WEIGHT = 0.15
 
 /** its ink's width (its model's metres) */
@@ -872,15 +874,15 @@ function shapeOf(src: THREE.Group): Shape {
     for (const i of [heel, toe]) if (i >= 0) soles.push({ bone: paw, at: new THREE.Vector3().fromBufferAttribute(pos, i).sub(rest[paw]) })
   }
   // (item 1504: the underside of each paw, as its skin has it)
-  const padOf: number[] = []
-  for (const paw of PAWS) {
+  const padOf: number[] = [], padPaw: number[] = []
+  PAWS.forEach((paw, pi) => {
     const bi = BONES.indexOf(paw)
     let lo = Infinity
     for (let i = 0; i < n; i++) if (weightOf(i, bi) > 0.5) lo = Math.min(lo, pos.getY(i))
-    for (let i = 0; i < n; i++) if (pos.getY(i) <= lo + PAD_BAND && weightOf(i, bi) >= PAD_WEIGHT && !padOf.includes(i)) padOf.push(i)
-  }
+    for (let i = 0; i < n; i++) if (pos.getY(i) <= lo + PAD_BAND && weightOf(i, bi) >= PAD_WEIGHT && !padOf.includes(i)) { padOf.push(i); padPaw.push(pi) }
+  })
   const pads: Pads = { n: padOf.length, bone: new Int8Array(4 * padOf.length).fill(-1), w: new Float32Array(4 * padOf.length),
-    at: new Float32Array(12 * padOf.length) }
+    at: new Float32Array(12 * padOf.length), paw: Int8Array.from(padPaw) }
   padOf.forEach((i, k) => {
     let sum = 0
     for (let q = 0; q < 4; q++) sum += sw.getComponent(i, q)
@@ -1212,18 +1214,44 @@ export function posed(fig: Figure, cur: Pose) {
     for (let k = 0; k < P.n; k++) at[3 * k + 1] -= low
   }
 }
+/** (item 1504) how far over its lowest a paw's underside may be and still be stood on (the model's units: one lifted in its step, or to
+ * lick, is off the ground); how far it pitches at the most to the ground under its paws (rad) */
+const PAD_TOUCH = 0.012, SLOPE_MAX = 0.35
+/** (item 1504) under this much (the floor's units) between the ground under its fore and its hind paws, it's level */
+const SLOPE_FLAT = 0.002
 /**
- * (item 1504) how high its root's to be (the floor's frame), stood upright at (x, z) turned `yaw`, for none of its paws on the ground to be
+ * (item 1504) how far it's to pitch (+ its front up) for its paws stood on the ground to be on the ground under each (`under`'s): its
+ * forepaws up on the stepping stone's rim, its hind ones on the earth behind it (stood level, those on the lower side were 5 cm over it).
+ * From the highest ground under its fore and its hind paws on the ground, and how far apart they are; level with none of either down,
+ * or on level ground
+ */
+function padsPitch(fig: Figure, x: number, z: number, yaw: number, under: (x: number, z: number) => number) {
+  const at = fig.padsNow, P = fig.pads, c = Math.cos(yaw), s = Math.sin(yaw)
+  let gf = -Infinity, gb = -Infinity, zf = 0, zb = 0, nf = 0, nb = 0
+  for (let k = 0; k < P.n; k++) {
+    const vy = at[3 * k + 1]
+    if (vy > PAD_TOUCH) continue
+    const vx = at[3 * k], vz = at[3 * k + 2], g = under(x + CAT_SCALE * (vx * c + vz * s), z + CAT_SCALE * (-vx * s + vz * c))
+    if (P.paw[k] < 2) { gf = Math.max(gf, g); zf += vz; nf++ } else { gb = Math.max(gb, g); zb += vz; nb++ }
+  }
+  if (!nf || !nb) return 0
+  const run = CAT_SCALE * (zf / nf - zb / nb)
+  // (level ground level: its pitch as it was, eased back to none)
+  return run > 1e-4 && Math.abs(gf - gb) > SLOPE_FLAT ? Math.max(-SLOPE_MAX, Math.min(SLOPE_MAX, Math.atan2(gf - gb, run))) : 0
+}
+/**
+ * (item 1504) how high its root's to be (the floor's frame), stood upright at (x, z) turned `yaw` and pitched `th` (padsPitch's), for none of its paws on the ground to be
  * in it: the ground under each of them (`under`'s), not under its middle only (stood across the curb's edge or the stepping stone's rim, the
  * paws on the higher side were in it), nor one lifted in its step (swung over the stone's rim, it went through it); the highest of them on
  * its ground, the rest on theirs or a little over. And not lower than it stood before (its lowest on the ground under its middle): sat or
  * lying, its lowest is its rump or its chest, there
  */
-function padsStand(fig: Figure, x: number, z: number, yaw: number, under: (x: number, z: number) => number) {
-  const at = fig.padsNow, n = fig.pads.n, c = Math.cos(yaw), s = Math.sin(yaw)
+function padsStand(fig: Figure, x: number, z: number, yaw: number, th: number, under: (x: number, z: number) => number) {
+  const at = fig.padsNow, n = fig.pads.n, c = Math.cos(yaw), s = Math.sin(yaw), ct = Math.cos(th), st = Math.sin(th)
   let y = under(x, z)
   for (let k = 0; k < n; k++) {
-    const vy = at[3 * k + 1], vx = at[3 * k], vz = at[3 * k + 2]
+    // (pitched about its root's side to side first, + its front up: as its root's turned, YXZ, -th about its x)
+    const vx = at[3 * k], vy = at[3 * k + 1] * ct + at[3 * k + 2] * st, vz = at[3 * k + 2] * ct - at[3 * k + 1] * st
     y = Math.max(y, under(x + CAT_SCALE * (vx * c + vz * s), z + CAT_SCALE * (-vx * s + vz * c)) - CAT_SCALE * vy)
   }
   return y
@@ -2577,7 +2605,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     // leap, the lowest of it on the leap's arc); galloping, off the ground between its strides; pouncing, its hop. Its shadow flat on the
     // ground under it, smaller the higher it is)
     r.turnZ = rl ? r.rollSide * rollTurn(rl.beat, rl.k, rl.tw, rl.wl) : r.turnZ * Math.exp(-dt * 10)
-    r.pitch = pc ? pc.th : r.hop ? r.hop.th : r.pitch * Math.exp(-dt * 10)
+    // (item 1504: upright on the street, pitched as the ground under its paws has it: up onto the stepping stone with its forepaws)
+    const slope = !pc && !rl && !r.hop ? padsPitch(fig, root.position.x, root.position.z, r.yaw, catFloor) : 0
+    r.pitch = pc ? pc.th : r.hop ? r.hop.th : slope + (r.pitch - slope) * Math.exp(-dt * 10)
     const th = r.pitch, tz = r.turnZ, turned = Math.abs(th) > 1e-4 || Math.abs(tz) > 1e-4
     root.rotation.set(-th, r.yaw, tz)
     if (Math.abs(tz) > 1e-4) {
@@ -2591,9 +2621,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const flying = (!!pc && (pc.stage === 'up' || pc.stage === 'down')) || hopY !== null
     const low = turned || flying ? CAT_SCALE * turnedPoints(fig, th, tz) : 0
     if (flying) root.position.y = Math.max((pc ? pc.y : hopY!) - low, standOn(fig, th, tz, px, pz, r.yaw, under))
-    else if ((pc && onLids(pc.stage)) || turned) root.position.y = standOn(fig, th, tz, px, pz, r.yaw, under)
-    // (item 1504: upright on the street, each paw on the ground under it)
-    else if (!pc) root.position.y = padsStand(fig, px, pz, r.yaw, catGround)
+    else if ((pc && onLids(pc.stage)) || (turned && (!!pc || Math.abs(tz) > 1e-4))) root.position.y = standOn(fig, th, tz, px, pz, r.yaw, under)
+    // (item 1504: on its feet on the street (pitched or not), each paw on the ground under it)
+    else if (!pc) root.position.y = padsStand(fig, px, pz, r.yaw, th, under)
     if (pl) root.position.y += pl.air
     if (r.doing === 'walk' && r.gk === 'gallop') root.position.y += CAT_SCALE * GAIT.air
     // (item 1720: its jump at the crack)
