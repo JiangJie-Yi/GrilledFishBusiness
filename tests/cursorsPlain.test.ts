@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { CURSOR_KINDS, GAME_CURSORS, cursorOf, lookOff, lookOn, setCursor, type CursorKind } from '@/scene/interact/cursors'
 
 const el = () => ({ style: { cursor: '' }, dataset: {} as Record<string, string> }) as unknown as HTMLElement
-const PLAIN: Record<CursorKind, string> = { point: 'pointer', talk: 'pointer', look: 'pointer', grab: 'grab', hold: 'grabbing', no: 'not-allowed', climb: 'pointer', shake: 'pointer' }
+// (item 1763: what's only named, the plain arrow, never the pointing hand)
+const PLAIN: Record<CursorKind, string> = { point: 'pointer', talk: 'pointer', look: 'default', grab: 'grab', hold: 'grabbing', no: 'not-allowed', climb: 'pointer', shake: 'pointer' }
 const g = globalThis as unknown as { document?: unknown }
 afterEach(() => { delete g.document })
 

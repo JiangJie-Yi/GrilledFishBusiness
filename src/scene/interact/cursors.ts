@@ -121,8 +121,9 @@ const ART: Record<CursorKind, Art> = {
 }
 /** the kinds, in the order the sheet shows them */
 export const CURSOR_KINDS = Object.keys(ART) as CursorKind[]
-/** the plain pointer after each picture, where a picture's not taken */
-const FALLBACK: Record<CursorKind, string> = { point: 'pointer', talk: 'pointer', look: 'pointer', grab: 'grab', hold: 'grabbing', no: 'not-allowed',
+/** the plain pointer after each picture, where a picture's not taken (item 1763: what's only to be read about the plain arrow, never the
+ * pointing hand, the owner's 「cursor icon 的放大鏡別亂用」 and 「有些應該是手卻是放大鏡」 both ways: the hand only over what a click does something with) */
+const FALLBACK: Record<CursorKind, string> = { point: 'pointer', talk: 'pointer', look: 'default', grab: 'grab', hold: 'grabbing', no: 'not-allowed',
   climb: 'pointer', shake: 'pointer' }
 /**
  * Whether the game's own pictures are put up as the pointer (item 1672's set). Item 1776, the owner's 「剛剛看一下遊戲 cursor 整個亂掉」 and
@@ -132,7 +133,10 @@ const FALLBACK: Record<CursorKind, string> = { point: 'pointer', talk: 'pointer'
  * on by turning this on again, the magnifier only where there's nothing to do but read. Its pictures are still drawn for the page where the
  * pointer itself can't be (strayCat's hand as it strokes the cat: cursorPicture).
  */
-export const GAME_CURSORS: boolean = false
+// (item 1763: on again, the new set: each kind seen at the game's own size over what it's put up over (tests/e2e/_cur1763shot.mjs, outside
+// git), each thing in every view swept for its kind (tests/e2e/_cur1763.mjs): the hand over what a click takes, opens or does, the magnifier
+// only over what's only named)
+export const GAME_CURSORS: boolean = true
 
 /** a picture's point in the 32 px it's shown at (whole px) */
 export function cursorHot(kind: CursorKind): [number, number] {
