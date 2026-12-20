@@ -13,6 +13,7 @@ import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
+import { addSleeves, bodyRound, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
@@ -382,7 +383,8 @@ type Built = { root: THREE.Group }
 /** the parts that move (the figure's bones), in the order the mesh's vertices name them */
 // (item 1602: the stock keeper's new toilet roll and box of tissues last, carried to the washroom and the bar: parts of his one mesh as his
 // clipboard is; they were meshes of their own beside him in guestbar/stocker, a draw and a material each)
-const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue'] as const
+// (item 1729: their sleeves last, on the waist (scene/people/sleeves), as the owner's)
+const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue', 'armL', 'armR'] as const
 /** (item 1129, the owner's 「再打掃的時候應該要彎喲?」, a shot of one of the staff sweeping, the whole of them tipped forward about their
  * feet like a tumbler going over) where they bend to stoop: STOOP_AT of their body's height up from its foot, its upper part on the waist's
  * bone, blended into the lower over STOOP_BAND of their height either side; how far they bend over a hand broom or a cloth on the floor (no
@@ -408,6 +410,8 @@ function fadeOf(m: THREE.Material) {
 function partOf(o: THREE.Object3D): Part | 'drop' {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) {
     const n = p.name
+    if (n === 'BossArmL') return 'armL'
+    if (n === 'BossArmR') return 'armR'
     if (/^BossHandL/.test(n)) return 'handL'
     if (/^BossHandR/.test(n)) return 'handR'
     if (/^BossFan/.test(n)) return 'fan'
@@ -509,6 +513,8 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   // (every piece of it in the figure's frame, its part, inked or not, flat or not, skin or hair)
   const pieces: (SkinPiece & { tint?: Tint['tint']; head?: boolean })[] = []
   let face = -1
+  // (item 1729: their body's and head's shapes, for their sleeves to keep out of)
+  const shapes: THREE.BufferGeometry[] = []
   s.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh || Array.isArray(m.material)) return
@@ -517,6 +523,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     if (m.name === 'BossFace') face = pieces.length
     pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: BONES.indexOf(part),
       inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint, head: HEAD.test(m.name) })
+    if (m.name === 'BossBody' || m.name === 'BossHead') shapes.push(pieces[pieces.length - 1].geo)
   })
   // (the hands a cartoon's, item 1060)
   growParts(pieces, [BONES.indexOf('handL'), BONES.indexOf('handR')], HAND_BIG)
@@ -535,6 +542,8 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   root.name = 'body'
   const bones: THREE.Object3D[] = [root]
   for (const name of BONES.slice(1)) {
+    // (the sleeves' parts made on the waist once it's placed, below)
+    if (name === 'armL' || name === 'armR') { bones.push(root); continue }
     const g = new THREE.Group()
     g.name = name
     if (name === 'handL') g.position.copy(REST.L)
@@ -568,6 +577,17 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     for (const n of ['eyes', 'glasses'] as const) { const g = bones[BONES.indexOf(n)]; g.position.y -= wy; waist.add(g) }
     const wb = BONES.indexOf('waist')
     for (const p of pieces) if (p.bone === 0) p.blend = { bone: wb, w: (_x, y) => smooth01((y - (wy - band)) / (2 * band)) }
+    // (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀」: their sleeves, the owner's (scene/people/sleeves), on the waist (stooping, they
+    // go over with it), turned toward their hands (on the body, resting where they hang); each one's top ring the waist's, as the body's
+    // there, so the shoulder's line stays whole)
+    const arms = addSleeves(waist, bodyRound(shapes.map((g) => g.attributes.position), 0.02, -wy), { name: (k) => `arm${k}`, hand: (k) => `hand${k}`,
+      rest: (k) => (k === 'L' ? REST.L : REST.R).toArray(), from: [0, wy, 0] })
+    bones[BONES.indexOf('armL')] = arms[0]
+    bones[BONES.indexOf('armR')] = arms[1]
+    for (const p of pieces) {
+      if (p.bone === BONES.indexOf('armL')) p.blend = { bone: wb, w: sleeveShare(-1) }
+      if (p.bone === BONES.indexOf('armR')) p.blend = { bone: wb, w: sleeveShare(1) }
+    }
   }
   const { mesh } = rigidFigure(root, pieces, mat, bones, 0.006)
   markFace(mesh, faceRange(pieces, face))
@@ -647,6 +667,8 @@ const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = ne
 /** (item 1133) turned round to what they look at (STAFF_GAZE): as far as LOOK_MOST either way of how they stand, eased at LOOK_RATE (a
  * second's share); where it is, in their own frame */
 const LOOK_MOST = 0.9, LOOK_RATE = 5, LOOK_V = new THREE.Vector3()
+/** (item 1654) as far round as one sat at the till turns to look, their hands left resting on its counter (round in the seat, not as far as stood) */
+const LOOK_SAT = 0.45
 /** (item 1701) the busy one's hand lifted, a pat's hand and where it goes, scratch */
 const HAND_UP_V = new THREE.Vector3(), PAT_V = new THREE.Vector3(), PAT_T = { x: 0, y: 0, z: 0 }
 /** (item 1684) where the right hand is at a little wave's top, in their own frame: beside the shoulder, close in */
@@ -961,7 +983,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       WATCH.cam = st.camera.position.distanceTo(at)
       const jb = o.parent?.userData as { carry?: boolean; prep?: boolean; fanNow?: boolean; wipe?: number; sweep?: number; floorWipe?: number; broom?: boolean; mop?: boolean; mopping?: number
-        stoop?: boolean; handsAt?: unknown; reachR?: unknown; stretch?: boolean; walking?: boolean } | undefined
+        stoop?: boolean; handsAt?: unknown; rest?: boolean; reachR?: unknown; stretch?: boolean; walking?: boolean } | undefined
       DOZE_IN.now = t
       DOZE_IN.dt = dt
       DOZE_IN.tired = STAFF_TIRED.has(id)
@@ -970,7 +992,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       // till, and _doze1551h found none of them could while sat): not walking, carrying, or at a job with their hands)
       // (item 1613: at a job of theirs, walking or not, kept for a colleague's eyes too: one taken up by theirs doesn't go over to wake anyone)
       const busy = moving || !!jb?.walking || !!jb?.carry || !!jb?.prep || !!jb?.fanNow || jb?.wipe !== undefined || jb?.sweep !== undefined
-        || jb?.floorWipe !== undefined || !!jb?.broom || !!jb?.mop || jb?.mopping !== undefined || !!jb?.stoop || !!jb?.handsAt || !!jb?.reachR || !!jb?.stretch
+        || jb?.floorWipe !== undefined || !!jb?.broom || !!jb?.mop || jb?.mopping !== undefined || !!jb?.stoop || (!!jb?.handsAt && !jb?.rest) || !!jb?.reachR || !!jb?.stretch
       DOZE_IN.still = walk < 0.12 && !busy
       DOZE_IN.late = LATE.on
       const heardAgo = nowMs - heard.current.t
@@ -1090,6 +1112,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       holds?: 'roll' | 'tissue' | null
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
       handsAt?: { left: THREE.Vector3; right: THREE.Vector3 }
+      /** (item 1654) sat at the till (roasting/crewWalk), and there with nothing to do just now: their hands where they rest on its counter
+       * (handsAt), held there as they look about; nothing they're at */
+      counter?: boolean
+      rest?: boolean
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
        * cook at the freezer, one hand holding its lid up by the edge and the other reaching in under it, their places near one line from him */
       handsKeep?: boolean
@@ -1207,7 +1233,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const slack = (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack')) && job?.sweep === undefined && !job?.broom && !job?.mop && job?.mopping === undefined && nap !== 'doze'
     const word = talkOf(id)
     // (item 1551: not asleep over the keys, nor as they start awake)
-    const tapping = seated === true && satK >= 1 && (t + seed) % 7 < 2.2 && nap !== 'doze' && nap !== 'startle'
+    // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: nor at the till, sat over its keys with nobody to ring up: tapped
+    // at them two seconds in every seven the whole of a dead hour; its own work, a payment or a takeaway's bag, puts their hands to it)
+    const tapping = seated === true && satK >= 1 && (t + seed) % 7 < 2.2 && nap !== 'doze' && nap !== 'startle' && !job?.counter
     const asked = faceAsked ?? job?.face
     let face: CrewFace = asked ?? (now - RUSH.at < 2500 ? 'panic' : job?.prep || job?.fanNow || (cook && fanning.current) || tapping || job?.wipe !== undefined || job?.sweep !== undefined || job?.floorWipe !== undefined || slack ? 'focused'
       : job?.carry || job?.stretch || (job?.nod ?? 0) > 0.2 ? 'happy' : 'idle')
@@ -1296,14 +1324,17 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     fig.body.rotation.x += fig.waist ? sorry * (1 - hang) : Math.max(sorry, HANG_BOW * hang)
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
     const free = satK < 1 && !slack && !job?.handsAt && !job?.reachR && job?.wipe === undefined && job?.sweep === undefined && job?.floorWipe === undefined && job?.mopping === undefined && !job?.broom && !job?.mop && !id.startsWith('viewer-')
+    // (item 1654: and sat at the till with nothing to do, their hands resting where they are on its counter: round in the seat to the door, the
+    // clock, the room (roasting/crewWalk's look about, game/staff/quietTill), or whoever's come in, not as far as stood (LOOK_SAT); not dozing)
+    const sitLook = satK >= 1 && !!job?.counter && !!job?.rest && !slack && nap === 'awake'
     // (item 1133: and turned round to whoever they're looking at (STAFF_GAZE: the one come in at the door, as they call the welcome), free and
     // stood, as far as LOOK_MOST either way, eased there and back; they called it to the wall)
     const gz = STAFF_GAZE.get(id), gzNow = performance.now()
     let lookWant = 0
     if (gz && gzNow >= gz.until) STAFF_GAZE.delete(id)
-    else if (gz && free && walk < 0.5 && gzNow >= gz.from && !greet?.hand) {
-      const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z))
-      lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -LOOK_MOST, LOOK_MOST) * (1 - walk)
+    else if (gz && (free || sitLook) && walk < 0.5 && gzNow >= gz.from && !greet?.hand) {
+      const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z)), most = free ? LOOK_MOST : LOOK_SAT
+      lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -most, most) * (1 - walk)
     }
     // (item 1701: and to the one they pat on the shoulder, stood and free)
     if (greet?.pat && !greet.hand && !patFar && free && walk < 0.5) {
@@ -1768,11 +1799,14 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     clicked.current = true
     window.dispatchEvent(new CustomEvent('jgs-staff', { detail: { id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }))
   }, [id, asleep])
+  // (item 1672, the owner's 「hover要有專屬的游標」: over one of the staff, the pointer says a click's a word with them (the owner's ways, item 348),
+  // or, nodding off at their post (item 1551), that it shakes them awake; asleep in the dorm, let be (item 1043), only named)
+  const hitCursor = useCallback(() => (asleep ? null : STAFF_DOZE.get(id)?.phase === 'doze' ? 'shake' as const : 'talk' as const), [id, asleep])
   return (
     <group ref={outer} userData={{ staffRole: role, staffId: id }}>
       {/* (named as the pointer's over them: their role and name; never to be dragged, they keep to their work. Not in the viewer) */}
       {/* (and clicked: the owner's ways with them, praise or a push (App's popover, item 348)) */}
-      {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} />}
+      {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} cursor={hitCursor} />}
       {/* (a server's tray with a cup of tea on it, the stock keeper's clipboard: parts of the one mesh, shown as they're held) */}
       <primitive object={fig.root} />
     </group>

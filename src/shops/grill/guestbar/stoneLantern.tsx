@@ -16,6 +16,14 @@
 // candle changed for a new one, a match struck at its window and carried in to the wick, the door shut again; lit, the door opened and the
 // flame blown out, a thread of smoke going up off the wick, what's left kept for the next time. Its label says what a click does and how
 // long the candle has left.
+// (Item 1652, the owner's 「這解說有點攏長，講重點即可，然後初次打開蠟燭會突然現行?! 應該是本來就有，然後老闆去點。如果手動的話就是打開後，旁邊有
+// 火柴盒可以點，細節要做到。」 and 「火柴盒與蠟燭也是耗材之一」) nothing in it comes out of nowhere now: a burnt-down candle's changed with the door
+// open (the stub lifted out and stood in the back corner, the spare lying at the back stood up in its place; it was shrunk away and a new one
+// grown from nothing), and lit with the door shut it's seen through the paper (its flame a brighter patch, its body a soft shadow under it). A
+// click opens the little door and leaves it open a while; the matchbox kept on the fire box's floor beside the candle is what lights it (taken
+// up to the window, its drawer pushed open, a match taken out and struck along its side, the box set down, the wick lit, the match shaken out
+// and laid down, the door shut), or the door shuts by itself. Each lighting takes a match from stock and a new candle a candle; with none, the
+// labels say so. Its label's two lines: lit or out and how long it has left, and what a click does.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -28,45 +36,90 @@ import { getClock } from '@/ui/kit/clockStore'
 import { skyAt, type Sky } from '@/game/world/clock'
 import { candleFlick } from '@/game/world/candleFlick'
 import {
-  HAND_FRESH, HAND_LIGHT, HAND_SNUFF, LIGHT_BEATS, absMin, beatsS, burningAt, caughtAt, doorOpenAt, flameLeft, glowWarmth, leftAt, lightBeat,
-  lightCandle, matchAt, minsLeft, snuffAt, snuffCandle, swapAt, wantsNew, wispAt,
+  HAND_FRESH, HAND_LIGHT, HAND_OPEN, HAND_SNUFF, absMin, beatFrom, beatsS, boxUpAt, burningAt, caughtAt, doorOpenAt, drawerAt, flameLeft,
+  glowWarmth, hasBeat, leftAt, lightBeat, lightCandle, lightPlan, matchAt, minsLeft, snuffAt, snuffCandle, swapAt, swapParts, waitingAt, wispAt,
+  type Beats, type LightPlan,
 } from '@/game/world/stoneCandle'
-import { OWNER_OUT, handOver } from '@/shops/grill/bar'
+import { CANDLE as CANDLE_ID, MATCH as MATCH_ID, inBox } from '@/game/stock/candleStock'
+import { OWNER_OUT, SUPPLIES, handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { setTip } from '@/scene/interact/hoverTip'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
-import { lanternDoorSound, matchStrikeSound, snuffSound } from '@/shops/grill/sounds/candleSound'
+import { boxSetSound, drawerSound, lanternDoorSound, matchStrikeSound, snuffSound } from '@/shops/grill/sounds/candleSound'
 import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
-import {
-  FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, STICK_GEO, STICK_MAT, STONE_CANDLE, WISP_MAT, flicker, setCandle,
-} from './candleParts'
+import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, STONE_CANDLE, WISP_MAT, flicker, setCandle } from './candleParts'
 
 const URL = import.meta.env.BASE_URL + 'models/stoneLantern.glb'
 useGLTF.preload(URL)
-const TITLE = '【門口】石燈籠'
-/** (item 1388) what its label says: what it is, how it's lit, how long its candle has left, and what a click does now (lines between ｜:
- * data/tipText's in Japanese and English) */
+/** (item 1652) the matchbox kept in its fire box (blender/matchbox.py: its sleeve, its drawer and the match heads in it, a match, a spent one) */
+const BOX_URL = import.meta.env.BASE_URL + 'models/matchbox.glb'
+useGLTF.preload(BOX_URL)
+const TITLE = '【門口】石燈籠', BOX_TITLE = '【石燈籠】火柴盒'
+/** (item 1652) how many of a thing there are in stock (the shop's: bar's SUPPLIES); none running (the editor's page), as many as wanted */
+const stockOf = (id: string) => { const n = SUPPLIES.has(id); return n < 0 ? Infinity : n }
+/** (item 1652) matches left in the box kept in it (as many as wanted: some) */
+const boxMatches = () => { const n = stockOf(MATCH_ID); return n === Infinity ? 1 : inBox(n) }
+/** (item 1652) what lighting it takes now: a match, and a new candle if it's burnt down (stoneCandle's lightPlan), from what's in stock */
+const planNow = (): LightPlan => { const c = getClock(); return lightPlan(STONE_CANDLE.candle, c.day, c.minute, stockOf(CANDLE_ID), stockOf(MATCH_ID)) }
+/** (item 1652) whether its little door's open waiting for the matchbox to be clicked (the hand's HAND_OPEN, its 'wait') */
+const waiting = () => { const h = STONE_CANDLE.hand; return h.t >= 0 && h.beats === HAND_OPEN && waitingAt(h.t, h.beats) }
+/** (item 1652) whether the player's hand is at it otherwise (opening its door, lighting it, putting it out, shutting the door): nothing more
+ * to be done with it till it's done */
+const handBusy = () => STONE_CANDLE.hand.t >= 0 && !waiting()
+/** (item 1652) what's missing to light it, as the labels say it */
+const LACK = { match: '沒有火柴了：到庫存補貨', candle: '沒有蠟燭了：到庫存補貨' } as const
+/**
+ * (item 1388; item 1652, the owner's 「這解說有點攏長，講重點即可」: what it is and how it's lit dropped) what its label says, two lines: lit or
+ * out and how long its candle has left; what a click does now, or what's missing to light it (lines between ｜, pieces between ・:
+ * data/tipText's in Japanese and English)
+ */
 function hintNow() {
-  const c = getClock(), cand = STONE_CANDLE.candle, now = absMin(c.day, c.minute), mins = Math.round(minsLeft(cand, now))
-  const left = mins <= 0 ? '蠟燭燒完了' : mins >= 90 ? `蠟燭還能燒約 ${Math.round(mins / 60)} 小時` : `蠟燭還能燒約 ${mins} 分鐘`
-  const what = OWNER_OUT.by === 'lantern' ? '老闆正要去點' : STONE_CANDLE.hand.t >= 0 ? '' : burningAt(cand, now) ? '點一下吹熄，剩下的下次再點'
-    : wantsNew(cand, c.day, c.minute) ? '點一下換新蠟燭點上' : '點一下把蠟燭點上'
-  return ['花崗岩的石燈籠，木框格子紙窗', '裡面是蠟燭：傍晚老闆出來點上', '蠟燭慢慢燒短，天亮燒完自己熄', left, what].filter(Boolean).join('｜')
+  const c = getClock(), cand = STONE_CANDLE.candle, now = absMin(c.day, c.minute), mins = Math.round(minsLeft(cand, now)), lit = burningAt(cand, now)
+  const state = mins <= 0 ? '蠟燭燒完了' : `${lit ? '點著' : '熄著'}・${mins >= 90 ? `還能燒約 ${Math.round(mins / 60)} 小時` : `還能燒約 ${mins} 分鐘`}`
+  if (OWNER_OUT.by === 'lantern' || STONE_CANDLE.beatT >= 0) return `${state}｜老闆正要去點`
+  if (waiting()) return `${state}｜點火柴盒：點燈｜點一下：關上`
+  if (handBusy()) return state
+  if (lit) return `${state}｜點一下：吹熄`
+  const p = planNow()
+  return `${state}｜${p.ok ? '點一下：開門點燈' : LACK[p.lack]}`
 }
-/** (item 1388) the player's hand set to it (a click): lit, put out (what's left of its flame kept, to blow out); out, lit, a new one in first
- * if what's left is burnt down (by night, wouldn't burn till daybreak); not while he or the hand's at it */
+/** (item 1652) the matchbox's label: how many matches are left in it; with the door waiting, what a click does, or what's missing */
+function boxHint() {
+  const n = stockOf(MATCH_ID), left = n === Infinity ? '' : inBox(n) > 0 ? `這盒剩 ${inBox(n)} 根` : '這盒空了'
+  if (!waiting()) return left
+  const p = planNow()
+  return [left, p.ok ? (p.fresh ? '點一下：換新蠟燭點燈' : '點一下：點燈') : LACK[p.lack]].filter(Boolean).join('｜')
+}
+/** (item 1388; item 1652) the player's hand set to it (a click at the lantern): lit, put out (what's left of its flame kept, to blow out); out,
+ * its little door opened and left open a while for the matchbox to be clicked (HAND_OPEN), or, open and waiting so, shut now; not while
+ * he's at it, nor while the hand's at anything else */
 function handTo() {
   const h = STONE_CANDLE.hand
-  if (h.t >= 0 || STONE_CANDLE.beatT >= 0 || OWNER_OUT.by === 'lantern') return false
+  if (STONE_CANDLE.beatT >= 0 || OWNER_OUT.by === 'lantern') return false
+  if (waiting()) { h.t = beatFrom(HAND_OPEN, 'close'); return true }
+  if (h.t >= 0) return false
   const c = getClock(), cand = STONE_CANDLE.candle, now = absMin(c.day, c.minute)
   h.snuff = burningAt(cand, now)
   h.flame = h.snuff ? flameLeft(cand, now) : 1
-  h.beats = h.snuff ? HAND_SNUFF : wantsNew(cand, c.day, c.minute) ? HAND_FRESH : HAND_LIGHT
+  h.beats = h.snuff ? HAND_SNUFF : HAND_OPEN
   h.t = 0
   h.heard = 0
   h.done = false
   return true
+}
+/** (item 1652) the matchbox clicked with the door waiting: lit (a new candle put in first if it's burnt down), the door shut after; with
+ * nothing to light it with, the box shaken a moment and nothing done ('lack': its label says what's missing) */
+function boxTo(): 'light' | 'lack' | null {
+  if (!waiting()) return null
+  const p = planNow(), h = STONE_CANDLE.hand
+  if (!p.ok) { STONE_CANDLE.rattle = RATTLE_S; return 'lack' }
+  h.beats = p.fresh ? HAND_FRESH : HAND_LIGHT
+  h.t = 0
+  h.heard = 0
+  h.done = false
+  STONE_CANDLE.took = 0
+  return 'light'
 }
 /** (item 1316, the owner's 「並把它顏色調亮」) its stone and frame lighter than the baked picture: the picture's colour times this (its paper as
  * it was: its own glow) */
@@ -92,15 +145,115 @@ const TOP_GEO = new THREE.LatheGeometry([[CANDLE.r, 0], [CANDLE.r * 0.93, CAP - 
 const WICK_GEO = new THREE.BoxGeometry(0.003, CANDLE.wick + 0.004, 0.003).translate(0, CAP - 0.002 + (CANDLE.wick + 0.004) / 2, 0)
 /** (item 1388) a candle `left` of a new one high (the model's units) */
 const candleH = (left: number) => STUB_H + (CANDLE.h - STUB_H) * Math.min(1, Math.max(0, left))
-/** (item 1388, the world's) the player's hand's match: where its head is from the window (out from the paper, under its middle), struck
- * along it from beside to its middle, held in at the wick, drawn back out to */
-const HAND_MATCH = { out: 0.09, down: 0.02, from: -0.05, to: 0.03, drawn: 0.11 }
 /** (item 1388, the model's own units, as the candle's) how far a blown-out wick's smoke goes up, how thick and how tall it is */
 const WISP = { rise: 0.06, w: 0.008, h: 0.05 }
 const ease = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
-const WS = new THREE.Vector3(), HEAD = new THREE.Vector3(), HEAD_A = new THREE.Vector3(), HEAD_B = new THREE.Vector3(), V = new THREE.Vector3()
-const AT_WICK = new THREE.Vector3(), DRAWN = new THREE.Vector3()
 const FL = { h: 1, w: 1, lean: 0 }
+/** (item 1652) a candle of the fire box's other two, kept apart from the one in its place: the spare lying at its back, the stub set aside;
+ * no flame. Its side and top as the one in its place has them (candleH's height: sizeCandle) */
+function candleOf() {
+  const body = new THREE.Mesh(BODY_GEO, WAX_MAT), top = new THREE.Group(), g = new THREE.Group()
+  top.add(new THREE.Mesh(TOP_GEO, WAX_MAT), new THREE.Mesh(WICK_GEO, WICK_MAT))
+  g.add(body, top)
+  return { g, body, top }
+}
+const sizeCandle = (c: { body: THREE.Object3D; top: THREE.Object3D }, hc: number) => { c.body.scale.y = hc - CAP; c.top.position.y = hc - CAP }
+/**
+ * (item 1652, the model's own units, from the fire box's axis on its floor: +x along the window toward the steps, +z out to the street, y up)
+ * where things are kept in it: the matchbox on the floor before the candle, away from the steps, its long side along the window, its label
+ * up, its drawer to slide out toward the candle's side; the spare candle lying along the back on the steps' side, its wick toward the middle
+ * (`x` its middle: lying across the back behind the candle, the two read as a cross from the front); a burnt-down one, changed, stood in
+ * the back corner away from the steps; a spent match laid on the floor before the candle on the steps' side (`turn`: its stick's way about
+ * the up). Clear of the candle (0.017 round), the walls (0.108 out) and each other by 4 mm and more
+ */
+const KEPT = { box: { x: -0.058, z: 0.056 }, spare: { x: 0.055, z: -0.058 }, stub: { x: -0.078, z: -0.072 }, spent: { x: 0.035, z: 0.066, turn: -0.35 } }
+/**
+ * (item 1652) the matchbox taken up to the window for a match: its middle along the window and out from the axis (its front half out of the
+ * window, where the hand that holds it is), its foot over the floor (clear over the window's sill, 0.025 high); its drawer slid out this far
+ * toward the candle's side. The match taken out near the drawer's end, struck along the box's front (the street's side) from `from` to `to`
+ * (along it from its middle), brought up and out as it flares (`up` over the box's foot, `out` before its face)
+ */
+const LIFT = { x: -0.04, z: 0.1, y: 0.045, drawer: 0.034 }
+const STRIKE = { from: 0.026, to: -0.024, up: 0.05, out: 0.04 }
+/** (item 1652) the match's head held to the wick (toward the window from it, up it a little); drawn back toward the window and up to be
+ * shaken out; how far its head's shaken from side to side */
+const WICK_HOLD = { out: 0.006, up: 0.002 }, SHAKE = { out: 0.065, up: 0.03, wag: 0.008 }
+/** (item 1652) a match's flame (the model's units: how tall, how wide a share of FLAME_GEO's); how long an empty box is shaken (seconds) */
+const MATCH_FLAME = { h: 0.048, w: 0.034 }, RATTLE_S = 0.45
+/** (item 1652) how high a candle's lifted as it's changed (its foot over the floor: clear over the spare lying there, 0.034 high) */
+const SWAP_LIFT = 0.05
+/** (item 1652) which way a match's stick goes from its head (the model's -x): lying in the drawer; struck along the box (trailing toward
+ * the drawer's side, up and out); held up as it flares (its head a little down: the flame takes); held in at the wick (out to the window,
+ * up a little); shaken out; laid down on the floor */
+const DIR = {
+  drawer: new THREE.Vector3(-1, 0, 0), strike: new THREE.Vector3(0.45, 0.35, 0.82).normalize(), up: new THREE.Vector3(0.25, 0.8, 0.55).normalize(),
+  in: new THREE.Vector3(0.1, 0.35, 0.93).normalize(), shake: new THREE.Vector3(0.3, 0.6, 0.74).normalize(),
+  laid: new THREE.Vector3(Math.cos(KEPT.spent.turn), 0, Math.sin(KEPT.spent.turn)),
+}
+const NEG_X = new THREE.Vector3(-1, 0, 0), M_HEAD = new THREE.Vector3(), M_A = new THREE.Vector3(), M_B = new THREE.Vector3(), M_DIR = new THREE.Vector3()
+const WISP_AT = new THREE.Vector3(), Q_M = new THREE.Quaternion()
+/** (item 1652) how long a beat of `beats` lasts (0 if it's not one of them) */
+const beatLen = (beats: Beats, beat: string) => { for (let i = 0; i < beats.length; i++) if (beats[i][0] === beat) return beats[i][1]; return 0 }
+/** (item 1652) a place in the fire box (from its axis on its floor) as the lantern's frame has it */
+const inBoxAt = (w: { axis: THREE.Vector3; floor: number }, x: number, y: number, z: number, out: THREE.Vector3) => out.set(w.axis.x + x, w.floor + y, w.axis.z + z)
+/** (item 1652) the matchbox warmed by the flame, as the candle's wax is */
+const BOX_GLOW = new THREE.Color('#ffb066')
+
+/**
+ * (item 1652, the owner's 「應該是本來就有」: the candle's there all along) lit with its door shut, the candle's seen through its paper: its flame
+ * a brighter patch on each window at its height, its body a soft shadow under that (the light off the fire box's far walls, cut by it). A
+ * picture laid over each window's paper a hair out from it, drawn as a gain on what's there (its colour brings it up, its alpha takes it
+ * down: the paper's own picture, its lattice dark, kept), its middle the flame's height, moved up and down the window as the candle burns down
+ * (repeat 0.5: twice the window's height). Its values as wanted on the screen: the colour as light (three writes the screen's sRGB)
+ */
+function shadeTex(w: number, h: number) {
+  const W = 32, H = 128, d = new Uint8Array(W * H * 4)
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    // (from the flame: across the window, up it; its rows from the foot (a data picture isn't turned))
+    const x = ((i + 0.5) / W - 0.5) * w, y = ((j + 0.5) / H - 0.5) * 2 * h
+    const glow = SHADE.glow * Math.exp(-(x * x) / (2 * SHADE.across ** 2) - (y * y) / (2 * SHADE.tall ** 2))
+    const below = Math.min(1, Math.max(0, (-y - SHADE.gap) / SHADE.soft)), side = Math.min(1, Math.max(0, (SHADE.half + SHADE.blur - Math.abs(x)) / (2 * SHADE.blur)))
+    const dark = SHADE.dark * below * side * side * (3 - 2 * side)
+    const k = (j * W + i) * 4, g = LIN[Math.round(255 * Math.min(1, glow))]
+    d[k] = d[k + 1] = d[k + 2] = Math.round(255 * g)
+    // (never quite nothing where there's a glow: a pixel that's all but invisible is dropped (scene/render/materialNormalize's alphaTest))
+    d[k + 3] = Math.max(Math.round(255 * dark), glow > 0.004 ? 1 : 0)
+  }
+  const t = new THREE.DataTexture(d, W, H)
+  t.magFilter = t.minFilter = THREE.LinearFilter
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
+  t.repeat.set(1, 0.5)
+  t.needsUpdate = true
+  return t
+}
+/** (item 1652, the model's units) the flame's patch: how much brighter at its middle, how wide and tall (its spread); the candle's shadow:
+ * how much darker, its half width and how soft its sides, how far under the flame it starts and over how much it comes in */
+const SHADE = { glow: 0.55, across: 0.045, tall: 0.06, dark: 0.32, half: 0.019, blur: 0.012, gap: 0.02, soft: 0.015 }
+/** (item 1652) how far out from the paper it's laid; its colour at full (a warm white) */
+const SHADE_OUT = 0.0015, SHADE_TINT = new THREE.Color(1, 0.95, 0.85)
+/** (item 1652) quads facing out, each at `c` (its middle) with `r` its right as seen from outside (its up the world's): the window's size */
+function shadeQuads(list: [THREE.Vector3, THREE.Vector3][], hw: number, hh: number) {
+  const p: number[] = [], u: number[] = [], idx: number[] = []
+  list.forEach(([c, r], q) => {
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      p.push(c.x + r.x * hw * a, c.y + hh * b, c.z + r.z * hw * a)
+      u.push((a + 1) / 2, (b + 1) / 2)
+    }
+    idx.push(4 * q, 4 * q + 1, 4 * q + 2, 4 * q, 4 * q + 2, 4 * q + 3)
+  })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2))
+  g.setIndex(idx)
+  g.computeBoundingSphere()
+  return g
+}
+/** (item 1652) a window's shade as bright as the flame is (`k`), on the material it has now (under the pointer, the glow's copy of it) */
+function shadeTo(m: THREE.Mesh, k: number) {
+  const mat = m.material as THREE.MeshBasicMaterial
+  mat.color.copy(SHADE_TINT).multiplyScalar(k)
+  mat.opacity = k
+}
 
 /**
  * (item 1383) its paper's own picture (baked off the original's) is a warm yellow, the yellow of a lit paper: out, by day, its paper was drawn
@@ -350,10 +503,11 @@ function insideOf(mid: THREE.Vector3, size: THREE.Vector3, axis: THREE.Vector3) 
 
 export function StoneLantern() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
+  const boxGltf = useGLTF(BOX_URL) as unknown as { scene: THREE.Group }
   const ref = useRef<THREE.Group>(null)
   // (its stone and frame toon-shaded on their baked picture, as the door's lanterns' caps are; its paper as their paper is, and it alone
   // takes no shadow (the door lanterns' items 120, 125): lit, its glow isn't cut by the eave's)
-  const { model, body, paper, washi, door, inside, win, halo, hand, stick, spark } = useMemo(() => {
+  const { model, body, paper, washi, door, inside, win, halo, shades } = useMemo(() => {
     const r = gltf.scene.getObjectByName('StoneLantern')!.clone(true)
     r.position.set(0, 0, 0)
     r.updateMatrixWorld(true)
@@ -392,8 +546,10 @@ export function StoneLantern() {
     // (item 1365: the door on its hinge, its ink line round its front; turned open about it as he swings it)
     const door = new THREE.Group(), inside = new THREE.Group()
     let win: { hinge: THREE.Vector3; edge: THREE.Vector3; mid: THREE.Vector3; wick: THREE.Vector3; axis: THREE.Vector3; flame: THREE.Group; walls: THREE.Mesh
-      candle: THREE.Group; body: THREE.Mesh; top: THREE.Group; wisp: THREE.Mesh; floor: number } | null = null
+      candle: THREE.Group; body: THREE.Mesh; top: THREE.Group; wisp: THREE.Mesh; floor: number; spare: ReturnType<typeof candleOf>
+      stub: ReturnType<typeof candleOf> } | null = null
     let halo: THREE.Sprite | null = null
+    let shades: { door: THREE.Mesh; fixed: THREE.Mesh; tex: THREE.DataTexture; mat: THREE.MeshBasicMaterial; y0: number; h: number } | null = null
     const c = cut as ReturnType<typeof doorOf>
     if (c && paper) {
       const leaf = new THREE.Mesh(c.front, paper)
@@ -422,12 +578,34 @@ export function StoneLantern() {
       const wisp = new THREE.Mesh(FLAME_GEO, WISP_MAT)
       wisp.visible = false
       wisp.renderOrder = 3
-      inside.add(walls, candle, wisp)
+      // (item 1652: the spare candle lying along its back (shown while there's one in stock), and a burnt-down one stood in its back corner
+      // once it's changed (shown till the door's shut))
+      const spare = candleOf(), stub = candleOf()
+      sizeCandle(spare, CANDLE.h)
+      spare.g.rotation.z = Math.PI / 2
+      spare.g.position.set(c.axis.x + KEPT.spare.x + CANDLE.h / 2, box.floor + CANDLE.r, c.axis.z + KEPT.spare.z)
+      stub.g.visible = false
+      inside.add(walls, candle, wisp, spare.g, stub.g)
       inside.visible = false
       inside.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = false } })
       wisp.raycast = NO_RAY
+      for (const k of [spare.g, stub.g]) k.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.raycast = NO_RAY })
       win = { hinge: c.hinge, edge: c.edge, mid: c.mid, wick: new THREE.Vector3(c.axis.x, box.floor + CANDLE.h + CANDLE.wick, c.axis.z), axis: c.axis, flame, walls,
-        candle, body, top, wisp, floor: box.floor }
+        candle, body, top, wisp, floor: box.floor, spare, stub }
+      // (item 1652: the candle seen through the paper while it's lit with the door shut: over the door's window (swung with it) and the other three)
+      const tex = shadeTex(c.size.x, c.size.y), hw = c.size.x / 2, hh = c.size.y / 2, L = c.mid.z - c.axis.z + SHADE_OUT
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, opacity: 0, blending: THREE.CustomBlending,
+        blendSrc: THREE.DstColorFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2 })
+      const doorShade = new THREE.Mesh(shadeQuads([[new THREE.Vector3(hw, hh, SHADE_OUT), new THREE.Vector3(1, 0, 0)]], hw, hh), mat)
+      const fixedShade = new THREE.Mesh(shadeQuads([
+        [new THREE.Vector3(c.axis.x + L, c.mid.y, c.axis.z), new THREE.Vector3(0, 0, -1)],
+        [new THREE.Vector3(c.axis.x - L, c.mid.y, c.axis.z), new THREE.Vector3(0, 0, 1)],
+        [new THREE.Vector3(c.axis.x, c.mid.y, c.axis.z - L), new THREE.Vector3(-1, 0, 0)],
+      ], hw, hh), mat)
+      for (const m of [doorShade, fixedShade]) { m.visible = false; m.castShadow = false; m.receiveShadow = false; m.raycast = NO_RAY; m.renderOrder = 1 }
+      door.add(doorShade)
+      r.add(fixedShade)
+      shades = { door: doorShade, fixed: fixedShade, tex, mat, y0: c.mid.y - hh, h: c.size.y }
       // (item 1401: its halo about the fire box's middle)
       halo = new THREE.Sprite(HALO_MAT)
       halo.name = 'StoneLanternHalo'
@@ -435,19 +613,48 @@ export function StoneLantern() {
       halo.raycast = NO_RAY
       halo.visible = false
     }
-    // (item 1388: the player's hand's match, the stick with its head and, apart from it (upright), its head's flame; shown only while the
-    // hand's at it, made at load)
-    const hand = new THREE.Group(), stick = new THREE.Group(), spark = new THREE.Group(), sparkCore = new THREE.Mesh(FLAME_GEO, FLAME_CORE_MAT)
-    stick.add(new THREE.Mesh(STICK_GEO, STICK_MAT), new THREE.Mesh(HEAD_GEO, HEAD_MAT))
+    return { model: r, body: body as THREE.MeshToonMaterial | null, paper: paper as THREE.MeshToonMaterial | null,
+      washi: washi as THREE.Texture | null, door, inside, win, halo: halo as THREE.Sprite | null,
+      shades: shades as { door: THREE.Mesh; fixed: THREE.Mesh; tex: THREE.DataTexture; mat: THREE.MeshBasicMaterial; y0: number; h: number } | null }
+  }, [gltf])
+  // (item 1652: the matchbox kept on the fire box's floor (its sleeve, its drawer and the match heads in it: blender/matchbox.py's), a
+  // generous box round it to point at and click through the open window; the player's hand's match (item 1388's was a long one struck out of
+  // nowhere at the window) out of it, lit and spent, and its flame. One picture, toon-shaded as the lantern's stone is, its material its own
+  // (warmed by the flame); hidden while the door's shut, made at load)
+  const { boxG, drawerG, bed, boxMat, proxy, hand, fresh, burnt, spark, dims } = useMemo(() => {
+    const src = boxGltf.scene
+    const mesh = (n: string) => src.getObjectByName(n) as THREE.Mesh | undefined
+    const sleeveSrc = mesh('MatchboxSleeve')
+    const boxMat = new THREE.MeshToonMaterial({ map: (sleeveSrc?.material as THREE.MeshStandardMaterial | undefined)?.map ?? null })
+    const none = new THREE.BufferGeometry()
+    const part = (n: string) => {
+      const k = new THREE.Mesh(mesh(n)?.geometry ?? none, boxMat)
+      k.castShadow = false
+      k.receiveShadow = false
+      k.raycast = NO_RAY
+      return k
+    }
+    const sleeve = part('MatchboxSleeve'), drawer = part('MatchboxDrawer'), bed = part('MatchboxBed')
+    const drawerG = new THREE.Group(), boxG = new THREE.Group()
+    drawerG.add(drawer, bed)
+    const sb = (sleeve.geometry.boundingBox ?? (sleeve.geometry.computeBoundingBox(), sleeve.geometry.boundingBox))
+    const dims = sb && !sb.isEmpty() ? { l: sb.max.x - sb.min.x, w: sb.max.z - sb.min.z, h: sb.max.y - sb.min.y } : { l: 0.07, w: 0.044, h: 0.021 }
+    // (its hit box a size bigger than it, and standing well over it: on the fire box's floor it sits a little under the window's sill, and
+    // from a low look in only its top shows over it; the box stays clear of the candle at the middle all the same)
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(dims.l + 0.02, dims.h + 0.05, dims.w + 0.02).translate(0, dims.h / 2 + 0.017, 0),
+      new THREE.MeshBasicMaterial({ visible: false }))
+    boxG.add(sleeve, drawerG, proxy)
+    boxG.name = 'StoneLanternMatchbox'
+    boxG.visible = false
+    const hand = new THREE.Group(), fresh = part('Match'), burnt = part('MatchSpent'), spark = new THREE.Group(), sparkCore = new THREE.Mesh(FLAME_GEO, FLAME_CORE_MAT)
     sparkCore.scale.setScalar(0.55)
     sparkCore.position.y = 0.04
     spark.add(new THREE.Mesh(FLAME_GEO, FLAME_MAT), sparkCore)
-    hand.add(stick, spark)
+    hand.add(fresh, burnt, spark)
     hand.visible = false
     hand.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.raycast = NO_RAY } })
-    return { model: r, body: body as THREE.MeshToonMaterial | null, paper: paper as THREE.MeshToonMaterial | null,
-      washi: washi as THREE.Texture | null, door, inside, win, halo: halo as THREE.Sprite | null, hand, stick, spark }
-  }, [gltf])
+    return { boxG, drawerG, bed, boxMat, proxy, hand, fresh, burnt, spark, dims }
+  }, [boxGltf])
   // (what's its own, made here, let go with it: the merged ink line and its two materials, its paper's washi picture, the door's shapes and
   // the inside's walls; the loaded model's shapes and picture are shared, and the ink's material is all the ink lines' of that width; the
   // candle and the flame are made once for good)
@@ -455,7 +662,8 @@ export function StoneLantern() {
   useEffect(() => { if (halo) warmLater(halo); warmLater(POOL); return () => { POOL.visible = false } }, [halo])
   useEffect(() => {
     warmLater(inside)
-    warmLater(hand)
+    // (item 1652: the shades' program with the rest at load: they show first as it's lit at dusk)
+    if (shades) { warmLater(shades.door); warmLater(shades.fixed) }
     return () => {
       const shared = new Set<THREE.BufferGeometry>([BODY_GEO, TOP_GEO, WICK_GEO, FLAME_GEO])
       gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) shared.add((o as THREE.Mesh).geometry) })
@@ -463,8 +671,21 @@ export function StoneLantern() {
       body?.dispose()
       paper?.dispose()
       washi?.dispose()
+      shades?.tex.dispose()
+      shades?.mat.dispose()
     }
-  }, [gltf, model, body, paper, washi, door, inside, hand])
+  }, [gltf, model, body, paper, washi, door, inside, shades])
+  // (item 1652: the matchbox's and the match's programs made at load; its material and its box to point at let go with it, the loaded
+  // shapes shared)
+  useEffect(() => {
+    warmLater(boxG)
+    warmLater(hand)
+    return () => {
+      boxMat.dispose()
+      proxy.geometry.dispose()
+      ;(proxy.material as THREE.Material).dispose()
+    }
+  }, [boxG, hand, boxMat, proxy])
   /** how lit it is (0 out .. 1 lit), going to the candle's over some 0.4 s */
   const lit = useRef(0)
   /** (item 1401) how dark it is out (0 by day, at dusk and daybreak, 1 by night), eased */
@@ -472,6 +693,9 @@ export function StoneLantern() {
   /** (item 1388) whether the pointer's on it, and how long since its label was put up again (as the candle burns and what a click does
    * changes; and after anyone passing before it put up their own name and took it down: scene/interact/hoverTip's whoOver) */
   const over = useRef(false), tipT = useRef(0)
+  /** (item 1652) whether the pointer's on the matchbox, how long since its label was put up again; the set-down sounds of a candle being
+   * changed made (1 the stub, 2 the new one) */
+  const boxOver = useRef(false), boxT = useRef(0), swapHeard = useRef(0)
   const handlers = useMemo(() => {
     const tell = () => setTip({ title: TITLE, hint: hintNow() })
     return {
@@ -479,8 +703,8 @@ export function StoneLantern() {
         handOver.onPointerOver(e)
         if (getEdit().on) return
         over.current = true
-        // (come onto it while the hand's at it: no glow, no label, till it's done)
-        if (STONE_CANDLE.hand.t >= 0) glowLeave(e.eventObject)
+        // (come onto it while the hand's at it: no glow, no label, till it's done; item 1652: but for its door waiting open)
+        if (handBusy()) glowLeave(e.eventObject)
         else tell()
       },
       onPointerOut: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e); over.current = false; setTip(null) },
@@ -489,32 +713,58 @@ export function StoneLantern() {
         if (getEdit().on || !handTo()) return
         // (its glow under the pointer and its label let go while the hand's at it: the fire box, the candle and its flame seen as they
         // are, not lit up orange nor under the label (stood over the window, it hid the match at the wick); both back as it's done, if the
-        // pointer's still on it)
+        // pointer's still on it; item 1652: as its door waits open, again, as soon as it's open: the label's next step, the matchbox)
         glowLeave(e.eventObject)
         setTip(null)
+        tipT.current = 0.5
       },
     }
   }, [])
+  /** (item 1652) the matchbox's: lit up and named while its door waits open (what a click does), only named otherwise (how many are left);
+   * nothing while the hand's at it; clicked, it lights it (lantern's boxTo). Over it, the lantern behind it isn't (its own label) */
+  const boxHandlers = useMemo(() => ({
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      handOver.onPointerOver(e)
+      if (getEdit().on) return
+      boxOver.current = true
+      boxT.current = 1
+      if (!waiting()) glowLeave(e.eventObject)
+      setTip(handBusy() ? null : { title: BOX_TITLE, hint: boxHint() })
+    },
+    onPointerOut: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e); boxOver.current = false; setTip(null) },
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation()
+      if (getEdit().on) return
+      if (boxTo() === 'light') { glowLeave(e.eventObject); setTip(null) }
+    },
+  }), [])
   useFrame(({ clock, camera }, dt) => {
     const g = ref.current, c = getClock(), beat = STONE_CANDLE.beatT, t = clock.elapsedTime, h = STONE_CANDLE.hand, now = absMin(c.day, c.minute)
+    const st = STONE_CANDLE, his = st.beats
     // (item 1388: the player's hand at it, beat by beat on the wall's clock (not the game's: paused or sped up, a hand's a hand): its sounds;
-    // the candle lit as the wick catches, put out as the breath gets to it; done, let go of)
+    // the candle lit as the wick catches, put out as the breath gets to it; done, let go of. Item 1652: the matchbox's drawer slid out and
+    // pushed back, the box set down; what it takes from stock as it's taken: the new candle as the old one's changed, a match as it's taken out)
     if (h.t >= 0) {
       h.t += Math.min(dt, 0.1)
-      const hb = lightBeat(h.t, h.beats), w = STONE_CANDLE.win
+      const hb = lightBeat(h.t, h.beats), w = st.win
       if (hb && w.ok) {
         const ev = hb.beat === 'open' ? 1 : hb.beat === 'strike' && hb.k >= 0.5 ? 2 : hb.beat === 'close' && hb.k >= 0.85 ? 4
-          : hb.beat === 'snuff' && hb.k >= 0.1 ? 8 : 0
+          : hb.beat === 'snuff' && hb.k >= 0.1 ? 8 : hb.beat === 'drawer' && hb.k >= 0.15 ? 16 : hb.beat === 'pick' && hb.k >= 0.62 ? 32
+          : hb.beat === 'set' && hb.k >= 0.85 ? 64 : 0
         if (ev && !(h.heard & ev)) {
           h.heard |= ev
           if (ev === 2) matchStrikeSound(w.wick)
           else if (ev === 8) snuffSound(w.wick)
+          else if (ev === 16 || ev === 32) drawerSound(w.mid, ev === 16)
+          else if (ev === 64) boxSetSound(w.mid)
           else lanternDoorSound(w.mid, ev === 1)
         }
+        if (hb.beat === 'swap' && !(st.took & 2)) { st.took |= 2; SUPPLIES.take(CANDLE_ID, 1) }
+        if (hb.beat === 'pick' && !(st.took & 1)) { st.took |= 1; SUPPLIES.take(MATCH_ID, 1) }
       }
       if (!h.done && (h.snuff ? snuffAt(h.t, h.beats) < 1 : caughtAt(h.t, h.beats) > 0)) {
         h.done = true
-        const was = STONE_CANDLE.candle
+        const was = st.candle
         setCandle(h.snuff ? snuffCandle(was, c.day, c.minute) : lightCandle(was, c.day, c.minute, h.beats === HAND_FRESH))
       }
       if (h.t >= beatsS(h.beats)) {
@@ -522,27 +772,30 @@ export function StoneLantern() {
         if (over.current && g && !getEdit().on) { glowOnly(g); setTip({ title: TITLE, hint: hintNow() }) }
       }
     }
-    const cand = STONE_CANDLE.candle, handOn = h.t >= 0
+    const cand = st.candle, handOn = h.t >= 0
+    /** (item 1652) the hand's lighting's beats (from the matchbox), none while it's only opening the door or putting it out */
+    const lighting: Beats | null = handOn && !h.snuff && h.beats !== HAND_OPEN ? h.beats : null
     // (its flame: caught from his match, or the player's, while they're at it; blown out by the player; burning as long as the candle has
     // any left, guttering at its last (item 1388: it burnt down at daybreak whatever was left of it))
     const fl = handOn && h.snuff ? h.flame : flameLeft(cand, now)
-    const k = beat >= 0 ? caughtAt(beat) * flameLeft(cand, now)
+    const k = beat >= 0 ? caughtAt(beat, his) * flameLeft(cand, now)
       : handOn ? (h.snuff ? snuffAt(h.t, h.beats) * h.flame : caughtAt(h.t, h.beats) * flameLeft(cand, now)) : fl
     lit.current += (k - lit.current) * Math.min(1, (handOn ? dt : tick(dt)) * (handOn && h.snuff ? 14 : 7))
     // (its flame breathing on its own beat, not the hanging lanterns'; guttering as it burns down)
     // (item 1401: flickering as a candle does behind paper, a draught's flutter now and then: it was 0.9 +- 0.1, a slow breath, and read as a lamp)
     let flame = candleFlick(t)
     if (fl > 0 && fl < 1) flame *= 0.8 + 0.2 * Math.sin(t * 17 + 3 * Math.sin(t * 5))
+    const shine = lit.current * flame
     // (item 1383: its glow's colour going with the night, a pale gold to an amber to an orange-red; its paper's own colour with the sky's)
     if (paper) {
       const w = glowWarmth(c.minute, fl)
       if (w <= 1) GLOW.copy(GLOW_PALE).lerp(GLOW_AMBER, w)
       else GLOW.copy(GLOW_AMBER).lerp(GLOW_EMBER, Math.min(1, w - 1))
-      paper.emissive.copy(GLOW).multiplyScalar(flame * lit.current)
+      paper.emissive.copy(GLOW).multiplyScalar(shine)
       // (item 1401: its halo (its glow's hue, paler) and its light on the ground, as bright as it's lit, flaring with it; less while there's
       // daylight left, at dusk and daybreak, the ground's hardly any)
       dark.current += ((skyAt(c.minute) === 'night' ? 1 : 0) - dark.current) * Math.min(1, tick(dt) * 1.2)
-      const a = lit.current * flame, air = a * (0.5 + 0.5 * dark.current), ground = a * (0.2 + 0.8 * dark.current)
+      const a = shine, air = a * (0.5 + 0.5 * dark.current), ground = a * (0.2 + 0.8 * dark.current)
       const on = a > 0.003 && !!g && !!win
       POOL.visible = on
       if (halo) halo.visible = on
@@ -565,25 +818,171 @@ export function StoneLantern() {
       paper.color.copy(PAPER_SKY[skyAt(c.minute)])
     }
     // (its door: swung open by him, or the player's hand, shut otherwise; the inside drawn only while it's open)
-    const open = beat >= 0 ? doorOpenAt(beat) : handOn ? doorOpenAt(h.t, h.beats) : 0
+    const open = beat >= 0 ? doorOpenAt(beat, his) : handOn ? doorOpenAt(h.t, h.beats) : 0
     door.rotation.y = -DOOR_SWING * open
     inside.visible = open > 0.001
+    boxG.visible = inside.visible
+    // (item 1652: tidied while it's shut, unseen: the stub set aside and the spent match taken away; the spare there if there's one in stock)
+    if (!inside.visible) {
+      st.stubH = 0
+      st.spent = false
+      st.spare = stockOf(CANDLE_ID) >= 1
+    }
+    if (st.rattle > 0) st.rattle = Math.max(0, st.rattle - dt)
     if (win) {
-      // (item 1388: the candle as tall as what's left of it; changed for a new one as he takes his matches out (his 'box') or by the player's
-      // hand (its 'swap'): the old one lifted up and gone, the new one set down in its place; his match's and the hand's at its wick)
-      let hc = candleH(leftAt(cand, now)), s = 1, lift = 0
-      const sw = beat >= 0 && STONE_CANDLE.fresh ? swapAt(beat, LIGHT_BEATS, 'box') : handOn && h.beats === HAND_FRESH ? swapAt(h.t, HAND_FRESH) : -1
-      if (sw >= 0 && sw < 0.5) { const e = ease(sw / 0.5); s = 1 - e; lift = 0.03 * e }
-      else if (sw >= 0.5) { const e = ease((sw - 0.5) / 0.5); hc = CANDLE.h; s = e; lift = 0.03 * (1 - e) }
-      win.candle.scale.setScalar(Math.max(0.001, s))
-      win.candle.position.y = win.floor + lift
+      // (item 1388: the candle as tall as what's left of it. Item 1652: a burnt-down one's changed with the door open, his 'swap' or the
+      // hand's: the stub lifted out and stood in the back corner, then the spare taken up off the back, turned upright about its middle as
+      // it's brought over and set down in its place (it was shrunk away to nothing and a new one grown out of nothing in its place, his as
+      // he took his matches out); the new one as tall as a new one from then)
+      const sw = beat >= 0 ? (hasBeat(his, 'swap') ? swapAt(beat, his) : -1) : h.t >= 0 && h.beats === HAND_FRESH ? swapAt(h.t, HAND_FRESH) : -1
+      let hc = candleH(leftAt(cand, now))
+      if (sw > 0 && st.stubH <= 0) st.stubH = hc
+      if (sw > 0) hc = CANDLE.h
+      const A = win.candle
+      if (sw > 0 && sw < 1) {
+        const p = swapParts(sw), pa = p.spare, q = p.stub
+        // (the stub: up off the floor, over to the corner, down; clear over the spare lying there all the way)
+        const sUp = SWAP_LIFT * Math.min(1, q / 0.25) * (1 - Math.max(0, (q - 0.75) / 0.25)), sMv = ease((q - 0.2) / 0.55)
+        win.stub.g.position.set(win.axis.x + KEPT.stub.x * sMv, win.floor + sUp, win.axis.z + KEPT.stub.z * sMv)
+        // (the new one: up off the floor, turned upright about its middle as it comes over, down into its place)
+        const up = SWAP_LIFT * Math.min(1, pa / 0.25) * (1 - Math.max(0, (pa - 0.75) / 0.25)), lie = 1 - ease((pa - 0.1) / 0.6)
+        const th = Math.PI / 2 * lie, cy = win.floor + up + CANDLE.r * lie + (CANDLE.h / 2) * (1 - lie), over = 1 - ease((pa - 0.15) / 0.7)
+        A.rotation.z = th
+        A.position.set(win.axis.x + KEPT.spare.x * over + (CANDLE.h / 2) * Math.sin(th), cy - (CANDLE.h / 2) * Math.cos(th), win.axis.z + KEPT.spare.z * over)
+        // (each set down with a soft knock)
+        const sh = (q >= 0.97 ? 1 : 0) | (pa >= 0.97 ? 2 : 0)
+        if (sh & ~swapHeard.current & 3) boxSetSound(st.win.mid)
+        swapHeard.current |= sh
+      } else {
+        A.rotation.z = 0
+        A.position.set(win.axis.x, win.floor, win.axis.z)
+        win.stub.g.position.set(win.axis.x + KEPT.stub.x, win.floor, win.axis.z + KEPT.stub.z)
+        if (sw <= 0) swapHeard.current = 0
+      }
       win.body.scale.y = hc - CAP
       win.top.position.y = hc - CAP
-      win.wick.y = win.floor + lift + (hc + CANDLE.wick) * s
+      win.wick.y = win.floor + hc + CANDLE.wick
+      win.spare.g.visible = st.spare && !(sw > 0)
+      win.stub.g.visible = st.stubH > 0
+      if (st.stubH > 0) sizeCandle(win.stub, st.stubH)
+      // (item 1652: the candle seen through the paper while it's lit: its flame's patch at its height, its shadow under it; the door's fading as
+      // it's swung open (the candle's itself seen then))
+      if (shades) {
+        const on = shine > 0.003
+        shades.fixed.visible = on
+        shades.door.visible = on && open < 0.3
+        if (on) {
+          shades.tex.offset.y = 0.5 - 0.5 * ((win.floor + hc + 0.026 - shades.y0) / shades.h)
+          shadeTo(shades.fixed, shine)
+          if (shades.door.visible) shadeTo(shades.door, shine * (1 - open / 0.3))
+        }
+      }
+      // (item 1652: the matchbox: taken up to the window (its far end up a moment as it's gripped), its drawer pushed open and shut again, held
+      // as a match is struck along it (leaning a little with the stroke), set back down; shaken a moment, empty)
+      const up = lighting ? boxUpAt(h.t, lighting) : 0, dr = lighting ? drawerAt(h.t, lighting) : 0
+      const lu = Math.max(0, up), xk = ease(lu), yk = ease(Math.min(1, lu * 1.25))
+      const sb = lighting ? lightBeat(h.t, lighting) : null
+      const tilt = Math.min(0, up) * 3 + (st.rattle > 0 ? 0.09 * Math.sin(t * 46) * (st.rattle / RATTLE_S) : 0)
+      boxG.position.set(win.axis.x + KEPT.box.x + (LIFT.x - KEPT.box.x) * xk, win.floor + LIFT.y * yk + (dims.l / 2) * Math.abs(Math.sin(tilt)),
+        win.axis.z + KEPT.box.z + (LIFT.z - KEPT.box.z) * xk)
+      boxG.rotation.set(0, sb?.beat === 'strike' ? 0.1 * Math.sin(Math.min(1, sb.k / 0.6) * Math.PI) : 0, tilt)
+      drawerG.position.x = dr * LIFT.drawer
+      bed.visible = boxMatches() > 0
+      if (inside.visible) boxMat.emissive.copy(BOX_GLOW).multiplyScalar(0.3 * shine)
+      // (item 1652: the match: taken out of the drawer (slid clear of the sleeve, raised), struck along the box's front, held up as it flares,
+      // carried in to the wick and held there till it's caught, drawn back and shaken out (spent), laid down on the floor; left there till
+      // the door's shut. Its flame upright on its head)
+      const mb = lighting ? lightBeat(h.t, lighting) : null
+      if (mb && (mb.beat === 'close' || (mb.beat === 'stow' && mb.k >= 0.97))) st.spent = true
+      const held = !!mb && mb.beat !== 'swap' && mb.beat !== 'lift' && mb.beat !== 'drawer' && !st.spent
+      hand.visible = inside.visible && (held || st.spent)
+      let mf = 0, out = false
+      if (hand.visible) {
+        const bx = LIFT.x, by = LIFT.y, bz = LIFT.z, front = bz + dims.w / 2 + 0.0021, wy = hc + CANDLE.wick
+        if (!held || !mb) { inBoxAt(win, KEPT.spent.x, 0.0021, KEPT.spent.z, M_HEAD); M_DIR.copy(DIR.laid); out = true }
+        else if (mb.beat === 'pick') {
+          const inX = bx + LIFT.drawer + 0.026, bedY = by + 0.0129 + 0.0021
+          if (mb.k < 0.22) {
+            inBoxAt(win, inX, bedY, bz - 0.006, M_A); inBoxAt(win, inX + 0.036, bedY, bz - 0.006, M_B)
+            M_HEAD.copy(M_A).lerp(M_B, ease(mb.k / 0.22)); M_DIR.copy(DIR.drawer)
+          } else if (mb.k < 0.55) {
+            inBoxAt(win, inX + 0.036, bedY, bz - 0.006, M_A); inBoxAt(win, bx + LIFT.drawer + 0.04, by + 0.065, bz + 0.03, M_B)
+            const e = ease((mb.k - 0.22) / 0.33)
+            M_HEAD.copy(M_A).lerp(M_B, e); M_DIR.copy(DIR.drawer).lerp(DIR.strike, e).normalize()
+          } else {
+            inBoxAt(win, bx + LIFT.drawer + 0.04, by + 0.065, bz + 0.03, M_A); inBoxAt(win, bx + STRIKE.from, by + dims.h / 2, front, M_B)
+            M_HEAD.copy(M_A).lerp(M_B, ease((mb.k - 0.55) / 0.45)); M_DIR.copy(DIR.strike)
+          }
+        } else if (mb.beat === 'strike') {
+          inBoxAt(win, bx + STRIKE.from, by + dims.h / 2, front, M_A); inBoxAt(win, bx + STRIKE.to, by + dims.h / 2, front, M_B)
+          if (mb.k < 0.6) { M_HEAD.copy(M_A).lerp(M_B, ease(mb.k / 0.6)); M_DIR.copy(DIR.strike) }
+          else {
+            inBoxAt(win, bx + STRIKE.to - 0.008, by + STRIKE.up, bz + dims.w / 2 + STRIKE.out, M_A)
+            const e = ease((mb.k - 0.6) / 0.4)
+            M_HEAD.copy(M_B).lerp(M_A, e); M_DIR.copy(DIR.strike).lerp(DIR.up, e).normalize()
+          }
+        } else if (mb.beat === 'set') {
+          inBoxAt(win, bx + STRIKE.to - 0.008, by + STRIKE.up + 0.003 * Math.sin(mb.k * Math.PI), bz + dims.w / 2 + STRIKE.out, M_HEAD); M_DIR.copy(DIR.up)
+        } else if (mb.beat === 'carry') {
+          inBoxAt(win, bx + STRIKE.to - 0.008, by + STRIKE.up, bz + dims.w / 2 + STRIKE.out, M_A)
+          inBoxAt(win, 0.01, wy + WICK_HOLD.up + 0.03, WICK_HOLD.out + 0.04, M_B)
+          if (mb.k < 0.65) { const e = ease(mb.k / 0.65); M_HEAD.copy(M_A).lerp(M_B, e); M_DIR.copy(DIR.up).lerp(DIR.in, e).normalize() }
+          else { inBoxAt(win, 0, wy + WICK_HOLD.up, WICK_HOLD.out, M_A); M_HEAD.copy(M_B).lerp(M_A, ease((mb.k - 0.65) / 0.35)); M_DIR.copy(DIR.in) }
+        } else if (mb.beat === 'catch') {
+          inBoxAt(win, 0, wy + WICK_HOLD.up + 0.0012 * Math.sin(t * 40), WICK_HOLD.out, M_HEAD); M_DIR.copy(DIR.in)
+        } else if (mb.beat === 'shake') {
+          inBoxAt(win, 0, wy + WICK_HOLD.up, WICK_HOLD.out, M_A); inBoxAt(win, 0.012, wy + SHAKE.up, SHAKE.out, M_B)
+          const e = ease(mb.k / 0.3)
+          M_HEAD.copy(M_A).lerp(M_B, e)
+          if (mb.k > 0.3) M_HEAD.x += SHAKE.wag * Math.sin((mb.k - 0.3) * 30) * (1 - mb.k) / 0.7
+          M_DIR.copy(DIR.in).lerp(DIR.shake, e).normalize()
+          out = mb.k >= 0.55
+        } else {
+          // ('stow': from where it was shaken out, up a little and over, down onto the floor, laid flat)
+          inBoxAt(win, 0.012, wy + SHAKE.up, SHAKE.out, M_A); inBoxAt(win, KEPT.spent.x, 0.0021, KEPT.spent.z, M_B)
+          const e = ease(mb.k)
+          M_HEAD.copy(M_A).lerp(M_B, e)
+          M_HEAD.y += 0.012 * Math.sin(Math.min(1, mb.k / 0.6) * Math.PI)
+          M_DIR.copy(DIR.shake).lerp(DIR.laid, ease((mb.k - 0.2) / 0.7)).normalize()
+          out = true
+        }
+        fresh.visible = !out
+        burnt.visible = out
+        Q_M.setFromUnitVectors(NEG_X, M_DIR)
+        fresh.quaternion.copy(Q_M)
+        burnt.quaternion.copy(Q_M)
+        fresh.position.copy(M_HEAD)
+        burnt.position.copy(M_HEAD)
+        mf = held && mb ? matchAt(h.t, lighting!) : 0
+      }
+      spark.visible = hand.visible && mf > 0.01
+      if (spark.visible) {
+        flicker(t, 0.7, FL)
+        // (at the tip of its head, upright whatever way the stick points)
+        spark.position.copy(M_HEAD).addScaledVector(M_DIR, -0.004)
+        spark.rotation.set(0, 0, FL.lean)
+        spark.scale.set(MATCH_FLAME.w * mf * FL.w, MATCH_FLAME.h * mf * FL.h, MATCH_FLAME.w * mf * FL.w)
+      }
+      // (item 1388: the thread of smoke off the blown-out wick, going up and thinning, swaying a little; item 1652: and off the match's head
+      // as it's shaken out)
+      let wk: number | null = null
+      if (inside.visible && handOn && h.snuff) { wk = wispAt(h.t, h.beats); WISP_AT.copy(win.wick) }
+      else if (inside.visible && lighting) {
+        const from = beatFrom(lighting, 'shake')
+        const k2 = from < 0 ? -1 : (h.t - from - 0.55 * beatLen(lighting, 'shake')) / 1.2
+        if (k2 >= 0 && k2 < 1) { wk = k2; inBoxAt(win, 0.012, hc + CANDLE.wick + SHAKE.up, SHAKE.out, WISP_AT).addScaledVector(DIR.shake, -0.004) }
+      }
+      win.wisp.visible = wk !== null
+      if (wk !== null) {
+        // (on the material it has now: under the pointer (it's blown out with a click) it has the glow's copy of it (scene/interact/hoverGlow))
+        (win.wisp.material as THREE.MeshBasicMaterial).opacity = 0.5 * Math.min(1, wk * 6) * (1 - wk) ** 1.5
+        win.wisp.position.set(WISP_AT.x + 0.004 * Math.sin(t * 6 + wk * 5), WISP_AT.y + WISP.rise * wk, WISP_AT.z)
+        win.wisp.scale.set(WISP.w * (1 + wk), WISP.h * (0.6 + 0.8 * wk), WISP.w * (1 + wk))
+      }
     }
     if (win && inside.visible) {
-      WALL_MAT.emissive.copy(WALL_GLOW).multiplyScalar(0.55 * lit.current * flame)
-      WAX_MAT.emissive.copy(WAX_GLOW).multiplyScalar(0.3 * lit.current * flame)
+      WALL_MAT.emissive.copy(WALL_GLOW).multiplyScalar(0.55 * shine)
+      WAX_MAT.emissive.copy(WAX_GLOW).multiplyScalar(0.3 * shine)
       win.flame.visible = lit.current > 0.01
       if (win.flame.visible) {
         flicker(t, 2.1, FL)
@@ -593,55 +992,24 @@ export function StoneLantern() {
         // (item 1388: blown out, bent away from the window as it goes)
         win.flame.rotation.x = handOn && h.snuff ? -0.9 * (1 - snuffAt(h.t, h.beats)) : 0
       }
-      // (item 1388: the thread of smoke off the blown-out wick, going up and thinning, swaying a little)
-      const wk = handOn && h.snuff ? wispAt(h.t, h.beats) : null
-      win.wisp.visible = wk !== null
-      if (wk !== null) {
-        // (on the material it has now: under the pointer (it's blown out with a click) it has the glow's copy of it (scene/interact/hoverGlow))
-        (win.wisp.material as THREE.MeshBasicMaterial).opacity = 0.5 * Math.min(1, wk * 6) * (1 - wk) ** 1.5
-        win.wisp.position.set(win.wick.x + 0.004 * Math.sin(t * 6 + wk * 5), win.wick.y + WISP.rise * wk, win.wick.z)
-        win.wisp.scale.set(WISP.w * (1 + wk), WISP.h * (0.6 + 0.8 * wk), WISP.w * (1 + wk))
-      }
     }
-    // (item 1388: the player's hand's match: struck along the window from beside it, carried in to the wick and held there till it's caught,
-    // drawn back out and shaken out, put away as the door's shut; its flame upright on its head)
-    const hb = handOn && !h.snuff ? lightBeat(h.t, h.beats) : null
-    const showM = !!g && !!win && !!hb && (hb.beat === 'strike' || hb.beat === 'carry' || hb.beat === 'catch' || hb.beat === 'shake' || (hb.beat === 'close' && hb.k < 0.35))
-    hand.visible = showM
-    if (showM && g && win && hb) {
-      const u = 1 / g.getWorldScale(WS).x
-      HEAD_A.copy(win.mid).add(V.set(HAND_MATCH.from * u, -HAND_MATCH.down * u, HAND_MATCH.out * u))
-      HEAD_B.copy(win.mid).add(V.set(HAND_MATCH.to * u, -HAND_MATCH.down * u, HAND_MATCH.out * u))
-      AT_WICK.copy(win.wick).add(V.set(0, 0, 0.006 * u))
-      DRAWN.copy(win.mid).add(V.set(0, 0, HAND_MATCH.drawn * u))
-      let wag = 0, kept = 1
-      if (hb.beat === 'strike') HEAD.copy(HEAD_A).lerp(HEAD_B, ease(hb.k / 0.6))
-      else if (hb.beat === 'carry') HEAD.copy(HEAD_B).lerp(AT_WICK, ease(hb.k))
-      else if (hb.beat === 'catch') HEAD.copy(AT_WICK).add(V.set(0, 0.0015 * u * Math.sin(t * 40), 0))
-      else if (hb.beat === 'shake') {
-        HEAD.copy(AT_WICK).lerp(DRAWN, ease(hb.k / 0.35))
-        if (hb.k > 0.35) wag = 0.5 * Math.sin((hb.k - 0.35) * 32) * (1 - hb.k)
-      } else { HEAD.copy(DRAWN); kept = 1 - ease(hb.k / 0.35) }
-      // (pointing in at the window, level, turned with its shaking: its +z the lantern's -z; its head where it's to be)
-      const turn = Math.PI + wag, dx = Math.sin(turn), dz = Math.cos(turn), len = MATCH_LEN * u * Math.max(0.001, kept)
-      stick.rotation.set(0, turn, 0)
-      stick.scale.setScalar(u * Math.max(0.001, kept))
-      stick.position.set(HEAD.x - dx * len, HEAD.y, HEAD.z - dz * len)
-      const f = matchAt(h.t, h.beats) * kept
-      spark.visible = f > 0.01
-      if (spark.visible) {
-        flicker(t, 0.7, FL)
-        spark.position.set(HEAD.x + dx * 0.004 * u, HEAD.y, HEAD.z + dz * 0.004 * u)
-        spark.rotation.z = FL.lean
-        spark.scale.set(0.05 * f * FL.w * u, 0.075 * f * FL.h * u, 0.05 * f * FL.w * u)
-      }
-    }
-    // (item 1388: its label kept up while the pointer's on it, twice a second (the same one isn't put up again: hoverTip's showTip))
-    if (over.current && h.t < 0) {
+    // (item 1388: its label kept up while the pointer's on it, twice a second (the same one isn't put up again: hoverTip's showTip); item
+    // 1652: and as its door waits open, lit up again)
+    if (over.current && !handBusy()) {
       tipT.current += dt
       if (tipT.current > 0.5 && !getEdit().on) {
         tipT.current = 0
+        if (g) glowOnly(g)
         setTip({ title: TITLE, hint: hintNow() })
+      }
+    }
+    // (item 1652: the matchbox's, likewise: lit up only while the door waits for it)
+    if (boxOver.current) {
+      boxT.current += dt
+      if (boxT.current > 0.3 && !getEdit().on) {
+        boxT.current = 0
+        if (waiting()) glowOnly(boxG); else glowLeave(boxG)
+        setTip(handBusy() ? null : { title: BOX_TITLE, hint: boxHint() })
       }
     }
     // (its window in the world, for the owner's round: its middle, which way it looks out (+z, to the street) and along it to the door's
@@ -662,6 +1030,7 @@ export function StoneLantern() {
       <primitive object={model} />
       <primitive object={door} />
       <primitive object={inside} />
+      <primitive object={boxG} {...boxHandlers} />
       <primitive object={hand} />
       {halo && <primitive object={halo} />}
     </group>
