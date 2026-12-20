@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cursorHot, cursorKit, cursorSvg, cursorValue, CURSOR_KINDS, type CursorKind } from '@/scene/interact/cursors'
+import { cursorHot, cursorKit, cursorParts, cursorSvg, cursorValue, CURSOR_KINDS, OUTLINE, THIN, type CursorKind } from '@/scene/interact/cursors'
 
 // (item 1672, the owner's 「hover要有專屬的游標，設計一套。供遊戲內觸發使用」) the game's own pointers: each kind a picture at 1x and 2x with its
 // point inside its 32 px; set on an element by kind, and asked of it by kind, never by its CSS string
@@ -58,5 +58,28 @@ describe('游標（第 1672 項）', () => {
     expect(kit.of(el)).toBe('')
     kit.set(el, 'point')
     expect(kit.of(el)).toBe('point')
+  })
+
+  // (item 1747, the owner's 「cursor 鼠標的白邊要清掉，比例要工整且乾淨。」)
+  it('沒有白邊、沒有陰影：每一種都只有墨線、和紙底與一個重點色', () => {
+    for (const k of CURSOR_KINDS) {
+      const svg = cursorSvg(k)
+      expect(svg).not.toMatch(/opacity/)
+      expect(svg).not.toMatch(/stroke="#000"/)
+      // (no part drawn twice under the picture: every path's d is the art's own, once)
+      expect(svg.match(/<path /g)?.length).toBe(cursorParts(k).length)
+    }
+  })
+
+  it('墨線只有兩種粗細：外框 2、裡面的細線 1；指的點落在整數格上', () => {
+    expect([OUTLINE, THIN]).toEqual([2, 1])
+    for (const k of CURSOR_KINDS) {
+      for (const p of cursorParts(k)) if (p.line && !p.stroke) expect([OUTLINE, THIN, 3 + 2 * OUTLINE]).toContain(p.line)
+      const [x, y] = cursorHot(k)
+      expect(Number.isInteger(x) && Number.isInteger(y)).toBe(true)
+    }
+    // (the pointing hand's point the top of its forefinger, straight up: no turn any more)
+    expect(cursorHot('point')).toEqual([11, 2])
+    expect(cursorSvg('point')).not.toMatch(/rotate/)
   })
 })

@@ -3,6 +3,7 @@ import { tl, type Lang } from '@/data/i18n'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
+import { keep } from '@/game/system/hotKeep'
 
 /**
  * 另起爐灶 (item 1588, the owner's 「沒有另起爐灶的Button? 畢竟現在都存本地，對吧!」: item 1480's was at the foot of the sign's drawer, out of
@@ -13,11 +14,12 @@ import { Glyph } from '@/ui/art/GameIcons'
  * sound as every panel's (usePanelSound); shut by 取消, Esc or a click outside it; 取消 has the focus as it opens, so an Enter pressed on
  * from before never starts the game over.
  */
-let open = false
-const subs = new Set<() => void>()
-const set = (v: boolean) => { if (open !== v) { open = v; subs.forEach((f) => f()) } }
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+const ASKED = keep(import.meta.hot, 'open', { open: false, subs: new Set<() => void>() })
+const set = (v: boolean) => { if (ASKED.open !== v) { ASKED.open = v; ASKED.subs.forEach((f) => f()) } }
 export const askStartOver = () => set(true)
-const useOpen = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, () => open)
+const useOpen = () => useSyncExternalStore((f) => { ASKED.subs.add(f); return () => { ASKED.subs.delete(f) } }, () => ASKED.open)
 
 /** what's cleared, as the player knows it */
 const CLEARED: [string, string, string][] = [

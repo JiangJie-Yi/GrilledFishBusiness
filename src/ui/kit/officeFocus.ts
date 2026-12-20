@@ -1,3 +1,4 @@
+import { keep } from '@/game/system/hotKeep'
 /**
  * (item 1224, the owner's, 2026-12-06: 「當員工有提出問題時，應出現button可直接link」) A staff member's request in the day's log linked to where
  * it's answered in the office: asking to live upstairs (item 1158), answered on their card under 人事; her asking to stay (item 696), under
@@ -9,8 +10,10 @@
 export type StaffAsk = 'lodge' | 'stay' | 'mood'
 export type AskLink = { staff: string; ask: StaffAsk }
 
-export const OFFICE_FOCUS: { staff: string | null; ask: StaffAsk | null; at: number } = { staff: null, ask: null, at: 0 }
-const subs = new Set<() => void>()
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+export const OFFICE_FOCUS: { staff: string | null; ask: StaffAsk | null; at: number } = keep(import.meta.hot, 'OFFICE_FOCUS', { staff: null, ask: null, at: 0 })
+const subs = keep(import.meta.hot, 'subs', new Set<() => void>())
 
 /** a request's card asked for from the log */
 export function focusOffice(l: AskLink) {

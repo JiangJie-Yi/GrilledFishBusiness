@@ -16,6 +16,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { setCursor } from '@/scene/interact/cursors'
 import { GRILL_SEATS } from './bar'
 import { replaces } from '@/scene/kit/hot'
+import { keep } from '@/game/system/hotKeep'
 import { glyphSvg, type GlyphId } from '@/ui/art/glyphs'
 import { EDITOR_URL, GAME_URL, TOOL_PAGE } from '@/scene/interact/toolPage'
 /** a drawn icon (ui/glyphs) put in front of a button's or label's words, never an emoji or a symbol (the owner's) */
@@ -1028,7 +1029,9 @@ export function setPivot(id: string, v: V3, shift: V3 = [0, 0, 0]) {
  */
 /** (and 'foot': back where it began, its foot's middle (a hung one's, its middle): the pivot a browser kept from before put right (item 307)) */
 export type PivotKind = 'aabb' | 'obb' | 'foot'
-const pivotResets = new Map<string, (kind: PivotKind) => void>()
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): each piece's way, registered with the copy
+// before, was missing from a fresh copy's empty one, and the pivot buttons did nothing till the page was reloaded)
+const pivotResets = keep(import.meta.hot, 'pivotResets', new Map<string, (kind: PivotKind) => void>())
 export const registerPivotReset = (id: string, f: (kind: PivotKind) => void) => { pivotResets.set(id, f); return () => { pivotResets.delete(id) } }
 export function resetPivot(kind: PivotKind) {
   const id = state.selected

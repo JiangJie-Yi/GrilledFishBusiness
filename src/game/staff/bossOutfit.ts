@@ -4,6 +4,7 @@
  * is recoloured: by how light it is against the part's own colour, so the weave, the creases and the letters stay as they were drawn.
  */
 import { OUTFIT_COLOURS, OUTFIT_PARTS, type OutfitPart } from '@/data/bossOutfit'
+import { keep } from '@/game/system/hotKeep'
 
 export type Outfit = Record<OutfitPart, string>
 export const OUTFIT_DEFAULT: Outfit = Object.fromEntries(OUTFIT_PARTS.map((p) => [p, OUTFIT_COLOURS[p][0].id])) as Outfit
@@ -208,12 +209,13 @@ export function nightwearPixels(src: ArrayLike<number>, out: { [i: number]: numb
 }
 
 // ---- the store: the outfit now, and who wants telling when it changes
-let now: Outfit = OUTFIT_DEFAULT
-const subs = new Set<() => void>()
-export const getOutfit = () => now
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+const OUTFIT_NOW = keep(import.meta.hot, 'outfit', { now: OUTFIT_DEFAULT as Outfit, subs: new Set<() => void>() })
+export const getOutfit = () => OUTFIT_NOW.now
 export function setOutfit(o: Outfit) {
-  if (outfitKey(o) === outfitKey(now)) return
-  now = o
-  for (const f of subs) f()
+  if (outfitKey(o) === outfitKey(OUTFIT_NOW.now)) return
+  OUTFIT_NOW.now = o
+  for (const f of OUTFIT_NOW.subs) f()
 }
-export function subscribeOutfit(f: () => void) { subs.add(f); return () => { subs.delete(f) } }
+export function subscribeOutfit(f: () => void) { OUTFIT_NOW.subs.add(f); return () => { OUTFIT_NOW.subs.delete(f) } }

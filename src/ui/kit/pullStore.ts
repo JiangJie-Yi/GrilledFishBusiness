@@ -2,13 +2,15 @@
 // gestures (App), drawn by ui/PullRefresh. Kept here and not in the page's state (the owner's rules for effects, CLAUDE.md: what changes
 // many times a second isn't the page's state): it changes with every move of the finger, and each of those drew the whole page again.
 import { useSyncExternalStore } from 'react'
+import { keep } from '@/game/system/hotKeep'
 
-let pull = 0
-const subs = new Set<() => void>()
-export const pullNow = () => pull
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+const PULL = keep(import.meta.hot, 'pull', { pull: 0, subs: new Set<() => void>() })
+export const pullNow = () => PULL.pull
 export const setPull = (v: number) => {
-  if (v === pull) return
-  pull = v
-  subs.forEach((f) => f())
+  if (v === PULL.pull) return
+  PULL.pull = v
+  PULL.subs.forEach((f) => f())
 }
-export const usePull = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, pullNow)
+export const usePull = () => useSyncExternalStore((f) => { PULL.subs.add(f); return () => { PULL.subs.delete(f) } }, pullNow)

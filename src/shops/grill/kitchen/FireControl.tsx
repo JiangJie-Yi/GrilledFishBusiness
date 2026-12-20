@@ -1,18 +1,20 @@
 import { useSyncExternalStore, type CSSProperties } from 'react'
 import { UI, type Lang } from '@/data/i18n'
+import { keep } from '@/game/system/hotKeep'
 
 /**
  * The gauge's two numbers (0..1): the fire's heat, and what's on the bed it's rising to (App's tick sets them, a fifth of a second apart).
  * Kept here, not in App's state: it changes every moment fresh charcoal's catching, and only the gauge needs drawing again.
  */
-let gauge = { heat: 0, bed: 0 }
-const subs = new Set<() => void>()
+// (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
+// was told by the copy before (the 3D room's or the page's) hearing nothing more)
+const GAUGE = keep(import.meta.hot, 'gauge', { gauge: { heat: 0, bed: 0 }, subs: new Set<() => void>() })
 export function setFireGauge(heat: number, bed: number) {
-  if (Math.round(heat * 100) === Math.round(gauge.heat * 100) && Math.round(bed * 100) === Math.round(gauge.bed * 100)) return
-  gauge = { heat, bed }
-  subs.forEach((f) => f())
+  if (Math.round(heat * 100) === Math.round(GAUGE.gauge.heat * 100) && Math.round(bed * 100) === Math.round(GAUGE.gauge.bed * 100)) return
+  GAUGE.gauge = { heat, bed }
+  GAUGE.subs.forEach((f) => f())
 }
-const useGauge = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, () => gauge)
+const useGauge = () => useSyncExternalStore((f) => { GAUGE.subs.add(f); return () => { GAUGE.subs.delete(f) } }, () => GAUGE.gauge)
 
 type FireControlProps = {
   /** (the coals are clicked to add charcoal: see Roasting) */
