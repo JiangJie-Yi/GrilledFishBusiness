@@ -75,6 +75,8 @@ import { CAT_HALF, WATER_KEEP, begDry, dodgeWay, dryVisit, nearWater } from '@/g
 import { HOLD_LOW, LIFT_ROOM, SWING_Z, besideRay, dropAt, holdAt, nearestSeen, onRay, rejoin, roomAt, swingStep, type CatRay, type HeldPoint, type Swing,
   type Unseen } from '@/game/world/catLift'
 import { RAIN_NOW } from './shopFront'
+import { THUNDER_JOLT } from '@/scene/effects/lightning'
+import { FRIGHT, frightAt, frightCalmIn, frightRuns, type Fright } from '@/game/world/catFright'
 import { DUMPSTER_LIDS } from './dumpster'
 
 export const CAT_URL = import.meta.env.BASE_URL + 'models/strayCat.glb'
@@ -668,7 +670,7 @@ const ROLL_STEP = 0.06
 /** the cat's figure: its parts' bones under a root (its feet's middle at the origin, its nose along +z), one skinned mesh and its ink, its
  * own material (its coat's offset, its fade); (item 1222) what of it can touch the ground (its paws' soles, its rump, chest and hocks: each in
  * its part's frame; the lowest is grounded), the top of its head (in its head's frame) and of its back (its body's), where he strokes it */
-export type Figure = { root: THREE.Group; bones: Record<BoneName, THREE.Object3D>; rest: Record<BoneName, THREE.Vector3>; mat: THREE.MeshToonMaterial
+export type Figure = { face: FaceMoves | null; root: THREE.Group; bones: Record<BoneName, THREE.Object3D>; rest: Record<BoneName, THREE.Vector3>; mat: THREE.MeshToonMaterial
   ink: THREE.Mesh | null; hit: THREE.Mesh; blob: THREE.Group; soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3
   /** (item 1367) what of its body and head can come down to the ground turned over or pitched (each in its part's frame), and the middle of
    * its belly (its body's), where he rubs it */
@@ -717,9 +719,100 @@ function catHull() {
  * (each vertex painted: its eyes flat), its body's ink (welded where its picture's seams part it, its normals for the line); its parts'
  * pivots; its paws' soles (the back and front of what's lowest of each paw, within a centimetre) and its LOWS (for each pitch, the vertex
  * of that part that's then lowest); its crown and back; its body's box (its tail left out) */
-type Shape = { geo: THREE.BufferGeometry; ink: THREE.BufferGeometry; coat: THREE.Texture | null; rest: Record<BoneName, THREE.Vector3>
+type Shape = { face: FaceShape | null; geo: THREE.BufferGeometry; ink: THREE.BufferGeometry; coat: THREE.Texture | null; rest: Record<BoneName, THREE.Vector3>
   soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3; box: THREE.Box3
   hull: { bone: BoneName; at: THREE.Vector3 }[]; belly: THREE.Vector3; scruff: THREE.Vector3 }
+/**
+ * (item 1720) its ears laid flat back and its blink (the model's own morph targets, kept by scripts/stray-cat.mjs), moved here on each cat's
+ * own copy of its vertices (faceOn) rather than drawn as morph targets: drawn so, its program would be another (its morphs in it); this way
+ * the cat's program is the one it was. The vertices they move (`moved`: 503 its ears, 403 its eyelids), each one's move for each (its
+ * ears', its blink's: x, y, z), and its ink's vertices that are at one of them (`ink`: the ink's vertex, then which of `moved`)
+ */
+type FaceShape = { moved: Int32Array; ears: Float32Array; blink: Float32Array; ink: Int32Array }
+/** (item 1720) a cat's own: its vertices and its ink's (each its own copy of the shape's), as they are at rest, and how far back its ears
+ * are and its eyes shut as they're drawn now */
+type FaceMoves = { shape: FaceShape; pos: THREE.BufferAttribute; rest: ArrayLike<number>; inkPos: THREE.BufferAttribute; inkRest: ArrayLike<number>
+  ears: number; blink: number }
+function faceShape(cat: THREE.SkinnedMesh, g: THREE.BufferGeometry, ink: THREE.BufferGeometry): FaceShape | null {
+  const dict = cat.morphTargetDictionary, mp = g.morphAttributes.position
+  if (!dict || !mp || dict.ears === undefined || dict.blink === undefined) return null
+  const e = mp[dict.ears].array, b = mp[dict.blink].array, n = g.getAttribute('position').count
+  const moved: number[] = []
+  for (let i = 0; i < n; i++) if (Math.abs(e[i * 3]) + Math.abs(e[i * 3 + 1]) + Math.abs(e[i * 3 + 2]) + Math.abs(b[i * 3]) + Math.abs(b[i * 3 + 1]) + Math.abs(b[i * 3 + 2]) > 1e-7) moved.push(i)
+  const ears = new Float32Array(moved.length * 3), blink = new Float32Array(moved.length * 3)
+  const pos = g.getAttribute('position'), key = (x: number, y: number, z: number) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`
+  const at = new Map<string, number>()
+  moved.forEach((i, k) => {
+    for (let c = 0; c < 3; c++) { ears[k * 3 + c] = e[i * 3 + c]; blink[k * 3 + c] = b[i * 3 + c] }
+    at.set(key(pos.getX(i), pos.getY(i), pos.getZ(i)), k)
+  })
+  // (its ink welded from its body's vertices: each of its at the place of one that moves, moved as that one is)
+  const ip = ink.getAttribute('position'), pairs: number[] = []
+  for (let j = 0; j < ip.count; j++) { const k = at.get(key(ip.getX(j), ip.getY(j), ip.getZ(j))); if (k !== undefined) pairs.push(j, k) }
+  return { moved: Int32Array.from(moved), ears, blink, ink: Int32Array.from(pairs) }
+}
+/** (item 1720) a geometry of its own for one cat: the shape's, its vertices' places its own copy (the rest shared) */
+function ownCopy(g: THREE.BufferGeometry) {
+  const o = new THREE.BufferGeometry()
+  for (const k in g.attributes) o.setAttribute(k, k === 'position' ? (g.attributes[k] as THREE.BufferAttribute).clone() : g.attributes[k])
+  o.setIndex(g.getIndex())
+  return o
+}
+/** (item 1720) its ears `ears` of the way laid back and its eyes `blink` of the way shut (0..1 each): its vertices moved so, only as they
+ * change (none while they're as they were) */
+export function faceOn(fig: Figure, ears: number, blink: number) {
+  const f = fig.face
+  if (!f) return
+  if (ears < 0.003) ears = 0
+  if (blink < 0.003) blink = 0
+  if (Math.abs(ears - f.ears) < 0.003 && Math.abs(blink - f.blink) < 0.003 && (ears > 0 || f.ears === 0) && (blink > 0 || f.blink === 0)) return
+  f.ears = ears; f.blink = blink
+  const S = f.shape, m = S.moved, out = f.pos.array as Float32Array, rest = f.rest
+  for (let k = 0; k < m.length; k++) {
+    const i = m[k] * 3, j = k * 3
+    out[i] = rest[i] + ears * S.ears[j] + blink * S.blink[j]
+    out[i + 1] = rest[i + 1] + ears * S.ears[j + 1] + blink * S.blink[j + 1]
+    out[i + 2] = rest[i + 2] + ears * S.ears[j + 2] + blink * S.blink[j + 2]
+  }
+  f.pos.needsUpdate = true
+  const io = f.inkPos.array as Float32Array, ir = f.inkRest
+  for (let q = 0; q < S.ink.length; q += 2) {
+    const i = S.ink[q] * 3, j = S.ink[q + 1] * 3
+    io[i] = ir[i] + ears * S.ears[j] + blink * S.blink[j]
+    io[i + 1] = ir[i + 1] + ears * S.ears[j + 1] + blink * S.blink[j + 1]
+    io[i + 2] = ir[i + 2] + ears * S.ears[j + 2] + blink * S.blink[j + 2]
+  }
+  f.inkPos.needsUpdate = true
+}
+/** (item 1720) a cat's own geometries let go (the shape's shared ones kept) */
+export function dropFace(fig: Figure) {
+  if (!fig.face) return
+  fig.body.geometry.dispose()
+  fig.ink?.geometry.dispose()
+}
+/** (item 1720) crouched low, frightened: its body down on its legs bent under it (as crouch), its head drawn in low over its forepaws */
+const LOW = { bx: 0.12, f1: 0.75, f2: -2.0, b1: -0.791, b2: 1.101, b3: -0.837, hx: 0.3, t1x: -0.75, t2x: 0.1, t3x: 0.15 }
+/**
+ * (item 1720) frightened by thunder, laid over what it's doing: its fur on end; down low (its legs under it, not as it runs: its run's own),
+ * its head drawn in low and its tail down close behind it, as far as it's pressed down (`f.low`)
+ */
+export function frightOver(p: Pose, f: Fright, legs: boolean) {
+  p.puff = Math.max(p.puff, f.puff)
+  const k = f.low
+  if (k <= 0) return
+  const mix = (a: number, b: number) => a + (b - a) * k
+  if (legs) {
+    p.bx = mix(p.bx, LOW.bx)
+    p.fl1 = mix(p.fl1, LOW.f1); p.fr1 = mix(p.fr1, LOW.f1); p.fl2 = mix(p.fl2, LOW.f2); p.fr2 = mix(p.fr2, LOW.f2)
+    p.bl1 = mix(p.bl1, LOW.b1); p.br1 = mix(p.br1, LOW.b1); p.bl2 = mix(p.bl2, LOW.b2); p.br2 = mix(p.br2, LOW.b2)
+    p.bl3 = mix(p.bl3, LOW.b3); p.br3 = mix(p.br3, LOW.b3)
+    p.frz = mix(p.frz, 0)
+  }
+  p.hx = mix(p.hx, LOW.hx); p.nx = mix(p.nx, 0)
+  p.t1x = mix(p.t1x, LOW.t1x); p.t2x = mix(p.t2x, LOW.t2x); p.t3x = mix(p.t3x, LOW.t3x)
+}
+/** (item 1720) how high it jumps at the crack (the floor's units: a quarter of its height) */
+const FRIGHT_HOP = 0.09 * CAT_SCALE
 const SHAPES = new WeakMap<THREE.Object3D, Shape>()
 function shapeOf(src: THREE.Group): Shape {
   const had = SHAPES.get(src)
@@ -742,6 +835,7 @@ function shapeOf(src: THREE.Group): Shape {
   const ink = mergeVertices(body, 1e-5)
   ink.computeVertexNormals()
   body.dispose()
+  const face = faceShape(cat, g, ink)
   const rest = {} as Record<BoneName, THREE.Vector3>
   for (const b of BONES) rest[b] = at(`Pivot${b}`)
   measureLegs(rest)
@@ -818,7 +912,7 @@ function shapeOf(src: THREE.Group): Shape {
   if (!Number.isFinite(scruff.y)) scruff.copy(rest.Neck)
   scruff.sub(rest.Neck)
   const coat = (cat.material as THREE.MeshStandardMaterial).map
-  const shape = { geo, ink, coat, rest, soles, crown: at('CatCrown').sub(rest.Head), back: at('CatBack').sub(rest.Body), box, hull, belly, scruff }
+  const shape = { face, geo, ink, coat, rest, soles, crown: at('CatCrown').sub(rest.Head), back: at('CatBack').sub(rest.Body), box, hull, belly, scruff }
   SHAPES.set(src, shape)
   return shape
 }
@@ -846,11 +940,16 @@ export function makeFigure(gltf: { scene: THREE.Group }): Figure {
   // (dithered from the start (alphaHash), as the people are: a fade then only moves its opacity, no program made again)
   const mat = paintable(new THREE.MeshToonMaterial({ color: '#ffffff', map: coat, gradientMap, alphaHash: true }))
   mat.name = 'StrayCat'
-  const mesh = new THREE.SkinnedMesh(shape.geo, mat)
+  // (item 1720: its own vertices (its ears and eyes moved on them: faceOn), the rest shared with the shape)
+  const geo = shape.face ? ownCopy(shape.geo) : shape.geo, inkGeo = shape.face ? ownCopy(shape.ink) : shape.ink
+  const face: FaceMoves | null = shape.face ? { shape: shape.face, pos: geo.getAttribute('position') as THREE.BufferAttribute,
+    rest: shape.geo.getAttribute('position').array, inkPos: inkGeo.getAttribute('position') as THREE.BufferAttribute,
+    inkRest: shape.ink.getAttribute('position').array, ears: 0, blink: 0 } : null
+  const mesh = new THREE.SkinnedMesh(geo, mat)
   mesh.raycast = () => {}
   mesh.castShadow = false
   root.add(mesh)
-  const ink = new THREE.SkinnedMesh(shape.ink, catHull())
+  const ink = new THREE.SkinnedMesh(inkGeo, catHull())
   ink.raycast = () => {}
   ink.userData.inked = true
   root.add(ink)
@@ -879,7 +978,7 @@ export function makeFigure(gltf: { scene: THREE.Group }): Figure {
   // (item 1367: turned to its heading first, then pitched (a leap), then over about its length (a roll))
   root.rotation.order = 'YXZ'
   root.visible = false
-  return { root, bones, rest, mat, ink, hit, blob, soles: shape.soles, crown: shape.crown, back: shape.back, hull: shape.hull, belly: shape.belly,
+  return { face, root, bones, rest, mat, ink, hit, blob, soles: shape.soles, crown: shape.crown, back: shape.back, hull: shape.hull, belly: shape.belly,
     scruff: shape.scruff, body: mesh }
 }
 /** (item 1222) its coat: its own part of the picture they share (scripts/stray-cat.mjs: four side by side, each COAT_PX of its COAT_CELL,
@@ -923,7 +1022,10 @@ type Run = { v: CatVisit; pts: THREE.Vector2[]; cum: number[]; total: number; st
   /** (item 1680) the owner come out to stroke it (CAT_PET.coming): how long it's waited for him and been stroked (s), which way along the
    * strip he crouches (+1 its +x side), how long since it last pushed its head up into his hand (s), the stroke it last saw begun, its chirp's
    * pitch; null while he isn't */
-  pet: { t: number; k: 1 | -1; bunt: number; seen: number; pitch: number } | null }
+  pet: { t: number; k: 1 | -1; bunt: number; seen: number; pitch: number } | null
+  /** (item 1720) frightened by a near clap of thunder: when it heard it (performance.now(), ms: a moment after the crack, its own), whether
+   * it's run for cover yet; null when it isn't */
+  fright: { at: number; ran: boolean } | null }
 /** (item 1376) taken up by its scruff in the player's hand, carried hanging from it and let down again: what's going on and how long it's
  * been (s: taken up and held, from its taking up, and let down, by the hand's own time; landed, its shake and its lick at its shoulder by
  * its own); the pointer held down still and where it is (the page's px); the height the hand moves at (the floor's frame) and its scruff's
@@ -1186,7 +1288,10 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
   useMemo(() => fishOnPlate(fishGltf.scene, 0, new THREE.Vector3(), new THREE.Quaternion()), [fishGltf])
   // (made as the shop loads: its program then, not when the first one comes by)
   useEffect(() => { warmLater(fig.root) }, [fig])
-  useEffect(() => () => { fig.mat.dispose(); fig.mat.map?.dispose(); fig.hit.geometry.dispose(); CATS_OUT.visit = false }, [fig])
+  useEffect(() => () => { fig.mat.dispose(); fig.mat.map?.dispose(); fig.hit.geometry.dispose(); dropFace(fig); CATS_OUT.visit = false }, [fig])
+  // (item 1720: the last near clap of thunder it's heard (scene/effects/lightning's THUNDER_JOLT.n): none from before it came); its fright now)
+  const joltSeen = useRef(THUNDER_JOLT.n)
+  const fright = useRef<Fright>(frightAt(-1))
   const run = useRef<Run | null>(null)
   const nextAt = useRef<number | null>(null)
   const pose = useRef<Pose>(zero())
@@ -1402,7 +1507,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     CAT_FEED.visits += 1
     const r: Run = { v, pts: [], cum: [], total: 0, stopAt: [], next: 0, s: 0, dir: 1, doing: wetWay ? 'trot' : 'walk', stop: null, t: 0, waited: 0, trotT: 0,
       yaw: 0, ph: 0, lookAt: null, beg: null, off: 0, shelter: wetWay?.under ? shelterOf(wetWay.face) : null, hurry: !!wetWay, bolt: 9, pace: 1, fadeIn: true,
-      fadeOut: true, romp: null, gk: false, gkT: 9, perch: null, play: null, turnZ: 0, pitch: 0, rollSide: 1, lift: null, pet: null }
+      fadeOut: true, romp: null, gk: false, gkT: 9, perch: null, play: null, turnZ: 0, pitch: 0, rollSide: 1, lift: null, pet: null, fright: null }
     setWay(r, way.pts, true, !wetWay?.under, way.stopAt)
     // (item 1367: now and then a stretch of its way at a run, clear of its stops (catPlay's catRomp); none hurrying through the rain)
     if (!wetWay) r.romp = catRomp(Math.random, r.total, r.stopAt.map((at, i) => stopSpan(r.v.stops[i]?.kind, at)), FADE_LEN)
@@ -1874,6 +1979,17 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     r.t += dt
     r.bolt += dt
     r.gkT += dt
+    // (item 1720: a near clap of thunder: it jumps at it a moment after, whatever it's doing (taken up, being fed, stroked: its ears, eyes and
+    // fur, there); a while after, over)
+    const nowMs = performance.now()
+    if (THUNDER_JOLT.n !== joltSeen.current) {
+      joltSeen.current = THUNDER_JOLT.n
+      if (nowMs < THUNDER_JOLT.at + 500) r.fright = { at: THUNDER_JOLT.at + 60 + Math.random() * 120, ran: false }
+    }
+    const ft = r.fright ? (nowMs - r.fright.at) / 1000 : -1
+    if (r.fright && ft > FRIGHT.calm + 2) r.fright = null
+    const fr = frightAt(ft, fright.current)
+    faceOn(fig, fr.ears, fr.blink)
     // (item 1376: taken up in the player's hand: that, and nothing else, till it's down and on its way again (let go before the frame came,
     // not taken up))
     if (took.current && !r.lift) { took.current = false; if (hand.current.on) takeUp(r, three.camera) }
@@ -1905,6 +2021,14 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     // (item 1281: caught out in the rain: off at its trot to the nearest cover; not while it's being fed (through that first, once begun))
     // (item 1680: nor while he's come out to stroke it: it waits for that)
     if (wt.on && !aloft && !r.hurry && !r.shelter && !(r.beg && r.beg.stage !== 'call') && !r.pet) takeCover(r)
+    // (item 1720: frightened, a moment after the crack: off at its dash to the nearest cover (the eave, or round a corner and away); up on the
+    // dumpster, off it first; already on its way there or under the eave, a dash on / pressed low there; being fed or stroked, it stays by him
+    // (off once he's done, if it's still frightened)
+    if (r.fright && !r.fright.ran && frightRuns(ft)) {
+      if (aloft) { if (r.perch) r.perch.shoo = true }
+      else if (r.shelter || r.hurry) { r.fright.ran = true; if (r.doing === 'trot') r.trotT = 2.0 }
+      else if (!r.pet && !(r.beg && r.beg.stage !== 'call')) { r.fright.ran = true; takeCover(r); r.trotT = 2.0; r.bolt = 0; r.perch = null; r.play = null }
+    }
     pointAt(r, r.s, tmp.a, tmp.d)
     const heading = { x: tmp.d.x * r.dir, z: tmp.d.y * r.dir }
     // (item 1680: the owner come out to stroke it, this visit: it stops where it is, turned to where he'll crouch, and waits for him, minding no
@@ -2044,7 +2168,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       const sh = r.shelter
       sh.t += dt
       if (sh.stage === 'turn') r.ph = (r.ph + dt * 1.6) % 1
-      const next = shelterNext(sh.stage, { t: sh.t, there: true, wet: wt.on, dryFor: wt.dry, most: sh.most })
+      const next = shelterNext(sh.stage, { t: sh.t, there: true, wet: wt.on, dryFor: wt.dry, most: sh.most, calm: r.fright ? frightCalmIn(ft) : 0 })
       if (next === 'out' || next === 'leave') {
         setWay(r, wayFromShelter(street, sh.face), false, true)
         r.shelter = null; r.hurry = next === 'leave'; r.doing = r.hurry ? 'trot' : 'walk'; r.pace = r.hurry ? 1 : OUT_PACE
@@ -2103,7 +2227,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (!CAT_PET.coming) {
       const stopOk = r.doing !== 'stop' || r.stop?.kind === 'sit' || r.stop?.kind === 'sniff' || r.stop?.kind === 'groom'
       const front = Math.abs(tmp.a.y - street.laneZ) < 0.02 && tmp.a.x >= street.sideX[0] + street.round && tmp.a.x <= street.sideX[1] - street.round
-      let ok = front && stopOk && r.doing !== 'trot' && r.doing !== 'shelter' && !r.beg && !r.perch && !r.play && !r.shelter && !r.hurry && !wt.on
+      let ok = front && stopOk && r.doing !== 'trot' && r.doing !== 'shelter' && !r.beg && !r.perch && !r.play && !r.shelter && !r.hurry && !wt.on && !r.fright
         && Math.abs(r.off) < 1e-5 && r.s > FADE_LEN && r.total - r.s > FADE_LEN && !CAT_FEED.call && !CAT_FEED.down
       if (ok && root.parent) {
         root.parent.updateWorldMatrix(true, false)
@@ -2249,10 +2373,14 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     else if (r.stop?.kind === 'groom') groom(p, r.t)
     else if (r.stop?.kind === 'sit') sit(p, 0.25 * Math.sin(r.t * 0.5), r.t)
     else stand(p, lookYaw(null), r.t)
+    // (item 1720: frightened: pressed low, its fur on end, laid over what it's doing (its legs too, but not running, rolling or on the dumpster))
+    if (fr.low > 0 || fr.puff > 0) frightOver(p, fr, !(r.doing === 'walk' || r.doing === 'trot') && !rl && !pc)
     const cur = pose.current
     // (item 1367: leaping, landing, pouncing, batting, rolling: quick, its legs and hips too (eased as slowly as sitting down, they lagged it))
     const quick = (!!pc && pc.stage !== 'perch' && pc.stage !== 'eye') || (!!pl && pl.beat !== 'spot' && pl.beat !== 'watch') || !!rl
     easePose(cur, p, dt, quick ? 16 : 5)
+    // (item 1720: its fur up at once at the crack (eased slowly as it goes down again))
+    if (fr.puff > cur.puff) cur.puff = fr.puff
     // (item 1281: shaking the wet off: the shake laid over the pose it's eased to)
     if (r.doing === 'shelter' && r.shelter?.stage === 'shake') {
       const sp = Object.assign(shown.current, cur)
@@ -2289,6 +2417,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     else if ((pc && onLids(pc.stage)) || turned) root.position.y = standOn(fig, th, tz, px, pz, r.yaw, under)
     if (pl) root.position.y += pl.air
     if (r.doing === 'walk' && r.gk === 'gallop') root.position.y += CAT_SCALE * GAIT.air
+    // (item 1720: its jump at the crack)
+    if (fr.hop > 0 && !turned && !flying) root.position.y += FRIGHT_HOP * fr.hop
     const bl = fig.blob
     RQ.setFromEuler(RE.set(-th, 0, tz, 'YXZ')).invert()
     bl.quaternion.copy(RQ)

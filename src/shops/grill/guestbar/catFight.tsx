@@ -42,8 +42,10 @@ import { CAT_FIGHT, nameOver } from '@/shops/grill/bar'
 import { growlSound, hissSound, poofSound, screechSound, thwackSound, yowlSound } from '@/shops/grill/sounds/catSound'
 import { drawBrawl, hideBrawl, inBrawl, makeBrawlDraw, placeInBrawl, type Basis } from './catBrawl'
 import { CATS_OUT, CAT_SCALE, CAT_TIP_TITLE, CAT_URL, COAT_NAME, CREEP_STRIDE, DASH, DASH_S, FADE_LEN, KEYS, STRIDE, TROT, TROT_STRIDE, WALK, coatOn, gait,
-  groundUnder, crouch, makeFigure, posed, zero, type CatStone, type Figure, type Pose } from './strayCat'
+  groundUnder, crouch, dropFace, faceOn, makeFigure, posed, zero, type CatStone, type Figure, type Pose } from './strayCat'
 import { RAIN_NOW } from './shopFront'
+import { THUNDER_JOLT } from '@/scene/effects/lightning'
+import { frightAt } from '@/game/world/catFright'
 
 /** its pace stalking the other (the street's units a second), and how far a stalk's whole round of steps carries it */
 const STALK = WALK * 0.55, STALK_STRIDE = STRIDE * 0.8
@@ -311,7 +313,7 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
   const gltf = useGLTF(CAT_URL) as unknown as { scene: THREE.Group }
   const figs = useMemo(() => [makeFigure(gltf), makeFigure(gltf)] as const, [gltf])
   useEffect(() => { for (const f of figs) warmLater(f.root) }, [figs])
-  useEffect(() => () => { for (const f of figs) { f.mat.dispose(); f.mat.map?.dispose(); f.hit.geometry.dispose() } CATS_OUT.fight = false; CAT_FIGHT.on = false }, [figs])
+  useEffect(() => () => { for (const f of figs) { f.mat.dispose(); f.mat.map?.dispose(); f.hit.geometry.dispose(); dropFace(f) } CATS_OUT.fight = false; CAT_FIGHT.on = false }, [figs])
   // (item 1705: the brawl's cloud and marks, made as the shop loads and kept in the scene (none drawn till one bursts))
   const brawl = useMemo(makeBrawlDraw, [])
   useEffect(() => { warmLater(brawl.group) }, [brawl])
@@ -319,6 +321,11 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
   const fight = useRef<Fight | null>(null)
   const nextAt = useRef<number | null>(null)
   const wet = useRef(false)
+  // (item 1720: the last near clap of thunder heard (scene/effects/lightning's THUNDER_JOLT.n), and when the two jumped at it (performance.now(),
+  // ms; none yet: -1e9): it breaks them up, each off at its dash, its ears back; their fright then)
+  const joltSeen = useRef(THUNDER_JOLT.n)
+  const joltAt = useRef(-1e9)
+  const fr = useRef(frightAt(-1))
   const people = useRef<CatPoint[]>([])
   const looked = useRef(0)
   const tips = useRef([nameOver(CAT_TIP_TITLE, fightHint('chatora')), nameOver(CAT_TIP_TITLE, fightHint('kijitora'))])
@@ -413,6 +420,7 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
   }
   const end = (now: number) => {
     fight.current = null
+    joltAt.current = -1e9
     hideBrawl(brawl)
     CAT_FIGHT.on = false
     for (const f of figs) { f.root.visible = false; f.hit.raycast = () => {} }
@@ -498,12 +506,20 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
       }
     }
     const c0 = f.cats[0], c1 = f.cats[1]
+    // (item 1720: a near clap of thunder while they're out: both jump at it, a moment after the crack)
+    const nowMs = performance.now()
+    if (THUNDER_JOLT.n !== joltSeen.current) {
+      joltSeen.current = THUNDER_JOLT.n
+      if (nowMs < THUNDER_JOLT.at + 500) joltAt.current = THUNDER_JOLT.at + 60 + Math.random() * 120
+    }
+    const jf = frightAt((nowMs - joltAt.current) / 1000, fr.current)
+    for (const fg of figs) faceOn(fg, jf.ears, jf.blink)
     // (someone near either of them, out on the street: it's off)
     if (!f.broken) {
       tmp.live.length = 0
       for (let i = 0; i < 2; i++) if (!f.cats[i].gone && f.cats[i].s > 0) { where(f.cats[i], i, tmp.a); tmp.at[i].x = tmp.a.x; tmp.at[i].z = tmp.a.y; tmp.live.push(tmp.at[i]) }
-      // (item 1281: or the rain comes on: each off out of it as from someone near)
-      if (fightBroken(tmp.live, people.current) || wet.current) breakUp(f)
+      // (item 1281: or the rain comes on: each off out of it as from someone near; item 1720: or a near clap of thunder, a moment after it)
+      if (fightBroken(tmp.live, people.current) || wet.current || (joltAt.current > 0 && performance.now() >= joltAt.current)) breakUp(f)
     }
     // ---- their stand-off and fight, once both are at their places
     if (!f.broken && f.t < 0 && c0.doing === 'hold' && c1.doing === 'hold') {
@@ -740,6 +756,8 @@ export const CatFight = memo(function CatFight({ street, ground, stone }: { stre
       let strike: Strike = null
       // (its fur settling as it goes: before its steps are worked out (item 1240: in its body's size, gait))
       if (c.doing === 'flee' || c.doing === 'leave' || (c.doing === 'chase' && c.t >= CHASE_AFTER)) p.puff = Math.max(0, 0.8 - c.t / 4)
+      // (item 1720: its fur on end at the crack)
+      p.puff = Math.max(p.puff, jf.puff)
       if (c.doing === 'walk' || (c.doing === 'chase' && c.t >= CHASE_AFTER)) gait(p, c.ph, c.doing === 'chase', c.t)
       else if (c.doing === 'stalk') stalk(p, c.ph, c.t)
       else if (c.doing === 'wait') { standBy(p); alive(p, c, c.t, 0.15, 0, 0.5) }

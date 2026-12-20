@@ -336,8 +336,10 @@ export function planRainVisit(rnd: () => number, st: CatStreet): { v: CatVisit; 
 export type ShelterStage = 'go' | 'turn' | 'shake' | 'sit' | 'peek'
 /** its next, from how long it's been at this one (`t`, s), whether it's there yet, whether it's raining (catWet) and how long it hasn't been,
  * and how long it'll sit it out at most: on to the next, or 'out' (the rain over: out slowly, on its way) or 'leave' (had enough, and it's
- * still coming down: on through it at a trot) */
-export function shelterNext(stage: ShelterStage, s: { t: number; there: boolean; wet: boolean; dryFor: number; most: number }): ShelterStage | 'out' | 'leave' {
+ * still coming down: on through it at a trot); (item 1720) frightened by thunder (`calm`: how long more, s: game/world/catFright), it
+ * sits it out pressed low however dry it is or long it's been, and looks out only once that's over */
+export function shelterNext(stage: ShelterStage, s: { t: number; there: boolean; wet: boolean; dryFor: number; most: number; calm?: number }): ShelterStage | 'out' | 'leave' {
+  if ((s.calm ?? 0) > 0 && (stage === 'sit' || stage === 'peek')) return 'sit'
   if (stage === 'go') return s.there ? 'turn' : 'go'
   if (stage === 'turn') return s.t >= TURN_S ? 'shake' : 'turn'
   if (stage === 'shake') return s.t >= SHAKE_S ? 'sit' : 'shake'
