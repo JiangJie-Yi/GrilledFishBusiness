@@ -2,6 +2,7 @@
 // the spot with WebAudio as the room's others are (restroomSound.ts): its window's little wooden door swung open and shut, a match struck
 // (a rasp along the striker, the head flaring with a hiss), and a breath blowing the flame out. Each as loud as the lantern's near the view,
 // off to its side; all of them only as the door's swung or the match is struck there, by the owner or the player's hand, never on their own.
+// (Item 1652) the matchbox kept in it: its card drawer slid out and back, the box set down on the stone.
 
 import * as THREE from 'three'
 import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
@@ -83,4 +84,34 @@ export function snuffSound(at: THREE.Vector3) {
   const puff = burst(a, 0.32, (x) => Math.min(1, x * 5) * (1 - x) ** 1.3, 0.55, 'candle-puff')
   const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 650; bp.Q.value = 0.7
   puff.connect(bp).connect(o); puff.start(t)
+}
+
+/** (item 1652) the matchbox's drawer slid out of its sleeve (card on card: a short papery hush, rising) or pushed back in (shorter, ending in a
+ * soft tick as it's home) */
+export function drawerSound(at: THREE.Vector3, opening: boolean) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate(`match-drawer${opening ? 1 : 0}`, 200)) return
+  const t = a.currentTime, o = out(a, 0.16 * near, pan), len = opening ? 0.2 : 0.13
+  const hush = burst(a, len, (x) => Math.min(1, x * 4) * (1 - x) ** 0.8, 0.3, opening ? 'drawer-out' : 'drawer-in')
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9
+  bp.frequency.setValueAtTime(opening ? 1500 : 1900, t); bp.frequency.linearRampToValueAtTime(opening ? 2300 : 1500, t + len)
+  hush.connect(bp).connect(o); hush.start(t)
+  if (!opening) {
+    const k = burst(a, 0.015, (x) => (1 - x) ** 2, 0.25, 'drawer-tick')
+    const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200
+    const g = a.createGain(); g.gain.value = 0.6
+    k.connect(hp).connect(g).connect(o); k.start(t + len - 0.01)
+  }
+}
+
+/** (item 1652) the matchbox (or a candle) set down on the fire box's stone floor: a small dull tap */
+export function boxSetSound(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('match-box-set', 150)) return
+  const t = a.currentTime, o = out(a, 0.2 * near, pan)
+  const k = burst(a, 0.04, (x) => (1 - x) ** 3, 0.45, 'box-tap')
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100
+  k.connect(lp).connect(o); k.start(t)
 }
