@@ -791,9 +791,15 @@ fin(k_, "BossKnot", M["tenugui"])
 # (a woman cook's bun is where its corners would lie: the knot alone, over the bun (they were in it))
 for k, sd in enumerate(() if SNUG and FEMALE else (-1, 1)):
     pts, outs = [], []
-    for i in range(3):
-        t = i / 2
-        if SNUG:
+    for i in range(4 if OWN_BAND else 3):
+        t = i / (3 if OWN_BAND else 2)
+        if OWN_BAND:
+            # (item 1731, the owner's 「頭巾有Bug記得要調一下」 (a shot from behind him: the knot a little block low on his hair, apart from the
+            # band, its two ends flared out in a V standing off his hair): from under the knot on his band straight down the back of his head,
+            # a little apart, lying on his hair (1.2 cm off his head; their underside 4 mm over it), 12 cm long)
+            q = head_at(math.pi + sd * (0.06 + 0.1 * t), band_e(math.pi) - 0.17 - 0.33 * t, 0.016)
+            pts.append(q); outs.append((q - C).normalized())
+        elif SNUG:
             # (on the head, 1.4 cm out (over the hair), from under the knot down and a little apart)
             q = head_at(math.pi + sd * (0.07 + 0.09 * t), 0.13 - 0.2 * t, 0.014)
             pts.append(q); outs.append((q - C).normalized())
