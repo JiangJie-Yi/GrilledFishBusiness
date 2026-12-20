@@ -158,7 +158,9 @@ def tris(objs):
 # ---------------------------------------------------------------------------------------------------------------------------------------
 CAM_YAW, CAM_PITCH = math.radians(125), math.radians(45)
 D, U, R = frame_of(V(-math.sin(CAM_YAW) * math.cos(CAM_PITCH), -math.sin(CAM_PITCH), math.cos(CAM_YAW) * math.cos(CAM_PITCH)))
-BODY_R, BODY_L, BEZEL = 0.0205, 0.105, 0.008
+# (item 1667, the owner's 「監視器的長度做短一些。」: its length seven tenths of what it was (0.105 long, its black ring 0.008), its round,
+# its lens and its bracket as they were)
+BODY_R, BODY_L, BEZEL = 0.0205, 0.0735, 0.0056
 # (the boards' underside: down 0.2 for every 1 out to the street, as measured, tests/e2e/_eave2_1395.mjs; the way out of it, down)
 SOFFIT = V(0, -1, -0.2).normalized()
 # (the collar's middle under the plate: the body under the gable board's foot, 4.5 cm down, seen from the street)
@@ -178,11 +180,13 @@ cam.append(prism("CamBezel", M["black"], circle(BODY_R, 12, math.pi / 12), ring0
 cam.append(disc("CamGlass", M["glass"], front, R, U, BODY_R, 12, math.pi / 12))
 cam.append(disc("CamLens", M["lens"], front + D * 0.0012, R, U, 0.0062, 8))
 cam.append(annulus("CamIR", M["ir"], front + D * 0.0008, R, U, 0.0084, 0.0132, 8, math.pi / 8))
-# (the hood: a shell over the top two fifths of the round, 2 mm off the body, from near its back to 2.2 cm on past its front)
+# (the hood: a shell over the top two fifths of the round, 2 mm off the body, from near its back (HOOD_IN in from it) to HOOD_OUT on past its
+# front; item 1667: seven tenths of the 1.2 and 2.2 cm they were, with the body)
 HOOD_R0, HOOD_R1, HOOD_A, HOOD_N = BODY_R + 0.002, BODY_R + 0.0042, (math.radians(22), math.radians(158)), 4
+HOOD_IN, HOOD_OUT = 0.0084, 0.0154
 def hood(bm, vert):
     a0, a1 = HOOD_A
-    s0, s1 = -BODY_L / 2 + 0.012, BODY_L / 2 + 0.022
+    s0, s1 = -BODY_L / 2 + HOOD_IN, BODY_L / 2 + HOOD_OUT
     ring = lambda r, s: [vert(C + D * s + R * (r * math.cos(a0 + (a1 - a0) * k / HOOD_N)) + U * (r * math.sin(a0 + (a1 - a0) * k / HOOD_N))) for k in range(HOOD_N + 1)]
     ob, of, ib, inf = ring(HOOD_R1, s0), ring(HOOD_R1, s1), ring(HOOD_R0, s0), ring(HOOD_R0, s1)
     for k in range(HOOD_N):
