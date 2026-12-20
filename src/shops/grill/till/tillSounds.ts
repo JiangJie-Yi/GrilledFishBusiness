@@ -1,6 +1,6 @@
 // The counter's sounds besides the register's own (cashRegister's beep and chime), item 1409: an invoice coming out of a printer, one torn off
 // it, the scanner reading a barcode, a card gone through, the tablet's glass touched; the stand's drawers' locks and their key (items 1399,
-// 1589). Their noise from the shop's bank of takes (sounds/noiseBank).
+// 1589), a locked drawer tugged (item 1637). Their noise from the shop's bank of takes (sounds/noiseBank).
 import type * as THREE from 'three'
 import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
 import { noiseBuffer } from '@/shops/grill/sounds/noiseBank'
@@ -127,6 +127,17 @@ export function boltSound(p: THREE.Vector3, locking: boolean) {
     const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.6)
     tock(ac, to, 'plug', 4200, 520, 0.5, t)
     tock(ac, to, 'bolt', locking ? 1900 : 2500, locking ? 230 : 300, 1, t + 0.12)
+  } catch { /* (no sound to be had) */ }
+}
+/** (item 1637) a locked drawer tugged: it gives a hair and its bolt stops it, twice, the second softer (a dull wooden knock, the bolt's
+ * steel in it) */
+export function rattleSound(p: THREE.Vector3) {
+  const h = ear(p)
+  if (!h || !gate('till-rattle', 150)) return
+  try {
+    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.6)
+    tock(ac, to, 'rattle', 1500, 150, 0.9, t)
+    tock(ac, to, 'rattle', 1700, 170, 0.6, t + 0.13)
   } catch { /* (no sound to be had) */ }
 }
 /** (item 1589) two keys knocking together on their ring: a tick, and a few high partials, not in tune with each other, dying fast */

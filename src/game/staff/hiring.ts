@@ -4,8 +4,10 @@
 // then one asks too much.
 import { BACKGROUNDS, INTRO, JP_GIVEN, JP_SURNAMES, PAY, TO_JA, TRAITS, TW_GIVEN, TW_SURNAMES } from '@/data/people'
 import { DISHES } from '@/data/menu'
-import { fair, SKILLS, TIER_ODDS, type Look, type Role, type SkillId, type Tier, type Worker } from '@/data/staff'
+import { fair, hireWant, SKILLS, TIER_ODDS, type Job, type Look, type Role, type SkillId, type Tier, type Worker } from '@/data/staff'
 import { MIN_WAGE } from '@/data/osaka'
+import { atCounter, counterFits, counterShift } from './counterCrew'
+import type { Shift } from './shifts'
 
 export type Rand = () => number
 
@@ -163,6 +165,28 @@ export function pickHires(people: Worker[], roles: { role: Role; max: number }[]
     out.push(...open.slice(0, Math.max(0, r.max - have)))
   }
   return out
+}
+
+/**
+ * (item 1666, the owner's 「自動模式下也得補掌櫃」) whom the one-click hiring and the auto-run take on, `hired` those taken on already (with their
+ * shifts): each job's best value up to its share (data/staff's hireWant: the manager one), those at the counter only with room for them beside those
+ * there (game/staff/counterCrew: two a shift, the cashiers' and the manager's together). The cashiers first, each on a shift as a new hand's is
+ * given (the one of A, B short of their own job, else the other); the manager after them, with room on both (the auto-run's rota has him on both:
+ * put on one alone with the other full, it filled that one past its two; first, beside a lone cashier on both, he left a second cashier no room
+ * and that one in every day)
+ */
+export function fillHires(people: Worker[], roles: readonly Pick<Job, 'role' | 'max' | 'want' | 'hires'>[], hired: Readonly<Record<string, { shift?: Shift } | undefined>>) {
+  const picks = pickHires(people, roles.map((r) => ({ role: r.role, max: hireWant(r) })), hired)
+  const hands = people.filter((w) => atCounter(w.role) && hired[w.id]).map((w) => ({ role: w.role, shift: hired[w.id]?.shift }))
+  const on = (role: Role, k: 'A' | 'B') => hands.filter((h) => h.role === role && ((h.shift ?? 'A') === k || h.shift === 'both')).length
+  const fits = new Set<string>()
+  for (const w of [...picks.filter((x) => x.role === 'cashier'), ...picks.filter((x) => atCounter(x.role) && x.role !== 'cashier')]) {
+    const shift = w.role === 'manager' ? (counterFits(hands, 'both') ? 'both' : null) : counterShift(w.role, hands, on(w.role, 'B') < on(w.role, 'A') ? 'B' : 'A')
+    if (!shift) continue
+    hands.push({ role: w.role, shift })
+    fits.add(w.id)
+  }
+  return picks.filter((w) => !atCounter(w.role) || fits.has(w.id))
 }
 
 /** who's let go to take on someone new in a job that's full (the owner's: 雇用並替換): the weakest there by skill, speed and stamina */

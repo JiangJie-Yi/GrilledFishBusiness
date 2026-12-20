@@ -6,6 +6,8 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
+import { addFlare } from '@/scene/effects/lightFlare'
+import { FLARE, throughPaper } from '@/shops/grill/decor/lampFlares'
 import { DOOR_OPEN_S, DOOR_R, DOOR_SHUT_S, DOOR_THROUGH, doorClicked, doorKOpening, doorShown, doorShut, doorSide, doorStep, doorWantOpen, type DoorState, type DoorWalker } from '@/game/world/slideDoor'
 import { inkModel } from '@/scene/render/inkHull'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
@@ -19,6 +21,9 @@ import { paperColour, DOOR_GAP } from './lanterns'
 import { standMoved } from './doorStand'
 import { blobsAgain } from '@/scene/effects/BlobShadow'
 import { dryTile, wetTile } from './wetTiles'
+import { windNow } from './windNow'
+import { FLASH_HOLD, FLASH_NOW, lightningNow, strikeNow } from '@/scene/effects/lightning'
+import { thunderSound } from '@/shops/grill/sounds/restroomSound'
 
 /**
  * The shop's front over the way in (item 300, the owner's, 2026-11-17: 「玄關門的門改成，這樣。」「指屋頂」, after a picture of an izakaya's
@@ -35,9 +40,16 @@ useGLTF.preload(FACADE_URL)
 /** the band's little lanterns' paper (item 349, the owner's 「牌子換成一排排的燈籠」: the menu's boards gone for two rows of them): lit with
  * the door lanterns (their switch, their breath), no light of its own (rule 6); made at load, its colour all that changes */
 const LANTERN_PAPER = new THREE.MeshBasicMaterial({ toneMapped: false })
+/** (item 1712) lit, their paper lit through (decor/lampFlares' throughPaper), its ribs dark across it (their picture's, every fourteenth of
+ * its height: blender/facade.py's lantern_picture); how lit: the band's own, each frame (ShopFrontImpl) */
+const PAPER_LIT = { value: 0 }
+throughPaper(LANTERN_PAPER, PAPER_LIT, 'facade-paper-1712', 14)
+/** the band's lanterns' middles (in the front's frame, as it's drawn), from their glows on the board behind them, out to the paper's
+ * middle; each a small glow and star (decor/lampFlares' FLARE.band), lit with them */
+const bandLit = () => PAPER_LIT.value
 /** (item 385, the owner's 「燈籠要有些黃光」) the warm light the band's lanterns throw on the dark board behind them: a soft yellow halo round
  * each (blender/facade.py's FacadeLanternGlow), laid on as light (added, not painted over), as strong as they're lit */
-const LANTERN_GLOW = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0,
+export const LANTERN_GLOW = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0,
   side: THREE.DoubleSide })
 /**
  * (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」) the way in in the people's measure, with the room
@@ -101,6 +113,18 @@ function FacadeModel() {
     inkModel(r, (m) => !/Lattice|EaveTiles|Roof|Glow/.test(m.name), { width: 0.002, weld: true })
     return r
   }, [gltf])
+  // (item 1712: each of the band's lanterns' glow and star at its paper's middle: the glows' squares (one each, two triangles) told apart by
+  // what they share, their middles brought out to the papers' depth)
+  useEffect(() => {
+    obj.updateWorldMatrix(true, true)
+    const glow = obj.getObjectByName('FacadeLanternGlow') as THREE.Mesh | undefined, papers = obj.getObjectByName('FacadeLanternPapers') as THREE.Mesh | undefined
+    if (!glow || !papers) return
+    const toObj = obj.matrixWorld.clone().invert()
+    const pz = new THREE.Box3().setFromObject(papers).getCenter(new THREE.Vector3()).applyMatrix4(toObj).z
+    const offs = lanternMiddles(glow).map((p) => { p.applyMatrix4(toObj); return [p.x, p.y, pz] as THREE.Vector3Tuple })
+    const gone = offs.map((o) => addFlare(obj, FLARE.band, bandLit, o))
+    return () => { for (const g of gone) g() }
+  }, [obj])
   // (item 1611: the tiles out in the rain darker as they're wet (wetTiles, roofRain.tsx): the roof's, the end tiles', the round ends' and the
   // ridge plate's, not the timber's (the bargeboard's material is the rafters' under the eave, dry))
   useEffect(() => {
@@ -114,6 +138,32 @@ function FacadeModel() {
   }, [obj])
   return <primitive object={obj} />
 }
+/** (item 1712) the middles of a mesh's separate pieces (joined by the points their triangles share), in the scene's frame */
+function lanternMiddles(m: THREE.Mesh) {
+  const pos = m.geometry.attributes.position, idx = m.geometry.index
+  const up = Array.from({ length: pos.count }, (_, i) => i)
+  const find = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i] } return i }
+  // (points at the same place are one: a square's corners can come as copies, split by its picture's seams)
+  const at = new Map<string, number>()
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`
+    const j = at.get(key)
+    if (j === undefined) at.set(key, i)
+    else up[find(i)] = find(j)
+  }
+  if (idx) for (let t = 0; t < idx.count; t += 3) {
+    const a = find(idx.getX(t)), b = find(idx.getX(t + 1)), c = find(idx.getX(t + 2))
+    up[b] = a; up[find(c)] = a
+  }
+  const sums = new Map<number, THREE.Vector3>(), counts = new Map<number, number>(), v = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    const r = find(i)
+    if (!sums.has(r)) { sums.set(r, new THREE.Vector3()); counts.set(r, 0) }
+    sums.get(r)!.add(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld))
+    counts.set(r, counts.get(r)! + 1)
+  }
+  return [...sums].map(([r, s]) => s.divideScalar(counts.get(r)!))
+}
 function ShopFrontImpl() {
   const lit = useRef(getLights().door ? 1 : 0)
   useFrame(({ clock }, dt) => {
@@ -123,6 +173,7 @@ function ShopFrontImpl() {
     lit.current += ((getLights().door ? 1 : 0) - lit.current) * Math.min(1, tick(dt) * 7)
     const flame = 0.95 + 0.03 * Math.sin(clock.elapsedTime * 1.9)
     paperColour(LANTERN_PAPER, lit.current, flame, '#ffd88a')
+    PAPER_LIT.value = lit.current
     LANTERN_GLOW.opacity = 0.95 * lit.current * flame
   })
   return <StaticBatch><FacadeModel /></StaticBatch>
@@ -188,8 +239,13 @@ const DOOR_LOOKS: Record<string, [string, string, number]> = {
 }
 let doorSky = ''
 const DOOR_SKY_TINT = new THREE.Color(), DOOR_RAIN_TINT = new THREE.Color('#9fb0c4')
+/** (item 1707) a lightning strike's flash on the stones through the way in: its colour, and how much more of the spill it is at its height
+ * (against the spill's own: the night's 0.08); a thunderstorm's sky darkening ahead of it, the spill this much less at its darkest */
+const DOOR_FLASH_TINT = new THREE.Color('#e6eeff'), DOOR_FLASH = 0.55, DOOR_GLOOM = 0.4
 /** how hard it's raining (item 623, game/weather), eased: the light through the way in greyer and less of it, the rain heard */
 export const RAIN_NOW = { k: 0 }
+// (dev, the probes: a lightning strike now, `far` off (0 overhead .. 1 the horizon), its flash and its thunder; item 1707)
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __strike: (far = 0.5) => thunderSound(strikeNow(performance.now(), far)), __flash: FLASH_NOW, __flashHold: FLASH_HOLD })
 export function doorLight(dt = 0) {
   const s = typeof document === 'undefined' ? 'day' : document.documentElement.dataset.sky ?? 'day'
   if (s !== doorSky) {
@@ -200,8 +256,15 @@ export function doorLight(dt = 0) {
   }
   const c = getClock()
   RAIN_NOW.k += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - RAIN_NOW.k) * Math.min(1, dt * 1.5)
+  // (item 1686: and the typhoon's wind with it)
+  windNow(dt)
+  // (item 1707: and the thunderstorm's lightning, its thunder after it)
+  const now = performance.now(), hit = lightningNow(now, c)
+  if (hit) thunderSound(hit)
+  const flash = FLASH_NOW.k, through = DOOR_SHUT_LIGHT + (1 - DOOR_SHUT_LIGHT) * DOOR_OPEN.k
   DOOR_SPILL.color.copy(DOOR_SKY_TINT).lerp(DOOR_RAIN_TINT, 0.6 * RAIN_NOW.k)
-  DOOR_SPILL.opacity = doorSpillBase * (1 - 0.45 * RAIN_NOW.k) * (DOOR_SHUT_LIGHT + (1 - DOOR_SHUT_LIGHT) * DOOR_OPEN.k)
+  if (flash > 0) DOOR_SPILL.color.lerp(DOOR_FLASH_TINT, flash)
+  DOOR_SPILL.opacity = (doorSpillBase * (1 - 0.45 * RAIN_NOW.k) * (1 - DOOR_GLOOM * FLASH_NOW.gloom) + DOOR_FLASH * flash) * through
 }
 
 /**

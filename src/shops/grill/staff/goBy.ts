@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { DOOR_IN, easeOff, newPassing, PASS, passStep, straightOn, type Passing } from '@/game/staff/passBy'
 import { GAME_SPEED } from '@/scene/kit/speed'
-import { BOSS_BED, FIGURES, FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, inGenkan, toGrillScene } from '@/shops/grill/bar'
+import { BOSS_BED, FIGURES, FIRE_SHIFT, GRILL_COUNTERS, ROAST_OFFSET, GRILL_SCALE, inGenkan, toGrillScene } from '@/shops/grill/bar'
 import type { OnWay } from '@/shops/grill/guestbar/walking'
 
 /** a way as it lies in the world: each of its points (and as plain x, z) and how far along it is (the way's own measure); its measure in metres; its
@@ -106,7 +106,7 @@ function floorAt(x: number, z: number) {
   if (BOSS_BED.clear?.(V.set(x, 0, z), HALF)) return true
   const f = BOSS_BED.frame
   if (!f || !mapMade() || BOSS_BED.taken?.(V.set(x, 0, z), HALF)) return false
-  return inGenkan(GRILL_COUNTERS, f.worldToLocal(V.set(x, f.position.y, z)).add(FIRE_SHIFT).sub(GRILL_OFFSET).divideScalar(GRILL_SCALE))
+  return inGenkan(GRILL_COUNTERS, f.worldToLocal(V.set(x, f.position.y, z)).add(FIRE_SHIFT).sub(ROAST_OFFSET).divideScalar(GRILL_SCALE))
 }
 
 /** the way looked along (wayAt's) */
