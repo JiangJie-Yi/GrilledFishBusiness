@@ -24,6 +24,7 @@ import { dryTile, wetTile } from './wetTiles'
 import { windNow } from './windNow'
 import { FLASH_HOLD, FLASH_NOW, lightningNow, strikeNow } from '@/scene/effects/lightning'
 import { thunderSound } from '@/shops/grill/sounds/restroomSound'
+import { setCursor } from '@/scene/interact/cursors'
 
 /**
  * The shop's front over the way in (item 300, the owner's, 2026-11-17: 「玄關門的門改成，這樣。」「指屋頂」, after a picture of an izakaya's
@@ -71,7 +72,8 @@ function FacadeModel() {
     r.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
-      if (m.name === 'FacadePost') {
+      // (item 1668: the door's right post and the wall's end beside it (FacadePostN, FacadeWallN) as the left post: from the foot, as high)
+      if (/^Facade(Post|PostN|WallN)$/.test(m.name)) {
         const foot = new THREE.Box3().setFromObject(m).min.y, k = DOOR_TOP / FACADE_POST_TOP
         m.scale.y *= k
         m.position.y = foot + (m.position.y - foot) * k
@@ -302,6 +304,8 @@ const DOOR_WAY = { x: [DOOR_THROUGH.x - DOOR_THROUGH.on, DOOR_THROUGH.x + DOOR_T
  * the stacked leaves' edge took the side of those going through off its middle
  */
 const DOOR_NEAR = { x: [-1.1, 0.9], z: [-0.5, 1.4] }
+/** (item 1668) the street face of the front's post right of the door (blender/facade.py's FacadePostN, on the room wall's end at z 0.443) */
+const FRONT_POST_Z1 = 0.465
 /** (item 1134) who's going through it: moving to or from it at least this fast (the doorway's frame a second of the game's), or held at it
  * as it's slid open for them; and how quickly one's drawn to its middle and let go (a share a second) */
 // (item 1134, again: a weight eased at a share a second (DOOR_PULL_RATE 6) let go of in a slow frame all at once, the takeaway coming up to the
@@ -366,7 +370,8 @@ function GenkanDoorImpl() {
     // shut: where it is now is its own x on from there) and the frame's post past the moving leaf's end, to the frame's end)
     const flat = (o: THREE.Object3D | undefined) => { const b = new THREE.Box3().setFromObject(o ?? new THREE.Object3D()); return { x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z } }
     const sBox = flat(r.getObjectByName('GenkanDoorS')), nBox = flat(r.getObjectByName('GenkanDoorN')), fBox = flat(r.getObjectByName('GenkanDoorFrame'))
-    const solid = { s: sBox, n: nBox, post: { x0: nBox.x1, x1: fBox.x1, z0: fBox.z0, z1: fBox.z1 } }
+    // (item 1668: out to the front's right post's street face, standing on the wall's end out past the frame)
+    const solid = { s: sBox, n: nBox, post: { x0: nBox.x1, x1: fBox.x1, z0: fBox.z0, z1: Math.max(fBox.z1, FRONT_POST_Z1) } }
     return { obj: r, moving, leaves, lintel, pull: pull as THREE.Mesh | null, pullMid, solid }
   }, [gltf])
   useEffect(() => { DOOR_GAP.lintel = lintel }, [lintel])
@@ -530,12 +535,12 @@ function GenkanDoorImpl() {
         onPointerOver={(e: ThreeEvent<PointerEvent>) => {
           if (getEdit().on) return
           e.stopPropagation()
-          document.body.style.cursor = 'pointer'
+          setCursor(document.body, 'point')
           glowOnly(leaves)
           aimTip(e)
           setTip({ title: DOOR_TIP, hint: doorHint(st.current.opening) })
         }}
-        onPointerOut={() => { glowLeave(leaves); document.body.style.cursor = ''; setTip(null) }}
+        onPointerOut={() => { glowLeave(leaves); setCursor(document.body, ''); setTip(null) }}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           if (getEdit().on) return
           e.stopPropagation()
