@@ -6,6 +6,13 @@
 // (比照真實生活)」) the candle has a length now and burns it down as the game's clock goes, as a real one does: a new one he puts in at dusk
 // is burnt down at daybreak, shorter all the while; one put out keeps what's left. The player lights it by hand too, or puts it out: a click
 // at the lantern, the same beats as his but for his walking up and his matchbox (HAND_*); lit or put out by hand, it's seen to for the night.
+// (Item 1652, the owner's 「初次打開蠟燭會突然現行?! 應該是本來就有，然後老闆去點。如果手動的話就是打開後，旁邊有火柴盒可以點，細節要做到。」 and
+// 「火柴盒與蠟燭也是耗材之一」) a click at it now only opens its little door (HAND_OPEN): the matchbox kept on the fire box's floor beside the
+// candle is what lights it, clicked while the door waits open (HAND_LIGHT: the box taken up, its drawer pushed open, a match taken out, the
+// drawer shut, the match struck along its side, the box set down, the wick lit, the match shaken out and laid down, the door shut), or the
+// door shuts by itself. A candle burnt down is changed with the door open (his 'swap', the hand's): the stub lifted out and set aside in the
+// fire box's corner, the spare lying at its back stood up in its place: nothing comes out of nowhere. Each lighting takes a match from stock,
+// a new candle a candle (game/stock/candleStock; lightPlan): none to be had, it's not lit.
 import { DAY_MINUTES, SKIES } from './clock'
 import { CLOSE_AT } from './hours'
 
@@ -174,6 +181,7 @@ export function holdsFire(h: FireHold): boolean {
  * in to the wick (the box put away), held there till it's caught and its flame's grown, drawn out and shaken out, the door swung shut, his
  * hand brought back down */
 export type LightBeat = 'stoop' | 'reach' | 'open' | 'box' | 'strike' | 'carry' | 'catch' | 'shake' | 'close' | 'rise' | 'swap' | 'snuff'
+  | 'wait' | 'lift' | 'drawer' | 'pick' | 'set' | 'stow'
 /** beats one after the other, and each one's length (seconds) */
 export type Beats = readonly (readonly [LightBeat, number])[]
 /** (game seconds) each beat's length */
@@ -185,13 +193,26 @@ export const LIGHT_BEATS: Beats = [
 export const beatsS = (beats: Beats) => beats.reduce((s, [, d]) => s + d, 0)
 /** all of them */
 export const LIGHT_S = beatsS(LIGHT_BEATS)
+/** (item 1652) his beats with a burnt-down candle to change first: the door opened, the stub lifted out and set aside, the spare stood up in
+ * its place ('swap', his hand at the window), then his matches as ever */
+export const LIGHT_FRESH: Beats = [...LIGHT_BEATS.slice(0, 3), ['swap', 1.8], ...LIGHT_BEATS.slice(3)]
+/** (item 1652, real seconds) how long its little door waits open for the matchbox to be clicked before it's shut again by itself */
+export const HAND_WAIT = 6
 /**
- * (item 1388, real seconds: the player's hand, not the clock's) the player lighting it by hand: its little door swung open, a burnt-down
- * candle changed for a new one (`swap`: HAND_FRESH only; the old one lifted out, the new one set in), a match struck at its window (no box:
- * no one's there to hold it), carried in to the wick, held there till it's caught, drawn out and shaken out, the door swung shut
+ * (item 1388, real seconds: the player's hand, not the clock's; item 1652) the player's hand at it: a click at the lantern swings its little
+ * door open and leaves it open a while (`wait`), shut again then if nothing's been done (or a click at the lantern shuts it now)
  */
-export const HAND_LIGHT: Beats = [['open', 0.55], ['strike', 0.5], ['carry', 0.6], ['catch', 1.1], ['shake', 0.6], ['close', 0.55]]
-export const HAND_FRESH: Beats = [['open', 0.55], ['swap', 0.9], ['strike', 0.5], ['carry', 0.6], ['catch', 1.1], ['shake', 0.6], ['close', 0.55]]
+export const HAND_OPEN: Beats = [['open', 0.55], ['wait', HAND_WAIT], ['close', 0.55]]
+/**
+ * (item 1652) the matchbox clicked while the door waits open: the box taken up off the floor to the window (`lift`), its drawer pushed open
+ * (`drawer`), a match taken out and the drawer pushed shut again before it's struck (`pick`: a box struck open goes up all at once), the
+ * match struck along the box's side (`strike`: it flares), the box set back down as it settles (`set`), carried in to the wick and held
+ * there till it's caught (`carry`, `catch`), drawn back and shaken out (`shake`: a thread of smoke off its head), laid down on the fire box's
+ * floor (`stow`), the door swung shut. A burnt-down candle's changed first (HAND_FRESH's `swap`)
+ */
+export const HAND_LIGHT: Beats = [['lift', 0.45], ['drawer', 0.4], ['pick', 0.55], ['strike', 0.5], ['set', 0.4], ['carry', 0.55], ['catch', 1.1],
+  ['shake', 0.6], ['stow', 0.45], ['close', 0.55]]
+export const HAND_FRESH: Beats = [['swap', 1.6], ...HAND_LIGHT]
 /** (item 1388) and putting it out: the door swung open, a breath at the flame (it bends away and is gone, a thread of smoke going up off the
  * wick), the door swung shut */
 export const HAND_SNUFF: Beats = [['open', 0.55], ['snuff', 1.0], ['close', 0.55]]
@@ -208,6 +229,14 @@ export function lightBeat(t: number, beats: Beats = LIGHT_BEATS): { beat: LightB
 }
 
 const ease = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
+/** (item 1652) when a beat starts (seconds from the first), -1 if it's not one of them */
+export function beatFrom(beats: Beats, beat: LightBeat) {
+  let at = 0
+  for (const [b, d] of beats) { if (b === beat) return at; at += d }
+  return -1
+}
+/** (item 1652) whether `beats` have one of `beat` */
+export const hasBeat = (beats: Beats, beat: LightBeat) => beats.some(([b]) => b === beat)
 /** where `t` is against a beat: -1 before it (or it's not one of them), 0 in it, 1 after it; and how far through it */
 function against(t: number, b: LightBeat, beats: Beats = LIGHT_BEATS) {
   const j = beats.findIndex(([n]) => n === b)
@@ -220,7 +249,8 @@ function against(t: number, b: LightBeat, beats: Beats = LIGHT_BEATS) {
 
 /** how far open its little door is (0 shut, 1 open): swung open, open while he's at the candle, swung shut */
 export function doorOpenAt(t: number, beats: Beats = LIGHT_BEATS): number {
-  const o = against(t, 'open', beats), c = against(t, 'close', beats)
+  // (item 1652: the hand's lighting begins with the door already open, waiting: HAND_LIGHT, HAND_FRESH)
+  const o = hasBeat(beats, 'open') ? against(t, 'open', beats) : { side: 1, k: 1 }, c = against(t, 'close', beats)
   if (o.side < 0) return 0
   if (o.side === 0) return ease(o.k)
   if (c.side < 0) return 1
@@ -234,6 +264,8 @@ export function matchAt(t: number, beats: Beats = LIGHT_BEATS): number {
   const s = against(t, 'strike', beats), sh = against(t, 'shake', beats)
   if (s.side < 0) return 0
   if (s.side === 0) return s.k < 0.6 ? 0 : s.k < 0.75 ? 1.4 * ((s.k - 0.6) / 0.15) : 1.4 - 0.25 * ((s.k - 0.75) / 0.25)
+  // (item 1652: the hand's box set down as it settles, still a little flared)
+  if (against(t, 'set', beats).side === 0) return 1.15
   const c = against(t, 'carry', beats)
   if (c.side === 0) return 1.15 - 0.15 * ease(c.k)
   if (sh.side < 0) return 1
@@ -252,22 +284,59 @@ export function caughtAt(t: number, beats: Beats = LIGHT_BEATS): number {
 }
 
 /** whether the match is in his hand (taken out of the box, till put away after it's shaken out) */
-export function matchHeld(t: number): boolean {
-  const b = against(t, 'box'), sh = against(t, 'shake')
+export function matchHeld(t: number, beats: Beats = LIGHT_BEATS): boolean {
+  const b = against(t, 'box', beats), sh = against(t, 'shake', beats)
   return (b.side > 0 || (b.side === 0 && b.k >= 0.4)) && (sh.side < 0 || (sh.side === 0 && sh.k < 0.85))
 }
 
 /** whether the matchbox is in his other hand (out of his sleeve, till put back as he carries the match in) */
-export function boxHeld(t: number): boolean {
-  const b = against(t, 'box'), c = against(t, 'carry')
+export function boxHeld(t: number, beats: Beats = LIGHT_BEATS): boolean {
+  const b = against(t, 'box', beats), c = against(t, 'carry', beats)
   return (b.side > 0 || (b.side === 0 && b.k >= 0.15)) && (c.side < 0 || (c.side === 0 && c.k < 0.5))
 }
 
-/** (item 1388) how far a burnt-down candle's been changed for a new one over `beat` (the player's 'swap'; his own 'box', as he takes his
- * matches out with the door open): 0 not yet, the old one lifted out by a half, the new one set in by 1 */
+/** (item 1388; item 1652: its own beat, his and the hand's) how far through changing a burnt-down candle for a new one: 0 not yet, 1 done
+ * (un-eased: swapParts) */
 export function swapAt(t: number, beats: Beats = HAND_FRESH, beat: LightBeat = 'swap') {
   const s = against(t, beat, beats)
-  return s.side < 0 ? 0 : s.side > 0 ? 1 : ease(s.k)
+  return s.side < 0 ? 0 : s.side > 0 ? 1 : s.k
+}
+/** (item 1652) a candle changed over the swap (`k` its share through it): the stub lifted out of its place and set down standing in the fire
+ * box's back corner (`stub`, 0 in its place .. 1 set down there), then the spare lying at its back taken up, stood upright and set in its
+ * place (`spare`, 0 lying .. 1 in its place): one after the other, as one hand does it */
+export const swapParts = (k: number) => ({ stub: ease(k / 0.4), spare: ease((k - 0.45) / 0.55) })
+
+/** (item 1652) whether the hand's door is open and waiting for the matchbox (HAND_OPEN's 'wait') */
+export const waitingAt = (t: number, beats: Beats) => lightBeat(t, beats)?.beat === 'wait'
+/** (item 1652) how far the matchbox is up off the fire box's floor (0 down .. 1 at the window): taken up (a little give as it's gripped, then up),
+ * held while a match is taken and struck, set back down once it's struck */
+export function boxUpAt(t: number, beats: Beats): number {
+  const l = against(t, 'lift', beats), s = against(t, 'set', beats)
+  if (l.side < 0) return 0
+  if (l.side === 0) return l.k < 0.15 ? -0.04 * Math.sin((l.k / 0.15) * Math.PI) : ease((l.k - 0.15) / 0.85)
+  if (s.side < 0) return 1
+  if (s.side === 0) return 1 - ease(s.k)
+  return 0
+}
+/** (item 1652) how far its drawer's slid out (0 shut .. 1 out): pushed out, slow to start then sliding, and back in once a match is out */
+export function drawerAt(t: number, beats: Beats): number {
+  const d = against(t, 'drawer', beats), p = against(t, 'pick', beats)
+  if (d.side < 0) return 0
+  if (d.side === 0) return ease(d.k * d.k * 1.2)
+  if (p.side < 0) return 1
+  if (p.side === 0) return p.k < 0.6 ? 1 : 1 - ease((p.k - 0.6) / 0.4)
+  return 0
+}
+
+/** (item 1652) what lighting it takes now: a match (`matches` of them to be had), and a new candle (`candles`) if what's left is burnt down
+ * or, by night, wouldn't burn till daybreak (wantsNew); with no spare candle, what's left is lit if there's any. Whether it can be, and with a
+ * new one or not; or what's missing */
+export type LightPlan = { ok: true; fresh: boolean } | { ok: false; lack: 'match' | 'candle' }
+export function lightPlan(c: Candle, day: number, minute: number, candles: number, matches: number): LightPlan {
+  if (matches <= 0) return { ok: false, lack: 'match' }
+  if (!wantsNew(c, day, minute)) return { ok: true, fresh: false }
+  if (candles > 0) return { ok: true, fresh: true }
+  return minsLeft(c, absMin(day, minute)) > 0 ? { ok: true, fresh: false } : { ok: false, lack: 'candle' }
 }
 
 /** (item 1388) how much of its flame's left as it's blown out: all of it till the breath gets to it, bent away and gone over the next while,

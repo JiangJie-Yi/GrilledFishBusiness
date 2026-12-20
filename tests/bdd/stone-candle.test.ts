@@ -1,10 +1,11 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  BURN_MIN, DARK_FROM, GUTTER_MIN, HAND_FRESH, HAND_LEAST, HAND_LIGHT, HAND_SNUFF, LIGHT_BEATS, LIGHT_FROM, LIGHT_S, NEW_CANDLE, OPEN_SETTLE_MS,
-  OUT_AT, OVERDUE_MIN, absMin, beatsS, boxHeld, burningAt, candleDue, caughtAt, doorOpenAt, flameLeft, glowWarmth, holdsFire, leftAt, lightBeat,
-  lightCandle, matchAt, matchHeld, mayGoOut, nightOf, overdue, readCandle, snuffAt, snuffCandle, swapAt, wantsNew, wispAt, writeCandle,
-  type Candle, type CandleMoment, type FireHold,
+  BURN_MIN, DARK_FROM, GUTTER_MIN, HAND_FRESH, HAND_LEAST, HAND_LIGHT, HAND_OPEN, HAND_SNUFF, HAND_WAIT, LIGHT_BEATS, LIGHT_FRESH, LIGHT_FROM,
+  LIGHT_S, NEW_CANDLE, OPEN_SETTLE_MS, OUT_AT, OVERDUE_MIN, absMin, beatFrom, beatsS, boxHeld, boxUpAt, burningAt, candleDue, caughtAt,
+  doorOpenAt, drawerAt, flameLeft, glowWarmth, holdsFire, leftAt, lightBeat, lightCandle, lightPlan, matchAt, matchHeld, mayGoOut, nightOf,
+  overdue, readCandle, snuffAt, snuffCandle, swapAt, swapParts, waitingAt, wantsNew, wispAt, writeCandle,
+  type Beats, type Candle, type CandleMoment, type FireHold,
 } from '@/game/world/stoneCandle'
 import { SKIES } from '@/game/world/clock'
 
@@ -231,23 +232,64 @@ feature('石燈籠的蠟燭會慢慢燒短，玩家也可以自己點、自己�
       expect(burns(day, 4, at(18, 30))).toBe(false); expect(candleDue(4, at(18, 30), day)).toBe(true)
     })
   })
-  scenario('玩家的手：開門、（換蠟燭）、劃火柴、伸進去點著、甩熄、關門，幾秒內做完', ({ then, and }) => {
-    const when2 = (beats: typeof HAND_LIGHT, beat: string, k = 0) => { let t = 0; for (const [b, d] of beats) { if (b === beat) return t + d * k; t += d } throw new Error(beat) }
-    then('點蠟燭不到 4 秒，換一根新的再點不到 5 秒', () => { expect(beatsS(HAND_LIGHT)).toBeLessThan(4); expect(beatsS(HAND_FRESH)).toBeLessThan(5) })
-    and('順序：開門、（換）、劃、伸進去、點著、甩熄、關門', () => {
-      expect(HAND_FRESH.map(([b]) => b)).toEqual(['open', 'swap', 'strike', 'carry', 'catch', 'shake', 'close'])
-      expect(HAND_LIGHT.map(([b]) => b)).toEqual(['open', 'strike', 'carry', 'catch', 'shake', 'close'])
+  // (item 1652, the owner's 「如果手動的話就是打開後，旁邊有火柴盒可以點，細節要做到」: item 1388's hand struck a match out of nowhere at the
+  // window, with no box, and a burnt-down candle shrank away and a new one grew in its place)
+  scenario('玩家的手（第 1652 項）：點燈籠只是把小門打開等著；點門裡的火柴盒才點燈，沒點就自己關上', ({ then, and }) => {
+    const in2 = (beats: Beats, beat: string, k = 0) => { let t = 0; for (const [b, d] of beats) { if (b === beat) return t + d * k; t += d } throw new Error(beat) }
+    then('點燈籠：門打開，開著等 6 秒，沒點火柴盒就自己關上', () => {
+      expect(HAND_OPEN.map(([b]) => b)).toEqual(['open', 'wait', 'close']); expect(HAND_WAIT).toBe(6)
+      expect(doorOpenAt(in2(HAND_OPEN, 'wait', 0.5), HAND_OPEN)).toBe(1); expect(doorOpenAt(beatsS(HAND_OPEN), HAND_OPEN)).toBe(0)
     })
-    and('門打開了才換蠟燭、劃火柴，關門前火柴已經甩熄', () => {
-      expect(doorOpenAt(when2(HAND_FRESH, 'swap', 0.1), HAND_FRESH)).toBe(1); expect(swapAt(when2(HAND_FRESH, 'open', 0.9))).toBe(0)
-      expect(swapAt(when2(HAND_FRESH, 'swap', 0.5))).toBeGreaterThan(0.4); expect(swapAt(when2(HAND_FRESH, 'strike', 0.1))).toBe(1)
-      expect(matchAt(when2(HAND_LIGHT, 'close', 0.1), HAND_LIGHT)).toBe(0); expect(doorOpenAt(beatsS(HAND_LIGHT), HAND_LIGHT)).toBe(0)
+    and('門開好了才等火柴盒，等的時候再點燈籠就從關門那一下接著關上', () => {
+      expect(waitingAt(in2(HAND_OPEN, 'open', 0.5), HAND_OPEN)).toBe(false); expect(waitingAt(in2(HAND_OPEN, 'wait', 0.1), HAND_OPEN)).toBe(true)
+      expect(waitingAt(in2(HAND_OPEN, 'close', 0.1), HAND_OPEN)).toBe(false); expect(beatFrom(HAND_OPEN, 'close')).toBe(0.55 + HAND_WAIT)
     })
-    and('火柴伸到燭芯才點著，點著以後一直亮', () => {
-      expect(caughtAt(when2(HAND_LIGHT, 'carry', 0.9), HAND_LIGHT)).toBe(0); expect(caughtAt(when2(HAND_LIGHT, 'catch', 0.6), HAND_LIGHT)).toBeGreaterThan(0.3)
+    and('點火柴盒：門開著，拿起盒子、推開抽屜、取一根、關上抽屜、劃、放下盒子、伸進去點著、甩熄、放下火柴、關門', () => {
+      expect(HAND_LIGHT.map(([b]) => b)).toEqual(['lift', 'drawer', 'pick', 'strike', 'set', 'carry', 'catch', 'shake', 'stow', 'close'])
+      expect(doorOpenAt(0, HAND_LIGHT)).toBe(1); expect(doorOpenAt(in2(HAND_LIGHT, 'stow', 0.9), HAND_LIGHT)).toBe(1)
+      expect(doorOpenAt(beatsS(HAND_LIGHT), HAND_LIGHT)).toBe(0)
+    })
+    and('點好不到 6 秒；要換新蠟燭的先換，不到 8 秒', () => { expect(beatsS(HAND_LIGHT)).toBeLessThan(6); expect(beatsS(HAND_FRESH)).toBeLessThan(8) })
+    and('盒子先拿到窗口才推開抽屜；劃以前抽屜已經關上（劃開的盒子會整盒燒起來）；放下盒子以後才把火伸進去', () => {
+      expect(boxUpAt(in2(HAND_LIGHT, 'drawer', 0), HAND_LIGHT)).toBe(1); expect(drawerAt(in2(HAND_LIGHT, 'lift', 0.9), HAND_LIGHT)).toBe(0)
+      expect(drawerAt(in2(HAND_LIGHT, 'pick', 0.3), HAND_LIGHT)).toBe(1); expect(drawerAt(in2(HAND_LIGHT, 'strike', 0), HAND_LIGHT)).toBe(0)
+      expect(boxUpAt(in2(HAND_LIGHT, 'strike', 0.5), HAND_LIGHT)).toBe(1); expect(boxUpAt(in2(HAND_LIGHT, 'carry', 0), HAND_LIGHT)).toBe(0)
+    })
+    and('拿盒子時先輕輕一沉再拿起來（預備動作），推抽屜慢慢起頭再滑開', () => {
+      expect(boxUpAt(in2(HAND_LIGHT, 'lift', 0.07), HAND_LIGHT)).toBeLessThan(0)
+      const d1 = drawerAt(in2(HAND_LIGHT, 'drawer', 0.25), HAND_LIGHT), d2 = drawerAt(in2(HAND_LIGHT, 'drawer', 0.75), HAND_LIGHT)
+      expect(d1).toBeLessThan(0.15); expect(d2).toBeGreaterThan(0.6)
+    })
+    and('劃過去一燃起來比平常大，放下盒子時還亮著，伸到燭芯才點著，關門前火柴已經甩熄', () => {
+      expect(matchAt(in2(HAND_LIGHT, 'pick', 0.9), HAND_LIGHT)).toBe(0); expect(matchAt(in2(HAND_LIGHT, 'strike', 0.4), HAND_LIGHT)).toBe(0)
+      expect(matchAt(in2(HAND_LIGHT, 'strike', 0.75), HAND_LIGHT)).toBeGreaterThan(1.2); expect(matchAt(in2(HAND_LIGHT, 'set', 0.5), HAND_LIGHT)).toBeGreaterThan(1)
+      expect(caughtAt(in2(HAND_LIGHT, 'carry', 0.9), HAND_LIGHT)).toBe(0); expect(caughtAt(in2(HAND_LIGHT, 'catch', 0.6), HAND_LIGHT)).toBeGreaterThan(0.3)
       expect(caughtAt(beatsS(HAND_LIGHT) + 1, HAND_LIGHT)).toBe(1)
+      expect(matchAt(in2(HAND_LIGHT, 'stow', 0.1), HAND_LIGHT)).toBe(0); expect(matchAt(in2(HAND_LIGHT, 'close', 0.5), HAND_LIGHT)).toBe(0)
     })
-    and('老闆的動作照舊（他自己的節拍不變）', () => { expect(lightBeat(0)?.beat).toBe('stoop'); expect(lightBeat(0, HAND_LIGHT)?.beat).toBe('open') })
+    and('換蠟燭：燒完的先拿出來放到角落，再把躺在後面的備用蠟燭立起來放上去，都在點火以前；沒有東西是憑空出現的', () => {
+      expect(HAND_FRESH[0][0]).toBe('swap'); expect(HAND_FRESH.slice(1)).toEqual(HAND_LIGHT)
+      const a = swapParts(0.2), b = swapParts(0.42), c = swapParts(0.7)
+      expect(a.stub).toBeGreaterThan(0); expect(a.spare).toBe(0); expect(b.stub).toBe(1); expect(b.spare).toBe(0)
+      expect(c.spare).toBeGreaterThan(0); expect(c.spare).toBeLessThan(1); expect(swapParts(1)).toEqual({ stub: 1, spare: 1 })
+      expect(swapAt(in2(HAND_FRESH, 'swap', 0.5), HAND_FRESH)).toBeCloseTo(0.5, 6); expect(swapAt(in2(HAND_FRESH, 'lift', 0), HAND_FRESH)).toBe(1)
+      expect(swapAt(1, HAND_LIGHT)).toBe(0)
+    })
+    and('老闆的動作照舊；要換新蠟燭時，開門以後多一段換蠟燭，門一直開著', () => {
+      expect(lightBeat(0)?.beat).toBe('stoop')
+      expect(LIGHT_FRESH.map(([b]) => b)).toEqual(['stoop', 'reach', 'open', 'swap', 'box', 'strike', 'carry', 'catch', 'shake', 'close', 'rise'])
+      expect(doorOpenAt(in2(LIGHT_FRESH, 'swap', 0.5), LIGHT_FRESH)).toBe(1); expect(matchAt(in2(LIGHT_FRESH, 'swap', 0.9), LIGHT_FRESH)).toBe(0)
+      expect(boxHeld(in2(LIGHT_FRESH, 'swap', 0.9), LIGHT_FRESH)).toBe(false); expect(matchHeld(in2(LIGHT_FRESH, 'strike', 0.5), LIGHT_FRESH)).toBe(true)
+      expect(caughtAt(in2(LIGHT_FRESH, 'catch', 0.6), LIGHT_FRESH)).toBeGreaterThan(0.3)
+    })
+  })
+  scenario('點得起來嗎（第 1652 項）：每次點燈用一根火柴；燒完的（夜裡是燒不到天亮的）換一根新蠟燭', ({ then, and, but }) => {
+    const dusk = (c: Candle, candles: number, matches: number) => lightPlan(c, 4, LIGHT_FROM, candles, matches)
+    then('剩的夠、有火柴：接著點，不用新蠟燭', () => { expect(lightPlan(litOn(3), 3, at(22), 6, 30)).toEqual({ ok: true, fresh: false }) })
+    and('燒完了、有備用蠟燭：換新的再點', () => { expect(dusk(seen(3), 6, 30)).toEqual({ ok: true, fresh: true }) })
+    and('燒不到天亮、沒有備用蠟燭：剩的先點上', () => { expect(dusk({ left: 0.3, litAt: null, night: 3 }, 0, 30)).toEqual({ ok: true, fresh: false }) })
+    but('沒有火柴：點不了', () => { expect(dusk(seen(3), 6, 0)).toEqual({ ok: false, lack: 'match' }) })
+    but('燒完了、也沒有備用蠟燭：點不了', () => { expect(dusk(seen(3), 0, 30)).toEqual({ ok: false, lack: 'candle' }) })
   })
   scenario('吹熄：開門、吹一口氣火往後倒下去熄掉、冒一縷煙、關門', ({ then, and }) => {
     const sn = (k: number) => 0.55 + 1.0 * k
