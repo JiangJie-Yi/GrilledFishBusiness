@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import { keep } from '@/game/system/hotKeep'
 
 /** what a pointer event over a model gives a part's own handlers: the mesh under the pointer, the model the handlers are on (R3F's
  * eventObject), and a stop to its going on up to the parents */
@@ -6,7 +7,11 @@ export type PartEvent = { object: THREE.Object3D; eventObject?: THREE.Object3D; 
 
 /** (item 1763) a part pointed at now: the model its handlers are on, and its letting go */
 type Live = { obj: THREE.Object3D | null; off: () => void }
-const LIVE = new Set<Live>()
+const LIVE = keep(import.meta.hot, 'PART_LIVE', new Set<Live>())
+/** (in development: `__partSweep.off = true` leaves partSweep out, the parts' hands and tags left up as they were before it, to set the two
+ * side by side in one page; `.n`, how many parts it's let go of) */
+const SWEEP = { off: false, n: 0 }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __partSweep: SWEEP })
 
 /**
  * The parts of one model that answer the pointer apart (a cupboard's doors, the stand's bottles, a toilet's door), item 1763 (the owner's
@@ -58,10 +63,10 @@ export function partHover<K>(part: (o: THREE.Object3D) => K | null, over: (k: K,
  * Still over the part, it's let go of here and taken up again by R3F's over in the same move: nothing's drawn in between
  */
 export function partSweep(hovered: { values(): Iterable<{ eventObject: THREE.Object3D }> }) {
-  if (!LIVE.size) return
+  if (!LIVE.size || SWEEP.off) return
   for (const l of [...LIVE]) {
     let on = false
     for (const h of hovered.values()) if (h.eventObject === l.obj) { on = true; break }
-    if (!on) l.off()
+    if (!on) { SWEEP.n++; l.off() }
   }
 }
