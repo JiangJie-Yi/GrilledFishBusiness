@@ -3,11 +3,11 @@
 // read by those waiting out before it (game/guests/menuRead's rules):
 // - the takeaway waiting out there (GuestBar3D's visitors, the second place: `outside`), with a while still to wait, turns their head to the
 //   board, walks over along the earth past the bed's curb to a place before it (alone, square on to its middle; two, side by side either
-//   side of that), and reads it: their finger down
-//   its lines, a hand to their chin, a nod at what they fancy (its picture in a little thought bubble over them), their eyes over it a
-//   while; they start back as the one before them is called up to the till (or their own bag's packed), back at their place before their
-//   turn could come; their
-//   turn come while they're over there (one ahead gave up waiting), they go in from there, along the earth to the way in and up it;
+//   side of that), and reads it: their finger down its lines, a hand to their chin, a nod at what they fancy (its picture in a little
+//   thought bubble over them), their eyes over it a while; they start back as the one before them is called up to the till (a rider before
+//   them, as the rider's bag is packed: off with it at once), or as their own bag's packed, back at their place before their turn could
+//   come; their turn come while they're over there (one ahead gave up waiting), they go in from there, along the earth to the way in and
+//   up it;
 // - with only moments to wait, they turn their head to it once;
 // - one coming in from the street who's read it as they pass (Roasting rolls it as they arrive, BOARD_READ.seen: what caught their eye,
 //   their first dish likelier it) turns their head to it as they come up to the door, the dish in a thought bubble over them.
@@ -43,8 +43,11 @@ const READ_Z = DOOR_STOPS.street - 0.03, READ_SIDE = 0.36, READ_OUT = 0.5
 const STOP_AHEAD = 0.45, STOP_SIDE = 0.3, PASS_NEAR = 0.5, PASS_NEAR_WALK = 1, STEP_IN = 0.05, STEP_IN_S = 0.3, CLEAR_R = 0.4
 /** (the doorway's frame) how far out past the building's face (0.45, its plinth to 0.48) one of the staff is out front: none go over to it
  * meanwhile (the stock keeper out to the bins along the front behind those reading it, the owner out to the lanterns), there being no room
- * on the earth between the bed's curb and the street for him to pass them by */
-const STAFF_OUT_Z = 0.5
+ * on the earth between the bed's curb and the street for him to pass them by. Out front: from there out to STAFF_FRONT_Z (the earth, 1.76,
+ * and the near side of the street), and along it from STAFF_SIDE past the board's far place to as far past their own place (one at the
+ * far end of the street, or in a room of the shop's out at its side, isn't in their way); the stock keeper anywhere along it (out at the
+ * bins at the building's corner past the board, he's back along his lane behind them) */
+const STAFF_OUT_Z = 0.5, STAFF_FRONT_Z = 2.2, STAFF_SIDE = 0.8
 /** (the doorway's frame) the way in's band either side of its line that they cross going over to the board and back (its stepping stones
  * within it): within STOP_GAP short of it they wait while anyone's on it near where they'd cross (CROSS_X across it, CROSS_Z along it: one
  * coming in up it or out down it; not one held at the door, 0.45 to 0.5 in from there, nor the one waiting out to its side, 0.5 across)
@@ -287,13 +290,16 @@ export type BoardWaiter = { id: number; rider: boolean; phase: string; t: number
 export type BoardLead = { pts: THREE.Vector3[]; outside: THREE.Vector3 | null; outD: number; viaWaitD: number }
 
 /** where the order before theirs has got to: the one in the corner by the till (or on their way to it, up at the till), or on their way
- * out past it; none, the corner's free */
+ * out past it; none, the corner's free. Whether that one's a rider, in AHEAD_RIDER (game/guests/menuRead's RIDER_LEAST) */
+const AHEAD_RIDER = { on: false }
 function aheadOf(v: BoardWaiter, all: ReadonlyMap<number, BoardWaiter>): OrderStage | null {
   let out = false
+  AHEAD_RIDER.on = false
   for (const x of all.values()) {
     if (x === v) continue
     if (x.phase === 'out') { out = true; continue }
     if (x.slot !== 0) continue
+    AHEAD_RIDER.on = x.rider
     if (x.phase === 'toTill' || x.phase === 'atTill') return 'up'
     return x.order.ready || x.order.taken || TAKEOUT_STAND.bags.includes(x.id) ? 'packed' : 'cooking'
   }
@@ -406,14 +412,18 @@ function crossBusy(self: THREE.Object3D) {
   return NQ.best === 0
 }
 /** whether any of the staff (FIGURES: the kitchen's and the owner's by their role, the rest by their staffId) is out front, past STAFF_OUT_Z */
+const SF = { x0: 0, x1: 0 }
 function staffOne(role: string, x: THREE.Object3D) {
   if (NQ.best < Infinity || !x.visible || !x.parent || (role === 'other' && x.userData.staffId === undefined)) return
   NP.setFromMatrixPosition(x.matrixWorld).applyMatrix4(NQ.inv)
-  if (doorZ(NP) > STAFF_OUT_Z) NQ.best = 0
+  const z = doorZ(NP), ax = doorX(NP)
+  if (z > STAFF_OUT_Z && z < STAFF_FRONT_Z && (x.userData.role === 'stock' || (ax > SF.x0 && ax < SF.x1))) NQ.best = 0
 }
-function staffOutFront(self: THREE.Object3D) {
+function staffOutFront(self: THREE.Object3D, from: THREE.Vector3) {
   const bar = self.parent
   if (!bar) return false
+  const a = doorX(SLATE.spots[SPOT_LEFT]), b = doorX(SLATE.spots[SPOT_RIGHT]), c = doorX(from)
+  SF.x0 = Math.min(a, b, c) - STAFF_SIDE; SF.x1 = Math.max(a, b, c) + STAFF_SIDE
   NQ.inv.copy(bar.matrixWorld).invert(); NQ.best = Infinity
   FIGURES.forEach(staffOne)
   return NQ.best === 0
@@ -456,7 +466,7 @@ export function boardWait(v: BoardWaiter, all: ReadonlyMap<number, BoardWaiter>,
       lookAt(v.id, w.gaze, 0.5, 0.45, now)
       return
     }
-    const least = turnLeast(aheadOf(v, all), mineOf(v)), walk = sp * PACE
+    const least = turnLeast(aheadOf(v, all), mineOf(v), AHEAD_RIDER.on), walk = sp * PACE
     let readers = 0
     TAKEN[0] = TAKEN[1] = TAKEN[2] = false
     for (const x of BOARD_READ.readers.values()) if (x.stage !== 'back' && x.stage !== 'settle' && x.stage !== 'go') { readers++; TAKEN[x.spot] = true }
@@ -472,7 +482,7 @@ export function boardWait(v: BoardWaiter, all: ReadonlyMap<number, BoardWaiter>,
     if (choice === 'glance' || (choice === 'read' && !SLATE.near && !w.glanced)) { w.glanced = true; w.glance = GLANCE_S; return }
     if (choice !== 'read' || !SLATE.near || at < 0) return
     // (nobody on the way over just now, nor any of the staff out front: else a moment on)
-    if (o && (othersNear(o, v.pos, CLEAR_R, 0, 0, SLATE.spots[at]) < Infinity || staffOutFront(o))) return
+    if (o && (othersNear(o, v.pos, CLEAR_R, 0, 0, SLATE.spots[at]) < Infinity || staffOutFront(o, v.pos))) return
     const seed = v.id * 7 + w.reads, path: Reader['path'] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
     BOARD_READ.readers.set(v.id, { stage: 'notice', t: 0, spot: at, path, way2: [path[0], path[1]], way3: [...path], n: 2, d: 0, len: 0, vel: 0,
       readS: readLength(hash(seed, 17)), readT: 0, eye: boardEye(SHOP_MENU.dishes, hash(seed, 23)), thought: false, hand: new THREE.Vector3(), reach: 0,
@@ -503,14 +513,13 @@ export function boardWait(v: BoardWaiter, all: ReadonlyMap<number, BoardWaiter>,
     r.at.copy(v.pos)
     return
   }
-  // (given up waiting, hurried out, or their turn near (the one before them called up to the till, or their own bag packed): back to their
-  // place now; and if the
-  // board's gone a moment (moved in the editor))
+  // (given up waiting, hurried out, or their turn near (the one before them called up to the till, a rider's bag packed, or their own bag
+  // packed): back to their place now; and if the board's gone a moment (moved in the editor))
   const reading = r.stage === 'notice' || r.stage === 'turn' || r.stage === 'to' || r.stage === 'face' || r.stage === 'read'
   if (reading) {
     const backS = v.pos.distanceTo(lead.outside) / (sp * PACE) + TURN_S
     const done = r.stage === 'read' && r.readT >= r.readS
-    if (done || !SLATE.ok || !boardStay(turnLeast(aheadOf(v, all), mineOf(v)), backS, v.order.gone, SHOP.hurry || SHOP.closing)) {
+    if (done || !SLATE.ok || !boardStay(turnLeast(aheadOf(v, all), mineOf(v), AHEAD_RIDER.on), backS, v.order.gone, SHOP.hurry || SHOP.closing)) {
       r.stage = 'back'; r.t = 0
       wayTo(r, v.pos, lead.outside)
     }

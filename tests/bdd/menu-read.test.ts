@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { pickOrders } from '@/game/kitchen/orderPick'
-import { BACK_SPARE_S, BOARD_MOST, BOARD_MOST_RAIN, BOARD_SETTLE_S, HEAD_BACK_AT, MINE_PACKED_LEAST, READ_LEAST_S, SPOT_LEFT, SPOT_MID, SPOT_RIGHT, STAGE_LEAST, boardChoice,
+import { BACK_SPARE_S, BOARD_MOST, BOARD_MOST_RAIN, BOARD_SETTLE_S, HEAD_BACK_AT, MINE_PACKED_LEAST, READ_LEAST_S, RIDER_LEAST, SPOT_LEFT, SPOT_MID, SPOT_RIGHT, STAGE_LEAST, boardChoice,
   boardEye, boardPull, boardSpot, boardStay, looksAtBoard, readLength, READ_LONG_S, READ_SHORT_S, turnLeast, type BoardAsk } from '@/game/guests/menuRead'
 
 // (item 1781, the owner's 「門口外排的客人，會參考菜單。」)
@@ -79,11 +79,14 @@ feature('門口外等的客人會看門口的菜單看板（第 1781 項）', ()
       expect(readLength(0.5)).toBeGreaterThan(READ_SHORT_S)
     })
   })
-  scenario('等很短的只轉頭看一眼', ({ given, then, and }) => {
+  scenario('等很短的只轉頭看一眼', ({ given, then, and, but }) => {
     given('前面那位已經被叫到收銀台（再十幾秒就輪到他）', (w) => { w.a = ask({ least: turnLeast('up', 'cooking') }) })
     then('他不走過去，只轉頭看一眼', (w) => { expect(boardChoice(w.a)).toBe('glance') })
     and('看過一眼就不再一直轉頭', (w) => { expect(boardChoice({ ...w.a, glanced: true })).toBe('none') })
-    and('自己的外帶包好了（隨時會被叫進去）也一樣', () => { expect(boardChoice(ask({ least: turnLeast('cooking', 'packed') }))).toBe('glance') })
+    and('自己的外帶包好了、前面那位的還在烤（隨時會被叫進去先拿）也一樣', () => { expect(boardChoice(ask({ least: turnLeast('cooking', 'packed') }))).toBe('glance') })
+    but('自己的包好了、前面那位的也包好了（不會被叫進去插隊，要等前面那位走），照樣走過去看', () => {
+      expect(boardChoice(ask({ least: turnLeast('packed', 'packed') }))).toBe('read')
+    })
     and('前面那位的外帶包好了、人還沒被叫過去，還有時間，照樣走過去看', () => { expect(boardChoice(ask({ least: turnLeast('packed', 'cooking') }))).toBe('read') })
   })
   scenario('輪到他時不會因為在看菜單而多等', ({ given, when, then, and }) => {
@@ -106,8 +109,8 @@ feature('門口外等的客人會看門口的菜單看板（第 1781 項）', ()
     })
   })
   scenario('等候時間照店裡量到的抓保守的一半', ({ given, then, and }) => {
-    given('忙的晚上 ×2 量到：外帶包好到輪到下一位最快 60 秒，被叫到收銀台到輪到下一位最快 23 秒，走出角落就輪到', (w) => {
-      w.packed = 60; w.up = 23
+    given('忙的晚上 ×2 量了兩次：外帶包好到輪到下一位最快 50 秒，被叫到收銀台到輪到下一位最快 19 秒，走出角落就輪到', (w) => {
+      w.packed = 50.49; w.up = 19.24
     })
     then('包好、被叫過去的最少時間都不超過量到的一半', (w) => {
       expect(STAGE_LEAST.packed).toBeLessThanOrEqual(w.packed / 2)
@@ -119,6 +122,26 @@ feature('門口外等的客人會看門口的菜單看板（第 1781 項）', ()
       expect(STAGE_LEAST.packed).toBeGreaterThan(STAGE_LEAST.up)
       expect(MINE_PACKED_LEAST).toBe(0)
       expect(turnLeast('cooking', 'packed')).toBe(0)
+      expect(turnLeast('packed', 'packed')).toBe(STAGE_LEAST.packed)
+      expect(turnLeast('up', 'packed')).toBe(STAGE_LEAST.up)
+    })
+  })
+  scenario('前面是外送員時，他的外帶一包好就回原位（外送員拿了就走）', ({ given, when, then, and }) => {
+    given('一位在看板前看菜單的外帶客人，走回原位要 2.7 秒；前面在收銀台邊等的是外送員', (w) => { w.back = 2.7 })
+    when('外送員的外帶還在烤', (w) => { w.stay = boardStay(turnLeast('cooking', 'cooking', true), w.back, false, false) })
+    then('他繼續看', (w) => { expect(w.stay).toBe(true) })
+    when('外送員的外帶包好了', (w) => { w.least = turnLeast('packed', 'cooking', true); w.stay = boardStay(w.least, w.back, false, false) })
+    then('他馬上走回去（外送員一被叫到收銀台，兩三秒就拿了走人，那時才走回去會來不及）', (w) => { expect(w.stay).toBe(false) })
+    and('走回去再留一秒也來得及：從外送員的外帶包好到輪到他最快 30 秒', (w) => {
+      expect(w.back + BACK_SPARE_S).toBeLessThanOrEqual(w.least)
+      expect(RIDER_LEAST.packed).toBeLessThanOrEqual(29.72 / 2)
+    })
+    and('外送員已經被叫到收銀台時不走過去，只轉頭看一眼', () => {
+      expect(boardChoice(ask({ least: turnLeast('up', 'cooking', true) }))).toBe('glance')
+      expect(RIDER_LEAST.up).toBeLessThanOrEqual(2.28 / 2)
+    })
+    and('外送員的外帶包好了、還沒被叫過去，也不走過去', () => {
+      expect(boardChoice(ask({ least: turnLeast('packed', 'cooking', true) }))).toBe('glance')
     })
   })
   scenario('看板前最多兩位，下雨天一位', ({ given, then, and }) => {
