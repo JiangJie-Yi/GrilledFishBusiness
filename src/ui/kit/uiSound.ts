@@ -168,6 +168,26 @@ export function coinSound() {
   bell(a, t, 2349, 0.022, 0.18)
   bell(a, t + 0.055, 3136, 0.02, 0.25)
 }
+/** (item 1737) money out, a purchase paid: coins counted down onto the counter, a soft click and two clinks falling (money in, coinSound,
+ * rises); not more than one in a breath, a run of presses heard as it goes */
+let spendAt = -1
+export function spendSound() {
+  const a = ctx()
+  if (!a) return
+  const t = a.currentTime
+  if (t - spendAt < 0.07) return
+  spendAt = t
+  const n = Math.max(1, Math.floor(a.sampleRate * 0.025))
+  const buf = a.createBuffer(1, n, a.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 4
+  const src = a.createBufferSource(); src.buffer = buf
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 1.2
+  const g = a.createGain(); g.gain.value = 0.08
+  src.connect(f).connect(g).connect(a.destination); src.start(t)
+  bell(a, t + 0.012, 1975.5, 0.02, 0.14)
+  bell(a, t + 0.075, 1480, 0.018, 0.2)
+}
 /** today's target for the takings passed (item 175, ui/DayGoal): four bells running up an octave, quick and bright, once a day */
 let goalAt = -1
 export function goalSound() {

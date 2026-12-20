@@ -12,6 +12,9 @@ import {
 import { businessDay, sessionMinute } from '@/game/world/weather'
 
 export const PIC_W = 512, PIC_H = 288
+/** (item 1736, the owner's 「電視品質提升」: its words, score and ticker blurred, drawn at 512 across) every picture of it drawn at twice as many
+ * dots each way, its drawing as it was (in the dots above: each canvas scaled by this as it's made) */
+export const PIX = 2
 const W = PIC_W, H = PIC_H
 /** the ticker: its strip's rows at the picture's foot, its own picture's width (two screens' worth, a screen's shown at a time), how much of
  * the strip at its left is its label's (drawn on the picture, still), and how fast its words go by (the picture's dots a second) */
@@ -19,7 +22,7 @@ export const TICK_ROWS = 36, TICK_W = 1024, TICK_LABEL = 0.15, TICK_SPEED = 64
 type G = CanvasRenderingContext2D
 
 // ------------------------------------------------------------------------------------------------ words and shapes
-const FACE: Record<Lang, string> = {
+export const FACE: Record<Lang, string> = {
   zh: '"Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif',
   ja: '"Yu Gothic UI", "Meiryo", "Hiragino Sans", "Noto Sans JP", sans-serif',
   en: '"Segoe UI", "Helvetica Neue", Arial, sans-serif',
@@ -81,8 +84,10 @@ function painted(key: string, paint: (g: G) => void, w = W, h = H) {
   let c = PAINTED.get(key)
   if (!c) {
     c = document.createElement('canvas')
-    c.width = w; c.height = h
-    paint(c.getContext('2d')!)
+    c.width = w * PIX; c.height = h * PIX
+    const g = c.getContext('2d')!
+    g.scale(PIX, PIX)
+    paint(g)
     PAINTED.set(key, c)
   }
   return c
@@ -294,7 +299,7 @@ function drawGame(g: G, day: number, minute: number, t: number, lang: Lang) {
   const game = ballGame(day), now = gameAt(day, minute)
   const into = sessionMinute(minute) - TV_TIMES.firstPitch, half = TV_TIMES.inning / 2
   const h = Math.floor(into / half), u = (into - h * half) / half
-  g.drawImage(painted('field', paintField), 0, 0)
+  g.drawImage(painted('field', paintField), 0, 0, W, H)
   // (the crowd's few flashes and waves: another few each frame)
   const f = Math.floor(t * 4)
   for (let i = 0; i < 10; i++) { g.fillStyle = i % 3 ? 'rgba(255,255,255,0.75)' : '#f2c230'; g.fillRect(Math.floor(unit2(f, i) * W), 4 + Math.floor(unit2(f, i + 40) * 58), 3, 3) }
@@ -378,7 +383,7 @@ function paintStadium(g: G) {
 const CATCH: readonly (readonly [number, number])[] = [[150, 182], [206, 179]]
 function drawPregame(g: G, day: number, t: number, lang: Lang) {
   const game = ballGame(day), w = TV_WORDS[lang]
-  g.drawImage(painted('stadium', paintStadium), 0, 0)
+  g.drawImage(painted('stadium', paintStadium), 0, 0, W, H)
   // (two of them playing catch on the grass in front of the stands, over the night's card: the ball looping from one's hand to the other's)
   const f = Math.floor(t * 4) % 12, u = f < 6 ? f / 6 : (12 - f) / 6, c = TV_TEAMS[game.home].colour
   for (const [x, y] of CATCH) { limb(g, x, y - 4, x, y + 6, 4, PANTS); box(g, x - 4, y - 16, 8, 12, 3, c); dot(g, x, y - 20, 3.4, c) }
@@ -517,7 +522,7 @@ function paintPicture(g: G, pic: TvPicture, sky: ForecastSky) {
     box(g, 114, 76, 30, 24, 3, '#f2c94a')
     oval(g, 164, 88, 16, 11, '#4a9a3a')
   } else if (pic === 'ballpark') {
-    g.drawImage(painted('stadium', paintStadium), 0, 0, W, H, 0, 0, w, h)
+    g.drawImage(painted('stadium', paintStadium), 0, 0, W * PIX, H * PIX, 0, 0, w, h)
   } else {
     grad('#4a8ad0', '#9cc8f0')
     skyIcon(g, sky, w / 2, h / 2, 40, 0)
@@ -528,7 +533,7 @@ function paintPicture(g: G, pic: TvPicture, sky: ForecastSky) {
 function drawNews(g: G, day: number, minute: number, t: number, lang: Lang, show: TvShow) {
   const k: Studio = show === 'sports' ? 'sports' : newsOf(minute)
   const f = Math.floor(t * 4), s = STUDIO[k], w = TV_WORDS[lang]
-  g.drawImage(painted(`studio-${k}`, (c) => paintStudio(c, k)), 0, 0)
+  g.drawImage(painted(`studio-${k}`, (c) => paintStudio(c, k)), 0, 0, W, H)
   anchor(g, k, f)
   // (what it's about: the sports news the night's result; the news its headlines one after another, the ball game's and the weather among them)
   const list = headlinesAt(day, minute, lang)
@@ -538,7 +543,7 @@ function drawNews(g: G, day: number, minute: number, t: number, lang: Lang, show
   const fc = forecastFor(day, minute), sky = forecastOf(fc.day).sky
   const b = businessDay(day, minute)
   if (now.pic === 'ballpark' && gameAt(b, minute).phase === 'final') finalCard(g, b, lang)
-  else g.drawImage(painted(`pic-${now.pic}-${now.pic === 'weather' ? sky : ''}`, (c) => paintPicture(c, now.pic, sky), PIC.w, PIC.h), 270, 44)
+  else g.drawImage(painted(`pic-${now.pic}-${now.pic === 'weather' ? sky : ''}`, (c) => paintPicture(c, now.pic, sky), PIC.w, PIC.h), 270, 44, PIC.w, PIC.h)
   // (the lower third: the programme's tag over the headline's bar)
   const name = showName(show, minute, lang)
   g.font = `700 14px ${FACE[lang]}`
@@ -643,7 +648,7 @@ function skyIcon(g: G, sky: ForecastSky, x: number, y: number, r: number, f: num
 function drawWeather(g: G, day: number, minute: number, t: number, lang: Lang) {
   const at = forecastFor(day, minute), f = forecastOf(at.day), w = forecastWords(f, at.tomorrow, lang)
   const fr = Math.floor(t * 4)
-  g.drawImage(painted('weather', paintWeather), 0, 0)
+  g.drawImage(painted('weather', paintWeather), 0, 0, W, H)
   say(g, w.title, 18, 21, { lang, px: 19, max: 180 })
   // (Taipei on the map: its dot, a ring going out from it; the day's sky over it)
   const ring = 4 + (fr % 4) * 3
@@ -695,8 +700,9 @@ export type Ticker = { canvas: HTMLCanvasElement; g: G; list: readonly Headline[
 const GAP = 44, HALF = TICK_W / 2
 export function makeTicker(): Ticker {
   const canvas = document.createElement('canvas')
-  canvas.width = TICK_W; canvas.height = TICK_ROWS
+  canvas.width = TICK_W * PIX; canvas.height = TICK_ROWS * PIX
   const g = canvas.getContext('2d')!
+  g.scale(PIX, PIX)
   g.fillStyle = '#0b1630'; g.fillRect(0, 0, TICK_W, TICK_ROWS)
   return { canvas, g, list: null, lang: 'zh', ends: [], total: 1, next: 0 }
 }
@@ -738,7 +744,7 @@ export function tickerSay(tk: Ticker, list: readonly Headline[], lang: Lang) {
 }
 /** a screen's worth gone by: the right half moved to the left, the next written into the right */
 export function tickerOn(tk: Ticker) {
-  tk.g.drawImage(tk.canvas, HALF, 0, HALF, TICK_ROWS, 0, 0, HALF, TICK_ROWS)
+  tk.g.drawImage(tk.canvas, HALF * PIX, 0, HALF * PIX, TICK_ROWS * PIX, 0, 0, HALF, TICK_ROWS)
   writeHalf(tk, 1, tk.next)
   tk.next += HALF
 }

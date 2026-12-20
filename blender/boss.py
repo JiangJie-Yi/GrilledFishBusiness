@@ -1389,7 +1389,9 @@ _body = _body + (1 - _body) * (np.clip(_bh, 0, 1.2)[..., None] * 0.08)
 # sleeves' insides, looked into at the cuff. Item 1719: at 0.45 of the outside, in the shade as well, a sleeve held up to the front read as a
 # black hole; a quarter darker, it's the cloth's back seen in the shade of the sleeve)
 # (item 1730, the owner's 「袖口內給些暗面處理」: lighter at the lip, darker in (common.sleeve_band))
-_body = sleeve_band(_body, _bv)
+# (item 1735, the owner's 「老闆袖口內不染黑好了」: on him that shading read as the inside dyed black. His own inside the cloth's back alone,
+# 0.92 all the way in, the opening shown by his cuff's turned-up fold (common.sleeve's `fold`); the staff's as item 1730 had them)
+_body = sleeve_band(_body, _bv, (0.92, 0.92, 0.92) if not CREW else SLEEVE_SHADE)
 M["body"] = pbr("BossCoat", (1, 1, 1), tex=image(f"{CREW or 'boss'}_body", np.clip(_body, 0, 1).astype(np.float32)),
                 nrm=image(f"{CREW or 'boss'}_body_normal", _body_normals(), data=True), rough=0.8)
 if not CREW:
@@ -1434,7 +1436,9 @@ fin(_o, "BossBody", M["body"])
 # (the yukatas', the manager's, the server's) longer and wider at the cuff, as a kimono's sleeve hangs open; the rest a work jacket's as his)
 ARM_AT = {}
 SLEEVE_FOR = {"serverF": "kimono", "yukata": "kimono", "yukataF": "kimono", "manager": "kimono", "managerF": "kimono"}
-SLEEVES = {"kimono": {"end": 0.125, "r1": 0.062, "cuff": 0.08, "deep": 0.04, "deep_r": 0.058}}
+SLEEVES = {"kimono": {"end": 0.125, "r1": 0.062, "cuff": 0.08, "deep": 0.04, "deep_r": 0.058},
+           # (item 1735: his own cuff turned up 2.2 cm, its fold 4 mm proud of the sleeve; its length and its cuff's round as they were)
+           "boss": {"fold": 0.022, "fold_out": 0.004}}
 BODY_RINGS = 16
 
 
@@ -1454,7 +1458,7 @@ def body_uv(q):
 for sd in (-1, 1):
     T = Vector((sd * 0.21, 0.475, 0.0))
     W = Vector((sd * 0.31, 0.322, 0.05))
-    shape = SLEEVES.get(SLEEVE_FOR.get(CREW, ""), {})
+    shape = SLEEVES.get(SLEEVE_FOR.get(CREW, "") if CREW else "boss", {})
     bm, top = sleeve(sd, T, W, rb, BODY_TOP, body_uv, 0.25 if sd > 0 else 0.75, shape)
     me = bpy.data.meshes.new("BossArm"); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(f"BossArm{'L' if sd < 0 else 'R'}", me); bpy.context.collection.objects.link(o)

@@ -8,17 +8,25 @@ import { tick } from '@/scene/kit/speed'
 import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { useFlare } from '@/scene/effects/lightFlare'
 import { FLARE, throughPaper } from '@/shops/grill/decor/lampFlares'
-import { WIND_NOW } from './windNow'
+import { HANG } from '@/game/world/fishSway'
 
 /**
  * (item 1713, the owner's 「要再加一個圓形燈籠」, his shot the fish lantern over the doorway by night and the space under it, before the head
  * beam, circled) A round red paper lantern, a 丸提灯 (blender/roundlantern.py): its washi on bamboo ribs between black lacquered caps, 居酒屋
- * on its front and its back (as the staff's aprons have it, item 1711), hung by a cord from an iron bracket out of the head beam's face, below
- * the fish's belly. Lit with the door's line (the door's two lanterns and the fish: game/world/roomLights' `door`, lit as the
+ * on its front and its back (as the staff's aprons have it, item 1711), hung by its ring on the loop at the foot of the round 焼魚 lantern
+ * over it (item 1648: the two in one line from the middle rafter, lanterns.tsx's LANTERN_AT; before, by a cord from a bracket out of the
+ * head beam). Lit with the door's line (the door's two lanterns and the fish: game/world/roomLights' `door`, lit as the
  * shop opens and put out at last orders, its switch the genkan's lightswitch-door), its paper lit through from the flame (decor/lampFlares'
- * throughPaper: brightest facing the eye, its ribs dark across it), its glow and star the shared flare's (FLARE.round). It sways a touch on
- * its hook with the noren's gusts (its bracket doesn't).
+ * throughPaper: brightest facing the eye, its ribs dark across it), its glow and star the shared flare's (FLARE.round). It swings with the
+ * one it hangs from, on that one's ring, and a touch more on its own, with the noren's gusts (game/world/fishSway's lanternPose: STACK_NOW).
  */
+/** (item 1648) how the two lanterns hang just now, the 焼魚 one's FishLantern (lanterns.tsx) writing it a frame: their lean and tip on its
+ * ring, the red one's own on its ring under it (radians; all 0 till the fish lantern's shown and swaying) */
+export const STACK_NOW = { lean: 0, tip: 0, redLean: 0, redTip: 0 }
+/** (item 1648) the round lantern's eye's middle (what the two swing about) up from the loop the red one hangs on, in its own units */
+const STACK_UP = HANG.lantern - HANG.loop
+/** its paper's middle down from its ring's inside (blender/roundlantern.py's "paper middle y"): its flame */
+const PAPER_MID = -0.213
 export const ROUND_LANTERN_URL = import.meta.env.BASE_URL + 'models/roundLantern.glb'
 useGLTF.preload(ROUND_LANTERN_URL)
 
@@ -95,11 +103,12 @@ const lit = () => Math.max(0, LIT.value)
 /** the lantern: its bracket still, the rest swinging a touch on its cord (`swing`, about the hook: the model's origin, the cord's top) */
 export function RoundLantern() {
   const gltf = useGLTF(ROUND_LANTERN_URL) as unknown as { scene: THREE.Group }
+  const stack = useRef<THREE.Group>(null)
   const swing = useRef<THREE.Group>(null)
   const flareAt = useRef<THREE.Object3D>(null)
   const parts = useMemo(() => {
     const r = gltf.scene.clone(true)
-    const bracket = new THREE.Group(), hung = new THREE.Group()
+    const hung = new THREE.Group()
     const meshes: THREE.Mesh[] = []
     r.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh) })
     for (const m of meshes) {
@@ -108,11 +117,10 @@ export function RoundLantern() {
       m.castShadow = false
       if (name === 'RoundLanternPaper') m.receiveShadow = false
       m.userData.noWorld = true
-      ;(/Bracket/.test(m.name) ? bracket : hung).add(m)
+      hung.add(m)
     }
     inkModel(hung, undefined, { width: 0.0015, weld: true })
-    inkModel(bracket, undefined, { width: 0.0012 })
-    return { bracket, hung }
+    return { hung }
   }, [gltf])
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
@@ -120,21 +128,19 @@ export function RoundLantern() {
     LIT.value = LIT.value < 0 ? on : LIT.value + (on - LIT.value) * Math.min(1, tick(dt) * 7)
     const flame = 0.92 + 0.05 * Math.sin(t * 2.1 + 1.3) + 0.03 * Math.sin(t * 5.7)
     MATS.paper.emissive.set('#ffe6cc').multiplyScalar(flame * lit())
-    const s = swing.current
-    if (!s) return
-    // (a pendulum's slow swing, more in a gust: front to back most, the wind along the front a little)
-    const gust = 0.3 + WIND_NOW.gust
-    s.rotation.x = 0.035 * gust * Math.sin(t * 1.9) + 0.01 * Math.sin(t * 3.3 + 0.4)
-    s.rotation.z = 0.02 * gust * Math.sin(t * 1.6 + 1.1)
+    // (with the one over it on that one's ring; on its own under it, front to back most, the wind along the front a little)
+    stack.current?.rotation.set(STACK_NOW.lean, 0, STACK_NOW.tip)
+    swing.current?.rotation.set(STACK_NOW.redLean, 0, STACK_NOW.redTip)
   })
   useFlare(flareAt, FLARE.round, lit)
   return (
-    <group>
-      <primitive object={parts.bracket} />
-      <group ref={swing}>
-        <primitive object={parts.hung} />
-        {/* (its flame's middle, the paper's middle: blender/roundlantern.py's "paper middle y") */}
-        <object3D ref={flareAt} position={[0, -0.385, 0]} />
+    <group ref={stack} position-y={STACK_UP}>
+      <group position-y={-STACK_UP}>
+        <group ref={swing}>
+          <primitive object={parts.hung} />
+          {/* (its flame's middle, the paper's middle) */}
+          <object3D ref={flareAt} position={[0, PAPER_MID, 0]} />
+        </group>
       </group>
     </group>
   )

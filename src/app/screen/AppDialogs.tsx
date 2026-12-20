@@ -20,6 +20,8 @@ import type { ChefPart } from '@/app/domains/chef'
 import type { DevicePart } from '@/app/domains/device'
 import type { BoardPart } from '@/app/domains/board'
 import { Glyph } from '@/ui/art/GameIcons'
+import { dayPrice, marketDay } from '@/game/money/market'
+import { useClock } from '@/ui/kit/clockStore'
 
 export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsPart, guestsPart, ownerTillPart, chefPart, devicePart, stagePart, boardPart }: { chatCore: ChatCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; chefPart: ChefPart; devicePart: DevicePart; stagePart: StagePart; boardPart: BoardPart }) {
   const { lang, say } = chatCore
@@ -35,6 +37,10 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
   const { phone } = devicePart
   const { entryStockNow, restockCostNow } = stagePart
   const { menuBoard, menuCost, menuEv, menuLayout } = boardPart
+  // (item 1737: the stock's cards priced at the day's market (game/money/market), against the usual (costOf); the page drawn again for it only as
+  // the business day turns)
+  const day = useClock(marketDay)
+  const goodOf = (id: string) => ALL_ITEMS.get(id) ?? dish.bases.find((b) => b.id === id) ?? SEASON_GOODS.find((g) => g.id === id) ?? { price: 0 }
   return (
     <>
 {owner === null && (
@@ -89,7 +95,7 @@ export function AppDialogs({ chatCore, moneyCore, shopCore, kitchenCore, panelsP
       {/* (the stock: everything kept, at any time, from the little fridge top right; researching, its foods are taken out to try from it) */}
       {fridgeOpen && !editOn && !!dish.roast && (<Suspense fallback={null}>
         <StockPanel lang={lang} tab={stockTab} onTab={setStockTab} dish={researchDish(dish)} stock={stock} fresh={fresh} lots={lots} cash={cash} budget={budget} focus={stockFocus} meter={meterShown}
-          unitCost={(id) => costOf(ALL_ITEMS.get(id) ?? dish.bases.find((b) => b.id === id) ?? SEASON_GOODS.find((g) => g.id === id) ?? { price: 0 })}
+          unitCost={(id) => dayPrice(goodOf(id), day)} usualCost={(id) => costOf(goodOf(id))}
           research={hand} quantities={orders[dish.id] ?? {}} onAdd={(id) => changeQty(id, 1)} onRemove={(id) => changeQty(id, -1)} onClear={putAllBack}
           onBuy={(id, n) => buyIn(dish, id, n)} onRestock={(how) => restock(dish, how)} onToss={(id) => { tossFood(id) }}
           restockCost={restockCostNow}
