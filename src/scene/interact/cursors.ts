@@ -10,10 +10,16 @@
 // units; each about 24 to 27 units of the 32 tall or wide.
 //
 // Item 1763 (the owner's 「你做的cursor 品質不太OK，且不直覺，請修正，而且有些應該是手卻是放大鏡。」): the hands drawn again as hands, each its
-// own path, not one mitten-shaped maker's: fingers 4.5 across and of their own lengths (the middle the longest, the little one short), the
-// palm rounded down to the wrist, the thumb set in at the forefinger's root; the pointing hand's other three curled, their knuckles stepping
-// down to the right; the fist rounder, its thumb across it; the stair a tile with three treads and a vermilion arrow up them (the little
-// climber in it was too small to read at 32). And a 1.5x picture beside the 1x and 2x, for a screen scaled 125 to 150 %.
+// own path, not one mitten-shaped maker's: fingers of their own lengths (the middle the longest, the little one short), the palm rounded
+// down to the wrist, the thumb set in at the forefinger's root; the pointing hand's other three curled, their knuckles stepping down to the
+// right; the fist rounder, its thumb across it. And a 1.5x picture beside the 1x and 2x, for a screen scaled 125 to 150 %. Its first
+// drawing put many of the fingers' sides off the grid (4.5 across, the fist's 4.8, the waving hand's a half unit over): a 2-unit outline on
+// a half unit came out 50/100/50 % at 1x beside the two solid pixels of the next, and a thin line there, moved its half pixel, straddled
+// two at 50 % each (blurred grey seams in a crisp hand). Drawn again to the rule above: every straight run of the outline and of the thin
+// lines on a whole unit (the open hands' fingers 4 across, the pointing finger 5, the fist's knuckles 5), each fingertip and knuckle a half
+// circle on its run's two ends, its top on a whole unit too; tests/cursors.test.ts walks every path for it. The stair is one climbing it
+// again, as item 428 asked: its first drawing here had put a vermilion arrow in its place, but the climber too small to read at 32 was
+// item 1747's, its limbs a 2-unit line; this one's a bold ink silhouette on a washi tile.
 //
 // The pictures are paths (SVG's, so the same ones draw the review sheet off the page): drawn once each, when first wanted, on a canvas at 1x
 // and 2x, the pointer an image-set of the two with its point (the hotspot) and a plain keyword after it. Set through setCursor, which keeps
@@ -41,14 +47,31 @@ type Art = { parts: Part[]; hot: [number, number] }
 /** whether a part is drawn half a pixel over at 1x: a line THIN wide with nothing filled (on whole units, it'd straddle two pixels) */
 const nudged = (p: Part, scale: number) => scale === 1 && p.line === THIN && !p.fill
 
+/** a point of the 32-unit grid */
+type Pt = readonly [number, number]
+/** A bar `w` across from `a` to `b`, round at both ends (a limb of the climber, item 1763's), as a path to fill: its sides and the half
+ * circles round its ends, every bar turning the same way round, so bars laid over each other fill as one (the nonzero rule) */
+function bar([ax, ay]: Pt, [bx, by]: Pt, w: number) {
+  const r = w / 2, k = r / Math.hypot(bx - ax, by - ay), nx = (ay - by) * k, ny = (bx - ax) * k
+  const p = (x: number, y: number) => `${+x.toFixed(2)} ${+y.toFixed(2)}`
+  return `M${p(ax + nx, ay + ny)}L${p(bx + nx, by + ny)}A${r} ${r} 0 0 0 ${p(bx - nx, by - ny)}L${p(ax - nx, ay - ny)}A${r} ${r} 0 0 0 ${p(ax + nx, ay + ny)}Z`
+}
+/** a limb through its joints, `w` across: a bar from each joint to the next */
+const limb = (w: number, ...joints: Pt[]) => joints.slice(1).map((b, i) => bar(joints[i], b, w)).join('')
+/** a round dot `r` about its middle (the climber's head), as a path to fill, turning the same way round as a bar */
+const dot = ([x, y]: Pt, r: number) => `M${x - r} ${y}A${r} ${r} 0 1 0 ${x + r} ${y}A${r} ${r} 0 1 0 ${x - r} ${y}Z`
+/** the climber's tile (the stairwell's washi wall), 26 across, its corners round 4 */
+const TILE = 'M7 3H25A4 4 0 0 1 29 7V25A4 4 0 0 1 25 29H7A4 4 0 0 1 3 25V7A4 4 0 0 1 7 3Z'
+
 const ART: Record<CursorKind, Art> = {
-  // (the pointing hand: the forefinger straight up, its tip the point; the other three curled under it, their knuckles stepping down to the
-  // right; the thumb in along the forefinger's side; the palm rounded down to the wrist)
+  // (the pointing hand: the forefinger straight up, 5 across (11 to 16), its tip the point: the ink's top pixel, the finger's middle; the
+  // other three curled under it, 4 across each, their knuckles stepping down to the right a unit each; the thumb in along the forefinger's
+  // side, its top edge into the forefinger's root; the palm rounded down to the wrist)
   point: {
     parts: [
-      { d: 'M10.5 17.5V5A2.5 2.5 0 0 1 15.5 5V12.5A2.25 2.25 0 0 1 20 12.75A2.25 2.25 0 0 1 24.5 14A2 2 0 0 1 28.5 15.5V22.5C28.5 26.5 25.5 29.5 21.5 29.5H16C12.5 29.5 10.5 27.5 9 25L5.6 19.6A2.2 2.2 0 0 1 9.4 17.4L10.5 19',
+      { d: 'M11 18.5V5.5A2.5 2.5 0 0 1 16 5.5V12A2 2 0 0 1 20 12V13A2 2 0 0 1 24 13V14A2 2 0 0 1 28 14V22C28 26 25 29 21 29H16C12.5 29 11 27 9.5 24.5L6.1 19.1A2.2 2.2 0 0 1 9.9 16.9Z',
         fill: WASHI, line: OUTLINE },
-      { d: 'M15.5 12.5V18M20 12.75V18M24.5 14V18.5', line: THIN },
+      { d: 'M16 12V18M20 13V18M24 14V18', line: THIN },
     ],
     hot: [13, 2],
   },
@@ -60,22 +83,24 @@ const ART: Record<CursorKind, Art> = {
     ],
     hot: [3, 3],
   },
-  // (the open hand: four fingers, the middle the longest, the little finger short, the thumb out to the lower left; its point the palm's middle)
+  // (the open hand: four fingers 4 across (10 to 26), the middle the longest, the little finger short, the thumb out to the lower left; its
+  // point the palm's middle)
   grab: {
     parts: [
-      { d: 'M9.5 17V8A2.25 2.25 0 0 1 14 8V6A2.25 2.25 0 0 1 18.5 6V7A2.25 2.25 0 0 1 23 7V10.5A2 2 0 0 1 27 10.5V22C27 26.4 23.9 29.5 19.5 29.5H16C12.8 29.5 10.9 28 9.3 25.6L4.6 18.6A2.2 2.2 0 0 1 8.2 16Z',
+      { d: 'M10 16.5V8A2 2 0 0 1 14 8V6A2 2 0 0 1 18 6V7A2 2 0 0 1 22 7V10A2 2 0 0 1 26 10V22C26 26.1 23.1 29 19 29H16C12.8 29 11.4 27.5 9.8 25.1L5.1 18.1A2.2 2.2 0 0 1 8.7 15.5Z',
         fill: WASHI, line: OUTLINE },
-      { d: 'M14 8V16M18.5 7V16M23 10.5V16', line: THIN },
+      { d: 'M14 8V16M18 7V16M22 10V16', line: THIN },
     ],
     hot: [16, 19],
   },
-  // (the hand closed on what it holds: four knuckles in a row over the curled fingers, the thumb across the first two, rounded at the wrist)
+  // (the hand closed on what it holds: four knuckles 5 across (6 to 26) in a row over the curled fingers, the middle two a unit higher, the
+  // thumb across the first two, its tip round to 19; rounded at the wrist, its lower edge 29)
   hold: {
     parts: [
-      { d: 'M6.5 15V12A2.4 2.4 0 0 1 11.3 12A2.4 2.4 0 0 1 16.1 11.5A2.4 2.4 0 0 1 20.9 12A2.4 2.4 0 0 1 25.7 12.5V22C25.7 26.4 22.6 29.5 18.2 29.5H13.5C9.6 29.5 6.5 26.4 6.5 22.5Z',
+      { d: 'M6 15V12.5A2.5 2.5 0 0 1 11 12.5V11.5A2.5 2.5 0 0 1 16 11.5A2.5 2.5 0 0 1 21 11.5V12.5A2.5 2.5 0 0 1 26 12.5V22C26 26 23 29 19 29H13C9 29 6 26 6 22Z',
         fill: WASHI, line: OUTLINE },
-      { d: 'M11.3 12V15.5M16.1 11.5V15.5M20.9 12V15.5', line: THIN },
-      { d: 'M6.5 17H17A2.5 2.5 0 0 1 17 22H8', fill: WASHI, line: OUTLINE },
+      { d: 'M11 12.5V15.5M16 11.5V15.5M21 12.5V15.5', line: THIN },
+      { d: 'M6 17H16.5A2.5 2.5 0 0 1 16.5 22H8', fill: WASHI, line: OUTLINE },
     ],
     hot: [16, 19],
   },
@@ -89,23 +114,26 @@ const ART: Record<CursorKind, Art> = {
     ],
     hot: [13, 13],
   },
-  // (the way up or down a stair: a washi tile, three wooden treads rising to the right across it, a vermilion arrow up along them; its point the middle)
+  // (item 428, the owner's 「cursor 需克制化，一個人走樓梯的樣子」: one going up a stair. A washi tile, the stair's edge in ink rising to the
+  // right across it (treads 6 deep, risers 4 high); on it one climbing, in solid ink, bold enough to read at 32: the round head, the body
+  // leaning into the climb, the back foot on the floor, the front one up on the first tread, the arms swinging, the front one forward and
+  // up; its point the middle)
   climb: {
     parts: [
-      { d: 'M8 4H24A4 4 0 0 1 28 8V24A4 4 0 0 1 24 28H8A4 4 0 0 1 4 24V8A4 4 0 0 1 8 4Z', fill: WASHI },
-      { d: 'M4 24H12V19H20V14H28V24A4 4 0 0 1 24 28H8A4 4 0 0 1 4 24Z', fill: WOOD },
-      { d: 'M4 24H12V19H20V14H28', line: THIN },
-      { d: 'M9 17L19 8M13 8H19V14', line: OUTLINE + 1, stroke: VERMILION },
-      { d: 'M8 4H24A4 4 0 0 1 28 8V24A4 4 0 0 1 24 28H8A4 4 0 0 1 4 24V8A4 4 0 0 1 8 4Z', line: OUTLINE },
+      { d: TILE, fill: WASHI },
+      { d: dot([15, 8], 3) + limb(4, [13, 14], [11, 19]) + limb(3, [11, 19], [8, 26.5]) + limb(3, [11, 19], [15, 17.5], [16, 21.5])
+        + limb(2, [12.5, 15], [8.5, 17]) + limb(2, [13, 15], [17.5, 13]), fill: INK },
+      { d: 'M12 28V24H18V20H24V16H28', line: OUTLINE },
+      { d: TILE, line: OUTLINE },
     ],
     hot: [16, 16],
   },
-  // (one asleep shaken awake: the open hand, a vermilion swing mark either side of its fingers)
+  // (one asleep shaken awake: the open hand, its fingers 4 across (10 to 26) as grab's, a vermilion swing mark either side of its fingers)
   shake: {
     parts: [
-      { d: 'M10.5 17V9.5A2 2 0 0 1 14.5 9.5V7.5A2 2 0 0 1 18.5 7.5V8.5A2 2 0 0 1 22.5 8.5V11.5A1.8 1.8 0 0 1 26.1 11.5V22C26.1 26.1 23.2 29 19.1 29H16.3C13.4 29 11.6 27.6 10.2 25.4L6 19.2A2 2 0 0 1 9.3 16.8Z',
+      { d: 'M10 17V10A2 2 0 0 1 14 10V8A2 2 0 0 1 18 8V9A2 2 0 0 1 22 9V12A2 2 0 0 1 26 12V22C26 26.1 23.1 29 19 29H16.3C13.4 29 11.1 27.6 9.7 25.4L5.5 19.2A2 2 0 0 1 8.8 16.8Z',
         fill: WASHI, line: OUTLINE },
-      { d: 'M14.5 9.5V16.5M18.5 8.5V16.5M22.5 11.5V16.5', line: THIN },
+      { d: 'M14 10V16.5M18 9V16.5M22 12V16.5', line: THIN },
       { d: 'M4 13A7 7 0 0 1 6.5 6M28 6.5A7 7 0 0 1 29.5 13', line: OUTLINE, stroke: VERMILION },
     ],
     hot: [16, 18],
@@ -142,7 +170,7 @@ export const GAME_CURSORS: boolean = true
 export function cursorHot(kind: CursorKind): [number, number] {
   return ART[kind].hot
 }
-/** a picture's parts (the tests': the line widths each is drawn at) */
+/** a picture's parts (the tests': the line widths each is drawn at, and each path walked for its straight runs' grid, item 1763) */
 export const cursorParts = (kind: CursorKind): readonly Readonly<Part>[] => ART[kind].parts
 
 /** the picture as SVG, `px` across (the review sheet's, off the page; the canvas below draws the same parts the same way, half a pixel
@@ -234,9 +262,12 @@ export function cursorKit(draw: (kind: CursorKind, scale: number) => string = dr
   return { css: cssOf, picture, of, set: put }
 }
 
+/** (item 1776) a kit that draws none: each kind its plain pointer (FALLBACK), the one put up with GAME_CURSORS off (item 1763: the tests'
+ * whichever way it's set, so the plain set's checked with the pictures on too) */
+export const plainCursors = () => cursorKit(() => '', () => '')
 const KIT = cursorKit()
-/** (item 1776) the pointers put up: the game's own pictures, or (GAME_CURSORS off) a kit that draws none, each kind its plain pointer */
-const SHOWN = GAME_CURSORS ? KIT : cursorKit(() => '', () => '')
+/** (item 1776) the pointers put up: the game's own pictures, or (GAME_CURSORS off) the plain ones */
+const SHOWN = GAME_CURSORS ? KIT : plainCursors()
 /** an element's pointer set to one of the game's (the canvas's, or the page's body under it), or '' back to the browser's */
 export const setCursor = SHOWN.set
 /** the kind an element's pointer is set to ('' none) */

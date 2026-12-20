@@ -128,8 +128,8 @@ const CURSOR_GRAB = 'grab' as const
  * size, and the foot of the fist under its knuckles, the middle of its lower edge (px of it: 9.1 and 14.8 of its 16, a unit in from the
  * picture's edge), set where it holds it (item 1672: the game's own closed hand, scene/interact/cursors' hold, drawn at 2x for a sharp edge
  * on a high-density screen: the foot of its folded fingers, 17 and 27 of its 32; item 1747 drew the fist again, square on the middle: 16
- * and 28; item 1763 rounded it at the wrist, its lower edge down to 29.5) */
-const HAND_PX = 32, HAND_FOOT_X = 16, HAND_FOOT_Y = 29.5
+ * and 28; item 1763 rounded it at the wrist, its lower edge down to 29.5, then on the grid: 29, between 6 and 26 still about 16) */
+const HAND_PX = 32, HAND_FOOT_X = 16, HAND_FOOT_Y = 29
 let handPic: HTMLDivElement | null = null
 /** the hand drawn on the page (made once, kept over a hot update: found again by its id), shown at a point of the page (px) or not */
 function handAt(sx: number | null, sy = 0) {
