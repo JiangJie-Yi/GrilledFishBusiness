@@ -43,10 +43,11 @@ export type Worker = {
 // most taken on in all, where it's fewer than a shift's worth for each of the two)
 // (Item 1549, the owner's 「我看都有個"掌櫃"在處理進貨事宜，也算個職位是老闆的副手，上班時會在在收銀檯副位幫忙。」) And the manager (掌櫃, 番頭): the owner's
 // deputy, one to a shop, at work on the counter's second place (the low stool by the tablet: the cards, the phone, the bags) beside the cashier, the
-// purchasing his (the stock keeper still carries it in and shelves it). Named next to the owner. Not taken on by the one-click hiring or the auto-run
-// (`want` 0): the player's own to take on, as the counter's second cashier is (game/staff/counterCrew: the two places at the counter are theirs together)
+// purchasing his (the stock keeper still carries it in and shelves it). Named next to the owner. (Item 1666, the owner's 「自動模式下也得補掌櫃」: taken on
+// by the one-click hiring and the auto-run too, one, with room for him on both shifts at the counter: game/staff/hiring's fillHires; the two places at
+// the counter are his and the cashiers' together, game/staff/counterCrew)
 const STAFFING = (chef: string, sous: string, chefJa: string, sousJa: string) => [
-  { role: 'manager' as Role, max: 1, want: 0, hires: 1, zh: '掌櫃（進貨・櫃台副位）', ja: '番頭' },
+  { role: 'manager' as Role, max: 1, hires: 1, zh: '掌櫃（進貨・櫃台副位）', ja: '番頭' },
   { role: 'chef' as Role, max: 1, zh: chef, ja: chefJa },
   { role: 'sous' as Role, max: 1, zh: sous, ja: sousJa },
   { role: 'server' as Role, max: 2, zh: '外場', ja: 'ホール' },

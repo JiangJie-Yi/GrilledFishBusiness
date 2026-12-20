@@ -621,9 +621,10 @@ const blade = ([rx, ry]: number[], a: number, len: number, w: number, pointed = 
     : `M${p(0, -w * 0.4)} C${p(len * 0.45, -w * 1.05)} ${p(len * 1.02, -w * 1.02)} ${p(len, 0)} C${p(len * 1.02, w * 1.02)} ${p(len * 0.45, w * 1.05)} ${p(0, w * 0.4)} Z`
 }
 /**
- * The prawn skewer (item 1587, the owner's 「這三張也是，稍微調整下」 after 「SVG品質好些，且一眼就認出」; a whole kuruma prawn since item 1361,
- * the owner's 「蝦子也是」): one prawn on a bamboo skewer, the skewer in at its head and out at its tail's root, the body arched over it as a
- * prawn's is: its head to the left, its back arching and its tail curving down to the fan; the carapace its own shield, the toothed rostrum
+ * The prawn (item 1665, the owner's 「不叫蝦串……他是食材」「蝦子拿掉竹籤即可」: the stock's card is the ingredient, the bamboo skewer that ran
+ * in at its head and out at its tail's root taken away; item 1587, the owner's 「這三張也是，稍微調整下」 after 「SVG品質好些，且一眼就認出」; a
+ * whole kuruma prawn since item 1361, the owner's 「蝦子也是」): one prawn, its body arched as a prawn's is: its head to the left, its back
+ * arching and its tail curving down to the fan; the carapace its own shield, the toothed rostrum
  * forward over the stalked black eye, the flat blade and the short feelers under it, the two long feelers swept back over its back; six
  * segments, each its own band of red-brown and its plate hanging in a round lobe, coral over a pale underside (the print's back dark, belly
  * pale); walking legs jointed under the head, five swimmerets under the arch; the tail fan spread, yellow, banded blue-black, edged red
@@ -651,7 +652,7 @@ function ShrimpArt({ c }: { c: Ctx }) {
   const abdomen = `M${pp(run(0.3, 1, 1, 24))} L${pp([on(1.006, 0.5), on(1.01, 0), on(1.006, -0.5)])} L${pp(run(1, 0.3, lobe, 48))} Z`
   // (the joins, from the back down to the notch between the lobes, bowed toward the tail; and a band in the back of each segment)
   const across = (t: number, k0: number, k1: number, bow: number) => `M${f2(on(t, k0))} Q${f2(on(t + bow, 0))} ${f2(on(t, k1))}`
-  // (the tail fan: the outer blades and the spine between, spread round the way the tail ends, down and back, clear of the skewer)
+  // (the tail fan: the outer blades and the spine between, spread round the way the tail ends, down and back)
   const [tx, ty] = cubUp(P, 1), aim = Math.atan2(tx, -ty)
   const fans = [[aim - 0.44, 17.4, 5.6, false], [aim + 0.46, 16.8, 5.4, false], [aim + 0.01, 16.4, 3.2, true]] as [number, number, number, boolean][]
   // (the walking legs: five from under the carapace, down and forward, each bent at its knee, the middle ones the longest)
@@ -659,7 +660,7 @@ function ShrimpArt({ c }: { c: Ctx }) {
     const [x, y] = on(t, -0.9), kx = x - 1.2, ky = y + kd
     return `M${f2([x, y])} L${f2([kx, ky])} L${f2([kx + fx, ky + fd])}`
   })
-  // (the swimmerets: a little paddle under each of the first five segments, hanging toward the skewer)
+  // (the swimmerets: a little paddle under each of the first five segments, hanging under the arch)
   const swims = [0, 1, 2, 3, 4].map((i) => {
     const t = (JOINS[i] + JOINS[i + 1]) / 2, [x, y] = on(t, -1.1), [ux, uy] = cubUp(P, t)
     return blade([x, y], Math.atan2(-uy, -ux) + 0.4, 5.2 - i * 0.25, 1.6)
@@ -700,7 +701,6 @@ function ShrimpArt({ c }: { c: Ctx }) {
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         {[...feelers, ...short].map((d, i) => <path key={`a${i}`} d={d} stroke={PI} strokeWidth={i < 2 ? 0.75 : 0.65} />)}
       </g>
-      <PStick x0={5} y0={71} x1={123.4} y1={74.6} />
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         {legs.map((d, i) => <path key={`o${i}`} d={d} stroke={PI} strokeWidth={1.5} />)}
         {legs.map((d, i) => <path key={`i${i}`} d={d} stroke={LEG} strokeWidth={0.6} />)}
@@ -810,72 +810,121 @@ function SquidArt({ c }: { c: Ctx }) {
 /**
  * A scallop's shell (item 1361), its hinge at (0, 0), its round opening up: its outline (round, its edge waved by its `n` ribs, its sides
  * coming down straight to the hinge at a right angle or so, an ear either side of it along the hinge, a notch between each and the round),
- * its ribs (thin wedges from near the hinge out to the edge's crests) and its ears
+ * its ribs (thin wedges from near the hinge out to the edge's crests) and its ears; `sq` (item 1665) its height seen that much of itself,
+ * a shell lying open seen from in front and above
  */
-function scallopShell(R: number, n: number, wave = 0.8) {
+function scallopShell(R: number, n: number, wave = 0.8, sq = 1) {
   const D = R * 1.26, a = Math.acos(R / D), turn = 2 * Math.PI - 2 * a
   const at = (s: number, r: number) => { const f = a + turn * s; return [-r * Math.sin(f), -D + r * Math.cos(f)] }
   const edge = Array.from({ length: n * 6 + 1 }, (_, i) => {
     const s = i / (n * 6)
     return at(s, R + wave * Math.min(1, 6 * s, 6 * (1 - s)) * Math.cos(2 * Math.PI * n * s))
   })
-  const p = (q: number[]) => `${q[0].toFixed(2)} ${q[1].toFixed(2)}`
+  const p = (q: number[]) => `${q[0].toFixed(2)} ${(q[1] * sq).toFixed(2)}`
   const [tx, ty] = edge[0], jl = [tx * 0.3, ty * 0.3], jr = [-tx * 0.3, ty * 0.3], ew = R * 0.48, et = -R * 0.22, eb = R * 0.05
   const outline = `M${p([-ew * 0.94, eb])} L${p([-ew, et])} L${p(jl)} L${edge.map(p).join(' L')} L${p(jr)} L${p([ew, et])} L${p([ew * 0.94, eb])} Z`
   const ears = `M${p([-ew * 0.94, eb])} L${p([-ew, et])} L${p(jl)} L0 0 L${p(jr)} L${p([ew, et])} L${p([ew * 0.94, eb])} Z`
   const ribs = Array.from({ length: n - 1 }, (_, k) => {
     const [x, y] = at((k + 1) / n, R + 2), L = Math.hypot(x, y), ux = x / L, uy = y / L, w = 1.15
-    return `M${(ux * 3).toFixed(2)} ${(uy * 3).toFixed(2)} L${(x - uy * w).toFixed(2)} ${(y + ux * w).toFixed(2)} L${(x + uy * w).toFixed(2)} ${(y - ux * w).toFixed(2)} Z`
+    return `M${p([ux * 3, uy * 3])} L${p([x - uy * w, y + ux * w])} L${p([x + uy * w, y - ux * w])} Z`
   })
   const earLines = [0.4, 0.75].map((f) => {
     const y = eb + (et - eb) * f
     return `M${p([-ew * 0.9, y])} L${p([-2.4, y * 0.55])} M${p([ew * 0.9, y])} L${p([2.4, y * 0.55])}`
   }).join(' ')
-  return { outline, ears, ribs, cy: -D, joins: `M${p(jl)} L0 0 L${p(jr)}`, earLines }
+  return { outline, ears, ribs, cy: -D * sq, joins: `M${p(jl)} L0 0 L${p(jr)}`, earLines }
 }
 /**
- * The scallop skewer (item 1587, the owner's 「這三張也是，稍微調整下」; the scallop as it comes from the farm since item 1361, the owner's
- * 「干貝也是」): its shell standing behind, round, fan-ribbed, reddish brown, its ears along the hinge, its growth rings dotted paler; in
- * front of it, rising to the right across the band, a bamboo skewer through the sides of three of its white muscles (the 干貝 itself), each a
- * short drum lying flat, 16 across, its round top paler, its fibres running down its side
+ * Scallops as they come in (item 1665, the owner's 「不叫蝦串、也不叫干貝串，他是食材……干貝再改善一下」: the stock's card is the ingredient,
+ * not the skewer it's made into; item 1587's was a skewer through three of the muscles before a shell): one shut, standing at the back on the
+ * left, its upper valve round, fan-ribbed, reddish brown, its ears along the hinge, its growth rings dotted paler; one open beside it, its
+ * pale lower valve lying with its hinge toward us (seen from in front and above, its depth foreshortened), in it the scallop as it's bought:
+ * the frilled mantle round the shell's inside, the plump white muscle (the 干貝 itself) standing in the middle, a drum, its round top paler,
+ * its fibres down its side, and the orange roe curled round its foot in front; one muscle more, shucked, at the right front
  */
 function ScallopArt({ c }: { c: Ctx }) {
-  const back = scallopShell(22, 17), k1 = `${c.u}sv${c.n++}`
-  const [x0, y0, x1, y1] = [6, 81.4, 123.4, 63.4], a = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI, yAt = (x: number) => y0 + ((x - x0) * (y1 - y0)) / (x1 - x0)
-  // (a muscle: a drum, 16 across, its top an oval, the skewer through its side halfway down)
-  const R = 8, H = 5, E = 3.2
-  const drum = `M${-R} ${-H} A${R} ${E} 0 0 1 ${R} ${-H} L${R} ${H} A${R} ${E} 0 0 1 ${-R} ${H} Z`
-  const fibres = [-5.6, -2.8, 0, 2.8, 5.6].map((x) => { const f = Math.sqrt(1 - (x / R) ** 2) * E; return `M${x} ${(-H + f + 0.5).toFixed(2)} L${x} ${(H + f - 0.4).toFixed(2)}` }).join(' ')
-  const pieces = [64.4, 85.6, 106.8]
+  const SIDE = '#f1e7d6', SHADE = '#e2d3ba', TOP = '#fdf8ef', FIBRE = '#dccaaf', ROE = '#f39b52', ROED = '#d6743a', ROEL = '#ffd3a8'
+  const back = scallopShell(20, 15), kb = `${c.u}sv${c.n++}`
+  // (the open one: R round, its depth seen K of itself; its round's centre (0, -D * K) from its hinge)
+  const R = 28, N = 17, K = 0.62, D = R * 1.26
+  const lip = scallopShell(R, N, 0.9, K), kl = `${c.u}sv${c.n++}`, kr = `${c.u}sv${c.n++}`
+  const a = Math.acos(R / D), turn = 2 * Math.PI - 2 * a
+  // (its inside: the shell's outline `f` of itself about the round's centre, its foot toward the hinge; `wave` its edge frilled, `m` times)
+  const fan = (f: number, wave = 0, m = 15) => `M0 ${((-D + D * f) * K).toFixed(2)} L${pp(Array.from({ length: 61 }, (_, i) => {
+    const t = i / 60, g = a + turn * t, r = R * f + wave * Math.cos(2 * Math.PI * m * t)
+    return [-r * Math.sin(g), (-D + r * Math.cos(g)) * K]
+  }))} Z`
+  // (a muscle: a drum `r` round and `h` tall standing at (x, y), seen as the shell is (its round K as deep as it's wide); lit from the left)
+  const muscle = (x: number, y: number, r: number, h: number) => {
+    const ry = r * K, top = y - h, id = `${c.u}sm${c.n++}`
+    const d = `M${x - r} ${top} A${r} ${ry} 0 0 1 ${x + r} ${top} L${x + r} ${y} A${r} ${ry} 0 0 1 ${x - r} ${y} Z`
+    const fibres = [-0.64, -0.32, 0, 0.32, 0.64].map((f) => { const e = ry * Math.sqrt(1 - f * f); return `M${(x + r * f).toFixed(2)} ${(top + e + 0.7).toFixed(2)} V${(y + e - 0.6).toFixed(2)}` }).join(' ')
+    return { d, el: (
+      <g>
+        <defs><clipPath id={id}><path d={d} /></clipPath></defs>
+        <path d={d} fill={SIDE} />
+        <g clipPath={`url(#${id})`}>
+          <path d={`M${x + r * 0.45} ${top} H${x + r + 1} V${y + ry + 1} H${x + r * 0.45} Z`} fill={SHADE} />
+          {line(fibres, FIBRE, 0.55)}
+        </g>
+        <path d={ell(x, top, r, ry)} fill={TOP} />
+        {line(`M${x - r * 0.64} ${top - ry * 0.3} C${x - r * 0.42} ${top - ry * 0.76} ${x + r * 0.04} ${top - ry * 0.84} ${x + r * 0.34} ${top - ry * 0.64}`, '#ffffff', 1)}
+        <path d={d} fill="none" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+        {line(`M${x - r} ${top} A${r} ${ry} 0 0 0 ${x + r} ${top}`, PI, 0.7)}
+      </g>
+    ) }
+  }
+  // (in the open one: the muscle a little right of the middle, the roe a crescent round its foot from its right front round to its left, fat in
+  // the middle, lying over the mantle a little raised)
+  const ax = 2.8, ay = -D + 1, ar = R * 0.4
+  const meat = muscle(ax, ay * K, ar, 6)
+  const ts = Array.from({ length: 25 }, (_, i) => i / 24), w = (t: number) => R * 0.29 * Math.pow(Math.sin(Math.PI * t), 0.7)
+  const at = (t: number, out: number) => { const g = ((62 + 152 * t) * Math.PI) / 180, r = ar + 0.8 + out; return [ax + r * Math.cos(g), (ay + r * Math.sin(g)) * K - 2.2] }
+  const roe = `M${pp(ts.map((t) => at(t, w(t))))} L${pp([...ts].reverse().map((t) => at(t, 0)))} Z`
+  const roeSide = `M${pp(ts.map((t) => at(t, w(t) + 1)))} L${pp([...ts].reverse().map((t) => at(t, w(t) * 0.58)))} Z`
+  const loose = muscle(113.4, 82, 8.2, 4.6)
   return (
     <g>
-      <g transform="translate(36 86.6) rotate(-12)">
+      <g transform="translate(33 85.6) rotate(-15)">
         <Rim ds={[back.outline]} />
-        <defs><clipPath id={k1}><path d={back.outline} /></clipPath></defs>
+        <defs><clipPath id={kb}><path d={back.outline} /></clipPath></defs>
         <path d={back.outline} fill="#c27657" />
-        <g clipPath={`url(#${k1})`}>
-          <circle cx={0} cy={0} r={10} fill="#d39373" />
+        <g clipPath={`url(#${kb})`}>
+          <circle cx={0} cy={0} r={9} fill="#d39373" />
           {back.ribs.map((d, i) => <path key={i} d={d} fill="#a3573f" />)}
-          {[14, 24, 34].map((r, i) => dotted(ell(0, 0, r, r), '#e8bca2', 0.7, 2.2, `g${i}`))}
+          {[13, 22, 31].map((r, i) => dotted(ell(0, 0, r, r), '#e8bca2', 0.7, 2.2, `g${i}`))}
           <path d={back.ears} fill="#c47a5b" />
           {line(back.earLines, '#9a523e', 0.55, 'el')}
         </g>
         {line(back.joins, PI, 0.7, 'ej')}
         <path d={back.outline} fill="none" stroke={PI} strokeWidth={OW} strokeLinejoin="round" />
       </g>
-      {pieces.map((x, i) => <g key={`r${i}`} transform={`translate(${x} ${yAt(x).toFixed(2)}) rotate(${a.toFixed(2)})`}><Rim ds={[drum]} /></g>)}
-      <PStick x0={x0} y0={y0} x1={x1} y1={y1} />
-      {pieces.map((x, i) => (
-        <g key={`m${i}`} transform={`translate(${x} ${yAt(x).toFixed(2)}) rotate(${a.toFixed(2)})`}>
-          <path d={drum} fill="#f2e4cf" />
-          <path d={`M${-R} ${-H} L${-R} ${H} A${R} ${E} 0 0 0 ${-R * 0.35} ${H + E * 0.94} L${-R * 0.35} ${-H + E * 0.94} Z`} fill="#e6d3b7" />
-          {line(fibres, '#d8c3a3', 0.6, 'fb')}
-          <path d={ell(0, -H, R, E)} fill="#fbf3e6" stroke="#e2d2ba" strokeWidth={0.6} />
-          {line(`M${-R * 0.55} ${-H - E * 0.35} C${-R * 0.25} ${-H - E * 0.7} ${R * 0.2} ${-H - E * 0.72} ${R * 0.45} ${-H - E * 0.5}`, '#ffffff', 0.9, 'hl')}
-          <path d={drum} fill="none" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
-          {line(`M${-R} ${-H} A${R} ${E} 0 0 0 ${R} ${-H}`, PI, 0.75, 'tp')}
+      <g transform="translate(79 87) rotate(4)">
+        <Rim ds={[lip.outline]} />
+        <defs><clipPath id={kl}><path d={lip.outline} /></clipPath><clipPath id={kr}><path d={roe} /></clipPath></defs>
+        {/* (the lower valve: its lip, ribbed, round a pearly inside; its ears either side of the hinge) */}
+        <path d={lip.outline} fill="#e8d6b8" />
+        <g clipPath={`url(#${kl})`}>
+          {lip.ribs.map((d, i) => <path key={i} d={d} fill="#d6bf98" />)}
+          <path d={lip.ears} fill="#e2cfae" />
+          {line(lip.earLines, '#c3a77e', 0.55, 'el')}
         </g>
-      ))}
+        <path d={fan(0.88)} fill="#f7efe1" stroke="#d8c29f" strokeWidth={0.6} strokeLinejoin="round" />
+        {/* (the mantle: a frilled band round the inside, its inner edge waved) */}
+        <path d={`${fan(0.85)} ${fan(0.67, 0.9, 17)}`} fill="#dcc196" fillRule="evenodd" />
+        <path d={fan(0.67, 0.9, 17)} fill="none" stroke="#a9875a" strokeWidth={0.7} strokeLinejoin="round" />
+        {line(lip.joins, PI, 0.7, 'ej')}
+        <path d={lip.outline} fill="none" stroke={PI} strokeWidth={OW} strokeLinejoin="round" />
+        {meat.el}
+        <path d={roe} fill={ROE} />
+        <g clipPath={`url(#${kr})`}>
+          <path d={roeSide} fill={ROED} />
+          {line(`M${pp(ts.filter((t) => t > 0.28 && t < 0.72).map((t) => at(t, w(t) * 0.3)))}`, ROEL, 0.9, 'rl')}
+        </g>
+        <path d={roe} fill="none" stroke={PI} strokeWidth={FW} strokeLinejoin="round" />
+      </g>
+      <Rim ds={[loose.d]} />
+      {loose.el}
     </g>
   )
 }
@@ -1483,6 +1532,56 @@ function HandRollArt({ c }: { c: Ctx }) {
     </g>
   )
 }
+/** (item 1673) edamame: five salted pods in a heap, each swelling over its three beans and pinched between them, flecks of salt on them */
+function EdamameArt({ c }: { c: Ctx }) {
+  const beans = (w: number) => (t: number) => w * (0.62 + 0.38 * Math.abs(Math.sin(Math.PI * 3 * t))) * Math.sqrt(Math.min(1, t * 8, (1 - t) * 8))
+  const ps = [along(12, 60, 56, 52, -1.6, beans(7)), along(60, 54, 108, 50, 1.4, beans(7)), along(16, 80, 60, 74, 1.2, beans(7.2)),
+    along(58, 78, 104, 72, -1.2, beans(7)), along(36, 66, 82, 64, 1.6, beans(7.4))]
+  const ws = ps.map((a, k) => {
+    const d = longD(a)
+    return { ds: [d], el: <PForm key={k} c={c} d={d} fill="#74b043" on={<>
+      <path d={underD(a, 0.3)} fill="#5a9334" />
+      <path d={alongD(a, -0.5, 0.1, 0.9)} fill="none" stroke="#a9d77e" strokeWidth={1.3} strokeLinecap="round" />
+      {[1 / 3, 2 / 3].map((t, i) => <path key={i} d={acrossD(a, t, -0.9, 0.9)} fill="none" stroke="#4f8a2e" strokeWidth={0.6} />)}
+      {dots(0, 30, 128, 100, 5.5, 31 + k, 0.45, '#f4f7ee', 0.9)}
+    </>} /> }
+  })
+  return <g><Rim ds={ws.flatMap((w) => w.ds)} />{ws.map((w) => w.el)}</g>
+}
+/** (item 1673) chilled tofu: a white block, a little mound of yellow grated ginger on top, green rings of spring onion and pink-brown flakes of
+ * bonito by it */
+function HiyayakkoArt({ c }: { c: Ctx }) {
+  const top = 'M30 50 L84 44 L104 56 L50 63 Z', front = 'M30 50 L50 63 L50 88 L30 76 Z', side = 'M50 63 L104 56 L104 80 L50 88 Z'
+  const ginger = lump(70, 53, 7, 4, [1, 1.1, 0.9, 1.05, 0.95, 1.1, 0.9, 1])
+  return (
+    <g>
+      <Rim ds={[top, front, side]} />
+      <PForm c={c} d={side} fill="#efe8d4" sw={FW} />
+      <PForm c={c} d={front} fill="#e2d9c0" sw={FW} />
+      <PForm c={c} d={top} fill="#fbf8ee" sw={FW} />
+      <PForm c={c} d={ginger} fill="#e9cf62" sw={FW} on={dots(60, 46, 80, 60, 2.4, 7, 0.5, '#c9a93c')} />
+      {[[46, 54], [54, 50], [58, 57], [80, 58], [88, 53]].map(([x, y], i) => <path key={i} d={ell(x, y, 2.6, 1.6)} fill="#e6f1cf" stroke="#4f9a32" strokeWidth={1.1} />)}
+      {[[40, 52, 20], [62, 47, -15], [86, 49, 35]].map(([x, y, r], i) => <path key={`k${i}`} d={`M${x - 4} ${y} q4 -3 8 0 q-4 2 -8 0 Z`} fill="#d79a72" stroke={PI} strokeWidth={0.6} transform={`rotate(${r} ${x} ${y})`} />)}
+    </g>
+  )
+}
+/** (item 1673) pickles: three half-moons of yellow takuan in a row, rounds of cucumber with their seeds, a heap of purple shibazuke */
+function TsukemonoArt({ c }: { c: Ctx }) {
+  const moons = [0, 1, 2].map((k) => `M${14 + k * 9} 82 A13 13 0 0 1 ${40 + k * 9} 82 Z`)
+  const cukes = [[66, 76], [84, 80], [76, 62]]
+  const shiba = lump(96, 54, 15, 9, [1, 1.1, 0.95, 1.08, 0.9, 1.1, 1, 0.92, 1.05, 0.95])
+  return (
+    <g>
+      <Rim ds={[...moons, ...cukes.map(([x, y]) => ell(x, y, 10, 7)), shiba]} />
+      {moons.map((d, i) => <PForm key={i} c={c} d={d} fill="#f2c93a" sw={FW} on={<path d={`M${18 + i * 9} 80 A9 9 0 0 1 ${36 + i * 9} 80`} fill="none" stroke="#f8e08a" strokeWidth={1.2} />} />)}
+      <PForm c={c} d={shiba} fill="#8a2f5c" sw={FW} on={<>{dots(80, 44, 112, 64, 3.2, 17, 0.7, '#b0507e')}{dots(80, 44, 112, 64, 4.4, 23, 0.6, '#5e1d3e')}</>} />
+      {cukes.map(([x, y], i) => <PForm key={`u${i}`} c={c} d={ell(x, y, 10, 7)} fill="#4f9a3a" sw={FW} on={<>
+        <path d={ell(x, y, 7.6, 5.2)} fill="#dbe9b4" />
+        {[0, 1, 2, 3, 4].map((j) => <circle key={j} cx={x + 3.4 * Math.cos(j * 1.256)} cy={y + 2.3 * Math.sin(j * 1.256)} r={0.7} fill="#b4c97a" />)}
+      </>} />)}
+    </g>
+  )
+}
 /** egg-drop soup's stock (item 1305): a hammered yukihira pan of golden dashi, rings of green onion floating, its wooden handle */
 function StockPotArt({ c }: { c: Ctx }) {
   const pan = 'M22 54 C22 69 34 79.6 52 79.6 C70 79.6 82 69 82 54 Z', rim = ell(52, 54, 30, 9.2)
@@ -1928,7 +2027,7 @@ const PRINTS: Record<string, (p: { c: Ctx }) => ReactNode> = {
   MisoSoup: MisoArt, Tamagoyaki: DashiArt, Omurice: ChickenRiceArt, HandRoll: HandRollArt, EggDropSoup: StockPotArt, Egg: EggArt,
   GrilledCorn: CornArt, RiceBag: RiceBagArt, Onigiri: OnigiriArt, Potato: PotatoArt, SweetPotato: SweetPotatoArt, Onion: OnionArt, Gobo: GoboArt,
   Tomato: TomatoArt, Cucumber: CucumberArt, Eggplant: EggplantArt, Piman: PimanArt, Paprika: PaprikaArt, Sake: SakeArt, Nori: NoriArt,
-  FryOil: FryOilArt, Shiso: ShisoArt, Batter: BatterArt,
+  FryOil: FryOilArt, Shiso: ShisoArt, Batter: BatterArt, Edamame: EdamameArt, Hiyayakko: HiyayakkoArt, Tsukemono: TsukemonoArt,
 }
 /** what each food looks like (null: not drawn) */
 function draw(id: string, c: Ctx): ReactNode {
@@ -1951,7 +2050,8 @@ export const HABITAT: Record<string, 'deep' | 'fresh' | 'farmed' | 'board' | 'fi
   Piman: 'field', Paprika: 'field', Carrot: 'soil', Daikon: 'soil', Potato: 'soil', SweetPotato: 'soil', Onion: 'soil', Gobo: 'soil',
   GrilledShiitake: 'forest', KingOyster: 'forest', RiceBag: 'paddy', Onigiri: 'paddy', Nori: 'farmed', Sausage: 'board', Yakitori: 'board',
   PorkBelly: 'board', BloodCake: 'board', NetMochi: 'board', MisoSoup: 'board', Tamagoyaki: 'board', Omurice: 'board', HandRoll: 'board',
-  EggDropSoup: 'board', Egg: 'board', Sake: 'board', FryOil: 'board', Shiso: 'field', Batter: 'board' }
+  EggDropSoup: 'board', Egg: 'board', Sake: 'board', FryOil: 'board', Shiso: 'field', Batter: 'board', Edamame: 'field', Hiyayakko: 'board',
+  Tsukemono: 'board' }
 /** (items 1286, 1290, 1305) the foods printed (all of them now), and the view of them on a card's band (long and the band wide: each filling it) */
 export const PRINTED = new Set(Object.keys(PRINTS))
 export const PRINT_VIEW = '3 31 122 60'

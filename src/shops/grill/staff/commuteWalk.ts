@@ -18,7 +18,7 @@ import { GATE_LINES, GATE_TURN, GATE_TURNS, gatesGo } from '@/game/staff/gateTur
 
 /** where everyone on their way is just now (the world), and which way they're going, by id (item 1393: `trip`, one of the staff's walk in or out;
  * not the owner's round of the lanterns; `way`, `at`: their way and how far along it they are, the world's, for those stood in it to stand aside) */
-export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean; way?: THREE.Vector3[]; at?: number }>()
+export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean; way?: THREE.Vector3[]; at?: number; dir?: 'in' | 'out' }>()
 /** (in development: each one's walk just now, by id) */
 const TRIPS = import.meta.env?.DEV && typeof window !== 'undefined' ? new Map<string, Trip>() : null
 if (TRIPS) Object.assign(window, { __trips: TRIPS })
@@ -212,7 +212,7 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
     }
   }
   tr.last = me
-  COMMUTERS.set(tr.id, { p: me, go, trip: true, way: ground.way, at: tr.d * ground.perM })
+  COMMUTERS.set(tr.id, { p: me, go, trip: true, way: ground.way, at: tr.d * ground.perM, dir: tr.dir })
   // (through the doorway at an easy pace, slower than across the room)
   const inDoor = tr.dir === 'out' ? atDoor : tr.d < inLen
   // (item 1393: the shop's people about gone by, not through: round them where there's room, waited for where there's none (goBy); not in the
@@ -291,7 +291,7 @@ function lampStep(tr: Trip, dt: number, speed: number, world: (v: THREE.Vector3)
   if (L.phase === 'done') return null
   const pose = (walking: boolean, yaw: number | null, nod = 0): TripPose => {
     const w = world(L.pos.clone())
-    COMMUTERS.set(tr.id, { p: w, go: new THREE.Vector3(), trip: true })
+    COMMUTERS.set(tr.id, { p: w, go: new THREE.Vector3(), trip: true, dir: tr.dir })
     return { p: L.pos.clone(), yaw, vis: 1, shown: true, nod, stretch: false, walking }
   }
   const walkTo = (to: THREE.Vector3) => {

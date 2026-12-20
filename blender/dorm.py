@@ -23,6 +23,9 @@ low table with tea and mandarins, three cushions round it; a washi lamp over it.
 - empties "DormLook" (over the table, for the camera), "DormSeat0".."DormSeat2" (on each cushion, facing the table), "DormBed0",
   "DormBed1" (on each futon's pillow end, the body along +z), "DormStairTop" (the stair's head, on the board floor), "DormStairFoot" (down the
   stair, out of sight, where one coming up starts).
+- the walls the game takes away as the view's turned round past them, as a doll's house's are (items 426, 447, 1640): "DormLeftCut" (the
+  left wall and the closet's shell), "DormBathCut" (the bathroom's right wall and the wall across it), "DormBackCut" (the back wall and the
+  bathroom's back and left walls, with all on them; empty "DormBackFace" on the back wall's inner face, where it's taken away from).
 
 Low-poly: boxes (soft ones bevelled two steps), 8 to 24-round lathes with ladder caps; its pictures drawn here.
 
@@ -366,18 +369,23 @@ for k, x in enumerate((TX1 + 0.18, TX1 + 0.5)):
 # (the left wall, its trims, its cut edge and the closet's shell: a piece of their own (item 426), for the game to take away when the view's
 # turned round to that side, as a doll's house's near wall is; the closet's floor, shelf and what's in it stay)
 LEFT_CUT = "DormLeftCut"
+# (the back wall with all that's on it and in it (the window, its shoji, the calendar, the clock, the work clothes, the bathroom's doorway's
+# lining), and the bathroom's back and left walls with all on them (the tiles, its window, the tap, the shower, the mirror, the bottles' rack,
+# the paper on the back wall's far face): a piece of their own (item 1640, the owner's 「2樓也能全視角轉」), for the game to take away while
+# the view's turned round behind the room, as the left wall is beside it; the floors and what stands on them stay)
+BACK_CUT = "DormBackCut"
 
 # ---------------------------------------------------------------------------------------------------- the walls
 # (the back wall round its window; the left round the closet; the right low over the board strip; skirting and a rail high round them)
 WX0, WX1, WY0, WY1 = -1.15, 0.0, 0.78, 1.66
-block("DormWallBackL", (X0 - WALL, 0.0, Z0 - WALL), (WX0, H, Z0), "plaster", 1.2)
+block("DormWallBackL", (X0 - WALL, 0.0, Z0 - WALL), (WX0, H, Z0), "plaster", 1.2, group=BACK_CUT)
 # (its right stretch, over the stair's head, a doorway in it (item 427): the bathroom's)
 BD0, BD1, BDH = 1.0, 1.72, 1.85
-block("DormWallBackR", (WX1, 0.0, Z0 - WALL), (BD0 - 0.04, H, Z0), "plaster", 1.2)
-block("DormWallBackRR", (BD1 + 0.04, 0.0, Z0 - WALL), (X1 + WALL, H, Z0), "plaster", 1.2)
-block("DormWallBackRT", (BD0 - 0.04, BDH + 0.05, Z0 - WALL), (BD1 + 0.04, H, Z0), "plaster", 1.2)
-block("DormWallBackB", (WX0, 0.0, Z0 - WALL), (WX1, WY0, Z0), "plaster", 1.2)
-block("DormWallBackT", (WX0, WY1, Z0 - WALL), (WX1, H, Z0), "plaster", 1.2)
+block("DormWallBackR", (WX1, 0.0, Z0 - WALL), (BD0 - 0.04, H, Z0), "plaster", 1.2, group=BACK_CUT)
+block("DormWallBackRR", (BD1 + 0.04, 0.0, Z0 - WALL), (X1 + WALL, H, Z0), "plaster", 1.2, group=BACK_CUT)
+block("DormWallBackRT", (BD0 - 0.04, BDH + 0.05, Z0 - WALL), (BD1 + 0.04, H, Z0), "plaster", 1.2, group=BACK_CUT)
+block("DormWallBackB", (WX0, 0.0, Z0 - WALL), (WX1, WY0, Z0), "plaster", 1.2, group=BACK_CUT)
+block("DormWallBackT", (WX0, WY1, Z0 - WALL), (WX1, H, Z0), "plaster", 1.2, group=BACK_CUT)
 OZ0, OZ1, OY1 = Z0 + 0.75, Z0 + 2.55, 1.8
 block("DormWallLeftB", (X0 - WALL, 0.0, Z0), (X0, H, OZ0), "plaster", 1.2, group=LEFT_CUT)
 block("DormWallLeftF", (X0 - WALL, 0.0, OZ1), (X0, H, Z1), "plaster", 1.2, group=LEFT_CUT)
@@ -388,31 +396,35 @@ for nm, lo, hi in (("BackL", (X0, 0.0, Z0), (WX0, 0.12, Z0 + 0.012)), ("BackR", 
                    ("BackRR", (BD1 + 0.045, 0.0, Z0), (X1, 0.12, Z0 + 0.012)),
                    ("LeftB", (X0, 0.0, Z0 + 0.012), (X0 + 0.012, 0.12, OZ0)), ("LeftF", (X0, 0.0, OZ1), (X0 + 0.012, 0.12, Z1)),
                    ("BackRail", (X0, H - 0.42, Z0), (X1, H - 0.36, Z0 + 0.022)), ("LeftRail", (X0, H - 0.42, Z0 + 0.022), (X0 + 0.022, H - 0.36, Z1))):
-    block(f"DormTrim{nm}", lo, hi, "wood", 0.6, group=LEFT_CUT if nm.startswith("Left") else None)
+    block(f"DormTrim{nm}", lo, hi, "wood", 0.6, group=LEFT_CUT if nm.startswith("Left") else BACK_CUT)
 # (the cut walls' edges, toward the viewer: a dark core between the plaster's faces, as a doll's house is cut)
 block("DormCutLeft", (X0 - WALL, 0.0, Z1), (X0, H, Z1 + 0.004), "dark", 1.0, group=LEFT_CUT)
 block("DormCutRight", (X1, 0.0, Z1), (X1 + WALL, 0.9, Z1 + 0.004), "dark", 1.0)
+# (and their back ends, cut too as the back wall's taken away (item 1640): the same dark core, in the back wall (inside its faces, a millimetre
+# off the wall's end before it: out of sight while it stands, no face in another's plane); the left one away with the left wall)
+block("DormCutLeftBack", (X0 - WALL + 0.002, 0.002, Z0 - 0.005), (X0 - 0.002, H - 0.002, Z0 - 0.001), "dark", 1.0, group=LEFT_CUT)
+block("DormCutRightBack", (X1 + 0.002, 0.002, Z0 - 0.005), (X1 + WALL - 0.002, 0.898, Z0 - 0.001), "dark", 1.0)
 
 # ---------------------------------------------------------------------------------------------------- the window
 # (the night outside, a little back in the wall; the frame and sill; two shoji panels on their tracks, the right slid behind the left: half open)
-block("DormNightView", (WX0, WY0, Z0 - 0.09), (WX1, WY1, Z0 - 0.085), "night", 1.15)
+block("DormNightView", (WX0, WY0, Z0 - 0.09), (WX1, WY1, Z0 - 0.085), "night", 1.15, group=BACK_CUT)
 for nm, lo, hi in (("T", (WX0 - 0.05, WY1, Z0 - WALL), (WX1 + 0.05, WY1 + 0.05, Z0 + 0.03)), ("L", (WX0 - 0.05, WY0, Z0 - WALL), (WX0, WY1, Z0 + 0.03)),
                    ("R", (WX1, WY0, Z0 - WALL), (WX1 + 0.05, WY1, Z0 + 0.03))):
-    block(f"DormWindowFrame{nm}", lo, hi, "wood", 0.6)
-block("DormWindowSill", (WX0 - 0.07, WY0 - 0.035, Z0 - WALL), (WX1 + 0.07, WY0, Z0 + 0.07), "wood", 0.6)
+    block(f"DormWindowFrame{nm}", lo, hi, "wood", 0.6, group=BACK_CUT)
+block("DormWindowSill", (WX0 - 0.07, WY0 - 0.035, Z0 - WALL), (WX1 + 0.07, WY0, Z0 + 0.07), "wood", 0.6, group=BACK_CUT)
 PW = (WX1 - WX0) / 2 + 0.02
 for k, (px0, pz) in enumerate(((WX0, Z0 + 0.012), (WX0 + 0.06, Z0 - 0.02))):
     px1 = px0 + PW
-    block(f"DormShojiPaper{k}", (px0 + 0.02, WY0 + 0.02, pz), (px1 - 0.02, WY1 - 0.02, pz + 0.004), "paper", 1.0)
+    block(f"DormShojiPaper{k}", (px0 + 0.02, WY0 + 0.02, pz), (px1 - 0.02, WY1 - 0.02, pz + 0.004), "paper", 1.0, group=BACK_CUT)
     for nm, lo, hi in (("T", (px0, WY1 - 0.025, pz - 0.006), (px1, WY1, pz + 0.014)), ("B", (px0, WY0, pz - 0.006), (px1, WY0 + 0.03, pz + 0.014)),
                        ("L", (px0, WY0, pz - 0.006), (px0 + 0.022, WY1, pz + 0.014)), ("R", (px1 - 0.022, WY0, pz - 0.006), (px1, WY1, pz + 0.014))):
-        block(f"DormShojiFrame{k}{nm}", lo, hi, "wood", 0.5)
+        block(f"DormShojiFrame{k}{nm}", lo, hi, "wood", 0.5, group=BACK_CUT)
     for j in range(1, 3):
         x = px0 + (px1 - px0) * j / 3
-        block(f"DormShojiBarV{k}{j}", (x - 0.006, WY0, pz + 0.004), (x + 0.006, WY1, pz + 0.012), "wood", 0.5)
+        block(f"DormShojiBarV{k}{j}", (x - 0.006, WY0, pz + 0.004), (x + 0.006, WY1, pz + 0.012), "wood", 0.5, group=BACK_CUT)
     for j in range(1, 5):
         y = WY0 + (WY1 - WY0) * j / 5
-        block(f"DormShojiBarH{k}{j}", (px0, y - 0.006, pz + 0.004), (px1, y + 0.006, pz + 0.012), "wood", 0.5)
+        block(f"DormShojiBarH{k}{j}", (px0, y - 0.006, pz + 0.004), (px1, y + 0.006, pz + 0.012), "wood", 0.5, group=BACK_CUT)
 
 # ---------------------------------------------------------------------------------------------------- the closet (oshiire)
 # (its inside back in the wall: a floor, a shelf half way, a back and sides; the futons folded on the shelf, boxes under it; two fusuma, the
@@ -467,14 +479,14 @@ block("DormTvBody", (0.05, 0.5, VZ0 + 0.15), (0.89, 0.98, VZ0 + 0.2), "tv", 0.3)
 block("DormTvScreen", (0.075, 0.525, VZ0 + 0.2), (0.865, 0.955, VZ0 + 0.204), "screen", 0.3)
 lathe("DormFlask", CX0 + 0.44, 0.952, CZ0 + 0.24, [(0.045, 0.0), (0.045, 0.2), (0.03, 0.24), (0.03, 0.27), (0.015, 0.28)], "flask", 12)
 # (the calendar and the clock over the set; the work clothes on their hooks over the board floor: a happi coat and an apron)
-block("DormCalendar", (0.24, 1.1, Z0 + 0.002), (0.66, 1.6, Z0 + 0.008), "cal", 0.5)
+block("DormCalendar", (0.24, 1.1, Z0 + 0.002), (0.66, 1.6, Z0 + 0.008), "cal", 0.5, group=BACK_CUT)
 # (the clock: turned on its back to face out of the wall, its rim and its face)
 for nm, prof, mat in (("DormClockRim", [(0.12, 0.0), (0.12, 0.035), (0.105, 0.035), (0.105, 0.03)], "lacquer"), ("DormClockFace", [(0.106, 0.0), (0.106, 0.031)], "clock")):
-    o = lathe(nm, 0.0, 0.0, 0.0, prof, mat, 16)
+    o = lathe(nm, 0.0, 0.0, 0.0, prof, mat, 16, group=BACK_CUT)
     o.rotation_euler = (math.radians(90), 0, 0)
     o.location = P(0.45, 1.86, Z0 + 0.004)
-block("DormClockHandH", (0.448, 1.86, Z0 + 0.041), (0.456, 1.92, Z0 + 0.045), "dark", 0.2)
-block("DormClockHandM", (0.452, 1.79, Z0 + 0.045), (0.46, 1.87, Z0 + 0.049), "dark", 0.2)
+block("DormClockHandH", (0.448, 1.86, Z0 + 0.041), (0.456, 1.92, Z0 + 0.045), "dark", 0.2, group=BACK_CUT)
+block("DormClockHandM", (0.452, 1.79, Z0 + 0.045), (0.46, 1.87, Z0 + 0.049), "dark", 0.2, group=BACK_CUT)
 # (the work clothes: on hooks on the bathroom's door now, where they hung on the wall before it (item 427); built with the door below)
 # (a waste bin at the mats' front right: the steel-mesh one of its own model now (item 1163, blender/roomTrashCan.py), stood at the
 # DormBinSpot mark below by the game; the plain turned bin that stood here gone)
@@ -596,14 +608,14 @@ BWY0, BWY1 = BW + 1.02, BW + 1.47
 for nm, lo, hi in (("Back", (BX0 - WALL, 0.0, BZ0 - WALL), (BWX0, H, BZ0)), ("BackR", (BWX1, 0.0, BZ0 - WALL), (BX1 + WALL, H, BZ0)),
                    ("BackB", (BWX0, 0.0, BZ0 - WALL), (BWX1, BWY0, BZ0)), ("BackT", (BWX0, BWY1, BZ0 - WALL), (BWX1, H, BZ0)),
                    ("Left", (BX0 - WALL, 0.0, BZ0), (BX0, H, BZ1)), ("Right", (BX1, 0.0, BZ0), (BX1 + WALL, H, BZ1))):
-    block(f"DormBath{nm}Wall", lo, hi, "plaster", 1.2, group=BATH_CUT if nm == "Right" else None)
+    block(f"DormBath{nm}Wall", lo, hi, "plaster", 1.2, group=BATH_CUT if nm == "Right" else BACK_CUT)
 block("DormBathMidL", (BX0, 0.0, PZ0), (DX0 - 0.03, H, PZ1), "plaster", 1.2, group=BATH_CUT)
 block("DormBathMidR", (DX1 + 0.03, 0.0, PZ0), (BX1, H, PZ1), "plaster", 1.2, group=BATH_CUT)
 block("DormBathMidT", (DX0 - 0.03, BDH2 + 0.05, PZ0), (DX1 + 0.03, H, PZ1), "plaster", 1.2, group=BATH_CUT)
 # (the bath's walls tiled: a skin 2 mm in front of each slab: its back, its left, its right (away with the wall), the wall across's back)
 for nm, lo, hi in (("", (BX0, BW, BZ0), (BWX0, H, BZ0 + 0.002)), ("R", (BWX1, BW, BZ0), (BX1, H, BZ0 + 0.002)),
                    ("B", (BWX0, BW, BZ0), (BWX1, BWY0, BZ0 + 0.002)), ("T", (BWX0, BWY1, BZ0), (BWX1, H, BZ0 + 0.002))):
-    block(f"DormBathSkinBack{nm}", lo, hi, "bathwall", 0.9)
+    block(f"DormBathSkinBack{nm}", lo, hi, "bathwall", 0.9, group=BACK_CUT)
 # (the window in its hole: an aluminium frame in the wall's outer half; two frosted panes on their two tracks, the left behind, the right
 # before it, overlapping at the middle, each its meeting stile; the hole's sides and head tiled in from the frame to the wall's face; a
 # tiled sill under it, a little out into the bath, its top 4 mm over the wall's)
@@ -612,18 +624,18 @@ for nm, lo, hi in (("L", (BWX0 + 0.001, BWY0 + 0.001, FZ0), (BWX0 + FB, BWY1 - 0
                    ("R", (BWX1 - FB, BWY0 + 0.001, FZ0), (BWX1 - 0.001, BWY1 - 0.001, FZ1)),
                    ("B", (BWX0 + FB, BWY0 + 0.001, FZ0), (BWX1 - FB, BWY0 + FB, FZ1)),
                    ("T", (BWX0 + FB, BWY1 - FB, FZ0), (BWX1 - FB, BWY1 - 0.001, FZ1))):
-    block(f"DormBathWinFrame{nm}", lo, hi, "chrome", 0.2)
+    block(f"DormBathWinFrame{nm}", lo, hi, "chrome", 0.2, group=BACK_CUT)
 BWM = (BWX0 + BWX1) / 2
 for k, (x0_, x1_, zz) in enumerate(((BWX0 + FB - 0.004, BWM + 0.02, FZ0 + 0.014), (BWM - 0.02, BWX1 - FB + 0.004, FZ0 + 0.03))):
-    block(f"DormBathWinPane{k}", (x0_, BWY0 + FB - 0.004, zz), (x1_, BWY1 - FB + 0.004, zz + 0.005), "frostwin", 0.6)
+    block(f"DormBathWinPane{k}", (x0_, BWY0 + FB - 0.004, zz), (x1_, BWY1 - FB + 0.004, zz + 0.005), "frostwin", 0.6, group=BACK_CUT)
     sx_ = (x1_ - 0.016, x1_) if k == 0 else (x0_, x0_ + 0.016)
-    block(f"DormBathWinStile{k}", (sx_[0], BWY0 + FB - 0.004, zz - 0.004), (sx_[1], BWY1 - FB + 0.004, zz + 0.009), "chrome", 0.2)
+    block(f"DormBathWinStile{k}", (sx_[0], BWY0 + FB - 0.004, zz - 0.004), (sx_[1], BWY1 - FB + 0.004, zz + 0.009), "chrome", 0.2, group=BACK_CUT)
 for nm, lo, hi in (("L", (BWX0, BWY0 + 0.004, FZ1), (BWX0 + 0.003, BWY1, BZ0 + 0.002)),
                    ("R", (BWX1 - 0.003, BWY0 + 0.004, FZ1), (BWX1, BWY1, BZ0 + 0.002)),
                    ("T", (BWX0 + 0.003, BWY1 - 0.003, FZ1), (BWX1 - 0.003, BWY1, BZ0 + 0.002))):
-    block(f"DormBathWinReveal{nm}", lo, hi, "bathwall", 0.9)
-block("DormBathWinSill", (BWX0 - 0.03, BWY0 - 0.018, FZ1 + 0.005), (BWX1 + 0.03, BWY0 + 0.004, BZ0 + 0.04), "bathwall", 0.9)
-block("DormBathSkinLeft", (BX0, BW, BZ0 + 0.002), (BX0 + 0.002, H, PZ0), "bathwall", 0.9)
+    block(f"DormBathWinReveal{nm}", lo, hi, "bathwall", 0.9, group=BACK_CUT)
+block("DormBathWinSill", (BWX0 - 0.03, BWY0 - 0.018, FZ1 + 0.005), (BWX1 + 0.03, BWY0 + 0.004, BZ0 + 0.04), "bathwall", 0.9, group=BACK_CUT)
+block("DormBathSkinLeft", (BX0, BW, BZ0 + 0.002), (BX0 + 0.002, H, PZ0), "bathwall", 0.9, group=BACK_CUT)
 block("DormBathSkinRight", (BX1 - 0.002, BW, BZ0 + 0.002), (BX1, H, PZ0), "bathwall", 0.9, group=BATH_CUT)
 block("DormBathSkinMidL", (BX0 + 0.002, BW, PZ0 - 0.002), (DX0 - 0.03, H, PZ0), "bathwall", 0.9, group=BATH_CUT)
 block("DormBathSkinMidR", (DX1 + 0.03, BW, PZ0 - 0.002), (BX1 - 0.002, H, PZ0), "bathwall", 0.9, group=BATH_CUT)
@@ -633,12 +645,17 @@ for nm, lo, hi in (("Back", (BX0 - WALL - 0.004, H, BZ0 - WALL - 0.004), (BX1 + 
                    ("Left", (BX0 - WALL - 0.004, H, BZ0 + 0.004), (BX0 + 0.004, H + 0.03, BZ1)),
                    ("Mid", (BX0 + 0.004, H, PZ0 - 0.004), (BX1 - 0.004, H + 0.03, PZ1 + 0.004)),
                    ("Right", (BX1 - 0.004, H, BZ0 + 0.004), (BX1 + WALL + 0.004, H + 0.03, BZ1))):
-    block(f"DormBathCap{nm}", lo, hi, "wood", 0.6, group=BATH_CUT if nm in ("Right", "Mid") else None)
-# (the doorway from the room: dark jambs and head through the wall; its sill up to the board floor)
+    block(f"DormBathCap{nm}", lo, hi, "wood", 0.6, group=BATH_CUT if nm in ("Right", "Mid") else BACK_CUT)
+# (the doorway from the room: dark jambs and head through the wall (away with the back wall); its sill up to the board floor (it stays, a
+# step up onto the changing room's floor))
 for nm, lo, hi in (("L", (BD0 - 0.04, 0.0, Z0 - WALL - 0.004), (BD0, BDH, Z0 + 0.012)), ("R", (BD1, 0.0, Z0 - WALL - 0.004), (BD1 + 0.04, BDH, Z0 + 0.012)),
                    ("T", (BD0 - 0.04, BDH, Z0 - WALL - 0.004), (BD1 + 0.04, BDH + 0.05, Z0 + 0.012))):
-    block(f"DormBathJamb{nm}", lo, hi, "lacquer", 0.5)
+    block(f"DormBathJamb{nm}", lo, hi, "lacquer", 0.5, group=BACK_CUT)
 block("DormBathSill", (BD0, 0.0, Z0 - WALL), (BD1, BF, Z0 + 0.01), "wood", 0.5)
+# (under the back wall either side of the doorway, the sill carried along the changing room's front to its walls (item 1640): the back wall
+# taken away while the view's behind the room, its floor ends on that, not on a gap down to nothing; 2 mm inside the wall's faces)
+for nm, x0_, x1_ in (("L", BX0, BD0), ("R", BD1, BX1)):
+    block(f"DormBackFoot{nm}", (x0_, 0.0, Z0 - WALL + 0.002), (x1_, BF, Z0 - 0.002), "wood", 0.5)
 # (the bath's doorway in the wall across: hinoki jambs and head lining it (away with the wall), a lip across its foot a little over the board
 # floor (it stays, the floor's))
 for nm, lo, hi in (("L", (DX0 - 0.03, 0.0, PZ0 - 0.004), (DX0, BDH2, PZ1 + 0.004)), ("R", (DX1, 0.0, PZ0 - 0.004), (DX1 + 0.03, BDH2, PZ1 + 0.004)),
@@ -681,26 +698,27 @@ for k in range(9):
     z0 = BZ0 + 0.06 + k * 0.095
     block(f"DormSunoko{k}", (WX0, BW + 0.02, z0), (WX1, SY, z0 + 0.065), "hinoki", 0.6)
 TAPX, WZ = (WX0 + WX1) / 2 + 0.03, BZ0 + 0.002
-block("DormTapBar", (TAPX - 0.13, BW + 0.53, WZ), (TAPX + 0.13, BW + 0.57, WZ + 0.04), "chrome", 0.2)
+# (the tap, the shower, the mirror and the bottles' rack on the bath's back wall: away with it (item 1640))
+block("DormTapBar", (TAPX - 0.13, BW + 0.53, WZ), (TAPX + 0.13, BW + 0.57, WZ + 0.04), "chrome", 0.2, group=BACK_CUT)
 for k, dx in enumerate((-0.15, 0.15)):
-    soft(f"DormTapKnob{k}", (TAPX + dx - 0.03, BW + 0.515, WZ + 0.004), (TAPX + dx + 0.03, BW + 0.585, WZ + 0.05), "chrome", r=0.012, tile=0.2)
-block("DormTapHot", (TAPX - 0.158, BW + 0.543, WZ + 0.05), (TAPX - 0.142, BW + 0.557, WZ + 0.053), "flask", 0.2)
-block("DormTapSpout", (TAPX - 0.015, BW + 0.535, WZ + 0.04), (TAPX + 0.015, BW + 0.553, WZ + 0.15), "chrome", 0.2)
-block("DormTapSpoutTip", (TAPX - 0.015, BW + 0.51, WZ + 0.13), (TAPX + 0.015, BW + 0.535, WZ + 0.15), "chrome", 0.2)
+    soft(f"DormTapKnob{k}", (TAPX + dx - 0.03, BW + 0.515, WZ + 0.004), (TAPX + dx + 0.03, BW + 0.585, WZ + 0.05), "chrome", r=0.012, tile=0.2, group=BACK_CUT)
+block("DormTapHot", (TAPX - 0.158, BW + 0.543, WZ + 0.05), (TAPX - 0.142, BW + 0.557, WZ + 0.053), "flask", 0.2, group=BACK_CUT)
+block("DormTapSpout", (TAPX - 0.015, BW + 0.535, WZ + 0.04), (TAPX + 0.015, BW + 0.553, WZ + 0.15), "chrome", 0.2, group=BACK_CUT)
+block("DormTapSpoutTip", (TAPX - 0.015, BW + 0.51, WZ + 0.13), (TAPX + 0.015, BW + 0.535, WZ + 0.15), "chrome", 0.2, group=BACK_CUT)
 SRX = TAPX - 0.26
-block("DormShowerRail", (SRX - 0.01, BW + 0.7, WZ), (SRX + 0.01, BW + 1.4, WZ + 0.02), "chrome", 0.2)
-soft("DormShowerHead", (SRX - 0.04, BW + 1.12, WZ + 0.02), (SRX + 0.04, BW + 1.32, WZ + 0.07), "chrome", r=0.015, tile=0.2)
-block("DormShowerHoseA", (TAPX - 0.096, BW + 0.3, WZ + 0.01), (TAPX - 0.08, BW + 0.53, WZ + 0.026), "chrome", 0.2)
-block("DormShowerHoseB", (SRX + 0.014, BW + 0.3, WZ + 0.01), (TAPX - 0.08, BW + 0.316, WZ + 0.026), "chrome", 0.2)
-block("DormShowerHoseC", (SRX + 0.014, BW + 0.316, WZ + 0.01), (SRX + 0.03, BW + 1.12, WZ + 0.026), "chrome", 0.2)
-block("DormBathMirror", (TAPX - 0.14, BW + 0.68, WZ), (TAPX + 0.14, BW + 1.1, WZ + 0.004), "mirror", 0.6)
+block("DormShowerRail", (SRX - 0.01, BW + 0.7, WZ), (SRX + 0.01, BW + 1.4, WZ + 0.02), "chrome", 0.2, group=BACK_CUT)
+soft("DormShowerHead", (SRX - 0.04, BW + 1.12, WZ + 0.02), (SRX + 0.04, BW + 1.32, WZ + 0.07), "chrome", r=0.015, tile=0.2, group=BACK_CUT)
+block("DormShowerHoseA", (TAPX - 0.096, BW + 0.3, WZ + 0.01), (TAPX - 0.08, BW + 0.53, WZ + 0.026), "chrome", 0.2, group=BACK_CUT)
+block("DormShowerHoseB", (SRX + 0.014, BW + 0.3, WZ + 0.01), (TAPX - 0.08, BW + 0.316, WZ + 0.026), "chrome", 0.2, group=BACK_CUT)
+block("DormShowerHoseC", (SRX + 0.014, BW + 0.316, WZ + 0.01), (SRX + 0.03, BW + 1.12, WZ + 0.026), "chrome", 0.2, group=BACK_CUT)
+block("DormBathMirror", (TAPX - 0.14, BW + 0.68, WZ), (TAPX + 0.14, BW + 1.1, WZ + 0.004), "mirror", 0.6, group=BACK_CUT)
 RKX0, RKX1, RKY = TAPX + 0.15, BX1 - 0.006, BW + 0.8
-block("DormBathRack", (RKX0, RKY, WZ), (RKX1, RKY + 0.012, WZ + 0.09), "chrome", 0.2)
+block("DormBathRack", (RKX0, RKY, WZ), (RKX1, RKY + 0.012, WZ + 0.09), "chrome", 0.2, group=BACK_CUT)
 for k, mat in enumerate(("bottle_w", "bottle_g", "bottle_b")):
     bx_, bz_ = RKX0 + 0.024 + k * 0.047, WZ + 0.045
-    lathe(f"DormBathBottle{k}", bx_, RKY + 0.012, bz_, [(0.021, 0.0), (0.022, 0.15), (0.012, 0.17), (0.009, 0.18)], mat, 8)
-    block(f"DormBathPump{k}", (bx_ - 0.005, RKY + 0.192, bz_ - 0.005), (bx_ + 0.005, RKY + 0.212, bz_ + 0.005), "bottle_w", 0.2)
-    block(f"DormBathPumpN{k}", (bx_ - 0.005, RKY + 0.204, bz_), (bx_ + 0.005, RKY + 0.212, bz_ + 0.03), "bottle_w", 0.2)
+    lathe(f"DormBathBottle{k}", bx_, RKY + 0.012, bz_, [(0.021, 0.0), (0.022, 0.15), (0.012, 0.17), (0.009, 0.18)], mat, 8, group=BACK_CUT)
+    block(f"DormBathPump{k}", (bx_ - 0.005, RKY + 0.192, bz_ - 0.005), (bx_ + 0.005, RKY + 0.212, bz_ + 0.005), "bottle_w", 0.2, group=BACK_CUT)
+    block(f"DormBathPumpN{k}", (bx_ - 0.005, RKY + 0.204, bz_), (bx_ + 0.005, RKY + 0.212, bz_ + 0.03), "bottle_w", 0.2, group=BACK_CUT)
 STX, STZ = TAPX, BZ0 + 0.42
 for k, x0 in enumerate((STX - 0.12, STX + 0.095)):
     block(f"DormStoolLeg{k}", (x0, SY, STZ - 0.09), (x0 + 0.025, SY + 0.2, STZ + 0.09), "hinoki", 0.6)
@@ -725,13 +743,14 @@ soft("DormWcLid", (BX0 + 0.335, BF + 0.395, WCZ - 0.172), (BX0 + 0.655, BF + 0.4
 block("DormWcPanel", (BX0 + 0.36, BF + 0.39, WCZ + 0.18), (BX0 + 0.56, BF + 0.43, WCZ + 0.235), "frp", 0.6)
 for k, (dx, mat) in enumerate(((0.39, "flask"), (0.44, "bathmat"), (0.49, "bathmat"))):
     block(f"DormWcButton{k}", (BX0 + dx, BF + 0.43, WCZ + 0.195), (BX0 + dx + 0.025, BF + 0.436, WCZ + 0.22), mat, 0.2)
-# (the paper on the room's wall at its right, under its chrome cover; the slippers just in from the way in, toes to it, as they're left)
+# (the paper on the room's wall at its right, under its chrome cover (away with the wall, item 1640); the slippers just in from the way in,
+# toes to it, as they're left)
 PX_ = BX0 + 0.5
-block("DormWcPaperCover", (PX_ - 0.07, BF + 0.7, BZ1 - 0.13), (PX_ + 0.07, BF + 0.71, BZ1), "chrome", 0.2)
-block("DormWcPaperLip", (PX_ - 0.07, BF + 0.665, BZ1 - 0.13), (PX_ + 0.07, BF + 0.7, BZ1 - 0.12), "chrome", 0.2)
+block("DormWcPaperCover", (PX_ - 0.07, BF + 0.7, BZ1 - 0.13), (PX_ + 0.07, BF + 0.71, BZ1), "chrome", 0.2, group=BACK_CUT)
+block("DormWcPaperLip", (PX_ - 0.07, BF + 0.665, BZ1 - 0.13), (PX_ + 0.07, BF + 0.7, BZ1 - 0.12), "chrome", 0.2, group=BACK_CUT)
 for k, dx in enumerate((-0.065, 0.058)):
-    block(f"DormWcPaperArm{k}", (PX_ + dx, BF + 0.625, BZ1 - 0.075), (PX_ + dx + 0.007, BF + 0.665, BZ1), "chrome", 0.2)
-tube("DormWcPaper", BZ1 - 0.065, BF + 0.645, PX_ - 0.058, PX_ + 0.058, 0.052, "sheet", 10, axis="x")
+    block(f"DormWcPaperArm{k}", (PX_ + dx, BF + 0.625, BZ1 - 0.075), (PX_ + dx + 0.007, BF + 0.665, BZ1), "chrome", 0.2, group=BACK_CUT)
+tube("DormWcPaper", BZ1 - 0.065, BF + 0.645, PX_ - 0.058, PX_ + 0.058, 0.052, "sheet", 10, group=BACK_CUT, axis="x")
 for sd in (-1, 1):
     soft(f"DormWcSlipper{sd}", (BD0 + 0.08, BF, BZ1 - 0.21 + sd * 0.055 - 0.04), (BD0 + 0.3, BF + 0.025, BZ1 - 0.21 + sd * 0.055 + 0.04), "wcslipper",
          r=0.012, segs=1)
@@ -804,9 +823,9 @@ for sd in (-1, 1):
 # (the work clothes: on one hook on the wall left of the door, between the calendar and the doorway's jamb (1 cm clear of each), the
 # apron over the happi coat; the room's own, not the door's)
 HX = (0.66 + BD0 - 0.04) / 2
-block("DormHook0", (HX - 0.012, 1.7, Z0), (HX + 0.012, 1.73, Z0 + 0.03), "iron", 0.2)
-soft("DormCloth0", (HX - 0.14, 1.7 - 0.72, Z0 + 0.004), (HX + 0.14, 1.7, Z0 + 0.028), "happi", r=0.012, tile=0.6)
-soft("DormCloth1", (HX - 0.13, 1.7 - 0.6, Z0 + 0.03), (HX + 0.13, 1.69, Z0 + 0.052), "apron", r=0.012, tile=0.6)
+block("DormHook0", (HX - 0.012, 1.7, Z0), (HX + 0.012, 1.73, Z0 + 0.03), "iron", 0.2, group=BACK_CUT)
+soft("DormCloth0", (HX - 0.14, 1.7 - 0.72, Z0 + 0.004), (HX + 0.14, 1.7, Z0 + 0.028), "happi", r=0.012, tile=0.6, group=BACK_CUT)
+soft("DormCloth1", (HX - 0.13, 1.7 - 0.6, Z0 + 0.03), (HX + 0.13, 1.69, Z0 + 0.052), "apron", r=0.012, tile=0.6, group=BACK_CUT)
 
 # ---------------------------------------------------------------------------------------------------- joined, named, marked
 def join(objs, name):
@@ -848,6 +867,8 @@ mark("DormStairTop", (SX0 + SX1) / 2, FLOOR, SZ0 - 0.25)
 mark("DormStairFoot", (SX0 + SX1) / 2, FLOOR - RISE * 6, SZ0 + GO * 6)
 # (where the wastebasket stands (item 1163): its foot's middle on the mats, 20 cm in from their right edge and their front)
 mark("DormBinSpot", *BIN_AT)
+# (the back wall's inner face (item 1640): the view out past it, the game takes the back wall and the bathroom's walls (DormBackCut) away)
+mark("DormBackFace", 0.0, 0.0, Z0)
 for e in marks:
     bpy.context.collection.objects.link(e)
     e.parent = root

@@ -1,0 +1,54 @@
+/* ---- the save point's tag (item 1671, the owner's 「左上角LOGO下方會轉圈提示，icon+自動存儲中..」, ui/hud/AutoSaveTag): under the shop's
+   sign as a day's end is saved, in the clock's smoked glass (stage.css's .game-clock), its ring of two arrows going round before the words.
+   It drops in, stays whole 1.2 s (game/system/savePoint's SAVE_TAG_MS; with its SAVE_TAG_FADE_MS 400, the 1.6 s here: in by 7 %, whole
+   till 82 %), and fades away. Over the closing sheet's veil (day-summary.css's .day-sum-veil, 60: it comes up with the sheet), never
+   pressed: a click there still shuts the sheet. Its place is set under the sign as it shows; this one's for when the sign can't be read ---- */
+.autosave-tag {
+  position: fixed;
+  z-index: 61;
+  top: 96px;
+  left: 26px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px 0 9px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgb(46 38 30 / 0.46), rgb(22 18 14 / 0.34));
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 6px 18px -8px rgb(0 0 0 / 0.5);
+  color: #f6ecda;
+  font: 700 14px/1 var(--brush);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+  user-select: none;
+  animation: autosave-tag 1.6s ease-out both;
+}
+/* (the ring in the lantern's warm gold, turning steadily: once in 0.9 s) */
+.autosave-tag .game-icon {
+  flex: none;
+  color: #ffd36a;
+  animation: autosave-turn 0.9s linear infinite;
+}
+@keyframes autosave-tag {
+  0% { opacity: 0; transform: translateY(-6px); }
+  7% { opacity: 1; transform: translateY(0); }
+  82% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-3px); }
+}
+@keyframes autosave-turn {
+  to { transform: rotate(360deg); }
+}
+/* (less motion asked for: the ring still, the tag only fading in and out where it stands) */
+@media (prefers-reduced-motion: reduce) {
+  .autosave-tag { animation-name: autosave-fade; }
+  .autosave-tag .game-icon { animation: none; }
+}
+@keyframes autosave-fade {
+  0% { opacity: 0; }
+  7%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}

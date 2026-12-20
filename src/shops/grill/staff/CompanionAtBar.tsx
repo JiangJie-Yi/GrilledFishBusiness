@@ -20,7 +20,7 @@ import { COMPANION, PREP_CREW, SHOP } from '@/game/world/shopState'
 import { businessDay } from '@/game/world/weather'
 import { hourOver } from '@/game/staff/afterWork'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { alongPath, BOSS_BED, FIGURES, pathLength, SEAT_PULL, STOOL_TUCK, UP_WITH, type Seat } from '@/shops/grill/bar'
+import { alongPath, BOSS_BED, FIGURES, pathLength, SEAT_PULL, STOOL_REST, STOOL_TUCK, UP_WITH, type Seat } from '@/shops/grill/bar'
 import { HourOnBar, HourWarm } from './hourTogether'
 import { SEAT_MARKS, STOOL_OUT, STOOL_STAND, backOf } from '@/shops/grill/guestbar/seats'
 import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
@@ -144,7 +144,10 @@ export const CompanionAtBar = memo(function CompanionAtBar({ seats, open, top }:
         break
       }
       case 'pull': {
-        SEAT_PULL.set(me.seat, -STOOL_TUCK + (STOOL_OUT + STOOL_TUCK) * ease(me.t / PULL_S))
+        // (item 1693: from where it was left, if it wasn't put away, squared as it comes out)
+        const was = STOOL_REST.get(me.seat), from = was?.pull ?? -STOOL_TUCK, k = ease(me.t / PULL_S)
+        SEAT_PULL.set(me.seat, from + (STOOL_OUT - from) * k)
+        if (was) { if (me.t >= PULL_S) STOOL_REST.delete(me.seat); else was.yaw *= 1 - Math.min(1, k) }
         seatAt(me.seat, STOOL_STAND, o.position).setY(0)
         me.yaw = Math.atan2(-back.x, -back.z)
         if (me.t >= PULL_S) { me.phase = 'step'; me.t = 0 }

@@ -19,6 +19,7 @@ import { wcDarkness } from '@/game/world/roomLights'
 import { skyNow } from './ambient'
 import { canvasTex, WC_H, plankBoard, PLASTER, tintByHeight } from './base'
 import { SILL_TEX } from './roundWindow'
+import { setCursor } from '@/scene/interact/cursors'
 
 /** the restroom's plaque (the owner's, 2026-11-09: a bright figure, not a dark character; no black rim): a warm walnut board, softly
  * bevelled, a brass nail at either end, and in its middle a round little figure in one bright colour, a man in a haori with short hair
@@ -686,6 +687,9 @@ export function HiddenFromBehind({ back = WC_BACK_LINE, beyond, children }: { ba
 const BEHIND_EYE = new THREE.Vector3()
 /** the wing's dark beam under its cap, and its rail's and its battens' sizes */
 const WING_BEAM = 0.06, WING_RAIL = 0.035
+/** the wing's outside face's plaster (item 1715, the electricity meter on it): along it from the shop's wall to the back line, up it from the
+ * rail over the cedar to the beam under the cap (WcRoom's frame; the face itself WALL_OUT past the shop's wall's end) */
+export const WING_PLASTER = { x: [WALL_OUT + 0.002, WC_BACK_LINE] as const, y: [WC_WAIST, BACK_TOP - WC_CAP - WING_BEAM] as const }
 /**
  * The end of the toilets' block at the shop's side, made as thick as the shop's wall beside it (item 747, the owner's 「這邊須補齊實際房屋的
  * 厚度，牆外需要有牆外的裝潢」, a shot from over the corner and one from outside: the women's end wall 6 cm thick at the room's side, the
@@ -1365,7 +1369,7 @@ export function ToiletHit({ who }: { who: 'm' | 'f' }) {
           setTip({ title: '廁所門', hint: TOILETS[who].inside > 0 ? '使用中：點一下敲門' : '點一下開關' })
           POINTER_HINT.hand++
           const el = ev.nativeEvent.target as HTMLElement | null
-          if (el?.style) el.style.cursor = 'pointer'
+          setCursor(el, 'point')
         }}
         onPointerOut={(ev) => {
           let top: THREE.Object3D | null = ev.eventObject
@@ -1373,7 +1377,7 @@ export function ToiletHit({ who }: { who: 'm' | 'f' }) {
           glowLeave(top?.getObjectByName(`look-wc-${who}`)); setTip(null)
           POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
           const el = ev.nativeEvent.target as HTMLElement | null
-          if (el?.style && !POINTER_HINT.hand) el.style.cursor = ''
+          if (!POINTER_HINT.hand) setCursor(el, '')
         }}>
         <planeGeometry args={[W + 0.1, H + 0.3]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />

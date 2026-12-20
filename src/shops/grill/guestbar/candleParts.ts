@@ -1,9 +1,12 @@
 // The stone lantern's candle (item 1365): what its lantern (stoneLantern.tsx) and the owner's round out to light it (lanternRound.tsx) share:
 // where it stands lit or waiting, how far through his beats at it he is, its window in the world, and the flame both the candle and his
-// match burn with; (item 1388) the candle as long as it's burnt, the player's own hand at it, the match his hand and the player's hold
+// match burn with; (item 1388) the candle as long as it's burnt, the player's own hand at it, the match his hand and the player's hold;
+// (item 1652) his beats (a candle to change or not), the hand's lighting from the lantern's own matchbox, the spare candle kept in it
 import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
-import { CANDLE_KEY, HAND_LIGHT, NEW_CANDLE, readCandle, writeCandle, type Beats, type Candle } from '@/game/world/stoneCandle'
+import { CANDLE_KEY, HAND_OPEN, LIGHT_BEATS, NEW_CANDLE, readCandle, writeCandle, type Beats, type Candle } from '@/game/world/stoneCandle'
+import { keepsInSave } from '@/game/system/savePoint'
+import { keptText } from '@/ui/kit/saveStore'
 
 export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
   /** (item 1388) the candle in it: how much of a new one's left as it was lit (or now, out), when, and the night it was last seen to
@@ -13,12 +16,28 @@ export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
   candleRead: false,
   /** how far through his beats at it he is (game seconds, stoneCandle's lightBeat), -1 while he's not at it */
   beatT: -1,
-  /** (item 1388) whether he's put a new one in on this round (what was left wouldn't burn till daybreak: stoneCandle's wantsNew) */
+  /** (item 1388) whether he's put a new one in on this round (what was left wouldn't burn till daybreak: stoneCandle's wantsNew; item
+   * 1652: and there's a spare to put in: lightPlan) */
   fresh: false,
+  /** (item 1652) his beats on this round: LIGHT_FRESH with a candle to change first, LIGHT_BEATS without */
+  beats: LIGHT_BEATS as Beats,
   /** (item 1388) the player's own hand at it (a click at the lantern, stoneLantern.tsx): how far through its beats (real seconds; -1 not at
-   * it), which (stoneCandle's HAND_LIGHT, HAND_FRESH, HAND_SNUFF), whether it's putting it out and how much of its flame there was to blow
-   * out, the sounds of its beats made (1 the door opened, 2 the match struck, 4 the door shut, 8 the breath), whether it's lit or out yet */
-  hand: { t: -1, beats: HAND_LIGHT as Beats, snuff: false, flame: 1, heard: 0, done: false },
+   * it), which (stoneCandle's HAND_OPEN, HAND_LIGHT, HAND_FRESH, HAND_SNUFF), whether it's putting it out and how much of its flame there was
+   * to blow out, the sounds of its beats made (1 the door opened, 2 the match struck, 4 the door shut, 8 the breath; item 1652: 16 the
+   * drawer slid out, 32 pushed back in, 64 the box set down), whether it's lit or out yet */
+  hand: { t: -1, beats: HAND_OPEN as Beats, snuff: false, flame: 1, heard: 0, done: false },
+  /** (item 1652) the hand's lighting: what it's taken from stock yet (1 a match, 2 a candle); how long its matchbox still shakes (an empty
+   * one clicked: seconds) */
+  took: 0,
+  rattle: 0,
+  /** (item 1652) the night the owner last said there was nothing to light it with (once a night: lanternRound.tsx) */
+  lackNight: -1,
+  /** (item 1652) the spare candle lying at the fire box's back (one of those in stock: none there, none shown; set only while its door's
+   * shut, so it's never seen to come or go), and the stub set aside in its corner as a new one's put in (its height, the model's units; 0
+   * none: gone, tidied away, once the door's shut) and the spent match laid on its floor (likewise) */
+  spare: true,
+  stubH: 0,
+  spent: false,
   /** (in development) sent out now if he's free at all, whatever the moment's like (the time, his fire) */
   force: false,
   /** (item 1383) the kitchen puts nothing more on his fire (Roasting's runChef): kept waiting too long with the doors open, the fire let
@@ -30,14 +49,16 @@ export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
 })
 if (!STONE_CANDLE.candleRead && typeof localStorage !== 'undefined') {
   STONE_CANDLE.candleRead = true
-  try { STONE_CANDLE.candle = readCandle(localStorage.getItem(CANDLE_KEY)) } catch { /* (storage blocked: a new one, not lit) */ }
+  try { STONE_CANDLE.candle = readCandle(keptText(CANDLE_KEY)) } catch { /* (storage blocked: a new one, not lit) */ }
 }
+// (item 1671: kept at the save points with the rest of the game (game/system/savePoint), not as it's lit, put out or put in new)
+keepsInSave(CANDLE_KEY, () => writeCandle(STONE_CANDLE.candle))
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __stoneCandle: STONE_CANDLE })
 
-/** (item 1388) the candle as it is now (lit, put out, a new one put in): kept, a reload finds it so, as short as it's burnt */
+/** (item 1388) the candle as it is now (lit, put out, a new one put in): kept (item 1671: at the next save point), a reload finds it so, as
+ * short as it's burnt */
 export function setCandle(c: Candle) {
   STONE_CANDLE.candle = c
-  try { localStorage.setItem(CANDLE_KEY, writeCandle(c)) } catch { /* (storage blocked) */ }
 }
 
 /** (the world's, item 1365) the match, a long one (an altar's), its stick pale and its head dark, shared: his (lanternRound.tsx) and, item

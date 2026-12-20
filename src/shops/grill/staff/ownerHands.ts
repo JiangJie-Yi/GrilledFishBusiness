@@ -4,11 +4,12 @@
 // (Item 1500) and through the way in's sliding door, out to a cat at it or to light the stone lantern, and in again.
 import * as THREE from 'three'
 import { BESIDE, feelBeside, gateHandAt, gateLane, slideLane, stepGateHands, swingLeft, type GateHands, type GateLane } from '@/game/staff/gateHands'
-import { BAR_BASE_Z, BAR_GATES, BOSS_BED, DOOR_LANE, FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_ROUTE, doorAt, gateOf } from '@/shops/grill/bar'
+import { BAR_BASE_Z, BAR_GATES, BOSS_BED, DOOR_LANE, FIGURES, FIRE_SHIFT, GRILL_COUNTERS, ROAST_OFFSET, GRILL_SCALE, KITCHEN_ROUTE, doorAt, gateOf } from '@/shops/grill/bar'
 import { positionOf } from '@/shops/grill/edit'
 import { fromBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_WAY } from './ownerWay'
-import { GATE_LINES, type GateLine } from '@/game/staff/gateTurn'
+import { GATE_LINES, GATE_TURNS, waitingAt, type GateLine } from '@/game/staff/gateTurn'
+import { SQUEEZE, waitBehind } from '@/game/staff/squeezeBy'
 
 /** the doorways, as made in a frame (Roasting's), and when what's beside each was last felt for (ms) */
 const DOORS = { frame: null as THREE.Object3D | null, lanes: [] as GateLane[], felt: [] as number[] }
@@ -44,7 +45,7 @@ const AT = new THREE.Vector3()
 function taken(x: number, z: number) {
   AT.set(x, 0, z)
   // (kitchen's toBar, with nothing made)
-  return KITCHEN_ROUTE.inside!(DOORS.frame!.worldToLocal(AT).add(FIRE_SHIFT).sub(GRILL_OFFSET).divideScalar(GRILL_SCALE).setY(0)) > 0
+  return KITCHEN_ROUTE.inside!(DOORS.frame!.worldToLocal(AT).add(FIRE_SHIFT).sub(ROAST_OFFSET).divideScalar(GRILL_SCALE).setY(0)) > 0
 }
 
 /** a frame of it for one of his figures: where he is, his right hand's side (a unit long), both the world's; whether his hands are free; and whether
@@ -72,6 +73,27 @@ export function atGates(h: GateHands, x: number, z: number, rx: number, rz: numb
 /** (item 1493) the first gate's line (game/staff/gateTurn's GATE_LINES[0], the world's) in `par`'s frame (`wsc` the world's metres to its
  * unit), for crossingAhead along a way in that frame (his own ways, the figure's out in his stead); false: no line yet. Nothing made */
 export const FIRST_LINE: GateLine[] = [{ x: 0, z: 0, lx: 0, lz: 1, ax: 1, az: 0, half: 0 }]
+const AHEAD_W = new THREE.Vector3()
+/** (item 1687) how much further short of the first gate's line he's to wait his turn at it than FIRST_GATE.hold (game/staff/squeezeBy's
+ * waitBehind): a body behind the nearest of the staff waiting theirs on his side of it (`side`: +1 the kitchen's), ahead of him (he `to` short
+ * of it) and in his way (their middle nearer the doorway's middle line than SQUEEZE.clear, across it). Nothing made; the figures looked through
+ * only while someone's waiting for it */
+export function waitLag(side: number, to: number) {
+  const L = GATE_LINES[0], t = GATE_TURNS[0]
+  if (!L || !t || !t.waits.size) return 0
+  let near = -1
+  for (const [id, w] of t.waits) {
+    if (w.side !== side || !waitingAt(t, id)) continue
+    for (const o of FIGURES.keys()) {
+      if (o.userData.staffId !== id || !o.parent || !o.visible) continue
+      o.getWorldPosition(AHEAD_W)
+      const dx = AHEAD_W.x - L.x, dz = AHEAD_W.z - L.z, theirs = (dx * L.lx + dz * L.lz) * side
+      if (theirs > 0 && theirs < to && Math.abs(dx * L.ax + dz * L.az) < SQUEEZE.clear && theirs > near) near = theirs
+      break
+    }
+  }
+  return waitBehind(near)
+}
 const LINE_A = new THREE.Vector3(), LINE_B = new THREE.Vector3()
 export function firstLineIn(par: THREE.Object3D, wsc: number) {
   const L = GATE_LINES[0], o = FIRST_LINE[0]
@@ -92,6 +114,15 @@ export function firstGateLane(): GateLane | null {
   if (!f) return null
   if (DOORS.frame !== f) { DOORS.frame = f; DOORS.lanes = lanesIn(f); DOORS.felt = DOORS.lanes.map(() => -Infinity) }
   return DOORS.lanes[0] ?? null
+}
+
+/** (item 1646) the way in's sliding door's doorway as atGates has it (its open way's middle on its leaves' line; out to the street and along its front,
+ * each a unit long), made if it's not yet; null till the shop's frame is up (BOSS_BED.frame) */
+export function doorLane(): GateLane | null {
+  const f = BOSS_BED.frame
+  if (!f) return null
+  if (DOORS.frame !== f) { DOORS.frame = f; DOORS.lanes = lanesIn(f); DOORS.felt = DOORS.lanes.map(() => -Infinity) }
+  return DOORS.lanes[BAR_GATES.length] ?? null
 }
 
 const IN = new THREE.Vector3()

@@ -120,6 +120,8 @@ const ZH = {
 
   // 客人點餐與反應（移除前置編號 #ID）
   order: (id: number, names: string[]) => { const l = spokenZh(names); return pick(id, [`老闆，${l}！`, `麻煩給我${l}。`, `我要${l}，謝謝！`]) },
+  /** (item 1604) おかわり: a customer at the bar whose rice is gone with their fish still before them, asking for another bowl */
+  okawari: (id: number) => pick(id, ['不好意思，白飯再來一碗！', '飯可以再添一碗嗎？', '老闆，飯再一碗！']),
   nothing: (_id: number) => `看了一圈沒有特別對胃口的…下次路過再來試試！`,
   dear: (_id: number) => `價錢有點高…今天先不點了。`,
   wcDirty: (_id: number) => `哇…這洗手間地板跟馬桶有點嚇人，該打掃啦！`,
@@ -151,6 +153,9 @@ const ZH = {
     ? ['白飯跟味噌湯來了，請慢用。', '您的白飯、味噌湯，小心燙。', '飯和湯幫您放這邊，請慢用。']
     : rice ? ['白飯來了，請慢用。', '您的白飯，剛盛的，請慢用。'] : ['味噌湯來了，小心燙。', '您的味噌湯，請慢用。'])[Math.abs(k) % (rice && soup ? 3 : 2)],
   serveSay: (k: number) => ['久等了，請慢用。', '小心燙，請慢用。', '烤魚來了，趁熱吃喔。'][Math.abs(k) % 3],
+  /** (item 1604) their bowl taken up off their place to be filled again (おかわり), and brought back filled */
+  againTake: (k: number) => ['好的，碗先幫您收過去，馬上添。', '再一碗是嗎？碗我先拿過去。', '好，馬上幫您添飯。'][Math.abs(k) % 3],
+  againServe: (k: number) => ['白飯再一碗，請慢用。', '飯添好了，請慢用。'][Math.abs(k) % 2],
   washSay: (k: number) => ['盤子我來洗。', '洗好烘乾，馬上放回去。', '這疊交給我～'][Math.abs(k) % 3],
   /** a floor server come with a broom to glass broken on the floor (game/spills) */
   sweepSay: (k: number) => ['小心腳下，我來掃。', '破了，先別靠近喔！', '碎片我來清。'][Math.abs(k) % 3],
@@ -225,6 +230,8 @@ const ZH = {
   angry: (id: number) => pick(id, ['等太久了，不吃了。', '菜一直沒來，我先走了。', '算了，下次再說。']),
   dark: (_id: number) => `怎麼瞬間眼前一片黑？！跳電還是打烊啦？`,
   darkGone: (_id: number) => `伸手不見五指黑漆漆的，連魚刺都看不見怎麼吃？走人了！`,
+  // (item 1655: the room's air thick with the grill's smoke, the hood off and the door and window shut (game/world/air): said once a visit)
+  smoky: (id: number) => pick(id, ['咳咳，有點嗆耶…', '煙好大，眼睛有點辣。', '整間都是煙，衣服都是烤魚味了。', '抽油煙機沒開嗎？好嗆。']),
   // (every stool taken: sat on the bench in the genkan to wait a turn; waited too long there, off)
   benchWait: (id: number) => pick(id, [`客滿了啊⋯⋯那我在這邊坐著等一下。`, `生意真好！我坐這裡排一下。`, `沒位子了？那我等等，一定要吃到！`]),
   benchGone: (id: number) => pick(id, [`等不到位子，下次再來吧。`, `還是沒空位……改天早點來好了。`, `肚子等不及了，先去別家！`]),
@@ -311,6 +318,8 @@ const JA: typeof ZH = {
 
   // 客の注文と反応（ID番号除去）
   order: (id: number, names: string[]) => { const l = spokenJa(names); return pick(id, [`すみません、${l}！`, `${l}お願いします。`, `${l}ください！`]) },
+  /** (item 1604) おかわり: a customer at the bar whose rice is gone with their fish still before them, asking for another bowl */
+  okawari: (id: number) => pick(id, ['すみません、おかわりください！', 'ご飯、おかわりお願いします。', 'おかわりもらえますか？']),
   nothing: (_id) => `うーん、今日はピンとくるものがないな…また寄らせてもらうよ！`,
   dear: (_id) => `うーん、ちょっと高いな…今日はやめとくよ。`,
   wcDirty: (_id) => `おっと…トイレの床がちょっと汚れてるな。掃除した方がいいかも。`,
@@ -338,6 +347,9 @@ const JA: typeof ZH = {
     ? ['ご飯とお味噌汁です、ごゆっくりどうぞ。', 'お待たせしました、ご飯とお味噌汁です。', 'ご飯とお汁、こちらに置きますね。']
     : rice ? ['ご飯お持ちしました。', 'お待たせしました、ご飯です。'] : ['お味噌汁です、熱いのでお気をつけて。', 'お待たせしました、お味噌汁です。'])[Math.abs(k) % (rice && soup ? 3 : 2)],
   serveSay: (k: number) => ['お待たせしました、ごゆっくりどうぞ。', '熱いのでお気をつけて。', '焼き魚です、熱いうちにどうぞ。'][Math.abs(k) % 3],
+  /** (item 1604) their bowl taken up off their place to be filled again (おかわり), and brought back filled */
+  againTake: (k: number) => ['はい、おかわりですね。お茶碗お預かりします。', 'かしこまりました、すぐお持ちしますね。', 'おかわり、少々お待ちください。'][Math.abs(k) % 3],
+  againServe: (k: number) => ['おかわりお待たせしました。', 'ご飯のおかわりです、どうぞ。'][Math.abs(k) % 2],
   washSay: (k: number) => ['お皿、洗います。', '洗って乾かして戻します。', 'この山、片付けます～'][Math.abs(k) % 3],
   sweepSay: (k: number) => ['足元お気をつけて、片付けます。', '割れちゃった、近づかないでくださいね！', '破片、片付けます。'][Math.abs(k) % 3],
   whoBroke: (k: number) => ['誰だ、割ったのは！', 'また割ったな……誰だ！', '割ったのは誰だ？正直に言え！'][Math.abs(k) % 3],
@@ -396,6 +408,7 @@ const JA: typeof ZH = {
   angry: (id: number) => pick(id, ['待ちすぎ、もういいです。', '来ないから帰ります。', 'また今度にします。']),
   dark: (_id) => `うわっ、急に真っ暗？！停電か？それとも閉店かい？`,
   darkGone: (_id) => `一寸先も闇じゃ魚の骨も見えやしない！お暇させてもらうよ！`,
+  smoky: (id) => pick(id, ['ゴホッ、ちょっと煙たいな…', '煙がすごい、目にしみる。', '店中煙だらけ、服まで焼き魚の匂いだ。', '換気扇、回ってないの？煙たいよ。']),
   benchWait: (id) => pick(id, [`満席かぁ⋯⋯じゃあここで座って待つよ。`, `繁盛してるね！ここで順番待ちするよ。`, `席がない？じゃあ待つよ、絶対食べたいし！`]),
   benchGone: (id) => pick(id, [`席が空かないな、また今度にするよ。`, `やっぱり空かないか……次は早めに来よう。`, `腹が限界だ、他を当たるよ！`]),
   verdict: (id: number, _n: string, stars: number) => pick(id, [
@@ -483,6 +496,8 @@ const EN: typeof ZH = {
 
   // Customer Ordering & Feedback (Stripped #ID prefix)
   order: (id: number, names: string[]) => { const l = spokenEn(names); return pick(id, [`Excuse me, ${l}!`, `${l}, please.`, `Could I get ${l}?`]) },
+  /** (item 1604) おかわり: a customer at the bar whose rice is gone with their fish still before them, asking for another bowl */
+  okawari: (id: number) => pick(id, ['Excuse me, another bowl of rice!', 'Could I get some more rice?', 'More rice, please!']),
   nothing: (_id) => `Nothing catching my eye right now... Catch you next time!`,
   dear: (_id) => `A bit pricey for me... maybe another time.`,
   wcDirty: (_id) => `Yikes... the restroom floor is rather grimy. Needs a scrub!`,
@@ -510,6 +525,9 @@ const EN: typeof ZH = {
     ? ['Your rice and miso soup. Enjoy.', 'Rice and miso soup, right here.', 'Rice and soup for you. Careful, it is hot.']
     : rice ? ['Your rice, fresh from the pot.', 'Here is your rice. Enjoy.'] : ['Your miso soup. Careful, it is hot.', 'Miso soup for you. Enjoy.'])[Math.abs(k) % (rice && soup ? 3 : 2)],
   serveSay: (k: number) => ['Thanks for waiting, enjoy!', 'Careful, it is hot. Enjoy!', 'Grilled fish, best while hot!'][Math.abs(k) % 3],
+  /** (item 1604) their bowl taken up off their place to be filled again (おかわり), and brought back filled */
+  againTake: (k: number) => ['Sure, I will take your bowl and fill it up.', 'Another bowl? Right away.', 'One more rice, coming up.'][Math.abs(k) % 3],
+  againServe: (k: number) => ['Here is your rice refill.', 'Another bowl of rice. Enjoy.'][Math.abs(k) % 2],
   washSay: (k: number) => ['Dishes, on it.', 'Washed, dried, back on the rack.', 'Leave this pile to me.'][Math.abs(k) % 3],
   sweepSay: (k: number) => ['Mind your step, sweeping up.', 'Broken! Keep clear, please.', 'Got the shards.'][Math.abs(k) % 3],
   whoBroke: (k: number) => ['Who broke this?!', 'Another one smashed... who was it?!', 'Who broke it? Own up!'][Math.abs(k) % 3],
@@ -568,6 +586,7 @@ const EN: typeof ZH = {
   angry: (id: number) => pick(id, ['Too long a wait. I am off.', 'Still nothing... I am leaving.', 'Never mind, another time.']),
   dark: (_id) => `Whoa, lights out?! Did a breaker flip or are we closing?!`,
   darkGone: (_id) => `Pitch black in here—can’t even see the fish bones! I’m out!`,
+  smoky: (id) => pick(id, ['Cough, cough… bit smoky in here.', 'So much smoke, my eyes are stinging.', 'The whole place is smoke. My clothes smell of fish now.', 'Is the extractor off? It’s so smoky.']),
   benchWait: (id) => pick(id, [`Full up, huh… I’ll sit here and wait my turn.`, `Busy place! I’ll wait here in line.`, `No seats? I’ll wait, I really want to eat here!`]),
   benchGone: (id) => pick(id, [`No seat coming free. Another time, then.`, `Still nothing… I’ll come earlier next time.`, `I’m too hungry to wait, trying elsewhere!`]),
   verdict: (id: number, _n: string, stars: number) => pick(id, [

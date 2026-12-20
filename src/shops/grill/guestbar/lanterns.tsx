@@ -5,6 +5,8 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { unlitShade } from '@/game/world/roomLights'
 import { inkModel } from '@/scene/render/inkHull'
+import { useFlare } from '@/scene/effects/lightFlare'
+import { FLARE } from '@/shops/grill/decor/lampFlares'
 import { getLights } from '@/scene/render/lightsStore'
 import { tick } from '@/scene/kit/speed'
 import {
@@ -12,6 +14,7 @@ import {
 } from '@/game/world/fishSway'
 import { brushText, signTexture } from '@/scene/props/signFont'
 import { panelTex } from './decorTex'
+import { WIND_NOW, airMul } from './windNow'
 
 /** the noren (blender/genkan.py): its lacquered rod with brass caps, and three cloth panels in soft folds with their tabs over the rod, each painted
  * with its third of the shop's cloth and swung from its top edge */
@@ -96,10 +99,11 @@ export const NOREN_UNDER = 0.12, NOREN_GOING = 0.15
 export const DOOR_GAP = { x: [-0.131, 0.429] as const, lintel: 1.43, leaves: 0.387 }
 /** the street's air at the way in's noren, panel `i` (item 559): gusts that come and go (their swell slow), within them a flutter, each panel a
  * little behind the one before it; about -1 to 1 */
+// (item 1686: the more in a typhoon's wind (windNow's airMul), the noren, the door's bamboo and the store's air all with it)
 export const norenBreeze = (t: number, i: number) => {
   const tt = t - i * 0.35
   const swell = 0.55 + 0.45 * Math.sin(tt * 0.29 + 0.8) * Math.sin(tt * 0.47 + 2.1)
-  return swell * (0.6 * Math.sin(tt * 1.13) + 0.3 * Math.sin(tt * 2.37 + 1.4) + 0.2 * Math.sin(tt * 3.9 + i))
+  return swell * (0.6 * Math.sin(tt * 1.13) + 0.3 * Math.sin(tt * 2.37 + 1.4) + 0.2 * Math.sin(tt * 3.9 + i)) * airMul()
 }
 /** a noren panel's cloth: how far its hem's bent out along its face (its own units), how much a ripple runs down it, the time, its own phase,
  * where it hangs from and how long it is */
@@ -455,6 +459,7 @@ const FISH_MATS = {
 /** how lit it is (0 out .. 1 lit: -1 not yet known, as it's put up it's at once its switch's way), going to its switch's way over some
  * 0.4 s, as a flame's lit or put out; and the frame (its clock's time) that was last worked out for: worked out once a frame */
 const FISH_LIT = { k: -1, at: -1 }
+const fishLit = () => Math.max(0, FISH_LIT.k)
 const fishLight = (t: number, dt: number) => {
   if (FISH_LIT.at === t) return
   FISH_LIT.at = t
@@ -525,6 +530,12 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
   /** (item 1648) the round lantern on its ring, about the eye; the fish on its chain under it, about the loop at the lantern's foot */
   const swing = useRef<THREE.Group>(null)
   const hang = useRef<THREE.Group>(null)
+  // (item 1712: its flame's glow and soft star to the eye, swinging with it)
+  const flareAt = useRef<THREE.Object3D>(null)
+  useFlare(flareAt, FLARE.fish, fishLit)
+  // (item 1648: the round lantern over it, its warm paper lit with the fish)
+  const topFlareAt = useRef<THREE.Object3D>(null)
+  useFlare(topFlareAt, FLARE.top, fishLit)
   /** (item 1311) when it starts to sway (its clock's time): not till it's shown. Its piece is turned and sized about the middle of its box
    * (Movable, a hanging one's), measured as it's put up and kept out of sight till then: taken with it hanging straight, the same every time;
    * taken wherever its sway was, the lantern and its arm came up as much as a centimetre off from one load to the next */
@@ -583,8 +594,9 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
     }
     if (swayFrom.current < 0 || t < swayFrom.current) return
     const u = Math.min(1, (t - swayFrom.current) / 2), sway = u * u * (3 - 2 * u)
-    fishPose(t, rain ? rain.k : 0, pose)
-    lanternPose(t, rain ? rain.k : 0, held)
+    // (item 1686: turned more on its chain, its fins fluttering harder, in a typhoon's gusts; item 1648: the round lantern over it leans more too)
+    fishPose(t, rain ? rain.k : 0, pose, WIND_NOW.gust)
+    lanternPose(t, rain ? rain.k : 0, held, WIND_NOW.gust)
     // (the round lantern on its ring, about the eye; the fish on its chain under it, about the loop at its foot, leaning as the lantern did a
     // moment ago, and its own sway on that: turned round the upright last, so it's always about the lantern's upright)
     swing.current?.rotation.set(held.lean * sway, 0, held.tip * sway)
@@ -604,11 +616,14 @@ export function FishLantern({ rain }: { rain?: { k: number } }) {
           <primitive object={fish.lantern} />
           {/* (its warm glow round the round lantern) */}
           <sprite position-y={HANG.lanternMid} scale={[0.62, 0.55, 1]} material={FISH_MATS.topGlow} raycast={NO_RAY} />
+          {/* (item 1712's halo and star on it too, as on the fish and the red lantern under it) */}
+          <object3D ref={topFlareAt} position-y={HANG.lanternMid} />
           <group ref={hang} position-y={HANG.fish}>
             <group position-y={-HANG.fish}>
               <primitive object={fish.model} />
               {/* (its glow round the fish's middle, pale blue through the indigo, long as it lies) */}
               <sprite position={[-0.02, HANG.body, 0]} scale={[0.95, 0.5, 1]} material={FISH_MATS.glow} raycast={NO_RAY} />
+              <object3D ref={flareAt} position={[-0.02, HANG.body, 0]} />
             </group>
           </group>
         </group>

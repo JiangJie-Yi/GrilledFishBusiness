@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { fair, hireCap, hireWant, ROLES, type Role } from '@/data/staff'
+import { fair, hireCap, hireWant, ROLES, type Role, type Worker } from '@/data/staff'
 import { UI } from '@/data/i18n'
-import { APPLICANTS, makeCandidates, pickHires, seeded, withRoles } from '@/game/staff/hiring'
+import { APPLICANTS, fillHires, makeCandidates, pickHires, seeded, valueOf, withRoles } from '@/game/staff/hiring'
 import { atCounter, COUNTER_MAX, COUNTER_SEATS, counterFits, counterOrder, counterPlaceFor, counterRoom, counterShift, seatFor, shiftRoom } from '@/game/staff/counterCrew'
 import { crewChange, seatCrew, type Where } from '@/game/staff/handover'
 import { AUTO_SHIFT, SHIFT_LEN, arrange, autoWants, perShift, type Shift } from '@/game/staff/shifts'
@@ -14,11 +14,11 @@ const cashier = ROLES.grilledfish.find((r) => r.role === 'cashier')!
 const seats = (crew: readonly { m: { id: string }; place: number }[]) => Object.fromEntries(crew.map((p) => [p.m.id, COUNTER_SEATS[p.place]]))
 const M = { id: 'm', role: 'manager' as Role }, A = { id: 'a', role: 'cashier' as Role }
 
-feature('掌櫃是老闆的副手：一間店一位，店主自己請（第 1549 項）', () => {
+feature('掌櫃是老闆的副手：一間店一位（第 1549 項）', () => {
   scenario('掌櫃是一個真的職位', ({ then, and }) => {
     then('每間店的工作裡有掌櫃，排在最前面（老闆的副手）', () => { expect(ROLES.grilledfish[0].role).toBe('manager') })
     and('一間店只能請一位', () => { expect(hireCap(manager)).toBe(1); expect(manager.max).toBe(1) })
-    and('一鍵雇用與自動經營不會幫你請，由店主自己決定', () => { expect(hireWant(manager)).toBe(0) })
+    and('一鍵徵人與自動經營也會補一位（第 1666 項）', () => { expect(hireWant(manager)).toBe(1) })
     and('其他工作照舊：收銀每班一位、其他請滿兩班', () => {
       expect(hireWant(cashier)).toBe(2)
       for (const r of ROLES.grilledfish) if (r.role !== 'manager' && r.role !== 'cashier') expect(hireWant(r)).toBe(r.max * 2)
@@ -32,9 +32,9 @@ feature('掌櫃是老闆的副手：一間店一位，店主自己請（第 1549
       expect(mine.length).toBeGreaterThanOrEqual(hireCap(manager) * 4)
       expect(new Set(mine.map((x: { look: { age: string } }) => x.look.age)).size).toBe(3)
     })
-    and('一鍵雇用一位掌櫃都不請', (w) => {
+    and('一鍵徵人請一位掌櫃（第 1666 項）', (w) => {
       const hires = pickHires(w.people, ROLES.grilledfish.map((r) => ({ role: r.role, max: hireWant(r) })), {})
-      expect(hires.some((x) => x.role === 'manager')).toBe(false)
+      expect(hires.filter((x) => x.role === 'manager').length).toBe(1)
     })
   })
   scenario('時薪比收銀高一點', ({ then, and }) => {
@@ -172,5 +172,50 @@ feature('舊存檔：沒有掌櫃這個職位的遊戲照樣讀得進來（第 1
       expect(new Set(w.now.map((x: { zh: string }) => x.zh)).size).toBe(w.now.length)
     })
     and('再讀一次不會再補', (w) => { expect(withRoles('grilledfish', w.now, 'm1549', seeded(5))).toBe(w.now) })
+  })
+})
+
+// (item 1666, the owner's 「自動模式下也得補掌櫃」: the auto-run fills the manager's place as it fills the rest, and the one-click hiring with it, by the
+// same rule; under the auto-run's rota he's on both shifts, so he's taken on only with room for him on both at the counter)
+feature('自動經營也補掌櫃（第 1666 項）', () => {
+  const people = makeCandidates('grilledfish', seeded(11))
+  const best = (role: Role) => people.filter((x) => x.role === role).sort((a, b) => valueOf(b) - valueOf(a))
+  const hiredAs = (...hs: [Worker, Shift][]) => Object.fromEntries(hs.map(([x, shift]) => [x.id, { shift }]))
+  const fill = (hired: Record<string, { shift?: Shift }>) => fillHires(people, ROLES.grilledfish, hired)
+  const roleCount = (hs: Worker[], role: Role) => hs.filter((x) => x.role === role).length
+  scenario('自動經營補人時，掌櫃空著也會補一位', ({ given, when, then, and }) => {
+    given('剛開的店，一位都還沒請', (w) => { w.hired = {} })
+    when('自動經營照兩班的份量補人', (w) => { w.hires = fill(w.hired) })
+    then('掌櫃補了一位，是應徵掌櫃的人裡最划算的', (w) => { expect(w.hires.filter((x: Worker) => x.role === 'manager').map((x: Worker) => x.id)).toEqual([best('manager')[0].id]) })
+    and('其他工作照舊：收銀每班一位，其他請滿兩班', (w) => {
+      for (const r of ROLES.grilledfish) if (r.role !== 'manager') expect(roleCount(w.hires, r.role)).toBe(r.role === 'cashier' ? 2 : r.max * 2)
+    })
+  })
+  scenario('已經有掌櫃就不再補', ({ given, when, then }) => {
+    given('掌櫃已經請了，兩班都上', (w) => { w.hired = hiredAs([best('manager')[0], 'both']) })
+    when('自動經營再補人', (w) => { w.hires = fill(w.hired) })
+    then('不會請第二位掌櫃', (w) => { expect(roleCount(w.hires, 'manager')).toBe(0) })
+  })
+  scenario('櫃台兩班都滿了（店主自己多請了收銀）：掌櫃不補，也不把人塞進櫃台', ({ given, when, then, and }) => {
+    given('四位收銀，A、B 班各兩位', (w) => { const c = best('cashier'); w.hired = hiredAs([c[0], 'A'], [c[1], 'A'], [c[2], 'B'], [c[3], 'B']) })
+    when('自動經營補人', (w) => { w.hires = fill(w.hired) })
+    then('沒有請掌櫃', (w) => { expect(roleCount(w.hires, 'manager')).toBe(0) })
+    and('也沒有多請收銀', (w) => { expect(roleCount(w.hires, 'cashier')).toBe(0) })
+  })
+  scenario('櫃台只有一班有空：掌櫃要兩班都上，等排好班再補', ({ given, when, then, and }) => {
+    given('兩位收銀都排在 A 班（A 班兩位滿了，B 班沒人）', (w) => { w.c = best('cashier'); w.hired = hiredAs([w.c[0], 'A'], [w.c[1], 'A']) })
+    when('自動經營補人', (w) => { w.hires = fill(w.hired) })
+    then('掌櫃先不補', (w) => { expect(roleCount(w.hires, 'manager')).toBe(0) })
+    and('排班把兩位收銀分成 A、B 各一位以後，掌櫃就補上', (w) => { expect(roleCount(fill(hiredAs([w.c[0], 'A'], [w.c[1], 'B'])), 'manager')).toBe(1) })
+  })
+  scenario('只有一位收銀、兩班都上：先補第二位收銀，掌櫃等排好班再補', ({ given, when, then, and }) => {
+    given('一位收銀兩班都上', (w) => { w.c = best('cashier'); w.hired = hiredAs([w.c[0], 'both']) })
+    when('自動經營補人', (w) => { w.hires = fill(w.hired) })
+    then('補一位收銀（每班一位）', (w) => { expect(roleCount(w.hires, 'cashier')).toBe(1) })
+    and('掌櫃先不補（先補他，第二位收銀就排不進櫃台，那位收銀得天天上班）', (w) => { expect(roleCount(w.hires, 'manager')).toBe(0) })
+    and('排好班（收銀 A、B 各一位）後掌櫃就補上', (w) => {
+      const c2 = w.hires.find((x: Worker) => x.role === 'cashier')
+      expect(roleCount(fill(hiredAs([w.c[0], 'A'], [c2, 'B'])), 'manager')).toBe(1)
+    })
   })
 })

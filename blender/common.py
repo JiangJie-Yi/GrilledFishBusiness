@@ -5,6 +5,7 @@ Import from a dish script run with `blender -b --python blender/<dish>.py`:
     from common import *
 """
 import math
+import os
 import random
 
 import bmesh
@@ -616,6 +617,195 @@ class DecalAtlas:
         return mat
 
 
+# (item 1703) the fonts for each of the page's languages: Traditional Chinese, Japanese, English (each falls back to the one before it)
+LANG_FONTS = {"zh": "C:/Windows/Fonts/msjhbd.ttc", "ja": "C:/Windows/Fonts/YuGothB.ttc", "en": "C:/Windows/Fonts/arialbd.ttf"}
+_INK_MATS = {}
+
+
+def ink_mat(srgb):
+    """a plain material of a colour as written (sRGB hex), for a text's colour in a LangDecalAtlas (it reads diffuse_color, linear)"""
+    if srgb not in _INK_MATS:
+        h = srgb.lstrip("#")
+        c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        m = bpy.data.materials.new("Ink" + h)
+        m.diffuse_color = tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c) + (1.0,)
+        _INK_MATS[srgb] = m
+    return _INK_MATS[srgb]
+
+
+def lang_word(name, text, lang, h, max_w, srgb, at, rot=(0.0, 0.0, 0.0)):
+    """a text made mesh in `lang`'s font: its letters `h` tall (their own outline's height, not the font's size), no wider than `max_w`, its
+    middle at `at` (Blender's frame), turned by `rot` (its letters' plane its local x, y; facing its local +z), coloured `srgb`"""
+    path = LANG_FONTS.get(lang)
+    for p in (path, LANG_FONTS["ja"], LANG_FONTS["zh"]):
+        if p and os.path.exists(p):
+            path = p
+            break
+    bpy.ops.object.text_add(location=(0.0, 0.0, 0.0))
+    t = active()
+    t.data.body = text
+    t.data.size = 1.0
+    t.data.space_line = 0.9
+    t.data.align_x = "CENTER"
+    t.data.align_y = "CENTER"
+    t.data.resolution_u = 10
+    t.data.font = bpy.data.fonts.load(path, check_existing=True)
+    bpy.ops.object.convert(target="MESH")
+    t = active()
+    vs = [v.co for v in t.data.vertices]
+    x0, x1 = min(v.x for v in vs), max(v.x for v in vs)
+    y0, y1 = min(v.y for v in vs), max(v.y for v in vs)
+    k = min(h / max(1e-6, y1 - y0), max_w / max(1e-6, x1 - x0))
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    for v in t.data.vertices:
+        v.co = ((v.co.x - mx) * k, (v.co.y - my) * k, 0.0)
+    t.location = at
+    t.rotation_euler = rot
+    t.name = name
+    t.data.materials.clear()
+    t.data.materials.append(ink_mat(srgb))
+    return t
+
+
+# (item 1703, the owner's 「然後上面的貼圖也會根據語系做切換」: what's printed on the bins before the shop in each of the page's languages)
+LANGS = ("zh", "ja", "en")
+
+
+def lang_stack(bands):
+    """three pictures (or alphas) of one size, in LANGS' order, into one three times as tall: the zh one its top third (Blender's rows go
+    up: its last rows), ja the middle, en the bottom. A quad's uv laid on the zh band (band_v) shows it as exported (glTF's v runs down: zh
+    0 to 1/3); the game moves its picture's offset.y to k/3 for LANGS[k] (src/game/world/printLang's bandOffset), the same quad showing
+    that band, no other material, no shader of its own"""
+    return np.concatenate([bands[2], bands[1], bands[0]], 0)
+
+
+def band_v(v):
+    """a v in a band (0 its foot .. 1 its top) as the stacked picture's v, on the zh band"""
+    return 2.0 / 3.0 + v / 3.0
+
+
+def thicken(m, r):
+    """a cover grown by `r` pixels all round (its letters bolder): the most of it within r of each pixel"""
+    if r <= 0:
+        return m
+    out = m.copy()
+    ri = int(math.ceil(r))
+    for dy in range(-ri, ri + 1):
+        for dx in range(-ri, ri + 1):
+            if dx * dx + dy * dy > r * r:
+                continue
+            sh = np.roll(np.roll(m, dy, 0), dx, 1)
+            out = np.maximum(out, sh)
+    return out
+
+
+class LangDecalAtlas(DecalAtlas):
+    """DecalAtlas's printing in each of the page's languages (item 1703): each slot's three texts (LANGS' order) drawn in their own band of
+    one picture (lang_stack), at the same place in it, centred on one another; one quad showing them (the zh band's uv), laid where the
+    first was. add_lang([zh, ja, en] text objects already made mesh, each where the quad goes); `quad=False` for one its caller lays on a
+    curved face itself: after finish(), .slots[i]['uv'] (u0, v0, u1, v1, the zh band's) and ['box'] (s0, t0, s1, t1, metres in its own
+    frame) for it. `bold`: the letters grown this many of the picture's pixels all round."""
+
+    def __init__(self, name, ppm=1500, size=(1024, 1536), rough=0.8, bold=0.0):
+        super().__init__(name, ppm=ppm, size=size, rough=rough)
+        self.bold = bold
+        self.slots = []
+
+    def add_lang(self, objs, pad=0.004, lift=0.0002, quad=True):
+        bpy.context.view_layer.update()
+        each = []
+        for obj in objs:
+            mats = obj.data.materials
+            rgb = _to_srgb(mats[0].diffuse_color[:3]) if len(mats) and mats[0] else (0.0, 0.0, 0.0)
+            bm = bmesh.new()
+            bm.from_mesh(obj.data)
+            bmesh.ops.triangulate(bm, faces=bm.faces[:])
+            tris = [[(lp.vert.co.x, lp.vert.co.y) for lp in f.loops] for f in bm.faces]
+            bm.free()
+            each.append({"rgb": rgb, "tris": tris})
+        ss = [p[0] for e in each for t in e["tris"] for p in t]
+        ts = [p[1] for e in each for t in e["tris"] for p in t]
+        box = (min(ss) - pad, min(ts) - pad, max(ss) + pad, max(ts) + pad)
+        name, mw = objs[0].name, objs[0].matrix_world.copy()
+        for obj in objs:
+            me_old = obj.data
+            bpy.data.objects.remove(obj)
+            if me_old.users == 0:
+                bpy.data.meshes.remove(me_old)
+        slot = {"each": each, "box": box, "quad": None, "name": name}
+        if quad:
+            s0, t0, s1, t1 = box
+            me = bpy.data.meshes.new(name)
+            me.from_pydata([(s0, t0, lift), (s1, t0, lift), (s1, t1, lift), (s0, t1, lift)], [], [(0, 1, 2, 3)])
+            me.update()
+            q = bpy.data.objects.new(name, me)
+            bpy.context.collection.objects.link(q)
+            q.matrix_world = mw
+            slot["quad"] = q
+        self.slots.append(slot)
+        return slot
+
+    def finish(self):
+        NW, NH = self.size if isinstance(self.size, tuple) else (self.size, self.size)
+        BH = NH // 3
+        G, SS, MARG = 6, 4, 16
+        ppm = self.ppm
+        while True:
+            rects = [(max(2, math.ceil((s["box"][2] - s["box"][0]) * ppm)), max(2, math.ceil((s["box"][3] - s["box"][1]) * ppm))) for s in self.slots]
+            pos = self._pack(rects, NW - 2 * MARG, BH - 2 * MARG, G)
+            if pos:
+                break
+            ppm *= 0.92
+        # (kept off each band's edges: a picture made smaller far off (its mipmaps) takes in a little of the next band; only empty there)
+        pos = [(x + MARG, y + MARG) for x, y in pos]
+        print("LANG_DECAL_ATLAS", self.name, len(self.slots), "slots at", round(ppm), "px a metre")
+        bands_a = [np.zeros((BH, NW), np.float32) for _ in LANGS]
+        bands_c = [np.zeros((BH, NW, 3), np.float32) for _ in LANGS]
+        for s, (x, y), (w, h) in zip(self.slots, pos, rects):
+            s0, t0 = s["box"][0], s["box"][1]
+            k = ppm * SS
+            yy, xx = np.mgrid[0:h * SS, 0:w * SS].astype(np.float32) + 0.5
+            for li, e in enumerate(s["each"]):
+                m = np.zeros((h * SS, w * SS), np.float32)
+                for tri in e["tris"]:
+                    q = [((a - s0) * k, (b - t0) * k) for a, b in tri]
+                    x0, x1 = int(max(0, min(p[0] for p in q) - 1)), int(min(w * SS, max(p[0] for p in q) + 2))
+                    y0, y1 = int(max(0, min(p[1] for p in q) - 1)), int(min(h * SS, max(p[1] for p in q) + 2))
+                    if x1 <= x0 or y1 <= y0:
+                        continue
+                    X, Y = xx[y0:y1, x0:x1], yy[y0:y1, x0:x1]
+                    (ax, ay), (bx, by), (cx, cy) = q
+                    d1 = (bx - ax) * (Y - ay) - (by - ay) * (X - ax)
+                    d2 = (cx - bx) * (Y - by) - (cy - by) * (X - bx)
+                    d3 = (ax - cx) * (Y - cy) - (ay - cy) * (X - cx)
+                    inside = ((d1 >= 0) & (d2 >= 0) & (d3 >= 0)) | ((d1 <= 0) & (d2 <= 0) & (d3 <= 0))
+                    m[y0:y1, x0:x1] = np.maximum(m[y0:y1, x0:x1], inside.astype(np.float32))
+                m = thicken(m, self.bold * SS)
+                bands_a[li][y:y + h, x:x + w] = m.reshape(h, SS, w, SS).mean(axis=(1, 3))
+                bands_c[li][max(0, y - G):y + h + G, max(0, x - G):x + w + G] = e["rgb"]
+        A, C = lang_stack(bands_a), lang_stack(bands_c)
+        if NH > 3 * BH:
+            A = np.concatenate([np.zeros((NH - 3 * BH, NW), np.float32), A], 0)
+            C = np.concatenate([np.zeros((NH - 3 * BH, NW, 3), np.float32), C], 0)
+        mat = pbr(self.name, (1, 1, 1), tex=image(self.name, C, alpha=A), rough=self.rough, blend=True)
+        for s, (x, y), (w, h) in zip(self.slots, pos, rects):
+            s0, t0, s1, t1 = s["box"]
+            # (the zh band's: its rows the picture's top BH, as lang_stack lays them; the picture's rows past 3 BH, if any, at its foot)
+            base = NH - BH
+            u0, v0 = x / NW, (base + y) / NH
+            u1, v1 = (x + (s1 - s0) * ppm) / NW, (base + y + (t1 - t0) * ppm) / NH
+            s["uv"] = (u0, v0, u1, v1)
+            if s["quad"] is None:
+                continue
+            me = s["quad"].data
+            uvl = me.uv_layers.new()
+            for li, uv in zip(me.polygons[0].loop_indices, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+                uvl.data[li].uv = uv
+            me.materials.append(mat)
+        self.mat = mat
+        return mat
+
+
 def export_dish(root, parts, glb_path, blend_path, preview=None, ladder=True):
     """Optionally render a preview, export the dish (root + parts) to GLB and save the .blend. Every part's convex N-gons (caps) are cut
     into ladders first (`ladder`: ladder_ngons), so none comes out a fan."""
@@ -1037,3 +1227,123 @@ def slot_atlas(name, objects, width, height, skip=lambda m: False, cell=512, pad
     if spill:
         raise RuntimeError(f"slot_atlas {name}: {len(spill)} faces out of their places (SLOT_SPILL above): they'd show the next one's picture")
     return out, cut
+
+
+# =====================================================================
+# The figures' sleeves (boss.py's owner and staff, folk.py's customers)
+# =====================================================================
+
+# (item 1692's sleeve, as the owner's was made (items 1699, 1700, 1706); item 1729: every figure's, the staff's and the customers' too, each
+# its own length and cuff for what they wear)
+SLEEVE_SHAPE = {"end": 0.115, "r0": 0.058, "r1": 0.06, "cuff": 0.07, "thick": 0.01, "deep": 0.035, "deep_r": 0.054, "tip": 30.0}
+SLEEVE_TOP = {"back": 0.03, "up": 0.04, "under": 0.002}
+# (item 1730, the owner's 「袖口內給些暗面處理」: the sleeve's inside, from the lip in to its end, takes the dark band at the top of the body's
+# picture (inside the head, never seen there) from SLEEVE_IN's first to its last; the band painted lighter at the lip, darker in (sleeve_band,
+# through the middle's shade), so it shades off down the inside as the picture's read along it (no ring more: 48 quads, 92 triangles);
+# item 1719's one flat 0.75 read as the outside's white, no opening)
+SLEEVE_IN = (0.976, 0.986, 0.996)
+SLEEVE_SHADE = (0.88, 0.62, 0.4)
+SLEEVE_BAND = 0.972
+
+
+def sleeve_band(img, v):
+    """the dark band the sleeves' insides take their picture from: from SLEEVE_BAND up, the cloth shaded from SLEEVE_SHADE's first at the lip
+    to its last deep in (img (h, w, 3), v its rows' heights 0..1, the bottom first)"""
+    k = np.interp(v, (SLEEVE_BAND, *SLEEVE_IN), (SLEEVE_SHADE[0], *SLEEVE_SHADE)).astype(np.float32)
+    return np.where((v > SLEEVE_BAND)[..., None], img * k[..., None], img)
+
+
+def sleeve(sd, T, W, rb, body_top, body_uv, u_side, shape=None, seg=8, body_seg=16):
+    """one short sleeve from the shoulder at T toward the wrist at W (three's frame, Vectors), its side sd (-1 the figure's left, +x its
+    right): its top ring lying on the body (rb its radius up it) 2 mm under its face, puffed out at the shoulder, an open cuff (the outside,
+    a 1 cm lip, the inside back up it 3.5 cm, shut with a ladder). Its picture the body's own (body_uv: a point's place on it), the top ring
+    there, the rest the body's at its side (u_side) as many pixels to the centimetre round it and down it as round and up the body, its
+    inside SLEEVE_IN on the dark band; body_seg the body's sides (its corners at bearings 2 pi k / body_seg from +z toward +x: the top ring
+    under its flat faces, not under the round through its corners, 7 mm out from a 12-sided one's middles). Returns the bmesh (Blender's
+    frame) and its top ring's points (three's), for their normals the body's"""
+    from mathutils import Vector
+    s = {**SLEEVE_SHAPE, **(shape or {})}
+    END, THICK, DEEP = s["end"], s["thick"], s["deep"]
+
+    def B(q):
+        return (q.x, -q.z, q.y)
+    a = (W - T).normalized()
+    e1 = a.cross(Vector((0, 0, 1))).normalized()
+    e2 = a.cross(e1).normalized()
+    # (three runs of rings, each its own vertices, so the cuff's edges are sharp: the outside (0), the lip (1), the inside (2))
+    rows = [(0.0, s["r0"], 0), (0.05, s["r1"], 0), (END, s["cuff"], 0),
+            (END, s["cuff"], 1), (END, s["cuff"] - THICK, 1),
+            (END, s["cuff"] - THICK, 2), (END - DEEP, s["deep_r"] - THICK, 2)]
+    dirs = [e1 * math.cos(2 * math.pi * i / seg) + e2 * math.sin(2 * math.pi * i / seg) for i in range(seg)]
+    tip_k = math.tan(math.radians(s["tip"]))
+    pts = []
+    for (d, r, _w) in rows:
+        c = T + a * d
+        tip = tip_k if d > END - DEEP - 1e-6 else 0.0
+        pts.append([c + dirs[i] * r + a * (tip * r * math.sin(2 * math.pi * i / seg)) for i in range(seg)])
+    top = []
+    for i in range(seg):
+        q = pts[0][i] - a * SLEEVE_TOP["back"] + Vector((-sd * 0.4, 1, 0)).normalized() * SLEEVE_TOP["up"] * max(0.0, dirs[i].y)
+        h = math.hypot(q.x, q.z)
+        ph = (math.atan2(q.x, q.z) % (2 * math.pi / body_seg)) - math.pi / body_seg
+        on = rb(q.y) * math.cos(math.pi / body_seg) / math.cos(ph) - SLEEVE_TOP["under"]
+        if h > on:
+            q = Vector((q.x * on / h, q.y, q.z * on / h))
+        top.append(q)
+    pts.insert(0, top)
+    rows.insert(0, (-SLEEVE_TOP["back"], 0.0, 0))
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    rings = [[bm.verts.new(B(q)) for q in ring] for ring in pts]
+    i_out = max(range(seg), key=lambda i: dirs[i].x * sd)
+    back = 1 if dirs[(i_out + 1) % seg].z < 0 else -1
+    r_side = rb(T.y - 0.03)
+    span = (2 * math.pi * s["r1"]) / (2 * math.pi * r_side)
+    inside = [j for j, r in enumerate(rows) if r[2] == 2]
+
+    def turn_of(ii):
+        return ((ii - i_out) / seg + 0.5) % 1.0 - 0.5
+
+    def uv_of(ii, jj, t):
+        i = ii % seg
+        if jj == 0:
+            return body_uv(pts[0][i])
+        u = u_side + sd * back * t * span
+        if rows[jj][2] == 2:
+            return (u, SLEEVE_IN[0] if jj == inside[0] else SLEEVE_IN[-1])
+        down = rows[jj][0] + (THICK if rows[jj][2] == 1 and jj == 5 else 0.0)
+        return (u, (pts[1][i].y - down) / body_top)
+    bands, caps = [], []
+    for j in range(len(rings) - 1):
+        if rows[j][2] != rows[j + 1][2]:
+            continue
+        for i in range(seg):
+            k = (i + 1) % seg
+            f = bm.faces.new((rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i]))
+            ts = [turn_of(i), turn_of(i + 1)]
+            if ts[1] < ts[0]:
+                ts[1] += 1.0
+            for lp, (ii, jj, t) in zip(f.loops, ((i, j, ts[0]), (i + 1, j, ts[1]), (i + 1, j + 1, ts[1]), (i, j + 1, ts[0]))):
+                lp[uvl].uv = uv_of(ii, jj, t)
+            bands.append((f, j))
+    for ring, j in ((rings[0][::-1], 0), (rings[-1], len(rings) - 1)):
+        for f in ladder_fill(bm, ring):
+            for lp in f.loops:
+                lp[uvl].uv = uv_of(rings[j].index(lp.vert), j, turn_of(rings[j].index(lp.vert)))
+            caps.append((f, j))
+
+    # (each face turned the way it's seen from: the outside out from the tube's line, the lip out of the cuff, the inside in to the line,
+    # the top end in to the body, the inside's end out of the cuff)
+    def want(f, j, cap):
+        q = f.calc_center_median()
+        q3 = Vector((q.x, q.z, -q.y))
+        dd = (q3 - T).dot(a)
+        off = q3 - (T + a * dd)
+        if cap:
+            return -a if j == 0 else a
+        return (off, a, -off)[rows[j][2]]
+    for f, j in bands + [(f, j) for f, j in caps]:
+        w = want(f, j, (f, j) in caps)
+        if f.normal.dot(Vector(B(w))) < 0:
+            f.normal_flip()
+    return bm, top

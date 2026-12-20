@@ -78,6 +78,9 @@ export function plankTexture(colours: string[], boardsAcross = 4, size: [number,
   t.colorSpace = THREE.SRGBColorSpace
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.anisotropy = 8
+  // (item 1708: held at its full 512 by 2048, not cut to half by the cap (scene/render/textureCap): the room's floor, the most of every view,
+  // came to a texel a pixel at the grill and the toilets, its grain and joints soft; some 4 MB more on the GPU)
+  t.userData.capScale = 2
   return t
 }
 

@@ -5,7 +5,7 @@ import type { Lang } from '@/data/i18n'
 // (「想吃魚」, 「有什麼蔬菜？」), left to him (「你決定」, 「幫我客製化」), or just talk (天氣, 累不累, 你是誰…).
 import { FOOD_KINDS, type FoodKind } from '@/data/foodKinds'
 import type { Dish } from '@/data/menu'
-import { findItem, partName, SEASONINGS, MENU_MAX, type Seasoning } from '@/data/recipes'
+import { findItem, partName, SEASONINGS, MENU_MAX, MENU_MAKE, type Seasoning } from '@/data/recipes'
 import { KITCHEN_IDS } from '@/data/kitchenDishes'
 import { PAIRING, PAIRING_DEFAULT } from '@/game/kitchen/taste'
 
@@ -115,9 +115,11 @@ export function understand(text: string, d: Dish): Intent {
   // 聽不懂」: it was taken for nothing)
   if (/菜單.{0,4}滿|(補|排|加|填|塞|上)滿|滿(菜單|為止)|メニュー.{0,4}(埋め|いっぱい|満)|fill (up )?(the |my |a )?menu|full menu/.test(s)) return { kind: 'menu', n: MENU_MAX }
   // 「一鍵生成菜單」「幫我排個菜單」「メニューを作って」
-  if (/(生成|排|開|做|擬|定|弄|設計|組).{0,3}菜單|菜單.{0,3}(生成|排|做|定)|一鍵|メニュー(を|作)|(^|[^a-z])menu($|[^a-z])/.test(s)) {
+  // (item 1673: and the Japanese chip's own 「メニュー40品おまかせ」, taken for one dish left to him (おまかせ) before)
+  if (/(生成|排|開|做|擬|定|弄|設計|組).{0,3}菜單|菜單.{0,3}(生成|排|做|定)|一鍵|メニュー(を|作|\s*\d+\s*品)|(^|[^a-z])menu($|[^a-z])/.test(s)) {
     const m = count
-    return { kind: 'menu', n: Math.max(1, Math.min(MENU_MAX, (m && (Number(m[1]) || NUMBERS[m[1]])) || 10)) }
+    // (item 1673: no number said, the whole menu at once (MENU_MAKE, 40); it was 10)
+    return { kind: 'menu', n: Math.max(1, Math.min(MENU_MAX, (m && (Number(m[1]) || NUMBERS[m[1]])) || MENU_MAKE)) }
   }
   if (count && (wants || /隨便|你看|你決定|任せ|random|you pick|your choice/.test(s))) {
     const n = Number(count[1]) || NUMBERS[count[1]] || 3

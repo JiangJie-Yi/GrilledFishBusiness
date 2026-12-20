@@ -2,7 +2,7 @@
 // night, a tour bus...), each with its own rhythm of customers through the session, how many come in pairs, and how much they order.
 // Pure rules, so they can be tested; the grill reads them (shops/grill/Roasting).
 
-export type FlowKind = 'steady' | 'lunchRush' | 'eveningRush' | 'rainy' | 'festival' | 'tourBus' | 'regulars'
+export type FlowKind = 'steady' | 'lunchRush' | 'eveningRush' | 'rainy' | 'festival' | 'tourBus' | 'regulars' | 'typhoon'
 
 export interface Flow {
   /** what the chef says as the shop opens */
@@ -32,9 +32,14 @@ export const FLOWS: Record<FlowKind, Flow> = {
     pairs: 0.6, appetite: 0.2, gap: (k) => 1.2 - 0.85 * bump(k, 0.45, 0.1) },
   regulars: { say: { zh: '今天多是熟客，點得多、也比較有耐心。', ja: '今日は常連さんが多い、よく頼むし気長だよ。', en: 'Mostly regulars today: they order more and wait longer.' },
     pairs: 0.1, appetite: 0.6, gap: () => 1.15 },
+  // (item 1686: a typhoon's day, its own and never drawn (game/world/weather's flowFor): few come out in it, more in twos and threes off work
+  // for it and hungry, and the apps' orders stopped)
+  typhoon: { say: { zh: '颱風來了，外面風雨很大，客人會很少；外送平台暫停接單，電話外帶照收。', ja: '台風だ、外は大荒れ。お客さんはかなり少ないね。デリバリーは停止、電話の持ち帰りは受けるよ。', en: 'A typhoon: wild out there, very few customers. The delivery apps have stopped; phone takeaways still on.' },
+    pairs: 0.5, appetite: 0.5, gap: () => 2.6 },
 }
 
-export const FLOW_KINDS = Object.keys(FLOWS) as FlowKind[]
+/** the patterns an opening draws (flowOf), not the typhoon's: that's its weather's */
+export const FLOW_KINDS = (Object.keys(FLOWS) as FlowKind[]).filter((k) => k !== 'typhoon')
 
 /** the pattern for the `n`th opening: never the same twice running, and every one of them turns up over a week of openings */
 export function flowOf(n: number): FlowKind {

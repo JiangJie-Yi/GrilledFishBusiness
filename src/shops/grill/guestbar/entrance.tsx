@@ -14,13 +14,17 @@ import { ALONG } from './walking'
 import { crestNorenTexture } from './decorTex'
 import { ShopFront, DOOR_SPILL, SPILL_IN, SPILL_OUT, DOOR_OPEN, RAIN_NOW, doorLight, DOOR_RUN, DOOR_INV, GenkanDoor, FACADE_DROP } from './shopFront'
 import { NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, FISH_MID, FISH_K, FishLantern } from './lanterns'
+import { RoundLantern } from './roundLantern'
 import { ShoeVases, CAT_STAND_Z, SHOE_CAB_Z, SHOE_CAB_X, ShoeCupboard, CAT_TOP, FELT_TOP, DOOR_CATS, CatStand, CatStandDoors } from './genkan'
-import { KASA_AT, KasaStand, RainGearWarm } from './seats'
+import { COAT_RACK_AT, CoatRack, KASA_AT, KasaStand, RainGearWarm } from './seats'
 import { DoorBambooHit, DoorBambooSway } from '@/shops/grill/decor/BarFurnish'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { DoorRain } from './doorRain'
+import { RoofRain } from './roofRain'
 import { GRAVEL_Y } from './fixedSizes'
 import { MenuBoard } from './menuBoard'
+import { WIND_NOW, WIND_W } from './windNow'
+import { forceSky } from '@/game/world/weather'
 import { StoneLantern, StoneLanternLight } from './stoneLantern'
 import { LanternRound } from './lanternRound'
 import { BinFlood, DoorCam } from './frontWatch'
@@ -56,9 +60,17 @@ const STONE_LANTERN_K = 0.7
  * feet 0.46 apart front to back), and its turn: on the gravel left of the stone lantern (its feet 3 mm into it) */
 const MENU_BOARD_AT: [number, number, number] = [-1.62, GRAVEL_Y, 0.915]
 const MENU_BOARD_TURN = 0.35
+/** (item 1686) the menu board out front in a typhoon's wind: rocked over the way it blows on its downwind feet (MENU_ROCK_FOOT out from its
+ * middle along the front), its far feet lifted a little, as far as MENU_ROCK in the hardest gust (radians, 1.7 deg), rattling as it comes
+ * down (MENU_RATTLE); still on any other day (its matrix left alone, so the room's merge keeps it) */
+const MENU_ROCK = 0.03, MENU_RATTLE = 0.004, MENU_ROCK_FOOT = 0.22
 /** (item 1007: pointed at, the fish lantern said nothing of its own, and the pointer went through it to the shrine's lamp inside the shop)
  * (item 1590: the door's paper lanterns gone; item 1621: one again, over the doorway's middle; item 1622: hung level, swaying) */
 const FISH_LANTERN_SAYS = nameOver('【門口】魚燈', '紙糊的魚燈，橫掛門口正中，隨風輕擺｜開店就亮，告訴街上的人這裡是烤魚店')
+/** (item 1713, the owner's 「要再加一個圓形燈籠」) the round red lantern under the fish, before the head beam: where its bracket's hook is (the
+ * way in's frame; the fish's scale, FISH_K), measured from the fish's box and the beam's face (tests/e2e/_flare1712.mjs's door1713, boxes1713: the paper's back 2.3 cm before the door's lattice, its top 4.3 cm under the fish's belly) */
+const ROUND_AT: [number, number, number] = [-0.12, 1.74, 0.555]
+const ROUND_LANTERN_SAYS = nameOver('【門口】圓燈籠', '紅紙丸提灯，掛在魚燈下、門的上方，寫著居酒屋｜跟魚燈同一個開關，開店就亮、最後點餐就熄')
 
 /**
  * The way in: a noren hanging just past the end of the bar, three panels that sway a little.
@@ -70,7 +82,7 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
   // (the rain heard inside while it rains (item 623), let go with the shop)
   const rainHum = useMemo(() => rainAmbience(), [])
   useEffect(() => {
-    if (import.meta.env?.DEV) Object.assign(window, { __rainHum: rainHum, __rainNow: RAIN_NOW })
+    if (import.meta.env?.DEV) Object.assign(window, { __rainHum: rainHum, __rainNow: RAIN_NOW, __windNow: WIND_NOW, __forceSky: forceSky })
     return () => rainHum.stop()
   }, [rainHum])
   // (the grill's noren reads 烤魚, the shop's trade, with a fish on it; the other shops' name their own)
@@ -135,12 +147,25 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
       if (k > scan.near) { scan.near = k; scan.from = q.z }
     },
   }), [goers, scan, places])
+  const menuRock = useRef<THREE.Group>(null)
+  const front = useRef<THREE.Group>(null)
   useFrame(({ clock }, dt0) => {
     const t = clock.elapsedTime
     const dt = Math.min(dt0, 0.1)
     doorLight(dt)
-    // (the rain heard inside (item 623): fuller with the way in's door open, a little more from up under the roof)
-    rainHum.set(RAIN_NOW.k, DOOR_OPEN.k, FLOOR.up ? 1 : 0)
+    // (item 1686: the wind's way in the world, the way in's frame's along the street)
+    if (front.current) WIND_W.set(WIND_NOW.dir, 0, 0).transformDirection(front.current.matrixWorld)
+    // (the rain heard inside (item 623): fuller with the way in's door open, a little more from up under the roof; item 1686: louder as a
+    // typhoon's gust drives it against the front)
+    rainHum.set(Math.min(1, RAIN_NOW.k * (1 + 0.25 * WIND_NOW.gust)), DOOR_OPEN.k, FLOOR.up ? 1 : 0)
+    // (item 1686: the menu board rocked by the gusts on its downwind feet)
+    const mr = menuRock.current
+    if (mr && (WIND_NOW.k > 0.005 || mr.rotation.z !== 0)) {
+      const g = WIND_NOW.gust, a = WIND_NOW.k > 0.005 ? MENU_ROCK * (0.15 * WIND_NOW.k + 0.85 * g * g) + MENU_RATTLE * g * Math.max(0, Math.sin(t * 23)) : 0
+      const r = -WIND_NOW.dir * a, px = WIND_NOW.dir * MENU_ROCK_FOOT
+      mr.rotation.z = r
+      mr.position.set(MENU_BOARD_AT[0] + px * (1 - Math.cos(r)), MENU_BOARD_AT[1] - px * Math.sin(r), MENU_BOARD_AT[2])
+    }
     scan.now = t
     FIGURES.forEach(track)
     goers.forEach(forget)
@@ -213,11 +238,13 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
     })
   })
   return (
-    <group name="look-door" position={at} rotation-y={yaw}>
+    <group ref={front} name="look-door" position={at} rotation-y={yaw}>
       {/* the shop's front over the way in: its eave, the beam and post, the band of the menu's lit boards (item 300) */}
       {/* (what hangs from it with it (item 441, the owner's 「上面燈籠跟燈座要連動」), each still its own piece: moved, the front takes them along,
           as they hang from it) */}
       <Movable id="facade" label="門面"><ShopFront />
+        {/* (item 1611, the owner's 「雨水落下時，屋頂也會有滑落感，它包含的是整個前段區」: the rain running down its roof, and its tiles wet) */}
+        <RoofRain />
         {/* (item 1368, the owner's 「紅色圈裝一台監視器，黃色裝一盞照明燈，照往垃圾桶的區域」: on the shop front, each its own piece, going with it as
             its lanterns do: the security camera under the eave's right end (his red circle), the floodlight on its top at its left end, the
             nearest of it to the bins, throwing the light on them (frontWatch.tsx)) */}
@@ -230,6 +257,9 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
             more in the rain (lanterns.tsx: FISH_MID, FishLantern; game/world/fishSway). Its own piece, hanging from the front: moved, the
             front takes it along) */}
         <Movable id="fishlantern" label="魚燈"><group position={FISH_MID} scale={FISH_K} {...FISH_LANTERN_SAYS}><FishLantern rain={RAIN_NOW} /></group></Movable>
+        {/* (item 1713, the owner's 「要再加一個圓形燈籠」: a round red paper lantern under the fish, hung from the head beam's face, lit with
+            the door's line (roundLantern.tsx)) */}
+        <Movable id="roundlantern" label="圓燈籠"><group position={ROUND_AT} scale={FISH_K} {...ROUND_LANTERN_SAYS}><RoundLantern /></group></Movable>
       </Movable>
       {/* the sliding door in the doorway (item 410) */}
       <Movable id="genkandoor" label="玄關拉門"><GenkanDoor /></Movable>
@@ -284,6 +314,9 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
       </Movable>
       {/* (item 623, part three: the umbrella stand out on the step before the fixed leaf, the customers' umbrellas stood in it while they're in) */}
       <Movable id="kasatate" label="傘架" ground={KASA_AT[1]}><group position={KASA_AT}><KasaStand /></group></Movable>
+      {/* (item 1688, the owner's 「然後可以有穿雨衣的客人，進門口前會在玄關脫掉。」: the raincoat rack on the wall over the umbrella stand, the
+          coats hung on it while their owners are in) */}
+      <Movable id="coatrack" label="雨衣掛勾"><group position={COAT_RACK_AT} rotation-y={-Math.PI / 2}><CoatRack /></group></Movable>
       <RainGearWarm />
       {/* (item 703, the owner's 「這邊加上一株綠竹，要高的。」: a tall clump of green bamboo in a charred-cedar box out on the street's ground right
           of the way in, under the eave, beside the fish lantern (blender/bamboo.py, its branches and leaves kept clear of the lantern and the
@@ -308,7 +341,7 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
       {/* (item 1498: the menu board out before the door, the menu chalked on it (menuBoard.tsx); a soft shadow on the ground under it, as the
           stone lantern's) */}
       <Movable id="menuboard" label="門口菜單看板" ground={MENU_BOARD_AT[1]}>
-        <group position={MENU_BOARD_AT} rotation-y={MENU_BOARD_TURN}><MenuBoard /></group>
+        <group ref={menuRock} position={MENU_BOARD_AT}><group rotation-y={MENU_BOARD_TURN}><MenuBoard /></group></group>
         <group position={MENU_BOARD_AT}><BlobShadow r={0.3} /></group>
       </Movable>
       {/* (item 1401: its light on the gravel, the steps and the building's foot round it, flickering with its candle) */}

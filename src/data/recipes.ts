@@ -21,6 +21,9 @@ export const MENU_MAX = 40
 /** fewest on the menu before the shop can open (item 617, the owner's: twenty, white rice and miso soup not counted, spread evenly over
  * the four kinds: game/menuMix) */
 export const MENU_MIN: Record<string, number> = { grilledfish: 20 }
+/** (item 1673, the owner's 「菜單自動生成從原本的20改成一次就生成40樣」) how many dishes the cooks work out at once when the menu's made for
+ * the shop (the second chef's 一鍵生成, the auto-run's): the whole menu, its 40 (it was the 20 it needs to open) */
+export const MENU_MAKE = MENU_MAX
 
 /**
  * What a portion's seasoning costs, NT$, as in a Taiwanese stall: a pinch of salt next to nothing, a brush of soy

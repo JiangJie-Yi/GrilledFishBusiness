@@ -103,8 +103,9 @@ const LINE_C = '#b07a5a'
 /** a customer's nose (blender/folk.py: a ball 7.4 degrees under the eyes' line, 4.7 round): its foot, in degrees */
 const GUEST_NOSE_FOOT = -12.4
 
-/** one face painted into `f`, as `look` has it designed; `crew`: a sheet of the owner's or the staff's (their noses big balls of their own) */
-function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: Face, look: Look, crew: boolean) {
+/** one face painted into `f`, as `look` has it designed; `crew`: a sheet of the owner's or the staff's (their noses big balls of their own);
+ * `bare`: the owner with his glasses off (his open eyes a 3 each) */
+function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: Face, look: Look, crew: boolean, bare = false) {
   // (item 1209: the staff's eyes a little bigger, still the beans the owner chose (2026-11-09), not the big glossy ones)
   const big = BIG[kind] * look.size * (crew && kind !== 'boss' ? 1.08 : 1)
   // (bean eyes: a little taller than wide, small in the face)
@@ -189,10 +190,21 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
       }
       const shut = face === 'happy' || face === 'proud' || face === 'chew' || face === 'chew2' || face === 'laugh'
       const arcs = (w: number, k = 1) => stroke(w, () => { g.moveTo(-rx * 1.2 * k, 0.35 * ry); g.quadraticCurveTo(0, -1.0 * ry, rx * 1.2 * k, 0.35 * ry) })
-      // (item 1110, the owner's 「很像睜眼睡」: the owner's a curve well down (sag), his eyes plainly shut asleep; the line as shallow as it was,
-      // under his glasses, read as eyes narrowed and open)
-      const blinkLine = (k = 1, sag = 0.35) => stroke(2.2, () => { g.moveTo(-rx * 1.1 * k, 0.5); g.quadraticCurveTo(0, sag * ry, rx * 1.1 * k, 0.5) })
+      // (item 1110, the owner's 「很像睜眼睡」: the owner's was a curve well down, under his glasses the shallow line read as eyes narrowed and
+      // open; item 1676, the owner's 「睡著時眼睛跟初版睡著的一樣」: his glasses by his pillow now, his the first one again, as wide as the bean's
+      // and a little down in its middle)
+      const blinkLine = (k = 1) => stroke(2.2, () => { g.moveTo(-rx * 1.1 * k, 0.5); g.quadraticCurveTo(0, 0.35 * ry, rx * 1.1 * k, 0.5) })
       const squeeze = () => stroke(2.4, () => { g.moveTo(sd * 1.1 * rx, -0.6 * ry); g.lineTo(-sd * 0.8 * rx, 0); g.lineTo(sd * 1.1 * rx, 0.6 * ry) })
+      // (item 1675, the owner's 「老闆醒著的時候如果沒戴眼鏡眼睛就會變成"3"」: his glasses off, his eyes open: a 3 each (both as written), screwed
+      // up to see without them; shut ones as ever)
+      if (bare && !SHUT_EYES.has(face)) {
+        stroke(2.2, () => {
+          g.moveTo(-0.7 * rx, -0.8 * ry)
+          g.bezierCurveTo(0.15 * rx, -1.22 * ry, 0.9 * rx, -0.45 * ry, -0.16 * rx, -0.03 * ry)
+          g.bezierCurveTo(0.9 * rx, 0.38 * ry, 0.15 * rx, 1.22 * ry, -0.7 * rx, 0.8 * ry)
+        })
+        return
+      }
       if (look.eye === 'almond' || look.eye === 'round') {
         // ---- (item 466) an eye with its white: the white's outline (an almond's soft corners, level, its outer a hair lower (item 486, the
         // owner's 「鳳眼不討喜，改掉」: its outer corner was up, a phoenix's eye); or round), its iris one dark round with its tiny light, all
@@ -226,7 +238,7 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         const flat = (face === 'focused' && !staff) || face === 'mad'
         const lidPath = () => { g.moveTo(X(-W * 1.02), yIn); g.quadraticCurveTo(0, flat ? (yIn + yOut) / 2 - 0.05 * H : 2 * yMid - (yIn + yOut) / 2, X(W * 1.02), yOut) }
         if (shut) arcs(face === 'laugh' ? 3 : 2.6, W / (rx * 1.2))
-        else if (face === 'blink') blinkLine(W / (rx * 1.1), kind === 'boss' ? 1.05 : 0.35)
+        else if (face === 'blink') blinkLine(kind === 'boss' ? 1 : W / (rx * 1.1))
         else if (face === 'drink') squeeze()
         else {
           g.save()
@@ -442,9 +454,10 @@ const CELL = 200
 const ROWS = 4
 const MODEL_ROWS = 2
 const crewSheets = new Map<string, THREE.CanvasTexture>()
-/** the sheet of faces for the owner (`boss`) or the staff (`male`, `female`), in their kind's design `look` (item 466) */
-export function crewFaceSheet(kind: FaceKind, look = 0) {
-  const key = `${kind}:${look}`
+/** the sheet of faces for the owner (`boss`) or the staff (`male`, `female`), in their kind's design `look` (item 466); `bare`, the owner's
+ * with his glasses off (item 1675: only its picture's used, drawn into his atlas over his own as they come off: staff/Boss's setBossBare) */
+export function crewFaceSheet(kind: FaceKind, look = 0, bare = false) {
+  const key = `${kind}:${look}${bare ? ':bare' : ''}`
   let t = crewSheets.get(key)
   if (t) return t
   const c = document.createElement('canvas') as SeeThrough
@@ -455,7 +468,7 @@ export function crewFaceSheet(kind: FaceKind, look = 0) {
   const k = CELL / (2 * SPAN)
   FACES.forEach((face, i) => {
     const ox = (i % 4) * CELL, oy = Math.floor(i / 4) * CELL
-    paintFace(g, { place: (az, el) => [ox + (az + SPAN) * k, oy + (SPAN - el) * k], sx: k, sy: k }, kind, face, lookOf(kind, look), true)
+    paintFace(g, { place: (az, el) => [ox + (az + SPAN) * k, oy + (SPAN - el) * k], sx: k, sy: k }, kind, face, lookOf(kind, look), true, bare)
   })
   solidify(c)
   t = new THREE.CanvasTexture(c)

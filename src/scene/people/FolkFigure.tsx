@@ -15,11 +15,13 @@ const GZ_P = new THREE.Vector3()
 /** how tall each shape stands in its own units, its copies sharing its position data (the key); and a vector for the world's scale on one */
 const TALL_OF = new WeakMap<object, number>()
 const TALL_SCALE = new THREE.Vector3()
+/** (item 1691) how one's holding themselves squeezing past, this frame (passHoldOf: one figure at a time) */
+const PASS_HOLD_NOW = newPassHold()
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { BOWL_LIFT } from './bowlLift'
-import { applyPassPose, passPoseOf } from './passPose'
+import { applyPassPose, newPassHold, passHoldOf, passPoseOf } from './passPose'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { KINDS as GUEST_KINDS, kindOf, type GuestKind } from '@/data/guests'
@@ -27,6 +29,7 @@ import { airbrush, gradientMap, hash, lookOf } from './Person3D'
 import { PHONE, PHONE_APPS, PHONE_CASES, appOffset, phoneApp, phonePieces, phoneScreens } from './phoneLook'
 import { BOOK, CARDS, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
+import { addSleeves, bodyRound, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -36,9 +39,10 @@ import { OVERHEAD_MARKS } from './overheadMarks'
 import { UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/rainGear'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
-import { ROD_TIP, TIP_END, canopyScale, coatPictures, rainMats, useKasa, type GearAt } from './rainGear3D'
+import { COAT_SHOULDER, ROD_TIP, TIP_END, canopyScale, coatPictures, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
 import { CHOP_HOLDS, DRINK_DUE, chopStep, chopsDown, newChopHold, wantsChops } from '@/game/guests/chopHold'
 import { GRASP_OVER, chopPart, graspTurn, gripOf, lieMatrix, pairIn, pairLaid, tissueShape, type ChopPart } from './barHands'
+import { THUNDER_JOLT } from '@/scene/effects/lightning'
 
 /*
  * A customer in the boss's style (blender/folk.py: public/models/folk.glb): an Overcooked cook's big round head on a short plump body, no
@@ -369,6 +373,9 @@ const UP = new THREE.Vector3(0, 1, 0)
 const X_AXIS = new THREE.Vector3(1, 0, 0)
 /** where they sit on the stool, in the customers' frame (blender/stools.py: its oak seat's top, and on the cushion, pressed down). Item 1085:
  * 0.158 the seat now, the stools lowered with the bar (0.29 it was, 0.31 here), the seat as far under the bar's top as it was */
+/** (item 1707) how many of the customers jump at a clap of thunder overhead (data/motions' jolt), and how long after it's heard (ms, each their
+ * own: a startle's about a fifth of a second) */
+export const JOLT_SHARE = 0.85, JOLT_REACT = [90, 260] as const
 export const SEAT = 0.178
 /** (item 1332) the bar's top in the customers' frame (shops/grill/bar's GRILL_BAR_TOP 0.47, in the bar's units; the customers' frame is
  * theirs over guestbar's PEOPLE_SCALE 1.3, the stools' floor its floor): what's held up to read kept over it, however small they are (in a
@@ -412,7 +419,7 @@ const PIC = { none: 0, outfit: 1, face: 2, knit: 3 } as const
  * front card), the newspaper (as the book) */
 // (item 1565: and the tissue from their drawer, in the right hand)
 const FOLK_BONES = ['body', 'head', 'handL', 'handR', 'chop', 'bite', 'phone', 'carried', 'parked',
-  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue'] as const
+  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR'] as const
 type FolkBone = (typeof FOLK_BONES)[number]
 
 /** in development, ?hair=<style> puts every customer in that hairstyle, to look at it */
@@ -599,7 +606,25 @@ const COAT_AT = {
   spreadL: new THREE.Vector3(-0.38, 0.47, -0.06), spreadR: new THREE.Vector3(0.38, 0.47, -0.06),
   foldL: new THREE.Vector3(-0.06, 0.38, 0.32), foldR: new THREE.Vector3(0.06, 0.38, 0.32),
 }
-const GEAR_V = new THREE.Vector3()
+// (item 1688) the raincoat off by the door: held up before them by its shoulders (COAT_HELD high, COAT_OUT out; as far apart as its shoulders
+// are), shaken down twice (COAT_SHAKE: the jolt's lift and its snap), and up to the rack's hook by its hood's loop, both hands at it (COAT_LOOP
+// either side), lifted over the peg first (COAT_LIFT); hung there, left to it
+const COAT_HELD = 0.6, COAT_OUT = 0.33, COAT_SHAKE = 0.05, COAT_LOOP = 0.035, COAT_LIFT = 0.045
+const GEAR_V = new THREE.Vector3(), HOOK_V = new THREE.Vector3(), HOOK_Q = new THREE.Quaternion(), BODY_Q = new THREE.Quaternion()
+const COAT_FACING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
+// (item 1686) a typhoon's gust pulling the umbrella: the hand holding it pulled up (BLOW_UP) and the way the wind goes (BLOW_OUT), shaken as its
+// cloth flaps (BLOW_SHAKE); the other hand up to the shaft just under it (BLOW_UNDER below it, BLOW_IN nearer their middle); the umbrella
+// itself leant over the way it's pulled (BLOW_TILT, radians, in the hardest pull) and shaken with its cloth (BLOW_WOBBLE). The wind in the
+// body's frame (BLOW_W), worked out from the world's while it pulls (BLOW_INV)
+const BLOW_UP = 0.1, BLOW_OUT = 0.13, BLOW_SHAKE = 0.022, BLOW_UNDER = 0.13, BLOW_IN = 0.1, BLOW_TILT = 0.55, BLOW_WOBBLE = 0.09
+const BLOW_W = new THREE.Vector3(), BLOW_INV = new THREE.Matrix4(), BLOW_GRAB = new THREE.Vector3()
+/** the wind's way in `body`'s frame (level, unit; none: across them to their right), into BLOW_W */
+function blowIn(body: THREE.Object3D, wind: THREE.Vector3 | null | undefined) {
+  if (!wind) return BLOW_W.set(-1, 0, 0)
+  BLOW_W.copy(wind).transformDirection(BLOW_INV.copy(body.matrixWorld).invert())
+  BLOW_W.y = 0
+  return BLOW_W.lengthSq() > 1e-8 ? BLOW_W.normalize() : BLOW_W.set(-1, 0, 0)
+}
 /** (item 1502) each mitten about its hand's middle, the hand's own frame, as made (HAND_BIG's): its lowest x, y, z and its highest
  * (tests/e2e/_mitt1502); the furthest across its corners reach from its middle; and how far clear of the shoe cupboard's doors' faces it's
  * kept, before their cubby (the world's) */
@@ -1204,8 +1229,8 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
   scene.updateWorldMatrix(true, true)
   const inv = new THREE.Matrix4().copy(scene.matrixWorld).invert()
   const keep = (n: string) => n === 'FolkBody' || n === 'FolkHead' || n === 'FolkFace' || n === 'FolkHandL' || n === 'FolkHandR'
-    || n === `Folk_hair_${hair}` || acc.some((a) => n === `Folk_acc_${a}`)
-  const partOf = (n: string) => n === 'FolkHandL' ? 'handL' : n === 'FolkHandR' ? 'handR'
+    || n === 'FolkArmL' || n === 'FolkArmR' || n === `Folk_hair_${hair}` || acc.some((a) => n === `Folk_acc_${a}`)
+  const partOf = (n: string) => n === 'FolkHandL' ? 'handL' : n === 'FolkHandR' ? 'handR' : n === 'FolkArmL' ? 'armL' : n === 'FolkArmR' ? 'armR'
     : n === 'FolkHead' || n === 'FolkFace' || n.startsWith('Folk_hair_') || (n.startsWith('Folk_acc_') && ON_HEAD.has(n.slice(9))) ? 'head' : 'body'
   // ---- the parts' groups, at the places they're moved about
   const root = new THREE.Group()
@@ -1232,6 +1257,21 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
   carried.scale.setScalar(1.4)
   group('parked', root)
   group('tissue', handL)
+  {
+    // (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」: their sleeves, the owner's (scene/people/sleeves), on the
+    // body as their hands are, turned toward them; kept out of their body's and head's round)
+    const shapes: THREE.BufferGeometry[] = []
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh
+      const n = (m.name.startsWith('Folk') ? m.name : m.parent?.name ?? '').replace(/_\d+$/, '')
+      if (m.isMesh && (n === 'FolkBody' || n === 'FolkHead')) shapes.push(m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)))
+    })
+    const arms = addSleeves(body, bodyRound(shapes.map((g) => g.attributes.position)), { name: (k) => `arm${k}`, hand: (k) => `hand${k}`,
+      rest: (k) => (k === 'L' ? REST.L : REST.R).toArray() })
+    for (const g of shapes) g.dispose()
+    groups.set('armL', arms[0])
+    groups.set('armR', arms[1])
+  }
   // (item 1332: what they read, in the left hand: the book (its right half shutting about the spine, the leaf turning over it at its hinge,
   // the leaf's outer half at its middle), the word cards (the front card at its hole), the newspaper (as the book))
   const book = group('book', handR)
@@ -1264,7 +1304,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     // (the head takes no shadows: the shop's one shadow map is too coarse for a face, and the hair's and the hat's fell on it in blotches and
     // streaks; its toon light shades it)
     pieces.push({ geo, bone: FOLK_BONES.indexOf(part), inked: !UNINKED.test(src.name) && !UNINKED.test(named), pic, tint, shadowless: part === 'head',
-      flat: FLAT.test(src.name) })
+      flat: FLAT.test(src.name), ...(part === 'armL' || part === 'armR' ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(part === 'armL' ? -1 : 1) } } : {}) })
   })
   // (the hands a cartoon's, item 1060)
   growParts(pieces, [FOLK_BONES.indexOf('handL'), FOLK_BONES.indexOf('handR')], HAND_BIG)
@@ -1507,24 +1547,30 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
    * shared shapes and materials, hidden till there's one; none casts a shadow */
   /** (item 1138) where their briefcase and folded raincoat last lay by the stool, in the world (kept as they sit), for while they're away */
   const left = useMemo(() => ({ parked: new THREE.Matrix4(), bundle: new THREE.Matrix4(), hasParked: false, hasBundle: false }), [])
+  const coats = useRaincoat()
   const rain = useMemo(() => {
     const m = rainMats()
     const root = new THREE.Group(), pivot = new THREE.Group()
     const rod = new THREE.Mesh(kasa.rod, m.rod), canopy = new THREE.Mesh(kasa.canopy, m.canopy[0]), bundle = new THREE.Mesh(kasa.bundle, m.bundle[0])
+    // (item 1688: the raincoat off, held up before them by its shoulders, shaken, up to the hook by its loop (blender/raincoat.py's CoatHung,
+    // its origin its loop; the folded coat's materials))
+    const coat = new THREE.Mesh(coats.hung, m.bundle[0])
     pivot.position.y = ROD_TIP
     pivot.add(canopy)
     root.add(rod, pivot)
     // (none casts a shadow; and none is faded with the figure (their materials are everyone's: a fade's dithering set on one would be on
     // them all, and compile anew): shown only once the figure's half there)
-    for (const x of [rod, canopy, bundle]) { x.castShadow = false; x.userData.rainGear = true }
+    for (const x of [rod, canopy, bundle, coat]) { x.castShadow = false; x.userData.rainGear = true }
     root.visible = false
     bundle.visible = false
-    return { root, pivot, canopy, bundle }
-  }, [kasa])
+    coat.visible = false
+    return { root, pivot, canopy, bundle, coat }
+  }, [kasa, coats])
   useEffect(() => {
     fig.handL?.add(rain.root)
     fig.root.add(rain.bundle)
-    return () => { rain.root.removeFromParent(); rain.bundle.removeFromParent() }
+    fig.body.add(rain.coat)
+    return () => { rain.root.removeFromParent(); rain.bundle.removeFromParent(); rain.coat.removeFromParent() }
   }, [fig, rain])
   // (the anger mark and the steam: on the head, made with the figure, shown as they get cross (item 347))
   const fx = useMemo(() => {
@@ -1664,6 +1710,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   const motionMix = useRef<Mix | null>(null)
   const motionFree = useRef<Free>({ right: false, left: false, sat: false, eating: false })
   const idleDone = useRef({ yawn: -1, crane: -1 })
+  /** (item 1707) the last clap of thunder they've had (scene/effects/lightning's THUNDER_JOLT.n): no jump at one from before they came */
+  const joltSeen = useRef(THUNDER_JOLT.n)
 
   useFrame(() => {
     const t = timeNow()
@@ -2118,6 +2166,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // (item 1431: and no lower than that whatever the hand's at: into their pocket for their phone, the briefcase in it went 0.04 into the edge by the till)
       if (walking && spec.briefcase) rp.y = Math.max(rp.y, REST.R.y + CASE_OVER * stance.up)
       if (pose === 'Fetch') { rp.set(0.16, 0.52, 0.38); rr = -1.2 }
+      // (item 1717: at the water dispenser, the paper cup in the hand: held out under its tap ('Pour'), then up at the mouth, tipped, drunk
+      // ('Gulp'))
+      if (pose === 'Pour') { lp.set(-0.05, 0.5, 0.34); lr = 0 }
+      if (pose === 'Gulp') { lp.copy(SIP_MOUTH_CUP); lr = -0.9 - Math.max(0, Math.sin(t * 2.4 + id)) * 0.35 }
       // (washing their hands at a basin: both out in front, rubbing round each other under the tap)
       if (pose === 'Wash') {
         const r = Math.sin(t * 11 + id) * 0.025, q = Math.cos(t * 11 + id) * 0.015
@@ -2274,6 +2326,18 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         lp.copy(UMB_OVER).lerp(umbHeld.at, fl)
         lp.y = turnOverY(UMB_OVER.y, umbHeld.at.y, umbHeld.long, fl)
         lp.y -= 0.035 * p.shake
+        // (item 1686: blown inside out: the hand yanked up and away with the wind, shaken as it flaps; the other up to the shaft under it, both
+        // fighting it)
+        if (p.pull > 0 || p.grab > 0) {
+          const w = blowIn(fig.body, ga.wind)
+          const shake = BLOW_SHAKE * p.flutter
+          lp.x += w.x * BLOW_OUT * p.pull + shake * Math.sin(t * 19.1)
+          lp.y += BLOW_UP * p.pull + shake * Math.sin(t * 23.7 + 0.9)
+          lp.z += w.z * BLOW_OUT * p.pull
+          BLOW_GRAB.set(lp.x * (1 - BLOW_IN / Math.max(0.2, Math.abs(lp.x))), lp.y - BLOW_UNDER, lp.z + 0.04)
+          rp.lerp(BLOW_GRAB, p.grab)
+          rr = -0.6 * p.grab
+        }
         if (p.reach > 0 && ga.standAt) {
           fig.body.worldToLocal(GEAR_V.copy(ga.standAt))
           GEAR_V.y += UMB_LIFT * p.lift
@@ -2285,7 +2349,21 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         const c = ga.coatPose
         lp.lerp(COAT_AT.collarL, c.collar).lerp(COAT_AT.spreadL, c.spread).lerp(COAT_AT.foldL, c.fold)
         rp.lerp(COAT_AT.collarR, c.collar).lerp(COAT_AT.spreadR, c.spread).lerp(COAT_AT.foldR, c.fold)
-        lr = rr = -0.6 * Math.max(c.collar, c.fold)
+        // (item 1688: held up before them by its shoulders, shaken down (lifted a little first, then snapped), up to the hook by its loop)
+        const held = Math.max(c.held, c.reach), wide = COAT_SHOULDER * gearScale
+        if (held > 0) {
+          lp.lerp(GEAR_V.set(-wide, COAT_HELD, COAT_OUT), held)
+          rp.lerp(GEAR_V.set(wide, COAT_HELD, COAT_OUT), held)
+          lp.y -= COAT_SHAKE * c.shake
+          rp.y -= COAT_SHAKE * c.shake
+        }
+        if (c.reach > 0 && ga.hookAt) {
+          fig.body.worldToLocal(HOOK_V.copy(ga.hookAt))
+          HOOK_V.y += COAT_LIFT * c.lift
+          lp.lerp(GEAR_V.set(HOOK_V.x - COAT_LOOP, HOOK_V.y, HOOK_V.z), c.reach)
+          rp.lerp(GEAR_V.set(HOOK_V.x + COAT_LOOP, HOOK_V.y, HOOK_V.z), c.reach)
+        }
+        lr = rr = -0.6 * Math.max(c.collar, c.fold, held)
       }
       // (closely, through a bite's or a sip's beats, which are eased themselves; more loosely from one thing to the next)
       // (and closely through the phone's: a swipe or a tap is a fifth of a second)
@@ -2348,7 +2426,16 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         const pg = passGate.current, pe = 1 - Math.exp(-8 * dt)
         pg[0] += ((free ? 1 : 0) - pg[0]) * pe
         pg[1] += ((walking ? 1 : 0) - pg[1]) * pe
-        applyPassPose(o, pp, pg[0], pg[0], pg[1])
+        applyPassPose(o, pp, pg[0], pg[0])
+        // (item 1691: held in, not sized: the chest up and the belly in (their whole body back a little about their feet: it has no waist of its
+        // own), up on their toes, their steps small (less of a step's bob and sway, and of the lean into it); the head turned to the other, a nod)
+        const sq = passHoldOf(pp, pg[1], PASS_HOLD_NOW)
+        if (sq.step < 1 || sq.rise !== 0 || sq.back !== 0) {
+          b.rotation.x -= walk * 0.08 * (1 - sq.step) + sq.back
+          b.rotation.z *= sq.step
+          b.position.y = (b.position.y - TILL_RISE * tillRise.current - mx.rise) * sq.step + TILL_RISE * tillRise.current + mx.rise + sq.rise
+        }
+        if (fig.head && (sq.look !== 0 || sq.nod !== 0)) { fig.head.rotation.y += sq.look; fig.head.rotation.x += sq.nod }
         const passTuck = pp && free ? pp.tuck : 0
         const te = tuckEase.current, r = dt / TUCK_EASE_S
         te[0] = Math.min(1, Math.max(0, te[0] + ((ud?.tuckL ?? 0) > 0 || passTuck > 0.5 ? r : -r)))
@@ -2403,6 +2490,11 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       fr.sat = !walking && !ground && seat === SEAT
       fr.eating = eating
       letGo(plays, fr, nowMs)
+      // (item 1707: a clap of thunder right overhead: most jump at it, each a moment after it's heard (their own start); a few don't)
+      if (THUNDER_JOLT.n !== joltSeen.current) {
+        joltSeen.current = THUNDER_JOLT.n
+        if (hash(id, 47) < JOLT_SHARE && nowMs < THUNDER_JOLT.at + 500) askMotion(id, 'jolt', THUNDER_JOLT.at + JOLT_REACT[0] + hash(id, 48) * (JOLT_REACT[1] - JOLT_REACT[0]), 900)
+      }
       takeAsks(id, nowMs, fr, plays)
       // (item 1529: and now and then, sat at the bar with nothing to eat: a yawn in the deep night if they're one who gets sleepy; waiting long
       // for their food and getting cross, up for a look over the bar for it (game/guests/motionCues), each at its time in its window)
@@ -2458,7 +2550,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         rain.root.scale.setScalar(gearScale)
         // (upright again over the stand)
         rain.root.rotation.set((Math.PI + umbHeld.back * (1 - p.reach)) * fl + 0.12 * (1 - fl), 0, -0.32 * (1 - fl))
-        canopyScale(p.open, rain.pivot.scale)
+        // (item 1686: blown inside out: leant over the way it's pulled and shaken as its cloth flaps; its ribs swung over (canopyScale's bloom))
+        if (p.pull > 0 || p.flutter > 0) {
+          const w = blowIn(fig.body, ga.wind), k = BLOW_TILT * p.pull * (1 - fl), wob = BLOW_WOBBLE * p.flutter
+          rain.root.rotation.x += w.z * k + wob * Math.sin(t * 13.3)
+          rain.root.rotation.z += -w.x * k + wob * Math.sin(t * 11.1 + 2)
+        }
+        canopyScale(p.open, rain.pivot.scale, p.bloom, p.flutter, t)
         const mat = ga.umb === VINYL && p.open > 0.3 ? m.vinylOpen : m.canopy[ga.umb]
         if (rain.canopy.material !== mat) rain.canopy.material = mat
       }
@@ -2495,6 +2593,29 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
           rain.bundle.updateWorldMatrix(true, false)
           left.bundle.copy(rain.bundle.matrixWorld)
           left.hasBundle = true
+        }
+      }
+      // (item 1688: the raincoat off in their hands, from the moment it's off their shoulders till it's on the hook (and back): its loop between
+      // their hands as far up from them as its shoulders are while they hold it by them, at them as they hold it by its loop to the hook; its
+      // back to them as they hold it up, turned as it hangs on the rack as they hang it)
+      {
+        const c = ga?.coatPose
+        const showHeld = !!ga && ga.coat >= 0 && !!c && (c.held > 0.02 || (c.reach > 0.02 && !c.onHook)) && faded.current > 0.5
+        if (rain.coat.visible !== showHeld) rain.coat.visible = showHeld
+        if (showHeld && ga && c && L && Rh) {
+          const m = rainMats()
+          if (rain.coat.material !== m.bundle[ga.coat]) rain.coat.material = m.bundle[ga.coat]
+          rain.coat.scale.setScalar(gearScale)
+          const byLoop = Math.min(1, c.reach)
+          rain.coat.position.copy(L.position).add(Rh.position).multiplyScalar(0.5)
+          rain.coat.position.y += COAT_SHOULDER * gearScale * (1 - byLoop)
+          rain.coat.quaternion.copy(COAT_FACING)
+          if (byLoop > 0 && ga.hookQ) {
+            fig.body.getWorldQuaternion(BODY_Q).invert()
+            rain.coat.quaternion.slerp(HOOK_Q.copy(BODY_Q).multiply(ga.hookQ), byLoop)
+          }
+          // (swung as it's shaken: its hem behind the snap)
+          rain.coat.rotateX(0.18 * c.shake * (1 - byLoop))
         }
       }
       // (the raincoat on: its picture over their clothes' while they wear it)

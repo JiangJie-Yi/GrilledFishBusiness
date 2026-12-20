@@ -1,7 +1,11 @@
 // (item 1555, the owner's 「因地方狹窄彼此過去時會有擠壓身形讓彼此過的感覺」) Two going by each other where it's tight squeeze past: each turns side on to
-// the other's way (toward them, the two face to face, if either way's as near), draws in (narrower, the belly in, a touch taller), leans a little
-// off them (toward the wall), the hands in before them (a tray held up a little), and comes back once they're by. Whoever's stood turns only as far as
-// side on to the one going by (already side on, not at all: drawn in and leant only).
+// the other's way (toward them, the two face to face, if either way's as near), leans a little off them (toward the wall), the hands in before them
+// (a tray held up to the shoulder), and comes back once they're by. Whoever's stood turns only as far as side on to the one going by (already side
+// on, not at all: the rest of it only).
+// (item 1691, the owner's 「我覺得這樣做狹窄空間的穿越很怪，動作請做細緻些。」 on a server seen from behind drawn into a narrow capsule: 1493 and
+// 1555 had squeezed them by sizing the figure, narrower and taller. Never so now: their size is their own, and it's all in how they hold
+// themselves. A look at the other and a breath in first; turned side on, the chest up and the belly in (the upper body a little back about the
+// waist), up on their toes, their steps small; the head turned to the other, now and then a nod to them; back after, the head last)
 //
 // When, and how much: from how near their middles will be as they go by (across the way they're going by each other, at its nearest), how much room
 // there is across there (wall to wall, for their middles: where it's narrow it's seen coming sooner; less than they're apart, there's a counter between
@@ -48,6 +52,11 @@ export const PLAY = { antic: 0.16, anticS: 0.15, inS: 0.36, over: 0.6, outS: 0.4
 
 /** how far they turn side on at the most (radians): walking (more and their feet go across their way), stood; how far they lean off the other */
 export const TURN_MOST = 0.85, TURN_STOOD = 1.05, LEAN = 0.07
+/** (item 1691) the head: turned to the other as far as `most` (radians, from the way the body faces), in quicker than the body (`in`, a second: it
+ * leads, the look before the turn) and back slower (`out`: the body round first, the head after it); the breath in as it begins, `breath` s long;
+ * a nod (`nod` s), on every other squeeze one has (`every`), once they're `nodAt` of the way turned in to the other, if the other's in sight
+ * (within `seen` past where the head turns to) */
+export const LOOK = { most: 0.75, in: 9, out: 3.2, breath: 0.42, nod: 0.5, nodAt: 0.7, every: 2, seen: 0.35 }
 /** a stood one, already this near side on (radians): no turn */
 const SIDE_ON = 0.12
 /** either way to side on this near as far (radians): toward the other */
@@ -107,8 +116,9 @@ export function sideOnTurn(fx: number, fz: number, ux: number, uz: number, ox: n
   const most = stood ? TURN_STOOD : TURN_MOST
   return a > most ? most : a < -most ? -most : a
 }
-/** the turn (radians, + to the left: from facing +z toward +x, as a figure's yaw) from facing (fx, fz) to facing (tx, tz) */
-function angleTo(fx: number, fz: number, tx: number, tz: number) {
+/** the turn (radians, + to the left: from facing +z toward +x, as a figure's yaw) from facing (fx, fz) to facing (tx, tz): also the way to the
+ * other from where they face (passSqueeze's look) */
+export function angleTo(fx: number, fz: number, tx: number, tz: number) {
   return Math.atan2(fz * tx - fx * tz, fx * tx + fz * tz)
 }
 
@@ -119,9 +129,13 @@ export function sideOf(fx: number, fz: number, ox: number, oz: number, ties = 1)
 }
 
 /** one squeezing past (or not), from frame to frame: how far into it (`k`), where in its playing (`phase` 0 none, 1 the turn the other way first, 2 in,
- * 3 held, 4 back), how long in that (`t`), from where (`from`), to how much (`amt`); the turn and the side kept from as it began */
-export type Squeezing = { k: number; phase: 0 | 1 | 2 | 3 | 4; t: number; from: number; amt: number; turn: number; side: number }
-export const newSqueezing = (): Squeezing => ({ k: 0, phase: 0, t: 0, from: 0, amt: 0, turn: 0, side: 1 })
+ * 3 held, 4 back), how long in that (`t`), from where (`from`), to how much (`amt`); the turn and the side kept from as it began. Item 1691: the way
+ * to the other from the way they face (`look`, radians, kept up by whoever finds who's going by: as it was last, once they're by), how far the head's
+ * turned to them (`lk` 0..1), how long since it began (`age`, s), how many they've squeezed past (`n`), whether they nod this one (`nod`) and when
+ * the nod began (`nodAt`, of `age`; under 0 not yet) */
+export type Squeezing = { k: number; phase: 0 | 1 | 2 | 3 | 4; t: number; from: number; amt: number; turn: number; side: number
+  look: number; lk: number; age: number; n: number; nod: boolean; nodAt: number }
+export const newSqueezing = (): Squeezing => ({ k: 0, phase: 0, t: 0, from: 0, amt: 0, turn: 0, side: 1, look: 0, lk: 0, age: 0, n: 0, nod: false, nodAt: -1 })
 
 /** the turn in (0..1 over its time): out of the still gently, a tenth past at three quarters of the way, and settling back into it still
  * (PLAY.over); and back out, 1 less it: a tenth past straight, still at the end */
@@ -138,10 +152,15 @@ export function squeezeStep(s: Squeezing, want: number, turn: number, side: numb
   if (!(dt > 0)) return s
   const P = PLAY, S = SQUEEZE
   s.t += dt
+  s.age += dt
   switch (s.phase) {
     case 0:
       s.k = 0
-      if (want >= S.on) { s.phase = 1; s.t = 0; s.amt = want; s.turn = turn; s.side = side; s.from = 0 }
+      if (want >= S.on) {
+        s.phase = 1; s.t = 0; s.amt = want; s.turn = turn; s.side = side; s.from = 0
+        // (item 1691: a new one: the breath from now; a nod on every other, the first of them too)
+        s.age = 0; s.n++; s.nod = s.n % LOOK.every === 1 % LOOK.every; s.nodAt = -1
+      }
       break
     case 1: {
       // (a small turn the other way first, eased in and out: a breath in)
@@ -173,19 +192,36 @@ export function squeezeStep(s: Squeezing, want: number, turn: number, side: numb
       break
     }
   }
+  // (item 1691: the nod once they're well turned in to the other (most are by before the turn in's done: seen in the shop, the hold seldom came),
+  // if they're in sight: played through whatever comes after)
+  if (s.nod && s.nodAt < 0 && (s.phase === 2 || s.phase === 3) && s.k > LOOK.nodAt && Math.abs(lookOf(s)) < LOOK.most + LOOK.seen) s.nodAt = s.age
+  // (item 1691: the head to them, eased in quickly as it begins (before the turn's under way) and back slowly after (the body round first))
+  const lookOn = s.phase >= 1 && s.phase <= 3
+  s.lk += ((lookOn ? 1 : 0) - s.lk) * (1 - Math.exp(-(lookOn ? LOOK.in : LOOK.out) * dt))
+  if (!lookOn && s.lk < 0.002) s.lk = 0
   return s
 }
+/** the way to the other from the way their body's turned now (radians, + to the left) */
+const lookOf = (s: Squeezing) => { const d = s.look - s.turn * s.k; return Math.atan2(Math.sin(d), Math.cos(d)) }
+/** a bump up and back down over `u` 0..1 (none outside it): still at both ends */
+const bump = (u: number) => (u <= 0 || u >= 1 ? 0 : (1 - Math.cos(2 * Math.PI * u)) / 2)
 
 /** what a figure's put in squeezing past (scene/people/passPose's): turned (radians, + to their left), leant (radians about their way, + their top
- * to their right: off one on their left), drawn in (of all of it, under 0 a breath in), the hands in (0..1), a tray up (0..1) */
-export type PassOut = { k: number; turn: number; lean: number; shrink: number; tuck: number; up: number }
+ * to their right: off one on their left), the hands in (0..1), a tray up (0..1). Item 1691, in place of being drawn in (sized): held in (`hold`
+ * 0..1: the chest up and the belly in, on their toes, their steps small), the breath in as it begins (0..1, up and back), the head turned to the
+ * other (`look`, radians from the way the body's turned), a nod (0..1, down and back up) */
+export type PassOut = { k: number; turn: number; lean: number; hold: number; breath: number; tuck: number; up: number; look: number; nod: number }
 export function passOut(s: Squeezing, out: PassOut) {
   const k = s.k, on = k > 0 ? k : 0
   out.k = k
   out.turn = s.turn * k
   out.lean = s.side * LEAN * on
-  out.shrink = k
+  out.hold = smooth(on / 0.8)
+  out.breath = s.phase === 0 ? 0 : bump(s.age / LOOK.breath)
   out.tuck = smooth((k - 0.25) / 0.35)
   out.up = smooth((k - 0.1) / 0.6)
+  const l = lookOf(s)
+  out.look = (l > LOOK.most ? LOOK.most : l < -LOOK.most ? -LOOK.most : l) * s.lk
+  out.nod = s.nodAt < 0 ? 0 : bump((s.age - s.nodAt) / LOOK.nod)
   return out
 }

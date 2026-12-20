@@ -33,7 +33,10 @@ export const FLAP = 0.006, FAN_FLAP = 2
 const FLAP_K = 9
 /** the most it can be carried anywhere along it by its wave and its fins' flutter, in the hardest rain (its own units: its bounds are grown
  * by this) */
-export const FISH_REACH = (WAVE * Math.hypot(1, WAVE_UP) + FLAP * FAN_FLAP) * (1 + RAIN_GUST)
+/** (item 1686) a typhoon's gust (0..1, game/world/weather's gustAt, eased): how much more it's turned on its chain in the hardest one (about the
+ * upright only: nothing lifts it nearer the rafter), and its fins' flutter */
+export const GUST_YAW = 0.7, GUST_FLAP = 1
+export const FISH_REACH = (WAVE * Math.hypot(1, WAVE_UP) + FLAP * FAN_FLAP * (1 + GUST_FLAP)) * (1 + RAIN_GUST)
 
 /** how it hangs just now: see fishPose */
 export type FishPose = { wind: number; yaw: number; swing: number; pitch: number; wave: number; wavePhase: number; flap: number; flapPhase: number }
@@ -61,15 +64,16 @@ export function windAt(t: number, rain: number): number {
  * - `wave`, `wavePhase`: its paper's wave down it from its head to its tail (3 s, wandering), how far at its tail's tip (waveAt, waveUpAt);
  * - `flap`, `flapPhase`: its fins fluttering (1.2 s), how far at their edges (flapAt).
  */
-export function fishPose(t: number, rain: number, out: FishPose): FishPose {
+export function fishPose(t: number, rain: number, out: FishPose, gust = 0): FishPose {
   const wind = windAt(t, rain)
   out.wind = wind
-  out.yaw = wind * (0.08 * Math.sin(t * 0.37 + 0.6) + 0.05 * Math.sin(t * 0.83 + 2.2))
+  const g = Math.min(1, Math.max(0, gust))
+  out.yaw = wind * (0.08 * Math.sin(t * 0.37 + 0.6) + 0.05 * Math.sin(t * 0.83 + 2.2)) * (1 + GUST_YAW * g)
   out.swing = wind * (0.03 * Math.sin(t * 0.9 + 1.1) + 0.02 * Math.sin(t * 1.7 + 0.3))
   out.pitch = wind * (0.02 * Math.sin(t * 0.61 + 2.7) + 0.015 * Math.sin(t * 1.31))
   out.wave = WAVE * wind
   out.wavePhase = t * 2.1 + 0.6 * Math.sin(t * 0.23)
-  out.flap = FLAP * wind
+  out.flap = FLAP * wind * (1 + GUST_FLAP * g)
   out.flapPhase = t * 5.2 + 0.8 * Math.sin(t * 0.41)
   return out
 }
@@ -116,6 +120,8 @@ export const LANTERN_LEAN = 0.028, LANTERN_TIP = 0.022
 /** how long the fish under it takes to follow it (s): carried on its chain from the lantern's foot, it leans as the lantern did this long
  * before (a light thing hung from a heavier one, a moment behind it) */
 export const FISH_LAG = 0.6
+/** (item 1686) how much more it leans on its ring in a typhoon's hardest gust (as the fish's yaw, GUST_YAW) */
+export const GUST_LEAN = 0.7
 /** how the round lantern hangs just now, and the fish carried under it: see lanternPose */
 export type LanternPose = { lean: number; tip: number; fishLean: number; fishTip: number }
 export const lanternPoseNew = (): LanternPose => ({ lean: 0, tip: 0, fishLean: 0, fishTip: 0 })
@@ -130,8 +136,10 @@ const tipAt = (t: number, w: number) => w * LANTERN_TIP * (0.6 * Math.sin(t * 0.
  * - `fishLean`, `fishTip`: the fish's own on it (in the lantern's frame, about the loop at its foot): where the lantern leant FISH_LAG
  *   before, less where it leans now; the fish, carried, leans as the lantern did a moment ago (its own sway, fishPose, on top of that).
  */
-export function lanternPose(t: number, rain: number, out: LanternPose): LanternPose {
-  const w = windAt(t, rain), was = windAt(t - FISH_LAG, rain)
+export function lanternPose(t: number, rain: number, out: LanternPose, gust = 0): LanternPose {
+  // (item 1686's typhoon: leant GUST_LEAN more in the hardest gust, the fish under it with it)
+  const k = 1 + GUST_LEAN * Math.min(1, Math.max(0, gust))
+  const w = windAt(t, rain) * k, was = windAt(t - FISH_LAG, rain) * k
   out.lean = leanAt(t, w)
   out.tip = tipAt(t, w)
   out.fishLean = leanAt(t - FISH_LAG, was) - out.lean

@@ -11,8 +11,9 @@
 import { yen } from '@/data/osaka'
 
 /** when something draws power: all day and night (the fridges), while the shop's open, while the room's lights are on, while the fire's
- * lit (the extractor over it), while the music's playing, while the door's lanterns or a toilet's lights are on (their own switches) */
-export type When = 'always' | 'open' | 'lights' | 'fire' | 'music' | 'door' | 'wcM' | 'wcF'
+ * lit, while the music's playing, while the door's lanterns or a toilet's lights are on (their own switches), while the hood over the
+ * hearth's switched on (item 1655: its own switch, a click on it; it ran whenever the fire was lit) */
+export type When = 'always' | 'open' | 'lights' | 'fire' | 'music' | 'door' | 'wcM' | 'wcF' | 'hood'
 export type Load = { id: string; zh: string; ja: string; en: string; watts: number; when: When }
 /** what draws power, its average draw (a compressor's cycling averaged in) */
 export const LOADS: Load[] = [
@@ -25,7 +26,8 @@ export const LOADS: Load[] = [
   { id: 'lanterns', zh: '門口燈籠・魚燈', ja: '入口の提灯・魚の提灯', en: 'Door lanterns, fish lantern', watts: 30, when: 'door' },
   { id: 'wcM', zh: '男廁電燈', ja: '男性トイレの照明', en: "Men's toilet lights", watts: 14, when: 'wcM' },
   { id: 'wcF', zh: '女廁電燈', ja: '女性トイレの照明', en: "Women's toilet lights", watts: 14, when: 'wcF' },
-  { id: 'hood', zh: '排煙機', ja: '排煙機', en: 'Smoke extractor', watts: 420, when: 'fire' },
+  // (item 1655: on its own switch (the hood's click); a yakiniku hood's blower, 0.42 kW)
+  { id: 'hood', zh: '排煙機', ja: '排煙機', en: 'Smoke extractor', watts: 420, when: 'hood' },
   // (a shop's packaged air conditioner, cooling against the fire and the room's people, its compressor's cycling averaged in (item 210))
   { id: 'aircon', zh: '冷暖氣（業務用）', ja: '業務用エアコン', en: 'Air conditioner', watts: 650, when: 'open' },
   { id: 'warmer', zh: '味噌湯與飯的保溫', ja: '味噌汁・ご飯の保温', en: 'Soup and rice warmers', watts: 260, when: 'open' },
@@ -33,14 +35,14 @@ export const LOADS: Load[] = [
   { id: 'music', zh: '音箱', ja: 'スピーカー', en: 'Speaker', watts: 20, when: 'music' },
 ]
 /** what's going on that changes the draw: the shop open, the lights, the fire, the music; the freezer's setting and its lid; the cook
- * table's fridges' doors; the door's lanterns and each toilet's lights, on their own switches (off, if not said) */
+ * table's fridges' doors; the door's lanterns, each toilet's lights and the hood over the hearth, on their own switches (off, if not said) */
 export type Conditions = { open: boolean; lights: boolean; fire: boolean; music: boolean; freezerSet: number; freezerOpen: boolean; fridgeOpen: boolean
-  door?: boolean; wcM?: boolean; wcF?: boolean }
+  door?: boolean; wcM?: boolean; wcF?: boolean; hood?: boolean }
 /** a load's draw right now (W): nothing when it's not its time; the freezer harder the colder it's set (4% a degree under -20℃) and twice as
  * hard with its lid up; the fridges half as hard again with their doors open */
 export function drawOf(l: Load, c: Conditions) {
   const on = l.when === 'always' || (l.when === 'open' && c.open) || (l.when === 'lights' && c.lights) || (l.when === 'fire' && c.fire) || (l.when === 'music' && c.music)
-    || (l.when === 'door' && !!c.door) || (l.when === 'wcM' && !!c.wcM) || (l.when === 'wcF' && !!c.wcF)
+    || (l.when === 'door' && !!c.door) || (l.when === 'wcM' && !!c.wcM) || (l.when === 'wcF' && !!c.wcF) || (l.when === 'hood' && !!c.hood)
   if (!on) return 0
   if (l.id === 'freezer') return l.watts * Math.max(0.5, 1 + 0.04 * (-20 - c.freezerSet)) * (c.freezerOpen ? 2 : 1)
   if (l.id === 'fridges') return l.watts * (c.fridgeOpen ? 1.5 : 1)
@@ -57,7 +59,7 @@ export function energyOver(seconds: number, c: Conditions): Record<string, numbe
 }
 
 /** what uses water (litres each time) and, heated, power (kWh each time) */
-export type Use = 'dish' | 'flush' | 'washlet' | 'handwash' | 'cooking' | 'mop' | 'dipper' | 'tap' | 'wcTap'
+export type Use = 'dish' | 'flush' | 'washlet' | 'handwash' | 'cooking' | 'mop' | 'dipper' | 'tap' | 'wcTap' | 'cup'
 export const USES: Record<Use, { zh: string; ja: string; en: string; litres: number; kwh: number }> = {
   // (a plate washed in hot water: a litre or so warmed 20℃ by the instant heater, two more cold to rinse)
   dish: { zh: '洗碗（熱水）', ja: '皿洗い（湯）', en: 'Washing up (hot)', litres: 3, kwh: 0.025 },
@@ -73,6 +75,8 @@ export const USES: Record<Use, { zh: string; ja: string; en: string; litres: num
   tap: { zh: '流理台水龍頭（每分鐘）', ja: '流しの蛇口（毎分）', en: "The sink's tap (a minute)", litres: 6, kwh: 0 },
   // (a toilet's washstand tap left running, turned on by hand: a basin tap's aerated flow, a minute's worth)
   wcTap: { zh: '廁所洗手台水龍頭（每分鐘）', ja: 'トイレの洗面台の蛇口（毎分）', en: "A toilet's washstand tap (a minute)", litres: 5, kwh: 0 },
+  // (item 1717: a paper cup of water drawn at the dispenser by a customer: plumbed in, its cooler keeping it cold a little longer for it)
+  cup: { zh: '飲水機（一杯）', ja: 'ウォーターサーバー（一杯）', en: 'Water dispenser (a cup)', litres: 0.25, kwh: 0.002 },
 }
 
 /** a tier of a tariff: the rate for what's used up to `upTo` this month */
@@ -105,16 +109,36 @@ export function tierCost(tiers: Tier[], from: number, to: number) {
   return cost
 }
 
-/** the month so far: its day (0 before the shop's first opening), the kWh and m³ used, by what, and what it's cost */
-export type Meter = { day: number; kwh: number; m3: number; power: Record<string, number>; water: Record<string, number>; cost: number }
+/** the month so far: its day (0 before the shop's first opening), the kWh and m³ used, by what, and what it's cost; and (items 1715, 1716)
+ * what the meters themselves have counted since the shop's first day (`read`, never back to nothing as the month's totals are: a save from
+ * before them starts it from the month's), and the opening day's own so far (`today`: its kWh, m³ and what each cost) */
+export type Meter = { day: number; kwh: number; m3: number; power: Record<string, number>; water: Record<string, number>; cost: number
+  read?: { kwh: number; m3: number }; today?: DayUse }
+/** an opening day's power and water so far, and what each cost (the month's basic charges not in it) */
+export type DayUse = { kwh: number; m3: number; power: number; water: number }
+const noDay = (): DayUse => ({ kwh: 0, m3: 0, power: 0, water: 0 })
 export const freshMeter = (): Meter => ({ day: 0, kwh: 0, m3: 0, power: {}, water: {}, cost: 0 })
 /** a new opening day: the next day of the month, or the first of a new one (the totals back to nothing); and what that day's start costs
  * (the month's basic charges, on its first day) */
 export function nextDay(m: Meter): { meter: Meter; charge: number } {
-  if (m.day >= BILL_DAYS) return { meter: { ...freshMeter(), day: 1, cost: MONTH_BASE }, charge: MONTH_BASE }
-  if (m.day === 0) return { meter: { ...m, day: 1, cost: m.cost + MONTH_BASE }, charge: MONTH_BASE }
-  return { meter: { ...m, day: m.day + 1 }, charge: 0 }
+  // (the meters' own count carried on over the month's end, the day's begun afresh)
+  const read = readOf(m), today = noDay()
+  if (m.day >= BILL_DAYS) return { meter: { ...freshMeter(), day: 1, cost: MONTH_BASE, read, today }, charge: MONTH_BASE }
+  if (m.day === 0) return { meter: { ...m, day: 1, cost: m.cost + MONTH_BASE, read, today }, charge: MONTH_BASE }
+  return { meter: { ...m, day: m.day + 1, read, today }, charge: 0 }
 }
+/** what the meters have counted since the shop's first day (a save from before items 1715 and 1716: the month's so far) */
+export const readOf = (m: Meter) => ({ kwh: m.read?.kwh ?? m.kwh, m3: m.read?.m3 ?? m.m3 })
+/** (items 1715, 1716) what the meters on the wall and in the yard read: an old shop's, taken over with these on them, and what's been counted
+ * since (kWh; m³) */
+export const METER_START = { kwh: 4817.6, m3: 1263.408 }
+export const dialOf = (m: Meter) => { const r = readOf(m); return { kwh: METER_START.kwh + r.kwh, m3: METER_START.m3 + r.m3 } }
+/** the opening day's power and water so far (nothing yet before the first) */
+export const todayOf = (m: Meter): DayUse => m.today ?? noDay()
+/** the electricity meter's readout (its LCD: kWh to two places) and the water meter's (its black wheels, whole m³ to five places; its red
+ * ones, the litres) */
+export const kwhText = (kwh: number) => kwh.toFixed(2).padStart(8, '0')
+export const m3Text = (m3: number) => { const l = Math.floor(m3 * 1000 + 1e-6); return { whole: String(Math.floor(l / 1000)).padStart(5, '0'), litres: String(l % 1000).padStart(3, '0') } }
 /** power drawn (kWh by load) and water used (litres by use, with the power heating it) added to the month: the new meter, and what it cost
  * (at the tiers the month's totals have reached) */
 export function meterAdd(m: Meter, kwhBy: Record<string, number>, uses: Partial<Record<Use, number>> = {}): { meter: Meter; cost: number } {
@@ -128,6 +152,9 @@ export function meterAdd(m: Meter, kwhBy: Record<string, number>, uses: Partial<
     if (spec.kwh) { power[`heat:${u}`] = (power[`heat:${u}`] ?? 0) + n * spec.kwh; kwh += n * spec.kwh }
   }
   const m3 = litres / 1000
-  const cost = tierCost(POWER_TIERS, m.kwh, m.kwh + kwh) + tierCost(WATER_TIERS, m.m3, m.m3 + m3)
-  return { meter: { ...m, kwh: m.kwh + kwh, m3: m.m3 + m3, power, water, cost: m.cost + cost }, cost }
+  const pc = tierCost(POWER_TIERS, m.kwh, m.kwh + kwh), wc = tierCost(WATER_TIERS, m.m3, m.m3 + m3)
+  const cost = pc + wc
+  const r = readOf(m), t = todayOf(m)
+  return { meter: { ...m, kwh: m.kwh + kwh, m3: m.m3 + m3, power, water, cost: m.cost + cost, read: { kwh: r.kwh + kwh, m3: r.m3 + m3 },
+    today: { kwh: t.kwh + kwh, m3: t.m3 + m3, power: t.power + pc, water: t.water + wc } }, cost }
 }
