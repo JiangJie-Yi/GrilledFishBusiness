@@ -356,3 +356,50 @@ export function wispAt(t: number, beats: Beats = HAND_SNUFF): number | null {
   const k = (t - from) / 1.2
   return k < 1 ? k : null
 }
+
+// (Item 1782, the owner's 「這個應該也有做錯到，我現在沒法手動點燃他」, a shot of the lantern's label: 「蠟燭燒完了／老闆正要去點」) the player's
+// hand at it comes first, and nothing of his round keeps it off for good. A click while he's on his way out to it is the player's: he turns
+// back (lanternRound's recall), the hand's at it as ever (its little door, the matchbox); only while he stands at its window, his beats under
+// way, is it his. And his round is watched: out too long without getting there, or holding him out with no round of his going at all (its
+// frames no longer heard of), it's let go of.
+
+/** (item 1782) how his round out to it stands (lanternRound's): none under way; on his way out to it (from his place, out of the door, along
+ * the gravel, over to a cat on the way); at its window, his beats under way; on his way back in (lit, or turned back) */
+export type RoundStage = 'none' | 'way' | 'at' | 'back'
+/** (item 1782) whose a click at the lantern is, as his round stands: the player's hand's ('hand'); the hand's, and he's to turn back ('recall':
+ * on his way out to it); his, the click doing nothing ('his': at its window, his beats under way) */
+export type ClickTurn = 'hand' | 'recall' | 'his'
+export function clickTurn(stage: RoundStage): ClickTurn {
+  if (stage === 'at') return 'his'
+  return stage === 'way' ? 'recall' : 'hand'
+}
+
+/** (item 1782, game seconds) the longest his way out to it may take, from setting out to standing at its window: his way out is some 8 s
+ * (tests/e2e/_lantern1782.mjs, outside git), a cat stroked on the way some 15 s more, his turn at the bar's gate 4 s at the most (gateTurn's
+ * GATE_TURN.most); past this he's held up somewhere for good, and his round's let go of */
+export const ROUND_WAY_MOST = 60
+/** (item 1782, game seconds) and the whole of it, out, at its window (his beats, under 10 s) and back in */
+export const ROUND_MOST = 120
+/** (item 1782) how many of the lantern's frames may go by without one of his round's own while something of it still holds (he's out for
+ * it, his beats at it): past this, none's going (taken off as the page's code was swapped, say), and what holds is let go of. Counted in
+ * the lantern's frames, not the page's clock: a page put away a while and back again has had none of either */
+export const ROUND_QUIET = 90
+/** (item 1782, ms of the page's clock) a round let go of, or turned back by a click: how long before he sets out to it again (the player's
+ * to light it meanwhile; not out and back over and over) */
+export const ROUND_REST_MS = 60000
+
+/** (item 1782) what's known of his round: its stage and how long it's been under way (game seconds), how many of the lantern's frames since
+ * one of its own; whether he's held out for it (OWNER_OUT's 'lantern') and whether his beats at it are on (STONE_CANDLE.beatT) */
+export type RoundWatch = { stage: RoundStage; age: number; quiet: number; out: boolean; beats: boolean }
+/**
+ * (item 1782) whether his round, or what's left of one, is to be let go of now, and why: he's held out for it, or his beats are on, with no
+ * round going ('gone': none under way, or none of its frames for ROUND_QUIET of the lantern's); his beats on while he's not at its window
+ * ('beats'); out too long ('long': on his way to it past ROUND_WAY_MOST, or the whole round past ROUND_MOST). Null: as it should be
+ */
+export function roundStuck(w: RoundWatch): 'gone' | 'beats' | 'long' | null {
+  const going = w.stage !== 'none' && w.quiet <= ROUND_QUIET
+  if (!going) return w.out || w.beats ? 'gone' : null
+  if (w.beats && w.stage !== 'at') return 'beats'
+  if ((w.stage === 'way' && w.age > ROUND_WAY_MOST) || w.age > ROUND_MOST) return 'long'
+  return null
+}
