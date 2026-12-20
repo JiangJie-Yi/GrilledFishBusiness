@@ -8,7 +8,10 @@ it's drawn with no placing in the game (rooms/DormRoom adds it to the room as it
 A real one's size: 42 cm wide, 37 deep, 50 tall (a 50 kg household safe); a dark green-grey steel body, its edges rounded, on a black plinth;
 its door a panel standing proud of the front, a chrome dial and a lever handle on it, a keyhole's brass plate under the dial.
 
-Nodes: "DormSafe" (the body, the door, the plinth, the dial, the handle, the keyhole: one mesh, its parts each its own material).
+Nodes: "DormSafe" (the body, the plinth and, behind the door, the dark of its inside and a shelf's edge: one mesh, its parts each its own
+material); "DormSafeDoor" under the root (the door's panel, the keyhole's plate and the handle), its origin on its hinge (its left edge, at its
+front), so the game swings it open about y; "DormSafeDial" under the door, its origin at the dial's middle, so the game turns it about z
+(item 1639: the owner putting the night's money in, rooms/DormRoom).
 
 Run:
     blender -b --factory-startup --python blender/dormsafe.py -- <project path> [preview.png]
@@ -108,27 +111,14 @@ bpy.ops.object.modifier_apply(modifier="round")
 
 # (the plinth, 1.5 cm in all round, from the mats up into the body's underside)
 box((X0 + 0.015, FLOOR + 0.0005, ZB + 0.015), (X1 - 0.015, Y0 + 0.004, ZF - 0.015), "plinth")
-# (the door: a panel 4.5 cm in from the body's front edges, standing 1.2 cm proud of it)
+# (the door: a panel 4.5 cm in from the body's front edges, standing 1.2 cm proud of it (its back 4 mm into the body, closed))
 DX0, DX1, DY0, DY1 = X0 + 0.045, X1 - 0.045, Y0 + 0.045, Y1 - 0.045
-box((DX0, DY0, ZF - 0.004), (DX1, DY1, ZF + 0.012), "door")
 FZ = ZF + 0.012
-# (the dial, upper middle; its knob; a notch at its top)
-MX, DY = (X0 + X1) / 2, DY1 - 0.11
-disc(MX, DY, FZ - 0.002, FZ + 0.014, 0.046, 16, "chrome")
-disc(MX, DY, FZ + 0.012, FZ + 0.03, 0.017, 10, "chrome")
-box((MX - 0.0025, DY + 0.05, FZ - 0.002), (MX + 0.0025, DY + 0.062, FZ + 0.006), "brass")
-# (the keyhole's brass plate under the dial, its slot dark)
-KY = DY - 0.1
-box((MX - 0.018, KY - 0.028, FZ - 0.002), (MX + 0.018, KY + 0.028, FZ + 0.004), "brass")
-box((MX - 0.003, KY - 0.014, FZ + 0.002), (MX + 0.003, KY + 0.01, FZ + 0.0055), "dark")
-# (the handle: a hub to the right of the keyhole and a lever off it, down and to the right)
-HX, HY = DX1 - 0.06, KY
-disc(HX, HY, FZ - 0.002, FZ + 0.022, 0.016, 10, "chrome")
-lv = box((HX - 0.008, HY - 0.085, FZ + 0.012), (HX + 0.008, HY, FZ + 0.024), "chrome")
-for v in lv:
-    # (leant a little out from the hub, as a handle at rest hangs)
-    d = v.co.copy()
-    v.co = Vector((HX + (d.x - HX) * math.cos(0.35) - (d.z - HY) * math.sin(0.35), d.y, HY + (d.x - HX) * math.sin(0.35) + (d.z - HY) * math.cos(0.35)))
+# (behind it, seen only with it open: its inside's dark, 1.2 cm in from the door's edges, 2 mm proud of the body's front (inside the closed
+# door's 1.6 cm, so never seen through it), and the edge of a shelf across it at two thirds up)
+box((DX0 + 0.012, DY0 + 0.012, ZF - 0.002), (DX1 - 0.012, DY1 - 0.012, ZF + 0.002), "dark")
+SH = DY0 + (DY1 - DY0) * 0.6
+box((DX0 + 0.012, SH - 0.006, ZF + 0.002), (DX1 - 0.012, SH + 0.006, ZF + 0.005), "steel")
 
 me = bpy.data.meshes.new("DormSafeParts")
 bm.to_mesh(me)
@@ -138,7 +128,7 @@ bpy.context.collection.objects.link(ob)
 for m in MATS:
     me.materials.append(m)
 
-# (one mesh, its parts each its own material)
+# (the body's: one mesh, its parts each its own material)
 bpy.ops.object.select_all(action="DESELECT")
 ob.select_set(True)
 ob_b.select_set(True)
@@ -149,10 +139,70 @@ safe.name = "DormSafe"
 safe.data.name = "DormSafe"
 bpy.ops.object.shade_flat()
 
-tris = sum(len(p.vertices) - 2 for p in safe.data.polygons)
-print("DormSafe", tris)
+
+def part(name, build, origin):
+    """a part of its own: `build` draws it into a fresh bmesh (the game's frame), its origin moved to `origin` (the game's frame)"""
+    global bm
+    keep, bm = bm, bmesh.new()
+    build()
+    me_p = bpy.data.meshes.new(name)
+    bm.to_mesh(me_p)
+    bm.free()
+    bm = keep
+    o = P(*origin)
+    for v in me_p.vertices:
+        v.co -= o
+    obj = bpy.data.objects.new(name, me_p)
+    bpy.context.collection.objects.link(obj)
+    for m in MATS:
+        me_p.materials.append(m)
+    obj.location = o
+    return obj
+
+
+MX, DY = (X0 + X1) / 2, DY1 - 0.11
+KY = DY - 0.1
+HX, HY = DX1 - 0.06, KY
+HINGE = (DX0, (DY0 + DY1) / 2, FZ)
+
+
+def door_parts():
+    box((DX0, DY0, ZF - 0.004), (DX1, DY1, FZ), "door")
+    # (the keyhole's brass plate under the dial, its slot dark)
+    box((MX - 0.018, KY - 0.028, FZ - 0.002), (MX + 0.018, KY + 0.028, FZ + 0.004), "brass")
+    box((MX - 0.003, KY - 0.014, FZ + 0.002), (MX + 0.003, KY + 0.01, FZ + 0.0055), "dark")
+    # (the handle: a hub to the right of the keyhole and a lever off it, down and to the right)
+    disc(HX, HY, FZ - 0.002, FZ + 0.022, 0.016, 10, "chrome")
+    lv = box((HX - 0.008, HY - 0.085, FZ + 0.012), (HX + 0.008, HY, FZ + 0.024), "chrome")
+    for v in lv:
+        # (leant a little out from the hub, as a handle at rest hangs)
+        d = v.co.copy()
+        v.co = Vector((HX + (d.x - HX) * math.cos(0.35) - (d.z - HY) * math.sin(0.35), d.y, HY + (d.x - HX) * math.sin(0.35) + (d.z - HY) * math.cos(0.35)))
+
+
+def dial_parts():
+    # (the dial, upper middle; its knob; a notch at its top, to see it turn)
+    disc(MX, DY, FZ - 0.002, FZ + 0.014, 0.046, 16, "chrome")
+    disc(MX, DY, FZ + 0.012, FZ + 0.03, 0.017, 10, "chrome")
+    box((MX - 0.0025, DY + 0.05, FZ - 0.002), (MX + 0.0025, DY + 0.062, FZ + 0.006), "brass")
+
+
+door = part("DormSafeDoor", door_parts, HINGE)
+dial = part("DormSafeDial", dial_parts, (MX, DY, FZ))
+for o in (door, dial):
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.ops.object.shade_flat()
+
+tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in (safe, door, dial)}
+print("DormSafe", tris, sum(tris.values()))
 
 root = bpy.data.objects.new("DormSafeRoot", None)
 bpy.context.collection.objects.link(root)
 safe.parent = root
-export_dish(root, [safe], os.path.join(PROJECT, "public", "models", "dormSafe.glb"), os.path.join(PROJECT, "blender", "dormsafe.blend"), PREVIEW)
+door.parent = root
+# (the dial on the door: its place the door's own (from its hinge), so it swings with it)
+dial.parent = door
+dial.location = P(MX, DY, FZ) - P(*HINGE)
+export_dish(root, [safe, door, dial], os.path.join(PROJECT, "public", "models", "dormSafe.glb"), os.path.join(PROJECT, "blender", "dormsafe.blend"), PREVIEW)
