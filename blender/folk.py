@@ -1102,14 +1102,21 @@ BELT_GAP = 0.0035
 # wide (PACK_PAD) over the shoulder and down the chest, close to the sleeve's front (54 degrees), tucked under it into the armpit (70 to 86
 # degrees, 0.42 to 0.40), webbing (PACK_WEB) from there round the back to the bag's foot; and the chest strap across between them
 # (PACK_CHEST, over them, its ends under their middles): an H on the chest, front on and three quarters, not two hooks)
-BACKPACK_WAY = [(137, 0.535), (108, 0.556), (82, 0.556), (66, 0.54), (57, 0.51), (54, 0.48), (55, 0.455), (60, 0.435), (70, 0.42),
-                (86, 0.405), (106, 0.385), (128, 0.345), (150, 0.28)]
+# (and then, Origin's: from three quarters in front and from the side, over the shoulder it was still a C, a hook round the sleeve: the
+# strap came down the chest at 54 degrees and turned back under the sleeve at 0.40 to 0.42 up, below where the sleeve hides the body (seen
+# from the side, 75 to 100 degrees round and 0.42 to 0.52 up; from three quarters in front, from 75 degrees on), so the turn and the webbing
+# after it showed under the sleeve. Now down the front of the armpit (67 degrees, the pad's outer edge against the sleeve's front), its turn
+# in at 0.45 to 0.47 into what the sleeve hides, the pad narrowed to the webbing by then (PACK_PAD_Y), on under the sleeve and out behind it
+# to the bag's foot: from in front over the shoulder and down, from three quarters over the shoulder and in under the arm, from the side
+# only its arch over the shoulder)
+BACKPACK_WAY = [(137, 0.535), (108, 0.556), (86, 0.556), (74, 0.542), (68, 0.518), (67, 0.494), (68, 0.472), (72, 0.459), (78, 0.452),
+                (88, 0.447), (98, 0.442), (110, 0.43), (128, 0.37), (150, 0.28)]
 # (its straps padded and wide over the shoulder and down the chest, webbing from the armpit to the bag's foot: widths by height, the one
 # blended into the other between these two)
-PACK_PAD, PACK_WEB, PACK_PAD_Y = 0.044, 0.026, (0.40, 0.43)
+PACK_PAD, PACK_WEB, PACK_PAD_Y = 0.044, 0.026, (0.445, 0.48)
 # (the chest strap: its way from the middle out to the right strap's middle (the left's the same the other way), dipping a little at the
 # middle as a strap pulled across a round chest does; its width)
-PACK_CHEST = [(0, 0.452), (28, 0.455), (55, 0.46)]
+PACK_CHEST = [(0, 0.482), (34, 0.485), (67, 0.49)]
 PACK_CHEST_W = 0.018
 
 
@@ -1314,8 +1321,17 @@ def backpack(name, mat, w, hgt, d, y0, round_top=0.05):
     belts = straps(f"{name}s", lambda sd: (Vector((sd * 0.09, y0 + hgt - 0.02, z + d / 2 - 0.02)), outward),
                    lambda sd: (Vector((sd * 0.12, y0 + 0.04, z + d / 2 - 0.02)), outward), mat, t=0.009, belt_way=BACKPACK_WAY, width=pad)
     # (and the chest strap across between them, over them: a backpack's harness, the two straps an H on the chest, not two hooks)
-    cw = body_way([(-a, y) for (a, y) in reversed(PACK_CHEST)] + PACK_CHEST[1:], 0.009 + BELT_GAP + 0.003)
-    belts.append(band(f"{name}c", [p_ for p_, _ in cw], [n_ for _, n_ in cw], PACK_CHEST_W, 0.005, mat))
+    over = 0.009 + BELT_GAP + 0.003
+    cw = body_way([(-a, y) for (a, y) in reversed(PACK_CHEST)] + PACK_CHEST[1:], over)
+    # (over the straps only at its ends: from there in it's pulled down onto the shirt (BELT_GAP and half itself off it), as a strap drawn
+    # tight across a round chest is; it was 1.5 cm off the shirt all along, and from the side a rod stuck out of the chest's front)
+    lo, hi = PACK_CHEST[-1][0] - 18, PACK_CHEST[-1][0] - 6
+    snug = []
+    for p_, n_ in cw:
+        k = min(1.0, max(0.0, (abs(math.degrees(math.atan2(p_.x, p_.z))) - lo) / (hi - lo)))
+        k = k * k * (3 - 2 * k)
+        snug.append(p_ - n_ * (over - (BELT_GAP + 0.003)) * (1 - k))
+    belts.append(band(f"{name}c", snug, [n_ for _, n_ in cw], PACK_CHEST_W, 0.005, mat))
     return [b] + belts
 
 
