@@ -3735,8 +3735,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       for (let o: THREE.Object3D | null = hit?.object ?? null; o; o = o.parent) {
         if (typeof o.userData.decor === 'string') {
           const d = o.userData.decor as 'charcoal' | 'fan' | 'skewer'
-          // (a clean skewer taken from the holder only while there's one in it)
-          return d === 'skewer' && SKEWERS.s.clean <= 0 ? null : d
+          // (a clean skewer taken from the holder only while there's one in it; the fan only while it's in its holder, not out of it with the
+          // owner (item 1561: hidden there meanwhile, it's still found by the pointer))
+          return (d === 'skewer' && SKEWERS.s.clean <= 0) || (d === 'fan' && OWNER_GRILL.fanOut) ? null : d
         }
       }
       return null

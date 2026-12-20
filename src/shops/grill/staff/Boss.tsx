@@ -191,6 +191,8 @@ import { treeLater, treeRaycast } from '@/scene/render/rayTree'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { CLOTH_MAT, foldedCloth } from '@/scene/props/clothShapes'
 import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
+import { FAN_MOVES, canFan, fanBeat, fanBeatOf, fanHome, fanStart, fanStep, type FanMoveKind, type FanNow } from '@/game/staff/bossFan'
+import { FAN_LEAN, WAIST_P, WAIST_Q, fanMoving, fanPoseOf, fanRest, holderPose, type FanFrom } from './bossFanPose'
 import { GIVE, backOn2, follow, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
 import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
@@ -398,6 +400,35 @@ const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.3
  * and the paper's tilt about the fan's x (past level, down at the coals beyond the rack: scene/uchiwa's FAN_TILT is level-ish, for a fire
  * right before one) */
 const BOSS_FAN_OUT = 0.36, BOSS_FAN_UP = 0.72, BOSS_FAN_TILT = 1.75
+/**
+ * (item 1561, the owner's 「扇子請配在老闆腰間，有時會放在桌上」) his fan kept on him through business, tucked in at his waist (staff/bossFanPose),
+ * drawn for a bout of fanning and tucked back in after; put down in its holder on the table when both his hands are wanted as he fans, or
+ * the shop's shut (game/staff/bossFan). `worn`: at his waist just now, for the figures of him made from his copy (BossModel: out on the
+ * floor's jobs, upstairs, the viewer's), set by his own frame
+ */
+export const FAN_WORN = { on: false }
+/** (item 1561) shut and at his place, his fan still at his waist this long (ms), not put back at a free moment (at his phone or his book all
+ * along): put back now whatever he's at (his hand's busy with it a moment, FAN_WAITS); and if that can't be either (turned away from it), a
+ * moment (FAN_HOME_LAST) later it's in its holder anyway, and off he goes (the night's ways out wait for it). Away from his place (out on
+ * the floor's jobs), none of it: none of the night's ways out start from there */
+const FAN_HOME_WAIT = 5000, FAN_HOME_LAST = 3000
+/** (item 1561) how near its holder he must stand to take it from there or put it back (the world's, his feet's middle to its own, flat: at
+ * his place in the notch 1.24, the holder on the counter at his front right, its grip at his chin's height, 0.74 of his own out) */
+const FAN_REACH = 1.4
+/** (item 1561) what he's at with his right hand that waits while it's busy with his fan (and its things not drawn in it meanwhile): his
+ * tongs wait too, put out of his hand (below) */
+const FAN_WAITS = new Set<string>(['phone', 'book', 'drink', 'taste', 'wipe', 'stretch', 'dab'])
+/** (item 1561) scratch for his fan's frame */
+const FAN_IS: FanNow = { fanning: false, business: false, bothHands: false, atHolder: false, free: false, dressed: true, seen: true }
+const FAN_BEAT = fanBeatOf()
+const FAN_FROM: FanFrom = { hand: fanPoseOf(), holder: fanPoseOf(), own: new THREE.Vector3(), start: new THREE.Vector3(), me: new THREE.Vector3() }
+const FAN_POSE = fanPoseOf(), FAN_HAND = new THREE.Vector3(), FAN_EUL = new THREE.Euler(), FAN_W = new THREE.Vector3(), FAN_W2 = new THREE.Vector3()
+/** (item 1561) scratch for where the fan was in the shop as he left off fanning, in his frame now */
+const FAN_M = new THREE.Matrix4(), FAN_AP = new THREE.Vector3(), FAN_AQ = new THREE.Quaternion(), FAN_SC = new THREE.Vector3(), FAN_ONE = new THREE.Vector3(1, 1, 1)
+/** (item 1561, development) his fan's state (`st`, his frame's) and a move of it held where it is (`on`: the probes' shots of it a beat at a
+ * time set `st.t` themselves): `__bossFan` */
+const FAN_PIN: { on: boolean; st: unknown; is: FanNow | null; d: number } = { on: false, st: null, is: null, d: NaN }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossFan: FAN_PIN })
 type Phase = { act: 'tongs' | 'walk' | 'fan' | 'run' | 'wave' | 'idle' | 'phone'; len: number }
 /** his round of the day, in seconds: the fire fanned from his place, turned to it (item 203: he walked 1.7 off down the aisle and fanned the
  * air there, facing the way he faces at home); the run home kept, last, for after a taste or a drink taken down the aisle */
@@ -1887,9 +1918,12 @@ export function eyeFold(root: THREE.Object3D, mine: () => boolean): () => void {
   EYE_FOLDS.push(e)
   return () => { foldEye(e, false); const k = EYE_FOLDS.indexOf(e); if (k >= 0) EYE_FOLDS.splice(k, 1) }
 }
-export function BossModel({ face = 'idle', faceOf, bedOf }: { face?: CrewFace
+export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: CrewFace
   /** (item 1298) a face asked for frame by frame over `face` (the floor's copy of him: cross at glass broken) */
   faceOf?: () => CrewFace | undefined
+  /** (item 1561) his fan tucked in at his waist: always (the viewer's, as he's dressed for work), or (unset) when his own is (FAN_WORN: out
+   * on the floor's jobs it goes with him); never in his nightwear */
+  waistFan?: boolean
   /** (item 1616) frame by frame whether he's in his futon (lain down in it, or sat up in it as he wakes): none of the squash and stretch
    * of his face changing then, as Boss's own (item 1475's futonIn): squashed about his feet as he lay, his back and his head went 9 cm
    * into the mattress and the pillow upstairs as his eyes opened and shut waking */
@@ -1901,6 +1935,8 @@ export function BossModel({ face = 'idle', faceOf, bedOf }: { face?: CrewFace
     const o = cloneFigure(styledBoss(gltf.scene, fan.scene))
     // (item 1568: his tenugui and his hair over his crown, as he's dressed (below))
     o.userData.headWear = { band: o.getObjectByName('BossBand'), hair: o.getObjectByName('BossNightHair') }
+    // (item 1561: the node his fan's drawn on, at his waist (below))
+    o.userData.fanNode = o.getObjectByName('BossFan')
     // (as he stands at rest, not as the one in the shop was the moment he was copied (item 637: upstairs, the fan in his hand and his arm
     // up through the quilt, copied as he fanned the coals): every part put back as it was made, what he holds put away)
     const rest = o.userData.rest as number[][] | undefined
@@ -1929,6 +1965,14 @@ export function BossModel({ face = 'idle', faceOf, bedOf }: { face?: CrewFace
     const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined
     if (hw?.band) hw.band.scale.setScalar(DRESS.yukata ? 0 : 1)
     if (hw?.hair) hw.hair.scale.setScalar(DRESS.yukata ? 1 : 0)
+    // (item 1561: his fan at his waist as his own is (staff/bossFanPose), not in his nightwear)
+    const fn = obj.userData.fanNode as THREE.Object3D | undefined
+    if (fn) {
+      const on = (waistFan ?? FAN_WORN.on) && !DRESS.yukata
+      fn.visible = on
+      fn.scale.setScalar(on ? 1 : 0)
+      if (on) { fn.position.copy(WAIST_P); fn.quaternion.copy(WAIST_Q) }
+    }
   })
   return <primitive object={obj} />
 }
@@ -2142,6 +2186,16 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
   const palmL = useRef<THREE.Vector3 | null>(null)
   /** his palms' heights in the world as they're eased to where they're wanted at the fire (NaN: not at it) */
   const palmY = useRef({ r: NaN, l: NaN })
+  /** (item 1561) where his fan is and its move under way (game/staff/bossFan); his right hand's bone where his act has it while the fan has
+   * it elsewhere (`own`) and whether it does (`on`); whether where its holder has it is known yet (`known`); since when he's been shut
+   * with it still on him (`shutAt`, -1 none); where it was in his hand last as he fanned (`held`: put away from there, not from where his
+   * next act's hand has jumped to); where his right hand was drawn last frame (`shown`), and so where it was as the move under way began
+   * (`start`: out to the fan from there), and that move and how far into it last frame (`mv`, `mt`: a move begun told by them); where its
+   * end at his hand was in the shop last as he fanned (`anchor`, the world's), and how far that end's come back to his own frame (`w`: 0 kept
+   * where it was in the shop, 1 his) */
+  const fanSt = useRef(fanStart())
+  const fanHand = useRef({ on: false, own: new THREE.Vector3(), known: false, shutAt: -1, held: fanPoseOf(), shown: new THREE.Vector3(),
+    start: new THREE.Vector3(), mv: null as FanMoveKind | null, mt: 0, anchor: new THREE.Matrix4(), w: 1 })
   /** (item 1225) how much of his idle sway he has (eased out at his cook table for the plate, and back in after) */
   const swayK = useRef(1)
   const st = useRef({ last: 0, phase: 0, rounds: 0, t: 0, x: 0, z: 0, yaw: 0, stride: 0, blinkAt: 2, blinks: 0, y: 0, vy: 0, ground: 0, probeAt: -1, probeX: 0, probeZ: 0, probeEdit: false, daisWas: false })
@@ -3011,6 +3065,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // ---- (item 444) the nights he's worn out, as the shop's shut: off to the stair's foot by the staff's door, his futon down there, in under
     // it, asleep; up again rested, or wanted (the shop opening, the player at his fire), the futon folded and taken off, back to his fire
     const bd = bed.current, ff = BOSS_BED.futon
+    // ---- (item 1561) his fan back in its holder before he's off for the night (to the till, a cat, his bath, his futon, up the stair): his
+    // ways out wait while he puts it back at his place (game/staff/bossFan's 'stash', at his first free moment there once he's shut); still
+    // at his waist a while after he's shut (put down away from his place, at something else all along), it's in its holder anyway
+    const fs = fanSt.current, fh = fanHand.current
+    if (open || fs.at !== 'waist' || fs.move || Math.hypot(s.x, s.z) >= 0.05 || OWNER_OUT.on) fh.shutAt = -1
+    else if (fh.shutAt < 0) fh.shutAt = performance.now()
+    const fanLate = fh.shutAt >= 0 && performance.now() - fh.shutAt > FAN_HOME_WAIT
+    if (fanLate && performance.now() - fh.shutAt > FAN_HOME_WAIT + FAN_HOME_LAST) { fs.at = 'holder'; fh.shutAt = -1 }
+    const fanIn = fanHome(fs)
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
     // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
@@ -3088,7 +3151,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     if (shutting) TILL_DUE.on = true
     if (open) TILL_DUE.on = false
     if (TILL_DUE.on && bd.phase === 'off' && !edit && !open && !away.current && !carry.current && !hourDue && m.parent && BOSS_BED.frame && BOSS_BED.till
-      && Math.hypot(s.x, s.z) < 0.05 && performance.now() - TILL_DUE.tried > TILL_RETRY_MS && !cashierIn() && TILL_STATE.k < 0 && !TILL_STATE.queue && !TILL_STATE.manual) {
+      && Math.hypot(s.x, s.z) < 0.05 && fanIn && performance.now() - TILL_DUE.tried > TILL_RETRY_MS && !cashierIn() && TILL_STATE.k < 0 && !TILL_STATE.queue && !TILL_STATE.manual) {
       if (tillSettled(TILL_CASH.drawer)) TILL_DUE.on = false
       else {
         TILL_DUE.tried = performance.now()
@@ -3122,7 +3185,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const upDue = !!NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && dormDoing(ckNow.minute) === 'sleep'
     const catFree = !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue && !upDue
       && !TILL_DUE.on && !TO_BED.now && Math.hypot(s.x, s.z) < 0.05 && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at
-      && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat && !SELF_GRILL.on
+      && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat && !SELF_GRILL.on && fanIn
     CAT_FEED.free = catFree
     // ---- (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling (guestbar/catFight): he hears it
     // and says so, once a fight (on his phone too: it has him look up from it), unless he's saying something else (to the shop, to a cat), out
@@ -3373,7 +3436,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       if (herAtWork) { BATH_NIGHT.slots.delete(OWNER_BATH); bathWait.current = null }
     }
     if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && BOSS_BED.way && BOSS_BED.frame
-      && dormDoing(getClock().minute) === 'sleep' && !hourDue && !herAtWork) {
+      && dormDoing(getClock().minute) === 'sleep' && !hourDue && !herAtWork && fanIn) {
       const frame = BOSS_BED.frame
       const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
       if (w) {
@@ -3457,7 +3520,9 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         away.current = null
       }
     }
-    if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue && !bathWait.current && !nightHer
+    // (item 1561: worn out as the shop shuts with his fan still on him, his futon kept in mind (TO_BED) till it's back in its holder)
+    if (!fanIn && bd.phase === 'off' && !edit && !open && (shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
+    if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue && !bathWait.current && !nightHer && fanIn
       && (((shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) || TO_BED.now)) {
       TO_BED.now = false
       const frame = BOSS_BED.frame
@@ -3524,7 +3589,7 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
         bathWait.current = null
         if (slot && slot.to > nowB) BATH_NIGHT.slots.delete(OWNER_BATH)
       } else if (bd.phase === 'off' && !away.current && !carry.current && !sit.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue
-        && !tillTrip.current && !catTrip.current && Math.hypot(s.x, s.z) < 0.05 && nowB >= slot.from - bw.travel) {
+        && !tillTrip.current && !catTrip.current && Math.hypot(s.x, s.z) < 0.05 && nowB >= slot.from - bw.travel && fanIn) {
         const frame = BOSS_BED.frame
         const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
         if (w) {
@@ -4974,7 +5039,8 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright; item 1430: and
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
-    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN + payLean.current * PAY_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? OWNER_GRILL.lean : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : act === 'stretch' ? STRETCH.lean * stretchUp(s.t) : 0
+    // (item 1561: reaching for a piece with his fan on its way, no further than FAN_LEAN: its ways are in his frame)
+    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN + payLean.current * PAY_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? (fs.move ? Math.min(OWNER_GRILL.lean, FAN_LEAN) : OWNER_GRILL.lean) : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : act === 'stretch' ? STRETCH.lean * stretchUp(s.t) : 0
     // (item 1366: his futon in his arms up the stair: leant back with it as the stair rises under it (STAIR_LOAD), it over the treads before
     // him; that much where he is on it, not eased after: eased, he was leant back too little coming onto the stair, its far end lower, and
     // the more so hurrying)
@@ -5127,6 +5193,37 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       tie: bedOn && bd.phase === 'tie' ? bd.t / tieS(!!bd.rush) : 1 })
     if (parts.band) { parts.band.scale.setScalar(bnd.on > 0 ? bnd.size : 0); parts.band.position.set(bandAt.x, bandAt.y + bnd.lift, bandAt.z) }
     if (parts.nightHair) parts.nightHair.scale.setScalar(bnd.hair ? bnd.hairSize : 0)
+
+    // ---- (item 1561) his fan: where it is and its move under way (game/staff/bossFan), by what he's at; drawn with his right hand below
+    {
+      const sd = OWNER_GRILL.stood, fp = parts.fan?.parent
+      // (where its holder has it, his fan's node's frame: his own drawn just there as it's taken up or let go; kept while the player has it)
+      if (sd && fp) { holderPose(sd, fp, FAN_FROM.holder); fh.known = true }
+      // (near enough its holder to reach it: his feet's middle to its own, flat, the world's; and before him, not behind (below))
+      let near = false
+      if (sd && fh.known && m.parent) {
+        m.parent.localToWorld(FAN_W.set(s.x, s.y, s.z))
+        sd.getWorldPosition(FAN_W2)
+        const d = Math.hypot(FAN_W.x - FAN_W2.x, FAN_W.z - FAN_W2.z)
+        near = d < FAN_REACH
+        if (import.meta.env.DEV) FAN_PIN.d = d
+      }
+      FAN_IS.dressed = !DRESS.yukata
+      FAN_IS.seen = m.visible
+      FAN_IS.business = open && !closing
+      FAN_IS.bothHands = act === 'hold' || act === 'pierce'
+      FAN_IS.free = !!sd
+      // (at his place, nothing else out of his hand's way: off his waist into its holder only while he's free, not at his book or his phone)
+      FAN_IS.atHolder = near && FAN_FROM.holder.p.z > 0 && !bedOn && !carry.current && !driving && !ask && !away.current && !OWNER_OUT.on
+        && (fs.at !== 'waist' || fanLate || act === 'idle' || act === 'look' || act === 'wave' || act === 'tongs' || act === 'fan')
+      // (no fan to fan with: in the player's hand, or in its holder out of his reach. Stood easy instead)
+      if (act === 'fan' && !canFan(fs, FAN_IS)) act = 'idle'
+      FAN_IS.fanning = act === 'fan'
+      if (!edit) fanStep(fs, FAN_IS, FAN_PIN.on ? 0 : dt)
+      if (import.meta.env.DEV) { FAN_PIN.st = fs; FAN_PIN.is = FAN_IS }
+      // (his right hand busy with it: what else it would be at waits)
+      if (fs.move && FAN_WAITS.has(act)) act = 'idle'
+    }
 
     // ---- the hands
     const R = new THREE.Vector3(), L = new THREE.Vector3()
@@ -5351,7 +5448,13 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
     const handRate = atCounter || reaching ? 1e3 : futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
     // (item 1452: a hand coming in, close on its way round his belly: eased after it at 12 it cut in through his side)
     const inR = hang ? 24 * closeOn(gh, true) : 0, inL = hang ? 24 * closeOn(gh, false) : 0
-    if (parts.handR) { parts.handR.position.lerp(R, Math.min(1, dt * (handRate + inR))); if (Number.isFinite(holdR)) parts.handR.position.y = holdR }
+    // (item 1561: from where his act had it last frame, not from where his fan took it: kept apart (fanHand.own) while the fan has it)
+    if (parts.handR) {
+      if (fh.on) parts.handR.position.copy(fh.own)
+      parts.handR.position.lerp(R, Math.min(1, dt * (handRate + inR)))
+      if (Number.isFinite(holdR)) parts.handR.position.y = holdR
+      fh.own.copy(parts.handR.position)
+    }
     if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * (handRate + inL))); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
     // board's, turned a little to and fro as it goes round; left lying there folded after, till the shop opens or something's put on it)
@@ -5385,6 +5488,67 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       palmL.current ??= drawnCentre(root, parts.handL)
       parts.handR.localToWorld(OWNER_GRILL.hand.copy(palm.current))
       OWNER_GRILL.hand.add(parts.handL.localToWorld(HAND_AT.copy(palmL.current))).multiplyScalar(0.5)
+    }
+    // ---- (item 1561) his fan, at his waist, in his hand at the fire, or on its way between them and its holder, his right hand with it
+    // on its way (staff/bossFanPose): after where his hands are for what he carries (OWNER_GRILL.hand) is taken, so a piece taken up off the
+    // fire as he puts his fan down goes to where his hand's coming to, not off toward his waist
+    const fanBusy = fs.move !== null || fs.at === 'hand'
+    if (parts.fan && parts.handR) {
+      // (in his hand at the fire as his act has it: its paper out past the seasonings' rack and down at the coals, flicked down at them and
+      // lifted back three times a second (item 1135, scene/uchiwa's fanStroke))
+      FAN_FROM.own.copy(REST.R).add(fh.own)
+      // (a move just begun: his hand out to the fan from where it was drawn last frame, not from where his act now has it (at his fire, over
+      // the rack at once: his hand dived from above his head to his waist in a sixth of a second))
+      if (fs.move && (fs.move !== fh.mv || (!FAN_PIN.on && fs.t < fh.mt && !fs.back))) fh.start.copy(fh.shown)
+      // (going back the way it came, he's left off fanning (game/staff/bossFan's back): his hand back to where his act has it now, not to where
+      // it was as the move began)
+      if (fs.move && fs.back) fh.start.lerp(FAN_FROM.own, Math.min(1, dt * 14))
+      fh.mv = fs.move; fh.mt = fs.t
+      FAN_FROM.start.copy(fh.start)
+      // (put away from where it last was in his hand as he fanned: his next act's hand can be where it's wanted in a frame (at the counter),
+      // and the fan went with it, 0.25 of the shop; going back the way it came, from there too: drawn on into his hand as it reached out for a
+      // piece off the fire, the fan was brought down to the piece as if to fan it, its paper into the fire)
+      if (fs.move && (FAN_MOVES[fs.move].from === 'hand' || !FAN_IS.fanning)) { FAN_FROM.hand.p.copy(fh.held.p); FAN_FROM.hand.q.copy(fh.held.q) }
+      else {
+        FAN_FROM.hand.p.copy(FAN_FROM.own).add(FAN_W.set(0, 0, 0.02))
+        FAN_FROM.hand.q.setFromEuler(FAN_EUL.set(BOSS_FAN_TILT + fanStroke(T) * FAN_FLICK, 0, -0.1))
+        fh.held.p.copy(FAN_FROM.hand.p); fh.held.q.copy(FAN_FROM.hand.q)
+      }
+      FAN_FROM.hand.s = 1
+      // (item 1561: on its way while he's not fanning (put down, tucked in, gone back the way it came), its end at his hand kept where it was
+      // in the shop as he left off, not turned and leant with him as he turns to what's next: turned to a piece off the fire and leant in to
+      // it, the fan as it was in his hand went into the seasonings' ledge and down into the ash. Walking or running, it comes along with him,
+      // back to his frame in a sixth of a second)
+      const fanFrame = parts.fan.parent
+      if (fanFrame) {
+        fanFrame.updateWorldMatrix(true, false)
+        const kept = !!fs.move && !FAN_IS.fanning && act !== 'walk' && act !== 'run'
+        fh.w = kept ? 0 : Math.min(1, fh.w + dt * 6)
+        if (fh.w < 1) {
+          FAN_M.copy(fanFrame.matrixWorld).invert().multiply(fh.anchor).decompose(FAN_AP, FAN_AQ, FAN_SC)
+          FAN_FROM.hand.p.lerpVectors(FAN_AP, FAN_FROM.hand.p, fh.w)
+          FAN_FROM.hand.q.slerpQuaternions(FAN_AQ, FAN_FROM.hand.q, fh.w)
+        }
+        if (!kept) fh.anchor.copy(fanFrame.matrixWorld).multiply(FAN_M.compose(FAN_FROM.hand.p, FAN_FROM.hand.q, FAN_ONE))
+      }
+      FAN_FROM.me.set(0, REST.R.y, 0)
+      let onHim = fs.at !== 'holder'
+      fh.on = !!fs.move
+      if (fs.move) {
+        fanBeat(fs.move, fs.t, FAN_BEAT)
+        fanMoving(fs.move, FAN_BEAT, FAN_FROM, FAN_POSE, FAN_HAND)
+        parts.handR.position.copy(FAN_HAND).sub(REST.R)
+        onHim = !FAN_BEAT.inHolder
+      } else fanRest(fs.at, FAN_FROM, FAN_POSE)
+      parts.fan.visible = onHim
+      parts.fan.scale.setScalar(onHim ? FAN_POSE.s : 0)
+      parts.fan.position.copy(FAN_POSE.p)
+      parts.fan.quaternion.copy(FAN_POSE.q)
+      // (the one in its holder hidden or shown this same frame (item 522: left to its own frame, which comes before his, it was a frame late))
+      OWNER_GRILL.fanOut = onHim
+      if (OWNER_GRILL.stood) OWNER_GRILL.stood.visible = !onHim
+      FAN_WORN.on = fs.at === 'waist' && !fs.move
+      fh.shown.copy(REST.R).add(parts.handR.position)
     }
     // ---- what's in his hand: the tongs at the fire, the fan down the aisle; held at the right hand, swinging with it
     const hand = REST.R.clone().add(parts.handR?.position ?? new THREE.Vector3())
@@ -5487,22 +5651,15 @@ export function Boss({ to = [0, 0], aisle, open = false, lang = 'zh', children }
       // (kept in his hand through the breath between turning things at his fire (item 203: put out of being every 8.5 s, at each change of
       // his round, and back))
       // (and in his hand still where he's been taken from it in business: he didn't put them down)
-      parts.tongs.scale.setScalar(act === 'tongs' || (onDuty && act === 'idle') ? 1 : 0)
+      // (item 1561: put out of it while his fan's in it, or his hand's on its way to it or back)
+      parts.tongs.scale.setScalar((act === 'tongs' || (onDuty && act === 'idle')) && !fanBusy ? 1 : 0)
       parts.tongs.position.copy(hand).add(new THREE.Vector3(-0.02, 0.0, 0.02))
       parts.tongs.rotation.set(0.5 - Math.max(0, Math.sin(s.t * 2.2)) ** 6 * 0.5, -0.25, 0)
     }
-    // (his uchiwa the one from the holder on the table: that one's not drawn there while it's in his hand (Decor's Fan))
-    OWNER_GRILL.fanning = act === 'fan'
-    // (the one in its holder hidden or shown this same frame (item 522: left to its own frame, which comes before his, it was a frame late))
-    if (OWNER_GRILL.stood) OWNER_GRILL.stood.visible = act !== 'fan'
-    if (parts.fan) {
-      parts.fan.scale.setScalar(act === 'fan' ? 1 : 0)
-      parts.fan.visible = act === 'fan'
-      parts.fan.position.copy(hand).add(new THREE.Vector3(0, 0.0, 0.02))
-      // (item 1135: its paper out past the seasonings' rack and down at the coals, flicked down at them and lifted back, three times a second
-      // (scene/uchiwa's fanStroke); it stood up by his face before, rocked to and fro)
-      parts.fan.rotation.set(BOSS_FAN_TILT + fanStroke(T) * FAN_FLICK, 0, -0.1)
-    }
+    // (his uchiwa the one from the holder on the table, fanning with it just now (his fan drawn above, item 1561); and while it's on its way
+    // to his hand or back (item 1561: the torch waits till it's put away (kitchen/torch's ownerFree): taken up as he tucked it in, its
+    // stance had him stepped in over the seasonings' rack, his mitt into it on the way to his waist)
+    OWNER_GRILL.fanning = act === 'fan' || !!fs.move
 
     // ---- his face (setExpression): what he's doing says it (focused at the fan and the tongs, a squeezed-shut gulp as he drinks and a
     // satisfied "ha" between gulps, munching as he tastes, alarm as a customer complains of the wait (RUSH), proud at the till's money), a
