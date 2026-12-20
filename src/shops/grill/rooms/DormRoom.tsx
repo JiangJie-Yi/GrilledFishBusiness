@@ -26,13 +26,14 @@ import { StaffFigure, YUKATA_URLS } from '@/scene/people/StaffFigure'
 import { isFigureHit } from '@/scene/people/FigureHit'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
-import { BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, counterRoll, langNow, nodHead, setBossYukata } from '@/shops/grill/staff/Boss'
+import { AWAKE_BREATH, AWAKE_SAY, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, counterRoll, langNow, nodHead, setBossYukata } from '@/shops/grill/staff/Boss'
 import { Html } from '@/scene/interact/Html'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import type { CrewFace } from '@/scene/people/faceSheet'
 import { Typed } from '@/ui/kit/Typed'
 import { WAKE_SIT, gather as wakeGather, quiltBack, sitUp, stretchUp as wakeStretchUp, wakeBeat, wakeFace, wakeTotal } from '@/game/staff/bossWake'
 import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart, type TossNow } from '@/game/staff/sleepTurn'
+import { BOSS_RESTLESS, RESTLESS_TOSS, SIGH, WORRY, elbowsPose, restlessFace, sighBreath } from '@/game/staff/bossWorry'
 import { typeTimes } from '@/game/world/speechPace'
 import { knockSound, plipSound, slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import { TV_H, TV_SHOWS, TV_W, drawTv, tvBusy, type TvPicture } from './dormTvShows'
@@ -975,13 +976,23 @@ const ALONE_UP = { stand: 0.8, lap: 0.35, foot: 0.05, hop: 0.05, stretch: { inX:
 const ALONE_HR = new THREE.Vector3(), ALONE_HL = new THREE.Vector3()
 /** (item 1569) his face's turn on its pillow on his back up here (straight up); his breath's rise up here, of Boss's (0.012 of 0.02) */
 const ALONE_FACE = 0, ALONE_BREATH = 0.6
+/** (item 1635) lying awake up here (game/staff/bossWorry's BOSS_RESTLESS, Boss works it out): its turning over eased in over `in` (s) once
+ * he's settled under the quilt (worked out from about when he would be: from where it's got to by then); up on his elbows, the quilt down
+ * to `lap` of drawn up over him (his chest out of it, its end at his belly: between sat up, ALONE_UP.lap, and drawn up) */
+const ALONE_AWAKE = { in: 0.5, lap: 0.6 }
+/** (item 1635) scratch: up on his elbows as he's drawn this frame (the owner upstairs's) */
+const ALONE_EL = { up: 0, gather: 0, land: 0 }
 const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living: readonly Living[]; marks: Marks; quilts: (THREE.Material[] | null)[] }) {
   const g = useRef<THREE.Group>(null), cover = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), over = useRef<THREE.Group>(null)
   const st = useRef({ key: '', way: [] as THREE.Vector3[], back: [] as THREE.Vector3[], len: 0, endYaw: 0, t: 0, ph: 0, bath: false, first: false,
     toss: null as TossNow | null, wakeRoll: 0, face: 'idle' as CrewFace, sayUntil: 0, breathK: 0,
+    // (item 1635: lying awake: how far its turning over's eased in, the last of it drawn (for as he wakes), his sigh last put up)
+    awakeK: 0, awakeRoll: 0, saidKey: 0,
     parts: null as { head?: THREE.Object3D; tache?: THREE.Object3D; hr?: THREE.Object3D; hl?: THREE.Object3D; hips?: THREE.Object3D; hipJ: THREE.Vector3; hr0: THREE.Vector3; hl0: THREE.Vector3 } | null })
   const [k, setK] = useState(-1)
   const [asleep, setAsleep] = useState(false)
+  // (item 1635: lying awake, no Zz over him: his sighs where they'd rise)
+  const [lyingAwake, setLyingAwake] = useState(false)
   // (item 1569: his words asleep, where his Zz rise (none meanwhile))
   const [say, setSay] = useState<{ text: string; key: number } | null>(null)
   const faceOf = useMemo(() => () => st.current.face, [])
@@ -999,6 +1010,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
       if (q?.visible) q.visible = false
       s.key = ''
       if (asleep) setAsleep(false)
+      if (lyingAwake) setLyingAwake(false)
       return
     }
     // (item 1568: drawn (Boss's: as long as it is, he's had up and to the stair by the room; unseen, by the clock))
@@ -1014,7 +1026,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
       s.back = [...s.way].reverse()
       const n = s.way.length
       s.endYaw = Math.atan2(s.way[n - 1].x - s.way[n - 2].x, s.way[n - 1].z - s.way[n - 2].z)
-      s.toss = null; s.wakeRoll = 0
+      s.toss = null; s.wakeRoll = 0; s.awakeK = 0; s.awakeRoll = 0
     }
     // (from his bath, OwnerBath has him till he's at its foot, turned round, the futon laid; from there on, lying down onto it (or lain down
     // already, the room looked at once he was))
@@ -1048,6 +1060,9 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
     if (woke >= 0) {
       // (on his side as he woke: eased back onto his back as his eyes open)
       if (s.toss) { s.wakeRoll = rollAt(s.toss.from, s.toss.to, s.toss.t); s.toss = null }
+      // (item 1635: lying awake, from as far over as he was drawn last)
+      else if (s.awakeRoll) s.wakeRoll = s.awakeRoll
+      s.awakeK = 0; s.awakeRoll = 0
       const rush = DORM_FUTONS.rush, W = wakeTotal(rush)
       if (woke < W) {
         const wb = wakeBeat(woke, rush)
@@ -1079,6 +1094,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
           DORM_FUTONS.left = DORM_FUTONS.wake
           if (o.visible) o.visible = false
           if (asleep) setAsleep(false)
+          if (lyingAwake) setLyingAwake(false)
           return
         }
       }
@@ -1088,8 +1104,25 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
     // (item 1569, the owner's 「然後老闆睡眠時，會翻身說夢話。」: asleep under it, now and then over onto his side and back (his round body
     // rolled about its length, his face round on its pillow), heaved up a little as he goes over, the quilt with him; a few words in his
     // sleep where his Zz rise (game/staff/sleepTurn))
-    let roll = 0, heave = 0
-    if (woke < 0 && lie >= 1 && f > 0.99) {
+    let roll = 0, heave = 0, heaveBy = TOSS.heave, land = 0
+    // (item 1635, the owner's 「當負債變得嚴重的時候，……且睡覺容易失眠。」: lying awake under it (Boss works it out: game/staff/bossWorry's
+    // BOSS_RESTLESS): over onto his side and back far more often (RESTLESS_TOSS), eased in as he's settled; up on his elbows a while, the
+    // quilt slipped down to his belly with him (a breath caught first, his chin tucked; his round body settling into the mattress as he's
+    // back down); his eyes open (no Zz), a sigh or a word of it where his Zz would rise, and the sigh's breath drawn in and let out slow)
+    const rs = woke < 0 && lie >= 1 && f > 0.99 ? BOSS_RESTLESS.now : null
+    if (rs) {
+      s.awakeK = Math.min(1, s.awakeK + dt / ALONE_AWAKE.in)
+      const rt = BOSS_RESTLESS.toss, el = elbowsPose(rs, ALONE_EL)
+      if (rt) { roll = rollAt(rt.from, rt.to, rt.t, RESTLESS_TOSS) * s.awakeK; heave = heaveAt(rt.t, RESTLESS_TOSS) * s.awakeK; heaveBy = RESTLESS_TOSS.heave }
+      s.awakeRoll = roll
+      if (el.up > 0 || el.gather > 0 || el.land > 0) {
+        sat = WORRY.elbows * el.up; f = 1 - (1 - ALONE_AWAKE.lap) * Math.min(1, el.up)
+        squash = el.gather; land = el.land; push = Math.min(1, el.up)
+      }
+      const sd = BOSS_RESTLESS.said
+      if (sd.key !== s.saidKey) { s.saidKey = sd.key; if (performance.now() < sd.until) { setSay({ text: sd.text, key: sd.key }); s.sayUntil = sd.until } }
+    } else if (woke < 0 && lie >= 1 && f > 0.99) {
+      s.awakeK = 0; s.awakeRoll = 0
       const ts = s.toss ??= tossStart(Math.random(), Math.random(), Math.random())
       if (TOSS_DEV.talk) { TOSS_DEV.talk = 0; ts.talk = 0; ts.t = Math.max(ts.t, TOSS.move) }
       tossOn(ts, dt, !TOSS_DEV.off, Math.random())
@@ -1137,10 +1170,14 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
     b.position.y = moving ? Math.abs(Math.sin(s.ph * Math.PI)) * 0.035 : 0
     b.rotation.set(moving ? 0.09 : 0, 0, moving ? Math.sin(s.ph * Math.PI) * 0.09 : 0)
     // (his breath eased in as he's under it asleep and out as he wakes, as downstairs (item 1475): put straight in and out it popped)
-    s.breathK += ((woke < 0 && f > 0.99 ? 1 : 0) - s.breathK) * Math.min(1, dt * 3)
-    const br = Math.sin(t * 1.4) * 0.012 * s.breathK + TOSS.heave * ALONE_BREATH * heave
+    // (item 1635: lying awake, a waking man's lighter breath, and his sighs' (Boss's AWAKE_BREATH, SIGH, up here ALONE_BREATH of it))
+    s.breathK += ((rs ? AWAKE_BREATH : woke < 0 && f > 0.99 ? 1 : 0) - s.breathK) * Math.min(1, dt * 3)
+    const br = Math.sin(t * 1.4) * 0.012 * s.breathK + heaveBy * ALONE_BREATH * heave
+      + (rs ? SIGH.depth * ALONE_BREATH * sighBreath((performance.now() - BOSS_RESTLESS.said.at) / 1000) : 0)
     // (item 1568: a breath drawn in before he sits up, squashed a little; stretched up as he stretches)
-    b.scale.set((1 + br * 0.5) * (1 + WAKE_SIT.squash * 0.5 * squash), 1 - WAKE_SIT.squash * squash + 0.03 * reach, (1 + br) * (1 + WAKE_SIT.squash * 0.5 * squash))
+    // (item 1635: and settling into the mattress as he's back down off his elbows: `land`, squashed as much, his chin not tucked for it)
+    const sq = squash + land
+    b.scale.set((1 + br * 0.5) * (1 + WAKE_SIT.squash * 0.5 * sq), 1 - WAKE_SIT.squash * sq + 0.03 * reach, (1 + br) * (1 + WAKE_SIT.squash * 0.5 * sq))
     if (pr.hips) pr.hips.rotation.x = hipBend
     nodHead(pr.head, pr.tache, WAKE_SIT.tuck * squash, faceTurn(roll, ALONE_FACE) - roll * TOSS.roll)
     // (his hands as they are downstairs (Boss's): lying, out a little and back under the quilt (HAND_LIE: as they hang, its slope over them,
@@ -1168,9 +1205,13 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
     // (his Zz and his words asleep over his head, wherever it is: up off his figure's feet along it as it lies)
     const hd = 0.8 * BOSS_FIG
     over.current?.position.set(o.position.x, o.position.y + hd * Math.cos(o.rotation.x) + 0.3, o.position.z + hd * Math.sin(o.rotation.x))
-    s.face = lie > 0.6 && woke < 0 ? 'blink' : face
-    const zz = lie > 0.6 && woke < 0
+    // (item 1635: lying awake, from as he lies down (Boss has him so from as he comes up the stair): his eyes open, worn, wide a moment as he
+    // comes up on his elbows; no Zz)
+    const awakeUp = lie > 0.6 && woke < 0 && !!BOSS_RESTLESS.now
+    s.face = awakeUp ? restlessFace(BOSS_RESTLESS.now) : lie > 0.6 && woke < 0 ? 'blink' : face
+    const zz = lie > 0.6 && woke < 0 && !awakeUp
     if (zz !== asleep) setAsleep(zz)
+    if (awakeUp !== lyingAwake) setLyingAwake(awakeUp)
     if (import.meta.env.DEV) DORM_SEEN[3] = { id: 'owner-alone', k: on, t: +s.t.toFixed(2), lie: +lie.toFixed(2), f: +f.toFixed(2), bath: s.bath, x: +o.position.x.toFixed(3), z: +o.position.z.toFixed(3), woke: +woke.toFixed(2), sat: +sat.toFixed(2), roll: +roll.toFixed(2) }
   })
   const quilt = k >= 0 ? quilts[k % 2] : null
@@ -1181,10 +1222,11 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks, quilts }: { living:
       </group>
       {quilt && <group ref={cover} name="owner-alone-quilt" visible={false}><mesh geometry={BOSS_QUILT_GEO} material={quilt} raycast={() => {}} /></group>}
       <group ref={over} name="owner-alone-over">
-        {asleep && !getEdit().on && (
+        {/* (item 1635: lying awake, no Zz: his sighs where they'd rise, as he says them awake) */}
+        {(asleep || (lyingAwake && say)) && !getEdit().on && (
           <Html center zIndexRange={zr(20, 10)} style={NO_POINTER}>
             {say
-              ? <div className="g3-label"><span key={say.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={say.text} pace={0.6} breath={1.6} /></span></div>
+              ? <div className="g3-label"><span key={say.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={say.text} pace={asleep ? 0.6 : AWAKE_SAY.pace} breath={asleep ? 1.6 : AWAKE_SAY.breath} /></span></div>
               : <span className="boss-zz" aria-hidden="true"><i>Z</i><i>z</i><i>z</i></span>}
           </Html>
         )}
