@@ -24,9 +24,11 @@ export type SkinPiece = { geo: THREE.BufferGeometry; bone: number; inked?: boole
 /** (item 1750, the owner's 「所有人物袖口黑色部份都得復原，無須黑色那塊」) a sleeve's inside, by where it takes its picture: the band at the
  * top of the body's picture (blender/common.py's SLEEVE_IN, 0.976 to 0.996 up it, from SLEEVE_BAND 0.972), but for the owner's turned-up
  * cuff's patch there (BOSS_FOLD_UV 0.5 round, FOLD_PATCH 0.06 wide: its band and lip, outside the sleeve). Its ink, pushed out along its
- * normals, went in toward the sleeve's middle: a black plug seen in every cuff, whatever the inside was painted (item 1740 lightened that) */
+ * normals, went in toward the sleeve's middle: a black plug seen in every cuff, whatever the inside was painted (item 1740 lightened that).
+ * Its v as three.js reads it: glTF's, Blender's turned over (1 - v), the band's 0.972 up there below 0.028 here (the first go at this took
+ * Blender's v as it was, matched no point of any arm, and left every cuff's plug where it was) */
 export const SLEEVE_IN_FROM = 0.972
-const sleeveInside = (u: number, v: number) => v > SLEEVE_IN_FROM && Math.abs(u - 0.5) > 0.035
+export const sleeveInside = (u: number, v: number) => 1 - v > SLEEVE_IN_FROM && Math.abs(u - 0.5) > 0.035
 
 /** a sleeve's shape without its inside's triangles (not indexed: three points a triangle), for its ink */
 function sleeveOutside(geo: THREE.BufferGeometry): THREE.BufferGeometry {
