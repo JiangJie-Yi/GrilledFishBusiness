@@ -19,6 +19,7 @@ import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
 import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
 import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
+import { CatBox } from './catBox'
 import { StrayCat, type CatBed, type CatStone } from './strayCat'
 import { CatFight } from './catFight'
 import { METER_K, WaterMeter } from '@/shops/grill/decor/meters'
@@ -805,6 +806,13 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const bed: CatBed = { x: [gravel[0], gravel[2]], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }
     return { catStreet: street, catStone: stone, catBed: bed }
   }, [footprint, a1, gl, l0, dumpAt, cartAt, D, baseDrop, counters, c])
+  // (item 1786, the owner's 「放門口旁，偶爾小貓會進去玩耍」: the cardboard box on the gravel right of the way in's steps, before the door's
+  // bamboo's pot: its left end 2.5 cm off the steps' end (its left flap stood up over it), its back flap 8 cm before the pot, its front flap
+  // hung down 8 cm short of the bed's curb, its right end 1 cm short of the curb at the bed's end. Out of the customers' way up the steps
+  // (its middle 0.58 to the right of theirs) and of the cats' way along the front (the curb between); out from under the eave (from x 0.24 to
+  // 1.83 over the doorway, its drip line z 4.37: measured, item 1615, above), so in the rain no cat goes to it (game/world/catBox))
+  const catBoxAt = useMemo<[number, number, number]>(() => [-l0 + 0.22, GRAVEL_Y + 0.002, a1 + 0.544], [l0, a1])
+  const catEave = useMemo(() => ({ x: [-gl - 0.18, -l0 + 0.17] as const, z: a1 + 0.654 }), [gl, l0, a1])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
     <FloorPiece key={`${k}${i}`} w={l[1] - l[0]} l={a[1] - a[0]} position={[-(l[0] + l[1]) / 2, 0.004, (a[0] + a[1]) / 2]} />
@@ -857,6 +865,10 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {/* (item 1162: the dumpster at the corner, in the bins' old place; a 子母車's container since item 1182) */}
       <Movable id="dumpster" label="子母垃圾桶" ground={GRAVEL_Y} baseScale={DUMPSTER.scale}>
         <group position={dumpAt}><Dumpster /></group>
+      </Movable>
+      {/* (item 1786: the cardboard box by the steps, a stray kitten's to play in now and then) */}
+      <Movable id="catbox" label="紙箱" ground={GRAVEL_Y}>
+        <group position={catBoxAt}><CatBox eave={catEave} /></group>
       </Movable>
       {/* (item 1192: now and then a stray cat by on the street before the shop) */}
       <StrayCat street={catStreet} ground={EARTH_Y} stone={catStone} bed={catBed} />

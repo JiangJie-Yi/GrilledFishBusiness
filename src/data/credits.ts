@@ -38,6 +38,12 @@ export const CREDITS: { kind: CreditKind; what: Words; title: string; author: st
   { kind: 'model', what: KEY, title: 'Key with Tag', author: 'AxonFXDesigns', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
   { kind: 'model', what: KEY, title: 'Keys', author: 'stfuaahil', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
   { kind: 'model', what: KEY, title: 'Motorbike key', author: 'sheffrator', licence: 'CC BY 4.0', from: 'Sketchfab', changed: KEYS_MADE },
+  // (item 1786) the cardboard box beside the door a stray kitten plays in: the owner's model, made again as 76 triangles, its four flaps
+  // each its own to swing (blender/cardboardbox.py)
+  { kind: 'model', what: { zh: '紙箱模型', ja: '段ボール箱のモデル', en: 'Cardboard box model' }, title: 'Cardboard Box – PSX Style', author: 'Claudjr96',
+    licence: 'CC BY 4.0', from: 'Sketchfab',
+    changed: { zh: '重做成低面數、四片蓋子各自能動、貼圖重畫', ja: 'ローポリで作り直し、四枚のふたを個別に可動、テクスチャ描き直し',
+      en: 'remade low-poly, its four flaps each hinged, texture repainted' } },
 ]
 /** the licence's own page */
 export const CC_BY_URL = 'https://creativecommons.org/licenses/by/4.0/'
