@@ -107,11 +107,12 @@ export type BoxPt = { x: number; z: number }
 /** where it goes about the box (its root, the middle of its feet; the box's frame): sniffing at its front flap (its nose at the flap's
  * foot); along its front to its corner; squared up to hop in from there, over the front slantwise (0.35 from its nose to its tail's root,
  * the inside 0.378 by 0.298 deep: straight in it wouldn't fit), landed with its nose and its tail's root clear of the walls; lain along it
- * (`lie`: its root that far from the middle toward its tail's end: boxLie); sat facing out; gathered to hop out the way it came in, and
+ * (`lie`: its root that far from the middle toward its tail's end: boxLie); sat facing out (its root in the middle: its forepaws 5 cm
+ * short of the front, its tail tucked round it 13 cm behind it, 2 cm short of the back); gathered to hop out the way it came in, and
  * landed out there */
 export const BOX_SPOT = {
   sniff: { x: -0.1, z: 0.4 }, pace: { x: 0.31, z: 0.43 }, from: { x: 0.26, z: 0.39 }, land: { x: -0.005, z: 0.012 }, lie: { x: 0.015, z: 0 },
-  sit: { x: -0.01, z: -0.02 }, gather: { x: -0.04, z: -0.0125 }, out: { x: 0.25, z: 0.4 },
+  sit: { x: -0.01, z: 0 }, gather: { x: -0.04, z: -0.0125 }, out: { x: 0.25, z: 0.4 },
 } as const
 /** lain along the box facing +x (`k` 1) or -x (-1): where its root is */
 export const boxLie = (k: 1 | -1): BoxPt => ({ x: -k * BOX_SPOT.lie.x, z: BOX_SPOT.lie.z })
