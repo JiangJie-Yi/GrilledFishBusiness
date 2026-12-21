@@ -17,3 +17,18 @@ export function specsFlight(t: number): { k: number; lift: number; done: boolean
   const u = Math.min(1, Math.max(0, t / SPECS_S))
   return { k: easeIO(u), lift: 4 * u * (1 - u), done: u >= 1 }
 }
+
+/** (item 1773) what one of his figures that does his glasses (the shop's, the room upstairs') says of them as it's drawn: off his head
+ * (`off`: by the pillow, or on their way there), or on their way back onto it and not on yet (`coming`) */
+export type SpecsSay = { off: boolean; coming: boolean }
+/**
+ * (item 1773, the owner's 「是沒戴眼鏡的時候，眼睛才變成3」: his glasses on at the bar, his eyes a 3 each) whether his face is drawn bare (his
+ * open eyes a 3 each: staff/Boss's atlas), by what each of his figures drawn now says of his glasses (null: that one's not drawn, it says
+ * nothing): bare while one of them has them off his head or not on yet. It was set bare as they came off and back as one of them had them
+ * on again: the room upstairs let go of with them off (looked away from as he slept up there, or him gone from its futon) never had them on
+ * again, and he came down to the shop with them on, a 3 each, all the next day
+ */
+export function bareOf(says: readonly (SpecsSay | null)[]): boolean {
+  for (let i = 0; i < says.length; i++) { const s = says[i]; if (s && (s.off || s.coming)) return true }
+  return false
+}

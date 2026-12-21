@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { SPECS_FAR, SPECS_LIFT, SPECS_S, specsFlight } from '@/game/staff/specsAside'
+import { SPECS_FAR, SPECS_LIFT, SPECS_S, bareOf, specsFlight, type SpecsSay } from '@/game/staff/specsAside'
 import { WAKE_SPECS, WAKE_STRETCH } from '@/game/staff/bossWake'
 
 feature('老闆睡覺時眼鏡放在枕頭旁邊（第 1675 項）', () => {
@@ -35,5 +35,43 @@ feature('老闆睡覺時眼鏡放在枕頭旁邊（第 1675 項）', () => {
       expect(WAKE_SPECS).toBeGreaterThan(WAKE_STRETCH.down[0])
       expect(WAKE_SPECS).toBeLessThan(1)
     })
+  })
+})
+
+feature('戴著眼鏡一律是正常的眼睛，醒著沒戴才是「3」（第 1773 項）', () => {
+  // (each of his figures that does his glasses: the shop's [0] and the room upstairs' [1] (staff/Boss's bossSpecs); null, not drawn now)
+  const on: SpecsSay = { off: false, coming: false }, off: SpecsSay = { off: true, coming: false }, coming: SpecsSay = { off: false, coming: true }
+
+  scenario('醒著、眼鏡還放在枕頭旁邊：眼睛是「3」', ({ given, then }) => {
+    const says: (SpecsSay | null)[] = [on, null]
+    given('樓下的老闆躺著，眼鏡摘下放在墊被上', () => { says[0] = off })
+    then('他的臉畫成沒戴眼鏡的（睜眼是「3」）', () => { expect(bareOf(says)).toBe(true) })
+  })
+
+  scenario('眼鏡飛回臉上的途中還沒戴上：還是「3」；戴上那一刻起是正常的眼睛', ({ given, then, when, and }) => {
+    const says: (SpecsSay | null)[] = [off, null]
+    given('伸完懶腰，手拿著眼鏡往臉上戴', () => { says[0] = coming })
+    then('還沒到臉上，眼睛還是「3」', () => { expect(bareOf(says)).toBe(true) })
+    when('眼鏡戴到臉上', () => { says[0] = on })
+    and('眼睛是正常的', () => { expect(bareOf(says)).toBe(false) })
+  })
+
+  scenario('在二樓看他睡覺（眼鏡摘下），沒等他醒就轉回樓下：隔天他戴著眼鏡下樓，眼睛是正常的', ({ given, when, then, and }) => {
+    const says: (SpecsSay | null)[] = [on, null]
+    given('二樓在畫他：躺在空的那床被子上，眼鏡摘下放在枕頭旁', () => { says[1] = off })
+    and('這時他的臉是沒戴眼鏡的', () => { expect(bareOf(says)).toBe(true) })
+    when('店主轉回樓下的視角（二樓不在場景裡了，不再說眼鏡的事）', () => { says[1] = null })
+    then('樓下那個老闆的眼鏡一直戴著，臉是正常的', () => { expect(bareOf(says)).toBe(false) })
+  })
+
+  scenario('「前往下一個營業日」或有人要用那床被子，他離開二樓的被子：二樓不再說眼鏡的事，臉不會留在「3」', ({ given, when, then }) => {
+    const says: (SpecsSay | null)[] = [on, off]
+    given('他在二樓睡著，眼鏡在枕頭旁', () => { expect(bareOf(says)).toBe(true) })
+    when('他不在那床被子上了（二樓不畫他）', () => { says[1] = null })
+    then('他戴著眼鏡出現在樓下，眼睛是正常的', () => { expect(bareOf(says)).toBe(false) })
+  })
+
+  scenario('剛載入，誰都還沒說：正常的眼睛', ({ then }) => {
+    then('沒有任何一個說眼鏡摘下，就不是「3」', () => { expect(bareOf([null, null])).toBe(false) })
   })
 })
