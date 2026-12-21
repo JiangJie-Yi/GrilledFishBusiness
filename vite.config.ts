@@ -225,6 +225,8 @@ function wholeOnBurst(): Plugin {
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? `/${REPO}/` : '/',
   plugins: [react(), blenderBridge(), bootLook(), noDevMaps(), musicList(), wholeOnBurst()],
+  // (item 1799: fetched only as something's saved as a 3D model: found then, the server would bundle again and load the page anew under him)
+  optimizeDeps: { include: ['three/examples/jsm/exporters/GLTFExporter.js'] },
   // (the game's version, shown on the about tab: up 0.01 with every push to main, gameVersion above)
   // (and, built, each model's and picture's content hash: scene/render/assetVersions)
   define: { __GAME_VERSION__: JSON.stringify(gameVersion()), __ASSET_HASH__: JSON.stringify(command === 'build' ? assetHashes() : {}) },
