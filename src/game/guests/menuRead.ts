@@ -14,7 +14,7 @@ export type OrderStage = 'cooking' | 'packed' | 'up' | 'out'
  * the fire, as packed (it may be packed any moment); packed, while it's carried out to the stand and its customer's called up; its
  * customer up at the till, while they're handed it, pay and thank; out past the corner, none. Measured on busy evenings at x2 (item 1781,
  * tests/e2e/_menuread1781.mjs and _menuread1781check.mjs outside git, three evenings: from its bag packed to the next one's turn 42, 50,
- * 60, 60, 84, 98 and 118 s, from its customer's walk up to the till 16, 19, 20, 20, 20, 20, 23 and 25 s, from their going out at once):
+ * 60, 60, 84, 98 and 118 s, from its customer's walk up to the till 16, 19, 20, 20, 20, 23 and 25 s, from their going out at once):
  * half the least of those, or less */
 export const STAGE_LEAST: Readonly<Record<OrderStage, number>> = { cooking: 20, packed: 20, up: 8, out: 0 }
 /** the same with a rider before them: handed their bag at the till and off with it (nothing to pay: the app's), out of the corner a
