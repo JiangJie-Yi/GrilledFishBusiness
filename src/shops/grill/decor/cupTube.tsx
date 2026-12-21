@@ -4,6 +4,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
+import { inkModel } from '@/scene/render/inkHull'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
@@ -386,12 +387,16 @@ function CupWater({ full }: { full: () => number }) {
   })
   return <mesh ref={o} name="cup-water" geometry={WET_GEO} material={WET_MAT} raycast={noHit} visible={false} />
 }
+/** the shop's ink round a cup out of the tube (its own metres, about the dispenser's own line's): white paper on the place's cream paper, by a
+ * plate and chopsticks that have theirs, its rim and sides were lost in it */
+const CUP_INK = 0.0016
+const inkCup = (m: THREE.Mesh | null) => { if (m) inkModel(m, undefined, { width: CUP_INK, weld: true }) }
 /** a paper cup of water in a customer's hand or at their place (its metres at the dispenser's size), its foot at the origin, mouth up; as much
  * in it as `full` says (0..1) */
 export const HeldCup = memo(function HeldCup({ full }: { full: () => number }) {
   const looks = useCupLooks()
   if (!looks) return null
-  return <group scale={DISP_SCALE}><mesh geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /><CupWater full={full} /></group>
+  return <group scale={DISP_SCALE}><mesh ref={inkCup} geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /><CupWater full={full} /></group>
 })
 /** the cup just pulled out of the tube, in the hand: turned over from mouth down (as it came out) to mouth up, about its middle, as `turn`
  * says (0 down .. 1 up); then as much water in it as `full` says */
@@ -407,7 +412,7 @@ export const PulledCup = memo(function PulledCup({ turn, full }: { turn: () => n
   if (!looks) return null
   return (
     <group scale={DISP_SCALE}>
-      <group position-y={CUP_H / 2}><group ref={o}><group position-y={-CUP_H / 2}><mesh geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /><CupWater full={full} /></group></group></group>
+      <group position-y={CUP_H / 2}><group ref={o}><group position-y={-CUP_H / 2}><mesh ref={inkCup} geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /><CupWater full={full} /></group></group></group>
     </group>
   )
 })
