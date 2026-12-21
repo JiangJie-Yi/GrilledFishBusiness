@@ -73,6 +73,17 @@ export function pullSlide(t: number): number {
 /** how far over the cup's turned in the hand (0 mouth down, as it came out of the tube .. 1 mouth up), `t` seconds into the pull */
 export const pullTurn = (t: number) => smooth((t - PULL_TUG) / (PULL_S - PULL_TUG))
 /**
+ * How full the cup in their hand is (0..1), `t` seconds into the errand: filling as the tap runs into it, drunk off there once it's up at their
+ * mouth, full as it's turned from the taps to take back to their place; nothing in one held under a dry tap.
+ */
+export function cupFull(t: number, r: WaterRun): number {
+  if (!r.cup || r.dry) return 0
+  const { beat, k } = waterBeat(t, r)
+  if (beat === 'pour') return k
+  if (beat === 'drink') return 1 - smooth((k - 0.2) / 0.65)
+  return beat === 'turn' || (beat === 'done' && r.keep) ? 1 : 0
+}
+/**
  * The stack in the tube settling onto the lip after the bottom cup's come free, `s` seconds after (in steps above where it rests: 1, a
  * cup's step up, as it was, to 0): it drops onto the lip and rebounds a little, the rebound dying away (a stiff spring, a quick one).
  */

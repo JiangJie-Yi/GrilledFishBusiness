@@ -70,8 +70,10 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
    * into the food bin by the sink with its garnish */
   scraps?: number
   /** (done with, item 1717) a cup of water from the dispenser left at its place (bar.ts's WATER_DISP.atSeat): cleared with it, on it on the
-   * tray (WATER_ON), to the sink; (item 1792) a paper cup, squashed into the recycling there (binThrow) */
+   * tray (WATER_ON), to the sink; (item 1792) a paper cup, as much left in it as they left (`wet`, 0..1), squashed into the recycling there
+   * (binThrow) */
   water?: boolean
+  wet?: number
   /** (done with) the whole fish eaten off it, their bones left on it; and the customer's emptied glass beside it, cleared with it */
   bones?: number; glass?: [number, number, number]
   /** (item 1689) its cup's (a sake's, a beer's) from the glass, in the plate's frame as `glass` */

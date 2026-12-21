@@ -16,7 +16,7 @@ import type { Lang } from '@/data/i18n'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped } from '@/shops/grill/dining/drinkKinds'
-import { CALM_ASK, DRINKS, FUMING, EAT_PHASE, FED, PAY_REACH, WASH_SPOT, kidTreat, type DrinkId } from '@/shops/grill/bar'
+import { CALM_ASK, DRINKS, FUMING, EAT_PHASE, FED, PAY_REACH, WASH_SPOT, WATER_DISP, kidTreat, type DrinkId } from '@/shops/grill/bar'
 import { kindOf } from '@/data/guests'
 import { unitCost } from '@/game/stock/drinkStock'
 import { tl } from '@/data/i18n'
@@ -25,7 +25,8 @@ import { FOLK_FIT } from './decorTex'
 import { type Shown } from './seats'
 import { SIP_S, SOUP_SIP_S } from './service'
 import { HeldCup, PulledCup } from '@/shops/grill/decor/cupTube'
-import { PULL_TUG, TOSS_LET, pullTurn, waterBeat } from '@/game/guests/waterErrand'
+import { PULL_TUG, TOSS_LET, cupFull, pullTurn, waterBeat } from '@/game/guests/waterErrand'
+import { waterLeft } from '@/game/service/waterCups'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
 import type { GlyphId } from '@/ui/art/glyphs'
 import { money } from '@/data/currency'
@@ -176,16 +177,16 @@ export const SeatDrink = memo(function SeatDrink({ s, id, at, cupAt, clock, leve
 }, (a, b) => a.s === b.s && a.id === b.id && a.level === b.level && a.at.every((v, i) => v === b.at[i]) && (a.cupAt === null) === (b.cupAt === null))
 
 /** (item 1717) a cup of water from the dispenser at a place (where a drink would stand): off the bar while it's up at their mouth (`s`: the
- * one sat there, none once they've gone) */
-export const SeatCup = memo(function SeatCup({ s, at, clock }: { s?: Shown; at: [number, number, number]; clock: { current: number } }) {
+ * one sat there, none once they've gone); (item 1792) as much water in it as is left, lower by each sip as it's set down */
+export const SeatCup = memo(function SeatCup({ s, seat, at, clock }: { s?: Shown; seat: number; at: [number, number, number]; clock: { current: number } }) {
   const cup = useRef<THREE.Group>(null)
+  const sipK = () => (!s || s.drink || s.sipAt === undefined ? -1 : toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast))
   useFrame(() => {
-    const k = !s || s.drink || s.sipAt === undefined ? -1 : toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast)
-    const up = k >= 0.2 && k < 0.86
+    const k = sipK(), up = k >= 0.2 && k < 0.86
     if (cup.current && cup.current.visible === up) cup.current.visible = !up
   })
-  return <group ref={cup} position={at}><HeldCup /></group>
-}, (a, b) => a.s === b.s && a.at.every((v, i) => v === b.at[i]))
+  return <group ref={cup} position={at}><HeldCup full={() => waterLeft(WATER_DISP.atSeat.get(seat)?.left ?? 0, sipK())} /></group>
+}, (a, b) => a.s === b.s && a.seat === b.seat && a.at.every((v, i) => v === b.at[i]))
 
 /** (item 1792) up for water at the dispenser: whether the paper cup's in their hand just now (out of the tube once it's tugged free, till it's
  * let go of over the bin; the tube empty, none), and how far over it's turned (mouth down as it came out .. mouth up) */
@@ -201,6 +202,10 @@ const cupTurnOf = (s: Shown) => {
   const b = waterBeat(s.t, run)
   return b.beat === 'pull' ? pullTurn(s.t - b.at) : 1
 }
+/** (the same) how full it is: under the tap and drunk off there (cupFull); full on its way back to their place, but from a dry tap; sat with
+ * it, what's left of it, `sip` through a sip of it (-1: none) */
+const cupFullOf = (s: Shown, sip: number) => (s.phase === 'wcIn' ? (s.wc?.run ? cupFull(s.t, s.wc.run) : 0)
+  : s.phase === 'wcBack' ? (s.wc?.run && !s.wc.run.dry ? 1 : 0) : waterLeft(WATER_DISP.atSeat.get(s.seat)?.left ?? 0, sip))
 /** (the same) their pose at each beat: held under the tap, pressed for nothing, turned from it to take back; drunk off; else as they stand,
  * a hand put out to the tube, the bin (FolkFigure's reach) */
 const WATER_POSE: Partial<Record<string, string>> = { pour: 'Pour', dry: 'Pour', turn: 'Pour', drink: 'Gulp' }
@@ -233,7 +238,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
   // drunk there and dropped in the bin beside them (or, nothing coming from the taps, dropped in unused); the tube empty, nothing in hand)
   const atWater = s.phase === 'wcIn' && s.wc?.who === 'water'
   const inHand = atWater || (s.phase === 'wcBack' && keepCup) || (sat && water && !s.drink) ? (
-    <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}><group position-y={-0.022}>{atWater ? <PulledCup turn={() => cupTurnOf(s)} /> : <HeldCup />}</group></group>
+    <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}><group position-y={-0.022}>{atWater ? <PulledCup turn={() => cupTurnOf(s)} full={() => cupFullOf(s, -1)} /> : <HeldCup full={() => cupFullOf(s, sipK())} />}</group></group>
   ) : s.wc?.who === 'water' && !sat ? undefined : s.drink && (s.phase === 'wcBack' || sat || refill) ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}>
       <group position-y={cup && sat ? (s.drink === 'beer' ? -0.04 : -0.012) : -0.07}>{cup && sat ? <DrinkCup id={s.drink!} level={0.8} /> : <DrinkBottle id={s.drink as DrinkId} wet level={1 - (s.drunk ?? 0)} />}</group>
