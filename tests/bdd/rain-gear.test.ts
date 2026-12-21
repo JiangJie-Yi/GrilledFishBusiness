@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import {
   COAT_COLOURS, COAT_OFF_S, COAT_ON_S, STAND_SLOTS, UMB_COLOURS, UMB_IN_S, coatOf, coatOffBeat, coatOnBeat, freeSlot, gearOf, newCoatPose,
   newUmbPose, umbInBeat, umbOutBeat, umbOutS, umbrellaOf, UMB_DOOR_S, UMB_HAND, UMB_TAKE_S, furledHold, turnOverY,
-  umbFoldBeat, foldOf, FOLD_AT, FOLD_S, VINYL, eaveHoldS, visitorCoat, visitAhead,
+  umbFoldBeat, foldOf, FOLD_AT, FOLD_S, VINYL, eaveHoldS, visitorCoat, visitAhead, BAG_MEET, bagSwapK, bagSlideK,
 } from '@/game/guests/rainGear'
 import { DOOR_GROUND, DOOR_STOPS, doorStandY } from '@/game/world/doorGround'
 import { dryAhead, type Weather } from '@/game/world/weather'
@@ -156,6 +156,27 @@ feature('沒帶傘進來、走的時候在下雨的客人（第 1764 項）', ()
       expect(umbFoldBeat(FOLD_S, newUmbPose()).open).toBe(1)
     })
     and('折疊傘不是透明塑膠傘（那是長傘）', () => { for (const id of ids) expect(foldOf(id)).not.toBe(VINYL) })
+  })
+  // (item 1764's second review: the bag had jumped from one side of them to the other in a frame, as the umbrella came out)
+  scenario('提著外帶袋子的客人：傘拿出來以前，先把袋子遞到另一隻手', ({ given, then, and }) => {
+    given('一個節拍的時鐘，每格 1/60 秒', (w) => { w.ts = Array.from({ length: 30 }, (_, i) => i / 60) })
+    then('兩手先一起移到身前，會合時才換手；換手那一刻傘還沒拿出來', () => {
+      expect(bagSwapK(0)).toBe(0)
+      expect(bagSwapK(BAG_MEET)).toBe(1)
+      expect(BAG_MEET).toBeLessThan(FOLD_AT)
+      expect(bagSlideK(BAG_MEET)).toBe(0)
+    })
+    and('傘拿到手時兩手已經分開，袋子也滑到另一隻手的定位', () => {
+      expect(bagSwapK(FOLD_AT)).toBe(0)
+      expect(bagSlideK(FOLD_AT)).toBe(1)
+    })
+    and('整段連著動：先靠近再分開，袋子只往前滑，沒有一格來回', (w) => {
+      const ks = (w.ts as number[]).map(bagSwapK), top = ks.indexOf(Math.max(...ks))
+      for (let i = 1; i <= top; i++) expect(ks[i]).toBeGreaterThanOrEqual(ks[i - 1])
+      for (let i = top + 1; i < ks.length; i++) expect(ks[i]).toBeLessThanOrEqual(ks[i - 1])
+      const ss = (w.ts as number[]).map(bagSlideK)
+      for (let i = 1; i < ss.length; i++) expect(ss[i]).toBeGreaterThanOrEqual(ss[i - 1])
+    })
   })
 })
 

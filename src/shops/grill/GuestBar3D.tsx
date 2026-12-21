@@ -2251,6 +2251,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const ga = v.gear
     if (!ga || v.fold === undefined) return
     v.fold += step
+    ga.swap = v.fold
     umbFoldBeat(v.fold, ga.pose)
     ga.umb = v.fold >= FOLD_AT ? v.foldC ?? 0 : -1
     if ((v.foldSaid ?? 0) < 1 && v.fold >= FOLD_AT + 0.15) {
@@ -6894,9 +6895,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 623: not while they're at the stand taking their umbrella: they fade once they've it in hand, open or furled)
         // (item 700: taken out just inside, and raining, not till it's opened out past the door)
         // (item 1764: nor while their folding one's coming out and opening)
+        // (its second review: one the rain caught out there, partly faded already, held as they are while it's opened, not shown whole again in
+        // a frame (their fade's time kept, not begun again))
         const atStand = (!!s.umbLeave && (s.umbIn || (!!s.outWet && (s.outT ?? 0) < umbOutS(true) - UMB_TAKE_S))) || (!!s.hookLeave && !!s.coatHung)
           || (!!s.foldOut && (s.foldT ?? 0) < FOLD_S)
-        if (atStand) s.fadeT = 0
+        if (atStand) { if (!s.late) s.fadeT = 0 }
         else if (lp.len - d < leaveFade) s.fadeT = (s.fadeT ?? 0) + dt
         s.fade = Math.max(0, Math.min(1, Math.max((lp.len - d) / leaveFade, 1 - (s.fadeT ?? 0) / FADE_S)))
         // (and if they've somehow not got out in all the time it can take, they're gone all the same)
@@ -8690,7 +8693,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             v.phase = 'wait'; v.t = 0
             // (item 1764's review: theirs put away at the door)
             v.fold = undefined; v.late = false
-            if (v.gear) v.gear.umb = -1
+            if (v.gear) { v.gear.umb = -1; v.gear.swap = undefined }
             // (item 1134: a word as they come up to the till (a rider's: the order they've come for), the cashier's answer a moment on)
             const hi = LINES[lang].takeoutHi(v.id, v.rider, v.order.by === 'call'), hearer = bagsIn() ? speakerOf(COUNTER_WHO[bagSeat()] || 'role:cashier') : null
             onSay?.('guest', hi, v.id)

@@ -12,7 +12,10 @@
 // held up over the head (the dumpster's lid lifted over it). The rain things' own shapes and materials (rainGear3D: useKasa, rainMats, warmed
 // as the page loads), plain meshes casting no shadow as a customer's umbrella's are: no program of their own. Faded with the figure as a
 // customer's is (item 1764's review), through its own copies of those materials (rainGear3D's gearFader, warmed as the page loads too): the
-// stock keeper's walk home at closing fades out along the front, in the rain.
+// stock keeper's walk home at closing fades out along the front, in the rain. On them only while it's in hand (item 1764's second review): put
+// back, nothing of it's under them for what measures them (FigureHit's box round them, the owner's stand-in's stride, his figure's chest);
+// where they are worked out from the part it's on, afresh each frame, not read off its own group (hidden while it's away, and so its matrices
+// kept as they were: scene/render/hiddenMatrices).
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -20,7 +23,7 @@ import { GEAR_SHOWN, OPEN_DROP, OPEN_R, ROD_TIP, gearFader, rainMats, useKasa } 
 import { UMB_COLOURS } from '@/game/guests/rainGear'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { tick } from '@/scene/kit/speed'
-import { OUT_RAIN, brollyStep, newBrolly, roomAt, type PropBox } from '@/game/staff/rainTrip'
+import { OUT_RAIN, brollyStep, newBrolly, roomAt, type Brolly, type BrollyAt, type PropBox } from '@/game/staff/rainTrip'
 
 /**
  * Where it rests in the figures' own frame (boss.py's base shape, every one of them alike: the head's crown at 1.06, its sides ±0.27, the ears
@@ -58,9 +61,23 @@ export type Carrier = {
   fade?: () => number
 }
 
-const INV = new THREE.Matrix4(), FINV = new THREE.Matrix4(), M = new THREE.Matrix4()
+const INV = new THREE.Matrix4(), FINV = new THREE.Matrix4(), M = new THREE.Matrix4(), F = new THREE.Matrix4(), C = new THREE.Matrix4()
 const AT = new THREE.Vector3(), TIP = new THREE.Vector3(), HAND = new THREE.Vector3(), V = new THREE.Vector3()
 const NONE: readonly PropBox[] = []
+/** (scratch: one mesh's bands as they're measured, measureProps) */
+const BANDS = new Map<number, PropBox>()
+/** (in development, for the probes: every one, in hand or not (`__brollies`): its group, in whose userData its state (`brolly`), the part it's on
+ * (`part`) and where that is this frame in the way in's frame (`at`)) */
+const BROLLIES = new Set<THREE.Group>()
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __brollies: BROLLIES })
+/** whether it's drawn, all it's under shown (a figure put away, upstairs, gone home, a stand-in hidden while his own figure's drawn, carries nothing) */
+const shown = (o: THREE.Object3D) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false; return true }
+/** none in hand: put back, and nothing of it on them */
+function putAway(follow: THREE.Object3D, b: Brolly) {
+  b.held = false; b.open = 0; b.wet = 0; b.back = 0
+  if (follow.parent) follow.removeFromParent()
+  follow.visible = false
+}
 
 /** the way in's frame (scene's look-door) in each scene, found once (looked for again only now and then while it isn't: the viewer's has none) */
 const DOORS = new WeakMap<THREE.Object3D, { o: THREE.Object3D | null; looked: number }>()
@@ -81,15 +98,15 @@ function measureProps(door: THREE.Object3D, inv: THREE.Matrix4, out: PropBox[]) 
       const m = q as THREE.Mesh, pos = m.isMesh ? m.geometry?.attributes?.position : undefined
       if (!pos) return
       M.multiplyMatrices(inv, m.matrixWorld)
-      const bands = new Map<number, PropBox>()
+      BANDS.clear()
       for (let i = 0; i < pos.count; i++) {
         V.fromBufferAttribute(pos, i).applyMatrix4(M)
         const k = Math.floor(V.y / BAND)
-        let b = bands.get(k)
-        if (!b) bands.set(k, (b = { x0: V.x, x1: V.x, z0: V.z, z1: V.z, y0: k * BAND, y1: (k + 1) * BAND }))
+        let b = BANDS.get(k)
+        if (!b) BANDS.set(k, (b = { x0: V.x, x1: V.x, z0: V.z, z1: V.z, y0: k * BAND, y1: (k + 1) * BAND }))
         else { b.x0 = Math.min(b.x0, V.x); b.x1 = Math.max(b.x1, V.x); b.z0 = Math.min(b.z0, V.z); b.z1 = Math.max(b.z1, V.z) }
       }
-      bands.forEach((b) => out.push(b))
+      BANDS.forEach((b) => out.push(b))
     })
   })
 }
@@ -114,34 +131,41 @@ export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carri
     for (const x of [rod, canopy]) { x.castShadow = false; x.userData.rainGear = true; x.raycast = NO_RAY }
     follow.visible = false
     const b = newBrolly()
-    // (for the probes: how it is, as it goes (game/staff/rainTrip's Brolly), and how far open the room round it lets it be)
-    if (import.meta.env.DEV) follow.userData.brolly = b
-    return { follow, anchor, tilt, pivot, rod, canopy, rodMat: m.rod, canopyMat: m.canopy[COLOUR], fader: gearFader(), b, props: [] as PropBox[] }
+    // (for the probes: how it is, as it goes (game/staff/rainTrip's Brolly), where they are, and how far open the room round it lets it be)
+    // (what each frame's step is told, the one kept and filled in, not a new one a frame)
+    const at: BrollyAt = { x: 0, y: 0, z: 0, rain: 0, room: 1, overhead: false }
+    if (import.meta.env.DEV) { follow.userData.brolly = b; follow.userData.at = at }
+    return { follow, anchor, tilt, pivot, rod, canopy, rodMat: m.rod, canopyMat: m.canopy[COLOUR], fader: gearFader(), b, at, props: [] as PropBox[] }
   }, [kasa])
   /** (ms) when the tall things out front were last measured (measureProps) */
   const measured = useRef(-Infinity)
-  useEffect(() => () => { u.follow.removeFromParent(); u.fader.dispose() }, [u])
+  useEffect(() => {
+    if (import.meta.env.DEV) BROLLIES.add(u.follow)
+    return () => { u.follow.removeFromParent(); u.fader.dispose(); if (import.meta.env.DEV) BROLLIES.delete(u.follow) }
+  }, [u])
   useFrame((_, dt0) => {
-    const dt = tick(dt0), now = performance.now(), { follow, anchor, tilt, pivot, b } = u
+    const dt = tick(dt0), now = performance.now(), { follow, anchor, tilt, pivot, b, at } = u
     const p = carry.on()
-    if (!p) { follow.visible = false; return }
-    if (follow.parent !== p) p.add(follow)
-    const door = doorOf(scene, now)
-    if (!door) { follow.visible = false; return }
-    // (at the chain's place in the part it's on: each one's own transform, composed)
+    // (nobody it's on, or they're not drawn: none in hand, nothing of it on them)
+    const door = p && shown(p) ? doorOf(scene, now) : null
+    if (!p || !door) { putAway(follow, b); return }
+    // (where they are this frame, in the way in's frame, and how far forward they're leant: the part it's on placed afresh (what's over it
+    // may have been hidden or kept still a while, its matrices then kept as they were: scene/render/hiddenMatrices), the chain's places (each
+    // one's own transform) composed onto it. Not read off its own group, hidden while it's not in hand and so kept as it was as much as
+    // SWEEP_MS (item 1764's second review: taken up as much as half a second late, at x2 more often than not out past the eave's edge))
+    p.updateWorldMatrix(true, false)
+    F.copy(p.matrixWorld)
     const chain = carry.chain?.()
     if (chain) {
-      follow.matrixAutoUpdate = false
-      follow.matrix.identity()
+      C.identity()
       for (let i = 0; i < chain.length; i++) {
         const c = chain[i]
-        if (c) follow.matrix.multiply(M.compose(c.position, c.quaternion, c.scale))
+        if (c) C.multiply(M.compose(c.position, c.quaternion, c.scale))
       }
-      follow.matrixWorldNeedsUpdate = true
+      F.multiply(C)
     }
-    // (where they are this frame, in the way in's frame, and how far forward they're leant: from the frame just drawn)
     INV.copy(door.matrixWorld).invert()
-    const e = follow.matrixWorld.elements
+    const e = F.elements
     AT.set(e[12], e[13], e[14]).applyMatrix4(INV)
     const ys = norm3(e, 4), zh = Math.hypot(e[8], e[10]) || 1
     const lean = Math.atan2((e[4] * e[8] + e[6] * e[10]) / (ys * zh), e[5] / ys)
@@ -150,35 +174,42 @@ export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carri
     let overhead = false
     const hands = b.held ? carry.hands?.() : undefined
     if (hands) {
-      FINV.copy(follow.matrixWorld).invert()
+      FINV.copy(F).invert()
       for (let i = 0; i < hands.length; i++) {
         const h = hands[i]
         if (h && HAND.setFromMatrixPosition(h.matrixWorld).applyMatrix4(FINV).y + by > RAISED) overhead = true
       }
     }
-    // (at the grip, its size the world's whatever the frame it's in: the bar's units' umbrella SHOULDER.size big, the body's squash undone;
-    // set each frame, shown or not, so its tip's place below is where it'd be drawn)
+    // (at the grip, its size the world's whatever the frame it's in: the bar's units' umbrella SHOULDER.size big, the body's squash undone)
     const back = Math.min(BACK_MOST, SHOULDER.back + Math.max(LEVEL * Math.max(0, lean), b.back * (BACK_MOST - SHOULDER.back)))
     const g = SHOULDER.grip, k = SHOULDER.size * norm3(door.matrixWorld.elements, 0)
     anchor.position.set(g[0] - (base ? base[0] : 0), g[1] - by, g[2] - (base ? base[2] : 0))
     anchor.scale.set(k / norm3(e, 0), k / ys, k / norm3(e, 8))
     tilt.rotation.set(-back, 0, SHOULDER.out)
-    // (the room round its canopy: its tip's place as drawn, how far its rim reaches all the way open and how low it comes)
+    // (the room round its canopy: its tip's place as it'll be drawn (the rod's tip, up its lean from the grip: worked out from the frame here,
+    // not read off its pivot, kept as it was while it's away), how far its rim reaches all the way open and how low it comes)
     let room = 1
     if (b.held || AT.z > 0) {
       if (b.held && now - measured.current > PROPS_MS) { measured.current = now; measureProps(door, INV, u.props) }
-      TIP.setFromMatrixPosition(pivot.matrixWorld).applyMatrix4(INV)
+      TIP.set(0, ROD_TIP, 0).applyEuler(tilt.rotation).multiply(anchor.scale).add(anchor.position).applyMatrix4(F).applyMatrix4(INV)
       const reach = (OPEN_R + OPEN_DROP * Math.sin(back)) * SHOULDER.size
       room = roomAt(TIP.x, TIP.z, TIP.y - Math.hypot(OPEN_R, OPEN_DROP) * SHOULDER.size, TIP.y, reach, b.held ? u.props : NONE)
     }
     const was = b.held
-    brollyStep(b, { x: AT.x, y: AT.y, z: AT.z, rain: OUT_RAIN.k, room, overhead }, dt)
-    if (import.meta.env.DEV) follow.userData.room = room
+    at.x = AT.x; at.y = AT.y; at.z = AT.z; at.rain = OUT_RAIN.k; at.room = room; at.overhead = overhead
+    brollyStep(b, at, dt)
+    if (import.meta.env.DEV) { follow.userData.room = room; follow.userData.part = p }
     // (taken up: the tall things' places measured afresh for this time out)
     if (b.held && !was) measured.current = -Infinity
+    // (on them only while it's in hand: it hung on them from the first, hidden, over the head (item 1764's second review), and FigureHit's box
+    // round them took it in, a quarter again as tall (the name over them as high over the head), as the owner's stand-in's stride and his
+    // figure's chest were measured with it)
+    if (!b.held) { if (follow.parent) follow.removeFromParent(); follow.visible = false; return }
+    if (follow.parent !== p) p.add(follow)
+    if (chain) { follow.matrixAutoUpdate = false; follow.matrix.copy(C); follow.matrixWorldNeedsUpdate = true }
     // (faded with them, through its own copies of the shared materials while they're fading: gearFader)
     const fade = carry.fade?.() ?? 1
-    follow.visible = b.held && fade > GEAR_SHOWN
+    follow.visible = fade > GEAR_SHOWN
     if (follow.visible) {
       const rm = u.fader.mat(u.rodMat, fade), cm = u.fader.mat(u.canopyMat, fade)
       if (u.rod.material !== rm) u.rod.material = rm

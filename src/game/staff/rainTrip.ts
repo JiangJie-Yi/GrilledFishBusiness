@@ -4,7 +4,8 @@
 // eave (all the way by its edge), furled again as they come back under it, put back as they step in at the door; by where they are and how
 // hard it's raining, never by what they're out for (scene/people/heldUmbrella draws it on their figures). And how far open it can be where
 // something stands in its way: the shop's wall, a tall thing out front (the stone lantern, the door's bamboo, the menu board), what's held up
-// over the head (the dumpster's lid). Pure.
+// over the head (the dumpster's lid). Pure, but for OUT_RAIN (the last below): how hard it's raining out front this frame, told each frame by
+// the owner's figure for all of them, which can't reach the shop's.
 //
 // The way in's own frame and units (shops/grill/bar's doorAt, half the world's: scene's look-door): `x` along the front, `z` out to the
 // street, `y` up from the shop's floor.
