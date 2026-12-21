@@ -145,17 +145,39 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     if (daySum) saveProgress('close')
   }, [daySum])
   // (item 1789: in development, the dev server's own loading the page again whole (a merge's burst of files, a hot update run on up through
-  // its importers, a model changed under it: vite.config's wholeOnBurst) goes on from this moment, as a lost 3D view's does (AppCanvas),
-  // this tab's only and marked as the code's (`dev`). It went back to the last day's end as the player's own reload does (item 1671), and a
-  // merge while the game was open undid the night being played)
+  // its importers, a model changed under it: vite.config's wholeOnBurst; the server restarted, its config changed in a merge) goes on from
+  // this moment, as a lost 3D view's does (AppCanvas), this tab's only and marked as the code's (`dev`). It went back to the last day's end
+  // as the player's own reload does (item 1671), and a merge while the game was open undid the night being played)
   useEffect(() => {
     const hot = import.meta.hot
     if (!hot) return
+    let leaving = false, every = 0
     const keepNow = () => {
+      if (leaving) return
       try { sessionStorage.setItem(RESUME_KEY, keptForResume({ ...resumeRef.current(), parts: partsNow('close', GAME_KEY), dev: true }, Date.now())) } catch { /* (not kept) */ }
     }
-    hot.on('vite:beforeFullReload', keepNow)
-    return () => hot.off('vite:beforeFullReload', keepNow)
+    // (another page's html changed loads this one again only as Vite's own test has it: none of the editor's, the back office's)
+    const reloading = (p?: { path?: string }) => {
+      if (p?.path?.endsWith('.html')) {
+        const page = decodeURI(location.pathname), at = import.meta.env.BASE_URL + p.path.slice(1)
+        if (page !== at && p.path !== '/index.html' && !(page.endsWith('/') && page + 'index.html' === at)) return
+      }
+      keepNow()
+    }
+    // (the dev server gone (restarted: its config changed in a merge): the page loads itself again once it's back, the game going on till
+    // then; kept every few seconds meanwhile. Not as the page is left (the player's own reload, its socket closed under it): that one goes
+    // back to the save point, as ever)
+    const lost = () => { keepNow(); window.clearInterval(every); every = window.setInterval(keepNow, 3000) }
+    const leave = () => { leaving = true }
+    window.addEventListener('beforeunload', leave)
+    hot.on('vite:beforeFullReload', reloading)
+    hot.on('vite:ws:disconnect', lost)
+    return () => {
+      window.removeEventListener('beforeunload', leave)
+      window.clearInterval(every)
+      hot.off('vite:beforeFullReload', reloading)
+      hot.off('vite:ws:disconnect', lost)
+    }
   }, [])
   const lostTimer = useRef(0)
   // (brought back after it was lost, or a visit going on from the last (item 1480): said so, once; the last with the day and the time. Said
