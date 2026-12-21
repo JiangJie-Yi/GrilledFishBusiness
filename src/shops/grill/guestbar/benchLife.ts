@@ -75,6 +75,8 @@ function talking(id: number) {
   for (const p of S.pairs.values()) if ((p.a === id || p.b === id) && chatting(p)) return true
   return false
 }
+/** (item 1800) whether `id`'s sat there with nothing on: awake, not in the middle of a talk (so they may look up at the TV: roasting/tvRound) */
+export const benchFree = (id: number) => sat(id) && !busy(id) && !talking(id)
 /** a friend of `id`'s sat awake beside them, or -1 */
 function friendAwake(id: number) {
   for (const p of S.pairs.values()) {

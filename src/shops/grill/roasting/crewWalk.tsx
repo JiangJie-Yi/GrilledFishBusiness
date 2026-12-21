@@ -788,7 +788,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
             if (qs.q.look && qs.q.lookSeq !== qs.looked) {
               qs.looked = qs.q.lookSeq
               const g = STAFF_GAZE.get(id), nowMs = performance.now(), mine = qs.gaze
-              if (!g || g === mine || nowMs >= g.until) {
+              if (!g || g === mine || g.up !== undefined || nowMs >= g.until) {
                 lookPoint(scene, qs.q.look, o, qs.q.lookSeq % 2 ? 1 : -1, LOOK_TO)
                 qs.lx = LOOK_TO.x; qs.lz = LOOK_TO.z; mine.from = nowMs
                 mine.until = nowMs + ((qs.q.lookLen - qs.q.lookT) / Math.max(0.25, GAME_SPEED.value)) * 1000 + 100

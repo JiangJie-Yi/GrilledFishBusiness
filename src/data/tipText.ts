@@ -487,6 +487,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   午間新聞: ['昼のニュース', 'Midday news'],
   '營業時自己開著，整點插播明天的天氣': ['営業中はつけたまま、毎正時に明日の天気', 'On while open; weather on the hour'],
   營業時自己會打開: ['営業中は自動でつく', "Comes on by itself while the shop's open"],
+  // (item 1800: what it does for those who watch it: game/world/tvWatch's tvSays)
+  '客人抬頭看的時候，耐心只掉一半': ['客が見ている間は我慢の減りが半分', 'Watching it, customers lose patience half as fast'],
+  '開著的話，客人會看，看的時候耐心只掉一半': ['つければ客が見る。見ている間は我慢の減りが半分', 'On, customers watch it and lose patience half as fast'],
   左鍵打開: ['左クリックでつける', 'Left-click to turn it on'],
   料理節目: ['料理番組', 'Cooking show'],
   海洋紀錄片: ['海のドキュメンタリー', 'Ocean documentary'],
@@ -576,6 +579,8 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^使用中：(.+)在洗澡$/, (m) => `使用中：${m[1]}が入浴中`, (m) => `Occupied: ${m[1]} is in the bath`],
   [/^(.+)在裡面：「有人喔，馬上好。」$/, (m) => `${m[1]}（中から）：「入ってます、すぐ出ます。」`, (m) => `${m[1]}, from inside: "Someone's in. Won't be long."`],
   [/^剩 (\d+)\/(\d+)$/, (m) => `残り ${m[1]}/${m[2]}`, (m) => `${m[1]}/${m[2]} left`],
+  // (item 1800: how many of the customers are watching the TV over the way in, and what it does for them: tvSays)
+  [/^(\d+) 位客人在看，耐心只掉一半$/, (m) => `${m[1]}人が見ている（我慢の減りが半分）`, (m) => `${m[1]} watching: patience lost half as fast`],
   // (the television's channel (item 660): its number, and what's on, looked up as a name is)
   [/^第 (\d+) 台：(.+)$/, (m) => `${m[1]}チャンネル：${TIP_TEXT[m[2]]?.[0] ?? m[2]}`, (m) => `Channel ${m[1]}: ${TIP_TEXT[m[2]]?.[1] ?? m[2]}`],
   [/^點一下抽一張$/, () => 'クリックで1枚取る', () => 'Click to take one'],
