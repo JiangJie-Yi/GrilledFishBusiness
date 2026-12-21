@@ -8,11 +8,11 @@ import { startingSupplies, supplyName } from '@/game/stock/supplies'
 import { stockerChore } from '@/game/stock/stocker'
 import { binOf, emptyBins, TAKES, toss } from '@/game/service/bins'
 import {
-  GROPE_S, PULL_REACH, PULL_S, PULL_TUG, STEP_S, TOSS_S, beatStart, errandLength, pullSlide, pullTurn, stackDrop, waterBeat, waterBeats, type WaterRun,
+  GROPE_S, PULL_REACH, PULL_S, PULL_TUG, STEP_S, TOSS_S, beatStart, cupFull, errandLength, pullSlide, pullTurn, stackDrop, waterBeat, waterBeats, type WaterRun,
 } from '@/game/guests/waterErrand'
 import { WATER_DRINK, WATER_DRY_GO, WATER_FILL, WATER_TURN } from '@/game/guests/waterTimes'
 import {
-  BAG_BEATS, BAG_IN_AT, BAG_OUT_AT, BAG_S, DROP_AT, FEED_BEATS, FEED_S, LANDED_AT, bagBendAt, beatOf, capOffAt, feedingAt,
+  BAG_BEATS, BAG_IN_AT, BAG_OUT_AT, BAG_S, DROP_AT, FEED_BEATS, FEED_S, LANDED_AT, bagBendAt, beatOf, capOffAt, feedUpAt, feedingAt,
 } from '@/game/staff/cupChores'
 import { tipIn } from '@/data/tipText'
 import { feature, scenario } from './bdd'
@@ -114,6 +114,30 @@ feature('客人去裝水的動作順序（第 1792 項）', () => {
     then('只有摸', () => { expect(waterBeats(run({ cup: false })).map(([b]) => b)).toEqual(['grope']) })
     and('時間', () => { expect(errandLength(run({ cup: false }))).toBe(GROPE_S) })
   })
+  scenario('杯子裡看得到水：接水時升上來，站著喝的喝完就空，帶回座位的滿著走', ({ then, and }) => {
+    const at = (r: WaterRun, beat: 'pull' | 'toTaps' | 'pour' | 'dry' | 'drink' | 'turn' | 'toBin' | 'toss', k: number) => {
+      const b = beatStart(r, beat); expect(b).toBeGreaterThanOrEqual(0)
+      return cupFull(b + k * waterBeat(b + 1e-6, r).len, r)
+    }
+    then('剛抽出來、走去水龍頭：空的', () => { expect(at(run({}), 'pull', 0.9)).toBe(0); expect(at(run({}), 'toTaps', 0.5)).toBe(0) })
+    and('水龍頭開著，一路往上升，到接完剛好滿', () => {
+      let was = -1
+      for (let k = 0; k < 1; k += 0.05) { const v = at(run({}), 'pour', k); expect(v).toBeGreaterThan(was); was = v }
+      expect(at(run({}), 'pour', 0.999)).toBeGreaterThan(0.99)
+    })
+    and('站著喝：一開始是滿的，喝完空了才走去回收桶', () => {
+      expect(at(run({}), 'drink', 0)).toBe(1); expect(at(run({}), 'drink', 0.5)).toBeLessThan(0.7); expect(at(run({}), 'drink', 0.9)).toBe(0)
+      expect(at(run({}), 'toBin', 0.5)).toBe(0); expect(at(run({}), 'toss', 0.1)).toBe(0)
+    })
+    and('帶回座位：轉身時滿的，走的時候也是', () => {
+      const r = run({ keep: true })
+      expect(at(r, 'turn', 0.5)).toBe(1); expect(cupFull(errandLength(r) + 0.01, r)).toBe(1)
+    })
+    and('水龍頭沒水、杯管沒杯子：從頭到尾都沒有水', () => {
+      for (const r of [run({ dry: true }), run({ dry: true, keep: true }), run({ cup: false })]) for (let t = 0; t < 9; t += 0.1) expect(cupFull(t, r)).toBe(0)
+    })
+    and('不會一下跳很多', () => { for (const r of [run({}), run({ keep: true })]) for (let t = 0; t < errandLength(r); t += 1 / 60) expect(Math.abs(cupFull(t + 1 / 60, r) - cupFull(t, r))).toBeLessThan(0.05) })
+  })
   scenario('知道沒水是在按水龍頭那一刻：之前的順序不受影響', ({ then }) => {
     then('裝水開始前，有水沒水是同一拍', () => {
       for (const t of [0, PULL_S / 2, PULL_S + STEP_S / 2]) expect(waterBeat(t, run({})).beat).toBe(waterBeat(t, run({ dry: true })).beat)
@@ -163,6 +187,11 @@ feature('倉儲補紙杯、收紙杯回收桶的動作順序（第 1792 項）',
       expect(feedingAt(LANDED_AT)).toBe(-1)
     })
     and('一路往下，不會倒退', () => { let was = -1; for (const t of steps(DROP_AT, LANDED_AT - 0.01)) { const f = feedingAt(t); expect(f).toBeGreaterThanOrEqual(was); was = f } })
+    and('杯管在回收桶上方，蓋子打開的整段時間他都墊著腳，做完腳跟放下', () => {
+      expect(feedUpAt(0)).toBe(0); expect(feedUpAt(FEED_S)).toBe(0)
+      for (const t of steps(0, FEED_S - 0.01)) if (capOffAt(t) > 0) expect(feedUpAt(t)).toBe(1)
+      for (const t of steps(0, FEED_S - 0.01)) expect(Math.abs(feedUpAt(t + 0.01) - feedUpAt(t))).toBeLessThan(0.1)
+    })
     and('蓋子開、蓋都是連續的，不會一下跳開', () => { for (const t of steps(0, FEED_S - 0.01)) expect(Math.abs(capOffAt(t + 0.01) - capOffAt(t))).toBeLessThan(0.1) })
     and('整套動作的時間是每一拍加起來', () => { expect(FEED_S).toBeCloseTo(FEED_BEATS.reduce((n, [, l]) => n + l, 0), 9) })
   })

@@ -55,7 +55,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '洗碗、煮飯、沖馬桶、洗手的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗いの水はみなここを通る', 'The washing up, the rice, the toilets and hand washing all run through it'],
   '冷、溫、熱水，客人自己裝水喝': ['冷水・温水・熱湯、お客さんがセルフで水を汲んで飲む', 'Cold, warm and hot: customers help themselves to a cup'],
   // (item 1792: the paper cups now, on the wall to its right; the stand's for the shop's own; the tube and the bin (their counts: SHAPES))
-  '紙杯在右邊牆上，喝完丟左邊的回收桶': ['紙コップは右の壁に、飲んだら左の回収箱へ', 'Paper cups on the wall to the right, empties in the bin on the left'],
+  '紙杯在左邊牆上，喝完丟下面的回收桶': ['紙コップは左の壁に、飲んだら下の回収箱へ', 'Paper cups on the wall to the left, empties in the bin under them'],
   紙杯架: ['紙コップホルダー', 'Paper cup dispenser'],
   紙杯回收桶: ['紙コップ回収箱', 'Paper cup bin'],
   倉儲正在補紙杯: ['倉庫係が紙コップを補充中', 'The stock keeper is filling it'],
@@ -71,6 +71,23 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '只喝過水的紙杯，資源回收': ['水を飲んだだけの紙コップ、資源ごみ', 'Paper cups used only for water: recycled'],
   // (item 1777: its 20 litre bottle (how much is left, the spares: SHAPES), run dry, being changed)
   沒水了: ['水切れ', 'Out of water'],
+  // (item 1807: its taps and its bottle worked at a click: data/waterLines' SERVE_WHY, decor/waterDispenser)
+  桶裝水: ['ウォーターボトル', 'Water bottle'],
+  // (item 1810: the stock room's rack of spares: dining/jugRack)
+  備用桶裝水: ['予備のウォーターボトル', 'Spare water bottles'],
+  '沒有備用桶了：點一下訂水': ['予備のボトルなし：クリックで注文', 'None left: click to order more'],
+  熱水: ['お湯', 'Hot water'],
+  溫水: ['ぬるま湯', 'Warm water'],
+  冷水: ['冷たい水', 'Cold water'],
+  '點出水口裝水，點水桶會咕嚕冒泡': ['蛇口をクリックで水を注ぐ、ボトルをクリックで泡がぼこぼこ', 'Click a tap to fill a cup, the bottle to make it glug'],
+  '點一下：搖一搖，咕嚕咕嚕': ['クリックで揺らす、ぼこぼこ', 'Click to rock it and hear it glug'],
+  '點一下：裝一杯，端給長凳上等最久的客人': ['クリックで1杯、ベンチで一番長く待つお客さんへ', "Click to fill a cup for whoever's waited longest on the bench"],
+  '點一下：裝一杯，老闆自己喝': ['クリックで1杯、大将が自分で飲む', 'Click to fill a cup: the boss drinks it himself'],
+  '這一杯還沒好，等一下': ['まだ注いでいるところ', 'This cup is still on its way'],
+  '紙杯沒了：先點牆上的杯管補一條': ['紙コップ切れ：壁のホルダーをクリックで補充', 'Out of cups: click the tube on the wall to refill it'],
+  '紙杯沒了，也沒有備用：到庫存補貨': ['紙コップも予備もなし：在庫から補充', 'Out of cups and no spares: restock them'],
+  '沒水了：先點上面的水桶換一桶': ['水切れ：上のボトルをクリックで交換', 'Out of water: click the bottle on top to change it'],
+  '沒水了，也沒有備用桶：到庫存補貨': ['水切れ、予備のボトルもなし：在庫から補充', 'Out of water and no spare bottle: restock them'],
   倉儲正在換桶: ['倉庫係がボトルを交換中', 'The stock keeper is changing the bottle'],
   點一下換上備用桶: ['クリックで予備のボトルに交換', 'Click to put a spare bottle on'],
   '沒有備用桶：到庫存補貨': ['予備のボトルなし：在庫から補充', 'No spare bottles: restock them'],
@@ -557,8 +574,10 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^水費 ((?:NT\$|¥|US\$)-?[\d.,]+)$/, (m) => `水道代 ${m[1]}`, (m) => `Water bill: ${m[1]}`],
   [/^表上 ([\d.]+) 立方公尺$/, (m) => `メーター ${m[1]} m³`, (m) => `Meter: ${m[1]} m³`],
   // (item 1777: the water dispenser's bottle, how much is left in it, the spares, the cups still in its tank once it's dry)
+  [/^今晚 (-?\d+) 度，最想喝(熱|溫|冰)的$/, (m) => `今夜は ${m[1]} 度、飲みたいのは${{ 熱: 'お湯', 溫: 'ぬるま湯', 冰: '冷たい水' }[m[2] as '熱']}`, (m) => `${m[1]}°C tonight: ${{ 熱: 'hot', 溫: 'warm', 冰: 'cold' }[m[2] as '熱']} goes down best`],
   [/^桶裝水 ([\d.]+) \/ (\d+) 公升$/, (m) => `ボトル ${m[1]} / ${m[2]} L`, (m) => `Water bottle: ${m[1]} / ${m[2]} L`],
   [/^備用 (\d+) 桶$/, (m) => `予備 ${m[1]} 本`, (m) => `${m[1]} spare`],
+  [/^空桶 (\d+) 個，下次送水時收走$/, (m) => `空ボトル ${m[1]} 本（次の配達で回収）`, (m) => `${m[1]} empty, taken away with the next delivery`],
   [/^機內還剩 (\d+) 杯$/, (m) => `本体に残り ${m[1]} 杯`, (m) => `${m[1]} cups left in it`],
   // (item 1792: the paper cups' tube, how many are left in it and the spare sleeves; their bin, how many are in it)
   [/^杯管裡 (\d+) \/ (\d+) 個$/, (m) => `ホルダーに ${m[1]} / ${m[2]} 個`, (m) => `${m[1]} / ${m[2]} cups in the tube`],

@@ -4,6 +4,7 @@
 import type { Lang } from './i18n'
 
 type Lines = Record<Lang, readonly string[]>
+export type SayLines = Lines
 /** a customer at the dispenser, nothing coming out of its tap */
 export const WATER_DRY: Lines = {
   zh: ['咦，沒水了？', '飲水機沒水了耶。', '按了半天，一滴都沒有…', '水好像用完了，等一下再來。'],
@@ -54,4 +55,59 @@ export const CUP_BIN_GO: Lines = {
   zh: ['紙杯回收桶滿了，我去收。', '回收的紙杯拿去倉庫。'],
   ja: ['紙コップの回収箱がいっぱいだ。片付けてくる。', '使ったコップを倉庫に持っていく。'],
   en: ["The cup bin's full. I'll take it out.", 'Taking the used cups to the stock room.'],
+}
+
+// (item 1807, the owner's 「我要能夠互動觸發」) A cup filled by the owner at the dispenser (game/service/waterServe): why a tap gives none just
+// now (the pointer's tag: Chinese here, data/tipText has it in the others), the one on the bench it's brought to, and the owner drinking it
+export type ServeTap = 'hot' | 'warm' | 'cold'
+export const SERVE_WHY = {
+  busy: '這一杯還沒好，等一下',
+  swap: '倉儲正在換桶',
+  cups: '紙杯沒了：先點牆上的杯管補一條',
+  cupsNone: '紙杯沒了，也沒有備用：到庫存補貨',
+  dry: '沒水了：先點上面的水桶換一桶',
+  dryNone: '沒水了，也沒有備用桶：到庫存補貨',
+} as const
+/** a customer waiting on the bench, handed a cup: the night's best one for them, or any */
+export const SERVE_THANKS: { best: Record<ServeTap, Lines>; any: Lines } = {
+  best: {
+    hot: {
+      zh: ['好暖，謝謝老闆！', '天這麼冷，熱水最好了。', '手都暖起來了，謝謝。'],
+      ja: ['あったかい。大将、ありがとう！', 'この寒さにはお湯が一番だね。', '手まで温まるよ。ありがとう。'],
+      en: ['So warm. Thanks, boss!', 'Hot water, just the thing on a night like this.', "My hands are warm again. Thank you."],
+    },
+    warm: {
+      zh: ['溫溫的剛剛好，謝謝老闆。', '謝謝，喝起來真舒服。'],
+      ja: ['ちょうどいい温かさ。大将、ありがとう。', 'ありがとう。飲みやすいね。'],
+      en: ['Just the right warmth. Thanks, boss.', 'Thank you, that goes down easy.'],
+    },
+    cold: {
+      zh: ['冰冰的，活過來了！', '熱死了，謝謝老闆！', '哇，好涼，謝謝。'],
+      ja: ['冷たい！生き返るよ！', '暑かったんだ。大将、ありがとう！', 'うわ、冷たくておいしい。ありがとう。'],
+      en: ["Ice cold. I'm alive again!", 'It was so hot out. Thanks, boss!', "Ooh, that's cool. Thank you."],
+    },
+  },
+  any: {
+    zh: ['謝謝老闆，那我再等一下。', '還有水喝，真周到。', '謝謝，剛好口渴。'],
+    ja: ['大将、ありがとう。もう少し待つよ。', '水まで出してくれるとは。気が利くね。', 'ありがとう。ちょうど喉が渇いてた。'],
+    en: ["Thanks, boss. I'll wait a bit longer.", 'Even a cup of water. How thoughtful.', 'Thank you, I was just getting thirsty.'],
+  },
+}
+/** the owner, nobody waiting: his own cup */
+export const OWNER_SIP: Record<ServeTap, Lines> = {
+  hot: {
+    zh: ['呼…燙燙燙。', '喝口熱的，再上。'],
+    ja: ['ふう…あちち。', '熱いのを一口。さて、もうひと頑張り。'],
+    en: ['Phew... hot, hot, hot.', 'A sip of something hot, then back to it.'],
+  },
+  warm: {
+    zh: ['嗯，潤潤喉。', '喝口水，再上。'],
+    ja: ['うん、喉が潤う。', '水を一口。さて、もうひと頑張り。'],
+    en: ["Mm, that's better.", 'A sip of water, then back to it.'],
+  },
+  cold: {
+    zh: ['哈…冰得剛剛好！', '站了一天爐子，這杯最對味。'],
+    ja: ['はぁ…冷たくて最高！', '一日炉の前だと、この一杯がたまらない。'],
+    en: ['Ahh... nice and cold!', 'A day by the grill, and nothing beats this.'],
+  },
 }

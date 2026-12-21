@@ -3,6 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
+import { warmLater } from '@/scene/render/Prewarm'
+import { inkModel } from '@/scene/render/inkHull'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { paused, tick } from '@/scene/kit/speed'
@@ -20,7 +22,7 @@ import { DISP_SCALE, useJugShapes } from './waterDispenser'
 
 /**
  * (item 1792, the owner's 「飲水機細節再多一些，然後杯子要像台灣小吃那樣，從牆壁上取。」) The water dispenser's paper cups, as a Taiwanese
- * 小吃店 has them: a clear tube on the wall to the right of the dispenser's cup stand, the cups in it mouth down and nested, the bottom one's rim
+ * 小吃店 has them: a clear tube on the wall to the dispenser's left, over its bin (to its right till item 1808, the owner's 「紙杯架位移」), the cups in it mouth down and nested, the bottom one's rim
  * on the grey collar's lip at its foot (game/service/paperCups: how many there are). A customer up for water (GuestBar3D's 'water' errand,
  * game/guests/waterErrand) puts a hand up to its foot and tugs the bottom one out (PAPER_CUPS.slide: it gives a little, then comes free), and
  * the rest drop onto the lip a step and settle (stackDrop); fills it at the taps; drinks it there and drops it in the bin beside the
@@ -40,11 +42,11 @@ export const SLEEVE_HALF = SLEEVE_LEN / 2
  * full (to 4 cm under the rim) */
 export const CUP_BIN_H = 0.36
 const BIN_H = CUP_BIN_H, HEAP_Y = 0.032, HEAP_RISE = BIN_H - 0.04 - (HEAP_Y + 0.03)
-/** where a customer stands to the tube (the dispenser's side of it, out past the cup stand's corner, its foot a reach before them) and to the
- * bin (out in front of it, to its right), in each one's frame */
-export const TUBE_STAND: [number, number, number] = [0.08, 0, 0.44], BIN_STAND: [number, number, number] = [0.05, 0, 0.405]
-/** where the stock keeper stands to them (square before each) */
-export const TUBE_KEEP: [number, number, number] = [0.07, 0, 0.46], BIN_KEEP: [number, number, number] = [0, 0, 0.38]
+/** where a customer stands to the tube (item 1808: out in front of the bin under it, a little to its right: up on their toes, a hand out over
+ * the bin to its foot) and to the bin (the same place), in each one's frame */
+export const TUBE_STAND: [number, number, number] = [0.05, 0, 0.703], BIN_STAND: [number, number, number] = [0.05, 0, 0.405]
+/** where the stock keeper stands to them (square before each; at the tube closer in over the bin, leant and up on his toes: guestbar/stocker) */
+export const TUBE_KEEP: [number, number, number] = [0.05, 0, 0.64], BIN_KEEP: [number, number, number] = [0, 0, 0.38]
 /** (the stock keeper's sleeve) its middle over the tube's top as it's let go into it, and how long the cups take to slide down (s) */
 export const SLEEVE_START = TUBE_Y1 + SLEEVE_LEN / 2 - 0.03
 /** the tube's cap: its middle (its skirt's), and how far up and out it's lifted off (its frame's metres) */
@@ -61,6 +63,57 @@ const toon = (name: string) => { const m = new THREE.MeshToonMaterial({ color: '
 export const PAPER_MAT = toon('PaperCupPaper')
 export const STACK_MAT = toon('PaperCupStack')
 const TUBE_STACK_MAT = toon('PaperCupStackTube')
+/** (blender/cuptube.py) the inside of a cup: its floor's and its lip's heights, its radius at each (a straight taper between them) */
+const IN_Y0 = 0.007, IN_Y1 = 0.0832, IN_R0 = 0.0251, IN_R1 = 0.0366
+/** how far up the inside the water stands: in one only just begun, in a full one (a finger's breadth under the lip) */
+const WET_LOW = 0.08, WET_FULL = 0.8
+/** the water's surface in a cup: as many-sided as the cup (twelve, its corners in line with the cup's), a unit across its radius, filled in
+ * rungs across it (no fan from its middle); looked down on */
+const WET_GEO = (() => {
+  const n = 12, pos: number[] = [], uv: number[] = [], up: number[] = [], index: number[] = []
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a)
+    pos.push(x, 0, z); uv.push(0.5 + x / 2, 0.5 - z / 2); up.push(0, 1, 0)
+  }
+  index.push(0, n - 1, 1)
+  for (let i = 1; i < n / 2 - 1; i++) index.push(i, n - i, i + 1, i + 1, n - i, n - i - 1)
+  index.push(n / 2 - 1, n / 2 + 1, n / 2)
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(index)
+  return g
+})()
+/** its look, painted: the paper's floor pale blue through it, deeper by the wall, its edge a bright line drawn up the paper, the shop's light
+ * on it (two slanted panes at one side, a thin crescent at the other) */
+const WET_MAT = (() => {
+  const m = toon('PaperCupWater')
+  if (typeof document === 'undefined') return m
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const g = c.getContext('2d')!
+  const deep = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+  deep.addColorStop(0, '#d6edf6')
+  deep.addColorStop(0.55, '#b7deee')
+  deep.addColorStop(0.92, '#83bfd9')
+  g.fillStyle = deep
+  g.fillRect(0, 0, 128, 128)
+  g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 3
+  g.beginPath(); g.arc(64, 64, 57, 0, Math.PI * 2); g.stroke()
+  g.fillStyle = 'rgba(255,255,255,0.92)'
+  for (const [x, w, h] of [[36, 13, 30], [54, 6, 24]] as const) {
+    g.beginPath(); g.moveTo(x, 30); g.lineTo(x + w, 27); g.lineTo(x + w - 5, 27 + h); g.lineTo(x - 5, 30 + h); g.closePath(); g.fill()
+  }
+  g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 4; g.lineCap = 'round'
+  g.beginPath(); g.arc(64, 64, 43, 0.1 * Math.PI, 0.38 * Math.PI); g.stroke()
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  m.map = tex
+  return m
+})()
+// (drawn first mid-business, in a customer's hand: its picture up on the card with the page's loading)
+if (typeof document !== 'undefined') warmLater(new THREE.Mesh(WET_GEO, WET_MAT))
 export type CupLooks = { cup: THREE.BufferGeometry; stack: THREE.BufferGeometry; sleeve: THREE.BufferGeometry }
 let LOOKS: CupLooks | null = null
 /** the cup's, the stack's and the sleeve's shapes out of the loaded model (once; the materials given their pictures then), or null: no model */
@@ -315,15 +368,36 @@ export function CupBin() {
   )
 }
 
-/** a paper cup of water in a customer's hand or at their place (its metres at the dispenser's size), its foot at the origin, mouth up */
-export const HeldCup = memo(function HeldCup() {
+/** the water in a cup (the cup's own frame: its foot at the origin, mouth up): its surface as high as `full` says (0 none .. 1), as wide as
+ * the cup is there; asked each frame, moved only as it changes */
+function CupWater({ full }: { full: () => number }) {
+  const o = useRef<THREE.Mesh>(null), was = useRef(-1)
+  useFrame(() => {
+    const m = o.current, v = full()
+    if (!m || v === was.current) return
+    was.current = v
+    m.visible = v > 0.01
+    if (!m.visible) return
+    const k = WET_LOW + (WET_FULL - WET_LOW) * Math.min(1, v), r = (IN_R0 + (IN_R1 - IN_R0) * k) * 0.996
+    m.position.y = IN_Y0 + (IN_Y1 - IN_Y0) * k
+    m.scale.set(r, 1, r)
+  })
+  return <mesh ref={o} name="cup-water" geometry={WET_GEO} material={WET_MAT} raycast={noHit} visible={false} />
+}
+/** the shop's ink round a cup out of the tube (its own metres, about the dispenser's own line's): white paper on the place's cream paper, by a
+ * plate and chopsticks that have theirs, its rim and sides were lost in it */
+const CUP_INK = 0.0016
+const inkCup = (m: THREE.Mesh | null) => { if (m) inkModel(m, undefined, { width: CUP_INK, weld: true }) }
+/** a paper cup of water in a customer's hand or at their place (its metres at the dispenser's size), its foot at the origin, mouth up; as much
+ * in it as `full` says (0..1) */
+export const HeldCup = memo(function HeldCup({ full }: { full: () => number }) {
   const looks = useCupLooks()
   if (!looks) return null
-  return <group scale={DISP_SCALE}><mesh geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /></group>
+  return <group scale={DISP_SCALE}><mesh ref={inkCup} geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /><CupWater full={full} /></group>
 })
 /** the cup just pulled out of the tube, in the hand: turned over from mouth down (as it came out) to mouth up, about its middle, as `turn`
- * says (0 down .. 1 up) */
-export const PulledCup = memo(function PulledCup({ turn }: { turn: () => number }) {
+ * says (0 down .. 1 up); then as much water in it as `full` says */
+export const PulledCup = memo(function PulledCup({ turn, full }: { turn: () => number; full: () => number }) {
   const looks = useCupLooks()
   const o = useRef<THREE.Group>(null)
   useFrame(() => {
@@ -335,7 +409,7 @@ export const PulledCup = memo(function PulledCup({ turn }: { turn: () => number 
   if (!looks) return null
   return (
     <group scale={DISP_SCALE}>
-      <group position-y={CUP_H / 2}><group ref={o}><mesh geometry={looks.cup} material={PAPER_MAT} raycast={noHit} position-y={-CUP_H / 2} /></group></group>
+      <group position-y={CUP_H / 2}><group ref={o}><group position-y={-CUP_H / 2}><mesh ref={inkCup} geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /><CupWater full={full} /></group></group></group>
     </group>
   )
 })

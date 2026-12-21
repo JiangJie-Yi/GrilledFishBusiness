@@ -411,6 +411,9 @@ PIECES_JA['紙杯架'] = '紙コップホルダー'
 PIECES_EN['紙杯架'] = 'Paper cup dispenser'
 PIECES_JA['紙杯回收桶'] = '紙コップ回収箱'
 PIECES_EN['紙杯回收桶'] = 'Paper cup bin'
+// (item 1810) the stock room's rack for the dispenser's spare bottles
+PIECES_JA['水桶架'] = 'ボトルラック'
+PIECES_EN['水桶架'] = 'Bottle rack'
 // (item 1395: the wall TV in the stock room, the front door's camera's picture on it)
 PIECES_JA['倉庫電視'] = '倉庫のテレビ'
 PIECES_EN['倉庫電視'] = 'Stock room TV'

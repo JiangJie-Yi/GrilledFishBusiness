@@ -84,3 +84,54 @@ export function jugSetSound(at: THREE.Vector3, full: boolean) {
   k.connect(lp).connect(o); k.start(t)
   bloop(a, o, t, full ? 95 : 310, full ? 70 : 260, full ? 0.14 : 0.2, full ? 0.7 : 0.45)
 }
+
+/** (item 1807) how each tap's water sounds running into a paper cup: cold thin and bright, warm between, hot low and soft (hot water runs
+ * duller, its bubbles bigger) with a breath of steam: the band's middle as the cup's empty and as it's full (the air left in it shorter, its
+ * note up), how wide, how loud */
+const POUR = { cold: { from: 1900, to: 4200, q: 1.5, gain: 0.8 }, warm: { from: 1250, to: 2700, q: 1.3, gain: 0.95 }, hot: { from: 720, to: 1500, q: 1.1, gain: 1.25 } } as const
+/** water running from a tap into a cup, `len` seconds of it */
+export function tapPourSound(at: THREE.Vector3, tap: keyof typeof POUR, len: number) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.03 || !inView(at) || !gate(`jug-pour-${tap}`, 300)) return
+  const t = a.currentTime, o = out(a, 0.2 * near, pan), v = POUR[tap]
+  // (the run of it: noise through the cup's note, sliding up; its patter: a second, quicker one an octave over, coming and going)
+  const run = (key: string, up: number, gain: number, shape: (x: number) => number, smooth: number) => {
+    const n = burst(a, 2, shape, smooth, key), f = a.createBiquadFilter(), g = a.createGain()
+    f.type = 'bandpass'; f.Q.value = v.q
+    f.frequency.setValueAtTime(v.from * up, t)
+    f.frequency.exponentialRampToValueAtTime(v.to * up, t + len)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.05)
+    g.gain.setValueAtTime(gain, t + Math.max(0.06, len - 0.12))
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+    n.connect(f).connect(g).connect(o)
+    n.start(t); n.stop(t + len + 0.02)
+  }
+  run('pour-run', 1, v.gain, () => 0.8, tap === 'hot' ? 0.45 : 0.2)
+  run('pour-patter', 2, v.gain * 0.35, (x) => 0.35 + 0.65 * Math.abs(Math.sin(x * 41) * Math.sin(x * 17)), 0.1)
+  // (hot: the steam's breath off it; cold: the tap's bright little ring as it opens)
+  if (tap === 'hot') {
+    const h = burst(a, 1.2, (x) => Math.sin(Math.PI * x) * (1 - x * 0.5), 0.05, 'pour-steam'), hp = a.createBiquadFilter(), g = a.createGain()
+    hp.type = 'highpass'; hp.frequency.value = 5200; g.gain.value = 0.16
+    h.connect(hp).connect(g).connect(o); h.start(t + 0.1)
+  } else if (tap === 'cold') bloop(a, o, t, 1500, 2300, 0.07, 0.22)
+}
+
+/** (item 1807) the bottle knocked: its plastic's hollow bonk (duller the fuller it is, `level` 0..1), and the water in it slopping to and fro */
+export function jugKnockSound(at: THREE.Vector3, level: number) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.03 || !gate('jug-knock-by', 180)) return
+  const t = a.currentTime, o = out(a, 0.24 * near, pan), f = 300 - 150 * level
+  bloop(a, o, t, f, f * 0.82, 0.13, 0.75)
+  const k = burst(a, 0.03, (x) => (1 - x) ** 3, 0.3, 'jug-pat'), lp = a.createBiquadFilter()
+  lp.type = 'lowpass'; lp.frequency.value = 900
+  k.connect(lp).connect(o); k.start(t)
+  if (level < 0.02) return
+  for (const [at0, gain] of [[0.12, 0.5], [0.44, 0.34], [0.76, 0.2]] as const) {
+    const s = burst(a, 0.3, (x) => Math.sin(Math.PI * x) ** 2, 0.4, 'jug-slop'), b = a.createBiquadFilter(), g = a.createGain()
+    b.type = 'bandpass'; b.frequency.value = 520 + Math.random() * 160; b.Q.value = 0.8; g.gain.value = gain
+    s.connect(b).connect(g).connect(o); s.start(t + at0)
+  }
+}

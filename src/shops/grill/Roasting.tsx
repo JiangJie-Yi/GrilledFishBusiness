@@ -12,6 +12,8 @@ import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
 import { tasteVerdict, type TasteVerdict } from '@/data/bossLines'
 import { calmedSince } from '@/game/guests/calm'
+import { servedSince } from '@/game/service/waterServe'
+import { WATER_SERVE } from './decor/waterServeState'
 import { musicBuffs } from '@/game/world/music'
 import { AIR, sitInSmoke, smokeOf, smokeSatIn, smokySaysAt } from '@/game/world/air'
 import { CALM_GUEST, CALM_OWNER, PROP_TALK, calmSideLines } from '@/data/calmLines'
@@ -2760,6 +2762,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       for (const n of SEATS_UNCLEARED) used.add(n)
       const seat = Array.from({ length: BAR_SEATS }, (_, n) => n).find((n) => !used.has(n))
       for (const id of [...BENCH.ids]) {
+        // (item 1807: a cup of water the owner's brought them drunk: their wait counted from that much later)
+        const cup = WATER_SERVE.credit.get(id)
+        if (cup !== undefined) { WATER_SERVE.credit.delete(id); BENCH.since.set(id, servedSince(BENCH.since.get(id) ?? now, now, BENCH_WAIT, cup)) }
         // (or past their hour while they waited (data/guests' pastHour, item 377): a child, a high schooler, the old folk gone home, not sat down)
         const waited = now - (BENCH.since.get(id) ?? now), waitedOut = waited > BENCH_WAIT, home = pastHour(id, getClock().minute)
         if (SHOP.closing || LAST_CALL.on || !onOrder || waitedOut || home) {

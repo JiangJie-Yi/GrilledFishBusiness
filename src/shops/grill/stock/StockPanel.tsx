@@ -6,6 +6,7 @@ import { RECEIPT, RECEIPT_PACK, ROLL_SLIPS } from '@/game/money/receipts'
 import { HOUSEHOLD, HOUSEHOLD_PACK, householdName, type Household } from '@/game/stock/household'
 import { BOX_MATCHES, CANDLE as CANDLE_ID, CANDLE_PACK, MATCH as MATCH_ID, MATCH_PACK, boxesLeft, inBox, lanternSupplyName, type LanternSupply } from '@/game/stock/candleStock'
 import { JUG, JUG_PACK, jugName } from '@/game/stock/jugStock'
+import { RACK_MOST, rackFits } from '@/game/stock/jugRack'
 import { CUP_LITRES, JUG_CUPS, JUG_LITRES, jugLevel, litresShown } from '@/game/service/waterJug'
 import { WATER_JUG, onJug } from '@/shops/grill/decor/waterJugState'
 import { CUPS, CUP_CASE, cupName } from '@/game/stock/cupStock'
@@ -601,6 +602,9 @@ function JugZone(p: Props) {
   const spares = stock[JUG] ?? 0, out = spares <= 0
   const jug = useSyncExternalStore(onJug, () => WATER_JUG.jug, () => WATER_JUG.jug)
   const share = jugLevel(jug), litres = litresShown(jug)
+  // (item 1810: as many packs as the stock room's rack has room for)
+  const fits = (packs: number) => rackFits(spares, packs) && cash >= packs * JUG_PACK.cost
+  const full = tl(lang, `倉庫的水桶架最多放 ${RACK_MOST} 桶`, `倉庫のラックは${RACK_MOST}本まで`, `The rack holds ${RACK_MOST}`)
   const sleeves = stock[CUPS] ?? 0, noCups = sleeves <= 0
   const cups = useSyncExternalStore(onPaperCups, () => PAPER_CUPS.cups, () => PAPER_CUPS.cups)
   const inTube = cups.tube / TUBE_MOST
@@ -618,10 +622,10 @@ function JugZone(p: Props) {
           </span>
           <FitLine className="drink-bin-sub" min={8}>{tl(lang, `機上剩 ${litres} / ${JUG_LITRES} 公升`, `本体の残り ${litres} / ${JUG_LITRES} L`, `${litres} / ${JUG_LITRES} L on it`)}</FitLine>
           <span className="chiller-buy season-buy">
-            <span role="button" tabIndex={0} className={`chiller-btn${cash >= JUG_PACK.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= JUG_PACK.cost && p.onBuyJug(1))}
-              title={tl(lang, `訂一組（${JUG_PACK.jugs} 桶，${money(JUG_PACK.cost)}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
-            <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${cash >= 2 * JUG_PACK.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= 2 * JUG_PACK.cost && p.onBuyJug(2))}
-              title={tl(lang, `訂兩組（${money(2 * JUG_PACK.cost)}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
+            <span role="button" tabIndex={0} className={`chiller-btn${fits(1) ? '' : ' is-off'}`} onClick={(e) => spent(e, fits(1) && p.onBuyJug(1))}
+              title={rackFits(spares, 1) ? tl(lang, `訂一組（${JUG_PACK.jugs} 桶，${money(JUG_PACK.cost)}）`, '1組注文', 'Order a pack') : full}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
+            <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${fits(2) ? '' : ' is-off'}`} onClick={(e) => spent(e, fits(2) && p.onBuyJug(2))}
+              title={rackFits(spares, 2) ? tl(lang, `訂兩組（${money(2 * JUG_PACK.cost)}）`, '2組注文', 'Order two packs') : full}>{tl(lang, '兩組', '2組', '+2')}</span>
           </span>
         </div>
         {/* (item 1792: the paper cups: the tube on the wall, the spare sleeves) */}

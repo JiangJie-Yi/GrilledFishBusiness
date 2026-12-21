@@ -27,6 +27,7 @@ import { receiptOrder, RECEIPT } from '@/game/money/receipts'
 import { type Household, householdOrder } from '@/game/stock/household'
 import { CANDLE as CANDLE_ID, candleOrder, matchOrder, type LanternSupply } from '@/game/stock/candleStock'
 import { JUG, jugOrder } from '@/game/stock/jugStock'
+import { rackFits } from '@/game/stock/jugRack'
 import { CUPS, cupOrder } from '@/game/stock/cupStock'
 import type { KitchenCore } from '@/app/core/kitchen'
 import type { ChatCore } from '@/app/core/chat'
@@ -371,7 +372,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   /** (item 1777) the water dispenser's 20 L bottles bought in by the pack (game/stock/jugStock), paid as stock bought */
   const buyJug = (packs: number): number => {
     const o = jugOrder(packs)
-    if (o.cost > budget) return 0
+    // (item 1810: no more than the stock room's rack holds)
+    if (o.cost > budget || !rackFits(stock[JUG] ?? 0, packs)) return 0
     book('bought', o.cost)
     shiftStock({ [JUG]: o.n })
     return o.cost
