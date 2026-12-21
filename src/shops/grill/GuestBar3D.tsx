@@ -8906,7 +8906,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else hb.visible = mine
         }
       }
-      if (changed) setVisitorList([...visitors.current.values()].map((v) => ({ id: v.id, rider: v.rider, has: v.phase === 'out' })))
+      if (changed) setVisitorList([...visitors.current.values()].map((v) => ({ id: v.id, rider: v.rider, has: v.phase === 'out' && v.thankS > 0 })))
       // (the bench: in to a free place on it and sat down; called to a stool, handed over where they sit; given up, out of the door)
       let benchChanged = false
       if (way) {
