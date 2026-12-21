@@ -190,7 +190,7 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   cat?: GuestCatRun; catRolled?: 'enter' | 'leave'; petK?: number; petHand?: THREE.Vector3 }
 /** (item 1792) where a customer up for water stands to the paper cups' tube, the dispenser's taps and the cups' bin, and what they face: the
  * tube's foot (`lip`), the taps (`face`), the bin's mouth (the bar's frame) */
-export type WaterSpots = { tube: THREE.Vector3; taps: THREE.Vector3; bin: THREE.Vector3; lip: THREE.Vector3; face: THREE.Vector3; mouth: THREE.Vector3 }
+export type WaterSpots = { tube: THREE.Vector3; taps: THREE.Vector3; bin: THREE.Vector3; face: THREE.Vector3; tubeTurn: THREE.Vector3; binTurn: THREE.Vector3 }
 /** how long they stand at the genkan's step changing their shoes */
 // (item 1106: 1.2 while they stood at the step and the door swung open by itself; now they go to it, open it, shut it and come back)
 export const SHOES_S = 2.6

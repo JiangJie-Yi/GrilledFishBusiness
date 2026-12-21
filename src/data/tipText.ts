@@ -59,7 +59,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   快用完了: ['残りわずか', 'Running low'],
   點一下補一條: ['クリックで1本補充', 'Click to put a sleeve in'],
   '沒有備用紙杯：到庫存補貨': ['予備の紙コップなし：在庫から補充', 'No spare cups: restock them'],
-  '客人從下面抽一個，喝完丟旁邊的回收桶': ['お客さんが下から1個取り、飲んだら横の回収箱へ', 'Customers pull one from the bottom and drop it in the bin beside it'],
+  '客人從下面抽一個，喝完丟下面的回收桶': ['お客さんが下から1個取り、飲んだら下の回収箱へ', 'Customers pull one from the bottom and drop it in the bin under it'],
   倉儲正在收: ['倉庫係が回収中', 'The stock keeper is emptying it'],
   '滿了：客人會把杯子帶回座位': ['満杯：お客さんはコップを席に持ち帰る', 'Full: customers take their cups back to their seats'],
   '快滿了：倉儲會來收': ['もうすぐ満杯：倉庫係が回収に来る', 'Nearly full: the stock keeper will empty it'],

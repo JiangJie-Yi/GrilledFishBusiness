@@ -8,7 +8,7 @@ import { startingSupplies, supplyName } from '@/game/stock/supplies'
 import { stockerChore } from '@/game/stock/stocker'
 import { binOf, emptyBins, TAKES, toss } from '@/game/service/bins'
 import {
-  GROPE_S, PULL_REACH, PULL_S, PULL_TUG, STEP_S, TOSS_S, beatStart, cupFull, errandLength, pullSlide, pullTurn, stackDrop, waterBeat, waterBeats, type WaterRun,
+  GROPE_S, PULL_REACH, PULL_S, PULL_TUG, STEP_S, TOSS_S, beatStart, cupFull, errandLength, gapHand, gapInto, pullSlide, pullTurn, stackDrop, waterBeat, waterBeats, type WaterRun,
 } from '@/game/guests/waterErrand'
 import { WATER_DRINK, WATER_DRY_GO, WATER_FILL, WATER_TURN } from '@/game/guests/waterTimes'
 import {
@@ -150,6 +150,15 @@ feature('客人去裝水的動作順序（第 1792 項）', () => {
     and('抽出來了', () => { expect(pullSlide(PULL_TUG)).toBe(1) })
     and('抽出來以後才翻正', () => { expect(pullTurn(PULL_TUG)).toBe(0); expect(pullTurn(PULL_S)).toBe(1) })
   })
+  scenario('杯管在飲料櫃和飲水機中間的縫裡：手先伸到縫口，再伸進去，不從飲水機的角穿過去（第 1808 項）', ({ then, and }) => {
+    const us = Array.from({ length: 101 }, (_, i) => i / 100)
+    then('手離開身體側邊過半以後，才開始往縫裡伸', () => { for (const u of us) if (gapInto(u) > 0) expect(gapHand(u)).toBeGreaterThan(0.5) })
+    and('伸到底時手剛好在杯口上', () => { expect(gapHand(1)).toBe(1); expect(gapInto(1)).toBe(1); expect(gapHand(0)).toBe(0); expect(gapInto(0)).toBe(0) })
+    and('一路往前，不停頓、不跳', () => {
+      for (const u of us.slice(1)) for (const f of [gapHand, gapInto]) { expect(f(u)).toBeGreaterThanOrEqual(f(u - 0.01) - 1e-9); expect(f(u) - f(u - 0.01)).toBeLessThan(0.04) }
+    })
+    and('伸手的時間比拉出來長，看得到手怎麼過去', () => { expect(PULL_REACH).toBeGreaterThan(PULL_TUG - PULL_REACH) })
+  })
   scenario('抽走一個，上面的一疊掉一格，彈一下停住', ({ then, and }) => {
     then('一開始在原來的高度（高一格）', () => { expect(stackDrop(0)).toBe(1) })
     and('掉下來會稍微超過一點再彈回', () => { expect(Math.min(...Array.from({ length: 40 }, (_, i) => stackDrop(i * 0.005)))).toBeLessThan(0) })
@@ -159,7 +168,7 @@ feature('客人去裝水的動作順序（第 1792 項）', () => {
 })
 
 feature('指著紙杯架、回收桶，看得到還有幾個（日文、英文也照樣翻）（第 1792 項）', () => {
-  const tubeTip = '杯管裡 3 / 30 個・備用 0 條｜快用完了・沒有備用紙杯：到庫存補貨｜客人從下面抽一個，喝完丟旁邊的回收桶'
+  const tubeTip = '杯管裡 3 / 30 個・備用 0 條｜快用完了・沒有備用紙杯：到庫存補貨｜客人從下面抽一個，喝完丟下面的回收桶'
   const binTip = '紙杯 30 / 30 個｜滿了：客人會把杯子帶回座位｜點一下把袋子拿去倉庫回收｜只喝過水的紙杯，資源回收'
   scenario('紙杯架：杯管裡幾個、備用幾條', ({ then, and }) => {
     then('日文', () => { expect(tipIn('杯管裡 3 / 30 個・備用 2 條', 'ja')).toBe('ホルダーに 3 / 30 個・予備 2 本') })

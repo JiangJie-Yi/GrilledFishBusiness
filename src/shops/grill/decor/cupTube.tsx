@@ -4,7 +4,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
-import { inkModel } from '@/scene/render/inkHull'
+import { clearInkShape, inkModel } from '@/scene/render/inkHull'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { paused, tick } from '@/scene/kit/speed'
@@ -16,7 +16,7 @@ import { stackDrop } from '@/game/guests/waterErrand'
 import { binBagSound, cupTossSound, sleeveFeedSound, stackDropSound } from '@/shops/grill/sounds/paperCupSound'
 import { useModel } from './meters'
 import { PAPER_CUPS, setPaperCups } from './paperCupState'
-import { JUG_BACK, JUG_FRONT, JUG_ORDER } from './waterJugLook'
+import { JUG_BACK, JUG_FRONT, JUG_INK } from './waterJugLook'
 import { WATER_PIC_MAT } from './waterPic'
 import { DISP_SCALE, useJugShapes } from './waterDispenser'
 
@@ -42,15 +42,25 @@ export const SLEEVE_HALF = SLEEVE_LEN / 2
  * full (to 4 cm under the rim) */
 export const CUP_BIN_H = 0.36
 const BIN_H = CUP_BIN_H, HEAP_Y = 0.032, HEAP_RISE = BIN_H - 0.04 - (HEAP_Y + 0.03)
-/** where a customer stands to the tube (item 1808: out in front of the bin under it, a little to its right: up on their toes, a hand out over
- * the bin to its foot) and to the bin (the same place), in each one's frame */
-export const TUBE_STAND: [number, number, number] = [0.05, 0, 0.703], BIN_STAND: [number, number, number] = [0.05, 0, 0.405]
-/** where the stock keeper stands to them (square before each; at the tube closer in over the bin, leant and up on his toes: guestbar/stocker) */
-export const TUBE_KEEP: [number, number, number] = [0.05, 0, 0.64], BIN_KEEP: [number, number, number] = [0, 0, 0.38]
+/**
+ * Where a customer stands to the tube and to the bin under it (the one place), in each one's frame. Item 1808: they're in the gap between the
+ * drinks fridge's side and the dispenser, 21 cm wide, and a customer's 50: square before it, their left side was 6 to 17 cm into the fridge.
+ * Stood before the dispenser instead, turned 55° aside (`cup-turn`, `bin-turn`: what they face), the right hand into the gap by way of before it
+ * (`cup-via`, `bin-via`: clear of the drip tray's corner).
+ */
+export const TUBE_STAND: [number, number, number] = [0.28, 0, 0.927], BIN_STAND: [number, number, number] = [0.28, 0, 0.629]
+const TUBE_TURN: [number, number, number] = [-0.266, 0, 0.545], BIN_TURN: [number, number, number] = [-0.266, 0, 0.247]
+const TUBE_VIA: [number, number, number] = [0.033, -0.437, 0.5], BIN_VIA: [number, number, number] = [0.033, 0.613, 0.269]
+/** how far out from the tube's axis a hand takes the bottom cup by its rim (item 1808: on the axis itself, it was 1.6 cm into the wall) */
+const LIP_OUT = 0.027
+/** where the stock keeper stands to them, in each one's frame (item 1808: square before each he was 13 cm into the fridge's side, bent to the bin
+ * his head in the dispenser's too): to the tube before the dispenser's left, leant in and up on his toes, both hands into the gap; to the bin a
+ * step further out and to its right, bent to it before the dispenser, its bag coming straight out of the gap to his side by the fridge */
+export const TUBE_KEEP: [number, number, number] = [0.284, 0, 0.82], BIN_KEEP: [number, number, number] = [0.367, 0, 0.735]
 /** (the stock keeper's sleeve) its middle over the tube's top as it's let go into it, and how long the cups take to slide down (s) */
 export const SLEEVE_START = TUBE_Y1 + SLEEVE_LEN / 2 - 0.03
 /** the tube's cap: its middle (its skirt's), and how far up and out it's lifted off (its frame's metres) */
-const CAP_Y = TUBE_Y1 + 0.003, CAP_UP = 0.07, CAP_OUT = 0.06
+const CAP_Y = TUBE_Y1 + 0.003, CAP_UP = 0.09, CAP_OUT = 0.12, CAP_SIDE = -0.06
 /** a cup dropped into the bin: how long it falls at most (s) */
 const FALL_S = 0.45
 /** a pull not told for so long (ms: the customer taken off it) is let go of, the cup back up in the tube; not while the game's paused
@@ -148,7 +158,7 @@ function tubeSays() {
   const lines = [`杯管裡 ${c.tube} / ${TUBE_MOST} 個${spares >= 0 ? `・備用 ${spares} 條` : ''}`]
   if (PAPER_CUPS.doing === 'feed') lines.push('倉儲正在補紙杯')
   else if (c.tube <= TUBE_LOW) lines.push(`${c.tube === 0 ? '沒杯子了' : '快用完了'}・${spares === 0 ? '沒有備用紙杯：到庫存補貨' : '點一下補一條'}`)
-  lines.push('客人從下面抽一個，喝完丟旁邊的回收桶')
+  lines.push('客人從下面抽一個，喝完丟下面的回收桶')
   return lines.join('｜')
 }
 const canFeed = () => PAPER_CUPS.cups.tube <= TUBE_LOW && !PAPER_CUPS.doing && SUPPLIES.has(CUPS) > 0
@@ -211,25 +221,44 @@ const downAt = (o: THREE.Object3D, rim: number) => { o.position.set(0, rim + CUP
  * The tube on the wall (its back on the wall at z 0, its axis TUBE_Z out from it, the bottom cup's rim RIM_Y up, its front toward +z), and
  * what's in it as it is: the stack's body (its rims repeated, as many as there are under the top one), the top cup whole over it; the bottom
  * one as it's pulled out of it, the stack settling after; the cap lifted off and a sleeve going in at the top while the stock keeper feeds it.
- * Its marks: `cup-front` (where a customer stands to it), `cup-lip` (the bottom cup's rim's middle, where the hand goes), `cup-keep` (where
+ * Its marks: `cup-front` (where a customer stands to it; `cup-turn`, `cup-via`: TUBE_STAND), `cup-lip` (the bottom cup's rim's middle, where the hand goes), `cup-keep` (where
  * the stock keeper stands), `cup-top` (the tube's top's middle).
  */
+/** (item 1810) the order its clear shell's drawn in: its far wall, its near one, its line, all before the bottle's (JUG_ORDER), which stands
+ * before it as they're seen from the room: seen through the bottle, its line's as faint as the rest of it, not over the bottle */
+const TUBE_ORDER = { back: 0.2, front: 0.4, ink: 0.6 }
+/** (item 1810, the owner's 「只要是可以互動的物件，均有邊線。」) the line round its clear shell: the shell's own round (blender/cuptube.py: 16 sides,
+ * a corner on each axis) with both its ends shut, once (the bottle's material: the same metres, the same width) */
+let TUBE_LINE: THREE.BufferGeometry | null = null
+function tubeLine(shell: THREE.BufferGeometry) {
+  if (TUBE_LINE) return TUBE_LINE
+  shell.computeBoundingBox()
+  const b = shell.boundingBox!, r = b.max.x, h = b.max.y - b.min.y
+  const round = new THREE.CylinderGeometry(r, r, h, 16).translate(0, b.min.y + h / 2, (b.min.z + b.max.z) / 2)
+  TUBE_LINE = clearInkShape(round)
+  round.dispose()
+  return TUBE_LINE
+}
 export function CupTube() {
   const looks = useCupLooks()
   // (its shell the bottle's plastic: the bottle's materials given their pictures first)
   useJugShapes()
   const { model, apart } = useModel(TUBE_URL, 'CupTube', { TubeClear: JUG_FRONT, CupTubePic: WATER_PIC_MAT }, /^(TubeShell|TubeLabel)$/, ['TubeShell', 'TubeCap'])
   const [shell, cap] = apart
-  // (its shell drawn twice: its far wall, through its near one (the bottle's way), after the cups in it)
-  const back = useMemo(() => {
+  // (its shell drawn twice: its far wall, through its near one (the bottle's way), after the cups in it; and the line round it)
+  const clear = useMemo(() => {
     const m = shell as THREE.Mesh
     if (!m.isMesh) return null
-    m.renderOrder = JUG_ORDER.front
-    const b = new THREE.Mesh(m.geometry, JUG_BACK)
-    b.name = 'TubeShellInside'
-    b.renderOrder = JUG_ORDER.back
-    b.raycast = noHit
-    return b
+    m.renderOrder = TUBE_ORDER.front
+    // (see-through: the editor's click on it its piece's, pickable's `proxy`)
+    m.userData.proxy = true
+    const back = new THREE.Mesh(m.geometry, JUG_BACK), line = new THREE.Mesh(tubeLine(m.geometry), JUG_INK)
+    back.name = 'TubeShellInside'
+    back.renderOrder = TUBE_ORDER.back
+    line.name = 'TubeShellInk'
+    line.renderOrder = TUBE_ORDER.ink
+    back.raycast = line.raycast = noHit
+    return { back, line }
   }, [shell])
   const body = useRef<THREE.Mesh>(null), top = useRef<THREE.Mesh>(null), pulled = useRef<THREE.Mesh>(null), sleeve = useRef<THREE.Mesh>(null)
   const group = useRef<THREE.Group>(null), capPivot = useRef<THREE.Group>(null)
@@ -272,7 +301,8 @@ export function CupTube() {
     const k = PAPER_CUPS.capOff, cp = capPivot.current
     if (k !== L.cap && cp) {
       L.cap = k
-      cp.position.set(0, CAP_Y + CAP_UP * k, TUBE_Z + CAP_OUT * k)
+      // (item 1808: and further out and aside, toward the fridge, out of the way of the sleeve coming in over the tube)
+      cp.position.set(CAP_SIDE * k * k, CAP_Y + CAP_UP * k, TUBE_Z + CAP_OUT * k)
       cp.rotation.x = -0.5 * k
     }
     // (a sleeve let go into its top: down it, faster as it goes, onto the stack's top)
@@ -288,7 +318,8 @@ export function CupTube() {
     <group ref={group} name="look-cuptube" scale={DISP_SCALE}>
       <StaticBatch plain><group {...TUBE_SAYS}><primitive object={model} /></group></StaticBatch>
       <primitive object={shell} {...TUBE_SAYS} />
-      {back && <primitive object={back} />}
+      {clear && <primitive object={clear.back} />}
+      {clear && <primitive object={clear.line} />}
       {/* (its cap about its own middle (the model's is the tube's foot): lifted off by its middle, the stock keeper's hand on it, `cup-cap`) */}
       <group ref={capPivot} name="cup-cap" position={[0, CAP_Y, TUBE_Z]} {...TUBE_SAYS}><primitive object={cap} position={[0, -CAP_Y, -TUBE_Z]} /></group>
       {looks && (
@@ -300,10 +331,12 @@ export function CupTube() {
         </>
       )}
       <group name="cup-front" position={TUBE_STAND} userData={{ marker: true }} />
+      <group name="cup-turn" position={TUBE_TURN} userData={{ marker: true }} />
+      <group name="cup-via" position={TUBE_VIA} userData={{ marker: true }} />
       <group name="cup-keep" position={TUBE_KEEP} userData={{ marker: true }} />
-      <group name="cup-lip" position={[0, RIM_Y, TUBE_Z]} userData={{ marker: true }} />
+      <group name="cup-lip" position={[0, RIM_Y, TUBE_Z + LIP_OUT]} userData={{ marker: true }} />
       {/* (and where the bottom cup's rim is once it's out, in the hand pulling it) */}
-      <group name="cup-lip-out" position={[0, RIM_Y - CUP_H, TUBE_Z]} userData={{ marker: true }} />
+      <group name="cup-lip-out" position={[0, RIM_Y - CUP_H, TUBE_Z + LIP_OUT]} userData={{ marker: true }} />
       <group name="cup-top" position={[0, TUBE_Y1, TUBE_Z]} userData={{ marker: true }} />
       <group name="cup-sleeve-at" position={[0, SLEEVE_START, TUBE_Z]} userData={{ marker: true }} />
     </group>
@@ -312,7 +345,8 @@ export function CupTube() {
 
 /**
  * The bin for the used cups beside the dispenser (its foot's middle at the origin, its front toward +z): the cups in it a heap raised as it
- * fills (none drawn with its bag lifted out); a cup let go of over it falling in. Its marks: `bin-front` (where a customer stands to it),
+ * fills (none drawn with its bag lifted out); a cup let go of over it falling in. Its marks: `bin-front` (where a customer stands to it;
+ * `bin-turn`, `bin-via`: BIN_STAND),
  * `bin-mouth` (over its opening, where a cup's let go), `bin-keep` (where the stock keeper stands), `bin-rim` (its rim's middle).
  */
 export function CupBin() {
@@ -361,6 +395,8 @@ export function CupBin() {
       <primitive object={heap} />
       {looks && <mesh ref={fall} name="cup-falling" geometry={looks.cup} material={PAPER_MAT} raycast={noHit} visible={false} />}
       <group name="bin-front" position={BIN_STAND} userData={{ marker: true }} />
+      <group name="bin-turn" position={BIN_TURN} userData={{ marker: true }} />
+      <group name="bin-via" position={BIN_VIA} userData={{ marker: true }} />
       <group name="bin-keep" position={BIN_KEEP} userData={{ marker: true }} />
       <group name="bin-mouth" position={[0, BIN_H + 0.06, 0]} userData={{ marker: true }} />
       <group name="bin-rim" position={[0, BIN_H, 0]} userData={{ marker: true }} />

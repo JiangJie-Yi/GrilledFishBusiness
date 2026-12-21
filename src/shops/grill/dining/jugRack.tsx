@@ -8,50 +8,21 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { inkModel } from '@/scene/render/inkHull'
+import { clearInk, inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { JUG } from '@/game/stock/jugStock'
 import { RACK_FOOT, RACK_MOST, RACK_PLACES, rackEmpties, rackFull } from '@/game/stock/jugRack'
 import { askPantry, SUPPLIES } from '@/shops/grill/bar'
 import { DISP_SCALE, partOver, useJugShapes } from '@/shops/grill/decor/waterDispenser'
 import { WATER_JUG } from '@/shops/grill/decor/waterJugState'
-import { JUG_BACK, JUG_CAP, JUG_FRONT, JUG_GLOSS, JUG_INK, JUG_ORDER, JUG_WET, type JugShapes } from '@/shops/grill/decor/waterJugLook'
+import { JUG_BACK, JUG_CAP, JUG_FRONT, JUG_GLOSS, JUG_LINE, JUG_ORDER, JUG_WET, type JugShapes } from '@/shops/grill/decor/waterJugLook'
 
 const RACK_URL = import.meta.env.BASE_URL + 'models/jugRack.glb'
 useGLTF.preload(RACK_URL)
 const noHit = () => {}
 
-/** the line round a lying bottle's ends as it's seen from the room, a little over it: under its last rib by the neck, and over its first by
- * the foot, from side to side (the lines down its two sides are the model's own, JugInk; `W` its width, blender/waterbottle.py's INK_W). In
- * the bottle's own frame: laid down its z is down */
-const W = 0.0017, ROUND = 10
-function endLines(shell: THREE.BufferGeometry, h: number): THREE.BufferGeometry {
-  const p = shell.attributes.position
-  const rib = (lo: number, hi: number, neck: boolean) => {
-    let r = 0, y = 0
-    for (let i = 0; i < p.count; i++) {
-      const at = p.getY(i), d = Math.hypot(p.getX(i), p.getZ(i))
-      if (at < lo * h || at > hi * h) continue
-      if (d > r + 1e-4 || (d > r - 1e-4 && (neck ? at > y : at < y))) { r = Math.max(r, d); y = at }
-    }
-    return { r, y }
-  }
-  const pos: number[] = [], idx: number[] = []
-  for (const [at, down] of [[rib(0.6, 1, true), 1], [rib(0, 0.25, false), -1]] as const) {
-    const from = pos.length / 3
-    for (let i = 0; i <= ROUND; i++) {
-      const a = (Math.PI * i) / ROUND
-      for (const r of [at.r - 0.0005, at.r + W]) pos.push(r * Math.cos(a), at.y, down * r * Math.sin(a))
-    }
-    for (let i = 0; i < ROUND; i++) { const q = from + i * 2; idx.push(q, q + 1, q + 3, q, q + 3, q + 2) }
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setIndex(idx)
-  return g
-}
-/** some of a bottle's shapes put together, just where they are (its ink's) */
-const plainOf = (g: THREE.BufferGeometry) => { const o = new THREE.BufferGeometry(); o.setAttribute('position', g.attributes.position.clone()); o.setIndex(g.index!.clone()); return o }
+/** the line round each of them, as wide as the one on the dispenser's (they're made to the room's size here, not drawn at it) */
+const LINE = clearInk(JUG_LINE * DISP_SCALE)
 
 /** a bottle's shape lying in each of the rack's places, all in one: drawn at whichever places have one (each one draw, no more programs: an
  * instanced one would have needed its own). Laid down with its neck to the room and its picture's middle up, the way it's looked at */
@@ -77,13 +48,10 @@ function drawnAt(row: Row, places: readonly number[]) {
   list.needsUpdate = true
   row.geo.setDrawRange(0, places.length * row.each)
 }
-const rowsOf = (s: JugShapes) => {
-  const line = mergeGeometries([...(s.ink ? [plainOf(s.ink)] : []), s.capInk, endLines(s.shell, s.h)])!
-  return {
-    back: rowOf(s.bare, ['position', 'normal', 'uv']), front: rowOf(s.bare, ['position', 'normal', 'uv']), cap: rowOf(s.cap, ['position', 'normal']), water: rowOf(s.water, ['position', 'normal', 'uv']),
-    ink: rowOf(line, ['position']), gloss: rowOf(s.gloss, ['position', 'normal']),
-  }
-}
+const rowsOf = (s: JugShapes) => ({
+  back: rowOf(s.bare, ['position', 'normal', 'uv']), front: rowOf(s.bare, ['position', 'normal', 'uv']), cap: rowOf(s.cap, ['position', 'normal']), water: rowOf(s.water, ['position', 'normal', 'uv']),
+  ink: rowOf(s.ink, ['position', 'normal']), gloss: rowOf(s.gloss, ['position', 'normal']),
+})
 
 /** pointed at: the spares and the empties, and that a click opens the stock's supplies; none left, that (in red) */
 function says() {
@@ -157,8 +125,8 @@ export function JugRack() {
         <>
           <mesh name="RackBack" geometry={rows.back.geo} material={JUG_BACK} renderOrder={JUG_ORDER.back} raycast={noHit} />
           <mesh name="RackWater" geometry={rows.water.geo} material={JUG_WET} raycast={noHit} />
-          <mesh name="RackInk" geometry={rows.ink.geo} material={JUG_INK} raycast={noHit} />
           <mesh name="RackGloss" geometry={rows.gloss.geo} material={JUG_GLOSS} renderOrder={JUG_ORDER.gloss} raycast={noHit} />
+          <mesh name="RackInk" geometry={rows.ink.geo} material={LINE} renderOrder={JUG_ORDER.ink} raycast={noHit} />
         </>
       )}
       <mesh name="rack-hit" visible={false} geometry={HIT_OVER} material={HIT_MAT} userData={PROXY} {...over} />

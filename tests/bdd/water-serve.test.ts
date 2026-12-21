@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { BufferAttribute, BufferGeometry } from 'three'
 import { expect } from 'vitest'
 import { BIN_MOST, freshPaperCups, pullCup, type PaperCups } from '@/game/service/paperCups'
 import { CUP_LITRES, bottleEmpty, cupsLeft, drawCup, freshJug, litresShown, type Jug } from '@/game/service/waterJug'
@@ -7,6 +8,7 @@ import {
   BENCH_SIP_S, BRING_MPS, COLD_NIGHT, HOT_NIGHT, SERVE_BACK, SERVE_BEST, SERVE_S, SERVE_TAPS, SIP_IN, SIP_OUT, benchSip, bestTap, bringPace, eveningTemp, rockAt, serveAt, serveBeat,
   serveFull, serveNo, serveTo, servedSince, sloshAt, tossOwn,
 } from '@/game/service/waterServe'
+import { clearInkShape } from '@/scene/render/inkHull'
 import { OWNER_SIP, SERVE_THANKS, SERVE_WHY } from '@/data/waterLines'
 import { tipIn } from '@/data/tipText'
 import { feature, scenario } from './bdd'
@@ -19,6 +21,18 @@ function heights(name: string) {
     nodes: { name: string; mesh?: number }[]; meshes: { primitives: { attributes: { POSITION: number } }[] }[]; accessors: { min: number[]; max: number[]; count: number }[] }
   const a = j.accessors[j.meshes[j.nodes.find((n) => n.name === name)!.mesh!].primitives[0].attributes.POSITION]
   return { lo: a.min[1], hi: a.max[1], r: a.max[0], n: a.count }
+}
+/** a named mesh's own shape, out of the model's own file: its points and its faces */
+function shapeOf(name: string) {
+  const b = readFileSync(join(__dirname, '../../public/models/waterDispenser.glb')), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString('utf8')) as {
+    nodes: { name: string; mesh?: number }[]; meshes: { primitives: { attributes: { POSITION: number }; indices: number }[] }[]
+    accessors: { bufferView: number; byteOffset?: number; componentType: number; count: number }[]; bufferViews: { byteOffset?: number }[] }
+  const p = j.meshes[j.nodes.find((q) => q.name === name)!.mesh!].primitives[0], at = (k: number) => 28 + n + (j.bufferViews[j.accessors[k].bufferView].byteOffset ?? 0) + (j.accessors[k].byteOffset ?? 0)
+  const P = p.attributes.POSITION, I = p.indices, wide = j.accessors[I].componentType === 5125
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(Float32Array.from({ length: j.accessors[P].count * 3 }, (_, i) => b.readFloatLE(at(P) + i * 4)), 3))
+  g.setIndex(Array.from({ length: j.accessors[I].count }, (_, i) => (wide ? b.readUInt32LE(at(I) + i * 4) : b.readUInt16LE(at(I) + i * 2))))
+  return g
 }
 
 feature('飲水機：老闆自己動手裝水', () => {
@@ -136,9 +150,26 @@ feature('飲水機：老闆自己動手裝水', () => {
   })
 
   scenario('水桶滿的時候也看得到水面：上面留一段空氣，水不穿出瓶身', ({ given, then, and }) => {
-    given('遊戲裡的模型', (w) => { w.shell = heights('JugShell'); w.water = heights('JugWater'); w.ink = heights('JugInk') })
+    given('遊戲裡的模型', (w) => { w.shell = heights('JugShell'); w.water = heights('JugWater') })
     then('水面比瓶底低至少 4 公分（瓶子倒著放，瓶底在上面）', (w) => { expect((w.water as { lo: number }).lo - (w.shell as { lo: number }).lo).toBeGreaterThan(0.04) })
     and('水比瓶身細', (w) => { expect((w.water as { r: number }).r).toBeLessThan((w.shell as { r: number }).r - 0.002) })
-    and('有沿著瓶身輪廓走的描線', (w) => { expect((w.ink as { n: number }).n).toBeGreaterThan(40) })
+  })
+
+  // (item 1810, the owner's 「只要是可以互動的物件，均有邊線。」)
+  scenario('點得動的水桶有店裡同一種描線，整圈都有，桶身照樣看得穿', ({ given, then, and }) => {
+    given('遊戲裡的水桶，和繞著它畫的線', (w) => { w.line = clearInkShape(shapeOf('JugShell')) })
+    then('桶身整個是封閉的，線不會從哪個開口透出來', (w) => {
+      const g = w.line as BufferGeometry, idx = g.index!, half = idx.count / 2, edges = new Map<string, number>()
+      for (let k = half; k < idx.count; k += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+        const p = [idx.getX(k + a), idx.getX(k + b)].sort((x, y) => x - y).join()
+        edges.set(p, (edges.get(p) ?? 0) + 1)
+      }
+      expect([...edges.values()].every((n) => n === 2)).toBe(true)
+    })
+    and('桶身自己那一半不推開（只擋住後面的線，不上色），線那一半往外推', (w) => {
+      const m = (w.line as BufferGeometry).attributes.normal, half = m.count / 2, len = (i: number) => Math.hypot(m.getX(i), m.getY(i), m.getZ(i))
+      expect(Array.from({ length: half }, (_, i) => len(i)).every((d) => d === 0)).toBe(true)
+      expect(Array.from({ length: half }, (_, i) => len(half + i)).every((d) => Math.abs(d - 1) < 1e-4)).toBe(true)
+    })
   })
 })
