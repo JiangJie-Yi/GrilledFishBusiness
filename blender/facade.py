@@ -81,7 +81,11 @@ BACK_Z = (0.215, 0.235)         # the front's upper wall, a dark board from the 
 LOW_LATTICE = (2.425, 2.545)    # the lattice strip between the beam and the eave
 STILE_W = 0.022
 POST_X = (-0.8225, -0.7125)     # the post, under the stile between the 3rd and 4th boards on the left
-POST_Z = (0.21, 0.33)
+# (item 1802, the owner's 「有門縫注意一下」, a red ring round the slot left of the door: the post's street face stood at 0.33 and the south
+# leaf runs in the track 5.7 cm out past it (z 0.387 to 0.407), so from the street's left one saw in between them, floor to beam, the rug and
+# the shoe cupboard inside (the north end has its jamb, item 419, and its post out at 0.465; this end had nothing). The post goes on out past
+# the leaf's street face now, to a millimetre short of the floor's edging (0.419 to 0.459, 2 cm high), standing on the floor all the way)
+POST_Z = (0.21, 0.418)
 # (the boards: 0.10 wide, 0.135 apart; seven on the left of the big lantern, four on its right; the bay behind it its lattice)
 SIGN_L = [-0.43 - 0.135 * k for k in range(7)]
 SIGN_R = [0.19 + 0.135 * k for k in range(4)]
