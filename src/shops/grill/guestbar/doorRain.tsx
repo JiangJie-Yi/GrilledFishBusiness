@@ -6,6 +6,7 @@ import { BEAD_S, dripGap } from '@/game/world/roofRain'
 import { RAIN_NOW, FACADE_DROP } from './shopFront'
 import { BAMBOO_X, FLASHING_Z, frontDrips, roofTopAt } from './roofShape'
 import { WIND_NOW } from './windNow'
+import { EAVE_Z } from '@/game/guests/eaveRain'
 
 /**
  * The rain at the way in (item 834, the owner's 「下雨時，門口會有表現，也會有陰影變化」), in the doorway's own frame (look-door: x along the
@@ -26,7 +27,8 @@ import { WIND_NOW } from './windNow'
 // gravel's top -0.453, the earth's -0.462; the door's bamboo x 0.42 to 0.97, out to z 1.36)
 // (item 1096: the front let down, FACADE_DROP)
 // (item 1297, the owner's 「這兩邊等比例縮減拿掉」: the front cut back 0.45 at each end, its eave now x -0.95 to 0.716)
-const EAVE = { x: [-0.91, 0.676] as const, y: 2.35 - FACADE_DROP, z: 1.11 }
+// (item 1764: its front edge, past which one out before the shop is in the rain, the customers' line as well: game/guests/eaveRain's EAVE_Z)
+const EAVE = { x: [-0.91, 0.676] as const, y: 2.35 - FACADE_DROP, z: EAVE_Z }
 const GROUND_Y = -0.452
 // (item 1159, the owner's 「雨下在紅框內，不超出」, his red box round the ground before the shop: it fell out to z 2.8 and x 2.5, a metre past
 // the ground's edge into nothing, and not at all along the front past x -2.3 to the recycling bins. Measured, tests/e2e/_rain1159.mjs: the

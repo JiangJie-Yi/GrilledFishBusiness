@@ -3,8 +3,10 @@ import { feature, scenario } from './bdd'
 import {
   COAT_COLOURS, COAT_OFF_S, COAT_ON_S, STAND_SLOTS, UMB_COLOURS, UMB_IN_S, coatOf, coatOffBeat, coatOnBeat, freeSlot, gearOf, newCoatPose,
   newUmbPose, umbInBeat, umbOutBeat, umbOutS, umbrellaOf, UMB_DOOR_S, UMB_HAND, UMB_TAKE_S, furledHold, turnOverY,
+  umbFoldBeat, foldOf, FOLD_AT, FOLD_S, VINYL, eaveHoldS, visitorCoat, visitAhead, BAG_MEET, bagSwapK, bagSlideK,
 } from '@/game/guests/rainGear'
 import { DOOR_GROUND, DOOR_STOPS, doorStandY } from '@/game/world/doorGround'
+import { dryAhead, type Weather } from '@/game/world/weather'
 import { DOOR_LANE } from '@/shops/grill/bar'
 
 const ids = Array.from({ length: 400 }, (_, i) => i + 1)
@@ -12,12 +14,13 @@ const ids = Array.from({ length: 400 }, (_, i) => i + 1)
 feature('客人的傘與雨衣（第 623 項第三段）', () => {
   scenario('下雨時進門的客人帶傘或穿雨衣；提公事包的不穿雨衣', ({ then, and }) => {
     then('不下雨就什麼都沒有', () => { for (const id of ids) expect(gearOf(id, 0, false)).toBe(null) })
-    and('下雨時傘最多，雨衣其次，也有什麼都沒帶的', () => {
+    // (item 1764, the owner's 「下雨天人在外面應該要撐傘」)
+    and('下雨時傘最多，雨衣其次，沒有人什麼都沒帶', () => {
       const g = ids.map((id) => gearOf(id, 1, false))
       const n = (k: string | null) => g.filter((x) => x === k).length
       expect(n('umbrella')).toBeGreaterThan(n('coat'))
       expect(n('coat')).toBeGreaterThan(0)
-      expect(n(null)).toBeGreaterThan(0)
+      expect(n(null)).toBe(0)
     })
     and('提公事包的人改帶傘', () => { for (const id of ids) expect(gearOf(id, 1, true)).not.toBe('coat') })
   })
@@ -135,5 +138,87 @@ feature('客人的傘與雨衣（第 623 項第三段）', () => {
       expect(w.p.worn).toBe(true)
       expect(w.p.bundle).toBe(0)
     })
+  })
+})
+
+// (item 1764, the owner's 「下雨天人在外面應該要撐傘」)
+feature('沒帶傘進來、走的時候在下雨的客人（第 1764 項）', () => {
+  scenario('走出門外，從包包拿出折疊傘、舉起來打開，打開了才走', ({ then, and }) => {
+    then('拿出來以前手上沒有傘；拿出來時是收著、傘尖朝上', () => {
+      const p = umbFoldBeat(FOLD_AT, newUmbPose())
+      expect(p.open).toBe(0)
+      expect(p.flip).toBe(0)
+      expect(p.inStand).toBe(false)
+    })
+    and('慢慢打開，到 FOLD_S 全開', () => {
+      let last = -1
+      for (let t = FOLD_AT; t <= FOLD_S + 0.2; t += 0.05) { const o = umbFoldBeat(t, newUmbPose()).open; expect(o).toBeGreaterThanOrEqual(last); last = o }
+      expect(umbFoldBeat(FOLD_S, newUmbPose()).open).toBe(1)
+    })
+    and('折疊傘不是透明塑膠傘（那是長傘）', () => { for (const id of ids) expect(foldOf(id)).not.toBe(VINYL) })
+  })
+  // (item 1764's second review: the bag had jumped from one side of them to the other in a frame, as the umbrella came out)
+  scenario('提著外帶袋子的客人：傘拿出來以前，先把袋子遞到另一隻手', ({ given, then, and }) => {
+    given('一個節拍的時鐘，每格 1/60 秒', (w) => { w.ts = Array.from({ length: 30 }, (_, i) => i / 60) })
+    then('兩手先一起移到身前，會合時才換手；換手那一刻傘還沒拿出來', () => {
+      expect(bagSwapK(0)).toBe(0)
+      expect(bagSwapK(BAG_MEET)).toBe(1)
+      expect(BAG_MEET).toBeLessThan(FOLD_AT)
+      expect(bagSlideK(BAG_MEET)).toBe(0)
+    })
+    and('傘拿到手時兩手已經分開，袋子也滑到另一隻手的定位', () => {
+      expect(bagSwapK(FOLD_AT)).toBe(0)
+      expect(bagSlideK(FOLD_AT)).toBe(1)
+    })
+    and('整段連著動：先靠近再分開，袋子只往前滑，沒有一格來回', (w) => {
+      const ks = (w.ts as number[]).map(bagSwapK), top = ks.indexOf(Math.max(...ks))
+      for (let i = 1; i <= top; i++) expect(ks[i]).toBeGreaterThanOrEqual(ks[i - 1])
+      for (let i = top + 1; i < ks.length; i++) expect(ks[i]).toBeLessThanOrEqual(ks[i - 1])
+      const ss = (w.ts as number[]).map(bagSlideK)
+      for (let i = 1; i < ss.length; i++) expect(ss[i]).toBeGreaterThanOrEqual(ss[i - 1])
+    })
+  })
+})
+
+feature('雨天離店：在屋簷下把傘打開，才走進雨裡（第 1764 項）', () => {
+  scenario('從傘架拿長傘、出門時在下雨：在門外的屋簷下停下來開傘，停到整把打開', ({ given, then, and }) => {
+    given('停在屋簷下的時間', (w) => { w.hold = eaveHoldS(true, true, false) })
+    then('有停（不是邊走邊開、走到街上才開）', (w) => { expect(w.hold).toBeGreaterThan(0.5) })
+    and('停完的那一刻傘已經整把打開、傘尖朝上', (w) => {
+      const p = umbOutBeat(UMB_TAKE_S + w.hold, true, newUmbPose())
+      expect(p.open).toBe(1)
+      expect(p.flip).toBe(0)
+    })
+  })
+  scenario('沒帶傘來、出門時在下雨：在屋簷下從包包拿出折疊傘打開', ({ given, then }) => {
+    given('停在屋簷下的時間', (w) => { w.hold = eaveHoldS(false, false, true) })
+    then('停完的那一刻折疊傘已經打開', (w) => { expect(umbFoldBeat(w.hold, newUmbPose()).open).toBe(1) })
+  })
+  scenario('沒下雨：不停，收著的傘拿著直接走', ({ then }) => {
+    then('從傘架拿傘、沒下雨，停 0 秒', () => { expect(eaveHoldS(true, false, false)).toBe(0) })
+  })
+})
+
+feature('雨天來拿外帶、外送的人穿雨衣（第 1764 項）', () => {
+  scenario('下雨或快下雨時來的：整趟穿著雨衣（兩手要拿袋子、付錢，沒手撐傘）', ({ then, and }) => {
+    then('每一位都有雨衣，顏色是大人的（不是兒童的黃色）', () => {
+      for (const id of ids) { const c = visitorCoat(id, true); expect(c).toBeGreaterThanOrEqual(0); expect(c).not.toBe(2); expect(c).toBeLessThan(COAT_COLOURS.length) }
+    })
+    // (item 1764's review: what it does with the day's sky, not its numbers copied: a shower due at eight)
+    and('打電話、用 app 訂的快好了才來，只看他在的那一小段；走進來點的要在店裡等現做，看得比較遠', () => {
+      const shower = 20 * 60, w: Weather = { sky: 'cloudy', showers: [{ from: shower, to: shower + 100 }], hard: 1 }
+      const coatAt = (minute: number, walkIn: boolean) => visitorCoat(7, !dryAhead(w, minute, visitAhead(walkIn)))
+      // (three quarters of an hour before it: one walking in to wait for theirs is still there as it starts, one fetching theirs is gone)
+      expect(coatAt(shower - 45, true)).toBeGreaterThanOrEqual(0)
+      expect(coatAt(shower - 45, false)).toBe(-1)
+      // (twenty minutes before it, both; two hours before it, neither)
+      expect(coatAt(shower - 20, true)).toBeGreaterThanOrEqual(0)
+      expect(coatAt(shower - 20, false)).toBeGreaterThanOrEqual(0)
+      expect(coatAt(shower - 120, true)).toBe(-1)
+      expect(visitAhead(true)).toBeGreaterThan(visitAhead(false))
+    })
+  })
+  scenario('天氣好：不穿', ({ then }) => {
+    then('沒有雨衣', () => { for (const id of ids) expect(visitorCoat(id, false)).toBe(-1) })
   })
 })

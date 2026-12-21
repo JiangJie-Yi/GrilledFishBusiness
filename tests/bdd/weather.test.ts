@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { RAIN_EASE, businessDay, flowFor, rainAt, rainGear, showerGap, weatherOf, type Weather } from '@/game/world/weather'
+import { RAIN_EASE, RAIN_GEAR, businessDay, dryAhead, flowFor, rainAt, rainGear, showerGap, weatherOf, type Weather } from '@/game/world/weather'
 
 const days = Array.from({ length: 600 }, (_, i) => i + 1)
 
@@ -53,15 +53,17 @@ feature('天氣（第 623 項）', () => {
     and('雨天：不再另外拉長', (w) => { expect(showerGap(w.rainDay as Weather, 20 * 60)).toBe(1) })
   })
 
-  scenario('下雨時進門的客人多半帶傘、一些穿雨衣、少數什麼都沒有；不下雨時都沒有', ({ given, then, and }) => {
+  // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: none any more with nothing over them; as soon as the rain's seen)
+  scenario('下雨時進門的客人帶傘或穿雨衣，沒有人淋雨；不下雨時都沒有', ({ given, then, and }) => {
     given('兩百位客人在大雨中進門', (w) => { w.gear = Array.from({ length: 200 }, (_, i) => rainGear(i + 1, 0.9)) })
     then('帶傘的最多', (w) => {
       const g = w.gear as ReturnType<typeof rainGear>[]
       const n = (x: ReturnType<typeof rainGear>) => g.filter((y) => y === x).length
       expect(n('umbrella')).toBeGreaterThan(n('coat'))
       expect(n('coat')).toBeGreaterThan(0)
-      expect(n(null)).toBeGreaterThan(0)
+      expect(n(null)).toBe(0)
     })
+    and('看得到雨（剛下、快停的毛毛雨）就要帶', () => { for (let i = 1; i < 50; i++) expect(rainGear(i, 0.05)).not.toBe(null) })
     and('沒下雨：沒有人帶', () => { for (let i = 1; i < 50; i++) expect(rainGear(i, 0)).toBe(null) })
   })
 
@@ -81,6 +83,36 @@ feature('天氣（第 623 項）', () => {
       const rain = (w.ws as Weather[]).filter((x) => x.sky === 'rain').length / 2000
       expect(rain).toBeGreaterThan(0.13)
       expect(rain).toBeLessThan(0.21)
+    })
+  })
+})
+
+// (item 1764: whether it stays dry for a while ahead, as those coming to the shop look out before they set off (GuestBar3D's visitAhead: in a
+// coat for what's to come). The stock keeper and the owner go out in the rain all the same, under the shop's umbrella: staff-umbrella.test)
+feature('接下來一段時間會不會下雨的預看（客人出門前看的，第 1764 項）', () => {
+  // (a shower from 20:00 to 21:00, as hard as a day's gets)
+  const w: Weather = { sky: 'cloudy', showers: [{ from: 20 * 60, to: 21 * 60 }], hard: 1 }
+  scenario('雨還沒來、接下來一小時也不會下：乾的', ({ then }) => {
+    then('18:00 起一小時都乾的', () => { expect(dryAhead(w, 18 * 60, 60)).toBe(true) })
+  })
+  scenario('雨快來了：一小時內就會下，不算乾的', ({ then }) => {
+    then('19:30 起的一小時內，20:00 就開始下', () => { expect(dryAhead(w, 19 * 60 + 30, 60)).toBe(false) })
+  })
+  scenario('正在下：不算乾的；雨停、看不到雨了才算乾的', ({ then, and }) => {
+    then('20:30 正在下', () => { expect(dryAhead(w, 20 * 60 + 30, 60)).toBe(false) })
+    and('21:00 雨停，之後一小時都乾的', () => {
+      expect(rainAt(w, 21 * 60)).toBeLessThan(RAIN_GEAR)
+      expect(dryAhead(w, 21 * 60, 60)).toBe(true)
+    })
+  })
+  scenario('過了午夜也照同一天的雨算', ({ given, then }) => {
+    given('一場 00:30 到 01:30 的雨（營業日的深夜）', (c) => { c.w = { sky: 'cloudy', showers: [{ from: 24 * 60 + 30, to: 25 * 60 + 30 }], hard: 1 } })
+    then('23:50 起的一小時內就會下', (c) => { expect(dryAhead(c.w as Weather, 23 * 60 + 50, 60)).toBe(false) })
+  })
+  scenario('雨天整晚都在下：整晚都不算乾的', ({ given, then }) => {
+    given('一個雨天', (c) => { c.w = { sky: 'rain', showers: [{ from: 12 * 60, to: 36 * 60 }], hard: 0.55 } })
+    then('16:30 到 04:30 每半小時看一次都不乾', (c) => {
+      for (let m = 16 * 60 + 30; m <= 28 * 60 + 30; m += 30) expect(dryAhead(c.w as Weather, m % (24 * 60), 60)).toBe(false)
     })
   })
 })

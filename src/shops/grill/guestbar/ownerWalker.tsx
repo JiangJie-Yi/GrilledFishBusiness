@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef } from 'react'
+import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
@@ -15,6 +15,7 @@ import type { CrewFace } from '@/scene/people/faceSheet'
 import type { HeldCloth } from '@/scene/props/clothShapes'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
 import { OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
+import { HeldUmbrella, type Carrier } from '@/scene/people/heldUmbrella'
 import { OWNER_HAND, OWNER_BONE, OWNER_TRAY_GEO } from './staffPoses'
 import { OWNER_IN_STAFF } from './fixedSizes'
 import type { OwnerPose } from './doorStand'
@@ -158,6 +159,17 @@ function OwnerWalkerImpl() {
   const modelAt = useRef<THREE.Vector3 | null>(null)
   // (item 1298: his face as the floor's work has it (GuestBar3D's userData.face: cross at glass broken), his own otherwise)
   const faceOf = useCallback(() => g.current?.parent?.userData.face as CrewFace | undefined, [])
+  /** (item 1764, the owner's 「下雨天人在外面應該要撐傘」) out before the shop in the rain (to the stone lantern, guestbar/lanternRound): the
+   * shop's umbrella over his shoulder from the door out and back (scene/people/heldUmbrella, by where he is and the rain), on his model (it
+   * goes over with him as he stoops: his model's turned about his hips); his hands (the model's own) to see whether one's up over his head */
+  const brollyOn = useRef<{ model: THREE.Object3D | null; hands: (THREE.Object3D | null)[] }>({ model: null, hands: [null, null] })
+  const brollyModel = useCallback(() => {
+    const m = body.current?.children[0] ?? null, w = brollyOn.current
+    if (m !== w.model) { w.model = m; w.hands[0] = m?.getObjectByName('BossHandL') ?? null; w.hands[1] = m?.getObjectByName('BossHandR') ?? null }
+    return m
+  }, [])
+  const brollyHands = useCallback(() => brollyOn.current.hands, [])
+  const brolly = useMemo<Carrier>(() => ({ on: brollyModel, hands: brollyHands }), [brollyModel, brollyHands])
   /** (item 1298) his temper over his head as he says who broke it: the staff's anger mark and its steam bursting off his top (scene/crewEmote),
    * made once his height's known; its own clock, the game's */
   const emote = useRef<Emote | null>(null)
@@ -460,6 +472,7 @@ function OwnerWalkerImpl() {
   return (
     <group ref={g}>
       <group ref={body} scale={OWNER_IN_STAFF}><BossModel faceOf={faceOf} /></group>
+      <Suspense fallback={null}><HeldUmbrella carry={brolly} /></Suspense>
       {/* (the broom, when he sweeps up broken glass in a server's stead) */}
       <SweepBroom />
       <mesh ref={tray} position={[OBON_AT[0], TRAY_FOOT, OBON_AT[2]]} geometry={OWNER_TRAY_GEO}>

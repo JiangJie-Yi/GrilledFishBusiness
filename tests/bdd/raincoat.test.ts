@@ -35,14 +35,15 @@ feature('穿雨衣的客人，在玄關脫下、抖一抖、掛起來（第 1688
     and('提公事包的照樣撐傘', () => { for (const id of ids) expect(gearOf(id, 1, true, 'constructionWorker')).not.toBe('coat') })
   })
 
-  scenario('颱風天穿雨衣的更多，什麼都沒帶的更少', ({ then, and }) => {
+  scenario('颱風天穿雨衣的更多，沒有人什麼都沒帶', ({ then, and }) => {
     then('每一種客人颱風天穿雨衣的比例都比平常的雨天高', () => {
       for (const k of ['salaryman', 'housewife', 'uncle', 'kid'] as const) expect(share(k, true), k).toBeGreaterThan(share(k))
     })
-    and('什麼都沒帶的變少，但還是有', () => {
+    // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: none with nothing, a typhoon's day or not)
+    and('颱風天、平常的雨天都沒有人什麼都沒帶', () => {
       const bare = (ty: boolean) => ids.filter((id) => gearOf(id, 1, false, 'housewife', ty) === null).length
-      expect(bare(true)).toBeLessThan(bare(false))
-      expect(bare(true)).toBeGreaterThan(0)
+      expect(bare(true)).toBe(0)
+      expect(bare(false)).toBe(0)
     })
     and('沒下雨就什麼都沒有，颱風天也一樣', () => { for (const id of ids) expect(gearOf(id, 0, false, 'uncle', true)).toBe(null) })
   })

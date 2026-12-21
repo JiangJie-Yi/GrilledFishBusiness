@@ -31,18 +31,16 @@ export const COAT_LEAN: Partial<Record<GuestKind, number>> = {
   constructionWorker: 0.8, marketWorker: 0.75, kid: 0.5, offShiftChef: 0.35,
   salaryman: 0.08, officeLady: 0.06, civilServant: 0.08, yukataLady: 0.03, taxiDriver: 0.05, maidCoser: 0.1,
 }
-/** on a typhoon's day an umbrella's blown inside out: more come in a raincoat (by COAT_TYPHOON, to COAT_MOST), and fewer with nothing
- * (TYPHOON_BARE of those who'd have come so) */
-export const COAT_TYPHOON = 1.6, COAT_MOST = 0.92, TYPHOON_BARE = 0.3
+/** on a typhoon's day an umbrella's blown inside out: more come in a raincoat (by COAT_TYPHOON, to COAT_MOST). (Item 1764: none with nothing
+ * any more, on any wet day: TYPHOON_BARE, fewer of them on a typhoon's, went with them) */
+export const COAT_TYPHOON = 1.6, COAT_MOST = 0.92
 export const coatLean = (kind: GuestKind | undefined) => (kind === undefined ? COAT_USUAL : COAT_LEAN[kind] ?? (RIDER_KINDS.has(kind) ? COAT_RIDER : COAT_USUAL))
 
-/** what a customer coming in now has against the rain: none when the weather has them with nothing (game/world/weather's rainGear: its
- * share's theirs alone); else a raincoat or an umbrella by their kind (coatLean, more of them on a typhoon's day), but one carrying a
- * briefcase brings an umbrella rather than a raincoat (their left hand's the briefcase's) */
+/** what a customer coming in now has against the rain: none when it isn't raining (game/world/weather's rainGear); else a raincoat or an
+ * umbrella by their kind (coatLean, more of them on a typhoon's day), but one carrying a briefcase brings an umbrella rather than a raincoat
+ * (their left hand's the briefcase's) */
 export function gearOf(id: number, rain: number, briefcase: boolean, kind?: GuestKind, typhoon = false): 'umbrella' | 'coat' | null {
-  let g = rainGear(id, rain)
-  if (!g && typhoon && rain >= 0.15 && unit2(id, 16) >= TYPHOON_BARE) g = 'umbrella'
-  if (!g) return null
+  if (!rainGear(id, rain)) return null
   const coat = unit2(id, 15) < Math.min(COAT_MOST, coatLean(kind) * (typhoon ? COAT_TYPHOON : 1))
   return coat && !briefcase ? 'coat' : 'umbrella'
 }
@@ -59,6 +57,17 @@ export function coatOf(id: number, kid: boolean): number {
   const r = unit2(id, 13)
   return r < 0.45 ? 0 : r < 0.75 ? 1 : 3
 }
+/** (item 1764) how far ahead (the clock's minutes) one come for a takeaway looks at the sky: in, waiting and out again within about it. One
+ * who rang or ordered on the app comes about as it's ready (phoneOrders' fetchedAt); one who walks in waits there while it's cooked */
+export const VISIT_AHEAD = { fetch: 30, walk: 60 } as const
+export const visitAhead = (walkIn: boolean) => (walkIn ? VISIT_AHEAD.walk : VISIT_AHEAD.fetch)
+/**
+ * (Item 1764, the owner's 「下雨天人在外面應該要撐傘」) a takeaway's customer or a delivery rider come while it's raining, or about to (`wet`):
+ * their raincoat on the whole of their visit (its colour; -1 none, dry). They come on their scooters, as Taiwan does in the rain, and both
+ * their hands are on the bag, the pay and their phone, none for an umbrella; nor's it taken off for so short a stop. The second one waits out
+ * before the door, past the eave (item 1134): stood there in the rain with nothing over them before
+ */
+export const visitorCoat = (id: number, wet: boolean): number => (wet ? coatOf(id, false) : -1)
 
 /** the stand's places: six round its inside and three nearer its middle (item 700: in the genkan's corner by the shoe cupboard, walls on
  * two sides and the way in on the third, none leant against its outside as on the step out at the door) */
@@ -123,8 +132,10 @@ export const blowDrift = (t: number, furl: boolean) => ss(t, 0.12, 0.5) * (1 - s
 /** (item 1686) how far they lean the way it pulls them (radians) at `t` into the beat: pulled over as it goes, braced back as they fight it */
 export const blowLean = (t: number, furl: boolean) => 0.16 * ss(t, 0.1, 0.32) * (1 - 0.5 * ss(t, 0.5, 1.0)) * (1 - ss(t, (furl ? BLOW_FURL_S : BLOW_S) - 0.8, furl ? BLOW_FURL_S : BLOW_S))
 /** (item 1686) how many of those walking in with an umbrella up have it blown inside out the first time a gust catches them out in the street
- * (a roll of theirs under it); and how many of those then furl it (the rest turn it back the right way) */
-export const BLOWN_SHARE = 0.7, FURL_SHARE = 0.4
+ * (a roll of theirs under it); and how many of those then furl it (the rest turn it back the right way). (Item 1764, the owner's 「下雨天人在
+ * 外面應該要撐傘」: none furls it any more, 0.4 did, and walked on to the door in the rain under nothing: all turn it back and go on under it;
+ * the furling beat kept, umbBlowBeat's `furl`) */
+export const BLOWN_SHARE = 0.7, FURL_SHARE = 0
 /** how hard a gust must be blowing to catch one (game/world/weather's gustAt, eased) */
 export const BLOW_GUST = 0.6
 
@@ -189,6 +200,51 @@ export function umbOutBeat(t: number, raining: boolean, p: UmbPose): UmbPose {
   p.shake = 0
   p.flip = raining ? 1 - ss(t, 1.1, 1.45) : 1
   p.open = raining ? ss(t, 1.45, 1.95) : 0
+  return p
+}
+
+/**
+ * (Item 1764, the owner's 「下雨天人在外面應該要撐傘」) Going out into the rain with no umbrella in the stand and no raincoat (they came in
+ * dry): out past the door, stopped on the step, a folding one out of their bag, up over them and opened (as one does who keeps one in it),
+ * on the beat's own clock `t` (s): nothing in the hand till FOLD_AT (its getting out), then held up furled, tip up, opened from FOLD_OPEN
+ * to FOLD_S; they go on (and fade) once it's open. Writes into `p`; whether there's one in the hand yet is `t >= FOLD_AT`.
+ */
+export const FOLD_AT = 0.3, FOLD_OPEN = 0.45, FOLD_S = 0.95
+/**
+ * (item 1764's second review) a takeaway's bag, in the hand the folding umbrella comes out into, handed over to the other while that's still
+ * coming out: both hands in together before them (how far, 0..1), the bag in the other from BAG_MEET, apart again as the umbrella's in hand
+ * (scene/people/FolkFigure draws it). `t` (s) on the fold's beat, nothing outside FOLD_AT. It had jumped from the one side to the other in a
+ * frame, as the umbrella came out
+ */
+export const BAG_MEET = 0.15
+export const bagSwapK = (t: number) => (t <= 0 || t >= FOLD_AT ? 0 : ss(t, 0, 0.1) * (1 - ss(t, 0.2, FOLD_AT)))
+/** (and, gone over, slid from where it hung as it did (under the hand it left) to its place under the other: how far, 0..1) */
+export const bagSlideK = (t: number) => ss(t, BAG_MEET, 0.25)
+/**
+ * (item 1764) going out, how long (s) they stand on the step out past the door, under the eave (where those coming in close theirs), their
+ * umbrella being opened there before they walk on out into the rain: one out of the stand, raining as it was taken (the rest of umbOutBeat
+ * past UMB_TAKE_S), a folding one out of their bag (umbFoldBeat); nothing, dry. They'd walked on out to the street first and opened it there
+ */
+export const eaveHoldS = (fromStand: boolean, wet: boolean, folding: boolean) => (fromStand && wet ? umbOutS(true) - UMB_TAKE_S : 0) + (folding ? FOLD_S : 0)
+export function umbFoldBeat(t: number, p: UmbPose): UmbPose {
+  p.flip = 0; p.shake = 0; p.reach = 0; p.lift = 0; p.turn = 0; p.inStand = false
+  p.open = ss(t, FOLD_OPEN, FOLD_S)
+  return p
+}
+/** (item 1764) a folding umbrella's colour (UMB_COLOURS): theirs (umbrellaOf), but none's the clear vinyl kind (that's the long one bought
+ * at a shop: a folding one's cloth), black for those (FOLD_BLACK: found once, not looked for each time one's asked; the shop keeps each
+ * one's on them as it comes out) */
+export const FOLD_BLACK = UMB_COLOURS.findIndex((u) => u.name === 'black')
+export const foldOf = (id: number) => { const c = umbrellaOf(id); return c === VINYL ? FOLD_BLACK : c }
+/**
+ * (item 1764) a takeaway's customer come in under a folding one (opened out in the street, rained on on their way up or waiting out there
+ * for their turn): at the step in at the door it's closed, held up as it is, and put back in their bag, on the beat's own clock `t` (s):
+ * closed by 0.45, gone from the hand at FOLD_AWAY_S (the shop stops showing it then); they keep it (no stand for them). Writes into `p`.
+ */
+export const FOLD_AWAY_S = 0.7
+export function umbFoldAwayBeat(t: number, p: UmbPose): UmbPose {
+  p.flip = 0; p.shake = 0; p.reach = 0; p.lift = 0; p.turn = 0; p.inStand = false
+  p.open = 1 - ss(t, 0, 0.45)
   return p
 }
 

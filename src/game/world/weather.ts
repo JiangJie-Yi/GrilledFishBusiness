@@ -231,9 +231,22 @@ export function flowFor(n: number, sky: Sky): FlowKind {
   return f === 'rainy' ? 'steady' : f
 }
 
-/** what a customer coming in now has against the rain (by them): an umbrella, a raincoat, neither; nothing when it isn't raining */
+/** (item 1764) how hard it has to rain (0..1, as the shop front has it, eased) for those out in it to have something over them: as soon as a
+ * drop's drawn (guestbar/doorRain's from 0.02). At 0.15 before, a shower's coming on and going off was seen falling on those walking out
+ * under a furled umbrella, or under nothing */
+export const RAIN_GEAR = 0.03
+/**
+ * (item 1764) whether it stays dry enough to go out with nothing over them (under RAIN_GEAR) from `minute` on for `ahead` of the clock's
+ * minutes (the day's showers are known ahead: rainAt), looked at every `step` of them: the stock keeper's going out to the bins at the front
+ * with a full bag (both hands on it and on the lids, no hand for an umbrella) waits while it isn't
+ */
+export function dryAhead(w: Weather, minute: number, ahead: number, step = 5): boolean {
+  for (let m = 0; m <= ahead; m += step) if (rainAt(w, (minute + m) % (24 * 60)) >= RAIN_GEAR) return false
+  return true
+}
+/** what a customer coming in now has against the rain (by them): an umbrella or a raincoat; nothing when it isn't raining. (Item 1764, the
+ * owner's 「下雨天人在外面應該要撐傘」: none comes in through it with nothing over them any more, a share did before) */
 export function rainGear(id: number, rain: number): 'umbrella' | 'coat' | null {
-  if (rain < 0.15) return null
-  const r = unit2(id, 11)
-  return r < 0.65 ? 'umbrella' : r < 0.85 ? 'coat' : null
+  if (rain < RAIN_GEAR) return null
+  return unit2(id, 11) < 0.78 ? 'umbrella' : 'coat'
 }

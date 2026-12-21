@@ -295,7 +295,8 @@ feature('下雨時，野貓會快速跑到屋簷下或轉過店角離開（第 1
       expect(catWet(RAIN_WET, false)).toBe(true)
     })
     and('躲了以後雨變小一點還是算在下，要小於 RAIN_DRY 才停', () => {
-      expect(catWet(RAIN_WET - 0.02, true)).toBe(true)
+      // (item 1764: between the two, as they are now: RAIN_WET is the customers' umbrellas' RAIN_GEAR, 0.03)
+      expect(catWet((RAIN_WET + RAIN_DRY) / 2, true)).toBe(true)
       expect(catWet(RAIN_DRY - 0.001, true)).toBe(false)
       expect(RAIN_DRY).toBeLessThan(RAIN_WET)
     })

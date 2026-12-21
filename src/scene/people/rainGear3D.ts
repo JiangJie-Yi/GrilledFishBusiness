@@ -14,7 +14,7 @@ export const ROD_TIP = 0.43, TIP_END = 0.455
 /** where an umbrella's point rests in the stand: the jar's floor over its foot (KASA_FLOOR), the jar's rim (its top) */
 export const KASA_FLOOR = 0.03, STAND_TOP = 0.252
 /** the canopy as made (open): its rim's radius and its drop below the tip; furled, its rim drawn in to FURL_R */
-const OPEN_R = 0.3213, OPEN_DROP = 0.1391, FURL_R = 0.02
+export const OPEN_R = 0.3213, OPEN_DROP = 0.1391, FURL_R = 0.02
 const OPEN_ANGLE = Math.atan2(OPEN_R, OPEN_DROP)
 const FURL_ANGLE = Math.asin((FURL_R / OPEN_R) * Math.sin(OPEN_ANGLE))
 /** the canopy's scale about its tip, `open` 0 (furled) to 1 (open): its ribs swung out from the shaft, each keeping its length (across by
@@ -41,6 +41,9 @@ export function canopyScale(open: number, out: THREE.Vector3, bloom = 0, flutter
  * grip goes in the stand (the world's) when it's being put in or taken out; the raincoat (its colour, -1 none), whether it's on, the hands
  * at it; the folded coat: 0 none, 1 between the hands, 2 in the left hand (by the stool while they sit) */
 export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null; coat: number; worn: boolean; coatPose: CoatPose | null; bundle: 0 | 1 | 2
+  /** (item 1764's second review) a folding umbrella coming out of their bag, the time (s) on its beat (game/guests/rainGear's umbFoldBeat): a
+   * takeaway's bag handed over to their other hand as it does (bagSwapK) */
+  swap?: number
   /** (item 1106) the shoe cupboard's door they've a hand on (its handle, the world's) and how far the hand's out to it (0..1) */
   // (item 1463: on the handle as the door stands, swung open or shut (shoeStands' shoeDoorHand); in their left hand as `door`'s is, `left`
   // false their right: the hand on the side the door swings to)
@@ -198,6 +201,30 @@ function paintCoat(hex: string) {
   t.anisotropy = 4
   t.wrapS = THREE.RepeatWrapping
   return t
+}
+
+/** (item 1764's review) a rain thing's material (everyone's: rainMats) as one figure's own while it fades: dithered as the rest of them
+ * is (alphaHash), the clear one (already see-through) by its own opacity. guestbar/seats' RainGearWarm draws one of each on its own shape
+ * as the shop loads, so its program's made then and kept (that one's never let go), not as the first one fades out at the street's end */
+export const gearFadeCopy = <M extends THREE.Material>(m: M): M => { const c = m.clone(); if (!m.transparent) c.alphaHash = true; return c }
+/** (item 1764's review) how much of a figure must show for its rain things to be drawn: faded with it (gearFader), they go as its outline
+ * does. They'd been put away from half faded: the fade at the street's end is in the rain, and one half there walked on in it with nothing
+ * over them, the umbrella gone from over them (and on the way in it came all at once over one half there) */
+export const GEAR_SHOWN = 0.04
+/** (item 1764's review) one figure's own copies of the rain things' materials (gearFadeCopy) while it fades: each made as it's first asked
+ * for and kept for that figure, its opacity the figure's; the shared one itself while it's all there. Let go (dispose) with the figure */
+export function gearFader() {
+  const copies = new Map<THREE.Material, THREE.Material>()
+  return {
+    mat<M extends THREE.Material>(m: M, fade: number): M {
+      if (fade >= 1) return m
+      let c = copies.get(m) as M | undefined
+      if (!c) { c = gearFadeCopy(m); copies.set(m, c) }
+      c.opacity = m.opacity * fade
+      return c
+    },
+    dispose() { for (const c of copies.values()) c.dispose(); copies.clear() },
+  }
 }
 
 /** everything of it drawn once, to be warmed as the page loads (scene/Prewarm's warmLater): a canopy in each material, the rod, the jar, the
