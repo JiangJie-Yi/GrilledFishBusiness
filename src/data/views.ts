@@ -109,8 +109,8 @@ export function footMiddle(points: readonly (readonly [number, number, number])[
  * off, the shop 9% smaller; at the box's middle up and down (3.1 m over the ground), 45.2, a quarter smaller, its top third empty */
 export const MIDDLE_UNDER = 1.5
 /** (item 1758) the whole shop's middle, as the views turn round it: its outline's box's (SHOP_OUTLINE's) middle across and along, MIDDLE_UNDER
- * under the box's foot (the plot's ground). Seen from straight above it's the cross; the free view puts it dead in the middle of what's seen,
- * and turns, zooms and changes its lens round it (app/Scene) */
+ * under the box's foot (the plot's ground). Seen from straight above it's the cross; the free view turns round it,
+ * held where scene/interact/shopFrame's rule has it (item 1809: the shop's outline as far from the one side as the other) (app/Scene) */
 export const SHOP_MIDDLE: [number, number, number] = (() => {
   const [x, y, z] = footMiddle(SHOP_OUTLINE)
   return [x, y - MIDDLE_UNDER, z]
@@ -126,6 +126,6 @@ export const SHOP_FLOOR = { x: -0.38, z: 0.04, turn: 0.941, half: [6.34, 9.26] }
 /** the room the free view leaves round the shop: shares of the stage's half width either side, and of its half height above (the shop's
  * sign over the top left corner) and below (item 1515: 6% below, as the owner's picture has it); and the shop a hair left of the middle,
  * 2.4% of the half width (item 1515: as in the owner's picture, set by hand, 23 px at 1920; dead in the middle the two laid over each other
- * matched 0.90, so, 0.97; since item 1758 the free view holds the shop's own middle, SHOP_MIDDLE, dead in the middle instead, and this lean
- * isn't used there) */
+ * matched 0.90, so, 0.97; since item 1758 the free view holds the shop's own middle, SHOP_MIDDLE, dead in the middle instead, since item 1809
+ * the shop's outline, and this lean isn't used there) */
 export const FREE_ROOM = { side: 0.04, top: 0.1, bottom: 0.06, lean: 0.024 }
