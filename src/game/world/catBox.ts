@@ -1,7 +1,7 @@
 /**
- * (Item 1786, the owner's 「放門口旁，偶爾小貓會進去玩耍」) The cardboard box on the gravel beside the way in's steps (guestbar/catBox draws
- * it and swings it; blender/cardboardbox.py makes it), and a stray kitten now and then at play in it (guestbar/strayCat walks it through
- * it): one on its way along the front comes off it to the box, sniffs at its front, paces along it, squares up to it from its corner,
+ * (Item 1786, the owner's 「放門口旁，偶爾小貓會進去玩耍」; item 1816, his 「紙箱移到這位置」) The cardboard box by the door, round against the foot of
+ * the building's side wall (on the gravel before the bamboo's pot till item 1816; guestbar/catBox draws it and swings it; blender/cardboardbox.py makes it), and a stray kitten now and then at play in it (guestbar/strayCat walks it through
+ * it): one on its way past it (along the side's strip of earth, or the front's line, whichever its front looks onto) comes off it to the box, sniffs at its front, paces along it, squares up to it from its corner,
  * crouches and wiggles its rump twice, and hops in over its front; settles down in it and plays a while (lain low with only its ears over
  * the rim, sat up peeking out over the front this way and that, up on its hind legs at the front with its forepaws on the rim patting the
  * front flap, rolling about on its back so the box rocks, its tail up out over the rim and flicking), from twenty seconds to two minutes;
@@ -214,13 +214,19 @@ const lengthsOf = (pts: readonly BoxPt[]) => {
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z))
   return cum
 }
-/** its way's nearest point to `p` from `s0` on (how far along it): along its straights on the front's line (`laneZ`) only, if given */
-function nearestOn(pts: readonly BoxPt[], cum: number[], p: BoxPt, s0: number, laneZ?: number) {
+/** the line a cat passes the box along: the front's (its z), or (item 1816: the box by the building's side wall) a side strip's (its x) */
+export type BoxLine = number | { x: number }
+/** which of them the box's front looks onto: turned out to the street, the front's; to a side, that side's strip's (`yaw` its turn) */
+export const boxLine = (yaw: number, laneZ: number, sideX: readonly [number, number]): BoxLine =>
+  Math.cos(yaw) > Math.SQRT1_2 ? laneZ : { x: sideX[Math.sin(yaw) > 0 ? 1 : 0] }
+/** its way's nearest point to `p` from `s0` on (how far along it): along its straights on `line` only, if given */
+function nearestOn(pts: readonly BoxPt[], cum: number[], p: BoxPt, s0: number, line?: BoxLine) {
+  const off = (q: BoxPt) => (line === undefined ? 0 : typeof line === 'number' ? Math.abs(q.z - line) : Math.abs(q.x - line.x))
   let best: number | null = null, far = Infinity
   for (let i = 1; i < pts.length; i++) {
     if (cum[i] < s0) continue
     const a = pts[i - 1], b = pts[i]
-    if (laneZ !== undefined && (Math.abs(a.z - laneZ) > 0.02 || Math.abs(b.z - laneZ) > 0.02)) continue
+    if (off(a) > 0.02 || off(b) > 0.02) continue
     const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz)
     if (len < 1e-9) continue
     const lo = Math.max(0, (s0 - cum[i - 1]) / len)
@@ -230,9 +236,9 @@ function nearestOn(pts: readonly BoxPt[], cum: number[], p: BoxPt, s0: number, l
   }
   return { s: best, far }
 }
-export function boxTurnOff(pts: readonly BoxPt[], spot: BoxPt, laneZ: number, stops: readonly number[], fade: number): number | null {
+export function boxTurnOff(pts: readonly BoxPt[], spot: BoxPt, line: BoxLine, stops: readonly number[], fade: number): number | null {
   const cum = lengthsOf(pts), total = cum[cum.length - 1]
-  const { s, far } = nearestOn(pts, cum, spot, 0, laneZ)
+  const { s, far } = nearestOn(pts, cum, spot, 0, line)
   if (s === null || far > BOX_TURN.reach) return null
   const at = s - BOX_TURN.lead
   if (at < fade + BOX_TURN.room || s > total - fade - BOX_TURN.room) return null
@@ -246,6 +252,17 @@ export function boxRejoin(pts: readonly BoxPt[], s0: number, p: BoxPt): number {
   const cum = lengthsOf(pts), total = cum[cum.length - 1]
   const { s } = nearestOn(pts, cum, p, s0)
   return Math.min(total, (s ?? s0) + REJOIN_ON)
+}
+/** (item 1816) from the box (`p`) to a spot on the front's line (called to be fed by the door): straight there from before the front; from a
+ * side strip along it and round the corner first (`round`, as its ways take it: straight there went through the bamboo's pot) */
+export function boxToFront(p: BoxPt, to: BoxPt, line: BoxLine, laneZ: number, round: number): BoxPt[] {
+  if (typeof line === 'number') return [p, to]
+  const k = Math.sign(to.x - line.x) || 1, out: BoxPt[] = [p, { x: line.x, z: Math.min(p.z + 0.15, laneZ - round) }]
+  for (let i = 0; i <= 4; i++) {
+    const a = (i / 4) * (Math.PI / 2)
+    out.push({ x: line.x + k * round * (1 - Math.cos(a)), z: laneZ - round + round * Math.sin(a) })
+  }
+  return [...out, to]
 }
 
 // ---- its hops in and out

@@ -14,6 +14,7 @@ import { LOW_FULL, RACK_FULL } from '@/game/service/plates'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { wareGeometry } from './ware'
+import { inkTogether } from '@/scene/render/inkHull'
 import { mergeByMaterial, StaticBatch } from '@/scene/render/StaticBatch'
 import { roundGlaze } from './wareGlazes'
 /** how many of the round plates' designs the racks show: each is one instanced mesh, so five, as the racks had (item 278: all eight of the
@@ -322,8 +323,29 @@ function rackSays(part: number) {
   const mine = Math.max(0, Math.min(PER_RACK, PLATE_COUNT.rack - part * PER_RACK))
   return `這一組 ${mine}/${PER_RACK}・全店 ${PLATE_COUNT.rack}/${RACK_FULL}｜矮架 ${PLATE_COUNT.low}・使用中 ${PLATE_COUNT.out}・水槽 ${PLATE_COUNT.sink}・洗碗機 ${PLATE_COUNT.washer}・瀝水籃 ${PLATE_COUNT.basket}`
 }
+/** (item 1810, the owner's 「只要是可以互動的物件，均有邊線」) a rack's ink line: its cupboard as one box, over it its posts, shelves and crown each their own;
+ * one shape, both racks' */
+let RACK_INK: THREE.Mesh | null = null
+function rackInk(root: THREE.Object3D) {
+  if (!RACK_INK) {
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(x, y, z))
+    root.updateMatrixWorld(true)
+    const cup = new THREE.Box3().setFromObject(root)
+    if (root.parent) cup.applyMatrix4(root.parent.matrixWorld.clone().invert())
+    const s = cup.getSize(new THREE.Vector3()), c = cup.getCenter(new THREE.Vector3())
+    RACK_INK = inkTogether([box(s.x, s.y, s.z, c.x, c.y, c.z),
+      ...[-1, 1].flatMap((x) => [-1, 1].map((z) => box(0.06, H, 0.06, (x * W) / 2, CAB + H / 2, (z * D) / 2))),
+      ...SHELVES.map((y) => box(W, 0.045, D, 0, CAB + y, 0)),
+      box(W + 0.12, 0.09, D + 0.1, 0, CAB + H + 0.001, 0.01)], { width: 0.0022, weld: true })
+  }
+  const m = new THREE.Mesh(RACK_INK!.geometry, RACK_INK!.material)
+  m.raycast = RACK_INK!.raycast
+  m.userData.inked = true
+  return m
+}
 export function PlateRack({ part = 0 }: { part?: number }) {
   const cab = useCabinet()
+  const ink = useMemo(() => rackInk(cab.root), [cab])
   const all = useMemo(() => platesOf(part), [part])
   const [count, setCount] = useState(PLATE_RACK.n)
   useFrame(() => { if (PLATE_RACK.n !== count) setCount(PLATE_RACK.n) })
@@ -346,6 +368,7 @@ export function PlateRack({ part = 0 }: { part?: number }) {
       <group name={`rack-front-${part}`} position={[0, 0, D / 2 + 0.5]} />
       <group name={`rack-top-${part}`} position={[0, CAB + SHELVES[1] + 0.12, 0.04]} />
       <CabinetFront cab={cab} part={part} />
+      <primitive object={ink} />
       <StaticBatch plain>
       <primitive object={cab.root} />
       {/* (the rack itself, up on the cupboard's top) */}

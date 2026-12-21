@@ -70,6 +70,13 @@
 .drink-stock-foot button + button { background: #c4442f; }
 .drink-stock-foot button:hover:not(:disabled) { filter: brightness(1.12); }
 .drink-stock-foot button:disabled { opacity: 0.45; cursor: default; }
+/* (item 1814: what's been asked for from the back on its way: a lamp breathing, how many are still to come) */
+.drink-ask { display: inline-flex; align-items: center; gap: 7px; margin-right: auto; font: 700 13px/1 var(--brush); white-space: nowrap; }
+.drink-ask i { width: 8px; height: 8px; border-radius: 50%; background: #6cc56f; animation: drink-ask 1.1s ease-in-out infinite; }
+.drink-ask b { font-weight: 700; color: #8fdc9c; font-variant-numeric: tabular-nums; }
+@keyframes drink-ask { 50% { opacity: 0.35; transform: scale(0.75); } }
+@media (prefers-reduced-motion: reduce) { .drink-ask i { animation: none; } }
+.drink-stock-foot button.is-asked { background: #6b5a45; }
 .drink-stock-foot .money { color: #d8ffe0 !important; }
 
 /* (a docked panel's handle: a slim tab with rounded outer corners on the panel's left edge, an arrow pointing the way a click sends it) */

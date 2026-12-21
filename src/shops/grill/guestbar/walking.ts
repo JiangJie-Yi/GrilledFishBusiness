@@ -45,7 +45,11 @@ export const rampedAlong = (t: number, len: number) => Math.min(len, t < SERVER_
 export const STOCKER_KEY = -99
 /** (item 1407) one of the floor's staff in the stock room's lane, or at its doorway (GuestBar3D's, each frame): the stock keeper waits for them on his way back
  * into it (game/staff/storeLane) */
-export const LANE_TAKEN = { on: false }
+export const LANE_TAKEN = { on: false,
+  /** (item 1811) one of the floor's staff in it, or at its doorway; the owner in its doorway or just inside it, for a new candle for the stone lantern
+   * (lanternRound.tsx, performance.now() each frame he's there: let go of by itself) */
+  staff: false, ownerAt: -1e9 }
+export const ownerInLane = () => performance.now() - LANE_TAKEN.ownerAt < 300
 /** (item 659) the owner among those stepping aside for each other (he keeps to his way), and his place this frame, the bar's frame */
 export const BOSS_KEY = -98
 export const BOSS_AT = new THREE.Vector3()

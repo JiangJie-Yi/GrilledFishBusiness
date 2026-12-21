@@ -6,7 +6,6 @@ import { StaticBatch } from '@/scene/render/StaticBatch'
 import { Steam } from '@/scene/effects/Steam'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
-import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
 import { tick } from '@/scene/kit/speed'
 import { SUPPLIES, WATER_DISP } from '@/shops/grill/bar'
 import { bottleEmpty, cupsLeft, jugLevel, litresShown, radiusAt, seatBottle, CUP_LITRES, JUG_LITRES } from '@/game/service/waterJug'
@@ -121,17 +120,15 @@ const SAYS = {
     if (HOVER.paused) return
     aimTip(e)
     tipNow()
-    if (canChange() && !getEdit().on) setCursor(document.body, 'point')
-    else lookOn()
+    if (canChange() && !getEdit().on) document.body.style.cursor = 'pointer'
   },
-  onPointerOut: () => { if (HOVER.paused) return; setTip(null); lookOff(); setCursor(document.body, '') },
+  onPointerOut: () => { if (HOVER.paused) return; setTip(null); document.body.style.cursor = '' },
   onClick: (e: { stopPropagation: () => void }) => {
     if (HOVER.paused || getEdit().on) return
     e.stopPropagation()
     if (!changeNow()) return
     tipNow()
-    setCursor(document.body, '')
-    lookOn()
+    document.body.style.cursor = ''
   },
 }
 

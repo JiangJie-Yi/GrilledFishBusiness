@@ -35,6 +35,7 @@ export { ownerSweepPose, SWEEP_TIP } from './cleanTools'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
 import { HeldUmbrella, type Carrier } from './heldUmbrella'
+import { TALK_CURSOR } from '@/scene/interact/pointerArt'
 import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchiwa'
 import { WAIST_BEAT } from '@/game/service/barCloth'
 import { OBON_FIG } from '@/game/service/obon'
@@ -1816,6 +1817,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   })
   // (clicked: the owner's ways with them (App's popover, item 348); the same handler from one redraw to the next (item 374: a new one each
   // time, their hit box was drawn again with them, 6 times a second))
+  // (item 1806, the owner's 「對話部份也可以拿來用」: over one of the staff, the pointer says a click's a word with them (a kind one, a hurry, a
+  // call to wake up); asleep in the dorm, let be (item 1043), only named)
+  const hitCursor = useCallback(() => (asleep ? null : TALK_CURSOR), [asleep])
   const onHit = useCallback((e: ThreeEvent<PointerEvent>) => {
     if ((e.nativeEvent as PointerEvent).button !== 0) return
     e.stopPropagation()
@@ -1825,14 +1829,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     clicked.current = true
     window.dispatchEvent(new CustomEvent('jgs-staff', { detail: { id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }))
   }, [id, asleep])
-  // (item 1672, the owner's 「hover要有專屬的游標」: over one of the staff, the pointer says a click's a word with them (the owner's ways, item 348),
-  // or, nodding off at their post (item 1551), that it shakes them awake; asleep in the dorm, let be (item 1043), only named)
-  const hitCursor = useCallback(() => (asleep ? null : STAFF_DOZE.get(id)?.phase === 'doze' ? 'shake' as const : 'talk' as const), [id, asleep])
   return (
     <group ref={outer} userData={{ staffRole: role, staffId: id }}>
       {/* (named as the pointer's over them: their role and name; never to be dragged, they keep to their work. Not in the viewer) */}
       {/* (and clicked: the owner's ways with them, praise or a push (App's popover, item 348)) */}
-      {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} cursor={hitCursor} />}
+      {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} cursor={hitCursor} own />}
       {/* (a server's tray with a cup of tea on it, the stock keeper's clipboard: parts of the one mesh, shown as they're held) */}
       <primitive object={fig.root} />
       {brolly && <Suspense fallback={null}><HeldUmbrella carry={brolly} /></Suspense>}

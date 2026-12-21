@@ -69,7 +69,7 @@ import { HOVER, glowOff, glowOn } from '@/scene/interact/hoverGlow'
 import { FIGURE_CURSOR, aimTip, setTip } from '@/scene/interact/hoverTip'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { Glyph } from '@/ui/art/GameIcons'
-import { cursorOf, cursorPicture, setCursor } from '@/scene/interact/cursors'
+import { glyphCursor, glyphPicture } from '@/ui/art/glyphs'
 import { CAT_FEED, CAT_PET } from '@/shops/grill/bar'
 import { PET_STAND, PET_WAIT_MOST, petLen, petSide } from '@/game/world/catPet'
 import { SHOP } from '@/game/world/shopState'
@@ -87,7 +87,7 @@ import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { FRIGHT, frightAt, frightCalmIn, frightRuns, type Fright } from '@/game/world/catFright'
 import { DUMPSTER_LIDS } from './dumpster'
 // (item 1786: the cardboard box by the steps, a kitten's to play in now and then)
-import { BOX, BOX_CLEAR, BOX_DUCK, BOX_IN, BOX_S, BOX_SPOT, boxBeatAt, boxGoes, boxHop, boxHopAt, boxLeave, boxLie, boxOk, boxRejoin, boxSheltered,
+import { BOX, BOX_CLEAR, BOX_DUCK, BOX_IN, BOX_S, BOX_SPOT, boxBeatAt, boxGoes, boxHop, boxHopAt, boxLeave, boxLie, boxLine, boxOk, boxRejoin, boxSheltered, boxToFront,
   boxStay, boxTurnOff, duckDown, duckStep, headingOf, inBox, KICK, patDown, patsBy, perchStep, planBoxBeats, rockTilt, ROLL_MOST, rollMay,
   type BoxBeat, type BoxBeatAt, type BoxHop, type BoxHopAt, type BoxNow, type BoxPerch, type BoxPlan, type BoxStage, type BoxWhen,
   type PerchStage as BoxPerchStage, type RollNow } from '@/game/world/catBox'
@@ -128,17 +128,15 @@ const catTipPerch = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，跳到�
 const catTipBox = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，鑽進門口旁的紙箱裡玩｜點一下，牠會探出頭來看你`
 /** (item 1376, the owner's 「野貓可以手動拖曳，cursor會呈現手的符號」「就是另外設計過的那種」「可以把貓拎起來」) what its tag adds while it
  * can be taken up; the pointer's own pictures over it: the open hand, and closed on its scruff as it's held (the owner's hands, as over him:
- * ui/art/glyphs; item 1672: the game's own set, scene/interact/cursors) */
+ * ui/art/glyphs) */
 const LIFT_HINT = '｜按住可以拎起來'
-const CURSOR_GRAB = 'grab' as const
+const CURSOR_GRAB = glyphCursor('handOpen', [8, 8])
 /** (item 1376) while it's held, the closed hand drawn holding its scruff, the pointer's own picture hidden (none on the page: it can't hang
  * as low as the pointer can be put, on the ground at its feet, and the hand held below it read as not holding it at all: measured, a street
  * seen low, its scruff 280 px over the pointer): the closed hand's picture (glyphs' handFist, as the pointer's own is over the boss held), its
  * size, and the foot of the fist under its knuckles, the middle of its lower edge (px of it: 9.1 and 14.8 of its 16, a unit in from the
- * picture's edge), set where it holds it (item 1672: the game's own closed hand, scene/interact/cursors' hold, drawn at 2x for a sharp edge
- * on a high-density screen: the foot of its folded fingers, 17 and 27 of its 32; item 1747 drew the fist again, square on the middle: 16
- * and 28) */
-const HAND_PX = 32, HAND_FOOT_X = 16, HAND_FOOT_Y = 28
+ * picture's edge), set where it holds it */
+const HAND_PX = 32, HAND_FOOT_X = Math.round((10.1 * HAND_PX) / 18), HAND_FOOT_Y = Math.round((15.8 * HAND_PX) / 18)
 let handPic: HTMLDivElement | null = null
 /** the hand drawn on the page (made once, kept over a hot update: found again by its id), shown at a point of the page (px) or not */
 function handAt(sx: number | null, sy = 0) {
@@ -149,7 +147,7 @@ function handAt(sx: number | null, sy = 0) {
     handPic = document.createElement('div')
     handPic.id = 'cat-hand'
     handPic.style.cssText = `position:fixed;left:0;top:0;width:${HAND_PX}px;height:${HAND_PX}px;pointer-events:none;z-index:2147483000;`
-      + `background:url("${cursorPicture('hold', 2)}") 0 0/${HAND_PX}px ${HAND_PX}px no-repeat;display:none`
+      + `background:url("${glyphPicture('handFist', HAND_PX)}") no-repeat;display:none`
     document.body.appendChild(handPic)
   }
   if (sx === null) { handPic.style.display = 'none'; return }
@@ -1846,10 +1844,10 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const el = overEl.current
     if (on) {
       glowOn(fig.body)
-      if (el?.style) { setCursor(el, CURSOR_GRAB); FIGURE_CURSOR.cursor = CURSOR_GRAB }
+      if (el?.style) { el.style.cursor = CURSOR_GRAB; FIGURE_CURSOR.cursor = CURSOR_GRAB }
     } else {
       glowOff(fig.body)
-      if (cursorOf(el) === CURSOR_GRAB) setCursor(el, '')
+      if (el?.style && el.style.cursor === CURSOR_GRAB) el.style.cursor = ''
       if (FIGURE_CURSOR.cursor === CURSOR_GRAB) FIGURE_CURSOR.cursor = ''
     }
   }
@@ -1890,8 +1888,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       // (the pointer's own picture hidden while it's held: the closed hand drawn on its scruff instead (handAt, liftOn), first where it's
       // pressed)
       FIGURE_CURSOR.cursor = 'none'
-      setCursor(el, 'none')
-      setCursor(document.body, 'none')
+      if (el?.style) el.style.cursor = 'none'
+      document.body.style.cursor = 'none'
       handAt(ne.clientX, ne.clientY)
       const move = (ev: PointerEvent) => { h.px = ev.clientX; h.py = ev.clientY }
       const up = () => h.off?.()
@@ -1905,8 +1903,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
         HOVER.carry = false
         // (let go: the hand drawn on it gone, the pointer's own back where the pointer is)
         handAt(null)
-        setCursor(document.body, '')
-        if (cursorOf(h.el) === 'none') setCursor(h.el, '')
+        document.body.style.cursor = ''
+        if (h.el?.style && h.el.style.cursor === 'none') h.el.style.cursor = ''
         if (FIGURE_CURSOR.cursor === 'none') FIGURE_CURSOR.cursor = ''
       }
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
@@ -2184,7 +2182,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     BOX_DEV.force = false
     if (!boxFrame() || !boxGoes(boxWhen(r, false), forced ? 0 : Math.random())) return null
     boxToFloor(BOX_SPOT.sniff.x, BOX_SPOT.sniff.z, BX.a)
-    return boxTurnOff(r.pts.map((q) => ({ x: q.x, z: q.y })), { x: BX.a.x, z: BX.a.y }, street.laneZ, r.stopAt, FADE_LEN)
+    return boxTurnOff(r.pts.map((q) => ({ x: q.x, z: q.y })), { x: BX.a.x, z: BX.a.y }, boxLine(BX.yaw, street.laneZ, street.sideX), r.stopAt, FADE_LEN)
   }
   /** the stretch of its way its runs keep clear of for the box: from short of where it turns off to past where it comes back */
   const boxSpan = (r: Run): [number, number][] => (r.boxAt === null ? [] : [[r.boxAt - 0.4, r.boxAt + 1.0]])
@@ -2238,7 +2236,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
    * to be fed; called off, at a trot */
   const boxBack = (r: Run, bx: BoxRun, quit: boolean) => {
     const here = new THREE.Vector2(bx.x, bx.z)
-    if (bx.beg) bx.walk = [here, new THREE.Vector2(bx.beg.stops[0].x, street.laneZ)]
+    if (bx.beg) bx.walk = boxToFront({ x: bx.x, z: bx.z }, { x: bx.beg.stops[0].x, z: street.laneZ }, boxLine(BX.yaw, street.laneZ, street.sideX), street.laneZ, street.round)
+      .map((q) => new THREE.Vector2(q.x, q.z))
     else {
       bx.s1 = boxRejoin(r.pts.map((q) => ({ x: q.x, z: q.y })), bx.s0, { x: bx.x, z: bx.z })
       pointAt(r, bx.s1, tmp.a, tmp.d)

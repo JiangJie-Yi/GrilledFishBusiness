@@ -21,11 +21,12 @@ export type StockChore = { kind: 'roll'; who: 'm' | 'f' } | { kind: 'drinks'; un
  * `fridgeShort`: how many of each fridge's drinks the back could fill. A bin by the sink full enough to empty (game/bins' binToEmpty,
  * `bin`) comes after a roll and before the drinks (item 208: its bag tied up and carried out, a new one put in). (Item 1777) The water
  * dispenser's bottle run dry with a spare in stock (`jug`) comes after a roll and before the bins: its tank has only a few cups left.
+ * (Item 1814) Before all of them, the drinks asked for at the panel (`asked`).
  * (Item 1792) Then the paper cups' tube by it with room for a sleeve, a sleeve in stock (`cups`: a few cups left in it), and the used cups'
  * bin beside it full (`cupBin`: a customer finding it full takes their cup back to their place), before the bins by the sink.
  */
 export function stockerChore({ rolls, wcBusy, fridgeShort, fridgeGaps, boxes, seatTaken, spares, rollSpares = Infinity, wcLow, bin = null, jug = false,
-  cups = false, cupBin = false }: {
+  cups = false, cupBin = false, asked }: {
   rolls: { m: number; f: number }; wcBusy: { m: boolean; f: boolean }; fridgeShort: number[]; boxes: number[]; seatTaken: (n: number) => boolean
   /** each fridge's places standing empty that the back could fill (game/drinkStock's emptyGaps): none counted, the shortest goes first */
   fridgeGaps?: number[]
@@ -42,7 +43,12 @@ export function stockerChore({ rolls, wcBusy, fridgeShort, fridgeGaps, boxes, se
    * bin by the dispenser is due emptying (binDue) */
   cups?: boolean
   cupBin?: boolean
+  /** (item 1814) how many of what's been asked for at the drinks' panel each fridge still wants (game/stock/drinkAsk's askLeft) */
+  asked?: number[]
 }): StockChore {
+  // (item 1814: what's asked for goes before all else, down to the last bottle, the fridge wanting the most of it first)
+  const most = asked ? asked.reduce((m, n, i) => (n > (asked[m] ?? 0) ? i : m), 0) : 0
+  if (asked && asked[most] > 0) return { kind: 'drinks', unit: most }
   if (rollSpares > 0) for (const who of ['m', 'f'] as const) if (rolls[who] < ROLL_LOW && !wcBusy[who]) return { kind: 'roll', who }
   if (jug) return { kind: 'jug' }
   if (cups) return { kind: 'cups' }

@@ -13,7 +13,6 @@ import { applyGroup, AREA_REACH, areasOf, chainOf, isStill, leavesOf, parentOf, 
 import { dragStep, grown, indoors, outside, pushIn, type Hold, type Rect as FenceRect } from '@/game/system/editFence'
 import { glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { setTip } from '@/scene/interact/hoverTip'
-import { setCursor } from '@/scene/interact/cursors'
 import { GRILL_SEATS } from './bar'
 import { replaces } from '@/scene/kit/hot'
 import { keep } from '@/game/system/hotKeep'
@@ -81,7 +80,9 @@ const SHRINE_698: V3 = [-0.6466 + SHRINE_SHIFT[0], 0.6, 0.4712 + SHRINE_SHIFT[2]
 // (item 1200, the owner's 「照參數移動候 Reset」 over his panel's 小神龕區 at X -1.150, Y -0.325, Z 0: the area (the shrine's group and the
 // photograph by it) moved that much in the room's axes, made its members' places: the group's panel X -8.15 - 1.15 and Y 0.6 - 0.325; the
 // photograph's in BASES); and 0.08 more that way (item 1205: his panel's 小神龕區 X -0.08 after that Reset, the photograph with it)
-const SHRINE_X = -9.38, SHRINE_Y = 0.275, SHRINE_GO = SHRINE_X - (SHRINE_698[0] * WALL_X[0] + SHRINE_698[2] * WALL_X[2])
+// (item 1815, the owner's 「拉門應該朝外，所以小神龕應該跟美人圖換位置。」: back along it to where the beauty scroll was, between the staff's door's
+// panel slid open and the round window's blind (5 and 9 cm of the wall's clear of them): 1.448 of the room's, X -7.932)
+const SHRINE_X = -7.932, SHRINE_Y = 0.275, SHRINE_GO = SHRINE_X - (SHRINE_698[0] * WALL_X[0] + SHRINE_698[2] * WALL_X[2])
 /** a metre further along the wall, the same way as the 3.4 before it (unit (-0.8085, 0, 0.5891)) */
 const CATS_SHIFT_3: V3 = [-0.8085, 0, 0.5891]
 /** groups the shop comes with (the owner's own are added to them): the door's cat stand with its four cats; their pivot is found the first time
@@ -354,6 +355,17 @@ const loadGroups = (): Record<string, Group> => {
       for (const id of ['grp-altar', 'grp-view-altar', 'grp-corkboard']) any = done.delete(id) || any
       if (any) localStorage.setItem('jgs-edit-group-foot-2', JSON.stringify([...done]))
       localStorage.setItem('jgs-edit-groupshift-12', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
+    }
+  } catch { /* storage blocked */ }
+  // (and once more (item 1815: the shrine to where the beauty scroll was): its group and its area as they're made, their pivots found again)
+  try {
+    if (!localStorage.getItem('jgs-edit-groupshift-15')) {
+      if (g['grp-altar']) g['grp-altar'] = { ...g['grp-altar'], t: [...DEFAULT_GROUPS['grp-altar'].t!] as V3, yaw: 0, s: 1, r: undefined }
+      if (g['grp-view-altar']) g['grp-view-altar'] = { ...g['grp-view-altar'], t: [0, 0, 0], yaw: 0, s: 1, r: undefined }
+      const done = new Set<string>(JSON.parse(localStorage.getItem('jgs-edit-group-foot-2') ?? '[]'))
+      const a = done.delete('grp-altar'), b = done.delete('grp-view-altar')
+      if (a || b) localStorage.setItem('jgs-edit-group-foot-2', JSON.stringify([...done]))
+      localStorage.setItem('jgs-edit-groupshift-15', '1'); localStorage.setItem(KEY_G, JSON.stringify(g))
     }
   } catch { /* storage blocked */ }
   // (item 1249, the owner's 「調換一下位置」: the cork board and the signed board swapped along their wall: what a browser kept of either
@@ -637,6 +649,12 @@ const RELAIDS: [string, string[]][] = [
   // (item 1748, the owner's 「居酒屋燈籠拿掉，把魚換上去掛」: the red lantern taken away, the fish hung on the loop under the 焼魚 one in its
   // place (lanterns.tsx's FISH_FROM): what was kept for the fish lantern dropped once)
   ['jgs-edit-relaid-82', ['fishlantern', 'roundlantern']],
+  // (item 1816, the owner's 「紙箱移到這位置」: the cats' cardboard box round by the foot of the building's side wall, turned to face out: what was
+  // kept for it on the gravel dropped once)
+  ['jgs-edit-relaid-83', ['catbox']],
+  // (item 1815: the beauty scroll and the shrine changed places, the staff's door sliding over the wall between: what was kept for the scroll and
+  // the shrine's shelf and what's on it dropped once)
+  ['jgs-edit-relaid-84', ['art-4.5_-2.43', 'altar', 'altarfittings', 'staffdoor']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -683,7 +701,7 @@ const emit = () => {
   state = { ...state }; subs.forEach((f) => f()); panel()
 }
 /** (the cursor back to the arrow, wherever a hover had set it) */
-const POINTER_RESET = () => { if (typeof document === 'undefined') return; setCursor(document.body, ''); document.querySelectorAll('canvas').forEach((c) => { setCursor(c, '') }) }
+const POINTER_RESET = () => { if (typeof document === 'undefined') return; document.body.style.cursor = ''; document.querySelectorAll('canvas').forEach((c) => { c.style.cursor = '' }) }
 export const getEdit = () => state
 export const useEdit = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => state)
 /** told of every change to the edit state (the editor's frame, to work out a little later whether anything's unsaved) */
@@ -769,7 +787,9 @@ export const BASES: Record<string, V3> = {
   // waiting bench, its middle over the bench's (2.41 along the wall toward the door, in the wall's own frame; as high as it was)
   // (and 2.15 back along it (item 1205, the owner's panel X -2.150 for it, 「然後也Reset」): to the plaster the shrine left (item 1200), between
   // the shrine and the helmet)
-  'art-4.5_-2.43': [0, 0, 0.26],
+  // (item 1815: and where the shrine was, its middle there, 0.8275 back; its string's nail just under the staff's door's rail, 5.5 cm down: flat on
+  // the plaster, the door's panel slides open over it)
+  'art-4.5_-2.43': [0, -0.055, -0.5675],
   // (items 1200 and 1202, the owner's: the photograph moved with its area (小神龕區, X -1.15 and Y -0.325 in the room's axes) and on by itself
   // (its panel X 4.60, 「然後也Reset」): in the wall's own frame (z along it, the room's X; its units half the room's), 4.6 - 0.575 along the
   // wall and 0.1625 down; and with its area's X -0.08 more (item 1205), 0.04 back; then by itself X 0.5, Y 0.1 more (item 1207, his panel

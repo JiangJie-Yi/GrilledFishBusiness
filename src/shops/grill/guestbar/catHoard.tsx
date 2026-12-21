@@ -8,7 +8,7 @@
 import { useMemo, useRef, type RefObject } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { handOver } from '@/shops/grill/bar'
+import { lensOver } from '@/shops/grill/bar'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { kobanGold, SPARK_TEX } from '@/shops/grill/decor/Koban'
 import { getEdit } from '@/shops/grill/edit'
@@ -167,7 +167,7 @@ export function CatHoard({ scene, doors }: { scene: THREE.Object3D; doors: RefOb
   const leave = (e: ThreeEvent<PointerEvent>) => {
     if (!now.current.hov) return
     now.current.hov = false
-    handOver.onPointerOut(e)
+    lensOver.onPointerOut(e)
     setTip(null)
   }
   const point = (e: ThreeEvent<PointerEvent>) => {
@@ -176,7 +176,7 @@ export function CatHoard({ scene, doors }: { scene: THREE.Object3D; doors: RefOb
     e.stopPropagation()
     if (!o.hov) {
       o.hov = true
-      handOver.onPointerOver(e)
+      lensOver.onPointerOver(e)
       // (one glints as the pointer comes to it)
       o.on = under(e)?.instanceId ?? -1
       o.next = Math.min(o.next, o.t)

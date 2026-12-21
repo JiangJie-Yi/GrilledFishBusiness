@@ -2,7 +2,6 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { FIGURE_CURSOR, whoOver } from '@/scene/interact/hoverTip'
-import { cursorOf, setCursor, type CursorKind, type CursorSet } from '@/scene/interact/cursors'
 import { glowOff, glowOn } from '@/scene/interact/hoverGlow'
 
 const BOX = new THREE.BoxGeometry(1, 1, 1)
@@ -86,7 +85,7 @@ const shownFrom = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.paren
  * and nothing came of it for the plate: 2 presses in 6 in a rush) whether a press on a person's box goes on past them, to something shown
  * behind them on the same ray marked for it (`userData.reachPast`: the plates in the player's hands in the sink)
  */
-const reachesPast = (e: ThreeEvent<PointerEvent>) => e.intersections.some((i) => {
+const reachesPast = (e: ThreeEvent<PointerEvent> | ThreeEvent<MouseEvent>) => e.intersections.some((i) => {
   let mark = false
   for (let q: THREE.Object3D | null = i.object; q; q = q.parent) { if (!q.visible) return false; if (q.userData.reachPast) mark = true }
   return mark
@@ -137,11 +136,14 @@ export function passFigures(hits: THREE.Intersection[], state: RootState) {
 const FILTERED = new WeakMap<() => RootState, number>()
 // (item 374: drawn again only when its callbacks are new ones: a customer's are made once for them, GuestBar3D's hitOf)
 export const FigureHit = memo(FigureHitImpl)
-function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor }: { title: () => string; hint?: () => string
+function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor, own }: { title: () => string; hint?: () => string
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void
-  /** the pointer's own picture over them just now (item 624: the owner's hands; item 1672: one of the game's, scene/interact/cursors: `talk` over
-   * one a click does something with, `shake` over one nodding off), or none: the magnifier (only named) */
-  cursor?: () => CursorKind | null
+  /** the pointer's own picture over them just now (a CSS cursor, item 624: the owner's hands), or none: the plain one */
+  cursor?: () => string | null
+  /** (item 1806) whether a click on them's theirs alone (the staff's: a word with them): what's behind them neither named nor clicked. Stood
+   * before the soup's pot, the pointer said a word with them and the tag the pot's, and a click did both. The owner and the customers let it
+   * through: the food on the fire behind the owner still answers */
+  own?: boolean
   /** whether they can be picked up just now: the open hand over them, and they glow (the owner's), as the things in the room that can */
   grabbable?: () => boolean }) {
   const box = useRef<THREE.Mesh>(null)
@@ -163,31 +165,33 @@ function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor }: { titl
   const left = useRef<THREE.Object3D | null>(null)
   const over = useMemo(() => {
     const w = whoOver(title, hint)
-    if (!grabbable && !cursor) return w
-    let mine: CursorSet = ''
+    if (!grabbable && !cursor && !own) return w
+    let mine = ''
     return {
       onPointerOver: (e: ThreeEvent<PointerEvent>) => {
         left.current = null
+        const mineOnly = own && !reachesPast(e)
+        if (mineOnly) e.stopPropagation()
         w.onPointerOver(e)
         const el = e.nativeEvent?.target as HTMLElement | null
         // (their own pointer over them (item 624), else the grabbing hand where they can be taken up)
-        const own = cursor?.() ?? null
-        if (own && el?.style) { setCursor(el, own); mine = own; FIGURE_CURSOR.cursor = mine }
+        const pic = own && !mineOnly ? null : cursor?.() ?? null
+        if (pic && el?.style) { el.style.cursor = pic; mine = el.style.cursor; FIGURE_CURSOR.cursor = mine }
         if (!grabbable?.()) return
-        if (!own && el?.style) { setCursor(el, 'grab'); mine = 'grab'; FIGURE_CURSOR.cursor = mine }
+        if (!pic && el?.style) { el.style.cursor = 'grab'; mine = 'grab'; FIGURE_CURSOR.cursor = mine }
         glowOn(e.eventObject.parent)
       },
       onPointerOut: (e: ThreeEvent<PointerEvent>) => {
         w.onPointerOut(e)
         if (GRABBING.on) { left.current = e.eventObject.parent; return }
         const el = e.nativeEvent?.target as HTMLElement | null
-        if (mine && cursorOf(el) === mine) setCursor(el, '')
+        if (el?.style && mine && el.style.cursor === mine) el.style.cursor = ''
         if (mine && FIGURE_CURSOR.cursor === mine) FIGURE_CURSOR.cursor = ''
         mine = ''
         glowOff(e.eventObject.parent)
       },
     }
-  }, [title, hint, grabbable, cursor])
+  }, [title, hint, grabbable, cursor, own])
   useFrame(() => {
     // (let go, the pointer gone off them while they were carried: their glow put out now (it was kept on through the carry))
     if (left.current && !GRABBING.on) { glowOff(left.current); left.current = null }
@@ -224,5 +228,6 @@ function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor }: { titl
     return () => { FIGURE_BOXES.delete(me) }
   }, [])
   const press = useMemo(() => onPointerDown && ((e: ThreeEvent<PointerEvent>) => { if (!reachesPast(e)) onPointerDown(e) }), [onPointerDown])
-  return <mesh ref={box} geometry={BOX} visible={false} userData={{ figureHit: true }} {...over} onPointerDown={press} />
+  const click = useMemo(() => (own ? (e: ThreeEvent<MouseEvent>) => { if (!reachesPast(e)) e.stopPropagation() } : undefined), [own])
+  return <mesh ref={box} geometry={BOX} visible={false} userData={{ figureHit: true }} {...over} onPointerDown={press} onClick={click} />
 }

@@ -362,7 +362,11 @@ function OwnerWalkerImpl() {
         bowHead(model, shape.nod * down)
       }
     }
-    const posing = sweep !== undefined || mopping !== undefined || toting || scrub !== undefined || floorWipe !== undefined || !!washHands || holdK > 0
+    const job = sweep !== undefined || mopping !== undefined || toting || scrub !== undefined || floorWipe !== undefined || !!washHands
+    // (item 1811: his other hand alone at something (`holdL`, no `holdR`: a candle carried out to the stone lantern): this one swings as he walks, and is
+    // drawn in where it's narrow, as with nothing in either)
+    const oneHand = !job && holdK <= 0 && holdKL > 0
+    const posing = job || holdK > 0 || oneHand
     // (item 1420: carrying his tray, no job's hands: his hands at its short ends, as a server's are (StaffFigure's OBON_HAND_X), turned with
     // it as it's put down, eased there from his sides as he takes it up and back as he puts it by; at a job's start and end, from and to
     // there. They hung at his sides as he carried it, the tray before him on nothing)
@@ -375,7 +379,7 @@ function OwnerWalkerImpl() {
     // came out a hand's width off, and stayed so: his hands a hand's width off the plate and the sponge, the broom's handle, the cloth))
     if ((posing || holds) && hands.current) { o.updateWorldMatrix(true, false); o.updateMatrixWorld(true) }
     // (his hands free as he walks (no tray shown, no broom, no job): swinging, item 1055)
-    const free = !posing && !tray.current?.visible
+    const free = (!posing || oneHand) && !tray.current?.visible
     const sw = free ? Math.sin(ph) * SWING * k : 0
     // (item 1452: and drawn in before his belly through the bar's gates and by what stands at them, as his own figure's; his right hand's side
     // the world's, as he was turned last frame)
@@ -411,8 +415,12 @@ function OwnerWalkerImpl() {
         h.node.quaternion.copy(h.q)
         continue
       }
-      if (holdK > 0 && !washHands && scrub === undefined && floorWipe === undefined && sweep === undefined) {
-        if (h.upper) {
+      if ((holdK > 0 || oneHand) && !washHands && scrub === undefined && floorWipe === undefined && sweep === undefined) {
+        if (h.upper && oneHand) {
+          OWNER_HAND.set(0, Math.max(0, sw) * 0.6, sw)
+          drawIn(gh, true, OWNER_HAND)
+          h.node.position.copy(h.at).add(OWNER_HAND)
+        } else if (h.upper) {
           if (holdR) holdTo.current.copy(parent.worldToLocal(OWNER_HAND.copy(holdR))).sub(palm)
           h.node.position.lerpVectors(base, holdTo.current, holdK)
         } else {

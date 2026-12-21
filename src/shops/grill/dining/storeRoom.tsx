@@ -85,6 +85,8 @@ const INNER_TOP = STORE.doorH - 0.001, INNER_IN = 0.125
  * plain kind: its top band darker where it's sewn over the rod; across its middle, where its two panels part, a white ring round 倉 (the
  * store), and under it in small spaced capitals STAFF ONLY; a white line along its hem; the cotton's weave. One picture over both panels.
  */
+/** (item 1810) the ink's colour (scene/render/inkHull's), for a flat thing's line drawn with it */
+const INK_LINE = '#3b2a20'
 const storeNoren = (wide: number) => {
   // (as many pixels a metre as keep both its width and its length within 1024: a picture past that is halved as it's uploaded)
   const PX = Math.min(1024 / wide, 1024 / STORE_NOREN_L), W = Math.round(wide * PX), H = Math.round(STORE_NOREN_L * PX)
@@ -115,6 +117,11 @@ const storeNoren = (wide: number) => {
     g.fillText('STAFF ONLY', 0, 232)
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.fillRect(0, H - Math.round(0.022 * PX), W, Math.max(3, Math.round(5 * k)))
+    // (item 1810, the owner's 「只要是可以互動的物件，均有邊線」: its ink line, round each half of the cloth as they part (StoreNorenPanel's), in the
+    // picture: a flat cloth has no far side to draw a hull's from)
+    const half = Math.round((W * (wide - 0.008)) / 2 / wide), ln = Math.max(2, Math.round(0.0045 * PX))
+    g.fillStyle = INK_LINE
+    for (const x of [0, W - half]) { g.fillRect(x, 0, ln, H); g.fillRect(x + half - ln, 0, ln, H); g.fillRect(x, H - ln, half, ln) }
     g.restore()
   })
 }
@@ -628,7 +635,8 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
     const st = STORE_STATE as typeof STORE_STATE & { v?: number; a?: number; draft?: number; dv?: number; air?: number[]; av?: number[] }
     // (item 1028: the way they're going through: into the room, or out to the shop (its push the other way round, the cloth bent toward the shop))
     // (item 1304: or one of the floor's staff going through for the sweeping things)
-    const want = st.passing > 0 ? st.dir : st.walk > 0 ? st.walkDir : 0
+    // (item 1811: or the owner, for a candle)
+    const want = st.passing > 0 ? st.dir : st.walk > 0 ? st.walkDir : performance.now() - st.owner < 120 ? st.ownerDir : 0
     st.v = ((st.v ?? 0) + ((want - st.push) * 60 - (st.v ?? 0) * 9) * dt)
     st.push += st.v * dt
     // (item 1052: the window open, the air through the room and out at the doorway: the noren stirred toward the shop by the street's gusts
@@ -1027,6 +1035,8 @@ const WIN_FW = 0.62, WIN_FH = 0.4, WIN_FB = 0.03
 const WIN_IW = WIN_FW - 2 * WIN_FB, WIN_IH = WIN_FH - 2 * WIN_FB
 const WIN_PW = WIN_IW / 2 + 0.01, WIN_ST = 0.014, WIN_BAR = 0.012
 const WIN_SLIDE = WIN_IW / 2 - 0.01
+/** (item 1810) how wide its ink line is, round its frame (as wide as the ink hulls' on things its size) */
+const WIN_LINE = 0.003
 const WIN_MOVE_S = 0.6
 const winEase = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u) }
 /** (item 1254) what's seen out of it: the lane (its pictures painted as the part of the day turns); its program the upstairs window's
@@ -1053,6 +1063,8 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     bar.name = 'StoreWinBar'
     const rim = new THREE.MeshToonMaterial({ color: '#2e1d12' })
     rim.name = 'StoreWinFrame'
+    const line = new THREE.MeshBasicMaterial({ color: INK_LINE })
+    line.name = 'StoreWinLine'
     const plane = (w: number, h: number, px: number, py: number, pz: number, mat: THREE.Material) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
       m.position.set(px, py, pz)
@@ -1072,13 +1084,16 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     still.add(panel(WIN_IW / 2 - WIN_PW / 2, 0.006))
     for (const [w, h, px, py] of [[WIN_FW, WIN_FB, 0, WIN_FH / 2 - WIN_FB / 2], [WIN_FW, WIN_FB, 0, -WIN_FH / 2 + WIN_FB / 2],
       [WIN_FB, WIN_FH, -WIN_FW / 2 + WIN_FB / 2, 0], [WIN_FB, WIN_FH, WIN_FW / 2 - WIN_FB / 2, 0]]) still.add(plane(w, h, px, py, 0.009, rim))
+    // (item 1810: its ink line, a hair's strip all round the frame's outside, in the frame's plane)
+    const e = WIN_LINE
+    for (const s of [-1, 1]) still.add(plane(WIN_FW + 2 * e, e, 0, s * (WIN_FH + e) / 2, 0.009, line), plane(e, WIN_FH, s * (WIN_FW + e) / 2, 0, 0.009, line))
     const moving = panel(-WIN_IW / 2 + WIN_PW / 2, 0.003)
     mergeByMaterial(still)
     mergeByMaterial(moving)
-    return { paper, bar, rim, still, moving }
+    return { paper, bar, rim, line, still, moving }
   }, [])
   useEffect(() => () => {
-    made.paper.dispose(); made.bar.dispose(); made.rim.dispose()
+    made.paper.dispose(); made.bar.dispose(); made.rim.dispose(); made.line.dispose()
     for (const g of [made.still, made.moving]) g.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
   }, [made])
   useFrame(({ camera }, dt) => {

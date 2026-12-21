@@ -19,7 +19,6 @@ import { wcDarkness } from '@/game/world/roomLights'
 import { skyNow } from './ambient'
 import { canvasTex, WC_H, plankBoard, PLASTER, tintByHeight } from './base'
 import { SILL_TEX } from './roundWindow'
-import { setCursor } from '@/scene/interact/cursors'
 
 /** the restroom's plaque (the owner's, 2026-11-09: a bright figure, not a dark character; no black rim): a warm walnut board, softly
  * bevelled, a brass nail at either end, and in its middle a round little figure in one bright colour, a man in a haori with short hair
@@ -1188,7 +1187,11 @@ export function useWcDoor() {
       return root
     }
     // (each its parts folded together by material: a panel slides as one, a frame never moves; a panel was fourteen draws, the frame four)
-    return { panel: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorPanel')!.clone(true))), frame: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorFrame')!.clone(true))) }
+    // (item 1815: the staff's its own wider panel and the rail it hangs from; a page kept over from before the model had them, the toilets' panel
+    // and no rail till it's opened again)
+    const own = (name: string) => gltf.scene.getObjectByName(name)
+    return { panel: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorPanel')!.clone(true))), staffPanel: () => mergeByMaterial(conv((own('StaffDoorPanel') ?? own('WcDoorPanel')!).clone(true))),
+      staffRail: () => mergeByMaterial(conv(own('StaffDoorRail')?.clone(true) ?? new THREE.Group())), frame: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorFrame')!.clone(true))) }
   }, [gltf])
 }
 useGLTF.preload(WCDOOR_URL)
@@ -1369,7 +1372,7 @@ export function ToiletHit({ who }: { who: 'm' | 'f' }) {
           setTip({ title: '廁所門', hint: TOILETS[who].inside > 0 ? '使用中：點一下敲門' : '點一下開關' })
           POINTER_HINT.hand++
           const el = ev.nativeEvent.target as HTMLElement | null
-          setCursor(el, 'point')
+          if (el?.style) el.style.cursor = 'pointer'
         }}
         onPointerOut={(ev) => {
           let top: THREE.Object3D | null = ev.eventObject
@@ -1377,7 +1380,7 @@ export function ToiletHit({ who }: { who: 'm' | 'f' }) {
           glowLeave(top?.getObjectByName(`look-wc-${who}`)); setTip(null)
           POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
           const el = ev.nativeEvent.target as HTMLElement | null
-          if (!POINTER_HINT.hand) setCursor(el, '')
+          if (el?.style && !POINTER_HINT.hand) el.style.cursor = ''
         }}>
         <planeGeometry args={[W + 0.1, H + 0.3]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />

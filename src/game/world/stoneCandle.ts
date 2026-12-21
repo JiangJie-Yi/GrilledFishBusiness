@@ -13,6 +13,12 @@
 // door shuts by itself. A candle burnt down is changed with the door open (his 'swap', the hand's): the stub lifted out and set aside in the
 // fire box's corner, the spare lying at its back stood up in its place: nothing comes out of nowhere. Each lighting takes a match from stock,
 // a new candle a candle (game/stock/candleStock; lightPlan): none to be had, it's not lit.
+// (Item 1811, the owner's 「蠟燭僅需一根除非有換掉，要換記得要去儲藏室拿，然後蠟燭要大根點、有點黃白，燃燒時會滴，且會呈現燃燒度幾%…要熄滅必須用手去點一下，
+// 要點燃就必須拖曳火柴盒放上去。」) one candle in it, no spare lying by: a new one is brought from the stock room by the owner (his round by way of it,
+// lanternRound.tsx; asked for by the player at a burnt-down one, or at dusk as before), the old one taken away in his hand. A click at the
+// lantern only ever opens its little door, or shuts it; the candle, clicked in there, is pinched out (HAND_SNUFF); the matchbox, dragged onto
+// it, lights it (HAND_LIGHT); the door stays open after either, till it's clicked shut or left alone a while (HAND_WAIT). How much of it's
+// burnt, a share of a new one, is what its label says (burntPct).
 import { DAY_MINUTES, SKIES } from './clock'
 import { CLOSE_AT } from './hours'
 
@@ -53,6 +59,12 @@ export function minsLeft(c: Candle, now: number) {
 }
 /** (item 1388) how much of a new one's left at `now` */
 export const leftAt = (c: Candle, now: number) => minsLeft(c, now) / BURN_MIN
+/** (item 1811) how much of a new one's burnt at `now`, in whole hundredths: 100 only once it's burnt down, 0 only while it's new */
+export function burntPct(c: Candle, now: number) {
+  const left = leftAt(c, now)
+  if (left <= 0) return 100
+  return left >= 1 ? 0 : Math.min(99, Math.max(1, Math.round((1 - left) * 100)))
+}
 /** (item 1388) whether it burns at `now`: lit and not yet burnt down */
 export const burningAt = (c: Candle, now: number) => c.litAt !== null && minsLeft(c, now) > 0
 /** (item 1388) how much of its flame's left at `now`: all of it till its last GUTTER_MIN, down to nothing as it's burnt down; none out */
@@ -181,7 +193,7 @@ export function holdsFire(h: FireHold): boolean {
  * in to the wick (the box put away), held there till it's caught and its flame's grown, drawn out and shaken out, the door swung shut, his
  * hand brought back down */
 export type LightBeat = 'stoop' | 'reach' | 'open' | 'box' | 'strike' | 'carry' | 'catch' | 'shake' | 'close' | 'rise' | 'swap' | 'snuff'
-  | 'wait' | 'lift' | 'drawer' | 'pick' | 'set' | 'stow'
+  | 'wait' | 'lift' | 'drawer' | 'pick' | 'set' | 'stow' | 'waft'
 /** beats one after the other, and each one's length (seconds) */
 export type Beats = readonly (readonly [LightBeat, number])[]
 /** (game seconds) each beat's length */
@@ -193,29 +205,32 @@ export const LIGHT_BEATS: Beats = [
 export const beatsS = (beats: Beats) => beats.reduce((s, [, d]) => s + d, 0)
 /** all of them */
 export const LIGHT_S = beatsS(LIGHT_BEATS)
-/** (item 1652) his beats with a burnt-down candle to change first: the door opened, the stub lifted out and set aside, the spare stood up in
- * its place ('swap', his hand at the window), then his matches as ever */
-export const LIGHT_FRESH: Beats = [...LIGHT_BEATS.slice(0, 3), ['swap', 1.8], ...LIGHT_BEATS.slice(3)]
-/** (item 1652, real seconds) how long its little door waits open for the matchbox to be clicked before it's shut again by itself */
-export const HAND_WAIT = 6
+/** (item 1652) his beats with a burnt-down candle to change first: the door opened, the stub lifted out in his hand and the new one he's
+ * brought from the stock room (item 1811) stood in its place ('swap'), then his matches as ever */
+export const LIGHT_FRESH: Beats = [...LIGHT_BEATS.slice(0, 3), ['swap', 3], ...LIGHT_BEATS.slice(3)]
+/** (item 1811) and changing it by day, the player having asked for a new one: changed only, not lit (it's lit at dusk, or by the player) */
+export const LIGHT_CHANGE: Beats = [...LIGHT_BEATS.slice(0, 3), ['swap', 3], ['close', 0.8], ['rise', 0.8]]
+/** (item 1652, real seconds) how long its little door waits open before it's shut again by itself (item 1811: 6 before; the matchbox is
+ * dragged now, the candle watched burning: the wait starts afresh with whatever's done in there) */
+export const HAND_WAIT = 20
 /**
- * (item 1388, real seconds: the player's hand, not the clock's; item 1652) the player's hand at it: a click at the lantern swings its little
- * door open and leaves it open a while (`wait`), shut again then if nothing's been done (or a click at the lantern shuts it now)
+ * (item 1388, real seconds: the player's hand, not the clock's; item 1652) the player's hand at it: a click at the lantern, lit or not (item
+ * 1811), swings its little door open and leaves it open a while (`wait`), shut again then (or a click at the lantern shuts it now)
  */
 export const HAND_OPEN: Beats = [['open', 0.55], ['wait', HAND_WAIT], ['close', 0.55]]
 /**
- * (item 1652) the matchbox clicked while the door waits open: the box taken up off the floor to the window (`lift`), its drawer pushed open
+ * (item 1652; item 1811: dragged onto the candle and let go there, clicked before) the matchbox put to the candle: the box held up at the
+ * window from where it was let go (`lift`), its drawer pushed open
  * (`drawer`), a match taken out and the drawer pushed shut again before it's struck (`pick`: a box struck open goes up all at once), the
  * match struck along the box's side (`strike`: it flares), the box set back down as it settles (`set`), carried in to the wick and held
  * there till it's caught (`carry`, `catch`), drawn back and shaken out (`shake`: a thread of smoke off its head), laid down on the fire box's
- * floor (`stow`), the door swung shut. A burnt-down candle's changed first (HAND_FRESH's `swap`)
+ * floor (`stow`). The door's left open after (HAND_OPEN's `wait` again): the candle seen burning
  */
-export const HAND_LIGHT: Beats = [['lift', 0.45], ['drawer', 0.4], ['pick', 0.55], ['strike', 0.5], ['set', 0.4], ['carry', 0.55], ['catch', 1.1],
-  ['shake', 0.6], ['stow', 0.45], ['close', 0.55]]
-export const HAND_FRESH: Beats = [['swap', 1.6], ...HAND_LIGHT]
-/** (item 1388) and putting it out: the door swung open, a breath at the flame (it bends away and is gone, a thread of smoke going up off the
- * wick), the door swung shut */
-export const HAND_SNUFF: Beats = [['open', 0.55], ['snuff', 1.0], ['close', 0.55]]
+export const HAND_LIGHT: Beats = [['lift', 0.35], ['drawer', 0.4], ['pick', 0.55], ['strike', 0.5], ['set', 0.4], ['carry', 0.55], ['catch', 1.1],
+  ['shake', 0.6], ['stow', 0.45]]
+/** (item 1388) and putting it out (item 1811: the candle clicked with the door open, the flame pinched out; a breath at it before): the flame
+ * drawn down to the wick and gone, a thread of smoke going up off it (`waft`: long enough to see it off) */
+export const HAND_SNUFF: Beats = [['snuff', 0.8], ['waft', 0.9]]
 
 /** the beat he's at `t` seconds after he's stood before it, and how far through it (0 to 1); null once he's done (`beats`: his, LIGHT_BEATS,
  * or the player's hand's) */
@@ -249,7 +264,7 @@ function against(t: number, b: LightBeat, beats: Beats = LIGHT_BEATS) {
 
 /** how far open its little door is (0 shut, 1 open): swung open, open while he's at the candle, swung shut */
 export function doorOpenAt(t: number, beats: Beats = LIGHT_BEATS): number {
-  // (item 1652: the hand's lighting begins with the door already open, waiting: HAND_LIGHT, HAND_FRESH)
+  // (item 1652: the hand's at it with the door already open, and leaves it so: HAND_LIGHT, HAND_SNUFF)
   const o = hasBeat(beats, 'open') ? against(t, 'open', beats) : { side: 1, k: 1 }, c = against(t, 'close', beats)
   if (o.side < 0) return 0
   if (o.side === 0) return ease(o.k)
@@ -297,14 +312,19 @@ export function boxHeld(t: number, beats: Beats = LIGHT_BEATS): boolean {
 
 /** (item 1388; item 1652: its own beat, his and the hand's) how far through changing a burnt-down candle for a new one: 0 not yet, 1 done
  * (un-eased: swapParts) */
-export function swapAt(t: number, beats: Beats = HAND_FRESH, beat: LightBeat = 'swap') {
+export function swapAt(t: number, beats: Beats = LIGHT_FRESH, beat: LightBeat = 'swap') {
   const s = against(t, beat, beats)
   return s.side < 0 ? 0 : s.side > 0 ? 1 : s.k
 }
-/** (item 1652) a candle changed over the swap (`k` its share through it): the stub lifted out of its place and set down standing in the fire
- * box's back corner (`stub`, 0 in its place .. 1 set down there), then the spare lying at its back taken up, stood upright and set in its
- * place (`spare`, 0 lying .. 1 in its place): one after the other, as one hand does it */
-export const swapParts = (k: number) => ({ stub: ease(k / 0.4), spare: ease((k - 0.45) / 0.55) })
+/** (item 1652; item 1811) a candle changed over the swap (`k` its share through it): the stub lifted off its stand and out through the window
+ * into his left hand (`stub`, 0 in its place .. 1 in his hand), that hand down to his side with it (put away by SWAP_NEW), then the new one from
+ * his right hand in through the window and down onto the stand (`spare`, 0 in his hand .. 1 in its place): one after the other, never both
+ * in the window */
+export const swapParts = (k: number) => ({ stub: ease((k - 0.1) / 0.22), spare: ease((k - SWAP_NEW) / 0.3) })
+/** (item 1811) from when on the candle in it is the new one (the stub's put away, the new one at the window) */
+export const SWAP_NEW = 0.52
+/** (item 1811) the candle in it once a new one's been put in: whole, not lit, the night it was seen to as it was */
+export const newCandle = (c: Candle): Candle => ({ left: 1, litAt: null, night: c.night })
 
 /** (item 1652) whether the hand's door is open and waiting for the matchbox (HAND_OPEN's 'wait') */
 export const waitingAt = (t: number, beats: Beats) => lightBeat(t, beats)?.beat === 'wait'
@@ -338,9 +358,20 @@ export function lightPlan(c: Candle, day: number, minute: number, candles: numbe
   if (candles > 0) return { ok: true, fresh: true }
   return minsLeft(c, absMin(day, minute)) > 0 ? { ok: true, fresh: false } : { ok: false, lack: 'candle' }
 }
+/** (item 1811) what the player's matchbox does to it now: lights what's left of it ('light'); or what keeps it from it: no match in it
+ * ('match'), or the candle burnt down, a new one to be brought from the stock room first ('burnt') */
+export function handPlan(c: Candle, now: number, matches: number): 'light' | 'match' | 'burnt' {
+  if (minsLeft(c, now) <= 0) return 'burnt'
+  return matches > 0 ? 'light' : 'match'
+}
+/** (item 1811) his beats for the player's asking him for a new candle (`asked`), as the moment stands: by night, changed and lit; by day,
+ * changed only. Null: nothing to go for (the candle has some left, or there's none in the stock room) */
+export function changePlan(c: Candle, day: number, minute: number, candles: number, matches: number): Beats | null {
+  if (candles <= 0 || minsLeft(c, absMin(day, minute)) > 0) return null
+  return nightOf(day, minute) !== null && matches > 0 ? LIGHT_FRESH : LIGHT_CHANGE
+}
 
-/** (item 1388) how much of its flame's left as it's blown out: all of it till the breath gets to it, bent away and gone over the next while,
- * none after */
+/** (item 1388) how much of its flame's left as it's put out: all of it till the fingers get to it, gone over the next while, none after */
 export function snuffAt(t: number, beats: Beats = HAND_SNUFF) {
   const s = against(t, 'snuff', beats)
   if (s.side < 0) return 1
@@ -353,7 +384,7 @@ export function wispAt(t: number, beats: Beats = HAND_SNUFF): number | null {
   let from = -1, at = 0
   for (const [b, d] of beats) { if (b === 'snuff') { from = at + 0.35 * d; break } at += d }
   if (from < 0 || t < from) return null
-  const k = (t - from) / 1.2
+  const k = (t - from) / 1.4
   return k < 1 ? k : null
 }
 
@@ -380,6 +411,9 @@ export function clickTurn(stage: RoundStage): ClickTurn {
 export const ROUND_WAY_MOST = 60
 /** (item 1782, game seconds) and the whole of it, out, at its window (his beats, under 10 s) and back in */
 export const ROUND_MOST = 120
+/** (item 1811, game seconds) and that much longer, each, with a new candle to fetch from the stock room first: some 17 s there and round by the aisles, the
+ * candle taken, held up before the doorway by whoever's in there (lanternRound's WAIT_MOST) and at the side counter's gate */
+export const ROUND_FETCH = 45
 /** (item 1782) how many of the lantern's frames may go by without one of his round's own while something of it still holds (he's out for
  * it, his beats at it): past this, none's going (taken off as the page's code was swapped, say), and what holds is let go of. Counted in
  * the lantern's frames, not the page's clock: a page put away a while and back again has had none of either */
@@ -389,8 +423,9 @@ export const ROUND_QUIET = 90
 export const ROUND_REST_MS = 60000
 
 /** (item 1782) what's known of his round: its stage and how long it's been under way (game seconds), how many of the lantern's frames since
- * one of its own; whether he's held out for it (OWNER_OUT's 'lantern') and whether his beats at it are on (STONE_CANDLE.beatT) */
-export type RoundWatch = { stage: RoundStage; age: number; quiet: number; out: boolean; beats: boolean }
+ * one of its own; whether he's held out for it (OWNER_OUT's 'lantern') and whether his beats at it are on (STONE_CANDLE.beatT); (item 1811) whether it goes
+ * by the stock room for a new candle */
+export type RoundWatch = { stage: RoundStage; age: number; quiet: number; out: boolean; beats: boolean; fetch?: boolean }
 /**
  * (item 1782) whether his round, or what's left of one, is to be let go of now, and why: he's held out for it, or his beats are on, with no
  * round going ('gone': none under way, or none of its frames for ROUND_QUIET of the lantern's); his beats on while he's not at its window
@@ -400,6 +435,7 @@ export function roundStuck(w: RoundWatch): 'gone' | 'beats' | 'long' | null {
   const going = w.stage !== 'none' && w.quiet <= ROUND_QUIET
   if (!going) return w.out || w.beats ? 'gone' : null
   if (w.beats && w.stage !== 'at') return 'beats'
-  if ((w.stage === 'way' && w.age > ROUND_WAY_MOST) || w.age > ROUND_MOST) return 'long'
+  const age = w.age - (w.fetch ? ROUND_FETCH : 0)
+  if ((w.stage === 'way' && age > ROUND_WAY_MOST) || age > ROUND_MOST) return 'long'
   return null
 }

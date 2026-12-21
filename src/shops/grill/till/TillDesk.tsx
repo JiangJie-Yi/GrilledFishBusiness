@@ -11,7 +11,7 @@ import { SHOP } from '@/game/world/shopState'
 import { coinsDrawerOpen } from '@/game/money/spareCash'
 import { sharedAudio } from '@/scene/interact/sfx'
 import { setTip } from '@/scene/interact/hoverTip'
-import { KEY_STEP_S, runKeys, type FrontBox, type KeyStep, type StandBox } from '@/game/money/spareDrawer'
+import { keepReady, KEY_STEP_S, runKeys, type FrontBox, type KeyStep, type StandBox } from '@/game/money/spareDrawer'
 import { hhmm } from '@/game/world/clock'
 import { getClock } from '@/ui/kit/clockStore'
 import { PAYING } from './paying'
@@ -395,7 +395,7 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
     // cashier's in her chair, from getting the till ready till the shop's shut (game/money/spareCash's coinsDrawerOpen); locked again as she's
     // off)
     const sat = performance.now() - TAKEOUT_STAND.cashierAt < 1500
-    r.ready = coinsDrawerOpen(sat, { prepping: TILL_PREP.on, open: SHOP.open, closing: SHOP.closing }) ? 1 : null
+    keepReady(r, coinsDrawerOpen(sat, { prepping: TILL_PREP.on, open: SHOP.open, closing: SHOP.closing }) ? 1 : null)
     // (her trips for change (bar's payIn, TILL_CASH.trips: 1 the coins', 0 the notes' 「大鈔不夠用才會再打開左邊，但會馬上鎖回去」): made by her
     // own hands as she's free (item 1503, till/spareHands, which also has the drawer wanted open); let go of with her away from the till)
     const trips = TILL_CASH.trips ?? (TILL_CASH.trips = [])

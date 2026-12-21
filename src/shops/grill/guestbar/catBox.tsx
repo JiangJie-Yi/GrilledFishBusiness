@@ -14,7 +14,7 @@ import { keep } from '@/game/system/hotKeep'
 import { BOX, KICK, SWAY, springStep, within, type Eave, type Spring } from '@/game/world/catBox'
 import { inkModel } from '@/scene/render/inkHull'
 import { setTip } from '@/scene/interact/hoverTip'
-import { handOver } from '@/shops/grill/bar'
+import { lensOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 
 const URL = import.meta.env.BASE_URL + 'models/cardboardBox.glb'
@@ -93,9 +93,9 @@ export function CatBox({ eave }: { eave: Eave }) {
       setTip({ title: NAME, hint: cat ? WITH_CAT : IDLE })
     }
     return {
-      onPointerOver: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOver(e); shown.current = null; tell() },
+      onPointerOver: (e: ThreeEvent<PointerEvent>) => { lensOver.onPointerOver(e); shown.current = null; tell() },
       onPointerMove: (e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); tell() },
-      onPointerOut: (e: ThreeEvent<PointerEvent>) => { handOver.onPointerOut(e); shown.current = null; setTip(null) },
+      onPointerOut: (e: ThreeEvent<PointerEvent>) => { lensOver.onPointerOut(e); shown.current = null; setTip(null) },
       onClick: (e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation()
         if (getEdit().on) return

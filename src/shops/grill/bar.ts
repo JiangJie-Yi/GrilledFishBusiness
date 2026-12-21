@@ -19,7 +19,7 @@ import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
-import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
+import { LENS_CURSOR } from '@/scene/interact/pointerArt'
 import { openingFloat, type DrawerCash, type Tab } from '@/game/money/till'
 import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
 import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
@@ -35,6 +35,7 @@ import { freshRoom } from '@/game/guests/restroom'
 import { emptyBasin } from '@/game/service/basin'
 import { SOAP_FULL, TOWEL_FULL } from '@/game/guests/washroom'
 import { emptyFridge, moveBetween, putInPlace, readDrinks, startBack, takeFromPlace, writeDrinks, type Back, type Places, type Delivery } from '@/game/stock/drinkStock'
+import { askedHome, askFor, askLeft, askNotFor, type DrinkAsk } from '@/game/stock/drinkAsk'
 import { emptyBins, type BinKind, type Bins } from '@/game/service/bins'
 import { keepsInSave } from '@/game/system/savePoint'
 import { keptText } from '@/ui/kit/saveStore'
@@ -471,6 +472,11 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
    * they are (`groundW`: the earth's height under a point of the world's, the stepping stone's where it's on it), the grill's frame; null with
    * no way across the kitchen yet (Roasting's BossBedWays) */
   cat: null as ((fromGrill: THREE.Vector3, standW: THREE.Vector3, groundW: ((w: THREE.Vector3) => number) | null) => THREE.Vector3[] | null) | null,
+  /** (item 1811) his way to the stock room for a new candle for the stone lantern, from where he is (the grill's frame): out by the side counter's gate and
+   * straight over the aisle in at its doorway, to where he stands just inside it at the supplies' stack (`to`; its last three points before the doorway,
+   * in it, and that spot); and from there out again and round by the aisles to his way out to the lantern along the first counter's (`on`: its first three
+   * points that spot, in the doorway, before it; its last on BOSS_BED.cat's way), all on the floors; null with no stock room or no way yet (BossBedWays) */
+  store: null as ((fromGrill: THREE.Vector3) => { to: THREE.Vector3[]; on: THREE.Vector3[] } | null) | null,
   /** when the player last came to his fire (the hearth's view, the shop shut: they'll be cooking by hand with him), performance.now() */
   callAt: -1,
   /** (item 1364, the owner's 「折好的被子改成抱著走」) and of a morning, folded, how far he's taken it up in his arms (`held`, game/bossStamina's
@@ -696,8 +702,11 @@ export function sauceSide(c: Counter, gate: { end: 1 | -1; w: number; shift?: nu
   const topX1 = (c.length + 0.3) / 2 - (gate && gate.end > 0 ? gateCut(gate) : 0)
   return x + PLACE.sauce[0] + 0.06 > topX1 ? -PLACE.sauce[0] : PLACE.sauce[0]
 }
-/** things in the room that can be clicked (the toilets' doors, the shrine's omiki): how many are under the pointer */
-export const POINTER_HINT = keep(import.meta.hot, 'POINTER_HINT', { hand: 0 })
+/** things in the room that can be clicked (the toilets' doors, the shrine's omiki): how many are under the pointer; (item 1805) `lens`: how many
+ * of those are opened to look closer (a book, a chest in its cupboard) */
+export const POINTER_HINT = keep(import.meta.hot, 'POINTER_HINT', { hand: 0, lens: 0 })
+/** the canvas's pointer over what can be clicked: the hand, or the magnifier over what's opened to look closer; none under it, the arrow */
+export const hintCursor = () => (POINTER_HINT.lens ? LENS_CURSOR : POINTER_HINT.hand ? 'pointer' : '')
 /** handlers for one of those: a hand over it */
 export const handOver = {
   onPointerOver: (e: { stopPropagation: () => void; nativeEvent: Event; eventObject?: THREE.Object3D; camera?: THREE.Camera }) => {
@@ -710,27 +719,41 @@ export const handOver = {
     POINTER_HINT.hand++
     const el = e.nativeEvent.target as HTMLElement | null
     // (not over a person stood in front of it with their own pointer (item 643))
-    if (el?.style && !figureCursorOn(el)) setCursor(el, 'point')
+    if (el?.style && !figureCursorOn(el)) el.style.cursor = 'pointer'
   },
   onPointerOut: (e: { nativeEvent: Event; eventObject?: THREE.Object3D }) => {
     if (HOVER.paused) return
     glowLeave(e.eventObject)
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
     const el = e.nativeEvent.target as HTMLElement | null
-    if (el?.style && !POINTER_HINT.hand) setCursor(el, '')
+    if (el?.style && !POINTER_HINT.hand) el.style.cursor = ''
+  },
+}
+/** (item 1805, the owner's 「去毛邊放大鏡可以保留，可以加在類似細節或是尋寶的地方」) handlers for what a click opens to look closer or to find something
+ * in (a book, the chest under the beckoning cats): `handOver`, with the magnifier for the hand */
+export const lensOver = {
+  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => {
+    handOver.onPointerOver(e)
+    if (HOVER.paused) return
+    POINTER_HINT.lens++
+    const el = e.nativeEvent.target as HTMLElement | null
+    if (el?.style && !figureCursorOn(el)) el.style.cursor = LENS_CURSOR
+  },
+  onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => {
+    if (!HOVER.paused) POINTER_HINT.lens = Math.max(0, POINTER_HINT.lens - 1)
+    handOver.onPointerOut(e)
   },
 }
 /** a thing that's only named when pointed at, with nothing to do with it (an omamori, a helmet, an offering): its tag by the pointer, but
- * no glow and no pointing hand (the owner's: a glow and a pointing hand say it can be clicked, and these can't); the magnifier (item 1672,
- * scene/interact/cursors' look: only to be read about) */
+ * no glow and the cursor left as it is (the owner's: a glow and a pointing hand say it can be clicked, and these can't) */
 export const nameOver = (title: string, hint: string) => ({
-  onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }); lookOn() },
-  onPointerOut: () => { if (HOVER.paused) return; setTip(null); lookOff() },
+  onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }) },
+  onPointerOut: () => { if (HOVER.paused) return; setTip(null) },
 })
-/** `handOver` that also names the thing and says what to do with it, in a tag by the pointer */
-export const tipOver = (title: string, hint: string) => ({
-  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { handOver.onPointerOver(e); setTip({ title, hint }) },
-  onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { handOver.onPointerOut(e); setTip(null) },
+/** `handOver` (or `over`: lensOver) that also names the thing and says what to do with it, in a tag by the pointer */
+export const tipOver = (title: string, hint: string, over: typeof handOver = handOver) => ({
+  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { over.onPointerOver(e); setTip({ title, hint }) },
+  onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { over.onPointerOut(e); setTip(null) },
 })
 /** each toilet's door's width, and how far it slides open along the wall */
 export const WC_W = 0.82
@@ -910,7 +933,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 // (item 1052: its window open or shut (the player's click) and how far it's slid open (0 shut .. 1), eased (storeRoom's StoreWindow))
 // (item 1304: `walk` and `walkDir` the same for one of the floor's staff going through for the sweeping things (GuestBar3D's, set each
 // frame as the stocker sets his))
-export const STORE_STATE = { passing: 0, push: 0, dir: 1, win: false, winK: 0, walk: 0, walkDir: 1 }
+// (item 1811: `owner` and `ownerDir` for the owner going through it for a candle: when he was last in it (performance.now(), lanternRound's))
+export const STORE_STATE = { passing: 0, push: 0, dir: 1, win: false, winK: 0, walk: 0, walkDir: 1, owner: -1e9, ownerDir: 1 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __storeState?: typeof STORE_STATE }).__storeState = STORE_STATE
 /**
  * (item 1304, the owner's 「角落會放一些掃地用具，給需要的人使用」, a red ring in the stock room's empty far corner by its lamp) the sweeping
@@ -967,7 +991,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * milliseconds: kept while one holds it, one at a time (GuestBar3D's): the stock keeper takes no new chore on meanwhile); the stock keeper
  * (guestbar/stocker, each frame he's about: `at`) stood out of their way (`clear`: back at his place and stepped aside to the doorway's near
  * side; they wait before the doorway till he is); not about this last while (no stock keeper on), as if so */
-export const STORE_PASS = keep(import.meta.hot, 'STORE_PASS', { until: 0, clear: true, at: 0 })
+// (item 1811: the owner in for a new candle for the stone lantern (guestbar/lanternRound) goes no further than just inside the doorway: the stock keeper
+// needn't step aside for him, only stay further in at his own place, or be out past his spot on the aisle (`stay`), and take no new chore on (`boss`: till
+// when, as `until`))
+export const STORE_PASS = keep(import.meta.hot, 'STORE_PASS', { until: 0, clear: true, at: 0, stay: true, boss: 0 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __storePass?: typeof STORE_PASS }).__storePass = STORE_PASS
 /** where each fridge's doors are in the world (DiningRoom keeps it): its sounds heard from there */
 export const FRIDGE_AT = [new THREE.Vector3(), new THREE.Vector3()]
@@ -1068,6 +1095,23 @@ export const DRINK_BACK: { back: Back; ver: number } = keep(import.meta.hot, 'DR
  * brought in, paid for and put in the back as each comes (GuestBar3D) */
 export const DRINK_COMING: { list: Delivery[] } = keep(import.meta.hot, 'DRINK_COMING', { list: [] })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __drinkBack?: typeof DRINK_BACK }).__drinkBack = DRINK_BACK
+/** (item 1814) what's been asked for from the back at the drinks' panel, fridge by fridge (game/stock/drinkAsk), till it's put in; `keeper`: the
+ * stock keeper's in the shop to see to it (guestbar/stocker's, frame by frame), `said`: he's answered to it */
+export const DRINK_ASK = keep(import.meta.hot, 'DRINK_ASK', { units: FRIDGE_UNITS.map(() => null as DrinkAsk), keeper: false, said: true })
+/** a fridge's places' drinks as asked for (none asked for: all of them) */
+export const askedHomeOf = (u: number) => askedHome(DRINK_HOMES[u] as DrinkId[][], DRINK_ASK.units[u])
+/** how many of what's asked for at a fridge are still to be put in; an ask with none left is done with */
+export function askedLeft(u: number) {
+  if (!DRINK_ASK.units[u]) return 0
+  const n = askLeft(placesOf(u), DRINK_HOMES[u] as DrinkId[][], DRINK_BACK.back, DRINK_ASK.units[u])
+  if (!n) DRINK_ASK.units[u] = null
+  return n
+}
+/** a drink (none given: every one) asked for from the back at each fridge that holds it, or (`off`) no longer */
+export function askDrinks(id?: DrinkId, off = false) {
+  DRINK_ASK.units = DRINK_ASK.units.map((ask, u) => (id && !DRINK_HOMES[u].some((row) => row.includes(id)) ? ask : off ? askNotFor(ask, id) : askFor(ask, id)))
+  if (!off) DRINK_ASK.said = false
+}
 /** the shop's cash, for buying from the room itself (App fills it in): how much there is, and paying out (a purchase in the ledger); (item
  * 1645) what may be spent on its stock, past nought on the suppliers' credit (game/money/economy's stockBudget): the cases bought by it */
 export const SHOP_PURSE = keep(import.meta.hot, 'SHOP_PURSE', { cash: () => Infinity as number, budget: () => Infinity as number, spend: (n: number) => { void n } })

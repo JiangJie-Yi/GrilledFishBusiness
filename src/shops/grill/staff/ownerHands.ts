@@ -94,9 +94,13 @@ export function waitLag(side: number, to: number) {
   }
   return waitBehind(near)
 }
+/** (item 1811) and the second gate's (the side counter's, GATE_LINES[1]), likewise: secondLineIn's */
+export const SECOND_LINE: GateLine[] = [{ x: 0, z: 0, lx: 0, lz: 1, ax: 1, az: 0, half: 0 }]
 const LINE_A = new THREE.Vector3(), LINE_B = new THREE.Vector3()
-export function firstLineIn(par: THREE.Object3D, wsc: number) {
-  const L = GATE_LINES[0], o = FIRST_LINE[0]
+export const firstLineIn = (par: THREE.Object3D, wsc: number) => lineIn(0, FIRST_LINE[0], par, wsc)
+export const secondLineIn = (par: THREE.Object3D, wsc: number) => lineIn(1, SECOND_LINE[0], par, wsc)
+function lineIn(gate: number, o: GateLine, par: THREE.Object3D, wsc: number) {
+  const L = GATE_LINES[gate]
   if (!L) return false
   par.worldToLocal(LINE_A.set(L.x, 0, L.z))
   par.worldToLocal(LINE_B.set(L.x + L.lx, 0, L.z + L.lz)).sub(LINE_A)

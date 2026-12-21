@@ -19,7 +19,6 @@ import { dateAt } from '@/game/world/clock'
 import { getClock } from '@/ui/kit/clockStore'
 import { sharedAudio } from '@/scene/interact/sfx'
 import { noiseBuffer } from '@/shops/grill/sounds/noiseBank'
-import { setCursor } from '@/scene/interact/cursors'
 
 /**
  * The till's register, live: the model from blender/register.py (its body, its drawer, its keys and its mode lock), the register's own
@@ -505,7 +504,7 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
   const point = (e: Ev, on: boolean) => {
     const el = e.nativeEvent.target as HTMLElement | null
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
-    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
+    if (el?.style) el.style.cursor = on ? 'pointer' : POINTER_HINT.hand ? 'pointer' : ''
   }
   return (
     <>

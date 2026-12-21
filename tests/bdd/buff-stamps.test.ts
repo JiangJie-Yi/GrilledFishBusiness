@@ -1,3 +1,4 @@
+import { stampLine, stampWords } from '@/ui/hud/crowdWords'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CROWD_BUFFS, MENU_FOR, STARS_FOR, crowdHas, crowdMask, type CrowdIn } from '@/game/guests/crowdCap'
@@ -109,5 +110,21 @@ feature('增益卡：特殊增益生效時，像「大入」一樣蓋一張卡',
       expect(queueAt([w.queue[0], { kind: 'house' }, w.queue[1]], { kind: 'house' })).toBe(2)
     })
     and('畫面上沒有卡：大入直接出', () => { expect(queueAt([], { kind: 'house' })).toBe(0) })
+  })
+  scenario('供完御神酒是惠比壽的祝福（第 1812 項，店主：「太陽春了，可以多變一點」）：三種輪流出現，字、魚、說的話都不一樣', ({ given, then, and }) => {
+    given('連續供了四次酒，每次出一張', (w) => { w.cards = [0, 1, 2, 3].map((nth) => ({ kind: 'buff', buff: 'blessed', flow: 'steady', nth })) })
+    then('大漁、福来、繁盛輪流，第四次回到大漁', (w) => { expect(w.cards.map((c: any) => stampWords(c, 'zh').big)).toEqual(['大漁', '福来', '繁盛', '大漁']) })
+    and('牌子腳下的小印都寫惠比壽的祝福，三種語言都有', (w) => {
+      expect(new Set(w.cards.map((c: any) => stampWords(c, 'zh').small))).toEqual(new Set(['惠比壽的祝福']))
+      expect(stampWords(w.cards[0], 'ja').small).toContain('恵比寿')
+      expect(stampWords(w.cards[0], 'en').small).toContain('Ebisu')
+    })
+    and('老闆說的話每張不同，都提到惠比壽', (w) => {
+      for (const lang of ['zh', 'ja', 'en'] as const) {
+        const said = w.cards.slice(0, 3).map((c: any) => stampLine(c, lang))
+        expect(new Set(said).size).toBe(3)
+        for (const s of said) expect(s).toMatch(/惠比壽|恵比寿|Ebisu/)
+      }
+    })
   })
 })

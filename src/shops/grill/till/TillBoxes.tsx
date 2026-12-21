@@ -5,7 +5,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import type { Lang } from '@/data/i18n'
 import { openRegisterManual } from '@/ui/panels/RegisterManual'
-import { tipOver } from '@/shops/grill/bar'
+import { lensOver, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 
 /**
@@ -68,7 +68,7 @@ export function TillBoxes({ part, lang }: { part: TillPart; lang: Lang }) {
   // (each piece drawn a few parts at a time)
   const obj = useMemo(() => mergeByMaterial(piecesOf(gltf)[part]), [gltf, part])
   if (part !== 'manual') return <StaticBatch><primitive object={obj} /></StaticBatch>
-  const tip = lang === 'ja' ? tipOver('レジスター取扱説明書', 'クリックで読む') : tipOver('收銀機操作說明書', '點一下翻閱')
+  const tip = lang === 'ja' ? tipOver('レジスター取扱説明書', 'クリックで読む', lensOver) : tipOver('收銀機操作說明書', '點一下翻閱', lensOver)
   return (
     // (handlers on a group round it: a primitive's own aren't attached)
     <group {...tip} onClick={(e) => { e.stopPropagation(); if (!getEdit().on) openRegisterManual() }}>

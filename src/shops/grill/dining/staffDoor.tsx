@@ -14,34 +14,26 @@ import { OPEN_FRAME, STAIR, stairDepth, stairTop } from '@/game/staff/stairWay'
 import { getEdit } from '@/shops/grill/edit'
 import { askView } from '@/shops/grill/rooms/askView'
 import { setTip } from '@/scene/interact/hoverTip'
+import { glyphCursor } from '@/ui/art/glyphs'
+import { LENS_CURSOR } from '@/scene/interact/pointerArt'
 import { skyNow } from './ambient'
 import { canvasTex, WC_H, plankBoard, ROOM_K } from './base'
 import { useWcDoor } from './wc'
-import { setCursor } from '@/scene/interact/cursors'
 
 /** the staff's door, its width along the wall (the toilets' own: the owner found it too narrow at 0.66) */
 export const STAFF_W = 0.82
 /**
- * (item 1200) The staff's door slides into the wall (引込み戸), no longer out onto a track along its face: the owner hung the shrine just beside
- * the doorway (items 1188, 1200, 1205), where the panel used to slide open over the plaster, through the shrine's shelf. Where it goes into
- * the wall: the post's inner face on the side it opens to (its doorway's frame: blender/wcdoor.py, OW / 2), in world space, kept up with the
- * door each frame. Past it the panel and its sign aren't drawn (a clipping plane on each of their materials) and aren't pointed at.
+ * (item 1815, the owner's 「拉門應該朝外，所以小神龕應該跟美人圖換位置。」) The staff's door hangs on the room's side of the wall (アウトセット引戸): its panel
+ * its own (blender/wcdoor.py's StaffDoorPanel, 4 cm wider than the doorway each side), in a rail under the frieze, sliding aside over the
+ * plaster before what hangs flat there (the beauty scroll, 2 cm deep; the shrine's shelf, 33 cm, now past where it reaches: edit.ts's
+ * SHRINE_X). (Item 1200 had it slide into the wall, cut at the post, for the shrine then hung just beside the doorway.) STAFF_OUT: the middle
+ * of its thickness out from the wall's face: 7 mm clear of the doorway's posts; STAFF_LIFT: its foot off the floor, over the brass rail.
  */
-const STAFF_POCKET = new THREE.Plane()
-const POCKET_N = new THREE.Vector3(0, 0, -1)
-/** how far it slides open: 12 cm of it left in the doorway, its pull (8 cm in from that edge) to take hold of and slide it shut by */
-const STAFF_SLIDE = 0.69
-/** one of the panel's materials, cut where it goes into the wall (its shadow too) */
-const pocketed = (m: THREE.Material) => { m.clippingPlanes = [STAFF_POCKET]; m.clipShadows = true; return m }
-/** one of the panel's meshes pointed at only where it's in the doorway, not where it's in the wall */
-const pointedInDoorway = (m: THREE.Mesh) => {
-  const cast = m.raycast.bind(m)
-  m.raycast = (rc, hits) => {
-    const n = hits.length
-    cast(rc, hits)
-    for (let i = hits.length - 1; i >= n; i--) if (STAFF_POCKET.distanceToPoint(hits[i].point) < 0) hits.splice(i, 1)
-  }
-}
+const STAFF_OUT = 0.091, STAFF_LIFT = 0.006
+/** how far it slides open: its edge with the pull 4 cm in over the doorway, its other 5 cm short of the shrine's shelf */
+const STAFF_SLIDE = 0.82
+/** the pointer over the stair up (item 428, the owner's 「cursor 需克制化，一個人走樓梯的樣子」): one going up a stair, drawn (ui/glyphs' climb) */
+const STAIR_CURSOR = glyphCursor('climb', [3, 2])
 /**
  * Behind the staff's door, inside its frame: the stair up to the floor above (the owner's: as the round window's view is, a picture in depth
  * on one flat pane, costing nothing; a stair painted flat on it once was only right from straight in front). The pane's two triangles find,
@@ -492,11 +484,12 @@ export function KabutoStandModel() {
         const i = which(e.object)
         if (i < 0 || getEdit().on) return
         e.stopPropagation()
-        setCursor(document.body, 'point')
+        // (item 1805: the magnifier: a cupboard opened to find what's in it)
+        document.body.style.cursor = LENS_CURSOR
         glowOnly(model.doors[i]!)
         setTip({ title: '頭盔木櫃的拉門', hint: says(i) })
       }}
-      onPointerOut={() => { for (const d of model.doors) if (d) glowLeave(d); setCursor(document.body, ''); setTip(null) }} />
+      onPointerOut={() => { for (const d of model.doors) if (d) glowLeave(d); document.body.style.cursor = ''; setTip(null) }} />
   )
 }
 /**
@@ -511,9 +504,9 @@ function inFront(ev: { intersections: { object: THREE.Object3D }[]; eventObject:
 }
 export function StaffDoor() {
   const door = useWcDoor()
-  const frame = useMemo(() => door.frame(), [door])
+  const frame = useMemo(() => door.frame(), [door]), rail = useMemo(() => door.staffRail(), [door])
   const { panel, sign } = useMemo(() => {
-    const panel = door.panel()
+    const panel = door.staffPanel()
     // (its own lower board, a natural grain of planks, and its pull a dark brown lacquer (the owner's), not the toilets' doors' black)
     panel.traverse((o) => {
       const m = o as THREE.Mesh
@@ -523,19 +516,20 @@ export function StaffDoor() {
       else if (name === 'WcDoorLacquer') m.material = new THREE.MeshToonMaterial({ name, color: '#3a2215' })
       // (its own washi: by night it glows faintly warm, the stair's lamp behind it (StaffDoor's frame eases it in))
       else if (name === 'WcDoorPaper') { const src = m.material as THREE.MeshStandardMaterial; m.material = STAFF_PAPER; STAFF_PAPER.map = src.map ?? null; STAFF_PAPER.emissiveMap = src.map ?? null }
-      // (item 1200: the rest its own copies too, to be cut at the wall: the toilets' doors share the originals, and aren't)
-      else m.material = (m.material as THREE.Material).clone()
-      pocketed(m.material as THREE.Material)
-      pointedInDoorway(m)
     })
+    // (item 1810, the owner's 「只要是可以互動的物件，均有邊線」: its ink line, round the whole leaf as one board: its grid's and planks' own drawn over it)
+    panel.updateMatrixWorld(true)
+    const leaf = new THREE.Box3().setFromObject(panel).applyMatrix4(panel.matrixWorld.clone().invert())
+    const across = leaf.getSize(new THREE.Vector3()), mid = leaf.getCenter(new THREE.Vector3())
+    const line = inkTogether([new THREE.Mesh(new THREE.BoxGeometry(across.x, across.y, across.z).translate(mid.x, mid.y, mid.z))], { width: 0.0026, weld: true })
+    if (line) panel.add(line)
     // (the sign rides on the panel)
     const sign = new THREE.Group()
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.24),
-      pocketed(new THREE.MeshToonMaterial({ color: '#ffffff', map: STAFF_SIGN, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })))
-    pointedInDoorway(plate)
+      new THREE.MeshToonMaterial({ color: '#ffffff', map: STAFF_SIGN, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }))
     // (high on the board, just under the waist rail: the owner's; it sat in the board's middle. Item 1096: with the door ROOM_K as high,
     // as much lower and smaller)
-    plate.position.set(-0.0372, 0.84 * ROOM_K, 0)
+    plate.position.set(-STAFF_OUT - 0.0072, 0.84 * ROOM_K, 0)
     plate.scale.setScalar(ROOM_K)
     plate.rotation.y = -Math.PI / 2
     sign.add(plate)
@@ -594,9 +588,7 @@ export function StaffDoor() {
     s.k += Math.sign(want - s.k) * Math.min(Math.abs(want - s.k), Math.min(dt, 0.1) * 1.8)
     STAFF_DOOR_HOLD.k = s.k
     const ss = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (s.k - a) / (b - a))); return t * t * (3 - 2 * t) }
-    // (item 1200: straight along into the wall, its edge with the pull left in the doorway; it used to step out onto a track in front of the
-    // wall first and slide along the plaster, all the way open (the scroll beside it still hung further along for that, nudgeArt))
-    if (root.current) STAFF_POCKET.set(POCKET_N, STAFF_W / 2).applyMatrix4(root.current.matrixWorld)
+    // (item 1815: along its rail, over the wall)
     if (g.current) g.current.position.z = ss(0, 1) * STAFF_SLIDE
   })
   const says = () => (st.current.open ? '點一下關上（員工休息室）' : '點一下打開（員工休息室）')
@@ -605,6 +597,7 @@ export function StaffDoor() {
       {/* (item 1096: the toilets' door's frame, ROOM_K as high with the room (made so in blender/wcdoor.py since item 1131), as wide as the
           way through) */}
       <group scale={[1, 1, narrow]}><primitive object={frame} /></group>
+      <primitive object={rail} />
       {/* (the dark of the passage: right across the opening and on behind the posts, the head and the sill, so no plaster shows round its
           edges (the owner saw a pale strip down the side; it stopped 2.5 cm short of each post)) */}
       {/* (pointed at, through the open door (the shut door's in front and takes the pointer first): what's up there, and its light a little up) */}
@@ -615,8 +608,8 @@ export function StaffDoor() {
           the depth of what it shows, those not wholly through (+2), the hold, those wholly through (+4), the pane's own depth) */}
       <group renderOrder={STAIR_DRAWN}>
         <mesh ref={stairs} position={[-0.004, (WC_H + 0.03) / 2, 0]} rotation-y={-Math.PI / 2} material={STAFF_STAIRS} geometry={STAIR_PANE}
-          onPointerOver={(ev) => { ev.stopPropagation(); if (getEdit().on) return; stairsHot.current = true; setCursor(document.body, 'climb'); setTip({ title: '2F 員工休息室／倉庫', hint: '閒人勿進・禁止進入', warn: true }) }}
-          onPointerOut={() => { stairsHot.current = false; setCursor(document.body, ''); setTip(null) }}
+          onPointerOver={(ev) => { ev.stopPropagation(); if (getEdit().on) return; stairsHot.current = true; document.body.style.cursor = STAIR_CURSOR; setTip({ title: '2F 員工休息室／倉庫', hint: '閒人勿進・禁止進入', warn: true }) }}
+          onPointerOut={() => { stairsHot.current = false; document.body.style.cursor = ''; setTip(null) }}
           onClick={(ev) => { ev.stopPropagation(); if (getEdit().on) return; setTip(null); askView('upstairs') }} />
       </group>
       {/* (the three after it never left out of a frame: at the scene's top, not under the wall's group (hidden as the camera's round behind
@@ -641,7 +634,7 @@ export function StaffDoor() {
       }}
         onPointerOver={(ev) => { if (getEdit().on || !inFront(ev)) return; tipOver('員工專用門', says()).onPointerOver(ev) }}
         onPointerOut={(ev) => { tipOver('員工專用門', '').onPointerOut(ev) }}>
-        <group position={[-0.03, 0, 0]} scale={[1, 1, -narrow]}><primitive object={panel} /></group>
+        <group position={[-STAFF_OUT, STAFF_LIFT, 0]} scale={[1, 1, -1]}><primitive object={panel} /></group>
         {/* (on the board's face, a little above its middle, just clear of it) */}
         <primitive object={sign} />
       </group>

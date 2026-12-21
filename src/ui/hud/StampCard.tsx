@@ -5,10 +5,9 @@
 import { memo } from 'react'
 import type { Lang } from '@/data/i18n'
 import { stampDone, useStampUp } from '@/ui/kit/stampStore'
+import { BlessingCard } from './BlessingCard'
+import { CORNERS } from './cardCorners'
 import { stampWords } from './crowdWords'
-
-/** the gold knots at its corners: where in the card's frame (84 by 124), and which way they face */
-const CORNERS = [[8, 8, 1, 1], [76, 8, -1, 1], [8, 116, 1, -1], [76, 116, -1, -1]] as const
 
 /** one card: `big` down it (two characters), `small` on the seal under it; `onDone` as its coming and going is over */
 function StampCard({ big, small, onDone }: { big: string; small: string; onDone: () => void }) {
@@ -35,6 +34,8 @@ function StampCardsImpl({ lang }: { lang: Lang }) {
   const up = useStampUp()
   if (!up) return null
   const w = stampWords(up, lang)
+  // (item 1812: the sake's is Ebisu's own, not the red card)
+  if (up.kind === 'buff' && up.buff === 'blessed') return <BlessingCard key={up.key} nth={up.nth} big={w.big} small={w.small} onDone={() => stampDone(up.key)} />
   return <StampCard key={up.key} big={w.big} small={w.small} onDone={() => stampDone(up.key)} />
 }
 export const StampCards = memo(StampCardsImpl)

@@ -2,7 +2,8 @@
 // the spot with WebAudio as the room's others are (restroomSound.ts): its window's little wooden door swung open and shut, a match struck
 // (a rasp along the striker, the head flaring with a hiss), and a breath blowing the flame out. Each as loud as the lantern's near the view,
 // off to its side; all of them only as the door's swung or the match is struck there, by the owner or the player's hand, never on their own.
-// (Item 1652) the matchbox kept in it: its card drawer slid out and back, the box set down on the stone.
+// (Item 1652) the matchbox kept in it: its card drawer slid out and back, the box set down on the stone. (Item 1811) the flame pinched out
+// between two fingers (no breath now), the matches rattling as the box is clicked.
 
 import * as THREE from 'three'
 import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
@@ -75,15 +76,35 @@ export function matchStrikeSound(at: THREE.Vector3) {
   flare.connect(hp).connect(fg).connect(o); flare.start(t + 0.07)
 }
 
-/** a breath blowing the flame out: a soft puff of air, low and short */
-export function snuffSound(at: THREE.Vector3) {
+/** the flame pinched out between two fingers (item 1811; a breath before): the wet wick's short hiss, falling, and a small tick under it as the
+ * fingers close */
+export function pinchSound(at: THREE.Vector3) {
   const a = ctx()
   const { near, pan } = heard(at)
   if (!a || near < 0.02 || !gate('candle-snuff', 400)) return
-  const t = a.currentTime, o = out(a, 0.26 * near, pan)
-  const puff = burst(a, 0.32, (x) => Math.min(1, x * 5) * (1 - x) ** 1.3, 0.55, 'candle-puff')
-  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 650; bp.Q.value = 0.7
-  puff.connect(bp).connect(o); puff.start(t)
+  const t = a.currentTime, o = out(a, 0.2 * near, pan)
+  const tick = burst(a, 0.014, (x) => (1 - x) ** 2, 0.35, 'candle-tick')
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400
+  tick.connect(lp).connect(o); tick.start(t)
+  const hiss = burst(a, 0.24, (x) => Math.min(1, x * 14) * (1 - x) ** 2.2, 0.1, 'candle-hiss')
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8
+  bp.frequency.setValueAtTime(5200, t); bp.frequency.exponentialRampToValueAtTime(2600, t + 0.22)
+  const g = a.createGain(); g.gain.value = 0.8
+  hiss.connect(bp).connect(g).connect(o); hiss.start(t + 0.02)
+}
+
+/** (item 1811) the matchbox shaken: the matches rattling in it, a few light ticks close together, no two alike; empty, two dull taps of card */
+export function matchRattleSound(at: THREE.Vector3, some: boolean) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('match-rattle', 260)) return
+  const t = a.currentTime, o = out(a, 0.2 * near, pan), n = some ? 7 : 2
+  for (let i = 0; i < n; i++) {
+    const k = burst(a, some ? 0.02 : 0.03, (x) => (1 - x) ** 2.5, some ? 0.18 : 0.45, some ? 'match-tick' : 'match-card')
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2; bp.frequency.value = some ? 1900 + 420 * ((i * 5) % 7) : 700
+    const g = a.createGain(); g.gain.value = (some ? 0.7 : 1) * (1 - 0.09 * i)
+    k.connect(bp).connect(g).connect(o); k.start(t + (some ? 0.052 * i + 0.012 * ((i * 3) % 4) : 0.16 * i))
+  }
 }
 
 /** (item 1652) the matchbox's drawer slid out of its sleeve (card on card: a short papery hush, rising) or pushed back in (shorter, ending in a

@@ -706,7 +706,7 @@ class Faces {
   }
 }
 
-export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut, door, front, stepsFoot, keep }: {
+export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut, door, front, stepsFoot, keep, bare }: {
   /** the building's footprint on the ground: its rects, [x0, z0, x1, z1] in the floor's frame */
   building: Rect[]
   /** its stone plinth (item 744, ShopBase's): the ring it stands proud of the footprint, and its face's runs; how far proud */
@@ -715,8 +715,10 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
   door: [number, number]; front: number; stepsFoot: number
   /** places on the earth no tuft, moss or leaf is put in (what stands there: the toilets' drain's basin and its damp, item 755) */
   keep?: Rect[]
+  /** (item 1816) where the cats' cardboard box stands, and just before it: the tufts there taken away (after all's laid: the rest stay put) */
+  bare?: Rect
 }) {
-  const key = JSON.stringify([building, plinth, plinthOut, door, front, stepsFoot, keep])
+  const key = JSON.stringify([building, plinth, plinthOut, door, front, stepsFoot, keep, bare])
   const made = useMemo(() => {
     if (typeof document === 'undefined') return null
     const rnd = seeded(726)
@@ -1092,6 +1094,7 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     // (no tuft stands in one: where the water stands the earth's bare, trodden and washed)
     for (let i = tufts.length - 1; i >= 0; i--) {
       const [x, z] = tufts[i]
+      if (bare && x > bare[0] && x < bare[2] && z > bare[1] && z < bare[3]) { tufts.splice(i, 1); continue }
       if (puddles.some((q) => {
         const c = Math.cos(q.turn), sn = Math.sin(q.turn), dx = x - q.x, dz = z - q.z
         const lx = (dx * c - dz * sn) / (q.r * q.long * PUDDLE_OUT + 0.04), lz = (dx * sn + dz * c) / (q.r * PUDDLE_OUT + 0.04)

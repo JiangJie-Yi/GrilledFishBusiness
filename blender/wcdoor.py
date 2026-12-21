@@ -1,4 +1,4 @@
-"""The toilets' sliding doors (引き戸), in cedar: wcDoor.glb, two nodes.
+"""The toilets' sliding doors (引き戸), in cedar, and the staff's: wcDoor.glb, four nodes.
 
 - "WcDoorPanel": one sliding panel, a waist-high board shoji (腰高障子): a frame of straight-grained cedar (two stiles, a top rail, a deep bottom
   rail, a rail across at the waist), below it a board of figured cedar (板目, its grain in arches across it) and above a lattice of fine
@@ -8,12 +8,19 @@
 - "WcDoorFrame": the doorway round it, dark cedar: two posts, the head over them and the sill, in the doorway's frame (its middle at z = 0,
   the wall's face at x = 0, the room toward -x).
 
+- "StaffDoorPanel" (item 1815, the owner's 「拉門應該朝外」): the staff's door's, hung on the room's side of the wall (アウトセット引戸): the same
+  panel made OVER wider than the doorway each side, so it laps its posts, and up into its rail's groove: 0.90 wide, 1.431 tall.
+- "StaffDoorRail": what it hangs in and runs along, in the doorway's frame: a dark cedar rail (外付け鴨居) under the frieze, before the doorway's
+  head and on along the wall as far as the panel slides, a lid over the gap behind it, a stop at its end; on the floor under it a brass
+  rail (Vレール).
+
 Every member's grain runs along it (its own UVs), the board's arches across the board. Run:
     blender -b --factory-startup --python blender/wcdoor.py -- <project path> [preview.png]
 """
 import math
 import os
 import sys
+import zlib
 
 import bmesh
 import bpy
@@ -128,7 +135,7 @@ def beam(name, x, y, z, mat, parts, fit=False, along=None):
                     # (the picture laid once over the whole face, as a board's own figure is)
                     lp[uvl].uv = ((co[a_u] - lo[a_u]) / (size[a_u] or 1), (co[a_v] - lo[a_v]) / (size[a_v] or 1))
                 else:
-                    lp[uvl].uv = (co[a_u] / TILE + (hash(name) % 97) / 97, co[a_v] / TILE)
+                    lp[uvl].uv = (co[a_u] / TILE + (zlib.crc32(name.encode()) % 97) / 97, co[a_v] / TILE)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
@@ -159,75 +166,86 @@ def join(objs, name):
 # =====================================================================
 # The panel
 # =====================================================================
-pp = []
 T = 0.014                        # (half its thickness)
 SW = 0.045                       # (each stile's width)
-z0, z1 = -DW / 2, DW / 2
-y_foot, y_waist0, y_waist1, y_head = 0.075 * K, 1.0 * K, 1.04 * K, DH - 0.05 * K
-# (the frame: the stiles the whole height, the rails between them)
-for sd in (-1, 1):
-    beam(f"WcStile{sd}", (-T, T), (0, DH), (sd * (DW / 2 - SW) if sd > 0 else z0, z1 if sd > 0 else z0 + SW), M["cedar"], pp)
-beam("WcRailFoot", (-T, T), (0, y_foot), (z0 + SW, z1 - SW), M["cedar"], pp)
-beam("WcRailWaist", (-T, T), (y_waist0, y_waist1), (z0 + SW, z1 - SW), M["cedar"], pp)
-beam("WcRailHead", (-T, T), (y_head, DH), (z0 + SW, z1 - SW), M["cedar"], pp)
-# (the board below: set back a little in the frame, its flame figure running up it)
-# (its figure up the board as it was made (item 1131: built K as high, the board's now wider than tall, and the longest side's grain ran across))
-beam("WcBoard", (-0.006, 0.006), (y_foot, y_waist0), (z0 + SW - 0.004, z1 - SW + 0.004), M["board"], pp, fit=True, along=1)
-# (the paper above, in the middle of the frame's thickness; the kumiko over it, close-set rows across and three uprights)
-bpy.ops.mesh.primitive_plane_add(size=1)
-paper = bpy.context.view_layer.objects.active
-paper.name = "WcPaper"
-paper.scale = (DW - 2 * SW + 0.004, y_head - y_waist1 + 0.004, 1)
-paper.rotation_euler = (math.pi / 2, 0, math.pi / 2)
-paper.location = P(0.0, (y_head + y_waist1) / 2, 0)
-bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-paper.data.materials.append(M["paper"])
-pp.append(paper)
-kw, kd = 0.011, 0.016
-# (the uprights KR shallower on each face than the rows across, which pass in front of them. Flush, as they were, the two faces at each
-# crossing lay in one plane and fought for the depth, the rows' grain across and the uprights' grain up showing in turn (item 901,
-# batch 14); 2 mm as the pull's well below)
-KR = 0.002
-# (four uprights, as many as the rows across, five columns of panes: the owner's 「門應該是縱向也4條」 (item 1113; it had three). The light
-# through them on the floor before a toilet's shut door is drawn by src/shops/grill/dining/wc.tsx's WC_GRID_TEX: its WC_GRID_COLS is this NV)
-NV = 5
-for k in range(1, NV):
-    z = z0 + SW + (DW - 2 * SW) * k / NV
-    beam(f"WcKumikoV{k}", (-kd / 2 - 0.002 + KR, kd / 2 - 0.002 - KR), (y_waist1, y_head), (z - kw / 2, z + kw / 2), M["cedar"], pp)
-# (four rows across, evenly spaced: half what there were (the owner's))
-NR = 5
-for k in range(1, NR):
-    y = y_waist1 + (y_head - y_waist1) * k / NR
-    beam(f"WcKumikoH{k}", (-kd / 2 - 0.002, kd / 2 - 0.002), (y - kw / 2, y + kw / 2), (z0 + SW, z1 - SW), M["cedar"], pp)
-# (the lock's little brass plate near the free edge, its window the game's, and the pull under it: a black oval sunk in a brass rim)
-LZ = DW / 2 - 0.08
-lock = beam("WcLockPlate", (-0.0095, -0.006), (0.915 * K, 0.975 * K), (LZ - 0.048, LZ + 0.048), M["brass"], pp)
-bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.03, depth=0.004, location=P(-0.0075, 0.8 * K, LZ))
-rim = bpy.context.view_layer.objects.active
-rim.rotation_euler = (0, math.pi / 2, 0)
-# (round, the owner's: it was an oval half again as tall as wide)
-rim.scale = (1, 1, 1)
-bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-rim.name = "WcPullRim"
-rim.data.materials.append(M["brass"])
-pp.append(rim)
-# (the black well 2 mm proud of the brass rim's face (they were 0.65 mm apart: from a distance they fought for the same depth, flickering at
-# the door's edge, the owner's))
-bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.024, depth=0.004, location=P(-0.0095, 0.8 * K, LZ))
-well = bpy.context.view_layer.objects.active
-well.rotation_euler = (0, math.pi / 2, 0)
-well.scale = (1, 1, 1)
-bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-well.name = "WcPullWell"
-well.data.materials.append(M["lacquer"])
-pp.append(well)
-for o in pp:
-    for f in o.data.polygons:
-        f.use_smooth = False
-panel_root = bpy.data.objects.new("WcDoorPanel", None)
-bpy.context.collection.objects.link(panel_root)
-for o in pp:
-    o.parent = panel_root
+
+
+def panel(root_name, DW, DH, tag=""):
+    """a panel `DW` wide and `DH` tall (its middle z = 0, its foot y = 0, the middle of its thickness x = 0), its parts under `root_name`"""
+    pp = []
+    z0, z1 = -DW / 2, DW / 2
+    y_foot, y_waist0, y_waist1, y_head = 0.075 * K, 1.0 * K, 1.04 * K, DH - 0.05 * K
+    # (the frame: the stiles the whole height, the rails between them)
+    for sd in (-1, 1):
+        beam(f"{tag}WcStile{sd}", (-T, T), (0, DH), (sd * (DW / 2 - SW) if sd > 0 else z0, z1 if sd > 0 else z0 + SW), M["cedar"], pp)
+    beam(tag + "WcRailFoot", (-T, T), (0, y_foot), (z0 + SW, z1 - SW), M["cedar"], pp)
+    beam(tag + "WcRailWaist", (-T, T), (y_waist0, y_waist1), (z0 + SW, z1 - SW), M["cedar"], pp)
+    beam(tag + "WcRailHead", (-T, T), (y_head, DH), (z0 + SW, z1 - SW), M["cedar"], pp)
+    # (the board below: set back a little in the frame, its flame figure running up it)
+    # (its figure up the board as it was made (item 1131: built K as high, the board's now wider than tall, and the longest side's grain ran across))
+    beam(tag + "WcBoard", (-0.006, 0.006), (y_foot, y_waist0), (z0 + SW - 0.004, z1 - SW + 0.004), M["board"], pp, fit=True, along=1)
+    # (the paper above, in the middle of the frame's thickness; the kumiko over it, close-set rows across and three uprights)
+    bpy.ops.mesh.primitive_plane_add(size=1)
+    paper = bpy.context.view_layer.objects.active
+    paper.name = tag + "WcPaper"
+    paper.scale = (DW - 2 * SW + 0.004, y_head - y_waist1 + 0.004, 1)
+    paper.rotation_euler = (math.pi / 2, 0, math.pi / 2)
+    paper.location = P(0.0, (y_head + y_waist1) / 2, 0)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    paper.data.materials.append(M["paper"])
+    pp.append(paper)
+    kw, kd = 0.011, 0.016
+    # (the uprights KR shallower on each face than the rows across, which pass in front of them. Flush, as they were, the two faces at each
+    # crossing lay in one plane and fought for the depth, the rows' grain across and the uprights' grain up showing in turn (item 901,
+    # batch 14); 2 mm as the pull's well below)
+    KR = 0.002
+    # (four uprights, as many as the rows across, five columns of panes: the owner's 「門應該是縱向也4條」 (item 1113; it had three). The light
+    # through them on the floor before a toilet's shut door is drawn by src/shops/grill/dining/wc.tsx's WC_GRID_TEX: its WC_GRID_COLS is this NV)
+    NV = 5
+    for k in range(1, NV):
+        z = z0 + SW + (DW - 2 * SW) * k / NV
+        beam(f"{tag}WcKumikoV{k}", (-kd / 2 - 0.002 + KR, kd / 2 - 0.002 - KR), (y_waist1, y_head), (z - kw / 2, z + kw / 2), M["cedar"], pp)
+    # (four rows across, evenly spaced: half what there were (the owner's))
+    NR = 5
+    for k in range(1, NR):
+        y = y_waist1 + (y_head - y_waist1) * k / NR
+        beam(f"{tag}WcKumikoH{k}", (-kd / 2 - 0.002, kd / 2 - 0.002), (y - kw / 2, y + kw / 2), (z0 + SW, z1 - SW), M["cedar"], pp)
+    # (the lock's little brass plate near the free edge, its window the game's, and the pull under it: a black oval sunk in a brass rim)
+    LZ = DW / 2 - 0.08
+    lock = beam(tag + "WcLockPlate", (-0.0095, -0.006), (0.915 * K, 0.975 * K), (LZ - 0.048, LZ + 0.048), M["brass"], pp)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.03, depth=0.004, location=P(-0.0075, 0.8 * K, LZ))
+    rim = bpy.context.view_layer.objects.active
+    rim.rotation_euler = (0, math.pi / 2, 0)
+    # (round, the owner's: it was an oval half again as tall as wide)
+    rim.scale = (1, 1, 1)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    rim.name = tag + "WcPullRim"
+    rim.data.materials.append(M["brass"])
+    pp.append(rim)
+    # (the black well 2 mm proud of the brass rim's face (they were 0.65 mm apart: from a distance they fought for the same depth, flickering at
+    # the door's edge, the owner's))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.024, depth=0.004, location=P(-0.0095, 0.8 * K, LZ))
+    well = bpy.context.view_layer.objects.active
+    well.rotation_euler = (0, math.pi / 2, 0)
+    well.scale = (1, 1, 1)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    well.name = tag + "WcPullWell"
+    well.data.materials.append(M["lacquer"])
+    pp.append(well)
+    for o in pp:
+        for f in o.data.polygons:
+            f.use_smooth = False
+    panel_root = bpy.data.objects.new(root_name, None)
+    bpy.context.collection.objects.link(panel_root)
+    for o in pp:
+        o.parent = panel_root
+    return pp, panel_root
+
+
+pp, panel_root = panel("WcDoorPanel", DW, DH)
+# (item 1815: the staff's: STAFF_OVER lapping each post, its top 4 mm up in its rail's groove (dining/staffDoor.tsx hangs it, 6 mm off the floor))
+STAFF_W, STAFF_H = OW + 0.08, 1.431
+sp, staff_root = panel("StaffDoorPanel", STAFF_W, STAFF_H, "S")
 
 # =====================================================================
 # The doorway's frame
@@ -242,6 +260,24 @@ frame_root = bpy.data.objects.new("WcDoorFrame", None)
 bpy.context.collection.objects.link(frame_root)
 for o in fp:
     o.parent = frame_root
+
+# =====================================================================
+# (item 1815) The staff's door's rail, over the doorway's head and on along the wall: x out from the wall as dining/staffDoor.tsx's STAFF_OUT
+# =====================================================================
+RAIL_X, RAIL_Y, RAIL_Z = (-0.125, -0.0705), (1.433, 1.4805), (-0.475, 1.305)
+rp = []
+beam("SRail", RAIL_X, RAIL_Y, RAIL_Z, M["frame"], rp)
+# (the lid over the gap between it and the wall past the doorway's head, and the block closing its end)
+beam("SRailLid", (RAIL_X[1], 0.0), (1.456, 1.4795), (OW / 2 + 0.062, RAIL_Z[1] - 0.004), M["frame"], rp)
+beam("SRailEnd", (RAIL_X[1], 0.0), (1.4335, 1.456), (RAIL_Z[1] - 0.03, RAIL_Z[1] - 0.004), M["frame"], rp)
+# (the brass rail on the floor)
+beam("SFloorRail", (-0.0945, -0.0875), (0.0, 0.004), (RAIL_Z[0] + 0.01, RAIL_Z[1] - 0.01), M["brass"], rp)
+rail_root = bpy.data.objects.new("StaffDoorRail", None)
+bpy.context.collection.objects.link(rail_root)
+for o in rp:
+    for f in o.data.polygons:
+        f.use_smooth = False
+    o.parent = rail_root
 
 if PREVIEW:
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
@@ -263,6 +299,8 @@ root = bpy.data.objects.new("WcDoor", None)
 bpy.context.collection.objects.link(root)
 panel_root.parent = root
 frame_root.parent = root
-export_dish(root, pp + fp + [panel_root, frame_root, root], os.path.join(PROJECT, "public", "models", "wcDoor.glb"),
+staff_root.parent = root
+rail_root.parent = root
+export_dish(root, pp + fp + sp + rp + [panel_root, frame_root, staff_root, rail_root, root], os.path.join(PROJECT, "public", "models", "wcDoor.glb"),
             os.path.join(PROJECT, "blender", "wcdoor.blend"), PREVIEW)
-print("WCDOOR_DONE", sum(len(p.vertices) - 2 for o in pp + fp for p in o.data.polygons))
+print("WCDOOR_DONE", *(sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons) for objs in (pp, fp, sp, rp)))
