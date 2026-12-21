@@ -517,6 +517,12 @@ export function StaffDoor() {
       // (its own washi: by night it glows faintly warm, the stair's lamp behind it (StaffDoor's frame eases it in))
       else if (name === 'WcDoorPaper') { const src = m.material as THREE.MeshStandardMaterial; m.material = STAFF_PAPER; STAFF_PAPER.map = src.map ?? null; STAFF_PAPER.emissiveMap = src.map ?? null }
     })
+    // (item 1810, the owner's 「只要是可以互動的物件，均有邊線」: its ink line, round the whole leaf as one board: its grid's and planks' own drawn over it)
+    panel.updateMatrixWorld(true)
+    const leaf = new THREE.Box3().setFromObject(panel).applyMatrix4(panel.matrixWorld.clone().invert())
+    const across = leaf.getSize(new THREE.Vector3()), mid = leaf.getCenter(new THREE.Vector3())
+    const line = inkTogether([new THREE.Mesh(new THREE.BoxGeometry(across.x, across.y, across.z).translate(mid.x, mid.y, mid.z))], { width: 0.0026, weld: true })
+    if (line) panel.add(line)
     // (the sign rides on the panel)
     const sign = new THREE.Group()
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.24),
