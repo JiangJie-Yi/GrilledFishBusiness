@@ -6,7 +6,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/game/kitchen/skewers'
 import { BOWL_HAND_MAX, BOWL_WARM_MAX, bowlPlace, warmToEat } from '@/game/service/plates'
 import { TONG_S, TONG_TAKE_S, TRAY_PLACES, trayPlace } from '@/game/service/tray'
-import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SELF_GRILL, PLATE_DISHES } from './bar'
+import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SELF_GRILL, PLATE_DISHES, handNow, handSweep } from './bar'
 import { clearLay, laidPositions, planLay, shareLay, stepLay, unlayCopy } from './roasting/plateLay'
 import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
@@ -95,7 +95,8 @@ import { BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { MODEL_LEN, MODEL_R, useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
 import { coalLayer, coalLook, type CoalLook } from '@/shops/grill/kitchen/coalLayer'
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
-import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
+import { figureCursorOn, setTip, tipSweep } from '@/scene/interact/hoverTip'
+import { partSweep } from '@/scene/interact/partHover'
 import { setCursor } from '@/scene/interact/cursors'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { crowdFor, plateFor, plateSpotFor, servedBoost, servedVary, type PlateSpot } from '@/game/service/plateSize'
@@ -104,7 +105,7 @@ import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speech
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
-import { FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, POINTER_HINT, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
+import { FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, STICK_AXIS, FIRE_SIDE, FIRE_INV, STICK_TURN, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -1751,7 +1752,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
 
   // pointer: hovering food on the fire or the plate makes it glow and turns the cursor into a hand; a click (not
   // a drag that orbits the camera) takes it off the fire, or eats it once it's on the plate
-  const { gl, camera, raycaster, scene: world } = useThree()
+  const { gl, camera, raycaster, scene: world, get: three } = useThree()
   const shift = useRef<{ key: string; start: THREE.Vector3; from: THREE.Vector3 } | null>(null)
   /** soup bowls: sips left, and how full it looks (eased toward what's left) */
   const sips = useRef(new Map<string, { left: number; level: number }>())
@@ -3759,6 +3760,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     let ownGlow = false
     const onMove = (e: PointerEvent) => {
       if (lockedRef.current) { if (ownGlow) { glowOnly(null); ownGlow = false } if (ownTip) { setTip(null); ownTip = false } return }
+      // (item 1763: what's gone out of the scene from under the pointer since its last move let go of: its hand, its tag and magnifier; and a
+      // model's part whose model R3F has forgotten under the pointer (partHover))
+      handSweep()
+      tipSweep()
+      partSweep(three().internal.hovered)
       if (drag.current || held.current) return
       if (e.buttons) return
       aim(e)
@@ -3793,7 +3799,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (!tool && !p && !soup && !dec && cont) { setTip(CONTAINER_TIP(cont, TRAY_SWAP.k > 0.5)); ownTip = true } else if (ownTip) { setTip(null); ownTip = false }
       // (a person under the pointer keeps their own (FigureHit, item 643: the owner's hand over him asleep, put back here on the next move))
       // (item 1672: the game's own pointers, scene/interact/cursors: the open hand over what's taken up, the pointing one over what's clicked)
-      if (!figureCursorOn(el)) setCursor(el, tool || dec ? 'grab' : p || soup ? 'point' : pickContainer() ? 'grab' : POINTER_HINT.hand ? 'point' : '')
+      if (!figureCursorOn(el)) setCursor(el, tool || dec ? 'grab' : p || soup ? 'point' : pickContainer() ? 'grab' : handNow())
     }
     const onDown = (e: PointerEvent) => {
       down = { x: e.clientX, y: e.clientY }
@@ -4227,6 +4233,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       else collect(p)
     }
     const onLeave = () => {
+      // (item 1763: off the canvas (onto a panel), a part R3F had lost under the pointer let go of too: its pointing hand and its tag had
+      // stayed up till the pointer came back. Before R3F's own leave (on the canvas's parent), which puts out what it still has)
+      handSweep()
+      tipSweep()
+      partSweep(three().internal.hovered)
       if (drag.current) return
       hoveredTool.current = null
       setToolLabel(null)

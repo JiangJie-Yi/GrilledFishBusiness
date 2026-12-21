@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { tl, type Lang } from '@/data/i18n'
 import { inkModel } from '@/scene/render/inkHull'
-import { ALONG, tipOver } from '@/shops/grill/bar'
+import { ALONG, nameOver } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
 
 /**
@@ -149,7 +149,8 @@ export const BossTongs = memo(function BossTongs({ lang }: { lang: Lang }) {
     hint: tl(lang, '老闆的燒烤夾：不鏽鋼夾身、黑胡桃木柄、銅箍；不用時放在這裡', '店主のトング：ステンレスにウォルナットの柄と銅の口金、使わない時はここに', "The owner's grill tongs: steel, walnut and copper; they rest here when he's not using them") }
   return (
     <Movable id="tongsrest" label="夾架">
-      <group ref={sized} name="tongsrest" rotation-y={REST_YAW} {...tipOver(words.title, words.hint)}>
+      {/* (item 1763: only named, the magnifier: nothing's done with it by a click, it had the pointing hand and the glow of what is) */}
+      <group ref={sized} name="tongsrest" rotation-y={REST_YAW} {...nameOver(words.title, words.hint)}>
         <primitive object={rest} />
         <primitive object={tongs} />
       </group>

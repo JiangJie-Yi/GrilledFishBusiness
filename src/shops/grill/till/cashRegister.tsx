@@ -11,7 +11,8 @@ import { keyHelp } from '@/data/registerKeys'
 import type { Lang } from '@/data/i18n'
 import { payTimes } from '@/game/money/till'
 import { RUNG_K, rungLines } from '@/game/money/invoice'
-import { POINTER_HINT, TILL_STATE } from '@/shops/grill/bar'
+import { handHold, TILL_STATE } from '@/shops/grill/bar'
+import { liveOff, liveOn } from '@/scene/interact/partHover'
 import { getEdit } from '@/shops/grill/edit'
 import { coinRollMats, type CoinKind } from './Cash'
 import { slipOff } from './paying'
@@ -19,7 +20,6 @@ import { dateAt } from '@/game/world/clock'
 import { getClock } from '@/ui/kit/clockStore'
 import { sharedAudio } from '@/scene/interact/sfx'
 import { noiseBuffer } from '@/shops/grill/sounds/noiseBank'
-import { setCursor } from '@/scene/interact/cursors'
 
 /**
  * The till's register, live: the model from blender/register.py (its body, its drawer, its keys and its mode lock), the register's own
@@ -430,7 +430,7 @@ const keyOf = (o: THREE.Object3D | null) => {
   for (let x = o; x; x = x.parent) if (x.name.startsWith('Key_')) return x
   return null
 }
-type Ev = { stopPropagation: () => void; object: THREE.Object3D; nativeEvent: Event; ray: THREE.Ray; distance: number }
+type Ev = { stopPropagation: () => void; object: THREE.Object3D; eventObject?: THREE.Object3D; nativeEvent: Event; ray: THREE.Ray; distance: number }
 
 /**
  * The keys and the mode lock: each key goes down under the finger and comes back up, beeps, and does what it does; the mode lock turns
@@ -502,10 +502,21 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
   })
   const blocked = () => getEdit().on || TILL_STATE.k >= 0
   const showHelp = (id: string | null) => showKeyTip(id, lang)
-  const point = (e: Ev, on: boolean) => {
-    const el = e.nativeEvent.target as HTMLElement | null
-    POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
-    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
+  // (item 1763: the keys' pointing hand and the mode key's each counted once under the pointer (bar's handHold), not added to and taken from
+  // straight: a move stopped on a key puts out the hover another key began, and R3F, the pointer gone off the keys at the next move, had
+  // nothing to leave: the hand stayed up over everything after, the key lifted and its help up (partSweep lets them go, liveOn))
+  const keysBy = useRef<HTMLElement | null>(null)
+  const modeBy = useRef<HTMLElement | null>(null)
+  const point = (e: Ev | null, on: boolean, by: { current: HTMLElement | null } = keysBy) => {
+    if (e) by.current = e.nativeEvent.target as HTMLElement | null
+    handHold(by, on ? 'point' : null, by.current)
+  }
+  const keysOff = () => {
+    liveOff(keysBy)
+    if (hovered.current) point(null, false)
+    liftOn(hovered.current, false)
+    hovered.current = null
+    showHelp(null)
   }
   return (
     <>
@@ -521,12 +532,12 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
           hovered.current = key
           liftOn(key, true)
           showHelp(key?.name.slice(4) ?? null)
+          if (key) liveOn(keysBy, e.eventObject, keysOff)
+          else liveOff(keysBy)
         }}
         onPointerLeave={(e: Ev) => {
           if (hovered.current) point(e, false)
-          liftOn(hovered.current, false)
-          hovered.current = null
-          showHelp(null)
+          keysOff()
         }}
         onClick={(e: Ev) => {
           e.stopPropagation()
@@ -537,8 +548,8 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
         <primitive object={keys} />
       </group>
       <group
-        onPointerEnter={(e: Ev) => { if (behindBody(e) || HOVER.carry) return; liftOn(modeKey, true); point(e, true); showHelp('MODE') }}
-        onPointerLeave={(e: Ev) => { if (!WAS_LIFTED(modeKey)) return; liftOn(modeKey, false); point(e, false); showHelp(null) }}
+        onPointerEnter={(e: Ev) => { if (behindBody(e) || HOVER.carry) return; liftOn(modeKey, true); point(e, true, modeBy); showHelp('MODE') }}
+        onPointerLeave={(e: Ev) => { if (!WAS_LIFTED(modeKey)) return; liftOn(modeKey, false); point(e, false, modeBy); showHelp(null) }}
         onClick={(e: Ev) => {
           e.stopPropagation()
           if (blocked() || behindBody(e)) return

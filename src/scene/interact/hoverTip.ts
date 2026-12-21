@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import type * as THREE from 'three'
 import { HOVER } from './hoverGlow'
-import { cursorOf, lookOff, lookOn, setCursor, type CursorSet } from './cursors'
+import { cursorOf, lookOff, lookOn, type CursorSet } from './cursors'
 import { keep } from '@/game/system/hotKeep'
 
 /** `warn`: a no (no entry, can't be used): its hint in red; `who`: a person's name (dark glass, the name in the speakers' yellow) */
@@ -21,6 +21,25 @@ export const aimTip = (e: { eventObject?: THREE.Object3D; camera?: THREE.Camera;
   TIP_AIM.obj = e.eventObject ?? null
   TIP_AIM.camera = e.camera ?? null
   TIP_AIM.canvas = (e.nativeEvent?.target as HTMLElement | null) ?? null
+}
+/** whether it's still in the scene (or another's root: a preview's): R3F calls no onPointerOut on what's taken out of it from under the pointer */
+const inScene = (o: THREE.Object3D) => {
+  let q = o
+  while (q.parent) q = q.parent
+  return (q as THREE.Scene).isScene === true
+}
+/**
+ * (item 1763) on every move of the pointer (Roasting's, the canvas's own listener: before R3F's for the same move, on the canvas's parent):
+ * a tag put up over something since taken out of the scene from under the pointer (a customer gone out of the door, a plate cleared away:
+ * R3F calls it no onPointerOut) taken down, and the magnifier it put up with it. The tag had stayed in the air where they'd been, the
+ * magnifier over everything after, till something else was pointed at
+ */
+export const tipSweep = () => {
+  const o = TIP_AIM.obj
+  if (!o || inScene(o)) return
+  TIP_AIM.obj = null
+  setTip(null)
+  lookOff()
 }
 /** a word said on a press or a letting go (a no, what came of it): kept up for a while over the tags the pointer's over puts up again every
  * frame (item 642: the basin's own, refreshed each frame while the pointer's over the sink, went over "the basin's full" the frame it was
@@ -71,12 +90,12 @@ export const whoOver = (title: () => string, hint: () => string = () => '') => (
     // (item 1672: only named, the magnifier; one who can be clicked or taken up has their own over it (scene/people/FigureHit))
     lookOn()
   },
-  onPointerOut: (e: { nativeEvent?: Event }) => {
+  onPointerOut: (_e?: { nativeEvent?: Event }) => {
     if (HOVER.paused) return
     if (TIP_NOW.tip?.who) setTip(null)
+    // (item 1763: no more the pointing hand taken down here: it was a person's own once (item 643's 'pointer' over them), and since they've had
+    // the magnifier it took down the hand of whatever stood behind them still under the pointer, a fridge's door, the hood, a switch: the arrow)
     lookOff()
-    const el = e.nativeEvent?.target as HTMLElement | null
-    if (cursorOf(el) === 'point') setCursor(el, '')
   },
 })
 /** whether it and everything it hangs from is shown (R3F points at hidden meshes too) */

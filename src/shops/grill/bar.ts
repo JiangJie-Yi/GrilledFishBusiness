@@ -19,7 +19,7 @@ import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
-import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
+import { lookOff, lookOn, setCursor, type CursorSet } from '@/scene/interact/cursors'
 import { openingFloat, type DrawerCash, type Tab } from '@/game/money/till'
 import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
 import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
@@ -696,30 +696,85 @@ export function sauceSide(c: Counter, gate: { end: 1 | -1; w: number; shift?: nu
   const topX1 = (c.length + 0.3) / 2 - (gate && gate.end > 0 ? gateCut(gate) : 0)
   return x + PLACE.sauce[0] + 0.06 > topX1 ? -PLACE.sauce[0] : PLACE.sauce[0]
 }
-/** things in the room that can be clicked (the toilets' doors, the shrine's omiki): how many are under the pointer */
-export const POINTER_HINT = keep(import.meta.hot, 'POINTER_HINT', { hand: 0 })
-/** handlers for one of those: a hand over it */
-export const handOver = {
-  onPointerOver: (e: { stopPropagation: () => void; nativeEvent: Event; eventObject?: THREE.Object3D; camera?: THREE.Camera }) => {
+/** things in the room that can be clicked (the toilets' doors, the shrine's omiki): how many are under the pointer; (item 1763) `grab`, how
+ * many of them are taken up with a press (the sink's plates and sponge): the open hand over them, not the pointing one */
+export const POINTER_HINT = keep(import.meta.hot, 'POINTER_HINT', { hand: 0, grab: 0 })
+/** (item 1763) the hand over one of those: the pointing one (a click does something), the open one (a press takes it up) */
+export type HandKind = 'point' | 'grab'
+/**
+ * (item 1763) the things counted in POINTER_HINT, each once, with its hand. Its onPointerOver called again for one already counted (a click
+ * putting its tag up again through it: the sink's tap, plug and dishwasher, the plate cupboards, the toilet) had counted it again, its one
+ * onPointerOut letting one go: the hand stayed up after, over everything (the grill's own pointer too, Roasting), to the end of the day;
+ * and one taken out of the scene under the pointer (R3F calls it no onPointerOut) is let go as the next one comes or goes. Keyed by the
+ * thing, or by whoever counts a part of its own (handHold's `by`: the shoe cupboard's doors, the till's keys); the pointing hand's count
+ * had been added to and taken from by those straight, none of it let go of when R3F lost them under the pointer (bar's tipOver, partHover)
+ */
+const HANDED = keep(import.meta.hot, 'HANDED_KIND', new Map<object, HandKind>())
+const inScene = (o: THREE.Object3D) => {
+  let q = o
+  while (q.parent) q = q.parent
+  return (q as THREE.Scene).isScene === true
+}
+const count = (kind: HandKind, by: number) => {
+  if (kind === 'grab') POINTER_HINT.grab = Math.max(0, POINTER_HINT.grab + by)
+  else POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + by)
+}
+const sweepHanded = () => {
+  for (const [o, kind] of HANDED) if ((o as THREE.Object3D).isObject3D && !inScene(o as THREE.Object3D)) { HANDED.delete(o); count(kind, -1) }
+}
+/** (item 1763) the hand the pointer shows for what's counted under it: the open one over anything to take up, else the pointing one, else
+ * none (theirs who set no hand: the grill's own, Roasting, the magnifier) */
+export const handNow = (): CursorSet => (POINTER_HINT.grab ? 'grab' : POINTER_HINT.hand ? 'point' : '')
+/**
+ * (item 1763) `by` (a thing, or whoever counts a part of its own) under the pointer with its hand, or (null) no longer: counted once, its
+ * hand changed in place (the sink's basin: the open hand while there's a plate in it to take, the magnifier once it's empty), and the
+ * canvas's pointer put to the hand for what's counted (not over a person stood in front of it with their own: item 643)
+ */
+export function handHold(by: object, kind: HandKind | null, el: HTMLElement | null) {
+  sweepHanded()
+  const was = HANDED.get(by)
+  if (was !== kind) {
+    if (was) { HANDED.delete(by); count(was, -1) }
+    if (kind) { HANDED.set(by, kind); count(kind, 1) }
+  }
+  if (el?.style && !figureCursorOn(el)) setCursor(el, handNow())
+}
+/** (item 1763) whether `by` is counted under the pointer now (its hand up): a part that's looked at again on every move, till it is */
+export const handHas = (by: object | null | undefined) => !!by && HANDED.has(by)
+/** (item 1763) on every move of the pointer (Roasting's, before R3F's own for the same move, and before it puts the hand up for what's
+ * counted): what's been taken out of the scene from under it let go of, not only as the next thing comes or goes (the hand had stayed up
+ * over everything till then) */
+export const handSweep = () => { if (HANDED.size) sweepHanded() }
+/** (item 1763) nothing's under the hand (edit mode's come up: the outs of what was under the pointer aren't heard while it's on) */
+export const handReset = () => { HANDED.clear(); POINTER_HINT.hand = 0; POINTER_HINT.grab = 0 }
+type HandEvent = { stopPropagation: () => void; nativeEvent: Event; eventObject?: THREE.Object3D; camera?: THREE.Camera }
+/** handlers for one of those: a hand over it (`kind`), the thing itself lit (`glow`: the sink's basin isn't, the whole of the sink) */
+const handFor = (kind: HandKind, glow = true) => ({
+  onPointerOver: (e: HandEvent) => {
     e.stopPropagation()
     // (in edit mode nothing answers the pointer: only the pieces themselves)
     if (HOVER.paused) return
     // (and the thing itself lights up, so it's plain which one is under the pointer; its tag stands over it)
-    glowOnly(e.eventObject)
+    if (glow) glowOnly(e.eventObject)
     aimTip(e)
-    POINTER_HINT.hand++
     const el = e.nativeEvent.target as HTMLElement | null
-    // (not over a person stood in front of it with their own pointer (item 643))
-    if (el?.style && !figureCursorOn(el)) setCursor(el, 'point')
+    if (e.eventObject) handHold(e.eventObject, kind, el)
+    else { count(kind, 1); if (el?.style && !figureCursorOn(el)) setCursor(el, handNow()) }
   },
   onPointerOut: (e: { nativeEvent: Event; eventObject?: THREE.Object3D }) => {
     if (HOVER.paused) return
-    glowLeave(e.eventObject)
-    POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
+    if (glow) glowLeave(e.eventObject)
     const el = e.nativeEvent.target as HTMLElement | null
-    if (el?.style && !POINTER_HINT.hand) setCursor(el, '')
+    if (e.eventObject) handHold(e.eventObject, null, el)
+    else { count(kind, -1); if (el?.style && !figureCursorOn(el)) setCursor(el, handNow()) }
   },
-}
+})
+/** the pointing hand over one of those (a click does something with it) */
+export const handOver = handFor('point')
+/** (item 1763) the open hand over one taken up with a press (the sink's dirty plates, the one soaking, its sponge), lit as handOver's are */
+export const grabOver = handFor('grab')
+/** (item 1763) the open hand, nothing lit (the sink's basin: the whole of the sink) */
+export const grabOverUnlit = handFor('grab', false)
 /** a thing that's only named when pointed at, with nothing to do with it (an omamori, a helmet, an offering): its tag by the pointer, but
  * no glow and no pointing hand (the owner's: a glow and a pointing hand say it can be clicked, and these can't); the magnifier (item 1672,
  * scene/interact/cursors' look: only to be read about) */
@@ -727,11 +782,14 @@ export const nameOver = (title: string, hint: string) => ({
   onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }); lookOn() },
   onPointerOut: () => { if (HOVER.paused) return; setTip(null); lookOff() },
 })
-/** `handOver` that also names the thing and says what to do with it, in a tag by the pointer */
-export const tipOver = (title: string, hint: string) => ({
-  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { handOver.onPointerOver(e); setTip({ title, hint }) },
-  onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { handOver.onPointerOut(e); setTip(null) },
-})
+/** `handOver` that also names the thing and says what to do with it, in a tag by the pointer; (item 1763) `grabOver`'s, for what's taken up */
+export const tipOver = (title: string, hint: string, kind: HandKind = 'point') => {
+  const h = kind === 'grab' ? grabOver : handOver
+  return {
+    onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { h.onPointerOver(e); setTip({ title, hint }) },
+    onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { h.onPointerOut(e); setTip(null) },
+  }
+}
 /** each toilet's door's width, and how far it slides open along the wall */
 export const WC_W = 0.82
 export const WC_SLIDE = WC_W - 0.1

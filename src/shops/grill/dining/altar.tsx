@@ -9,7 +9,6 @@ import { useGLTF } from '@react-three/drei'
 import { tipOver, nameOver } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
-import { setTip } from '@/scene/interact/hoverTip'
 import { canvasTex, ROOM_K } from './base'
 import { KAMIDANA_URL, kamidanaOf, KamiCopy, OrangePlate, SANBO_FLOOR, SanboPart, Sanbo, KamidanaModel, ContactShadow, BLESSING, SHRINE_OPEN, RIPPLE, SPARKS, MOTES, pointsEach, STAR, easeOut, ShrineDoors, SHRINE_LIFT, Kamidana, KAMI_SC, SHRINE_BACK, CUP_DZ_ALTAR, CUP_FLOOR, CUP_FULL, cupInnerR, GLOW } from './shrine'
 
@@ -383,9 +382,9 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
       {/* the household shrine (神棚) on the shelf, up against the wall, a size larger than it hung up on a wall */}
       {/* (back against the wall: 1.8 cm further back than the table's back edge (the owner's, 2026-11-11: it stood 2.6 cm off the wall)) */}
       <Movable id="shrine" label="神龕"><group position-x={ALTAR_D / 2 + SHRINE_BACK} scale={SC}>
-        {/* (pointed at, the shrine is only named (it isn't clicked: no glow, the cursor as it is); its doors and the flask are what's worked) */}
-        <group onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; setTip({ title: '神棚', hint: '供奉惠比壽；點御神酒供酒，點門開關' }) }}
-          onPointerOut={() => setTip(null)}>
+        {/* (pointed at, the shrine is only named (it isn't clicked: no glow); its doors and the flask are what's worked. Item 1763: the
+            magnifier, as everything that's only to be read about; it had kept the plain arrow) */}
+        <group {...nameOver('神棚', '供奉惠比壽；點御神酒供酒，點門開關')}>
           {/* (as wide and as shallow as the model builds it: it was drawn so with a scale here, its round parts oval, item 1131) */}
           <StaticBatch plain><Kamidana part="shrine" /></StaticBatch>
         </group>

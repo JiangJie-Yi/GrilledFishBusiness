@@ -14,6 +14,7 @@ import { METER_LIVE } from '@/shops/grill/bar'
 import { ON_LANG } from '@/shops/grill/dining/ambient'
 import { coolerDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { moneyFine } from '@/data/currency'
+import { lookOff, lookOn } from '@/scene/interact/cursors'
 
 /**
  * The shop's two meters (items 1715 and 1716), both reading what the game meters (game/money/utilities, written every second into
@@ -281,12 +282,13 @@ if (typeof document !== 'undefined') {
   replaces(import.meta.hot, () => { ON_LANG.delete(relang) })
 }
 
-/** a meter's label as it's pointed at: worked out then, from what it's counted today (no tag drawn in edit mode) */
+/** a meter's label as it's pointed at: worked out then, from what it's counted today (no tag drawn in edit mode); (item 1763) only to be read
+ * about, the magnifier (cursors' look), as the rest that are: it had kept the plain arrow */
 const liveOver = (say: () => { title: string; hint: string }) => ({
   onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => {
-    e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip(say())
+    e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip(say()); lookOn()
   },
-  onPointerOut: () => { if (HOVER.paused) return; setTip(null) },
+  onPointerOut: () => { if (HOVER.paused) return; setTip(null); lookOff() },
 })
 const ELEC_SAYS = liveOver(() => {
   const m = METER_LIVE.meter, t = todayOf(m)
