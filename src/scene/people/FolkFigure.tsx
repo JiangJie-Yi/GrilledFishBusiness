@@ -11,7 +11,23 @@ import { MOTIONS } from '@/data/motions'
 import { CUT_MS, addClip, askMotion, clampReach, clearMix, type Free, handOf, handsWanted, letGo, type Mix, mixPlays, newMix, type Play, prune, rollOf, takeAsks, turnOf, weightAt } from '@/game/guests/motion'
 import { CRANE_EVERY, CRANE_FUME, CRANE_SALT, YAWN_EVERY, YAWN_SALT, idleAt, toastMeet } from '@/game/guests/motionCues'
 /** (where one's looking at a thing in the room, worked out) */
-const GZ_P = new THREE.Vector3()
+const GZ_P = new THREE.Vector3(), GZ_H = new THREE.Vector3()
+/** (item 348) how far their head turns to a thing they look at (GAZE: the world's x, z), as far as a neck goes */
+function gazeYaw(fig: { body: THREE.Object3D }, gz: { x: number; z: number }) {
+  fig.body.getWorldPosition(GZ_P)
+  const e = fig.body.matrixWorld.elements
+  const by = Math.atan2(e[8], e[10]), ty = Math.atan2(gz.x - GZ_P.x, gz.z - GZ_P.z)
+  return Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(ty - by), Math.cos(ty - by))))
+}
+/** (item 1781) and up or down to it: a little up (as it was), or to its height (`y`, the world's) as far as it is from their eyes, within
+ * GAZE_PITCH (the menu board's page at the door, read: down to its lines, a child up to them) */
+const GAZE_PITCH: readonly [number, number] = [-0.6, 0.35]
+function gazePitch(fig: { head?: THREE.Object3D | null }, gz: { x: number; z: number; y?: number }) {
+  if (gz.y === undefined || !fig.head) return 0.08
+  fig.head.getWorldPosition(GZ_H)
+  const p = Math.atan2(gz.y - GZ_H.y, Math.hypot(gz.x - GZ_H.x, gz.z - GZ_H.z))
+  return Math.max(GAZE_PITCH[0], Math.min(GAZE_PITCH[1], p))
+}
 /** how tall each shape stands in its own units, its copies sharing its position data (the key); and a vector for the world's scale on one */
 const TALL_OF = new WeakMap<object, number>()
 const TALL_SCALE = new THREE.Vector3()
@@ -2083,17 +2099,20 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         // (looking at a thing in the room as they speak of it (item 348, GAZE): their head turned to it as far as a neck goes, a little up)
         const gz = GAZE.get(id)
         if (gz && gz.until > performance.now() && !eating) {
-          fig.body.getWorldPosition(GZ_P)
-          const e = fig.body.matrixWorld.elements
-          const by = Math.atan2(e[8], e[10]), ty = Math.atan2(gz.x - GZ_P.x, gz.z - GZ_P.z)
-          yaw = Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(ty - by), Math.cos(ty - by))))
-          pitch = 0.08
+          yaw = gazeYaw(fig, gz)
+          // (item 1781: or up or down to its height, if it's given (the menu board's page at the door, read))
+          pitch = gazePitch(fig, gz)
           // (item 1133: and a little nod of thanks half way through, if it's someone setting their food down before them)
           if (gz.nod && gz.from !== undefined && gz.until > gz.from) {
             const k = (performance.now() - gz.from) / (gz.until - gz.from)
             if (k > 0.4 && k < 0.75) pitch -= Math.sin(((k - 0.4) / 0.35) * Math.PI) * 0.3
           }
         }
+      } else if (walking) {
+        // (item 1781: on their way, a look asked of them as they go (`walk`: the menu board at the door as they come in past it, or walk over
+        // to read it); ahead of them otherwise, as ever)
+        const gz = GAZE.get(id)
+        if (gz?.walk && gz.until > performance.now()) { yaw = gazeYaw(fig, gz); pitch = gazePitch(fig, gz) }
       }
       // (item 1332: quickly up out of the way of a page coming up toward the face)
       const ease = 1 - Math.exp(-dt * (rb && reading !== 'cards' && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 7 : 3))

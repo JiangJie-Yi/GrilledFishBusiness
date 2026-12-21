@@ -141,7 +141,9 @@ export const paceOfStaff = (id: string | null | undefined) =>
 /** a customer looking at something in the room a while (item 348: the shrine, the round window, the fridge, the lucky cat, as they say a word
  * of it): where (the world's x, z), till when (performance.now()); FolkFigure turns their head to it */
 // (item 1133: `from` when it began and `nod`: a little nod of thanks half way through it (to a server setting their food down before them))
-export const GAZE = keep(import.meta.hot, 'GAZE', new Map<number, { x: number; z: number; until: number; from?: number; nod?: boolean }>())
+// (item 1781: `y`, how high it is (the world's): their head up or down to it as far as it is from their eyes, not a little up whatever it is
+// (the menu board's page at the door, read); `walk`, looked at as they walk too (the board as they come in past it), not only stood or sat)
+export const GAZE = keep(import.meta.hot, 'GAZE', new Map<number, { x: number; z: number; until: number; from?: number; nod?: boolean; y?: number; walk?: boolean }>())
 /** (item 1133, the owner's 「角色間行為避免僵硬」) where each of the staff (by id) looks round to (the world), from when till when
  * (performance.now()'s): those calling the welcome look round at the one come in at the door as they say it (GuestBar3D sets it, each
  * from their own moment; StaffFigure turns to it while they're free and stood). They called it to the wall, their eyes on nothing */
