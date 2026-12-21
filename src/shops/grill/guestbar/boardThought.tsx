@@ -11,7 +11,7 @@ import { useSaid } from '@/ui/kit/speechStore'
 import { FoodArt, hasFoodArt } from '@/ui/art/FoodArt'
 import { Glyph } from '@/ui/art/GameIcons'
 import { storageOf } from '@/data/storage'
-import { LABEL_STYLE, LABEL_Z } from './labels'
+import { LABEL_STYLE, LABEL_Z } from './labelStyle'
 import { BOARD_READ, type Thought } from './menuRead'
 
 /** each thought up just now, drawn again only as one goes up or comes down */
