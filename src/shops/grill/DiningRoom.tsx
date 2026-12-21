@@ -49,12 +49,11 @@ const ROUND_Y = RAIL_FOOT - 0.5775, CLOCK_Y = RAIL_FOOT - 0.3575, CLOCK_GROW = 1
  * rail, 1.332 in 1120; as big, with more room under them now.) (Item 1130: the rail back where it was before 1120, their foot 6 cm over the
  * wainscot's rail again at their full size, as they were then: hung from the rail by their own height) */
 const SCROLL_K = 1, SCROLL_Y = RAIL_FOOT - 0.5575 * SCROLL_K
-/** (item 1792) the paper cups' tube by the water dispenser: along the wall from the dispenser's middle (its metres; item 1808, the owner's
- * 「紙杯架位移」, an arrow from its right to its left: midway between the bottle's side and the drinks fridge's, over the bin; it was 0.625 to
- * its right, past the cups' stand, taken away then) and its frame's foot over the floor (the tube's
- * foot, 0.75, over the wainscot's rail, 0.64; its cups' rims a customer's reach up); the bin for the cups to the dispenser's left, along and
- * its middle out from the wall (its metres: clear of the dispenser's side, 0.165 in front, 0.12 to its left) */
-const CUP_TUBE_X = -0.3, CUP_TUBE_Y = 0.74, CUP_BIN_X = -0.3, CUP_BIN_Z = 0.065 + 0.233
+/** (item 1792) the paper cups' tube by the water dispenser: along the wall from the dispenser's middle (its metres: to its right, where it was
+ * first; on its left now, over the bin, by the owner's 「紙杯架位移」 (item 1808): edit.ts's BASES) and its frame's foot over the floor (the
+ * tube's foot, 0.75, over the wainscot's rail, 0.64; its cups' rims a customer's reach up); the bin for the cups to the dispenser's left,
+ * along and its middle out from the wall (its metres: clear of the dispenser's side, 0.165 in front, 0.12 to its left) */
+const CUP_TUBE_X = 0.625, CUP_TUBE_Y = 0.74, CUP_BIN_X = -0.3, CUP_BIN_Z = 0.065 + 0.233
 /** the openings behind the fridges in the stock room's wall, each [from, to, its top] along the wall (two fridges side by side one opening,
  * item 554, the owner's 「中間這塊拿掉」: the 2 cm of wall left between them went with the post) */
 const fridgeOpenings = (fridges: [number, number][]) => [...fridges].sort((p, q) => p[0] - q[0]).reduce<number[][]>((acc, [a, b]) => {
@@ -426,9 +425,10 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
             <group position={[-DISP_BACK, 0, dispZ]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><WaterDispenser /></Suspense><Suspense fallback={null}><ServedCups /></Suspense></group>
           </Movable>
         )}
-        {/* (item 1792, the owner's 「杯子要像台灣小吃那樣，從牆壁上取」: the paper cups' tube on the wall to the dispenser's left (item 1808), CUP_TUBE_X of
-            the dispenser's metres along from its middle, its foot over the wainscot's rail within a customer's reach, its bracket a millimetre
-            off the plaster; and the bin for them on the floor under it, CUP_BIN_X along, CUP_BIN_Z out from the wall) */}
+        {/* (item 1792, the owner's 「杯子要像台灣小吃那樣，從牆壁上取」: the paper cups' tube on the wall to the dispenser's left (item 1808: CUP_TUBE_X
+            of the dispenser's metres along from its middle, and edit.ts's BASES from there), its foot over the wainscot's rail within a
+            customer's reach, its bracket a millimetre off the plaster; and the bin for them on the floor under it, CUP_BIN_X along, CUP_BIN_Z
+            out from the wall) */}
         {dispZ !== undefined && (
           <Movable id="cuptube" label="紙杯架">
             <group position={[-0.001, CUP_TUBE_Y, dispZ + CUP_TUBE_X * DISP_SCALE]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><CupTube /></Suspense></group>

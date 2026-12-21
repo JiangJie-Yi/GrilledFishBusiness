@@ -82,6 +82,54 @@ export function inkTogether(meshes: THREE.Mesh[], { width = 0.012, weld = false 
 }
 
 /**
+ * (item 1810, the owner's 「只要是可以互動的物件，均有邊線。」) The same line round a thing that's seen through (clear plastic, glass): a hull by
+ * itself would show dark all through it. One shape, drawn last over the thing (see-through things' own order, after its walls): its own
+ * faces that face the eye first, for their depth only, nothing drawn of them (they come with no normal), then its hull's, the ones behind
+ * those not drawn then: what's left is the line round it, and round each part of it that stands before another. The shape shut all round (an
+ * open one shows its hull's inside through its opening).
+ */
+export function clearInkShape(shape: THREE.BufferGeometry): THREE.BufferGeometry {
+  const w = welded(shape), p = w.attributes.position, m = w.attributes.normal, idx = w.index!, n = p.count
+  const pos = new Float32Array(n * 6), nor = new Float32Array(n * 6), list: number[] = []
+  for (let i = 0; i < n; i++) for (const k of [i, n + i]) pos.set([p.getX(i), p.getY(i), p.getZ(i)], k * 3)
+  for (let i = 0; i < n; i++) nor.set([m.getX(i), m.getY(i), m.getZ(i)], (n + i) * 3)
+  // (its own faces turned round: drawn from inside out as the hull's are, they're the ones toward the eye)
+  for (let k = 0; k < idx.count; k += 3) list.push(idx.getX(k), idx.getX(k + 2), idx.getX(k + 1))
+  for (let k = 0; k < idx.count; k++) list.push(n + idx.getX(k))
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+  g.setIndex(list)
+  return g
+}
+const CLEAR_INKS = new Map<number, THREE.ShaderMaterial>()
+/** its material, for a line of the given width (in the shape's own units), kept once each (one program for them all) */
+export function clearInk(width = 0.012): THREE.ShaderMaterial {
+  const had = CLEAR_INKS.get(width)
+  if (had) return had
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uWidth: { value: width }, uColor: HULL.uniforms.uColor },
+    vertexShader: /* glsl */ `
+      uniform float uWidth;
+      varying float vLine;
+      void main() {
+        vLine = step(0.25, dot(normal, normal));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * uWidth, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      varying float vLine;
+      void main() { gl_FragColor = vec4(uColor, vLine); }`,
+    side: THREE.BackSide,
+    transparent: true,
+  })
+  m.name = 'ClearInk'
+  CLEAR_INKS.set(width, m)
+  HULL_MATS.add(m)
+  return m
+}
+
+/**
  * give every mesh under root (a loaded model, not skinned, not instanced) its ink outline, once; `skip` leaves out the transparent ones
  * (glass). `width` is the line's width in the model's own units; `weld` draws it round the shape with its normals averaged (for hard-edged
  * models).

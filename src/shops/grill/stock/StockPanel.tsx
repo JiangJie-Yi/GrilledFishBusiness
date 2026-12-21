@@ -649,9 +649,9 @@ function JugZone(p: Props) {
       <p className="stock-note">{tl(lang, `飲水機上是一桶 ${JUG_LITRES} 公升的桶裝水，一杯 ${CUP_LITRES} 公升，一桶約 ${JUG_CUPS} 杯。用完時倉儲會從倉庫搬一桶備用的換上，空桶由送水公司收回；沒有備用桶就換不了，客人裝不到水。`,
         `サーバーには ${JUG_LITRES}L のボトル、1杯 ${CUP_LITRES}L で約 ${JUG_CUPS} 杯。空になると倉庫係が予備のボトルに交換し、空きボトルは業者が回収。予備がないと交換できず、お客さんは水を汲めない。`,
         `The dispenser takes a ${JUG_LITRES} L bottle: about ${JUG_CUPS} cups of ${CUP_LITRES} L. When it runs dry the stock keeper brings a spare from the store room and puts it on (the water company takes the empties back); with no spare it can’t be changed and customers get no water.`)}</p>
-      <p className="stock-note">{tl(lang, `客人從牆上的杯架抽紙杯裝水，喝完丟旁邊的回收桶。杯架快空時倉儲會補一條（${SLEEVE} 個），回收桶滿了會收去倉庫回收；沒有備用紙杯就補不了，客人拿不到杯子。`,
-        `お客さんは壁のホルダーから紙コップを取って水を汲み、飲んだら横の回収箱へ。ホルダーが空きそうになると倉庫係が1本（${SLEEVE}個）補充し、回収箱がいっぱいになると倉庫へ回収。予備がないと補充できず、お客さんはコップを取れない。`,
-        `Customers take a paper cup from the holder on the wall, fill it, and drop it in the bin beside it. The stock keeper puts in a new sleeve (${SLEEVE} cups) as it runs low and takes the full bin to the store room for recycling; with no spare sleeves customers get no cup.`)}</p>
+      <p className="stock-note">{tl(lang, `客人從牆上的杯架抽紙杯裝水，喝完丟下面的回收桶。杯架快空時倉儲會補一條（${SLEEVE} 個），回收桶滿了會收去倉庫回收；沒有備用紙杯就補不了，客人拿不到杯子。`,
+        `お客さんは壁のホルダーから紙コップを取って水を汲み、飲んだら下の回収箱へ。ホルダーが空きそうになると倉庫係が1本（${SLEEVE}個）補充し、回収箱がいっぱいになると倉庫へ回収。予備がないと補充できず、お客さんはコップを取れない。`,
+        `Customers take a paper cup from the holder on the wall, fill it, and drop it in the bin under it. The stock keeper puts in a new sleeve (${SLEEVE} cups) as it runs low and takes the full bin to the store room for recycling; with no spare sleeves customers get no cup.`)}</p>
     </section>
   )
 }

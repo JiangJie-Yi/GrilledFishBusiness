@@ -13,8 +13,9 @@ export type WaterBeat = 'pull' | 'grope' | 'toTaps' | 'pour' | 'dry' | 'drink' |
  * one), whether the cup's going back to their place (as they set off; or once it's drunk, the bin full) */
 export type WaterRun = { cup: boolean; dry: boolean; keep: boolean }
 
-/** the pull, from its start (s): the hand up to the bottom cup by REACH, the cup tugged out by TUG, brought down and turned over by PULL_S */
-export const PULL_REACH = 0.35, PULL_TUG = 0.65, PULL_S = 1.25
+/** the pull, from its start (s): the hand up to the bottom cup by REACH, the cup tugged out by TUG, brought down and turned over by PULL_S (item
+ * 1808: the reach half as long again (0.35 s), round the dispenser's corner now and into the gap the tube's in) */
+export const PULL_REACH = 0.5, PULL_TUG = 0.8, PULL_S = 1.45
 /** a step over to the taps, or from them to the bin (s) */
 export const STEP_S = 0.7
 /** dropping it in the bin (s): the hand out over its mouth, let go at TOSS_LET, back by TOSS_S */
@@ -60,6 +61,13 @@ export function beatStart(r: WaterRun, beat: WaterBeat): number {
 export const errandLength = (r: WaterRun) => waterBeats(r).reduce((n, [, len]) => n + len, 0)
 
 const smooth = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k) }
+/**
+ * (item 1808) The hand's way to the tube or the bin, `u` of the way there (0 at their side .. 1 at it): both are in the gap between the drinks
+ * fridge and the dispenser, and straight to them it went through the dispenser's corner. First to before the gap (`gapHand`: how far from their
+ * side to where it's sent), then in from there (`gapInto`: 0 before the gap .. 1 at what it's after), the one running on into the other.
+ */
+export const gapHand = (u: number) => smooth(u / 0.55)
+export const gapInto = (u: number) => smooth((u - 0.35) / 0.65)
 /**
  * How far the bottom cup's come out of the tube (0 in it .. 1 free), `t` seconds into the pull: nothing till the hand's on it, then a little
  * give (its rim squeezing past the lip: a tenth of the way, held there a moment), then out with a rush.

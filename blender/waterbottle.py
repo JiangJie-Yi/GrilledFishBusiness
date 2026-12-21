@@ -17,12 +17,11 @@ the other, each broken over the grooves; and its ribs, lit on their upper side a
 
 And the water in it: a turned piece in from the shell's wall by GAP all the way, up to its FULL line (a little air over it when full, so
 its surface shows), with a thin bright band round its edge (`band`: drawn above the surface, wherever the game has it) and the surface
-paler; and its ink: a line down both sides of its outline, in and out with its ribs, in the plane it's always seen square to.
+paler. Its line is the game's own round its shell (item 1810: scene/render/inkHull's clearInkShape; item 1807 had one modelled down its sides).
 
 Nodes (three's frame: y up, the bottle standing, its foot's middle at the origin, its face to the eye its -z):
 - "JugShell": the bottle (its material "JugShellBlue": the picture, with how clear it is in its alpha)
 - "JugWater": the water in it, full (its material "JugWaterBlue": the same picture)
-- "JugInk": the line down its two sides (its material "JugInk")
 
 Saved as blender/waterbottle.blend (its picture packed in it); blender/waterdispenser.py takes them from it onto the dispenser's seat,
 upside down (so waterDispenser.glb has them: this makes no .glb of its own).
@@ -70,7 +69,6 @@ FULL_H = 0.0900
 BAND = 0.0032
 # (the rings where the profile turns hard: a hard edge each; the ribs' own rounds smooth)
 SHARP_H = (0.4900, 0.5530, 0.5600)
-INK_W = 0.0017
 SIZE = 512
 # (where each piece is in the picture. The tube the paper cups are in (blender/cuptube.py) has its plastic from a plain patch of it: u 0.04
 # to 0.16, v 0.84 to 0.94, kept here as it was)
@@ -151,28 +149,6 @@ def turned(name, prof, mat, strip, foot_sq, top_sq, sharp=(), v_of=None):
     bpy.context.collection.objects.link(o)
     o.data.materials.append(mat)
     return o, vs
-
-
-def ink(mat):
-    """the line down its two sides: along the profile from the foot's ring to the shoulder's step, INK_W wide, just out from it, in the plane
-    across the way it's seen (x and y), facing both ways of seeing (its -z the eye's; one side of faces, the material's both)"""
-    pts = [p for p, (_, h) in zip(PROFILE, SRC_PROFILE) if h <= 0.4901][1:]
-    out = inset(pts, -INK_W)
-    inn = inset(pts, 0.0005)
-    bm = bmesh.new()
-    for sd in (1, -1):
-        a = [bm.verts.new(P(sd * r, h, 0)) for (r, h) in inn]
-        b = [bm.verts.new(P(sd * r, h, 0)) for (r, h) in out]
-        for k in range(len(pts) - 1):
-            q = (a[k], b[k], b[k + 1], a[k + 1])
-            bm.faces.new(q if sd > 0 else q[::-1])
-    me = bpy.data.meshes.new("JugInk")
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new("JugInk", me)
-    bpy.context.collection.objects.link(o)
-    o.data.materials.append(mat)
-    return o
 
 
 def ramp(x, a, b):
@@ -300,10 +276,6 @@ def look(sc, objs, col_img, out):
         nt.nodes.clear()
         end = nt.nodes.new("ShaderNodeOutputMaterial")
         em = nt.nodes.new("ShaderNodeEmission")
-        if m.name == "JugInk":
-            em.inputs["Color"].default_value = (0.02, 0.055, 0.11, 1)
-            nt.links.new(em.outputs[0], end.inputs[0])
-            continue
         tx = nt.nodes.new("ShaderNodeTexImage")
         tx.image = col_img
         nt.links.new(tx.outputs["Color"], em.inputs["Color"])
@@ -351,7 +323,7 @@ def main():
         m = bpy.data.materials.new(name)
         m.use_nodes = True
         return m
-    shell_mat, water_mat, ink_mat = mat_of("JugShellBlue"), mat_of("JugWaterBlue"), mat_of("JugInk")
+    shell_mat, water_mat = mat_of("JugShellBlue"), mat_of("JugWaterBlue")
     sharp = [k for k, (_, h) in enumerate(SRC_PROFILE) if h in SHARP_H]
     shell, v_shell = turned("JugShell", PROFILE, shell_mat, SIDE_V, FOOT_SQ, CAP_SQ, sharp)
     # (the water: in from the shell all the way, from its full line up to under the cap; its bright band standing over that line)
@@ -365,7 +337,6 @@ def main():
     # (the band's two rings in their own strip: the ring at the line twice, once for each, so the picture doesn't run between them)
     water, _ = turned("JugWater", [prof[0], (wet[0][0], wet[0][1] - 1e-5)] + wet, water_mat, WET_V, TOP_SQ, CAP_SQ, (1, 2),
                       v_of=[BAND_V[0], BAND_V[1]] + v_wet)
-    line = ink(ink_mat)
 
     pic = paint(v_shell, v_wet, wet)
     col = bpy.data.images.new("JugShellColour", SIZE, SIZE, alpha=True)
@@ -386,7 +357,6 @@ def main():
                 except (AttributeError, TypeError):
                     pass
             m.use_backface_culling = False
-    ink_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.02, 0.055, 0.11, 1)
 
     # ---- its numbers: the water inside the shell everywhere; what it holds to its line, and brimful
     sh_h, sh_r = [p[1] for p in PROFILE[1:]], [p[0] for p in PROFILE[1:]]
@@ -394,7 +364,7 @@ def main():
     worst = min([float(np.interp(h, sh_h, sh_r)) - r for (r, h) in wet] + [r - float(np.interp(h, wh, wr)) for (r, h) in PROFILE if wh[0] <= h <= wh[-1]])
     vol = lambda pts: sum(math.pi * (b[1] - a[1]) * (a[0] ** 2 + a[0] * b[0] + b[0] ** 2) / 3 for a, b in zip(pts, pts[1:])) * 1000
     tri = {}
-    for o in (shell, water, line):
+    for o in (shell, water):
         o.data.calc_loop_triangles()
         tri[o.name] = len(o.data.loop_triangles)
     ribs = [round((max(r for (r, h) in SRC_PROFILE if a <= h <= b) / 0.1810 - 1) * 100, 1) for (a, b, _) in RIBS]
@@ -405,7 +375,7 @@ def main():
         col.filepath_raw = os.path.join(os.path.dirname(preview), "jug_colour.png")
         col.file_format = "PNG"
         col.save()
-        look(sc, (shell, water, line), col, preview)
+        look(sc, (shell, water), col, preview)
     print("WATERJUG_DONE")
 
 

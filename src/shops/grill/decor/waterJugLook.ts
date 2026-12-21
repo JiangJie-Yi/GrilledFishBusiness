@@ -5,6 +5,7 @@
 // keeper's arms (guestbar/stocker): the same shapes and materials, the same programs (no new one compiled when he's first seen with one).
 import * as THREE from 'three'
 import { radiusAt, surfaceAt, type Rings } from '@/game/service/waterJug'
+import { clearInk, clearInkShape } from '@/scene/render/inkHull'
 import { reflectStudio } from '@/scene/render/studio'
 
 const plastic = (side: THREE.Side, name: string) => {
@@ -21,18 +22,22 @@ export const JUG_FRONT = plastic(THREE.FrontSide, 'JugShellBlue')
 /** the water in it (the same picture: its own strip, its bright edge, its surface) */
 export const JUG_WET = new THREE.MeshToonMaterial({ color: '#ffffff' })
 JUG_WET.name = 'JugWaterBlue'
-/** (item 1807) the ink down its two sides, in and out with its ribs: a deep blue of the plastic's, the shop's brown too heavy on clear plastic */
-export const JUG_INK = new THREE.MeshBasicMaterial({ color: '#1d3f63', side: THREE.DoubleSide })
-JUG_INK.name = 'JugInk'
+/** (item 1810, the owner's 「只要是可以互動的物件，均有邊線。」) the shop's own line round it, as wide as the dispenser's other parts' (`JUG_LINE`, the
+ * model's metres): round all of it whichever way it's seen, and under each rib as it's looked down on. (Item 1807 had a flat blue one down
+ * its two sides only, turned to the eye) */
+export const JUG_LINE = 0.0015
+export const JUG_INK = clearInk(JUG_LINE)
 /** (item 1810) the cap on its neck: solid, nothing of the water in its neck showing through it (its shell's own is as see-through as the rest) */
 export const JUG_CAP = new THREE.MeshToonMaterial({ color: '#215cb8' })
 JUG_CAP.name = 'JugCap'
 /** (item 1807, the owner's 「飲水機水桶該要有的光澤要保留，跟我提供的模型那樣」) its gloss: what the smooth plastic gives back of the lights round
  * it, along each rib and shoulder and off its foot, moving as it's walked round (a light painted on it stays put). The shop's studio
  * (scene/render/studio: down with the room's light, as the metal's is) and its lamps, added over the shell as it's drawn, so what's seen
- * through it stays as it is: no transmission. Blue-tinted: clear of it (a dielectric's white) the water's blue was washed out. Its program's
- * the supplies' clear tape's (dining/supplies: a see-through standard one with the studio) */
-export const JUG_GLOSS = new THREE.MeshStandardMaterial({ color: '#3a5a70', metalness: 1, roughness: 0.05, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, envMapIntensity: 0.42 })
+ * through it stays as it is: no transmission. By the owner's own model's material (its "BlueGlass": roughness 0, no metal, #b5e3ff a quarter
+ * solid, all its light through it): as smooth as that; what glass gives back is 4 % straight on and all of it at a glance, here 4 to 16 %
+ * (`color`, the plastic's blue) and all of it at a glance: white, as that's is, the water's blue behind was washed out. Its program's the
+ * supplies' clear tape's (dining/supplies: a see-through standard one with the studio) */
+export const JUG_GLOSS = new THREE.MeshStandardMaterial({ color: '#3a5a70', metalness: 1, roughness: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, envMapIntensity: 0.42 })
 JUG_GLOSS.name = 'JugGloss'
 reflectStudio(JUG_GLOSS)
 
@@ -49,19 +54,20 @@ export function faceEye(this: THREE.Object3D, _r: THREE.WebGLRenderer, _s: THREE
   this.matrixWorld.multiplyMatrices(p.matrixWorld, TURN.makeRotationY(Math.atan2(-EYE.x, -EYE.z)))
 }
 /** the order they're drawn in among the see-through things: the far wall, the bubbles on the water, the near wall (the drinks' bottles' own
- * way, the liquid under the glass: decor/Decor), the lights off it */
-export const JUG_ORDER = { back: 1, bubbles: 2, front: 3, gloss: 4 }
+ * way, the liquid under the glass: decor/Decor), the lights off it, the line round it all; the line of one in the stock keeper's arms
+ * (`held`) before the others', which he stands before: where it is, theirs aren't drawn over it */
+export const JUG_ORDER = { back: 1, bubbles: 2, front: 3, gloss: 4, held: 4.5, ink: 5 }
 
 export type JugShapes = {
   /** its shell's and its water's shapes, as loaded (shared: never let go of here) */
   shell: THREE.BufferGeometry
   water: THREE.BufferGeometry
-  ink: THREE.BufferGeometry | null
-  /** (item 1810) its cap by itself, its shell without it, and the line round it (capOff): it's seen off the dispenser, its neck up in the stock
-   * keeper's arms, toward the room on the stock room's rack; on the dispenser it's down in the well */
+  /** the line round it (scene/render/inkHull's clearInkShape: its shell, cap and all) */
+  ink: THREE.BufferGeometry
+  /** (item 1810) its cap by itself, and its shell without it (capOff): it's seen off the dispenser, its neck up in the stock keeper's arms,
+   * toward the room on the stock room's rack; on the dispenser it's down in the well */
   cap: THREE.BufferGeometry
   bare: THREE.BufferGeometry
-  capInk: THREE.BufferGeometry
   /** its shell's shape for its gloss (glossOf) */
   gloss: THREE.BufferGeometry
   /** the water's turned shape: its rings' (radius, height) up from its surface as it's full, in its own frame; the bright band round its edge
@@ -92,10 +98,8 @@ function glossOf(shell: THREE.BufferGeometry, r: number): THREE.BufferGeometry {
   return g
 }
 /** (item 1810) its cap (the last of its neck, as wide as its very end) taken off its shell: the cap's faces by themselves (points and normals
- * only), the rest of the shell (its points its own, shared), and the cap's line: down its two sides and round its end, as JugInk's are down
- * the bottle's (`CAP_INK` its width) */
-const CAP_INK = 0.0017, CAP_ROUND = 20
-function capOff(shell: THREE.BufferGeometry): Pick<JugShapes, 'cap' | 'bare' | 'capInk'> {
+ * only), and the rest of the shell (its points its own, shared) */
+function capOff(shell: THREE.BufferGeometry): Pick<JugShapes, 'cap' | 'bare'> {
   const p = shell.attributes.position, n = shell.attributes.normal, idx = shell.index!, wide = (i: number) => Math.hypot(p.getX(i), p.getZ(i))
   let top = -Infinity, r = 0
   for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i))
@@ -108,27 +112,13 @@ function capOff(shell: THREE.BufferGeometry): Pick<JugShapes, 'cap' | 'bare' | '
     if (Math.min(...f.map((i) => p.getY(i))) < foot - 1e-4) rest.push(...f)
     else for (const i of f) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)) }
   }
-  const cap = new THREE.BufferGeometry(), bare = new THREE.BufferGeometry(), capInk = new THREE.BufferGeometry()
+  const cap = new THREE.BufferGeometry(), bare = new THREE.BufferGeometry()
   cap.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   cap.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
   cap.setIndex(Array.from({ length: pos.length / 3 }, (_, i) => i))
   for (const [k, a] of Object.entries(shell.attributes)) bare.setAttribute(k, a)
   bare.setIndex(rest)
-  const at: number[] = [], line: number[] = [], out = r + CAP_INK
-  for (let i = 0; i < CAP_ROUND; i++) {
-    const a = (Math.PI * 2 * i) / CAP_ROUND
-    for (const q of [r - 0.0005, out]) at.push(q * Math.cos(a), top + 0.0003, q * Math.sin(a))
-    const k = i * 2, m = ((i + 1) % CAP_ROUND) * 2
-    line.push(k, k + 1, m + 1, k, m + 1, m)
-  }
-  for (const sd of [-1, 1]) {
-    const k = at.length / 3
-    for (const [q, y] of [[r - 0.0005, foot], [out, foot], [out, top], [r - 0.0005, top]]) at.push(sd * q, y, 0)
-    line.push(k, k + 1, k + 2, k, k + 2, k + 3)
-  }
-  capInk.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
-  capInk.setIndex(line)
-  return { cap, bare, capInk }
+  return { cap, bare }
 }
 /** the water's rings from its points: the widest at each height (its axis its own frame's y) */
 function ringsOf(g: THREE.BufferGeometry): Rings {
@@ -144,7 +134,6 @@ export function jugShapes(scene: THREE.Object3D): JugShapes | null {
   if (SHAPES) return SHAPES
   const shell = scene.getObjectByName('JugShell') as THREE.Mesh | undefined, water = scene.getObjectByName('JugWater') as THREE.Mesh | undefined
   if (!shell?.isMesh || !water?.isMesh) return null
-  const ink = scene.getObjectByName('JugInk') as THREE.Mesh | undefined
   const src = shell.material as THREE.MeshStandardMaterial
   for (const m of [JUG_BACK, JUG_FRONT]) {
     m.color.copy(src.color)
@@ -164,7 +153,7 @@ export function jugShapes(scene: THREE.Object3D): JugShapes | null {
   let throat = top, least = Infinity
   for (const [r, y] of rings) if (y > top * 0.8 && r < least) { least = r; throat = y }
   const r = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)
-  SHAPES = { shell: shell.geometry, water: water.geometry, ink: ink?.isMesh ? ink.geometry : null, ...capOff(shell.geometry), gloss: glossOf(shell.geometry, r), rings, band, h: b.max.y - b.min.y, r, throat }
+  SHAPES = { shell: shell.geometry, water: water.geometry, ink: clearInkShape(shell.geometry), ...capOff(shell.geometry), gloss: glossOf(shell.geometry, r), rings, band, h: b.max.y - b.min.y, r, throat }
   return SHAPES
 }
 

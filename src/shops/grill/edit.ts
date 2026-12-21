@@ -655,6 +655,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1815: the beauty scroll and the shrine changed places, the staff's door sliding over the wall between: what was kept for the scroll and
   // the shrine's shelf and what's on it dropped once)
   ['jgs-edit-relaid-84', ['art-4.5_-2.43', 'altar', 'altarfittings', 'staffdoor']],
+  // (item 1808, the owner's 「紙杯架位移」: the paper cups' tube to the water dispenser's left (BASES): what was kept for it on its right dropped
+  // once, not every piece's with it, as counting the three keys up would)
+  ['jgs-edit-relaid-85', ['cuptube']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -726,6 +729,10 @@ export const useListHot = (id: string) =>
  * offset shown and typed in edit mode is from here, so every piece starts at 0, 0, 0, its own centre.
  */
 export const BASES: Record<string, V3> = {
+  // (item 1808, the owner's 「紙杯架位移」, an arrow from the water dispenser's right to its left: the paper cups' tube along the wall to midway
+  // between the bottle's side and the drinks fridge's, over the bin for them: 0.925 of the dispenser's metres from where it was, 0.694 of
+  // the room's)
+  cuptube: [0, 0, -0.69375],
   // (item 1051, the owner's 「紅方框位移」, an arrow from the palm scrubber at the counter's far corner to between the dish basket's corner
   // and the soap dish: there, on the counter strip before the basin (picked on the counter from over the sink, tests/e2e/_sinkpick1051.mjs))
   'sink-scrub': [0.5197, 0, 0.5108],

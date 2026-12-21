@@ -59,8 +59,9 @@ export const DISP_BACK = (D / 2 + 0.068) * DISP_SCALE
  * which stood there till item 1808 (the owner's 「旁邊的箱子移除」); the dispenser stays where the owner has it */
 export const DISP_MID = 0.195
 /** where a customer stands to use it (out in front of its taps, a little to their right, the model's metres) and the way they come to it
- * from (further out) */
-export const DISP_STAND = 0.42, DISP_FROM = 0.85, DISP_STAND_X = 0.1
+ * from (further out: on the aisle's own line, item 1808; in from there they came slanting by the drinks fridge, their heads 6 cm into its
+ * door) */
+export const DISP_STAND = 0.42, DISP_FROM = 1.04, DISP_STAND_X = 0.1
 
 /** (item 1792) its details painted on (its vents, the drip tray's grille, its maker's badge, the energy label: blender/waterdispenser.py's
  * DispDetail): their picture and its alpha, the paint's edges cut clean (drawn with the rest, never blended over them); given the model's
@@ -184,7 +185,7 @@ type Bubble = { on: boolean; big: boolean; t: number; y0: number; size: number; 
  * the shape, drawn as high as what's left; the glug going (its id, the share drawn from and to, time into it, its big bubbles' times, how
  * many born); a clock of its own, when a bubble last broke the surface; the surface drawn (its height and lift), the bubbles */
 type Seated = {
-  group: THREE.Object3D; shell: THREE.Mesh; back: THREE.Mesh; gloss: THREE.Mesh; water: THREE.Mesh; ink: THREE.Mesh | undefined; own: THREE.BufferGeometry; geo: THREE.BufferGeometry
+  group: THREE.Object3D; shell: THREE.Mesh; back: THREE.Mesh; gloss: THREE.Mesh; water: THREE.Mesh; ink: THREE.Mesh; own: THREE.BufferGeometry; geo: THREE.BufferGeometry
   base: Float32Array; bubbles: THREE.InstancedMesh; shapes: JugShapes
   glugAt: number; from: number; to: number; t: number; at: number[]; n: number; born: number; going: boolean
   clock: number; brokeAt: number; drawn: number; lift: number; slope: number; H: number; pool: Bubble[]; live: number
@@ -199,7 +200,6 @@ const noHit = () => {}
 function seatJug(src: THREE.Object3D, shapes: JugShapes | null): Seated | null {
   const shell = src.getObjectByName('JugShell') as THREE.Mesh | undefined, water = src.getObjectByName('JugWater') as THREE.Mesh | undefined
   if (!shapes || !shell?.isMesh || !water?.isMesh) return null
-  const ink = src.getObjectByName('JugInk') as THREE.Mesh | undefined
   const back = new THREE.Mesh(shell.geometry, JUG_BACK)
   back.name = 'JugShellInside'
   back.renderOrder = JUG_ORDER.back
@@ -209,6 +209,10 @@ function seatJug(src: THREE.Object3D, shapes: JugShapes | null): Seated | null {
   gloss.name = 'JugGloss'
   gloss.renderOrder = JUG_ORDER.gloss
   gloss.raycast = noHit
+  const ink = new THREE.Mesh(shapes.ink, JUG_INK)
+  ink.name = 'JugInk'
+  ink.renderOrder = JUG_ORDER.ink
+  ink.raycast = noHit
   const geo = water.geometry.clone()
   const bubbles = new THREE.InstancedMesh(BUBBLE_GEO, BUBBLE_MAT, BUBBLES_MOST)
   bubbles.name = 'JugBubbles'
@@ -229,16 +233,17 @@ function seatJug(src: THREE.Object3D, shapes: JugShapes | null): Seated | null {
  * taken off as it goes (under strict mode, off and on again: undone and done again, not done twice), what was made let go of */
 function jugOn(j: Seated) {
   j.shell.renderOrder = JUG_ORDER.front
-  j.group.add(j.back, j.bubbles, j.gloss)
+  j.group.add(j.back, j.bubbles, j.gloss, j.ink)
   j.water.geometry = j.geo
   // (item 1807: each piece turned to face whoever's looking as it's drawn, its painted edges and lights with it)
-  const faced = [j.shell, j.back, j.gloss, j.water, j.ink].filter((m) => m !== undefined)
+  const faced = [j.shell, j.back, j.gloss, j.water, j.ink]
   for (const m of faced) m.onBeforeRender = faceEye
-  if (j.ink) j.ink.raycast = noHit
   WATER_JUG.seat = j.group
+  // (item 1808: see-through, the editor's click went through it to the wall behind: its piece by it, pickable's `proxy`)
+  j.shell.userData.proxy = true
   return () => {
     for (const m of faced) m.onBeforeRender = THREE.Object3D.prototype.onBeforeRender
-    j.group.remove(j.back, j.bubbles, j.gloss)
+    j.group.remove(j.back, j.bubbles, j.gloss, j.ink)
     j.water.geometry = j.own
     if (WATER_JUG.seat === j.group) WATER_JUG.seat = null
     j.geo.dispose()
@@ -384,8 +389,8 @@ export function WaterDispenser() {
   // (item 1777: the bottle's materials given their pictures before the model's made the room's (jugShapes); item 1792: the details' too)
   const shapes = useJugShapes()
   useDetail()
-  const { model, apart } = useModel(DISP_URL, 'WaterDispenser', { DispPanelPic: WATER_PIC_MAT, JugShellBlue: JUG_FRONT, JugWaterBlue: JUG_WET, JugInk: JUG_INK, DispDetail: DETAIL_MAT },
-    /^(DispPanel|DispRecess|Jug(Shell|Water|Ink))$/, ['DispTapHot', 'DispTapWarm', 'DispTapCold', 'DispJug'])
+  const { model, apart } = useModel(DISP_URL, 'WaterDispenser', { DispPanelPic: WATER_PIC_MAT, JugShellBlue: JUG_FRONT, JugWaterBlue: JUG_WET, DispDetail: DETAIL_MAT },
+    /^(DispPanel|DispRecess|Jug(Shell|Water))$/, ['DispTapHot', 'DispTapWarm', 'DispTapCold', 'DispJug'])
   const [hot, warm, cold, jugSrc] = apart
   // (its bottle on its seat, its water and its bubbles its own: let go of with it; where it is told the stock keeper, for his swap)
   const jug = useMemo(() => seatJug(jugSrc, shapes), [jugSrc, shapes])
@@ -448,11 +453,10 @@ export const CarriedJug = memo(function CarriedJug({ full }: { full: boolean }) 
     <>
       <mesh geometry={shapes.bare} material={JUG_BACK} renderOrder={JUG_ORDER.back} raycast={noHit} onBeforeRender={faceEye} />
       <mesh geometry={shapes.cap} material={JUG_CAP} raycast={noHit} />
-      <mesh geometry={shapes.capInk} material={JUG_INK} raycast={noHit} onBeforeRender={faceEye} />
       {full && <mesh geometry={shapes.water} material={JUG_WET} raycast={noHit} onBeforeRender={faceEye} />}
-      {shapes.ink && <mesh geometry={shapes.ink} material={JUG_INK} raycast={noHit} onBeforeRender={faceEye} />}
       <mesh geometry={shapes.bare} material={JUG_FRONT} renderOrder={JUG_ORDER.front} raycast={noHit} onBeforeRender={faceEye} />
       <mesh geometry={shapes.gloss} material={JUG_GLOSS} renderOrder={JUG_ORDER.gloss} raycast={noHit} onBeforeRender={faceEye} />
+      <mesh geometry={shapes.ink} material={JUG_INK} renderOrder={JUG_ORDER.held} raycast={noHit} onBeforeRender={faceEye} />
     </>
   )
 })
