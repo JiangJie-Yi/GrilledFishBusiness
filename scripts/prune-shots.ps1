@@ -1,4 +1,4 @@
-param([int]$KeepDays = 3, [int]$DoneHours = 2, [switch]$DryRun)
+param([int]$KeepDays = 3, [int]$DoneHours = 2, [switch]$DryRun, [string]$Proj = '')
 # The probes' screenshots (shots/, not in git) older than KeepDays days sent to the Recycle Bin (the owner's, item 851, 2026-11-29: the project
 # was 4.01 GB, 1.9 GB of it these; 「今天以前的截圖＋紀錄檔」 cleared then, and from then on what's over three days old each night): a folder whose
 # files are all that old as one, the rest file by file; the folders left empty removed. Run by scripts/slim.ps1 (each night from
@@ -18,8 +18,14 @@ param([int]$KeepDays = 3, [int]$DoneHours = 2, [switch]$DryRun)
 # 00:05 run, 1.05 GB of their shots, all kept for having been written in the last 12 hours: DoneHours 2 now; and a finished item's folder
 # in an app worktree, 1473's 656 MB, the shell wouldn't take to the Recycle Bin as a folder, nor its subfolders, each night: now down to
 # the files, scripts/to-bin.ps1.)
-# Prints one line: how many files and MB went (how many finished items' folders), how many couldn't (a file in use is left where it is).
-$Proj = Split-Path -Parent $PSScriptRoot
+# (item 1259 again, the owner's 「專案記得做減肥」 on 12-21, the project at 6.24 GB: 1.7 GB of it these, 0.25 GB of that finished items' folders
+# it had never taken: a second number in the name, 1732-after5, 1674r3; a row without its closing bar, with a cell written twice, or with a
+# bar in its code, read as still open. Now every number of three or four digits in the name is an item's, all of them finished, the short
+# ones a run's own; a row is finished by its status alone. And a date is no item: 1221h, the 12-21 batch's, isn't item 1221's.)
+# -Proj: another checkout's (a window trying a change to this in its own worktree); the one it's in when not given.
+# Prints one line: how many files and MB went (how many finished items' folders), how many couldn't (a file in use is left where it is);
+# -DryRun, each folder it would take before it.
+if (-not $Proj) { $Proj = Split-Path -Parent $PSScriptRoot }
 $Roots = @(@(Join-Path $Proj 'shots') + @(Get-ChildItem -LiteralPath (Join-Path $Proj '.claude\worktrees') -Directory -Force -ErrorAction SilentlyContinue |
   ForEach-Object { Join-Path $_.FullName 'shots' }) | Where-Object { Test-Path -LiteralPath $_ })
 if (-not $Roots.Count) { '0 files, 0 MB (no shots folder)'; exit 0 }
@@ -30,13 +36,18 @@ $idle = (Get-Date).AddHours(-$DoneHours)
 # points here: this file has no BOM, Windows PowerShell would read it as the system's code page); the archive's all finished)
 $FINISHED = [string][char]0x5B8C + [char]0x6210
 $done = @{}; $open = @{}
+# (the items in a name: its numbers of three or four digits, not a picture's size, 1280x800, nor part of a decimal nor starting with 0)
+function Get-Items([string]$name) {
+  @([regex]::Matches(($name -replace '\d{3,4}x\d{3,4}', ''), '(?<!\d|\d\.)[1-9]\d{2,3}(?!\d|\.\d)') | ForEach-Object { [int]$_.Value })
+}
+$dates = @(0..$KeepDays | ForEach-Object { [int](Get-Date).AddDays(-$_).ToString('MMdd') })
 foreach ($list in 'docs\archive\TASKS-done.md', 'TASKS.md') {
   $p = Join-Path $Proj $list
   if (-not (Test-Path -LiteralPath $p)) { continue }
   foreach ($l in [IO.File]::ReadAllLines($p, [Text.Encoding]::UTF8)) {
     if ($l -notmatch '^\| (\d+) \|') { continue }
-    $n = [int]$Matches[1]; $c = $l.Split('|')
-    if ($list -eq 'TASKS.md' -and -not ($c.Count -in 5, 6 -and $c[3].Trim().StartsWith($FINISHED))) { $open[$n] = 1; $done.Remove($n) }
+    $n = [int]$Matches[1]; $c = ($l -replace '`[^`]*`', '').Split('|')
+    if ($list -eq 'TASKS.md' -and -not ($c.Count -ge 4 -and $c[3].Trim().StartsWith($FINISHED))) { $open[$n] = 1; $done.Remove($n) }
     else { $done[$n] = 1; $open.Remove($n) }
   }
 }
@@ -46,15 +57,16 @@ foreach ($e in @($Roots | ForEach-Object { Get-ChildItem -LiteralPath $_ -Force 
     $all = @(Get-ChildItem -LiteralPath $e.FullName -Recurse -File -Force)
     $old = @($all | Where-Object { $_.LastWriteTime -lt $cut })
     # (a finished item's, nothing written in it lately, nothing in it for an item still open: all of it)
-    if ($all.Count -gt $old.Count -and $e.Name -match '^\D*(\d{3,4})\D*$' -and $done.ContainsKey([int]$Matches[1]) -and
+    $of = Get-Items $e.Name
+    if ($all.Count -gt $old.Count -and $of.Count -and -not @($of | Where-Object { $_ -in $dates -or -not $done.ContainsKey($_) }).Count -and
         -not @($all | Where-Object { $_.LastWriteTime -ge $idle }).Count -and
-        -not @($all | ForEach-Object { [regex]::Matches($_.FullName.Substring($e.FullName.Length), '(?<!\d|\d\.)[1-9]\d{2,3}(?!\d|\.\d)') } |
-          Where-Object { $open.ContainsKey([int]$_.Value) }).Count) {
+        -not @($all | ForEach-Object { Get-Items $_.FullName.Substring($e.FullName.Length) } | Where-Object { $open.ContainsKey($_) }).Count) {
       $old = $all; $items++
     }
     if ($old.Count -eq 0) { continue }
     $sum = ($old | Measure-Object Length -Sum).Sum
     if ($old.Count -eq $all.Count) {
+      if ($DryRun) { Write-Host ('  {0,7:N1} MB  {1}' -f ($sum / 1MB), $e.FullName.Substring($Proj.Length + 1)) }
       # (the folder as one; when the shell refuses that (item 1259: till1213's at times; item 1617: any in the app's worktrees), each
       # thing in it, down to the files (scripts/to-bin.ps1); what's left counted)
       if (-not $DryRun) {
