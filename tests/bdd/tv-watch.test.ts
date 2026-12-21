@@ -12,11 +12,13 @@ import { TV_TIMES, ballGame, gameAt, tvShowAt } from '@/game/world/doorTv'
 import { MUSIC_PATIENCE } from '@/game/world/music'
 import { PATIENCE_PER_VASE } from '@/game/world/shrineFlowers'
 import {
-  HANDS_FULL, MATE_ON, PAST_CARING, STAFF_PULL, STAFF_TV, TV_PULL, TV_SPELL, TV_TASTE, WATCH_WAIT, easedBy, feltWait, lookNow, newScore, newView, newWatch,
+  HANDS_FULL, MATE_ON, OUT_OF_SIGHT, PAST_CARING, STAFF_PULL, STAFF_TV, TV_PULL, TV_SPELL, TV_TASTE, WATCH_WAIT, easedBy, feltWait, lookNow, newScore, newView, newWatch,
   runBy, scoreStep, talkOf, tvChance, tvSays, tvView, watchStep, type Screen, type TvView, type Watch,
 } from '@/game/world/tvWatch'
-import { ALONG, BENCH_PLACE, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, doorOf } from '@/shops/grill/bar'
+import { ALONG, BAR_GATES, BENCH_PLACE, FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, KITCHEN_SLID, doorOf, gateOf, roomEnd } from '@/shops/grill/bar'
 import { BASES } from '@/shops/grill/edit'
+import { counterStand } from '@/shops/grill/roasting/crew'
+import { BOARD_COOK_AT, BOARD_COOK_YAW } from '@/shops/grill/roasting/kitchen'
 
 const at = (h: number, m = 0) => h * 60 + m
 /** numbers 0..1, the same each run */
@@ -29,6 +31,8 @@ const theScreen = (): Screen => {
   const tip = (10 * Math.PI) / 180
   return { x: p.x, y: p.y, z: p.z, nx: -ALONG.x * Math.cos(tip), ny: -Math.sin(tip), nz: -ALONG.z * Math.cos(tip) }
 }
+/** where a takeaway waits in the genkan (guestbar/service's TAKEOUT_WAIT: along past the first counter's end, and lay) */
+const TAKEOUT_AT = [1.02, -0.58] as const
 /** an adult's eyes over the floor they sit on, on a stool and on the bench, and stood (the world's) */
 const EYES = { stool: 2.35, bench: 1.75, stood: 2.0 }
 const ALL = Object.keys(TV_TASTE) as GuestKind[]
@@ -62,6 +66,25 @@ feature('一樓的電視開著：客人與閒下來的店員會抬頭看，看�
     and('都要抬頭，不用仰過頭（45 度以內）', (w) => { for (const v of [...w.seats, w.bench]) { expect(v.up).toBeGreaterThan(0.05); expect(v.up).toBeLessThan(Math.PI / 4) } })
     but('站在電視正下方（玄關等外帶的人）太陡，看不到', (w) => { expect(w.under.can).toBe(false) })
     and('在螢幕背後看不到', (w) => { expect(w.behind.can).toBe(false) })
+  })
+
+  scenario<{ tv: Screen; see: (p: THREE.Vector3, facing: number) => TvView }>('店員站在崗位上，轉個身就看得到的才看', ({ given, then, and, but }) => {
+    given('門口上方的電視，與店員平常站的位置', (w) => {
+      w.tv = theScreen()
+      w.see = (p, facing) => tvView(p.x, GRILL_OFFSET.y + EYES.stood, p.z, facing, w.tv, newView(), STAFF_TV.turn)
+    })
+    const c0 = GRILL_COUNTERS[0], out = Math.atan2(-c0.lay.x, -c0.lay.z)
+    then('收銀旁閘門邊的外場看得到', (w) => {
+      const p = world(gateOf(c0, BAR_GATES[0]).mid.clone().addScaledVector(c0.lay, 0.85).addScaledVector(c0.along, -BAR_GATES[0].end * 0.3).setY(0))
+      expect(w.see(p, out).can).toBe(true)
+    })
+    and('砧板前的二廚看得到', (w) => { expect(w.see(BOARD_COOK_AT.clone().add(FIRE_SHIFT).add(KITCHEN_SLID), BOARD_COOK_YAW).can).toBe(true) })
+    and('坐在收銀台的收銀也看得到', (w) => { for (const s of ['chair', 'stool'] as const) expect(w.see(counterStand(s).add(KITCHEN_SLID), out).can).toBe(true) })
+    but('在儲藏室待命的倉儲隔著牆，不看', () => { expect(OUT_OF_SIGHT.has('stock')).toBe(true); expect(OUT_OF_SIGHT.size).toBe(1) })
+    and('在玄關等外帶的客人就在電視底下，太陡、太斜，看不到', (w) => {
+      const p = world(c0.at.clone().addScaledVector(c0.along, roomEnd(c0) + TAKEOUT_AT[0]).addScaledVector(c0.lay, TAKEOUT_AT[1]).setY(0))
+      expect(w.see(p, Math.atan2(w.tv.x - p.x, w.tv.z - p.z)).can).toBe(false)
+    })
   })
 
   scenario('播什麼、是誰，看的機率不一樣', ({ then, and }) => {
