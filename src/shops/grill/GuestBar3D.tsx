@@ -18,7 +18,7 @@ import { joinAt, leaveAt } from '@/game/staff/aisleCut'
 import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
 import { MOP_S, MOP_STRETCH_S, takesMop, wringAt, WRING_S } from '@/game/service/floorCare'
 import { strayHomeOf, strayMutters, strayPair, strayReady } from '@/game/service/strayDrinks'
-import { WATER_SIPS, drinkWhere, tapFor } from '@/game/service/waterCups'
+import { drinkWhere, sipWater, tapFor } from '@/game/service/waterCups'
 import { drawCup } from '@/game/service/waterJug'
 import { binRoom, pullCup, tossCup } from '@/game/service/paperCups'
 import { GROPE_DOWN, GROPE_LOOK, GROPE_SAY, PULL_REACH, PULL_TUG, TOSS_LET, TOSS_S as CUP_TOSS_S, beatStart, errandLength, pullSlide, waterBeat } from '@/game/guests/waterErrand'
@@ -4527,6 +4527,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1717: a cup of water from the dispenser at the place, cleared with it (item 1792: a paper one, into the kitchen's recycling with what
     // goes in the bins, service's binThrow); with no one on the floor to clear, gone with the plate by itself)
     r.water = WATER_DISP.atSeat.has(r.seat)
+    r.wet = WATER_DISP.atSeat.get(r.seat)?.left
     if (r.water && !waiters.current.length) {
       WATER_DISP.atSeat.delete(r.seat)
       r.water = false
@@ -6172,7 +6173,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (s.sipAt !== undefined && now - s.sipAt >= sipLength(SIP_S, !!s.toast)) {
             s.sipAt = undefined
             if (s.toast) { s.toast = false; s.toasted = true }
-            if (water) water.left = Math.max(0, water.left - 1 / WATER_SIPS)
+            if (water) water.left = sipWater(water.left)
             else s.drunk = Math.min(1, (s.drunk ?? 0) + 1 / SIPS)
             s.sipNext = now + SIP_GAP * gulp * (0.75 + ((s.id * 7 + Math.round(now)) % 6) / 10)
             redraw()
@@ -14603,7 +14604,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {/* (item 1717: a cup of water brought back from the dispenser, where their drink would stand: off the bar while it's up at their mouth;
           left there when they go, till it's cleared with their plate) */}
       {given && [...WATER_DISP.atSeat.keys()].map((seat) => (
-        <SeatCup key={`water${seat}`} s={shown.find((x) => x.seat === seat && x.phase === 'sit')} at={waterSpot(seat)} clock={clock} />
+        <SeatCup key={`water${seat}`} seat={seat} s={shown.find((x) => x.seat === seat && x.phase === 'sit')} at={waterSpot(seat)} clock={clock} />
       ))}
       {/* (each seated customer's soy in the little dish at their place, a dab of grated daikon in it: drawn with the shoes, SeatBits) */}
       {/* the dirty plates waiting in the sink, and the plates out: on their way to a seat, at it, cleared away, washed and going back */}
@@ -14660,7 +14661,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         }}>
           {!r.bare && <Plate kind={r.kind ?? 'round'} dirty={r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken'} dirt={r.dirt ?? 1} design={designOf(r.key)} sticks={r.sticks ?? 1} bones={r.bones ?? 0} glass={r.glass && (r.phase === 'taken' ? GLASS_ON : shown.some((s) => s.id === r.guest && s.phase !== 'leave') ? undefined : r.glass)}
-            glassCup={r.phase === 'taken' ? undefined : r.glassCup} drink={r.drink} level={r.level} water={r.water && r.phase === 'taken' ? WATER_ON : undefined}
+            glassCup={r.phase === 'taken' ? undefined : r.glassCup} drink={r.drink} level={r.level} water={r.water && r.phase === 'taken' ? WATER_ON : undefined} wet={r.wet}
             garnish={r.phase === 'home' ? undefined : r.phase === 'clear' || r.phase === 'dirty' || r.phase === 'taken' ? 'left' : 'full'} scraps={r.scraps ?? 0}
             tissue={r.tissue && (r.phase === 'taken' ? TISSUE_ON : r.tissue)} />}
         </group>

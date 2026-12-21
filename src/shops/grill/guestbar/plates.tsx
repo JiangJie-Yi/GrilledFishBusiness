@@ -48,9 +48,10 @@ export const Plate = memo(PlateImpl)
 /** (item 1670, the owner's 「衛生紙球要有黑邊」) the crumpled tissue's ink line: given once as it's put down (its hull shares its shape) */
 const inkTissue = (m: THREE.Mesh | null) => { if (m) inkModel(m, undefined, { width: CRUMPLE_INK }) }
 
-function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, glassCup, tissue, drink, level = 0, garnish, scraps = 0, water }: { dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
-  /** (item 1717) a cup of water from the dispenser riding on it to the sink, from its middle */
+function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, glassCup, tissue, drink, level = 0, garnish, scraps = 0, water, wet = 0 }: { dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
+  /** (item 1717) a cup of water from the dispenser riding on it to the sink, from its middle; (item 1792) as much left in it (0..1) */
   water?: readonly [number, number, number]
+  wet?: number
   /** (item 1553) what the customer left of their food on it, in quarters of a dish (game/guests/leftovers): drawn on it once it's done with */
   scraps?: number
   /** what's set with the food (item 272): all of it with the food on it, what's left of it once it's eaten, none on a plate with nothing */
@@ -118,7 +119,7 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
         <>
           {/* (the tissue they wiped their mouth with, crumpled up) */}
           {tissue && <mesh name="plate-tissue" geometry={CRUMPLE_GEO} position={[tissue[0], tissue[1] + 0.016, tissue[2]]} material={CRUMPLE_MAT} ref={inkTissue} />}
-          {water && <group name="plate-water" position={[water[0], water[1], water[2]]}><HeldCup /></group>}
+          {water && <group name="plate-water" position={[water[0], water[1], water[2]]}><HeldCup full={() => wet} /></group>}
           {/* (what they drank, its bottle or can left, drunk down (and a sake's cup by it)) */}
           {glass && drink && (
             <group name="plate-glass" position={[glass[0], glass[1], glass[2]]}>
