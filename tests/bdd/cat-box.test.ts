@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BEAT_S, BOX, BOX_IN, BOX_REST, BOX_SHARE, BOX_SPOT, BOX_STAY, BOX_TURN, CAT_REACH, PAT_S, PERCH_S, REJOIN_ON, ROLL_MIN, SWAY, boxBeatAt,
-  boxGoes, boxHop, boxHopAt, boxLeave, boxOk, boxRejoin, boxSheltered, boxStay, boxTurnOff, patDown, patsBy, perchStep, planBoxBeats, rockTilt, rollMay,
-  springStep, type BoxHop, type BoxPerch, type BoxWhen, type PerchStage, type RollNow } from '@/game/world/catBox'
+  boxGoes, boxHop, boxHopAt, boxLeave, boxOk, boxRejoin, boxSheltered, boxStay, boxTurnOff, duckDown, duckStep, patDown, patsBy, perchStep, planBoxBeats,
+  rockTilt, rollMay, springStep, type BoxHop, type BoxPerch, type BoxWhen, type PerchStage, type RollNow } from '@/game/world/catBox'
 
 // (item 1786, the owner's 「C:\...\cardboard_box__psx_style.glb，幫我放門口旁，偶爾小貓會進去玩耍。」)
 /** a seeded random (mulberry32) */
@@ -20,10 +20,11 @@ const EAVE = { x: [0.24, 1.83] as const, z: 4.37 }, AT = { x: 1.88, z: 4.26 }
  * crown, back and its tail's root (as tests/bdd/cat-play has them; its tail's root where its skin is as it lands, CAT_REACH) */
 const BODY: [number, number][] = [[0.19, 0.12], [0.1, 0.03], [0.15, 0], [-0.15, 0], [0, 0.04], [-0.09, 0.07], [-0.12, 0.03], [0.16, 0.2], [0, 0.15],
   [-CAT_REACH.tail, 0.1]]
-/** its forepaws through the first half of its hop out (`u`, ahead, up), tucked up at its chest till its front's over the rim (strayCat's
- * boxLeapOut: the middle of its right forepaw, measured on its skin, item 1786); from halfway, reaching down to land as in any leap */
-const OUT_PAWS: [number, number, number][] = [[0, 0.139, 0.011], [0.06, 0.149, 0.083], [0.12, 0.14, 0.146], [0.18, 0.126, 0.192], [0.24, 0.118, 0.217],
-  [0.29, 0.122, 0.22], [0.35, 0.144, 0.196], [0.41, 0.173, 0.148], [0.47, 0.196, 0.086]]
+/** its forepaws through the first half of its hop out (`u`, ahead, up), folded up at its chest from before it springs till its front's over the
+ * rim (strayCat's gather and boxLeapOut: the middle of its right forepaw, measured on its skin in its own frame, before the hop's pitch
+ * turns it (below), item 1786); from halfway, reaching down to land as in any leap */
+const OUT_PAWS: [number, number, number][] = [[0, 0.168, 0.108], [0.06, 0.164, 0.121], [0.12, 0.16, 0.12], [0.18, 0.158, 0.12], [0.24, 0.156, 0.126],
+  [0.29, 0.159, 0.136], [0.35, 0.178, 0.133], [0.41, 0.2, 0.111], [0.47, 0.209, 0.086]]
 const outPaws = (u: number): [number, number] => {
   let i = 1
   while (i < OUT_PAWS.length - 1 && OUT_PAWS[i][0] < u) i++
@@ -147,6 +148,22 @@ feature('門口旁的紙箱，偶爾有小貓進去玩（第 1786 項）', () =>
       expect(boxLeave({ ...o, near: false })).toBe('play')
     })
   })
+  scenario('有人只從旁邊閃過一下，牠不理；停下來牠才整隻縮下去，人走了過一下再抬起頭（姿勢、位置、打滾都照同一個「縮著」）', ({ given, when, then, and }) => {
+    given('坐著看外面', (w) => { w.duck = 0 })
+    when('有人在旁邊不到十五分之一秒', (w) => { for (let i = 0; i < 4; i++) w.duck = duckStep(w.duck, true, 1 / 60) })
+    then('還是坐著', (w) => { expect(duckDown(w.duck)).toBe(false) })
+    and('那個人停在旁邊：不到十分之一秒就縮下去', (w) => {
+      for (let i = 0; i < 6; i++) w.duck = duckStep(w.duck, true, 1 / 60)
+      expect(duckDown(w.duck)).toBe(true)
+      for (let i = 0; i < 60; i++) w.duck = duckStep(w.duck, true, 1 / 60)
+    })
+    and('走了以後三分之一秒還縮著，不到一秒就再抬起頭', (w) => {
+      for (let i = 0; i < 20; i++) w.duck = duckStep(w.duck, false, 1 / 60)
+      expect(duckDown(w.duck)).toBe(true)
+      for (let i = 0; i < 38; i++) w.duck = duckStep(w.duck, false, 1 / 60)
+      expect(duckDown(w.duck)).toBe(false)
+    })
+  })
   scenario('在箱子裡玩的時候下雨：箱子在屋簷外就出來去躲雨，在屋簷下就待著', ({ then }) => {
     then('屋簷外出來、屋簷下照玩', () => {
       const o = { t: 10, stay: 60, wet: true, sheltered: false, near: false, fright: false, free: false, freeBefore: false }
@@ -181,7 +198,7 @@ feature('門口旁的紙箱，偶爾有小貓進去玩（第 1786 項）', () =>
   scenario('跳出箱子：從原路斜斜地跳出去，蹲著準備時整隻在箱子裡，在空中不碰到箱子', ({ given, then, and }) => {
     given('從箱子裡蹲好的地方跳到前面的地上', (w) => { w.h = boxHop(BOX_SPOT.gather, BOX_SPOT.out, BOX.T, EARTH) })
     then('蹲好時鼻子和尾巴根在箱壁裡面', () => { expect(inside(BOX_SPOT.gather, unit(BOX_SPOT.gather, BOX_SPOT.out), 0.003)).toBe(true) })
-    and('在空中整隻都離箱緣與地面 5 毫米以上（前腳先收在胸前，過了前緣才往前伸）', (w) => { expect(hopClear(w.h, true)).toBeGreaterThan(0.004) })
+    and('在空中整隻都離箱緣與地面 5 毫米以上（起跳前前腳先收到胸前，過了前緣才往前伸）', (w) => { expect(hopClear(w.h, true)).toBeGreaterThan(0.004) })
     and('躺著時（沿著箱子長邊）鼻子和尾巴根在箱壁裡面', () => {
       expect(inside({ x: -BOX_SPOT.lie.x, z: BOX_SPOT.lie.z }, { x: 1, z: 0 }, 0.002)).toBe(true)
       expect(inside({ x: BOX_SPOT.lie.x, z: BOX_SPOT.lie.z }, { x: -1, z: 0 }, 0.002)).toBe(true)

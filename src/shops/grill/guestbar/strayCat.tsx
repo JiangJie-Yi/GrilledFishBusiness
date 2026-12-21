@@ -87,9 +87,10 @@ import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { FRIGHT, frightAt, frightCalmIn, frightRuns, type Fright } from '@/game/world/catFright'
 import { DUMPSTER_LIDS } from './dumpster'
 // (item 1786: the cardboard box by the steps, a kitten's to play in now and then)
-import { BOX, BOX_CLEAR, BOX_DUCK, BOX_IN, BOX_S, BOX_SPOT, KICK, ROLL_MOST, boxBeatAt, boxGoes, boxHop, boxHopAt, boxLeave, boxLie, boxOk, boxRejoin,
-  boxSheltered, boxStay, boxTurnOff, headingOf, inBox, patDown, patsBy, perchStep, planBoxBeats, rockTilt, rollMay, type BoxBeat, type BoxHop, type BoxNow,
-  type BoxPerch, type BoxPlan, type BoxStage, type BoxWhen, type PerchStage as BoxPerchStage, type RollNow } from '@/game/world/catBox'
+import { BOX, BOX_CLEAR, BOX_DUCK, BOX_IN, BOX_S, BOX_SPOT, boxBeatAt, boxGoes, boxHop, boxHopAt, boxLeave, boxLie, boxOk, boxRejoin, boxSheltered,
+  boxStay, boxTurnOff, duckDown, duckStep, headingOf, inBox, KICK, patDown, patsBy, perchStep, planBoxBeats, rockTilt, ROLL_MOST, rollMay,
+  type BoxBeat, type BoxBeatAt, type BoxHop, type BoxHopAt, type BoxNow, type BoxPerch, type BoxPlan, type BoxStage, type BoxWhen,
+  type PerchStage as BoxPerchStage, type RollNow } from '@/game/world/catBox'
 import { CAT_BOX } from './catBox'
 import { boxPat, boxScratch, boxThump } from '@/shops/grill/sounds/cardboardSound'
 
@@ -701,7 +702,7 @@ export const BOX_POSE = {
   hideUp: 1.4, hideHx: 0, hideNx: -0.1, sitBx: -0.6, peekHx: 0.15, lookHx: -0.15, tailHx: 0.55, gatherHx: -1.0,
   wrap: [-0.9, -0.5, 0.2, -1.4, 0.2, -1.2], sitTail: [-0.45, -1.1, 0.8, -1.4, 0.6, -0.9], up: [1.75, 0.15, -0.2],
   perch: { bx: -1.2, hx: 1.25, patHx: 1.45, nx: 0.1, curl: [0.4, -1.6], raised: [-0.8, -0.2], rim: [-0.4, 0] },
-  shuffle: { lift: 0.5, hz: 2.2 }, tuck: { fl1: -0.4, fl2: -1.4, till: 0.25, over: 0.2 },
+  shuffle: { lift: 0.5, hz: 2.2 }, tuck: { fl1: -0.4, fl2: -2.2, from: 0.55, till: 0.25, over: 0.2 },
 }
 /** its tail's turns from a set (t1x t1y t2x t2y t3x t3y), its yaws to `side` (1 round to its left, -1 its right) */
 function tailTo(p: Pose, t: readonly number[], side: number) {
@@ -766,13 +767,16 @@ function boxTail(p: Pose, t: number) {
 /** rolling over in it (s): over onto its side, onto its back and wriggling there (the rest of it), back onto its side, and down into a loaf */
 const BOX_ROLL = { flop: 0.5, over: 0.45, back: 0.45, up: 0.6 }
 /** where it's at `tt` s into a roll `secs` long: its beat (rollPose's), how far through it, how long into its wriggling and how long that is */
-function boxRollAt(tt: number, secs: number): { beat: RollBeat; k: number; tw: number; wl: number } {
-  const R = BOX_ROLL, wl = Math.max(0.6, secs - R.flop - R.over - R.back - R.up), w0 = R.flop + R.over
-  if (tt < R.flop) return { beat: 'flop', k: tt / R.flop, tw: 0, wl }
-  if (tt < w0) return { beat: 'over', k: (tt - R.flop) / R.over, tw: 0, wl }
-  if (tt < w0 + wl) return { beat: 'wriggle', k: (tt - w0) / wl, tw: tt - w0, wl }
-  if (tt < w0 + wl + R.back) return { beat: 'back', k: (tt - w0 - wl) / R.back, tw: 0, wl }
-  return { beat: 'up', k: Math.min(1, (tt - w0 - wl - R.back) / R.up), tw: 0, wl }
+const ROLL_AT = { beat: 'flop' as RollBeat, k: 0, tw: 0, wl: 0 }
+function boxRollAt(tt: number, secs: number) {
+  const R = BOX_ROLL, o = ROLL_AT, wl = Math.max(0.6, secs - R.flop - R.over - R.back - R.up), w0 = R.flop + R.over
+  o.tw = 0; o.wl = wl
+  if (tt < R.flop) { o.beat = 'flop'; o.k = tt / R.flop }
+  else if (tt < w0) { o.beat = 'over'; o.k = (tt - R.flop) / R.over }
+  else if (tt < w0 + wl) { o.beat = 'wriggle'; o.k = (tt - w0) / wl; o.tw = tt - w0 }
+  else if (tt < w0 + wl + R.back) { o.beat = 'back'; o.k = (tt - w0 - wl) / R.back }
+  else { o.beat = 'up'; o.k = Math.min(1, (tt - w0 - wl - R.back) / R.up) }
+  return o
 }
 /** posed rolling over in it (rollPose's, but up off its side into a loaf again, not onto its feet), its tail curled round its flank on
  * `side` (straight out behind it, it went through the box's end) */
@@ -1305,7 +1309,9 @@ const HEARD_S = 0.8
  * side (`side` 1) its back's toward the front; over, it went through the back wall), how quickly a roll cut short is eased back over (/s),
  * how long it sits on where it is before it turns round (s: turned as it stood up from lying, its rump swung through the wall) */
 const BOX_MOVE = { rollShift: 0.055, rollBack: 6, turnHold: 0.4 }
-/** (item 1786) scratch: what's going on as it plays in the box (catBox's boxLeave), as its roll might begin (rollMay) */
+/** (item 1786) scratch, each frame's: where it's at in its play and its hop; what's going on as it plays in the box (catBox's boxLeave), as
+ * its roll might begin (rollMay) */
+const BEAT_AT: BoxBeatAt = { i: 0, beat: 'settle', k: 0, at: 0 }, HOP_AT: BoxHopAt = { x: 0, z: 0, y: 0, th: 0, u: 0 }
 const BOX_NOW: BoxNow = { t: 0, stay: 0, wet: false, sheltered: false, near: false, fright: false, free: false, freeBefore: false }
 const ROLL_NOW: RollNow = { beat: 'settle', duck: false, poke: false, perched: false, turning: false, there: false, over: false, rolled: false, left: 0 }
 const boxQuick = (bx: BoxRun) => bx.stage === 'leap' || bx.stage === 'leapOut' || bx.stage === 'land' || bx.stage === 'land2' || bx.stage === 'gather'
@@ -1330,6 +1336,11 @@ function boxPoseOf(p: Pose, bx: BoxRun, ph: number, t: number) {
     while (a > Math.PI) a -= 2 * Math.PI
     while (a < -Math.PI) a += 2 * Math.PI
     p.hy = Math.max(-1.1, Math.min(1.1, a))
+    // (its forepaws up off the floor and folded at its chest before it springs (on through the first of its hop, boxLeapOut): reaching out
+    // as they were, the right one went 3 mm through the front wall as it sprang)
+    const T = BOX_POSE.tuck, f = ease01((k(BOX_S.gather) - T.from) / (1 - T.from))
+    p.fl1 += (T.fl1 - p.fl1) * f; p.fr1 += (T.fl1 - p.fr1) * f
+    p.fl2 += (T.fl2 - p.fl2) * f; p.fr2 += (T.fl2 - p.fr2) * f
   }
   // (over on its side still from a roll cut short: low, till it's back onto its belly)
   else if (!bx.rolling && Math.abs(bx.roll) > 0.3) boxHide(p, t, 1, side)
@@ -1341,7 +1352,7 @@ function boxPoseOf(p: Pose, bx: BoxRun, ph: number, t: number) {
     p.fl2 -= S.lift * Math.max(0, w); p.fr2 -= S.lift * Math.max(0, -w)
   }
   else if (bx.poke > 0 || bx.heard > 0) { boxSit(p, bx.look, t); p.hx = BOX_POSE.peekHx + BOX_POSE.lookHx; tailTo(p, BOX_POSE.sitTail, side) }
-  else if (bx.duck > 0.5) boxHide(p, t, 1, side)
+  else if (duckDown(bx.duck)) boxHide(p, t, 1, side)
   else if (bx.beat === 'settle' && bx.bk < 0.5) { Object.assign(p, zero()); lieAt(p, LIE.stand, LIE.stand, 1); tailUp(p) }
   else if (bx.beat === 'settle' || bx.beat === 'hide') boxHide(p, t, 0, side)
   else if (bx.beat === 'peek') boxPeek(p, bx.bk, t, side)
@@ -2307,7 +2318,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
         go('leap')
       }
     } else if (st === 'leap' || st === 'leapOut') {
-      const h = bx.hop!, a = boxHopAt(h, bx.t)
+      const h = bx.hop!, a = boxHopAt(h, bx.t, HOP_AT)
       boxToFloor(a.x, a.z, BX.b); bx.x = BX.b.x; bx.z = BX.b.y; bx.xb = a.x; bx.zb = a.z
       BX.v.set(a.x, a.y, a.z).applyMatrix4(BX.m); bx.y = BX.v.y
       bx.th = a.th; bx.tz = 0; bx.u = a.u
@@ -2377,21 +2388,23 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       const out = lv === 'out' || (!!bx.beg && bx.heard <= 0), P = bx.perch
       if (out) bx.poke = 0
       const duck = lv === 'duck' && bx.poke <= 0 && !bx.beg
-      bx.duck += ((duck ? 1 : 0) - bx.duck) * E(duck ? 8 : 1.5)
+      // (down in it as it's down (its pose's too, boxPoseOf): its spot, its way round, its play; someone going by only a moment, on as it was)
+      bx.duck = duckStep(bx.duck, duck, dt)
+      const low = duckDown(bx.duck)
       bx.poke = Math.max(0, bx.poke - dt)
       // (its look to the door once it's sat facing out: not while it's turning to it, nor coming down off the rim)
       if (bx.beg && bx.heard > 0 && !bx.turning && P.st === 'no') bx.heard = Math.max(0, bx.heard - dt)
       if (out && P.st === 'no') { bx.duck = 0; go('gather') }
       else {
-        if (bx.poke <= 0 && !bx.turning && !out && !bx.beg) bx.play += duck ? dt / 2 : dt
-        const b = boxBeatAt(bx.plan, Math.min(bx.play, bx.stay - 1e-6)), secs = bx.plan[b.i]?.secs ?? 1, tt = b.k * secs
+        if (bx.poke <= 0 && !bx.turning && !out && !bx.beg) bx.play += low ? dt / 2 : dt
+        const b = boxBeatAt(bx.plan, Math.min(bx.play, bx.stay - 1e-6), BEAT_AT), secs = bx.plan[b.i]?.secs ?? 1, tt = b.k * secs
         bx.beat = b.beat; bx.bk = b.k; bx.bs = secs
         // (its paw beat: up on its hind legs at the front with its forepaws on the rim, once it's sat round facing out; down again before
         // anything else (a duck, its leaving): its paws never left in the air)
-        perchStep(P, b.beat === 'paw' && !duck && !out && !bx.beg && (P.st !== 'no' || !bx.turning), tt, secs, dt)
+        perchStep(P, b.beat === 'paw' && !low && !out && !bx.beg && (P.st !== 'no' || !bx.turning), tt, secs, dt)
         const ps = P.st, lieH = bx.lie > 0 ? Math.PI / 2 : -Math.PI / 2, lie = boxLie(bx.lie)
         if (ps !== 'no') { tx = BOX_SPOT.perch.x; tz = ps === 'back' ? BOX_SPOT.sit.z : BOX_SPOT.perch.z; th = 0 }
-        else if (bx.poke > 0 || bx.beg || ((b.beat === 'peek' || b.beat === 'paw' || b.beat === 'look') && !duck)) { tx = BOX_SPOT.sit.x; tz = BOX_SPOT.sit.z; th = 0 }
+        else if (bx.poke > 0 || bx.beg || ((b.beat === 'peek' || b.beat === 'paw' || b.beat === 'look') && !low)) { tx = BOX_SPOT.sit.x; tz = BOX_SPOT.sit.z; th = 0 }
         else if (b.beat === 'settle' && b.k < 0.5) { const e = ease01(b.k / 0.5); tx = BOX_SPOT.land.x + (lie.x - BOX_SPOT.land.x) * e; tz = BOX_SPOT.land.z + (lie.z - BOX_SPOT.land.z) * e; th = lieH }
         else { tx = lie.x; tz = lie.z; th = lieH }
         if (bx.poke > 0) {
@@ -2419,11 +2432,11 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
         // from there; cut short by a poke or a duck (eased back over), and not begun again in that beat. The box rocked side to side as it
         // goes over and as it wriggles on its back, its claws on the cardboard)
         const R = ROLL_NOW
-        R.beat = b.beat; R.duck = duck; R.poke = bx.poke > 0; R.perched = ps !== 'no'; R.turning = bx.turning; R.there = bx.there
+        R.beat = b.beat; R.duck = low; R.poke = bx.poke > 0; R.perched = ps !== 'no'; R.turning = bx.turning; R.there = bx.there
         R.over = Math.abs(bx.roll) >= 0.05; R.rolled = bx.rollOf === b.i; R.left = secs - tt
         if (bx.rollT < 0 && rollMay(R)) { bx.rollT = 0; bx.rollLen = Math.min(ROLL_MOST, secs - tt); bx.rollOf = b.i; bx.kicked = 0 }
         if (bx.rollT >= 0) {
-          if (b.beat !== 'roll' || duck || bx.poke > 0 || bx.turning || bx.rollT >= bx.rollLen) bx.rollT = -1
+          if (b.beat !== 'roll' || low || bx.poke > 0 || bx.turning || bx.rollT >= bx.rollLen) bx.rollT = -1
           else {
             const a = boxRollAt(bx.rollT, bx.rollLen)
             roll = bx.side * rollTurn(a.beat, a.k, a.tw, a.wl); rolling = true

@@ -80,15 +80,17 @@ export function planBoxBeats(rnd: () => number, stay: number): BoxPlan {
   plan.push({ beat: 'look', secs: last })
   return plan
 }
-/** `t` s into its play: which of it (its place in the plan), how far through it (0..1), how long since it began */
-export function boxBeatAt(plan: BoxPlan, t: number) {
+/** `t` s into its play: which of it (its place in the plan), how far through it (0..1), how long since it began (put in `out`, each frame's) */
+export type BoxBeatAt = { i: number; beat: BoxBeat; k: number; at: number }
+export function boxBeatAt(plan: BoxPlan, t: number, out: BoxBeatAt = { i: 0, beat: plan[0].beat, k: 0, at: 0 }): BoxBeatAt {
   let t0 = 0
   for (let i = 0; i < plan.length; i++) {
     const s = plan[i].secs
-    if (t < t0 + s || i === plan.length - 1) return { i, beat: plan[i].beat, k: Math.min(1, Math.max(0, (t - t0) / s)), at: t - t0 }
+    if (t < t0 + s || i === plan.length - 1) { out.i = i; out.beat = plan[i].beat; out.k = Math.min(1, Math.max(0, (t - t0) / s)); out.at = t - t0; return out }
     t0 += s
   }
-  return { i: 0, beat: plan[0].beat, k: 0, at: t }
+  out.i = 0; out.beat = plan[0].beat; out.k = 0; out.at = t
+  return out
 }
 
 // ---- its paw beat: sat up at the front, its forepaws on the rim, patting the front flap
@@ -153,6 +155,14 @@ export function boxLeave(o: BoxNow): 'play' | 'duck' | 'out' | 'beg' {
   if (o.near || o.fright) return 'duck'
   return o.t >= o.stay ? 'out' : 'play'
 }
+/** how it goes down in it: this quickly down as someone comes by it, up again after they've gone (/s); down (its pose, its spot, its way round
+ * and its play's clock, all of them by this: `duckDown`) past `at` */
+export const DUCK = { down: 8, up: 1.5, at: 0.5 } as const
+/** how far down it is (0..1) `dt` s on, someone by it (`by`) or not */
+export const duckStep = (duck: number, by: boolean, dt: number) => duck + ((by ? 1 : 0) - duck) * (1 - Math.exp(-dt * (by ? DUCK.down : DUCK.up)))
+/** down in it. (Item 1786, measured in the browser: its spot and heading went by whoever was by it that moment, its pose by how far down it
+ * was: someone going by only a moment, it lay down where it was sat facing out, its head 2.7 cm out through the front wall) */
+export const duckDown = (duck: number) => duck > DUCK.at
 
 // ---- where it goes
 
@@ -164,13 +174,16 @@ export type BoxPt = { x: number; z: number }
  * round it, its root against the back); sat up on its hind legs at the front (`perch`: its forepaws on the rim, their pads on its
  * fold, their toes over it); gathered to hop out the way it came in (its rump touching the back as it crouches), and landed out there.
  * (Item 1786: measured on its skin through whole visits, not on CAT_REACH alone: landed where it was, its head went 7 mm through the
- * back as it came down; gathered there, its chin over the front wall's top) */
+ * back as it came down; gathered there, its chin over the front wall's top; gathered a centimetre further right, its right forepaw went
+ * 3 mm through the front wall as it sprang (its push rocks the box): from here, its forelegs folded up at its chest before it springs
+ * (guestbar/strayCat's tuck), nothing of it nearer the walls than 5 mm, the box rocked either way) */
 export const BOX_SPOT = {
   sniff: { x: -0.1, z: 0.4 }, pace: { x: 0.31, z: 0.43 }, from: { x: 0.26, z: 0.39 }, land: { x: -0.005, z: 0.02 }, lie: { x: 0.015, z: 0 },
-  sit: { x: -0.01, z: -0.01 }, perch: { x: -0.01, z: 0.04 }, gather: { x: -0.04, z: -0.025 }, out: { x: 0.25, z: 0.4 },
+  sit: { x: -0.01, z: -0.01 }, perch: { x: -0.01, z: 0.04 }, gather: { x: -0.05, z: -0.02 }, out: { x: 0.25, z: 0.4 },
 } as const
-/** lain along the box facing +x (`k` 1) or -x (-1): where its root is */
-export const boxLie = (k: 1 | -1): BoxPt => ({ x: -k * BOX_SPOT.lie.x, z: BOX_SPOT.lie.z })
+const LIE_PLUS: Readonly<BoxPt> = { x: -BOX_SPOT.lie.x, z: BOX_SPOT.lie.z }, LIE_MINUS: Readonly<BoxPt> = { x: BOX_SPOT.lie.x, z: BOX_SPOT.lie.z }
+/** lain along the box facing +x (`k` 1) or -x (-1): where its root is (shared: read each frame) */
+export const boxLie = (k: 1 | -1): Readonly<BoxPt> => (k > 0 ? LIE_PLUS : LIE_MINUS)
 /** how far ahead of its root its nose reaches, and behind it its rump (the street's units; the cat as strayCat draws it, landing or crouched:
  * measured on its skin, item 1786. Its tail's root as cat-play has it standing, 0.16, is further back than its skin as it lands) */
 export const CAT_REACH = { nose: 0.19, tail: 0.145 } as const
@@ -252,9 +265,12 @@ export function boxHop(a: BoxPt, b: BoxPt, y0: number, y1: number): BoxHop {
 export const HOP_PITCH = 0.5
 /** `t` s into a hop: where its root is (along the way at an even pace, as a body thrown), its lowest point's height, its pitch (+ its front
  * up: up as it springs, level over the rim, down as it comes onto its forepaws, level as it lands), how far through it (0..1) */
-export function boxHopAt(h: BoxHop, t: number) {
+export type BoxHopAt = { x: number; z: number; y: number; th: number; u: number }
+export function boxHopAt(h: BoxHop, t: number, out: BoxHopAt = { x: 0, z: 0, y: 0, th: 0, u: 0 }): BoxHopAt {
   const tt = Math.min(h.T, Math.max(0, t)), u = tt / h.T
-  return { x: h.a.x + (h.b.x - h.a.x) * u, z: h.a.z + (h.b.z - h.a.z) * u, y: h.y0 + h.v0 * tt - (LEAP_G * tt * tt) / 2, th: HOP_PITCH * Math.sin(2 * Math.PI * u), u }
+  out.x = h.a.x + (h.b.x - h.a.x) * u; out.z = h.a.z + (h.b.z - h.a.z) * u; out.y = h.y0 + h.v0 * tt - (LEAP_G * tt * tt) / 2
+  out.th = HOP_PITCH * Math.sin(2 * Math.PI * u); out.u = u
+  return out
 }
 
 // ---- the box's swing
