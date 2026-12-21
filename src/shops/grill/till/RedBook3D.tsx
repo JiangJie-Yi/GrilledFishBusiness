@@ -5,7 +5,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { tl, type Lang } from '@/data/i18n'
 import { openRedBook } from '@/ui/panels/RedBook'
-import { tipOver } from '@/shops/grill/bar'
+import { lensOver, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 
 /**
@@ -38,7 +38,7 @@ function bookOf(gltf: { scene: THREE.Group }) {
 export function RedBook3D({ lang }: { lang: Lang }) {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const obj = useMemo(() => bookOf(gltf), [gltf])
-  const tip = tipOver(tl(lang, '紅皮書：營業教戰守則', '赤本：営業心得', 'The red book: the shop playbook'), tl(lang, '點一下翻閱', 'クリックで読む', 'Click to read'))
+  const tip = tipOver(tl(lang, '紅皮書：營業教戰守則', '赤本：営業心得', 'The red book: the shop playbook'), tl(lang, '點一下翻閱', 'クリックで読む', 'Click to read'), lensOver)
   return (
     // (handlers on a group round it: a primitive's own aren't attached)
     <group {...tip} onClick={(e) => { e.stopPropagation(); if (!getEdit().on) openRedBook() }}>

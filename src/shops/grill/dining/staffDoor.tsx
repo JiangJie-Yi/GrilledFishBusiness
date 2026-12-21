@@ -15,6 +15,7 @@ import { getEdit } from '@/shops/grill/edit'
 import { askView } from '@/shops/grill/rooms/askView'
 import { setTip } from '@/scene/interact/hoverTip'
 import { glyphCursor } from '@/ui/art/glyphs'
+import { LENS_CURSOR } from '@/scene/interact/pointerArt'
 import { skyNow } from './ambient'
 import { canvasTex, WC_H, plankBoard, ROOM_K } from './base'
 import { useWcDoor } from './wc'
@@ -494,7 +495,8 @@ export function KabutoStandModel() {
         const i = which(e.object)
         if (i < 0 || getEdit().on) return
         e.stopPropagation()
-        document.body.style.cursor = 'pointer'
+        // (item 1805: the magnifier: a cupboard opened to find what's in it)
+        document.body.style.cursor = LENS_CURSOR
         glowOnly(model.doors[i]!)
         setTip({ title: '頭盔木櫃的拉門', hint: says(i) })
       }}

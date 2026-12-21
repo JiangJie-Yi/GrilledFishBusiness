@@ -19,6 +19,7 @@ import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
+import { LENS_CURSOR } from '@/scene/interact/pointerArt'
 import { openingFloat, type DrawerCash, type Tab } from '@/game/money/till'
 import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
 import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
@@ -695,8 +696,11 @@ export function sauceSide(c: Counter, gate: { end: 1 | -1; w: number; shift?: nu
   const topX1 = (c.length + 0.3) / 2 - (gate && gate.end > 0 ? gateCut(gate) : 0)
   return x + PLACE.sauce[0] + 0.06 > topX1 ? -PLACE.sauce[0] : PLACE.sauce[0]
 }
-/** things in the room that can be clicked (the toilets' doors, the shrine's omiki): how many are under the pointer */
-export const POINTER_HINT = keep(import.meta.hot, 'POINTER_HINT', { hand: 0 })
+/** things in the room that can be clicked (the toilets' doors, the shrine's omiki): how many are under the pointer; (item 1805) `lens`: how many
+ * of those are opened to look closer (a book, a chest in its cupboard) */
+export const POINTER_HINT = keep(import.meta.hot, 'POINTER_HINT', { hand: 0, lens: 0 })
+/** the canvas's pointer over what can be clicked: the hand, or the magnifier over what's opened to look closer; none under it, the arrow */
+export const hintCursor = () => (POINTER_HINT.lens ? LENS_CURSOR : POINTER_HINT.hand ? 'pointer' : '')
 /** handlers for one of those: a hand over it */
 export const handOver = {
   onPointerOver: (e: { stopPropagation: () => void; nativeEvent: Event; eventObject?: THREE.Object3D; camera?: THREE.Camera }) => {
@@ -719,16 +723,31 @@ export const handOver = {
     if (el?.style && !POINTER_HINT.hand) el.style.cursor = ''
   },
 }
+/** (item 1805, the owner's 「去毛邊放大鏡可以保留，可以加在類似細節或是尋寶的地方」) handlers for what a click opens to look closer or to find something
+ * in (a book, the chest under the beckoning cats): `handOver`, with the magnifier for the hand */
+export const lensOver = {
+  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => {
+    handOver.onPointerOver(e)
+    if (HOVER.paused) return
+    POINTER_HINT.lens++
+    const el = e.nativeEvent.target as HTMLElement | null
+    if (el?.style && !figureCursorOn(el)) el.style.cursor = LENS_CURSOR
+  },
+  onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => {
+    if (!HOVER.paused) POINTER_HINT.lens = Math.max(0, POINTER_HINT.lens - 1)
+    handOver.onPointerOut(e)
+  },
+}
 /** a thing that's only named when pointed at, with nothing to do with it (an omamori, a helmet, an offering): its tag by the pointer, but
  * no glow and the cursor left as it is (the owner's: a glow and a pointing hand say it can be clicked, and these can't) */
 export const nameOver = (title: string, hint: string) => ({
   onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }) },
   onPointerOut: () => { if (HOVER.paused) return; setTip(null) },
 })
-/** `handOver` that also names the thing and says what to do with it, in a tag by the pointer */
-export const tipOver = (title: string, hint: string) => ({
-  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { handOver.onPointerOver(e); setTip({ title, hint }) },
-  onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { handOver.onPointerOut(e); setTip(null) },
+/** `handOver` (or `over`: lensOver) that also names the thing and says what to do with it, in a tag by the pointer */
+export const tipOver = (title: string, hint: string, over: typeof handOver = handOver) => ({
+  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { over.onPointerOver(e); setTip({ title, hint }) },
+  onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { over.onPointerOut(e); setTip(null) },
 })
 /** each toilet's door's width, and how far it slides open along the wall */
 export const WC_W = 0.82

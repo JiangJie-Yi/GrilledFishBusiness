@@ -14,7 +14,7 @@ import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { jingleSound } from '@/shops/grill/sounds/coinSound'
 import { CatHoard } from './catHoard'
 import { getEdit } from '@/shops/grill/edit'
-import { SHOE_CELLS, BENCH_SEATS, nameOver, POINTER_HINT } from '@/shops/grill/bar'
+import { SHOE_CELLS, BENCH_SEATS, hintCursor, nameOver, POINTER_HINT } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { readShoeKey, shoeOf, SHOE_KINDS, type ShoeKind } from '@/game/guests/shoes'
 
@@ -702,9 +702,11 @@ export function CatStandDoors() {
   })
   const which = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) { if (q === model.doors[0]) return 0; if (q === model.doors[1]) return 1 } return -1 }
   const hand = (on: boolean, e: ThreeEvent<PointerEvent>) => {
+    // (item 1805: the magnifier: a cupboard opened to find what's in it)
     POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
+    POINTER_HINT.lens = Math.max(0, POINTER_HINT.lens + (on ? 1 : -1))
     const el = e.nativeEvent.target as HTMLElement | null
-    if (el?.style) el.style.cursor = on || POINTER_HINT.hand ? 'pointer' : ''
+    if (el?.style) el.style.cursor = hintCursor()
   }
   const point = (e: ThreeEvent<PointerEvent>) => {
     const i = which(e.object)
