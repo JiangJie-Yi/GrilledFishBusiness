@@ -109,7 +109,7 @@ M = {
     "skin": pbr("FolkSkin", lin("#f0d0b4"), rough=0.6),
     "face": pbr("FolkFace", (1, 1, 1), rough=0.6),
     "hair": pbr("FolkHair", lin("#3a2a20"), rough=0.5),
-    # (item 1778: the band of shine on a pompadour's roll; the game paints it a lighter shade of the hair's own colour)
+    # (item 1778: a pompadour's hair: the hair's colour and picture, and the light on its roll, which the game draws (item 1803))
     "hairGloss": pbr("FolkHairGloss", lin("#8a7a70"), rough=0.4),
     "white": pbr("FolkWhite", lin("#f6f3ec"), rough=0.6),
     "dark": pbr("FolkDark", lin("#22201e"), rough=0.5),
@@ -775,8 +775,8 @@ style("bald", [ring])
 # ---- (item 1778, the owner's 「這飛機頭很怪，給你參考。」, with a shot of it: a black bowl over the head and on its top two cones seen end
 # on, an "8") the pompadour (リーゼント) as it's worn: the hair combed straight back off the face all round, slicked flat down the sides and
 # over the back to meet low in the middle at the nape (the duck's tail), and off the brow one big roll pushed up and forward out over the
-# forehead, its front curling under; across the top of the roll a band of shine (FolkHairGloss: the game paints it a lighter shade of the
-# hair, so black hair shows its shape, not a black lump). One shell of quads, not cones stuck on a cap: its columns the comb's lines, each
+# forehead, its front curling under; the light on the top of the roll the game's own (FolkHairGloss: FolkFigure's folkMaterial draws a streak
+# of it on each lock, in a lighter shade of the hair, so black hair shows its shape, not a black lump). One shell of quads, not cones stuck on a cap: its columns the comb's lines, each
 # where the head is cut by a plane through one line low through it, from in the face (POMP_F) back to in the neck (POMP_B), so over the top
 # they run straight back, down the sides back and down, and they all come together toward the nape; its rows across them; the roll the
 # middle columns' fronts drawn out to a profile, less and less toward its sides (a round top, steep sides), none past them
@@ -794,7 +794,7 @@ POMP_N = POMP_A.cross(Vector((1.0, 0.0, 0.0)))
 # (its hairline: the elevation (degrees) at a bearing (degrees from the front): over the brow, back at the temples (a man's), down the
 # sideburn; round the ear none (the ear stands out through the hair, as with every style: there the side's lowest comb line is its edge);
 # the nape coming down to a point in the middle, the duck's tail)
-POMP_LINE = [(0, 23.0), (16, 24.0), (28, 33.0), (36, 33.0), (46, 21.0), (56, 6.0), (63, -10.0), (70, -60.0), (125, -60.0), (140, -27.0),
+POMP_LINE = [(0, 23.0), (16, 24.0), (28, 33.0), (36, 33.0), (46, 21.0), (54, 8.0), (60, -2.0), (66, -60.0), (125, -60.0), (140, -27.0),
              (158, -31.0), (172, -37.0), (180, -40.0)]
 # (hairs whose edges aren't cut into lock tips (scallop, at the end): the pompadours', combed back clean, their tail a point)
 HAIR_UNCUT = set()
@@ -849,14 +849,15 @@ def pomp_span(at):
     return (edge((a - 1) / n, a / n) if a > 0 else 0.0), (edge(b / n, (b + 1) / n) if b < n else 1.0)
 
 
-def pomp_shell(name, prof, side=1.0, cols=14, back=(0.09, 0.25, 0.43), half=(0.13, 0.19), crest=4, dome=(0.03, 0.03), shine=0.8,
+def pomp_shell(name, prof, wide, side=1.0, cols=14, back=(0.1, 0.21, 0.32, 0.43), crest=4, about=(0.2, 0.19), round_=0.42, dome=2.5, ridge=0.02,
                warp=1.25, sharp=3.0, tail=0.006, fill=0.009):
     """a pompadour's shell; `prof` its roll's profile up the middle (three's (z, y) from the head's middle), from where it leaves the crown
-    to the hairline, a row at each point; `side` how far round the comb lines go (radians: the last one the side's edge, behind the ear);
-    `cols` faces across; `back` the rows behind the roll (fractions of the way from the nape); `half` the roll's half-width at the crown and
-    at its front; `crest` the profile's point at the top of the roll (the picture's sheen there, the band of shine from it forward); `dome`
-    how much lower its top and further back its front at its sides; `shine` how far across the roll the band goes; `warp` the comb lines
-    closer together over the top; `sharp` how steep the roll's sides; `tail` how deep the crease down the back; `fill` how full the back"""
+    to the hairline, a row at each point, and `wide` its half-width at each; `side` how far round the comb lines go (radians: the last one
+    the side's edge, behind the ear); `cols` faces across; `back` the rows behind the roll (fractions of the way from the nape); `crest` the
+    profile's point at the top of the roll (the picture's sheen there); `about` the middle of the roll (z, y) its profile's drawn in toward at
+    its sides, by `round_` at its very edge and as `dome` says between (2 a ball, more a loaf with full corners); `ridge` how far the comb's furrows stand in and out of it
+    (of the way out from its middle); `warp` the comb lines closer together over the top; `sharp` how steep the roll's sides; `tail` how deep
+    the crease down the back; `fill` how full the back"""
     psis = [side * math.copysign(abs(2 * j / cols - 1) ** warp, 2 * j / cols - 1) for j in range(cols + 1)]
     ways = [pomp_way(p) for p in psis]
     spans = [pomp_span(w) for w in ways]
@@ -893,18 +894,25 @@ def pomp_shell(name, prof, side=1.0, cols=14, back=(0.09, 0.25, 0.43), half=(0.1
             t = tq[i]
             d = ways[j](a + (b - a) * t).normalized()
             vs[i][j] = C + d * (R + off(t, e, d))
-    # (the roll: its profile carried straight out to each side (its sides upright), a little lower on top and further back in front toward
-    # its sides (round across), the shell drawn out to it less and less near them (steep), none past them; narrower back at the crown)
-    us = [[1.0] * (cols + 1) for _ in range(rows)]
+    # (the roll, item 1803: each comb line keeps its own place across it, from the crown over the top and round under to the brow, so its
+    # locks run on without a break; its profile drawn in toward its middle at the sides (round across: a loaf's end, not a box's), wider at
+    # its front than at the crown, the locks turn about standing a little proud of the ones beside them (combed), all of it out of the scalp
+    # less and less near its sides (steep), none past them)
+    c = nb + crest
+    us = [abs(vs[c][j].x - C.x) / wide[crest] for j in range(cols + 1)]
     for j in range(cols + 1):
+        u = us[j]
+        if u >= 1:
+            continue
+        k = (1 - u ** sharp) ** (1 / sharp)
         for i in range(nb + 1, rows - 1):
-            p = vs[i][j]
-            u = abs(p.x - C.x) / (half[0] + (half[1] - half[0]) * min(1.0, (i - nb) / max(1, crest)))
-            us[i][j] = u
-            if u < 1:
-                z, y = prof[i - nb]
-                w = u * u
-                vs[i][j] = p + (Vector((p.x, C.y + y - dome[0] * w, C.z + z - dome[1] * w)) - p) * (1 - u ** sharp) ** (1 / sharp)
+            f = i - nb
+            z, y = prof[f]
+            in_ = 1 - round_ * u ** dome
+            comb = ridge * (-1 if (j - mid) % 2 else 1) * math.sin(math.pi * min(1.0, f / q))
+            r = in_ + comb
+            to = Vector((C.x + math.copysign(wide[f] * u, vs[i][j].x - C.x) if j != mid else C.x, C.y + about[1] + (y - about[1]) * r, C.z + about[0] + (z - about[0]) * r))
+            vs[i][j] = vs[i][j] + (to - vs[i][j]) * k
     # (the duck's tail: down the middle of the back, where the locks from either side meet, a crease)
     for i in range(rows):
         if tq[i] < 0.5:
@@ -914,32 +922,15 @@ def pomp_shell(name, prof, side=1.0, cols=14, back=(0.09, 0.25, 0.43), half=(0.1
     uvl = bm.loops.layers.uv.new("UVMap")
     own = bm.faces.layers.int.new("own_uv")
     bv = [[bm.verts.new(P(*vs[i][j])) for j in range(cols + 1)] for i in range(rows)]
-    # (the band of shine: the faces from the top of the roll forward, across its middle, its two ends drawn to a point (their quads cut corner
-    # to corner, the half toward the middle the shine's))
-    c = nb + crest
     for i in range(rows - 1):
         for j in range(cols):
             a_, b_, c_, d_ = bv[i][j], bv[i][j + 1], bv[i + 1][j + 1], bv[i + 1][j]
-            ua, ub = max(us[i][j], us[i + 1][j]), max(us[i][j + 1], us[i + 1][j + 1])
-            if i == c and (ua < shine) != (ub < shine):
-                # (cut across its shorter diagonal, either way the half with both its inner corners the shine's)
-                ac = (a_.co - c_.co).length <= (b_.co - d_.co).length
-                if ua < shine:
-                    tris = [(a_, c_, d_), (a_, b_, c_)] if ac else [(a_, b_, d_), (b_, c_, d_)]
-                else:
-                    tris = [(a_, b_, c_), (a_, c_, d_)] if ac else [(b_, c_, d_), (a_, b_, d_)]
-                for k, tv in enumerate(tris):
-                    f = bm.faces.new(tv)
-                    f[own] = 1
-                    f.material_index = 1 if k == 0 else 0
-                continue
             # (each quad from a corner on its shorter diagonal, so it's cut into two triangles across that one, not the long way: no needle
             # triangles where the roll's sides are drawn out over the columns beside them)
             f = bm.faces.new((a_, b_, c_, d_) if (a_.co - c_.co).length <= (b_.co - d_.co).length else (b_, c_, d_, a_))
             f[own] = 1
-            f.material_index = 1 if i == c and ua < shine and ub < shine else 0
     # (its UVs: across, the columns a lock and a half each (the picture's 36 round it); up each column by its own length, the picture's sheen
-    # (0.74 up it) on the top of the roll)
+    # (0.74 up it) on the top of the roll, where the game's band of shine lies too (FolkFigure's folkMaterial))
     # (item 1760's picture is two halves, the locks in its lower one, the whorl's in its upper: v halved, as the twin tails' are; not, and
     # the roll took the whorl's picture)
     vv = [[0.0] * (cols + 1) for _ in range(rows)]
@@ -954,27 +945,24 @@ def pomp_shell(name, prof, side=1.0, cols=14, back=(0.09, 0.25, 0.43), half=(0.1
         for lp in f.loops:
             i, j = where[lp.vert]
             lp[uvl].uv = (j * 1.5 / 36, 0.5 * vv[i][j])
-    bm.faces.index_update()
-    shone = [f.index for f in bm.faces if f.material_index == 1]
-    o = from_bm(name, bm, M["hair"])
-    # (the shine's faces in the second material: setting the first cleared what the faces had)
-    o.data.materials.append(M["hairGloss"])
-    for k in shone:
-        o.data.polygons[k].material_index = 1
-    print("FOLK_POMP", name, rows, "rows", cols, "across", len(shone), "shining")
+    o = from_bm(name, bm, M["hairGloss"])
+    print("FOLK_POMP", name, rows, "rows", cols, "across, roll", sum(u < 1 for u in us), "of", cols + 1, "u", [round(u, 2) for u in us[:mid + 1]])
     return o
 
 
-# (its roll up the middle, from the crown to the hairline over the brow: up off the crown, highest a little before the brow, rounding over
-# out in front of it and curling back under to the hairline)
-POMP_PROF = [(-0.03, 0.3), (0.08, 0.318), (0.18, 0.35), (0.26, 0.39), (0.33, 0.407), (0.388, 0.387), (0.415, 0.335), (0.402, 0.275),
-             (0.36, 0.228), (0.305, 0.195), (0.26, 0.115)]
-style("pomp", [pomp_shell("pompshell", POMP_PROF)])
-# (the bōsōzoku's: bigger all round, a tall rounded mass standing up off the brow and leaning out over it, above his hachimaki (round
-# the head at the hairline); the back of his head less full, so the band shows over it)
-POMP_BIG = [(-0.06, 0.3), (0.02, 0.33), (0.1, 0.385), (0.17, 0.445), (0.245, 0.49), (0.32, 0.505), (0.385, 0.485), (0.425, 0.43),
-            (0.43, 0.36), (0.405, 0.29), (0.35, 0.225), (0.29, 0.17), (0.26, 0.115)]
-style("pompBig", [pomp_shell("pompshell", POMP_BIG, half=(0.15, 0.21), crest=5, fill=0.004)])
+# (item 1803, the owner's 「然後先做飛機頭改動」: its roll up the middle, from the crown to the hairline over the brow: rising easily off the
+# crown to its highest a little before the brow, a full round nose standing out over it, its furthest point half way down, and tucked back
+# under it to the hairline, the shade under it; it was a wedge, its front-most point up at its top: a shark's fin from the side)
+POMP_PROF = [(-0.12, 0.29), (0.0, 0.333), (0.1, 0.368), (0.19, 0.394), (0.265, 0.402), (0.33, 0.39), (0.38, 0.356), (0.405, 0.306),
+             (0.403, 0.252), (0.376, 0.206), (0.32, 0.17), (0.25, 0.118)]
+POMP_WIDE = [0.17, 0.2, 0.22, 0.235, 0.244, 0.248, 0.248, 0.244, 0.235, 0.216, 0.188, 0.16]
+style("pomp", [pomp_shell("pompshell", POMP_PROF, POMP_WIDE)])
+# (the bōsōzoku's: bigger all round, a tall ball of it standing up off the brow and out over it, above his hachimaki (round the head at the
+# hairline); the back of his head less full, so the band shows over it)
+POMP_BIG = [(-0.13, 0.285), (-0.05, 0.338), (0.035, 0.406), (0.125, 0.462), (0.225, 0.492), (0.318, 0.488), (0.394, 0.448), (0.437, 0.386),
+            (0.445, 0.316), (0.418, 0.254), (0.36, 0.206), (0.26, 0.115)]
+POMP_BIG_WIDE = [0.16, 0.19, 0.216, 0.24, 0.258, 0.27, 0.278, 0.28, 0.27, 0.243, 0.205, 0.16]
+style("pompBig", [pomp_shell("pompshell", POMP_BIG, POMP_BIG_WIDE, about=(0.22, 0.27), round_=0.62, dome=2.2, sharp=4.0, fill=0.004)])
 HAIR_UNCUT |= {"Folk_hair_pomp", "Folk_hair_pompBig"}
 def clump(name, frm, to, r, flat=0.5, n=3, m=3):
     """a clump of hair combed along the head: from `frm` (bearing, elevation), its root a little under the hair's face, round the head to
