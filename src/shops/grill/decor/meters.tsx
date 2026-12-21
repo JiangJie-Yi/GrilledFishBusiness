@@ -18,12 +18,13 @@ import { moneyFine } from '@/data/currency'
 /**
  * The shop's two meters (items 1715 and 1716), both reading what the game meters (game/money/utilities, written every second into
  * METER_LIVE by app/domains/shopSim):
- * - ElecMeter: the electricity meter on the front wall (the owner's: 「增加一個水表」「電表才對」), a smart meter in a grey steel cabinet
- *   with a window, a seal at its latch, its cable down a conduit from above: its readout counting up the kWh, its pulse light blinking
- *   with the power drawn (fast while the shop's open, slow with only the fridges going after it shuts)
+ * - ElecMeter: the electricity meter on the front wall (the owner's: 「增加一個水表」「電表才對」), an old house's (item 1817, the owner's
+ *   「水錶這樣做有點陽春，電錶也是」 of the grey cabinet it had): on cedar boards under a little copper roof gone green, a round meter under
+ *   a glass dome, its wheels counting the kWh, its aluminium disc turning with the power drawn (fast while the shop's open, slow with only
+ *   the fridges going after it shuts), sealed, the main switch under it, its cable down a conduit from above
  * - WaterMeter: the water meter in the yard behind (「水表放後院」), a brass one on the main down in a concrete box sunk in the earth
- *   (item 1779, the owner's 「水表這樣很怪」 of the box standing on it, its lid propped open), its blue lid shut on its rim and swung open
- *   as it's pointed at: its wheels counting the m³ and litres, its red pointer turning with the water run (the washing up, the rice, a
+ *   (item 1779, the owner's 「水表這樣很怪」 of the box standing on it, its lid propped open), its lid (item 1817: cast iron, coloured, koi
+ *   in the waves, as Japan's towns have theirs) shut in a curb of dressed stone, the yard's tap beside it, and swung open as it's pointed at: its wheels counting the m³ and litres, its red pointer turning with the water run (the washing up, the rice, a
  *   flush)
  * Pointed at, each says what's gone through it today and what that's cost. blender/meters.py makes both (elecMeter.glb, waterMeter.glb).
  */
@@ -63,6 +64,8 @@ function livePicture(w: number, h: number) {
   tex.anisotropy = 4
   return { c, g: c.getContext('2d')!, tex }
 }
+/** numbers from a seed, the same each time (the lid's wear the same at every load) */
+const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
 const pageLang = () => (typeof document === 'undefined' ? 'zh' : (document.documentElement.lang || 'zh').slice(0, 2))
 /** a readout's digits: each in its own box, as a meter's wheels or an LCD's cells are */
 function digits(g: CanvasRenderingContext2D, text: string, x: number, y: number, cw: number, ch: number, ink: string, box: string | null, font: string) {
@@ -79,45 +82,130 @@ function digits(g: CanvasRenderingContext2D, text: string, x: number, y: number,
   }
 }
 
-// ---- the electricity meter: its face (the smart meter seen through the cabinet's window: blender/meters.py's ElecFace, 0.2 x 0.17)
-const FACE_W = 256, FACE_H = 218
-const ELEC_FACE = livePicture(FACE_W, FACE_H)
+// ---- the electricity meter: its dial (blender/meters.py's ElecDial: the picture's upper square) and the main switch's notice (ElecPlate:
+// its lower third), one picture; what doesn't change on it drawn once (ELEC_BACK), the wheels over it as the count goes up
+const FACE = 384, FACE_H = 576
+const ELEC_FACE = livePicture(FACE, FACE_H)
+const ELEC_BACK = livePicture(FACE, FACE_H)
+/** the wheels' window on the dial: its left, its top, a wheel's width, its height */
+const WHEEL = { x: 84, y: 92, w: 36, h: 50 }
+const ELEC_WORDS: Record<string, { dial: string; plate: string; under: string }> = {
+  zh: { dial: '瓦時計', plate: '總開關', under: '非工作人員請勿扳動' },
+  ja: { dial: '電力量計', plate: '主幹開閉器', under: '関係者以外 操作禁止' },
+  en: { dial: 'WATT-HOUR METER', plate: 'MAIN SWITCH', under: 'Staff only' },
+}
+const SANS = '"Noto Sans TC", "Noto Sans JP", "Microsoft JhengHei", "Yu Gothic", "PingFang TC", sans-serif'
+function drawElecBack() {
+  const { g } = ELEC_BACK, c = FACE / 2, w = ELEC_WORDS[pageLang()] ?? ELEC_WORDS.zh, INK = '#2a2722'
+  g.fillStyle = '#25231f'; g.fillRect(0, 0, FACE, FACE_H)
+  // (the dial: ivory enamel, darker toward its edge, a double ring round it)
+  const enamel = g.createRadialGradient(c, c * 0.85, 40, c, c, c)
+  enamel.addColorStop(0, '#fbf6e8'); enamel.addColorStop(0.75, '#f0e8d3'); enamel.addColorStop(1, '#d8cbad')
+  g.fillStyle = enamel; g.beginPath(); g.arc(c, c, c, 0, Math.PI * 2); g.fill()
+  g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.arc(c, c, c - 13, 0, Math.PI * 2); g.stroke()
+  g.lineWidth = 1; g.beginPath(); g.arc(c, c, c - 19, 0, Math.PI * 2); g.stroke()
+  g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.font = `bold 27px ${SANS}`; g.fillText(w.dial, c, 62, 210)
+  // (the wheels' window, sunk: its shadow at its top; kWh by it)
+  const wide = WHEEL.w * 6
+  g.fillStyle = '#c9bb98'; g.fillRect(WHEEL.x - 9, WHEEL.y - 9, wide + 18, WHEEL.h + 18)
+  g.fillStyle = '#17181a'; g.fillRect(WHEEL.x - 5, WHEEL.y - 5, wide + 10, WHEEL.h + 10)
+  g.fillStyle = INK; g.font = `bold 22px "Arial", sans-serif`; g.fillText('kWh', c, 172)
+  // (the disc's slot, a scale over it: blender's disc stands out of it, 2.1 cm under the dial's middle)
+  g.fillStyle = '#c9bb98'; g.fillRect(c - 134, 226, 268, 38)
+  g.fillStyle = '#141416'; g.fillRect(c - 129, 231, 258, 28)
+  g.strokeStyle = INK; g.lineWidth = 2
+  for (let i = -10; i <= 10; i++) { const h = i % 5 ? 7 : 13; g.beginPath(); g.moveTo(c + i * 12, 222); g.lineTo(c + i * 12, 222 - h); g.stroke() }
+  g.font = `17px ${SANS}`
+  g.fillText('110/220V  60Hz  10(60)A', c, 286)
+  g.fillText('600 Rev/kWh', c, 308)
+  g.font = `bold 17px "Arial", sans-serif`; g.fillStyle = '#9c2a1c'; g.fillText('No. 016430', c, 333)
+  // (the switch's notice: enamel, a red line round it, its corners' screws)
+  const y0 = Math.round(FACE_H * 0.68), h = FACE_H - y0
+  g.fillStyle = '#f4ecd6'; g.fillRect(0, y0, FACE, h)
+  g.strokeStyle = '#b3261a'; g.lineWidth = 9; g.strokeRect(12, y0 + 12, FACE - 24, h - 24)
+  g.fillStyle = '#b3261a'; g.font = `900 68px ${SANS}`; g.fillText(w.plate, c, y0 + 78, FACE - 60)
+  g.fillStyle = INK; g.font = `bold 29px ${SANS}`; g.fillText(w.under, c, y0 + 138, FACE - 60)
+}
 function drawElec(reading: string) {
   const { g } = ELEC_FACE
-  // (the meter's own pale grey case, its LCD window, the words printed on it; nothing of any maker's)
-  g.fillStyle = '#d9dcd8'; g.fillRect(0, 0, FACE_W, FACE_H)
-  g.fillStyle = '#c4c8c4'; g.fillRect(0, 0, FACE_W, 30)
-  g.fillStyle = '#3c4246'
-  g.font = `bold 17px "Arial", sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle'
-  g.fillText('kWh  SMART METER', 14, 16)
-  // (the LCD: grey-green glass in a dark frame, its digits black, kWh after them)
-  g.fillStyle = '#2b3033'; g.fillRect(14, 44, FACE_W - 28, 66)
-  g.fillStyle = '#a9b8a2'; g.fillRect(19, 49, FACE_W - 38, 56)
-  digits(g, reading, 24, 54, 25, 44, '#16201a', null, `bold 40px "Consolas", "Courier New", monospace`)
-  g.fillStyle = '#16201a'; g.font = `bold 14px "Arial", sans-serif`; g.textAlign = 'right'; g.textBaseline = 'alphabetic'
-  g.fillText('kWh', FACE_W - 24, 101)
-  // (its ratings, small, and the pulse light's mark at the lower right (ElecLed sits over it))
-  g.fillStyle = '#3c4246'; g.font = `13px "Arial", sans-serif`; g.textAlign = 'left'; g.textBaseline = 'middle'
-  g.fillText('1φ3W  110/220V  60Hz', 16, 134)
-  g.fillText('10(60)A   1000 imp/kWh', 16, 154)
-  g.fillText('CLASS 1.0', 16, 174)
-  g.fillStyle = '#9aa09c'; g.fillRect(200, 166, 34, 34)
-  g.fillStyle = '#3c4246'; g.font = `11px "Arial", sans-serif`; g.textAlign = 'center'
-  g.fillText('imp', 217, 208)
+  g.drawImage(ELEC_BACK.c, 0, 0)
+  // (five wheels black, the last, a tenth of a kWh, red)
+  const n = reading.slice(0, 5), tenth = reading.slice(6, 7)
+  digits(g, n, WHEEL.x, WHEEL.y, WHEEL.w, WHEEL.h, '#f4f1e8', '#26282b', `bold 38px "Consolas", "Courier New", monospace`)
+  digits(g, tenth, WHEEL.x + 5 * WHEEL.w, WHEEL.y, WHEEL.w, WHEEL.h, '#ffffff', '#b0261a', `bold 38px "Consolas", "Courier New", monospace`)
   ELEC_FACE.tex.needsUpdate = true
 }
 const ELEC_FACE_MAT = new THREE.MeshToonMaterial({ map: ELEC_FACE.tex })
 ELEC_FACE_MAT.name = 'ElecFacePic'
-/** the window's glass: a pale sheen over the face */
-const GLASS_MAT = new THREE.MeshBasicMaterial({ color: '#e4f0f4', transparent: true, opacity: 0.16, depthWrite: false })
+/** the dome's glass: clear, a pale rim, a window's light down its left shoulder and a smaller one across (its picture: round it, up it) */
+const GLASS = livePicture(128, 64)
+{
+  const { g } = GLASS
+  g.clearRect(0, 0, 128, 64)
+  g.fillStyle = 'rgba(232, 244, 248, 0.1)'; g.fillRect(0, 0, 128, 64)
+  const rim = g.createLinearGradient(0, 64, 0, 34)
+  rim.addColorStop(0, 'rgba(235, 246, 250, 0.4)'); rim.addColorStop(1, 'rgba(235, 246, 250, 0)')
+  g.fillStyle = rim; g.fillRect(0, 0, 128, 64)
+  const streak = (u: number, wide: number, a: number) => {
+    const s = g.createLinearGradient((u - wide) * 128, 0, (u + wide) * 128, 0)
+    s.addColorStop(0, 'rgba(255, 255, 255, 0)'); s.addColorStop(0.35, `rgba(255, 255, 255, ${a})`)
+    s.addColorStop(0.65, `rgba(255, 255, 255, ${a})`); s.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    g.fillStyle = s; g.fillRect((u - wide) * 128, 2, wide * 256, 52)
+  }
+  streak(0.36, 0.09, 0.78); streak(0.87, 0.045, 0.34)
+  GLASS.tex.needsUpdate = true
+}
+const GLASS_MAT = new THREE.MeshBasicMaterial({ map: GLASS.tex, transparent: true, depthWrite: false })
 GLASS_MAT.name = 'MeterGlass'
-/** the pulse light: dark red, lit bright as it blinks (its colour changed, nothing else: no new program) */
-const LED_OFF = new THREE.Color('#4a0f0c'), LED_ON = new THREE.Color(2.4, 0.35, 0.25)
-const LED_MAT = new THREE.MeshBasicMaterial({ color: LED_OFF.clone(), toneMapped: false })
-LED_MAT.name = 'ElecLedRed'
-/** how often it blinks a second (its pulses a kWh, as the game's clock runs a minute a second, drawn slower to be seen): 1.2 at a kW,
- * no more than 4 */
-const blinkRate = (watts: number) => Math.min(4, (watts / 1000) * 1.2)
+/** turns a second its disc makes: a quarter at a kW, no more than one and a half */
+const discRate = (watts: number) => Math.min(1.5, (watts / 1000) * 0.25)
+
+/** a small picture laid over and over a stuff (the boards' grain, the curb's stone): in place of its plain colour, inked as the plain ones */
+function stuffOf(name: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+  const p = livePicture(w, h)
+  p.tex.wrapS = p.tex.wrapT = THREE.RepeatWrapping
+  if (p.g) draw(p.g)
+  const m = new THREE.MeshToonMaterial({ map: p.tex })
+  m.name = name
+  TOONS.set(name, m)
+}
+if (typeof document !== 'undefined') {
+  // (cedar: its grain up and down, knots, silvered by the weather)
+  stuffOf('MeterWood', 256, 256, (g) => {
+    const rnd = seeded(1817)
+    g.fillStyle = '#8a6238'; g.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 90; i++) {
+      const x = rnd() * 256, w = 0.8 + rnd() * 2.6, k = rnd()
+      g.strokeStyle = k < 0.55 ? `rgba(74, 44, 20, ${0.18 + rnd() * 0.3})` : `rgba(205, 165, 112, ${0.14 + rnd() * 0.22})`
+      g.lineWidth = w; g.beginPath(); g.moveTo(x, -4)
+      g.bezierCurveTo(x + rnd() * 10 - 5, 80, x + rnd() * 10 - 5, 170, x, 260); g.stroke()
+    }
+    for (const [x, y] of [[58, 70], [176, 178]]) {
+      for (let r = 11; r > 1; r -= 2.4) { g.strokeStyle = `rgba(66, 36, 16, ${0.75 - r * 0.04})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, r * 0.6, r, 0, 0, Math.PI * 2); g.stroke() }
+      g.fillStyle = '#452610'; g.beginPath(); g.ellipse(x, y, 2.6, 4.2, 0, 0, Math.PI * 2); g.fill()
+    }
+  })
+  // (granite: speckled grey, its joints, moss in them)
+  stuffOf('WaterStonePic', 256, 256, (g) => {
+    const rnd = seeded(18170)
+    g.fillStyle = '#a7a396'; g.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 900; i++) {
+      const k = rnd(), s = 0.7 + rnd() * 2
+      g.fillStyle = k < 0.4 ? `rgba(74, 72, 66, ${0.2 + rnd() * 0.3})` : k < 0.8 ? `rgba(226, 222, 208, ${0.2 + rnd() * 0.35})` : `rgba(132, 118, 96, ${0.25 + rnd() * 0.25})`
+      g.fillRect(rnd() * 256, rnd() * 256, s, s)
+    }
+    for (const at of [44, 128, 212]) {
+      g.fillStyle = 'rgba(58, 54, 46, 0.85)'; g.fillRect(at - 1.5, 0, 3, 256); g.fillRect(0, at - 1.5, 256, 3)
+      g.fillStyle = 'rgba(236, 232, 218, 0.5)'; g.fillRect(at + 1.5, 0, 1.5, 256); g.fillRect(0, at + 1.5, 256, 1.5)
+    }
+    for (let i = 0; i < 150; i++) {
+      const on = [44, 128, 212][i % 3], off = (rnd() - 0.5) * 16, along = rnd() * 256, r = 1.2 + rnd() * 3.4
+      g.fillStyle = `rgba(${86 + rnd() * 34 | 0}, ${112 + rnd() * 34 | 0}, ${46 + rnd() * 18 | 0}, ${0.35 + rnd() * 0.4})`
+      g.beginPath(); if (i % 2) g.arc(on + off, along, r, 0, Math.PI * 2); else g.arc(along, on + off, r, 0, Math.PI * 2); g.fill()
+    }
+  })
+}
 
 // ---- the water meter: its dial (WaterDial, under the bezel's opening) and its lid (WaterLid: the words cast in its top, the ribs under
 // it), a picture each (item 1779): the dial's drawn again as the count goes up, the lid's only as the page's language is switched
@@ -137,8 +225,6 @@ const LID_FONT: Record<string, string> = {
   ja: '"Noto Sans JP", "Yu Gothic", "Meiryo", "Hiragino Sans", sans-serif',
   en: '"Arial Black", "Arial", sans-serif',
 }
-/** numbers from a seed, the same each time (the lid's wear the same at every load) */
-const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
 /** a shape moulded in relief: drawn as its shadow (down and to the right), its lit edge (up and to the left), then its face over them */
 function relief(g: CanvasRenderingContext2D, shape: () => void, face: string, lit: string, shade: string, d = 2) {
   g.save(); g.translate(d, d); g.fillStyle = shade; shape(); g.restore()
@@ -148,48 +234,85 @@ function relief(g: CanvasRenderingContext2D, shape: () => void, face: string, li
 function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath(); g.roundRect(x, y, w, h, r); g.fill()
 }
-/** (item 1779) the lid: blue moulded plastic, as a yard's meter box in Taiwan has (Japan's 量水器 lids too): its rim, its studs against
- * slipping, its raised panel with the words and the water's way, the notch it's lifted by at its front, its hinge's knuckles at the back,
- * earth and scuffs on it; under it, its ribs */
+/** a koi seen from above, its head toward +x, `l` long, bent by `bend`: white, its patches vermilion (or gold) */
+function koi(g: CanvasRenderingContext2D, x: number, y: number, l: number, turn: number, bend: number, body: string, patch: string, line: string) {
+  g.save(); g.translate(x, y); g.rotate(turn); g.lineJoin = 'round'; g.strokeStyle = line; g.lineWidth = 2.4
+  const w = l * 0.155, at = (t: number) => bend * l * (t - 0.35) * (t - 0.35)
+  const fin = (px: number, s: number, k: number) => {
+    g.fillStyle = body; g.beginPath(); g.moveTo(px, at(0.3) + s * w * 0.7)
+    g.quadraticCurveTo(px - l * 0.02 * k, s * w * (1.2 + k), px - l * 0.15 * k, s * w * (1.1 + k * 0.9))
+    g.quadraticCurveTo(px - l * 0.13 * k, s * w * 1.1, px - l * 0.1, at(0.4) + s * w * 0.7); g.fill(); g.stroke()
+  }
+  fin(l * 0.2, 1, 1); fin(l * 0.2, -1, 1); fin(-l * 0.08, 1, 0.55); fin(-l * 0.08, -1, 0.55)
+  // (its tail: two lobes trailing off)
+  const ty = at(1), tx = -l * 0.42
+  g.fillStyle = body; g.beginPath(); g.moveTo(tx + l * 0.05, at(0.9))
+  g.quadraticCurveTo(tx - l * 0.08, ty - w * 0.3, tx - l * 0.2, ty - w * 1.25); g.quadraticCurveTo(tx - l * 0.13, ty, tx - l * 0.2, ty + w * 1.1)
+  g.quadraticCurveTo(tx - l * 0.07, ty + w * 0.4, tx + l * 0.05, at(0.9)); g.fill(); g.stroke()
+  const shape = () => {
+    g.beginPath(); g.moveTo(l * 0.46, at(0)); g.bezierCurveTo(l * 0.4, at(0.1) - w * 1.1, l * 0.02, at(0.4) - w * 1.35, tx + l * 0.03, at(0.9) - w * 0.2)
+    g.lineTo(tx + l * 0.03, at(0.9) + w * 0.2); g.bezierCurveTo(l * 0.02, at(0.4) + w * 1.35, l * 0.4, at(0.1) + w * 1.1, l * 0.46, at(0)); g.closePath()
+  }
+  shape(); g.fillStyle = body; g.fill(); g.save(); g.clip(); g.fillStyle = patch
+  for (const [px, py, rx, ry] of [[0.3, -0.1, 0.09, 0.9], [0.06, 0.25, 0.12, 0.95], [-0.22, -0.2, 0.08, 0.9]]) { g.beginPath(); g.ellipse(px * l, py * w, rx * l, ry * w, 0.3, 0, Math.PI * 2); g.fill() }
+  g.restore(); shape(); g.stroke()
+  g.fillStyle = line; for (const s of [-1, 1]) { g.beginPath(); g.arc(l * 0.36, at(0.08) + s * w * 0.52, 2.6, 0, Math.PI * 2); g.fill() }
+  g.restore()
+}
+/** (item 1817; item 1779's was blue plastic) the lid: cast iron, its picture inlaid in colour as the towns' lids in Japan are: waves, two
+ * koi going round, maple leaves on the water; its words on a plate in the middle, the water's way under them; its rim's teeth, the notch
+ * its ring lies in at the front, earth and scuffs on it; under it, its ribs */
 function drawWaterLid() {
   const { g } = WATER_LID, W = LID_PIC, H = LID_TOP
   const rnd = seeded(1779)
-  const BASE = '#2f6aab', FACE = '#3574b8', LIT = '#5d95d0', SHADE = '#1d4a7e'
-  g.fillStyle = BASE; g.fillRect(0, 0, LID_PIC, LID_PIC)
-  // (its rim: lit along the back and the left, shaded along the front and the right, a groove inside it)
-  g.fillStyle = '#4682c3'; g.fillRect(0, 0, W, 12); g.fillRect(0, 0, 12, H)
-  g.fillStyle = '#24578f'; g.fillRect(0, H - 12, W, 12); g.fillRect(W - 12, 0, 12, H)
-  g.strokeStyle = SHADE; g.lineWidth = 2; g.strokeRect(15, 15, W - 30, H - 30)
-  g.strokeStyle = LIT; g.lineWidth = 1; g.strokeRect(17.5, 17.5, W - 35, H - 35)
-  // (the studs over it all but the panel)
-  const panel = { x: 96, y: 70, w: W - 192, h: 196 }
-  for (let row = 0, y = 30; y < H - 34; row++, y += 19) {
-    for (let x = 30 + (row % 2) * 9.5; x < W - 34; x += 19) {
-      if (x > panel.x - 16 && x < panel.x + panel.w + 6 && y > panel.y - 16 && y < panel.y + panel.h + 6) continue
-      relief(g, () => g.fillRect(x, y, 9, 9), FACE, LIT, SHADE, 1.5)
+  const IRON = '#3f4850', LIT = '#6d7983', SHADE = '#1f252a', LINE = '#262c31'
+  g.fillStyle = IRON; g.fillRect(0, 0, LID_PIC, LID_PIC)
+  // (its rim: lit along the back and the left, shaded along the front and the right, teeth cast all along it)
+  g.fillStyle = LIT; g.fillRect(0, 0, W, 5); g.fillRect(0, 0, 5, H)
+  g.fillStyle = SHADE; g.fillRect(0, H - 5, W, 5); g.fillRect(W - 5, 0, 5, H)
+  for (let x = 12; x < W - 20; x += 17) for (const y of [9, H - 21]) relief(g, () => g.fillRect(x, y, 10, 12), '#4b555e', LIT, SHADE, 1.3)
+  for (let y = 30; y < H - 36; y += 17) for (const x of [9, W - 21]) relief(g, () => g.fillRect(x, y, 12, 10), '#4b555e', LIT, SHADE, 1.3)
+  // (the water inside: its field, the waves in rows, each three rings, the iron's lines between them)
+  const F = { x: 28, y: 28, w: W - 56, h: H - 56 }
+  g.save(); g.beginPath(); g.roundRect(F.x, F.y, F.w, F.h, 16); g.clip()
+  g.fillStyle = '#2b7f9c'; g.fillRect(F.x, F.y, F.w, F.h)
+  const R = 38
+  for (let row = 0, y = F.y + 6; y < F.y + F.h + R; row++, y += R / 2) {
+    for (let x = F.x + (row % 2 ? 0 : R); x < F.x + F.w + R * 2; x += R * 2) {
+      for (const [r, tint] of [[R, row % 4 < 2 ? '#2f8fae' : '#23718f'], [R * 0.7, '#7cc6d3'], [R * 0.42, '#2a7d9b']] as const) {
+        g.fillStyle = tint; g.beginPath(); g.arc(x - R, y, r, Math.PI, 0); g.fill()
+        g.strokeStyle = LINE; g.lineWidth = 2.2; g.stroke()
+      }
     }
   }
-  // (the panel, raised, the words cast in it raised again, the water's way under them)
-  relief(g, () => roundRect(g, panel.x, panel.y, panel.w, panel.h, 18), FACE, LIT, SHADE, 2.5)
+  koi(g, W * 0.255, H * 0.36, 176, -0.42, 0.34, '#f3ede0', '#d8432a', LINE)
+  koi(g, W * 0.755, H * 0.655, 176, Math.PI - 0.42, 0.34, '#f0b23c', '#f7e6bd', LINE)
+  // (maple leaves on the water: five points each)
+  for (const [x, y, s, a] of [[W * 0.57, 60, 21, 0.3], [W * 0.88, 92, 17, 1.4], [W * 0.13, H - 76, 19, 2.2], [W * 0.43, H - 58, 16, 0.9]]) {
+    g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#d2552b'; g.strokeStyle = LINE; g.lineWidth = 2; g.beginPath()
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? s * 0.42 : s * (i === 4 || i === 6 ? 0.8 : 1), t = (i / 10) * Math.PI * 2 - Math.PI / 2; g.lineTo(Math.cos(t) * r, Math.sin(t) * r) }
+    g.closePath(); g.fill(); g.stroke(); g.restore()
+  }
+  g.restore()
+  g.strokeStyle = SHADE; g.lineWidth = 5; g.beginPath(); g.roundRect(F.x, F.y, F.w, F.h, 16); g.stroke()
+  g.strokeStyle = LIT; g.lineWidth = 1.5; g.beginPath(); g.roundRect(F.x - 3, F.y - 3, F.w, F.h, 17); g.stroke()
+  // (the words' plate in the middle, round-ended, the words and the water's way raised on it)
+  const panel = { w: 176, h: 104 }, px = (W - panel.w) / 2, py = (H - panel.h) / 2
+  relief(g, () => roundRect(g, px, py, panel.w, panel.h, 30), IRON, '#8a97a1', '#15191d', 3)
+  g.strokeStyle = '#c9a24a'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(px + 7, py + 7, panel.w - 14, panel.h - 14, 24); g.stroke()
   const lang = pageLang(), word = LID_WORDS[lang] ?? LID_WORDS.zh
   g.textAlign = 'center'; g.textBaseline = 'middle'
-  g.font = lang === 'en' ? `900 82px ${LID_FONT.en}` : `900 ${lang === 'ja' ? 92 : 112}px ${LID_FONT[lang] ?? LID_FONT.zh}`
-  relief(g, () => g.fillText(word, W / 2, panel.y + 82, panel.w - 36), '#3d7fc4', '#6ea3da', '#173f6e', 2.5)
+  g.font = lang === 'en' ? `900 44px ${LID_FONT.en}` : `900 ${lang === 'ja' ? 46 : 58}px ${LID_FONT[lang] ?? LID_FONT.zh}`
+  relief(g, () => g.fillText(word, W / 2, py + 44, panel.w - 34), '#e9dfc2', '#fff8e2', '#15191d', 2)
   relief(g, () => {
-    const y = panel.y + 160
-    g.fillRect(W / 2 - 62, y - 5, 96, 10)
-    g.beginPath(); g.moveTo(W / 2 + 30, y - 15); g.lineTo(W / 2 + 62, y); g.lineTo(W / 2 + 30, y + 15); g.closePath(); g.fill()
-  }, '#3d7fc4', '#6ea3da', '#173f6e', 2)
-  // (the notch at its front it's lifted by: sunk, its shadow inside its top edge)
-  g.fillStyle = '#163a64'; roundRect(g, W / 2 - 32, H - 34, 64, 18, 8)
-  g.fillStyle = '#0f2b4c'; roundRect(g, W / 2 - 32, H - 34, 64, 7, 4)
-  g.fillStyle = '#4d86c2'; g.fillRect(W / 2 - 26, H - 17, 52, 2)
-  // (its hinge's two knuckles at the back)
-  for (const x of [92, W - 152]) {
-    g.fillStyle = '#23517f'; g.fillRect(x, 0, 60, 13)
-    g.fillStyle = '#5b8fc4'; g.fillRect(x, 2, 60, 2)
-    g.fillStyle = '#163a60'; g.fillRect(x, 11, 60, 2)
-  }
+    const y = py + 83
+    g.fillRect(W / 2 - 34, y - 2.5, 54, 5)
+    g.beginPath(); g.moveTo(W / 2 + 18, y - 8); g.lineTo(W / 2 + 36, y); g.lineTo(W / 2 + 18, y + 8); g.closePath(); g.fill()
+  }, '#e9dfc2', '#fff8e2', '#15191d', 1.5)
+  // (the notch at its front its ring lies in: sunk, its shadow inside its top edge)
+  g.fillStyle = '#171b1f'; roundRect(g, W / 2 - 44, H - 38, 88, 32, 10)
+  g.fillStyle = '#0c0f11'; roundRect(g, W / 2 - 44, H - 38, 88, 9, 4)
+  g.fillStyle = '#5b6770'; g.fillRect(W / 2 - 36, H - 8, 72, 2)
   // (worn: darker at its edges where the earth's trodden in, earth in specks, a few light scuffs, the sun's fade in its middle)
   const edge = (x0: number, y0: number, x1: number, y1: number, x: number, y: number, w: number, h: number) => {
     const gr = g.createLinearGradient(x0, y0, x1, y1)
@@ -212,16 +335,16 @@ function drawWaterLid() {
   g.lineWidth = 1.2
   for (let i = 0; i < 16; i++) {
     const x = 40 + rnd() * (W - 80), y = 36 + rnd() * (H - 72), a = rnd() * Math.PI, l = 10 + rnd() * 30
-    g.strokeStyle = `rgba(205, 225, 245, ${0.12 + rnd() * 0.12})`
+    g.strokeStyle = `rgba(226, 232, 236, ${0.12 + rnd() * 0.14})`
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke()
   }
   // (its underside: darker, its skirt round it, its ribs in thirds each way, damp earth at its hinge's end)
   const U = { x: 0, y: 350, w: 236, h: 160 }
-  g.fillStyle = '#28588d'; g.fillRect(U.x, U.y, U.w, U.h)
-  g.strokeStyle = '#1b406a'; g.lineWidth = 8; g.strokeRect(U.x + 4, U.y + 4, U.w - 8, U.h - 8)
+  g.fillStyle = '#353d44'; g.fillRect(U.x, U.y, U.w, U.h)
+  g.strokeStyle = '#20262b'; g.lineWidth = 8; g.strokeRect(U.x + 4, U.y + 4, U.w - 8, U.h - 8)
   for (const k of [1, 2]) {
-    relief(g, () => g.fillRect(U.x + (U.w * k) / 3 - 3, U.y + 8, 6, U.h - 16), '#2e64a0', '#4a80bd', '#163a62', 1.5)
-    relief(g, () => g.fillRect(U.x + 8, U.y + (U.h * k) / 3 - 3, U.w - 16, 6), '#2e64a0', '#4a80bd', '#163a62', 1.5)
+    relief(g, () => g.fillRect(U.x + (U.w * k) / 3 - 3, U.y + 8, 6, U.h - 16), '#434d55', '#66727c', '#1a1f23', 1.5)
+    relief(g, () => g.fillRect(U.x + 8, U.y + (U.h * k) / 3 - 3, U.w - 16, 6), '#434d55', '#66727c', '#1a1f23', 1.5)
   }
   const damp = g.createLinearGradient(0, U.y + U.h, 0, U.y + U.h - 50)
   damp.addColorStop(0, 'rgba(52, 40, 26, 0.45)'); damp.addColorStop(1, 'rgba(52, 40, 26, 0)')
@@ -230,8 +353,8 @@ function drawWaterLid() {
     g.fillStyle = `rgba(70, 54, 36, ${0.3 + rnd() * 0.3})`
     g.beginPath(); g.arc(U.x + rnd() * U.w, U.y + U.h - (rnd() ** 1.5) * 60, 0.8 + rnd() * 1.6, 0, Math.PI * 2); g.fill()
   }
-  // (its edges: plain blue)
-  g.fillStyle = '#2c64a2'; g.fillRect(300, 410, 180, 40)
+  // (its edges: bare iron)
+  g.fillStyle = '#39424a'; g.fillRect(300, 410, 180, 40)
   WATER_LID.tex.needsUpdate = true
 }
 function drawWaterDial(whole: string, litres: string) {
@@ -271,12 +394,13 @@ WATER_LID_MAT.name = 'WaterLidPic'
 const HOLE_MAT = new THREE.MeshBasicMaterial({ colorWrite: false })
 HOLE_MAT.name = 'WaterHoleMask'
 if (typeof document !== 'undefined') {
+  drawElecBack()
   drawElec(kwhText(dialOf(METER_LIVE.meter).kwh))
   drawWaterLid()
   const r = m3Text(dialOf(METER_LIVE.meter).m3)
   drawWaterDial(r.whole, r.litres)
-  // (the lid's words in the page's language as it's switched; taken off again by the next copy of this module, a hot update's)
-  const relang = () => drawWaterLid()
+  // (the lid's and the switch's words in the page's language as it's switched; taken off again by the next copy of this module, a hot update's)
+  const relang = () => { drawWaterLid(); drawElecBack(); drawElec(kwhText(dialOf(METER_LIVE.meter).kwh)) }
   ON_LANG.add(relang)
   replaces(import.meta.hot, () => { ON_LANG.delete(relang) })
 }
@@ -312,7 +436,7 @@ export function useModel(url: string, root: string, own: Record<string, THREE.Ma
       m.receiveShadow = !own[src.name]
     })
     inkModel(r, (m) => skipInk.test(m.name) || !!own[(m.material as THREE.Material).name], { width: 0.0015, weld: true })
-    // (what moves (the pointer) or changes colour on its own (the light) kept out of the batch: drawn by itself; a part the model doesn't
+    // (what moves (the pointer, the disc) kept out of the batch: drawn by itself; a part the model doesn't
     // have, an empty stand-in in its place, said in the console: the page still held the old waterDispenser.glb, without the taps and the
     // cup, the moment the code that wants them came in, and the whole page fell over on it (item 1722))
     const apart = keepOut.map((n) => {
@@ -333,18 +457,17 @@ export function useModel(url: string, root: string, own: Record<string, THREE.Ma
 
 /** the electricity meter on the front wall (its back on the wall at z 0, its box's middle at the origin) */
 export function ElecMeter() {
-  const { model, apart } = useModel(ELEC_URL, 'ElecMeter', { ElecFacePic: ELEC_FACE_MAT, MeterGlass: GLASS_MAT, ElecLedRed: LED_MAT }, /^ElecSeal/, ['ElecLed'])
-  const shown = useRef({ kwh: -1, text: '', blink: 0, lit: false })
+  const { model, apart } = useModel(ELEC_URL, 'ElecMeter', { ElecFacePic: ELEC_FACE_MAT, MeterGlass: GLASS_MAT }, /^Elec(Seal|Screw|Link|LeverSlot|DiscMark)/, ['ElecDisc'])
+  const [disc] = apart
+  const shown = useRef({ kwh: -1, text: '' })
   useFrame((_, dt) => {
     const s = shown.current, want = dialOf(METER_LIVE.meter).kwh
     // (its count run up to what's been metered over the second, not jumped there; a long way off (a game loaded, a new one), at once)
     s.kwh = s.kwh < 0 || Math.abs(want - s.kwh) > 1 ? want : s.kwh + (want - s.kwh) * Math.min(1, dt * 1.5)
     const text = kwhText(s.kwh)
     if (text !== s.text) { s.text = text; drawElec(text) }
-    const rate = blinkRate(METER_LIVE.watts)
-    s.blink = (s.blink + dt * rate) % 1
-    const lit = rate > 0 && s.blink < 0.14
-    if (lit !== s.lit) { s.lit = lit; LED_MAT.color.copy(lit ? LED_ON : LED_OFF) }
+    // (its disc round with the load, left to right as it's seen: a watt-hour meter's way)
+    disc.rotation.y = (disc.rotation.y + dt * discRate(METER_LIVE.watts) * Math.PI * 2) % (Math.PI * 2)
   })
   return (
     <group name="look-elecmeter">
@@ -381,7 +504,7 @@ const TIP_REACH = new THREE.BoxGeometry(0.42, 0.3, 0.065).translate(0, 0.15, -0.
  */
 export function WaterMeter() {
   const { model, apart } = useModel(WATER_URL, 'WaterMeter', { WaterMeterPic: WATER_PIC_MAT, WaterLidPic: WATER_LID_MAT, WaterHoleMask: HOLE_MAT },
-    /^Water(Pipe|BodyPipe|PitFloor)$/, ['WaterPointer', 'WaterLid'])
+    /^Water(Pipe|BodyPipe|PitFloor|DrainHole|Nut\d|LidRing\d)$/, ['WaterPointer', 'WaterLid'])
   const [pointer, lid] = apart
   // (made with the model, before it's batched: the hole drawn after what's in the pit, no ray on it (the pointer's on what's under it); the
   // lid's line its own, as it swings out of the batch's; and what the tag's measured over)
