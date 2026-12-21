@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { Html } from '@/scene/interact/Html'
+import { edgeAnchor, stayShown } from '@/scene/interact/edgeAnchor'
 import * as THREE from 'three'
 import { bakeable } from '@/scene/render/StaticBatch'
 import { OUTFIT_DEFAULT, colourOf, getOutfit, nightwearPixels, outfitKey, recolourPixels, subscribeOutfit, type Dye, type Outfit } from '@/game/staff/bossOutfit'
@@ -6319,9 +6320,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (bed.current.phase === 'awake') { callUp(); return }
         if (canCarry()) takeUp(e.nativeEvent.clientX, e.nativeEvent.clientY, e.nativeEvent.target as HTMLElement | null)
       }} />
-      {/* (what he's muttering, over his head) */}
+      {/* (what he's muttering, over his head; item 1797: off the screen, on its edge his way (scene/interact/edgeAnchor), behind the camera
+          too (drei hid it there), brought in from it (StaffWords' spreadBubbles)) */}
       {say && !getEdit().on && (
-        <Html position={[0, 1.42, 0]} center zIndexRange={zr(20, 10)} style={NO_POINTER}>
+        <Html position={[0, 1.42, 0]} center zIndexRange={zr(20, 10)} style={NO_POINTER} calculatePosition={edgeAnchor} onOcclude={stayShown}>
           <div className="g3-label" ref={floatEl}><span key={say.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={say.text} pace={sayPace} /></span></div>
         </Html>
       )}

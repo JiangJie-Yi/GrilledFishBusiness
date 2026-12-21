@@ -1,6 +1,9 @@
 import { Html as DreiHtml } from '@react-three/drei'
-import { useThree } from '@react-three/fiber'
-import { useEffect, useState, type ComponentProps } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
+
+/** drei's nearest z-index where none's given (its zIndexRange's own default) */
+const NEAREST = 16777271
 
 /**
  * drei's <Html>, put up a frame after it's mounted, once the scene's pointer events are connected (item 580, the Tester's robust b7). The
@@ -11,12 +14,21 @@ import { useEffect, useState, type ComponentProps } from 'react'
  * it's one of R3F's own commits; and with the events connected, the element it's drawn in is the one it keeps (before, the canvas's parent,
  * then that root made again in the events' element). The first load never met it: its labels came after the models. The same props as drei's
  */
-export function Html(props: ComponentProps<typeof DreiHtml>) {
+export function Html(props: Omit<ComponentProps<typeof DreiHtml>, 'ref'>) {
   const connected = useThree((s) => !!s.events.connected)
   const [ready, setReady] = useState(false)
   useEffect(() => {
     const id = requestAnimationFrame(() => setReady(true))
     return () => cancelAnimationFrame(id)
   }, [])
-  return ready && connected ? <DreiHtml {...props} /> : null
+  // (item 1797) drei gives its page bit its z-index only as its place on the page moves; put up again where it was (its layout effects run
+  // again as the room's Suspense shows it once more: a model first needed then), over one standing still, it had none: under the fixed
+  // views' soft focus (.grill-focus), its words blurred toward the picture's edges. Given the nearest of its range till drei's own comes
+  // (the plain ones: the transformed ones have theirs every frame)
+  const inner = useRef<HTMLDivElement>(null)
+  useFrame(() => {
+    const box = props.transform || props.occlude ? null : inner.current?.parentElement
+    if (box && box.style.zIndex === '') box.style.zIndex = `${props.zIndexRange?.[0] ?? NEAREST}`
+  })
+  return ready && connected ? <DreiHtml {...props} ref={inner} /> : null
 }
