@@ -15,10 +15,10 @@ import type { Role } from '@/data/staff'
 import { SPEAKERS, CREW_ROLES, SHOP } from '@/game/world/shopState'
 import { setVoices } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
-import { type Saved, SAVED, SAVED_FROM, GAME_KEY } from '@/app/saved'
+import { type Saved, SAVED, SAVED_FROM, GAME_KEY, RESUME_KEY } from '@/app/saved'
 import { DAYS_KEY, VISITS_KEY, METER_KEY, BOSS_FATIGUE_KEY, LANG_KEY } from '@/app/keys'
-import { keptForSave } from '@/game/system/resume'
-import { keepsInSave, savedAs } from '@/game/system/savePoint'
+import { keptForResume, keptForSave } from '@/game/system/resume'
+import { keepsInSave, partsNow, savedAs } from '@/game/system/savePoint'
 import { saveProgress } from '@/ui/kit/saveStore'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { hhmm } from '@/game/world/clock'
@@ -144,6 +144,19 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   useEffect(() => {
     if (daySum) saveProgress('close')
   }, [daySum])
+  // (item 1789: in development, the dev server's own loading the page again whole (a merge's burst of files, a hot update run on up through
+  // its importers, a model changed under it: vite.config's wholeOnBurst) goes on from this moment, as a lost 3D view's does (AppCanvas),
+  // this tab's only and marked as the code's (`dev`). It went back to the last day's end as the player's own reload does (item 1671), and a
+  // merge while the game was open undid the night being played)
+  useEffect(() => {
+    const hot = import.meta.hot
+    if (!hot) return
+    const keepNow = () => {
+      try { sessionStorage.setItem(RESUME_KEY, keptForResume({ ...resumeRef.current(), parts: partsNow('close', GAME_KEY), dev: true }, Date.now())) } catch { /* (not kept) */ }
+    }
+    hot.on('vite:beforeFullReload', keepNow)
+    return () => hot.off('vite:beforeFullReload', keepNow)
+  }, [])
   const lostTimer = useRef(0)
   // (brought back after it was lost, or a visit going on from the last (item 1480): said so, once; the last with the day and the time. Said
   // once the loading veil's gone, a moment on (said 1.5 s in, under the veil, it had gone again before it could be read), and the card at the
@@ -159,7 +172,9 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     const line = () => {
       const l = langRef.current, as = savedAs(SAVED)
       const c = as === 'close' || as === 'start' ? SAVED?.clock ?? getClock() : getClock(), day = String(c.day), time = hhmm(c.minute)
-      return SAVED_FROM.how === 'lost'
+      return SAVED_FROM.how === 'dev'
+        ? tl(l, '程式更新了，頁面重新載入，接著剛才的進度', 'プログラムが更新されたので読み込み直しました。続きからです', 'The game\'s code was updated and the page reloaded: carrying on where you were') + shut(l)
+        : SAVED_FROM.how === 'lost'
         ? tl(l, '3D 畫面中斷後重新載入了，接著剛才的進度', '3D 画面が途切れたので読み込み直しました。続きからです', 'The 3D view was reloaded after it dropped out: carrying on where you were') + shut(l)
         : as === 'close' ? tl(l, `從上次打烊結算後的存檔接著玩：第 ${day} 天 ${time}`, `前回の閉店の締めのあとのセーブから：${day} 日目 ${time}`, `Carrying on from the save after the last closing: day ${day}, ${time}`)
         : as === 'start' ? tl(l, `從開張時的存檔接著玩：第 ${day} 天 ${time}`, `開業した時のセーブから：${day} 日目 ${time}`, `Carrying on from the save at the shop's opening: day ${day}, ${time}`)
