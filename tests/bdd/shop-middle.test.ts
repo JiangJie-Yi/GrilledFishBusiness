@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { feature, scenario } from './bdd'
 import { fitAll } from '@/scene/interact/frameFit'
 import { bringUnder, heldUnder, ndcOf, pivotShift, pointUnder } from '@/scene/interact/screenPivot'
-import { nearOver } from '@/scene/interact/orbitGuard'
+import { nearOver, underShop } from '@/scene/interact/orbitGuard'
 import { FREE_ROOM, MIDDLE_UNDER, SHOP_FLOOR_Y, SHOP_MIDDLE, SHOP_OUTLINE, footMiddle } from '@/data/views'
 
 // (item 1758, the owner's 「整個模型的 Center Pointer 應為正中間」「這樣模型在轉才不會有偏差」「pointer center 要在正中心，我在旋轉才不會偏移太多」)
@@ -114,6 +114,23 @@ feature('整間店的中心在畫面正中間，轉、拉近拉遠都繞著它�
       const off = Math.hypot(camera.x - MID.x, camera.z - MID.z), plot = Math.max(...SHOP.map((p) => Math.hypot(p.x - MID.x, p.z - MID.z)))
       expect(off).toBeCloseTo(23, 0)
       expect(off).toBeGreaterThan(plot + 5)
+    })
+    and('看著街上、後院的東西（門口的碎石、紙箱、地塊的四個角）：上面沒有店裡的地板，照舊能靠近到 1.8', () => {
+      for (const [x, y, z] of [[5.64, -1.81, -9.88], [4.38, -1.84, -11.25], [13.677, -1.864, -1.188], [-4.116, -1.861, 12.044], [-13.332, -1.864, -0.235]]) {
+        expect(underShop(x, z)).toBe(0)
+        expect(nearOver(1.8, 10, 6, (SHOP_FLOOR_Y - y) * underShop(x, z))).toBe(1.8)
+      }
+    })
+    and('店的中心、廚房、座位在地板下面：整段算；軸心從街上滑進牆下，慢慢退開，不會一下跳開', () => {
+      expect(underShop(MID.x, MID.z)).toBe(1)
+      let last = 0
+      for (let k = 0; k <= 60; k++) {
+        const u = underShop(5.64 + (MID.x - 5.64) * (k / 60), -9.88 + (MID.z + 9.88) * (k / 60))
+        expect(u).toBeGreaterThanOrEqual(last)
+        expect(u - last).toBeLessThan(0.13)
+        last = u
+      }
+      expect(last).toBe(1)
     })
     and('看著地板上或更高的東西：照舊 1.8', () => {
       expect(nearOver(1.8, 10, 6, 0)).toBe(1.8)
