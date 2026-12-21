@@ -1,6 +1,6 @@
 """The tailor's hand (item 1745, the owner's 「然後每個角色的服裝須優化及細緻化」): the small things real clothes are made of, painted into a
-figure's clothes picture (the low-poly way: the shapes stay as they are, the detail goes into the picture): stitching (明線) in dashes with
-the little shadow each stitch sinks into, an edge turned and pressed (a light lip, a shadow under it), patch and flap pockets, buttons with
+figure's clothes picture (the low-poly way: the shapes stay as they are, the detail goes into the picture): stitching (明線) (item 1784: a
+clean thin line), an edge turned and pressed (a light lip, a shadow under it), patch and flap pockets, buttons with
 their holes and thread, a zipper's teeth and pull, a cloth's own surface (denim's twill, a knit's ribs, wool's herringbone, silk's sheen,
 linen's slubs, leather's grain, nylon's sheen and quilting), family crests (家紋) and name badges.
 
@@ -23,6 +23,13 @@ GAUGE = 1.0
 # a little fainter (`STITCH_A`), the shadow where it sinks into the cloth showing it more than its colour)
 TONE = 0.0
 STITCH_A = 1.0
+# (item 1784, the owner's 「老闆的貼圖有點不協調」: item 1745's cloth read as a photograph's on the game's toon figures, and its stitching as
+# dotted noise. Now: the cloth's fine surface (its twill, knit, slubs, heather, the dye's mottle) at SURFACE of that strength, so it's cloth
+# up close and a clean block of colour from a step away; its broad structure (a satin's sheen, a padded jacket's puffs) and a pressed edge's
+# lip and shadow at EDGE; a seam's line at SEAM)
+SURFACE = 0.4
+EDGE = 0.55
+SEAM = 0.7
 
 
 class gauge:
@@ -84,43 +91,32 @@ def box(X, Y, cx, cy, hw, hh, r=0.0):
     return (np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r).astype(np.float32)
 
 
-def dashes(along, px, every=0.0055, duty=0.62):
-    """stitches along a line: on for `duty` of each `every` metres, their ends softened a pixel"""
-    ph = np.mod(along, every)
-    on = every * duty
-    return (np.clip(ph / px + 0.5, 0, 1) * np.clip((on - ph) / px + 0.5, 0, 1)).astype(np.float32)
-
-
 def stitch(img, d, along, px, col=THREAD, hw=0.00085, every=0.0055, a=0.92, sink=0.3):
-    """a row of stitching (明線): thread in dashes `d` off its line, each stitch with its little shadow where it pulls into the cloth (just
-    below and between), so it reads as sewn, not drawn"""
-    hw, every, a = max(hw * GAUGE, px * 0.45), every * GAUGE, a * STITCH_A
+    """a row of stitching (明線): the thread's line `d` off its path. (Item 1784, the owner's 「老闆的貼圖有點不協調」: it was dashes, each
+    with the little shadow it sinks into between them: on these pictures a dash is two pixels and the game shows them four or five times
+    their size, so a row read as dotted noise. A toon's stitching is one clean thin line, unbroken: `along`, `every` and `sink` kept for the
+    callers, no longer drawn)"""
+    hw, a = max(hw * GAUGE, px * 0.45), a * STITCH_A
     if TONE and col is THREAD:
         lum = img @ np.array([0.3, 0.59, 0.11], np.float32)
         col = np.where((lum < 0.5)[..., None], img + (1 - img) * TONE, img * (1 - TONE * 0.6))
-    m = cover(d, hw, px)
-    shade(img, cover(d, hw * 2.4, px) * (1 - dashes(along, px, every)) * 0.7, sink)
-    paint(img, m * dashes(along, px, every), col, a)
+    paint(img, cover(d, hw, px), col, a)
 
 
 def pressed_edge(img, sd, px, w=0.0025, lift_k=0.22, shade_k=0.28):
     """an edge turned under and pressed (a collar's, a pocket's, a placket's): a light lip just inside, a soft shadow just outside it, as the
     cloth stands a little proud"""
     w *= GAUGE
-    light(img, np.clip(1 + sd / w, 0, 1) * (sd < 0) * np.clip(-sd / px + 0.5, 0, 1), lift_k)
-    shade(img, np.clip(1 - sd / (w * 1.6), 0, 1) * (sd > 0), shade_k)
+    light(img, np.clip(1 + sd / w, 0, 1) * (sd < 0) * np.clip(-sd / px + 0.5, 0, 1), lift_k * EDGE)
+    shade(img, np.clip(1 - sd / (w * 1.6), 0, 1) * (sd > 0), shade_k * EDGE)
 
 
 def seam(img, d, along, px, col=None, double=False, k=0.3):
-    """a seam: the cloth's two edges meeting in a fine dark line, the cloth a touch raised either side; topstitched beside it (one row, or two
-    for a work garment's felled seam) when `col` is given"""
+    """a seam: the cloth's two edges meeting in one clean fine line. (Item 1784: it had a light line either side and its topstitching
+    (`col`, two rows if `double`) 3 mm beside it; two pixels apart on these pictures they ran together into a ladder. One line now, its
+    groove in the normal map (the callers' height) the cloth standing either side of it)"""
     G = GAUGE
-    shade(img, cover(d, max(0.0006 * G, px * 0.5), px), k)
-    light(img, cover(np.abs(d) - 0.0022 * G, 0.0012 * G, px), 0.08)
-    if col is not None:
-        stitch(img, d - 0.003 * G, along, px, col)
-        if double:
-            stitch(img, d - 0.0065 * G, along, px, col)
+    shade(img, cover(d, max(0.0006 * G, px * 0.5), px), k * SEAM)
 
 
 def pocket(img, X, Y, px, cx, cy, w, h, col=None, thread=THREAD, flap=0.0, flap_col=None, button=None, r=0.004, k=1.0):
@@ -242,7 +238,7 @@ def mottle(img, k=0.03, cells=(6, 12), seed=0):
     a = g[y0][:, x0] * (1 - fx) + g[y0][:, x0 + 1] * fx
     b = g[y0 + 1][:, x0] * (1 - fx) + g[y0 + 1][:, x0 + 1] * fx
     n = a * (1 - fy) + b * fy
-    img *= (1 + (n - 0.5) * 2 * k)[..., None]
+    img *= (1 + (n - 0.5) * 2 * k * SURFACE)[..., None]
     np.clip(img, 0, 1, out=img)
 
 
@@ -252,6 +248,7 @@ def twill(img, X, Y, px, m, k=0.12, every=0.0018, slope=1.0, heather=0.08, seed=
     ph = np.mod((X * slope + Y) / every, 1.0)
     rib = 0.5 + 0.5 * np.cos(ph * 2 * math.pi)
     g = _rng(seed, X.shape)
+    k, heather = k * SURFACE, heather * SURFACE
     f = 1 + (rib - 0.5) * k + (g - 0.5) * heather
     img *= (1 + (f - 1) * np.clip(m, 0, 1))[..., None]
 
@@ -261,6 +258,7 @@ def rib_knit(img, X, Y, px, m, k=0.16, every=0.004, rows=0.0035):
     ph = np.mod(X / every, 1.0)
     rib = np.sin(ph * math.pi) ** 1.5
     row = 0.5 + 0.5 * np.cos(np.mod(Y / rows, 1.0) * 2 * math.pi)
+    k = k * SURFACE
     f = 1 + (rib - 0.6) * k + (row - 0.5) * k * 0.3 * rib
     img *= (1 + (f - 1) * np.clip(m, 0, 1))[..., None]
 
@@ -269,7 +267,7 @@ def herringbone(img, X, Y, px, m, k=0.07, every=0.0025, band=0.008):
     """wool's herringbone: twill whose slope turns every `band` metres across"""
     s = np.where(np.mod(X / band, 2.0) < 1.0, 1.0, -1.0)
     ph = np.mod((X * s + Y) / every, 1.0)
-    f = 1 + (0.5 + 0.5 * np.cos(ph * 2 * math.pi) - 0.5) * k
+    f = 1 + (0.5 + 0.5 * np.cos(ph * 2 * math.pi) - 0.5) * k * SURFACE
     img *= (1 + (f - 1) * np.clip(m, 0, 1))[..., None]
 
 
@@ -277,8 +275,8 @@ def sheen(img, X, Y, m, k=0.12, every=0.09, seed=0.0):
     """silk's or satin's sheen: broad soft light down its folds (the light catching a smooth cloth), lighter where the folds stand"""
     # (the folds themselves are in the normal map: this only the smooth cloth's soft glints along them, waving, not stripes)
     s = 0.6 * np.sin(X / every * 2 * math.pi + seed + 1.5 * np.sin(Y / 0.11)) + 0.4 * np.sin(X / every * 2 * math.pi * 1.7 + 1.3 + seed + Y * 9)
-    light(img, np.clip(s, 0, 1) ** 3 * np.clip(m, 0, 1), k * 0.6)
-    shade(img, np.clip(-s, 0, 1) ** 2 * np.clip(m, 0, 1), k * 0.25)
+    light(img, np.clip(s, 0, 1) ** 3 * np.clip(m, 0, 1), k * 0.6 * EDGE)
+    shade(img, np.clip(-s, 0, 1) ** 2 * np.clip(m, 0, 1), k * 0.25 * EDGE)
 
 
 def slubs(img, X, Y, m, k=0.1, seed=3):
@@ -287,6 +285,7 @@ def slubs(img, X, Y, m, k=0.1, seed=3):
     r = np.random.default_rng(seed)
     rows = r.random(h).astype(np.float32)
     on = (rows > 0.82)[:, None] * (0.5 + 0.5 * np.sin(X / 0.03 * 2 * math.pi + r.random(h)[:, None] * 6)) ** 4
+    k = k * SURFACE
     light(img, on * np.clip(m, 0, 1), k)
     g = _rng(seed + 1, X.shape)
     img *= (1 + (g - 0.5) * k * 0.5 * np.clip(m, 0, 1))[..., None]
@@ -296,6 +295,7 @@ def leather(img, X, Y, px, m, k=0.1, seed=5):
     """leather's (or a vinyl's) grain: a fine pebble of light and dark, a few soft creases, and its sheen"""
     g = _rng(seed, X.shape)
     g = (g + np.roll(g, 1, 0) + np.roll(g, 1, 1) + np.roll(g, -1, 0)) / 4
+    k = k * SURFACE
     img *= (1 + (g - 0.5) * k * np.clip(m, 0, 1))[..., None]
     cr = np.abs(np.sin(X * 37 + np.sin(Y * 23) * 2.0) * np.sin(Y * 29 + X * 11))
     shade(img, (cr < 0.04) * np.clip(m, 0, 1), k)
@@ -304,6 +304,7 @@ def leather(img, X, Y, px, m, k=0.1, seed=5):
 def quilting(img, X, Y, px, m, every=0.06, k=0.25):
     """a padded jacket's quilting: stitched lines across every `every` metres, the down puffed up between them (light on top, shade under)"""
     ph = np.mod(Y / every, 1.0)
+    k = k * EDGE
     shade(img, (cover(ph - 0.0, 0.03, 1.0) + cover(ph - 1.0, 0.03, 1.0)) * np.clip(m, 0, 1), k)
     light(img, np.clip(np.sin(ph * math.pi), 0, 1) ** 3 * np.clip(m, 0, 1), k * 0.4)
 
@@ -315,14 +316,14 @@ def streaks(img, X, Y, m, k=0.14, seed=4, every=0.0015):
     col = r.random(w).astype(np.float32)
     col = (col + np.roll(col, 1) + np.roll(col, -1)) / 3
     run = r.random((h // 8 + 1, w)).astype(np.float32).repeat(8, 0)[:h]
-    f = 1 + ((col[None, :] - 0.5) * 0.8 + (run - 0.5) * 0.35) * k
+    f = 1 + ((col[None, :] - 0.5) * 0.8 + (run - 0.5) * 0.35) * k * SURFACE
     img *= (1 + (f - 1) * np.clip(m, 0, 1))[..., None]
 
 
 def heather(img, m, k=0.08, seed=9):
     """a marled cotton or a melange wool: fine flecks lighter and darker"""
     g = _rng(seed, m.shape)
-    img *= (1 + (g - 0.5) * k * np.clip(m, 0, 1))[..., None]
+    img *= (1 + (g - 0.5) * k * SURFACE * np.clip(m, 0, 1))[..., None]
 
 
 # ---- marks on the cloth

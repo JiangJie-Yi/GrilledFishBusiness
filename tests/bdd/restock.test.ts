@@ -5,6 +5,8 @@ import { ROLL, SOAP, TOWEL, WASHROOM_PACKS } from '@/game/guests/washroom'
 import { RECEIPT } from '@/game/money/receipts'
 import { DISH_SOAP, HOUSEHOLD_PACK, TOILET_CLEANER } from '@/game/stock/household'
 import { CANDLE, CANDLE_PACK, CANDLE_START, MATCH, MATCH_PACK, MATCH_START, BOX_MATCHES } from '@/game/stock/candleStock'
+import { JUG, JUG_START } from '@/game/stock/jugStock'
+import { CUPS, CUPS_START } from '@/game/stock/cupStock'
 import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
 import { LEAN_PAR, PAR, REORDER_AT, SIDE_LOW, SIDE_PAR, inPacks, keepsDry, orderedLean, parOf, restockOrder, topUpOrder, goodsOf, costOf, type Stock } from '@/game/money/economy'
@@ -29,33 +31,33 @@ feature('倉儲自動補貨', () => {
   })
 
   scenario('庫存還夠的品項不補', ({ given, when, then }) => {
-    given('庫存高於補貨門檻（木炭、衛生紙、發票紙也還夠）', (w) => { w.id = grill.items[0].id; w.menu = [entryOf(w.id)]; w.stock = { [w.id]: REORDER_AT + 2, ...SIDES_FULL, [CHARCOAL]: 100, [RECEIPT]: 10, [TISSUE]: 10, [ROLL]: 20, [TOWEL]: 10, [SOAP]: 10, [DISH_SOAP]: 4, [TOILET_CLEANER]: 3, [CANDLE]: CANDLE_START, [MATCH]: MATCH_START } as Stock })
+    given('庫存高於補貨門檻（木炭、衛生紙、發票紙也還夠）', (w) => { w.id = grill.items[0].id; w.menu = [entryOf(w.id)]; w.stock = { [w.id]: REORDER_AT + 2, ...SIDES_FULL, [CHARCOAL]: 100, [RECEIPT]: 10, [TISSUE]: 10, [ROLL]: 20, [TOWEL]: 10, [SOAP]: 10, [DISH_SOAP]: 4, [TOILET_CLEANER]: 3, [CANDLE]: CANDLE_START, [MATCH]: MATCH_START, [JUG]: JUG_START, [CUPS]: CUPS_START } as Stock })
     when('倉儲員下單', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60) })
     then('什麼都不買', (w) => { expect(w.o.buy).toEqual({}); expect(w.o.cost).toBe(0) })
   })
 
   scenario('衛生紙備品少於 4 盒時叫一組（5 盒）', ({ given, when, then }) => {
-    given('食材、木炭、發票紙都夠，衛生紙備品只剩 2 盒', (w) => { w.id = grill.items[0].id; w.menu = [entryOf(w.id)]; w.stock = { [w.id]: REORDER_AT + 2, ...SIDES_FULL, [CHARCOAL]: 100, [RECEIPT]: 10, [TISSUE]: 2, [ROLL]: 20, [TOWEL]: 10, [SOAP]: 10, [DISH_SOAP]: 4, [TOILET_CLEANER]: 3, [CANDLE]: CANDLE_START, [MATCH]: MATCH_START } as Stock })
+    given('食材、木炭、發票紙都夠，衛生紙備品只剩 2 盒', (w) => { w.id = grill.items[0].id; w.menu = [entryOf(w.id)]; w.stock = { [w.id]: REORDER_AT + 2, ...SIDES_FULL, [CHARCOAL]: 100, [RECEIPT]: 10, [TISSUE]: 2, [ROLL]: 20, [TOWEL]: 10, [SOAP]: 10, [DISH_SOAP]: 4, [TOILET_CLEANER]: 3, [CANDLE]: CANDLE_START, [MATCH]: MATCH_START, [JUG]: JUG_START, [CUPS]: CUPS_START } as Stock })
     when('倉儲員下單', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60) })
     then('只叫一組衛生紙', (w) => { expect(w.o.buy).toEqual({ [TISSUE]: TISSUE_PACK.boxes }) })
   })
 
   scenario('洗手間的捲筒衛生紙備品少於 4 捲時叫一包（12 捲）', ({ given, when, then }) => {
-    given('其他都夠，捲筒衛生紙只剩 2 捲', (w) => { w.id = grill.items[0].id; w.menu = [entryOf(w.id)]; w.stock = { [w.id]: REORDER_AT + 2, ...SIDES_FULL, [CHARCOAL]: 100, [RECEIPT]: 10, [TISSUE]: 10, [ROLL]: 2, [TOWEL]: 10, [SOAP]: 10, [DISH_SOAP]: 4, [TOILET_CLEANER]: 3, [CANDLE]: CANDLE_START, [MATCH]: MATCH_START } as Stock })
+    given('其他都夠，捲筒衛生紙只剩 2 捲', (w) => { w.id = grill.items[0].id; w.menu = [entryOf(w.id)]; w.stock = { [w.id]: REORDER_AT + 2, ...SIDES_FULL, [CHARCOAL]: 100, [RECEIPT]: 10, [TISSUE]: 10, [ROLL]: 2, [TOWEL]: 10, [SOAP]: 10, [DISH_SOAP]: 4, [TOILET_CLEANER]: 3, [CANDLE]: CANDLE_START, [MATCH]: MATCH_START, [JUG]: JUG_START, [CUPS]: CUPS_START } as Stock })
     when('倉儲員下單', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60) })
     then('只叫一包捲筒衛生紙', (w) => { expect(w.o.buy).toEqual({ [ROLL]: WASHROOM_PACKS[ROLL].n }) })
   })
 
   // (item 203: they're used now, so they're ordered as they run low, as the washrooms' spares are)
   scenario('洗碗精或廁所清潔劑剩不到 2 瓶時叫一組', ({ given, when, then }) => {
-    given('其他都夠，洗碗精剩 1 瓶、廁所清潔劑剩 3 瓶', (w) => { w.id = grill.items[0].id; w.menu = [entryOf(w.id)]; w.stock = { [w.id]: REORDER_AT + 2, ...SIDES_FULL, [CHARCOAL]: 100, [RECEIPT]: 10, [TISSUE]: 10, [ROLL]: 20, [TOWEL]: 10, [SOAP]: 10, [DISH_SOAP]: 1, [TOILET_CLEANER]: 3, [CANDLE]: CANDLE_START, [MATCH]: MATCH_START } as Stock })
+    given('其他都夠，洗碗精剩 1 瓶、廁所清潔劑剩 3 瓶', (w) => { w.id = grill.items[0].id; w.menu = [entryOf(w.id)]; w.stock = { [w.id]: REORDER_AT + 2, ...SIDES_FULL, [CHARCOAL]: 100, [RECEIPT]: 10, [TISSUE]: 10, [ROLL]: 20, [TOWEL]: 10, [SOAP]: 10, [DISH_SOAP]: 1, [TOILET_CLEANER]: 3, [CANDLE]: CANDLE_START, [MATCH]: MATCH_START, [JUG]: JUG_START, [CUPS]: CUPS_START } as Stock })
     when('倉儲員下單', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60) })
     then('只叫一組洗碗精', (w) => { expect(w.o.buy).toEqual({ [DISH_SOAP]: HOUSEHOLD_PACK[DISH_SOAP].bottles }) })
   })
 
   // (item 1652, the owner's 「火柴盒與蠟燭也是耗材之一」)
   scenario('石燈籠的備用蠟燭少於 2 根、火柴沒有沒開的盒子時，各叫一組', ({ given, when, then }) => {
-    given('其他都夠，備用蠟燭剩 1 根，火柴只剩點燈用的那盒 20 根', (w) => { w.id = grill.items[0].id; w.menu = [entryOf(w.id)]; w.stock = { [w.id]: REORDER_AT + 2, ...SIDES_FULL, [CHARCOAL]: 100, [RECEIPT]: 10, [TISSUE]: 10, [ROLL]: 20, [TOWEL]: 10, [SOAP]: 10, [DISH_SOAP]: 4, [TOILET_CLEANER]: 3, [CANDLE]: 1, [MATCH]: 20 } as Stock })
+    given('其他都夠，備用蠟燭剩 1 根，火柴只剩點燈用的那盒 20 根', (w) => { w.id = grill.items[0].id; w.menu = [entryOf(w.id)]; w.stock = { [w.id]: REORDER_AT + 2, ...SIDES_FULL, [CHARCOAL]: 100, [RECEIPT]: 10, [TISSUE]: 10, [ROLL]: 20, [TOWEL]: 10, [SOAP]: 10, [DISH_SOAP]: 4, [TOILET_CLEANER]: 3, [CANDLE]: 1, [MATCH]: 20, [JUG]: JUG_START, [CUPS]: CUPS_START } as Stock })
     when('倉儲員下單', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60) })
     then('一組蠟燭、一組火柴', (w) => {
       expect(w.o.buy).toEqual({ [CANDLE]: CANDLE_PACK.candles, [MATCH]: MATCH_PACK.boxes * BOX_MATCHES })

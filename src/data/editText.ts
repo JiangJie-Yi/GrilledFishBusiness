@@ -65,6 +65,14 @@ export const EDIT_TEXT = {
     cancel: '取消', cancelTip: '放棄這次所有變更',
     confirm: '確認', confirmTip: '保留這次所有變更',
     // (the shop's editor, editor.html (item 178): its menus, saving, playing, its status line)
+    // (item 1799: 3D models saved out)
+    exportGlb: '匯出 3D', exportGlbTip: '把選取的擺設（或群組）存成 .glb，Blender 等 3D 軟體都能開；沒有選東西時存整間店（不含人物）。檔案在瀏覽器的下載資料夾',
+    exportSel: '匯出選取的 3D 模型（.glb）', exportShop: '匯出整間店的 3D 模型（.glb）', exportWhole: '整間店', exportBuilding: '店面',
+    exportMany: (n: string, k: number) => `${n}等 ${k} 件`, exporting: (n: string) => `正在匯出「${n}」…`, exportingAt: (n: string, p: number) => `正在匯出「${n}」… ${p}%`,
+    exportWriting: (n: string) => `「${n}」正在寫成檔案…`,
+    exported: (f: string, t: number, mb: number) => `已匯出 ${f}（三角面 ${Math.round(t).toLocaleString()}・${mb.toFixed(1)} MB），在下載資料夾`,
+    exportLost: (n: number) => `；${n} 張貼圖讀不到，只留顏色`, exportNone: '先選一件擺設，再匯出', exportCam: '鏡頭沒有模型可以匯出', exportNoFigure: '先打開角色預覽，再匯出角色',
+    exportEmpty: (n: string) => `「${n}」現在沒有畫出來的模型（可能藏起來了）`, exportBusy: '上一個還在匯出，等它好了再按', exportFail: (m: string) => `匯出失敗：${m}`,
     appTitle: '店面編輯器', menuFile: '檔案', menuEdit: '編輯', menuView: '檢視', menuWindow: '視窗', menuHelp: '說明',
     save: '儲存', saveTip: '把現在的擺設存成店裡的樣子（Ctrl+S）', saved: '已儲存', discard: '捨棄未儲存的修改', discardTip: '回到上一次儲存的樣子',
     discarded: '已捨棄未儲存的修改，回到上一次儲存', play: '試玩', playTip: '先儲存，再在另一個分頁開遊戲試玩', dirty: '有未儲存的修改', clean: '全部已儲存',
@@ -153,6 +161,14 @@ export const EDIT_TEXT = {
     freeze: '座標をゼロに', freezeTip: '選んだ物（またはグループ）の今の位置・回転・大きさを新しい 0 にする（Maya の Freeze Transformations）。物は動かない', frozen: 'ゼロにしました：今の位置・回転・大きさが 0',
     cancel: 'キャンセル', cancelTip: '今回の変更をすべて破棄',
     confirm: '確定', confirmTip: '今回の変更をすべて保存',
+    // (item 1799)
+    exportGlb: '3D 書き出し', exportGlbTip: '選んだ小物（またはグループ）を .glb に保存します。Blender などの 3D ソフトで開けます。何も選んでいなければ店全体（人物は除く）。ファイルはブラウザのダウンロード先に入ります',
+    exportSel: '選んだ 3D モデルを書き出す（.glb）', exportShop: '店全体の 3D モデルを書き出す（.glb）', exportWhole: '店全体', exportBuilding: '店舗',
+    exportMany: (n: string, k: number) => `${n}ほか計 ${k} 点`, exporting: (n: string) => `「${n}」を書き出し中…`, exportingAt: (n: string, p: number) => `「${n}」を書き出し中… ${p}%`,
+    exportWriting: (n: string) => `「${n}」をファイルに書いています…`,
+    exported: (f: string, t: number, mb: number) => `${f} を書き出しました（三角形 ${Math.round(t).toLocaleString()}・${mb.toFixed(1)} MB）。ダウンロード先にあります`,
+    exportLost: (n: number) => `。${n} 枚のテクスチャは読めず、色だけです`, exportNone: '小物を選んでから書き出してください', exportCam: 'カメラには書き出すモデルがありません', exportNoFigure: 'キャラクターを開いてから書き出してください',
+    exportEmpty: (n: string) => `「${n}」は今、表示中のモデルがありません（隠れているかもしれません）`, exportBusy: '前の書き出しが終わるまでお待ちください', exportFail: (m: string) => `書き出しに失敗しました：${m}`,
     appTitle: '店舗エディター', menuFile: 'ファイル', menuEdit: '編集', menuView: '表示', menuWindow: 'ウィンドウ', menuHelp: 'ヘルプ',
     save: '保存', saveTip: '今の配置を店の形として保存（Ctrl+S）', saved: '保存しました', discard: '未保存の変更を破棄', discardTip: '前回保存した形に戻す',
     discarded: '未保存の変更を破棄し、前回の保存に戻しました', play: '試遊', playTip: '保存してから別のタブでゲームを開く', dirty: '未保存の変更あり', clean: 'すべて保存済み',
@@ -241,6 +257,14 @@ export const EDIT_TEXT = {
     freeze: 'Freeze', freezeTip: 'Take the selected piece’s (or group’s) place, turn and size as its new zero (as Maya’s Freeze Transformations); nothing moves', frozen: 'Frozen: its place, turn and size now read zero',
     cancel: 'Cancel', cancelTip: 'Discard all changes this time',
     confirm: 'Confirm', confirmTip: 'Keep all changes this time',
+    // (item 1799)
+    exportGlb: 'Export 3D', exportGlbTip: 'Save what is selected (a piece or a group) as a .glb, for Blender and other 3D programs; with nothing selected, the whole shop (without its people). The file goes to the browser\'s downloads',
+    exportSel: 'Export selection as 3D model (.glb)', exportShop: 'Export whole shop as 3D model (.glb)', exportWhole: 'Whole shop', exportBuilding: 'Building',
+    exportMany: (n: string, k: number) => `${n} and more (${k})`, exporting: (n: string) => `Exporting "${n}"…`, exportingAt: (n: string, p: number) => `Exporting "${n}"… ${p}%`,
+    exportWriting: (n: string) => `Writing "${n}" to a file…`,
+    exported: (f: string, t: number, mb: number) => `Exported ${f} (${Math.round(t).toLocaleString()} triangles, ${mb.toFixed(1)} MB) to your downloads`,
+    exportLost: (n: number) => `; ${n} textures could not be read, colour only`, exportNone: 'Select a piece first, then export', exportCam: 'A camera has no model to export', exportNoFigure: 'Open the character viewer first, then export',
+    exportEmpty: (n: string) => `"${n}" has nothing drawn to export just now (it may be hidden)`, exportBusy: 'The last export is still running; try again when it is done', exportFail: (m: string) => `Export failed: ${m}`,
     appTitle: 'Shop Editor', menuFile: 'File', menuEdit: 'Edit', menuView: 'View', menuWindow: 'Window', menuHelp: 'Help',
     save: 'Save', saveTip: 'Keep this layout for the shop (Ctrl+S)', saved: 'Saved', discard: 'Discard unsaved changes', discardTip: 'Back to the last save',
     discarded: 'Unsaved changes discarded: back to the last save', play: 'Play', playTip: 'Save, then open the game in another tab', dirty: 'Unsaved changes', clean: 'All saved',
@@ -382,6 +406,11 @@ PIECES_JA['水表'] = '水道メーター'
 PIECES_EN['水表'] = 'Water meter'
 PIECES_JA['飲水機'] = 'ウォーターサーバー'
 PIECES_EN['飲水機'] = 'Water dispenser'
+// (item 1792) the dispenser's paper cups: the tube on the wall they're pulled out of, the bin they're dropped in
+PIECES_JA['紙杯架'] = '紙コップホルダー'
+PIECES_EN['紙杯架'] = 'Paper cup dispenser'
+PIECES_JA['紙杯回收桶'] = '紙コップ回収箱'
+PIECES_EN['紙杯回收桶'] = 'Paper cup bin'
 // (item 1395: the wall TV in the stock room, the front door's camera's picture on it)
 PIECES_JA['倉庫電視'] = '倉庫のテレビ'
 PIECES_EN['倉庫電視'] = 'Stock room TV'
@@ -428,6 +457,9 @@ PIECES_EN['石燈籠'] = 'Stone lantern'
 // (item 1498: the menu board out before the door, a roofed A-frame chalkboard)
 PIECES_JA['門口菜單看板'] = '店先のメニュー看板'
 PIECES_EN['門口菜單看板'] = 'Menu board'
+// (item 1786: the cardboard box on the gravel by the way in's steps, a stray kitten's to play in)
+PIECES_JA['紙箱'] = '段ボール箱'
+PIECES_EN['紙箱'] = 'Cardboard box'
 /** a piece's name in the panel's language */
 export function pieceName(zh: string, lang: Lang) {
   if (lang === 'en') {

@@ -1,7 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { memo, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { getEdit, setSceneTris } from '@/shops/grill/edit'
+import { setExportShop } from './exportModel'
 
 /**
  * While edit mode is on, the whole scene's triangles counted every second and a half for the panel: every mesh drawn (it and everything
@@ -10,8 +11,10 @@ import { getEdit, setSceneTris } from '@/shops/grill/edit'
 // (item 374: drawn again only as its own props change: it does its work in its frames and effects, and was drawn again with every redraw
 // of the page or the scene, about three times a second, for nothing)
 export const SceneTally = memo(function SceneTally() {
-  const scene = useThree((s) => s.scene)
+  const scene = useThree((s) => s.scene), gl = useThree((s) => s.gl)
   const t = useRef(0)
+  // (item 1799: the shop's view, for what's exported out of it)
+  useEffect(() => setExportShop({ scene, gl }), [scene, gl])
   useFrame(({ camera }, dt) => {
     if (!getEdit().on) { t.current = 1.5; return }
     t.current += dt

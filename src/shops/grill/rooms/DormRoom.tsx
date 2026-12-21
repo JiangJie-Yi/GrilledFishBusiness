@@ -30,9 +30,10 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, SAFE_EYES, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
 import { SAFE_DROP, crouchOf, dialOf, doorOf, reachOf, safeBeat, type SafeNow } from '@/game/staff/safeTrip'
 import { safeHolds } from '@/game/money/safeBox'
-import { AWAKE_BREATH, AWAKE_SAY, BankBag, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, counterRoll, inNightwear, langNow, nodHead, setBossBare, setBossYukata } from '@/shops/grill/staff/Boss'
+import { AWAKE_BREATH, AWAKE_SAY, BankBag, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, bossSpecs, counterRoll, inNightwear, langNow, nodHead, setBossYukata } from '@/shops/grill/staff/Boss'
 import { drawFuton, useKeptFuton, type FutonParts } from '@/shops/grill/roasting/bossBed'
-import { putSpecs, specsAway, specsState, stepSpecs } from '@/shops/grill/staff/specsAside'
+import { putSpecs, specsAway, specsState, stepSpecs, type Specs } from '@/shops/grill/staff/specsAside'
+import { SPECS_S, type SpecsSay } from '@/game/staff/specsAside'
 import { lieTiltOf } from '@/game/staff/layFromHead'
 import { Html } from '@/scene/interact/Html'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
@@ -51,6 +52,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { FLASH_NOW } from '@/scene/effects/lightning'
 import { setCursor } from '@/scene/interact/cursors'
 import { money } from '@/data/currency'
+import { askView } from './askView'
 
 /**
  * The staff room upstairs (二樓員工休息室兼宿舍, blender/dorm.py; item 325, the owner's, 2026-11-18: 「然後捏個2F小房間，會切換場景，可以上樓
@@ -214,9 +216,6 @@ const CAM_IN = new THREE.Vector3()
 function rayWithWall(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
   if (this.parent?.visible) THREE.Mesh.prototype.raycast.call(this, ray, hits)
 }
-
-/** asks the app's views for one (the stair up behind the staff door, the stair down here) */
-export const askView = (id: string) => window.dispatchEvent(new CustomEvent('jgs-view', { detail: id }))
 
 type Living = { id: string; role: Role; look: Look }
 /** the room's marks (blender/dorm.py's empties), in its own frame */
@@ -500,6 +499,10 @@ function poseOf(was: Pose, moving: boolean, seated: boolean, asleep: boolean, pl
 }
 const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: Living; k: number; marks: Marks; open: boolean; quilt: THREE.Material[] | null; off: boolean }) {
   const g = useRef<THREE.Group>(null), bedG = useRef<THREE.Group>(null)
+  /** (item 1769, the owner's 「睡覺得ZZZ不建了」) where their Zz rise as they lie asleep, and whether they're up: as the owner's (OwnerAlone's),
+  * the same three letters rising over their head on the pillow; none while they're up, walking, in the bath or not up here */
+  const zzG = useRef<THREE.Group>(null), zzNow = useRef(false)
+  const [zzUp, setZzUp] = useState(false)
   /** (item 1674) when their futon was laid (performance's seconds; -1 put away), and whether it's shown this frame */
   const bedSt = useRef({ laidAt: -1, shown: false })
   const print = ((quilt?.[0] as THREE.MeshToonMaterial | undefined)?.map) ?? null
@@ -522,6 +525,8 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
   }, [marks, k])
   const after = useRef<AfterNow>({ phase: 'walk', k: 0 }), offTurn = useRef({ from: 0, to: 0 })
   useFrame((_, dt) => {
+    // (item 1769: none unless this frame finds them lying asleep (below): not while they're in the bath, getting up, not up here)
+    zzNow.current = false
     const o = g.current
     if (!o) return
     // (item 1244: their turn in the bath tonight (those off today, theirs of an evening): waited for on their cushion, not in bed)
@@ -695,6 +700,12 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
       yaw.current = yaw.current === null ? toTable : yaw.current + wrapPi(aim - yaw.current) * Math.min(1, dt * 3)
       o.rotation.set(0, yaw.current, 0)
     }
+    // (item 1769: their Zz over their head, wherever it is: up off their figure's feet along it as it lies (OwnerAlone's for the owner,
+    // his 0.8 of his figure's height; theirs 2 % shorter))
+    if (zzG.current) {
+      const hd = 0.8 * FIG_SCALE
+      zzG.current.position.set(o.position.x, o.position.y + hd * Math.cos(o.rotation.x) + 0.3, o.position.z + hd * Math.sin(o.rotation.x))
+    }
     // (watching, a laugh at what's on now and then (each at their own moments); at their game, its handheld out)
     // (item 1245) said by the hint over the shop's own second cook: across the room between the futon and the cushion, on the stair, settled
     // (item 1244: and back from the bath)
@@ -702,7 +713,10 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
       (move.current ? (move.current.was ? 'woke' : 'bed') : walkingBack && moving ? (asleepNow ? 'bed' : 'up') : moving ? (downFor !== null ? 'down' : 'up') : sat ? doing : null) as DormDoing | null,
       yukata, false)
     if (want !== pose) setPose(want)
+    zzNow.current = want.asleep
   })
+  // (item 1769: their Zz up or down as the frame above found them, after it: its every way out of the frame leaves them down)
+  useFrame(() => { if (zzNow.current !== zzUp) setZzUp(zzNow.current) })
   return (
     <>
       <group ref={g} visible={false}>
@@ -714,6 +728,14 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off }: { m: 
         </group>
       </group>
       <group ref={bedG} name={`resident-futon-${k}`} visible={false}><Suspense fallback={null}><FutonSet into={RES_BED[k]} id={`resident${k}`} print={print} /></Suspense></group>
+      {/* (item 1769: asleep, their Zz rising over their head as the owner's do) */}
+      <group ref={zzG} name={`resident-zz-${k}`}>
+        {zzUp && !getEdit().on && (
+          <Html center zIndexRange={zr(20, 10)} style={NO_POINTER}>
+            <span className="boss-zz" aria-hidden="true"><i>Z</i><i>z</i><i>z</i></span>
+          </Html>
+        )}
+      </group>
     </>
   )
 })
@@ -1156,10 +1178,25 @@ const ALONE_FACE = 0, ALONE_BREATH = 0.6
 const ALONE_AWAKE = { in: 0.5, lap: 0.6 }
 /** (item 1635) scratch: up on his elbows as he's drawn this frame (the owner upstairs's) */
 const ALONE_EL = { up: 0, gather: 0, land: 0 }
+/** (item 1773) the room upstairs not drawing him (looked away from, him gone from its futon, at its stair down, on his way from its bath): his glasses on his head
+ * again at once (left by the pillow, they came from there the next time he was drawn), and nothing said of them (staff/Boss's bossSpecs:
+ * said off as it let him go, his face stayed bare, and he came down to the shop a 3 each with them on) */
+function specsLetGo(sg: THREE.Object3D | undefined, so: Specs) {
+  if (sg && (so.off || so.from || specsAway(sg, so))) {
+    const now = performance.now()
+    so.off = false
+    putSpecs(sg, false, null, so, now - SPECS_S * 1000)
+    stepSpecs(sg, so, now)
+  }
+  bossSpecs('up', null)
+}
+
 const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonly Living[]; marks: Marks }) {
   const g = useRef<THREE.Group>(null), bed = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), over = useRef<THREE.Group>(null)
   const st = useRef({ key: '', way: [] as THREE.Vector3[], back: [] as THREE.Vector3[], len: 0, endYaw: 0, t: 0, ph: 0, bath: false, first: false,
     toss: null as TossNow | null, wakeRoll: 0, face: 'idle' as CrewFace, sayUntil: 0, breathK: 0, inBed: false, laidAt: -1, specs: specsState(),
+    // (item 1773: what's said of his glasses each frame he's drawn (bossSpecs))
+    bare: { off: false, coming: false } as SpecsSay,
     // (item 1635: lying awake: how far its turning over's eased in, the last of it drawn (for as he wakes), his sigh last put up)
     awakeK: 0, awakeRoll: 0, saidKey: 0,
     parts: null as { head?: THREE.Object3D; tache?: THREE.Object3D; tache0: THREE.Vector3; glasses?: THREE.Object3D; hr?: THREE.Object3D; hl?: THREE.Object3D; hips?: THREE.Object3D; hipJ: THREE.Vector3; hr0: THREE.Vector3; hl0: THREE.Vector3 } | null })
@@ -1172,6 +1209,8 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
   const faceOf = useMemo(() => () => st.current.face, [])
   // (item 1616: none of his face's squash and stretch in his futon (BossModel's bedOf))
   const bedOf = useMemo(() => () => st.current.inBed, [])
+  // (item 1773: the room let go of (looked away from): nothing said of his glasses from here)
+  useEffect(() => () => bossSpecs('up', null), [])
   useFrame((_, dt) => {
     const o = g.current, b = body.current, q = bed.current
     if (!o || !b) return
@@ -1185,6 +1224,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
       if (o.visible) o.visible = false
       if (q?.visible) q.visible = false
       s.key = ''
+      specsLetGo(s.parts?.glasses, s.specs)
       if (asleep) setAsleep(false)
       if (lyingAwake) setLyingAwake(false)
       return
@@ -1209,6 +1249,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
     if (s.bath && OWNER_UP.walking) {
       if (o.visible) o.visible = false
       if (q?.visible) q.visible = false
+      specsLetGo(s.parts?.glasses, s.specs)
       s.t = 0; s.first = false
       return
     }
@@ -1271,6 +1312,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
           // (at the stair: Boss's from here, down it)
           DORM_FUTONS.left = DORM_FUTONS.wake
           if (o.visible) o.visible = false
+          specsLetGo(s.parts?.glasses, s.specs)
           if (asleep) setAsleep(false)
           if (lyingAwake) setLyingAwake(false)
           return
@@ -1415,11 +1457,13 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
       const off = !!q?.visible && (woke >= 0 ? !specsOn && standK < 0 : lie > 0.6), so = s.specs, now = performance.now()
       if (off !== so.off) {
         so.off = off
-        if (off) setBossBare(true)
         putSpecs(sg, off, off ? q : null, so, now)
       } else if (!off && specsAway(sg, so)) putSpecs(sg, false, null, so, now)
-      if (stepSpecs(sg, so, now) && !off) setBossBare(false)
-    }
+      stepSpecs(sg, so, now)
+      // (item 1773: what it has of them said each frame it draws him (staff/Boss's bossSpecs), nothing once it doesn't (specsLetGo))
+      s.bare.off = so.off; s.bare.coming = !so.off && !!so.from
+      bossSpecs('up', s.bare)
+    } else bossSpecs('up', null)
     // (his Zz and his words asleep over his head, wherever it is: up off his figure's feet along it as it lies)
     const hd = 0.8 * BOSS_FIG
     over.current?.position.set(o.position.x, o.position.y + hd * Math.cos(o.rotation.x) + 0.3, o.position.z + hd * Math.sin(o.rotation.x))

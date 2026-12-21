@@ -2,12 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { Html } from '@/scene/interact/Html'
+import { edgeAnchor, stayShown } from '@/scene/interact/edgeAnchor'
 import * as THREE from 'three'
 import { bakeable } from '@/scene/render/StaticBatch'
 import { OUTFIT_DEFAULT, colourOf, getOutfit, nightwearPixels, outfitKey, recolourPixels, subscribeOutfit, type Dye, type Outfit } from '@/game/staff/bossOutfit'
 import { OUTFIT_PARTS, type OutfitPart } from '@/data/bossOutfit'
 import { atlasModel, FIGURE_SHEET, repaintPatch } from '@/scene/render/atlasMerge'
 import { SPECS_FOLDS, hingeSpecs, putSpecs, specsAway, specsState, stepSpecs } from './specsAside'
+import { bareOf, type SpecsSay } from '@/game/staff/specsAside'
 import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { getEdit } from '@/shops/grill/edit'
@@ -33,7 +35,7 @@ import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
-import { BENCH_MARKS } from '@/shops/grill/guestbar/seats'
+import { BENCH_MARKS } from '@/shops/grill/guestbar/benchMarks'
 import { DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { frontGateLet, frontGateOf, frontGateStep, type FrontGate, type GateNow } from './frontDoorHand'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
@@ -274,6 +276,7 @@ import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { tongsOpen } from '@/game/staff/tongsBeat'
+import { keep } from '@/game/system/hotKeep'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { TONGS_AIM, TONGS_TIP, holdTongs, openOn, restTongs } from './bossTongs'
 import { money } from '@/data/currency'
@@ -310,25 +313,37 @@ const PART_BASE: Record<'coat' | 'apron' | 'trousers' | 'headband', [number, num
 type Pic = CanvasImageSource & { width: number; height: number }
 /** what of him is dressed, found as he's made: his atlas's material, the pictures it was made with (his body's, his headband's), his
  * towel's vertices in his one shape (their colour as made, and (item 1352) their places as made: `at`) */
+// (item 1770, the owner's 「然後老闆洗出來原本應該是會換了衣服」: kept through a hot update while the game's being worked on (game/system/
+// hotKeep): a change to bar.ts ran this file again five times over (12-21 00:01:09), each copy with a DRESS of its own, the room upstairs
+// left on an older one: his bath's yukata painted onto a figure no longer drawn, and the one drawn left in his day's clothes)
 const DRESS: { mat: THREE.Material | null; body: Pic | null; bands: Pic[]; towel: { geo: THREE.BufferGeometry; from: number; count: number; was: Float32Array; at: Float32Array }[]; worn: string
   /** (item 1244) the regions' picture he was last dressed by, and whether he's in his yukata now (out of his bath, till he's up again) */
   regions: Pic | null; yukata: boolean } =
-  { mat: null, body: null, bands: [], towel: [], worn: '', regions: null, yukata: false }
+  keep(import.meta.hot, 'dress', { mat: null, body: null, bands: [], towel: [], worn: '', regions: null, yukata: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __dress?: typeof DRESS }).__dress = DRESS
 /** (item 1675, the owner's 「老闆醒著的時候如果沒戴眼鏡眼睛就會變成"3"」) whether his face is drawn with his glasses off: his open eyes a 3
- * each (faceSheet's bare sheet), his shut ones as ever */
-const BARE = { on: false }
-/** his face with his glasses off or on: its picture in his atlas drawn over again as they come off and go on (nothing else made again:
- * every figure of him shares the atlas, one of them on show at a time) */
+ * each (faceSheet's bare sheet), his shut ones as ever; (item 1773) what each of his figures doing his glasses says of them this frame
+ * (`says`: the shop's, the room upstairs'; null, not drawn), his face drawn by that (bossSpecs) */
+// (item 1770: kept with DRESS, which its face is painted into: the room upstairs takes his glasses off through an older copy as it does his
+// yukata, and a copy of its own had his face drawn bare under his glasses)
+const BARE = keep(import.meta.hot, 'bare', { on: false, says: [null, null] as (SpecsSay | null)[] })
 /** (item 1674) whether he's in his nightwear, bare-headed (layFromHead's lieTiltOf: he lies the flatter for it) */
 export const inNightwear = () => DRESS.yukata
-export function setBossBare(on: boolean) {
+/** his face with his glasses off or on: its picture in his atlas drawn over again (nothing else made again: every figure of him shares the
+ * atlas, one of them on show at a time); kept as drawn only once it is (his atlas made again meanwhile: tried again the next frame) */
+function setBossBare(on: boolean) {
   if (BARE.on === on || !DRESS.mat) return
-  BARE.on = on
   const face = crewFaceSheet('boss').image as HTMLCanvasElement
-  repaintPatch(DRESS.mat, face, on ? (crewFaceSheet('boss', 0, true).image as HTMLCanvasElement) : face)
+  if (repaintPatch(DRESS.mat, face, on ? (crewFaceSheet('boss', 0, true).image as HTMLCanvasElement) : face)) BARE.on = on
 }
-if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossBare?: typeof setBossBare }).__bossBare = setBossBare
+/** (item 1773) what one of his figures doing his glasses (`who`) says of them as it's drawn this frame, or null as it's not drawn now (let go
+ * of, or not on show): his face drawn bare by all that's said (game/staff/specsAside's bareOf), each frame, not set as they came off and
+ * back as they went on (the room upstairs let go of with them off never set it back) */
+export function bossSpecs(who: 'shop' | 'up', say: SpecsSay | null) {
+  BARE.says[who === 'shop' ? 0 : 1] = say
+  setBossBare(bareOf(BARE.says))
+}
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossBare: BARE })
 /** a picture's pixels as made, and a canvas of its size to draw its recolouring in (kept: a click draws in it again) */
 const PIXELS = new Map<unknown, { src: Uint8ClampedArray; c: HTMLCanvasElement; g: CanvasRenderingContext2D; d: ImageData }>()
 function pixelsOf(img: Pic) {
@@ -1971,6 +1986,8 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
     // (his towel's vertices in his one shape, their colour as made, and his atlas: what dressBoss changes)
     DRESS.mat = mat
     DRESS.worn = ''
+    // (item 1770: his face as made, with his glasses' eyes: the kept flag told so, or one taken off before a hot update was never drawn again)
+    BARE.on = false
     DRESS.towel = towels.map((k) => {
       let from = 0
       for (let i = 0; i < k; i++) from += pieces[i].geo.attributes.position.count
@@ -2266,6 +2283,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (items 1110, 1111: where his hips' part turns, in his body's frame; whether his glasses are off by his pillow, and since when)
   const hipJ = useMemo(() => { root.updateMatrix(); return parts.hips ? parts.hips.position.clone().applyMatrix4(root.matrix) : new THREE.Vector3() }, [root, parts])
   const specsOff = useRef(specsState())
+  // (item 1773: what's said of them each frame (bossSpecs), and nothing once he's not drawn here)
+  const specsSay = useRef<SpecsSay>({ off: false, coming: false })
+  useEffect(() => () => bossSpecs('shop', null), [])
   // (his moustache at rest, to bob from)
   const tache = useMemo(() => parts.moustache?.position.clone() ?? new THREE.Vector3(), [parts])
   // (item 771, the owner's 「第一人稱看的到手」: through his own eyes the camera's at his eyes (app/Scene's BOSS_EYE), and his head (with his
@@ -5475,16 +5495,19 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back; item 1675, the owner's 「眼鏡放旁邊」: put down on the mattress at
     // his right of the pillow (staff/specsAside), not shrunk away, and taken up and put on again of a morning as he's done stretching; his
     // eyes a 3 each from as they come off to as they're on again)
+    // (item 1773: his face bare by what's said of them each frame, here and in the room upstairs while it's drawn (bossSpecs))
     const sg = parts.glasses
     if (sg) {
       const off = bedOn && !!bd.specs, so = specsOff.current, now = performance.now()
       if (off !== so.off) {
         so.off = off
-        if (off) setBossBare(true)
         putSpecs(sg, off, off ? scene.getObjectByName('boss-futon') ?? null : null, so, now)
       } else if (!off && specsAway(sg, so)) putSpecs(sg, false, null, so, now)
-      if (stepSpecs(sg, so, now) && !off) setBossBare(false)
-    }
+      stepSpecs(sg, so, now)
+      const say = specsSay.current
+      say.off = so.off; say.coming = !so.off && !!so.from
+      bossSpecs('shop', say)
+    } else bossSpecs('shop', null)
     // (item 1568, the owner's 「睡覺如果有更衣，頭巾要拆下」: his tenugui off with his day's clothes of a night, his hair over his crown then;
     // of a morning brought down over his head as his hands go up its sides before the staff's door, a little loose, settled onto it, the knot
     // pulled tight after (game/staff/bossBand)
@@ -6319,9 +6342,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (bed.current.phase === 'awake') { callUp(); return }
         if (canCarry()) takeUp(e.nativeEvent.clientX, e.nativeEvent.clientY, e.nativeEvent.target as HTMLElement | null)
       }} />
-      {/* (what he's muttering, over his head) */}
+      {/* (what he's muttering, over his head; item 1797: off the screen, on its edge his way (scene/interact/edgeAnchor), behind the camera
+          too (drei hid it there), brought in from it (StaffWords' spreadBubbles)) */}
       {say && !getEdit().on && (
-        <Html position={[0, 1.42, 0]} center zIndexRange={zr(20, 10)} style={NO_POINTER}>
+        <Html position={[0, 1.42, 0]} center zIndexRange={zr(20, 10)} style={NO_POINTER} calculatePosition={edgeAnchor} onOcclude={stayShown}>
           <div className="g3-label" ref={floatEl}><span key={say.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={say.text} pace={sayPace} /></span></div>
         </Html>
       )}

@@ -11,7 +11,7 @@ export const BOX_LOW = 30
 export const FRIDGE_SHORT = 3
 
 export type StockChore = { kind: 'roll'; who: 'm' | 'f' } | { kind: 'drinks'; unit: number } | { kind: 'tissue'; seat: number }
-  | { kind: 'bin'; which: BinKind } | null
+  | { kind: 'bin'; which: BinKind } | { kind: 'jug' } | { kind: 'cups' } | { kind: 'cupBin' } | null
 
 /**
  * What the stock keeper sees to next: a toilet's roll running out first (a customer finding it bare minds that most), while nobody's using
@@ -19,9 +19,13 @@ export type StockChore = { kind: 'roll'; who: 'm' | 'f' } | { kind: 'drinks'; un
  * then the shortest: item 541); then a washroom's paper towels or hand soap low (the same trip as a roll's: in, topped up from the
  * spares); then a place's tissues running low (the emptiest first), while nobody sits there and there's a spare box; else nothing.
  * `fridgeShort`: how many of each fridge's drinks the back could fill. A bin by the sink full enough to empty (game/bins' binToEmpty,
- * `bin`) comes after a roll and before the drinks (item 208: its bag tied up and carried out, a new one put in).
+ * `bin`) comes after a roll and before the drinks (item 208: its bag tied up and carried out, a new one put in). (Item 1777) The water
+ * dispenser's bottle run dry with a spare in stock (`jug`) comes after a roll and before the bins: its tank has only a few cups left.
+ * (Item 1792) Then the paper cups' tube by it with room for a sleeve, a sleeve in stock (`cups`: a few cups left in it), and the used cups'
+ * bin beside it full (`cupBin`: a customer finding it full takes their cup back to their place), before the bins by the sink.
  */
-export function stockerChore({ rolls, wcBusy, fridgeShort, fridgeGaps, boxes, seatTaken, spares, rollSpares = Infinity, wcLow, bin = null }: {
+export function stockerChore({ rolls, wcBusy, fridgeShort, fridgeGaps, boxes, seatTaken, spares, rollSpares = Infinity, wcLow, bin = null, jug = false,
+  cups = false, cupBin = false }: {
   rolls: { m: number; f: number }; wcBusy: { m: boolean; f: boolean }; fridgeShort: number[]; boxes: number[]; seatTaken: (n: number) => boolean
   /** each fridge's places standing empty that the back could fill (game/drinkStock's emptyGaps): none counted, the shortest goes first */
   fridgeGaps?: number[]
@@ -32,8 +36,17 @@ export function stockerChore({ rolls, wcBusy, fridgeShort, fridgeGaps, boxes, se
   wcLow?: { m: boolean; f: boolean }
   /** the bin by the sink that wants emptying (game/bins' binToEmpty), if any */
   bin?: BinKind | null
+  /** (item 1777) the water dispenser's bottle's empty and there's a full one spare to put on (game/service/waterJug's jugWants) */
+  jug?: boolean
+  /** (item 1792) the paper cups' tube has room for a sleeve and there's one in stock (game/service/paperCups' tubeWants); the used cups'
+   * bin by the dispenser is due emptying (binDue) */
+  cups?: boolean
+  cupBin?: boolean
 }): StockChore {
   if (rollSpares > 0) for (const who of ['m', 'f'] as const) if (rolls[who] < ROLL_LOW && !wcBusy[who]) return { kind: 'roll', who }
+  if (jug) return { kind: 'jug' }
+  if (cups) return { kind: 'cups' }
+  if (cupBin) return { kind: 'cupBin' }
   if (bin) return { kind: 'bin', which: bin }
   // (the fridge with the most drinks gone from its shelves first (a customer can't have them at all; one with some left still sells), then
   // the shorter, then the first (item 541: the first was taken whenever it was three short, so the second waited while the first wanted

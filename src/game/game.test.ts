@@ -1,6 +1,8 @@
 import { ROLL, SOAP, TOWEL } from '@/game/guests/washroom'
 import { DISH_SOAP, TOILET_CLEANER } from '@/game/stock/household'
 import { CANDLE, MATCH } from '@/game/stock/candleStock'
+import { JUG, JUG_START } from '@/game/stock/jugStock'
+import { CUPS, CUPS_START } from '@/game/stock/cupStock'
 import { GARNISH_GOODS, GARNISH_PAR } from '@/game/stock/supplies'
 // The rules of the game, checked on their own (npm test). Each block guards one module in src/game or src/data.
 import { TISSUE } from '@/game/stock/tissues'
@@ -194,11 +196,11 @@ describe('game/economy: the stock keeper', () => {
   const grill = shop('grilledfish')
   const menu = [entry('grilledfish', ['Saury']), entry('grilledfish', ['GrilledCorn'])]
   it('tops up only what the menu uses and is running low, back to PAR', () => {
-    // (the charcoal's sack full enough, the tissues, receipt rolls and cleaning things too, the stone lantern's candles and matches (item 1652):
-    // they aren't what's tested here)
+    // (the charcoal's sack full enough, the tissues, receipt rolls and cleaning things too, the stone lantern's candles and matches (item 1652),
+    // the water dispenser's spare bottles (item 1777) and paper cups (item 1792): they aren't what's tested here)
     // (the sides' rice and soup at their day's worth: item 207)
     const { buy, cost } = restockOrder(grill, menu, { Saury: 2, GrilledCorn: REORDER_AT + 1, Salmon: 0, ...SIDE_PAR, charcoal: 100, [TISSUE]: 10, [RECEIPT]: 10, [ROLL]: 20, [TOWEL]: 10, [SOAP]: 10,
-      [DISH_SOAP]: 4, [TOILET_CLEANER]: 3, [CANDLE]: 6, [MATCH]: 60 }, 1e6, 60)
+      [DISH_SOAP]: 4, [TOILET_CLEANER]: 3, [CANDLE]: 6, [MATCH]: 60, [JUG]: JUG_START, [CUPS]: CUPS_START }, 1e6, 60)
     expect(buy).toEqual({ Saury: PAR - 2 })
     expect(cost).toBe(costOf(grill.items.find((x) => x.id === 'Saury')!) * (PAR - 2))
   })

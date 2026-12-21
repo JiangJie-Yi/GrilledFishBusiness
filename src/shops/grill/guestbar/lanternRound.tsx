@@ -14,13 +14,15 @@
 // takes his matches out ('swap': his hand at the window as the stub's lifted out and the spare's stood up in its place, stoneLantern.tsx),
 // no longer shrunk away and grown anew; each lighting takes a match from stock (his own long ones: the house box in the lantern holds short
 // ones, and a short one would have his big mitt in the little window), a new candle a candle; with none to be had he doesn't go, and says
-// so once a night.
+// so once a night. (Item 1782, the owner's 「這個應該也有做錯到，我現在沒法手動點燃他」) the player's hand comes first: a click at the lantern while
+// he's on his way out to it has him turn back (STONE_CANDLE.recall); and his round's watched (stoneCandle's roundStuck): out too long without
+// getting there, or something of a round left holding him out with none going, it's let go of (candleParts' letGoRound).
 import { memo, useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
-  LIGHT_BEATS, LIGHT_FRESH, beatsS, boxHeld, candleDue, caughtAt, doorOpenAt, holdsFire, lightBeat, lightCandle, lightPlan, matchAt, matchHeld,
-  mayGoOut, nightOf, overdue, type LightBeat,
+  LIGHT_BEATS, LIGHT_FRESH, ROUND_REST_MS, beatsS, boxHeld, candleDue, caughtAt, doorOpenAt, holdsFire, lightBeat, lightCandle, lightPlan, matchAt,
+  matchHeld, mayGoOut, nightOf, overdue, roundStuck, type LightBeat, type RoundStage,
 } from '@/game/world/stoneCandle'
 import { CANDLE as CANDLE_ID, MATCH as MATCH_ID } from '@/game/stock/candleStock'
 import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
@@ -48,6 +50,9 @@ import { type OwnerPose, ownerOverDais } from './doorStand'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
 import { STAFF_SCALE } from './fixedSizes'
 import { SPEED } from './walking'
+// (item 1782: the player's hand at it first, his round watched and let go of)
+import { CANDLE_RECALL } from '@/data/candleLines'
+import { LANTERN_WALKER, letGoIfGone, letGoRound, roundWatch } from './candleParts'
 
 /** (the world's) where he stands at its street window: out from the paper, and along it toward the door's free edge (the steps' side): on
  * the gravel before the lower step, off the lantern's corner, turned to it. (His figure's head is as wide as the lantern, his skirt as wide
@@ -80,8 +85,8 @@ const HAND = { off: 0.1, shut: 0.05, lower: [0.55, 0.3, 0.8], box: [0.46, -0.2, 
  * from where it's held, to the held end's other side) */
 const MATCH = { len: MATCH_LEN, up: 0, pull: 0.21, boxIn: 0.08 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __candleTune: { STAND, HAND, MATCH } })
-/** his id among those walking (the bar's gate swings for him) */
-const WALKER_ID = 'owner-lantern'
+/** his id among those walking (the bar's gate swings for him; item 1782: candleParts', what's kept for him let go of by it there too) */
+const WALKER_ID = LANTERN_WALKER
 /** (item 1493) where his way crosses the first gate's line ahead of him (game/staff/gateTurn's crossingAhead); his frame's scale */
 const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, TURN_WS = new THREE.Vector3()
 
@@ -117,7 +122,15 @@ type Round = {
   petLook: number
   petYaw: number
   stroke: number
+  /** (item 1782) how long it's been under way (game seconds), and how many times a round had been let go of as it set out (candleParts'
+   * letGo: moved on since, it's been let go of from outside it) */
+  age: number
+  gen: number
 }
+/** (item 1782) how his round stands, for the lantern (STONE_CANDLE.round): on his way out to it (over to a cat on the way, and out to it
+ * after), at its window, on his way back in (over to a cat on the way back in, too) */
+const stageOf = (r: Round): RoundStage =>
+  r.phase === 'light' ? 'at' : r.phase === 'back' || ((r.phase === 'toPet' || r.phase === 'pet') && r.after === 'back') ? 'back' : 'way'
 
 const W_AT = new THREE.Vector3(), W_GO = new THREE.Vector3(), L_A = new THREE.Vector3(), L_B = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 const R_HAND = new THREE.Vector3(), L_HAND = new THREE.Vector3(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3()
@@ -264,7 +277,42 @@ export const LanternRound = memo(function LanternRound() {
     gatesLeft(GATE_TURNS, WALKER_ID)
     round.current = null
     STONE_CANDLE.holdFire = false
+    STONE_CANDLE.round = 'none'
+    STONE_CANDLE.recall = false
   }, [])
+  /** (item 1782) his round dropped where it is (let go of: candleParts' letGoRound, from outside it or held up too long): his figure out there
+   * hidden (his own's back at his place), the bar's gate no longer swung for him, nothing in his hands */
+  const dropRound = (o: THREE.Object3D) => {
+    round.current = null
+    COMMUTERS.delete(WALKER_ID)
+    gatesLeft(GATE_TURNS, WALKER_ID)
+    STONE_CANDLE.round = 'none'
+    o.visible = false
+    const ud = o.userData
+    ud.holdR = undefined; ud.holdL = undefined; ud.stoop = false
+    if (props.current) { props.current.box.visible = false; props.current.match.visible = false }
+  }
+  /** (item 1782) the player's hand at the lantern while he's on his way out to it: back home from where he is, along the way he came as far as
+   * his way out from his place and back along that (over to a cat: home once he's done with it); a word as he turns; the kitchen no longer
+   * waiting on him, not out to it again for a while (the player's to light it) */
+  const turnBack = (r: Round, now: number) => {
+    STONE_CANDLE.recall = false
+    if (r.phase === 'go') {
+      const to = r.home.slice().reverse(), came = cameBy(r)
+      const pts = joinWays(came, to) ?? joinWays(came.slice(0, 1), to, Infinity)
+      r.pts = pts && pts.length > 1 ? pts : to
+      r.cum = runOf(r.pts)
+      r.d = 0
+      r.phase = 'back'
+    } else if ((r.phase === 'toPet' || r.phase === 'pet') && r.after === 'go') r.after = 'back'
+    else return
+    STONE_CANDLE.round = 'back'
+    STONE_CANDLE.fresh = false
+    STONE_CANDLE.beats = LIGHT_BEATS
+    STONE_CANDLE.holdFire = false
+    STONE_CANDLE.restUntil = now + ROUND_REST_MS
+    STAFF_SAY.say('owner', CANDLE_RECALL)
+  }
   /** (item 1680) done with the cat (or it's gone off): on with his round from where he is, out to the lantern still or home, back along the
    * way he came over to it as far as that way */
   const petDone = (r: Round) => {
@@ -285,8 +333,32 @@ export const LanternRound = memo(function LanternRound() {
     const o = g.current, par = o?.parent
     if (!o || !par) return
     const dt = tick(delta), now = performance.now()
+    // (item 1782: his round heard of by the lantern each frame it's going, in developer mode too (it stands still there))
+    if (round.current) STONE_CANDLE.roundFrame = STONE_CANDLE.frames
     if (getEdit().on) return
     let r = round.current
+    // (item 1782: let go of from outside it (the lantern found nothing of it going): dropped where it is)
+    if (r && r.gen !== STONE_CANDLE.letGo) { dropRound(o); r = null }
+    if (r) {
+      r.age += dt
+      // (item 1782: the player's hand at it while he's on his way out to it: he turns back)
+      if (STONE_CANDLE.recall || (STONE_CANDLE.hand.t >= 0 && stageOf(r) === 'way')) turnBack(r, now)
+      STONE_CANDLE.round = stageOf(r)
+      STONE_CANDLE.roundAge = r.age
+      // (item 1782: held up somewhere for good, let go of, he's back at his place; his beats on while he's not at it, off)
+      const why = roundStuck(roundWatch())
+      if (why === 'long') {
+        if (import.meta.env.DEV) console.warn(`[lantern round] let go of: ${r.phase} ${r.age.toFixed(1)} s out, ${r.d.toFixed(2)} of ${r.cum[r.cum.length - 1]?.toFixed(2)} along`)
+        letGoRound(now)
+        dropRound(o)
+        r = null
+      } else if (why === 'beats') STONE_CANDLE.beatT = -1
+    } else {
+      STONE_CANDLE.round = 'none'
+      STONE_CANDLE.recall = false
+      // (item 1782: something of a round left holding him out, or his beats on, with none going: let go of)
+      letGoIfGone(now)
+    }
     if (!r) {
       o.visible = false
       // (once in a while: whether it wants lighting, and whether he may go now)
@@ -295,7 +367,8 @@ export const LanternRound = memo(function LanternRound() {
       const c = getClock(), open = SHOP.open, closing = SHOP.leaving || SHOP.closing
       // (item 1652: due, and something to light it with: a match, and a spare if it's burnt down (lightPlan); without, his fire's not held for
       // him and he doesn't go)
-      const dueNow = candleDue(c.day, c.minute, STONE_CANDLE.candle)
+      // (item 1782: not for a while after he's turned back for the player's hand at it, or his round's been let go of: the player's to light)
+      const dueNow = candleDue(c.day, c.minute, STONE_CANDLE.candle) && (STONE_CANDLE.force || now >= STONE_CANDLE.restUntil)
       const plan = dueNow ? lightPlan(STONE_CANDLE.candle, c.day, c.minute, stockOf(CANDLE_ID), stockOf(MATCH_ID)) : null
       const due = dueNow && !!plan?.ok, late = overdue(c.minute)
       // (free to go but for his fire: its window and his way out known, at his place, on nothing else)
@@ -342,8 +415,12 @@ export const LanternRound = memo(function LanternRound() {
       const winYaw = Math.atan2(L_B.x - L_A.x, L_B.z - L_A.z)
       r = round.current = { phase: 'go', pts, cum, d: 0, t: 0, yaw: homeYaw, homeYaw, winYaw, feet: new THREE.Vector3(), fwd: new THREE.Vector3(),
         left: new THREE.Vector3(), said: false, lit: false, heard: 0, home: pts, homeFr: fr.worldToLocal(home.clone()), petted: false, after: 'go',
-        petLook: 0, petYaw: 0, stroke: -1 }
+        petLook: 0, petYaw: 0, stroke: -1, age: 0, gen: STONE_CANDLE.letGo }
       STONE_CANDLE.force = false
+      // (item 1782: on his way out to it, as the lantern knows it from now)
+      STONE_CANDLE.round = 'way'
+      STONE_CANDLE.roundAge = 0
+      STONE_CANDLE.roundFrame = STONE_CANDLE.frames
       // (item 1388: a new one in if what's left wouldn't burn till daybreak; item 1652: and there's a spare to put in, changed before he takes his
       // matches out)
       STONE_CANDLE.fresh = !!plan?.ok && plan.fresh
@@ -443,6 +520,8 @@ export const LanternRound = memo(function LanternRound() {
           r.left.crossVectors(UP, r.fwd).normalize()
         } else if (r.phase === 'go') {
           r.phase = 'light'; r.t = 0; COMMUTERS.delete(WALKER_ID); gatesLeft(GATE_TURNS, WALKER_ID)
+          // (item 1782: at its window from now, as the lantern knows it: a click's his till he's done)
+          STONE_CANDLE.round = 'at'
           // (where he stands at it and which way he'll face, the world's: his hands' own places are from these)
           r.feet.copy(me)
           r.fwd.set(Math.sin(r.winYaw), 0, Math.cos(r.winYaw)).transformDirection(par.matrixWorld).setY(0).normalize()
@@ -458,6 +537,7 @@ export const LanternRound = memo(function LanternRound() {
             gatesLeft(GATE_TURNS, WALKER_ID)
             ownerAway('lantern', false)
             STONE_CANDLE.holdFire = false
+            STONE_CANDLE.round = 'none'
             o.visible = false
           }
         }
@@ -595,6 +675,7 @@ export const LanternRound = memo(function LanternRound() {
       STONE_CANDLE.beatT = -1
       ud.holdR = undefined; ud.holdL = undefined
       r.phase = 'back'
+      STONE_CANDLE.round = 'back'
       // (item 1680: back along his way out from his place, not the way he came over from a cat)
       r.pts = r.home.slice().reverse()
       r.cum = runOf(r.pts)

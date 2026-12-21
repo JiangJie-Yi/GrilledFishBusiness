@@ -15,7 +15,7 @@ import { UI } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
-import { buyingNow, isLate, lastCall, hoursEnd, crewPay, tallyPay } from '@/game/world/hours'
+import { buyingNow, isLate, lastCall, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
 import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
@@ -145,6 +145,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   // power booked to the ledger every fifth, as five seconds' worth: each of those is a redraw of the whole page, and at one a second, with the
   // payments and the talk, the page was drawn three times a second, each one 30-50 ms in the dev build: the stutter at closing time, item 24)
   const slowTick = useRef({ n: 0, wage: 0, utility: 0, overtime: 0, night: 0 })
+  /** (item 1791) the clock's minute as the last tick left it (game/world/hours' hoursEndBy): set on past 04:30 between two ticks, the shop shuts */
+  const clockSeen = useRef<number | null>(null)
   useEffect(() => {
     const id = window.setInterval(() => {
       const st5 = slowTick.current
@@ -201,6 +203,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       const was = getClock().minute
       const dayWas = getClock().day
       advanceClock(GAME_SPEED.value)
+      const seen = clockSeen.current
+      clockSeen.current = getClock().minute
       // (a new day: a new lot of applicants, and the dice back to two (the owner's))
       if (getClock().day !== dayWas) newDay.current(getClock().day)
       // (item 1117: the day's getting ready: from ARRIVE_FROM on a day the shop's not opened on yet, the shift coming in one after another,
@@ -326,7 +330,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       if (!aiRef.current.ai) crowdWas.current = null
       else if (partNow !== crowdWas.current) { crowdWas.current = partNow; if (!lastNow) crowdSay.current(partNow) }
       // (the hours over (04:30, the owner's): shut up as by hand, last orders and all)
-      if (aiRef.current.ai && hoursEnd(was, getClock().minute)) hoursOver.current()
+      if (aiRef.current.ai && hoursEndBy(seen, was, getClock().minute)) hoursOver.current()
       // (and the staff's wages while the shop's open, by the game's clock: each tick is GAME_SPEED of its minutes, and an hour of it is an
       // hour's pay (item 210: a minute was paid as a second, a sixtieth of the wage); in the same tick, so the two are one redraw of the page)
       // (as Japan's labour law has it (game/hours' payFor, the owner's, 2026-11-16: the shop's in Osaka): the hours past eight and the night's

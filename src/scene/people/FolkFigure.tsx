@@ -11,11 +11,27 @@ import { MOTIONS } from '@/data/motions'
 import { CUT_MS, addClip, askMotion, clampReach, clearMix, type Free, handOf, handsWanted, letGo, type Mix, mixPlays, newMix, type Play, prune, rollOf, takeAsks, turnOf, weightAt } from '@/game/guests/motion'
 import { CRANE_EVERY, CRANE_FUME, CRANE_SALT, YAWN_EVERY, YAWN_SALT, idleAt, toastMeet } from '@/game/guests/motionCues'
 /** (where one's looking at a thing in the room, worked out) */
-const GZ_P = new THREE.Vector3()
-/** (item 1800) a long look at something high up in the room (GAZE's `up`: the TV over the way in): as far up as the head's tipped to it; what's
- * left of the way round past NECK_EASY the body turns on the seat, a beat (ms) after the head's begun; the head's middle, their eyes, this far up
- * from the neck it turns about (the figure's own measure) */
-const LOOK_UP_MOST = 0.4, NECK_EASY = 0.78, TURN_AFTER_MS = 230, NECK_TO_MID = 0.24
+const GZ_P = new THREE.Vector3(), GZ_H = new THREE.Vector3()
+/** (item 348) how far their head turns to a thing they look at (GAZE: the world's x, z), as far as a neck goes */
+function gazeYaw(fig: { body: THREE.Object3D }, gz: { x: number; z: number }) {
+  fig.body.getWorldPosition(GZ_P)
+  const e = fig.body.matrixWorld.elements
+  const by = Math.atan2(e[8], e[10]), ty = Math.atan2(gz.x - GZ_P.x, gz.z - GZ_P.z)
+  return Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(ty - by), Math.cos(ty - by))))
+}
+/** (item 1781) and up or down to it: a little up (as it was), or to its height (`y`, the world's) as far as it is from their eyes, within
+ * GAZE_PITCH (the menu board's page at the door, read: down to its lines, a child up to them) */
+const GAZE_PITCH: readonly [number, number] = [-0.6, 0.35]
+function gazePitch(fig: { head?: THREE.Object3D | null }, gz: { x: number; z: number; y?: number }) {
+  if (gz.y === undefined || !fig.head) return 0.08
+  fig.head.getWorldPosition(GZ_H)
+  const p = Math.atan2(gz.y - GZ_H.y, Math.hypot(gz.x - GZ_H.x, gz.z - GZ_H.z))
+  return Math.max(GAZE_PITCH[0], Math.min(GAZE_PITCH[1], p))
+}
+/** (item 1800) a long look at something in the room (GAZE's `turn`: the TV over the way in): what's left of the way round past NECK_EASY the body
+ * turns on the seat, a beat (ms) after the head's begun; the head's middle, their eyes, this far up from the neck it turns about (the figure's
+ * own measure) */
+const NECK_EASY = 0.78, TURN_AFTER_MS = 230, NECK_TO_MID = 0.24
 /** how tall each shape stands in its own units, its copies sharing its position data (the key); and a vector for the world's scale on one */
 const TALL_OF = new WeakMap<object, number>()
 const TALL_SCALE = new THREE.Vector3()
@@ -75,7 +91,8 @@ type Expr = GuestFace
 const HAIR: Record<GuestKind, string[]> = {
   salaryman: ['part', 'crop'], officeLady: ['bob', 'bunLow'], schoolgirl: ['twin', 'long', 'pony'], schoolboy: ['crop', 'spiky'],
   grandma: ['perm'], grandpa: ['bald'], kid: ['kid'], uncle: ['crop', 'bald'], collegeStudent: ['crop', 'spiky'], yukataLady: ['bunHigh'],
-  delinquent: ['pomp'], bosozoku: ['pomp', 'spiky'], foreignTourist: ['crop', 'pony'], civilServant: ['part'], maidCoser: ['twin', 'long'], gyaru: ['gyaru'],
+  // (item 1778: the bōsōzoku's pompadour the big one, standing up over his hachimaki)
+  delinquent: ['pomp'], bosozoku: ['pompBig', 'spiky'], foreignTourist: ['crop', 'pony'], civilServant: ['part'], maidCoser: ['twin', 'long'], gyaru: ['gyaru'],
   // (item 377: those in a hat with their hair cropped under it)
   housewife: ['bob', 'bunLow', 'pony'], taxiDriver: ['crop'], nurse: ['bunLow', 'bob', 'pony'], constructionWorker: ['crop'], marketWorker: ['crop', 'bald'],
   bandman: ['long', 'spiky'], offShiftChef: ['crop'],
@@ -413,6 +430,15 @@ const ONE3 = new THREE.Vector3(1, 1, 1)
 const RP_EDGE = new THREE.Vector3(0.17, 0.31, 0.36)
 /** how tall the figure stands, to the top of its head (blender/folk.py: the head's top), in its own frame */
 export const FOLK_HEIGHT = 1.07
+/** (item 1778) how much higher than that a hairstyle stands where it does: the pompadours' rolls (blender/folk.py's POMP_PROF, POMP_BIG:
+ * their tops 1.207 and 1.305, the rest's 1.09 to 1.19), so the foot of a label's bubble over the head (GuestBar3D's labelY, 0.08 over
+ * it) stays just over the roll, not on it */
+const HAIR_RISE: Readonly<Record<string, number>> = { pomp: 0.055, pompBig: 0.155 }
+/** a customer's height to the top of their head, their hair's if it stands higher (FOLK_HEIGHT's frame), their size in it */
+export function folkTop(id: number) {
+  const s = folkSpec(id)
+  return (FOLK_HEIGHT + (HAIR_RISE[s.hair] ?? 0)) * s.size
+}
 /** parts with no ink line round them (by their material: the face's picture, the glasses' frames, gold, the little red ties and flowers; the
  * randoseru's piping, its silver and the light on it) */
 // (item 1743: the school cap's name tag and its chin elastic, a card and a line too fine for one)
@@ -539,9 +565,22 @@ function usePictures() {
 }
 
 /** where in the one mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each customer */
-type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'cap' }
+// (item 1778: and the band of shine on a pompadour's roll, `gloss`, in a lighter shade of their hair's colour: sheenOf)
+type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'cap' | 'gloss' }
 type Template = { root: THREE.Group; tints: Tint[] }
 const templates = new Map<string, Template>()
+const SHEEN_HSL = { h: 0, s: 0, l: 0 }
+const COOL_SHEEN = new THREE.Color()
+/** (item 1778) the shine on a pompadour's roll, so a black pompadour shows its roll, not a black lump: their hair's own colour lighter, its
+ * hue kept (sRGB lightness: blond a pale gold, auburn a light copper); black hair's (dark, next to no colour) a cool blue instead, as black
+ * hair's shine is drawn, for the shop's warm lights turn it a clean light grey (its own grey-blue, #707098, came out a dusty pink in them,
+ * rgb 139, 96, 97 on the screen); between the two by how dark and grey the hair is, mixed as colours (not round the hue wheel) */
+function sheenOf(hair: THREE.Color) {
+  const c = hair.getHSL(SHEEN_HSL, THREE.SRGBColorSpace)
+  const own = new THREE.Color().setHSL(c.h, c.s * 0.9, c.l + (1 - c.l) * 0.45, THREE.SRGBColorSpace)
+  const cool = Math.min(1, Math.max(0, (0.32 - c.l) / 0.2)) * Math.min(1, Math.max(0, (0.25 - c.s) / 0.15))
+  return cool > 0 ? own.lerp(COOL_SHEEN.setHSL(0.583, 0.38, c.l + (1 - c.l) * 0.52, THREE.SRGBColorSpace), cool) : own
+}
 
 /**
  * A customer's own material: toon light with the people's airbrush, its vertices' paint (scene/rigidSkin), and three pictures picked by it:
@@ -1312,7 +1351,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
   root.updateMatrixWorld(true)
   const bones = FOLK_BONES.map((n) => groups.get(n)!)
   // ---- every piece of the figure in its frame, with its part, its picture or its colour, inked or not, shadowed or not
-  const pieces: (SkinPiece & { tint?: 'skin' | 'hair' | 'cap' })[] = []
+  const pieces: (SkinPiece & { tint?: Tint['tint'] })[] = []
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
@@ -1324,9 +1363,11 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     const src = mesh.material as THREE.MeshStandardMaterial
     const geo = bakeable(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld))
     // (item 1567: the Taiwanese grandmother's perm in her hair's colour, its curls a picture over it as the shawl's knit is (patterns' curls))
+    // (item 1778: the shine on a pompadour's roll its own shade of the hair's colour, its locks the hair's picture's as the rest's are)
     const tint = src.name === 'FolkSkin' || src.name === 'FolkFace' ? 'skin' : src.name === 'FolkHair' || src.name === 'FolkCurl' ? 'hair'
-      : src.name === 'FolkSchoolCap' ? 'cap' : undefined
-    const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit : src.name === 'FolkHair' && HAIR_PIC.t ? PIC.hair
+      : src.name === 'FolkHairGloss' ? 'gloss' : src.name === 'FolkSchoolCap' ? 'cap' : undefined
+    const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit
+      : (src.name === 'FolkHair' || src.name === 'FolkHairGloss') && HAIR_PIC.t ? PIC.hair
       : (src.name === 'FolkSchoolCap' || src.name === 'FolkCapTag') && CAP_PIC.t ? PIC.cap : PIC.none
     // (the clothes' picture white under it; the knit over its own colour, as its material had it; the plain ones' colours, the gold's too, in
     // their vertices)
@@ -1535,8 +1576,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     for (const [k, a] of Object.entries(src.attributes)) if (k !== 'color') g.setAttribute(k, a)
     const col = (src.attributes.color as THREE.BufferAttribute).clone()
     const skin = new THREE.Color(spec.skin), hairC = new THREE.Color(spec.hairColor), capC = new THREE.Color(spec.capColor)
+    const glossC = sheenOf(hairC)
     for (const t of fig.tints) {
-      const c = t.tint === 'skin' ? skin : t.tint === 'cap' ? capC : hairC
+      const c = t.tint === 'skin' ? skin : t.tint === 'cap' ? capC : t.tint === 'gloss' ? glossC : hairC
       for (let i = t.start; i < t.start + t.count; i++) col.setXYZ(i, c.r, c.g, c.b)
     }
     g.setAttribute('color', col)
@@ -1990,7 +2032,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // (item 1526: further round while a word's said between them)
     // (item 1800: a long look at the TV, their mouth and hands at nothing else (a sip, the food, a wipe of the mouth: down to it, and up again
     // after): the head first, and what a neck won't do round on the seat a beat after it)
-    const lookMs = gazing && gazeNow!.up !== undefined && !walking && !eating && !chopMove && !poseNow && !praying && !sipping ? performance.now() - (gazeNow!.from ?? 0) : -1
+    const lookMs = gazing && gazeNow!.turn !== undefined && !walking && !eating && !chopMove && !poseNow && !praying && !sipping ? performance.now() - (gazeNow!.from ?? 0) : -1
     let round = 0
     if (lookMs >= TURN_AFTER_MS) {
       const to = Math.atan2(gazeNow!.x - v3.x, gazeNow!.z - v3.z) - facing, off = Math.atan2(Math.sin(to), Math.cos(to))
@@ -2078,23 +2120,23 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         // (looking at a thing in the room as they speak of it (item 348, GAZE): their head turned to it as far as a neck goes, a little up)
         // (item 1800: or up at the TV a good while, unless their hands or their mouth are at something (lookMs, above))
         const gz = GAZE.get(id)
-        if (gz && gz.until > performance.now() && !eating && (gz.up === undefined || lookMs >= 0)) {
-          fig.body.getWorldPosition(GZ_P)
-          const e = fig.body.matrixWorld.elements
-          const by = Math.atan2(e[8], e[10]), ty = Math.atan2(gz.x - GZ_P.x, gz.z - GZ_P.z)
-          yaw = Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(ty - by), Math.cos(ty - by))))
-          pitch = 0.08
-          // (item 1800: as far up as it is, the head going a little over what's on it, not held like a statue's)
-          if (gz.up !== undefined) {
-            pitch = Math.max(0, Math.min(LOOK_UP_MOST, Math.atan2(gz.up - stance.y, Math.hypot(gz.x - stance.x, gz.z - stance.z)))) + 0.018 * Math.sin(t * 0.83 + id)
-            yaw += 0.03 * Math.sin(t * 0.57 + id * 1.7)
-          }
+        if (gz && gz.until > performance.now() && !eating && (gz.turn === undefined || lookMs >= 0)) {
+          yaw = gazeYaw(fig, gz)
+          // (item 1781: or up or down to its height, if it's given (the menu board's page at the door, read))
+          pitch = gazePitch(fig, gz)
+          // (item 1800: a good while at it (the TV), the head going a little over what's on it, not held like a statue's)
+          if (gz.turn !== undefined) { pitch += 0.018 * Math.sin(t * 0.83 + id); yaw += 0.03 * Math.sin(t * 0.57 + id * 1.7) }
           // (item 1133: and a little nod of thanks half way through, if it's someone setting their food down before them)
           if (gz.nod && gz.from !== undefined && gz.until > gz.from) {
             const k = (performance.now() - gz.from) / (gz.until - gz.from)
             if (k > 0.4 && k < 0.75) pitch -= Math.sin(((k - 0.4) / 0.35) * Math.PI) * 0.3
           }
         }
+      } else if (walking) {
+        // (item 1781: on their way, a look asked of them as they go (`walk`: the menu board at the door as they come in past it, or walk over
+        // to read it); ahead of them otherwise, as ever)
+        const gz = GAZE.get(id)
+        if (gz?.walk && gz.until > performance.now()) { yaw = gazeYaw(fig, gz); pitch = gazePitch(fig, gz) }
       }
       // (item 1332: quickly up out of the way of a page coming up toward the face)
       const ease = 1 - Math.exp(-dt * (rb && reading !== 'cards' && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 7 : 3))

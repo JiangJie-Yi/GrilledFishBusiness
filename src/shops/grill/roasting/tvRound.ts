@@ -2,7 +2,7 @@
  * (item 1800, the owner's 「當一樓電視打開時會有機率使客人看及店員閒下來時也會看，並增加客人耐心。」) The customers and the TV over the way in, each
  * round of their clock (Roasting's runGuests): who of those sat at the bar or waiting on the bench look up at it (game/world/tvWatch: what's on,
  * who they are, whether it's to be seen from where they sit), a few seconds at a time, their head and then their body round on the seat to it
- * (GAZE's `up`: scene/people/FolkFigure); and how much of their wait goes by unnoticed meanwhile (tvEased), taken off it by Roasting: their
+ * (GAZE's `turn`: scene/people/FolkFigure); and how much of their wait goes by unnoticed meanwhile (tvEased), taken off it by Roasting: their
  * patience, and how long they'll sit on the bench, go half as fast while they watch. What their visit's scored on stays the wait as it was, as
  * with the music.
  *
@@ -88,7 +88,7 @@ function one(id: number, wait: number, waited: number, free: boolean, mate: numb
   let x = S.who.get(id)
   if (!x) {
     if (!R.on) return
-    x = { w: newWatch(R.now, Math.random()), view: newView(), gaze: { x: 0, z: 0, up: 0, turn: TURN, from: 0, until: 0 }, wait, eased: 0, seq: TV_SCORE.seq, saying: 0, said: false, round: 0 }
+    x = { w: newWatch(R.now, Math.random()), view: newView(), gaze: { x: 0, z: 0, y: 0, turn: TURN, from: 0, until: 0 }, wait, eased: 0, seq: TV_SCORE.seq, saying: 0, said: false, round: 0 }
     S.who.set(id, x)
   }
   x.round = S.n
@@ -108,7 +108,7 @@ function one(id: number, wait: number, waited: number, free: boolean, mate: numb
   if (watchStep(x.w, R.now, can, chance, Math.random)) {
     // (each a little after the round, not all of them at once)
     if (g !== x.gaze) { x.gaze.from = R.ms + STAGGER_MS * Math.random(); GAZE.set(id, x.gaze) }
-    x.gaze.x = DOOR_TV.x; x.gaze.z = DOOR_TV.z; x.gaze.up = DOOR_TV.y; x.gaze.turn = wait === ON_BENCH ? 0 : TURN
+    x.gaze.x = DOOR_TV.x; x.gaze.z = DOOR_TV.z; x.gaze.y = DOOR_TV.y; x.gaze.turn = wait === ON_BENCH ? 0 : TURN
     x.gaze.until = R.ms + HOLD_MS
     if (news) react(id, x, was)
     else if (was && !x.said && R.now >= S.word && Math.random() < WORD_ODDS) word(id, x)

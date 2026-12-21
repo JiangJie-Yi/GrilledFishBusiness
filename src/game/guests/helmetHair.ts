@@ -4,7 +4,8 @@
 // 6.8 cm out past it at most, the pompadour 5.9, the high bun 5.3, the perm 4.6; the other ten all under it. Under a helmet each is worn
 // pressed down to the nearest that goes under it: the spikes and the quiff cut short (the crop), the bun let down to the nape, the perm to a
 // bob (the three of them under it, none out)
-export const HELMET_HAIR: Readonly<Record<string, string>> = { spiky: 'crop', pomp: 'crop', bunHigh: 'bunLow', perm: 'bob' }
+// (item 1778: the pompadour made again, its roll bigger, and the bōsōzoku's bigger still (pompBig): both cut short under it, as it was)
+export const HELMET_HAIR: Readonly<Record<string, string>> = { spiky: 'crop', pomp: 'crop', pompBig: 'crop', bunHigh: 'bunLow', perm: 'bob' }
 
 /** the hairstyle a customer wears under a rider's helmet: their own if it goes under it, else the nearest that does */
 export function hairUnderHelmet(hair: string): string {

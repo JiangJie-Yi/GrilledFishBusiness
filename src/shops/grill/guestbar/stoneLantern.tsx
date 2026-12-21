@@ -36,19 +36,19 @@ import { getClock } from '@/ui/kit/clockStore'
 import { skyAt, type Sky } from '@/game/world/clock'
 import { candleFlick } from '@/game/world/candleFlick'
 import {
-  HAND_FRESH, HAND_LIGHT, HAND_OPEN, HAND_SNUFF, absMin, beatFrom, beatsS, boxUpAt, burningAt, caughtAt, doorOpenAt, drawerAt, flameLeft,
-  glowWarmth, hasBeat, leftAt, lightBeat, lightCandle, lightPlan, matchAt, minsLeft, snuffAt, snuffCandle, swapAt, swapParts, waitingAt, wispAt,
-  type Beats, type LightPlan,
+  HAND_FRESH, HAND_LIGHT, HAND_OPEN, HAND_SNUFF, absMin, beatFrom, beatsS, boxUpAt, burningAt, caughtAt, clickTurn, doorOpenAt, drawerAt,
+  flameLeft, glowWarmth, hasBeat, leftAt, lightBeat, lightCandle, lightPlan, matchAt, minsLeft, snuffAt, snuffCandle, swapAt, swapParts,
+  waitingAt, wispAt, type Beats, type LightPlan,
 } from '@/game/world/stoneCandle'
 import { CANDLE as CANDLE_ID, MATCH as MATCH_ID, inBox } from '@/game/stock/candleStock'
-import { OWNER_OUT, SUPPLIES, handOver } from '@/shops/grill/bar'
+import { SUPPLIES, handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { setTip } from '@/scene/interact/hoverTip'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { boxSetSound, drawerSound, lanternDoorSound, matchStrikeSound, snuffSound } from '@/shops/grill/sounds/candleSound'
 import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
-import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, STONE_CANDLE, WISP_MAT, flicker, setCandle } from './candleParts'
+import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, STONE_CANDLE, WISP_MAT, flicker, letGoIfGone, roundNow, setCandle } from './candleParts'
 
 const URL = import.meta.env.BASE_URL + 'models/stoneLantern.glb'
 useGLTF.preload(URL)
@@ -72,16 +72,19 @@ const LACK = { match: '沒有火柴了：到庫存補貨', candle: '沒有蠟燭
 /**
  * (item 1388; item 1652, the owner's 「這解說有點攏長，講重點即可」: what it is and how it's lit dropped) what its label says, two lines: lit or
  * out and how long its candle has left; what a click does now, or what's missing to light it (lines between ｜, pieces between ・:
- * data/tipText's in Japanese and English)
+ * data/tipText's in Japanese and English). (Item 1782) the owner at its window lighting it: his, a click does nothing; on his way out to it:
+ * a click's the player's still (he turns back), and it says so
  */
 function hintNow() {
   const c = getClock(), cand = STONE_CANDLE.candle, now = absMin(c.day, c.minute), mins = Math.round(minsLeft(cand, now)), lit = burningAt(cand, now)
   const state = mins <= 0 ? '蠟燭燒完了' : `${lit ? '點著' : '熄著'}・${mins >= 90 ? `還能燒約 ${Math.round(mins / 60)} 小時` : `還能燒約 ${mins} 分鐘`}`
-  if (OWNER_OUT.by === 'lantern' || STONE_CANDLE.beatT >= 0) return `${state}｜老闆正要去點`
+  const round = roundNow()
+  if (round === 'at') return `${state}｜老闆正在點`
   if (waiting()) return `${state}｜點火柴盒：點燈｜點一下：關上`
   if (handBusy()) return state
   if (lit) return `${state}｜點一下：吹熄`
   const p = planNow()
+  if (p.ok && round === 'way') return `${state}｜老闆正要去點・點一下：自己點`
   return `${state}｜${p.ok ? '點一下：開門點燈' : LACK[p.lack]}`
 }
 /** (item 1652) the matchbox's label: how many matches are left in it; with the door waiting, what a click does, or what's missing */
@@ -93,12 +96,18 @@ function boxHint() {
 }
 /** (item 1388; item 1652) the player's hand set to it (a click at the lantern): lit, put out (what's left of its flame kept, to blow out); out,
  * its little door opened and left open a while for the matchbox to be clicked (HAND_OPEN), or, open and waiting so, shut now; not while
- * he's at it, nor while the hand's at anything else */
+ * he's at it, nor while the hand's at anything else. (Item 1782, the owner's 「我現在沒法手動點燃他」: kept from it all the while he was out
+ * for it, there and back, his round held up or not) not while he's at its window lighting it (stoneCandle's clickTurn), only: on his way
+ * out to it, the hand's at it as ever, and he turns back (lanternRound.tsx); something of a round left holding it with none going, let go of
+ * first (candleParts' letGoIfGone) */
 function handTo() {
   const h = STONE_CANDLE.hand
-  if (STONE_CANDLE.beatT >= 0 || OWNER_OUT.by === 'lantern') return false
+  letGoIfGone(performance.now())
+  const turn = clickTurn(roundNow())
+  if (turn === 'his') return false
   if (waiting()) { h.t = beatFrom(HAND_OPEN, 'close'); return true }
   if (h.t >= 0) return false
+  if (turn === 'recall') STONE_CANDLE.recall = true
   const c = getClock(), cand = STONE_CANDLE.candle, now = absMin(c.day, c.minute)
   h.snuff = burningAt(cand, now)
   h.flame = h.snuff ? flameLeft(cand, now) : 1
@@ -739,6 +748,10 @@ export function StoneLantern() {
     },
   }), [])
   useFrame(({ clock, camera }, dt) => {
+    // (item 1782: its frames counted, the owner's round heard of in them (lanternRound.tsx); something of his round left holding it with none
+    // going, let go of: never kept from it by what isn't there)
+    STONE_CANDLE.frames++
+    letGoIfGone(performance.now())
     const g = ref.current, c = getClock(), beat = STONE_CANDLE.beatT, t = clock.elapsedTime, h = STONE_CANDLE.hand, now = absMin(c.day, c.minute)
     const st = STONE_CANDLE, his = st.beats
     // (item 1388: the player's hand at it, beat by beat on the wall's clock (not the game's: paused or sped up, a hand's a hand): its sounds;

@@ -47,7 +47,7 @@ import { QUALITY } from '@/scene/render/quality'
 import { helperOf, platerOf } from '@/game/kitchen/kitchenCrew'
 import { Steam } from '@/scene/effects/Steam'
 import { DISHES, type Dish as DishInfo } from '@/data/menu'
-import { FREE_ROOM, SHOP_MIDDLE, SHOP_OUTLINE, VIEW_SPOTS, type ViewId } from '@/data/views'
+import { FREE_ROOM, SHOP_FLOOR_Y, SHOP_MIDDLE, SHOP_OUTLINE, VIEW_SPOTS, type ViewId } from '@/data/views'
 import { DormRoom } from '@/shops/grill/rooms/DormRoom'
 import { CrewGreet } from '@/shops/grill/staff/CrewGreet'
 import { DoorGreet } from '@/shops/grill/staff/DoorGreet'
@@ -61,7 +61,7 @@ import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCa
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
 import { bringUnder, heldUnder, ndcOf, pivotShift, pointUnder, seenMiddle } from '@/scene/interact/screenPivot'
-import { PAN_BOX, keepPivot, lensRatio, letsGo } from '@/scene/interact/orbitGuard'
+import { PAN_BOX, keepPivot, lensRatio, letsGo, nearOver, underShop } from '@/scene/interact/orbitGuard'
 import { FLASH_NOW } from '@/scene/effects/lightning'
 /** (item 1634) how long after the page's first look the free view's framing still follows the stage settling (the shop kept open coming back
  * on, its board out a moment after the look), the camera untouched: the look the page opens on is camera 1's */
@@ -923,6 +923,14 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       }
       // (item 1492: as far off as the free view stands to have the whole shop in, and a little further; upstairs, its own bounds)
       if (!upBounds.current) c.maxDistance = farLook.current
+      // (item 1758: the free view's target as deep as the shop's middle, 3.36 under the shop's floor (data/views' SHOP_FLOOR_Y): brought in by
+      // the wheel or the controls, or turned low, the camera's kept over the floor as it was with the middle on it, 1.8 past where its line to
+      // the target comes up through the floor (orbitGuard's nearOver; the target slid out over the street or the yard, where there's no floor
+      // over it, as near as ever: underShop); not while it flies to a view, and other views as ever)
+      if (!upBounds.current) {
+        c.minDistance = view === 'free' && !homing.current
+          ? nearOver(1.8, camera.position.distanceTo(c.target), camera.position.y - c.target.y, (SHOP_FLOOR_Y - c.target.y) * underShop(c.target.x, c.target.z)) : 1.8
+      }
     }
     // (item 1641: a fixed view's controls on, turning, sliding and zooming nothing till a drag on it lets it go into the free view (above);
     // off only through the owner's eyes, the view held to them, and at the grill's hold below)

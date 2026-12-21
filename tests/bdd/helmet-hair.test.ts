@@ -5,6 +5,7 @@ import { HELMET_HAIR, hairUnderHelmet } from '@/game/guests/helmetHair'
 feature('外送員的頭髮收在安全帽裡，不會穿出帽頂（第 1400 項）', () => {
   scenario('刺蝟頭、飛機頭、高髮髻、燙捲戴上安全帽，換成收得進去的髮型', ({ then, and }) => {
     then('刺蝟頭與飛機頭壓成短髮', () => { expect(hairUnderHelmet('spiky')).toBe('crop'); expect(hairUnderHelmet('pomp')).toBe('crop') })
+    and('暴走族的大飛機頭也壓成短髮（第 1778 項）', () => { expect(hairUnderHelmet('pompBig')).toBe('crop') })
     and('高髮髻放低到後頸', () => { expect(hairUnderHelmet('bunHigh')).toBe('bunLow') })
     and('燙捲變成鮑伯頭', () => { expect(hairUnderHelmet('perm')).toBe('bob') })
   })

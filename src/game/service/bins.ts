@@ -22,11 +22,13 @@ export type Bins = { rubbish: number; recycle: number; food: number; cans: numbe
 /** how much of its bin each thing takes (of 1: a 45-litre bag; a stick next to nothing, a whole fish's bones a good handful, a place's paper
  * or a tissue a little, a drink's paper pack a little more; a PET bottle more than a can, a glass bottle the most). (Item 1553) the food
  * bin's, of its own smaller bag (a 20-litre one): a quarter of a dish left on a plate (`scrap`, so a plate with half its fish left is two),
- * a plate's garnish left on it (the shiso leaf and the ginger, the lemon) a pinch: it fills about once on a busy night */
-export const TAKES = { stick: 0.004, bone: 0.03, tissue: 0.012, paper: 0.01, pack: 0.02, can: 0.035, pet: 0.05, glass: 0.07, scrap: 0.02, garnish: 0.005 } as const
+ * a plate's garnish left on it (the shiso leaf and the ginger, the lemon) a pinch: it fills about once on a busy night. (Item 1792) A paper
+ * cup of water from the dispenser, taken back to a place and cleared with the plates (squashed), into the recycling: a paper cup's a
+ * 紙容器, recycled in Taiwan, and it's held only water */
+export const TAKES = { stick: 0.004, bone: 0.03, tissue: 0.012, paper: 0.01, pack: 0.02, can: 0.035, pet: 0.05, glass: 0.07, scrap: 0.02, garnish: 0.005, cup: 0.008 } as const
 export type Waste = keyof typeof TAKES
 /** which bin a thing goes in (item 1553: the food left on a plate and its garnish in the food bin) */
-export const binOf = (w: Waste): BinKind => (w === 'can' || w === 'pet' || w === 'glass' ? 'recycle' : w === 'scrap' || w === 'garnish' ? 'food' : 'rubbish')
+export const binOf = (w: Waste): BinKind => (w === 'can' || w === 'pet' || w === 'glass' || w === 'cup' ? 'recycle' : w === 'scrap' || w === 'garnish' ? 'food' : 'rubbish')
 /** a bin's gone to once it's this full */
 export const EMPTY_AT = 0.85
 /** as full as a bin gets, heaped and pressed down */

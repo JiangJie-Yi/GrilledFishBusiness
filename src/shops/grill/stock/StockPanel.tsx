@@ -5,6 +5,12 @@ import { ROLL_LOW } from '@/game/stock/stocker'
 import { RECEIPT, RECEIPT_PACK, ROLL_SLIPS } from '@/game/money/receipts'
 import { HOUSEHOLD, HOUSEHOLD_PACK, householdName, type Household } from '@/game/stock/household'
 import { BOX_MATCHES, CANDLE as CANDLE_ID, CANDLE_PACK, MATCH as MATCH_ID, MATCH_PACK, boxesLeft, inBox, lanternSupplyName, type LanternSupply } from '@/game/stock/candleStock'
+import { JUG, JUG_PACK, jugName } from '@/game/stock/jugStock'
+import { CUP_LITRES, JUG_CUPS, JUG_LITRES, jugLevel, litresShown } from '@/game/service/waterJug'
+import { WATER_JUG, onJug } from '@/shops/grill/decor/waterJugState'
+import { CUPS, CUP_CASE, cupName } from '@/game/stock/cupStock'
+import { SLEEVE, TUBE_MOST } from '@/game/service/paperCups'
+import { PAPER_CUPS, onPaperCups } from '@/shops/grill/decor/paperCupState'
 import { tablewareList, traysAt } from '@/game/service/tableware'
 import { LOADS, USES, POWER_BASE, POWER_TIERS, WATER_TIERS, BILL_DAYS, type Meter, type Use } from '@/game/money/utilities'
 import { YEN } from '@/data/osaka'
@@ -112,6 +118,10 @@ type Props = {
   onBuyHousehold: (id: Household, packs: number) => number | void
   /** (item 1652) the stone lantern's candles and matches (game/stock/candleStock) bought by the pack */
   onBuyLantern: (id: LanternSupply, packs: number) => number | void
+  /** (item 1792) cases of the water dispenser's paper cups (game/stock/cupStock) bought */
+  onBuyCups: (cases: number) => number | void
+  /** (item 1777) packs of the water dispenser's 20 L bottles (game/stock/jugStock) bought */
+  onBuyJug: (packs: number) => number | void
   /** packs of the washrooms' spares bought (game/washroom: toilet rolls, paper towels, hand soap refills) */
   onBuyWashroom: (id: string, packs: number) => number | void
   onClose: () => void
@@ -154,7 +164,7 @@ export function StockPanel(p: Props) {
     if (t === 'supplies') return ((p.stock[CHARCOAL] ?? 0) + CRATE.left <= 0 ? 1 : 0) + ((p.stock[RECEIPT] ?? 0) <= 0 && PRINTER.slips < ROLL_SLIPS / 5 ? 1 : 0)
       + WASHROOM_CARDS.filter((c) => (p.stock[c.id] ?? 0) <= 0 && c.low()).length
       + HOUSEHOLD.filter((id) => (p.stock[id] ?? 0) <= 0).length
-      + [CANDLE_ID, MATCH_ID].filter((id) => (p.stock[id] ?? 0) <= 0).length
+      + [CANDLE_ID, MATCH_ID, JUG, CUPS].filter((id) => (p.stock[id] ?? 0) <= 0).length
     if (t === 'drinks' || t === 'tableware') return 0
     const zone = foods.filter((x) => storageOf(x.id) === t).filter((x) => (p.stock[x.id] ?? 0) <= 0 || freshGrade(p.fresh[x.id] ?? 100) === 'spoiled').length
     const seas = SEASONINGS.filter((k) => storageOf(seasonId(k)) === t && (p.stock[seasonId(k)] ?? 0) <= 0).length
@@ -501,6 +511,7 @@ function Supplies(p: Props) {
         <ReceiptZone {...p} />
         <HouseholdZone {...p} />
         <LanternZone {...p} />
+        <JugZone {...p} />
       </div>
     </>
   )
@@ -579,6 +590,90 @@ function LanternZone(p: Props) {
       </div>
       <p className="stock-note">{tl(lang, '門口的石燈籠每點一次用一根火柴，蠟燭燒完換新的一根；用完就點不了燈。', '入口の石灯籠は灯すたびにマッチ1本、燃え尽きたろうそくは新しい1本に替える。切れると灯せない。', 'The stone lantern by the door takes a match each time it’s lit, and a new candle when one burns down; run out and it can’t be lit.')}</p>
     </section>
+  )
+}
+/** (item 1777, the owner's 「記得他有容升數，是會用完」) the water dispenser's: the 20 L bottle on it (its bar, what's left in it as the
+ * customers draw their cups) and the spare full ones in the stock room, bought by the pack; the stock keeper puts a spare on as it runs dry.
+ * (Item 1792) And its paper cups: the tube on the wall (its bar, how many are left in it) and the spare sleeves, bought by the case; the stock
+ * keeper feeds one in as it runs low */
+function JugZone(p: Props) {
+  const { lang, stock, cash } = p
+  const spares = stock[JUG] ?? 0, out = spares <= 0
+  const jug = useSyncExternalStore(onJug, () => WATER_JUG.jug, () => WATER_JUG.jug)
+  const share = jugLevel(jug), litres = litresShown(jug)
+  const sleeves = stock[CUPS] ?? 0, noCups = sleeves <= 0
+  const cups = useSyncExternalStore(onPaperCups, () => PAPER_CUPS.cups, () => PAPER_CUPS.cups)
+  const inTube = cups.tube / TUBE_MOST
+  return (
+    <section className="chiller-zone is-supplies">
+      <h3 className="chiller-zone-head"><span>{tl(lang, '飲水機', 'ウォーターサーバー', 'Water dispenser')}</span><i aria-hidden="true">{tl(lang, '耗材', '消耗品', 'consumable')}</i></h3>
+      <div className="chiller-bins">
+        <div className={`chiller-bin season-bin supply-bin is-still${out ? ' is-out' : ''}`}>
+          <span className="chiller-bin-head"><JugIcon /><FitLine className="chiller-bin-name">{jugName(lang)}</FitLine></span>
+          <FitLine className="drink-bin-sub" min={9}>{tl(lang, `一組 ${JUG_PACK.jugs} 桶・${money(JUG_PACK.cost)}`, `1組 ${JUG_PACK.jugs}本・${money(JUG_PACK.cost)}`, `${JUG_PACK.jugs} a pack, ${money(JUG_PACK.cost)}`)}</FitLine>
+          <span className={`chiller-level${share <= 0 ? ' is-zero' : share < 0.2 ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${share * 100}%` }} /></span>
+          <span className="chiller-bin-info" aria-hidden="true">
+            <b className={out ? 'is-zero' : ''}>{tl(lang, '備用', '予備', 'Spare')} <em>{spares}</em></b>
+            <small>{tl(lang, '桶', '本', 'jugs')}</small>
+          </span>
+          <FitLine className="drink-bin-sub" min={8}>{tl(lang, `機上剩 ${litres} / ${JUG_LITRES} 公升`, `本体の残り ${litres} / ${JUG_LITRES} L`, `${litres} / ${JUG_LITRES} L on it`)}</FitLine>
+          <span className="chiller-buy season-buy">
+            <span role="button" tabIndex={0} className={`chiller-btn${cash >= JUG_PACK.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= JUG_PACK.cost && p.onBuyJug(1))}
+              title={tl(lang, `訂一組（${JUG_PACK.jugs} 桶，${money(JUG_PACK.cost)}）`, '1組注文', 'Order a pack')}>{tl(lang, '訂一組', '1組', '+1 pack')}</span>
+            <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${cash >= 2 * JUG_PACK.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= 2 * JUG_PACK.cost && p.onBuyJug(2))}
+              title={tl(lang, `訂兩組（${money(2 * JUG_PACK.cost)}）`, '2組注文', 'Order two packs')}>{tl(lang, '兩組', '2組', '+2')}</span>
+          </span>
+        </div>
+        {/* (item 1792: the paper cups: the tube on the wall, the spare sleeves) */}
+        <div className={`chiller-bin season-bin supply-bin is-still${noCups ? ' is-out' : ''}`}>
+          <span className="chiller-bin-head"><PaperCupIcon /><FitLine className="chiller-bin-name">{cupName(lang)}</FitLine></span>
+          <FitLine className="drink-bin-sub" min={9}>{tl(lang, `一箱 ${CUP_CASE.sleeves} 條・${money(CUP_CASE.cost)}`, `1箱 ${CUP_CASE.sleeves}本・${money(CUP_CASE.cost)}`, `${CUP_CASE.sleeves} sleeves a case, ${money(CUP_CASE.cost)}`)}</FitLine>
+          <span className={`chiller-level${inTube <= 0 ? ' is-zero' : inTube < 0.2 ? ' is-low' : ''}`} aria-hidden="true"><i style={{ width: `${inTube * 100}%` }} /></span>
+          <span className="chiller-bin-info" aria-hidden="true">
+            <b className={noCups ? 'is-zero' : ''}>{tl(lang, '備用', '予備', 'Spare')} <em>{sleeves}</em></b>
+            <small>{tl(lang, '條', '本', 'sleeves')}</small>
+          </span>
+          <FitLine className="drink-bin-sub" min={8}>{tl(lang, `杯管裡 ${cups.tube} / ${TUBE_MOST} 個`, `ホルダーに ${cups.tube} / ${TUBE_MOST} 個`, `${cups.tube} / ${TUBE_MOST} in the tube`)}</FitLine>
+          <span className="chiller-buy season-buy">
+            <span role="button" tabIndex={0} className={`chiller-btn${cash >= CUP_CASE.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= CUP_CASE.cost && p.onBuyCups(1))}
+              title={tl(lang, `訂一箱（${CUP_CASE.sleeves} 條，${money(CUP_CASE.cost)}）`, '1箱注文', 'Order a case')}>{tl(lang, '訂一箱', '1箱', '+1 case')}</span>
+            <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${cash >= 2 * CUP_CASE.cost ? '' : ' is-off'}`} onClick={(e) => spent(e, cash >= 2 * CUP_CASE.cost && p.onBuyCups(2))}
+              title={tl(lang, `訂兩箱（${money(2 * CUP_CASE.cost)}）`, '2箱注文', 'Order two cases')}>{tl(lang, '兩箱', '2箱', '+2')}</span>
+          </span>
+        </div>
+      </div>
+      <p className="stock-note">{tl(lang, `飲水機上是一桶 ${JUG_LITRES} 公升的桶裝水，一杯 ${CUP_LITRES} 公升，一桶約 ${JUG_CUPS} 杯。用完時倉儲會從倉庫搬一桶備用的換上，空桶由送水公司收回；沒有備用桶就換不了，客人裝不到水。`,
+        `サーバーには ${JUG_LITRES}L のボトル、1杯 ${CUP_LITRES}L で約 ${JUG_CUPS} 杯。空になると倉庫係が予備のボトルに交換し、空きボトルは業者が回収。予備がないと交換できず、お客さんは水を汲めない。`,
+        `The dispenser takes a ${JUG_LITRES} L bottle: about ${JUG_CUPS} cups of ${CUP_LITRES} L. When it runs dry the stock keeper brings a spare from the store room and puts it on (the water company takes the empties back); with no spare it can’t be changed and customers get no water.`)}</p>
+      <p className="stock-note">{tl(lang, `客人從牆上的杯架抽紙杯裝水，喝完丟旁邊的回收桶。杯架快空時倉儲會補一條（${SLEEVE} 個），回收桶滿了會收去倉庫回收；沒有備用紙杯就補不了，客人拿不到杯子。`,
+        `お客さんは壁のホルダーから紙コップを取って水を汲み、飲んだら横の回収箱へ。ホルダーが空きそうになると倉庫係が1本（${SLEEVE}個）補充し、回収箱がいっぱいになると倉庫へ回収。予備がないと補充できず、お客さんはコップを取れない。`,
+        `Customers take a paper cup from the holder on the wall, fill it, and drop it in the bin beside it. The stock keeper puts in a new sleeve (${SLEEVE} cups) as it runs low and takes the full bin to the store room for recycling; with no spare sleeves customers get no cup.`)}</p>
+    </section>
+  )
+}
+/** (item 1792) the paper cups' picture: a few white cups nested mouth down, a blue band round each */
+function PaperCupIcon() {
+  return (
+    <svg className="season-icon" viewBox="0 0 32 32" aria-hidden="true">
+      <ellipse cx="16" cy="29.2" rx="8.5" ry="1.5" fill="#1d2a36" opacity="0.2" />
+      <path d="M12.2 4.4 h7.6 L22.6 27.6 h-13.2 Z" fill="#f7f3ea" stroke="#8a8478" strokeWidth="0.9" strokeLinejoin="round" />
+      <path d="M11.4 11.2 h9.2 M10.6 17.8 h10.8 M9.9 24.4 h12.2" stroke="#8a8478" strokeWidth="0.8" />
+      <path d="M11.6 8.2 h8.8 l0.3 2 h-9.4 Z M10.8 14.8 h10.4 l0.3 2 h-11 Z M10.1 21.4 h11.8 l0.3 2 h-12.4 Z" fill="#3f7fc0" opacity="0.85" />
+      <path d="M13.4 6 L11.6 26.4" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.8" fill="none" />
+    </svg>
+  )
+}
+/** (item 1777) a dispenser bottle's picture: the 20 L bottle stood up, its pale blue plastic and the water in it, its ribs, its cap */
+function JugIcon() {
+  return (
+    <svg className="season-icon" viewBox="0 0 32 32" aria-hidden="true">
+      <ellipse cx="16" cy="29.2" rx="9" ry="1.5" fill="#1d2a36" opacity="0.2" />
+      <path d="M13.6 3.2 h4.8 v3 h-4.8 Z" fill="#2f6fb3" stroke="#1d4a7a" strokeWidth="0.7" />
+      <path d="M14 6.2 h4 l0.4 2.2 Q23.2 9.4 23.4 13 L23.6 26.4 Q23.6 28.4 21.6 28.4 h-11.2 Q8.4 28.4 8.4 26.4 L8.6 13 Q8.8 9.4 13.6 8.4 Z" fill="#a9d6f2" stroke="#2f6fb3" strokeWidth="1" />
+      <path d="M8.7 15.6 h14.6 L23.5 26.4 Q23.5 28.3 21.6 28.3 h-11.2 Q8.5 28.3 8.5 26.4 Z" fill="#5aa6dc" opacity="0.75" />
+      <path d="M8.6 19 h14.8 M8.6 23 h14.8" stroke="#2f6fb3" strokeWidth="0.7" opacity="0.8" />
+      <path d="M11 11.6 Q10.4 16 10.8 25" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.7" fill="none" />
+    </svg>
   )
 }
 /** (item 1652) a candle's picture: a white 和ろうそく, its flame */

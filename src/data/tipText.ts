@@ -31,6 +31,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '【門口】菜單看板': ['【入口】メニュー看板', '[Entrance] Menu board'],
   '黑板上用粉筆寫著店裡的菜單': ['黒板にチョークで書いたお品書き', 'The menu, chalked on a blackboard'],
   '老闆正要去點': ['店主が灯しに向かっている', 'The owner is on his way to light it'],
+  // (item 1782: on his way out to it, a click's the player's still (he turns back); at its window lighting it, his)
+  '老闆正要去點・點一下：自己點': ['店主が向かっている・クリック：自分で灯す', 'Owner on his way · Click: light it yourself'],
+  '老闆正在點': ['店主が灯している', 'The owner is lighting it'],
   // (item 1590: the fish lantern at the way in, over the doorway's middle, the door's paper lanterns gone; item 1621: the two either side
   // taken away again; item 1622: hung level, swaying in the wind)
   '【門口】魚燈': ['【入口】魚の提灯', '[Entrance] Fish lantern'],
@@ -45,9 +48,28 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   水表: ['水道メーター', 'Water meter'],
   飲水機: ['ウォーターサーバー', 'Water dispenser'],
   '開店時燈、冷氣、排煙機都在跑；打烊後只剩冰箱、冷凍櫃慢慢走': ['営業中は照明・エアコン・排煙機が回り、閉店後は冷蔵庫と冷凍庫だけがゆっくり進む', 'Open, the lights, the air conditioner and the extractor all run; shut, only the fridges and the freezer tick it on'],
-  '洗碗、煮飯、沖馬桶、洗手、飲水機的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗い・ウォーターサーバーの水はみなここを通る', 'The washing up, the rice, the toilets, hand washing and the water dispenser all run through it'],
+  '洗碗、煮飯、沖馬桶、洗手的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗いの水はみなここを通る', 'The washing up, the rice, the toilets and hand washing all run through it'],
   '冷、溫、熱水，客人自己裝水喝': ['冷水・温水・熱湯、お客さんがセルフで水を汲んで飲む', 'Cold, warm and hot: customers help themselves to a cup'],
-  '杯子在旁邊的架上，用過的放回收盆，外場收去洗': ['コップは隣の台に、使ったものは回収かごへ。ホールが下げて洗う', 'Cups on the stand beside it, used ones in its tub; the floor takes them to wash'],
+  // (item 1792: the paper cups now, on the wall to its right; the stand's for the shop's own; the tube and the bin (their counts: SHAPES))
+  '紙杯在右邊牆上，喝完丟左邊的回收桶': ['紙コップは右の壁に、飲んだら左の回収箱へ', 'Paper cups on the wall to the right, empties in the bin on the left'],
+  紙杯架: ['紙コップホルダー', 'Paper cup dispenser'],
+  紙杯回收桶: ['紙コップ回収箱', 'Paper cup bin'],
+  倉儲正在補紙杯: ['倉庫係が紙コップを補充中', 'The stock keeper is filling it'],
+  沒杯子了: ['コップ切れ', 'Out of cups'],
+  快用完了: ['残りわずか', 'Running low'],
+  點一下補一條: ['クリックで1本補充', 'Click to put a sleeve in'],
+  '沒有備用紙杯：到庫存補貨': ['予備の紙コップなし：在庫から補充', 'No spare cups: restock them'],
+  '客人從下面抽一個，喝完丟旁邊的回收桶': ['お客さんが下から1個取り、飲んだら横の回収箱へ', 'Customers pull one from the bottom and drop it in the bin beside it'],
+  倉儲正在收: ['倉庫係が回収中', 'The stock keeper is emptying it'],
+  '滿了：客人會把杯子帶回座位': ['満杯：お客さんはコップを席に持ち帰る', 'Full: customers take their cups back to their seats'],
+  '快滿了：倉儲會來收': ['もうすぐ満杯：倉庫係が回収に来る', 'Nearly full: the stock keeper will empty it'],
+  點一下把袋子拿去倉庫回收: ['クリックで袋を倉庫の資源ごみへ', 'Click to take the bag to the store room'],
+  '只喝過水的紙杯，資源回收': ['水を飲んだだけの紙コップ、資源ごみ', 'Paper cups used only for water: recycled'],
+  // (item 1777: its 20 litre bottle (how much is left, the spares: SHAPES), run dry, being changed)
+  沒水了: ['水切れ', 'Out of water'],
+  倉儲正在換桶: ['倉庫係がボトルを交換中', 'The stock keeper is changing the bottle'],
+  點一下換上備用桶: ['クリックで予備のボトルに交換', 'Click to put a spare bottle on'],
+  '沒有備用桶：到庫存補貨': ['予備のボトルなし：在庫から補充', 'No spare bottles: restock them'],
   // (item 1407: the cloths' hooks on the stock room's end wall)
   抹布掛勾: ['布巾掛け', 'Cloth hooks'],
   '擦吧檯的、擦地板的分開掛': ['台ふきと床用の雑巾は分けて掛ける', 'Bar cloths and floor cloths, kept apart'],
@@ -308,6 +330,15 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '附近的虎斑貓，正在跟別的貓搶地盤': ['近所のキジトラ。ほかの猫と縄張り争いをしている', 'A brown tabby from the neighbourhood, squaring up to another cat over its patch'],
   '附近的三花貓，正在跟別的貓搶地盤': ['近所の三毛猫。ほかの猫と縄張り争いをしている', 'A calico from the neighbourhood, squaring up to another cat over its patch'],
   '附近的黑白賓士貓，正在跟別的貓搶地盤': ['近所のハチワレ。ほかの猫と縄張り争いをしている', 'A black-and-white cat from the neighbourhood, squaring up to another cat over its patch'],
+  // (item 1786: one at play in the cardboard box by the steps; the box itself, empty or with a kitten in it, and what a click on it does)
+  '附近的茶虎貓，鑽進門口旁的紙箱裡玩': ['近所の茶トラ。入口わきの段ボール箱にもぐって遊んでいる', 'A ginger tabby from the neighbourhood, at play in the cardboard box by the door'],
+  '附近的虎斑貓，鑽進門口旁的紙箱裡玩': ['近所のキジトラ。入口わきの段ボール箱にもぐって遊んでいる', 'A brown tabby from the neighbourhood, at play in the cardboard box by the door'],
+  '附近的三花貓，鑽進門口旁的紙箱裡玩': ['近所の三毛猫。入口わきの段ボール箱にもぐって遊んでいる', 'A calico from the neighbourhood, at play in the cardboard box by the door'],
+  '附近的黑白賓士貓，鑽進門口旁的紙箱裡玩': ['近所のハチワレ。入口わきの段ボール箱にもぐって遊んでいる', 'A black-and-white cat from the neighbourhood, at play in the cardboard box by the door'],
+  紙箱: ['段ボール箱', 'Cardboard box'],
+  '門口旁的空紙箱，附近的小貓偶爾會鑽進來玩': ['入口わきの空き段ボール箱。近所の子猫がときどきもぐって遊ぶ', 'An empty cardboard box by the door; a kitten from the neighbourhood now and then climbs in to play'],
+  小貓在紙箱裡玩: ['子猫が箱の中で遊んでいる', 'A kitten is playing in the box'],
+  '點一下，牠會探出頭來看你': ['クリックすると顔を出してこちらを見る', 'Click: it pops its head out to look at you'],
   '店裡的可燃垃圾，綁好袋子丟這裡': ['店の燃えるゴミは袋を縛ってここへ', 'The shop’s burnable rubbish goes in here, bagged and tied'],
   '清運車來時整台吊起倒空，資源回收在旁邊的三個桶': ['収集車がまるごと持ち上げて空ける。資源ごみは隣の三つの箱へ', 'The collection truck lifts it whole to empty it; the recycling goes in the three bins beside it'],
   '房間的垃圾丟這裡；滿了拿下樓，倒進門口的子母垃圾桶': ['部屋のゴミはここへ。いっぱいになったら下へ持って行き、店先のゴミ収集コンテナへ', 'The room’s rubbish goes in here; once it’s full it’s taken down to the waste container out front'],
@@ -525,6 +556,14 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^今天用水 (\d+) 公升$/, (m) => `今日の水 ${m[1]} L`, (m) => `Water today: ${m[1]} L`],
   [/^水費 ((?:NT\$|¥|US\$)-?[\d.,]+)$/, (m) => `水道代 ${m[1]}`, (m) => `Water bill: ${m[1]}`],
   [/^表上 ([\d.]+) 立方公尺$/, (m) => `メーター ${m[1]} m³`, (m) => `Meter: ${m[1]} m³`],
+  // (item 1777: the water dispenser's bottle, how much is left in it, the spares, the cups still in its tank once it's dry)
+  [/^桶裝水 ([\d.]+) \/ (\d+) 公升$/, (m) => `ボトル ${m[1]} / ${m[2]} L`, (m) => `Water bottle: ${m[1]} / ${m[2]} L`],
+  [/^備用 (\d+) 桶$/, (m) => `予備 ${m[1]} 本`, (m) => `${m[1]} spare`],
+  [/^機內還剩 (\d+) 杯$/, (m) => `本体に残り ${m[1]} 杯`, (m) => `${m[1]} cups left in it`],
+  // (item 1792: the paper cups' tube, how many are left in it and the spare sleeves; their bin, how many are in it)
+  [/^杯管裡 (\d+) \/ (\d+) 個$/, (m) => `ホルダーに ${m[1]} / ${m[2]} 個`, (m) => `${m[1]} / ${m[2]} cups in the tube`],
+  [/^備用 (\d+) 條$/, (m) => `予備 ${m[1]} 本`, (m) => `${m[1]} spare sleeves`],
+  [/^紙杯 (\d+) \/ (\d+) 個$/, (m) => `紙コップ ${m[1]} / ${m[2]} 個`, (m) => `${m[1]} / ${m[2]} cups`],
   // (item 1244: who's in the bath upstairs (their tag already in the page's language: SPEAKERS), and their answer to a knock)
   [/^使用中：(.+)在洗澡$/, (m) => `使用中：${m[1]}が入浴中`, (m) => `Occupied: ${m[1]} is in the bath`],
   [/^(.+)在裡面：「有人喔，馬上好。」$/, (m) => `${m[1]}（中から）：「入ってます、すぐ出ます。」`, (m) => `${m[1]}, from inside: "Someone's in. Won't be long."`],

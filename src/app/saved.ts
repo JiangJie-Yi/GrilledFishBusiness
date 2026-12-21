@@ -24,8 +24,9 @@ export { RESUME_KEY }
 export const GAME_KEY = 'jgs-game-1'
 /** (item 1480) set once the game's being started over: nothing more written over the fresh start (item 1671: the save point's own switch) */
 export const SAVING = SAVE_OFF
-/** where the game gone on with came from: the moment the 3D view was lost, or kept between visits (none: a new game) */
-export const SAVED_FROM: { how: 'lost' | 'kept' | null } = { how: null }
+/** where the game gone on with came from: the moment the 3D view was lost, the moment the dev server loaded the page again (item 1789:
+ * app/domains/device's, `dev`), or kept between visits (none: a new game) */
+export const SAVED_FROM: { how: 'lost' | 'dev' | 'kept' | null } = { how: null }
 export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: number; wage: number; bought: number; setup?: number; offering?: number; till?: number; tillIn?: number; utility?: number; promo?: number
     overtime?: number; night?: number; rent?: number; platform?: number; cardFee?: number; tossed?: number; refunds?: number; gift?: number
     /** (item 1300) the drinks the shop's own had from the fridges, at what they cost (in `food` already); and of them, those since the last
@@ -64,7 +65,7 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
 // kept: a new game. (Any save left by an older version is cleared.)
 export const SAVED: Saved | null = (() => {
   let back: Saved | null = (TAB_RESUME.game as Saved | null) ?? null
-  if (back) SAVED_FROM.how = 'lost'
+  if (back) SAVED_FROM.how = (back as { dev?: unknown }).dev ? 'dev' : 'lost'
   else try {
     back = savedFrom<Saved>(localStorage.getItem(GAME_KEY))
     if (back) SAVED_FROM.how = 'kept'

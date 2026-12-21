@@ -56,7 +56,7 @@ export function tvIdle(t: number, lang: Lang) {
     const free = ms - s.seen < 500 && s.free && s.awake && (STAFF_IDLE.get(id) ?? 0) >= STAFF_TV.after && !theirs && !NUDGES.has(id) && !speaking(id, ms)
     if (!x) {
       if (!free) continue
-      x = { w: newWatch(t, Math.random()), view: newView(), gaze: { x: 0, z: 0, from: 0, until: 0, up: 0, turn: TURN }, seq: TV_SCORE.seq }
+      x = { w: newWatch(t, Math.random()), view: newView(), gaze: { x: 0, z: 0, from: 0, until: 0, y: 0, turn: TURN }, seq: TV_SCORE.seq }
       S.who.set(id, x)
     }
     // (their eyes, eight tenths of the way up them)
@@ -65,7 +65,7 @@ export function tvIdle(t: number, lang: Lang) {
     if (at) {
       watching++
       if (!was) x.gaze.from = ms
-      x.gaze.x = DOOR_TV.x; x.gaze.z = DOOR_TV.z; x.gaze.up = DOOR_TV.y
+      x.gaze.x = DOOR_TV.x; x.gaze.z = DOOR_TV.z; x.gaze.y = DOOR_TV.y
       x.gaze.until = ms + HOLD_MS
       if (g !== x.gaze) STAFF_GAZE.set(id, x.gaze)
       // (something come of the game while they watched)

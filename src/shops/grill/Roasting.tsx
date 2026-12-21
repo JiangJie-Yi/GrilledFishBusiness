@@ -136,6 +136,7 @@ import { SEAT_MARKS } from './guestbar/seats'
 import { STONE_CANDLE } from './guestbar/candleParts'
 import { ON_TABLE } from './guestbar/service'
 import { STOOLS_HELD } from './guestbar/stoolsHeld'
+import { boardLook, boardPicks } from './guestbar/menuRead'
 
 
 
@@ -2702,7 +2703,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         }
         wants.current.splice(wants.current.length - e.parts.length, e.parts.length)
         return false
-      }, Math.random, entryPull)
+      // (item 1781: one sat in who read the menu board at the door on their way in, likelier to have what caught their eye there first)
+      }, Math.random, seated ? boardPicks<NonNullable<typeof entries>[number]>(id, orders, entryPull, (e, d) => e.name === d.name) : entryPull)
       else pickOrders(itemIds.filter((x) => x in roast.times || x === 'MisoSoup' || (seated && KITCHEN_IDS.has(x))), want, (pick) => {
         if (!sideAllowed(orders, [pick], seated)) return false
         if (pick === 'MisoSoup' && !hasDish(orders)) return false
@@ -2716,7 +2718,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         lines.push({ ...named(pick), ids: [pick] })
         if (by) { called.push(named(pick)); mins.push(...cookMin([{ id: pick }])) }
         return true
-      }, Math.random, foodPull)
+      }, Math.random, seated ? boardPicks(id, orders, foodPull, (x, d) => x === d.id) : foodPull)
       // (a bowl of miso soup alongside, as many have (the owner's, 2026-11-11: the soup ordered): charged and taken from the stock as any
       // order is, ladled from the pot; sat at the bar, most of those having fish (item 205: one in three, whatever they had, and it was
       // never seen ladled or carried, so the owner never saw it ordered))
@@ -2859,9 +2861,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           BENCH.ids.push(id)
           BENCH.since.set(id, now)
           onSay?.('guest', sayNow(ON_BENCH[lang]), id)
+          // (item 1781: maybe reading the menu board at the door as they come in past it: what catches their eye there they're likelier to
+          // have first, called off the bench)
+          boardLook(id)
           continue
         }
         if (seatFor === undefined || used.has(seatFor)) continue
+        // (item 1781: and those coming in to a stool)
+        boardLook(id)
         // (the deep night's crowd orders more (the owner's: a different class of customer then))
         const want = Math.max(1, wantOf(flow.current, Math.random(), Math.random())) + (blessed && Math.random() < 0.6 ? 1 : 0) + (LATE.on && Math.random() < LATE_MORE ? 1 : 0)
         const { orders, said, lines, dear } = placeOrders(id, want)

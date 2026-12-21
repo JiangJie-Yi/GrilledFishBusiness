@@ -1,12 +1,18 @@
 // The stone lantern's candle (item 1365): what its lantern (stoneLantern.tsx) and the owner's round out to light it (lanternRound.tsx) share:
 // where it stands lit or waiting, how far through his beats at it he is, its window in the world, and the flame both the candle and his
 // match burn with; (item 1388) the candle as long as it's burnt, the player's own hand at it, the match his hand and the player's hold;
-// (item 1652) his beats (a candle to change or not), the hand's lighting from the lantern's own matchbox, the spare candle kept in it
+// (item 1652) his beats (a candle to change or not), the hand's lighting from the lantern's own matchbox, the spare candle kept in it;
+// (item 1782) how his round out to it stands, for the lantern to know whose a click at it is, and his round let go of
 import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
-import { CANDLE_KEY, HAND_OPEN, LIGHT_BEATS, NEW_CANDLE, readCandle, writeCandle, type Beats, type Candle } from '@/game/world/stoneCandle'
+import {
+  CANDLE_KEY, HAND_OPEN, LIGHT_BEATS, NEW_CANDLE, ROUND_QUIET, ROUND_REST_MS, readCandle, roundStuck, writeCandle, type Beats, type Candle,
+  type RoundStage, type RoundWatch,
+} from '@/game/world/stoneCandle'
 import { keepsInSave } from '@/game/system/savePoint'
 import { keptText } from '@/ui/kit/saveStore'
+import { GATE_TURNS, gatesLeft } from '@/game/staff/gateTurn'
+import { CAT_PET, OWNER_OUT, ownerAway } from '@/shops/grill/bar'
 
 export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
   /** (item 1388) the candle in it: how much of a new one's left as it was lit (or now, out), when, and the night it was last seen to
@@ -46,6 +52,19 @@ export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
   /** its window, the world's, kept by the lantern each frame it's drawn (`ok` once it has been): its middle (on the paper), which way it looks
    * out (level) and along it toward the free edge of its little door (level), the door's free edge (its middle, as it swings), the wick */
   win: { ok: false, mid: new THREE.Vector3(), out: new THREE.Vector3(), side: new THREE.Vector3(), edge: new THREE.Vector3(), wick: new THREE.Vector3() },
+  /** (item 1782) his round out to it as lanternRound.tsx last left it, each of its frames: its stage (game/world/stoneCandle's RoundStage),
+   * how long it's been under way (game seconds); the lantern's frames counted (stoneLantern.tsx), and which of them his round's was last
+   * heard of in (none for ROUND_QUIET of them: none's going) */
+  round: 'none' as RoundStage,
+  roundAge: 0,
+  frames: 0,
+  roundFrame: 0,
+  /** (item 1782) the player's click at it while he's on his way out to it (the hand's at it): he's to turn back (lanternRound.tsx) */
+  recall: false,
+  /** (item 1782) how many times his round's been let go of (letGoRound: a round still going, dropped as it sees this move on), and till when
+   * he's not to set out to it again (performance.now()'s ms) */
+  letGo: 0,
+  restUntil: 0,
 })
 if (!STONE_CANDLE.candleRead && typeof localStorage !== 'undefined') {
   STONE_CANDLE.candleRead = true
@@ -59,6 +78,48 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * short as it's burnt */
 export function setCandle(c: Candle) {
   STONE_CANDLE.candle = c
+}
+
+/** (item 1782) his id among those walking, on his round out to it (lanternRound.tsx): the bar's gate's turns kept for him by it */
+export const LANTERN_WALKER = 'owner-lantern'
+/**
+ * (item 1782) His round out to it let go of (game/world/stoneCandle's roundStuck: held up somewhere for good, or something of a round left
+ * holding him out with none going): he's no longer out for it (his own figure back at his place, the kitchen no longer waiting on him), his
+ * beats at it off, the bar's gate and a cat no longer kept for him (a customer's on their way to it: theirs still), not out to it again for
+ * ROUND_REST_MS. A round still going drops at its next frame (lanternRound.tsx sees `letGo` move on)
+ */
+export function letGoRound(now: number) {
+  ownerAway('lantern', false)
+  STONE_CANDLE.beatT = -1
+  STONE_CANDLE.fresh = false
+  STONE_CANDLE.beats = LIGHT_BEATS
+  STONE_CANDLE.holdFire = false
+  STONE_CANDLE.recall = false
+  STONE_CANDLE.round = 'none'
+  STONE_CANDLE.letGo++
+  STONE_CANDLE.restUntil = now + ROUND_REST_MS
+  gatesLeft(GATE_TURNS, LANTERN_WALKER)
+  if (CAT_PET.coming && CAT_PET.guest < 0) CAT_PET.coming = false
+}
+/** (item 1782) how his round out to it stands, as the lantern knows it: as lanternRound.tsx last left it while its frames are still heard of
+ * (within ROUND_QUIET of the lantern's); none, else */
+export const roundNow = (): RoundStage => (STONE_CANDLE.frames - STONE_CANDLE.roundFrame <= ROUND_QUIET ? STONE_CANDLE.round : 'none')
+/** (item 1782) what's known of his round just now, as the lantern knows it (one, filled anew each time: nothing made a frame) */
+const WATCH: RoundWatch = { stage: 'none', age: 0, quiet: 0, out: false, beats: false }
+export function roundWatch(): RoundWatch {
+  WATCH.stage = STONE_CANDLE.round
+  WATCH.age = STONE_CANDLE.roundAge
+  WATCH.quiet = STONE_CANDLE.frames - STONE_CANDLE.roundFrame
+  WATCH.out = OWNER_OUT.by === 'lantern'
+  WATCH.beats = STONE_CANDLE.beatT >= 0
+  return WATCH
+}
+/** (item 1782) something of his round left holding him out, or his beats on, with none going (stoneCandle's roundStuck 'gone'): let go of,
+ * as the lantern finds it so (each of its frames, and as it's clicked); whether it was */
+export function letGoIfGone(now: number) {
+  if (roundStuck(roundWatch()) !== 'gone') return false
+  letGoRound(now)
+  return true
 }
 
 /** (the world's, item 1365) the match, a long one (an altar's), its stick pale and its head dark, shared: his (lanternRound.tsx) and, item

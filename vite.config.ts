@@ -154,8 +154,10 @@ function musicList(): Plugin {
  * 12-20 night, 5,331 "hmr invalidate"s in the dev server's log, the modules that can't be Fast Refreshed running their importers again one
  * after another till parts of the page talked to old copies of others: the door's render hook dropped, the stock panels on old lists, his
  * nightwear painted on an old copy's material) load the page again whole, once they've all come; one or two saved at a time hot-update as
- * ever. Counted are only the files the page has loaded (a screenshot or a page another window writes into shots/ is none of them), each once
- * however often it's written: BURST of them, each within SPAN of the one before.
+ * ever, unless the update runs on up through their importers (CASCADE, below). The page goes on from where it was (app/domains/device's
+ * vite:beforeFullReload: item 1789, a night being played isn't lost to it). Counted are only the files the page has loaded (a screenshot or
+ * a page another window writes into shots/ is none of them), each once however often it's written: BURST of them, each within SPAN of the
+ * one before.
  * A model or a picture of public/ the page has asked for (public/models/x.glb, by its address) loads it again whole by itself: the page keeps
  * them by address (drei's useGLTF, useLoader), no hot update reaches them, and Vite does nothing as one changes (no module is it). So the
  * page went on with the old one while code that came with the new was hot-updated, and read the old one for parts it hasn't: 12-20
@@ -163,6 +165,12 @@ function musicList(): Plugin {
  */
 function wholeOnBurst(): Plugin {
   const BURST = 3, SPAN = 350
+  // (item 1789, again: one file saved whose importers can't take it in place (React's "Could not Fast Refresh": a module that exports more
+  // than components, nearly every one of the game's) runs the hot update on up through them, each importer run afresh in turn and its own
+  // state begun anew: 12-21 00:01:05, bar.ts alone (item 1751), 20 and more modules after it in four seconds, Boss.tsx five times over; 12-20
+  // 17:14, Boss.tsx alone (a new export), 542 errors of the boss's bones after it. CASCADE of them, each within CASCADE_SPAN of the one
+  // before, load the page again whole as a burst of files does; one or two are let be)
+  const CASCADE = 3, CASCADE_SPAN = 1500
   const ASSET = /\.(glb|gltf|bin|png|jpe?g|webp|ktx2|hdr|exr)$/i
   const seen = new Map<string, number>()
   let reload: ReturnType<typeof setTimeout> | null = null, assets = 0
@@ -184,6 +192,26 @@ function wholeOnBurst(): Plugin {
           if (pub && url.startsWith(base) && ASSET.test(url)) asked.add(key(join(pub, url.slice(base.length))))
         } catch { /* (an address that isn't one: nothing asked for) */ }
         next()
+      })
+      // (the page's word that a module couldn't take its hot update (Vite then runs its importers again): each module once, those of the
+      // last CASCADE_SPAN)
+      const env = server.environments.client, hops = new Map<string, number>()
+      env.hot.on('vite:invalidate', ({ path }) => {
+        const now = Date.now()
+        for (const [p, t] of hops) if (now - t > CASCADE_SPAN) hops.delete(p)
+        hops.set(path, now)
+        if (hops.size < CASCADE) return
+        // (each further one puts the reload off a moment, as a burst's do: it goes once, after the last)
+        if (reload) clearTimeout(reload)
+        reload = setTimeout(() => {
+          reload = null
+          const n = hops.size
+          hops.clear()
+          seen.clear()
+          assets = 0
+          env.logger.info(`whole-on-burst: ${n} modules run again one after another, the page loaded again whole`, { timestamp: true })
+          env.hot.send({ type: 'full-reload' })
+        }, SPAN)
       })
     },
     async hotUpdate({ file, modules, timestamp }) {
@@ -225,6 +253,8 @@ function wholeOnBurst(): Plugin {
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? `/${REPO}/` : '/',
   plugins: [react(), blenderBridge(), bootLook(), noDevMaps(), musicList(), wholeOnBurst()],
+  // (item 1799: fetched only as something's saved as a 3D model: found then, the server would bundle again and load the page anew under him)
+  optimizeDeps: { include: ['three/examples/jsm/exporters/GLTFExporter.js'] },
   // (the game's version, shown on the about tab: up 0.01 with every push to main, gameVersion above)
   // (and, built, each model's and picture's content hash: scene/render/assetVersions)
   define: { __GAME_VERSION__: JSON.stringify(gameVersion()), __ASSET_HASH__: JSON.stringify(command === 'build' ? assetHashes() : {}) },

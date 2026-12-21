@@ -7,14 +7,22 @@ elecMeter.glb (three's frame: y up, its front toward +z, its back on the wall at
   glass, a pale sheen in front), "ElecLed" (the pulse light, its own material: the game blinks it with the load), "ElecLatch", "ElecSeal"
   (a lead seal on its wire at the latch), "ElecConduit" (the grey pipe the cable comes down in from above, CONDUIT long), "ElecClip" (its
   saddle on the wall), "ElecOutPipe" and "ElecWallBox" (the cable's way out under it, into the wall)
-waterMeter.glb (its foot's middle on the ground at the origin, its front toward +z):
-- "WaterBox" (a small concrete box standing on the ground), "WaterBoxFloor" (its dark inside), "WaterLid" (its lid, propped open against
-  the back, its face the picture's lower half: the words cast in it), "WaterPipe" (the main through it), "WaterBody" (the brass meter on
-  the main), "WaterDial" (its face, the picture's upper half: the digits the game draws), "WaterPointer" (the red pointer, about its own
-  middle (y): the game turns it with the water that runs), "WaterRim" (the brass ring round the dial's glass)
+waterMeter.glb (item 1779: a box sunk in the earth, as a yard in Taiwan has one; the earth's level at y = 0, its middle at the origin, its
+front toward +z):
+- "WaterFrame" (the concrete box's rim, a few centimetres out of the earth, its outside on down into it a little: its top round the lid,
+  the rebate the lid lies in and the ledge under it), "WaterPit" (its walls inside, down into the earth, darker), "WaterPitFloor" (the
+  damp soil at its foot), "WaterHole" (a face over the pit at the earth's level, drawn by the game as depth only: the earth (drawn see-
+  through, after everything solid) is kept out of the pit by it, so what's under the earth's level in there is seen)
+- "WaterLid" (the blue plastic lid lying shut in the rebate, its origin on its hinge, the back edge of its top: the game swings it open
+  about its own x; one picture of its own, the game's: its top the words cast in it, its underside the ribs, its edges plain blue)
+- "WaterPipe" (the main through the pit, in at the one wall and out at the other), "WaterBodyPipe" (the brass meter's body on it),
+  "WaterBody" (its register, up to the bezel round the dial), "WaterDial" (its face, the game's picture: the wheels and the marks, a little
+  wider than the bezel's opening, its edge under it), "WaterPointer" (the red pointer, about its own middle (y): the game turns it with the
+  water that runs)
 
 Run:
     blender -b --factory-startup --python blender/meters.py -- <project path> [conduit length] [preview.png]
+(the conduit's 0.419 by default: as the electricity meter was made and is drawn (item 1715), up its wall to the top)
 """
 import math
 import os
@@ -29,7 +37,9 @@ from common import *  # noqa: E402,F403
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CONDUIT = float(argv[1]) if len(argv) > 1 else 0.9
+# (item 1779: 0.419, the length elecMeter.glb was made with and is drawn at; run again with the 0.9 it had here, the conduit came out 0.48
+# longer, up past the wall's top)
+CONDUIT = float(argv[1]) if len(argv) > 1 else 0.419
 PREVIEW = argv[2] if len(argv) > 2 else None
 
 
@@ -153,6 +163,10 @@ M = {
     "iron": pbr("WaterPipeIron", (0.38, 0.4, 0.42), rough=0.5, metal=0.6),
     "brass": pbr("WaterBrass", (0.72, 0.55, 0.25), rough=0.35, metal=1.0),
     "red": pbr("WaterPointerRed", (0.85, 0.1, 0.08), rough=0.4),
+    "pitwall": pbr("WaterPitWall", (0.25, 0.245, 0.23), rough=0.95),
+    "soil": pbr("WaterPitSoil", (0.12, 0.09, 0.065), rough=1.0),
+    "lid": pbr("WaterLidPic", (0.18, 0.42, 0.7), rough=0.6),
+    "hole": pbr("WaterHoleMask", (0.0, 0.0, 0.0), rough=1.0),
 }
 
 # =====================================================================
@@ -201,50 +215,127 @@ et = tris(elec)
 print("ELEC_TRIS", sum(et.values()), et)
 
 # =====================================================================
-# The water meter: a small concrete box standing on the ground, its lid propped open, the brass meter on the main in it
+# The water meter (item 1779, the owner's 「水表這樣很怪」 of item 1716's: a concrete box standing on the earth, its lid propped open): a
+# box sunk in the earth as a yard in Taiwan has one, only its rim a few centimetres out of it, a blue plastic lid lying shut in the rim's
+# rebate, the brass meter down in the pit under it on the main (the game swings the lid open as it's pointed at)
 # =====================================================================
-BW, BD, BH, BT = 0.42, 0.3, 0.14, 0.035
+BW, BD = 0.42, 0.3           # the box's outside, across and front to back (as item 1716's: its place and its patch of bare earth kept)
+RH = 0.035                   # its rim's top over the earth (2.6 cm at METER_K: about the gutter's curb's 2.4)
+RIM = 0.022                  # the rim's top round the lid
+WALL = 0.035                 # the wall's thickness under the lid's ledge
+LEDGE = RH - 0.015           # the ledge the lid lies on, in the rim's rebate
+SUNK = 0.02                  # the rim's outside on down into the earth: no gap at its foot from any side
+FLOOR = -0.09                # the pit's floor (12.5 cm under the rim's top)
+HOLE_Y = 0.004               # the earth's hole (WaterHole), 3 mm over the earth at METER_K (its shadow's plane at 1.5)
+LT = 0.016                   # the lid's thickness: its top 2 mm proud of the rim's, its underside 1 mm over the ledge
+ox, oz = BW / 2, BD / 2
+ux, uz = ox - RIM, oz - RIM
+ix, iz = ox - WALL, oz - WALL
 water = []
-water.append(box("WaterBoxBack", -BW / 2, BW / 2, 0.0, BH, -BD / 2, -BD / 2 + BT, M["concrete"]))
-water.append(box("WaterBoxFront", -BW / 2, BW / 2, 0.0, BH - 0.01, BD / 2 - BT, BD / 2, M["concrete"]))
-water.append(box("WaterBoxL", -BW / 2, -BW / 2 + BT, 0.0, BH, -BD / 2 + BT + 0.001, BD / 2 - BT - 0.001, M["concrete"]))
-water.append(box("WaterBoxR", BW / 2 - BT, BW / 2, 0.0, BH, -BD / 2 + BT + 0.001, BD / 2 - BT - 0.001, M["concrete"]))
-# (its inside's dark floor, 2 cm up (the ground's plane far below it))
-water.append(quad("WaterBoxFloor", [(-BW / 2 + BT, 0.02, BD / 2 - BT), (BW / 2 - BT, 0.02, BD / 2 - BT), (BW / 2 - BT, 0.02, -BD / 2 + BT),
-                                    (-BW / 2 + BT, 0.02, -BD / 2 + BT)], M["dark"]))
-# (the lid: hinged on the back wall's top edge and propped open, leaning back 12 degrees past standing; its face (toward the yard once
-# open) the picture's lower half, the words cast in it)
-LW, LD, LT = BW - 0.01, BD - 0.01, 0.018
-a = math.radians(12)
-hy0, hz0 = BH, -BD / 2
-up = (0.0, math.cos(a), -math.sin(a))
-out = (0.0, math.sin(a), math.cos(a))
 
 
-def lid_pt(x, s, n):
-    """a point on the lid: `s` up it from its hinge, `n` out of its face (toward the yard)"""
-    return (x, hy0 + s * up[1] + n * out[1], hz0 + s * up[2] + n * out[2])
+def rect(x, z, y):
+    """a rectangle's four corners round (three's frame) at height y, half `x` across and half `z` deep"""
+    return [(-x, y, -z), (x, y, -z), (x, y, z), (-x, y, z)]
 
 
-lid = hexa("WaterLid", [lid_pt(-LW / 2, 0, -LT), lid_pt(LW / 2, 0, -LT), lid_pt(LW / 2, 0, 0.0), lid_pt(-LW / 2, 0, 0.0),
-                        lid_pt(-LW / 2, LD, -LT), lid_pt(LW / 2, LD, -LT), lid_pt(LW / 2, LD, 0.0), lid_pt(-LW / 2, LD, 0.0)], M["concrete"])
-water.append(lid)
-# (its face, 2 mm out of the lid's own (its picture: the lid's iron-grey with the words); its top edge the picture's v = 0.5)
-water.append(quad("WaterLidFace", [lid_pt(-LW / 2 + 0.01, 0.01, 0.002), lid_pt(LW / 2 - 0.01, 0.01, 0.002), lid_pt(LW / 2 - 0.01, LD - 0.01, 0.002),
-                                   lid_pt(-LW / 2 + 0.01, LD - 0.01, 0.002)], M["pic"], uvs=((0, 0), (1, 0), (1, 0.5), (0, 0.5))))
-# (the main: in through the left wall, out through the right, 6 cm up; the brass meter on it, its dial looking up)
-py, pr = 0.06, 0.016
-water.append(lathe("WaterPipe", [(pr, -BW / 2 - 0.02), (pr, BW / 2 + 0.02)], 12, M["iron"], at=(0.0, py, 0.02), axis="x"))
-water.append(lathe("WaterBodyPipe", [(0.024, -0.075), (0.026, -0.06), (0.026, 0.06), (0.024, 0.075)], 12, M["brass"], at=(0.0, py, 0.02), axis="x"))
-water.append(lathe("WaterBody", [(0.03, py + 0.012), (0.05, py + 0.03), (0.05, py + 0.055)], 16, M["brass"], at=(0.0, 0.0, 0.02), cap0=False, cap1=False))
-water.append(lathe("WaterRim", [(0.05, py + 0.055), (0.052, py + 0.06), (0.042, py + 0.062)], 16, M["brass"], at=(0.0, 0.0, 0.02), cap0=False, cap1=False))
-dy = py + 0.057
-water.append(disc("WaterDial", 0.043, 16, dy, M["pic"], at=(0.0, 0.02), uv=(0.0, 0.5, 1.0, 1.0)))
-# (the pointer: a red needle 2 mm over the dial, its middle at the dial's own (the origin's x, z: the game sets it there and turns it))
+def ring_bands(name, rings, looks, mat):
+    """bands of quads between successive rectangles (`rect`s), each band's faces turned the way `looks` has it: 1 away from the middle, -1
+    toward it, 0 up. Its normals set face by face, not recalculated (the rim's an open shape: recalc_face_normals may turn it either way);
+    flat-shaded"""
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    vs = [[bm.verts.new(P(*p)) for p in r] for r in rings]
+    for k, look in enumerate(looks):
+        for i in range(4):
+            j = (i + 1) % 4
+            f = bm.faces.new((vs[k][i], vs[k][j], vs[k + 1][j], vs[k + 1][i]))
+            f.normal_update()
+            c = f.calc_center_median()
+            want = Vector((0.0, 0.0, 1.0)) if look == 0 else Vector((c.x, c.y, 0.0)).normalized() * look
+            if f.normal.dot(want) < 0:
+                f.normal_flip()
+            for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                lp[uvl].uv = uv
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(mat)
+    return o
+
+
+# (the rim: its outside from under the earth up to its top, its top round the lid, the rebate's sides down to the ledge, the ledge in to
+# the pit's walls; the pit's walls under it a mesh of their own, darker: the damp of a pit the light hardly reaches)
+water.append(ring_bands("WaterFrame", [rect(ox, oz, -SUNK), rect(ox, oz, RH), rect(ux, uz, RH), rect(ux, uz, LEDGE), rect(ix, iz, LEDGE)],
+                        [1, 0, -1, 0], M["concrete"]))
+water.append(ring_bands("WaterPit", [rect(ix, iz, LEDGE), rect(ix, iz, FLOOR - 0.01)], [-1], M["pitwall"]))
+# (its floor 1 cm over the walls' foot, 1 mm into them all round: no crack at its edge)
+water.append(quad("WaterPitFloor", [(-ix - 0.001, FLOOR, iz + 0.001), (ix + 0.001, FLOOR, iz + 0.001), (ix + 0.001, FLOOR, -iz - 0.001),
+                                    (-ix - 0.001, FLOOR, -iz - 0.001)], M["soil"]))
+# (the hole: over the pit just above the earth, 5 mm into the walls all round (inside them, unseen), so none of the earth's left at the
+# pit's sides; the game draws it as depth alone, after what's solid)
+water.append(quad("WaterHole", [(-ix - 0.005, HOLE_Y, iz + 0.005), (ix + 0.005, HOLE_Y, iz + 0.005), (ix + 0.005, HOLE_Y, -iz - 0.005),
+                                (-ix - 0.005, HOLE_Y, -iz - 0.005)], M["hole"]))
+# (the main: in at the left wall, out at the right (its ends inside them), 4.5 cm under the earth; the brass body on it, its register up
+# to the dial a centimetre over the earth, 11 mm under the shut lid: seen whole from in front over the near rim down to some 20 degrees)
+PY, DIAL_Y = -0.045, 0.0095
+water.append(lathe("WaterPipe", [(0.014, -ox + 0.012), (0.014, ox - 0.012)], 12, M["iron"], at=(0.0, PY, 0.0), axis="x", cap0=False, cap1=False))
+water.append(lathe("WaterBodyPipe", [(0.021, -0.068), (0.021, 0.068)], 12, M["brass"], at=(0.0, PY, 0.0), axis="x"))
+# (the register: from inside the body flaring out, up to its lip, the bezel's top in to its opening (r 0.040), 1.5 mm over the dial; the
+# dial under it, wider (0.046, its wall's 0.047 round it), its edge under the bezel: seen past the bezel's edge into the register only
+# from lower than some 14 degrees)
+water.append(lathe("WaterBody", [(0.018, PY), (0.041, -0.02), (0.047, DIAL_Y + 0.0005), (0.040, DIAL_Y + 0.0015)], 16, M["brass"], cap0=False, cap1=False))
+water.append(disc("WaterDial", 0.046, 16, DIAL_Y, M["pic"]))
+# (the pointer: a red needle 2 mm over the dial, its middle at the dial's own (the game turns it about its y))
 pointer = hexa("WaterPointer", [(-0.004, 0.0, 0.004), (0.004, 0.0, 0.004), (0.002, 0.0, -0.03), (-0.002, 0.0, -0.03),
                                 (-0.004, 0.002, 0.004), (0.004, 0.002, 0.004), (0.002, 0.002, -0.03), (-0.002, 0.002, -0.03)], M["red"])
-pointer.location = P(0.0, dy + 0.002, 0.02)
+pointer.location = P(0.0, DIAL_Y + 0.002, 0.0)
 water.append(pointer)
+# (the lid: a slab in the rebate, 2 mm clear of its sides, its origin on its hinge (the back edge of its top): the game turns it about its
+# own x, front up. One picture (the game's, 512 square): its top the top 0.372 x 0.252 of it laid over the picture's whole width, the back
+# (the hinge) at the picture's top, so its words read from the front; its underside, seen from the front with the lid stood up, the front
+# edge at its picture's top (x 0-236, rows 350-510); its edges a plain patch (x 300-480, rows 410-450))
+LX, LZ = ux - 0.002, 2 * (uz - 0.002)
+HINGE = (0.0, RH + 0.002, -uz + 0.002)
+TOP_ROWS = 512 * LZ / (2 * LX)
+
+
+def lid_uv(face, x, y, z):
+    """where a corner of the lid's `face` (its own frame: x across, y up from -LT to its top, z from the hinge forward) lies in its picture"""
+    if face == "top":
+        px, py = (x + LX) / (2 * LX) * 512, z / LZ * TOP_ROWS
+    elif face == "under":
+        px, py = (x + LX) / (2 * LX) * 236, 350 + (1 - z / LZ) * 160
+    else:
+        along = (x + LX) / (2 * LX) if face == "end" else z / LZ
+        px, py = 300 + along * 180, 410 + (y + LT) / LT * 40
+    return (px / 512, 1 - py / 512)
+
+
+bm = bmesh.new()
+uvl = bm.loops.layers.uv.new()
+lv = [bm.verts.new(P(*p)) for p in [(-LX, -LT, 0.0), (LX, -LT, 0.0), (LX, -LT, LZ), (-LX, -LT, LZ),
+                                     (-LX, 0.0, 0.0), (LX, 0.0, 0.0), (LX, 0.0, LZ), (-LX, 0.0, LZ)]]
+for q in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+    bm.faces.new([lv[i] for i in q])
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+for f in bm.faces:
+    n = f.normal
+    # (Blender's z is three's y; its -y three's z)
+    face = "top" if n.z > 0.9 else "under" if n.z < -0.9 else "end" if abs(n.y) > 0.9 else "side"
+    for lp in f.loops:
+        co = lp.vert.co
+        lp[uvl].uv = lid_uv(face, co.x, co.z, -co.y)
+me = bpy.data.meshes.new("WaterLid")
+bm.to_mesh(me)
+bm.free()
+lid = bpy.data.objects.new("WaterLid", me)
+bpy.context.collection.objects.link(lid)
+lid.data.materials.append(M["lid"])
+lid.location = P(*HINGE)
+water.append(lid)
 
 wroot = bpy.data.objects.new("WaterMeter", None)
 bpy.context.collection.objects.link(wroot)

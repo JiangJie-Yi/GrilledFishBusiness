@@ -48,6 +48,13 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
       expect(tipIn('【石燈籠】火柴盒', 'ja')).toBe('【石灯籠】マッチ箱')
     })
   })
+  scenario('門口石燈籠：老闆在路上（點一下自己點）、在窗前點的標籤也照語言顯示（第 1782 項）', ({ then, and }) => {
+    then('老闆在路上', () => {
+      expect(tipIn('蠟燭燒完了｜老闆正要去點・點一下：自己點', 'en')).toBe('The candle has burnt down｜Owner on his way · Click: light it yourself')
+      expect(tipIn('熄著・還能燒約 40 分鐘｜老闆正要去點・點一下：自己點', 'ja')).toBe('消えている・残り約 40 分｜店主が向かっている・クリック：自分で灯す')
+    })
+    and('老闆站在窗前點', () => { expect(tipIn('蠟燭燒完了｜老闆正在點', 'ja')).toBe('ろうそくは燃え尽きた｜店主が灯している') })
+  })
   scenario('中文介面原樣顯示，對照表沒有的也原樣', ({ then }) => {
     then('不變', () => {
       expect(tipIn('飯桶', 'zh')).toBe('飯桶')
