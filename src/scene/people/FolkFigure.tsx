@@ -56,7 +56,8 @@ import type { Mood } from './people'
 import { warmLater } from '@/scene/render/Prewarm'
 import { crownOf, puffBurst } from './angerPuffs'
 import { OVERHEAD_MARKS } from './overheadMarks'
-import { BAG_MEET, FOLD_AT, UMB_HAND, VINYL, bagSlideK, bagSwapK, furledHold, turnOverY } from '@/game/guests/rainGear'
+import { FOLD_AT, UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/rainGear'
+import { BAG_MEET, bagAside, bagHoldK, bagInK, bagOutK, bagOverAt, bagSwapAt } from '@/game/guests/bagSwap'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
 import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
@@ -125,17 +126,6 @@ export const FOLK_HAND_REST = REST
 /** (item 1431) how much higher their hands are held over the door's steps, and the hand a briefcase hangs from (their own frame); and the hand with a
  * takeaway's bag for each radian of their bow of thanks */
 const HAND_OVER = 0.03, CASE_OVER = 0.11, BAG_OVER = 0.35
-/** (item 1764's review) a takeaway's bag hung in the same hand as a briefcase, out beside it with their inks clear of each other (the hand's
- * frame): half the case across at its latches (0.031, its group 1.4 times as big: heldShapes); and on a figure of size 1 half the bag through
- * (takeout.py's KraftBag, BAG_D 0.09, its broad sides to their side: guestbar/takeoutStand's HELD_BAG_TURN; sized to the bar's units by
- * HeldKraftBag, the hand's frame 0.823 of them: fixedSizes' STAFF_SCALE) and a centimetre between, 0.0547 + 0.0122, less on a bigger one (the
- * bag's its own size, they're not). (Its second review: 0.078 all told, worked out with the case half as wide and the hand's frame 0.9, left
- * some 1 mm, their inks through each other) */
-const CASE_HALF = 0.0217, BAG_BESIDE = 0.0669
-/** (item 1764's second review) where a takeaway's bag goes from the one hand to the other as their folding umbrella comes out (the body's
- * frame): the hands side by side before them, each this far off their middle, at the height it's carried and this much further out; with a
- * briefcase in the other, that one before their middle and the bag's brought round to beside the case, where it'll hang */
-const SWAP_X = 0.03, SWAP_OUT = 0.06
 /** (item 1335) where the hands go this frame (the body's frame), worked out in these, not in two new vectors a customer a frame: each
  * customer's frame runs to its end before the next one's, and what's in them is copied out (onto the hands, into SIP_FROM), never kept.
  * Not REST's own: roundFront writes into these while it reads REST */
@@ -311,6 +301,8 @@ const SIP_ARC = 0.03
 const SIP_HOLD = 0.035
 /** where the group of what's held sits in the hand (its JSX); item 1336: let down in it by the sip's `slip` while it's by the bar */
 const HELD_Y = 0.02
+/** where the hand carries what it holds by their side (the body's frame), unless it's told (`heldAt`) */
+const HELD_AT = new THREE.Vector3(-0.22, 0.34, 0.2)
 const HF_BOX = new THREE.Box3()
 const HF_M = new THREE.Matrix4()
 const HF_V = new THREE.Vector3()
@@ -688,7 +680,7 @@ const COAT_AT = {
 // are), shaken down twice (COAT_SHAKE: the jolt's lift and its snap), and up to the rack's hook by its hood's loop, both hands at it (COAT_LOOP
 // either side), lifted over the peg first (COAT_LIFT); hung there, left to it
 const COAT_HELD = 0.6, COAT_OUT = 0.33, COAT_SHAKE = 0.05, COAT_LOOP = 0.035, COAT_LIFT = 0.045
-const GEAR_V = new THREE.Vector3(), SWAP_V = new THREE.Vector3(), HOOK_V = new THREE.Vector3(), HOOK_Q = new THREE.Quaternion(), BODY_Q = new THREE.Quaternion()
+const GEAR_V = new THREE.Vector3(), HOOK_V = new THREE.Vector3(), HOOK_Q = new THREE.Quaternion(), BODY_Q = new THREE.Quaternion()
 const COAT_FACING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
 // (item 1686) a typhoon's gust pulling the umbrella: the hand holding it pulled up (BLOW_UP) and the way the wind goes (BLOW_OUT), shaken as its
 // cloth flaps (BLOW_SHAKE); the other hand up to the shaft just under it (BLOW_UNDER below it, BLOW_IN nearer their middle); the umbrella
@@ -2395,7 +2387,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // (item 1431: up with their bow of thanks, a takeaway's bag in it)
       // (item 1565: nor while it's at their chopsticks or the tissue: wiping their mouth with a drink by them, the right hand stayed here and
       // the left went up to the mouth alone, empty)
-      if (held && !eating && !sipping && !pb && !rb && !chopMove && poseNow !== 'Wipe') { if (heldAt) lp.copy(heldAt); else lp.set(-0.22, 0.34, 0.2); lp.y += BAG_OVER * thanks; lr = -0.3 }
+      if (held && !eating && !sipping && !pb && !rb && !chopMove && poseNow !== 'Wipe') { lp.copy(heldAt ?? HELD_AT); lp.y += BAG_OVER * thanks; lr = -0.3 }
       // (item 1529: the actions' hands (game/guests/motion's mix) over where they'd be, in from there and back to it: after the drink's place
       // by their side (`held`: item 1526's hands together for their food, the left hand kept there, the right alone at their chest, 53 cm
       // apart, tests/e2e/_gasshonum1526); before what's still to come over them (a reach over the till, the rain things, drawn in squeezing past)
@@ -2441,28 +2433,24 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       if (heldRef.current) heldRef.current.visible = !!held && (heldShown ? heldShown() : true)
       // (item 1764's review: a takeaway's bag over to the other hand while an umbrella's in this one (both had been in handL: the bag went up by
       // their head with it, and was hidden for it), carried there as it is here; back as the umbrella's put away. With a briefcase in that hand
-      // too, hung beside it, out from it (CASE_HALF, BAG_BESIDE), not through it)
-      // (its second review: handed over while the folding one's still coming out of their bag (game/guests/rainGear's bagSwapK, the beat's clock
-      // `ga.swap`): both hands in together before them, the bag from the one to the other there where it hangs, then slid to its place under
-      // the hand it's in (beside the briefcase, the hands met so: it's there already); the hand it left waits there for the umbrella. It had
-      // gone from their one side to the other in a frame, as the umbrella came out)
+      // too, hung beside it (bagAside), not through it)
+      // (its second and third reviews: handed over before they look for a folding one (game/guests/bagSwap, the beat's clock `ga.swap`), the
+      // hands put where that says outright (`swapK`, below): the bag where it was as it changes hands, never through them)
+      let swapK = 0
       {
         const carried = !!ga && !ga.pose.inStand && !!held && !!heldRef.current?.visible, st = carried ? ga!.swap : undefined
-        const k = st !== undefined ? bagSwapK(st) : 0
-        const bagOver = carried && (ga!.umb >= 0 || (st !== undefined && st >= BAG_MEET))
-        const h = bagOver ? fig.handR : fig.handL
-        // (its place under the hand it's in; and where the hand it leaves is from the other as they meet)
-        const beside = spec.briefcase ? CASE_HALF + BAG_BESIDE / spec.size : 0, met = spec.briefcase ? beside : -2 * SWAP_X
+        const swapping = st !== undefined && st < FOLD_AT, over = carried && (swapping ? st >= BAG_MEET : ga!.umb >= 0)
+        const at = heldAt ?? HELD_AT
+        let across = over ? -bagAside(spec.briefcase, spec.size) : 0
+        if (swapping) {
+          swapK = bagHoldK(st)
+          across = bagSwapAt(st, lp, rp, at, REST.L, spec.briefcase, spec.size)
+          if (over) { lr = -0.3 * (1 - bagOutK(st)); rr = -0.3 } else rr += (-0.3 - rr) * bagInK(st)
+        } else if (over) { bagOverAt(rp, at, spec.briefcase); rp.y += BAG_OVER * thanks; rr = -0.3 }
+        const h = over ? fig.handR : fig.handL
         if (heldRef.current && h) {
           if (heldRef.current.parent !== h) h.add(heldRef.current)
-          heldRef.current.position.x = !bagOver ? 0 : st !== undefined && st < FOLD_AT ? met + (beside - met) * bagSlideK(st) : beside
-        }
-        if (bagOver) { if (heldAt) rp.set(-heldAt.x, heldAt.y, heldAt.z); else rp.set(0.22, 0.34, 0.2); rp.y += BAG_OVER * thanks; rr = -0.3 }
-        if (st !== undefined && st < FOLD_AT) {
-          const y = heldAt?.y ?? 0.34, z = (heldAt?.z ?? 0.2) + SWAP_OUT, x = spec.briefcase ? 0 : SWAP_X
-          lp.lerp(SWAP_V.set(x + met, y, z), st >= BAG_MEET ? 1 : k)
-          rp.lerp(SWAP_V.set(x, y, z), k)
-          rr += (-0.3 - rr) * k
+          heldRef.current.position.x = across
         }
       }
       // (item 623, part three: an umbrella at the door: up by the head open, at the shoulder furled and turned over, shaken, out to the stand
@@ -2543,7 +2531,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         fig.body.worldToLocal(GEAR_V.copy(ga.door.at))
         if (ga.door.left) { rp.lerp(GEAR_V, ga.door.k); rr = -0.5 * ga.door.k } else { lp.lerp(GEAR_V, ga.door.k); lr = -0.5 * ga.door.k }
       }
-      const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose || (ga.shoe?.k ?? 0) > 0 || onPull)
+      const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose || (ga.shoe?.k ?? 0) > 0 || onPull || swapK > 0)
       // (item 1146: and on the pull closely as it runs: at 16 a second the hand fell behind it)
       // (item 1332: and closely with what they read, the right hand closer still on a page it's turning)
       // (item 1332: the right hand close on its place turning a page, and opening it or shutting it (its corner swung over in an arc: behind it, the
@@ -2553,9 +2541,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // (item 1356: and closely on a reach over the till's counter: their hand on the change tray as they pushed it (a tenth of a second at x1)
       // went a good way behind it at 10 a second; item 1382: up over the till's partition and down to the tray behind it, it'd cut the corner)
       const tillHand = (reachOut?.() ?? 0) > 0 && !!reachAt?.()
-      const kL = Math.max(grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
+      // (item 1764: and each on its place outright handing a takeaway's bag over (swapK): easing after them, they weren't there yet as it changed)
+      const kL = Math.max(swapK, grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
         follow(dt, tillHand ? 30 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
-      const kR = follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10)
+      const kR = Math.max(swapK, follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does
       // squeezing past (whoever moves them says which, on their group: tuckL / tuckR); coming in by the cats' stand at the door, the passage
       // narrower than their arms, their hands went 13 to 19 cm into it)

@@ -1,11 +1,11 @@
 // (item 1764, the owner's 「下雨天人在外面應該要撐傘」) The shop's own umbrella over the shoulder of one of its people out before the shop in
 // the rain: the stock keeper out to the bins at the front, the owner out to light the stone lantern and to the cats at the door. Taken up furled
-// from beside the door as they come out past it, opened as they head out from under the eave (all the way by its edge), furled as they come
-// back under it, put back as they step in: by where they are and the rain (game/staff/rainTrip), never by what they're out for, the same for
+// from beside the door as they come out past it, opened as they head out from under the eave (all the way as they pass its edge), furled as they
+// come back under it, put back as they step in: by where they are and the rain (game/staff/rainTrip), never by what they're out for, the same for
 // every figure it's on (StaffFigure's stock keeper, guestbar/ownerWalker's and staff/Boss's owner).
 //
 // Their hands are at what they're out for (a bag and a bin's lid, the match and the box, a cat's dish), so it rests on the shoulder: its rod
-// up by the left of the head from a grip on the shoulder's top, its canopy over the crown and a little behind (SHOULDER). Opened by growing
+// up from behind the left one, leant in over the head, its canopy over all of them (SHOULDER). Opened by growing
 // about its tip, not by its ribs swinging out from the rod as a customer's does (rainGear3D's canopyScale): its rod's beside the head, and a
 // canopy part open hangs its rim down round the rod, through the head; grown about its tip it's the open canopy's own cone at every size, over
 // the head. Leant back as they stoop, by most of the stoop (kept off what's before them), and further back, drawn in a little, while a hand's
@@ -27,15 +27,19 @@ import { OUT_RAIN, brollyStep, newBrolly, roomAt, type Brolly, type BrollyAt, ty
 
 /**
  * Where it rests in the figures' own frame (boss.py's base shape, every one of them alike: the head's crown at 1.06, its sides ±0.27, the ears
- * out to 0.303, the shoulders' tops at 0.55): its grip (the rod's root, over its crook) on the left shoulder's top, how far its rod's leant
- * back and out, and how big it's drawn against the bar's units (the shop's own big one, half again as big as a customer's: at their size its
- * canopy reached no higher than the crown from the shoulder). The left: the right hand hoists the bag up at the side into the dumpster
- * (game/staff/binRound's SIDE_AT), and going out of the door the bamboo's on the right. On the meshes (kasatate.glb's rod and canopy against
- * crewStock.glb's and boss.glb's every triangle, the figures' units, leant back 0.15 to BACK_MOST and open 0.1 to 1): the rod 0.039 at the
- * nearest off the left ear and arm, the canopy 0.073 off the stock keeper's hair and 0.044 off the owner's tenugui (0.025 with the grip at
- * 0.52, part open); nothing of it in either.
+ * out to 0.303, the shoulders' tops at 0.55): its grip (the rod's root, over its crook) behind the left shoulder's top, how far its rod's leant
+ * back (less than 0: forward) and out (less than 0: in over the head), and how big it's drawn against the bar's units (the shop's own big one,
+ * 1.6 times a customer's: at their size its canopy reached no higher than the crown from the shoulder). The left: the right hand hoists the bag
+ * up at the side into the dumpster (game/staff/binRound's SIDE_AT), and going out of the door the bamboo's on the right. From right above, all
+ * of the head's under it (99.5% of the owner's) and 97 to 99% of the body. (Its shots: before the shoulder and leant out from the head, half
+ * again as big as a customer's, its middle was 0.4 out to their left, a tenth of the head and a quarter of the body out in the rain.) On the
+ * meshes (kasatate.glb's rod and canopy against crewStock.glb's and boss.glb's every triangle, the left arm swung to and fro with their step as
+ * well, the figures' units, leant from here back to BACK_MOST and open 0.1 to 1): the rod 0.049 at the nearest, off the headband, the canopy
+ * 0.084 off the stock keeper's hair and 0.054 off the owner's tenugui; nothing of it in either.
  */
-const SHOULDER = { grip: [-0.32, 0.54, 0.1] as const, back: 0.15, out: 0.1, size: 1.5 } as const
+const SHOULDER = { grip: [-0.38, 0.58, -0.14] as const, back: -0.16, out: -0.12, size: 1.6 } as const
+/** its rim's from its tip, open: how far, and how far down from level (radians): leant that far over, its low side reaches furthest out */
+const RIM = Math.hypot(OPEN_R, OPEN_DROP), RIM_DOWN = Math.atan2(OPEN_DROP, OPEN_R)
 /** how much of their body's lean forward it's leant back by (stooping to a bin, a cat's dish: kept from tipping into what's before them); as
  * far back as it goes; how high (the figure's frame) a hand's held to be up over the head */
 const LEVEL = 0.75, BACK_MOST = 0.9, RAISED = 0.9
@@ -192,8 +196,8 @@ export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carri
     if (b.held || AT.z > 0) {
       if (b.held && now - measured.current > PROPS_MS) { measured.current = now; measureProps(door, INV, u.props) }
       TIP.set(0, ROD_TIP, 0).applyEuler(tilt.rotation).multiply(anchor.scale).add(anchor.position).applyMatrix4(F).applyMatrix4(INV)
-      const reach = (OPEN_R + OPEN_DROP * Math.sin(back)) * SHOULDER.size
-      room = roomAt(TIP.x, TIP.z, TIP.y - Math.hypot(OPEN_R, OPEN_DROP) * SHOULDER.size, TIP.y, reach, b.held ? u.props : NONE)
+      const reach = RIM * Math.cos(Math.max(0, RIM_DOWN - Math.hypot(back, SHOULDER.out))) * SHOULDER.size
+      room = roomAt(TIP.x, TIP.z, TIP.y - RIM * SHOULDER.size, TIP.y, reach, b.held ? u.props : NONE)
     }
     const was = b.held
     at.x = AT.x; at.y = AT.y; at.z = AT.z; at.rain = OUT_RAIN.k; at.room = room; at.overhead = overhead
