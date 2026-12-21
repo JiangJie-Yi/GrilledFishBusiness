@@ -13,7 +13,7 @@ import { OWNER_WAY, floorHands, ownerTurn, ownerWay } from '@/shops/grill/staff/
 import { getEdit, subscribeEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staffWayOut, inKitchen, BAR_GATES, gateOf, inGenkan, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_DROP, LAY, roomOf, type Counter,
-  doorAt, doorOf, DOOR_LANE, genkanY } from '@/shops/grill/bar'
+  doorAt, doorOf, DOOR_LANE, genkanY, storeOf } from '@/shops/grill/bar'
 import { measureWall, type WallKeep } from '@/shops/grill/guestbar/aisle'
 import { skirtWall, threadPost } from '@/game/staff/roomyWay'
 import { whenWarm } from '@/scene/render/Prewarm'
@@ -321,6 +321,9 @@ const CAT_STEP = 0.05, CAT_FINE = 4
 /** (item 1646) his way out of the first gate onto the aisle and along it to the door (and back), its corner cut this far back from it either way (the
  * bar's units): facing the bench across the aisle as he turned, his hands drawn in before him (0.58 before his middle) reached its arm, 0.48 off */
 const CORNER_CUT = 0.175
+/** (item 1811) where he stands in the stock room for a new candle: how far in from its doorway's wall, at its doorway's middle (the bar's units): square to the
+ * supplies' stack in its near corner (its front 0.87 in, his reach 0.31), 0.48 along from the stock keeper at his own place */
+const STORE_IN = 0.42
 /** (item 1646) on from the aisle in to the door's way, how far his way's kept off the shoe cupboard as it's measured (the bar's units; aisle's
  * measureWall under its top, BOSS_WALL's: its doors shut; his way round it as asked and 0.002 more round a corner 0.234 out of the doorway's middle
  * toward the north wall, 0.052 toward the street, its doors' faces 0.24 and their end 0.051 as tests/e2e/_dump1646.mjs has them): straight on from
@@ -1051,6 +1054,29 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const outside = fine.map(({ v, y }) => { const q = fromBar(v); return q.setY(floorAt(q) + y * GRILL_SCALE) })
       return [...inside, ...outside]
     }
+    // (item 1811, the owner's 「要換記得要去儲藏室拿」) to the stock room for a new candle: across the kitchen and out by the side counter's gate (on its lane:
+    // staff/ownerWay's), straight over the aisle in at its doorway, the two face each other; and from there out again, round by the aisles on the shop's map
+    // (all that's there, the customers sat at the bar kept off; no map yet: along the aisles' lines) onto his way out to the lantern (BOSS_BED.cat's) where
+    // that's turned along the first counter's aisle to the door
+    BOSS_BED.store = (fromGrill) => {
+      const g = ref.current, route = KITCHEN_ROUTE.route, cs = GRILL_COUNTERS, c0 = cs[0], c1 = cs[1], sto = storeOf(cs)
+      if (!g || !route || !c1 || !BAR_GATES[1] || !sto) return null
+      g.updateWorldMatrix(true, false)
+      const onFloor = (v: THREE.Vector3) => { const q = fromBar(v); return q.setY(floorAt(q)) }
+      const world = (v: THREE.Vector3) => g.localToWorld(onFloor(v)), barOf = (w: THREE.Vector3) => toBar(g.worldToLocal(w.clone())).setY(0)
+      const front = sto.at(sto.mid, -0.42).setY(0), door = sto.at(sto.mid, 0.1).setY(0), stand = sto.at(sto.mid, STORE_IN).setY(0)
+      const g1 = gateOf(c1, BAR_GATES[1]).mid.setY(0), in1 = g1.clone().addScaledVector(c1.lay, 0.45), out1 = g1.clone().addScaledVector(c1.lay, -0.5)
+      const from = toBar(fromGrill).setY(0), to = ownerWay([from, ...route(from, in1).slice(1), g1, out1, front])
+      // (his hands nothing to do with a way he took by the first gate)
+      OWNER_WAY.hands = null
+      const out0 = gateOf(c0, BAR_GATES[0]).mid.setY(0).addScaledVector(c0.lay, -0.5)
+      const line = c0.at.clone().addScaledVector(c0.along, out0.sub(c0.at).dot(c0.along)).addScaledVector(c0.lay, -aisleOf(c0)).setY(0)
+      const onto = line.addScaledVector(doorOf(cs).setY(0).sub(line).normalize(), CORNER_CUT)
+      const across = roomWay(world(front), world(onto), seatedNow(world))
+      const aisle1 = c1.at.clone().addScaledVector(c1.along, front.clone().sub(c1.at).dot(c1.along)).addScaledVector(c1.lay, -aisleOf(c1)).setY(0)
+      const round = across ? across.slice(1).map(barOf) : [aisle1, aisleCornerOf(cs, c1).setY(0), onto]
+      return { to: [fromGrill.clone(), ...to.slice(1).map(onFloor), onFloor(door), onFloor(stand)], on: [stand, door, front, ...round].map(onFloor) }
+    }
     if (import.meta.env.DEV) Object.assign(window, { __bossWay: { roomWay, map: () => shopMap, walk: () => walk, seated: SEATED_WAY, folkNow, seatedNow: () => seatedNow((v) => (ref.current ? ref.current.localToWorld(fromBar(v).setY(0)) : null)) } })
     BOSS_BED.home = (fromGrill, toGrill) => {
       const route = KITCHEN_ROUTE.route
@@ -1169,7 +1195,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       else OWNER_WAY.hands = null
       return path ? [fromGrill.clone(), ...path.slice(1).map(onFloor)] : null
     }
-    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.round = null; BOSS_BED.handsTaken = null; BOSS_BED.route = null; BOSS_BED.till = null; BOSS_BED.cat = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
+    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.round = null; BOSS_BED.handsTaken = null; BOSS_BED.route = null; BOSS_BED.till = null; BOSS_BED.cat = null; BOSS_BED.store = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
   }, [scene])
   return <group ref={ref} />
 })

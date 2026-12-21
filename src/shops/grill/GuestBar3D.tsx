@@ -189,7 +189,7 @@ import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { COUNTER, Register } from './guestbar/register'
-import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, STOCKER_KEY, LANE_TAKEN, BOSS_KEY, BOSS_AT, SITTER_KEY, crewKey, visitorKey, onWay, wayOf } from './guestbar/walking'
+import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, STOCKER_KEY, LANE_TAKEN, ownerInLane, BOSS_KEY, BOSS_AT, SITTER_KEY, crewKey, visitorKey, onWay, wayOf } from './guestbar/walking'
 import { firstThrough, offDoor, offWall, roomAtDoor, staffThrough } from './guestbar/crowd'
 import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeBy, squeezeOf, squeezePath, wallClear } from './guestbar/aisle'
 import { Part } from './guestbar/part'
@@ -214,6 +214,7 @@ import { tidiedUp } from './staff/closedTalk'
 import { DISHES } from '@/data/menu'
 import { OWNER_WAY, ownerSolids, ownerWay } from './staff/ownerWay'
 import { Entrance } from './guestbar/entrance'
+import { LANTERN_WALKER } from './guestbar/candleParts'
 import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { holdsStool } from '@/game/guests/stoolHold'
@@ -1964,11 +1965,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * wide). The stock keeper needn't be at his place: once it's theirs he takes no new chore on, done with the one he's at he's back at his
    * place and steps aside, and they stand before the doorway till he has (kitWait). (Set off only once he was at his place with nothing on,
    * in a busy shop he hardly ever was: broken glass lay 99 s and more with no one going for the broom) */
-  const kitLaneFree = (wi: number) => !waiters.current.some((x, i) => i !== wi && x.inLane)
+  // (item 1811: nor with the owner in its doorway, for a candle)
+  const kitLaneFree = (wi: number) => !waiters.current.some((x, i) => i !== wi && x.inLane) && !ownerInLane()
   /** (item 1304) a set on the stand free to set off for (its index); -1 none, or not now */
   const kitFree = (wi: number) => (kitLaneFree(wi) ? SWEEP_KIT.by.findIndex((b, k) => b === null && !SWEEP_KIT.out[k]) : -1)
   /** (item 1304) the stock keeper stood out of the lane's way (or not about) */
-  const kitClear = () => performance.now() - STORE_PASS.at > 400 || STORE_PASS.clear
+  const kitClear = () => (performance.now() - STORE_PASS.at > 400 || STORE_PASS.clear) && !ownerInLane()
   /** (item 1407, the owner's 「這裡放掛勾，掛幾條抹布，都從這拿，有需要洗滌再從流理台洗完再拿回來晾乾」) whether a floor server has a cloth of their own */
   const ragLeft = (wi: number) => clothOf(CLOTHS.list, wi, 'table') >= 0
   /** (item 1407) one theirs without their going for it: at their place with the doors open already (the time skipped over), the hooks moved out of the lane
@@ -7179,6 +7181,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (b?.parent && b.visible) { const p = frame.current.worldToLocal(b.getWorldPosition(BOSS_AT)); addFolk(c, BOSS_KEY, p.x, p.z, false, late) }
         else if (b && !b.parent) bossMover.current = null
       }
+      // (item 1811: and on his round out to the stone lantern, now by way of the stock room and the aisles: they step round him, he keeps to his way)
+      const lanternBoss = COMMUTERS.get(LANTERN_WALKER)
+      if (lanternBoss && frame.current) { const p = frame.current.worldToLocal(BOSS_AT.copy(lanternBoss.p)); addFolk(c, BOSS_KEY, p.x, p.z, false, late) }
       // (and those waiting on the bench, on their way to it, sat there or on their way out: they keep to their way, the rest step round them
       // (item 193: going by in the aisle, customers walked through one stood before their place on it))
       // (on their way in or out they step aside as everyone walking does (item 414: one on their way in to the bench and one on their way out
@@ -9215,7 +9220,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
       }
       if (lane) STORE_PASS.until = performance.now() + 600
-      LANE_TAKEN.on = taken
+      LANE_TAKEN.staff = taken
+      LANE_TAKEN.on = taken || ownerInLane()
       STORE_STATE.walk = push
       STORE_STATE.walkDir = dir
     }

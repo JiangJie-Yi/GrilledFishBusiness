@@ -472,6 +472,11 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
    * they are (`groundW`: the earth's height under a point of the world's, the stepping stone's where it's on it), the grill's frame; null with
    * no way across the kitchen yet (Roasting's BossBedWays) */
   cat: null as ((fromGrill: THREE.Vector3, standW: THREE.Vector3, groundW: ((w: THREE.Vector3) => number) | null) => THREE.Vector3[] | null) | null,
+  /** (item 1811) his way to the stock room for a new candle for the stone lantern, from where he is (the grill's frame): out by the side counter's gate and
+   * straight over the aisle in at its doorway, to where he stands just inside it at the supplies' stack (`to`; its last three points before the doorway,
+   * in it, and that spot); and from there out again and round by the aisles to his way out to the lantern along the first counter's (`on`: its first three
+   * points that spot, in the doorway, before it; its last on BOSS_BED.cat's way), all on the floors; null with no stock room or no way yet (BossBedWays) */
+  store: null as ((fromGrill: THREE.Vector3) => { to: THREE.Vector3[]; on: THREE.Vector3[] } | null) | null,
   /** when the player last came to his fire (the hearth's view, the shop shut: they'll be cooking by hand with him), performance.now() */
   callAt: -1,
   /** (item 1364, the owner's 「折好的被子改成抱著走」) and of a morning, folded, how far he's taken it up in his arms (`held`, game/bossStamina's
@@ -928,7 +933,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 // (item 1052: its window open or shut (the player's click) and how far it's slid open (0 shut .. 1), eased (storeRoom's StoreWindow))
 // (item 1304: `walk` and `walkDir` the same for one of the floor's staff going through for the sweeping things (GuestBar3D's, set each
 // frame as the stocker sets his))
-export const STORE_STATE = { passing: 0, push: 0, dir: 1, win: false, winK: 0, walk: 0, walkDir: 1 }
+// (item 1811: `owner` and `ownerDir` for the owner going through it for a candle: when he was last in it (performance.now(), lanternRound's))
+export const STORE_STATE = { passing: 0, push: 0, dir: 1, win: false, winK: 0, walk: 0, walkDir: 1, owner: -1e9, ownerDir: 1 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __storeState?: typeof STORE_STATE }).__storeState = STORE_STATE
 /**
  * (item 1304, the owner's 「角落會放一些掃地用具，給需要的人使用」, a red ring in the stock room's empty far corner by its lamp) the sweeping
@@ -985,7 +991,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * milliseconds: kept while one holds it, one at a time (GuestBar3D's): the stock keeper takes no new chore on meanwhile); the stock keeper
  * (guestbar/stocker, each frame he's about: `at`) stood out of their way (`clear`: back at his place and stepped aside to the doorway's near
  * side; they wait before the doorway till he is); not about this last while (no stock keeper on), as if so */
-export const STORE_PASS = keep(import.meta.hot, 'STORE_PASS', { until: 0, clear: true, at: 0 })
+// (item 1811: the owner in for a new candle for the stone lantern (guestbar/lanternRound) goes no further than just inside the doorway: the stock keeper
+// needn't step aside for him, only stay further in at his own place, or be out past his spot on the aisle (`stay`), and take no new chore on (`boss`: till
+// when, as `until`))
+export const STORE_PASS = keep(import.meta.hot, 'STORE_PASS', { until: 0, clear: true, at: 0, stay: true, boss: 0 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __storePass?: typeof STORE_PASS }).__storePass = STORE_PASS
 /** where each fridge's doors are in the world (DiningRoom keeps it): its sounds heard from there */
 export const FRIDGE_AT = [new THREE.Vector3(), new THREE.Vector3()]

@@ -628,7 +628,8 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
     const st = STORE_STATE as typeof STORE_STATE & { v?: number; a?: number; draft?: number; dv?: number; air?: number[]; av?: number[] }
     // (item 1028: the way they're going through: into the room, or out to the shop (its push the other way round, the cloth bent toward the shop))
     // (item 1304: or one of the floor's staff going through for the sweeping things)
-    const want = st.passing > 0 ? st.dir : st.walk > 0 ? st.walkDir : 0
+    // (item 1811: or the owner, for a candle)
+    const want = st.passing > 0 ? st.dir : st.walk > 0 ? st.walkDir : performance.now() - st.owner < 120 ? st.ownerDir : 0
     st.v = ((st.v ?? 0) + ((want - st.push) * 60 - (st.v ?? 0) * 9) * dt)
     st.push += st.v * dt
     // (item 1052: the window open, the air through the room and out at the doorway: the noren stirred toward the shop by the street's gusts
