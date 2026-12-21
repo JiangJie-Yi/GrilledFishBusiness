@@ -9,6 +9,7 @@ import { VERSION, versionText } from '@/data/credits'
 import { panelSound } from '@/ui/kit/uiSound'
 import { PathLegend } from './PathLegend'
 import { ADMIN_URL } from '@/scene/interact/toolPage'
+import { exportSelected, exportShop } from './exportModel'
 import { discardEdit, dissolveGroup, frameSelected, freezeSelected, getCharHidden, hideSelected, isDirty, makeGroup, playGame, redo, resetAll, saveEdit,
   resetAllPivots, resetPivot, select, selectedName, setCharHidden, setGrid, setPaths, setShade, SHADES, showHidden, subscribeEdit, undo, useEditSel } from '@/shops/grill/edit'
 
@@ -66,6 +67,9 @@ export const EditorShell = memo(function EditorShell({ lang }: { lang: Lang }) {
     { name: T.menuFile, items: [
       { label: T.save, keys: 'Ctrl+S', run: saveEdit },
       { label: T.discard, run: discardEdit, off: !dirty },
+      'gap',
+      { label: T.exportSel, run: () => { void exportSelected() }, off: !st.selected },
+      { label: T.exportShop, run: () => { void exportShop() } },
       'gap',
       { label: T.resetAll, run: () => { if (window.confirm(T.resetAllAsk)) resetAll() } },
       'gap',

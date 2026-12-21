@@ -1724,7 +1724,7 @@ function leave(text: string) {
   toast(text, 'plain')
 }
 /** what a piece or a group is called, in the panel's language */
-const nameOf = (id: string) => (state.groups[id] ? pieceName(state.groups[id].name, lang) : registry.get(id) ? pieceName(registry.get(id)!.label, lang) : id)
+export const nameOf = (id: string) => (state.groups[id] ? pieceName(state.groups[id].name, lang) : registry.get(id) ? pieceName(registry.get(id)!.label, lang) : id)
 /** what's chosen, by name in the panel's language (the editor's status line), or null */
 export const selectedName = () => (state.selected ? nameOf(state.selected) : null)
 /**
@@ -1830,7 +1830,7 @@ export function toggleEdit() {
 let toastEl: HTMLDivElement | null = null
 let toastTimer = 0
 /** one notice at a time: a new one takes the old one's place at once (never two over each other) */
-function toast(text: string, kind: 'warn' | 'edit' | 'plain' = 'warn') {
+export function toast(text: string, kind: 'warn' | 'edit' | 'plain' = 'warn', stay = kind === 'edit' ? 2400 : 1800) {
   if (typeof document === 'undefined') return
   window.clearTimeout(toastTimer)
   toastEl?.remove()
@@ -1844,7 +1844,7 @@ function toast(text: string, kind: 'warn' | 'edit' | 'plain' = 'warn') {
   el.style.cssText = `position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:9999;${look};font:15px sans-serif;padding:9px 18px;border-radius:8px;pointer-events:none;white-space:nowrap`
   document.body.appendChild(el)
   toastEl = el
-  toastTimer = window.setTimeout(() => { if (toastEl === el) { el.remove(); toastEl = null } }, kind === 'edit' ? 2400 : 1800)
+  toastTimer = window.setTimeout(() => { if (toastEl === el) { el.remove(); toastEl = null } }, stay)
 }
 /**
  * Each piece's position is stored in its parent's own frame, which is turned a different way for different pieces; the panel shows it in the
@@ -2571,6 +2571,8 @@ function panel() {
       mk(T().ungroup, T().ungroupTip, () => dissolveGroup()),
       mk(T().rename, T().renameTip, () => { const g = state.selected ? state.groups[state.selected] : null; if (g) { const n = window.prompt(T().renamePrompt, g.name); if (n) renameGroup(state.selected!, n) } }),
       mk(T().undo, 'Ctrl+Z', undo), mk(T().redo, 'Ctrl+Y', redo),
+      // (item 1799: what's chosen saved as a 3D model, or the whole shop)
+      mk(T().exportGlb, T().exportGlbTip, () => { void import('./editor/exportModel').then((m) => m.exportNow()) }),
       mk(T().resetAll, T().resetAllTip, () => { if (window.confirm(T().resetAllAsk)) resetAll() }, 'warn'),
       // (the editor never leaves editing: it saves and discards where it is (item 178))
       TOOL_PAGE ? mk(T().discard, T().discardTip, discardEdit) : mk(T().cancel, T().cancelTip, () => cancelEdit()),

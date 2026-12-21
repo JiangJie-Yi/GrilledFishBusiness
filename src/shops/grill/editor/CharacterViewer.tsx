@@ -21,6 +21,7 @@ import type { CrewFace } from '@/scene/people/faceSheet'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { Glyph } from '@/ui/art/GameIcons'
 import { getCharHidden, onCharHidden, setCharHidden, toggleEdit } from '@/shops/grill/edit'
+import { exportFigure, setExportStand } from './exportModel'
 
 type Entry = { key: string; zh: string; ja: string; en: string; group: 'boss' | 'staff' | 'guest'; role?: Role; female?: boolean; kind?: GuestKind }
 const ENTRIES: Entry[] = [
@@ -94,6 +95,9 @@ function Fitted({ children, onStats, spin, look, normals }: { children: React.Re
   const was = useRef({ h: 0, n: 0 })
   const camera = useThree((t) => t.camera) as THREE.PerspectiveCamera
   const controls = useThree((t) => t.controls) as unknown as { target: THREE.Vector3; update: () => void; minDistance: number; maxDistance: number } | null
+  // (item 1799: what's on the stand, for the export)
+  const scene = useThree((t) => t.scene), gl = useThree((t) => t.gl)
+  useEffect(() => setExportStand({ scene, gl, figure: () => inner.current }), [scene, gl])
   useFrame((_, dt) => {
     const o = outer.current, g = inner.current
     if (!o || !g) return
@@ -432,6 +436,9 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
           {tl(lang, `三角面 ${stats.tris.toLocaleString()}（描線 ${stats.ink.toLocaleString()}）・繪製 ${stats.draws} 次`, `三角形 ${stats.tris.toLocaleString()}（線 ${stats.ink.toLocaleString()}）・描画 ${stats.draws} 回`, `${stats.tris.toLocaleString()} tris (ink ${stats.ink.toLocaleString()}) · ${stats.draws} draws`)}
         </div>
         <div className="char-view-tools">
+          {/* (item 1799: the figure saved as a 3D model, posed as it is now, in its own materials: the look put back to them first) */}
+          <button type="button" title={tl(lang, '把這個角色現在的姿勢存成 .glb，Blender 等 3D 軟體都能開', '今のポーズのまま .glb に保存します（Blender などで開けます）', 'Save this character, posed as it is now, as a .glb for Blender and other 3D programs')}
+            onClick={() => { setLook('as'); window.setTimeout(() => { void exportFigure(`${name}${e.kind ? ` ${gid}` : ''}`) }, look === 'as' ? 0 : 120) }}>{tl(lang, '匯出 3D', '3D 書き出し', 'Export 3D')}</button>
           <button type="button" className={spin ? 'is-on' : ''} onClick={() => setSpin((v) => !v)}>{tl(lang, '旋轉', '回転', 'Spin')}</button>
           {e.group !== 'boss' && <button type="button" className={walk ? 'is-on' : ''} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
           {e.group === 'guest' && <button type="button" onClick={() => setPick((p) => ({ ...p, n: p.n + 1 }))}>{tl(lang, '換一位', '別の人', 'Another')}</button>}
