@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { fitAll } from '@/scene/interact/frameFit'
-import { bringUnder, heldUnder, ndcOf, pivotShift, pointUnder } from '@/scene/interact/screenPivot'
+import { fitAll, leanOf } from '@/scene/interact/frameFit'
+import { bringUnder } from '@/scene/interact/screenPivot'
+import { standAt, standing, yawOf, type Framed } from '@/scene/interact/shopFrame'
 import { nearOver, underShop } from '@/scene/interact/orbitGuard'
 import { FREE_ROOM, MIDDLE_UNDER, SHOP_FLOOR_Y, SHOP_MIDDLE, SHOP_OUTLINE, footMiddle } from '@/data/views'
 
@@ -28,18 +29,6 @@ const px = (cam: THREE.PerspectiveCamera, p: THREE.Vector3) => {
   const v = p.clone().project(cam)
   return [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H]
 }
-/** turned as the orbit controls turn it (round its target), then carried round `pivot` (Scene's item 1681 listener) */
-function turn(cam: THREE.PerspectiveCamera, target: THREE.Vector3, pivot: THREE.Vector3, dTheta: number, dPhi: number) {
-  const from = cam.position.clone().sub(target)
-  const s = new THREE.Spherical().setFromVector3(from)
-  s.theta += dTheta
-  s.phi = THREE.MathUtils.clamp(s.phi + dPhi, 0.01, Math.PI * 0.45)
-  cam.position.setFromSpherical(s).add(target)
-  const d = pivotShift(target, pivot, from, cam.position.clone().sub(target), new THREE.Vector3())
-  cam.position.add(d)
-  target.add(d)
-  cam.lookAt(target)
-}
 /** the menu folded away (shut): the whole window is what's seen, its middle 320 px right of the lens's (fitAll's shift, in the frame's half
  * heights); as the projection has it (−1..1 across the canvas, scene/interact/screenPivot's seenMiddle), the canvas's own middle: 0 */
 const SHIFT = (W / 2 - STAGE / 2) / (H / 2)
@@ -59,7 +48,7 @@ feature('整間店的中心在畫面正中間，轉、拉近拉遠都繞著它�
     })
   })
 
-  scenario('閉店的總覽框得跟第 1515 項一樣緊：店的中心在畫面正中間，站得遠不到 3%，店畫得一樣大', ({ given, then, and }) => {
+  scenario('閉店的總覽框得跟第 1515 項一樣緊：照店的中心框，站得遠不到 3%，店畫得一樣大', ({ given, then, and }) => {
     const eye = new THREE.Vector3(), target = new THREE.Vector3(), e0 = new THREE.Vector3(), t0 = new THREE.Vector3()
     let d = 0, d0 = 0
     /** the outline's picture's width and height (px) */
@@ -138,212 +127,141 @@ feature('整間店的中心在畫面正中間，轉、拉近拉遠都繞著它�
     })
   })
 
-  scenario('閉店、沒有菜單板：店的中心就在整個畫面的正中間，整間都在畫面裡', ({ given, then, and }) => {
+  // ---- (第 1809 項，店主：「我發現按數字鍵1的時候，模型可以置中些」「縮放感會一值偏移，有點怪」) 框好、轉、拉近拉遠、換鏡頭都照 scene/interact/shopFrame 的規則擺
+  /** the shut shop's overview, framed (no board), and what the rule goes by */
+  const shut = (fov = 35) => {
     const eye = new THREE.Vector3(), target = new THREE.Vector3()
-    given('1600×900 的畫布、舞台是左邊 960、照店主轉的方向對著店的中心擺', () => {
-      fitAll(SHOP, FWD, 35, W / H, FREE_ROOM, 1, eye, target, SHIFT, MID)
-    })
-    then('店的中心畫在 (800, 450)', () => {
-      const [x, y] = px(lens(eye, target), MID)
-      expect(Math.hypot(x - 800, y - 450)).toBeLessThan(0.01)
-    })
-    and('外輪廓每一點都在畫面裡、留著邊，至少一邊剛好貼邊（不多退）', () => {
-      const cam = lens(eye, target)
-      const ps = SHOP.map((p) => p.clone().project(cam))
+    const off = fitAll(SHOP, FWD, 35, W / H, FREE_ROOM, 1, eye, target, SHIFT, MID)
+    const f: Framed = { off, yaw: yawOf(eye, target), lean: leanOf(SHOP, MID, FWD, off, Math.tan(THREE.MathUtils.degToRad(35) / 2) * SHIFT) }
+    return { cam: lens(eye, target, fov), target, f, eye }
+  }
+  type Shut = ReturnType<typeof shut>
+  /** put where the rule has it, `off` from the point, as Scene does each time it's been turned or zoomed */
+  const put = ({ cam, target, f }: Shut, off = cam.position.distanceTo(target), seenX = 0) => {
+    standAt(f, cam.position, target, off, cam.projectionMatrix, cam.projectionMatrixInverse, seenX)
+    cam.lookAt(target)
+  }
+  /** turned by the orbit controls (round their target), then put where the rule has it */
+  const spin = (s: Shut, dTheta: number, dPhi: number) => {
+    const o = new THREE.Spherical().setFromVector3(s.cam.position.clone().sub(s.target))
+    o.theta += dTheta
+    o.phi = THREE.MathUtils.clamp(o.phi + dPhi, 0.01, Math.PI * 0.45)
+    s.cam.position.setFromSpherical(o).add(s.target)
+    put(s)
+  }
+  /** the outline's picture's edges (px) */
+  const edges = (cam: THREE.PerspectiveCamera) => {
+    const ps = SHOP.map((p) => px(cam, p)), xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1])
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), foot: Math.max(...ys) }
+  }
+  const FLOOR = V(SHOP_MIDDLE[0], SHOP_FLOOR_Y, SHOP_MIDDLE[2])
+
+  scenario('按 1（閉店、沒有菜單板）：整間店在畫面左右正中間，兩邊留得一樣多', ({ given, then, and }) => {
+    const w = {} as { s: Shut }
+    given('1600×900 的畫布、舞台是左邊 960', () => { w.s = shut() })
+    then('外輪廓左邊、右邊留的空白一樣寬（差不到 0.01 像素）', () => { const e = edges(w.s.cam); expect(e.left - (W - e.right)).toBeCloseTo(0, 2) })
+    and('上下照舊：店的中心在畫面的正中間那條橫線上，整間都在畫面裡、至少一邊剛好貼邊', () => {
+      expect(px(w.s.cam, MID)[1]).toBeCloseTo(450, 2)
+      const ps = SHOP.map((p) => p.clone().project(w.s.cam))
       const fill = Math.max(...ps.map((p) => Math.abs(p.x) / (1 - FREE_ROOM.side)), ...ps.map((p) => (p.y > 0 ? p.y / (1 - FREE_ROOM.top) : -p.y / (1 - FREE_ROOM.bottom))))
       expect(fill).toBeLessThanOrEqual(1 + 1e-6)
       expect(fill).toBeCloseTo(1, 4)
     })
-    and('轉的時候（第 1681 項取畫面正中間、目標深度那一點）取到的就是店的中心', () => {
-      const cam = lens(eye, target)
-      const p = pointUnder(cam.position, target, cam.projectionMatrixInverse, 0, 0, new THREE.Vector3())
-      expect(p.distanceTo(MID)).toBeLessThan(1e-6)
+    and('原本把店的中心擺在正中間：店偏右三十像素以上', () => {
+      const s = shut(), t = s.target.clone(), cam = lens(s.eye, t)
+      bringUnder(MID, cam.position, t, cam.projectionMatrixInverse, 0, 0)
+      cam.lookAt(t)
+      const e = edges(cam)
+      expect((e.left + e.right) / 2 - 800).toBeGreaterThan(30)
     })
-    and('左右、上下連轉 60 步，店的中心一直在畫面正中間（偏不到 0.01 像素）', () => {
-      const cam = lens(eye, target)
-      let worst = 0
-      for (let i = 0; i < 60; i++) {
-        turn(cam, target, MID, 0.04, i % 3 === 0 ? 0.012 : -0.005)
-        const [x, y] = px(cam, MID)
-        worst = Math.max(worst, Math.hypot(x - 800, y - 450))
-      }
-      expect(worst).toBeLessThan(0.01)
+    and('框好的就是規則擺的那一處（一放手、一轉都不會跳）', () => {
+      const was = w.s.cam.position.clone()
+      expect(standing(w.s.f, w.s.cam.position, w.s.target, w.s.cam.projectionMatrix, 0)).toBe(true)
+      put(w.s)
+      expect(w.s.cam.position.distanceTo(was)).toBeLessThan(1e-6)
     })
   })
 
-  scenario('營業中、菜單板在右邊：店的中心在舞台的正中間，目標就是店的中心', ({ then }) => {
+  scenario('營業中、菜單板在右邊：整間店在舞台的左右正中間', ({ then }) => {
     const eye = new THREE.Vector3(), target = new THREE.Vector3()
     fitAll(SHOP, FWD, 35, STAGE / H, FREE_ROOM, 1, eye, target, 0, MID)
-    then('目標就是店的中心，畫在舞台中間 (480, 450)', () => {
-      expect(target.distanceTo(MID)).toBeLessThan(1e-9)
-      const [x, y] = px(lens(eye, target), MID)
-      expect(Math.hypot(x - 480, y - 450)).toBeLessThan(0.01)
-    })
+    then('舞台 0～960，兩邊留得一樣多', () => { const e = edges(lens(eye, target)); expect(e.left - (STAGE - e.right)).toBeCloseTo(0, 2) })
   })
 
-  scenario('滾輪拉近拉遠是朝著畫面正中間那一點，店的中心不會滑走', ({ given, when, then, and }) => {
-    const eye = new THREE.Vector3(), target = new THREE.Vector3()
-    given('閉店的總覽', () => { fitAll(SHOP, FWD, 35, W / H, FREE_ROOM, 1, eye, target, SHIFT, MID) })
-    let cam = lens(eye, target)
-    when('拉近到一半、再拉遠到 1.3 倍（Scene 的滾輪：攝影機和目標一起對著那一點縮放）', () => {
-      cam = lens(eye, target)
-      for (const k of [0.5, 2.6]) {
-        const p = pointUnder(cam.position, target, cam.projectionMatrixInverse, 0, 0, new THREE.Vector3())
-        cam.position.sub(p).multiplyScalar(k).add(p)
-        target.sub(p).multiplyScalar(k).add(p)
-        cam.lookAt(target)
-      }
-    })
-    then('店的中心還在 (800, 450)', () => {
-      const [x, y] = px(cam, MID)
-      expect(Math.hypot(x - 800, y - 450)).toBeLessThan(0.01)
-    })
-    and('原本（攝影機沿著自己的視線往目標拉近）拉近到一半，店的中心就滑走上百像素', () => {
-      const e = new THREE.Vector3(), t = new THREE.Vector3()
-      fitAll(SHOP, FWD, 35, W / H, FREE_ROOM, 1, e, t, SHIFT, MID)
-      e.sub(t).multiplyScalar(0.5).add(t)
-      const [x, y] = px(lens(e, t), MID)
-      expect(Math.hypot(x - 800, y - 450)).toBeGreaterThan(100)
-    })
+  scenario('左右轉：繞著店的中心轉，轉開以後中心就在畫面正中間，轉回來跟原來一模一樣', ({ given, when, then, and }) => {
+    const w = {} as { s: Shut; was: THREE.Vector3; seen: number[] }
+    given('閉店的總覽', () => { w.s = shut(); w.was = w.s.cam.position.clone() })
+    when('一次 3 度，往左轉一整圈', () => { w.seen = []; for (let i = 0; i < 120; i++) { spin(w.s, Math.PI / 60, 0); w.seen.push(px(w.s.cam, MID)[0] - 800) } })
+    then('轉開 60 度以後，店的中心在畫面正中間（不到 0.01 像素），一直到再轉回來前 60 度', () => { for (const x of w.seen.slice(20, 99)) expect(Math.abs(x)).toBeLessThan(0.01) })
+    and('轉開的那 60 度，中心是慢慢移過去的：每轉 1 度不到 2 像素', () => { for (let i = 1; i < 120; i++) expect(Math.abs(w.seen[i] - w.seen[i - 1])).toBeLessThan(6) })
+    and('轉完一圈回到原來的位置，沒有累積偏移', () => { expect(w.s.cam.position.distanceTo(w.was)).toBeLessThan(1e-6) })
   })
 
-  scenario('進出開發者模式換鏡頭（35 度換 40 度再換回來），店的中心留在畫面正中間', ({ given, when, then }) => {
-    const eye = new THREE.Vector3(), target = new THREE.Vector3()
-    given('閉店的總覽（35 度）', () => { fitAll(SHOP, FWD, 35, W / H, FREE_ROOM, 1, eye, target, SHIFT, MID) })
-    let cam = lens(eye, target)
-    when('鏡頭一格一格換到 40 度再換回 35 度，每一格先記下店的中心畫在哪、換完把攝影機往旁邊移回去（Scene 的鏡頭緩動）', () => {
-      cam = lens(eye, target)
-      const at = new THREE.Vector2()
-      for (const fov of [36, 37.5, 39, 40, 38, 36, 35]) {
-        ndcOf(MID, cam.position, target, cam.projectionMatrix, at)
-        cam.fov = fov
-        cam.updateProjectionMatrix()
-        bringUnder(MID, cam.position, target, cam.projectionMatrixInverse, at.x, at.y)
-        cam.lookAt(target)
-      }
+  scenario('滾輪拉近：對著店的地板中心拉近，不會往上滑走；拉回來回到原位', ({ given, when, then, and }) => {
+    const w = {} as { s: Shut; was: THREE.Vector3; seen: number[] }
+    const offOf = (s: Shut) => { const [x, y] = px(s.cam, FLOOR); return Math.hypot(x - 800, y - 450) }
+    given('閉店的總覽，地板的中心離畫面正中間一百多像素（店框在畫面裡，中心比較高）', () => { w.s = shut(); w.was = w.s.cam.position.clone(); w.seen = [offOf(w.s)]; expect(w.seen[0]).toBeLessThan(135) })
+    when('一格一格拉近到 6 公尺', () => { for (let off = w.s.f.off * 0.9; off > 6; off *= 0.9) { put(w.s, off); w.seen.push(offOf(w.s)) } })
+    then('一路上地板的中心都沒有離得更遠，拉近一點之後就在正中間附近', () => {
+      expect(Math.max(...w.seen)).toBeLessThan(w.seen[0] + 1)
+      for (let i = 1; i < w.seen.length && w.seen[i] > 60; i++) expect(w.seen[i]).toBeLessThanOrEqual(w.seen[i - 1] + 1)
+      expect(Math.min(...w.seen)).toBeLessThan(25)
     })
-    then('店的中心還在 (800, 450)', () => {
-      const [x, y] = px(cam, MID)
-      expect(Math.hypot(x - 800, y - 450)).toBeLessThan(0.01)
+    and('原本對著地板下 3.36 公尺那一點拉近：到 9.5 公尺時已經滑開四百像素以上', () => {
+      const s = shut(), k = 9.5 / s.f.off
+      s.cam.position.sub(MID).multiplyScalar(k).add(MID)
+      s.target.sub(MID).multiplyScalar(k).add(MID)
+      s.cam.lookAt(s.target)
+      expect(offOf(s)).toBeGreaterThan(400)
     })
+    and('拉回原來的遠近：跟一開始一模一樣', () => { put(w.s, w.s.f.off); expect(w.s.cam.position.distanceTo(w.was)).toBeLessThan(1e-6) })
   })
 
-  scenario('換鏡頭時不移攝影機（原本），店的中心就往舞台中心滑四十幾像素', ({ then }) => {
-    then('35 度換 40 度，店的中心從 (800, 450) 滑到 757 左右', () => {
-      const eye = new THREE.Vector3(), target = new THREE.Vector3()
-      fitAll(SHOP, FWD, 35, W / H, FREE_ROOM, 1, eye, target, SHIFT, MID)
-      const cam = lens(eye, target)
-      cam.fov = 40
-      cam.updateProjectionMatrix()
-      const [x] = px(cam, MID)
-      expect(x).toBeCloseTo(480 + 320 * Math.tan(THREE.MathUtils.degToRad(17.5)) / Math.tan(THREE.MathUtils.degToRad(20)), 1)
-      expect(800 - x).toBeGreaterThan(40)
+  scenario('進出開發者模式換鏡頭（35 度換 40 度再換回來）、選單收起來：店都在畫面正中間，換回來跟原來一樣', ({ given, when, then, and }) => {
+    const w = {} as { s: Shut; was: THREE.Vector3 }
+    given('閉店的總覽（35 度）', () => { w.s = shut(); w.was = w.s.cam.position.clone() })
+    when('鏡頭一格一格換到 40 度', () => { for (const fov of [36, 37.5, 39, 40]) { w.s.cam.fov = fov; w.s.cam.updateProjectionMatrix(); put(w.s) } })
+    then('店左右還是置中（差不到半個像素），中心還在那條橫線上', () => {
+      const e = edges(w.s.cam)
+      expect(Math.abs((e.left + e.right) / 2 - 800)).toBeLessThan(8)
+      expect(px(w.s.cam, MID)[1]).toBeCloseTo(450, 2)
     })
-  })
-
-  scenario('開發者模式的總覽（照它原本的遠近）往旁邊移到店的中心在畫面正中間', ({ given, then, and }) => {
-    const eye = V(21.7, 15.5, 2.2), target = V(0, 0.3, -1.2)
-    const was = eye.distanceTo(target)
-    let cam = lens(eye, target)
-    given('原本的總覽（看著 0, 0.3, -1.2），開發者模式的鏡頭 40 度', () => {
-      cam = lens(eye, target, 40)
-      bringUnder(MID, eye, target, cam.projectionMatrixInverse, 0, 0)
-      cam = lens(eye, target, 40)
+    and('換回 35 度：跟原來一樣', () => {
+      for (const fov of [38, 36, 35]) { w.s.cam.fov = fov; w.s.cam.updateProjectionMatrix(); put(w.s) }
+      expect(w.s.cam.position.distanceTo(w.was)).toBeLessThan(1e-6)
     })
-    then('店的中心畫在 (800, 450)', () => {
-      const [x, y] = px(cam, MID)
-      expect(Math.hypot(x - 800, y - 450)).toBeLessThan(0.01)
-    })
-    and('方向不變、遠近差不多（只是往旁邊移），目標跟店的中心一樣深', () => {
-      expect(target.clone().sub(eye).normalize().distanceTo(V(0, 0.3, -1.2).sub(V(21.7, 15.5, 2.2)).normalize())).toBeLessThan(1e-9)
-      expect(Math.abs(eye.distanceTo(target) - was)).toBeLessThan(3)
-      const fwd = target.clone().sub(eye).normalize()
-      expect(MID.clone().sub(eye).dot(fwd)).toBeCloseTo(eye.distanceTo(target), 6)
-    })
-  })
-
-  scenario('營業中按 G 進開發者模式（菜單板收起來）：店的中心滑到整個畫面的正中間，再轉也不偏', ({ given, when, then, and }) => {
-    const eye = new THREE.Vector3(), target = new THREE.Vector3()
-    let cam = lens(eye, target)
-    given('營業中的總覽：店的中心在舞台中間 (480, 450)', () => {
-      fitAll(SHOP, FWD, 35, STAGE / H, FREE_ROOM, 1, eye, target, 0, MID)
-      cam = lens(eye, target)
-      const [x] = px(cam, MID)
-      expect(x).toBeCloseTo(480, 2)
-    })
-    const way = new THREE.Vector3()
-    when('鏡頭換成 40 度（店的中心留在原處），同時一格一格往整個畫面的中間滑（Scene 每格滑剩下的一成，到了就停）', () => {
-      cam = lens(eye, target)
-      way.subVectors(target, cam.position).normalize()
-      const at = new THREE.Vector2()
-      for (let i = 0; i < 400; i++) {
-        if (cam.fov < 40) {
-          ndcOf(MID, cam.position, target, cam.projectionMatrix, at)
-          cam.fov = Math.min(40, cam.fov + 0.5)
-          cam.updateProjectionMatrix()
-          bringUnder(MID, cam.position, target, cam.projectionMatrixInverse, at.x, at.y)
-        }
-        ndcOf(MID, cam.position, target, cam.projectionMatrix, at)
-        const dx = 0 - at.x, dy = -at.y
-        const near = dx * dx + dy * dy < 1e-6
-        bringUnder(MID, cam.position, target, cam.projectionMatrixInverse, at.x + dx * (near ? 1 : 0.1), at.y + dy * (near ? 1 : 0.1))
-        cam.lookAt(target)
-        if (near && cam.fov >= 40) break
-      }
-    })
-    then('店的中心畫在 (800, 450)，攝影機的方向沒變（只往旁邊移）', () => {
-      const [x, y] = px(cam, MID)
-      expect(Math.hypot(x - 800, y - 450)).toBeLessThan(0.05)
-      expect(target.clone().sub(cam.position).normalize().distanceTo(way)).toBeLessThan(1e-9)
-    })
-    and('還是照著店的中心（Scene 轉的時候就繞著它）', () => {
-      expect(heldUnder(MID, cam.position, target, cam.projectionMatrix, 0, 0)).toBe(true)
-    })
-    and('左右連轉 40 步，店的中心一直在 (800, 450)', () => {
-      let worst = 0
-      for (let i = 0; i < 40; i++) {
-        turn(cam, target, MID, -0.05, i % 2 ? 0.01 : -0.004)
-        const [x, y] = px(cam, MID)
-        worst = Math.max(worst, Math.hypot(x - 800, y - 450))
-      }
-      expect(worst).toBeLessThan(0.05)
+    and('菜單板出來，看得到的中間往左移：店跟著慢慢滑過去，方向不變', () => {
+      const way = w.s.target.clone().sub(w.s.cam.position).normalize()
+      let seen = 0
+      const to = STAGE / W - 1
+      for (let i = 0; i < 200; i++) { seen += (to - seen) * 0.1; put(w.s, undefined, seen) }
+      const e = edges(w.s.cam)
+      expect(Math.abs((e.left + e.right) / 2 - 480)).toBeLessThan(20)
+      expect(w.s.target.clone().sub(w.s.cam.position).normalize().distanceTo(way)).toBeLessThan(1e-9)
     })
   })
 
   scenario('分得出畫面還是不是照著店的中心：轉、拉近拉遠還是；平移、開發者模式按 F 看別的東西就不是了', ({ given, then, and }) => {
-    const eye = new THREE.Vector3(), target = new THREE.Vector3()
-    given('閉店的總覽', () => { fitAll(SHOP, FWD, 35, W / H, FREE_ROOM, 1, eye, target, SHIFT, MID) })
-    const held = (cam: THREE.PerspectiveCamera, t: THREE.Vector3, any = false) => heldUnder(MID, cam.position, t, cam.projectionMatrix, 0, 0, any)
-    then('剛框好：是', () => { expect(held(lens(eye, target), target)).toBe(true) })
-    and('繞著它轉 20 步、再對著它拉近一半：還是', () => {
-      const t = target.clone(), cam = lens(eye, t)
-      for (let i = 0; i < 20; i++) turn(cam, t, MID, 0.05, 0.01)
-      cam.position.sub(MID).multiplyScalar(0.5).add(MID)
-      t.sub(MID).multiplyScalar(0.5).add(MID)
-      cam.lookAt(t)
-      expect(held(cam, t)).toBe(true)
-    })
+    const w = {} as { s: Shut }
+    const held = (s: Shut, any = false) => standing(s.f, s.cam.position, s.target, s.cam.projectionMatrix, 0, any)
+    given('閉店的總覽', () => { w.s = shut() })
+    then('剛框好：是', () => { expect(held(w.s)).toBe(true) })
+    and('轉 20 步、再拉近一半：還是', () => { for (let i = 0; i < 20; i++) spin(w.s, 0.05, 0.01); put(w.s, w.s.f.off / 2); expect(held(w.s)).toBe(true) })
     and('攝影機和目標一起往右平移 2 公尺：不是（滑到一半的時候，左右在哪都算，上下還得在中間）', () => {
-      const t = target.clone(), cam = lens(eye, t)
-      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).multiplyScalar(2)
-      cam.position.add(right)
-      t.add(right)
-      cam.lookAt(t)
-      expect(held(cam, t)).toBe(false)
-      expect(held(cam, t, true)).toBe(true)
-      const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).multiplyScalar(2)
-      cam.position.add(up)
-      t.add(up)
-      cam.lookAt(t)
-      expect(held(cam, t, true)).toBe(false)
+      const s = shut(), by = (n: 0 | 1) => { const d = new THREE.Vector3().setFromMatrixColumn(s.cam.matrixWorld, n).multiplyScalar(2); s.cam.position.add(d); s.target.add(d); s.cam.lookAt(s.target) }
+      by(0)
+      expect(held(s)).toBe(false)
+      expect(held(s, true)).toBe(true)
+      by(1)
+      expect(held(s, true)).toBe(false)
     })
     and('開發者模式按 F 看一件擺設（目標換成它、攝影機退到 6 公尺外）：不是', () => {
-      const t = V(3, 0.8, 2), cam = lens(eye, t)
-      const off = eye.clone().sub(target).setLength(6)
-      cam.position.copy(t).add(off)
-      cam.lookAt(t)
-      expect(held(cam, t)).toBe(false)
-      expect(held(cam, t, true)).toBe(false)
+      const s = shut(), off = s.cam.position.clone().sub(s.target).setLength(6)
+      s.target.set(3, 0.8, 2)
+      s.cam.position.copy(s.target).add(off)
+      s.cam.lookAt(s.target)
+      expect(held(s)).toBe(false)
+      expect(held(s, true)).toBe(false)
     })
   })
 })

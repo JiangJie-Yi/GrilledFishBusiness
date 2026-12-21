@@ -1187,7 +1187,11 @@ export function useWcDoor() {
       return root
     }
     // (each its parts folded together by material: a panel slides as one, a frame never moves; a panel was fourteen draws, the frame four)
-    return { panel: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorPanel')!.clone(true))), frame: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorFrame')!.clone(true))) }
+    // (item 1815: the staff's its own wider panel and the rail it hangs from; a page kept over from before the model had them, the toilets' panel
+    // and no rail till it's opened again)
+    const own = (name: string) => gltf.scene.getObjectByName(name)
+    return { panel: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorPanel')!.clone(true))), staffPanel: () => mergeByMaterial(conv((own('StaffDoorPanel') ?? own('WcDoorPanel')!).clone(true))),
+      staffRail: () => mergeByMaterial(conv(own('StaffDoorRail')?.clone(true) ?? new THREE.Group())), frame: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorFrame')!.clone(true))) }
   }, [gltf])
 }
 useGLTF.preload(WCDOOR_URL)

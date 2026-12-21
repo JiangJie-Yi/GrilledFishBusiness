@@ -24,7 +24,9 @@ import { WIND_NOW } from '@/shops/grill/guestbar/windNow'
 import { setStudioLight } from '@/scene/render/studio'
 import { setIndoorDaylight, setIndoorFlash, setIndoorTone } from '@/scene/render/indoorSun'
 import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
-import { fitAll } from '@/scene/interact/frameFit'
+import { fitAll, leanOf } from '@/scene/interact/frameFit'
+import { standAt, standing, yawOf, type Framed } from '@/scene/interact/shopFrame'
+import { endGlide, GLIDE, haltGlide, newGlide, pushGlide, stepGlide, stopGlide, wheelPx } from '@/scene/interact/zoomGlide'
 import { indoorTone } from '@/game/world/indoorTone'
 import { FIRE_SHIFT, KITCHEN_SLID, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, type DrinkId } from '@/shops/grill/bar'
 import { HEARTH_HOOD, HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
@@ -60,7 +62,7 @@ import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighti
 import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCams, Drawn, IndoorSun } from '@/app/sceneParts'
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
-import { bringUnder, heldUnder, ndcOf, pivotShift, pointUnder, seenMiddle } from '@/scene/interact/screenPivot'
+import { bringUnder, pivotShift, pointUnder, seenMiddle } from '@/scene/interact/screenPivot'
 import { PAN_BOX, keepPivot, lensRatio, letsGo, nearOver, underShop } from '@/scene/interact/orbitGuard'
 import { FLASH_NOW } from '@/scene/effects/lightning'
 /** (item 1634) how long after the page's first look the free view's framing still follows the stage settling (the shop kept open coming back
@@ -166,16 +168,14 @@ const PIV_P = new THREE.Vector3(), PIV_FROM = new THREE.Vector3(), PIV_TO = new 
 const PIV_TAIL = 700
 /** (item 1492) the shop's outline as points, for the free view to have all of it in (data/views' SHOP_OUTLINE) */
 const OUTLINE = SHOP_OUTLINE.map(([x, y, z]) => new THREE.Vector3(x, y, z))
-/** (item 1758) the whole shop's middle (data/views' SHOP_MIDDLE): the free view's, dead in the middle of what's seen, turned, zoomed and its
- * lens changed round; and scratch: the wheel's point, and where the middle's drawn as the lens changes */
-const MIDDLE = new THREE.Vector3(...SHOP_MIDDLE), ZOOM_P = new THREE.Vector3(), LENS_AT = new THREE.Vector2()
+/** (item 1758) the whole shop's middle (data/views' SHOP_MIDDLE), which the free view's framed about; and scratch: the wheel's point */
+const MIDDLE = new THREE.Vector3(...SHOP_MIDDLE), ZOOM_P = new THREE.Vector3()
 /** (item 1758) the most of the camera's own time one frame moves it on (s): as the frame pacer's own steps (scene/render/FramePacer) */
 const CAM_STEP_MAX = 0.1
-/** (item 1758) whether the camera still has the shop's middle as the free view's framing left it, only turned and brought in round it since: on
- * the middle of what's seen (`seenX`, 0; any column while it's being slid over to a new one), as deep as the target (screenPivot's heldUnder).
- * Moved any other way (developer mode's F onto a piece, a slide, the pivot kept over the plot) it isn't */
-const aboutMiddle = (pos: THREE.Vector3, target: THREE.Vector3, proj: THREE.Matrix4, seenX: number, sliding: boolean) =>
-  heldUnder(MIDDLE, pos, target, proj, seenX, 0, sliding)
+/** (item 1809) a pinch on a trackpad (developer mode) moves it this much more than the wheel for each px of it */
+const PINCH = 8.7
+/** how near the grill's held view (camera 1) is let be drawn in by the wheel (of how far off it stands) */
+const LOCK_NEAR = 0.75
 /** (item 1678) where the grill's kitchen (its model, Roasting, the fire and its smoke) stands: FIRE_SHIFT, slid with the counters away from the
  * till (KITCHEN_SLID); the bar's group under it set back by as much, so the room it draws stays where it was */
 const KITCHEN_AT = FIRE_SHIFT.clone().add(KITCHEN_SLID)
@@ -368,15 +368,18 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   // (what the camera was last homed for: a change in the canvas's own shape alone (the menu folding or opening, edit mode folding it) isn't a reason to
   // glide it back: it stays as it is, and only a new dish, the reset button, the overview or a resized window homes it)
   const homedFor = useRef<{ active: number; resetView: number; view: ViewId; w: number; h: number; camTry: number; fw: number; fh: number; fx: number; across: boolean } | null>(null)
-  /** (item 1758) whether the view's turned, zoomed and its lens changed round the shop's own middle (MIDDLE): from the free view's framing (the
-   * game's or developer mode's, which put it dead in the middle of what's seen) till the view's slid by hand, another view's chosen or a
-   * fixed one's let go into the free one; otherwise round the point under the seen middle (item 1681). Going into developer mode (the menu
-   * folded away, the framing held) it stays: the shop goes on turning round its middle where it's drawn */
+  /** (item 1758) whether the view's turned, zoomed and its lens changed round the shop's own middle (item 1809: as scene/interact/shopFrame's rule
+   * has it, `framed`): from the free view's framing (the game's or developer mode's) till the view's slid by hand, another view's chosen or
+   * a fixed one's let go into the free one; otherwise round the point under the seen middle (item 1681). Going into developer mode (the menu
+   * folded away, the framing held) it stays: the shop goes on turning round its middle */
   const centred = useRef(false)
-  /** (item 1758) the shop's middle being slid over to a new middle of what's seen (the menu folded away or brought back); that middle as it was
-   * last frame, and whether the camera was being homed then */
-  const recentre = useRef(false)
+  /** (item 1809) the free view as it was last framed: what the rule goes by */
+  const framed = useRef<Framed>({ off: LOOK_FAR, yaw: 0, lean: 0 })
+  /** (item 1758) the middle of what's seen the shop's stood about now, slid over to a new one (the menu folded away or brought back); that
+   * middle and the lens's own offset as they were last frame, and whether the camera was being homed then */
+  const seenNow = useRef(0)
   const seenWas = useRef<number | null>(null)
+  const lensWas = useRef(0)
   const homingWas = useRef(false)
   /** (item 1634, the owner's 「啟示畫面位置應該就是camera 的1位置」) the camera not yet moved by the player since the page opened (not dragged, not
    * wheeled, no other view chosen): till then the free view's framing follows the stage as it settles (the board coming out as a kept game's
@@ -529,12 +532,14 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       const across = acrossNow
       const wide = across ? size.width / frame.h : aspect, shift = across ? (size.width / 2 - frame.cx) / (frame.h / 2) : 0
       // (item 1758, the owner's 「整個模型的 Center Pointer 應為正中間」「這樣模型在轉才不會有偏差」「pointer center 要在正中心」: about the
-      // shop's own middle (MIDDLE), dead in the middle of what's seen, its target as deep; turned, zoomed and its lens changed round it (`centred`,
-      // below), the shop stays where it is. It had been fitted by its outline's edges, 2.4% left of the middle (item 1515's lean), its target on
-      // the stage's line as deep as the outline's middle, 2.8 m under the ground: at 1600x900 the shop's middle was 97 px off the window's, slid
-      // 145 px as the view was turned and 201 px more as the wheel brought it in)
-      const off = fitAll(OUTLINE, fwd, lens, wide, FREE_ROOM, frame.h > 0 ? frame.h / size.height : 1, aimPos.current, aimTarget, shift, MIDDLE)
+      // shop's own middle (MIDDLE), its target as deep; turned, zoomed and its lens changed round it (`centred`, below). It had been fitted by its
+      // outline's edges, its target on the stage's line 2.8 m under the ground: at 1600x900 the shop's middle was slid 145 px as the view was
+      // turned and 201 px more as the wheel brought it in. Item 1809, the owner's 「按數字鍵1的時候，模型可以置中些」: the shop's outline as far
+      // from the one side as from the other (its middle itself dead in the middle, the shop stood 79 px right of it at 1920x911))
+      const share = frame.h > 0 ? frame.h / size.height : 1
+      const off = fitAll(OUTLINE, fwd, lens, wide, FREE_ROOM, share, aimPos.current, aimTarget, shift, MIDDLE)
       farLook.current = Math.max(LOOK_FAR, off * FAR_SPARE)
+      framed.current = { off, yaw: yawOf(aimPos.current, aimTarget), lean: leanOf(OUTLINE, MIDDLE, fwd, off, Math.tan(THREE.MathUtils.degToRad(lens) / 2) * share * shift) }
       centre = true
     } else if (def && view === 'free' && editing && camera instanceof THREE.PerspectiveCamera) {
       // (item 1758: the developer mode's overview (not fitted: as it's framed there, its camera as placed) slid across so the shop's middle is
@@ -543,6 +548,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       pc.fov = fovGoal.current
       pc.updateProjectionMatrix()
       bringUnder(MIDDLE, aimPos.current, aimTarget, pc.projectionMatrixInverse, seenX.current, 0)
+      const off = aimPos.current.distanceTo(aimTarget), m = pc.projectionMatrix.elements
+      framed.current = { off, yaw: yawOf(aimPos.current, aimTarget),
+        lean: leanOf(OUTLINE, MIDDLE, aimTarget.clone().sub(aimPos.current).normalize(), off, (seenX.current + m[8]) / m[0]) }
+      standAt(framed.current, aimPos.current, aimTarget, off, pc.projectionMatrix, pc.projectionMatrixInverse, seenX.current)
       centre = true
     } else if (def && lens && !editing) {
       // (from as far as it was ever seen from: the overview's stood further than the controls let it, and was held at their limit, 20)
@@ -552,15 +561,17 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     }
     if (view === 'free' && firstHomed.current < 0) firstHomed.current = performance.now()
     centred.current = centre
-    recentre.current = false
+    seenNow.current = seenX.current
     homing.current = true
     fly.current = false
-    zoomGoal.current = null
+    stopGlide(glide.current)
     letGo.current = false
   }, [active, aspect, resetView, view, frame.w, frame.h, frame.cx, size.width, size.height, camTry, ai, menuFolded, camera])
 
-  // smooth wheel zoom: each notch nudges a target distance and the camera eases toward it
-  const zoomGoal = useRef<number | null>(null)
+  /** (item 1809, the owner's 「縮放帶點物理，像是mac滑鼠滾軸那樣的感覺」) the wheel's zoom, going on by itself (scene/interact/zoomGlide); and how
+   * near and how far it's let go just now (the controls' own bounds a hair wider while it's going, for the give at its ends) */
+  const glide = useRef(newGlide())
+  const reach = useRef({ near: 1.8, far: LOOK_FAR })
   /** (item 1758) the seen middle (−1..1) the wheel zooms into (the view not about the shop's middle), read as a zoom begins */
   const zoomSeen = useRef<[number, number]>([0, 0])
   /** (item 1758) when the last frame was, by the page's own clock (ms; 0 before the first): the camera's moves go by it, not the game's */
@@ -569,8 +580,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const pivotWas = useMemo(() => new THREE.Vector3(), [])
   /** whether upstairs' bounds are on the controls now (item 426) */
   const upBounds = useRef(false)
-  /** how near the grill's held view is drawn (1: camera 1 as it is; smaller nearer), by the wheel */
-  const lockZoom = useRef(1)
+  /** how near the grill's held view is drawn (1: camera 1 as it is; LOCK_NEAR, the nearest), by the wheel */
+  const lockGlide = useRef(newGlide())
   const lockZoomNow = useRef(1)
   /** and how far it's turned round its target there (yaw, pitch in radians), by a right-button drag: only a little either way */
   const lockTurn = useRef({ yaw: 0, pitch: 0 })
@@ -597,7 +608,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       if (!c) return
       e.preventDefault()
       // (held at the grill: the wheel only brings the camera a little nearer, along its line, never further out than camera 1)
-      if (lockRef.current) { lockZoom.current = THREE.MathUtils.clamp(lockZoom.current * Math.exp(e.deltaY * 0.0011), 0.75, 1); return }
+      if (lockRef.current) { pushGlide(lockGlide.current, wheelPx(e as WheelEvent & { wheelDeltaY?: number })); return }
       // (a fixed view: let go into the free one where it is, and zoomed as that one is (item 1641); through the owner's eyes, nothing)
       if (spotRef.current) { if (followRef.current) return; letGoNow() }
       homing.current = false
@@ -611,20 +622,19 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         const move = right.multiplyScalar(e.deltaX * d).add(upward.multiplyScalar(-e.deltaY * d))
         camera.position.add(move)
         c.target.add(move)
-        zoomGoal.current = null
+        stopGlide(glide.current)
         centred.current = false
         c.update()
         return
       }
-      const now = zoomGoal.current ?? camera.position.distanceTo(c.target)
       // (item 1758: at a zoom's start, whether it's into the shop's middle (the view as framed about it) or the point under the seen middle)
-      if (zoomGoal.current === null && centred.current && !aboutMiddle(camera.position, c.target, camera.projectionMatrix, seenX.current, recentre.current)) {
-        centred.current = false
-        recentre.current = false
+      if (!glide.current.on) {
+        if (centred.current && !standing(framed.current, camera.position, c.target, camera.projectionMatrix, seenNow.current)) centred.current = false
+        zoomSeen.current = seenMiddle(el, stageRight.current)
       }
-      if (zoomGoal.current === null) zoomSeen.current = seenMiddle(el, stageRight.current)
-      // (within the controls' own bounds: upstairs' nearer and further (item 426))
-      zoomGoal.current = THREE.MathUtils.clamp(now * Math.exp(e.deltaY * (how === 'pinch' ? 0.01 : 0.0011)), Math.max(1.8, c.minDistance), c.maxDistance)
+      // (item 1809: each notch a push, the frame below carries it on, within the controls' own bounds: upstairs' nearer and further (item 426))
+      if (how === 'pinch') pushGlide(glide.current, e.deltaY, PINCH)
+      else pushGlide(glide.current, wheelPx(e as WheelEvent & { wheelDeltaY?: number }))
     }
     // (held at the grill: a right-button drag turns the view a little round what it looks at; the left button stays for the food)
     let drag: { x: number; y: number } | null = null
@@ -700,7 +710,6 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       c.removeEventListener('end', end)
     }
   }, [letGoNow])
-  const zoomDir = useRef(new THREE.Vector3())
   /** (item 1386) which figure of him a following view is on (null: his own), whether it was on one last frame, and from the last hand-over:
    * how long ago, where the view was and which way it looked */
   const handover = useRef({ by: null as THREE.Object3D | null, on: false, t: HANDOVER_S, pos: new THREE.Vector3(), aim: new THREE.Vector3() })
@@ -758,8 +767,9 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   // begins, the point under the seen middle (as deep as the target) is taken, and each turn of the controls (and its easing to a stop) carries
   // the camera and its target round that point as well (scene/interact/screenPivot): it stays where it is on the screen and the room goes round
   // it. A slide doesn't turn them, so isn't carried; the picture's framing is as it was. Item 1758: in the free view as it's framed (`centred`)
-  // the point's the shop's own middle (MIDDLE), dead in the middle of what's seen; and the controls' own pinch (a touch screen's two fingers)
-  // is carried as well, brought in round the point (pivotShift's k))
+  // it's the shop's own middle that's gone round (item 1809: the camera put where scene/interact/shopFrame's rule has it for the way it looks and
+  // how far off it is now); and the controls' own pinch (a touch screen's two fingers) is carried as well, brought in round the point
+  // (pivotShift's k). A press stops the wheel's glide where it is)
   useEffect(() => {
     const c = controls.current
     if (!c) return
@@ -777,22 +787,22 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     const begin = () => {
       piv.on = true
       piv.until = Infinity
+      if (glide.current.on) haltGlide(glide.current, camera.position.distanceTo(c.target), reach.current.near, reach.current.far)
       // (item 1758: slid by hand, the shop's middle's no longer what's turned round: the point under the seen middle is)
-      if (slides() || (centred.current && !aboutMiddle(camera.position, c.target, camera.projectionMatrix, seenX.current, recentre.current))) {
-        centred.current = false
-        recentre.current = false
-      }
-      if (centred.current) PIV_P.copy(MIDDLE)
-      else {
-        const [nx, ny] = seenMiddle(gl.domElement, stageRight.current)
-        pointUnder(camera.position, c.target, camera.projectionMatrixInverse, nx, ny, PIV_P)
-      }
+      if (slides() || (centred.current && !standing(framed.current, camera.position, c.target, camera.projectionMatrix, seenNow.current))) centred.current = false
+      const [nx, ny] = seenMiddle(gl.domElement, stageRight.current)
+      pointUnder(camera.position, c.target, camera.projectionMatrixInverse, nx, ny, PIV_P)
       PIV_FROM.subVectors(camera.position, c.target)
     }
     const end = () => { piv.until = performance.now() + PIV_TAIL }
     const moved = () => {
       if (!piv.on) return
       if (performance.now() > piv.until || homing.current || lockRef.current) { piv.on = false; return }
+      if (centred.current) {
+        standAt(framed.current, camera.position, c.target, camera.position.distanceTo(c.target), camera.projectionMatrix, camera.projectionMatrixInverse, seenNow.current)
+        PIV_FROM.subVectors(camera.position, c.target)
+        return
+      }
       PIV_TO.subVectors(camera.position, c.target)
       pivotShift(c.target, PIV_P, PIV_FROM, PIV_TO, PIV_D)
       PIV_FROM.copy(PIV_TO)
@@ -821,52 +831,44 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     camWas.current = nowMs
     // (the lens eased to the view's own; item 1473: flying to a view, changed with the flight instead, there when the camera is)
     const pc = camera as THREE.PerspectiveCamera
-    // (item 1758: the middle of what's seen moved (the menu folded away or brought back), or the camera's just been homed (the menu may have
-    // moved while it flew), with the view about the shop's middle: it's slid over to it, below; moved some other way, it's no longer about it)
+    // (item 1758: the middle of what's seen moved (the menu folded away or brought back: developer mode folds it, the board comes out as the shop
+    // opens), 320 px at 1600x900, or the lens's own offset did, or the camera's just been homed (either may have moved while it flew), with the
+    // view about the shop's middle: slid over with it, eased, so the shop stays in the middle of what's seen and is turned round there; moved
+    // some other way, it's no longer about it)
     const cc = controls.current
     const settled = homingWas.current && !homing.current
     homingWas.current = homing.current
-    if (seenWas.current !== seenX.current || settled) {
-      if (cc && centred.current && !homing.current && !letGo.current) {
-        if (aboutMiddle(camera.position, cc.target, pc.projectionMatrix, seenX.current, true)) recentre.current = true
-        else centred.current = false
+    const offset = pc.projectionMatrix.elements[8]
+    const lensMoved = offset !== lensWas.current
+    if (cc && centred.current && !homing.current && !letGo.current) {
+      if ((seenWas.current !== seenX.current || lensMoved || settled) && !standing(framed.current, camera.position, cc.target, pc.projectionMatrix, seenNow.current, true)) centred.current = false
+      const dx = seenX.current - seenNow.current
+      if (centred.current && (dx !== 0 || lensMoved)) {
+        seenNow.current += Math.abs(dx) < 1e-3 || reducedMotion ? dx : dx * Math.min(1, camDt * 6)
+        standAt(framed.current, camera.position, cc.target, camera.position.distanceTo(cc.target), pc.projectionMatrix, pc.projectionMatrixInverse, seenNow.current)
       }
-      seenWas.current = seenX.current
     }
+    seenWas.current = seenX.current
+    lensWas.current = offset
     if (!((homing.current && fly.current) || lockFly.current) && Math.abs(pc.fov - fovGoal.current) > 0.01) {
       const was = pc.fov
       const c = controls.current
       // (item 1758: the free view's lens changed going into developer mode and out (35 to 40 and back) about the projection's centre, the stage's:
-      // the shop's middle slid 43 px off the middle of what's seen at 1600x900 and the view then turned round another point. It's held where it's
-      // drawn instead, the camera slid across as the lens changes (scene/interact/screenPivot's ndcOf, bringUnder))
+      // the shop's middle slid 43 px off the middle of what's seen at 1600x900 and the view then turned round another point. The camera's slid
+      // across as the lens changes instead, to where shopFrame's rule has it)
       const hold = !!c && centred.current && !letGo.current && !homing.current
-        && aboutMiddle(camera.position, c.target, pc.projectionMatrix, seenX.current, recentre.current)
+        && standing(framed.current, camera.position, c.target, pc.projectionMatrix, seenNow.current)
       if (c && centred.current && !hold && !letGo.current && !homing.current) centred.current = false
-      if (hold) ndcOf(MIDDLE, camera.position, c.target, pc.projectionMatrix, LENS_AT)
       pc.fov += (fovGoal.current - pc.fov) * (reducedMotion ? 1 : Math.min(1, camDt * 4)); pc.updateProjectionMatrix()
-      if (hold) bringUnder(MIDDLE, camera.position, c.target, pc.projectionMatrixInverse, LENS_AT.x, LENS_AT.y)
+      if (hold) standAt(framed.current, camera.position, c.target, camera.position.distanceTo(c.target), pc.projectionMatrix, pc.projectionMatrixInverse, seenNow.current)
+      lensWas.current = pc.projectionMatrix.elements[8]
       // (item 1641: a fixed view let go into the free one, its lens eased to the free view's: the camera backed off or brought in along its line
       // with it (orbitGuard's lensRatio), what it looks at kept as big as it was: nothing zooms in or out as the drag begins)
       if (letGo.current && !spotLock && c) {
         const kd = lensRatio(was, pc.fov)
         camera.position.sub(c.target).multiplyScalar(kd).add(c.target)
-        if (zoomGoal.current !== null) zoomGoal.current *= kd
       }
     } else if (letGo.current && !spotLock) letGo.current = false
-    // (item 1758: the menu folded away or brought back with the view about the shop's middle (developer mode folds it; the board comes out as
-    // the shop opens): the middle of what's seen moves, 320 px at 1600x900, and the camera's slid across with it, eased, so the shop's middle
-    // stays dead in the middle of what's seen and is turned round there. Nothing moves while it's there already)
-    if (recentre.current) {
-      if (!cc || !centred.current || homing.current || letGo.current) recentre.current = false
-      else {
-        ndcOf(MIDDLE, camera.position, cc.target, pc.projectionMatrix, LENS_AT)
-        const dx = seenX.current - LENS_AT.x, dy = -LENS_AT.y
-        const near = dx * dx + dy * dy < 1e-6
-        const e = reducedMotion || near ? 1 : Math.min(1, camDt * 6)
-        bringUnder(MIDDLE, camera.position, cc.target, pc.projectionMatrixInverse, LENS_AT.x + dx * e, LENS_AT.y + dy * e)
-        if (near) recentre.current = false
-      }
-    }
     // slide dishes along X; a dish that wraps from one side to the other jumps instead of crossing the stage
     groups.current.forEach((g, i) => {
       if (!g) return
@@ -931,6 +933,14 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         c.minDistance = view === 'free' && !homing.current
           ? nearOver(1.8, camera.position.distanceTo(c.target), camera.position.y - c.target.y, (SHOP_FLOOR_Y - c.target.y) * underShop(c.target.x, c.target.z)) : 1.8
       }
+      // (item 1809: how near and how far the wheel's glide goes: these; the controls, which hold the camera to them each frame, a hair wider while
+      // it's going, for the give at its ends)
+      const r = reach.current
+      r.near = Math.max(1.8, upBounds.current ? 5 : c.minDistance)
+      r.far = Math.max(r.near, upBounds.current ? 19 : c.maxDistance)
+      const give = glide.current.on ? Math.exp(GLIDE.give + 0.01) : 1
+      c.minDistance = (upBounds.current ? 5 : c.minDistance) / give
+      c.maxDistance = r.far * give
     }
     // (item 1641: a fixed view's controls on, turning, sliding and zooming nothing till a drag on it lets it go into the free view (above);
     // off only through the owner's eyes, the view held to them, and at the grill's hold below)
@@ -981,9 +991,9 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       const pose = cameraOneOf(home.current, homeTarget, offsetOf('camera1'), rotationOf('camera1'))
       c.enabled = false
       homing.current = false
-      zoomGoal.current = null
-      // (nearer or further along its line, eased)
-      lockZoomNow.current += (lockZoom.current - lockZoomNow.current) * Math.min(1, k * 1.5)
+      stopGlide(glide.current)
+      // (nearer or further along its line, by the wheel, as the free view's (item 1809))
+      if (lockGlide.current.on) lockZoomNow.current = (reducedMotion ? endGlide : stepGlide)(lockGlide.current, lockZoomNow.current, LOCK_NEAR, 1, camDt)
       // (and turned a little round its target, eased: yaw round the up axis, pitch over it)
       const tn = lockTurnNow.current, tg = lockTurn.current, e = Math.min(1, k * 1.5)
       tn.yaw += (tg.yaw - tn.yaw) * e
@@ -1067,31 +1077,28 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       // (the controls on, a carry having turned them off for its press; off through the owner's eyes. Item 1641: a fixed view's were off too,
       // and a drag there did nothing)
       c.enabled = wantOn
-    } else if (c && zoomGoal.current !== null) {
-      const dir = zoomDir.current.copy(camera.position).sub(c.target)
-      const dist = dir.length()
-      // (item 1641: to a goal within the controls' bounds as they are now: one past them, they'd hold the camera off it every frame and the
-      // glide would never end)
-      const goal = THREE.MathUtils.clamp(zoomGoal.current, Math.max(1.8, c.minDistance), c.maxDistance)
-      const next = dist + (goal - dist) * (reducedMotion ? 1 : Math.min(1, camDt * 7))
-      // (item 1758: the camera and its target brought in or out together about the point under the seen middle as deep as the target (the
-      // shop's middle in the free view), not along the camera's own line: with the menu folded away the seen middle's off that line, and what
-      // was there slid off it as the camera came in. The menu beside the stage, the point's the target itself, as before)
+    } else if (c && glide.current.on) {
+      const dist = camera.position.distanceTo(c.target)
+      // (item 1758: the camera and its target brought in or out together about the point under the seen middle as deep as the target, not along
+      // the camera's own line: with the menu folded away the seen middle's off that line, and what was there slid off it as the camera came
+      // in. The menu beside the stage, the point's the target itself. Item 1809: the free view about the shop's middle, as shopFrame's rule has it)
       if (dist > 1e-6) {
-        if (centred.current) ZOOM_P.copy(MIDDLE)
-        else pointUnder(camera.position, c.target, camera.projectionMatrixInverse, zoomSeen.current[0], zoomSeen.current[1], ZOOM_P)
-        const k = next / dist
-        camera.position.sub(ZOOM_P).multiplyScalar(k).add(ZOOM_P)
-        c.target.sub(ZOOM_P).multiplyScalar(k).add(ZOOM_P)
-      }
-      if (Math.abs(next - goal) < 0.002) zoomGoal.current = null
+        const next = (reducedMotion ? endGlide : stepGlide)(glide.current, dist, reach.current.near, reach.current.far, camDt)
+        if (centred.current) standAt(framed.current, camera.position, c.target, next, pc.projectionMatrix, pc.projectionMatrixInverse, seenNow.current)
+        else {
+          pointUnder(camera.position, c.target, camera.projectionMatrixInverse, zoomSeen.current[0], zoomSeen.current[1], ZOOM_P)
+          const k = next / dist
+          camera.position.sub(ZOOM_P).multiplyScalar(k).add(ZOOM_P)
+          c.target.sub(ZOOM_P).multiplyScalar(k).add(ZOOM_P)
+        }
+      } else stopGlide(glide.current)
     }
     // (item 1641: the orbit's pivot, slid by hand (the right button), kept over the shop's plot, ground to roofs (orbitGuard's keepPivot): slid
     // under the floor or off over the street (the window's probe: y -2.23, 19.6 off), a turn swung the shop out of the picture round a point in
     // the ground and only the reset brought it back. Not while a view's flown to (its own aim may be off the plot: from there it's only kept
     // from going further off), nor in the developer mode)
     if (c) {
-      if (!editing && !lockView && !homing.current && c.enabled && c.enablePan) {
+      if (!editing && !lockView && !homing.current && !centred.current && c.enabled && c.enablePan) {
         keepPivot(pivotWas, c.target, PAN_BOX, PIVOT_TO)
         if (PIVOT_TO.distanceToSquared(c.target) > 0) {
           PIVOT_BY.subVectors(PIVOT_TO, c.target)

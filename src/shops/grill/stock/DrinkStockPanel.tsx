@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { tl, type Lang } from '@/data/i18n'
-import { caseCost, CASE_SIZE, comingOf, drinkCounts, fillFromBack, orderCase } from '@/game/stock/drinkStock'
+import { caseCost, CASE_SIZE, comingOf, drinkCounts, orderCase } from '@/game/stock/drinkStock'
+import { askCovers } from '@/game/stock/drinkAsk'
 import { getClock } from '@/ui/kit/clockStore'
 import { FitLine } from '@/ui/kit/FitLine'
 import { setTip } from '@/scene/interact/hoverTip'
-import { DRINK_BACK, DRINK_COMING, DRINK_FRIDGE_TEMP, DRINKS, FRIDGE_STOCK, FRIDGE_UNITS, placesOf, pressDrinkTemp, SHOP_PURSE, type DrinkId } from '@/shops/grill/bar'
+import { askDrinks, askedLeft, DRINK_ASK, DRINK_BACK, DRINK_COMING, DRINK_FRIDGE_TEMP, DRINKS, FRIDGE_STOCK, FRIDGE_UNITS, placesOf, pressDrinkTemp, SHOP_PURSE, type DrinkId } from '@/shops/grill/bar'
 import { DRINK_MAX, DRINK_MIN, servedWarm } from '@/game/stock/fridgeTemp'
 import { drinksAt } from '@/shops/grill/dining/drinkChill'
 import { Glyph } from '@/ui/art/GameIcons'
@@ -95,7 +96,8 @@ export function DrinkIcon({ d }: { d: Drink }) {
 /**
  * The drinks' stock, as the stock panel's 飲料 tab shows it (StockPanel; the back stock by the fridges opens it there): for each fridge every
  * drink it holds, how many stand in it of the places meant for them and how many wait in the back, with a case to order in (paid from the
- * shop's cash) and the fridge to fill from the back at a click; at its foot, every fridge filled from the back, and a case ordered of each
+ * shop's cash) and the fridge's to be filled from the back at a click (item 1814: asked for, brought by the stock keeper trip by trip, or with
+ * none in, put in one at a time; what's still to come said at the foot); at its foot, every fridge's, and a case ordered of each
  * drink the back hasn't enough of to fill its places. (Pure rules: game/drinkStock.)
  */
 export function DrinkStockBody({ lang }: { lang: Lang }) {
@@ -114,15 +116,8 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
     DRINK_COMING.list = orderCase(DRINK_COMING.list, id, getClock().day * 1440 + getClock().minute)
     changed()
   }
-  const fill = (only?: DrinkId) => {
-    FRIDGE_STOCK.units.forEach((_, u) => {
-      const r = fillFromBack(placesOf(u), HOMES[u], DRINK_BACK.back, only)
-      FRIDGE_STOCK.units[u] = r.rows
-      FRIDGE_STOCK.counts[u] = r.counts
-      DRINK_BACK.back = r.back
-    })
-    changed()
-  }
+  // (item 1814, the owner's 「我點補滿後，冷藏櫃瞬間補滿? 應該需要由後場來補」: only asked for (bar's DRINK_ASK); pressed again, called off)
+  const ask = (id?: DrinkId) => { askDrinks(id, id ? asksFor(id) : anyAsked); changed() }
   const counts = FRIDGE_STOCK.units.map((_, u) => drinkCounts(placesOf(u), HOMES[u]))
   /** a drink's count over the fridges, and its places */
   const total = (id: DrinkId) => counts.reduce((t, c) => ({ have: t.have + (c[id]?.have ?? 0), places: t.places + (c[id]?.places ?? 0) }), { have: 0, places: 0 })
@@ -130,7 +125,11 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
   /** the drinks the back can't fill their empty places from: a case of each of those is what the foot's button orders */
   const short = UNIT_DRINKS.flat().filter((id) => { const t = total(id); return (DRINK_BACK.back[id] ?? 0) + comingOf(DRINK_COMING.list, id) * CASE_SIZE[id] < t.places - t.have })
   const shortCost = short.reduce((n, id) => n + caseCost(id), 0)
-  const anyToFill = UNIT_DRINKS.flat().some((id) => { const t = total(id); return t.have < t.places && (DRINK_BACK.back[id] ?? 0) > 0 })
+  /** what's been asked for: how many are still to come, this drink among them, any at all */
+  const asking = FRIDGE_STOCK.units.reduce((n, _, u) => n + askedLeft(u), 0), anyAsked = asking > 0
+  const canFill = (id: DrinkId) => { const t = total(id); return t.have < t.places && (DRINK_BACK.back[id] ?? 0) > 0 }
+  const asksFor = (id: DrinkId) => canFill(id) && DRINK_ASK.units.some((a, u) => askCovers(a, id) && UNIT_DRINKS[u].includes(id))
+  const anyToFill = UNIT_DRINKS.flat().some(canFill)
   return (
     <>
       <div className="chiller-scroll">
@@ -167,9 +166,11 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
                       <span role="button" tabIndex={0} className={`chiller-btn${budget >= cost ? '' : ' is-off'}`}
                         title={tl(lang, `訂一箱（${CASE_SIZE[id]} 瓶，${money(cost)}）`, `1ケース注文（${CASE_SIZE[id]}本、${money(cost)}）`, `Order a case (${CASE_SIZE[id]}, ${money(cost)})`)}
                         onClick={() => buy(id)} onKeyDown={(e) => { if (e.key === 'Enter') buy(id) }}>{tl(lang, '訂一箱', '注文', 'Order')}</span>
-                      <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${back > 0 && c.have < c.places ? '' : ' is-off'}`}
-                        title={tl(lang, '從後場補進櫃子', 'バックから補充', 'Fill from the back')}
-                        onClick={() => fill(id)} onKeyDown={(e) => { if (e.key === 'Enter') fill(id) }}>{tl(lang, '補', '補', 'Fill')}</span>
+                      <span role="button" tabIndex={0} className={`chiller-btn chiller-fill${asksFor(id) ? ' is-asked' : back > 0 && c.have < c.places ? '' : ' is-off'}`}
+                        title={asksFor(id) ? tl(lang, '後場補貨中，再按一次取消', 'バックから補充中、もう一度押すと取り消し', 'On its way from the back. Press again to call it off')
+                          : tl(lang, '請後場補進櫃子', 'バックから補充を頼む', 'Have it filled from the back')}
+                        onClick={() => ask(id)} onKeyDown={(e) => { if (e.key === 'Enter') ask(id) }}>
+                        {asksFor(id) ? tl(lang, '補貨中', '補充中', 'Coming') : tl(lang, '補', '補', 'Fill')}</span>
                     </span>
                   </div>
                 )
@@ -179,7 +180,13 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
         ))}
       </div>
       <footer className="drink-stock-foot">
-        <button type="button" className="tally-restock" disabled={!anyToFill} onClick={() => fill()}><Glyph id="bottle" size={13} />{tl(lang, '全部補滿（從後場）', '全部補充（バックから）', 'Fill all (from the back)')}</button>
+        {/* (who's bringing them: the stock keeper, or, none in the shop, put in one at a time) */}
+        {anyAsked && (
+          <span className="drink-ask" role="status"><i aria-hidden="true" />{DRINK_ASK.keeper ? tl(lang, '倉儲補貨中', '倉庫係が補充中', 'The stock keeper is on it')
+            : tl(lang, '後場補貨中', 'バックから補充中', 'Coming from the back')}<b>{tl(lang, `還差 ${asking} 瓶`, `あと ${asking} 本`, `${asking} to go`)}</b></span>
+        )}
+        <button type="button" className={`tally-restock${anyAsked ? ' is-asked' : ''}`} disabled={!anyToFill && !anyAsked} onClick={() => ask()}>
+          <Glyph id="bottle" size={13} />{anyAsked ? tl(lang, '取消補貨', '補充をやめる', 'Call it off') : tl(lang, '請後場全部補滿', 'バックから全部補充', 'Have all filled')}</button>
         <button type="button" className="tally-restock" disabled={!short.length || budget < shortCost}
           onClick={() => { for (const id of short) buy(id) }}>
           <Glyph id="cart" size={13} />{tl(lang, `缺的各訂一箱`, `足りない分を各1ケース`, `A case of each that's short`)}{short.length ? <> <b className="money">{shortCost.toLocaleString()}</b></> : null}

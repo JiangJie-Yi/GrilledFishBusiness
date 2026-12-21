@@ -427,7 +427,7 @@ const RP_EDGE = new THREE.Vector3(0.17, 0.31, 0.36)
 /** how tall the figure stands, to the top of its head (blender/folk.py: the head's top), in its own frame */
 export const FOLK_HEIGHT = 1.07
 /** (item 1778) how much higher than that a hairstyle stands where it does: the pompadours' rolls (blender/folk.py's POMP_PROF, POMP_BIG:
- * their tops 1.207 and 1.305, the rest's 1.09 to 1.19), so the foot of a label's bubble over the head (GuestBar3D's labelY, 0.08 over
+ * their tops 1.206 and 1.296, the rest's 1.09 to 1.19), so the foot of a label's bubble over the head (GuestBar3D's labelY, 0.08 over
  * it) stays just over the roll, not on it */
 const HAIR_RISE: Readonly<Record<string, number>> = { pomp: 0.055, pompBig: 0.155 }
 /** a customer's height to the top of their head, their hair's if it stands higher (FOLK_HEIGHT's frame), their size in it */
@@ -445,7 +445,8 @@ const FLAT = /FolkGloss/
 // (item 1734: the hair (8) its locks' shade and normals from textures/folk/hair.png, over their hair's colour)
 // (item 1743: the school cap (9) its seams', stitches', band's, eyelets' and name tag's shade and normals from textures/folk/cap.png, over
 // the cap's colour)
-const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8, cap: 9 } as const
+// (item 1803: a pompadour's (10): the hair's, and the light on its roll drawn over it, folkMaterial's `glossTint`)
+const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8, cap: 9, gloss: 10 } as const
 /** the parts that move, in the order the vertices name them: the body, the head and the hands, what's in the hands, the briefcase by the stool;
  * (item 1332) what they read, in the left hand: the book (its right half, its turning leaf and that leaf's outer half), the word cards (the
  * front card), the newspaper (as the book) */
@@ -561,21 +562,21 @@ function usePictures() {
 }
 
 /** where in the one mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each customer */
-// (item 1778: and the band of shine on a pompadour's roll, `gloss`, in a lighter shade of their hair's colour: sheenOf)
-type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'cap' | 'gloss' }
+type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'cap' }
 type Template = { root: THREE.Group; tints: Tint[] }
 const templates = new Map<string, Template>()
 const SHEEN_HSL = { h: 0, s: 0, l: 0 }
 const COOL_SHEEN = new THREE.Color()
 /** (item 1778) the shine on a pompadour's roll, so a black pompadour shows its roll, not a black lump: their hair's own colour lighter, its
- * hue kept (sRGB lightness: blond a pale gold, auburn a light copper); black hair's (dark, next to no colour) a cool blue instead, as black
+ * hue kept (sRGB lightness: blond a pale gold, auburn a light copper); black hair's (dark, next to no colour) a cool grey instead, as black
  * hair's shine is drawn, for the shop's warm lights turn it a clean light grey (its own grey-blue, #707098, came out a dusty pink in them,
- * rgb 139, 96, 97 on the screen); between the two by how dark and grey the hair is, mixed as colours (not round the hue wheel) */
+ * rgb 139, 96, 97 on the screen; item 1803: a bluer one, saturation 0.38, was a blue tape round it); between the two by how dark and grey the
+ * hair is, mixed as colours (not round the hue wheel) */
 function sheenOf(hair: THREE.Color) {
   const c = hair.getHSL(SHEEN_HSL, THREE.SRGBColorSpace)
   const own = new THREE.Color().setHSL(c.h, c.s * 0.9, c.l + (1 - c.l) * 0.45, THREE.SRGBColorSpace)
   const cool = Math.min(1, Math.max(0, (0.32 - c.l) / 0.2)) * Math.min(1, Math.max(0, (0.25 - c.s) / 0.15))
-  return cool > 0 ? own.lerp(COOL_SHEEN.setHSL(0.583, 0.38, c.l + (1 - c.l) * 0.52, THREE.SRGBColorSpace), cool) : own
+  return cool > 0 ? own.lerp(COOL_SHEEN.setHSL(0.583, 0.2, c.l + (1 - c.l) * 0.5, THREE.SRGBColorSpace), cool) : own
 }
 
 /**
@@ -589,7 +590,9 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
     // colour, theirs)
     screenMap: { value: phoneScreens() }, screenOffset: { value: new THREE.Vector2() }, caseTint: { value: new THREE.Color('#ffffff') },
     // (item 1332: what they read: its print (scene/people/readLook's picture), a book's cover slid to theirs)
-    printMap: { value: printAtlas() }, coverOffset: { value: new THREE.Vector2() }, hairMap: { value: HAIR_PIC.t }, capMap: { value: CAP_PIC.t } }
+    printMap: { value: printAtlas() }, coverOffset: { value: new THREE.Vector2() }, hairMap: { value: HAIR_PIC.t }, capMap: { value: CAP_PIC.t },
+    // (item 1803: the colour of the light on a pompadour's roll, theirs: sheenOf)
+    glossTint: { value: new THREE.Color('#ffffff') } }
   // (hashed from the start, so a fade (theirs as they come in and go) only moves its opacity: switched on and off for each, the last fade
   // over let the hashed program go and the next one linked it again, a hitch at every customer's coming and going; at full opacity nothing's
   // cut)
@@ -601,13 +604,14 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r)
     Object.assign(sh.uniforms, u)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;\nuniform sampler2D capMap;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec3 glossTint;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;\nuniform sampler2D capMap;')
       // (item 1251: the phone's screen (its paint 4) from the apps' picture; its case (5) their colour)
       // (item 1332: what they read (6) from its print, a book's cover (7) slid to theirs; the word cards' backs their colour, as the case)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
   if (vPaint.z > 0.5 && vPaint.z < 1.5) diffuseColor *= texture2D(map, vMapUv);
   else if (vPaint.z > 3.5 && vPaint.z < 4.5) diffuseColor *= texture2D(screenMap, vMapUv + screenOffset);
   else if (vPaint.z > 2.5 && vPaint.z < 3.5) diffuseColor *= texture2D(knitMap, vMapUv * knitRepeat);
+  else if (vPaint.z > 9.5) diffuseColor.rgb *= texture2D(hairMap, vMapUv).a * 1.15;
   else if (vPaint.z > 8.5) diffuseColor.rgb *= texture2D(capMap, vMapUv).a;
   else if (vPaint.z > 7.5) diffuseColor.rgb *= texture2D(hairMap, vMapUv).a * 1.15;
   else if (vPaint.z > 5.5) diffuseColor *= texture2D(printMap, vMapUv + (vPaint.z > 6.5 ? coverOffset : vec2(0.0)));
@@ -621,7 +625,7 @@ if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
     vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
     mapN.xy *= normalScale;
     normal = normalize( tbn * mapN );
-  } else if (vPaint.z > 8.5) {
+  } else if (vPaint.z > 8.5 && vPaint.z < 9.5) {
     vec3 mapN = texture2D( capMap, vMapUv ).xyz * 2.0 - 1.0;
     normal = normalize( tbn * mapN );
   } else if (vPaint.z > 7.5) {
@@ -631,12 +635,26 @@ if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
 #endif`)
       .replace('#include <alphamap_fragment>', `#ifdef USE_MAP
   if (vPaint.z > 1.5 && vPaint.z < 2.5) { vec4 fc = texture2D(faceMap, vec2(vMapUv.x + faceOffset.x, vMapUv.y * 0.5 + faceOffset.y)); diffuseColor.rgb = mix(diffuseColor.rgb, fc.rgb, fc.a < 0.35 ? 0.0 : fc.a); }
+  // (item 1803, the light on a pompadour's roll: once a flat strip of its own faces, a tape stuck round it. A streak on each lock of it (the
+  // hair picture's 36 round it, blender/folk.py's pomp_shell: 21 of them here, the middle one at 10.5), long and short by turns, drawn out to
+  // a point at both ends along the lock, where the roll turns over forward (0.83 up the locks: its top is at 0.74, so it's down its front too,
+  // seen from in front), gone at its sides; a fainter one further back, over the crown; the comb's finest lines catching it all over, so black
+  // hair shows how it's combed; and the roll's under side, where it tucks in over the brow (0.93 up and on), in its own shade)
+  float lockAt = vMapUv.x * 36.0, lockSoft = max(0.12, fwidth(lockAt) * 1.5);
+  if (vPaint.z > 9.5) {
+    float up = vMapUv.y * 2.0, lock = floor(lockAt), off = abs(fract(lockAt) - 0.5) * 2.0, r = fract(sin(lock * 78.233) * 43758.5453);
+    float over = max(0.0, 1.0 - pow(abs(lockAt - 10.5) / 8.0, 2.0));
+    float a = (up - 0.83 - 0.03 * (r - 0.5)) / max(0.02, (0.06 + 0.09 * r) * over), b = (up - 0.44 - 0.04 * (r - 0.5)) / (0.03 + 0.05 * r);
+    float lit = 0.85 * over * smoothstep(-lockSoft, lockSoft, 0.8 * (1.0 - a * a) - off), dim = 0.3 * smoothstep(-lockSoft, lockSoft, 0.6 * (1.0 - b * b) - off);
+    float comb = 0.22 * smoothstep(0.82, 1.0, texture2D(hairMap, vMapUv).a);
+    diffuseColor.rgb = mix(diffuseColor.rgb, glossTint, max(max(lit, dim), comb)) * (1.0 - 0.45 * smoothstep(0.93, 0.99, up));
+  }
 #endif
 #include <alphamap_fragment>`)
   }
   const key = m.customProgramCacheKey.bind(m)
   m.customProgramCacheKey = () => `${key()}|folk`
-  return { material: m, face: u.faceOffset, screen: u.screenOffset, caseTint: u.caseTint, cover: u.coverOffset }
+  return { material: m, face: u.faceOffset, screen: u.screenOffset, caseTint: u.caseTint, cover: u.coverOffset, gloss: u.glossTint }
 }
 
 // ---- (item 625, the owner's 「客人玩手機的樣子不太像，動畫品質要提升」) a customer on their phone (game/phoneBeats' beats), in the body's
@@ -1359,11 +1377,10 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     const src = mesh.material as THREE.MeshStandardMaterial
     const geo = bakeable(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld))
     // (item 1567: the Taiwanese grandmother's perm in her hair's colour, its curls a picture over it as the shawl's knit is (patterns' curls))
-    // (item 1778: the shine on a pompadour's roll its own shade of the hair's colour, its locks the hair's picture's as the rest's are)
-    const tint = src.name === 'FolkSkin' || src.name === 'FolkFace' ? 'skin' : src.name === 'FolkHair' || src.name === 'FolkCurl' ? 'hair'
-      : src.name === 'FolkHairGloss' ? 'gloss' : src.name === 'FolkSchoolCap' ? 'cap' : undefined
+    const tint = src.name === 'FolkSkin' || src.name === 'FolkFace' ? 'skin' : src.name === 'FolkHair' || src.name === 'FolkHairGloss' || src.name === 'FolkCurl' ? 'hair'
+      : src.name === 'FolkSchoolCap' ? 'cap' : undefined
     const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit
-      : (src.name === 'FolkHair' || src.name === 'FolkHairGloss') && HAIR_PIC.t ? PIC.hair
+      : src.name === 'FolkHair' && HAIR_PIC.t ? PIC.hair : src.name === 'FolkHairGloss' && HAIR_PIC.t ? PIC.gloss
       : (src.name === 'FolkSchoolCap' || src.name === 'FolkCapTag') && CAP_PIC.t ? PIC.cap : PIC.none
     // (the clothes' picture white under it; the knit over its own colour, as its material had it; the plain ones' colours, the gold's too, in
     // their vertices)
@@ -1556,7 +1573,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   useLayoutEffect(() => {
     const m = fig.mesh
     const was = m.material
-    const { material, face, screen, caseTint, cover } = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null,
+    const { material, face, screen, caseTint, cover, gloss } = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null,
       spec.hair === 'amaPerm' ? curls() : spec.acc.includes('shawl') ? cloth('knit', '#8a6a9a', [6, 2]) : null)
     m.material = material
     clothes.current = { mat: material, outfit: pictures.get(spec.outfit) ?? null }
@@ -1572,9 +1589,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     for (const [k, a] of Object.entries(src.attributes)) if (k !== 'color') g.setAttribute(k, a)
     const col = (src.attributes.color as THREE.BufferAttribute).clone()
     const skin = new THREE.Color(spec.skin), hairC = new THREE.Color(spec.hairColor), capC = new THREE.Color(spec.capColor)
-    const glossC = sheenOf(hairC)
+    // (item 1803: the light on their pompadour, if they've one, a lighter shade of their hair's own colour)
+    gloss.value.copy(sheenOf(hairC))
     for (const t of fig.tints) {
-      const c = t.tint === 'skin' ? skin : t.tint === 'cap' ? capC : t.tint === 'gloss' ? glossC : hairC
+      const c = t.tint === 'skin' ? skin : t.tint === 'cap' ? capC : hairC
       for (let i = t.start; i < t.start + t.count; i++) col.setXYZ(i, c.r, c.g, c.b)
     }
     g.setAttribute('color', col)

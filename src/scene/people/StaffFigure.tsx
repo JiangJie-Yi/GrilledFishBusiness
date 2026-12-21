@@ -1807,7 +1807,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     <group ref={outer} userData={{ staffRole: role, staffId: id }}>
       {/* (named as the pointer's over them: their role and name; never to be dragged, they keep to their work. Not in the viewer) */}
       {/* (and clicked: the owner's ways with them, praise or a push (App's popover, item 348)) */}
-      {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} cursor={hitCursor} />}
+      {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} cursor={hitCursor} own />}
       {/* (a server's tray with a cup of tea on it, the stock keeper's clipboard: parts of the one mesh, shown as they're held) */}
       <primitive object={fig.root} />
     </group>

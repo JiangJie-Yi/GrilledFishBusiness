@@ -760,7 +760,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   }, [footprint, a1])
   // (item 1192: the street as a stray cat walks it, from the ground's own lines (guestbar/ground's ShopGround): along the middle of the strip
   // of earth past the bed's curb, round the earth's rounded corners onto its strips along the building's sides (clear of its plinth, its
-  // edge and the door's bamboo's pot), a metre back along them; the doorway it crosses; the dumpster's stretch, and where it stands to
+  // edge and the door's bamboo's pot), 1.3 back along them (a metre till item 1816's box stood by the door's end one: a cat's all there before it); the doorway it crosses; the dumpster's stretch, and where it stands to
   // sniff at its front (its nose there, its feet past the curb); the last stepping stone, on the earth before the door)
   // (item 1281, the owner's 「下雨時，貓咪會快速跑到屋內或是掩體處」: where it sits out the rain under the eave over the door. It sat on the
   // gravel before the steps' left end, the only dry gravel there (the steps' foot to the drip line); item 1615, the owner's 「貓咪躲雨應該是
@@ -789,7 +789,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     // the middle of its foot (DUMPSTER.mid), not about the model's origin, so the origin lands (1 - scale) of the way from dumpAt toward it.
     // Its hinges measured (tests/e2e/_cat1367perch.mjs) 0.021 further out from the building than dumpAt with the model's own lids put them)
     const drawn = [dumpAt[0] + (1 - d.scale) * d.mid[0], dumpAt[1], dumpAt[2] + (1 - d.scale) * d.mid[1]] as const
-    const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, gravel[2] + P.curbW + 0.07)], backZ: a1 - 1.0, round: 0.2,
+    const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, gravel[2] + P.curbW + 0.07)], backZ: a1 - 1.3, round: 0.2,
       door: [-gl, -l0], bins: [dumpX0, dumpX1], sniffZ: Math.max(curbZ + 0.1, dumpFront + 0.19),
       lid: lidAt(d.lid, drawn, d.scale), front: a1, doorWay: doorAt(counters, DOOR_LANE.x, 0).sub(c.at).dot(new THREE.Vector3(c.along.z, 0, -c.along.x).normalize()) }
     const { gTop, rise } = genkanLevels(D, baseDrop), k = RECYCLE_CART
@@ -806,12 +806,13 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const bed: CatBed = { x: [gravel[0], gravel[2]], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }
     return { catStreet: street, catStone: stone, catBed: bed }
   }, [footprint, a1, gl, l0, dumpAt, cartAt, D, baseDrop, counters, c])
-  // (item 1786, the owner's 「放門口旁，偶爾小貓會進去玩耍」: the cardboard box on the gravel right of the way in's steps, before the door's
-  // bamboo's pot: its left end 2.5 cm off the steps' end (its left flap stood up over it), its back flap 8 cm before the pot, its front flap
-  // hung down 8 cm short of the bed's curb, its right end 1 cm short of the curb at the bed's end. Out of the customers' way up the steps
-  // (its middle 0.58 to the right of theirs) and of the cats' way along the front (the curb between); out from under the eave (from x 0.24 to
-  // 1.83 over the doorway, its drip line z 4.37: measured, item 1615, above), so in the rain no cat goes to it (game/world/catBox))
-  const catBoxAt = useMemo<[number, number, number]>(() => [-l0 + 0.22, GRAVEL_Y + 0.002, a1 + 0.544], [l0, a1])
+  // (item 1786, the owner's 「放門口旁，偶爾小貓會進去玩耍」: the cardboard box; item 1816, his 「紙箱移到這位置」, his arrow from the gravel before
+  // the bamboo's pot round to the earth on the pot's right: up against the foot of the building's side wall, just behind the end of the gravel's
+  // curb, its front out over the side's earth. Measured in this frame (tests/e2e/_box1816.mjs): the side's plinth's foot at x 1.757, the
+  // earth's edge at 2.552, the cats' line along it at 2.422; its back flap 2.5 cm off the foot, its front flap 0.26 short of that line, its
+  // flap toward the street 5 cm behind the curb's end. Out in the open: no cat goes to it in the rain (game/world/catBox))
+  const catBoxAt = useMemo<[number, number, number]>(() => [-l0 + 0.293, EARTH_Y + 0.002, a1 - 0.276], [l0, a1])
+  const catBoxBare = useMemo<[number, number, number, number]>(() => [-l0 + 0.1, a1 - 0.64, -l0 + 0.64, a1 - 0.02], [l0, a1])
   const catEave = useMemo(() => ({ x: [-gl - 0.18, -l0 + 0.17] as const, z: a1 + 0.654 }), [gl, l0, a1])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
@@ -848,7 +849,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       </StaticBatch>
       {/* (the ground it stands on: its gravel bed before the door, curb, stepping stones, tufts and the earth round it (items 708, 725, 726,
           741)) */}
-      <ShopGround building={footprint} plinth={plinth} plinthOut={PLINTH_OUT} door={[-gl, -l0]} front={a1} stepsFoot={a1 + 2 * STEP_GO} keep={gutter?.keep} />
+      <ShopGround building={footprint} plinth={plinth} plinthOut={PLINTH_OUT} door={[-gl, -l0]} front={a1} stepsFoot={a1 + 2 * STEP_GO} keep={gutter?.keep} bare={catBoxBare} />
       {/* (the gutter along the back: its pebbles and its curb (item 959; the toilets' drain of item 755 there before)) */}
       {gutter && <Movable id="gutter" label="排水溝" ground={EARTH_Y}>
         <ShopGutter a={gutter.run.a[0]} b={gutter.run.b[0]} z={gutter.run.a[1]} capA={gutter.run.convexA} capB={gutter.run.convexB} />
@@ -867,8 +868,8 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
         <group position={dumpAt}><Dumpster /></group>
       </Movable>
       {/* (item 1786: the cardboard box by the steps, a stray kitten's to play in now and then) */}
-      <Movable id="catbox" label="紙箱" ground={GRAVEL_Y}>
-        <group position={catBoxAt}><CatBox eave={catEave} /></group>
+      <Movable id="catbox" label="紙箱" ground={EARTH_Y}>
+        <group position={catBoxAt} rotation-y={Math.PI / 2}><CatBox eave={catEave} /></group>
       </Movable>
       {/* (item 1192: now and then a stray cat by on the street before the shop) */}
       <StrayCat street={catStreet} ground={EARTH_Y} stone={catStone} bed={catBed} />

@@ -14,7 +14,7 @@ import { STAFF_IDLE, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { StaffFigure, TRAY_AT as HELD_AT } from '@/scene/people/StaffFigure'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { mergedAway } from '@/scene/render/worldMerge'
-import { STORE_PASS, BASKETS, atSinkBins, sinkBinsBusy } from '@/shops/grill/bar'
+import { STORE_PASS, BASKETS, askedLeft, atSinkBins, DRINK_ASK, sinkBinsBusy } from '@/shops/grill/bar'
 import { binAtClose, CLOSE_BIN_HOLD_MIN, CLOSE_BIN_WAIT_MIN } from '@/game/service/closeUp'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
@@ -51,7 +51,7 @@ import { JUG } from '@/game/stock/jugStock'
 import { RACK_DRAWN, RACK_HELD, RACK_S, RACK_STEP, RACK_TURN, SWAP, SWAP_BEATS, SWAP_OFF, SWAP_ON, SWAP_S, STOW_S, TAKE_S, floorToArms, rackAt, rackPose, swapAt, swapPose, type BottlePose } from '@/game/staff/jugSwap'
 import { RACK_FOOT, RACK_PLACES, rackBack, rackNext } from '@/game/stock/jugRack'
 import { ease } from '@/game/staff/binRound'
-import { JUG_GO, JUG_NO_SPARE } from '@/data/waterLines'
+import { DRINKS_GO, JUG_GO, JUG_NO_SPARE } from '@/data/waterLines'
 import { CarriedJug, DISP_SCALE, useJugShapes } from '@/shops/grill/decor/waterDispenser'
 import { WATER_JUG, setJug } from '@/shops/grill/decor/waterJugState'
 import { jugSetSound } from '@/shops/grill/sounds/waterJugSound'
@@ -99,6 +99,8 @@ const TAKE_LEAN = 0.4, HEELS_K = 0.55 * 0.92, HEELS = 0.14
  * its face, to his middle 0.3 off it: the back of his head 0.3 behind his middle (tests/e2e/_rear1147.mjs: at 0.13 off it, 0.17 of him went
  * into the door)), and how long the step over to its middle before he shuts it */
 const SHOVE_IN = 0.12, SHUT_PRE_S = 0.45
+/** (item 1814) how much quicker he puts them in when it's been asked for at the drinks' panel */
+const ASKED_QUICK = 1.5
 const SH_N = new THREE.Vector3(), SH_X = new THREE.Vector3(), SH_S = new THREE.Vector3()
 /** (item 1218) how much of his step in toward a fridge's open back he takes with the drinks in his arms as they are (stockerLoad's stepIn,
  * from where he waits: its back's face is FRIDGE.D / 2 short of its middle) */
@@ -799,6 +801,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     /** (item 854) how far he's backed off toward the fridge to take a case from the stock behind him, so his reach ends at its front (NaN:
      * not yet worked out for this case) */
     backOff: NaN,
+    /** (item 1814) at the fridge for more of what's been asked for: where he stood as he turned back to the stock (null: come to it) */
+    takeFrom: null as THREE.Vector3 | null,
     /** (item 855) how far he bends to take this case (takeLeanAt) */
     takeLean: TAKE_LEAN,
     /** (item 1349) this bin's bag taken out as the shop's left: done once it's in the dumpster, home from there (not back in for a new bag: the
@@ -1696,6 +1700,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // as he got out of it, the last of them)
     const dtWalk = Math.min(dt0, 0.1)
     const s = st.current
+    // (item 1814: there to see to what's asked for at the drinks' panel, once he's in and till he's off (below))
+    DRINK_ASK.keeper = false
     /** (item 1349) the bin by the sink he's to take out now as the shop's left (set below), or none */
     let closeBinK: BinKind | null = null
     // (item 1304: about this frame, for the floor's staff's trips to the sweeping things in here (GuestBar3D's); where he is, set below)
@@ -1808,6 +1814,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     }
     const set = (path: THREE.Vector3[]) => { s.path = squeezed(path); s.len = pathLength(s.path); s.d = 0 }
     const c = s.chore
+    DRINK_ASK.keeper = !SHOP.leaving && !who.off && !SHOP.closing
     // (the stock room's noren swung aside as he goes through its doorway, either way)
     STORE_STATE.passing = storeWay && s.pos.distanceTo(storeWay.mid) < 0.3 ? 1 : 0
     // (item 1028, the Tester window's 880: which way he's going through, so the cloth's pushed ahead of him: into the room going in, out to the
@@ -1849,7 +1856,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         if (g.current) g.current.userData.lean = 0
       }
       if (wanted || aw.k > 0) s.check = 0
-      if (s.check > 1) {
+      // (item 1814: asked for at the drinks' panel, sooner)
+      const asked = fridges.map((f) => askedLeft(f.n))
+      if (s.check > (asked.some((n) => n > 0) ? 0.25 : 1)) {
         s.check = 0
         // (a case ordered from the liquor shop of whatever the back, with what's on its way, is running out of, one a look (item 243: it came
         // that moment); brought round DELIVERY_MIN later, paid for then)
@@ -1886,6 +1895,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           // (a bin by the sink full enough to empty (item 208), none of its bags out already)
           bin: SINK_BIN.out ? null : binToEmpty(SINK_BIN.b),
           jug: jugNeed === 'swap',
+          asked,
           cups: cupNeed === 'feed', cupBin: !!PAPER_CUPS.bin && cupsUp && binDue(PAPER_CUPS.cups),
         })
         const ways = next?.kind === 'bin' ? binWays() : null
@@ -1895,7 +1905,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           s.done = false
           s.slide = 0; s.fill = 0; s.filled = false; s.backOff = NaN; s.shove = 0; s.shut = 0; s.turnNow = false
           unload(g.current)
+          s.takeFrom = null
           if (next.kind === 'drinks') {
+            // (item 1814: a word as he sets out for what's been asked for)
+            if (!DRINK_ASK.said && asked.some((n) => n > 0)) { DRINK_ASK.said = true; STAFF_SAY.say(who.id, DRINKS_GO) }
             const f = fridges.find((x) => x.n === next.unit)!
             // (in through the stock room's noren and along behind the fridges to this one's back (item 431); to its front, as before, if
             // there's no stock room)
@@ -1992,6 +2005,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       if (fr && Number.isNaN(s.backOff)) { s.backOff = takeAt(fr).off; s.takeLean = takeLeanAt(behindOf(fr.wait) - s.backOff) }
       const toFridge = fr ? fr.back.clone().sub(fr.wait).normalize() : null
       const ease = (x: number) => { const y = Math.min(1, Math.max(0, x)); return y * y * (3 - 2 * y) }
+      // (item 1814: turned back from the fridge for more, its back's door left open the while)
+      if (fr && s.takeFrom) { FRIDGE_STATE[fr.n].rearBy = null; FRIDGE_STATE[fr.n].stocker = true }
       const k = inStore ? Math.max(0, (s.t - 0.25) / 0.9) : s.t / 0.9
       const turning = inStore && k >= 1
       const to = fr ? s.pos.clone().addScaledVector(fr.wait.clone().sub(fr.back), 25) : null
@@ -2000,6 +2015,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       if (fr && toFridge) {
         const off = turning ? 1 - ease((s.t - 1.15) / TAKE_TURN_BACK) : 1
         s.pos.copy(fr.wait).addScaledVector(toFridge, s.backOff * off)
+        if (s.takeFrom && s.t < 0.25) s.pos.lerpVectors(s.takeFrom, s.pos, ease(s.t / 0.25))
       }
       // (turned first, then bent to it: a quarter of a second to turn, the bend and back after; in the stock room, turned back to the fridge
       // and stepped up to it after that)
@@ -2008,6 +2024,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         if (g.current) g.current.userData.lean = 0
         if (fr) s.pos.copy(fr.wait)
         s.backOff = NaN
+        s.takeFrom = null
         s.phase = inStore ? 'work' : 'go'
         s.t = 0
       }
@@ -2036,7 +2053,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         // its front in at the back of its place and down the shelf into it, then the next; what was a case (a brown box) all put in at once
         // after 1.6 s)
         if (STOCKER_LOAD.unit !== c.unit && g.current) loadUp(c.unit, scene, g.current, STOCK_CARRY)
-        const putIn = (since: number) => since > PUT_AFTER_S && putStep(dt, figDt)
+        // (item 1814: quicker at it while it's been asked for)
+        const quick = DRINK_ASK.units[c.unit] ? ASKED_QUICK : 1
+        const putIn = (since: number) => since > PUT_AFTER_S && putStep(dt * quick, figDt * quick)
         if (storeWay) {
           // (from behind (items 431, 554): the case taken from the stock behind him, its back's outer door slid across from a step back (the
           // case in his arms reaches 2 cm past the back's face where he fills it, the door 2 cm proud of it), a step in once it's open, the
@@ -2070,10 +2089,19 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
               if (rear > 0.97) s.slide = Math.min(1, s.slide + dt / 0.25)
               if (s.slide >= 1) {
                 s.fill += dt
-                if (putIn(s.fill)) s.filled = true
+                if (putIn(s.fill)) {
+                  // (item 1814: more of what's been asked for to go in here: round to the stock behind him for another armful, the door left
+                  // open, till there's none left to put in)
+                  if (askedLeft(c.unit) > 0) {
+                    s.takeFrom = s.pos.clone()
+                    s.backOff = NaN; s.slide = 0; s.fill = 0
+                    unload(g.current)
+                    s.phase = 'take'; s.t = 0
+                  } else s.filled = true
+                }
               }
               const e = s.slide * s.slide * (3 - 2 * s.slide)
-              s.pos.lerpVectors(f.wait, f.back, e * stepOf(f))
+              if (s.phase === 'work') s.pos.lerpVectors(f.wait, f.back, e * stepOf(f))
             }
           } else if (s.slide > 0) {
             s.slide = Math.max(0, s.slide - dt / 0.25)
@@ -2508,6 +2536,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // (item 1792: the paper cups' tube capped and the bin's bag in, their customers free to come to them)
     PAPER_CUPS.doing = null; PAPER_CUPS.capOff = 0; PAPER_CUPS.feeding = -1; PAPER_CUPS.bagOut = false
     unload(null)
+    DRINK_ASK.keeper = false
     // (a bin's bag he had out: put back in as it was (gone home or let go mid-round), the bin as he left it)
     SINK_BIN.out = null
   }, [])

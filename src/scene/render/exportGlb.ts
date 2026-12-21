@@ -240,14 +240,15 @@ function plain(m: THREE.Mesh, src: Any, w: ExportWith, made: Made, lose: () => v
 
 /** (scene/people/rigidSkin's `paint`) a figure drawn in one mesh from many pictures: its corners told apart by which they're painted from, each
  * a surface of its own. x: 2, a face (its picture over the skin); z: a customer's pictures (FolkFigure's folkMaterial): 1 the clothes, 2 the
- * face's strip, 3 the knit, 4 a phone's screen, 5 its case, 6 and 7 print, 8 the hair, 9 a cap; 0 its colour alone */
+ * face's strip, 3 the knit, 4 a phone's screen, 5 its case, 6 and 7 print, 8 the hair, 9 a cap, 10 a pompadour (the hair's; the light on its
+ * roll, worked out as it's drawn, isn't in any picture, and isn't in the file); 0 its colour alone */
 function figureSurfaces(m: THREE.Mesh, src: Any, corners: number[], w: ExportWith, made: Made, lose: () => void): Surface[] {
   const g = m.geometry, paint = g.attributes.paint, uv = g.attributes.uv, col = g.attributes.color, read = maps(w, lose)
   const u = w.uniforms?.(src), folk = !!u?.faceMap
   const kinds = new Map<string, number[]>()
   for (let i = 0; i < corners.length; i += 3) {
     const v = corners[i], x = paint.getX(v), z = Math.round(paint.getZ(v))
-    const kind = folk ? ['plain', 'cloth', 'face', 'knit', 'screen', 'case', 'print', 'cover', 'hair', 'cap'][z] ?? 'plain' : x > 1.5 ? 'face' : 'cloth'
+    const kind = folk ? ['plain', 'cloth', 'face', 'knit', 'screen', 'case', 'print', 'cover', 'hair', 'cap', 'hair'][z] ?? 'plain' : x > 1.5 ? 'face' : 'cloth'
     const l = kinds.get(kind) ?? []
     l.push(corners[i], corners[i + 1], corners[i + 2])
     kinds.set(kind, l)

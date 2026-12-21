@@ -35,6 +35,7 @@ import { freshRoom } from '@/game/guests/restroom'
 import { emptyBasin } from '@/game/service/basin'
 import { SOAP_FULL, TOWEL_FULL } from '@/game/guests/washroom'
 import { emptyFridge, moveBetween, putInPlace, readDrinks, startBack, takeFromPlace, writeDrinks, type Back, type Places, type Delivery } from '@/game/stock/drinkStock'
+import { askedHome, askFor, askLeft, askNotFor, type DrinkAsk } from '@/game/stock/drinkAsk'
 import { emptyBins, type BinKind, type Bins } from '@/game/service/bins'
 import { keepsInSave } from '@/game/system/savePoint'
 import { keptText } from '@/ui/kit/saveStore'
@@ -1085,6 +1086,23 @@ export const DRINK_BACK: { back: Back; ver: number } = keep(import.meta.hot, 'DR
  * brought in, paid for and put in the back as each comes (GuestBar3D) */
 export const DRINK_COMING: { list: Delivery[] } = keep(import.meta.hot, 'DRINK_COMING', { list: [] })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __drinkBack?: typeof DRINK_BACK }).__drinkBack = DRINK_BACK
+/** (item 1814) what's been asked for from the back at the drinks' panel, fridge by fridge (game/stock/drinkAsk), till it's put in; `keeper`: the
+ * stock keeper's in the shop to see to it (guestbar/stocker's, frame by frame), `said`: he's answered to it */
+export const DRINK_ASK = keep(import.meta.hot, 'DRINK_ASK', { units: FRIDGE_UNITS.map(() => null as DrinkAsk), keeper: false, said: true })
+/** a fridge's places' drinks as asked for (none asked for: all of them) */
+export const askedHomeOf = (u: number) => askedHome(DRINK_HOMES[u] as DrinkId[][], DRINK_ASK.units[u])
+/** how many of what's asked for at a fridge are still to be put in; an ask with none left is done with */
+export function askedLeft(u: number) {
+  if (!DRINK_ASK.units[u]) return 0
+  const n = askLeft(placesOf(u), DRINK_HOMES[u] as DrinkId[][], DRINK_BACK.back, DRINK_ASK.units[u])
+  if (!n) DRINK_ASK.units[u] = null
+  return n
+}
+/** a drink (none given: every one) asked for from the back at each fridge that holds it, or (`off`) no longer */
+export function askDrinks(id?: DrinkId, off = false) {
+  DRINK_ASK.units = DRINK_ASK.units.map((ask, u) => (id && !DRINK_HOMES[u].some((row) => row.includes(id)) ? ask : off ? askNotFor(ask, id) : askFor(ask, id)))
+  if (!off) DRINK_ASK.said = false
+}
 /** the shop's cash, for buying from the room itself (App fills it in): how much there is, and paying out (a purchase in the ledger); (item
  * 1645) what may be spent on its stock, past nought on the suppliers' credit (game/money/economy's stockBudget): the cases bought by it */
 export const SHOP_PURSE = keep(import.meta.hot, 'SHOP_PURSE', { cash: () => Infinity as number, budget: () => Infinity as number, spend: (n: number) => { void n } })

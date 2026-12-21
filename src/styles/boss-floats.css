@@ -120,6 +120,124 @@
   82% { opacity: 1; transform: translateX(-50%) rotate(-8deg) scale(1); }
   100% { opacity: 0; transform: translateX(-50%) rotate(-8deg) scale(1.04) translateY(-6px); }
 }
+/* (item 1812, the owner's 「太陽春了，可以多變一點。比方說有個魚躍起來的感覺，可以說惠比壽的祝福，然後用水藍色。」) Ebisu's blessing (ui/hud/BlessingCard):
+   water wells up over the top of the room, a water-blue card rises out of it, his bream leaps over it and dives back in, spray at both ends;
+   held a moment, then all of it sinks. Laid out in a scene 260 by 230 px; what's in the water (`.bless-dry`) is cut off below its top */
+.bless {
+  --ink: #17303d;
+  position: fixed; left: 50%; top: 34px; z-index: 12; pointer-events: none; width: 260px; height: 230px; margin-left: -130px;
+  animation: bless-stay 3.5s linear both;
+}
+.bless > span, .bless-splash i { position: absolute; display: block; }
+.bless-glow {
+  left: 20px; top: 10px; width: 220px; height: 220px; border-radius: 50%;
+  background: radial-gradient(circle, rgb(214 248 255 / 0.75), rgb(120 214 238 / 0.28) 45%, transparent 68%);
+  animation: bless-glow 3.5s ease-out both;
+}
+.bless-dry { inset: 0; clip-path: inset(-80px -80px 40px -80px); }
+.bless-card {
+  position: absolute; left: 88px; top: 66px; display: grid; place-items: center; width: 84px; height: 124px; border-radius: 4px;
+  background:
+    radial-gradient(circle at 50% 100%, transparent 0 5px, rgb(255 255 255 / 0.2) 5px 6px, transparent 6px 8px, rgb(255 255 255 / 0.2) 8px 9px, transparent 9px) 0 0 / 20px 10px,
+    linear-gradient(180deg, #9be6f4, #46bbdc 58%, #2492bb);
+  box-shadow: inset 0 0 0 3px #3fb2d4, inset 0 0 0 5px #f1fcff, inset 0 0 0 7px #3fb2d4, inset 0 0 0 8px #d9f6fd, 0 10px 24px -10px rgb(0 50 80 / 0.7);
+  animation: bless-rise 3.5s both;
+}
+.bless-corners { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #f1fcff; stroke-width: 1.6; }
+.bless-corners g path:last-child { fill: #f1fcff; stroke: none; }
+.bless b {
+  writing-mode: vertical-rl; color: #fff; font: 700 40px/1 var(--brush); letter-spacing: 0.06em; white-space: nowrap;
+  text-shadow: 0 0 2px #0c5878, 0 0 1px #0c5878, 0 2px 0 #157299, 0 3px 7px rgb(0 60 90 / 0.55);
+}
+.bless small {
+  position: absolute; left: 50%; bottom: 5px; padding: 4px 10px; border-radius: 3px; background: #1d82aa; color: #f4fdff; font: 700 14px/1 var(--brush);
+  white-space: nowrap; box-shadow: 0 0 0 1.5px #f4fdff, 0 0 0 3px #1d82aa, 0 3px 8px rgb(0 0 0 / 0.4);
+  animation: bless-seal 3.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.bless-water { left: 0; bottom: 0; width: 260px; height: 60px; mask-image: radial-gradient(ellipse 52% 100% at 50% 0, #000 62%, transparent); animation: bless-well 3.5s both; }
+.bless-water.is-back { bottom: 8px; }
+.bless-water svg { display: block; width: 100%; height: 100%; }
+.bless-water g { animation: bless-drift 1.7s linear infinite; }
+.bless-water.is-back g { animation-duration: 2.6s; animation-direction: reverse; }
+.bless-water path { fill: url(#bless-deep); }
+.bless-water.is-back path { fill: #2f9cc3; }
+.bless-water .bless-crest { fill: none; stroke: #f2fcff; stroke-width: 3; stroke-linecap: round; }
+.bless-water.is-back .bless-crest { stroke: #a9e6f5; stroke-width: 2; }
+.bless-water .bless-swell { fill: none; stroke: #a9e9f7; stroke-width: 2; stroke-linecap: round; }
+.bless-leap {
+  position: absolute; left: 0; top: 0; width: 114px; height: 76px; offset-rotate: auto; offset-anchor: 50% 50%;
+  animation: bless-leap var(--for) cubic-bezier(0.24, 0.6, 0.76, 0.4) var(--at) both;
+}
+.bless-leap.from-left { offset-path: path('M26 262 C 52 -34, 208 -34, 234 262'); }
+.bless-leap.from-right { offset-path: path('M234 262 C 208 -34, 52 -34, 26 262'); }
+/* (carried along the way to the left it's on its back: turned over) */
+.bless-leap.from-right svg { transform: scaleY(-1); }
+.bless-leap.is-low { width: 72px; height: 48px; }
+.bless-leap.is-low.from-right { offset-path: path('M222 248 C 200 4, 60 4, 38 248'); }
+.bless-fish-art { display: block; width: 100%; height: 100%; overflow: visible; --body: #ee5f4a; --fin: #ff9a80; --belly: #ffe6d8; filter: drop-shadow(0 3px 5px rgb(0 40 60 / 0.35)); }
+.bless-fish-art.is-small { --body: #f0a92e; --fin: #ffd98a; --belly: #fff6d8; }
+.bf-body { fill: var(--body); stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+.bf-fin { fill: var(--fin); stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.bf-belly { fill: var(--belly); }
+.bf-line, .bf-ray { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; }
+.bf-ray { stroke-width: 1.1; opacity: 0.6; }
+.bf-spot { fill: #a8ecff; }
+.bf-eye { fill: #fffdf4; stroke: var(--ink); stroke-width: 1.4; }
+.bf-pupil { fill: var(--ink); }
+.bless-tail { transform-origin: -30px 2px; animation: bless-tail 0.15s ease-in-out infinite alternate; }
+.bless-ring {
+  left: -26px; top: -6px; width: 52px; height: 13px; border-radius: 50%; border: 2.5px solid #f2fcff;
+  animation: bless-ring 0.75s ease-out var(--at) both;
+}
+.bless-drop {
+  left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #a5e8f7 60%, #57c1df); box-shadow: 0 0 0 1px rgb(20 90 120 / 0.35);
+  animation: bless-fling 0.78s calc(var(--at) + var(--late)) both;
+}
+.bless-coin {
+  left: -7px; top: -9px; width: 14px; height: 18px; border-radius: 50%; border: 1.5px solid #7a5310;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgb(150 100 10 / 0.45) 3px 4px), linear-gradient(105deg, #ffe89a, #eebf3c 55%, #c98f1c);
+  animation: bless-coin 1.15s calc(var(--at) + var(--late)) both;
+}
+@keyframes bless-stay { 0% { opacity: 0; } 5% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bless-glow { 0%, 12% { opacity: 0; transform: scale(0.5); } 30% { opacity: 1; transform: scale(1.05); } 80% { opacity: 0.7; transform: scale(1); } 100% { opacity: 0; } }
+@keyframes bless-well {
+  0% { transform: translateY(46px); animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); }
+  9% { transform: translateY(-7px); } 14% { transform: translateY(2px); } 18% { transform: none; }
+  88% { transform: none; animation-timing-function: ease-in; } 100% { transform: translateY(34px); }
+}
+@keyframes bless-rise {
+  0%, 4% { transform: translateY(134px) rotate(-7deg); animation-timing-function: cubic-bezier(0.2, 0.75, 0.35, 1); }
+  17% { transform: translateY(-11px) rotate(1deg); animation-timing-function: ease-in-out; } 24% { transform: translateY(3px) rotate(-3.5deg); }
+  30% { transform: rotate(-3deg); } 58% { transform: translateY(-2px) rotate(-2deg); }
+  86% { transform: rotate(-3deg); animation-timing-function: ease-in; } 100% { transform: translateY(134px) rotate(3deg); }
+}
+@keyframes bless-seal {
+  0%, 16% { opacity: 0; transform: translateX(-50%) scale(0.4); } 25% { opacity: 1; transform: translateX(-50%) scale(1); }
+  88% { opacity: 1; transform: translateX(-50%); } 98%, 100% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+}
+@keyframes bless-drift { to { transform: translateX(40px); } }
+@keyframes bless-leap { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes bless-tail { from { transform: rotate(-15deg) scaleX(0.94); } to { transform: rotate(15deg) scaleX(0.94); } }
+@keyframes bless-ring { 0% { opacity: 0; transform: scale(0.3); } 12% { opacity: 1; } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes bless-fling {
+  0% { opacity: 0; transform: none; animation-timing-function: cubic-bezier(0.15, 0.7, 0.5, 1); } 6% { opacity: 1; }
+  45% { opacity: 1; transform: translate(calc(var(--dx) * 0.6), var(--up)); animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.4); }
+  92% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), 6px) scale(0.7); }
+}
+@keyframes bless-coin {
+  0% { opacity: 0; transform: none; animation-timing-function: cubic-bezier(0.15, 0.7, 0.5, 1); } 5% { opacity: 1; }
+  48% { opacity: 1; transform: translate(calc(var(--dx) * 0.6), var(--up)) rotate(260deg) scaleX(0.3); animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.4); }
+  94% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), 4px) rotate(540deg); }
+}
+/* (less movement asked for: the bream over the card as it's held, no spray, all of it only faded in and out) */
+@media (prefers-reduced-motion: reduce) {
+  .bless { animation-duration: 2.6s; }
+  .bless-glow, .bless-water, .bless-water g, .bless-card, .bless-tail { animation: none; }
+  .bless small { animation: none; transform: translateX(-50%); }
+  .bless-leap { animation: none; offset-distance: 50%; }
+  .bless-splash { display: none !important; }
+}
 @keyframes boss-joy {
   0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
   15% { opacity: 1; transform: translate(calc(-50% + var(--dx) * 10px), -12px) scale(1); }

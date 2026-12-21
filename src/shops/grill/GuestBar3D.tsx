@@ -203,6 +203,7 @@ import { BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_
 import { OwnerWalker } from './guestbar/ownerWalker'
 import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, STOCKER_STEP, Stocker } from './guestbar/stocker'
+import { DrinkAskHand } from './guestbar/stockerLoad'
 import { PESTS, Pests } from './guestbar/pests'
 import { SEEN_WITHIN } from '@/game/world/pests'
 import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
@@ -14461,6 +14462,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         </group>
       ))}
       <Later stage={3}>
+      {/* (item 1814: what's asked for at the drinks' panel with no stock keeper in to see to it) */}
+      {given && fridges && <DrinkAskHand />}
       {given && fridges && stocker && <Stocker key={stocker.id} counters={counters} fridges={fridges} who={stocker} />}
       {/* (item 1181: the cockroaches and rats a messy shop draws) */}
       {given && <Pests counters={counters} />}

@@ -5,7 +5,7 @@
 // key ring's (TillKeys) put the key where its step has it, so the key's drawn where the drawer and its lock are that same frame.
 import type * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
-import { clickDrawer, holdKey, letGoKey, newKeyRun, touchLock, type DrawerWant, type FrontBox, type KeyRun, type StandBox } from '@/game/money/spareDrawer'
+import { clickDrawer, hangKey, holdKey, letGoKey, newKeyRun, touchLock, type DrawerWant, type FrontBox, type KeyRun, type StandBox } from '@/game/money/spareDrawer'
 
 export const KEY_RUN: KeyRun = keep(import.meta.hot, 'standKeyRun', newKeyRun())
 
@@ -15,6 +15,8 @@ export const holdRing = () => holdKey(KEY_RUN)
 export const letGoRing = () => letGoKey(KEY_RUN)
 export const touchRingLock = (k: 0 | 1) => touchLock(KEY_RUN, k)
 export const clickStandDrawer = (k: 0 | 1) => clickDrawer(KEY_RUN, k)
+/** (item 1813) a click on the ring in a lock: its drawer locked, the ring back on its hook, left there */
+export const hangRing = () => hangKey(KEY_RUN)
 /** the drawer to have open, or none: the cashier's way (item 1503), and the phone's as it rings under them (none); the same key does it */
 export function wantDrawer(k: DrawerWant) { if (KEY_RUN.want !== k) KEY_RUN.want = k }
 
@@ -45,7 +47,7 @@ export function plugTurn(from: number, to: number, u: number) {
 
 const TITLES = { drawer: ['備用金（鈔票）', '備用金（零錢）'], lock: ['抽屜的鎖孔', '抽屜的鎖孔'] } as const
 /** open (and the key in it), being opened, being shut and locked, locked (the key to be brought to it: item 1637) */
-const HINTS = ['點一下關上並上鎖', '正在開鎖', '正在上鎖', '上鎖了・把老闆的鑰匙圈拖到鎖上', '沒上鎖・收銀員營業中換零錢用'] as const
+const HINTS = ['點一下關上並上鎖', '正在開鎖', '正在上鎖', '上鎖了・把老闆的鑰匙圈拖到鎖上', '沒上鎖・點一下打開', '點一下關上'] as const
 /** each title with each hint, made once: what's said is asked every frame something's pointed at, and the same words are the same object */
 const WORDS = Object.fromEntries((['drawer', 'lock'] as const).map((part) => [part, TITLES[part].map((title) => HINTS.map((hint) => ({ title, hint })))])) as
   Record<'drawer' | 'lock', { title: string; hint: string }[][]>
@@ -54,7 +56,7 @@ export function drawerWords(k: 0 | 1, part: 'drawer' | 'lock') {
   const r = KEY_RUN, d = r.now.drawers[k]
   // (item 1639: the coins' drawer kept unlocked through the cashier's shift, its key in it, not being locked)
   const standing = r.ready === k && r.now.key === k && !d.out && !d.locked && !r.step
-  return WORDS[part][k][r.want === k ? (d.out ? 0 : 1) : standing ? 4 : d.out || !d.locked ? 2 : 3]
+  return WORDS[part][k][r.want === k ? (d.out ? (r.ready === k ? 5 : 0) : d.locked ? 1 : 4) : standing ? 4 : d.out || !d.locked ? 2 : 3]
 }
 /** (item 1637) what's said of a drawer as the key in the hand's brought near its lock (each made once) */
 const NEAR_WORDS = TITLES.drawer.map((title) => ({ title, hint: '再靠近一點就插進去開鎖' }))
