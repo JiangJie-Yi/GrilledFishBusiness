@@ -69,6 +69,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   沒水了: ['水切れ', 'Out of water'],
   // (item 1807: its taps and its bottle worked at a click: data/waterLines' SERVE_WHY, decor/waterDispenser)
   桶裝水: ['ウォーターボトル', 'Water bottle'],
+  // (item 1810: the stock room's rack of spares: dining/jugRack)
+  備用桶裝水: ['予備のウォーターボトル', 'Spare water bottles'],
+  '沒有備用桶了：點一下訂水': ['予備のボトルなし：クリックで注文', 'None left: click to order more'],
   熱水: ['お湯', 'Hot water'],
   溫水: ['ぬるま湯', 'Warm water'],
   冷水: ['冷たい水', 'Cold water'],
@@ -571,6 +574,7 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^今晚 (-?\d+) 度，最想喝(熱|溫|冰)的$/, (m) => `今夜は ${m[1]} 度、飲みたいのは${{ 熱: 'お湯', 溫: 'ぬるま湯', 冰: '冷たい水' }[m[2] as '熱']}`, (m) => `${m[1]}°C tonight: ${{ 熱: 'hot', 溫: 'warm', 冰: 'cold' }[m[2] as '熱']} goes down best`],
   [/^桶裝水 ([\d.]+) \/ (\d+) 公升$/, (m) => `ボトル ${m[1]} / ${m[2]} L`, (m) => `Water bottle: ${m[1]} / ${m[2]} L`],
   [/^備用 (\d+) 桶$/, (m) => `予備 ${m[1]} 本`, (m) => `${m[1]} spare`],
+  [/^空桶 (\d+) 個，下次送水時收走$/, (m) => `空ボトル ${m[1]} 本（次の配達で回収）`, (m) => `${m[1]} empty, taken away with the next delivery`],
   [/^機內還剩 (\d+) 杯$/, (m) => `本体に残り ${m[1]} 杯`, (m) => `${m[1]} cups left in it`],
   // (item 1792: the paper cups' tube, how many are left in it and the spare sleeves; their bin, how many are in it)
   [/^杯管裡 (\d+) \/ (\d+) 個$/, (m) => `ホルダーに ${m[1]} / ${m[2]} 個`, (m) => `${m[1]} / ${m[2]} cups in the tube`],

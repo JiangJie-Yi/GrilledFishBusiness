@@ -29,6 +29,13 @@ export const WATER_JUG = keep(import.meta.hot, 'WATER_JUG', {
   seat: null as THREE.Object3D | null,
   /** (item 1807) when it was last knocked at a click (performance.now()): rocked on its seat, its water slopping, a few bubbles up through it */
   knockAt: -1e9,
+  /** (item 1810) the stock room's rack of spares (dining/jugRack), kept by it: where its bottles lie; how many were in stock when it last looked
+   * (-1: not known yet); one off it in the stock keeper's arms, not counted out of the stock till it's on the dispenser (1; 2 as it's
+   * counted out: the count's seen to go down a moment after); the empties on it, till the next delivery takes them away (game/stock/jugRack) */
+  rack: null as THREE.Object3D | null,
+  stock: -1,
+  out: 0 as 0 | 1 | 2,
+  empties: 0,
   /** (its swaps count when) the stock keeper last said it's empty and there's no spare to put on: once for each time it runs dry */
   saidDry: -1,
 })

@@ -29,6 +29,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { EARTH_Y } from '@/shops/grill/guestbar/fixedSizes'
 import { pointsEach } from './shrine'
 import { CoolPosters } from './coolPosters'
+import { JugRack } from './jugRack'
 import { GLOW } from './shrine'
 import { SweepKit } from './sweepKit'
 import { StoreTv } from './storeTv'
@@ -914,6 +915,10 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
         <Suspense fallback={null}><StoreWindow x={deep} y0={top - (0.24 + WIN_H) * ROOM_K} zc={zE - (0.06 + WIN_W / 2) * ROOM_K} /></Suspense>
         {/* (item 1199: the summer posters beside it, and the 氷 flag's notice under it) */}
         <CoolPosters x={deep} zEnd={zE} />
+        {/* (item 1810: the water dispenser's spare bottles on their rack under them, over the milk crates, its front to the room) */}
+        <Suspense fallback={null}>
+          <Movable id="jugrack" label="水桶架"><group position={[deep, 0, zE - RACK_IN]} rotation-y={-Math.PI / 2}><JugRack /></group></Movable>
+        </Suspense>
       </HiddenFromBehind>
       {/* (its lamp's light kept in it (item 754): unseen slabs where its open back and near end are, casting) */}
       <mesh castShadow geometry={shadeGeo} material={STORE_SHADE_MAT} raycast={NO_RAY} userData={shadeData} />
@@ -1016,6 +1021,9 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
 // (its place on the wall: the old frame's, 0.76 by 0.36, its middle where it was; the frame now 0.62 by 0.4 (the toilets' 0.5 by 0.4, wide
 // enough for two panels), its top 0.22 under the wall's top)
 const WIN_W = 0.76, WIN_H = 0.36, WIN_AIR = 0.2
+/** (item 1810) the water bottles' rack's middle, this far along from the room's far end: over the milk crates, its ends clear of the drinks'
+ * cartons and the tissues' stack */
+const RACK_IN = 1.708
 /** (item 1283) the draught through the room after the window: how quickly it follows the window (rad/s, eased both ways: a tenth of the way
  * in half a second, two thirds in two, nearly all in four); of the most it pushes the noren, how much it leans it all the while (the rest
  * the gusts'); each panel's spring in it (its stiffness and damping: a swing of about 1.7 s that goes a third past); the second panel's

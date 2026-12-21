@@ -15,7 +15,7 @@ import { jugGlugSound, jugKnockSound, jugSetSound } from '@/shops/grill/sounds/w
 import { getEdit } from '@/shops/grill/edit'
 import { useModel } from './meters'
 import { WATER_JUG, setJug } from './waterJugState'
-import { BUBBLE_GEO, BUBBLE_MAT, JUG_BACK, JUG_FRONT, JUG_INK, JUG_ORDER, JUG_WET, faceEye, jugShapes, levelWater, type JugShapes } from './waterJugLook'
+import { BUBBLE_GEO, BUBBLE_MAT, JUG_BACK, JUG_CAP, JUG_FRONT, JUG_GLOSS, JUG_INK, JUG_ORDER, JUG_WET, faceEye, jugShapes, levelWater, type JugShapes } from './waterJugLook'
 import { WATER_PIC_MAT } from './waterPic'
 import { nextUp, onServe, pressTap, tapIn, tapNo, tonight, whyNo } from './waterServeState'
 
@@ -114,6 +114,8 @@ function changeNow() {
   const r = seatBottle(WATER_JUG.jug)
   setJug(r.jug)
   WATER_JUG.swaps++
+  // (item 1810: the empty on the stock room's rack, till the next delivery)
+  WATER_JUG.empties++
   if (r.fed > 0) { WATER_JUG.glug = r.fed; WATER_JUG.glugAt = performance.now() }
   if (WATER_JUG.seat) jugSetSound(WATER_JUG.seat.getWorldPosition(SET_AT), true)
   return true
@@ -140,7 +142,7 @@ type Ev = { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: 
 let unfollow: (() => void) | null = null
 /** one of its pieces under the pointer: its tag, worked out then and as it changes; `act`: what a press does (none: only told about), the piece
  * lit (`lit`) and the hand over it while it can */
-function partOver(tag: () => Tag, act?: () => void, can: () => boolean = () => true, lit: () => THREE.Object3D | null = () => null) {
+export function partOver(tag: () => Tag, act?: () => void, can: () => boolean = () => true, lit: () => THREE.Object3D | null = () => null) {
   let glowing: THREE.Object3D | null = null
   const tell = () => { setTip(tag()); if (act && !getEdit().on) document.body.style.cursor = can() ? 'pointer' : '' }
   return {
@@ -182,7 +184,7 @@ type Bubble = { on: boolean; big: boolean; t: number; y0: number; size: number; 
  * the shape, drawn as high as what's left; the glug going (its id, the share drawn from and to, time into it, its big bubbles' times, how
  * many born); a clock of its own, when a bubble last broke the surface; the surface drawn (its height and lift), the bubbles */
 type Seated = {
-  group: THREE.Object3D; shell: THREE.Mesh; back: THREE.Mesh; water: THREE.Mesh; ink: THREE.Mesh | undefined; own: THREE.BufferGeometry; geo: THREE.BufferGeometry
+  group: THREE.Object3D; shell: THREE.Mesh; back: THREE.Mesh; gloss: THREE.Mesh; water: THREE.Mesh; ink: THREE.Mesh | undefined; own: THREE.BufferGeometry; geo: THREE.BufferGeometry
   base: Float32Array; bubbles: THREE.InstancedMesh; shapes: JugShapes
   glugAt: number; from: number; to: number; t: number; at: number[]; n: number; born: number; going: boolean
   clock: number; brokeAt: number; drawn: number; lift: number; slope: number; H: number; pool: Bubble[]; live: number
@@ -202,6 +204,11 @@ function seatJug(src: THREE.Object3D, shapes: JugShapes | null): Seated | null {
   back.name = 'JugShellInside'
   back.renderOrder = JUG_ORDER.back
   back.raycast = noHit
+  // (item 1807: its gloss, over it all; not lit under the pointer as its shell is: added light, it'd be an orange sheet over the bottle)
+  const gloss = new THREE.Mesh(shapes.gloss, JUG_GLOSS)
+  gloss.name = 'JugGloss'
+  gloss.renderOrder = JUG_ORDER.gloss
+  gloss.raycast = noHit
   const geo = water.geometry.clone()
   const bubbles = new THREE.InstancedMesh(BUBBLE_GEO, BUBBLE_MAT, BUBBLES_MOST)
   bubbles.name = 'JugBubbles'
@@ -211,7 +218,7 @@ function seatJug(src: THREE.Object3D, shapes: JugShapes | null): Seated | null {
   // (where they can be: in the bottle; not worked out again from its copies as they go)
   bubbles.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, shapes.h / 2, 0), shapes.h * 0.6)
   return {
-    group: src, shell, back, water, ink, own: water.geometry, geo, base: (geo.attributes.position.array as Float32Array).slice(), bubbles, shapes,
+    group: src, shell, back, gloss, water, ink, own: water.geometry, geo, base: (geo.attributes.position.array as Float32Array).slice(), bubbles, shapes,
     glugAt: WATER_JUG.glugAt, from: 0, to: 0, t: 0, at: [0, 0, 0, 0, 0, 0, 0, 0], n: 0, born: 0, going: false,
     clock: 0, brokeAt: -1e9, drawn: -1, lift: 0, slope: 0, H: 0,
     knockAt: WATER_JUG.knockAt, kt: 9, kn: 0, rock: 0, rest: src.position.clone(), turn: src.quaternion.clone(),
@@ -222,16 +229,16 @@ function seatJug(src: THREE.Object3D, shapes: JugShapes | null): Seated | null {
  * taken off as it goes (under strict mode, off and on again: undone and done again, not done twice), what was made let go of */
 function jugOn(j: Seated) {
   j.shell.renderOrder = JUG_ORDER.front
-  j.group.add(j.back, j.bubbles)
+  j.group.add(j.back, j.bubbles, j.gloss)
   j.water.geometry = j.geo
   // (item 1807: each piece turned to face whoever's looking as it's drawn, its painted edges and lights with it)
-  const faced = [j.shell, j.back, j.water, j.ink].filter((m) => m !== undefined)
+  const faced = [j.shell, j.back, j.gloss, j.water, j.ink].filter((m) => m !== undefined)
   for (const m of faced) m.onBeforeRender = faceEye
   if (j.ink) j.ink.raycast = noHit
   WATER_JUG.seat = j.group
   return () => {
     for (const m of faced) m.onBeforeRender = THREE.Object3D.prototype.onBeforeRender
-    j.group.remove(j.back, j.bubbles)
+    j.group.remove(j.back, j.bubbles, j.gloss)
     j.water.geometry = j.own
     if (WATER_JUG.seat === j.group) WATER_JUG.seat = null
     j.geo.dispose()
@@ -439,10 +446,13 @@ export const CarriedJug = memo(function CarriedJug({ full }: { full: boolean }) 
   if (!shapes) return null
   return (
     <>
-      <mesh geometry={shapes.shell} material={JUG_BACK} renderOrder={JUG_ORDER.back} raycast={noHit} onBeforeRender={faceEye} />
+      <mesh geometry={shapes.bare} material={JUG_BACK} renderOrder={JUG_ORDER.back} raycast={noHit} onBeforeRender={faceEye} />
+      <mesh geometry={shapes.cap} material={JUG_CAP} raycast={noHit} />
+      <mesh geometry={shapes.capInk} material={JUG_INK} raycast={noHit} onBeforeRender={faceEye} />
       {full && <mesh geometry={shapes.water} material={JUG_WET} raycast={noHit} onBeforeRender={faceEye} />}
       {shapes.ink && <mesh geometry={shapes.ink} material={JUG_INK} raycast={noHit} onBeforeRender={faceEye} />}
-      <mesh geometry={shapes.shell} material={JUG_FRONT} renderOrder={JUG_ORDER.front} raycast={noHit} onBeforeRender={faceEye} />
+      <mesh geometry={shapes.bare} material={JUG_FRONT} renderOrder={JUG_ORDER.front} raycast={noHit} onBeforeRender={faceEye} />
+      <mesh geometry={shapes.gloss} material={JUG_GLOSS} renderOrder={JUG_ORDER.gloss} raycast={noHit} onBeforeRender={faceEye} />
     </>
   )
 })

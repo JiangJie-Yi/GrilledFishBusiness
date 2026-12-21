@@ -169,6 +169,44 @@ export function floorToArms(out: Out3, k: number, h: number, up: boolean): numbe
   return SWAP.stoop * Math.sin(Math.PI * Math.min(1, Math.max(0, k)))
 }
 
+/**
+ * (item 1810) The full one taken off the stock room's rack (game/stock/jugRack), where it lies with its neck to him: he steps up to it and
+ * takes it by its sides, draws it straight out as he steps back, stands it up before him, brings it in to him and lets it down into his
+ * arms. The empty one put back on it the same way, the other way round. When each part's done (s): stepped up to it, his hands on it (it's in
+ * them from then), drawn out, stood up; and how long he turns to it for first, come back with the empty in his arms.
+ */
+export const RACK_STEP = 0.6, RACK_HELD = 0.95, RACK_DRAWN = 1.6, RACK_STOOD = 2.25, RACK_S = 2.95, RACK_TURN = 0.5
+/** (s) let down from here (a little before it's quite up); brought in to him from here till here */
+const RACK_LOWER = 2.05, RACK_IN = 1.9, RACK_HUG = 2.8
+/** (his frame) how far before him a bottle's middle is as he takes hold of it; how far toward its neck he does (by its shoulder: further in,
+ * his hands would be in the ones beside it), let along to its middle as it comes out; how he leans to it, and back with it */
+const RACK = { near: 0.563, hold: 0.12, lean: 0.1, back: -0.06 }
+/** (his frame) how far before him its middle is as it's stood up (its neck, swung up, clear of his face); how far out from where it lay it's
+ * drawn; how much it's lifted off its rails, and lifted more as it's first tipped up (by so much of its standing up). One lying over his head
+ * (the rack's upper three); and one as high as his face (the lower one: held further off him, so not drawn out as far, the fridges behind him:
+ * its foot lifted over its rails' ends as it tips, under the rails above) */
+const RACK_OVER = { clear: 0.465, pull: 0.32, lift: 0.02, heave: 0, by: 1 }, RACK_FACE = { clear: 0.54, pull: 0.2525, lift: 0.022, heave: 0.06, by: 0.35 }
+const FACE_HIGH = 0.9
+/** what's his at a moment of it: the bottle, his hands, his lean; and how far out from where the bottle lay he stands (his frame's units) */
+export type RackPose = { bottle: BottlePose; hands: { left: Out3; right: Out3 } | null; lean: number; stand: number }
+export const rackPose = (): RackPose => ({ bottle: { at: [0, 0, 0], turn: 0, shown: false }, hands: null, lean: 0, stand: 0 })
+const part = (t: number, a: number, b: number) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))))
+/** `t` seconds into taking it (put back: from RACK_S down to 0); `y` how high it lies, `r` its width from its axis, his frame */
+export function rackAt(out: RackPose, t: number, y: number, r: number): RackPose {
+  const g = part(t, RACK_STEP, RACK_HELD), d = part(t, RACK_HELD, RACK_DRAWN), up = part(t, RACK_DRAWN, RACK_STOOD), lo = part(t, RACK_LOWER, RACK_S)
+  const q = y < FACE_HIGH ? RACK_FACE : RACK_OVER, inn = (q.clear - SWAP.carry[2]) * part(t, RACK_IN, RACK_HUG)
+  const b = out.bottle, high = y + q.lift * d + q.heave * ease(up / q.by), z = RACK.near + (q.clear - RACK.near) * d - inn
+  b.shown = t >= RACK_HELD
+  put(b.at, 0, high + (SWAP.carry[1] - high) * lo, z)
+  b.turn = (-Math.PI / 2) * (1 - up)
+  // (stood still from when it's drawn out)
+  out.stand = z + q.pull * d + inn
+  const a = RACK.hold * (1 - d)
+  out.hands = t < RACK_STEP ? null : sides(HANDS, put(A, 0, b.at[1] + a * Math.cos(b.turn), z + a * Math.sin(b.turn)), r)
+  out.lean = RACK.lean * g * (1 - d) + RACK.back * d * (1 - lo)
+  return out
+}
+
 /** when in his swap the empty's lifted off and when the full one's on (s): the dispenser's own bottle hidden between them */
 export const SWAP_OFF = SWAP_BEATS[2][1]
 export const SWAP_ON = SWAP_BEATS[8][1]
