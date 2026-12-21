@@ -13,13 +13,16 @@ export type OrderStage = 'cooking' | 'packed' | 'up' | 'out'
 /** the least time left (s, the game's) of the wait of the one out before the door, by where the order before theirs has got to: still on
  * the fire, as packed (it may be packed any moment); packed, while it's carried out to the stand and its customer's called up; its
  * customer up at the till, while they're handed it, pay and thank; out past the corner, none. Measured on busy evenings at x2 (item 1781,
- * tests/e2e/_menuread1781.mjs and _menuread1781check.mjs outside git: from its bag packed to the next one's turn 50, 60, 60, 98 and
- * 118 s, from its customer's walk up to the till 19, 20, 20, 23 and 25 s, from their going out at once): half the least of those, or less */
-export const STAGE_LEAST: Readonly<Record<OrderStage, number>> = { cooking: 25, packed: 25, up: 9, out: 0 }
+ * tests/e2e/_menuread1781.mjs and _menuread1781check.mjs outside git, three evenings: from its bag packed to the next one's turn 42, 50,
+ * 60, 60, 84, 98 and 118 s, from its customer's walk up to the till 16, 19, 20, 20, 20, 20, 23 and 25 s, from their going out at once):
+ * half the least of those, or less */
+export const STAGE_LEAST: Readonly<Record<OrderStage, number>> = { cooking: 20, packed: 20, up: 8, out: 0 }
 /** the same with a rider before them: handed their bag at the till and off with it (nothing to pay: the app's), out of the corner a
  * couple of seconds after they're called up to it (measured: 2.3 and 2.5 s; from their bag packed, 30 and 41 s). Too short a time to be
- * back in from the board: one over there heads back as the rider's bag is packed (as `up` is for anyone else's, `HEAD_BACK_AT`) */
-export const RIDER_LEAST: Readonly<Record<OrderStage, number>> = { cooking: 25, packed: 9, up: 1, out: 0 }
+ * back in from the board: one over there heads back as the rider's bag is packed (`packed` as `up` is for anyone else's, HEAD_BACK_AT);
+ * still on the fire, as anyone else's (it's packed no sooner for being a rider's), and the least from its packing on, 30 s, is three
+ * times their walk back and more */
+export const RIDER_LEAST: Readonly<Record<OrderStage, number>> = { cooking: STAGE_LEAST.cooking, packed: STAGE_LEAST.up, up: 1, out: 0 }
 /** their own bag packed: they may be let in out of turn for it the moment it's on the stand (GuestBar3D's cutIn, item 1403), past one in the
  * corner whose own order's still on the fire (not past one whose bag's packed, or who's up at the till: their turn's theirs then) */
 export const MINE_PACKED_LEAST = 0

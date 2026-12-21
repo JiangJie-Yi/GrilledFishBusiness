@@ -109,8 +109,8 @@ feature('門口外等的客人會看門口的菜單看板（第 1781 項）', ()
     })
   })
   scenario('等候時間照店裡量到的抓保守的一半', ({ given, then, and }) => {
-    given('忙的晚上 ×2 量了兩次：外帶包好到輪到下一位最快 50 秒，被叫到收銀台到輪到下一位最快 19 秒，走出角落就輪到', (w) => {
-      w.packed = 50.49; w.up = 19.24
+    given('忙的晚上 ×2 量了三次：外帶包好到輪到下一位最快 42 秒，被叫到收銀台到輪到下一位最快 16 秒，走出角落就輪到', (w) => {
+      w.packed = 41.64; w.up = 16.31
     })
     then('包好、被叫過去的最少時間都不超過量到的一半', (w) => {
       expect(STAGE_LEAST.packed).toBeLessThanOrEqual(w.packed / 2)
@@ -130,6 +130,9 @@ feature('門口外等的客人會看門口的菜單看板（第 1781 項）', ()
     given('一位在看板前看菜單的外帶客人，走回原位要 2.7 秒；前面在收銀台邊等的是外送員', (w) => { w.back = 2.7 })
     when('外送員的外帶還在烤', (w) => { w.stay = boardStay(turnLeast('cooking', 'cooking', true), w.back, false, false) })
     then('他繼續看', (w) => { expect(w.stay).toBe(true) })
+    and('還站在門外的那時也會走過去看（走到看板正前方約 3.2 秒，再看 3 秒以上才需要回頭）', (w) => {
+      expect(boardChoice(ask({ least: turnLeast('cooking', 'cooking', true), there: 3.2, back: w.back }))).toBe('read')
+    })
     when('外送員的外帶包好了', (w) => { w.least = turnLeast('packed', 'cooking', true); w.stay = boardStay(w.least, w.back, false, false) })
     then('他馬上走回去（外送員一被叫到收銀台，兩三秒就拿了走人，那時才走回去會來不及）', (w) => { expect(w.stay).toBe(false) })
     and('走回去再留一秒也來得及：從外送員的外帶包好到輪到他最快 30 秒', (w) => {
