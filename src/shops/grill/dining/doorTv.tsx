@@ -7,6 +7,8 @@
 // compiled for it), its ticker's words slid along their own strip every frame, not drawn.
 // (item 1649, the owner's 「電視大台一點」: made bigger in doortv.py, 0.656 to 0.960 across; its picture's size read off its model here, not
 // written down twice; the pointer's glow on the set, not its bracket, as the stock room's TV's (item 1633))
+// (item 1800, the owner's 「當一樓電視打開時會有機率使客人看及店員閒下來時也會看，並增加客人耐心。」: where its screen is and whether it's on, told to
+// those who look up at it (DOOR_TV): the customers' every round of theirs (roasting/tvRound), the staff's kept here (staff/tvIdle))
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -17,11 +19,14 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { inkModel } from '@/scene/render/inkHull'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { getClock } from '@/ui/kit/clockStore'
-import { SHOP } from '@/game/world/shopState'
+import { DOOR_TV, SHOP } from '@/game/world/shopState'
 import { showName, tvClicked, tvRedraws, tvSet, tvShowAt, tvTick, tvWish, type TvHold } from '@/game/world/doorTv'
+import { tvSays } from '@/game/world/tvWatch'
 import { handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { tvSwitchSound } from '@/shops/grill/sounds/restroomSound'
+import { tvWatching } from '@/shops/grill/roasting/tvRound'
+import { tvIdle } from '@/shops/grill/staff/tvIdle'
 import { PIC_H, PIC_W, PIX, TICK_LABEL, TICK_SPEED, TICK_W, drawDoorTv, drawOff, makeTicker, tickerOn, tickerSay } from './doorTvShows'
 
 const TV_URL = import.meta.env.BASE_URL + 'models/doorTv.glb'
@@ -53,7 +58,7 @@ const langNow = (): Lang => { const l = document.documentElement.lang; return l.
 const wishNow = () => tvWish(SHOP.open, SHOP.leaving)
 const says = () => {
   const m = getClock().minute
-  return { title: '電視', hint: TV.on ? `${showName(tvShowAt(m), m, 'zh')}｜營業時自己開著，整點插播明天的天氣｜左鍵關掉` : '關著｜營業時自己會打開｜左鍵打開' }
+  return { title: '電視', hint: TV.on ? `${showName(tvShowAt(m), m, 'zh')}｜${tvSays(true, tvWatching())}｜營業時自己開著，整點插播明天的天氣｜左鍵關掉` : `關著｜${tvSays(false, 0)}｜營業時自己會打開｜左鍵打開` }
 }
 /** the player's switch: the other way from how it is, held against the shop's wish as it stands */
 function toggle() {
@@ -124,7 +129,7 @@ export const DoorTv = memo(function DoorTv() {
   }, [])
   useEffect(() => {
     if (import.meta.env.DEV) Object.assign(window, { __doorTv: { TV, DRAWN, pic, toggle } })
-    return () => { pic.tex.dispose(); pic.mat.dispose(); pic.tickTex.dispose(); pic.tickMat.dispose() }
+    return () => { pic.tex.dispose(); pic.mat.dispose(); pic.tickTex.dispose(); pic.tickMat.dispose(); DOOR_TV.on = false }
   }, [pic])
   const glass = useRef<THREE.Mesh>(null), tape = useRef<THREE.Mesh>(null), hover = useRef(false), panel = useRef<THREE.Group>(null)
   // (the pointer over any of it, its bracket too, is over the set; what lights up is the set's own parts (item 1633's rule))
@@ -165,11 +170,19 @@ export const DoorTv = memo(function DoorTv() {
       if (!TV.on && w.k === 0) { drawOff(pic.g); pic.tex.needsUpdate = true; pic.mat.color.setScalar(1) }
       else pic.mat.color.setScalar(TV.on ? w.k * w.k * (3 - 2 * w.k) : w.k)
     }
-    if (!TV.on) return
+    // ---- (item 1800) the staff with nothing to do, up at it or, it's off, back down; and it as those who watch it know it
+    if (!TV.on) {
+      if (DOOR_TV.on) { DOOR_TV.on = false; tvIdle(clock.elapsedTime, langNow()) }
+      return
+    }
     // ---- whether it's seen: its face to the eye, in the view, and how tall it is on the page
     const cam = camera as THREE.PerspectiveCamera
     w.p.copy(w.at).applyMatrix4(o.matrixWorld)
     w.n.copy(w.up).transformDirection(o.matrixWorld)
+    DOOR_TV.on = true
+    DOOR_TV.x = w.p.x; DOOR_TV.y = w.p.y; DOOR_TV.z = w.p.z
+    DOOR_TV.nx = w.n.x; DOOR_TV.ny = w.n.y; DOOR_TV.nz = w.n.z
+    tvIdle(clock.elapsedTime, langNow())
     w.eye.setFromMatrixPosition(cam.matrixWorld)
     const far = w.eye.distanceTo(w.p), facing = w.eye.sub(w.p).dot(w.n) > 0.02 * far
     let seen = facing, tall = 0

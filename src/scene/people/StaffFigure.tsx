@@ -669,6 +669,10 @@ const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = ne
 const LOOK_MOST = 0.9, LOOK_RATE = 5, LOOK_V = new THREE.Vector3()
 /** (item 1654) as far round as one sat at the till turns to look, their hands left resting on its counter (round in the seat, not as far as stood) */
 const LOOK_SAT = 0.45
+/** (item 1800) up at something high (the TV over the way in): leant back at the waist to it, they've no neck, this far at most; the turn round to
+ * it and the lean eased at this (a second's share), slower than round to someone who's come in: nothing's calling them. Work come, they're back
+ * at LOOK_RATE */
+const LOOK_BACK = 0.24, TV_RATE = 2.6
 /** (item 1701) the busy one's hand lifted, a pat's hand and where it goes, scratch */
 const HAND_UP_V = new THREE.Vector3(), PAT_V = new THREE.Vector3(), PAT_T = { x: 0, y: 0, z: 0 }
 /** (item 1684) where the right hand is at a little wave's top, in their own frame: beside the shoulder, close in */
@@ -820,8 +824,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const passGate = useRef(new Float32Array(4))
   const last = useRef<THREE.Vector3 | null>(null)
   const pace = useRef(0)
-  /** (item 1133) how far they're turned round to what they look at (STAFF_GAZE), eased */
-  const lookK = useRef(0)
+  /** (item 1133) how far they're turned round to what they look at (STAFF_GAZE), eased; (item 1800) and leant back up at it */
+  const lookK = useRef(0), lookBack = useRef(0)
   /** (item 1701) the head and shoulders turned (at the waist) to whoever they lift a hand to, busy */
   const headLook = useRef(0)
   // (their footfalls' puffs of dust (scene/DustPuffs), and how tall they stand in the world, measured once)
@@ -1037,7 +1041,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       if (inRoom && tall.current) {
         const s = DOZE_SEEN.get(id), free = DOZE_IN.can && DOZE_IN.still, napFor = nap === 'doze' ? t - ds.at : -1
         if (s) { s.x = at.x; s.y = at.y; s.z = at.z; s.tall = tall.current; s.seen = nowMs; s.awake = nap === 'awake'; s.free = free; s.busy = busy; s.standing = !sat; s.napFor = napFor; s.seed = seed; s.naps = ds.n }
-        else DOZE_SEEN.set(id, { x: at.x, y: at.y, z: at.z, tall: tall.current, seen: nowMs, awake: nap === 'awake', free, busy, standing: !sat, napFor, seed, naps: ds.n })
+        else DOZE_SEEN.set(id, { x: at.x, y: at.y, z: at.z, tall: tall.current, seen: nowMs, awake: nap === 'awake', free, busy, standing: !sat, napFor, seed, naps: ds.n, facing: 0 })
+        // (item 1800: which way they're faced, for what of the room they see (staff/tvIdle))
+        const oe = o.matrixWorld.elements
+        DOZE_SEEN.get(id)!.facing = Math.atan2(oe[8], oe[10])
         if (o.parent && SHOWN_WALKERS.get(id) !== o.parent) SHOWN_WALKERS.set(id, o.parent)
       }
     }
@@ -1330,18 +1337,24 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1133: and turned round to whoever they're looking at (STAFF_GAZE: the one come in at the door, as they call the welcome), free and
     // stood, as far as LOOK_MOST either way, eased there and back; they called it to the wall)
     const gz = STAFF_GAZE.get(id), gzNow = performance.now()
-    let lookWant = 0
+    let lookWant = 0, backWant = 0, lookRate = LOOK_RATE
     if (gz && gzNow >= gz.until) STAFF_GAZE.delete(id)
     else if (gz && (free || sitLook) && walk < 0.5 && gzNow >= gz.from && !greet?.hand) {
-      const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z)), most = free ? LOOK_MOST : LOOK_SAT
+      const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z)), most = free ? gz.turn ?? LOOK_MOST : LOOK_SAT
       lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -most, most) * (1 - walk)
+      // (item 1800: with nothing to do, up at the TV over the way in (shops/grill/staff/tvIdle): round to it easily, leant back a little)
+      if (gz.up !== undefined) {
+        backWant = THREE.MathUtils.clamp(Math.atan2(gz.up - at.y - tall.current * 0.8, Math.hypot(gz.x - at.x, gz.z - at.z)), 0, LOOK_BACK) * (1 - walk)
+        lookRate = TV_RATE
+      }
     }
     // (item 1701: and to the one they pat on the shoulder, stood and free)
     if (greet?.pat && !greet.hand && !patFar && free && walk < 0.5) {
       const v = o.worldToLocal(LOOK_V.set(greet.pat.x, o.matrixWorld.elements[13], greet.pat.z))
       lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -LOOK_MOST, LOOK_MOST) * (1 - walk)
     }
-    lookK.current += (lookWant - lookK.current) * Math.min(1, dt * LOOK_RATE)
+    lookK.current += (lookWant - lookK.current) * Math.min(1, dt * lookRate)
+    lookBack.current += (backWant - lookBack.current) * Math.min(1, dt * lookRate)
     fig.body.rotation.y = (free ? (1 - walk) * (1 - satK) * (Math.sin(t * 0.31 + seed * 1.7) * 0.13 + Math.sin(t * 0.73 + seed) * 0.04) : 0) + lookK.current
     // (no squash and stretch while they sweep, stooped: it pushed the broom's straw and the dustpan into the floor and lifted them off it)
     const stooped = job?.sweep !== undefined || job?.floorWipe !== undefined || job?.mopping !== undefined || !!job?.stoop
@@ -1371,7 +1384,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const dz = dozeS.current
     const droopTo = !dz ? 0 : dz.phase === 'doze' ? nodDroop(t - dz.at, seed) : dz.phase === 'startle' && t - dz.at < 0.35 ? STARTLE_BACK / DOZE_BEND : 0
     droopK.current += (droopTo - droopK.current) * Math.min(1, dt * (dz?.phase === 'doze' ? 9 : 14))
-    if (fig.waist) fig.waist.rotation.x = bend.current + tip * down + DOZE_BEND * droopK.current + HANG_BOW * hang
+    if (fig.waist) fig.waist.rotation.x = bend.current + tip * down + DOZE_BEND * droopK.current + HANG_BOW * hang - lookBack.current
     // (item 1613: a colleague's hand shaking their shoulder rocks them with it; starting awake, a little hop, the whole of them jolted)
     const shaken = NUDGES.size ? NUDGES.get(id) : undefined
     if (shaken?.phase === 'shake' && dz?.phase === 'doze') fig.body.rotation.z += SHAKE_ROCK * shakeAt(NUDGE_CLOCK.t - shaken.at).push

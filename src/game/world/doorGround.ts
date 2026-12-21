@@ -95,7 +95,9 @@ export const hungOn = (acc: readonly string[]): Hung | null => { for (const a of
 /** each customer's, by their id, changed in place every frame: how far they're leant forward as they're drawn (`tilt`, radians) and what hangs low on them
  * (`hung`), their figure's own (scene/people/FolkFigure; the staff's lean is on whoever moves them, StaffFigure's `tilt`); how far up their figure's to
  * hold its hands (`up`, handsUp), the shop's */
-export const FOLK_STANCE = keep(import.meta.hot, 'FOLK_STANCE', new Map<number, { tilt: number; up: number; hung: Hung | null }>())
+// (item 1800: and where their head is in the world and which way they face (sat, the way their seat does; atan2(x, z)), as last drawn: whether the
+// TV's to be seen from there (shops/grill/roasting/tvRound))
+export const FOLK_STANCE = keep(import.meta.hot, 'FOLK_STANCE', new Map<number, { tilt: number; up: number; hung: Hung | null; x: number; y: number; z: number; facing: number }>())
 /** how far up one holds their hands there, out so far (0 at their sides as ever, 1): up from before the steps till they're on the room's floor. At their
  * sides, a briefcase went 0.07 into the step ahead of them, a child's hand into the sill */
 export const handsUp = (z: number) => Math.min(1, Math.max(0, Math.min((1.9 - z) / 0.4, (z + 1.15) / 0.2)))

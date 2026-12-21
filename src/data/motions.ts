@@ -280,6 +280,54 @@ export const MOTIONS = {
       { at: 1, pitch: 0, lean: 0, rise: 0, yaw: 0 },
     ],
   },
+  /** (item 1800) a run for the home town's club on the shop's TV: both fists drawn in and down (the wind-up), thrown up either side of the
+   * head with a hop off the seat, pumped twice more, less each time, and down; the face laughing (sat at the bar: there's room for it) */
+  hooray: {
+    ms: 1900, prio: 3, in: 0.1, out: 0.18, where: 'sat',
+    faces: [[0.1, 0.9, 'laugh']],
+    keys: [
+      { at: 0, right: R0, left: L0, rightTurn: 0, leftTurn: 0, lean: 0, pitch: 0, rise: 0 },
+      { at: 0.14, right: [-0.27, 0.4, 0.2], left: [0.27, 0.4, 0.2], rightTurn: -0.5, leftTurn: -0.5, lean: 0.05, pitch: -0.05, rise: -0.006 },
+      { at: 0.32, right: [-0.4, 0.99, 0.12], left: [0.4, 0.99, 0.12], rightTurn: -1.2, leftTurn: -1.2, lean: -0.06, pitch: 0.1, rise: 0.03 },
+      { at: 0.45, right: [-0.38, 0.89, 0.16], left: [0.38, 0.89, 0.16], lean: 0.01, rise: 0 },
+      { at: 0.58, right: [-0.4, 0.98, 0.12], left: [0.4, 0.98, 0.12], lean: -0.04, rise: 0.02 },
+      { at: 0.7, right: [-0.38, 0.9, 0.15], left: [0.38, 0.9, 0.15], lean: 0, pitch: 0.06, rise: 0 },
+      { at: 0.86, right: [-0.36, 0.58, 0.16], left: [0.36, 0.58, 0.16], rightTurn: -0.5, leftTurn: -0.5, pitch: 0 },
+      { at: 1, right: R0, left: L0, rightTurn: 0, leftTurn: 0, lean: 0, pitch: 0, rise: 0 },
+    ],
+  },
+  /** (item 1800) or the one fist up before the shoulder and pulled down hard, and again (よし！): kept in before them, so on the bench too, its
+   * places not half as far apart as the bar's */
+  pump: {
+    ms: 1600, prio: 3, in: 0.12, out: 0.2, where: 'any', either: true,
+    faces: [[0.12, 0.9, 'laugh']],
+    keys: [
+      { at: 0, right: R0, rightTurn: 0, lean: 0, pitch: 0, rise: 0 },
+      { at: 0.13, right: [-0.21, 0.44, 0.23], rightTurn: -0.5, lean: 0.04, pitch: -0.04, rise: -0.004 },
+      { at: 0.29, right: [-0.22, 0.72, 0.3], rightTurn: -1.0, lean: -0.05, pitch: 0.1, rise: 0.024 },
+      { at: 0.4, right: [-0.19, 0.5, 0.26], lean: 0.03, pitch: 0.02, rise: 0 },
+      { at: 0.52, right: [-0.21, 0.65, 0.29], lean: -0.02, pitch: 0.06, rise: 0.012 },
+      { at: 0.63, right: [-0.19, 0.5, 0.26], lean: 0.02, pitch: 0.02, rise: 0 },
+      { at: 0.82, right: [-0.27, 0.36, 0.15], rightTurn: -0.3, lean: 0, pitch: 0 },
+      { at: 1, right: R0, rightTurn: 0, lean: 0, pitch: 0, rise: 0 },
+    ],
+  },
+  /** (item 1800) and one for the others: the head thrown back (ahh...), dropped, and shaken, a breath let out; the body and head only, whatever's
+   * in their hands */
+  groan: {
+    ms: 2100, prio: 2, in: 0.08, out: 0.2, where: 'any',
+    faces: [[0.05, 0.36, 'surprised'], [0.36, 0.92, 'tired']],
+    keys: [
+      { at: 0, pitch: 0, lean: 0, rise: 0, yaw: 0 },
+      { at: 0.13, pitch: 0.13, lean: -0.06, rise: 0.008 },
+      { at: 0.3, pitch: 0.15, lean: -0.07 },
+      { at: 0.5, pitch: -0.27, lean: 0.08, rise: -0.006, yaw: 0 },
+      { at: 0.62, pitch: -0.25, yaw: 0.13 },
+      { at: 0.74, yaw: -0.13 },
+      { at: 0.86, pitch: -0.1, lean: 0.03, yaw: 0.04 },
+      { at: 1, pitch: 0, lean: 0, rise: 0, yaw: 0 },
+    ],
+  },
   /** (item 1550) come to of themselves on the bench: the head up slowly out of the nap, an eye rubbed with the back of the hand, a blink
    * round (no start: no one woke them) */
   comeTo: {

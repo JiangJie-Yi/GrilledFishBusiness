@@ -206,10 +206,11 @@ function nearPair(ids: readonly string[]): [string, string] | null {
   return null
 }
 /** (item 1654) `id` turned to `to` from `from` ms on for `len` (StaffFigure's STAFF_GAZE: stood free, or sat at the till with nothing to do), not over a
- * look of theirs at someone just now (the welcome to a customer come in); over a look about at the till, yes (QUIET_TILL's) */
+ * look of theirs at someone just now (the welcome to a customer come in); over a look about at the till, yes (QUIET_TILL's), and over one up at the
+ * TV (item 1800, `up`: staff/tvIdle's) */
 function lookTo(id: string, to: string, from: number, len: number) {
   const p = DOZE_SEEN.get(to), g = STAFF_GAZE.get(id), now = performance.now()
-  if (!p || (g && now < g.until && g !== QUIET_TILL.chair.gaze && g !== QUIET_TILL.stool.gaze)) return
+  if (!p || (g && now < g.until && g.up === undefined && g !== QUIET_TILL.chair.gaze && g !== QUIET_TILL.stool.gaze)) return
   STAFF_GAZE.set(id, { x: p.x, z: p.z, from: now + from, until: now + from + len })
 }
 /** (item 1654) what's going on for the crew's words (game/staff/quietTalk's TalkNow): the customers in the room, the takeaways and deliveries in hand */
