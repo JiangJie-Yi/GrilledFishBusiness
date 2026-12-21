@@ -1,8 +1,9 @@
 // The stone lantern's candle (item 1365): what its lantern (stoneLantern.tsx) and the owner's round out to light it (lanternRound.tsx) share:
 // where it stands lit or waiting, how far through his beats at it he is, its window in the world, and the flame both the candle and his
 // match burn with; (item 1388) the candle as long as it's burnt, the player's own hand at it, the match his hand and the player's hold;
-// (item 1652) his beats (a candle to change or not), the hand's lighting from the lantern's own matchbox, the spare candle kept in it;
-// (item 1782) how his round out to it stands, for the lantern to know whose a click at it is, and his round let go of
+// (item 1652) his beats (a candle to change or not), the hand's lighting from the lantern's own matchbox;
+// (item 1782) how his round out to it stands, for the lantern to know whose a click at it is, and his round let go of;
+// (item 1811) the player's asking him for a new candle, which he fetches from the stock room (none kept in the lantern now)
 import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import {
@@ -28,22 +29,24 @@ export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
   /** (item 1652) his beats on this round: LIGHT_FRESH with a candle to change first, LIGHT_BEATS without */
   beats: LIGHT_BEATS as Beats,
   /** (item 1388) the player's own hand at it (a click at the lantern, stoneLantern.tsx): how far through its beats (real seconds; -1 not at
-   * it), which (stoneCandle's HAND_OPEN, HAND_LIGHT, HAND_FRESH, HAND_SNUFF), whether it's putting it out and how much of its flame there was
-   * to blow out, the sounds of its beats made (1 the door opened, 2 the match struck, 4 the door shut, 8 the breath; item 1652: 16 the
+   * it), which (stoneCandle's HAND_OPEN, HAND_LIGHT, HAND_SNUFF), whether it's putting it out and how much of its flame there was to pinch
+   * out, the sounds of its beats made (1 the door opened, 2 the match struck, 4 the door shut, 8 the flame pinched; item 1652: 16 the
    * drawer slid out, 32 pushed back in, 64 the box set down), whether it's lit or out yet */
   hand: { t: -1, beats: HAND_OPEN as Beats, snuff: false, flame: 1, heard: 0, done: false },
-  /** (item 1652) the hand's lighting: what it's taken from stock yet (1 a match, 2 a candle); how long its matchbox still shakes (an empty
-   * one clicked: seconds) */
+  /** (item 1652) the hand's lighting: what it's taken from stock yet (1 a match); how long its matchbox still shakes (one clicked, or an
+   * empty one: seconds) */
   took: 0,
   rattle: 0,
   /** (item 1652) the night the owner last said there was nothing to light it with (once a night: lanternRound.tsx) */
   lackNight: -1,
-  /** (item 1652) the spare candle lying at the fire box's back (one of those in stock: none there, none shown; set only while its door's
-   * shut, so it's never seen to come or go), and the stub set aside in its corner as a new one's put in (its height, the model's units; 0
-   * none: gone, tidied away, once the door's shut) and the spent match laid on its floor (likewise) */
-  spare: true,
-  stubH: 0,
+  /** (item 1652) the spent match laid on its floor (tidied away once the door's shut) */
   spent: false,
+  /** (item 1811) the player's asked him for a new candle (a click at the burnt-down one): he goes for one to the stock room and changes it
+   * (lanternRound.tsx) */
+  ask: false,
+  /** (item 1811, the world's) where a candle's foot is as his hands hold it at the window: the old one's stub in his left, the new one in his
+   * right (lanternRound.tsx, each frame of the swap); how high the stub is (the lantern's units); how big one of its units is (the lantern's, each frame) */
+  palm: { stub: new THREE.Vector3(), spare: new THREE.Vector3(), stubH: 0, k: 1 },
   /** (in development) sent out now if he's free at all, whatever the moment's like (the time, his fire) */
   force: false,
   /** (item 1383) the kitchen puts nothing more on his fire (Roasting's runChef): kept waiting too long with the doors open, the fire let
@@ -57,6 +60,8 @@ export const STONE_CANDLE = keep(import.meta.hot, 'STONE_CANDLE', {
    * heard of in (none for ROUND_QUIET of them: none's going) */
   round: 'none' as RoundStage,
   roundAge: 0,
+  /** (item 1811) whether that round goes by the stock room for a new candle */
+  roundFetch: false,
   frames: 0,
   roundFrame: 0,
   /** (item 1782) the player's click at it while he's on his way out to it (the hand's at it): he's to turn back (lanternRound.tsx) */
@@ -95,6 +100,7 @@ export function letGoRound(now: number) {
   STONE_CANDLE.beats = LIGHT_BEATS
   STONE_CANDLE.holdFire = false
   STONE_CANDLE.recall = false
+  STONE_CANDLE.ask = false
   STONE_CANDLE.round = 'none'
   STONE_CANDLE.letGo++
   STONE_CANDLE.restUntil = now + ROUND_REST_MS
@@ -105,13 +111,14 @@ export function letGoRound(now: number) {
  * (within ROUND_QUIET of the lantern's); none, else */
 export const roundNow = (): RoundStage => (STONE_CANDLE.frames - STONE_CANDLE.roundFrame <= ROUND_QUIET ? STONE_CANDLE.round : 'none')
 /** (item 1782) what's known of his round just now, as the lantern knows it (one, filled anew each time: nothing made a frame) */
-const WATCH: RoundWatch = { stage: 'none', age: 0, quiet: 0, out: false, beats: false }
+const WATCH: RoundWatch = { stage: 'none', age: 0, quiet: 0, out: false, beats: false, fetch: false }
 export function roundWatch(): RoundWatch {
   WATCH.stage = STONE_CANDLE.round
   WATCH.age = STONE_CANDLE.roundAge
   WATCH.quiet = STONE_CANDLE.frames - STONE_CANDLE.roundFrame
   WATCH.out = OWNER_OUT.by === 'lantern'
   WATCH.beats = STONE_CANDLE.beatT >= 0
+  WATCH.fetch = STONE_CANDLE.roundFetch
   return WATCH
 }
 /** (item 1782) something of his round left holding him out, or his beats on, with none going (stoneCandle's roundStuck 'gone'): let go of,

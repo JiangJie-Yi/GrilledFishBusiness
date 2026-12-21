@@ -11,6 +11,10 @@ end), y its depth (the game's -z: its -y side the one toward the window), z up; 
 inside, its rim: 14 quads), the bed of matches one quad, a match 11 (its stick and head), all boxes: 86 triangles for the box and a match,
 the spent match 22 more. One picture (256 square) for all of it: the label, the striking strips, the card, the bed, the stick and the heads.
 
+And (item 1811, the owner's 「他要有小燭台」) the little brass candlestick (手燭) its candle stands on: a dish with its rim turned up to catch the
+wax, a cup round the candle's foot, a ring at its side to carry it by; turned about its height 16 round, the dish's faces 5 deep, the ring 8
+long and 4 round. Its own node, `CandleDish`, its foot at the origin, the cup's floor DISH["seat"] up from it (the candle's foot stands there).
+
   blender -b --factory-startup --python blender/matchbox.py -- <project> [preview.png]
 """
 import math
@@ -50,6 +54,7 @@ RECT = {
     "char": (140, 26, 200, 42),      # a spent one's stick: charred at its head's end (its right), pale at its other
     "head": (206, 4, 222, 20),       # a head: a dark red
     "burnt": (228, 4, 244, 20),      # a spent one's head: black
+    "brass": (140, 48, 252, 92),     # the candlestick: round it along x, from its foot's middle out over the rim to the cup's floor up y
 }
 px = np.zeros((S, S, 3), np.float32)
 yy, xx = np.mgrid[0:S, 0:S].astype(np.float32) + 0.5
@@ -100,6 +105,15 @@ d = np.hypot((X - hx) / 6.0, (fr - 0.5) / 0.5)
 head = np.clip((1.05 - d) * 4, 0, 1)
 hc = srgb(150, 40, 24)[None, None, :] * (0.75 + 0.35 * np.clip(1 - d, 0, 1)[..., None])
 px[y0:y1, x0:x1] = np.clip(wood * (1 - head[..., None]) + hc * head[..., None], 0, 1)
+
+# (the candlestick's brass: a warm gold, brown where it's darkened in the crease at the cup's foot and under the dish, worn bright along its rim)
+x0, y0, x1, y1 = RECT["brass"]
+v = (np.arange(y1 - y0, dtype=np.float32) + 0.5) / (y1 - y0)
+stops = [(0.0, (112, 78, 34)), (0.30, (150, 106, 48)), (0.42, (236, 196, 112)), (0.50, (206, 158, 78)), (0.66, (178, 130, 60)), (0.74, (122, 84, 38)),
+         (0.80, (196, 148, 70)), (0.90, (240, 202, 120)), (1.0, (116, 80, 36))]
+col = np.stack([np.interp(v, [s for s, _ in stops], [srgb(*c)[k] for _, c in stops]) for k in range(3)], -1)
+worn = 1 + 0.07 * rng.normal(0, 1, (y1 - y0, x1 - x0, 1)).astype(np.float32) + 0.05 * np.sin(np.arange(x1 - x0, dtype=np.float32) * 0.34)[None, :, None]
+px[y0:y1, x0:x1] = np.clip(col[:, None, :] * worn, 0, 1)
 
 # (the label: a vermilion frame round a cream field, a flame over 火鉢 in a brush hand: the shop's own matches)
 x0, y0, x1, y1 = RECT["label"]
@@ -311,7 +325,53 @@ def match(name, stick_rect, head_rect):
 fresh = match("Match", RECT["stick"], RECT["head"])
 spent = match("MatchSpent", RECT["char"], RECT["burnt"])
 
-parts = [sleeve, drawer, bed, fresh, spent]
+# ---- (item 1811) the candlestick its candle stands on
+# (its section from its foot's edge out under the dish, over its rim and in to the cup, up the cup and down inside to its floor: r, z, and how
+# far up its picture; the foot's underside and the cup's floor under the candle not made: never seen)
+DISH = {"foot": 0.026, "r": 0.045, "rim": 0.0125, "cup": 0.0305, "seat": 0.0045, "n": 16}
+SECTION = [(0.026, 0.0, 0.02), (0.037, 0.003, 0.26), (0.045, 0.0125, 0.42), (0.0405, 0.0095, 0.50), (0.0335, 0.0045, 0.70), (0.0325, 0.0155, 0.86),
+           (0.0292, 0.0155, 0.92), (0.0285, 0.0045, 1.0)]
+
+
+def dish():
+    bm_ = bmesh.new()
+    uvl_ = bm_.loops.layers.uv.new()
+    x0_, y0_, x1_, y1_ = RECT["brass"]
+    n = DISH["n"]
+    ring = [[bm_.verts.new((r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n), z)) for i in range(n)] for r, z, _ in SECTION]
+
+    def quad(vs, uvs):
+        f = bm_.faces.new(vs)
+        for lp, (u_, v_) in zip(f.loops, uvs):
+            lp[uvl_].uv = ((x0_ + 1 + u_ * (x1_ - x0_ - 2)) / S, (y0_ + 1 + v_ * (y1_ - y0_ - 2)) / S)
+        return f
+    for k in range(len(SECTION) - 1):
+        for i in range(n):
+            j, u0_, u1_, va, vb = (i + 1) % n, i / n, (i + 1) / n, SECTION[k][2], SECTION[k + 1][2]
+            quad([ring[k][i], ring[k][j], ring[k + 1][j], ring[k + 1][i]], [(u0_, va), (u1_, va), (u1_, vb), (u0_, vb)])
+    # (the carrying ring: a loop of flat brass stood up at its +x side, from under the rim out and back in to the rim's top)
+    m_, c_, rr, t_ = 8, (0.0535, 0.0, 0.0120), 0.0105, 0.0022
+    loop = []
+    for i in range(m_ + 1):
+        a = math.radians(-152 + 304 * i / m_)
+        out = Vector((math.cos(a), 0.0, math.sin(a)))
+        p = Vector(c_) + out * rr
+        loop.append([bm_.verts.new(p + out * (t_ / 2 * sx) + Y * (t_ * 0.9 * sy)) for sx, sy in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
+    for i in range(m_):
+        for q in range(4):
+            r_ = (q + 1) % 4
+            quad([loop[i][q], loop[i][r_], loop[i + 1][r_], loop[i + 1][q]], [(i / m_, 0.44), (i / m_, 0.52), ((i + 1) / m_, 0.52), ((i + 1) / m_, 0.44)])
+    bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces)
+    o_ = obj_of(bm_, "CandleDish")
+    for p_ in o_.data.polygons:
+        p_.use_smooth = True
+    o_.data.set_sharp_from_angle(angle=math.radians(38))
+    return o_
+
+
+candle_dish = dish()
+
+parts = [sleeve, drawer, bed, fresh, spent, candle_dish]
 tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in parts}
 print("MATCHBOX_TRIS", tris, "box and a match", tris["MatchboxSleeve"] + tris["MatchboxDrawer"] + tris["MatchboxBed"] + tris["Match"])
 
@@ -325,6 +385,7 @@ if PREVIEW:
     bed.location.x = 0.03
     fresh.location = (0.02, -0.04, 0.003)
     spent.location = (0.02, -0.055, 0.003)
+    candle_dish.location = (0.0, 0.085, 0.0)
     cam = bpy.data.objects.new("PreviewCam", bpy.data.cameras.new("PreviewCam"))
     bpy.context.collection.objects.link(cam)
     cam.location = (0.03, -0.2, 0.16)
@@ -353,6 +414,7 @@ if PREVIEW:
 # (the two matches laid out beside the box, apart, each on the ground: the game sets them where they are each moment)
 fresh.location = (0.0, -W / 2 - 0.008, HEAD / 2)
 spent.location = (0.0, -W / 2 - 0.016, HEAD / 2)
+candle_dish.location = (0.0, W / 2 + 0.06, 0.0)
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "matchbox.glb"), os.path.join(PROJECT, "blender", "matchbox.blend"),
             None, ladder=False)
 print("MATCHBOX_DONE")

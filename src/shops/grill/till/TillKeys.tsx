@@ -7,6 +7,7 @@ import { homeCopy, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { dropTip, FIGURE_CURSOR, setTip, TIP_AIM } from '@/scene/interact/hoverTip'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
 import { GRABBING } from '@/scene/people/FigureHit'
+import { eatClick } from '@/scene/interact/eatClick'
 import { glyphCursor } from '@/ui/art/glyphs'
 import { tipOver } from '@/shops/grill/bar'
 import { feelLocks, grabFor, KEY_GLIDE, KEY_NEAR, KEY_STEP_S, keyAim, keyPathAt, keyWayPoints, nearFor, newKeyFeel, type KeyFeel, type KeyStep } from '@/game/money/spareDrawer'
@@ -696,13 +697,6 @@ function poseRing(R: Ring, dt: number) {
 
 /** (item 1637) the drag in hand, one at a time: how it ends as the key goes into a lock (the hand lets go there) */
 const HAND: { letGo: (() => void) | null } = { letGo: null }
-
-/** a click that ends a drag isn't one on whatever it's let go over: it's eaten before the room sees it */
-function eatClick() {
-  const eat = (e: MouseEvent) => { e.stopPropagation(); e.preventDefault() }
-  window.addEventListener('click', eat, { capture: true, once: true })
-  window.setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 80)
-}
 
 /** whether the ring can be taken up just now: not in edit mode, nothing else held, and the key not on its way anywhere */
 const canTake = () => !HOVER.paused && !GRABBING.on && !RING_DRAG.on && KEY_RUN.step === null && KEY_RUN.now.key !== 'hand'

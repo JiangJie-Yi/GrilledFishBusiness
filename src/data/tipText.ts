@@ -11,28 +11,32 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '【廊燈】神前廊燈': ['【灯籠】神前灯籠', '[Lantern] Shrine lantern'],
   // (item 1260: the stone lantern before the way in, its paper lit with the door's lanterns)
   '【門口】石燈籠': ['【入口】石灯籠', '[Entrance] Stone lantern'],
-  // (item 1388: its candle burning down as the clock goes, how long it has left (SHAPES), and a click lighting it by hand or blowing it out;
-  // item 1652, the owner's 「這解說有點攏長，講重點即可」: two lines, lit or out and how long it has left (・ between: SHAPES), and what a click
-  // does or what's missing to light it; the matchbox kept in it, clicked with its door open to light it)
+  // (item 1388: its candle burning down as the clock goes; item 1652, the owner's 「這解說有點攏長，講重點即可」: two lines, how it stands and what a
+  // click does or what's missing to light it. Item 1811: how much of it's burnt (SHAPES); a click only opens its little door, the matchbox kept in it
+  // dragged onto the candle to light it, the candle clicked to pinch it out, or, burnt down, to ask the owner for a new one)
   '點著': ['灯っている', 'Lit'],
   '熄著': ['消えている', 'Out'],
   '蠟燭燒完了': ['ろうそくは燃え尽きた', 'The candle has burnt down'],
-  '點一下：吹熄': ['クリック：吹き消す', 'Click: blow it out'],
-  '點一下：開門點燈': ['クリック：扉を開けて灯す', 'Click: open it to light'],
-  '點火柴盒：點燈': ['マッチ箱をクリック：灯す', 'Click the matchbox: light it'],
+  '點一下：打開': ['クリック：開ける', 'Click: open it'],
   '點一下：關上': ['クリック：閉める', 'Click: shut it'],
+  '【石燈籠】蠟燭': ['【石灯籠】ろうそく', '[Stone lantern] Candle'],
+  '點一下：捏熄': ['クリック：指でつまんで消す', 'Click: pinch it out'],
+  '拖火柴盒過來：點燃': ['マッチ箱をここへドラッグ：灯す', 'Drag the matchbox here: light it'],
+  '拖到蠟燭上：點燃': ['ろうそくへドラッグ：灯す', 'Drag it onto the candle: light it'],
+  '放開：點燃': ['離す：灯す', 'Let go: light it'],
+  '點一下：請老闆換新的': ['クリック：店主に新しいのを頼む', 'Click: ask the owner for a new one'],
+  '已請老闆去倉庫拿': ['店主に頼んだ、倉庫から持ってくる', 'The owner is fetching a new one'],
   '沒有火柴了：到庫存補貨': ['マッチ切れ：在庫から補充', 'No matches: restock them'],
   '沒有蠟燭了：到庫存補貨': ['ろうそく切れ：在庫から補充', 'No candles: restock them'],
   '【石燈籠】火柴盒': ['【石灯籠】マッチ箱', '[Stone lantern] Matchbox'],
   '這盒空了': ['この箱は空', 'This box is empty'],
-  '點一下：點燈': ['クリック：灯す', 'Click: light it'],
-  '點一下：換新蠟燭點燈': ['クリック：新しいろうそくに替えて灯す', 'Click: change the candle, light it'],
   // (item 1498: the menu board out before the door, the menu chalked on it; clicked, the menu's opened, as the wall's tags)
   '【門口】菜單看板': ['【入口】メニュー看板', '[Entrance] Menu board'],
   '黑板上用粉筆寫著店裡的菜單': ['黒板にチョークで書いたお品書き', 'The menu, chalked on a blackboard'],
   '老闆正要去點': ['店主が灯しに向かっている', 'The owner is on his way to light it'],
-  // (item 1782: on his way out to it, a click's the player's still (he turns back); at its window lighting it, his)
-  '老闆正要去點・點一下：自己點': ['店主が向かっている・クリック：自分で灯す', 'Owner on his way · Click: light it yourself'],
+  // (item 1782: at its window lighting it, a click's his; item 1811: changing its candle; on his way with a new one from the stock room)
+  老闆正在換蠟燭: ['店主がろうそくを替えている', 'The owner is changing the candle'],
+  老闆去倉庫拿新的: ['店主が倉庫へ取りに行った', 'The owner is fetching a new one'],
   '老闆正在點': ['店主が灯している', 'The owner is lighting it'],
   // (item 1590: the fish lantern at the way in, over the doorway's middle, the door's paper lanterns gone; item 1621: the two either side
   // taken away again; item 1622: hung level, swaying in the wind)
@@ -586,9 +590,8 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   // (the television's channel (item 660): its number, and what's on, looked up as a name is)
   [/^第 (\d+) 台：(.+)$/, (m) => `${m[1]}チャンネル：${TIP_TEXT[m[2]]?.[0] ?? m[2]}`, (m) => `Channel ${m[1]}: ${TIP_TEXT[m[2]]?.[1] ?? m[2]}`],
   [/^點一下抽一張$/, () => 'クリックで1枚取る', () => 'Click to take one'],
-  // (item 1388: the stone lantern's candle, how long it has left; item 1652: after 點著・ or 熄著・, and the matches left in its box)
-  [/^還能燒約 (\d+) 小時$/, (m) => `残り約 ${m[1]} 時間`, (m) => `About ${m[1]} hours left`],
-  [/^還能燒約 (\d+) 分鐘$/, (m) => `残り約 ${m[1]} 分`, (m) => `About ${m[1]} minutes left`],
+  // (item 1388: the stone lantern's candle; item 1811: how much of it's burnt, after 點著・ or 熄著・; item 1652: the matches left in its box)
+  [/^已燒 (\d+)%$/, (m) => `${m[1]}% 燃えた`, (m) => `${m[1]}% burnt`],
   [/^這盒剩 (\d+) 根$/, (m) => `この箱は残り ${m[1]} 本`, (m) => `${m[1]} left in this box`],
   [/^(\d+)\/(\d+)$/, (m) => `${m[1]}/${m[2]}`, (m) => `${m[1]}/${m[2]}`],
   [/^空了，開店前會換新的一盒$/, () => '空、開店前に新しい箱に替える', () => 'Empty: a new box goes in before opening'],

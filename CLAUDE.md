@@ -55,6 +55,7 @@ React 19 + TypeScript + Vite + three.js（@react-three/fiber / drei）。推到 
 12. Low-Poly 鐵律（見下面「3D 模型」）：單一小物件 50～100 面、外圈不超過 24 段；不從中心放射收聚；擺放先量邊界，不准穿模、不准兩個面在同一平面。
 13. 介面：字不斷行、不用表情符號與特殊符號（用 `src/ui/glyphs.ts` 自己畫的圖示）、每個面板開關都有聲音（`usePanelSound`）、CSS 改原本那條規則，不在後面疊一條覆蓋。
 14. 推 `main` 會部署網站（版本 +0.01）：先 `git fetch`、`npm test` 通過、不強推。`r1.jpg`～`r8.jpg`、`tests/e2e/_*.mjs`、`public/textures/ReferenceTexture/`、根目錄的截圖 `*.png` 不進 git。
+15. **可以互動的東西一律有邊線**（店主 2026-12-22：「只要是可以互動的物件，均有邊線」）：能點、能拖、能拿的擺設都要有描線（`src/scene/render/inkHull.ts` 的 `inkModel`、`inkTogether`）；新做或改成能互動的東西，邊線一起做，交出去前近拍看得到線。
 
 ## 資料夾分類（依賴只能往左）
 

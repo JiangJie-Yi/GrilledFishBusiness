@@ -36,24 +36,34 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
       expect(tipIn('3/6 個盤子・還要 12 秒瀝乾', 'ja')).toBe('皿 3/6・あと 12 秒で乾く')
     })
   })
-  scenario('門口石燈籠與它的火柴盒的標籤兩行講完，也照語言顯示（第 1652 項）', ({ then, and }) => {
-    then('點著或熄著、還能燒多久，與點一下做什麼', () => {
-      expect(tipIn('點著・還能燒約 13 小時｜點一下：吹熄', 'en')).toBe('Lit · About 13 hours left｜Click: blow it out')
-      expect(tipIn('熄著・還能燒約 40 分鐘｜點一下：開門點燈', 'ja')).toBe('消えている・残り約 40 分｜クリック：扉を開けて灯す')
+  scenario('門口石燈籠、它的蠟燭與火柴盒的標籤兩行講完，也照語言顯示（第 1652、1811 項）', ({ then, and }) => {
+    then('點著或熄著、蠟燭燒了幾 %，點一下打開或關上', () => {
+      expect(tipIn('點著・已燒 37%｜點一下：打開', 'en')).toBe('Lit · 37% burnt｜Click: open it')
+      expect(tipIn('熄著・已燒 4%｜點一下：關上', 'ja')).toBe('消えている・4% 燃えた｜クリック：閉める')
     })
-    and('門開著等火柴盒、火柴盒還剩幾根、缺什麼', () => {
-      expect(tipIn('蠟燭燒完了｜點火柴盒：點燈｜點一下：關上', 'en')).toBe('The candle has burnt down｜Click the matchbox: light it｜Click: shut it')
-      expect(tipIn('這盒剩 12 根｜點一下：換新蠟燭點燈', 'ja')).toBe('この箱は残り 12 本｜クリック：新しいろうそくに替えて灯す')
+    and('門開著的蠟燭：點一下捏熄、拖火柴盒過來點燃、燒完了請老闆去倉庫拿新的', () => {
+      expect(tipIn('已燒 37%｜點一下：捏熄', 'en')).toBe('37% burnt｜Click: pinch it out')
+      expect(tipIn('已燒 37%｜拖火柴盒過來：點燃', 'ja')).toBe('37% 燃えた｜マッチ箱をここへドラッグ：灯す')
+      expect(tipIn('蠟燭燒完了｜點一下：請老闆換新的', 'en')).toBe('The candle has burnt down｜Click: ask the owner for a new one')
+      expect(tipIn('蠟燭燒完了｜已請老闆去倉庫拿', 'ja')).toBe('ろうそくは燃え尽きた｜店主に頼んだ、倉庫から持ってくる')
+      expect(tipIn('【石燈籠】蠟燭', 'en')).toBe('[Stone lantern] Candle')
+    })
+    and('火柴盒還剩幾根、拖到蠟燭上點燃、缺什麼', () => {
+      expect(tipIn('這盒剩 12 根｜拖到蠟燭上：點燃', 'ja')).toBe('この箱は残り 12 本｜ろうそくへドラッグ：灯す')
+      expect(tipIn('放開：點燃', 'en')).toBe('Let go: light it')
       expect(tipIn('這盒空了｜沒有火柴了：到庫存補貨', 'en')).toBe('This box is empty｜No matches: restock them')
       expect(tipIn('【石燈籠】火柴盒', 'ja')).toBe('【石灯籠】マッチ箱')
     })
   })
-  scenario('門口石燈籠：老闆在路上（點一下自己點）、在窗前點的標籤也照語言顯示（第 1782 項）', ({ then, and }) => {
+  scenario('門口石燈籠：老闆在路上、去倉庫拿新蠟燭、在窗前點或換的標籤也照語言顯示（第 1782、1811 項）', ({ then, and }) => {
     then('老闆在路上', () => {
-      expect(tipIn('蠟燭燒完了｜老闆正要去點・點一下：自己點', 'en')).toBe('The candle has burnt down｜Owner on his way · Click: light it yourself')
-      expect(tipIn('熄著・還能燒約 40 分鐘｜老闆正要去點・點一下：自己點', 'ja')).toBe('消えている・残り約 40 分｜店主が向かっている・クリック：自分で灯す')
+      expect(tipIn('熄著・已燒 20%｜老闆正要去點・點一下：打開', 'en')).toBe('Out · 20% burnt｜The owner is on his way to light it · Click: open it')
+      expect(tipIn('蠟燭燒完了｜老闆去倉庫拿新的・點一下：打開', 'ja')).toBe('ろうそくは燃え尽きた｜店主が倉庫へ取りに行った・クリック：開ける')
     })
-    and('老闆站在窗前點', () => { expect(tipIn('蠟燭燒完了｜老闆正在點', 'ja')).toBe('ろうそくは燃え尽きた｜店主が灯している') })
+    and('老闆站在窗前點、換蠟燭', () => {
+      expect(tipIn('蠟燭燒完了｜老闆正在點', 'ja')).toBe('ろうそくは燃え尽きた｜店主が灯している')
+      expect(tipIn('蠟燭燒完了｜老闆正在換蠟燭', 'en')).toBe('The candle has burnt down｜The owner is changing the candle')
+    })
   })
   scenario('中文介面原樣顯示，對照表沒有的也原樣', ({ then }) => {
     then('不變', () => {

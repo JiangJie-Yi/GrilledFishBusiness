@@ -29,6 +29,24 @@ export const CANDLE_RECALL: Lines = {
   ja: ['お、自分で灯すか。じゃあ任せた。', '先に点けてくれるのか。なら火に戻る。'],
   en: ["Oh, lighting it yourself? It's yours, then.", "Someone's got it. I'll get back to the fire."],
 }
+/** (item 1811) the player's asked for a new candle, the one in the lantern burnt down: off to the stock room for it first */
+export const CANDLE_FETCH: Lines = {
+  zh: ['蠟燭燒完了啊，我去倉庫拿一根新的來換。', '好，先去倉庫拿蠟燭，再去換。'],
+  ja: ['ろうそくが燃え尽きたか。倉庫から新しいのを取ってくる。', 'よし、倉庫でろうそくを取って、替えてくる。'],
+  en: ["Candle's burnt out, is it? I'll fetch a new one from the stock room.", "Right, a candle from the stock room first, then I'll change it."],
+}
+/** (item 1811) at dusk, the candle in it with some left, not enough to burn till daybreak: a new one fetched all the same */
+export const CANDLE_FETCH_SHORT: Lines = {
+  zh: ['石燈籠那根剩下的撐不到天亮，我去倉庫拿根新的換上。', '蠟燭只剩一小截了，先去倉庫拿新的。'],
+  ja: ['石灯籠のろうそく、残りじゃ朝までもたないな。倉庫から新しいのを取ってくる。', 'ろうそくがだいぶ短い。倉庫で新しいのを取ってから行く。'],
+  en: ["What's left of the lantern's candle won't last till morning. I'll get a new one from the stock room.", "That candle's down to a stump. A new one from the stock room first."],
+}
+/** (item 1811) a new one stood in it by day, not lit till dusk (or by the player's hand) */
+export const CANDLE_CHANGED: Lines = {
+  zh: ['換好了，天黑了就能點。', '新蠟燭放好了。'],
+  ja: ['替えたぞ。暗くなったら灯せる。', '新しいろうそく、立てておいた。'],
+  en: ["There, changed. Ready for tonight.", 'A new candle, all set.'],
+}
 /** (item 1652) he'd set out, but the matches are used up: it stays dark till they're restocked */
 export const CANDLE_NO_MATCH: Lines = {
   zh: ['火柴用完了，石燈籠點不了。記得到庫存補火柴。', '石燈籠的火柴沒了，今晚先暗著吧。補了火柴我再去點。'],

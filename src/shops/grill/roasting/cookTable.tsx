@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { coolerDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { heard } from '@/scene/interact/sfx'
 import { useFrame } from '@react-three/fiber'
@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { RegionAtlas } from '@/scene/render/RegionAtlas'
-import { inkModel } from '@/scene/render/inkHull'
+import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { tick } from '@/scene/kit/speed'
 import { FloorPiece } from '@/scene/props/FloorPiece'
 import { CubbyStock } from '@/shops/grill/kitchen/KitchenStores'
@@ -475,6 +475,14 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
   const side = a0 < COOK_NOTCH.along[0] ? 'left' : 'right'
   if (import.meta.env?.DEV && typeof window !== 'undefined') ((window as unknown as { __cubbies?: Record<string, typeof st> }).__cubbies ??= {})[side] = st
   const geo = useMemo(() => panelBox(W, H, 0.025, 0.45), [W, H])
+  // (item 1810, the owner's 「只要是可以互動的物件，均有邊線」: each door's ink line, round its frame, outside and in: the fridges' glass seen through)
+  const line = useMemo(() => {
+    const rect = (w: number, h: number) => [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => new THREE.Vector2(x / 2, y / 2))
+    const s = new THREE.Shape(rect(W, H))
+    s.holes.push(new THREE.Path(rect(W - 0.12, H - 0.12).reverse()))
+    return inkTogether([new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }).translate(0, 0, -0.004))], { width: 0.0018, weld: true })!
+  }, [W, H])
+  useEffect(() => () => line.geometry.dispose(), [line])
   const inv = useMemo(() => new THREE.Matrix4(), [])
   const who = useMemo(() => new THREE.Vector3(), [])
   const seen = useMemo(() => new Map<THREE.Object3D, THREE.Vector3>(), [])
@@ -612,6 +620,7 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
                 <meshToonMaterial color="#ffffff" map={COOK_MARBLE} />
               </mesh>
             )}
+            <mesh geometry={line.geometry} material={line.material} raycast={line.raycast} userData-inked />
             {/* (the frame's four pieces drawn as one: they swing as one) */}
             <StaticBatch plain>
             {[-1, 1].map((e) => (
