@@ -5,6 +5,8 @@
  * is cooked like anyone's, packed into a box at the plating place instead of plated, carried out to them at the till by a server, and off
  * they go with it.
  */
+import type { SetPlace } from './takeoutPack'
+
 /** about how many of the shop's seconds between one takeaway order and the next (scaled by the day's crowd, give or take) */
 export const TAKEOUT_GAP = 45
 /** how many may be waiting at the till at once */
@@ -40,7 +42,14 @@ export type TakeoutOrder = { id: number; rider: boolean; items: number; packed: 
   readyMin?: number
   /** (item 1403) taken on the shop's phone: how it came, the minute it was told for, how soon or late whoever fetches it is (0 to 1), and whether
    * they've come (phoneOrders' hasCome); none of them, they walked in for it */
-  by?: OrderBy; told?: number; r?: number; came?: boolean }
+  by?: OrderBy; told?: number; r?: number; came?: boolean
+  /** (item 1780) its dish from the stove, the fryer or the board, packed in a pulp clamshell of its own (game/guests/takeoutPack's packOf):
+   * which; whether it's been asked of the kitchen; whether the clamshell's shut over it; the tier it stands on in the serving counter's stack
+   * of them (from the bottom) */
+  pulp?: string; pulpAsked?: boolean; pulpIn?: boolean; ptier?: number
+  /** (item 1783) what's grilled of it laid in the compartment bento, a cell for each kind (takeoutPack's setFits: its rice ball and its fish
+   * or meat among it, all of it fitting), not the cedar box; where each of it lies there, planned as it was ordered (setPlan) */
+  set?: boolean; plan?: SetPlace[] }
 
 /** how many takeaways the warming tub on the takeaway table is keeping warm (the owner's, 2026-11-11: it holds the takeaways, not rice): those
  * packed and ready that haven't been handed over yet, as many as it holds */

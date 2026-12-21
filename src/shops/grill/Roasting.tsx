@@ -73,6 +73,7 @@ import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
 import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
 import { fitsBeforeClose, TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy } from '@/game/guests/takeout'
+import { allPacked, boxFor, type LieSize, packOf, SET_CROWD_LEAST, SET_TRAY, setCellOf, settleTiers } from '@/game/guests/takeoutPack'
 import { CALL, fitsByPhone, hasCome, orderBy, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
 import { platformOf } from '@/data/platforms'
 import { phoneList, phoneMark, phonePaused, phoneRung } from '@/ui/kit/phoneStore'
@@ -129,6 +130,7 @@ import { Tray, PinchHand } from './roasting/tray'
 import { DISH_R, DISH_STEP, BASKET_R, BOWL_CURVE, BASKET_SIZE, basketScale, BASKET_STEP, GRAINS, DAB_EVERY, DAB_FIRST, toolAction, RINGS, RING_LIFE, BOUNCE_TIME, BOUNCE, GRAIN_COLORS, DABS, DAB, TOOL_NAMES, STICK_FOOT_R, STICK_TOP_R, STAND_UP, STICK_TOP_Y, LAYER_HEIGHT } from './roasting/tools'
 import { SideDish } from './roasting/sideDish'
 import { BOX_TIER, tierOf, bentoSpot, TakeoutBox, TasteBowl } from './roasting/takeout'
+import { SET_Z, SetBoxes } from './roasting/setBento'
 import { TRAY_SWAP, KAKU, ServeTongs, Basket } from './roasting/serving'
 import { type Looks, EYE_LOOKS, addCharring, MAX_BITES, newBites, biteOutline, warmCharring, ledgeCopy, inkOneLine, PULL_MS, PULL_OUT, rodReach, ROD_LEN, standardStick, seeded, crumpleFoil } from './roasting/pieceLook'
 import { SEAT_MARKS } from './guestbar/seats'
@@ -253,6 +255,75 @@ function servedLie(p: Piece, q: THREE.Quaternion): boolean {
   }
   LIE[0] = (a0 + a1) / 2; LIE[1] = (l0 + l1) / 2; LIE[2] = (a1 - a0) / 2; LIE[3] = (l1 - l0) / 2
   return true
+}
+/** (item 1783) each kind's food as it lies in the set bento at the takeaway's size, its portions' own sizes taken out (Dish's jitter): what
+ * an order's cells are planned by (game/guests/takeoutPack's setPlan), measured from one of its kind the first time it's asked for */
+const SET_SIZE = new Map<string, LieSize>()
+/** (item 1783) lieBox's: a piece's food as it lies in the set bento, about its own origin: along the box (-LAY), up and across it (ALONG),
+ * each way its least and its most */
+const SB = [0, 0, 0, 0, 0, 0]
+const SB_S = new THREE.Vector3()
+const SET_Q = new THREE.Quaternion(), LIE_Q = new THREE.Quaternion()
+const LAY_N = LAY.clone().normalize(), LAY_BACK = LAY_N.clone().negate()
+/** (item 1783) a rice ball on its side in the set bento: turned a quarter about the way it lies, a face up, then a quarter on the spot (its top
+ * to the bento's back, its seaweed toward its front) */
+const SIDE_Q = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(LAY_N, Math.PI / 2))
+/** (item 1783) how high over its cell's floor a piece's origin is put for its food's underside to come down on it: Roasting's resting has a
+ * takeaway's lowest point 37 mm under where it's put (its face 4 cm under, 3 mm over that), and it comes down a millimetre over the floor */
+const SET_REST = 0.038
+/** (item 1783, dev) how each piece was laid in its set bento, for the probes: its place, how big, its origin off its place */
+const SET_LAID = new Map<string, { id: string; cell: string; x: number; z: number; c: number; box: number[] | null }>()
+/** (item 1783) every point of a piece's food, turned as it lies (lieOut): along the box, up, across it, one after another; kept, grown when
+ * a kind has more of them */
+let LIE_PTS = new Float32Array(6144)
+/**
+ * (item 1783) a piece's food as it lies in its takeaway box turned `q`, at its node's size `scale` times `k`, about its own origin: its
+ * every vertex drawn into LIE_PTS, as servedLie takes them for a plate (its origin at its stick's end, up to 9 cm off its food's middle; its
+ * iron skewer is drawn out once it's down, so isn't counted; nor a potato's foil being opened, which swells and falls away); how many
+ */
+function lieOut(p: Piece, q: THREE.Quaternion, scale: THREE.Vector3, k: number): number {
+  let n = 0
+  p.node.updateWorldMatrix(true, true)
+  FIT_INV.copy(p.node.matrixWorld).invert()
+  SB_S.copy(scale).multiplyScalar(k)
+  for (const m of p.food) {
+    const pos = m.visible ? (m.geometry?.attributes?.position as THREE.BufferAttribute | undefined) : undefined
+    if (!pos) continue
+    const show = p.mats.find((mt) => mt.mesh === m)?.show
+    if (show === 'open' || (show === 'closed' && p.unwrapped)) continue
+    if (LIE_PTS.length < (n + pos.count) * 3) { const more = new Float32Array((n + pos.count) * 6); more.set(LIE_PTS); LIE_PTS = more }
+    FIT_M.multiplyMatrices(FIT_INV, m.matrixWorld)
+    for (let i = 0; i < pos.count; i++, n++) {
+      LIE_V.fromBufferAttribute(pos, i).applyMatrix4(FIT_M).multiply(SB_S).applyQuaternion(q)
+      LIE_PTS[n * 3] = -LIE_V.dot(LAY); LIE_PTS[n * 3 + 1] = LIE_V.y; LIE_PTS[n * 3 + 2] = LIE_V.dot(ALONG)
+    }
+  }
+  return n
+}
+/** (item 1783) the box round lieOut's `n` points turned `a` about the way they lie (LAY), into SB; how high it is */
+function lieBox(n: number, a: number): number {
+  const c = Math.cos(a), s = Math.sin(a)
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity
+  for (let i = 0; i < n * 3; i += 3) {
+    const x = LIE_PTS[i], up = LIE_PTS[i + 1], over = LIE_PTS[i + 2], y = up * c + over * s, z = over * c - up * s
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+    if (z < z0) z0 = z
+    if (z > z1) z1 = z
+  }
+  SB[0] = x0; SB[1] = x1; SB[2] = y0; SB[3] = y1; SB[4] = z0; SB[5] = z1
+  return y1 - y0
+}
+/** (item 1783) how far a skewer lieOut has laid level is turned about its rod to lie flat, as it would rolled off the tongs: where it's the
+ * lowest, a quarter turn either way at the most (a lie 4 mm lower worth a radian's turn: a round one stays as it was) */
+function settleTurn(n: number): number {
+  let best = 0, low = Infinity
+  const at = (a: number) => { const cost = lieBox(n, a) + 0.004 * Math.abs(a); if (cost < low) { low = cost; best = a } }
+  for (let i = -9; i <= 9; i++) at((i * Math.PI) / 18)
+  for (const d of [0.09, 0.045, 0.02]) { const c = best; at(c - d); at(c + d) }
+  return best
 }
 /** the model's own heaps of charcoal, never shown (the bed is the sticks thrown on it) */
 const HEAP_NAMES = ['Charcoal', 'BinchotanHeap']
@@ -428,6 +499,11 @@ const COAL_GREY = new THREE.Color('#6a6a6a')
 const SMOKY_QUIET = 6
 /** (item 1604, in development) customers to ask for another bowl of rice at once (window.__okawari.ask.add(id)), whatever's before them */
 const OKAWARI_DEV = { ask: new Set<number>() }
+/** (item 1780, in development) the next takeaway, walked in for in a few seconds, of these dishes only (window.__takeoutNext.dishes =
+ * ['Tamagoyaki']): for tests/e2e's probe of a clamshell packed and carried out; (item 1783) `sets`: only a set made of them (one the
+ * notebook's 組套餐 put on the menu), not those dishes on their own: the probe's set bento; `cedar`: packed as before item 1783, all of it
+ * in the cedar box (the probe's shot of before) */
+const TAKEOUT_NEXT_DEV = { dishes: [] as string[], sets: false, cedar: false }
 function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false, fire, heat, onOffFire, onEat,
   onNotice, smoke, blackSmoke, ai = false, research = false, onOrder, onAddCharcoal, onSay, chef = CHEFS[1], onGuests, space = 'closed', crewIn = false,
   locked = false, notes = {}, crowd = 1, blessed = false, onDrink, onWalkOut, onVisit, lang = 'zh', names = {}, crew = [], bar = true,
@@ -724,6 +800,42 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     return out.copy(p.homeQ0).premultiply(turn)
   }
 
+  /** (item 1783) how a piece lies in the set bento at its node's size `scale` times `k`: as in any box (flatQ), but a rice ball on its side
+   * (standing, it was a fifth taller than the room under the lid), and a skewer straight along it and flat: each leans its own way over the
+   * fire and is made turned a little about its stick (Dish's jitter), so laid by flatQ alone its rod was up to 9 degrees off the box's
+   * length and a shiitake's caps stood 88 mm up one time and 68 the next (its set in the cedar box for it), an asparagus on its edge, 144:
+   * its rod brought in line with the box, then turned about it to where its food lies flattest. Its turn in `out`, its food's extents so in
+   * SB; false with nothing of it drawn */
+  const setLie = (p: Piece, out: THREE.Quaternion, scale: THREE.Vector3, k: number): boolean => {
+    flatQ(p, out, LAY)
+    const rod = p.sticks[0]?.userData.rodOut as THREE.Vector3 | undefined
+    if (setCellOf(p.id) === 'rice') out.premultiply(SIDE_Q)
+    else if (rod) {
+      LIE_V.copy(rod).multiply(scale).applyQuaternion(out).normalize()
+      out.premultiply(LIE_Q.setFromUnitVectors(LIE_V, LIE_V.dot(LAY_N) < 0 ? LAY_BACK : LAY_N))
+    }
+    const n = lieOut(p, out, scale, k)
+    if (!n) return false
+    const a = rod ? settleTurn(n) : 0
+    if (a) out.premultiply(LIE_Q.setFromAxisAngle(LAY_N, a))
+    lieBox(n, a)
+    return true
+  }
+  /** (item 1783) a kind's food as it lies in the set bento (SET_SIZE), measured once from one of its portions at its model's own size (Dish's
+   * jitter left out: the copy it was made from, as authored) and the takeaway's */
+  const setSizeOf = (id: string): LieSize | undefined => {
+    const known = SET_SIZE.get(id)
+    if (known) return known
+    // (whole: not one being eaten, nor one laid out off its stick on a customer's plate (plateLay))
+    const p = pieces.current.find((q) => q.id === id && q.food.length > 0 && q.container !== 'bar' && q.eat === 0 && !q.stickOnly)
+    if (!p) return undefined
+    const own = (pieces.current.find((q) => q.id === id && q.copy === 0)?.node.userData.authoredScale as THREE.Vector3 | undefined)
+      ?? (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? ONE
+    if (!setLie(p, SET_Q, own, BAR_FOOD_SCALE * TAKEOUT_FOOD)) return undefined
+    const size = { len: SB[1] - SB[0], wid: SB[5] - SB[4], hi: SB[3] - SB[2] }
+    SET_SIZE.set(id, size)
+    return size
+  }
   /** the tray where ordered food waits raw: where it is, and the n-th spot on it */
   // (where each thing stands, kept off the hearth's frame as it's dragged and as it's first set out: the hearth grew, and things set out
   // round the old one would sit on its frame)
@@ -1460,19 +1572,45 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       clearLay(p)
       p.guest = owner.id
       p.seat = -1
+      const order = TAKEOUT.orders.find((o) => o.id === owner.id)
       const row = pieces.current.filter((q) => q !== p && q.guest === owner.id && q.container === 'takeout' && !q.eaten).length
       p.container = 'takeout'
       p.body = null
+      // (its box set out now, for it to land in)
+      if (order) order.opened = true
+      // (item 1783: a set's in the compartment bento, where its order's plan has it (game/guests/takeoutPack's setPlan): its rice ball on its
+      // side in the rice's cell, its fish or meat along the long one, its vegetables on the salad (one past the fish, theirs full); for the
+      // first of its kind in the order not laid there by another of theirs. Its food's middle put there, not its origin (a skewer's at its
+      // stick's end, 9 cm off it), its underside on the cell's floor, and as big as the room its place has, its own size (Dish's jitter) taken
+      // into it: a fifth smaller at most where it's crowded as planned, a little more for a big portion (no less than SET_CROWD_LEAST))
+      const mine = order?.set ? order.plan?.filter((pl) => pl.id === p.id) ?? [] : []
+      if (mine.length) {
+        let k = 0
+        for (let taken = true; taken && k < mine.length - 1; ) {
+          taken = false
+          for (const q of pieces.current) if (q !== p && q.guest === owner.id && q.container === 'takeout' && q.id === p.id && q.spotK === k && !q.eaten) { taken = true; k++; break }
+        }
+        const pl = mine[k], cell = SET_TRAY[pl.cell]
+        p.spotK = k
+        const char = 1 - 0.08 * THREE.MathUtils.smoothstep(p.progress / (roast.times[p.id] ?? 1), 1.8, CHAR_FULL)
+        const home = (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? ONE, k1 = BAR_FOOD_SCALE * TAKEOUT_FOOD * char
+        const lies = setLie(p, p.toQ, home, k1)
+        const c = lies ? THREE.MathUtils.clamp(Math.min(pl.along / (SB[1] - SB[0]), pl.across / (SB[5] - SB[4]), cell.room / (SB[3] - SB[2])), SET_CROWD_LEAST, 1) : pl.k
+        p.crowd = c
+        const ox = pl.x - (lies ? (c * (SB[0] + SB[1])) / 2 : 0), oz = SET_Z + pl.z - (lies ? (c * (SB[4] + SB[5])) / 2 : 0)
+        p.toP.copy(containerAt('takeout')).addScaledVector(LAY, -ox).addScaledVector(ALONG, oz)
+        p.toP.y += tierOf(owner.id) * BOX_TIER + cell.floor + SET_REST
+        p.local.copy(p.toP).sub(containerAt('takeout'))
+        if (import.meta.env.DEV) SET_LAID.set(p.key, { id: p.id, cell: pl.cell, x: pl.x, z: pl.z, c, box: lies ? SB.map((v) => v * c) : null })
+        return
+      }
+      p.crowd = undefined
       // (lying the box's long way, across the table, side by side along it; at the plate's size (BAR_FOOD_SCALE): at the fire's, a fish
       // lay out over the box's sides and the tasting bowl beside it)
       // (in the box's main cell, side by side across it (bentoSpot, item 331): they were laid three across and the fourth on the third)
-      const all = (TAKEOUT.orders.find((o) => o.id === owner.id)?.items ?? 3)
-      const spot = bentoSpot(row, all)
+      const spot = bentoSpot(row, order?.items ?? 3)
       p.toP.copy(containerAt('takeout')).addScaledVector(ALONG, spot.z).addScaledVector(LAY, -spot.x)
         .add(new THREE.Vector3(0, 0.05 + tierOf(owner.id) * BOX_TIER, 0))
-      // (its box set out now, for it to land in)
-      const order = TAKEOUT.orders.find((o) => o.id === owner.id)
-      if (order) order.opened = true
       flatQ(p, p.toQ, LAY)
       p.local.copy(p.toP).sub(containerAt('takeout'))
       return
@@ -1971,7 +2109,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const guests = useRef<Guest[]>([])
   /** the shop's seconds since the last takeaway order (game/takeout) */
   const takeoutClock = useRef(0)
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __roastGuests: guests, __okawari: OKAWARI_DEV })
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __roastGuests: guests, __okawari: OKAWARI_DEV, __takeoutNext: TAKEOUT_NEXT_DEV })
   SAY_SEATED.say = (id, text) => {
     onSay?.('guest', text, id)
     // (item 1526: their order said back once they've said it all, a beat after (game/world/speechPace's echoAfter); their verdict, answered)
@@ -2653,20 +2791,27 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (each dish they want picked among what can still be had (game/orderPick, item 203: two picks at random, two sold out, and they went
       // out with "nothing to be had", one star, the menu still with dishes to be had): one that can't be had now tried once, another picked)
       // (item 1594: each drawn by its pull (data/appeal): the fish the most, the sweet potato and the potato more than an ordinary dish)
-      if (entries) pickOrders(entries, Math.min(want, dishCap(blessed, seated)), (e) => {
+      // (in development, a probe's takeaway of the dishes it names: only the entries made of them (TAKEOUT_NEXT_DEV))
+      const devNext = import.meta.env.DEV && by === 'walk' && TAKEOUT_NEXT_DEV.dishes.length ? TAKEOUT_NEXT_DEV.dishes : null
+      const pool = devNext && entries ? entries.filter((e) => e.parts.every((pt) => devNext.includes(pt.id)) && (!TAKEOUT_NEXT_DEV.sets || e.parts.length > 1)) : entries
+      if (pool) pickOrders(pool, Math.min(want, dishCap(blessed, seated)), (e) => {
         // a dish (or a set) off the menu, made the way it's listed
+        // (in development, a probe's takeaway: each dish it names once and none else, whatever the draw)
+        if (devNext && e.parts.some((pt) => !devNext.includes(pt.id) || orders.includes(pt.id))) return false
         // (the miso soup too, ladled from the pot (the owner's, 2026-11-11): it was left off, not grilled, and every set with it never ordered)
         if (!e.parts.every((pt) => pt.id in roast.times || pt.id === 'MisoSoup' || KITCHEN_IDS.has(pt.id))) return false
         // (item 1595: the miso soup on the menu on its own only after a dish, as the rice and the soup alongside are)
         if (e.parts.every((pt) => pt.id === 'MisoSoup') && !hasDish(orders)) return false
-        // (a dish off the stove, the fryer or the board: not to take away, and one a customer (game/station's sideAllowed, item 461's evening:
-        // a takeaway with one was never ready, 'cooking' 228 shop minutes; with one or two each, those who'd ordered them sat hours))
+        // (a dish off the stove, the fryer or the board: one a customer (game/station's sideAllowed, item 461's evening: with one or two each,
+        // those who'd ordered them sat hours); to take away (item 1780) in a pulp clamshell of its own, the egg-drop soup not at all (a
+        // takeaway with one was never ready before, 'cooking' 228 shop minutes: its box was packed only with what's grilled))
         if (!sideAllowed(orders, e.parts.map((pt) => pt.id), seated)) return false
         // (a takeaway in the last half hour: only what can be grilled, packed and handed over by closing (game/takeout's fitsBeforeClose,
         // item 329), each part's time on the fire as it burns now; the soup's ladled)
         if (by === 'walk' && LAST_CALL.on && !fitsBeforeClose(cookMin(e.parts), toClosing())) return false
         if ((by === 'call' || by === 'app') && !fitsByPhone(cookMin(e.parts), toClosing(), ahead)) return false
-        if (Math.random() > takesAt(e.price, fairPrice(e))) { dear++; return false }
+        // (a probe's never passed over for its price)
+        if (!devNext && Math.random() > takesAt(e.price, fairPrice(e))) { dear++; return false }
         wants.current.push(...e.parts)
         // (its parts: one kept warm in the bowl, where there is; else made from portions already used and cleared, where there are any)
         const again: Piece[] = [], warm: Piece[] = []
@@ -2702,7 +2847,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         return false
       // (item 1781: one sat in who read the menu board at the door on their way in, likelier to have what caught their eye there first)
       }, Math.random, seated ? boardPicks<NonNullable<typeof entries>[number]>(id, orders, entryPull, (e, d) => e.name === d.name) : entryPull)
-      else pickOrders(itemIds.filter((x) => x in roast.times || x === 'MisoSoup' || (seated && KITCHEN_IDS.has(x))), want, (pick) => {
+      else pickOrders(itemIds.filter((x) => x in roast.times || x === 'MisoSoup' || (KITCHEN_IDS.has(x) && (seated || boxFor(x) === 'pulp'))), want, (pick) => {
         if (!sideAllowed(orders, [pick], seated)) return false
         if (pick === 'MisoSoup' && !hasDish(orders)) return false
         const warm = warmFor(pick, new Set())
@@ -2902,10 +3047,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // room to walk them in), nor while closing up
     takeoutClock.current += 0.8
     /** one taken on: waited for, its box to be packed */
-    const toTake = (id: number, orders: string[], more: { rider: boolean; by: OrderBy; told?: number }) => {
+    const toTake = (id: number, orders: string[], more: { rider: boolean; by: OrderBy; told?: number }, oldBox = false) => {
       guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat: -1, takeout: true })
-      // (its soup in a cup of its own, not in the box: only what's grilled is packed there)
-      TAKEOUT.orders.push({ id, ...more, r: Math.random(), items: orders.filter((x) => x !== 'MisoSoup' && !KITCHEN_IDS.has(x)).length, packed: 0, ready: false, taken: false, handed: false, gone: false })
+      // (its soup in a cup of its own, not in the box: only what's grilled is packed there; item 1780: its dish from the stove, the fryer or
+      // the board in a pulp clamshell of its own, made by the third cook and packed at the serving counter (GuestBar3D); item 1783: what's
+      // grilled of a set (its rice ball and its fish or meat) in the compartment bento, not the cedar box)
+      const pk = packOf(orders, setSizeOf)
+      TAKEOUT.orders.push({ id, ...more, r: Math.random(), items: pk.grilled, ...(pk.set && pk.plan && !oldBox ? { set: true, plan: pk.plan } : {}), ...(pk.pulp ? { pulp: pk.pulp } : {}), packed: 0, ready: false, taken: false, handed: false, gone: false })
     }
     // (item 1403, the owner's 「新增手機，用來接外送訂單+外帶」「收銀員還有任務就是接電話外帶及外送平台的訂單。」: one taken on the phone (till/phoneState) put through here,
     // the kitchen at it at once; whoever fetches it comes about when they were told, or once it's packed (game/guests/phoneOrders))
@@ -2932,12 +3080,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) < TAKEOUT_MAX &&
       // (item 1707: more of them while a thunderstorm's on, those kept in by it ringing or on the apps)
-      takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)) {
+      (takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)
+        || (import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0 && takeoutClock.current > 3))) {
       takeoutClock.current = 0
       // (through an app, rung in or walked in for; nothing on the menu done and fetched by closing any more, they walk in)
       // (nor with the phone's orders paused on its list (ui/panels/PhoneOrders))
       // (item 1686: on a typhoon's day none through the apps, their riders kept off the road: rung in instead)
-      const ahead = queued(), by = !phonePaused() && (!entries || entries.some((e) => fitsByPhone(cookMin(e.parts), toClosing(), ahead))) ? typhoonPhone(weatherOf(businessDay(getClock().day, getClock().minute)).sky, orderBy(Math.random())) : 'walk', rider = by === 'app'
+      const ahead = queued(), dev = import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0
+      const by = !dev && !phonePaused() && (!entries || entries.some((e) => fitsByPhone(cookMin(e.parts), toClosing(), ahead))) ? typhoonPhone(weatherOf(businessDay(getClock().day, getClock().minute)).sky, orderBy(Math.random())) : 'walk', rider = by === 'app'
       // (a rider the next number that'd take the work (data/guests' canRide): a yukata lady came for a delivery, helmet and box on her back)
       let id = guestSeq.current + 1
       // (one who comes for it themselves, one who'd be about then (item 377: no child at the till at three in the morning))
@@ -2945,14 +3095,16 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (item 1685: nor a pupil come for a takeaway, or ringing one in, on their own (comesAlone))
       while ((rider ? !canRide(id) : !comesAlone(id, minute)) && id < guestSeq.current + 400) id++
       guestSeq.current = id
-      const want = takeoutSize(rider, Math.random())
+      const want = dev ? TAKEOUT_NEXT_DEV.dishes.length : takeoutSize(rider, Math.random())
       if (by !== 'walk') {
         PHONE.ring = { id, by, want, t: 0 }
         phoneRung(id, by, minutesNow())
       } else {
         const { orders, said, lines } = placeOrders(id, want, by)
         if (orders.length) {
-          toTake(id, orders, { rider, by })
+          const oldBox = dev && TAKEOUT_NEXT_DEV.cedar
+          if (dev) Object.assign(TAKEOUT_NEXT_DEV, { dishes: [], sets: false, cedar: false })
+          toTake(id, orders, { rider, by }, oldBox)
           // (item 1539: its ticket made ready, sent to the kitchen's printer as the one at the till answers them (GuestBar3D); they held
           // at the door, a while on all the same)
           ticketDraft(id, 'walk', 0, lines, getClock().minute, performance.now() + WALK_SEND_MS)
@@ -2967,18 +3119,28 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (!g) {
         o.gone = true; RIDERS.delete(o.id)
         if (TICKET_MARK.get(o) !== -1) { TICKET_MARK.set(o, -1); ticketDown(o.id) }
+        // (item 1780: its clamshell's dish not to be begun now; one being made is put by when it's done (GuestBar3D))
+        if (o.pulp && KITCHEN.want.some((x) => x.guest === o.id)) KITCHEN.want = KITCHEN.want.filter((x) => x.guest !== o.id)
         continue
       }
       const mine = pieces.current.filter((p) => p.guest === o.id && p.container === 'takeout' && !p.eaten)
       o.packed = mine.filter((p) => p.flight >= 1 && !p.carried).length
+      // (item 1780: its dish from the stove, the fryer or the board asked of the third cook once (bar.ts's KITCHEN, `takeout`: GuestBar3D
+      // makes it and packs it into its clamshell at the serving counter, then marks it in); only in a shop with its kitchen drawn, else had
+      // as made once its time's gone by, as a seated customer's is with no room drawn)
+      if (o.pulp && !o.pulpIn) {
+        if (space !== 'open' || !bar) { if (now - g.since > cookSeconds(o.pulp) + 6) o.pulpIn = true }
+        else if (!o.pulpAsked) { o.pulpAsked = true; KITCHEN.want.push({ guest: o.id, id: o.pulp, at: performance.now(), takeout: true }) }
+      }
       // (item 1539: its ticket's lines crossed off as they're packed (the soup's as it's ladled); taken down once it's out to them, or gone)
-      const mark = o.taken || o.handed || o.gone ? -1 : o.packed * 64 + g.ate.length
+      const mark = o.taken || o.handed || o.gone ? -1 : o.packed * 64 + g.ate.length + (o.pulpIn ? 4096 : 0)
       if (TICKET_MARK.get(o) !== mark) {
         TICKET_MARK.set(o, mark)
         if (mark < 0) ticketDown(o.id)
-        else ticketCross(o.id, [...mine.filter((p) => p.flight >= 1 && !p.carried).map((p) => p.id), ...g.ate])
+        else ticketCross(o.id, [...mine.filter((p) => p.flight >= 1 && !p.carried).map((p) => p.id), ...g.ate, ...(o.pulpIn && o.pulp ? [o.pulp] : [])])
       }
-      o.ready = o.packed >= o.items
+      // (item 1780: and its clamshell shut over its dish, if it has one: a clamshell-only order isn't ready from the start)
+      o.ready = allPacked(o)
       // (item 1004: when it was all packed, by the game's clock: how long it's waited for someone to take it out)
       if (o.ready && o.readyMin === undefined) o.readyMin = minutesNow()
       // (item 1403: nobody there for it yet: their wait's from when they come)
@@ -3000,6 +3162,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       o.tier = k
       for (const p of pieces.current) if (p.guest === o.id && p.container === 'takeout' && !p.eaten) { p.local.y -= d; p.toP.y -= d; p.fromP.y -= d }
     })
+    // (item 1780: and the clamshells stacked beside them, the same: one under another taken away, those over it down onto the next, in the
+    // order they stood (game/guests/takeoutPack's settleTiers; kitchen/PulpBoxes lets them fall))
+    {
+      const held = TAKEOUT.orders.filter((o) => !o.taken && o.ptier !== undefined)
+      if (held.some((o, i) => o.ptier! >= held.length || held.findIndex((x) => x.ptier === o.ptier) !== i)) {
+        const k = settleTiers(held.map((o) => o.ptier!))
+        held.forEach((o, i) => { o.ptier = k[i] })
+      }
+    }
     // someone kept waiting too long goes: till something off the fire's come, a soup or a sake before it no reason to wait longer for the rest
     // (item 203: a bowl of soup started the between-dishes clock, half an hour, and a fish that takes three quarters of an hour at a middling
     // fire never reached them: up and off mid-meal, refunded, a bad word left)
@@ -3226,8 +3397,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const owed = [...g.orders]
       for (const id of g.ate) owed.splice(owed.indexOf(id), 1)
       // (their dishes from the stove, the fryer and the board (items 461, 469): each asked for once (bar.ts's KITCHEN), made at its station by
-      // the third cook and carried out to them (GuestBar3D); theirs, and eaten, once set at their place. A takeaway's, or with no room drawn,
-      // made meanwhile: had once its time's gone by)
+      // the third cook and carried out to them (GuestBar3D); theirs, and eaten, once set at their place. With no room drawn, made meanwhile:
+      // had once its time's gone by. Item 1780: a takeaway's packed in its clamshell (the takeaways' round above), not had here: had here,
+      // their wait was over ('done'), and so never cleared as their bag was taken out to them (only one still waiting is))
       const dishOwed = owed.filter((id) => KITCHEN_IDS.has(id))
       if (space === 'open' && dishOwed.length) {
         if (bar && !g.takeout) {
@@ -3255,7 +3427,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             report()
             return
           }
-        } else if (now - g.since > cookSeconds(dishOwed[0]) + 6) {
+        } else if (!g.takeout && now - g.since > cookSeconds(dishOwed[0]) + 6) {
           g.firstAte ??= now
           // (item 836: whatever they ate, kitchen dish, rice, soup or sake, not only what's grilled: had their first bite been one of those,
           // they never gave up waiting on the next (gaveUpOnNext of undefined) and sat on till STAY_MAX)
@@ -5472,7 +5644,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (item 1732: as the owner sets it down there in his tongs, down to it with his setting it down (userData.placeK): at the fire's size
         // to the last, it came down in its box 86 cm off where his tongs could get to)
         const flown = Math.max(p.flight, (p.node.userData.placeK as number | undefined) ?? 0)
-        shrink *= (p.small ? plated : THREE.MathUtils.lerp(1, plated, THREE.MathUtils.smoothstep(flown, 0, 1))) * (p.container === 'takeout' ? TAKEOUT_FOOD : 1)
+        // (item 1783: in a set bento as big as the room its place there has, p.crowd: serveTo's)
+        shrink *= (p.small ? plated : THREE.MathUtils.lerp(1, plated, THREE.MathUtils.smoothstep(flown, 0, 1))) * (p.container === 'takeout' ? TAKEOUT_FOOD * (p.crowd ?? 1) : 1)
       }
       if (p.eaten || waiting(p) || inFridge.has(p)) shrink = 0.0001
       const bounce = bounces.current.get(p)
@@ -5778,7 +5951,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   })
 
   const byKey = (key: string) => pieces.current.find((p) => p.key === key)
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __pieces: pieces, __collect: collect, __moved: moved, __servedFit: SERVED_FIT_BY_ID, __servedLie: SERVED_LIE_BY_KEY, __platingFrame: PLATING_FRAME,
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __pieces: pieces, __collect: collect, __moved: moved, __servedFit: SERVED_FIT_BY_ID, __servedLie: SERVED_LIE_BY_KEY, __setLaid: SET_LAID, __setSize: SET_SIZE, __setSizeOf: setSizeOf, __platingFrame: PLATING_FRAME,
     __table: () => containerKeys().map((k) => ({ k, at: containerAt(k).toArray().map((v) => +v.toFixed(3)), r: footprint(k) })) })
 
   // (the crew at their places, and their figures: made once for the crew there is (item 374: made in the drawing, their places' ways new
@@ -5815,6 +5988,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       ))}
       {/* the takeaway box, while one's being packed (game/takeout) */}
       {space === 'open' && <TakeoutBox at={() => containerAt('takeout')} />}
+      {space === 'open' && <SetBoxes at={() => containerAt('takeout')} />}
       <EmberBed fuel={fuel} />
       {/* (the sticks on the fire, their ink, and the crumbs they break into: a few instanced meshes, written each frame) */}
       <primitive object={coalDraw.group} />

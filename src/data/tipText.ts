@@ -100,6 +100,17 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   外帶與外送的菜裝在這裡: ['持ち帰りと出前の料理をここに詰める', 'Takeaway and delivery orders are packed in here'],
   '裝好蓋上蓋子、綁上繩子，外場拿去收銀台交給客人': ['詰め終えたら蓋をして紐を掛け、ホールが会計へ運んでお客さんに渡す',
     'Once full it’s shut and tied, and a server takes it to the till for the customer'],
+  // (item 1780: the takeaways' pulp clamshells on the serving counter, for what's made at the stove, the fryer and the board)
+  外帶紙餐盒: ['持ち帰り用の紙容器', 'Takeaway pulp box'],
+  '玉子燒、炸物、手卷、小菜外帶裝在這裡': ['玉子焼き、揚げ物、手巻き、小鉢の持ち帰りはこれに詰める', 'Tamagoyaki, fried food, hand rolls and small plates go out in these'],
+  '三廚裝好蓋上扣好，跟便當一起裝袋給客人': ['三番手が詰めて蓋を留め、弁当と一緒に袋に入れてお客さんへ', 'The third cook packs it and snaps it shut; it goes in the bag with the bento'],
+  // (item 1783: the sets' compartment bentos, and the cedar box now only for what's grilled on its own)
+  外帶定食便當: ['持ち帰り定食弁当', 'Takeaway set bento'],
+  '飯糰、烤魚或肉、烤蔬菜各放一格，蔬菜鋪在生菜絲上': ['おにぎり、焼き魚か肉、焼き野菜をそれぞれの仕切りに、野菜は千切りキャベツの上に',
+    'A rice ball, the fish or meat and the grilled vegetables each in a cell of their own, the vegetables on shredded cabbage'],
+  '烤好一格一格放進去，壓上透明蓋，外場裝袋拿去收銀台': ['焼けた順に仕切りへ詰めて透明の蓋をはめ、ホールが袋に入れて会計へ',
+    'Packed cell by cell as it comes off the fire, a clear lid pressed on; a server bags it for the till'],
+  '烤魚、串燒單點外帶裝在這個杉木折箱': ['焼き魚や串焼きの単品の持ち帰りはこの杉の折箱に詰める', 'Grilled fish and skewers ordered on their own go out in this cedar box'],
   '備長炭（麻袋）': ['備長炭（麻袋）', 'Binchotan (sack)'],
   免治馬桶: ['温水洗浄便座', 'Washlet toilet'],
   免治馬桶操作面板: ['温水洗浄便座の操作パネル', 'Washlet panel'],

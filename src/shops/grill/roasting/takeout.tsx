@@ -9,6 +9,7 @@ import { TAKEOUT } from '@/shops/grill/bar'
 import { ALONG, nameOver } from '@/shops/grill/bar'
 import { TasteBowlImpl } from './serving'
 import { warmLater } from '@/scene/render/Prewarm'
+import { CEDAR_SAYS } from '@/game/guests/takeoutPack'
 
 /** The tasting bowl (試食碗): a deep round bowl of the same plum-blossom ware, where whatever's cooked by hand to try is put. */
 /**
@@ -28,13 +29,14 @@ import { warmLater } from '@/scene/render/Prewarm'
 const BOX_W = 0.58, BOX_D = 0.26, BOX_H = 0.07
 /** the rice's end of the box, past the food's on the fire's side along the table (the food where it always lay, over the box's middle before) */
 const RICE_D = 0.1
-/** the box's two ends along the table (its own z: the table's ALONG), from the food's middle (TAKEOUT_SPOT) */
-const BOX_Z0 = -BOX_D / 2 - RICE_D, BOX_Z1 = BOX_D / 2
+/** the box's two ends along the table (its own z: the table's ALONG), from the food's middle (TAKEOUT_SPOT) (item 1783: the set bento's
+ * tray stands in the same place, its middle between them: roasting/setBento) */
+export const BOX_Z0 = -BOX_D / 2 - RICE_D, BOX_Z1 = BOX_D / 2
 /** how high each box stands over the one under it (its lid's top): a second order's box set on the first's while that waits to be taken
  * (the owner's, 2026-11-11: a second order's fish were laid on the first's shut lid, "a strange little board with a fish on it") */
 export const BOX_TIER = BOX_H + 0.03  // (over the lid's paper, its cord and the chopsticks on it)
-/** the takeaways' boxes that can stand stacked at once */
-const BOX_TIERS = 3
+/** the takeaways' boxes that can stand stacked at once (item 1783: the cedar boxes and the sets' bentos in one stack) */
+export const BOX_TIERS = 3
 /** which box an order's food goes in: the one it has, or the lowest no other order waiting holds */
 export const tierOf = (id: number) => {
   const o = TAKEOUT.orders.find((x) => x.id === id)
@@ -327,13 +329,14 @@ function raycastShown(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Inters
   for (let q: THREE.Object3D | null = this; q; q = q.parent) if (!q.visible) return
   THREE.Mesh.prototype.raycast.call(this, ray, hits)
 }
+/** (item 1783: what it's for now the sets go out in their own bento) */
+const CEDAR_SAYS_PROPS = nameOver(CEDAR_SAYS.title, CEDAR_SAYS.hint)
 export const TakeoutBox = memo(function TakeoutBox({ at }: { at: () => THREE.Vector3 }) {
   // (where it stands asked every frame: the serving counter's found a moment after, and may be moved in edit mode)
   const g = useRef<THREE.Group>(null)
   useFrame(() => { if (g.current) g.current.position.copy(at()) })
   return (
-    <group ref={g} name="takeout-boxes" rotation-y={Math.atan2(ALONG.x, ALONG.z)}
-      {...nameOver('外帶便當', '外帶與外送的菜裝在這裡｜裝好蓋上蓋子、綁上繩子，外場拿去收銀台交給客人')}>
+    <group ref={g} name="takeout-boxes" rotation-y={Math.atan2(ALONG.x, ALONG.z)} {...CEDAR_SAYS_PROPS}>
       {Array.from({ length: BOX_TIERS }, (_, k) => <OneBox key={k} tier={k} />)}
     </group>
   )
@@ -344,9 +347,11 @@ const OneBox = memo(function OneBox({ tier }: { tier: number }) {
   const g = useRef<THREE.Group>(null)
   const lid = useRef<THREE.Group>(null)
   useFrame(() => {
-    const o = TAKEOUT.orders.find((x) => !x.taken && (x.packed > 0 || !!x.opened) && x.tier === tier)
+    // (item 1783: not a set's, laid in its bento at the same tier: roasting/setBento)
+    const o = TAKEOUT.orders.find((x) => !x.taken && !x.set && (x.packed > 0 || !!x.opened) && x.tier === tier)
     if (g.current) g.current.visible = !!o
-    if (lid.current) lid.current.visible = !!o?.ready
+    // (item 1780: its own food all in, not the order's: its clamshell's packed apart, and may be later)
+    if (lid.current) lid.current.visible = !!o && o.packed >= o.items
   })
   return (
     <group ref={g} position-y={tier * BOX_TIER} visible={false}>

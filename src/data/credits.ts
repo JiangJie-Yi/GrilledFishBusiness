@@ -29,6 +29,17 @@ export const CREDITS: { kind: CreditKind; what: Words; title: string; author: st
   { kind: 'model', what: { zh: '石燈籠模型', ja: '石灯籠のモデル', en: 'Stone lantern model' }, title: 'Japanese Stone Lantern', author: 'Sahir Virmani',
     licence: 'CC BY 4.0', from: 'Sketchfab',
     changed: { zh: '重新拓撲減面、貼圖重烘、抹掉刻字', ja: 'リトポで軽量化、テクスチャ再焼き込み、刻字を消去', en: 'retopologised, textures rebaked, carving removed' } },
+  // (item 1780) the takeaways' pulp clamshells, for what's made at the stove, the fryer and the board: the owner's model, made again low
+  // (blender/pulpbox.py), its lid on a hinge of its own
+  { kind: 'model', what: { zh: '外帶紙餐盒模型', ja: '持ち帰り用紙容器のモデル', en: 'Takeaway pulp box model' }, title: 'Compostable Burger Box - Game Ready', author: '-Arthur-',
+    licence: 'CC BY 4.0', from: 'Sketchfab',
+    changed: { zh: '重新拓撲減面、貼圖重烘並調成米白、盒蓋可開合', ja: 'リトポで軽量化、テクスチャを再焼き込みして生成り色に、蓋を開閉式に', en: 'retopologised, textures rebaked and lightened to cream, hinged lid' } },
+  // (item 1783) the sets' compartment bento: the owner's model, its tray made again low with cells for the shop's sets (blender/setbento.py),
+  // its salad baked in, its own food left out (the order's laid in), a clear lid added
+  { kind: 'model', what: { zh: '外帶定食便當模型', ja: '持ち帰り定食弁当のモデル', en: 'Takeaway set bento model' }, title: 'FREE Japanese Bento Box – 3D Food Model',
+    author: 'Halabalo067', licence: 'CC BY 4.0', from: 'Sketchfab',
+    changed: { zh: '重新拓撲減面、照店裡的套餐重新分格、烘入生菜絲、拿掉原本的菜、加上透明蓋', ja: 'リトポで軽量化、店の定食に合わせて仕切りを作り直し、千切りキャベツを焼き込み、元の料理は外し、透明の蓋を追加',
+      en: 'retopologised, cells laid out for the shop’s sets, salad baked in, its own food left out, clear lid added' } },
   // (items 1390, 1408) the cockroaches of a dirty shop: the owner's model of one, made again as 96 triangles (blender/roach.py)
   { kind: 'model', what: { zh: '蟑螂模型', ja: 'ゴキブリのモデル', en: 'Cockroach model' }, title: 'Cockroach', author: 'CK (@xcellf)', licence: 'CC BY 4.0', from: 'Sketchfab',
     changed: { zh: '重做成低面數、貼圖重烘、不用骨架', ja: 'ローポリで作り直し、テクスチャ再焼き込み、リグなし', en: 'remade low-poly, textures rebaked, no rig' } },
