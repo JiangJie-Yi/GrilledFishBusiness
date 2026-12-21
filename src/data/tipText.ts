@@ -51,7 +51,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '洗碗、煮飯、沖馬桶、洗手的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗いの水はみなここを通る', 'The washing up, the rice, the toilets and hand washing all run through it'],
   '冷、溫、熱水，客人自己裝水喝': ['冷水・温水・熱湯、お客さんがセルフで水を汲んで飲む', 'Cold, warm and hot: customers help themselves to a cup'],
   // (item 1792: the paper cups now, on the wall to its right; the stand's for the shop's own; the tube and the bin (their counts: SHAPES))
-  '紙杯在右邊牆上，喝完丟左邊的回收桶': ['紙コップは右の壁に、飲んだら左の回収箱へ', 'Paper cups on the wall to the right, empties in the bin on the left'],
+  '紙杯在左邊牆上，喝完丟下面的回收桶': ['紙コップは左の壁に、飲んだら下の回収箱へ', 'Paper cups on the wall to the left, empties in the bin under them'],
   紙杯架: ['紙コップホルダー', 'Paper cup dispenser'],
   紙杯回收桶: ['紙コップ回収箱', 'Paper cup bin'],
   倉儲正在補紙杯: ['倉庫係が紙コップを補充中', 'The stock keeper is filling it'],

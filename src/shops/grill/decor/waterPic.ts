@@ -1,18 +1,17 @@
 // (items 1717, 1792) The water dispenser's words and the paper cups' beside it, one picture drawn here for both models (their UVs on its
-// bands: blender/waterdispenser.py's panel and the stand's two plates, blender/cuptube.py's bin's word and the tube's): over the taps each
-// tap's word and light and a word of care for the hot; on the wooden stand's front, its cups the shop's own and, the paper ones to the right;
+// bands: blender/waterdispenser.py's panel, blender/cuptube.py's bin's word and the tube's): over the taps each
+// tap's word and light and a word of care for the hot;
 // on the bin, what goes in it; on the tube, what's in it and that it's pulled from below. Drawn again in the page's language.
 import * as THREE from 'three'
 import { ON_LANG } from '@/shops/grill/dining/ambient'
 
-/** its size: 256 across; down it (the glTF's v, its top row first), the panel's 0.3, the stand's two plates a tenth each, the bin's word a
+/** its size: 256 across; down it (the glTF's v, its top row first), the panel's 0.3, a fifth spare (the stand's plates till item 1808), the bin's word a
  * quarter, the tube's word the last quarter's left half */
 const PIC_W = 256, PIC_H = 512
-const PANEL = [0, PIC_H * 0.3], CLEAN = [PIC_H * 0.3, PIC_H * 0.4], USED = [PIC_H * 0.4, PIC_H * 0.5], BIN = [PIC_H * 0.5, PIC_H * 0.75], TUBE = [PIC_H * 0.75, PIC_H]
-/** (blender/waterdispenser.py) the taps across the panel's 23 cm (x off its middle: hot, warm, cold), the panel 11 cm high; the stand's plates
- * 8 cm high, the clean one's 17 across, the other's 16 */
+const PANEL = [0, PIC_H * 0.3], BIN = [PIC_H * 0.5, PIC_H * 0.75], TUBE = [PIC_H * 0.75, PIC_H]
+/** (blender/waterdispenser.py) the taps across the panel's 23 cm (x off its middle: hot, warm, cold), the panel 11 cm high */
 const TAPS = { hot: -0.07, warm: 0, cold: 0.07 }
-const PANEL_W = 0.23, PANEL_H = 0.11, SIGN_H = 0.08, CLEAN_W = 0.17, USED_W = 0.16
+const PANEL_W = 0.23, PANEL_H = 0.11
 /** (blender/cuptube.py) the bin's word 12.8 x 6.4 cm; the tube's 5.5 round it, 5 high */
 const BIN_W = 0.128, BIN_H = 0.064, TUBE_W = 0.0546, TUBE_H = 0.05
 
@@ -28,11 +27,11 @@ const PIC = (() => {
   tex.anisotropy = 4
   return { c, tex }
 })()
-type Words = { hot: string; warm: string; cold: string; care: string; own: string; paper: string; bin: string; tube: string; pull: string }
+type Words = { hot: string; warm: string; cold: string; care: string; bin: string; tube: string; pull: string }
 const WORDS: Record<string, Words> = {
-  zh: { hot: '熱水', warm: '溫水', cold: '冷水', care: '小心燙', own: '店內自用', paper: '紙杯在右邊', bin: '紙杯回收', tube: '紙杯', pull: '由下方抽取' },
-  ja: { hot: '熱湯', warm: '温水', cold: '冷水', care: 'やけど注意', own: '店用', paper: '紙コップは右', bin: '紙コップ回収', tube: '紙コップ', pull: '下から取る' },
-  en: { hot: 'HOT', warm: 'WARM', cold: 'COLD', care: 'CAREFUL: HOT', own: 'STAFF ONLY', paper: 'PAPER CUPS', bin: 'USED CUPS', tube: 'CUPS', pull: 'PULL DOWN' },
+  zh: { hot: '熱水', warm: '溫水', cold: '冷水', care: '小心燙', bin: '紙杯回收', tube: '紙杯', pull: '由下方抽取' },
+  ja: { hot: '熱湯', warm: '温水', cold: '冷水', care: 'やけど注意', bin: '紙コップ回収', tube: '紙コップ', pull: '下から取る' },
+  en: { hot: 'HOT', warm: 'WARM', cold: 'COLD', care: 'CAREFUL: HOT', bin: 'USED CUPS', tube: 'CUPS', pull: 'PULL DOWN' },
 }
 const FONT = '"Arial", "Noto Sans TC", "Noto Sans JP", sans-serif'
 /** how much a word's squeezed across to come out its own shape on a band `w` x `h` (metres) drawn over `pw` x `ph` of the picture */
@@ -69,24 +68,6 @@ function drawPic() {
   }
   g.fillStyle = '#c9ced1'; g.font = `bold ${lang === 'zh' ? 20 : 16}px ${FONT}`
   squeezed(g, w.care, PIC_W / 2, PANEL[0] + 116, panelSx, PIC_W - 40)
-  // ---- the stand's two plates (pale on the dark wood, the words in its brown): its stainless cups the shop's own; the paper ones to the
-  // right of it, an arrow to them
-  for (const [k, [y0, y1], bw] of [['own', CLEAN, CLEAN_W], ['paper', USED, USED_W]] as const) {
-    const bh = y1 - y0, sx = squeezeOf(bw, SIGN_H, PIC_W, bh)
-    g.fillStyle = '#f1e6cf'; g.fillRect(0, y0, PIC_W, bh)
-    g.fillStyle = '#5a3a22'; g.strokeStyle = '#5a3a22'
-    g.font = `bold ${lang === 'en' ? 30 : 34}px ${FONT}`
-    if (k === 'paper') {
-      // (the word to the left, the arrow after it: room for both across the plate)
-      const room = PIC_W - 16 - 30 * sx
-      g.textAlign = 'right'
-      const tw = Math.min(room, g.measureText(w.paper).width * sx)
-      const x0 = (PIC_W - tw - 34 * sx) / 2 + tw
-      g.save(); g.translate(x0, y0 + bh / 2 + 2); g.scale(sx, 1); g.fillText(w.paper, 0, 0, room / sx); g.restore()
-      g.textAlign = 'center'
-      arrow(g, x0 + 20 * sx, y0 + bh / 2 + 1, 24, 4.5, false, sx)
-    } else squeezed(g, w.own, PIC_W / 2, y0 + bh / 2 + 2, sx, PIC_W - 16)
-  }
   // ---- the bin's word: white, its blue, a cup drawn beside it
   {
     const [y0, y1] = BIN, bh = y1 - y0, sx = squeezeOf(BIN_W, BIN_H, PIC_W, bh)

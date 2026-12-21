@@ -55,7 +55,7 @@ import { WATER_JUG, setJug } from '@/shops/grill/decor/waterJugState'
 import { jugSetSound } from '@/shops/grill/sounds/waterJugSound'
 import { binDue, binEmptied, feedSleeve, tubeWants } from '@/game/service/paperCups'
 import { CUPS } from '@/game/stock/cupStock'
-import { BAG_BEATS, BAG_IN_AT, BAG_OUT_AT, BAG_S, DROP_AT, FEED_BEATS, FEED_S, LANDED_AT, bagBendAt, beatOf, capOffAt, feedingAt } from '@/game/staff/cupChores'
+import { BAG_BEATS, BAG_IN_AT, BAG_OUT_AT, BAG_S, DROP_AT, FEED_BEATS, FEED_S, LANDED_AT, bagBendAt, beatOf, capOffAt, feedUpAt, feedingAt } from '@/game/staff/cupChores'
 import { CUPS_GO, CUPS_NO_SPARE, CUP_BIN_GO } from '@/data/waterLines'
 import { CUP_BIN_H, CarriedSleeve, SLEEVE_HALF } from '@/shops/grill/decor/cupTube'
 import { PAPER_CUPS, setPaperCups } from '@/shops/grill/decor/paperCupState'
@@ -215,6 +215,9 @@ const REST_L = new THREE.Vector3(-0.3, 0.28, 0.08), REST_R = new THREE.Vector3(0
 /** (item 1381) his shoulder on his +x side (his own frame; the other's mirrored) and how far his hand reaches from it: a lid's lip further off
  * (swung up out of his reach as it's lifted, or stood open) is reached toward as far as that */
 const SHOULDER_AT = new THREE.Vector3(0.2, 0.5, 0.05), REACH_MAX = 0.7
+/** (item 1808) feeding the paper cups' tube, over the bin on the wall: how far he leans in (rad), up on his toes (his parent's units), and how far
+ * his hands go then */
+const FEED_LEAN = 0.12, FEED_TOES = 0.05, FEED_REACH = 0.86
 /** (item 1381) how far a bin's bag hangs below its knot (blender/sink.py's BAG_KNOT, the sink's metres); a bin's mouth's round, a little in
  * from its rim (BW / 2) */
 const BAG_KNOT = 0.376, BIN_IN_R = 0.12
@@ -571,8 +574,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       fig.updateWorldMatrix(true, false)
       const grip = (at: THREE.Vector3, left: boolean, right: boolean) => {
         const half = SLEEVE_HALF * r.k
-        if (left) L.set(at.x - SLEEVE_GRIP, at.y + half * 0.3, at.z)
-        if (right) R.set(at.x + SLEEVE_GRIP, at.y - half * 0.2, at.z)
+        if (left) L.set(at.x - SLEEVE_GRIP, at.y - half * 0.4, at.z)
+        if (right) R.set(at.x + SLEEVE_GRIP, at.y + half * 0.2, at.z)
       }
       if (c?.kind === 'cups') {
         const carry = CUP_A.copy(SLEEVE_CARRY)
@@ -580,24 +583,25 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         else if (s.phase === 'go') { sleeveAt = carry; grip(carry, true, true); hands = true }
         else if (s.phase === 'work') {
           const b = beatOf(FEED_BEATS, s.t), k = easeK(b.k)
+          lean = FEED_LEAN * feedUpAt(s.t)
           const cap = r.cap ? ownOf(r.cap.getWorldPosition(CUP_B)) : null, over = r.over ? ownOf(r.over.getWorldPosition(CUP_C)) : null
           hands = true
           // (his right hand: off the sleeve and up to the cap, on it while it's lifted off and put back, then down)
-          const onSleeve = CUP_D.set(carry.x + SLEEVE_GRIP, carry.y - SLEEVE_HALF * r.k * 0.2, carry.z)
+          const onSleeve = CUP_D.set(carry.x + SLEEVE_GRIP, carry.y + SLEEVE_HALF * r.k * 0.2, carry.z)
           if (cap) {
             if (b.beat === 'reach') R.lerpVectors(onSleeve, cap, k)
             else if (b.beat === 'down') R.lerpVectors(cap, REST_R, k)
             else if (b.beat !== 'done') R.copy(cap)
-            reachable(R, 1)
+            reachable(R, 1, FEED_REACH)
           }
           // (the sleeve in his left: held before him, raised over the tube's top and let go into it; his hand back after)
           if (b.beat === 'reach' || b.beat === 'lift') { sleeveAt = carry; grip(carry, true, false) }
           else if (b.beat === 'raise' && over) { sleeveAt = CUP_E.lerpVectors(carry, over, k); grip(sleeveAt, true, false) }
           else if (over && (b.beat === 'drop' || b.beat === 'cap')) {
-            const from = CUP_E.copy(over).set(over.x - SLEEVE_GRIP, over.y + SLEEVE_HALF * r.k * 0.3, over.z)
+            const from = CUP_E.copy(over).set(over.x - SLEEVE_GRIP, over.y - SLEEVE_HALF * r.k * 0.4, over.z)
             L.lerpVectors(from, REST_L, b.beat === 'drop' ? k * 0.5 : 0.5 + 0.5 * k)
           }
-          reachable(L, -1)
+          reachable(L, -1, FEED_REACH)
         }
       } else if (c?.kind === 'cupBin') {
         const hang = BAG_KNOT * r.bagK
@@ -1025,9 +1029,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     return ownOf(S.lid.localToWorld(out.copy(S.lip)))
   }
   /** a place out of his reach brought in to as far as his arm on that side (`sd`) goes toward it (in place) */
-  const reachable = (v: THREE.Vector3, sd: number) => {
+  const reachable = (v: THREE.Vector3, sd: number, most = REACH_MAX) => {
     const B = bp.current, sh = B.w.set(sd * SHOULDER_AT.x, SHOULDER_AT.y, SHOULDER_AT.z), d = B.q.copy(v).sub(sh), n = d.length()
-    if (n > REACH_MAX) v.copy(sh).addScaledVector(d, REACH_MAX / n)
+    if (n > most) v.copy(sh).addScaledVector(d, most / n)
     return v
   }
   /** both hands on the knot (`k`), either side of it (`apart` of KNOT_HALF) */
@@ -2334,6 +2338,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     } else { STOCKER_WC.near = false; STOCKER_WC.inside = false }
     if (g.current) {
       g.current.position.copy(s.pos)
+      // (item 1808: up on his toes at the paper cups' tube, over the bin under it)
+      if (c?.kind === 'cups' && s.phase === 'work') g.current.position.y += FEED_TOES * feedUpAt(s.t)
       // (turned toward the way he's to face a frame at a time: set at once, he spun round at each corner and at the fridge, 130° in a frame)
       g.current.rotation.y = s.turnNow ? s.yaw : turnToward(g.current.rotation.y, s.yaw, dt)
       // (item 1178: out of the front door with a bin's bag, down its steps and out on the earth: stood on the ground there, as the customers

@@ -6200,7 +6200,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (handFull) { s.upFor = 'water'; DRINK_DUE.add(s.id) }
           else {
             s.upFor = undefined
-            // (item 1792: to the paper cups' tube first, on the wall past the cups' stand)
+            // (item 1792: to the paper cups' tube first, on the wall beside it (item 1808: to its left, over the bin))
             const from = inBar('water-from', st.aisle), front = inBar('cup-front', st.aisle)
             const turn = st.counter === 1 ? [] : [aisleCorner(counters[1])]
             const path = [st.stool.clone(), st.aisle.clone(), ...turn, from.setY(st.aisle.y), front.setY(st.aisle.y)]
@@ -6355,7 +6355,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (each beat's own pose for their figure (labels' PersonClock): told it as it changes)
           const beat = b.beat === 'dry' && b.at + WATER_DRY_PUT <= s.t ? 'dried' : b.beat
           if (beat !== w.beat) { w.beat = beat; redraw() }
-          // (stood at the tube, the taps or the bin; stepping between them bowed out a little from the wall, clear of the stand's corner)
+          // (stood at the tube, the taps or the bin; stepping between them bowed out a little from the wall, clear of its drip tray)
           const P = (WATER_P ??= new THREE.Vector3())
           if (b.beat === 'toTaps' || b.beat === 'toBin') {
             const toTaps = b.beat === 'toTaps', a = toTaps ? sp.tube : sp.taps, c = toTaps ? sp.taps : sp.bin, k = waterEase(b.k)

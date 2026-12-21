@@ -22,7 +22,7 @@ import { DISP_SCALE, useJugShapes } from './waterDispenser'
 
 /**
  * (item 1792, the owner's 「飲水機細節再多一些，然後杯子要像台灣小吃那樣，從牆壁上取。」) The water dispenser's paper cups, as a Taiwanese
- * 小吃店 has them: a clear tube on the wall to the right of the dispenser's cup stand, the cups in it mouth down and nested, the bottom one's rim
+ * 小吃店 has them: a clear tube on the wall to the dispenser's left, over its bin (to its right till item 1808, the owner's 「紙杯架位移」), the cups in it mouth down and nested, the bottom one's rim
  * on the grey collar's lip at its foot (game/service/paperCups: how many there are). A customer up for water (GuestBar3D's 'water' errand,
  * game/guests/waterErrand) puts a hand up to its foot and tugs the bottom one out (PAPER_CUPS.slide: it gives a little, then comes free), and
  * the rest drop onto the lip a step and settle (stackDrop); fills it at the taps; drinks it there and drops it in the bin beside the
@@ -42,11 +42,11 @@ export const SLEEVE_HALF = SLEEVE_LEN / 2
  * full (to 4 cm under the rim) */
 export const CUP_BIN_H = 0.36
 const BIN_H = CUP_BIN_H, HEAP_Y = 0.032, HEAP_RISE = BIN_H - 0.04 - (HEAP_Y + 0.03)
-/** where a customer stands to the tube (the dispenser's side of it, out past the cup stand's corner, its foot a reach before them) and to the
- * bin (out in front of it, to its right), in each one's frame */
-export const TUBE_STAND: [number, number, number] = [0.08, 0, 0.44], BIN_STAND: [number, number, number] = [0.05, 0, 0.405]
-/** where the stock keeper stands to them (square before each) */
-export const TUBE_KEEP: [number, number, number] = [0.07, 0, 0.46], BIN_KEEP: [number, number, number] = [0, 0, 0.38]
+/** where a customer stands to the tube (item 1808: out in front of the bin under it, a little to its right: up on their toes, a hand out over
+ * the bin to its foot) and to the bin (the same place), in each one's frame */
+export const TUBE_STAND: [number, number, number] = [0.05, 0, 0.703], BIN_STAND: [number, number, number] = [0.05, 0, 0.405]
+/** where the stock keeper stands to them (square before each; at the tube closer in over the bin, leant and up on his toes: guestbar/stocker) */
+export const TUBE_KEEP: [number, number, number] = [0.05, 0, 0.64], BIN_KEEP: [number, number, number] = [0, 0, 0.38]
 /** (the stock keeper's sleeve) its middle over the tube's top as it's let go into it, and how long the cups take to slide down (s) */
 export const SLEEVE_START = TUBE_Y1 + SLEEVE_LEN / 2 - 0.03
 /** the tube's cap: its middle (its skirt's), and how far up and out it's lifted off (its frame's metres) */

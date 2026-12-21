@@ -45,10 +45,6 @@ useGLTF.preload(DISP_URL)
 const D = 0.33, FRONT = D / 2, TAP_X = 0.07
 export const NOZZLE_Y = 0.545, NOZZLE_Z = FRONT + 0.07 - 0.032, TRAY_Y = 0.42
 export const TAPS = { hot: -TAP_X, warm: 0, cold: TAP_X }
-/** (the same) the cups' stand: its top; its tray's two stacks of the shop's own cups (x) and the tray's top; a cup's height and how much
- * higher each nested one stands on the one under it; how many in each stack */
-const STAND_TOP = 0.62, CLEAN_X = [0.245, 0.325], CLEAN_Z = 0.01, TRAY_TOP = STAND_TOP + 0.012
-const CUP_H = 0.085, NEST = 0.012, STACK_N = 6
 /** the size it's drawn at in the room (its metres to the room's units): the room's doors' and fridges' own (a door 1.39 high for its 2 m,
  * a fridge 1.62 for its 2), it 0.71 high, its top 7 cm over the wainscot's rail and 22 under the picture over it */
 export const DISP_SCALE = 0.75
@@ -59,9 +55,10 @@ export const DISP_TOP = 1.3401 * DISP_SCALE
 /** its body's back this far out from the wall's face in the room's units (blender/waterdispenser.py's WALL_GAP behind it, its valve on the
  * wall's face): out past the wainscot's rail (4.5 out from the face) and the skirting (2.6), with 6 mm to spare */
 export const DISP_BACK = (D / 2 + 0.068) * DISP_SCALE
-/** the middle of it and its cups' stand together, along it (the model's metres off its own middle): what's set under the picture's middle */
+/** what's set under the picture's middle (the model's metres off its own middle, along it): the middle of it and the cups' stand on its right,
+ * which stood there till item 1808 (the owner's 「旁邊的箱子移除」); the dispenser stays where the owner has it */
 export const DISP_MID = 0.195
-/** where a customer stands to use it (out in front, between its taps and the cups' stand, the model's metres) and the way they come to it
+/** where a customer stands to use it (out in front of its taps, a little to their right, the model's metres) and the way they come to it
  * from (further out) */
 export const DISP_STAND = 0.42, DISP_FROM = 0.85, DISP_STAND_X = 0.1
 
@@ -129,7 +126,7 @@ function jugPressed() {
 }
 const TAP_NAME: Record<ServeTap, string> = { hot: '熱水', warm: '溫水', cold: '冷水' }, TAP_WORD: Record<ServeTap, string> = { hot: '熱', warm: '溫', cold: '冰' }
 type Tag = { title: string; hint: string; warn?: boolean }
-const bodyTag = (): Tag => ({ title: '飲水機', hint: `點出水口裝水，點水桶會咕嚕冒泡｜冷、溫、熱水，客人自己裝水喝｜${jugSays()}｜紙杯在右邊牆上，喝完丟左邊的回收桶` })
+const bodyTag = (): Tag => ({ title: '飲水機', hint: `點出水口裝水，點水桶會咕嚕冒泡｜冷、溫、熱水，客人自己裝水喝｜${jugSays()}｜紙杯在左邊牆上，喝完丟下面的回收桶` })
 const jugTag = (): Tag => ({ title: '桶裝水', hint: bottleEmpty(WATER_JUG.jug) || WATER_JUG.busy || WATER_JUG.off ? jugSays() : `點一下：搖一搖，咕嚕咕嚕｜${litresSaid()}` })
 /** (item 1807) a tap's: what a press does just now and whose the cup would be, or why it can't be pressed; what goes down best tonight; the
  * litres left */
@@ -374,19 +371,15 @@ function bubblesRun(j: Seated, cam: THREE.Camera, dt: number) {
   j.live = live
 }
 
-/** (item 1792) the shop's own cups on the stand's tray, upside down in its two stacks: where each stands (made once, merged with the rest) */
-const STAND_CUPS = Array.from({ length: STACK_N * 2 }, (_, i) => [CLEAN_X[i % 2], TRAY_TOP + CUP_H + NEST * Math.floor(i / 2), CLEAN_Z] as const)
-
-/** the dispenser by the wall (its foot's middle at the origin, its front toward +z, its back WALL_GAP off the wall behind it) and its cups'
- * stand on its right; its marks for the customers' way to it: \`water-front\` (where they stand), \`water-from\` (where they come to it from),
+/** the dispenser by the wall (its foot's middle at the origin, its front toward +z, its back WALL_GAP off the wall behind it); its marks for the customers' way to it: \`water-front\` (where they stand), \`water-from\` (where they come to it from),
  * \`water-face\` (the taps, which they face) */
 export function WaterDispenser() {
   // (item 1777: the bottle's materials given their pictures before the model's made the room's (jugShapes); item 1792: the details' too)
   const shapes = useJugShapes()
   useDetail()
   const { model, apart } = useModel(DISP_URL, 'WaterDispenser', { DispPanelPic: WATER_PIC_MAT, JugShellBlue: JUG_FRONT, JugWaterBlue: JUG_WET, JugInk: JUG_INK, DispDetail: DETAIL_MAT },
-    /^(DispPanel|DispRecess|CupSign(Clean|Used)|Jug(Shell|Water|Ink))$/, ['DispTapHot', 'DispTapWarm', 'DispTapCold', 'Cup', 'DispJug'])
-  const [hot, warm, cold, cupSrc, jugSrc] = apart
+    /^(DispPanel|DispRecess|Jug(Shell|Water|Ink))$/, ['DispTapHot', 'DispTapWarm', 'DispTapCold', 'DispJug'])
+  const [hot, warm, cold, jugSrc] = apart
   // (its bottle on its seat, its water and its bubbles its own: let go of with it; where it is told the stock keeper, for his swap)
   const jug = useMemo(() => seatJug(jugSrc, shapes), [jugSrc, shapes])
   useLayoutEffect(() => (jug ? jugOn(jug) : undefined), [jug])
@@ -395,8 +388,6 @@ export function WaterDispenser() {
   // (item 1807: its taps and its bottle worked by the player: each lit and told about as it's pointed at)
   const tapOver = useMemo(() => SERVE_TAPS.map((t) => partOver(() => tapTag(t), () => { pressTap(t) }, () => tapNo(t) === null, () => taps[t])), [taps])
   const jugOver = useMemo(() => partOver(jugTag, jugPressed, () => !WATER_JUG.off, () => jug?.shell ?? null), [jug])
-  // (item 1792: the stand's own cups, its model's one's shape and look (none drawn when the model has none: an old one, useModel's stand-in))
-  const cup = cupSrc as THREE.Mesh
   const stream = useRef<THREE.Mesh>(null)
   const shown = useRef({ on: false, tap: '', dry: false, hot: false, warm: false, cold: false })
   useFrame((state, dt) => {
@@ -417,10 +408,7 @@ export function WaterDispenser() {
   return (
     <group name="look-dispenser" scale={DISP_SCALE}>
       <StaticBatch plain>
-        <group {...SAYS}>
-          <primitive object={model} />
-          {cup.isMesh && STAND_CUPS.map((at, i) => <mesh key={i} geometry={cup.geometry} material={cup.material} position={at} rotation-x={Math.PI} />)}
-        </group>
+        <group {...SAYS}><primitive object={model} /></group>
       </StaticBatch>
       {jug && <primitive object={jug.group} {...jugOver} />}
       <primitive object={hot} />

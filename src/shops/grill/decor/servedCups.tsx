@@ -45,7 +45,7 @@ const UNDER: Record<ServeTap, THREE.Vector3> = {
 /** out of the tube: its rim this far down from the lip before it's off (clear of the collar round it); how much of the pull that takes */
 const SLID = 0.075, SLIDE_K = 0.2
 /** the bin's mouth in this frame, should it not be there to ask */
-const BIN_AT = new THREE.Vector3(-0.225, 0.315, 0.0487), LIP_AT = new THREE.Vector3(0.469, 0.752, -0.128)
+const BIN_AT = new THREE.Vector3(-0.225, 0.315, 0.0487), LIP_AT = new THREE.Vector3(-0.225, 0.752, -0.128)
 /** the owner's own: this far out toward the view, this high (its foot), as he drinks it */
 const OWN_OUT = 0.17, OWN_Y = 0.5
 /** half a cup's height */
@@ -104,12 +104,12 @@ export function ServedCups() {
       const under = UNDER[r.tap], full = r.dry ? 0 : serveFull(r.t)
       let tilt = 0, yaw = 0, spin = 0, inHand = false
       if (beat === 'pull') {
-        // (down out of the tube first, straight; then out over the stand and round to its tap from the front, turned over on the way)
+        // (down out of the tube first, straight; then out over the bin and round to its tap from the front, turned over on the way)
         if (k < SLIDE_K) d.at.copy(d.from).setY(d.from.y - SLID * (k / SLIDE_K) ** 2)
         else {
           const u = ease((k - SLIDE_K) / (1 - SLIDE_K))
           A.copy(d.from); A.y -= SLID
-          B.set(A.x + 0.006, A.y + 0.012, 0.2); C.set(under.x + 0.07, under.y + 0.024, 0.36); D.copy(under)
+          B.set(A.x - 0.006, A.y + 0.012, 0.2); C.set(under.x - 0.07, under.y + 0.024, 0.36); D.copy(under)
           along(d.at, u)
           d.turn = ease((u - 0.12) / 0.6)
         }
