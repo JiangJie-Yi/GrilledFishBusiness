@@ -87,7 +87,7 @@ import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { FRIGHT, frightAt, frightCalmIn, frightRuns, type Fright } from '@/game/world/catFright'
 import { DUMPSTER_LIDS } from './dumpster'
 // (item 1786: the cardboard box by the steps, a kitten's to play in now and then)
-import { BOX, BOX_CLEAR, BOX_DUCK, BOX_IN, BOX_S, BOX_SPOT, boxBeatAt, boxGoes, boxHop, boxHopAt, boxLeave, boxLie, boxOk, boxRejoin, boxSheltered,
+import { BOX, BOX_CLEAR, BOX_DUCK, BOX_IN, BOX_S, BOX_SPOT, boxBeatAt, boxGoes, boxHop, boxHopAt, boxLeave, boxLie, boxLine, boxOk, boxRejoin, boxSheltered, boxToFront,
   boxStay, boxTurnOff, duckDown, duckStep, headingOf, inBox, KICK, patDown, patsBy, perchStep, planBoxBeats, rockTilt, ROLL_MOST, rollMay,
   type BoxBeat, type BoxBeatAt, type BoxHop, type BoxHopAt, type BoxNow, type BoxPerch, type BoxPlan, type BoxStage, type BoxWhen,
   type PerchStage as BoxPerchStage, type RollNow } from '@/game/world/catBox'
@@ -2182,7 +2182,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     BOX_DEV.force = false
     if (!boxFrame() || !boxGoes(boxWhen(r, false), forced ? 0 : Math.random())) return null
     boxToFloor(BOX_SPOT.sniff.x, BOX_SPOT.sniff.z, BX.a)
-    return boxTurnOff(r.pts.map((q) => ({ x: q.x, z: q.y })), { x: BX.a.x, z: BX.a.y }, street.laneZ, r.stopAt, FADE_LEN)
+    return boxTurnOff(r.pts.map((q) => ({ x: q.x, z: q.y })), { x: BX.a.x, z: BX.a.y }, boxLine(BX.yaw, street.laneZ, street.sideX), r.stopAt, FADE_LEN)
   }
   /** the stretch of its way its runs keep clear of for the box: from short of where it turns off to past where it comes back */
   const boxSpan = (r: Run): [number, number][] => (r.boxAt === null ? [] : [[r.boxAt - 0.4, r.boxAt + 1.0]])
@@ -2236,7 +2236,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
    * to be fed; called off, at a trot */
   const boxBack = (r: Run, bx: BoxRun, quit: boolean) => {
     const here = new THREE.Vector2(bx.x, bx.z)
-    if (bx.beg) bx.walk = [here, new THREE.Vector2(bx.beg.stops[0].x, street.laneZ)]
+    if (bx.beg) bx.walk = boxToFront({ x: bx.x, z: bx.z }, { x: bx.beg.stops[0].x, z: street.laneZ }, boxLine(BX.yaw, street.laneZ, street.sideX), street.laneZ, street.round)
+      .map((q) => new THREE.Vector2(q.x, q.z))
     else {
       bx.s1 = boxRejoin(r.pts.map((q) => ({ x: q.x, z: q.y })), bx.s0, { x: bx.x, z: bx.z })
       pointAt(r, bx.s1, tmp.a, tmp.d)
