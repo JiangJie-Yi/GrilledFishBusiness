@@ -28,10 +28,10 @@ function gazePitch(fig: { head?: THREE.Object3D | null }, gz: { x: number; z: nu
   const p = Math.atan2(gz.y - GZ_H.y, Math.hypot(gz.x - GZ_H.x, gz.z - GZ_H.z))
   return Math.max(GAZE_PITCH[0], Math.min(GAZE_PITCH[1], p))
 }
-/** (item 1800) a long look at something high up in the room (GAZE's `up`: the TV over the way in): as far up as the head's tipped to it; what's
- * left of the way round past NECK_EASY the body turns on the seat, a beat (ms) after the head's begun; the head's middle, their eyes, this far up
- * from the neck it turns about (the figure's own measure) */
-const LOOK_UP_MOST = 0.4, NECK_EASY = 0.78, TURN_AFTER_MS = 230, NECK_TO_MID = 0.24
+/** (item 1800) a long look at something in the room (GAZE's `turn`: the TV over the way in): what's left of the way round past NECK_EASY the body
+ * turns on the seat, a beat (ms) after the head's begun; the head's middle, their eyes, this far up from the neck it turns about (the figure's
+ * own measure) */
+const NECK_EASY = 0.78, TURN_AFTER_MS = 230, NECK_TO_MID = 0.24
 /** how tall each shape stands in its own units, its copies sharing its position data (the key); and a vector for the world's scale on one */
 const TALL_OF = new WeakMap<object, number>()
 const TALL_SCALE = new THREE.Vector3()
@@ -2048,7 +2048,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // (item 1526: further round while a word's said between them)
     // (item 1800: a long look at the TV, their mouth and hands at nothing else (a sip, the food, a wipe of the mouth: down to it, and up again
     // after): the head first, and what a neck won't do round on the seat a beat after it)
-    const lookMs = gazing && gazeNow!.up !== undefined && !walking && !eating && !chopMove && !poseNow && !praying && !sipping ? performance.now() - (gazeNow!.from ?? 0) : -1
+    const lookMs = gazing && gazeNow!.turn !== undefined && !walking && !eating && !chopMove && !poseNow && !praying && !sipping ? performance.now() - (gazeNow!.from ?? 0) : -1
     let round = 0
     if (lookMs >= TURN_AFTER_MS) {
       const to = Math.atan2(gazeNow!.x - v3.x, gazeNow!.z - v3.z) - facing, off = Math.atan2(Math.sin(to), Math.cos(to))
@@ -2136,15 +2136,12 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         // (looking at a thing in the room as they speak of it (item 348, GAZE): their head turned to it as far as a neck goes, a little up)
         // (item 1800: or up at the TV a good while, unless their hands or their mouth are at something (lookMs, above))
         const gz = GAZE.get(id)
-        if (gz && gz.until > performance.now() && !eating && (gz.up === undefined || lookMs >= 0)) {
+        if (gz && gz.until > performance.now() && !eating && (gz.turn === undefined || lookMs >= 0)) {
           yaw = gazeYaw(fig, gz)
           // (item 1781: or up or down to its height, if it's given (the menu board's page at the door, read))
           pitch = gazePitch(fig, gz)
-          // (item 1800: as far up as it is, the head going a little over what's on it, not held like a statue's)
-          if (gz.up !== undefined) {
-            pitch = Math.max(0, Math.min(LOOK_UP_MOST, Math.atan2(gz.up - stance.y, Math.hypot(gz.x - stance.x, gz.z - stance.z)))) + 0.018 * Math.sin(t * 0.83 + id)
-            yaw += 0.03 * Math.sin(t * 0.57 + id * 1.7)
-          }
+          // (item 1800: a good while at it (the TV), the head going a little over what's on it, not held like a statue's)
+          if (gz.turn !== undefined) { pitch += 0.018 * Math.sin(t * 0.83 + id); yaw += 0.03 * Math.sin(t * 0.57 + id * 1.7) }
           // (item 1133: and a little nod of thanks half way through, if it's someone setting their food down before them)
           if (gz.nod && gz.from !== undefined && gz.until > gz.from) {
             const k = (performance.now() - gz.from) / (gz.until - gz.from)

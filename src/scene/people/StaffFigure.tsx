@@ -1356,8 +1356,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       const v = o.worldToLocal(LOOK_V.set(gz.x, o.matrixWorld.elements[13], gz.z)), most = free ? gz.turn ?? LOOK_MOST : LOOK_SAT
       lookWant = THREE.MathUtils.clamp(Math.atan2(v.x, v.z), -most, most) * (1 - walk)
       // (item 1800: with nothing to do, up at the TV over the way in (shops/grill/staff/tvIdle): round to it easily, leant back a little)
-      if (gz.up !== undefined) {
-        backWant = THREE.MathUtils.clamp(Math.atan2(gz.up - at.y - tall.current * 0.8, Math.hypot(gz.x - at.x, gz.z - at.z)), 0, LOOK_BACK) * (1 - walk)
+      if (gz.y !== undefined) {
+        backWant = THREE.MathUtils.clamp(Math.atan2(gz.y - at.y - tall.current * 0.8, Math.hypot(gz.x - at.x, gz.z - at.z)), 0, LOOK_BACK) * (1 - walk)
         lookRate = TV_RATE
       }
     }

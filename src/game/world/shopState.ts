@@ -143,16 +143,16 @@ export const paceOfStaff = (id: string | null | undefined) =>
 // (item 1133: `from` when it began and `nod`: a little nod of thanks half way through it (to a server setting their food down before them))
 // (item 1781: `y`, how high it is (the world's): their head up or down to it as far as it is from their eyes, not a little up whatever it is
 // (the menu board's page at the door, read); `walk`, looked at as they walk too (the board as they come in past it), not only stood or sat)
-// (item 1800: `up`, a long look at something high up in the room (the TV over the way in): how high it is (the world's y), the head tipped up to
-// it, not begun before `from`; `turn`, how far their body goes round on the seat after it, past what the neck does)
-export type Gaze = { x: number; z: number; until: number; from?: number; nod?: boolean; y?: number; walk?: boolean; up?: number; turn?: number }
+// (item 1800: `turn`, a long look (the TV over the way in), not begun before `from`, and only while their hands and mouth are at nothing else:
+// how far their body goes round on the seat after it, past what the neck does)
+export type Gaze = { x: number; z: number; until: number; from?: number; nod?: boolean; y?: number; walk?: boolean; turn?: number }
 export const GAZE = keep(import.meta.hot, 'GAZE', new Map<number, Gaze>())
 /** (item 1133, the owner's 「角色間行為避免僵硬」) where each of the staff (by id) looks round to (the world), from when till when
  * (performance.now()'s): those calling the welcome look round at the one come in at the door as they say it (GuestBar3D sets it, each
  * from their own moment; StaffFigure turns to it while they're free and stood). They called it to the wall, their eyes on nothing */
-// (item 1800: `up` as a customer's (GAZE), them leant back a little at the waist to it; `turn`, how far round the whole of them may go to it,
+// (item 1800: `y` as a customer's (GAZE), them leant back a little at the waist to it; `turn`, how far round the whole of them may go to it,
 // stood free: a look of nobody's but their own, so any other (a word with a colleague, a customer come in) is taken over it)
-export type StaffGaze = { x: number; z: number; from: number; until: number; up?: number; turn?: number }
+export type StaffGaze = { x: number; z: number; from: number; until: number; y?: number; turn?: number }
 export const STAFF_GAZE = keep(import.meta.hot, 'STAFF_GAZE', new Map<string, StaffGaze>())
 /** (item 1800) the TV over the way in, as it hangs (shops/grill/dining/doorTv keeps it, each frame it's on): whether it's on, where its screen's
  * middle is and which way that faces (the world's) */
