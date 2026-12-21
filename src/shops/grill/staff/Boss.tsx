@@ -275,6 +275,7 @@ import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { tongsOpen } from '@/game/staff/tongsBeat'
+import { keep } from '@/game/system/hotKeep'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { TONGS_AIM, TONGS_TIP, holdTongs, openOn, restTongs } from './bossTongs'
 import { money } from '@/data/currency'
@@ -311,14 +312,19 @@ const PART_BASE: Record<'coat' | 'apron' | 'trousers' | 'headband', [number, num
 type Pic = CanvasImageSource & { width: number; height: number }
 /** what of him is dressed, found as he's made: his atlas's material, the pictures it was made with (his body's, his headband's), his
  * towel's vertices in his one shape (their colour as made, and (item 1352) their places as made: `at`) */
+// (item 1770, the owner's 「然後老闆洗出來原本應該是會換了衣服」: kept through a hot update while the game's being worked on (game/system/
+// hotKeep): a change to bar.ts ran this file again five times over (12-21 00:01:09), each copy with a DRESS of its own, the room upstairs
+// left on an older one: his bath's yukata painted onto a figure no longer drawn, and the one drawn left in his day's clothes)
 const DRESS: { mat: THREE.Material | null; body: Pic | null; bands: Pic[]; towel: { geo: THREE.BufferGeometry; from: number; count: number; was: Float32Array; at: Float32Array }[]; worn: string
   /** (item 1244) the regions' picture he was last dressed by, and whether he's in his yukata now (out of his bath, till he's up again) */
   regions: Pic | null; yukata: boolean } =
-  { mat: null, body: null, bands: [], towel: [], worn: '', regions: null, yukata: false }
+  keep(import.meta.hot, 'dress', { mat: null, body: null, bands: [], towel: [], worn: '', regions: null, yukata: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __dress?: typeof DRESS }).__dress = DRESS
 /** (item 1675, the owner's 「老闆醒著的時候如果沒戴眼鏡眼睛就會變成"3"」) whether his face is drawn with his glasses off: his open eyes a 3
  * each (faceSheet's bare sheet), his shut ones as ever */
-const BARE = { on: false }
+// (item 1770: kept with DRESS, which its face is painted into: the room upstairs takes his glasses off through an older copy as it does his
+// yukata, and a copy of its own had his face drawn bare under his glasses)
+const BARE = keep(import.meta.hot, 'bare', { on: false })
 /** his face with his glasses off or on: its picture in his atlas drawn over again as they come off and go on (nothing else made again:
  * every figure of him shares the atlas, one of them on show at a time) */
 /** (item 1674) whether he's in his nightwear, bare-headed (layFromHead's lieTiltOf: he lies the flatter for it) */
@@ -1972,6 +1978,8 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
     // (his towel's vertices in his one shape, their colour as made, and his atlas: what dressBoss changes)
     DRESS.mat = mat
     DRESS.worn = ''
+    // (item 1770: his face as made, with his glasses' eyes: the kept flag told so, or one taken off before a hot update was never drawn again)
+    BARE.on = false
     DRESS.towel = towels.map((k) => {
       let from = 0
       for (let i = 0; i < k; i++) from += pieces[i].geo.attributes.position.count
