@@ -14,6 +14,7 @@
 // - The staff: only with nothing to do for a while and free at their post; let go of the moment there's work. It's a look, no work of theirs
 //   waits on it.
 import type { GuestKind } from '@/data/guests'
+import type { Role } from '@/data/staff'
 import type { TvTalk } from '@/data/tvLines'
 import { unit2 } from '@/game/staff/commute'
 import { keep } from '@/game/system/hotKeep'
@@ -22,7 +23,7 @@ import { ballGame, gameAt, tvShowAt, type ForecastSky, type GameNow, type TvShow
 // ---------------------------------------------------------------------------------------------------- seeing it
 /** how far to the screen's side it can still be watched from, how far up a neck goes to it, how far round they turn to it (the head and the body
  * on the seat together), in radians */
-export const TV_SEE = { side: 1.08, up: 0.86, turn: 2.0 } as const
+export const TV_SEE = { side: 1.2, up: 0.86, turn: 2.0 } as const
 /** the screen: where its middle is and which way it faces (the world's) */
 export type Screen = { x: number; y: number; z: number; nx: number; ny: number; nz: number }
 /** how it's seen from somewhere: at all, how far round it is from the way they face (+ to their left), how far up */
@@ -74,8 +75,12 @@ export const STAFF_PULL: Record<TvShow, number> = { baseball: 0.6, sports: 0.42,
 // ---------------------------------------------------------------------------------------------------- a look at a time
 /** how long a look goes on, and how long till they might look again (the shop's seconds: a minute of its clock each) */
 export const TV_SPELL = { look: [4, 10], off: [4, 11] } as const
-/** the staff's: idle this long first; theirs a little shorter, the gaps longer (an eye on the room) */
-export const STAFF_TV = { after: 5, look: [4, 9], off: [6, 15] } as const
+/** the staff's: idle this long first; theirs a little shorter, the gaps longer (an eye on the room); how far round from the way they stand the
+ * whole of them turns to it (radians: the server by the till's gate, the second cook at the board and those at the till have it a quarter turn
+ * off or less; the server at the side counter's gate and the third cook in his bay have it behind them, and don't) */
+export const STAFF_TV = { after: 5, look: [4, 9], off: [6, 15], turn: 1.3 } as const
+/** those of them who wait out of sight of it: the stock keeper, in the stock room (item 481), its wall between; it's its own set he has */
+export const OUT_OF_SIGHT: ReadonlySet<Role> = new Set<Role>(['stock'])
 /** at it or not, and till when (the shop's clock) */
 export type Watch = { on: boolean; till: number }
 /** one just come free (sat down, their word said, their plate gone): a moment before they might look */

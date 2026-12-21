@@ -16,17 +16,17 @@ import { sayFresh } from '@/game/guests/talkPick'
 import { DOZE_SEEN, NUDGES } from '@/game/staff/dozeNudge'
 import { keep } from '@/game/system/hotKeep'
 import { forecastFor, forecastOf, tvShowAt } from '@/game/world/doorTv'
-import { DOOR_TV, moodFor, STAFF_GAZE, STAFF_IDLE, STAFF_TALK, type StaffGaze } from '@/game/world/shopState'
-import { newView, newWatch, scoreStep, STAFF_PULL, STAFF_TV, talkOf, TV_SCORE, TV_WATCH, tvView, watchStep, type TvView, type Watch } from '@/game/world/tvWatch'
+import { CREW_ROLES, DOOR_TV, moodFor, STAFF_GAZE, STAFF_IDLE, STAFF_TALK, type StaffGaze } from '@/game/world/shopState'
+import { newView, newWatch, OUT_OF_SIGHT, scoreStep, STAFF_PULL, STAFF_TV, talkOf, TV_SCORE, TV_WATCH, tvView, watchStep, type TvView, type Watch } from '@/game/world/tvWatch'
 import { businessDay } from '@/game/world/weather'
 import { getClock } from '@/ui/kit/clockStore'
 import { sayOver } from './crewTalk'
 
 /** how often it's gone over (s, the game's) */
 const EVERY = 0.4
-/** how far round from where they stand they'll turn to it, the whole of them (radians); how long a look's kept up past the last time it was gone
- * over (ms, real: the game stood still, it goes by itself) */
-const TURN = 1.3, HOLD_MS = 2500
+/** how long a look's kept up past the last time it was gone over (ms, real: the game stood still, it goes by itself); past how far they turn to it
+ * (STAFF_TV.turn), what the eyes do (radians) */
+const HOLD_MS = 2500, EYES = 0.25
 /** a word about it: none of them within this long of the last (s, the game's), and how likely, each time it's gone over, from one who's watching */
 const WORD_GAP = 38, WORD_ODDS = 0.03
 
@@ -55,12 +55,13 @@ export function tvIdle(t: number, lang: Lang) {
     const g = STAFF_GAZE.get(id), theirs = !!g && g !== x?.gaze && ms < g.until
     const free = ms - s.seen < 500 && s.free && s.awake && (STAFF_IDLE.get(id) ?? 0) >= STAFF_TV.after && !theirs && !NUDGES.has(id) && !speaking(id, ms)
     if (!x) {
-      if (!free) continue
-      x = { w: newWatch(t, Math.random()), view: newView(), gaze: { x: 0, z: 0, from: 0, until: 0, y: 0, turn: TURN }, seq: TV_SCORE.seq }
+      const role = CREW_ROLES.get(id)
+      if (!free || (role && OUT_OF_SIGHT.has(role))) continue
+      x = { w: newWatch(t, Math.random()), view: newView(), gaze: { x: 0, z: 0, from: 0, until: 0, y: 0, turn: STAFF_TV.turn }, seq: TV_SCORE.seq }
       S.who.set(id, x)
     }
     // (their eyes, eight tenths of the way up them)
-    if (free && !x.w.on) tvView(s.x, s.y + s.tall * 0.8, s.z, s.facing, DOOR_TV, x.view, TURN + 0.25)
+    if (free && !x.w.on) tvView(s.x, s.y + s.tall * 0.8, s.z, s.facing, DOOR_TV, x.view, STAFF_TV.turn + EYES)
     const was = x.w.on, at = watchStep(x.w, t, free && x.view.can, STAFF_PULL[show], Math.random, STAFF_TV)
     if (at) {
       watching++
