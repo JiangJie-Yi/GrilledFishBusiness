@@ -14,11 +14,10 @@ import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { jingleSound } from '@/shops/grill/sounds/coinSound'
 import { CatHoard } from './catHoard'
 import { getEdit } from '@/shops/grill/edit'
-import { SHOE_CELLS, BENCH_SEATS, handHold, nameOver } from '@/shops/grill/bar'
-import { liveOff, liveOn } from '@/scene/interact/partHover'
+import { SHOE_CELLS, BENCH_SEATS, nameOver, POINTER_HINT } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { readShoeKey, shoeOf, SHOE_KINDS, type ShoeKind } from '@/game/guests/shoes'
-import { lookOff, lookOn } from '@/scene/interact/cursors'
+import { setCursor } from '@/scene/interact/cursors'
 
 /** how much longer the way in's noren is drawn than it was made, and how much wider (kept to the doorway's width) */
 /**
@@ -438,22 +437,10 @@ export function ShoeCupboard() {
     for (const d of model.doors) if ((st.current.cells.has(d.cell) || d.k > 0.5) && model.rooms[d.cell]?.containsPoint(p)) return d.cell
     return -1
   }
-  // (item 1763: the pointing hand over a door counted once under the pointer, by the cupboard (bar's handHold), not added to and taken from
-  // straight; and what's up let go of by partSweep (liveOn) once R3F's lost the cupboard under the pointer: a door's event stopped here, R3F
-  // put out the hover the cupboard's body began, and the pointer gone off it at the next move, the hand stayed up over everything after, the
-  // door lit and its tag up, till the cupboard was pointed at again)
-  const me = useRef<HTMLElement | null>(null)
   const hand = (on: boolean, e: ThreeEvent<PointerEvent>) => {
-    me.current = e.nativeEvent.target as HTMLElement | null
-    handHold(me, on ? 'point' : null, me.current)
-  }
-  const leaveNow = () => {
-    const was = hov.current
-    hov.current = null
-    liveOff(me)
-    if (was !== null && was >= 0) { glowLeave(doorObj(was)); handHold(me, null, me.current) }
-    setTip(null)
-    lookOff()
+    POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
+    const el = e.nativeEvent.target as HTMLElement | null
+    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
   }
   const point = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
@@ -461,26 +448,24 @@ export function ShoeCupboard() {
     const cell = cubbyAt(e), was = hov.current
     if (cell === was) return
     hov.current = cell
-    liveOn(me, e.eventObject, leaveNow)
     if (was !== null && was >= 0) { glowLeave(doorObj(was)); if (cell < 0) hand(false, e) }
     if (cell >= 0) {
       // (a door: it alone lit, drawn by itself while it's pointed at (the doors' one shut drawing let go: useFrame), its tag over it)
       if (was === null || was < 0) hand(true, e)
-      lookOff()
       glowOnly(doorObj(cell))
       aimTip({ eventObject: doorObj(cell) ?? e.eventObject, camera: e.camera, nativeEvent: e.nativeEvent })
       setTip({ title: SHOE_TITLE, hint: shoeHint(st.current.cells.has(cell)) })
     } else {
-      // (the cupboard itself: what it is and where to click, nothing lit: it can't be clicked. Item 1763: the magnifier, as everything that's
-      // only to be read about (cursors' look); it had kept the plain arrow)
+      // (the cupboard itself: what it is and where to click, nothing lit, the plain arrow: it can't be clicked)
       aimTip(e)
       setTip({ title: SHOE_TITLE, hint: shoeHint(false) })
-      lookOn()
     }
   }
   const leave = (e: ThreeEvent<PointerEvent>) => {
-    me.current = e.nativeEvent.target as HTMLElement | null
-    leaveNow()
+    const was = hov.current
+    hov.current = null
+    if (was !== null && was >= 0) { glowLeave(doorObj(was)); hand(false, e) }
+    setTip(null)
   }
   const g = useRef<THREE.Group>(null)
   /** (item 1167) whether a door's home for the shut doors' one drawing: shut, and not pointed at (made once, asked every frame) */
@@ -717,21 +702,10 @@ export function CatStandDoors() {
     }
   })
   const which = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) { if (q === model.doors[0]) return 0; if (q === model.doors[1]) return 1 } return -1 }
-  // (item 1763: counted once by these doors (bar's handHold), let go of by partSweep once R3F's lost them under the pointer, as the shoe
-  // cupboard's)
-  const me = useRef<HTMLElement | null>(null)
   const hand = (on: boolean, e: ThreeEvent<PointerEvent>) => {
-    me.current = e.nativeEvent.target as HTMLElement | null
-    handHold(me, on ? 'point' : null, me.current)
-  }
-  const leaveNow = () => {
-    const s = st.current
-    liveOff(me)
-    if (s.hov < 0) return
-    glowLeave(model.doors[s.hov])
-    s.hov = -1
-    handHold(me, null, me.current)
-    setTip(null)
+    POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand + (on ? 1 : -1))
+    const el = e.nativeEvent.target as HTMLElement | null
+    setCursor(el, on || POINTER_HINT.hand ? 'point' : '')
   }
   const point = (e: ThreeEvent<PointerEvent>) => {
     const i = which(e.object)
@@ -743,14 +717,17 @@ export function CatStandDoors() {
       else hand(true, e)
       s.hov = i
       glowOnly(model.doors[i])
-      liveOn(me, e.eventObject, leaveNow)
     }
     aimTip(e)
     setTip({ title: CAT_DOOR_TITLE, hint: catDoorHint(i, s.open[i]) })
   }
   const leave = (e: ThreeEvent<PointerEvent>) => {
-    me.current = e.nativeEvent.target as HTMLElement | null
-    leaveNow()
+    const s = st.current
+    if (s.hov < 0) return
+    glowLeave(model.doors[s.hov])
+    s.hov = -1
+    hand(false, e)
+    setTip(null)
   }
   return (
     <>

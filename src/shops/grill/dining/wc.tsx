@@ -10,7 +10,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { heard } from '@/scene/interact/sfx'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
-import { tipOver, handHold, TOILETS, WALL_OUT, WC_ROOM, WC_SLIDE, WC_W, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
+import { tipOver, POINTER_HINT, TOILETS, WALL_OUT, WC_ROOM, WC_SLIDE, WC_W, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -19,6 +19,7 @@ import { wcDarkness } from '@/game/world/roomLights'
 import { skyNow } from './ambient'
 import { canvasTex, WC_H, plankBoard, PLASTER, tintByHeight } from './base'
 import { SILL_TEX } from './roundWindow'
+import { setCursor } from '@/scene/interact/cursors'
 
 /** the restroom's plaque (the owner's, 2026-11-09: a bright figure, not a dark character; no black rim): a warm walnut board, softly
  * bevelled, a brass nail at either end, and in its middle a round little figure in one bright colour, a man in a haori with short hair
@@ -1366,14 +1367,17 @@ export function ToiletHit({ who }: { who: 'm' | 'f' }) {
           while (top && !top.getObjectByName(`look-wc-${who}`)) top = top.parent
           glowOnly(top?.getObjectByName(`look-wc-${who}`))
           setTip({ title: '廁所門', hint: TOILETS[who].inside > 0 ? '使用中：點一下敲門' : '點一下開關' })
-          // (item 1763: counted once under the pointer (bar's handHold), as the rest that a click does something with)
-          handHold(ev.eventObject, 'point', ev.nativeEvent.target as HTMLElement | null)
+          POINTER_HINT.hand++
+          const el = ev.nativeEvent.target as HTMLElement | null
+          setCursor(el, 'point')
         }}
         onPointerOut={(ev) => {
           let top: THREE.Object3D | null = ev.eventObject
           while (top && !top.getObjectByName(`look-wc-${who}`)) top = top.parent
           glowLeave(top?.getObjectByName(`look-wc-${who}`)); setTip(null)
-          handHold(ev.eventObject, null, ev.nativeEvent.target as HTMLElement | null)
+          POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
+          const el = ev.nativeEvent.target as HTMLElement | null
+          if (!POINTER_HINT.hand) setCursor(el, '')
         }}>
         <planeGeometry args={[W + 0.1, H + 0.3]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />

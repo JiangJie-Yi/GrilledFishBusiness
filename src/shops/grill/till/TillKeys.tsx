@@ -733,10 +733,7 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
     if (over) lit.current = R.held
     ;(over ? t.onPointerOver : t.onPointerOut)({ ...e, eventObject: lit.current, stopPropagation: () => e.stopPropagation() } as unknown as Ev)
     const el = e.nativeEvent?.target as HTMLElement | null
-    // (item 1763: the open hand set as the canvas's own (hoverTip's FIGURE_CURSOR): the grill's pointer (Roasting's, on every move) put the
-    // pointing one back over it at the next move, the hand counted for the ring's tag)
-    if (over && el?.style && canTake()) { setCursor(el, CURSOR_GRAB); FIGURE_CURSOR.cursor = CURSOR_GRAB }
-    else if (!over && !RING_DRAG.on && FIGURE_CURSOR.cursor === CURSOR_GRAB) FIGURE_CURSOR.cursor = ''
+    if (over && el?.style && canTake()) setCursor(el, CURSOR_GRAB)
   }
   /**
    * (item 1637) The hand on it: a press (where, when, on what), taken up once it's moved a few pixels or held a moment (else it's a click), then

@@ -15,7 +15,7 @@ import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Steam } from '@/scene/effects/Steam'
 import { canOpen, DRY_S, drainSays, dryerPhase, shutStarts, type DryerPhase } from '@/game/service/plates'
 import { EMPTY_AT, type BinKind } from '@/game/service/bins'
-import { DRAIN, DRYER, HAND_WASH, IN_USE, SINK, SINK_BIN, SUPPLIES, WARE, handHas, handHold, nameOver, squeezeSoap, tipOver } from '@/shops/grill/bar'
+import { DRAIN, DRYER, HAND_WASH, IN_USE, POINTER_HINT, SINK, SINK_BIN, SUPPLIES, WARE, nameOver, squeezeSoap, tipOver } from '@/shops/grill/bar'
 import { sinkWareSays, wareCount } from '@/game/service/ware'
 import { DISH_SOAP } from '@/game/stock/household'
 import { waterTick } from '@/game/service/sinkWater'
@@ -28,7 +28,7 @@ import { getEdit } from '@/shops/grill/edit'
 import { coolerDoorSound, plipSound, pumpSound, tapRunning, tapTurnSound, washerBeep, washerChime } from '@/shops/grill/sounds/restroomSound'
 import { drip } from '@/scene/effects/Drips'
 import { tick } from '@/scene/kit/speed'
-import { lookOff, lookOn } from '@/scene/interact/cursors'
+import { cursorOf, setCursor } from '@/scene/interact/cursors'
 
 const URL = import.meta.env.BASE_URL + 'models/sink.glb'
 /** the brass, the copper and the dryer's stainless: real metal, reflecting the studio (it only reads as metal by what it reflects) */
@@ -310,7 +310,7 @@ export function SinkModel() {
     if (HAND_WASH.held) { /* (the plate's own) */ }
     else if (hov.current === 'door') setTip({ title: '洗碗機', hint: doorSays() })
     else if (hov.current === 'rack') setTip({ title: '洗碗籃', hint: rackSays() })
-    else if (hov.current === 'basin') { setTip({ title: '流理台', hint: basinHint() }); basinSet(basinWant()) }
+    else if (hov.current === 'basin') setTip({ title: '流理台', hint: basinHint() })
     const on = SINK.washing || SINK.tap
     // (the basin's water: filled by the tap with the plug in, let out by the drain without it, never over the overflow (game/sinkWater))
     const waterWas = SINK.water
@@ -411,56 +411,21 @@ export function SinkModel() {
     e.stopPropagation()
     if (getEdit().on || (!DRYER.manual && DRYER.open < 1)) return
     DRYER.ask = 1
-    // (item 1763: its tag put up again once it's moved, only if the pointer's still on it: gone off it meanwhile, it was counted under the
-    // pointer again with nothing to let it go, its hand and glow left up)
-    window.setTimeout(() => { if (hov.current === 'rack') tipOver('洗碗籃', rackSays()).onPointerOver(e) }, 60)
+    window.setTimeout(() => tipOver('洗碗籃', rackSays()).onPointerOver(e), 60)
   }
-  // (item 1763) over the basin: the open hand while there's a dirty plate in it (or one soaking) to be taken up (a press takes it into the
-  // hand, HAND_WASH.take), the magnifier while there's nothing in it to take, only told about; looked at again every frame as plates come
-  // and go under a still pointer (its tag already was), and counted with the things under the pointer (bar's handHold) so the grill's own
-  // pointer (Roasting's, on every move) shows it. It had been put on the canvas as a person's is (hoverTip's FIGURE_CURSOR), by its kind:
-  // let go of only while the canvas still showed it, the flag left up (edit mode come and gone over it) held the grill's own open hand on
-  // the canvas over everything after; a person stood before the sink (the owner, to be taken up) had his own open hand put out by it
-  const basin = useRef<{ kind: 'grab' | 'look' | null; obj: THREE.Object3D | null; el: HTMLElement | null }>({ kind: null, obj: null, el: null })
-  const basinWant = () => (SINK.dirty > 0 || HAND_WASH.soaking ? 'grab' as const : 'look' as const)
-  const basinSet = (kind: 'grab' | 'look' | null) => {
-    const b = basin.current
-    if (b.kind === kind) return
-    if (b.kind === 'look') lookOff()
-    b.kind = kind
-    if (b.obj) handHold(b.obj, kind === 'grab' ? 'grab' : null, b.el)
-    if (kind === 'look') lookOn()
-    if (!kind) { b.obj = null; b.el = null }
-  }
-  const basinIn = (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent: Event }) => {
-    e.stopPropagation()
-    if (getEdit().on || HOVER.paused || HAND_WASH.held) return
-    hov.current = 'basin'
-    aimTip(e)
-    basin.current.obj = e.eventObject ?? null
-    basin.current.el = e.nativeEvent?.target as HTMLElement | null
-    basinSet(basinWant())
-    setTip({ title: '流理台', hint: basinHint() })
-    if (SINK.dirty > 0) guideOn()
-  }
-  // (item 1763: the rest of the sink's own, looked at again on every move till they're up: a plate or the sponge in the hand as the pointer
-  // came on, set down there, they'd stayed with no pointer and no tag till the pointer went off and on again)
-  const doorIn = (e: Parameters<NonNullable<ReturnType<typeof tipOver>['onPointerOver']>>[0]) => { if (getEdit().on || HAND_WASH.held) return; hov.current = 'door'; tipOver('洗碗機', doorSays()).onPointerOver(e) }
-  const rackIn = (e: Parameters<NonNullable<ReturnType<typeof tipOver>['onPointerOver']>>[0]) => { if (getEdit().on || HAND_WASH.held) return; hov.current = 'rack'; tipOver('洗碗籃', rackSays()).onPointerOver(e) }
-  const plugIn = (e: Parameters<NonNullable<ReturnType<typeof tipOver>['onPointerOver']>>[0]) => { if (getEdit().on || HAND_WASH.held) return; tipOver('塞子', plugSays()).onPointerOver(e) }
   return (
     <group>
       {/* (the sink itself: pointed at, it says how much water's in its basin and whether the plug's in) */}
-      <group ref={(g) => { WASH_GUIDE.basin = g }} onPointerOver={basinIn} onPointerMove={(e) => { if (hov.current !== 'basin') basinIn(e) }}
-        onPointerOut={() => { if (hov.current === 'basin') hov.current = null; const was = basin.current.kind; basinSet(null); if (was && !HOVER.paused) setTip(null); guideOff() }}
+      <group ref={(g) => { WASH_GUIDE.basin = g }} onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on || HOVER.paused || HAND_WASH.held) return; hov.current = 'basin'; aimTip(e); const cur = e.nativeEvent?.target as HTMLElement | null; if (SINK.dirty > 0) setCursor(cur, 'point'); setTip({ title: '流理台', hint: basinHint() }); if (SINK.dirty > 0) guideOn() }}
+        onPointerOut={(e) => { if (hov.current === 'basin') hov.current = null; const cur = e.nativeEvent?.target as HTMLElement | null; if (cursorOf(cur) === 'point' && !POINTER_HINT.hand) setCursor(cur, ''); if (!HOVER.paused) setTip(null); guideOff() }}
         onPointerDown={(e) => { if (getEdit().on || HAND_WASH.held || e.nativeEvent.button !== 0) return; if ((SINK.dirty > 0 || HAND_WASH.soaking) && HAND_WASH.take?.(e.nativeEvent.clientX, e.nativeEvent.clientY)) e.stopPropagation() }}
         onClick={(e) => { e.stopPropagation(); if (getEdit().on || HAND_WASH.held) return; setTip({ title: '流理台', hint: basinHint() }); guideOn() }}>
         <primitive object={root} />
       </group>
       <primitive object={pool} />
       {/* (the plug: pointed at it lights and says so; clicked, it's pulled out and laid by the drain, or put back in) */}
-      <group ref={(g) => { WASH_GUIDE.plug = g }} onPointerDown={stopPress} onPointerOver={plugIn} onPointerMove={(e) => { if (!handHas(e.eventObject)) plugIn(e) }}
-        onPointerOut={(e) => { if (getEdit().on || !handHas(e.eventObject)) return; tipOver('塞子', '').onPointerOut(e) }}
+      <group ref={(g) => { WASH_GUIDE.plug = g }} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver('塞子', plugSays()).onPointerOver(e) }}
+        onPointerOut={(e) => { if (getEdit().on) return; tipOver('塞子', '').onPointerOut(e) }}
         onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; SINK.plug = !SINK.plug; tapTurnSound(SINK.plug, 0.4); guideOff(); tipOver('塞子', plugSays()).onPointerOver(e) }}>
         <primitive object={plug} />
         {/* (a box round it a little bigger than it, unseen, to point at: it's a coin's size down in the basin (item 215)) */}
@@ -468,14 +433,14 @@ export function SinkModel() {
       </group>
       <primitive object={chain} />
       {/* (the washer's door: pointed at it lights and says what the washer's doing; clicked, down or up (not while it washes)) */}
-      <group ref={(g) => { WASH_GUIDE.door = g }} onPointerDown={stopPress} onPointerOver={doorIn} onPointerMove={(e) => { if (!handHas(e.eventObject)) doorIn(e) }}
-        onPointerOut={(e) => { if (hov.current === 'door') hov.current = null; if (getEdit().on || !handHas(e.eventObject)) return; tipOver('洗碗機', '').onPointerOut(e) }}
+      <group ref={(g) => { WASH_GUIDE.door = g }} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; hov.current = 'door'; tipOver('洗碗機', doorSays()).onPointerOver(e) }}
+        onPointerOut={(e) => { if (hov.current === 'door') hov.current = null; if (getEdit().on) return; tipOver('洗碗機', '').onPointerOut(e) }}
         onClick={doorClick}>
         <primitive object={door} />
       </group>
       {/* (its basket, behind the door: once the door's down, clicked, the sink's dirty plates put in it) */}
-      <group ref={(g) => { WASH_GUIDE.rack = g }} onPointerDown={stopPress} onPointerOver={rackIn} onPointerMove={(e) => { if (!handHas(e.eventObject)) rackIn(e) }}
-        onPointerOut={(e) => { if (hov.current === 'rack') hov.current = null; if (getEdit().on || !handHas(e.eventObject)) return; tipOver('洗碗籃', '').onPointerOut(e) }}
+      <group ref={(g) => { WASH_GUIDE.rack = g }} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; hov.current = 'rack'; tipOver('洗碗籃', rackSays()).onPointerOver(e) }}
+        onPointerOut={(e) => { if (hov.current === 'rack') hov.current = null; if (getEdit().on) return; tipOver('洗碗籃', '').onPointerOut(e) }}
         onClick={rackClick}>
         <primitive object={rack} />
       </group>
@@ -702,15 +667,9 @@ export function SinkPart({ node }: { node: string }) {
     if (getEdit().on || e.nativeEvent.button !== 0) return
     if (HAND_WASH.grabSponge?.(e.nativeEvent.clientX, e.nativeEvent.clientY)) { guideOff(); setTip(null) }
   }
-  // (item 1763: each looked at again on every move till it's up, as the sink's own are (SinkModel's doorIn); the sponge, taken up into the
-  // hand with a press, the open hand, as over the plates (the pointing one had said a click); the liquid, squeezed with a click, the pointing)
-  const partIn = (e: Parameters<NonNullable<ReturnType<typeof tipOver>['onPointerOver']>>[0]) => {
-    if (getEdit().on || HAND_WASH.held) return
-    tipOver(name, partSays(node), node === 'SinkSpongeSet' ? 'grab' : 'point').onPointerOver(e)
-  }
   if (node === 'SinkDetergentSet' || node === 'SinkSpongeSet') return (
-    <group ref={(g) => { lift.current = g; WASH_GUIDE[node === 'SinkDetergentSet' ? 'soap' : 'sponge'] = g }} onPointerDown={node === 'SinkSpongeSet' ? grabSponge : stopPress} onPointerOver={partIn} onPointerMove={(e) => { if (!handHas(e.eventObject)) partIn(e) }}
-      onPointerOut={(e) => { if (getEdit().on || !handHas(e.eventObject)) return; tipOver(name, '').onPointerOut(e) }}
+    <group ref={(g) => { lift.current = g; WASH_GUIDE[node === 'SinkDetergentSet' ? 'soap' : 'sponge'] = g }} onPointerDown={node === 'SinkSpongeSet' ? grabSponge : stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver(name, partSays(node)).onPointerOver(e) }}
+      onPointerOut={(e) => { if (getEdit().on) return; tipOver(name, '').onPointerOut(e) }}
       onClick={(e) => {
         e.stopPropagation(); if (getEdit().on) return
         // (out of the bottle in use, a new one opened from stock as it runs out: none at all, nothing comes (item 203))
@@ -732,8 +691,7 @@ export function SinkPart({ node }: { node: string }) {
       <>
         {(node === 'SinkFoodSet' ? ['food'] as const : ['rubbish', 'recycle'] as const).map((kind) => (
           <group key={kind} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver(BIN_NAME[kind], binSays(kind)).onPointerOver(e) }}
-            onPointerMove={(e) => { if (getEdit().on || HAND_WASH.held || handHas(e.eventObject)) return; tipOver(BIN_NAME[kind], binSays(kind)).onPointerOver(e) }}
-            onPointerOut={(e) => { if (!handHas(e.eventObject)) return; tipOver(BIN_NAME[kind], '').onPointerOut(e) }}
+            onPointerOut={(e) => { tipOver(BIN_NAME[kind], '').onPointerOut(e) }}
             onClick={(e) => {
               e.stopPropagation(); if (getEdit().on) return
               const L = SINK_BIN.lids[kind]
@@ -749,9 +707,8 @@ export function SinkPart({ node }: { node: string }) {
   }
   if (node !== 'SinkBasketSet') return (
     // (the rest name themselves pointed at (the owner's, 2026-11-11: every one of them), the bin with how many sticks are in it)
-    // (item 1763: only to be read about, the magnifier (cursors' look), as the step stool beside them; they'd kept the plain arrow)
-    <group onPointerDown={stopPress} onPointerOver={(e) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title: name, hint: partSays(node) }); lookOn() }}
-      onPointerOut={() => { if (HOVER.paused) return; setTip(null); lookOff() }}
+    <group onPointerDown={stopPress} onPointerOver={(e) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title: name, hint: partSays(node) }) }}
+      onPointerOut={() => { if (!HOVER.paused) setTip(null) }}
       // (a click is theirs, to do nothing with but say what they are: it went on through the soap or the brush to the basin behind, and
       // washed a plate (the owner, 2026-11-15, item 166: "why does clicking the soap and the brush clean the plates?"))
       onClick={(e) => { if (getEdit().on) return; e.stopPropagation(); setTip({ title: name, hint: partSays(node) }) }}>
@@ -761,8 +718,7 @@ export function SinkPart({ node }: { node: string }) {
   return (
     // (clickable now (the player takes its dry plates back to the racks): the pointing hand and its glow, as everything that can be clicked)
     <group ref={(g) => { WASH_GUIDE.basket = g }} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver('瀝水籃', drainSays(DRAIN)).onPointerOver(e) }}
-      onPointerMove={(e) => { if (getEdit().on || HAND_WASH.held || handHas(e.eventObject)) return; tipOver('瀝水籃', drainSays(DRAIN)).onPointerOver(e) }}
-      onPointerOut={(e) => { if (getEdit().on || !handHas(e.eventObject)) return; tipOver('瀝水籃', '').onPointerOut(e) }}
+      onPointerOut={(e) => { if (getEdit().on) return; tipOver('瀝水籃', '').onPointerOut(e) }}
       onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; HAND_WASH.ask = 'take'; window.setTimeout(() => setTip({ title: '瀝水籃', hint: drainSays(DRAIN) }), 80) }}>
       <primitive object={obj} />
     </group>

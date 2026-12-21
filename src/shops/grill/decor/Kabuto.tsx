@@ -3,8 +3,9 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
-import { nameOver } from '@/shops/grill/bar'
+import { setTip } from '@/scene/interact/hoverTip'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
+import { getEdit } from '@/shops/grill/edit'
 
 const URL = import.meta.env.BASE_URL + 'models/kabuto.glb'
 
@@ -51,8 +52,8 @@ export function Kabuto() {
     return r
   }, [gltf])
   return (
-    // (only named, the magnifier (item 1763: it had kept the plain arrow))
-    <group {...nameOver('武士頭盔（兜）', '鍬形與吹返，裝飾用')}>
+    <group onPointerOver={(e) => { e.stopPropagation(); if (getEdit().on) return; setTip({ title: '武士頭盔（兜）', hint: '鍬形與吹返，裝飾用' }) }}
+      onPointerOut={() => setTip(null)}>
       <primitive object={root} />
     </group>
   )

@@ -18,7 +18,6 @@ import { skyNow } from './ambient'
 import { canvasTex, WC_H, plankBoard, ROOM_K } from './base'
 import { useWcDoor } from './wc'
 import { setCursor } from '@/scene/interact/cursors'
-import { partHover } from '@/scene/interact/partHover'
 
 /** the staff's door, its width along the wall (the toilets' own: the owner found it too narrow at 0.66) */
 export const STAFF_W = 0.82
@@ -477,13 +476,6 @@ export function KabutoStandModel() {
   })
   const which = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) { if (q === model.doors[0]) return 0; if (q === model.doors[1]) return 1 } return -1 }
   const says = (i: number) => (st.current.open[i] ? '點一下關上' : '點一下拉開・裡面是頭盔的收納盒')
-  // (item 1763: the doors looked at again as the pointer goes on over the cupboard (scene/interact/partHover): come on by the cupboard and on
-  // to a door in front of it, the cupboard was still on the pointer's ray: no hand over a door a click slides open)
-  const doorHover = useMemo(() => partHover((o) => { const i = which(o); return i < 0 || getEdit().on ? null : i }, (i) => {
-    setCursor(document.body, 'point')
-    glowOnly(model.doors[i]!)
-    setTip({ title: '頭盔木櫃的拉門', hint: says(i) })
-  }, () => { for (const d of model.doors) if (d) glowLeave(d); setCursor(document.body, ''); setTip(null) }), [model])
   return (
     <primitive object={model.r}
       onClick={(e: ThreeEvent<MouseEvent>) => {
@@ -496,7 +488,15 @@ export function KabutoStandModel() {
         slideDoorSound(st.current.open[i], 0.35, 0.32)
         setTip({ title: '頭盔木櫃的拉門', hint: says(i) })
       }}
-      {...doorHover} />
+      onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+        const i = which(e.object)
+        if (i < 0 || getEdit().on) return
+        e.stopPropagation()
+        setCursor(document.body, 'point')
+        glowOnly(model.doors[i]!)
+        setTip({ title: '頭盔木櫃的拉門', hint: says(i) })
+      }}
+      onPointerOut={() => { for (const d of model.doors) if (d) glowLeave(d); setCursor(document.body, ''); setTip(null) }} />
   )
 }
 /**
