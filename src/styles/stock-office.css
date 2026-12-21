@@ -113,6 +113,7 @@
 .stock-panel .chiller-btn:hover { background: #5a3d28; }
 .stock-panel .chiller-btn.chiller-fill { background: #c4442f; }
 .stock-panel .chiller-btn.chiller-fill:hover { background: #a8352a; }
+.stock-panel .chiller-btn.chiller-fill.is-asked { background: #2f7a4a; }
 :root[data-theme='dark'] .stock-panel .chiller-btn:not(.chiller-fill) { background: rgb(246 236 216 / 0.16); }
 :root[data-theme='dark'] .stock-panel .chiller-btn:not(.chiller-fill):hover { background: rgb(246 236 216 / 0.26); }
 .stock-panel .chiller-scroll { scrollbar-color: rgb(59 42 32 / 0.35) transparent; }

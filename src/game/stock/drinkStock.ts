@@ -105,10 +105,10 @@ export function moveBetween<T extends string>(p: Places<T>, from: [number, numbe
   return false
 }
 
-/** one trip of restocking: the places filled with the drink each is meant for (or only `only`'s), each as far as it goes, from the back,
- * as many as one can carry: the empty places first (item 541: a drink gone from the shelf is one nobody can have; a place with some left
+/** one trip of restocking: the places filled with the drink each is meant for (or those of what's been asked for: `home` as
+ * game/stock/drinkAsk's askedHome gives it), each as far as it goes, from the back, as many as one can carry: the empty places first (item 541: a drink gone from the shelf is one nobody can have; a place with some left
  * still sells), then the rest topped up */
-export function restockRun<T extends string>(places: Places<T>, home: T[][], back: Back, carry: number, only?: T) {
+export function restockRun<T extends string>(places: Places<T>, home: T[][], back: Back, carry: number) {
   const p = copyOf(places)
   const left = { ...back }
   let moved = 0
@@ -119,7 +119,7 @@ export function restockRun<T extends string>(places: Places<T>, home: T[][], bac
     for (let r = 0; r < p.rows.length && moved < carry; r++) {
       for (let k = 0; k < p.rows[r].length && moved < carry; k++) {
         const want = home[r][k]
-        if (!want || (only && want !== only) || (gaps && p.counts[r][k] > 0)) continue
+        if (!want || (gaps && p.counts[r][k] > 0)) continue
         while (moved < carry && (left[want] ?? 0) > 0 && putInPlace(p, r, k, want)) { left[want]--; moved++; puts.push({ r, k, id: want }) }
       }
     }
@@ -144,9 +144,6 @@ export function emptyFillable<T extends string>(p: Places<T>, home: T[][], back:
 
 /** a fridge with nothing in it: a new shop's (its drinks are put in from the back, by hand or by the stocker) */
 export const emptyFridge = <T extends string>(home: T[][]): Places<T> => ({ rows: home.map((r) => r.map(() => null)), counts: home.map((r) => r.map(() => 0)) })
-
-/** the places filled from the back by hand, each with the drink it's meant for: all of them, or only `only`'s; as far as the back goes */
-export const fillFromBack = <T extends string>(p: Places<T>, home: T[][], back: Back, only?: T) => restockRun(p, home, back, Infinity, only)
 
 /** each drink in a fridge: how many stand in its own places (what's seen on its shelf), how many its places hold, and how many of it stand
  * in another drink's places (moved there by hand): those aren't on its shelf (the owner's, 2026-11-10: a coffee dragged into a black

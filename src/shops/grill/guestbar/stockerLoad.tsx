@@ -8,7 +8,8 @@
 import { memo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { DRINK_BACK, FRIDGE_AT, FRIDGE_STOCK, FRIDGE_UNITS, placesOf, type DrinkId } from '@/shops/grill/bar'
+import { askedHomeOf, askedLeft, DRINK_ASK, DRINK_BACK, FRIDGE_AT, FRIDGE_STOCK, FRIDGE_UNITS, placesOf, type DrinkId } from '@/shops/grill/bar'
+import { handPace } from '@/game/stock/drinkAsk'
 import { depthOf, putInPlace, restockRun, roomFor } from '@/game/stock/drinkStock'
 import { StaticBatch, type BatchParts } from '@/scene/render/StaticBatch'
 import { CARRY_FRONT, TRAY_AT } from '@/scene/people/StaffFigure'
@@ -113,7 +114,8 @@ function withinCase(ids: DrinkId[], rows: number[][], scale: number) {
  * and as reach no further from him than the case did (CASE_FRONT, CASE_REACH; the rest for the next trip), bundled in his arms: two rows
  * across of up to ROW_MOST (or, two too deep, one of ROW_MOST), the first at the front on his right (the first to go in) */
 export function loadUp(unit: number, scene: THREE.Object3D, fig: THREE.Object3D, carry: number) {
-  const run = restockRun(placesOf(unit), homeOf(unit), DRINK_BACK.back, carry)
+  // (item 1814: of what's been asked for at the drinks' panel, if anything is)
+  const run = restockRun(placesOf(unit), askedHomeOf(unit), DRINK_BACK.back, carry)
   L.unit = unit
   L.frame = frameOf(scene, unit)
   fig.updateWorldMatrix(true, false)
@@ -181,8 +183,8 @@ export function holdHands(fig: THREE.Object3D, on: boolean) {
 
 /** one put in: into its place if there's room (the shelf's count up and the back's down, a clink), or into another of its kind's places
  * that has room; whether it went in */
-function commit(p: Put) {
-  const u = L.unit
+const commit = (p: Put) => commitAt(L.unit, p)
+function commitAt(u: number, p: Put, quiet = false) {
   if ((DRINK_BACK.back[p.id] ?? 0) <= 0) return false
   const places = { rows: FRIDGE_STOCK.units[u].map((r) => [...r]), counts: FRIDGE_STOCK.counts[u].map((r) => [...r]) }
   let at: Put | undefined = p
@@ -196,8 +198,31 @@ function commit(p: Put) {
   DRINK_BACK.ver++
   FRIDGE_STOCK.ver++
   const kind = KIND_OF[p.id]
-  if (kind !== 'pack' && FRIDGE_AT[u]) bottleClink(kind === 'can', FRIDGE_AT[u])
+  if (!quiet && kind !== 'pack' && FRIDGE_AT[u]) bottleClink(kind === 'can', FRIDGE_AT[u])
   return true
+}
+
+/**
+ * (item 1814) What's asked for at the drinks' panel with no stock keeper in the shop to bring it (shut, or none hired): put in from the back
+ * one at a time (handPace), the shelves filling, a clink for each, never all at once.
+ */
+export function DrinkAskHand() {
+  const t = useRef(0), clink = useRef(0)
+  useFrame((_, dt) => {
+    if (DRINK_ASK.keeper || !DRINK_ASK.units.some(Boolean)) { t.current = 0; return }
+    const left = DRINK_ASK.units.map((_, u) => askedLeft(u)), pace = handPace(left.reduce((a, n) => a + n, 0))
+    t.current += Math.min(dt, 0.1)
+    clink.current += dt
+    if (t.current < pace.every) return
+    t.current = 0
+    const u = left.findIndex((n) => n > 0)
+    for (let i = 0; u >= 0 && i < pace.at; i++) {
+      const p = restockRun(placesOf(u), askedHomeOf(u), DRINK_BACK.back, 1).puts[0]
+      if (!p || !commitAt(u, p, clink.current < 0.16)) break
+      if (clink.current >= 0.16) clink.current = 0
+    }
+  })
+  return null
 }
 
 /**

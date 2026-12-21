@@ -1,9 +1,10 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  CASE_SIZE, buyCase, caseCost, depthOf, drinkCounts, emptyFillable, emptyFridge, emptyGaps, fillFromBack, moveBetween, putInPlace, readDrinks, restockRun,
+  CASE_SIZE, buyCase, caseCost, depthOf, drinkCounts, emptyFillable, emptyFridge, emptyGaps, moveBetween, putInPlace, readDrinks, restockRun,
   takeFromPlace, writeDrinks, type Back, type Places,
 } from '@/game/stock/drinkStock'
+import { askedHome, askFor } from '@/game/stock/drinkAsk'
 
 /** a fridge's places from what stands in each: [drink, how many] or null */
 const placesFrom = (rows: ([string, number] | null)[][]): Places => ({
@@ -184,7 +185,7 @@ feature('飲料櫃一開始是空的，自己從後場補', () => {
       w.p = emptyFridge(w.home)
       w.back = { cola: 3 * C + 4, oolong: 10 } as Back
     })
-    when('只補可樂', (w) => { w.r = fillFromBack(w.p, w.home, w.back, 'cola') })
+    when('只補可樂', (w) => { w.r = restockRun(w.p, askedHome(w.home, askFor(null, 'cola')), w.back, Infinity) })
     then('可樂 3 格都前後放滿', (w) => { expect(w.r.rows[0]).toEqual(['cola', 'cola', 'cola']); expect(w.r.counts[0]).toEqual([C, C, C]) })
     and('烏龍茶沒動', (w) => { expect(w.r.rows[1]).toEqual([null, null, null]) })
     and('後場可樂剩 4、烏龍茶還是 10', (w) => { expect(w.r.back.cola).toBe(4); expect(w.r.back.oolong).toBe(10); expect(w.r.moved).toBe(3 * C) })
@@ -192,7 +193,7 @@ feature('飲料櫃一開始是空的，自己從後場補', () => {
 
   scenario('後場不夠就只補到後場有的量', ({ given, when, then }) => {
     given('綠茶 5 格空，後場只剩 3', (w) => { w.home = [Array(5).fill('greenTea')]; w.p = emptyFridge(w.home); w.back = { greenTea: 3 } as Back })
-    when('補綠茶', (w) => { w.r = fillFromBack(w.p, w.home, w.back, 'greenTea') })
+    when('補綠茶', (w) => { w.r = restockRun(w.p, askedHome(w.home, askFor(null, 'greenTea')), w.back, Infinity) })
     then('只補上 3 瓶，後場歸零', (w) => { expect(w.r.moved).toBe(3); expect(w.r.back.greenTea).toBe(0); expect(w.r.counts[0]).toEqual([3, 0, 0, 0, 0]) })
   })
 
@@ -202,7 +203,7 @@ feature('飲料櫃一開始是空的，自己從後場補', () => {
       w.p = emptyFridge(w.home)
       w.back = { cola: 3 * C, oolong: 3 * O } as Back
     })
-    when('全部補滿', (w) => { w.r = fillFromBack(w.p, w.home, w.back) })
+    when('全部補滿', (w) => { w.r = restockRun(w.p, askedHome(w.home, askFor(null)), w.back, Infinity) })
     then('沒有空位了', (w) => { expect(w.r.rows.flat().some((x: string | null) => x === null)).toBe(false); expect(w.r.moved).toBe(3 * C + 3 * O) })
   })
 

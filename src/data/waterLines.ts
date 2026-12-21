@@ -10,6 +10,12 @@ export const WATER_DRY: Lines = {
   ja: ['あれ、水が出ない？', 'ウォーターサーバー、空っぽだ。', '押しても一滴も出ないな…', '水切れか。あとでまた来よう。'],
   en: ["Huh, no water?", "The water dispenser's empty.", 'Not a drop comes out...', "It's run dry. I'll come back later."],
 }
+/** (item 1814) the stock keeper asked at the drinks' panel to fill the fridges (game/stock/drinkAsk) */
+export const DRINKS_GO: Lines = {
+  zh: ['收到，我從後場搬過來補。', '飲料交給我，一趟一趟補滿。', '好，我這就去補冰箱。'],
+  ja: ['了解、バックから運んで補充します。', '飲み物は任せてください、いっぱいにしておきます。', 'はい、すぐ冷蔵庫を補充します。'],
+  en: ["Got it, I'll bring them from the back.", "Leave the drinks to me, I'll fill them up.", "Right, I'll go and fill the fridge."],
+}
 /** the stock keeper setting out with a full bottle, the dispenser's run dry */
 export const JUG_GO: Lines = {
   zh: ['飲水機的水沒了，我去換一桶。', '桶裝水喝完了，我搬一桶新的過去。'],
