@@ -124,7 +124,6 @@ import { BlobShadow, blobOf } from '@/scene/effects/BlobShadow'
 import { type Look as StaffLook } from '@/data/staff'
 import type { Lang } from '@/data/i18n'
 import { sayTip, setTip, shownOver } from '@/scene/interact/hoverTip'
-import { setCursor } from '@/scene/interact/cursors'
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getLights, setLightSwitch } from '@/scene/render/lightsStore'
 import { Later } from '@/scene/render/Later'
@@ -4826,7 +4825,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     handListen.current?.()
     HAND_WASH.held = false
     if (handCtl) handCtl.enabled = true
-    setCursor(document.body, '')
+    document.body.style.cursor = ''
     document.body.classList.remove('is-carrying')
     if (!bossWash.current && hand.current?.phase !== 'soak') HAND_WASH.stream = null
   }
@@ -4879,7 +4878,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     showKind(handIn.current, kind)
     // (off the top of the stack: it goes from there after the pointer)
     if (handObj.current) { handObj.current.position.copy(dirtyAt(Math.max(0, Math.min(n, SINK_SHOWN) - 1))); handObj.current.visible = true }
-    setCursor(document.body, 'hold')
+    document.body.style.cursor = 'grabbing'
     document.body.classList.add('is-carrying')
     guideOff()
     plateOver.current = dropOn(x, y)
@@ -4896,7 +4895,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     h.phase = 'drag'; h.fromWater = true; h.rub = false; h.px = x; h.py = y; h.pt = performance.now(); h.scrub = 0
     HAND_WASH.held = true
     HAND_WASH.soaking = false
-    setCursor(document.body, 'hold')
+    document.body.style.cursor = 'grabbing'
     document.body.classList.add('is-carrying')
     guideOff()
     plateOver.current = dropOn(x, y)
@@ -4918,7 +4917,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const h = hand.current
     if (h) { h.px = x; h.py = y; h.pt = performance.now(); h.scrub = 0 }
     rubNow.current.px = x; rubNow.current.py = y; rubNow.current.pt = performance.now(); rubNow.current.scrub = 0
-    setCursor(document.body, 'hold')
+    document.body.style.cursor = 'grabbing'
     document.body.classList.add('is-carrying')
     holdPress(() => {
       SINK.sponge = false

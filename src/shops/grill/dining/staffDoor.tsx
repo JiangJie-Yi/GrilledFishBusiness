@@ -14,10 +14,10 @@ import { OPEN_FRAME, STAIR, stairDepth, stairTop } from '@/game/staff/stairWay'
 import { getEdit } from '@/shops/grill/edit'
 import { askView } from '@/shops/grill/rooms/askView'
 import { setTip } from '@/scene/interact/hoverTip'
+import { glyphCursor } from '@/ui/art/glyphs'
 import { skyNow } from './ambient'
 import { canvasTex, WC_H, plankBoard, ROOM_K } from './base'
 import { useWcDoor } from './wc'
-import { setCursor } from '@/scene/interact/cursors'
 
 /** the staff's door, its width along the wall (the toilets' own: the owner found it too narrow at 0.66) */
 export const STAFF_W = 0.82
@@ -42,6 +42,8 @@ const pointedInDoorway = (m: THREE.Mesh) => {
     for (let i = hits.length - 1; i >= n; i--) if (STAFF_POCKET.distanceToPoint(hits[i].point) < 0) hits.splice(i, 1)
   }
 }
+/** the pointer over the stair up (item 428, the owner's 「cursor 需克制化，一個人走樓梯的樣子」): one going up a stair, drawn (ui/glyphs' climb) */
+const STAIR_CURSOR = glyphCursor('climb', [3, 2])
 /**
  * Behind the staff's door, inside its frame: the stair up to the floor above (the owner's: as the round window's view is, a picture in depth
  * on one flat pane, costing nothing; a stair painted flat on it once was only right from straight in front). The pane's two triangles find,
@@ -492,11 +494,11 @@ export function KabutoStandModel() {
         const i = which(e.object)
         if (i < 0 || getEdit().on) return
         e.stopPropagation()
-        setCursor(document.body, 'point')
+        document.body.style.cursor = 'pointer'
         glowOnly(model.doors[i]!)
         setTip({ title: '頭盔木櫃的拉門', hint: says(i) })
       }}
-      onPointerOut={() => { for (const d of model.doors) if (d) glowLeave(d); setCursor(document.body, ''); setTip(null) }} />
+      onPointerOut={() => { for (const d of model.doors) if (d) glowLeave(d); document.body.style.cursor = ''; setTip(null) }} />
   )
 }
 /**
@@ -615,8 +617,8 @@ export function StaffDoor() {
           the depth of what it shows, those not wholly through (+2), the hold, those wholly through (+4), the pane's own depth) */}
       <group renderOrder={STAIR_DRAWN}>
         <mesh ref={stairs} position={[-0.004, (WC_H + 0.03) / 2, 0]} rotation-y={-Math.PI / 2} material={STAFF_STAIRS} geometry={STAIR_PANE}
-          onPointerOver={(ev) => { ev.stopPropagation(); if (getEdit().on) return; stairsHot.current = true; setCursor(document.body, 'climb'); setTip({ title: '2F 員工休息室／倉庫', hint: '閒人勿進・禁止進入', warn: true }) }}
-          onPointerOut={() => { stairsHot.current = false; setCursor(document.body, ''); setTip(null) }}
+          onPointerOver={(ev) => { ev.stopPropagation(); if (getEdit().on) return; stairsHot.current = true; document.body.style.cursor = STAIR_CURSOR; setTip({ title: '2F 員工休息室／倉庫', hint: '閒人勿進・禁止進入', warn: true }) }}
+          onPointerOut={() => { stairsHot.current = false; document.body.style.cursor = ''; setTip(null) }}
           onClick={(ev) => { ev.stopPropagation(); if (getEdit().on) return; setTip(null); askView('upstairs') }} />
       </group>
       {/* (the three after it never left out of a frame: at the scene's top, not under the wall's group (hidden as the camera's round behind

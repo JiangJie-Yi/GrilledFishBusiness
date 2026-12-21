@@ -13,7 +13,6 @@ import { applyGroup, AREA_REACH, areasOf, chainOf, isStill, leavesOf, parentOf, 
 import { dragStep, grown, indoors, outside, pushIn, type Hold, type Rect as FenceRect } from '@/game/system/editFence'
 import { glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { setTip } from '@/scene/interact/hoverTip'
-import { setCursor } from '@/scene/interact/cursors'
 import { GRILL_SEATS } from './bar'
 import { replaces } from '@/scene/kit/hot'
 import { keep } from '@/game/system/hotKeep'
@@ -683,7 +682,7 @@ const emit = () => {
   state = { ...state }; subs.forEach((f) => f()); panel()
 }
 /** (the cursor back to the arrow, wherever a hover had set it) */
-const POINTER_RESET = () => { if (typeof document === 'undefined') return; setCursor(document.body, ''); document.querySelectorAll('canvas').forEach((c) => { setCursor(c, '') }) }
+const POINTER_RESET = () => { if (typeof document === 'undefined') return; document.body.style.cursor = ''; document.querySelectorAll('canvas').forEach((c) => { c.style.cursor = '' }) }
 export const getEdit = () => state
 export const useEdit = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => state)
 /** told of every change to the edit state (the editor's frame, to work out a little later whether anything's unsaved) */

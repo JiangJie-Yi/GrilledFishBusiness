@@ -2,7 +2,6 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { FIGURE_CURSOR, whoOver } from '@/scene/interact/hoverTip'
-import { cursorOf, setCursor, type CursorKind, type CursorSet } from '@/scene/interact/cursors'
 import { glowOff, glowOn } from '@/scene/interact/hoverGlow'
 
 const BOX = new THREE.BoxGeometry(1, 1, 1)
@@ -139,9 +138,8 @@ const FILTERED = new WeakMap<() => RootState, number>()
 export const FigureHit = memo(FigureHitImpl)
 function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor }: { title: () => string; hint?: () => string
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void
-  /** the pointer's own picture over them just now (item 624: the owner's hands; item 1672: one of the game's, scene/interact/cursors: `talk` over
-   * one a click does something with, `shake` over one nodding off), or none: the magnifier (only named) */
-  cursor?: () => CursorKind | null
+  /** the pointer's own picture over them just now (a CSS cursor, item 624: the owner's hands), or none: the plain one */
+  cursor?: () => string | null
   /** whether they can be picked up just now: the open hand over them, and they glow (the owner's), as the things in the room that can */
   grabbable?: () => boolean }) {
   const box = useRef<THREE.Mesh>(null)
@@ -164,7 +162,7 @@ function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor }: { titl
   const over = useMemo(() => {
     const w = whoOver(title, hint)
     if (!grabbable && !cursor) return w
-    let mine: CursorSet = ''
+    let mine = ''
     return {
       onPointerOver: (e: ThreeEvent<PointerEvent>) => {
         left.current = null
@@ -172,16 +170,16 @@ function FigureHitImpl({ title, hint, onPointerDown, grabbable, cursor }: { titl
         const el = e.nativeEvent?.target as HTMLElement | null
         // (their own pointer over them (item 624), else the grabbing hand where they can be taken up)
         const own = cursor?.() ?? null
-        if (own && el?.style) { setCursor(el, own); mine = own; FIGURE_CURSOR.cursor = mine }
+        if (own && el?.style) { el.style.cursor = own; mine = el.style.cursor; FIGURE_CURSOR.cursor = mine }
         if (!grabbable?.()) return
-        if (!own && el?.style) { setCursor(el, 'grab'); mine = 'grab'; FIGURE_CURSOR.cursor = mine }
+        if (!own && el?.style) { el.style.cursor = 'grab'; mine = 'grab'; FIGURE_CURSOR.cursor = mine }
         glowOn(e.eventObject.parent)
       },
       onPointerOut: (e: ThreeEvent<PointerEvent>) => {
         w.onPointerOut(e)
         if (GRABBING.on) { left.current = e.eventObject.parent; return }
         const el = e.nativeEvent?.target as HTMLElement | null
-        if (mine && cursorOf(el) === mine) setCursor(el, '')
+        if (el?.style && mine && el.style.cursor === mine) el.style.cursor = ''
         if (mine && FIGURE_CURSOR.cursor === mine) FIGURE_CURSOR.cursor = ''
         mine = ''
         glowOff(e.eventObject.parent)

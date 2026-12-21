@@ -21,7 +21,6 @@ import { basinStep, draining, overflowing, DRAIN_S, FILM } from '@/game/service/
 import { reflectStudio } from '@/scene/render/studio'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { tick } from '@/scene/kit/speed'
-import { setCursor } from '@/scene/interact/cursors'
 
 /**
  * The toilet rooms' live parts (blender/wc.py): the washlet that lifts its lid as someone comes in and flushes as they go (the water
@@ -1360,8 +1359,8 @@ export function WashstandLive({ who }: { who: Who }) {
         shrineDoor(cab.current.open)
         setTip({ title: '收納櫃', hint: cabSays() })
       }}
-        onPointerOver={(e) => { if (!onDoor(e.object) || getEdit().on) return; e.stopPropagation(); setCursor(document.body, 'point'); for (const d of parts.doors) glowOn(d); setTip({ title: '收納櫃', hint: cabSays() }) }}
-        onPointerOut={(e) => { if (!onDoor(e.object)) return; setCursor(document.body, ''); for (const d of parts.doors) glowOff(d); setTip(null) }}>
+        onPointerOver={(e) => { if (!onDoor(e.object) || getEdit().on) return; e.stopPropagation(); document.body.style.cursor = 'pointer'; for (const d of parts.doors) glowOn(d); setTip({ title: '收納櫃', hint: cabSays() }) }}
+        onPointerOut={(e) => { if (!onDoor(e.object)) return; document.body.style.cursor = ''; for (const d of parts.doors) glowOff(d); setTip(null) }}>
         <primitive object={parts.root} />
       </group>
       <primitive object={parts.mirror.glass} />

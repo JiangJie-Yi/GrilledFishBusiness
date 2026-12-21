@@ -5,7 +5,6 @@ import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
-import { lookOff, lookOn, setCursor } from '@/scene/interact/cursors'
 import { paused, tick } from '@/scene/kit/speed'
 import { SUPPLIES } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
@@ -137,17 +136,15 @@ const saysOf = (title: string, says: () => string, can: () => boolean, act: () =
       if (HOVER.paused) return
       aimTip(e)
       tip()
-      if (can() && !getEdit().on) setCursor(document.body, 'point')
-      else lookOn()
+      if (can() && !getEdit().on) document.body.style.cursor = 'pointer'
     },
-    onPointerOut: () => { if (HOVER.paused) return; setTip(null); lookOff(); setCursor(document.body, '') },
+    onPointerOut: () => { if (HOVER.paused) return; setTip(null); document.body.style.cursor = '' },
     onClick: (e: Ev) => {
       if (HOVER.paused || getEdit().on) return
       e.stopPropagation()
       if (!act()) return
       tip()
-      setCursor(document.body, '')
-      lookOn()
+      document.body.style.cursor = ''
     },
   }
 }

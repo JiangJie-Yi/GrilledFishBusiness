@@ -3,7 +3,6 @@
 import { useSyncExternalStore } from 'react'
 import type * as THREE from 'three'
 import { HOVER } from './hoverGlow'
-import { cursorOf, lookOff, lookOn, setCursor, type CursorSet } from './cursors'
 import { keep } from '@/game/system/hotKeep'
 
 /** `warn`: a no (no entry, can't be used): its hint in red; `who`: a person's name (dark glass, the name in the speakers' yellow) */
@@ -52,10 +51,9 @@ export const useTip = () => useSyncExternalStore((f) => { TIP_NOW.subs.add(f); r
 /** the pointer a person under it put up over them (scene/FigureHit; item 643): what's behind them, and the kitchen's own pointer set on
  * every move (Roasting), leave it be while it's still that one (the owner's hand over him asleep was put back to the plain arrow 13 ms after
  * it was set, on the next move). By what it is, not a flag: let go of one carried off the pointer, it's put back plain and theirs again */
-// (item 1672: the kind of pointer (scene/interact/cursors), not its CSS: an image-set may come back from the style spelt otherwise)
-export const FIGURE_CURSOR: { cursor: CursorSet } = { cursor: '' }
+export const FIGURE_CURSOR = { cursor: '' }
 /** whether the canvas's pointer is still the one a person put up over them */
-export const figureCursorOn = (el: HTMLElement | null) => !!el?.style && !!FIGURE_CURSOR.cursor && cursorOf(el) === FIGURE_CURSOR.cursor
+export const figureCursorOn = (el: HTMLElement | null) => !!el?.style && !!FIGURE_CURSOR.cursor && el.style.cursor === FIGURE_CURSOR.cursor
 /**
  * A person under the pointer (scene/FigureHit): their name tag; the pointer left the plain arrow (the owner's, 2026-11-12: whatever can only
  * be pointed at, not done anything with, keeps the default cursor: the staff and the customers can't be clicked (a customer was dragged to
@@ -68,15 +66,12 @@ export const whoOver = (title: () => string, hint: () => string = () => '') => (
     if (HOVER.paused) return
     aimTip(e)
     setTip({ title: title(), hint: hint(), who: true })
-    // (item 1672: only named, the magnifier; one who can be clicked or taken up has their own over it (scene/people/FigureHit))
-    lookOn()
   },
   onPointerOut: (e: { nativeEvent?: Event }) => {
     if (HOVER.paused) return
     if (TIP_NOW.tip?.who) setTip(null)
-    lookOff()
     const el = e.nativeEvent?.target as HTMLElement | null
-    if (cursorOf(el) === 'point') setCursor(el, '')
+    if (el?.style && el.style.cursor === 'pointer') el.style.cursor = ''
   },
 })
 /** whether it and everything it hangs from is shown (R3F points at hidden meshes too) */
@@ -96,10 +91,8 @@ export const shownOver = (title: string | (() => string), hint: string | (() => 
       aimTip(e)
       said = typeof title === 'function' ? title() : title
       setTip({ title: said, hint: typeof hint === 'function' ? hint() : hint })
-      // (item 1672: only named, the magnifier)
-      lookOn()
     },
-    onPointerOut: () => { if (!HOVER.paused && TIP_NOW.tip?.title === said) { setTip(null); lookOff() } },
+    onPointerOut: () => { if (!HOVER.paused && TIP_NOW.tip?.title === said) setTip(null) },
   }
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __tip?: typeof setTip }).__tip = setTip

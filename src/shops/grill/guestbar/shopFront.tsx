@@ -24,7 +24,6 @@ import { dryTile, wetTile } from './wetTiles'
 import { windNow } from './windNow'
 import { FLASH_HOLD, FLASH_NOW, lightningNow, strikeNow } from '@/scene/effects/lightning'
 import { thunderSound } from '@/shops/grill/sounds/restroomSound'
-import { setCursor } from '@/scene/interact/cursors'
 import { hookRender } from '@/scene/kit/sceneHook'
 
 /**
@@ -540,12 +539,12 @@ function GenkanDoorImpl() {
         onPointerOver={(e: ThreeEvent<PointerEvent>) => {
           if (getEdit().on) return
           e.stopPropagation()
-          setCursor(document.body, 'point')
+          document.body.style.cursor = 'pointer'
           glowOnly(leaves)
           aimTip(e)
           setTip({ title: DOOR_TIP, hint: doorHint(st.current.opening) })
         }}
-        onPointerOut={() => { glowLeave(leaves); setCursor(document.body, ''); setTip(null) }}
+        onPointerOut={() => { glowLeave(leaves); document.body.style.cursor = ''; setTip(null) }}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           if (getEdit().on) return
           e.stopPropagation()
