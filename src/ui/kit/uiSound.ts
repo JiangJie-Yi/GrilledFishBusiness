@@ -230,6 +230,30 @@ export function stampSound() {
 }
 
 /**
+ * (item 1812) Ebisu's blessing (ui/hud/BlessingCard): a run of little shrine bells as the water wells up; the bream breaking out of it, a splash
+ * with a plop under it, and a softer one as it dives back in
+ */
+export function blessingSound() {
+  const a = ctx()
+  if (!a) return
+  const t = a.currentTime
+  for (const [at, hz, vol, len] of [[0, 1568, 0.022, 0.7], [0.09, 1975.5, 0.022, 0.7], [0.18, 2349.3, 0.022, 0.8], [0.95, 2637, 0.026, 1.3], [1.06, 3136, 0.018, 1.2]] as const) bell(a, t + at, hz, vol, len)
+  for (const [at, vol, len] of [[0.52, 0.2, 0.5], [1.34, 0.13, 0.42]] as const) {
+    const n = Math.max(1, Math.floor(a.sampleRate * len)), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0)
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.min(1, i / (n * 0.04)) * (1 - i / n) ** 2.4
+    const src = a.createBufferSource(); src.buffer = buf
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7
+    f.frequency.setValueAtTime(2600, t + at); f.frequency.exponentialRampToValueAtTime(800, t + at + len)
+    const g = a.createGain(); g.gain.value = vol
+    src.connect(f).connect(g).connect(a.destination); src.start(t + at)
+    const o = a.createOscillator(), og = a.createGain()
+    o.type = 'sine'; o.frequency.setValueAtTime(420, t + at); o.frequency.exponentialRampToValueAtTime(150, t + at + 0.1)
+    og.gain.setValueAtTime(0, t + at); og.gain.linearRampToValueAtTime(vol * 0.5, t + at + 0.008); og.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.16)
+    o.connect(og).connect(a.destination); o.start(t + at); o.stop(t + at + 0.18)
+  }
+}
+
+/**
  * Stock bought in (item 320, the owner's: 補貨 heard): two cardboard boxes set down one on the other, a dull thump and a lighter one after
  */
 export function boxesSound() {

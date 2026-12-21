@@ -6,7 +6,7 @@ import { tl } from '@/data/i18n'
 import { DISHES } from '@/data/menu'
 import { fullHouse } from '@/game/money/fullHouse'
 import { GRILL_SEATS } from '@/shops/grill/bar'
-import { stampSound } from '@/ui/kit/uiSound'
+import { blessingSound, stampSound } from '@/ui/kit/uiSound'
 import { onStampUp, stampHouse } from '@/ui/kit/stampStore'
 import { stampLine } from '@/ui/hud/crowdWords'
 import type { ChatCore } from '@/app/core/chat'
@@ -73,7 +73,8 @@ export function useChatLog(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   }, [guestsBy, active, ai])
   // (item 1775: as each card comes up (the full house's, a buff's come on): the drum and the bell, and the owner's word in the log)
   useEffect(() => onStampUp((s) => {
-    stampSound()
+    if (s.kind === 'buff' && s.buff === 'blessed') blessingSound()
+    else stampSound()
     talk('owner', stampLine(s, langRef.current))
   }), [talk, langRef])
   return { chatEl, onChatScroll, onGoal }

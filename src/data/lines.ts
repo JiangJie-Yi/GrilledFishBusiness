@@ -181,12 +181,14 @@ const ZH = {
   buffOn: {
     stars: '口碑傳開了，客人會變多！',
     streak: '連續達標，人氣越來越旺！',
-    blessed: '神明保佑，生意興隆！',
+    blessed: '惠比壽的祝福，生意興隆！',
     music: '音樂一放，客人也多了！',
     crew: '人手到齊，能多招呼幾位了！',
     menu: '菜單夠豐富，客人有得挑了！',
     busyDay: '今天是熱鬧日子，客人會多！',
   },
+  // (item 1812) the shrine's sake offered: a line for each of its three cards
+  blessOn: ['惠比壽的祝福！鯛魚跳出水面，今晚大豐收！', '惠比壽的祝福！福氣跳進店裡，客人多點一道！', '惠比壽的祝福！魚兒成雙跳起來，生意興隆！'],
   luckOn: (names: string) => `開門大吉！${names}，今晚會很旺！`,
 
   // 結帳與離店
@@ -381,12 +383,13 @@ const JA: typeof ZH = {
   buffOn: {
     stars: '評判が広まって、お客さんが増えるぞ！',
     streak: '連続達成、勢いに乗ってきた！',
-    blessed: 'ご加護をいただいた、商売繁盛！',
+    blessed: '恵比寿様のご加護で、商売繁盛！',
     music: '音楽につられて、お客さんが増えてきた！',
     crew: '全員揃った、どんどん入ってもらおう！',
     menu: '品書きが揃って、選び放題だ！',
     busyDay: '今日は賑わいの日、お客さんが多いぞ！',
   },
+  blessOn: ['恵比寿様のご加護！鯛が跳ねて、今夜は大漁だ！', '恵比寿様のご加護！福が跳んできて、もう一品だ！', '恵比寿様のご加護！めでたい魚が二匹、商売繁盛！'],
   luckOn: (names: string) => `幸先がいいぞ！${names}、今夜は繁盛だ！`,
 
   // 会計と退店
@@ -571,12 +574,13 @@ const EN: typeof ZH = {
   buffOn: {
     stars: "Word's got round: more are coming in!",
     streak: "Another target met: we're on a roll!",
-    blessed: 'Blessed: may business boom!',
+    blessed: "Ebisu's blessing: may business boom!",
     music: "The music's drawing them in!",
     crew: 'A full crew: we can take more in!',
     menu: 'A full menu: something for everyone!',
     busyDay: 'A busy day: here they come!',
   },
+  blessOn: ["Ebisu's blessing! The bream leaps: a big catch tonight!", "Ebisu's blessing! Luck leaps in: one dish more each!", "Ebisu's blessing! Two fish leap: may business boom!"],
   luckOn: (names: string) => `A lucky start: ${names}!`,
 
   // Checkout & Departure

@@ -6,14 +6,15 @@ import { keep } from '@/game/system/hotKeep'
 import { NO_STAMPS, buffStamps, queueAt, type Stamp } from '@/game/guests/buffStamps'
 import type { FlowKind } from '@/game/guests/flow'
 
-/** a card in the queue: what it's for, and its own number (drawn anew for each) */
-export type StampUp = Stamp & { key: number }
+/** a card in the queue: what it's for, its own number (drawn anew for each), and (item 1812) how many of the shrine's blessings came before it
+ * (its picture and its words take turns) */
+export type StampUp = Stamp & { key: number; nth: number }
 // (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever was
 // told by the copy before hearing nothing more, and the day's buffs stamped again)
-const STAMPS = keep(import.meta.hot, 'stamps', { queue: [] as StampUp[], seq: 0, book: NO_STAMPS, subs: new Set<() => void>(), up: new Set<(s: StampUp) => void>() })
+const STAMPS = keep(import.meta.hot, 'stamps', { queue: [] as StampUp[], seq: 0, blessings: 0, book: NO_STAMPS, subs: new Set<() => void>(), up: new Set<(s: StampUp) => void>() })
 
 const push = (s: Stamp) => {
-  const card: StampUp = { ...s, key: ++STAMPS.seq }
+  const card: StampUp = { ...s, key: ++STAMPS.seq, nth: s.kind === 'buff' && s.buff === 'blessed' ? STAMPS.blessings++ : 0 }
   const at = queueAt(STAMPS.queue, card)
   STAMPS.queue = [...STAMPS.queue.slice(0, at), card, ...STAMPS.queue.slice(at)]
   if (at === 0) STAMPS.up.forEach((f) => f(card))
