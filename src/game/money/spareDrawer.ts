@@ -99,9 +99,19 @@ export function doKeyStep(s: StandLocks, step: KeyStep): StandLocks {
 }
 
 /** the key and the drawers as they go: what they are (`now`), what's wanted, whether the ring's held (item 1637), the step being done and
- * how far into it (s); (item 1639) `ready`, the drawer kept unlocked with the key in it through the shift (nextKeyStep) */
-export type KeyRun = { now: StandLocks; want: DrawerWant; hand: boolean; step: KeyStep | null; t: number; ready: DrawerWant }
-export const newKeyRun = (): KeyRun => ({ now: LOCKS_START, want: null, hand: false, step: null, t: 0, ready: null })
+ * how far into it (s); (item 1639) `ready`, the drawer kept unlocked with the key in it through the shift (nextKeyStep); (item 1813) `home`,
+ * the player's had the ring back: it stays on its hook but for what the cashier fetches it for herself, till her shift's done (keepReady) */
+export type KeyRun = { now: StandLocks; want: DrawerWant; hand: boolean; step: KeyStep | null; t: number; ready: DrawerWant; home?: boolean }
+export const newKeyRun = (): KeyRun => ({ now: LOCKS_START, want: null, hand: false, step: null, t: 0, ready: null, home: false })
+/**
+ * (item 1639) The drawer to be kept unlocked through the shift as things are this frame (null: none), asked every frame. (Item 1813, the
+ * owner's 「key我拿不會去」, the ring in the coins' lock: it was put to `ready` straight, every frame, so the ring dragged away and let go was
+ * on its hook for one frame and off to the lock again by itself) not while the player's had the ring back; that's over with her shift.
+ */
+export function keepReady(r: KeyRun, k: DrawerWant) {
+  if (k === null) r.home = false
+  r.ready = r.home ? null : k
+}
 
 /**
  * The run moved on by `dt` s: the step being done carried on, and done once its time's up; then the next begun, if there's one to do. The
@@ -137,8 +147,15 @@ export function runKeys(r: KeyRun, dt: number, home: (k: 0 | 1) => boolean): Key
 export function holdKey(r: KeyRun) {
   r.hand = true
   r.want = null
-  // (item 1639: the player's taken the key; it isn't sent back to the coins' lock by itself till the cashier opens it again)
+  // (item 1639: the player's taken the key; it isn't sent back to the coins' lock by itself (item 1813: `home`, kept so by keepReady))
   r.ready = null
+  r.home = true
+}
+/** (item 1813) a click on the ring hanging from a lock: its drawer shut and locked, the ring back on its hook, and left there */
+export function hangKey(r: KeyRun) {
+  r.want = null
+  r.ready = null
+  r.home = true
 }
 /** let go of: back onto its hook from wherever it's got to in the hand (one left in a lock stays there, its drawer open) */
 export function letGoKey(r: KeyRun) { r.hand = false }
@@ -157,10 +174,12 @@ export function touchLock(r: KeyRun, k: 0 | 1): boolean {
 /**
  * A click on drawer k (or its lock, or the ring hanging from it): open, or opening, it's shut and locked again and the key put back on its
  * hook ('shut'); locked with its key elsewhere, nothing's sent for any more, it only rattles: the key has to be brought to it ('locked');
- * already on its way shut, nothing ('busy').
+ * already on its way shut, nothing ('busy'). (Item 1813) unlocked with its key in it (the coins', through the shift), it's just pulled open
+ * ('open'): a click on it did nothing.
  */
-export function clickDrawer(r: KeyRun, k: 0 | 1): 'shut' | 'locked' | 'busy' {
+export function clickDrawer(r: KeyRun, k: 0 | 1): 'shut' | 'locked' | 'busy' | 'open' {
   if (r.want === k) { r.want = null; return 'shut' }
+  if (r.ready === k && r.now.key === k && !r.step && !r.now.drawers[k].out && !r.now.drawers[k].locked) { r.want = k; return 'open' }
   if (r.now.key === k || r.now.drawers[k].out) return 'busy'
   return 'locked'
 }

@@ -3,7 +3,7 @@
 // 第 1637 項，店主：「這個鑰匙的用法，應是用拖曳的方式。」「像是拖曳老闆或貓那樣」「接觸到物件在觸發」：玩家按住老闆的鑰匙圈拖著走，鑰匙碰到鎖才插進去開鎖；點鎖著的抽屜不再自己飛過去
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { clickDrawer, doKeyStep, feelLocks, grabFor, holdKey, KEY_GLIDE, KEY_NEAR, KEY_STEP_S, KEY_TOUCH, keyAim, keyPathAt, keyWayPoints, letGoKey, LOCKS_START, nearFor, newKeyFeel, newKeyRun,
+import { clickDrawer, doKeyStep, feelLocks, grabFor, hangKey, holdKey, keepReady, KEY_GLIDE, KEY_NEAR, KEY_STEP_S, KEY_TOUCH, keyAim, keyPathAt, keyWayPoints, letGoKey, LOCKS_START, nearFor, newKeyFeel, newKeyRun,
   nextKeyStep, runKeys, touchLock, type DrawerWant, type FrontBox, type KeyRun, type KeyStep, type StandBox, type StandLocks } from '@/game/money/spareDrawer'
 
 /** a step as it's written in the scenarios: what's done, and to which drawer (or from which to which) */
@@ -240,6 +240,58 @@ feature('老闆的鑰匙圈用拖的（第 1637 項）', () => {
     given('左邊的抽屜開著，鑰匙圈掛在它的鎖上', () => { w.r = held(); touchLock(w.r, 0); watch(w.r, 1) })
     when('點左邊的抽屜', () => { w.said = clickDrawer(w.r, 0); w.began = watch(w.r, 2) })
     then('推回、上鎖、掛回去', () => { expect(w.said).toBe('shut'); expect(w.began).toEqual(['push 0', 'lock 0', 'hang 0']); expect(w.r.now).toEqual(LOCKS_START) })
+  })
+  // (第 1813 項，店主：「key我拿不會去，檢查一下」：掌櫃值班時鑰匙插在右邊抽屜的鎖上，拖下來一放手又自己插回去)
+  /** the cashier in her chair all through: asked every frame whether the coins' drawer's to be kept unlocked, as TillDesk does */
+  const shift = (r: KeyRun, secs: number, on = true) => {
+    const began: string[] = []
+    let last = r.step
+    for (let f = 0; f < Math.round(secs * 60); f++) {
+      keepReady(r, on ? 1 : null)
+      const b = runKeys(r, 1 / 60, (k) => !r.now.drawers[k].out)
+      if (b && b !== last) began.push(named(b))
+      if (r.step && r.step !== b && r.step !== last) began.push(named(r.step))
+      last = r.step
+    }
+    return began
+  }
+  const onShift = () => { const r = newKeyRun(); shift(r, 2); return r }
+  scenario('掌櫃值班、鑰匙插在右邊沒上鎖：把鑰匙圈拖下來放手，就掛回掛鉤，不會又自己插回去', ({ given, when, then, and }) => {
+    const w = {} as { r: KeyRun; began: string[] }
+    given('掌櫃坐著，右邊的抽屜沒上鎖、鑰匙插在上面', () => {
+      w.r = onShift()
+      expect(w.r.now).toEqual({ drawers: [{ out: false, locked: true }, { out: false, locked: false }], key: 1 })
+    })
+    when('按住鑰匙圈拖走，一秒後放手，等五秒', () => { holdKey(w.r); w.began = shift(w.r, 1); letGoKey(w.r); w.began.push(...shift(w.r, 5)) })
+    then('上鎖、拔出來、掛回去，留在掛鉤上', () => { expect(w.began).toEqual(['lock 1', 'draw 1', 'stow']); expect(w.r.now).toEqual(LOCKS_START) })
+    and('掌櫃要換零錢時自己拿去開，換完鎖好、掛回掛鉤', () => {
+      w.r.want = 1
+      expect(shift(w.r, 2)).toEqual(['fetch 1', 'unlock 1', 'pull 1'])
+      w.r.want = null
+      expect(shift(w.r, 3)).toEqual(['push 1', 'lock 1', 'hang 1'])
+      expect(w.r.now).toEqual(LOCKS_START)
+    })
+    and('她下班、隔天再上班，照常把右邊打開、鑰匙插著', () => {
+      expect(shift(w.r, 1, false)).toEqual([])
+      expect(shift(w.r, 2)).toEqual(['fetch 1', 'unlock 1'])
+    })
+  })
+  scenario('點一下插在鎖上的鑰匙圈：鎖好抽屜、掛回掛鉤，留在那裡', ({ given, when, then }) => {
+    const w = {} as { r: KeyRun; began: string[] }
+    given('掌櫃值班，鑰匙插在右邊', () => { w.r = onShift() })
+    when('點一下鑰匙圈，等五秒', () => { hangKey(w.r); w.began = shift(w.r, 5) })
+    then('上鎖、掛回去', () => { expect(w.began).toEqual(['lock 1', 'hang 1']); expect(w.r.now).toEqual(LOCKS_START) })
+  })
+  scenario('沒上鎖的右邊抽屜點一下就拉開，再點一下推回去，鑰匙留著給掌櫃用', ({ given, when, then, and }) => {
+    const w = {} as { r: KeyRun; began: string[] }
+    given('掌櫃值班，鑰匙插在右邊', () => { w.r = onShift() })
+    when('點一下抽屜', () => { expect(clickDrawer(w.r, 1)).toBe('open'); w.began = shift(w.r, 1) })
+    then('拉開', () => { expect(w.began).toEqual(['pull 1']); expect(w.r.now.drawers[1].out).toBe(true) })
+    and('再點一下：推回去，沒上鎖', () => {
+      expect(clickDrawer(w.r, 1)).toBe('shut')
+      expect(shift(w.r, 2)).toEqual(['push 1'])
+      expect(w.r.now).toEqual({ drawers: [{ out: false, locked: true }, { out: false, locked: false }], key: 1 })
+    })
   })
   scenario('鑰匙圈拿在手上時收銀員要抽屜：等放開、掛回去，再照常拿去開', ({ given, when, then, and }) => {
     const w = {} as { r: KeyRun; began: string[] }

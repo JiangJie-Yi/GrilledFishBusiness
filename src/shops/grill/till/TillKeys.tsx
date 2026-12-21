@@ -10,7 +10,7 @@ import { GRABBING } from '@/scene/people/FigureHit'
 import { glyphCursor } from '@/ui/art/glyphs'
 import { tipOver } from '@/shops/grill/bar'
 import { feelLocks, grabFor, KEY_GLIDE, KEY_NEAR, KEY_STEP_S, keyAim, keyPathAt, keyWayPoints, nearFor, newKeyFeel, type KeyFeel, type KeyStep } from '@/game/money/spareDrawer'
-import { clickStandDrawer, holdRing, justDragged, KEY_RUN, letGoRing, nearWords, RING_DRAG, STAND, touchRingLock } from './standKey'
+import { hangRing, holdRing, justDragged, KEY_RUN, letGoRing, nearWords, RING_DRAG, STAND, touchRingLock } from './standKey'
 import { keyInSound, keysSound } from './tillSounds'
 
 /**
@@ -483,7 +483,7 @@ function keepClear(R: Ring, hy: number, hz: number, front: number) {
 
 /** what's said of the ring: on its hook, in a lock, in the hand, or on its way (each made once) */
 const RING_HOME = { title: '老闆的鑰匙圈', hint: '抽屜的鑰匙也在上面｜按住拖到抽屜的鎖上開鎖' }
-const RING_IN = { title: '老闆的鑰匙圈', hint: '插在抽屜的鎖上｜按住拖走，抽屜會關上鎖好' }
+const RING_IN = { title: '老闆的鑰匙圈', hint: '插在抽屜的鎖上｜點一下或拖走：鎖好抽屜、掛回原位' }
 const RING_HELD = { title: '老闆的鑰匙圈', hint: '碰到抽屜的鎖孔就會開鎖｜放開就掛回原位' }
 const RING_COMING = { title: '老闆的鑰匙圈', hint: '抽屜關上、上鎖，鑰匙才拔得出來' }
 const RING_GOING = { title: '老闆的鑰匙圈', hint: '' }
@@ -890,8 +890,8 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
         e.stopPropagation()
         if (justDragged()) return
         const k = KEY_RUN.now.key
-        // (in a lock: its drawer shut and locked, the ring back on its hook by itself)
-        if (typeof k === 'number') { if (!KEY_RUN.step) clickStandDrawer(k) }
+        // (in a lock: its drawer shut and locked, the ring back on its hook by itself, and left there (item 1813))
+        if (typeof k === 'number') { if (!KEY_RUN.step) hangRing() }
         else if (k === 'ring' && !KEY_RUN.step) {
           R.v += KNOCK_CLICK
           R.settled = false
