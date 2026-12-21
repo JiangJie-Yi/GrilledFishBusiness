@@ -120,6 +120,9 @@ export const SHOP_MIDDLE: [number, number, number] = (() => {
  * scene/interact/orbitGuard's nearOver): kept over the plot's ground instead (1.86 under the floor), the wheel all the way in on the
  * overview stood it 0.75 under the boards, the picture their underside */
 export const SHOP_FLOOR_Y = 0
+/** (item 1758) and where it is, from above: its middle, how far round it's turned (the plot's edges' way, SHOP_OUTLINE's corners), half its
+ * length either way, out to the walls' (their tops in SHOP_OUTLINE) and the entrance's front: past it the street and the yard, no floor over them */
+export const SHOP_FLOOR = { x: -0.38, z: 0.04, turn: 0.941, half: [6.34, 9.26] } as const
 /** the room the free view leaves round the shop: shares of the stage's half width either side, and of its half height above (the shop's
  * sign over the top left corner) and below (item 1515: 6% below, as the owner's picture has it); and the shop a hair left of the middle,
  * 2.4% of the half width (item 1515: as in the owner's picture, set by hand, 23 px at 1920; dead in the middle the two laid over each other
