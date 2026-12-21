@@ -74,20 +74,20 @@ feature('外帶的菜裝在哪個盒子', () => {
 })
 
 // (item 1783, the owner's 「free_japanese_bento_box___3d_food_model.glb 外帶便當盒，可以拿來用」)
-/** about how big each lies in the set bento at the takeaway's size, the box's units (Roasting measures each kind's in the game:
- * tests/e2e/_box1783.mjs prints them) */
-const SIZE: Record<string, LieSize> = {
-  Onigiri: { len: 0.097, wid: 0.103, hi: 0.05 },
-  Saury: { len: 0.436, wid: 0.085, hi: 0.055 },
-  Mackerel: { len: 0.39, wid: 0.122, hi: 0.084 },
-  Salmon: { len: 0.123, wid: 0.07, hi: 0.043 },
-  Yakitori: { len: 0.167, wid: 0.055, hi: 0.05 },
-  PorkBelly: { len: 0.14, wid: 0.05, hi: 0.04 },
-  Shishito: { len: 0.221, wid: 0.155, hi: 0.056 },
-  KingOyster: { len: 0.193, wid: 0.131, hi: 0.05 },
-  Potato: { len: 0.133, wid: 0.079, hi: 0.053 },
-  Eggplant: { len: 0.144, wid: 0.04, hi: 0.022 },
+/** how big each grilled kind lies in the set bento at the takeaway's size, in mm of the box's units: how long along it, how wide across it,
+ * how high (laid as Roasting's setLie lays them: a skewer straight along the bento and on its flattest side, a rice ball on its side; worked
+ * out from the model, and the same as the game measures) */
+const LIES: Record<string, [number, number, number]> = {
+  Onigiri: [104, 98, 50], Saury: [438, 83, 52], Mackerel: [391, 114, 80], Aji: [321, 103, 63], Iwashi: [233, 71, 47],
+  Shishamo: [222, 40, 31], Salmon: [124, 71, 43], Hokke: [224, 86, 33], Buri: [124, 76, 46], Gindara: [112, 69, 54],
+  Nodoguro: [306, 156, 82], ExtraFish: [356, 128, 80], Squid: [422, 122, 52], Scallop: [163, 52, 38], ShrimpSkewer: [388, 87, 75],
+  Yakitori: [170, 37, 35], PorkBelly: [142, 44, 29], Sausage: [122, 47, 40], Shishito: [223, 151, 50], KingOyster: [193, 128, 25],
+  GrilledShiitake: [315, 97, 56], GrilledCorn: [202, 57, 57], Asparagus: [95, 154, 20], Okra: [217, 163, 44], Negi: [166, 42, 23],
+  Onion: [82, 94, 20], Carrot: [164, 31, 20], Cucumber: [160, 27, 22], Gobo: [126, 77, 24], Daikon: [63, 63, 24],
+  Tomato: [116, 40, 40], Eggplant: [145, 41, 22], Piman: [168, 52, 37], Paprika: [169, 51, 41], Potato: [111, 70, 53],
+  SweetPotato: [189, 60, 65], BloodCake: [79, 43, 36], NetMochi: [60, 43, 21],
 }
+const SIZE: Record<string, LieSize> = Object.fromEntries(Object.entries(LIES).map(([id, [len, wid, hi]]) => [id, { len: len / 1000, wid: wid / 1000, hi: hi / 1000 }]))
 const sizeOf = (id: string) => SIZE[id]
 
 feature('有飯的套餐外帶裝分格便當', () => {
@@ -131,6 +131,17 @@ feature('有飯的套餐外帶裝分格便當', () => {
     but('格子夠、但菜太大放不下（兩條整魚擺不進一條長格）也放杉木折箱', () => {
       expect(setFits(['Onigiri', 'Saury', 'Mackerel'], sizeOf)).toBe(false)
       expect(setFits(['Onigiri', 'Yakitori', 'PorkBelly'], sizeOf)).toBe(true)
+    })
+  })
+
+  scenario('菜單上每一種烤物，只要有飯有主菜，都裝得進分格便當', ({ then, and }) => {
+    const mains = Object.keys(SIZE).filter((id) => setCellOf(id) === 'main'), sides = Object.keys(SIZE).filter((id) => setCellOf(id) === 'side')
+    then('飯糰配任何一種魚或肉都放得下', () => { for (const m of mains) expect(setFits(['Onigiri', m], sizeOf), m).toBe(true) })
+    and('再加任何一樣蔬菜也放得下', () => { for (const m of mains) for (const v of sides) expect(setFits(['Onigiri', m, v], sizeOf), `${m} ${v}`).toBe(true) })
+    and('配兩樣蔬菜的定食，百份裡有九十五份以上放得下（放不下的整份進杉木折箱）', () => {
+      let all = 0, fits = 0
+      for (const m of mains) sides.forEach((a, i) => { for (const b of sides.slice(i + 1)) { all++; if (setFits(['Onigiri', m, a, b], sizeOf)) fits++ } })
+      expect(fits / all).toBeGreaterThan(0.95)
     })
   })
 

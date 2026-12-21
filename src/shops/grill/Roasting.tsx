@@ -257,46 +257,71 @@ function servedLie(p: Piece, q: THREE.Quaternion): boolean {
 /** (item 1783) each kind's food as it lies in the set bento at the takeaway's size, its portions' own sizes taken out (Dish's jitter): what
  * an order's cells are planned by (game/guests/takeoutPack's setPlan), measured from one of its kind the first time it's asked for */
 const SET_SIZE = new Map<string, LieSize>()
-/** (item 1783) setLieBox's: a piece's food as it lies in its box, about its own origin: along the box (-LAY), up and across it (ALONG), each
- * way its least and its most */
+/** (item 1783) lieBox's: a piece's food as it lies in the set bento, about its own origin: along the box (-LAY), up and across it (ALONG),
+ * each way its least and its most */
 const SB = [0, 0, 0, 0, 0, 0]
 const SB_S = new THREE.Vector3()
-const SET_Q = new THREE.Quaternion()
-/** (item 1783) a rice ball on its side in the set bento: turned a quarter about the way it lies (its top to the bento's back, a face up) */
-const SIDE_Q = new THREE.Quaternion().setFromAxisAngle(LAY.clone().normalize(), Math.PI / 2)
+const SET_Q = new THREE.Quaternion(), LIE_Q = new THREE.Quaternion()
+const LAY_N = LAY.clone().normalize(), LAY_BACK = LAY_N.clone().negate()
+/** (item 1783) a rice ball on its side in the set bento: turned a quarter about the way it lies, a face up, then a quarter on the spot (its top
+ * to the bento's back, its seaweed toward its front) */
+const SIDE_Q = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2).multiply(new THREE.Quaternion().setFromAxisAngle(LAY_N, Math.PI / 2))
 /** (item 1783) how high over its cell's floor a piece's origin is put for its food's underside to come down on it: Roasting's resting has a
  * takeaway's lowest point 37 mm under where it's put (its face 4 cm under, 3 mm over that), and it comes down a millimetre over the floor */
 const SET_REST = 0.038
 /** (item 1783, dev) how each piece was laid in its set bento, for the probes: its place, how big, its origin off its place */
 const SET_LAID = new Map<string, { id: string; cell: string; x: number; z: number; c: number; box: number[] | null }>()
+/** (item 1783) every point of a piece's food, turned as it lies (lieOut): along the box, up, across it, one after another; kept, grown when
+ * a kind has more of them */
+let LIE_PTS = new Float32Array(6144)
 /**
- * (item 1783) how a piece's food lies in its takeaway box turned `q`, at its node's size `scale` times `k`, about its own origin (SB), from
- * its food's every vertex drawn, as servedLie measures it for a plate (its origin at its stick's end, up to 9 cm off its food's middle; its
- * iron skewer is drawn out once it's down, so isn't counted). False with nothing of it drawn
+ * (item 1783) a piece's food as it lies in its takeaway box turned `q`, at its node's size `scale` times `k`, about its own origin: its
+ * every vertex drawn into LIE_PTS, as servedLie takes them for a plate (its origin at its stick's end, up to 9 cm off its food's middle; its
+ * iron skewer is drawn out once it's down, so isn't counted; nor a potato's foil being opened, which swells and falls away); how many
  */
-function setLieBox(p: Piece, q: THREE.Quaternion, scale: THREE.Vector3, k: number): boolean {
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity
+function lieOut(p: Piece, q: THREE.Quaternion, scale: THREE.Vector3, k: number): number {
+  let n = 0
   p.node.updateWorldMatrix(true, true)
   FIT_INV.copy(p.node.matrixWorld).invert()
   SB_S.copy(scale).multiplyScalar(k)
   for (const m of p.food) {
     const pos = m.visible ? (m.geometry?.attributes?.position as THREE.BufferAttribute | undefined) : undefined
     if (!pos) continue
+    const show = p.mats.find((mt) => mt.mesh === m)?.show
+    if (show === 'open' || (show === 'closed' && p.unwrapped)) continue
+    if (LIE_PTS.length < (n + pos.count) * 3) { const more = new Float32Array((n + pos.count) * 6); more.set(LIE_PTS); LIE_PTS = more }
     FIT_M.multiplyMatrices(FIT_INV, m.matrixWorld)
-    for (let i = 0; i < pos.count; i++) {
+    for (let i = 0; i < pos.count; i++, n++) {
       LIE_V.fromBufferAttribute(pos, i).applyMatrix4(FIT_M).multiply(SB_S).applyQuaternion(q)
-      const x = -LIE_V.dot(LAY), y = LIE_V.y, z = LIE_V.dot(ALONG)
-      if (x < x0) x0 = x
-      if (x > x1) x1 = x
-      if (y < y0) y0 = y
-      if (y > y1) y1 = y
-      if (z < z0) z0 = z
-      if (z > z1) z1 = z
+      LIE_PTS[n * 3] = -LIE_V.dot(LAY); LIE_PTS[n * 3 + 1] = LIE_V.y; LIE_PTS[n * 3 + 2] = LIE_V.dot(ALONG)
     }
   }
-  if (x0 === Infinity) return false
+  return n
+}
+/** (item 1783) the box round lieOut's `n` points turned `a` about the way they lie (LAY), into SB; how high it is */
+function lieBox(n: number, a: number): number {
+  const c = Math.cos(a), s = Math.sin(a)
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity
+  for (let i = 0; i < n * 3; i += 3) {
+    const x = LIE_PTS[i], up = LIE_PTS[i + 1], over = LIE_PTS[i + 2], y = up * c + over * s, z = over * c - up * s
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+    if (z < z0) z0 = z
+    if (z > z1) z1 = z
+  }
   SB[0] = x0; SB[1] = x1; SB[2] = y0; SB[3] = y1; SB[4] = z0; SB[5] = z1
-  return true
+  return y1 - y0
+}
+/** (item 1783) how far a skewer lieOut has laid level is turned about its rod to lie flat, as it would rolled off the tongs: where it's the
+ * lowest, a quarter turn either way at the most (a lie 4 mm lower worth a radian's turn: a round one stays as it was) */
+function settleTurn(n: number): number {
+  let best = 0, low = Infinity
+  const at = (a: number) => { const cost = lieBox(n, a) + 0.004 * Math.abs(a); if (cost < low) { low = cost; best = a } }
+  for (let i = -9; i <= 9; i++) at((i * Math.PI) / 18)
+  for (const d of [0.09, 0.045, 0.02]) { const c = best; at(c - d); at(c + d) }
+  return best
 }
 /** the model's own heaps of charcoal, never shown (the bed is the sticks thrown on it) */
 const HEAP_NAMES = ['Charcoal', 'BinchotanHeap']
@@ -773,23 +798,38 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     return out.copy(p.homeQ0).premultiply(turn)
   }
 
-  /** (item 1783) how a piece lies in the set bento: as in any box (flatQ), a rice ball on its side (standing, it was a fifth taller than the
-   * room under the lid) */
-  const setLieQ = (p: Piece, out: THREE.Quaternion) => {
+  /** (item 1783) how a piece lies in the set bento at its node's size `scale` times `k`: as in any box (flatQ), but a rice ball on its side
+   * (standing, it was a fifth taller than the room under the lid), and a skewer straight along it and flat: each leans its own way over the
+   * fire and is made turned a little about its stick (Dish's jitter), so laid by flatQ alone its rod was up to 9 degrees off the box's
+   * length and a shiitake's caps stood 88 mm up one time and 68 the next (its set in the cedar box for it), an asparagus on its edge, 144:
+   * its rod brought in line with the box, then turned about it to where its food lies flattest. Its turn in `out`, its food's extents so in
+   * SB; false with nothing of it drawn */
+  const setLie = (p: Piece, out: THREE.Quaternion, scale: THREE.Vector3, k: number): boolean => {
     flatQ(p, out, LAY)
+    const rod = p.sticks[0]?.userData.rodOut as THREE.Vector3 | undefined
     if (setCellOf(p.id) === 'rice') out.premultiply(SIDE_Q)
-    return out
+    else if (rod) {
+      LIE_V.copy(rod).multiply(scale).applyQuaternion(out).normalize()
+      out.premultiply(LIE_Q.setFromUnitVectors(LIE_V, LIE_V.dot(LAY_N) < 0 ? LAY_BACK : LAY_N))
+    }
+    const n = lieOut(p, out, scale, k)
+    if (!n) return false
+    const a = rod ? settleTurn(n) : 0
+    if (a) out.premultiply(LIE_Q.setFromAxisAngle(LAY_N, a))
+    lieBox(n, a)
+    return true
   }
   /** (item 1783) a kind's food as it lies in the set bento (SET_SIZE), measured once from one of its portions at its model's own size (Dish's
    * jitter left out: the copy it was made from, as authored) and the takeaway's */
   const setSizeOf = (id: string): LieSize | undefined => {
     const known = SET_SIZE.get(id)
     if (known) return known
-    const p = pieces.current.find((q) => q.id === id && q.food.length > 0)
+    // (whole: not one being eaten, nor one laid out off its stick on a customer's plate (plateLay))
+    const p = pieces.current.find((q) => q.id === id && q.food.length > 0 && q.container !== 'bar' && q.eat === 0 && !q.stickOnly)
     if (!p) return undefined
     const own = (pieces.current.find((q) => q.id === id && q.copy === 0)?.node.userData.authoredScale as THREE.Vector3 | undefined)
       ?? (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? ONE
-    if (!setLieBox(p, setLieQ(p, SET_Q), own, BAR_FOOD_SCALE * TAKEOUT_FOOD)) return undefined
+    if (!setLie(p, SET_Q, own, BAR_FOOD_SCALE * TAKEOUT_FOOD)) return undefined
     const size = { len: SB[1] - SB[0], wid: SB[5] - SB[4], hi: SB[3] - SB[2] }
     SET_SIZE.set(id, size)
     return size
@@ -1550,10 +1590,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         }
         const pl = mine[k], cell = SET_TRAY[pl.cell]
         p.spotK = k
-        setLieQ(p, p.toQ)
         const char = 1 - 0.08 * THREE.MathUtils.smoothstep(p.progress / (roast.times[p.id] ?? 1), 1.8, CHAR_FULL)
-        const home = (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? ONE
-        const lies = setLieBox(p, p.toQ, home, BAR_FOOD_SCALE * TAKEOUT_FOOD * char)
+        const home = (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? ONE, k1 = BAR_FOOD_SCALE * TAKEOUT_FOOD * char
+        const lies = setLie(p, p.toQ, home, k1)
         const c = lies ? THREE.MathUtils.clamp(Math.min(pl.along / (SB[1] - SB[0]), pl.across / (SB[5] - SB[4]), cell.room / (SB[3] - SB[2])), SET_CROWD_LEAST, 1) : pl.k
         p.crowd = c
         const ox = pl.x - (lies ? (c * (SB[0] + SB[1])) / 2 : 0), oz = SET_Z + pl.z - (lies ? (c * (SB[4] + SB[5])) / 2 : 0)
@@ -5894,7 +5933,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   })
 
   const byKey = (key: string) => pieces.current.find((p) => p.key === key)
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __pieces: pieces, __collect: collect, __moved: moved, __servedFit: SERVED_FIT_BY_ID, __servedLie: SERVED_LIE_BY_KEY, __setLaid: SET_LAID, __setSize: SET_SIZE, __platingFrame: PLATING_FRAME,
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __pieces: pieces, __collect: collect, __moved: moved, __servedFit: SERVED_FIT_BY_ID, __servedLie: SERVED_LIE_BY_KEY, __setLaid: SET_LAID, __setSize: SET_SIZE, __setSizeOf: setSizeOf, __platingFrame: PLATING_FRAME,
     __table: () => containerKeys().map((k) => ({ k, at: containerAt(k).toArray().map((v) => +v.toFixed(3)), r: footprint(k) })) })
 
   // (the crew at their places, and their figures: made once for the crew there is (item 374: made in the drawing, their places' ways new

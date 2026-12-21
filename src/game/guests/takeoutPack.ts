@@ -25,9 +25,9 @@ export function boxFor(id: string): Pack | null {
 /** the compartment bento's cells (item 1783): its rice ball's, behind on the left; the long one along its front, for what's fish or meat;
  * its vegetables', behind on the right, on a bed of the source's salad */
 export type SetCell = 'rice' | 'main' | 'side'
-/** how many of each a bento's cells take at most: a rice ball (lying on its side: two side by side were a fifth too wide for the cell, and
- * standing they were a fifth too tall for its lid), a fish and a skewer (or a vegetable laid past the fish), three vegetables; whether they
- * fit is by their sizes (setPlan), an order with more of any in the cedar box, all of it, as before */
+/** how many of each a bento's cells take at most: a rice ball (lying on its side: two, one behind the other, would be a quarter too deep for
+ * the cell, and standing they were a fifth too tall for its lid), a fish and a skewer (or a vegetable laid past the fish), three vegetables;
+ * whether they fit is by their sizes (setPlan), an order with more of any in the cedar box, all of it, as before */
 export const SET_CELLS: Readonly<Record<SetCell, number>> = { rice: 1, main: 2, side: 3 }
 /** what's a set's main: the fish and the rest of the sea, the meat (data/foodKinds' kinds; not the rice blood cake, listed with the meat: a
  * rice cake, the vegetables' cell's) */
@@ -41,12 +41,13 @@ export type LieSize = { len: number; wid: number; hi: number }
 /**
  * Where food can lie in the set bento's cells, in its tray's own frame (x along it, z across it toward its front, y up: blender/setbento.py
  * builds them so, its Y_SPLIT and X_SPLIT): each 5 mm in from its walls and its ridges' feet, the long ones' ends a centimetre more (clear of
- * the tray's rounded corners); the floor it's laid on (the vegetables' on the salad's bed) and the room over that under the lid, pressed on
- * (its dome 97 mm up, 3% down as it's pressed, 3 mm to spare). The long one 14 cm across, for a fish lying on its side (a mackerel 12, a
- * saury 8.5); the two behind 16.4, for a skewer of shishito lying across (15.5); the rice ball's 11 cm long, for one lying on its side (10)
+ * the tray's rounded corners); the floor it's laid on (the fish's on its bamboo leaf, the vegetables' on the salad's bed) and the room over
+ * that under the lid, pressed on (its dome 97 mm up, 3% down as it's pressed, 3 mm to spare). The long one 14 cm across, for a fish lying on
+ * its side (a mackerel 11.4, a saury 8.3); the two behind 16.4, for a skewer of shishito lying across (15.1); the rice ball's 11 cm long, for
+ * one lying on its side (10.4)
  */
 export const SET_TRAY: Readonly<Record<SetCell, { x0: number; x1: number; z0: number; z1: number; floor: number; room: number }>> = {
-  main: { x0: -0.255, x1: 0.255, z0: 0.023, z1: 0.153, floor: 0.008, room: 0.083 },
+  main: { x0: -0.255, x1: 0.255, z0: 0.023, z1: 0.153, floor: 0.0105, room: 0.0805 },
   rice: { x0: -0.255, x1: -0.146, z0: -0.153, z1: 0.001, floor: 0.008, room: 0.083 },
   side: { x0: -0.124, x1: 0.255, z0: -0.153, z1: 0.001, floor: 0.021, room: 0.07 },
 }
@@ -57,7 +58,7 @@ export const SET_CROWD_MIN = 0.8
  * fifth bigger than its kind is, Dish's jitter), no smaller than this */
 export const SET_CROWD_LEAST = 0.6
 /** a kind not measured yet, as the most of its cell are (a rice ball on its side, a mackerel, a skewer of shishito) */
-const SET_GUESS: Readonly<Record<SetCell, LieSize>> = { rice: { len: 0.1, wid: 0.105, hi: 0.05 }, main: { len: 0.39, wid: 0.12, hi: 0.085 }, side: { len: 0.22, wid: 0.155, hi: 0.056 } }
+const SET_GUESS: Readonly<Record<SetCell, LieSize>> = { rice: { len: 0.105, wid: 0.1, hi: 0.05 }, main: { len: 0.39, wid: 0.115, hi: 0.08 }, side: { len: 0.22, wid: 0.152, hi: 0.052 } }
 /** between two things in one cell, at least */
 export const SET_GAP = 0.006
 /** where one of an order's grilled things lies in its bento: the cell it's in (a vegetable may be in the long one), its food's middle (the
