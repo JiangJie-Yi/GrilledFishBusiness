@@ -12,7 +12,7 @@ import {
 } from '@/game/guests/waterErrand'
 import { WATER_DRINK, WATER_DRY_GO, WATER_FILL, WATER_TURN } from '@/game/guests/waterTimes'
 import {
-  BAG_BEATS, BAG_IN_AT, BAG_OUT_AT, BAG_S, DROP_AT, FEED_BEATS, FEED_S, LANDED_AT, bagBendAt, beatOf, capOffAt, feedingAt,
+  BAG_BEATS, BAG_IN_AT, BAG_OUT_AT, BAG_S, DROP_AT, FEED_BEATS, FEED_S, LANDED_AT, bagBendAt, beatOf, capOffAt, feedUpAt, feedingAt,
 } from '@/game/staff/cupChores'
 import { tipIn } from '@/data/tipText'
 import { feature, scenario } from './bdd'
@@ -187,6 +187,11 @@ feature('倉儲補紙杯、收紙杯回收桶的動作順序（第 1792 項）',
       expect(feedingAt(LANDED_AT)).toBe(-1)
     })
     and('一路往下，不會倒退', () => { let was = -1; for (const t of steps(DROP_AT, LANDED_AT - 0.01)) { const f = feedingAt(t); expect(f).toBeGreaterThanOrEqual(was); was = f } })
+    and('杯管在回收桶上方，蓋子打開的整段時間他都墊著腳，做完腳跟放下', () => {
+      expect(feedUpAt(0)).toBe(0); expect(feedUpAt(FEED_S)).toBe(0)
+      for (const t of steps(0, FEED_S - 0.01)) if (capOffAt(t) > 0) expect(feedUpAt(t)).toBe(1)
+      for (const t of steps(0, FEED_S - 0.01)) expect(Math.abs(feedUpAt(t + 0.01) - feedUpAt(t))).toBeLessThan(0.1)
+    })
     and('蓋子開、蓋都是連續的，不會一下跳開', () => { for (const t of steps(0, FEED_S - 0.01)) expect(Math.abs(capOffAt(t + 0.01) - capOffAt(t))).toBeLessThan(0.1) })
     and('整套動作的時間是每一拍加起來', () => { expect(FEED_S).toBeCloseTo(FEED_BEATS.reduce((n, [, l]) => n + l, 0), 9) })
   })

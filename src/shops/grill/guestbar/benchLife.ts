@@ -41,6 +41,8 @@ type Life = {
   waking: { at: number; called: boolean } | null
   /** the "!" over them from when till when (ms): a friend seen, a start awake (a friend's nudge takes a moment to reach them: the Zz till then) */
   alarmAt: number; alarm: number
+  /** (item 1807) glad of a cup of water brought them, till when (ms), and with what over them: a sparkle for the night's best, a note */
+  glad?: number; gladBy?: 'sparkle' | 'note'
 }
 /** how long a start lasts before one called is let up to their stool (ms): the jolt and the look round */
 export const STARTLE_UP_MS = 1500
@@ -49,6 +51,7 @@ const NUDGE_REACH_MS = 650
 /** the "!" of seeing a friend, of starting awake (ms) */
 const SEE_MS = 1300
 const START_MS = 1500
+const GLAD_MS = 2600
 /** how long their heads stay turned to each other after a word (ms) */
 const LOOK_MS = 2600
 
@@ -308,12 +311,17 @@ export function benchLife(sitters: ReadonlyMap<number, BenchSitterView>, objs: M
   for (const [id, life] of S.lives) {
     const g = objs.get(id)
     if (!g || !sat(id)) continue
-    const e: CrewEmote = nowMs >= life.alarmAt && nowMs < life.alarm ? 'alarm' : life.doze || (life.waking && nowMs < life.waking.at) ? 'doze' : 'none'
+    const e: CrewEmote = nowMs >= life.alarmAt && nowMs < life.alarm ? 'alarm' : life.doze || (life.waking && nowMs < life.waking.at) ? 'doze' : nowMs < (life.glad ?? 0) ? life.gladBy! : 'none'
     if (e === 'none' && !marks.has(id)) continue
     markOf(id, g).e.update(ts, e, 1)
   }
 }
 
+/** (item 1807) one sat there glad of a cup of water the owner's brought them: a note over them a moment, a sparkle for the night's best one */
+export function benchGlad(id: number, best: boolean) {
+  const life = S.lives.get(id)
+  if (life) { life.glad = performance.now() + GLAD_MS; life.gladBy = best ? 'sparkle' : 'note' }
+}
 /** (dev, probes) everyone on the bench sat there `by` s longer (asleep at once, those of them who'd nod off) */
 export function benchHurry(by: number) {
   for (const life of S.lives.values()) life.sat += by

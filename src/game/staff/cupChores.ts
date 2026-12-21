@@ -52,6 +52,11 @@ export function capOffAt(t: number): number {
   if (b.beat === 'cap') return 1 - smooth(b.k)
   return 0
 }
+/** (item 1808: the tube over the bin now, further in from him) how far he's up on his toes and leant in to the tube `t` seconds in (0 .. 1) */
+export function feedUpAt(t: number): number {
+  const b = beatOf(FEED_BEATS, t)
+  return b.beat === 'reach' ? smooth(b.k) : b.beat === 'down' ? 1 - smooth(b.k) : b.beat === 'done' ? 0 : 1
+}
 /** how far down the tube the sleeve's gone `t` seconds in (0 let go .. 1 on the stack; faster as it goes, the tube draws it), or -1: in his
  * hand still, or its cups part of the stack */
 export function feedingAt(t: number): number {

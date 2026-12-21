@@ -17,6 +17,7 @@ import { WallSigns } from './dining/wallSigns'
 import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W, WING_PLASTER } from './dining/wc'
 import { ElecMeter, METER_K } from '@/shops/grill/decor/meters'
 import { WaterDispenser, DISP_BACK, DISP_MID, DISP_SCALE, DISP_TOP } from '@/shops/grill/decor/waterDispenser'
+import { ServedCups } from '@/shops/grill/decor/servedCups'
 import { CupBin, CupTube } from '@/shops/grill/decor/cupTube'
 import { STORE_POST, STORE_OPEN_TOP, STORE_ROD_TOP, StoreRoom } from './dining/storeRoom'
 import { CornerSupplies } from './dining/supplies'
@@ -48,11 +49,12 @@ const ROUND_Y = RAIL_FOOT - 0.5775, CLOCK_Y = RAIL_FOOT - 0.3575, CLOCK_GROW = 1
  * rail, 1.332 in 1120; as big, with more room under them now.) (Item 1130: the rail back where it was before 1120, their foot 6 cm over the
  * wainscot's rail again at their full size, as they were then: hung from the rail by their own height) */
 const SCROLL_K = 1, SCROLL_Y = RAIL_FOOT - 0.5575 * SCROLL_K
-/** (item 1792) the paper cups' tube by the water dispenser: along the wall from the dispenser's middle (its metres: past the cups' stand's
- * right end, 0.555, its bracket clear of it, short of the men's room's doorway's jamb, 0.78) and its frame's foot over the floor (the tube's
+/** (item 1792) the paper cups' tube by the water dispenser: along the wall from the dispenser's middle (its metres; item 1808, the owner's
+ * 「紙杯架位移」, an arrow from its right to its left: midway between the bottle's side and the drinks fridge's, over the bin; it was 0.625 to
+ * its right, past the cups' stand, taken away then) and its frame's foot over the floor (the tube's
  * foot, 0.75, over the wainscot's rail, 0.64; its cups' rims a customer's reach up); the bin for the cups to the dispenser's left, along and
  * its middle out from the wall (its metres: clear of the dispenser's side, 0.165 in front, 0.12 to its left) */
-const CUP_TUBE_X = 0.625, CUP_TUBE_Y = 0.74, CUP_BIN_X = -0.3, CUP_BIN_Z = 0.065 + 0.233
+const CUP_TUBE_X = -0.3, CUP_TUBE_Y = 0.74, CUP_BIN_X = -0.3, CUP_BIN_Z = 0.065 + 0.233
 /** the openings behind the fridges in the stock room's wall, each [from, to, its top] along the wall (two fridges side by side one opening,
  * item 554, the owner's 「中間這塊拿掉」: the 2 cm of wall left between them went with the post) */
 const fridgeOpenings = (fridges: [number, number][]) => [...fridges].sort((p, q) => p[0] - q[0]).reduce<number[][]>((acc, [a, b]) => {
@@ -196,7 +198,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   // against it); each one's piece keeps its name, so where it's been moved by hand still holds)
   const nudgeArt = (z: number) => (staffDoor !== undefined && z > staffDoor && z - staffDoor < 1.6 ? 0.42 : 0)
   // (item 1717, the owner's 「這邊放一個飲水機」「要給客人裝水及喝水的地方」, circled on the floor under the koi print: the water dispenser
-  // there, against the wall between the drinks fridges and the men's room's doorway; it and its cups' stand together under the print's
+  // there, against the wall between the drinks fridges and the men's room's doorway; it and what was its cups' stand together under the print's
   // middle (the stand on its right, DISP_MID of its metres off its middle), its top 22 under the print)
   const koiZ = hang.find((h) => h.print === 'koi')?.z
   const dispZ = koiZ === undefined ? undefined : koiZ + nudgeArt(koiZ) - DISP_MID * DISP_SCALE
@@ -421,12 +423,12 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {elecAt && <Movable id="elecmeter" label="電表"><group position={elecAt} scale={METER_K}><Suspense fallback={null}><ElecMeter /></Suspense></group></Movable>}
         {dispZ !== undefined && (
           <Movable id="waterdisp" label="飲水機" ground={0}>
-            <group position={[-DISP_BACK, 0, dispZ]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><WaterDispenser /></Suspense></group>
+            <group position={[-DISP_BACK, 0, dispZ]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><WaterDispenser /></Suspense><Suspense fallback={null}><ServedCups /></Suspense></group>
           </Movable>
         )}
-        {/* (item 1792, the owner's 「杯子要像台灣小吃那樣，從牆壁上取」: the paper cups' tube on the wall to the cups' stand's right, CUP_TUBE_X of
+        {/* (item 1792, the owner's 「杯子要像台灣小吃那樣，從牆壁上取」: the paper cups' tube on the wall to the dispenser's left (item 1808), CUP_TUBE_X of
             the dispenser's metres along from its middle, its foot over the wainscot's rail within a customer's reach, its bracket a millimetre
-            off the plaster; and the bin for them on the floor to the dispenser's left, CUP_BIN_X along, CUP_BIN_Z out from the wall) */}
+            off the plaster; and the bin for them on the floor under it, CUP_BIN_X along, CUP_BIN_Z out from the wall) */}
         {dispZ !== undefined && (
           <Movable id="cuptube" label="紙杯架">
             <group position={[-0.001, CUP_TUBE_Y, dispZ + CUP_TUBE_X * DISP_SCALE]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><CupTube /></Suspense></group>

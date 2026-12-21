@@ -3,16 +3,14 @@ the kind every shop in Taiwan has, for the customers to help themselves to a cup
 upside down in the seat on its top (item 1777, the owner's: 「…放入飲水機上面做結合，記得他有容升數，是會用完。」: blender/waterbottle.py
 makes the bottle; its water drawn from the bottle, not the shop's main, so no hose: its cord to a socket on the wall behind, for its heater
 and its cooler), a recess in its front with two taps (hot, red, on the left; cold, blue, on the right) over a drip tray,
-the panel over them painted by the game (scene: the words in the language on screen). Beside it on its right a little wooden stand for the
-cups (item 1717, Origin's brief: clean cups beside it, and a place to put the used ones, stacked): stainless tumblers, the usual in a
-Taiwanese eatery, washed and used again; on the stand's top a tray where the clean ones stand upside down in two stacks, and a tub the
-used ones go into, nested; the stand's front says which is which (the game's picture). The cups themselves are drawn by the game (as many
-as there are), from the one "Cup" here.
-Item 1792 (the owner's 「飲水機細節再多一些，然後杯子要像台灣小吃那樣，從牆壁上取。」): the guests' cups paper ones now, from a tube on the
-wall beside it (blender/cuptube.py), so the stand's tumblers are the shop's own; and more to it: the taps' paddles rounded, a red child
+the panel over them painted by the game (scene: the words in the language on screen).
+Item 1792 (the owner's 「飲水機細節再多一些，然後杯子要像台灣小吃那樣，從牆壁上取。」): the guests' cups paper ones, from a tube on the
+wall beside it (blender/cuptube.py); and more to it: the taps' paddles rounded, a red child
 lock by the hot one, a rubber ring round the well's mouth for the bottle's neck, and painted on (DispDetail, its picture made here, its
 letters cut out where it has none): louvres low on its sides, a grille in its drip tray, the maker's badge over its panel, the energy label
 on its right side.
+Item 1808 (the owner's 「紙杯架位移、旁邊的箱子移除」, the stand crossed out on their picture): the wooden stand on its right (item 1717's, for
+stainless tumblers; the shop's own since 1792), the tumblers and the tub on it taken away.
 
 Nodes (three's frame: y up, its front toward +z, its foot's middle at the origin, its back at z = -D/2):
 - "DispBody" (white enamel), "DispPlinth", "DispRecess" (the dark back of the recess), "DispTray" (the drip tray, its grille painted),
@@ -21,12 +19,10 @@ Nodes (three's frame: y up, its front toward +z, its foot's middle at the origin
   rim, a funnel in it down to the well), "DispWell" (the dark well under the funnel the bottle's neck goes down into), "DispCord" and
   "DispSocket" (its cord and the socket on the wall, WALL_GAP behind its back)
 - "DispJug" (the bottle in its seat, upside down: its foot up, its neck down the well, its shoulder 1 mm over the seat's rim), in it
-  "JugShell" and "JugWater" (blender/waterbottle.py's, its water full: the game drops its level for the litres left)
-- "CupStand" (the wooden stand beside it), "CupTray" (its tray for the clean cups), "CupTub" (the used cups' tub), "CupSignClean" and
-  "CupSignUsed" (the words on the stand's front: the picture's next two bands), "Cup" (one stainless tumbler, its foot at its origin)
+  "JugShell", "JugWater" and "JugInk" (blender/waterbottle.py's, its water full: the game drops its level for the litres left)
 - (item 1792) "DispLockRing" and "DispLock" (the hot tap's child lock on the hood's face), "DispNeckRing" (the rubber ring round the well's
   mouth), "DispVentL", "DispVentR", "DispGrille", "DispBadge", "DispEnergy" (the painted details, one material: DispDetail)
-The game's picture (waterDispenser.tsx's PIC, 256 x 512): the panel its top 154 rows, the stand's two signs the next two 51, then the cup
+The game's picture (waterDispenser.tsx's PIC, 256 x 512): the panel its top 154 rows, 102 spare (the stand's signs, till item 1808), then the cup
 bin's label (blender/cuptube.py) and the cup tube's (its left half) below them.
 
 Run:
@@ -56,9 +52,6 @@ PLINTH = 0.05
 REC_Y0, REC_Y1, REC_W, REC_D = 0.40, 0.62, 0.24, 0.07
 PANEL_Y0, PANEL_Y1 = 0.66, 0.78
 TAP_X = 0.07
-# (the cups' stand: beside it on its right, as deep as its body less its plinth's lip, to a little lower than its drip tray's top)
-ST_X0, ST_X1, ST_Z0, ST_Z1, ST_H = W / 2 + 0.03, W / 2 + 0.39, -0.14, 0.14, 0.62
-CUP_H = 0.085
 
 
 def P(x, y, z):
@@ -152,9 +145,6 @@ M = {
     "cold": pbr("DispColdBlue", (0.1, 0.36, 0.8), rough=0.4),
     "nozzle": pbr("DispNozzleSteel", (0.75, 0.76, 0.78), rough=0.3, metal=1.0),
     "warm": pbr("DispWarmOrange", (0.95, 0.55, 0.12), rough=0.4),
-    "cup": pbr("CupSteel", (0.8, 0.82, 0.84), rough=0.3, metal=1.0),
-    "wood": pbr("CupStandWood", (0.42, 0.27, 0.15), rough=0.6),
-    "tub": pbr("CupTubGrey", (0.5, 0.55, 0.58), rough=0.5),
 }
 parts = []
 
@@ -351,7 +341,7 @@ print("JUG_FOOT_Y", round(JUG_FOOT_Y, 4), "top_in_room_units", round(JUG_FOOT_Y 
       "well_floor_y", round(H - WELL_DEEP, 4), "least_gap_to_seat_mm", round(min(gaps) * 1000, 2), "neck_to_well_wall_mm",
       round((WELL_R * math.cos(math.pi / 16) - neck_r) * 1000, 2))
 with bpy.data.libraries.load(os.path.join(PROJECT, "blender", "waterbottle.blend"), link=False) as (src, dst):
-    dst.objects = [n for n in src.objects if n in ("JugShell", "JugWater")]
+    dst.objects = [n for n in src.objects if n in ("JugShell", "JugWater", "JugInk")]
 jug = bpy.data.objects.new("DispJug", None)
 bpy.context.collection.objects.link(jug)
 jug.location = P(0.0, JUG_FOOT_Y, 0.0)
@@ -370,26 +360,6 @@ WALL_Z = -D / 2 - WALL_GAP
 parts.append(box("DispSocket", 0.088 - 0.035, 0.088 + 0.035, 0.10, 0.17, WALL_Z + 0.002, WALL_Z + 0.012, M["body"]))
 parts.append(box("DispPlug", 0.088 - 0.016, 0.088 + 0.016, 0.118, 0.152, WALL_Z + 0.010, WALL_Z + 0.03, M["recess"]))
 parts.append(box("DispCord", 0.0845, 0.0915, 0.1315, 0.1385, WALL_Z + 0.025, -D / 2 + 0.006, M["recess"]))
-
-# ---- the cups' stand (item 1717)
-# (the cups' stand: a little wooden cabinet, its top's edge rounded; on it the clean cups' tray (left) and the used cups' tub (right))
-parts.append(chunky_box("CupStand", ST_X0, ST_X1, -ST_Z1, -ST_Z0, 0.0, ST_H, 0.012, 2, M["wood"], M["wood"], bottom=False))
-TRAY_X0, TRAY_X1 = ST_X0 + 0.015, ST_X0 + 0.185
-parts.append(box("CupTray", TRAY_X0, TRAY_X1, ST_H, ST_H + 0.012, -0.075, 0.095, M["tub"]))
-TUB_X = ST_X1 - 0.095
-parts.append(lathe("CupTub", [(0.07, 0.0), (0.08, 0.075), (0.066, 0.008)], 16, M["tub"], at=(TUB_X, ST_H, 0.01)))
-# (the words on its front, under each: 2 mm off the stand's face)
-sz = ST_Z1 + 0.002
-parts.append(quad("CupSignClean", [(TRAY_X0, 0.47, sz), (TRAY_X1, 0.47, sz), (TRAY_X1, 0.55, sz), (TRAY_X0, 0.47 + 0.08, sz)], M["panel"], (0.6, 0.7)))
-# (item 1792: the tub's sign from 3 mm past the tray's (they overlapped 5 mm, in one plane: scripts/coplanar-audit.mjs's), to the face's
-# flat's end: SIGN_USED_W across, its words fitted to it by the game)
-SIGN_USED_X0, SIGN_USED_X1 = TRAY_X1 + 0.003, ST_X1 - 0.012
-parts.append(quad("CupSignUsed", [(SIGN_USED_X0, 0.47, sz), (SIGN_USED_X1, 0.47, sz), (SIGN_USED_X1, 0.55, sz), (SIGN_USED_X0, 0.55, sz)], M["panel"], (0.5, 0.6)))
-print("SIGNS clean_w", round(TRAY_X1 - TRAY_X0, 4), "used_w", round(SIGN_USED_X1 - SIGN_USED_X0, 4))
-# (one stainless tumbler, open at the top: out and up its side, over its lip, down inside to its floor)
-cup = lathe("Cup", [(0.029, 0.0), (0.0385, CUP_H), (0.0345, CUP_H - 0.001), (0.027, 0.006)], 12, M["cup"])
-cup.location = (0.0, 0.0, 0.0)
-parts.append(cup)
 
 # ---- (item 1792) the painted details: one picture (512 square, its colour, its relief, its letters' and marks' alpha: cut out where it has
 # none, the game's alphaTest), a quad 1.5 mm off each face it's on
@@ -534,7 +504,7 @@ parts.append(dquad("DispGrille", [(-0.1, TRAY_TOP, front + 0.008), (0.1, TRAY_TO
 # (the badge over the panel: 11 cm by 5.1)
 parts.append(dquad("DispBadge", [(-0.055, 0.83, front + LIFT), (0.055, 0.83, front + LIFT), (0.055, 0.881, front + LIFT), (-0.055, 0.881, front + LIFT)],
                    (0, 0, 1), 266 * A, 274 * A, 502 * A, 382 * A))
-# (the energy label high on its right side, over the cups' stand, toward the front: 5.5 cm by 9.4)
+# (the energy label high on its right side, toward the front: 5.5 cm by 9.4)
 ex = W / 2 + LIFT
 parts.append(dquad("DispEnergy", [(ex, 0.665, 0.085), (ex, 0.665, 0.03), (ex, 0.759, 0.03), (ex, 0.759, 0.085)], (1, 0, 0), 8 * A, 8 * A, 120 * A, 200 * A))
 
