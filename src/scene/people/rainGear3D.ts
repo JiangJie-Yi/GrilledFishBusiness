@@ -41,8 +41,8 @@ export function canopyScale(open: number, out: THREE.Vector3, bloom = 0, flutter
  * grip goes in the stand (the world's) when it's being put in or taken out; the raincoat (its colour, -1 none), whether it's on, the hands
  * at it; the folded coat: 0 none, 1 between the hands, 2 in the left hand (by the stool while they sit) */
 export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null; coat: number; worn: boolean; coatPose: CoatPose | null; bundle: 0 | 1 | 2
-  /** (item 1764's second review) a folding umbrella coming out of their bag, the time (s) on its beat (game/guests/rainGear's umbFoldBeat): a
-   * takeaway's bag handed over to their other hand as it does (bagSwapK) */
+  /** (item 1764's reviews) a folding umbrella out of their bag, the time (s) on its beat (game/guests/rainGear's umbFoldBeat), less than 0 before
+   * they look for it: a takeaway's bag handed over to their other hand first (game/guests/bagSwap) */
   swap?: number
   /** (item 1106) the shoe cupboard's door they've a hand on (its handle, the world's) and how far the hand's out to it (0..1) */
   // (item 1463: on the handle as the door stands, swung open or shut (shoeStands' shoeDoorHand); in their left hand as `door`'s is, `left`

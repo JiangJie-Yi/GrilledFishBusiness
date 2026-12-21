@@ -1,7 +1,7 @@
 // (item 1764, the owner's 「下雨天人在外面應該要撐傘」) The shop's own umbrella over those of its people who go out before the shop in the rain
 // (the stock keeper out to the bins at the front and home along it, the owner out to light the stone lantern and to the cats at the door): they'd
 // stayed in while it rained instead. Taken up furled from beside the door as they come out past it, opened as they head out from under the
-// eave (all the way by its edge), furled again as they come back under it, put back as they step in at the door; by where they are and how
+// eave (all the way as they pass its edge), furled again as they come back under it, put back as they step in at the door; by where they are and how
 // hard it's raining, never by what they're out for (scene/people/heldUmbrella draws it on their figures). And how far open it can be where
 // something stands in its way: the shop's wall, a tall thing out front (the stone lantern, the door's bamboo, the menu board), what's held up
 // over the head (the dumpster's lid). Pure, but for OUT_RAIN (the last below): how hard it's raining out front this frame, told each frame by
@@ -14,7 +14,7 @@ import { RAIN_GEAR } from '@/game/world/weather'
 /** where they're sheltered and where it's the rain's, before the shop */
 export const SHELTER = {
   /** past here they're out of the doorway, the umbrella in hand (furled), and back in past it it's put back beside the door: the door's leaf
-   * is out to 0.428 (item 410), and its grip's crook reaches 0.16 before them coming in (furled, the rod 0.08 ahead and the crook 0.08 on) */
+   * is out to 0.428 (item 410), and the rod, 0.12 behind them going out (behind the shoulder: heldUmbrella's SHOULDER), clears it by 4 cm */
   door: 0.6,
   /** opened from the door out to here: all the way open short of the eave's front edge (item 1297's 1.06) */
   open: 1.0,

@@ -211,21 +211,19 @@ export function umbOutBeat(t: number, raining: boolean, p: UmbPose): UmbPose {
  */
 export const FOLD_AT = 0.3, FOLD_OPEN = 0.45, FOLD_S = 0.95
 /**
- * (item 1764's second review) a takeaway's bag, in the hand the folding umbrella comes out into, handed over to the other while that's still
- * coming out: both hands in together before them (how far, 0..1), the bag in the other from BAG_MEET, apart again as the umbrella's in hand
- * (scene/people/FolkFigure draws it). `t` (s) on the fold's beat, nothing outside FOLD_AT. It had jumped from the one side to the other in a
- * frame, as the umbrella came out
+ * (item 1764's reviews) with a takeaway's bag in the hand it's to go in (`bag`), that's handed over to the other first (bagSwap), BAG_S (s)
+ * before they look for it: where the beat's clock starts
  */
-export const BAG_MEET = 0.15
-export const bagSwapK = (t: number) => (t <= 0 || t >= FOLD_AT ? 0 : ss(t, 0, 0.1) * (1 - ss(t, 0.2, FOLD_AT)))
-/** (and, gone over, slid from where it hung as it did (under the hand it left) to its place under the other: how far, 0..1) */
-export const bagSlideK = (t: number) => ss(t, BAG_MEET, 0.25)
+export const BAG_S = 0.45
+export const foldFrom = (bag: boolean) => (bag ? -BAG_S : 0)
 /**
  * (item 1764) going out, how long (s) they stand on the step out past the door, under the eave (where those coming in close theirs), their
  * umbrella being opened there before they walk on out into the rain: one out of the stand, raining as it was taken (the rest of umbOutBeat
- * past UMB_TAKE_S), a folding one out of their bag (umbFoldBeat); nothing, dry. They'd walked on out to the street first and opened it there
+ * past UMB_TAKE_S), a folding one out of their bag (umbFoldBeat, from foldFrom: a takeaway's `bag` handed over first); nothing, dry. They'd
+ * walked on out to the street first and opened it there
  */
-export const eaveHoldS = (fromStand: boolean, wet: boolean, folding: boolean) => (fromStand && wet ? umbOutS(true) - UMB_TAKE_S : 0) + (folding ? FOLD_S : 0)
+export const eaveHoldS = (fromStand: boolean, wet: boolean, folding: boolean, bag = false) =>
+  (fromStand && wet ? umbOutS(true) - UMB_TAKE_S : 0) + (folding ? FOLD_S - foldFrom(bag) : 0)
 export function umbFoldBeat(t: number, p: UmbPose): UmbPose {
   p.flip = 0; p.shake = 0; p.reach = 0; p.lift = 0; p.turn = 0; p.inStand = false
   p.open = ss(t, FOLD_OPEN, FOLD_S)

@@ -1,14 +1,17 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BROLLY_S, OVERHEAD_OPEN, SHELTER, brollyStep, newBrolly, openAt, outFront, roomAt, type Brolly, type PropBox } from '@/game/staff/rainTrip'
+import { EAVE_Z } from '@/game/guests/eaveRain'
 import { RAIN_GEAR } from '@/game/world/weather'
 
 // (the umbrella the figures carry (scene/people/heldUmbrella's SHOULDER): kasatate.glb's canopy, its rim 0.3213 out and 0.1391 down from its
-// tip, drawn half again as big, leant back 0.15 off the shoulder: how far out its rim reaches from the tip all the way open)
-const REACH = (0.3213 + 0.1391 * Math.sin(0.15)) * 1.5
+// tip, drawn 1.6 times as big, leant 0.16 forward and 0.12 in over the head: how far out its rim's low side reaches from the tip, all the way open)
+const REACH = Math.hypot(0.3213, 0.1391) * Math.cos(Math.atan2(0.1391, 0.3213) - Math.hypot(0.16, 0.12)) * 1.6
+/** how far behind them its middle is (up from behind the shoulder, leant forward over them) */
+const BEHIND = 0.008
 const DT = 1 / 60
 /** (the way in's frame) how high a canopy's rim and its tip are, over one stood on the earth out front with it on the shoulder */
-const RIM_Y = 0.1, TIP_Y = 0.6
+const RIM_Y = 0.13, TIP_Y = 0.69
 /** the door's line out (scene's look-door: the way in's lane), on the earth before the shop */
 const LANE_X = 0.149, EARTH = -0.46
 /** (the bar's units a second) the owner walking on his own (Boss's WALK_SPEED), the stock keeper (stocker's trips), the owner out to the
@@ -17,13 +20,13 @@ const PACES = [0.9, 1.0, 1.32]
 
 type Frame = { t: number; z: number; open: number; held: boolean }
 /** a walk along the door's line from `from` to `to` at `speed`, it raining `rain`; the canopy's middle a little behind them as they go
- * (leant back off the shoulder), the room round it the wall's (and `props`') */
+ * (BEHIND), the room round it the wall's (and `props`') */
 function walk(b: Brolly, from: number, to: number, speed: number, rain: number, props: PropBox[] = [], x = LANE_X) {
   const log: Frame[] = [], dir = Math.sign(to - from)
   let z = from, t = 0
   while ((to - z) * dir > 1e-9) {
     z += dir * Math.min(speed * DT, Math.abs(to - z)); t += DT
-    const cz = z - 0.014 * dir
+    const cz = z - BEHIND * dir
     brollyStep(b, { x, y: EARTH, z, rain, room: roomAt(x, cz, RIM_Y, TIP_Y, REACH, props), overhead: false }, DT)
     log.push({ t, z, open: b.open, held: b.held })
   }
@@ -36,12 +39,12 @@ function stand(b: Brolly, z: number, s: number, rain: number, overhead = false, 
 }
 
 feature('員工與老闆下雨天出門撐傘（第 1764 項）', () => {
-  scenario('走出門：過了門口才拿起傘，往屋簷外走一路打開，到屋簷邊緣時已經全開', ({ then, and }) => {
-    then('老闆自己走、倉儲、老闆出門點燈三種步速，走到屋簷邊緣（z 1.06）時傘都全開', () => {
+  scenario('走出門：過了門口才拿起傘，往屋簷外走一路打開，踏出屋簷時已經全開', ({ then, and }) => {
+    then('老闆自己走、倉儲、老闆出門點燈三種步速：走到屋簷最裡的邊緣（z 1.06）時開到九成五以上（傘的後緣才剛離開店面的牆），踏出屋簷（EAVE_Z）時全開', () => {
       for (const v of PACES) {
         const log = walk(newBrolly(), 0.3, 1.3, v, 0.5)
-        const edge = log.find((f) => f.z >= 1.06)!
-        expect(edge.open).toBeCloseTo(1, 6)
+        expect(log.find((f) => f.z >= 1.06)!.open).toBeGreaterThan(0.95)
+        expect(log.find((f) => f.z >= EAVE_Z)!.open).toBeCloseTo(1, 6)
       }
     })
     and('門口以內還沒拿傘，門口一出來是收著的', () => {
@@ -149,7 +152,7 @@ feature('員工與老闆下雨天出門撐傘（第 1764 項）', () => {
       walk(b, 0.3, 1.6, 1.0, 0.5)
       const log = walk(b, 1.6, 1.0, 1.0, 0.5, [w.lantern], -0.48)
       expect(Math.min(...log.map((f) => f.open))).toBeLessThan(1)
-      for (const f of log) expect(f.open * REACH).toBeLessThanOrEqual(Math.max(0, Math.hypot(Math.max(0, -0.48 - -0.778), Math.max(0, f.z - 0.014 * -1 - 0.924)) - SHELTER.clear) + 1e-6)
+      for (const f of log) expect(f.open * REACH).toBeLessThanOrEqual(Math.max(0, Math.hypot(Math.max(0, -0.48 - -0.778), Math.max(0, f.z + BEHIND - 0.924)) - SHELTER.clear) + 1e-6)
     })
   })
 
