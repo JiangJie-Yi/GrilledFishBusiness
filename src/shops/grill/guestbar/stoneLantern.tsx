@@ -1026,7 +1026,9 @@ export function StoneLantern() {
         sizeCandle(candle, hc)
         wax.lay(burnt, hc, poolAt(burnt))
         const tall = hc + CANDLE.wick + (lit.current > 0.05 ? CANDLE.flame : 0.012)
-        hit.scale.set(0.066, Math.max(0.055, tall + SEAT), 0.066)
+        // (no smaller than its stand is wide and a little over it: burnt down to a pool, a click just over that shut the door on the player, who was
+        // asking for a new one)
+        hit.scale.set(0.092, Math.max(0.085, tall + SEAT + 0.012), 0.092)
       }
       // (item 1811: the wax dripping while it burns, seen with the door open: one drop at a time down one ridge or another; none off a stub)
       dripT.current = lit.current > 0.3 && inside.visible && hc > 0.04 && sw < 0 ? dripT.current + tick(dt) : -0.6
