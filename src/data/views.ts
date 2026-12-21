@@ -115,6 +115,11 @@ export const SHOP_MIDDLE: [number, number, number] = (() => {
   const [x, y, z] = footMiddle(SHOP_OUTLINE)
   return [x, y - MIDDLE_UNDER, z]
 })()
+/** (item 1758) the shop's floor (m): its boards' and, under the cross, the kitchen's, at 0 (the genkan's stone a step under them), 3.36
+ * over the shop's middle. Brought in or turned low, the free view's camera is kept over it as it was with the middle on it (app/Scene,
+ * scene/interact/orbitGuard's nearOver): kept over the plot's ground instead (1.86 under the floor), the wheel all the way in on the
+ * overview stood it 0.75 under the boards, the picture their underside */
+export const SHOP_FLOOR_Y = 0
 /** the room the free view leaves round the shop: shares of the stage's half width either side, and of its half height above (the shop's
  * sign over the top left corner) and below (item 1515: 6% below, as the owner's picture has it); and the shop a hair left of the middle,
  * 2.4% of the half width (item 1515: as in the owner's picture, set by hand, 23 px at 1920; dead in the middle the two laid over each other

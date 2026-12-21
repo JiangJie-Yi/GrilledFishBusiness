@@ -47,7 +47,7 @@ import { QUALITY } from '@/scene/render/quality'
 import { helperOf, platerOf } from '@/game/kitchen/kitchenCrew'
 import { Steam } from '@/scene/effects/Steam'
 import { DISHES, type Dish as DishInfo } from '@/data/menu'
-import { FREE_ROOM, MIDDLE_UNDER, SHOP_MIDDLE, SHOP_OUTLINE, VIEW_SPOTS, type ViewId } from '@/data/views'
+import { FREE_ROOM, SHOP_FLOOR_Y, SHOP_MIDDLE, SHOP_OUTLINE, VIEW_SPOTS, type ViewId } from '@/data/views'
 import { DormRoom } from '@/shops/grill/rooms/DormRoom'
 import { CrewGreet } from '@/shops/grill/staff/CrewGreet'
 import { DoorGreet } from '@/shops/grill/staff/DoorGreet'
@@ -169,8 +169,6 @@ const OUTLINE = SHOP_OUTLINE.map(([x, y, z]) => new THREE.Vector3(x, y, z))
 /** (item 1758) the whole shop's middle (data/views' SHOP_MIDDLE): the free view's, dead in the middle of what's seen, turned, zoomed and its
  * lens changed round; and scratch: the wheel's point, and where the middle's drawn as the lens changes */
 const MIDDLE = new THREE.Vector3(...SHOP_MIDDLE), ZOOM_P = new THREE.Vector3(), LENS_AT = new THREE.Vector2()
-/** (item 1758) the plot's ground: the shop's middle is MIDDLE_UNDER under it */
-const GROUND_Y = SHOP_MIDDLE[1] + MIDDLE_UNDER
 /** (item 1758) the most of the camera's own time one frame moves it on (s): as the frame pacer's own steps (scene/render/FramePacer) */
 const CAM_STEP_MAX = 0.1
 /** (item 1758) whether the camera still has the shop's middle as the free view's framing left it, only turned and brought in round it since: on
@@ -925,12 +923,12 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       }
       // (item 1492: as far off as the free view stands to have the whole shop in, and a little further; upstairs, its own bounds)
       if (!upBounds.current) c.maxDistance = farLook.current
-      // (item 1758: the free view's target as deep as the shop's middle, under the plot's ground (data/views' MIDDLE_UNDER): brought in by the
-      // wheel or the controls, or turned low, the camera's kept off the ground as it was with the middle on it, 1.8 past where its line to the
-      // target comes up through the ground (orbitGuard's nearOver); not while it flies to a view, and other views as ever)
+      // (item 1758: the free view's target as deep as the shop's middle, 3.36 under the shop's floor (data/views' SHOP_FLOOR_Y): brought in by
+      // the wheel or the controls, or turned low, the camera's kept over the floor as it was with the middle on it, 1.8 past where its line to
+      // the target comes up through the floor (orbitGuard's nearOver); not while it flies to a view, and other views as ever)
       if (!upBounds.current) {
         c.minDistance = view === 'free' && !homing.current
-          ? nearOver(1.8, camera.position.distanceTo(c.target), camera.position.y - c.target.y, GROUND_Y - c.target.y) : 1.8
+          ? nearOver(1.8, camera.position.distanceTo(c.target), camera.position.y - c.target.y, SHOP_FLOOR_Y - c.target.y) : 1.8
       }
     }
     // (item 1641: a fixed view's controls on, turning, sliding and zooming nothing till a drag on it lets it go into the free view (above);

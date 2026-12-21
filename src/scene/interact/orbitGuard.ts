@@ -13,9 +13,9 @@ import { SHOP_OUTLINE } from '@/data/views'
 //   (`lensRatio`), so nothing zooms in or out as the drag begins.
 
 /** (item 1758) the nearest the orbit controls and the wheel let the camera come to what it looks at, standing `dist` off it and `rise` over
- * it, what it looks at `under` under the ground (the free view's, as deep as the shop's middle: data/views' MIDDLE_UNDER under the plot's
- * ground): `near` (as near as they let it come to anything) past where the line between them comes up through the ground, the camera as
- * high over the ground as it was with the middle on it (`near` times the line's rise over its length); one on the ground or over it, `near` */
+ * it, what it looks at `under` under the floor (the free view's, as deep as the shop's middle: 3.36 under the shop's floor, data/views'
+ * SHOP_FLOOR_Y): `near` (as near as they let it come to anything) past where the line between them comes up through the floor, the camera
+ * as high over the floor as it was with the middle on it (`near` times the line's rise over its length); one on the floor or over it, `near` */
 export const nearOver = (near: number, dist: number, rise: number, under: number) => (under > 0 && rise > 1e-6 ? near + (under * dist) / rise : near)
 
 /** how far (px) a press on a fixed view moves before it's a drag that lets the view go: under it, a click */

@@ -4,7 +4,7 @@ import { feature, scenario } from './bdd'
 import { fitAll } from '@/scene/interact/frameFit'
 import { bringUnder, heldUnder, ndcOf, pivotShift, pointUnder } from '@/scene/interact/screenPivot'
 import { nearOver } from '@/scene/interact/orbitGuard'
-import { FREE_ROOM, MIDDLE_UNDER, SHOP_MIDDLE, SHOP_OUTLINE, footMiddle } from '@/data/views'
+import { FREE_ROOM, MIDDLE_UNDER, SHOP_FLOOR_Y, SHOP_MIDDLE, SHOP_OUTLINE, footMiddle } from '@/data/views'
 
 // (item 1758, the owner's 「整個模型的 Center Pointer 應為正中間」「這樣模型在轉才不會有偏差」「pointer center 要在正中心，我在旋轉才不會偏移太多」)
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
@@ -86,16 +86,36 @@ feature('整間店的中心在畫面正中間，轉、拉近拉遠都繞著它�
     })
   })
 
-  scenario('店的中心在地面下：拉近、往低處轉，鏡頭離地面跟中心在地面上的時候一樣高（不鑽到地底下）', ({ then, and }) => {
-    then('不論從多高的角度看，最近的地方鏡頭離地面都是 1.8 乘上視線往上的比例', () => {
+  scenario('店的中心在地板下：拉近、往低處轉，鏡頭停在店裡的地板上，跟中心在地板上的時候一樣高（不鑽到地板底下）', ({ then, and }) => {
+    /** where the camera stops brought all the way in, looking at `look` from the way `way` (a unit vector, up from it) */
+    const stop = (look: THREE.Vector3, way: THREE.Vector3) => look.clone().addScaledVector(way, nearOver(1.8, 10, 10 * way.y, SHOP_FLOOR_Y - look.y))
+    then('店裡的地板在 0，店的中心在它下面 3.36 公尺（地塊的地面再往下 1.5）', () => {
+      expect(SHOP_FLOOR_Y).toBe(0)
+      expect(SHOP_FLOOR_Y - SHOP_MIDDLE[1]).toBeCloseTo(3.364, 3)
+    })
+    and('不論從多高的角度看，最近的地方鏡頭離地板都是 1.8 乘上視線往上的比例', () => {
       for (const polar of [0, 0.4, 0.91, 1.2, Math.PI * 0.45]) {
-        const ground = 2, look = V(0, ground - MIDDLE_UNDER, 0), way = V(Math.sin(polar), Math.cos(polar), 0)
-        const near = nearOver(1.8, 10, 10 * way.y, MIDDLE_UNDER)
-        const camera = look.clone().addScaledVector(way, near)
-        expect(camera.y - ground).toBeCloseTo(1.8 * Math.cos(polar), 9)
+        const camera = stop(MID, V(Math.sin(polar), Math.cos(polar), 0))
+        expect(camera.y - SHOP_FLOOR_Y).toBeCloseTo(1.8 * Math.cos(polar), 9)
       }
     })
-    and('看著地面上或更高的東西：照舊 1.8', () => {
+    and('閉店的總覽（往下看 38 度）滾輪拉到底：鏡頭停在地板上 1.1 公尺；照地塊的地面量（上一版）停在地板下 0.75 公尺，看到的是地板的底面', () => {
+      const eye = new THREE.Vector3(), target = new THREE.Vector3()
+      fitAll(SHOP, FWD, 35, W / H, FREE_ROOM, 1, eye, target, SHIFT, MID)
+      const way = eye.clone().sub(target).normalize()
+      expect(stop(target, way).y - SHOP_FLOOR_Y).toBeCloseTo(1.11, 2)
+      const ground = SHOP_MIDDLE[1] + MIDDLE_UNDER
+      const was = target.clone().addScaledVector(way, nearOver(1.8, 10, 10 * way.y, ground - target.y))
+      expect(was.y - SHOP_FLOOR_Y).toBeCloseTo(-0.75, 2)
+    })
+    and('往低處轉到最低（81 度）：鏡頭在地板上 0.28 公尺、整塊地外面（離店的中心 23 公尺，地塊最遠的角 13.5），鑽不進石牆或地塊', () => {
+      const polar = Math.PI * 0.45, camera = stop(MID, V(Math.sin(polar), Math.cos(polar), 0))
+      expect(camera.y - SHOP_FLOOR_Y).toBeCloseTo(0.28, 2)
+      const off = Math.hypot(camera.x - MID.x, camera.z - MID.z), plot = Math.max(...SHOP.map((p) => Math.hypot(p.x - MID.x, p.z - MID.z)))
+      expect(off).toBeCloseTo(23, 0)
+      expect(off).toBeGreaterThan(plot + 5)
+    })
+    and('看著地板上或更高的東西：照舊 1.8', () => {
       expect(nearOver(1.8, 10, 6, 0)).toBe(1.8)
       expect(nearOver(1.8, 10, 6, -2)).toBe(1.8)
     })
