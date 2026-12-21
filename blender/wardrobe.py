@@ -8,6 +8,7 @@ would be, painted into its clothes' picture by blender/tailor.py's hand (the sha
 """
 import math
 import os
+import zlib
 
 import numpy as np
 
@@ -573,8 +574,9 @@ def _folk(kind, n, img, g):
         ds = (np.abs(DU) - 0.25) * g["XS"]
         T.light(img, T.cover(np.abs(ds) - 0.003, 0.0015, px) * (V < 0.57), 0.06)
     hem_stitch(0.05)
-    # (the dye a touch uneven over the whole cloth, as a real one's is, not one flat colour)
-    T.mottle(img, 0.035, seed=hash(kind) % 997 + n)
+    # (the dye a touch uneven over the whole cloth, as a real one's is, not one flat colour; its seed from the kind's name by crc32, the
+    # same every run: Python's own hash() of a string is new each run, so every build painted every picture over again)
+    T.mottle(img, 0.035, seed=zlib.crc32(kind.encode()) % 997 + n)
 
 
 def folk_relief(U, V, DU, NECK):

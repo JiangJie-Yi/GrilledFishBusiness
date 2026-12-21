@@ -47,7 +47,7 @@ import { unit2 } from '@/game/staff/commute'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
-import { FOLK_HEIGHT, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST } from '@/scene/people/FolkFigure'
+import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { abandoned, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
@@ -14518,7 +14518,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             water={!s.drink && WATER_DISP.atSeat.has(s.seat)} keepCup={s.wc?.who === 'water' && !!s.wc.run?.cup && !!s.wc.run.keep}
             beat={s.phase === 'wcIn' && s.wc?.who === 'water' ? s.wc.beat : undefined}
             eating={s.phase === 'sit' && (FED.has(s.id) || sideEaters.current.has(s.id))} talk={talkSide(s)} mate={g?.partner} mood={g ? moodOf(g) : null} drunk={s.drunk}
-            labelY={((walking ? 0 : FOLK_SEAT) + FOLK_HEIGHT * FOLK_FIT * folkSpec(s.id).size) * PEOPLE_SCALE + 0.08}
+            labelY={((walking ? 0 : FOLK_SEAT) + folkTop(s.id) * FOLK_FIT) * PEOPLE_SCALE + 0.08}
             dots={!!g && !walking && g.state === 'waiting' && g.rating === null} rating={g?.rating ?? null} angry={g?.state === 'angry'} face={g?.face ?? null}
             partner={g?.partner !== undefined && !g?.family} name={guestLabel(s.id, lang)} lang={lang}
             clock={clock} plateOf={plateWorld} drinkOf={drinkWorld} soupOf={soupWorld} chopsOf={chopsWorld} sideOf={sideWorld} onEl={labelEl} hit={hitOf(s.id)} groups={groups} />
@@ -14595,7 +14595,7 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
         </Suspense>
       </group>
       {/* (items 1540, 1550: what they say over their head, sat or on their way to sit) */}
-      <BenchSay id={id} y={((sat ? BENCH_SEAT : 0) + FOLK_HEIGHT * FOLK_FIT * folkSpec(id).size) * PEOPLE_SCALE + 0.08} name={name} />
+      <BenchSay id={id} y={((sat ? BENCH_SEAT : 0) + folkTop(id) * FOLK_FIT) * PEOPLE_SCALE + 0.08} name={name} />
     </group>
   )
 })

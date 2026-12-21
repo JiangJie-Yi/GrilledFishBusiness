@@ -145,10 +145,16 @@ _n = 256
 _u, _v = grid01(_n)
 _rng = np.random.default_rng(7)
 _grain = _rng.random((_n, _n)).astype(np.float32)
+# (item 1784, the owner's 「老闆的貼圖有點不協調」: the cloths' weave and dye at this share of what they were. This 256-pixel tile is laid on
+# the body four or five times its size, so its threads and its grain were blotches a centimetre or two across: with the creases over them,
+# the coat read as a photograph's cotton on a toon figure. Faint now, the colour a clean block from a step away; the normal map's twill
+# (_body_normals) the cloth's feel up close)
+WEAVE = 0.4
 
 
 def _weave(base, k=0.05, lines=96):
     """a cloth's colour with its weave: fine crossing threads and a little unevenness of the dye"""
+    k = k * WEAVE
     w = 0.5 + 0.5 * np.sin(_u * lines * 2 * np.pi) * np.sin(_v * lines * 2 * np.pi)
     t = 1.0 + (w - 0.5) * k + (_grain - 0.5) * k * 0.8
     return (np.array(base, np.float32)[None, None, :] * t[..., None]).clip(0, 1).astype(np.float32)
@@ -156,6 +162,7 @@ def _weave(base, k=0.05, lines=96):
 
 def _weave_k(k=0.05, lines=96):
     """the weave alone (a factor about 1) to lay over a picture already painted, as _weave lays it over a plain colour"""
+    k = k * WEAVE
     w = 0.5 + 0.5 * np.sin(_u * lines * 2 * np.pi) * np.sin(_v * lines * 2 * np.pi)
     return (1.0 + (w - 0.5) * k + (_grain - 0.5) * k * 0.8)[..., None].astype(np.float32)
 
@@ -165,6 +172,7 @@ def _weave_at(base, w, h, k=0.05, lines=96):
     u = np.tile((np.arange(w) + 0.5) / w, (h, 1))
     v = np.tile(((np.arange(h) + 0.5) / h)[:, None], (1, w))
     g = np.random.default_rng(11).random((h, w)).astype(np.float32)
+    k = k * WEAVE
     wv = 0.5 + 0.5 * np.sin(u * lines * 2 * np.pi) * np.sin(v * lines * (h / w) * 2 * np.pi)
     t = 1.0 + (wv - 0.5) * k + (g - 0.5) * k * 0.8
     return (np.array(base, np.float32)[None, None, :] * t[..., None]).clip(0, 1).astype(np.float32)
@@ -206,11 +214,14 @@ if CREW == "yukataF":
     # (item 1244: a woman's yukata, white 麻の葉 over the indigo)
     _ct = (edo_pattern("asanoha", 256, 256, 256 / 8, COAT, (0.9, 0.92, 0.95), lw=1.0) * _weave_k(0.06)).clip(0, 1).astype(np.float32)
 _ct = _ct.clip(0, 1).astype(np.float32)
-# (a faint shade down the folds)
-_ct = _ct * (1 - 0.05 * (0.5 + 0.5 * np.sin(_u * 2 * np.pi * 9)))[..., None]
+# (item 1784: no more the faint shade in nine stripes round him "down the folds": broad bands round the coat, not where its folds are (those
+# are the normal map's and _body_height's))
 
 
 CREASE_TINT = (1.0, 0.9, 0.62)
+# (item 1784, the owner's 「老闆的貼圖有點不協調」: the creases painted at this share of their depth: with the folds' shade painted over them
+# (below) a crease was up to two fifths darker, grey streaks down a white back the sleeves didn't have)
+CREASE = 0.35
 
 
 def _creases(c, specs, u, v):
@@ -230,8 +241,8 @@ def _creases(c, specs, u, v):
         across = -du * ty + dv * tx
         t = np.clip(along / L, 0, 1)
         taper = np.where((along > 0) & (along < L), np.sin(np.pi * t) ** 0.7, 0)
-        dark = np.where(across < 0, smooth(w, 0, -across), 0) * d
-        light = np.where(across > 0, smooth(w * 0.5, 0, across), 0) * d * 0.35
+        dark = np.where(across < 0, smooth(w, 0, -across), 0) * d * CREASE
+        light = np.where(across > 0, smooth(w * 0.5, 0, across), 0) * d * 0.35 * CREASE
         shade += (light - dark) * taper
     s = np.clip(shade, -0.25, 0.12)[..., None]
     k = np.where(s < 0, 1 + s * np.array(CREASE_TINT, np.float32), 1 + s)
@@ -282,9 +293,13 @@ M["apron"] = pbr("BossApron", (1, 1, 1), tex=image(f"{CREW or 'boss'}_navy", _we
 # hair_picture: each rounded, a dark groove between two, fine strands down it, a broken band of sheen across them), their folds in the light
 # by a normal map of their own (packed beside it in the figure's atlas of normals); his a little curly (each lock waving side to side up
 # it), the staff's straight. The staff's light, for the game to colour each one's (CrewHair, by their vertices), his his own brown)
-_hsh, _hht = hair_picture(512, 256, locks=32 if CREW is None else 40, wave=0.35 if CREW is None else 0.05, waves=7 if CREW is None else 6, seed=5,
-                          sheen=0.56)
-_hn = image(f"{CREW or 'boss'}_hair_normal", normals_of(_hht, 2.5), data=True)
+# (item 1784, the owner's 「老闆的貼圖有點不協調」 and his earlier 「髮絲不順」: his locks waved a third of their width seven times up his head,
+# each its own way, so two side by side made dark eyes and swirls; now a fifth of their width four times, each nearly as its neighbours
+# (scatter), the hair combed back in soft waves. Their grooves lighter and their relief gentler too (common.hair_picture; the normals 1.6,
+# they were 2.5))
+_hsh, _hht = hair_picture(512, 256, locks=32 if CREW is None else 40, wave=0.2 if CREW is None else 0.05, waves=4 if CREW is None else 6, seed=5,
+                          sheen=0.56, scatter=0.3 if CREW is None else 1.0)
+_hn = image(f"{CREW or 'boss'}_hair_normal", normals_of(_hht, 1.6), data=True)
 M["hair"] = (pbr("CrewHair", lin("#3a2a20"), tex=image(f"{CREW}_hair", np.repeat(np.clip(_hsh / 1.08, 0, 1)[..., None], 3, -1)), nrm=_hn, rough=0.5) if CREW else
              pbr("BossHair", (1, 1, 1), tex=image("boss_hair", (np.array([0.36, 0.23, 0.16], np.float32)[None, None, :] * _hsh[..., None]).clip(0, 1).astype(np.float32)),
                  nrm=_hn, rough=0.6))
@@ -988,20 +1003,15 @@ PIPE = 0.007
 _side = np.minimum(np.minimum(_dl, _dr), _db)
 _ap_paint(np.clip((PIPE - _side) * _ppm + 0.5, 0, 1) * (_dt > WB), _navy * 0.62)
 _ap_paint(_ap_line(_side - PIPE, 0.0008) * (_dt > WB), np.minimum(_navy * 1.5, 1))
-# (the stitching (車線): pale cotton thread in dashes a little in from the binding and under the waistband, each dash 5 mm, 3 between)
+# (the stitching (車線): pale cotton thread a little in from the binding and under the waistband. Item 1784, the owner's 「老闆的貼圖有點不協
+# 調」: one clean thin line, as all the clothes' stitching now (blender/tailor.py's stitch); it was dashes 5 mm long, 3 between, three or
+# four pixels on his picture: blown up, a dotted line)
 THREAD = (0.8, 0.76, 0.64)
-
-
-def _dash(along):
-    ph = np.mod(along / 0.008, 1.0)
-    return np.clip((0.62 - ph) * 8, 0, 1) * np.clip(ph * 8, 0, 1)
-
-
 _st_in = PIPE + 0.006
-_ap_paint(_ap_line(_dl - _st_in, 0.0011) * _dash(_AY / _ppm) * (_dt > WB + 0.004) * (_db > _st_in - 0.001), THREAD)
-_ap_paint(_ap_line(_dr - _st_in, 0.0011) * _dash(_AY / _ppm) * (_dt > WB + 0.004) * (_db > _st_in - 0.001), THREAD)
-_ap_paint(_ap_line(_db - _st_in, 0.0011) * _dash(_AX / _ppm) * (_dl > _st_in - 0.001) * (_dr > _st_in - 0.001), THREAD)
-_ap_paint(_ap_line(_dt - WB - 0.005, 0.0011) * _dash(_AX / _ppm), THREAD)
+_ap_paint(_ap_line(_dl - _st_in, 0.0011) * (_dt > WB + 0.004) * (_db > _st_in - 0.001) * 0.85, THREAD)
+_ap_paint(_ap_line(_dr - _st_in, 0.0011) * (_dt > WB + 0.004) * (_db > _st_in - 0.001) * 0.85, THREAD)
+_ap_paint(_ap_line(_db - _st_in, 0.0011) * (_dl > _st_in - 0.001) * (_dr > _st_in - 0.001) * 0.85, THREAD)
+_ap_paint(_ap_line(_dt - WB - 0.005, 0.0011) * 0.85, THREAD)
 # (where its cord gathers it at his waist: soft folds down from under the waistband, a few uneven ones, fading out 6 cm down (the canvas
 # drawn in a little there and falling free below); shade in their hollows, a little light on their tops)
 _fold = sum(0.5 ** k * np.sin(_AX / _ppm * (2 * math.pi / w) + ph) for k, (w, ph) in enumerate(((0.045, 0.3), (0.027, 1.7), (0.017, 4.1))))
@@ -1281,8 +1291,10 @@ _pant = _sample_lin(_pt, _bu, _by_ / 1.64) if CREW in ("serverF", "yukata", "yuk
 _body = np.where((_by_ < HEM)[..., None], _pant, _coat)
 # (which part each pixel's of: 1 the coat, 2 the apron, 3 the trousers, 0 the rest (item 376: written out for the game to recolour))
 _kind = np.where(_by_ < HEM, 3, 1).astype(np.uint8)
-# (the coat's hem: a soft shade just over it, where it stood off the trousers)
-_body = _body * np.where(((_by_ >= HEM) & (_by_ < HEM + 0.01))[..., None], 1.0 if KIMONO else 0.84, 1.0)
+# (the coat's hem: a soft shade just over it, where it stood off the trousers. Item 1784: a gradient a touch darker to its edge; it was a band a
+# sixth darker, a hard line 1 cm over the edge, with the stitching over it (wardrobe) the two lines the owner saw at his hem from behind)
+if not KIMONO:
+    _body = _body * (1 - 0.08 * np.clip(1 - (_by_ - HEM) / 0.012, 0, 1) * (_by_ >= HEM))[..., None]
 if not NOAPRON:
     _ain = (np.abs(_aw) < AP_A) & (_by_ >= AP[0][0]) & (_by_ <= AP[-1][0])
     # (item 1708: its picture taken down into the body's, 4 by 4 samples each pixel between the apron picture's pixels (it was the nearest
@@ -1342,7 +1354,12 @@ if CREW not in ("serverF", "yukata", "yukataF"):
     CORD = (0.91, 0.86, 0.75)
     _cord = np.abs(_by_ - BELT) < 0.009
     _kind = np.where(_cord, 0, _kind)
-    _body = np.where(_cord[..., None], np.array(CORD, np.float32) * (1 - 0.25 * np.abs(_by_ - BELT)[..., None] / 0.009), _body)
+    # (item 1784: the apron's tie (前掛けの紐), a real one's, kept: a clean cream band, only its underside in its own shade (the light from
+    # above) and the little shadow it casts on the cloth under it. It was darker to both its edges, a tube's shading painted on: from behind
+    # and above, with the hem's, it read as the two beige lines the owner saw)
+    _cdy = (_by_ - BELT) / 0.009
+    _body = _body * (1 - 0.07 * np.clip(1 - (BELT - 0.009 - _by_) / 0.006, 0, 1) * (_by_ < BELT - 0.009))[..., None]
+    _body = np.where(_cord[..., None], np.array(CORD, np.float32) * (1 - 0.12 * np.clip((-_cdy - 0.2) / 0.8, 0, 1))[..., None], _body)
     _bs = (_aw - math.radians(60)) * rb(BELT)
     for sd in (-1, 1):
         _lp = np.hypot((_bs - sd * 0.022) / 0.022, (_by_ - BELT - 0.004) / 0.014)
@@ -1393,9 +1410,11 @@ def _body_height():
     ph = _bu * 2 * math.pi
     h = np.zeros_like(_bu, dtype=np.float32)
     top = 0.40 * BH
-    # (the coat's hanging folds, from under the chest to the hem, a few sines at odd ratios so no two are alike, deeper downward)
-    coat = (_by_ >= HEM) & (_by_ <= top)
-    hang = np.clip((top - _by_) / max(1e-6, top - HEM), 0, 1) ** 1.2
+    # (the coat's hanging folds, from under the chest to the hem, a few sines at odd ratios so no two are alike, deeper downward. Item 1784:
+    # and on up to the shoulders a third as deep, where the sleeves take their picture from his sides (common.sleeve): the sleeves were flat
+    # cloth beside a creased back, the owner's 「老闆的貼圖有點不協調」)
+    coat = (_by_ >= HEM) & (_by_ <= 0.46 * BH)
+    hang = 0.3 + 0.7 * np.clip((top - _by_) / max(1e-6, top - HEM), 0, 1) ** 1.2
     f = 0.6 * np.sin(ph * 7 + 0.7) + 0.35 * np.sin(ph * 11.3 + 2.0 + 3.0 * _by_) + 0.2 * np.sin(ph * 17.7 + 4.1)
     h += np.where(coat, hang * np.tanh(f * 1.6) * 0.9, 0)
     # (the creases painted into the colour, as valleys with a light ridge beside: the same lines, the colour's v the height over 1.64)
@@ -1428,13 +1447,20 @@ def _body_height():
     return h.astype(np.float32)
 
 
-_bh = _body_height() + _wd
+_bf = _body_height()
+_bh = _bf + _wd
+# (item 1784, the owner's 「老闆的貼圖有點不協調」: in the normal map the folds at FOLD of their height, the seams' grooves and the pockets'
+# and collars' edges (wardrobe) at DETAIL: in the toon light the folds stood out as a photograph's, and a seam's groove a pixel wide tipped
+# the light either side of it, a ladder down his back)
+FOLD, DETAIL = 0.4, 0.25
 
 
 def _body_normals():
     """the folds (_bh) and a twill's fine weave over them as a normal map: tangent space, +y up the picture, at half its pixels"""
     px, py = _bu * _TW, _bv * _TH
-    h = _bh + 0.06 * np.sin((px + py) * 2 * math.pi / 6.0) + 0.035 * np.sin(px * 2 * math.pi / 3.0)
+    # (item 1784: the twill one diagonal rib every 6 pixels (3 at the half size it's kept at), fainter; its second, every 3 pixels, was 1.5
+    # there, finer than a pixel: noise)
+    h = _bf * FOLD + _wd * DETAIL + 0.018 * np.sin((px + py) * 2 * math.pi / 6.0)
     # (at half the picture's pixels each way: the folds are broad, and the weave's fine noise at full size made it 120 KB, the colour 20; the
     # game draws it into the atlas at its picture's size)
     h = h.reshape(_TH // 2, 2, _TW // 2, 2).mean(axis=(1, 3))
@@ -1447,9 +1473,9 @@ def _body_normals():
 
 # (the folds' shade painted into the colour too, as the customers' (blender/folk.py's fold_shade): a crease darker, a fold's top a little
 # lighter, so they show in the dark and from far off where the normals' light is little; lighter than theirs, the creases being painted once
-# already)
-_body = _body * (1 - np.clip(-_bh, 0, 1.2)[..., None] * 0.25)
-_body = _body + (1 - _body) * (np.clip(_bh, 0, 1.2)[..., None] * 0.08)
+# already. Item 1784: a quarter as strong (0.25 and 0.08 they were): the coat a clean white from a step away, its folds a hint)
+_body = _body * (1 - np.clip(-_bh, 0, 1.2)[..., None] * 0.07)
+_body = _body + (1 - _body) * (np.clip(_bh, 0, 1.2)[..., None] * 0.025)
 # (items 1699, 1700: the band at the top of the picture, above where the body's turned shape ends (v 0.971, inside his head), darker: his
 # sleeves' insides, looked into at the cuff. Item 1719: at 0.45 of the outside, in the shade as well, a sleeve held up to the front read as a
 # black hole; a quarter darker, it's the cloth's back seen in the shade of the sleeve)
