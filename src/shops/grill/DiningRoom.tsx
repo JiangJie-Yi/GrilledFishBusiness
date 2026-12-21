@@ -17,6 +17,7 @@ import { WallSigns } from './dining/wallSigns'
 import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W, WING_PLASTER } from './dining/wc'
 import { ElecMeter, METER_K } from '@/shops/grill/decor/meters'
 import { WaterDispenser, DISP_BACK, DISP_MID, DISP_SCALE, DISP_TOP } from '@/shops/grill/decor/waterDispenser'
+import { ServedCups } from '@/shops/grill/decor/servedCups'
 import { CupBin, CupTube } from '@/shops/grill/decor/cupTube'
 import { STORE_POST, STORE_OPEN_TOP, STORE_ROD_TOP, StoreRoom } from './dining/storeRoom'
 import { CornerSupplies } from './dining/supplies'
@@ -421,7 +422,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {elecAt && <Movable id="elecmeter" label="電表"><group position={elecAt} scale={METER_K}><Suspense fallback={null}><ElecMeter /></Suspense></group></Movable>}
         {dispZ !== undefined && (
           <Movable id="waterdisp" label="飲水機" ground={0}>
-            <group position={[-DISP_BACK, 0, dispZ]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><WaterDispenser /></Suspense></group>
+            <group position={[-DISP_BACK, 0, dispZ]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><WaterDispenser /></Suspense><Suspense fallback={null}><ServedCups /></Suspense></group>
           </Movable>
         )}
         {/* (item 1792, the owner's 「杯子要像台灣小吃那樣，從牆壁上取」: the paper cups' tube on the wall to the cups' stand's right, CUP_TUBE_X of

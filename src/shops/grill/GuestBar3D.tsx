@@ -25,7 +25,10 @@ import { GROPE_DOWN, GROPE_LOOK, GROPE_SAY, PULL_REACH, PULL_TUG, TOSS_LET, TOSS
 import { NO_CUPS, WATER_DRY } from '@/data/waterLines'
 import { WATER_JUG, setJug } from './decor/waterJugState'
 import { PAPER_CUPS, setPaperCups } from './decor/paperCupState'
-import { tapDrySound } from './sounds/waterJugSound'
+import { tapDrySound, tapPourSound } from './sounds/waterJugSound'
+import { HeldCup } from './decor/cupTube'
+import { WATER_SERVE, useServed } from './decor/waterServeState'
+import { SIP_IN, SIP_OUT, benchSip, serveFull } from '@/game/service/waterServe'
 import { cupPullSound } from './sounds/paperCupSound'
 import { drinkSpots, toPlateFrame } from '@/game/service/placeSetting'
 import { SIP_FIZZ, SIP_HOLD, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
@@ -564,6 +567,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1526) each pair who came in together, what they've said between themselves (guestbar/pairChat), by the lower of their ids */
   const pairChats = useRef(new Map<number, PairChat>())
   const pairSay = (id: number, text: string) => onSay?.('guest', text, id)
+  // (item 1807: one on the bench thanking the owner for a cup of water, a word picked by who they are and how many they've been given)
+  WATER_SERVE.say = (id, pool) => { const l = pool[lang]; pairSay(id, l[(id + WATER_DISP.drunk) % l.length]) }
   const guestsRef = useRef(guests)
   guestsRef.current = guests
   if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __guestStates?: typeof guestsRef }).__guestStates = guestsRef
@@ -6424,6 +6429,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (r.poured) {
               setJug(r.jug)
               if (r.fed > 0) { WATER_JUG.glug = r.fed; WATER_JUG.glugAt = performance.now() }
+              // (item 1807: heard running, each tap its own way)
+              tapPourSound(g.getWorldPosition(DRY_AT), w.tap ?? 'cold', WATER_FILL / Math.max(0.25, GAME_SPEED.value))
             } else { run.dry = true; run.keep = !binRoom(PAPER_CUPS.cups) }
             redraw()
           }
@@ -14590,17 +14597,33 @@ const Customer = memo(function Customer({ s, from, phase, drink, water, keepCup,
     </group>
   )
 })
+const NO_DRINK = {}
 /** (item 767) one waiting on the bench in the genkan for a stool */
 const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, objs, name }: { id: number; sat: boolean; clock: { current: number }; fade: () => number
   stoop: () => number; objs: Held; name: string }) {
   // (item 1494: which of their hands to draw in said on it from the first (FolkFigure finds where once): let up to the shoe cupboard, both)
-  const ref = useCallback((o: THREE.Group | null) => { if (o) { if (!placedOnce.has(o)) o.visible = false; o.userData.tuckL = o.userData.tuckR = 0; objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
+  const mine = useRef<THREE.Group | null>(null)
+  const ref = useCallback((o: THREE.Group | null) => { mine.current = o; if (o) { if (!placedOnce.has(o)) o.visible = false; o.userData.tuckL = o.userData.tuckR = 0; objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
+  // (item 1807: a cup of water the owner's filled for them (decor/servedCups brings it): sat there, they can have one; taken out of the air
+  // where it comes to their hand, drunk as a drink at the bar is, let go of there; at the size it stands on the dispenser, as PersonClock's)
+  useEffect(() => {
+    const o = mine.current
+    if (!sat || !o) return
+    WATER_SERVE.sitters.set(id, o)
+    return () => { if (WATER_SERVE.sitters.get(id) === o) WATER_SERVE.sitters.delete(id) }
+  }, [sat, id])
+  const served = useServed(id)
+  const drink = useMemo(() => served && {
+    held: <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(id).size)}><group position-y={-0.022}><HeldCup full={() => serveFull(served.t)} /></group></group>,
+    heldShown: () => { const k = benchSip(served.t); return k >= SIP_IN && k < SIP_OUT },
+    sip: () => benchSip(served.t), drinkAt: () => served.hand, cup: true, heldAt: FOLK_HAND_REST.L,
+  }, [served, id])
   return (
     <group name={`bench-sitter-${id}`} ref={ref}>
       <BlobShadow r={0.17 * PEOPLE_SCALE} />
       <group scale={PEOPLE_SCALE}>
         <Suspense fallback={null}>
-          <FolkFigure id={id} eating={false} walking={!sat} clock={clock} fade={fade} fit={FOLK_FIT} seat={BENCH_SEAT} stoop={stoop} />
+          <FolkFigure id={id} eating={false} walking={!sat} clock={clock} fade={fade} fit={FOLK_FIT} seat={BENCH_SEAT} stoop={stoop} {...(drink ?? NO_DRINK)} />
         </Suspense>
       </group>
       {/* (items 1540, 1550: what they say over their head, sat or on their way to sit) */}

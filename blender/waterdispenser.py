@@ -21,7 +21,7 @@ Nodes (three's frame: y up, its front toward +z, its foot's middle at the origin
   rim, a funnel in it down to the well), "DispWell" (the dark well under the funnel the bottle's neck goes down into), "DispCord" and
   "DispSocket" (its cord and the socket on the wall, WALL_GAP behind its back)
 - "DispJug" (the bottle in its seat, upside down: its foot up, its neck down the well, its shoulder 1 mm over the seat's rim), in it
-  "JugShell" and "JugWater" (blender/waterbottle.py's, its water full: the game drops its level for the litres left)
+  "JugShell", "JugWater" and "JugInk" (blender/waterbottle.py's, its water full: the game drops its level for the litres left)
 - "CupStand" (the wooden stand beside it), "CupTray" (its tray for the clean cups), "CupTub" (the used cups' tub), "CupSignClean" and
   "CupSignUsed" (the words on the stand's front: the picture's next two bands), "Cup" (one stainless tumbler, its foot at its origin)
 - (item 1792) "DispLockRing" and "DispLock" (the hot tap's child lock on the hood's face), "DispNeckRing" (the rubber ring round the well's
@@ -351,7 +351,7 @@ print("JUG_FOOT_Y", round(JUG_FOOT_Y, 4), "top_in_room_units", round(JUG_FOOT_Y 
       "well_floor_y", round(H - WELL_DEEP, 4), "least_gap_to_seat_mm", round(min(gaps) * 1000, 2), "neck_to_well_wall_mm",
       round((WELL_R * math.cos(math.pi / 16) - neck_r) * 1000, 2))
 with bpy.data.libraries.load(os.path.join(PROJECT, "blender", "waterbottle.blend"), link=False) as (src, dst):
-    dst.objects = [n for n in src.objects if n in ("JugShell", "JugWater")]
+    dst.objects = [n for n in src.objects if n in ("JugShell", "JugWater", "JugInk")]
 jug = bpy.data.objects.new("DispJug", None)
 bpy.context.collection.objects.link(jug)
 jug.location = P(0.0, JUG_FOOT_Y, 0.0)

@@ -27,6 +27,8 @@ export const WATER_JUG = keep(import.meta.hot, 'WATER_JUG', {
   guests: 0,
   /** the bottle on its seat (the dispenser's group for it, kept by the dispenser): its world matrix is where his swap's full one ends */
   seat: null as THREE.Object3D | null,
+  /** (item 1807) when it was last knocked at a click (performance.now()): rocked on its seat, its water slopping, a few bubbles up through it */
+  knockAt: -1e9,
   /** (its swaps count when) the stock keeper last said it's empty and there's no spare to put on: once for each time it runs dry */
   saidDry: -1,
 })
