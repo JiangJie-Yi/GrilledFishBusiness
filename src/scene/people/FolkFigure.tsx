@@ -637,16 +637,17 @@ if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
   if (vPaint.z > 1.5 && vPaint.z < 2.5) { vec4 fc = texture2D(faceMap, vec2(vMapUv.x + faceOffset.x, vMapUv.y * 0.5 + faceOffset.y)); diffuseColor.rgb = mix(diffuseColor.rgb, fc.rgb, fc.a < 0.35 ? 0.0 : fc.a); }
   // (item 1803, the light on a pompadour's roll: once a flat strip of its own faces, a tape stuck round it. A streak on each lock of it (the
   // hair picture's 36 round it, blender/folk.py's pomp_shell: 21 of them here, the middle one at 10.5), long and short by turns, drawn out to
-  // a point at both ends along the lock, where the roll turns over forward (0.8 up the locks: its top is at 0.74), gone at its sides; a fainter
-  // one further back, over the crown; and the comb's finest lines catching it all over, so black hair shows how it's combed)
+  // a point at both ends along the lock, where the roll turns over forward (0.83 up the locks: its top is at 0.74, so it's down its front too,
+  // seen from in front), gone at its sides; a fainter one further back, over the crown; the comb's finest lines catching it all over, so black
+  // hair shows how it's combed; and the roll's under side, where it tucks in over the brow (0.93 up and on), in its own shade)
   float lockAt = vMapUv.x * 36.0, lockSoft = max(0.12, fwidth(lockAt) * 1.5);
   if (vPaint.z > 9.5) {
     float up = vMapUv.y * 2.0, lock = floor(lockAt), off = abs(fract(lockAt) - 0.5) * 2.0, r = fract(sin(lock * 78.233) * 43758.5453);
     float over = max(0.0, 1.0 - pow(abs(lockAt - 10.5) / 8.0, 2.0));
-    float a = (up - 0.8 - 0.03 * (r - 0.5)) / max(0.02, (0.05 + 0.09 * r) * over), b = (up - 0.44 - 0.04 * (r - 0.5)) / (0.03 + 0.05 * r);
+    float a = (up - 0.83 - 0.03 * (r - 0.5)) / max(0.02, (0.06 + 0.09 * r) * over), b = (up - 0.44 - 0.04 * (r - 0.5)) / (0.03 + 0.05 * r);
     float lit = 0.85 * over * smoothstep(-lockSoft, lockSoft, 0.8 * (1.0 - a * a) - off), dim = 0.3 * smoothstep(-lockSoft, lockSoft, 0.6 * (1.0 - b * b) - off);
     float comb = 0.22 * smoothstep(0.82, 1.0, texture2D(hairMap, vMapUv).a);
-    diffuseColor.rgb = mix(diffuseColor.rgb, glossTint, max(max(lit, dim), comb));
+    diffuseColor.rgb = mix(diffuseColor.rgb, glossTint, max(max(lit, dim), comb)) * (1.0 - 0.45 * smoothstep(0.93, 0.99, up));
   }
 #endif
 #include <alphamap_fragment>`)
