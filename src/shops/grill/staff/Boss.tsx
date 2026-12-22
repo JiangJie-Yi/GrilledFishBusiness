@@ -3250,12 +3250,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (...from his place only if he's at it: not on his way to his futon, in it, getting up or on his way back from it (the Tester window's,
     // item 671: asleep as the shop opened, he was put at his fire in a frame (7.8 m), sat up there, and was put back at the futon's foot to
     // fold it), nor held up; put down somewhere, he goes home from there as the shop opens (it wants him), or stays his while as it shuts,
-    // unless he's off to bed: then from where he is)
+    // unless he's off to bed: then from where he is; item 1836: nor a step off it, out of the research view's way on the aisle (item 1606), as the
+    // player opens the shop from there: he runs home from it (`asideWas`, below). He was put at his fire in a frame, 1.84 m)
     if (openRef.current !== open) {
       openRef.current = open; s.phase = 0; s.t = 0
       const toBed = !open && !!away.current && sleepsDown(BOSS_BODY.fatigue)
       if (toBed) away.current = null
-      if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) { s.x = 0; s.z = 0 }
+      if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) {
+        if (Math.hypot(s.x, s.z) < 0.05) { s.x = 0; s.z = 0 } else asideWas.current = true
+      }
     }
     // (item 1547: `edit` is only true here the frame the editor's shut with his place moved in it: he's at his new place after it, off where
     // he was put down or sat)
@@ -4899,7 +4902,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       s.phase = runIx >= 0 ? runIx : 0; s.t = 0
       act = 'run'
     }
-    asideWas.current = !!asideTo
+    // (item 1836: out on a job of the floor's as he's to go home from there, he goes once he's back from it)
+    asideWas.current = !!asideTo || (asideWas.current && OWNER_OUT.on)
     // (round and round from where his cloth was left last time: it doesn't jump to start)
     if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
     const wipeA = wipeCloth.current.a
@@ -5923,7 +5927,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (!tongsAim) TONGS_FIX.on = false
     const handRate = atCounter || reaching ? 1e3 : tongsAim ? TONGS_RATE : futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
     // (item 1452: a hand coming in, close on its way round his belly: eased after it at 12 it cut in through his side)
-    const inR = hang ? 24 * closeOn(gh, true) : 0, inL = act === 'cord' ? 1e3 : hang ? 24 * closeOn(gh, false) : 0
+    const inR = hang ? 24 * closeOn(gh, true) : 0, inL = hang ? 24 * closeOn(gh, false) : 0
     // (item 1561: from where his act had it last frame, not from where his fan took it: kept apart (fanHand.own) while the fan has it)
     if (parts.handR) {
       if (fh.on) parts.handR.position.copy(fh.own)
@@ -5931,7 +5935,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (Number.isFinite(holdR)) parts.handR.position.y = holdR
       fh.own.copy(parts.handR.position)
     }
-    if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * (handRate + inL))); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
+    if (parts.handL) { parts.handL.position.lerp(L, act === 'cord' ? 1 : Math.min(1, dt * (handRate + inL))); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
     // board's, turned a little to and fro as it goes round; left lying there folded after, till the shop opens or something's put on it)
     // (item 1238: wiped as the shop's shut up too, the night's leaving (`open` true all through it): it was taken away with the shop open, his
