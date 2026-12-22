@@ -13,6 +13,7 @@ import { bestOf } from '@/ui/panels/Notebook'
 import { type Entry } from '@/data/recipes'
 import { OpeningSpot } from '@/scene/props/OpeningSpot'
 import { OccluderFade } from '@/scene/render/OccluderFade'
+import { FilesIn } from '@/scene/render/FilesIn'
 import { BlobShadows } from '@/scene/effects/BlobShadow'
 import { LampFlares } from '@/shops/grill/decor/lampFlares'
 import { RenderPrefsApply } from '@/shops/grill/editor/renderPrefs'
@@ -1227,7 +1228,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
             position-x={slot(i, active, DISHES.length) * SPACING}>
             {/* (only the dish on screen is loaded, unless the device can hold all three; a shop with food out stays
                 loaded though, or switching away and back would throw away everything on it and start it over) */}
-            {(QUALITY.allDishes || i === active || inUse.includes(dish.id)) && <Suspense fallback={null}>
+            {/* (item 1833: and made once its files are all in, not again and again as each comes: scene/render/FilesIn) */}
+            {(QUALITY.allDishes || i === active || inUse.includes(dish.id)) && <Suspense fallback={null}><FilesIn>
               {/* (its full model, on every device that draws in 3D (the owner's: there's no light one now)) */}
               {models(dish.model)}
               {/* toon ramps blow out easily, so the firelight stays modest */}
@@ -1249,7 +1251,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
                   hood={dish.roast ? HEARTH_HOOD : undefined} />
               )}
               </group>
-            </Suspense>}
+            </FilesIn></Suspense>}
           </group>
         )
       })}

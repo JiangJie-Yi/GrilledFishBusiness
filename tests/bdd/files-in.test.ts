@@ -1,0 +1,99 @@
+import * as THREE from 'three'
+import { createElement, Suspense, useMemo, type ReactNode } from 'react'
+import { createRoot, extend, useLoader } from '@react-three/fiber'
+import { afterEach, expect, vi } from 'vitest'
+import { feature, scenario } from './bdd'
+
+extend({ Object3D: THREE.Object3D })
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.resetModules() })
+
+/** a line files come over one at a time, as they're let through: each tells three's loading manager of its beginning and its end, as every loader does */
+const line = (w: Record<string, any>) => {
+  w.coming = new Map<string, () => void>()
+  w.Files = class extends THREE.Loader<object> {
+    load(url: string, onLoad: (d: object) => void) { this.manager.itemStart(url); w.coming.set(url, () => { onLoad({ url }); this.manager.itemEnd(url) }) }
+  }
+  w.come = (url: string) => { const f = w.coming.get(url); w.coming.delete(url); f() }
+}
+const turn = () => new Promise((r) => setTimeout(r, 0))
+const settle = async () => { for (let i = 0; i < 12; i++) await turn() }
+
+feature('店裡的東西等檔案到齊，一次做好（第 1833 項，店主：「希望在各個平台的 PC 或筆電上都可以跑得很流暢」）', () => {
+  const SHOP = ['地面', '石燈籠', '備料台', '水槽', '招財貓']
+  /** the shop: five parts, each made out of a model of its own, all under one Suspense; how often each was made is counted */
+  const shop = (w: Record<string, any>, round: (children: ReactNode) => ReactNode) => {
+    w.made = Object.fromEntries(SHOP.map((n) => [n, 0]))
+    const Part = ({ name }: { name: string }) => {
+      const model = useLoader(w.Files, `models/${name}.glb`) as { url: string }
+      useMemo(() => { w.made[name]++ }, [])
+      return createElement('object3D', { name: model.url })
+    }
+    for (const n of SHOP) useLoader.preload(w.Files, `models/${n}.glb`)
+    w.root = createRoot({ width: 4, height: 4, style: {} } as unknown as HTMLCanvasElement)
+    const gl = { render: () => {}, setPixelRatio: () => {}, setSize: () => {}, shadowMap: {}, xr: { addEventListener: () => {}, removeEventListener: () => {} }, domElement: {} }
+    w.show = async () => {
+      await w.root.configure({ gl: () => gl as unknown as THREE.WebGLRenderer, frameloop: 'never', size: { width: 4, height: 4, top: 0, left: 0 } })
+      w.store = w.root.render(createElement(Suspense, { fallback: null }, round(SHOP.map((n) => createElement(Part, { key: n, name: n })))))
+      await settle()
+    }
+    w.there = () => w.store.getState().scene.children.map((o: THREE.Object3D) => o.name)
+  }
+
+  scenario('五件東西的模型一個一個到', ({ given, when, then, and }) => {
+    given('一間店，每件東西各要一個模型', async (w) => {
+      line(w)
+      const { FilesIn } = await import('@/scene/render/FilesIn')
+      shop(w, (children) => createElement(FilesIn, null, children))
+      await w.show()
+    })
+    when('先到了四個', async (w) => { for (const n of SHOP.slice(0, 4)) { w.come(`models/${n}.glb`); await settle() } })
+    then('還沒開始做，不做白工', (w) => { expect(Object.values(w.made)).toEqual([0, 0, 0, 0, 0]); expect(w.there()).toEqual([]) })
+    when('最後一個也到了', async (w) => { w.come(`models/${SHOP[4]}.glb`); await settle() })
+    then('整間店一起出現', (w) => { expect(w.there()).toEqual(SHOP.map((n) => `models/${n}.glb`)) })
+    and('每件只做了一次', (w) => { expect(w.made).toEqual(Object.fromEntries(SHOP.map((n) => [n, 1]))) })
+  })
+
+  scenario('沒有這道等待的話（原本的樣子）', ({ given, when, then }) => {
+    given('同一間店，直接做', async (w) => { line(w); shop(w, (children) => children); await w.show() })
+    when('五個模型一個一個到', async (w) => { for (const n of SHOP) { w.come(`models/${n}.glb`); await settle() } })
+    then('先到的東西每來一個新模型就重做一遍', (w) => { expect(w.there()).toHaveLength(5); expect(w.made[SHOP[0]]).toBeGreaterThan(3) })
+  })
+})
+
+feature('哪些檔案要等、等到什麼時候（第 1833 項）', () => {
+  const begin = async (w: Record<string, any>) => {
+    vi.useFakeTimers()
+    w.m = THREE.DefaultLoadingManager
+    w.gate = await import('@/scene/render/FilesIn')
+    w.open = () => w.gate.filesCome() === null
+    w.opened = false
+  }
+
+  scenario('模型檔到了還要讀，讀好才算到', ({ given, when, then, and }) => {
+    given('一個模型：檔案本身，和讀它的那一份', async (w) => { await begin(w); w.m.itemStart('models/a.glb'); w.m.itemStart('models/a.glb'); void w.gate.filesCome().then(() => { w.opened = true }) })
+    when('檔案下載完', async (w) => { w.m.itemEnd('models/a.glb'); await vi.advanceTimersByTimeAsync(0) })
+    then('還要等', (w) => { expect(w.opened).toBe(false); expect(w.open()).toBe(false) })
+    when('它裡面的圖開始讀、模型讀好、圖也好了', async (w) => { w.m.itemStart('blob:1'); w.m.itemEnd('blob:1'); w.m.itemEnd('models/a.glb'); await vi.advanceTimersByTimeAsync(0) })
+    then('可以開始做店', (w) => { expect(w.opened).toBe(true); expect(w.open()).toBe(true) })
+    and('之後才要的檔案（客人的外套），不會讓店再消失一次', (w) => { w.m.itemStart('models/coat.glb'); expect(w.open()).toBe(true); w.m.itemEnd('models/coat.glb') })
+  })
+
+  scenario('天空的光不必等，它在慢的網路上最後才到', ({ given, then }) => {
+    given('只剩天空的光還在下載', async (w) => { await begin(w); w.m.itemStart('./hdris/noon.exr?v=1') })
+    then('可以開始做店', (w) => { expect(w.open()).toBe(true) })
+  })
+
+  scenario('有一個檔案一直不來', ({ given, when, then, and }) => {
+    given('兩個檔案在路上', async (w) => { await begin(w); w.m.itemStart('models/a.glb'); w.m.itemStart('models/b.glb'); void w.gate.filesCome().then(() => { w.opened = true }) })
+    when('第 15 秒來了一個，另一個沒有消息', async (w) => { await vi.advanceTimersByTimeAsync(15_000); w.m.itemEnd('models/a.glb'); await vi.advanceTimersByTimeAsync(15_000) })
+    then('網路還活著，再等等', (w) => { expect(w.opened).toBe(false) })
+    when('連續 20 秒什麼都沒來', async (w) => { await vi.advanceTimersByTimeAsync(5_000) })
+    then('不等了，先用手上有的做', (w) => { expect(w.opened).toBe(true) })
+    and('載入失敗的檔案也算有了結果', async (w) => {
+      vi.resetModules()
+      const again = await import('@/scene/render/FilesIn')
+      w.m.itemStart('models/c.glb'); expect(again.filesCome()).not.toBeNull()
+      w.m.itemError('models/c.glb'); w.m.itemEnd('models/c.glb'); expect(again.filesCome()).toBeNull()
+    })
+  })
+})
