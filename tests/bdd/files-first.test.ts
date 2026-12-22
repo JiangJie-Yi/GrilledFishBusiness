@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
 import { PHONE_HEIGHT, PHONE_UA, PHONE_WIDTH, phoneDevice, showsFlat } from '@/game/system/device'
-import { askFirst, modelsAhead } from '@/scene/render/filesFirst'
+import { addresses, askFirst, modelsAhead } from '@/scene/render/filesFirst'
 
 const PHONE = { ua: PHONE_UA, width: PHONE_WIDTH, height: PHONE_HEIGHT }
 /** a file as it comes over the line: its bytes the length of its address, or none of it (`status`) */
@@ -86,7 +86,7 @@ feature('開頁時要的那一份，直接交給載入器，不再下載第二�
   const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)) }
   /** a page opened with the lines in it, and the game's own code come after: `gate`, the first of it that's run */
   const begin = async (w: Record<string, any>, line?: (at: string) => Promise<unknown>) => {
-    const { window } = open(askFirst(Object.entries(HASH).map(([f, h]) => `http://jgs.test/${f}?h=${h}`), PHONE), LAPTOP, line)
+    const { window } = open(askFirst(addresses(['hearth.glb', 'toilet.glb'], 'http://jgs.test/', HASH), PHONE), LAPTOP, line)
     w.window = window
     vi.stubGlobal('window', window)
     vi.stubGlobal('__ASSET_HASH__', HASH)

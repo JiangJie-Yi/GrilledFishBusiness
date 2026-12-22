@@ -4,8 +4,19 @@
  * after the signs', the walls' and the lamps' painting in the modules before them: the first 1.2 s after the page's code was all here, the
  * last 2.4 s (on a slow laptop's processor two or three times that), the line standing empty meanwhile. Asked for here at the lowest
  * priority, behind the page's own code; the module's own asking, when it comes, is given that file (scene/render/filesHanded: the address is the
- * same, its content's hash with it: scene/render/assetVersions).
+ * same, its content's hash with it: withHash).
  */
+
+/** an address with its file's hash on it, where the build has one for it (`hash`: by the file's path under `base`): what the page asks for as it opens
+ * (`addresses`), and what the loader asks for (scene/render/assetVersions), the same to the letter: else each came twice */
+export function withHash(url: string, base: string, hash: Readonly<Record<string, string>>) {
+  const at = url.indexOf(base)
+  if (at < 0 || url.includes('?')) return url
+  const h = hash[url.slice(at + base.length)]
+  return h ? `${url}?h=${h}` : url
+}
+/** the models' addresses (`files`: their names), as their loaders ask for them */
+export const addresses = (files: readonly string[], base: string, hash: Readonly<Record<string, string>>) => files.map((f) => withHash(`${base}models/${f}`, base, hash))
 
 /** what's fetched only later: the room upstairs (as one first goes up), and the yukatas its bather puts on (StaffFigure's YUKATA_URLS: their
  * names put together as the crew's are) */

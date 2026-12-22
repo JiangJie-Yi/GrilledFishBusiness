@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, normalizePath, type Plugin } from 'vite'
 import { PHONE_HEIGHT, PHONE_UA, PHONE_WIDTH } from './src/game/system/device.ts'
-import { askFirst, modelsAhead } from './src/scene/render/filesFirst.ts'
+import { addresses, askFirst, modelsAhead } from './src/scene/render/filesFirst.ts'
 import { bootMarkup } from './src/ui/art/loadingLook.ts'
 
 const LIVE_STATE = fileURLToPath(new URL('./blender/live_state.json', import.meta.url))
@@ -107,7 +107,7 @@ function modelsFirst(): Plugin {
   const at = () => {
     const sources = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => ({ file: join(src, f), code: readFileSync(join(src, f), 'utf8') }))
     const files = Object.keys(hash).filter((f) => /^models\/[^/]+\.glb$/.test(f)).map((f) => f.slice('models/'.length))
-    return modelsAhead(sources, files).map((f) => `${base}models/${f}?h=${hash['models/' + f]}`)
+    return addresses(modelsAhead(sources, files), base, hash)
   }
   return {
     name: 'models-first',

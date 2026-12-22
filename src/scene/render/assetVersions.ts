@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { withHash } from './filesFirst'
 
 /**
  * Each model's, picture's and light's address with a hash of its content on it (item 478, the owner's 「本地端 and GitHub 上，兩者怎差這麼多?」:
@@ -12,12 +13,4 @@ declare const __ASSET_HASH__: Record<string, string> | undefined
 const HASH: Record<string, string> = typeof __ASSET_HASH__ === 'object' && __ASSET_HASH__ ? __ASSET_HASH__ : {}
 const BASE = import.meta.env.BASE_URL
 
-/** an address with its file's hash on it, where the build has one for it */
-export function versioned(url: string) {
-  const at = url.indexOf(BASE)
-  if (at < 0 || url.includes('?')) return url
-  const h = HASH[url.slice(at + BASE.length)]
-  return h ? `${url}?h=${h}` : url
-}
-
-if (Object.keys(HASH).length) THREE.DefaultLoadingManager.setURLModifier(versioned)
+if (Object.keys(HASH).length) THREE.DefaultLoadingManager.setURLModifier((url) => withHash(url, BASE, HASH))
