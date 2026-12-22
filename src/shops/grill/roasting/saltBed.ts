@@ -22,6 +22,8 @@ const noise = (x: number, y: number) => {
   const i = Math.floor(x), j = Math.floor(y), a = ease(0, 1, x - i), b = ease(0, 1, y - j)
   return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b
 }
+/** the same, softer, without its squares: a coarse one and a finer one, each turned its own way */
+const drift = (x: number, y: number) => 0.62 * noise(x * 0.8 + y * 0.6, y * 0.8 - x * 0.6) + 0.38 * noise(x * 0.62 - y * 2 + 37, x * 2 + y * 0.62 + 11)
 
 /** how the salt stands where it's combed, `rho` out toward the frame, round at `turn`: 0 a furrow's bottom .. 1 the ridge between two, broad and
  * rounded */
@@ -60,17 +62,14 @@ export function paintPit(colour: Uint8ClampedArray, normal: Uint8ClampedArray | 
       const grain = 0.84 + (0.16 * (R + G + B)) / 765, m = band[j]
       // (combed, it's smoothed: its furrows in shade, the ridges between them catching the light)
       let salt = (grain + (0.97 - grain) * 0.7 * m) * (1 - 0.26 * m * (1 - Math.min(1, 1.7 * high[j])))
-      // (ash in toward the fire, uneven at its edge; bits of charcoal and flakes of white ash in it)
+      // (ash in toward the fire, uneven at its edge, a cooler grey than the salt, sooty here and paler there, softly: the picture's 5 mm to a dot,
+      // so the bits of charcoal and the flakes in it are EmberBed's, not painted)
       const along = 2 * u * REACH.along, across = 2 * v * REACH.across, far = Math.sqrt(along * along + across * across)
-      const ashy = far > ASHY[1] + 0.1 ? 0 : 1 - ease(ASHY[0], ASHY[1], far + 0.16 * (noise(along * 9 + 50, across * 9 + 50) - 0.5) + 0.07 * (noise(along * 40 + 50, across * 40 + 50) - 0.5))
-      if (ashy > 0) {
-        // (gathered here and there, all sizes: more of them where the ash lies)
-        const some = ashy * (0.35 + 0.9 * noise(along * 14 + 90, across * 14 + 90)), bit = noise(along * 95 + 200, across * 95 + 200), flake = noise(along * 120 + 300, across * 120 + 300)
-        salt *= (1 - 0.55 * ease(1 - 0.22 * some, 1.04 - 0.22 * some, bit)) * (1 + 0.5 * ease(1 - 0.2 * some, 1.06 - 0.2 * some, flake)) * (1 - 0.1 * ashy * noise(along * 30, across * 30))
-      }
-      er += (236 * salt * (1 - 0.5 * ashy) - er) * saltness
-      eg += (231 * salt * (1 - 0.505 * ashy) - eg) * saltness
-      eb += (220 * salt * (1 - 0.495 * ashy) - eb) * saltness
+      const ashy = far > ASHY[1] + 0.12 ? 0 : 1 - ease(ASHY[0], ASHY[1], far + 0.22 * (drift(along * 11 + 50, across * 11 + 50) - 0.5))
+      if (ashy > 0) salt *= 1 - ashy * (0.19 * ease(0.4, 0.8, drift(along * 24 + 200, across * 24 + 200)) - 0.16 * ease(0.45, 0.85, drift(across * 19 + 300, along * 19 + 300)))
+      er += (236 * salt * (1 - 0.42 * ashy) - er) * saltness
+      eg += (231 * salt * (1 - 0.385 * ashy) - eg) * saltness
+      eb += (220 * salt * (1 - 0.33 * ashy) - eb) * saltness
     }
     colour[i] = er; colour[i + 1] = eg; colour[i + 2] = eb
     const edge = Math.min(1, Math.max(0, (r - 0.7) / 0.28))

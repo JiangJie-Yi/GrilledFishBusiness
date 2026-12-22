@@ -78,31 +78,31 @@ const POOL = 1.15, POOL_SHEET = (() => {
   return g
 })()
 /**
- * The bed of ash between and under the sticks: grey granular clumps (blender/binchotan.py's BinAsh), lying flat on the salt (none on a point,
- * none in the air), out to the feet of the sticks leant round (item 1835), some with a faint red in them while the fire's up (what's left of
- * burnt sticks: not a blaze), and a pool of orange light on the salt, where the most of it's burning.
+ * What's lying in the ash between and under the sticks and out past their feet (item 1835): flakes of ash, pale and grey, lying flat on the salt
+ * (blender/binchotan.py's BinAsh: none on a point, none in the air), and black bits of charcoal with a faint red in them while the fire's up;
+ * and a pool of orange light on the salt, where the most of it's burning.
  */
 export const EmberBed = memo(EmberBedImpl)
 function EmberBedImpl({ fuel }: { fuel: { current: number } }) {
   const lumps = useMemo(() => {
     let seed = 23
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-    const groups: { m: THREE.Matrix4[]; k: number }[] = [{ m: [], k: 0.35 }, { m: [], k: 0.12 }, { m: [], k: 0 }]
+    const groups: { m: THREE.Matrix4[]; k: number }[] = [{ m: [], k: 0.06 }, { m: [], k: 0 }, { m: [], k: 0.2 }]
     // (fine and many, flatter, crumbled, heaped more toward the middle where the sticks burn down, smaller and fewer out at their feet)
     for (let i = 0; i < 132; i++) {
       const a = rnd() * Math.PI * 2, far = rnd() ** 0.9, r = 0.48 * far
-      const x = Math.cos(a) * r, z = Math.sin(a) * r, s = (0.45 + rnd() * 0.85) * (1 - 0.4 * far)
+      const bit = i % 3 === 2, x = Math.cos(a) * r, z = Math.sin(a) * r, s = (0.45 + rnd() * 0.85) * (1 - 0.4 * far) * (bit ? 0.55 : 1)
       // (lying flat, only turned about the vertical, its flat underside a hair into the salt so no gap shows under it: the salt's height as
       // game/coalPile has it, fitted to the pit's mesh)
       const q = new THREE.Quaternion().setFromAxisAngle(UP_AXIS, rnd() * 6.28)
-      const m = new THREE.Matrix4().compose(new THREE.Vector3(x, surfaceY(x, z, PIT_LIFT) - 0.003, z), q, new THREE.Vector3(s * (0.85 + rnd() * 0.5), s * (0.35 + rnd() * 0.4), s * (0.85 + rnd() * 0.5)))
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(x, surfaceY(x, z, PIT_LIFT) - 0.003, z), q, new THREE.Vector3(s * (0.85 + rnd() * 0.5), s * ((bit ? 0.9 : 0.35) + rnd() * 0.4), s * (0.85 + rnd() * 0.5)))
       groups[i % 3].m.push(m)
     }
     return groups
   }, [])
   const bin = useBinchotan()
-  // (three greys: pale, ashen, and a darker one of half-burnt bits)
-  const mats = useMemo(() => lumps.map((_, i) => { const m = ashMaterial(bin); m.emissive.set('#a8280a'); m.color.multiplyScalar([1.15, 0.9, 0.62][i]); return m }), [lumps, bin])
+  // (the flakes pale and ashen, cooler than the salt, as the ash on the sticks is; the bits black)
+  const mats = useMemo(() => lumps.map((_, i) => { const m = ashMaterial(bin); m.emissive.set('#a8280a'); m.color.fromArray([[1.5, 1.62, 1.75], [0.95, 1.02, 1.1], [0.11, 0.1, 0.1]][i]); return m }), [lumps, bin])
   const refs = useRef<(THREE.InstancedMesh | null)[]>([])
   const pool = useRef<THREE.Mesh>(null)
   useLayoutEffect(() => {
