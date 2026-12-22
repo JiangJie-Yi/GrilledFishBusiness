@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { crewActs, crewFollows, crewLooks, crewStill, newCrewActing } from '@/scene/people/crewActing'
+import { crewActs, crewFollows, crewGives, crewLooks, crewStill, fromChest, newCrewActing } from '@/scene/people/crewActing'
 import { stillActing } from '@/game/staff/acting'
 import { CLEAR_OF_HEAD, HEAD_MID } from '@/game/staff/handWay'
 
@@ -43,9 +43,43 @@ describe('店員低頭看手上的事（第 1829 項）', () => {
   })
   it('身體已經轉過去的那一段，頭不再多轉一次', () => {
     const at = new THREE.Vector3(Math.sin(0.5), 0.8, Math.cos(0.5)), k = newCrewActing(1)
-    for (let i = 0; i < 90; i++) { Object.assign(k.laid, stillActing()); crewLooks(k, at.clone(), DT, NECK, null, null, 0.3) }
+    for (let i = 0; i < 90; i++) { Object.assign(k.laid, stillActing()); crewLooks(k, fromChest(at.clone(), 0, 0.3, 0.3), DT, NECK) }
     expect(k.laid.ht + 0.3).toBeCloseTo(0.5, 2)
   })
+  it('腰彎下去、轉過去，臉離手比較近：頭跟著少低，還是不碰到手', () => {
+    // (at the till's keys, bent down over them and round to them a little)
+    const WAIST = 0.3, BEND = 0.2, TWIST = 0.12, KEYS = new THREE.Vector3(0.06, 0.6, 0.4), TRAY = new THREE.Vector3(-0.16, 0.58, 0.42), k = newCrewActing(1)
+    const to = (v: THREE.Vector3) => fromChest(v.clone(), BEND, TWIST, WAIST)
+    for (let i = 0; i < 90; i++) { Object.assign(k.laid, stillActing()); k.laid.hn = 0.2; crewLooks(k, to(KEYS), DT, NECK, to(TRAY), to(KEYS)) }
+    // (the head's middle back in the body's frame: nodded about the neck, then over with the chest about the waist)
+    const mid = new THREE.Vector3(0, HEAD_MID.up, HEAD_MID.on).applyEuler(new THREE.Euler(k.laid.hn, k.laid.ht, 0, 'YXZ')).add(new THREE.Vector3(0, NECK - WAIST, 0)).applyEuler(new THREE.Euler(BEND, TWIST, 0)).add(new THREE.Vector3(0, WAIST, 0))
+    expect(Math.min(mid.distanceTo(KEYS), mid.distanceTo(TRAY))).toBeGreaterThan(CLEAR_OF_HEAD - 0.004)
+    expect(k.laid.hn).toBeLessThan(0.2)
+  })
+})
+
+describe('手舉到臉旁邊，臉自己讓開（第 1829 項）', () => {
+  const DT = 1 / 60, HEAD = new THREE.Vector3(0, 0.8, 0.02)
+  /** `s` seconds with a job's hands there (null: none); where the head is by the end, off its own place */
+  const with_ = (k: ReturnType<typeof newCrewActing>, left: THREE.Vector3 | null, right: THREE.Vector3 | null, s: number) => { for (let t = 0; t < s; t += DT) crewGives(k, HEAD, left, right, DT); return new THREE.Vector3(HEAD.x + k.offX, HEAD.y, HEAD.z + k.offZ) }
+  // (the ladle drawn up out of the soup by their right cheek; the bowl far off on the counter)
+  const LADLE = new THREE.Vector3(-0.2, 0.9, 0.18), BOWL = new THREE.Vector3(0.34, 0.66, 0.53)
+
+  it('舀湯的手經過臉頰，頭往另一邊讓到碰不到', () => {
+    expect(HEAD.distanceTo(LADLE)).toBeLessThan(CLEAR_OF_HEAD - 0.04)
+    const k = newCrewActing(1), at = with_(k, BOWL, LADLE, 0.4)
+    expect(at.distanceTo(LADLE)).toBeGreaterThan(CLEAR_OF_HEAD - 0.01)
+    expect(at.x).toBeGreaterThan(0.02); expect(at.z).toBeLessThan(HEAD.z)
+  })
+  it('手離得遠就不動；手拿開以後慢慢回來，不跳', () => {
+    const k = newCrewActing(1)
+    expect(with_(k, BOWL, new THREE.Vector3(-0.4, 0.7, 0.5), 0.5).distanceTo(HEAD)).toBe(0)
+    with_(k, BOWL, LADLE, 0.4)
+    const was = Math.hypot(k.offX, k.offZ); crewGives(k, HEAD, null, null, DT); const now = Math.hypot(k.offX, k.offZ)
+    expect(was - now).toBeLessThan(0.006); expect(now).toBeLessThan(was)
+    expect(with_(k, null, null, 3).distanceTo(HEAD)).toBe(0)
+  })
+  it('再怎麼近，身體也不會歪過頭', () => { const k = newCrewActing(1); with_(k, new THREE.Vector3(0, 0.8, 0.05), new THREE.Vector3(-0.05, 0.85, 0.05), 1); expect(Math.hypot(k.offX, k.offZ)).toBeLessThan(0.121) })
 })
 
 describe('外場、收銀、倉儲：身體跟著手和腳（第 1829 項）', () => {

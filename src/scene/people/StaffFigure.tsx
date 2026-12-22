@@ -10,11 +10,11 @@ import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
 import type { Acting } from '@/game/staff/acting'
 import { PREP_PIECES, type Lies } from '@/game/staff/prepWork'
-import type { Said } from '@/game/staff/crewActs'
-import { backFrom, handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
+import { greetsSo, type Said } from '@/game/staff/crewActs'
+import { backFrom, clearOf, handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
 import { footLift } from '@/game/staff/bossGait'
 import { layHandActing, layHeadActing, layTrunkActing, layWaistActing } from './crewMotionStore'
-import { crewActs, crewFollows, crewLooks, crewStill, newCrewActing, toShare, type CrewActing } from './crewActing'
+import { crewActs, crewFollows, crewGives, crewLooks, crewStill, fromChest, newCrewActing, toShare, type CrewActing } from './crewActing'
 import { boardFood } from './boardFood'
 import { cookingSticks } from './cookingSticks'
 import { cooksKnife, KNIFE_PITCH } from './cooksKnife'
@@ -324,6 +324,16 @@ function limitHand(hand: THREE.Object3D, was: THREE.Vector3, ready: boolean, dt:
       hand.position.set(was.x + HAND_D.x * k, was.y + sy, was.z + HAND_D.z * k)
     }
   }
+  was.copy(hand.position)
+}
+const HAND_FROM = new THREE.Vector3(), HAND_TO = new THREE.Vector3()
+/** (item 1829) and on its way from one thing to another round their own head (its middle HEAD_AT) and body: from over the rice tub to the bowl it went through their face, 20 cm in.
+ * `told`: a job has it, and where that is it may be as near them as it's told */
+function limitRound(hand: THREE.Object3D, was: THREE.Vector3, ready: boolean, dt: number, told: boolean) {
+  HAND_FROM.copy(was); HAND_TO.copy(hand.position)
+  limitHand(hand, was, ready, dt)
+  if (!ready) return
+  if (told) roundHim(hand.position, HAND_FROM, HAND_TO, HEAD_AT); else clearOf(hand.position, HEAD_AT)
   was.copy(hand.position)
 }
 /** where a lean to their work bends them, a share of their height up from their feet (a counter's top on them) (item 387) */
@@ -1442,7 +1452,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const greet = CREW_NOD.get(id), greetS = greet ? (now - greet.at) / 1000 : -1
     if (greet && greetS > WAVE_S + 0.3) CREW_NOD.delete(id)
     // (item 1701: busy, only a hand lifted (game/staff/greetMoves), no nod; a pat on the shoulder for one too far off to reach's a wave)
-    else if (greet && !greet.hand) fig.body.rotation.x += nodDip(greetS)
+    // (item 1829: a nod with all of them (crewMotions' greet) if they're stood or sat with nothing of their work's own over them as it begins; else the dip of it, tipped about their feet)
+    const K = (actS.current ??= newCrewActing(seed)), N = K.now
+    if (greet && greetS >= 0 && greet.at !== K.greetAt) { K.greetAt = greet.at; K.greets = !acting && greetsSo(N, K.walking) }
+    if (greet && !greet.hand && !K.greets) fig.body.rotation.x += nodDip(greetS)
     const gw = o.matrixWorld.elements
     const patFar = !!greet?.pat && !greet.hand && patOrWave(greet.pat.x - gw[12], greet.pat.z - gw[14]) === 'wave'
     // (item 1694: told off by the owner, their head goes down as they answer him and stays a moment (game/staff/scold's hangOf); still sore,
@@ -1529,7 +1542,6 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (items 1828, 1829, the owner's 「優化現有的角色動作。目前的動作太過拘束、死板」: what their work has of their body, laid over all of that: the editor's, else the
     // motion for what they're at (crewActing). Here, before a place in the world is taken into their own frame for a hand: laid on after, it took the
     // hands off what they're at. Nodded about where their work's lean bends them; their round foot kept out of the floor as they go over)
-    const K = (actS.current ??= newCrewActing(seed)), N = K.now
     // (where the rest of them stays as it is under their hands: sat, down at the floor, something long carried upright: what they have there's drawn from where they stand)
     const rooted = satK > 0 || stooped || down > 0.02 || !!job0?.onStair || !!job?.stretch || !!job?.broom || !!job?.mop, dead = viewer || faceOnly || asleep || nap !== 'awake' || slack
     N.said = job?.act ?? null
@@ -1537,7 +1549,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     N.walk = walk; N.step = ph / (Math.PI * 2)
     N.prep = !!job?.prep; N.shape = job?.shape; N.scrub = job?.scrub
     N.hands = (!!job?.handsAt && !job.rest) || !!job?.reachR; N.holds = !!job?.carry || (heldAs.current && holdK.current > 0.05)
-    N.taken = !!showing || !!word || !!greet || hang > 0.01 || !!gz; N.cook = cook; N.hurry = B.hurry
+    N.taken = !!showing || !!word || !!greet || hang > 0.01 || !!gz; N.greet = greet && !greet.hand && K.greets ? greetS : -1; N.waves = !!greet && (greet.wave || !!greet.pat); N.cook = cook; N.hurry = B.hurry
     N.room = (1 - Math.min(1, Math.max(0, job?.squeeze ?? 0))) * (1 - (job?.narrow ?? 0))
     if (!dead && !acting) {
       // (their body with their hands and their feet (game/staff/bodyFollow): the floor's staff's hands, a cook's have motions of their own; at the broom and the mop where they are on it)
@@ -1560,8 +1572,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         const seen = job?.look ? LOOK_AT.copy(job.look) : hands ? LOOK_AT.copy(hands.left).add(hands.right).multiplyScalar(0.5) : job?.reachR ? LOOK_AT.copy(job.reachR) : null
         const near = job?.rest ? undefined : job?.handsAt
         if (seen || near) fig.root.updateWorldMatrix(true, false)
-        if (seen) fig.root.worldToLocal(seen)
-        crewLooks(K, seen, dt, HEAD_PIVOT, near ? fig.root.worldToLocal(CHIN_L.copy(near.left)) : null, near ? fig.root.worldToLocal(CHIN_R.copy(near.right)) : null, b.rotation.y + act.twist)
+        // (from their chest as it's to be, bent and turned at the waist)
+        const up = fig.waist?.position.y ?? 0, over = (fig.waist?.rotation.x ?? 0) + act.bend, round = headLook.current + act.twist
+        if (seen) fromChest(fig.root.worldToLocal(seen), over, round, up)
+        crewLooks(K, seen, dt, HEAD_PIVOT, near ? fromChest(fig.root.worldToLocal(CHIN_L.copy(near.left)), over, round, up) : null, near ? fromChest(fig.root.worldToLocal(CHIN_R.copy(near.right)), over, round, up) : null)
       }
       if (fig.head) layHeadActing(act, fig.head, null, HEAD_PIVOT)
     }
@@ -1644,6 +1658,23 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         const tip = Math.min(TRAY_BACK, back / HEAD_AT.y) * (hold - hug)
         fig.body.rotation.x -= tip
         if (job) job.tilt = (job.tilt ?? 0) - tip
+      }
+    }
+    // (and their face out of the way of a hand a job has up by it: the weight over onto the other foot, or a little back; sat, back at the waist)
+    {
+      const by = !act || acting || job?.rest ? undefined : job?.handsAt
+      if ((by || K.offX !== 0 || K.offZ !== 0) && fig.head && fig.waist) {
+        fig.head.updateMatrix(); fig.waist.updateMatrix()
+        HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix)
+        if (by) fig.root.updateWorldMatrix(true, false)
+        crewGives(K, HEAD_AT, by ? fig.root.worldToLocal(CHIN_L.copy(by.left)) : null, by ? fig.root.worldToLocal(CHIN_R.copy(by.right)) : null, dt)
+        if (rooted) fig.waist.rotation.x += K.offZ / (HEAD_AT.y - fig.waist.position.y)
+        else if (K.offX !== 0 || K.offZ !== 0) {
+          const b = fig.body, was = footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y), x = K.offZ / HEAD_AT.y, z = K.offX / HEAD_AT.y
+          b.rotation.x += x; b.rotation.z -= z
+          b.position.y += Math.max(0, footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y) - was)
+          if (job) { job.tilt = (job.tilt ?? 0) + x; job.rock = (job.rock ?? 0) - z }
+        }
       }
     }
     // (both hands where a job wants them in the world (item 177: the open sake bottle held at its foot and its neck as it's poured, a tokkuri
@@ -1876,8 +1907,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (item 1827: their arms with what they're acting out, those that are free)
     if (showing) { if (fig.handL) layHand(A.p, fig.handL, -1); if (fig.handR) layHand(A.p, fig.handR, 1) }
-    // (item 1829: a cook's head as it's nodded now, its middle, for their hands to go round)
-    if (cook && fig.head && fig.waist) { fig.head.updateMatrix(); fig.waist.updateMatrix(); HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix) }
+    // (item 1829: their head as it's nodded now, its middle, for their hands to go round)
+    if (fig.head && fig.waist) { fig.head.updateMatrix(); fig.waist.updateMatrix(); HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix) }
     if (reachK.current > 0.002) {
       // (up first, then out to it, and back the same way: in a line from their side to what's on a counter as high as their chin, the hand
       // went through the counter's front and its top's slab on its way (item 509: the third cook's at the rice, the soup, the grater))
@@ -1891,8 +1922,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         const down = to.y < hand.position.y, from = REACH_FROM.copy(hand.position)
         hand.position.set(hand.position.x + (to.x - hand.position.x) * (down ? up : out), hand.position.y + (to.y - hand.position.y) * (down ? out : up),
           hand.position.z + (to.z - hand.position.z) * (down ? up : out))
-        // (item 1829: a cook's not through their own cheek to what's before their chin)
-        if (cook) roundHim(hand.position, from, to, HEAD_AT)
+        // (item 1829: not through their own cheek to what's before their chin)
+        roundHim(hand.position, from, to, HEAD_AT)
         hand.rotation.x += (-0.9 - hand.rotation.x) * reachK.current
         hand.rotation.z *= 1 - reachK.current
       }
@@ -1921,9 +1952,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // well within it)
     // (reaching too: a job's places changed while the hand was out at them (from the plate on the bar to the cloth for the wipe) moved it a
     // metre in a frame; kept to it the way up first or out first, it keeps clear of a counter's edge as the reach itself does)
-    // (item 1829: a cook's eased off and in as well: at that and no more they were off at it and stopped dead)
-    if (fig.handL) { if (cook) handOn(handWays.current.L, fig.handL.position, dt, HEAD_AT); else limitHand(fig.handL, handWas.current.L, handWas.current.set, dt) }
-    if (fig.handR) { if (cook) handOn(handWays.current.R, fig.handR.position, dt, HEAD_AT); else limitHand(fig.handR, handWas.current.R, handWas.current.set, dt) }
+    // (item 1829: a cook's eased off and in as well: at that and no more they were off at it and stopped dead; everyone's round their own head and body)
+    const atIt = reachK.current > 0.002 || slack || job?.sweep !== undefined || job?.mopping !== undefined || job?.floorWipe !== undefined || !!job?.broom || !!job?.mop || job?.shape !== undefined
+    if (fig.handL) { if (cook) handOn(handWays.current.L, fig.handL.position, dt, HEAD_AT); else limitRound(fig.handL, handWas.current.L, handWas.current.set, dt, atIt) }
+    if (fig.handR) { if (cook) handOn(handWays.current.R, fig.handR.position, dt, HEAD_AT); else limitRound(fig.handR, handWas.current.R, handWas.current.set, dt, atIt || oneK.current > 0.002 || toCloth > 0.001) }
     if (fig.handR && toCloth > 0.001) { offHead(fig.handR.position, tucked, toCloth, fig.handR.position.y); handWas.current.R.copy(fig.handR.position) }
     handWas.current.set = true
     // (items 1828, 1829: and their hands' own of the acting, as far as what they're at leaves them to it: out at something, none. What they
@@ -1931,8 +1963,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // body as it was before it, the lean of their work (KEPT) and no more, or it all went about in what they hold. Not told to handWas: it'd add up)
     if (act) {
       const told = !!acting || job?.act?.free !== undefined
-      K.r = toShare(K.r, told ? 1 : 1 - Math.max(reachK.current, oneK.current), dt)
-      K.l = toShare(K.l, told ? 1 : 1 - reachK.current, dt)
+      // (nor of one drawn in to their side as they go by something: swung with their steps, it went into their belly)
+      K.r = toShare(K.r, told ? 1 : 1 - Math.max(reachK.current, oneK.current, tuckK.current[1]), dt)
+      K.l = toShare(K.l, told ? 1 : 1 - Math.max(reachK.current, tuckK.current[0]), dt)
       // (done at it and still bent over it, as they were till they're up again: their hands went down with the lean into what they were let go over)
       const at = !!job?.prep || job?.shape !== undefined || job?.scrub !== undefined, held = holder && !trays && (role !== 'stock' || job?.carry) ? hold : 0, up = workLean < 0.03
       K.kept = toShare(K.kept, acting || steady ? 0 : at ? 1 : up ? held : Math.max(held, K.kept), dt)

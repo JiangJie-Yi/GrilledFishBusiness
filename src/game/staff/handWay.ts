@@ -61,6 +61,22 @@ export function backFrom(up: number, out: number, edgeUp: number, edgeOut: numbe
   const h = Math.abs(edgeUp - up)
   return h >= CLEAR_OF_TRAY ? 0 : Math.max(0, out - (edgeOut - Math.sqrt(CLEAR_OF_TRAY * CLEAR_OF_TRAY - h * h)))
 }
+/** a hand with nothing to be at, wherever it's got to: out of their head, and no further in at their side or their belly than hands held loosely before them go (from their side
+ * to the tray's hold it went by in their side, 16 cm). `at` changed in place */
+export function clearOf(at: Place, head: Place): void {
+  const d = off(at, head)
+  if (d < CLEAR_OF_HEAD && d > 1e-6) {
+    const k = CLEAR_OF_HEAD / d
+    at.x = head.x + (at.x - head.x) * k
+    at.y = head.y + (at.y - head.y) * k
+    at.z = head.z + (at.z - head.z) * k
+  }
+  const r = Math.hypot(at.x, at.z), least = outOf(at.y) * LOOSE
+  if (r >= least || r < 1e-6) return
+  at.x *= least / r
+  at.z *= least / r
+}
+const LOOSE = 0.9
 /** a hand on its way from one place to another, kept out of his own head (its middle where it is now, nodded over what he's at) and body, and gone round them (straight across to
  * something before his chin, it went in at his cheek and out by his mouth): no nearer than either end of the way is itself. `at` changed in place */
 export function roundHim(at: Place, from: Place, to: Place, head: Place): void {

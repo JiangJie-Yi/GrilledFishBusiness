@@ -294,7 +294,7 @@ import { capShare } from '@/game/staff/armReach'
 import { keep } from '@/game/system/hotKeep'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { TONGS_AIM, TONGS_OFF, TONGS_TIP, handFor, holdTongs, openOn, restTongs, turnTongs } from './bossTongs'
-import { BREAK_HANDS, bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
+import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
 import { money } from '@/data/currency'
 import { hookRender } from '@/scene/kit/sceneHook'
 
@@ -831,8 +831,6 @@ const DAB_REACH = 0.95, DAB_OVER = { pinch: 0.14, brush: -0.16, spoon: 0.1 } as 
 /** (item 1829) scratch: where what he's seasoning is, in his own frame; the feeling's and the acting's, as his head has them together; what
  * staff/bossActing's to know of him this frame */
 const DAB_V = new THREE.Vector3(), HEAD_SUM = restPose(), ACTS_NOW: FireNow = { him: null!, duty: false, feels: false, fanning: false, clock: 0 }
-/** both his hands out before him at his fire */
-const BOTH_UP: readonly [boolean, boolean] = [true, true]
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
 const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 /** how far in from the futon's foot his feet go as he lies down, so his head comes to the pillow (the bar's units) */
@@ -5927,7 +5925,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (both hands out in front, the tongs in the right. Item 1829: as he waits, what's on the fire turned by the turn itself (Roasting's
       // CHEF_TURN: a flick in the air every 2.86 s, at nothing, before); and at one of the small things he does with a moment to himself, his hands
       // from where that one has them; with a lot on, kept up between two turns of his round as well)
-      const [up, upL] = rest ? BREAK_HANDS[rest] : BOTH_UP
+      const [up, upL] = acts.out
       if (up) { R.set(-0.08, 0, 0.27); wantR = at(0.3) }
       if (upL) { L.set(0.1, 0, 0.28); wantL = at(0.18) }
     } else if (act === 'hold') {
@@ -6414,8 +6412,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // while the torch is his)
       parts.tongs.scale.setScalar(0)
       // (item 1829: his right hand wanted for the salt or the glaze, or for his fan: passed over to his left and back, not onto their rest in a frame, out
-      // of his hand, and into it again)
-      const left = act === 'dab' || act === 'fan' || fanBusy
+      // of his hand, and into it again; or for a moment to himself (bossActing's `over`: a change of hands))
+      const left = act === 'dab' || act === 'fan' || fanBusy || acts.over
       const inHand = TORCH.who !== 'owner' && (act === 'tongs' || act === 'hold' || (onDuty && (act === 'idle' || act === 'cord')) || (g.held && (act === 'dab' || act === 'fan')))
         && (g.held || !left)
       if (inHand && parts.tongs.parent) {

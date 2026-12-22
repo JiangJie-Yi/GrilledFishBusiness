@@ -20,6 +20,7 @@ import { fromTray, SHAPE_S, takeRice } from '@/game/kitchen/rice'
 import { BOARD_TOP, boardHands, comeOver, heldUp } from './boardHands'
 import type { Role } from '@/data/staff'
 import { TAKEN, timedTo, type Said } from '@/game/staff/crewActs'
+import { ringsUp } from '@/game/staff/floorActs'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { CHAIR_ON, chairHop, chairOffYaw, chairOn, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
@@ -121,6 +122,8 @@ function atTill(o: THREE.Object3D, seated: boolean, prep = false, dt = 0) {
   o.userData.handsKeep = keepsHands(r) ? true : undefined
   o.userData.counter = seated ? true : undefined
   o.userData.rest = rest ? true : undefined
+  // (item 1829: down over the keys as the bill's rung up, and up at whoever's paying)
+  o.userData.act = r === 'pay' && TILL_STATE.k >= 0 ? ringsUp(PAYING.u) ?? undefined : undefined
 }
 /** (item 1409) the same for the second, on the stool: at a takeaway's bag, a card's payment or the tablet (till/paying's STOOL_HANDS), else at rest over the
  * counter (COUNTER_REST), only while they're sat there */
@@ -134,6 +137,7 @@ function atStool(o: THREE.Object3D, seated: boolean, dt = 0) {
   o.userData.handsKeep = at ? true : undefined
   o.userData.counter = seated ? true : undefined
   o.userData.rest = seated && !bag && !STOOL_HANDS.on && !q ? true : undefined
+  o.userData.act = seated && !bag && TILL_STATE.k >= 0 && PAYING.seat === 'stool' ? ringsUp(PAYING.u) ?? undefined : undefined
 }
 /** (item 1654) whether guestbar/register has the hands of whoever's at `seat` at a small job of the till's just now (QUIET_TILL) */
 const quietOn = (seat: 'chair' | 'stool') => QUIET_TILL[seat].on && QUIET_TILL[seat].q.act !== 'rest' && performance.now() - QUIET_TILL[seat].seen < 250

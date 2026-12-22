@@ -51,6 +51,7 @@ import type { GearAt } from '@/scene/people/rainGear3D'
 import { WIND_NOW, WIND_W } from './guestbar/windNow'
 import { unit2 } from '@/game/staff/commute'
 import { floorBusy } from '@/game/staff/crewActs'
+import { floorSays, newFloorTold } from '@/game/staff/floorActs'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
@@ -13165,6 +13166,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1392: and at a place on the round for the pairs, rests and dishes, at the cabinets with the settings and at a place setting them:
       // the left hand on its rim all the while (chHands, setHands); put by as the hands went out, what was on it was drawn on nothing)
       // (item 1406: and clearing a place, down on the bar beside it)
+      // (item 1829: what the whole of them does with it (game/staff/floorActs): down with what they set before a customer, their eyes up at them and a small bow
+      // as they step back; their back in it as a place's plates are taken up. The owner's own figure has none of it)
+      if (o && !ownerServes && wi < FLOOR_TOLD.length) {
+        const told = FLOOR_TOLD[wi]
+        const n = w.phase === 'set' ? w.seat : w.phase === 'bowlSet' ? passQ.current.find((b) => b.server === wi)?.seat ?? -1 : w.phase === 'sakeSet' ? sakeJob.current?.seat ?? -1 : -1
+        if (n >= 0 && frame.current) frame.current.localToWorld(BOW_TO[wi].copy(seats[n].stool).setY(FACE_UP))
+        o.userData.act = floorSays(told, w.phase, w.t, adv) ?? undefined
+        o.userData.look = told.looks ? BOW_TO[wi] : undefined
+      }
       if (o) o.userData.trayHeld = w.phase === 'toss' || TRAY_HELD.has(w.phase) || loadT(w) !== null || !!w.put || undefined
       // (item 676: a hand up against something as they go by it drawn in to their side (StaffFigure))
       // (item 1820: and both along the stock room's lane)
@@ -15641,6 +15651,9 @@ const CLOTH_CARRY = { right: new THREE.Vector3(0.07, 0.5, 0.38), left: new THREE
 const HOOK = newHookAt(), HOOK_V = new THREE.Vector3(), DROP_FROM = new THREE.Vector3(), DROP_TO = new THREE.Vector3()
 const HOOK_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 const WIPE_ATS: [number, number, number][] = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]
+/** (item 1829) what each server acts out over their jobs (game/staff/floorActs); the face of whoever they last set something down before (the world's), how high up that
+ * is on one sat at the bar (the bar's units) */
+const FLOOR_TOLD = [0, 1, 2, 3].map(newFloorTold), BOW_TO = [0, 1, 2, 3].map(() => new THREE.Vector3()), FACE_UP = 0.66
 const kitEase = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
 /** (items 1299, 1303) a drink that's out of its fridge (FRIDGE_STOCK.out's), lying on the floor to be put back */
 type StrayDrink = (typeof FRIDGE_STOCK.out)[number]

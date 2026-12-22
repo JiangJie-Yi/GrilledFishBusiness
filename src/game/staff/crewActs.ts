@@ -30,6 +30,9 @@ export type CrewNow = {
   holds: boolean
   /** taken up with someone or something: what they feel being acted out, a word, a look round, a nod to someone (none of the small things then) */
   taken: boolean
+  /** nodding to one of their own near them with all of theirs: how long since it began (s; under 0: not); and whether their hand's at something for it already (a wave, a pat) */
+  greet: number
+  waves: boolean
   /** how much room there is about them (0..1; squeezing by something, stood where it's one body wide: none) */
   room: number
   /** by the fire (else about the floor): whose busyness goes for them; how pressed they feel themselves (0..1) */
@@ -37,7 +40,7 @@ export type CrewNow = {
   hurry: number
 }
 export const newCrewNow = (): CrewNow => ({
-  said: null, off: true, rooted: false, sat: false, walk: 0, step: 0, prep: false, shape: undefined, scrub: undefined, hands: false, holds: false, taken: false, room: 1, cook: false, hurry: 0,
+  said: null, off: true, rooted: false, sat: false, walk: 0, step: 0, prep: false, shape: undefined, scrub: undefined, hands: false, holds: false, taken: false, greet: -1, waves: false, room: 1, cook: false, hurry: 0,
 })
 
 /** a motion made round one moment of it, `at` (0..1), when their hand's at the thing (`take`'s at TAKEN, `plate`'s at SET), timed to when that is in a job `all` s
@@ -51,6 +54,11 @@ export const floorBusy = (sat: number) => { const x = Math.min(1, Math.max(0, (s
 /** walking once they're at it this much, till they're at it no more than this */
 export const WALK_ON = 0.4, WALK_OFF = 0.2
 export const walksNow = (was: boolean, walk: number) => walk > (was ? WALK_OFF : WALK_ON)
+/** how long a nod to one of their own takes (s) */
+export const GREETS_S = 0.95
+/** whether it's all of theirs to make as it begins (`greet`): stood or sat, room about them, nothing of their work's own over them; else (on their way, at the
+ * board) only a dip of it */
+export const greetsSo = (n: CrewNow, walking: boolean) => !n.off && !n.said && !walking && !n.prep && n.shape === undefined && n.scrub === undefined && n.room > 0.5
 /** the scrub's own rounds, one plate to the next (StaffFigure's: its hand five times round) */
 export const SCRUB_ROUNDS = 5
 /** how much of standing about is left them with their hands on something: never stock still, no more than a breath of it */
@@ -74,6 +82,12 @@ export function crewGo(n: CrewNow, go: Go, walking: boolean): boolean {
   if (n.shape !== undefined) { go.id = 'shape'; go.t = n.shape; go.free = go.freeL = 0; return false }
   if (n.scrub !== undefined) { go.id = 'wash'; go.t = n.scrub * SCRUB_ROUNDS; go.free = go.freeL = 0; return false }
   if (n.prep) { go.id = 'wipe'; go.free = go.freeL = 0; return false }
+  if (n.greet >= 0 && n.greet < GREETS_S && !walking) {
+    go.id = 'greet'; go.t = n.greet / GREETS_S
+    go.free = go.freeL = n.sat || n.hands || n.holds || n.waves ? 0 : 1
+    go.amp *= n.room
+    return false
+  }
   if (n.sat) { go.id = 'sit'; go.free = go.freeL = 0; go.amp *= n.hands ? AT_IT : n.taken ? 0.4 : 1; return false }
   go.amp *= n.room
   if (n.holds) go.free = go.freeL = 0

@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { AT_IT, crewGo, floorBusy, newCrewNow, SCRUB_ROUNDS, TAKEN, timedTo, WALK_OFF, WALK_ON, walksNow, type CrewNow, type Said } from '@/game/staff/crewActs'
+import { AT_IT, crewGo, floorBusy, GREETS_S, greetsSo, newCrewNow, SCRUB_ROUNDS, TAKEN, timedTo, WALK_OFF, WALK_ON, walksNow, type CrewNow, type Said } from '@/game/staff/crewActs'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import { trackAt } from '@/game/staff/acting'
 import { newGo } from '@/game/staff/player'
@@ -49,6 +49,25 @@ feature('店員的動作：手上在做什麼，身體就跟著做什麼', () =>
     and('端著東西的可以轉轉脖子，手不放開', () => { const g = over({ holds: true }); expect(g.idle).toBe(true); expect([g.free, g.freeL]).toEqual([0, 0]) })
     and('在走路、在做事的不算', () => { expect(over({ walk: 1 }, true).idle).toBe(false); expect(over({ said: { id: 'pour', t: 0.2 } }).idle).toBe(false) })
     and('睡覺、下樓梯、彎到地上的時候什麼都不加', () => { const g = over({ off: true, walk: 1 }, true); expect(g.id).toBeNull(); expect(g.idle).toBe(false) })
+  })
+  scenario('跟同事點頭，是整個人在點', ({ given, when, then, and }) => {
+    const free = { ...newCrewNow(), off: false }
+    given('站著的、坐在收銀台的、端著東西的、在走路的、在切菜的，都有同事從旁邊過來', () => {})
+    when('各看他這一下能不能整個人來', () => {})
+    then('站著、坐著、端著東西的可以：抬頭、點下去、肩膀跟著', () => {
+      for (const how of [{}, { sat: true }, { holds: true }]) expect(greetsSo({ ...free, ...how }, false)).toBe(true)
+      const g = over({ greet: GREETS_S / 2 }); expect(g.id).toBe('greet'); expect(g.t).toBeCloseTo(0.5, 6)
+      expect(Object.keys(CREW_MOTIONS.greet.tracks)).toEqual(expect.arrayContaining(['nod', 'hn']))
+    })
+    and('手沒空的只動身體，手留在東西上；揮手、拍肩的那隻手也不搶', () => {
+      expect([over({ greet: 0.3 }).free, over({ greet: 0.3 }).freeL]).toEqual([1, 1])
+      for (const how of [{ sat: true }, { holds: true }, { hands: true }, { waves: true }]) { const g = over({ greet: 0.3, ...how }); expect([g.free, g.freeL]).toEqual([0, 0]) }
+    })
+    and('在走路、在切菜、擠在窄的地方，就只點一下頭', () => {
+      expect(greetsSo(free, true)).toBe(false)
+      for (const how of [{ prep: true }, { scrub: 0.3 }, { shape: 0.3 }, { room: 0.3 }, { said: { id: 'chop', t: 0.2 } as Said }]) expect(greetsSo({ ...free, ...how }, false)).toBe(false)
+    })
+    and('點完就回到原來的樣子，點的時候不算閒著', () => { expect(over({ greet: GREETS_S }).id).toBe('stand'); expect(over({ greet: 0.3 }).idle).toBe(false); expect(over({ greet: GREETS_S }).idle).toBe(true) })
   })
   scenario('從冰箱、麻布袋拿東西：手碰到的那一刻，身體剛好彎到最低', ({ given, when, then, and }) => {
     const w = { low: 0, at: [] as number[] }

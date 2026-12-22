@@ -1,7 +1,7 @@
 // Item 1829: a hand from one thing to the next (game/staff/handWay).
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { backFrom, CLEAR_OF_HEAD, CLEAR_OF_TRAY, handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
+import { backFrom, CLEAR_OF_HEAD, CLEAR_OF_TRAY, clearOf, handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
 
 type P = { x: number; y: number; z: number }
 const DT = 1 / 60
@@ -107,6 +107,19 @@ feature('手從一件事到下一件事', () => {
     })
   })
 
+  scenario('手空著、從身側換到身前的時候', ({ given, when, then, and }) => {
+    const HEAD: P = { x: 0, y: 0.8, z: 0.015 }, w = { least: 9, head: 9, moved: 0 }
+    const outOf = (p: { x: number; y: number; z: number }) => Math.hypot(p.x, p.z) / (0.329 * Math.sqrt(1 - ((p.y - 0.29) / 0.367) ** 2))
+    given('一隻垂在身側的手，和它在身前拿托盤的位置', () => {})
+    when('直直地移過去', () => {
+      for (let k = 0; k <= 1.0001; k += 0.05) { const p = { x: -0.31 + 0.15 * k, y: 0.26 + 0.02 * k, z: 0.05 + 0.23 * k }; clearOf(p, HEAD); w.least = Math.min(w.least, outOf(p)) }
+      const up = { x: 0.16, y: 0.95, z: 0.02 }; clearOf(up, HEAD); w.head = Math.hypot(up.x - HEAD.x, up.y - HEAD.y, up.z - HEAD.z)
+      const by = { x: 0.31, y: 0.26, z: 0.05 }; clearOf(by, HEAD); w.moved = Math.hypot(by.x - 0.31, by.y - 0.26, by.z - 0.05)
+    })
+    then('不會從自己的肚子裡穿過去', () => { expect(w.least).toBeGreaterThan(0.89) })
+    and('伸懶腰舉過頭的手在頭的外面', () => { expect(w.head).toBeGreaterThan(CLEAR_OF_HEAD - 1e-6) })
+    and('垂在身側的手留在原位', () => { expect(w.moved).toBe(0) })
+  })
   scenario('把托盤舉高過水槽，臉不會埋進托盤', ({ given, when, then, and }) => {
     // (the tray's near edge 0.3 out before them, their head's middle 0.8 up)
     const EDGE = 0.3, w = { lean: 0, out: 0 }
