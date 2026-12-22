@@ -1463,7 +1463,7 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   /** (item 1565, sat at the bar) where their chopsticks lie on their rest: the world's matrix of their place's pair (BarTableware's
    * `chop-pair-<place>`), for the right hand to take them up off it before they eat and lay them back on it after, or before a sip or their
@@ -1508,6 +1508,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   /** stood on the floor, not sat on a stool's seat, when not walking (the character viewer's turntable: there's no stool there, and sat
    * at the seat's height over it they floated, the briefcase set down by them on the floor) */
   ground?: boolean
+  /** (item 1828) their actions' mix taken over, frame by frame (the motion editor's, on its stage) */
+  acting?: (mix: Mix) => void
   /** how high they sit when they're not walking, in the customers' frame: a stool's seat (SEAT), or the waiting bench's (BENCH_SEAT) */
   seat?: number
   /** (item 623, part three) their things against the rain this frame (scene/rainGear3D's GearAt: the umbrella and its pose, the raincoat,
@@ -1848,6 +1850,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     if (import.meta.env?.DEV) DEV_PLAYS.set(id, plays)
     prune(plays, nowMs)
     mixPlays(plays, nowMs, mx)
+    acting?.(mx)
     const tk = walking ? -1 : toast?.() ?? -1
     if (tk >= 0 && tk < 1) {
       // (their drinks out to meet between them, where both reach (toastMeet; the body's frame as it was drawn last); turned a little further

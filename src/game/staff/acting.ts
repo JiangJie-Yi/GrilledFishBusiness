@@ -81,10 +81,10 @@ export function sizeOf(who: number, n: number) {
 }
 
 /** a track put in order and kept in bounds: by time, no two keys at one moment, no amount past the channel's reach */
-export function tidyTrack(c: Channel, keys: Track): Key[] {
+export function tidyTrack(c: Channel, keys: Track, reach: Record<Channel, number> = REACH): Key[] {
   const out: Key[] = []
   for (const k of [...keys].sort((a, b) => a.t - b.t)) {
-    const t = Math.min(1, Math.max(0, k.t)), v = Math.min(REACH[c], Math.max(-REACH[c], k.v))
+    const t = Math.min(1, Math.max(0, k.t)), v = Math.min(reach[c], Math.max(-reach[c], k.v))
     if (!Number.isFinite(t) || !Number.isFinite(v)) continue
     const key: Key = k.e && k.e !== 'soft' ? { t, v, e: k.e } : { t, v }
     if (out.length && t - out[out.length - 1].t < 0.005) out[out.length - 1] = key
@@ -94,14 +94,14 @@ export function tidyTrack(c: Channel, keys: Track): Key[] {
 }
 
 /** a motion read back from what the browser kept (or a pasted text): null if it isn't one; whatever in it makes no sense left out */
-export function readMotion(x: unknown): Motion | null {
+export function readMotion(x: unknown, reach: Record<Channel, number> = REACH): Motion | null {
   const o = x as { s?: unknown; loop?: unknown; tracks?: unknown } | null
   if (!o || typeof o !== 'object' || typeof o.s !== 'number' || !(o.s > 0) || !o.tracks || typeof o.tracks !== 'object') return null
   const tracks: Partial<Record<Channel, Key[]>> = {}
   for (const c of CHANNELS) {
     const l = (o.tracks as Record<string, unknown>)[c]
     if (!Array.isArray(l)) continue
-    const keys = tidyTrack(c, l.filter((k): k is Key => !!k && typeof k.t === 'number' && typeof k.v === 'number').map((k) => ({ t: k.t, v: k.v, e: EASES.includes(k.e as Ease) ? k.e : undefined })))
+    const keys = tidyTrack(c, l.filter((k): k is Key => !!k && typeof k.t === 'number' && typeof k.v === 'number').map((k) => ({ t: k.t, v: k.v, e: EASES.includes(k.e as Ease) ? k.e : undefined })), reach)
     if (keys.length) tracks[c] = keys
   }
   return { s: Math.min(20, Math.max(0.1, o.s)), ...(o.loop ? { loop: true } : {}), tracks }

@@ -33,6 +33,7 @@
 @import './styles/stock.css';            /* the stock panel */
 @import './styles/theme-fade.css';       /* day to night as a dissolve */
 @import './styles/character-viewer.css'; /* developer mode's character viewer */
+@import './styles/motion-editor.css'; /* and its motion editor */
 @import './styles/meter-chip.css';       /* the month's water and power */
 @import './styles/reputation.css';       /* the shop's rating */
 @import './styles/stock-office.css';     /* the stock panel in the office's finish */
