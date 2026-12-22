@@ -567,10 +567,15 @@ export function ownerAway(by: OwnerJob, on: boolean) {
 }
 /** whether the owner's free for a job: at his place, or on that one already */
 export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by === by
-/** the floor laid out afresh, or the day put away: whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern,
- * nor washing up: those rounds go on by themselves and let him go as they end; let go of here as well (someone hired, or let go, or the shop shut meanwhile)
- * there were two of him till he was back */
+/** the doors opened, or the day put away: whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
+ * washing up: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
 export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash') ownerAway(OWNER_OUT.by, false) }
+/** (item 1836) asked every frame by a job with a round of its own (washing up; his rice of an afternoon, item 1580, on the plater's way): its round under way,
+ * it has him if nobody else does; none under way, it hasn't. Its round gone with the bar it was begun in (put in the scene afresh by a hot update), he'd be put
+ * away for good */
+export function ownerRound(by: OwnerJob, on: boolean) {
+  if (on ? OWNER_OUT.by === null : OWNER_OUT.by === by) ownerAway(by, on)
+}
 /**
  * The walking paths' map for edit mode (item 168; PathMap draws it): in the bar's frame (GuestBar3D's), its floor at y 0. GuestBar3D fills it
  * twice a second while it's shown: what stands in the way on the kitchen's floor (each its four corners and the piece it is), the staff's
