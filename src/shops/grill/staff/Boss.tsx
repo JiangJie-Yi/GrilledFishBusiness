@@ -35,7 +35,7 @@ import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff
 import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SEEN, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/benchMarks'
 import { DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
@@ -249,6 +249,8 @@ const PROBE_GAP = 0.25
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
+import type { Acting } from '@/game/staff/acting'
+import { layActing } from '@/scene/people/crewMotionStore'
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { TURN_RATE, turnEase } from './commuteWalk'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
@@ -2039,7 +2041,9 @@ export function eyeFold(root: THREE.Object3D, mine: () => boolean): () => void {
   EYE_FOLDS.push(e)
   return () => { foldEye(e, false); const k = EYE_FOLDS.indexOf(e); if (k >= 0) EYE_FOLDS.splice(k, 1) }
 }
-export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: CrewFace
+export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { face?: CrewFace
+  /** (item 1828) the acting over his pose, frame by frame (the motion editor's, on its stage) */
+  acting?: () => Acting | null
   /** (item 1298) a face asked for frame by frame over `face` (the floor's copy of him: cross at glass broken) */
   faceOf?: () => CrewFace | undefined
   /** (item 1561) his fan tucked in at his waist: always (the viewer's, as he's dressed for work), or (unset) when his own is (FAN_WORN: out
@@ -2072,6 +2076,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
   useLayoutEffect(() => ownShape(obj), [obj])
   // (the face asked for, a blink every few seconds over it, and a squash and stretch as it changes (the viewer's buttons))
   const t0 = useRef({ face, at: -1e9 })
+  const stood = useRef<({ o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion } | null)[] | null>(null)
   useFrame(({ clock }) => {
     const T = clock.elapsedTime
     const want = faceOf?.() ?? face
@@ -2093,6 +2098,13 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
       fn.visible = on
       fn.scale.setScalar(on ? 1 : 0)
       if (on) { fn.position.copy(WAIST_P); fn.quaternion.copy(WAIST_Q) }
+    }
+    // (item 1828: nothing else moves him or his hands here, so they're put back as they stood before each frame's acting)
+    if (acting) {
+      const s = (stood.current ??= [obj, obj.getObjectByName('BossHandR'), obj.getObjectByName('BossHandL')].map((o) => (o ? { o, p: o.position.clone(), q: o.quaternion.clone() } : null)))
+      for (const x of s) if (x) { x.o.position.copy(x.p); x.o.quaternion.copy(x.q) }
+      const a = acting()
+      if (a) layActing(a, obj, null, s[1]?.o, s[2]?.o)
     }
   })
   return <primitive object={obj} />
@@ -4880,7 +4892,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // to 3.1 m/s for the second and a half before he set off home, past the customers sat at the bar 0.08 to 0.29 m from them); away from it,
     // the kitchen does without him as while he tastes or drinks something, the food off the fire waiting for him)
     const grill = onDuty && !(AWAY_RULE.on && (bedOn || away.current || carry.current))
-    if (grill) OWNER_GRILL.seenAt = performance.now()
+    if (grill) OWNER_GRILL.seenAt = SEEN.ms
     // (his height on his way and at his futon as worked out above: the floor's under his way (the dining room's higher than the kitchen's),
     // not the ground's probe or the kitchen's floor his walk round keeps to)
     const bedY = s.y

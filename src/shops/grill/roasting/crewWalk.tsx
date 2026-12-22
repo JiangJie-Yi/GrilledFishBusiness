@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { DORM_LIFE, bathAfterWork } from '@/shops/grill/bar'
+import { DORM_LIFE, SEEN, bathAfterWork } from '@/shops/grill/bar'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -12,7 +12,7 @@ import { shadeUnder, staffStand, standAt } from '@/shops/grill/guestbar/doorStan
 import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT } from '@/game/staff/stairWay'
-import { afterPhase, CHEF_PACE, TAKE_S } from '@/game/kitchen/chefFlow'
+import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/chefFlow'
 import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE } from '@/game/kitchen/freezerTake'
 import { cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
@@ -362,7 +362,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
    * place; whether he's away (what's on the fire, and off it, is the owner's: Boss.tsx) */
   const walkTrip = (o: THREE.Group, dt: number) => {
     const T = CHEF_TRIP
-    T.seenAt = performance.now()
+    T.seenAt = SEEN.ms
     FETCHER.id = id
     FETCHER.busy = T.phase !== 'idle'
     // (at the board with nothing to fetch or prepare, and not out plating either: for how he tires (data/staff's activityOf))
@@ -379,8 +379,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     o.userData.prep = (T.phase === 'prepping' && toWork) || (T.phase === 'taking' && T.store === 'ricetub' && T.shape > 0 && T.t > TAKE_S)
       // (item 1117: in before the shop opens, at the board getting ready, a pause now and then)
       || (!SHOP.open && T.phase === 'idle' && toWork && readying(id))
-    const pierced = performance.now() - T.pierceAt
-    o.userData.pierce = T.phase === 'prepping' && pierced < 600 ? pierced / 600 : undefined
+    const pierced = (performance.now() - T.pierceAt) / 1000
+    o.userData.pierce = T.phase === 'prepping' && pierced < PUSH_S ? pierced / PUSH_S : undefined
     o.userData.fanNow = false
     // (item 1562: at the torch, or on his way to it or back; let into the owner's notch by the hearth's guard meanwhile, as the owner is (as
     // one of the rest he was put back out of it, past the table's end))
@@ -537,7 +537,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     }
     if (T.phase === 'prepping') {
       T.t += dt * paceOfStaff(id)
-      if (T.t >= prepOf(T.store)) { T.phase = afterPhase(T.phase); T.t = 0 }
+      // (item 1825: nor before the rod he's pushing through it is in)
+      if (prepDone(T.t, prepOf(T.store), pierced)) { T.phase = afterPhase(T.phase); T.t = 0 }
     }
     return false
   }
@@ -675,7 +676,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if (asking.current && (!by || by.d < pathLength(way.slice(0, 2)) + BY_GAP)) COUNTER_BY.askedAt = performance.now()
     // (item 1393: the second cook changing over with the shop open, one on his way out, the next on his way in: the orders wait in their stores
     // for him (they came out onto the board by themselves with no one there to fetch them))
-    if (fetcher && SHOP.open && !SHOP.leaving && (off || !arrived.current)) { CHEF_TRIP.seenAt = performance.now(); FETCHER.id = id }
+    if (fetcher && SHOP.open && !SHOP.leaving && (off || !arrived.current)) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id }
     if (!SHOP.leaving && !(off && offNow())) {
       gone.current = 0
       stayFrom.current = null
@@ -706,7 +707,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
         }
       }
       // (off plating or at the fire's charcoal, with no third cook to: the orders wait in their stores for him, not out onto the board by themselves)
-      if (fetcher && !o.visible) { CHEF_TRIP.seenAt = performance.now(); FETCHER.id = id; FETCHER.busy = CHEF_TRIP.phase !== 'idle' }
+      if (fetcher && !o.visible) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id; FETCHER.busy = CHEF_TRIP.phase !== 'idle' }
       if (fetcher && o.visible && walkTrip(o, tick(dt))) return
       // (item 1117: the other cooks in before the shop opens busy at the counter before them, getting ready (the board work's own motion), a
       // pause now and then; put by as it opens, the shop's own work theirs then)

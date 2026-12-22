@@ -24,7 +24,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { inkModel } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
-import { ALONG, FETCHER, LAY, OWNER_GRILL, tipOver } from '@/shops/grill/bar'
+import { ALONG, FETCHER, LAY, OWNER_GRILL, seenLately, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { orderBell, orderPrint, ticketClip, ticketTear } from '@/shops/grill/sounds/orderBell'
@@ -240,7 +240,7 @@ export const OrderRail = memo(function OrderRail({ lang }: { lang: Lang }) {
   /** whether one who'd answer is in the kitchen to: a cook's figure there, at work (not on their way in or out: staff/commuteWalk's
    * COMMUTERS, their walk then their figure's nod; not out with plates), the owner at his fire (Boss's OWNER_GRILL.seenAt) */
   const inKitchen = (id: string) => {
-    if (id === 'owner') return performance.now() - OWNER_GRILL.seenAt < 1500
+    if (id === 'owner') return seenLately(OWNER_GRILL.seenAt, 1500)
     const o = g.current ? crewOf(g.current, id) : null
     return !!o && o.visible && !o.userData.onStair && !COMMUTERS.get(id)?.trip
   }

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
 import type { WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
+import { stillSeen } from '@/game/kitchen/chefFlow'
 import { RUSH } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
@@ -386,8 +387,9 @@ export const PULLED: { from: THREE.Vector3; at: number }[] = keep(import.meta.ho
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __skewers?: typeof SKEWERS }).__skewers = SKEWERS
 /** what takes the owner off his place at the fire: out on the floor serving (no server hired: he carries the plates, clears them and takes
  * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired; out to the
- * stone lantern before the way in to light its candle (item 1365, guestbar/lanternRound) */
-export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern'
+ * stone lantern before the way in to light its candle (item 1365, guestbar/lanternRound); round to the crate to put charcoal on his fire (item
+ * 1832) */
+export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal'
 /**
  * The owner off his place at the fire, and what for: GuestBar3D walks a figure of him for that job; Roasting's (Boss), at his place in the
  * kitchen, is hidden meanwhile. `by`: the one job that has him (item 216, the owner's 「老闆會引分身」: the three each set and cleared the one
@@ -2075,17 +2077,15 @@ export const sakeLeft = () => { const have = SUPPLIES.has('Sake'); return have <
  * counts each change, for the drawing to see) */
 export const SAKE_SEATS = keep(import.meta.hot, 'SAKE_SEATS', new Set<number>())
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __sake: SAKE, __sakeSeats: SAKE_SEATS })
-/**
- * The fire kept by the third cook (三廚, the plater: the owner's, a robata's kitchen split three ways): the grill (Roasting) asks for charcoal
- * when the fire's low or for water when it's run too hot (`want`); the third cook, walking (GuestBar3D's platerRun), takes it from the crate
- * or the bucket on the table by his bay to the hearth's far side, and says it's done (`done`), and only then does the grill drop the sticks in or damp
- * it down. `tender`: whether there's anyone to send (the plater's there); with none, the grill does it itself at once, as it used to.
- */
+/** (item 1825) the clock those at work by the fire are watched for by (their `seenAt`: OWNER_GRILL's, roasting/crew's CHEF_TRIP's): the frames' own
+ * (ms; Roasting has it on, chefFlow's seenStep), and whether one last seen at `at` is there still */
+export const SEEN = keep(import.meta.hot, 'SEEN', { ms: 0 })
+export const seenLately = (at: number, within?: number) => stillSeen(SEEN.ms, at, within)
 /**
  * The owner at the fire while the shop's open (the head chef, 大廚: the owner's three-way kitchen): Roasting says what he's carrying between
  * the board, the fire and the plating place (`on`), where he stands to it and what he faces (the world), how far he leans and whether it's in
  * his hands, and when he's to fan the coals (`fanUntil`, performance.now()); Boss.tsx stands him so and says where his hands are (`hand`,
- * the world) and when he was last there to do it (`seenAt`: away tasting or drinking, the food goes across by itself as it did); and when he's
+ * the world) and when he was last there to do it (`seenAt`, SEEN's: away tasting or drinking, the food goes across by itself as it did); and when he's
  * seasoning something on the fire (`dabUntil`), how: a pinch of salt rubbed over it, a glaze brushed on, a powder tapped off a spoon (`dab`).
  */
 export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, stand: new THREE.Vector3(), face: new THREE.Vector3(), lean: 0, hold: false, hand: new THREE.Vector3(), seenAt: -1e9, fanUntil: 0,
@@ -2127,12 +2127,67 @@ export const SELF_GRILL = keep(import.meta.hot, 'SELF_GRILL', { on: false, phone
  * whether he's on a round now (with no third cook he plates and keeps the fire too: GuestBar3D sends him only between rounds) */
 export const FETCHER: { id: string | null; busy: boolean } = keep(import.meta.hot, 'FETCHER', { id: null, busy: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownerGrill: OWNER_GRILL, __fetcher: FETCHER })
-export const FIRE_TEND: { want: null | 'coal' | 'water' | 'tidy'; done: null | 'coal' | 'water' | 'tidy'; tender: boolean } = keep(import.meta.hot, 'FIRE_TEND', { want: null, done: null, tender: false })
+/**
+ * The fire kept by the third cook (三廚, the plater: the owner's, a robata's kitchen split three ways): the grill (Roasting) asks for charcoal
+ * when the fire's low, for water when it's run too hot, or for the ash to be raked over (`want`; `at`, when it last looked, performance.now()); the
+ * third cook (GuestBar3D's platerRun) puts the charcoal on with the irons (item 1832: COAL_ROUND), or takes water from the bucket on the table by his
+ * bay to the hearth's far side, and says it's done (`done`), and only then does the grill damp it down or clear the ash. `tender`: whether there's
+ * anyone in to; with none, the grill does it itself at once, as it used to (the charcoal, item 1832, the owner)
+ */
+export const FIRE_TEND: { want: null | 'coal' | 'water' | 'tidy'; done: null | 'coal' | 'water' | 'tidy'; tender: boolean; at: number } =
+  keep(import.meta.hot, 'FIRE_TEND', { want: null, done: null, tender: false, at: -1e9 })
+// (a page kept from before item 1832)
+FIRE_TEND.at ??= -1e9
 /** the fire irons by the third cook's bay (item 108, the owner's, 2026-11-15: "something a hand can set off; the third cook tidies with them
  * too"): taken up and worked over the fire till `until` (performance.now(); Roasting draws it); `ask`, the player's click: the fire tidied once
  * it's done (the third cook's is FIRE_TEND's 'tidy') */
 export const IRONS: { until: number; ask: boolean; tidy: (() => void) | null } = { until: 0, ask: false, tidy: null }
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __irons: IRONS })
+/**
+ * (item 1832, the owner's 「NPC 角色在火灶台取炭的時候，要做出用鉗子夾木炭、再放進火灶台裡面的動畫」) the fire put on a stick at a time with the
+ * irons (guestbar/coalAct: whoever's at it, GuestBar3D's plater, or the owner on an errand of his own). `by`: who's at it now; `ask`: wanted with
+ * nobody keeping the fire (Roasting's askOwnerCoal), since when (performance.now(); 0: not): the owner's to do, or, the doors not open yet, the third
+ * cook's in his bay; `ableAt`: when one of them could last have gone to it (SEEN's clock): not lately, there's nobody to; `hold`: nothing more put on
+ * his fire, he's off at it or about to be. Told by the fire (Roasting's tellCoal): `short`, how many more sticks it wants to be as high as it's kept;
+ * `busy`, whether it's pressing
+ */
+export const COAL_ROUND: { by: null | 'plater' | 'owner'; ask: number; ableAt: number; hold: boolean; short: number; busy: boolean } =
+  keep(import.meta.hot, 'COAL_ROUND', { by: null, ask: 0, ableAt: -1e9, hold: false, short: 0, busy: false })
+/** a stick of charcoal on its way to the fire in the irons (Roasting's Coal, as much of it as those carrying it need): its pose in the bed's frame
+ * (`g`; its size against the bed's as its scale), its size against the model's, where it's to lie (`tx`, `tz`, its middle's height `top`), the way
+ * it points there and how steeply it tips, how it's turned about its own length and whether it lies end for end (`back`: whoever lays it says); how
+ * high the crate's rim is over its foot */
+export type CarriedCoal = { g: THREE.Object3D; wide: number; long: number; tx: number; tz: number; top: number; yaw: number; slope: number; roll?: number; back?: boolean; rim?: number }
+/**
+ * (item 1832) the bed's side of it, Roasting's (each null till it's there): the frame it's all in; `keep` a place in the bed for each stick of a
+ * portion (or of `n`) still in the crate, in the order they're to go in, each stood there as it is (none: the bed full, the crate empty); `gripped`
+ * one lifted out; `moved` one's pose changed after the fire's frame, drawn again as it is; `drop` one let go where it is, in its place `s` seconds
+ * after (the game's), and the fire told; `leave` those not taken after all, back in the crate; `spark` where the irons are poked in: a few sparks and
+ * flakes, the sticks by it jolted; `stands` whether there's a skewer in that place round the fire (game/fireSlots), or on its way into it
+ */
+export const COAL_STICKS: {
+  frame: THREE.Object3D | null
+  keep: ((n?: number) => CarriedCoal[]) | null
+  gripped: ((c: CarriedCoal) => void) | null
+  moved: ((c: CarriedCoal) => void) | null
+  drop: ((c: CarriedCoal, s: number) => void) | null
+  leave: ((list: CarriedCoal[]) => void) | null
+  spark: ((x: number, y: number, z: number) => void) | null
+  stands: ((slot: number) => boolean) | null
+} = { frame: null, keep: null, gripped: null, moved: null, drop: null, leave: null, spark: null, stands: null }
+/**
+ * (item 1832) the irons' tongs (cookTable's, the one pair there is): `rest`, where they stand on the table (the world: their tips' middle the origin,
+ * y up them to the ring, x the way they open), false till they're there; `hold`, put there in a hand instead, open that far (radians, each arm; 0
+ * shut), or back in their place (null). `held` while they're in one
+ */
+export const FIRE_TONGS: {
+  held: boolean
+  rest: ((out: THREE.Matrix4) => boolean) | null
+  hold: ((at: THREE.Matrix4 | null, open: number) => void) | null
+} = { held: false, rest: null, hold: null }
+/** the tongs' measure (metres, the irons' own): from the tips to the ring's foot (each arm turns about it), an arm's thickness's half, how far its
+ * middle's from the pair's middle shut, and how far up from the tips what they grip lies */
+export const TONGS_SIZE = { arm: 0.55, half: 0.006, off: 0.012, bite: 0.025 }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __irons: IRONS, __coalRound: COAL_ROUND, __coalSticks: COAL_STICKS, __fireTongs: FIRE_TONGS })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __fireTend?: typeof FIRE_TEND }).__fireTend = FIRE_TEND
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __rice: RICE })
 export const WHOLE_FISH = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Hokke', 'Nodoguro'])

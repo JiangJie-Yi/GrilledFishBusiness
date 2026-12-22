@@ -1135,8 +1135,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       <CrewGreet />
       <DoorGreet />
       <BossScold />
-      {/* (the sky's fill: indoors as much as the room's switch leaves (item 1338, indoorShare), out of doors whatever it is) */}
-      <hemisphereLight args={[look.sky, look.ground, look.hemi]} />
+      {/* (the sky's fill: indoors as much as the room's switch leaves (item 1338, indoorShare), out of doors whatever it is. Item 1792: its
+          colours set on it, not given to make it with (`args`): each part of the day made a new light, on the shop's layer only until it was next
+          put on the washroom mirrors' and the room upstairs', and what they show was drawn with a light fewer: every program made again) */}
+      <hemisphereLight color={look.sky} groundColor={look.ground} intensity={look.hemi} />
       <IndoorHDRI night={theme === 'dark'} intensity={(theme === 'dark' ? 0.3 + look.hemi * 0.4 : 0.5 + look.hemi * 0.5) * look.env * dim} />
       <spotLight
         ref={spot}
