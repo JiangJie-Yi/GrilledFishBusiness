@@ -5,7 +5,7 @@ import { UI } from '@/data/i18n'
 import { APPLICANTS, fillHires, makeCandidates, pickHires, seeded, valueOf, withRoles } from '@/game/staff/hiring'
 import { atCounter, COUNTER_MAX, COUNTER_SEATS, counterFits, counterOrder, counterPlaceFor, counterRoom, counterShift, seatFor, shiftRoom } from '@/game/staff/counterCrew'
 import { crewChange, seatCrew, type Where } from '@/game/staff/handover'
-import { AUTO_SHIFT, SHIFT_LEN, arrange, autoWants, perShift, type Shift } from '@/game/staff/shifts'
+import { AUTO_SHIFT, SHIFT_LEN, arrange, autoFrom, autoWants, perShift, type Shift } from '@/game/staff/shifts'
 import { buyerIn, keeperIn, managerIn } from '@/game/stock/stocker'
 
 // (item 1549, the owner's 「我看都有個"掌櫃"在處理進貨事宜，也算個職位是老闆的副手，上班時會在在收銀檯副位幫忙。」)
@@ -148,8 +148,40 @@ feature('進貨歸掌櫃：缺貨時他叫貨，貨到了他點貨，倉儲搬�
     and('收銀只有一位時兩班都上，櫃台每天兩位', (w) => { expect(w.alone).toEqual({ cashier0: 'both' }) })
     and('沒有掌櫃時照舊：收銀每班最多兩位', () => { expect(shiftRoom('cashier', COUNTER_MAX, 0)).toBe(COUNTER_MAX); expect(shiftRoom('server', 2, 1)).toBe(2) })
   })
-  scenario('自動經營下掌櫃與收銀同時進來，各做八小時', ({ then, and }) => {
-    then('17:30 進來', () => { expect(AUTO_SHIFT.manager).toBe(AUTO_SHIFT.cashier) })
+  // (item 1842: in together at 17:30 and off home together at 01:30, the till had nobody at it as the shop closed)
+  scenario('自動經營下收銀 17:30 進來，掌櫃 21:00 來、做到關店，各做八小時', ({ given, then, and }) => {
+    given('當天收銀與掌櫃都有班', (w) => {
+      const day = 1440, came = { a: day + 17 * 60 + 30, m: day + 21 * 60 }
+      w.crew = [] as ReturnType<typeof seatCrew<{ id: string; role: Role }>>
+      w.where = {} as Record<string, Where>
+      // the list as the shop has it at that minute of the night (game/staff/shifts), put to the places as it changes (game/staff/handover)
+      w.at = (min: number) => {
+        const now = day + min, minute = min % 1440
+        const want = [A, M].filter((x) => autoWants(x.role, minute, now >= came[x.id as 'a' | 'm'] ? came[x.id as 'a' | 'm'] : undefined, now, true))
+        w.crew = crewChange(w.crew, want, (id) => w.where[id] ?? 'home').crew
+        for (const p of w.crew) w.where[p.m.id] ??= 'in'
+        return seats(w.crew)
+      }
+    })
+    then('收銀先來，掌櫃晚三個半小時', () => { expect(autoFrom('cashier', true)).toBe(17 * 60 + 30); expect(autoFrom('manager', true)).toBe(21 * 60) })
+    and('21:00 以前收銀一個人坐收銀機', (w) => { expect(w.at(17 * 60 + 30)).toEqual({ a: 'chair' }); expect(w.at(20 * 60 + 59)).toEqual({ a: 'chair' }) })
+    and('掌櫃來了坐副位，收銀還在收銀機（店主說的：上班時在收銀檯副位幫忙）', (w) => { expect(w.at(21 * 60)).toEqual({ a: 'chair', m: 'stool' }); expect(w.at(25 * 60)).toEqual({ a: 'chair', m: 'stool' }) })
+    and('01:30 收銀下班走出去，掌櫃換到收銀機，坐到關店', (w) => {
+      w.at(25 * 60 + 30)
+      w.where.a = 'going'
+      expect(w.at(25 * 60 + 31).m).toBe('chair')
+      w.where.a = 'gone'
+      expect(w.at(28 * 60 + 50)).toEqual({ m: 'chair' })
+    })
+    and('開店時說清楚誰幾點來', () => {
+      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true, '21:00')).toBe('王大明：今天收銀 17:30、倉儲 19:30、掌櫃 21:00 起各做八小時，廚房和外場整晚')
+      expect(UI.ja.autoShifts('17:30', '19:30', undefined, true, '21:00')).toBe('番頭：今日はレジ 17:30、仕入れ 19:30、番頭 21:00 から8時間、厨房とホールは通しです')
+      expect(UI.en.autoShifts('17:30', '19:30', undefined, true, '21:00')).toContain('the till from 17:30, stock from 19:30, the manager from 21:00')
+    })
+    and('只有一位的時候，照舊只說那一位', () => {
+      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true)).toContain('今天櫃台 17:30、倉儲 19:30 起')
+      expect(UI.zh.autoShifts('17:30', '19:30')).toContain('今天收銀 17:30、倉儲 19:30 起')
+    })
     and('進來前不在，進來後八小時才走', () => {
       expect(autoWants('manager', 17 * 60, undefined, 0)).toBe(false)
       expect(autoWants('manager', 17 * 60 + 30, undefined, 0)).toBe(true)
