@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { Html } from '@/scene/interact/Html'
@@ -250,7 +250,7 @@ const PROBE_GAP = 0.25
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
-import { act as actOut, headGive, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, sight, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
+import { act as actOut, FaceOnly, headGive, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
 import { ACT_OF_FACE, bossCue, noCue } from '@/game/staff/moodCues'
 import { crossNow } from '@/game/staff/scold'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
@@ -2151,7 +2151,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
   useEffect(() => () => releaseFigure(obj), [obj])
   // (his face his own here (its UVs), so what he shows doesn't change him in the room; item 1827: and his colours, for his head going red with
   // rage or blue with fright, his towel's still dyed with the room's)
-  const actor = useRef<Actor | null>(null), wash = useRef(newWash()), skins = useRef<HeadSkin[]>([])
+  const actor = useRef<Actor | null>(null), wash = useRef(newWash()), skins = useRef<HeadSkin[]>([]), faceOnly = useContext(FaceOnly)
   useLayoutEffect(() => {
     let own: THREE.BufferGeometry | null = null
     const off = ownShape(obj, (m) => m.geometry === DRESS.geo)
@@ -2177,7 +2177,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
       if (!waistFan && obj.parent) sight(A, obj.parent, camera)
-      showing = actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size)
+      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size)
       washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     }
     // (no squash and stretch of its own over the act's)

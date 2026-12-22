@@ -1,6 +1,6 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GUEST_FACES, GUEST_ROWS, LOOKS, guestFaceStrip, guestFrame, type FaceKind, type GuestFace } from './faceSheet'
-import { act as actOut, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, upright, washHead, type Actor, type HeadSkin } from './moodPose'
+import { act as actOut, FaceOnly, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type HeadSkin } from './moodPose'
 import { fuming, guestCue, noCue, SMALL, STAGE_MOST } from '@/game/staff/moodCues'
 import { endAct } from '@/game/staff/moodAct'
 import { crashNear } from '@/game/staff/doze'
@@ -1843,8 +1843,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   const startleAt = useRef(-1e9)
   const fedAt = useRef(-1e9)
   const taken = useRef<{ mood: Mood | null; at: number }>({ mood: null, at: -1e9 })
-  /** what they're acting out, and how far it moved their hands and turned them last frame (their own ways are eased from where those are without it) */
-  const actor = useRef<Actor | null>(null)
+  /** what they're acting out (or its colour alone, sat for a picture of it), and how far it moved their hands and turned them last frame (their own ways are
+   * eased from where those are without it) */
+  const actor = useRef<Actor | null>(null), faceOnly = useContext(FaceOnly)
   const actLaid = useRef({ on: false, head: false, turn: 0, l: new THREE.Vector3(), r: new THREE.Vector3() })
 
   useFrame(({ camera }) => {
@@ -2047,9 +2048,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     }
     const small = CUE.mood !== 'surprise' && ON_STAGE.size - (ON_STAGE.has(id) ? 1 : 0) >= STAGE_MOST
     if (!ground) sight(A, fig.root, camera)
-    const showing = actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, dt, small ? CUE.size * SMALL : CUE.size, CUE_IN.fed ? 0 : undefined)
+    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, dt, small ? CUE.size * SMALL : CUE.size, CUE_IN.fed ? 0 : undefined)
     if (gk >= 0 && A.s.mood === 'joy') endAct(A.s, nowMs / 1000)
-    if (showing && A.s.size > 0.6) ON_STAGE.add(id)
+    if (showing && A.s.size > 0.6 && !ground) ON_STAGE.add(id)
     else if (ON_STAGE.size) ON_STAGE.delete(id)
     const squash = sitBob
     const hop = mood === 'joy' && !walking && !showing ? Math.max(0, Math.sin(t * 9 + id)) * 0.02 * Math.max(0, Math.sin(t * 0.7 + id * 2)) : 0

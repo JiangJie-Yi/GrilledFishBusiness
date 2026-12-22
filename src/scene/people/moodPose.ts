@@ -4,8 +4,9 @@
  * the wash over the head. Only how they're drawn: where they go, what they carry and how long their work takes are as they were. What they've
  * no room for just now (a tray in their hands, a knife on the board, bent to the floor) is left out, eased in and out.
  */
+import { createContext } from 'react'
 import * as THREE from 'three'
-import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
+import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
 import { actS, faceAt, holdOf, newAct, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
 import { clampReach } from '@/game/guests/motion'
 
@@ -143,6 +144,16 @@ export function dropAct(a: Actor) {
   a.face = null
   a.round = 0
   for (const c of ACT_CHANNELS) a.p[c] = 0
+}
+/** a figure inside it makes the face asked of it and no more, square on: its feeling's colour over it (`tinted`), nothing of the act (the character
+ * viewer's pictures of each expression, item 1826) */
+export const FaceOnly = createContext(false)
+export function tinted(a: Actor, mood: ActMood | null): boolean {
+  dropAct(a)
+  a.on = !!mood
+  a.s.mood = mood
+  a.p.tint = mood ? Math.min(1, far('tint')) : 0
+  return a.on
 }
 /** how far through it they are (s from its start), and how long it all is: for whatever's timed by it */
 export const actT = (a: Actor, now: number) => (a.s.mood ? now - a.s.at : -1)

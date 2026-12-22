@@ -1,4 +1,4 @@
-import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -18,7 +18,7 @@ import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
-import { act as actOut, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
+import { act as actOut, FaceOnly, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
 import { ACT_OF_FACE, crewCue, noCue } from '@/game/staff/moodCues'
 import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
@@ -925,8 +925,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const faceTint = useRef<HeadSkin[]>([])
   const gloomFace = useRef({ now: 0 })
   const wash = useRef(newWash())
-  /** (item 1827) what they feel, acted out (scene/people/moodPose) */
-  const actor = useRef<Actor | null>(null)
+  /** (item 1827) what they feel, acted out (scene/people/moodPose); or its face and its colour alone, sat for a picture of it */
+  const actor = useRef<Actor | null>(null), faceOnly = useContext(FaceOnly)
   const bearing = useRef({ slump: 0, bounce: 0, hurry: 0 })
   const stepPh = useRef(0)
   const emoteWas = useRef<CrewEmote>('none')
@@ -1316,7 +1316,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       ACT_ROOM.l = free && tuckK.current[0] < 0.1 ? 1 : 0
     }
     if (!viewer && fig.body.parent) sight(A, fig.body.parent, st.camera)
-    const showing = actOut(A, id, CUE.mood, ACT_ROOM, now / 1000, dt, CUE.size)
+    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, now / 1000, dt, CUE.size)
     // (and the face's life over it (game/faceLife): a blink at no fixed beat that closes and opens, a new face through a blink, the mouth in
     // syllables while a word's up, a glance aside now and then while they're free, the eyes first where the head's turning)
     const fl = (life.current ??= newFaceLife(seed * 7.31 + 1, face, t))
