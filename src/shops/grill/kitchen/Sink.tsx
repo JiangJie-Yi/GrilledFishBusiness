@@ -268,6 +268,8 @@ export function SinkModel() {
     const at = (n: string) => r.worldToLocal(r.getObjectByName(n)!.getWorldPosition(new THREE.Vector3()))
     const tip = at('SinkSpoutTip'), floor = at('SinkBasinFloor'), ringAt = at('SinkDryerRing'), steamAt = at('SinkDryerSteam')
     dressSink(plug)
+    // (item 1830: a click pulls it out: its line, round its rubber and its ring)
+    inkModel(plug, () => false, { width: 0.0014, weld: true })
     mergeByMaterial(plug)
     pool.material = POOL
     pool.renderOrder = 2

@@ -980,9 +980,10 @@ const STOPPER_GEO = mergeGeometries([
 ])!
 const DRAIN_RING_GEO = lathe([[0.0262, -0.0004], [0.0262, 0.0032], [0.0258, 0.0036], [0.0222, 0.0036], [0.0218, 0.0032], [0.0218, -0.0004]], 24)
 const THROAT_GEO = rungDisc(20).scale(0.0218, 1, 0.0218).translate(0, 0.0004, 0)
-/** (item 1830: worked by a click, and without a line) the ring's line: its own hull, seen past its far side, and a band facing in, round its foot on the
- * near one (it stands on the bowl's floor, where nothing of a hull shows under it). The cap's: its hull, shut under its skirt, up and down with it */
-const DRAIN_RING_INK = inkTogether([new THREE.Mesh(DRAIN_RING_GEO), new THREE.Mesh(lathe([[0.0276, 0.0034], [0.0276, -0.0004]], 24))], { width: 0.0012, weld: true })!
+/** (item 1830: worked by a click, and without a line) the ring's line: its own hull, seen past its far side, and a flat ring round the foot of the
+ * strainer under it (0.027 across its half, 2 mm up from the bowl's floor), facing down and pushed onto that floor, seen all round but behind. The
+ * cap's: its hull, shut under its skirt, up and down with it */
+const DRAIN_RING_INK = inkTogether([new THREE.Mesh(DRAIN_RING_GEO), new THREE.Mesh(lathe([[0.0266, -0.0005], [0.0284, -0.0005]], 24))], { width: 0.0012, weld: true })!
 const STOPPER_INK = inkTogether([new THREE.Mesh(STOPPER_GEO), new THREE.Mesh(lathe([[0.0036, 0.0002], [0.0215, 0.0002]], 20))], { width: 0.0012, weld: true })!
 const STOPPER_MAT = new THREE.MeshStandardMaterial({ color: '#c9a04a', metalness: 0.85, roughness: 0.28 })
 reflectStudio(STOPPER_MAT)

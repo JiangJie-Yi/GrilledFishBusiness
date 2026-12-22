@@ -306,7 +306,7 @@ export function CrateBottles() {
     }
     return out
   }, [])
-  const necks = useRef<THREE.InstancedMesh>(null), caps = useRef<THREE.InstancedMesh>(null)
+  const necks = useRef<THREE.InstancedMesh>(null), caps = useRef<THREE.InstancedMesh>(null), lines = useRef<THREE.Mesh>(null)
   const place = useCallback((m: THREE.InstancedMesh | null) => {
     if (!m) return
     at.forEach((mx, i) => m.setMatrixAt(i, mx))
@@ -319,14 +319,14 @@ export function CrateBottles() {
   useFrame(() => {
     const n = Math.max(0, Math.min(at.length, Math.floor(DRINK_BACK.back.beer ?? 0)))
     for (const m of [necks.current, caps.current]) if (m && m.count !== n) m.count = n
-    line.visible = n > 0
-    line.geometry.setDrawRange(0, n * CRATE_TOP.index!.count)
+    const l = lines.current
+    if (l) { l.visible = n > 0; l.geometry.setDrawRange(0, n * CRATE_TOP.index!.count) }
   })
   return (
     <group>
       <instancedMesh ref={(m) => { necks.current = m; place(m) }} args={[CRATE_NECK, CRATE_GLASS_MAT, at.length]} castShadow={false} />
       <instancedMesh ref={(m) => { caps.current = m; place(m) }} args={[CRATE_CAP, CRATE_CAP_MAT, at.length]} castShadow={false} />
-      <primitive object={line} />
+      <primitive ref={lines} object={line} />
     </group>
   )
 }
