@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
-import { GUIDE_DOTS, dotOf, guideStep, type GuideState, type GuideStep } from '@/game/play/firstDay'
+import { GUIDE_DOTS, cardAside, dotOf, guideLight, guideStep, type GuideMark, type GuideState, type GuideStep } from '@/game/play/firstDay'
+import { Spotlight } from './Spotlight'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
@@ -9,8 +10,9 @@ import { money } from '@/data/currency'
 
 /**
  * The first day's guide (item 175, the owner's: someone who doesn't care for games should want to play on once they see it): a little
- * card at the foot of the screen, one short line at a time, on the quickest way to the first customer; what to click next glows, the
- * deepest of the way to it that's on the screen (the fridge, then its fill-up button; the money, then the staff tab, then hire all...).
+ * card at the foot of the screen, one short line at a time, on the quickest way to the first customer; what to click next is lit, all
+ * else dark (Spotlight, item 1841), the deepest of the way to it the pointer can reach (the fridge, then its fill-up button; the money,
+ * then the staff tab, then hire all...: game/firstDay's guideLight).
  * Each step's worked out from the shop as it is (game/firstDay), so what's done by other ways is passed over. Skipped or finished, it's
  * kept as done (game/firstDay's GUIDE_KEY).
  */
@@ -26,20 +28,29 @@ type Props = {
   onDone: () => void
 }
 
-/** what glows for each step: the way to it, from the outside in; the deepest one on the screen glows */
-const WAY: Partial<Record<GuideStep, string[]>> = {
-  stock: ['.fridge-toggle', '.tally-restock.is-full'],
-  hire: ['.money-chip', '.ofc-tabs [data-tab=staff]', '.ofc-hireall'],
-  menu: ['.money-chip', '.ofc-tabs [data-tab=book]', '.nb-views button:nth-child(3)', '.nb-chef-acts button:first-child'],
-  open: ['.ai-toggle'],
+/** where each thing the guide lights is on the page (by its own name where it has one: the kitchen's pages were three once, and "the third
+ * button" lit nothing from item 1166 on) */
+const MARKS: Record<GuideMark, string> = {
+  fridge: '.fridge-toggle', fillUp: '.tally-restock.is-full',
+  money: '.money-chip', staffTab: '.ofc-tabs [data-tab=staff]', hireAll: '.ofc-hireall',
+  kitchenTab: '.ofc-tabs [data-tab=book]', chefPage: '.nb-views [data-view=chef]', makeMenu: '.nb-chef-acts button:first-child',
+  shopSwitch: '.ai-toggle', closePanel: '.panel-x',
 }
 
-const shown = (e: Element) => {
-  const b = e.getBoundingClientRect()
-  if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.right < 0 || b.top > innerHeight || b.left > innerWidth) return false
-  const s = getComputedStyle(e)
-  return s.visibility !== 'hidden' && s.display !== 'none' && !(e as HTMLButtonElement).disabled
+/** one the pointer can reach at its middle: on the screen, not scrolled out of its panel, nothing over it (but the guide's own card, which
+ * gets out of its way) */
+const reached = (m: GuideMark) => {
+  for (const e of document.querySelectorAll<HTMLButtonElement>(MARKS[m])) {
+    const b = e.getBoundingClientRect()
+    if (b.width < 2 || b.height < 2 || e.disabled) continue
+    const top = document.elementsFromPoint(b.left + b.width / 2, b.top + b.height / 2).find((x) => !x.closest('.guide-card'))
+    if (top && e.contains(top)) return e
+  }
+  return null
 }
+
+/** the card's place over the foot of the screen (px, styles/welcome.css's .guide-card) */
+const FOOT = 18
 
 export function FirstDayGuide({ lang, shop, takings, onSkipTime, onDone }: Props) {
   const [introSeen, setIntroSeen] = useState(false)
@@ -49,26 +60,21 @@ export function FirstDayGuide({ lang, shop, takings, onSkipTime, onDone }: Props
   usePanelSound(open)
   // (finished: kept, the card gone)
   useEffect(() => { if (step === 'done') onDone() }, [step, onDone])
-  // (what glows: looked for again three times a second, panels opening and shutting as the player goes)
-  const glowing = useRef<Element | null>(null)
-  useEffect(() => {
-    const way = WAY[step]
-    const put = (e: Element | null) => {
-      if (glowing.current === e) return
-      glowing.current?.classList.remove('guide-glow')
-      e?.classList.add('guide-glow')
-      glowing.current = e
-    }
-    if (!way) { put(null); return }
-    const look = () => {
-      let at: Element | null = null
-      for (const sel of way) { const e = document.querySelector(sel); if (e && shown(e)) at = e }
-      put(at)
-    }
-    look()
-    const id = window.setInterval(look, 330)
-    return () => { window.clearInterval(id); put(null) }
+  const find = useCallback(() => {
+    const lit = guideLight(step, (m) => !!reached(m))
+    return lit === 'none' ? null : lit === 'card' ? 'all' : reached(lit)
   }, [step])
+  // (the card over the dark while there is one, and at the top of the screen while what's lit is where it stands)
+  const card = useRef<HTMLDivElement>(null)
+  const [dark, setDark] = useState(false)
+  const [aside, setAside] = useState(false)
+  const onAt = useCallback((at: DOMRect | 'all' | null) => {
+    const c = card.current, lit = at === 'all' ? null : at
+    setDark(at !== null)
+    if (!c) return
+    const w = c.offsetWidth, left = (innerWidth - w) / 2
+    setAside(cardAside(lit, { left, right: left + w, top: innerHeight - FOOT - c.offsetHeight, bottom: innerHeight - FOOT }))
+  }, [])
   if (!open) return null
   const t = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const sum = money(takings)
@@ -93,8 +99,9 @@ export function FirstDayGuide({ lang, shop, takings, onSkipTime, onDone }: Props
   }
   const [title, hint] = line[step]
   const dot = dotOf(step)
-  return (
-    <div className={`guide-card is-${step}`} role="status" aria-live="polite">
+  return (<>
+    <Spotlight find={find} onAt={onAt} />
+    <div ref={card} className={`guide-card is-${step}${dark ? ' is-over' : ''}${aside ? ' is-aside' : ''}`} role="status" aria-live="polite">
       <div className="guide-dots" aria-hidden="true">
         {GUIDE_DOTS.map((d, i) => <span key={d} className={i < dot ? 'is-done' : i === dot ? 'is-now' : ''} />)}
       </div>
@@ -107,5 +114,5 @@ export function FirstDayGuide({ lang, shop, takings, onSkipTime, onDone }: Props
         {step !== 'outro' && <button type="button" className="guide-skip" onClick={onDone}><Glyph id="skip" size={11} className="is-lead" />{t('略過引導', 'ガイドを閉じる', 'Skip the guide')}</button>}
       </div>
     </div>
-  )
+  </>)
 }
