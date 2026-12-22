@@ -135,8 +135,9 @@ export function offFrom(to: number, was: number): number {
  * than it takes to see their face; the head first, the rest of the way the whole of them, up to `spin`, and what's left of it over their shoulder.
  * Written into `out` */
 export function toSight(off: number, spin: number, m: ActMood, out: { head: number; body: number }) {
-  const all = Math.max(0, Math.abs(off) - TO_SIGHT.open) * MOOD_ACTS[m].round, side = Math.sign(off)
-  // (cross with someone, the whole of them stays more toward who it's at)
+  const all = Math.max(0, Math.abs(off) - TO_SIGHT.open), side = Math.sign(off)
+  // (cross with someone, the whole of them stays more toward who it's at, their head alone turned the rest: with less of the way round for both the
+  // owner telling one of them off from his fire was a red cheek and an ear)
   const body = Math.min(all - Math.min(all, TO_SIGHT.head), spin) * MOOD_ACTS[m].round
   out.head = side * Math.min(all - body, TO_SIGHT.back)
   out.body = side * body

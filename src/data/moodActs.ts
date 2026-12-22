@@ -90,7 +90,8 @@ export type MoodAct = {
   out: readonly Beat[]
   /** how long before the same feeling's acted out again by the same one (s): what's left meanwhile is its face, and they're at their work */
   again: number
-  /** how much of the way round to whoever's watching their face comes (TO_SIGHT; 1 all of it): less of it cross with someone, still at them */
+  /** how much of what the whole of them would turn to whoever's watching they do (TO_SIGHT; 1 all of it): cross with someone their body stays more
+   * at them, their head alone coming the rest of the way */
   round: number
 }
 /** both hands the same (out, up, forward) */
@@ -131,7 +132,7 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     hold: [1.8, 3],
     out: [{ t: 0.24, sq: 0.1, lean: -0.08, nod: -0.14, ...both(0.02, 0.08, 0), tint: 0.8, face: 'mad' }, { t: 0.42, sq: -0.07, lean: 0.06, nod: 0.12, tint: 0.55, e: 'snap' }, { t: 1 }],
     again: 9,
-    round: 0.8,
+    round: 0.5,
   },
   // (a breath caught; crumpled up; the head thrown back wailing, down in a heap, the fists at the cheeks, sobbing; a sniff)
   sorrow: {
