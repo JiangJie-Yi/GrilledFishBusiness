@@ -2067,6 +2067,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       ACT_ROOM.l = fr.right && hold.beat === 'rest' && mx.right.keep > 0.9 ? 1 : 0
       ACT_ROOM.r = fr.left && hold.beat === 'rest' && mx.left.keep > 0.9 ? 1 : 0
       ACT_ROOM.wide = !at ? 1 : seat === SEAT ? WIDE_BAR : WIDE_BENCH
+      // (on the bench their heads all but touch and the wall's right behind them: neither over to a side nor back)
+      ACT_ROOM.near = at && seat !== SEAT ? 0 : 1
     }
     const small = CUE.mood !== 'surprise' && ON_STAGE.size - (ON_STAGE.has(id) ? 1 : 0) >= STAGE_MOST
     if (!ground) sight(A, fig.root, camera)
