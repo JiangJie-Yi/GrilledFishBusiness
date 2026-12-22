@@ -4,7 +4,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { tl, type Lang } from '@/data/i18n'
 import { inkModel } from '@/scene/render/inkHull'
-import { ALONG, tipOver } from '@/shops/grill/bar'
+import { clearOfHim } from '@/game/staff/tongsWay'
+import { ALONG, OWNER_GRILL, tipOver } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
 
 /**
@@ -30,15 +31,61 @@ const SHUT = -0.011, WIDE = 0.07
 
 /** (Origin's, after item 1732's first go: 「看起來像拿著夾子卻用手拿串」) what the tongs are to do just now, Roasting's each frame as the owner
  * takes a skewer up off the fire or the board and sets it down: `aim`, their teeth to `at` (the world: where he's to take it by, or where
- * it's to go); `holding`, something in them (carried or being set down), `rod` thick there (the world), shut on it */
-export const TONGS_AIM = { aim: false, at: new THREE.Vector3(), holding: false, rod: 0, piece: null as THREE.Object3D | null }
-/** where the teeth's middle is (the world), and the grip's, as drawn last; `on` while they're in his hand; `reach` from grip to teeth */
-export const TONGS_TIP = { on: false, at: new THREE.Vector3(), grip: new THREE.Vector3(), reach: 0 }
+ * it's to go); `holding`, something in them (carried or being set down), `rod` thick there (the world), shut on it. Item 1829: `up`, what they're
+ * at goes this way (the world: a skewer's rod), and lies between their two arms; `piece`, put with what it's held by at `tip` (the world: where
+ * their teeth were as it was), goes on with them as they're drawn (holdTongs), whichever of the two is drawn first; `over`, his hand no lower than
+ * this over the table's top there (what's on the seasonings' rack under it); `by`, turned in his hand to come at it by so long after he sets out (s) */
+export const TONGS_AIM = { aim: false, at: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), over: 0, by: 0.26, holding: false, rod: 0,
+  piece: null as THREE.Object3D | null, tip: new THREE.Vector3() }
+/** where the teeth's middle is (the world), and the grip's, as drawn last; `on` while they're in his right hand, to be used; `reach` from grip to
+ * teeth; `long`, that in their own frame (his hand's), as their model's made: where its hinge is from the grip, and the teeth on past it. (Item 1829:
+ * put down as a number, from where the script builds the hinge before it moves the grip to the origin, it was 4.3 cm short, and he stopped with their
+ * teeth 7 cm short of everything, waiting a second each time for them to come to it) */
+export const TONGS_TIP = { on: false, at: new THREE.Vector3(), grip: new THREE.Vector3(), reach: 0, long: 0 }
 /** the teeth's middle on each arm, in its own frame (its origin the hinge; blender/bbqtongs.py: the teeth 0.1755..0.1881 along, the hinge
  * at -0.078: their middle 0.26 from it), at the teeth's edge (the arm's middle 7.1 mm out there, the strip 2.6 mm thick, the teeth 1.9 mm proud) */
 const TEETH = { z: 0.26, x: 0.0039 }
 const TL = new THREE.Vector3(), TR = new THREE.Vector3()
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tongsAim: TONGS_AIM, __tongsTip: TONGS_TIP })
+
+/** where their grip is from the middle of the hand that has them (his model's frame) */
+export const TONGS_OFF = new THREE.Vector3(-0.02, 0, 0.02)
+/** (item 1732) out to something, their teeth to it, coming down onto it at this angle (radians under level) if his hand can stay this far over the table's
+ * top (the world's) */
+const DIP = 0.6, HIGH = 0.1
+/** his right shoulder (his model's frame): his arm goes out from there */
+const SHOULDER = new THREE.Vector3(0.2, 0.6, 0.08)
+const UP = new THREE.Vector3(0, 1, 0), HALF_ROUND = new THREE.Quaternion(0, 0, 1, 0)
+const AT = new THREE.Vector3(), GRIP = new THREE.Vector3(), OUT = new THREE.Vector3(), FROM = new THREE.Vector3(), TO = new THREE.Quaternion(), TURN = new THREE.Matrix4()
+/** (item 1829) his tongs turned in his hand toward `to`, so much of what's left: half round about their own length they're the same, so never rolled that far */
+export function turnTongs(q: THREE.Quaternion, to: THREE.Quaternion, k: number) {
+  if (OUT.set(0, 1, 0).applyQuaternion(to).dot(FROM.set(0, 1, 0).applyQuaternion(q)) < 0) q.multiply(HALF_ROUND)
+  q.slerp(to, k)
+}
+/**
+ * (item 1829) Where the middle of his right hand is (into `hand`: `own`'s frame, his model's) for their teeth to be right on what they're aimed at (TONGS_AIM),
+ * out from his shoulder to it and `wind` further round it; `q`, how they're turned in his hand, gone `by` (0..1) of what's left from how he had them to coming
+ * at it so, their arms either side of it, however it lies (level whichever way it lay, a skewer brought down to lie went through the both of them). His hand
+ * goes round himself, never through (tongsWay's clearOfHim), the tongs turned with it. (Worked out from where the grip was a frame ago and how he stood
+ * then, the teeth were up to 5 cm off while he turned)
+ */
+export function handFor(own: THREE.Object3D, wind: number, q: THREE.Quaternion, by: number, hand: THREE.Vector3) {
+  const a = TONGS_AIM.at, len = TONGS_TIP.reach
+  own.updateWorldMatrix(true, false)
+  own.localToWorld(GRIP.copy(SHOULDER))
+  OUT.set(a.x - GRIP.x, 0, a.z - GRIP.z).normalize().applyAxisAngle(UP, wind)
+  const dy = Math.min(len * 0.95, Math.max(len * Math.sin(DIP), OWNER_GRILL.top + Math.max(HIGH, TONGS_AIM.over) - a.y))
+  GRIP.copy(a).addScaledVector(OUT, -Math.sqrt(Math.max(0, len * len - dy * dy))).setY(a.y + dy)
+  own.worldToLocal(AT.copy(a)); own.worldToLocal(GRIP)
+  FROM.copy(TONGS_AIM.up).transformDirection(TURN.copy(own.matrixWorld).invert())
+  turnTongs(q, TO.setFromRotationMatrix(TURN.lookAt(AT, GRIP, FROM)), by)
+  AT.sub(TONGS_OFF)
+  hand.set(0, 0, -TONGS_TIP.long).applyQuaternion(q).add(AT)
+  FROM.subVectors(AT, hand).normalize()
+  clearOfHim(hand, AT)
+  q.premultiply(TO.setFromUnitVectors(FROM, OUT.subVectors(AT, hand).normalize()))
+  return hand
+}
 
 /** the tongs as drawn: set by the rest's component as it's made */
 const NOW = {
@@ -47,7 +94,7 @@ const NOW = {
   onRest: new THREE.Matrix4(),
   held: false,
 }
-const M = new THREE.Matrix4(), INV = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Vector3()
+const M = new THREE.Matrix4(), INV = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), WAS = new THREE.Vector3()
 
 function setOpen(k: number) {
   const g = SHUT + (WIDE - SHUT) * Math.min(1, Math.max(0, k))
@@ -55,8 +102,9 @@ function setOpen(k: number) {
   if (NOW.armR) NOW.armR.rotation.y = g
 }
 
-/** in his hand this frame: `local` where the old pair was held in `parent`'s frame (his model's), `open` 0 shut .. 1 wide */
-export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: number) {
+/** in his hand this frame: `local` where the old pair was held in `parent`'s frame (his model's), `open` 0 shut .. 1 wide; `able`, in his right hand,
+ * to be used (not while his left has them) */
+export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: number, able = true) {
   const t = NOW.tongs
   if (!t?.parent) return
   parent.updateWorldMatrix(true, false)
@@ -72,7 +120,13 @@ export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: nu
     TONGS_TIP.at.copy(TL).add(TR).multiplyScalar(0.5)
     t.getWorldPosition(TONGS_TIP.grip)
     TONGS_TIP.reach = TONGS_TIP.at.distanceTo(TONGS_TIP.grip)
-    TONGS_TIP.on = true
+    TONGS_TIP.on = able
+    // (what's in them gone on with them)
+    const held = able && TONGS_AIM.holding ? TONGS_AIM.piece : null
+    if (held?.parent) {
+      held.position.add(held.parent.worldToLocal(P.copy(TONGS_TIP.at))).sub(held.parent.worldToLocal(WAS.copy(TONGS_AIM.tip)))
+      TONGS_AIM.tip.copy(TONGS_TIP.at)
+    }
   }
 }
 
@@ -128,6 +182,7 @@ export const BossTongs = memo(function BossTongs({ lang }: { lang: Lang }) {
   }, [gltf])
   useEffect(() => {
     NOW.tongs = tongs; NOW.armL = armL; NOW.armR = armR; NOW.onRest.copy(onRest); NOW.held = true
+    TONGS_TIP.long = armL.position.z + TEETH.z
     restTongs()
     return () => { if (NOW.tongs === tongs) NOW.tongs = NOW.armL = NOW.armR = null }
   }, [tongs, armL, armR, onRest])

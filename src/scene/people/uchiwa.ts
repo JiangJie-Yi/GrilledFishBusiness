@@ -9,6 +9,7 @@
 // a blur, so it's a mesh of its own on the hand's node, drawn only while it's shown: a draw while they fan, none else).
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { BOUT } from '@/game/staff/fireActs'
 import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { replaces } from '@/scene/kit/hot'
 import { inkTogether } from '@/scene/render/inkHull'
@@ -379,7 +380,8 @@ export function uchiwaModel(scene: THREE.Object3D): THREE.Group {
  */
 export const FAN_TILT = 1.72, FAN_FLICK = 0.32
 /** strokes a second, and the share of each that's the sweep down */
-const FAN_HZ = 3, FAN_DOWN = 0.35
+export const FAN_HZ = BOUT.hz
+const FAN_DOWN = 0.35
 /** a stroke's place at time `t` (s): -1 lifted, 1 swept down; swept down fast in the first third of each, easing out, and lifted back over
  * the rest, eased both ways: a flick of the wrist that pushes the air down at the fire, not a swing to and fro */
 export function fanStroke(t: number) {

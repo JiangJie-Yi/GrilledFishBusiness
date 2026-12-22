@@ -1,0 +1,85 @@
+// Which of the staff's motions (crewMotions) goes over what one of them is at (item 1829, the owner's 「優化現有的角色動作。目前的動作太過拘束、死板」).
+// Their figure (scene/people/StaffFigure) says how they are this frame (CrewNow), their work what they're in and how far on if it knows (`said`);
+// what their work is, where they stand and what their hands touch stays the shop's. Pure numbers, nothing made a frame.
+import type { CrewMotionId } from './crewMotions'
+import type { Go } from './player'
+
+/** a motion as the job they're at has it (a figure's walker's userData.act): how far on (0..1; rounds and all for one that goes round), how big against
+ * the usual, how free their right and left hands are of it (0: it has them exactly; left out: as free as what they're at leaves them); done to the
+ * other side (-1); `plain`, its size and its beat its own work's to the last bit (game/staff/coalRound): laid on as it is, no go of it like another */
+export type Said = { id: CrewMotionId; t: number; amp?: number; free?: number; freeL?: number; side?: 1 | -1; plain?: boolean }
+
+/** how one of them is just now */
+export type CrewNow = {
+  said: Said | null
+  /** none of it: laid down, dozing, at their handheld, on the stair, down at the floor, sat, off duty */
+  off: boolean
+  /** how much they're walking (0..1), and where in their step (rounds: a left and a right to one) */
+  walk: number
+  step: number
+  /** at their worktop getting ready, a rice ball shaped (balls), a plate scrubbed (0..1): with their hands before them, not where a job has them */
+  prep: boolean
+  shape: number | undefined
+  scrub: number | undefined
+  /** wiping something down */
+  wipe: boolean
+  /** a hand of theirs, or both, where their job has it */
+  hands: boolean
+  /** something held before them */
+  holds: boolean
+  /** taken up with someone or something: what they feel being acted out, a word, a look round, a nod to someone (none of the small things then) */
+  taken: boolean
+  /** by the fire (else about the floor): whose busyness goes for them; how pressed they feel themselves (0..1) */
+  cook: boolean
+  hurry: number
+}
+export const newCrewNow = (): CrewNow => ({
+  said: null, off: true, walk: 0, step: 0, prep: false, shape: undefined, scrub: undefined, wipe: false, hands: false, holds: false, taken: false, cook: false, hurry: 0,
+})
+
+/** a motion made round one moment of it, `at` (0..1), when their hand's at the thing (`take`'s at TAKEN, `plate`'s at SET), timed to when that is in a job `all` s
+ * long, at it by `on`: how far on in it they are, `t` s in */
+export const TAKEN = 0.49, SET = 0.5
+export const timedTo = (at: number, t: number, on: number, all: number) => (t < on ? (at * Math.max(0, t)) / on : at + (1 - at) * Math.min(1, (t - on) / Math.max(1e-6, all - on)))
+
+/** how busy the floor is (0..1), by how many are sat at the bar: three or four an easy evening, a dozen all they can do */
+export const floorBusy = (sat: number) => { const x = Math.min(1, Math.max(0, (sat - 3) / 9)); return x * x * (3 - 2 * x) }
+
+/** walking once they're at it this much, till they're at it no more than this */
+export const WALK_ON = 0.4, WALK_OFF = 0.2
+export const walksNow = (was: boolean, walk: number) => walk > (was ? WALK_OFF : WALK_ON)
+/** the scrub's own rounds, one plate to the next (StaffFigure's: its hand five times round) */
+export const SCRUB_ROUNDS = 5
+/** how much of standing about is left them with their hands on something: never stock still, no more than a breath of it */
+export const AT_IT = 0.45
+
+/**
+ * What of theirs goes over them this frame, into `go` (made afresh; its size and its beat as `paced` left them): whether they're stood with nothing
+ * to do, their hands their own (one of the small things (breaks) may be theirs)
+ */
+export function crewGo(n: CrewNow, go: Go, walking: boolean): boolean {
+  go.id = null; go.t = NaN; go.side = 1; go.free = go.freeL = 1
+  const s = n.said
+  if (s) {
+    if (s.plain) return false
+    go.id = s.id; go.t = s.t; go.side = s.side ?? 1
+    go.amp *= s.amp ?? 1
+    go.free = s.free ?? 1; go.freeL = s.freeL ?? go.free
+    return false
+  }
+  if (n.off) return false
+  if (n.shape !== undefined) { go.id = 'shape'; go.t = n.shape; go.free = go.freeL = 0; return false }
+  if (n.scrub !== undefined) { go.id = 'wash'; go.t = n.scrub * SCRUB_ROUNDS; go.free = go.freeL = 0; return false }
+  if (n.prep || n.wipe) { go.id = 'wipe'; go.free = go.freeL = 0; return false }
+  if (walking) {
+    go.id = 'walk'; go.t = n.step
+    go.amp *= n.walk * (n.holds || n.hands ? 0.7 : 1)
+    if (n.holds) go.free = go.freeL = 0
+    return false
+  }
+  go.id = 'stand'
+  if (n.hands) { go.amp *= AT_IT; return false }
+  if (n.holds) { go.free = go.freeL = 0; return false }
+  if (n.taken) { go.amp *= 0.4; return false }
+  return true
+}

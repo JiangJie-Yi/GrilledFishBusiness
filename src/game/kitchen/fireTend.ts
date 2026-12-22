@@ -30,14 +30,25 @@ export const HOT_AT = 0.9
 export const HOT_S = 6
 /** how long (seconds) the grill waits for charcoal asked for with the fire nearly out before it drops some in itself */
 export const COAL_WAIT_S = 20
+/** (item 1832) whether whoever's hired to keep the fire is waited for with the charcoal asked of them `askedFor` seconds ago, whatever they're at first:
+ * it hardly burns down in that; all but out, no longer than COAL_COMES_S (they're not coming) */
+export const COAL_COMES_S = 60
+export const coalAwaited = (fire: number, askedFor: number) => fire >= FIRE_OUT || askedFor < COAL_COMES_S
+/** and how pressed they are about it: the shop shut (the owner's own fish), at their ease; open with too little fire to cook on (as the doors open, it
+ * hardly lit), the quickest they can; with it only under the mark a busy kitchen keeps it at (`low`: fireLow's), quicker than at their ease */
+export type CoalPace = 'easy' | 'busy' | 'low'
+export const coalPace = (open: boolean, fire: number, low: number): CoalPace => (!open ? 'easy' : fire < FIRE_LOW ? 'low' : low > FIRE_LOW ? 'busy' : 'easy')
 
 /**
  * What the grill does about its fire now. `tender`: someone to send (the third cook walking, the shop open); `want`: what it's already
- * asked for; `hotFor`: how long (seconds) the fire's been past HOT_AT; `askedFor`: how long since it asked for charcoal.
+ * asked for; `hotFor`: how long (seconds) the fire's been past HOT_AT; `askedFor`: how long since it asked for charcoal; `coming`: someone's at the
+ * charcoal now, or will be (item 1832: a stick at a time with the irons takes a while, and the fire hardly burns down in it): none's tossed in
+ * over them.
  */
-export function fireCall(s: { fire: number; tender: boolean; want: FireAsk; hotFor: number; askedFor: number; low?: number }): FireCall {
+export function fireCall(s: { fire: number; tender: boolean; want: FireAsk; hotFor: number; askedFor: number; low?: number; coming?: boolean }): FireCall {
   // (`low`: how low it's let go before charcoal goes on (fireLow: higher when the kitchen's busy))
   const low = s.low ?? FIRE_LOW
+  if (s.coming && s.fire < low && (s.want === 'coal' || !s.tender)) return 'wait'
   if (!s.tender) return s.fire < low ? 'drop-coal' : 'none'
   if (!s.want && s.hotFor > HOT_S) return 'ask-water'
   if (s.fire >= low) return 'none'
@@ -45,3 +56,27 @@ export function fireCall(s: { fire: number; tender: boolean; want: FireAsk; hotF
   if (s.want === 'coal') return (s.fire < FIRE_OUT && s.askedFor > COAL_WAIT_S) || (low > FIRE_LOW && s.askedFor > BUSY_WAIT_S) ? 'drop-coal' : 'wait'
   return s.want ? 'wait' : 'ask-coal'
 }
+
+/** (item 1832) how long (seconds) the owner, wanted for the charcoal himself, lets his fire clear to go for it: what's on it's done in that; still not clear
+ * (the fire all but out, cooking a quarter as fast; a potato in the ash), he throws a handful in from where he stands */
+export const clearWait = (fire: number) => (fire < FIRE_OUT ? COAL_WAIT_S : COAL_COMES_S)
+/**
+ * (item 1832) what the fire wanting charcoal comes to in one round of the grill's (`call`, fireCall's): `full`, no room in the bed for any; `out`, none
+ * left; `cook`, asked of whoever keeps it; `owner`, with nobody to keep it, asked of the owner himself (`able`: he could leave his fire for it), `waited`
+ * seconds ago by now; `toss`, a handful thrown in from where he stands; `away`, he's not by it (`there`) to
+ */
+export type CoalStep = 'full' | 'out' | 'cook' | 'owner' | 'toss' | 'away'
+export const coalStep = (call: 'ask-coal' | 'drop-coal', s: { room: boolean; left: number; able: boolean; there: boolean; fire: number; waited: number }): CoalStep =>
+  (!s.room ? 'full' : s.left < 1 ? 'out' : call === 'ask-coal' ? 'cook' : s.able && s.waited < clearWait(s.fire) ? 'owner' : s.there ? 'toss' : 'away')
+/** whether that's all the grill does in the round: only the handful thrown in is. For the rest it goes on, and what's on the fire is taken off, turned and
+ * seasoned as ever. (It stopped at each of them: nobody left to keep the fire, what was on it stayed on, the owner waiting for it to be clear before he went) */
+export const coalTakesRound = (step: CoalStep) => step === 'toss'
+
+/**
+ * (item 1832) how it stands with the owner asked for the charcoal himself (`asked`): `no`, nothing of it (not `able` to, or somebody else is at it or on their
+ * way, `other`): the kitchen goes on as ever, and whoever else may go for it goes; `clear`, his fire let clear first: nothing new put on it, what's on it
+ * (`over`) seen to as ever (shut (`open` not), it's his own fish: he goes with it on); `go`, off he goes. `hands`: something in them, or wanted of them first
+ */
+export type OwnerCoal = 'no' | 'clear' | 'go'
+export const ownerCoal = (s: { asked: boolean; able: boolean; other: boolean; open: boolean; over: number; hands: boolean }): OwnerCoal =>
+  (!s.asked || !s.able || s.other ? 'no' : s.hands || (s.open && s.over > 0) ? 'clear' : 'go')
