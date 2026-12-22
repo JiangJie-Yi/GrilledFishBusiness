@@ -183,8 +183,9 @@ export const Fire = memo(function Fire({ layers = 4, width = 0.9, height = 0.75,
       flames.current.visible = alive > 0.01
       const w = (0.55 + 0.35 * lv) * (1 + 0.25 * flare) * alive
       flames.current.scale.set(w, (0.1 + 0.26 * lv) * (1 + 2.6 * F.fat + 3.6 * F.catch) * alive, w)
-      // (item 1835: over where the most of the charcoal's burning: more of it lies to one side, and none stand on bare ash)
-      flames.current.position.set(HEARTH_HEAT.x, 0, HEARTH_HEAT.y)
+      // (item 1835: over where the most of the charcoal's burning: more of it lies to one side, and none stand on bare ash; up from the middle of
+      // the heap, licking out through the top of it (from the ash, the heap hid them))
+      flames.current.position.set(HEARTH_HEAT.x, 0.08, HEARTH_HEAT.y)
     }
     flameMaterial.uniforms.uAlpha.value = 0.55 + 0.4 * Math.min(1, flare)
     emberMaterial.uniforms.uLevel.value = alive

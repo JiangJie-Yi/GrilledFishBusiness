@@ -389,7 +389,14 @@ def ash_clump(name, rng):
     o.scale = (0.02, 0.02, 0.02)
     apply_scale(o)
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.remove_doubles(threshold=1e-5)
-    bpy.ops.uv.sphere_project(); bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # (its grain laid on from above, 8 cm to the picture, each clump its own part of it: wrapped round it as round a ball, it was drawn out into
+    # rays toward the flat rim, straw more than ash (item 1835))
+    uvl = (o.data.uv_layers.active or o.data.uv_layers.new()).data
+    off = rng.uniform(0, 1, 2)
+    for lp in o.data.loops:
+        q = o.data.vertices[lp.vertex_index].co
+        uvl[lp.index].uv = (q.x / 0.08 + off[0], q.y / 0.08 + off[1])
     # (its underside left out (item 25): the lower half pressed flat onto y = 0 faced down into the salt, a hair under it, never seen from
     # above and never casting (the bed only takes shadows): half the clump's faces, 80 to 40, the top as it was)
     import bmesh

@@ -999,7 +999,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       m.position.set(p.x, y, p.z)
       m.quaternion.copy(c.g.quaternion)
       const shape = Math.floor(Math.random() * 6)
-      crumbs.current.push({ shape, sy: Math.max(0.02, p.len) / bin.chunkShape(shape).len, look: stickLook(1, CRUMB_SPENT), lay: pieceOf(p.x, p.z, y, p.yaw, p.len),
+      crumbs.current.push({ shape, sy: Math.max(0.02, p.len) / bin.chunkShape(shape).len, look: stickLook(2, CRUMB_SPENT), lay: pieceOf(p.x, p.z, y, p.yaw, p.len),
         roll: Math.random() * 6, age: 0, m, qEnd: m.quaternion.clone() })
     }
     for (let i = crumbs.current.length - CRUMB_MOST - 1; i >= 0; i--) crumbs.current[i].age = Math.max(crumbs.current[i].age, CRUMB_FADES)
@@ -5999,7 +5999,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       {/* the takeaway box, while one's being packed (game/takeout) */}
       {space === 'open' && <TakeoutBox at={() => containerAt('takeout')} />}
       {space === 'open' && <SetBoxes at={() => containerAt('takeout')} />}
-      <EmberBed fuel={fuel} />
+      <EmberBed fuel={fuel} root={root} />
       {/* (the sticks on the fire, their ink, and the crumbs they break into: a few instanced meshes, written each frame) */}
       <primitive object={coalDraw.group} />
       {/* (round, both (item 242: squares they were, the ash 5 cm grey tiles): the sparks hot dots, the ash small soft flakes) */}

@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { surfaceY } from '@/game/kitchen/coalPile'
@@ -57,52 +57,63 @@ export function scorchEarth(mesh: THREE.Mesh) {
   mesh.renderOrder = -2
   mat.needsUpdate = true
 }
-/** the soft orange pool of light a heap of embers throws on what's round it: a radial gradient, drawn once */
+/** the soft orange pool of light a heap of embers throws on the salt round it: a radial gradient, drawn once. Laid over the salt, not added to it
+ * (item 1835: bright under the lamp as it is, light added only bleached it, and the gaps in the fire looked white-hot) */
 const EMBER_GLOW = (() => {
   if (typeof document === 'undefined') return null
   const c = document.createElement('canvas')
   c.width = c.height = 128
   const g = c.getContext('2d')!
   const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  gr.addColorStop(0, 'rgba(255,140,50,0.9)'); gr.addColorStop(0.4, 'rgba(255,90,20,0.35)'); gr.addColorStop(1, 'rgba(255,60,10,0)')
+  gr.addColorStop(0, 'rgba(255,118,28,0.88)'); gr.addColorStop(0.4, 'rgba(255,120,36,0.62)'); gr.addColorStop(0.72, 'rgba(255,128,48,0.26)'); gr.addColorStop(1, 'rgba(255,140,60,0)')
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128)
-  const t = new THREE.CanvasTexture(c)
-  t.repeat.setScalar(1.4 / 1.15)
-  return t
+  return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace })
 })()
-/** how wide that pool is, and the salt it's laid on: a sheet over the bed's own round (a flat one, item 1090's, stood off the salt toward its edge
- * and lay over the sticks' feet out there, washing them orange), as far as the frame */
-const POOL = 1.15, POOL_SHEET = (() => {
-  const g = new THREE.PlaneGeometry(1.4, 1.4, 12, 12).rotateX(-Math.PI / 2), p = g.attributes.position
-  for (let i = 0; i < p.count; i++) p.setY(i, surfaceY(p.getX(i), p.getZ(i), PIT_LIFT) + 0.005)
-  return g
-})()
+/** how wide that pool is */
+const POOL = 1.15
+/**
+ * The salt as it's drawn (the pit's own faces, in the dish's frame: up to 8 mm off surfaceY, which is fitted to them): how high it is at a spot,
+ * for what lies on it; and the sheet the pool of light is laid on, those same faces 2 mm up. (A flat sheet, item 1090's, stood off the salt toward
+ * its edge and washed the sticks' feet orange; one bent to surfaceY went under the salt here and there, and it showed through in pale patches with
+ * straight edges.)
+ */
+function saltOf(root: THREE.Object3D) {
+  const pit = root.getObjectByName('FirePit') as THREE.Mesh, sheet = new THREE.BufferGeometry()
+  pit.updateMatrix()
+  sheet.setAttribute('position', pit.geometry.attributes.position.clone()).setIndex(pit.geometry.index!.clone()).applyMatrix4(pit.matrix)
+  const p = sheet.attributes.position, uv = new Float32Array(p.count * 2)
+  for (let i = 0; i < p.count; i++) uv.set([p.getX(i) / POOL + 0.5, 0.5 - p.getZ(i) / POOL], i * 2)
+  sheet.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  const ray = new THREE.Raycaster(), body = new THREE.Mesh(sheet), from = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0)
+  return { sheet, at: (x: number, z: number) => { ray.set(from.set(x, 1, z), down); return ray.intersectObject(body)[0]?.point.y ?? surfaceY(x, z, PIT_LIFT) } }
+}
 /**
  * What's lying in the ash between and under the sticks and out past their feet (item 1835): flakes of ash, pale and grey, lying flat on the salt
  * (blender/binchotan.py's BinAsh: none on a point, none in the air), and black bits of charcoal with a faint red in them while the fire's up;
  * and a pool of orange light on the salt, where the most of it's burning.
  */
 export const EmberBed = memo(EmberBedImpl)
-function EmberBedImpl({ fuel }: { fuel: { current: number } }) {
+function EmberBedImpl({ fuel, root }: { fuel: { current: number }; root: THREE.Object3D }) {
+  const salt = useMemo(() => saltOf(root), [root])
+  useEffect(() => () => salt.sheet.dispose(), [salt])
   const lumps = useMemo(() => {
     let seed = 23
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-    const groups: { m: THREE.Matrix4[]; k: number }[] = [{ m: [], k: 0.06 }, { m: [], k: 0 }, { m: [], k: 0.2 }]
+    const groups: { m: THREE.Matrix4[]; k: number }[] = [{ m: [], k: 0.06 }, { m: [], k: 0 }, { m: [], k: 0.05 }]
     // (fine and many, flatter, crumbled, heaped more toward the middle where the sticks burn down, smaller and fewer out at their feet)
     for (let i = 0; i < 132; i++) {
       const a = rnd() * Math.PI * 2, far = rnd() ** 0.9, r = 0.48 * far
       const bit = i % 3 === 2, x = Math.cos(a) * r, z = Math.sin(a) * r, s = (0.45 + rnd() * 0.85) * (1 - 0.4 * far) * (bit ? 0.55 : 1)
-      // (lying flat, only turned about the vertical, its flat underside a hair into the salt so no gap shows under it: the salt's height as
-      // game/coalPile has it, fitted to the pit's mesh)
+      // (lying flat, only turned about the vertical, its flat underside a hair into the salt so no gap shows under it)
       const q = new THREE.Quaternion().setFromAxisAngle(UP_AXIS, rnd() * 6.28)
-      const m = new THREE.Matrix4().compose(new THREE.Vector3(x, surfaceY(x, z, PIT_LIFT) - 0.003, z), q, new THREE.Vector3(s * (0.85 + rnd() * 0.5), s * ((bit ? 0.9 : 0.35) + rnd() * 0.4), s * (0.85 + rnd() * 0.5)))
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(x, salt.at(x, z) - 0.002, z), q, new THREE.Vector3(s * (0.85 + rnd() * 0.5), s * ((bit ? 0.9 : 0.35) + rnd() * 0.4), s * (0.85 + rnd() * 0.5)))
       groups[i % 3].m.push(m)
     }
     return groups
-  }, [])
+  }, [salt])
   const bin = useBinchotan()
   // (the flakes pale and ashen, cooler than the salt, as the ash on the sticks is; the bits black)
-  const mats = useMemo(() => lumps.map((_, i) => { const m = ashMaterial(bin); m.emissive.set('#a8280a'); m.color.fromArray([[1.5, 1.62, 1.75], [0.95, 1.02, 1.1], [0.11, 0.1, 0.1]][i]); return m }), [lumps, bin])
+  const mats = useMemo(() => lumps.map((_, i) => { const m = ashMaterial(bin); m.emissive.set('#a8280a'); m.color.fromArray([[1.5, 1.62, 1.75], [0.95, 1.02, 1.1], [0.07, 0.065, 0.065]][i]); return m }), [lumps, bin])
   const refs = useRef<(THREE.InstancedMesh | null)[]>([])
   const pool = useRef<THREE.Mesh>(null)
   useLayoutEffect(() => {
@@ -118,15 +129,15 @@ function EmberBedImpl({ fuel }: { fuel: { current: number } }) {
     if (pool.current) {
       pool.current.visible = f > 0.03
       // (its middle where the fire's is: coalLayer's)
-      EMBER_GLOW?.offset.set(0.5 - (0.7 + HEARTH_HEAT.x) / POOL, 0.5 - (0.7 - HEARTH_HEAT.y) / POOL)
-      ;(pool.current.material as THREE.MeshBasicMaterial).opacity = Math.min(0.85, 0.75 * Math.min(1.2, f) ** 1.2) * (0.9 + 0.1 * Math.sin(t * 3.1))
+      EMBER_GLOW?.offset.set(-HEARTH_HEAT.x / POOL, HEARTH_HEAT.y / POOL)
+      ;(pool.current.material as THREE.MeshBasicMaterial).opacity = Math.min(0.95, 1.25 * f) * (0.94 + 0.06 * Math.sin(t * 3.1))
     }
   })
   return (
     <>
       {lumps.map((gr, i) => <instancedMesh key={i} ref={(m) => { refs.current[i] = m }} args={[bin.ash(i * 2), mats[i], gr.m.length]} frustumCulled={false} receiveShadow />)}
-      <mesh ref={pool} geometry={POOL_SHEET} renderOrder={2}>
-        <meshBasicMaterial map={EMBER_GLOW} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      <mesh ref={pool} geometry={salt.sheet} position-y={0.002} renderOrder={2}>
+        <meshBasicMaterial map={EMBER_GLOW} transparent opacity={0} depthWrite={false} toneMapped={false} />
       </mesh>
     </>
   )

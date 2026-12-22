@@ -13,7 +13,7 @@ import { charcoalMaterial, type BinchotanKit } from './binchotanModel'
  * (docs/DETAILS.md 「備長炭的排法」): every stick was one flat red through its cracks, the same at the fire's heart and out at its edge.
  */
 
-/** how a stick (or a crumb) is burning: `lit` how far it's caught (0 black .. 1 through), `spent` how much of its life it's had (0 .. 1: its ash
+/** how a stick (or a crumb) is burning: `lit` how far it's caught (0 black .. 1 through; a crumb 2: red wherever it's fallen), `spent` how much of its life it's had (0 .. 1: its ash
  * thicker as it goes, its fire out at the end), `own` its own luck (0 .. 1: how readily it catches and ashes over, no two alike), `left` how
  * much of it is left as it fades away (1: all of it) */
 export type StickLook = { lit: number; spent: number; own: number; left: number }
@@ -62,22 +62,23 @@ vec2 toHeart = bedHeat.xy - vPit.xz;
 float away = length(toHeart), lit = vGlow.x, spent = vGlow.y, own = vGlow.z;
 float salt = ${num(SALT_TOP)} * pow(max(0.0, 1.0 - dot(vPit.xz, vPit.xz) / ${num(SALT_REACH ** 2)}), ${num(SALT_FULL)});
 // (where in the fire this bit of it is: how near its heart, how deep down in it, whether it looks in at it or up at the air)
-float core = 1.0 - ramp(0.14, 0.50, away), deep = 1.0 - ramp(0.02, 0.15, vPit.y - salt);
+float core = 1.0 - ramp(0.10, 0.44, away), deep = 1.0 - ramp(0.02, 0.15, vPit.y - salt);
 float snug = clamp(0.42 - 0.52 * facing.y + 0.30 * dot(facing.xz, toHeart) / max(away, 0.02) + 0.25 * deep, 0.0, 1.0);
 // (catching: from the fire's heart outward, its underside before its top, its seams and edges (bark.g) before the rest, the late parts of it
-// (bark.r) last; so one leant in burns at its head and is still black at its foot)
-float by = lit * (0.80 + 0.45 * spent + 0.12 * own) - 0.26 * bark.r - 0.28 * (1.0 - snug) - 0.72 * (1.0 - core);
+// (bark.r) last; so one leant in burns at its head and is black at its foot, out where the fire doesn't reach, as long as it lasts)
+float by = lit * (0.80 + 0.45 * spent + 0.12 * own) - 0.26 * bark.r - 0.28 * (1.0 - snug) - (0.66 + 0.80 * spent) * (1.0 - core);
 // (its end: what's under the ash goes out)
 float old = ramp(0.68, 0.96, spent);
 // (the glow: breathing slowly, a wave of it across the bed; blown on, brighter in gusts)
 float breath = 0.95 + 0.05 * sin(bedHeat.z * 1.9 + 17.0 * vPit.x + 6.3 * own) * sin(bedHeat.z * 1.1 + 13.0 * vPit.z)
   + bedHeat.w * (0.18 + 0.12 * sin(bedHeat.z * 11.0 - 14.0 * vPit.x - 9.0 * vPit.z));
 float hot = ramp(-0.10, 0.08, by) * mix(0.55, 1.0, core) * (0.36 + 0.72 * snug + 0.40 * bark.g) * (1.0 - old) * (1.0 - 0.6 * old) * breath;
-// (the ash: behind the burning edge, where it's in the open, thicker as it burns down; crazed and flaked off (bark.b), the heat showing there)
-float film = ramp(0.06, 0.30, by) * ramp(0.66, 0.30, snug) * ramp(0.34, 0.50, bark.b + 0.30 * spent + 0.25 * (own - 0.5));
-film = max(film, old * ramp(0.0, 0.4, bark.b + 0.3));
+// (the ash: behind the burning edge, where it's in the open, crazed and flaked off (bark.b), the heat showing there: thicker on some than on
+// others, thinnest at the heart, where the draught takes it; going out, all of it under ash, dark down its cracks)
+float film = ramp(0.06, 0.30, by) * ramp(0.66, 0.30, snug) * ramp(0.34, 0.50, bark.b + 0.12 * spent - 0.16 * core + 0.40 * (own - 0.5));
+film = max(film, old * (0.18 + 0.82 * ramp(0.24, 0.56, bark.b + 0.12 * (own - 0.5))));
 hot *= 1.0 - film;
-diffuseColor.rgb = mix(diffuseColor.rgb * 1.05, vec3(0.60, 0.59, 0.58) * (0.70 + 0.38 * bark.b), film);
+diffuseColor.rgb = mix(diffuseColor.rgb * 1.05, vec3(0.60, 0.59, 0.58) * (0.70 + 0.38 * bark.b) * (1.0 - 0.22 * old), film);
 diffuseColor.a *= vGlow.a;
 // (its colour: a deep red, orange through its middle, yellow only where it's hottest, down its seams: the ash bed round it is cream by the
 // fire's light, and what glowed as pale as that looked like cut wood)
@@ -86,7 +87,7 @@ totalEmissiveRadiance = vec3(min(1.0, 1.55 * hot), 0.36 * pow(hot, 1.7), 0.05 * 
  * and whiter on the ash; what's red-hot shows its own light, not the lamp's */
 const SHONE = /* glsl */`
 vec3 shone = min((reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(1e-4)), vec3(0.95, 0.80, 0.64));
-shone = mix(shone, vec3(dot(shone, vec3(0.34, 0.46, 0.20))), 0.5 * film);
+shone = mix(shone, vec3(dot(shone, vec3(0.34, 0.46, 0.20))), 0.8 * film);
 vec3 outgoingLight = diffuseColor.rgb * shone * (1.0 - 0.75 * clamp(hot, 0.0, 1.0)) + totalEmissiveRadiance;`
 
 /** the glsl of a stock material changed where it says, each place there (three moved on, it's told rather than left out quietly) */
