@@ -64,6 +64,17 @@ feature('畫面上的網頁不拖慢遊戲（第 1833 項）', () => {
     then('3D 畫面上的字牌（.canvas-layer 裡）沒有用 :has 的規則', (w) => { expect(w.rules.filter((r: string) => r.includes('.canvas-layer') && r.includes(':has('))).toEqual([]) })
   })
 
+  scenario('擠不下、先收起來的對話框，那三個點的浮動也停著', ({ given, then, and }) => {
+    given('遊戲所有的樣式檔', (w) => {
+      const dir = 'src/styles'
+      w.rules = readdirSync(dir).filter((f) => f.endsWith('.css')).flatMap((f) => [...bare(readFileSync(`${dir}/${f}`, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ who: m[1].trim(), what: m[2] })))
+      w.put = w.rules.filter((r: { who: string }) => r.who.includes('.is-crowded'))
+    })
+    then('收起來時看不見', (w) => { expect(w.put.filter((r: { what: string }) => /visibility:\s*hidden/.test(r.what)).map((r: { who: string }) => r.who)).toEqual(['.g3-bubble.is-crowded']) })
+    // (a line said fades out by an animation that waits its time out (--out): held, it would stay up after it's done)
+    and('浮動停著，但說話的那種不停，它靠動畫計時離場', (w) => { expect(w.put.filter((r: { what: string }) => /animation-play-state:\s*paused/.test(r.what)).map((r: { who: string }) => r.who)).toEqual(['.g3-bubble.is-crowded:not(.g3-say)']) })
+  })
+
   scenario('已經降到 30 格的電腦，毛玻璃一片都不模糊；跟得上的電腦照舊', ({ given, then, and }) => {
     given('遊戲所有的樣式檔', (w) => {
       const dir = 'src/styles'
