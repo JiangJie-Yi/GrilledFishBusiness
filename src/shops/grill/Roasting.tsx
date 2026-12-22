@@ -7,7 +7,9 @@ import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/gam
 import { BOWL_HAND_MAX, BOWL_WARM_MAX, bowlPlace, warmToEat } from '@/game/service/plates'
 import { TONG_S, TONG_TAKE_S, TRAY_PLACES, trayPlace } from '@/game/service/tray'
 import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SELF_GRILL, PLATE_DISHES } from './bar'
-import { clearLay, laidPositions, planLay, shareLay, stepLay, unlayCopy } from './roasting/plateLay'
+import { clearLay, laidPositions, planLay, shareLay, stepLay } from './roasting/plateLay'
+import { asModel, drawRod, fitRod, rodClear, toPierce, turnOnRod } from './roasting/rod'
+import { standAtFire, type Stand } from './roasting/standing'
 import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
 import { tasteVerdict, type TasteVerdict } from '@/data/bossLines'
@@ -43,7 +45,7 @@ import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, w
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
-import { bedStick, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, roomFor, settleBed, surfaceY, type Lay, throwForce } from '@/game/kitchen/coalPile'
+import { bedStick, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, roomFor, settleBed, type Lay, throwForce } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -51,7 +53,7 @@ import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
-import { nextTrip, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
+import { nextTrip, PUSH_S, rodDue, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
@@ -112,7 +114,7 @@ import { loadOf } from '@/game/staff/crewMood'
 import { FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
-import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, STICK_AXIS, FIRE_SIDE, FIRE_INV, STICK_TURN, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
+import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
 import { tvEased, tvRound } from './roasting/tvRound'
 import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, TAKEOUT_FOOD, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW, PLATE_MIDDLE } from './roasting/barPlaces'
@@ -120,7 +122,7 @@ import { coalClink } from './roasting/sounds'
 import { WhenHeld, type Piece, type TagState, stageOf, Plate, STEAMS, type RoastingProps } from './roasting/piece'
 import { FoodWasteBin } from './roasting/bins'
 import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, TRAY_W, TRAY_D, BOX_R, BOX_SPOT, LEDGE_L, FAN_PEG, FAN_DROP, FIXED, FIXED_ON_TOP, POP_FEED, WISP_FEED, PopWords, Wisps } from './roasting/pops'
-import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, ringFootR, TUBER_R, TUBER_SINK, FOOT_SINK, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
+import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
 import { Bar } from './roasting/bar'
 import { COOK_TABLE, CHEF_AT, SOUS_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
 import { CHEF_TRIP, prepOf, inHandFrom, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
@@ -131,12 +133,12 @@ import { EditProxy } from './roasting/barTableware'
 import { NotchStep } from './roasting/notchStep'
 import { BossBedWays, BossFuton, BossSpot } from './roasting/bossBed'
 import { Tray, PinchHand } from './roasting/tray'
-import { DISH_R, DISH_STEP, BASKET_R, BOWL_CURVE, BASKET_SIZE, basketScale, BASKET_STEP, GRAINS, DAB_EVERY, DAB_FIRST, toolAction, RINGS, RING_LIFE, BOUNCE_TIME, BOUNCE, GRAIN_COLORS, DABS, DAB, TOOL_NAMES, STICK_FOOT_R, STICK_TOP_R, STAND_UP, STICK_TOP_Y, LAYER_HEIGHT } from './roasting/tools'
+import { DISH_R, DISH_STEP, BASKET_R, BOWL_CURVE, BASKET_SIZE, basketScale, BASKET_STEP, GRAINS, DAB_EVERY, DAB_FIRST, toolAction, RINGS, RING_LIFE, BOUNCE_TIME, BOUNCE, GRAIN_COLORS, DABS, DAB, TOOL_NAMES, STICK_FOOT_R, STICK_TOP_R, STICK_TOP_Y, LAYER_HEIGHT } from './roasting/tools'
 import { SideDish } from './roasting/sideDish'
 import { BOX_TIER, tierOf, bentoSpot, TakeoutBox, TasteBowl } from './roasting/takeout'
 import { SET_Z, SetBoxes } from './roasting/setBento'
 import { TRAY_SWAP, KAKU, ServeTongs, Basket } from './roasting/serving'
-import { type Looks, EYE_LOOKS, addCharring, MAX_BITES, newBites, biteOutline, warmCharring, ledgeCopy, inkOneLine, PULL_MS, PULL_OUT, rodReach, ROD_LEN, standardStick, seeded, crumpleFoil } from './roasting/pieceLook'
+import { type Looks, EYE_LOOKS, addCharring, MAX_BITES, newBites, biteOutline, warmCharring, ledgeCopy, inkOneLine, PULL_MS, PULL_OUT, seeded, crumpleFoil } from './roasting/pieceLook'
 import { SEAT_MARKS } from './guestbar/seats'
 import { STONE_CANDLE } from './guestbar/candleParts'
 import { ON_TABLE } from './guestbar/service'
@@ -585,70 +587,19 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const id = (obj.userData.itemId as string | undefined) ?? baseName(obj.name)
       if (!(id in roast.times) || known.has(obj)) continue
       const mats: Piece['mats'] = []
-      // (where Dish has it standing at home: the scene's cached, so after a remount it may be anywhere, on a plate)
-      const home = obj.userData.home as { p: THREE.Vector3; q: THREE.Quaternion } | undefined
-      if (home) {
-        obj.position.copy(home.p)
-        obj.quaternion.copy(home.q)
-      }
-      // (a skewer stood more upright in the ash, once (the owner's, 2026-11-13: in a rush the fire "blew up": seen from above, as he
-      // looks at it, every skewer's top leant in over the coals (the model's: its foot 0.76 out, its top 0.42), so the food of all of
-      // them heaped up over the middle; now its top 0.64 out, the food round the fire, each in its own place): turned about its foot, the
-      // lowest point of its rod, about the level line square to its bearing)
-      if (!roast.loose.includes(id) && !obj.userData.stoodUp) {
-        obj.userData.stoodUp = true
-        obj.updateWorldMatrix(true, true)
-        let low: THREE.Vector3 | null = null
-        const v = new THREE.Vector3()
-        obj.traverse((m) => {
-          const mesh = m as THREE.Mesh
-          if (!mesh.isMesh || !(mesh.material as THREE.Material)?.name?.startsWith('BambooSkewer') || mesh.name.endsWith('_outline')) return
-          const pos = mesh.geometry.attributes.position
-          for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); if (!low || v.y < low.y) low = v.clone() }
-        })
-        if (low && obj.parent) {
-          const foot = obj.parent.worldToLocal(low as THREE.Vector3)
-          const phi = Math.atan2(obj.position.z, obj.position.x)
-          const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.sin(phi), 0, -Math.cos(phi)), STAND_UP)
-          obj.position.sub(foot).applyQuaternion(turn).add(foot)
-          obj.quaternion.premultiply(turn)
-          if (home) { home.p.copy(obj.position); home.q.copy(obj.quaternion) }
-        }
-      }
-      // (item 1090: the hearth six tenths as wide, its ring of skewers drawn in with it: a skewer moved, as it stands, till its foot is on
-      // the ring (hearth's ringFootR, square to the frame) and FOOT_SINK into the salt; a potato in the ash moved in to TUBER_R, its lower
-      // four tenths in the salt. Wherever it's put first (the model's place, or a copy's, swung round the fire at the model's distance);
-      // its foot kept for when it's put on another of the ring's places (crew's toRingPlace))
-      if (obj.parent && !roast.net?.includes(id) && (!roast.loose.includes(id) || roast.basketItems?.includes(id))) {
-        const tuber = roast.loose.includes(id)
-        // (measured at its own size: one put away is scaled to nothing, and every point of it would be at its middle)
-        const was = obj.scale.clone(), own = (home as { s?: THREE.Vector3 } | undefined)?.s
-        if (obj.scale.lengthSq() < 1e-9 && own) obj.scale.copy(own)
-        obj.updateWorldMatrix(true, true)
-        const lowest = new THREE.Vector3(Infinity, Infinity, Infinity), v = new THREE.Vector3(), box = new THREE.Box3()
-        obj.traverse((m) => {
-          const mesh = m as THREE.Mesh
-          if (!mesh.isMesh || mesh.name.endsWith('_outline')) return
-          if (!tuber && !(mesh.material as THREE.Material)?.name?.startsWith('BambooSkewer')) return
-          box.expandByObject(mesh)
-          const pos = mesh.geometry.attributes.position
-          for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); if (v.y < lowest.y) lowest.copy(v) }
-        })
-        if (lowest.y < Infinity) {
-          const parent = obj.parent
-          const foot = parent.worldToLocal(tuber ? box.getCenter(new THREE.Vector3()).setY(lowest.y) : lowest.clone())
-          const tall = tuber ? parent.worldToLocal(box.max.clone()).y - foot.y : 0
-          const r = Math.hypot(foot.x, foot.z) || 1, want = tuber ? TUBER_R : ringFootR(foot.x, foot.z)
-          if (Math.abs(want - r) > 0.004) {
-            const to = new THREE.Vector3(foot.x * want / r, 0, foot.z * want / r)
-            to.y = surfaceY(to.x, to.z, PIT_LIFT) - (tuber ? TUBER_SINK * tall : FOOT_SINK)
-            obj.position.add(to.clone().sub(foot))
-            if (home) home.p.copy(obj.position)
-            foot.copy(to)
-          }
-          obj.userData.foot = foot
-        }
-        obj.scale.copy(was)
+      // (its parts as the model has them first (item 1825): a further portion's a copy of the first as that is just now, its rod drawn out of
+      // its food on its plate, or not yet in it (roasting/rod))
+      asModel(obj)
+      // (where it stands at the fire (roasting/standing): worked out once, from where Dish has it (the menu's: the model's place, or a
+      // copy's); the scene's cached, so after a remount it's there already, and the node anywhere, on a plate)
+      const home = obj.userData.home as { p: THREE.Vector3; q: THREE.Quaternion } | undefined, loose = roast.loose.includes(id)
+      const at = (obj.userData.stand as Stand | undefined) ?? home
+      if (at) { obj.position.copy(at.p); obj.quaternion.copy(at.q) }
+      if (!obj.userData.stand) {
+        // (what lies on the grill net isn't: it's as Dish has it, on the net's own spots)
+        if (!loose) standAtFire(obj, 'skewer')
+        else if (roast.basketItems?.includes(id)) standAtFire(obj, 'tuber')
+        obj.userData.stand = { p: obj.position.clone(), q: obj.quaternion.clone() } satisfies Stand
       }
       const looks: Looks = { uChar: { value: 0 }, uSear: { value: 0 }, uSalt: { value: 0 }, uSoy: { value: 0 }, uMilk: { value: 0 },
         uPeanut: { value: 0 }, uMiso: { value: 0 }, uGreen: { value: 0 }, uRed: { value: 0 }, uLemon: { value: 0 },
@@ -693,8 +644,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
    */
   const bindMaterials = (p: Piece) => {
     if (p.mats.length) return
-    // (item 1669: copied from a portion laid out on its plate at the time, drawn from the model's own geometry)
-    unlayCopy(p.node)
     const meshes: THREE.Mesh[] = []
     // (not the one ink line round another portion's parts, copied with its node (inkOneLine makes this piece's own): it isn't toon, and a second
     // portion of a whole fish was never bound, its rod never made the standard one nor pulled, drawn as large as the fish (the owner's, a week))
@@ -730,26 +679,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (!BASE_MATERIAL.has(m)) BASE_MATERIAL.set(m, m.material)
       m.material = mat
       p.mats.push({ mat, mesh: m, base: mat.color.clone(), emissive: mat.emissive.clone(), foil, show, eye })
-      if (mat.name.startsWith('BambooSkewer')) {
-        // (every rod the one iron skewer, whatever the model made it)
-        // (the way out from the fire, in the rod's own frame: from its place's bearing round the hearth, brought back through the piece's turn and
-        // size and the rod's own turn in it)
-        const sc = (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? ONE
-        const phi = Math.atan2(p.homeP.z, p.homeP.x)
-        const outward = new THREE.Vector3(Math.cos(phi), 0, Math.sin(phi)).applyQuaternion(p.homeQ0.clone().invert()).divide(sc)
-          .applyQuaternion(m.quaternion.clone().invert()).normalize()
-        // (and the way up, there: which of its ends is down in the hearth)
-        const upIn = new THREE.Vector3(0, 1, 0).applyQuaternion(p.homeQ0.clone().invert()).divide(sc).applyQuaternion(m.quaternion.clone().invert()).normalize()
-        const rod = standardStick(m.geometry, sc, m.quaternion, outward, upIn, ROD_LEN.get(p.key) ?? ROD_LEN.set(p.key, rodReach(m, p.node, upIn, sc)).get(p.key)!)
-        m.geometry = rod.geo
-        for (const c of m.children) if (c instanceof THREE.Mesh && c.name.endsWith('_outline')) c.geometry = rod.geo
-        p.stickMid = rod.mid.clone().applyQuaternion(m.quaternion).add(m.position)
-        // (where it sits through the food, and the way out by its loop end: pulled, it slides out of the food that way (the owner's, 2026-11-12:
-        // drawn out, not shrunk away))
-        m.userData.rodHome = m.position.clone()
-        m.userData.rodOut = rod.out.clone().applyQuaternion(m.quaternion)
-        p.sticks.push(m)
-      }
+      if (mat.name.startsWith('BambooSkewer')) fitRod(p, m)
       else p.food.push(m)
       if (m.morphTargetInfluences?.length) p.puffs.push(m)
     }
@@ -5054,9 +4984,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         p.fetching = false
         p.fresh = false
         p.node.userData.shrink = undefined
-        p.prepUntil = performance.now() + Math.max(0, prepOf(T.store) - T.t) * 1000
+        p.prepUntil = Infinity
       }
       T.keys = []
+    }
+    // (item 1825: what he's at has its rod in the last of his preparing it, by his own time, as he works; by the wall's clock from when he
+    // began, at double speed he'd done and was off for the next when the rod went in)
+    if (!fetchLive || T.phase !== 'prepping' || rodDue(T.t, prepOf(T.store))) for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
+      if (all[pi].prepUntil === Infinity) all[pi].prepUntil = performance.now() + Math.min(prepOf(T.store), PUSH_S) * 1000
     }
     // (item 1212: no one to fetch it, out on the board at once; the freezer's lid no longer springs up by itself for it, no one at it)
     if (!fetchLive) for (let pi = 0, all = pieces.current; pi < all.length; pi++) { const p = all[pi]; if (p.fetching) { p.fetching = false; p.fresh = true; p.node.userData.shrink = undefined } }
@@ -5094,18 +5029,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (!p.sticks.length) continue
         const here = present(p) && p.trash < 0 && !p.eaten
         // (researching, what's on the board is skewered by hand: a clean skewer dragged from the holder onto it (the owner's))
-        // (nor in the frame it's taken out, before it's set on the board: it was skewered then, on its way there)
-        if (here && p.skewerAt === undefined && !p.fetching && !(space !== 'open' && (p.staged || !p.wasPresent))) {
-          const ready = !p.staged || p.prepUntil === undefined || now >= p.prepUntil - 600
-          if (ready) {
-            let t = takeSkewer(SKEWERS.s)
-            // (the shop shut, the owner on his own: he washes the used ones himself when the holder's empty)
-            if (!t && space !== 'open' && SKEWERS.s.dirty + SKEWERS.s.carrying > 0) { SKEWERS.s = washAll(SKEWERS.s); t = takeSkewer(SKEWERS.s) }
-            if (t) { SKEWERS.s = t; p.skewerAt = now; pierceSound(); CHEF_TRIP.pierceAt = now }
-            else {
-              p.prepUntil = Math.max(p.prepUntil ?? 0, now + 800)
-              if (now - noSkewerSaid.current > 15000) { noSkewerSaid.current = now; chefSay(L().noSkewer) }
-            }
+        if (here && toPierce(p, now, space !== 'open')) {
+          let t = takeSkewer(SKEWERS.s)
+          // (the shop shut, the owner on his own: he washes the used ones himself when the holder's empty)
+          if (!t && space !== 'open' && SKEWERS.s.dirty + SKEWERS.s.carrying > 0) { SKEWERS.s = washAll(SKEWERS.s); t = takeSkewer(SKEWERS.s) }
+          if (t) { SKEWERS.s = t; p.skewerAt = now; pierceSound(); CHEF_TRIP.pierceAt = now }
+          else {
+            p.prepUntil = Math.max(p.prepUntil ?? 0, now + 800)
+            if (now - noSkewerSaid.current > 15000) { noSkewerSaid.current = now; chefSay(L().noSkewer) }
           }
         }
         // (researching too: what's tasted is in the bowl without its skewer (the owner's: no skewer in a bowl or on a plate; one was left
@@ -5122,8 +5053,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (rod?.parent && PULLED.length < 8) PULLED.push({ from: rod.parent.localToWorld((rod.userData.rodHome as THREE.Vector3).clone().addScaledVector(rod.userData.rodOut as THREE.Vector3, rod.scale.x * PULL_OUT)), at: now + PULL_MS })
         }
         if (here && p.skewerAt !== undefined && p.pullAt === undefined) inUse++
-        // (the rod: in as it's pushed, out as it's pulled; none before or after)
-        const grow = p.skewerAt === undefined ? 0 : p.pullAt !== undefined ? 1 - Math.min(1, (now - p.pullAt) / 450) : Math.min(1, (now - p.skewerAt) / 600)
         // (every rod the one standard size (the owner's, 2026-11-11: some long and thick, a week of it): its shape is made for the piece at its
         // home size; however much larger than that the piece is drawn in the world now (its own size, popping in or served, and everything it's
         // in), the rod's taken back by as much: never larger than standard. Smaller (popping in, shrunk away) it goes with the piece, as it did.
@@ -5132,21 +5061,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const hs = p.node.userData.home?.s as THREE.Vector3 | undefined
         // (read from its world matrix as last drawn: getWorldScale would work the whole chain above it out again, for every piece, every frame)
         const wk = hs && hs.x > 0 ? ROD_WS.setFromMatrixScale(p.node.matrixWorld).x / hs.x : 1
-        const keep = wk > 1.0 ? 1 / wk : 1
-        for (const m of p.sticks) {
-          const home = m.userData.rodHome as THREE.Vector3 | undefined
-          if (p.pullAt !== undefined && !p.stickOnly && home) {
-            // (pulled: drawn out along itself by its loop, quicker as it comes, its whole length and a little more, then gone to the bucket)
-            const t = Math.min(1, (now - p.pullAt) / PULL_MS)
-            m.visible = t < 1
-            m.scale.setScalar(keep)
-            m.position.copy(home).addScaledVector(m.userData.rodOut as THREE.Vector3, keep * PULL_OUT * t * t)
-            continue
-          }
-          if (home) m.position.copy(home)
-          m.visible = grow > 0.001 && !p.stickOnly ? true : p.stickOnly && p.pullAt === undefined
-          m.scale.setScalar((p.stickOnly ? 1 : Math.max(0.001, grow)) * keep)
-        }
+        drawRod(p, now, wk)
       }
       SKEWERS.inUse = inUse
       const lost = SKEWER_POOL - skewerTotal(SKEWERS.s, inUse)
@@ -5159,7 +5074,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       bindMaterials(p)
       // (item 1669: laid out on its plate once its rod's drawn out of it (or it had none); anywhere else drawn as the model has it)
       stepLay(p, p.container === 'bar' && p.collected && p.flight >= 1 && !p.eaten && p.trash < 0 && !p.stickOnly
-        && (p.pullAt !== undefined ? layNow - p.pullAt >= PULL_MS * 0.6 : p.skewerAt === undefined), dt)
+        && (p.pullAt !== undefined ? rodClear(layNow - p.pullAt) : p.skewerAt === undefined), dt)
       // (its one ink line shown while its food is)
       if (p.ink && p.inkOf) p.ink.visible = p.inkOf[0].visible
       if (present(p) && !p.wasPresent) {
@@ -5374,13 +5289,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           }
         }
         p.node.quaternion.copy(p.homeQ)
-        // (item 473: turned on its stick, half a second, eased; turned, it stays so)
-        if (p.turnT > 0) {
-          if (p.turnT < 1) p.turnT = Math.min(1, p.turnT + dt / TURN_S)
-          p.node.quaternion.multiply(STICK_TURN.setFromAxisAngle(STICK_AXIS, p.turnT * p.turnT * (3 - 2 * p.turnT) * Math.PI))
-        }
-        p.node.position.x = p.homeP.x
-        p.node.position.z = p.homeP.z
+        // (item 1825: and as high as its place has it, the menu's too: Dish had theirs from where they'd stood when the menu was last gone over)
+        p.node.position.copy(p.homeP)
         if (p.netSpot !== null) {
           p.node.position.x = spots[p.netSpot][0]
           p.node.position.z = spots[p.netSpot][1]
@@ -5395,7 +5305,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           p.node.quaternion.slerpQuaternions(p.fromQ, p.homeQ, e)
           if (p.homeFlight >= 1) p.node.userData.onPlate = false
         }
-        if (!menuIds.has(p.id)) p.node.position.y = p.homeP.y   // the base fish has no pop-in driving y
+        // (item 473: turned on its stick, half a second, eased; turned, it stays so. Item 1825: where it stands, on its own rod)
+        if (p.turnT > 0) {
+          if (p.turnT < 1) p.turnT = Math.min(1, p.turnT + dt / TURN_S)
+          turnOnRod(p, p.turnT * p.turnT * (3 - 2 * p.turnT) * Math.PI)
+        }
       } else {
         if (p.flight >= 1) p.landed += dt
         else p.landed = -1

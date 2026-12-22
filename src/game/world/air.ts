@@ -80,19 +80,21 @@ export const SMOKE_OF: Readonly<Record<string, number>> = {
 export const smokeOf = (id: string) => SMOKE_OF[id] ?? 1
 
 /** where the hood's switch is kept (localStorage, its own key: `{"hood":true}`): switched on, it stays on through a reload, as the room's
- * lights do (scene/render/lightsStore's jgs-lights-1) */
+ * lights do (scene/render/lightsStore's jgs-lights-1). (Item 1836: `shop`, switched on with the shop open: loaded again the shop's shut
+ * (app/domains/device), so it's off then too, the owner's to switch on as it opens (game/kitchen/hoodDuty)) */
 export const AIR_KEY = 'jgs-air-1'
-/** the switch as kept: off unless it's plainly on (nothing kept, or what's kept unreadable: off) */
-export function readAir(text: string | null): { hood: boolean } {
+/** the switch as kept: off unless it's plainly on (nothing kept, or what's kept unreadable: off); on, whether that was with the shop open */
+export function readAir(text: string | null): { hood: boolean; shop?: true } {
   if (!text) return { hood: false }
   try {
-    const v = JSON.parse(text) as { hood?: unknown }
-    return { hood: v?.hood === true }
+    const v = JSON.parse(text) as { hood?: unknown; shop?: unknown }
+    if (v?.hood !== true) return { hood: false }
+    return v.shop === true ? { hood: true, shop: true } : { hood: true }
   } catch {
     return { hood: false }
   }
 }
-export const writeAir = (a: { hood: boolean }) => JSON.stringify({ hood: a.hood })
+export const writeAir = (a: { hood: boolean; shop?: boolean }) => JSON.stringify(a.hood && a.shop ? { hood: true, shop: true } : { hood: a.hood })
 
 /** the smoke each customer's sat in so far (their id: its sum over the moments counted, and how many): the mean of it is what they mind
  * (game/guests/reputation's smokeCost, on their visit and on their face meanwhile) */

@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { afterPhase, CARRY_MAX, nextTrip, storeOf, tendOf } from '@/game/kitchen/chefFlow'
+import { afterPhase, CARRY_MAX, nextTrip, PREP_S, prepDone, PUSH_S, rodDue, storeOf, tendOf } from '@/game/kitchen/chefFlow'
+import { frameStep } from '@/game/system/framePace'
 
 feature('主廚取料、備料、上火', () => {
   scenario('每樣食材都到它存放的地方拿', ({ then, and }) => {
@@ -32,6 +33,31 @@ feature('主廚取料、備料、上火', () => {
       expect(afterPhase('taking')).toBe('toBoard')
       expect(afterPhase('toBoard')).toBe('prepping')
       expect(afterPhase('prepping')).toBe('idle')
+    })
+  })
+
+  // （第 1825 項，以前：備料照遊戲的時間走、穿籤照牆上的鐘，二倍速時二廚備完料就走了，籤才自己穿過去）
+  scenario('備料的最後一步是穿籤：籤穿好以前，二廚不離開砧板', ({ given, then, and }) => {
+    type Prep = { how: string; pushed: number; left: number }
+    const preps: Prep[] = []
+    given('一倍速、二倍速，手腳快的、慢的，順的時候與突然掉幀，各備一份料', () => {
+      for (const speed of [1, 2]) for (const pace of [0.5, 1, 1.6]) for (const frame of [1 / 60, 1 / 30, 1 / 12, 1.5]) {
+        // (each frame: his own time on by the frame's step; the rod set going as it's due; he's done or not by how long it's been going)
+        let t = 0, real = 0, pushed = NaN, left = NaN
+        while (Number.isNaN(left) && real < 60) {
+          real += frame
+          t += frameStep(frame * speed, speed) * pace
+          if (prepDone(t, PREP_S, Number.isNaN(pushed) ? Infinity : real - pushed)) left = real
+          else if (Number.isNaN(pushed) && rodDue(t, PREP_S)) pushed = real
+        }
+        preps.push({ how: `×${speed} 手腳 ${pace} 一格 ${(frame * 1000).toFixed(0)} ms`, pushed, left })
+      }
+    })
+    then('每一份都是他在的時候穿的', () => { expect(preps.filter((p) => !(p.pushed < p.left)).map((p) => p.how)).toEqual([]) })
+    and('籤整支穿好了，他才走', () => { expect(preps.filter((p) => p.left - p.pushed < PUSH_S - 1e-9).map((p) => p.how)).toEqual([]) })
+    and('不會多耗：一倍速時照原本的時間備完', () => {
+      const usual = preps.find((p) => p.how === '×1 手腳 1 一格 17 ms')!
+      expect(usual.left).toBeLessThan(PREP_S + 0.05)
     })
   })
 

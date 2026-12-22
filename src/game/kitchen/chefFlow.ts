@@ -34,6 +34,14 @@ export type ChefPhase = 'idle' | 'toStore' | 'taking' | 'toBoard' | 'prepping'
 /** seconds: taking it out of where it's kept; preparing it on the board */
 export const TAKE_S = 0.7
 export const PREP_S = 1.6
+/** (item 1825) the last of preparing a skewered one: its rod pushed through it, this long on the real clock however fast the shop runs (the
+ * rod growing in through it, roasting/rod's; the cook's hands shoving it in) */
+export const PUSH_S = 0.6
+/** whether it's time for the rod: `t` seconds of the cook's own (his pace, the shop's speed in them) into what takes him `prep` */
+export const rodDue = (t: number, prep: number) => t >= prep - PUSH_S
+/** whether he's done with it: his time's up, and the rod in (`pushing`: how long since he last set to pushing one, s). At double speed his
+ * time was up, and he off for the next, before the rod went in, by itself, with nobody at the board */
+export const prepDone = (t: number, prep: number, pushing: number) => t >= prep && pushing >= PUSH_S
 /** how many the chef brings at once: the first order waiting, and the next ones after it kept in the same place (one trip, not three) */
 export const CARRY_MAX = 3
 /** the chef's walking pace, a metre and a half a second (the crew's own) */

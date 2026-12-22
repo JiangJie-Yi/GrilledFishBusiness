@@ -23,7 +23,7 @@ import { RoofRain } from './roofRain'
 import { GRAVEL_Y } from './fixedSizes'
 import { MenuBoard } from './menuBoard'
 import { WIND_NOW, WIND_W } from './windNow'
-import { forceSky } from '@/game/world/weather'
+import { forceRain, forceSky } from '@/game/world/weather'
 import { StoneLantern, StoneLanternLight } from './stoneLantern'
 import { LanternRound } from './lanternRound'
 import { BinFlood, DoorCam } from './frontWatch'
@@ -79,7 +79,7 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
   // (the rain heard inside while it rains (item 623), let go with the shop)
   const rainHum = useMemo(() => rainAmbience(), [])
   useEffect(() => {
-    if (import.meta.env?.DEV) Object.assign(window, { __rainHum: rainHum, __rainNow: RAIN_NOW, __windNow: WIND_NOW, __forceSky: forceSky })
+    if (import.meta.env?.DEV) Object.assign(window, { __rainHum: rainHum, __rainNow: RAIN_NOW, __windNow: WIND_NOW, __forceSky: forceSky, __forceRain: forceRain })
     return () => rainHum.stop()
   }, [rainHum])
   // (the grill's noren reads 烤魚, the shop's trade, with a fish on it; the other shops' name their own)

@@ -12,7 +12,7 @@ import { shadeUnder, staffStand, standAt } from '@/shops/grill/guestbar/doorStan
 import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayUp } from '@/shops/grill/staff/stairTrip'
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT } from '@/game/staff/stairWay'
-import { afterPhase, CHEF_PACE, TAKE_S } from '@/game/kitchen/chefFlow'
+import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/chefFlow'
 import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE } from '@/game/kitchen/freezerTake'
 import { cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
@@ -379,8 +379,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     o.userData.prep = (T.phase === 'prepping' && toWork) || (T.phase === 'taking' && T.store === 'ricetub' && T.shape > 0 && T.t > TAKE_S)
       // (item 1117: in before the shop opens, at the board getting ready, a pause now and then)
       || (!SHOP.open && T.phase === 'idle' && toWork && readying(id))
-    const pierced = performance.now() - T.pierceAt
-    o.userData.pierce = T.phase === 'prepping' && pierced < 600 ? pierced / 600 : undefined
+    const pierced = (performance.now() - T.pierceAt) / 1000
+    o.userData.pierce = T.phase === 'prepping' && pierced < PUSH_S ? pierced / PUSH_S : undefined
     o.userData.fanNow = false
     // (item 1562: at the torch, or on his way to it or back; let into the owner's notch by the hearth's guard meanwhile, as the owner is (as
     // one of the rest he was put back out of it, past the table's end))
@@ -537,7 +537,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     }
     if (T.phase === 'prepping') {
       T.t += dt * paceOfStaff(id)
-      if (T.t >= prepOf(T.store)) { T.phase = afterPhase(T.phase); T.t = 0 }
+      // (item 1825: nor before the rod he's pushing through it is in)
+      if (prepDone(T.t, prepOf(T.store), pierced)) { T.phase = afterPhase(T.phase); T.t = 0 }
     }
     return false
   }

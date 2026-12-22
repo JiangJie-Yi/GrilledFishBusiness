@@ -15,6 +15,7 @@ import { getLights } from '@/scene/render/lightsStore'
 import { getEdit } from '@/shops/grill/edit'
 import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
+import { runoff } from '@/game/world/roofRain'
 import { FIGURES, CARRIED, DOOR_LANE, ROOM_K } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { paperColour, DOOR_GAP } from './lanterns'
@@ -246,8 +247,12 @@ const DOOR_SKY_TINT = new THREE.Color(), DOOR_RAIN_TINT = new THREE.Color('#9fb0
 /** (item 1707) a lightning strike's flash on the stones through the way in: its colour, and how much more of the spill it is at its height
  * (against the spill's own: the night's 0.08); a thunderstorm's sky darkening ahead of it, the spill this much less at its darkest */
 const DOOR_FLASH_TINT = new THREE.Color('#e6eeff'), DOOR_FLASH = 0.55, DOOR_GLOOM = 0.4
-/** how hard it's raining (item 623, game/weather), eased: the light through the way in greyer and less of it, the rain heard */
-export const RAIN_NOW = { k: 0 }
+/** how hard it's raining (item 623, game/weather), eased: the light through the way in greyer and less of it, the rain heard; (item 1821)
+ * `left`: how much water's running off the roof, the rain's own while it rains, less and less of it a while after (game/world/roofRain's runoff,
+ * looked at once a minute of the clock: `at` and `want`) */
+export const RAIN_NOW = { k: 0, left: 0 }
+const RUNOFF_AT = { at: -1, want: 0 }
+const rainOf = (day: number, minute: number) => rainAt(weatherOf(businessDay(day, minute)), minute)
 // (dev, the probes: a lightning strike now, `far` off (0 overhead .. 1 the horizon), its flash and its thunder; item 1707)
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __strike: (far = 0.5) => thunderSound(strikeNow(performance.now(), far)), __flash: FLASH_NOW, __flashHold: FLASH_HOLD })
 export function doorLight(dt = 0) {
@@ -259,7 +264,13 @@ export function doorLight(dt = 0) {
     doorSpillBase = so
   }
   const c = getClock()
-  RAIN_NOW.k += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - RAIN_NOW.k) * Math.min(1, dt * 1.5)
+  RAIN_NOW.k += (rainOf(c.day, c.minute) - RAIN_NOW.k) * Math.min(1, dt * 1.5)
+  const m = Math.floor(c.minute), at = c.day * 1440 + m
+  if (at !== RUNOFF_AT.at) {
+    RUNOFF_AT.at = at
+    RUNOFF_AT.want = runoff((ago) => (m >= ago ? rainOf(c.day, m - ago) : rainOf(c.day - 1, m - ago + 1440)))
+  }
+  RAIN_NOW.left = Math.max(RAIN_NOW.k, RAIN_NOW.left + (RUNOFF_AT.want - RAIN_NOW.left) * Math.min(1, dt * 1.5))
   // (item 1686: and the typhoon's wind with it)
   windNow(dt)
   // (item 1707: and the thunderstorm's lightning, its thunder after it)

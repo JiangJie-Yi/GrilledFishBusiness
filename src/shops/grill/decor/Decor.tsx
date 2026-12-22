@@ -29,6 +29,7 @@ import { FREEZER_DEFAULT, FREEZER_MAX, FREEZER_MIN, driftTemp, stepTemp } from '
 import { setTip } from '@/scene/interact/hoverTip'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { HearthLamp } from '@/shops/grill/decor/hearthLamp'
+import { HoodCord } from '@/shops/grill/decor/hoodCord'
 import { Fryer, GasStove } from '@/shops/grill/kitchen/Stove'
 import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
 import { HEAT_S, heatNow, nextHeat, setSoup, soupGoes, SOUP_BOWLS } from '@/game/kitchen/soup'
@@ -2321,6 +2322,8 @@ function DecorImpl({ held, lanternAt, fanAt }: { held: RefObject<Held>; lanternA
       <Movable id="lantern" label="行燈" baseTurn={[0, -12, 0]}><Lantern at={lanternAt} /></Movable>
       {/* (item 1338: the lamp over the hearth, the room's warm spot's light in it; item 1564: the exhaust duct over it, that lamp in its hood) */}
       <Movable id="hearthlamp" label="抽油煙管"><HearthLamp /></Movable>
+      {/* (item 1836: its pull cord by the owner's place, a piece of its own: in with the duct, their box's middle, where the duct's handles are, was off it) */}
+      <Movable id="hoodcord" label="抽油煙機拉繩"><HoodCord /></Movable>
       <Movable id="sakestand" label="酒台"><SakeStand /></Movable>
       <Movable id="warmer" label="料理台（保溫座）"><Warmer /></Movable>
       <Movable id="prepcounter" label="料理台（飯糰）"><PrepCounter /></Movable>
