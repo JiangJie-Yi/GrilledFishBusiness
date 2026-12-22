@@ -40,7 +40,7 @@ import { coolerDoorSound, lightSwitchSound } from '@/shops/grill/sounds/restroom
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getEdit } from '@/shops/grill/edit'
 import { useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { inkModel, inkTogether } from '@/scene/render/inkHull'
+import { inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { bottleFrom, goOf, pour, poursLeft, SAKE_BOTTLE_ML, SAKE_SIDE } from '@/game/kitchen/sakeStand'
@@ -433,6 +433,9 @@ function Lantern({ at }: { at: [number, number, number] }) {
       m.material = woodMats.get(src)!
       m.castShadow = true
     })
+    // (item 1830: a click puts it out, and it had no line: round its legs, its rails, its handle and its shelf, not the thin kumiko over the lit
+    // paper, dark all over it so)
+    inkModel(r, (m) => !/^Andon(Post|Rail|Handle|Shelf)/.test(m.name), { width: 0.0016, weld: true })
     // (its two hundred little parts, a mesh each, folded into one per material: a few draws, not two hundred)
     mergeByMaterial(r)
     const papers: THREE.Mesh[] = []
@@ -1396,7 +1399,18 @@ function Warmer() {
       m.castShadow = /Sugi|Terrazzo|Kick/.test(src.name)
       m.receiveShadow = true
     })
-    inkModel(r, (m) => m.name !== 'WarmerBody', { width: 0.0016, weld: true })
+    // (item 1830: its doors and its heat's knob are worked by a click, and none of it had a line: the body's a mesh a material, none of them by the
+    // name asked for here. Its top, its carcass and its kick each one box, as joinery's lined (inkHull's inkBoxes); its doors a box each, theirs
+    // turning with them)
+    const partsOf = (of: string, mat: RegExp) => {
+      const l: THREE.Object3D[] = []
+      r.getObjectByName(of)?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && mat.test((m.material as THREE.Material).name)) l.push(m) })
+      return l
+    }
+    r.add(inkBoxes(r, [partsOf('WarmerBody', /Terrazzo/), partsOf('WarmerBody', /Sugi/), partsOf('WarmerBody', /Kick/)], 0.003))
+    for (let i = 0; i < 6; i++) { const door = r.getObjectByName(`WarmerDoor${i}`); if (door) door.add(inkBoxes(door, [partsOf(door.name, /Sugi/)], 0.0026)) }
+    const controls = r.getObjectByName('WarmerControls')
+    if (controls) inkModel(controls, (m) => !/Knob|Brass/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
     plainColours(r)
     // (its cupboards' doors left whole, each on its hinge, to be opened (item 130, the owner's, 2026-11-15: "the doors under the counter all
     // open"); the rest drawn by material)
@@ -2107,7 +2121,7 @@ function SakeStand() {
   useFrame((_, dt) => {
     const still = !drag.current
     if (homeAt.current && (!still || stale.current)) dropHome()
-    // (made once the tokkuri's in (its two pieces), so it's in it)
+    // (made once the tokkuri's in (its pieces), so it's in it)
     const { kindOf, opaque, glass } = dressed
     if (still && !homeAt.current && group.current && opaque && glass && (jug.current?.children[0]?.children.length ?? 0) >= 2) {
       homeAt.current = standCopy(group.current, [...sakeNodes, ...shochu.children, jug.current!], kindOf, opaque, glass)
