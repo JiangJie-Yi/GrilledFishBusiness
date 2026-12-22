@@ -104,6 +104,23 @@ feature('倉庫的水桶架：庫存幾桶，就真的擺幾桶', () => {
         }
       })
     })
+    and('手伸進架子放桶的時候，他的臉也不碰到另一層的瓶口（累了、剛走到，會再多彎一點）', () => {
+      // (his nose's tip, bent about his waist (0.33 up): StaffFigure bends him by the lean and by 0.13 worn out, 0.15 of his walk still)
+      const nose = (a: number): P => [0.302 * Math.cos(a) + 0.429 * Math.sin(a), 0.33 + 0.429 * Math.cos(a) - 0.302 * Math.sin(a)]
+      RACK_PLACES.forEach((_, k) => {
+        for (const t of TIMES) {
+          if (t < RACK_STEP || t > RACK_HELD + 0.1) continue
+          const { p, stand } = at(k, t)
+          for (const more of [0, 0.13, 0.28]) {
+            const [z, y] = nose(p.lean + more), tip: P = [stand - z * STAFF, y * STAFF]
+            for (const b of lying(k < 2 ? HIGH : LOW, '另一層的水桶')) {
+              const off = Math.max(b.out[0] - tip[0], tip[0] - b.out[1], b.up[0] - tip[1], tip[1] - b.up[1])
+              expect(off, `第 ${k} 格 ${t.toFixed(2)} 秒，多彎 ${more}：${b.name}`).toBeGreaterThan(0.005)
+            }
+          }
+        }
+      })
+    })
     and('他退後的時候背不碰到門簾（架子靠牆的那面到門口的門簾 1.1，他站的位置離牆不超過 0.9）', () => {
       RACK_PLACES.forEach((_, k) => { for (const t of TIMES) if (t >= RACK_STEP) expect(at(k, t).stand).toBeLessThan(0.9) })
     })

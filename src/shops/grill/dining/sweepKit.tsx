@@ -54,7 +54,7 @@ export function SweepKit({ zw }: { zw: number }) {
     return {
       grip: setAt.map((p) => pole.clone().add(p)),
       cane: setAt.map((p) => cane.clone().add(p)),
-      mouth: new THREE.Vector3(can.x, can.h + 0.075, zw - can.back - 0.055),
+      mouth: new THREE.Vector3(can.x, can.h + can.hand.up, zw - can.hand.back),
       stand: new THREE.Vector3(KIT.spot.x, 0, zw - KIT.spot.back),
       ahead: new THREE.Vector3(KIT.spot.x, 0, zw),
       handle: mopFoot.clone().addScaledVector(up, BROOM_HOLD * k),
