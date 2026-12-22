@@ -53,7 +53,7 @@ import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
-import { nextTrip, PUSH_S, rodDue, seenStep, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
+import { inSight, nextTrip, PUSH_S, rodDue, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
@@ -5249,6 +5249,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         return
       }
       const time = roast.times[p.id]
+      /** (item 1825) still to be fetched, and in the second cook's hands already */
+      let inHand = false
       if (p.trash >= 0) {
         // tossed into the bin: a short arc down into it, and gone
         p.trash = Math.min(1, p.trash + dt / 0.45)
@@ -5272,17 +5274,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       } else if (p.carried) {
         // (held by the pointer, see haul)
       } else if (p.staged && p.fetching) {
-        // (still where it's kept, unseen; then in the chef's hands as he takes it out and carries it back, side by side)
+        // (still where it's kept, unseen (inSight, below); then in the chef's hands as he takes it out and carries it back, side by side)
         const i = T.keys.indexOf(p.key)
         // (item 1212: out of the freezer, from his hand's coming up out of it with it)
-        const held = i >= 0 && (T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
-        if (held && p.node.parent) {
+        inHand = i >= 0 && (T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
+        if (inHand && p.node.parent) {
           const at = p.node.parent.worldToLocal(T.hand.clone()).addScaledVector(STACK_DIR, (i - (T.keys.length - 1) / 2) * 0.07)
           if (p.node.userData.shrink !== undefined) p.node.position.copy(at)
           else p.node.position.lerp(at, Math.min(1, dt * 14))
           p.node.userData.shrink = undefined
           flatQ(p, p.node.quaternion, ON_BOARD)
-        } else p.node.userData.shrink = 0.0001
+        }
       } else if (p.staged && roast.rawDish?.items.includes(p.id) && !inFridge.has(p)) {
         // rice balls wait raw on their own little dish, sitting the way they'll go on the net, three round it
         const k = Math.max(0, onRawDish.indexOf(p))
@@ -5716,7 +5718,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (item 1783: in a set bento as big as the room its place there has, p.crowd: serveTo's)
         shrink *= (p.small ? plated : THREE.MathUtils.lerp(1, plated, THREE.MathUtils.smoothstep(flown, 0, 1))) * (p.container === 'takeout' ? TAKEOUT_FOOD * (p.crowd ?? 1) : 1)
       }
-      if (p.eaten || waiting(p) || inFridge.has(p)) shrink = 0.0001
+      if (!inSight(p, inHand, waiting(p) || inFridge.has(p))) shrink = UNSEEN
       const bounce = bounces.current.get(p)
       if (bounce !== undefined) shrink *= 1 + BOUNCE * Math.sin(Math.PI * bounce)
       if (menuIds.has(p.id)) p.node.userData.shrink = shrink
