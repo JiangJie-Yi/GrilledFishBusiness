@@ -43,17 +43,25 @@ feature('廁所鏡子裡的畫面，不必另外編一套著色程式（第 1833
         return (b + Math.sqrt(b * b + 4 * a * (0.238081 * y + 0.000090537))) / (2 * a)
       }) as RGB).map((x) => Math.max(0, x) * 0.6) as RGB
       const seen = (c: RGB) => curve(c.map((x, i) => x * w.dim[i]) as RGB).map((x) => 255 * toScreen(x))
-      w.off = w.lights.flatMap((c: RGB) => {
-        const kept = curve(c).map((x) => toLight(half(toScreen(x)))) as RGB, was = seen(c)
-        return seen(uncurved(kept)).map((x, i) => Math.abs(x - was[i]))
-      })
+      const keep = (c: RGB) => curve(c).map((x) => half(toScreen(x))) as RGB, light = (k: RGB) => uncurved(k.map(toLight) as RGB)
+      const far = (a: RGB, b: RGB) => Math.max(...a.map((x, i) => Math.abs(x - b[i]))), mid = (a: RGB, b: RGB) => a.map((x, i) => (x + b[i]) / 2) as RGB
+      w.off = w.lights.map((c: RGB) => far(seen(light(keep(c))), seen(c)))
+      // (halfway between two of its points, one dark and one bright beside it)
+      const pairs = w.lights.flatMap((a: RGB) => w.lights.map((b: RGB) => [a, b]))
+      w.between = pairs.map(([a, b]: RGB[]) => far(seen(mid(light(keep(a)), light(keep(b)))), seen(mid(a, b))))
+      w.byCard = pairs.map(([a, b]: RGB[]) => far(seen(light(mid(keep(a), keep(b)))), seen(mid(a, b))))
     })
     then('差不到一階', (w) => { expect(Math.max(...w.off)).toBeLessThan(1) })
+    and('暗的門格子緊鄰亮的窗紙，兩點之間也一樣（先各自還原成光再混；讓顯示卡直接混會差幾十階，暗的變粗）', (w) => {
+      expect(Math.max(...w.between)).toBeLessThan(2)
+      expect(Math.max(...w.byCard)).toBeGreaterThan(30)
+      expect(w.text).not.toMatch(/texture2D(Proj)?\(\s*tDiffuse/)
+    })
     and('用的是頁面那條曲線的數字（three 換版改了曲線，這裡會先發現）', (w) => { for (const n of ['0.0245786', '0.000090537', '0.983729', '0.4329510', '0.238081']) { expect(CHUNK).toContain(n); expect(w.text).toContain(n) } })
     and('存的地方分得出最亮的那些；鏡面的著色程式只還原一次，頁面有色調曲線才還原它', (w) => {
       expect(w.type).toBe(THREE.HalfFloatType)
-      expect(w.text.match(/sRGBTransferEOTF\(texture2DProj\(tDiffuse, vUv\)\)/g)).toHaveLength(1)
-      expect(w.text.replace(/\s+/g, ' ')).toContain('#ifdef TONE_MAPPING base = uncurved(base); #endif')
+      expect(w.text.match(/sRGBTransferEOTF\(/g)).toHaveLength(1)
+      expect(w.text.replace(/\s+/g, ' ')).toContain('#ifdef TONE_MAPPING c = uncurved(c); #endif')
     })
   })
 })

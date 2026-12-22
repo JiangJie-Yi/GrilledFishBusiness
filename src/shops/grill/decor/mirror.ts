@@ -49,15 +49,23 @@ const SHADER = {
       return max(inBack * v, 0.0) * 0.6 / toneMappingExposure;
     }
     #endif
+    // (one of its points as light: its colours are kept as they go to the screen)
+    vec3 lightAt(const in ivec2 p) {
+      vec3 c = sRGBTransferEOTF(texelFetch(tDiffuse, clamp(p, ivec2(0), textureSize(tDiffuse, 0) - 1), 0)).rgb;
+      #ifdef TONE_MAPPING
+      c = uncurved(c);
+      #endif
+      return c;
+    }
     void main() {
       #include <logdepthbuf_fragment>
       // (round: a square of two triangles, its corners cut away here, not a fan of them into its middle)
       if (distance(vLoc, vec2(0.5)) > 0.5) discard;
-      // (its colours as they go to the screen: light again before the glass dims them)
-      vec3 base = sRGBTransferEOTF(texture2DProj(tDiffuse, vUv)).rgb;
-      #ifdef TONE_MAPPING
-      base = uncurved(base);
-      #endif
+      // (between its points the light of the four nearest blended, each made light first, then dimmed by the glass: blended by the card as
+      // they're kept, what's dark spread out over what's bright beside it, the door's lattice thicker and softer than it is)
+      vec2 at = vUv.xy / vUv.w * vec2(textureSize(tDiffuse, 0)) - 0.5, f = fract(at);
+      ivec2 p = ivec2(floor(at));
+      vec3 base = mix(mix(lightAt(p), lightAt(p + ivec2(1, 0)), f.x), mix(lightAt(p + ivec2(0, 1)), lightAt(p + ivec2(1, 1)), f.x), f.y);
       gl_FragColor = vec4(base * color, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
