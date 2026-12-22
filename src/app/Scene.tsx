@@ -24,6 +24,7 @@ import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { WIND_NOW } from '@/shops/grill/guestbar/windNow'
 import { setStudioLight } from '@/scene/render/studio'
 import { setIndoorDaylight, setIndoorFlash, setIndoorTone } from '@/scene/render/indoorSun'
+import { useAtRest } from '@/scene/interact/atRest'
 import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
 import { fitAll, leanOf } from '@/scene/interact/frameFit'
 import { standAt, standing, yawOf, type Framed } from '@/scene/interact/shopFrame'
@@ -33,6 +34,7 @@ import { FIRE_SHIFT, KITCHEN_SLID, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, ty
 import { HEARTH_HOOD, HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
 import { deselectAll, offsetOf, rotationOf, setViewCams, useEditSel } from '@/shops/grill/edit'
 import { EditBlock, GroupGizmo, SelectionDim, ShadeView, WireView } from '@/shops/grill/editor/Movable'
+import { showsFlat } from '@/game/system/device'
 import { type ViewCam } from '@/game/system/editGroups'
 import { cameraOneOf } from '@/scene/interact/camera1'
 import { holdsCameraOne, modeOf } from '@/game/kitchen/mode'
@@ -392,6 +394,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const firstHomed = useRef(-1)
   /** a view's placed camera not yet laid out when it was wanted (just loaded: turned about a middle not yet measured): looked for again */
   const [camTry, setCamTry] = useState(0)
+  const atRest = useAtRest(`${size.width} ${size.height}`, `${frame.w} ${frame.h} ${frame.cx}`)
   // (where the camera glides to and looks at: the grill's home view, the whole shop, or a part of it; `home` itself stays the grill's, camera 1's base)
   const aimPos = useRef(new THREE.Vector3())
   const aimTarget = useMemo(() => new THREE.Vector3(), [])
@@ -472,6 +475,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     return () => setViewCams(null)
   }, [scene, camera])
   useEffect(() => {
+    // (item 1833: once the window's come to rest, the stage in it; one as small as a phone's not framed for, the shop out of sight under its card
+    // (game/system/device): framed again as it's seen again)
+    if (!atRest) return
+    if (showsFlat({ width: window.innerWidth, height: window.innerHeight, mobile: false })) { homedFor.current = null; return }
     const was = homedFor.current
     // (item 1515: with no board out, the free view fitted to the whole window; with it out, to the stage beside it)
     const acrossNow = (!ai || menuFolded) && frame.w > 0 && frame.h > 0 && frame.w < size.width - 1
@@ -567,7 +574,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     fly.current = false
     stopGlide(glide.current)
     letGo.current = false
-  }, [active, aspect, resetView, view, frame.w, frame.h, frame.cx, size.width, size.height, camTry, ai, menuFolded, camera])
+  }, [active, aspect, resetView, view, frame.w, frame.h, frame.cx, size.width, size.height, atRest, camTry, ai, menuFolded, camera])
 
   /** (item 1809, the owner's 「縮放帶點物理，像是mac滑鼠滾軸那樣的感覺」) the wheel's zoom, going on by itself (scene/interact/zoomGlide); and how
    * near and how far it's let go just now (the controls' own bounds a hair wider while it's going, for the give at its ends) */
