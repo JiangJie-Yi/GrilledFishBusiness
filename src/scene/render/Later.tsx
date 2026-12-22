@@ -104,6 +104,8 @@ export const shopIn = () => whole && ![...pending].some((s) => s.description?.st
 let drawn = false
 export const noteDrawn = (calls: number) => { if (calls > 100) drawn = true }
 export const sceneDrawn = () => NO_SCENE || drawn
+/** the 3D view's gone, taken down with all that was in it (scene/render/Prewarm's told): the next has it all to do again */
+export function shopGone() { whole = false; drawn = false }
 // (in development, what the veil is waiting for: __veilWait())
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __veilWait?: () => string[] }).__veilWait = () => [...pending].map((s) => s.description ?? '?')
 /** something the loading veil should wait for, till the release it returns is called (or it goes) */

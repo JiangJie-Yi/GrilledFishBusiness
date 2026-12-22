@@ -2,11 +2,11 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { GrillingFish } from '@/ui/art/GrillingFish'
 import { EMBER_SHEETS } from '@/ui/art/loadingLook'
-import { laterPending, laterSeen, sceneDrawn } from '@/scene/render/Later'
+import { lastStageIn, laterPending, laterSeen, sceneDrawn } from '@/scene/render/Later'
 import { veilLifting } from '@/scene/render/worldMerge'
 import { LOADING_LINES, lineStep } from '@/data/loadingLines'
 import { loadingPct, loadingStep } from '@/game/system/loadingCreep'
-import { VEIL_LOOK_MS, veilLook } from '@/game/system/veilWait'
+import { VEIL_LOOK_MS, veilLook, veilUp } from '@/game/system/veilWait'
 import { Glyph } from '@/ui/art/GameIcons'
 
 /** how long the loading may sit without any file coming in before it's called stuck (ms) */
@@ -83,7 +83,7 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
   // never bringing the veil back over the game; and a count that never started (nothing went through the loaders' tally) isn't waited on)
   // (the shop has come in when nothing's loading and every staged part (scene/Later: the decor, the fixtures, the customers) is in, and has
   // stayed so a moment: it lifted once the first files were in, and the stools, the fridges and the crates came in seconds after it)
-  const [done, setDone] = useState(() => LIFTED.once)
+  const [done, setDone] = useState(() => !veilUp(LIFTED.once, scene, lastStageIn()))
   // (`scene`: a 3D shop is coming, whose staged parts are waited for once they've begun; without one (a phone's 2D grill) only the files)
   // (and, with a 3D shop, drawn: not lifted on an empty room while the shop's tree is still suspended (files in, a model still parsing))
   const allIn = () => !useProgress.getState().active && laterPending() === 0 && (!scene || (laterSeen() && sceneDrawn()))
@@ -113,7 +113,7 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
   const failed = errors.length > 0 && stuck
   // (once it's all in, lifted (item 798: it was cut away in a frame): the veil faded off the shop (loading.css
   // .is-leaving), nothing under it held up meanwhile, then gone)
-  const [gone, setGone] = useState(() => LIFTED.once)
+  const [gone, setGone] = useState(done)
   useEffect(() => {
     if (!done) return
     const t = window.setTimeout(() => { LIFTED.once = true; setGone(true) }, LIFT_MS)

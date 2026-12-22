@@ -12,6 +12,13 @@ const HELD_SHOP_MS = 200, HELD_PAGE_MS = 600
 /** a page without a 3D shop that never asked for a file: this long */
 const IDLE_MS = 3000
 
+/**
+ * Whether the veil's up as the page's overlays are made: at the first load, till it's lifted (`lifted`: once for the page, item 1738), and again
+ * over a 3D shop to come that isn't there (`shop`, `there`): the window made as small as a phone's takes the 3D down, and big again it's all made
+ * anew, nothing of it drawn till it's ready
+ */
+export const veilUp = (lifted: boolean, shop: boolean, there: boolean) => !lifted || (shop && !there)
+
 export interface VeilWait { held: number; idle: number }
 /** `total` files asked for so far; `allIn`: nothing loading, every stage in, the shop drawn; `waiting`: what's still held; `shop`: a 3D shop is coming */
 export interface VeilNow { total: number; allIn: boolean; waiting: number; shop: boolean }

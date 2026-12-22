@@ -1,8 +1,9 @@
 import * as THREE from 'three'
+import { createElement } from 'react'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.resetModules() })
 
 feature('之後才用得到的著色程式，載入時先各畫一次（第 1833 項）', () => {
   /** a shop with someone in it, two samples there only for their programs; `frame(false)`: one the renderer leaves out */
@@ -70,14 +71,17 @@ feature('店一進齊，全部的著色程式一起請編，不等店先畫過�
     vi.spyOn(console, 'info').mockImplementation(() => {})
     w.next = []
     vi.stubGlobal('requestAnimationFrame', (f: () => void) => w.next.push(f))
-    const kept = new Map<object, { programs?: unknown }>()
-    const get = (o: object) => { if (!kept.has(o)) kept.set(o, {}); return kept.get(o)! }
     w.asked = 0; w.linking = [] as (() => void)[]
-    w.gl = {
-      properties: { get }, info: { programs: [] }, initTexture: () => {}, getRenderTarget: () => null,
-      compileAsync: (o: THREE.Object3D) => { w.asked++; o.traverse((q) => { const m = (q as THREE.Mesh).material as THREE.Material; if (m) get(m).programs = new Map() }); return new Promise<void>((done) => w.linking.push(done)) },
+    w.card = () => {
+      const kept = new Map<object, { programs?: unknown }>()
+      const get = (o: object) => { if (!kept.has(o)) kept.set(o, {}); return kept.get(o)! }
+      return {
+        properties: { get }, info: { programs: [] }, initTexture: () => {}, getRenderTarget: () => null,
+        compileAsync: (o: THREE.Object3D) => { w.asked++; o.traverse((q) => { const m = (q as THREE.Mesh).material as THREE.Material; if (m) get(m).programs = new Map() }); return new Promise<void>((done) => w.linking.push(done)) },
+      }
     }
-    w.has = (o: THREE.Mesh) => get(o.material as THREE.Material).programs !== undefined
+    w.gl = w.card()
+    w.has = (o: THREE.Mesh) => w.gl.properties.get(o.material).programs !== undefined
     const thing = (shown = true) => { const o = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.ShaderMaterial()); o.visible = shown; return o }
     w.thing = thing
     w.scene = new THREE.Scene()
@@ -119,6 +123,28 @@ feature('店一進齊，全部的著色程式一起請編，不等店先畫過�
     when('它也編好了', async (w) => { await w.link(); for (let i = 0; i < 12 && !w.done; i++) await w.frame() })
     then('才收，樣品的圖只交代過一次', (w) => { expect(w.done).toBe(true); expect(w.made).toBe(1) })
     and('之後再給樣品，也是當場編', (w) => { const o = w.thing(); w.warmLater(o); expect(w.has(o)).toBe(true) })
+  })
+
+  scenario('立體的店收掉，又重做一間（視窗縮得像手機一樣小，再放大）', ({ given, when, then, and }) => {
+    /** the warming-up for real, in a 3D view of its own with the last of the shop's stages, on a card new with it; a turn: a frame, the programs asked for made */
+    const open = async (w: Record<string, any>) => {
+      const { createRoot } = await import('@react-three/fiber'), { Prewarm, whenWarm } = await import('@/scene/render/Prewarm'), { Later, laterPending } = await import('@/scene/render/Later')
+      const gl = w.gl = Object.assign(w.card(), { render: (s: THREE.Scene) => { w.drawn++; (s.onAfterRender as unknown as (r: unknown) => void)(gl) }, setPixelRatio: () => {}, setSize: () => {}, shadowMap: {}, xr: { addEventListener: () => {}, removeEventListener: () => {} }, domElement: {} })
+      const root = createRoot({ width: 4, height: 4, style: {} } as unknown as HTMLCanvasElement)
+      await root.configure({ gl: () => gl as unknown as THREE.WebGLRenderer, frameloop: 'never', size: { width: 4, height: 4, top: 0, left: 0 } })
+      const { scene, camera } = root.render([createElement(Prewarm, { key: '暖' }), createElement(Later, { key: '最後一批', stage: 3 }, null)]).getState()
+      w.warm = false; whenWarm(() => { w.warm = true })
+      const turn = async () => { gl.render(scene, camera); for (const f of w.next.splice(0)) f(); await w.link(); await new Promise((r) => setTimeout(r, 5)) }
+      for (let i = 0; i < 60 && !(w.warm && laterPending() === 0); i++) await turn()
+      w.close = async () => { root.render(null); await new Promise((r) => setTimeout(r, 30)) }
+    }
+    given('程式碼載入時就交出一件樣品，那時還沒有立體的店', async (w) => { await shop(w); vi.stubGlobal('location', { search: '' }); vi.stubGlobal('cancelAnimationFrame', () => {}); Object.assign(window, { setInterval, clearInterval, requestIdleCallback: () => 0 }) })
+    when('店開了，也暖好了', open)
+    then('樣品的程式編好了', (w) => { expect(w.warm).toBe(true); expect(w.has(w.sample)).toBe(true) })
+    when('收掉，再做一間，在新的顯示卡環境裡', async (w) => { await w.close(); w.first = w.gl; await open(w) })
+    then('重新暖過一次，樣品也在新的環境裡編好了', (w) => { expect(w.gl).not.toBe(w.first); expect(w.warm).toBe(true); expect(w.has(w.sample)).toBe(true) })
+    when('又收掉', async (w) => { await w.close(); const { whenWarm } = await import('@/scene/render/Prewarm'); w.told = 0; whenWarm(() => { w.told++ }) })
+    then('等著暖好才要做的事，會等到下一間', (w) => { expect(w.told).toBe(0) })
   })
 
   scenario('有一件東西怎麼編都沒有程式：不會一直重來', ({ given, when, then }) => {

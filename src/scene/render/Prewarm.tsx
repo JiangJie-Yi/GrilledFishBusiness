@@ -11,7 +11,7 @@ import { forgetTogether, togetherTemplates } from './drawTogether'
 import { QUALITY } from './quality'
 import type * as THREE from 'three'
 import { hookRender } from '@/scene/kit/sceneHook'
-import { holdVeil, shopIn, WHOLE_SHOP } from './Later'
+import { holdVeil, shopGone, shopIn, WHOLE_SHOP } from './Later'
 
 /**
  * Shader programs linked while the page loads, not the first time each thing is drawn. A dish's food (once it's ordered), the first
@@ -22,6 +22,9 @@ import { holdVeil, shopIn, WHOLE_SHOP } from './Later'
  * are: the ones the later things use.
  */
 const later = new Set<THREE.Object3D>()
+/** those of them given as the page's own code ran, before there was a 3D view (`viewed`): wanted again by one made anew */
+const standing: THREE.Object3D[] = []
+let viewed = false
 /** once the page's compiling is done: compiles what's given it straight away (a template that came after) */
 let warmNow: ((o: THREE.Object3D) => void) | null = null
 /** (item 652, the Optimization window's) whether the warming's done (its programs, its shadows; the loading's veil let go), and those
@@ -35,6 +38,7 @@ export function whenWarm(f: () => void): () => void {
 }
 /** a template of things made only later (copies of it, on its materials), to compile with the scene while the page loads */
 export function warmLater(o: THREE.Object3D) {
+  if (!viewed) standing.push(o)
   if (warmNow) warmNow(o)
   else later.add(o)
 }
@@ -196,6 +200,7 @@ export async function warmAll(gl: THREE.WebGLRenderer, scene: THREE.Scene, camer
 export const Prewarm = memo(function Prewarm() {
   const { gl, scene, camera } = useThree()
   useEffect(() => {
+    viewed = true
     const release = holdVeil('prewarm')
     // (item 594: till the rest's made, a frame's programs compiled and pictures sent before it's drawn, not in it; item 1833: and none drawn
     // before the shop's all in, nobody to see it: its programs were asked for three times over, the first part's, then the next's)
@@ -228,7 +233,8 @@ export const Prewarm = memo(function Prewarm() {
     return () => {
       window.clearInterval(tick); first.stop(); release(); warmNow = null; unkeep(); unidle(); unupload()
       // (the 3D view taken down (the window made as small as a phone's), its programs with it: all of it afresh as it's put up again)
-      WARMED.done = false; forgetPools(); forgetTogether()
+      WARMED.done = false; shopGone(); forgetPools(); forgetTogether()
+      for (const o of standing) later.add(o)
     }
   }, [gl, scene, camera])
   return null

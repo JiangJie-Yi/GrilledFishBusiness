@@ -3,7 +3,7 @@ import { createElement, Suspense, use, useEffect } from 'react'
 import { createRoot } from '@react-three/fiber'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
-import { VEIL_LOOK_MS, veilLook, type VeilNow } from '@/game/system/veilWait'
+import { VEIL_LOOK_MS, veilLook, veilUp, type VeilNow } from '@/game/system/veilWait'
 
 /** the loading screen's looks, one every VEIL_LOOK_MS, each told how the loading stands then; what each said */
 const looks = (n: number, at: (ms: number) => Partial<VeilNow>, shop = true) => {
@@ -79,6 +79,13 @@ feature('店全部就緒，載入畫面就掀開，不多等（第 1833 項，�
     when('過兩格', async (w) => { await w.frame(); expect(w.later.shopIn()).toBe(false); await w.frame() })
     then('兩批都進來，這才到齊', (w) => { expect(w.in).toEqual(['冰箱', '客人', '新冰箱', '新客人']); expect(w.later.shopIn()).toBe(true) })
     and('和第一次一樣，不等瀏覽器有空', (w) => { expect(w.idle).toHaveLength(0) })
+    and('載入畫面也重新蓋上，不讓人看著店一塊一塊冒出來', () => { expect(veilUp(true, true, false)).toBe(true) })
+  })
+
+  scenario('載入畫面什麼時候要蓋著', ({ then, and }) => {
+    then('第一次開啟：不管有沒有立體的店', () => { expect([veilUp(false, true, false), veilUp(false, false, false)]).toEqual([true, true]) })
+    and('掀開過、店好好的（換幣別時重畫介面）：不再蓋', () => { expect(veilUp(true, true, true)).toBe(false) })
+    and('縮成手機大小、沒有立體的店：不再蓋', () => { expect(veilUp(true, false, false)).toBe(false) })
   })
 
   scenario('店進來一半，整間店被一個晚到的檔案藏起來', ({ given, when, then, and }) => {
@@ -107,10 +114,12 @@ feature('店全部就緒，載入畫面就掀開，不多等（第 1833 項，�
     then('到齊；客人那批照網址說的不進來', (w) => { expect(w.in).toEqual(['冰箱']); expect(w.later.shopIn()).toBe(true) })
   })
 
-  scenario('店畫出來過，就算畫過了', ({ given, when, then }) => {
+  scenario('店畫出來過，就算畫過了；立體畫面收掉就不算', ({ given, when, then }) => {
     given('店還沒畫出來，畫面上只有幾樣東西', async (w) => { await stages(w); w.later.noteDrawn(12); expect(w.later.sceneDrawn()).toBe(false) })
     when('畫了整間店，接著合併成很少幾次就畫完', (w) => { w.later.noteDrawn(640); w.later.noteDrawn(70) })
     then('載入畫面不會因此不掀', (w) => { expect(w.later.sceneDrawn()).toBe(true) })
+    when('立體畫面收掉了', (w) => { w.later.shopGone() })
+    then('下一間要重新畫過才算', (w) => { expect(w.later.sceneDrawn()).toBe(false); expect(w.later.shopIn()).toBe(false) })
   })
 
   scenario('沒有立體店面的頁面照舊', ({ then, and }) => {
