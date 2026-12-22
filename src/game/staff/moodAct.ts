@@ -125,12 +125,13 @@ export function roundAt(s: ActState, now: number): number {
   return t < 0 || left <= 0 ? 0 : (s.cutAt === s.at ? 1 : smooth(t / ROUND_IN)) * smooth(left / ROUND_OUT)
 }
 /** how far their head and the whole of them turn (radians, round to their left +) for one watching from `off` round from where they face: no further
- * than it takes to see their face; the head as far as the neck goes, the rest of the way the whole of them, up to `spin`. Written into `out` */
+ * than it takes to see their face; the head first, the rest of the way the whole of them, up to `spin`, and what's left of it over their shoulder.
+ * Written into `out` */
 export function toSight(off: number, spin: number, m: ActMood, out: { head: number; body: number }) {
   const all = Math.max(0, Math.abs(off) - TO_SIGHT.open) * MOOD_ACTS[m].round, side = Math.sign(off)
-  const head = Math.min(all, TO_SIGHT.head)
-  out.head = side * head
-  out.body = side * Math.min(all - head, spin)
+  const body = Math.min(all - Math.min(all, TO_SIGHT.head), spin)
+  out.head = side * Math.min(all - body, TO_SIGHT.back)
+  out.body = side * body
   return out
 }
 /** the face at `now` (s): the last one said by then; null when nothing's acted out, or as it's all but over (their own again) */

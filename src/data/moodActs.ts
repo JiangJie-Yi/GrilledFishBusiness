@@ -75,9 +75,10 @@ export type Beat = Partial<ActPose> & { t: number; e?: 'snap' | 'fall'; face?: A
  * An actor plays to the house: half the shop has its back to the player (the owner and his cooks at the fire; 8 of 17 from the overview), so as
  * one acts, their face comes round to whoever's watching (the camera), no further than it takes to be seen: to `open` (radians) off it, three
  * quarters on, and nobody facing it turns at all. The head goes first, as far as `head`; the rest of the way the whole of them, up to `stand` stood
- * with nothing in hand, `seat` on their seat; one at their work, or walking, the head alone.
+ * with nothing in hand, `seat` on their seat. One at their work, or walking, the head alone, and as far as `back` then: a look right over the
+ * shoulder (the owner's at his fire all evening with his back to the player: a head turned `head` showed an ear).
  */
-export const TO_SIGHT = { open: 0.9, head: 1.15, stand: 1.5, seat: 0.8 } as const
+export const TO_SIGHT = { open: 0.6, head: 1.15, back: 2.25, stand: 1.5, seat: 0.8 } as const
 export type MoodAct = {
   /** getting ready, the pop, past it: from the start (s) */
   in: readonly Beat[]

@@ -121,15 +121,21 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
     const to = (off: number, spin: number, m: ActMood = 'joy') => ({ ...toSight(off, spin, m, { head: 0, body: 0 }) })
     /** what's left between their face and whoever's watching (degrees) */
     const left = (off: number, spin: number, m?: ActMood) => { const t = to(off, spin, m); return (Math.abs(off - t.head - t.body) * 180) / Math.PI }
-    given('臉離鏡頭不到 50 度的人', () => {})
-    then('一點都不轉', () => { for (const off of [0, 0.4, -0.85]) expect(to(off, TO_SIGHT.stand)).toMatchObject({ head: expect.closeTo(0, 9), body: expect.closeTo(0, 9) }) })
+    given('臉離鏡頭不到 30 度的人', () => {})
+    then('一點都不轉', () => { for (const off of [0, 0.3, -0.5]) expect(to(off, TO_SIGHT.stand)).toMatchObject({ head: expect.closeTo(0, 9), body: expect.closeTo(0, 9) }) })
     and('正背對、手上沒事站著：頭先轉、身體跟上，轉到側前面（離鏡頭 60 度以內），左右兩邊一樣', () => {
       expect(left(Math.PI, TO_SIGHT.stand)).toBeLessThan(60)
       expect(to(-2.6, TO_SIGHT.stand).body).toBeCloseTo(-to(2.6, TO_SIGHT.stand).body, 9)
       expect(to(1.6, TO_SIGHT.stand).body).toBe(0)
     })
     and('坐著的轉少一點，看得到側臉', () => { expect(left(Math.PI, TO_SIGHT.seat)).toBeLessThan(90) })
-    and('正在做事、走路的：身體不動，只轉頭', () => { const t = to(Math.PI, 0); expect(t.body).toBe(0); expect(t.head).toBeGreaterThan(0.8) })
+    and('正在做事、走路的：身體不動，只轉頭；正背對的（爐前的老闆）回頭看過肩膀，眼睛、嘴巴都看得到', () => {
+      const t = to(Math.PI, 0)
+      expect(t.body).toBe(0)
+      expect(left(Math.PI, 0)).toBeLessThan(55)
+      expect(t.head).toBeLessThan(2.4)
+    })
+    and('身體能跟上的，頭不用轉那麼多（九十度以內）', () => { expect(to(Math.PI, TO_SIGHT.stand).head).toBeLessThan(Math.PI / 2) })
     and('罵人的時候轉得比較少，還是朝著對方', () => { expect(to(Math.PI, TO_SIGHT.stand, 'anger').body).toBeLessThan(0.7) })
     and('彈出來的時候已經轉好，收回時轉回原來的方向，沒有跳格', () => {
       for (const m of ACT_MOODS) {

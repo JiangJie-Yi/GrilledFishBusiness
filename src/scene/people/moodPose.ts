@@ -6,7 +6,7 @@
  */
 import { createContext } from 'react'
 import * as THREE from 'three'
-import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
+import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
 import { actS, faceAt, holdOf, newAct, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
 import { clampReach } from '@/game/guests/motion'
 
@@ -72,7 +72,7 @@ export function sight(a: Actor, o: THREE.Object3D, camera: THREE.Object3D) {
 }
 const TURNED = { head: 0, body: 0 }
 /** the head's own shake and the turn of it together, at the most (radians) */
-const HEAD_TURN = 1.4
+const HEAD_TURN = TO_SIGHT.back + 0.2
 /** one of a size this small or less does it where they stand, one of the other or more comes all the way round */
 const ROUND_FROM = 0.5, ROUND_ALL = 0.9
 const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.004 ? to : from + (to - from) * k)
