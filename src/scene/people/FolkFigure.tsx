@@ -1,7 +1,7 @@
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GUEST_FACES, GUEST_ROWS, LOOKS, guestFaceStrip, guestFrame, type FaceKind, type GuestFace } from './faceSheet'
-import { act as actOut, FaceOnly, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type HeadSkin } from './moodPose'
-import { fuming, guestCue, noCue, SMALL, STAGE_MOST } from '@/game/staff/moodCues'
+import { act as actOut, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type HeadSkin } from './moodPose'
+import { fuming, guestCue, LIKED, noCue, SMALL, STAGE_MOST } from '@/game/staff/moodCues'
 import { endAct } from '@/game/staff/moodAct'
 import { crashNear } from '@/game/staff/doze'
 import { PEST_SEEN } from '@/game/world/pests'
@@ -416,7 +416,7 @@ export const JOLT_SHARE = 0.85, JOLT_REACT = [90, 260] as const
 /** (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」) what's come over them acted out (game/staff/moodCues, data/moodActs):
  * the cue and what they've room for, worked out in these (a customer's frame runs to its end before the next one's); those at it at its whole
  * size just now, by id (at most STAGE_MOST: another beginning meanwhile does it small) */
-const CUE = noCue(), CUE_IN: Parameters<typeof guestCue>[0] = { fed: false, mood: null, leaving: false, fuming: false, fume: 0, jolted: false, crash: false, vermin: false }
+const CUE = noCue(), CUE_IN: Parameters<typeof guestCue>[0] = { fed: false, mood: null, leaving: false, fuming: false, fume: 0, jolted: false, crash: false, vermin: false, wept: 1e9 }
 const ACT_ROOM = newRoom(), ON_STAGE = new Set<number>()
 /** (ms) how long each of these is news to them: a clap of thunder or a crash, a plate put down before them, something run across the floor, how
  * they've taken it all come over them */
@@ -2040,7 +2040,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // (item 1827: what's come over them just now acted out (game/staff/moodCues' guestCue), with as much of them as what they're at leaves free:
     // their food put down before them, cross with the wait now and then, how they've taken it all as it comes over them, a fright; let go of as
     // their hands go together for their food. How they're drawn alone: nothing waits for it)
-    if (mood !== taken.current.mood) { taken.current.mood = mood; taken.current.at = nowMs }
+    // (item 1827: how well they've eaten, seen by the owner too)
+    if (mood !== taken.current.mood) { taken.current.mood = mood; taken.current.at = nowMs; if (mood === 'joy' && !ground && !acting) LIKED.at = nowMs }
     {
       const news = nowMs - taken.current.at < MOOD_NEWS, cross = fume?.() ?? 0, jolt = nowMs - startleAt.current
       CUE_IN.jolted = jolt >= 0 && jolt < JOLT_NEWS
@@ -2049,6 +2050,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       CUE_IN.fed = nowMs - fedAt.current < FED_NEWS && gk < 0
       CUE_IN.mood = news ? mood : null
       CUE_IN.leaving = news && walking && mood === 'mad'
+      CUE_IN.wept = nowMs / 1000 - (A.s.last.sorrow ?? -1e9)
       CUE_IN.fume = cross
       CUE_IN.fuming = !eating && !walking && fuming(id, nowMs / 1000, cross)
       guestCue(CUE_IN, CUE)
@@ -2056,6 +2058,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       if (acting) CUE.mood = null
       const fr = motionFree.current, busyNow = (soupK >= 0 && soupK < 1) || !!poseNow || (reachOut?.() ?? 0) > 0 || hold.beat !== 'rest', at = !walking && !ground
       ACT_ROOM.head = poseNow ? 0.4 : 1
+      ACT_ROOM.dip = busyNow ? HELD_DIP : 1
       ACT_ROOM.body = busyNow ? 0.35 : walking ? 0.7 : 1
       ACT_ROOM.up = busyNow ? 0 : at ? 0.5 : ACT_ROOM.body
       ACT_ROOM.spin = busyNow ? 0 : at ? TO_SIGHT.seat : settled ? TO_SIGHT.stand : 0

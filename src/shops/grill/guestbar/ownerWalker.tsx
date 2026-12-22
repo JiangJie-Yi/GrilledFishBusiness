@@ -6,7 +6,7 @@ import { CARRY_L, CARRY_R, mopPose } from '@/scene/people/cleanTools'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold, layOwnerAct } from '@/shops/grill/staff/Boss'
-import { newRoom, type Room } from '@/scene/people/moodPose'
+import { HELD_DIP, newRoom, type Room } from '@/scene/people/moodPose'
 import { TO_SIGHT } from '@/data/moodActs'
 import { atGates, doorLane, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
 import { alongWay, doorIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
@@ -474,6 +474,7 @@ function OwnerWalkerImpl() {
       if (model) {
         const r = (model.userData.actRoom ??= newRoom()) as Room, full = job || !!tray.current?.visible || holdK > 0 || holdKL > 0 || atK > 0 || carryK > 0
         r.head = stooped ? 0.5 : 1
+        r.dip = full ? HELD_DIP : 1
         r.body = stooped || onSteps > 0 ? 0 : full || sqTo > 0 ? 0.35 : k > 0.3 ? 0.7 : 1
         r.up = r.body < 0.7 ? 0 : r.body
         r.spin = r.body === 1 ? TO_SIGHT.stand : 0

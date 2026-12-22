@@ -1,13 +1,13 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { bossCue, crewCue, FLURRY_GAP, FUME_FROM, fuming, guestCue, noCue, SMALL, TOLD_CRY, WEEP_GAP } from '@/game/staff/moodCues'
+import { bossCue, CHEER_GAP, crewCue, FLURRY_GAP, FUME_FROM, fuming, guestCue, noCue, SMALL, TOLD_CRY, WEEP_GAP } from '@/game/staff/moodCues'
 import { BOSS_TELL, CROSS_MS, crossNow, HANG_AT, HANG_S, hangOf, SCOLD_NOW, SORE_S } from '@/game/staff/scold'
 import { newAct, stepAct } from '@/game/staff/moodAct'
 import { ACT_MOODS } from '@/data/moodActs'
 
 const crew = (o: Partial<Parameters<typeof crewCue>[0]>) => ({ ...crewCue({ emote: 'none', jolted: false, told: -1, flurry: 1e9, raged: 1e9, ...o }, noCue()) })
-const boss = (o: Partial<Parameters<typeof bossCue>[0]>) => ({ ...bossCue({ asked: null, fret: false, glad: false, rushed: false, jolted: false, flurry: 1e9, wept: 1e9, ...o }, noCue()) })
-const guest = (o: Partial<Parameters<typeof guestCue>[0]>) => ({ ...guestCue({ fed: false, mood: null, leaving: false, fuming: false, fume: 0, jolted: false, crash: false, vermin: false, ...o }, noCue()) })
+const boss = (o: Partial<Parameters<typeof bossCue>[0]>) => ({ ...bossCue({ asked: null, fret: false, glad: false, rushed: false, jolted: false, liked: false, flurry: 1e9, wept: 1e9, cheered: 1e9, ...o }, noCue()) })
+const guest = (o: Partial<Parameters<typeof guestCue>[0]>) => ({ ...guestCue({ fed: false, mood: null, leaving: false, fuming: false, fume: 0, jolted: false, crash: false, vermin: false, wept: 1e9, ...o }, noCue()) })
 
 feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
   scenario('店員好好工作、哼歌、累了嘆氣：只有臉，不演', ({ given, then }) => {
@@ -73,6 +73,10 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
       SCOLD_NOW.clear(); BOSS_TELL.last = -Infinity
     })
     and(`欠錢發愁：難過，不到 ${WEEP_GAP} 秒不再哭`, () => { expect(boss({ fret: true }).mood).toBe('sorrow'); expect(boss({ fret: true, wept: 30 }).mood).toBe(null) })
+    and(`客人吃得很滿意，老闆看見了也得意一次，不到 ${CHEER_GAP} 秒不再演`, () => {
+      expect(boss({ liked: true }).mood).toBe('joy'); expect(boss({ liked: true, cheered: 1.5 }).mood).toBe('joy'); expect(boss({ liked: true, cheered: CHEER_GAP - 5 }).mood).toBe(null)
+    })
+    and('正在罵人、附近有客人抱怨的時候，不會因為別的客人滿意就笑', () => { expect(boss({ liked: true, asked: 'mad' }).mood).toBe('anger'); expect(boss({ liked: true, rushed: true }).mood).toBe('panic') })
     and('發愁的時候臉上是累，照樣演難過', () => { expect(boss({ asked: 'tired', fret: true }).mood).toBe('sorrow') })
     and('累、專心、講話的臉不演', () => { for (const f of ['tired', 'focused', 'idle', 'talk', 'drink', 'shy']) expect(boss({ asked: f }).mood).toBe(null) })
   })
@@ -82,6 +86,8 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
     and('吃完很滿意開心、不滿意難過、氣到走人生氣', () => {
       expect(guest({ mood: 'joy' }).mood).toBe('joy'); expect(guest({ mood: 'sad' }).mood).toBe('sorrow'); expect(guest({ mood: 'mad', leaving: true }).mood).toBe('anger')
     })
+    and('剛為上一盤難過哭過，下一盤端來不會馬上歡呼；過一陣子才會', () => { expect(guest({ fed: true, wept: 4 }).mood).toBe(null); expect(guest({ fed: true, wept: 30 }).mood).toBe('joy') })
+    and('等得生氣，菜一來照樣歡呼（鬆一口氣）', () => { expect(guest({ fed: true, fuming: true, fume: 0.8 }).mood).toBe('joy') })
     and('看到蟑螂、老鼠：慌張；旁邊打破東西：嚇一跳', () => { expect(guest({ vermin: true }).mood).toBe('panic'); expect(guest({ crash: true }).mood).toBe('surprise') })
     and('坐著等、聊天、吃東西：不演', () => { expect(guest({}).mood).toBe(null) })
   })

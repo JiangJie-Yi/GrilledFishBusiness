@@ -56,9 +56,10 @@ export const ACT_OF_FACE: Readonly<Partial<Record<string, ActMood>>> = { laugh: 
 /**
  * The owner's: `face` the one he has on for what's going on round him (staff/Boss's own, before his words' and his blinks'), `asked` one put on
  * him for a while (his worries, a glass broken, one of them told off: BOSS_FACE); `glad` the till's money taken out, or the day's target made; `rushed` a customer near
- * him has just complained; `fret` he's muttering of the money, in the red; `flurry`, `wept` how long since he was last in a flurry, in tears (s)
+ * him has just complained; `liked` a customer's just shown how well they've eaten; `fret` he's muttering of the money, in the red; `flurry`,
+ * `wept`, `cheered` how long since he was last in a flurry, in tears, all pleased (s)
  */
-export function bossCue(i: { asked: string | null; fret: boolean; glad: boolean; rushed: boolean; jolted: boolean; flurry: number; wept: number }, out: Cue): Cue {
+export function bossCue(i: { asked: string | null; fret: boolean; glad: boolean; rushed: boolean; jolted: boolean; liked: boolean; flurry: number; wept: number; cheered: number }, out: Cue): Cue {
   out.size = 1
   out.mood = null
   if (i.jolted) { out.mood = 'surprise'; return out }
@@ -66,12 +67,21 @@ export function bossCue(i: { asked: string | null; fret: boolean; glad: boolean;
   if (felt) { out.mood = felt; return out }
   if (i.rushed && (i.flurry < FLURRY_ON || i.flurry > FLURRY_GAP / 2)) out.mood = 'panic'
   else if (i.glad) out.mood = 'joy'
+  else if (i.liked && (i.cheered < CHEER_ON || i.cheered > CHEER_GAP)) { out.mood = 'joy'; out.size = 0.9 }
   else if (i.fret && (i.wept < WEEP_ON || i.wept > WEEP_GAP)) { out.mood = 'sorrow'; out.size = 0.8 }
   return out
 }
 /** (s) he's in tears over the money no more often than this (he mutters of it all evening, deep in the red), and one bout of it about so long */
 export const WEEP_GAP = 75
 const WEEP_ON = 4
+/** when a customer last showed how well they'd eaten (performance.now()): the owner's pleased with it a moment after (s: from, till); he'd his back
+ * to the shop at his fire all evening and nothing on his face. No more often than CHEER_GAP (s), one of it about CHEER_ON */
+export const LIKED = { at: -Infinity }
+export const LIKED_NEWS = [0.5, 1.7] as const
+export const CHEER_GAP = 40
+const CHEER_ON = 4
+/** (s) no cheer at the next plate so soon after they've wept over the last one */
+export const WEPT_FED = 10
 
 /** a customer cross with the wait: from this much of their patience gone (game's FUMING, 0..1) they let it out, a while of it every so often
  * (s, each their own: FUME_ON long, begun again FUME_EVERY and up to FUME_MORE more after), smaller at first */
@@ -90,15 +100,16 @@ export function fuming(seed: number, t: number, fume: number): boolean {
 /**
  * A customer's: `fed` their food's just been put before them; `mood` how they've taken it all, as it first shows on them (people.ts's Mood);
  * `leaving` up and walking out over the wait; `fuming` letting out how cross the wait has them (above), `fume` how cross that is (0..1);
- * `jolted` a clap of thunder overhead; `crash` something's smashed near them; `vermin` they've seen something run across the floor
+ * `jolted` a clap of thunder overhead; `crash` something's smashed near them; `vermin` they've seen something run across the floor; `wept` how long
+ * since they were last in tears (s)
  */
-export function guestCue(i: { fed: boolean; mood: 'joy' | 'mad' | 'sad' | null; leaving: boolean; fuming: boolean; fume: number; jolted: boolean; crash: boolean; vermin: boolean }, out: Cue): Cue {
+export function guestCue(i: { fed: boolean; mood: 'joy' | 'mad' | 'sad' | null; leaving: boolean; fuming: boolean; fume: number; jolted: boolean; crash: boolean; vermin: boolean; wept: number }, out: Cue): Cue {
   out.size = 1
   out.mood = null
   if (i.jolted || i.crash) out.mood = 'surprise'
   else if (i.vermin) out.mood = 'panic'
   else if (i.leaving || i.mood === 'mad') out.mood = 'anger'
-  else if (i.fed) { out.mood = 'joy'; out.size = FED_SIZE } else if (i.fuming) { out.mood = 'anger'; out.size = 0.6 + 0.4 * Math.min(1, Math.max(0, (i.fume - FUME_FROM) / (0.9 - FUME_FROM))) } else if (i.mood === 'joy') out.mood = 'joy'
+  else if (i.fed && i.wept > WEPT_FED) { out.mood = 'joy'; out.size = FED_SIZE } else if (i.fuming) { out.mood = 'anger'; out.size = 0.6 + 0.4 * Math.min(1, Math.max(0, (i.fume - FUME_FROM) / (0.9 - FUME_FROM))) } else if (i.mood === 'joy') out.mood = 'joy'
   else if (i.mood === 'sad') out.mood = 'sorrow'
   return out
 }

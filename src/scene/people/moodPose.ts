@@ -11,10 +11,13 @@ import { actS, faceAt, holdOf, newAct, offFrom, poseAt, restPose, roundAt, stepA
 import { clampReach } from '@/game/guests/motion'
 
 /** how much of it they've room for (0..1): the body's lean and squash, its hops off the floor, the head's, each hand's (`r` the +x one), and how
- * far out to their sides the arms may go (`wide`: the next one along sat close by them); and how far the whole of them may turn round to whoever's
- * watching (`spin`, radians: moodActs' TO_SIGHT) */
-export type Room = { body: number; up: number; head: number; r: number; l: number; wide: number; spin: number }
-export const newRoom = (v = 0): Room => ({ body: v, up: v, head: v, r: v, l: v, wide: 1, spin: 0 })
+ * far out to their sides the arms may go (`wide`: the next one along sat close by them); how far down and forward the head and the body may go
+ * (`dip`: a tray or a dish held up before them, the face stays off it); and how far the whole of them may turn round to whoever's watching
+ * (`spin`, radians: moodActs' TO_SIGHT) */
+export type Room = { body: number; up: number; head: number; r: number; l: number; wide: number; dip: number; spin: number }
+export const newRoom = (v = 0): Room => ({ body: v, up: v, head: v, r: v, l: v, wide: 1, dip: 1, spin: 0 })
+/** `dip` with something held up before them */
+export const HELD_DIP = 0.25
 
 export type Actor = {
   s: ActState
@@ -104,7 +107,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     stepAct(a.s, now >= a.wantAt ? want : a.s.want === want ? want : null, now, a.own * size)
     if (a.s.mood && (a.s.mood !== had || a.s.at !== since)) {
       // (begun: with the hand that's free, for the one-armed)
-      if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide; a.room.spin = room.spin }
+      if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide; a.room.dip = room.dip; a.room.spin = room.spin }
       a.flip = room.l < 0.5 && room.r >= 0.5
       if (import.meta.env?.DEV) {
         const was = ACTING.get(String(who)), by = was?.by ?? {}
@@ -119,7 +122,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   if (!a.on) return false
   t = Math.min(1, dt * 9)
   const R = a.room, p = a.p
-  R.body = ease(R.body, room.body, t); R.up = ease(R.up, room.up, t); R.head = ease(R.head, room.head, t); R.r = ease(R.r, room.r, t); R.l = ease(R.l, room.l, t); R.wide = ease(R.wide, room.wide, t); R.spin = ease(R.spin, room.spin, t)
+  R.body = ease(R.body, room.body, t); R.up = ease(R.up, room.up, t); R.head = ease(R.head, room.head, t); R.r = ease(R.r, room.r, t); R.l = ease(R.l, room.l, t); R.wide = ease(R.wide, room.wide, t); R.dip = ease(R.dip, room.dip, t); R.spin = ease(R.spin, room.spin, t)
   if (a.flip) {
     let v = p.rx; p.rx = p.lx; p.lx = v
     v = p.ry; p.ry = p.ly; p.ly = v
@@ -129,6 +132,8 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   p.up *= R.up
   p.sq *= R.body; p.lean *= R.body; p.sway *= R.body; p.turn *= R.body
   p.nod *= R.head; p.shake *= R.head; p.tip *= R.head
+  if (p.nod > 0) p.nod *= R.dip
+  if (p.lean > 0) p.lean *= R.dip
   p.rx *= R.r * R.wide; p.ry *= R.r; p.rz *= R.r
   p.lx *= R.l * R.wide; p.ly *= R.l; p.lz *= R.l
   // (their face round to whoever's watching, as they come up out of getting ready; a small one's done where they stand)

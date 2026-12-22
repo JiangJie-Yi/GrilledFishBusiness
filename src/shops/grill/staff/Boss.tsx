@@ -250,8 +250,8 @@ const PROBE_GAP = 0.25
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
-import { act as actOut, FaceOnly, headGive, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
-import { ACT_OF_FACE, bossCue, noCue } from '@/game/staff/moodCues'
+import { act as actOut, FaceOnly, headGive, HELD_DIP, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
+import { ACT_OF_FACE, bossCue, LIKED, LIKED_NEWS, noCue } from '@/game/staff/moodCues'
 import { crossNow } from '@/game/staff/scold'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
@@ -1835,7 +1835,7 @@ const headSkins = (geo: THREE.BufferGeometry | null): HeadSkin[] => (geo ? DRESS
 /** (item 1827) what's come over him this frame and what he's free to act it out with (scratch); how tall he stands in his own frame, for its hops;
  * how long after a clap of thunder he starts (s), and how long he's at it (the staff's: StaffFigure's JOLT_REACT, JOLT_FACE); how long before
  * he's in tears over the money again (s) */
-const CUE = noCue(), CUE_IN: Parameters<typeof bossCue>[0] = { asked: null, fret: false, glad: false, rushed: false, jolted: false, flurry: 1e9, wept: 1e9 }
+const CUE = noCue(), CUE_IN: Parameters<typeof bossCue>[0] = { asked: null, fret: false, glad: false, rushed: false, jolted: false, liked: false, flurry: 1e9, wept: 1e9, cheered: 1e9 }
 const ACT_ROOM = newRoom(), ACT_WHOLE = newRoom(1), BOSS_TALL = 0.97, BOSS_JOLT = [0.14, 0.9] as const
 /** what he's feeling just now (moodCues' bossCue): `asked` a face put on him, `at` where he is, `a` what he's acted out so far */
 function bossFeels(asked: CrewFace | null, at: THREE.Object3D, a: Actor) {
@@ -1844,9 +1844,11 @@ function bossFeels(asked: CrewFace | null, at: THREE.Object3D, a: Actor) {
   CUE_IN.fret = now < FRET.until
   CUE_IN.glad = now - BOSS_FX.joyAt < 2000
   CUE_IN.rushed = heardRush(now, at)
+  CUE_IN.liked = now - LIKED.at > LIKED_NEWS[0] * 1000 && now - LIKED.at < LIKED_NEWS[1] * 1000
   CUE_IN.jolted = jolt >= 0 && jolt < BOSS_JOLT[1]
   CUE_IN.flurry = now / 1000 - (a.s.last.panic ?? -1e9)
   CUE_IN.wept = now / 1000 - (a.s.last.sorrow ?? -1e9)
+  CUE_IN.cheered = now / 1000 - (a.s.last.joy ?? -1e9)
   return bossCue(CUE_IN, CUE)
 }
 /** (item 1827) a worry of the money's on his lips, till when (performance.now()) */
@@ -5652,6 +5654,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     {
       const work = act === 'hold' || act === 'dab' || act === 'pierce' || act === 'taste' || act === 'drink', easy = act === 'tongs' || act === 'fan' || act === 'book' || act === 'phone' || act === 'wipe'
       ACT_ROOM.head = act === 'taste' || act === 'drink' ? 0.3 : 1
+      ACT_ROOM.dip = act === 'phone' || act === 'book' ? HELD_DIP : 1
       ACT_ROOM.body = bedOn || act === 'stretch' ? 0 : work || sat ? 0.35 : moving ? 0.7 : easy ? 0.8 : 1
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || loose < 0.9 ? 0 : ACT_ROOM.body
       ACT_ROOM.r = ACT_ROOM.l = handsFree.current && !sat && loose > 0.9 ? 1 : 0
