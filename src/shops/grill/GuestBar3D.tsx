@@ -10587,11 +10587,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       const adv = step * paceOfStaff(crewAt(wi)?.id)
       // (item 1842: as the shop's left, one who's got nowhere on their way for STUCK_MIN of the game's minutes let by whoever's holding them; one at the one thing three times as long
-      // with nothing come to end it lets it be, back to their place, and home)
+      // with nothing come to end it lets it be, back to their place, and home: any of the sweeping things in their hands put back first (kitDrop). Not those at a wait that ends by
+      // itself, longer than that at times (WAITS_OUT): sent back from the stock room's doorway, one walked out of the shop with the mop)
       if (SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase !== 'idle') {
-        const was = (w.stuck?.by ?? 0) > 0, long = w.t > 3 * STUCK_MIN
+        const was = (w.stuck?.by ?? 0) > 0, long = w.t > 3 * STUCK_MIN && !WAITS_OUT.has(w.phase)
         if (((stuckStep((w.stuck ??= newStuck()), step, w.t, false) && !was) || long) && import.meta.env?.DEV) stuckTold(`server ${servers[wi]?.id} (${w.phase}, seat ${w.seat})`, w.pos)
-        if (long) go(onDais() ? kitchenRoute(home.at, w.pos) : [...backPath(wi, nearestSeat(w.pos)).slice(0, -1), w.pos.clone()], 'back')
+        if (long && (w.kit !== undefined || w.mop || w.mopNext !== undefined)) kitDrop()
+        else if (long) go(onDais() ? kitchenRoute(home.at, w.pos) : [...backPath(wi, nearestSeat(w.pos)).slice(0, -1), w.pos.clone()], 'back')
       }
       w.t += adv
       // (item 1421: clearing a place, its soy dish moved off its paper and back; none to move, that gone by at once)
@@ -12050,7 +12052,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const gateWait = gateHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
         // (item 1528: and a step short of the first counter's aisle's narrow stretch while someone's coming through it the other way)
         const narrowWait = narrowHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
-        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv, true), gateWait, narrowWait)
+        // (item 1842: nor by anyone, let by after getting nowhere for long as the shop's left, as on their other ways)
+        const held = (w.stuck?.by ?? 0) > 0 ? 0 : Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv, true), gateWait, narrowWait)
         if (held > 0) w.t = Math.max(0, w.t - adv * held)
         // (picking up their pace on the way back too (item 183))
         const d = rampedAlong(w.t, w.len)
@@ -15472,6 +15475,9 @@ const KIT_LANE = new Set<string>(['kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitDu
   'mopTo', 'mopTake', 'wring', 'mopPut',
   // (item 1407: to the cloths' hooks over them)
   'kitCloth', 'kitHang', 'clothGo', 'clothWait', 'clothIn', 'clothHook'])
+/** (item 1842) the waits that end by themselves, however long: before the stock room's doorway, for its lane (whoever's in it done there) and for the stock keeper to step
+ * out of it (KIT_WAIT_MOST at the most), and sat at the till for those still to pay */
+const WAITS_OUT: ReadonlySet<string> = new Set(['kitWait', 'kitHold', 'clothWait', 'tillAt'])
 /** (item 1407) whoever swept has the floor's cloth from its hook back to it; and what they're at the sink for, or on their way to it: one at a time */
 const FLOOR_CLOTH: ReadonlySet<string> = new Set(['kitCloth', 'kitTake', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'kitHold', 'kitGo', 'kitWait', 'kitIn', 'kitDump', 'kitPut', 'kitHang'])
 const AT_SINK: ReadonlySet<string> = new Set(['washGo', 'wash', 'unloadGo', 'unloadTake', 'handGo', 'handwash', 'basketGo', 'basketTake', 'skSinkGo', 'skWash', 'chSinkGo', 'chTip', 'chWash',
