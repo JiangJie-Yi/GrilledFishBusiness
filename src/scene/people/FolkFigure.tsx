@@ -1451,6 +1451,8 @@ function FolkWarmImpl() {
     const root = cloneFigure(template(gltf.scene, spec.hair, spec.acc, spec.briefcase).root) as THREE.Group
     const mesh = root.getObjectByName('FolkMesh') as THREE.SkinnedMesh
     mesh.material = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null, null).material
+    // (item 1792: one who'll be about the shop: the washrooms' mirrors want this one's program for their own picture too)
+    root.userData.person = true
     warmLater(root)
   }, [gltf, pictures, gl])
   return null
