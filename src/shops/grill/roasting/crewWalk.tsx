@@ -13,11 +13,13 @@ import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, sta
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT } from '@/game/staff/stairWay'
 import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/chefFlow'
-import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE } from '@/game/kitchen/freezerTake'
-import { cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
+import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE, FZ_TAKE_UP } from '@/game/kitchen/freezerTake'
+import { CUBBY_TAKE, cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { minutesNow } from '@/ui/kit/clockStore'
-import { fromTray, takeRice } from '@/game/kitchen/rice'
+import { fromTray, SHAPE_S, takeRice } from '@/game/kitchen/rice'
+import { BOARD_TOP, boardHands, comeOver, heldUp } from './boardHands'
 import type { Role } from '@/data/staff'
+import { TAKEN, timedTo, type Said } from '@/game/staff/crewActs'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { CHAIR_ON, chairHop, chairOffYaw, chairOn, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
@@ -35,7 +37,7 @@ import { STAFF_DOZE } from '@/game/staff/doze'
 const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SEAT_FROM = 0.07, SEAT_TO = 0.12
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
-import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, goneHome, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
 import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
@@ -58,6 +60,8 @@ const FZ_A = new THREE.Vector3(), FZ_B = new THREE.Vector3()
 /** how far the lid hand's come in beside the other (game/freezerTake's freezerLidHandAt): what he's taken out goes from the hand that took
  * it to between the two as it does */
 const FZ_IN = { v: 0 }
+/** (item 1829) what goes over him as he takes something out of a store */
+const TAKING: Said = { id: 'take', t: 0, amp: 1, free: 0 }
 /** (item 1379) the second cook's hands taking something out of the fridge under the cook table (the world): the one on its door's pull, the
  * one reaching in; each to the hand on its side as he got there (handsKeep), as at the freezer */
 const CB_DOOR_HAND = new THREE.Vector3(), CB_REACH_HAND = new THREE.Vector3(), CB_HANDS = { left: CB_DOOR_HAND, right: CB_REACH_HAND }
@@ -73,6 +77,11 @@ function fzHands(o: THREE.Object3D, lidOnRight: boolean) {
  * (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」: two seconds off in every seven, they stood still a fifth of the getting
  * ready; a breath between, now) */
 const READY_ON = 5, READY_OFF = 0.8
+/** (item 1829) from how far off his place at the board the second cook brings up what he's carrying, and by how far off he has it up: before his hands,
+ * out ahead of him, are at the table's edge (m) */
+const COME_UP = 0.95, UP_BY = 0.35
+/** ... and how long he may be turning round to it with it at the most, before it's put down whether or no (s of his own) */
+const TURN_MOST = 0.5
 const readying = (id: string) => (performance.now() / 1000 + (READY_ON + READY_OFF) * unit(id, 'ready')) % (READY_ON + READY_OFF) < READY_ON
 
 /** (item 1409) the counter's hands from one of its jobs to the next (the tablet, a payment, a bag), over SWAP_S from where they were: each job's places are
@@ -366,19 +375,27 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // (at the board with nothing to fetch or prepare, and not out plating either: for how he tires (data/staff's activityOf))
     idleTick(id, T.phase === 'idle' && PLATER_OUT.id !== id && HELPER_OUT.id !== id && TORCH.who !== 'second' && !SHOP.leaving, dt)
     o.userData.fetcher = true
-    o.userData.lean = 0
+    // (item 1829: bent to where on the board he's at (roasting/boardHands), eased there and up again; what he acts there and looks at said afresh
+    // each frame; how many seconds of his own go by in one, as last seen going)
+    T.bend += ((T.phase === 'prepping' ? T.bendTo : 0) - T.bend) * Math.min(1, dt * 8)
+    if (GAME_SPEED.value > 0) T.rate = GAME_SPEED.value * paceOfStaff(id)
+    o.userData.lean = T.bend > 0.002 ? T.bend : 0
     o.userData.handsAt = undefined
     o.userData.handsKeep = undefined
+    o.userData.act = undefined
+    o.userData.look = undefined
+    o.userData.turnTo = undefined
+    o.userData.knife = undefined
     o.userData.carry = T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp))
     // (and shaping the rice balls at the counter as he takes the rice)
     // (at the board only once he's turned round to it (item 516): home from a store he turned on the spot with his hands out over the board,
     // and they swept through the onions' sack and the vegetables' basket behind him; turning, they're at his sides)
     const toWork = Math.abs(Math.atan2(Math.sin(yaw - o.rotation.y), Math.cos(yaw - o.rotation.y))) < 0.35
-    o.userData.prep = (T.phase === 'prepping' && toWork) || (T.phase === 'taking' && T.store === 'ricetub' && T.shape > 0 && T.t > TAKE_S)
-      // (item 1117: in before the shop opens, at the board getting ready, a pause now and then)
-      || (!SHOP.open && T.phase === 'idle' && toWork && readying(id))
-    const pierced = (performance.now() - T.pierceAt) / 1000
-    o.userData.pierce = T.phase === 'prepping' && pierced < PUSH_S ? pierced / PUSH_S : undefined
+    // (item 1117: in before the shop opens, at the board getting ready, a pause now and then)
+    o.userData.prep = toWork && (T.phase === 'prepping' || (!SHOP.open && T.phase === 'idle' && readying(id)))
+    o.userData.prepTop = (BOARD_TOP - at.y) / CHEF_SCALE
+    o.userData.shape = T.phase === 'taking' && T.store === 'ricetub' && T.shape > 0 && T.t > TAKE_S ? (T.t - TAKE_S) / SHAPE_S : undefined
+    o.userData.shapeAt = TRAY_AT[1] + 0.02
     o.userData.fanNow = false
     // (item 1562: at the torch, or on his way to it or back; let into the owner's notch by the hearth's guard meanwhile, as the owner is (as
     // one of the rest he was put back out of it, past the table's end))
@@ -396,6 +413,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       else T.hand.set(...TRAY_AT).applyMatrix4(o.matrixWorld)
     }
     if (T.phase === 'toStore' || T.phase === 'toBoard') {
+      const back = T.phase === 'toBoard'
       if (!trip.current) {
         let w: THREE.Vector3[]
         if (T.phase === 'toStore') {
@@ -404,7 +422,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
           if (!s) { T.phase = 'prepping'; T.t = 0; return false }
           T.spot.copy(s.spot); T.face.copy(s.face)
           w = chefWay(at, T.spot)
-        } else w = chefWay(at, T.spot).reverse()
+        } else { w = chefWay(at, T.spot).reverse(); T.up = 0; T.lead = 0; T.began = -1 }
         trip.current = { way: w, len: pathLength(w), gone: 0 }
       }
       const w = trip.current
@@ -449,6 +467,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
         T.phase = afterPhase(T.phase)
       }
       hand()
+      // (item 1829: up over the table's edge with it, before his hands come to that)
+      if (back) { o.worldToLocal(T.held.copy(T.hand)); comeOver(o, (COME_UP - (w.len - w.gone)) / (COME_UP - UP_BY), dt) }
       return T.phase !== 'prepping'
     }
     if (T.phase === 'taking') {
@@ -521,6 +541,15 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
         const open = cubbyDoorAt(T.t) * CUBBY_REACH.openK
         if (open >= 0) { const h = CUBBY_HELD.left; h.leaf = 0; h.k = open; h.at = performance.now() }
       }
+      // (item 1829: his body in it: back with the lid or the door as he pulls it, down to what he's come for with his hand and up with it. He stood upright
+      // at the freezer for a second and a half, only his hands going)
+      const rice = T.store === 'ricetub', all = rice ? TAKE_S : takeOf(T.store, T.shape, T.lidUp)
+      if (T.t < all) {
+        TAKING.t = timedTo(TAKEN, T.t, T.store === 'freezer' ? (T.lidUp ? FZ_TAKE_UP : FZ_TAKE).inside : T.store === 'cubby' ? CUBBY_TAKE.inside : TAKE_S / 2, all)
+        TAKING.amp = T.store === 'cubby' ? 0.5 : 0.85
+        TAKING.free = rice ? 1 : 0
+        o.userData.act = TAKING
+      }
       // (rice balls: what the third cook's tray has taken off it as he comes to it, only the rest shaped there (item 129))
       if (T.store === 'ricetub' && T.shape < 0) { const f = fromTray(ONIGIRI_TRAY.n, T.keys.length); ONIGIRI_TRAY.n = f.left; T.shape = f.shape }
       T.t += dt * paceOfStaff(id)
@@ -535,8 +564,14 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     }
     if (T.phase === 'prepping') {
       T.t += dt * paceOfStaff(id)
-      // (item 1825: nor before the rod he's pushing through it is in)
-      if (prepDone(T.t, prepOf(T.store), pierced)) { T.phase = afterPhase(T.phase); T.t = 0 }
+      // (item 1829: his hands at it, on the board; not turned round to it yet (home from the fridge under the table and the sacks he's there before he
+      // is), or not said what it is: held over it as he brought it)
+      const now = performance.now()
+      if (T.began < 0 && ((toWork && heldUp()) || T.t > Math.min(TURN_MOST, prepOf(T.store) / 2))) T.began = T.t
+      if (T.began < 0 || T.keys.length) comeOver(o, 1, dt)
+      else boardHands(o, now)
+      // (item 1825: nor before the rods he's pushing through it are in; nor with it still in his hands)
+      if (!T.keys.length && prepDone(T.t, prepOf(T.store), T.rods && (!T.inBy || now < T.inBy) ? 0 : PUSH_S)) { T.phase = afterPhase(T.phase); T.t = 0; T.work.length = 0; T.rods = 0; T.rod = null }
     }
     return false
   }
@@ -677,6 +712,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // (item 1393: the second cook changing over with the shop open, one on his way out, the next on his way in: the orders wait in their stores
     // for him (they came out onto the board by themselves with no one there to fetch them))
     if (fetcher && SHOP.open && !SHOP.leaving && (off || !arrived.current)) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id }
+    // (item 1842: home already, the shop just shut: not back at their place till the redraw takes them off; nor one who'd turned back on their way in (not `arrived`: with the
+    // shop open yet, there at once))
+    if (!off && goneHome(id)) { o.visible = false; return }
     if (!SHOP.leaving && !(off && offNow())) {
       gone.current = 0
       path.current = null
@@ -712,7 +750,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       // pause now and then; put by as it opens, the shop's own work theirs then)
       if (!fetcher && !seat) {
         const busy = !SHOP.open && arrived.current && readying(id)
-        if (busy || o.userData.readying) { o.userData.prep = busy; o.userData.readying = busy }
+        if (busy || o.userData.readying) { o.userData.prep = busy; o.userData.readying = busy; o.userData.prepTop = -o.position.y / CHEF_SCALE }
       }
       if (seat && (letBy(o, dt) || goOver(o, dt))) return
       if (seat && o.parent) {

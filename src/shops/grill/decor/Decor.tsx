@@ -138,8 +138,13 @@ const BASKET_WEAVE = canvas(256, 128, (g) => {
  * sack of binchotan on the floor by the table, as much as the sack has: with none left in the sack, it stays empty till some's bought) */
 export const CRATE_FULL = 36
 /** `tended`: the third cook keeps it filled while the shop's open (he carries an armful from the sack on the floor when it runs low:
- * GuestBar3D), so it isn't topped up of itself then */
-export const CRATE = { left: CRATE_FULL, tended: false }
+ * GuestBar3D), so it isn't topped up of itself then.
+ * (item 1832) `apart`: those being taken out with the irons a stick at a time, the last first (Roasting's COAL_STICKS): the `left` of them still
+ * standing in it, from the `from`th on. The fire's own layer draws them, stood there as they were, till they're on the fire: the rest aren't
+ * merged again at every one. `stickAt`: how the `i`th stands (the world), which of the six it is, its size and how high the rim is over its foot (the
+ * crate's own measure) */
+export const CRATE = { left: CRATE_FULL, tended: false, apart: { from: 0, left: 0 },
+  stickAt: null as ((i: number, out: THREE.Matrix4) => { shape: number; len: number; r: number; rim: number } | null) | null }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __crate: CRATE })
 /** a stick taken up out of the crate in the hand: gone from it at once (item 109, the owner's, 2026-11-14: "picked up, there should be one
  * fewer"; it went only once it was on the fire), its gap there while it's carried */
@@ -183,14 +188,16 @@ function Crate() {
     const inner = W / 2 - T
     const reach = inner - R - (LEAN / 2) * 0.15 - JIT - 0.004
     const step = (2 * reach) / (N - 1)
+    // (the last in the list goes first: the front row, and along it from the far side from the fire (item 1832: with the irons, in over that side's
+    // gap, and out over the front and round to the fire: a stick at a time from each row's end back, one came through all the rows before it))
     for (let i = 0; i < N; i++) {
       for (let k = 0; k < N; k++) {
         const g = Math.floor(rnd() * stickGeos.length)
         const len = stickGeos[g].len
-        out.push({
+        out[k * N + i] = {
           p: [(i - (N - 1) / 2) * step + (rnd() - 0.5) * 2 * JIT, T + len / 2 + rnd() * 0.012, (k - (N - 1) / 2) * step + (rnd() - 0.5) * 2 * JIT],
           r: [(rnd() - 0.5) * LEAN, rnd() * 6, (rnd() - 0.5) * LEAN], g,
-        })
+        }
       }
     }
     return out
@@ -198,7 +205,23 @@ function Crate() {
   const weave = BASKET_WEAVE
   // (as many shown as are left in it: the last ones in the list (the front rows) go first; the basket and its sticks drawn as one batch
   // each, the sticks' made again only when one's taken)
-  const [left, setLeft] = useState(CRATE.left)
+  // (item 1832: less those stood apart for the irons, the fire's layer's to draw; `skip`, where those begin, and `cut`, how many they are, once
+  // more than come before them are to be shown (one put back in it meanwhile))
+  const [shown, setShown] = useState({ n: CRATE.left - CRATE.apart.left, skip: -1, cut: 0 })
+  const crate = useRef<THREE.Group>(null)
+  useEffect(() => {
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1)
+    const at = (i: number, out: THREE.Matrix4) => {
+      const s = sticks[i], o = crate.current
+      if (!s || !o) return null
+      o.updateWorldMatrix(true, false)
+      out.compose(p.fromArray(s.p), q.setFromEuler(e.set(s.r[0], s.r[1], s.r[2])), one).premultiply(o.matrixWorld)
+      // (the rim's top: its middle H up, 0.03 thick)
+      return { shape: s.g % 6, len: stickGeos[s.g].len, r: 0.026, rim: H + 0.015 - (s.p[1] - stickGeos[s.g].len / 2) }
+    }
+    CRATE.stickAt = at
+    return () => { if (CRATE.stickAt === at) CRATE.stickAt = null }
+  }, [sticks, stickGeos])
   const lastLook = useRef(0)
   useFrame((st) => {
     // (empty, it's filled again as soon as there's charcoal in the sack: looked at now and then)
@@ -206,10 +229,12 @@ function Crate() {
       lastLook.current = st.clock.elapsedTime
       if (SUPPLIES.coal() > 0) CRATE.left = SUPPLIES.refillCrate(CRATE_FULL)
     }
-    if (CRATE.left !== left) setLeft(CRATE.left)
+    const a = CRATE.apart, n = CRATE.left - a.left, skip = a.left > 0 && n > a.from ? a.from : -1, cut = skip < 0 ? 0 : a.left
+    if (n !== shown.n || skip !== shown.skip || cut !== shown.cut) setShown({ n, skip, cut })
   })
+  const drawn = sticks.filter((_, i) => shown.skip < 0 || i < shown.skip || i >= shown.skip + shown.cut).slice(0, Math.max(0, shown.n))
   return (
-    <group position={[DECOR.crate.at[0], 0, DECOR.crate.at[1]]} rotation-y={-0.35} name="coal-crate">
+    <group ref={crate} position={[DECOR.crate.at[0], 0, DECOR.crate.at[1]]} rotation-y={-0.35} name="coal-crate">
       <StaticBatch plain>
       <Inked geometry={geo.side} map={weave} position={[0, H / 2, D / 2 - T / 2]}>
         {/* the tag faces out of the front */}
@@ -232,8 +257,8 @@ function Crate() {
       <group userData={{ decor: 'charcoal' }}>
         {/* (what the pointer finds: the sticks' block, unseen; the sticks themselves are merged and take no pointing) */}
         <mesh position={[0, T + 0.15, 0]} visible={false}><boxGeometry args={[W - 2 * T, 0.3, D - 2 * T]} /></mesh>
-        <StaticBatch key={left}>
-          {sticks.slice(0, left).map((s, i) => (
+        <StaticBatch key={`${shown.n}|${shown.skip}|${shown.cut}`}>
+          {drawn.map((s, i) => (
             <Inked key={i} geometry={stickGeos[s.g].geo} map={bin.face ?? undefined} grow={1.07} sideOnly position={s.p} rotation={s.r} />
           ))}
         </StaticBatch>

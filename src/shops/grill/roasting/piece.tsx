@@ -38,6 +38,12 @@ export type Piece = {
    * the one and after the other (the raw food from the fridge has none: the owner's) */
   skewerAt?: number
   pullAt?: number
+  /** (item 1829) how long its rod takes to go in (ms; none: by itself, PUSH_S), which of how many it is of those pushed in one after another, and how far
+   * out of its place its loop's held as it's begun with (rod.ts's pushed) */
+  pushMs?: number
+  pushNth?: number
+  pushOf?: number
+  pushRoom?: number
   /** (item 317) its place on the open shop's tray by the fire while it waits there for its plate (its skewer drawn out there); lifted onto
    * its plate by the server's tongs (`tonged`: from then on it's that plate's, never back to the tray), in the tongs just now (`tong`) */
   trayAt?: number
@@ -76,6 +82,8 @@ export type Piece = {
   lead: number
   turned: boolean
   turnT: number
+  /** (item 1829) which way about its rod (±1, roasting/rod's turnOnRod): as the owner's tongs go round with it */
+  turnWay?: number
   sideSet: boolean
   wasDone: boolean
   collected: boolean

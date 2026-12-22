@@ -589,9 +589,7 @@ function passRound(boss: THREE.Object3D | null, dt: number) {
 }
 /** his round body's room each way on the floor (squeezeBy's SQUEEZE.room) */
 const BOSS_BED_ROUND = SQUEEZE.room
-/** how high over the cook table's top he carries a piece (his hands' middle, what he holds hanging from it), and a spare for the top's
- * height in the world */
-export const CARRY_LIFT = 0.2
+/** a spare for the cook table's top's height in the world */
 export const TOP_AT = new THREE.Vector3()
 /** (in development: who was put out of the table or the hearth, from where to where, the last few hundred) */
 const GUARD_LOG: { who: string; role: string; from: [number, number]; to: [number, number] }[] = []

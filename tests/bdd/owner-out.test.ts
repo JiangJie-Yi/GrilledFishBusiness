@@ -1,6 +1,7 @@
 // One of the owner at a time (items 216 and 1836): his own figure at his fire is put away, and shown again, by the job that takes him and lets
 // him go, in that same moment (shops/grill/bar's ownerAway, ownerBack, OWNER_OUT); and a job with a round of its own says every frame whether it's
 // under way (ownerRound), so he's neither at his fire as well as on it, nor put away for good by one that's gone.
+import { readFileSync } from 'node:fs'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { Vector3 } from 'three'
@@ -42,6 +43,21 @@ feature('老闆一次只在一個地方（第 216、1836 項）', () => {
     given('他在水槽洗碗', (w) => { w.own = atHisFire(); ownerAway('wash', true); expect(w.own.visible).toBe(false) })
     when('水槽那邊說沒有人在洗', () => { ownerRound('wash', false) })
     then('他在爐前', (w) => { expect(w.own.visible).toBe(true); expect(OWNER_OUT.on).toBe(false) })
+  })
+  // (item 1832, found by its review: the charcoal round had no such word each frame, and he'd not have been seen again till the shop shut)
+  scenario('他拿火鋏去夾炭，夾到一半店面重新載入（熱更新、3D 畫面掉了再回來）、那一趟跟著沒了：他回到爐前', ({ given, when, then, and }) => {
+    given('他在炭箱那邊夾炭', (w) => { w.own = atHisFire(); ownerAway('coal', true); for (let k = 0; k < 5; k++) ownerRound('coal', true); expect(w.own.visible).toBe(false) })
+    when('重新載入後的第一格，說沒有人在夾炭', () => { ownerRound('coal', false) })
+    then('他在爐前，沒有不見到打烊', (w) => { expect(w.own.visible).toBe(true); expect(OWNER_OUT.on).toBe(false); expect(OWNER_OUT.by).toBe(null) })
+    and('別的事又找得到他', () => { expect(ownerFree('serve')).toBe(true); expect(ownerFree('lantern')).toBe(true) })
+  })
+  scenario('他自己跑一趟的事（洗碗、夾炭）：店面每一格都說那一趟還在不在', ({ given, then }) => {
+    given('店面的程式', (w) => { w.src = readFileSync('src/shops/grill/GuestBar3D.tsx', 'utf8') })
+    then('一種都不漏', (w) => {
+      const jobs = [...new Set([...(w.src as string).matchAll(/ownerAway\('(\w+)', true\)/g)].map((m) => m[1]))].sort()
+      expect(jobs).toEqual(['coal', 'wash'])
+      for (const job of jobs) expect(w.src, job).toContain(`ownerRound('${job}', `)
+    })
   })
   scenario('他正要走去水槽，門開了：從站著的地方照原路走回去，不會跳', ({ given, when, then, and }) => {
     given('去水槽的路：往前 2 公尺，再左轉 3 公尺', (w) => { w.way = [new Vector3(0, 0, 0), new Vector3(2, 0, 0), new Vector3(2, 0, 3)] })

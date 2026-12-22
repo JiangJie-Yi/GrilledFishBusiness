@@ -1,13 +1,17 @@
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
+import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerSweepPose, floorWipePose, LEAN_WAIST, OWNER_BEND } from '@/scene/people/StaffFigure'
+import { motionOf } from '@/scene/people/crewMotionStore'
+import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { carryHand, mopPose } from '@/scene/people/cleanTools'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { BossModel, drawnCentre, eyeFold, layOwnerAct } from '@/shops/grill/staff/Boss'
+import { BossModel, drawnCentre, eyeFold, layOwnerAct, layOwnerActing } from '@/shops/grill/staff/Boss'
 import { HELD_DIP, newRoom, type Room } from '@/scene/people/moodPose'
 import { TO_SIGHT } from '@/data/moodActs'
+import { actAt, stillActing, type Acting } from '@/game/staff/acting'
+import type { CrewMotionId } from '@/game/staff/crewMotions'
 import { atGates, doorLane, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
 import { alongWay, doorIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
 import { OWNER_OUT } from '@/shops/grill/bar'
@@ -162,6 +166,9 @@ function OwnerWalkerImpl() {
   const stoopShape = useRef<StoopShape>(STOOP)
   const squat = useRef(0)
   const modelAt = useRef<THREE.Vector3 | null>(null)
+  /** (item 1832) the acting over his pose just now, and how far he bends at his waist for the job it's of (0 to 1), not about his feet */
+  const actS = useRef<Acting | null>(null)
+  const atWaist = useRef(0)
   // (item 1298: his face as the floor's work has it (GuestBar3D's userData.face: cross at glass broken), his own otherwise)
   const faceOf = useCallback(() => g.current?.parent?.userData.face as CrewFace | undefined, [])
   /** (item 1764, the owner's 「下雨天人在外面應該要撐傘」) out before the shop in the rain (to the stone lantern, guestbar/lanternRound): the
@@ -340,8 +347,12 @@ function OwnerWalkerImpl() {
     const shape = stoopShape.current
     // (item 1406: clearing a place, his tray down on the bar beside it, as far as his hands go out over the bar (GuestBar3D's lean))
     const trayOff = o.parent?.userData.trayOff as [number, number] | undefined
-    const leant = trayOff ? (o.parent?.userData.lean as number | undefined) ?? 0 : OWNER_BEND * 0.35
-    o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands ? leant : LEAN * k * (1 - onSteps)) - o.rotation.x) * 0.2
+    // (item 1832: or at a job with its own acting, as far as it has him: bent at his waist, his heels gone back as a server's do (StaffFigure's))
+    const acts = o.parent?.userData.act as { id: CrewMotionId; t: number; amp: number; free: number } | undefined
+    const leant = trayOff || acts ? (o.parent?.userData.lean as number | undefined) ?? 0 : OWNER_BEND * 0.35
+    o.rotation.x += ((stooped ? 0 : scrub !== undefined || washHands || acts ? leant : LEAN * k * (1 - onSteps)) - o.rotation.x) * 0.2
+    atWaist.current = Math.min(1, Math.max(0, atWaist.current + (acts ? dt : -dt) / OWNER_HOLD_S))
+    if (atWaist.current > 0) o.position.z -= LEAN_WAIST * OWNER_IN_STAFF * Math.sin(o.rotation.x) * atWaist.current
     // (item 1457: as he's leant, rocked and squashed about his feet, and as big as he's drawn in his group's parent's frame (his group's scale, his body's in
     // it), for how high he stands by the kitchen's dais's edge, none of his round bottom in it)
     if (o.parent) {
@@ -362,7 +373,8 @@ function OwnerWalkerImpl() {
         const th = stoop.current, sq = squat.current, J = hips.position, c = Math.cos(th), s = Math.sin(th)
         // (item 1328: back over his heels and his head bowed as far as he's got down, eased in and out with it)
         const down = shape.bend > 0 ? Math.min(1, th / shape.bend) : shape.squat > 0 ? Math.min(1, sq / shape.squat) : 0
-        model.rotation.x = th
+        // (turned or swayed only by the acting, laid on after his hands below)
+        model.rotation.set(th, 0, 0)
         hips.rotation.x = -th
         hips.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5)
         model.position.set(modelAt.current.x, modelAt.current.y + J.y - (J.y * c - J.z * s) - J.y * sq,
@@ -478,7 +490,7 @@ function OwnerWalkerImpl() {
     {
       const model = body.current?.children[0]
       if (model) {
-        const r = (model.userData.actRoom ??= newRoom()) as Room, full = job || !!tray.current?.visible || holdK > 0 || holdKL > 0 || atK > 0 || carryK > 0
+        const r = (model.userData.actRoom ??= newRoom()) as Room, full = job || !!acts || !!tray.current?.visible || holdK > 0 || holdKL > 0 || atK > 0 || carryK > 0
         r.head = stooped ? 0.5 : 1
         r.dip = full ? HELD_DIP : 1
         r.wide = k > 0.3 ? 0 : 1
@@ -489,6 +501,12 @@ function OwnerWalkerImpl() {
         layOwnerAct(model)
       }
     }
+    // (item 1832: the acting over it all, as on the crew's figures (StaffFigure): made afresh each frame, so it never adds up)
+    const acted = acts && body.current?.children[0]
+    if (acted) layOwnerActing(acted, actAt(motionOf(acts.id), acts.t, (actS.current ??= stillActing()), acts.amp, acts.free))
+    // (item 1832: and the hand that's on the fire irons still on them, last of all)
+    const pin = o.parent?.userData.pin as Pin | undefined
+    if (pin && hands.current) pinHand(hands.current[pin.side > 0 ? 1 : 0].node, pin)
     // (item 1406: his tray steady as he rocks, bobs and leans, as what's on it is (GuestBar3D lays it by where he is, not by his figure), as high
     // as a server's, lifted as theirs is, and put down on the bar beside a place as he clears it (trayLift, trayOff); item 1420: where theirs is
     // held (OBON_AT, the oblong one's middle), turned about it square to the counter as it's put down (trayTurn))

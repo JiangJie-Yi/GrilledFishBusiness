@@ -270,6 +270,12 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   拿起來從後場拿一瓶新的: ['持ち上げると裏から新しい一本を出す', 'Take it up to bring a new one from the back'],
   溫控旋鈕: ['温度調節つまみ', 'Thermostat knob'],
   炭堆已滿: ['炭がいっぱい', 'The fire’s full'],
+  // (the fire irons by the crate; item 1832: in someone's hand at the fire)
+  火鋏與灰鏟: ['火ばさみと灰かき', 'Fire tongs and ash rake'],
+  '撥掉燒成灰的炭、把炭撥攏，火會旺一點': ['灰になった炭を払って寄せる、火が少し強くなる', 'Clears the ash and draws the coals up: a livelier fire'],
+  點一下整理炭火: ['クリック：炭火を整える', 'Click: rake the fire over'],
+  整理炭火中: ['炭火を整えている', 'Raking the fire over'],
+  有人正在用: ['いま使っている人がいる', 'Someone is using them'],
   收據: ['レシート', 'Receipt'],
   神棚: ['神棚', 'Kamidana shrine'],
   神棚門: ['神棚の扉', 'Shrine doors'],

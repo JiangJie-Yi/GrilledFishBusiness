@@ -60,6 +60,10 @@ export const FAN_MOVES: Record<FanMoveKind, FanMove> = {
  * in at his waist, of its push (pressed down into the cord and let come back up); stood in its holder, a touch only (its handle's in a
  * tube) */
 export const FAN_OVER = { hand: 0.06, waist: 0.15, holder: 0.02 }
+/** (item 1829) both his hands wanted (a piece to take off the fire): so much brisker about putting it away; and the moment it's out of his hand, stood in
+ * its holder, down in his cord or back in the one it was coming out of, that hand's off to what it's wanted for from there (it went all the way home
+ * first, and his tongs with it: a second before he'd his tongs in his hand) */
+export const FAN_WANTED = 1.2
 
 export type FanState = {
   /** where it is; mid-move, where it was */
@@ -127,9 +131,11 @@ export function fanStep(s: FanState, n: FanNow, dt: number): FanState {
   if (s.move) {
     const mv = FAN_MOVES[s.move]
     s.back = mv.to === 'hand' && !n.fanning
-    s.t += s.back ? -dt : dt
+    const d = n.bothHands ? dt * FAN_WANTED : dt, b = mv.beats
+    s.t += s.back ? -d : d
+    const off = n.bothHands && (s.back ? s.t <= (b.reach ? b.reach[1] : 0) * mv.s : !!b.hold && s.t >= b.hold[0] * mv.s)
     // (done, or back where it was: out of sight, at once)
-    if (s.back ? !n.seen || s.t <= 0 : !n.seen || s.t >= mv.s) {
+    if (!n.seen || off || (s.back ? s.t <= 0 : s.t >= mv.s)) {
       if (!s.back) s.at = mv.to
       s.move = null; s.t = 0; s.back = false
     }

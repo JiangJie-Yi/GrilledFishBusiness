@@ -3,6 +3,7 @@ import { feature, scenario } from './bdd'
 import { ASK_S, LET_BY_MIN, OVER_BEAT_MS, SEEN_OUT_MIN, SHUT_MOST, STUCK_MIN, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, newStuck, nightOver, seenNow, stuckStep, type Stuck } from '@/game/service/closing'
 import { SEEN_MOST } from '@/game/guests/lastOrders'
 import { CLOSE_ASK } from '@/data/talkLines'
+import { clockIn, clockOut, goneHome, ON_DUTY, SHOP } from '@/game/world/shopState'
 
 // (item 1842, the Commander's: a busy night at x3, the day's sheet up with three customers still in the till's line, gone with it)
 feature('結算表等店裡的人都走完才跳（第 1842 項）', () => {
@@ -23,6 +24,18 @@ feature('結算表等店裡的人都走完才跳（第 1842 項）', () => {
     then('40 秒或 45 遊戲分以後照樣結算', (w) => { expect(nightOver({ ...w.now, away: UNSEEN_OUT_MS + 1 })).toBe(true); expect(nightOver({ ...w.now, awayMin: UNSEEN_OUT_MIN })).toBe(true) })
     but('只離開一下下，不會馬上結算', (w) => { expect(nightOver({ ...w.now, since: 44, away: 6000, awayMin: 6 })).toBe(false) })
     and('幾秒沒有畫一格，才算收起來', () => { expect(seenNow(10000, 10000 - UNSEEN_MS + 1)).toBe(true); expect(seenNow(10000, 10000 - UNSEEN_MS)).toBe(false) })
+  })
+})
+
+// (item 1842: SHOP.leaving let go of at once, the crew taken off by the redraw a quarter of a second after: all of them stood back at their work meanwhile)
+feature('結算表跳出來的那一刻，回家的人不會又在原位閃一下（第 1842 項）', () => {
+  scenario('最後一位走出門，店關上，畫面還沒重畫', ({ given, when, then, and, but }) => {
+    given('三廚走出門了，收銀也走出門了，外場剛走出去', () => { ON_DUTY.in.clear(); ON_DUTY.out.clear(); SHOP.leaving = true; for (const id of ['sous', 'cashier', 'server']) { clockIn(id, 900); clockOut(id) } })
+    then('還在下班的時候，照他們走的路畫', () => { expect(goneHome('sous')).toBe(false) })
+    when('都走完了，店關上', () => { SHOP.leaving = false })
+    then('沒有一位又站回原位', () => { for (const id of ['sous', 'cashier', 'server']) expect(goneHome(id)).toBe(true) })
+    but('隔天一早重新算，來上班的照樣看得到', () => { ON_DUTY.in.clear(); ON_DUTY.out.clear(); clockIn('sous', 2400); expect(goneHome('sous')).toBe(false) })
+    and('還沒走的不受影響', () => { expect(goneHome('chef')).toBe(false); ON_DUTY.in.clear() })
   })
 })
 
