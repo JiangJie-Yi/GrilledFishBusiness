@@ -14,19 +14,22 @@ import * as THREE from 'three'
 import { KINDS, kindOf, type GuestKind } from '@/data/guests'
 import { tl, type Lang } from '@/data/i18n'
 import type { Role } from '@/data/staff'
-import { FolkFigure, folkSpec } from '@/scene/people/FolkFigure'
+import { FolkFigure } from '@/scene/people/FolkFigure'
 import type { Mood } from '@/scene/people/people'
-import { CREW_LOOK, StaffFigure } from '@/scene/people/StaffFigure'
+import { StaffFigure } from '@/scene/people/StaffFigure'
 import { BossModel } from '@/shops/grill/staff/Boss'
 import { ShadeView, WireView } from './Movable'
 import { isInk } from '@/scene/render/inkHull'
 import { indoorSunPaused } from '@/scene/render/indoorSun'
-import { crewFaceSheet, FACES, GUEST_FACES, guestFaceStrip, type CrewFace, type GuestFace } from '@/scene/people/faceSheet'
+import type { CrewFace } from '@/scene/people/faceSheet'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { getCharHidden, onCharHidden, setCharHidden, toggleEdit } from '@/shops/grill/edit'
 import { exportFigure, setExportStand } from './exportModel'
+import { MotionEditor } from './MotionEditor'
+import { MotionClock, playedActing, playedMix, PoseHolds } from './motionPlayer'
+import { CREW_RIG, GUEST_RIG } from './motionRigs'
 
 type Entry = { key: string; zh: string; ja: string; en: string; group: 'boss' | 'staff' | 'guest'; role?: Role; female?: boolean; kind?: GuestKind }
 const ENTRIES: Entry[] = [
@@ -125,7 +128,9 @@ function stance() {
  * off), settled by its height alone (a walk's swing doesn't count) and then left; the camera aimed on the axis, so the disc's in the
  * canvas's middle.)
  */
-function Fitted({ children, onStats, spin, look, normals, home }: { children: React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean
+function Fitted({ children, onStats, spin, look, normals, home, holds }: { children: React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean
+  /** (item 1828) the points to take hold of it by (the motion editor's) */
+  holds: boolean
   /** (item 1826) set to put the stand and the camera back as they were when the figure was fitted */
   home: React.RefObject<(() => void) | null> }) {
   const inner = useRef<THREE.Group>(null)
@@ -188,7 +193,13 @@ function Fitted({ children, onStats, spin, look, normals, home }: { children: Re
       home.current = () => { o.rotation.y = 0; controls?.reset() }
     }
   })
-  return <group ref={outer}><group ref={inner}>{children}</group><LookOver root={inner} look={look} normals={normals && ready} /></group>
+  return <group ref={outer}><group ref={inner}>{children}</group><LookOver root={inner} look={look} normals={normals && ready} />{holds && ready && <HoldsInRoom root={inner} />}</group>
+}
+
+/** (item 1828) the points of hold, in the scene's own frame: under the turntable they'd be carried round twice */
+function HoldsInRoom({ root }: { root: React.RefObject<THREE.Group | null> }) {
+  const scene = useThree((t) => t.scene)
+  return <>{inScene(<PoseHolds root={root} />, scene)}</>
 }
 
 type Stats = { tris: number; ink: number; draws: number }
@@ -353,22 +364,27 @@ function WarmFirst({ fit, warmed }: { fit: string; warmed: (fit: string) => void
   return null
 }
 
-// ---- (item 1826) who's to be looked at, by their face
-/** each of the cast's picture (its key's), taken once a page of the very figure that'd stand on the stage: a canvas SHOT square */
-const PORTRAITS = new Map<string, HTMLCanvasElement>()
-const portraitSubs = new Set<() => void>()
-const onPortrait = (f: () => void) => { portraitSubs.add(f); return () => { portraitSubs.delete(f) } }
-/** a portrait's pixels a side, and how long the next one waits after it (ms): a figure's made for each, and the shop goes on drawing meanwhile */
-const SHOT = 112, SHOT_GAP = 140
-/** the customer a kind's portrait is of: the first of them, whom the stage shows first too */
-const firstOf = (e: Entry) => (e.kind ? IDS.get(e.kind)?.[0] ?? 1 : 0)
+// ---- (item 1826) the pictures on the panel: the cast's portraits, and the expressions as the figure on the stage makes them
+/** each picture by its key, taken once a page of the very figure it's of: a canvas SHOT square */
+const PICS = new Map<string, HTMLCanvasElement>()
+const picSubs = new Set<() => void>()
+const onPic = (f: () => void) => { picSubs.add(f); return () => { picSubs.delete(f) } }
+/** a picture's pixels a side, how long the next figure waits after one's done (ms: one's made for each, and the shop goes on drawing meanwhile),
+ * and how long a new expression's given to settle (s: past its squash and stretch, faceSheet's) */
+const SHOT = 112, SHOT_GAP = 140, SETTLE = 0.5
+/** a picture to take: its key, the expression in it, close to their face or from the chest up */
+type Shot = { key: string; face?: CrewFace; mood?: Mood | null; near: boolean }
+/** someone to sit for their pictures: who, and which are wanted */
+type Sitting = { id: string; e: Entry; gid: number; shots: readonly Shot[] }
+const castKey = (key: string) => `cast:${key}`
+const faceKeyOf = (fit: string, face: string) => `face:${fit}:${face}`
 
 /**
- * The cast's pictures taken in the viewer's own canvas, one figure at a time, those in sight in the list first (`want`): each stood in a scene
- * of its own, and drawn once into a corner of the canvas just before the stage is drawn over it, in the same frame, so it's never seen there;
- * with the stage's programs, its light and its colours, and no picture sent back from the card.
+ * The pictures taken in the viewer's own canvas, one figure at a time, in the order they're wanted: each stood in a scene of its own, and drawn
+ * into a corner of the canvas just before the stage is drawn over it, in the same frame, so it's never seen there; with the stage's
+ * programs, its light and its colours, and nothing sent back from the card.
  */
-function PortraitStudio({ want }: { want: readonly string[] }) {
+function PortraitStudio({ sittings }: { sittings: readonly Sitting[] }) {
   const scene = useMemo(() => {
     const s = new THREE.Scene()
     s.onBeforeRender = () => indoorSunPaused(true)
@@ -376,28 +392,52 @@ function PortraitStudio({ want }: { want: readonly string[] }) {
     return s
   }, [])
   const [open, setOpen] = useState(true)
-  useSyncExternalStore(onPortrait, () => PORTRAITS.size)
+  useSyncExternalStore(onPic, () => PICS.size)
   useEffect(() => {
     if (open) return
     const t = window.setTimeout(() => setOpen(true), SHOT_GAP)
     return () => window.clearTimeout(t)
   }, [open])
-  const key = open ? want.find((k) => !PORTRAITS.has(k)) : undefined
-  const e = key ? ENTRIES.find((x) => x.key === key) : undefined
-  const taken = useCallback((k: string, c: HTMLCanvasElement) => { PORTRAITS.set(k, c); setOpen(false); portraitSubs.forEach((f) => f()) }, [])
-  if (!e) return null
-  return <>{inScene(<><Lights /><Suspense fallback={null}><Sitter key={e.key} e={e} scene={scene} taken={taken} /></Suspense></>, scene)}</>
+  const next = open ? sittings.find((s) => s.shots.some((x) => !PICS.has(x.key))) : undefined
+  const done = useCallback(() => setOpen(false), [])
+  if (!next) return null
+  return <>{inScene(<><Lights /><Suspense fallback={null}><Sitter key={next.id} who={next} scene={scene} done={done} /></Suspense></>, scene)}</>
 }
 
-/** one of the cast sat for their picture: waited for till they stand still, their programs ready, and taken from the chest up, turned a little */
-function Sitter({ e, scene, taken }: { e: Entry; scene: THREE.Scene; taken: (key: string, c: HTMLCanvasElement) => void }) {
+/** the middle of a figure's painted face, as it's posed (its patch of the one mesh: the crew's marked on its shape, a customer's by its paint),
+ * into `out`; false with none found */
+const FACE_AT = new THREE.Vector3()
+function faceMiddle(g: THREE.Object3D, out: THREE.Vector3) {
+  let n = 0
+  out.set(0, 0, 0)
+  g.traverse((q) => {
+    const m = q as THREE.Mesh
+    if (n || !m.isMesh || ([] as THREE.Material[]).concat(m.material).every(isInk)) return
+    const r = m.geometry.userData.face as { start: number; count: number } | undefined, paint = m.geometry.attributes.paint as THREE.BufferAttribute | undefined
+    const count = m.geometry.attributes.position.count
+    for (let i = r ? r.start : 0, e = r ? r.start + r.count : count; i < e; i++) {
+      if (!r && !(paint && paint.getZ(i) > 1.5 && paint.getZ(i) < 2.5)) continue
+      out.add(m.getVertexPosition(i, PT).applyMatrix4(m.matrixWorld))
+      n++
+    }
+  })
+  if (n) out.divideScalar(n)
+  return n > 0
+}
+
+/** someone sat for their pictures: waited for till they stand still and their programs are ready, then taken making each expression in turn */
+function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: () => void }) {
   const root = useRef<THREE.Group>(null)
   const gl = useThree((s) => s.gl)
-  const cam = useMemo(() => { const c = new THREE.PerspectiveCamera(20, 1, 0.1, 40); c.position.set(0, STAND_H * 0.76, 3.7); c.lookAt(0, STAND_H * 0.72, 0); return c }, [])
-  const was = useRef({ h: 0, n: 0, still: 0, at: 'waiting' as 'waiting' | 'warming' | 'ready' | 'taken' })
-  useFrame(() => {
+  const cam = useMemo(() => new THREE.PerspectiveCamera(20, 1, 0.1, 40), [])
+  // (those of them not taken yet, as they sat down)
+  const [shots] = useState(() => who.shots.filter((x) => !PICS.has(x.key)))
+  const [i, setI] = useState(0)
+  const was = useRef({ h: 0, n: 0, still: 0, at: 'waiting' as 'waiting' | 'warming' | 'ready' | 'done', since: 0, shot: -1 })
+  const shot = shots[Math.min(i, shots.length - 1)]
+  useFrame(({ clock }) => {
     const g = root.current, w = was.current
-    if (!g || w.at === 'warming' || w.at === 'taken') return
+    if (!g || w.at === 'warming' || w.at === 'done') return
     if (w.at === 'waiting') {
       g.scale.setScalar(1)
       g.position.set(0, 0, 0)
@@ -408,18 +448,33 @@ function Sitter({ e, scene, taken }: { e: Entry; scene: THREE.Scene; taken: (key
       const { lo, h, fx, fz } = stance(), n = PTS.length
       w.still = n === w.n && Math.abs(h - w.h) < h * 0.02 ? w.still + 1 : 0
       w.h = h; w.n = n
-      const k = STAND_H / h, turn = 0.34
+      const k = STAND_H / h, turn = shot.near ? 0 : 0.34
       // (turned about its own feet: their middle put on the axis after the turn)
       g.scale.setScalar(k)
       g.rotation.y = turn
       g.position.set(-(fx * Math.cos(turn) + fz * Math.sin(turn)) * k, -lo * k, (fx * Math.sin(turn) - fz * Math.cos(turn)) * k)
       if (w.still < 4) return
+      cam.position.set(0, STAND_H * 0.76, 3.7)
+      cam.lookAt(0, STAND_H * 0.72, 0)
       w.at = 'warming'
       gl.compileAsync(scene, cam).catch(() => undefined).then(() => { if (w.at === 'warming') w.at = 'ready' })
       return
     }
+    // (each expression given time to settle; the owner's own blink (BossModel's, every 3.4 s) waited out)
+    const T = clock.elapsedTime
+    if (w.shot !== i) { w.shot = i; w.since = T }
+    if ((shots.length > 1 && T - w.since < SETTLE) || (who.e.group === 'boss' && T % 3.4 < 0.2)) return
     const el = gl.domElement, side = SHOT / gl.getPixelRatio()
     if (el.width < SHOT || el.height < SHOT) return
+    // (close to, square on to their face wherever they're looking just now: out along the line from the middle of them to it)
+    if (shot.near) {
+      g.updateMatrixWorld(true)
+      if (faceMiddle(g, FACE_AT)) {
+        const r = Math.hypot(FACE_AT.x, FACE_AT.z) || 1, a = Math.atan2(FACE_AT.x, FACE_AT.z) - 0.16
+        cam.position.set(Math.sin(a) * (r + 1.75), FACE_AT.y + 0.08, Math.cos(a) * (r + 1.75))
+        cam.lookAt(FACE_AT.x * 0.6, FACE_AT.y + 0.02, FACE_AT.z * 0.6)
+      }
+    }
     const view = gl.getViewport(new THREE.Vector4())
     gl.setViewport(0, 0, side, side)
     gl.setScissor(0, 0, side, side)
@@ -430,16 +485,31 @@ function Sitter({ e, scene, taken }: { e: Entry; scene: THREE.Scene; taken: (key
     const c = document.createElement('canvas')
     c.width = c.height = SHOT
     c.getContext('2d')!.drawImage(el, 0, el.height - SHOT, SHOT, SHOT, 0, 0, SHOT, SHOT)
-    w.at = 'taken'
-    taken(e.key, c)
+    PICS.set(shot.key, c)
+    if (i + 1 < shots.length) setI(i + 1)
+    else { w.at = 'done'; done() }
+    picSubs.forEach((f) => f())
   })
+  const { e, gid } = who
   return (
     <group ref={root}>
-      {e.group === 'boss' && <BossModel face="idle" waistFan />}
-      {e.group === 'staff' && <StaffFigure id={`portrait-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={false} face="idle" />}
-      {e.group === 'guest' && <FolkFigure id={firstOf(e)} eating={false} walking={false} mood={null} ground />}
+      {e.group === 'boss' && <BossModel face={shot.face ?? 'idle'} waistFan />}
+      {e.group === 'staff' && <StaffFigure id={`viewer-pic-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={false} face={shot.face ?? 'idle'} />}
+      {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={false} mood={shot.mood ?? null} ground />}
     </group>
   )
+}
+
+/** a picture drawn into a canvas of the page's as it comes; null till it's there */
+function usePic(key: string, into: React.RefObject<HTMLCanvasElement | null>) {
+  const pic = useSyncExternalStore(onPic, () => PICS.get(key))
+  useLayoutEffect(() => {
+    const g = into.current?.getContext('2d')
+    if (!g || !pic) return
+    g.clearRect(0, 0, SHOT, SHOT)
+    g.drawImage(pic, 0, 0)
+  }, [pic, into])
+  return pic
 }
 
 /** one of the cast in the list: their portrait (a plain bust till it's taken) over their name; the one on the stage marked, and kept in sight */
@@ -448,17 +518,11 @@ const CastTile = memo(function CastTile({ id, label, on, pick, seen }: { id: str
   seen: (key: string) => void }) {
   const el = useRef<HTMLButtonElement>(null)
   const pic = useRef<HTMLCanvasElement>(null)
-  const shot = useSyncExternalStore(onPortrait, () => PORTRAITS.get(id))
-  useLayoutEffect(() => {
-    const g = pic.current?.getContext('2d')
-    if (!g || !shot) return
-    g.clearRect(0, 0, SHOT, SHOT)
-    g.drawImage(shot, 0, 0)
-  }, [shot])
+  const shot = usePic(castKey(id), pic)
   useEffect(() => { if (on) el.current?.scrollIntoView({ block: 'nearest' }) }, [on])
   useEffect(() => {
     const b = el.current
-    if (!b || PORTRAITS.has(id)) return
+    if (!b || PICS.has(castKey(id))) return
     const io = new IntersectionObserver((r) => { if (r.some((x) => x.isIntersecting)) { seen(id); io.disconnect() } }, { rootMargin: '80px' })
     io.observe(b)
     return () => io.disconnect()
@@ -471,38 +535,17 @@ const CastTile = memo(function CastTile({ id, label, on, pick, seen }: { id: str
   )
 })
 
-// ---- (item 1826) their expressions, as the faces they make
-/** a tile's pixels a side */
-const FACE_PX = 88
-/** the crew's skin behind their painted faces (theirs is the model's own, not on the sheet) */
-const CREW_SKIN = '#f0c8a0'
-/** the frame of a sheet a face is on (faceSheet: the crew's four by four of 200 px, 90 degrees each way; the customers' eight by two of 256 px,
- * 124 degrees across and 94 down), cut to what's between the brows and the chin, `deg` each way about it */
-function frameOf(sheet: 'crew' | 'folk', i: number) {
-  const deg = 34
-  if (sheet === 'crew') { const k = 200 / 90; return { x: (i % 4) * 200 + (45 - deg) * k, y: Math.floor(i / 4) * 200 + (45 + 1 - deg) * k, w: 2 * deg * k, h: 2 * deg * k } }
-  const kx = 256 / 124, ky = 256 / 94
-  return { x: (i % 8) * 256 + (62 - deg) * kx, y: Math.floor(i / 8) * 256 + (42 + 1 - deg) * ky, w: 2 * deg * kx, h: 2 * deg * ky }
-}
-/** an expression to try: the figure's own painted face making it, off the sheet it wears */
-const FaceTile = memo(function FaceTile({ sheet, crew, frame, skin, label, on, press, over }: { sheet: HTMLCanvasElement; crew: boolean; frame: number; skin: string
-  label: string; on: boolean; press: () => void; over: (label: string | null) => void }) {
+/** an expression to try: the figure on the stage making it, close to (nothing in the tile till it's taken, its name read out all the same) */
+const FaceTile = memo(function FaceTile({ id, label, on, press, over }: { id: string; label: string; on: boolean; press: () => void; over: (label: string | null) => void }) {
   const pic = useRef<HTMLCanvasElement>(null)
-  useLayoutEffect(() => {
-    const g = pic.current!.getContext('2d')!, f = frameOf(crew ? 'crew' : 'folk', frame)
-    g.fillStyle = skin
-    g.fillRect(0, 0, FACE_PX, FACE_PX)
-    g.drawImage(sheet, f.x, f.y, f.w, f.h, 0, 0, FACE_PX, FACE_PX)
-  }, [sheet, crew, frame, skin])
+  const shot = usePic(id, pic)
   return (
     <button type="button" className={`char-face${on ? ' is-on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={press}
       onPointerEnter={() => over(label)} onPointerLeave={() => over(null)} onFocus={() => over(label)} onBlur={() => over(null)}>
-      <canvas ref={pic} width={FACE_PX} height={FACE_PX} />
+      {shot && <canvas ref={pic} width={SHOT} height={SHOT} />}
     </button>
   )
 })
-/** a customer's mood's face on their strip */
-const MOOD_FACE: Record<Mood | 'calm', GuestFace> = { calm: 'idle', joy: 'happy', mad: 'mad', sad: 'sad' }
 
 export function CharacterViewer({ lang }: { lang: Lang }) {
   const [pick, setPick] = useState<{ key: string; n: number }>(() => {
@@ -551,14 +594,11 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   const seen = useCallback((k: string) => setWant((w) => (w.includes(k) ? w : [...w, k])), [])
   const choose = useCallback((k: string) => setPick((p) => (p.key === k ? p : { key: k, n: 0 })), [])
   const home = useRef<(() => void) | null>(null)
+  // (item 1828: the motion editor along the foot of the screen; the stage held still for it, front on)
+  const [editing, setEditing] = useState(false)
   /** the word at the end of a section's title: what's picked in it, or what the pointer's over */
   const [overFace, setOverFace] = useState<string | null>(null)
   const [overLook, setOverLook] = useState<string | null>(null)
-  const faceArt = useMemo(() => {
-    if (e.kind) { const s = folkSpec(gid); return { sheet: guestFaceStrip(s.face, s.faceLook), skin: s.skin } }
-    const [kind, n] = e.group === 'boss' ? (['boss', 0] as const) : CREW_LOOK[`${e.role as 'chef' | 'server'}${e.female ? 'F' : ''}` as keyof typeof CREW_LOOK]
-    return { sheet: crewFaceSheet(kind, n).image as HTMLCanvasElement, skin: CREW_SKIN }
-  }, [e, gid])
   const moods: [Mood | null, string][] = [[null, tl(lang, '平常', 'ふつう', 'Calm')], ['joy', tl(lang, '開心', 'うれしい', 'Happy')], ['mad', tl(lang, '生氣', '怒り', 'Cross')], ['sad', tl(lang, '難過', 'かなしい', 'Sad')]]
   const faces: [CrewFace, string][] = [['idle', tl(lang, '平常', 'ふつう', 'Calm')], ['happy', tl(lang, '開心', 'うれしい', 'Happy')],
     ['focused', tl(lang, '認真', '真剣', 'Focused')], ['panic', tl(lang, '慌張', 'あわてる', 'Panic')], ['proud', tl(lang, '得意', '得意げ', 'Proud')],
@@ -566,6 +606,11 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
     // (item 368's moods, and a glance and a wide-open word to check their frames by)
     ['tired', tl(lang, '疲累', 'ぐったり', 'Tired')], ['shy', tl(lang, '害羞', '照れる', 'Shy')], ['mad', tl(lang, '生氣', '怒る', 'Cross')],
     ['surprised', tl(lang, '驚訝', 'びっくり', 'Surprised')], ['lookR', tl(lang, '看旁邊', 'よそ見', 'Glance')], ['talkWide', tl(lang, '張大嘴', '大口', 'Wide open')]]
+  // (the pictures wanted: the cast in sight in the list first, one a figure and soon done, then this one's expressions)
+  const sittings = [
+    ...want.map((k): Sitting => { const x = ENTRIES.find((q) => q.key === k)!; return { id: castKey(k), e: x, gid: x.kind ? IDS.get(x.kind)?.[0] ?? 1 : 0, shots: [{ key: castKey(k), near: false }] } }),
+    { id: `faces:${fit}`, e, gid, shots: e.group === 'guest' ? moods.map(([m]) => ({ key: faceKeyOf(fit, m ?? 'calm'), mood: m, near: true })) : faces.map(([f]) => ({ key: faceKeyOf(fit, f), face: f, near: true })) },
+  ]
   const minLabel = tl(lang, '縮到左下角', '左下にしまう', 'Minimise to the bottom left')
   const closeLabel = tl(lang, '關閉（離開開發者模式）', '閉じる（開発者モード終了）', 'Close (leave developer mode)')
   const looks: [Look, string][] = [['as', tl(lang, '原材質', '元の材質', 'As made')], ['clay', tl(lang, '白模', '白モデル', 'Clay')], ['normal', tl(lang, '法線色', '法線色', 'Normals')]]
@@ -600,22 +645,24 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
               onCreated={({ scene }) => { scene.onBeforeRender = () => indoorSunPaused(true); scene.onAfterRender = () => indoorSunPaused(false) }}>
               <Lights />
               <Stand />
+              {/* (item 1828: before the figure, which reads what this comes to) */}
+              <MotionClock />
               <Suspense fallback={null}>
                 {/* (item 1536: the figure and its warming each made anew for the figure picked, each with a key of its own: both were `fit`, two
                     children of one key, and as the next figure was picked React took out only the old warming (it keeps the old children by key,
                     one to a key): the old figure was left in the scene, drawn, its frames and effects still running, and every figure picked
                     stood on the stand one inside another) */}
-                <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin} look={look} normals={normals} home={home}>
-                  {e.group === 'boss' && <BossModel face={face} waistFan />}
-                  {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={walk} face={face} />}
-                  {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk} mood={mood} ground />}
+                <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin && !editing} look={look} normals={normals} home={home} holds={editing}>
+                  {e.group === 'boss' && <BossModel face={face} waistFan acting={playedActing} />}
+                  {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={walk && !editing} face={face} acting={editing ? playedActing : undefined} />}
+                  {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk && !editing} mood={mood} ground acting={editing ? playedMix : undefined} />}
                 </Fitted>
                 {/* (item 1512: after the figure, its programs and pictures made ready before it's drawn) */}
                 <WarmFirst key={`warm:${fit}`} fit={fit} warmed={setWarmed} />
               </Suspense>
               <OrbitControls makeDefault target={[0, 0.9, 0]} enablePan={false} minDistance={2} maxDistance={9} />
               {/* (item 1826: the cast's portraits, once the figure on the stage is drawn) */}
-              <PortraitStudio want={want} />
+              <PortraitStudio sittings={sittings} />
               {/* (the wireframe (4) here too, its hidden lines hidden) */}
               <WireView />
               <ShadeView />
@@ -627,13 +674,14 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
               </button>
             ))}
             <div className="char-stage-tools">
-              <button type="button" className={spin ? 'is-on' : ''} aria-pressed={spin} onClick={() => setSpin((v) => !v)}>{tl(lang, '旋轉', '回転', 'Spin')}</button>
-              {e.group !== 'boss' && <button type="button" className={walk ? 'is-on' : ''} aria-pressed={walk} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
+              {!editing && <button type="button" className={spin ? 'is-on' : ''} aria-pressed={spin} onClick={() => setSpin((v) => !v)}>{tl(lang, '旋轉', '回転', 'Spin')}</button>}
+              {!editing && e.group !== 'boss' && <button type="button" className={walk ? 'is-on' : ''} aria-pressed={walk} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
               <button type="button" className="is-end" onClick={() => home.current?.()}>{tl(lang, '回正', '正面', 'Reset')}</button>
             </div>
           </div>
           <div className="char-who">
             <FitLine className="char-who-name" min={12}>{name}</FitLine>
+            <button type="button" className={`char-btn${editing ? ' is-on' : ''}`} aria-pressed={editing} onClick={() => { setEditing((v) => !v); if (!editing) { setSpin(false); home.current?.() } }}>{tl(lang, '編輯動作', '動きを編集', 'Edit motion')}</button>
             {e.kind && (
               <button type="button" className="char-btn" title={tl(lang, `編號 ${gid}`, `番号 ${gid}`, `No. ${gid}`)} onClick={() => setPick((p) => ({ ...p, n: p.n + 1 }))}>
                 {tl(lang, '換一位', '別の人', 'Another')}<i>{(pick.n % ids.length) + 1}/{ids.length}</i>
@@ -649,10 +697,10 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
             <h4>{tl(lang, '表情', '表情', 'Expression')}<span>{overFace ?? nowFace}</span></h4>
             <div className={`char-faces${e.group === 'guest' ? ' is-few' : ''}`}>
               {e.group !== 'guest' && faces.map(([f, label]) => (
-                <FaceTile key={f} sheet={faceArt.sheet} crew frame={FACES.indexOf(f)} skin={faceArt.skin} label={label} on={face === f} press={() => setFace(f)} over={setOverFace} />
+                <FaceTile key={f} id={faceKeyOf(fit, f)} label={label} on={face === f} press={() => setFace(f)} over={setOverFace} />
               ))}
               {e.group === 'guest' && moods.map(([m, label]) => (
-                <FaceTile key={label} sheet={faceArt.sheet} crew={false} frame={GUEST_FACES.indexOf(MOOD_FACE[m ?? 'calm'])} skin={faceArt.skin} label={label} on={mood === m} press={() => setMood(m)} over={setOverFace} />
+                <FaceTile key={label} id={faceKeyOf(fit, m ?? 'calm')} label={label} on={mood === m} press={() => setMood(m)} over={setOverFace} />
               ))}
             </div>
           </section>
@@ -677,6 +725,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
       </div>
     </section>
     <div className="char-view-grip" onPointerDown={dragH} title={tl(lang, '拖曳調整高度', 'ドラッグで高さを変える', 'Drag to resize')} />
+    {editing && !tucked && <MotionEditor key={e.kind ? 'guest' : 'crew'} lang={lang} rig={e.kind ? GUEST_RIG : CREW_RIG} close={() => setEditing(false)} />}
     </div>,
     document.body,
   )

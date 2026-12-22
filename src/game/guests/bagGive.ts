@@ -40,6 +40,14 @@ const OUT: Record<CounterSeat, readonly Pt[]> = {
 const LIFT = 0.13
 
 export const ease = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
+/** (item 1780's close-up, 12-22) a server setting a takeaway's bag down on the takeaway stand (GuestBar3D's 'standPut') takes this long: the
+ * bag going from their hands into the place it'll have there the while (it was held in front of them throughout, then on the stand 56 cm off
+ * at a jump) */
+export const STAND_PUT_S = 0.45
+/** how far from their hands into its place on the stand the bag is `t` seconds into its setting down: 0 to 1, eased */
+export const standPutK = (t: number) => ease(t / STAND_PUT_S)
+/** how far up over the straight way there it is then: lifted a little over the stand's edge, down again into its place */
+export const standPutLift = (t: number) => 0.04 * Math.sin(Math.PI * Math.min(1, Math.max(0, t / STAND_PUT_S)))
 const len = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 /** a way's corners rounded off over so much each side of them, as a hand goes round one */
 const ROUND_OFF = 0.08
