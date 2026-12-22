@@ -658,6 +658,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1808, the owner's 「紙杯架位移」: the paper cups' tube to the water dispenser's left (BASES): what was kept for it on its right dropped
   // once, not every piece's with it, as counting the three keys up would)
   ['jgs-edit-relaid-85', ['cuptube']],
+  // (item 1820, the owner's 「不會有人這樣架…需擺整齊，箱子與籃子分開放」: the stock room laid out again, the water bottles' rack on the floor in
+  // the near corner, the paper goods in the far one, the crates and cartons by kind between them: what was kept for the three dropped once)
+  ['jgs-edit-relaid-86', ['crates', 'supplies', 'jugrack']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -928,7 +931,7 @@ export const pivotOf = (id: string): V3 => state.pivots[id] ?? [0, 0, 0]
  * sat half way up each piece; a chair's, a counter's, a fridge's, a vase's, a sack's at the middle of its base, as Maya's are set): turned
  * about it, it turns where it stands; sized about it, it grows up from where it stands and doesn't sink into it. A new piece that hangs goes on here.
  */
-export const HANGS = /^(barlamp|sidelamp|hearthlamp$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallsigns$|catclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$|cuptube$|jugrack$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
+export const HANGS = /^(barlamp|sidelamp|hearthlamp$|hoodcord$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallsigns$|catclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$|cuptube$|jugrack$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
 // (each piece and each group whose pivot has been brought down to its foot, once: what was saved for it made up for then, so nothing moved)
 const KEY_FOOT = 'jgs-edit-foot-1'
 const KEY_GFOOT = 'jgs-edit-group-foot-2'

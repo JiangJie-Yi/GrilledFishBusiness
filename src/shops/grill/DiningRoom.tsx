@@ -212,18 +212,13 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   const elecAt: [number, number, number] | null = door !== undefined && Math.abs(wcMid + WC_W / 2 + WC_ROOM.E + WC_T - to) < 0.03
     ? [(WING_PLASTER.x[0] + WING_PLASTER.x[1]) / 2, (WING_PLASTER.y[0] + WING_PLASTER.y[1]) / 2, to + WALL_OUT + 0.004] : null
   // (the supplies' place (item 852, the owner's 「移到倉庫去」, its picture the stack by the drinks fridges): in the stock room behind this
-  // wall, in its near corner across from the doorway (the only floor there free: the goods along the back wall from the milk crates to the
-  // far corner, the fridges' restocking doors along this wall, the doorway's mat and the stocker's way in), its back to the back wall and its
-  // front, its labels, to the doorway, seen from the shop through it, as it stood in the shop. Turned so it's 0.444 wide along the room's
-  // end and 0.31 deep (its own back 1.5 cm behind its own middle, its front 32.5 cm before it), at 0.86 of its size to go between the room's
-  // end and the milk crates (0.40 there): 1.6 cm off the back wall and the room's end, 8 mm short of the crates, its front 0.87 in from the
-  // wall's face; on the room's mortar (its top 6.5 mm up). Stood square to the room first it was 0.444 deep, its labels to the crates 8 cm
-  // off, its front a step from the stocker's place and his way in (tests/e2e/_stock852.mjs: his clipboard in it as he stood by, his hand
-  // as he went by))
+  // wall, at 0.86 of its size, on the room's mortar (its top 6.5 mm up). In the near corner across from the doorway till item 1820, the
+  // owner's 「箱子與籃子分開放」: beside the drinks' cartons now, the cardboard together, its front, its labels, toward the doorway (0.28 along
+  // the wall, 0.38 out from it, its side 1.6 cm off the back wall); where it was, the water bottles' rack on the floor)
   const supplies = useMemo(() => {
     if (!store) return null
     const k = 0.86
-    return { k, x: store.deep - 0.016 + 0.015 * k, z: store.room[0] + 0.016 + 0.222 * k }
+    return { k, x: store.deep - 0.016 - 0.222 * k, z: store.room[1] - 0.905 }
   }, [store])
   const frieze = useMemo(() => {
     if (!SEIGAIHA) return null
@@ -403,7 +398,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {store && <StoreRoom {...store} />}
         {/* (the supplies in the stock room's near corner (item 852), their front to its doorway: they stood in the shop between the drinks
             fridges and the toilets' doorway; with the stock room, not the wall, so they're there still from behind) */}
-        {supplies && <Movable id="supplies" label="衛生紙與清潔用品"><group position={[supplies.x, 0.007, supplies.z]} rotation-y={-Math.PI / 2} scale={supplies.k}><CornerSupplies /></group></Movable>}
+        {supplies && <Movable id="supplies" label="衛生紙與清潔用品"><group position={[supplies.x, 0.007, supplies.z]} rotation-y={Math.PI} scale={supplies.k}><CornerSupplies /></group></Movable>}
         {/* the toilets, the men's and the women's, side by side */}
         {/* (their doors and frames, shut, stand in edit mode's way as the wall does: not chosen through) */}
         <EditBlock>
@@ -480,20 +475,21 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
     p.y += WALL_H - 0.76
     return { p, yaw: Math.atan2(c0.lay.x, c0.lay.z) }
   }, [c0, counters])
-  // (the drinks' stock in the stock room now (item 430: its doorway's where they stood): along its back wall, the beer crates behind the near
-  // fridge, the cartons behind the far one, the milk crates behind the doorway, seen through it (item 437); each against the back wall)
+  // (the drinks' stock in the stock room now (item 430: its doorway's where they stood), along its back wall)
   const st = useMemo(() => storeOf(counters), [counters])
-  // (packed along the back wall into its far corner, by the men's room (item 490, the owner's 「盡量靠牆角」): the beer crates 3 cm from the
-  // room's end wall, the cartons beside them, the milk crates beside those, 3 cm between each stack (measured, tests/e2e/_store490.mjs: the
-  // beer crates 0.43 across, the cartons 0.83, the milk crates' two stacks 0.73 from the first's middle); they were spread along it behind
-  // the fridges and the doorway, 0.44 bare by the end)
-  const crateAt = useMemo(() => (fr && st ? st.at(st.room[1] - 0.241, STORE.deep - 0.16) : new THREE.Vector3()), [fr, st])
-  // (the milk crates of cold drinks (item 437): behind the doorway against the back wall, two stacked by the room's end, one beside them,
-  // seen through the doorway; clear of the room's end (2.5 cm) and of the cartons (1.7 cm), their backs a centimetre off the wall)
-  // (the stack of two 4 cm further from the single than they stood (item 437): the two had run 2.5 cm into each other)
-  const milkAt = useMemo(() => (st ? [st.at(st.room[1] - 1.919, STORE.deep - 0.16), st.at(st.room[1] - 1.529, STORE.deep - 0.16)] : null), [st])
-  // (the cartons' stack 0.44 deep: its back a centimetre off the back wall, not in its face)
-  const cartonAt = useMemo(() => (fr && st ? st.at(st.room[1] - 0.894, STORE.deep - 0.23) : new THREE.Vector3()), [fr, st])
+  // (item 1820, the owner's 「不會有人這樣架，請謹慎思考；需擺整齊，箱子與籃子分開放」: from the doorway in, the water bottles' rack on the
+  // floor (dining/jugRack; it hung over the milk crates), the plastic crates (the beer crates two up, the milk crates three up), and the
+  // cardboard (the paper goods, the drinks' cartons), 7.7 cm between each lot and the next, a centimetre between a lot's stacks, each stacked
+  // square and flush, its back a centimetre off the back wall; each a little taller than the last, so all of it's seen from the doorway and
+  // the stock room's view, the crates' letters and the cartons' long sides turned that way. The far corner's left to the mop (0.05 to 0.28
+  // along, 0.74 to 0.97 behind). (Item 490 had them packed into that corner, the owner's 「盡量靠牆角」, the milk
+  // crates and the beer crates either side of the cartons, each turned a little))
+  const crateTurn = Math.atan2(-counters[1].along.x, -counters[1].along.z)
+  const crateAt = useMemo(() => (fr && st ? st.at(st.room[1] - 1.726, STORE.deep - 0.195) : new THREE.Vector3()), [fr, st])
+  // (the milk crates of cold drinks (item 437))
+  const milkAt = useMemo(() => (st ? st.at(st.room[1] - 1.414, STORE.deep - 0.195) : null), [st])
+  // (the cartons' stack 0.406 deep over its tape: its back 5 mm off the back wall's face; its far side 8 mm short of the mop's bucket)
+  const cartonAt = useMemo(() => (fr && st ? st.at(st.room[1] - 0.6155, STORE.deep - 0.215) : new THREE.Vector3()), [fr, st])
   // (the goods as drawn, for StockHit to try the pointer against: the crates' piece's own group)
   const stockGoods = useMemo(() => () => cratesRef.current, [])
   return (
@@ -534,25 +530,21 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
       </Movable>
       {/* (the crates of red bottles and the cartons of cans, in the stock room behind the side wall now, along its back wall (item 430)) */}
       {fr && <Movable id="crates" label="酒箱"><group ref={cratesRef}><StaticBatch plain>
-        <group position={crateAt} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z)}>
+        <group position={crateAt} rotation-y={crateTurn}>
           <CrateBoxes />
         </group>
         {/* (the milk crates of cold drinks behind the doorway (item 437): standing still, in the batch with the beer crates) */}
-        {milkAt && <>
-          <group name="look-milkcrates" position={milkAt[0]} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z)}>
-            <MilkCrate />
-            <group position={[0.004, 0.25, -0.003]} rotation-y={0.035}><MilkCrate /></group>
-          </group>
-          <group position={milkAt[1]} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z) - 0.05}><MilkCrate /></group>
-        </>}
+        {milkAt && <group name="look-milkcrates" position={milkAt} rotation-y={crateTurn}>
+          {[0, 1, 2].map((k) => <group key={k} position-y={k * 0.25}><MilkCrate /></group>)}
+        </group>}
       </StaticBatch>
         {/* (the bottles in the crates, out of the batch, as many as the back stock has; and beside them the cartons of canned drinks, as many as
             the back has cans for, laid out again as that changes (item 199): out of the batch too, which merges only what's there as it's
             made and hides the rest) */}
-        <group position={crateAt} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z)}>
+        <group position={crateAt} rotation-y={crateTurn}>
           <CrateBottles />
         </group>
-        <group name="look-crates" position={cartonAt} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z) + 0.02}><DrinkCartons /></group>
+        <group name="look-crates" position={cartonAt} rotation-y={Math.atan2(counters[1].lay.x, counters[1].lay.z)}><DrinkCartons /></group>
 
       </group>
         {/* (the back stock pointed at itself (item 735, the owner's 「應該是點擊貨物而非門簾」; it was the stock room's doorway, item 430):

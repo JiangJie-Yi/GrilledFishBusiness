@@ -129,7 +129,7 @@ const CARTONS_URL = import.meta.env.BASE_URL + 'models/drinkCartons.glb'
 /** how far up each layer of the stack stands (blender/drinkcartons.py: a case 0.21 tall, sat on the tape of the one under it), and where its
  * two columns' middles are along it */
 const CASE_STEP = 0.213
-const CASE_COL_X = [-0.2, 0.2] as const
+const CASE_COL_X = [-0.1415, 0.1415] as const
 /** the cartons of canned drinks stacked by the crates (blender/drinkcartons.py): each printed for its drink on one print at one scale
  * (drinkCartons.ts), matte kraft with its flutes and handholes, taped shut with a translucent brown tape. As many of them there as the back
  * has cans for (item 199, the owner's 「庫存的東西沒對上」: the nine stood whatever was in the back; game/cartonStack), those over one that's
@@ -260,7 +260,6 @@ export function StockHit({ goods }: { goods: () => THREE.Object3D | null }) {
  * was a whole bottle, 12 round): the shoulder, the neck and its lip in brown glass, 8 round, open below where the cells hide it; the foil
  * round the neck and the crown cap in gold; all of them in both crates one instanced mesh each (the beer bottle's own size, 1.2 times)
  */
-const UP_AXIS = new THREE.Vector3(0, 1, 0)
 const CRATE_NECK = new THREE.LatheGeometry([[0.0275, 0.1], [0.0275, 0.12], [0.0235, 0.145], [0.0145, 0.17], [0.0125, 0.2], [0.0135, 0.206], [0.0135, 0.21]]
   .map(([x, y]) => new THREE.Vector2(x * 1.2, y * 1.2)), 8)
 const CRATE_CAP = (() => {
@@ -273,12 +272,12 @@ const CRATE_CAP = (() => {
 const CRATE_GLASS_MAT = new THREE.MeshToonMaterial({ color: '#5a3010' })
 const CRATE_CAP_MAT = new THREE.MeshToonMaterial({ color: '#c9a24a', side: THREE.DoubleSide })
 /** the two crates of bottled beer, the top one a little askew on the lower (the bottles in them drawn apart: CrateBottles) */
+/** (item 1820: one squarely on the other, its floor on the bottles' caps under it; it was turned and pushed over a little, 5 cm over them) */
+const CRATE_STEP = 0.224
 export function CrateBoxes() {
   return (
     <group>
-      {[0, 1].map((k) => (
-        <group key={k} position={[k * 0.03 - 0.015, k * 0.272, 0]} rotation-y={k * 0.1}><CrateModel /></group>
-      ))}
+      {[0, 1].map((k) => <group key={k} position-y={k * CRATE_STEP}><CrateModel /></group>)}
     </group>
   )
 }
@@ -294,7 +293,7 @@ export function CrateBottles() {
   const at = useMemo(() => {
     const out: THREE.Matrix4[] = []
     for (const k of [0, 1]) {
-      const crate = new THREE.Matrix4().compose(new THREE.Vector3(k * 0.03 - 0.015, k * 0.272, 0), new THREE.Quaternion().setFromAxisAngle(UP_AXIS, k * 0.1), new THREE.Vector3(1, 1, 1))
+      const crate = new THREE.Matrix4().makeTranslation(0, k * CRATE_STEP, 0)
       for (let n = 0; n < cols * rows; n++) {
         const x = -W / 2 + (W / cols) * ((n % cols) + 0.5), z = -D / 2 + (D / rows) * (Math.floor(n / cols) + 0.5)
         out.push(crate.clone().multiply(new THREE.Matrix4().makeTranslation(x, 0.012, z)))
