@@ -16,13 +16,13 @@ export const CLOTHS = keep(import.meta.hot, 'CLOTHS', { list: newCloths() })
  * on the wall's dark panelling, over the sweeping things and clear of the cartons stood beside them, six iron hooks along it: four for the bar's
  * cloths, on the side of the hand that takes them (it went across their face to them), a wider gap, two for the floor's. `y`, `out`: where a cloth's loop
  * lies on its hook, how far out from the board's face (far enough for a hand round it to be clear of the board). `spot`: where to stand to them, as for
- * the sweeping things under them (bar's KIT)
+ * the sweeping things under them (bar's KIT; item 1820: on the lane's middle as there, clear of the cartons beside it: it was 0.52 in)
  */
 export const HOOKS = {
   board: { x0: 0.245, x1: 0.795, y0: 0.672, y1: 0.764, thick: 0.016 },
   x: [0.76, 0.67, 0.58, 0.49, 0.38, 0.29],
   y: 0.69, out: 0.046,
-  spot: { x: 0.52, back: 0.46 },
+  spot: { x: 0.48, back: 0.46 },
 }
 /** how each hangs, no two alike: turned a little on its hook, a hair bigger or smaller, some the other way round */
 const HANGS: [turn: number, size: number, flip: boolean][] = [[0.1, 1, false], [-0.07, 0.96, true], [0.04, 1.03, false], [-0.12, 0.98, true], [0.09, 1.02, true], [-0.06, 0.97, false]]

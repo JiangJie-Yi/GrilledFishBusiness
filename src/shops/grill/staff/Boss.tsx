@@ -36,7 +36,7 @@ import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff
 import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
-import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SEEN, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/benchMarks'
 import { DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
@@ -77,7 +77,7 @@ import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/ti
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
 import { safeWatch } from '@/shops/grill/rooms/safeWatch'
-import { safeClear, safeDropS, safeGo, safeLate, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
+import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, RUB, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
@@ -568,7 +568,7 @@ const LOOK = { sweep: 0.45, rate: 1.1 }
  */
 const CORD = { turn: -0.36, roll: 0.09, head: -0.22, up: -0.3, out: 0.045, fwd: 0.05, tip: -2.7, far: 0.75, low: 0.6, high: 1.35, air: [-0.36, 1.06, 0.22] as const, say: [350, 5000] as const }
 /** what's going on with the hood this frame (`free` last frame's: worked out as what he's at is), where he is in the pull */
-const HOOD_NOW: HoodNow = { open: false, closing: false, hood: false, lit: false, used: false, free: false, minute: 0 }
+const HOOD_NOW: HoodNow = { open: false, closing: false, hood: false, lit: false, used: false, free: false, minute: 0, out: false, pulling: false }
 const PULL_NOW = newPullPose()
 /** a pull under way: how far into it (s of the scene's clock), to switch the hood on or off, whether it's clicked yet; how long since it was
  * given up (the player's switched it first: his hand back down from where it is; 0: not); where his palm was as he set out (his frame's) */
@@ -2500,7 +2500,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 1836) his pull at the hood's cord, under way; and when he switched it on, his line about it not said yet (performance.now(); 0: none) */
   const cordPull = useRef<CordPull | null>(null)
   const hoodSay = useRef(0)
-  useEffect(() => () => { HOOD_CORD.held = false }, [])
+  useEffect(() => () => { HOOD_CORD.held = false; HOOD_DUTY.wait = false; OWNER_OUT.own = null }, [])
   /** his palms' heights in the world as they're eased to where they're wanted at the fire (NaN: not at it) */
   const palmY = useRef({ r: NaN, l: NaN })
   /** (item 1561) where his fan is and its move under way (game/staff/bossFan); his right hand's bone where his act has it while the fan has
@@ -2897,6 +2897,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (nor while he's upstairs with her (item 637), or in the bath up there (item 1244))
     // (item 1343: nor while he's changing behind the staff's door of a morning; item 1352: or of a night)
     // (item 1639: nor while he's up at the safe)
+    // (item 1836: and hidden or shown by a job's own hand as it takes him or lets him go (bar's ownerAway): seen to here alone, a frame late)
+    OWNER_OUT.own = m
     m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs' && bed.current.phase !== 'bathing' && bed.current.phase !== 'dressing' && bed.current.phase !== 'undressing'
       && bed.current.phase !== 'safing'
     // (nor through his own eyes (item 769, the owner's 「第一人稱應該看不到老闆自己對話」): his words, gulps and coins floated in front of
@@ -3391,12 +3393,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (...from his place only if he's at it: not on his way to his futon, in it, getting up or on his way back from it (the Tester window's,
     // item 671: asleep as the shop opened, he was put at his fire in a frame (7.8 m), sat up there, and was put back at the futon's foot to
     // fold it), nor held up; put down somewhere, he goes home from there as the shop opens (it wants him), or stays his while as it shuts,
-    // unless he's off to bed: then from where he is)
+    // unless he's off to bed: then from where he is; item 1836: nor a step off it, out of the research view's way on the aisle (item 1606), as the
+    // player opens the shop from there: he runs home from it (`asideWas`, below). He was put at his fire in a frame, 1.84 m)
     if (openRef.current !== open) {
       openRef.current = open; s.phase = 0; s.t = 0
       const toBed = !open && !!away.current && sleepsDown(BOSS_BODY.fatigue)
       if (toBed) away.current = null
-      if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) { s.x = 0; s.z = 0 }
+      if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) {
+        if (Math.hypot(s.x, s.z) < 0.05) { s.x = 0; s.z = 0 } else asideWas.current = true
+      }
     }
     // (item 1547: `edit` is only true here the frame the editor's shut with his place moved in it: he's at his new place after it, off where
     // he was put down or sat)
@@ -3418,13 +3423,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const fanIn = fanHome(fs)
     // ---- (item 1836) the hood over his fire his to switch: on as the shop opens, off as the night's over and the fire's out, by its cord at his
     // place (below, as what he's at is worked out); nobody there to in time, it stops by itself. What he's off to waits while he's at the
-    // cord, and his ways up for the night till it's done, as they wait for his fan
+    // cord, and while another figure of him's out (washing up still as the shop shuts: this one, hidden, would be off to the till meanwhile, and
+    // he'd be there at once as he'd done); his ways up for the night, till the hood's off, as they wait for his fan
     HOOD_NOW.open = open; HOOD_NOW.closing = SHOP.leaving || leftSeen.current; HOOD_NOW.hood = AIR.hood; HOOD_NOW.lit = OWNER_GRILL.lit
     HOOD_NOW.used = OWNER_GRILL.over > 0 || SELF_GRILL.on || (!open && OWNER_GRILL.lit && VIEW_NOW.id === 'grill')
     HOOD_NOW.minute = minutesNow()
+    HOOD_NOW.out = OWNER_OUT.on || bd.phase !== 'off'; HOOD_NOW.pulling = !!cordPull.current
     const hoodDo = hoodJob(HOOD_DUTY, HOOD_NOW, dt)
     if (hoodDo === 'late') switchHood(false)
-    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW), handsIn = fanIn && !cordPull.current, offIn = handsIn && !hoodWaits
+    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
     // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
@@ -3997,7 +4004,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // ---- (item 1741) the night's money still in his bag, at his place on his round with nothing else on: up with it as soon as nobody's
     // awake up there to see him at it (or it's late in the morning: safeLate)
     if (bagUp && bd.phase === 'off' && !edit && !open && !away.current && !carry.current && !sit.current && !hourDue && !tillTrip.current && !catTrip.current
-      && Math.hypot(s.x, s.z) < 0.05 && handsIn && safeGo(safeWatch(open), getClock().minute) && startSafe()) {
+      && Math.hypot(s.x, s.z) < 0.05 && offIn && safeGo(safeWatch(open), getClock().minute) && startSafe()) {
       setSay({ text: pick3('好，把錢拿上去收好。', 'よし、金を上に仕舞ってくる。', "Right, the money up to the safe."), key: Date.now() })
     }
     const bedOn = bd.phase !== 'off' && !edit
@@ -4375,9 +4382,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             // (item 1741: not with any of those living in awake up there: the bag kept on him meanwhile, at his round)
             if (tr) {
               tillTrip.current = null
-              if (!tr.minded && bagToSafe(TILL_CASH.box) && safeGo(safeWatch(open), getClock().minute) && startSafe()) { /* (up to the safe) */ }
-              else if (!tr.minded && bagToSafe(TILL_CASH.box)) setSay({ text: pick3('樓上還有人醒著，錢先帶在身上，晚點再收。', '上はまだ起きてるな。金は持っておいて後で仕舞おう。', "They're still up upstairs. I'll keep the money on me and put it away later."), key: Date.now() })
-              else if (!tr.minded && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
+              // (item 1836: the hood over his fire off first, if he's not switched it off yet; then up with it from his place (above))
+              const next = tr.minded ? 'none' : safeNext(bagToSafe(TILL_CASH.box), safeGo(safeWatch(open), getClock().minute), hoodWaits)
+              if (next === 'up' && startSafe()) { /* (up to the safe) */ }
+              else if (next === 'up' || next === 'later') setSay({ text: pick3('樓上還有人醒著，錢先帶在身上，晚點再收。', '上はまだ起きてるな。金は持っておいて後で仕舞おう。', "They're still up upstairs. I'll keep the money on me and put it away later."), key: Date.now() })
+              else if (!tr.minded && next === 'none' && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
             }
             // (item 1741: down again with it, one come in on him at it: later, then)
             else if (bd.safeBack) {
@@ -5040,7 +5049,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       s.phase = runIx >= 0 ? runIx : 0; s.t = 0
       act = 'run'
     }
-    asideWas.current = !!asideTo
+    // (item 1836: out on a job of the floor's as he's to go home from there, he goes once he's back from it)
+    asideWas.current = !!asideTo || (asideWas.current && OWNER_OUT.on)
     // (round and round from where his cloth was left last time: it doesn't jump to start)
     if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
     const wipeA = wipeCloth.current.a
@@ -5060,7 +5070,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // to 3.1 m/s for the second and a half before he set off home, past the customers sat at the bar 0.08 to 0.29 m from them); away from it,
     // the kitchen does without him as while he tastes or drinks something, the food off the fire waiting for him)
     const grill = onDuty && !(AWAY_RULE.on && (bedOn || away.current || carry.current))
-    if (grill) OWNER_GRILL.seenAt = performance.now()
+    if (grill) OWNER_GRILL.seenAt = SEEN.ms
     // (his height on his way and at his futon as worked out above: the floor's under his way (the dining room's higher than the kitchen's),
     // not the ground's probe or the kitchen's floor his walk round keeps to)
     const bedY = s.y
@@ -5071,8 +5081,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1386: nor while a figure of him's out on the floor's jobs (OWNER_OUT), his own hidden here: the keys walked this one off unseen,
     // and he'd come back from the job and be shown where they'd left it)
     const driving = !noKeys(kk) && !bedOn && !carry.current && !ask && !!m.parent && !OWNER_OUT.on
-    // (item 1057: away from his place, for the floor's jobs to wait for him back at it (bar's BOSS_AWAY))
-    BOSS_AWAY.on = !edit && (!!carry.current || !!away.current || bedOn || driving || !!ask)
+    // (item 1057: away from his place, for the floor's jobs to wait for him back at it (bar's BOSS_AWAY); item 1836: or with a hand up at the hood's cord)
+    BOSS_AWAY.on = !edit && (!!carry.current || !!away.current || bedOn || driving || !!ask || !!cordPull.current)
     // (let go on his round's line: on with his round from there, not stood there and walked home; but only after a moment, stood as he was
     // left (item 802: let go between two keys, A to turn him and W to walk, he'd gone back to his round at once and turned back to the fire,
     // and the next key walked him the wrong way)

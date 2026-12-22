@@ -1,8 +1,8 @@
 // The matrix pass's still groups (scene/render/hiddenMatrices, item 767): a group all below which has kept still two seconds is gone into a
 // frame in three, so a move below it shows at most two frames late; before that, the same frame; its turns counted by the passes that reach
 // it (the camera's own call a frame, a shadow's camera's, don't count); one put in is placed the next frame; one hidden by its code below it,
-// moved as it's shown again, placed that same frame (what's so hidden listed afresh as the group comes to be still again); the editor on,
-// or what it's under moved: gone into every frame as ever
+// moved as it's shown again, placed that same frame (what's so hidden listed afresh as the group comes to be still again); one moved and asked
+// where it is in between (item 1825), all of it placed that same frame; the editor on, or what it's under moved: gone into every frame as ever
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { DRAW_HIDDEN, ROOTS_DRAWN, STILL, stir } from '@/scene/render/hiddenMatrices'
@@ -16,6 +16,19 @@ function room() {
   scene.add(holder)
   return { scene, holder, stand, box }
 }
+/** a skewer (its rod, and what's on it) lying on a board with another beside it */
+function skewerOnBoard() {
+  const scene = new THREE.Scene(), board = new THREE.Group(), skewer = new THREE.Group(), beside = new THREE.Group()
+  const mesh = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+  const rod = mesh(), food = mesh()
+  food.position.y = 0.5
+  skewer.add(rod, food)
+  beside.add(mesh())
+  board.add(skewer, beside)
+  scene.add(board)
+  return { scene, board, skewer, beside, rod, food }
+}
+type Skewer = ReturnType<typeof skewerOnBoard>
 /** `n` frames of the pass */
 const frames = (scene: THREE.Scene, n: number) => { for (let i = 0; i < n; i++) scene.updateMatrixWorld() }
 /** how many frames it takes the box's world place to follow it to x */
@@ -174,6 +187,25 @@ describe('the matrix pass\'s still groups', () => {
       expect(part.matrixWorld.elements[14]).toBe(60 + phase)
       part.visible = false
       part.userData.drawnElsewhere = true
+    }
+  })
+  it('places all of what\'s in a still group that same frame when it is moved and any of it is asked where it is (item 1825)', () => {
+    // (a skewer on the board: its rod and what's on it, in one group, among others)
+    for (const [name, act] of [
+      ['moved, itself asked', (s: Skewer) => { s.skewer.position.y = 3; s.skewer.localToWorld(new THREE.Vector3()) }],
+      ['moved, its rod asked', (s: Skewer) => { s.skewer.position.y = 3; s.rod.getWorldPosition(new THREE.Vector3()) }],
+      ['put somewhere and all of it measured there, put back, and its rod asked', (s: Skewer) => {
+        s.skewer.position.y = 7; new THREE.Box3().setFromObject(s.skewer)
+        s.skewer.position.y = 0; s.rod.getWorldPosition(new THREE.Vector3())
+      }],
+      ['what it lies on moved, its rod asked', (s: Skewer) => { s.board.position.y = 3; s.rod.getWorldPosition(new THREE.Vector3()) }],
+    ] as const) for (let phase = 0; phase < 3; phase++) {
+      const s = skewerOnBoard()
+      frames(s.scene, 200 + phase)
+      act(s)
+      s.scene.updateMatrixWorld()
+      const at = s.board.position.y + s.skewer.position.y
+      expect([name, s.rod.matrixWorld.elements[13], s.food.matrixWorld.elements[13], s.beside.matrixWorld.elements[13]]).toEqual([name, at, at + 0.5, s.board.position.y])
     }
   })
   it('goes into every group every frame while the editor is on', () => {

@@ -32,6 +32,8 @@ const NOTES: Record<Note, { paper: string; tint: string; ink: string; deep: stri
   5000: { paper: '#ebe4ee', tint: '#bfa6cf', ink: '#5a3d7c', deep: '#3a2654', han: '五千円', w: 156 },
   10000: { paper: '#ece6d6', tint: '#c3ad7c', ink: '#5e4a26', deep: '#3d3016', han: '壱万円', w: 160 },
 }
+/** the shop's ink (scene/render/inkHull's) */
+const MONEY_INK = '#3b2a20'
 /** a rosette of guilloche: `n` loops of a curve round (x, y), as the notes' security printing has them */
 const rosette = (g: CanvasRenderingContext2D, x: number, y: number, r: number, n: number, lobes: number) => {
   for (let k = 0; k < n; k++) {
@@ -214,6 +216,10 @@ const noteFace = (kind: Note) => {
     g.globalAlpha = 0.7
     for (let k = 0; k < (kind === 1000 ? 1 : kind === 5000 ? 2 : 3); k++) g.fillRect(16, 108 + k * 14, 7, 7)
     g.globalAlpha = 1
+    // (item 1830: its line round it, a millimetre, painted on: the drawer's are taken with a click, and a hull each would be a draw each)
+    g.strokeStyle = MONEY_INK
+    g.lineWidth = 8
+    g.strokeRect(0, 0, 512, 256)
     g.restore()
   })
 }
@@ -369,9 +375,11 @@ const coinFace = (kind: CoinKind) => {
     sheen.addColorStop(0, 'rgba(255,255,255,0.28)'); sheen.addColorStop(0.45, 'rgba(255,255,255,0)'); sheen.addColorStop(1, 'rgba(0,0,0,0.12)')
     g.fillStyle = sheen
     g.fillRect(0, 0, S, S)
-    // (item 550: its edge's dark line round it, where the cylinder's side showed between coins lying over each other)
-    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 3
-    g.beginPath(); g.arc(C, C, 124.5, 0, Math.PI * 2); g.stroke()
+    // (item 550: its edge's dark line round it, where the cylinder's side showed between coins lying over each other; item 1830: the shop's ink, a
+    // coin in the drawer being taken with a click)
+    g.strokeStyle = MONEY_INK; g.lineWidth = 6
+    g.beginPath(); g.arc(C, C, 123, 0, Math.PI * 2); g.stroke()
+    g.strokeStyle = 'rgba(0,0,0,0.5)'
     if (c.hole) { g.lineWidth = 2; g.beginPath(); g.arc(C, C, 26, 0, Math.PI * 2); g.stroke() }
     // (item 550: the coin a card now, its picture its shape: clear outside its edge and through the 5's and 50's hole)
     g.fillStyle = '#000000'   // (opaque: the cut keeps what's under it as it is, not at the sheen's faint alpha)

@@ -197,4 +197,12 @@ feature('滑鼠指著抽油煙機時的標籤，與客人說的話（第 1655 �
       }
     })
   })
+  scenario('「抽油煙機沒開嗎？」只在它真的停著的時候才問（第 1836 項）', ({ then, and }) => {
+    const all = (lang: 'zh' | 'ja' | 'en', hood: boolean) => new Set(Array.from({ length: 24 }, (_, id) => LINES[lang].smoky(id, hood)))
+    const asks = { zh: /抽油煙機/, ja: /換気扇/, en: /extractor/i }
+    then('停著：有人會問', () => { for (const lang of ['zh', 'ja', 'en'] as const) expect([...all(lang, false)].some((l) => asks[lang].test(l))).toBe(true) })
+    and('剛打開、煙還沒散完：說別的，不會問它開了沒', () => {
+      for (const lang of ['zh', 'ja', 'en'] as const) { expect([...all(lang, true)].some((l) => asks[lang].test(l))).toBe(false); expect(all(lang, true).size).toBe(3) }
+    })
+  })
 })

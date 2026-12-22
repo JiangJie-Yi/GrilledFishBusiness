@@ -74,6 +74,9 @@ const PUSH_MS = PUSH_S * 1000
 export const toPierce = (p: Pick<Piece, 'skewerAt' | 'wasPresent' | 'fetching' | 'staged' | 'prepUntil'>, now: number, byHand: boolean) =>
   p.skewerAt === undefined && p.wasPresent && !p.fetching && !(byHand && p.staged)
   && (!p.staged || p.prepUntil === undefined || now >= p.prepUntil - PUSH_MS)
+/** whether its rod's wholly in: only then is it taken up off the board. Item 1825: with nobody at the board to have done it, it was in the owner's
+ * hands with the rod still on its way through it */
+export const rodIn = (p: Pick<Piece, 'skewerAt'>, now: number) => p.skewerAt !== undefined && now - p.skewerAt >= PUSH_MS
 /** how far a rod's drawn out of its food `ms` after it began to be, in its own lengths: quicker as it comes, its whole length and a little more */
 export const drawnOut = (ms: number) => { const t = Math.min(1, Math.max(0, ms) / PULL_MS); return PULL_OUT * t * t }
 /**

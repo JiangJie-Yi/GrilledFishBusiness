@@ -161,7 +161,8 @@ function piecesOf(scene: THREE.Group) {
     m.receiveShadow = true
   })
   // (not the leaflets' cards: an outline round a card is its square (item 99); their edge is darkened in their picture)
-  inkModel(root, (m) => UNINKED.test(m.name) || /^TreeLeaf/.test(m.name), { width: 0.0012, weld: true })
+  // (item 1830: the bell's plunger, its knob and its stem, too: it's what a click presses)
+  inkModel(root, (m) => (UNINKED.test(m.name) && !/^Bell(Knob|Stem)$/.test(m.name)) || /^TreeLeaf/.test(m.name), { width: 0.0012, weld: true })
   const get = (n: DeskPiece) => { const o = root.getObjectByName(n)!; o.removeFromParent(); return o }
   // (their plain colours one material, the colour on the points; then each piece drawn in as few meshes as its materials allow, all but
   // what moves on its own (the bell's plunger; the stand's drawers, merged round in TillMat): the pens were fifteen draws, the card reader
@@ -170,6 +171,9 @@ function piecesOf(scene: THREE.Group) {
   pieces = { TillPens: get('TillPens'), TillPrinter: get('TillPrinter'), TillCardReader: get('TillCardReader'), TillBell: get('TillBell'), TillMat: get('TillMat'), TillCatStand: get('TillCatStand'), TillTray: get('TillTray'), TillMoneyTree: get('TillMoneyTree'), TillIngot: get('TillIngot'),
     TillScanner: get('TillScanner') }
   for (const [n, o] of Object.entries(pieces)) if (n !== 'TillMat') mergeByMaterial(o, (q) => /^TillBellPlunger/.test(q.name))
+  // (the plunger's own two parts, and their two lines, a draw each)
+  const plunger = pieces.TillBell.getObjectByName('TillBellPlunger')
+  if (plunger) mergeByMaterial(plunger)
   return pieces
 }
 
