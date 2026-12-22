@@ -20,10 +20,11 @@ const later = new Set<THREE.Object3D>()
 let warmNow: ((o: THREE.Object3D) => void) | null = null
 /** (item 652, the Optimization window's) whether the warming's done (its programs, its shadows; the loading's veil let go), and those
  * waiting for it: work of their own that's not to be laid over the loading's paced first frames */
-const WARMED = { done: false, waiting: new Set<() => void>() }
-/** `f` once the warming's done (at once if it is); what it gives back calls it off */
-export function whenWarm(f: () => void): () => void {
-  if (WARMED.done) { f(); return () => {} }
+const WARMED = { done: false, waiting: new Set<(templates: readonly THREE.Object3D[]) => void>() }
+/** `f` once the warming's done (at once if it is); what it gives back calls it off. It's given the templates of what's made only later
+ * (warmLater's; item 1792), for a picture of its own to have their programs made for it too (asked after they're let go of: none) */
+export function whenWarm(f: (templates: readonly THREE.Object3D[]) => void): () => void {
+  if (WARMED.done) { f([]); return () => {} }
   WARMED.waiting.add(f)
   return () => { WARMED.waiting.delete(f) }
 }
@@ -130,6 +131,7 @@ export const Prewarm = memo(function Prewarm() {
       started = true
       window.clearInterval(tick)
       const t0 = performance.now()
+      let had: THREE.Object3D[] = []
       Promise.all([compileSafe(gl, scene, camera), ...[...later].map((o) => compileSafe(gl, o, camera, scene))])
         .catch(() => undefined)
         .then(() => {
@@ -137,6 +139,7 @@ export const Prewarm = memo(function Prewarm() {
           // (item 571: and the pictures not on the card yet sent while it's idle, the templates' too)
           if (QUALITY.tier === 'high' && new URLSearchParams(location.search).get('upload') !== '0') unupload = preUpload(gl, scene, [...later])
           if (import.meta.env.DEV) (window as unknown as { __preUpload?: typeof PRE_UPLOADED }).__preUpload = PRE_UPLOADED
+          had = [...later]
           later.clear()
           warmNow = (o) => { void compileSafe(gl, o, camera, scene) }
         })
@@ -146,7 +149,7 @@ export const Prewarm = memo(function Prewarm() {
           unpace(); release()
           WARMED.done = true
           // (each on its own: one that throws doesn't keep the rest from theirs (the Optimization window's))
-          for (const f of [...WARMED.waiting]) { try { f() } catch (e) { console.error('[prewarm] whenWarm', e) } }
+          for (const f of [...WARMED.waiting]) { try { f(had) } catch (e) { console.error('[prewarm] whenWarm', e) } }
           WARMED.waiting.clear()
         })
     }, 250)
