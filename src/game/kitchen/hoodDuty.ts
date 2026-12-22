@@ -4,7 +4,8 @@
 // on too (left running it would be on from the one evening to the next, on the bill all day). The player's hand goes before his: switched on
 // before him, he's nothing to do; switched off while the shop's open, it stays off till the next opening; switched by hand once the shop's
 // shut (trying something on the fire), it's theirs to switch off. The first food of the evening waits on the board till it's on (`wait`: Roasting's
-// runChef asks): opened while he was out lighting the stone lantern, it was on the fire ten seconds before he was back to switch the hood on.
+// runChef asks): opened while he was out lighting the stone lantern, the first customers had ordered ten seconds before he was back to switch the
+// hood on, and nothing kept what they'd ordered off the fire till then.
 // Pure: the owner's own (shops/grill/staff/Boss) asks it every frame what he's to do, and moves as pullPose has him.
 import { keep } from '@/game/system/hotKeep'
 
