@@ -1,6 +1,6 @@
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GUEST_FACES, GUEST_ROWS, LOOKS, guestFaceStrip, guestFrame, type FaceKind, type GuestFace } from './faceSheet'
-import { act as actOut, FaceOnly, forgetActor, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type HeadSkin } from './moodPose'
+import { act as actOut, FaceOnly, forgetActor, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, pressed, sight, tinted, upright, washHead, type Actor, type HeadSkin } from './moodPose'
 import { fuming, guestCue, LIKED, newFumes, noCue, SMALL, STAGE_MOST } from '@/game/staff/moodCues'
 import { endAct } from '@/game/staff/moodAct'
 import { crashNear } from '@/game/staff/doze'
@@ -2063,6 +2063,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       guestCue(CUE_IN, CUE)
       // (item 1828: the motion editor's own acting on its stage)
       if (acting) CUE.mood = null
+      if (ground && !faceOnly) pressed(A, mood, nowMs / 1000)
       const fr = motionFree.current, busyNow = (soupK >= 0 && soupK < 1) || !!poseNow || (reachOut?.() ?? 0) > 0 || hold.beat !== 'rest', at = !walking && !ground
       ACT_ROOM.head = poseNow ? 0.4 : 1
       ACT_ROOM.dip = busyNow ? HELD_DIP : 1
