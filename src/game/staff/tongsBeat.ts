@@ -1,22 +1,21 @@
 // (item 1732, the owner's 「老闆要給一個燒烤夾做使用，高級的那種」) How open the boss's tongs are, 0 shut (tips together) .. 1 wide, by what
-// he's doing at his fire. Turning what's on it (his 'tongs' beat, a turn every 2.86 s: game time × 2.2 round a circle, the turn at its
-// top, where Boss's flip of his wrist peaks): the tongs a little open in his hand, opened wide just before (the reach, the wind-up), snapped
-// shut as the turn starts and held shut through it, let go after it with a little spring past half-open, settling; putting on or taking off
-// (his 'hold'): shut on what he's carrying, open reaching for it; standing by at his fire, a little open.
+// he's doing at his fire. Turning a skewer over (item 1829: one that's standing there, by fireActs' flipAt; it was a turn in the air, on nothing,
+// every 2.86 s): the tongs a little open in his hand, opened wide on the way out to it (the wind-up), snapped shut on it as the turn starts and
+// held shut through it, let go after it with a little spring past half-open, settling; putting on or taking off: shut on what he's carrying, open
+// reaching for it; standing by at his fire, a little open; clacked now and then with nothing to do (crewMotions' `clack`).
 
 /** as they rest in his hand between turns */
 export const TONGS_REST = 0.35
 /** how wide before the grab */
 export const TONGS_WIDE = 1
-/** the beats of a turn, as shares of the circle (0..1, its top, the turn, at 0.25): open from, wide by, shut by, let go from, settled by */
-export const TONGS_BEATS = { reach: 0.03, wide: 0.15, shut: 0.19, letGo: 0.38, settled: 0.6 }
+/** the beats of a turn, as shares of it (0..1, fireActs' flipAt: on it at 0.296, turned by 0.759): open from, wide by, shut by, let go from, settled by */
+export const TONGS_BEATS = { reach: 0.03, wide: 0.22, shut: 0.29, letGo: 0.759, settled: 1 }
 
 const ease = (k: number) => k * k * (3 - 2 * k)
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
 
-/** how open while turning things, at the 'tongs' beat's clock `t` (Boss's s.t) */
-export function tongsTurning(t: number): number {
-  const u = ((((t * 2.2) / (Math.PI * 2)) % 1) + 1) % 1
+/** how open while turning one over, `u` of the way through it */
+export function tongsTurning(u: number): number {
   const B = TONGS_BEATS
   if (u < B.reach) return TONGS_REST
   // (the wind-up: open wide, slowing into it)
@@ -33,9 +32,17 @@ export function tongsTurning(t: number): number {
   return TONGS_REST
 }
 
-/** how open they are in his hand: turning (`t`, the beat's clock), putting on or taking off (`carrying`: something in them), or standing by */
-export function tongsOpen(act: 'tongs' | 'hold' | 'idle', t: number, carrying: boolean): number {
-  if (act === 'tongs') return tongsTurning(t)
-  if (act === 'hold') return carrying ? 0 : 0.85
-  return TONGS_REST * 0.85
+/** when in the `clack` motion they're brought together (its keys are timed to them), how long before it they start to shut, and after it till
+ * they've sprung open again */
+export const CLACKS: readonly number[] = [0.3, 0.42, 0.6]
+const CLACK_IN = 0.045, CLACK_OUT = 0.06
+/** how open, `u` of the way through clacking them: opened up as they're brought up, together at each clack */
+export function tongsClack(u: number): number {
+  const up = ease(clamp01(u / 0.2)) * (1 - ease(clamp01((u - 0.72) / 0.28)))
+  let k = TONGS_REST + 0.3 * up
+  for (const at of CLACKS) k *= u <= at ? 1 - clamp01((u - at + CLACK_IN) / CLACK_IN) ** 2 : clamp01((u - at) / CLACK_OUT)
+  return k
 }
+
+/** how open they are in his hand: putting on or taking off (`carrying`: something in them), or standing by */
+export const tongsOpen = (holding: boolean, carrying: boolean): number => (holding ? (carrying ? 0 : 0.85) : TONGS_REST * 0.85)

@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { actAt, CHANNELS, easeOf, REACH, readMotion, sizeOf, stillActing, tidyTrack, trackAt, type Motion } from '@/game/staff/acting'
+import { actAt, CHANNELS, EASES, easeOf, REACH, readMotion, sizeOf, stillActing, tidyTrack, trackAt, type Motion } from '@/game/staff/acting'
 
 const flip: Motion = { s: 1, tracks: { nod: [{ t: 0, v: 0 }, { t: 0.3, v: -0.1 }, { t: 0.6, v: 0.3, e: 'snap' }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.5, v: 0.2 }, { t: 1, v: 0 }] } }
 const breathe: Motion = { s: 3, loop: true, tracks: { up: [{ t: 0.25, v: 0.02 }, { t: 0.75, v: -0.02 }] } }
@@ -43,13 +43,15 @@ feature('角色動作的表演層', () => {
     then('照時間排好、每個都在範圍內', () => { expect(w.keys.map((k) => k.t)).toEqual([0.2, 0.8, 1]); for (const k of w.keys) expect(Math.abs(k.v)).toBeLessThanOrEqual(REACH.nod) })
     and('看不懂的部分丟掉，壞掉的整份不收', () => { expect(Object.keys(w.m!.tracks)).toEqual(['nod']); expect(w.bad).toBeNull() })
   })
-  scenario('每種緩動都從頭走到尾', ({ given, when, then }) => {
-    given('五種緩動', () => {})
+  scenario('每種緩動都從頭走到尾', ({ given, when, then, and }) => {
+    given('六種緩動', () => {})
     when('看起點和終點', () => {})
     then('起點是 0、終點是 1；彈過頭的那種中間會超過 1', () => {
-      for (const e of ['soft', 'snap', 'over', 'even', 'hold'] as const) { expect(easeOf(e, 0)).toBe(0); expect(easeOf(e, 1)).toBe(1) }
+      for (const e of EASES) { expect(easeOf(e, 0)).toBe(0); expect(easeOf(e, 1)).toBe(1) }
       expect(Math.max(...Array.from({ length: 50 }, (_, i) => easeOf('over', i / 50)))).toBeGreaterThan(1.03)
-      expect(trackAt([], 0.5)).toBe(0); expect(CHANNELS.length).toBe(15)
+      expect(trackAt([], 0.5)).toBe(0); expect(CHANNELS.length).toBe(18)
     })
+    and('除了等速，每一種都從靜止開始動，第一格不會彈出去', () => { for (const e of EASES) if (e !== 'even') expect(easeOf(e, 0.05)).toBeLessThan(0.05) })
+    and('俐落的先快後慢，使勁的愈來愈快、到底才停', () => { expect(easeOf('snap', 0.5)).toBeGreaterThan(0.75); expect(easeOf('hit', 0.5)).toBeLessThan(0.3) })
   })
 })

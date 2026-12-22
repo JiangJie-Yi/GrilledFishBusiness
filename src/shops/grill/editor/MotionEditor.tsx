@@ -12,7 +12,7 @@ import { usePanelSound } from '@/ui/kit/uiSound'
 import { HISTORY, HOLD_C, keepChange, NEAR, PLAY, stepBack, withKey } from './motionPlayer'
 import { allChanges, type Rig } from './motionRigs'
 
-const EASE_NAMES: Record<Ease, [string, string, string]> = { soft: ['柔和', 'なめらか', 'Smooth'], snap: ['俐落', 'すばやく', 'Snappy'], over: ['彈過頭', '行き過ぎる', 'Overshoot'], even: ['等速', '一定', 'Steady'], hold: ['停住', '止める', 'Hold'] }
+const EASE_NAMES: Record<Ease, [string, string, string]> = { soft: ['柔和', 'なめらか', 'Smooth'], snap: ['俐落', 'すばやく', 'Snappy'], hit: ['使勁', '打ち込む', 'Hit'], over: ['彈過頭', '行き過ぎる', 'Overshoot'], even: ['等速', '一定', 'Steady'], hold: ['停住', '止める', 'Hold'] }
 /** a lane's height in px: a joint that isn't moved, one that is, the one being worked on; and how much a lane shows either way: a little over the most
  * its own curve goes to (never less than a tenth of the joint's reach), so a small move's seen as well as a big one */
 const BARE = 15, LANE = 28, WIDE = 72
@@ -49,7 +49,7 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
   /** (a lane shows as much as it did when its point was taken hold of, till it's let go of: fitted afresh as it's dragged, it'd slide away) */
   const [held, setHeld] = useState<{ c: Channel; span: number } | null>(null)
   const lanes = useRef<HTMLDivElement>(null)
-  const id = PLAY.id, m = rig.of(id), { reach } = rig
+  const id = PLAY.id, m = rig.of(id), old = rig.changed(id) ? null : rig.old(id), { reach } = rig
   const rows = rig.joints.flatMap((g) => g.rows)
   const name = (x: { zh: string; ja: string; en: string }) => tl(lang, x.zh, x.ja, x.en)
   const key: Key | undefined = picked ? m.tracks[picked.c]?.[picked.i] : undefined
@@ -133,7 +133,7 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
         <nav className="mo-list">
           {rig.groups.map((g) => (
             <div key={g.en}><h4>{name(g)}</h4>
-              {g.motions.map((x) => <button key={x.id} type="button" className={`${x.id === id ? 'is-on' : ''}${rig.changed(x.id) ? ' is-changed' : ''}`} aria-pressed={x.id === id} title={name(x)} onClick={() => choose(x.id)}><FitLine min={9}>{name(x)}</FitLine></button>)}
+              {g.motions.map((x) => <button key={x.id} type="button" className={`${x.id === id ? 'is-on' : ''}${rig.changed(x.id) ? ' is-changed' : rig.old(x.id) ? ' has-old' : ''}`} aria-pressed={x.id === id} title={rig.old(x.id) ? tl(lang, `${x.zh}（留著舊版的調整）`, `${x.ja}（前の版の調整あり）`, `${x.en} (earlier edit kept)`) : name(x)} onClick={() => choose(x.id)}><FitLine min={9}>{name(x)}</FitLine></button>)}
             </div>
           ))}
         </nav>
@@ -167,6 +167,12 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
               <em>{tl(lang, ...EASE_NAMES[key.e ?? 'soft'])}</em></>}
               <button type="button" className="char-btn" onClick={() => { put(change(picked.c, (k) => k.filter((_, j) => j !== picked.i))); setPicked(null) }}>{tl(lang, '刪掉這個點', 'この点を消す', 'Delete this point')}</button>
             </>
+          ) : old ? (
+            <div className="mo-old">
+              <p className="mo-how">{tl(lang, '你調過這個動作的舊版。店裡的動作重排過，時間對不上，所以先播新的；你調的還留著。', '前の版でこの動きを調整しています。店の動きを組み直してタイミングが合わないため、新しい方を再生しています。調整は残っています。',
+                'You changed an earlier version of this motion. The shop’s has been retimed since, so the new one plays. Yours is kept.')}</p>
+              <button type="button" className="char-btn" onClick={() => { put(old); setPicked(null) }}>{tl(lang, '改播我調的', '調整した方を使う', 'Play mine')}</button>
+            </div>
           ) : (
             <p className="mo-how">{tl(lang, '拖右邊人物身上的圓點，擺出這一刻的姿勢。也可以拖曲線上的點：左右是時間，上下是幅度。曲線上點兩下加一個點。', '右の人物の丸い点をドラッグして、この瞬間の姿勢を作ります。曲線の点もドラッグできます：左右が時間、上下が大きさ。曲線をダブルクリックで点を追加。',
               'Drag the dots on the figure at the right to pose this moment. Or drag a point on a curve: sideways for when, up and down for how much. Double-click a curve to add one.')}</p>

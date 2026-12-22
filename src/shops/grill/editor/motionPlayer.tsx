@@ -81,7 +81,7 @@ const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), RIGHT = new THREE.Vect
 
 /**
  * The points on the figure to take hold of it by, seen through it: a hand moved about, the body leant (sideways, forward) or pressed down and
- * drawn up (a customer's turned and lifted), a customer's head nodded and turned. Moved, the motion's stopped where it is, and what's moved gets a key there.
+ * drawn up (a customer's turned and lifted), the head nodded and turned. Moved, the motion's stopped where it is, and what's moved gets a key there.
  */
 export function PoseHolds({ root }: { root: React.RefObject<THREE.Object3D | null> }) {
   const dots = useRef<(THREE.Mesh | null)[]>([])
@@ -95,14 +95,14 @@ export function PoseHolds({ root }: { root: React.RefObject<THREE.Object3D | nul
     // (their own right hand's the one to their -x, whichever the figure's made calling it: motionRigs' Hold)
     const right = g.getObjectByName('handL') ?? g.getObjectByName('BossHandL'), left = g.getObjectByName('handR') ?? g.getObjectByName('BossHandR')
     if (!right || !left) return null
-    const head = g.getObjectByName('handR') ? g.getObjectByName('head') : undefined
+    const head = g.getObjectByName('head') ?? g.getObjectByName('BossHeadBone')
     return (parts.current = { of: g.children[0], right, left, head, cr: drawnCentre(g, right), cl: drawnCentre(g, left), ch: head ? drawnCentre(g, head) : new THREE.Vector3() })
   }
   useFrame(() => {
     const g = root.current, p = g && PLAY.on ? partsOf(g) : null
     dots.current.forEach((d, i) => {
       if (!d) return
-      const h = HOLDS[i], o = h === 'head' ? (PLAY.rig.key === 'guest' ? p?.head : undefined) : h === 'right' ? p?.right : h === 'left' ? p?.left : g
+      const h = HOLDS[i], o = h === 'head' ? p?.head : h === 'right' ? p?.right : h === 'left' ? p?.left : g
       d.visible = !!p && !!o && !PLAY.rig.fixed(PLAY.id, h)
       if (!p || !g || !o) return
       if (h === 'body') g.localToWorld(d.position.set(0, 0, 0)).setY(PLAY.rig.key === 'guest' ? 0.62 : 1.02)
@@ -138,7 +138,7 @@ export function PoseHolds({ root }: { root: React.RefObject<THREE.Object3D | nul
       P1.copy(from).addScaledVector(right, (m.clientX - x0) * perPx).addScaledVector(up, -(m.clientY - y0) * perPx)
       frame.updateWorldMatrix(true, false)
       const d = frame.worldToLocal(P1).sub(frame.worldToLocal(P0.copy(from)))
-      const to: [Channel, number][] = h === 'head' ? [['twist', at('twist') + d.x * 2.4], ['bend', at('bend') - d.y * 2.4]]
+      const to: [Channel, number][] = h === 'head' ? (guest ? [['twist', at('twist') + d.x * 2.4], ['bend', at('bend') - d.y * 2.4]] : [['ht', at('ht') + d.x * 2.4], ['hn', at('hn') - d.y * 2.4]])
         : h === 'body' ? (guest ? [['turn', at('turn') + d.x * 2.2], ['nod', at('nod') + d.z * 1.7], ['up', at('up') + d.y * 0.6]] : [['sway', at('sway') + d.x * 1.7], ['nod', at('nod') + d.z * 1.7], ['squash', at('squash') - d.y * 1.2]])
           : (([x, y, z]: readonly Channel[]) => [[x, at(x) + out * d.x], [y, at(y) + d.y], [z, at(z) + d.z]] as [Channel, number][])(rig.hands[h] === 'r' ? ['rx', 'ry', 'rz'] : ['lx', 'ly', 'lz'])
       now = was0

@@ -36,6 +36,7 @@ import { ALONG, COOK_NOTCH, FETCHER, FIRE_FLARE, FIRE_SHIFT, HELPER_OUT, LAY, OW
 import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { CHEF_CARRY, CHEF_TRIP } from '@/shops/grill/roasting/crew'
+import { CHEF_TURN } from '@/shops/grill/roasting/turnOver'
 import { CHEF_AT, NOTCH_STEP } from '@/shops/grill/roasting/kitchen'
 import { torchClick, torchRoar } from '@/shops/grill/sounds/torchSound'
 import { TORCH, TORCH_ALONG, TORCH_KEY } from './torchJob'
@@ -281,7 +282,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
         NOW.heat = heat.current ?? 0
         NOW.bed = fire.current ?? 0
         NOW.ownerHere = ownerHere
-        NOW.ownerFree = ownerHere && CHEF_CARRY.key === null && !OWNER_GRILL.fanning && now > OWNER_GRILL.fanUntil && now > OWNER_GRILL.dabUntil && now > OWNER_GRILL.pierceUntil + 300
+        NOW.ownerFree = ownerHere && CHEF_CARRY.key === null && CHEF_TURN.key === null && !OWNER_GRILL.fanning && now > OWNER_GRILL.fanUntil && now > OWNER_GRILL.dabUntil && now > OWNER_GRILL.pierceUntil + 300
         NOW.secondFree = !!sec && seenLately(CHEF_TRIP.seenAt) && CHEF_TRIP.phase === 'idle' && !FETCHER.busy && PLATER_OUT.id !== sec && HELPER_OUT.id !== sec
           && HELPER_OUT.queued === 0 && ON_DUTY.in.has(sec)
         const who = torchCall(NOW)

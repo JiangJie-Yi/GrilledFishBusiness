@@ -18,6 +18,15 @@ export const HEAD_BACK = 0.6
 export const far = (k: Exaggerated) => (k === 'hold' ? 1 : EXAGGERATE.all) * EXAGGERATE[k]
 
 /**
+ * How many at once, and how often (「同一時間全店最多兩三個人在演，不要此起彼落」): `most` of them at it at once in the whole shop, the customers, the staff
+ * and the owner together. The small things (a plate put down before one, how well they liked it, a grumble at the wait) only while fewer than `small` are
+ * at it, and a while after the last of anyone's began (`gap` s, at least and at most, another each time: at five every time, a busy evening had one of them
+ * cheer every five seconds on the dot, for minutes on end), or with it (two served at once cheer together, within `together` s); and at a plate put down,
+ * one who's cheered within `plate` s has a small hop and a glad face for it. Who's let on: game/staff/moodStage
+ */
+export const STAGE = { most: 3, small: 2, gap: [7, 14], together: 0.8, plate: 45 } as const
+
+/**
  * How a face is pulled, in degrees round the head (faceSheet draws in them), from the same face at rest.
  * `tilt` the brows' inner ends down (+, cross) or up (-, sad, worried); `lift` the whole brow up (+) or down over the eye; `close` the two of
  * them in toward each other; `thick` how many times as thick; `eye` how many times as wide and as tall; `mouth` its half width and its height
@@ -190,11 +199,13 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     round: 1,
   },
 }
-/** the wash each has over the head (sRGB), how much of it at most (over the brow; `low` of that at the chin): a cross head red all over, a sad one
- * a little violet over the brow (its tears, a light blue, are what's seen: on a blue face they were lost), a frightened one gone pale green-blue
- * from the top down (a manga's 青ざめる): two blues, those two were one from across the shop */
+/** the wash each has over the head (sRGB), how much of it at most (over the brow; `low` of that at the chin): a cross head flushed from the brow down,
+ * its skin's own at the chin, a sad one a little violet over the brow (its tears, a light blue, are what's seen: on a blue face they were lost), a
+ * frightened one gone pale green-blue from the top down (a manga's 青ざめる): two blues, those two were one from across the shop.
+ * Chosen by the yellow lamps of the evening, beside the fire (「夜裡黃燈下看一次，不要紅到像受傷」): the lamps take the green and the blue out of what's
+ * there, so a red with little of either (it was 0.86, 0.17, 0.1, two thirds of it at the chin) was a sunburn's all over, and the darker violet a bruise's */
 export const ACT_TINTS: Readonly<Partial<Record<ActMood, { c: readonly [number, number, number]; k: number; low: number }>>> = {
-  anger: { c: [0.86, 0.17, 0.1], k: 0.72, low: 0.62 },
-  sorrow: { c: [0.42, 0.48, 0.84], k: 0.44, low: 0.08 },
+  anger: { c: [0.93, 0.36, 0.26], k: 0.72, low: 0.5 },
+  sorrow: { c: [0.52, 0.58, 0.88], k: 0.38, low: 0.06 },
   panic: { c: [0.62, 0.86, 0.9], k: 0.82, low: 0.25 },
 }

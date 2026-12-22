@@ -453,6 +453,17 @@ function crossAt(o: Rod, x: number, z: number, dx: number, dz: number) {
   return w >= -end && w <= 1 + end ? t : null
 }
 
+/** the sticks somewhere under (or over) one at (x, z) lying along (dx, dz), in plan */
+function underAt(x: number, z: number, dx: number, dz: number, half: number, r: number, below: Lay[]) {
+  const near: Rod[] = []
+  for (const o of below) {
+    if (Math.hypot(o.x - x, o.z - z) > half + (o.half ?? STICK_HALF) + r + (o.r ?? STICK_R)) continue
+    const q = rodOf(o)
+    if (planGap(q, x, z, dx, dz, half - r) < r + q.r) near.push(q)
+  }
+  return near
+}
+
 /**
  * Where a stick laid at (x, z) pointing `yaw` (`half` its half length, `r` its radius) comes to rest on the salt and the sticks `below` it:
  * its middle's height and its slope. Along its length, the heights its middle line has to clear (over the salt, bedded in a little; over each
@@ -462,14 +473,7 @@ function crossAt(o: Rod, x: number, z: number, dx: number, dz: number) {
  * tilted stick's ends come in and its underside moves over), and raised by whatever still comes into its round.
  */
 export function lieAt(x: number, z: number, yaw: number, half: number, r: number, below: Lay[], lift = 0) {
-  const dx = Math.cos(yaw), dz = Math.sin(yaw), seg = half - r
-  // (those under it somewhere, in plan)
-  const near: Rod[] = []
-  for (const o of below) {
-    if (Math.hypot(o.x - x, o.z - z) > half + (o.half ?? STICK_HALF) + r + (o.r ?? STICK_R)) continue
-    const q = rodOf(o)
-    if (planGap(q, x, z, dx, dz, seg) < r + q.r) near.push(q)
-  }
+  const dx = Math.cos(yaw), dz = Math.sin(yaw), seg = half - r, near = underAt(x, z, dx, dz, half, r, below)
   const cross = near.map((o) => crossAt(o, x, z, dx, dz))
   let y = 0, m = 0
   for (let pass = 0; pass < 3; pass++) {
@@ -511,6 +515,70 @@ export function lieAt(x: number, z: number, yaw: number, half: number, r: number
     m = k / Math.sqrt(1 - k * k)
   }
   return { y: Math.max(y, clearAt(m, x, z, yaw, half, r, near, lift)), slope: m }
+}
+
+/** the least height a stick's middle can have as it's held over the bed (`l`: where, how it's turned and tipped), none of it in the sticks there or the
+ * salt */
+export function heightOver(l: Lay, others: Lay[], lift = 0) {
+  const half = l.half ?? STICK_HALF, r = l.r ?? STICK_R
+  return clearAt(l.slope, l.x, l.z, l.yaw, half, r, underAt(l.x, l.z, Math.cos(l.yaw), Math.sin(l.yaw), half, r, others), lift)
+}
+/** and the most: under the net, and under the trivet's ring where it goes in under that */
+function heightUnder(l: Lay, lift: number) {
+  const half = l.half ?? STICK_HALF, r = l.r ?? STICK_R, f = Math.hypot(1, l.slope), b = l.x * Math.cos(l.yaw) + l.z * Math.sin(l.yaw), h = b * b - l.x * l.x - l.z * l.z + RING_AT.r * RING_AT.r
+  let y = NET_Y - UNDER_NET - topOf(l) + l.y
+  if (h > 0) for (const t of [-b - Math.sqrt(h), Math.sqrt(h) - b]) if (Math.abs(t) * f < half) y = Math.min(y, RING_AT.y - r * f - t * l.slope)
+  return y + lift
+}
+/** the trivet's ring: how far out it is, its underside; how near the net's wires one going over the heap comes at the most */
+const RING_AT = { r: 0.292, y: 0.391 }, UNDER_NET = 0.004
+/** how a stick on its way over the heap may be tipped, either way */
+const TIPS = [-32, -24, -16, -8, 0, 8, 16, 24, 32].map((d) => Math.tan((d * Math.PI) / 180))
+/** how many steps a way over the heap's told in */
+const WAY = 16
+/**
+ * A stick let go of short of its place (item 1832: the irons reach no further in) goes on there over the heap, not through it: its way, evenly along it
+ * from how it's let go of (`from`) to how it lies (`to`). Tipped, a step at a time, as goes in best between what lies there and the net with its trivet
+ * (of all the ways to tip it on its way, the one with the least in either, then the least tipping to and fro), falling as it goes, up on what's in its
+ * way, smoothly
+ */
+export function wayOver(from: Lay, to: Lay, others: Lay[], lift = 0): Lay[] {
+  const turn = Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw))
+  // (it slows as it goes along: Roasting's layOn)
+  const fall = (i: number) => from.y + (to.y - from.y) * (1 - Math.sqrt(1 - i / WAY)) ** 2
+  const at = (i: number, slope: number): Lay => ({ ...to, x: from.x + ((to.x - from.x) * i) / WAY, z: from.z + ((to.z - from.z) * i) / WAY, yaw: from.yaw + (turn * i) / WAY, slope })
+  // (where there's no room for it between: half in what's under it, half in what's over it)
+  const fit = (l: Lay, i: number) => { const low = heightOver(l, others, lift), high = heightUnder(l, lift); return low > high ? Math.min((low + high) / 2, NET_Y + lift - UNDER_NET - topOf(l) + l.y) : Math.min(high, Math.max(fall(i), low)) }
+  // (the cheapest way to each tilt of each step from how it's let go of; then back from how it lies)
+  let was = [{ slope: from.slope, y: from.y, cost: 0, by: -1 }]
+  const steps = [was]
+  for (let i = 1; i <= WAY; i++) {
+    const now = (i === WAY ? [to.slope] : TIPS).map((slope) => {
+      const l = at(i, slope), low = heightOver(l, others, lift), y = i === WAY ? to.y : Math.min(heightUnder(l, lift), Math.max(fall(i), low)), into = i === WAY ? 0 : Math.max(0, low - y)
+      let cost = Infinity, by = 0
+      was.forEach((p, k) => { const c = p.cost + 0.05 * Math.abs(Math.atan(slope) - Math.atan(p.slope)) + 0.3 * Math.abs(y - p.y); if (c < cost) { cost = c; by = k } })
+      return { slope, y, cost: cost + 10 * into, by }
+    })
+    steps.push(now); was = now
+  }
+  const tips: number[] = []
+  for (let i = WAY, k = 0; i >= 0; i--) { const s = steps[i][k]; tips[i] = s.slope; k = s.by }
+  for (let n = 0; n < 2; n++) for (let i = 1, p = tips[0]; i < WAY; i++) { const m = tips[i]; tips[i] = (p + 2 * m + tips[i + 1]) / 4; p = m }
+  // (told twice as finely)
+  const out = Array.from({ length: 2 * WAY + 1 }, (_, n) => {
+    const i = n / 2, l = at(i, n % 2 ? (tips[i - 0.5] + tips[i + 0.5]) / 2 : tips[i])
+    l.y = i === 0 ? from.y : i === WAY ? to.y : fit(l, i)
+    return l
+  })
+  for (let n = 0; n < 4; n++) for (let i = 1; i < 2 * WAY; i++) out[i].y = Math.max(out[i].y, Math.min(heightUnder(out[i], lift), (out[i - 1].y + out[i + 1].y) / 2))
+  return out
+}
+/** how it is `k` of the way along that (into `out`) */
+export function alongWay(way: Lay[], k: number, out: Lay) {
+  const n = way.length - 1, i = Math.min(n - 1, Math.floor(k * n)), f = k * n - i, a = way[i], b = way[i + 1]
+  out.x = a.x + (b.x - a.x) * f; out.y = a.y + (b.y - a.y) * f; out.z = a.z + (b.z - a.z) * f
+  out.yaw = a.yaw + (b.yaw - a.yaw) * f; out.slope = a.slope + (b.slope - a.slope) * f
+  return out
 }
 
 /** where along a stick (from its middle, either way) it's held: where it lies on the salt (within `tol`), and where it crosses over each

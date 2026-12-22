@@ -20,7 +20,7 @@ import { CLOSE_PACE, bagGoesOut, bagWaits } from '@/game/service/closing'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
-import { LATE_IN, LODGERS, SHOP, STAFF_SAY, clockIn, comeInNow } from '@/game/world/shopState'
+import { LATE_IN, LODGERS, SHOP, STAFF_SAY, clockIn, comeInNow, goneHome } from '@/game/world/shopState'
 import { newRoll } from '@/game/guests/restroom'
 import { bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorAt, doorOutOf, pathLength, seatsOf, type Counter, genkanY, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps, orderCase } from '@/game/stock/drinkStock'
@@ -1797,6 +1797,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // and 200 s, four and nearly seven of the shop's hours at ×2))
       // (item 1469: and as his shift ends under the auto-run (`who.off`: game/staff/shifts' autoWants), a bag out of the bins as he goes, as at
       // the closing: the rest of the night without him)
+      // (item 1842: home already, the shop just shut: not back at his place till the redraw takes him off)
+      if (!who.off && goneHome(who.id)) { o.visible = false; STORE_PASS.clear = STORE_PASS.stay = true; return }
       // (item 1842: with the shop shut, as soon as nobody's eating at the bar any more (closing's bagGoesOut), and a step short of the bins he waits for what's left on the last plates (below):
       // once the shop was empty and all of the bar done, he was an hour and a quarter at it after the last customer, the rest of them gone home. Not out with it before they're in: what the last
       // tables leave would lie in the food bin till the next night (item 1553))

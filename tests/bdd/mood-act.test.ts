@@ -1,7 +1,7 @@
 import { afterEach, expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ACT_CHANNELS, ACT_MOODS, EXAGGERATE, FACE_FORMS, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, beginAct, endAct, faceAt, holdOf, inS, newAct, offFrom, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
+import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, EXAGGERATE, FACE_FORMS, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActMood, type ActPose } from '@/data/moodActs'
+import { actS, beginAct, betterBy, endAct, faceAt, goesOver, holdOf, inS, missedBy, newAct, offFrom, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
 
 afterEach(() => { Object.assign(EXAGGERATE, { all: 1, face: 1, body: 1, tint: 1, hold: 1 }) })
 
@@ -87,6 +87,18 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
     })
   })
 
+  scenario('臉漲紅、發青是臉色，不是受傷（在夜裡的黃燈下、爐火旁挑的）', ({ given, then, and }) => {
+    given('三種膚色，演到最大的時候', (w) => {
+      w.skins = [[0.98, 0.86, 0.72], [0.9, 0.7, 0.54], [0.72, 0.5, 0.36]]
+      w.on = (m: ActMood, skin: number[], chin = false) => { const t = ACT_TINTS[m]!, k = t.k * (chin ? t.low : 1); return skin.map((c, i) => c + (t.c[i] - c) * k) }
+      w.light = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    })
+    then('生氣是漲紅：額頭的綠還留著紅的四成五以上（再少就像曬傷）', (w) => { for (const s of w.skins) { const c = w.on('anger', s); expect(c[1] / c[0]).toBeGreaterThan(0.45); expect(c[1] / c[0]).toBeLessThan((s[1] / s[0]) * 0.75) } })
+    and('下巴看得出原本的膚色', (w) => { expect(ACT_TINTS.anger!.low).toBeLessThanOrEqual(0.5); for (const s of w.skins) expect(w.on('anger', s, true)[1] / s[1]).toBeGreaterThan(0.78) })
+    and('難過只在額頭淡淡一層，不會暗下去（暗的紫像瘀青）', (w) => { for (const s of w.skins) { expect(w.light(w.on('sorrow', s)) / w.light(s)).toBeGreaterThan(0.85); expect(w.on('sorrow', s, true)[2] - s[2]).toBeLessThan(0.03) } })
+    and('店主要再誇張，整體調大也不會更紅', () => { const s = newAct(), p = restPose(); EXAGGERATE.all = 1.6; beginAct(s, 'anger', 0); poseAt(s, inS('anger') + 0.3, p); expect(p.tint).toBe(1) })
+  })
+
   scenario('不會整間店一直在演', ({ given, then, and }) => {
     given('一個人連續 30 秒都在慌', (w) => { w.long = run(30, () => 'panic') })
     then('只在剛開始的時候演一次，最多撐到上限，之後就回去做事', (w) => {
@@ -112,6 +124,11 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
     })
   })
 
+  scenario('心情斷了一下，收到一半又來：照樣收完，不會倒回去再演', ({ given, when, then }) => {
+    given('慌張一下就過去的人，正要收', (w) => { const s = newAct(); beginAct(s, 'panic', 0); w.end = actS(s); w.back = w.end - outS('panic') * 0.7 })
+    when('這時又慌張起來', (w) => { w.m = run(8, (t) => (t < 1 || t >= w.back ? 'panic' : null)) })
+    then('在原本的時間收完', (w) => { const on = w.m.filter((x: Frame) => x.on); expect(on[on.length - 1].t).toBeLessThan(w.end + 0.02); expect(starts(w.m)).toEqual([0]) })
+  })
   scenario('有事要做就先收起來', ({ given, then }) => {
     given('生氣到一半，被叫去做事', (w) => { const s = newAct(); beginAct(s, 'anger', 0); w.before = actS(s); endAct(s, 1); w.after = actS(s) })
     then('馬上開始收，不用等停完', (w) => { expect(w.after).toBeLessThan(w.before); expect(w.after).toBeCloseTo(1 + outS('anger'), 5) })
@@ -142,18 +159,48 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
       expect(left(Math.PI, 0, 'anger')).toBeLessThan(55)
       expect(left(2.4, 0, 'anger')).toBeLessThan(40)
     })
-    and('邊演邊走，鏡頭從背後繞到另一邊：正背後附近不會左右換來換去，繞過去了才改從另一邊肩膀看，走幾圈都不會越轉越多', () => {
-      let off = 0, swaps = 0
-      for (let i = 0; i <= 720; i++) {
-        const was = off, a = (i / 360) * 2 * Math.PI
-        off = offFrom(Math.atan2(Math.sin(a), Math.cos(a)), was)
-        expect(Math.abs(off)).toBeLessThan(Math.PI + 0.3)
-        expect(Math.cos(off)).toBeCloseTo(Math.cos(a), 6)
-        if (Math.abs(off - was) > 1) swaps++
+    and('邊演邊走，鏡頭從背後繞到另一邊：正背後附近不會左右換來換去，從另一邊肩膀看得清楚多了才改，走幾圈都不會越轉越多', () => {
+      for (const m of ACT_MOODS) for (const spin of [0, TO_SIGHT.seat, TO_SIGHT.stand]) for (const per of [4, 12]) {
+        // (once round them in `per` seconds, twice)
+        let off = 0, swaps = 0, missed = 0
+        for (let i = 0; i <= per * 60 * 2; i++) {
+          const a = (i / (per * 60)) * 2 * Math.PI
+          off = offFrom(Math.atan2(Math.sin(a), Math.cos(a)), off)
+          missed = missedBy(missed, off, spin, m, 1 / 60)
+          if (goesOver(missed, off, spin, m, 9)) {
+            const was = left(off, spin, m)
+            off -= Math.sign(off) * 2 * Math.PI
+            missed = 0
+            swaps++
+            // (over that one, not back again at once)
+            expect(betterBy(off, spin, m)).toBe(0)
+            expect(left(off, spin, m)).toBeLessThan(was)
+          }
+          expect(Math.abs(off)).toBeLessThan(2 * Math.PI)
+          expect(Math.cos(off)).toBeCloseTo(Math.cos(a), 6)
+        }
+        expect(swaps).toBe(2)
+        off = 3; missed = 0
+        for (let i = 0; i < 300; i++) { off = offFrom(i % 2 ? -3.1 : 3.1, off); missed = missedBy(missed, off, spin, m, 1 / 60); expect(off).toBeGreaterThan(0); expect(missed).toBeLessThan(0.01) }
       }
-      expect(swaps).toBe(2)
-      off = 3
-      for (let i = 0; i < 60; i++) { off = offFrom(i % 2 ? -3.1 : 3.1, off); expect(off).toBeGreaterThan(0) }
+    })
+    and('回到自己的位置轉個身，背後的鏡頭跑到另一邊 40 度：手上沒事的不換肩膀，身體多跟一點就看得到臉；在走路、做事的才換', () => {
+      const off = (Math.PI * 220) / 180
+      expect(betterBy(off, TO_SIGHT.stand, 'joy')).toBe(0)
+      expect(left(off, TO_SIGHT.stand)).toBeLessThan(40)
+      expect(betterBy(off, 0, 'joy')).toBeGreaterThan(0.8)
+      expect(betterBy(-off, 0, 'joy')).toBe(betterBy(off, 0, 'joy'))
+    })
+    /** how long till they look round by the other shoulder (s), turned `deg` past at once; `left` of the act to go */
+    const wait = (deg: number, spin: number, left: number) => { let t = 0; for (let missed = 0, off = (Math.PI * deg) / 180; t < left; t += 1 / 60) { missed = missedBy(missed, off, spin, 'joy', 1 / 60); if (goesOver(missed, off, spin, 'joy', left - t)) return t } return null }
+    and('朝前面就比較看得到臉的，馬上換；鏡頭還在背後的，等快一秒（大多已經走回位置，身體能跟著轉，不用換）', () => {
+      for (const deg of [255, 290, 340, -290]) { expect(wait(deg, 0, 3)).not.toBeNull(); expect(wait(deg, 0, 3)).toBeLessThan(0.12) }
+      expect(wait(310, TO_SIGHT.stand, 3)).toBeLessThan(0.15)
+      for (const deg of [226, -226]) { expect(wait(deg, 0, 3)).toBeGreaterThan(0.7); expect(wait(deg, 0, 3)).toBeLessThan(1) }
+    })
+    and('快演完了：鏡頭還在背後的不換，照樣看過肩膀；朝前面就看得到臉的照換', () => {
+      expect(wait(226, 0, 1.1)).toBeNull(); expect(wait(-226, 0, 1.1)).toBeNull()
+      expect(wait(300, 0, 1.1)).toBeLessThan(0.12)
     })
     and('彈出來的時候已經轉好，收回時轉回原來的方向，沒有跳格', () => {
       for (const m of ACT_MOODS) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FLIP_S } from '@/game/staff/fireActs'
 import { tipOver } from '@/shops/grill/bar'
 import { PLATE_MIDDLE, readyFoodAt } from './barPlaces'
 
@@ -13,7 +14,7 @@ export const baseName = (name: string) => name.replace(/\d+$/, '')
  * first: that side cooks SIDE_LEAD faster than the piece as a whole and the other as much slower (some 1.4 to 0.6); the cook turns it on
  * its stick at TURN_AT of its time (TURN_S the turn), the other side then the faster, the two even as it's done. Left unturned it would
  * be charring one side with the other still pale */
-export const SIDE_LEAD = 0.38, TURN_AT = 0.5, TURN_S = 0.5
+export const SIDE_LEAD = 0.38, TURN_AT = 0.5, TURN_S = FLIP_S.twist
 export const STICK_AXIS = new THREE.Vector3(1, 0, 0)
 /** (scratch) the way to the fire in a piece's own frame, its turn undone, its turn on its stick */
 export const FIRE_SIDE = new THREE.Vector3(), FIRE_INV = new THREE.Quaternion(), STICK_TURN = new THREE.Quaternion()
