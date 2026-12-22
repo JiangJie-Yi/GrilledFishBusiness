@@ -7,9 +7,6 @@ import { RICE_BEATS, SOUP_BEATS, beatsLength } from '@/game/kitchen/sides'
 
 // (item 1524: the people's and the staff's scales are in fixedSizes, which imports nothing; handed on from here as they were)
 export { OWNER_IN_STAFF, PEOPLE_SCALE, STAFF_SCALE }
-/** the rice ball in the third cook's hands (item 129): a squashed icosphere (no pole), and a band of nori round its foot */
-export const BALL_GEO = new THREE.IcosahedronGeometry(0.03, 1).scale(1, 0.95, 0.68)
-export const BALL_NORI_GEO = new THREE.BoxGeometry(0.034, 0.022, 0.044)
 export const OWNER_HAND = new THREE.Vector3()
 /** the sake station's pour as it's drawn this frame (item 177): the bottle and the tokkuri's poses, and the pourer's hands in the world (on
  * while the pour's on); where the tokkuri's server holds their tray, and the way they face */

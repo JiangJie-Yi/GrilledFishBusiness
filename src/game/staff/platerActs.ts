@@ -5,6 +5,7 @@
 // made a frame.
 import type { Cookware } from '@/data/kitchenDishes'
 import { POUR_S, POUR_TOTAL } from '@/game/kitchen/sakePour'
+import { SHAPE_EACH } from '@/game/kitchen/rice'
 import { RICE_BEATS, SOUP_BEATS, type Beats } from '@/game/kitchen/sides'
 import { FINISH_S, LOAD_S } from '@/game/kitchen/station'
 import { trackAt, type Track } from './acting'
@@ -262,6 +263,8 @@ const SOUP = beatsOf(SOUP_BEATS, { bowl: ['take', 0.5], ladle: ['take', 0.4], di
 const SAKE: readonly Beat[] = [[0, POUR_S.jug, 'plate', 0.6], [POUR_S.jug, POUR_TOTAL - POUR_S.cup, 'pour', 0.9], [POUR_TOTAL - POUR_S.cup, POUR_TOTAL, 'plate', 0.5]]
 /** (a takeaway's clamshell set down open and the dish laid in, its lid swung over, its tab pressed in (kitchen/PulpBoxes' beats)) */
 const PULP: readonly Beat[] = [[0, 1.1, 'plate', 0.7], [1.1, 1.62, 'take', 0.4], [1.62, 2.06, 'press', 0.8]]
+/** (a rice ball, of the time it takes: his hand in the water, the motion's three presses as riceBall has them, the nori clapped on, down on the tray) */
+const BALL: readonly Beat[] = [[0, 0.18, 'take', 0.5], [0.255, 0.645, 'shape', 1], [0.645, 0.77, 'press', 0.6], [0.77, 1.1, 'plate', 0.6]]
 
 const say = (o: Said, id: CrewMotionId, t: number, amp = 1): Said => { o.id = id; o.t = t; o.amp = amp; o.free = 0; o.freeL = 0; o.side = 1; return o }
 const sayBeat = (o: Said, l: readonly Beat[], t: number): Said | null => {
@@ -273,8 +276,8 @@ const taking = (o: Said, t: number, on: number, lead: number, amp = 1) => (t < -
 /** and set down, the `plate` motion's (its 0.5) */
 const putting = (o: Said, t: number, on: number, lead: number, amp = 1) => (t < -lead ? null : say(o, 'plate', Math.min(1, (0.5 * (t + lead)) / (on + lead)), amp))
 
-/** which motion goes over him and how far on in it, into `out`; null for none of a job's own (on his way, back at his place, ringing up, shaping a rice ball and
- * scrubbing the skewers: crewActs has those) */
+/** which motion goes over him and how far on in it, into `out`; null for none of a job's own (on his way, back at his place, ringing up, scrubbing the skewers:
+ * crewActs has those) */
 export function platerSays(n: PlaterNow, out: Said): Said | null {
   const { phase, t, of } = n
   switch (phase) {
@@ -300,6 +303,7 @@ export function platerSays(n: PlaterNow, out: Said): Said | null {
     case 'soupBowl': return sayBeat(out, SOUP, t)
     case 'pourSake': return sayBeat(out, SAKE, t)
     case 'pulpPack': return sayBeat(out, PULP, t)
+    case 'shape': return sayBeat(out, BALL, t / SHAPE_EACH)
     case 'cookStation': return atStation(n.ware, t, of, out)
     case 'prepCut': {
       if (!n.prep) return null

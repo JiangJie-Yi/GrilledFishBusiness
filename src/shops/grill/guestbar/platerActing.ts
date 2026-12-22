@@ -1,5 +1,5 @@
 // The third cook's hands at his jobs off the fire, and what's in them (item 1829, the owner's 「優化現有的角色動作。目前的動作太過拘束、死板，尤其是正在燒烤的時候」):
-// on the board with the knife and what he cuts there for the fryer, at the pans' handles and the fryer's basket's with the long chopsticks in the other, under the dish
+// on the board with the knife and what he cuts there for the fryer, round a rice ball for the tray, at the pans' handles and the fryer's basket's with the long chopsticks in the other, under the dish
 // he's made out to the serving counter and down on it, round the plates off a rack's pile into his arms and down on the stack. When each comes is game/staff/platerActs'
 // and prepWork's; where the pans are kitchen/stoveMoves'; here where all of it is this frame, worked out in his own frame from where he stands and where the shop has the
 // pans, the piles and the counters, his hands on it exactly: what's in them is drawn from the same (GuestBar3D: his stack, his dishes; what's on the board, his figure).
@@ -11,10 +11,12 @@ import type { Said } from '@/game/staff/crewActs'
 import { boardOut, boardRound, dishApart, DISH_DOWN_S, DISH_NEXT_S, dishUp, downWith, handAt, HANDS, newShift, newSticks, platerBendsAt, PLATES, platerSays, roundShelf, SHIFT_S, sticksAt, sticksSeen, upWith,
   type HandAt, type PlaterNow, type Shift, type Ware } from '@/game/staff/platerActs'
 import { newPrep, planPrep, prepAt, prepCarried, PREP_OF, prepTipped, TIPPED, type PrepKind, type PrepPart } from '@/game/staff/prepWork'
+import { BALL_AT, ballAt, newBall } from '@/game/staff/riceBall'
 import type { Cookware } from '@/data/kitchenDishes'
+import { SHAPE_EACH } from '@/game/kitchen/rice'
 import { prepSeconds } from '@/game/kitchen/station'
 import { lowToBring, platesToBring } from '@/game/service/plates'
-import { cookingAt, LOW_RACK, PLATE_RACK, PLATING } from '@/shops/grill/bar'
+import { cookingAt, LOW_RACK, ONIGIRI_TRAY, PLATE_RACK, PLATING } from '@/shops/grill/bar'
 import { KNIFE_PITCH } from '@/scene/people/cooksKnife'
 import { STICKS_LONG } from '@/scene/people/cookingSticks'
 import { LOW_EDGE, lowPileOf, PER_RACK, pileOf, RACK_PLATES } from '@/shops/grill/kitchen/PlateRack'
@@ -306,6 +308,8 @@ const PREP = newPrep(), KNIFE = { k: 0, down: 0, yaw: 0, roll: 0, low: 0 }
 let made: { job: PlaterJob; kind: PrepKind; n: number; plan: PrepPart[] } | null = null
 /** the frame he stands in square to the board (prepWork's), in the frame of the place he stands at (Decor's prep-front: +z out from the counter) */
 const SQUARE = new THREE.Matrix4().makeRotationY(Math.PI).scale(V.setScalar(2 * STAFF_SCALE))
+/** out of it into the frame of a thing on the counter, and back; a thing's own way toward the back of the counter */
+const FROM_SQUARE = new THREE.Matrix4(), TO_SQUARE = new THREE.Matrix4(), BACKWARD = new THREE.Vector3(0, 0, -1)
 /** a place of PREP's out of that frame (AT) into his own */
 const turned = (p: { x: number; y: number; z: number }) => { V.set(p.x, p.y, p.z).applyMatrix4(AT); p.x = V.x; p.y = V.y; p.z = V.z }
 /** his hands where PREP has them, and what's in them and on the board */
@@ -354,6 +358,61 @@ function tipping(t: number, there: boolean, ud: Record<string, unknown>) {
     PREP.right.x = R.x; PREP.right.y = R.y; PREP.right.z = R.z
   } else prepCarried(made.kind, made.n, PREP)
   atIt(ud, null)
+}
+
+// ---- a rice ball for the counter's tray (game/staff/riceBall)
+
+/** the tray's three, the counter's own (Decor's PrepCounter shows as many as there are on it); the one in his hands: which, where it stands on the tray, its middle in its own
+ * frame, with its nori on */
+const DONE = ['PrepDone0', 'PrepDone1', 'PrepDone2'] as const
+const BALL = newBall(), HELD = { o: null as THREE.Mesh | null, nth: -1, at: new THREE.Vector3(), mid: new THREE.Vector3(), nori: true }
+/** the last of its shape, and of its line's, is the nori: ten triangles' corners (blender/warmer.py joins it on after the rice) */
+const NORI = 30
+const dressed = (o: THREE.Object3D, nori: boolean) => {
+  const g = (o as THREE.Mesh).geometry
+  g?.setDrawRange(0, nori ? Infinity : (g.index ?? g.attributes.position).count - NORI)
+  for (let i = 0; i < o.children.length; i++) dressed(o.children[i], nori)
+}
+/** none in his hands: back where it stands on the tray, seen if it's one of those there */
+function letGo() {
+  const { o } = HELD
+  if (!o) return
+  o.position.copy(HELD.at)
+  o.quaternion.identity()
+  o.scale.setScalar(1)
+  o.visible = HELD.nth < ONIGIRI_TRAY.n
+  if (!HELD.nori) dressed(o, true)
+  HELD.o = null
+}
+/** shaping one at the board, `t` s in: the tray's next one is what's in his hands. False with none to be had, or not turned to the counter yet */
+function shaping(t: number, shop: PlaterShop, ud: Record<string, unknown>): boolean {
+  const m = shop.mark('prep-front'), u = t / SHAPE_EACH
+  // (which: the next there's a place for, the count gone down since he began (the second cook's been at them); the one he has once he's off to the tray with it)
+  const nth = HELD.o && u > BALL_AT.off ? HELD.nth : ONIGIRI_TRAY.n, o = nth < DONE.length ? shop.mark(DONE[nth]) as THREE.Mesh | null | undefined : null
+  if (!m || !o?.parent) return false
+  AT.multiplyMatrices(OWN, m.matrixWorld).multiply(SQUARE)
+  if (!before(V.set(0, 0, 0.4).applyMatrix4(AT))) return false
+  if (HELD.o !== o) {
+    letGo()
+    const b = o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox!)
+    HELD.o = o; HELD.nth = nth; HELD.nori = true
+    HELD.at.copy(o.position)
+    b.getCenter(HELD.mid)
+  }
+  // (its place on the tray, and its middle in his hands, between the counter's frame and his square to it)
+  FROM_SQUARE.copy(o.parent.matrixWorld).invert().multiply(m.matrixWorld).multiply(SQUARE)
+  ballAt(u, V.copy(HELD.at).add(HELD.mid).applyMatrix4(TO_SQUARE.copy(FROM_SQUARE).invert()), BALL)
+  P.copy(BALL.ball).applyMatrix4(FROM_SQUARE)
+  // (rolled over before him: his back is the counter's front)
+  o.quaternion.setFromAxisAngle(BACKWARD, BALL.roll)
+  o.scale.setScalar(Math.max(BALL.k, 1e-3))
+  o.position.copy(P).sub(W.copy(HELD.mid).multiplyScalar(o.scale.x).applyQuaternion(o.quaternion))
+  o.visible = BALL.k > 0.01
+  if (HELD.nori !== BALL.nori) dressed(o, HELD.nori = BALL.nori)
+  R.copy(BALL.right).applyMatrix4(AT)
+  L.copy(BALL.left).applyMatrix4(AT)
+  ud.look = SEEN.copy(BALL.ball).applyMatrix4(AT).applyMatrix4(TO_WORLD)
+  return true
 }
 
 // ---- what he makes at the board: put together there, onto its plate in his left hand
@@ -512,6 +571,7 @@ export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun
   shown = 0
   NOW.prep = null
   if (lying) lying.visible = true
+  if (phase !== 'shape') letGo()
   if (!j) { of1 = made = null; portions = 0 }
   if (phase === 'idle' || phase === 'coal' || ud.pin) { if (shop.stack) shop.stack.visible = false; return }
   o.updateWorldMatrix(true, false)
@@ -539,7 +599,9 @@ export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun
       if (hands) L.copy(H)
       hands = ud.carry = true
     } else if (phase === 'dishPut') hands = setting(pl, j, ware, dt, shop)
-  }
+  } else if (phase === 'shape') hands = shaping(t, shop, ud)
+  // (his hands out as he comes up to it, one to the water)
+  else if (phase === 'toShape' && NOW.near < PLATES.lead && shaping(0, shop, ud)) { hands = true; letGo() }
   if (hands) {
     HANDS_AT.left.copy(R).applyMatrix4(TO_WORLD)
     HANDS_AT.right.copy(L).applyMatrix4(TO_WORLD)

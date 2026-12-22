@@ -61,6 +61,20 @@ describe('備料檯上的東西不擋三廚切菜（第 1829 項）', () => {
   it('讀得到檯上的東西：飯糰、竹盤、手水碗都在', () => {
     for (const n of ['onigiri0', 'onigiri1', 'trayfloor', 'bowl', 'towel', 'sasa0']) expect(things.some((t) => t.name === n), n).toBe(true)
   })
+  // (the third cook shapes the tray's own next one: guestbar/platerActing shows it without its nori till that's on)
+  it('竹盤上的三顆飯糰在他放下去的地方，海苔是每顆最後的十個三角面', () => {
+    const b = readFileSync('public/models/prepCounter.glb'), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString('utf8')), at = 28 + n
+    for (let k = 0; k < 3; k++) {
+      const box = things.find((t) => t.name === `PrepDone${k}`)!.box, mid = box.getCenter(new THREE.Vector3())
+      expect(mid.distanceTo(new THREE.Vector3(-0.2188, 0.6439, 0.5835 - 0.0912 * k)), `第 ${k + 1} 顆`).toBeLessThan(0.002)
+      const [p] = j.meshes[j.nodes.find((q: { name: string }) => q.name === `PrepDone${k}`).mesh].primitives, a = j.accessors[p.indices], v = j.bufferViews[a.bufferView]
+      expect(a.componentType).toBe(5123)
+      const corner = Array.from({ length: a.count }, (_, i) => b.readUInt16LE(at + (v.byteOffset ?? 0) + (a.byteOffset ?? 0) + 2 * i)), rice = new Set(corner.slice(0, -30))
+      expect(corner.length).toBeGreaterThan(200)
+      expect(corner.slice(-30).filter((i) => rice.has(i)), `第 ${k + 1} 顆`).toEqual([])
+      expect(new Set(corner.slice(-30)).size).toBe(20)
+    }
+  })
   it('刀從拿起來到放回去，都不碰檯上的東西', () => {
     const p = new THREE.Vector3(), hits = new Set<string>()
     run((tag, _, __, blade) => { if (blade) for (const v of knife) { p.copy(v).applyMatrix4(blade); for (const t of things) if (off(p, t) <= 0) hits.add(`${t.name} ${tag.split(' ').slice(0, 3).join(' ')}`) } })

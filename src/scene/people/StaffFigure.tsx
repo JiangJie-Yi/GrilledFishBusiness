@@ -335,10 +335,6 @@ const EMOTE_SCALE = new THREE.Vector3()
 const LOOK_AT = new THREE.Vector3(), CHIN_L = new THREE.Vector3(), CHIN_R = new THREE.Vector3(), KEPT = new THREE.Matrix4(), UNDO = new THREE.Matrix4(), KEPT_P = new THREE.Vector3()
 /** (item 1829) ... and out of the frame they stand in into their body's, for a hand on its way back from a reach */
 const LET_GO = new THREE.Matrix4()
-/** the hands shaping a rice ball at the rice-ball counter: out over its board (GuestBar3D holds the ball between them, from the same reach) */
-// (the counter's top is up at the chest: the board's at 0.98 of a figure's height units, a step out before them. Item 1085: the counter
-// lowered 0.244 (bar.ts's WORK_TOP), the hands as much lower in the figure's frame (the plater 1.645 to a unit): 0.96 they were)
-export const SHAPE_HAND = { y: 0.812, z: 0.55 }
 /** a handheld game (the owner's: what one of the staff slacking has out, their thumbs at it): a dark body with its screen lit, a red grip on its
  * left and a blue one on its right, made once (its colours in its points, one draw), in the figure's frame where it's held up before the
  * chest, its screen tipped up toward the face (the owner's, 2026-11-10: it was held down at the belly, its screen to the ceiling, and they
@@ -1531,7 +1527,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (fig.head) { fig.head.rotation.set(0, 0, 0); fig.head.position.set(0, fig.head.userData.at as number, 0); if (showing) layHead(A.p, fig.head, HEAD_PIVOT) }
     // (items 1828, 1829, the owner's 「優化現有的角色動作。目前的動作太過拘束、死板」: what their work has of their body, laid over all of that: the editor's, else the
     // motion for what they're at (crewActing). Here, before a place in the world is taken into their own frame for a hand: laid on after, it took the
-    // hands off what they're at. Nodded about the waist, as their work's lean is; their round foot kept out of the floor as they go over)
+    // hands off what they're at. Nodded about where their work's lean bends them; their round foot kept out of the floor as they go over)
     const K = (actS.current ??= newCrewActing(seed)), N = K.now
     N.said = job?.act ?? null
     N.off = !cook || viewer || offDuty || asleep || nap !== 'awake' || slack || faceOnly || satK > 0 || stooped || down > 0.02 || !!job0?.onStair || !!job?.stretch || !!job?.broom || !!job?.mop
@@ -1543,7 +1539,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (act) {
       const b = fig.body, was = footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y)
       layTrunkActing(act, b)
-      b.position.z -= LEAN_WAIST * own * Math.sin(Math.max(0, act.nod))
+      b.position.z -= (job?.leanAt ?? LEAN_WAIST) * own * Math.sin(Math.max(0, act.nod))
       b.position.y += Math.max(0, footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y) - was)
       if (job) { job.tilt = (job.tilt ?? 0) + act.nod; job.rock = (job.rock ?? 0) - act.sway }
       if (!acting) {
@@ -1775,9 +1771,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         hand.rotation.x = -0.9
       }
       if (job?.shape !== undefined) {
-        // (shaping a rice ball at the counter (item 129): the hands cupped round it out over the board, the right on top pressing down on it and
-        // the left under it, coming together and easing apart three times over, the ball turned a little each time)
-        const k = job.shape * Math.PI * 2 * 3, press = 0.5 - 0.5 * Math.cos(k), y = job.shapeAt ?? SHAPE_HAND.y, z = job.shapeAt === undefined ? SHAPE_HAND.z : TRAY_AT[2]
+        // (shaping a rice ball by the rice tub (item 129; the third cook's at the counter are guestbar/platerActing's): the hands cupped before them, the right on top
+        // pressing down and the left under it, coming together and easing apart three times over)
+        const k = job.shape * Math.PI * 2 * 3, press = 0.5 - 0.5 * Math.cos(k), y = job.shapeAt ?? TRAY_AT[1], z = TRAY_AT[2]
         if (sd > 0) hand.position.set(0.02 + 0.015 * Math.sin(k * 0.5), y + 0.075 - 0.03 * press, z)
         else hand.position.set(-0.03, y - 0.01, z + 0.01)
         hand.rotation.x = sd > 0 ? -1.5 : -0.3

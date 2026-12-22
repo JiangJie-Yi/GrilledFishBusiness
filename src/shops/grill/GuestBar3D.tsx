@@ -107,7 +107,7 @@ import { PathMap } from '@/shops/grill/editor/PathMap'
 import { Drips, drip } from '@/scene/effects/Drips'
 import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
-import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, TRAY_FLOOR, TRAY_FOOT, TRAY_RIM, SHAPE_HAND, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
+import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, TRAY_FLOOR, TRAY_FOOT, TRAY_RIM, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, heldShikiSide } from './roasting/barTableware'
 import { DISHES_ASIDE } from './guestbar/dishAside'
@@ -217,7 +217,7 @@ import { SOUS_AT, toBar } from './roasting/kitchen'
 import { CHEF_CARRY } from './roasting/crew'
 import { CHEF_TURN } from './roasting/turnOver'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from './staff/Boss'
-import { BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
+import { STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
 import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, STOCKER_STEP, Stocker } from './guestbar/stocker'
@@ -556,6 +556,9 @@ const IN_HAND_PHASES: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bow
 /** (item 1211) how far short of where they're going a server with their empty tray hugged against them (StaffFigure's HUG_AT) holds it out
  * flat again, ready for what's put on it there (the bar's units) */
 const HUG_AHEAD = 0.45
+/** (item 1829) what the third cook turns to as he comes up to each of his places, its mark's name (the others': facesThere) */
+const PLATER_FACES: Readonly<Record<string, string>> = { toPrep: 'prep-board', toShape: 'prep-board', toGrate: 'prep-grater', toSkTray: 'skewer-tray', toHolder: 'skewer-holder',
+  toSink: 'SinkBasinFloor', toSkSink: 'SinkBasinFloor', toKama: 'cooker-top', toSack: 'RiceSackOpenSet', toHearth: 'FirePit' }
 function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, top = 0.465, people = true, mark = '食堂', counters: given, scale = 1, offset,
   servers = [], plater: platerNow = null, stocker = null, helper = null, omiki, onDrink, onSay, open = true }:
   { guests: GuestView[]; at: THREE.Vector3; length?: number; drawCounter?: boolean; lang: Lang
@@ -3417,8 +3420,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const platerStack = useRef<THREE.Group>(null)
   /** the bowl of rice in the plater's hands (washing it, carrying it to the pot, and the cooked rice to the tub) */
   const platerBowl = useRef<THREE.Group>(null)
-  /** the rice ball in the third cook's hands as they shape it (item 129) */
-  const platerBall = useRef<THREE.Group>(null)
   /** the bundle of iron skewers the plater carries to the sink and back to the holder */
   const platerSkewers = useRef<THREE.Group>(null)
   /** the same in a server's hands (one at a time washes them) */
@@ -3700,11 +3701,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const rackNow = (n = PLATE_RACK.n) => (n > PER_RACK ? 1 : 0)
   /** (item 1829) which way the third cook's to face at `end`, where the way he's on ends (null: just as he comes up to it) */
   const facesThere = (end: THREE.Vector3): number | null => {
-    const pl = platerRun.current, j = kitchenJob.current
-    if (pl.phase === 'toDishPass' || pl.phase === 'toPulp') return stationYaw()
-    const at = pl.phase === 'toPrep' || (pl.phase === 'toStation' && j?.station === 'board') ? 'prep-board' : pl.phase === 'toStation' && j ? `${j.station}-top`
-      : pl.phase === 'toLow' || (pl.phase === 'toRack' && pl.src === 'low') ? 'lowrack-top' : pl.phase === 'toRack' || pl.phase === 'toRackLow' ? `rack-top-${rackNow()}` : null
-    const v = pl.phase === 'toPass' ? platingStack : at ? inBar(at, end) : null
+    const { phase, src } = platerRun.current, j = kitchenJob.current
+    if (phase === 'toDishPass' || phase === 'toPulp' || phase === 'toSake' || phase === 'toBowlPass') return stationYaw()
+    if (phase === 'toSoup' || phase === 'toSoupBowl' || phase === 'toRiceBowl') { const { face } = phase === 'toRiceBowl' ? riceFillAt() : soupFillAt(); return Math.atan2(face.x, face.z) }
+    const at = phase === 'toStation' && j ? (j.station === 'board' ? 'prep-board' : `${j.station}-top`) : phase === 'toLow' || (phase === 'toRack' && src === 'low') ? 'lowrack-top'
+      : phase === 'toRack' || phase === 'toRackLow' ? `rack-top-${rackNow()}` : PLATER_FACES[phase]
+    const v = phase === 'toPass' ? platingStack : at && markOf(at) ? inBar(at, end) : null
     return v ? Math.atan2(v.x - end.x, v.z - end.z) : null
   }
   /** the k-th plate up the dirty stack in the sink's basin (they're stacked there a little smaller: the customers' plates are drawn big, the
@@ -8717,8 +8719,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (platerTuck.current > 0.002) o.userData.lean = (o.userData.lean ?? 0) + SQUEEZE_LEAN * platerTuck.current
         // (bent at the waist at the work counter as anywhere (item 1085: it was bent where the counter's top was, 72% of his height, his chin
         // and glasses under its slab otherwise (item 509); the counter's at half his height now, under his waist: bar.ts's WORK_TOP))
-        // (shaping a rice ball: both hands cupped round it before them, pressed together and turned, three presses to one (StaffFigure))
-        o.userData.shape = pl.phase === 'shape' ? pl.t / SHAPE_EACH : undefined
         // (item 1362: peeling, cutting and dipping at the board; item 1829: what he does there guestbar/platerActing's, this only the owner's in his place)
         o.userData.prep = pl.phase === 'prepCut'
         // (pouring the sake: both hands on the open bottle, a tokkuri, a cup, where the pour has them (item 177))
@@ -8823,19 +8823,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           riceBowlHands(pb, pl.yaw)
         }
         WASH_BOWL_ON.v = holding
-      }
-      // (the rice ball between their hands as they shape it, turned a little with each press; its nori wrapped on at the last)
-      const ball = platerBall.current
-      if (ball && o) {
-        const on = pl.phase === 'shape'
-        ball.visible = on
-        if (on) {
-          const k = pl.t / SHAPE_EACH
-          ball.position.copy(heldBase()).add(new THREE.Vector3(0, (SHAPE_HAND.y + 0.03) * STAFF_SCALE, (SHAPE_HAND.z + 0.01) * STAFF_SCALE).applyAxisAngle(UP_Y, pl.yaw))
-          ball.rotation.set(0, pl.yaw + Math.sin(k * Math.PI * 6) * 0.25, 0)
-          const nori = ball.getObjectByName('ball-nori')
-          if (nori) nori.visible = k > 0.75
-        }
       }
       // (the bundle of skewers in their hands, from the tray to the holder; scrubbed to and fro at the sink)
       const sk = platerSkewers.current
@@ -14475,7 +14462,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (platerCoal.current) h.push(platerCoal.current)
       if (platerDipper.current) h.push(platerDipper.current)
       if (platerBowl.current) h.push(platerBowl.current)
-      if (platerBall.current) h.push(platerBall.current)
     }
     waiters.current.forEach((w, wi) => {
       const o = waiterObjs.current[wi]
@@ -14704,13 +14690,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             ))}
           </group>
         ))}
-        {given && (
-          <group ref={platerBall} visible={false}>
-            {/* (a rice ball in the making, and its band of nori) */}
-            <mesh geometry={BALL_GEO}><meshToonMaterial color="#f6f3ea" /></mesh>
-            <mesh name="ball-nori" geometry={BALL_NORI_GEO} position={[0, -0.012, 0]}><meshToonMaterial color="#1d2a1e" /></mesh>
-          </group>
-        )}
         {given && (
           <group ref={platerBowl} name="plater-bowl" visible={false}>
             {/* (a wooden rice-washing bowl, the rice in it) */}

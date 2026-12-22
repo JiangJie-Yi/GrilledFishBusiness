@@ -4,7 +4,10 @@ import { KITCHEN_DISHES } from '@/data/kitchenDishes'
 import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds } from '@/game/kitchen/station'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Said } from '@/game/staff/crewActs'
+import { trackAt } from '@/game/staff/acting'
+import { SHAPE_EACH } from '@/game/kitchen/rice'
 import { newPrep, partOf, planPrep, prepAt, PREP_OF } from '@/game/staff/prepWork'
+import { BALL_AT } from '@/game/staff/riceBall'
 import { AT_PAN, basketAt, boardOut, boardRound, DISH_DOWN_S, DISH_NEXT_S, DISH_OUT, dishUp, downWith, fryPanOn, handAt, HANDS, newBasket, newPan, newShift, newSticks, panAt, platerBends, platerBendsAt, PLATES, platerSays, roundShelf, SHIFT_S, sticksAt, TOSS_S, TURN_EARLY, tossSize,
   upWith, type BasketAt, type HandAt, type PanAt, type Ware } from '@/game/staff/platerActs'
 
@@ -143,7 +146,7 @@ feature('三廚在爐子、油炸台、碗盤架前的動作', () => {
     given('三廚一個晚上會做的每一件事', () => {})
     when('問身體該怎麼動', () => {})
     then('拿盤子、放盤子、攪湯、洗米、磨蘿蔔泥、舀飯、倒酒、裝盒都有', () => {
-      for (const p of ['take', 'takeLow', 'put', 'putLow', 'takeSk', 'putSk', 'bowlPut', 'dishPut', 'liftSack', 'fillCrate', 'scoopWater', 'sprinkle', 'scoopRaw', 'wash', 'load', 'grate', 'stir', 'riceBowl', 'soupBowl', 'pourSake', 'pulpPack']) {
+      for (const p of ['take', 'takeLow', 'put', 'putLow', 'takeSk', 'putSk', 'bowlPut', 'dishPut', 'liftSack', 'fillCrate', 'scoopWater', 'sprinkle', 'scoopRaw', 'wash', 'load', 'grate', 'stir', 'riceBowl', 'soupBowl', 'pourSake', 'pulpPack', 'shape']) {
         const s = say(p)
         expect(s, p).not.toBeNull()
         expect(CREW_MOTIONS[s!.id], p).toBeDefined()
@@ -180,8 +183,18 @@ feature('三廚在爐子、油炸台、碗盤架前的動作', () => {
       // (the owner standing in: none of it on the board, their own old way of it)
       expect(say('prepCut')).toBeNull()
     })
+    and('捏飯糰：手壓下去的時候，身體也正好沉下去', () => {
+      const deep = CREW_MOTIONS.shape.tracks.squash!
+      for (const u of BALL_AT.press) {
+        const s = say('shape', u * SHAPE_EACH)!
+        expect(s.id, `${u}`).toBe('shape')
+        expect(trackAt(deep, s.t, true), `${u}`).toBeGreaterThan(0.75 * Math.max(...deep.map((k) => k.v)))
+      }
+      expect(say('shape', BALL_AT.down * SHAPE_EACH)).toMatchObject({ id: 'plate' })
+      expect(say('shape', BALL_AT.down * SHAPE_EACH)!.t).toBeCloseTo(0.5, 1)
+    })
     and('快走到架子前手就伸出去了，還遠的時候不會', () => { expect(say('toRack', 1, null, 0, 0.1)!.id).toBe('take'); expect(say('toRack', 1, null, 0, 0.5)).toBeNull(); expect(say('toPass', 1, null, 0, 0.1)!.id).toBe('plate') })
-    and('單純走路、回到自己的位置、收銀的時候不插手', () => { for (const p of ['idle', 'home', 'settle', 'toStation', 'toDishPass', 'toBowlPass', 'atTill', 'shape', 'washSk']) expect(say(p, 1, null, 0, 1), p).toBeNull() })
+    and('單純走路、回到自己的位置、收銀的時候不插手', () => { for (const p of ['idle', 'home', 'settle', 'toStation', 'toDishPass', 'toBowlPass', 'atTill', 'toShape', 'washSk']) expect(say(p, 1, null, 0, 1), p).toBeNull() })
   })
 
   scenario('在台上做的小菜：兩手攏好了才上盤，兩份就一份接一份', ({ given, when, then, and }) => {
