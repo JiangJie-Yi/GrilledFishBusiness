@@ -98,6 +98,12 @@ export function squeezeWant(along: number, across: number, rel: number, room: nu
   return smooth(w) * smooth((rel - S.slow) / (S.quick - S.slow))
 }
 
+/** (item 1827) how close anyone is to one sat or stood still (0..1; `d` their middles apart), for what that one's acting out: their head thrown back or
+ * over to a side goes no further than leaves the other's alone (scene/people/moodPose's roomBy). None of it from `from` (the stools are 0.98 apart),
+ * all of it by `all`: two heads, 0.27 each, and as far as one goes thrown back, 0.15 */
+export const CLOSE = { from: 0.95, all: 0.6 }
+export const closeOf = (d: number) => smooth((CLOSE.from - d) / (CLOSE.from - CLOSE.all))
+
 /**
  * Which way, and how far, one turns side on to the other going by (radians, + to their left), as it begins: `fx`, `fz` the way they face, `ux`, `uz`
  * the way the other's going by them (a length of one), `ox`, `oz` where the other is from them, `stood` whether they're stood. Side on is square to

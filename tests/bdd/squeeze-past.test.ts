@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BODY } from '@/game/guests/stepAside'
 import { CELL, cellOf, crowdLevel, crowdNear, newTally, tallyAdd, tallyAt, tallyCell, tallyClear } from '@/game/guests/floorGrid'
-import { LEAN, LOOK, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnIn, type PassOut } from '@/game/guests/squeezePast'
+import { CLOSE, LEAN, LOOK, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, closeOf, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnIn, type PassOut } from '@/game/guests/squeezePast'
 
 type At = [number, number]
 /** two walking past each other along x (a going +x, b going -x), `apart` across (z), each at `v` a second, starting `gap` apart along; `room` the room
@@ -95,6 +95,20 @@ feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
       expect(squeezeWant(by.along, by.across, by.rel, Infinity, 0, true, true)).toBeGreaterThan(0)
       const far = meetOf(0.5, BODY + 0.04, -1.32, 0, { along: 0, across: 0, rel: 0 })
       expect(squeezeWant(far.along, far.across, far.rel, Infinity, 0, true, false)).toBeGreaterThan(0)
+    })
+  })
+
+  scenario('坐著的人演表情時有人從背後走過：頭不往那個人身上仰（第 1827 項）', ({ given, then, and }) => {
+    // (吧台的單位：一顆頭半徑 0.27；仰到底頭往後 0.15；有人貼著時只剩四分之一)
+    const HEAD = 0.27, BACK = 0.15, LEFT = 0.25
+    given('鄰座（椅子隔 0.98）不算貼近，照常演到底', () => { expect(closeOf(0.98)).toBe(0); expect(CLOSE.from).toBeLessThan(0.98) })
+    then('兩顆頭本來沒碰到的，仰起來也碰不到', () => {
+      for (let d = 2 * HEAD + 0.04; d < 1.2; d += 0.01) expect(BACK * (1 - (1 - LEFT) * closeOf(d))).toBeLessThanOrEqual(d - 2 * HEAD + 1e-9)
+    })
+    and('越近收得越多，沒有一下子變', () => {
+      let was = closeOf(1.2)
+      for (let d = 1.2; d > 0; d -= 0.01) { const k = closeOf(d); expect(k).toBeGreaterThanOrEqual(was); expect(k - was).toBeLessThan(0.06); was = k }
+      expect(was).toBe(1)
     })
   })
 

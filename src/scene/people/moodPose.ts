@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
 import { actS, faceAt, holdOf, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
 import { clampReach } from '@/game/guests/motion'
+import { passPoseOf } from './passPose'
 
 /** how much of it they've room for (0..1): the body's lean and squash, its hops off the floor, the head's, each hand's (`r` the +x one), and how
  * far out to their sides the arms may go (`wide`: the next one along sat close by them); how far down and forward the head and the body may go
@@ -19,6 +20,12 @@ export const newRoom = (v = 0): Room => ({ body: v, up: v, head: v, r: v, l: v, 
 /** `dip` with something held up before them; `near` with someone sat right beside them (the till's two seats: a bun went into the next one's head) */
 export const HELD_DIP = 0.25
 export const BESIDE = 0.25
+/** `near` with anyone else right by them just now (`o` the figure's own frame): on the way by behind their stool, setting their dish down before them
+ * (they're all joy just then), squeezing past them (guestbar/passSqueeze has how close); 1 with no one, and where nobody's told (the viewer) */
+export function roomBy(o: THREE.Object3D): number {
+  const p = passPoseOf(o)
+  return p ? 1 - (1 - BESIDE) * Math.min(1, Math.max(p.close, p.k)) : 1
+}
 
 export type Actor = {
   s: ActState

@@ -11,9 +11,9 @@ import type { PassOut } from '@/game/guests/squeezePast'
 
 /** what the shop's put on one (squeezePast's PassOut), and what their figure says back: sat (neither squeezing nor squeezed past); something held
  * before them that the shop lays things on (a server's tray: what's on it is the shop's to place), so it's whoever moves them that turns them, the
- * tray and all, and lifts the tray (GuestBar3D's servers) */
-export type PassPose = PassOut & { sat: boolean; held: boolean }
-export const newPassPose = (): PassPose => ({ k: 0, turn: 0, lean: 0, hold: 0, breath: 0, tuck: 0, up: 0, look: 0, nod: 0, sat: false, held: false })
+ * tray and all, and lifts the tray (GuestBar3D's servers); and, item 1827, how close anyone is to one sat (squeezePast's closeOf) */
+export type PassPose = PassOut & { sat: boolean; held: boolean; close: number }
+export const newPassPose = (): PassPose => ({ k: 0, turn: 0, lean: 0, hold: 0, breath: 0, tuck: 0, up: 0, look: 0, nod: 0, sat: false, held: false, close: 0 })
 /** by whoever moves them (their walker's group) */
 export const PASS_POSES = new WeakMap<object, PassPose>()
 

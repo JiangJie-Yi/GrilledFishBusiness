@@ -1,8 +1,10 @@
 // What's acted out, as far as there's room for it (scene/people/moodPose's act, item 1827): a face kept off what's held up before it, a head off
 // the one sat right beside, hands with something in them left where they are, and the same act whole again with all the room there is
+import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ACT_MOODS, MOOD_ACTS, type ActMood } from '@/data/moodActs'
-import { act, BESIDE, HELD_DIP, newActor, newRoom, type Room } from '@/scene/people/moodPose'
+import { act, BESIDE, HELD_DIP, newActor, newRoom, roomBy, type Room } from '@/scene/people/moodPose'
+import { newPassPose, PASS_POSES } from '@/scene/people/passPose'
 
 /** one gone through from its start to its end, a frame at a time: the furthest each way of whatever's asked */
 function through(m: ActMood, room: Room) {
@@ -36,6 +38,22 @@ describe('acted out as far as there\'s room for it (item 1827)', () => {
       expect(by.side).toBeLessThanOrEqual(all.side * BESIDE + 1e-6)
       expect(by.down).toBeCloseTo(all.down, 5)
     }
+  })
+  it('someone going by right behind their stool, or squeezing past them: as with one sat beside them, and all the room there is again once they\'re by', () => {
+    const walker = new THREE.Group(), figure = new THREE.Group(), pose = newPassPose()
+    walker.add(new THREE.Group().add(figure))
+    expect(roomBy(figure)).toBe(1)
+    PASS_POSES.set(walker, pose)
+    expect(roomBy(figure)).toBe(1)
+    pose.close = 1
+    expect(roomBy(figure)).toBeCloseTo(BESIDE, 9)
+    pose.close = 0.5
+    expect(roomBy(figure)).toBeCloseTo((1 + BESIDE) / 2, 9)
+    pose.close = 0; pose.k = 1.1
+    expect(roomBy(figure)).toBeCloseTo(BESIDE, 9)
+    // (a small turn the other way as a squeeze begins, k under 0: no more room than all of it)
+    pose.k = -0.16
+    expect(roomBy(figure)).toBe(1)
   })
   it('walking down the narrow aisle: the arms up as far as ever, not a bit out to the sides', () => {
     for (const m of ACT_MOODS) {
