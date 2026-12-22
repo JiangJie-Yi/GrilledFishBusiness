@@ -305,7 +305,9 @@ export type WorldSpan = { mesh: THREE.Mesh; from: number; n: number; src: THREE.
   /** an ink hull's: how far it was pushed out along its normals as it was merged (WorldBatch's pushedOut), 0 for anything else */
   push: number
   /** (item 767) the stretch of the room its look's mesh has it in (scene/render/cellRuns), -1 or none: the mesh has no stretches */
-  cell?: number }
+  cell?: number
+  /** (item 1833) its place in a pool of pictures (scene/render/picturePool), which counts its pieces drawn; none: not a pool's */
+  slot?: { drawn: number } }
 
 const M = new THREE.Matrix4()
 const V = new THREE.Vector3()
@@ -354,6 +356,7 @@ function growTo(s: WorldSpan) {
 }
 /** its stretch of the room's mesh drawn in to one point, its first (covering nothing, casting nothing), or put back */
 function collapse(s: WorldSpan, on: boolean) {
+  if (s.slot) s.slot.drawn += on ? -1 : 1
   const pos = s.mesh.geometry.attributes.position as THREE.BufferAttribute
   const arr = pos.array as Float32Array | null
   if (!arr) { sendStretch(s, pos, on); return }

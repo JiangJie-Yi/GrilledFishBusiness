@@ -3,6 +3,7 @@ import { useThree } from '@react-three/fiber'
 import { IDLE_RELEASED, idleRelease } from './gpuSweep'
 import { PRE_UPLOADED, preUpload } from './preUpload'
 import { paceFirstDraws } from './firstDraws'
+import { poolTemplates } from './picturePool'
 import { QUALITY } from './quality'
 import type * as THREE from 'three'
 import { holdVeil, laterPending, laterSeen, sceneDrawn } from './Later'
@@ -128,6 +129,9 @@ export const Prewarm = memo(function Prewarm() {
       // (everything else in: the stages mounted and the shop drawn, nothing held but this)
       if (started || !laterSeen() || laterPending() > 1 || !sceneDrawn()) return
       started = true
+      // (item 1833: one more template for each kind of the pools the room's merge will draw its pieces from (scene/render/picturePool): their
+      // programs made here with the rest, never with the shop open)
+      for (const o of poolTemplates(scene)) later.add(o)
       window.clearInterval(tick)
       const t0 = performance.now()
       Promise.all([compileSafe(gl, scene, camera), ...[...later].map((o) => compileSafe(gl, o, camera, scene))])

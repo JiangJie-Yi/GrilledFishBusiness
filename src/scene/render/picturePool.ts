@@ -1,0 +1,239 @@
+import * as THREE from 'three'
+import { keep } from '@/game/system/hotKeep'
+import { WHITE_MAP, isDummyMap, isFlatNormal, normalizeMaterial } from './materialNormalize'
+
+/**
+ * (item 1833) Still pieces each with a picture of its own drawn together. The room's merge (WorldBatch) draws the pieces of one look in one
+ * call, but a look is its picture too, so whatever has its own (a label, a sign, a screen, a board's grain) stayed a draw by itself: most of
+ * the shut room's draws, each some 10 µs of the page's time and as much again of the browser's GPU process. Here a draw is given up to POOL
+ * pictures, each point carries which of them is its own (`jgsPic`), and the program reads that one. They're the pieces' own pictures, bound as
+ * they are: nothing copied, nothing made smaller, each read with its own filtering, so what's drawn is the same. What else goes by the piece
+ * goes by the same number: the colour over the picture, the glow, a lit surface's finish, how the picture's laid. A picture painted again
+ * (a screen, a price) shows as it ever did, being the same one.
+ */
+
+/** how many pictures one draw is given (a program may read 16 on every machine: these, the lamps' four shadow maps, the toon's steps, and a
+ * physically lit one's room and table) */
+export const POOL = 8
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = THREE.Material & Record<string, any>
+type Program = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }
+
+const PLAIN = THREE.Material.prototype.onBeforeCompile
+const own = (t: THREE.Texture | null | undefined): t is THREE.Texture => !!t && !isDummyMap(t) && !isFlatNormal(t)
+const glows = (m: Any) => !!m.emissive && m.emissiveIntensity !== 0 && (m.emissive.r !== 0 || m.emissive.g !== 0 || m.emissive.b !== 0)
+/** (materialNormalize's tiny one for all that have none of their own) */
+const NO_CUT = 0.002
+
+/** what of three's programs the pool changes; one of them not there as it's known (another three), nothing's pooled */
+const VERTEX = ['#include <uv_pars_vertex>', '#include <uv_vertex>'] as const
+const FRAGMENT = ['#include <map_pars_fragment>', '#include <map_fragment>'] as const
+const KNOWN = (() => {
+  const has = (s: string, parts: readonly string[]) => parts.every((p) => s.split(p).length === 2)
+  const L = THREE.ShaderLib
+  return [L.toon, L.physical, L.basic].every((x) => has(x.vertexShader, VERTEX) && has(x.fragmentShader, FRAGMENT))
+    && [L.toon, L.physical].every((x) => has(x.fragmentShader, ['#include <emissivemap_fragment>']))
+    && has(L.physical.fragmentShader, ['#include <roughnessmap_fragment>', '#include <metalnessmap_fragment>'])
+})()
+if (!KNOWN) console.error('[picturePool] three\'s programs aren\'t as they were known: nothing pooled')
+
+/** whether a material can be drawn from a pool as it is now: opaque and whole, nothing read but its picture (and its glow by the same one) */
+function fits(m: Any) {
+  if (m.transparent || m.opacity < 1 || m.alphaTest > NO_CUT || m.blending !== THREE.NormalBlending || !m.colorWrite || m.stencilWrite || m.wireframe) return false
+  if (m.alphaMap || m.alphaHash || m.alphaToCoverage || m.aoMap || m.lightMap || m.bumpMap || m.displacementMap || m.specularMap || own(m.normalMap)) return false
+  const t = m.map as THREE.Texture | null
+  if (t && (t.channel !== 0 || (t as THREE.VideoTexture).isVideoTexture)) return false
+  return !(glows(m) && own(m.emissiveMap) && m.emissiveMap !== t)
+}
+
+/**
+ * What two materials must share to be drawn from one pool (everything but what goes by the piece), or null for one that can't be. Its first
+ * part, before the '¦', is what decides the program.
+ */
+export function poolKind(mat: THREE.Material): string | null {
+  const m = mat as Any
+  const kind = m.isMeshToonMaterial ? 'toon' : m.isMeshStandardMaterial ? 'standard' : m.isMeshBasicMaterial ? 'basic' : null
+  if (!KNOWN || kind === null || m.onBeforeCompile !== PLAIN || m.userData.keepProgram || m.precision || m.dithering || m.premultipliedAlpha || m.clippingPlanes?.length) return null
+  if (!fits(m)) return null
+  // (not given what it lacks yet (materialNormalize), it's as it was made: left be)
+  if (kind === 'toon' && !m.gradientMap) return null
+  if (kind === 'standard' && (own(m.roughnessMap) || own(m.metalnessMap) || m.transmission || m.clearcoat || m.sheen || m.iridescence || m.anisotropy)) return null
+  if (kind === 'basic' && m.envMap) return null
+  const program = [kind, m.flatShading ? 'flat' : '', m.vertexColors ? 'colours' : '', m.toneMapped, m.fog, m.alphaTest > 0, m.envMap?.uuid ?? ''].join('|')
+  return `${program}¦${[m.side, m.depthWrite, m.depthTest, m.depthFunc, m.polygonOffset ? `${m.polygonOffsetFactor},${m.polygonOffsetUnits}` : '',
+    kind === 'toon' ? m.gradientMap.uuid : '', kind === 'standard' ? m.envMapIntensity : ''].join('|')}`
+}
+const programOf = (kind: string) => kind.slice(0, kind.indexOf('¦'))
+
+/** one of a pool's places: a look, the pieces in it drawn with one picture */
+export type Slot = {
+  /** its material (the first piece's); `live`: every piece of the look has this very one, so the pool follows it as it changes (its colour, its
+   * glow, its picture put in its place); else each piece is watched for its own changing (strayed) */
+  mat: THREE.Material
+  live: boolean
+  /** its picture as it was merged */
+  map: THREE.Texture
+  /** its pieces the pool's drawing just now (the others taken out of the merge): none, and its picture isn't held on to */
+  drawn: number
+}
+type Pool = { mat: Any; slots: Slot[]; pics: THREE.Texture[]; uv: THREE.Matrix3[]; tint: THREE.Color[]; glow: THREE.Vector4[]; finish: THREE.Vector2[]
+  /** each place's picture as it was last laid, and how */
+  laidBy: (THREE.Texture | null)[]; laid: Float64Array }
+// (kept through a hot update of this file, as the merge's own are)
+const POOLS = keep(import.meta.hot, 'POOLS', new WeakMap<THREE.Object3D, Pool>())
+const fill = <T>(make: () => T) => Array.from({ length: POOL }, make)
+const emptyPool = (mat: Any, slots: Slot[]): Pool => ({ mat, slots, pics: fill(() => WHITE_MAP as THREE.Texture), uv: fill(() => new THREE.Matrix3()), tint: fill(() => new THREE.Color(1, 1, 1)),
+  glow: fill(() => new THREE.Vector4()), finish: fill(() => new THREE.Vector2(1, 0)), laidBy: fill(() => null), laid: new Float64Array(7 * POOL) })
+
+/** a place's picture laid as its own offset, repeat and turn have it (worked out again only as they change) */
+function lay(p: Pool, i: number, t: THREE.Texture) {
+  if (!t.matrixAutoUpdate) { p.uv[i].copy(t.matrix); p.laidBy[i] = null; return }
+  const a = p.laid, o = 7 * i
+  if (p.laidBy[i] === t && a[o] === t.offset.x && a[o + 1] === t.offset.y && a[o + 2] === t.repeat.x && a[o + 3] === t.repeat.y && a[o + 4] === t.rotation
+    && a[o + 5] === t.center.x && a[o + 6] === t.center.y) return
+  p.laidBy[i] = t
+  a[o] = t.offset.x; a[o + 1] = t.offset.y; a[o + 2] = t.repeat.x; a[o + 3] = t.repeat.y; a[o + 4] = t.rotation; a[o + 5] = t.center.x; a[o + 6] = t.center.y
+  t.updateMatrix()
+  p.uv[i].copy(t.matrix)
+}
+/** a place as its material has it now */
+function write(p: Pool, i: number) {
+  const m = p.slots[i].mat as Any, t = (m.map ?? WHITE_MAP) as THREE.Texture
+  p.tint[i].copy(m.color)
+  if (m.emissive) { const k = m.emissiveIntensity; p.glow[i].set(m.emissive.r * k, m.emissive.g * k, m.emissive.b * k, m.emissiveMap === t ? 1 : 0) }
+  if (m.isMeshStandardMaterial) p.finish[i].set(m.roughness, m.metalness)
+  p.pics[i] = t
+  lay(p, i, t)
+}
+/** each place brought up to its material as it's drawn (a mesh's onBeforeRender); one with none of its pieces drawn just now holds no picture */
+function follow(this: THREE.Object3D) {
+  const p = POOLS.get(this)
+  if (!p) return
+  for (let i = 0; i < p.slots.length; i++) {
+    const s = p.slots[i]
+    if (s.drawn <= 0) p.pics[i] = WHITE_MAP
+    else if (s.live) write(p, i)
+    else p.pics[i] = s.map
+  }
+}
+
+/** one of eight read, the seven others not: each by its own branch, told how fast the picture runs over the screen beforehand (read in a branch
+ * without being told, the card reads all eight and picks after) */
+const pick = (from: number, to: number, pad: string): string => {
+  if (to - from === 1) return `${pad}c = textureGrad( jgsPics[ ${from} ], uv, dx, dy );\n`
+  const mid = (from + to) / 2
+  return `${pad}if ( i < ${mid} ) {\n${pick(from, mid, pad + '\t')}${pad}} else {\n${pick(mid, to, pad + '\t')}${pad}}\n`
+}
+/** a pool's program: three's own for the kind, its picture read from the pool */
+function program(p: Pool, lit: boolean, finish: boolean) {
+  return (s: Program) => {
+    Object.assign(s.uniforms, { jgsPics: { value: p.pics }, jgsUv: { value: p.uv }, jgsTint: { value: p.tint } }, lit ? { jgsGlow: { value: p.glow } } : {}, finish ? { jgsFinish: { value: p.finish } } : {})
+    const list = ['varying float vJgsPic;', 'varying vec3 vJgsTint;', ...(lit ? ['varying vec4 vJgsGlow;'] : []), ...(finish ? ['varying vec2 vJgsFinish;'] : [])].join('\n')
+    s.vertexShader = s.vertexShader
+      .replace(VERTEX[0], `${VERTEX[0]}
+attribute float jgsPic;
+uniform mat3 jgsUv[ ${POOL} ];
+uniform vec3 jgsTint[ ${POOL} ];
+${lit ? `uniform vec4 jgsGlow[ ${POOL} ];` : ''}
+${finish ? `uniform vec2 jgsFinish[ ${POOL} ];` : ''}
+${list}`)
+      .replace(VERTEX[1], `int jgsAt = int( jgsPic + 0.5 );
+	vJgsPic = jgsPic;
+	vMapUv = ( jgsUv[ jgsAt ] * vec3( uv, 1.0 ) ).xy;
+	vJgsTint = jgsTint[ jgsAt ];
+	${lit ? 'vJgsGlow = jgsGlow[ jgsAt ];' : ''}
+	${finish ? 'vJgsFinish = jgsFinish[ jgsAt ];' : ''}`)
+    s.fragmentShader = s.fragmentShader
+      .replace(FRAGMENT[0], `uniform sampler2D jgsPics[ ${POOL} ];
+${list}
+vec4 jgsPicture( const in vec2 uv ) {
+	vec2 dx = dFdx( uv ), dy = dFdy( uv );
+	int i = int( vJgsPic + 0.5 );
+	vec4 c = vec4( 1.0 );
+${pick(0, POOL, '\t')}	return c;
+}`)
+      .replace(FRAGMENT[1], `vec4 jgsPictured = jgsPicture( vMapUv );
+	diffuseColor *= vec4( vJgsTint, 1.0 ) * jgsPictured;`)
+    if (lit) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = vJgsGlow.w > 0.5 ? vJgsGlow.rgb * jgsPictured.rgb : vJgsGlow.rgb;')
+    if (finish) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vJgsFinish.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vJgsFinish.y;')
+  }
+}
+/** a pool's material: of the kind of `like`, white, its picture's place held by the white one (what a shadow's drawn through) */
+function material(like: THREE.Material, slots: Slot[]): Pool {
+  const m = like as Any
+  const lit = !m.isMeshBasicMaterial, finish = !!m.isMeshStandardMaterial
+  const o = (m.isMeshToonMaterial ? new THREE.MeshToonMaterial({ gradientMap: m.gradientMap }) : finish ? new THREE.MeshStandardMaterial({ envMap: m.envMap, envMapIntensity: m.envMapIntensity }) : new THREE.MeshBasicMaterial()) as unknown as Any
+  for (const k of ['side', 'depthWrite', 'depthTest', 'depthFunc', 'toneMapped', 'fog', 'flatShading', 'vertexColors', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'alphaTest']) if (m[k] !== undefined) (o as Record<string, unknown>)[k] = m[k]
+  o.map = WHITE_MAP
+  o.name = 'PicturePool'
+  const p = emptyPool(o, slots)
+  o.onBeforeCompile = program(p, lit, finish) as unknown as THREE.Material['onBeforeCompile']
+  const key = `jgs-pool-${finish ? 'standard' : lit ? 'toon' : 'basic'}`
+  o.customProgramCacheKey = () => key
+  return p
+}
+
+/** what decides a program of the pools' made as the page loaded (poolTemplates); one that wasn't is never made later, the shop open */
+const READY = keep(import.meta.hot, 'READY', new Set<string>())
+/** whether a kind (poolKind's) may be pooled: its program made already */
+export const poolReady = (kind: string) => READY.has(programOf(kind))
+/** a mesh for each program the pools of what's in the scene will need, to compile with the rest as the page loads (Prewarm's templates); its
+ * materials given what they lack first, as they are when they're compiled */
+export function poolTemplates(scene: THREE.Object3D): THREE.Mesh[] {
+  const made: THREE.Mesh[] = []
+  scene.traverse((o) => {
+    const m = (o as THREE.Mesh).material
+    if (!(o as THREE.Mesh).isMesh || !m || Array.isArray(m)) return
+    normalizeMaterial(m)
+    const kind = poolKind(m)
+    if (kind === null || READY.has(programOf(kind))) return
+    READY.add(programOf(kind))
+    const g = new THREE.BufferGeometry()
+    for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['jgsPic', 1], ...((m as Any).vertexColors ? [['color', 3]] : [])] as [string, number][]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * n), n))
+    made.push(new THREE.Mesh(g, material(m, []).mat))
+  })
+  return made
+}
+
+/** `list` dealt out into draws of at most POOL, each of ones near each other (cut across where they reach furthest, and so on), so a close view
+ * leaves out the draws whose pieces are all elsewhere */
+export function deal<T extends { at: THREE.Vector3 }>(list: T[]): T[][] {
+  if (list.length <= POOL) return list.length ? [list] : []
+  const box = new THREE.Box3().setFromPoints(list.map((x) => x.at)), size = box.getSize(new THREE.Vector3())
+  const axis = size.x >= size.y && size.x >= size.z ? 'x' : size.z >= size.y ? 'z' : 'y'
+  const sorted = [...list].sort((a, b) => a.at[axis] - b.at[axis])
+  const cut = Math.ceil(Math.ceil(list.length / POOL) / 2) * POOL
+  return [...deal(sorted.slice(0, cut)), ...deal(sorted.slice(cut))]
+}
+
+/** a merged mesh made a pool's: `looks`, each one's materials (one for every piece of it) in the order of their numbers. Its places are given
+ * back, for the merge to count what's drawn of each */
+export function poolMesh(geo: THREE.BufferGeometry, looks: THREE.Material[][]): { mesh: THREE.Mesh; slots: Slot[] } {
+  const slots = looks.map((mats): Slot => ({ mat: mats[0], live: mats.every((m) => m === mats[0]), map: (mats[0] as Any).map ?? WHITE_MAP, drawn: mats.length }))
+  const p = material(looks[0][0], slots)
+  slots.forEach((_, i) => write(p, i))
+  const mesh = new THREE.Mesh(geo, p.mat)
+  mesh.onBeforeRender = follow
+  POOLS.set(mesh, p)
+  return { mesh, slots }
+}
+/** a pool's mesh done with (the room's merge undone) */
+export function dropPool(mesh: THREE.Object3D) {
+  POOLS.get(mesh)?.mat.dispose()
+  POOLS.delete(mesh)
+}
+/** whether a piece's material is no longer what the pool draws it as (its place's number `i`): made see-through, another finish; or, one of a
+ * look with materials of their own, another colour, glow or picture than the look's */
+export function strayed(mat: THREE.Material, mesh: THREE.Object3D, i: number): boolean {
+  const p = POOLS.get(mesh)
+  if (!p) return true
+  const m = mat as Any, o = p.mat
+  if (!fits(m) || m.side !== o.side || m.depthWrite !== o.depthWrite || m.depthTest !== o.depthTest || m.vertexColors !== o.vertexColors || m.toneMapped !== o.toneMapped || m.polygonOffset !== o.polygonOffset) return true
+  if (m.isMeshToonMaterial && m.gradientMap !== o.gradientMap) return true
+  if (p.slots[i].live) return false
+  const c = p.tint[i], g = p.glow[i], k = m.emissive ? m.emissiveIntensity : 0
+  if ((m.map ?? WHITE_MAP) !== p.slots[i].map || !m.color.equals(c)) return true
+  if (m.emissive && (m.emissive.r * k !== g.x || m.emissive.g * k !== g.y || m.emissive.b * k !== g.z)) return true
+  return !!m.isMeshStandardMaterial && (m.roughness !== p.finish[i].x || m.metalness !== p.finish[i].y)
+}

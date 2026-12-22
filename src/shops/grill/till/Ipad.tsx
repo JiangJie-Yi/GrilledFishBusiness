@@ -218,8 +218,10 @@ export function IpadModel({ lang = 'zh' }: { lang?: Lang }) {
       for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
       s.geometry = g
       s.material = new THREE.MeshBasicMaterial({ map: SCREEN?.t ?? null, toneMapped: false })
-      // (and the glare on its glass, a hair in front)
-      const glare = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: GLARE, transparent: true, depthWrite: false, toneMapped: false }))
+      // (and the glare on its glass, a hair in front; item 1833: drawn pulled toward the eye as well: from afar the hair is less than the
+      // depth's own rounding, and the screen in the room's merge (scene/render/picturePool), its points placed another way, came through it in
+      // stripes)
+      const glare = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: GLARE, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 }))
       glare.position.z = 0.0002
       glare.renderOrder = 2
       glare.raycast = () => {}

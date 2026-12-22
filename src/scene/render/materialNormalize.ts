@@ -47,6 +47,8 @@ const toonSteps = (() => {
 
 /** whether a texture is the white one given here to a material without a picture (not a picture of its own) */
 export const isDummyMap = (t: THREE.Texture | null | undefined) => t === white
+/** (item 1833) the white one, for a place in a pool with no picture just now (scene/render/picturePool) */
+export const WHITE_MAP: THREE.Texture = white
 /** whether a normal map is the flat one given here to a material without one */
 export const isFlatNormal = (t: THREE.Texture | null | undefined) => t === flatNormal
 
