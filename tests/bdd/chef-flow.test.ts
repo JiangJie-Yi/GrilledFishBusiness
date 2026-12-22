@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { afterPhase, CARRY_MAX, nextTrip, PREP_S, prepDone, PUSH_S, rodDue, storeOf, tendOf } from '@/game/kitchen/chefFlow'
+import { afterPhase, CARRY_MAX, nextTrip, PREP_S, prepDone, PUSH_S, rodDue, seenStep, stillSeen, storeOf, tendOf } from '@/game/kitchen/chefFlow'
 import { frameStep } from '@/game/system/framePace'
 
 feature('主廚取料、備料、上火', () => {
@@ -58,6 +58,29 @@ feature('主廚取料、備料、上火', () => {
     and('不會多耗：一倍速時照原本的時間備完', () => {
       const usual = preps.find((p) => p.how === '×1 手腳 1 一格 17 ms')!
       expect(usual.left).toBeLessThan(PREP_S + 0.05)
+    })
+  })
+
+  // （第 1825 項，以前：照牆上的鐘看「一秒沒看到人」，畫面一停住，再動的第一格就當成廚房沒有人：料自己上了板子、籤自己穿過去，老闆手上的串也放掉了）
+  scenario('畫面停住再動（電腦忙、切到別的分頁）：在火邊做事的人不會被當成不在', ({ given, then, but }) => {
+    /** the frames, `gaps` ms after one another, in which one there till the `gone`th is taken for gone */
+    const missed = (gaps: number[], gone = Infinity) => {
+      let clock = 0, seen = 0
+      return gaps.flatMap((ms, i) => {
+        clock += seenStep(ms)
+        const lost = !stillSeen(clock, seen)
+        if (i < gone) seen = clock
+        return lost ? [i] : []
+      })
+    }
+    const smooth = (n: number) => Array<number>(n).fill(33)
+    let gaps: number[] = []
+    given('營業中停住 1.5 秒三次，又切到別的分頁一分鐘', () => { gaps = [...smooth(30), 1500, ...smooth(10), 1500, 1500, ...smooth(10), 60000, ...smooth(10)] })
+    then('沒有一格把二廚或老闆當成不在', () => { expect(missed(gaps)).toEqual([]) })
+    but('真的走開的，一秒左右就知道', () => {
+      const after = (missed(smooth(100), 20)[0] - 20) * 33
+      expect(after).toBeGreaterThan(900)
+      expect(after).toBeLessThan(1200)
     })
   })
 

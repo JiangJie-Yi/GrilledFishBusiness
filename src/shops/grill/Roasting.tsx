@@ -6,9 +6,9 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/game/kitchen/skewers'
 import { BOWL_HAND_MAX, BOWL_WARM_MAX, bowlPlace, warmToEat } from '@/game/service/plates'
 import { TONG_S, TONG_TAKE_S, TRAY_PLACES, trayPlace } from '@/game/service/tray'
-import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SELF_GRILL, PLATE_DISHES } from './bar'
+import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
 import { clearLay, laidPositions, planLay, shareLay, stepLay } from './roasting/plateLay'
-import { asModel, drawRod, fitRod, rodClear, toPierce, turnOnRod } from './roasting/rod'
+import { asModel, drawRod, fitRod, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
 import { standAtFire, type Stand } from './roasting/standing'
 import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
@@ -53,7 +53,7 @@ import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
-import { nextTrip, PUSH_S, rodDue, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
+import { nextTrip, PUSH_S, rodDue, seenStep, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
@@ -1412,7 +1412,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // when the shop's shut, by him. The tongs went by themselves for the server: from where the floor's server stands they're 0.72 off, from
     // the nearest the third cook can stand 0.8, the hand off the arm (item 1133's fourteenth batch, this item's first try). Only a plate
     // whose server's waited TONG_WAIT_MS with him not come to it, or him away from the fire, has the tongs lift it, by themselves as before)
-    const ownerHere = now - OWNER_GRILL.seenAt < 1000
+    const ownerHere = seenLately(OWNER_GRILL.seenAt)
     for (let k = 0; k < READY_SLOTS; k++) { const sl = PLATING.slots[k]; if (sl?.tongs && !TONG_WAITED.has(sl)) TONG_WAITED.set(sl, now) }
     if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && T.phase === 'rest') {
       let pick: { q: Piece; k: number } | null = null, pickWaited = false
@@ -2295,7 +2295,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if ((p.ringSlot === undefined || taken.has(p.ringSlot)) && freeRingSlot(taken) === null) return
       }
       if (!putOnFire(p)) return
-      if (now - OWNER_GRILL.seenAt < 1000) ownerCarry(p, 'toFire')
+      if (seenLately(OWNER_GRILL.seenAt)) ownerCarry(p, 'toFire')
       G.step = 'salt'; G.at = now
       return
     }
@@ -2343,7 +2343,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       collect(p)
       if (!p.collected) return
       if (G.offAt > 1.6) S.say = 'slip'
-      if (now - OWNER_GRILL.seenAt < 1000 && !inBasket(p) && !!p.container) ownerCarry(p, 'toPlate')
+      if (seenLately(OWNER_GRILL.seenAt) && !inBasket(p) && !!p.container) ownerCarry(p, 'toPlate')
       G.step = 'eat'; G.at = now
       return
     }
@@ -2368,8 +2368,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const T = CHEF_TRIP
     // (the second cook walking the orders to the board, the owner at the fire carrying them on and off it, each at his own; the owner one
     // thing at a time in his hands (with nobody walking (shut, a phone) pieces go across by themselves, as they did))
-    const chefLive = performance.now() - T.seenAt < 1000
-    const handLive = performance.now() - OWNER_GRILL.seenAt < 1000
+    const chefLive = seenLately(T.seenAt)
+    const handLive = seenLately(OWNER_GRILL.seenAt)
     // (asked each time: a piece taken up just now makes him busy for what comes after in the same step)
     const busy = () => handLive && CHEF_CARRY.key !== null
     const carry = (p: Piece, kind: 'toFire' | 'toPlate') => {
@@ -2467,7 +2467,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       } else {
         // (no one to send, or the one sent off on something long (the rice, the plates) with the fire nearly out: the owner tosses a handful
         // in himself from where he stands at it (item 203: they flew in from the crate by themselves); away from it, it waits for him)
-        const ownerThere = space !== 'open' || performance.now() - OWNER_GRILL.seenAt < 1000
+        const ownerThere = space !== 'open' || seenLately(OWNER_GRILL.seenAt)
         if (!ownerThere) return
         if (FIRE_TEND.want === 'coal') FIRE_TEND.want = null
         // (out of the crate, as it's thrown from it (item 199: thrown from the crate, the sticks came off the sack's count and the crate never
@@ -2661,7 +2661,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1836: nothing put on the fire till he's switched the hood over it on, as the shop opens (staff/Boss, game/kitchen/hoodDuty))
     if (HOOD_DUTY.wait) return
     // (the sous chef puts things on; with no sous chef, the second chef does it too)
-    const next = hasSous || hasChef ? live.filter((p) => p.staged && !p.fetching && !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || p.skewerAt !== undefined))
+    const next = hasSous || hasChef ? live.filter((p) => p.staged && !p.fetching && !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || rodIn(p, performance.now())))
       .sort((a, b) => a.stagedAt - b.stagedAt)[0] : undefined
     // (item 1383: nothing more put on while his fire's held for his round out to the stone lantern: let clear for him to go, and with him
     // out there (guestbar/lanternRound.tsx): what's on the board waits till he's back)
@@ -4500,6 +4500,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   useFrame(({ clock: clk, camera: frameCam }, delta) => {
     const clock = clk.elapsedTime
     const cdt = Math.min(delta, 0.05)
+    SEEN.ms += seenStep(delta * 1000)
     // (as many of the newest sticks kept burning as the fire's level has on the bed (item 199: the gauge at 94% over a bed gone to grey ash,
     // each stick ashing on its own five minutes while the gauge took ninety to fall): the rest go to ash as ever)
     {
@@ -4917,7 +4918,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const T = CHEF_TRIP
     // (not as the shop's closing, the staff going home: what's taken out of the freezer then would wait for a second cook who never comes for it,
     // and never show (item 124, the owner's, 2026-11-15: "I clicked the fish and it didn't come onto the board"); out on the board at once)
-    const fetchLive = space === 'open' && bar && !SHOP.leaving && !SHOP.closing && performance.now() - T.seenAt < 1000
+    const fetchLive = space === 'open' && bar && !SHOP.leaving && !SHOP.closing && seenLately(T.seenAt)
     if (T.phase === 'prepping' && T.keys.length) {
       for (const p of pieces.current) if (p.fetching && T.keys.includes(p.key)) {
         p.fetching = false
@@ -5294,7 +5295,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // hands are free, and then he takes it there (it flew over by itself, the owner saw: the head chef takes everything off the fire))
             // (with him away from it (washing up by hand, tasting, a drink), it waits by the fire till he's back (item 203: it went over to the
             // plating place by itself, through the air, nobody at the fire))
-            const owner = performance.now() - OWNER_GRILL.seenAt < 1000
+            const owner = seenLately(OWNER_GRILL.seenAt)
             if (owner && CHEF_CARRY.key === null && plateReady(p)) {
               const C = CHEF_CARRY
               C.key = p.key; C.kind = 'toPlate'; C.phase = 'reach'; C.t = 0
@@ -5656,7 +5657,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       TONGS_AIM.aim = false; TONGS_AIM.holding = false
       const p = C.key ? pieceByKey(pieces.current, C.key) : undefined
       // (item 1562: his hands on the torch (kitchen/torch holds them with TORCH_KEY, no piece's): left to it, not let go of here)
-      if (C.key && C.key !== TORCH_KEY && (!p || !present(p) || p.eaten || p.trash >= 0 || performance.now() - OWNER_GRILL.seenAt > 1000)) {
+      if (C.key && C.key !== TORCH_KEY && (!p || !present(p) || p.eaten || p.trash >= 0 || !seenLately(OWNER_GRILL.seenAt))) {
         // (gone meanwhile, or nobody to carry it: let go, it goes on by itself)
         if (p) p.node.userData.placeK = 0
         C.key = null; C.phase = 'idle'; C.lean = 0; C.hold = false
