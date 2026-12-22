@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
 import type { WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
+import { stillSeen } from '@/game/kitchen/chefFlow'
 import { RUSH } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
@@ -2081,11 +2082,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * or the bucket on the table by his bay to the hearth's far side, and says it's done (`done`), and only then does the grill drop the sticks in or damp
  * it down. `tender`: whether there's anyone to send (the plater's there); with none, the grill does it itself at once, as it used to.
  */
+/** (item 1825) the clock those at work by the fire are watched for by (their `seenAt`: OWNER_GRILL's, roasting/crew's CHEF_TRIP's): the frames' own
+ * (ms; Roasting has it on, chefFlow's seenStep), and whether one last seen at `at` is there still */
+export const SEEN = keep(import.meta.hot, 'SEEN', { ms: 0 })
+export const seenLately = (at: number, within?: number) => stillSeen(SEEN.ms, at, within)
 /**
  * The owner at the fire while the shop's open (the head chef, 大廚: the owner's three-way kitchen): Roasting says what he's carrying between
  * the board, the fire and the plating place (`on`), where he stands to it and what he faces (the world), how far he leans and whether it's in
  * his hands, and when he's to fan the coals (`fanUntil`, performance.now()); Boss.tsx stands him so and says where his hands are (`hand`,
- * the world) and when he was last there to do it (`seenAt`: away tasting or drinking, the food goes across by itself as it did); and when he's
+ * the world) and when he was last there to do it (`seenAt`, SEEN's: away tasting or drinking, the food goes across by itself as it did); and when he's
  * seasoning something on the fire (`dabUntil`), how: a pinch of salt rubbed over it, a glaze brushed on, a powder tapped off a spoon (`dab`).
  */
 export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, stand: new THREE.Vector3(), face: new THREE.Vector3(), lean: 0, hold: false, hand: new THREE.Vector3(), seenAt: -1e9, fanUntil: 0,
