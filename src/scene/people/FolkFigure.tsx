@@ -701,6 +701,11 @@ const COAT_AT = {
 const COAT_HELD = 0.6, COAT_OUT = 0.33, COAT_SHAKE = 0.05, COAT_LOOP = 0.035, COAT_LIFT = 0.045
 // (item 1823) the hands at its hood's rim, either side of the head, as it's up (HOOD_RIM_UP) and as it's back off it (HOOD_RIM_BACK)
 const HOOD_RIM_UP = new THREE.Vector3(0.3, 0.86, 0.2), HOOD_RIM_BACK = new THREE.Vector3(0.31, 0.72, -0.06)
+/** where the right hand is on the rim of a hood `up` so far, one `k` times the size (game/guests/hoodFit), about the neck */
+function hoodRim(v: THREE.Vector3, up: number, k: number) {
+  v.copy(HOOD_RIM_BACK).lerp(HOOD_RIM_UP, up)
+  return v.sub(NECK).multiplyScalar(k).add(NECK)
+}
 const GEAR_V = new THREE.Vector3(), HOOK_V = new THREE.Vector3(), HOOK_Q = new THREE.Quaternion(), BODY_Q = new THREE.Quaternion()
 const COAT_FACING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
 // (item 1686) a typhoon's gust pulling the umbrella: the hand holding it pulled up (BLOW_UP) and the way the wind goes (BLOW_OUT), shaken as its
@@ -2508,8 +2513,12 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       }
       if (ga && ga.coat >= 0 && ga.coatPose) {
         const c = ga.coatPose
-        lp.lerp(COAT_AT.collarL, c.collar).lerp(COAT_AT.spreadL, c.spread).lerp(COAT_AT.foldL, c.fold)
-        rp.lerp(COAT_AT.collarR, c.collar).lerp(COAT_AT.spreadR, c.spread).lerp(COAT_AT.foldR, c.fold)
+        // (item 1823: its hood up, or wanted up: the hands at its rim in place of the collar, back off the head with it, or over it)
+        const rim = ga.hood && !hat ? THREE.MathUtils.smoothstep(ga.hood.t, 0, 0.3) : 0
+        if (rim > 0) hoodRim(HOOK_V, ga.hood!.up, hoodOver.k)
+        rp.lerp(rim > 0 ? GEAR_V.copy(COAT_AT.collarR).lerp(HOOK_V, rim) : COAT_AT.collarR, c.collar).lerp(COAT_AT.spreadR, c.spread).lerp(COAT_AT.foldR, c.fold)
+        HOOK_V.x = -HOOK_V.x
+        lp.lerp(rim > 0 ? GEAR_V.copy(COAT_AT.collarL).lerp(HOOK_V, rim) : COAT_AT.collarL, c.collar).lerp(COAT_AT.spreadL, c.spread).lerp(COAT_AT.foldL, c.fold)
         // (item 1688: held up before them by its shoulders, shaken down (lifted a little first, then snapped), up to the hook by its loop)
         const held = Math.max(c.held, c.reach), wide = COAT_SHOULDER * gearScale
         if (held > 0) {
@@ -2530,8 +2539,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // under the eave or on out): the hands up to its rim and over (or back) with it; not one with a takeaway's bag or a briefcase in it)
       const hoodHand = !hat && ga && ga.coat >= 0 && ga.worn ? ga.hood?.hand ?? 0 : 0
       if (hoodHand > 0) {
-        const up = ga!.hood!.up
-        GEAR_V.copy(HOOD_RIM_BACK).lerp(HOOD_RIM_UP, up)
+        hoodRim(GEAR_V, ga!.hood!.up, hoodOver.k)
         if (!spec.briefcase) { rp.lerp(GEAR_V, hoodHand); rr = -0.6 * hoodHand }
         GEAR_V.x = -GEAR_V.x
         if (!(held && heldRef.current?.visible)) { lp.lerp(GEAR_V, hoodHand); lr = -0.6 * hoodHand }
