@@ -14897,8 +14897,10 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
  * the bag and their bow of thanks */
 type VisitorCalls = { fade: () => number; still: () => boolean; reach: () => number; reachAt: () => THREE.Vector3 | null; reachHand: (at: THREE.Vector3) => void; bow: () => number; nod: () => number
   gear: () => GearAt | null }
-/** (item 1827) given up waiting for their takeaway: off out of the door without it (`cross`: in a temper, as those at the bar walk out) */
-const gaveUp = (v?: { phase: string; order: { gone?: boolean; handed?: boolean } }) => !!v && v.phase === 'out' && !!v.order.gone && !v.order.handed
+/** (item 1827) given up waiting for their takeaway: off out of the door without it (`cross`: in a temper, as those at the bar walk out); not one come
+ * too late for one or told sorry for theirs at the till (item 1837's `over`, `sorry`): nobody's cross at that */
+const gaveUp = (v?: { phase: string; order: { gone?: boolean; handed?: boolean; over?: boolean; sorry?: boolean } }) =>
+  !!v && v.phase === 'out' && !!v.order.gone && !v.order.handed && !v.order.over && !v.order.sorry
 const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, cross, clock, calls, objs }: { id: number; rider: boolean; has: boolean; cross: boolean; clock: { current: number }
   calls: VisitorCalls; objs: Held }) {
   // (item 1494: which of their hands to draw in said on it from the first, as the bench's)
