@@ -1,6 +1,5 @@
 import { keepOut } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { binOf, PREP_S, TAKE_S, type ChefPhase, type Store } from '@/game/kitchen/chefFlow'
 import { CUBBY_TAKE, cubbyTakeS, doorRoom } from '@/game/kitchen/cubbyTake'
 import { cubbyPartsOf } from '@/shops/grill/kitchen/cubbyParts'
@@ -45,8 +44,6 @@ function crewWayOut(role: Role, at: THREE.Vector3, place: number) {
  * onto the board. `seenAt`: when a chef last walked it, by bar.ts's SEEN (with nobody drawn to, orders come out onto the board as they used to).
  */
 export const CHEF_TRIP = {
-  /** when he last pushed a skewer through what's on the board (his hand drawn pushing it in, for the 0.6 s the rod takes to go in) */
-  pierceAt: -1e9,
   phase: 'idle' as ChefPhase, store: 'freezer' as Store, keys: [] as string[], t: 0, seenAt: -1e9, fanUntil: 0,
   /** (item 1212) at the freezer: its lid up already as he got to it (opened by hand): his to reach in under, not to lift or let down */
   lidUp: false,
@@ -60,6 +57,19 @@ export const CHEF_TRIP = {
   spot: new THREE.Vector3(), face: new THREE.Vector3(),
   /** where what he carries is held, in the world */
   hand: new THREE.Vector3(),
+  /** (item 1829) what he's at on the board, in the order he does it, and how many of them go on rods (Roasting's, as he begins); how many
+   * seconds of his own there are to one, just now; when the last rod's to be in (performance.now(); 0: not begun with them yet) */
+  work: [] as Piece[], rods: 0, rate: 1, inBy: 0,
+  /** where the board is (Roasting's frame) */
+  board: new THREE.Vector3(),
+  /** the one whose rod's in his hand, not in it yet (boardHands): where its loop is and which way it lies from its point to that (the world), how
+   * much of it's drawn */
+  rod: null as Piece | null, end: new THREE.Vector3(), way: new THREE.Vector3(1, 0, 0), size: 1,
+  /** how far he's bent to the board, and is to be (radians) */
+  bend: 0, bendTo: 0,
+  /** what he's carrying: where it is, from where he stands (his own units); how far up over the table's edge he's brought it, and how far his right hand's
+   * gone on to the knife meanwhile (0..1); and when he set to it at the board, turned round to it (s of `t`; -1 not yet) */
+  held: new THREE.Vector3(), up: 0, lead: 0, began: -1,
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __chefTrip?: typeof CHEF_TRIP }).__chefTrip = CHEF_TRIP
 /** how long what he's brought is prepared on the board: a rice ball shaped in his hands (game/rice's SHAPE_S), else salted, scored, skewered */
@@ -75,44 +85,17 @@ export const takeOf = (store: Store, shape = 1, lidUp = false) =>
 export const inHandFrom = (store: Store, lidUp = false) => (store === 'freezer' ? freezerGrabS(lidUp) : store === 'cubby' ? CUBBY_TAKE.grab : TAKE_S * 0.5)
 /**
  * What the head chef has in his hands (the owner's: nothing flies across the kitchen by itself): a piece taken off the board to the fire,
- * or off the fire to the plating place. Its steps: reaching for it where it is, carrying it in his hands as he turns and steps to where
- * it's going, setting it there leaning in (the skewer pushed into the ash, or laid on the plate), and back to his place. Roasting moves the
- * piece and says where he stands and how far he leans (its frame); his CrewWalk stands him there and says where his hands are.
+ * or off the fire to the plating place. Its steps (roasting/tongsCarry, in the owner's tongs): reaching for it where it is, carrying it as he
+ * turns and steps to where it's going, setting it there leaning in (the skewer pushed into the ash, or laid on the plate), and back up from it.
+ * Where he stands to it, what he's turned to and how far he leans are said here too (the fire's frame), for the owner drawn at his fire (Boss)
  */
 export const CHEF_CARRY = {
   key: null as string | null, kind: 'toFire' as 'toFire' | 'toPlate', phase: 'idle' as 'idle' | 'reach' | 'carry' | 'place' | 'back', t: 0,
-  from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), heldQ: new THREE.Quaternion(),
+  from: new THREE.Vector3(), fromQ: new THREE.Quaternion(),
   stand: new THREE.Vector3(), face: new THREE.Vector3(), lean: 0, hold: false,
-  /** what he holds it by, in the piece's own frame: its foot (footOf) */
-  foot: new THREE.Vector3(),
-  /** (item 1732) let go out of his tongs' reach: slid the rest of the way to its place (from `from`) as he straightens */
-  slide: false,
 }
-/** each step's seconds: reaching, carrying (a turn and a step or two), setting it down, back */
-export const CARRY_S = { reach: 0.3, carry: 0.5, place: 0.35, back: 0.3, idle: 0 }
 /** how far he steps from his place toward what he's at (he's in the notch: the fire's right before him), and how far he leans setting it */
 export const CARRY_STEP = 0.08, CARRY_LEAN = 0.26
-/**
- * The chef's long metal chopsticks (金箸): what's further than his arm reaches (the far side of the hearth) he takes up and sets down with
- * them, the pair reaching from his hand to it, so it doesn't slide to his hand by itself. Two thin rods from the origin along +z, 1 long
- * (stretched to the distance), a little apart.
- */
-export const TONGS_GEO = (() => {
-  const a = new THREE.CylinderGeometry(0.0035, 0.0022, 1, 5).rotateX(Math.PI / 2).translate(-0.006, 0, 0.5)
-  const b = a.clone().translate(0.012, 0, 0)
-  return mergeGeometries([a, b])!
-})()
-export const TONGS_MAT = new THREE.MeshToonMaterial({ color: '#8d9299' })
-/** further than this (the world's units) from his hand, he uses them */
-export const ARM_REACH = 0.6
-export const TONGS_Z = new THREE.Vector3(0, 0, 1)
-export const FOOT_BOX = new THREE.Box3(), FOOT_V = new THREE.Vector3(), GRIP = new THREE.Vector3()
-/**
- * What the head chef holds a piece by: its foot as it stands on the fire (the end of its skewer that goes into the ash, or the bottom of
- * what sits on the net), in the piece's own frame; from what of it's drawn (its skewer and its food, not its ink). He stands on the
- * kitchen's floor, the table's top at his chest, and a skewer stands near as tall as he is: held by its middle, he carried it over his
- * head; by its foot, his hands stay at his chest, it upright over them, and its foot goes into the ash from them
- */
 const RING_TURN = new THREE.Quaternion()
 /** (scratch: a skewer's foot as it's turned round to a new place) */
 const RING_FOOT_AT = new THREE.Vector3()
@@ -143,19 +126,6 @@ export function toRingPlace(p: Piece, k: number) {
   p.homeQ0.premultiply(RING_TURN)
   const h = p.node.userData.stand as Stand | undefined
   if (h) { move(h.p); h.q.premultiply(RING_TURN) }
-}
-export function footOf(p: Piece, out: THREE.Vector3) {
-  const n = p.node
-  const q0 = n.quaternion.clone(), p0 = n.position.clone()
-  n.quaternion.copy(p.homeQ); n.position.copy(p.homeP)
-  n.updateWorldMatrix(true, true)
-  FOOT_BOX.makeEmpty()
-  n.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.visible && !m.name.endsWith('_outline')) FOOT_BOX.expandByObject(m) })
-  const at = n.getWorldPosition(FOOT_V)
-  if (FOOT_BOX.isEmpty()) out.set(0, 0, 0)
-  else out.copy(n.worldToLocal(new THREE.Vector3(at.x, FOOT_BOX.min.y, at.z)))
-  n.quaternion.copy(q0); n.position.copy(p0); n.updateWorldMatrix(true, true)
-  return out
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __chefCarry?: typeof CHEF_CARRY }).__chefCarry = CHEF_CARRY
 /** the Movable each store is, to find where it's been put (the cubby has none: it's the cook table's) */

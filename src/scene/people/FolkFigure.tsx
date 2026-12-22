@@ -1,7 +1,7 @@
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GUEST_FACES, GUEST_ROWS, LOOKS, guestFaceStrip, guestFrame, type FaceKind, type GuestFace } from './faceSheet'
 import { act as actOut, FaceOnly, forgetActor, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, pressed, sight, tinted, upright, washHead, type Actor, type HeadSkin } from './moodPose'
-import { fuming, guestCue, LIKED, newFumes, noCue, SMALL, STAGE_MOST } from '@/game/staff/moodCues'
+import { fuming, guestCue, LIKED, newFumes, noCue } from '@/game/staff/moodCues'
 import { endAct } from '@/game/staff/moodAct'
 import { crashNear } from '@/game/staff/doze'
 import { PEST_SEEN } from '@/game/world/pests'
@@ -418,10 +418,9 @@ const X_AXIS = new THREE.Vector3(1, 0, 0)
  * own: a startle's about a fifth of a second) */
 export const JOLT_SHARE = 0.85, JOLT_REACT = [90, 260] as const
 /** (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」) what's come over them acted out (game/staff/moodCues, data/moodActs):
- * the cue and what they've room for, worked out in these (a customer's frame runs to its end before the next one's); those at it at its whole
- * size just now, by id (at most STAGE_MOST: another beginning meanwhile does it small) */
-const CUE = noCue(), CUE_IN: Parameters<typeof guestCue>[0] = { fed: false, mood: null, leaving: false, fuming: false, fume: 0, jolted: false, crash: false, vermin: false, wept: 1e9 }
-const ACT_ROOM = newRoom(), ON_STAGE = new Set<number>()
+ * the cue and what they've room for, worked out in these (a customer's frame runs to its end before the next one's) */
+const CUE = noCue(), CUE_IN: Parameters<typeof guestCue>[0] = { fed: false, mood: null, leaving: false, fuming: false, fume: 0, jolted: false, crash: false, vermin: false, wept: 1e9, cheered: 1e9 }
+const ACT_ROOM = newRoom()
 /** (ms) how long each of these is news to them: a clap of thunder or a crash, a plate put down before them, something run across the floor, how
  * they've taken it all come over them */
 const JOLT_NEWS = 600, FED_NEWS = 1200, PEST_NEWS = 2500, MOOD_NEWS = 3500
@@ -1615,7 +1614,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
   // (item 1332: their hands' business let go of with them)
-  useEffect(() => () => { HANDS_BUSY.delete(id); TOAST_PT.delete(id); DEV_PLAYS.delete(id); ON_STAGE.delete(id); PEST_SEEN.delete(id); forgetActor(id) }, [id])
+  useEffect(() => () => { HANDS_BUSY.delete(id); TOAST_PT.delete(id); DEV_PLAYS.delete(id); PEST_SEEN.delete(id); forgetActor(id) }, [id])
   // (item 1431: and how far they're leant forward and what hangs low on them, for how high they stand on the door's steps, and how far up they're to hold
   // their hands there; let go of with them, if it's still theirs (one called off the bench is drawn twice a moment, sat there and setting off))
   const stance = useMemo(() => ({ tilt: 0, up: 0, hung: hungOn(spec.acc), x: 0, y: 0, z: 0, facing: 0 }), [spec])
@@ -1789,7 +1788,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   const pastimeAt = (s: number, r: Reading | null): Pastime => walking && phoneOften ? (s % 3 === 1 ? 'look' : 'phone') : pastimeOf(spec.kind, id, s, r)
   const idle = pastimeAt(spell, spec.reading)
   const last = useRef<number | null>(null)
-  const served = useRef<{ was: boolean; at: number }>({ was: eating, at: -99 })
+  const served = useRef<{ was: boolean; at: number; back: boolean }>({ was: eating, at: -99, back: false })
   const eatLean = useRef(0)
   /** (item 687) how far each hand's drawn in (left, right), eased in time to what whoever moves them says */
   const tuckEase = useRef([0, 0])
@@ -2072,13 +2071,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     const ph = t * 9 + id
     if ((tall.current || !kid) && going && !ground) footDust(steps.current, v3, walk, tall.current, dt, kid ? 'kid' : 'guest', Math.floor(ph / Math.PI), faded.current)
     // (the food's come: their eyes shut happy a moment; item 1827: a cheer at it, below, where they'd only hopped; none as they sit down again to a dish
-    // they'd left for the fridge or the toilet)
-    if (eating !== served.current.was) { served.current.was = eating; if (eating && !walking) { served.current.at = t; if (!away?.()) fedAt.current = nowMs; fig.root.userData.served = (fig.root.userData.served ?? 0) + 1 } }
+    // they'd left for the fridge or the toilet (`back`), nor the hop)
+    if (eating !== served.current.was) { served.current.was = eating; if (eating && !walking) { served.current.at = t; served.current.back = !!away?.(); if (!served.current.back) fedAt.current = nowMs; fig.root.userData.served = (fig.root.userData.served ?? 0) + 1 } }
     const since = t - served.current.at
     // (item 1707: a clap of thunder right overhead: most jump at it, each a moment after it's heard (their own start); a few don't)
     if (THUNDER_JOLT.n !== joltSeen.current) {
       joltSeen.current = THUNDER_JOLT.n
-      if (hash(id, 47) < JOLT_SHARE && nowMs < THUNDER_JOLT.at + 500) startleAt.current = THUNDER_JOLT.at + JOLT_REACT[0] + hash(id, 48) * (JOLT_REACT[1] - JOLT_REACT[0])
+      if (hash(id, 47) < JOLT_SHARE && nowMs < THUNDER_JOLT.at + 500) startleAt.current = THUNDER_JOLT.at + JOLT_REACT[0] + hash(id + THUNDER_JOLT.n * 17, 48) * (JOLT_REACT[1] - JOLT_REACT[0])
     }
     // (item 1827: what's come over them just now acted out (game/staff/moodCues' guestCue), with as much of them as what they're at leaves free:
     // their food put down before them, cross with the wait now and then, how they've taken it all as it comes over them, a fright; let go of as
@@ -2094,6 +2093,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       CUE_IN.mood = news ? mood : null
       CUE_IN.leaving = news && walking && mood === 'mad'
       CUE_IN.wept = nowMs / 1000 - (A.s.last.sorrow ?? -1e9)
+      CUE_IN.cheered = nowMs / 1000 - (A.s.last.joy ?? -1e9)
       CUE_IN.fume = cross
       // (at their place: not shut in the toilet, nor at the fridge)
       CUE_IN.fuming = !eating && !walking && !away?.() && fuming(fumes.current, id, nowMs / 1000, cross, dt > 0)
@@ -2113,14 +2113,16 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // (on the bench their heads all but touch and the wall's right behind them: neither over to a side nor back)
       ACT_ROOM.near = at && seat !== SEAT ? 0 : 1
     }
-    const small = CUE.mood !== 'surprise' && ON_STAGE.size - (ON_STAGE.has(id) ? 1 : 0) >= STAGE_MOST
     if (!ground) sight(A, fig.root, camera)
-    // (by the frame's own step, not the shop's clock (`dt`): the character viewer gives them none, and they'd stand there unmoved by what's pressed)
-    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, delta, small ? CUE.size * SMALL : CUE.size, CUE_IN.fed || ground ? 0 : undefined, CUE.news || ground)
+    // (by the frame's own step, not the shop's clock (`dt`): the character viewer gives them none, and they'd stand there unmoved by what's pressed; none
+    // of it while the shop stands still)
+    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, ground || dt > 0 ? delta : 0, CUE.size, CUE_IN.fed || ground ? 0 : undefined, CUE.news || ground, ground ? null : CUE.weight)
     if (gk >= 0 && A.s.mood === 'joy') endAct(A.s, nowMs / 1000)
-    if (showing && A.s.size > 0.6 && !ground) ON_STAGE.add(id)
-    else if (ON_STAGE.size) ON_STAGE.delete(id)
-    const squash = sitBob
+    // (as many of the shop as may be at theirs already (game/staff/moodStage): the thunder's the small jump it was (item 1707), and a plate put down
+    // before them a small hop: a crouch, up stretched tall, and down again squashed, half a second)
+    if (A.kept && CUE_IN.jolted) { startleAt.current = -1e9; askMotion(id, 'jolt', nowMs, 900) }
+    const yay = !showing && !served.current.back && since >= 0 && since < 0.55 ? since / 0.55 : -1
+    const squash = sitBob + (yay < 0 ? 0 : yay < 0.15 ? -0.08 * Math.sin((yay / 0.15) * Math.PI) : yay < 0.8 ? 0.07 * Math.sin(((yay - 0.15) / 0.65) * Math.PI) : -0.05 * Math.sin(((yay - 0.8) / 0.2) * Math.PI))
     const hop = mood === 'joy' && !walking && !showing ? Math.max(0, Math.sin(t * 9 + id)) * 0.02 * Math.max(0, Math.sin(t * 0.7 + id * 2)) : 0
     // (a sip under way: the chopsticks put down meanwhile, the head tipped back a little as it's drunk)
     const sipK = !walking && sip ? sip() : -1

@@ -7,7 +7,9 @@ import * as THREE from 'three'
 import { armful, overTable, roundEdge, allDown, laidBy, type Armful, type Edge } from '@/game/kitchen/armful'
 import { cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { clearOf, comesOut, COMES_FROM, COMES_TURNED, HAND_HALF } from '@/game/kitchen/sackTake'
+import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { ALONG, FIGURES, KITCHEN_SLID, LAY } from '@/shops/grill/bar'
+import { goesOnFrom, toKnife } from './boardHands'
 import { CHEF_TRIP, CUBBY_REACH, inHandFrom, SACK_ACROSS, SACK_HAND_GAP, SACK_HEAP, SACK_MOUTH, SACK_OVER } from './crew'
 import { BOARD_COOK_AT, COOK_TABLE } from './kitchen'
 import { TABLE_T } from './common'
@@ -46,6 +48,8 @@ const A = {
 /** where the armful is this frame: its middle over the floor, its underside; which way it lies, and which way is out from him */
 const MID = new THREE.Vector3(), DIR = new THREE.Vector3(), OUT = new THREE.Vector3()
 const FWD = new THREE.Vector3(), SIDE = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3()
+/** where he'd have it by CrewWalk; and what that is at his waist (his own units) */
+const AT_HAND = new THREE.Vector3(), AT_WAIST = new THREE.Vector3(...TRAY_AT)
 const HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 
 /** which way he faces, and his right, turned `yaw` */
@@ -99,8 +103,9 @@ function comesUp(fig: THREE.Object3D, yaw: number) {
  */
 export function bringArms(dt: number, find: (key: string) => Piece | undefined, boxOf: (p: Piece) => HeldBox | null, lying: (out: number, right: number) => number): boolean {
   const T = CHEF_TRIP
-  const inHand = T.keys.length > 0 && (T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
-  if (T.phase === 'idle' || T.phase === 'prepping') { A.on = false; A.fig = null; return false }
+  // (item 1829: at his place, till he's turned round to the board with it)
+  const inHand = T.keys.length > 0 && (T.phase === 'toBoard' || T.phase === 'prepping' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
+  if (T.phase === 'idle' || (T.phase === 'prepping' && !inHand)) { A.on = false; A.fig = null; return false }
   // where he is, and how he goes
   const was = A.fig
   if (!A.fig || !A.fig.parent || !inHand) A.fig = hisFigure()
@@ -122,21 +127,24 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
     A.boxes = boxes.map((b) => b ?? { out: [-0.1, 0.1], up: [-0.05, 0.05], right: [-0.2, 0.2] })
     A.arm = armful(A.boxes.map((b) => ({ out: b.out[1] - b.out[0], right: b.right[1] - b.right[0], up: b.up[1] - b.up[0] })))
   }
-  const arm = A.arm, cubby = T.store === 'cubby', sacks = T.store === 'sacks'
+  const arm = A.arm, cubby = T.store === 'cubby', sacks = T.store === 'sacks', taking = T.phase === 'taking'
   /** coming out of the fridge under the table by his hand */
-  const outOf = cubby && T.phase === 'taking' && CUBBY_REACH.leaf >= 0
+  const outOf = cubby && taking && CUBBY_REACH.leaf >= 0
+  /** (item 1829) how far up over the table's edge he's to have it by now (boardHands' comeOver: his hand's there, `held` where it'd be without) */
+  const lift = taking ? 0 : T.up
+  if (lift > 0) AT_HAND.copy(T.held).applyMatrix4(fig.matrixWorld); else AT_HAND.copy(T.hand)
   /** CrewWalk has his hands somewhere of its own just now: lifting it out of a sack, holding it in off the freezer, taking it */
-  const own = !!fig.userData.handsAt && fig.userData.handsAt !== HANDS
+  const own = lift > 0 ? T.held.distanceTo(AT_WAIST) > 0.02 : !!fig.userData.handsAt && fig.userData.handsAt !== HANDS
   const over = Math.max(OVER_TABLE, lying(arm.out, arm.right) + 0.02)
   faces(yaw)
-  V.subVectors(T.hand, P)
+  V.subVectors(AT_HAND, P)
   const handAhead = V.dot(FWD), handRight = V.dot(SIDE)
   // ---- where he'd have it now, in his own frame
-  let ahead = Math.max(WAIST_OUT, BELLY + arm.out / 2), right = 0, low = T.hand.y - WAIST_DOWN + PALM, over1 = 0, ends = 0
-  if (own || T.phase === 'taking') {
+  let ahead = Math.max(WAIST_OUT, BELLY + arm.out / 2), right = 0, low = AT_HAND.y - WAIST_DOWN + PALM, over1 = 0, ends = 0
+  if (own || taking) {
     if (sacks) {
       // (held by its ends before his chest, over the sack)
-      ahead = Math.max(handAhead, CHEST + arm.out / 2); right = handRight; low = T.hand.y - arm.up / 2; ends = 1
+      ahead = Math.max(handAhead, CHEST + arm.out / 2); right = handRight; low = AT_HAND.y - arm.up / 2; ends = 1
     } else if (outOf) {
       // (hanging from the hand that took it as far as the fridge's mouth, then up round the table's edge onto his palm)
       const r = cubbyReachAt(T.t), up = ease(1 - r)
@@ -146,9 +154,10 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
       ahead = THREE.MathUtils.lerp(handAhead, ahead, up)
       right = handRight * (1 - up)
     } else if (own) {
-      ahead = Math.max(handAhead, BELLY + arm.out / 2); right = handRight; low = T.hand.y + PALM
+      ahead = Math.max(handAhead, BELLY + arm.out / 2); right = handRight; low = AT_HAND.y + PALM
     }
   }
+  low = Math.max(low, THREE.MathUtils.lerp(low, over, ease(lift)))
   if (!A.on) {
     // (just taken: where his hand has it; out of a sack, from in among the others)
     A.on = true
@@ -158,7 +167,7 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
       A.ahead = V.dot(FWD); A.right = V.dot(SIDE); A.low = P.y + V.y - arm.up / 2
     }
   } else {
-    const k = T.phase === 'taking' && !sacks ? 1 : 1 - Math.exp(-SETTLE * dt)
+    const k = taking && !sacks ? 1 : 1 - Math.exp(-SETTLE * dt)
     A.ahead += (ahead - A.ahead) * k
     A.right += (right - A.right) * k
     A.low += (low - A.low) * k
@@ -167,7 +176,7 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
   }
   // ---- where that is this frame, him gone on as he was going (no further than his place at the board)
   P.copy(A.pos).addScaledVector(A.step, on)
-  if (T.phase === 'toBoard' && fig.parent) {
+  if (!taking && fig.parent) {
     fig.parent.localToWorld(V.copy(BOARD_COOK_AT))
     if (Math.hypot(V.x - A.pos.x, V.z - A.pos.z) <= A.step.length() * on) P.set(V.x, P.y, V.z)
   }
@@ -196,7 +205,7 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
   }
   MID.y = height
   // ---- his hands with it: at its ends, or under it (where he's drawn now: his figure's moved on after)
-  if (T.phase === 'toBoard' || sacks || (outOf && own)) {
+  if (!taking || sacks || (outOf && own)) {
     const e = A.ends, turn = A.over * Math.PI
     const back = Math.sin(turn) * (arm.out / 2 + PALM), up = THREE.MathUtils.lerp(-Math.cos(turn) * (arm.up / 2 + PALM), 0, e)
     const apart = THREE.MathUtils.lerp(Math.min(HANDS_APART, Math.max(0.09, arm.right / 2 - 0.07)), arm.right / 2 + 0.025, e)
@@ -208,14 +217,22 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
       const mine = h.left.distanceToSquared(T.hand) < h.right.distanceToSquared(T.hand) ? h.left : h.right
       if (cubbyReachAt(T.t) < 1) mine.copy(asDrawn(V))
     } else {
-      asDrawn(HANDS.left.copy(V).addScaledVector(DIR, -apart))
+      asDrawn(HANDS.left.copy(V).addScaledVector(DIR, -apart * oneHand()))
       asDrawn(HANDS.right.copy(V).addScaledVector(DIR, apart))
-      fig.userData.handsAt = HANDS
+      his(fig)
     }
   }
   return true
 }
 
+/** what's to be cut is on his left hand alone, by its middle, as his right goes to the knife (item 1829's `lead`): how far out his left still is */
+const oneHand = () => 1 - 0.8 * ease(CHEF_TRIP.phase === 'taking' ? 0 : CHEF_TRIP.lead)
+/** his hands (HANDS) told his figure this frame, his right one on its way to the knife by then */
+function his(fig: THREE.Object3D) {
+  if (CHEF_TRIP.phase !== 'taking' && CHEF_TRIP.lead > 0) toKnife(fig, HANDS.right, CHEF_TRIP.lead)
+  fig.userData.handsAt = HANDS
+  fig.userData.handsKeep = false
+}
 /** which way what he holds lies this frame (Roasting's flatQ takes it) */
 export const heldDir = () => DIR
 /** where the piece of `key` goes this frame, its node's place in `frame`; false: not one he has */
@@ -295,12 +312,14 @@ export function layHands(dt: number) {
   for (const [h, p, s] of [[HANDS.left, a, -1], [HANDS.right, b, 1]] as const) {
     const L = LAID.get(p), k = L ? laidBy(L.t, L.n) : 1, box = L?.box ?? A.boxes[A.held.indexOf(p)]
     const deep = box ? box.out[1] - box.out[0] : 0.1, tall = box ? box.up[1] - box.up[0] : 0.1, long = box ? box.right[1] - box.right[0] : 0.2
-    middle(p, h).addScaledVector(ALONG, s * Math.min(HANDS_APART, Math.max(0.09, long / 2 - 0.07)) * (1 - spread)).addScaledVector(LAY, (deep / 2 + PALM) * ease(k * 1.6))
+    middle(p, h).addScaledVector(ALONG, s * Math.min(HANDS_APART, Math.max(0.09, long / 2 - 0.07)) * (1 - spread) * (s < 0 ? oneHand() : 1)).addScaledVector(LAY, (deep / 2 + PALM) * ease(k * 1.6))
     h.y += THREE.MathUtils.lerp(-tall / 2 - PALM, 0.01, ease(k * 1.6))
     if (h.y < OVER_WOOD) h.y = OVER_WOOD
     far = Math.max(far, P.dot(LAY) - h.dot(LAY))
   }
-  fig.userData.handsAt = HANDS
-  // (leaning in to what's further over the board)
-  fig.userData.lean = 0.24 * Math.min(1, Math.max(0, (far - 0.7) / 0.7)) * Math.sin(Math.PI * Math.min(1, DOWN.t / allDown(DOWN.pieces.length)))
+  his(fig)
+  // (item 1829: what he does with it goes on from there)
+  goesOnFrom(fig, HANDS.right, HANDS.left)
+  // (leaning in to what's further over the board, no less than he's bent to it already)
+  fig.userData.lean = Math.max((fig.userData.lean as number | undefined) ?? 0, 0.24 * Math.min(1, Math.max(0, (far - 0.7) / 0.7)) * Math.sin(Math.PI * Math.min(1, DOWN.t / allDown(DOWN.pieces.length))))
 }

@@ -19,7 +19,7 @@ import { binAtClose, CLOSE_BIN_HOLD_MIN, CLOSE_BIN_WAIT_MIN } from '@/game/servi
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
-import { LATE_IN, LODGERS, SHOP, STAFF_SAY, clockIn, comeInNow } from '@/game/world/shopState'
+import { LATE_IN, LODGERS, SHOP, STAFF_SAY, clockIn, comeInNow, goneHome } from '@/game/world/shopState'
 import { newRoll } from '@/game/guests/restroom'
 import { bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorAt, doorOutOf, pathLength, seatsOf, type Counter, genkanY, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps, orderCase } from '@/game/stock/drinkStock'
@@ -1795,6 +1795,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // and 200 s, four and nearly seven of the shop's hours at ×2))
       // (item 1469: and as his shift ends under the auto-run (`who.off`: game/staff/shifts' autoWants), a bag out of the bins as he goes, as at
       // the closing: the rest of the night without him)
+      // (item 1842: home already, the shop just shut: not back at his place till the redraw takes him off)
+      if (!who.off && goneHome(who.id)) { o.visible = false; STORE_PASS.clear = STORE_PASS.stay = true; return }
       const ending = SHOP.leaving || !!who.off
       const cb = closeBin.current, now = performance.now(), mins = minutesNow()
       if (!ending) cb.from = -1

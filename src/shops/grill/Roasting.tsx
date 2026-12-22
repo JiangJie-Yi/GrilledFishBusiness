@@ -8,7 +8,8 @@ import { warmToEat } from '@/game/service/plates'
 import { BOWL_WIDE, TONG_S, TONG_TAKE_S, TRAY_WIDE, trayPlace } from '@/game/service/tray'
 import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
 import { clearLay, eatLaid, laidPositions, planLay, stepLay } from './roasting/plateLay'
-import { asModel, drawRod, fitRod, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
+import { asModel, drawRod, fitRod, holdRod, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
+import { pushInTurn, readyByThemselves, toTheBoard } from './roasting/boardHands'
 import { standAtFire, type Stand } from './roasting/standing'
 import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
@@ -23,7 +24,7 @@ import { CALM_GUEST, CALM_OWNER, PROP_TALK, calmSideLines } from '@/data/calmLin
 import { SkewerStore } from '@/shops/grill/kitchen/SkewerStore'
 import { OrderRail } from '@/shops/grill/kitchen/orderRail'
 import { Torch } from '@/shops/grill/kitchen/torch'
-import { BossTongs, TONGS_AIM, TONGS_TIP } from '@/shops/grill/staff/bossTongs'
+import { BossTongs, TONGS_AIM } from '@/shops/grill/staff/bossTongs'
 import { TORCH, TORCH_KEY, torchKindle } from '@/shops/grill/kitchen/torchJob'
 import { clinkSound, pierceSound } from '@/shops/grill/sounds/skewerSound'
 import { sizzleBurst } from '@/shops/grill/sounds/restroomSound'
@@ -45,22 +46,23 @@ import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, w
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
-import { bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, keepBurning, lastsFor, pieceOf, roomFor, settleBed, settlePieces, type Lay, throwForce, type WayIn } from '@/game/kitchen/coalPile'
+import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, keepBurning, lastsFor, type Lay, pieceOf, roomFor, settleBed, settlePieces, throwForce, type WayIn, wayOver } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
 import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
+import { PLACE_BUSY } from '@/scene/people/crewActing'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
-import { fireCall, fireLow, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
-import { inSight, nextTrip, PUSH_S, rodDue, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
+import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, fireLow, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
+import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
-import { fairPrice } from '@/game/money/economy'
+import { coalCharge, fairPrice } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewAnswer, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
 import { hasDish, isDish, sideChance } from '@/game/kitchen/sides'
@@ -95,23 +97,23 @@ import { tipIn } from '@/data/tipText'
 import { bestStage, PAIRING, PAIRING_DEFAULT, stageOf as seasonStage, timingLoss } from '@/game/kitchen/taste'
 import type { Step } from '@/game/types'
 import { CRATE, DECOR, Decor, backToCrate, liftFromCrate, takeFromCrate, type Held } from '@/shops/grill/decor/Decor'
-import { BOARD, COAL_BRIDGE, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, TAKEOUT_NIGHT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
+import { BOARD, COAL_BRIDGE, COAL_ROUND, COAL_STICKS, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, TAKEOUT_NIGHT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
 import { fireAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { fireSound } from '@/game/kitchen/fireSound'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { MODEL_LEN, MODEL_R, useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { coalLayer, lieTo, slipOff, slipOn, stickLook, type Slip, type StickLook } from '@/shops/grill/kitchen/coalLayer'
+import { coalLayer, lieOf, lieTo, rollOf, slipOff, slipOn, stickLook, type Slip, type StickLook } from '@/shops/grill/kitchen/coalLayer'
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { crowdFor, plateFor, plateSpotFor, servedBoost, type PlateSpot } from '@/game/service/plateSize'
-import { CREW_LOAD, GAZE, ON_DUTY, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
+import { CREW_LOAD, GAZE, ON_DUTY, paceOfStaff, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
 import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
-import { KITCHEN_SLID, FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
+import { KITCHEN_SLID, FED, SIDE_EATING, CARRIED_NODES, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -124,14 +126,19 @@ import { FoodWasteBin } from './roasting/bins'
 import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, RAW_DISH_R, TRAY_W, TRAY_D, BOX_R, BOX_SPOT, LEDGE_L, FAN_PEG, FAN_DROP, FIXED, FIXED_ON_TOP, POP_FEED, WISP_FEED, STEAM_FROM, PopWords, Wisps } from './roasting/pops'
 import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
 import { Bar } from './roasting/bar'
-import { BOARD_COOK_AT, COOK_TABLE, CHEF_AT, SOUS_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
-import { CHEF_TRIP, prepOf, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
+import { BOARD_COOK_AT, COOK_TABLE, CHEF_AT, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
+import { CHEF_TRIP, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
+import { alongOf, carryInTongs, dropIt, homeward, leaveOff, takeUp, teethNow } from './roasting/tongsCarry'
+import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnLate, turnsFirst, turnWay } from './roasting/turnOver'
+import { DABBING, dabTop, handDabs, putOn, type Spice } from './roasting/handDabs'
+import { dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
+import { BOUT, busyOf, flankLead } from '@/game/staff/fireActs'
 import { CrewWalk } from './roasting/crewWalk'
-import { CARRY_LIFT, TOP_AT } from './roasting/hearthGuard'
+import { TOP_AT } from './roasting/hearthGuard'
 import { ASH_TIDY, IRONS_S, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
 import { bringArms, heldAt, heldDir, layDown, layFrom, layHands, type HeldBox } from './roasting/inArms'
 import { settleIn } from './roasting/basketRest'
-import { laidArc } from '@/game/kitchen/armful'
+import { allDown, laidArc } from '@/game/kitchen/armful'
 import { EditProxy } from './roasting/barTableware'
 import { NotchStep } from './roasting/notchStep'
 import { BossBedWays, BossFuton, BossSpot } from './roasting/bossBed'
@@ -331,10 +338,6 @@ const HELD_Q = new THREE.Quaternion(), HELD_AT = new THREE.Vector3()
 /** (item 1831) what the owner's setting down and how high its origin will be as it lies there (Roasting's lieAt), worked out once as he brings
  * it over */
 const SET_DOWN = { key: '', y: 0 }
-/** (item 1831) how what the owner takes off the fire is turned this frame, on its way flat onto the tray or its plate */
-const TURNED_Q = new THREE.Quaternion(), WAY_UP = new THREE.Vector3()
-/** whether a piece turned `q` lies flat already (its upper side up: item 1824's foods) */
-const liesFlat = (p: Piece, q: THREE.Quaternion) => (p.loose ? WAY_UP.set(0, 1, 0) : WAY_UP.set(0, 0, -1)).applyQuaternion(q).y > 0.8
 /** (item 1831) each raw piece's place on the chopping board (its origin from the board's own place) and its turn there, the room it takes (along the
  * board, over it toward its front, its top), and what was on it when they were worked out (Roasting's layBoard); how high the wood's top is over
  * that (blender/cutboard.py) */
@@ -434,94 +437,14 @@ const liquidStep = (o: THREE.Object3D) => {
   liquid.visible = s.level > 0.03
 }
 /** a piece by its key, by index (a test made for it every frame before) */
-/** (item 1732) a skewer taken TONG_UNDER (the world's) under what's on it along its rod, at the least TONG_UP_MIN up the rod from its end in
- * the salt, at the most TONG_UP_MOST of its length; a rod's thickest TONG_ROD_MOST (a point further from its line is another rod's) */
-const TONG_UNDER = 0.015, TONG_UP_MIN = 0.045, TONG_UP_MOST = 0.6
-/** (item 1732) his tongs' teeth on it, as near as this (the world's), he's got it (or it's in its place): the reach and the setting down wait
- * till they are (his step over to it done), as long as TONG_WAIT_S more at the most; out of their reach still, it's slid the rest of the way
- * to its place as he straightens (the old long chopsticks' reach) */
-const TONG_CATCH = 0.012, TONG_WAIT_S = 1
-const ROD_INV = new THREE.Matrix4(), ROD_M = new THREE.Matrix4(), ROD_V = new THREE.Vector3(), ROD_S = new THREE.Vector3()
-type TongHold = { at: THREE.Vector3; w: number; s: number }
-/** (item 1732) where on a piece the owner's tongs take it (its own frame, so it turns with it), and how thick it is there (the world's);
- * worked out once, kept on it: a skewer by its rod (its bamboo's points: the line through its two furthest apart, its end in the salt the
- * lower as it stands on the fire), just under what's on it; else (a potato) low on its middle, across its width */
-function holdOf(p: Piece): TongHold {
-  const kept = p.node.userData.tongHold as TongHold | undefined
-  if (kept) return kept
-  const n = p.node
-  n.updateWorldMatrix(true, true)
-  ROD_INV.copy(n.matrixWorld).invert()
-  const sw = n.getWorldScale(ROD_S).x || 1
-  const food: THREE.Vector3[] = []
-  // (its bamboo, rod by rod: its points joined by its faces (and where they meet, its sides' corners split for their hard edges))
-  const keyOf = new Map<string, number>(), up: number[] = [], pts: THREE.Vector3[] = []
-  const root = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i] } return i }
-  n.traverse((o) => {
-    const m = o as THREE.Mesh
-    if (!m.isMesh || m.name.endsWith('_outline')) return
-    const pos = m.geometry.attributes.position, idx = m.geometry.index
-    ROD_M.multiplyMatrices(ROD_INV, m.matrixWorld)
-    if (!(m.material as THREE.Material)?.name?.startsWith('BambooSkewer')) {
-      for (let i = 0; i < pos.count; i++) food.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(ROD_M))
-      return
-    }
-    const ids: number[] = []
-    for (let i = 0; i < pos.count; i++) {
-      const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(ROD_M)
-      const k = `${Math.round(v.x * 1e4)},${Math.round(v.y * 1e4)},${Math.round(v.z * 1e4)}`
-      let id = keyOf.get(k)
-      if (id === undefined) { id = pts.length; keyOf.set(k, id); pts.push(v); up.push(id) }
-      ids.push(id)
-    }
-    const nTri = idx ? idx.count : pos.count
-    for (let t = 0; t + 2 < nTri; t += 3) {
-      const a0 = root(ids[idx ? idx.getX(t) : t]), a1 = root(ids[idx ? idx.getX(t + 1) : t + 1]), a2 = root(ids[idx ? idx.getX(t + 2) : t + 2])
-      up[a1] = a0; up[a2] = a0
-    }
-  })
-  const rods = new Map<number, THREE.Vector3[]>()
-  for (let i = 0; i < pts.length; i++) { const r = root(i); const l = rods.get(r); if (l) l.push(pts[i]); else rods.set(r, [pts[i]]) }
-  // (each rod's two ends: its two points furthest apart, the one in the salt the lower as it stands on the fire; the rod taken, the one
-  // whose end in the salt is the lowest)
-  let rod: THREE.Vector3[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), low = Infinity
-  for (const l of rods.values()) {
-    if (l.length < 4) continue
-    const c = l.reduce((s, q) => s.add(q), new THREE.Vector3()).divideScalar(l.length)
-    const far = (from: THREE.Vector3) => l.reduce((x, q) => (q.distanceToSquared(from) > x.distanceToSquared(from) ? q : x), l[0])
-    let e0 = far(c), e1 = far(e0)
-    if (ROD_V.copy(e0).applyQuaternion(p.homeQ).y > ROD_S.copy(e1).applyQuaternion(p.homeQ).y) [e0, e1] = [e1, e0]
-    const y = ROD_V.copy(e0).applyQuaternion(p.homeQ).y
-    if (y < low) { low = y; rod = l; a = e0; b = e1 }
-  }
-  let hold: TongHold
-  if (rod.length) {
-    const u = b.clone().sub(a), len = u.length()
-    u.divideScalar(len || 1)
-    // (what's on it begins this far up it)
-    let s0 = len
-    for (const f of food) {
-      const s = ROD_V.copy(f).sub(a).dot(u)
-      if (s > 0 && ROD_V.addScaledVector(u, -s).length() < len) s0 = Math.min(s0, s)
-    }
-    const s = Math.min(len * TONG_UP_MOST, Math.max(TONG_UP_MIN / sw, s0 - TONG_UNDER / sw))
-    // (how thick: twice the middling of its points' distances from its line (its point's few, near none))
-    const ds = rod.map((q) => { const t = ROD_V.copy(q).sub(a).dot(u); return ROD_V.addScaledVector(u, -t).length() }).sort((x, y) => x - y)
-    hold = { at: a.clone().addScaledVector(u, s), w: Math.max(0.003, 2 * ds[Math.floor(ds.length * 0.6)] * sw), s: sw }
-  } else {
-    const box = new THREE.Box3().setFromPoints(food)
-    const at = box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3())
-    const sz = box.isEmpty() ? ROD_V.set(0.02, 0.02, 0.02) : box.getSize(ROD_V)
-    at.y -= sz.y * 0.25
-    hold = { at, w: Math.min(0.08, Math.max(0.004, Math.min(sz.x, sz.z) * sw)), s: sw }
-  }
-  n.userData.tongHold = hold
-  return hold
-}
 function pieceByKey(all: readonly Piece[], key: string) {
   for (let i = 0; i < all.length; i++) if (all[i].key === key) return all[i]
   return undefined
 }
+/** (scratch, item 1829: where what he carries goes, where a grain's to land, where a lot of what he's putting on comes from); how fast the grains fall */
+const SET_AT = new THREE.Vector3(), GRAIN_TO = new THREE.Vector3(), LOT_AT = new THREE.Vector3(), GRAIN_FALL = 4.5
+/** (ms) how long he fans the coals half way through something salted (the game's time) */
+const fanMs = () => (BOUT.s * 1000) / Math.max(1, GAME_SPEED.value)
 /** (item 1084) what the crowd's cap is asked with, one kept and filled in each time (asked as often as the customers are run) */
 const CROWD_IN: CrowdIn = { stars: null, streak: 0, blessed: false, music: false, crewFull: false, menu: 0, minute: 0, rain: false, flow: 'steady' }
 /** (item 1775) what the crowd was last told with (RoastingImpl's tellCrowd): how many in and may be, and what the player brings on, looked
@@ -538,7 +461,11 @@ const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
 const SMOKY_QUIET = 6
 /** (item 1835) how long a stick burnt to ash and being cleared takes to crumble out of the way of those it held (s) */
 const CLEARED_S = 0.45
+/** (item 1832, s) how long between the times the chef says there's no charcoal left */
+const NO_COAL_S = 20
 const PIECE_AT = new THREE.Vector3()
+/** (item 1832) one on its way over the bed, as it is this moment */
+const LAID: Lay = { x: 0, z: 0, yaw: 0, y: 0, slope: 0 }
 /** (item 1604, in development) customers to ask for another bowl of rice at once (window.__okawari.ask.add(id)), whatever's before them */
 const OKAWARI_DEV = { ask: new Set<number>() }
 /** (item 1780, in development) the next takeaway, walked in for in a few seconds, of these dishes only (window.__takeoutNext.dishes =
@@ -608,8 +535,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const pieces = useRef<Piece[]>([])
   /** the owner's last dish-up call and when (said once for a dish however many pieces of it come off together (item 324)) */
   const lastCall = useRef({ text: '', at: -1e9 })
-  /** the chef's long chopsticks (CHEF_CARRY: out while he reaches further than his arm) */
-  const tongs = useRef<THREE.Mesh>(null)
+  /** the fire's frame (its middle the origin, the table's top 0 up): what the owner's hands do over it is worked out in */
+  const fireFrame = useRef<THREE.Group>(null)
   if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __pieces?: typeof pieces }).__pieces = pieces
   /** (on a phone) who's had their drink from the fridge */
   const drank = useRef(new Set<number>())
@@ -961,7 +888,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     /** its place in the bed (game/coalPile's bedStick) */
     slot?: number
     /** (item 1835) on its way down to where it lies now, what held it burnt away */
-    slip?: Slip }
+    slip?: Slip
+    /** (item 1832) on its way with the irons (guestbar/coalAct): its place in the bed kept, but it's stood in the crate yet, or `lifted` out of it
+     * and in the irons; `laid`, let go of by them: from where they had it to its place in `s` seconds (`t` of them gone), slower as it goes */
+    tongs?: boolean; lifted?: boolean; laid?: { t: number; s: number; way: Lay[] }
+    /** (item 1832) whether it lies end for end (its top end where `yaw` points away from): as the irons had it, kept as it settles. (Its `roll`, till
+     * it's let go of, is how the irons turn it: guestbar/coalAct) */
+    back?: boolean
+    /** (item 1832) how high the crate's rim is over its foot, as it stands in it */
+    rim?: number
+    /** which of its shape's instances it was drawn as (coalLayer) */
+    inst?: number }
   const coals = useRef<Coal[]>([])
   /** those of them burning (each frame's: kept, not made anew) */
   const burningNow = useRef<Coal[]>([])
@@ -1019,7 +956,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     if (sparkPts.current.length > SPARKS * 2) sparkPts.current.splice(0, sparkPts.current.length - SPARKS * 2)
   }
-  /** the sticks lying in the bed, for game/coalPile */
+  /** those lying by where another's landed hard, or the irons are poked in, jolted: each hops a little, more the nearer and the harder (`f` 0..1) */
+  const jolt = (x: number, z: number, f: number, but?: Coal) => {
+    for (const o of coals.current) {
+      if (!o || o === but || !o.settled || o.gone) continue
+      const d = Math.hypot(o.x - x, o.z - z)
+      if (d < 0.25) o.hopV = (o.hopV ?? 0) + f * 1.4 * (1 - d / 0.25)
+    }
+  }
+  /** the sticks lying in the bed, for game/coalPile (one still in the tongs counted where it's to lie: its place is taken; bedNow without) */
   const lyingNow = () => {
     const lying: Lay[] = []
     for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
@@ -1047,7 +992,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const restack = (rake = 0) => {
     const live: Coal[] = []
     let wait = 0
-    for (const c of coals.current) if (c && !c.gone) { if (c.dying) wait = Math.max(wait, CLEARED_S - c.dyT); else live.push(c) }
+    for (const c of coals.current) if (c && !c.gone && !c.tongs) { if (c.dying) wait = Math.max(wait, CLEARED_S - c.dyT); else live.push(c) }
     const cleared = wait
     const { bed, pushed } = gatherIn(settleBed(live.map(layOf), PIT_LIFT, BED_TURN), rake, PIT_LIFT, BED_TURN, (i) => live[i].settled)
     const ways = new Map(pushed.map((p) => [p.i, p.way]))
@@ -1059,7 +1004,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (c.slip && !way && l.x === c.tx && l.y === c.top && l.z === c.tz && l.yaw === c.yaw && l.slope === c.slope) return
       c.tx = l.x; c.tz = l.z; c.yaw = l.yaw; c.top = l.y; c.slope = l.slope; c.slot = l.slot
       c.lasts = lastsFor(l, BED_TURN)
-      lieTo(c.qEnd, c.yaw, c.slope, c.roll)
+      lieTo(c.qEnd, c.back ? c.yaw + Math.PI : c.yaw, c.back ? -c.slope : c.slope, c.roll)
       if (!c.settled) return
       if (way) { slipTo(c, 0.45 + way.long, wait, way); wait += 0.14 }
       else slipTo(c, Math.min(0.75, 0.28 + 1.6 * far), cleared)
@@ -1100,9 +1045,26 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (placeAsked.current.bed !== bed) placeAsked.current = { bed, ok: !!bedStick(lying, Math.random, PIT_LIFT, BED_TURN) }
     return placeAsked.current.ok || coals.current.some((c) => c && !c.gone && !c.dying && ashedOut(c))
   }
-  /** charcoal onto the fire: a load (the chef, the button), or `count` sticks (one, dragged from the crate by hand) */
   /** a handful of charcoal: six or seven sticks */
   const coalPortion = () => COAL_PER_ADD.min + Math.floor(Math.random() * (COAL_PER_ADD.max - COAL_PER_ADD.min + 1))
+  /** a place in the bed for one more stick among those in `lying`, as a robatayaki's binchotan is laid: a few stout ones for a footing, the rest leant
+   * in on them (item 1835; item 1544's cribs before it); when there's nowhere left, the oldest stick that's burnt to ash is cleared to make some
+   * (taken off `lying`, what it held come down); null when even that leaves none */
+  const placeFor = (lying: Lay[], size: { half: number; r: number }) => {
+    let spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
+    for (let tries = 0; !spot && tries < 3; tries++) {
+      const oldest = coals.current.find((c) => c && !c.gone && !c.dying && ashedOut(c))
+      if (!oldest) break
+      // (what it held comes down; those kept places for the irons, onto it as it is then)
+      oldest.dying = true
+      restack()
+      const now = new Map(bedNow().map((l) => [l.slot, l]))
+      lying.splice(0, lying.length, ...settleBed(lying.filter((l) => l.slot !== oldest.slot).map((l) => now.get(l.slot) ?? l), PIT_LIFT, BED_TURN))
+      spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
+    }
+    return spot
+  }
+  /** charcoal onto the fire: a load (the chef, the button), or `count` sticks (one, dragged from the crate by hand) */
   const dropCoals = (from?: { x: number; y: number; z: number }, count?: number, force = 0) => {
     // (only as many as the bed has room for: the most it holds, less those still burning; ones burnt to ash are cleared to make room)
     const aliveNow = coals.current.filter((c) => c && !c.gone && !c.dying)
@@ -1116,24 +1078,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const crateAt = positionOf('crate')
     const start = from ?? { x: DECOR.crate.at[0] + crateAt[0], y: 0.34 + crateAt[1], z: DECOR.crate.at[1] + crateAt[2] }
     // (some cleared: onto the heap as it comes down for it)
-    const heapNow = () => coals.current.filter((c) => c && !c.gone && !c.dying).map(layOf)
     if (alive.some((c) => c.dying)) restack()
-    let lying = heapNow()
+    let lying = coals.current.filter((c) => c && !c.gone && !c.dying).map(layOf)
     let placed = 0
     for (let k = 0; k < n; k++) {
-      // (each laid in its own place in the bed, one after another, as a robatayaki's binchotan is laid: a few stout ones for a footing, the
-      // rest leant in on them (item 1835; item 1544's cribs before it); when there's nowhere left, the oldest stick that's burnt to ash is
-      // cleared to make some, and when even that leaves none, the rest stay in the crate)
-      const size = crateStick(Math.random, lying.length)
-      let spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
-      for (let tries = 0; !spot && tries < 3; tries++) {
-        const oldest = coals.current.find((c) => c && !c.gone && !c.dying && ashedOut(c))
-        if (!oldest) break
-        oldest.dying = true
-        restack()
-        lying = heapNow()
-        spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
-      }
+      // (each laid in its own place in the bed, one after another (placeFor); with none left, the rest stay in the crate)
+      const size = crateStick(Math.random, lying.length), spot = placeFor(lying, size)
       if (!spot) break
       const { x: tx, z: tz, yaw, rest } = spot
       // (laid straight into its place in the bed; laid in under some, they're lifted onto it)
@@ -1167,6 +1117,98 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (!active || !bar) return
     COAL_BRIDGE.place = () => (fire && fire.current >= 1 - 1e-6 ? 0 : dropCoals(undefined, Math.min(SUPPLIES.coal(), coalPortion())))
     return () => { COAL_BRIDGE.place = null }
+  })
+  /** (item 1832) how high his fire's to be kept just now (runChef's: game/fireTend's fireLow) */
+  const coalMark = useRef(FIRE_LOW)
+  /** (item 1832) whoever's putting charcoal on told how many more sticks it wants to be up to that, and how pressing it is */
+  const tellCoal = () => {
+    const at = fire?.current ?? 1
+    COAL_ROUND.short = Math.max(0, Math.ceil((coalMark.current - at) / coalCharge(1).boost - 1e-6))
+    COAL_ROUND.pace = coalPace(space === 'open', at, coalMark.current)
+  }
+  /** (item 1832) places in the bed kept for a portion of the crate's sticks (or for `n`), to be brought to it with the irons one at a time: each made
+   * as it stands in the crate now (the fire's layer draws it there: the crate leaves it out), the last of the crate's first */
+  const keepCoals = (n = coalPortion()): Coal[] => {
+    const stickAt = CRATE.stickAt, list: Coal[] = []
+    if (!stickAt || CRATE.apart.left > 0) return list
+    const alive = coals.current.filter((c) => c && !c.gone && !c.dying)
+    const most = Math.min(n, CRATE.left, COAL_MAX - alive.length + alive.filter(ashedOut).length)
+    for (const c of alive.filter(ashedOut).slice(0, Math.max(0, alive.length + most - COAL_MAX))) c.dying = true
+    if (alive.some((c) => c.dying)) restack()
+    let lying = coals.current.filter((c) => c && !c.gone && !c.dying).map(layOf)
+    coalDraw.group.updateWorldMatrix(true, false)
+    const from = coalDraw.group.matrixWorld.clone().invert(), m = new THREE.Matrix4()
+    for (let k = 0; k < most; k++) {
+      const stick = stickAt(CRATE.left - 1 - k, m), size = crateStick(Math.random, lying.length), spot = stick && placeFor(lying, size)
+      if (!spot) break
+      lying.push({ x: spot.x, z: spot.z, yaw: spot.yaw, y: spot.rest.y, slope: spot.rest.slope, half: size.half, r: size.r, slot: spot.slot })
+      if (spot.lifts) lying = settleBed(lying, PIT_LIFT, BED_TURN)
+      const g = new THREE.Object3D(), its = { ...stickSize(size), shape: stick.shape }
+      m.premultiply(from).decompose(g.position, g.quaternion, g.scale)
+      // (its size in the crate, against its size in the bed: the crate's drawn bigger)
+      const wide = (stick.r * g.scale.x) / MODEL_R / its.wide, long = (stick.len * g.scale.y) / MODEL_LEN / its.long, rim = stick.rim * g.scale.y
+      g.scale.set(wide, long, wide)
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion), own = new THREE.Quaternion().setFromUnitVectors(UP_AXIS, up).invert().multiply(g.quaternion)
+      list.push({ g, look: stickLook(), x: g.position.x, y: g.position.y, z: g.position.z, vx: 0, vz: 0, vy: 0, rx: 0, rz: 0, ry: 0, sx: 0, sz: 0,
+        settled: false, top: spot.rest.y, delay: 0, heat: 0, bounced: false, age: 0, gone: false, dying: false, dyT: 0,
+        tx: spot.x, tz: spot.z, yaw: spot.yaw, slope: spot.rest.slope, lx: spot.x, lz: spot.z, ly: spot.rest.y, qEnd: new THREE.Quaternion(), ...its, slot: spot.slot,
+        tongs: true, roll: 2 * Math.atan2(own.y, own.w), rim })
+    }
+    coals.current.push(...list)
+    CRATE.apart.left = list.length
+    CRATE.apart.from = CRATE.left - list.length
+    if (list.length) restack()
+    return list
+  }
+  /** (item 1832) one let go of by the irons, `u` of its time on its way to its place: on over the bed, slower as it goes (coalPile's wayOver) */
+  const layOn = (c: Coal, u: number) => {
+    const l = alongWay(c.laid!.way, u * (2 - u), LAID)
+    c.x = l.x; c.y = l.y; c.z = l.z
+    c.g.position.set(c.x, c.y, c.z)
+    lieTo(c.g.quaternion, l.yaw, l.slope, c.roll)
+  }
+  /** the sticks lying in the bed (not one still in the irons or the crate, nor one on its way) */
+  const bedNow = () => { const out: Lay[] = []; for (const c of coals.current) if (c && !c.gone && !c.dying && !c.tongs) out.push(layOf(c)); return out }
+  /** (item 1832) one let go of by the irons, over its place in the bed or short of it: there in `s` seconds, as it was held; the fire told of it */
+  const layCoal = (c: Coal, s: number) => {
+    if (!c.tongs || !coals.current.includes(c)) return
+    const others = bedNow()
+    // (on top of all that's lying there now, any pushed in since its place was kept too)
+    c.slot = others.reduce((m, l) => Math.max(m, (l.slot ?? 0) + 1), c.slot ?? 0)
+    c.tongs = false; c.lifted = false
+    c.roll = rollOf(c.g.quaternion)
+    restack()
+    // (either end of it foremost: told the way it's held)
+    const to = layOf(c)
+    c.laid = { t: 0, s: Math.max(0.01, s), way: wayOver(lieOf(c.g, to), c.back ? { ...to, yaw: to.yaw + Math.PI, slope: -to.slope } : to, others, PIT_LIFT) }
+    layOn(c, 0)
+    onAddCharcoal?.(1, false, true)
+    tellCoal()
+  }
+  /** (item 1832) those not brought after all: back in the crate, their places given up (one in the irons too) */
+  const leaveCoals = (list: Coal[]) => {
+    let left = false
+    for (const c of list) {
+      if (!c.tongs) continue
+      if (c.lifted) backToCrate()
+      c.tongs = false; c.gone = true; c.g.visible = false
+      left = true
+    }
+    CRATE.apart.left = 0
+    if (left) restack()
+  }
+  useEffect(() => {
+    const S = COAL_STICKS
+    S.frame = coalDraw.group
+    S.keep = keepCoals
+    S.gripped = (c) => { (c as Coal).lifted = true; CRATE.apart.left = Math.max(0, CRATE.apart.left - 1); liftFromCrate(); coalClink(0.12) }
+    S.moved = (c) => { if (coals.current.includes(c as Coal)) coalDraw.moved(c as Coal) }
+    S.drop = (c, s) => layCoal(c as Coal, s)
+    S.leave = (list) => leaveCoals(list as Coal[])
+    S.spark = (x, y, z) => { burst(x, y, z); jolt(x, z, 0.3); coalClink(0.3) }
+    S.stands = (slot) => pieces.current.some((p) => p.ringSlot === slot)
+    S.bed = bedNow
+    return () => { S.frame = S.keep = S.gripped = S.moved = S.drop = S.leave = S.spark = S.stands = S.bed = null }
   })
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dropCoals: dropCoals, __fire: fire, __coals: coals, __crumbs: crumbs, __pieces: pieces })
   const [shards, setShards] = useState<{ id: number; x: number; y: number; z: number; s: number; r: number; t: number }[]>([])
@@ -1309,6 +1351,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const hotSince = useRef<number | null>(null)
   /** when the grill last asked the third cook for charcoal (seconds) */
   const coalAsked = useRef(0)
+  /** (item 1832) when the chef last said there's no charcoal left (the same clock, s): the round goes on without any now, and said in each he'd say nothing else */
+  const noCoalSaid = useRef(-NO_COAL_S)
   // (with the shop open nothing goes in the basket or on the side dishes: it's all served at the bar, unwrapped)
   /** while the shop's closed and the cook's at it by hand, everything that comes off the fire goes into the tasting bowl */
   /** a potato or a sweet potato in its foil: the basket's (roast.basketItems) */
@@ -1525,17 +1569,18 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (lying on their side, one arm on the table and the other over it)
     restTip.y = b.y + TONG_LIE
     // (the next piece to lift: one on the tray for a plate whose server's there, down on it, its skewer drawn out of it)
+    // (item 1829: nor while he's putting something on it, or about to)
     const liftable = (k: number) => pieces.current.find((x) => x.readyAt === k && x.trayAt !== undefined && x.flight >= 1 && !x.eaten && x.trash < 0 &&
-      !(x.skewerAt !== undefined && (x.pullAt === undefined || now - x.pullAt < PULL_MS)))
+      !(x.skewerAt !== undefined && (x.pullAt === undefined || now - x.pullAt < PULL_MS)) && !dabWaits(DABBING, x))
     // (item 1148: the kitchen plates, the floor carries: what waits on the tray for its plate, lifted over by the owner at the fire, his hands
-    // free, as he takes anything off it (CHEF_CARRY: reached for, taken up by its foot, his long chopsticks out to it if it's further than his
-    // arm, carried round and set down on its plate), the plate whose server's stood waiting first; the tray is where his tasting bowl stands
+    // free, as he takes anything off it (CHEF_CARRY: reached for, taken in his tongs, carried round and set down on its plate), the plate whose
+    // server's stood waiting first; the tray is where his tasting bowl stands
     // when the shop's shut, by him. The tongs went by themselves for the server: from where the floor's server stands they're 0.72 off, from
     // the nearest the third cook can stand 0.8, the hand off the arm (item 1133's fourteenth batch, this item's first try). Only a plate
     // whose server's waited TONG_WAIT_MS with him not come to it, or him away from the fire, has the tongs lift it, by themselves as before)
     const ownerHere = seenLately(OWNER_GRILL.seenAt)
     for (let k = 0; k < READY_SLOTS; k++) { const sl = PLATING.slots[k]; if (sl?.tongs && !TONG_WAITED.has(sl)) TONG_WAITED.set(sl, now) }
-    if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && T.phase === 'rest') {
+    if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && !turnsFirst() && !DABBING.now && T.phase === 'rest') {
       let pick: { q: Piece; k: number } | null = null, pickWaited = false
       for (let k = 0; k < READY_SLOTS; k++) {
         const sl = PLATING.slots[k]
@@ -1554,10 +1599,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         p.trayAt = undefined
         p.tonged = true
         p.flight = 0
-        const C = CHEF_CARRY
-        C.key = p.key; C.kind = 'toPlate'; C.phase = 'reach'; C.t = 0
-        C.from.copy(p.node.position); C.fromQ.copy(p.node.quaternion)
-        footOf(p, C.foot)
+        takeUp(p, 'toPlate')
       }
     }
     const next = () => {
@@ -1740,10 +1782,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   }
   /** the chef says something, now and then (not more often than every two and a half seconds) */
   const chefSay = (text: string) => {
-    if (performance.now() - chefSaid.current > 2500) {
-      chefSaid.current = performance.now()
-      onSay?.('chef', text)
-    }
+    if (performance.now() - chefSaid.current <= 2500) return false
+    chefSaid.current = performance.now()
+    onSay?.('chef', text)
+    return true
   }
   const collect = (p: Piece) => {
     if (p.collected || !present(p)) return
@@ -1756,10 +1798,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (bowl && outsideTable(bowlAt(), BOWL_R)) { onNotice?.('offTable'); return }
     // (the bowl kept to its one row: with no room left in it, what went in first is eaten up, its place the new one's (the owner's: a mountain
     // piled up in it, the twenty-first laid on the first; then still two layers of five). Open, the bowl's the tray (item 317), its row shared
-    // with what waits on it for its plate: full of that, there's nowhere to keep this one warm, and the staff have it)
+    // with what waits on it for its plate: full of that, there's nowhere to keep this one warm, and the staff have it. Off the fire with it (item 1832): not
+    // said to be, it was counted as on it till its order was cleared away (37 s of it once, with nothing there), and he can't go for the charcoal till it's clear)
     if (bowl) {
       const eat = rowFor(p, space === 'open' ? onTheTray(p) : pieces.current.filter((q) => q !== p && q.collected && !q.eaten && q.slot !== null && q.container?.startsWith('bowl')))
-      if (!eat) { p.eaten = true; p.keepWarm = false; p.slot = null; return }
+      if (!eat) { p.collected = true; p.eaten = true; p.keepWarm = false; p.slot = null; return }
       for (const q of eat) { q.eaten = true; q.keepWarm = false; q.slot = null }
       p.bowlAt = performance.now()
     }
@@ -2343,18 +2386,25 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     SELF_GRILL.on = false; SELF_GRILL.phone = false
     if (G.plan && G.key !== null) G.plan = verdict ? grillHad(G.plan, minutesNow(), verdict) : { ...G.plan, had: GRILL_MOST }
     G.key = null; G.step = 'ask'
+    // (item 1832: nor any charcoal wanted for it: on his way for some, he turns back)
+    COAL_ROUND.ask = 0
   }
-  /** taken up in his hands, the board to the fire or the fire to its plate (as runChef's carry) */
-  const ownerCarry = (p: Piece, kind: 'toFire' | 'toPlate') => {
-    const C = CHEF_CARRY
-    C.key = p.key; C.kind = kind; C.phase = 'reach'; C.t = 0
-    C.from.copy(p.node.position); C.fromQ.copy(p.node.quaternion)
-    footOf(p, C.foot)
+  /** (item 1832) whether there's anyone who can go to the irons for charcoal with nobody keeping the fire: the owner himself (GuestBar3D's bossCoal), or
+   * the third cook in before the doors open; and it asked of them: they set off once they're free to. False when neither could just now */
+  const ownerCanCoal = () => seenLately(COAL_ROUND.ableAt, 3000)
+  const askOwnerCoal = () => {
+    if (!ownerCanCoal()) { COAL_ROUND.ask = 0; return false }
+    if (!COAL_ROUND.ask) COAL_ROUND.ask = Math.max(1, SEEN.ms)
+    return true
   }
   /** a handful of charcoal on his fire out of the crate, as the open kitchen's owner throws one on himself (runChef's drop-coal); whether it went on */
   const selfCoal = () => {
     const G = selfGrill.current, now = performance.now()
-    if (!fire || now - G.coalAt < 8000 || !roomForCoal()) return false
+    if (!fire || now - G.coalAt < 8000 || !roomForCoal() || SUPPLIES.coal() + CRATE.left < 1) return false
+    // (item 1832: with the irons, a stick at a time: on its way in, or he's off to it (up to a fire that'll cook, no higher))
+    coalMark.current = FIRE_LOW
+    tellCoal()
+    if (COAL_ROUND.by !== null || askOwnerCoal()) return true
     G.coalAt = now
     takeFromCrate()
     const placed = dropCoals(undefined, Math.min(CRATE.left, coalPortion()))
@@ -2368,6 +2418,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (the shop open meanwhile: whatever's left of it is the kitchen's now)
     if (space === 'open' || ai) { if (S.on) endSelfGrill(); return }
     const mins = minutesNow()
+    // (item 1832: off at the crate for the charcoal it wants: it waits for him, the time not counted)
+    if (S.on && OWNER_OUT.by === 'coal') { G.began = mins; return }
     if (!S.on) {
       G.plan = grillPlanAt(G.plan, mins, Math.random(), Math.random())
       if (!grillDue(G.plan, mins)) return
@@ -2429,20 +2481,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if ((p.ringSlot === undefined || taken.has(p.ringSlot)) && freeRingSlot(taken) === null) return
       }
       if (!putOnFire(p)) return
-      if (seenLately(OWNER_GRILL.seenAt)) ownerCarry(p, 'toFire')
+      if (seenLately(OWNER_GRILL.seenAt)) takeUp(p, 'toFire')
       G.step = 'salt'; G.at = now
       return
     }
     if (G.step === 'salt') {
       // (in its place, out of his hands: a pinch of salt rubbed off his fingers over it, as a fish is salted going on (none in stock: plain))
       if (p.homeFlight < 1 || CHEF_CARRY.key !== null) return
-      if (!p.collected && !p.staged && season(p, 'salt')) {
-        emit('salt', p.node.position.clone().add(new THREE.Vector3(0, 0.25, 0)), 30)
-        seasonSound('salt')
-        sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), 0.7)
-        OWNER_GRILL.dabUntil = now + 900
-        OWNER_GRILL.dab = 'pinch'
-      }
+      const taste = !p.collected && !p.staged ? season(p, 'salt', true) : null
+      if (taste !== null) putOn(p, 'salt', taste)
       G.step = 'cook'; G.at = now
       return
     }
@@ -2451,9 +2498,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (p.collected) { S.phone = false; G.step = 'eat'; return }
       if (p.staged) { S.phone = false; G.step = 'on'; return }
       // (half way, the coals under it fanned a moment, a little heat banked for the fire)
-      if (!G.fanned && r >= 0.5 && fire && fire.current > 0.02 && CHEF_CARRY.key === null && now > OWNER_GRILL.dabUntil) {
+      // (item 1829: once he's turned it over, if it's come to that)
+      if (!G.fanned && r >= 0.5 && fire && fire.current > 0.02 && CHEF_CARRY.key === null && CHEF_TURN.key === null && !CHEF_TURN.due && !dabWaits(DABBING, p)) {
         G.fanned = true
-        OWNER_GRILL.fanUntil = now + 2200
+        OWNER_GRILL.fanUntil = now + fanMs()
         fanned.current.pending = Math.min(FAN_MAX - fanned.current.extra, fanned.current.pending + FAN_MAX * 0.25)
         fanned.current.last = now
         return
@@ -2477,7 +2525,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       collect(p)
       if (!p.collected) return
       if (G.offAt > 1.6) S.say = 'slip'
-      if (seenLately(OWNER_GRILL.seenAt) && !inBasket(p) && !!p.container) ownerCarry(p, 'toPlate')
+      if (seenLately(OWNER_GRILL.seenAt) && !inBasket(p) && !!p.container) takeUp(p, 'toPlate')
       G.step = 'eat'; G.at = now
       return
     }
@@ -2504,14 +2552,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // thing at a time in his hands (with nobody walking (shut, a phone) pieces go across by themselves, as they did))
     const chefLive = seenLately(T.seenAt)
     const handLive = seenLately(OWNER_GRILL.seenAt)
-    // (asked each time: a piece taken up just now makes him busy for what comes after in the same step)
-    const busy = () => handLive && CHEF_CARRY.key !== null
-    const carry = (p: Piece, kind: 'toFire' | 'toPlate') => {
-      const C = CHEF_CARRY
-      C.key = p.key; C.kind = kind; C.phase = 'reach'; C.t = 0
-      C.from.copy(p.node.position); C.fromQ.copy(p.node.quaternion)
-      footOf(p, C.foot)
-    }
+    // (asked each time: a piece taken up just now makes him busy for what comes after in the same step; item 1829: as one to be turned over first does)
+    const busy = () => handLive && (CHEF_CARRY.key !== null || turnsFirst())
     // (item 845: how many of the orders wait in their stores for him; item 1525: the floor's helper is the third cook now, so it's only the
     // torch's (item 1562) to call him with none)
     let queued = 0
@@ -2538,15 +2580,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // the hearth do the sticks go in or the water on; with no one, it's done at once, as it always was)
     const tend = space === 'open' && FIRE_TEND.tender
     if (FIRE_TEND.done === 'coal') {
-      // (his handful out of the crate at his right hand: paid for as it was filled from the sack, not again now)
+      // (his portion's on: a stick at a time out of the crate at his right hand, with the irons (item 1832: layCoal, each paid for as the crate was
+      // filled from the sack))
       FIRE_TEND.done = null; FIRE_TEND.want = null
-      const left = CRATE.left
-      if (fire && left >= 1 && roomForCoal()) {
-        // (tipped in from his hands, over the hearth's near side in front of his bay)
-        const tip = SOUS_AT.clone().addScaledVector(ALONG, -0.55)
-        const placed = dropCoals({ x: tip.x, y: 0.45, z: tip.z }, Math.min(left, coalPortion()))
-        if (placed) { CRATE.left = Math.max(0, CRATE.left - placed); if (onAddCharcoal?.(placed, false, true) !== false) say(L().addCharcoal) }
-      }
+      say(L().addCharcoal)
       return
     }
     // (raked over by the third cook (item 108), once each time he's at it: the ash goes and the coals are pushed in while his irons are still at
@@ -2571,7 +2608,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       else tidyFire()
     }
     // (what to do about the fire: game/fireTend's call; how long it's run too hot, how long since it asked for charcoal)
-    const nowS = performance.now() / 1000
+    // (by the game's own time (bar.ts's SEEN), as the cooks walk and the fire burns: not while it's stopped, in edit mode or behind another tab, and at twice
+    // the speed as soon again)
+    const nowS = SEEN.ms / 1000
     if (fire && heatOf() > HOT_AT) { if (hotSince.current === null) hotSince.current = nowS }
     else hotSince.current = null
     // (a rake asked for is no bar to charcoal or water: they're the more pressing, and take its place)
@@ -2579,42 +2618,57 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (the skewers ordered and not yet off it: on it, on the board, or still to be fetched (a piece's customer is only put to it as it's
     // served: counting by that, the kitchen was never busy))
     const load = space === 'open' ? pieces.current.filter((p) => present(p) && !p.loose && !p.eaten && p.trash < 0 && !p.collected).length : 0
+    // (item 1832: with someone hired to keep it they come, whatever they're at first, and whoever's at it already is let get on with it)
+    coalMark.current = fireLow(load)
+    tellCoal()
+    const coalFor = FIRE_TEND.want === 'coal' ? nowS - coalAsked.current : 0
     const call = fire ? fireCall({ fire: fire.current, tender: tend, want: FIRE_TEND.want === 'tidy' ? null : FIRE_TEND.want, hotFor: hotSince.current === null ? 0 : nowS - hotSince.current,
-      askedFor: FIRE_TEND.want === 'coal' ? nowS - coalAsked.current : 0, low: fireLow(load) }) : 'none'
+      askedFor: coalFor, low: coalMark.current, coming: COAL_ROUND.by !== null || COAL_ROUND.sent || (tend && coalAwaited(fire.current, coalFor)) }) : 'none'
+    // (item 1832: looked at: at the doors' opening the plater waits for it before he begins on the rest)
+    FIRE_TEND.at = performance.now()
+    // (item 1832: not wanted of the owner himself any more: the fire up again, or somebody's there to see to it; off for it already, only the first turns him back)
+    if (call !== 'drop-coal' && COAL_ROUND.by === null && space === 'open' && !(OWNER_OUT.by === 'coal' && fire && fire.current < coalMark.current)) COAL_ROUND.ask = 0
     if (call === 'ask-water') {
       hotSince.current = null
       FIRE_TEND.want = 'water'
       say(L().tooHot)
       return
     }
+    // (item 1832) his fire let clear for him to go for the charcoal himself: nothing new put on it this round (nor till he's back: COAL_ROUND.hold)
+    let letClear = COAL_ROUND.hold
     if (call === 'ask-coal' || call === 'drop-coal') {
-      // (a handful out of the crate, as many as the bed takes; paid for only those, and none at all when it's full)
-      if (!roomForCoal()) return
-      // (no more than the sack and the crate have between them (both take from the crate, the crate filled from the sack): none left, the
-      // chef says so now and then)
-      const left = SUPPLIES.coal() + CRATE.left
-      if (left < 1) { say(L().noCharcoal); return }
-      if (call === 'ask-coal') {
+      // (a handful out of the crate, as many as the bed takes; paid for only those, and none at all when it's full; no more than the sack and the crate
+      // have between them (both take from the crate, the crate filled from the sack). Item 1832: whatever comes of it (game/kitchen/fireTend's coalStep),
+      // what's on the fire is seen to in the same round, but for a handful thrown in)
+      const step = coalStep(call, { room: roomForCoal(), left: SUPPLIES.coal() + CRATE.left, able: ownerCanCoal(), there: space !== 'open' || seenLately(OWNER_GRILL.seenAt),
+        fire: fire?.current ?? 1, waited: COAL_ROUND.ask ? (SEEN.ms - COAL_ROUND.ask) / 1000 : 0 })
+      if (step === 'cook') {
         // (asked once; the grill gets on with the food while the third cook fetches it)
         FIRE_TEND.want = 'coal'
         coalAsked.current = nowS
-      } else {
-        // (no one to send, or the one sent off on something long (the rice, the plates) with the fire nearly out: the owner tosses a handful
-        // in himself from where he stands at it (item 203: they flew in from the crate by themselves); away from it, it waits for him)
-        const ownerThere = space !== 'open' || seenLately(OWNER_GRILL.seenAt)
-        if (!ownerThere) return
-        if (FIRE_TEND.want === 'coal') FIRE_TEND.want = null
+      } else if (step === 'owner') {
+        // (no one to send: the owner goes round to the crate himself (item 1832, GuestBar3D's bossCoal), as soon as he can leave his fire)
+        askOwnerCoal()
+        letClear = true
+      } else COAL_ROUND.ask = 0
+      // (none left: the chef says so now and then)
+      if (step === 'out' && nowS - noCoalSaid.current > NO_COAL_S && say(L().noCharcoal)) noCoalSaid.current = nowS
+      if (coalTakesRound(step)) {
+        // (nobody drawn who could walk there, or his fire not clear in all this while: he tosses a handful in from where he stands at it (item 203: they flew
+        // in from the crate by themselves); away from it, it waits for him)
         // (out of the crate, as it's thrown from it (item 199: thrown from the crate, the sticks came off the sack's count and the crate never
         // emptied): the crate filled from the sack first if it's empty, paid for then, not again now)
         takeFromCrate()
         // (from his hands, a little in from where he stands toward the fire, as the third cook's are from his)
         const tip = space === 'open' ? CHEF_AT.clone().multiplyScalar(0.85) : null
         const placed = dropCoals(tip ? { x: tip.x, y: 0.45, z: tip.z } : undefined, Math.min(CRATE.left, coalPortion()))
-        if (!placed) return
-        CRATE.left = Math.max(0, CRATE.left - placed)
-        if (onAddCharcoal?.(placed, false, true) === false) return
-        say(L().addCharcoal)
-        return
+        if (placed) {
+          CRATE.left = Math.max(0, CRATE.left - placed)
+          // (whoever it was asked of not wanted for it now)
+          if (FIRE_TEND.want === 'coal') FIRE_TEND.want = null
+          if (onAddCharcoal?.(placed, false, true) !== false) say(L().addCharcoal)
+          return
+        }
       }
     }
     const live = pieces.current.filter((p) => present(p) && !p.eaten && p.trash < 0 && !p.carried)
@@ -2729,26 +2783,20 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const at = bestStage(k)
       return at === 'before' || at === 'early' ? r < 0.6 : at === 'late' ? r >= 0.85 : false
     }
-    const dab = (p: Piece, k: Exclude<Seasoning, 'water'>, quiet = false) => {
+    const dab = (p: Piece, k: Spice, quiet = false) => {
       // (none left in stock: it goes without, and the cook says so)
-      if (!season(p, k)) { say(L().outOf(k)); return false }
-      emit(k, p.node.position.clone().add(new THREE.Vector3(0, 0.25, 0)), 30)
-      // (heard as by hand: its own sound, and over the coals the fire's sizzle (it was silent, the owner's))
-      seasonSound(k)
-      if (!p.collected && !p.staged) sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), k === 'salt' ? 0.7 : 1)
-      // (his hand over it as it goes on, the way it goes on (the owner's: it went on with nobody doing it): salt rubbed off his fingers, a
-      // glaze brushed, a powder tapped off a spoon; not while it's in his hands to be carried)
-      if (handLive && !p.collected && !p.staged && CHEF_CARRY.key === null) {
-        OWNER_GRILL.dabUntil = performance.now() + 900
-        OWNER_GRILL.dab = k === 'salt' ? 'pinch' : k === 'soy' || k === 'milk' || k === 'miso' ? 'brush' : 'spoon'
-      }
+      const taste = season(p, k, true)
+      if (taste === null) { say(L().outOf(k)); return false }
+      // (his hand over it as it goes on, the way it goes on (the owner's: it went on with nobody doing it): salt rubbed off his fingers, a glaze
+      // brushed, a powder tapped off a spoon. Item 1829: as soon as his hands are free, and each time (it was only when they happened to be))
+      putOn(p, k, taste)
       if (!quiet) say(L().seasoned(nameOfP(p), k))
       return true
     }
     if (ready && !busy()) {
       collect(ready)
       // (off the fire in his hands to the plating place, or kept warm in the bowl; one waiting by the fire for a place there is taken over when one's free (above))
-      if (handLive && ready.collected && !inBasket(ready) && (ready.via === 'plated' ? ready.readyAt !== undefined : !!ready.container)) carry(ready, 'toPlate')
+      if (handLive && ready.collected && !inBasket(ready) && (ready.via === 'plated' ? ready.readyAt !== undefined : !!ready.container)) takeUp(ready, 'toPlate')
       say(L().done(nameOfP(ready)))
       // (and called out over his head, as a real kitchen calls a dish ready (item 180, the owner's: "the owner's words don't sound natural"))
       // (once for a dish however many of its pieces come off together: the same called three times running in two seconds (item 324));
@@ -2765,12 +2813,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       return
     }
     // (half way through, the chef tends what's on: the salted ones' coals fanned a moment (a little heat banked for the fire), a glaze
-    // brushed on at its own time below)
-    const toTend = live.find((p) => !p.collected && !p.staged && p.homeFlight >= 1 && !p.tended && p.progress / roast.times[p.id] >= TEND_AT)
+    // brushed on at its own time below; item 1829: once those due to be turned over have been, the same half way through, and not as he puts
+    // something on one)
+    const toTend = CHEF_TURN.key === null && !CHEF_TURN.due && !DABBING.now
+      ? live.find((p) => !p.collected && !p.staged && p.homeFlight >= 1 && !p.tended && p.progress / roast.times[p.id] >= TEND_AT) : undefined
     if (toTend) {
       toTend.tended = true
       if (tendOf(planOf(toTend)) === 'fan' && CHEF_CARRY.key === null && fire && fire.current > 0.02) {
-        OWNER_GRILL.fanUntil = performance.now() + 2200
+        OWNER_GRILL.fanUntil = performance.now() + fanMs()
         fanned.current.pending = Math.min(FAN_MAX - fanned.current.extra, fanned.current.pending + FAN_MAX * 0.25)
         fanned.current.last = performance.now()
         say(L().fanned(nameOfP(toTend)))
@@ -2804,13 +2854,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const next = wanted.find((p) => !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || rodIn(p, performance.now())))
     // (item 1383: nothing more put on while his fire's held for his round out to the stone lantern: let clear for him to go, and with him
     // out there (guestbar/lanternRound.tsx): what's on the board waits till he's back)
-    if (next && !busy() && !STONE_CANDLE.holdFire && putOnFire(next)) {
+    // (item 1832: nor while he's off at the charcoal, or waiting for his fire to be clear to go to it)
+    if (next && !busy() && !STONE_CANDLE.holdFire && !letClear && putOnFire(next)) {
       // (item 1837: how long it took to get to it: the kitchen's pace tonight, what a takeaway asked for is reckoned by)
       const on = minutesNow()
       TAKEOUT_NIGHT.gaps = [...TAKEOUT_NIGHT.gaps.slice(1 - EACH_OF), gapOf(on, TAKEOUT_NIGHT.on, askedAt(next) ?? on)]
       TAKEOUT_NIGHT.on = on
       // (in his hands from the board to its place in the fire)
-      if (handLive) carry(next, 'toFire')
+      if (handLive) takeUp(next, 'toFire')
       say(L().onFire(nameOfP(next)))
       return
     }
@@ -3929,7 +3980,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   }, [])
   // (round grains and drops, crisp-edged (item 242: they were squares))
   const grainMaterial = useMemo(() => new THREE.PointsMaterial({ size: 0.024, sizeAttenuation: true, vertexColors: true, map: SOFT_DOT, alphaTest: 0.5 }), [])
-  const emit = (kind: Seasoning, from: THREE.Vector3, count: number) => {
+  /** (`onto`, item 1829: off the owner's fingers onto a piece, all along what's on its rod: most of them stay on it, the rest go on past) */
+  const emit = (kind: Seasoning, from: THREE.Vector3, count: number, onto?: Piece) => {
     const { pos, col, vel, life } = grains
     const c = GRAIN_COLORS[kind]
     for (let n = 0; n < count; n++) {
@@ -3941,14 +3993,45 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const spread = kind === 'salt' || kind === 'peanut' ? 0.25 : 0.05
       vel.set([(Math.random() - 0.5) * spread, -0.2 - Math.random() * 0.3, (Math.random() - 0.5) * spread], i * 3)
       life[i] = 0.9
+      if (!onto) continue
+      alongOf(onto, 0.15 + 0.75 * Math.random(), GRAIN_TO)
+      const dx = GRAIN_TO.x + (Math.random() - 0.5) * 0.08 - pos[i * 3], dz = GRAIN_TO.z + (Math.random() - 0.5) * 0.08 - pos[i * 3 + 2], t = inAir(Math.hypot(dx, dz))
+      vel[i * 3] = dx / t; vel[i * 3 + 1] = letUp(from.y - GRAIN_TO.y, t, GRAIN_FALL); vel[i * 3 + 2] = dz / t
+      if (Math.random() < 0.7) life[i] = t
     }
   }
-  /** a seasoning lands on a piece: its look changes (more of it with every dab) */
-  const season = (p: Piece, kind: Seasoning) => {
+  /** more of a seasoning showing on a piece */
+  const coat = (p: Piece, kind: Spice, amount: number) => {
+    const u = { salt: p.looks.uSalt, soy: p.looks.uSoy, milk: p.looks.uMilk, peanut: p.looks.uPeanut, miso: p.looks.uMiso,
+      wasabi: p.looks.uGreen, yuzu: p.looks.uGreen, shichimi: p.looks.uRed, lemon: p.looks.uLemon }[kind]
+    u.value = Math.min(1, u.value + amount)
+  }
+  /** (item 1829) some of what the owner's putting on a piece lands on it (roasting/handDabs): grains or drops off his fingers (by itself, from just over
+   * it), more of it showing; with the first of it its own sound, heard as by hand, over the coals the fire's sizzle, and what it did to its 美味 */
+  const lotOn: DabLot<Piece, Spice> = (one, share, first, byHand) => {
+    const p = one.on, fr = fireFrame.current
+    if (byHand && fr) { fr.worldToLocal(LOT_AT.copy(OWNER_GRILL.fingers)); LOT_AT.y -= 0.06 } else { dabTop(p, LOT_AT); LOT_AT.y += 0.16 }
+    for (const k of one.kinds) {
+      coat(p, k, DAB * share)
+      emit(k, LOT_AT, Math.round(30 * share), p)
+      if (first) seasonSound(k)
+    }
+    if (!first) return
+    if (!p.collected && !p.staged) sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), one.kinds.includes('salt') ? 0.7 : 1)
+    pop(p.node.position.clone().add(new THREE.Vector3(0, 0.3, 0)), one.taste)
+  }
+  /** (item 1829) one turned over about its own rod: by him, or by itself (roasting/turnOver) */
+  const turnNow = (p: Piece) => {
+    p.turned = true; p.turnT = 0.0001; p.turnWay = turnWay(p)
+    sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), 0.55)
+  }
+  /** a seasoning lands on a piece: its look changes (more of it with every dab), what that does to its 美味 over it. How much that is; null, there's none
+   * of it left. (`told`, item 1829: only decided on, it goes on by the owner's hand (lotOn), how it looks and the word with it) */
+  const season = (p: Piece, kind: Seasoning, told = false) => {
     // (a dose of it from stock, unless it's one the dish was ordered with, the first time: that went with the order. None left, it doesn't
     // go on)
     const paid = !!p.want?.dabs.includes(kind) && !p.dabs[kind]
-    if (kind !== 'water' && !paid && !SUPPLIES.dab(kind)) return false
+    if (kind !== 'water' && !paid && !SUPPLIES.dab(kind)) return null
     const before = tasteOf(p)
     p.dabs[kind]++
     if (kind === 'water') {
@@ -3956,15 +4039,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // a splash of water cools it (it stops short of charring for a while) — and leaves it soggy
       p.progress = Math.max(0, p.progress - roast.times[p.id] * 0.15)
     } else {
-      const u = { salt: p.looks.uSalt, soy: p.looks.uSoy, milk: p.looks.uMilk, peanut: p.looks.uPeanut, miso: p.looks.uMiso,
-        wasabi: p.looks.uGreen, yuzu: p.looks.uGreen, shichimi: p.looks.uRed, lemon: p.looks.uLemon }[kind]
-      u.value = Math.min(1, u.value + DAB)
+      if (!told) coat(p, kind, DAB)
       // (when it went on: before the fire, while cooking, just before it's done, or once it's off)
       p.steps.push({ k: kind, at: seasonStage(p.collected ? null : p.progress / roast.times[p.id]) })
     }
     const delta = tasteOf(p) - before
-    pop(p.node.position.clone().add(new THREE.Vector3(0, 0.3, 0)), delta)
-    return true
+    if (!told) pop(p.node.position.clone().add(new THREE.Vector3(0, 0.3, 0)), delta)
+    return delta
   }
 
   // little floating words: how a seasoning changed a piece's 美味
@@ -4154,9 +4235,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           window.addEventListener('pointerup', dropScrap, { once: true })
           return
         }
-        // a stick of binchotan from the crate, or the fan
+        // a stick of binchotan from the crate, or the fan (item 1832: not one of those the irons are bringing: with none but those left in it, none's to be had)
         const dec = pickDecor()
-        if (dec) {
+        if (dec && (dec !== 'charcoal' || CRATE.left > CRATE.apart.left)) {
           held.current = { kind: dec, at: new THREE.Vector3(), wave: -1 }
           // (a stick out of the crate: gone from it as it's taken up (item 109))
           if (dec === 'charcoal') liftFromCrate()
@@ -4615,7 +4696,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     {
       const on = burningNow.current
       on.length = 0
-      for (const c of coals.current) if (c && !c.gone && !c.dying) on.push(c)
+      for (const c of coals.current) if (c && !c.gone && !c.dying && !c.tongs) on.push(c)
       keepBurning(on, fire ? glowingFor(fire.current) : COAL_MAX, COAL_HOLD_S)
     }
     const coalList = coals.current
@@ -4624,6 +4705,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (!c || !c.g) continue
       // (the glow: black at first, then a deep red creeping in, orange, and the face going grey under it as it kindles)
       if (c.gone) continue
+      // (item 1832: not on the fire yet: stood in the crate, or in the irons, which have it where they are (guestbar/coalAct))
+      if (c.tongs) continue
       if (c.bounced) {
         // (held by the fire's level: burning on short of its ash, or kindled back to it (fanned up, the level up again); else burning down)
         const d = delta * GAME_SPEED.value
@@ -4671,6 +4754,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         c.g.visible = c.delay <= 0
         if (c.delay > 0) continue
       }
+      // (item 1832: let go of by the irons, on its way to its place (layOn); by the game's clock, as the hand that let it go is)
+      if (c.laid) {
+        const l = c.laid, u = Math.min(1, (l.t += cdt * GAME_SPEED.value) / l.s)
+        layOn(c, u)
+        if (u >= 1) { c.laid = undefined; c.bounced = c.settled = true; burst(c.x, c.y, c.z); coalClink(0.25); slipTo(c, 0.3) }
+        continue
+      }
       c.vy -= 9.8 * cdt
       c.x += c.vx * cdt
       c.z += c.vz * cdt
@@ -4685,13 +4775,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const f = c.force ?? 0
         if (c.vy < -0.4) coalClink(Math.min(1, (-c.vy / 4) * (c.bounced ? 0.5 : 1)))
         // (landing hard, it jolts the sticks lying by it: each hops a little, more the nearer and the harder)
-        if (!c.bounced && f > 0.15) {
-          for (const o of coals.current) {
-            if (!o || o === c || !o.settled || o.gone) continue
-            const d = Math.hypot(o.x - c.x, o.z - c.z)
-            if (d < 0.25) o.hopV = (o.hopV ?? 0) + f * 1.4 * (1 - d / 0.25)
-          }
-        }
+        if (!c.bounced && f > 0.15) jolt(c.x, c.z, f, c)
         c.bounced = true
         if (c.vy < -0.9) { c.vy = -c.vy * (0.3 + 0.3 * f); c.vx *= 0.35 + 0.3 * f; c.vz *= 0.35 + 0.3 * f }
         else { c.vy = 0; c.vx = 0; c.vz = 0; c.settled = true }
@@ -4717,7 +4801,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     if (crumbOld) {
       crumbs.current = crumbList.filter((k) => k.age <= CRUMB_GONE)
-      restBits(lyingNow())
+      restBits(bedNow())
     }
     // (the sticks and the crumbs drawn as they now are, brighter while the fan's on them)
     const blownAt = performance.now()
@@ -4789,7 +4873,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const frameMs = performance.now()
     for (let i = 0; i < pieces.current.length; i++) {
       const p = pieces.current[i]
-      if (!present(p) || p.collected || p.carried) continue
+      // (nor one just ordered, before it's put out on the board, below, this same frame: counted as on the fire, the owner reached for his tongs a frame)
+      if (!present(p) || !p.wasPresent || p.collected || p.carried) continue
       if (p.staged) { boardN++; continue }
       over++
       if (p.fetching) continue
@@ -4798,6 +4883,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     OWNER_GRILL.over = onTheFire
     OWNER_GRILL.onBoard = boardN
+    PLACE_BUSY.fire = busyOf(onTheFire + boardN)
     // (the fire's sound: its crackle by how hot, its sizzle by what's over it; loud with the camera near the fire, faint across the room)
     if (active) {
       const snd = fireSound(Math.min(1, target), over)
@@ -4960,7 +5046,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (life[i] <= 0) continue
         any = true
         life[i] -= dt
-        vel[i * 3 + 1] -= 4.5 * dt
+        vel[i * 3 + 1] -= GRAIN_FALL * dt
         pos[i * 3] += vel[i * 3] * dt
         pos[i * 3 + 1] += vel[i * 3 + 1] * dt
         pos[i * 3 + 2] += vel[i * 3 + 2] * dt
@@ -5028,26 +5114,20 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (not as the shop's closing, the staff going home: what's taken out of the freezer then would wait for a second cook who never comes for it,
     // and never show (item 124, the owner's, 2026-11-15: "I clicked the fish and it didn't come onto the board"); out on the board at once)
     const fetchLive = space === 'open' && bar && !SHOP.leaving && !SHOP.closing && seenLately(T.seenAt)
-    if (T.phase === 'prepping' && T.keys.length) {
-      const here = pieces.current.filter((p) => p.fetching && T.keys.includes(p.key))
-      for (const p of here) {
-        p.fetching = false
-        p.fresh = false
-        p.node.userData.shrink = undefined
-        p.prepUntil = Infinity
-        BROUGHT.add(p)
-      }
-      // (item 1831: laid down one after another from his hands (inArms))
-      layFrom(here)
-      T.keys = []
+    // (item 1829: once he's turned round to the board with it; it was off his hands and over there by itself as he got to his place. Item 1831: laid
+    // down one after another from his hands (inArms), and got ready from when they all lie)
+    if (T.phase === 'prepping' && T.keys.length && (T.began >= 0 || !fetchLive)) {
+      toTheBoard(pieces.current, trayAt())
+      for (const p of T.work) BROUGHT.add(p)
+      layFrom(T.work)
+      if (fetchLive) T.began += allDown(T.work.length) * paceOfStaff(FETCHER.id)
     }
+    if (fetchLive && T.phase === 'prepping') pushInTurn(performance.now())
     // (item 1831: what he has in his hands lies over them, no two in one place, kept clear of the table (inArms))
     const armful = bringArms(dt, (key) => pieces.current.find((p) => p.key === key), heldBox, lyingUnder)
     // (item 1825: what he's at has its rod in the last of his preparing it, by his own time, as he works; by the wall's clock from when he
     // began, at double speed he'd done and was off for the next when the rod went in)
-    if (!fetchLive || T.phase !== 'prepping' || rodDue(T.t, prepOf(T.store))) for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
-      if (all[pi].prepUntil === Infinity) all[pi].prepUntil = performance.now() + Math.min(prepOf(T.store), PUSH_S) * 1000
-    }
+    readyByThemselves(pieces.current, fetchLive, performance.now())
     // (item 1212: no one to fetch it, out on the board at once; the freezer's lid no longer springs up by itself for it, no one at it)
     if (!fetchLive) for (let pi = 0, all = pieces.current; pi < all.length; pi++) { const p = all[pi]; if (p.fetching) { p.fetching = false; p.fresh = true; p.node.userData.shrink = undefined } }
     const onTray = pieces.current.filter((p) => p.staged && !p.fetching && present(p) && !p.carried && p.trash < 0)
@@ -5090,7 +5170,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           let t = takeSkewer(SKEWERS.s)
           // (the shop shut, the owner on his own: he washes the used ones himself when the holder's empty)
           if (!t && space !== 'open' && SKEWERS.s.dirty + SKEWERS.s.carrying > 0) { SKEWERS.s = washAll(SKEWERS.s); t = takeSkewer(SKEWERS.s) }
-          if (t) { SKEWERS.s = t; p.skewerAt = now; pierceSound(); CHEF_TRIP.pierceAt = now }
+          if (t) { SKEWERS.s = t; p.skewerAt = now; pierceSound() }
           else {
             p.prepUntil = Math.max(p.prepUntil ?? 0, now + 800)
             if (now - noSkewerSaid.current > 15000) { noSkewerSaid.current = now; chefSay(L().noSkewer) }
@@ -5118,7 +5198,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const hs = p.node.userData.home?.s as THREE.Vector3 | undefined
         // (read from its world matrix as last drawn: getWorldScale would work the whole chain above it out again, for every piece, every frame)
         const wk = hs && hs.x > 0 ? ROD_WS.setFromMatrixScale(p.node.matrixWorld).x / hs.x : 1
-        drawRod(p, now, wk)
+        // (item 1829: in the second cook's hand on its way over to it from the holder)
+        if (T.rod === p && T.phase === 'prepping') holdRod(p, T.end, T.way, T.size)
+        else drawRod(p, now, wk)
       }
       SKEWERS.inUse = inUse
       const lost = SKEWER_POOL - skewerTotal(SKEWERS.s, inUse)
@@ -5127,6 +5209,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (how far into their dish each customer is, kept afresh each frame below (bar.ts's EAT_PHASE))
     EAT_PHASE.clear()
     const layNow = performance.now()
+    noneDue()
     pieces.current.forEach((p, n) => {
       bindMaterials(p)
       // (item 1669: laid out on its plate once its rod's drawn out of it (or it had none); anywhere else drawn as the model has it)
@@ -5335,8 +5418,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (p.netSpot === null && !p.loose && !p.puffs.length) {
             FIRE_SIDE.set(-p.node.position.x, -0.25, -p.node.position.z).normalize().applyQuaternion(FIRE_INV.copy(p.node.quaternion).invert())
             if (!p.sideSet) { p.looks.uSide.value.copy(FIRE_SIDE); p.sideSet = true }
-            p.lead += (dt * roastRate(heatOf()) / (roast.times[p.id] ?? 1)) * SIDE_LEAD * Math.sign(FIRE_SIDE.dot(p.looks.uSide.value))
-            if (!p.turned && r >= TURN_AT) { p.turned = true; p.turnT = 0.0001; sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), 0.55) }
+            p.lead = flankLead(p.lead, r, dt * roastRate(heatOf()) / (roast.times[p.id] ?? 1), SIDE_LEAD, FIRE_SIDE.dot(p.looks.uSide.value) < 0)
+            // (item 1829: by the owner's tongs, as soon as he can; by itself, as it did, with nobody at the fire)
+            if (!p.turned && r >= TURN_AT && turnDue(p, r, seenLately(OWNER_GRILL.seenAt))) turnNow(p)
           }
           // (just right: a hiss, a wisp of its smell off it, a warm glint on it a moment)
           if (!p.wasDone && r >= 1) {
@@ -5367,10 +5451,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           p.node.quaternion.slerpQuaternions(p.fromQ, p.homeQ, e)
           if (p.homeFlight >= 1) p.node.userData.onPlate = false
         }
-        // (item 473: turned on its stick, half a second, eased; turned, it stays so. Item 1825: where it stands, on its own rod)
-        if (p.turnT > 0) {
-          if (p.turnT < 1) p.turnT = Math.min(1, p.turnT + dt / TURN_S)
-          turnOnRod(p, p.turnT * p.turnT * (3 - 2 * p.turnT) * Math.PI)
+        // (item 473: turned on its stick, half a second, eased; turned, it stays so. Item 1825: where it stands, on its own rod. Item 1829: the way
+        // his tongs go round with it; and as far as he has it round just to look at it)
+        const peek = CHEF_TURN.key === p.key ? CHEF_TURN.peek : 0
+        if (p.turnT > 0 || peek) {
+          if (p.turnT > 0 && p.turnT < 1) p.turnT = Math.min(1, p.turnT + dt / TURN_S)
+          turnOnRod(p, p.turnT * p.turnT * (3 - 2 * p.turnT) * Math.PI * (p.turnWay ?? 1) + peek)
         }
       } else {
         if (p.flight >= 1) p.landed += dt
@@ -5425,12 +5511,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // (with him away from it (washing up by hand, tasting, a drink), it waits by the fire till he's back (item 203: it went over to the
             // plating place by itself, through the air, nobody at the fire))
             const owner = seenLately(OWNER_GRILL.seenAt)
-            if (owner && CHEF_CARRY.key === null && plateReady(p)) {
-              const C = CHEF_CARRY
-              C.key = p.key; C.kind = 'toPlate'; C.phase = 'reach'; C.t = 0
-              C.from.copy(p.node.position); C.fromQ.copy(p.node.quaternion)
-              footOf(p, C.foot)
-            }
+            if (owner && CHEF_CARRY.key === null && !turnsFirst() && plateReady(p)) takeUp(p, 'toPlate')
           } else if (!SERVICE.claimed.has(p.key) && PLATING.slots[p.readyAt]?.seat !== p.seat) {
             // (its slot taken up, or freed, without it: it goes to a slot of its own again, from where it is)
             p.readyAt = undefined
@@ -5770,176 +5851,71 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (space === 'open') for (let qi = 0, all = pieces.current; qi < all.length; qi++) { const q = all[qi]; if (present(q) && !q.loose && !q.eaten && q.trash < 0 && !q.collected) n++ }
       TORCH.load = n
     }
-    // (what the chef's carrying: where it is through each step, and where he stands; it holds still in its own flight meanwhile)
-    {
-      const C = CHEF_CARRY
-      if (tongs.current) tongs.current.visible = false
+    // (what the owner's hands are at over his fire: a piece carried in his tongs (roasting/tongsCarry), one turned over where it stands, or looked at
+    // (turnOver), something put on one (handDabs); and where he stands to it, in the world, and how, for Boss.tsx)
+    const fr = fireFrame.current
+    if (fr) {
+      const C = CHEF_CARRY, G = OWNER_GRILL, all = pieces.current, now = performance.now()
+      const torch = C.key === TORCH_KEY, there = seenLately(G.seenAt)
+      G.top = fr.localToWorld(TOP_AT.set(0, 0, 0)).y
+      G.looking = false
       TONGS_AIM.aim = false; TONGS_AIM.holding = false
-      const p = C.key ? pieceByKey(pieces.current, C.key) : undefined
-      // (item 1562: his hands on the torch (kitchen/torch holds them with TORCH_KEY, no piece's): left to it, not let go of here)
-      if (C.key && C.key !== TORCH_KEY && (!p || !present(p) || p.eaten || p.trash >= 0 || !seenLately(OWNER_GRILL.seenAt))) {
-        // (gone meanwhile, or nobody to carry it: let go, it goes on by itself)
-        if (p) p.node.userData.placeK = 0
-        C.key = null; C.phase = 'idle'; C.lean = 0; C.hold = false
-      } else if (p && C.phase !== 'idle') {
-        C.t += dt
-        // (where it's going: its place in the fire (on the net, if it's one for the net), or where it lands at the plating place)
-        const dest = C.kind === 'toFire'
-          ? new THREE.Vector3(p.netSpot !== null ? spots[p.netSpot][0] : p.homeP.x, p.homeP.y, p.netSpot !== null ? spots[p.netSpot][1] : p.homeP.z)
-          : (p.container ? containerAt(p.container).add(p.local) : p.toP.clone())
-        const destQ = C.kind === 'toFire' ? p.homeQ : p.toQ
-        // (item 1831: set down, it lies there, the loop above resting it on its plate: held at nothing of its flight while he straightened up,
-        // it flew the whole way over from the fire again by itself as he did)
-        if (C.kind === 'toFire') { p.homeFlight = 0; p.node.userData.onPlate = true } else if (C.phase !== 'back') p.flight = 0
-        // (and it's set down onto the plate, as high as it lies there: down to its spot's height it went half into the plate and the table's top,
-        // and came up out of them after)
-        if (C.kind === 'toPlate' && C.phase === 'place') {
-          if (SET_DOWN.key !== p.key) { SET_DOWN.key = p.key; SET_DOWN.y = lieAt(p, dest, destQ) }
-          dest.y = SET_DOWN.y
-        } else SET_DOWN.key = ''
-        const home = CHEF_AT.clone().setY(CHEF_AT.y + NOTCH_STEP.h)
-        // (to the nearest he can stand to it in the notch: along it either way as far as it's wide, and hardly forward (the seasoning ledge
-        // hangs before him there))
-        const toward = (v: THREE.Vector3) => {
-          const fs = FIRE_SHIFT.dot(ALONG)
-          const a = THREE.MathUtils.clamp(v.dot(ALONG), COOK_NOTCH.along[0] + 0.32 - fs, COOK_NOTCH.along[1] - 0.32 - fs)
-          const l = THREE.MathUtils.clamp(v.dot(LAY), home.dot(LAY) - CARRY_STEP, home.dot(LAY))
-          return new THREE.Vector3().addScaledVector(ALONG, a).addScaledVector(LAY, l).setY(home.y)
-        }
-        // (item 1732: in his tongs' teeth, by its rod just under what's on it (rodOf), while they're in his hand; else between his palms)
-        const inTongs = TONGS_TIP.on
-        const tongHold = inTongs ? holdOf(p) : null
-        const holdW = tongHold ? TONGS_TIP.at.clone() : OWNER_GRILL.hand.clone()
-        const hand = p.node.parent ? p.node.parent.worldToLocal(holdW) : holdW
-        const k = Math.min(1, C.t / CARRY_S[C.phase]), e = k * k * (3 - 2 * k)
-        // (held by its foot (C.foot), or in his tongs by their hold on it: from its origin to there, turned as it's turned, in its parent's frame)
-        const grip = (q: THREE.Quaternion) => GRIP.copy(tongHold ? tongHold.at : C.foot).multiply(p.node.scale).applyQuaternion(q)
-        // (his hands' height, in the world: down to its foot where it is, up over the table's top as it's carried, down with it to where its
-        // foot goes; never under the table's top, nor over his chin)
-        const up = (v: THREE.Vector3) => (p.node.parent ? p.node.parent.localToWorld(v.clone()) : v.clone()).y
-        // (his palms' middle: a mitten's half its height, 0.1, over the top at the least, or it went into it reaching to the board)
-        const reachY = (v: THREE.Vector3) => THREE.MathUtils.clamp(up(v) + 0.04, OWNER_GRILL.top + 0.1, OWNER_GRILL.top + 0.4)
-        const lifted = OWNER_GRILL.top + CARRY_LIFT
-        // (item 1732: where the tongs' teeth go: onto it where it is as he reaches, where it goes as he sets it down; shut on its rod)
-        if (tongHold && (C.phase === 'reach' || C.phase === 'carry' || C.phase === 'place')) {
-          const w = (v: THREE.Vector3) => (p.node.parent ? p.node.parent.localToWorld(v) : v)
-          TONGS_AIM.aim = C.phase !== 'carry'
-          if (C.phase === 'reach') TONGS_AIM.at.copy(w(C.from.clone().add(grip(C.fromQ))))
-          else if (C.phase === 'place') TONGS_AIM.at.copy(w(dest.clone().add(grip(destQ))))
-          TONGS_AIM.holding = C.phase !== 'reach'
-          // (as thick as it is now: it comes down to its plate's size as it's set down)
-          TONGS_AIM.rod = tongHold.w * (p.node.getWorldScale(ROD_S).x / tongHold.s)
-          TONGS_AIM.piece = p.node
-        }
-        // (item 1831: laid down, it turns flat from standing on its rod as it comes down, and up from the board onto it: held so high meanwhile that
-        // its lower end's over the table, or the tray: a long fish's went up to 8 cm into it)
-        let least = -Infinity
-        if (C.phase === 'carry' || (C.phase === 'place' && C.kind === 'toPlate')) {
-          if (C.phase === 'carry') TURNED_Q.slerpQuaternions(C.fromQ, C.heldQ, e); else TURNED_Q.slerpQuaternions(C.heldQ, destQ, e)
-          let low = HELD_AT.copy(C.foot).multiply(p.node.scale).applyQuaternion(TURNED_Q).y
-          const n = lieOut(p, TURNED_Q, p.node.scale, 1)
-          for (let i = 0; i < n; i++) low = Math.min(low, LIE_PTS[i * 3 + 1])
-          // (on its way into the fire only till it's over the bed, which lies lower than the table's top)
-          least = OWNER_GRILL.top + 0.004 - low - (C.kind === 'toFire' ? 2 * Math.max(0, k - 0.5) : 0)
-          if (tongHold && TONGS_AIM.aim) TONGS_AIM.at.y = Math.max(TONGS_AIM.at.y, least + grip(TURNED_Q).y)
-        }
-        // (item 1732: his tongs' teeth on it yet: where he takes it, or its place)
-        const caught = !tongHold || !TONGS_AIM.aim || TONGS_TIP.at.distanceTo(TONGS_AIM.at) < TONG_CATCH || C.t > CARRY_S[C.phase] + TONG_WAIT_S
-        if (C.phase === 'reach') OWNER_GRILL.handY = reachY(C.from.clone().add(grip(C.fromQ)))
-        else if (C.phase === 'carry') OWNER_GRILL.handY = lifted
-        else if (C.phase === 'place') OWNER_GRILL.handY = THREE.MathUtils.lerp(lifted, reachY(dest.clone().add(grip(destQ))), e)
-        else OWNER_GRILL.handY = NaN
-        if (C.phase === 'reach') {
-          // (his hands to it where it is: on the board, or standing in the fire)
-          p.node.position.copy(C.from); p.node.quaternion.copy(C.fromQ)
-          // (leaning in further the further it is from him)
-          const far = Math.min(1, C.from.clone().sub(home).setY(0).length() / 1.2)
-          // (item 1732: his tongs not on it yet, held leaning in)
-          C.stand.copy(toward(C.from)); C.face.copy(C.from); C.lean = CARRY_LEAN * (0.6 + 0.8 * far) * (tongHold && k > 0.5 ? 1 : Math.sin(Math.PI * k)); C.hold = false
-          C.heldQ.copy(p.homeQ)
-          // (item 1831: what lies flat already, on the tray, goes over to its plate flat: it was stood up on its rod on the way and laid down again)
-          if (C.kind === 'toPlate' && liesFlat(p, C.fromQ)) C.heldQ.copy(destQ)
-        } else if (C.phase === 'carry') {
-          // (in his hands by its foot, standing up on its stick over them, as he turns and steps to where it's going)
-          p.node.quaternion.slerpQuaternions(C.fromQ, C.heldQ, e)
-          // (item 1732: caught in his tongs' teeth: there from the first (eased over from where it lay, it trailed up to 94 cm behind them))
-          if (tongHold) p.node.position.copy(hand).sub(grip(p.node.quaternion))
-          else p.node.position.lerpVectors(C.from, hand.clone().sub(grip(p.node.quaternion)), Math.min(1, e * 2.2))
-          C.stand.copy(toward(dest)); C.face.copy(dest); C.lean = 0; C.hold = true
-        } else if (C.phase === 'place') {
-          // (leaning in, the skewer pushed into the ash at its place, or the fish laid on the plate)
-          p.node.quaternion.slerpQuaternions(C.heldQ, destQ, e)
-          // (item 1732: onto a plate or into a box: coming down to its size there as it's set down)
-          if (tongHold && C.kind === 'toPlate') p.node.userData.placeK = e
-          // (item 1732: in his tongs' teeth all the way to its place)
-          if (tongHold) p.node.position.copy(hand).sub(grip(p.node.quaternion))
-          else p.node.position.lerpVectors(hand.clone().sub(grip(C.heldQ)), dest, e)
-          // (item 1732: with his tongs, leaning in till they're there: further the further it is, as he reaches for one (the fire's far
-          // corner was out of his tongs' reach))
-          const far = tongHold ? Math.min(1, dest.clone().sub(home).setY(0).length() / 1.2) : 0.5
-          C.lean = CARRY_LEAN * (tongHold ? (0.6 + 0.8 * far) * Math.min(1, k * 2) : Math.sin(Math.PI * Math.min(1, k * 1.2))); C.hold = true
-        } else {
-          // (set: it's in its place; he straightens and steps back (item 1732: let go short of it, out of his tongs' reach, slid the rest))
-          if (C.kind === 'toFire') {
-            if (C.slide) p.node.position.lerpVectors(C.from, dest, e)
-            else p.node.position.copy(dest)
-            p.node.quaternion.copy(destQ)
-          } else if (C.slide && !SERVICE.carried.has(p.key)) p.node.position.lerpVectors(C.from, p.node.position, e)
-          C.stand.copy(home); C.lean = 0; C.hold = false
-        }
-        // (never lower than that, whatever his hand's at)
-        if (least > -Infinity) p.node.position.y = Math.max(p.node.position.y, least - up(ZERO))
-        if (k >= 1 && caught) {
-          // (dev: how far his tongs' teeth were from where they took it up or set it down, as they did (tests/e2e/_carry1732.mjs))
-          if (import.meta.env.DEV && tongHold && TONGS_AIM.aim) {
-            const log = ((window as unknown as { __tongsCaught?: object[] }).__tongsCaught ??= [])
-            if (log.length < 400) log.push({ phase: C.phase, kind: C.kind, cm: +(TONGS_TIP.at.distanceTo(TONGS_AIM.at) * 100).toFixed(2), waited: +(C.t - CARRY_S[C.phase]).toFixed(2), dA: +dest.dot(ALONG).toFixed(3), dL: +dest.dot(LAY).toFixed(3) })
+      teethNow(fr, dt)
+      // (item 1562: the torch in his hands (kitchen/torch holds them with TORCH_KEY, no piece's): left to it, where he stands, turns and leans too)
+      if (torch || !there) { leaveOff(); leaveTurn() }
+      if (!torch) { G.beat.id = null; G.beat.wind = 0; G.handY = NaN }
+      const p = C.key && !torch ? pieceByKey(all, C.key) : undefined
+      // (gone meanwhile, or nobody to carry it: let go of, it goes on by itself)
+      if (C.key && !torch && (!p || !present(p) || p.eaten || p.trash >= 0 || !there)) dropIt(p)
+      else if (p) {
+        // (its own flight held still meanwhile; not once it's set down (item 1829: till he was back up from it, so a finished one on its plate already went
+        // there again by itself, from the fire))
+        if (C.phase !== 'back') { if (C.kind === 'toFire') { p.homeFlight = 0; p.node.userData.onPlate = true } else p.flight = 0 }
+        // (the one he's just turning over seen to first)
+        if (CHEF_TURN.key !== null && (CHEF_TURN.phase === 'twist' || !CHEF_TURN.look)) { p.node.position.copy(C.from); p.node.quaternion.copy(C.fromQ) }
+        else {
+          leaveTurn()
+          C.t += dt
+          // (where it's going: its place in the fire (on the net, if it's one for the net), or where it lands at the plating place)
+          if (C.kind === 'toFire') SET_AT.set(p.netSpot !== null ? spots[p.netSpot][0] : p.homeP.x, p.homeP.y, p.netSpot !== null ? spots[p.netSpot][1] : p.homeP.z)
+          else if (p.container) SET_AT.copy(containerAt(p.container)).add(p.local)
+          else SET_AT.copy(p.toP)
+          // (item 1831: onto its plate, the tray or into its box as high as it'll lie there: to its spot's height it went half into the plate and the table's
+          // top, and came up out of them after)
+          if (C.kind === 'toPlate' && C.phase !== 'back') {
+            const at = p.key + (C.phase === 'place' ? ' down' : '')
+            if (SET_DOWN.key !== at) { SET_DOWN.key = at; SET_DOWN.y = lieAt(p, SET_AT, p.toQ) }
+            SET_AT.y = SET_DOWN.y
           }
-          C.t = 0
-          if (C.phase === 'reach') C.phase = 'carry'
-          else if (C.phase === 'carry') C.phase = 'place'
-          else if (C.phase === 'place') {
-            C.phase = 'back'
-            p.node.userData.placeK = 0
-            // (item 1732: let go out of his tongs' reach: slid from there)
-            C.slide = !!tongHold && p.node.position.distanceTo(dest) > TONG_CATCH
-            if (C.slide) C.from.copy(p.node.position)
-            // (it's where it goes now: on the fire it begins to cook; on the plating place it lands (the steam, the plate's count))
-            if (C.kind === 'toFire') { p.homeFlight = 1; p.node.userData.onPlate = false } else p.flight = 0.999
-            // (a puff of ash and sparks where the skewer goes in)
-            if (C.kind === 'toFire') emit('salt', dest.clone().add(new THREE.Vector3(0, 0.05, 0)), 8)
-          } else { C.phase = 'idle'; C.key = null; C.lean = 0; C.hold = false }
-        }
-        if (C.phase === 'back' || C.phase === 'idle') { if (C.kind === 'toFire') p.homeFlight = 1 }
-        // (the long chopsticks from his hand to it, while it's further than his arm reaches: out to it as he reaches, holding it as it comes in)
-        const tg = tongs.current
-        if (tg?.parent) {
-          // (to what he holds it by)
-          const tip = p.node.localToWorld(C.foot.clone())
-          const from = OWNER_GRILL.hand.clone()
-          const far = tip.distanceTo(from)
-          const on = (C.phase === 'reach' || C.phase === 'carry' || C.phase === 'place') && far > ARM_REACH
-          // (item 1732: not with his own tongs in his hand: what he takes is in their teeth)
-          tg.visible = on && !inTongs
-          if (on) {
-            if (C.phase === 'reach') tip.lerpVectors(from, tip, e)
-            const a = tg.parent.worldToLocal(from.clone()), b = tg.parent.worldToLocal(tip)
-            tg.position.copy(a)
-            tg.quaternion.setFromUnitVectors(TONGS_Z, b.clone().sub(a).normalize())
-            tg.scale.set(1, 1, a.distanceTo(b))
+          // (at the size it's drawn this frame, the menu's too (Dish has theirs in its own))
+          const made = menuIds.has(p.id) ? (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s : undefined
+          if (made) p.node.scale.copy(made).multiplyScalar((p.node.userData.shrink as number | undefined) ?? 1)
+          const went = carryInTongs(p, SET_AT, C.kind === 'toFire' ? p.homeQ : p.toQ, all, containerAt)
+          if (went === 'none') dropIt(p)
+          else if (went === 'set') {
+            // (it's where it goes now: on the fire it begins to cook, a puff of ash and sparks where the skewer goes in; on the plating place it
+            // lands (the steam, the plate's count))
+            if (C.kind === 'toFire') { p.homeFlight = 1; p.node.userData.onPlate = false; SET_AT.y += 0.05; emit('salt', SET_AT, 8) } else p.flight = 0.999
           }
         }
       }
-      // (the owner stands to it at the fire: where, in the world, and how, for Boss.tsx)
-      const fr = tongs.current?.parent
-      if (fr) OWNER_GRILL.top = fr.localToWorld(TOP_AT.set(0, 0, 0)).y
-      // (item 1562: the torch in his hands, kitchen/torch has him: where he stands, turns and leans, his hands' height)
-      if (C.key !== TORCH_KEY) {
-        OWNER_GRILL.on = C.phase !== 'idle' && !!fr
-        if (fr) { fr.localToWorld(OWNER_GRILL.stand.copy(C.stand)); fr.localToWorld(OWNER_GRILL.face.copy(C.face)) }
-        if (C.phase === 'idle') OWNER_GRILL.handY = NaN
-        OWNER_GRILL.lean = C.lean
-        OWNER_GRILL.hold = C.hold
+      // (nothing of that for them to do: what he's to put on one with his hand first, then one that's due to be turned, or that one first if it's waited
+      // long; a look at another now and then)
+      const free = there && !torch && C.key === null && CHEF_TURN.key === null, fans = now < G.fanUntil, pierces = now < G.pierceUntil
+      const dabs = handDabs(fr, dt, free && !G.fanning && !fans && !pierces && (DABBING.now !== null || !turnLate()), there, lotOn)
+      if (free) {
+        if (dabs || fans || pierces) { leaveOff(); if (fans && !dabs) lookIn(fr) }
+        else nextTurn(all, containerAt, dt, (space === 'open' || SELF_GRILL.on) && !DABBING.line.length, roast.times)
+      }
+      if (!torch) {
+        let at = C.phase !== 'idle'
+        if (CHEF_TURN.key !== null) at = turning(fr, all, containerAt, dt, turnNow) || at
+        if (!at && !(at = homeward(fr, dt))) { C.lean = 0; C.hold = false }
+        if (!G.looking && there) glance(fr, all, dt)
+        G.on = at
+        fr.localToWorld(G.stand.copy(C.stand)); fr.localToWorld(G.face.copy(C.face))
+        G.lean = C.lean
+        G.hold = C.hold
       }
     }
     // (item 1360: the shop shut, now and then the owner grills himself a fish to try)
@@ -6118,7 +6094,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       {/* (item 1539: the order printer and its ticket rail on the table before the second cook's board) */}
       {bar && <OrderRail lang={lang} />}
       {/* (the crew keep their own places on the kitchen floor: carried back by the shift) */}
-      <group position={[FIRE_SHIFT.x, 0, FIRE_SHIFT.z]}>
+      <group ref={fireFrame} position={[FIRE_SHIFT.x, 0, FIRE_SHIFT.z]}>
       {/* the owner: at his grill while the shop's shut; open, his chef has the grill and he stands along the aisle from it, keeping an eye  (he fades himself out of the way when he stands between the camera and what it looks at: Boss.tsx) */}
       {bar && (<>
         <BossSpot open={space === 'open'} lang={lang} />
@@ -6132,8 +6108,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         <Suspense fallback={null}><Torch fire={fire} heat={heat} lang={lang} /></Suspense>
         {/* (item 1732: the owner's good tongs' rest on the table at his right, the tongs on it when they're not in his hand) */}
         <Suspense fallback={null}><BossTongs lang={lang} /></Suspense>
-        {/* (the chef's long chopsticks, out while he reaches across the hearth) */}
-        <mesh ref={tongs} name="chef-tongs" geometry={TONGS_GEO} material={TONGS_MAT} visible={false} raycast={() => {}} />
         {/* (the staff's outfits drawn a moment under the notch's floor as the shop loads: their programs made then, not as they first walk in) */}
         <Suspense fallback={null}><group position={CHEF_AT}><StaffWarm /></group></Suspense>
       </>)}
