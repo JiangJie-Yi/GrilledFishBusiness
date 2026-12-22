@@ -150,7 +150,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     // begun while the shop stands still, nor by one out of sight, but the owner's other figure along with the one of him that's seen)
     if (weight && due && !heard) {
       if (dt <= 0) due = null
-      else if (a.hid) { if (a.as === null || !goesAlong(SHOP_STAGE, a.as, due, now)) due = null } else if (a.late || !mayAct(SHOP_STAGE, a.as ?? who, due, weight, now, a.wantAt)) {
+      else if (a.hid) { if (a.as === null || !goesAlong(SHOP_STAGE, a.as, due, now)) due = null } else if ((a.late && weight !== 'sure') || !mayAct(SHOP_STAGE, a.as ?? who, due, weight, now, a.wantAt)) {
         if (!a.kept) a.late = due === 'surprise' || together(SHOP_STAGE, due, now)
         a.kept = true
         due = null

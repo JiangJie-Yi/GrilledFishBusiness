@@ -271,6 +271,11 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
     expect(all.most).toBe(STAGE.most); expect(all.begun.map((b) => b.length)).toEqual([1, 1, 1, 0])
     expect(after.most).toBe(STAGE.most); expect(after.begun.map((b) => b.length)).toEqual([1, 1, 1, 1])
   })
+  it('kept back from a start at someone\'s complaint, and told off by the owner that same moment: what the player\'s done is seen all the same', () => {
+    const starts = from(0.5, 1.2, 'surprise', 'event'), told = from(1.2, 0.5, 'surprise', 'sure')
+    const c = play(5490, 6, [...[0, 0.02, 0.04].map((s, i) => ({ a: newActor(i + 1), say: from(s, 3, 'panic', 'event') })), { a: newActor(8), say: (t: number) => told(t) ?? starts(t) }])
+    expect(c.begun[3].length).toBe(1); expect(c.begun[3][0]).toBeGreaterThan(1.15); expect(c.most).toBe(STAGE.most)
+  })
   it('a raise as three are in tears: glad of it as there\'s room, if they still are by then', () => {
     const c = play(5500, 12, [...[0, 0.2, 0.4].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1, 'sorrow', 'event') })), { a: newActor(9), say: from(2, 3.6, 'joy', 'event') }])
     expect(c.most).toBe(STAGE.most); expect(c.begun[3].length).toBe(1); expect(c.begun[3][0]).toBeGreaterThan(3)
