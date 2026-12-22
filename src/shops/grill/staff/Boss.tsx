@@ -2213,7 +2213,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
       if (!waistFan && obj.parent) sight(A, obj.parent, camera)
-      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan ? 0 : undefined, waistFan)
+      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan ? 0 : undefined, waistFan, waistFan ? null : CUE.weight)
       washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     }
     // (no squash and stretch of its own over the act's)
@@ -5754,7 +5754,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       ACT_ROOM.spin = ACT_ROOM.body === 1 && ACT_ROOM.r ? TO_SIGHT.stand : 0
     }
     sight(A, m, camera)
-    const showing = actOut(A, 'owner', CUE.mood, ACT_ROOM, performance.now() / 1000, dt, CUE.size)
+    const showing = actOut(A, 'owner', CUE.mood, ACT_ROOM, performance.now() / 1000, dt, CUE.size, undefined, false, CUE.weight)
     if (showing) { layBody(A.p, b, BOSS_TALL); actLeant.current = A.p.lean } else upright(b)
     washHead(skin.of, skin.wash, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     // (item 1364: his folded futon in his arms, taken up or carried: where it is as he's drawn this frame, his palms on it (futonHeld))

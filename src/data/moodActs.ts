@@ -18,6 +18,14 @@ export const HEAD_BACK = 0.6
 export const far = (k: Exaggerated) => (k === 'hold' ? 1 : EXAGGERATE.all) * EXAGGERATE[k]
 
 /**
+ * How many at once, and how often (「同一時間全店最多兩三個人在演，不要此起彼落」): `most` of them at it at once in the whole shop, the customers, the staff
+ * and the owner together. The small things (a plate put down before one, how well they liked it, a grumble at the wait) only while fewer than `small` are
+ * at it, and `gap` s after the last of anyone's began, or with it (two served at once cheer together, within `together` s); and at a plate put down, one
+ * who's cheered within `plate` s has a small hop and a glad face for it. Who's let on: game/staff/moodStage
+ */
+export const STAGE = { most: 3, small: 2, gap: 5, together: 0.8, plate: 45 } as const
+
+/**
  * How a face is pulled, in degrees round the head (faceSheet draws in them), from the same face at rest.
  * `tilt` the brows' inner ends down (+, cross) or up (-, sad, worried); `lift` the whole brow up (+) or down over the eye; `close` the two of
  * them in toward each other; `thick` how many times as thick; `eye` how many times as wide and as tall; `mouth` its half width and its height

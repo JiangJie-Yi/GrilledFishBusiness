@@ -2,7 +2,8 @@
 // the one sat right beside, hands with something in them left where they are, and the same act whole again with all the room there is
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { ACT_MOODS, MOOD_ACTS, type ActMood } from '@/data/moodActs'
+import { ACT_MOODS, MOOD_ACTS, STAGE, type ActMood } from '@/data/moodActs'
+import type { Weight } from '@/game/staff/moodStage'
 import { act, BESIDE, HELD_DIP, layBody, layHand, layHead, newActor, newRoom, newWash, plainHead, pressed, sight, upright, washHead, type HeadSkin, type Room } from '@/scene/people/moodPose'
 import { newPassPose, PASS_POSES, type PassPose } from '@/scene/people/passPose'
 import type { Crowd } from '@/game/guests/squeezePast'
@@ -213,5 +214,42 @@ describe('laid over a figure, and off it again (item 1827)', () => {
     washHead(skin, newWash(), 'anger', 1)
     plainHead(skin)
     for (let i = 0; i < was.length; i++) expect(col.array[i]).toBeCloseTo(was[i], 6)
+  })
+})
+
+describe('no more of the shop at theirs at once than may be (item 1827, game/staff/moodStage)', () => {
+  const STEP = 1 / 60
+  /** `n` of them each wanting `m` from `at` to `till` (s), a frame at a time: how many are at it, the most at once, who was ever, who was kept back */
+  function crowd(n: number, m: ActMood, weight: Weight, at: number, till: number, end: number) {
+    const all = Array.from({ length: n }, (_, i) => newActor(i * 3.7 + 1)), ever = new Set<number>(), began: number[] = []
+    let most = 0
+    for (let t = at; t < end; t += STEP) {
+      let on = 0
+      all.forEach((a, i) => { const was = a.on; if (act(a, `s${at}-${i}`, t < till ? m : null, roomy(), t, STEP, 1, undefined, false, weight)) { on++; ever.add(i); if (!was) began.push(t - at) } })
+      most = Math.max(most, on)
+    }
+    return { most, ever: ever.size, kept: all.filter((a) => a.kept).length, last: Math.max(...began) }
+  }
+  it('twenty startled at once by the thunder: three jump, the others kept back, none of them late', () => {
+    const c = crowd(20, 'surprise', 'event', 5000, 5000.9, 5006)
+    expect(c.most).toBe(STAGE.most); expect(c.ever).toBe(STAGE.most); expect(c.last).toBeLessThan(0.2)
+  })
+  it('something that stays on them a while (a treat for all the staff): the others have theirs as there\'s room, still three at once at the most', () => {
+    const c = crowd(6, 'joy', 'event', 5100, 5106, 5112)
+    expect(c.most).toBe(STAGE.most); expect(c.ever).toBe(6)
+  })
+  it('the character viewer\'s are on none of it: any number of them, whatever the shop\'s at', () => {
+    const all = Array.from({ length: 5 }, (_, i) => newActor(i + 1))
+    for (let t = 5200; t < 5201; t += STEP) all.forEach((a, i) => act(a, `v${i}`, 'joy', roomy(), t, STEP, 1, 0, true))
+    expect(all.filter((a) => a.on).length).toBe(5)
+  })
+  it('the shop stood still: nobody begins, though there\'s room; begun as it goes on again, if it\'s still on them', () => {
+    const a = newActor(2)
+    act(a, 'still', 'sorrow', roomy(), 5300, STEP, 1, 0, false, 'event'); expect(a.on).toBe(true)
+    const b = newActor(3)
+    act(b, 'still-b', 'sorrow', roomy(), 5300, STEP, 1, 0.3, false, 'event')
+    for (let t = 5300; t < 5303; t += STEP) act(b, 'still-b', 'sorrow', roomy(), t, 0, 1, 0.3, false, 'event')
+    expect(b.on).toBe(false); expect(b.kept).toBe(false)
+    act(b, 'still-b', 'sorrow', roomy(), 5303.1, STEP, 1, 0.3, false, 'event'); expect(b.on).toBe(true)
   })
 })

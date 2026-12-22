@@ -8,6 +8,7 @@ import { createContext } from 'react'
 import * as THREE from 'three'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
 import { actS, endAct, faceAt, holdOf, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
+import { began, mayAct, newStage, type Weight } from '@/game/staff/moodStage'
 import { clampReach } from '@/game/guests/motion'
 import { PASS_POSES, passPoseOf, type PassPose } from './passPose'
 
@@ -39,6 +40,8 @@ export type Actor = {
   lag: number
   want: ActMood | null
   wantAt: number
+  /** kept back from it just now: as many of the shop at theirs as may be (moodStage) */
+  kept: boolean
   /** how far round from where they face whoever's watching is (radians: `sight`), and how far into coming round to them (0..1) */
   off: number
   round: number
@@ -60,7 +63,7 @@ export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
 export function newActor(seed: number): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, kept: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -71,12 +74,15 @@ const FORCED = new Map<string, Forced>()
  * have */
 const ACTING = new Map<string, { mood: ActMood | null; begun: number; by: Partial<Record<ActMood, number>> }>()
 const ACTORS = new Map<string | number, Actor>()
+/** who of the whole shop's at it just now (the character viewer's are on none of it) */
+const SHOP_STAGE = newStage()
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, {
   __act: (who: string | number, mood?: ActMood | null, t?: number) => {
     if (mood === undefined) FORCED.delete(String(who))
     else FORCED.set(String(who), { mood: mood && ACT_MOODS.includes(mood) ? mood : null, t: t ?? null, at: performance.now() / 1000 })
   },
   __acting: ACTING,
+  __stage: SHOP_STAGE,
   __actors: ACTORS,
 })
 
@@ -100,15 +106,16 @@ const ROUND_FROM = 0.5, ROUND_ALL = 0.9
 const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.004 ? to : from + (to - from) * k)
 /**
  * A frame of it: `want` what comes over them just now (null: nothing), `room` what they've free for it, `now` and `dt` in seconds, `size` how big
- * this one is, `most` how long at the most before they begin (s: none, for what's come to them alone), `news` a thing of its own (stepAct's). True while
+ * this one is, `most` how long at the most before they begin (s: none, for what's come to them alone), `news` a thing of its own (stepAct's), `weight` how
+ * much it matters that it's seen, with the rest of the shop at theirs (moodStage; null: nothing to do with them, the character viewer's). True while
  * they're at it: `a.p` what to lay on, `a.face` their face.
  */
-export function act(a: Actor, who: string | number, want: ActMood | null, room: Room, now: number, dt: number, size = 1, most = LAG, news = false): boolean {
+export function act(a: Actor, who: string | number, want: ActMood | null, room: Room, now: number, dt: number, size = 1, most = LAG, news = false, weight: Weight | null = null): boolean {
   if (import.meta.env?.DEV) ACTORS.set(who, a)
   // (the shop stood still, `dt` none of it (the developer's mode, the day's sheet up): nothing more comes over anyone, what's begun is gone through: the
   // acts go by the page's own clock, and those cross with the wait stamped away at it again and again in a shop that stood still)
   if (dt <= 0) { want = a.want; news = a.s.news }
-  if (want !== a.want) { a.want = want; a.wantAt = now + a.lag * (want === 'surprise' ? Math.min(most, LAG_FRIGHT) : most) }
+  if (want !== a.want) { a.want = want; a.kept = false; a.wantAt = now + a.lag * (want === 'surprise' ? Math.min(most, LAG_FRIGHT) : most) }
   const f = FORCED.size ? FORCED.get(String(who)) ?? FORCED.get('*') : undefined
   let t = now
   if (f && !f.mood) { a.s.mood = null; a.s.want = null } else if (f?.mood) {
@@ -122,10 +129,21 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     a.s.want = f.mood
     a.bare = false
   } else {
-    const had = a.s.mood, since = a.s.at
-    stepAct(a.s, now >= a.wantAt ? want : a.s.want === want ? want : null, now, a.own * size, news)
+    const had = a.s.mood, since = a.s.at, heard = a.s.want === want
+    let due = now >= a.wantAt || heard ? want : null
+    // (no room for one more of the shop just now: it's on their face alone, till there is, if it's still on them by then; a fright isn't had late. Nor is
+    // anything begun while the shop stands still)
+    if (weight && due && !heard) {
+      if (dt <= 0) due = null
+      else {
+        a.kept = (a.kept && due === 'surprise') || !mayAct(SHOP_STAGE, who, due, weight, now)
+        if (a.kept) due = null
+      }
+    }
+    stepAct(a.s, due, now, a.own * size, news)
     if (a.s.mood && (a.s.mood !== had || a.s.at !== since)) {
       a.bare = false
+      if (weight) began(SHOP_STAGE, who, weight, a.s, now)
       // (begun: with the hand that's free, for the one-armed)
       if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide; a.room.dip = room.dip; a.room.near = room.near; a.room.spin = room.spin }
       a.flip = room.l < 0.5 && room.r >= 0.5

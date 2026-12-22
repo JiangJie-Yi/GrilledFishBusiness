@@ -3,11 +3,11 @@ import { feature, scenario } from './bdd'
 import { bossCue, CHEER_GAP, crewCue, FLURRY_GAP, FUME_EVERY, FUME_FROM, FUME_LESS, FUME_MORE, FUME_ON, fuming, guestCue, newFumes, noCue, SMALL, TOLD_CRY, WEEP_GAP } from '@/game/staff/moodCues'
 import { BOSS_TELL, CROSS_MS, crossNow, HANG_AT, HANG_S, hangOf, SCOLD_NOW, SORE_S } from '@/game/staff/scold'
 import { newAct, stepAct } from '@/game/staff/moodAct'
-import { ACT_MOODS } from '@/data/moodActs'
+import { ACT_MOODS, STAGE } from '@/data/moodActs'
 
 const crew = (o: Partial<Parameters<typeof crewCue>[0]>) => ({ ...crewCue({ emote: 'none', jolted: false, told: -1, flurry: 1e9, raged: 1e9, ...o }, noCue()) })
 const boss = (o: Partial<Parameters<typeof bossCue>[0]>) => ({ ...bossCue({ asked: null, fret: false, glad: false, rushed: false, jolted: false, liked: false, flurry: 1e9, wept: 1e9, cheered: 1e9, ...o }, noCue()) })
-const guest = (o: Partial<Parameters<typeof guestCue>[0]>) => ({ ...guestCue({ fed: false, mood: null, leaving: false, fuming: false, fume: 0, jolted: false, crash: false, vermin: false, wept: 1e9, ...o }, noCue()) })
+const guest = (o: Partial<Parameters<typeof guestCue>[0]>) => ({ ...guestCue({ fed: false, mood: null, leaving: false, fuming: false, fume: 0, jolted: false, crash: false, vermin: false, wept: 1e9, cheered: 1e9, ...o }, noCue()) })
 
 feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
   scenario('店員好好工作、哼歌、累了嘆氣：只有臉，不演', ({ given, then }) => {
@@ -87,6 +87,10 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
       expect(guest({ mood: 'joy' }).mood).toBe('joy'); expect(guest({ mood: 'sad' }).mood).toBe('sorrow'); expect(guest({ mood: 'mad', leaving: true }).mood).toBe('anger')
     })
     and('剛為上一盤難過哭過，下一盤端來不會馬上歡呼；過一陣子才會', () => { expect(guest({ fed: true, wept: 4 }).mood).toBe(null); expect(guest({ fed: true, wept: 30 }).mood).toBe('joy') })
+    and(`第一盤才歡呼：剛歡呼過（${STAGE.plate} 秒內）的客人，下一盤來只小小一跳、換笑臉；正在歡呼的那一次不會被自己打斷`, () => {
+      expect(guest({ fed: true, cheered: 15 }).mood).toBe(null); expect(guest({ fed: true, cheered: STAGE.plate + 1 }).mood).toBe('joy'); expect(guest({ fed: true, cheered: 0.5 }).mood).toBe('joy')
+      expect(guest({ mood: 'joy', cheered: 15 }).mood).toBe('joy')
+    })
     and('等得生氣，菜一來照樣歡呼（鬆一口氣）', () => { expect(guest({ fed: true, fuming: true, fume: 0.8 }).mood).toBe('joy') })
     and('看到蟑螂、老鼠：慌張；旁邊打破東西：嚇一跳', () => { expect(guest({ vermin: true }).mood).toBe('panic'); expect(guest({ crash: true }).mood).toBe('surprise') })
     and('坐著等、聊天、吃東西：不演', () => { expect(guest({}).mood).toBe(null) })
@@ -154,6 +158,20 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
       const a = newAct(), c = guest({ mood: 'mad', leaving: true }), at = new Set<number>()
       for (let t = 0; t < 6; t += 1 / 60) { stepAct(a, c.mood, t, c.size, c.news); at.add(a.at) }
       expect(at.size).toBe(1)
+    })
+  })
+  scenario('哪些一定要看得到，哪些只是小事（店裡同時演的人數有限）', ({ given, then, and }) => {
+    given('各種事', () => {})
+    then('一定演：被老闆念、老闆在罵人、收銀機拿錢、老闆被雷嚇到、客人氣到走人', () => {
+      expect(crew({ told: 0.3 }).weight).toBe('sure'); expect(crew({ told: TOLD_CRY[0] + 0.05, kind: 'scold' }).weight).toBe('sure')
+      expect(boss({ asked: 'mad' }).weight).toBe('sure'); expect(boss({ glad: true }).weight).toBe('sure'); expect(boss({ jolted: true }).weight).toBe('sure')
+      expect(guest({ mood: 'mad', leaving: true }).weight).toBe('sure')
+    })
+    and('有事發生：嚇一跳、慌張、加薪、吃得失望、老闆替客人高興或發愁', () => {
+      for (const c of [crew({ emote: 'alarm' }), crew({ emote: 'sweat' }), crew({ emote: 'sparkle', feel: { face: 'happy' } }), boss({ rushed: true }), boss({ liked: true }), boss({ fret: true }), guest({ jolted: true }), guest({ crash: true }), guest({ vermin: true }), guest({ mood: 'sad' })]) expect(c.weight).toBe('event')
+    })
+    and('小事：菜來了、覺得好吃、等得不耐煩、兩個人聊天', () => {
+      for (const c of [guest({ fed: true }), guest({ mood: 'joy' }), guest({ fuming: true, fume: 0.8 }), crew({ emote: 'sparkle', feel: { face: 'happy', size: SMALL } })]) expect(c.weight).toBe('small')
     })
   })
   scenario('五種都有人演得到', ({ given, then }) => {
