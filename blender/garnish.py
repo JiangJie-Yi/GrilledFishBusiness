@@ -348,35 +348,44 @@ def dabs():
 
 
 def bonito():
-    """bonito shavings (鰹節): a loose heap of curled flakes, some of them standing up out of it and bent over"""
+    """bonito shavings (鰹節): a loose, light heap of them, the ones on top lying across it every way, waved and curled up at an end, none out
+    past its side (four of them standing up out of it and off all round made a starfish of it)"""
+    L_, W_, H_ = 0.108, 0.09, 0.034
+
     def flake(s, q):
-        h, who, rim = shreds(s, q, 40, 12)
+        h, who, rim = shreds(s, q, 30, 12)
         n = fbm(q.p, 60, s.seed + 3, 3)
-        col = ramp(who + 0.35 * (n - 0.5), (0.3, (0.62, 0.33, 0.24)), (0.48, (0.9, 0.64, 0.49)), (0.68, (0.99, 0.87, 0.73)))
-        col = mix(col, (0.5, 0.25, 0.18), smooth(0.62, 0.93, rim) * 0.7)
-        return mix((0.42, 0.22, 0.15), col, smooth(0.0, 0.35, h)), 0.5, 0.0, 0.008 * (h - 0.5) + 0.002 * (n - 0.5)
+        col = ramp(who + 0.35 * (n - 0.5), (0.3, (0.78, 0.5, 0.38)), (0.48, (0.95, 0.74, 0.59)), (0.68, (1.0, 0.9, 0.78)))
+        col = mix(col, (0.6, 0.33, 0.24), smooth(0.66, 0.95, rim) * 0.6)
+        return mix((0.52, 0.29, 0.2), col, smooth(0.0, 0.35, h)), 0.5, 0.0, 0.009 * (h - 0.5) + 0.002 * (n - 0.5)
 
     def shaving(s, q):
-        # (one of them by itself: thin enough to glow at its edges, its grain down its length)
-        n = fbm(q.p, (90, 26, 40), s.seed + 3, 3)
-        col = ramp(n + 0.22 * (q.v - 0.5), (0.28, (0.74, 0.42, 0.31)), (0.5, (0.94, 0.69, 0.53)), (0.72, (1.0, 0.89, 0.76)))
-        return mix(col, (1.0, 0.91, 0.79), smooth(0.8, 1.0, np.abs(2 * q.u - 1)) * 0.6), 0.42, 0.0, 0.0016 * (n - 0.5)
-    heap = Heap("Bonito", 0.108, 0.088, 0.034, flake, lump=0.26, f=2.4)
+        # (one of them by itself: thin enough to glow, its grain down its length, its skin's side a red-brown edge)
+        n = fbm(q.p, (26, 60, 110), s.seed + 3, 3)
+        col = ramp(n, (0.3, (0.9, 0.62, 0.48)), (0.5, (1.0, 0.82, 0.68)), (0.7, (1.0, 0.94, 0.85)))
+        edge = q.u + 0.05 * (noise(q.p, 90, s.seed) - 0.5)
+        return mix(col, (0.62, 0.32, 0.22), smooth(0.8, 0.95, edge) * 0.8 + smooth(0.1, 0.02, edge) * 0.35), 0.42, 0.0, 0.0016 * (n - 0.5)
+    heap = Heap("Bonito", L_, W_, H_, flake, lump=0.24, f=2.8)
     parts = [heap.part()]
-    # (each: where it comes out of the heap, which way it goes, how long and broad, how far over it leans to begin with and how much it bends)
-    for k, (x, y, z, turn, long, wide, t0, t1) in enumerate(((-0.02, 0.016, 0.004, 236, 0.066, 0.034, 0.95, 1.0), (0.014, 0.022, -0.008, 148, 0.074, 0.04, 0.12, 2.1),
-                                                             (0.018, 0.021, 0.01, 62, 0.056, 0.03, 1.15, 0.5), (-0.012, 0.026, 0.012, 338, 0.05, 0.036, 0.75, 1.5))):
+    # (each: its middle on the heap, which way it lies, how long and broad, its waves and where they begin, how far it's curled up at its end)
+    for k, (x, z, turn, long, wide, waves, at, up) in enumerate((
+            (-0.012, 0.02, 14, 0.07, 0.03, 1.3, 0.2, 0.008), (0.014, -0.016, -28, 0.07, 0.033, 1.2, 2.2, 0.011),
+            (-0.02, -0.012, 62, 0.058, 0.028, 1.1, 4.0, 0.014), (0.022, 0.014, 98, 0.054, 0.027, 1.2, 1.0, 0.016),
+            (0.0, 0.0, 142, 0.062, 0.03, 1.3, 3.0, 0.012))):
+        c, s_ = math.cos(math.radians(turn)), math.sin(math.radians(turn))
 
-        def front(u, v, long=long, wide=wide, t0=t0, t1=t1, k=k):
-            t = t0 + t1 * v
-            w = wide * (0.75 + 0.35 * np.sin(math.pi * np.clip(v * 0.8 + 0.1, 0, 1)))
-            # (it leans round as it goes up, its edges curled)
-            side = 0.006 * np.sin(2.4 * v + k)
-            return xyz((u - 0.5) * w + side, long / t1 * (np.sin(t) - math.sin(t0)), -long / t1 * (np.cos(t) - math.cos(t0)) - 0.005 * (2 * u - 1) ** 2)
-        m = turned([("z", 14 * math.sin(3 * k)), ("y", turn)], 0, (x, y, z))
+        def front(u, v, x=x, z=z, c=c, s_=s_, long=long, wide=wide, waves=waves, at=at, up=up, k=k):
+            a = (v - 0.5) * long
+            b = (u - 0.5) * wide * (0.7 + 0.3 * np.sin(math.pi * np.clip(0.1 + 0.8 * v, 0, 1))) + 0.004 * np.sin(5 * v + at)
+            px, pz = x + a * c + b * s_, z - a * s_ + b * c
+            on = np.sqrt(np.clip(1 - (px / (L_ / 2)) ** 2 - (pz / (W_ / 2)) ** 2, 0.0, 1))
+            wave = np.sin(TAU * waves * v + at + 0.7 * (u - 0.5))
+            return xyz(px, on * H_ * 0.92 + 0.004 + 0.0022 * k + 0.0058 * (wave + 1) / 2 + up * smooth(0.72, 1.0, v), pz)
         curl = Heap("Curl", 1, 1, 0.05, shaving, seed=900 + k)
-        parts.append(Part(lens(front, lambda u, v: 0.0014 * np.clip(4 * u * (1 - u), 0, 1) ** 0.5 * np.clip(1 - v, 0, 1) ** 0.5, 2, 3, "curl"), curl.paint, curl.relief, where=m, seed=900 + k, name="curl%d" % k))
-    return Food("Bonito", parts)
+        parts.append(Part(lens(front, lambda u, v: 0.0012 * np.clip(4 * u * (1 - u), 0, 1) ** 0.5 * np.clip(4 * v * (1 - v), 0, 1) ** 0.5, 2, 5, "curl"), curl.paint, curl.relief, seed=900 + k, name="curl%d" % k))
+    f = Food("Bonito", parts)
+    f.line = 0.003      # (finer round what's as thin as this)
+    return f
 
 
 # =====================================================================
@@ -649,7 +658,7 @@ def main(argv):
             f.me.color_attributes.remove(f.me.color_attributes[0])
         f.me.materials.append(mat)
         n = len(f.me.polygons)
-        inked(f.me, spot, getattr(f, "sheet", False))
+        inked(f.me, spot, getattr(f, "sheet", False), getattr(f, "line", INK))
         o = bpy.data.objects.new(f.name, f.me)
         bpy.context.collection.objects.link(o)
         o.parent = root

@@ -340,7 +340,7 @@ const mouthOf = (r: THREE.Object3D, only?: (o: THREE.Object3D) => boolean) => {
 const ROLL_FROM = 1.35, ROLL_RATE = 4
 export function ProduceSacks() {
   const gltf = useGLTF(PRODUCE_URL) as unknown as { scene: THREE.Group }
-  const { obj, piles, heaps, sacks, heights } = useMemo(() => {
+  const { obj, piles, heaps, sacks, heights, tops } = useMemo(() => {
     // (the owner's, 2026-11-12: the sacks over to the right (the stepped stand of baskets they were moved toward is gone, the owner's, 11-15): each part of the model
     // moved as it stands in a copy of it BEFORE partOf draws its ink line (one welded line round all of them: moved after, it stayed where the parts
     // were, black scraps all about the sacks), the sacks (and what's in them) along the row)
@@ -362,17 +362,18 @@ export function ProduceSacks() {
     // (the three sacks' heaps one pile, one mesh and one ink line for all of them (pileBatch, item 804: each sack's heap a mesh and a line, its
     // onions' roots another, some 22 draws stocked), each heap shown to as many as there's stock for, the topmost going first)
     const items: THREE.Mesh[][] = []
-    // (item 1195: each piece's middle's height (the pile's frame), to settle it with its sack as that empties)
-    const heights: number[] = []
+    // (item 1195: each piece's middle's height (the pile's frame), to settle it with its sack as that empties; and its top's (item 1834))
+    const heights: number[] = [], tops: number[] = []
     r.updateMatrixWorld(true)
-    const mid = new THREE.Vector3()
+    const mid = new THREE.Vector3(), whole = new THREE.Box3()
     const piles = PILES.map(({ id, re }) => {
       const pieces: THREE.Mesh[] = []
       r.traverse((o) => { if (re.test(o.name) && (o as THREE.Mesh).isMesh) pieces.push(o as THREE.Mesh) })
       pieces.sort((a, b) => fillRank(a.name) - fillRank(b.name))
       const at = pieces.map((q) => {
         items.push([q])
-        heights.push(r.worldToLocal(new THREE.Box3().setFromObject(q).getCenter(mid)).y)
+        heights.push(r.worldToLocal(whole.setFromObject(q).getCenter(mid)).y)
+        tops.push(r.worldToLocal(mid.copy(whole.max)).y)
         return items.length - 1
       })
       return { id, all: pieces.length, at, shown: -1 }
@@ -395,14 +396,21 @@ export function ProduceSacks() {
       g.updateMatrixWorld(true)
       for (const o of own) g.attach(o)
       mergeByMaterial(g)
+      // (item 1834: a point never drawn, kept at the top of what's heaped up out of its mouth: the second cook goes by the sack's highest
+      // (roasting/crew's sackSpot: how far he bends, where his hands go in), and that was its cloth's, his hands 0.3 down in the potatoes)
+      const crown = new THREE.Mesh(REACH_BOX, (g.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh).material)
+      crown.scale.setScalar(1e-3)
+      crown.visible = false
+      crown.raycast = () => {}
+      g.add(crown)
       // (its emptied one: hidden till it's empty)
       const e = r.getObjectByName(`ProduceSackEmpty${i}`) ?? null
       if (e) e.visible = false
       // (its mouth, where a delivery's put in (item 607))
       // (`shown`: whether the emptied one's what's drawn just now, kept here (null till the first frame), not read back off its mesh (item 804))
-      return { g, k: 0, e, ek: 0, shown: null as boolean | null, mouth: r.worldToLocal(box.getCenter(new THREE.Vector3()).setY(box.max.y)) }
+      return { g, crown, k: 0, e, ek: 0, shown: null as boolean | null, mouth: r.worldToLocal(box.getCenter(new THREE.Vector3()).setY(box.max.y)) }
     })
-    return { obj: r, piles, heaps, sacks, heights }
+    return { obj: r, piles, heaps, sacks, heights, tops }
   }, [gltf])
   // (dev: the piles' counts and the sacks' slumps, for the probes (item 607))
   useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __produce: { piles, sacks } }) }, [piles, sacks])
@@ -422,7 +430,17 @@ export function ProduceSacks() {
         const m = Math.floor(next)
         p.at.forEach((item, j) => heaps.show(item, j < m))
       }
+      const more = Math.floor(next) !== Math.floor(p.shown)
       p.shown = next
+      /** (item 1834) its crown to the top of what's in it now, settled with it */
+      const crown = () => {
+        if (!sk) return
+        const foot = sk.g.position.y, sy = sk.g.scale.y
+        let top = foot
+        for (let j = 0; j < Math.floor(p.shown); j++) top = Math.max(top, tops[p.at[j]] + (sy - 1) * (heights[p.at[j]] - foot))
+        sk.crown.position.y = (top - foot) / sy
+      }
+      if (more) crown()
       if (went && sk) {
         // (heard from its mouth where it is now, down with the sack)
         MOUTH_NOW.copy(sk.mouth).setY(sk.g.position.y + (sk.mouth.y - sk.g.position.y) * sk.g.scale.y)
@@ -436,6 +454,7 @@ export function ProduceSacks() {
         const sy = 1 - (1 - SLUMP_H) * e
         sk.g.scale.set(1 + (SLUMP_W - 1) * e, sy, 1 + (SLUMP_W - 1) * e)
         for (const item of p.at) heaps.move(item, (sy - 1) * (heights[item] - sk.g.position.y))
+        crown()
       }
       // (item 804, the Origin window's: the first frame (the shop loading) put as it is, not played: an empty sack laid out rolled down, not
       // seen slumping and rolling as the shop comes up)
