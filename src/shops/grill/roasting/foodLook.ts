@@ -336,3 +336,18 @@ export function addCharring(mat: THREE.MeshToonMaterial, looks: Looks, bites: Bi
   // one without share a program)
   mat.userData.normalize = 'charring'
 }
+
+/** no fire on it, nothing brushed or sprinkled on it, nobody's bitten it */
+const nought = (): Uniform => ({ value: 0 })
+const PAINTED: Looks = { uChar: nought(), uSear: nought(), uSalt: nought(), uSoy: nought(), uMilk: nought(), uPeanut: nought(), uMiso: nought(), uGreen: nought(),
+  uRed: nought(), uLemon: nought(), uCookA: nought(), uCookB: nought(), uOil: nought(), uSide: { value: new THREE.Vector3(1, 0, 0) } }
+const WHOLE = newBites()
+/**
+ * (item 1834) food that's never on this fire (the raw vegetables by the cook), drawn as it's painted: its relief and how rough it is in the lamps'
+ * light as the grill's food has them, by the same program (another would have to be compiled, and more than one kept: a hundred are too many).
+ * Its shape needs no `aRest` or `aRaw`: nothing's browned on it, and it has no tint but its picture's. All of it shares one look, never turned
+ */
+export function asPainted(mat: THREE.MeshToonMaterial) {
+  addCharring(mat, PAINTED, WHOLE)
+  return mat
+}

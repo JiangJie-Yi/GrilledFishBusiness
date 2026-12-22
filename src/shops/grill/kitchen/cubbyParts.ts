@@ -17,7 +17,7 @@ export const CUBBY_PARTS: { re: RegExp; ids: string[]; counted?: true }[] = [
   { re: /^StockLemon(\d)$/, ids: ['season:lemon'], counted: true },
   { re: /^StockLemonDish$/, ids: ['season:lemon'] },
   // (item 1193, the owner's 「玉米不該在冷藏區，應該是長溫，可放在木箱」: the corn's kept at room temperature now, in its husk in the summer
-  // vegetables' crate by the sacks (VegCrate's Corn). Item 1196, the owner's 「根菜木箱的冷藏蔬菜也改成對上庫存」: where its crate stood, the
+  // vegetables' crate by the sacks (VegCrate2's Corn). Item 1196, the owner's 「根菜木箱的冷藏蔬菜也改成對上庫存」: where its crate stood, the
   // roots kept chilled (data/storage), as there's stock for them: six carrots and two of the three daikon on a tray (the first daikon the one
   // at the front of the floor); not in the larder's crate of roots any more, that's all burdock)
   { re: /^StockCarrot(?:Top)?(\d)$/, ids: ['Carrot'], counted: true },

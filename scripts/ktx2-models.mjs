@@ -30,7 +30,8 @@ export const KTX2_MODELS = [
   // (T_Food…_M, 512) stay WebP: three things unlike each other in their three channels, which ETC1S would run into one)
   { file: 'grilledFish.glb', only: /^T_(Food\w+?\d?(_N)?|GrillNet|Robuchi|RobuchiBurnt|LedgeCedar)$/, skip: /_M$/ },
   // (all but the sacks' cloth, which KitchenStores dyes and prints on (dyeBurlap, printSack))
-  { file: 'produce.glb', skip: /^(ProduceSack|CharcoalSack)/ },
+  // (nor the vegetables' third picture, how rough each spot of them is: numbers, as the grill food's)
+  { file: 'produce.glb', skip: /^(ProduceSack|CharcoalSack)|_M$/ },
   // (the genkan's floor and rug (GuestBar3D), the sink (Sink.tsx), the room upstairs (DormRoom.tsx), the straw-wrapped sake barrels
   // (DiningRoom's, beside the rice sacks: those are read, riceSacks.glb, not on this list): none read back)
   // (but the rug's colour picture, item 1708: ETC1S's coarse colour lost the thin red line inside its navy border and the red dot of its
