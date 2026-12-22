@@ -7,7 +7,7 @@
 import { createContext } from 'react'
 import * as THREE from 'three'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, faceAt, holdOf, newAct, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
+import { actS, faceAt, holdOf, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
 import { clampReach } from '@/game/guests/motion'
 
 /** how much of it they've room for (0..1): the body's lean and squash, its hops off the floor, the head's, each hand's (`r` the +x one), and how
@@ -34,6 +34,10 @@ export type Actor = {
   /** how far round from where they face whoever's watching is (radians: `sight`), and how far into coming round to them (0..1) */
   off: number
   round: number
+  /** the turn their head and the whole of them are making (radians), a moment behind where it's to be, and the act it's for (when that began) */
+  head: number
+  body: number
+  since: number
 }
 /** (s) what comes over several of them at once isn't begun by all in the one frame: up to this long after, each their own; a fright sooner */
 export const LAG = 0.34
@@ -43,7 +47,7 @@ export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
 export function newActor(seed: number): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, off: 0, round: 0 }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, off: 0, round: 0, head: 0, body: 0, since: -1e9 }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -63,16 +67,16 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
   __actors: ACTORS,
 })
 
-/** where whoever's watching is from them, a frame's: `o` the frame they stand in as they face (their place's, before any act turns them). The way
- * round nearest the last frame's while they're at it: one with their back square to it doesn't go from one side to the other */
+/** where whoever's watching is from them, a frame's: `o` the frame they stand in as they face (their place's, before any act turns them) */
 export function sight(a: Actor, o: THREE.Object3D, camera: THREE.Object3D) {
-  const e = o.matrixWorld.elements, c = camera.matrixWorld.elements, was = a.on ? a.off : 0
-  const d = Math.atan2(c[12] - e[12], c[14] - e[14]) - Math.atan2(e[8], e[10]) - was
-  a.off = was + Math.atan2(Math.sin(d), Math.cos(d))
+  const e = o.matrixWorld.elements, c = camera.matrixWorld.elements
+  a.off = offFrom(Math.atan2(c[12] - e[12], c[14] - e[14]) - Math.atan2(e[8], e[10]), a.on ? a.off : 0)
 }
 const TURNED = { head: 0, body: 0 }
 /** the head's own shake and the turn of it together, at the most (radians) */
 const HEAD_TURN = TO_SIGHT.back + 0.2
+/** how soon it's followed as whoever's watching goes round them, or they walk round (per s) */
+const ROUND_AFTER = 12
 /** one of a size this small or less does it where they stand, one of the other or more comes all the way round */
 const ROUND_FROM = 0.5, ROUND_ALL = 0.9
 const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.004 ? to : from + (to - from) * k)
@@ -131,8 +135,14 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   if (a.off && a.s.mood) {
     a.round = roundAt(a.s, now) * Math.min(1, Math.max(0, (a.s.size - ROUND_FROM) / (ROUND_ALL - ROUND_FROM)))
     toSight(a.off, R.spin, a.s.mood, TURNED)
-    p.turn += TURNED.body * a.round
-    p.shake = Math.min(HEAD_TURN, Math.max(-HEAD_TURN, p.shake + TURNED.head * a.round * R.head))
+    // (followed as they walk about or go from one feeling into another, not put: gone past their back, it comes round by the front to the other
+    // shoulder)
+    t = a.since === a.s.at || a.s.cutAt === a.s.at ? Math.min(1, dt * ROUND_AFTER) : 1
+    a.since = a.s.at
+    a.head += (TURNED.head - a.head) * t
+    a.body += (TURNED.body - a.body) * t
+    p.turn += a.body * a.round
+    p.shake = Math.min(HEAD_TURN, Math.max(-HEAD_TURN, p.shake + a.head * a.round * R.head))
   }
   return true
 }

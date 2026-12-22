@@ -1,7 +1,7 @@
 import { afterEach, expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { ACT_CHANNELS, ACT_MOODS, EXAGGERATE, FACE_FORMS, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, beginAct, endAct, faceAt, holdOf, inS, newAct, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
+import { actS, beginAct, endAct, faceAt, holdOf, inS, newAct, offFrom, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
 
 afterEach(() => { Object.assign(EXAGGERATE, { all: 1, face: 1, body: 1, tint: 1, hold: 1 }) })
 
@@ -137,6 +137,19 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
     })
     and('身體能跟上的，頭不用轉那麼多（九十度以內）', () => { expect(to(Math.PI, TO_SIGHT.stand).head).toBeLessThan(Math.PI / 2) })
     and('罵人的時候轉得比較少，還是朝著對方', () => { expect(to(Math.PI, TO_SIGHT.stand, 'anger').body).toBeLessThan(0.7) })
+    and('邊演邊走，鏡頭從背後繞到另一邊：正背後附近不會左右換來換去，繞過去了才改從另一邊肩膀看，走幾圈都不會越轉越多', () => {
+      let off = 0, swaps = 0
+      for (let i = 0; i <= 720; i++) {
+        const was = off, a = (i / 360) * 2 * Math.PI
+        off = offFrom(Math.atan2(Math.sin(a), Math.cos(a)), was)
+        expect(Math.abs(off)).toBeLessThan(Math.PI + 0.7)
+        expect(Math.cos(off)).toBeCloseTo(Math.cos(a), 6)
+        if (Math.abs(off - was) > 1) swaps++
+      }
+      expect(swaps).toBe(2)
+      off = 3
+      for (let i = 0; i < 60; i++) { off = offFrom(i % 2 ? -3.1 : 3.1, off); expect(off).toBeGreaterThan(0) }
+    })
     and('彈出來的時候已經轉好，收回時轉回原來的方向，沒有跳格', () => {
       for (const m of ACT_MOODS) {
         const s = newAct()

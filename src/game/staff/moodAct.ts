@@ -124,6 +124,13 @@ export function roundAt(s: ActState, now: number): number {
   const t = now - s.at, left = actS(s) - t
   return t < 0 || left <= 0 ? 0 : (s.cutAt === s.at ? 1 : smooth(t / ROUND_IN)) * smooth(left / ROUND_OUT)
 }
+/** how far round from where they face whoever's watching is, as they go about at their act: `to` as it comes out this frame, by the way round nearest
+ * the last frame's (`was`), so one with their back square to it keeps to the one shoulder; well past their back it's round by the other */
+const PAST_BACK = Math.PI + 0.6
+export function offFrom(to: number, was: number): number {
+  const off = was + Math.atan2(Math.sin(to - was), Math.cos(to - was))
+  return Math.abs(off) > PAST_BACK ? off - Math.sign(off) * 2 * Math.PI : off
+}
 /** how far their head and the whole of them turn (radians, round to their left +) for one watching from `off` round from where they face: no further
  * than it takes to see their face; the head first, the rest of the way the whole of them, up to `spin`, and what's left of it over their shoulder.
  * Written into `out` */
