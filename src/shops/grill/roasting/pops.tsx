@@ -16,6 +16,8 @@ export const LOOSE_CAP = 7
 export const TRAY_COL = 0.78
 /** the rice balls waiting raw on their little dish at once (the rest in the fridge till there's room) */
 export const RAW_DISH_CAP = 3
+/** (item 1831) and how far out from its middle they sit, clear of one another (0.1 it was, the balls 16 across) */
+export const RAW_DISH_R = 0.135
 export const TRAY_W = 1.6
 export const TRAY_D = 0.9
 /** the seasoning box, as a round footprint for bumping into things */
@@ -61,6 +63,10 @@ const PopWord = memo(function PopWord({ x }: { x: Pop | null }) {
  */
 export const POP_FEED: { to: ((p: Pop) => void) | null } = { to: null }
 type WispAt = { key: string; at: [number, number, number] }
+/** (item 1831, the owner's 「看起來就很好吃」) how far over its plate food just served steams from: about the top of a fish or of a heap of it
+ * (the plate's face, before: with the food as big as it's now, inside it). Everything off the fire does (a few kinds did, and most of what's
+ * served never steamed) */
+export const STEAM_FROM = 0.12
 export const WISP_FEED: { to: ((w: WispAt) => void) | null } = { to: null }
 export const PopWords = memo(function PopWords() {
   const [pops, setPops] = useState<(Pop | null)[]>(() => Array(POP_SLOTS).fill(null))

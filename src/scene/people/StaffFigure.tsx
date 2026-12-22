@@ -231,17 +231,15 @@ const TRAY_R = 0.1
  * back rim clear of it (item 628: at 0.36 the back of a server's tray was 2 cm into the samue) */
 export const TRAY_AT: [number, number, number] = [0, 0.4, CARRY_FRONT + TRAY_R + HOLD_AIR]
 /** (item 1392) the tray as it's made (rimmedTray): its underside TRAY_SINK under TRAY_AT, its rim TRAY_H tall and its floor TRAY_T thick;
- * so, in the figure's frame, the top of its floor inside the rim (what's carried on it stands there: GuestBar3D's trayAt), the top of its
- * rim */
-const TRAY_SINK = 0.007, TRAY_H = 0.02, TRAY_T = 0.006
+ * so, in the figure's frame, the top of its floor inside the rim (what's carried on it stands there: GuestBar3D's trayAt) */
+// (item 1831: its rim lower, OBON_FIG's `h`: the ends of the plates longer than it hang over it)
+const TRAY_SINK = 0.007, TRAY_H = OBON_FIG.h, TRAY_T = OBON_FIG.t
 export const TRAY_FLOOR = TRAY_AT[1] - TRAY_SINK + TRAY_T
 /** (item 1406) and its underside: put down on the bar beside a place as it's cleared */
 export const TRAY_FOOT = TRAY_AT[1] - TRAY_SINK
-export const TRAY_RIM = TRAY_AT[1] - TRAY_SINK + TRAY_H
-/** (item 1420) a server's tray now: an oblong lacquered お盆 (game/service/obon's OBON_FIG, 36 by 26 cm at the shop's scale; the round one, 16.5
+/** (item 1420) a server's tray now: an oblong lacquered お盆 (game/service/obon's OBON_FIG, 38 by 28 cm at the shop's scale; the round one, 16.5
  * across, had a meal's bowls 11 cm either side of its middle in the air and a 30 cm plate over it), its long side across them, held the same
- * way at the same height, its back rim as clear of the belly as the round one's was; its floor and rim at the same heights (TRAY_FLOOR,
- * TRAY_RIM) */
+ * way at the same height, its back rim as clear of the belly as the round one's was; its floor at the same height (TRAY_FLOOR) */
 export const OBON_AT: [number, number, number] = [0, TRAY_AT[1], CARRY_FRONT + OBON_FIG.d / 2 + HOLD_AIR]
 /** the hands under its two short ends, their middles a little out past them (across the figure) */
 export const OBON_HAND_X = OBON_FIG.w / 2 + 0.02
@@ -250,9 +248,9 @@ export const OBON_HAND_X = OBON_FIG.w / 2 + 0.02
  * its face out and both hands on its rim either side, as servers stand and walk with one; out flat again for what's put on it. Its middle
  * (the figure's frame): its underside 7 mm behind that, as clear of the samue as the flat tray's back rim (the server's front is 0.26 at
  * most from 0.3 up to 0.5) */
-// (item 1420: the oblong tray's 32 tall turned up, its middle 2 cm higher than the round one's, 20 tall: its foot no lower than 0.24, its top
-// under the chin)
-const HUG_AT = new THREE.Vector3(0, 0.4, CARRY_FRONT + HOLD_AIR + 0.007)
+// (item 1420: the oblong tray turned up, its middle higher than the round one's: its foot no lower than 0.22, its top under the chin (item 1831:
+// 34 tall, 32 it was, its middle 1 lower))
+const HUG_AT = new THREE.Vector3(0, 0.39, CARRY_FRONT + HOLD_AIR + 0.007)
 const HUG_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)
 const FLAT_TURN = new THREE.Quaternion()
 /** the hands on its rim either side, a little out from its middle (across the figure) */

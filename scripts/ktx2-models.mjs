@@ -25,9 +25,10 @@ export const KTX2_MODELS = [
   { file: 'stoneSteps.glb' },
   // (the shrine: its two atlas pages (item 574, stage B) and Ebisu's baked pictures, none read back; the Origin window's word)
   { file: 'kamidana.glb' },
-  // (the fish and the grill's large pictures only: the fire pit's ground is read back (Roasting's scorchEarth) and the seasoning ledge's
-  // pots' small ones packed into an atlas (ledgeCopy: 512 and under))
-  { file: 'grilledFish.glb', only: /^T_(Fish_N|\w+_Salted|GrillNet|Robuchi|RobuchiBurnt|LedgeCedar)$/ },
+  // (the food's pages, their colours and normals (item 1824), and the grill's large pictures only: the fire pit's ground is read back
+  // (Roasting's scorchEarth) and the seasoning ledge's pots' small ones packed into an atlas (ledgeCopy: 512 and under). The food's masks
+  // (T_Food…_M, 512) stay WebP: three things unlike each other in their three channels, which ETC1S would run into one)
+  { file: 'grilledFish.glb', only: /^T_(Food\w+?\d?(_N)?|GrillNet|Robuchi|RobuchiBurnt|LedgeCedar)$/, skip: /_M$/ },
   // (all but the sacks' cloth, which KitchenStores dyes and prints on (dyeBurlap, printSack))
   { file: 'produce.glb', skip: /^(ProduceSack|CharcoalSack)/ },
   // (the genkan's floor and rug (GuestBar3D), the sink (Sink.tsx), the room upstairs (DormRoom.tsx), the straw-wrapped sake barrels

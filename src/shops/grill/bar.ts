@@ -632,9 +632,6 @@ export const SERVICE = keep(import.meta.hot, 'SERVICE', {
   /** how far the plate under each piece being carried has been turned from the way it stood at the plating place (radians about up), as the
    * server sets it down before its customer (item 228: seatTurn); what's on it turns with it (Roasting) */
   turn: new Map<string, number>(),
-  /** (item 1333) how big the plate under each piece being carried is drawn just now against its size at its customer's place: taken up off the
-   * plating place, from that place's size (guestbar/service's ON_TABLE) to its own; what's on it grows with it (Roasting) */
-  size: new Map<string, number>(),
   /** (item 1333) where each piece served through the plating place lies on its plate (game/plateSize's plateSpotFor, Roasting's): the server's
    * tray lays it there on the plate it carries, as the plating place did and its customer's place will */
   spot: new Map<string, PlateSpot>(),
@@ -1631,21 +1628,26 @@ export const LIP_H = 0.3
  * behind it (`stackLay`), where a server stands in front of it to take it up (`serverLay`) and where the plater sets down what they bring
  * (`platerAlong`): to the right of the tasting bowl, clear of it and of the bin behind (measured from above, 2026-11-04)
  */
-export const PLATING_SPOT = { along: 2.86, lay: 1.8, stackLay: 0.75, serverLay: 2.6, platerAlong: 3.4 }
+// (item 1831: laid out again for the bigger plates, a wide platter 0.41 by 0.245 (0.82 by 0.49 here), each lying its length back across the table:
+// the first on the front edge at the table's end, clear of the iron tray by the fire (to along 2.28, its tongs' ends to 2.35))
+export const PLATING_SPOT = { along: 2.8, lay: 1.64, stackLay: 0.78, serverLay: 2.6, platerAlong: 3.4 }
 /** a place in the scene's frame (ALONG, LAY, height) into the bar's (what toGrillScene undoes) */
 const sceneToBar = (along: number, lay: number, y = 0) => new THREE.Vector3().addScaledVector(ALONG, along).addScaledVector(LAY, lay).setY(y)
   .sub(ROAST_OFFSET).divideScalar(GRILL_SCALE)
 /** how many plates can stand ready at the plating place at once (one seat's each: the owner's, 2026-11-10, three places, A B C, and no
- * more: what's done for a fourth waits by the fire); and where each stands (from the ready place back across the table, the bar's units:
- * a row down the table's end, the plates and what's on them clear of each other), their stack of clean plates behind them */
+ * more: what's done for a fourth waits by the fire) */
 export const READY_SLOTS = 3
-// (a plate's width and a little apart (the owner's, 2026-11-11: two plates stood in each other there, 0.32 apart and 0.46 across); the clean
-// stack beside the last of them, toward the chef (there's no room behind it for a fourth plate before the third cook's bay). A long plate
-// lies along the row, 0.255 of it on the table (0.3 at ON_TABLE's 0.85): 0.235 apart, two of them ran into each other end to end, "the
-// plates strung together" (item 250); 0.275, two centimetres between them)
-export const readyAlong = (k: number) => -0.275 * k
-export const PLATE_STACK_ALONG = readyAlong(READY_SLOTS - 1)
-export const PLATE_STACK_ACROSS = -0.24
+/** a place at the plating place from the ready plate's, the bar's units: back across the table (along `dir`: below 0, away from its front edge)
+ * and along it (`across`) */
+export type PlatingAt = { readonly back: number; readonly across: number }
+/** where each of them stands, and their stack of clean plates */
+// (a plate's width and a little apart (the owner's, 2026-11-11: two plates stood in each other there, 0.32 apart and 0.46 across). Item 1831: one
+// behind another down the table's end, 0.275 apart, they'd have run into each other half their length (a long plate's 0.39, a wide platter's
+// 0.41, each lying back across the table): the first on the front edge, the other two side by side behind it toward the chef, 1 to 2 cm
+// between any two wide ones and 2 to the iron tray in front of them; the clean stack behind the first, at the table's end, where whoever
+// brings the clean ones reaches it from)
+export const READY_AT: readonly PlatingAt[] = [{ back: 0, across: 0 }, { back: -0.43, across: -0.255 }, { back: -0.43, across: -0.515 }]
+export const PLATE_STACK_AT: PlatingAt = { back: -0.43, across: 0 }
 /**
  * The plating place, in the bar's frame (the frame GuestBar3D walks its servers in): the ready plate's place on the table (`at`, its `top`
  * the table's top), the way its places run (`dir`, unit: back across the table from the front edge) and across it (`across`); where a
@@ -1672,8 +1674,11 @@ export type ReadyPlate = { seat: number; plate: boolean; flying: number; landed:
  * seat's food on it; GuestBar3D draws the plate and has a server come for it, the slot freed as it's taken up)
  */
 export const PLATING = keep(import.meta.hot, 'PLATING', { stock: 0, coming: 0, slots: Array.from({ length: READY_SLOTS }, () => null as ReadyPlate | null) })
-/** which end of a plated piece its head is at (Roasting's flatQ lays its stick's top end toward the way it's laid, 1, or its foot, -1) */
-const HEAD_END = 1
+/** which way a plate's turned as it's set down before its customer: what lay toward the table's front at the plating place (`dir`, the stick's
+ * top end: Roasting's flatQ) toward their left (1) or their right (-1) */
+// (item 1831: -1, so a plate is drawn and planned as its customer sees it, its +x their right and its +z toward them (game/service/plateSize), and
+// a whole fish, its head at the stick's foot, has it on their left; with 1 it lay with its head on their right)
+const HEAD_END = -1
 /**
  * A plate set down before its customer (item 228): turned from the way it stood at the plating place (what's on it lying back across the
  * cook table, the plating place's `dir`) to lie along their counter, a fish's head on their left (the place's +along: PLACE), as a long

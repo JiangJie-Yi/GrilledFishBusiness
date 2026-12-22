@@ -2,10 +2,12 @@
 // crackled white bowl with a splash of green and iron-painted leaves, and an oil-spot tenmoku): each kind of piece its own glaze, as a shop
 // puts its ware together (器の取り合わせ), a set and not all alike. The round plates a white glaze crazed all over (貫入), grasses and leaves
 // brushed in iron (鉄絵) and a pour of Oribe green over one side; the long fish plates Oribe, green over one end, an iron-painted pattern on
-// the cream; the little plates Kiseto, a soft yellow with copper-green spots. (The soy dishes stay 染付, wareDesigns; the rice bowls are
+// the cream; the little plates Kiseto, a soft yellow with copper-green spots; the wide platters (item 1831) white slip brushed over a grey
+// clay (刷毛目). (The soy dishes stay 染付, wareDesigns; the rice bowls are
 // tenmoku, blender/sidebowls.py; the soup bowls lacquer.) Each picture top-down for the plate's shape (wareGeometry's, the plate's rim the
 // picture's edge), drawn on first use; the brown of the glaze thinning over the rim (口紅) all round.
 import * as THREE from 'three'
+import { PLATE_DIMS } from '@/game/service/plateSize'
 import { forPhone } from './ware'
 
 /** a seeded random sequence, so each design is the same every time */
@@ -89,6 +91,14 @@ function glaze(g: CanvasRenderingContext2D, W: number, H: number, base: readonly
     d[p] = r * (1 - c * 0.5); d[p + 1] = gg * (1 - c * 0.56); d[p + 2] = b * (1 - c * 0.62); d[p + 3] = 255
   }
   g.putImageData(img, 0, 0)
+}
+
+/** a rectangular plate's lip in its picture (0..1 how brown a pixel is): its outline in to `wide` px, its corners `round` px, fading in over
+ * `soft` */
+const lipOf = (W: number, H: number, round: number, wide: number, soft: number) => (x: number, y: number) => {
+  const u = Math.max(0, Math.abs(x - W / 2) - (W / 2 - round)), v = Math.max(0, Math.abs(y - H / 2) - (H / 2 - round))
+  const d = u && v ? round - Math.hypot(u, v) : Math.min(x, W - x, y, H - y)
+  return d > wide ? 0 : Math.min(1, (wide - d) / soft)
 }
 
 /** a brush stroke along `pts`, from `w0` wide to `w1`, its ends pointed: as the iron's brushed, a little uneven */
@@ -337,7 +347,8 @@ export function mameGlaze(n: number): THREE.CanvasTexture | null {
 /**
  * The long plates (長角皿) in Oribe: the cream glaze lightly crazed, green poured over one end (its edge waved, pooled dark along it, a
  * run or two), on the cream an iron-painted pattern, Oribe's own: a lattice with rings in it, plum blossoms in outline on a branch, or
- * lines of waves; the brown lip all round and a fine iron line inside it. 1024 by 392 (the plate's 0.30 by 0.115 m), u along it.
+ * lines of waves; the brown lip all round and a fine iron line inside it. 1024 long, u along it from its customer's left (its measures in
+ * metres as if the plate were 0.30 long, drawn as much bigger as it is: item 1831 made it 0.40).
  */
 export const LONG_GLAZES = 4
 const madeLong: (THREE.CanvasTexture | null)[] = []
@@ -345,42 +356,35 @@ export function oribeLong(n: number): THREE.CanvasTexture | null {
   const i = ((Math.floor(n) % LONG_GLAZES) + LONG_GLAZES) % LONG_GLAZES
   if (madeLong[i] !== undefined) return madeLong[i]
   if (typeof document === 'undefined') return (madeLong[i] = null)
-  const W = 1024, H = Math.round(W * 0.383), px = W / 0.3
+  const W = 1024, H = Math.round((W * PLATE_DIMS.long.w) / PLATE_DIMS.long.l), px = W / 0.3
   const c = document.createElement('canvas')
   c.width = W; c.height = H
   const g = c.getContext('2d')!
   const rnd = seeded(907 + i * 41)
-  // (the lip: the outline in to 7 mm, rounded at its corners; brown there)
-  const lipAt = (x: number, y: number) => {
-    const d = Math.min(x, W - x, y, H - y) / px
-    return d > 0.007 ? 0 : Math.min(1, (0.007 - d) / 0.004)
-  }
-  glaze(g, W, H, [234, 224, 200], 0.08, cracksOf(W, H, 40, 9), 0.4, 21 + i, lipAt)
+  glaze(g, W, H, [234, 224, 200], 0.08, cracksOf(W, H, 40, 9), 0.4, 21 + i, lipOf(W, H, px * 0.0225, px * 0.007, px * 0.004))
   // (the green always over the end at the customer's left, where a fish's head lies (item 272): their right front is the garnish's, on the
-  // cream (on the green a shiso leaf was lost); the canvas's left is the plate's -x, the customer's right)
-  const left = false
+  // cream (on the green a shiso leaf was lost); the canvas's left is the plate's -x, the customer's left (item 1831: bar.ts's HEAD_END))
   // (the green over one end: from the end in about a third, its edge a slow wave)
   greenPour(g, W, H, (q) => {
     q.beginPath()
-    const x0 = left ? -10 : W + 10
-    q.moveTo(x0, -10)
+    q.moveTo(-10, -10)
     for (let k = 0; k <= 40; k++) {
       const y = -10 + ((H + 20) * k) / 40
       const reach = W * (0.3 + 0.045 * Math.sin(k * 0.36 + i) + 0.012 * Math.sin(k * 1.1))
-      q.lineTo(left ? reach : W - reach, y)
+      q.lineTo(reach, y)
     }
-    q.lineTo(x0, H + 10)
+    q.lineTo(-10, H + 10)
     q.closePath()
-  }, rnd, [[left ? W * 0.31 : W * 0.69, H * 0.55, left ? W * 0.04 : -W * 0.04, H * 0.05]])
+  }, rnd, [[W * 0.31, H * 0.55, W * 0.04, H * 0.05]])
   // (the iron pattern on the cream, the other end and the middle's edge (the fish lies along the middle))
-  const xs = left ? [W * 0.42, W * 0.95] : [W * 0.05, W * 0.58]
+  const xs = [W * 0.42, W * 0.95]
   g.save()
   g.beginPath(); g.rect(xs[0], H * 0.08, xs[1] - xs[0], H * 0.84); g.clip()
   if (i < 2) {
     // (a lattice, a ring in every other square)
     g.strokeStyle = IRON; g.globalAlpha = 0.85; g.lineWidth = px * 0.0012
     const step = px * 0.016
-    const xa = left ? W - px * 0.012 - step * 5 : px * 0.012, xb = xa + step * 5
+    const xa = W - px * 0.012 - step * 5, xb = xa + step * 5
     for (let k = 0; k <= 5; k++) { g.beginPath(); g.moveTo(xa + k * step, H * 0.12); g.lineTo(xa + k * step, H * 0.88); g.stroke() }
     for (let y = H * 0.12; y <= H * 0.88 + 1; y += step) { g.beginPath(); g.moveTo(xa, y); g.lineTo(xb, y); g.stroke() }
     for (let k = 0; k < 5; k++) for (let y = H * 0.12, r = 0; y < H * 0.88 - 1; y += step, r++) {
@@ -389,8 +393,8 @@ export function oribeLong(n: number): THREE.CanvasTexture | null {
     }
   } else {
     // (a plum branch, its blossoms in outline, buds as dots)
-    const x0 = left ? W * 0.97 : W * 0.03, dir = left ? -1 : 1
-    const br = curve(x0, H * 0.85, x0 + dir * W * 0.12, H * 0.5, x0 + dir * W * 0.2, H * 0.2, 14)
+    const x0 = W * 0.97
+    const br = curve(x0, H * 0.85, x0 - W * 0.12, H * 0.5, x0 - W * 0.2, H * 0.2, 14)
     stroke(g, br, px * 0.004, px * 0.0015, IRON, 0.9)
     g.strokeStyle = IRON; g.lineWidth = px * 0.0011; g.globalAlpha = 0.9
     for (const t of [0.3, 0.6, 0.9]) {
@@ -400,13 +404,86 @@ export function oribeLong(n: number): THREE.CanvasTexture | null {
         g.beginPath(); g.arc(x + Math.cos(a) * px * 0.006, y + Math.sin(a) * px * 0.006, px * 0.0045, 0, Math.PI * 2); g.stroke()
       }
     }
-    for (let k = 0; k < 6; k++) { g.fillStyle = IRON; g.beginPath(); g.arc(x0 + dir * W * (0.04 + rnd() * 0.18), H * (0.2 + rnd() * 0.6), px * 0.0018, 0, Math.PI * 2); g.fill() }
+    for (let k = 0; k < 6; k++) { g.fillStyle = IRON; g.beginPath(); g.arc(x0 - W * (0.04 + rnd() * 0.18), H * (0.2 + rnd() * 0.6), px * 0.0018, 0, Math.PI * 2); g.fill() }
   }
   g.restore()
   // (a fine iron line round the well, inside the lip)
   g.strokeStyle = IRON; g.globalAlpha = 0.7; g.lineWidth = px * 0.0009
-  const d = 0.0115 * px, r = Math.max(0.002, 0.026 - 0.0115) * px
+  const d = 0.0115 * px, r = (0.0225 - 0.0115) * px
   g.beginPath(); g.roundRect(d, d, W - 2 * d, H - 2 * d, r); g.stroke()
   g.globalAlpha = 1
   return (madeLong[i] = tex(c))
+}
+
+/** how many wide platters' designs */
+export const WIDE_GLAZES = 3
+const madeWide: (THREE.CanvasTexture | null)[] = []
+/** a broad sweep of the slip's brush along a wide platter: where its middle runs across the plate at each end and between (0..1), how wide it
+ * is, which way it's drawn (1 left to right), and how far along it the brush starts running dry (0..1) */
+type Sweep = { from: number; bow: number; to: number; wide: number; way: 1 | -1; dry: number }
+const SWEEPS: readonly (readonly Sweep[])[] = [
+  // (two over one another at the middle, the second back the other way; the same bowed; one as wide as the plate, run dry at its far end)
+  [{ from: 0.27, bow: 0.02, to: 0.25, wide: 0.6, way: 1, dry: 0.62 }, { from: 0.74, bow: -0.02, to: 0.76, wide: 0.6, way: -1, dry: 0.7 }],
+  [{ from: 0.34, bow: -0.11, to: 0.32, wide: 0.62, way: 1, dry: 0.72 }, { from: 0.82, bow: -0.1, to: 0.8, wide: 0.6, way: -1, dry: 0.62 }],
+  [{ from: 0.5, bow: 0.03, to: 0.48, wide: 1.04, way: 1, dry: 0.56 }],
+]
+/**
+ * The n-th wide platter (大皿, item 1831; any whole number: it wraps) in 刷毛目: a warm grey clay with white slip brushed over it in broad
+ * sweeps of a coarse brush, its bristles' lines all along them, open where it ran dry at a stroke's end and thin at its edges; on the second,
+ * autumn grasses in iron at the back corner. Light, so what's grilled stands out on it, and quieter than the long plates' Oribe, as it's the
+ * one with the most on it.
+ */
+export function slipWide(n: number): THREE.CanvasTexture | null {
+  const i = ((Math.floor(n) % WIDE_GLAZES) + WIDE_GLAZES) % WIDE_GLAZES
+  if (madeWide[i] !== undefined) return madeWide[i]
+  if (typeof document === 'undefined') return (madeWide[i] = null)
+  const { l, w } = PLATE_DIMS.wide, W = 768, H = Math.round((W * w) / l), px = W / l
+  const c = document.createElement('canvas')
+  c.width = W; c.height = H
+  const g = c.getContext('2d')!
+  const rnd = seeded(1201 + i * 53)
+  // (the clay, bare)
+  glaze(g, W, H, [140, 120, 98], 0.16, null, 0, 31 + i, null)
+  // (the brush's bristles: how much slip each leaves, coarse tufts and fine hairs, each line changing slowly along the stroke)
+  const N = 320, ALONG = 6
+  const lines = (tufts: number) => {
+    const at = Float32Array.from({ length: (tufts + 1) * (ALONG + 2) }, () => rnd())
+    const out = new Float32Array(N * (ALONG + 2))
+    for (let k = 0; k < ALONG + 2; k++) for (let j = 0; j < N; j++) { const f = (j / N) * tufts, q = Math.floor(f); out[k * N + j] = at[k * (tufts + 1) + q] * (1 - f + q) + at[k * (tufts + 1) + q + 1] * (f - q) }
+    return out
+  }
+  const tuft = lines(26), hair = lines(150)
+  const sweeps = SWEEPS[i].map((s) => ({ ...s, mid: Float32Array.from({ length: W }, (_, x) => { const t = x / W; return s.from + (s.to - s.from) * t + s.bow * 4 * t * (1 - t) }) }))
+  const img = g.getImageData(0, 0, W, H), d = img.data
+  const cr = cracksOf(W, H, 34, 13), lip = lipOf(W, H, px * 0.05, px * 0.0095, px * 0.004)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let thick = 0
+    for (const s of sweeps) {
+      const u = (y / H - s.mid[x]) / s.wide + 0.5
+      if (u <= 0 || u >= 1) continue
+      const t = s.way > 0 ? x / W : 1 - x / W, q = t * ALONG, k = Math.floor(q), f = q - k, j = Math.floor(u * N)
+      const b = (tuft[k * N + j] * 0.45 + hair[k * N + j] * 0.55) * (1 - f) + (tuft[(k + 1) * N + j] * 0.45 + hair[(k + 1) * N + j] * 0.55) * f
+      // (full where the brush was loaded, thin at its two edges, open lines past where it ran dry)
+      const edge = Math.min(1, Math.min(u, 1 - u) * 9), dry = t > s.dry ? (t - s.dry) / (1 - s.dry) : 0
+      const v = 0.78 + 1.1 * (b - 0.42) - 0.7 * (1 - edge) - 0.85 * dry * dry
+      if (v > thick) thick = v
+    }
+    const p = (y * W + x) * 4, k = thick >= 1 ? 1 : thick * thick * (3 - 2 * thick) * 0.98 + 0.02, dark = (cr[y * W + x] / 255) * 0.26 * k
+    // (the slip a cool white over the clay, what's thin of it greyer)
+    let r = d[p] + (240 - d[p]) * k, gg = d[p + 1] + (236 - d[p + 1]) * k, b = d[p + 2] + (224 - d[p + 2]) * k
+    r *= 1 - dark * 0.5; gg *= 1 - dark * 0.56; b *= 1 - dark * 0.62
+    const e = lip(x, y)
+    d[p] = r + (LIP[0] - r) * e; d[p + 1] = gg + (LIP[1] - gg) * e; d[p + 2] = b + (LIP[2] - b) * e
+  }
+  g.putImageData(img, 0, 0)
+  if (i === 1) {
+    // (grasses at the back right corner, bending in over the plate, their seeds)
+    const u = px * 0.001
+    for (let k = 0; k < 6; k++) {
+      const x0 = W * (0.8 + 0.022 * k) + rnd() * 6 * u, h = (62 + rnd() * 34) * u, bend = -(18 + rnd() * 34) * u, y0 = H * 0.62
+      stroke(g, curve(x0, y0, x0 + bend * 0.15, y0 - h * 0.6, x0 + bend, y0 - h), (3.4 + rnd() * 1.4) * u, 0.6 * u, IRON, 0.86)
+      if (k % 2 === 0) for (let j = 0; j < 5; j++) { g.fillStyle = IRON; g.beginPath(); g.arc(x0 + bend * (0.68 + j * 0.07) + 2.6 * u, y0 - h * (0.7 + j * 0.065), 1.5 * u, 0, Math.PI * 2); g.fill() }
+    }
+  }
+  return (madeWide[i] = tex(c))
 }

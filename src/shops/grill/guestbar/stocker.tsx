@@ -34,7 +34,7 @@ import { GROUND_FADE } from '@/game/world/groundEdge'
 import { groundShowOf, inwardAt } from './onGround'
 import { RECYCLE_LIDS } from './recycleCart'
 import { FOOD_DRUM_LID, pourIn } from './foodDrum'
-import { SCRAPS, GARNISH_MAT } from './service'
+import { SCRAPS, SCRAP_ROUND, GARNISH_MAT } from './service'
 import { standStaff } from './doorStand'
 import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putStep, stepIn, unload } from './stockerLoad'
 import { tick } from '@/scene/kit/speed'
@@ -372,7 +372,7 @@ const PEDAL_PART = /^FoodDrum(Pedal|Rod)/
 const FOOD_FOLD_AT = new THREE.Vector3(0.24, 0.44, 0.18), FOOD_POCKET_AT = new THREE.Vector3(0.31, 0.3, 0.1)
 /** (item 1553) how far the clump of food poured out falls (his measure a second, a second), and a clump's size (of the plates' leftovers' own,
  * service's SCRAPS: the bag's worth comes out in two) */
-const POUR_G = 8, CLUMP_K = 1.8
+const POUR_G = 8, CLUMP_K = 1.8 / SCRAP_ROUND
 /** (item 1553) how much of the drum a full food bin's bag fills (it takes about five) */
 const FOOD_POUR = 0.2
 /** (item 1553) the clump's shape (the round plate's most left on it, service's SCRAPS) and its middle in its own frame: its fall's from there */

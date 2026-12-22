@@ -10,178 +10,10 @@ import { baseName } from './tuning'
 // (item 1795: types only, so not an import when it runs: as `import { type … }` it stayed one (tsconfig's verbatimModuleSyntax) and piece.tsx
 // and pieceLook.tsx, each importing the other, ran each other again in hot updates, a page reload now and then as a circular import)
 import type { Piece } from './piece'
-import { CHAR_COLOR } from './tools'
+import { EYE_LOOKS, addCharring, biteOutline, newBites, foodGeometry, isFoil } from './foodLook'
 
-type Uniform = { value: number }
-/** per-piece look: how charred it is, and how much of each seasoning is on it (all 0 → 1) */
-export type Looks = { uChar: Uniform; uSear?: Uniform; uSalt: Uniform; uSoy: Uniform; uMilk: Uniform; uPeanut: Uniform
-  /** miso glaze; green dabs (wasabi, yuzu kosho); red flakes (shichimi); a glisten of lemon juice */
-  uMiso: Uniform; uGreen: Uniform; uRed: Uniform; uLemon: Uniform
-  /** (item 473) how done each of its two sides is, of its roasting time (1 done): A the side that faced the fire first, B the other; its
-   * fat's shine; and which way its A side looks, in its own frame */
-  uCookA: Uniform; uCookB: Uniform; uOil: Uniform; uSide: { value: THREE.Vector3 } }
-
-/**
- * Burn patches for over-roasted food: a value-noise mask over the texture that grows as uChar goes 0 → 1, so the
- * food blackens in spots first and ends up fully charred. Seasonings show on top: salt and peanut powder as
- * specks, soy as a dark lacquer over everything, condensed milk in wavy drizzled ribbons.
- */
-/** a fish's eyes neither brown, char nor take the seasoning: they stay a clear white with a dark pupil */
-// (set, not raw (they'd pale as raw flesh does), and no further)
-export const EYE_LOOKS: Looks = { uChar: { value: 0 }, uSear: { value: 0 }, uSalt: { value: 0 }, uSoy: { value: 0 }, uMilk: { value: 0 },
-  uPeanut: { value: 0 }, uMiso: { value: 0 }, uGreen: { value: 0 }, uRed: { value: 0 }, uLemon: { value: 0 },
-  uCookA: { value: 0.3 }, uCookB: { value: 0.3 }, uOil: { value: 0 }, uSide: { value: new THREE.Vector3(1, 0, 0) } }
-
-export function addCharring(mat: THREE.MeshToonMaterial, looks: Looks, bites: Bites) {
-  const hasMap = !!mat.map && !isDummyMap(mat.map)
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, looks, bites)
-    shader.uniforms.uCharColor = { value: CHAR_COLOR }
-    // (whether it has a picture of its own: the white one scene/materialNormalize gives the rest doesn't count)
-    shader.uniforms.uHasMap = { value: hasMap ? 1 : 0 }
-    // (its own frame's normal passed on: which of its two sides a point's on (item 473))
-    shader.vertexShader = 'varying vec3 vCharN;\n' + BITE_VERTEX(shader.vertexShader).replace('#include <defaultnormal_vertex>',
-      '#include <defaultnormal_vertex>\n  vCharN = objectNormal;')
-    shader.fragmentShader = BITE_FRAGMENT(shader.fragmentShader
-      .replace('#include <common>', /* glsl */ `#include <common>
-        uniform float uChar;
-        uniform float uSear;
-        uniform float uSalt;
-        uniform float uSoy;
-        uniform float uMilk;
-        uniform float uPeanut;
-        uniform float uMiso;
-        uniform float uGreen;
-        uniform float uRed;
-        uniform float uLemon;
-        uniform float uHasMap;
-        uniform vec3 uCharColor;
-        uniform float uCookA;
-        uniform float uCookB;
-        uniform float uOil;
-        uniform vec3 uSide;
-        varying vec3 vCharN;
-        float charHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float charNoise(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(charHash(i), charHash(i + vec2(1, 0)), f.x),
-                     mix(charHash(i + vec2(0, 1)), charHash(i + vec2(1, 1)), f.x), f.y);
-        }`)
-      .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
-        float charN = uHasMap > 0.5 ? charNoise(vMapUv * 9.0) * 0.65 + charNoise(vMapUv * 23.0) * 0.35 : 0.5;
-        // (item 473) how done this side is: its A the side toward the fire first, its B the other, each its own till it's turned and they
-        // even out
-        float cook = mix(uCookB, uCookA, smoothstep(-0.35, 0.35, dot(normalize(vCharN), uSide)));
-        // raw: pale and a little cold, its colour thin; set as it warms through
-        diffuseColor.rgb *= mix(vec3(1.26, 1.27, 1.3), vec3(1.0), smoothstep(0.0, 0.4, cook));
-        // browning: golden first in patches where the skin blisters, the patches closing up and deepening as it's done
-        float blotch = uHasMap > 0.5 ? charNoise(vMapUv * 6.0 + 2.7) * 0.6 + charNoise(vMapUv * 17.0 + 5.1) * 0.4 : 0.5;
-        float brown = smoothstep(0.3, 1.0, cook) * mix(smoothstep(0.35, 0.7, blotch), 1.0, smoothstep(0.55, 1.0, cook));
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.95, 0.7, 0.42) + vec3(0.05, 0.025, 0.0), brown * 0.62);
-        // (item 1556, the owner's 「食物看起來都太瘦小，我要在3D上看起來很飽滿好吃」) its edges toasted deeper than its middle: a rounded piece's
-        // flank darkening off toward its outline as it browns, what reads at a glance as plump and crisp-edged (raw, as it was)
-        float rimT = 1.0 - abs(normalize(vNormal).z);
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.67, 0.55), smoothstep(0.35, 1.0, rimT) * brown * 0.75);
-        // its skin's little blisters, darker, from three quarters done
-        if (uHasMap > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.26, 0.14, 0.07),
-          smoothstep(0.74, 0.82, charNoise(vMapUv * 34.0 + 9.0)) * smoothstep(0.7, 1.15, cook) * 0.5);
-        // the grill's bars seared across it as it cooks (none on it raw): dark brown, blistered and broken up, deepening as it roasts
-        if (uHasMap > 0.5) {
-          float searBar = smoothstep(0.84, 0.95, 0.5 + 0.5 * sin((vMapUv.y * 11.0 + vMapUv.x * 1.5) * 6.2831853))
-            * smoothstep(0.55, 0.8, charNoise(vMapUv * 8.0) + 0.3);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.12, 0.06), clamp(searBar * 0.75, 0.0, 1.0) * uSear);
-        }
-        // (charring by side too: left past done, the side toward the fire blackens first)
-        float charAmt = max(uChar, smoothstep(1.15, 3.0, cook));
-        float charMask = smoothstep(1.0 - charAmt * 1.15, 1.0 - charAmt * 1.15 + 0.2, charN);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uCharColor, charMask);
-        // soy brushed on: a dark, rich lacquer over the whole surface
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.3, 0.15) + vec3(0.05, 0.02, 0.0), uSoy * 0.85);
-        // miso spread on: a thick golden-brown paste, caught darker where it's bubbled
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.42, 0.18) * (uHasMap > 0.5 ? 0.8 + 0.3 * charNoise(vMapUv * 14.0) : 0.95), uMiso * 0.8);
-        // lemon squeezed over: a pale, bright sheen
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.08 + vec3(0.05, 0.05, 0.0), uLemon * 0.6);
-        if (uHasMap > 0.5) {
-          // coarse salt stuck to the surface: scattered white grains, more of them with every pinch
-          float saltN = charHash(floor(vMapUv * vec2(150.0, 90.0)));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 1.0, 0.98), step(1.0 - uSalt * 0.3, saltN));
-          // peanut powder: fine tan dust settled in specks
-          float nutN = charHash(floor(vMapUv * vec2(110.0, 70.0)) + 17.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.67, 0.4), step(1.0 - uPeanut * 0.55, nutN));
-          // wasabi or yuzu kosho: a few soft green dabs
-          float dabN = charNoise(vMapUv * 7.0 + 11.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.76, 0.3), smoothstep(1.0 - uGreen * 0.28, 1.02 - uGreen * 0.28, dabN));
-          // shichimi: red and dark flakes
-          float redN = charHash(floor(vMapUv * vec2(120.0, 80.0)) + 41.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.22, 0.1), step(1.0 - uRed * 0.35, redN));
-          // condensed milk drizzled across in thin wavy ribbons, more of them the more is poured
-          float ribbon = abs(fract(vMapUv.x * (4.0 + 4.0 * step(0.5, uMilk)) + sin(vMapUv.y * 9.0) * 0.25) - 0.5);
-          float milk = (1.0 - smoothstep(0.04, 0.08, ribbon)) * step(0.3, charNoise(vMapUv * 5.0 + 3.0));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.99, 0.95, 0.84), milk * min(1.0, uMilk * 2.0));
-        }`)
-      .replace('#include <opaque_fragment>', /* glsl */ `{
-          // (item 473) its fat's shine as it cooks: a soft light on it from over the cook's shoulder, gone as it dries and chars. (Item 1556)
-          // a glaze of tare or miso shines as well; the shine tighter and brighter at its middle (pow 26 → 40, 0.5 → up to 0.95), broken
-          // up along the blistered skin's own patches (charN), so it glints off a glaze rather than lighting a flat face pale (a wide glow
-          // round it was tried: a cube's whole top face went pale)
-          float nl = max(dot(normalize(vNormal), normalize(vec3(0.3, 0.75, 0.6))), 0.0);
-          float wet = min(1.0, uOil + 0.6 * uSoy + 0.4 * uMiso);
-          outgoingLight += vec3(1.0, 0.94, 0.82) * pow(nl, 40.0) * (0.45 + 0.5 * smoothstep(0.4, 0.75, charN)) * wet;
-        }
-        #include <opaque_fragment>`))
-  }
-  mat.customProgramCacheKey = () => 'charring'
-  // (scene/materialNormalize gives it the features it lacks in their do-nothing form, a white map among them, so a fish with a picture and
-  // one without share a program: the specks and the seared bars are by uHasMap, not by whether there's a map)
-  mat.userData.normalize = 'charring'
-}
-
-/**
- * Bites taken out of food: up to MAX_BITES balls (centre + radius, in the piece's own space) where nothing is
- * drawn, their edges wobbled like tooth marks. Shared by a piece's materials and its ink outlines.
- */
-export const MAX_BITES = 6
-export type Bites = { uBites: { value: THREE.Vector4[] }; uBiteCount: { value: number } }
-export const newBites = (): Bites => ({
-  uBites: { value: Array.from({ length: MAX_BITES }, () => new THREE.Vector4()) },
-  uBiteCount: { value: 0 },
-})
-const BITE_VERTEX = (src: string) => 'varying vec3 vBitePos;\n' + src.replace('#include <begin_vertex>',
-  '#include <begin_vertex>\n  vBitePos = transformed;')
-const BITE_FRAGMENT = (src: string) => /* glsl */ `varying vec3 vBitePos;
-  uniform vec4 uBites[${MAX_BITES}];
-  uniform int uBiteCount;
-` + src.replace(/void main\(\)\s*\{/, /* glsl */ `void main() {
-  for (int i = 0; i < ${MAX_BITES}; i++) {
-    if (i >= uBiteCount) break;
-    vec3 d = vBitePos - uBites[i].xyz;
-    float teeth = 0.86 + 0.14 * sin(atan(d.y, d.x) * 9.0 + float(i) * 2.3) * sin(atan(d.z, d.x) * 7.0);
-    if (length(d) < uBites[i].w * teeth) discard;
-  }`)
-
-/** Let an ink outline (a ShaderMaterial from Dish) show the same bites as its food. */
-export function biteOutline(outline: THREE.Mesh, bites: Bites) {
-  const mat = outline.material as THREE.ShaderMaterial
-  if (!mat.vertexShader.includes('vBitePos')) {
-    mat.vertexShader = BITE_VERTEX(mat.vertexShader)
-    mat.fragmentShader = BITE_FRAGMENT(mat.fragmentShader)
-    mat.needsUpdate = true
-  }
-  mat.uniforms.uBites = bites.uBites
-  mat.uniforms.uBiteCount = bites.uBiteCount
-}
-
-/** (item 1204) bites taken out of something that isn't one of the pieces (the cat's sardine at the door, guestbar/catFish), its material made
- * so: its own program (it's made with the page: warmLater), the bites shared with its ink (biteOutline) */
-export function addBites(mat: THREE.Material, bites: Bites) {
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, bites)
-    shader.vertexShader = BITE_VERTEX(shader.vertexShader)
-    shader.fragmentShader = BITE_FRAGMENT(shader.fragmentShader)
-  }
-  mat.customProgramCacheKey = () => 'bites'
-}
+// (what the food itself is drawn with, its shader and its bites: ./foodLook, handed on from here to what's always had them here)
+export { EYE_LOOKS, addCharring, biteOutline, newBites, isFoil, MAX_BITES, type Looks, type Bites } from './foodLook'
 
 /**
  * The charring programs made with the page (scene/Prewarm), not when the first piece of a kind is ordered: every food mesh once on its own
@@ -196,10 +28,10 @@ export function warmCharring(root: THREE.Object3D, isFood: (id: string) => boole
     obj.traverse((o) => { if (o instanceof THREE.Mesh && !o.name.endsWith('_outline')) meshes.push(o) })
   }
   if (!meshes.length || !meshes.every((m) => m.material instanceof THREE.MeshToonMaterial)) return false
+  for (const m of meshes) if (!(m.material as THREE.Material).name.startsWith('BambooSkewer')) foodGeometry(m.geometry)
   const group = new THREE.Group()
   for (const m of meshes) {
     const src = m.material as THREE.MeshToonMaterial
-    if (src.name.startsWith('Foil') || src.name.startsWith('Wrapper')) continue
     // (both of its sides: a piece cooks front side only, and shows its inside, both, once it's bitten)
     for (const side of [THREE.FrontSide, THREE.DoubleSide]) {
       const mat = src.clone()
@@ -209,7 +41,8 @@ export function warmCharring(root: THREE.Object3D, isFood: (id: string) => boole
       w.material = mat
       group.add(w)
     }
-    for (const c of m.children) {
+    // (foil's never bitten: its ink's the plain one)
+    for (const c of isFoil(src) ? [] : m.children) {
       if (!(c instanceof THREE.Mesh) || !c.name.endsWith('_outline')) continue
       const o = c.clone(false) as THREE.Mesh
       o.material = (c.material as THREE.ShaderMaterial).clone()
@@ -373,6 +206,7 @@ export function inkOneLine(p: Piece) {
     const mat = (hulls[0].material as THREE.ShaderMaterial).clone()
     mat.uniforms.uBites = p.bites.uBites
     mat.uniforms.uBiteCount = p.bites.uBiteCount
+    mat.uniforms.uBiteIn = p.bites.uBiteIn
     const ink = new THREE.Mesh(geo, mat)
     ink.matrix.copy(ms[0].matrix)
     ink.matrixAutoUpdate = false
@@ -525,25 +359,33 @@ export function seeded(key: string) {
   }
 }
 
-/** Crush a foil mesh a little differently: its own copy of the geometry, pushed in and out in random folds; each of its faces flat (item
- * 1079, the owner's 「這甚麼?」 over two in the basket: drawn in the toon light, smooth and near white, they read as white fish or paper;
- * faceted, each face its own band of light, they're crumpled foil), its ink line round the smooth shape (flat, its line split at every
- * fold) */
+/** (each crushed sheet's shape before it was: another portion's is copied from the first one's node, crushed already) */
+const UNCRUSHED = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
+/** Crush a foil mesh a little differently: its own copy of the geometry, pushed out in random folds (never in: its potato's just under it);
+ * each of its faces flat (item 1079, the owner's 「這甚麼?」 over two in the basket: drawn in the toon light, smooth and near white, they read as
+ * white fish or paper; faceted, each face its own band of light, they're crumpled foil), its ink line round the smooth shape (flat, its line
+ * split at every fold) */
 export function crumpleFoil(mesh: THREE.Mesh, rand: () => number) {
-  const g = mesh.geometry.clone()
+  const src = UNCRUSHED.get(mesh.geometry) ?? mesh.geometry
+  const g = src.clone()
   const pos = g.attributes.position as THREE.BufferAttribute
   const f = Array.from({ length: 3 }, () => [3 + rand() * 6, rand() * 6.3])
-  const amp = 0.03 + rand() * 0.06
+  // (the opened sheet less: its rim's as far out as its plate lets it)
+  const amp = (0.04 + rand() * 0.05) * ((mesh.material as THREE.Material).name.startsWith('Wrapper') ? 0.5 : 1)
   const v = new THREE.Vector3()
+  // (so many folds from its middle to its side whatever size it's made (item 1824: they were made ten times as big and scaled down))
+  g.computeBoundingBox()
+  const s = g.boundingBox!.getSize(new THREE.Vector3()).multiplyScalar(0.5)
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i)
-    const fold = Math.sin(f[0][0] * v.x + f[0][1]) * Math.sin(f[1][0] * v.y + f[1][1]) * Math.sin(f[2][0] * v.z + f[2][1])
-    v.multiplyScalar(1 + amp * fold)
+    const fold = Math.sin((f[0][0] * v.x) / s.x + f[0][1]) * Math.sin((f[1][0] * v.y) / s.y + f[1][1]) * Math.sin((f[2][0] * v.z) / s.z + f[2][1])
+    v.multiplyScalar(1 + amp * (0.5 + 0.5 * fold))
     pos.setXYZ(i, v.x, v.y, v.z)
   }
   g.computeVertexNormals()
   const flat = g.index ? g.toNonIndexed() : g.clone()
   flat.computeVertexNormals()
+  UNCRUSHED.set(flat, src)
   mesh.geometry = flat
   for (const c of mesh.children) if (c instanceof THREE.Mesh && c.name.endsWith('_outline')) c.geometry = g
 }

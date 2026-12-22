@@ -470,6 +470,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   長角皿: ['長角皿', 'Long plate'],
   丸皿: ['丸皿', 'Round plate'],
   豆皿: ['豆皿', 'Little plate'],
+  大皿: ['大皿', 'Platter'],
   乾淨的盤子: ['きれいな皿', 'Clean plates'],
   洗好的盤子: ['洗った皿', 'Washed plates'],
   裝盤處: ['盛り付け場', 'At the plating place'],

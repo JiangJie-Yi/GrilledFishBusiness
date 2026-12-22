@@ -28,6 +28,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (active, apply_scale, bevel, cyl_uv, export_dish, fbm, finish, grid01, image, join, ladder_fill,  # noqa: E402
                     leaf, mix, pbr, seed, smooth, to_normal, vnoise)
 from tubers import potato, potato_skin, sweet_potato, sweet_potato_skin  # noqa: E402
+import food  # noqa: E402
+import foodkit  # noqa: E402
+import foodloose  # noqa: E402
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
@@ -2738,11 +2741,11 @@ M["potato_top"] = pbr("PotatoTop", tex=TEX["potato"], nrm=TEX["potato_n"], rough
 M["sweet_top"] = pbr("SweetPotatoTop", tex=TEX["sweetpotato"], nrm=TEX["sweetpotato_n"], rough=0.7)
 M["potato_flesh"] = pbr("PotatoFlesh", tex=TEX["potato_flesh"], nrm=TEX["flesh_n"], rough=0.9)
 M["sweet_flesh"] = pbr("SweetPotatoFlesh", tex=TEX["sweet_flesh"], nrm=TEX["flesh_n"], rough=0.9)
-# a few foils, each crinkled and tinted a little differently
+# a few foils, each crushed and tinted a little differently (item 1824: in flat facets, foodloose's crinkles)
 FOILS = []
-for k, (tint, crumple) in enumerate((((0.84, 0.85, 0.88), 6.0), ((0.8, 0.8, 0.82), 9.0), ((0.86, 0.85, 0.83), 4.0))):
-    n_map = image(f"T_Foil{k}_N", to_normal(np.abs(fbm(N, 12 + 6 * k, 14 + 4 * k) - 0.5) * 2 + vnoise(N, 50 + 20 * k, 60) * 0.3,
-                                            crumple), data=True)
+for k, (tint, crushed) in enumerate((((0.84, 0.85, 0.88), 1.0), ((0.8, 0.8, 0.82), 1.15), ((0.86, 0.85, 0.83), 0.9))):
+    fbm(N, 12 + 6 * k, 14 + 4 * k), vnoise(N, 50 + 20 * k, 60)
+    n_map = foodkit.to_image(f"T_Foil{k}_N", np.round((foodloose.crinkles(N, 61 + k, crushed) * 0.5 + 0.5) * 255).astype(np.uint8), data=True)
     for prefix in ("Foil", "Wrapper"):
         m = pbr(f"{prefix}{k}", tint, nrm=n_map, rough=0.3, metal=1.0)
         m.use_backface_culling = False
@@ -4018,6 +4021,125 @@ def sake_set(x0, y0):
 
 
 sake_obj = sake_set(0.35, -1.42)
+
+# =====================================================================
+# The food on its skewers (blender/food.py makes it: items 1824 and 1831)
+# =====================================================================
+
+# (each on its own bearing round the fire, its middle so far up its stick: only where the model has it to start from; the game stands every
+# one of them on a place of the ring of its own (Roasting's scan, game/kitchen/fireSlots))
+HANG = {"Mackerel": (-122, 0.62), "ExtraFish": (95, 0.64), "Saury": (-97, 0.6), "Aji": (8, 0.62), "Iwashi": (17, 0.62), "Shishamo": (189, 0.6),
+        "Nodoguro": (217, 0.62), "Hokke": (275, 0.62), "Salmon": (250, 0.6), "Buri": (336, 0.6), "Gindara": (346, 0.6), "Squid": (178, 0.58),
+        "ShrimpSkewer": (200, 0.6), "Scallop": (40, 0.6), "Yakitori": (75, 0.6), "PorkBelly": (112, 0.6), "Sausage": (-150, 0.6), "BloodCake": (224, 0.6),
+        "GrilledShiitake": (128, 0.6), "KingOyster": (357, 0.6), "GrilledCorn": (55, 0.6), "Eggplant": (232, 0.6), "Tomato": (285, 0.6), "Cucumber": (292, 0.6),
+        "Negi": (300, 0.6), "Carrot": (312, 0.6), "Gobo": (322, 0.6), "Shishito": (144, 0.6), "Piman": (150, 0.6), "Paprika": (168, 0.6), "Okra": (161, 0.6),
+        "Asparagus": (25, 0.6)}
+# (what's grilled without a stick: on the net, its middle there and how it's turned; in the ash, on its bearing and so far out)
+ON_NET = {"NetMochi": (-0.11, 0.0, -0.2), "Onigiri": (0.1, -0.07, -0.67), "Onion": (0.0, 0.13, 0.6), "Daikon": (-0.14, -0.16, 0.3)}
+IN_ASH = {"Potato": (-66, 0.58, 0.2, 1), "SweetPotato": (-118, 0.58, -0.25, 0)}
+
+
+def plain_stick(name, foot, tip):
+    """a food's rod, as much of it as the game needs: where it stands in the ash and which way it runs, a square bar drawn in to its point,
+    twelve triangles; the iron skewer that's seen is the game's own, drawn along it (roasting/pieceLook's standardStick)"""
+    d = tip - foot
+    bm = bmesh.new()
+    rings = [[bm.verts.new((r * x, r * y, z)) for x, y in ((1, 1), (-1, 1), (-1, -1), (1, -1))] for r, z in ((0.005, 0.0), (0.0015, d.length + 0.06))]
+    for j in range(4):
+        bm.faces.new((rings[0][j], rings[0][(j + 1) % 4], rings[1][(j + 1) % 4], rings[1][j]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[1])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.matrix_world = Matrix.Translation(foot) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4()
+    return finish(o, name, M["stick"])
+
+
+def sheet_mesh(name, patches, mat, turn, lay=(1, 1)):
+    """a thing of a few patches without a picture of its own (a potato's foil), each laid over the whole of its material's (`lay`: or so much
+    of it, across and up)"""
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    for p in patches:
+        P = p.at(p.uv[:, 0], p.uv[:, 1])
+        vs = [bm.verts.new(v) for v in P.tolist()]
+        for f in p.faces:
+            face = bm.faces.new([vs[i] for i in f])
+            for loop, i in zip(face.loops, f):
+                loop[uvl].uv = (p.uv[i][0] * lay[0], p.uv[i][1] * lay[1])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.transform(turn)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    # (its points white: the exporter would give it the food's own raw tint, black)
+    at = me.color_attributes.new("Raw", "FLOAT_COLOR", "POINT")
+    at.data.foreach_set("color", np.ones(len(me.vertices) * 4, np.float32))
+    return finish(o, name, mat)
+
+
+def set_down(o, f, turn):
+    """a food without a stick where it's grilled: in its own frame up is Z here (Y as it's made); what swells its shape key"""
+    o.data.transform(turn)
+    if f.blown is not None:
+        o.shape_key_add(name="Basis")
+        k = o.shape_key_add(name="Puffed")
+        k.data.foreach_set("co", np.asarray([turn @ Vector(p) for p in f.blown.tolist()], np.float32).ravel())
+        k.value = 0.0
+    low = -min(v.co.z for v in o.data.vertices)
+    if f.name in ON_NET:
+        x, y, a = ON_NET[f.name]
+        o.location, o.rotation_euler = (x, y, NET_Z + low + 0.004), (0, 0, a)
+        return
+    deg, r, a, k = IN_ASH[f.name]
+    b = math.radians(deg)
+    x, y = r * math.cos(b), r * math.sin(b)
+    # (item 1079's foil: closed round it in the ash, and the same sheet opened, for as long as it takes to come off)
+    tuber = foodloose.WRAPS[f.name]()
+    join([o, sheet_mesh(f.name + "Foil", tuber.foil(), M["foil%d" % k], turn), sheet_mesh(f.name + "Wrapper", tuber.sheet(), M["wrapper%d" % k], turn, tuber.SHEET_LAY)], f.name)
+    o.location, o.rotation_euler = (x, y, low * 0.85 + salt_height(x, y)), (0, 0, b + math.pi / 2 + a)
+
+
+def hang_foods():
+    turn = Matrix.Rotation(math.pi / 2, 4, "X")
+    for page_name, names in food.PAGES.items():
+        foods = [food.FOODS[n]() for n in names]
+        page = foodkit.Page(page_name, foods).bake()
+        pics = (foodkit.to_image("T_" + page_name, page.colour), foodkit.to_image("T_%s_N" % page_name, page.normal, data=True),
+                foodkit.to_image("T_%s_M" % page_name, foodkit.half(page.mask), data=True))
+        for f in foods:
+            foodkit.stats(f)
+            was = bpy.data.objects.get(f.name)
+            if was:
+                bpy.data.objects.remove(was)
+            if f.name in bpy.data.materials:
+                bpy.data.materials[f.name].name = f.name + "Old"
+            # (what raw does to its colour, halved: a glTF's point colours stop at 1, and raw flesh is redder than it's cooked; the game
+            # doubles it (roasting/foodLook))
+            tint = f.me.color_attributes["Raw"].data
+            c = np.empty(len(tint) * 4, np.float32)
+            tint.foreach_get("color", c)
+            c = c.reshape(-1, 4)
+            c[:, :3] = np.clip(c[:, :3] * 0.5, 0, 1)
+            tint.foreach_set("color", c.ravel())
+            o = bpy.data.objects.new(f.name, f.me)
+            bpy.context.collection.objects.link(o)
+            f.me.materials.append(foodkit.material(f.name, *pics))
+            if f.name not in HANG:
+                set_down(o, f, turn)
+                continue
+            angle, along = HANG[f.name]
+            m, foot, tip = stick_frame(angle, along)
+            o.matrix_world = m
+            join([o, plain_stick(f.name + "Stick", foot, tip)], f.name)
+
+
+hang_foods()
 
 # =====================================================================
 # Group, preview scene, outputs
