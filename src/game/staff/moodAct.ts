@@ -136,8 +136,8 @@ export function roundAt(s: ActState, now: number): number {
   return t < 0 || left <= 0 ? 0 : (s.cutAt === s.at ? 1 : smooth(t / ROUND_IN)) * smooth(left / ROUND_OUT)
 }
 /** how far round from where they face whoever's watching is, as they go about at their act: `to` as it comes out this frame, by the way round nearest
- * the last frame's (`was`), so one with their back square to it keeps to the one shoulder, and past their back too, till the other's the better
- * (otherSide) */
+ * the last frame's (`was`), so one with their back square to it keeps to the one shoulder, and past their back too, till too much is missed of their face
+ * by it (`missedBy`) */
 export const offFrom = (to: number, was: number): number => was + Math.atan2(Math.sin(to - was), Math.cos(to - was))
 /** how far their head and the whole of them turn (radians, round to their left +) for one watching from `off` round from where they face: no further
  * than it takes to see their face; the head first, the rest of the way the whole of them, up to `spin`, and what's left of it over their shoulder.
@@ -157,13 +157,25 @@ const shortOf = (off: number, spin: number, m: ActMood) => {
   toSight(off, spin, m, LOOK)
   return Math.max(0, Math.abs(off) - TO_SIGHT.open) - Math.abs(LOOK.head) - Math.abs(LOOK.body)
 }
-/** whether they'd look round over the other shoulder at one gone past their back: their face seen so much the better by it (radians: one walking, their
- * head alone turned, 15 degrees past; one stood free, the whole of them following, only a good quarter of the way round past) */
-const SO_MUCH = 0.5
-export function otherSide(off: number, spin: number, m: ActMood): boolean {
+/** how much more of their face would be seen over the other shoulder, whoever's watching gone past their back (radians, 0 none: one stood free, the whole
+ * of them following, has it seen by the same one till they're 70 degrees past; one walking, their head alone turned, misses the more of it the further) */
+export function betterBy(off: number, spin: number, m: ActMood): number {
   const by = Math.abs(off)
-  return by > Math.PI && shortOf(by, spin, m) - shortOf(2 * Math.PI - by, spin, m) > SO_MUCH
+  return by > Math.PI ? Math.max(0, shortOf(by, spin, m) - shortOf(2 * Math.PI - by, spin, m)) : 0
 }
+/** what's been missed of it by now (radians x seconds), `s` more gone by: none as soon as the one they look over is as good again */
+export function missedBy(missed: number, off: number, spin: number, m: ActMood, s: number): number {
+  const by = betterBy(off, spin, m)
+  return by ? missed + by * s : 0
+}
+/** as much as this missed, they look round by the other: the more of it's lost the sooner (the back of their head to them, a third of a second; their
+ * profile, near enough one: on the way back to their place and turned to it, they've mostly got there by then, room for the whole of them to follow) */
+export const OTHER_MISSED = 0.9
+/** with as little of it left as this to go (s), and so much missed, they're back to the front and no further, their face seen the better by it: over the
+ * other one it'd be a glimpse, by the front, as it's over */
+export const OTHER_LEAST = 1.2
+export const FRONT_MISSED = 0.3
+export const frontBetter = (off: number, spin: number, m: ActMood) => 2 * Math.PI - Math.abs(off) < TO_SIGHT.open + shortOf(off, spin, m)
 /** the face at `now` (s): the last one said by then; null when nothing's acted out, or as it's all but over (their own again) */
 export function faceAt(s: ActState, now: number): ActFace | null {
   const m = s.mood, t = now - s.at

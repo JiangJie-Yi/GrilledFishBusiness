@@ -1,7 +1,7 @@
 import { afterEach, expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, EXAGGERATE, FACE_FORMS, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, beginAct, endAct, faceAt, holdOf, inS, newAct, offFrom, otherSide, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
+import { actS, beginAct, betterBy, endAct, faceAt, frontBetter, holdOf, inS, missedBy, newAct, offFrom, OTHER_MISSED, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
 
 afterEach(() => { Object.assign(EXAGGERATE, { all: 1, face: 1, body: 1, tint: 1, hold: 1 }) })
 
@@ -160,34 +160,46 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
       expect(left(2.4, 0, 'anger')).toBeLessThan(40)
     })
     and('邊演邊走，鏡頭從背後繞到另一邊：正背後附近不會左右換來換去，從另一邊肩膀看得清楚多了才改，走幾圈都不會越轉越多', () => {
-      for (const m of ACT_MOODS) for (const spin of [0, TO_SIGHT.seat, TO_SIGHT.stand]) {
-        let off = 0, swaps = 0
-        for (let i = 0; i <= 720; i++) {
-          const a = (i / 360) * 2 * Math.PI
+      for (const m of ACT_MOODS) for (const spin of [0, TO_SIGHT.seat, TO_SIGHT.stand]) for (const per of [4, 12]) {
+        // (once round them in `per` seconds, twice)
+        let off = 0, swaps = 0, missed = 0
+        for (let i = 0; i <= per * 60 * 2; i++) {
+          const a = (i / (per * 60)) * 2 * Math.PI
           off = offFrom(Math.atan2(Math.sin(a), Math.cos(a)), off)
-          if (otherSide(off, spin, m)) {
+          missed = missedBy(missed, off, spin, m, 1 / 60)
+          if (missed > OTHER_MISSED) {
             const was = left(off, spin, m)
             off -= Math.sign(off) * 2 * Math.PI
+            missed = 0
             swaps++
             // (over that one, not back again at once)
-            expect(otherSide(off, spin, m)).toBe(false)
-            expect(left(off, spin, m)).toBeLessThan(was + 1e-6)
+            expect(betterBy(off, spin, m)).toBe(0)
+            expect(left(off, spin, m)).toBeLessThan(was)
           }
-          // (no further than that short of being seen by the one they look over)
-          expect(left(off, spin, m)).toBeLessThan((TO_SIGHT.open * 180) / Math.PI + 35)
+          expect(Math.abs(off)).toBeLessThan(2 * Math.PI)
           expect(Math.cos(off)).toBeCloseTo(Math.cos(a), 6)
         }
         expect(swaps).toBe(2)
-        off = 3
-        for (let i = 0; i < 60; i++) { off = offFrom(i % 2 ? -3.1 : 3.1, off); expect(off).toBeGreaterThan(0); expect(otherSide(off, spin, m)).toBe(false) }
+        off = 3; missed = 0
+        for (let i = 0; i < 300; i++) { off = offFrom(i % 2 ? -3.1 : 3.1, off); missed = missedBy(missed, off, spin, m, 1 / 60); expect(off).toBeGreaterThan(0); expect(missed).toBeLessThan(0.01) }
       }
     })
     and('回到自己的位置轉個身，背後的鏡頭跑到另一邊 40 度：手上沒事的不換肩膀，身體多跟一點就看得到臉；在走路、做事的才換', () => {
       const off = (Math.PI * 220) / 180
-      expect(otherSide(off, TO_SIGHT.stand, 'joy')).toBe(false)
+      expect(betterBy(off, TO_SIGHT.stand, 'joy')).toBe(0)
       expect(left(off, TO_SIGHT.stand)).toBeLessThan(40)
-      expect(otherSide(off, 0, 'joy')).toBe(true)
-      expect(otherSide(-off, 0, 'joy')).toBe(true)
+      expect(betterBy(off, 0, 'joy')).toBeGreaterThan(0.8)
+      expect(betterBy(-off, 0, 'joy')).toBe(betterBy(off, 0, 'joy'))
+    })
+    and('在走路的，看不到的臉越多換得越快：只剩側臉的等快一秒（大多已經走回位置，不用換），後腦勺對著鏡頭的不到半秒', () => {
+      const wait = (deg: number) => OTHER_MISSED / betterBy((Math.PI * deg) / 180, 0, 'joy')
+      expect(wait(226)).toBeGreaterThan(0.7); expect(wait(226)).toBeLessThan(1)
+      expect(wait(290)).toBeLessThan(0.45); expect(wait(340)).toBeLessThan(0.33)
+    })
+    and('快演完了才看不到臉的：轉回前面看得比較清楚才轉回前面；鏡頭還在背後的照樣看過肩膀，不會變成後腦勺', () => {
+      const at = (deg: number, spin: number) => frontBetter((Math.PI * deg) / 180, spin, 'joy')
+      expect(at(226, 0)).toBe(false); expect(at(-226, 0)).toBe(false); expect(at(270, TO_SIGHT.stand)).toBe(false)
+      expect(at(300, 0)).toBe(true); expect(at(-300, 0)).toBe(true); expect(at(310, TO_SIGHT.stand)).toBe(true)
     })
     and('彈出來的時候已經轉好，收回時轉回原來的方向，沒有跳格', () => {
       for (const m of ACT_MOODS) {
