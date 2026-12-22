@@ -40,22 +40,22 @@ const RIGHT = { hold: 'right', zh: '右手', ja: '右手', en: 'Right hand' } as
 const at = (k: MotionName['at']) => CREW_MOTION_NAMES.filter((x) => x.at === k)
 export const CREW_RIG: Rig = {
   key: 'crew', first: 'turn', reach: REACH, eases: true, hands: { right: 'l', left: 'r' },
-  groups: [{ zh: '燒烤', ja: '焼き場', en: 'Grill', motions: at('fire') }, { zh: '廚房', ja: '厨房', en: 'Kitchen', motions: at('kitchen') }, { zh: '外場', ja: 'ホール', en: 'Floor', motions: at('floor') }, { zh: '平常', ja: 'ふだん', en: 'Any time', motions: at('any') }, { zh: '空檔', ja: '合間', en: 'Between jobs', motions: at('break') }],
+  groups: [{ zh: '燒烤', ja: '焼き場', en: 'Grill', motions: at('fire') }, { zh: '廚房', ja: '厨房', en: 'Kitchen', motions: at('kitchen') }, { zh: '外場', ja: 'ホール', en: 'Floor', motions: at('floor') }, { zh: '平常', ja: 'ふだん', en: 'Any time', motions: at('any') }, { zh: '空檔', ja: '合間', en: 'Breaks', motions: at('break') }],
   joints: [
     { hold: 'body', zh: '身體', ja: '体', en: 'Body', rows: [
-      { c: 'nod', zh: '前後傾', ja: '前後に傾く', en: 'Lean' }, { c: 'sway', zh: '左右搖', ja: '左右に揺れる', en: 'Sway' }, { c: 'turn', zh: '轉身', ja: '体を回す', en: 'Turn' }, { c: 'up', zh: '起伏', ja: '上下', en: 'Rise' },
-      { c: 'squash', zh: '壓扁', ja: 'つぶれる', en: 'Squash' }, { c: 'bend', zh: '彎腰', ja: '腰を曲げる', en: 'Bend' }, { c: 'twist', zh: '扭腰', ja: '腰をひねる', en: 'Twist' }] },
-    { hold: 'head', zh: '頭', ja: '頭', en: 'Head', rows: [{ c: 'hn', zh: '低頭抬頭', ja: 'うつむく', en: 'Nod' }, { c: 'ht', zh: '轉頭', ja: '振り向く', en: 'Turn' }, { c: 'hs', zh: '歪頭', ja: '首をかしげる', en: 'Tilt' }] },
+      { c: 'nod', zh: '前後傾', ja: '前後傾斜', en: 'Lean' }, { c: 'sway', zh: '左右搖', ja: '横揺れ', en: 'Sway' }, { c: 'turn', zh: '轉身', ja: '体を回す', en: 'Turn' }, { c: 'up', zh: '起伏', ja: '上下', en: 'Rise' },
+      { c: 'squash', zh: '壓扁', ja: 'つぶれる', en: 'Squash' }, { c: 'bend', zh: '彎腰', ja: '腰曲げ', en: 'Bend' }, { c: 'twist', zh: '扭腰', ja: '腰ひねり', en: 'Twist' }] },
+    { hold: 'head', zh: '頭', ja: '頭', en: 'Head', rows: [{ c: 'hn', zh: '低頭抬頭', ja: 'うなずき', en: 'Nod' }, { c: 'ht', zh: '轉頭', ja: '振り向く', en: 'Turn' }, { c: 'hs', zh: '歪頭', ja: '首かしげ', en: 'Tilt' }] },
     { ...LEFT, rows: HAND('r') }, { ...RIGHT, rows: HAND('l') }],
   of: (id) => motionOf(id as CrewMotionId), changed: (id) => motionChanged(id as CrewMotionId), set: (id, m, keep) => setMotion(id as CrewMotionId, m, keep), on: onMotions,
   fixed: () => false, timed: () => true,
 }
 
 const GUEST_NAMES: Record<MotionId, readonly [string, string, string]> = {
-  gassho: ['合掌開動', 'いただきます', 'Hands together'], cheers: ['乾杯', '乾杯', 'Cheers'], raise: ['舉手點菜', '手を挙げる', 'Hand up'], crane: ['探頭看廚房', '首を伸ばす', 'Crane over'], stretch: ['伸懶腰', '伸びをする', 'Stretch'],
+  gassho: ['合掌開動', 'いただきます', 'Give thanks'], cheers: ['乾杯', '乾杯', 'Cheers'], raise: ['舉手點菜', '手を挙げる', 'Hand up'], crane: ['探頭看廚房', '厨房をのぞく', 'Peek over'], stretch: ['伸懶腰', '伸びをする', 'Stretch'],
   bow: ['鞠躬', 'おじぎ', 'Bow'], wave: ['揮手再見', '手を振る', 'Wave'], nod: ['點頭', 'うなずく', 'Nod'],
   laugh: ['大笑', '大笑い', 'Laugh'], hooray: ['歡呼', 'バンザイ', 'Hooray'], pump: ['握拳叫好', 'ガッツポーズ', 'Fist pump'], groan: ['唉一聲', 'ため息', 'Groan'], jolt: ['被雷嚇到', '雷に驚く', 'Jolt'],
-  yawn: ['打呵欠', 'あくび', 'Yawn'], nodOff: ['打瞌睡', '舟を漕ぐ', 'Nod off'], nodDeep: ['睡著了', '眠り込む', 'Asleep'], startle: ['驚醒', '飛び起きる', 'Wake with a start'], comeTo: ['慢慢醒來', '目を覚ます', 'Come to'], nudgeR: ['推右邊的人', '右の人をつつく', 'Nudge right'], nudgeL: ['推左邊的人', '左の人をつつく', 'Nudge left'],
+  yawn: ['打呵欠', 'あくび', 'Yawn'], nodOff: ['打瞌睡', '舟を漕ぐ', 'Nod off'], nodDeep: ['睡著了', '眠り込む', 'Asleep'], startle: ['驚醒', '飛び起きる', 'Jolt awake'], comeTo: ['慢慢醒來', '目を覚ます', 'Come to'], nudgeR: ['推右邊的人', '右をつつく', 'Nudge right'], nudgeL: ['推左邊的人', '左をつつく', 'Nudge left'],
 }
 const some = (ids: readonly MotionId[]) => ids.filter((id) => MOTION_IDS.includes(id)).map((id) => ({ id, zh: GUEST_NAMES[id][0], ja: GUEST_NAMES[id][1], en: GUEST_NAMES[id][2] }))
 export const GUEST_RIG: Rig = {
@@ -63,8 +63,8 @@ export const GUEST_RIG: Rig = {
   groups: [{ zh: '用餐', ja: '食事', en: 'At table', motions: some(['gassho', 'cheers', 'raise', 'crane', 'stretch']) }, { zh: '招呼', ja: 'あいさつ', en: 'Greeting', motions: some(['bow', 'wave', 'nod']) },
     { zh: '情緒', ja: '気持ち', en: 'Feeling', motions: some(['laugh', 'hooray', 'pump', 'groan', 'jolt']) }, { zh: '想睡', ja: '眠い', en: 'Sleepy', motions: some(['yawn', 'nodOff', 'nodDeep', 'startle', 'comeTo', 'nudgeR', 'nudgeL']) }],
   joints: [
-    { hold: 'body', zh: '身體', ja: '体', en: 'Body', rows: [{ c: 'nod', zh: '前後傾', ja: '前後に傾く', en: 'Lean' }, { c: 'turn', zh: '轉身', ja: '体を回す', en: 'Turn' }, { c: 'up', zh: '起伏', ja: '上下', en: 'Rise' }] },
-    { hold: 'head', zh: '頭', ja: '頭', en: 'Head', rows: [{ c: 'bend', zh: '低頭抬頭', ja: 'うつむく', en: 'Nod' }, { c: 'twist', zh: '轉頭', ja: '振り向く', en: 'Turn' }] },
+    { hold: 'body', zh: '身體', ja: '体', en: 'Body', rows: [{ c: 'nod', zh: '前後傾', ja: '前後傾斜', en: 'Lean' }, { c: 'turn', zh: '轉身', ja: '体を回す', en: 'Turn' }, { c: 'up', zh: '起伏', ja: '上下', en: 'Rise' }] },
+    { hold: 'head', zh: '頭', ja: '頭', en: 'Head', rows: [{ c: 'bend', zh: '低頭抬頭', ja: 'うなずき', en: 'Nod' }, { c: 'twist', zh: '轉頭', ja: '振り向く', en: 'Turn' }] },
     { ...RIGHT, rows: HAND('r') }, { ...LEFT, rows: HAND('l') }],
   of: (id) => guestSheet(id as MotionId), changed: (id) => guestChanged(id as MotionId), set: (id, m, keep) => setGuestSheet(id as MotionId, m, keep), on: onGuestMotions,
   fixed: (id, h) => (h === 'right' || h === 'left') && handAsked(CLIPS[id as MotionId], h), timed: (id) => id !== 'gassho' && id !== 'cheers',
