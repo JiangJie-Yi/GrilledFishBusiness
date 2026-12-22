@@ -84,13 +84,16 @@ export default function App() {
   // (a phone: its card alone (PhoneClosed), the game going on unseen as it did; the shop's panels, buttons and boards laid out under the card
   // asked for every subset of the shop's lettering in both its weights, 2.3 MB of fonts, item 516)
   if (flatGrill) return <PhoneClosed lang={lang} />
+  // (item 1833: the window made as small as a phone's with the shop in it: the same card, over the shop (game/device's shopView))
+  const { covered } = devicePart
   return (
-    <div className={`app${menuFolded || (owner !== null && !opened[dish.id]) ? ' menu-folded' : ''}${toolsOpen ? ' tools-open' : ''}${ai ? ' is-open-shop' : ''}${owner !== null && !opened[dish.id] ? ' is-unopened' : ''}${!opened[dish.id] ? ' is-hushed' : ''}${spotOn && !opened[dish.id] ? ' is-spotlit' : ''}${flatGrill ? ' is-flatgrill' : ''}${editOn ? ' is-editing' : ''}${!!dish.roast && !editOn ? ' has-fridge' : ''}${office || fridgeOpen ? ' is-docked' : ''} hud-rows-${hudRows}`} ref={appRef}>
+    <div inert={covered} className={`app${menuFolded || (owner !== null && !opened[dish.id]) ? ' menu-folded' : ''}${toolsOpen ? ' tools-open' : ''}${ai ? ' is-open-shop' : ''}${owner !== null && !opened[dish.id] ? ' is-unopened' : ''}${!opened[dish.id] ? ' is-hushed' : ''}${spotOn && !opened[dish.id] ? ' is-spotlit' : ''}${flatGrill ? ' is-flatgrill' : ''}${editOn ? ' is-editing' : ''}${!!dish.roast && !editOn ? ' has-fridge' : ''}${office || fridgeOpen ? ' is-docked' : ''} hud-rows-${hudRows}`} ref={appRef}>
       <AppCanvas {...parts} />
       <AppStage key={`stage-${cur}`} {...parts} />
       <AppDialogs key={`dialogs-${cur}`} {...parts} />
       <AppHud key={`hud-${cur}`} {...parts} />
       <AppOverlays key={`overlays-${cur}`} {...parts} />
+      {covered && <PhoneClosed lang={lang} />}
     </div>
   )
 }

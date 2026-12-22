@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerSweepPose, floorWipePose, LEAN_WAIST, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { motionOf } from '@/scene/people/crewMotionStore'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
-import { CARRY_L, CARRY_R, mopPose } from '@/scene/people/cleanTools'
+import { carryHand, mopPose } from '@/scene/people/cleanTools'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold, layOwnerAct, layOwnerActing } from '@/shops/grill/staff/Boss'
@@ -472,7 +472,7 @@ function OwnerWalkerImpl() {
         continue
       }
       if (sweep === undefined) {
-        h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND.copy(h.upper ? CARRY_R : CARRY_L)))).sub(palm)
+        h.node.position.copy(parent.worldToLocal(o.localToWorld(carryHand(OWNER_HAND, h.upper, o.parent?.userData)))).sub(palm)
         if (!h.upper && !o.parent?.userData.broom) h.node.position.copy(base)
         continue
       }

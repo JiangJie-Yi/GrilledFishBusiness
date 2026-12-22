@@ -55,3 +55,12 @@ export function gpuTier(d: DeviceInfo): GpuTier {
   if ((d.mem ?? 8) <= 4) return 'medium'
   return 'high'
 }
+
+/**
+ * (item 1833) Where the first visit starts in the frame pacer's steps (game/system/framePace), before anything's been seen of how the machine
+ * runs: a laptop's own graphics held to an even 30 a second at one canvas pixel per screen pixel from the first frame (2), and let go of
+ * that once it's shown it has room (the pacer tries after half a minute), not the best first and stuttering down to it. Any other as it was,
+ * the best (0). From the second visit on it's where it settled the last time.
+ */
+export const firstPace = (d: Pick<DeviceInfo, 'gpu' | 'touch'>): 0 | 2 =>
+  (!d.touch && !SOFTWARE.test(d.gpu) && !STRONG_BUILT_IN.test(d.gpu) && (OLD_BUILT_IN.test(d.gpu) || BUILT_IN.test(d.gpu)) ? 2 : 0)

@@ -57,7 +57,8 @@ import { guestLabel, kindOf } from '@/data/guests'
 import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST, GRIP_SIDE } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { abandoned, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
-import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
+import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
+import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
 import { GAZE, HEARING, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { crewBreath, crewPace, crewWord, ECHO_BEAT, echoAfter, guestBreath, guestPace, typedMs } from '@/game/world/speechPace'
@@ -120,7 +121,7 @@ import { SET_DOWN, SET_UP, setAt, setAwayAt, setDown, setJob, setLen, setLoadInd
   type SettingOff } from '@/game/service/barSet'
 import { CLOTH_WASH, CLOTH_WASH_S, HOOK_BEAT, WAIST_BEAT, WAIST_S, clothAny, clothLift, clothNeed, clothOf, clothPick, clothRoll, clothWashed, clothWet, clothsHeld, hookAt, hookLen, newHookAt,
   ragTurn, waistMoved, waistReach, type ClothNeed, type Rag } from '@/game/service/barCloth'
-import { CLOTHS, CLOTH_HOOKS, drawRack, heldOf } from './guestbar/cloths'
+import { CLOTHS, CLOTH_HOOKS, HOOKS, drawRack, heldOf } from './guestbar/cloths'
 import { foldEase, foldQuarter, gripOf, paperFrame, quarterMid } from './guestbar/paperFold'
 import { PAPER_BALL_GEO, BALL_NONE, BALL_R, BALL_TURN, BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S, TOSS_S, ballOnTray, ballSqueeze, inkBalls } from './guestbar/paperBall'
 import { CRATE, CRATE_FULL, takeFromCrate } from '@/shops/grill/decor/Decor'
@@ -184,7 +185,7 @@ import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
-import { backAlong, ownerRound } from './bar'
+import { backAlong, ownerRound, rightTo } from './bar'
 import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
@@ -1926,7 +1927,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * from before the doorway toward the aisles' corner (`aisle`: come to along the aisle, slantwise in from there and out to it, clear of the
    * stock keeper's own way out to his spot on the aisle the doorway's other side), before the doorway (`out`) and in it (`mid`) as his way
    * through is, and in through it toward the far end on the lane's middle (`inside`: its 0.52 between the wall and the cartons at their
-   * nearest); which way's in (for the noren)
+   * nearest); which way's in (for the noren). Item 1820: the ways they face in there: to the stock along its back wall (`stock`), to its far end
+   * (`far`), and from that round to the fridges' side, away from the stock, as far as their hand wants it going to their waist (`off`: HOOKS.turn)
    */
   const storeLane = useMemo(() => {
     const s1 = seats.find((st) => st.counter === 1)
@@ -1935,7 +1937,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const lay = s1.aisle.clone().sub(c1.at).dot(c1.lay) / c1.lay.lengthSq()
     const aisle = c1.at.clone().addScaledVector(c1.along, store.mid + LANE_ASIDE).addScaledVector(c1.lay, lay).setY(y)
     const out = store.at(store.mid, -0.42).setY(y), mid = store.at(store.mid, 0.1).setY(y), inside = store.at(store.mid + 0.32, LANE_MID).setY(y)
-    return { aisle, out, mid, inside, in: inside.clone().sub(out).setY(0).normalize() }
+    const end = store.at(store.room[1], 0.1), stock = Math.atan2(mid.x - out.x, mid.z - out.z), far = Math.atan2(end.x - mid.x, end.z - mid.z)
+    return { aisle, out, mid, inside, in: inside.clone().sub(out).setY(0).normalize(), stock, far, off: far - Math.sign(Math.sin(stock - far)) * HOOKS.turn }
   }, [store, seats, counters])
   /** (item 1299) where a drink off the floor with no room for it in a fridge is put away in the stock room: on the lane's middle a step on
    * toward the stock along its back wall (`stand`; item 1820: the beer crates 0.31 on from the lane's middle there, the bottles standing
@@ -1947,12 +1950,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return { stand, dir, face: stand.clone().add(dir) }
   }, [storeLane])
   /** (item 1820) in the stock room, not on the floor's map (tuckOf), its lane one body wide: whether they're in there, their hands drawn in as they
-   * go along it; and how much the lane's stock is beside them (0 .. 1: not by the doorway, nor at its far end), the pan held before them */
+   * go along it; and how much the lane's stock is beside them (0 .. 1: not by the doorway), the long things held before them */
   const inStore = (p: THREE.Vector3) => {
     if (!store || !storeLane) return -1
     const c1 = counters[1], x = p.x - c1.at.x, z = p.z - c1.at.z, along = (x * c1.along.x + z * c1.along.z) / c1.along.lengthSq()
     if (along < store.room[0] || along > store.room[1] || farOf(c1) - (x * c1.lay.x + z * c1.lay.z) / c1.lay.lengthSq() < 0.15) return -1
-    return THREE.MathUtils.smoothstep(along, store.mid + 0.36, store.mid + 0.62) * (1 - THREE.MathUtils.smoothstep(along, store.room[1] - 0.72, store.room[1] - 0.57))
+    return THREE.MathUtils.smoothstep(along, store.mid + 0.36, store.mid + 0.62)
   }
   /** (item 1299) the crate (or carton) before them at the stow spot, as it stands now (STOW_FIT: they're moved in the editor): its front wall's
    * top, how far before them, and what's in it under a point just in over it (its floor, or what stands in it; a closed carton's top). Looked
@@ -2127,6 +2130,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     sipDrop?: { from: THREE.Vector3; to: THREE.Vector3; q: THREE.Quaternion; axis: THREE.Vector3; t: number }; sipLanded?: boolean
     /** their tray put down for an errand (TRAY_ERRANDS), till they're back at their place (item 249) */
     trayDown?: boolean
+    /** (item 1820) how far the long things are held up as they are in the stock room (0 .. 1, before it's eased) */
+    toolsUp?: number
     /** (item 1595) taking a single bowl out in their hands, not on the tray (game/service/obon's carriedBy): decided as they set off with it
      * (or go for it), kept till it's set down (a two customers' tray down to one bowl after the first's stays a tray) */
     byHand?: boolean
@@ -4659,16 +4664,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * server hired), it's simply his to wash as a server's chore from then; out on another errand, he goes once he's back.
    */
   const bossWash = useRef<{ phase: 'go' | 'wash' | 'back'; path: THREE.Vector3[]; len: number; t: number; pos: THREE.Vector3; yaw: number
-    /** sent by the player (item 166): every dirty plate washed, a plate's worth of the liquid each, not only the counter's stack; and where he
-     * came from, to go back to */
-    manual?: boolean; home?: THREE.Vector3
+    /** sent by the player (item 166): every dirty plate washed, a plate's worth of the liquid each, not only the counter's stack */
+    manual?: boolean
     /** washing (item 174): the sponge being taken up (`grab`), a plate being washed (`plate`), the sponge put back (`stow`); the plate in hand:
      * how dirty, its pattern, how it lay turned on the stack and where it was taken from; the left hand where the last plate left it (the bar's
      * frame); the way he faces the basin; the beats' sounds made */
     sub?: 'grab' | 'plate' | 'stow'; dirt?: number; design?: number; spin?: number; inHand?: boolean; from?: THREE.Vector3; fromL?: THREE.Vector3
     base?: number; sounds?: number
-    /** (item 1386) back at his place: how long he's been turning there to the way his own figure faces (s) */
-    homeTurn?: number
+    /** (item 1386) back at his place: how long he's been turning there to the way his own figure faces (s); item 1836: how many times he's gone on from
+     * there to it, moved meanwhile */
+    homeTurn?: number; again?: number
     /** whether the plate in hand's washed with the liquid (item 217: without, scrubbed longer and no suds) */
     soapy?: boolean
     /** the plate in hand's kind (item 228) */
@@ -4680,7 +4685,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** where the owner is just now, in the bar's frame: his own figure's place (at the fire while the shop's shut, along the aisle while it's
    * open), so he walks off from where he's seen and comes back there */
   const bossNow = () => {
-    const b = scene.getObjectByName('BossFollow'), f = frame.current
+    // (item 1836: the one kept, as bossYaw's, looked for again once it's been put in the scene afresh: home from his rice asks for it all the way)
+    if (!bossMover.current?.parent) bossMover.current = scene.getObjectByName('BossFollow') ?? null
+    const b = bossMover.current, f = frame.current
     return b && f ? f.worldToLocal(b.getWorldPosition(new THREE.Vector3())).setY(0) : ownerAt()
   }
   /** (item 1386) his way from `from` out in the room (the bar's frame) in through the nearer of the bar's gates to his place, as he walks
@@ -4702,10 +4709,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const lead = inKitchenAt(from) ? null : intoKitchen(from)
     return lead ? [...lead.slice(0, -1), ...kitchenRoute(lead[lead.length - 1], to)] : kitchenRoute(from, to)
   }
-  /** off back to where he came from (item 1386: out to him in the room the way he came in, not across the kitchen's map to there) */
+  /** off home from it (item 1386): out to him in the room the way he came in (errandWay), not across the kitchen's map to there. Item 1836: to where his
+   * own figure stands now, not where he set out from (asked on his run home, that one had gone on without him), and right to it: the way stopped at
+   * the notch's mouth, and he was shown at his place 0.4 further on the next frame, just before his hand went up to the hood's cord */
   const errandHome = (b: BossErrand) => {
-    const home = b.home ?? ownerAt(), lead = inKitchenAt(home) ? null : intoKitchen(home)
-    b.path = lead ? [...kitchenRoute(b.pos, lead[lead.length - 1]).slice(0, -1), ...[...lead].reverse()] : kitchenRoute(b.pos, home)
+    const home = bossNow(), lead = inKitchenAt(home) ? null : intoKitchen(home)
+    b.path = lead ? [...kitchenRoute(b.pos, lead[lead.length - 1]).slice(0, -1), ...[...lead].reverse()] : rightTo(kitchenRoute(b.pos, home), home)
     b.len = pathLength(b.path)
     b.t = 0
   }
@@ -4722,7 +4731,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (!back) return true
     // (item 1386: there again, turned to the way his own figure faces before he's let go to it, as from the drink trip (the waiters'
     // homeTurn): shown at once turned another way, through his own eyes the view swung 95 degrees in 0.2 s); HOME_TURN_MOST at most
-    const settle = bossYaw()
+    const settle = bossYaw(), at = bossNow()
+    // (item 1836: moved since (gone home itself from where he was asked, or out of the research view's way): on to it first)
+    if ((b.again ?? 0) < 3 && Math.hypot(at.x - b.pos.x, at.z - b.pos.z) > 0.05 && inKitchenAt(b.pos) && inKitchenAt(at)) {
+      b.again = (b.again ?? 0) + 1
+      errandHome(b)
+      return false
+    }
     if (settle === null || (b.homeTurn ?? 0) >= HOME_TURN_MOST || Math.abs(Math.atan2(Math.sin(settle - b.yaw), Math.cos(settle - b.yaw))) <= 0.06) return true
     b.yaw = turnSmooth(b.yaw, settle, step)
     b.homeTurn = (b.homeTurn ?? 0) + step
@@ -5376,7 +5391,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (ownerFree('wash') && !bossAway() && !HOOD_DUTY.wait) {
         HAND_WASH.ask = null
         const from = bossNow(), path = errandWay(from, washSpot())
-        bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW, manual: true, home: from }
+        // (item 1836: turned as he stood, as for the floor's jobs (item 1386): on his phone, his back to the fire, he was turned round to it in a frame)
+        bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: bossYaw() ?? OWNER_YAW, manual: true }
         ownerAway('wash', true)
         STAFF_SAY.say('owner', HAND_WASH_LINES.start)
       }
@@ -5391,7 +5407,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else {
         // (from where he's drawn and back there, as when the player asks him (item 1057: from his place, he jumped there from where he stood))
         const from = bossNow(), path = errandWay(from, washSpot())
-        bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW, home: from }
+        bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: bossYaw() ?? OWNER_YAW }
         ownerAway('wash', true)
       }
     }
@@ -5447,10 +5463,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (what's on the fire and in his hands seen to first, nothing more put on it meanwhile (hold))
       if (!job.hold || job.by !== null || CHEF_CARRY.key !== null || CHEF_TURN.key !== null || (open && OWNER_GRILL.over > 0)) return
       takeFromCrate()
-      const from = bossNow(), path = errandWay(from, coalBay)
+      const from = bossNow(), path = rightTo(errandWay(from, coalBay), coalBay)
       // (the last step into the bay itself: a way ends on the clear floor before it)
-      if (path.length && path[path.length - 1].distanceTo(coalBay) > 0.02) path.push(coalBay.clone())
-      b = bossCoal.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: bossYaw() ?? OWNER_YAW, home: from }
+      b = bossCoal.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: bossYaw() ?? OWNER_YAW }
       ownerAway('coal', true)
     }
     job.ableAt = SEEN.ms
@@ -5479,7 +5494,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (!o) return
     o.visible = true
     // (by the bay, let into it as the third cook is (roasting/hearthGuard put him out of the table there))
-    FIGURES.set(o, b.pos.distanceToSquared(coalBay) < b.pos.distanceToSquared(b.home ?? coalBay) ? 'sous' : 'owner')
+    FIGURES.set(o, b.pos.distanceToSquared(coalBay) < b.pos.distanceToSquared(bossNow()) ? 'sous' : 'owner')
     errandStand(b, o, step)
     o.userData.scrub = o.userData.washHands = undefined
     poseCoal('owner', o, dt, drawnCentre)
@@ -7800,10 +7815,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       FIRE_TEND.tender = open && !!keeper
       CRATE.tended = FIRE_TEND.tender
       if (!open && bayTaken) COAL_ROUND.ableAt = SEEN.ms
-      const home = () => (plater ? inBar(`crew-${plater.id}`, ownerAt()) : ownerAt()).setY(0)
+      // (item 1836: the owner's to where his own figure stands, as from the floor's jobs (item 1386): home from his rice to his serving place, out on the
+      // aisle, he was shown at the fire, 1.4 off, the next frame; and turned as it stands, setting off and back)
+      const home = () => (plater ? inBar(`crew-${plater.id}`, ownerAt()) : bossNow()).setY(0)
       /** which way the one at their place faces, in the bar's frame (null: no one there to match) */
       const yawOfCrew = () => {
-        const o = plater ? markOf(`crew-${plater.id}`) : null, f = frame.current
+        if (!plater) return bossYaw()
+        const o = markOf(`crew-${plater.id}`), f = frame.current
         if (!o || !f) return null
         const q = f.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(o.getWorldQuaternion(new THREE.Quaternion()))
         const z = new THREE.Vector3(0, 0, 1).applyQuaternion(q)
@@ -11321,6 +11339,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (w.phase === 'mopTake') {
         if (MOP_KIT.out && !w.mop) w.t = 0
         else if (w.t >= KIT_GRAB && !w.mop) { MOP_KIT.out = true; w.mop = true }
+        // (item 1820: square to the lane again as it comes up out of its bucket, before they turn round to go: from the corner beside the cartons they
+        // turned with it past them)
+        if (w.mop && storeLane) w.yaw = storeLane.far
         if (w.t >= KIT_TAKE_S) mopOut()
       }
       // (out to the drink spilt where the glass was: facing it, mopped over in a figure eight till it's dry (floorCare's mopStroke), the boards
@@ -11372,6 +11393,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       else if (w.phase === 'mopPut') {
         if (w.t >= KIT_SET && w.mop) { MOP_KIT.out = false; w.mop = false }
+        if (!w.mop && storeLane) w.yaw = storeLane.far
         if (w.t >= KIT_PUT_S) {
           MOP_KIT.out = false
           MOP_KIT.by = null
@@ -12137,6 +12159,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (h.hung && l[hang].by === wi) l[hang].by = -1
         // (in their right hand from then, hung from it; back at their waist as the hand comes back)
         if (h.took && l[take].by < 0) { l[take].by = wi; w.rag = { out: true, t: WAIST_S, flat: 0, soak: 0, roll: 0 } }
+        // (item 1820: turning to go as it does, their back to the cartons as the hand goes round their side to their waist)
+        if (h.to === 3 && storeLane) w.yaw = storeLane.off
         if (w.t >= hookLen(hang >= 0, take >= 0)) clothLeave()
       }
       // (item 1693: behind a stool left out or turned: hold of it, drawn toward them a little, pushed in under the bar and squared; they step in
@@ -12544,7 +12568,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1392: the way they face eased now, before anything's put where their tray is: eased only as their figure was placed at the end of
       // the frame, what was on the tray was laid a frame's turn behind the tray drawn, 3 cm off it at its middle in a quick turn)
       // (item 1555: turned side on squeezing past someone with their tray held, the tray and all (guestbar/passSqueeze's passTurn))
-      if (!w.out) w.look = turnSmooth(w.look ?? w.yaw, w.yaw + passTurn(waiterObjs.current[wi]), step)
+      // (item 1820: along the stock room's lane right round by the fridges' side, not past the stock with what's in their hands: turnClear)
+      if (!w.out) {
+        const cur = w.look ?? w.yaw, want = w.yaw + passTurn(waiterObjs.current[wi])
+        w.look = storeLane && inStore(w.pos) >= 0 ? turnClear(cur, want, storeLane.stock, step) : turnSmooth(cur, want, step)
+      }
       // (item 1406: clearing a place, their tray put down on the bar beside it as they come up to it and taken up again as they leave: lifted over
       // its top before it's near its edge, out to its spot over the last of the way (barWipe's PUT, by how far they are from where they stand).
       // It was put by as they cleared it, what was on it in the air before them)
@@ -12863,8 +12891,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // and back), the pan tipped over the can, both put down on the floor beside them while they wipe it after sweeping (StaffFigure's
       // poseSweepSet, the owner's SweepBroom))
       if (o) {
-        o.userData.broomLay = w.phase === 'kitTake' ? 1 - kitEase((w.t - KIT_GRAB - 0.05) / 0.45) : w.phase === 'kitPut' ? kitEase((w.t - 0.1) / 0.42) : undefined
-        o.userData.panTip = w.phase === 'kitDump' ? (w.t < KIT_TIP_HOLD ? kitEase((w.t - 0.3) / 0.25) : 1 - kitEase((w.t - KIT_TIP_HOLD) / 0.3)) : undefined
+        // (item 1820: turned round out from the wall, not at it: the pan's front swung 13 cm into it as it was taken off and put back)
+        o.userData.broomLay = w.phase === 'kitTake' ? 1 - kitEase((w.t - KIT_GRAB - 0.15) / 0.4) : w.phase === 'kitPut' ? kitEase(w.t / 0.3) : undefined
+        // (item 1820: tipped as it's held out over the can: level all the way there, its front was in the wall behind the can)
+        o.userData.panTip = w.phase === 'kitDump' ? (w.t < KIT_TIP_HOLD ? kitEase((w.t - 0.05) / 0.3) : 1 - kitEase((w.t - KIT_TIP_HOLD) / 0.3)) : undefined
         o.userData.broomDown = w.phase === 'wipeFloor' && w.kit !== undefined ? true : undefined
       }
       // (item 1407: the floor's cloth: in the right hand off its hook, laid over the back of the pan as the set's taken up; off it to wipe the floor, flat under
@@ -12957,7 +12987,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (o) o.userData.trayHeld = w.phase === 'toss' || TRAY_HELD.has(w.phase) || loadT(w) !== null || !!w.put || undefined
       // (item 676: a hand up against something as they go by it drawn in to their side (StaffFigure))
       // (item 1820: and both along the stock room's lane)
-      if (o) { const lane = inStore(w.pos), [tl, tr] = lane < 0 ? tuckOf(o) : TUCK_BOTH; o.userData.tuckL = tl; o.userData.tuckR = tr; o.userData.narrow = Math.max(0, lane) }
+      // (and the long things held up before them, over the plinth beside the lane and what stands at its far end, from before the doorway till they're out)
+      if (o) {
+        const lane = inStore(w.pos), [tl, tr] = lane < 0 ? tuckOf(o) : TUCK_BOTH, up = (!!w.broom || !!w.mop) && (lane >= 0 || w.phase === 'kitIn')
+        o.userData.tuckL = tl; o.userData.tuckR = tr; o.userData.narrow = Math.max(0, lane)
+        w.toolsUp = Math.min(1, Math.max(0, (w.toolsUp ?? 0) + ((up ? 1 : -1) * step) / TOOLS_UP_S))
+        o.userData.toolsUp = kitEase(w.toolsUp)
+      }
       // (washing up at the sink, by hand or into the washer: the scrubbing motion (StaffFigure's scrub))
       // (and the skewers washed in the basin too (item 675: their hands were held before them at the tray's height, in the sink's cabinet))
       // (item 1407: their cloth rubbed there, slower, and wrung out; the hands at their sides till the right has it out of their waist: up over the basin first,
@@ -13288,10 +13324,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         return true
       }
       /** (item 1304) both hands at the sweeping things (the world's): on the set's pan's grip and broom's handle where it stands (taken up, put
-       * back), or the left out over the can's mouth and the right at their side where it hangs, the broom from it (emptying the pan) */
+       * back), or the left out over the can's mouth and the right before them with the broom (emptying the pan) */
       const kitHands = () => {
         const f = frame.current, k = w.kit
         if (!f || k === undefined || wi >= KIT_HANDS.length || !SWEEP_KIT.ready) return false
+        // (item 1820: back before them with the set as soon as they've hold of it, and out to the stand with it only once it's laid together again; let
+        // go of a moment before they turn to go: still out to the stand, their hands were swept through what stands beside the lane; kept there for
+        // the floor's cloth, hung up from them after)
+        if (w.phase === 'kitTake' ? w.t > KIT_OFF : w.phase === 'kitPut' && (w.t < KIT_ON || (w.t > KIT_SET && clothOf(CLOTHS.list, wi, 'floor') < 0))) return false
         const KH = KIT_HANDS[wi]
         if (w.phase !== 'kitDump') {
           KH.left.copy(SWEEP_KIT.grip[k])
@@ -13301,14 +13341,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (e > 0) { KH.left.lerp(ownPoint(HAND_DOWN.L, HOOK_V), e); KH.right.lerp(CLOTH_HOOKS.at[w.take!], e) }
           return true
         }
+        // (item 1820: the broom held before them in the right as they came with it: let down to their side, it stood 10 cm down in the floor; and
+        // the pan brought back before them as it's levelled: level over the can, its front was in the wall behind it)
+        const off = kitEase((w.t - KIT_TIP_HOLD) / 0.3)
         KH.left.copy(SWEEP_KIT.mouth)
-        ownPoint(HAND_DOWN.R, KH.right)
+        if (off > 0) KH.left.lerp(ownPoint(carryHand(HOOK_V, false, KIT_HELD), KIT_V), off)
+        ownPoint(carryHand(HOOK_V, true, KIT_HELD), KH.right)
         return true
       }
       /** (item 1710) both hands at the mop's bucket (the world's): the right on its handle where it stands in the wringer (taken out, stood back),
        * the left at their side; wringing it, the right on the handle over the wringer, the left on the lever's grip, down as far as it's pressed */
       const mopHands = () => {
         if (!frame.current || wi >= KIT_HANDS.length || !MOP_KIT.ready) return false
+        // (item 1820: let go of its bucket a moment before they turn to go, as the sets' stand)
+        if (w.phase === 'mopTake' ? w.t > KIT_OFF : w.phase === 'mopPut' && w.t > KIT_SET) return false
         const KH = KIT_HANDS[wi]
         if (w.phase === 'wring') {
           const wr = wringAt(w.t)
@@ -15347,8 +15393,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 const BOSS_FACE = new THREE.Vector3(), BOSS_FACE0 = new THREE.Vector3(), HOME_TURN_MOST = 1.2
 const BACK_DIR = new THREE.Vector3()
 /** where the owner is on an errand of his own in the kitchen (bossWash, bossCoal; the bar's frame): his way and how long he's been on it (s), where
- * he is and faces, where he came from to go back to, how long he's been turning there to the way his own figure faces (s) */
-type BossErrand = { path: THREE.Vector3[]; len: number; t: number; pos: THREE.Vector3; yaw: number; home?: THREE.Vector3; homeTurn?: number }
+ * he is and faces; back at his place, how long he's been turning there to the way his own figure faces (s), how many times he's gone on from there to it,
+ * moved meanwhile */
+type BossErrand = { path: THREE.Vector3[]; len: number; t: number; pos: THREE.Vector3; yaw: number; homeTurn?: number; again?: number }
 /** (item 1832) scratch: the feet of whoever's at the irons; how long they wait for them, in use, before they go back (s); how long after the doors
  * open the plater waits to hear whether the fire wants anything before they begin on the day's other work (ms) */
 const COAL_FEET = new THREE.Vector3(), IRONS_WAIT = 4, FIRE_LOOK_MS = 3000
@@ -15368,11 +15415,15 @@ const LANE_ASIDE = 0.5, LANE_MID = 0.46
 const LANE_NEAR = 0.7
 /**
  * (item 1304) the sweeping things' beats (their pace's seconds): the set taken up off the stand once both hands are on it (their reach there,
- * StaffFigure's REACH_S, done), and off with it; the pan tipped over the can (the shards heard going in), held there, level again, done; the
- * set let go of on the stand, and off from it; how long at the most they stand before the doorway for the stock keeper to step aside (the
- * chore he's at finished first, a case carried out to a fridge and the walk back: no more than a safety)
+ * StaffFigure's REACH_S, done), brought back before them from then (KIT_OFF), and off with it; the pan tipped over the can (the shards heard
+ * going in), held there, level again, done; out to the stand with the set (KIT_ON), let go of on it, and off from it; how long at the most
+ * they stand before the doorway for the stock keeper to step aside (the chore he's at finished first, a case carried out to a fridge and the
+ * walk back: no more than a safety)
  */
-const KIT_GRAB = 0.45, KIT_TAKE_S = 1.05, KIT_TIP_AT = 0.5, KIT_TIP_HOLD = 0.95, KIT_DUMP_S = 1.4, KIT_SET = 0.62, KIT_PUT_S = 0.9, KIT_WAIT_MOST = 90
+const KIT_GRAB = 0.45, KIT_OFF = 0.55, KIT_TAKE_S = 1.05, KIT_ON = 0.2, KIT_TIP_AT = 0.5, KIT_TIP_HOLD = 0.95, KIT_DUMP_S = 1.4, KIT_SET = 0.62, KIT_PUT_S = 0.9, KIT_WAIT_MOST = 90
+/** (item 1820) how long the long things take to be up as they're carried into the stock room, and down again (s); how they're held there (cleanTools'
+ * carryHand); scratch */
+const TOOLS_UP_S = 0.2, KIT_HELD = { narrow: 1, toolsUp: 1 }, KIT_V = new THREE.Vector3()
 /** (item 1304) the phases of a trip to the sweeping things and back that hold the stock room's lane */
 const KIT_LANE = new Set<string>(['kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitDump', 'kitPut', 'strayStowWait', 'strayStowIn', 'strayStow',
   // (item 1710: at the mop's bucket)

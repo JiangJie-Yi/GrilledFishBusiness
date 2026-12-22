@@ -75,6 +75,8 @@ const STOCK_CARRY = 8
 const JUG_STAND = 0.36, JUG_IN = 0.5
 /** (item 1810) the stock room's rack's his to take from within this of his place (his parent's units), its bottle's middle from him */
 const RACK_REACH = 1.1
+/** (item 1820) how long after he's let go of the empty on the rack he turns away from it (s): his hands back at his sides (StaffFigure's REACH_S) */
+const RACK_LET = 0.28
 /** (where a bottle's set down, for its sound: the world's; his hands at a bottle's sides as he carries it, his frame) */
 const JUG_AT = new THREE.Vector3(), HUG_HANDS = { left: [0, 0, 0] as Out3, right: [0, 0, 0] as Out3 }
 /** (item 1218) at the fridge's open back, a beat before the first of the drinks in his arms goes in */
@@ -2414,7 +2416,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           const now = j.stow * all, t = rackBackAt(j.stow)
           rackStand(s.pos, t)
           if (now < RACK_TURN) s.pos.lerp(j.rack.from, 1 - ease(now / RACK_TURN))
-          s.yaw = t < RACK_STEP ? s.face : j.rack.yaw
+          // (item 1820: his hands back to him before he turns away: turning as he let go, they went through the necks beside it)
+          s.yaw = t < RACK_STEP - RACK_LET ? s.face : j.rack.yaw
           s.turnNow = now > RACK_TURN && t >= RACK_STEP
           waits = t >= RACK_STEP && (t < RACK_HELD || t >= RACK_DRAWN)
           if (tWas >= RACK_HELD && t < RACK_HELD) { WATER_JUG.empties++; if (WATER_JUG.rack) jugSetSound(WATER_JUG.rack.getWorldPosition(JUG_AT), false) }

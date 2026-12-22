@@ -129,6 +129,14 @@ export const turnEase = (cur: number, want: number, dt: number, rate = 10) => {
 export const turnToward = (cur: number, want: number, dt: number) => turnEase(cur, want, dt)
 /** a turn as it's shown (item 183, the owner's: "the staff are far too stiff"): the same as turnToward now (turnEase) */
 export const turnSmooth = turnToward
+/** (item 1820) the same beside something close by them (`shut`: the way they'd face it), as along the stock room's lane, one body wide: turning right
+ * round past it, the short way or not, they go round the other way, and what they hold out before them isn't swept through it. Turned to it, or from
+ * facing it (within SHUT_BY of it), the short way as ever */
+const SHUT_BY = 0.45
+export const turnClear = (cur: number, want: number, shut: number, dt: number) => {
+  const d = Math.atan2(Math.sin(want - cur), Math.cos(want - cur)), s = Math.atan2(Math.sin(shut - cur), Math.cos(shut - cur))
+  return d * s <= 0 || Math.abs(s) < SHUT_BY || Math.abs(d) < Math.abs(s) + SHUT_BY ? turnEase(cur, want, dt) : cur - Math.sign(d) * TURN_RATE * dt
+}
 
 /** (item 1393) the last of them to set off in through the front door, and when; how near it (the world's) one's at it (shopState's staffAtDoor) */
 const LAST_IN = { tr: null as Trip | null, at: 0 }, DOOR_NEAR = 2.2
