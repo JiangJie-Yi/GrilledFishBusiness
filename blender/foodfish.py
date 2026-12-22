@@ -74,7 +74,8 @@ class Fish:
 
     def __init__(self, name, length, height, thick, top, under, wide, tail=(0.15, 0.10, 0.45), root=0.032, wave=0.014, eye=(0.105, 0.2, 0.019), gill=0.245,
                  mouth=(0.075, -0.3), scale=0.013, scale_h=0.0008, cuts=(), rings=None, fins=(), skin=None, pectoral=(0.27, -0.3, 0.1, 0.05, 18),
-                 snout=0.085, scutes=None, blister=52, seed=None, side=SIDE, tail_at=(2, 0.42), raw=(0.84, 0.95, 1.08), salt=0.72, char=0.0):
+                 snout=0.085, scutes=None, blister=52, seed=None, side=SIDE, tail_at=(2, 0.42), raw=(0.84, 0.95, 1.08), salt=0.72, char=0.0,
+                 bars=None, blistered=1.0, cool=0.0):
         self.__dict__.update(locals())
         self.sd = crc(name) if seed is None else seed
         self.Lb = length - tail[0] * 0.9
@@ -123,6 +124,17 @@ class Fish:
         al = (x * math.cos(a) + z * math.sin(a)) / (long / 2)
         ac = -x * math.sin(a) + z * math.cos(a) - 0.006 * (1 - al * al)
         return al, ac / np.maximum(wide / 2 * np.sqrt(np.clip(1 - al * al, 0, 1)), 1e-4), ac
+
+    def bar(self, p, w, k):
+        """seared across in bars where it lay on the iron (焼き目), each a little crooked and broken where its skin stood off it: how much of one
+        each point is"""
+        pitch, wide, tilt = self.bars
+        a = math.radians(tilt)
+        x, z = p[..., 0] - self.x0, p[..., 2] - self.zc(p[..., 0])
+        s = (x * math.sin(a) - z * math.cos(a)) / pitch + 0.3 * (fbm(p, 8, self.sd + 91, 2) - 0.5)
+        half = wide / 2 * (0.5 + 1.0 * fbm(p, 32, self.sd + 92, 3))
+        here = smooth(1.3, 0.65, np.abs(s - np.floor(s) - 0.5) * pitch / half)
+        return here * smooth(0.28, 0.44, fbm(p, 15, self.sd + 93, 3)) * smooth(1.0, 0.8, np.abs(k)) * smooth(self.gill + 0.03, self.gill + 0.07, w) * smooth(0.97, 0.9, w)
 
     def pec(self, p):
         """the fin at its breast, laid back flat on its side: how far out along it (0 its root .. 1 its tip) and across (-1..1)"""
@@ -176,7 +188,9 @@ class Fish:
         h = h * (1 - fin * 0.7) + fin * (0.0062 + 0.0012 * np.cos(ac * 13) * smooth(0.05, 0.4, al))
         # the skin drawn up in little blisters where the fire's caught it
         d1, _, who = cells(p, self.blister, q.seed + 3)
-        h += 0.0016 * smooth(0.55, 0.15, d1) * smooth(0.5, 0.72, fbm(p, 11, q.seed + 8, 3)) * on * (who > 0.35)
+        h += 0.0016 * self.blistered * smooth(0.55, 0.15, d1) * smooth(0.5, 0.72, fbm(p, 11, q.seed + 8, 3)) * on * (who > 0.35)
+        if self.bars:
+            h -= 0.0014 * self.bar(p, w, k)
         return h
 
     def lateral(self, w):
@@ -218,7 +232,11 @@ class Fish:
         if self.scutes:
             sc, tooth = self.scute(p, w, k)
             col = mix(col, mix((0.62, 0.56, 0.38), (0.98, 0.93, 0.76), tooth), sc * 0.85)
-        burn += 0.26 * smooth(0.5, 0.2, d1) * (wh > 0.35) * smooth(0.48, 0.7, fbm(p, 11, q.seed + 8, 3))
+        # (its back kept its blue, but where it's blistered or barred: `cool`)
+        burn -= self.cool * smooth(0.08, 0.4, k) * on
+        burn += 0.26 * self.blistered * smooth(0.5, 0.2, d1) * (wh > 0.35) * smooth(0.48, 0.7, fbm(p, 11, q.seed + 8, 3))
+        if self.bars:
+            burn = np.maximum(burn, 0.88 * self.bar(p, w, k))
         rough = np.clip(0.42 - 0.16 * gloss + 0.22 * (blot - 0.4), 0.16, 0.85)
         pool = q.cav
         # the cuts: the flesh showing white, its lips curled and browned
@@ -390,7 +408,7 @@ SAURY = dict(
     # (its beak closed in four, eight round it from the eyes on: four, its head came out square, the eye drawn on over its crown)
     rings=[(0.0165, 4), (0.062, 8), (0.114, 8), (0.171, 8), (0.232, 8), (0.295, 8), (0.358, 8), (0.421, 8), (0.484, 8), (0.547, 8), (0.61, 8), (0.674, 8),
            (0.738, 8), (0.8, 4), (0.86, 4), (0.92, 4), (0.98, 4)],
-    pectoral=(0.205, -0.14, 0.07, 0.027, 13), salt=0.8, char=0.04,
+    pectoral=(0.205, -0.14, 0.07, 0.027, 13), salt=0.8, char=0.02, bars=(0.056, 0.014, 106), blister=84, blistered=1.35, cool=0.2,
     skin=saury_skin)
 
 

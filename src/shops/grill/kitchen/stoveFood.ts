@@ -21,7 +21,7 @@ export type StoveFood = {
   /** the same for what's drawn as many in one draw (instanced: the bowls at the places): a material of its own, or three works out which of its
    * two programs to use each time it's drawn (item 374) */
   many: THREE.MeshToonMaterial
-  /** a thing's shape, its few nodes as one, made once however many are out (never let go of: there are nine) */
+  /** a thing's shape, its few nodes as one, made once however many are out (never let go of: one a kind of thing) */
   shape: (parts: Stacked) => THREE.BufferGeometry
   /** a whole set of them, each where it stands, as one shape (made once by its `name`), in the order given */
   placed: (name: string, parts: readonly Placed[]) => THREE.BufferGeometry
