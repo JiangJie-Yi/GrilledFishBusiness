@@ -11,6 +11,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { canvasTex, WALL_H, BASE_DEPTH, FRIEZE_H } from './base'
 import { WcWall, WC_T, WcMass, WC_CAP, HiddenFromBehind } from './wc'
 import { NO_RAY } from '@/scene/interact/pickable'
+import { inkTogether } from '@/scene/render/inkHull'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { unlitShade, lightOn } from '@/game/world/roomLights'
 import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
@@ -193,6 +194,9 @@ const PULL_TOP = rod(CORD_TOP, CORD_BEND, 0.0011)
 const PULL_CORD = new THREE.CylinderGeometry(0.0011, 0.0011, 1, 4, 1, true)
 const PULL_BEAD = new THREE.LatheGeometry([[0.0022, 0], [0.0066, -0.004], [0.0086, -0.011], [0.0076, -0.018], [0.0042, -0.022], [0.0016, -0.0235]].map(([r, y]) => new THREE.Vector2(r, y)), 8)
 const PULL_HIT = new THREE.BoxGeometry(0.05, CORD_HANG + 0.05, 0.05)
+/** (item 1830) their ink lines, as anything a click works has: round the shade, and round the bead that's pulled */
+const SHADE_INK = inkTogether([new THREE.Mesh(LAMP_SHADE)], { width: 0.0016, weld: true })!
+const BEAD_INK = inkTogether([new THREE.Mesh(PULL_BEAD)], { width: 0.0012, weld: true })!
 const LAMP_COTTON = new THREE.MeshToonMaterial({ color: '#e7dfcb' })
 const HIT_MAT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
 /** its shade's white inside (its back faces: the cone's own, seen from inside it), the glass, the filament, its glow: each this lamp's own,
@@ -440,6 +444,7 @@ function StoreLamp({ at }: { at: [number, number, number] }) {
         <mesh geometry={LAMP_CORD_GEO} material={LAMP_IRON} position={[0, -LAMP_CORD / 2, -0.025 - LAMP_ARM + 0.012]} />
         <mesh geometry={LAMP_SOCKET} material={LAMP_IRON} position={[0, -LAMP_CORD - 0.017 + 0.004, -0.025 - LAMP_ARM + 0.012]} />
         <mesh geometry={LAMP_SHADE} material={LAMP_ENAMEL} position={[0, shadeY, -0.025 - LAMP_ARM + 0.012]} />
+        <mesh geometry={SHADE_INK.geometry} material={SHADE_INK.material} position={[0, shadeY, -0.025 - LAMP_ARM + 0.012]} raycast={NO_RAY} userData={SHADE_INK.userData} />
       </StaticBatch>
       <group position={[0, shadeY, -0.025 - LAMP_ARM + 0.012]}>
         <mesh geometry={LAMP_SHADE} material={LAMP_INSIDE} raycast={NO_RAY} />
@@ -454,7 +459,9 @@ function StoreLamp({ at }: { at: [number, number, number] }) {
         <mesh geometry={PULL_TOP} material={LAMP_COTTON} raycast={NO_RAY} />
         <group ref={swing} position={CORD_BEND.toArray()}>
           <mesh ref={cord} geometry={PULL_CORD} material={LAMP_COTTON} raycast={NO_RAY} />
-          <mesh ref={bead} geometry={PULL_BEAD} material={LAMP_WOOD} raycast={NO_RAY} />
+          <mesh ref={bead} geometry={PULL_BEAD} material={LAMP_WOOD} raycast={NO_RAY}>
+            <mesh geometry={BEAD_INK.geometry} material={BEAD_INK.material} raycast={NO_RAY} userData={BEAD_INK.userData} />
+          </mesh>
           <mesh geometry={PULL_HIT} material={HIT_MAT} position-y={-(CORD_HANG + 0.05) / 2 + 0.01} onClick={onPull}
             onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; hover.current = true; handOver.onPointerOver(e as never); setTip(storeSays()) }}
             onPointerOut={(e: ThreeEvent<PointerEvent>) => { hover.current = false; handOver.onPointerOut(e as never); setTip(null) }} />

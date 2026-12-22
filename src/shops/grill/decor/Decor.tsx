@@ -39,7 +39,7 @@ import { coolerDoorSound, lightSwitchSound } from '@/shops/grill/sounds/restroom
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getEdit } from '@/shops/grill/edit'
 import { useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { inkModel } from '@/scene/render/inkHull'
+import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { bottleFrom, goOf, pour, poursLeft, SAKE_BOTTLE_ML, SAKE_SIDE } from '@/game/kitchen/sakeStand'
@@ -598,6 +598,8 @@ function drawTemp(g: CanvasRenderingContext2D, t: number, setting: boolean) {
 const knobTurn = (set: number) => -((set - FREEZER_MIN) / (FREEZER_MAX - FREEZER_MIN) - 0.5) * Math.PI * 1.5
 /** the knob's ridges round its rim, for a grip */
 const KNOB_RIDGES = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2)
+/** (item 1830) its ink line, round its skirt: a click turns it, and what a click works has one (the freezer's body kept plain, as it was) */
+const KNOB_INK = inkTogether([new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.008, 24))], { width: 0.0014, weld: true })!
 /** the scale round the knob: a dot at each end and the middle, blue for cold, white, red for warm; one shape, each dot's colour on its
  * points (item 901: three meshes of three colours, a draw each) */
 const KNOB_SCALE = (() => {
@@ -731,6 +733,7 @@ function IngredientFridge() {
             <cylinderGeometry args={[0.024, 0.026, 0.008, 28]} />
             <meshStandardMaterial color="#c9d0d6" metalness={0.85} roughness={0.25} />
           </mesh>
+          <mesh geometry={KNOB_INK.geometry} material={KNOB_INK.material} rotation-x={Math.PI / 2} position-z={0.004} raycast={NO_RAY} userData={KNOB_INK.userData} />
           <group ref={knobCap}>
             {/* (its cap, sixteen ridges and mark drawn as three: they turn together, as one) */}
             <StaticBatch plain>

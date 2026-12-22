@@ -16,7 +16,7 @@ import { whenWarm } from '@/scene/render/Prewarm'
 import { shrineDoor } from '@/shops/grill/sounds/shrineSound'
 import { basinPour, drainGurgle, dryerSound, flushSound, knockSound, otohimeNear, otohimeSound, overflowTrickle, plipSound, plugSound, pumpSound, rollSound, scrubSound, tapRunning, tapTurnSound } from '@/shops/grill/sounds/restroomSound'
 import { drip } from '@/scene/effects/Drips'
-import { inkTogether } from '@/scene/render/inkHull'
+import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { basinStep, draining, overflowing, DRAIN_S, FILM } from '@/game/service/basin'
 import { reflectStudio } from '@/scene/render/studio'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -1066,6 +1066,8 @@ const CAB_S = 0.35, CAB_SWING = 1.75
 const FOAM_OUT = 0.012
 /** the eye, in the stand's own frame (each frame: whether it's behind the back wall) */
 const EYE = new THREE.Vector3()
+/** (item 1830) the tap's parts that carry its ink line, as anything clicked has: the model's loader leaves them without one (its UNINKED) */
+const TAP_INKED = /^Wash(Tap(Body|Bonnet|Rose|Spout|Mouth)|Handle(Arm|Ball|Cap))/
 export function WashstandLive({ who }: { who: Who }) {
   const gltf = useGLTF(WASH_URL) as unknown as { scene: THREE.Group }
   const parts = useMemo(() => {
@@ -1073,6 +1075,7 @@ export function WashstandLive({ who }: { who: Who }) {
     // (the handle a piece of its own, turned as the water's turned on and off; the rest never moves: a mesh or two per material)
     const handle = root.getObjectByName('WashTapHandle')!
     handle.removeFromParent()
+    for (const o of [root, handle]) inkModel(o, (m) => !TAP_INKED.test(m.name), { width: 0.0012, weld: true })
     root.updateMatrixWorld(true)
     // (the cabinet's two doors each a piece of its own, hinged at its outer edge (the owner's: click, and they swing open on what's kept in
     // it; again, shut): their frames, slats, panels and pulls gathered round each hinge, out of the rest's merging)
