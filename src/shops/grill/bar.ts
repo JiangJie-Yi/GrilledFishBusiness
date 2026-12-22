@@ -394,8 +394,10 @@ export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern'
  * flag and drew him each their own way, and the serving one was shown whenever he was out for anything: with no server hired and the player's
  * washing up handed to him, one owner washed at the sink while another stood by the pass). Only that job's figure of him is drawn, and no
  * other's started till he's back from it.
+ * `own` (item 1836): his figure at his place, shown or hidden as a job takes him or lets him go, in the same frame as that job's figure of him: his own loop,
+ * which runs before theirs, saw to it a frame late, two of him drawn for that frame as he set off and none as he came back
  */
-export const OWNER_OUT: { on: boolean; by: OwnerJob | null } = keep(import.meta.hot, 'OWNER_OUT', { on: false, by: null })
+export const OWNER_OUT: { on: boolean; by: OwnerJob | null; own?: { visible: boolean } | null } = keep(import.meta.hot, 'OWNER_OUT', { on: false, by: null, own: null })
 /**
  * (item 1057, the owner's 「當我把老闆位移時，我再把玻璃瓶飲料類打碎，它會瞬間順移」) whether the owner's away from his place at the fire just
  * now (Boss's, each frame): carried by the pointer or let down away from it, on his way back, walked by the keys, off to taste or drink
@@ -560,12 +562,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 export const CAT_FIGHT = keep(import.meta.hot, 'CAT_FIGHT', { loudAt: 0, on: false })
 /** the owner off on a job, or back from it (only that job's own coming back frees him) */
 export function ownerAway(by: OwnerJob, on: boolean) {
-  if (on) { OWNER_OUT.by = by; OWNER_OUT.on = true } else if (OWNER_OUT.by === by) { OWNER_OUT.by = null; OWNER_OUT.on = false }
+  if (on) { OWNER_OUT.by = by; OWNER_OUT.on = true } else if (OWNER_OUT.by === by) { OWNER_OUT.by = null; OWNER_OUT.on = false } else return
+  if (OWNER_OUT.own) OWNER_OUT.own.visible = !on
 }
 /** whether the owner's free for a job: at his place, or on that one already */
 export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by === by
-/** nothing has him any more (the floor laid out afresh, the day begun) */
-export const ownerBack = () => { OWNER_OUT.by = null; OWNER_OUT.on = false }
+/** the floor laid out afresh, or the day put away: whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern,
+ * nor washing up: those rounds go on by themselves and let him go as they end; let go of here as well (someone hired, or let go, or the shop shut meanwhile)
+ * there were two of him till he was back */
+export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash') ownerAway(OWNER_OUT.by, false) }
 /**
  * The walking paths' map for edit mode (item 168; PathMap draws it): in the bar's frame (GuestBar3D's), its floor at y 0. GuestBar3D fills it
  * twice a second while it's shown: what stands in the way on the kitchen's floor (each its four corners and the piece it is), the staff's
