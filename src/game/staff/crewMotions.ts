@@ -4,7 +4,7 @@
 import type { Motion } from './acting'
 
 export type CrewMotionId =
-  | 'stand' | 'walk' | 'greet'
+  | 'stand' | 'sit' | 'walk' | 'greet'
   | 'take' | 'skewer' | 'lay' | 'turn' | 'fan' | 'season' | 'baste' | 'dust' | 'lift' | 'plate' | 'coal' | 'watch' | 'rush'
   | 'chop' | 'straighten' | 'gather' | 'press' | 'stir' | 'toss' | 'grate' | 'shape' | 'scoop' | 'pour' | 'splash' | 'drain' | 'heave'
   | 'serve' | 'clear' | 'wipe' | 'wash' | 'till'
@@ -44,6 +44,7 @@ export const CREW_MOTION_NAMES: readonly MotionName[] = [
   { id: 'wash', at: 'floor', zh: '洗碗', ja: '皿洗い', en: 'Wash up' },
   { id: 'till', at: 'floor', zh: '結帳', ja: '会計', en: 'At the till' },
   { id: 'stand', at: 'any', zh: '站著', ja: '立つ', en: 'Stand' },
+  { id: 'sit', at: 'floor', zh: '坐著', ja: '座る', en: 'Sit' },
   { id: 'walk', at: 'any', zh: '走路', ja: '歩く', en: 'Walk' },
   { id: 'greet', at: 'any', zh: '打招呼', ja: 'あいさつ', en: 'Greet' },
   { id: 'sweat', at: 'break', zh: '擦汗', ja: '汗を拭く', en: 'Wipe the brow' },
@@ -61,6 +62,11 @@ export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
     up: [{ t: 0.2, v: 0.004 }, { t: 0.7, v: -0.004 }], squash: [{ t: 0.08, v: -0.01 }, { t: 0.32, v: 0.016 }, { t: 0.58, v: -0.01 }, { t: 0.84, v: 0.016 }], sway: [{ t: 0.06, v: 0.045 }, { t: 0.34, v: 0.05 }, { t: 0.5, v: -0.04 }, { t: 0.88, v: -0.045 }], twist: [{ t: 0.14, v: 0.06 }, { t: 0.36, v: 0.05 }, { t: 0.58, v: -0.06 }, { t: 0.86, v: -0.04 }],
     hs: [{ t: 0.1, v: -0.05 }, { t: 0.38, v: -0.03 }, { t: 0.56, v: 0.06 }, { t: 0.9, v: 0.03 }], hn: [{ t: 0.2, v: 0.02 }, { t: 0.45, v: 0.07 }, { t: 0.62, v: 0 }, { t: 0.94, v: 0.06 }], ht: [{ t: 0.16, v: 0.1 }, { t: 0.4, v: 0.08 }, { t: 0.6, v: -0.12 }, { t: 0.85, v: -0.05 }],
     ry: [{ t: 0.15, v: 0.014 }, { t: 0.42, v: -0.01 }, { t: 0.65, v: 0.02 }, { t: 0.92, v: -0.008 }], ly: [{ t: 0.2, v: -0.01 }, { t: 0.5, v: 0.018 }, { t: 0.8, v: -0.008 }], rz: [{ t: 0.2, v: 0.01 }, { t: 0.7, v: -0.012 }], lz: [{ t: 0.1, v: -0.012 }, { t: 0.6, v: 0.014 }] } },
+  // (sat, from the waist up: the seat has the rest of them, the counter their hands)
+  sit: { s: 6.4, loop: true, tracks: {
+    bend: [{ t: 0.15, v: 0.018 }, { t: 0.42, v: -0.012 }, { t: 0.7, v: 0.03 }, { t: 0.92, v: 0 }], twist: [{ t: 0.1, v: 0.045 }, { t: 0.4, v: 0.055 }, { t: 0.56, v: -0.045 }, { t: 0.9, v: -0.035 }],
+    hs: [{ t: 0.12, v: 0.05 }, { t: 0.4, v: 0.04 }, { t: 0.58, v: -0.06 }, { t: 0.92, v: -0.03 }], hn: [{ t: 0.2, v: 0.02 }, { t: 0.45, v: 0.07 }, { t: 0.62, v: 0 }, { t: 0.94, v: 0.06 }],
+    ht: [{ t: 0.16, v: -0.06 }, { t: 0.4, v: -0.09 }, { t: 0.54, v: 0.1 }, { t: 0.82, v: 0.07 }] } },
   // (t the step's own: a left and a right to a round, the +x hand forward at 0.75, the other at 0.25. The shoulders round against the hips with the hands,
   // the head kept to where they're going, a dip onto each foot and up off it)
   walk: { s: 0.7, loop: true, tracks: {

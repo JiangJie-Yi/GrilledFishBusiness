@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { crewLooks, newCrewActing } from '@/scene/people/crewActing'
+import { crewActs, crewFollows, crewLooks, crewStill, newCrewActing } from '@/scene/people/crewActing'
 import { stillActing } from '@/game/staff/acting'
 import { CLEAR_OF_HEAD, HEAD_MID } from '@/game/staff/handWay'
 
@@ -40,5 +40,69 @@ describe('店員低頭看手上的事（第 1829 項）', () => {
   it('手舉到臉上（擦汗）也不會把頭往後推過頭', () => {
     const k = looking(BOARD, new THREE.Vector3(0.05, 0.85, 0.28), new THREE.Vector3(-0.31, 0.26, 0.05))
     expect(k.hn).toBeGreaterThan(-0.13)
+  })
+  it('身體已經轉過去的那一段，頭不再多轉一次', () => {
+    const at = new THREE.Vector3(Math.sin(0.5), 0.8, Math.cos(0.5)), k = newCrewActing(1)
+    for (let i = 0; i < 90; i++) { Object.assign(k.laid, stillActing()); crewLooks(k, at.clone(), DT, NECK, null, null, 0.3) }
+    expect(k.laid.ht + 0.3).toBeCloseTo(0.5, 2)
+  })
+})
+
+describe('外場、收銀、倉儲：身體跟著手和腳（第 1829 項）', () => {
+  const DT = 1 / 60
+  /** someone stood at `x`, `z` in the world facing `yaw`, as three keeps it */
+  const place = (x: number, z: number, yaw: number) => new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z).elements
+  /** a second and a half of a hand out to their left side, the other by them; what's laid on them at the end */
+  const reaching = (feet: number) => {
+    const k = newCrewActing(3), hand = new THREE.Vector3(0.35, 0.6, 0.4), by = new THREE.Vector3(-0.13, 0.36, 0.2)
+    k.now.off = false; k.now.hands = true
+    let on = 0
+    for (let i = 0; i < 90; i++) { on = Math.min(1, on + DT / 0.3); crewFollows(k, by, hand, on, place(0, 0, 0.7), feet, 1, DT); crewActs(k, DT) }
+    return { ...k.laid }
+  }
+
+  it('手伸到旁邊，胸口轉過去，重心也跟過去', () => {
+    const a = reaching(1)
+    expect(a.twist).toBeGreaterThan(0.12)
+    expect(a.turn).toBeGreaterThan(0.03)
+    expect(a.sway).toBeGreaterThan(0.02)
+  })
+  it('坐著的時候只有腰以上跟過去，屁股留在椅子上', () => {
+    const a = newCrewActing(3), hand = new THREE.Vector3(0.35, 0.6, 0.4)
+    a.now.off = false; a.now.rooted = a.now.sat = true; a.now.hands = true
+    for (let i = 0; i < 90; i++) { crewFollows(a, null, hand, 1, place(0, 0, 0), 0, 1, DT); crewActs(a, DT) }
+    expect(a.laid.twist).toBeGreaterThan(0.12)
+    for (const c of ['turn', 'sway', 'squash', 'nod', 'up'] as const) expect(Math.abs(a.laid[c]), c).toBeLessThan(1e-9)
+  })
+  it('坐下、拿起掃把的時候，身體的搖擺慢慢收掉，不是一格就沒有', () => {
+    const k = newCrewActing(3)
+    k.now.off = false
+    let was = 0, step = 0, most = 0
+    for (let i = 0; i < 400; i++) {
+      k.now.rooted = i > 200
+      crewFollows(k, null, null, 0, place(0, 0, 0), 1, 1, DT); crewActs(k, DT)
+      if (i > 60) { step = Math.max(step, Math.abs(k.laid.sway - was)); most = Math.max(most, Math.abs(k.laid.sway)) }
+      was = k.laid.sway
+    }
+    expect(most).toBeGreaterThan(0.03)
+    expect(step).toBeLessThan(0.01)
+    expect(Math.abs(was)).toBeLessThan(1e-9)
+  })
+  it('往前起步身體先往前傾，不管面向哪一邊', () => {
+    for (const yaw of [0, 1.2, -2.6]) {
+      const k = newCrewActing(5)
+      k.now.off = false; k.now.walk = 1
+      let most = 0, side = 0, d = 0
+      for (let i = 0; i < 30; i++) { d += Math.min(4.2, i * DT * 21) * DT; crewFollows(k, null, null, 0, place(Math.sin(yaw) * d, Math.cos(yaw) * d, yaw), 1, 1, DT); most = Math.max(most, k.follow.nod); side = Math.max(side, Math.abs(k.follow.sway)) }
+      expect(most, `面向 ${yaw}`).toBeGreaterThan(0.05)
+      expect(side, `面向 ${yaw}`).toBeLessThan(1e-3)
+    }
+  })
+  it('停下來、手也放下以後，什麼都不剩', () => {
+    const k = newCrewActing(7), hand = new THREE.Vector3(-0.3, 0.6, 0.4)
+    for (let i = 0; i < 40; i++) crewFollows(k, hand, null, 1, place(i * 0.05, 0, 1), 1, 1, DT)
+    expect(crewStill(k)).toBe(false)
+    for (let i = 0; i < 150; i++) { crewFollows(k, null, null, 0, place(2, 0, 1), 1, 1, DT); k.now.off = true; crewActs(k, DT) }
+    expect(crewStill(k)).toBe(true)
   })
 })

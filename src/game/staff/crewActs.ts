@@ -12,8 +12,11 @@ export type Said = { id: CrewMotionId; t: number; amp?: number; free?: number; f
 /** how one of them is just now */
 export type CrewNow = {
   said: Said | null
-  /** none of it: laid down, dozing, at their handheld, on the stair, down at the floor, sat, off duty */
+  /** none of it: laid down, dozing, at their handheld, on the stair, down at the floor, getting up onto a seat, off duty */
   off: boolean
+  /** the rest of them kept as it is under their hands (on a seat, down at the floor, at the broom or the mop, something long carried): from the waist up only; and sat there */
+  rooted: boolean
+  sat: boolean
   /** how much they're walking (0..1), and where in their step (rounds: a left and a right to one) */
   walk: number
   step: number
@@ -21,20 +24,20 @@ export type CrewNow = {
   prep: boolean
   shape: number | undefined
   scrub: number | undefined
-  /** wiping something down */
-  wipe: boolean
   /** a hand of theirs, or both, where their job has it */
   hands: boolean
   /** something held before them */
   holds: boolean
   /** taken up with someone or something: what they feel being acted out, a word, a look round, a nod to someone (none of the small things then) */
   taken: boolean
+  /** how much room there is about them (0..1; squeezing by something, stood where it's one body wide: none) */
+  room: number
   /** by the fire (else about the floor): whose busyness goes for them; how pressed they feel themselves (0..1) */
   cook: boolean
   hurry: number
 }
 export const newCrewNow = (): CrewNow => ({
-  said: null, off: true, walk: 0, step: 0, prep: false, shape: undefined, scrub: undefined, wipe: false, hands: false, holds: false, taken: false, cook: false, hurry: 0,
+  said: null, off: true, rooted: false, sat: false, walk: 0, step: 0, prep: false, shape: undefined, scrub: undefined, hands: false, holds: false, taken: false, room: 1, cook: false, hurry: 0,
 })
 
 /** a motion made round one moment of it, `at` (0..1), when their hand's at the thing (`take`'s at TAKEN, `plate`'s at SET), timed to when that is in a job `all` s
@@ -55,7 +58,7 @@ export const AT_IT = 0.45
 
 /**
  * What of theirs goes over them this frame, into `go` (made afresh; its size and its beat as `paced` left them): whether they're stood with nothing
- * to do, their hands their own (one of the small things (breaks) may be theirs)
+ * to do (one of the small things (breaks) may be theirs, with their hands if there's nothing held in them)
  */
 export function crewGo(n: CrewNow, go: Go, walking: boolean): boolean {
   go.id = null; go.t = NaN; go.side = 1; go.free = go.freeL = 1
@@ -70,16 +73,17 @@ export function crewGo(n: CrewNow, go: Go, walking: boolean): boolean {
   if (n.off) return false
   if (n.shape !== undefined) { go.id = 'shape'; go.t = n.shape; go.free = go.freeL = 0; return false }
   if (n.scrub !== undefined) { go.id = 'wash'; go.t = n.scrub * SCRUB_ROUNDS; go.free = go.freeL = 0; return false }
-  if (n.prep || n.wipe) { go.id = 'wipe'; go.free = go.freeL = 0; return false }
+  if (n.prep) { go.id = 'wipe'; go.free = go.freeL = 0; return false }
+  if (n.sat) { go.id = 'sit'; go.free = go.freeL = 0; go.amp *= n.hands ? AT_IT : n.taken ? 0.4 : 1; return false }
+  go.amp *= n.room
+  if (n.holds) go.free = go.freeL = 0
   if (walking) {
     go.id = 'walk'; go.t = n.step
     go.amp *= n.walk * (n.holds || n.hands ? 0.7 : 1)
-    if (n.holds) go.free = go.freeL = 0
     return false
   }
   go.id = 'stand'
   if (n.hands) { go.amp *= AT_IT; return false }
-  if (n.holds) { go.free = go.freeL = 0; return false }
   if (n.taken) { go.amp *= 0.4; return false }
-  return true
+  return n.room > 0.9
 }

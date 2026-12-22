@@ -54,6 +54,13 @@ const off = (p: Place, head: Place) => Math.hypot(p.x - head.x, p.y - head.y, p.
 export const CLEAR_OF_HEAD = 0.337
 /** his head's middle, over the neck it nods about and before it */
 export const HEAD_MID = { up: 0.16, on: 0.015 } as const
+/** how far his head's middle is from something thin held up level before him (a tray's near edge) at the closest: his face, and a little air */
+export const CLEAR_OF_TRAY = 0.28
+/** how far back (own units) his head has to go to clear that, its middle `up` high and `out` before him, the edge `edgeUp` and `edgeOut` */
+export function backFrom(up: number, out: number, edgeUp: number, edgeOut: number): number {
+  const h = Math.abs(edgeUp - up)
+  return h >= CLEAR_OF_TRAY ? 0 : Math.max(0, out - (edgeOut - Math.sqrt(CLEAR_OF_TRAY * CLEAR_OF_TRAY - h * h)))
+}
 /** a hand on its way from one place to another, kept out of his own head (its middle where it is now, nodded over what he's at) and body, and gone round them (straight across to
  * something before his chin, it went in at his cheek and out by his mouth): no nearer than either end of the way is itself. `at` changed in place */
 export function roundHim(at: Place, from: Place, to: Place, head: Place): void {

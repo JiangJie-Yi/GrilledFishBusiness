@@ -1,7 +1,7 @@
 // Item 1829: a hand from one thing to the next (game/staff/handWay).
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CLEAR_OF_HEAD, handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
+import { backFrom, CLEAR_OF_HEAD, CLEAR_OF_TRAY, handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
 
 type P = { x: number; y: number; z: number }
 const DT = 1 / 60
@@ -104,6 +104,19 @@ feature('手從一件事到下一件事', () => {
     and('一路不跳，最後正好在身側', () => {
       for (let i = 1; i < w.way.length; i++) expect(apart(w.way[i], w.way[i - 1])).toBeLessThan(0.09)
       expect(apart(w.way[w.way.length - 1], SIDE)).toBeLessThan(1e-9)
+    })
+  })
+
+  scenario('把托盤舉高過水槽，臉不會埋進托盤', ({ given, when, then, and }) => {
+    // (the tray's near edge 0.3 out before them, their head's middle 0.8 up)
+    const EDGE = 0.3, w = { lean: 0, out: 0 }
+    given('托盤平舉在肚子前面', () => {})
+    then('托盤離臉還遠，不用往後仰', () => { expect(backFrom(0.8, 0.1, 0.41, EDGE)).toBe(0) })
+    when('走著、身體前傾，托盤舉到下巴的高度', () => { w.lean = 0.1; w.out = w.lean - backFrom(0.8, w.lean, 0.74, EDGE) })
+    then('身體往後讓，臉離托盤邊緣剛好留一點空', () => { expect(Math.hypot(EDGE - w.out, 0.8 - 0.74)).toBeCloseTo(CLEAR_OF_TRAY, 6) })
+    and('慢慢舉高的時候是慢慢往後，不會一下子彈開', () => {
+      let was = backFrom(0.8, 0.1, 0.4, EDGE)
+      for (let y = 0.4; y <= 1.2; y += 0.002) { const b = backFrom(0.8, 0.1, y, EDGE); expect(Math.abs(b - was)).toBeLessThan(0.02); was = b }
     })
   })
 })

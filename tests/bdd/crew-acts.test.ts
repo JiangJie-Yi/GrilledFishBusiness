@@ -25,13 +25,20 @@ feature('店員的動作：手上在做什麼，身體就跟著做什麼', () =>
     and('自己有節奏的（夾炭）整個交給它，不再疊別的', () => { expect(over({ said: { id: 'coal', t: 0.2, plain: true }, walk: 1 }, true).id).toBeNull() })
   })
   scenario('沒有指定的時候看他在做什麼', ({ given, when, then, and }) => {
-    given('走路、洗碗、捏飯糰、擦桌子、端著東西、站著', () => {})
+    given('走路、洗碗、捏飯糰、整理檯面、端著東西、坐著、站著', () => {})
     when('各看一格', () => {})
     then('走路照腳步的節拍', () => { const g = over({ walk: 0.9, step: 7.25 }, true); expect([g.id, g.t]).toEqual(['walk', 7.25]); expect(g.amp).toBeCloseTo(0.9, 6) })
     and('端著東西走，身體的擺動小一點，手不動', () => { const g = over({ walk: 1, holds: true }, true); expect(g.amp).toBeCloseTo(0.7, 6); expect([g.free, g.freeL]).toEqual([0, 0]) })
     and('洗一個盤子刷五圈，身體也跟五圈', () => { const g = over({ scrub: 0.4 }); expect(g.id).toBe('wash'); expect(g.t).toBeCloseTo(0.4 * SCRUB_ROUNDS, 6) })
     and('捏飯糰照第幾顆的第幾下', () => { const g = over({ shape: 1.5 }); expect([g.id, g.t]).toEqual(['shape', 1.5]) })
-    and('擦桌子、整理檯面，身體跟著手', () => { expect(over({ wipe: true }).id).toBe('wipe'); expect(over({ prep: true }).id).toBe('wipe') })
+    and('整理檯面，身體跟著手', () => { expect(over({ prep: true }).id).toBe('wipe') })
+    and('坐在收銀台前，只有腰以上在動，手留在檯面上', () => {
+      const g = over({ sat: true }), did = Object.keys(CREW_MOTIONS.sit.tracks)
+      expect(g.id).toBe('sit'); expect([g.free, g.freeL]).toEqual([0, 0]); expect(g.idle).toBe(false)
+      expect(did.length).toBeGreaterThan(3)
+      expect(did.filter((c) => !['bend', 'twist', 'hn', 'ht', 'hs'].includes(c))).toEqual([])
+    })
+    and('擠在窄的地方，身體不搖', () => { expect(over({ walk: 1, room: 0 }, true).amp).toBe(0); expect(over({ room: 0.3 }).amp).toBeCloseTo(0.3, 6); expect(over({ room: 0.3 }).idle).toBe(false) })
     and('手停在東西上的時候不是完全不動', () => { const g = over({ hands: true }); expect(g.id).toBe('stand'); expect(g.amp).toBeCloseTo(AT_IT, 6); expect(g.idle).toBe(false) })
   })
   scenario('只有真的閒著的人才會做小動作', ({ given, when, then, and }) => {
@@ -39,7 +46,8 @@ feature('店員的動作：手上在做什麼，身體就跟著做什麼', () =>
     when('問他是不是閒著', () => {})
     then('站著沒事的才算', () => { expect(over({}).idle).toBe(true) })
     and('講話、點頭、有情緒的時候不算，身體也讓給它', () => { const g = over({ taken: true }); expect(g.idle).toBe(false); expect(g.amp).toBeLessThan(0.5) })
-    and('端著東西、在走路、在做事的不算', () => { expect(over({ holds: true }).idle).toBe(false); expect(over({ walk: 1 }, true).idle).toBe(false); expect(over({ said: { id: 'pour', t: 0.2 } }).idle).toBe(false) })
+    and('端著東西的可以轉轉脖子，手不放開', () => { const g = over({ holds: true }); expect(g.idle).toBe(true); expect([g.free, g.freeL]).toEqual([0, 0]) })
+    and('在走路、在做事的不算', () => { expect(over({ walk: 1 }, true).idle).toBe(false); expect(over({ said: { id: 'pour', t: 0.2 } }).idle).toBe(false) })
     and('睡覺、下樓梯、彎到地上的時候什麼都不加', () => { const g = over({ off: true, walk: 1 }, true); expect(g.id).toBeNull(); expect(g.idle).toBe(false) })
   })
   scenario('從冰箱、麻布袋拿東西：手碰到的那一刻，身體剛好彎到最低', ({ given, when, then, and }) => {

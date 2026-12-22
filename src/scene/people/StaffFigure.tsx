@@ -11,11 +11,10 @@ import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
 import type { Acting } from '@/game/staff/acting'
 import { PREP_PIECES, type Lies } from '@/game/staff/prepWork'
 import type { Said } from '@/game/staff/crewActs'
-import { atEase } from '@/game/staff/player'
-import { handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
+import { backFrom, handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
 import { footLift } from '@/game/staff/bossGait'
 import { layHandActing, layHeadActing, layTrunkActing, layWaistActing } from './crewMotionStore'
-import { crewActs, crewLooks, newCrewActing, toShare, type CrewActing } from './crewActing'
+import { crewActs, crewFollows, crewLooks, crewStill, newCrewActing, toShare, type CrewActing } from './crewActing'
 import { boardFood } from './boardFood'
 import { cookingSticks } from './cookingSticks'
 import { cooksKnife, KNIFE_PITCH } from './cooksKnife'
@@ -335,6 +334,8 @@ const EMOTE_SCALE = new THREE.Vector3()
 const LOOK_AT = new THREE.Vector3(), CHIN_L = new THREE.Vector3(), CHIN_R = new THREE.Vector3(), KEPT = new THREE.Matrix4(), UNDO = new THREE.Matrix4(), KEPT_P = new THREE.Vector3()
 /** (item 1829) ... and out of the frame they stand in into their body's, for a hand on its way back from a reach */
 const LET_GO = new THREE.Matrix4()
+/** the furthest they lean back from their tray held up before their chin (radians) */
+const TRAY_BACK = 0.24
 /** a handheld game (the owner's: what one of the staff slacking has out, their thumbs at it): a dark body with its screen lit, a red grip on its
  * left and a blue one on its right, made once (its colours in its points, one draw), in the figure's frame where it's held up before the
  * chest, its screen tipped up toward the face (the owner's, 2026-11-10: it was held down at the belly, its screen to the ceiling, and they
@@ -1529,13 +1530,24 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // motion for what they're at (crewActing). Here, before a place in the world is taken into their own frame for a hand: laid on after, it took the
     // hands off what they're at. Nodded about where their work's lean bends them; their round foot kept out of the floor as they go over)
     const K = (actS.current ??= newCrewActing(seed)), N = K.now
+    // (where the rest of them stays as it is under their hands: sat, down at the floor, something long carried upright: what they have there's drawn from where they stand)
+    const rooted = satK > 0 || stooped || down > 0.02 || !!job0?.onStair || !!job?.stretch || !!job?.broom || !!job?.mop, dead = viewer || faceOnly || asleep || nap !== 'awake' || slack
     N.said = job?.act ?? null
-    N.off = !cook || viewer || offDuty || asleep || nap !== 'awake' || slack || faceOnly || satK > 0 || stooped || down > 0.02 || !!job0?.onStair || !!job?.stretch || !!job?.broom || !!job?.mop
+    N.off = dead || offDuty || (rooted && satK < 1); N.rooted = rooted; N.sat = satK >= 1
     N.walk = walk; N.step = ph / (Math.PI * 2)
-    N.prep = !!job?.prep; N.shape = job?.shape; N.scrub = job?.scrub; N.wipe = wiping
+    N.prep = !!job?.prep; N.shape = job?.shape; N.scrub = job?.scrub
     N.hands = (!!job?.handsAt && !job.rest) || !!job?.reachR; N.holds = !!job?.carry || (heldAs.current && holdK.current > 0.05)
     N.taken = !!showing || !!word || !!greet || hang > 0.01 || !!gz; N.cook = cook; N.hurry = B.hurry
-    const act: Acting | null = acting ? acting() : N.off && !N.said && atEase(K.player) && Math.abs(K.yaw) < 0.01 && Math.abs(K.dip) < 0.01 ? null : crewActs(K, dt)
+    N.room = (1 - Math.min(1, Math.max(0, job?.squeeze ?? 0))) * (1 - (job?.narrow ?? 0))
+    if (!dead && !acting) {
+      // (their body with their hands and their feet (game/staff/bodyFollow): the floor's staff's hands, a cook's have motions of their own; at the broom and the mop where they are on it)
+      fig.root.updateWorldMatrix(true, false)
+      const has = cook || job?.rest ? undefined : job?.handsAt, long = !cook && (job?.sweep !== undefined || job?.mopping !== undefined || job?.floorWipe !== undefined), alone = has || cook ? undefined : job?.reachR
+      const a = has ? fig.root.worldToLocal(CHIN_L.copy(has.left)) : long && fig.handL ? fig.handL.position : null
+      const b = has ? fig.root.worldToLocal(CHIN_R.copy(has.right)) : alone ? fig.root.worldToLocal(CHIN_R.copy(alone)) : long && fig.handR ? fig.handR.position : null
+      crewFollows(K, a, b, long && !has ? 1 : has ? reachK.current : oneK.current, fig.root.matrixWorld.elements, rooted ? 0 : N.room, showing ? 0.35 : 1, dt)
+    }
+    const act: Acting | null = acting ? acting() : N.off && !N.said && crewStill(K) ? null : crewActs(K, dt)
     if (act) {
       const b = fig.body, was = footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y)
       layTrunkActing(act, b)
@@ -1549,7 +1561,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         const near = job?.rest ? undefined : job?.handsAt
         if (seen || near) fig.root.updateWorldMatrix(true, false)
         if (seen) fig.root.worldToLocal(seen)
-        crewLooks(K, seen, dt, HEAD_PIVOT, near ? fig.root.worldToLocal(CHIN_L.copy(near.left)) : null, near ? fig.root.worldToLocal(CHIN_R.copy(near.right)) : null)
+        crewLooks(K, seen, dt, HEAD_PIVOT, near ? fig.root.worldToLocal(CHIN_L.copy(near.left)) : null, near ? fig.root.worldToLocal(CHIN_R.copy(near.right)) : null, b.rotation.y + act.twist)
       }
       if (fig.head) layHeadActing(act, fig.head, null, HEAD_PIVOT)
     }
@@ -1622,6 +1634,18 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (act) layWaistActing(act, fig.body, fig.waist)
     // (item 1406: and put down on the bar beside a place they clear: where it is from them)
     const offX = trays ? job?.trayOff?.[0] ?? 0 : 0, offZ = trays ? job?.trayOff?.[1] ?? 0 : 0, trayTurn = trays ? job?.trayTurn ?? 0 : 0
+    // (item 1829: back from their own tray as it's lifted up before their chin (over the sink's top, by the bins): leant into their walk, their head down to what they're at, its
+    // near edge was in their face, 5 cm of it)
+    if (lift > 0 && holder && !job?.trayDown && hold > hug && fig.head && fig.waist) {
+      fig.head.updateMatrix(); fig.waist.updateMatrix(); fig.body.updateMatrix()
+      HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix).applyMatrix4(fig.body.matrix)
+      const back = backFrom(HEAD_AT.y, HEAD_AT.z, TRAY_AT[1] + lift + 0.006, OBON_AT[2] - OBON_FIG.d / 2 + Math.max(0, offZ))
+      if (back > 0) {
+        const tip = Math.min(TRAY_BACK, back / HEAD_AT.y) * (hold - hug)
+        fig.body.rotation.x -= tip
+        if (job) job.tilt = (job.tilt ?? 0) - tip
+      }
+    }
     // (both hands where a job wants them in the world (item 177: the open sake bottle held at its foot and its neck as it's poured, a tokkuri
     // brought up onto the counter, a cup set down): eased to them and back as it begins and ends; each place to the hand on its side (the one
     // further along their +x to the +x hand), so the two never cross)
