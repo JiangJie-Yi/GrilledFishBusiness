@@ -18,7 +18,7 @@
 // he's on his way out to it has him turn back (STONE_CANDLE.recall); and his round's watched (stoneCandle's roundStuck): out too long without
 // getting there, or something of a round left holding him out with none going, it's let go of (candleParts' letGoRound). (Item 1811, the
 // owner's 「蠟燭僅需一根除非有換掉，要換記得要去儲藏室拿」) none kept in the lantern: with one to change he goes by the stock room first (BOSS_BED.store), takes
-// a new one off the supplies' stack, carries it before him round by the aisles and out to the lantern, and there lifts the old one's stub out with his
+// a new one off the spares' shelf, carries it before him round by the aisles and out to the lantern, and there lifts the old one's stub out with his
 // left hand, puts it by and stands the new one in with his right; by day too, the player having asked him to (a click at the burnt-down candle), changed
 // only, not lit.
 import { memo, useEffect, useMemo, useRef } from 'react'
@@ -31,6 +31,7 @@ import {
   type LightBeat, type RoundStage,
 } from '@/game/world/stoneCandle'
 import { CANDLE as CANDLE_ID, MATCH as MATCH_ID } from '@/game/stock/candleStock'
+import { SPARE_CANDLES } from '@/shops/grill/decor/spareCandleState'
 import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
 import { CANDLE_CHANGED, CANDLE_FETCH, CANDLE_FETCH_SHORT, CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT, CANDLE_NO_CANDLE, CANDLE_NO_MATCH } from '@/data/candleLines'
 import { overTread, shadeSize } from '@/game/staff/doorSteps'
@@ -88,12 +89,12 @@ const HOLD_MS = 90000, HOLD_REST_MS = 60000
 const HAND = { off: 0.1, shut: 0.05, lower: [0.55, 0.3, 0.8], box: [0.46, -0.2, 0.8], pick: [0.43, 0.23, 0.84], strikeA: [0.47, 0.3, 0.81],
   strikeB: [0.47, 0.17, 0.81], flourish: [0.55, 0.2, 0.92],
   // (item 1811: up at the stock room's noren as he goes in under it, his right, and out, his left (both before him: its doorway no wider than he is with
-  // them at his sides); his left on the supplies' stack as his right goes out to it for the candle; his left down by his side, the stub put by)
-  noren: [0.5, -0.12, 1.02], norenOut: [0.5, 0.14, 1.02], steady: [0.5, 0.2, 0.7], take: [0.62, -0.1, 0.72], pocket: [0.16, 0.36, 0.48] }
+  // them at his sides); his left down by his side as his right goes up to the spares' shelf for the candle (item 1820: on the water bottles' rack before him); his left down by his side, the stub put by)
+  noren: [0.5, -0.12, 1.02], norenOut: [0.5, 0.14, 1.02], steady: [0.12, 0.3, 0.42], take: [0.62, -0.1, 0.72], pocket: [0.16, 0.36, 0.48] }
 /** (item 1811, the world's) where a candle's foot is in the hand that has it, from its palm's middle: on before it, down from it (its own fist round the
  * new one, both its ends seen; the stub, no taller than his thumb, between its fingertips) */
 const GRIP = { fresh: { out: 0.045, down: 0.055 }, stub: { out: 0.075, down: 0.005 } }
-/** (item 1811, game seconds) at the supplies' stack: his hand out to it (`to`: from, till), the candle in it from (`has`), back before him (`back`), and
+/** (item 1811, game seconds) at the spares' shelf: his hand out to it (`to`: from, till), the candle in it from (`has`), back before him (`back`), and
  * turned round to the doorway (`turn`), shares of `s`; and how he bows to it */
 const TAKE = { s: 2, to: [0.08, 0.34], has: 0.44, back: [0.5, 0.72], turn: [0.66, 1] } as const
 const TAKE_BOW: StoopShape = { bend: 0.24, squat: 0, back: 0, nod: 0.2 }
@@ -124,7 +125,7 @@ const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, TURN_WS = new THREE.V
 
 type Round = {
   /** (item 1680: 'toPet' on his way over to a cat out on the street, 'pet' crouched beside it stroking it; item 1811: 'fetch' on his way to the
-   * stock room for a new candle, 'take' at its supplies' stack) */
+   * stock room for a new candle, 'take' at its spares' shelf) */
   phase: 'fetch' | 'take' | 'go' | 'light' | 'back' | 'toPet' | 'pet'
   /** his way (the way in's frame, this group's parent's), its points' running lengths, how far along it he is */
   pts: THREE.Vector3[]
@@ -161,6 +162,8 @@ type Round = {
   fetch: { on: THREE.Vector3[]; front: number; door: number; out: number; join: number; waited: number; inside: boolean } | null
   /** (item 1811) a new candle in his right hand (till it's stood in the lantern) */
   has: boolean
+  /** (item 1820) the spare candle on the stock room's shelf he takes, its foot (the world's); null: none drawn in his reach (taken as before) */
+  spare: THREE.Vector3 | null
   /** (item 1782) how long it's been under way (game seconds), and how many times a round had been let go of as it set out (candleParts'
    * letGo: moved on since, it's been let go of from outside it) */
   age: number
@@ -176,6 +179,7 @@ const R_HAND = new THREE.Vector3(), L_HAND = new THREE.Vector3(), V1 = new THREE
 const BOX_AT = new THREE.Vector3(), PICK = new THREE.Vector3(), FLOURISH = new THREE.Vector3(), WICK_AT = new THREE.Vector3(), DRAWN = new THREE.Vector3()
 const EDGE_AT = new THREE.Vector3(), POINT = new THREE.Vector3(), Q_W = new THREE.Quaternion(), Q_P = new THREE.Quaternion(), M_LOOK = new THREE.Matrix4()
 const S_W = new THREE.Vector3(), LOWER = new THREE.Vector3(), FL = { h: 1, w: 1, lean: 0 }, SWAP_AT = new THREE.Vector3()
+const GRAB = new THREE.Vector3()
 const H_AT = new THREE.Vector3(), POCKET = new THREE.Vector3(), SWAP_R = new THREE.Vector3(), FOOT = new THREE.Vector3()
 /** (item 1652, the world's) his hand as a burnt-down candle's changed: out from the window's middle, down from it (at its mouth, not in it); (item
  * 1811) and to its own side along it, his left's for the stub, his right's with the new one after */
@@ -249,6 +253,19 @@ function stands(r: Round, o: THREE.Object3D, par: THREE.Object3D) {
 /** (item 1811, the world's) a candle's foot in a hand of his whose palm's at `palm` */
 const footIn = (r: Round, palm: THREE.Vector3, g: { out: number; down: number }, out: THREE.Vector3) =>
   out.copy(palm).addScaledVector(r.fwd, g.out).addScaledVector(UP, -g.down)
+/** (item 1820) how far up a spare candle on the shelf his hand's on it as he takes it (over the open pack's side) */
+const SPARE_GRIP = 0.12
+/** (item 1820) the spare candle he takes off the stock room's shelf (dining/spareCandles): the next one's foot (the world's), if it's within reach
+ * before him as he faces in from the doorway (`me`: where he stands, the world's); null, none (or the shelf's been moved off) */
+function spareBy(r: Round, par: THREE.Object3D, me: THREE.Vector3) {
+  const w = r.fetch!.on, foot = new THREE.Vector3()
+  if (!SPARE_CANDLES.next?.(foot)) return null
+  V1.set(w[0].x - w[1].x, 0, w[0].z - w[1].z).transformDirection(par.matrixWorld).setY(0).normalize()
+  V2.crossVectors(UP, V1).normalize()
+  V3.copy(foot).sub(me)
+  const ahead = V3.dot(V1), side = Math.abs(V3.dot(V2))
+  return ahead > 0.3 && ahead < 1 && side < 0.45 && V3.y > 0.5 && V3.y < 1.35 ? foot : null
+}
 /** (item 1811) how far through a stretch [from, till] a share of the whole is, eased */
 const part = (k: number, [a, b]: readonly [number, number]) => ease((k - a) / (b - a))
 /** (item 1811) whether the stock room's doorway's free for him: the stock keeper in at his own place, or out past his spot on the aisle, or not about; none
@@ -427,6 +444,8 @@ export const LanternRound = memo(function LanternRound() {
     r.d = 0
   }
   useFrame((_, delta) => {
+    // (item 1820: the one in his hand's gone from the shelf, dining/spareCandles)
+    SPARE_CANDLES.out = !!round.current?.has
     const o = g.current, par = o?.parent
     if (!o || !par) return
     const dt = tick(delta), now = performance.now()
@@ -533,7 +552,7 @@ export const LanternRound = memo(function LanternRound() {
       // (item 1811: no way to the stock room (none in the shop): a new one in his hand from his place)
       r = ROUND.current = { phase: fetch ? 'fetch' : 'go', pts: first, cum, d: 0, t: 0, yaw: homeYaw, homeYaw, winYaw, feet: new THREE.Vector3(),
         fwd: new THREE.Vector3(), left: new THREE.Vector3(), said: false, lit: false, heard: 0, home: pts, homeFr: fr.worldToLocal(home.clone()), petted: false,
-        after: 'go', petLook: 0, petYaw: 0, stroke: -1, fetch, has: change && !fetch, age: 0, gen: STONE_CANDLE.letGo }
+        after: 'go', petLook: 0, petYaw: 0, stroke: -1, fetch, has: change && !fetch, spare: null, age: 0, gen: STONE_CANDLE.letGo }
       STONE_CANDLE.force = false
       STONE_CANDLE.roundFetch = !!fetch
       // (item 1782: on his way out to it, as the lantern knows it from now)
@@ -658,6 +677,7 @@ export const LanternRound = memo(function LanternRound() {
           r.left.crossVectors(UP, r.fwd).normalize()
         } else if (r.phase === 'fetch') {
           r.phase = 'take'; r.t = 0; COMMUTERS.delete(WALKER_ID); gatesLeft(GATE_TURNS, WALKER_ID)
+          r.spare = spareBy(r, par, me)
         } else if (r.phase === 'go') {
           r.phase = 'light'; r.t = 0; COMMUTERS.delete(WALKER_ID); gatesLeft(GATE_TURNS, WALKER_ID)
           // (item 1782: at its window from now, as the lantern knows it: a click's his till he's done)
@@ -699,7 +719,7 @@ export const LanternRound = memo(function LanternRound() {
       return
     }
     if (r.phase === 'take' && r.fetch) {
-      // ---- (item 1811) in at the supplies' stack: his left hand on it, a bow to it, his right out to it and back before him with a new candle, and round to
+      // ---- (item 1811) in at the spares' shelf: his left hand on it, a bow to it, his right out to it and back before him with a new candle, and round to
       // the doorway; on with it to the lantern
       r.t += dt
       LANE_TAKEN.ownerAt = now; STORE_PASS.boss = now + 600
@@ -707,12 +727,19 @@ export const LanternRound = memo(function LanternRound() {
       r.yaw = inYaw + Math.PI * part(k, TAKE.turn)
       o.rotation.set(0, r.yaw, 0)
       stands(r, o, par)
-      if (!r.has && k >= TAKE.has) { r.has = true; boxSetSound(mine(r, HAND.take, V1)) }
-      ud.stoop = k > 0.06 && k < TAKE.back[1] - 0.08 ? TAKE_BOW : false
-      mine(r, HAND.noren, L_HAND).lerp(mine(r, HAND.take, V1), part(k, TAKE.to)).lerp(mine(r, HAND.box, V2), part(k, TAKE.back))
+      // (item 1820: the one he takes is the one drawn on the shelf, his hand on its upper part, over the open pack's side; let down through his
+      // hand to where he carries it as he brings it back before him)
+      const back = part(k, TAKE.back)
+      if (r.spare) GRAB.copy(r.spare).addScaledVector(r.fwd, -GRIP.fresh.out).addScaledVector(UP, SPARE_GRIP)
+      else mine(r, HAND.take, GRAB)
+      if (!r.has && k >= TAKE.has) { r.has = true; boxSetSound(GRAB) }
+      // (item 1820: the shelf's as high as his chin: no bow to it)
+      ud.stoop = !r.spare && k > 0.06 && k < TAKE.back[1] - 0.08 ? TAKE_BOW : false
+      mine(r, HAND.noren, L_HAND).lerp(GRAB, part(k, TAKE.to)).lerp(mine(r, HAND.box, V2), back)
       ud.holdL = L_HAND
       ud.holdR = mine(r, HAND.steady, R_HAND).lerp(mine(r, HAND.norenOut, V1), part(k, TAKE.turn))
-      inHand(fresh, r.has ? footIn(r, L_HAND, GRIP.fresh, FOOT) : null)
+      const down = r.spare ? SPARE_GRIP + (GRIP.fresh.down - SPARE_GRIP) * back : GRIP.fresh.down
+      inHand(fresh, r.has ? footIn(r, L_HAND, { out: GRIP.fresh.out, down }, FOOT) : null)
       if (k >= 1) { r.phase = 'go'; ud.stoop = false; r.pts = r.fetch.on; r.cum = runOf(r.pts); r.d = 0 }
       return
     }

@@ -1031,9 +1031,9 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
 // (its place on the wall: the old frame's, 0.76 by 0.36, its middle where it was; the frame now 0.62 by 0.4 (the toilets' 0.5 by 0.4, wide
 // enough for two panels), its top 0.22 under the wall's top)
 const WIN_W = 0.76, WIN_H = 0.36, WIN_AIR = 0.2
-/** (item 1810) the water bottles' rack's middle, this far along from the room's far end: over the milk crates, its ends clear of the drinks'
- * cartons and the tissues' stack */
-const RACK_IN = 1.708
+/** (item 1810) the water bottles' rack's middle, this far along from the room's far end: (item 1820) on the floor in the near corner, by the
+ * doorway they're carried in through, 1.6 cm off the room's end and 7.7 short of the beer crates */
+const RACK_IN = 2.232
 /** (item 1283) the draught through the room after the window: how quickly it follows the window (rad/s, eased both ways: a tenth of the way
  * in half a second, two thirds in two, nearly all in four); of the most it pushes the noren, how much it leans it all the while (the rest
  * the gusts'); each panel's spring in it (its stiffness and damping: a swing of about 1.7 s that goes a third past); the second panel's

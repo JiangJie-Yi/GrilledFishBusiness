@@ -31,11 +31,15 @@ function gap(q: ReturnType<typeof at>, b: Box) {
   }
   return best
 }
-/** what's by each place's way out: its own bars, the other tier's, the bottle in it, the crates on the floor (blender/jugrack.py; the store room as it stands) */
-const OVER_BARS: Box = { name: '上層的橫桿', out: [0.03, 0.272], up: [0.7147, 0.7307] }, UNDER_BARS: Box = { name: '下層的橫桿', out: [0.03, 0.272], up: [0.4497, 0.4657] }
-const UNDER_JUG: Box = { name: '下層的水桶', out: [0.012, 0.278], up: [0.4724, 0.6876] }
-const CRATES: Box = { name: '兩層的牛奶箱', out: [0, 0.3], up: [0, 0.5] }, CRATE: Box = { name: '一層的牛奶箱', out: [0, 0.31], up: [0, 0.25] }
-const BY: Box[][] = [[OVER_BARS, CRATES], [OVER_BARS, CRATES, UNDER_JUG], [OVER_BARS, CRATE, UNDER_JUG], [UNDER_BARS, OVER_BARS, CRATE]]
+/** what's by each place's way out (item 1820's rack on the floor, two by two: blender/jugrack.py): its own bars, the other tier's, the bottle in
+ * that tier in its column (its body, its neck), the shelf on top with the spare candles, the floor */
+const LOW = RACK_PLACES[0].y, HIGH = RACK_PLACES[2].y
+const bars = (y: number, name: string): Box => ({ name, out: [0.03, 0.272], up: [y - 0.1303, y - 0.1143] })
+const lying = (y: number, name: string): Box[] => [{ name, out: [0.012, 0.28], up: [y - R, y + R] }, { name: name + '的瓶口', out: [0.28, 0.342], up: [y - 0.03, y + 0.03] }]
+const SHELF: Box = { name: '頂板', out: [0.008, 0.252], up: [0.542, 0.572] }, FLOOR: Box = { name: '地板', out: [-1, 2], up: [-0.1, 0] }
+const LOW_WAY = [bars(LOW, '下層的橫桿'), bars(HIGH, '上層的橫桿'), ...lying(HIGH, '上層的水桶'), SHELF, FLOOR]
+const HIGH_WAY = [bars(HIGH, '上層的橫桿'), bars(LOW, '下層的橫桿'), ...lying(LOW, '下層的水桶'), SHELF, FLOOR]
+const BY: Box[][] = [LOW_WAY, LOW_WAY, HIGH_WAY, HIGH_WAY]
 const TIMES = Array.from({ length: Math.round(RACK_S * 120) + 1 }, (_, i) => i / 120)
 
 feature('倉庫的水桶架：庫存幾桶，就真的擺幾桶', () => {
@@ -69,17 +73,13 @@ feature('倉庫的水桶架：庫存幾桶，就真的擺幾桶', () => {
       for (let n = 0; n <= RACK_MOST; n++) for (const o of jugRestock({ [JUG]: n })) expect(rackFits(n, o.n / JUG_PACK.jugs)).toBe(true)
     })
   })
-  scenario('從架上抱下來的一路，水桶不碰到架子、下層的水桶、牛奶箱，也不碰到他自己的臉', ({ then, and }) => {
-    then('四個位子，從抽出來到抱在手上，每一刻都沒有碰到', () => {
+  scenario('從落地的架子抱起來的一路，水桶不碰到架子、另一層的水桶、頂板、地板，也不碰到他自己的臉', ({ then, and }) => {
+    then('兩層四個位子，上下都放著桶，從抽出來到抱在手上，每一刻都離它們 5 毫米以上', () => {
       RACK_PLACES.forEach((_, k) => {
         for (const t of TIMES) {
           if (t < RACK_HELD) continue
           const q = at(k, t)
-          for (const b of BY[k]) expect(gap(q, b), `第 ${k} 格 ${t.toFixed(2)} 秒：${b.name}`).toBeGreaterThan(0)
-          // (and the lower one's neck (0.03 round, out to 0.342), from beside it: stood up by then, round both)
-          if (k !== 1 && k !== 2) continue
-          const foot = Math.min(...q.corners.map((c) => c[1]))
-          if (foot < 0.61) expect(Math.hypot(RACK_PLACES[k].x - RACK_PLACES[3].x, Math.max(0, q.mid[0] - 0.342)) - R - 0.03, `第 ${k} 格 ${t.toFixed(2)} 秒：下層的瓶口`).toBeGreaterThan(0.01)
+          for (const b of BY[k]) expect(gap(q, b), `第 ${k} 格 ${t.toFixed(2)} 秒：${b.name}`).toBeGreaterThan(0.005)
         }
       })
     })
@@ -94,8 +94,25 @@ feature('倉庫的水桶架：庫存幾桶，就真的擺幾桶', () => {
         }
       })
     })
-    and('他退後的時候背不碰到冰箱（牆面到冰箱背 1.1，他站的位置離牆不超過 0.83）', () => {
-      RACK_PLACES.forEach((_, k) => { for (const t of TIMES) if (t >= RACK_STEP) expect(at(k, t).stand).toBeLessThan(0.83) })
+    and('他彎腰去拿低的，臉也不碰到（頭跟著彎下來，繞著腰轉）', () => {
+      RACK_PLACES.forEach((_, k) => {
+        for (const t of TIMES) {
+          if (t < RACK_HELD) continue
+          const p = rackAt(rackPose(), t, RACK_PLACES[k].y / STAFF, R / STAFF), n = H / 2 / STAFF, b = p.bottle
+          const tip: P = [b.at[2] + n * Math.sin(b.turn), b.at[1] + n * Math.cos(b.turn)], head: P = [0.47 * Math.sin(p.lean), 0.33 + 0.47 * Math.cos(p.lean)]
+          expect((Math.hypot(tip[0] - head[0], tip[1] - head[1]) - 0.27 - 0.03) * STAFF, `第 ${k} 格 ${t.toFixed(2)} 秒`).toBeGreaterThan(0.03)
+        }
+      })
+    })
+    and('他退後的時候背不碰到門簾（架子靠牆的那面到門口的門簾 1.1，他站的位置離牆不超過 0.9）', () => {
+      RACK_PLACES.forEach((_, k) => { for (const t of TIMES) if (t >= RACK_STEP) expect(at(k, t).stand).toBeLessThan(0.9) })
+    })
+    and('低的那層他彎下腰去拿，高的那層只略略彎，抱起來就站直了', () => {
+      const bend = (k: number, t: number) => rackAt(rackPose(), t, RACK_PLACES[k].y / STAFF, R / STAFF).lean
+      expect(bend(0, RACK_HELD)).toBeGreaterThan(0.25)
+      expect(bend(2, RACK_HELD)).toBeGreaterThan(0.05)
+      expect(bend(2, RACK_HELD)).toBeLessThan(0.2)
+      for (const k of [0, 2]) expect(bend(k, RACK_S)).toBeCloseTo(0, 9)
     })
   })
   scenario('拿水桶的動作連續，手搆得到，最後就是平常抱著走的姿勢', ({ then, and }) => {
