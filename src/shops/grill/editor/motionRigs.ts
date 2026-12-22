@@ -5,7 +5,7 @@ import { GUEST_REACH, handAsked } from '@/game/guests/clipSheet'
 import { CLIPS } from '@/game/guests/motion'
 import { REACH, type Channel, type Motion } from '@/game/staff/acting'
 import { CREW_MOTION_NAMES, type CrewMotionId, type MotionName } from '@/game/staff/crewMotions'
-import { changedMotions, motionChanged, motionOf, onMotions, setMotion } from '@/scene/people/crewMotionStore'
+import { changedMotions, editedMotion, motionChanged, oldMotion, onMotions, setMotion } from '@/scene/people/crewMotionStore'
 import { changedClips, guestChanged, guestSheet, onGuestMotions, setGuestSheet } from '@/scene/people/guestMotionStore'
 
 type Said = { zh: string; ja: string; en: string }
@@ -26,6 +26,8 @@ export type Rig = {
   first: string
   of: (id: string) => Motion
   changed: (id: string) => boolean
+  /** one changed before the shop's own was made over, that doesn't go with it any more: kept, not played */
+  old: (id: string) => Motion | null
   set: (id: string, m: Motion | null, keep?: boolean) => void
   on: (f: () => void) => () => void
   /** a hand that goes where it's asked in this motion: not to be moved */
@@ -47,7 +49,7 @@ export const CREW_RIG: Rig = {
       { c: 'squash', zh: '壓扁', ja: 'つぶれる', en: 'Squash' }, { c: 'bend', zh: '彎腰', ja: '腰曲げ', en: 'Bend' }, { c: 'twist', zh: '扭腰', ja: '腰ひねり', en: 'Twist' }] },
     { hold: 'head', zh: '頭', ja: '頭', en: 'Head', rows: [{ c: 'hn', zh: '低頭抬頭', ja: 'うなずき', en: 'Nod' }, { c: 'ht', zh: '轉頭', ja: '振り向く', en: 'Turn' }, { c: 'hs', zh: '歪頭', ja: '首かしげ', en: 'Tilt' }] },
     { ...LEFT, rows: HAND('r') }, { ...RIGHT, rows: HAND('l') }],
-  of: (id) => motionOf(id as CrewMotionId), changed: (id) => motionChanged(id as CrewMotionId), set: (id, m, keep) => setMotion(id as CrewMotionId, m, keep), on: onMotions,
+  of: (id) => editedMotion(id as CrewMotionId), changed: (id) => motionChanged(id as CrewMotionId), old: (id) => oldMotion(id as CrewMotionId), set: (id, m, keep) => setMotion(id as CrewMotionId, m, keep), on: onMotions,
   fixed: () => false, timed: () => true,
 }
 
@@ -66,7 +68,7 @@ export const GUEST_RIG: Rig = {
     { hold: 'body', zh: '身體', ja: '体', en: 'Body', rows: [{ c: 'nod', zh: '前後傾', ja: '前後傾斜', en: 'Lean' }, { c: 'turn', zh: '轉身', ja: '体を回す', en: 'Turn' }, { c: 'up', zh: '起伏', ja: '上下', en: 'Rise' }] },
     { hold: 'head', zh: '頭', ja: '頭', en: 'Head', rows: [{ c: 'bend', zh: '低頭抬頭', ja: 'うなずき', en: 'Nod' }, { c: 'twist', zh: '轉頭', ja: '振り向く', en: 'Turn' }] },
     { ...RIGHT, rows: HAND('r') }, { ...LEFT, rows: HAND('l') }],
-  of: (id) => guestSheet(id as MotionId), changed: (id) => guestChanged(id as MotionId), set: (id, m, keep) => setGuestSheet(id as MotionId, m, keep), on: onGuestMotions,
+  of: (id) => guestSheet(id as MotionId), changed: (id) => guestChanged(id as MotionId), old: () => null, set: (id, m, keep) => setGuestSheet(id as MotionId, m, keep), on: onGuestMotions,
   fixed: (id, h) => (h === 'right' || h === 'left') && handAsked(CLIPS[id as MotionId], h), timed: (id) => id !== 'gassho' && id !== 'cheers',
 }
 /** everything that's been changed, the staff's and the customers', as it'd be written into the shop's own */

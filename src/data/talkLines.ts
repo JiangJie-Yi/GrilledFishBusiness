@@ -194,6 +194,41 @@ export const SEE_OFF: SaidPool = {
     w('Thank you, it is raining, take care!', { wet: true }), w('Pouring out, do not forget your umbrella!', { pour: true }), w('The rain has eased, safe home!', { light: true }), w('It has stopped raining, mind the wet ground!', { cleared: true }), w('There is thunder, do take care!', { storm: true }),
     w('Thank you, enjoy your evening!', { early: true }), w('Thanks for your patience, busy night!', { busy: true }), w('Thanks, see you for the usual!', { regular: true })],
 }
+/** (item 1842) and with others waiting for the till: a word, said in the time it takes them to turn away */
+export const SEE_OFF_SHORT: SaidPool = {
+  zh: ['謝謝光臨！', '謝謝，慢走！', '謝謝您，再見！', '感謝，下次見！', '慢走，再來喔！', '謝謝，路上小心！'],
+  ja: ['ありがとうございました！', 'どうも、お気をつけて！', 'またどうぞ！', 'お気をつけて！', 'ありがとうございます！', 'またお待ちしてます！'],
+  en: ['Thank you, bye!', 'Thanks, take care!', 'Thank you, see you!', 'Thanks, safe home!', 'Good night, thanks!', 'Thanks, come again!'],
+}
+/** (item 1842) past closing, one done and still sat asked by a server come round to them if they'd like the bill, and what they say to it (`back`); `line`, only with someone at
+ * the till before them: they sit on till it's nearly their turn */
+export type CloseAsk = { ask: string; back: readonly string[]; line?: boolean }
+export const CLOSE_ASK: Record<Lang, readonly CloseAsk[]> = {
+  zh: [
+    { ask: '不好意思，我們要打烊囉，幫您結帳好嗎？', back: ['好，這就過去。', '好喔，不好意思坐這麼晚！'] },
+    { ask: '吃得還可以嗎？要打烊了，幫您結帳好嗎？', back: ['很好吃！這就去結。', '吃得很飽，好，結帳。'] },
+    { ask: '不好意思，差不多要收店了，麻煩到櫃台結帳喔。', back: ['啊，這麼晚了！好，馬上來。', '好，辛苦你們了。'] },
+    { ask: '前面快好了，等等就幫您結帳喔，不好意思！', back: ['沒關係，慢慢來。', '好，不急。'], line: true },
+    { ask: '櫃台還有客人，再一下就幫您結帳喔！', back: ['好，我再坐一下。', '沒問題，你們先忙。'], line: true },
+    { ask: '要打烊囉，等等輪到您結帳，先收收東西喔。', back: ['好，我收一下。', '好喔，謝謝提醒！'], line: true },
+  ],
+  ja: [
+    { ask: 'すみません、そろそろ閉店です。お会計よろしいですか？', back: ['はい、今行きます。', '遅くまですみません、お会計で。'] },
+    { ask: 'お口に合いましたか？閉店ですので、お会計お願いします。', back: ['おいしかったです！行きますね。', 'お腹いっぱい、はい、お会計。'] },
+    { ask: '恐れ入ります、店じまいのお時間です。レジでお会計を。', back: ['あ、もうこんな時間！すぐ行きます。', 'はい、遅くまでお疲れさまです。'] },
+    { ask: '前の方がもうすぐです。お会計、少々お待ちください。', back: ['大丈夫ですよ、ゆっくりで。', 'はい、急ぎません。'], line: true },
+    { ask: 'レジにまだお客さまが。お会計、もう少しだけお待ちを！', back: ['はい、もう少し座ってます。', 'どうぞ、お気になさらず。'], line: true },
+    { ask: 'そろそろ閉店です。順番にお会計しますので、お支度を。', back: ['はい、荷物まとめますね。', 'お知らせどうも！'], line: true },
+  ],
+  en: [
+    { ask: 'Sorry, we are closing up. Shall I get your bill?', back: ['Sure, coming right over.', 'Yes please. Sorry to keep you so late!'] },
+    { ask: 'How was everything? We are closing: shall we do the bill?', back: ['Lovely, thanks! On my way.', 'So full! Yes, the bill, please.'] },
+    { ask: 'Sorry, nearly locking up. The bill is at the till, please.', back: ['Oh, that late already? Coming!', 'Sure. Good work tonight!'] },
+    { ask: 'Nearly your turn. I will do your bill in a moment, sorry!', back: ['No problem, take your time.', 'Sure, no rush.'], line: true },
+    { ask: 'Someone is still at the till. Your bill right after!', back: ['Fine, I will sit a bit longer.', 'Go ahead, no hurry.'], line: true },
+    { ask: 'We are closing up. Your bill is next, so do gather your things.', back: ['Will do, just packing up.', 'Thanks for telling me!'], line: true },
+  ],
+}
 
 /** (item 1723) more for two who came in together to say between them (added to data/lines' pairTalk): some only when it fits (`when`), and
  * some a three-way exchange (`c`: the one who began says it once the answer's been heard) */

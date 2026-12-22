@@ -1,33 +1,50 @@
 // The motions in play (item 1828): the shop's own (game/staff/crewMotions), each with the changes made to it in developer mode's motion editor in
-// its place, kept in the browser. And the acting put on a figure.
+// its place, kept in the browser, as they go with the jobs' time (game/staff/moments). And the acting put on a figure.
 import * as THREE from 'three'
-import { readMotion, type Acting, type Motion } from '@/game/staff/acting'
+import type { Acting, Motion } from '@/game/staff/acting'
 import { CREW_MOTIONS, type CrewMotionId } from '@/game/staff/crewMotions'
+import { DAB_BEATS } from '@/game/staff/fireActs'
+import { DAB_OF, dabBeats, keptAs, playedAs, readKept } from '@/game/staff/moments'
 import { restPose } from '@/game/staff/moodAct'
 import { headGive } from './moodPose'
 
 const KEY = 'jgs-motions-1'
-const changed = new Map<CrewMotionId, Motion>()
-try {
-  const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, unknown> | null
-  if (kept) for (const id of Object.keys(CREW_MOTIONS) as CrewMotionId[]) { const m = readMotion(kept[id]); if (m) changed.set(id, m) }
-} catch { /* (none kept, or nothing to be read of it: the shop's own) */ }
+let kept: unknown = null
+try { kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { /* (none kept, or nothing to be read of it: the shop's own) */ }
+/** those changed, as they are in the editor; and as they're played */
+const KEPT = readKept(kept), { changed } = KEPT, played = new Map<CrewMotionId, Motion>()
+/** when in his motion for each (a pinch, a brush, a spoon), as it's played now, a lot of it leaves the owner's hand (0..1) */
+export const DAB_AT = { ...DAB_BEATS }
+/** made ready to be played */
+function ready(id: CrewMotionId) {
+  const m = changed.get(id), how = DAB_OF[id]
+  if (m) played.set(id, playedAs(id, m) ?? m)
+  else played.delete(id)
+  if (how) DAB_AT[how] = m ? dabBeats(how, m) : DAB_BEATS[how]
+}
+for (const id of changed.keys()) ready(id)
 const subs = new Set<() => void>()
 export const onMotions = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 
 /** the motion as it's played now */
-export const motionOf = (id: CrewMotionId): Motion => changed.get(id) ?? CREW_MOTIONS[id]
+export const motionOf = (id: CrewMotionId): Motion => played.get(id) ?? CREW_MOTIONS[id]
+/** and as it's edited, its keys where they were put */
+export const editedMotion = (id: CrewMotionId): Motion => changed.get(id) ?? CREW_MOTIONS[id]
 export const motionChanged = (id: CrewMotionId) => changed.has(id)
+/** one changed before the shop's was made over, that doesn't go with the job's time any more: kept, not played (unless it's asked for: setMotion) */
+export const oldMotion = (id: CrewMotionId): Motion | null => KEPT.old.get(id) ?? null
 /** every motion that's been changed, as they'd be written in game/staff/crewMotions */
-export const changedMotions = (): Partial<Record<CrewMotionId, Motion>> => Object.fromEntries(changed)
+export const changedMotions = (): Partial<Record<CrewMotionId, Motion>> => Object.fromEntries([...played].map(([id, m]) => [id, { s: m.s, ...(m.loop ? { loop: true } : {}), tracks: m.tracks }]))
 /** a motion changed (null: put back to the shop's own) and played from the next frame; kept in the browser, or (`keep` false: a key still being
  * dragged) not yet */
 export function setMotion(id: CrewMotionId, m: Motion | null, keep = true) {
   if (m) changed.set(id, m)
   else changed.delete(id)
+  ready(id)
   if (!keep) { subs.forEach((f) => f()); return }
   try {
-    if (changed.size) localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(changed)))
+    const all = keptAs(KEPT)
+    if (all) localStorage.setItem(KEY, JSON.stringify(all))
     else localStorage.removeItem(KEY)
   } catch { /* (not kept past this page) */ }
   subs.forEach((f) => f())

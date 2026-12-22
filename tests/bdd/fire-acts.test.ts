@@ -75,7 +75,7 @@ feature('爐台前的動作怎麼疊在工作上', () => {
   scenario('撒鹽撒三下、刷醬刷兩筆：料落下的時刻跟手同一拍', ({ given, when, then, and }) => {
     given('撒鹽和刷醬的動作', () => {})
     when('照三十分之一秒一格走完', () => {})
-    then('每一下都數到一次，不多不少', () => { for (const k of ['pinch', 'brush', 'spoon'] as const) { let n = 0; for (let i = 0; i < 27; i++) n += beatsIn(k, i / 27, (i + 1) / 27); expect(n).toBe(DAB_BEATS[k].length) } })
+    then('每一下都數到一次，不多不少', () => { for (const k of ['pinch', 'brush', 'spoon'] as const) { let n = 0; for (let i = 0; i < 27; i++) n += beatsIn(DAB_BEATS[k], i / 27, (i + 1) / 27); expect(n).toBe(DAB_BEATS[k].length) } })
     and('撒的那一刻，手剛好甩到底', () => { const ry = CREW_MOTIONS.season.tracks.ry!; for (const b of DAB_BEATS.pinch) { expect(trackAt(ry, b)).toBeLessThan(trackAt(ry, b - 0.05)); expect(trackAt(ry, b)).toBeLessThan(trackAt(ry, b + 0.05)) } })
   })
   scenario('搧風是一陣一陣的：越搧越大，停下來看一眼火，再補兩下', ({ given, when, then, and }) => {

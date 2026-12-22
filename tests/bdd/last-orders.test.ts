@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CLOSE_HARD, EACH_MOST, EACH_OF, NEARLY, OWED_HARD, OWED_LAST, OWED_MOST, PACK_BY, TURNED_MOST, eachMin, gapOf, lastCrew, lateFate, staysOn, takesOrder, wantedOf } from '@/game/guests/lastOrders'
+import { CLOSE_HARD, CLOSE_LAST, EACH_MOST, EACH_OF, NEARLY, OWED_HARD, OWED_LAST, OWED_MOST, PACK_BY, SEEN_MOST, TURNED_MOST, dinersFirst, eachMin, gapOf, lastCrew, lateFate, staysOn, takesOrder, wantedOf } from '@/game/guests/lastOrders'
 import { AHEAD_MIN, FETCH_MIN, PREP_MIN, readyIn } from '@/game/guests/phoneOrders'
 import { FIRE_LOW, FIRE_OUT, keptRate, roastRate } from '@/game/kitchen/fireTend'
 import { FEW_OFF, FEW_TIDY } from '@/data/commuteLines'
@@ -132,4 +132,37 @@ feature('打烊前後的外帶不丟單（第 1837 項）', () => {
     and('裝好以後，還有半小時交到客人手上', () => { expect(OWED_MOST - PACK_BY).toBe(30) })
   })
   scenario('一晚最多跟兩位客人說收單了', ({ then }) => { then('之後就不再有人專程進來問', () => { expect(TURNED_MOST).toBe(2) }) })
+})
+
+// (item 1842: the staff off home 50 minutes past closing whoever was still in, up to seven of them with their money to pay)
+feature('還有客人在店裡就沒有人下班（第 1842 項）', () => {
+  const now = { eating: false, diners: 0, callers: 0, toGo: 0 }
+  scenario('畫面開著的時候，等最後一位走出門', ({ given, then, and, but }) => {
+    given('打烊後一個半小時，還有一位內用的在結帳', (w) => { w.late = 90 })
+    then('大家都還在', (w) => { expect(staysOn({ ...now, diners: 1, late: w.late, seen: true })).toBe('all') })
+    and('只剩來拿外帶的，留下的人等他走出門', (w) => {
+      expect(staysOn({ ...now, callers: 1, toGo: 1, late: w.late, seen: true })).toBe('few')
+      expect(staysOn({ ...now, callers: 1, late: w.late, seen: true })).toBe('all')
+    })
+    but('店裡一個客人都沒有了，就下班', (w) => { expect(staysOn({ ...now, late: w.late, seen: true })).toBe('none') })
+    and('沒有人來拿的單，不會讓人等到天亮', () => { expect(staysOn({ ...now, toGo: 1, late: OWED_MOST + OWED_LAST, seen: true })).toBe('none') })
+    and('真的有人卡在店裡走不掉，也有個最後的時間', () => { expect(staysOn({ ...now, diners: 1, late: SEEN_MOST, seen: true })).toBe('none') })
+  })
+  scenario('視窗收起來、畫面沒有在畫的時候，照原本的時間上限', ({ then }) => {
+    then('打烊後 50 分就下班（那時店裡的人都不會動）', () => {
+      expect(staysOn({ ...now, diners: 1, late: CLOSE_HARD + CLOSE_LAST - 1 })).toBe('all')
+      expect(staysOn({ ...now, diners: 1, late: CLOSE_HARD + CLOSE_LAST })).toBe('none')
+    })
+  })
+})
+
+feature('最後點餐以後，內用的菜先上火（第 1842 項）', () => {
+  scenario('板子上照點單的先後排著內用與外帶的串', ({ given, when, then, and, but }) => {
+    given('外帶先點了兩條魚、一串雞肉，內用後點了一條魚、一串蔥', (w) => { w.board = [{ id: 'fish', n: 1 }, { id: 'fish', n: 2 }, { id: 'chicken', n: 3 }, { id: 'fish', n: 4 }, { id: 'leek', n: 5 }] })
+    when('最後點餐以後排上火的順序', (w) => { w.now = dinersFirst(w.board as { id: string; n: number }[], { fish: 1, leek: 1 }, {}) })
+    then('內用等的那條魚、那串蔥先上，其他的照原本的先後', (w) => { expect(w.now.map((p: { n: number }) => p.n)).toEqual([1, 5, 2, 3, 4]) })
+    and('一串都沒有少', (w) => { expect(w.now.length).toBe(w.board.length) })
+    but('內用的那條已經在火上了，就不再讓一條', (w) => { expect(dinersFirst(w.board as { id: string; n: number }[], { fish: 1, leek: 1 }, { fish: 1 }).map((p) => p.n)).toEqual([5, 1, 2, 3, 4]) })
+    and('店裡沒有內用的了，照原本的先後', (w) => { expect(dinersFirst(w.board as { id: string; n: number }[], {}, {}).map((p) => p.n)).toEqual([1, 2, 3, 4, 5]) })
+  })
 })

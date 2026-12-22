@@ -29,8 +29,9 @@ export const EASES: readonly Ease[] = ['soft', 'snap', 'hit', 'over', 'even', 'h
 /** a key: when (0 the motion's start .. 1 its end), how much, and how it's come to (`soft` if not said) */
 export type Key = { t: number; v: number; e?: Ease }
 export type Track = readonly Key[]
-/** a motion: how long it's played over (s, by itself in the editor; a job plays it over its own time), whether it goes round, its tracks */
-export type Motion = { s: number; loop?: boolean; tracks: Partial<Record<Channel, Track>> }
+/** a motion: how long it's played over (s, by itself in the editor; a job plays it over its own time), whether it goes round, its tracks; and, one that's
+ * been changed, when the one it was changed from had its hand at what it touches (`at`, moments.ts) */
+export type Motion = { s: number; loop?: boolean; tracks: Partial<Record<Channel, Track>>; at?: readonly number[] }
 /** what a motion comes to at a moment: every channel's amount */
 export type Acting = Record<Channel, number>
 export const stillActing = (): Acting => Object.fromEntries(CHANNELS.map((c) => [c, 0])) as Acting

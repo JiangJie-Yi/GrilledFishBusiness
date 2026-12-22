@@ -7,6 +7,7 @@ import type { Seasoning } from '@/data/menu'
 import { askDab, dabS, newDabs, stepDabs, type DabAt, type DabHow, type DabLot } from '@/game/staff/dabs'
 import { busyOf } from '@/game/staff/fireActs'
 import { GAME_SPEED } from '@/scene/kit/speed'
+import { DAB_AT } from '@/scene/people/crewMotionStore'
 import { OWNER_GRILL } from '@/shops/grill/bar'
 import { CHEF_CARRY } from './crew'
 import type { Piece } from './piece'
@@ -50,7 +51,7 @@ function whereIs(p: Piece): DabAt {
 export function handDabs(f: THREE.Object3D, dt: number, free: boolean, here: boolean, lot: DabLot<Piece, Spice>) {
   const D = DABBING, G = OWNER_GRILL, was = D.now !== null
   there = here
-  const begun = stepDabs(D, dt, free, dabS(busyOf(G.over + G.onBoard)), whereIs, lot)
+  const begun = stepDabs(D, dt, free, dabS(busyOf(G.over + G.onBoard)), whereIs, lot, DAB_AT)
   if (!D.now) { if (was) G.dabUntil = 0; return false }
   if (begun) { G.dab = D.now.how; f.localToWorld(dabTop(D.now.on, G.dabAt)) }
   // (the motion of it on the game's time, as what lands is: his hands' clock is the wall's)

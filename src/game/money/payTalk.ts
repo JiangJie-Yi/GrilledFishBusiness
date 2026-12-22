@@ -11,13 +11,28 @@
  */
 import { ECHO_BEAT } from '@/game/world/speechPace'
 
-export type TalkTurn = 'say' | 'hold' | 'wait' | 'early'
-/** a line's turn at `pos` of the payment (u or k, as `at` and `holdAt` are), the last one heard by `free`, at `now` (ms) */
-export function talkTurn(pos: number, at: number, holdAt: number, free: number, now: number): TalkTurn {
+export type TalkTurn = 'say' | 'hold' | 'wait' | 'early' | 'drop'
+/** a line's turn at `pos` of the payment (u or k, as `at` and `holdAt` are), the last one heard by `free`, at `now` (ms); (item 1842) `brief`,
+ * others waiting for the till: not held for, a line that can't be said by its `holdAt` let go */
+export function talkTurn(pos: number, at: number, holdAt: number, free: number, now: number, brief = false): TalkTurn {
   if (pos < at) return 'early'
   if (now >= free) return 'say'
-  return pos >= holdAt ? 'hold' : 'wait'
+  return pos >= holdAt ? (brief ? 'drop' : 'hold') : 'wait'
 }
+/** (item 1842) what's said over a payment, in turn: the carrier asked for, the answer, what it comes to, what's been handed over, the change
+ * (and the invoice), the customer's thanks, the cashier's as they go */
+export type PayLine = 'ask' | 'answer' | 'total' | 'given' | 'change' | 'thanks' | 'seeOff'
+/**
+ * (item 1842, the Commander's night at x3: the shop shut on three customers still in the till's line) Whether a line's said at all: every one, with
+ * nobody waiting; with others waiting for the till (`brief`), only what it comes to and the cashier's thanks, as at any busy counter (they hold out
+ * their phone unasked; the change is counted out before them), and the answer to a question asked already (`asked`). What's said takes the wall's
+ * time, some 12 s for all seven, not the game's: a payment of 5 to 7 of the game's minutes took 10 at x1, 19 at x2 and 35 at x3
+ * (tests/e2e/_close1842.mjs)
+ */
+export const paySaid = (line: PayLine, brief: boolean, asked: boolean) => !brief || line === 'total' || line === 'seeOff' || (line === 'answer' && asked)
+/** (item 1842) the last moment a line's said at: `holdAt`, where the paying waits for it; in `brief`, not waited for, the answer and what it comes to are said late
+ * over their getting their money out, up till it's taken (`payIn`) */
+export const sayBy = (line: PayLine, holdAt: number, payIn: number, brief: boolean) => (brief && (line === 'answer' || line === 'total') ? Math.max(holdAt, payIn) : holdAt)
 /** how far short of a payment's end the paying waits, with anything still to be said (its own time) */
 export const END_HOLD = 0.02
 

@@ -1,6 +1,6 @@
 import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, stationOf } from '@/game/kitchen/station'
-import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SERVE, SIDE_BOTH, SIDE_RICE, SIDE_SOUP } from '@/data/talkLines'
-import { sayNow } from './staff/talkNow'
+import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SIDE_BOTH, SIDE_RICE, SIDE_SOUP } from '@/data/talkLines'
+import { pickNow, sayNow } from './staff/talkNow'
 import type { Station } from '@/data/kitchenDishes'
 import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -62,7 +62,7 @@ import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
 import { GAZE, HEARING, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { crewBreath, crewPace, crewWord, ECHO_BEAT, echoAfter, guestBreath, guestPace, typedMs } from '@/game/world/speechPace'
-import { END_HOLD, WORD_LATE, busyUntil, talkTurn } from '@/game/money/payTalk'
+import { END_HOLD, WORD_LATE, busyUntil, paySaid, sayBy, talkTurn, type PayLine } from '@/game/money/payTalk'
 /** (item 1526) the person a staff id speaks as (StaffWords' `who`: the till's words go by its role, or the owner's with no cashier) */
 const speakerOf = (id: string) => SPEAKERS.get(id) ?? id
 /** (item 1526) a takeaway customer's thanks waiting for the one with their bag a little past when they're free: the word the bag's handed over
@@ -160,6 +160,7 @@ import { platformOf } from '@/data/platforms'
 import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import { boxGoes, type TakeoutOrder } from '@/game/guests/takeout'
 import { lateFate } from '@/game/guests/lastOrders'
+import { ASK_LEAN, ASK_S, STUCK_MIN, askBow, askNext, newStuck, stuckStep, type Stuck } from '@/game/service/closing'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
 import { WASH_GUIDE, basinHint, guideOff, guideOn } from '@/shops/grill/kitchen/Sink'
@@ -185,6 +186,7 @@ import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
+import { ownerCoal } from '@/game/kitchen/fireTend'
 import { backAlong, ownerRound, rightTo } from './bar'
 import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
@@ -1253,8 +1255,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     return { at, r }
   }, [seats, homes])
+  /** (item 1842) as the shop's left, whether there's time for any more of the closing up (closeUp's CLOSE_UP_HOLD_MIN from when the leaving began); after that what they've in
+   * hand is seen to and put away, and they're off home, what's left done overnight. The shop shut on them at it before, gone from the floor with the broom in their hands */
+  const closeTime = () => !SHOP.leaving || closeFrom.current < 0 || closeUpHolds(true, closeFrom.current, minutesNow())
   /** (item 1237) as the shop shuts, the nearest place whose paper's still down that no other floor server is on; -1 none left */
   const closeNext = (wi: number) => {
+    if (!closeTime()) return -1
     const b = barRound
     b.at.me = wi; b.at.close = true; b.at.sweep = false; b.r.seats = seats.length; b.r.away = SHIKI.away; b.r.wiped = SHIKI.wiped
     return closeJob(b.r)
@@ -1277,7 +1283,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * Item 1392: or its rest or its soy dish still on it; before its paper's taken up now (the dish stands on it), not after */
   const chNext = (wi: number) => {
     const w = waiters.current[wi]
-    if (!w) return -1
+    if (!w || !closeTime()) return -1
     let best = -1, bd = Infinity
     for (let s = 0; s < seats.length; s++) {
       if (!pairHere(s) && !restHere(s) && !dishHere(s) && basketHere(s, wi) < 0) continue
@@ -1312,7 +1318,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
     }
     const w = waiters.current[wi]
-    if (!w || !STOOL_REST.size) return -1
+    if (!w || !STOOL_REST.size || !closeTime()) return -1
     stoolTaken.clear()
     waiters.current.forEach((x, j) => { if (j !== wi && x.seat >= 0 && (x.phase === 'stoolGo' || x.phase === 'stoolPush')) stoolTaken.add(x.seat) })
     for (const x of shownRef.current) if (holdsStool(x)) stoolTaken.add(x.seat)
@@ -1386,11 +1392,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const nightShut = () => !open && !SHOP.leaving && minutesNow() % 1440 < MOP_TILL
   /** (item 1710) whether the floor's sweep (the aisle's stretches) is on now: as the shop's left, once the bar's cleared and the stools are in
    * (and mopped after it), and in the getting ready before the doors open (swept only) */
-  const floorOn = () => (SHOP.leaving ? STOOL_REST.size === 0 : !open && !nightShut())
+  const floorOn = () => (SHOP.leaving ? STOOL_REST.size === 0 && closeTime() : !open && !nightShut())
   /** (item 1710) as the shop's left: a stretch of the aisle still to sweep (they don't go home till it's done) */
-  const floorLeft = (wi: number) => SHOP.leaving && STOOL_REST.size === 0 && SPILLS.list.length === 0 && tidyNext(wi) >= 0
+  const floorLeft = (wi: number) => SHOP.leaving && STOOL_REST.size === 0 && SPILLS.list.length === 0 && closeTime() && tidyNext(wi) >= 0
   /** (item 1710) the nearest place whose stretch of the aisle isn't mopped yet; -1 none left */
   const mopNextSeat = (wi: number) => {
+    if (!closeTime()) return -1
     const b = barRound
     b.at.me = wi; b.at.close = false; b.at.sweep = true; b.r.seats = seats.length
     return sweepJob(b.r, SHIKI.mopped)
@@ -2095,6 +2102,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'toBowlWith' | 'bowlWith'
     // (item 1604, おかわり: out to a customer's place for their own bowl, taken up off it, and back with it to the cooker (then bowlRice))
     | 'toAgain' | 'againUp' | 'againBack'
+    // (item 1842: past closing, out to one done and still sat, in beside them, to ask if they'd like the bill; on from them to the next)
+    | 'askGo' | 'askAt'
     // (item 1381, the owner's 「記得丟垃圾或做資源回收時，要有該動作」: back from clearing with what's left on the plates or their empties,
     // to the bins by the sink first (guestbar/binToss): to the step out before them, waiting there for whoever's at them; in to them; the
     // rubbish lid lifted by hand, the plates scraped into it, the lid let down, the empties pushed in through the recycling's hole; then on
@@ -2102,6 +2111,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'tossGo' | 'tossWait' | 'tossIn' | 'toss'
   const waiters = useRef<{ phase: WaiterPhase
     t: number; seat: number; keys: string[]; run: number | null
+    /** (item 1842) as the shop's left, how long they've got nowhere on their way, and whether they're let by whoever's holding them (game/service/closing's stuckStep) */
+    stuck?: Stuck
     /** (item 1133) how long they've stood short of where their way ends, someone else there (their pace's seconds) */
     queued?: number
     /** the way they're drawn facing, turned toward `yaw` a frame at a time (set at once, they spun round at each corner of their way, by as
@@ -2495,6 +2506,39 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (!fb || !who) return
     const p = fb.localToWorld(at.clone().setY(0.6)), now = performance.now()
     GAZE.set(who.id, { x: p.x, z: p.z, until: now + LOOK_UP_MS, from: now, nod: true })
+  }
+  /** (item 1842) past closing: the customers done and still sat a server's asked if they'd like the bill, or is on their way to, each once; and what those asked have
+   * still to answer, when (performance.now()'s) */
+  const asked = useRef(new Set<number>())
+  const askBacks = useRef<{ id: number; text: string; at: number }[]>([])
+  /** (item 1842) the next to ask, the longest done first: their id and their place; null, none */
+  const toAsk = () => {
+    const now = performance.now()
+    return askNext(shownRef.current.filter((x) => x.phase === 'sit' && !!x.wipeAt && now - x.wipeAt > WIPE_MOUTH_MS && paysAtTill(GUEST_BILLS.of(x.id)))
+      .map((x) => ({ id: x.id, since: x.wipeAt!, seat: x.seat })), asked.current)
+  }
+  /** (item 1842) the till as it was the frame before: who's paying at it, how far on */
+  const tillWas = useRef({ who: -1, k: -1 })
+  /** (item 1842) closing up, whether customer `s` is let by whatever's holding them this frame: got nowhere for STUCK_MIN of the game's minutes, held on their way or done and sat on
+   * (the first of those: `first`), nothing they wait on getting anywhere either (`moving`: the till, another let by), nor anyone before them in its line. They walk out as they would, not
+   * taken off the screen. In dev the console's told who and where, to find what held them */
+  const unstick = (s: Shown, step: number, moving: boolean, first: boolean) => {
+    const was = (s.stuck?.by ?? 0) > 0, done = s.phase === 'sit' && !!s.wipeAt
+    const by = stuckStep((s.stuck ??= newStuck()), step, done ? 0 : s.t - ((s.phase === 'enter' ? s.stepHold : s.hold) ?? 0), moving || (done && !first) || tillLine.current.indexOf(s.id) > 0)
+    if (by && !was && import.meta.env?.DEV) stuckTold(`customer ${s.id} (seat ${s.seat}, ${done ? 'done, sat on' : s.phase})`, groups.current.get(s.id)?.position)
+    return by
+  }
+  /** (item 1842) server `wi`, up beside the customer at `seat`, asks if they'd like the bill (someone at the till before them, that it's nearly their turn): they look
+   * up, and answer once it's been said and heard. A word of the server's not all said yet (at x3 the last one's was), only the bow */
+  const askBill = (wi: number, seat: number, at: THREE.Vector3) => {
+    const who = shownRef.current.find((x) => x.seat === seat && x.phase === 'sit' && !!x.wipeAt), id = crewAt(wi)?.id, now = performance.now()
+    if (!who || !id) return
+    lookUpAt(seat, at)
+    if (busyUntil(STAFF_TALK, id, speakerOf, now, HEARING) > now) return
+    const line = TILL_STATE.k >= 0 || tillLine.current.length > 0
+    const said = pickNow(CLOSE_ASK[lang].filter((x) => !!x.line === line), (x) => x.ask), w = crewWord(now + wi, id, said.ask, 2600)
+    STAFF_TALK.push(w)
+    askBacks.current.push({ id: who.id, text: said.back[who.id % said.back.length], at: w.out + ECHO_BEAT })
   }
   /** a point of the sake station's (the serving counter's own frame) in the bar's; where the one pouring stands, and the way they face there */
   const stationIn = (v: THREE.Vector3, out = new THREE.Vector3()) => {
@@ -4141,7 +4185,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * into those coming, 5 to 13 cm apart); their way out of it after waits at the bar for those walking in it (narrowHold) */
   const narrowStood = (wi: number) => {
     const w = waiters.current[wi]
-    if (!w || !(w.phase === 'set' || AT_SQUARE.has(w.phase) || w.side) || w.seat < 0 || seats[w.seat]?.counter !== 0) return
+    if (!w || !(w.phase === 'set' || w.phase === 'askAt' || AT_SQUARE.has(w.phase) || w.side) || w.seat < 0 || seats[w.seat]?.counter !== 0) return
     const k = narrowNow()
     narrowStand(NARROW_TURNS, crewAt(wi)?.id ?? WAITER_KEYS[wi] ?? 'waiter', w.pos, k.f, k.list, performance.now() / 1000)
   }
@@ -4620,6 +4664,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const stillAt = (r: PlateRun) => r.guest >= 0 && shownRef.current.some((x) => x.id === r.guest && x.seat === r.seat && x.phase !== 'leave' && !x.leaving)
   /** (item 1608) the dirty plates and bowls left at the places that no server's on their way for, not while their customer's still sat there */
   const leftToClear = () => {
+    if (!closeTime()) return NO_RUNS
     const spoken = new Set(waiters.current.flatMap((x) => x.carry ?? []))
     return runs.current.filter((r) => r.phase === 'dirty' && !spoken.has(r.key) && !stillAt(r))
   }
@@ -4706,6 +4751,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1832) the owner gone to put charcoal on his fire himself, with the irons, none of the crew in to keep it: to the bay by the crate, at
    * it there (guestbar/coalAct), and back to his place */
   const bossCoal = useRef<(BossErrand & { phase: 'go' | 'coal' | 'back'; begun?: boolean }) | null>(null)
+  /** how long he's had nothing to keep him from it (s) */
+  const bossCoalFor = useRef(0)
   const bossObj = useRef<THREE.Group | null>(null)
   /** where the owner is just now, in the bar's frame: his own figure's place (at the fire while the shop's shut, along the aisle while it's
    * open), so he walks off from where he's seen and comes back there */
@@ -5477,16 +5524,29 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    */
   const bossCoalTick = (step: number, dt: number) => {
     const o = bossObj.current, job = COAL_ROUND, taken = fireKeeper()?.role === 'sous'
+    // (the plater on it already: on their way to the irons, at them, or gone to the sack for the crate first)
+    const cook = platerRun.current, theirs = job.by === 'plater' || (!!given && !ownerServes && cook.fire === 'coal' && COAL_PHASES.has(cook.phase))
     let b = bossCoal.current
+    ownerRound('coal', !!b)
+    job.sent = !!b || theirs
     if (!b) {
       if (o?.userData.handsKeep) poseCoal('owner', o, dt)
-      // (free as for his other jobs away from it (guestbar/lanternRound's))
-      const free = !!given && !!o && !taken && !SHOP.leaving && !bossWash.current && OWNER_OUT.by === null && !bossAway() && !BOSS_TASTE.at && !BOSS_DRINK.at
-        && performance.now() - OWNER_AT.hereAt <= 600
-      if (free) job.ableAt = SEEN.ms
-      job.hold = free && job.ask > 0
-      // (what's on the fire and in his hands seen to first, nothing more put on it meanwhile (hold))
-      if (!job.hold || job.by !== null || CHEF_CARRY.key !== null || CHEF_TURN.key !== null || (open && OWNER_GRILL.over > 0)) return
+      const now = performance.now(), W = COAL_WANTED
+      W.asked = job.ask > 0
+      // (able to: as for his other jobs away from it (guestbar/lanternRound's))
+      W.able = !!given && !!o && !taken && !SHOP.leaving && !bossWash.current && OWNER_OUT.by === null && !bossAway() && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
+      W.other = theirs
+      W.open = open
+      W.over = OWNER_GRILL.over
+      // (the food in his tongs put down, what he's seasoning, fanning or putting a rod through done with; item 1836: the hood his to switch on first)
+      W.hands = CHEF_CARRY.key !== null || CHEF_TURN.key !== null || now < Math.max(OWNER_GRILL.dabUntil, OWNER_GRILL.fanUntil, OWNER_GRILL.pierceUntil) || HOOD_DUTY.wait
+      if (W.able) job.ableAt = SEEN.ms
+      // (what's on the fire seen to first, nothing more put on it meanwhile (hold); then off, a moment after the last of it)
+      const want = ownerCoal(W)
+      job.hold = want !== 'no'
+      bossCoalFor.current = want === 'go' ? bossCoalFor.current + step : 0
+      if (bossCoalFor.current < COAL_OFF_S) return
+      bossCoalFor.current = 0
       takeFromCrate()
       const from = bossNow(), path = rightTo(errandWay(from, coalBay), coalBay)
       // (the last step into the bay itself: a way ends on the clear floor before it)
@@ -5495,7 +5555,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     job.ableAt = SEEN.ms
     b.t += step
-    const stop = SHOP.leaving || taken
+    // (item 1836: nor on with it as the doors open with the hood his to switch on: he's asked again once it's on)
+    const stop = SHOP.leaving || taken || HOOD_DUTY.wait
     if (b.phase === 'go') {
       if (stop || !job.ask) { b.phase = 'back'; errandHome(b) } else if (errandWalk(b, step, false)) { b.phase = 'coal'; b.t = 0 }
     } else if (b.phase === 'coal') {
@@ -5661,6 +5722,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       STOOL_REST.set(x.seat, abandoned(x.seat, SHOP.day, k, STOOL_TUCK))
     }
     setShown([])
+    asked.current.clear()
+    askBacks.current.length = 0
     // (the benches emptied as the shop's shut: no one left sat there into the next day (item 328))
     BENCH.ids = []
     BENCH.since.clear()
@@ -5822,9 +5885,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // on 2026-11-09: held down on one sat waiting, dragged to a free stool, Roasting asked through bar's SEAT_MOVE); they keep to the stool
   // the shop gave them. Their groups and the stools still for the probes)
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __guestGroups: groups, __barSeats: seats })
+  /** (item 1842) whether anyone's waiting for the till with `id` at it: in its line, sat done till there's room in it (`sat`), or in for a takeaway packed already */
+  const tillWanted = (id: number, sat: boolean) => {
+    if (sat) return true
+    for (const x of tillLine.current) if (x !== id) return true
+    for (const x of TAKEOUT_STAND.bags) if (x !== id && visitors.current.get(x)?.phase === 'wait') return true
+    return false
+  }
   /** (item 1409) what's said over a payment at the till as it goes on, each side in turn, and the money up over whoever paid: `q` whose, and how much of it's said; `u` its
-   * own time; `g` their figure. `bag` (item 1403): what they owe for a takeaway, paid as it's fetched */
-  const payWords = (q: { id: number; said?: number; talkFree?: number }, u: number, byCard: boolean, carrier: boolean, paper: boolean, g?: THREE.Object3D, bag = false): boolean => {
+   * own time; `sat`, anyone done and sat on till there's room in the line; `g` their figure. `bag` (item 1403): what they owe for a takeaway, paid as it's fetched */
+  const payWords = (q: { id: number; said?: number; talkFree?: number }, u: number, byCard: boolean, carrier: boolean, paper: boolean, sat: boolean, g?: THREE.Object3D, bag = false): boolean => {
     const k = payK(u, carrier), PT = invoiceTimes(byCard, paper), L = LINES[lang]
     // (once the register's on their bill: the frame they step up it's still the last one's)
     // (whoever's ringing them up: the cashier, or whoever's come round to the till for them)
@@ -5851,10 +5921,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const voice = tillVoice()
     if (mine) { TILL_TALK.by = voice; TILL_TALK.until = now + 400 }
     const free = Math.max(q.talkFree ?? 0, busyUntil(STAFF_TALK, voice, speakerOf, now, HEARING))
-    const turn = (pos: number, at: number, holdAt: number) => {
-      const t = talkTurn(pos, at, holdAt, free, now)
+    // (item 1842: from last orders on, others waiting for the till: only what it comes to and a word as they go, as at any busy counter, the paying not held for
+    // it (game/money/payTalk's paySaid): all seven lines take 12 s of the wall's clock, so a payment took 10 of the game's minutes at x1, 19 at x2 and 35 at x3,
+    // and those sat done at closing were wiped away as the shop was shut. With the shop shut and nobody after them, the same few words (all of the crew wait to go
+    // home), the last customer's goodbye said after them on their way out)
+    const waited = (LAST_CALL.on || SHOP.closing) && tillWanted(q.id, sat), brief = waited || SHOP.closing
+    /** a line's turn: said now; not said at all ('skip'); or its moment's not come (null) */
+    const turn = (line: PayLine, pos: number, at: number, holdAt: number): 'say' | 'skip' | null => {
+      if (!paySaid(line, brief, q.talkFree !== undefined)) return 'skip'
+      const t = talkTurn(pos, at, sayBy(line, holdAt, payU(PT.payIn, carrier), brief), free, now, brief)
       if (t === 'hold') hold = true
-      return t === 'say'
+      return t === 'say' ? 'say' : t === 'drop' ? 'skip' : null
     }
     const heard = (out: number) => { q.talkFree = out + ECHO_BEAT }
     const guestSays = (text: string) => {
@@ -5866,19 +5943,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     const letBy = (pos: number, at: number) => !mine && pos >= at + 0.05
     if (step < 2) {
-      if (letBy(u, CARRIER.ask)) q.said = 2
-      else if (mine && turn(u, CARRIER.ask, rungU)) { q.said = 2; heard(tillSays(0, sayNow(ASK_CARRIER[lang]), 1900)) }
+      const t = letBy(u, CARRIER.ask) ? 'skip' : mine ? turn('ask', u, CARRIER.ask, rungU) : null
+      if (t) q.said = 2
+      if (t === 'say') heard(tillSays(0, sayNow(ASK_CARRIER[lang]), 1900))
     } else if (step < 2.2) {
-      if (letBy(u, CARRIER.answer)) q.said = 2.2
-      else if (mine && turn(u, CARRIER.answer, rungU)) { q.said = 2.2; guestSays(sayNow((carrier ? CARRIER_YES : CARRIER_NO)[lang])) }
+      const t = letBy(u, CARRIER.answer) ? 'skip' : mine ? turn('answer', u, CARRIER.answer, rungU) : null
+      if (t) q.said = 2.2
+      if (t === 'say') guestSays(sayNow((carrier ? CARRIER_YES : CARRIER_NO)[lang]))
     } else if (step < 2.4) {
-      if (letBy(u, totalAt(carrier))) q.said = 2.4
-      else if (mine && turn(u, totalAt(carrier), rungU)) { q.said = 2.4; heard(tillSays(0.1, L.billIs(`${money(TILL_STATE.bill)}`, carrier), 2600)) }
+      const t = letBy(u, totalAt(carrier)) ? 'skip' : mine ? turn('total', u, totalAt(carrier), rungU) : null
+      if (t) q.said = 2.4
+      if (t === 'say') heard(tillSays(0.1, L.billIs(`${money(TILL_STATE.bill)}`, carrier), 2600))
     } else if (step < 2.5) {
       // (item 1356: by the change tray, what's been given said as the note's taken off it (given exactly, just so), and what the change comes
       // to as it's laid on it for them, in the same voice as the thanks)
-      if (byCard || letBy(k, PT.payIn)) q.said = 2.5
-      else if (mine && turn(k, PT.payIn, thanksK)) { q.said = 2.5; heard(tillSays(0.2, L.cashTaken(`${money(TILL_STATE.tender)}`, TILL_STATE.change <= 0), 2600)) }
+      const t = byCard || letBy(k, PT.payIn) ? 'skip' : mine ? turn('given', k, PT.payIn, thanksK) : null
+      if (t) q.said = 2.5
+      if (t === 'say') heard(tillSays(0.2, L.cashTaken(`${money(TILL_STATE.tender)}`, TILL_STATE.change <= 0), 2600))
     } else if (step < 3) {
       if (letBy(k, PT.float)) q.said = 3
       else if (k > PT.float && mine) {
@@ -5888,21 +5969,27 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     } else if (step < 3.5) {
       // (item 1409: and their invoice with it; a card's as it's torn off for them)
       const at = byCard ? TORN_K.tablet : PT.handOver
-      if ((byCard && !PAYING.paper) || letBy(k, at)) q.said = 3.5
-      else if (mine && turn(k, at, thanksK)) {
-        q.said = 3.5
+      const t = (byCard && !PAYING.paper) || letBy(k, at) ? 'skip' : mine ? turn('change', k, at, thanksK) : null
+      if (t) q.said = 3.5
+      if (t === 'say') {
         if (!byCard && TILL_STATE.change > 0) heard(tillSays(0.4, L.changeBack(`${money(TILL_STATE.change)}`, PAYING.paper), 3000))
         else if (PAYING.paper) heard(tillSays(0.4, L.invoiceHere(byCard), 2400))
       }
     // (item 1403: one fetching a takeaway, their bag's still to come, the thanks with it)
     } else if (bag) return hold
     else if (step < 4) {
-      if (turn(k, PT.thanks, thanksK)) { q.said = 4; guestSays(sayNow(PAY_THANKS[lang])) }
+      const t = turn('thanks', k, PT.thanks, thanksK)
+      if (t) q.said = 4
+      if (t === 'say') guestSays(sayNow(PAY_THANKS[lang]))
     // (item 1409: the cashier's thanks to them as they go, after theirs: said before the bill was rung up, it was over before they'd paid)
-    } else if (step < 5 && turn(k, PT.thanks + 0.06, endK)) {
+    } else if (step < 5) {
+      const t = turn('seeOff', k, PT.thanks + 0.06, endK)
+      if (!t) return hold
       q.said = 5
       const by = tillVoice()
-      tillSays(0.5, sayNow(SEE_OFF[lang]), 3400)
+      if (t === 'say') tillSays(0.5, sayNow((waited ? SEE_OFF_SHORT : SEE_OFF)[lang]), waited ? 2000 : 3400)
+      // (item 1842: the last of them, the shop shut: after them as they go, once the cashier's free; held for, it was 8 of the game's minutes at x2 all of them waited on)
+      else if (!waited) crewSay(by, sayNow(SEE_OFF[lang]), 0, 3400)
       // (and thanks from one or two more of those in (item 324))
       // (item 1133: and those saying it look round at them as they say it, free and stood (StaffFigure), as at the welcome: they said it
       // to the wall, their board or the fire)
@@ -5919,6 +6006,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   useFrame(({ camera: cam }, dt) => {
     clock.current += tick(dt)
+    // (item 1842: the shop drawn: the night's shut by those still in it, not by the clock, while it is (game/service/closing))
+    SHOP.drawnAt = performance.now()
     // (the room's murmur: by how many are sat at the bar; louder with the camera among them)
     if (people) {
       const sat = shown.filter((x) => x.phase === 'sit').length
@@ -5963,6 +6052,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // came to them, the bar's order, one done well after another got up first and that one sat on through two or three turns, 36 s)
     let sitFirst = Infinity
     for (const x of shown) if (x.phase === 'sit' && x.wipeAt && x.wipeAt < sitFirst && performance.now() - x.wipeAt > WIPE_MOUTH_MS && paysAtTill(GUEST_BILLS.of(x.id))) sitFirst = x.wipeAt
+    // (item 1842: whether anything's got anywhere at the till since the frame before (someone's payment on a little, a bag being handed over, whoever's at it on the phone), or anyone
+    // let by is on their way: nobody waiting on that's stuck (unstick))
+    let getsOn = false
+    if (SHOP.closing) {
+      const tw = tillWas.current
+      getsOn = TILL_STATE.k !== tw.k || TILL_STATE.payer !== tw.who || !!bagGo.current || !!PHONE.at
+      tw.k = TILL_STATE.k; tw.who = TILL_STATE.payer
+      for (const x of shown) if ((x.stuck?.by ?? 0) > 0) getsOn = true
+    }
     // (item 1495: in how long the till and the genkan's step will be free, as those at them go on this frame; tillFreeIn and stepFree the frame before's)
     let tillNext = 0
     STEP_NOW.by = STEP_NOW.front = -1; STEP_NOW.in = STEP_NOW.frontIn = 0
@@ -5992,7 +6090,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (s.phase.startsWith('wc')) holdBowls(s.seat, dt, GAME_SPEED.value)
       // (item 1406: waiting a step short of a server at the bar they've no room to go by behind (by the cats' stand), their time held with them)
       const wo = s.phase === 'sit' ? undefined : groups.current.get(s.id)
-      const went = tick(dt) * (wo ? 1 - holdAtBar(s.id, wo.position, wo.rotation.y, tick(dt)) : 1)
+      // (item 1842: closing up, got nowhere for long: let by)
+      const letBy = SHOP.closing && unstick(s, tick(dt), getsOn, s.wipeAt === sitFirst)
+      const went = tick(dt) * (wo && !letBy ? 1 - holdAtBar(s.id, wo.position, wo.rotation.y, tick(dt)) : 1)
       s.t += went
       // (item 1823: their raincoat's hood, up while it's on them in the rain, moved by the coat's own beats as it's taken off and put on (as they
       // had it the frame before))
@@ -6001,7 +6101,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1431: held in line the frame before: where they were then)
       // (item 1495: and stood there, waiting: not on their way (game/guests/tillQueue))
       s.stood = !!s.held
-      if (s.held) { s.held = false; if (s.phase === 'enter') s.stepHold = holdOn(s.stepHold, went); else s.hold = holdOn(s.hold, went) }
+      if (s.held && letBy) s.held = false
+      else if (s.held) { s.held = false; if (s.phase === 'enter') s.stepHold = holdOn(s.stepHold, went); else s.hold = holdOn(s.hold, went) }
       // (item 1744: off their way to a cat out on the street (guestbar/guestCat): their walk's time held meanwhile, on from where they left it)
       else if (s.cat) { if (s.phase === 'enter') s.stepHold = (s.stepHold ?? 0) + went; else if (s.phase === 'leave') s.hold = (s.hold ?? 0) + went }
       // (they come and go whether or not they're drawn: on a phone they aren't, but their plates still follow them)
@@ -6313,7 +6414,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (s.stretchAt >= 0) { askMotion(s.id, 'stretch', s.stretchAt, 600); redraw() }
           }
           const paysThere = paysAtTill(GUEST_BILLS.of(s.id))
-          if ((s.stretchAt < 0 || performance.now() - s.stretchAt > MOTIONS.stretch.ms) && (!paysThere || (s.wipeAt <= sitFirst && roomSoon()))) { s.phase = 'leave'; s.t = 0; if (paysThere) ROOM_NOW.set(s.id, Infinity); redraw() }
+          if ((s.stretchAt < 0 || performance.now() - s.stretchAt > MOTIONS.stretch.ms) && (!paysThere || (s.wipeAt <= sitFirst && (letBy || roomSoon())))) { s.phase = 'leave'; s.t = 0; if (paysThere) ROOM_NOW.set(s.id, Infinity); redraw() }
         }
         // (item 1529: a pair's drinks both come, their first sip of them together a toast: each paused as their drink's up off the bar, the two
         // out to meet between them, 乾杯 said by one and answered by the other, then drunk (game/guests/motionCues); once a visit. The lower of
@@ -7228,7 +7329,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1133: their eyes on whoever's ringing them up as they pay (stood there, they'd look about the room, their phone out))
           if (frame.current) { const at = frame.current.localToWorld(cashierHands(PAYING.seat)); GAZE.set(s.id, { x: at.x, z: at.z, until: performance.now() + 400 }) }
           // (item 1526: their way out held while what's to be said at the till catches up, at a still moment of it)
-          if (payWords(s, pu, byCard, carrier, s.payPaper ?? !carrier, g)) s.held = true
+          if (payWords(s, pu, byCard, carrier, s.payPaper ?? !carrier, sitFirst < Infinity, g)) s.held = true
         }
         // (out of the door they fade away, the last stretch, and no quicker than FADE_S: through it, they stand on there till they're gone
         // (let go at its end, a long stride at ×2 left them a third seen, a blink out of sight))
@@ -7335,6 +7436,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     // (item 1526, the owner's 「客人的互動要更真實一點」: two who came in together talk between themselves, one then the other)
     pairChatFrame(pairChats.current, shown, guests, pairLines(lang), clock.current, performance.now(), pairSay)
+    // (item 1842: the answers of those asked if they'd like the bill, each as its moment comes, sat or getting up to go)
+    for (let i = askBacks.current.length - 1; i >= 0; i--) {
+      const a = askBacks.current[i]
+      if (performance.now() < a.at) continue
+      askBacks.current.splice(i, 1)
+      for (const x of shown) if (x.id === a.id && (x.phase === 'sit' || x.phase === 'leave')) { onSay?.('guest', a.text, a.id); break }
+    }
     // (item 1403, 「取餐付款」: what one fetching a takeaway owes for it paid the same way, up at the till before their bag's given them (the visitors' part, below: a
     // takeaway was paid for by itself the moment it was ordered); a rider's isn't: the platform pays the shop)
     if (!paying) for (const v of visitors.current.values()) {
@@ -7349,7 +7457,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       paying = { s: q, u: q.u }
       queue++
       if (frame.current) { const at = frame.current.localToWorld(cashierHands(PAYING.seat)); GAZE.set(v.id, { x: at.x, z: at.z, until: performance.now() + 400 }) }
-      q.talkHold = payWords(q, q.u, q.card, q.carrier, q.paper, visitorObjs.current.get(v.id), true)
+      q.talkHold = payWords(q, q.u, q.card, q.carrier, q.paper, sitFirst < Infinity, visitorObjs.current.get(v.id), true)
       break
     }
     // (item 1495: the till's and the step's for the next frame)
@@ -8152,6 +8260,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (open && riceGoes(RICE.kama) && anyInStock(['Onigiri'])) { RICE.kama = setOn(); RICE.batch = batchOf('Onigiri', RICE_FULL) }
         if (open && soupGoes(SOUP.pot) && anyInStock(['MisoSoup'])) { SOUP.pot = setSoup(); SOUP.batch = batchOf('MisoSoup', SOUP_BOWLS) }
         if (open && washGoes(SKEWERS.s)) SKEWERS.s = washAll(SKEWERS.s)
+        // (item 1832: the plater's round standing still from here on: the irons not left in the air with it, nor the fire waiting for them)
+        endCoal('plater')
       } else if (pl.phase === 'idle') {
         // ---- (item 1580, the owner's 「那老闆真的要去洗」「就是說的話得對上行動」: his 「等一下來洗米。」 said and nobody went to the rice)
         // Said (staff/Boss: only with the shop shut, the afternoon's rice not put on yet, him free at his fire, and this walker free for him:
@@ -8216,9 +8326,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // always older than the sake asked for at the bar, so with him at the stove 30 to 55 minutes at a time, 6 of 19 were never poured)
           const mNow = minutesNow()
           const pourFirst = atBar && !sakeJob.current && sakeOverdue(SAKE.want.map((g) => (guestSeat(g) >= 0 ? mNow - (SAKE_MIN.get(g) ?? mNow) : -1)))
-          if (open && !SHOP.leaving && FIRE_TEND.want && !FIRE_TEND.done && !(COAL_ROUND.hold && FIRE_TEND.want !== 'water')) {
+          if (open && !SHOP.leaving && FIRE_TEND.want && !FIRE_TEND.done && !(OWNER_OUT.by === 'coal' && FIRE_TEND.want !== 'water')) {
             // (the fire's asked for, first of all: charcoal out of the crate or the bed raked over, with the irons in the bay (item 1832: not with the
-            // owner going to it himself), or water from the bucket on the table by it)
+            // owner off to it himself already; waiting only for his fire to be clear, he leaves it to them), or water from the bucket on the table by it)
             pl.pos.copy(home())
             pl.fire = FIRE_TEND.want
             away(true)
@@ -8626,7 +8736,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (tc.who >= 0 && !tc.there && tillSeated(pl)) tc.there = true
         // (item 1403: nor with the next in line on their way up: gone and called round again)
         // (item 1546: down off the chair first)
-        if (tc.who < 0 && pl.t > 0.6 && !tillLine.current.length && !stepping.current) {
+        // (item 1842: nor, past closing, with anyone done and sat on for the line: called round again for each of them)
+        if (tc.who < 0 && pl.t > 0.6 && !tillLine.current.length && !stepping.current && !(SHOP.closing && sitFirst < Infinity)) {
           tillOff.current.add(pl)
           if (!tillSits.current.has(pl)) {
             tillOff.current.delete(pl); tc.staff = -1; tc.there = false
@@ -9660,7 +9771,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const left = !!given && !ownerServes && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out
           && (x.phase !== 'idle' || closeNext(j) >= 0 || chFor(j) || ragLeft(j) || leftToClear().length > 0 || stoolNext(j) >= 0 || floorLeft(j)))
         const hold = closeUpHolds(left, closeFrom.current, minutesNow())
-        if (hold) SHOP.sipAt = now
+        // (item 1842: past that nothing more's begun, but the day's sheet waits yet for whoever's something in hand, till it's put away and they're on their way: one
+        // worn out, at half pace, was still at the sink with the pairs two and a half hours after the last customer, gone from it as the sheet came up)
+        if (hold || (left && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out && x.phase !== 'idle'))) SHOP.sipAt = now
         BASKETS.busy = hold && tissuesLeft()
       }
     }
@@ -9964,6 +10077,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const mine = adv * pace
         if (pace < 1) { w.t = Math.max(0, w.t - (adv - mine)); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1406: and not in to a place whose stool's still out, its customer just up off it: on the aisle behind it till it's in)
+        // (item 1842: nor by anyone, let by after getting nowhere for long as the shop's left)
+        const free = (w.stuck?.by ?? 0) > 0
         const last = w.path.length - 1
         const leg = INTO_SQUARE.has(w.phase) && !w.side && last > 0 ? Math.hypot(w.path[last].x - w.path[last - 1].x, w.path[last].z - w.path[last - 1].z) : 0
         const stool = leg > 0 && w.seat >= 0 && SEAT_PULL.has(w.seat)
@@ -9973,16 +10088,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1133, its third batch: and a body's length behind one of the staff walking just ahead of them the same way)
         // (item 1406: and a step short of another at the bar with no room to go by behind them)
         // (item 1459: and a step outside one of the bar's gates while someone's coming through it the other way, or just ahead the same way)
-        const gateWait = w.side ? 0 : gateHold(wi, w.path, d, step)
+        const gateWait = w.side || free ? 0 : gateHold(wi, w.path, d, step)
         // (item 1528: and a step short of the first counter's aisle's narrow stretch while someone's coming through it the other way)
-        const narrowWait = w.side ? 0 : narrowHold(wi, w.path, d, step)
-        const hold = Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv, true), gateWait,
+        const narrowWait = w.side || free ? 0 : narrowHold(wi, w.path, d, step)
+        const hold = free ? 0 : Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv, true), gateWait,
           narrowWait)
         if (hold > 0) { w.t = Math.max(0, w.t - mine * hold); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1133: another server stood where this way ends, or nearer it on their own way there (two sent to the one place: the pass, the
         // rice, the sink): they stop a body's length short of it and wait for them to step off it (they stood in each other there); a while
         // at most (QUEUE_MOST), in case the other's there to stay)
-        else if (w.len > 0 && (w.queued ?? 0) < QUEUE_MOST && ((d > w.len - STAFF_R && placeTaken(wi, w)) || (stool && d > w.len - leg))) {
+        else if (w.len > 0 && !free && (w.queued ?? 0) < QUEUE_MOST && ((d > w.len - STAFF_R && placeTaken(wi, w)) || (stool && d > w.len - leg))) {
           w.queued = (w.queued ?? 0) + adv
           // (item 1133, its third batch: in line for it, the next a body's length behind them (followHold))
           const g = staffGoing.current.get(wi)
@@ -10042,6 +10157,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const alongBar = (from: number, n: number, to: THREE.Vector3, phase: WaiterPhase) => {
         if (sideways(wi, w.pos, from, n, to)) go([w.pos.clone(), to.clone()], phase, true)
         else go(barToBar(w.pos, from, n, to), phase)
+      }
+      /** (item 1842) off to the next one done and still sat to ask if they'd like the bill, no one asked twice: from their place out through their gate and in beside them,
+       * as with their food; on from the one just asked, along the aisle (`from`, its place) */
+      const askOn = (from = -1) => {
+        const next = toAsk()
+        if (!next) return false
+        asked.current.add(next.id)
+        w.seat = next.seat
+        go(from >= 0 ? seatToSeat(w.pos, from, next.seat) : backPath(wi, next.seat), 'askGo')
+        return true
       }
       /** (item 1693) off to put stool `n` away: from their place out through their gate and up behind it; on from one put away, along the
        * bar to it */
@@ -10594,6 +10719,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
       }
       const adv = step * paceOfStaff(crewAt(wi)?.id)
+      // (item 1842: as the shop's left, one who's got nowhere on their way for STUCK_MIN of the game's minutes let by whoever's holding them; one at the one thing three times as long
+      // with nothing come to end it lets it be, back to their place, and home: any of the sweeping things in their hands put back first (kitDrop). Not those at a wait that ends by
+      // itself, longer than that at times (WAITS_OUT): sent back from the stock room's doorway, one walked out of the shop with the mop)
+      if (SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase !== 'idle') {
+        const was = (w.stuck?.by ?? 0) > 0, long = w.t > 3 * STUCK_MIN && !WAITS_OUT.has(w.phase)
+        if (((stuckStep((w.stuck ??= newStuck()), step, w.t, false) && !was) || long) && import.meta.env?.DEV) stuckTold(`server ${servers[wi]?.id} (${w.phase}, seat ${w.seat})`, w.pos)
+        if (long && (w.kit !== undefined || w.mop || w.mopNext !== undefined)) kitDrop()
+        else if (long) go(onDais() ? kitchenRoute(home.at, w.pos) : [...backPath(wi, nearestSeat(w.pos)).slice(0, -1), w.pos.clone()], 'back')
+      }
       w.t += adv
       // (item 1421: clearing a place, its soy dish moved off its paper and back; none to move, that gone by at once)
       dishStep(w)
@@ -11063,6 +11197,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             go(path, 'tillGo')
             return
           }
+          // (item 1842, the Commander's 「還坐著的由外場請他結帳」: past closing (from CLOSE_HURRY, 04:45), those done and sat on till there's room in the till's line asked
+          // in turn if they'd like the bill, by one of the floor at a time: a small bow and a word, and they answer. Nobody's asked over their food)
+          if (SHOP.closing && SHOP.hurry && !SHOP.leaving && given && !ownerServes && wi !== H && !waiters.current.some((x) => x.phase === 'askGo' || x.phase === 'askAt') && askOn()) return
           // (item 1098: the dishes' server fills a customer's rice and soup too, ahead of their washing up, once it's waited HELP_FILL (as the
           // second cook goes out for it) and no kind of bowl's run short in the cabinets (what the filling needs is what they wash): in a rush
           // the floor's server is at the food, and the bowls were filled by them alone, the dishes' server at the sink every time
@@ -11142,6 +11279,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.seat = -1
         go(kitchenRoute(homeOf(wi).at, w.pos), 'back')
       } else if (w.phase === 'fetch') walk(() => { w.phase = 'pickup'; face(plating.at) })
+      // ---- (item 1842) come up beside one done and still sat: to them, a small bow, asked if they'd like the bill (up off their stool meanwhile, nothing to ask); on to the
+      // next, or back
+      else if (w.phase === 'askGo') walk(() => {
+        w.phase = 'askAt'
+        face(seats[w.seat].stool)
+        askBill(wi, w.seat, w.pos)
+      })
+      else if (w.phase === 'askAt') {
+        if ((w.t >= ASK_S || !shownRef.current.some((x) => x.seat === w.seat && x.phase === 'sit')) && !(SHOP.closing && !SHOP.leaving && askOn(w.seat)))
+          go(backPath(wi, w.seat).slice(0, -1).concat(w.pos.clone()), 'back')
+      }
       // ---- ringing up at the till with no cashier (item 203): behind it facing the customer, the register theirs till the customer's paid
       else if (w.phase === 'tillGo') walk(() => {
         w.phase = 'tillAt'
@@ -11153,8 +11301,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (w.phase === 'tillAt') {
         const tc = tillCall.current
         if (tc.who >= 0 && !tc.there && tillSeated(w)) tc.there = true
-        // (paid and gone, or no one waiting any more: back the way they came; item 1546: down off the chair first)
-        if (tc.who < 0 && w.t > 0.6 && !tillLine.current.length && !stepping.current) {
+        // (paid and gone, or no one waiting any more: back the way they came; item 1546: down off the chair first; item 1842: nor, past closing, with
+        // anyone done and sat on for the line)
+        if (tc.who < 0 && w.t > 0.6 && !tillLine.current.length && !stepping.current && !(SHOP.closing && sitFirst < Infinity)) {
           tillOff.current.add(w)
           if (!tillSits.current.has(w)) {
             tillOff.current.delete(w)
@@ -12036,7 +12185,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const gateWait = gateHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
         // (item 1528: and a step short of the first counter's aisle's narrow stretch while someone's coming through it the other way)
         const narrowWait = narrowHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
-        const held = Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv, true), gateWait, narrowWait)
+        // (item 1842: nor by anyone, let by after getting nowhere for long as the shop's left, as on their other ways)
+        const held = (w.stuck?.by ?? 0) > 0 ? 0 : Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv, true), gateWait, narrowWait)
         if (held > 0) w.t = Math.max(0, w.t - adv * held)
         // (picking up their pace on the way back too (item 183))
         const d = rampedAlong(w.t, w.len)
@@ -12989,7 +13139,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           || w.phase === 'setGo')
           // (item 1406: sooner for clearing: the tray's lifted over the bar's top on the way up to it)
           && w.len - rampedAlong(w.t, w.len) > (w.phase === 'clearGo' ? HUG_CLEAR : HUG_AHEAD)
-        o.userData.trayEmpty = going || w.phase === 'idle' || w.phase === 'toWait'
+        o.userData.trayEmpty = going || w.phase === 'idle' || w.phase === 'toWait' || w.phase === 'askGo' || w.phase === 'askAt'
           || (w.phase === 'back' && w.run === null && !w.keys.length && !(w.carry ?? []).length && !w.stack)
       }
       // (item 675: with it put by, what they've in their hands held before them as it would be: a takeaway's bag (drawn where a plate on the
@@ -13591,6 +13741,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         o.userData.lean = !pickHand ? (handLean > 0 ? handLean : clearLean || undefined) : bowlLean >= 0 ? bowlLean : setLean >= 0 ? setLean : most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - pe)
         // (item 1693: bent to a stool they're putting away, their weight behind it as it goes in, the most a moment after it's stopped)
         if (w.phase === 'stoolPush') o.userData.lean = TIDY_LEAN * tidyBend(w.t) || undefined
+        // (item 1842: a small bow to one asked if they'd like the bill)
+        if (w.phase === 'askAt') o.userData.lean = ASK_LEAN * askBow(w.t) || undefined
         // (item 1820: swayed forward a little, from their feet, as the hand goes behind them to their waist with the cloth off its hook; back up as
         // they set off)
         const bows = w.phase === 'clothHook' && w.t > hookLen((w.hang ?? -1) >= 0, (w.take ?? -1) >= 0) - HOOK_BEAT.back && (w.take ?? -1) >= 0
@@ -13626,7 +13778,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1349: nor while the round for the pairs is theirs to go on; item 1407: nor with their cloth to put away)
       const ragToGo = !!given && !ownerServes && wi !== H && ragLeft(wi)
       // (item 1608: nor with what the last customers left at the places still to take up)
-      if (o && SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase === 'idle' && !ragToGo && !(given && (closeNext(wi) >= 0 || chFor(wi) || leftToClear().length > 0 || stoolNext(wi) >= 0 || floorLeft(wi)))) sipStart(true)
+      // (item 1842: nor once there's no time for more: straight off home)
+      if (o && SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase === 'idle' && !ragToGo && closeTime() && !(given && (closeNext(wi) >= 0 || chFor(wi) || leftToClear().length > 0 || stoolNext(wi) >= 0 || floorLeft(wi)))) sipStart(true)
       // (item 1393: and one off today, what they were at done, the shop going on without them; item 1837: the bar closed up first, not needed for the last takeaways)
       // (item 1710: nor with the aisle still to sweep; and in the night, the shop shut while they mopped: home once it's put back)
       if (o && !ownerServes && wi !== H && (SHOP.leaving || offToday(wi) || nightShut()) && (w.out || (w.phase === 'idle' && !ragToGo && !(closesUp(wi) && given && (closeNext(wi) >= 0 || chFor(wi) || leftToClear().length > 0 || stoolNext(wi) >= 0 || floorLeft(wi)))))) {
@@ -13652,14 +13805,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (a trip out dropped, the shop not leaving any more: not still walking either (item 1040))
         if (w.out) { SHOP.walking.delete(servers[wi]?.id ?? `server${wi}`); walked(o) }
         w.out = undefined
-        // (still finishing as the others go: the shop waits for them too; item 1793: as long as it waits for the close-up (closeUp's
-        // CLOSE_UP_HOLD_MIN), not after: taken off those it waits for then (they were in it from the frames before), those still at it
-        // finishing once it's shut (nightShut), not holding it the 45 minutes more the leaving gives those on their way out)
-        if (SHOP.leaving && !ownerServes && wi !== H) {
-          const id = servers[wi]?.id ?? `server${wi}`
-          if (closeUpHolds(true, closeFrom.current, minutesNow())) SHOP.walking.add(id)
-          else SHOP.walking.delete(id)
-        }
+        // (still finishing as the others go: the shop waits for them too; item 1842: till they're out of the door, nothing more begun once the close-up's
+        // had its time (closeTime): it stopped waiting for them then (item 1793), and the day's sheet came up over them with the broom in their hands)
+        if (SHOP.leaving && !ownerServes && wi !== H) SHOP.walking.add(servers[wi]?.id ?? `server${wi}`)
         // (the owner's figure here only while he's out serving: at his place, Roasting draws him; out washing up, his washing figure (item 216:
         // this one was shown whenever he was out for anything, a second owner standing by the pass while he washed at the sink))
         o.visible = wi === H ? !!aide && (HELPER_OUT.id === aide.id || (w.handBack ?? 0) > 0) : !ownerServes || OWNER_OUT.by === 'serve'
@@ -15434,6 +15582,10 @@ type BossErrand = { path: THREE.Vector3[]; len: number; t: number; pos: THREE.Ve
 /** (item 1832) scratch: the feet of whoever's at the irons; how long they wait for them, in use, before they go back (s); how long after the doors
  * open the plater waits to hear whether the fire wants anything before they begin on the day's other work (ms) */
 const COAL_FEET = new THREE.Vector3(), IRONS_WAIT = 4, FIRE_LOOK_MS = 3000
+/** (item 1832) the plater's steps for charcoal, from setting off for it (the sack first with the crate low) to the irons put back; how the owner stands this
+ * frame for going to it himself (game/kitchen/fireTend's ownerCoal), and how long after the last thing his hands were at he turns and goes (s) */
+const COAL_PHASES: ReadonlySet<string> = new Set(['toCoalSack', 'liftSack', 'toFill', 'fillCrate', 'toBay', 'coal'])
+const COAL_WANTED = { asked: false, able: false, other: false, open: false, over: 0, hands: false }, COAL_OFF_S = 0.3
 /** (item 1304) each floor server's hands at the sweeping things (the world's): on a set's grip and handle on the stand, the pan out over the
  * can's mouth */
 const KIT_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
@@ -15465,6 +15617,9 @@ const KIT_LANE = new Set<string>(['kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitDu
   'mopTo', 'mopTake', 'wring', 'mopPut',
   // (item 1407: to the cloths' hooks over them)
   'kitCloth', 'kitHang', 'clothGo', 'clothWait', 'clothIn', 'clothHook'])
+/** (item 1842) the waits that end by themselves, however long: before the stock room's doorway, for its lane (whoever's in it done there) and for the stock keeper to step
+ * out of it (KIT_WAIT_MOST at the most), and sat at the till for those still to pay */
+const WAITS_OUT: ReadonlySet<string> = new Set(['kitWait', 'kitHold', 'clothWait', 'tillAt'])
 /** (item 1407) whoever swept has the floor's cloth from its hook back to it; and what they're at the sink for, or on their way to it: one at a time */
 const FLOOR_CLOTH: ReadonlySet<string> = new Set(['kitCloth', 'kitTake', 'sweepGo', 'sweepLook', 'sweep', 'wipeFloor', 'kitHold', 'kitGo', 'kitWait', 'kitIn', 'kitDump', 'kitPut', 'kitHang'])
 const AT_SINK: ReadonlySet<string> = new Set(['washGo', 'wash', 'unloadGo', 'unloadTake', 'handGo', 'handwash', 'basketGo', 'basketTake', 'skSinkGo', 'skWash', 'chSinkGo', 'chTip', 'chWash',
@@ -15681,6 +15836,13 @@ const SET_PHASES = new Set<string>(['setGo', 'setLoad', 'setTo', 'setPut'])
 const TRAY_HELD = new Set<string>(['chTake', 'setLoad', 'setPut'])
 /** (item 1406) what they're at stood square behind a place (squareAt), and on their way up to one */
 const AT_SQUARE: ReadonlySet<string> = new Set(['clearTake', 'closeTake', 'prepWipe', 'prepLay', 'prepPass'])
+/** (item 1842) in dev, someone who got nowhere for STUCK_MIN of the game's minutes at closing told in the console: who, what they were at, and where (the bar's frame) */
+function stuckTold(who: string, at?: THREE.Vector3) {
+  const m = minutesNow() % 1440
+  console.info(`[closing] ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')} got nowhere for ${STUCK_MIN} min, let by: ${who}${at ? ` at ${at.x.toFixed(2)}, ${at.z.toFixed(2)}` : ''}`)
+}
+/** (item 1842) nothing left to clear */
+const NO_RUNS: PlateRun[] = []
 const INTO_SQUARE: ReadonlySet<string> = new Set(['clearGo', 'closeGo', 'prepGo'])
 /** (item 1406) stepping back from there to the aisle (0.39 to 0.48), turned to their way on as they go (pivotDir's first leg, longer than from
  * beside a customer); with their tray coming up off the bar, still facing it over the first of it */

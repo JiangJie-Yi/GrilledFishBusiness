@@ -28,6 +28,7 @@ import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, s
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
 import type { StoolRest } from '@/game/staff/stoolTidy'
+import type { Stuck } from '@/game/service/closing'
 import type { GuestCatRun } from './guestCat'
 import type { WaterTap } from '@/game/service/waterCups'
 import type { WaterRun } from '@/game/guests/waterErrand'
@@ -127,6 +128,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   stood?: boolean
   /** (item 1406) how long of that for their own place, still being cleared */
   seatHold?: number
+  /** (item 1842) closing up, how long they've got nowhere, and whether they're let by whatever holds them (game/service/closing's stuckStep) */
+  stuck?: Stuck
   /** (item 1462) how long they've let others through the sliding door first, stopped before it; the way over to their cubby and back (shoeStep); whether they're
    * at it this frame, its door in their hand (busy there: the others step round them; the crowd's pass reads it and puts it back) */
   doorWait?: number; shoeWay?: THREE.Vector3[]; shoeKeep?: boolean
