@@ -19,6 +19,7 @@ import { DORM_AT } from '@/shops/grill/rooms/DormRoom'
 import { GRILL_COUNTERS } from '@/shops/grill/bar'
 import { VIEWCAM_TURN } from '@/app/camera'
 import { hookRender } from '@/scene/kit/sceneHook'
+import { lookAgain } from '@/scene/kit/lookAgain'
 
 /** the shop's insides where the sun doesn't shine (item 721, scene/render/indoorSun), in the room floor's frame (bar units: x across the
  * room, + to the round window's wall; y up from the boards; z along it, + to the door), measured (tests/e2e/_indoor721.mjs): the room with
@@ -513,11 +514,7 @@ function ViewCamsImpl({ editing, lang, pose }: { editing: boolean; lang: Lang; p
   // not the one whose room's put in only once it's visited (upstairs, `lazy`): waited for, the views were drawn again and the scene looked
   // through by name nine times over every 0.8 s for the first 48 s of every load (item 767), a frame's spike each time. Edit mode draws them
   // again as it opens, the room upstairs found then if it's been visited)
-  useEffect(() => {
-    let n = 0
-    const t = window.setInterval(() => { tick((k) => k + 1); if (++n > 60 || VIEW_SPOTS.every((v) => v.lazy || poseNow.current(v.id))) window.clearInterval(t) }, 800)
-    return () => window.clearInterval(t)
-  }, [])
+  useEffect(() => lookAgain(() => VIEW_SPOTS.filter((v) => !v.lazy && !poseNow.current(v.id)).length, () => tick((k) => k + 1), 800, 60), [])
   return (
     <>
       {VIEW_SPOTS.map((v, i) => {

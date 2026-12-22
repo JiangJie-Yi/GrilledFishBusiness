@@ -1065,6 +1065,7 @@
     - **把店裡畫進一張圖**（鏡子、門口監視器）：那張圖標 `isXRRenderTarget = true`、`texture.colorSpace = THREE.SRGBColorSpace`，用的就是頁面自己的著色程式（`decor/mirror.ts`、`dining/doorPicture.ts`）。不標的話，裡面每種材質都要多編一支，畫的時候還要每格換過去再換回來。這樣畫出來的顏色已經過了頁面的色調曲線（R3F 的 `<Canvas>` 會把它設成 ACES，`renderer.ts` 裡寫的 `NoToneMapping` 不算數）：讀那張圖的著色程式先 `sRGBTransferEOTF`；自己還會再過一次曲線的，要先把曲線拿掉（`mirror.ts` 的 `uncurved`），不然會變暗。放大來看的（鏡子貼近看），相鄰的點也要先各自還原成光再混（`lightAt`），不要讓顯示卡直接內插：暗的細線會變粗。
     - **載入的順序**：檔案到齊 → 整間店一次做好 → 後面兩批一批一格接著進來、每件擺設量好 → 著色程式全部一起編，圖同時送 → 畫幾格暖身 → 約 0.2 秒後掀開（`game/system/veilWait.ts`）。
       - **店一開始就要用的模型和圖，在檔案最上層 `useGLTF.preload`／`useLoader.preload`**：整間店在同一個 Suspense 底下，等做到那一件才要的檔案，會讓整間店擱下來重做一遍（`scene/render/FilesIn.tsx` 等的是那時已經在路上的檔案；以前模型一個一個到，地面做了五遍）。
+      - **店還在做的時候，3D 那邊不要有東西定時重畫**：做店是一小口一小口做的，中間只要有一個元件 `setState`，做到一半的店就丟掉重來；慢的筆電要做好幾秒，會一直做不完。要等晚到的東西，用 `scene/kit/lookAgain.ts`，找到新的才重畫；頁面自己的重畫由 `FilesIn.tsx` 的 `StillWhileMade` 擋著，做好才交過去。
       - 開店要用的模型，打包時會自己從原始碼找出來（`scene/render/filesFirst.ts`），寫進頁面、一開頁就下載，不必登記；下載好的由 `scene/render/filesHanded.ts` 直接交給載入器，一個檔案只下載一次。之後才用得到的（像上樓才要的宿舍），檔名加進那裡的 `LATER`，開店時才不會白白下載。
       - **要比所有 `preload` 早執行的，由 `scene/render/flatGate.ts` 匯入**（網址加版本、數檔案、交檔案、畫布的設定）：打包後，跟編輯頁共用的那支程式比 `main.tsx` 先跑，只寫在 `main.tsx` 最前面不夠（那支裡的 27 個模型曾經沒有版本號，又各下載兩次）。
       - 掀開前一定要好的東西用 `holdVeil` 擋著，不要靠「再等幾格就好了」。載入時每格都在送圖，沒有空檔：等 `requestIdleCallback` 的一定要給短的期限。
