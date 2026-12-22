@@ -1,5 +1,8 @@
+import * as THREE from 'three'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
+import { laterPending } from '@/scene/render/Later'
+import { makeStudio, type Maker } from '@/scene/render/studio'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.resetModules() })
 
@@ -31,5 +34,28 @@ feature('開頁不做白工（第 1833 項）', () => {
     then('開得了', (w) => { expect(w.no).toBe(false) })
     when('換一台什麼都不給的', async (w) => { vi.resetModules(); browser(w, () => false); w.no = (await import('@/app/renderer')).NO_WEBGL })
     then('說開不了', (w) => { expect(w.no).toBe(true) })
+  })
+
+  scenario('金屬反光用的房間圖：先把位置給出去，著色程式好了才畫，不讓頁面停住等', ({ given, when, then, and }) => {
+    given('一個還沒做過它的畫面', (w) => {
+      w.target = null; w.made = []; w.done = []
+      w.gl = {
+        getRenderTarget: () => w.target, setRenderTarget: (t: unknown) => { w.target = t }, initRenderTarget: (t: unknown) => { w.there = t },
+        compileAsync: (o: THREE.Object3D) => { w.made.push({ o, into: w.target }); return new Promise<void>((r) => w.done.push(r)) },
+      }
+      w.drawn = vi.spyOn(THREE.PMREMGenerator.prototype, 'fromScene').mockImplementation(function (this: THREE.PMREMGenerator) { const m = this as unknown as Maker; m._setSize(256); return m._allocateTargets() as never })
+      w.held = laterPending()
+    })
+    when('有金屬要用', (w) => { w.picture = makeStudio(w.gl) })
+    then('馬上有一張 three 認得的反光圖可以給，還沒畫', (w) => { expect(w.picture.mapping).toBe(THREE.CubeUVReflectionMapping); expect([w.picture.image.width, w.picture.image.height]).toEqual([768, 1024]); expect(w.there.texture).toBe(w.picture); expect(w.drawn).not.toHaveBeenCalled() })
+    and('要用的著色程式都先請顯示卡做：房間、背景、兩支模糊的，而且是畫進圖裡用的那種', (w) => {
+      expect(w.made).toHaveLength(4)
+      expect(w.made.every((m: { into: unknown }) => m.into === w.there)).toBe(true)
+      expect(w.made.map((m: { o: THREE.Mesh }) => (m.o as unknown as THREE.Scene).isScene ? 'room' : (m.o.material as THREE.Material).name)).toEqual(['room', 'PMREM.Background', expect.any(String), expect.any(String)])
+      expect(w.target).toBeNull()
+    })
+    and('載入幕會等它', (w) => { expect(laterPending()).toBe(w.held + 1) })
+    when('都做好了', async (w) => { for (const f of w.done) f(); await new Promise((r) => setTimeout(r, 0)) })
+    then('畫進同一張圖，載入幕不再等', (w) => { expect(w.drawn).toHaveBeenCalledTimes(1); expect(w.drawn.mock.results[0].value.texture).toBe(w.picture); expect(laterPending()).toBe(w.held) })
   })
 })
