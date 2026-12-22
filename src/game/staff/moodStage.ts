@@ -14,7 +14,8 @@ import { actS, endAct, type ActState } from './moodAct'
 export type Weight = 'small' | 'event' | 'lost' | 'sure'
 const RANK: Readonly<Record<Weight, number>> = { small: 0, event: 1, lost: 2, sure: 3 }
 
-type On = { who: string | number; s: ActState; weight: Weight }
+/** (`s` more than one: drawn twice, the owner at his fire and the one of him for the floor's jobs, whichever isn't out hidden: both at it, he's one) */
+type On = { who: string | number; s: ActState[]; weight: Weight }
 /** who's at it, and when the last of them began (s), and at what */
 export type Stage = { on: On[]; at: number; mood: ActMood | null }
 export const newStage = (): Stage => ({ on: [], at: -Infinity, mood: null })
@@ -24,7 +25,8 @@ export function atIt(st: Stage, who: string | number, now: number): number {
   let n = 0
   for (let i = st.on.length - 1; i >= 0; i--) {
     const o = st.on[i]
-    if (!o.s.mood || now - o.s.at >= actS(o.s)) st.on.splice(i, 1)
+    for (let j = o.s.length - 1; j >= 0; j--) if (!o.s[j].mood || now - o.s[j].at >= actS(o.s[j])) o.s.splice(j, 1)
+    if (!o.s.length) st.on.splice(i, 1)
     else if (o.who !== who) n++
   }
   return n
@@ -33,7 +35,7 @@ export function atIt(st: Stage, who: string | number, now: number): number {
 /** whoever besides `who` is at something that matters less than `weight`, the least of it and the longest at it (null: nobody, or they've all been let go) */
 function least(st: Stage, who: string | number, weight: Weight): On | null {
   let l: On | null = null
-  for (const o of st.on) if (o.who !== who && !o.s.left && RANK[o.weight] < RANK[weight] && (!l || RANK[o.weight] < RANK[l.weight] || (o.weight === l.weight && o.s.at < l.s.at))) l = o
+  for (const o of st.on) if (o.who !== who && !o.s[0].left && RANK[o.weight] < RANK[weight] && (!l || RANK[o.weight] < RANK[l.weight] || (o.weight === l.weight && o.s[0].at < l.s[0].at))) l = o
   return l
 }
 
@@ -50,13 +52,14 @@ export function mayAct(st: Stage, who: string | number, mood: ActMood, weight: W
 export function began(st: Stage, who: string | number, weight: Weight, s: ActState, now: number) {
   let mine: On | null = null, n = 0
   atIt(st, who, now)
-  for (const o of st.on) if (o.who === who) mine = o; else if (!o.s.left) n++
+  for (const o of st.on) if (o.who === who) mine = o; else if (!o.s[0].left) n++
   for (; n >= STAGE.most; n--) {
     const l = least(st, who, weight)
     if (!l) break
-    endAct(l.s, now)
+    for (const a of l.s) endAct(a, now)
   }
-  if (mine) { mine.s = s; mine.weight = weight } else st.on.push({ who, s, weight })
+  if (!mine) st.on.push({ who, s: [s], weight })
+  else { if (!mine.s.includes(s)) mine.s.push(s); mine.weight = weight }
   st.at = now
   st.mood = s.mood
 }

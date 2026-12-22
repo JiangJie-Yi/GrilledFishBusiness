@@ -83,6 +83,18 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
     then('他自己不算在那三個裡，照樣換', (w) => { expect(w.s.go(2, 'surprise', 'event', 71)).toBe(true); expect(w.s.n(71)).toBe(3) })
     and('離開店裡、沒有人再替他算時間的，時間到就空出來', (w) => { expect(w.s.n(71 + LONGEST)).toBe(0); expect(w.s.go(9, 'sorrow', 'event', 71 + LONGEST)).toBe(true) })
   })
+  scenario('老闆畫了兩個（爐前一個、出去外場一個，藏著一個），兩個都在演也只算一個人', ({ given, when, then, and }) => {
+    given('老闆的兩個一起開心', (w) => {
+      w.st = newStage(); w.a = newAct(); w.b = newAct()
+      for (const [k, s] of [w.a, w.b].entries()) { stepAct(s, 'joy', 90 + k * 0.03); began(w.st, 'owner', 'event', s, 90 + k * 0.03) }
+    })
+    then('還有兩個人的位子', (w) => { expect(atIt(w.st, 'nobody', 90.1)).toBe(1) })
+    when('一位店員、三位客人也有事', (w) => {
+      w.ok = ['cook', 1, 2, 3].map((who, i) => { const s = newAct(), now = 90.2 + i * 0.05, weight: Weight = i < 2 ? 'event' : 'lost'; if (!mayAct(w.st, who, 'anger', weight, now)) return false; stepAct(s, 'anger', now); began(w.st, who, weight, s, now); return true })
+    })
+    then('店員、第一位照演；氣到走人的兩位也演，老闆（最早的）先收', (w) => { expect(w.ok).toEqual([true, true, true, true]) })
+    and('要收，兩個一起收', (w) => { expect([w.a.left, w.b.left]).toEqual([true, true]) })
+  })
   scenario('整晚滿座，什麼事都一直發生', ({ given, when, then, and }) => {
     given('二十四個人，一小時，每個人平均 8 秒就有一件事', (w) => { w.s = shop(); let r = 7; w.rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647 } })
     when('照規則演', (w) => {
@@ -96,7 +108,7 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
         }
         const n = w.s.n(t); w.ticks++
         w.most = Math.max(w.most, n); if (n > STAGE.most) w.over++
-        w.held = Math.max(w.held, w.s.st.on.filter((o: { s: ActState }) => !o.s.left).length)
+        w.held = Math.max(w.held, w.s.st.on.filter((o: { s: ActState[] }) => !o.s[0].left).length)
       }
     })
     then('正在演的任何時刻都不超過三個', (w) => { expect(w.sure).toBeGreaterThan(30); expect(w.lost).toBeGreaterThan(200); expect(w.held).toBe(STAGE.most) })

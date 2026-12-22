@@ -42,6 +42,8 @@ export type Actor = {
   wantAt: number
   /** kept back from it just now: as many of the shop at theirs as may be (moodStage) */
   kept: boolean
+  /** whose it is, among those of the shop at theirs, when they're drawn twice (null: whoever `act`'s told) */
+  as: string | null
   /** how far round from where they face whoever's watching is (radians: `sight`), and how far into coming round to them (0..1) */
   off: number
   round: number
@@ -63,7 +65,7 @@ export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
 export function newActor(seed: number): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, kept: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, kept: false, as: null, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -136,14 +138,14 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     if (weight && due && !heard) {
       if (dt <= 0) due = null
       else {
-        a.kept = (a.kept && due === 'surprise') || !mayAct(SHOP_STAGE, who, due, weight, now)
+        a.kept = (a.kept && due === 'surprise') || !mayAct(SHOP_STAGE, a.as ?? who, due, weight, now)
         if (a.kept) due = null
       }
     }
     stepAct(a.s, due, now, a.own * size, news)
     if (a.s.mood && (a.s.mood !== had || a.s.at !== since)) {
       a.bare = false
-      if (weight) began(SHOP_STAGE, who, weight, a.s, now)
+      if (weight) began(SHOP_STAGE, a.as ?? who, weight, a.s, now)
       // (begun: with the hand that's free, for the one-armed)
       if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide; a.room.dip = room.dip; a.room.near = room.near; a.room.spin = room.spin }
       a.flip = room.l < 0.5 && room.r >= 0.5

@@ -2212,7 +2212,9 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
       if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = 1; if (!faceOnly) pressed(A, want, performance.now() / 1000) } else if (VIEW_NOW.id === 'boss') CUE.mood = null
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
-      if (!waistFan && obj.parent) sight(A, obj.parent, camera)
+      // (he's one of those at theirs, not two: his own figure acts it out as well as this copy, whichever of them's hidden, so either's at it as he goes
+      // out to the floor or back to his fire)
+      if (!waistFan) { A.as = 'owner'; if (obj.parent) sight(A, obj.parent, camera) }
       showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan ? 0 : undefined, waistFan, waistFan ? null : CUE.weight)
       washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     }
