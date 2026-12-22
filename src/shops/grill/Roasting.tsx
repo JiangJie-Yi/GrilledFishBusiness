@@ -4650,8 +4650,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const clock = clk.elapsedTime
     const cdt = Math.min(delta, 0.05)
     SEEN.ms += seenStep(delta * 1000)
-    // (as many sticks kept burning as the fire's level has on the bed (item 199: the gauge at 94% over a bed gone to grey ash, each stick
-    // ashing on its own five minutes while the gauge took ninety to fall): the rest go to ash as ever, the stubs and the outer ones first)
+    // (as many of the newest sticks kept burning as the fire's level has on the bed (item 199: the gauge at 94% over a bed gone to grey ash,
+    // each stick ashing on its own five minutes while the gauge took ninety to fall); since item 1835 not the newest but the thick ones in the
+    // middle: the stubs and the outer ones go to ash first)
     {
       const on = burningNow.current
       on.length = 0
