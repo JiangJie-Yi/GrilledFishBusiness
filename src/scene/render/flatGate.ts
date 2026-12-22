@@ -2,6 +2,16 @@
 // model and picture the 3D shop preloads as its modules load (useGLTF.preload, useLoader.preload) is let go by when the page opens on a phone
 // (they were all fetched, 54 models, for a page that never drew them); should the window grow to a computer's size later, the 3D loads as it's
 // drawn. Imported first of all (main.tsx), before any module that preloads.
+//
+// (item 1833) And with it what else has to be so before the first file's asked for and the first picture's painted: each address with its
+// content's hash, what's under way counted, what the page asked for as it opened handed over, the painted pictures kept off the graphics card.
+// main.tsx asks for those first too, but in the build the modules the editor's page shares (the signs, the lamps, the toilets) are in a file of
+// their own that's run before main.tsx's: 27 models were asked for there by an address of no version (item 478), and the shop didn't wait for them.
+// Here they come before any of those, which all come by this gate.
+import './assetVersions'
+import './FilesIn'
+import './filesHanded'
+import './canvasKeep'
 import * as THREE from 'three'
 import { useLoader } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'

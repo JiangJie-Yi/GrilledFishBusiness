@@ -2,9 +2,9 @@
  * The shop's models asked for as the page opens (item 1833, the owner's 「希望在各個平台的 PC 或筆電上都可以跑得很流暢」), by a few lines the build writes
  * into the page itself (vite.config's modelsFirst). Each was asked for only as the module that draws it ran (useGLTF.preload), and those run
  * after the signs', the walls' and the lamps' painting in the modules before them: the first 1.2 s after the page's code was all here, the
- * last 2.4 s (on a slow laptop's processor two or three times that), the line standing empty meanwhile. Asked for here as `<link rel=preload>`s
- * of the lowest priority, behind the page's own code; the module's own asking, when it comes, is given that file (the address is the same,
- * its content's hash with it: scene/render/assetVersions).
+ * last 2.4 s (on a slow laptop's processor two or three times that), the line standing empty meanwhile. Asked for here at the lowest
+ * priority, behind the page's own code; the module's own asking, when it comes, is given that file (scene/render/filesHanded: the address is the
+ * same, its content's hash with it: scene/render/assetVersions).
  */
 
 /** what's fetched only later: the room upstairs (as one first goes up), and the yukatas its bather puts on (StaffFigure's YUKATA_URLS: their
@@ -38,9 +38,9 @@ export function modelsAhead(sources: readonly { file: string; code: string }[], 
 export const askFirst = (at: readonly string[], phone: { ua: RegExp; width: number; height: number }) => `(function (w, n) {
   var u = n.userAgentData, phone = u && typeof u.mobile === 'boolean' ? u.mobile : ${phone.ua}.test(n.userAgent)
   if (phone || w.innerWidth < ${phone.width} || w.innerHeight < ${phone.height}) return
-  ${JSON.stringify(at)}.forEach(function (href) {
-    var l = document.createElement('link')
-    l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.fetchPriority = 'low'; l.href = href
-    document.head.appendChild(l)
+  var ahead = w.__filesAhead = {}, list = ${JSON.stringify(at)}
+  list.forEach(function (href) {
+    ahead[href] = w.fetch(href, { priority: 'low' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer() })
+    ahead[href].catch(function () {})
   })
 })(window, navigator)`
