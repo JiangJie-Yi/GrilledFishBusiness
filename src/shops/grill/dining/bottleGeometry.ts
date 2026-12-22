@@ -89,7 +89,7 @@ const liteCollar = (rb: number, rt: number, h: number) => new THREE.CylinderGeom
 const liteCap = (seg: number) => new THREE.LatheGeometry([new THREE.Vector2(0.013, -0.005), new THREE.Vector2(0.013, 0.005)], seg)
 /** the bottles behind the front one in each place, all but hidden by it (the owner's, 2026-11-12: no more faces than need be): six round,
  * their bodies in fewer rings (the foot, the body's top, the shoulder, the lip), their labels and caps six round too; a third of the faces */
-const LITE_FAR_PTS: Record<keyof typeof LITE_PTS, [number, number][]> = {
+export const LITE_FAR_PTS: Record<keyof typeof LITE_PTS, [number, number][]> = {
   beer: [[0.012, 0], [0.0275, 0.003], [0.0275, 0.12], [0.0145, 0.17], [0.0135, 0.206], [0.004, 0.207]],
   sake: [[0.012, 0], [0.0245, 0.003], [0.0245, 0.12], [0.014, 0.178], [0.0115, 0.206], [0.004, 0.207]],
   pet500: [[0.012, 0], [0.0235, 0.004], [0.0235, 0.1], [0.0135, 0.145], [0.0105, 0.158], [0.004, 0.159]],

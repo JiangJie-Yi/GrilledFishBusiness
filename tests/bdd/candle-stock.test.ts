@@ -6,6 +6,8 @@ import {
 } from '@/game/stock/candleStock'
 import { isSupply, startingSupplies, supplyName } from '@/game/stock/supplies'
 import { capped } from '@/game/money/economy'
+import { looseCandles, shutPacks } from '@/game/stock/candleStock'
+import { tipIn } from '@/data/tipText'
 
 feature('石燈籠的蠟燭與火柴是耗材（第 1652 項，店主「火柴盒與蠟燭也是耗材之一」）', () => {
   scenario('新店有備用蠟燭與兩盒火柴；以前的存檔沒有這兩樣，讀進來也有', ({ then, and }) => {
@@ -45,6 +47,25 @@ feature('石燈籠的蠟燭與火柴是耗材（第 1652 項，店主「火柴�
     and('火柴沒有沒開的盒子了：叫一組火柴', () => { expect(lanternOrder({ [CANDLE]: 2, [MATCH]: BOX_MATCHES })).toEqual([{ id: MATCH, ...matchOrder(1) }]) })
     and('兩樣都少：兩樣都叫', () => { expect(lanternOrder({ [CANDLE]: 0, [MATCH]: 0 }).map((o) => o.id)).toEqual([CANDLE, MATCH]) })
     but('還夠：什麼都不叫', () => { expect(lanternOrder({ [CANDLE]: 2, [MATCH]: BOX_MATCHES + 1 })).toEqual([]) })
+  })
+  scenario('倉庫架子上照庫存擺：開著的一盒裡幾根，就站幾根；拿走一根少一根；整盒沒開的另外擺', ({ then, and }) => {
+    then('新店 6 根：一盒開著、滿滿 6 根，沒有整盒', () => { expect(looseCandles(CANDLE_START)).toBe(6); expect(shutPacks(CANDLE_START)).toBe(0) })
+    and('拿走一根：剩 5 根', () => expect(looseCandles(5)).toBe(5))
+    and('再訂一組：6 根站著，一盒沒開', () => { expect(looseCandles(12)).toBe(6); expect(shutPacks(12)).toBe(1) })
+    and('開著那盒用到剩 1 根，沒開的盒數不變；用完了才開下一盒', () => {
+      expect([looseCandles(7), shutPacks(7)]).toEqual([1, 1])
+      expect([looseCandles(6), shutPacks(6)]).toEqual([6, 0])
+    })
+    and('一根都沒有：盒子空的', () => { expect(looseCandles(0)).toBe(0); expect(shutPacks(0)).toBe(0) })
+    and('盒裡的加上沒開的，永遠等於庫存', () => { for (let n = 0; n <= 40; n++) expect(looseCandles(n) + shutPacks(n) * CANDLE_PACK.candles).toBe(n) })
+  })
+  scenario('指到架子上的蠟燭與火柴，說明三種語言都有', ({ then }) => {
+    then('有幾根、幾盒、沒有了', () => {
+      expect(tipIn('石燈籠的蠟燭與火柴', 'en')).toBe("The stone lantern's candles and matches")
+      expect(tipIn('備用蠟燭 6 根', 'ja')).toBe('予備のろうそく 6 本')
+      expect(tipIn('沒開的火柴 1 盒', 'en')).toBe('1 unopened box of matches')
+      expect(tipIn('沒有備用蠟燭了', 'ja')).toBe('予備のろうそくなし')
+    })
   })
   scenario('名字三種語言都有，庫存的名字也認得它們', ({ then }) => {
     then('蠟燭與火柴', () => {

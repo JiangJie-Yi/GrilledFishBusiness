@@ -37,5 +37,15 @@ export function dripGap(k: number, share: number, r: number) {
   return base / ((0.3 + 1.3 * Math.min(1, Math.max(0, k))) * Math.max(0.05, share))
 }
 
+/** (item 1821: the rain stopped, the roof's water and its drips stopped that moment) how long water's still coming off the roof after it (the
+ * clock's minutes), less and less of it; how much there is now (0..1, as the rain that hard would have running), from how hard it rained so many
+ * minutes ago: the rain now, or what's still to come down of the last three quarters of an hour's, whichever's more */
+export const RUNOFF = 45, RUNOFF_STEP = 3
+export function runoff(rain: (ago: number) => number) {
+  let most = 0
+  for (let ago = 0; ago < RUNOFF; ago += RUNOFF_STEP) { const left = 1 - ago / RUNOFF; most = Math.max(most, rain(ago) * left * left) }
+  return most
+}
+
 /** a drop gathering at the edge before it lets go (s): it swells there, then falls */
 export const BEAD_S = 0.22

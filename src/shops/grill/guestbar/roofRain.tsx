@@ -125,9 +125,10 @@ export const RoofRain = memo(function RoofRain() {
   useEffect(() => () => mesh.geometry.dispose(), [mesh])
   const st = useRef({ sky: '', shade: -1 })
   useFrame((_, dtRaw) => {
-    const dt = Math.min(dtRaw, 0.05), k = RAIN_NOW.k, s = st.current
+    // (item 1821: on as long as there's water to come down after the rain, less and less of it: RAIN_NOW's left)
+    const dt = Math.min(dtRaw, 0.05), k = RAIN_NOW.left, s = st.current
     // (the tiles wet as soon as it rains, dry again as the ground out front does)
-    const shade = wetShade(roofWet(k, GROUND_WET.k))
+    const shade = wetShade(roofWet(RAIN_NOW.k, GROUND_WET.k))
     if (Math.abs(shade - s.shade) > 1e-3) { s.shade = shade; setTilesWet(shade) }
     const flow = roofFlow(k)
     FLOW_MAT.opacity = FLOW_ALPHA * flow

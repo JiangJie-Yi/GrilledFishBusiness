@@ -1,10 +1,19 @@
 import { memo } from 'react'
+import type { ThreeElements } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { DRINKS, type DrinkId } from '@/shops/grill/bar'
+import { NO_RAY } from '@/scene/interact/pickable'
 import { DRINK_SCALE, formOf, shapeOf, liteBodyColour, soju, KIND_OF, glassAlpha } from './drinkKinds'
 import { shelfTall, shelfSize } from './shelves'
+import { DRINK_INK, DRINK_LINE, LINE_ORDER, drinkLine, type LineOf } from './drinkLine'
 import { BOTTLE_SHAPE, BOTTLE_DRINK, LITE_PTS, LITE_FAR, farLabel, LITE_GEO, BOTTLE_GEO, LABEL_W, LABEL_H, CELL_W, CELL_H, ATLAS_COLS, cellOf, LABEL_ATLAS, labelGeo, tinted, LABEL_MAT, GLASS, CAN, FILL, PARTS, SHELF_PARTS, SHELF_LABEL, SHELF_GLASS, SHELF_METAL, shaded, shadedGlass, liteDrink, CAN_LID, LITE_CAN_LID, LITE_CAN_LID_FAR, SMALL_FAR, SMALL_LID, SMALL_LID_FAR, CAN_TAB, PACK, shadedLabel, MARBLE, DEW } from './bottleGeometry'
+
+/** (item 1830, the owner's 「飲料櫃裡的所有飲品都要加上黑線」) the ink line round a drink where it stands (`of`: which of its drawings,
+ * drinkLine). One behind another's drawn after it, so it isn't seen through the glass of the one before it */
+export function DrinkLine({ id, of, ...at }: { id: DrinkId; of: LineOf } & Omit<ThreeElements['mesh'], 'id'>) {
+  return <mesh geometry={drinkLine(id, of)} material={DRINK_INK} renderOrder={of === 'back' ? LINE_ORDER + 0.01 : LINE_ORDER} raycast={NO_RAY} userData={{ inked: true }} {...at} />
+}
 
 /** (`lit`: standing in a fridge, in its cove lights' wash: lifted by a soft glow of its own, which can't leak out through the cabinet as a lamp's light would) */
 /** (`wet`: out of the fridge, misted over with beads of condensation, a few run down) */
@@ -22,8 +31,14 @@ const BACK_SLOT_W = 64, BACK_SLOT_H = 256
 /** under the sides, each drink's top as seen from above, a square BACK_SLOT_W across (items 65, 65b): a cap's top with its ribbed edge, a
  * can's lid and its pull, a pack's top with its seam and its straw hole's foil; laid on every rank as one flat card each, as big as the cap
  * or the lid it is (item 90: a bottle's was as wide as the bottle, a disc floating over its neck from the side) */
-const BACK_TOP = BACK_SLOT_W, BACK_TALL = BACK_SLOT_H + BACK_TOP
-const FRONT_TOP_Y = BACK_SLOT_H
+/** (item 1830: and under those, the same tops again with the ink line round each, for the ranks behind: the front ones have theirs round their
+ * shape (drinkLine), those behind have it in their pictures, the sides' too) */
+const BACK_TOP = BACK_SLOT_W, BACK_TALL = BACK_SLOT_H + BACK_TOP * 2
+const FRONT_TOP_Y = BACK_SLOT_H, BACK_TOP_Y = BACK_SLOT_H + BACK_TOP
+/** how much of the picture's height a strip of tops is */
+const TOP_V = BACK_TOP / BACK_TALL
+/** the ink as it's seen (its colour goes to the screen as it is: scene/render/inkHull) */
+const BACK_INK = '#0b0604'
 /** how much the deep ranks' pictures glow (the front labels' 0.3; a touch under it, being further in) */
 const BACK_GLOW = 0.26
 const BACK_IDS = DRINKS.map((x) => x.id as DrinkId)
@@ -37,6 +52,14 @@ const BACK_ATLAS = typeof document === 'undefined' ? null : (() => {
 function backDims(id: DrinkId) {
   const sc = DRINK_SCALE[id]
   return { w: shelfSize(id)[0] / sc, h: shelfTall(id) / sc }
+}
+/** the ranks behind's top: how big a card (across the shelf, back into it, before DRINK_SCALE): a bottle's only its cap, a can's its lid, a
+ * pack's its whole top (item 90) */
+function topDims(id: DrinkId): [number, number] {
+  const shaped = shapeOf(id), kind = KIND_OF[id]
+  if (kind === 'pack') return [PACK.w, PACK.d]
+  const d = shaped ? 0.026 * LITE_GEO[shaped].capR : kind === 'small' ? 0.031 : 0.0366
+  return [d, d]
 }
 function drawBackAtlas() {
   if (!BACK_ATLAS || BACK_ATLAS.drawn) return
@@ -97,6 +120,23 @@ function drawBackAtlas() {
       g.fillStyle = gr; g.fillRect(X(-r), Y(h), X(r) - X(-r), Y(0) - Y(h))
     }
     g.restore()
+    // (item 1830: the ink line round it, inside its outline, as wide as the front ones' (DRINK_LINE); drawn in its own metres, the slot
+    // stretched to its width and its height)
+    const line = DRINK_LINE / DRINK_SCALE[id]
+    g.save()
+    g.translate(x0 + BACK_SLOT_W / 2, BACK_SLOT_H)
+    g.scale(BACK_SLOT_W / w, -BACK_SLOT_H / h)
+    g.beginPath()
+    if (shaped) {
+      const { capR, capY } = LITE_GEO[shaped], c0 = capY - 0.005 * capR
+      const side = [...LITE_PTS[shaped].filter(([, y]) => y < c0), [LITE_PTS[shaped].findLast(([, y]) => y < c0)![0], c0], [0.013 * capR, c0], [0.013 * capR, h]].map(([r, y]) => [Math.min(r, w / 2), y])
+      for (const [r, y] of side) g.lineTo(r, y)
+      for (const [r, y] of side.reverse()) g.lineTo(-r, y)
+      g.closePath()
+    } else g.rect(-w / 2, 0, w, h)
+    g.clip()
+    g.lineWidth = line * 2; g.strokeStyle = BACK_INK; g.lineJoin = 'round'; g.stroke()
+    g.restore()
     // (its top, in the square under its side: the card is laid over just the cap, the can's lid inside its rim, the
     // pack's whole top (its picture stretched 3 : 4 across it, so the hole drawn as an ellipse here is round there))
     const fx = x0 + BACK_TOP / 2, fy = FRONT_TOP_Y + BACK_TOP / 2, R = BACK_TOP / 2 - 1
@@ -138,6 +178,18 @@ function drawBackAtlas() {
       fdisc(R, fsheen(R))
     }
     g.restore()
+    // (item 1830: the same again in the strip under it, the ink round its edge)
+    const [ta, td] = kind === 'pack' ? [PACK.d, PACK.w] : topDims(id)
+    g.drawImage(BACK_ATLAS.c, x0, FRONT_TOP_Y, BACK_TOP, BACK_TOP, x0, BACK_TOP_Y, BACK_TOP, BACK_TOP)
+    g.save()
+    g.translate(x0, BACK_TOP_Y)
+    g.scale(BACK_TOP / ta, BACK_TOP / td)
+    g.beginPath()
+    if (kind === 'pack') g.rect(0, 0, ta, td)
+    else g.arc(ta / 2, td / 2, (ta * R) / BACK_TOP, 0, Math.PI * 2)
+    g.clip()
+    g.lineWidth = line * 2; g.strokeStyle = BACK_INK; g.stroke()
+    g.restore()
   })
   BACK_ATLAS.t.needsUpdate = true
 }
@@ -154,10 +206,10 @@ function frontTop(id: DrinkId, sx: number, sz: number, y: number) {
   const hit = FRONT_TOPS.get(key)
   if (hit) return hit
   drawBackAtlas()
-  const i = BACK_IDS.indexOf(id), u0 = i / BACK_IDS.length, u1 = (i + 1) / BACK_IDS.length, topV = BACK_TOP / BACK_TALL
+  const i = BACK_IDS.indexOf(id), u0 = i / BACK_IDS.length, u1 = (i + 1) / BACK_IDS.length
   const g = new THREE.PlaneGeometry(sx, sz).rotateX(-Math.PI / 2).translate(0, y, 0)
   const uv = g.attributes.uv
-  for (let k = 0; k < uv.count; k++) { uv.setX(k, u0 + uv.getX(k) * (u1 - u0)); uv.setY(k, uv.getY(k) * topV) }
+  for (let k = 0; k < uv.count; k++) { uv.setX(k, u0 + uv.getX(k) * (u1 - u0)); uv.setY(k, (1 + uv.getY(k)) * TOP_V) }
   FRONT_TOPS.set(key, g)
   return g
 }
@@ -167,8 +219,8 @@ function backCard(id: DrinkId) {
   drawBackAtlas()
   const { w, h } = backDims(id), i = BACK_IDS.indexOf(id)
   const u0 = i / BACK_IDS.length, u1 = (i + 1) / BACK_IDS.length
-  // (the picture's sides above, its tops in the strip under them: v from the canvas's top (three's flipY))
-  const sideV = BACK_TOP / BACK_TALL, topV = sideV
+  // (the picture's sides above, its tops in the strips under them: v from the canvas's top (three's flipY))
+  const sideV = 2 * TOP_V
   const card = (turn: number) => {
     const p = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0).rotateY(turn)
     const uv = p.attributes.uv
@@ -176,19 +228,20 @@ function backCard(id: DrinkId) {
     return p
   }
   // (and its top: a card laid flat at its height, its top's picture on it (item 65, the owner's: "one piece on top of the drinks,
-  // the picture pressed on it"): from above they read as caps and lids, not as the X of the two cards; as big as the front ones' (item 90):
-  // a bottle's only its cap, a can's its lid, a pack's its whole top)
-  const shaped = shapeOf(id), kind = KIND_OF[id]
-  const lw = shaped ? 0.026 * LITE_GEO[shaped].capR : kind === 'small' ? 0.031 : kind === 'can' ? 0.0366 : w
+  // the picture pressed on it"): from above they read as caps and lids, not as the X of the two cards; as big as the front ones' (item 90))
+  // (item 1830: turned as the front ones' are, their label's way: a pack's as deep as it is, its seam across the shelf; it was a square as wide
+  // as the pack each way, one laid over the next, their lines through each other)
+  const [across, back] = topDims(id)
   // (a hair over the crossed cards' tops, not under them: under, their edges showed through it as an X)
-  const lid = new THREE.PlaneGeometry(lw, lw).rotateX(-Math.PI / 2).translate(0, h * 1.004, 0)
+  const lid = new THREE.PlaneGeometry(back, across).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(0, h * 1.004, 0)
   const luv = lid.attributes.uv
-  for (let k = 0; k < luv.count; k++) { luv.setX(k, u0 + luv.getX(k) * (u1 - u0)); luv.setY(k, luv.getY(k) * topV) }
+  for (let k = 0; k < luv.count; k++) { luv.setX(k, u0 + luv.getX(k) * (u1 - u0)); luv.setY(k, luv.getY(k) * TOP_V) }
   const g = mergeGeometries([card(0), card(Math.PI / 2), lid])!
   BACK_CARDS.set(id, g)
   return g
 }
-export const DrinkBottleLite = memo(function DrinkBottleLite({ id, back = false, deep = false }: { id: DrinkId; back?: boolean; deep?: boolean }) {
+/** (`line`: its ink line with it (item 1830); not on the shelves, whose lines are one draw of their own, the front ones' first) */
+export const DrinkBottleLite = memo(function DrinkBottleLite({ id, back = false, deep = false, line = true }: { id: DrinkId; back?: boolean; deep?: boolean; line?: boolean }) {
   const d = DRINKS.find((x) => x.id === id)!
   const kind = KIND_OF[id]
   const f = formOf(id)
@@ -198,7 +251,7 @@ export const DrinkBottleLite = memo(function DrinkBottleLite({ id, back = false,
   // hundred (the owner's, 2026-11-12: the fridges' back ranks as pictures); hidden by the two before it, it slides up and is drawn whole
   // once it's the second, so the change from picture to bottle is never in sight)
   if (deep) return <group scale={DRINK_SCALE[id]}><mesh geometry={backCard(id)} material={BACK_CARD} /></group>
-  return (
+  return (<>
     <group scale={DRINK_SCALE[id]}>
       <group rotation-y={-Math.PI / 2}>
         {kind === 'pack' ? <>
@@ -232,12 +285,13 @@ export const DrinkBottleLite = memo(function DrinkBottleLite({ id, back = false,
         </>}
       </group>
     </group>
-  )
+    {line && <DrinkLine id={id} of={back ? 'back' : 'front'} />}
+  </>)
 })
 /** (`level`: how much is left in it, 1 full: drunk down sip by sip at the customer's place, and left there empty, or nearly, when they've
  * gone (the owner's, 2026-11-10: it vanished at the last moment and a glass from nowhere stood there); what's inside shown that high) */
 function DrinkBottleImpl({ id, wet = false, level = 1 }: { id: DrinkId; wet?: boolean; level?: number }) {
-  return <group scale={DRINK_SCALE[id]}><DrinkBottleRaw id={id} wet={wet} level={level} /></group>
+  return <><group scale={DRINK_SCALE[id]}><DrinkBottleRaw id={id} wet={wet} level={level} /></group><DrinkLine id={id} of="full" /></>
 }
 /** (item 1602) a drink's parts of one material that never move apart, as one shape (made once a drink): one draw for them, where each was one
  * (a can's body, lid and ring pull, three draws of the same aluminium; a bottle's cap and the foil or collar under it; a pack's seam and its

@@ -4,7 +4,7 @@ import { dateAt } from '@/game/world/clock'
 import { forecastOf } from '@/game/world/doorTv'
 import { crowdHas, crowdMask } from '@/game/guests/crowdCap'
 import {
-  BOLT_EVERY, NEAR_FAR, STORM_OMEN, boltAt, flashAt, flowFor, isThunder, rainAt, showerGap, stormAt, stormTakeaway, thunderOf, typhoonPhone, weatherOf,
+  BOLT_EVERY, NEAR_FAR, STORM_OMEN, boltAt, flashAt, flowFor, isThunder, isTyphoon, rainAt, showerGap, stormAt, stormTakeaway, thunderOf, typhoonPhone, weatherOf,
   windAt, type Weather,
 } from '@/game/world/weather'
 
@@ -18,20 +18,35 @@ const span = (from: number, to: number, step = 0.1) => Array.from({ length: Math
 const clockOf = (m: number) => (m >= 24 * 60 ? m - 24 * 60 : m)
 
 feature('雷雨天（第 1707 項）', () => {
-  scenario('雷雨偶爾才有：比一般雨天少、比颱風常，夏天最多，冷的月份沒有', ({ given, then, and }) => {
+  // (item 1822, the owner's 「偶爾會有雷雨天記得做」, asked again: the storms kept to March to October, and the shop's calendar begins in December,
+  // so none came before its 151st day)
+  scenario('雷雨全年都可能有，夏天最多、冬天少：比一般雨天少、比颱風常', ({ given, then, and }) => {
     given('三年的日子', (w) => { w.th = days.filter((d) => weatherOf(d).sky === 'thunder') })
     then('雷雨天比雨天少、比颱風天多', (w) => {
       const n = (w.th as number[]).length
       expect(n).toBeLessThan(skyCount('rain'))
       expect(n).toBeGreaterThan(skyCount('typhoon'))
     })
-    and('大多在五到九月，十一月到二月沒有', (w) => {
-      const th = w.th as number[]
-      expect(th.filter((d) => monthOf(d) >= 4 && monthOf(d) <= 8).length).toBeGreaterThan(th.length * 0.75)
-      for (const d of th) expect([10, 11, 0, 1]).not.toContain(monthOf(d))
+    and('一年十二個月都有', (w) => { expect(new Set((w.th as number[]).map(monthOf)).size).toBe(12) })
+    and('五到九月的雷雨天，比例是十一月到二月的兩倍以上', (w) => {
+      const th = w.th as number[], share = (ms: number[]) => th.filter((d) => ms.includes(monthOf(d))).length / days.filter((d) => ms.includes(monthOf(d))).length
+      expect(share([4, 5, 6, 7, 8])).toBeGreaterThan(2 * share([10, 11, 0, 1]))
     })
-    and('颱風天、開店第一天不會是雷雨', () => {
-      expect(weatherOf(1).sky).not.toBe('thunder')
+    and('開店第一天照舊是晴天，颱風天不會是雷雨', () => {
+      expect(weatherOf(1).sky).toBe('clear')
+      for (const d of days) if (isTyphoon(d)) expect(weatherOf(d).sky).toBe('typhoon')
+    })
+  })
+
+  scenario('從開店第一天起，任何連續 20 天裡至少有一個雷雨天', ({ given, then, and }) => {
+    given('頭四百天', (w) => { w.at = days.slice(0, 400).map((d) => weatherOf(d).sky === 'thunder') })
+    then('每一段連續 20 天都遇得到', (w) => {
+      const at = w.at as boolean[]
+      for (let i = 0; i + 20 <= at.length; i++) expect(at.slice(i, i + 20).some(Boolean), `第 ${i + 1} 到 ${i + 20} 天`).toBe(true)
+    })
+    and('仍然是偶爾：冬天一個月不超過三次', (w) => {
+      const at = w.at as boolean[]
+      for (let i = 0; i + 30 <= 90; i++) expect(at.slice(i, i + 30).filter(Boolean).length).toBeLessThanOrEqual(3)
     })
   })
 

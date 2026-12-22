@@ -139,7 +139,8 @@ const PUDDLE_RIM = 0.1, PUDDLE_CORNER = 0.85
  * game/world/puddles' PuddleWater; none while the ground's dry), laid again as they fill and dry; and the earth round them one can walk on (on
  * it, clear of the building's plinth, the gravel bed and its curb, the drain's basin and the bamboo's pot): for a cat to keep its paws dry
  * (game/world/catPuddles, guestbar/strayCat) */
-export const WATER_GROUND: { water: readonly PuddleWater[]; walkable: ((x: number, z: number) => boolean) | null } = { water: [], walkable: null }
+// (item 1821: `inv`, from the world to the floor's frame, for the rain's own splashes to keep out of their water: guestbar/doorRain)
+export const WATER_GROUND: { water: readonly PuddleWater[]; walkable: ((x: number, z: number) => boolean) | null; inv: THREE.Matrix4 } = { water: [], walkable: null, inv: new THREE.Matrix4() }
 const NO_WATER: readonly PuddleWater[] = []
 /** round a box: its sides' middles and its corners */
 const BOX_ROUND: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]
@@ -1259,6 +1260,7 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     U.uT.value = t
     U.uWaterY.value = EARTH_Y + 0.0022
     frame.inv.copy(pm.matrixWorld).invert()
+    WATER_GROUND.inv.copy(frame.inv)
     U.uEye.value.copy(state.camera.position).applyMatrix4(frame.inv)
     // (the sky in it, as the hour and the rain and a storm have it; a lightning strike's flash)
     // (by night the rain's cloud is lit from under by the town: it doesn't darken the water as a day's does)
