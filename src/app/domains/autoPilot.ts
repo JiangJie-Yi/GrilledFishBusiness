@@ -533,9 +533,9 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       say(T.autoOpen(autoK(), who))
       // (item 1469: and the day's shifts, where there's a counter or a stock keeper on it (game/staff/shifts' autoWants): the till empty till
       // 17:30 isn't someone not come in)
-      // (item 1549: the counter's the cashier's and the manager's, in together; item 1842: the manager's first, the cashier in later, to the shop's shutting)
+      // (item 1549: the counter's the cashier's and the manager's, in together; item 1842: the cashier's first, the manager in later, to the shop's shutting)
       const today = staffOf(d.id), on = (role: string) => (today.some((w) => w.role === role) ? hhmm(AUTO_SHIFT[role]) : null)
-      const till = on('manager') ?? on('cashier'), keep = on('stock'), late = on('manager') && on('cashier') ? hhmm(autoFrom('cashier', true)!) : null
+      const till = on('cashier') ?? on('manager'), keep = on('stock'), late = on('manager') && on('cashier') ? hhmm(autoFrom('manager', true)!) : null
       if (till || keep) say(T.autoShifts(till, keep, who, !!mgr, late))
     }
   }

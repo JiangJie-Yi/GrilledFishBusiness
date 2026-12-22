@@ -54,8 +54,10 @@ export function filesCome(): Promise<void> | null {
 
 /** its children, made once the files are in */
 export function FilesIn({ children }: { children: ReactNode }) {
-  const wait = filesCome()
-  if (wait) use(wait)
+  filesCome()
+  // (the same promise handed to use() again as it's made after the wait, though it's done with by then: in development React warns of a part that
+  // waited with use() and was finished without it)
+  if (come) use(come)
   return <>{children}<Up /></>
 }
 function Up() {
