@@ -1,8 +1,7 @@
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
 import { gameSpeed, pauseTagShown } from '@/game/world/pause'
-import { gameWatch } from '@/app/timing'
-import { GAME_SPEED } from '@/scene/kit/speed'
+import { GAME_SPEED, gameWatch } from '@/scene/kit/speed'
 
 afterEach(() => { vi.restoreAllMocks(); GAME_SPEED.value = 1 })
 
