@@ -86,8 +86,10 @@ const INNER_TOP = STORE.doorH - 0.001, INNER_IN = 0.125
  * plain kind: its top band darker where it's sewn over the rod; across its middle, where its two panels part, a white ring round 倉 (the
  * store), and under it in small spaced capitals STAFF ONLY; a white line along its hem; the cotton's weave. One picture over both panels.
  */
-/** (item 1810) the ink's colour (scene/render/inkHull's), for a flat thing's line drawn with it */
-const INK_LINE = '#3b2a20'
+/** (item 1810) the ink's colour, for a flat thing's line drawn with it: as it comes out on the screen. scene/render/inkHull's #3b2a20 is
+ * written out by its shader as it is, neither tone mapped nor made sRGB; given to a material of three's it came out four times as light, a
+ * brown edge round the window's black frame */
+const INK_LINE = '#0b0604'
 const storeNoren = (wide: number) => {
   // (as many pixels a metre as keep both its width and its length within 1024: a picture past that is halved as it's uploaded)
   const PX = Math.min(1024 / wide, 1024 / STORE_NOREN_L), W = Math.round(wide * PX), H = Math.round(STORE_NOREN_L * PX)
@@ -1071,7 +1073,7 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     bar.name = 'StoreWinBar'
     const rim = new THREE.MeshToonMaterial({ color: '#2e1d12' })
     rim.name = 'StoreWinFrame'
-    const line = new THREE.MeshBasicMaterial({ color: INK_LINE })
+    const line = new THREE.MeshBasicMaterial({ color: INK_LINE, toneMapped: false })
     line.name = 'StoreWinLine'
     const plane = (w: number, h: number, px: number, py: number, pz: number, mat: THREE.Material) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)

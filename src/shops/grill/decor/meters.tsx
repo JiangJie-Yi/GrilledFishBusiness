@@ -414,7 +414,7 @@ const liveOver = (say: () => { title: string; hint: string }) => ({
 })
 const ELEC_SAYS = liveOver(() => {
   const m = METER_LIVE.meter, t = todayOf(m)
-  return { title: '電表', hint: `今天用電 ${t.kwh.toFixed(2)} 度・電費 ${moneyFine(t.power)}｜表上 ${kwhText(dialOf(m).kwh)} 度・現在 ${Math.round(METER_LIVE.watts)} 瓦｜開店時燈、冷氣、排煙機都在跑；打烊後只剩冰箱、冷凍櫃慢慢走` }
+  return { title: '電表', hint: `今天用電 ${t.kwh.toFixed(2)} 度・電費 ${moneyFine(t.power)}｜表上 ${kwhText(dialOf(m).kwh)} 度・現在 ${Math.round(METER_LIVE.watts)} 瓦｜打烊後只剩冰箱、冷凍櫃慢慢走` }
 })
 const WATER_SAYS = liveOver(() => {
   const m = METER_LIVE.meter, t = todayOf(m), r = m3Text(dialOf(m).m3)
