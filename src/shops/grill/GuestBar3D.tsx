@@ -43,9 +43,9 @@ import {
   COAT_HANG_S, COAT_OFF_S, COAT_ON_S, COAT_TAKE_S, HOOK_SLOTS, coatHangBeat, coatTakeBeat, STAND_SLOTS as UMB_SLOTS, UMB_CLOSE_AT, UMB_DOOR_S, UMB_IN_S, UMB_PUT_S, UMB_TAKE_S, coatOffBeat, coatOnBeat,
   freeSlot, newCoatPose, umbInBeat, umbOutBeat, umbOutS, BLOW_DRIFT, BLOW_FURL_S, BLOW_GUST, BLOW_HURRY, BLOW_S, BLOWN_SHARE, FURL_SHARE,
   blowDrift, blowLean, umbBlowBeat, type UmbPose, umbFoldBeat, foldFrom, foldOf, FOLD_AT, FOLD_S, newUmbPose, visitorCoat, visitAhead, eaveHoldS,
-  umbFoldAwayBeat, FOLD_AWAY_S
+  umbFoldAwayBeat, FOLD_AWAY_S, hoodStep, newHood
 } from '@/game/guests/rainGear'
-import { UMB_SEEN, catchHoldS, rainCatch, wetNow } from '@/game/guests/eaveRain'
+import { UMB_SEEN, catchHoldS, hoodWanted, rainCatch, wetNow } from '@/game/guests/eaveRain'
 import type { GearAt } from '@/scene/people/rainGear3D'
 import { WIND_NOW, WIND_W } from './guestbar/windNow'
 import { unit2 } from '@/game/staff/commute'
@@ -5828,6 +5828,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const wo = s.phase === 'sit' ? undefined : groups.current.get(s.id)
       const went = tick(dt) * (wo ? 1 - holdAtBar(s.id, wo.position, wo.rotation.y, tick(dt)) : 1)
       s.t += went
+      // (item 1823: their raincoat's hood, up while it's on them in the rain, moved by the coat's own beats as it's taken off and put on (as they
+      // had it the frame before))
+      const worn = s.gearAt
+      if (worn && worn.coat >= 0) hoodStep(worn.hood ??= newHood(), worn.worn && hoodWanted(RAIN_NOW.k), tick(dt), worn.coatPose)
       // (item 1431: held in line the frame before: where they were then)
       // (item 1495: and stood there, waiting: not on their way (game/guests/tillQueue))
       s.stood = !!s.held
@@ -9038,6 +9042,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const shade = blobOf(g)
           if (shade) shade.userData.k = onGround
         }
+        // (item 1823: their raincoat's hood up out in the rain, pushed back as they come in under the eave, up again on their way out to its edge)
+        if (v.gear && v.gear.coat >= 0) hoodStep(v.gear.hood ??= newHood(), v.gear.worn && hoodWanted(RAIN_NOW.k, doorZ(v.pos), v.phase === 'out' && v.t >= v.thankS), step)
         // (item 1764's review: out past the eave with nothing over them, coming in, stood out there for their turn, or going, as soon as it rains:
         // stopped where they are, a folding one out of their bag and up (a rider's too), then on; one not seen yet has it up at once, unheard.
         // Under the eave they're dry, and a raincoat on is enough)
