@@ -1,10 +1,12 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  CORD_BACK_S, cordBack, cordSwing, HOOD_EMBERS, HOOD_OFF_LAST, HOOD_ON_AFTER, hoodByHand, hoodHolds, hoodJob, newHoodDuty, newPullPose, PULL, PULL_CLICK, PULL_D,
+  CORD_BACK_S, cordBack, cordSwing, HOOD_EMBERS, HOOD_FIRST_MOST, HOOD_OFF_LAST, HOOD_ON_AFTER, hoodByHand, hoodHolds, hoodJob, newHoodDuty, newPullPose, PULL, PULL_CLICK, PULL_D,
   PULL_LET, PULL_S, pullPose, type HoodDuty, type HoodJob, type HoodNow,
 } from '@/game/kitchen/hoodDuty'
 import { readAir, writeAir } from '@/game/world/air'
+import { drawOf, LOADS } from '@/game/money/utilities'
+import { OPEN_AT, CLOSE_AT } from '@/game/world/hours'
 import { HOOD_ON_LINES } from '@/data/hoodLines'
 import { tipIn } from '@/data/tipText'
 
@@ -14,10 +16,11 @@ const FRAME = 1 / 60
  * click), and what he did is written down (`did`: what, how long after the shop last opened or shut) */
 type Shop = { d: HoodDuty; n: HoodNow; did: { job: HoodJob; t: number }[]; pulling: { job: HoodJob; t: number } | null }
 const shopOf = (n: Partial<HoodNow> = {}): Shop => ({
-  d: newHoodDuty(), n: { open: false, closing: false, hood: false, lit: false, used: false, free: true, minute: 16 * 60, ...n }, did: [], pulling: null })
+  d: newHoodDuty(), n: { open: false, closing: false, hood: false, lit: false, used: false, free: true, minute: 16 * 60, out: false, pulling: false, ...n }, did: [], pulling: null })
 function run(s: Shop, seconds: number) {
   for (let k = 0; k < Math.round(seconds / FRAME); k++) {
     s.n.minute += FRAME
+    s.n.pulling = !!s.pulling
     const job = hoodJob(s.d, s.n, FRAME)
     if (job === 'late') { s.did.push({ job, t: s.d.t }); s.n.hood = false; s.pulling = null; continue }
     if (!s.pulling) { if (job && s.n.free) s.pulling = { job, t: 0 } } else {
@@ -99,6 +102,39 @@ feature('每當營業，老闆自己去開抽油煙機（第 1836 項）', () =>
   })
 })
 
+feature('抽油煙機開了，第一份才上火（第 1836 項）', () => {
+  /** opened, how long till the kitchen may put the first food on the fire (s; -1: not within `most`) */
+  const firstOn = (s: Shop, most: number) => {
+    for (let t = 0; t < most; t += 0.1) { run(s, 0.1); if (!s.d.wait) return t }
+    return -1
+  }
+  scenario('平常開店：他拉完繩子，廚房就可以上火，比第一位客人點菜早', ({ given, when, then, and }) => {
+    given('還沒開店', (w) => { w.s = run(shopOf(), 1); expect(w.s.d.wait).toBe(false) })
+    when('開店了', (w) => { w.s.n.open = true; run(w.s, 0.1) })
+    then('抽油煙機還沒開，先不上火', (w) => { expect(w.s.d.wait).toBe(true) })
+    and('不到九秒就可以上了，那時抽油煙機已經在轉', (w) => { const t = firstOn(w.s, 20); expect(t).toBeGreaterThan(4); expect(t).toBeLessThan(9); expect(w.s.n.hood).toBe(true) })
+    and('整晚都不再擋', (w) => { for (let k = 0; k < 60; k++) { run(w.s, 5); expect(w.s.d.wait).toBe(false) } })
+  })
+  scenario('開店時他還在外面點石燈籠：爐前沒有人，廚房等他回來開了才上火', ({ given, when, then, and }) => {
+    given('閉店時他出去點燈籠，走到一半開店了', (w) => { w.s = run(shopOf({ out: true, free: false }), 3); w.s.n.open = true })
+    when('過了四十五秒他還沒回來', (w) => { run(w.s, 45) })
+    then('東西還在砧板上等', (w) => { expect(w.s.d.wait).toBe(true); expect(w.s.n.hood).toBe(false) })
+    and('他一回到爐前就去開，三秒內可以上火', (w) => { w.s.n.out = false; w.s.n.free = true; const t = firstOn(w.s, 10); expect(t).toBeGreaterThan(0.5); expect(t).toBeLessThan(3); expect(w.s.n.hood).toBe(true) })
+  })
+  scenario(`等不到他（被玩家拎在手上…）：最多等 ${HOOD_FIRST_MOST} 秒，廚房照樣開工`, ({ given, then, and }) => {
+    given('開店時他被拎在手上', (w) => { w.s = run(shopOf({ free: false }), 1); w.s.n.open = true })
+    then('等到時間到就不等了', (w) => { run(w.s, HOOD_FIRST_MOST - 1); expect(w.s.d.wait).toBe(true); run(w.s, 2); expect(w.s.d.wait).toBe(false); expect(w.s.n.hood).toBe(false) })
+    and('他回到爐前還是會去開', (w) => { w.s.n.free = true; run(w.s, 3); expect(jobs(w.s)).toEqual(['on']) })
+  })
+  scenario('玩家自己動過開關、本來就開著、或店在收了：都不用等', ({ then, and, but }) => {
+    then('開店前就開著', () => { const s = run(shopOf({ hood: true }), 1); s.n.open = true; run(s, 0.1); expect(s.d.wait).toBe(false) })
+    and('開店兩秒玩家自己打開', () => { const s = run(shopOf(), 1); s.n.open = true; run(s, 2); s.n.hood = true; hoodByHand(s.d); run(s, 0.1); expect(s.d.wait).toBe(false) })
+    and('營業中玩家把它關掉：照常上火（煙會散在店裡）', () => { const s = run(shopOf(), 1); s.n.open = true; run(s, 60); s.n.hood = false; hoodByHand(s.d); run(s, 0.1); expect(s.d.wait).toBe(false) })
+    and('最後的客人走了、店員在收拾', () => { const s = run(shopOf({ free: false }), 1); s.n.open = true; run(s, 5); s.n.closing = true; run(s, 0.1); expect(s.d.wait).toBe(false) })
+    but('隔天開店，又從頭等起', () => { const s = run(shopOf({ free: false }), 1); s.n.open = true; run(s, 60); s.n.open = false; run(s, 60); s.n.open = true; run(s, 1); expect(s.d.wait).toBe(true) })
+  })
+})
+
 feature('收店後火熄了，老闆把抽油煙機關掉（第 1836 項）', () => {
   const evening = (o: Partial<HoodNow> = {}) => {
     const s = run(shopOf(), 1)
@@ -164,6 +200,27 @@ feature('重新整理時的抽油煙機（第 1836 項）', () => {
     and('閉店時玩家自己開的，讀回來就是開著（和以前一樣）', () => { expect(readAir(writeAir({ hood: true, shop: false }))).toEqual({ hood: true }) })
     and('關著的，不管在什麼時候關的，讀回來就是關著', () => { expect(readAir(writeAir({ hood: false, shop: true }))).toEqual({ hood: false }) })
     and('以前存的（沒有記是不是營業中）照舊讀得到', () => { expect(readAir('{"hood":true}')).toEqual({ hood: true }) })
+  })
+})
+
+feature('抽油煙機的電費：老闆開著才算（第 1836 項）', () => {
+  scenario('他開店時打開、收店後關掉：一晚開著的時間，跟以前「火點著就算」一樣，電費總額不變', ({ given, when, then, and }) => {
+    const s = shopOf(), hood = LOADS.find((l) => l.id === 'hood')!
+    const night = (((CLOSE_AT - OPEN_AT) % 1440) + 1440) % 1440
+    /** a stretch of the night (its minutes, the game's: a second of the scene's clock each), the power drawn over it by the switch, and as it was, by the fire */
+    let bySwitch = 0, byFire = 0
+    const pass = (minutes: number) => {
+      for (let m = 0; m < minutes; m++) {
+        run(s, 1)
+        const c = { open: s.n.open, lights: true, fire: s.n.lit, music: false, freezerSet: -20, freezerOpen: false, fridgeOpen: false, hood: s.n.hood }
+        bySwitch += (drawOf(hood, c) / 1000) / 60
+        if (s.n.lit) byFire += (hood.watts / 1000) / 60
+      }
+    }
+    given('照營業時間開一整晚', () => { s.n.lit = true; s.n.open = true; pass(night) })
+    when('打烊，火半分鐘後熄，他把它關掉，之後一直到隔天下午', () => { s.n.open = false; pass(30); s.n.lit = false; pass(600) })
+    then('一晚約 5 度，跟「火點著就算」差不到 5%', () => { expect(bySwitch).toBeGreaterThan(4.8); expect(bySwitch).toBeLessThan(5.6); expect(Math.abs(bySwitch / byFire - 1)).toBeLessThan(0.05) })
+    and('關掉以後就不再算', () => { const was = bySwitch; pass(60); expect(bySwitch).toBe(was) })
   })
 })
 

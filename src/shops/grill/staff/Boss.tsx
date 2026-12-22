@@ -559,7 +559,7 @@ const LOOK = { sweep: 0.45, rate: 1.1 }
  */
 const CORD = { turn: -0.36, roll: 0.09, head: -0.22, up: -0.3, out: 0.045, fwd: 0.05, tip: -2.7, far: 0.75, low: 0.6, high: 1.35, air: [-0.36, 1.06, 0.22] as const, say: [350, 5000] as const }
 /** what's going on with the hood this frame (`free` last frame's: worked out as what he's at is), where he is in the pull */
-const HOOD_NOW: HoodNow = { open: false, closing: false, hood: false, lit: false, used: false, free: false, minute: 0 }
+const HOOD_NOW: HoodNow = { open: false, closing: false, hood: false, lit: false, used: false, free: false, minute: 0, out: false, pulling: false }
 const PULL_NOW = newPullPose()
 /** a pull under way: how far into it (s of the scene's clock), to switch the hood on or off, whether it's clicked yet; how long since it was
  * given up (the player's switched it first: his hand back down from where it is; 0: not); where his palm was as he set out (his frame's) */
@@ -2371,7 +2371,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 1836) his pull at the hood's cord, under way; and when he switched it on, his line about it not said yet (performance.now(); 0: none) */
   const cordPull = useRef<CordPull | null>(null)
   const hoodSay = useRef(0)
-  useEffect(() => () => { HOOD_CORD.held = false }, [])
+  useEffect(() => () => { HOOD_CORD.held = false; HOOD_DUTY.wait = false; OWNER_OUT.own = null }, [])
   /** his palms' heights in the world as they're eased to where they're wanted at the fire (NaN: not at it) */
   const palmY = useRef({ r: NaN, l: NaN })
   /** (item 1561) where his fan is and its move under way (game/staff/bossFan); his right hand's bone where his act has it while the fan has
@@ -2768,6 +2768,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (nor while he's upstairs with her (item 637), or in the bath up there (item 1244))
     // (item 1343: nor while he's changing behind the staff's door of a morning; item 1352: or of a night)
     // (item 1639: nor while he's up at the safe)
+    // (item 1836: and hidden or shown by a job's own hand as it takes him or lets him go (bar's ownerAway): seen to here alone, a frame late)
+    OWNER_OUT.own = m
     m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs' && bed.current.phase !== 'bathing' && bed.current.phase !== 'dressing' && bed.current.phase !== 'undressing'
       && bed.current.phase !== 'safing'
     // (nor through his own eyes (item 769, the owner's 「第一人稱應該看不到老闆自己對話」): his words, gulps and coins floated in front of
@@ -3262,12 +3264,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (...from his place only if he's at it: not on his way to his futon, in it, getting up or on his way back from it (the Tester window's,
     // item 671: asleep as the shop opened, he was put at his fire in a frame (7.8 m), sat up there, and was put back at the futon's foot to
     // fold it), nor held up; put down somewhere, he goes home from there as the shop opens (it wants him), or stays his while as it shuts,
-    // unless he's off to bed: then from where he is)
+    // unless he's off to bed: then from where he is; item 1836: nor a step off it, out of the research view's way on the aisle (item 1606), as the
+    // player opens the shop from there: he runs home from it (`asideWas`, below). He was put at his fire in a frame, 1.84 m)
     if (openRef.current !== open) {
       openRef.current = open; s.phase = 0; s.t = 0
       const toBed = !open && !!away.current && sleepsDown(BOSS_BODY.fatigue)
       if (toBed) away.current = null
-      if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) { s.x = 0; s.z = 0 }
+      if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) {
+        if (Math.hypot(s.x, s.z) < 0.05) { s.x = 0; s.z = 0 } else asideWas.current = true
+      }
     }
     // (item 1547: `edit` is only true here the frame the editor's shut with his place moved in it: he's at his new place after it, off where
     // he was put down or sat)
@@ -3293,6 +3298,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     HOOD_NOW.open = open; HOOD_NOW.closing = SHOP.leaving || leftSeen.current; HOOD_NOW.hood = AIR.hood; HOOD_NOW.lit = OWNER_GRILL.lit
     HOOD_NOW.used = OWNER_GRILL.over > 0 || SELF_GRILL.on || (!open && OWNER_GRILL.lit && VIEW_NOW.id === 'grill')
     HOOD_NOW.minute = minutesNow()
+    HOOD_NOW.out = OWNER_OUT.by === 'lantern'; HOOD_NOW.pulling = !!cordPull.current
     const hoodDo = hoodJob(HOOD_DUTY, HOOD_NOW, dt)
     if (hoodDo === 'late') switchHood(false)
     const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW), handsIn = fanIn && !cordPull.current, offIn = handsIn && !hoodWaits
@@ -4911,7 +4917,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       s.phase = runIx >= 0 ? runIx : 0; s.t = 0
       act = 'run'
     }
-    asideWas.current = !!asideTo
+    // (item 1836: out on a job of the floor's as he's to go home from there, he goes once he's back from it)
+    asideWas.current = !!asideTo || (asideWas.current && OWNER_OUT.on)
     // (round and round from where his cloth was left last time: it doesn't jump to start)
     if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
     const wipeA = wipeCloth.current.a
