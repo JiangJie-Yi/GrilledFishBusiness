@@ -148,7 +148,7 @@ import { PULP_PACK } from './bar'
 import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
 import { CARRIER, hasCarrier, invoiceTimes, payK, paySpan, payU, RUNG_K, rungLines, TORN_K, totalAt } from '@/game/money/invoice'
 import { CHAIR_ON, CHAIR_SIDE, chairHop, chairOffYaw, chairOn, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
-import { BAG_GRIP, BAG_S, TAKE_AT, TAKE_S, alongWay, bagFrom, bagPose, bagReady, bagStep, carriedAt, ease as eased, newBagClock, newBagPose, reaches, takeWay, type BagClock, type BagFrom, type Giver, type Pt } from '@/game/guests/bagGive'
+import { BAG_GRIP, BAG_S, STAND_PUT_S, TAKE_AT, TAKE_S, alongWay, standPutK, standPutLift, bagFrom, bagPose, bagReady, bagStep, carriedAt, ease as eased, newBagClock, newBagPose, reaches, takeWay, type BagClock, type BagFrom, type Giver, type Pt } from '@/game/guests/bagGive'
 import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/grill/till/bagOver'
 import { COUNTER_WHO, managerSat, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
 import { PHONE, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
@@ -9318,6 +9318,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             b.position.lerp(HB_AT, e)
             b.quaternion.slerp(HB_Q, e)
           }
+          // (item 1780's close-up, 12-22: set down on the stand, from their hands into the place it'll take there (the first of STAND_FILL free,
+          // as the stand's own bags take theirs), up a little over its edge and down: it was held in front of them all the while and was then
+          // on the stand 56 cm off at a jump, every takeaway)
+          b.scale.setScalar(1)
+          const slot = w.phase === 'standPut' && b.parent ? standBags.current[freeStandSlot(bagSlots.current)] : null
+          if (slot) {
+            const k = standPutK(w.t)
+            b.parent!.updateWorldMatrix(true, false)
+            slot.updateWorldMatrix(true, false)
+            b.parent!.worldToLocal(slot.getWorldPosition(SP_AT))
+            slot.getWorldQuaternion(SP_Q).premultiply(b.parent!.getWorldQuaternion(SP_Q0).invert())
+            slot.getWorldScale(SP_S).divide(b.parent!.getWorldScale(SP_S0))
+            b.position.lerp(SP_AT, k)
+            b.position.y += standPutLift(w.t)
+            b.quaternion.slerp(SP_Q, k)
+            b.scale.lerp(SP_S, k)
+          }
         }
       })
     }
@@ -11463,7 +11480,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else if (w.phase === 'toStand') walk(() => { w.phase = 'standPut'; face(standSpots().at) })
       // (there by the stand (item 722): waiting, turned the way their place faces, out to the room and the door)
       else if (w.phase === 'toWait') walk(() => { w.phase = 'idle'; w.waitAt = w.pos.clone(); w.yaw = home.yaw; w.seat = -1 })
-      else if (w.phase === 'standPut' && w.t > 0.45) {
+      else if (w.phase === 'standPut' && w.t > STAND_PUT_S) {
         // (set down on it for the cashier; back the way they came)
         if (w.box !== undefined) TAKEOUT_STAND.bags.push(w.box)
         boxClaimed.current.delete(w.box ?? -1)
@@ -14937,6 +14954,17 @@ const HAND_OFF_S = 0.3
 /** (item 1409) the bag on its way over the counter, this frame (game/guests/bagGive); and the order the stand's places are taken in, the one furthest from the
  * chair's back first */
 const BAG_POSE = newBagPose(), STAND_FILL = [2, 1, 0]
+/** (item 1780's close-up) the place on the takeaway stand a bag set down now takes: the first of STAND_FILL none has, as the stand's bags are
+ * given theirs (no array made: each frame of a setting down) */
+function freeStandSlot(places: ReadonlyMap<number, number>) {
+  for (const k of STAND_FILL) {
+    let taken = false
+    for (const at of places.values()) if (at === k) { taken = true; break }
+    if (!taken) return k
+  }
+  return 0
+}
+const SP_AT = new THREE.Vector3(), SP_Q = new THREE.Quaternion(), SP_Q0 = new THREE.Quaternion(), SP_S = new THREE.Vector3(), SP_S0 = new THREE.Vector3()
 /** (item 1409) a customer's own measure in the bar's units; their hand on its way to their side with their bag, this frame */
 const folkSize = (id: number) => FOLK_FIT * folkSpec(id).size * PEOPLE_SCALE, BAG_HOME: [number, number, number] = [0, 0, 0]
 /** (item 1133) a body's width for the staff (the bar's frame): one stood within it of where a server's way ends has the place */
