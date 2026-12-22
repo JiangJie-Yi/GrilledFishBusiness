@@ -4,7 +4,7 @@ import { useProgress } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, letGoOf, plainShared } from './StaticBatch'
-import { laterPending, laterSeen, sceneDrawn } from './Later'
+import { laterPending, laterSeen, lastStageIn, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
 import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, inRoom, inRoomOf, mergeAway, mergeState, positionsOnGpu, putBack, remakeWhole, rootsToFind, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { CELLS } from './cellRuns'
@@ -517,7 +517,7 @@ export const WorldBatch = memo(function WorldBatch() {
     const now = performance.now()
     // (the veil lifting and nothing made yet (worldMerge's veilLifting, item 767): looked over now, not at the next look's time)
     const forced = WORLD.lifting && !b
-    const soon = !madeAt.current && laterSeen() && laterPending() <= 1 && sceneDrawn()
+    const soon = !madeAt.current && lastStageIn() && laterPending() <= 1
     if (now - lastLook.current < (soon ? FIRST_LOOK_MS : LOOK_MS) && !forced) return
     lastLook.current = now
     WORLD.lifting = false

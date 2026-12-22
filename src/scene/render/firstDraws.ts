@@ -20,6 +20,8 @@ import { capTexture } from './textureCap'
  * and then sat idle till the screen's next. Now the scene's gone through once for a list, the list sent over as many frames as it takes, and
  * the scene looked at again before it's drawn; a frame's share is three times as large (the veil's count and fish still go on at some 30 a
  * second), and pictures go up while the programs are being linked, which the page only waits for.
+ * And nothing's drawn, though it could be, while Prewarm makes the last of the programs (`busy`): nobody sees it under the veil, and the page and
+ * the graphics process have those and the pictures to see to.
  */
 const BUDGET_MS = 24
 /** the list is made anew this often all the same: a picture whose thing has gone meanwhile (put in a sheet with others, painted again) isn't
@@ -46,10 +48,17 @@ function skipped(scene: THREE.Object3D, camera: THREE.Camera) {
   if (camera.parent === null && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld()
 }
 
-/** starts pacing the renderer's frames; returns the stop (the renderer drawing every frame as ever) */
-export function paceFirstDraws(gl: THREE.WebGLRenderer, main: THREE.Object3D): () => void {
+export interface FirstDraws {
+  /** the renderer drawing every frame as ever again */
+  stop: () => void
+  /** whether there's a picture in view still to be sent, or a program being linked (looked over again if none's known of) */
+  waiting: (camera: THREE.Camera) => boolean
+}
+/** starts pacing the renderer's frames; `busy`: Prewarm at a round of programs of its own just now */
+export function paceFirstDraws(gl: THREE.WebGLRenderer, main: THREE.Object3D, busy: () => boolean = () => false): FirstDraws {
   const render = gl.render.bind(gl)
-  let compiling = false
+  /** how many rounds of programs are being linked */
+  let compiling = 0
   let stopped = false
   // (never stuck: a material compileAsync gives no program to is drawn anyway after three tries, a picture's sent only once)
   let tries = 0
@@ -72,19 +81,21 @@ export function paceFirstDraws(gl: THREE.WebGLRenderer, main: THREE.Object3D): (
     })
     sent = 0
     list = pics.filter((t) => !tried.has(t) && waiting(gl, t))
-    if (!fresh) { tries = 0; return }
-    if (tries >= 3) return
+    if (!fresh) tries = 0
+    // (what's come in since Prewarm asked for everything's: once it's done with that)
+    if (!fresh || tries >= 3 || busy()) return
     tries++
-    compiling = true
-    gl.compileAsync(scene, camera).catch(() => undefined).finally(() => { compiling = false })
+    compiling++
+    gl.compileAsync(scene, camera).catch(() => undefined).finally(() => { compiling-- })
   }
   gl.render = (scene, camera) => {
     // (only the shop drawn on the screen: a picture drawn into a target of its own (the room's light from its studio, a sheet baked flat) is
     // drawn there and then, as it's asked for: skipped, the room's light was never made, and the shop came up cold and blue)
     if (stopped || scene !== main || gl.getRenderTarget() !== null) { render(scene, camera); return }
-    const t0 = performance.now()
-    // (drawn only in a frame that's looked and found nothing left, or sent what was: something may have come in since the last look)
-    const looked = !compiling && (sent >= list.length || t0 - lookedAt > LOOK_MS)
+    const t0 = performance.now(), held = compiling > 0 || busy()
+    // (drawn only in a frame that's looked and found nothing left, or sent what was: something may have come in since the last look. Held up by
+    // programs, it's looked over again as a list's done and then every LOOK_MS)
+    const looked = t0 - lookedAt > LOOK_MS || (sent >= list.length && (!held || list.length > 0))
     if (looked) { lookedAt = t0; look(scene, camera) }
     while (sent < list.length && performance.now() - t0 < BUDGET_MS) {
       const t = list[sent++]
@@ -93,8 +104,16 @@ export function paceFirstDraws(gl: THREE.WebGLRenderer, main: THREE.Object3D): (
       capTexture(t)
       gl.initTexture(t)
     }
-    if (!looked || compiling || sent < list.length) return skipped(scene, camera)
+    if (!looked || compiling > 0 || busy() || sent < list.length) return skipped(scene, camera)
     render(scene, camera)
   }
-  return () => { stopped = true; gl.render = render }
+  return {
+    stop: () => { stopped = true; gl.render = render },
+    waiting: (camera) => {
+      if (compiling > 0 || sent < list.length) return true
+      lookedAt = performance.now()
+      look(main, camera)
+      return compiling > 0 || list.length > 0
+    },
+  }
 }

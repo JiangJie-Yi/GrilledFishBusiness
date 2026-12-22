@@ -34,9 +34,13 @@ const LAST_STAGE = ask?.has('stage') ? Number(ask.get('stage')) : 3
 const pending = new Set<symbol>()
 /** whether the scene's staged parts have begun at all (before they mount there's nothing pending, and that isn't "all in") */
 let seen = false
+/** the last stage in: the whole of the shop's tree with it (Later's children are mounted once those before them are) */
+let whole = false
 /** how many stages (and held things) are still to come in */
 export const laterPending = () => pending.size
 export const laterSeen = () => seen
+/** (item 1833) whether the last of the stages is in, drawn yet or not */
+export const lastStageIn = () => whole
 /** how many draws the last frame took (the scene's DrawnProbe tells it): a shop that's in takes hundreds; one that's still suspended, a
  * handful. The veil waits for the shop to be drawn as well as loaded (the owner saw it lift on an empty room) */
 let lastDrawn = 0
@@ -75,9 +79,9 @@ function LaterStage({ stage, children }: { stage: 1 | 2 | 3; children: ReactNode
     return () => { gone = true; window.clearTimeout(t) }
   }, [stage])
   // (its last child mounts only once everything before it in the same Suspense has: then the stage is in)
-  return on ? <Suspense fallback={null}>{children}<StageIn id={id.current} /></Suspense> : null
+  return on ? <Suspense fallback={null}>{children}<StageIn id={id.current} stage={stage} /></Suspense> : null
 }
-function StageIn({ id }: { id: symbol }) {
-  useEffect(() => { pending.delete(id) }, [id])
+function StageIn({ id, stage }: { id: symbol; stage: number }) {
+  useEffect(() => { pending.delete(id); if (stage === LAST_STAGE) whole = true }, [id, stage])
   return null
 }

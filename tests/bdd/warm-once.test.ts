@@ -43,3 +43,68 @@ feature('之後才用得到的著色程式，載入時先各畫一次（第 1833
     and('再暖一次，這次從頭到尾都沒畫，最多兩秒也會放行', async (w) => { w.warm(); let n = 0; while (!w.done && n < 1000) { await w.frame(false); n++ } expect(n).toBeLessThanOrEqual(120) })
   })
 })
+
+feature('店一進齊，全部的著色程式一起請編，不等店先畫過一次（第 1833 項，店主：「希望在各個平台的 PC 或筆電上都可以跑得很流暢」）', () => {
+  /** a card that takes the programs it's asked for and has them ready only once it's told to; a loop of frames that draws unless it's held (`state.making`) */
+  const shop = async (w: Record<string, any>) => {
+    vi.stubGlobal('window', { location: { search: '' }, matchMedia: () => ({ matches: false }) })
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    w.next = []
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => w.next.push(f))
+    const kept = new Map<object, { programs?: unknown }>()
+    const get = (o: object) => { if (!kept.has(o)) kept.set(o, {}); return kept.get(o)! }
+    w.asked = 0; w.linking = [] as (() => void)[]
+    w.gl = {
+      properties: { get }, info: { programs: [] }, initTexture: () => {}, getRenderTarget: () => null,
+      compileAsync: (o: THREE.Object3D) => { w.asked++; o.traverse((q) => { const m = (q as THREE.Mesh).material as THREE.Material; if (m) get(m).programs = new Map() }); return new Promise<void>((done) => w.linking.push(done)) },
+    }
+    w.has = (o: THREE.Mesh) => get(o.material as THREE.Material).programs !== undefined
+    const thing = (shown = true) => { const o = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.ShaderMaterial()); o.visible = shown; return o }
+    w.thing = thing
+    w.scene = new THREE.Scene()
+    w.seen = thing(); w.hidden = thing(false); w.sample = thing()
+    w.scene.add(w.seen, w.hidden)
+    w.camera = new THREE.PerspectiveCamera()
+    w.state = { making: false }; w.pictures = 30; w.drawn = 0
+    /** a frame of the loop: a picture sent, or, all of them there and nothing held, the shop drawn */
+    w.frame = async () => {
+      if (w.pictures > 0) w.pictures--
+      else if (!w.state.making) { w.drawn++; w.scene.onAfterRender(w.gl) }
+      for (const f of w.next.splice(0)) f()
+      for (let i = 0; i < 8; i++) await Promise.resolve()
+    }
+    w.link = async () => { for (const f of w.linking.splice(0)) f(); await new Promise((r) => setTimeout(r, 0)) }
+    const { warmAll, warmLater } = await import('@/scene/render/Prewarm')
+    w.warmLater = warmLater
+    warmLater(w.sample)
+    w.start = () => { w.done = false; w.made = 0; void warmAll(w.gl, w.scene, w.camera, { waiting: () => w.pictures > 0 }, w.state, () => { w.made++ }).then(() => { w.done = true }) }
+  }
+
+  scenario('圖還在送，程式已經在編', ({ given, when, then, and }) => {
+    given('店裡有看得到的、藏著的東西，還有一件之後才用得到的樣品；圖還有三十張沒送', shop)
+    when('最後一批東西進來了', async (w) => { w.start(); await w.frame() })
+    then('三件的程式都請編了', (w) => { expect([w.seen, w.hidden, w.sample].map(w.has)).toEqual([true, true, true]) })
+    when('程式編好了，圖還沒送完', async (w) => { await w.link(); for (let i = 0; i < 10; i++) await w.frame() })
+    then('還不畫', (w) => { expect(w.pictures).toBeGreaterThan(0); expect(w.state.making).toBe(true); expect(w.drawn).toBe(0) })
+    when('圖也送完了', async (w) => { for (let i = 0; i < 40 && !w.done; i++) await w.frame() })
+    then('畫幾格，載入幕就可以收了', (w) => { expect(w.done).toBe(true); expect(w.drawn).toBeGreaterThanOrEqual(3); expect(w.drawn).toBeLessThan(8) })
+    and('這段時間沒有別的東西進來，不必再編第二次', async (w) => { const { behindRoomTemplates } = await import('@/scene/render/behindRoom'); expect(w.asked).toBe(2 + behindRoomTemplates().length) })
+  })
+
+  scenario('編到一半才進來的東西，藏著的也不漏', ({ given, when, then, and }) => {
+    given('程式正在編', async (w) => { await shop(w); w.pictures = 0; w.start(); await w.frame() })
+    when('店裡多了一件藏著的東西，另外又給了一件之後才用得到的樣品', (w) => { w.late = w.thing(false); w.scene.add(w.late); w.extra = w.thing(); w.warmLater(w.extra) })
+    then('樣品的程式當場請編', (w) => { expect(w.has(w.extra)).toBe(true) })
+    when('編好了，畫幾格', async (w) => { await w.link(); for (let i = 0; i < 6; i++) await w.frame() })
+    then('載入幕還蓋著，那件藏著的也請編了', (w) => { expect(w.done).toBe(false); expect(w.has(w.late)).toBe(true) })
+    when('它也編好了', async (w) => { await w.link(); for (let i = 0; i < 12 && !w.done; i++) await w.frame() })
+    then('才收，樣品的圖只交代過一次', (w) => { expect(w.done).toBe(true); expect(w.made).toBe(1) })
+    and('之後再給樣品，也是當場編', (w) => { const o = w.thing(); w.warmLater(o); expect(w.has(o)).toBe(true) })
+  })
+
+  scenario('有一件東西怎麼編都沒有程式：不會一直重來', ({ given, when, then }) => {
+    given('店裡有一件編不出程式的東西', async (w) => { await shop(w); w.pictures = 0; const ask = w.gl.compileAsync; w.bad = w.thing(); w.scene.add(w.bad); w.gl.compileAsync = (o: THREE.Object3D) => { const p = ask(o); delete w.gl.properties.get(w.bad.material).programs; return p } })
+    when('編好、畫幾格', async (w) => { w.start(); await w.frame(); await w.link(); w.first = w.asked; for (let i = 0; i < 20 && !w.done; i++) await w.frame() })
+    then('一輪就結束', (w) => { expect(w.done).toBe(true); expect(w.asked).toBe(w.first) })
+  })
+})
