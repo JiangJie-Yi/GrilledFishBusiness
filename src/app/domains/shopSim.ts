@@ -214,14 +214,18 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // begins (anyone hired meanwhile))
       {
         const c = getClock(), nowM = c.day * 1440 + c.minute
-        // (item 1469: under the auto-run, those whose shift's not begun or is done left off the list: the counter in from 17:30, the stock keeper
-        // from 19:30, each home after eight hours (game/staff/shifts' autoWants), the way anyone taken off the list today walks out)
+        // (item 1469: under the auto-run, those whose shift's not begun or is done left off the list: the counter in from 17:30 (item 1842: with a manager on it, the
+        // cashier from 21:00), the stock keeper from 19:30, each home after eight hours (game/staff/shifts' autoWants), the way anyone taken off the list today walks out)
         const opened = aiRef.current.ai
         // (item 1837: past closing with only takeaways left to hand over, no more than the few it takes (game/guests/lastOrders' lastCrew, of those still in):
         // the rest off home the same way)
         const few = opened && SHOP.few ? lastCrew((crewDayRef.current ?? []).filter((p) => !p.off).map((p) => ({ id: p.m.id, role: p.m.role, place: p.place }))) : null
+        // (item 1842: the cashier after the manager, from 21:00, so in till the shop shuts; and kept at the till past her eight hours while anyone's still in
+        // to pay: not called back once she's gone, or on her way)
+        const withManager = wantedRef.current.some((w) => w.role === 'manager')
+        const toPay = (id: string) => opened && SHOP.closing && SHOP.inRoom > 0 && !ON_DUTY.out.has(id) && !!crewDayRef.current?.some((p) => p.m.id === id && !p.off)
         const wanted = few ? wantedRef.current.filter((w) => few.includes(w.id))
-          : autoOn.current ? wantedRef.current.filter((w) => autoWants(w.role, c.minute, ON_DUTY.in.get(w.id), nowM)) : wantedRef.current
+          : autoOn.current ? wantedRef.current.filter((w) => autoWants(w.role, c.minute, ON_DUTY.in.get(w.id), nowM, withManager, toPay(w.id))) : wantedRef.current
         const shiftDone = (id: string) => autoOn.current && ON_DUTY.in.has(id) && wantedRef.current.some((w) => w.id === id) && !wanted.some((w) => w.id === id)
         const coming = !opened && businessDay(c.day, c.minute) > lastOpenDay.current
         // (item 1409: the counter's two, the one in the chair first; item 1549: its cashiers and the manager, as their places are given them)
