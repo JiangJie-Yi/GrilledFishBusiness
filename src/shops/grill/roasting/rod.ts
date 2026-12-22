@@ -100,6 +100,16 @@ export function spanOf(p: Pick<Piece, 'node' | 'homeP' | 'homeQ0' | 'sticks' | '
   return s
 }
 
+/** a skewered piece's turn as it lies on the board (`q`, Roasting's flatQ), its rod brought level: each leans its own way over the fire, and laid flat as they
+ * all stand there on the average it was up to 9 degrees off (a leek's loop 5.6 cm down in the board, where the second cook's hand is to push it: item 1829) */
+export function levelled(p: Parameters<typeof spanOf>[0], q: THREE.Quaternion) {
+  if (!p.sticks.length) return q
+  SPAN_V.copy(spanOf(p).u).applyQuaternion(q)
+  LEVEL.copy(SPAN_V).setY(0)
+  return LEVEL.lengthSq() < 1e-6 ? q : q.premultiply(LEVEL_Q.setFromUnitVectors(SPAN_V, LEVEL.normalize()))
+}
+const LEVEL = new THREE.Vector3(), LEVEL_Q = new THREE.Quaternion()
+
 /** how long a rod takes to be pushed through its food on the board (ms) */
 const PUSH_MS = PUSH_S * 1000
 /**

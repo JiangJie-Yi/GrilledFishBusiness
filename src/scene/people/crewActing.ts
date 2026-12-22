@@ -29,14 +29,16 @@ export type CrewActing = {
   /** how much of it their right and left hands have (0..1): none of it where something else has them */
   r: number
   l: number
-  /** how far their hands are kept where they'd be with nothing acted: holding something the shop draws there */
+  /** how far their hands are kept where they'd be with nothing acted: holding something the shop draws there; and how much of the lean of their work goes
+   * for them then */
   kept: number
+  bent: number
   plain: Acting
   /** what's laid on them this frame */
   laid: Acting
 }
 export const newCrewActing = (who: number): CrewActing => ({
-  now: newCrewNow(), player: newPlayer(who), go: newGo(), rest: newRest(3 + (who % 7)), side: 1, walking: false, busy: 0, yaw: 0, dip: 0, r: 1, l: 1, kept: 0, plain: stillActing(), laid: stillActing(),
+  now: newCrewNow(), player: newPlayer(who), go: newGo(), rest: newRest(3 + (who % 7)), side: 1, walking: false, busy: 0, yaw: 0, dip: 0, r: 1, l: 1, kept: 0, bent: 1, plain: stillActing(), laid: stillActing(),
 })
 
 /** the small things any of them can do where they stand */

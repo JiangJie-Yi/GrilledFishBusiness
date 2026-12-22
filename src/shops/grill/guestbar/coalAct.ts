@@ -15,7 +15,7 @@ import {
   FACE, GRIP_AT, HAND_L, HAND_UP, SWING_D, WAYS, apart, crossOf, beatAt, beatLength, flickOf, newTongs, pokeTongs, roundTongs, startRound, stepRound, stickTongs, strokesOf, takeTongs, wayIn,
   type CoalBeat, type CoalRound, type Drop, type Spot, type Tongs,
 } from '@/game/staff/coalRound'
-import type { CrewMotionId } from '@/game/staff/crewMotions'
+import type { Said } from '@/game/staff/crewActs'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { COAL_ROUND, COAL_STICKS, FIRE_TONGS, TONGS_SIZE, type CarriedCoal } from '@/shops/grill/bar'
 import { MODEL_LEN, MODEL_R } from '@/shops/grill/kitchen/binchotanModel'
@@ -104,7 +104,7 @@ const Q = new THREE.Quaternion(), QR = new THREE.Quaternion(), M = new THREE.Mat
 const TMP = newTongs(), AT: Spot = { a: 0, d: 0, y: 0 }
 const HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 /** (the hand on the irons is put on their handle after, whatever the acting has it do: only his other one's let go to it) */
-const ACTING: { id: CrewMotionId; t: number; amp: number; free: number } = { id: 'coal', t: 0, amp: 1, free: 1 }
+const ACTING: Said & { amp: number } = { id: 'coal', t: 0, amp: 1, free: 1, plain: true }
 
 const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k))
 const span = (k: number, a: number, b: number) => ease((k - a) / (b - a))

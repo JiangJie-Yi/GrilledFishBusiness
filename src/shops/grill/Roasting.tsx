@@ -8,7 +8,8 @@ import { BOWL_HAND_MAX, BOWL_WARM_MAX, bowlPlace, warmToEat } from '@/game/servi
 import { TONG_S, TONG_TAKE_S, TRAY_PLACES, trayPlace } from '@/game/service/tray'
 import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
 import { clearLay, laidPositions, planLay, shareLay, stepLay } from './roasting/plateLay'
-import { asModel, drawRod, fitRod, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
+import { asModel, drawRod, fitRod, holdRod, levelled, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
+import { pushInTurn, readyByThemselves, toTheBoard } from './roasting/boardHands'
 import { standAtFire, type Stand } from './roasting/standing'
 import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
@@ -53,7 +54,7 @@ import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { coalAwaited, coalPace, FIRE_LOW, fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
-import { inSight, nextTrip, PUSH_S, rodDue, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
+import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
@@ -125,7 +126,7 @@ import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, TRAY_W, TRAY_D,
 import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
 import { Bar } from './roasting/bar'
 import { COOK_TABLE, CHEF_AT, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
-import { CHEF_TRIP, prepOf, inHandFrom, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
+import { CHEF_TRIP, inHandFrom, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
 import { alongOf, carryInTongs, dropIt, homeward, leaveOff, takeUp, teethNow } from './roasting/tongsCarry'
 import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnWay } from './roasting/turnOver'
 import { DABBING, dabTop, handDabs, putOn, type Spice } from './roasting/handDabs'
@@ -5106,20 +5107,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (not as the shop's closing, the staff going home: what's taken out of the freezer then would wait for a second cook who never comes for it,
     // and never show (item 124, the owner's, 2026-11-15: "I clicked the fish and it didn't come onto the board"); out on the board at once)
     const fetchLive = space === 'open' && bar && !SHOP.leaving && !SHOP.closing && seenLately(T.seenAt)
-    if (T.phase === 'prepping' && T.keys.length) {
-      for (const p of pieces.current) if (p.fetching && T.keys.includes(p.key)) {
-        p.fetching = false
-        p.fresh = false
-        p.node.userData.shrink = undefined
-        p.prepUntil = Infinity
-      }
-      T.keys = []
-    }
+    // (item 1829: once he's turned round to the board with it; it was off his hands and over there by itself as he got to his place)
+    if (T.phase === 'prepping' && T.keys.length && (T.began >= 0 || !fetchLive)) toTheBoard(pieces.current, trayAt())
+    if (fetchLive && T.phase === 'prepping') pushInTurn(performance.now())
     // (item 1825: what he's at has its rod in the last of his preparing it, by his own time, as he works; by the wall's clock from when he
     // began, at double speed he'd done and was off for the next when the rod went in)
-    if (!fetchLive || T.phase !== 'prepping' || rodDue(T.t, prepOf(T.store))) for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
-      if (all[pi].prepUntil === Infinity) all[pi].prepUntil = performance.now() + Math.min(prepOf(T.store), PUSH_S) * 1000
-    }
+    readyByThemselves(pieces.current, fetchLive, performance.now())
     // (item 1212: no one to fetch it, out on the board at once; the freezer's lid no longer springs up by itself for it, no one at it)
     if (!fetchLive) for (let pi = 0, all = pieces.current; pi < all.length; pi++) { const p = all[pi]; if (p.fetching) { p.fetching = false; p.fresh = true; p.node.userData.shrink = undefined } }
     const onTray = pieces.current.filter((p) => p.staged && !p.fetching && present(p) && !p.carried && p.trash < 0)
@@ -5160,7 +5153,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           let t = takeSkewer(SKEWERS.s)
           // (the shop shut, the owner on his own: he washes the used ones himself when the holder's empty)
           if (!t && space !== 'open' && SKEWERS.s.dirty + SKEWERS.s.carrying > 0) { SKEWERS.s = washAll(SKEWERS.s); t = takeSkewer(SKEWERS.s) }
-          if (t) { SKEWERS.s = t; p.skewerAt = now; pierceSound(); CHEF_TRIP.pierceAt = now }
+          if (t) { SKEWERS.s = t; p.skewerAt = now; pierceSound() }
           else {
             p.prepUntil = Math.max(p.prepUntil ?? 0, now + 800)
             if (now - noSkewerSaid.current > 15000) { noSkewerSaid.current = now; chefSay(L().noSkewer) }
@@ -5188,7 +5181,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const hs = p.node.userData.home?.s as THREE.Vector3 | undefined
         // (read from its world matrix as last drawn: getWorldScale would work the whole chain above it out again, for every piece, every frame)
         const wk = hs && hs.x > 0 ? ROD_WS.setFromMatrixScale(p.node.matrixWorld).x / hs.x : 1
-        drawRod(p, now, wk)
+        // (item 1829: in the second cook's hand on its way over to it from the holder)
+        if (T.rod === p && T.phase === 'prepping') holdRod(p, T.end, T.way, T.size)
+        else drawRod(p, now, wk)
       }
       SKEWERS.inUse = inUse
       const lost = SKEWER_POOL - skewerTotal(SKEWERS.s, inUse)
@@ -5347,13 +5342,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (still where it's kept, unseen (inSight, below); then in the chef's hands as he takes it out and carries it back, side by side)
         const i = T.keys.indexOf(p.key)
         // (item 1212: out of the freezer, from his hand's coming up out of it with it)
-        inHand = i >= 0 && (T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
+        inHand = i >= 0 && (T.phase === 'toBoard' || T.phase === 'prepping' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
         if (inHand && p.node.parent) {
           const at = p.node.parent.worldToLocal(T.hand.clone()).addScaledVector(STACK_DIR, (i - (T.keys.length - 1) / 2) * 0.07)
           if (p.node.userData.shrink !== undefined) p.node.position.copy(at)
           else p.node.position.lerp(at, Math.min(1, dt * 14))
           p.node.userData.shrink = undefined
-          flatQ(p, p.node.quaternion, ON_BOARD)
+          levelled(p, flatQ(p, p.node.quaternion, ON_BOARD))
         }
       } else if (p.staged && roast.rawDish?.items.includes(p.id) && !inFridge.has(p)) {
         // rice balls wait raw on their own little dish, sitting the way they'll go on the net, three round it
@@ -5385,7 +5380,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // waiting raw on the tray, laid flat in its spot
         const at = p.loose ? trayLooseSpot(Math.max(0, boardLoose.indexOf(p))) : traySpot(Math.max(0, boardSticks.indexOf(p)))
         // (lying along the tray's long side, which runs across the front, its point away from the cook; the rod's middle on its spot)
-        flatQ(p, p.node.quaternion, p.loose ? STACK_DIR : ON_BOARD)
+        if (p.loose) flatQ(p, p.node.quaternion, STACK_DIR); else levelled(p, flatQ(p, p.node.quaternion, ON_BOARD))
         if (!p.loose && p.stickMid) {
           const off = p.stickMid.clone().multiply(p.node.scale.x > 0.01 ? p.node.scale : ONE).applyQuaternion(p.node.quaternion)
           at.x -= off.x

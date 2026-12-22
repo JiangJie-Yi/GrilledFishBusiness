@@ -1,6 +1,6 @@
 import { keepOut } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
-import { binOf, PREP_S, PUSH_S, TAKE_S, type ChefPhase, type Store } from '@/game/kitchen/chefFlow'
+import { binOf, PREP_S, TAKE_S, type ChefPhase, type Store } from '@/game/kitchen/chefFlow'
 import { CUBBY_TAKE, cubbyTakeS, doorRoom } from '@/game/kitchen/cubbyTake'
 import { cubbyPartsOf } from '@/shops/grill/kitchen/cubbyParts'
 import { RING_AZ } from '@/game/kitchen/fireSlots'
@@ -43,8 +43,6 @@ function crewWayOut(role: Role, at: THREE.Vector3, place: number) {
  * onto the board. `seenAt`: when a chef last walked it, by bar.ts's SEEN (with nobody drawn to, orders come out onto the board as they used to).
  */
 export const CHEF_TRIP = {
-  /** when he last pushed a skewer through what's on the board (his hand drawn pushing it in, for the 0.6 s the rod takes to go in) */
-  pierceAt: -1e9,
   phase: 'idle' as ChefPhase, store: 'freezer' as Store, keys: [] as string[], t: 0, seenAt: -1e9, fanUntil: 0,
   /** (item 1212) at the freezer: its lid up already as he got to it (opened by hand): his to reach in under, not to lift or let down */
   lidUp: false,
@@ -59,8 +57,8 @@ export const CHEF_TRIP = {
   /** where what he carries is held, in the world */
   hand: new THREE.Vector3(),
   /** (item 1829) what he's at on the board, in the order he does it, and how many of them go on rods (Roasting's, as he begins); how many
-   * seconds of his own there are to one, just now; when the last rod's to be in (performance.now()) and how long each takes (s) */
-  work: [] as Piece[], rods: 0, rate: 1, inBy: 0, each: PUSH_S,
+   * seconds of his own there are to one, just now; when the last rod's to be in (performance.now(); 0: not begun with them yet) */
+  work: [] as Piece[], rods: 0, rate: 1, inBy: 0,
   /** where the board is (Roasting's frame) */
   board: new THREE.Vector3(),
   /** the one whose rod's in his hand, not in it yet (boardHands): where its loop is and which way it lies from its point to that (the world), how
@@ -68,6 +66,9 @@ export const CHEF_TRIP = {
   rod: null as Piece | null, end: new THREE.Vector3(), way: new THREE.Vector3(1, 0, 0), size: 1,
   /** how far he's bent to the board, and is to be (radians) */
   bend: 0, bendTo: 0,
+  /** what he's carrying: where it is, from where he stands (his own units); how far up over the table's edge he's brought it, and how far his right hand's
+   * gone on to the knife meanwhile (0..1); and when he set to it at the board, turned round to it (s of `t`; -1 not yet) */
+  held: new THREE.Vector3(), up: 0, lead: 0, began: -1,
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __chefTrip?: typeof CHEF_TRIP }).__chefTrip = CHEF_TRIP
 /** how long what he's brought is prepared on the board: a rice ball shaped in his hands (game/rice's SHAPE_S), else salted, scored, skewered */
