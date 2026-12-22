@@ -217,11 +217,11 @@ export function IpadModel({ lang = 'zh' }: { lang?: Lang }) {
       const uv = g.attributes.uv
       for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
       s.geometry = g
-      s.material = new THREE.MeshBasicMaterial({ map: SCREEN?.t ?? null, toneMapped: false })
-      // (and the glare on its glass, a hair in front; item 1833: drawn pulled toward the eye as well: from afar the hair is less than the
-      // depth's own rounding, and the screen in the room's merge (scene/render/picturePool), its points placed another way, came through it in
-      // stripes)
-      const glare = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: GLARE, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 }))
+      // (item 1833: drawn pulled toward the eye: it stands a tenth of a millimetre off the glass, and from afar the depth's own steps are coarser than
+      // that: the black glass came through it in stripes, and hid most of it as it's drawn with the room's others (scene/render/picturePool))
+      s.material = new THREE.MeshBasicMaterial({ map: SCREEN?.t ?? null, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 })
+      // (and the glare on its glass, a hair in front, pulled that much more)
+      const glare = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: GLARE, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 }))
       glare.position.z = 0.0002
       glare.renderOrder = 2
       glare.raycast = () => {}
