@@ -6,10 +6,11 @@ import type { Motion } from './acting'
 export type CrewMotionId =
   | 'stand' | 'walk' | 'greet'
   | 'take' | 'skewer' | 'lay' | 'turn' | 'fan' | 'season' | 'baste' | 'dust' | 'lift' | 'plate' | 'coal' | 'watch' | 'rush'
+  | 'chop' | 'straighten' | 'gather' | 'press' | 'stir' | 'toss' | 'grate' | 'shape' | 'scoop' | 'pour' | 'heave'
   | 'serve' | 'clear' | 'wipe' | 'wash' | 'till'
   | 'sweat' | 'neck' | 'clack' | 'swap' | 'peer' | 'nodTo' | 'reachUp'
-/** a motion's names, and whose it is: by the fire, about the floor, anyone's, one of the small things between jobs */
-export type MotionName = { id: CrewMotionId; at: 'fire' | 'floor' | 'any' | 'break'; zh: string; ja: string; en: string }
+/** a motion's names, and whose it is: by the fire, at the board and the kitchen's counter, about the floor, anyone's, one of the small things between jobs */
+export type MotionName = { id: CrewMotionId; at: 'fire' | 'kitchen' | 'floor' | 'any' | 'break'; zh: string; ja: string; en: string }
 export const CREW_MOTION_NAMES: readonly MotionName[] = [
   { id: 'take', at: 'fire', zh: '拿料', ja: '材料を取る', en: 'Take food' },
   { id: 'skewer', at: 'fire', zh: '穿串', ja: '串を打つ', en: 'Skewer' },
@@ -24,6 +25,17 @@ export const CREW_MOTION_NAMES: readonly MotionName[] = [
   { id: 'coal', at: 'fire', zh: '夾炭', ja: '炭をつぐ', en: 'Add charcoal' },
   { id: 'watch', at: 'fire', zh: '看著火（閒）', ja: '火の番（ひま）', en: 'Watch (slack)' },
   { id: 'rush', at: 'fire', zh: '看著火（忙）', ja: '火の番（忙しい）', en: 'Watch (busy)' },
+  { id: 'chop', at: 'kitchen', zh: '切菜', ja: '刻む', en: 'Chop' },
+  { id: 'straighten', at: 'kitchen', zh: '順直魚身', ja: '魚を整える', en: 'Straighten a fish' },
+  { id: 'gather', at: 'kitchen', zh: '推攏肉塊', ja: '肉を寄せる', en: 'Push pieces together' },
+  { id: 'press', at: 'kitchen', zh: '按平', ja: '押さえる', en: 'Press down' },
+  { id: 'stir', at: 'kitchen', zh: '攪拌', ja: 'かき混ぜる', en: 'Stir' },
+  { id: 'toss', at: 'kitchen', zh: '翻鍋', ja: '鍋を振る', en: 'Toss the pan' },
+  { id: 'grate', at: 'kitchen', zh: '磨泥', ja: 'おろす', en: 'Grate' },
+  { id: 'shape', at: 'kitchen', zh: '捏飯糰', ja: 'おにぎりを握る', en: 'Shape a rice ball' },
+  { id: 'scoop', at: 'kitchen', zh: '舀', ja: 'すくう', en: 'Scoop' },
+  { id: 'pour', at: 'kitchen', zh: '倒', ja: '注ぐ', en: 'Pour' },
+  { id: 'heave', at: 'kitchen', zh: '扛起來', ja: '持ち上げる', en: 'Heave up' },
   { id: 'serve', at: 'floor', zh: '上菜', ja: '配膳', en: 'Serve' },
   { id: 'clear', at: 'floor', zh: '收盤', ja: '下げる', en: 'Clear' },
   { id: 'wipe', at: 'floor', zh: '擦桌', ja: '拭く', en: 'Wipe down' },
@@ -43,11 +55,16 @@ export const CREW_MOTION_NAMES: readonly MotionName[] = [
 
 export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
   // (weight going from one foot to the other, a breath, a look round now and then: never quite still)
-  stand: { s: 4.2, loop: true, tracks: {
-    up: [{ t: 0.2, v: 0.006 }, { t: 0.7, v: -0.006 }], sway: [{ t: 0.1, v: 0.035 }, { t: 0.55, v: -0.035 }], twist: [{ t: 0.3, v: 0.1 }, { t: 0.48, v: 0.1 }, { t: 0.8, v: -0.08 }],
-    ry: [{ t: 0.25, v: 0.012 }, { t: 0.75, v: -0.008 }], ly: [{ t: 0.3, v: 0.012 }, { t: 0.8, v: -0.008 }] } },
-  walk: { s: 0.62, loop: true, tracks: {
-    up: [{ t: 0.12, v: -0.008 }, { t: 0.37, v: 0.02 }, { t: 0.62, v: -0.008 }, { t: 0.87, v: 0.02 }], twist: [{ t: 0.25, v: 0.12 }, { t: 0.75, v: -0.12 }], nod: [{ t: 0, v: 0.05 }, { t: 0.5, v: 0.05 }] } },
+  stand: { s: 5.2, loop: true, tracks: {
+    up: [{ t: 0.2, v: 0.004 }, { t: 0.7, v: -0.004 }], squash: [{ t: 0.08, v: -0.01 }, { t: 0.32, v: 0.016 }, { t: 0.58, v: -0.01 }, { t: 0.84, v: 0.016 }], sway: [{ t: 0.06, v: 0.045 }, { t: 0.34, v: 0.05 }, { t: 0.5, v: -0.04 }, { t: 0.88, v: -0.045 }], twist: [{ t: 0.14, v: 0.06 }, { t: 0.36, v: 0.05 }, { t: 0.58, v: -0.06 }, { t: 0.86, v: -0.04 }],
+    hs: [{ t: 0.1, v: -0.05 }, { t: 0.38, v: -0.03 }, { t: 0.56, v: 0.06 }, { t: 0.9, v: 0.03 }], hn: [{ t: 0.2, v: 0.02 }, { t: 0.45, v: 0.07 }, { t: 0.62, v: 0 }, { t: 0.94, v: 0.06 }], ht: [{ t: 0.16, v: 0.1 }, { t: 0.4, v: 0.08 }, { t: 0.6, v: -0.12 }, { t: 0.85, v: -0.05 }],
+    ry: [{ t: 0.15, v: 0.014 }, { t: 0.42, v: -0.01 }, { t: 0.65, v: 0.02 }, { t: 0.92, v: -0.008 }], ly: [{ t: 0.2, v: -0.01 }, { t: 0.5, v: 0.018 }, { t: 0.8, v: -0.008 }], rz: [{ t: 0.2, v: 0.01 }, { t: 0.7, v: -0.012 }], lz: [{ t: 0.1, v: -0.012 }, { t: 0.6, v: 0.014 }] } },
+  // (t the step's own: a left and a right to a round, the +x hand forward at 0.75, the other at 0.25. The shoulders round against the hips with the hands,
+  // the head kept to where they're going, a dip onto each foot and up off it)
+  walk: { s: 0.7, loop: true, tracks: {
+    up: [{ t: 0, v: -0.004 }, { t: 0.25, v: 0.012 }, { t: 0.5, v: -0.004 }, { t: 0.75, v: 0.012 }], squash: [{ t: 0.04, v: 0.02 }, { t: 0.28, v: -0.014 }, { t: 0.54, v: 0.02 }, { t: 0.78, v: -0.014 }], twist: [{ t: 0.25, v: 0.11 }, { t: 0.75, v: -0.11 }], sway: [{ t: 0.12, v: -0.025 }, { t: 0.62, v: 0.025 }], nod: [{ t: 0, v: 0.02 }, { t: 0.5, v: 0.02 }],
+    ht: [{ t: 0.27, v: -0.07 }, { t: 0.77, v: 0.07 }], hs: [{ t: 0.2, v: 0.04 }, { t: 0.7, v: -0.04 }], hn: [{ t: 0.05, v: 0.035 }, { t: 0.3, v: 0 }, { t: 0.55, v: 0.035 }, { t: 0.8, v: 0 }],
+    rz: [{ t: 0.25, v: -0.06 }, { t: 0.75, v: 0.07 }], ry: [{ t: 0.25, v: 0.01 }, { t: 0.5, v: -0.012 }, { t: 0.75, v: 0.035 }], rw: [{ t: 0.25, v: -0.15 }, { t: 0.75, v: 0.35 }], lz: [{ t: 0.25, v: 0.07 }, { t: 0.75, v: -0.06 }], ly: [{ t: 0.25, v: 0.035 }, { t: 0.5, v: -0.012 }, { t: 0.75, v: 0.01 }], lw: [{ t: 0.25, v: 0.35 }, { t: 0.75, v: -0.15 }] } },
   greet: { s: 1.3, tracks: {
     nod: [{ t: 0, v: 0 }, { t: 0.16, v: -0.1 }, { t: 0.42, v: 0.26, e: 'snap' }, { t: 0.66, v: 0.22 }, { t: 1, v: 0, e: 'over' }], squash: [{ t: 0, v: 0 }, { t: 0.16, v: -0.05 }, { t: 0.42, v: 0.07, e: 'snap' }, { t: 1, v: 0 }],
     ry: [{ t: 0, v: 0 }, { t: 0.3, v: 0.26, e: 'over' }, { t: 0.62, v: 0.24 }, { t: 1, v: 0 }], rx: [{ t: 0, v: 0 }, { t: 0.3, v: 0.08 }, { t: 0.42, v: 0.02 }, { t: 0.54, v: 0.1 }, { t: 0.66, v: 0.04 }, { t: 1, v: 0 }] } },
@@ -56,7 +73,9 @@ export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
   // place, 0.793 let go of), `turn` by its flipAt (0.296 on it, 0.759 let go of), the seasonings' by its DAB_BEATS; the head's own turn
   // to what he's at isn't here (Boss's look)
   take: { s: 0.9, tracks: {
-    nod: [{ t: 0, v: 0 }, { t: 0.2, v: -0.05 }, { t: 0.5, v: 0.18, e: 'snap' }, { t: 1, v: 0, e: 'over' }], turn: [{ t: 0, v: 0 }, { t: 0.5, v: 0.12 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.28, v: 0.09 }, { t: 0.5, v: 0 }, { t: 0.78, v: 0.1 }, { t: 1, v: 0 }] } },
+    nod: [{ t: 0, v: 0 }, { t: 0.18, v: -0.05 }, { t: 0.48, v: 0.13 }, { t: 0.6, v: 0.12 }, { t: 0.86, v: -0.03 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.18, v: -0.03 }, { t: 0.48, v: 0.055 }, { t: 0.76, v: -0.035 }, { t: 1, v: 0 }], sway: [{ t: 0, v: 0 }, { t: 0.2, v: -0.03 }, { t: 0.5, v: 0.06 }, { t: 0.82, v: -0.02 }, { t: 1, v: 0 }], turn: [{ t: 0, v: 0 }, { t: 0.18, v: -0.05 }, { t: 0.5, v: 0.08 }, { t: 0.84, v: -0.02 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.18, v: 0.03 }, { t: 0.48, v: 0.15 }, { t: 0.66, v: 0.12 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.5, v: 0.1 }, { t: 0.8, v: -0.05 }, { t: 1, v: 0 }],
+    ry: [{ t: 0, v: 0 }, { t: 0.28, v: 0.09 }, { t: 0.5, v: 0 }, { t: 0.78, v: 0.1 }, { t: 1, v: 0 }], ly: [{ t: 0, v: 0 }, { t: 0.3, v: 0.05 }, { t: 0.5, v: 0 }, { t: 0.8, v: 0.06 }, { t: 1, v: 0 }] } },
   // (a rod pushed in, twice over: drawn back with the elbow, shoved in with the shoulder and his weight, the other hand pressing down on it)
   skewer: { s: 0.9, tracks: {
     nod: [{ t: 0, v: 0.04 }, { t: 0.22, v: 0 }, { t: 0.46, v: 0.12, e: 'hit' }, { t: 0.68, v: 0.02 }, { t: 0.94, v: 0.14, e: 'hit' }, { t: 1, v: 0.13 }],
@@ -137,8 +156,11 @@ export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
     nod: [{ t: 0.1, v: 0.08 }, { t: 0.35, v: 0.055 }, { t: 0.6, v: 0.085 }, { t: 0.85, v: 0.055 }], sway: [{ t: 0.12, v: 0.07 }, { t: 0.42, v: 0.06 }, { t: 0.62, v: -0.07 }, { t: 0.92, v: -0.06 }], squash: [{ t: 0.02, v: -0.02 }, { t: 0.16, v: 0.05 }, { t: 0.34, v: 0.01 }, { t: 0.52, v: -0.02 }, { t: 0.66, v: 0.05 }, { t: 0.84, v: 0.01 }],
     up: [{ t: 0.02, v: 0.01 }, { t: 0.16, v: -0.004 }, { t: 0.52, v: 0.01 }, { t: 0.66, v: -0.004 }], turn: [{ t: 0.14, v: 0.09 }, { t: 0.42, v: 0.07 }, { t: 0.64, v: -0.09 }, { t: 0.92, v: -0.07 }], hs: [{ t: 0.16, v: -0.06 }, { t: 0.66, v: 0.06 }], hn: [{ t: 0.16, v: 0.06 }, { t: 0.4, v: 0 }, { t: 0.66, v: 0.06 }, { t: 0.9, v: 0 }],
     ry: [{ t: 0.05, v: 0.09 }, { t: 0.2, v: 0.05 }, { t: 0.55, v: 0.1 }, { t: 0.7, v: 0.05 }], rx: [{ t: 0.2, v: 0.03 }, { t: 0.7, v: -0.03 }], ly: [{ t: 0.05, v: 0.06 }, { t: 0.2, v: 0.03 }, { t: 0.55, v: 0.07 }, { t: 0.7, v: 0.03 }], lx: [{ t: 0.2, v: -0.02 }, { t: 0.7, v: 0.04 }], lz: [{ t: 0.15, v: 0.03 }, { t: 0.65, v: 0 }] } },
+  // (set down as if it'd break, a hair to one side and the other, then back off it for a look at it with his head on one side)
   plate: { s: 1.1, tracks: {
-    nod: [{ t: 0, v: 0 }, { t: 0.2, v: -0.04 }, { t: 0.55, v: 0.2 }, { t: 0.75, v: 0.2 }, { t: 1, v: 0 }], bend: [{ t: 0, v: 0 }, { t: 0.6, v: 0.08 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.62, v: 0.05 }, { t: 0.78, v: -0.05 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.3, v: 0.1 }, { t: 0.55, v: 0 }, { t: 0.86, v: 0.08, e: 'over' }, { t: 1, v: 0 }] } },
+    nod: [{ t: 0, v: 0 }, { t: 0.16, v: -0.04 }, { t: 0.48, v: 0.13 }, { t: 0.62, v: 0.12 }, { t: 0.84, v: -0.06 }, { t: 1, v: 0 }], bend: [{ t: 0, v: 0 }, { t: 0.5, v: 0.07 }, { t: 0.66, v: 0.06 }, { t: 0.84, v: 0 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.16, v: -0.02 }, { t: 0.5, v: 0.045 }, { t: 0.8, v: -0.03 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.48, v: 0.05 }, { t: 0.62, v: -0.05 }, { t: 0.84, v: 0 }, { t: 1, v: 0 }], sway: [{ t: 0, v: 0 }, { t: 0.5, v: 0.04 }, { t: 0.84, v: -0.04 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.44, v: 0.16 }, { t: 0.62, v: 0.18 }, { t: 0.84, v: -0.02 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.5, v: -0.06 }, { t: 0.62, v: 0.06 }, { t: 0.84, v: 0.14 }, { t: 0.93, v: 0.12 }, { t: 1, v: 0 }],
+    ry: [{ t: 0, v: 0 }, { t: 0.28, v: 0.1 }, { t: 0.5, v: 0 }, { t: 0.62, v: 0 }, { t: 0.84, v: 0.08 }, { t: 1, v: 0 }], ly: [{ t: 0, v: 0 }, { t: 0.3, v: 0.06 }, { t: 0.52, v: 0 }, { t: 0.62, v: 0 }, { t: 0.86, v: 0.07 }, { t: 1, v: 0 }], rz: [{ t: 0, v: 0 }, { t: 0.62, v: 0 }, { t: 0.84, v: -0.05 }, { t: 1, v: 0 }], lz: [{ t: 0, v: 0 }, { t: 0.62, v: 0 }, { t: 0.86, v: -0.05 }, { t: 1, v: 0 }] } },
   // (item 1832: one stick of charcoal with the irons, from the last let go of to this one let go of: snapped back from the fire, turned round to the
   // crate, down on the stick (0.455), up with its weight, back from the heat as it's swung over, in after it as it's let go. The hand on the irons is
   // where they are in the shop: its keys are only for the editor's stage)
@@ -150,17 +172,70 @@ export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
     rx: [{ t: 0, v: 0 }, { t: 0.6, v: 0.03 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0.03 }, { t: 0.14, v: 0 }, { t: 0.62, v: 0.11 }, { t: 0.84, v: 0.09 }, { t: 1, v: 0.03 }],
     lx: [{ t: 0, v: 0 }, { t: 0.36, v: 0.07 }, { t: 0.6, v: 0.03 }, { t: 1, v: 0 }], ly: [{ t: 0, v: 0.05 }, { t: 0.36, v: 0.1 }, { t: 0.455, v: 0.04 }, { t: 0.62, v: 0.2 }, { t: 1, v: 0.05 }],
     lz: [{ t: 0, v: 0.12 }, { t: 0.2, v: 0.04 }, { t: 0.455, v: 0.08 }, { t: 0.7, v: 0.06 }, { t: 1, v: 0.12 }] } },
+  // ---- at the board and the counter (item 1829, the owner's 「目前的動作太過拘束、死板」: the cooks chopped the same for everything, their hands under the
+  // table's top and their bodies still; the third cook stock-still over the pots). The hands are where the work has them, but for the knife's:
+  // only how it comes up off the board is here
+  // (a stroke of the knife: up, its point first, over the next place (the board's), and down through it to the board, stopped dead at 0.86; the whole of him
+  // in it, a little)
+  chop: { s: 0.26, loop: true, tracks: {
+    ly: [{ t: 0.04, v: 0 }, { t: 0.46, v: 0.08 }, { t: 0.86, v: 0, e: 'hit' }], lz: [{ t: 0.04, v: 0 }, { t: 0.46, v: -0.025 }, { t: 0.86, v: 0, e: 'hit' }], lw: [{ t: 0.04, v: 0 }, { t: 0.46, v: 0.22 }, { t: 0.86, v: 0, e: 'hit' }],
+    nod: [{ t: 0.42, v: 0.05 }, { t: 0.88, v: 0.09, e: 'hit' }], squash: [{ t: 0.42, v: -0.014 }, { t: 0.88, v: 0.024, e: 'hit' }], twist: [{ t: 0.42, v: -0.05 }, { t: 0.88, v: 0.04, e: 'hit' }], sway: [{ t: 0.4, v: 0.016 }, { t: 0.88, v: -0.016 }],
+    hn: [{ t: 0.42, v: 0.1 }, { t: 0.88, v: 0.16, e: 'hit' }], hs: [{ t: 0.3, v: 0.08 }, { t: 0.8, v: 0.05 }] } },
+  // (a whole fish stroked straight: from its middle out to its two ends by 0.62, up and back to its middle)
+  straighten: { s: 0.3, loop: true, tracks: {
+    nod: [{ t: 0.05, v: 0.04 }, { t: 0.55, v: 0.1 }], squash: [{ t: 0.05, v: -0.012 }, { t: 0.5, v: 0.03 }], twist: [{ t: 0.2, v: 0.04 }, { t: 0.7, v: -0.04 }], sway: [{ t: 0.1, v: -0.02 }, { t: 0.6, v: 0.02 }],
+    hn: [{ t: 0.05, v: 0.1 }, { t: 0.55, v: 0.19 }], hs: [{ t: 0.3, v: 0.08 }, { t: 0.8, v: -0.04 }] } },
+  // (pieces pushed up together from their two ends, his weight behind both hands: in by 0.42, held to 0.58, off them again)
+  gather: { s: 0.3, loop: true, tracks: {
+    nod: [{ t: 0.08, v: 0.03 }, { t: 0.42, v: 0.1, e: 'hit' }, { t: 0.58, v: 0.09 }], squash: [{ t: 0.1, v: -0.025 }, { t: 0.42, v: 0.05, e: 'hit' }, { t: 0.58, v: 0.045 }], sway: [{ t: 0.08, v: 0.03 }, { t: 0.42, v: -0.02, e: 'hit' }, { t: 0.6, v: -0.02 }],
+    hn: [{ t: 0.08, v: 0.08 }, { t: 0.42, v: 0.18, e: 'hit' }, { t: 0.6, v: 0.16 }], hs: [{ t: 0.1, v: -0.05 }, { t: 0.45, v: 0.07 }, { t: 0.6, v: 0.06 }] } },
+  // (pressed down flat under both hands: up on his toes a little, down on it by 0.36, held to 0.5)
+  press: { s: 0.4, loop: true, tracks: {
+    up: [{ t: 0.06, v: 0.01 }, { t: 0.36, v: -0.004, e: 'hit' }, { t: 0.5, v: -0.004 }], nod: [{ t: 0.06, v: 0 }, { t: 0.36, v: 0.1, e: 'hit' }, { t: 0.5, v: 0.09 }], squash: [{ t: 0.08, v: -0.03 }, { t: 0.36, v: 0.07, e: 'hit' }, { t: 0.5, v: 0.055 }],
+    hn: [{ t: 0.06, v: 0.05 }, { t: 0.36, v: 0.16, e: 'hit' }, { t: 0.5, v: 0.15 }], hs: [{ t: 0.1, v: -0.05 }, { t: 0.6, v: 0.05 }] } },
+  // (once round the pot: away from him at 0, to his left at 0.25: his weight going round with the ladle)
+  stir: { s: 1.26, loop: true, tracks: {
+    nod: [{ t: 0.04, v: 0.075 }, { t: 0.54, v: 0.005 }], sway: [{ t: 0.29, v: 0.055 }, { t: 0.79, v: -0.055 }], turn: [{ t: 0.27, v: 0.05 }, { t: 0.77, v: -0.05 }], squash: [{ t: 0.1, v: 0.012 }, { t: 0.6, v: -0.008 }],
+    hn: [{ t: 0.05, v: 0.15 }, { t: 0.55, v: 0.06 }], hs: [{ t: 0.33, v: -0.06 }, { t: 0.83, v: 0.06 }] } },
+  // (the pan shaken over the flame, then what's in it thrown up and caught, at 0.25: drawn back and down first, up after it with his eyes on it)
+  toss: { s: 2.73, loop: true, tracks: {
+    squash: [{ t: 0.04, v: 0 }, { t: 0.15, v: 0.065 }, { t: 0.24, v: -0.05, e: 'hit' }, { t: 0.33, v: 0.05 }, { t: 0.42, v: 0 }, { t: 0.94, v: 0 }], up: [{ t: 0.15, v: 0 }, { t: 0.25, v: 0.018 }, { t: 0.33, v: 0 }, { t: 0.94, v: 0 }],
+    nod: [{ t: 0.04, v: 0.05 }, { t: 0.15, v: 0.12 }, { t: 0.25, v: -0.05 }, { t: 0.34, v: 0.1 }, { t: 0.44, v: 0.05 }, { t: 0.94, v: 0.05 }], sway: [{ t: 0.05, v: -0.02 }, { t: 0.15, v: -0.05 }, { t: 0.25, v: 0.04 }, { t: 0.38, v: 0.02 }, { t: 0.52, v: -0.03 }, { t: 0.62, v: 0.03 }, { t: 0.72, v: -0.03 }, { t: 0.82, v: 0.03 }, { t: 0.92, v: -0.02 }],
+    turn: [{ t: 0.15, v: -0.06 }, { t: 0.27, v: 0.05 }, { t: 0.45, v: 0 }, { t: 0.92, v: 0 }], hn: [{ t: 0.05, v: 0.12 }, { t: 0.15, v: 0.16 }, { t: 0.26, v: -0.14 }, { t: 0.35, v: 0.16 }, { t: 0.46, v: 0.12 }, { t: 0.94, v: 0.12 }], hs: [{ t: 0.2, v: 0.05 }, { t: 0.36, v: -0.05 }, { t: 0.6, v: 0.05 }, { t: 0.85, v: -0.02 }] } },
+  // (pushed down the grater with his shoulder behind it till 0.62, drawn back up it light)
+  grate: { s: 0.59, loop: true, tracks: {
+    nod: [{ t: 0.04, v: 0.02 }, { t: 0.56, v: 0.09 }], twist: [{ t: 0.04, v: 0.07 }, { t: 0.56, v: -0.07 }], sway: [{ t: 0.06, v: -0.025 }, { t: 0.58, v: 0.025 }], squash: [{ t: 0.04, v: -0.012 }, { t: 0.52, v: 0.03 }],
+    hn: [{ t: 0.04, v: 0.09 }, { t: 0.56, v: 0.16 }], hs: [{ t: 0.1, v: 0.05 }, { t: 0.6, v: -0.03 }] } },
+  // (a rice ball: pressed three times, at 1/6, 1/2 and 5/6, turned in between; over it with his head on one side, then the other)
+  shape: { s: 2.4, loop: true, tracks: {
+    squash: [{ t: 0.05, v: -0.015 }, { t: 0.167, v: 0.04 }, { t: 0.33, v: -0.015 }, { t: 0.5, v: 0.04 }, { t: 0.67, v: -0.015 }, { t: 0.833, v: 0.04 }], nod: [{ t: 0.05, v: 0.02 }, { t: 0.167, v: 0.08 }, { t: 0.33, v: 0.02 }, { t: 0.5, v: 0.08 }, { t: 0.67, v: 0.02 }, { t: 0.833, v: 0.09 }],
+    sway: [{ t: 0.05, v: 0 }, { t: 0.167, v: 0.045 }, { t: 0.4, v: 0.02 }, { t: 0.5, v: -0.045 }, { t: 0.73, v: -0.02 }, { t: 0.833, v: 0.045 }], twist: [{ t: 0.1, v: 0.04 }, { t: 0.33, v: -0.05 }, { t: 0.67, v: 0.05 }, { t: 0.95, v: -0.02 }],
+    hn: [{ t: 0.05, v: 0.08 }, { t: 0.167, v: 0.15 }, { t: 0.33, v: 0.08 }, { t: 0.5, v: 0.15 }, { t: 0.67, v: 0.08 }, { t: 0.833, v: 0.16 }], hs: [{ t: 0.1, v: 0.08 }, { t: 0.38, v: 0.07 }, { t: 0.5, v: -0.09 }, { t: 0.72, v: -0.07 }, { t: 0.87, v: 0.07 }] } },
+  // (down into it, leant over to that side, and up with it carefully, eyes on it)
+  scoop: { s: 0.9, tracks: {
+    nod: [{ t: 0, v: 0 }, { t: 0.12, v: -0.03 }, { t: 0.44, v: 0.15 }, { t: 0.56, v: 0.12 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.12, v: -0.02 }, { t: 0.46, v: 0.06 }, { t: 0.74, v: -0.025 }, { t: 1, v: 0 }], sway: [{ t: 0, v: 0 }, { t: 0.46, v: 0.08 }, { t: 0.8, v: -0.02 }, { t: 1, v: 0 }],
+    turn: [{ t: 0, v: 0 }, { t: 0.44, v: 0.06 }, { t: 0.8, v: -0.03 }, { t: 1, v: 0 }], hn: [{ t: 0, v: 0 }, { t: 0.36, v: 0.14 }, { t: 0.58, v: 0.16 }, { t: 0.82, v: 0.04 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.46, v: 0.12 }, { t: 0.8, v: -0.05 }, { t: 1, v: 0 }] } },
+  // (tipped out: over it, held, the last of it shaken off with a flick at 0.86)
+  pour: { s: 1, tracks: {
+    nod: [{ t: 0, v: 0 }, { t: 0.26, v: 0.09 }, { t: 0.74, v: 0.11 }, { t: 0.86, v: 0.02, e: 'snap' }, { t: 1, v: 0 }], sway: [{ t: 0, v: 0 }, { t: 0.28, v: 0.07 }, { t: 0.76, v: 0.08 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.3, v: 0.03 }, { t: 0.76, v: 0.035 }, { t: 0.86, v: -0.03, e: 'snap' }, { t: 1, v: 0 }], up: [{ t: 0, v: 0 }, { t: 0.76, v: 0 }, { t: 0.87, v: 0.01 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.3, v: 0.15 }, { t: 0.76, v: 0.17 }, { t: 0.9, v: 0.04 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.32, v: 0.13 }, { t: 0.76, v: 0.12 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.3, v: 0.06 }, { t: 0.78, v: -0.03 }, { t: 1, v: 0 }] } },
+  // (down to it with his knees, a hold of it, up under it with his back and let settle on his arms)
+  heave: { s: 0.9, tracks: {
+    squash: [{ t: 0, v: 0 }, { t: 0.28, v: 0.12 }, { t: 0.42, v: 0.115 }, { t: 0.68, v: -0.06 }, { t: 0.86, v: 0.03 }, { t: 1, v: 0 }], nod: [{ t: 0, v: 0 }, { t: 0.28, v: 0.12 }, { t: 0.42, v: 0.13 }, { t: 0.7, v: -0.1 }, { t: 0.88, v: -0.03 }, { t: 1, v: 0 }], up: [{ t: 0, v: 0 }, { t: 0.44, v: 0 }, { t: 0.7, v: 0.014 }, { t: 0.86, v: 0 }, { t: 1, v: 0 }],
+    sway: [{ t: 0, v: 0 }, { t: 0.3, v: 0.03 }, { t: 0.5, v: -0.03 }, { t: 0.75, v: 0.03 }, { t: 1, v: 0 }], hn: [{ t: 0, v: 0 }, { t: 0.3, v: 0.12 }, { t: 0.45, v: 0.05 }, { t: 0.7, v: -0.12 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.5, v: 0.07 }, { t: 0.8, v: -0.04 }, { t: 1, v: 0 }] } },
   // ---- about the floor
   serve: { s: 1, tracks: {
     nod: [{ t: 0, v: 0 }, { t: 0.18, v: -0.05 }, { t: 0.55, v: 0.18 }, { t: 0.78, v: 0.12 }, { t: 1, v: 0 }], sway: [{ t: 0, v: 0 }, { t: 0.5, v: 0.07 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.3, v: 0.08 }, { t: 0.55, v: 0 }, { t: 0.8, v: 0.07 }, { t: 1, v: 0 }] } },
   clear: { s: 0.9, tracks: { nod: [{ t: 0, v: 0 }, { t: 0.4, v: 0.18, e: 'snap' }, { t: 1, v: -0.02, e: 'over' }], turn: [{ t: 0, v: 0 }, { t: 0.4, v: 0.08 }, { t: 0.8, v: -0.06 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.4, v: 0 }, { t: 0.7, v: 0.1 }, { t: 1, v: 0 }] } },
   wipe: { s: 0.8, loop: true, tracks: { twist: [{ t: 0.1, v: 0.16 }, { t: 0.6, v: -0.16 }], nod: [{ t: 0.1, v: 0.14 }, { t: 0.6, v: 0.18 }], sway: [{ t: 0.1, v: 0.05 }, { t: 0.6, v: -0.05 }] } },
-  wash: { s: 0.7, loop: true, tracks: { nod: [{ t: 0.1, v: 0.1 }, { t: 0.6, v: 0.14 }], twist: [{ t: 0.2, v: 0.07 }, { t: 0.7, v: -0.07 }], up: [{ t: 0.1, v: 0.005 }, { t: 0.6, v: -0.005 }] } },
+  wash: { s: 0.7, loop: true, tracks: {
+    nod: [{ t: 0.1, v: 0.05 }, { t: 0.6, v: 0.09 }], squash: [{ t: 0.1, v: -0.008 }, { t: 0.6, v: 0.02 }], twist: [{ t: 0.2, v: 0.07 }, { t: 0.7, v: -0.07 }], sway: [{ t: 0.12, v: 0.03 }, { t: 0.62, v: -0.03 }],
+    hn: [{ t: 0.1, v: 0.1 }, { t: 0.6, v: 0.16 }], hs: [{ t: 0.3, v: 0.06 }, { t: 0.8, v: -0.05 }] } },
   till: { s: 1.2, tracks: { nod: [{ t: 0, v: 0 }, { t: 0.3, v: 0.1 }, { t: 0.7, v: 0.06 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.4, v: 0.08 }, { t: 0.8, v: -0.06 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.2, v: 0.03 }, { t: 0.3, v: 0 }, { t: 0.45, v: 0.03 }, { t: 0.55, v: 0 }, { t: 1, v: 0 }] } },
   // ---- the small things between jobs (item 1829: game/staff/breaks says when), from standing easy, the hands at the sides
   // (the back of a hand up to the brow, drawn across it, flicked dry)
   sweat: { s: 1.9, tracks: {
-    ly: [{ t: 0, v: 0 }, { t: 0.14, v: 0.24 }, { t: 0.28, v: 0.66 }, { t: 0.55, v: 0.68 }, { t: 0.72, v: 0.3 }, { t: 0.8, v: 0.12, e: 'hit' }, { t: 0.88, v: 0.16 }, { t: 1, v: 0 }], lz: [{ t: 0, v: 0 }, { t: 0.14, v: 0.24 }, { t: 0.28, v: 0.29 }, { t: 0.42, v: 0.3 }, { t: 0.55, v: 0.27 }, { t: 0.72, v: 0.26 }, { t: 0.8, v: 0.16 }, { t: 1, v: 0 }],
+    ly: [{ t: 0, v: 0 }, { t: 0.14, v: 0.24 }, { t: 0.28, v: 0.6 }, { t: 0.55, v: 0.61 }, { t: 0.72, v: 0.3 }, { t: 0.8, v: 0.12, e: 'hit' }, { t: 0.88, v: 0.16 }, { t: 1, v: 0 }], lz: [{ t: 0, v: 0 }, { t: 0.14, v: 0.24 }, { t: 0.28, v: 0.29 }, { t: 0.42, v: 0.3 }, { t: 0.55, v: 0.27 }, { t: 0.72, v: 0.26 }, { t: 0.8, v: 0.16 }, { t: 1, v: 0 }],
     lx: [{ t: 0, v: 0 }, { t: 0.14, v: 0.05 }, { t: 0.28, v: -0.12 }, { t: 0.33, v: -0.12 }, { t: 0.55, v: -0.3 }, { t: 0.72, v: -0.04 }, { t: 0.8, v: 0.14, e: 'hit' }, { t: 1, v: 0 }],
     lw: [{ t: 0, v: 0 }, { t: 0.14, v: 0.4 }, { t: 0.28, v: 1.25 }, { t: 0.55, v: 1.2 }, { t: 0.72, v: 0.7 }, { t: 0.8, v: -0.2, e: 'hit' }, { t: 0.88, v: 0.1 }, { t: 1, v: 0 }],
     hn: [{ t: 0, v: 0 }, { t: 0.26, v: 0.16 }, { t: 0.55, v: 0.1 }, { t: 0.72, v: -0.06 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.28, v: 0.1 }, { t: 0.55, v: -0.14 }, { t: 0.75, v: 0 }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.28, v: 0.08 }, { t: 0.55, v: -0.16 }, { t: 0.78, v: 0 }, { t: 1, v: 0 }],

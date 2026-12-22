@@ -45,21 +45,28 @@ export function layActing(a: Acting, body: THREE.Object3D, waist: Part, handR: P
   if (handL) layHandActing(a, -1, handL, palm)
 }
 export function layBodyActing(a: Acting, body: THREE.Object3D, waist: Part) {
+  layTrunkActing(a, body)
+  layWaistActing(a, body, waist)
+}
+/** the whole of them; and what's bent and turned at the waist (its bone, or the whole of one without) */
+export function layTrunkActing(a: Acting, body: THREE.Object3D) {
   body.position.y += a.up * TALL
   body.rotation.x += a.nod
   body.rotation.z -= a.sway
   body.rotation.y += a.turn
   const wide = 1 + a.squash * 0.5
   body.scale.set(body.scale.x * wide, body.scale.y * (1 - a.squash), body.scale.z * wide)
+}
+export function layWaistActing(a: Acting, body: THREE.Object3D, waist: Part) {
   if (waist) { waist.rotation.x += a.bend; waist.rotation.y += a.twist } else { body.rotation.x += a.bend * 0.6; body.rotation.y += a.twist * 0.7 }
 }
-/** a hand's (`side` 1 the +x one). `palm`: where the +x one's drawn, on a figure whose hands' parts turn at its feet (the owner's: its wrist tipped
+/** a hand's (`side` 1 the +x one), `k` of it (0..1). `palm`: where the +x one's drawn, on a figure whose hands' parts turn at its feet (the owner's: its wrist tipped
  * there, the whole hand swung round by his feet with it) */
-export function layHandActing(a: Acting, side: 1 | -1, hand: THREE.Object3D, palm: THREE.Vector3 | null = null) {
-  const r = side > 0, w = r ? a.rw : a.lw, p = hand.position
-  p.x += side * (r ? a.rx : a.lx)
-  p.y += r ? a.ry : a.ly
-  p.z += r ? a.rz : a.lz
+export function layHandActing(a: Acting, side: 1 | -1, hand: THREE.Object3D, palm: THREE.Vector3 | null = null, k = 1) {
+  const r = side > 0, w = (r ? a.rw : a.lw) * k, p = hand.position
+  p.x += side * (r ? a.rx : a.lx) * k
+  p.y += (r ? a.ry : a.ly) * k
+  p.z += (r ? a.rz : a.lz) * k
   if (!w) return
   if (!palm) { hand.rotation.x -= w; return }
   P0.set(palm.x * side, palm.y, palm.z).multiply(hand.scale)

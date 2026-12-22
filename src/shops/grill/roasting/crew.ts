@@ -1,6 +1,6 @@
 import { keepOut } from '@/game/kitchen/hearthGuard'
 import * as THREE from 'three'
-import { binOf, PREP_S, TAKE_S, type ChefPhase, type Store } from '@/game/kitchen/chefFlow'
+import { binOf, PREP_S, PUSH_S, TAKE_S, type ChefPhase, type Store } from '@/game/kitchen/chefFlow'
 import { CUBBY_TAKE, cubbyTakeS, doorRoom } from '@/game/kitchen/cubbyTake'
 import { cubbyPartsOf } from '@/shops/grill/kitchen/cubbyParts'
 import { RING_AZ } from '@/game/kitchen/fireSlots'
@@ -58,6 +58,16 @@ export const CHEF_TRIP = {
   spot: new THREE.Vector3(), face: new THREE.Vector3(),
   /** where what he carries is held, in the world */
   hand: new THREE.Vector3(),
+  /** (item 1829) what he's at on the board, in the order he does it, and how many of them go on rods (Roasting's, as he begins); how many
+   * seconds of his own there are to one, just now; when the last rod's to be in (performance.now()) and how long each takes (s) */
+  work: [] as Piece[], rods: 0, rate: 1, inBy: 0, each: PUSH_S,
+  /** where the board is (Roasting's frame) */
+  board: new THREE.Vector3(),
+  /** the one whose rod's in his hand, not in it yet (boardHands): where its loop is and which way it lies from its point to that (the world), how
+   * much of it's drawn */
+  rod: null as Piece | null, end: new THREE.Vector3(), way: new THREE.Vector3(1, 0, 0), size: 1,
+  /** how far he's bent to the board, and is to be (radians) */
+  bend: 0, bendTo: 0,
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __chefTrip?: typeof CHEF_TRIP }).__chefTrip = CHEF_TRIP
 /** how long what he's brought is prepared on the board: a rice ball shaped in his hands (game/rice's SHAPE_S), else salted, scored, skewered */
