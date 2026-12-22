@@ -177,7 +177,7 @@ import { addWares, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount
 import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import { binDropSound, binLidSound, drinkOpenSound, sipGulp } from '@/shops/grill/sounds/restroomSound'
-import { COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, OWNER_AT, SHOP, clockIn, comeInNow, staffAtDoor } from '@/game/world/shopState'
+import { COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, OWNER_AT, SHOP, clockIn, comeInNow, goneHome, staffAtDoor } from '@/game/world/shopState'
 import { CAT_ASK, benchBusy, catFrame, catWord, guestCat, othersComing } from './guestbar/guestCat'
 import { boardFrame, boardWait, boardWalks } from './guestbar/menuRead'
 import { BoardThoughts } from './guestbar/boardThought'
@@ -13820,7 +13820,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (SHOP.leaving && !ownerServes && wi !== H) SHOP.walking.add(servers[wi]?.id ?? `server${wi}`)
         // (the owner's figure here only while he's out serving: at his place, Roasting draws him; out washing up, his washing figure (item 216:
         // this one was shown whenever he was out for anything, a second owner standing by the pass while he washed at the sink))
-        o.visible = wi === H ? !!aide && (HELPER_OUT.id === aide.id || (w.handBack ?? 0) > 0) : !ownerServes || OWNER_OUT.by === 'serve'
+        // (item 1842: nor one gone home already, the shop just shut, till the redraw takes them off)
+        o.visible = wi === H ? !!aide && !goneHome(aide.id) && (HELPER_OUT.id === aide.id || (w.handBack ?? 0) > 0) : ownerServes ? OWNER_OUT.by === 'serve' : !goneHome(servers[wi]?.id ?? `server${wi}`)
         // (item 1393: nothing in hand, stood at their post inside the gate: aside for the others on their way by them)
         o.userData.standby = !ownerServes && wi !== H && w.phase === 'idle' && w.run === null
         if (wi === H && w.handBack) w.handBack--

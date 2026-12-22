@@ -7,7 +7,8 @@
 import { createContext } from 'react'
 import * as THREE from 'three'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, endAct, faceAt, holdOf, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
+import { actS, endAct, faceAt, goesOver, holdOf, missedBy, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
+import { began, goesAlong, mayAct, newStage, together, type Weight } from '@/game/staff/moodStage'
 import { clampReach } from '@/game/guests/motion'
 import { PASS_POSES, passPoseOf, type PassPose } from './passPose'
 
@@ -38,7 +39,20 @@ export type Actor = {
   own: number
   lag: number
   want: ActMood | null
+  /** drawn more than once, and this figure out of sight: what it's told comes over them where it stands (`want` is the one's that's seen then), kept for as
+   * long as that goes on; and when it was last to be seen (s) */
+  told: ActMood | null
+  seenAt: number
+  /** whether that's a thing of its own (stepAct's `news`), and when they'd begin on it (s) */
+  news: boolean
   wantAt: number
+  /** kept back from it just now: as many of the shop at theirs as may be (moodStage); and whether for good (`late`: had late it'd be out of place) */
+  kept: boolean
+  late: boolean
+  /** whose it is, among those of the shop at theirs, when they're drawn more than once, one of them to be seen at a time (null: whoever `act`'s told) */
+  as: string | null
+  /** not to be seen just now (`sight`): in the toilet with its door shut; another of the figures they're drawn as is the one that's seen */
+  hid: boolean
   /** how far round from where they face whoever's watching is (radians: `sight`), and how far into coming round to them (0..1) */
   off: number
   round: number
@@ -46,6 +60,11 @@ export type Actor = {
   head: number
   body: number
   since: number
+  /** what's been missed of their face over the shoulder they look round by (moodAct's missedBy), where whoever's watching was the last frame (`off`), and
+   * when that was (s) */
+  missed: number
+  offWas: number
+  ranAt: number
   /** who's right by them while they're at it (guestbar/passSqueeze has it, on whoever moves them); null: nobody told (the viewer) */
   by: PassPose | null
   /** the expression last pressed in the character viewer (`pressed`), and whether what they were at has been let go of for it, its face off them */
@@ -58,9 +77,9 @@ export const LAG_FRIGHT = 0.12
 /** how much bigger or smaller one's are than another's */
 export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
-export function newActor(seed: number): Actor {
+export function newActor(seed: number, as: string | null = null): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, told: null, seenAt: -1e9, news: false, wantAt: -1e9, kept: false, late: false, as, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, missed: 0, offWas: 0, ranAt: -1e9, by: null, bare: false }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -71,21 +90,45 @@ const FORCED = new Map<string, Forced>()
  * have */
 const ACTING = new Map<string, { mood: ActMood | null; begun: number; by: Partial<Record<ActMood, number>> }>()
 const ACTORS = new Map<string | number, Actor>()
+/** who of the whole shop's at it just now (the character viewer's are on none of it) */
+const SHOP_STAGE = newStage()
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, {
   __act: (who: string | number, mood?: ActMood | null, t?: number) => {
     if (mood === undefined) FORCED.delete(String(who))
     else FORCED.set(String(who), { mood: mood && ACT_MOODS.includes(mood) ? mood : null, t: t ?? null, at: performance.now() / 1000 })
   },
   __acting: ACTING,
+  __stage: SHOP_STAGE,
   __actors: ACTORS,
 })
+
+/** of those drawn more than once (`as`), the figure that's to be seen, as last looked; and how long after it was last seen another of theirs still goes on
+ * from it (s) */
+const SEEN_AS = new Map<string, Actor>()
+const SEEN_FOR = 1
+/** the one of them out of sight, `a`, at whatever the one that's seen, `o`, is at, however that came over them (what's heard where he's left standing isn't
+ * what's heard where he's seen): coming to be the one that's seen it's half way through the same cheer, the arms and the head where the other's were (as far
+ * as it's room for them, and round to whoever's watching over the same shoulder, a moment to come to its own), with as long to go before the next */
+function goAlong(a: Actor, o: Actor) {
+  const s = a.s, q = o.s
+  s.mood = q.mood; s.at = q.at; s.hold = q.hold; s.size = q.size; s.want = q.want; s.cutAt = q.cutAt; s.news = q.news; s.left = q.left
+  Object.assign(s.last, q.last); Object.assign(s.from, q.from)
+  a.want = o.want; a.news = o.news; a.wantAt = o.wantAt; a.kept = o.kept; a.late = o.late; a.flip = o.flip; a.bare = o.bare
+  Object.assign(a.room, o.room)
+  a.head = o.head; a.body = o.body; a.since = o.since
+  a.off = o.off; a.offWas = o.offWas; a.missed = o.missed
+  if (s.mood && a.as !== null) goesAlong(SHOP_STAGE, a.as, s)
+}
 
 /** (in development) one's gone from the shop: no more of them kept */
 export const forgetActor = (who: string | number) => { ACTORS.delete(who) }
 
-/** where whoever's watching is from them, a frame's, and who's right by them: `o` the frame they stand in as they face (their place's, before any act
- * turns them) */
+/** where whoever's watching is from them, a frame's, whether they're to be seen at all, and who's right by them: `o` the frame they stand in as they face
+ * (their place's, before any act turns them) */
 export function sight(a: Actor, o: THREE.Object3D, camera: THREE.Object3D) {
+  let up: THREE.Object3D | null = o
+  while (up?.visible) up = up.parent
+  a.hid = !!up
   a.by = a.on ? PASS_POSES.get(o) ?? passPoseOf(o) ?? null : null
   const e = o.matrixWorld.elements, c = camera.matrixWorld.elements
   a.off = offFrom(Math.atan2(c[12] - e[12], c[14] - e[14]) - Math.atan2(e[8], e[10]), a.on ? a.off : 0)
@@ -93,23 +136,53 @@ export function sight(a: Actor, o: THREE.Object3D, camera: THREE.Object3D) {
 const TURNED = { head: 0, body: 0 }
 /** the head's own shake and the turn of it together, at the most (radians) */
 const HEAD_TURN = TO_SIGHT.back + 0.2
-/** how soon it's followed as whoever's watching goes round them, or they walk round (per s) */
-const ROUND_AFTER = 12
+/** how soon it's followed as whoever's watching goes round them, or they walk round (per s), and no faster than this, their head and the whole of them
+ * (radians a second, the page's own clock's, as the acts go): by a share of what was left alone, the head was from one shoulder to the other within a frame
+ * or two, the back of it between (staff/commuteWalk's turnEase, the same of the way they walk) */
+const ROUND_AFTER = 12, HEAD_RATE = 8, BODY_RATE = 5
+const follow = (from: number, to: number, s: number, rate: number) => from + Math.min(rate * s, Math.max(-rate * s, (to - from) * Math.min(1, s * ROUND_AFTER)))
+/** the least of that there's still left of their own, their feet taking them round the same way (or whoever's watching going round them): as fast a turn
+ * again on top of the other, off from their place half way through looking back over their shoulder, was a whip of it, half way round in a frame or two */
+const OWN_LEAST = 0.2
 /** one of a size this small or less does it where they stand, one of the other or more comes all the way round */
 const ROUND_FROM = 0.5, ROUND_ALL = 0.9
 const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.004 ? to : from + (to - from) * k)
 /**
  * A frame of it: `want` what comes over them just now (null: nothing), `room` what they've free for it, `now` and `dt` in seconds, `size` how big
- * this one is, `most` how long at the most before they begin (s: none, for what's come to them alone), `news` a thing of its own (stepAct's). True while
+ * this one is, `most` how long at the most before they begin (s: none, for what's come to them alone), `news` a thing of its own (stepAct's), `weight` how
+ * much it matters that it's seen, with the rest of the shop at theirs (moodStage; null: nothing to do with them, the character viewer's). True while
  * they're at it: `a.p` what to lay on, `a.face` their face.
  */
-export function act(a: Actor, who: string | number, want: ActMood | null, room: Room, now: number, dt: number, size = 1, most = LAG, news = false): boolean {
+export function act(a: Actor, who: string | number, want: ActMood | null, room: Room, now: number, dt: number, size = 1, most = LAG, news = false, weight: Weight | null = null): boolean {
   if (import.meta.env?.DEV) ACTORS.set(who, a)
+  let ran = now - a.ranAt
+  a.ranAt = now
+  // (the one of theirs that was seen last; not one long gone, whatever that was at is over)
+  const last = a.as === null ? undefined : SEEN_AS.get(a.as), seen = last && now - last.seenAt < SEEN_FOR ? last : undefined
+  if (a.as !== null && !a.hid && last !== a) {
+    SEEN_AS.set(a.as, a)
+    // (come to be the one that's seen: on from where the other was, one put there only now too, that's had no time to go along with it. And what it's been
+    // told as it stood out of sight isn't come over them only now: they were seen at it elsewhere, or not at all. Back at his fire at the end of a start,
+    // the face still asked for there, the owner had it all over again)
+    // (and from when the other was last gone through, this same frame maybe: its head on its way round went on for two frames in the one)
+    if (seen) {
+      goAlong(a, seen)
+      ran = now - seen.ranAt
+      if (want && want === a.told && want !== a.want) { a.want = a.s.want = want; a.kept = a.late = false }
+    }
+  }
+  if (!a.hid) a.seenAt = now
+  a.told = a.hid || want === a.told ? want : null
   // (the shop stood still, `dt` none of it (the developer's mode, the day's sheet up): nothing more comes over anyone, what's begun is gone through: the
-  // acts go by the page's own clock, and those cross with the wait stamped away at it again and again in a shop that stood still)
-  if (dt <= 0) { want = a.want; news = a.s.news }
-  if (want !== a.want) { a.want = want; a.wantAt = now + a.lag * (want === 'surprise' ? Math.min(most, LAG_FRIGHT) : most) }
+  // acts go by the page's own clock, and those cross with the wait stamped away at it again and again in a shop that stood still. Nor is one only now gone
+  // out of sight, no other of theirs seen yet, told anything (the staff's hear nothing there): whichever's seen next goes on from what it had)
+  if (dt <= 0 || (a.hid && seen === a)) { want = a.want; news = a.news }
+  // (grumbling at the wait and then walking out over it: the same feeling, another thing of theirs)
+  if (want !== a.want || (news && !a.news)) { a.want = want; a.kept = a.late = false; a.wantAt = now + a.lag * (want === 'surprise' ? Math.min(most, LAG_FRIGHT) : most) }
+  a.news = !!want && news
   const f = FORCED.size ? FORCED.get(String(who)) ?? FORCED.get('*') : undefined
+  // (out of sight: at what the one of their figures that's seen is at, the arms and the head left where that one has them)
+  const along = !f && a.hid && !!seen && seen !== a
   let t = now
   if (f && !f.mood) { a.s.mood = null; a.s.want = null } else if (f?.mood) {
     // (held at a moment of it, or gone through once from when it was asked for; with what's free of them now)
@@ -121,11 +194,27 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     a.s.cutAt = -1e9
     a.s.want = f.mood
     a.bare = false
-  } else {
-    const had = a.s.mood, since = a.s.at
-    stepAct(a.s, now >= a.wantAt ? want : a.s.want === want ? want : null, now, a.own * size, news)
+  } else if (along) goAlong(a, seen)
+  else {
+    // (`heard`: they've begun on it, or needn't (stepAct's `again`): nobody's asked for a place for it again. A thing of its own is asked for as it comes,
+    // though they've been at the same: one walking out half way through a grumble went at it over three at theirs)
+    const had = a.s.mood, since = a.s.at, heard = a.s.want === want && (!news || a.s.news)
+    let due = now >= a.wantAt || heard ? want : null
+    // (no room for one more of the shop just now: it's on their face alone, till there is, if it's still on them by then. Not a fright, had late, nor what's
+    // come over several of them at once (a treat for all the staff: the rest cheering once the three had done was a second wave of it), but one walking out
+    // has their turn yet. Nor is anything begun while the shop stands still, nor by one out of sight)
+    if (weight && due && !heard) {
+      if (dt <= 0 || a.hid) due = null
+      else if ((a.late && weight !== 'sure') || !mayAct(SHOP_STAGE, a.as ?? who, due, weight, now, a.wantAt)) {
+        if (!a.kept) a.late = due === 'surprise' || (weight !== 'lost' && together(SHOP_STAGE, due, now))
+        a.kept = true
+        due = null
+      } else a.kept = false
+    }
+    stepAct(a.s, due, now, a.own * size, news)
     if (a.s.mood && (a.s.mood !== had || a.s.at !== since)) {
       a.bare = false
+      if (weight) began(SHOP_STAGE, a.as ?? who, weight, a.s, now)
       // (begun: with the hand that's free, for the one-armed)
       if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide; a.room.dip = room.dip; a.room.near = room.near; a.room.spin = room.spin }
       a.flip = room.l < 0.5 && room.r >= 0.5
@@ -141,7 +230,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   a.round = 0
   const by = a.by
   if (!a.on) { if (by) by.yaw = 0; return false }
-  t = Math.min(1, dt * 9)
+  t = along ? 0 : Math.min(1, dt * 9)
   const R = a.room, p = a.p
   R.body = ease(R.body, room.body, t); R.up = ease(R.up, room.up, t); R.head = ease(R.head, room.head, t); R.r = ease(R.r, room.r, t); R.l = ease(R.l, room.l, t); R.wide = ease(R.wide, room.wide, t); R.dip = ease(R.dip, room.dip, t); R.near = ease(R.near, room.near, t); R.spin = ease(R.spin, room.spin, t)
   if (a.flip) {
@@ -171,13 +260,24 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   // (their face round to whoever's watching, as they come up out of getting ready; a small one's done where they stand)
   if (a.off && a.s.mood) {
     a.round = roundAt(a.s, now) * Math.min(1, Math.max(0, (a.s.size - ROUND_FROM) / (ROUND_ALL - ROUND_FROM)))
+    t = along || dt <= 0 || ran > 0.5 ? 0 : Math.min(0.1, ran)
+    // (how far their feet have turned them since the last frame, or whoever's watching gone round them)
+    const feet = a.offWas - a.off
+    // (gone past their back: too much missed of their face by the one shoulder, over the other)
+    if (!along) {
+      const spin = Math.max(R.spin, room.spin)
+      a.missed = missedBy(a.missed, a.off, spin, a.s.mood, t)
+      if (goesOver(a.missed, a.off, spin, a.s.mood, actS(a.s) - (now - a.s.at))) { a.off -= Math.sign(a.off) * 2 * Math.PI; a.missed = 0 }
+    }
     toSight(a.off, R.spin, a.s.mood, TURNED)
-    // (followed as they walk about or go from one feeling into another, not put: gone past their back, it comes round by the front to the other
-    // shoulder)
-    t = a.since === a.s.at || a.s.cutAt === a.s.at ? Math.min(1, dt * ROUND_AFTER) : 1
+    // (followed as they walk about or go from one feeling into another, not put: from one shoulder to the other it comes round by the front)
+    if (a.since === a.s.at || a.s.cutAt === a.s.at) {
+      if (feet * (TURNED.head + TURNED.body - a.head - a.body) > 0) t *= Math.max(OWN_LEAST, 1 - Math.abs(feet) / ((HEAD_RATE + BODY_RATE) * t))
+      a.head = follow(a.head, TURNED.head, t, HEAD_RATE)
+      a.body = follow(a.body, TURNED.body, t, BODY_RATE)
+    } else if (!along) { a.head = TURNED.head; a.body = TURNED.body }
     a.since = a.s.at
-    a.head += (TURNED.head - a.head) * t
-    a.body += (TURNED.body - a.body) * t
+    a.offWas = a.off
     p.turn += a.body * a.round
     p.shake = Math.min(HEAD_TURN, Math.max(-HEAD_TURN, p.shake + a.head * a.round * R.head))
   }

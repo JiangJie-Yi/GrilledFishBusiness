@@ -38,7 +38,7 @@ import { STAFF_DOZE } from '@/game/staff/doze'
 const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SEAT_FROM = 0.07, SEAT_TO = 0.12
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
-import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, goneHome, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
 import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
@@ -716,6 +716,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // (item 1393: the second cook changing over with the shop open, one on his way out, the next on his way in: the orders wait in their stores
     // for him (they came out onto the board by themselves with no one there to fetch them))
     if (fetcher && SHOP.open && !SHOP.leaving && (off || !arrived.current)) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id }
+    // (item 1842: home already, the shop just shut: not back at their place till the redraw takes them off; nor one who'd turned back on their way in (not `arrived`: with the
+    // shop open yet, there at once))
+    if (!off && goneHome(id)) { o.visible = false; return }
     if (!SHOP.leaving && !(off && offNow())) {
       gone.current = 0
       path.current = null
