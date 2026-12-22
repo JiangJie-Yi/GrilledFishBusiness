@@ -182,7 +182,7 @@ import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
-import { backAlong, ownerRound } from './bar'
+import { backAlong, ownerRound, rightTo } from './bar'
 import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
@@ -4642,16 +4642,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * server hired), it's simply his to wash as a server's chore from then; out on another errand, he goes once he's back.
    */
   const bossWash = useRef<{ phase: 'go' | 'wash' | 'back'; path: THREE.Vector3[]; len: number; t: number; pos: THREE.Vector3; yaw: number
-    /** sent by the player (item 166): every dirty plate washed, a plate's worth of the liquid each, not only the counter's stack; and where he
-     * came from, to go back to */
-    manual?: boolean; home?: THREE.Vector3
+    /** sent by the player (item 166): every dirty plate washed, a plate's worth of the liquid each, not only the counter's stack */
+    manual?: boolean
     /** washing (item 174): the sponge being taken up (`grab`), a plate being washed (`plate`), the sponge put back (`stow`); the plate in hand:
      * how dirty, its pattern, how it lay turned on the stack and where it was taken from; the left hand where the last plate left it (the bar's
      * frame); the way he faces the basin; the beats' sounds made */
     sub?: 'grab' | 'plate' | 'stow'; dirt?: number; design?: number; spin?: number; inHand?: boolean; from?: THREE.Vector3; fromL?: THREE.Vector3
     base?: number; sounds?: number
-    /** (item 1386) back at his place: how long he's been turning there to the way his own figure faces (s) */
-    homeTurn?: number
+    /** (item 1386) back at his place: how long he's been turning there to the way his own figure faces (s); item 1836: how many times he's gone on from
+     * there to it, moved meanwhile */
+    homeTurn?: number; again?: number
     /** whether the plate in hand's washed with the liquid (item 217: without, scrubbed longer and no suds) */
     soapy?: boolean
     /** the plate in hand's kind (item 228) */
@@ -4660,7 +4660,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** where the owner is just now, in the bar's frame: his own figure's place (at the fire while the shop's shut, along the aisle while it's
    * open), so he walks off from where he's seen and comes back there */
   const bossNow = () => {
-    const b = scene.getObjectByName('BossFollow'), f = frame.current
+    // (item 1836: the one kept, as bossYaw's, looked for again once it's been put in the scene afresh: home from his rice asks for it all the way)
+    if (!bossMover.current?.parent) bossMover.current = scene.getObjectByName('BossFollow') ?? null
+    const b = bossMover.current, f = frame.current
     return b && f ? f.worldToLocal(b.getWorldPosition(new THREE.Vector3())).setY(0) : ownerAt()
   }
   /** (item 1386) his way from `from` out in the room (the bar's frame) in through the nearer of the bar's gates to his place, as he walks
@@ -4680,6 +4682,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const washWay = (from: THREE.Vector3) => {
     const lead = inKitchenAt(from) ? null : intoKitchen(from)
     return lead ? [...lead.slice(0, -1), ...kitchenRoute(lead[lead.length - 1], washSpot())] : kitchenRoute(from, washSpot())
+  }
+  /** (item 1386) home from the sink: out to him in the room the way he came in (washWay), not across the kitchen's map to there. Item 1836: to where his
+   * own figure stands now, not where he set out from (asked on his run home, that one had gone on without him), and right to it: the way stopped at
+   * the notch's mouth, and he was shown at his place 0.4 further on the next frame, just before his hand went up to the hood's cord */
+  const washBack = (from: THREE.Vector3) => {
+    const home = bossNow(), lead = inKitchenAt(home) ? null : intoKitchen(home)
+    return lead ? [...kitchenRoute(from, lead[lead.length - 1]).slice(0, -1), ...[...lead].reverse()] : rightTo(kitchenRoute(from, home), home)
   }
   /** (item 1386) the way his own figure faces just now (its front its +z), in the bar's frame; null without it */
   const bossYaw = () => {
@@ -5190,9 +5199,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (b.t < SPONGE_S) return
       washDone()
       b.phase = 'back'; b.t = 0
-      // (item 1386: back out to him in the room the way he came in (washWay), not across the kitchen's map to there)
-      const home = b.home ?? ownerAt(), lead = inKitchenAt(home) ? null : intoKitchen(home)
-      b.path = lead ? [...kitchenRoute(b.pos, lead[lead.length - 1]).slice(0, -1), ...[...lead].reverse()] : kitchenRoute(b.pos, home)
+      b.path = washBack(b.pos)
       b.len = pathLength(b.path)
       return
     }
@@ -5318,7 +5325,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (ownerFree('wash') && !bossAway() && !HOOD_DUTY.wait) {
         HAND_WASH.ask = null
         const from = bossNow(), path = washWay(from)
-        bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW, manual: true, home: from }
+        // (item 1836: turned as he stood, as for the floor's jobs (item 1386): on his phone, his back to the fire, he was turned round to it in a frame)
+        bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: bossYaw() ?? OWNER_YAW, manual: true }
         ownerAway('wash', true)
         STAFF_SAY.say('owner', HAND_WASH_LINES.start)
       }
@@ -5333,7 +5341,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else {
         // (from where he's drawn and back there, as when the player asks him (item 1057: from his place, he jumped there from where he stood))
         const from = bossNow(), path = washWay(from)
-        bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW, home: from }
+        bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: bossYaw() ?? OWNER_YAW }
         ownerAway('wash', true)
       }
     }
@@ -5369,8 +5377,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         } else {
           // (item 1386: there again, turned to the way his own figure faces before he's let go to it, as from the drink trip (the waiters'
           // homeTurn): shown at once turned another way, through his own eyes the view swung 95 degrees in 0.2 s); HOME_TURN_MOST at most
-          const settle = bossYaw()
-          if (settle !== null && (b.homeTurn ?? 0) < HOME_TURN_MOST && Math.abs(Math.atan2(Math.sin(settle - b.yaw), Math.cos(settle - b.yaw))) > 0.06) {
+          const settle = bossYaw(), at = bossNow()
+          // (item 1836: moved since (gone home itself from where he was asked, or out of the research view's way): on to it first)
+          if ((b.again ?? 0) < 3 && Math.hypot(at.x - b.pos.x, at.z - b.pos.z) > 0.05 && inKitchenAt(b.pos) && inKitchenAt(at)) {
+            b.again = (b.again ?? 0) + 1
+            b.path = washBack(b.pos)
+            b.len = pathLength(b.path)
+            b.t = 0
+          } else if (settle !== null && (b.homeTurn ?? 0) < HOME_TURN_MOST && Math.abs(Math.atan2(Math.sin(settle - b.yaw), Math.cos(settle - b.yaw))) > 0.06) {
             b.yaw = turnSmooth(b.yaw, settle, step)
             b.homeTurn = (b.homeTurn ?? 0) + step
           } else { bossWash.current = null; ownerAway('wash', false); if (o) o.visible = false; washDone(); return }
@@ -7702,10 +7716,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (someone to keep the fire: the grill asks them rather than dropping the coals in itself)
       FIRE_TEND.tender = !!given && !ownerServes && open
       CRATE.tended = FIRE_TEND.tender
-      const home = () => (plater ? inBar(`crew-${plater.id}`, ownerAt()) : ownerAt()).setY(0)
+      // (item 1836: the owner's to where his own figure stands, as from the floor's jobs (item 1386): home from his rice to his serving place, out on the
+      // aisle, he was shown at the fire, 1.4 off, the next frame; and turned as it stands, setting off and back)
+      const home = () => (plater ? inBar(`crew-${plater.id}`, ownerAt()) : bossNow()).setY(0)
       /** which way the one at their place faces, in the bar's frame (null: no one there to match) */
       const yawOfCrew = () => {
-        const o = plater ? markOf(`crew-${plater.id}`) : null, f = frame.current
+        if (!plater) return bossYaw()
+        const o = markOf(`crew-${plater.id}`), f = frame.current
         if (!o || !f) return null
         const q = f.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(o.getWorldQuaternion(new THREE.Quaternion()))
         const z = new THREE.Vector3(0, 0, 1).applyQuaternion(q)

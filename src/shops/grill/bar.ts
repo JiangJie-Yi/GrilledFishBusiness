@@ -2347,6 +2347,10 @@ export function backAlong(path: THREE.Vector3[], d: number): THREE.Vector3[] {
   return [alongPath(path, d).p, ...passed.reverse()]
 }
 
+/** (item 1836) a way brought right to `to`, a last step to it if it stops short: the kitchen's ways (GuestBar3D's kitchenRoute) end on the clear floor by a
+ * piece, and the owner's place is in the cook table's notch, 0.4 in from there */
+export const rightTo = (path: THREE.Vector3[], to: THREE.Vector3) => (path.length && path[path.length - 1].distanceTo(to) <= 0.02 ? path : [...path, to.clone()])
+
 /** a single counter of four (the shops that don't lay out their own) */
 export const singleCounter = (at: THREE.Vector3, length: number): Counter[] => [{ at, along: ALONG, lay: LAY, length, seats: 4 }]
 
