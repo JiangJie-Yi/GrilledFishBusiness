@@ -1,6 +1,39 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, COAL_COMES_S, COAL_WAIT_S, FIRE_LOW, coalAwaited, coalPace, fireCall, fireLow, HOT_S, roastRate } from '@/game/kitchen/fireTend'
+import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, clearWait, COAL_COMES_S, COAL_WAIT_S, coalStep, coalTakesRound, FIRE_LOW, coalAwaited, coalPace, fireCall, fireLow, HOT_S, ownerCoal, roastRate } from '@/game/kitchen/fireTend'
+import { seenStep } from '@/game/kitchen/chefFlow'
+import { PULL_LEAST, ROAST_STAGES } from '@/data/menu'
+import { CHARCOAL_BOOST } from '@/game/money/economy'
+
+/** a small kitchen with nobody in to keep the fire, on the game's own rules: how far done what's on the fire is (of its roasting time) and how far each was
+ * as it came off, what waits on the board, the clock (ms, the game's), since when the owner's been asked for the charcoal, how long he's off at it still (s),
+ * and what's become of it: put on since he was asked, thrown in by hand, what was on the fire as he left it (null: he's not been) */
+type Kitchen = { fire: number; on: number[]; board: number; ms: number; since: number; ask: number; gone: number; off: number[]; put: number; tossed: number; left: number | null }
+const kitchen = (o: Partial<Kitchen>): Kitchen => ({ fire: 0.3, on: [], board: 0, ms: 0, since: 0, ask: 0, gone: 0, off: [], put: 0, tossed: 0, left: null, ...o })
+/** a frame of it, `dt` s of the game's on (0: stopped): the owner's errand every frame, the grill's round every 0.8 s, one thing done in each */
+function frame(k: Kitchen, dt: number) {
+  k.ms += seenStep(dt * 1000)
+  k.on = k.on.map((r) => r + (dt * roastRate(k.fire)) / 30)
+  if (k.gone > 0 && (k.gone -= dt) <= 0) { k.gone = 0; k.fire += CHARCOAL_BOOST; k.ask = 0 }
+  const his = ownerCoal({ asked: k.ask > 0, able: k.gone <= 0, other: false, open: true, over: k.on.length, hands: false })
+  if (his === 'go') { k.left = k.on.length; k.gone = 15 }
+  k.since += dt
+  if (k.since < 0.8) return
+  k.since = 0
+  const away = k.gone > 0, call = fireCall({ fire: k.fire, tender: false, want: null, hotFor: 0, askedFor: 0, coming: away })
+  let clear = away || his !== 'no'
+  if (call === 'drop-coal') {
+    const step = coalStep(call, { room: true, left: 40, able: !away, there: !away, fire: k.fire, waited: k.ask ? (k.ms - k.ask) / 1000 : 0 })
+    if (step === 'owner') { k.ask ||= Math.max(1, k.ms); clear = true } else k.ask = 0
+    if (coalTakesRound(step)) { k.fire += CHARCOAL_BOOST; k.tossed++; return }
+  }
+  const done = k.on.findIndex((r) => r >= PULL_LEAST)
+  if (done >= 0) k.off.push(...k.on.splice(done, 1))
+  else if (k.board && !clear) { k.board--; k.on.push(0); k.put++ }
+}
+/** `s` seconds of it, or till `until` */
+const run = (k: Kitchen, s: number, until = () => false) => { for (let t = 0; t < s && !until(); t += 0.05) frame(k, 0.05) }
+const BURNT = ROAST_STAGES.find((x) => x.key === 'done')!.until
 
 feature('三廚顧火', () => {
   scenario('火弱時叫三廚拿炭，等他倒進爐裡', ({ given, when, then }) => {
@@ -54,6 +87,46 @@ feature('三廚顧火', () => {
       expect(fireCall({ ...w.s, fire: 0.02, coming: false })).toBe('drop-coal')
     })
     and('火夠旺了，有人在加也不用再叫', (w) => { expect(fireCall({ ...w.s, fire: 0.9, coming: true })).toBe('none') })
+  })
+  // (item 1832, found by its review: with nobody left to keep the fire the grill's round stopped at asking the owner for charcoal, so what was on the fire was
+  // never taken off; he waited for it to be clear before he went; and the second cook was kept from it for him: all three waited, and it burnt)
+  scenario('顧火的人走了、火又弱了：老闆要去夾炭只是先記著，火上烤好的照樣取下，清空了他才去', ({ given, when, then, and }) => {
+    given('火剩 0.3，火上有 4 串、料理台上還有 2 串等著，沒有人顧火', (w) => { w.k = kitchen({ on: [0.9, 0.7, 0.4, 0.1], board: 2 }) })
+    when('灶台照樣一輪一輪做下去，到老闆出發', (w) => { run(w.k, 120, () => w.k.left !== null) })
+    then('4 串都取下來了，沒有一串烤焦', (w) => { expect(w.k.off).toHaveLength(4); for (const r of w.k.off) expect(r).toBeLessThan(BURNT) })
+    and('這中間沒有放新的上去，也沒有人隔空丟炭', (w) => { expect(w.k.put).toBe(0); expect(w.k.tossed).toBe(0) })
+    and('他走的時候火上是空的', (w) => { expect(w.k.left).toBe(0) })
+    when('他夾完炭回來', (w) => { run(w.k, 60) })
+    then('火起來了，等著的 2 串接著上火', (w) => { expect(w.k.fire).toBeGreaterThan(FIRE_LOW); expect(w.k.put).toBe(2) })
+  })
+  scenario('老闆還在等火上清空，二廚有空了：讓二廚去，火上照常放新的', ({ given, then, and }) => {
+    given('老闆被叫去夾炭，火上還有 2 串', (w) => { w.s = { asked: true, able: true, other: false, open: true, over: 2, hands: false } })
+    then('他先等火上清空', (w) => { expect(ownerCoal(w.s)).toBe('clear') })
+    and('二廚已經走過去了：他不用去，也不擋著不放新的', (w) => { expect(ownerCoal({ ...w.s, other: true })).toBe('no') })
+    and('他自己走不開（在外面點石燈籠、在洗碗）：也不擋', (w) => { expect(ownerCoal({ ...w.s, able: false })).toBe('no') })
+    and('手上的事做完、火上清空了才走', (w) => { expect(ownerCoal({ ...w.s, over: 0, hands: true })).toBe('clear'); expect(ownerCoal({ ...w.s, over: 0 })).toBe('go') })
+  })
+  scenario('火快熄了，火上的一直烤不熟：不會等到天荒地老，從站的地方丟一把', ({ given, when, then, and }) => {
+    given('火剩 0.05，剛放上去 3 串', (w) => { w.k = kitchen({ fire: 0.05, on: [0, 0, 0] }) })
+    when(`過了 ${COAL_WAIT_S} 秒多一點`, (w) => { run(w.k, COAL_WAIT_S + 2) })
+    then('他沒有丟下火上的串走開，炭丟進去了，火起來了', (w) => { expect(w.k.left).toBe(null); expect(w.k.tossed).toBe(1); expect(w.k.fire).toBeGreaterThan(0.2) })
+    and('火還沒那麼弱時多等一會', () => { expect(clearWait(0.3)).toBe(COAL_COMES_S); expect(clearWait(0.05)).toBe(COAL_WAIT_S) })
+  })
+  scenario('等老闆去夾炭的時間照遊戲裡的時間算：暫停、開發者模式、切到別的分頁都不算', ({ given, when, then }) => {
+    given('火快熄了，剛叫老闆去夾炭，火上還有串', (w) => { w.k = kitchen({ fire: 0.05, on: [0, 0] }); run(w.k, 2) })
+    when('停下來十分鐘，再切到別的分頁十分鐘才回來', (w) => { for (let i = 0; i < 6000; i++) frame(w.k, 0); w.k.ms += seenStep(600_000); w.k.since = 1; frame(w.k, 0) })
+    then('他還在等火上清空，沒有以為等太久而丟一把', (w) => { expect(w.k.ask).toBeGreaterThan(0); expect(w.k.tossed).toBe(0) })
+  })
+  scenario('炭加不了的時候（炭床滿了、炭用完了、爐前沒有人）：廚房不停下來，火上的照常顧', ({ given, then, and }) => {
+    given('火弱了要加炭', (w) => { w.s = { room: true, left: 20, able: false, there: true, fire: 0.3, waited: 0 } })
+    then('沒有一種會讓灶台停在那裡', (w) => {
+      for (const [s, step] of [[{ room: false }, 'full'], [{ left: 0 }, 'out'], [{ there: false }, 'away'], [{ able: true }, 'owner']] as const) {
+        expect(coalStep('drop-coal', { ...w.s, ...s })).toBe(step)
+        expect(coalTakesRound(step)).toBe(false)
+      }
+      expect(coalTakesRound(coalStep('ask-coal', w.s))).toBe(false)
+    })
+    and('只有他自己丟一把，才是那一輪做的事', (w) => { expect(coalStep('drop-coal', w.s)).toBe('toss'); expect(coalTakesRound('toss')).toBe(true) })
   })
   scenario('大火烤得快', ({ then, and }) => {
     then('火力 0.7 烤的速度是 0.4 的 1.6 倍以上', () => { expect(roastRate(0.7) / roastRate(0.4)).toBeGreaterThan(1.6) })

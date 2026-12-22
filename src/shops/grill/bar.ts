@@ -2176,14 +2176,15 @@ FIRE_TEND.at ??= -1e9
 export const IRONS: { until: number; ask: boolean; tidy: (() => void) | null } = { until: 0, ask: false, tidy: null }
 /**
  * (item 1832, the owner's 「NPC 角色在火灶台取炭的時候，要做出用鉗子夾木炭、再放進火灶台裡面的動畫」) the fire put on a stick at a time with the
- * irons (guestbar/coalAct: whoever's at it, GuestBar3D's plater, or the owner on an errand of his own). `by`: who's at it now; `ask`: wanted with
- * nobody keeping the fire (Roasting's askOwnerCoal), since when (performance.now(); 0: not): the owner's to do, or, the doors not open yet, the third
- * cook's in his bay; `ableAt`: when one of them could last have gone to it (SEEN's clock): not lately, there's nobody to; `hold`: nothing more put on
- * his fire, he's off at it or about to be. Told by the fire (Roasting's tellCoal): `short`, how many more sticks it wants to be as high as it's kept;
- * `pace`, how pressing it is (game/kitchen/fireTend's coalPace)
+ * irons (guestbar/coalAct: whoever's at it, GuestBar3D's plater, or the owner on an errand of his own). `by`: who's at it now; `sent`: one of them's on
+ * their way to it, at it, or (the owner) on his way back; `ask`: wanted with nobody keeping the fire (Roasting's askOwnerCoal), since when (SEEN's clock;
+ * 0: not): the owner's to do, or, the doors not open yet, the third cook's in his bay; `ableAt`: when one of them could last have gone to it (SEEN's
+ * too): not lately, there's nobody to; `hold`: nothing more put on his fire, he's off at it, or waits only for it to be clear (game/kitchen/fireTend's
+ * ownerCoal). Told by the fire (Roasting's tellCoal): `short`, how many more sticks it wants to be as high as it's kept; `pace`, how pressing it is
+ * (fireTend's coalPace)
  */
-export const COAL_ROUND: { by: null | 'plater' | 'owner'; ask: number; ableAt: number; hold: boolean; short: number; pace: CoalPace } =
-  keep(import.meta.hot, 'COAL_ROUND', { by: null, ask: 0, ableAt: -1e9, hold: false, short: 0, pace: 'easy' })
+export const COAL_ROUND: { by: null | 'plater' | 'owner'; sent: boolean; ask: number; ableAt: number; hold: boolean; short: number; pace: CoalPace } =
+  keep(import.meta.hot, 'COAL_ROUND', { by: null, sent: false, ask: 0, ableAt: -1e9, hold: false, short: 0, pace: 'easy' })
 /** a stick of charcoal on its way to the fire in the irons (Roasting's Coal, as much of it as those carrying it need): its pose in the bed's frame
  * (`g`; its size against the bed's as its scale), its size against the model's, where it's to lie (`tx`, `tz`, its middle's height `top`), the way
  * it points there and how steeply it tips, how it's turned about its own length and whether it lies end for end (`back`: whoever lays it says); how

@@ -69,12 +69,13 @@ export function paced(go: Go, busy: number, rate = 1) {
 
 /** his salt, his brush, his spoon over it: the motion of each */
 export const DAB_ACT: Record<'pinch' | 'brush' | 'spoon', CrewMotionId> = { pinch: 'season', brush: 'baste', spoon: 'dust' }
-/** when in each its salt comes off his fingers, its glaze goes on, its powder's tapped off (0..1 of it: the motions' keys are timed to them) */
-export const DAB_BEATS: Record<'pinch' | 'brush' | 'spoon', readonly number[]> = { pinch: [0.36, 0.52, 0.68], brush: [0.3, 0.55], spoon: [0.42, 0.62] }
-/** how many of a dab's beats have come by `was`, not yet by `now` (0..1) */
-export function beatsIn(kind: keyof typeof DAB_BEATS, was: number, now: number) {
+/** when in each its salt comes off his fingers, its glaze goes on, its powder's tapped off (0..1 of it: the motions' keys are timed to them; by its own, in one
+ * that's been changed in the motion editor: moments' dabBeats) */
+export const DAB_BEATS: Record<'pinch' | 'brush' | 'spoon', readonly number[]> = { pinch: [0.36, 0.52, 0.68], brush: [0.3, 0.65], spoon: [0.42, 0.62] }
+/** how many of a dab's `beats` have come by `now`, not yet by `was` (0..1) */
+export function beatsIn(beats: readonly number[], was: number, now: number) {
   let n = 0
-  for (const b of DAB_BEATS[kind]) if (b > was && b <= now) n++
+  for (const b of beats) if (b > was && b <= now) n++
   return n
 }
 

@@ -185,6 +185,7 @@ import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
+import { ownerCoal } from '@/game/kitchen/fireTend'
 import { backAlong, ownerRound, rightTo } from './bar'
 import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
@@ -4689,6 +4690,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1832) the owner gone to put charcoal on his fire himself, with the irons, none of the crew in to keep it: to the bay by the crate, at
    * it there (guestbar/coalAct), and back to his place */
   const bossCoal = useRef<(BossErrand & { phase: 'go' | 'coal' | 'back'; begun?: boolean }) | null>(null)
+  /** how long he's had nothing to keep him from it (s) */
+  const bossCoalFor = useRef(0)
   const bossObj = useRef<THREE.Group | null>(null)
   /** where the owner is just now, in the bar's frame: his own figure's place (at the fire while the shop's shut, along the aisle while it's
    * open), so he walks off from where he's seen and comes back there */
@@ -5460,16 +5463,29 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    */
   const bossCoalTick = (step: number, dt: number) => {
     const o = bossObj.current, job = COAL_ROUND, taken = fireKeeper()?.role === 'sous'
+    // (the plater on it already: on their way to the irons, at them, or gone to the sack for the crate first)
+    const cook = platerRun.current, theirs = job.by === 'plater' || (!!given && !ownerServes && cook.fire === 'coal' && COAL_PHASES.has(cook.phase))
     let b = bossCoal.current
+    ownerRound('coal', !!b)
+    job.sent = !!b || theirs
     if (!b) {
       if (o?.userData.handsKeep) poseCoal('owner', o, dt)
-      // (free as for his other jobs away from it (guestbar/lanternRound's))
-      const free = !!given && !!o && !taken && !SHOP.leaving && !bossWash.current && OWNER_OUT.by === null && !bossAway() && !BOSS_TASTE.at && !BOSS_DRINK.at
-        && performance.now() - OWNER_AT.hereAt <= 600
-      if (free) job.ableAt = SEEN.ms
-      job.hold = free && job.ask > 0
-      // (what's on the fire and in his hands seen to first, nothing more put on it meanwhile (hold))
-      if (!job.hold || job.by !== null || CHEF_CARRY.key !== null || CHEF_TURN.key !== null || (open && OWNER_GRILL.over > 0)) return
+      const now = performance.now(), W = COAL_WANTED
+      W.asked = job.ask > 0
+      // (able to: as for his other jobs away from it (guestbar/lanternRound's))
+      W.able = !!given && !!o && !taken && !SHOP.leaving && !bossWash.current && OWNER_OUT.by === null && !bossAway() && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
+      W.other = theirs
+      W.open = open
+      W.over = OWNER_GRILL.over
+      // (the food in his tongs put down, what he's seasoning, fanning or putting a rod through done with; item 1836: the hood his to switch on first)
+      W.hands = CHEF_CARRY.key !== null || CHEF_TURN.key !== null || now < Math.max(OWNER_GRILL.dabUntil, OWNER_GRILL.fanUntil, OWNER_GRILL.pierceUntil) || HOOD_DUTY.wait
+      if (W.able) job.ableAt = SEEN.ms
+      // (what's on the fire seen to first, nothing more put on it meanwhile (hold); then off, a moment after the last of it)
+      const want = ownerCoal(W)
+      job.hold = want !== 'no'
+      bossCoalFor.current = want === 'go' ? bossCoalFor.current + step : 0
+      if (bossCoalFor.current < COAL_OFF_S) return
+      bossCoalFor.current = 0
       takeFromCrate()
       const from = bossNow(), path = rightTo(errandWay(from, coalBay), coalBay)
       // (the last step into the bay itself: a way ends on the clear floor before it)
@@ -5478,7 +5494,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     job.ableAt = SEEN.ms
     b.t += step
-    const stop = SHOP.leaving || taken
+    // (item 1836: nor on with it as the doors open with the hood his to switch on: he's asked again once it's on)
+    const stop = SHOP.leaving || taken || HOOD_DUTY.wait
     if (b.phase === 'go') {
       if (stop || !job.ask) { b.phase = 'back'; errandHome(b) } else if (errandWalk(b, step, false)) { b.phase = 'coal'; b.t = 0 }
     } else if (b.phase === 'coal') {
@@ -8131,6 +8148,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (open && riceGoes(RICE.kama) && anyInStock(['Onigiri'])) { RICE.kama = setOn(); RICE.batch = batchOf('Onigiri', RICE_FULL) }
         if (open && soupGoes(SOUP.pot) && anyInStock(['MisoSoup'])) { SOUP.pot = setSoup(); SOUP.batch = batchOf('MisoSoup', SOUP_BOWLS) }
         if (open && washGoes(SKEWERS.s)) SKEWERS.s = washAll(SKEWERS.s)
+        // (item 1832: the plater's round standing still from here on: the irons not left in the air with it, nor the fire waiting for them)
+        endCoal('plater')
       } else if (pl.phase === 'idle') {
         // ---- (item 1580, the owner's 「那老闆真的要去洗」「就是說的話得對上行動」: his 「等一下來洗米。」 said and nobody went to the rice)
         // Said (staff/Boss: only with the shop shut, the afternoon's rice not put on yet, him free at his fire, and this walker free for him:
@@ -8195,9 +8214,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // always older than the sake asked for at the bar, so with him at the stove 30 to 55 minutes at a time, 6 of 19 were never poured)
           const mNow = minutesNow()
           const pourFirst = atBar && !sakeJob.current && sakeOverdue(SAKE.want.map((g) => (guestSeat(g) >= 0 ? mNow - (SAKE_MIN.get(g) ?? mNow) : -1)))
-          if (open && !SHOP.leaving && FIRE_TEND.want && !FIRE_TEND.done && !(COAL_ROUND.hold && FIRE_TEND.want !== 'water')) {
+          if (open && !SHOP.leaving && FIRE_TEND.want && !FIRE_TEND.done && !(OWNER_OUT.by === 'coal' && FIRE_TEND.want !== 'water')) {
             // (the fire's asked for, first of all: charcoal out of the crate or the bed raked over, with the irons in the bay (item 1832: not with the
-            // owner going to it himself), or water from the bucket on the table by it)
+            // owner off to it himself already; waiting only for his fire to be clear, he leaves it to them), or water from the bucket on the table by it)
             pl.pos.copy(home())
             pl.fire = FIRE_TEND.want
             away(true)
@@ -15443,6 +15462,10 @@ type BossErrand = { path: THREE.Vector3[]; len: number; t: number; pos: THREE.Ve
 /** (item 1832) scratch: the feet of whoever's at the irons; how long they wait for them, in use, before they go back (s); how long after the doors
  * open the plater waits to hear whether the fire wants anything before they begin on the day's other work (ms) */
 const COAL_FEET = new THREE.Vector3(), IRONS_WAIT = 4, FIRE_LOOK_MS = 3000
+/** (item 1832) the plater's steps for charcoal, from setting off for it (the sack first with the crate low) to the irons put back; how the owner stands this
+ * frame for going to it himself (game/kitchen/fireTend's ownerCoal), and how long after the last thing his hands were at he turns and goes (s) */
+const COAL_PHASES: ReadonlySet<string> = new Set(['toCoalSack', 'liftSack', 'toFill', 'fillCrate', 'toBay', 'coal'])
+const COAL_WANTED = { asked: false, able: false, other: false, open: false, over: 0, hands: false }, COAL_OFF_S = 0.3
 /** (item 1304) each floor server's hands at the sweeping things (the world's): on a set's grip and handle on the stand, the pan out over the
  * can's mouth */
 const KIT_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))

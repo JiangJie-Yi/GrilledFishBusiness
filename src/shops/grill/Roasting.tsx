@@ -54,7 +54,7 @@ import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { PLACE_BUSY } from '@/scene/people/crewActing'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
-import { coalAwaited, coalPace, FIRE_LOW, fireCall, fireLow, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
+import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, fireLow, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
 import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
@@ -430,6 +430,8 @@ const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
 const SMOKY_QUIET = 6
 /** (item 1835) how long a stick burnt to ash and being cleared takes to crumble out of the way of those it held (s) */
 const CLEARED_S = 0.45
+/** (item 1832, s) how long between the times the chef says there's no charcoal left */
+const NO_COAL_S = 20
 const PIECE_AT = new THREE.Vector3()
 /** (item 1832) one on its way over the bed, as it is this moment */
 const LAID: Lay = { x: 0, z: 0, yaw: 0, y: 0, slope: 0 }
@@ -1293,6 +1295,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const hotSince = useRef<number | null>(null)
   /** when the grill last asked the third cook for charcoal (seconds) */
   const coalAsked = useRef(0)
+  /** (item 1832) when the chef last said there's no charcoal left (the same clock, s): the round goes on without any now, and said in each he'd say nothing else */
+  const noCoalSaid = useRef(-NO_COAL_S)
   // (with the shop open nothing goes in the basket or on the side dishes: it's all served at the bar, unwrapped)
   /** while the shop's closed and the cook's at it by hand, everything that comes off the fire goes into the tasting bowl */
   /** a potato or a sweet potato in its foil: the basket's (roast.basketItems) */
@@ -1736,10 +1740,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   }
   /** the chef says something, now and then (not more often than every two and a half seconds) */
   const chefSay = (text: string) => {
-    if (performance.now() - chefSaid.current > 2500) {
-      chefSaid.current = performance.now()
-      onSay?.('chef', text)
-    }
+    if (performance.now() - chefSaid.current <= 2500) return false
+    chefSaid.current = performance.now()
+    onSay?.('chef', text)
+    return true
   }
   const collect = (p: Piece) => {
     if (p.collected || !present(p)) return
@@ -2338,12 +2342,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     SELF_GRILL.on = false; SELF_GRILL.phone = false
     if (G.plan && G.key !== null) G.plan = verdict ? grillHad(G.plan, minutesNow(), verdict) : { ...G.plan, had: GRILL_MOST }
     G.key = null; G.step = 'ask'
+    // (item 1832: nor any charcoal wanted for it: on his way for some, he turns back)
+    COAL_ROUND.ask = 0
   }
-  /** (item 1832) the charcoal asked for of whoever can go to the irons for it with nobody keeping the fire: the owner himself (GuestBar3D's
-   * bossCoal), or the third cook in before the doors open; they set off once they're free to. False when neither could just now */
+  /** (item 1832) whether there's anyone who can go to the irons for charcoal with nobody keeping the fire: the owner himself (GuestBar3D's bossCoal), or
+   * the third cook in before the doors open; and it asked of them: they set off once they're free to. False when neither could just now */
+  const ownerCanCoal = () => seenLately(COAL_ROUND.ableAt, 3000)
   const askOwnerCoal = () => {
-    if (!seenLately(COAL_ROUND.ableAt, 3000)) { COAL_ROUND.ask = 0; return false }
-    if (!COAL_ROUND.ask) COAL_ROUND.ask = performance.now()
+    if (!ownerCanCoal()) { COAL_ROUND.ask = 0; return false }
+    if (!COAL_ROUND.ask) COAL_ROUND.ask = Math.max(1, SEEN.ms)
     return true
   }
   /** a handful of charcoal on his fire out of the crate, as the open kitchen's owner throws one on himself (runChef's drop-coal); whether it went on */
@@ -2557,7 +2564,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       else tidyFire()
     }
     // (what to do about the fire: game/fireTend's call; how long it's run too hot, how long since it asked for charcoal)
-    const nowS = performance.now() / 1000
+    // (by the game's own time (bar.ts's SEEN), as the cooks walk and the fire burns: not while it's stopped, in edit mode or behind another tab, and at twice
+    // the speed as soon again)
+    const nowS = SEEN.ms / 1000
     if (fire && heatOf() > HOT_AT) { if (hotSince.current === null) hotSince.current = nowS }
     else hotSince.current = null
     // (a rake asked for is no bar to charcoal or water: they're the more pressing, and take its place)
@@ -2570,45 +2579,52 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     tellCoal()
     const coalFor = FIRE_TEND.want === 'coal' ? nowS - coalAsked.current : 0
     const call = fire ? fireCall({ fire: fire.current, tender: tend, want: FIRE_TEND.want === 'tidy' ? null : FIRE_TEND.want, hotFor: hotSince.current === null ? 0 : nowS - hotSince.current,
-      askedFor: coalFor, low: coalMark.current, coming: COAL_ROUND.by !== null || (tend && coalAwaited(fire.current, coalFor)) }) : 'none'
+      askedFor: coalFor, low: coalMark.current, coming: COAL_ROUND.by !== null || COAL_ROUND.sent || (tend && coalAwaited(fire.current, coalFor)) }) : 'none'
     // (item 1832: looked at: at the doors' opening the plater waits for it before he begins on the rest)
     FIRE_TEND.at = performance.now()
-    if (call !== 'drop-coal' && COAL_ROUND.by === null && space === 'open') COAL_ROUND.ask = 0
+    // (item 1832: not wanted of the owner himself any more: the fire up again, or somebody's there to see to it; off for it already, only the first turns him back)
+    if (call !== 'drop-coal' && COAL_ROUND.by === null && space === 'open' && !(OWNER_OUT.by === 'coal' && fire && fire.current < coalMark.current)) COAL_ROUND.ask = 0
     if (call === 'ask-water') {
       hotSince.current = null
       FIRE_TEND.want = 'water'
       say(L().tooHot)
       return
     }
+    // (item 1832) his fire let clear for him to go for the charcoal himself: nothing new put on it this round (nor till he's back: COAL_ROUND.hold)
+    let letClear = COAL_ROUND.hold
     if (call === 'ask-coal' || call === 'drop-coal') {
-      // (a handful out of the crate, as many as the bed takes; paid for only those, and none at all when it's full)
-      if (!roomForCoal()) return
-      // (no more than the sack and the crate have between them (both take from the crate, the crate filled from the sack): none left, the
-      // chef says so now and then)
-      const left = SUPPLIES.coal() + CRATE.left
-      if (left < 1) { say(L().noCharcoal); return }
-      if (call === 'ask-coal') {
+      // (a handful out of the crate, as many as the bed takes; paid for only those, and none at all when it's full; no more than the sack and the crate
+      // have between them (both take from the crate, the crate filled from the sack). Item 1832: whatever comes of it (game/kitchen/fireTend's coalStep),
+      // what's on the fire is seen to in the same round, but for a handful thrown in)
+      const step = coalStep(call, { room: roomForCoal(), left: SUPPLIES.coal() + CRATE.left, able: ownerCanCoal(), there: space !== 'open' || seenLately(OWNER_GRILL.seenAt),
+        fire: fire?.current ?? 1, waited: COAL_ROUND.ask ? (SEEN.ms - COAL_ROUND.ask) / 1000 : 0 })
+      if (step === 'cook') {
         // (asked once; the grill gets on with the food while the third cook fetches it)
         FIRE_TEND.want = 'coal'
         coalAsked.current = nowS
-      } else {
+      } else if (step === 'owner') {
         // (no one to send: the owner goes round to the crate himself (item 1832, GuestBar3D's bossCoal), as soon as he can leave his fire)
-        if (askOwnerCoal()) return
-        // (nobody drawn who could walk there: he tosses a handful in from where he stands at it (item 203: they flew in from the crate by
-        // themselves); away from it, it waits for him)
-        const ownerThere = space !== 'open' || seenLately(OWNER_GRILL.seenAt)
-        if (!ownerThere) return
+        askOwnerCoal()
+        letClear = true
+      } else COAL_ROUND.ask = 0
+      // (none left: the chef says so now and then)
+      if (step === 'out' && nowS - noCoalSaid.current > NO_COAL_S && say(L().noCharcoal)) noCoalSaid.current = nowS
+      if (coalTakesRound(step)) {
+        // (nobody drawn who could walk there, or his fire not clear in all this while: he tosses a handful in from where he stands at it (item 203: they flew
+        // in from the crate by themselves); away from it, it waits for him)
         // (out of the crate, as it's thrown from it (item 199: thrown from the crate, the sticks came off the sack's count and the crate never
         // emptied): the crate filled from the sack first if it's empty, paid for then, not again now)
         takeFromCrate()
         // (from his hands, a little in from where he stands toward the fire, as the third cook's are from his)
         const tip = space === 'open' ? CHEF_AT.clone().multiplyScalar(0.85) : null
         const placed = dropCoals(tip ? { x: tip.x, y: 0.45, z: tip.z } : undefined, Math.min(CRATE.left, coalPortion()))
-        if (!placed) return
-        CRATE.left = Math.max(0, CRATE.left - placed)
-        if (onAddCharcoal?.(placed, false, true) === false) return
-        say(L().addCharcoal)
-        return
+        if (placed) {
+          CRATE.left = Math.max(0, CRATE.left - placed)
+          // (whoever it was asked of not wanted for it now)
+          if (FIRE_TEND.want === 'coal') FIRE_TEND.want = null
+          if (onAddCharcoal?.(placed, false, true) !== false) say(L().addCharcoal)
+          return
+        }
       }
     }
     const live = pieces.current.filter((p) => present(p) && !p.eaten && p.trash < 0 && !p.carried)
@@ -2793,7 +2809,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1383: nothing more put on while his fire's held for his round out to the stone lantern: let clear for him to go, and with him
     // out there (guestbar/lanternRound.tsx): what's on the board waits till he's back)
     // (item 1832: nor while he's off at the charcoal, or waiting for his fire to be clear to go to it)
-    if (next && !busy() && !STONE_CANDLE.holdFire && !COAL_ROUND.hold && putOnFire(next)) {
+    if (next && !busy() && !STONE_CANDLE.holdFire && !letClear && putOnFire(next)) {
       // (item 1837: how long it took to get to it: the kitchen's pace tonight, what a takeaway asked for is reckoned by)
       const on = minutesNow()
       TAKEOUT_NIGHT.gaps = [...TAKEOUT_NIGHT.gaps.slice(1 - EACH_OF), gapOf(on, TAKEOUT_NIGHT.on, askedAt(next) ?? on)]
@@ -4888,7 +4904,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const frameMs = performance.now()
     for (let i = 0; i < pieces.current.length; i++) {
       const p = pieces.current[i]
-      if (!present(p) || p.collected || p.carried) continue
+      // (nor one just ordered, before it's put out on the board, below, this same frame: counted as on the fire, the owner reached for his tongs a frame)
+      if (!present(p) || !p.wasPresent || p.collected || p.carried) continue
       if (p.staged) { boardN++; continue }
       over++
       if (p.fetching) continue
