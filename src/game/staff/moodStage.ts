@@ -8,10 +8,11 @@ import { STAGE, type ActMood } from '@/data/moodActs'
 import { actS, endAct, type ActState } from './moodAct'
 
 /** how much it matters that it's seen: `small` nice to see and no more (a plate put down before them, a grumble at the wait, a chat); `event`
- * something's happened (a fright, a dish that's let them down, a raise); `sure` what the player's just done, or a customer lost (told off, money out of
- * the till, walked out): always acted out */
-export type Weight = 'small' | 'event' | 'sure'
-const RANK: Readonly<Record<Weight, number>> = { small: 0, event: 1, sure: 2 }
+ * something's happened (a fright, a dish that's let them down, a raise); `lost` a customer walking out over the wait: in the place of either of those,
+ * put off only behind as many who matter as much; `sure` what the player's just done (one of them told off, money out of the till), and the owner at
+ * the thunder: always, there and then */
+export type Weight = 'small' | 'event' | 'lost' | 'sure'
+const RANK: Readonly<Record<Weight, number>> = { small: 0, event: 1, lost: 2, sure: 3 }
 
 type On = { who: string | number; s: ActState; weight: Weight }
 /** who's at it, and when the last of them began (s), and at what */
@@ -29,25 +30,32 @@ export function atIt(st: Stage, who: string | number, now: number): number {
   return n
 }
 
+/** whoever besides `who` is at something that matters less than `weight`, the least of it and the longest at it (null: nobody, or they've all been let go) */
+function least(st: Stage, who: string | number, weight: Weight): On | null {
+  let l: On | null = null
+  for (const o of st.on) if (o.who !== who && !o.s.left && RANK[o.weight] < RANK[weight] && (!l || RANK[o.weight] < RANK[l.weight] || (o.weight === l.weight && o.s.at < l.s.at))) l = o
+  return l
+}
+
 /** whether `who` may begin on `mood` at `now` (s) */
 export function mayAct(st: Stage, who: string | number, mood: ActMood, weight: Weight, now: number): boolean {
   if (weight === 'sure') return true
-  const n = atIt(st, who, now)
-  if (weight === 'event') return n < STAGE.most
-  const since = now - st.at
-  return n < STAGE.small && (since >= STAGE.gap || (since < STAGE.together && st.mood === mood))
+  const n = atIt(st, who, now), since = now - st.at
+  if (weight === 'small') return n < STAGE.small && (since >= STAGE.gap || (since < STAGE.together && st.mood === mood))
+  return n < STAGE.most || (weight === 'lost' && !!least(st, who, weight))
 }
 
-/** `who`'s begun on theirs (`s`, as it's just begun). One more than there's room for (a `sure` one): whoever's at something that matters less, the least
- * of it and the longest, lets go of theirs */
+/** `who`'s begun on theirs (`s`, as it's just begun). More than there's room for: those at what matters less let go of theirs, the least of it first
+ * (they've the end of it left, coming back from it: a second at the most) */
 export function began(st: Stage, who: string | number, weight: Weight, s: ActState, now: number) {
-  let mine: On | null = null, least: On | null = null
-  const full = atIt(st, who, now) >= STAGE.most
-  for (const o of st.on) {
-    if (o.who === who) mine = o
-    else if (!least || RANK[o.weight] < RANK[least.weight] || (o.weight === least.weight && o.s.at < least.s.at)) least = o
+  let mine: On | null = null, n = 0
+  atIt(st, who, now)
+  for (const o of st.on) if (o.who === who) mine = o; else if (!o.s.left) n++
+  for (; n >= STAGE.most; n--) {
+    const l = least(st, who, weight)
+    if (!l) break
+    endAct(l.s, now)
   }
-  if (full && least && RANK[least.weight] < RANK[weight]) endAct(least.s, now)
   if (mine) { mine.s = s; mine.weight = weight } else st.on.push({ who, s, weight })
   st.at = now
   st.mood = s.mood

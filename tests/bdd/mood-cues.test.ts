@@ -165,7 +165,7 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
     then('一定演：被老闆念、老闆在罵人、收銀機拿錢、老闆被雷嚇到、客人氣到走人', () => {
       expect(crew({ told: 0.3 }).weight).toBe('sure'); expect(crew({ told: TOLD_CRY[0] + 0.05, kind: 'scold' }).weight).toBe('sure')
       expect(boss({ asked: 'mad' }).weight).toBe('sure'); expect(boss({ glad: true }).weight).toBe('sure'); expect(boss({ jolted: true }).weight).toBe('sure')
-      expect(guest({ mood: 'mad', leaving: true }).weight).toBe('sure')
+      expect(guest({ mood: 'mad', leaving: true }).weight).toBe('lost')
     })
     and('有事發生：嚇一跳、慌張、加薪、吃得失望、老闆替客人高興或發愁', () => {
       for (const c of [crew({ emote: 'alarm' }), crew({ emote: 'sweat' }), crew({ emote: 'sparkle', feel: { face: 'happy' } }), boss({ rushed: true }), boss({ liked: true }), boss({ fret: true }), guest({ jolted: true }), guest({ crash: true }), guest({ vermin: true }), guest({ mood: 'sad' })]) expect(c.weight).toBe('event')

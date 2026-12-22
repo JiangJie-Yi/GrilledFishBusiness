@@ -130,7 +130,7 @@ export function guestCue(i: { fed: boolean; mood: 'joy' | 'mad' | 'sad' | null; 
   out.weight = 'event'
   if (i.jolted || i.crash) out.mood = 'surprise'
   else if (i.vermin) out.mood = 'panic'
-  else if (i.leaving || i.mood === 'mad') { out.mood = 'anger'; out.news = true; out.weight = 'sure' }
+  else if (i.leaving || i.mood === 'mad') { out.mood = 'anger'; out.news = true; out.weight = 'lost' }
   else if (i.fed && i.wept > WEPT_FED && (i.cheered < CHEER_ON || i.cheered > STAGE.plate)) { out.mood = 'joy'; out.size = FED_SIZE; out.weight = 'small' }
   else if (i.fuming) { out.mood = 'anger'; out.size = 0.6 + 0.4 * Math.min(1, Math.max(0, (i.fume - FUME_FROM) / (0.9 - FUME_FROM))); out.weight = 'small' }
   else if (i.mood === 'joy') { out.mood = 'joy'; out.weight = 'small' }

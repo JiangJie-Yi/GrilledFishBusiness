@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { ACT_MOODS, STAGE, type ActMood } from '@/data/moodActs'
-import { actS, holdOf, inS, newAct, outS, stepAct, type ActState } from '@/game/staff/moodAct'
+import { actS, endAct, holdOf, inS, newAct, outS, stepAct, type ActState } from '@/game/staff/moodAct'
 import { atIt, began, mayAct, newStage, type Weight } from '@/game/staff/moodStage'
 
 /** a shop: whoever's asked to act does if they may, from `now` on */
@@ -41,22 +41,33 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
     and('同一刻、心情不一樣的不算一起', () => { const s = shop(); s.go(1, 'joy', 'small', 30); expect(s.go(2, 'anger', 'small', 30.3)).toBe(false) })
     and('小事不擋大事：小事演到一半，有人嚇到照樣演', () => { const s = shop(); s.go(1, 'joy', 'small', 30); expect(s.go('cook', 'surprise', 'event', 30.5)).toBe(true) })
   })
-  scenario('一定要看到的（老闆罵人、客人氣到走人）永遠演得出來；演小事的那一位先收', ({ given, when, then, and }) => {
+  scenario('要緊的（客人氣到走人、老闆罵人、收銀機拿錢）馬上演；演小事的那一位先收，還是三個人', ({ given, when, then, and }) => {
     given('三個人在演，其中一位客人只是菜來了', (w) => {
       w.s = shop()
       w.s.go(1, 'joy', 'small', 40); w.s.go('cook', 'panic', 'event', 40.6); w.s.go(2, 'sorrow', 'event', 40.8)
       w.ends = (who: string | number) => { const a = w.s.of.get(who)!; return a.at + actS(a) }
       w.was = { fed: w.ends(1), cook: w.ends('cook'), sad: w.ends(2) }
     })
-    when('一位客人氣到走人', (w) => { w.ok = w.s.go(3, 'anger', 'sure', 41) })
+    when('一位客人氣到走人', (w) => { w.ok = w.s.go(3, 'anger', 'lost', 41) })
     then('照演', (w) => { expect(w.ok).toBe(true) })
     and('歡呼的那一位馬上收，另外兩位演完', (w) => { expect(w.ends(1)).toBeLessThan(w.was.fed); expect(w.ends(1)).toBeLessThan(41.6); expect([w.ends('cook'), w.ends(2)]).toEqual([w.was.cook, w.was.sad]) })
     and('不到一秒就回到三個人', (w) => { expect(w.s.n(41.7)).toBe(3) })
-    and('三個都一定要看到的，誰也不收', () => {
-      const s = shop(); for (const [i, who] of ['owner', 'cook', 'server'].entries()) s.go(who, 'surprise', 'sure', 50 + i * 0.1)
-      const was = [...s.of.values()].map((a) => a.hold)
-      expect(s.go(3, 'anger', 'sure', 50.4)).toBe(true); expect([...s.of.values()].slice(0, 3).map((a) => a.hold)).toEqual(was)
+    and('同時三位氣到走人：第四位等前面演完，路上還來得及', () => {
+      const s = shop(); for (const i of [1, 2, 3]) expect(s.go(i, 'anger', 'lost', 50 + i * 0.1)).toBe(true)
+      expect(s.go(4, 'anger', 'lost', 50.5)).toBe(false)
+      const done = 50.1 + actS(s.of.get(1)!) + 0.01
+      expect(done - 50.5).toBeLessThan(3.5); expect(s.go(4, 'anger', 'lost', done)).toBe(true); expect(s.n(done)).toBe(3)
     })
+    and('這時老闆罵人：他和被罵的那位照演，走出去的客人裡先演的兩位收', () => {
+      const s = shop(); for (const i of [1, 2, 3]) s.go(i, 'anger', 'lost', 60 + i * 0.1)
+      expect(s.go('owner', 'anger', 'sure', 60.6)).toBe(true); expect(s.go('cook', 'surprise', 'sure', 60.7)).toBe(true)
+      expect([1, 2, 3].map((i) => s.of.get(i)!.left)).toEqual([true, true, false]); expect(s.n(60.7 + outS('anger') + 0.02)).toBe(3)
+    })
+  })
+  scenario('被請下來的人心情還在，也不會自己又演下去', ({ given, when, then }) => {
+    given('一位客人難過，臉上會難過好幾秒', (w) => { w.a = newAct(); stepAct(w.a, 'sorrow', 80); w.ends = 80 + actS(w.a) })
+    when('演到一半讓給要緊的事，心情照樣每格都在', (w) => { w.last = 0; for (let t = 80; t < 90; t += 1 / 60) { if (t > 81.2 && !w.a.left) endAct(w.a, t); stepAct(w.a, 'sorrow', t); if (w.a.mood) w.last = t } })
+    then('半秒多就收完，也不再演一次', (w) => { expect(w.last).toBeLessThan(81.2 + outS('sorrow') + 0.05); expect(w.last).toBeLessThan(w.ends) })
   })
   scenario('頭上打雷：全店只有三個人大大嚇一跳，其他人小小一抖', ({ given, when, then }) => {
     given('滿座的店', (w) => { w.s = shop() })
@@ -65,7 +76,7 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
       for (let i = 0; i < 22; i++) if (w.s.go(i, 'surprise', 'event', 60 + (i * 7 % 22) * 0.01)) w.big++
       w.owner = w.s.go('owner', 'surprise', 'sure', 60.14)
     })
-    then('三個人演，加上老闆一定演', (w) => { expect(w.big).toBe(3); expect(w.owner).toBe(true) })
+    then('三個人演；老闆一定演，換最早的那一位收', (w) => { expect(w.big).toBe(3); expect(w.owner).toBe(true); expect([...w.s.of.values()].filter((a) => a.mood && !a.left).length).toBe(3) })
   })
   scenario('演到一半換成另一種、或人已經離開店裡：不佔位子', ({ given, then, and }) => {
     given('正在演的人又遇到別的事', (w) => { w.s = shop(); w.s.go(1, 'sorrow', 'event', 70); w.s.go(2, 'sorrow', 'event', 70); w.s.go(3, 'sorrow', 'event', 70) })
@@ -75,17 +86,21 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
   scenario('整晚滿座，什麼事都一直發生', ({ given, when, then, and }) => {
     given('二十四個人，一小時，每個人平均 8 秒就有一件事', (w) => { w.s = shop(); let r = 7; w.rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647 } })
     when('照規則演', (w) => {
-      w.most = 0; w.over = 0; w.begun = [] as number[]; w.sure = 0; w.ticks = 0
+      w.most = 0; w.over = 0; w.begun = [] as number[]; w.sure = 0; w.lost = 0; w.ticks = 0; w.held = 0
       for (let t = 100; t < 3700; t += 0.1) {
         for (let i = 0; i < 24; i++) if (w.rnd() < 0.1 / 8) {
-          const k = w.rnd(), weight: Weight = k < 0.02 ? 'sure' : k < 0.2 ? 'event' : 'small', m = ACT_MOODS[Math.floor(w.rnd() * 5)]
-          if (w.s.go(i, m, weight, t) && weight !== 'sure') w.begun.push(t); else if (weight === 'sure') w.sure++
+          // (the owner's first, and whoever he's telling off: what the player's done)
+          const k = w.rnd(), weight: Weight = k < 0.06 ? (i < 2 ? 'sure' : 'lost') : k < 0.25 ? 'event' : 'small', m = ACT_MOODS[Math.floor(w.rnd() * 5)]
+          if (!w.s.go(i, m, weight, t)) continue
+          if (weight === 'sure') w.sure++; else if (weight === 'lost') w.lost++; else w.begun.push(t)
         }
         const n = w.s.n(t); w.ticks++
         w.most = Math.max(w.most, n); if (n > STAGE.most) w.over++
+        w.held = Math.max(w.held, w.s.st.on.filter((o: { s: ActState }) => !o.s.left).length)
       }
     })
-    then('除了一定要看到的，任何時刻不超過三個；超過的不到百分之一的時間', (w) => { expect(w.sure).toBeGreaterThan(100); expect(w.most).toBeLessThanOrEqual(STAGE.most + 2); expect(w.over / w.ticks).toBeLessThan(0.01) })
+    then('正在演的任何時刻都不超過三個', (w) => { expect(w.sure).toBeGreaterThan(30); expect(w.lost).toBeGreaterThan(200); expect(w.held).toBe(STAGE.most) })
+    and('讓位的人收回來不到一秒，看得到第四個人的時間不到百分之六', (w) => { expect(w.most).toBeLessThanOrEqual(STAGE.most + 2); expect(w.over / w.ticks).toBeLessThan(0.06) })
     and('一直有人在等著演，也不會停下來沒人演', (w) => { expect(w.begun.length).toBeGreaterThan(3600 / STAGE.gap * 0.8) })
   })
 })

@@ -11,9 +11,11 @@ export type ActState = { mood: ActMood | null; at: number; hold: number; size: n
   /** the pose cut into by another feeling, and since when: gone over from in CUT_S */
   from: ActPose; cutAt: number
   /** whether what they feel was a thing of its own as last heard (stepAct's `news`) */
-  news: boolean }
+  news: boolean
+  /** let go of (endAct): not held on any longer, though they feel it still */
+  left: boolean }
 export const restPose = (): ActPose => Object.fromEntries(ACT_CHANNELS.map((c) => [c, 0])) as ActPose
-export const newAct = (): ActState => ({ mood: null, at: 0, hold: 0, size: 1, want: null, last: {}, from: restPose(), cutAt: -1e9, news: false })
+export const newAct = (): ActState => ({ mood: null, at: 0, hold: 0, size: 1, want: null, last: {}, from: restPose(), cutAt: -1e9, news: false, left: false })
 
 /** how long one act takes to go over into another that cuts in (s) */
 export const CUT_S = 0.09
@@ -48,8 +50,8 @@ export function stepAct(s: ActState, want: ActMood | null, now: number, size = 1
     beginAct(s, want, now, size)
     return
   }
-  // (still at it: held on, a round at a time)
-  if (s.mood && want === s.mood) {
+  // (still at it: held on, a round at a time; not once it's been let go of (endAct): given its next round the very next frame, it went on as before)
+  if (s.mood && want === s.mood && !s.left) {
     const [, most] = holdOf(s.mood), held = now - s.at - inS(s.mood)
     if (held > s.hold - 0.05 && s.hold + 1e-6 < most) s.hold = Math.min(most, s.hold + MOOD_ACTS[s.mood].loop.s)
   }
@@ -62,11 +64,13 @@ export function beginAct(s: ActState, mood: ActMood, now: number, size = 1) {
   s.at = now
   s.hold = holdOf(mood)[0]
   s.size = size
+  s.left = false
   s.last[mood] = now
 }
-/** let go now, whatever's left of it (they've gone off to do something that wants all of them) */
+/** let go now, whatever's left of it (they've gone off to do something that wants all of them; another's matters more just now, moodStage) */
 export function endAct(s: ActState, now: number) {
   if (!s.mood) return
+  s.left = true
   const i = inS(s.mood)
   s.hold = Math.min(s.hold, Math.max(0, now - s.at - i))
 }
