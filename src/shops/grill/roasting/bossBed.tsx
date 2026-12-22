@@ -322,8 +322,9 @@ const CAT_STEP = 0.05, CAT_FINE = 4
  * bar's units): facing the bench across the aisle as he turned, his hands drawn in before him (0.58 before his middle) reached its arm, 0.48 off */
 const CORNER_CUT = 0.175
 /** (item 1811) where he stands in the stock room for a new candle: how far in from its doorway's wall, at its doorway's middle (the bar's units): square to the
- * supplies' stack in its near corner (its front 0.87 in, his reach 0.31), 0.48 along from the stock keeper at his own place */
-const STORE_IN = 0.42
+ * spares' shelf on the water bottles' rack in its near corner (item 1820: its front 0.89 in, as high as his chin; 0.42 in for the supplies' stack that
+ * stood there), 0.48 along from the stock keeper at his own place */
+const STORE_IN = 0.5
 /** (item 1646) on from the aisle in to the door's way, how far his way's kept off the shoe cupboard as it's measured (the bar's units; aisle's
  * measureWall under its top, BOSS_WALL's: its doors shut; his way round it as asked and 0.002 more round a corner 0.234 out of the doorway's middle
  * toward the north wall, 0.052 toward the street, its doors' faces 0.24 and their end 0.051 as tests/e2e/_dump1646.mjs has them): straight on from

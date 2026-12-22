@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { seatFor, type CounterSeat } from '@/game/staff/counterCrew'
-import { BAG_GRIP, BAG_S, HAND_GAP, TAKE_S, alongWay, bagFrom, bagPose, bagReady, bagStep, carriedAt, newBagClock, newBagPose, reaches, TAKE_AT, takeWay, turnTo, type BagClock, type BagPose, type Giver, type Pt } from '@/game/guests/bagGive'
+import { BAG_GRIP, BAG_S, HAND_GAP, STAND_PUT_S, TAKE_S, alongWay, bagFrom, bagPose, bagReady, bagStep, carriedAt, newBagClock, newBagPose, reaches, standPutK, standPutLift, TAKE_AT, takeWay, turnTo, type BagClock, type BagPose, type Giver, type Pt } from '@/game/guests/bagGive'
 
 // 收銀台的座標（x 沿櫃台、y 高出檯面、z 朝坐著的人），2026-12-10 從遊戲裡量的
 const ME: Record<CounterSeat, Giver> = { chair: { seat: 'chair', x: 0.02, z: 0.76, faces: Math.PI, rest: [0.14, 0.265, 0.45] }, stool: { seat: 'stool', x: -0.47, z: 0.705, faces: 2.862, rest: [-0.345, 0.135, 0.425] } }
@@ -108,6 +108,32 @@ feature('外帶袋從櫃台沒有隔板的那一端遞給客人（第 1409 項�
       expect(turnTo(ME.stool, -0.251, 1.177)).toBeGreaterThan(Math.PI)
       expect(turnTo(ME.chair, -0.449, 1.255)).toBeGreaterThan(Math.PI / 2)
       expect(turnTo(ME.chair, 0.05, 0.4)).toBeLessThan(0)
+    })
+  })
+  // (item 1780's close-up, 12-22: setting a bag down on the takeaway stand, it stayed in the server's hands all its 0.45 s, then was on the
+  // stand 56 cm off at a jump)
+  scenario('外場把紙袋放上外帶架：從手上一路移到架上那一格，不會一下跳過去', ({ given, then, and }) => {
+    const steps: { k: number; lift: number }[] = []
+    given('放下的那 0.45 秒，每 1/60 秒看一次', () => {
+      for (let i = 0; i * (1 / 60) < STAND_PUT_S; i++) steps.push({ k: standPutK(i / 60), lift: standPutLift(i / 60) })
+      steps.push({ k: standPutK(STAND_PUT_S), lift: standPutLift(STAND_PUT_S) })
+    })
+    then('一開始在手上，放完剛好在架上的那一格', () => {
+      expect(steps[0].k).toBe(0)
+      expect(steps[0].lift).toBe(0)
+      expect(steps.at(-1)!.k).toBe(1)
+      expect(steps.at(-1)!.lift).toBeCloseTo(0, 6)
+    })
+    and('一路往架上去、不倒退，56 公分的路一格最多走 4 公分', () => {
+      for (let i = 1; i < steps.length; i++) {
+        expect(steps[i].k).toBeGreaterThanOrEqual(steps[i - 1].k)
+        expect((steps[i].k - steps[i - 1].k) * 0.56).toBeLessThan(0.04)
+      }
+    })
+    and('中間稍微提起、越過架子的邊，最多 4 公分', () => {
+      const most = Math.max(...steps.map((s) => s.lift))
+      expect(most).toBeGreaterThan(0.02)
+      expect(most).toBeLessThanOrEqual(0.04 + 1e-9)
     })
   })
 })

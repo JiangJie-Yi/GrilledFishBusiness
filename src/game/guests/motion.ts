@@ -13,6 +13,8 @@ import { keep } from '@/game/system/hotKeep'
 
 /** a place, the figure's frame (a THREE.Vector3 is one) */
 export type P = { x: number; y: number; z: number }
+/** the actions as they're played: as they're made (data/motions), but for any changed in developer mode's motion editor (item 1828, setClip) */
+export const CLIPS: Record<MotionId, Motion> = { ...MOTIONS }
 
 /** a hand's part of the mix: what's laid over the hand's own place and turns, each as a share kept of its own (`keep`, 1: none) and the
  * actions' weighed in (`x`, `y`, `z`; `turn`, `roll`), lower orders first: lerping from theirs to one action's and on to the next's */
@@ -106,7 +108,7 @@ const layHand = (m: Motion, key: 'right' | 'left', h: HandMix, k: number, w: num
  * so. Its face over the mix's while it's mostly in */
 export function addClip(mix: Mix, id: MotionId, k: number, w: number, mirror = false, to: Vec3 | null = null): Mix {
   if (!(w > 0)) return mix
-  const m: Motion = MOTIONS[id]
+  const m: Motion = CLIPS[id]
   const s = mirror ? -1 : 1
   let v = sampleAt(m, 'lean', k)
   if (v === v) mix.lean += v * w
@@ -158,7 +160,12 @@ const maskFor = (m: Motion) => {
   }
   return mask
 }
-const MASKS = Object.fromEntries(MOTION_IDS.map((id) => [id, maskFor(MOTIONS[id])])) as Record<MotionId, number>
+const MASKS = Object.fromEntries(MOTION_IDS.map((id) => [id, maskFor(CLIPS[id])])) as Record<MotionId, number>
+/** (item 1828) an action played as `clip` from now on (null: as it's made), what it takes of them worked out again */
+export function setClip(id: MotionId, clip: Motion | null): void {
+  CLIPS[id] = clip ?? MOTIONS[id]
+  MASKS[id] = maskFor(CLIPS[id])
+}
 const swap = (mask: number) => (mask & BODY) | (mask & RIGHT ? LEFT : 0) | (mask & LEFT ? RIGHT : 0)
 /** what an action takes (its hands, the body and head), mirrored or not: RIGHT 1, LEFT 2, BODY 4 */
 export const needsOf = (id: MotionId, mirror = false) => (mirror ? swap(MASKS[id]) : MASKS[id])
@@ -172,10 +179,10 @@ export type Play = { id: MotionId; from: number; mirror: boolean; cut: number; t
 export const CUT_MS = 400
 
 /** a play's share of its time at `now` */
-export const playK = (p: Play, now: number) => (now - p.from) / MOTIONS[p.id].ms
+export const playK = (p: Play, now: number) => (now - p.from) / CLIPS[p.id].ms
 /** how much of a play shows at `now`: its own in and out; cut short, out over CUT_MS from then */
 export function playWeight(p: Play, now: number): number {
-  let w = weightAt(MOTIONS[p.id], playK(p, now))
+  let w = weightAt(CLIPS[p.id], playK(p, now))
   if (p.took) w *= ease(Math.min(1, Math.max(0, (now - p.from) / CUT_MS)))
   return p.cut < 0 ? w : w * ease(Math.min(1, Math.max(0, 1 - (now - p.cut) / CUT_MS)))
 }
@@ -188,7 +195,7 @@ export type Free = { right: boolean; left: boolean; sat: boolean; eating: boolea
  * not while they eat unless it may be, not again while it's going, its hands free of what they're doing and nothing it needs had by an
  * action of the same or a higher order; with the other hand if it may, the one it's keyed for busy */
 export function startOf(id: MotionId, free: Free, plays: readonly Play[], now: number): 0 | 1 | null {
-  const m: Motion = MOTIONS[id]
+  const m: Motion = CLIPS[id]
   if (m.where === 'sat' && !free.sat) return null
   if (free.eating && !m.eating) return null
   for (let i = 0; i < plays.length; i++) if (plays[i].id === id && plays[i].cut < 0 && going(plays[i], now)) return null
@@ -200,7 +207,7 @@ export function startOf(id: MotionId, free: Free, plays: readonly Play[], now: n
     let had = false
     for (let i = 0; i < plays.length; i++) {
       const p = plays[i]
-      if (going(p, now) && p.cut < 0 && needsOf(p.id, p.mirror) & need && MOTIONS[p.id].prio >= m.prio) had = true
+      if (going(p, now) && p.cut < 0 && needsOf(p.id, p.mirror) & need && CLIPS[p.id].prio >= m.prio) had = true
     }
     if (!had) return side as 0 | 1
   }
@@ -230,7 +237,7 @@ export function mixPlays(plays: readonly Play[], now: number, mix: Mix): Mix {
   for (let prio = 0; prio <= 9; prio++) {
     for (let i = 0; i < plays.length; i++) {
       const p = plays[i]
-      if (MOTIONS[p.id].prio !== prio) continue
+      if (CLIPS[p.id].prio !== prio) continue
       const w = playWeight(p, now)
       if (w > 0) addClip(mix, p.id, playK(p, now), w, p.mirror, p.to)
     }
@@ -258,7 +265,7 @@ export function askMotion(who: number, id: MotionId, at: number, within = 1500):
  * walked to the toilet, tests/e2e/_motions1529), one not done eating when their food's come (a look over the bar for it, it before them) */
 export function letGo(plays: Play[], free: Free, now: number): void {
   for (let i = 0; i < plays.length; i++) {
-    const p = plays[i], m: Motion = MOTIONS[p.id]
+    const p = plays[i], m: Motion = CLIPS[p.id]
     if (p.cut < 0 && going(p, now) && ((m.where === 'sat' && !free.sat) || (free.eating && !m.eating))) p.cut = now
   }
 }

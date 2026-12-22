@@ -1,0 +1,72 @@
+/* ---- developer mode's motion editor (editor/MotionEditor.tsx, item 1828): along the foot of the screen between the two panels, in their grey. The
+   motions down its left, their curves in the middle (each group in the colour of the dot it's taken hold of by on the figure), the point
+   picked at its right */
+.mo-dock {
+  position: fixed; left: 386px; right: 388px; bottom: 14px; z-index: 9998; height: 396px; max-height: calc(100vh - 120px); display: flex; flex-direction: column; overflow: hidden;
+  background: #303030; color: #d6d6d6; border: 1px solid #1c1c1c; border-radius: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  font: 12px/1.35 "Inter", "Segoe UI", "Noto Sans TC", sans-serif; user-select: none;
+}
+body.be-tool .mo-dock { left: calc(var(--bt-left) + 12px); right: calc(var(--bt-right) + 386px); bottom: calc(var(--bt-foot) + 12px); }
+.mo-dock button { font: inherit; white-space: nowrap; cursor: pointer; }
+.mo-dock button:disabled { cursor: default; }
+.mo-dock button:focus-visible, .mo-dock input:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.mo-head { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; background: #262626; border-bottom: 1px solid #1a1a1a; white-space: nowrap; }
+.mo-head b { margin-right: 4px; color: #f0f0f0; font-size: 13px; font-weight: 600; }
+.mo-gap { flex: 1; }
+.mo-play { display: grid; place-items: center; width: 30px; height: 26px; flex: none; padding: 0; border: 0; border-radius: 5px; background: #e8a33d; color: #1d1d1d; }
+.mo-play:hover { background: #f2b557; }
+.mo-rates { display: flex; flex: none; border-radius: 5px; overflow: hidden; }
+.mo-rates button { height: 26px; min-width: 28px; padding: 0 7px; border: 0; background: #3c3c3c; color: #cfcfcf; }
+.mo-rates button:hover { background: #4a4a4a; }
+.mo-rates button.is-on { background: #5d5d5d; color: #fff; }
+.mo-long { display: flex; align-items: center; gap: 6px; color: #a8a8a8; }
+.mo-long input { width: 52px; height: 24px; padding: 0 4px 0 7px; border: 1px solid #1c1c1c; border-radius: 4px; background: #232323; color: #f0f0f0; font: inherit; font-variant-numeric: tabular-nums; }
+.mo-body { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 92px minmax(0, 1fr) 158px; }
+.mo-list { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #555 transparent; padding: 0 6px 8px; background: #282828; border-right: 1px solid #1c1c1c; }
+.mo-list h4 { position: sticky; top: 0; margin: 0 -6px; padding: 9px 12px 5px; background: #282828; color: #9c9c9c; font-size: 11px; font-weight: 600; line-height: 1; }
+.mo-list button { position: relative; display: block; width: 100%; height: 25px; padding: 0 12px 0 6px; border: 0; border-radius: 4px; background: none; color: #d0d0d0; text-align: left; }
+.mo-list button:hover { background: #393939; }
+.mo-list button.is-on { background: #e8a33d; color: #1d1d1d; }
+/* (changed from the shop's own) */
+.mo-list button.is-changed::after { content: ''; position: absolute; right: 4px; top: 10px; width: 5px; height: 5px; border-radius: 50%; background: #e8a33d; }
+.mo-list button.is-on.is-changed::after { background: #1d1d1d; }
+.mo-sheet { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.mo-ruler { flex: none; display: grid; grid-template-columns: 76px minmax(0, 1fr); height: 24px; padding-right: 16px; background: #2b2b2b; border-bottom: 1px solid #1c1c1c; }
+.mo-ruler > div { position: relative; cursor: ew-resize; }
+.mo-ruler span { position: absolute; top: 5px; color: #9c9c9c; font-size: 11px; font-variant-numeric: tabular-nums; transform: translateX(-50%); pointer-events: none; }
+.mo-ruler span:first-child { transform: none; }
+.mo-rows { position: relative; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-right: 16px; }
+.mo-group { padding: 3px 0 5px; border-bottom: 1px solid #262626; }
+.mo-group h4 { margin: 0; padding: 3px 0 2px 10px; color: var(--hold); font-size: 11px; font-weight: 600; line-height: 1.2; }
+.mo-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; }
+.mo-name { align-self: stretch; min-width: 0; padding: 0 6px 0 10px; border: 0; background: none; color: #d2d2d2; text-align: left; }
+.mo-name:hover { color: #fff; }
+.mo-row.is-bare .mo-name { color: #858585; font-size: 11px; line-height: 1; }
+.mo-lane { position: relative; cursor: copy; }
+.mo-row:hover .mo-lane { background: rgb(255 255 255 / 0.045); }
+.mo-lane svg { display: block; width: 100%; height: 100%; fill: none; pointer-events: none; }
+.mo-lane path { stroke-width: 1.4; vector-effect: non-scaling-stroke; opacity: 0.85; }
+.mo-lane .mo-zero { stroke: #454545; stroke-width: 1; opacity: 1; }
+/* (a point: small to see by, a good deal bigger to take hold of) */
+.mo-lane .mo-key { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border: 0; background: none; cursor: move; }
+.mo-key::before { content: ''; position: absolute; inset: 5px; border-radius: 2px; background: currentColor; transform: rotate(45deg); }
+.mo-key:hover::before { inset: 4px; }
+.mo-key.is-on::before { inset: 4px; background: #fff; box-shadow: 0 0 0 2px currentColor; }
+/* (the playhead over every lane, as long as the lanes are) */
+.mo-lanes { position: relative; }
+.mo-heads { position: absolute; left: 76px; right: 0; top: 0; bottom: 0; pointer-events: none; }
+.mo-heads i { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: #fff; opacity: 0.75; }
+.mo-key-card { display: flex; flex-direction: column; gap: 9px; padding: 11px 12px; border-left: 1px solid #1c1c1c; }
+.mo-key-card h4 { display: flex; justify-content: space-between; gap: 8px; margin: 0; color: #f0f0f0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.mo-key-card h4 span { color: #e8a33d; font-weight: 500; font-variant-numeric: tabular-nums; }
+.mo-key-card input[type='range'] { width: 100%; margin: 2px 0; accent-color: #e8a33d; }
+.mo-key-card p { margin: 4px 0 -3px; color: #a8a8a8; }
+.mo-key-card .mo-how { margin: 0; color: #b6b6b6; line-height: 1.65; }
+.mo-key-card em { color: #e8a33d; font-style: normal; }
+.mo-key-card > .char-btn { justify-content: center; margin-top: auto; }
+.mo-eases { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.mo-eases button { aspect-ratio: 1; padding: 2px; border: 0; border-radius: 4px; background: #3c3c3c; color: #d0d0d0; }
+.mo-eases button:hover { background: #4a4a4a; }
+.mo-eases button.is-on { background: #e8a33d; color: #1d1d1d; }
+.mo-eases svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+@media (max-width: 1500px) { .mo-body { grid-template-columns: 84px minmax(0, 1fr) 146px; } .mo-long { display: none; } }

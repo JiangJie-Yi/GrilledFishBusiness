@@ -37,6 +37,22 @@ export function canopyScale(open: number, out: THREE.Vector3, bloom = 0, flutter
   return out.set(across, up, across)
 }
 
+/** (item 1821) the umbrellas up this moment, for the rain before the shop to end on and run off their rims (guestbar/doorRain): where each one's
+ * tip is, how far its rim's out and down from it, all the world's, told each frame it's drawn up (`at`, ms); how wet it is (doorRain's); by
+ * what its canopy hangs from (`on`) */
+export type KasaUp = { on: THREE.Object3D; x: number; y: number; z: number; r: number; drop: number; at: number; wet: number }
+export const KASAS_UP: KasaUp[] = []
+/** one of them, by what its canopy hangs from (its tip, the canopy's own scale on it), as it was drawn the frame before */
+export function kasaUp(on: THREE.Object3D) {
+  const e = on.matrixWorld.elements
+  let k: KasaUp | undefined
+  for (let i = 0; i < KASAS_UP.length && !k; i++) if (KASAS_UP[i].on === on) k = KASAS_UP[i]
+  if (!k) KASAS_UP.push((k = { on, x: 0, y: 0, z: 0, r: 0, drop: 0, at: 0, wet: 0 }))
+  k.x = e[12]; k.y = e[13]; k.z = e[14]
+  k.r = OPEN_R * Math.hypot(e[0], e[1], e[2]); k.drop = OPEN_DROP * Math.hypot(e[4], e[5], e[6])
+  k.at = performance.now()
+}
+
 /** a customer's rain things this frame, for their figure: the umbrella (its colour, -1 none in hand), its pose (game/rainGear), where its
  * grip goes in the stand (the world's) when it's being put in or taken out; the raincoat (its colour, -1 none), whether it's on, the hands
  * at it; the folded coat: 0 none, 1 between the hands, 2 in the left hand (by the stool while they sit) */

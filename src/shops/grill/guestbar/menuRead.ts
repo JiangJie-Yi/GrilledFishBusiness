@@ -18,7 +18,7 @@ import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import { GAZE, SHOP } from '@/game/world/shopState'
 import { DOOR_STOPS } from '@/game/world/doorGround'
-import { BOARD_MOST, BOARD_MOST_RAIN, SPOT_LEFT, SPOT_MID, SPOT_RIGHT, boardChoice, boardEye, boardPull, boardSpot, boardStay, looksAtBoard,
+import { BOARD_MOST, SPOT_LEFT, SPOT_MID, SPOT_RIGHT, boardChoice, boardEye, boardMost, boardPull, boardSpot, boardStay, looksAtBoard,
   readLength, turnLeast, type BoardAsk, type OrderStage } from '@/game/guests/menuRead'
 import { DOOR_LANE, FIGURES, SHOP_MENU, TAKEOUT_STAND, doorAt, type Counter, type FrontDish } from '@/shops/grill/bar'
 import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
@@ -472,7 +472,7 @@ export function boardWait(v: BoardWaiter, all: ReadonlyMap<number, BoardWaiter>,
     for (const x of BOARD_READ.readers.values()) if (x.stage !== 'back' && x.stage !== 'settle' && x.stage !== 'go') { readers++; TAKEN[x.spot] = true }
     for (let i = 0; i < 3; i++) DIST[i] = v.pos.distanceTo(SLATE.spots[i])
     // (the walk to the place they'd take: the middle if nobody's there, else the nearer side; with none free, the nearest, for their glance)
-    const most = RAIN_NOW.k > 0.15 ? BOARD_MOST_RAIN : BOARD_MOST, at = boardSpot(TAKEN, DIST, most)
+    const most = boardMost(RAIN_NOW.k), at = boardSpot(TAKEN, DIST, most)
     const spot = at >= 0 ? DIST[at] : Math.min(DIST[0], DIST[1], DIST[2])
     ASK.least = least; ASK.there = spot / walk + NOTICE_S + 2 * TURN_S; ASK.back = spot / walk + TURN_S
     ASK.rider = v.rider; ASK.angry = v.order.gone; ASK.hurry = SHOP.hurry || SHOP.closing

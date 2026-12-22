@@ -9,7 +9,8 @@
 // about its tip, not by its ribs swinging out from the rod as a customer's does (rainGear3D's canopyScale): its rod's beside the head, and a
 // canopy part open hangs its rim down round the rod, through the head; grown about its tip it's the open canopy's own cone at every size, over
 // the head. Leant back as they stoop, by most of the stoop (kept off what's before them), and further back, drawn in a little, while a hand's
-// held up over the head (the dumpster's lid lifted over it). The rain things' own shapes and materials (rainGear3D: useKasa, rainMats, warmed
+// held up over the head (the dumpster's lid lifted over it); and back off a tall thing they come up to (the stone lantern: game/staff/rainTrip's
+// AWAY), as far as leaves it room to be all the way open. The rain things' own shapes and materials (rainGear3D: useKasa, rainMats, warmed
 // as the page loads), plain meshes casting no shadow as a customer's umbrella's are: no program of their own. Faded with the figure as a
 // customer's is (item 1764's review), through its own copies of those materials (rainGear3D's gearFader, warmed as the page loads too): the
 // stock keeper's walk home at closing fades out along the front, in the rain. On them only while it's in hand (item 1764's second review): put
@@ -19,11 +20,11 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
-import { GEAR_SHOWN, OPEN_DROP, OPEN_R, ROD_TIP, gearFader, rainMats, useKasa } from './rainGear3D'
+import { GEAR_SHOWN, OPEN_DROP, OPEN_R, ROD_TIP, gearFader, kasaUp, rainMats, useKasa } from './rainGear3D'
 import { UMB_COLOURS } from '@/game/guests/rainGear'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { tick } from '@/scene/kit/speed'
-import { OUT_RAIN, brollyStep, newBrolly, roomAt, type Brolly, type BrollyAt, type PropBox } from '@/game/staff/rainTrip'
+import { AWAY, OUT_RAIN, awayStep, brollyStep, newBrolly, openAt, roomAt, type Brolly, type BrollyAt, type PropBox } from '@/game/staff/rainTrip'
 
 /**
  * Where it rests in the figures' own frame (boss.py's base shape, every one of them alike: the head's crown at 1.06, its sides ±0.27, the ears
@@ -66,8 +67,18 @@ export type Carrier = {
 }
 
 const INV = new THREE.Matrix4(), FINV = new THREE.Matrix4(), M = new THREE.Matrix4(), F = new THREE.Matrix4(), C = new THREE.Matrix4()
-const AT = new THREE.Vector3(), TIP = new THREE.Vector3(), HAND = new THREE.Vector3(), V = new THREE.Vector3()
+const AT = new THREE.Vector3(), TIP = new THREE.Vector3(), HAND = new THREE.Vector3(), V = new THREE.Vector3(), LEANT = new THREE.Euler()
 const NONE: readonly PropBox[] = []
+/** (scratch) the room there'd be at each of AWAY's steps back */
+const ROOMS = new Float64Array(AWAY.steps + 1)
+/** the room round its canopy leant `back` (as roomAt has it): its tip's place as it'll be drawn (the rod's tip, up its lean from the grip: worked
+ * out from the frame here, F and INV, not read off its pivot, kept as it was while it's away), how far its rim reaches all the way open and how
+ * low it comes */
+function roomLeant(anchor: THREE.Object3D, back: number, props: readonly PropBox[]) {
+  TIP.set(0, ROD_TIP, 0).applyEuler(LEANT.set(-back, 0, SHOULDER.out)).multiply(anchor.scale).add(anchor.position).applyMatrix4(F).applyMatrix4(INV)
+  const reach = RIM * Math.cos(Math.max(0, RIM_DOWN - Math.hypot(back, SHOULDER.out))) * SHOULDER.size
+  return roomAt(TIP.x, TIP.z, TIP.y - RIM * SHOULDER.size, TIP.y, reach, props)
+}
 /** (scratch: one mesh's bands as they're measured, measureProps) */
 const BANDS = new Map<number, PropBox>()
 /** (in development, for the probes: every one, in hand or not (`__brollies`): its group, in whose userData its state (`brolly`), the part it's on
@@ -78,7 +89,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, 
 const shown = (o: THREE.Object3D) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false; return true }
 /** none in hand: put back, and nothing of it on them */
 function putAway(follow: THREE.Object3D, b: Brolly) {
-  b.held = false; b.open = 0; b.wet = 0; b.back = 0
+  b.held = false; b.open = 0; b.wet = 0; b.back = 0; b.away = 0
   if (follow.parent) follow.removeFromParent()
   follow.visible = false
 }
@@ -137,7 +148,7 @@ export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carri
     const b = newBrolly()
     // (for the probes: how it is, as it goes (game/staff/rainTrip's Brolly), where they are, and how far open the room round it lets it be)
     // (what each frame's step is told, the one kept and filled in, not a new one a frame)
-    const at: BrollyAt = { x: 0, y: 0, z: 0, rain: 0, room: 1, overhead: false }
+    const at: BrollyAt = { x: 0, y: 0, z: 0, rain: 0, room: 1, overhead: false, away: 0 }
     if (import.meta.env.DEV) { follow.userData.brolly = b; follow.userData.at = at }
     return { follow, anchor, tilt, pivot, rod, canopy, rodMat: m.rod, canopyMat: m.canopy[COLOUR], fader: gearFader(), b, at, props: [] as PropBox[] }
   }, [kasa])
@@ -185,22 +196,23 @@ export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carri
       }
     }
     // (at the grip, its size the world's whatever the frame it's in: the bar's units' umbrella SHOULDER.size big, the body's squash undone)
-    const back = Math.min(BACK_MOST, SHOULDER.back + Math.max(LEVEL * Math.max(0, lean), b.back * (BACK_MOST - SHOULDER.back)))
+    const up = SHOULDER.back + Math.max(LEVEL * Math.max(0, lean), b.back * (BACK_MOST - SHOULDER.back)), back = Math.min(BACK_MOST, up + b.away * AWAY.most)
     const g = SHOULDER.grip, k = SHOULDER.size * norm3(door.matrixWorld.elements, 0)
     anchor.position.set(g[0] - (base ? base[0] : 0), g[1] - by, g[2] - (base ? base[2] : 0))
     anchor.scale.set(k / norm3(e, 0), k / ys, k / norm3(e, 8))
     tilt.rotation.set(-back, 0, SHOULDER.out)
-    // (the room round its canopy: its tip's place as it'll be drawn (the rod's tip, up its lean from the grip: worked out from the frame here,
-    // not read off its pivot, kept as it was while it's away), how far its rim reaches all the way open and how low it comes)
-    let room = 1
+    // (the room round its canopy as it's leant; and out in the rain, how far back off a tall thing before them leaves it more: AWAY)
+    let room = 1, away = 0
     if (b.held || AT.z > 0) {
       if (b.held && now - measured.current > PROPS_MS) { measured.current = now; measureProps(door, INV, u.props) }
-      TIP.set(0, ROD_TIP, 0).applyEuler(tilt.rotation).multiply(anchor.scale).add(anchor.position).applyMatrix4(F).applyMatrix4(INV)
-      const reach = RIM * Math.cos(Math.max(0, RIM_DOWN - Math.hypot(back, SHOULDER.out))) * SHOULDER.size
-      room = roomAt(TIP.x, TIP.z, TIP.y - RIM * SHOULDER.size, TIP.y, reach, b.held ? u.props : NONE)
+      room = roomLeant(anchor, back, b.held ? u.props : NONE)
+      if (b.held && openAt(AT.x, AT.z) >= 1) {
+        for (let i = 0; i <= AWAY.steps; i++) ROOMS[i] = roomLeant(anchor, Math.min(BACK_MOST, up + (i / AWAY.steps) * AWAY.most), u.props)
+        away = awayStep(ROOMS) / AWAY.steps
+      }
     }
     const was = b.held
-    at.x = AT.x; at.y = AT.y; at.z = AT.z; at.rain = OUT_RAIN.k; at.room = room; at.overhead = overhead
+    at.x = AT.x; at.y = AT.y; at.z = AT.z; at.rain = OUT_RAIN.k; at.room = room; at.overhead = overhead; at.away = away
     brollyStep(b, at, dt)
     if (import.meta.env.DEV) { follow.userData.room = room; follow.userData.part = p }
     // (taken up: the tall things' places measured afresh for this time out)
@@ -220,6 +232,7 @@ export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carri
       if (u.canopy.material !== cm) u.canopy.material = cm
     }
     pivot.scale.setScalar(FURLED + (1 - FURLED) * b.open)
+    if (follow.visible && b.open > 0.5) kasaUp(pivot)
   })
   return null
 })

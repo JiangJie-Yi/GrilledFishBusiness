@@ -4,8 +4,8 @@ import { COAT_HANG_S, COAT_TAKE_S, HOOK_SLOTS, coatHangBeat, coatTakeBeat, gearO
 import type { GuestKind } from '@/data/guests'
 
 const ids = Array.from({ length: 600 }, (_, i) => i + 1)
-const share = (kind: GuestKind, typhoon = false) => {
-  const g = ids.map((id) => gearOf(id, 1, false, kind, typhoon)).filter((x) => x)
+const share = (kind: GuestKind, typhoon = false, rain = 1) => {
+  const g = ids.map((id) => gearOf(id, rain, false, kind, typhoon)).filter((x) => x)
   return g.filter((x) => x === 'coat').length / g.length
 }
 const keys = ['collar', 'spread', 'held', 'shake', 'turn', 'reach', 'lift'] as const
@@ -33,6 +33,19 @@ feature('穿雨衣的客人，在玄關脫下、抖一抖、掛起來（第 1688
       for (const k of ['salaryman', 'officeLady', 'yukataLady', 'taxiDriver'] as const) expect(share(k), k).toBeLessThan(0.15)
     })
     and('提公事包的照樣撐傘', () => { for (const id of ids) expect(gearOf(id, 1, true, 'constructionWorker')).not.toBe('coat') })
+  })
+
+  // (item 1823, the owner's 「然後記得以及會穿雨衣」: about one in five of the usual customers whatever the rain, before)
+  scenario('雨越大，穿雨衣的客人越多：毛毛雨約一成五，豪雨約四成五', ({ given, then, and }) => {
+    given('一般客人（家庭主婦）在每一種雨量下', (w) => { w.at = [0.1, 0.3, 0.5, 0.7, 1].map((k) => share('housewife', false, k)) })
+    then('10% 的毛毛雨約 15%', (w) => { const a = w.at as number[]; expect(a[0]).toBeGreaterThan(0.11); expect(a[0]).toBeLessThan(0.19) })
+    and('100% 的豪雨約 45%', (w) => { const a = w.at as number[]; expect(a[4]).toBeGreaterThan(0.41); expect(a[4]).toBeLessThan(0.49) })
+    and('雨量每高一級，比例都更高', (w) => { const a = w.at as number[]; for (let i = 1; i < a.length; i++) expect(a[i]).toBeGreaterThan(a[i - 1]) })
+    and('同一個人雨小時就穿雨衣的，雨大時一定也穿', () => { for (const id of ids) if (gearOf(id, 0.2, false, 'housewife') === 'coat') expect(gearOf(id, 0.9, false, 'housewife')).toBe('coat') })
+    and('騎機車來的、工地師傅、魚市場的人、小孩：雨大雨小一樣（身上本來就帶著）', () => {
+      for (const k of ['uncle', 'collegeStudent', 'constructionWorker', 'marketWorker', 'kid'] as const) expect(share(k, false, 0.1), k).toBe(share(k))
+    })
+    and('提公事包的，豪雨也撐傘', () => { for (const id of ids) expect(gearOf(id, 1, true, 'housewife')).toBe('umbrella') })
   })
 
   scenario('颱風天穿雨衣的更多，沒有人什麼都沒帶', ({ then, and }) => {

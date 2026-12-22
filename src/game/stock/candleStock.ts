@@ -29,6 +29,10 @@ export const CANDLE_LOW = 2
 export const inBox = (n: number) => (n <= 0 ? 0 : ((Math.floor(n) - 1) % BOX_MATCHES) + 1)
 /** of `n` matches all told, how many unopened boxes there are besides the lantern's */
 export const boxesLeft = (n: number) => (n <= 0 ? 0 : Math.floor((Math.floor(n) - 1) / BOX_MATCHES))
+/** (item 1820) of `n` spare candles, how many stand loose in the open pack in the stock room, and how many packs are still shut beside it (the
+ * loose ones used up, the next pack's opened) */
+export const looseCandles = (n: number) => (n <= 0 ? 0 : ((Math.floor(n) - 1) % CANDLE_PACK.candles) + 1)
+export const shutPacks = (n: number) => (n <= 0 ? 0 : Math.floor((Math.floor(n) - 1) / CANDLE_PACK.candles))
 /** packs of candles bought in: how many candles, what they cost */
 export const candleOrder = (packs: number) => ({ n: packs * CANDLE_PACK.candles, cost: packs * CANDLE_PACK.cost })
 /** packs of matches bought in: how many matches (whole boxes), what they cost */

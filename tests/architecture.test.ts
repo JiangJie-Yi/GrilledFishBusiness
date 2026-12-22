@@ -70,4 +70,13 @@ describe('architecture', () => {
       if (light) expect(HUNG[f.path], `${f.path}: ${light[0]}`).toBeDefined()
     }
   })
+  // (item 1792: what's given in `args` makes a thing anew each time it changes, and a light made anew is on the shop's own layer only: the washroom
+  // mirrors' pictures and the room upstairs were drawn with a light fewer until it was next put on theirs, and every program of theirs was made
+  // again: 13 of them, 1.9 s, as the sky turned to dusk with the eye at the men's mirror)
+  it('makes no light anew as what it is given changes: that goes in its own props, not in `args`', () => {
+    for (const f of all) for (const [tag] of f.text.matchAll(/<(?:point|spot|directional|hemisphere|ambient|rectArea)Light\b[\s\S]*?\/>/g)) {
+      const args = tag.match(/\bargs=\{\[([^\]]*)\]\}/)
+      if (args) expect(args[1], `${f.path}: ${tag.slice(0, 90)}`).toMatch(/^(?:\s*(?:'[^']*'|[\d.]+)\s*(?:,|$))*$/)
+    }
+  })
 })

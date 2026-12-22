@@ -24,6 +24,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { skyAt } from '@/game/world/clock'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { windowSlant } from '@/shops/grill/guestbar/windNow'
+import { rainPane } from '@/scene/effects/rainGlsl'
 import { makeLaneView, pageSky } from '@/scene/props/alleyView'
 import { warmLater } from '@/scene/render/Prewarm'
 import { EARTH_Y } from '@/shops/grill/guestbar/fixedSizes'
@@ -86,8 +87,10 @@ const INNER_TOP = STORE.doorH - 0.001, INNER_IN = 0.125
  * plain kind: its top band darker where it's sewn over the rod; across its middle, where its two panels part, a white ring round 倉 (the
  * store), and under it in small spaced capitals STAFF ONLY; a white line along its hem; the cotton's weave. One picture over both panels.
  */
-/** (item 1810) the ink's colour (scene/render/inkHull's), for a flat thing's line drawn with it */
-const INK_LINE = '#3b2a20'
+/** (item 1810) the ink's colour, for a flat thing's line drawn with it: as it comes out on the screen. scene/render/inkHull's #3b2a20 is
+ * written out by its shader as it is, neither tone mapped nor made sRGB; given to a material of three's it came out four times as light, a
+ * brown edge round the window's black frame */
+const INK_LINE = '#0b0604'
 const storeNoren = (wide: number) => {
   // (as many pixels a metre as keep both its width and its length within 1024: a picture past that is halved as it's uploaded)
   const PX = Math.min(1024 / wide, 1024 / STORE_NOREN_L), W = Math.round(wide * PX), H = Math.round(STORE_NOREN_L * PX)
@@ -1029,9 +1032,9 @@ const NOREN_PUSH_AT = 0.53, NOREN_HANG = 0.22, NOREN_BEND = 0.12, NOREN_ROWS = 1
 // (its place on the wall: the old frame's, 0.76 by 0.36, its middle where it was; the frame now 0.62 by 0.4 (the toilets' 0.5 by 0.4, wide
 // enough for two panels), its top 0.22 under the wall's top)
 const WIN_W = 0.76, WIN_H = 0.36, WIN_AIR = 0.2
-/** (item 1810) the water bottles' rack's middle, this far along from the room's far end: over the milk crates, its ends clear of the drinks'
- * cartons and the tissues' stack */
-const RACK_IN = 1.708
+/** (item 1810) the water bottles' rack's middle, this far along from the room's far end: (item 1820) on the floor in the near corner, by the
+ * doorway they're carried in through, 1.6 cm off the room's end and 7.7 short of the beer crates */
+const RACK_IN = 2.232
 /** (item 1283) the draught through the room after the window: how quickly it follows the window (rad/s, eased both ways: a tenth of the way
  * in half a second, two thirds in two, nearly all in four); of the most it pushes the noren, how much it leans it all the while (the rest
  * the gusts'); each panel's spring in it (its stiffness and damping: a swing of about 1.7 s that goes a third past); the second panel's
@@ -1071,7 +1074,7 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     bar.name = 'StoreWinBar'
     const rim = new THREE.MeshToonMaterial({ color: '#2e1d12' })
     rim.name = 'StoreWinFrame'
-    const line = new THREE.MeshBasicMaterial({ color: INK_LINE })
+    const line = new THREE.MeshBasicMaterial({ color: INK_LINE, toneMapped: false })
     line.name = 'StoreWinLine'
     const plane = (w: number, h: number, px: number, py: number, pz: number, mat: THREE.Material) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
@@ -1121,11 +1124,9 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     OUT_MAT.uniforms.uCam.value.copy(v.worldToLocal(OUT_EYE.copy(camera.position)))
     OUTSIDE?.paint(pageSky())
     const c = getClock(), u = OUT_MAT.uniforms
-    u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
-    u.uRainSlant.value = windowSlant()
+    rainPane(u, rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute), windowSlant(), dt)
     // (item 1707: a lightning strike's flash on its sky)
     u.uFlash.value = FLASH_NOW.sky
-    u.uRainT.value += Math.min(dt, 0.1)
   })
   const says = () => ({ title: WIN_SAYS.title, hint: STORE_STATE.win ? WIN_SAYS.open : WIN_SAYS.shut })
   const hits = {

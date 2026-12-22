@@ -17,7 +17,6 @@ import {
 } from '@/game/world/tvWatch'
 import { ALONG, BAR_GATES, BENCH_PLACE, FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, KITCHEN_SLID, doorOf, gateOf, roomEnd } from '@/shops/grill/bar'
 import { BASES } from '@/shops/grill/edit'
-import { counterStand } from '@/shops/grill/roasting/crew'
 import { BOARD_COOK_AT, BOARD_COOK_YAW } from '@/shops/grill/roasting/kitchen'
 
 const at = (h: number, m = 0) => h * 60 + m
@@ -79,8 +78,10 @@ feature('一樓的電視開著：客人與閒下來的店員會抬頭看，看�
       expect(w.see(p, out).can).toBe(true)
     })
     and('砧板前的二廚看得到', (w) => { expect(w.see(BOARD_COOK_AT.clone().add(FIRE_SHIFT).add(KITCHEN_SLID), BOARD_COOK_YAW).can).toBe(true) })
-    and('坐在收銀台的收銀也看得到', (w) => { for (const s of ['chair', 'stool'] as const) expect(w.see(counterStand(s).add(KITCHEN_SLID), out).can).toBe(true) })
-    but('在儲藏室待命的倉儲隔著牆，不看', () => { expect(OUT_OF_SIGHT.has('stock')).toBe(true); expect(OUT_OF_SIGHT.size).toBe(1) })
+    // (the till's two seats: where they sat, their eyes and the way they faced in the game, measured on its night (_night1800.mjs's DIAG))
+    and('坐在收銀台凳子上的店長看得到（偏螢幕正面 69.5 度）', (w) => { expect(tvView(5.42, 1.45, -4.9, -149 / 57.3, w.tv, newView(), STAFF_TV.turn).can).toBe(true) })
+    but('坐在收銀台椅子上的收銀幾乎從螢幕側邊看過去（偏正面 82 度），看不到', (w) => { expect(tvView(6.26, 1.76, -5.42, -144 / 57.3, w.tv, newView(), STAFF_TV.turn).can).toBe(false) })
+    and('在儲藏室待命的倉儲隔著牆，不看', () => { expect(OUT_OF_SIGHT.has('stock')).toBe(true); expect(OUT_OF_SIGHT.size).toBe(1) })
     and('在玄關等外帶的客人就在電視底下，太陡、太斜，看不到', (w) => {
       const p = world(c0.at.clone().addScaledVector(c0.along, roomEnd(c0) + TAKEOUT_AT[0]).addScaledVector(c0.lay, TAKEOUT_AT[1]).setY(0))
       expect(w.see(p, Math.atan2(w.tv.x - p.x, w.tv.z - p.z)).can).toBe(false)
