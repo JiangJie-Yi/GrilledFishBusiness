@@ -1,6 +1,6 @@
 import { afterEach, expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ACT_CHANNELS, ACT_MOODS, EXAGGERATE, FACE_FORMS, MOOD_ACTS, type ActMood, type ActPose } from '@/data/moodActs'
+import { ACT_CHANNELS, ACT_MOODS, EXAGGERATE, FACE_FORMS, HEAD_BACK, MOOD_ACTS, type ActMood, type ActPose } from '@/data/moodActs'
 import { actS, beginAct, endAct, faceAt, holdOf, inS, newAct, outS, poseAt, restPose, stepAct } from '@/game/staff/moodAct'
 
 afterEach(() => { Object.assign(EXAGGERATE, { all: 1, face: 1, body: 1, tint: 1, hold: 1 }) })
@@ -118,11 +118,15 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
   })
 
   scenario('誇張程度只有一個數字：改 all，全店一起變大或變小', ({ given, when, then, and }) => {
-    const peak = (m: ActMood) => { const s = newAct(), p = restPose(); beginAct(s, m, 0); let up = 0; for (let t = 0; t < actS(s); t += 1 / 60) { poseAt(s, t, p); up = Math.max(up, Math.abs(p.up), Math.abs(p.sq), Math.abs(p.nod)) } return up }
+    const peak = (m: ActMood) => { const s = newAct(), p = restPose(); beginAct(s, m, 0); let up = 0; for (let t = 0; t < actS(s); t += 1 / 60) { poseAt(s, t, p); up = Math.max(up, Math.abs(p.up), Math.abs(p.sq), Math.abs(p.ry)) } return up }
     given('原本的幅度', (w) => { w.at1 = Object.fromEntries(ACT_MOODS.map((m) => [m, peak(m)])); w.hold1 = holdOf('joy')[0] })
     when('改成 1.3', () => { EXAGGERATE.all = 1.3 })
     then('每一種的動作都大三成', (w) => { for (const m of ACT_MOODS) expect(peak(m)).toBeCloseTo(w.at1[m] * 1.3, 5) })
     and('停住的時間不變（要更久另外改 hold）', (w) => { expect(holdOf('joy')[0]).toBe(w.hold1) })
+    and('頭往後仰有極限：開到兩倍，下巴也不會離開領口', () => {
+      EXAGGERATE.all = 2
+      for (const m of ACT_MOODS) for (const f of run(8, (t) => (t < 4 ? m : null))) expect(f.pose.nod).toBeGreaterThanOrEqual(-HEAD_BACK)
+    })
     and('改成 0 就跟沒有演一樣', () => { EXAGGERATE.all = 0; for (const m of ACT_MOODS) expect(peak(m)).toBe(0) })
   })
 

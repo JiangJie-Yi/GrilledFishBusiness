@@ -12,6 +12,8 @@
  */
 export const EXAGGERATE = { all: 1, face: 1, body: 1, tint: 1, hold: 1 }
 export type Exaggerated = Exclude<keyof typeof EXAGGERATE, 'all'>
+/** how far back a head's thrown at the most (radians), however big the rest is made: past it the chin's up off the collar, a gap under it */
+export const HEAD_BACK = 0.6
 /** one of them with the whole's over it (`hold` its own alone: bigger isn't longer) */
 export const far = (k: Exaggerated) => (k === 'hold' ? 1 : EXAGGERATE.all) * EXAGGERATE[k]
 

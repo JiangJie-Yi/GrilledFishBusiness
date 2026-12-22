@@ -3,7 +3,7 @@
  * what the figure's doing at any moment of it (data/moodActs has the acts themselves and how big they are). Everyone's: the owner, the staff,
  * the customers. Pure numbers; the figures lay them over what they're doing (scene/people/moodPose), nobody's work waits for them.
  */
-import { ACT_CHANNELS, far, MOOD_ACTS, type ActChannel, type ActFace, type ActMood, type ActPose, type Beat } from '@/data/moodActs'
+import { ACT_CHANNELS, far, HEAD_BACK, MOOD_ACTS, type ActChannel, type ActFace, type ActMood, type ActPose, type Beat } from '@/data/moodActs'
 
 /** one's acting, kept from frame to frame: what (none: nothing), since when (s), how long it's held (s), how big theirs is; what they feel as
  * last heard; when each was last acted out */
@@ -65,6 +65,9 @@ export function endAct(s: ActState, now: number) {
   s.hold = Math.min(s.hold, Math.max(0, now - s.at - i))
 }
 
+/** a head thrown back by `a` (radians), less and less of it the nearer it gets to as far as it goes: no gap over the collar */
+const NEAR = 0.1
+const thrown = (a: number) => (a < NEAR - HEAD_BACK ? -(HEAD_BACK - NEAR + NEAR * Math.tanh((-a - HEAD_BACK + NEAR) / NEAR)) : a)
 const ease = (e: Beat['e'], k: number) => (e === 'snap' ? 1 - (1 - k) ** 3 : e === 'fall' ? k * k : k * k * (3 - 2 * k))
 const REST: Beat = { t: 0 }
 const HELD = restPose()
@@ -105,6 +108,7 @@ export function poseAt(s: ActState, now: number, out: ActPose): boolean {
   // (as big as the shop's have it, and theirs; the wash and the rest its own)
   const k = far('body') * s.size, w = far('tint')
   for (const c of ACT_CHANNELS) out[c] = c === 'tint' ? Math.min(1, out[c] * w) : out[c] * k
+  out.nod = thrown(out.nod)
   // (cut into: over from what they were doing)
   const c = (now - s.cutAt) / CUT_S
   if (c < 1) { const e = c * c * (3 - 2 * c); for (const ch of ACT_CHANNELS) out[ch] = s.from[ch] + (out[ch] - s.from[ch]) * e }
