@@ -5,7 +5,8 @@ import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerS
 import { CARRY_L, CARRY_R, mopPose } from '@/scene/people/cleanTools'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
+import { BossModel, drawnCentre, eyeFold, layOwnerAct } from '@/shops/grill/staff/Boss'
+import { newRoom, type Room } from '@/scene/people/moodPose'
 import { atGates, doorLane, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
 import { alongWay, doorIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
 import { OWNER_OUT } from '@/shops/grill/bar'
@@ -464,6 +465,19 @@ function OwnerWalkerImpl() {
       }
       const p = ownerSweepPose(sweep)
       h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND.copy(h.upper ? p.upper : p.lower)))).sub(palm)
+    }
+    // (item 1827: what he feels acted out, out here too (BossModel has what: Boss's bossFeels), over how he's set just now; and how much of him what
+    // he's at leaves free for it, for the next frame: nothing of a tray, a broom, a job of the floor's is let go of for it)
+    {
+      const model = body.current?.children[0]
+      if (model) {
+        const r = (model.userData.actRoom ??= newRoom()) as Room, full = job || !!tray.current?.visible || holdK > 0 || holdKL > 0 || atK > 0 || carryK > 0
+        r.head = stooped ? 0.5 : 1
+        r.body = stooped || onSteps > 0 ? 0 : full || sqTo > 0 ? 0.35 : k > 0.3 ? 0.7 : 1
+        r.up = r.body < 0.7 ? 0 : r.body
+        r.r = r.l = full || stooped || onSteps > 0 || sqTo > 0 ? 0 : 1
+        layOwnerAct(model)
+      }
     }
     // (item 1406: his tray steady as he rocks, bobs and leans, as what's on it is (GuestBar3D lays it by where he is, not by his figure), as high
     // as a server's, lifted as theirs is, and put down on the bar beside a place as he clears it (trayLift, trayOff); item 1420: where theirs is

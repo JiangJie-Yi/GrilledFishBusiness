@@ -210,7 +210,7 @@ import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, STOCKER_STEP, Stocker } from './guestbar/stocker'
 import { DrinkAskHand } from './guestbar/stockerLoad'
 import { PESTS, Pests } from './guestbar/pests'
-import { SEEN_WITHIN } from '@/game/world/pests'
+import { PEST_SEEN, SEEN_WITHIN } from '@/game/world/pests'
 import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
 import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
 import { DOOR_STOPS, SHOE_ROW, thanksLean } from '@/game/world/doorGround'
@@ -5782,6 +5782,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!near) continue
         pestSeen.current.add(s.id)
         gripe(s.id, 'pest')
+        PEST_SEEN.set(s.id, performance.now())
         onSay?.('guest', LINES[lang].pestSeen(s.id, near.kind === 'rat'), s.id)
       }
     }

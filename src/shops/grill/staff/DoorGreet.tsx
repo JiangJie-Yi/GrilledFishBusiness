@@ -128,7 +128,8 @@ export const DoorGreet = memo(function DoorGreet() {
     if (a.act === 'nod' || a.act === 'wave') CREW_NOD.set(a.who, { at: now, wave: a.act === 'wave' })
     else if (a.act === 'hand') CREW_NOD.set(a.who, { at: now, wave: true, hand: true })
     else if (a.act === 'pat') CREW_NOD.set(a.who, { at: now, wave: false, pat: { x: to.x, z: to.z } })
-    if (a.mood) moodFor(a.who, a.mood, LOOK_MS + 400)
+    // (item 1827: in passing, their face alone)
+    if (a.mood) moodFor(a.who, a.mood, LOOK_MS + 400, { size: 0 })
     // (greeted at the door just now, a word said: only the nod to the next one in)
     if (a.say && now - (st.said.get(a.who) ?? -1e9) >= HUSH_MS) {
       st.said.set(a.who, now)
