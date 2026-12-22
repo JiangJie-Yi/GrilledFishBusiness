@@ -524,6 +524,29 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
     })
   })
 
+  // (the whole heap breaking up in the half minute after the shop's shut: one that rolled 41 cm went right into the one there before it,
+  // looked for only about where it had started)
+  scenario('碎塊從堆頂一路滾到堆腳，也不會疊進先滾到那裡的另一塊', ({ given, when, then, and }) => {
+    given('兩堆 30 根的炭', (w) => { w.beds = [158, 189].map((seed) => [seed, layBed(30, seed)]) })
+    when('堆頂六十個地方各碎下一塊，滾完停住，同一個地方再碎下一塊', (w) => {
+      w.pairs = (w.beds as [number, Lay[]][]).flatMap(([seed, bed]) => {
+        const rnd = seeded(900 + seed)
+        return Array.from({ length: 60 }, () => {
+          const c = bed[Math.floor(rnd() * bed.length)], t = (rnd() * 2 - 1) * halfOf(c)
+          const from = pieceOf(c.x + Math.cos(c.yaw) * t, c.z + Math.sin(c.yaw) * t, 0.4, rnd() * 3.14, 0.08)
+          const [first, second] = settlePieces([from, from], bed, 0, TURN)
+          return { from, first, second }
+        })
+      })
+    })
+    then('第二塊停在第一塊旁邊或上面，沒有陷進去', (w) => {
+      for (const { first, second } of w.pairs as { first: Lay; second: Lay }[]) expect(gapBetween(first, second)).toBeGreaterThan(-0.003)
+    })
+    and('最遠的滾了四十公分', (w) => {
+      expect(Math.max(...(w.pairs as { from: Lay; first: Lay }[]).map(({ from, first }) => Math.hypot(first.x - from.x, first.z - from.z)))).toBeGreaterThan(0.4)
+    })
+  })
+
   scenario('短的斷炭燒透只碎成兩三塊，都在它躺著的地方，不浮空', ({ given, when, then, and }) => {
     given('堆裡最短的一根', (w) => {
       const bed = layBed(30, 27)
