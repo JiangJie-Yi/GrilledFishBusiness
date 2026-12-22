@@ -306,6 +306,8 @@ const HELD_BY_S = 0.2
 /** (item 1792) for `heldBy`: how far the mitten's side is from its middle (HAND_BIG's mitten, 3 mm of a paper cup pressed into it), the cup's own
  * radius half way up it to be added */
 export const GRIP_SIDE = 0.061
+/** (item 1792) the hand drawn in with an open cup in to its side (TUCK_X): the cup's way round their belly, this much further before it halfway */
+const TUCK_ROUND = 0.08
 /** where the hand carries what it holds by their side (the body's frame), unless it's told (`heldAt`) */
 const HELD_AT = new THREE.Vector3(-0.22, 0.34, 0.2)
 const HF_BOX = new THREE.Box3()
@@ -2619,10 +2621,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         const te = tuckEase.current, r = dt / TUCK_EASE_S
         te[0] = Math.min(1, Math.max(0, te[0] + ((ud?.tuckL ?? 0) > 0 || passTuck > 0.5 ? r : -r)))
         te[1] = Math.min(1, Math.max(0, te[1] + ((ud?.tuckR ?? 0) > 0 || passTuck > 0.5 ? r : -r)))
-        if (te[0] > 0) { const k = te[0] * te[0] * (3 - 2 * te[0]) * (1 - rk); lp.x += (-TUCK_X - lp.x) * k; lp.z += (TUCK_Z - lp.z) * k }
+        if (te[0] > 0) { const k = te[0] * te[0] * (3 - 2 * te[0]) * (1 - rk); lp.x += (-TUCK_X - lp.x) * k; lp.z += (TUCK_Z - lp.z) * k + (heldBy ? TUCK_ROUND * heldSide.current * k * (1 - k) : 0) }
         if (te[1] > 0) { const k = te[1] * te[1] * (3 - 2 * te[1]); rp.x += (TUCK_X - rp.x) * k; rp.z += (TUCK_Z - rp.z) * k }
-        // (item 1792: the hand drawn in, the cup back over its middle: in from it there it'd be in their belly)
-        if (heldBy && heldRef.current) heldRef.current.position.x = heldBy * heldSide.current * (1 - te[0] * te[0] * (3 - 2 * te[0]) * (1 - rk))
+        if (heldBy && heldRef.current) heldRef.current.position.x = heldBy * heldSide.current
       }
       // (item 1502: before the shoe cupboard's doors, each hand not on its door's handle, where it's sent after all that (drawn in squeezing past,
       // before them), kept off them; and as it is now, eased after that: round their middle (coming back to their side from round it, it cut in

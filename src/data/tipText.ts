@@ -154,6 +154,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下放到一半: ['クリックで半分まで下ろす', 'Click to let it halfway down'],
   // (item 1655: the hood over the hearth: its switch, what it's doing and the room's air in a word, and what a click does)
   抽油煙機: ['換気扇', 'Extractor hood'],
+  // (item 1836: its pull cord by the owner's place)
+  抽油煙機的拉繩: ['換気扇の引きひも', 'Extractor hood cord'],
   運轉中: ['運転中', 'Running'],
   停著: ['止まっている', 'Off'],
   空氣清新: ['空気はきれい', 'Air clean'],
