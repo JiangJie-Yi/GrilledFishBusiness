@@ -66,7 +66,9 @@ export const VIEW_SPOTS: ViewSpot[] = [
   // tenth view, key 0 (the owner's eyes moved to the key left of 1, in the top-down view's stead); framed from over its noren's side, high,
   // into the room's middle (its noren hangs at its doorway's top, the room behind the drink fridges: aimed 2.8 in and 1.3 along from it,
   // 2.3 down to its floor): its cartons, the cloths on their hooks, the crates (tests/e2e/_store1714b.mjs, outside git: six framings tried))
-  { id: 'store', zh: '倉庫', ja: '倉庫', en: 'Stockroom', anchor: 'look-store', shift: [-2.8, -1.3], aimUp: -2.3, from: [0.6, 0.8], back: 4.2, up: 4.2, fov: 38,
+  // (item 1820: a metre nearer the doorway and a third further back (its shift was -2.8, -1.3, its way back 4.2 and 4.2 up): the water bottles'
+  // rack stands on the floor by the doorway now, its foot off the picture's lower edge before; its shelf of spare candles too)
+  { id: 'store', zh: '倉庫', ja: '倉庫', en: 'Stockroom', anchor: 'look-store', shift: [-2.21, -0.49], aimUp: -2.3, from: [0.6, 0.8], back: 5.46, up: 5.46, fov: 38,
     about: { zh: '倉庫：貨架上的庫存、米袋，倉儲在這裡補貨', ja: '倉庫：棚の在庫と米袋、在庫係がここで補充する', en: 'The stockroom: stock on its shelves, rice sacks, where the stocker restocks' } },
   // (item 1714, the owner's 「換成老闆視角」 at the top-down view's line in the eye's list: the owner's eyes on the key left of 1 (`), the
   // top-down view (item 181) gone from the list)

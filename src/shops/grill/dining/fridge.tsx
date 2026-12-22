@@ -23,6 +23,7 @@ import { FCH, FCW, FLYER_ART, FLYER_ATLAS, FW, paintFlyerAtlas, type FlyerArt } 
 import { drinkName } from './drinkKinds'
 import { shelfSize, shelfLayout } from './shelves'
 import { DrinkBottle } from './bottles'
+import { DOOR_ORDER } from './drinkLine'
 import { SakeCup } from './cups'
 import { money, onCurrency } from '@/data/currency'
 
@@ -447,6 +448,8 @@ function useFreezer(n: number) {
     mergeByMaterial(root)
     for (const d of doors) mergeByMaterial(d)
     for (const d of rears) mergeByMaterial(d)
+    // (item 1830: their glass drawn after the ink lines round the drinks, as after the drinks: its glare lies over both)
+    for (const d of doors) d.traverse((o) => { if ((o as THREE.Mesh).material === FRIDGE_GLASS) o.renderOrder = DOOR_ORDER })
     const doorRoot = new THREE.Group()
     for (const d of doors) doorRoot.add(d)
     // (both shut, drawn as one: a draw a material, not four a door)

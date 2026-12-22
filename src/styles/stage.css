@@ -262,14 +262,16 @@
    the pale moon) */
 .game-clock-sky {
   --sky-ink: #ffd36a;
-  display: grid;
-  place-items: center;
-  width: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 22px;
   height: 22px;
   margin: 0 -2px 0 -4px;
-  padding: 0;
+  padding: 0 3px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 11px;
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
@@ -290,6 +292,16 @@
 }
 .game-clock-sky.is-night svg { stroke: none; }
 .game-clock-sky .game-clock-arrow { fill: none; }
+/* (item 1821: how hard it's raining, 0 to 100 %, beside the mark while it rains, in the rain's own blue; as wide at 5 % as at 100 %, so the row
+   doesn't stir as it changes) */
+.game-clock-wet {
+  min-width: 2.7em;
+  color: #a9dcff;
+  font: 700 12px/1 var(--brush);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+}
 /* (the day's weather over the mark (item 623): a pale cloud edged dark at its foot, the rain falling from it light blue) */
 .game-clock-sky .game-clock-cloud { fill: #e9eef4; stroke: rgb(18 22 30 / 0.85); stroke-width: 1; }
 .game-clock-sky .game-clock-rain, .game-clock-sky .game-clock-wind { fill: none; stroke: #8fd0ff; stroke-width: 1.3; }

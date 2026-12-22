@@ -1,13 +1,17 @@
-"""The stock room's rack for the water dispenser's spare bottles (item 1810, the owner's 「倉庫若有飲水機水桶，要實際畫上」): on its back wall
-over the milk crates, its foot off the floor (there's none free there), the bottles lying in it with their necks to the room, as many as
-there are in stock (drawn by the game: decor/jugRack). Makes public/models/jugRack.glb, in the room's own metres (drawn at its own size):
+"""The stock room's rack for the water dispenser's spare bottles (item 1810, the owner's 「倉庫若有飲水機水桶，要實際畫上」; item 1820, the
+owner's 「不會有人這樣架，請謹慎思考；需擺整齊」: it was hung on the back wall over the milk crates): a rack of its own standing on the floor
+against a wall, two by two, the bottles lying in it with their necks to the room, the heavy ones low (the full ones go in the low two first),
+as many as there are in stock (drawn by the game: decor/jugRack). Makes public/models/jugRack.glb, in the room's own metres (drawn at its own
+size):
 
-- "JugRack" (its back on the wall at z 0, y up from the floor, its middle at x 0, the room toward +z): "RackFrame" (square steel tube: a strip
-  on the wall at each end, an arm out from it on a strut, two bars across; under it to the right, over the lower crate, a short second tier
-  hung from the bars), "RackRails" (two round rails a bottle lies between, one pair a place), "RackCaps" (a blue rubber cap on each rail's end)
+- "JugRack" (its back toward the wall at z 0, y up from the floor, its middle at x 0, the room toward +z): "RackFrame" (square steel tube: a
+  post at each corner, two bars across under each tier's rails, front and back, a tie along each side under them; a shelf of sheet steel on
+  the posts' tops, turned up at its back and its two ends, where the spare candles and the matches stand: decor in the game,
+  dining/spareCandles), "RackRails" (two round rails a bottle lies between, one pair a place), "RackCaps" (a blue rubber cap on each rail's
+  end, a rubber foot under each post)
 
 Where the bottles lie (PLACES, their axis x and height) is game/stock/jugRack.ts's too: the same numbers there.
-Low-poly (docs/MODELING.md): boxes and six-sided rails, their ends quads, no fans; the faces against the wall left off.
+Low-poly (docs/MODELING.md): boxes and six-sided rails, their ends quads, no fans; the ends of bars inside the posts left off.
 
 Run:
     blender -b --factory-startup --python blender/jugrack.py -- <project path> [preview.png]
@@ -29,15 +33,20 @@ PREVIEW = argv[1] if len(argv) > 1 else None
 
 # (a bottle as the room has it: blender/waterbottle.py's at the dispenser's size, its widest ribs' radius)
 BOTTLE_R = 0.10755
-# (where they lie: the axis's x, its height; three over, one under)
-PLACES = [(-0.265, 0.845), (0.0, 0.845), (0.265, 0.845), (0.1425, 0.58)]
+# (where they lie: the axis's x, its height; the low two first, the two over them)
+PLACES = [(-0.13, 0.15), (0.13, 0.15), (-0.13, 0.4), (0.13, 0.4)]
 RAIL_R, RAIL_X, RAIL_Z = 0.008, 0.05, (0.012, 0.258)
 CAP_R, CAP_Z = 0.0105, (0.250, 0.272)
 # (a rail's middle under a bottle's axis: its ribs on the caps, the rails a hair under it)
 DROP = math.sqrt((BOTTLE_R + CAP_R + 0.0003) ** 2 - RAIL_X ** 2)
 TUBE = 0.016
 BACK_Z, FRONT_Z = (0.030, 0.046), (0.222, 0.238)
-END_X = 0.372
+# (its posts: square tube, 2.2 cm outside the bottles' sides (4.5 between two of them: his hand down between them); up to the shelf; their rubber feet)
+POST_X, POST, FOOT_H = 0.262, 0.018, 0.008
+# (the shelf on top: its top's height (dining/spareCandles' SHELF: the same), its sheet's thickness, how far it reaches each way, its
+# turned-up lip's height and thickness)
+SHELF_Y, SHEET, SHELF_X, SHELF_Z, LIP_H, LIP_T = 0.55, 0.008, 0.272, (0.008, 0.252), 0.022, 0.006
+POST_TOP = SHELF_Y - SHEET
 
 
 def P(x, y, z):
@@ -97,32 +106,30 @@ RUBBER = pbr("RackCap", (0.05, 0.19, 0.46), rough=0.6, metal=0.0)
 frame = bmesh.new()
 rails = bmesh.new()
 caps = bmesh.new()
-top_y, low_y = PLACES[0][1], PLACES[3][1]
-rail_top, rail_low = top_y - DROP, low_y - DROP
-# ---- the three over: the bars across under the rails, an arm at each end on the wall's strip and its strut
-bar1 = rail_top - RAIL_R + 0.001
-bar0 = bar1 - TUBE
-for z in (BACK_Z, FRONT_Z):
-    box(frame, -0.39, 0.39, bar0, bar1, z[0], z[1])
+mids = [(z[0] + z[1]) / 2 for z in (BACK_Z, FRONT_Z)]
+# ---- the four posts on their feet
 for sd in (-1, 1):
-    x0, x1 = sorted((sd * END_X - 0.009, sd * END_X + 0.009))
-    # (the strip on the wall, its back left off)
-    box(frame, x0 - 0.004, x1 + 0.004, 0.555, 0.80, 0.001, 0.013, ("z0",))
-    # (the arm: 2 mm up into the bars, its back end in the strip)
-    box(frame, x0, x1, bar0 - 0.016, bar0 + 0.002, 0.010, 0.252, ("z0",))
-    strut(frame, x0 + 0.002, x1 - 0.002, (0.585, 0.008), (bar0 - 0.010, 0.215), 0.010)
-# ---- the one under, over the lower crate: hung from the bars by four posts, bars across its foot
-lx = PLACES[3][0]
-low1 = rail_low - RAIL_R + 0.001
-low0 = low1 - TUBE
-for z in (BACK_Z, FRONT_Z):
+    x0, x1 = sd * POST_X - POST / 2, sd * POST_X + POST / 2
+    for zc in mids:
+        box(frame, x0, x1, FOOT_H, POST_TOP, zc - POST / 2, zc + POST / 2, ("y0",))
+        box(caps, x0 - 0.003, x1 + 0.003, 0.0, FOOT_H, zc - POST / 2 - 0.003, zc + POST / 2 + 0.003)
+inner = POST_X - POST / 2 - 0.001
+bars = []
+# ---- each tier: the bars across under its rails (front and back, their ends in the posts), a tie along each side between the posts
+for py in sorted({py for _, py in PLACES}):
+    bar1 = py - DROP - RAIL_R + 0.001
+    bar0 = bar1 - TUBE
+    bars.append((round(bar0, 4), round(bar1, 4)))
+    for z in (BACK_Z, FRONT_Z):
+        box(frame, -inner, inner, bar0, bar1, z[0], z[1], ("x0", "x1"))
     for sd in (-1, 1):
-        x = lx + sd * 0.1305
-        box(frame, x - 0.0075, x + 0.0075, low0 + 0.003, bar0 + 0.002, z[0] + 0.0005, z[1] - 0.0005, ("y0", "y1"))
-    box(frame, lx - 0.1425, lx + 0.1425, low0, low1, z[0], z[1])
+        box(frame, sd * POST_X - 0.007, sd * POST_X + 0.007, bar0 + 0.001, bar1 - 0.001, mids[0] + POST / 2 - 0.001, mids[1] - POST / 2 + 0.001, ("z0", "z1"))
+# ---- the shelf on the posts' tops, turned up at its back and its two ends (its front open, to take things off it)
+box(frame, -SHELF_X, SHELF_X, SHELF_Y - SHEET, SHELF_Y, SHELF_Z[0], SHELF_Z[1])
+box(frame, -SHELF_X, SHELF_X, SHELF_Y, SHELF_Y + LIP_H, SHELF_Z[0], SHELF_Z[0] + LIP_T, ("y0",))
 for sd in (-1, 1):
-    x = lx + sd * 0.1305
-    box(frame, x - 0.0065, x + 0.0065, low0 + 0.002, low1 - 0.002, BACK_Z[1] - 0.004, FRONT_Z[0] + 0.004, ("z0", "z1"))
+    x0, x1 = sorted((sd * SHELF_X, sd * (SHELF_X - LIP_T)))
+    box(frame, x0, x1, SHELF_Y, SHELF_Y + LIP_H, SHELF_Z[0] + LIP_T, SHELF_Z[1], ("y0", "z0"))
 # ---- the rails, two a place, and their caps
 for (px, py) in PLACES:
     for sd in (-1, 1):
@@ -135,13 +142,12 @@ for o in objs:
     o.parent = root
 tri = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objs}
 print("JUGRACK_TRIS", sum(tri.values()), tri)
-print("JUGRACK rail", round(rail_top, 4), round(rail_low, 4), "bars", round(bar0, 4), round(bar1, 4), round(low0, 4), round(low1, 4),
-      "bottle foot-most", round(top_y - BOTTLE_R, 4), round(low_y - BOTTLE_R, 4))
+print("JUGRACK shelf", SHELF_Y, "bars", bars, "bottles' lowest", [round(py - BOTTLE_R, 4) for _, py in PLACES], "rails", [round(py - DROP, 4) for _, py in PLACES])
 if PREVIEW:
-    target = P(0.0, 0.66, 0.1)
+    target = P(0.0, 0.3, 0.12)
     cam = bpy.data.objects.new("PreviewCam", bpy.data.cameras.new("PreviewCam"))
     bpy.context.collection.objects.link(cam)
-    cam.location = P(0.55, 1.15, 1.25)
+    cam.location = P(0.7, 0.9, 1.2)
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = cam
     lt = bpy.data.objects.new("Key", bpy.data.lights.new("Key", "SUN"))

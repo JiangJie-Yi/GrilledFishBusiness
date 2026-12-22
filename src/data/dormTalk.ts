@@ -57,9 +57,9 @@ export const DORM_TALK: Record<DormTopic, { zh: readonly Pair[]; ja: readonly Pa
     en: [['So many customers tonight.', 'Right? My hands are pruney from the dishes.'], ['Was that a record tonight?', 'Probably. There was a queue the whole time.'], ['{n}, how many trips did you make?', 'Lost count.']],
   },
   rain: {
-    zh: [['外面雨好大。', '還好我們住樓上，不用騎車回家。'], ['明天還會下雨嗎？', '不知道，記得把傘拿進來。']],
-    ja: [['外、すごい雨。', '上に住んでてよかった。帰らなくていいし。'], ['明日も雨かな。', 'どうだろ。傘しまっといてね。']],
-    en: [['Pouring out there.', "Lucky we live upstairs. No ride home in that."], ['Rain again tomorrow?', 'No idea. Bring the umbrellas in.']],
+    zh: [['外面在下雨耶。', '還好我們住樓上，不用騎車回家。'], ['明天還會下雨嗎？', '不知道，記得把傘拿進來。']],
+    ja: [['外、雨だね。', '上に住んでてよかった。帰らなくていいし。'], ['明日も雨かな。', 'どうだろ。傘しまっといてね。']],
+    en: [["It's raining out.", "Lucky we live upstairs. No ride home in that."], ['Rain again tomorrow?', 'No idea. Bring the umbrellas in.']],
   },
 }
 

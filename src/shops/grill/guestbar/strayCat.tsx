@@ -83,6 +83,7 @@ import { CAT_HALF, WATER_KEEP, begDry, dodgeWay, dryVisit, nearWater } from '@/g
 import { HOLD_LOW, LIFT_ROOM, SWING_Z, besideRay, dropAt, holdAt, nearestSeen, onRay, rejoin, roomAt, swingStep, type CatRay, type HeldPoint, type Swing,
   type Unseen } from '@/game/world/catLift'
 import { RAIN_NOW } from './shopFront'
+import { catHurry, catStay } from '@/game/world/rainLook'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { FRIGHT, frightAt, frightCalmIn, frightRuns, type Fright } from '@/game/world/catFright'
 import { DUMPSTER_LIDS } from './dumpster'
@@ -111,6 +112,7 @@ export const STRIDE = 0.19 * CAT_SCALE, TROT_STRIDE = 0.3 * CAT_SCALE
 export const GALLOP = 2.0 * CAT_SCALE, GALLOP_STRIDE = 0.6 * CAT_SCALE, CREEP_STRIDE = 0.12 * CAT_SCALE
 /** (item 1281) hurrying through the rain: its trot (item 1240's: its diagonal pairs of legs together, its body a little down in front, its
  * head out, its tail low), quicker than one trotting off from someone (its legs' round as long, more of them a second: 3.3 to its 2.8) */
+// (item 1821: by how hard it rains, game/world/rainLook's catHurry of it)
 export const RAIN_TROT = 1.0 * CAT_SCALE
 /** how far along its way it fades in from where it comes in, and out to where it goes */
 export const FADE_LEN = 0.35
@@ -1977,9 +1979,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (r.box) CAT_BOX.cat = CAT_BOX.inside = false
     r.box = null; r.boxAt = null
   }
-  /** (item 1281) under the eave at the end of its way: its sitting out the rain there (how long at most, which way it sits: along the steps,
-   * facing on the way it came in along them, turned out a little) */
-  const shelterOf = (face: 1 | -1) => ({ stage: 'go' as ShelterStage, t: 0, most: shelterMost(Math.random), face, yaw: shelterYaw(face) })
+  /** (item 1281) under the eave at the end of its way: its sitting out the rain there (how long at most (item 1821: the longer the harder it
+   * rains), which way it sits: along the steps, facing on the way it came in along them, turned out a little) */
+  const shelterOf = (face: 1 | -1) => ({ stage: 'go' as ShelterStage, t: 0, most: shelterMost(Math.random) * catStay(RAIN_NOW.k), face, yaw: shelterYaw(face) })
   /** (item 1292) whether the plate could go down at x on the strip's line (the floor's frame) with its rim clear of the tufts there (none
    * known yet: anywhere) */
   const plateClear = () => {
@@ -3113,7 +3115,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       // (item 1367: now and then a stretch at a run, going on along its way with no one about: up from its walk through a trot to its gallop
       // and back down (catPlay's rompPace))
       const rush = !trot && r.dir === 1 && !r.hurry && yieldTo === 'go' ? rompPace(r.romp, r.s) : 0
-      const v = trot ? (r.hurry ? Math.max(RAIN_TROT, dash) : dash) : WALK * r.pace + (GALLOP - WALK * r.pace) * rush
+      const v = trot ? (r.hurry ? Math.max(RAIN_TROT * catHurry(RAIN_NOW.k), dash) : dash) : WALK * r.pace + (GALLOP - WALK * r.pace) * rush
       const gk: GaitKind = trot ? true : rush > 0.45 ? 'gallop' : rush > 0.15
       if (gk !== r.gk) { r.gk = gk; r.gkT = 0 }
       if (!trot && r.pace < 1) r.pace = Math.min(1, r.pace + dt * 0.15)

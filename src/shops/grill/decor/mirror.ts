@@ -75,8 +75,9 @@ const SHADER = {
 export type Mirror = {
   glass: Reflector
   tick: (scene: THREE.Scene, camera: THREE.Camera, frame: number) => boolean
-  /** (item 1386) its picture's programs made now (how many things near it they're for, once they're ready) */
-  warm: (gl: THREE.WebGLRenderer, scene: THREE.Scene) => Promise<number>
+  /** (item 1386) its picture's programs made now, `later`'s (templates of what comes in only later) too (how many things near it they're for,
+   * once they're ready) */
+  warm: (gl: THREE.WebGLRenderer, scene: THREE.Scene, later?: readonly THREE.Object3D[]) => Promise<number>
 }
 
 /** a round mirror `r` across its radius, its face toward its own +z; tick() each frame says whether it's showing (else show the plain glass) */
@@ -144,15 +145,16 @@ export function roundMirror(r: number): Mirror {
   // stopped 1.7 s as the eye first came near it (through the owner's own eyes on his way past the washroom to the drinks). What's near it
   // put on its layer now and their programs for its target made, ahead of that; once the page's warming's done (scene/render/Prewarm's
   // whenWarm), made alongside (compileAsync: the picture's not held for them))
-  const warm = (gl: THREE.WebGLRenderer, scene: THREE.Scene) => {
+  const warm = (gl: THREE.WebGLRenderer, scene: THREE.Scene, later: readonly THREE.Object3D[] = []) => {
     glass.updateWorldMatrix(true, false)
     glass.getWorldPosition(at)
     sweep(scene)
     const near: THREE.Object3D[] = []
-    scene.traverse((o) => {
-      if (o === glass || !o.layers.isEnabled(LAYER)) return
-      if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) near.push(o)
-    })
+    const drawn = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite
+    scene.traverse((o) => { if (o !== glass && o.layers.isEnabled(LAYER) && drawn(o)) near.push(o) })
+    // (item 1792: and what comes in only later, by its template: with the shop shut there's no customer in it, and theirs, the one material the
+    // list was short of, was made as the first of them came near, the picture stopped 0.4 s. Made only, not drawn below: it's not in the scene)
+    for (const t of later) t.traverse((o) => { if (drawn(o)) near.push(o) })
     // (those alone, not what's under them: a stand-in whose walk is that list)
     const these = new THREE.Object3D()
     these.traverse = (f) => { for (const o of near) f(o) }
