@@ -15,7 +15,7 @@ one material tints each:
              back of the crown, its foot drawn in to the neck inside the collar; its ink line with it (a hull a little out from it, its faces
              turned in, dark): one draw, in the customer's own material on their head's bone (rainGear3D's hoodShapes).
 
-Low-poly: the coat 8 round in 6 rings, its ends shut in ladders (about 100 triangles); the pegs 6 round; the hood 12 across in 6 arches (420 with
+Low-poly: the coat 8 round in 6 rings, its ends shut in ladders (about 100 triangles); the pegs 6 round; the hood 12 across in 6 arches (436 with
 its lining and its ink line); no fans into a point.
 
 Run:
@@ -226,6 +226,13 @@ HOOD_HEM = 0.022                         # its hem, in toward the face
 # (how far each arch of its lining behind the rim is in front of the cloth's: the floor's edge at the back lay in the foot's own surface, a row of
 # pale dots across it from behind)
 HOOD_LINING = (0.0, 0.0, 0.012, 0.035, 0.035)
+# (its lining's shade, of the coat's colour: along the hem, and from the arch behind it on in. Drawn as it is, not lit (rainGear3D's hoodShapes): its turned
+# edge took the people's pale rim light, a light grey inside to a navy coat)
+HOOD_DARK = (0.22, 0.14)
+# (and a funnel shutting it behind that arch, in to here from the head's middle (inside every head, the hood up to 1.25 times the size) and this far further
+# back, going to the ink's black there: past the crown of the hair and by the ears the inside of its ink line showed, a black patch with a hard edge. Back at
+# a slant, meeting the hair about where it's widest: a flat ring cut it in front of that, ragged down the side of a hat or two tails)
+HOOD_RING = (0.16, 0.22)
 HOOD_LINE = 0.006                        # its ink line, as the figures' (FolkFigure's rigidFigure)
 HOOD_INK = lin("#3b2a20")                # and its colour (scene/render/inkHull's)
 
@@ -268,8 +275,12 @@ def hood():
             c = 1.0
         return (c, c, min(1.0, c * 1.01))
     white = lambda v: (1.0, 1.0, 1.0)       # noqa: E731
-    dark = lambda v: (0.16, 0.16, 0.18)     # noqa: E731
     ink = lambda v: HOOD_INK                # noqa: E731
+
+    def dark(v):
+        """its lining: darker in from the hem, the funnel's inner edge black"""
+        k = HOOD_DARK[0 if v in front else 1]
+        return HOOD_INK if v in ring else (k, k, k * 1.1)
     # (the cloth)
     arches = [[pt(p) for p in hood_arch(*a)] for a in HOOD_ARCHES]
     shell = []
@@ -303,6 +314,15 @@ def hood():
     # (all round just in from the hem, where the head's near; behind that only either side of the neck, and a floor across it: seen past the chin,
     # the street showed through there)
     inside = [front] + [[pt((x, y, z + on)) for x, y, z in hood_arch(*a, inset=0.03)] for a, on in zip(HOOD_ARCHES[1:], HOOD_LINING)]
+    ring = []
+    for x, y, z in hood_arch(*HOOD_ARCHES[1], inset=0.03)[2:HOOD_SEG - 1]:
+        k = HOOD_RING[0] / math.hypot(x, y)
+        ring.append(pt((x * k, y * k, z + HOOD_LINING[0] - HOOD_RING[1])))
+    # (only as far round as the ears: past them it came through their neck as the hood lay on their shoulders)
+    for j in range(2, HOOD_SEG - 2):
+        f = face((inside[1][j], inside[1][j + 1], ring[j - 1], ring[j - 2]), False, dark)
+        if G(f.normal).z < 0:
+            f.normal_flip()
     for k, (a, b) in enumerate(zip(inside, inside[1:])):
         for j in range(HOOD_SEG):
             if k == 0 or j < 2 or j >= HOOD_SEG - 2:
