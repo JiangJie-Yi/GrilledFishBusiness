@@ -119,7 +119,7 @@ import { SET_DOWN, SET_UP, setAt, setAwayAt, setDown, setJob, setLen, setLoadInd
   type SettingOff } from '@/game/service/barSet'
 import { CLOTH_WASH, CLOTH_WASH_S, HOOK_BEAT, WAIST_BEAT, WAIST_S, clothAny, clothLift, clothNeed, clothOf, clothPick, clothRoll, clothWashed, clothWet, clothsHeld, hookAt, hookLen, newHookAt,
   ragTurn, waistMoved, waistReach, type ClothNeed, type Rag } from '@/game/service/barCloth'
-import { CLOTHS, CLOTH_HOOKS, drawRack, heldOf } from './guestbar/cloths'
+import { CLOTHS, CLOTH_HOOKS, HOOKS, drawRack, heldOf } from './guestbar/cloths'
 import { foldEase, foldQuarter, gripOf, paperFrame, quarterMid } from './guestbar/paperFold'
 import { PAPER_BALL_GEO, BALL_NONE, BALL_R, BALL_TURN, BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S, TOSS_S, ballOnTray, ballSqueeze, inkBalls } from './guestbar/paperBall'
 import { CRATE, CRATE_FULL } from '@/shops/grill/decor/Decor'
@@ -1921,7 +1921,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * stock keeper's own way out to his spot on the aisle the doorway's other side), before the doorway (`out`) and in it (`mid`) as his way
    * through is, and in through it toward the far end on the lane's middle (`inside`: its 0.52 between the wall and the cartons at their
    * nearest); which way's in (for the noren). Item 1820: the ways they face in there: to the stock along its back wall (`stock`), to its far end
-   * (`far`), and from that half way round to the fridges' side, away from the stock (`off`)
+   * (`far`), and from that round to the fridges' side, away from the stock, as far as their hand wants it going to their waist (`off`: HOOKS.turn)
    */
   const storeLane = useMemo(() => {
     const s1 = seats.find((st) => st.counter === 1)
@@ -1931,7 +1931,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const aisle = c1.at.clone().addScaledVector(c1.along, store.mid + LANE_ASIDE).addScaledVector(c1.lay, lay).setY(y)
     const out = store.at(store.mid, -0.42).setY(y), mid = store.at(store.mid, 0.1).setY(y), inside = store.at(store.mid + 0.32, LANE_MID).setY(y)
     const end = store.at(store.room[1], 0.1), stock = Math.atan2(mid.x - out.x, mid.z - out.z), far = Math.atan2(end.x - mid.x, end.z - mid.z)
-    return { aisle, out, mid, inside, in: inside.clone().sub(out).setY(0).normalize(), stock, far, off: far - Math.sign(Math.sin(stock - far)) * 0.8 }
+    return { aisle, out, mid, inside, in: inside.clone().sub(out).setY(0).normalize(), stock, far, off: far - Math.sign(Math.sin(stock - far)) * HOOKS.turn }
   }, [store, seats, counters])
   /** (item 1299) where a drink off the floor with no room for it in a fridge is put away in the stock room: on the lane's middle a step on
    * toward the stock along its back wall (`stand`; item 1820: the beer crates 0.31 on from the lane's middle there, the bottles standing
@@ -12023,7 +12023,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (h.hung && l[hang].by === wi) l[hang].by = -1
         // (in their right hand from then, hung from it; back at their waist as the hand comes back)
         if (h.took && l[take].by < 0) { l[take].by = wi; w.rag = { out: true, t: WAIST_S, flat: 0, soak: 0, roll: 0 } }
-        // (item 1820: turning to go as it does: the hand goes out round their side to their waist, on the cartons' side 9 cm into them)
+        // (item 1820: turning to go as it does, their back to the cartons as the hand goes round their side to their waist)
         if (h.to === 3 && storeLane) w.yaw = storeLane.off
         if (w.t >= hookLen(hang >= 0, take >= 0)) clothLeave()
       }

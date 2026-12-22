@@ -6,6 +6,7 @@ import { HOOKS } from '@/shops/grill/guestbar/cloths'
 import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { BROOM_HOLD, CARRY_L, CARRY_L_IN, CARRY_R, CARRY_R_IN, CARRY_UP, PAN_HOLD, PAN_TIP, TOOL_K } from '@/scene/people/cleanTools'
 import { turnClear } from '@/shops/grill/staff/commuteWalk'
+import { WAIST } from '@/scene/props/clothShapes'
 
 const MARK = 2.2, DT = 1 / 30
 /** the stock keeper on his way back to his place (`left` from it) as one of the floor's staff gets to the doorway after `comes` seconds: in once the lane's
@@ -93,6 +94,17 @@ feature('倉庫的走道一個人寬：站著、走過都不碰到兩邊的貨�
     and('身體斜向水桶的時候也一樣，只會離貨越來越遠', () => { expect(turned(0.92, OUT).near).toBeGreaterThan(STOCK - 0.92 - 0.01) })
     and('一秒內轉完，不拖拍', () => { expect(turned(0.92, OUT).s).toBeLessThan(1) })
     and('本來就面向貨的人（把飲料放回籃子），轉走時走近的那邊', () => { for (const a of [-0.2, 0, 0.2]) for (const to of [FAR, OUT]) expect(turned(STOCK + a, to).went, `${a}`).toBeLessThan(1.8) })
+  })
+  scenario('拿了抹布塞回腰間：邊塞邊轉向冰箱那側，手繞到腰後也不伸進紙箱', ({ given, then }) => {
+    // (the hand, 0.048 round, on its way from before them (HOOK_BACK, 34 degrees round) to their waist: by how far round them it is, how far out at the
+    // most (0.065 more than at the waist while it's up by their head, StaffFigure's offHead), how far toward the cartons once they've turned)
+    const HAND = 0.048, least = (turned: number) => {
+      let most = 0
+      for (let a = 0.59; a <= WAIST.f.round; a += 0.02) most = Math.max(most, Math.sin(a - turned) * (WAIST.f.out + (a < 1.9 ? 0.065 : 0)) * STAFF_SCALE + HAND)
+      return CARTONS - HOOKS.spot.x - most
+    }
+    given('站著不轉的話，手會伸進紙箱 9 公分', () => { expect(least(0)).toBeLessThan(-0.08) })
+    then('轉過去以後，離紙箱至少 2 公分', () => { expect(least(HOOKS.turn)).toBeGreaterThan(0.02) })
   })
   scenario('畚箕裡的碎玻璃倒進桶子：畚箕口在桶口正上方，不插進地板，也不插進牆', ({ then, and }) => {
     const { can } = KIT, S = STAFF_SCALE, down = -PAN_HOLD.y, on = 0.1 * TOOL_K - PAN_HOLD.z
