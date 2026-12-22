@@ -1358,8 +1358,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (not as they set to wiping the bar down or leave off it: the squash took their head a fifth of a metre down, and the bar's top is
     // at their shoulders, their face went under it (the owner saw a server's face in the bar))
     const wiping = job?.wipe !== undefined
-    // (item 1827: nor while they're acting something out: its own squash and stretch)
-    if (!showing && ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250))) fw.at = t
+    // (item 1827: nor while they're acting something out: its own squash and stretch; nor sat for a picture (FaceOnly), taken there and then)
+    if (!showing && !faceOnly && ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250))) fw.at = t
     fw.hop = job?.hopAt
     if (word && word.key !== fw.said) fw.saidAt = t
     if (wiping) fw.at = Math.min(fw.at, t - 1)

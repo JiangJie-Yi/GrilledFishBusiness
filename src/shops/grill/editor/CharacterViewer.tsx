@@ -378,8 +378,8 @@ const PICS = new Map<string, HTMLCanvasElement>()
 const picSubs = new Set<() => void>()
 const onPic = (f: () => void) => { picSubs.add(f); return () => { picSubs.delete(f) } }
 /** a picture's pixels a side, how long the next figure waits after one's done (ms: one's made for each, and the shop goes on drawing meanwhile),
- * and how long a new expression's given to settle (s: past its squash and stretch, faceSheet's) */
-const SHOT = 112, SHOT_GAP = 140, SETTLE = 0.5
+ * and how many frames a new expression's on them before it's taken (sat for a picture (FaceOnly), nothing of theirs moves but the face) */
+const SHOT = 112, SHOT_GAP = 140, SETTLE = 3
 /** a picture to take: its key, the expression in it, close to their face or from the chest up */
 type Shot = { key: string; face?: CrewFace; mood?: Mood | null; near: boolean }
 /** someone to sit for their pictures: who, and which are wanted */
@@ -443,7 +443,7 @@ function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: 
   const [i, setI] = useState(0)
   const was = useRef({ h: 0, n: 0, still: 0, at: 'waiting' as 'waiting' | 'warming' | 'ready' | 'done', since: 0, shot: -1 })
   const shot = shots[Math.min(i, shots.length - 1)]
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const g = root.current, w = was.current
     if (!g || w.at === 'warming' || w.at === 'done') return
     if (w.at === 'waiting') {
@@ -468,10 +468,9 @@ function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: 
       gl.compileAsync(scene, cam).catch(() => undefined).then(() => { if (w.at === 'warming') w.at = 'ready' })
       return
     }
-    // (each expression given time to settle; the owner's own blink (BossModel's, every 3.4 s) waited out)
-    const T = clock.elapsedTime
-    if (w.shot !== i) { w.shot = i; w.since = T }
-    if ((shots.length > 1 && T - w.since < SETTLE) || (who.e.group === 'boss' && T % 3.4 < 0.2)) return
+    // (each expression on them a few frames first)
+    if (w.shot !== i) { w.shot = i; w.since = 0 }
+    if (++w.since < SETTLE) return
     const el = gl.domElement, side = SHOT / gl.getPixelRatio()
     if (el.width < SHOT || el.height < SHOT) return
     // (close to, square on to their face wherever they're looking just now: out along the line from the middle of them to it)
@@ -608,12 +607,14 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   const [overFace, setOverFace] = useState<string | null>(null)
   const [overLook, setOverLook] = useState<string | null>(null)
   const moods: [Mood | null, string][] = [[null, tl(lang, '平常', 'ふつう', 'Calm')], ['joy', tl(lang, '開心', 'うれしい', 'Happy')], ['mad', tl(lang, '生氣', '怒り', 'Cross')], ['sad', tl(lang, '難過', 'かなしい', 'Sad')]]
+  // (three rows of five: glad, put out, and the rest; item 1827's laugh and tears among them, item 368's moods, and a glance and a wide-open word
+  // to check their frames by)
   const faces: [CrewFace, string][] = [['idle', tl(lang, '平常', 'ふつう', 'Calm')], ['happy', tl(lang, '開心', 'うれしい', 'Happy')],
-    ['focused', tl(lang, '認真', '真剣', 'Focused')], ['panic', tl(lang, '慌張', 'あわてる', 'Panic')], ['proud', tl(lang, '得意', '得意げ', 'Proud')],
-    ['drink', tl(lang, '暢飲', 'ごくごく', 'Gulp')], ['talk', tl(lang, '說話', '話す', 'Talk')],
-    // (item 368's moods, and a glance and a wide-open word to check their frames by)
-    ['tired', tl(lang, '疲累', 'ぐったり', 'Tired')], ['shy', tl(lang, '害羞', '照れる', 'Shy')], ['mad', tl(lang, '生氣', '怒る', 'Cross')],
-    ['surprised', tl(lang, '驚訝', 'びっくり', 'Surprised')], ['lookR', tl(lang, '看旁邊', 'よそ見', 'Glance')], ['talkWide', tl(lang, '張大嘴', '大きな口', 'Wide open')]]
+    ['laugh', tl(lang, '大笑', '大笑い', 'Laugh')], ['proud', tl(lang, '得意', '得意げ', 'Proud')], ['focused', tl(lang, '認真', '真剣', 'Focused')],
+    ['mad', tl(lang, '生氣', '怒る', 'Cross')], ['sad', tl(lang, '難過', 'かなしい', 'Sad')], ['panic', tl(lang, '慌張', 'あわてる', 'Panic')],
+    ['surprised', tl(lang, '驚訝', 'びっくり', 'Surprised')], ['shy', tl(lang, '害羞', '照れる', 'Shy')],
+    ['tired', tl(lang, '疲累', 'ぐったり', 'Tired')], ['drink', tl(lang, '暢飲', 'ごくごく', 'Gulp')], ['talk', tl(lang, '說話', '話す', 'Talk')],
+    ['talkWide', tl(lang, '張大嘴', '大きな口', 'Wide open')], ['lookR', tl(lang, '看旁邊', 'よそ見', 'Glance')]]
   // (the pictures wanted: the cast in sight in the list first, one a figure and soon done, then this one's expressions)
   const sittings = [
     ...want.map((k): Sitting => { const x = ENTRIES.find((q) => q.key === k)!; return { id: castKey(k), e: x, gid: x.kind ? IDS.get(x.kind)?.[0] ?? 1 : 0, shots: [{ key: castKey(k), near: false }] } }),

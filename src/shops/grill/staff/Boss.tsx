@@ -2216,9 +2216,9 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
       showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan ? 0 : undefined, waistFan)
       washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     }
-    // (no squash and stretch of its own over the act's)
-    if (t0.current.face !== want) t0.current = { face: want, at: showing ? -1e9 : T }
-    setFace(obj, showing && A.face ? A.face : want === 'idle' && T % 3.4 < 0.15 ? 'blink' : want)
+    // (no squash and stretch of its own over the act's; nor sat for a picture (FaceOnly), nor a blink then)
+    if (t0.current.face !== want) t0.current = { face: want, at: showing || faceOnly ? -1e9 : T }
+    setFace(obj, showing && A.face ? A.face : want === 'idle' && !faceOnly && T % 3.4 < 0.15 ? 'blink' : want)
     const moustache = obj.getObjectByName('BossMoustache')
     // (from where it sits, not from the figure's feet: set outright, it fell to the stand (the owner saw it there))
     if (moustache) { moustache.userData.rest ??= moustache.position.y; moustache.position.y = moustache.userData.rest + Math.sin(T * 1.6) * 0.003 }
