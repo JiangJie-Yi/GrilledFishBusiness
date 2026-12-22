@@ -658,6 +658,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 1808, the owner's 「紙杯架位移」: the paper cups' tube to the water dispenser's left (BASES): what was kept for it on its right dropped
   // once, not every piece's with it, as counting the three keys up would)
   ['jgs-edit-relaid-85', ['cuptube']],
+  // (item 1820, the owner's 「不會有人這樣架…需擺整齊，箱子與籃子分開放」: the stock room laid out again, the water bottles' rack on the floor in
+  // the near corner, the paper goods in the far one, the crates and cartons by kind between them: what was kept for the three dropped once)
+  ['jgs-edit-relaid-86', ['crates', 'supplies', 'jugrack']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

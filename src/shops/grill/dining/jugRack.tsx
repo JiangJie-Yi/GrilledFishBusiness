@@ -1,5 +1,6 @@
 // (item 1810, the owner's 「倉庫若有飲水機水桶，要實際畫上，然後記得，只要是可以互動的物件，均有邊線。」) The stock room's rack for the water dispenser's
-// spare bottles, on its back wall over the milk crates (blender/jugrack.py; there's no floor free for them): as many lie in it as there are
+// spare bottles, on the floor against its back wall by the doorway (blender/jugrack.py; item 1820, the owner's 「不會有人這樣架」: it was hung
+// over the milk crates): as many lie in it as there are
 // in stock, and the empties the water company takes back with the next delivery (game/stock/jugRack). The stock keeper takes one off it and
 // puts the empty back (guestbar/stocker). Pointed at, it says how many there are; clicked, the stock opens on its supplies, as the corner's
 // cartons do.
@@ -15,6 +16,7 @@ import { RACK_FOOT, RACK_MOST, RACK_PLACES, rackEmpties, rackFull } from '@/game
 import { askPantry, SUPPLIES } from '@/shops/grill/bar'
 import { DISP_SCALE, partOver, useJugShapes } from '@/shops/grill/decor/waterDispenser'
 import { WATER_JUG } from '@/shops/grill/decor/waterJugState'
+import { SpareCandles } from './spareCandles'
 import { JUG_BACK, JUG_CAP, JUG_FRONT, JUG_GLOSS, JUG_LINE, JUG_ORDER, JUG_WET, type JugShapes } from '@/shops/grill/decor/waterJugLook'
 
 const RACK_URL = import.meta.env.BASE_URL + 'models/jugRack.glb'
@@ -63,10 +65,10 @@ function says() {
   lines.push('點一下看耗材')
   return { title: '備用桶裝水', hint: lines.join('｜') }
 }
-/** where it's pointed at: the bottles over, the one under (unseen; its own frame); in the editor its stand-in (`proxy`): a click on a bottle
+/** where it's pointed at: the two tiers, under its shelf (unseen; its own frame); in the editor its stand-in (`proxy`): a click on a bottle
  * chooses the rack (the bottles themselves answer no ray, and its frame's thin) */
 const HIT_MAT = new THREE.MeshBasicMaterial(), PROXY = { proxy: true }
-const HIT_OVER = new THREE.BoxGeometry(0.78, 0.26, 0.34).translate(0, 0.83, 0.17), HIT_UNDER = new THREE.BoxGeometry(0.28, 0.25, 0.34).translate(0.1425, 0.575, 0.17)
+const HIT = new THREE.BoxGeometry(0.56, 0.54, 0.34).translate(0, 0.27, 0.17)
 
 /** the rack (its back on the wall at its z 0, the floor at its y 0, the room toward +z) and the bottles in it */
 export function JugRack() {
@@ -129,8 +131,9 @@ export function JugRack() {
           <mesh name="RackInk" geometry={rows.ink.geo} material={LINE} renderOrder={JUG_ORDER.ink} raycast={noHit} />
         </>
       )}
-      <mesh name="rack-hit" visible={false} geometry={HIT_OVER} material={HIT_MAT} userData={PROXY} {...over} />
-      <mesh name="rack-hit-under" visible={false} geometry={HIT_UNDER} material={HIT_MAT} userData={PROXY} {...over} />
+      <mesh name="rack-hit" visible={false} geometry={HIT} material={HIT_MAT} userData={PROXY} {...over} />
+      {/* (item 1820: the lantern's spare candles and matches, on its shelf) */}
+      <SpareCandles />
     </group>
   )
 }
