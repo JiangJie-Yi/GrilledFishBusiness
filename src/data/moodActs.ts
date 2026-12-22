@@ -71,6 +71,13 @@ export type ActPose = Record<ActChannel, number>
  * (`snap` quick off and settling: a pop; `fall` slow off and quick at the end: back down onto the floor; else eased at both ends), and the
  * face from the moment it sets off for it */
 export type Beat = Partial<ActPose> & { t: number; e?: 'snap' | 'fall'; face?: ActFace }
+/**
+ * An actor plays to the house: half the shop has its back to the player (the owner and his cooks at the fire; 8 of 17 from the overview), so as
+ * one acts, their face comes round to whoever's watching (the camera), no further than it takes to be seen: to `open` (radians) off it, three
+ * quarters on, and nobody facing it turns at all. The head goes first, as far as `head`; the rest of the way the whole of them, up to `stand` stood
+ * with nothing in hand, `seat` on their seat; one at their work, or walking, the head alone.
+ */
+export const TO_SIGHT = { open: 0.9, head: 1.15, stand: 1.5, seat: 0.8 } as const
 export type MoodAct = {
   /** getting ready, the pop, past it: from the start (s) */
   in: readonly Beat[]
@@ -82,6 +89,8 @@ export type MoodAct = {
   out: readonly Beat[]
   /** how long before the same feeling's acted out again by the same one (s): what's left meanwhile is its face, and they're at their work */
   again: number
+  /** how much of the way round to whoever's watching their face comes (TO_SIGHT; 1 all of it): less of it cross with someone, still at them */
+  round: number
 }
 /** both hands the same (out, up, forward) */
 const both = (x: number, y: number, z: number) => ({ rx: x, ry: y, rz: z, lx: x, ly: y, lz: z })
@@ -102,6 +111,7 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     hold: [1.84, 2.76],
     out: [{ t: 0.16, sq: 0.05, nod: -0.1, ...both(0.08, 0.2, 0.05), face: 'happy' }, { t: 0.4 }],
     again: 5,
+    round: 1,
   },
   // (drawn back with a breath, the red coming up; out of it shouting, the head thrown back, stamping one foot and the other, a fist shaken by
   // the head (their right one, `l`) and the other at the hip; a huff)
@@ -120,6 +130,7 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     hold: [1.8, 3],
     out: [{ t: 0.24, sq: 0.1, lean: -0.08, nod: -0.14, ...both(0.02, 0.08, 0), tint: 0.8, face: 'mad' }, { t: 0.42, sq: -0.07, lean: 0.06, nod: 0.12, tint: 0.55, e: 'snap' }, { t: 1 }],
     again: 9,
+    round: 0.7,
   },
   // (a breath caught; crumpled up; the head thrown back wailing, down in a heap, the fists at the cheeks, sobbing; a sniff)
   sorrow: {
@@ -138,6 +149,7 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     hold: [2.08, 3.2],
     out: [{ t: 0.3, sq: -0.09, lean: 0.08, nod: 0.24, ...both(-0.03, 0.2, 0.12), tint: 0.6, face: 'sad' }, { t: 0.95 }],
     again: 12,
+    round: 1,
   },
   // (shut up small, the eyes screwed tight; up off the floor, the arms flung wide, the mouth open; held stiff, trembling)
   surprise: {
@@ -154,6 +166,7 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     hold: [1.19, 1.7],
     out: [{ t: 0.16, sq: -0.07, nod: 0.08, ...both(0.04, 0.1, 0.05) }, { t: 0.4 }],
     again: 2,
+    round: 1,
   },
   // (a flinch; gone pale, hopping on the spot, one arm up and the other, the head from side to side)
   panic: {
@@ -171,6 +184,7 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     hold: [1.84, 2.76],
     out: [{ t: 0.2, sq: -0.07, nod: 0.16, ...both(0.02, 0.1, 0.06), tint: 0.6 }, { t: 0.7 }],
     again: 9,
+    round: 1,
   },
 }
 /** the wash each has over the head (sRGB), how much of it at most (over the brow; `low` of that at the chin): a cross head red all over, a sad one

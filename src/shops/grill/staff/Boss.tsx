@@ -19,6 +19,7 @@ import type { Lang } from '@/data/i18n'
 import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { BOSS_MOVED } from '@/data/bossMoved'
+import { TO_SIGHT } from '@/data/moodActs'
 import { MOVED_QUIET_S, movedKey, movedLine, movedRun, type MovedFrom } from '@/game/staff/bossMoved'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
@@ -249,7 +250,7 @@ const PROBE_GAP = 0.25
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
-import { act as actOut, headGive, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
+import { act as actOut, headGive, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, sight, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
 import { ACT_OF_FACE, bossCue, noCue } from '@/game/staff/moodCues'
 import { crossNow } from '@/game/staff/scold'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
@@ -1867,7 +1868,7 @@ export function layOwnerAct(model: THREE.Object3D) {
   model.rotation.y = model.rotation.z = 0
   for (const o of [P.head, P.tache]) if (o) { o.rotation.y = 0; o.rotation.z = 0 }
   if (P.tache) P.tache.position.x = P.tacheX
-  if (!A.on) return
+  if (!A.on) { upright(model); return }
   layBody(A.p, model, BOSS_TALL)
   const n = P.head?.userData.nod as { neck: number[] } | undefined
   if (n) {
@@ -2163,7 +2164,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
   }, [obj])
   // (the face asked for, a blink every few seconds over it, and a squash and stretch as it changes (the viewer's buttons))
   const t0 = useRef({ face, at: -1e9 })
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera }, dt) => {
     const T = clock.elapsedTime
     const want = faceOf?.() ?? face
     // (item 1827: what he feels acted out: out on the floor, as his own figure's (what he's at there leaves him so much room, userData.actRoom:
@@ -2175,6 +2176,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
       if (waistFan) { CUE.mood = ACT_OF_FACE[want] ?? null; CUE.size = 1 } else if (VIEW_NOW.id === 'boss') CUE.mood = null
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
+      if (!waistFan && obj.parent) sight(A, obj.parent, camera)
       showing = actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size)
       washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     }
@@ -2449,8 +2451,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const actLeant = useRef(0)
   const actHands = useRef({ on: false, r: new THREE.Vector3(), l: new THREE.Vector3() })
   const handsFree = useRef(false)
-  const wash = useRef(newWash())
-  const skins = useMemo(() => { wash.current = newWash(); return root ? headSkins(DRESS.geo) : [] }, [root])
+  const skin = useMemo(() => ({ of: root ? headSkins(DRESS.geo) : [], wash: newWash() }), [root])
   /** the last line he started to say */
   const saidKey = useRef(0)
   /** where his right hand is really drawn, in the hand bone's own frame (worked out once): the bone's origin isn't at the hand (he's one
@@ -5642,10 +5643,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       ACT_ROOM.body = bedOn || act === 'stretch' ? 0 : work || sat ? 0.35 : moving ? 0.7 : easy ? 0.8 : 1
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || loose < 0.9 ? 0 : ACT_ROOM.body
       ACT_ROOM.r = ACT_ROOM.l = handsFree.current && !sat && loose > 0.9 ? 1 : 0
+      ACT_ROOM.spin = ACT_ROOM.body === 1 && ACT_ROOM.r ? TO_SIGHT.stand : 0
     }
+    sight(A, m, camera)
     const showing = actOut(A, 'owner', CUE.mood, ACT_ROOM, performance.now() / 1000, dt, CUE.size)
-    if (showing) { layBody(A.p, b, BOSS_TALL); actLeant.current = A.p.lean }
-    washHead(skins, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
+    if (showing) { layBody(A.p, b, BOSS_TALL); actLeant.current = A.p.lean } else upright(b)
+    washHead(skin.of, skin.wash, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     // (item 1364: his folded futon in his arms, taken up or carried: where it is as he's drawn this frame, his palms on it (futonHeld))
     const futonHands = futonIn && futonHeld(b, m, bd.phase === 'rise', stairCarry)
     // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back; item 1675, the owner's 「眼鏡放旁邊」: put down on the mattress at
@@ -6284,7 +6287,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1274: his head nodded on his neck as he bows, his moustache with it; upright again otherwise)
     // (item 1827: thrown back, shaken and tipped with what he's acting out)
     if (showing) {
-      nodHead(parts.head, parts.moustache, nod + A.p.nod, turn + A.p.shake, -A.p.tip)
+      nodHead(parts.head, parts.moustache, nod + A.p.nod, turn * (1 - A.round) + A.p.shake, -A.p.tip)
       const neck = (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck
       if (neck) { const give = headGive(A.p, neck[1]); parts.head!.position.add(give); parts.moustache?.position.add(give) }
     } else nodHead(parts.head, parts.moustache, nod, turn)

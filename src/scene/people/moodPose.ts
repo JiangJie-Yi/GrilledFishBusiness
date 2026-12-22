@@ -6,13 +6,14 @@
  */
 import * as THREE from 'three'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, faceAt, holdOf, newAct, poseAt, restPose, stepAct, type ActState } from '@/game/staff/moodAct'
+import { actS, faceAt, holdOf, newAct, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
 import { clampReach } from '@/game/guests/motion'
 
 /** how much of it they've room for (0..1): the body's lean and squash, its hops off the floor, the head's, each hand's (`r` the +x one), and how
- * far out to their sides the arms may go (`wide`: the next one along sat close by them) */
-export type Room = { body: number; up: number; head: number; r: number; l: number; wide: number }
-export const newRoom = (v = 0): Room => ({ body: v, up: v, head: v, r: v, l: v, wide: 1 })
+ * far out to their sides the arms may go (`wide`: the next one along sat close by them); and how far the whole of them may turn round to whoever's
+ * watching (`spin`, radians: moodActs' TO_SIGHT) */
+export type Room = { body: number; up: number; head: number; r: number; l: number; wide: number; spin: number }
+export const newRoom = (v = 0): Room => ({ body: v, up: v, head: v, r: v, l: v, wide: 1, spin: 0 })
 
 export type Actor = {
   s: ActState
@@ -29,6 +30,9 @@ export type Actor = {
   lag: number
   want: ActMood | null
   wantAt: number
+  /** how far round from where they face whoever's watching is (radians: `sight`), and how far into coming round to them (0..1) */
+  off: number
+  round: number
 }
 /** (s) what comes over several of them at once isn't begun by all in the one frame: up to this long after, each their own; a fright sooner */
 export const LAG = 0.34
@@ -38,7 +42,7 @@ export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
 export function newActor(seed: number): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9 }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, off: 0, round: 0 }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -58,6 +62,18 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
   __actors: ACTORS,
 })
 
+/** where whoever's watching is from them, a frame's: `o` the frame they stand in as they face (their place's, before any act turns them). The way
+ * round nearest the last frame's while they're at it: one with their back square to it doesn't go from one side to the other */
+export function sight(a: Actor, o: THREE.Object3D, camera: THREE.Object3D) {
+  const e = o.matrixWorld.elements, c = camera.matrixWorld.elements, was = a.on ? a.off : 0
+  const d = Math.atan2(c[12] - e[12], c[14] - e[14]) - Math.atan2(e[8], e[10]) - was
+  a.off = was + Math.atan2(Math.sin(d), Math.cos(d))
+}
+const TURNED = { head: 0, body: 0 }
+/** the head's own shake and the turn of it together, at the most (radians) */
+const HEAD_TURN = 1.4
+/** one of a size this small or less does it where they stand, one of the other or more comes all the way round */
+const ROUND_FROM = 0.5, ROUND_ALL = 0.9
 const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.004 ? to : from + (to - from) * k)
 /**
  * A frame of it: `want` what comes over them just now (null: nothing), `room` what they've free for it, `now` and `dt` in seconds, `size` how big
@@ -83,7 +99,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     stepAct(a.s, now >= a.wantAt ? want : a.s.want === want ? want : null, now, a.own * size)
     if (a.s.mood && (a.s.mood !== had || a.s.at !== since)) {
       // (begun: with the hand that's free, for the one-armed)
-      if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide }
+      if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide; a.room.spin = room.spin }
       a.flip = room.l < 0.5 && room.r >= 0.5
       if (import.meta.env?.DEV) {
         const was = ACTING.get(String(who)), by = was?.by ?? {}
@@ -94,10 +110,11 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   }
   a.on = poseAt(a.s, t, a.p)
   a.face = a.on ? faceAt(a.s, t) : null
+  a.round = 0
   if (!a.on) return false
   t = Math.min(1, dt * 9)
   const R = a.room, p = a.p
-  R.body = ease(R.body, room.body, t); R.up = ease(R.up, room.up, t); R.head = ease(R.head, room.head, t); R.r = ease(R.r, room.r, t); R.l = ease(R.l, room.l, t); R.wide = ease(R.wide, room.wide, t)
+  R.body = ease(R.body, room.body, t); R.up = ease(R.up, room.up, t); R.head = ease(R.head, room.head, t); R.r = ease(R.r, room.r, t); R.l = ease(R.l, room.l, t); R.wide = ease(R.wide, room.wide, t); R.spin = ease(R.spin, room.spin, t)
   if (a.flip) {
     let v = p.rx; p.rx = p.lx; p.lx = v
     v = p.ry; p.ry = p.ly; p.ly = v
@@ -109,6 +126,13 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   p.nod *= R.head; p.shake *= R.head; p.tip *= R.head
   p.rx *= R.r * R.wide; p.ry *= R.r; p.rz *= R.r
   p.lx *= R.l * R.wide; p.ly *= R.l; p.lz *= R.l
+  // (their face round to whoever's watching, as they come up out of getting ready; a small one's done where they stand)
+  if (a.off && a.s.mood) {
+    a.round = roundAt(a.s, now) * Math.min(1, Math.max(0, (a.s.size - ROUND_FROM) / (ROUND_ALL - ROUND_FROM)))
+    toSight(a.off, R.spin, a.s.mood, TURNED)
+    p.turn += TURNED.body * a.round
+    p.shake = Math.min(HEAD_TURN, Math.max(-HEAD_TURN, p.shake + TURNED.head * a.round * R.head))
+  }
   return true
 }
 /** one's gone, or drawn elsewhere: nothing left half way */
@@ -117,17 +141,20 @@ export function dropAct(a: Actor) {
   a.s.want = null
   a.on = false
   a.face = null
+  a.round = 0
   for (const c of ACT_CHANNELS) a.p[c] = 0
 }
 /** how far through it they are (s from its start), and how long it all is: for whatever's timed by it */
 export const actT = (a: Actor, now: number) => (a.s.mood ? now - a.s.at : -1)
 export const actLen = (a: Actor) => actS(a.s)
 
-/** the body's, over what's set on it this frame: `tall` their height in their own units, `front` 1 facing +z (-1 the other way round) */
-export function layBody(p: ActPose, body: THREE.Object3D, tall: number, front = 1) {
+/** the body's, over what's set on it this frame: `tall` their height in their own units, their front to +z. Turned first, then leant as they face
+ * (its rotation's order YXZ while they're at it, put back by `upright`) */
+export function layBody(p: ActPose, body: THREE.Object3D, tall: number) {
+  if (body.rotation.order !== 'YXZ') body.rotation.order = 'YXZ'
   if (p.up) body.position.y += p.up * tall
-  if (p.lean) body.rotation.x += front * p.lean
-  if (p.sway) body.rotation.z -= front * p.sway
+  if (p.lean) body.rotation.x += p.lean
+  if (p.sway) body.rotation.z -= p.sway
   if (p.turn) body.rotation.y += p.turn
   if (p.sq) {
     // (their volume kept: as much narrower as they're taller)
@@ -137,6 +164,8 @@ export function layBody(p: ActPose, body: THREE.Object3D, tall: number, front = 
     body.scale.z *= w
   }
 }
+/** nothing acted out: turned as it's always been */
+export function upright(body: THREE.Object3D) { if (body.rotation.order !== 'XYZ') body.rotation.order = 'XYZ' }
 /**
  * How high up them (their own frame) a head thrown back, nodded or tipped goes round: over the neck and under its own middle (round the neck's foot
  * its chin came up off the collar, 8 cm of dark seen under it at 25 degrees); and how far it's let down as it tips (`SINK` of the tilt's sine, less the
@@ -151,10 +180,10 @@ export function headGive(p: ActPose, neck: number): THREE.Vector3 {
   return GIVE.set(-(x * c + z * s), h * (1 - up) - Math.max(0, SINK * Math.sqrt(Math.max(0, 1 - up * up)) - SLACK), x * s - z * c)
 }
 /** and the head's (its rotation in the order YXZ: turned, then nodded, then tipped; `neck` its bone's height up them), over where it's set this
- * frame */
-export function layHead(p: ActPose, head: THREE.Object3D, neck: number) {
+ * frame; `keep` how much of where they were looking is left, coming round to whoever's watching */
+export function layHead(p: ActPose, head: THREE.Object3D, neck: number, keep = 1) {
   head.rotation.x += p.nod
-  head.rotation.y += p.shake
+  head.rotation.y = head.rotation.y * keep + p.shake
   head.rotation.z -= p.tip
   head.position.add(headGive(p, neck))
 }

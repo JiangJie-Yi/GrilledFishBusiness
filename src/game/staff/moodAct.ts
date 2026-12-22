@@ -3,7 +3,7 @@
  * what the figure's doing at any moment of it (data/moodActs has the acts themselves and how big they are). Everyone's: the owner, the staff,
  * the customers. Pure numbers; the figures lay them over what they're doing (scene/people/moodPose), nobody's work waits for them.
  */
-import { ACT_CHANNELS, far, HEAD_BACK, MOOD_ACTS, type ActChannel, type ActFace, type ActMood, type ActPose, type Beat } from '@/data/moodActs'
+import { ACT_CHANNELS, far, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActChannel, type ActFace, type ActMood, type ActPose, type Beat } from '@/data/moodActs'
 
 /** one's acting, kept from frame to frame: what (none: nothing), since when (s), how long it's held (s), how big theirs is; what they feel as
  * last heard; when each was last acted out */
@@ -113,6 +113,25 @@ export function poseAt(s: ActState, now: number, out: ActPose): boolean {
   const c = (now - s.cutAt) / CUT_S
   if (c < 1) { const e = c * c * (3 - 2 * c); for (const ch of ACT_CHANNELS) out[ch] = s.from[ch] + (out[ch] - s.from[ch]) * e }
   return true
+}
+/** how long they take to come round to whoever's watching, and to turn back (s) */
+export const ROUND_IN = 0.24
+export const ROUND_OUT = 0.36
+const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
+/** how far into it they are at `now` (0..1): round by the pop, back where they were as it's let go; round already, cut into from another */
+export function roundAt(s: ActState, now: number): number {
+  if (!s.mood) return 0
+  const t = now - s.at, left = actS(s) - t
+  return t < 0 || left <= 0 ? 0 : (s.cutAt === s.at ? 1 : smooth(t / ROUND_IN)) * smooth(left / ROUND_OUT)
+}
+/** how far their head and the whole of them turn (radians, round to their left +) for one watching from `off` round from where they face: no further
+ * than it takes to see their face; the head as far as the neck goes, the rest of the way the whole of them, up to `spin`. Written into `out` */
+export function toSight(off: number, spin: number, m: ActMood, out: { head: number; body: number }) {
+  const all = Math.max(0, Math.abs(off) - TO_SIGHT.open) * MOOD_ACTS[m].round, side = Math.sign(off)
+  const head = Math.min(all, TO_SIGHT.head)
+  out.head = side * head
+  out.body = side * Math.min(all - head, spin)
+  return out
 }
 /** the face at `now` (s): the last one said by then; null when nothing's acted out, or as it's all but over (their own again) */
 export function faceAt(s: ActState, now: number): ActFace | null {

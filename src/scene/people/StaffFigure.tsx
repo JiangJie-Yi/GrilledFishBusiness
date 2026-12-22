@@ -18,7 +18,7 @@ import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
-import { act as actOut, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
+import { act as actOut, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
 import { ACT_OF_FACE, crewCue, noCue } from '@/game/staff/moodCues'
 import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
@@ -32,6 +32,7 @@ import { OVERHEAD_MARKS } from './overheadMarks'
 import { SHOWN_WALKERS } from './staffWalkers'
 import { applyPassPose, newPassHold, PASS_HOLD, passHoldOf, passPoseOf } from './passPose'
 import { activityOf } from '@/data/staff'
+import { TO_SIGHT } from '@/data/moodActs'
 import { CARRY_L, CARRY_R, CLEAN_URL, SWEEP_STOOP, levelIn, mopPose, ownerSweepPose, poseMop, poseSweepSet, toolMesh, type MopJob, type SweepJob } from './cleanTools'
 export { ownerSweepPose, SWEEP_TIP } from './cleanTools'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -1310,9 +1311,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       ACT_ROOM.head = bent ? 0.5 : 1
       ACT_ROOM.body = bent || mid || !!job0?.onStair ? 0 : load || atIt || satK > 0 || job?.tight ? 0.35 : walk > 0.3 ? 0.7 : 1
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || (job?.squeeze ?? 0) > 0.1 ? 0 : ACT_ROOM.body
+      ACT_ROOM.spin = ACT_ROOM.body === 1 ? TO_SIGHT.stand : 0
       ACT_ROOM.r = free && tuckK.current[1] < 0.1 ? 1 : 0
       ACT_ROOM.l = free && tuckK.current[0] < 0.1 ? 1 : 0
     }
+    if (!viewer && fig.body.parent) sight(A, fig.body.parent, st.camera)
     const showing = actOut(A, id, CUE.mood, ACT_ROOM, now / 1000, dt, CUE.size)
     // (and the face's life over it (game/faceLife): a blink at no fixed beat that closes and opens, a new face through a blink, the mouth in
     // syllables while a word's up, a glance aside now and then while they're free, the eyes first where the head's turning)
@@ -1440,7 +1443,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1707: and at a clap of thunder overhead, a hop, the body jolted back)
     if (jolted >= 0 && jolted < JOLT_S && !showing) { const j = Math.sin((jolted / JOLT_S) * Math.PI); fig.body.position.y += JOLT_HOP * j; fig.body.rotation.x -= JOLT_BACK * j }
     // (item 1827: what they're acting out, laid over all of that; before the hands' places in the world are taken into their own frame, below)
-    if (showing) layBody(A.p, fig.body, ACT_TALL)
+    if (showing) { fig.body.rotation.y *= 1 - A.round; layBody(A.p, fig.body, ACT_TALL) } else upright(fig.body)
     if (fig.head) { fig.head.rotation.set(0, 0, 0); fig.head.position.set(0, fig.head.userData.at as number, 0); if (showing) layHead(A.p, fig.head, HEAD_PIVOT) }
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a

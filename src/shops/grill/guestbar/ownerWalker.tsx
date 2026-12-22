@@ -7,6 +7,7 @@ import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold, layOwnerAct } from '@/shops/grill/staff/Boss'
 import { newRoom, type Room } from '@/scene/people/moodPose'
+import { TO_SIGHT } from '@/data/moodActs'
 import { atGates, doorLane, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
 import { alongWay, doorIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
 import { OWNER_OUT } from '@/shops/grill/bar'
@@ -475,6 +476,7 @@ function OwnerWalkerImpl() {
         r.head = stooped ? 0.5 : 1
         r.body = stooped || onSteps > 0 ? 0 : full || sqTo > 0 ? 0.35 : k > 0.3 ? 0.7 : 1
         r.up = r.body < 0.7 ? 0 : r.body
+        r.spin = r.body === 1 ? TO_SIGHT.stand : 0
         r.r = r.l = full || stooped || onSteps > 0 || sqTo > 0 ? 0 : 1
         layOwnerAct(model)
       }

@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GUEST_FACES, GUEST_ROWS, LOOKS, guestFaceStrip, guestFrame, type FaceKind, type GuestFace } from './faceSheet'
-import { act as actOut, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, washHead, type Actor, type HeadSkin } from './moodPose'
+import { act as actOut, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, upright, washHead, type Actor, type HeadSkin } from './moodPose'
 import { fuming, guestCue, noCue, SMALL, STAGE_MOST } from '@/game/staff/moodCues'
 import { endAct } from '@/game/staff/moodAct'
 import { crashNear } from '@/game/staff/doze'
@@ -13,6 +13,7 @@ import { GAZE, LATE } from '@/game/world/shopState'
 import { GUEST_SAYING } from '@/game/world/speechPace'
 import { GASSHO_MS, gasshoOn } from '@/game/guests/pairTalk'
 import { MOTIONS } from '@/data/motions'
+import { TO_SIGHT } from '@/data/moodActs'
 import { CUT_MS, addClip, askMotion, clampReach, clearMix, type Free, handOf, handsWanted, letGo, type Mix, mixPlays, newMix, type Play, prune, rollOf, takeAsks, turnOf, weightAt } from '@/game/guests/motion'
 import { CRANE_EVERY, CRANE_FUME, CRANE_SALT, YAWN_EVERY, YAWN_SALT, idleAt, toastMeet } from '@/game/guests/motionCues'
 /** (where one's looking at a thing in the room, worked out) */
@@ -1846,7 +1847,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   const actor = useRef<Actor | null>(null)
   const actLaid = useRef({ on: false, head: false, turn: 0, l: new THREE.Vector3(), r: new THREE.Vector3() })
 
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const t = timeNow()
     const dt = last.current === null ? 0 : Math.min(0.1, Math.max(0, t - last.current))
     last.current = t
@@ -2039,11 +2040,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       ACT_ROOM.head = poseNow ? 0.4 : 1
       ACT_ROOM.body = busyNow ? 0.35 : walking ? 0.7 : 1
       ACT_ROOM.up = busyNow ? 0 : at ? 0.5 : ACT_ROOM.body
+      ACT_ROOM.spin = busyNow ? 0 : at ? TO_SIGHT.seat : settled ? TO_SIGHT.stand : 0
       ACT_ROOM.l = fr.right && hold.beat === 'rest' && mx.right.keep > 0.9 ? 1 : 0
       ACT_ROOM.r = fr.left && hold.beat === 'rest' && mx.left.keep > 0.9 ? 1 : 0
       ACT_ROOM.wide = !at ? 1 : seat === SEAT ? WIDE_BAR : WIDE_BENCH
     }
     const small = CUE.mood !== 'surprise' && ON_STAGE.size - (ON_STAGE.has(id) ? 1 : 0) >= STAGE_MOST
+    if (!ground) sight(A, fig.root, camera)
     const showing = actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, dt, small ? CUE.size * SMALL : CUE.size, CUE_IN.fed ? 0 : undefined)
     if (gk >= 0 && A.s.mood === 'joy') endAct(A.s, nowMs / 1000)
     if (showing && A.s.size > 0.6) ON_STAGE.add(id)
@@ -2139,7 +2142,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     b.scale.y = 1 + (walking ? sk * STAND_BREATH : 0.008) * Math.sin(t * 1.7 + id) + squash + TILL_STRETCH * tillRise.current
     b.scale.x = b.scale.z = 1 - squash * 0.5
     // (item 1827: and what they're acting out, over all that)
-    if (showing) { layBody(A.p, b, FOLK_TALL); laid.on = true; laid.turn = A.p.turn; laid.l.set(0, 0, 0); laid.r.set(0, 0, 0) }
+    if (showing) { layBody(A.p, b, FOLK_TALL); laid.on = true; laid.turn = A.p.turn; laid.l.set(0, 0, 0); laid.r.set(0, 0, 0) } else upright(b)
     // (a bite's beats (item 242): the hand out from where it rests to the food, the tips down into it and up with a bite, up to the mouth (the
     // head coming up to meet it), the bite, back down to rest over the plate, and chewing there a while; each their own pace, 2.6 to 4 s a
     // bite, and every third or fourth one a longer chew. It was the hand put at the plate or at the mouth by turns, 1.4 s round, all evening:
@@ -2257,7 +2260,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // (item 1827: and over all of that, what they're acting out; back at its place the frame after)
       if (neckAt && (showing || laid.head)) {
         if (!tucked) fig.head.position.copy(neckAt)
-        if (showing) layHead(A.p, fig.head, neckAt.y)
+        if (showing) layHead(A.p, fig.head, neckAt.y, 1 - A.round)
         laid.head = showing
       }
     }
