@@ -60,12 +60,14 @@ const clearBy = (p: P, r: number, of = BY_DOOR) => Math.min(...of.map((b) => {
   const x = Math.max(b.along[0] - p[0], p[0] - b.along[1]), z = Math.max(b.deep[0] - p[1], p[1] - b.deep[1])
   return (x > 0 && z > 0 ? Math.hypot(x, z) : Math.max(x, z)) - r
 }))
-/** the ways he faces in there: to the rack, out to the doorway, past the doorway's post */
-const RACKWARD = Math.PI / 2, OUTWARD = -Math.PI / 2, POSTWARD = Math.PI
-/** a bottle hugged before him stood at `p` facing `a`: how far it, his hands at its sides and he himself are from all of that */
+/** the ways he faces in there: to the rack, past the doorway's post */
+const RACKWARD = Math.PI / 2, POSTWARD = Math.PI
+/** a bottle hugged before him stood at `p` facing `a`: how far it and his hands at its sides are from all of that; how far he is, and from the post
+ * his head (0.25 round, a headband's knot 0.31 behind him; over the step at the fridges' foot it's open) */
 function hugged(p: P, a: number) {
-  const f: P = [Math.cos(a), Math.sin(a)], m: P = [p[0] + f[0] * SWAP.carry[2] * STAFF, p[1] + f[1] * SWAP.carry[2] * STAFF], w = R + SWAP.grip * STAFF
-  return { held: Math.min(clearBy(m, R + 0.002), ...[-w, w].map((x) => clearBy([m[0] - f[1] * x, m[1] + f[0] * x], 0.048))), him: clearBy(p, 0.216) }
+  const f: P = [Math.cos(a), Math.sin(a)], m: P = [p[0] + f[0] * SWAP.carry[2] * STAFF, p[1] + f[1] * SWAP.carry[2] * STAFF], w = R + SWAP.grip * STAFF, post = [BY_DOOR[0]]
+  return { held: Math.min(clearBy(m, R + 0.002), ...[-w, w].map((x) => clearBy([m[0] - f[1] * x, m[1] + f[0] * x], 0.048))),
+    him: Math.min(clearBy(p, 0.216), clearBy(p, 0.25, post), clearBy([p[0] - f[0] * 0.31, p[1] - f[1] * 0.31], 0, post)) }
 }
 /** where he stands with the bottle of place `k` in his arms, before the rack */
 const before = (k: number): P => {
@@ -89,16 +91,16 @@ function walked(way: P[], dt: number, a: number, facing: (was: number, going: nu
 const AISLE: P = [ROOM.mid, -0.42], DOORWAY: P = [ROOM.mid, 0.1], FRAMES = [1 / 60, 1 / 20]
 /** off with a full one of place `k`: over to where he turns about, round to the doorway, out */
 function outWith(k: number, dt: number) {
-  const from = before(k), round: P = [ROOM.mid + RACK_ROUND.along, RACK_ROUND.in]
+  const from = before(k), round: P = [ROOM.mid + RACK_ROUND.along, RACK_ROUND.in], outward = Math.atan2(DOORWAY[1] - round[1], DOORWAY[0] - round[0])
   let a = RACKWARD, held = Infinity, him = Infinity
   for (let s = 0; s < RACK_ABOUT[1];) {
     s = Math.min(RACK_ABOUT[1], s + dt)
     const e = ease(s / RACK_OVER)
-    a = turnClear(a, s < RACK_ABOUT[0] ? RACKWARD : OUTWARD, POSTWARD, dt)
+    a = turnClear(a, s < RACK_ABOUT[0] ? RACKWARD : outward, POSTWARD, dt)
     const n = hugged([from[0] + (round[0] - from[0]) * e, from[1] + (round[1] - from[1]) * e], a); held = Math.min(held, n.held); him = Math.min(him, n.him)
   }
-  const w = walked([round, AISLE], dt, a, (was, going) => turnClear(was, going, POSTWARD, dt))
-  return { held: Math.min(held, w.held), him: Math.min(him, w.him), short: Math.abs(Math.atan2(Math.sin(a - OUTWARD), Math.cos(a - OUTWARD))) }
+  const w = walked([round, DOORWAY, AISLE], dt, a, (was, going) => turnClear(was, going, POSTWARD, dt))
+  return { held: Math.min(held, w.held), him: Math.min(him, w.him), short: Math.abs(Math.atan2(Math.sin(a - outward), Math.cos(a - outward))) }
 }
 
 feature('倉庫的水桶架：庫存幾桶，就真的擺幾桶', () => {
@@ -226,11 +228,16 @@ feature('倉庫的水桶架：庫存幾桶，就真的擺幾桶', () => {
     then('從哪一格抱起來都一樣：先在門口那邊轉好身再走，一路離它們 1 公分以上', () => {
       RACK_PLACES.forEach((_, k) => { for (const dt of FRAMES) expect(outWith(k, dt).held, `第 ${k} 格`).toBeGreaterThan(0.01) })
     })
-    and('出發的時候已經面向門口', () => { for (const dt of FRAMES) expect(outWith(1, dt).short).toBeLessThan(0.35) })
+    and('出發的時候已經面向門口', () => { for (const dt of FRAMES) expect(outWith(1, dt).short).toBeLessThan(0.2) })
     and('抱空桶回來，一進門就面向架子直直走過去，也離 1 公分以上', () => {
       RACK_PLACES.forEach((_, k) => { for (const dt of FRAMES) expect(walked([AISLE, DOORWAY, before(k)], dt, RACKWARD, (was) => turnEase(was, RACKWARD, dt)).held, `第 ${k} 格`).toBeGreaterThan(0.01) })
     })
-    and('靠門柱那排抽出來時，他站開一點，自己也不站進門柱', () => { for (const k of [0, 2]) for (const dt of FRAMES) expect(outWith(k, dt).him, `第 ${k} 格`).toBeGreaterThan(0) })
+    and('他自己的身體、頭和頭巾的結也不碰到門柱，靠門柱那排抽出來時站開一點', () => {
+      RACK_PLACES.forEach((_, k) => { for (const dt of FRAMES) {
+        expect(outWith(k, dt).him, `第 ${k} 格`).toBeGreaterThan(0)
+        expect(walked([AISLE, DOORWAY, before(k)], dt, RACKWARD, (was) => turnEase(was, RACKWARD, dt)).him, `放回第 ${k} 格`).toBeGreaterThan(0)
+      } })
+    })
   })
   scenario('放回空桶：放開以後，手收回身側才轉身走開', ({ given, then, and }) => {
     const letGo = RACK_TURN + RACK_S - RACK_STEP
