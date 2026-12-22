@@ -519,7 +519,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // (the stock room's window, item 1052)
   窗: ['窓', 'Window'],
   點一下關窗: ['クリックで窓を閉める', 'Click to shut the window'],
-  '點一下開窗（開著時，風會吹動倉庫的門簾）': ['クリックで窓を開ける（開けると風で倉庫ののれんが揺れる）', 'Click to open the window (open, the air stirs the noren)'],
+  '點一下開窗（開著時，風會吹動倉庫的門簾）': ['クリックで窓を開ける（風で倉庫ののれんが揺れる）', 'Click to open the window (the air stirs the noren)'],
   塞子: ['栓', 'Plug'],
   一般垃圾桶: ['燃えるゴミ', 'Rubbish bin'],
   資源回收桶: ['資源ごみ', 'Recycling bin'],
