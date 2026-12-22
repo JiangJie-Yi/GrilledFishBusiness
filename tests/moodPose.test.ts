@@ -293,10 +293,12 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
     expect(c.most).toBe(STAGE.most); expect(c.begun.map((b) => b.length)).toEqual([1, 1, 1, 1]); expect(c.begun[3][0]).toBeGreaterThan(4.4)
   })
   const his = (seed: number, hid: boolean) => { const a = newActor(seed, 'owner'); a.hid = hid; return a }
-  it('every figure of the owner\'s in the shop is told it\'s him: the one at his fire, the one out on the floor', () => {
-    const made = [...readFileSync('src/shops/grill/staff/Boss.tsx', 'utf8').matchAll(/newActor\(([^)]*)\)/g)].map((m) => m[1])
-    expect(made.length).toBeGreaterThan(1)
-    for (const m of made) expect(m).toContain("'owner'")
+  it('whoever\'s drawn more than once has each of their figures told whose it is: the owner at his fire and out on the floor, a cook helping out there', () => {
+    const made = (file: string) => [...readFileSync(file, 'utf8').matchAll(/newActor\(([^)]*)\)/g)].map((m) => m[1])
+    const his = made('src/shops/grill/staff/Boss.tsx'), theirs = made('src/scene/people/StaffFigure.tsx')
+    expect(his.length).toBeGreaterThan(1)
+    for (const m of his) expect(m).toContain("'owner'")
+    expect(theirs).toEqual(['seed, viewer ? null : id'])
   })
   it('the owner drawn twice is one of them: the one out of sight goes along with the one that\'s seen, and never begins on its own', () => {
     // (the hidden one's asked first: a frame behind)

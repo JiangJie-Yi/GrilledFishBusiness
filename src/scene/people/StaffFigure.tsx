@@ -1312,7 +1312,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over them acted out (game/staff/moodCues; data/moodActs), the
     // head, the body and the arms with the face, as far as what they're at leaves them room: a tray with something on it, the board, the
     // till's keys, their hands stay at it; bent to the floor, on the stair, only the head. How they're drawn alone: their work goes on)
-    const A = (actor.current ??= newActor(seed))
+    // (a cook who helps out on the floor has a figure there too, one of the two hidden: that one at whatever the one that's seen is at (moodPose's `as`))
+    const A = (actor.current ??= newActor(seed, viewer ? null : id))
     if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = 1; if (!faceOnly) pressed(A, faceAsked ?? null, now / 1000) }
     else if (asked || !inRoom || asleep || nap === 'doze') CUE.mood = null
     else {
