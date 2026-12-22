@@ -45,8 +45,9 @@ export function newActor(seed: number): Actor {
  * mood null: nothing acted out by them till it's let go of with `__act(who)`, for the checks and their pictures) */
 type Forced = { mood: ActMood | null; t: number | null; at: number }
 const FORCED = new Map<string, Forced>()
-/** (in development) what each of them's acting just now, and the times each was begun; and each one's own, with what room they have */
-const ACTING = new Map<string, { mood: ActMood | null; begun: number }>()
+/** (in development) what each of them's acting just now, and the times each was begun (`by` each feeling); and each one's own, with what room they
+ * have */
+const ACTING = new Map<string, { mood: ActMood | null; begun: number; by: Partial<Record<ActMood, number>> }>()
 const ACTORS = new Map<string | number, Actor>()
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, {
   __act: (who: string | number, mood?: ActMood | null, t?: number) => {
@@ -69,7 +70,8 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   const f = FORCED.size ? FORCED.get(String(who)) ?? FORCED.get('*') : undefined
   let t = now
   if (f && !f.mood) { a.s.mood = null; a.s.want = null } else if (f?.mood) {
-    // (held at a moment of it, or gone through once from when it was asked for)
+    // (held at a moment of it, or gone through once from when it was asked for; with what's free of them now)
+    if (!a.on || a.s.mood !== f.mood) Object.assign(a.room, room)
     a.s.mood = f.mood
     a.s.at = f.t !== null ? now - f.t : f.at
     a.s.hold = holdOf(f.mood)[0]
@@ -83,7 +85,11 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
       // (begun: with the hand that's free, for the one-armed)
       if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide }
       a.flip = room.l < 0.5 && room.r >= 0.5
-      if (import.meta.env?.DEV) ACTING.set(String(who), { mood: a.s.mood, begun: (ACTING.get(String(who))?.begun ?? 0) + 1 })
+      if (import.meta.env?.DEV) {
+        const was = ACTING.get(String(who)), by = was?.by ?? {}
+        by[a.s.mood] = (by[a.s.mood] ?? 0) + 1
+        ACTING.set(String(who), { mood: a.s.mood, begun: (was?.begun ?? 0) + 1, by })
+      }
     }
   }
   a.on = poseAt(a.s, t, a.p)

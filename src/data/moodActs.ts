@@ -34,7 +34,7 @@ export const FACE_FORMS: Readonly<Record<string, FaceForm>> = {
   // (surprised: the brows flown up, the eyes as tall as they go, the mouth a tall O)
   surprised: { tilt: -0.6, lift: 9, thick: 1.2, eye: [1.16, 1.44], mouth: [8.4, 21] },
   // (in a flurry: the eyes going round, the brows worried, the mouth a wavering あわわ, gone pale)
-  panic: { tilt: -5.4, lift: 3.4, thick: 1.25, eye: [1.34, 1.16], mouth: [16, 13] },
+  panic: { tilt: -5.4, lift: 3.4, thick: 1.25, eye: [1.42, 1.26], mouth: [18, 17] },
   // ---- the smaller ones, seen all evening: clearer than they were, not at the top of their voice
   happy: { lift: 3, thick: 1.05, eye: [1.22, 1.16], mouth: [9.4, 10] },
   proud: { lift: 3.4, tilt: 1.4, thick: 1.15, eye: [1.22, 1.16], mouth: [10.6, 7.4] },
@@ -157,14 +157,14 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
   panic: {
     in: [
       { t: 0.1, sq: -0.17, lean: -0.05, nod: 0.14, ...both(-0.02, 0.06, 0.05), face: 'blink' },
-      { t: 0.18, sq: 0.22, up: 0.12, lean: -0.05, nod: -0.34, ...both(0.13, 0.5, 0.06), tint: 1, e: 'snap', face: 'panic' },
-      { t: 0.3, sq: -0.09, sway: 0.08, nod: -0.24, shake: 0.36, rx: 0.13, ry: 0.58, rz: 0.06, lx: 0.12, ly: 0.18, lz: 0.08, tint: 1, e: 'fall' },
+      { t: 0.18, sq: 0.22, up: 0.12, lean: -0.05, nod: -0.44, ...both(0.13, 0.5, 0.06), tint: 1, e: 'snap', face: 'panic' },
+      { t: 0.3, sq: -0.09, sway: 0.08, nod: -0.36, shake: 0.36, rx: 0.13, ry: 0.58, rz: 0.06, lx: 0.12, ly: 0.18, lz: 0.08, tint: 1, e: 'fall' },
     ],
     loop: { s: 0.46, beats: [
-      { t: 0, sq: -0.09, sway: 0.1, turn: 0.1, nod: -0.24, shake: 0.42, rx: 0.13, ry: 0.6, rz: 0.06, lx: 0.12, ly: 0.18, lz: 0.08, tint: 1, e: 'fall', face: 'panic' },
-      { t: 0.25, sq: 0.07, up: 0.05, nod: -0.3, ...both(0.15, 0.4, 0.09), tint: 1, e: 'snap' },
-      { t: 0.5, sq: -0.09, sway: -0.1, turn: -0.1, nod: -0.24, shake: -0.42, rx: 0.12, ry: 0.18, rz: 0.08, lx: 0.13, ly: 0.6, lz: 0.06, tint: 1, e: 'fall' },
-      { t: 0.75, sq: 0.07, up: 0.05, nod: -0.3, ...both(0.15, 0.4, 0.09), tint: 1, e: 'snap' },
+      { t: 0, sq: -0.09, sway: 0.1, turn: 0.1, nod: -0.36, shake: 0.42, rx: 0.13, ry: 0.6, rz: 0.06, lx: 0.12, ly: 0.18, lz: 0.08, tint: 1, e: 'fall', face: 'panic' },
+      { t: 0.25, sq: 0.07, up: 0.05, nod: -0.42, ...both(0.15, 0.4, 0.09), tint: 1, e: 'snap' },
+      { t: 0.5, sq: -0.09, sway: -0.1, turn: -0.1, nod: -0.36, shake: -0.42, rx: 0.12, ry: 0.18, rz: 0.08, lx: 0.13, ly: 0.6, lz: 0.06, tint: 1, e: 'fall' },
+      { t: 0.75, sq: 0.07, up: 0.05, nod: -0.42, ...both(0.15, 0.4, 0.09), tint: 1, e: 'snap' },
     ] },
     hold: [1.84, 2.76],
     out: [{ t: 0.2, sq: -0.07, nod: 0.16, ...both(0.02, 0.1, 0.06), tint: 0.6 }, { t: 0.7 }],
@@ -172,9 +172,10 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
   },
 }
 /** the wash each has over the head (sRGB), how much of it at most (over the brow; `low` of that at the chin): a cross head red all over, a sad one
- * and a frightened one blue from the top down (a manga's 青ざめる) */
+ * a little violet over the brow (its tears, a light blue, are what's seen: on a blue face they were lost), a frightened one gone pale green-blue
+ * from the top down (a manga's 青ざめる): two blues, those two were one from across the shop */
 export const ACT_TINTS: Readonly<Partial<Record<ActMood, { c: readonly [number, number, number]; k: number; low: number }>>> = {
   anger: { c: [0.86, 0.17, 0.1], k: 0.72, low: 0.62 },
-  sorrow: { c: [0.45, 0.58, 0.84], k: 0.56, low: 0.12 },
-  panic: { c: [0.6, 0.72, 0.93], k: 0.82, low: 0.1 },
+  sorrow: { c: [0.42, 0.48, 0.84], k: 0.44, low: 0.08 },
+  panic: { c: [0.62, 0.86, 0.9], k: 0.82, low: 0.25 },
 }
