@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { afterCharcoal, canAddCharcoal } from '@/game/money/economy'
-import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, FEET, gapBetween, gatherIn, glowingFor, heightOver, holdsOf, type Lay, MAX_LAYERS, NET_Y, OVER, pieceOf, placeStick, roomFor, settleBed, settlePieces, STICK_HALF, STICK_R, sunkOf, surfaceY, throwForce, topOf, trivetGap, wayOver } from '@/game/kitchen/coalPile'
+import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, FEET, gapBetween, gatherIn, glowingFor, heightOver, holdsOf, keepBurning, lastsFor, type Lay, MAX_LAYERS, NET_Y, OVER, pieceOf, placeStick, roomFor, settleBed, settlePieces, STICK_HALF, STICK_R, sunkOf, surfaceY, throwForce, topOf, trivetGap, wayOver } from '@/game/kitchen/coalPile'
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 const lay = (s: NonNullable<ReturnType<typeof placeStick>>): Lay => ({ x: s.x, z: s.z, yaw: s.yaw, y: s.rest.y, slope: s.rest.slope })
@@ -396,6 +396,44 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
     })
   })
 
+  scenario('短的、外圈的先燒完，墊底的三根粗的撐到最後：堆從外面小下去，中間一直是最高的', ({ given, when, then, and }) => {
+    given('四種擺法各兩堆，每堆 30 根', (w) => { w.beds = everyWay(30, 500) })
+    when('一根一根燒完，剩下的跟著塌，燒到剩十根', (w) => {
+      w.runs = (w.beds as Lay[][]).map((bed) => {
+        const steps: { gone: Lay; now: Lay[] }[] = []
+        let on = bed
+        while (on.length > 10) {
+          const lasts = on.map((l) => lastsFor(l, TURN)), next = lasts.indexOf(Math.min(...lasts)), gone = on[next]
+          on = settled(on.filter((_, i) => i !== next))
+          steps.push({ gone, now: on })
+        }
+        return steps
+      })
+    })
+    then('燒掉的二十根裡沒有墊底的三根', (w) => {
+      for (const steps of w.runs as { gone: Lay }[][]) expect(steps.filter(({ gone }) => gone.slot! % 1e6 < 3).length).toBe(0)
+    })
+    and('先燒完的十根比後燒完的十根短細，而且在外面', (w) => {
+      const beds = w.beds as Lay[][], mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length
+      for (const [k, steps] of (w.runs as { gone: Lay }[][]).entries()) {
+        const m = middle(beds[k]), out = (l: Lay) => Math.hypot(l.x - m.x, l.z - m.z), stay = beds[k].filter((l) => !steps.slice(0, 10).some(({ gone }) => gone.slot === l.slot))
+        expect(mean(steps.slice(0, 10).map(({ gone }) => volume(gone)))).toBeLessThan(mean(stay.map(volume)))
+        expect(mean(steps.slice(0, 10).map(({ gone }) => out(gone)))).toBeGreaterThan(mean(stay.map(out)))
+      }
+    })
+    and('每一步的中間都比四周高；燒到剩十根，每一堆的中間都還有原來的一半以上，平均七成以上', (w) => {
+      const beds = w.beds as Lay[][], left: number[] = []
+      for (const [k, steps] of (w.runs as { now: Lay[] }[][]).entries()) {
+        const m = middle(beds[k])
+        for (const { now } of steps) expect(standing(now, m, 0, 0.1)).toBeGreaterThan(standing(now, m, 0.2, 0.3))
+        left.push(standing(steps[steps.length - 1].now, m, 0, 0.1) / standing(beds[k], m, 0, 0.1))
+      }
+      expect(Math.min(...left)).toBeGreaterThan(0.5)
+      expect(left.reduce((x, y) => x + y, 0) / left.length).toBeGreaterThan(0.7)
+    })
+    and('每一步都沒有浮空、互相穿過或碰到網子的', (w) => { for (const steps of w.runs as { now: Lay[] }[][]) for (const { now } of steps) expect(faults(now)).toEqual([]) })
+  })
+
   scenario('撥攏：一次最多撥三根，都是外圈上面沒壓著東西的，往裡推一兩個手掌，疊到堆上；其他的一根都不動', ({ given, when, then, and }) => {
     given('燒掉九根的炭床（八堆）', (w) => { w.beds = everyWay(34, 300).map((bed) => settled(bed.slice(9))) })
     when('撥攏一次', (w) => { w.after = (w.beds as Lay[][]).map((bed) => gatherIn(bed, 3, 0, TURN)) })
@@ -607,6 +645,25 @@ feature('炭火量表多少，爐上就有幾根燒紅的炭（第 199 項）', 
     then('滿火約 36 根，不超過炭床放得下的', () => { expect(glowingFor(1)).toBe(36); expect(glowingFor(1)).toBeLessThanOrEqual(COAL_MAX) })
     and('94% 時 34 根，一半時 18 根', () => { expect(glowingFor(0.94)).toBe(34); expect(glowingFor(0.5)).toBe(18) })
     and('熄了就一根都沒有，一點點火至少還有一根', () => { expect(glowingFor(0)).toBe(0); expect(glowingFor(0.02)).toBe(1) })
+  })
+  scenario('火小了，去成灰的根數跟量表差的一樣多：短的、外圈的先，已經開始的燒到完，不會換來換去', ({ given, when, then, and }) => {
+    // (as the fire keeps them: burnt as far as they're held, or not there yet)
+    const HELD = 180, held = (w: Record<string, unknown>) => (w.on as { held?: boolean }[]).map((c, i) => (c.held ? -1 : i)).filter((i) => i >= 0)
+    given('床上十二根，十根燒到留火的程度，兩根剛放上去', (w) => { w.on = [5, 3, 8, 1, 9, 2, 7, 4, 6, 10, 0, 0.5].map((lasts, i) => ({ age: i < 10 ? HELD : 20, lasts })) })
+    when('量表只留九根', (w) => { keepBurning(w.on as { age: number; lasts: number }[], 9, HELD) })
+    then('去成灰的是撐得最短的三根，剛放的兩根不算', (w) => { expect(held(w)).toEqual([1, 3, 5]) })
+    when('那三根燒了十秒，炭堆動過、別根變得更撐不久', (w) => {
+      const on = w.on as { age: number; lasts: number; held?: boolean }[]
+      for (const c of on) if (!c.held) c.age += 10
+      on[0].lasts = -5
+      keepBurning(on, 9, HELD)
+    })
+    then('還是原來那三根', (w) => { expect(held(w)).toEqual([1, 3, 5]) })
+    and('火旺回來就都留著；火全熄了就一根都不留', (w) => {
+      const on = w.on as { age: number; lasts: number }[]
+      keepBurning(on, 12, HELD); expect(held(w)).toEqual([])
+      keepBurning(on, 0, HELD); expect(held(w).length).toBe(12)
+    })
   })
   scenario('加一把炭，燒紅的就多一把', ({ given, when, then }) => {
     given('火在一半', (w) => { w.f = 0.5 })

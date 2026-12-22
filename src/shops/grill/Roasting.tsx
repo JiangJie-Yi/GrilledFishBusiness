@@ -45,7 +45,7 @@ import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, w
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
-import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, type Lay, pieceOf, roomFor, settleBed, settlePieces, throwForce, type WayIn, wayOver } from '@/game/kitchen/coalPile'
+import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, keepBurning, lastsFor, type Lay, pieceOf, roomFor, settleBed, settlePieces, throwForce, type WayIn, wayOver } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -889,8 +889,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     force?: number; hopY?: number; hopV?: number
     /** seconds since it landed, whether it's burnt out, and how long it's been going out when it's pushed out by the new */
     age: number; gone: boolean; dying: boolean; dyT: number
-    /** one of the newest the fire's level keeps burning (game/coalPile's glowingFor): it doesn't go to ash while it is */
-    held?: boolean
+    /** one of those the fire's level keeps burning (game/coalPile's glowingFor, keepBurning): it doesn't go to ash while it is; and how long it
+     * lasts against the others, by its size and where it lies (lastsFor) */
+    held?: boolean; lasts?: number
     /** where it lies in plan (its landing), the way it points, how steeply it tips, and the pose it settles to */
     tx: number; tz: number; yaw: number; slope: number; lx: number; lz: number; ly: number; qEnd: THREE.Quaternion
     /** which of the six sticks it is, its size against the model's, and how it's turned about its own length (coalLayer's lieTo; its pose is
@@ -911,6 +912,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     /** which of its shape's instances it was drawn as (coalLayer) */
     inst?: number }
   const coals = useRef<Coal[]>([])
+  /** those of them burning (each frame's: kept, not made anew) */
+  const burningNow = useRef<Coal[]>([])
   /** whether the bed has been laid with its first sticks */
   const bedSeeded = useRef(false)
   /** when the fire was last raked over (performance.now()'s) */
@@ -1012,6 +1015,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (on its way there already: let it be)
       if (c.slip && !way && l.x === c.tx && l.y === c.top && l.z === c.tz && l.yaw === c.yaw && l.slope === c.slope) return
       c.tx = l.x; c.tz = l.z; c.yaw = l.yaw; c.top = l.y; c.slope = l.slope; c.slot = l.slot
+      c.lasts = lastsFor(l, BED_TURN)
       lieTo(c.qEnd, c.back ? c.yaw + Math.PI : c.yaw, c.back ? -c.slope : c.slope, c.roll)
       if (!c.settled) return
       if (way) { slipTo(c, 0.45 + way.long, wait, way); wait += 0.14 }
@@ -4646,16 +4650,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const clock = clk.elapsedTime
     const cdt = Math.min(delta, 0.05)
     SEEN.ms += seenStep(delta * 1000)
-    // (as many of the newest sticks kept burning as the fire's level has on the bed (item 199: the gauge at 94% over a bed gone to grey ash,
-    // each stick ashing on its own five minutes while the gauge took ninety to fall): the rest go to ash as ever)
+    // (as many sticks kept burning as the fire's level has on the bed (item 199: the gauge at 94% over a bed gone to grey ash, each stick
+    // ashing on its own five minutes while the gauge took ninety to fall): the rest go to ash as ever, the stubs and the outer ones first)
     {
-      let keep = fire ? glowingFor(fire.current) : COAL_MAX
-      for (let i = coals.current.length - 1; i >= 0; i--) {
-        const c = coals.current[i]
-        if (!c || c.gone || c.dying || c.tongs) continue
-        c.held = keep > 0
-        if (keep > 0) keep--
-      }
+      const on = burningNow.current
+      on.length = 0
+      for (const c of coals.current) if (c && !c.gone && !c.dying && !c.tongs) on.push(c)
+      keepBurning(on, fire ? glowingFor(fire.current) : COAL_MAX, COAL_HOLD_S)
     }
     const coalList = coals.current
     for (let ci = 0; ci < coalList.length; ci++) {
