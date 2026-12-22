@@ -64,6 +64,21 @@ feature('畫面上的網頁不拖慢遊戲（第 1833 項）', () => {
     then('3D 畫面上的字牌（.canvas-layer 裡）沒有用 :has 的規則', (w) => { expect(w.rules.filter((r: string) => r.includes('.canvas-layer') && r.includes(':has('))).toEqual([]) })
   })
 
+  scenario('已經降到 30 格的電腦，毛玻璃一片都不模糊；跟得上的電腦照舊', ({ given, then, and }) => {
+    given('遊戲所有的樣式檔', (w) => {
+      const dir = 'src/styles'
+      w.rules = readdirSync(dir).filter((f) => f.endsWith('.css')).flatMap((f) => [...bare(readFileSync(`${dir}/${f}`, 'utf8')).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ who: m[1].trim(), what: m[2] })))
+      w.off = w.rules.filter((r: { what: string }) => /(^|[;\s])backdrop-filter:\s*none\s*!important/.test(r.what))
+    })
+    // (whatever's made of frosted glass later is let off too: told of everything, not by name)
+    then('第 2 級起，每個東西和它前後畫的都不模糊', (w) => {
+      expect(w.off).toHaveLength(1)
+      const who = w.off[0].who.split(/,\s*(?=:root)/).map((x: string) => x.replace(/^:root:is\((.*?)\)\s+/, (_: string, steps: string) => { expect(steps).toBe("[data-pace='2'], [data-pace='3'], [data-pace='4']"); return '' }))
+      expect(who).toEqual(['*', '*::before', '*::after'])
+    })
+    and('沒降級、只降解析度的，毛玻璃都還在', (w) => { expect(w.rules.filter((r: { what: string }) => /(^|[;\s])backdrop-filter:\s*blur/.test(r.what)).length).toBeGreaterThan(25) })
+  })
+
   scenario('鏡頭移動時，不會每秒十次把整頁的樣式重算', ({ given, then }) => {
     given('遊戲所有的程式', (w) => {
       const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []))
