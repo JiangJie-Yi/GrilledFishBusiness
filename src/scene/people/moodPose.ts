@@ -7,7 +7,7 @@
 import { createContext } from 'react'
 import * as THREE from 'three'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, faceAt, holdOf, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
+import { actS, endAct, faceAt, holdOf, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
 import { clampReach } from '@/game/guests/motion'
 import { PASS_POSES, passPoseOf, type PassPose } from './passPose'
 
@@ -48,6 +48,9 @@ export type Actor = {
   since: number
   /** who's right by them while they're at it (guestbar/passSqueeze has it, on whoever moves them); null: nobody told (the viewer) */
   by: PassPose | null
+  /** the expression last pressed in the character viewer (`pressed`), and whether what they were at has been let go of for it, its face off them */
+  asked?: string | null
+  bare: boolean
 }
 /** (s) what comes over several of them at once isn't begun by all in the one frame: up to this long after, each their own; a fright sooner */
 export const LAG = 0.34
@@ -57,7 +60,7 @@ export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
 export function newActor(seed: number): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -117,10 +120,12 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     a.s.size = a.own
     a.s.cutAt = -1e9
     a.s.want = f.mood
+    a.bare = false
   } else {
     const had = a.s.mood, since = a.s.at
     stepAct(a.s, now >= a.wantAt ? want : a.s.want === want ? want : null, now, a.own * size, news)
     if (a.s.mood && (a.s.mood !== had || a.s.at !== since)) {
+      a.bare = false
       // (begun: with the hand that's free, for the one-armed)
       if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide; a.room.dip = room.dip; a.room.near = room.near; a.room.spin = room.spin }
       a.flip = room.l < 0.5 && room.r >= 0.5
@@ -132,7 +137,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     }
   }
   a.on = poseAt(a.s, t, a.p)
-  a.face = a.on ? faceAt(a.s, t) : null
+  a.face = a.on && !a.bare ? faceAt(a.s, t) : null
   a.round = 0
   const by = a.by
   if (!a.on) { if (by) by.yaw = 0; return false }
@@ -178,6 +183,17 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   }
   if (by) by.yaw = p.turn + p.shake
   return true
+}
+/** (the character viewer, before a frame's `act`) `face` the expression pressed just now: another one than the last, what they're at is let go of there and
+ * then, its face off them at once, and the new one's acted out from its beginning, though it be the same act as the last one's (their glad face and their
+ * proud one). Pressed half way through a cheer, a face with nothing to act out had waited the three seconds till the cheer was over */
+export function pressed(a: Actor, face: string | null, now: number) {
+  if (a.asked === face) return
+  a.asked = face
+  a.want = a.s.want = null
+  a.s.news = false
+  a.bare = true
+  endAct(a.s, now)
 }
 /** one's gone, or drawn elsewhere: nothing left half way */
 export function dropAct(a: Actor) {

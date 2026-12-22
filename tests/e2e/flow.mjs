@@ -82,7 +82,7 @@ for (const [i, shop] of SHOPS.entries()) {
     await page.waitForTimeout(200)
     await page.locator('.ofc-tabs [data-tab=staff]').click()
     await page.waitForTimeout(200)
-    const hire = page.locator('.ofc-role').nth(0).locator('.ofc-person:not(.is-hired) button').first()
+    const hire = page.locator('.ofc-role.is-chef').locator('.ofc-person:not(.is-hired) button').first()
     if (await hire.count()) await hire.click()
     await page.locator('.ofc-tabs [data-tab=book]').click()
     await page.waitForTimeout(200)

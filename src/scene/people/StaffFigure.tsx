@@ -21,7 +21,7 @@ import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
-import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
+import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, pressed, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
 import { ACT_OF_FACE, crewCue, noCue } from '@/game/staff/moodCues'
 import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
@@ -1310,7 +1310,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // head, the body and the arms with the face, as far as what they're at leaves them room: a tray with something on it, the board, the
     // till's keys, their hands stay at it; bent to the floor, on the stair, only the head. How they're drawn alone: their work goes on)
     const A = (actor.current ??= newActor(seed))
-    if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = 1 }
+    if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = 1; if (!faceOnly) pressed(A, faceAsked ?? null, now / 1000) }
     else if (asked || !inRoom || asleep || nap === 'doze') CUE.mood = null
     else {
       const told = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined
@@ -1344,7 +1344,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const turn = dt > 0 ? Math.atan2(Math.sin(yawNow - yawWas.current), Math.cos(yawNow - yawWas.current)) / dt : 0
     yawWas.current = yawNow
     // (the mouth going only while their word's coming out, a character at a time (item 1088), its syllables at their pace (item 1099))
-    // (item 1827: what's acted out has its own face, at once)
+    // (item 1827: what's acted out has its own face, at once; sat for a picture of one (FaceOnly), the eyes open on it, no blink or glance due)
+    if (faceOnly) holdFace(fl, t, face)
     if (showing && A.face && (!asked || viewer)) { holdFace(fl, t, A.face); face = A.face } else {
       const lifeNow = faceNow(fl, t, face, { free: !asked && walk < 0.2 && !slack && face === 'idle', turn, talk: !asked && !!word && now < word.out, rate: word?.pace })
       face = crewFrame(lifeNow.face as CrewFace, lifeNow)
@@ -1355,8 +1356,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (not as they set to wiping the bar down or leave off it: the squash took their head a fifth of a metre down, and the bar's top is
     // at their shoulders, their face went under it (the owner saw a server's face in the bar))
     const wiping = job?.wipe !== undefined
-    // (item 1827: nor while they're acting something out: its own squash and stretch)
-    if (!showing && ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250))) fw.at = t
+    // (item 1827: nor while they're acting something out: its own squash and stretch; nor sat for a picture (FaceOnly), taken there and then)
+    if (!showing && !faceOnly && ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250))) fw.at = t
     fw.hop = job?.hopAt
     if (word && word.key !== fw.said) fw.saidAt = t
     if (wiping) fw.at = Math.min(fw.at, t - 1)
