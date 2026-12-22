@@ -5,13 +5,15 @@
 export const PHONE_WIDTH = 600
 export const PHONE_HEIGHT = 500
 
+/** what a phone's browser calls itself: an iPhone or iPod, an Android phone (an Android tablet leaves out "Mobile"), Windows Phone, Opera Mini */
+export const PHONE_UA = /iPhone|iPod|Windows Phone|IEMobile|Opera Mini|Android.*Mobile/i
 /**
  * Whether the browser says it's on a phone: its own word where it gives one (`hint`: Chromium's userAgentData.mobile), else what it calls
- * itself (an iPhone or iPod, an Android phone (an Android tablet leaves out "Mobile"), Windows Phone, Opera Mini); an iPad calls itself a Mac.
+ * itself (PHONE_UA); an iPad calls itself a Mac.
  */
 export function phoneDevice(ua: string, hint?: boolean): boolean {
   if (typeof hint === 'boolean') return hint
-  return /iPhone|iPod|Windows Phone|IEMobile|Opera Mini|Android.*Mobile/i.test(ua)
+  return PHONE_UA.test(ua)
 }
 
 /** drawn flat, in 2D: a phone, by its size or by its word; anything else (a computer, a tablet) in 3D */
