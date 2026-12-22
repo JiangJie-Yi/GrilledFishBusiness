@@ -861,10 +861,10 @@ def pot_soup():
 
 
 def kama_rice():
-    """the cooker's rice (denkinabe.py's DenkiRice): turned over with the paddle, heaped in its middle, its grains near the size of a bowl's"""
+    """the cooker's rice (denkinabe.py's DenkiRice): turned over with the paddle, heaped in its middle, its grains as big as a bowl's"""
     seed = crc("KamaRice")
     top = lumps([disc(KAMA_R, 6, high=lambda k: 0.026 * (1 - k ** 2.4))], 0.009, 13.0, seed)
-    return Food("KamaRice", [piece(top, lambda q: boiled(q, seed, 72.0, told_apart()), seed=seed, name="rice", warm=PALE, hollow=0.25)])
+    return Food("KamaRice", [piece(top, lambda q: boiled(q, seed, 88.0, told_apart(0.85)), seed=seed, name="rice", warm=PALE, hollow=0.25)])
 
 
 # (the freezer's open boxes (blender/freezer.py): what the ice in one is across, and in the smaller one at the front; its own units)
@@ -1324,10 +1324,10 @@ def pieces():
 # (no line round these: a face in its bowl, the egg in a pan, soy run out over a plate, paper with its own drawn on it)
 BARE = {"EggDropTop", "PanEgg", "SoyPool", "FriesPaper", "TempuraPaper", "WanSoup", "OtamaSoup", "WashRice", "PotSoup", "KamaRice", "BentoRice", "BentoSoup", "BentoLeaf", *ICE}
 # (down in the cooker the rice has to read white by the room's light alone, which is red there: item 260, the owner's 「電鍋打開沒飯」)
-LIT = {"KamaRice": (0.8, 1.0, 0.97)}
+LIT = {"KamaRice": (0.86, 1.0, 0.95)}
 # (how fine each piece's picture is drawn, to the rest)
 FINE = {"Chip": 1.15, "Pod": 1.3, "Prawn": 1.1, "PanEgg": 0.6, "PanRoll": 0.7, "FriesPaper": 0.62, "TempuraPaper": 0.62, "SoupBowl": 0.55, "SoyPool": 0.4, "Leaf": 0.85, "Oroshi": 1.25, "Gari": 1.2, "OmuRice": 1.15,
-        "Bonito": 1.0, "ChawanRice": 1.4, "WanSoup": 1.1, "OtamaSoup": 0.8, "ShamojiRice": 1.1, "PotSoup": 0.62, "KamaRice": 1.5, "IceBed": 0.55, "IceSlim": 0.55,
+        "Bonito": 1.0, "ChawanRice": 1.4, "WanSoup": 1.1, "OtamaSoup": 0.8, "ShamojiRice": 1.1, "PotSoup": 0.62, "KamaRice": 1.75, "IceBed": 0.55, "IceSlim": 0.55,
         "BentoRice": 1.3, "Umeboshi": 1.4, "MoonCut": 0.85, "ShibaCut": 1.2, "BentoCup": 0.9, "BentoSoup": 1.1, "BentoLeaf": 0.7, "BrocCut": 0.38, "CarrotCut": 0.42, "Lemon": 0.6, "EggCut": 0.85,
         "PrepBall": 0.95, "PrepBare": 0.5, "SalmonFlake": 0.95, "KombuCut": 0.95, "Grated": 1.15, "PrepRadish": 0.5, "Sudachi": 0.75, "WashRice": 0.36}
 
