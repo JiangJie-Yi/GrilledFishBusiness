@@ -44,7 +44,7 @@ feature('打烊前後的外帶不丟單（第 1837 項）', () => {
     and('跟電話那頭說的時間也照今晚的速度', (w) => { expect(readyIn([20], 6, w.each) - readyIn([20], 6)).toBeGreaterThanOrEqual(6 * (10 - AHEAD_MIN) - 5) })
     and('只有一串卡住、其他都快，就只慢一點點', () => { expect(eachMin([...Array(EACH_OF - 1).fill(AHEAD_MIN), 35])).toBe(7) })
   })
-  // (item 1837: a quiet night, nothing on, whoever brings the charcoal shaping rice balls: reckoned by the fire of that moment, a dish that could be made was turned down)
+  // (item 1837: a quiet night, nothing on, whoever brings the charcoal shaping rice balls: reckoned by the fire of that moment, a dish that could be made would be turned down)
   scenario('火只是一時弱下去，照廚房平常保持的火力估', ({ given, then, but, and }) => {
     given('離打烊半小時，要一條烤 35 分鐘的鯖魚，前面沒有人在等', (w) => { w.takes = (fire: number) => takesOrder([35 / keptRate(fire)], 30, 0, AHEAD_MIN) })
     then('火弱到兩成、炭正要添，照樣收', (w) => { expect(w.takes(0.2)).toBe(true); expect(keptRate(0.2)).toBe(roastRate(FIRE_LOW)) })
