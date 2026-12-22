@@ -16,16 +16,18 @@ export const HOOD_EMBERS = 8
 /** shut, the fire out and he still not back at his place by then (s: at the till, out at the front, asleep already): it stops by itself, and
  * he waits for it no more before he goes up */
 export const HOOD_OFF_LAST = 120
-/** the doors open, the hood still his to switch on: what's first for the fire waits on his board for it, no longer than this (s, those he's out on a job
- * left out, at the stone lantern, at his rice, sweeping up: there's nobody at the fire till he's back): held up by the player, say, the kitchen begins without
- * it; and wherever he is, no longer than the second after the opening, so nothing that keeps him out keeps the fire empty all night */
+/** the doors open, the hood still his to switch on: what's first for the fire waits on his board for it, no longer than this (s, those he's off
+ * somewhere left out: at the stone lantern, at his rice, sweeping up, on his way up from his futon; there's nobody at the fire till he's back): held
+ * up by the player, say, the kitchen begins without it. And wherever he is, no longer than the second after the opening, so nothing that keeps him
+ * away keeps the fire empty all night */
 export const HOOD_FIRST_MOST = 30, HOOD_FIRST_LAST = 90
 /** the clock on by more than this from one frame to the next (the game's minutes): the hours skipped, on to the next day's getting ready */
 const SKIP_MIN = 20
 
 /** what's going on just now: the shop open, closing up (the last customers gone, the staff tidying); the hood's switch; the fire lit, and in
  * use (something on it, or the player at it); whether he's free (stood at his place, nothing in hand); the game's minutes from day 0; whether
- * he's out on a job (at the stone lantern before the door, at his rice, serving the floor himself), and whether he's at the cord just now (his pull under way) */
+ * he's off somewhere (out on a job: the stone lantern before the door, his rice, the floor's; in his futon, or on any way of his own), and whether
+ * he's at the cord just now (his pull under way) */
 export type HoodNow = { open: boolean; closing: boolean; hood: boolean; lit: boolean; used: boolean; free: boolean; minute: number; out: boolean; pulling: boolean }
 /** what he keeps in mind of it: whether the shop was open at the last frame, how long since it opened or shut (s), whether the player's
  * switched it since; once shut, whether it's his to switch off, how long he's stood at his place, and whether the hours were skipped; open, how
