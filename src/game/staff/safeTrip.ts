@@ -132,6 +132,9 @@ export const SAFE_LATEST = 10 * 60
 export const safeLate = (minute: number) => { const m = ((minute % 1440) + 1440) % 1440; return m >= SAFE_LATEST && m < OPEN_AT }
 /** whether he takes the bag up now: nobody to see him at it, or it's that late */
 export const safeGo = (ws: Iterable<Watch>, minute: number) => safeLate(minute) || safeClear(ws)
+/** (item 1836) home from the till, what he does with the night's money in his bag (`bag`; none, nothing): someone awake up there to see him at the
+ * safe (`go` false: safeGo), it's kept on him till later; the hood over his fire still his to switch off (`hood`), that first; else up with it */
+export const safeNext = (bag: boolean, go: boolean, hood: boolean): 'up' | 'hood' | 'later' | 'none' => (!bag ? 'none' : !go ? 'later' : hood ? 'hood' : 'up')
 
 /** when a beat begins, seconds into his trip */
 export function safeStartS(p: SafePhase, walk: number): number {

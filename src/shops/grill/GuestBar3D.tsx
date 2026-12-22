@@ -181,6 +181,8 @@ import { murmur } from '@/game/kitchen/fireSound'
 import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
+import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
+import { backAlong, ownerRound } from './bar'
 import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
@@ -3425,7 +3427,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return () => {
       SERVICE.servers = 0
       SAKE.station = false
-      ownerBack()
+      // (item 1836: the floor's own job of his, and no other: this run over again by a hot update, the doors open and he not done washing the rice yet
+      // (item 1580), he was let go of with that round still going on, and there were two of him till it was done)
+      ownerAway('serve', false)
       SEATS_TAKEN.clear()
       STOOLS_HELD.clear()
       CHOPS_UP.clear()
@@ -4867,10 +4871,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     })
   }
   /** the next plate, or why he stops: all washed, the basket full, the water or the liquid gone (said, when the player sent him); the counter's
-   * stack only, when he went of himself */
+   * stack only, when he went of himself. (Item 1836) and the doors open meanwhile, the hood his to switch on: the plate he had in hand the last */
   const nextPlate = (b: NonNullable<typeof bossWash.current>) => {
     b.t = 0; b.sounds = 0; b.inHand = false
-    const why = b.manual ? handStops(sinkNow()) : PILE.n > 0 && dirty.current > 0 && DRAIN.n < DRAIN_CAP ? null : 'done'
+    const why = b.manual ? handStops(sinkNow(), HOOD_DUTY.wait) : PILE.n > 0 && dirty.current > 0 && DRAIN.n < DRAIN_CAP ? null : 'done'
     if (why) { b.sub = 'stow'; if (b.manual) STAFF_SAY.say('owner', HAND_WASH_LINES[why]); return }
     const n = Math.min(dirty.current, SINK_SHOWN)
     b.sub = 'plate'
@@ -5302,7 +5306,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // back to it the view flew the 3.5 m it had gone meanwhile)
     if (HAND_WASH.ask === 'wash' && !SHOP.leaving && !(open && ownerServes)) {
       if (bossWash.current) { bossWash.current.manual = true; HAND_WASH.ask = null }
-      else if (ownerFree('wash') && !bossAway()) {
+      // (item 1836: the hood first, the doors just open; asked meanwhile, he goes once it's on)
+      else if (ownerFree('wash') && !bossAway() && !HOOD_DUTY.wait) {
         HAND_WASH.ask = null
         const from = bossNow(), path = washWay(from)
         bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW, manual: true, home: from }
@@ -5313,7 +5318,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     HAND_WASH.boss = (!!bossWash.current?.manual && bossWash.current.phase !== 'back')
       || (open && ownerServes && waiters.current.some((x) => x.phase === 'handGo' || x.phase === 'handwash'))
     if (open && !SHOP.leaving && !bossWash.current && PILE.saidDay !== SHOP.day && bossCleans(SHOP.day, PILE.n)
-      && performance.now() - SHOP.openedAt > 9000 && (ownerServes || (ownerFree('wash') && !bossAway()))) {
+      && performance.now() - SHOP.openedAt > 9000 && (ownerServes || (ownerFree('wash') && !bossAway() && !HOOD_DUTY.wait))) {
       PILE.saidDay = SHOP.day
       STAFF_SAY.say('owner', PILE_LINE)
       if (ownerServes) PILE.n = 0
@@ -5324,9 +5329,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         ownerAway('wash', true)
       }
     }
+    ownerRound('wash', !!bossWash.current)
     const b = bossWash.current, o = bossObj.current
     if (o) o.visible = !!b
     if (!b) { if (HAND_WASH.spongeHeld) washDone(); return }
+    // (item 1836: on his way there still as the doors open, the hood his to switch on: back the way he's come)
+    if (b.phase === 'go' && HOOD_DUTY.wait) {
+      b.path = backAlong(b.path, Math.min(b.len, b.t * SERVER_SPEED))
+      b.len = pathLength(b.path)
+      b.phase = 'back'
+      b.t = 0
+      STAFF_SAY.say('owner', HAND_WASH_LINES.wanted)
+    }
     b.t += step
     if (b.phase === 'go' || b.phase === 'back') {
       const d = Math.min(b.len, b.t * SERVER_SPEED)
@@ -7672,6 +7686,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (crew?.role === 'sous') idleTick(crew.id, (pl.phase === 'idle' || !!pl.owner) && FIRE_TEND.want === null && !SHOP.leaving && HELPER_OUT.id !== crew.id, dt)
       // (item 1393: theirs who's come to it, this one's run done)
       if (pl.phase === 'idle' && platerNow?.id !== crew?.id) redraw()
+      // (item 1836: his while he's on his rice; not with no server left on the list: that round stands still then, its figure not drawn)
+      ownerRound('plate', !!given && !ownerServes && (!!pl.owner || !crew) && pl.phase !== 'idle')
       // (item 1580: out on his own rice the walker's the owner's, as it is with no third cook: all of it below his, from his fire and back to
       // it, his figure there hidden meanwhile (ownerAway), the third cook left at theirs)
       const plater = pl.owner ? null : crew
