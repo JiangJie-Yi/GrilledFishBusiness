@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, COAL_COMES_S, COAL_WAIT_S, FIRE_LOW, coalAwaited, fireCall, fireLow, HOT_S, roastRate } from '@/game/kitchen/fireTend'
+import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, COAL_COMES_S, COAL_WAIT_S, FIRE_LOW, coalAwaited, coalPace, fireCall, fireLow, HOT_S, roastRate } from '@/game/kitchen/fireTend'
 
 feature('三廚顧火', () => {
   scenario('火弱時叫三廚拿炭，等他倒進爐裡', ({ given, when, then }) => {
@@ -35,6 +35,12 @@ feature('三廚顧火', () => {
       expect(fireCall({ fire: 0.5, tender: true, want: null, hotFor: 0, askedFor: 0, low: fireLow(BUSY_AT) })).toBe('ask-coal')
       expect(fireCall({ fire: 0.5, tender: true, want: null, hotFor: 0, askedFor: 0, low: fireLow(0) })).toBe('none')
     })
+  })
+  scenario('火越弱、店裡越忙，加炭的動作越快', ({ given, then, and }) => {
+    given('營業中', () => {})
+    then('火弱到烤不熟：最快', () => { expect(coalPace(true, FIRE_LOW - 0.1, FIRE_LOW)).toBe('low'); expect(coalPace(true, 0, BUSY_LOW)).toBe('low') })
+    and('火還夠、廚房忙：快一點；不忙：慢慢來', () => { expect(coalPace(true, 0.5, BUSY_LOW)).toBe('busy'); expect(coalPace(true, 0.5, FIRE_LOW)).toBe('easy') })
+    and('打烊時老闆自己烤一尾：不趕', () => { expect(coalPace(false, 0, FIRE_LOW)).toBe('easy') })
   })
   // (item 1832: a stick at a time with the irons takes a while: the owner tossing his own handful in over the third cook on his way with it put twice as
   // much on, out of thin air)

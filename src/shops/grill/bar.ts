@@ -18,6 +18,7 @@ import { DRINK_DEFAULT, DRINK_MAX, DRINK_MIN, stepDrinkTemp } from '@/game/stock
 import { BOX_SHEETS } from '@/game/stock/tissues'
 import { freshMeter, type Use } from '@/game/money/utilities'
 import { newDrain, pour } from '@/game/world/drain'
+import type { CoalPace } from '@/game/kitchen/fireTend'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
@@ -2149,10 +2150,10 @@ export const IRONS: { until: number; ask: boolean; tidy: (() => void) | null } =
  * nobody keeping the fire (Roasting's askOwnerCoal), since when (performance.now(); 0: not): the owner's to do, or, the doors not open yet, the third
  * cook's in his bay; `ableAt`: when one of them could last have gone to it (SEEN's clock): not lately, there's nobody to; `hold`: nothing more put on
  * his fire, he's off at it or about to be. Told by the fire (Roasting's tellCoal): `short`, how many more sticks it wants to be as high as it's kept;
- * `busy`, whether it's pressing
+ * `pace`, how pressing it is (game/kitchen/fireTend's coalPace)
  */
-export const COAL_ROUND: { by: null | 'plater' | 'owner'; ask: number; ableAt: number; hold: boolean; short: number; busy: boolean } =
-  keep(import.meta.hot, 'COAL_ROUND', { by: null, ask: 0, ableAt: -1e9, hold: false, short: 0, busy: false })
+export const COAL_ROUND: { by: null | 'plater' | 'owner'; ask: number; ableAt: number; hold: boolean; short: number; pace: CoalPace } =
+  keep(import.meta.hot, 'COAL_ROUND', { by: null, ask: 0, ableAt: -1e9, hold: false, short: 0, pace: 'easy' })
 /** a stick of charcoal on its way to the fire in the irons (Roasting's Coal, as much of it as those carrying it need): its pose in the bed's frame
  * (`g`; its size against the bed's as its scale), its size against the model's, where it's to lie (`tx`, `tz`, its middle's height `top`), the way
  * it points there and how steeply it tips, how it's turned about its own length and whether it lies end for end (`back`: whoever lays it says); how
