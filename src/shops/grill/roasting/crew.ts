@@ -13,6 +13,7 @@ import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, roomEnd, GRILL_COUNTERS, FIRE_
 import { UP } from './tuning'
 import { type Piece } from './piece'
 import { PIT_LIFT, UP_AXIS, ringFootR } from './hearth'
+import type { Stand } from './standing'
 import { surfaceY } from '@/game/kitchen/coalPile'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { COOK_TABLE, type CrewAt, KITCHEN_YAW, fromBar, toBar, floorAt, SOUS_AT, WALK_LAY, BOARD_COOK_AT, BOARD_COOK_YAW, HEARTH_ZONES } from './kitchen'
@@ -116,7 +117,7 @@ const RING_TURN = new THREE.Quaternion()
 const RING_FOOT_AT = new THREE.Vector3()
 /**
  * A skewer's place on the fire turned round the fire's middle to ring place `k` (game/fireSlots' RING_AZ, the dish's own frame), kept on the
- * squared ring (out or in as the ring is there): its home, its turn and where Dish shows it
+ * squared ring (out or in as the ring is there): its place, its turn, and those kept on its node (roasting/standing)
  */
 export function toRingPlace(p: Piece, k: number) {
   const phi = Math.atan2(p.homeP.z, p.homeP.x)
@@ -139,7 +140,7 @@ export function toRingPlace(p: Piece, k: number) {
   move(p.homeP)
   p.homeQ.premultiply(RING_TURN)
   p.homeQ0.premultiply(RING_TURN)
-  const h = p.node.userData.home as { p: THREE.Vector3; q: THREE.Quaternion } | undefined
+  const h = p.node.userData.stand as Stand | undefined
   if (h) { move(h.p); h.q.premultiply(RING_TURN) }
 }
 export function footOf(p: Piece, out: THREE.Vector3) {
