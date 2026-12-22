@@ -10,7 +10,7 @@ import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
 import { actAt, stillActing, type Acting } from '@/game/staff/acting'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
-import { layActing, motionOf } from './crewMotionStore'
+import { layActing, layHeadActing, motionOf } from './crewMotionStore'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
@@ -1796,7 +1796,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     handWas.current.set = true
     // (items 1828, 1829: the acting laid over what they're doing: the editor's, or the motion their job says they're in and how far on)
     const act = acting ? acting() : job?.act ? actAt(motionOf(job.act.id), job.act.t, (actS.current ??= stillActing()), job.act.amp ?? 1, job.act.free ?? 1) : null
-    if (act) layActing(act, fig.body, fig.waist, fig.handR, fig.handL)
+    if (act) { layActing(act, fig.body, fig.waist, fig.handR, fig.handL); if (fig.head) layHeadActing(act, fig.head, null, HEAD_PIVOT) }
     if (fig.fan && fig.handR) {
       const shown = cook && fanning.current
       fig.fan.scale.setScalar(shown ? 1 : 0)

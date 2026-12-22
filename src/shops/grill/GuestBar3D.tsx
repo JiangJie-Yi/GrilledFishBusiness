@@ -207,6 +207,7 @@ import { PEOPLE_SCALE, STAFF_SCALE } from './guestbar/fixedSizes'
 import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coalAct'
 import { SOUS_AT, toBar } from './roasting/kitchen'
 import { CHEF_CARRY } from './roasting/crew'
+import { CHEF_TURN } from './roasting/turnOver'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from './staff/Boss'
 import { BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
@@ -5417,7 +5418,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (free) job.ableAt = SEEN.ms
       job.hold = free && job.ask > 0
       // (what's on the fire and in his hands seen to first, nothing more put on it meanwhile (hold))
-      if (!job.hold || job.by !== null || CHEF_CARRY.key !== null || (open && OWNER_GRILL.over > 0)) return
+      if (!job.hold || job.by !== null || CHEF_CARRY.key !== null || CHEF_TURN.key !== null || (open && OWNER_GRILL.over > 0)) return
       takeFromCrate()
       const from = bossNow(), path = errandWay(from, coalBay)
       // (the last step into the bay itself: a way ends on the clear floor before it)

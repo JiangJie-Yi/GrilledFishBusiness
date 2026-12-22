@@ -12,7 +12,7 @@ import { usePanelSound } from '@/ui/kit/uiSound'
 import { HISTORY, HOLD_C, keepChange, NEAR, PLAY, stepBack, withKey } from './motionPlayer'
 import { allChanges, type Rig } from './motionRigs'
 
-const EASE_NAMES: Record<Ease, [string, string, string]> = { soft: ['柔和', 'なめらか', 'Smooth'], snap: ['俐落', 'すばやく', 'Snappy'], over: ['彈過頭', '行き過ぎる', 'Overshoot'], even: ['等速', '一定', 'Steady'], hold: ['停住', '止める', 'Hold'] }
+const EASE_NAMES: Record<Ease, [string, string, string]> = { soft: ['柔和', 'なめらか', 'Smooth'], snap: ['俐落', 'すばやく', 'Snappy'], hit: ['使勁', '打ち込む', 'Hit'], over: ['彈過頭', '行き過ぎる', 'Overshoot'], even: ['等速', '一定', 'Steady'], hold: ['停住', '止める', 'Hold'] }
 /** a lane's height in px: a joint that isn't moved, one that is, the one being worked on; and how much a lane shows either way: a little over the most
  * its own curve goes to (never less than a tenth of the joint's reach), so a small move's seen as well as a big one */
 const BARE = 15, LANE = 28, WIDE = 72

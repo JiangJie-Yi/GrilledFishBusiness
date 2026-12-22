@@ -2089,6 +2089,8 @@ export const seenLately = (at: number, within?: number) => stillSeen(SEEN.ms, at
  * seasoning something on the fire (`dabUntil`), how: a pinch of salt rubbed over it, a glaze brushed on, a powder tapped off a spoon (`dab`).
  */
 export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, stand: new THREE.Vector3(), face: new THREE.Vector3(), lean: 0, hold: false, hand: new THREE.Vector3(), seenAt: -1e9, fanUntil: 0,
+  /** (item 1829) his right palm (the world): where what he puts on a piece comes from; `hand`, between the two of them */
+  fingers: new THREE.Vector3(),
   /** his own uchiwa in his hand just now, fanning the coals (Boss; what he says reads it): the one from the holder on the table (item 203: two
    * fans, his out of nothing and the table's still in its holder); whether it's out of its holder, and that one not drawn, is `fanOut`'s
    * (item 1561: kept at his waist between bouts; and this while it's on its way to his hand or back too: the torch waits for him till then) */
@@ -2113,7 +2115,14 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
    * board): Roasting's, each frame. Shut, his tongs only to something over a lit fire and his fan only to a lit one (Boss); what he mutters
    * of the fire or what's on it only so (data/bossLines' cues, item 1234). And how many are on the big chopping board (raw, waiting their
    * turn, or being got ready there): he wipes it down only bare */
-  lit: false, over: 0, onBoard: 0 })
+  lit: false, over: 0, onBoard: 0,
+  /** (item 1829, the owner's 「目前的動作太過拘束、死板，尤其是正在燒烤的時候」) what of his work with a skewer he acts out (game/staff/crewMotions: put on
+   * the fire, taken off it, turned over where it stands), how far on he is with it (0..1, game/staff/fireActs), how free his tongs' hand is (0 as they
+   * touch it), which way round he goes with it (±1), and how far round its rod his tongs are (`wind`, radians) */
+  beat: { id: null as null | 'lay' | 'lift' | 'turn', t: 0, free: 1, side: 1, wind: 0 },
+  /** (item 1829) what his eyes are on: where (the world), and whether there's anything; and where what he's seasoning stands (the world: the top of it,
+   * what his hand goes out over), how long he's at it (`dabUntil` less when he began, ms) */
+  look: new THREE.Vector3(), looking: false, dabAt: new THREE.Vector3(), dabFor: 900 })
 /**
  * (item 1360, the owner's 「老闆偶爾也會自己烤魚試吃」) the owner grilling himself a fish to try, the shop shut (Roasting's runSelfGrill, when
  * and which as game/kitchen/selfGrill has it): `on` from the fish taken out of the stock till it's eaten or binned; meanwhile he's at his

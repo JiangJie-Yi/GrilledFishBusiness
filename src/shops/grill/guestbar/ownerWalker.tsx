@@ -2,11 +2,11 @@ import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerSweepPose, floorWipePose, LEAN_WAIST, OWNER_BEND } from '@/scene/people/StaffFigure'
-import { layActing, motionOf } from '@/scene/people/crewMotionStore'
+import { motionOf } from '@/scene/people/crewMotionStore'
 import { CARRY_L, CARRY_R, mopPose } from '@/scene/people/cleanTools'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { BossModel, drawnCentre, eyeFold, layOwnerAct } from '@/shops/grill/staff/Boss'
+import { BossModel, drawnCentre, eyeFold, layOwnerAct, layOwnerActing } from '@/shops/grill/staff/Boss'
 import { HELD_DIP, newRoom, type Room } from '@/scene/people/moodPose'
 import { TO_SIGHT } from '@/data/moodActs'
 import { actAt, stillActing, type Acting } from '@/game/staff/acting'
@@ -495,7 +495,7 @@ function OwnerWalkerImpl() {
     }
     // (item 1832: the acting over it all, as on the crew's figures (StaffFigure): made afresh each frame, so it never adds up)
     const acted = acts && body.current?.children[0]
-    if (acted && hands.current) layActing(actAt(motionOf(acts.id), acts.t, (actS.current ??= stillActing()), acts.amp, acts.free), acted, null, hands.current[1].node, hands.current[0].node)
+    if (acted) layOwnerActing(acted, actAt(motionOf(acts.id), acts.t, (actS.current ??= stillActing()), acts.amp, acts.free))
     // (item 1406: his tray steady as he rocks, bobs and leans, as what's on it is (GuestBar3D lays it by where he is, not by his figure), as high
     // as a server's, lifted as theirs is, and put down on the bar beside a place as he clears it (trayLift, trayOff); item 1420: where theirs is
     // held (OBON_AT, the oblong one's middle), turned about it square to the counter as it's put down (trayTurn))

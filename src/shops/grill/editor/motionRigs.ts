@@ -4,7 +4,7 @@ import { MOTION_IDS, type MotionId } from '@/data/motions'
 import { GUEST_REACH, handAsked } from '@/game/guests/clipSheet'
 import { CLIPS } from '@/game/guests/motion'
 import { REACH, type Channel, type Motion } from '@/game/staff/acting'
-import { CREW_MOTION_NAMES, type CrewMotionId } from '@/game/staff/crewMotions'
+import { CREW_MOTION_NAMES, type CrewMotionId, type MotionName } from '@/game/staff/crewMotions'
 import { changedMotions, motionChanged, motionOf, onMotions, setMotion } from '@/scene/people/crewMotionStore'
 import { changedClips, guestChanged, guestSheet, onGuestMotions, setGuestSheet } from '@/scene/people/guestMotionStore'
 
@@ -37,14 +37,15 @@ const HAND = (h: 'r' | 'l'): (Said & { c: Channel })[] => [
   { c: `${h}y`, zh: '高低', ja: '高さ', en: 'Height' }, { c: `${h}x`, zh: '往外', ja: '外へ', en: 'Out' }, { c: `${h}z`, zh: '往前', ja: '前へ', en: 'Forward' }, { c: `${h}w`, zh: '手腕', ja: '手首', en: 'Wrist' }]
 const RIGHT = { hold: 'right', zh: '右手', ja: '右手', en: 'Right hand' } as const, LEFT = { hold: 'left', zh: '左手', ja: '左手', en: 'Left hand' } as const
 
-const at = (k: 'fire' | 'floor' | 'any') => CREW_MOTION_NAMES.filter((x) => x.at === k)
+const at = (k: MotionName['at']) => CREW_MOTION_NAMES.filter((x) => x.at === k)
 export const CREW_RIG: Rig = {
   key: 'crew', first: 'turn', reach: REACH, eases: true, hands: { right: 'l', left: 'r' },
-  groups: [{ zh: '燒烤', ja: '焼き場', en: 'Grill', motions: at('fire') }, { zh: '外場', ja: 'ホール', en: 'Floor', motions: at('floor') }, { zh: '平常', ja: 'ふだん', en: 'Any time', motions: at('any') }],
+  groups: [{ zh: '燒烤', ja: '焼き場', en: 'Grill', motions: at('fire') }, { zh: '外場', ja: 'ホール', en: 'Floor', motions: at('floor') }, { zh: '平常', ja: 'ふだん', en: 'Any time', motions: at('any') }, { zh: '空檔', ja: '合間', en: 'Between jobs', motions: at('break') }],
   joints: [
     { hold: 'body', zh: '身體', ja: '体', en: 'Body', rows: [
       { c: 'nod', zh: '前後傾', ja: '前後に傾く', en: 'Lean' }, { c: 'sway', zh: '左右搖', ja: '左右に揺れる', en: 'Sway' }, { c: 'turn', zh: '轉身', ja: '体を回す', en: 'Turn' }, { c: 'up', zh: '起伏', ja: '上下', en: 'Rise' },
       { c: 'squash', zh: '壓扁', ja: 'つぶれる', en: 'Squash' }, { c: 'bend', zh: '彎腰', ja: '腰を曲げる', en: 'Bend' }, { c: 'twist', zh: '扭腰', ja: '腰をひねる', en: 'Twist' }] },
+    { hold: 'head', zh: '頭', ja: '頭', en: 'Head', rows: [{ c: 'hn', zh: '低頭抬頭', ja: 'うつむく', en: 'Nod' }, { c: 'ht', zh: '轉頭', ja: '振り向く', en: 'Turn' }, { c: 'hs', zh: '歪頭', ja: '首をかしげる', en: 'Tilt' }] },
     { ...LEFT, rows: HAND('r') }, { ...RIGHT, rows: HAND('l') }],
   of: (id) => motionOf(id as CrewMotionId), changed: (id) => motionChanged(id as CrewMotionId), set: (id, m, keep) => setMotion(id as CrewMotionId, m, keep), on: onMotions,
   fixed: () => false, timed: () => true,

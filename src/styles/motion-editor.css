@@ -64,7 +64,7 @@ body.be-tool .mo-dock { left: calc(var(--bt-left) + 12px); right: calc(var(--bt-
 .mo-key-card .mo-how { margin: 0; color: #b6b6b6; line-height: 1.65; }
 .mo-key-card em { color: #e8a33d; font-style: normal; }
 .mo-key-card > .char-btn { justify-content: center; margin-top: auto; }
-.mo-eases { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.mo-eases { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; }
 .mo-eases button { aspect-ratio: 1; padding: 2px; border: 0; border-radius: 4px; background: #3c3c3c; color: #d0d0d0; }
 .mo-eases button:hover { background: #4a4a4a; }
 .mo-eases button.is-on { background: #e8a33d; color: #1d1d1d; }

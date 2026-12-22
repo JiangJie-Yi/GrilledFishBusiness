@@ -76,6 +76,8 @@ export type Piece = {
   lead: number
   turned: boolean
   turnT: number
+  /** (item 1829) which way about its rod (±1, roasting/rod's turnOnRod): as the owner's tongs go round with it */
+  turnWay?: number
   sideSet: boolean
   wasDone: boolean
   collected: boolean

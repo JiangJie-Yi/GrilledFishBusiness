@@ -30,13 +30,20 @@ const SHUT = -0.011, WIDE = 0.07
 
 /** (Origin's, after item 1732's first go: 「看起來像拿著夾子卻用手拿串」) what the tongs are to do just now, Roasting's each frame as the owner
  * takes a skewer up off the fire or the board and sets it down: `aim`, their teeth to `at` (the world: where he's to take it by, or where
- * it's to go); `holding`, something in them (carried or being set down), `rod` thick there (the world), shut on it */
-export const TONGS_AIM = { aim: false, at: new THREE.Vector3(), holding: false, rod: 0, piece: null as THREE.Object3D | null }
-/** where the teeth's middle is (the world), and the grip's, as drawn last; `on` while they're in his hand; `reach` from grip to teeth */
+ * it's to go); `holding`, something in them (carried or being set down), `rod` thick there (the world), shut on it. Item 1829: `up`, what they're
+ * at goes this way (the world: a skewer's rod), and lies between their two arms; `piece`, put with what it's held by at `tip` (the world: where
+ * their teeth were as it was), goes on with them as they're drawn (holdTongs), whichever of the two is drawn first; `over`, his hand no lower than
+ * this over the table's top there (what's on the seasonings' rack under it); `by`, turned in his hand to come at it by so long after he sets out (s) */
+export const TONGS_AIM = { aim: false, at: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), over: 0, by: 0.26, holding: false, rod: 0,
+  piece: null as THREE.Object3D | null, tip: new THREE.Vector3() }
+/** where the teeth's middle is (the world), and the grip's, as drawn last; `on` while they're in his right hand, to be used; `reach` from grip to
+ * teeth */
 export const TONGS_TIP = { on: false, at: new THREE.Vector3(), grip: new THREE.Vector3(), reach: 0 }
 /** the teeth's middle on each arm, in its own frame (its origin the hinge; blender/bbqtongs.py: the teeth 0.1755..0.1881 along, the hinge
  * at -0.078: their middle 0.26 from it), at the teeth's edge (the arm's middle 7.1 mm out there, the strip 2.6 mm thick, the teeth 1.9 mm proud) */
 const TEETH = { z: 0.26, x: 0.0039 }
+/** from the grip to the teeth's middle, in their own frame (his hand's) */
+export const TONGS_LONG = TEETH.z - 0.078
 const TL = new THREE.Vector3(), TR = new THREE.Vector3()
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tongsAim: TONGS_AIM, __tongsTip: TONGS_TIP })
 
@@ -47,7 +54,7 @@ const NOW = {
   onRest: new THREE.Matrix4(),
   held: false,
 }
-const M = new THREE.Matrix4(), INV = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Vector3()
+const M = new THREE.Matrix4(), INV = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), WAS = new THREE.Vector3()
 
 function setOpen(k: number) {
   const g = SHUT + (WIDE - SHUT) * Math.min(1, Math.max(0, k))
@@ -55,8 +62,9 @@ function setOpen(k: number) {
   if (NOW.armR) NOW.armR.rotation.y = g
 }
 
-/** in his hand this frame: `local` where the old pair was held in `parent`'s frame (his model's), `open` 0 shut .. 1 wide */
-export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: number) {
+/** in his hand this frame: `local` where the old pair was held in `parent`'s frame (his model's), `open` 0 shut .. 1 wide; `able`, in his right hand,
+ * to be used (not while his left has them) */
+export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: number, able = true) {
   const t = NOW.tongs
   if (!t?.parent) return
   parent.updateWorldMatrix(true, false)
@@ -72,7 +80,13 @@ export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: nu
     TONGS_TIP.at.copy(TL).add(TR).multiplyScalar(0.5)
     t.getWorldPosition(TONGS_TIP.grip)
     TONGS_TIP.reach = TONGS_TIP.at.distanceTo(TONGS_TIP.grip)
-    TONGS_TIP.on = true
+    TONGS_TIP.on = able
+    // (what's in them gone on with them)
+    const held = able && TONGS_AIM.holding ? TONGS_AIM.piece : null
+    if (held?.parent) {
+      held.position.add(held.parent.worldToLocal(P.copy(TONGS_TIP.at))).sub(held.parent.worldToLocal(WAS.copy(TONGS_AIM.tip)))
+      TONGS_AIM.tip.copy(TONGS_TIP.at)
+    }
   }
 }
 
