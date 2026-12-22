@@ -168,14 +168,14 @@ export function missedBy(missed: number, off: number, spin: number, m: ActMood, 
   const by = betterBy(off, spin, m)
   return by ? missed + by * s : 0
 }
-/** as much as this missed, they look round by the other: the more of it's lost the sooner (the back of their head to them, a third of a second; their
- * profile, near enough one: on the way back to their place and turned to it, they've mostly got there by then, room for the whole of them to follow) */
-export const OTHER_MISSED = 0.9
-/** with as little of it left as this to go (s), and so much missed, they're back to the front and no further, their face seen the better by it: over the
- * other one it'd be a glimpse, by the front, as it's over */
-export const OTHER_LEAST = 1.2
-export const FRONT_MISSED = 0.3
-export const frontBetter = (off: number, spin: number, m: ActMood) => 2 * Math.PI - Math.abs(off) < TO_SIGHT.open + shortOf(off, spin, m)
+/** whether that's enough for them to look round by the other one (by the front, they get to it), `left` of it to go (s): their face the better seen facing
+ * front already, a frame or two of it (`AT_ONCE`: not as a step of theirs puts them round and back); the front away from whoever's watching, not till
+ * they've had only their profile for near enough a second (`IN_TIME`: on the way back to their place and turned to it, they've mostly got there by then,
+ * room for the whole of them to follow), nor for a glimpse of it as it's all but over (`LEAST`) */
+const AT_ONCE = 0.1, IN_TIME = 0.9, LEAST = 1.2
+export function goesOver(missed: number, off: number, spin: number, m: ActMood, left: number): boolean {
+  return 2 * Math.PI - Math.abs(off) < TO_SIGHT.open + shortOf(off, spin, m) ? missed > AT_ONCE : missed > IN_TIME && left > LEAST
+}
 /** the face at `now` (s): the last one said by then; null when nothing's acted out, or as it's all but over (their own again) */
 export function faceAt(s: ActState, now: number): ActFace | null {
   const m = s.mood, t = now - s.at

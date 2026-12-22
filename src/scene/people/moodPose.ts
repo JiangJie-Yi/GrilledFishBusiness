@@ -7,7 +7,7 @@
 import { createContext } from 'react'
 import * as THREE from 'three'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, endAct, faceAt, frontBetter, FRONT_MISSED, holdOf, missedBy, newAct, offFrom, OTHER_LEAST, OTHER_MISSED, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
+import { actS, endAct, faceAt, goesOver, holdOf, missedBy, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
 import { began, goesAlong, mayAct, newStage, together, type Weight } from '@/game/staff/moodStage'
 import { clampReach } from '@/game/guests/motion'
 import { PASS_POSES, passPoseOf, type PassPose } from './passPose'
@@ -60,10 +60,8 @@ export type Actor = {
   head: number
   body: number
   since: number
-  /** what's been missed of their face over the shoulder they look round by (moodAct's missedBy), the act they've given up looking round for (when that
-   * began), and when they were last put through a frame of it (s) */
+  /** what's been missed of their face over the shoulder they look round by (moodAct's missedBy), and when they were last put through a frame of it (s) */
   missed: number
-  front: number
   ranAt: number
   /** who's right by them while they're at it (guestbar/passSqueeze has it, on whoever moves them); null: nobody told (the viewer) */
   by: PassPose | null
@@ -79,7 +77,7 @@ export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
 export function newActor(seed: number, as: string | null = null): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, told: null, seenAt: -1e9, news: false, wantAt: -1e9, kept: false, late: false, as, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, missed: 0, front: -1e9, ranAt: -1e9, by: null, bare: false }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, told: null, seenAt: -1e9, news: false, wantAt: -1e9, kept: false, late: false, as, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, missed: 0, ranAt: -1e9, by: null, bare: false }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -116,7 +114,7 @@ function goAlong(a: Actor, o: Actor) {
   a.want = o.want; a.news = o.news; a.wantAt = o.wantAt; a.kept = o.kept; a.late = o.late; a.flip = o.flip; a.bare = o.bare
   Object.assign(a.room, o.room)
   a.head = o.head; a.body = o.body; a.since = o.since
-  a.off = o.off; a.missed = o.missed; a.front = o.front
+  a.off = o.off; a.missed = o.missed
   if (s.mood && a.as !== null) goesAlong(SHOP_STAGE, a.as, s)
 }
 
@@ -260,11 +258,9 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     if (!along) {
       const spin = Math.max(R.spin, room.spin)
       a.missed = missedBy(a.missed, a.off, spin, a.s.mood, t)
-      if (actS(a.s) - (now - a.s.at) < OTHER_LEAST) { if (a.missed > FRONT_MISSED && frontBetter(a.off, spin, a.s.mood)) a.front = a.s.at }
-      else if (a.missed > OTHER_MISSED) { a.off -= Math.sign(a.off) * 2 * Math.PI; a.missed = 0 }
+      if (goesOver(a.missed, a.off, spin, a.s.mood, actS(a.s) - (now - a.s.at))) { a.off -= Math.sign(a.off) * 2 * Math.PI; a.missed = 0 }
     }
     toSight(a.off, R.spin, a.s.mood, TURNED)
-    if (a.front === a.s.at) TURNED.head = TURNED.body = 0
     // (followed as they walk about or go from one feeling into another, not put: from one shoulder to the other it comes round by the front)
     if (a.since === a.s.at || a.s.cutAt === a.s.at) {
       a.head = follow(a.head, TURNED.head, t, HEAD_RATE)

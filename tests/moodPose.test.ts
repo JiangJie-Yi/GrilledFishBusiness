@@ -454,7 +454,7 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
       expect(Math.sign(then[0].to), name).toBe(free < 9 ? -side : side)
     }
   })
-  it('turned about to face them with a second of it left, looking back over their shoulder till then: to the front again, neither on over it, the back of their head to them, nor over the other for a glimpse', () => {
+  it('turned about to face them with little of it left, looking back over their shoulder till then: to the front again, not on over it, the back of their head to them', () => {
     const DEG = Math.PI / 180
     for (const side of [1, -1]) for (const spin of [0, 1.5]) {
       const shop = new THREE.Group(), camera = new THREE.Object3D(), them = new THREE.Group(), a = newActor(3), square = newActor(3), room = { ...roomy(), spin }
@@ -469,13 +469,12 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
         len = actS(a.s)
         const to = side * (a.p.turn + a.p.shake - square.p.turn - square.p.shake)
         if (!at) before = to
-        else if (t < len - 1.05 + 0.1) expect(to).toBeGreaterThan(before - 0.3)
-        else if (t > len - 0.42) { expect(Math.abs(to)).toBeLessThan(0.4); expect(to).toBeGreaterThan(-0.02) }
+        else if (t > len - 0.45) expect(Math.abs(to)).toBeLessThan(0.45)
       }
       expect(before).toBeGreaterThan(1.8)
     }
   })
-  it('walking on, a second of it left, and turned a little further from them: the head stays over that shoulder, the front only the back of it to them', () => {
+  it('walking on, a second of it left, and turned a little further from them: the head stays over that shoulder, by the front it\'s the back of it to them', () => {
     const DEG = Math.PI / 180, shop = new THREE.Group(), camera = new THREE.Object3D(), them = new THREE.Group(), a = newActor(3), room = roomy()
     camera.position.set(3 * Math.sin(160 * DEG), 0, 3 * Math.cos(160 * DEG)); shop.add(camera, them); shop.updateMatrixWorld(true)
     let len = 9
