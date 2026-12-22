@@ -60,7 +60,7 @@ import { FOLD_AT, UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/r
 import { BAG_MEET, bagAside, bagHoldK, bagInK, bagOutK, bagOverAt, bagSwapAt } from '@/game/guests/bagSwap'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
-import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
+import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, kasaUp, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
 import { CHOP_HOLDS, DRINK_DUE, chopStep, chopsDown, newChopHold, wantsChops } from '@/game/guests/chopHold'
 import { GRASP_OVER, chopPart, graspTurn, gripOf, lieMatrix, pairIn, pairLaid, tissueShape, type ChopPart } from './barHands'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
@@ -2738,6 +2738,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
           rain.root.rotation.z += -w.x * k + wob * Math.sin(t * 11.1 + 2)
         }
         canopyScale(p.open, rain.pivot.scale, p.bloom, p.flutter, t)
+        // (item 1821: the rain ends on it and runs off its rim, open and not blown inside out)
+        if (p.open > 0.5 && p.bloom < 0.3) kasaUp(rain.pivot)
         const mat = gearMat(ga.umb === VINYL && p.open > 0.3 ? m.vinylOpen : m.canopy[ga.umb]), rod = gearMat(m.rod)
         if (rain.canopy.material !== mat) rain.canopy.material = mat
         if (rain.rod.material !== rod) rain.rod.material = rod

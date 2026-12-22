@@ -638,10 +638,10 @@ void main() {
   vec3 air = c;
   vec4 f = layerOn(uFar, vLocal.xy + slope * uD.y, uH.y); c = mix(c, mix(f.rgb, air, uHaze.x), f.a);
   // (item 623: the rain's veil over the town, the far roofs dulled under it)
-  if (uRain > 0.002) c = rainDull(c, uRain) + RAIN_INK * uRain * 0.16 * rainLayer(vLocal.xy + slope * 4.0, uRainT, vec2(0.06, 0.26), 1.9, 0.5, 0.014, 9.3);
+  if (uRain > 0.002) c = rainDull(c, uRain) + RAIN_INK * rainLit() * 0.16 * rainLayer(vLocal.xy + slope * 4.0, uRainT, vec2(0.06, 0.26), 1.9, 0.5, 0.014, 9.3);
   vec4 m = layerOn(uNear, vLocal.xy + slope * uD.z, uH.z); c = mix(c, mix(m.rgb, air, uHaze.y), m.a);
   // (and its streaks close by, between the window and the neighbour's roof, the roof wet too)
-  if (uRain > 0.002) c = mix(c, rainDull(c, uRain), 0.5) + RAIN_INK * uRain * 0.34 * rainLayer(vLocal.xy + slope * 0.6, uRainT, vec2(0.04, 0.18), 2.6, 0.55, 0.007, 1.7);
+  if (uRain > 0.002) c = mix(c, rainDull(c, uRain), 0.5) + RAIN_INK * rainLit() * 0.34 * rainLayer(vLocal.xy + slope * 0.6, uRainT, vec2(0.04, 0.18), 2.6, 0.55, 0.007, 1.7);
   if (uFlash > 0.002) c = flashAll(c);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>

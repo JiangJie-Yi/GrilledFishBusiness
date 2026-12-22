@@ -6,7 +6,7 @@ import {
   ASK_CARRIER, CARRIER_NO, CARRIER_YES, ITADAKI, KANPAI, OFF_BENCH, ON_BENCH, ORDER, PAIR_MORE, PAY_GO, PAY_THANKS, SEE_OFF, SERVE, SIDE_BOTH, SIDE_RICE, SIDE_SOUP, VERDICT,
   type Said, type SaidPool,
 } from '@/data/talkLines'
-import { fill, fits, FRESH_MIN, heard, pickSaid, talkDish, textOf } from '@/game/guests/talkPick'
+import { fill, fits, FRESH_MIN, heard, pickSaid, talkDish, textOf, WET_AT } from '@/game/guests/talkPick'
 import { pickPair } from '@/game/guests/pairTalk'
 
 const NIGHT = { hour: 20 }
@@ -83,6 +83,16 @@ feature('對話更豐富：同一句不一直重說，也看當下的情況', ()
       expect(fits({ storm: true }, { hour: 20, wet: true })).toBe(false)
       expect(fits({ wet: true }, { hour: 20, storm: true })).toBe(true)
     })
+  })
+
+  // (item 1821, the owner's 「下雨細節得做到，可以用0-100%來量化。」: one said it was pouring in a drizzle, and that it had stopped while it rained)
+  scenario('說到雨的話跟雨量對得上：豪雨才說雨好大，雨小才說趁雨小，停了才說雨停了', ({ given, then, and }) => {
+    const at = (rain: number, cleared = false) => ({ hour: 21, rain, wet: rain >= WET_AT, cleared })
+    given('送客、要結帳、等不到位子的句子', (w) => { w.said = (c: ReturnType<typeof at>) => [SEE_OFF, PAY_GO, OFF_BENCH, ORDER, KANPAI].flatMap((p) => night(p.zh, 40, c).said).join('｜') })
+    then('毛毛雨（10%）不會說雨很大、大雨', (w) => { for (const t of ['雨很大', '雨好大', '大雨', '雨停', '雨剛停']) expect(w.said(at(0.1))).not.toContain(t) })
+    and('豪雨（90%）會說雨很大，不會說雨小', (w) => { expect(w.said(at(0.9))).toContain('雨很大'); expect(w.said(at(0.9))).not.toContain('雨小') })
+    and('小雨（30%）會說趁雨小一點', (w) => expect(w.said(at(0.3))).toContain('趁雨小一點'))
+    and('剛停的那一個鐘頭才會說雨停了；一直沒下雨就不提', (w) => { expect(w.said(at(0, true))).toContain('雨停了'); expect(w.said(at(0))).not.toContain('雨') })
   })
 
   scenario('兩人聊天也看情況：沒下雨不會聊傘，聊過的別桌一段時間內不會再聊', ({ given, then, and }) => {

@@ -16,12 +16,15 @@ feature('天氣（第 623 項）', () => {
     })
   })
 
-  scenario('雨天整晚下雨；陰天偶爾一陣雨，慢慢下大、慢慢停', ({ given, then, and }) => {
+  scenario('雨天整晚都有雨（一陣大一陣小，第 1821 項）；陰天偶爾一陣雨，慢慢下大、慢慢停', ({ given, then, and }) => {
     given('一個雨天、一個有陣雨的陰天', (w) => {
       w.rainDay = weatherOf(days.find((d) => weatherOf(d).sky === 'rain')!)
       w.showerDay = weatherOf(days.find((d) => weatherOf(d).showers.length && weatherOf(d).sky === 'cloudy')!)
     })
-    then('雨天開店到打烊都在下', (w) => { for (const m of [17 * 60, 20 * 60, 23 * 60 + 30, 2 * 60, 4 * 60]) expect(rainAt(w.rainDay as Weather, m)).toBeGreaterThan(0.3) })
+    then('雨天開店到打烊，八成以上的時間在下（偶爾停一下）', (w) => {
+      const ks = Array.from({ length: 12 * 60 }, (_, i) => rainAt(w.rainDay as Weather, (16 * 60 + 30 + i) % (24 * 60)))
+      expect(ks.filter((k) => k >= RAIN_GEAR).length / ks.length).toBeGreaterThan(0.8)
+    })
     and('陣雨：之前沒下，剛開始小、幾分鐘後大，快停時又小，停了就沒有', (w) => {
       const s = (w.showerDay as Weather).showers[0], m = (x: number) => (x >= 24 * 60 ? x - 24 * 60 : x)
       expect(rainAt(w.showerDay as Weather, m(s.from - 5))).toBe(0)
@@ -50,7 +53,9 @@ feature('天氣（第 623 項）', () => {
       const s = (w.showerDay as Weather).showers[0], mid = Math.round((s.from + s.to) / 2) % (24 * 60)
       expect(showerGap(w.showerDay as Weather, mid)).toBeGreaterThan(1.15)
     })
-    and('雨天：不再另外拉長', (w) => { expect(showerGap(w.rainDay as Weather, 20 * 60)).toBe(1) })
+    and('雨天：雨大時慢一點、雨小時快一點，間隔差不到一半（一整晚總數不變，見 rain-amount）', (w) => {
+      for (let m = 16 * 60 + 30; m < 28 * 60 + 30; m += 10) expect(Math.abs(showerGap(w.rainDay as Weather, m % (24 * 60)) - 1)).toBeLessThan(0.45)
+    })
   })
 
   // (item 1764, the owner's 「下雨天人在外面應該要撐傘」: none any more with nothing over them; as soon as the rain's seen)

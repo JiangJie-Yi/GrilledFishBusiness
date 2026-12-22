@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BROLLY_S, OVERHEAD_OPEN, SHELTER, brollyStep, newBrolly, openAt, outFront, roomAt, type Brolly, type PropBox } from '@/game/staff/rainTrip'
+import { AWAY, BROLLY_S, OVERHEAD_OPEN, SHELTER, awayStep, brollyStep, newBrolly, openAt, outFront, roomAt, type Brolly, type PropBox } from '@/game/staff/rainTrip'
 import { EAVE_Z } from '@/game/guests/eaveRain'
 import { RAIN_GEAR } from '@/game/world/weather'
 
@@ -153,6 +153,54 @@ feature('員工與老闆下雨天出門撐傘（第 1764 項）', () => {
       const log = walk(b, 1.6, 1.0, 1.0, 0.5, [w.lantern], -0.48)
       expect(Math.min(...log.map((f) => f.open))).toBeLessThan(1)
       for (const f of log) expect(f.open * REACH).toBeLessThanOrEqual(Math.max(0, Math.hypot(Math.max(0, -0.48 - -0.778), Math.max(0, f.z + BEHIND - 0.924)) - SHELTER.clear) + 1e-6)
+    })
+  })
+
+  // (item 1821, item 1764's leftover) the owner lighting the stone lantern: stood where he does (the way in's frame), facing it, the umbrella's
+  // middle 0.009 before his and 0.236 to the side away from it, its rod 0.688 long leant 0.16 forward; the lantern's roof by bands of its height
+  // (all measured in the shop)
+  scenario('站在石燈籠前點火：傘往後靠開，讓得開石燈籠的頂，傘面開得回來、遮得住頭', ({ given, when, then, and }) => {
+    const ROD = 0.688, FORWARD = 0.16, SIDE = 0.236, HEAD = 0.27
+    const HIM = { x: -0.718, z: 1.213 }, LAMP = { x: -0.943, z: 0.759 }, far = Math.hypot(LAMP.x - HIM.x, LAMP.z - HIM.z)
+    const f = { x: (LAMP.x - HIM.x) / far, z: (LAMP.z - HIM.z) / far }
+    /** its middle, leant that much further back: how far before him, and where */
+    const before = (lean: number) => 0.009 + ROD * (Math.sin(FORWARD - lean) - Math.sin(FORWARD))
+    const middle = (lean: number) => ({ x: HIM.x + f.x * before(lean) - f.z * SIDE, z: HIM.z + f.z * before(lean) + f.x * SIDE })
+    const roof: PropBox[] = [{ x0: -1.06, x1: -0.83, z0: 0.65, z1: 0.87, y0: 0.4, y1: 0.5 }, { x0: -1.108, x1: -0.778, z0: 0.594, z1: 0.924, y0: -0.5, y1: 0 }]
+    const room = (lean: number) => { const m = middle(lean); return roomAt(m.x, m.z, 0.15, 0.71, REACH, roof) }
+    const step = (b: Brolly) => {
+      const away = awayStep(Array.from({ length: AWAY.steps + 1 }, (_, i) => room((i / AWAY.steps) * AWAY.most))) / AWAY.steps
+      return brollyStep(b, { ...HIM, y: EARTH, rain: 0.7, room: room(b.away * AWAY.most), overhead: false, away }, DT)
+    }
+    /** how much of the head's under it, seen from above */
+    const under = (open: number, lean: number) => {
+      let n = 0, all = 0
+      for (let x = -HEAD; x <= HEAD; x += 0.01) for (let z = -HEAD; z <= HEAD; z += 0.01) if (x * x + z * z <= HEAD * HEAD) { all++; if (Math.hypot(x - SIDE, z - before(lean)) <= open * 0.3213 * 1.6) n++ }
+      return n / all
+    }
+    given('在雨中走到它前面，傘還靠在肩上', (w) => { w.b = newBrolly(); w.b.held = true; w.b.wet = 1; step(w.b); w.first = room(0) })
+    then('靠在肩上不動的話只開得到六成多，頭有三成淋在外面', (w) => {
+      expect(w.first).toBeGreaterThan(0.6)
+      expect(w.first).toBeLessThan(0.75)
+      expect(under(w.first, 0)).toBeLessThan(0.7)
+    })
+    when('站定 0.6 秒', (w) => { for (let t = 0; t < 0.6; t += DT) step(w.b) })
+    then('往後靠了一點（一半為止，再多頭就從前面露出來），開到九成五，頭有九成在傘下', (w) => {
+      expect(w.b.away).toBeGreaterThan(0)
+      expect(w.b.away).toBeLessThanOrEqual(0.5)
+      expect(w.b.open).toBeGreaterThan(0.95)
+      expect(under(w.b.open, w.b.away * AWAY.most)).toBeGreaterThan(0.9)
+    })
+    and('走開之後回到肩上', (w) => {
+      for (let t = 0; t < 0.5; t += DT) brollyStep(w.b, { x: -0.1, z: 1.4, y: EARTH, rain: 0.7, room: 1, overhead: false, away: awayStep([1, 1, 1, 1, 1]) / AWAY.steps }, DT)
+      expect(w.b.away).toBe(0)
+      expect(w.b.open).toBe(1)
+    })
+    and('沒有東西擋著、或往後靠也沒有比較寬（店面的牆在側邊）就不靠', () => {
+      expect(awayStep([1, 1, 1, 1, 1])).toBe(0)
+      expect(awayStep([0.7, 0.7, 0.7, 0.7, 0.7])).toBe(0)
+      expect(awayStep([0.4, 0.6, 0.8, 1, 1])).toBe(3)
+      expect(awayStep([0.1, 0.3, 0.5, 0.4, 0.3])).toBe(2)
     })
   })
 
