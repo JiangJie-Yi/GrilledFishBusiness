@@ -243,6 +243,8 @@ function shapeOf(colours: boolean) {
 const READY = keep(import.meta.hot, 'READY', new Set<string>())
 /** whether a kind (poolKind's) may be pooled: its program made already */
 export const poolReady = (kind: string) => READY.has(programOf(kind))
+/** none of them made any more: the 3D view's gone, and its programs with it */
+export const forgetPools = () => READY.clear()
 /** a mesh for each program the pools of what's in the scene will need, to compile with the rest as the page loads (Prewarm's templates); its
  * materials given what they lack first, as they are when they're compiled */
 export function poolTemplates(scene: THREE.Object3D): THREE.Mesh[] {

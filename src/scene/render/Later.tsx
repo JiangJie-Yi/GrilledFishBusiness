@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 /**
  * Mounts its children a stage after the first picture: stage 1 a moment after it (the decor), 2 later (the fixtures with big
@@ -47,15 +47,22 @@ export const WHOLE_SHOP = !NO_SCENE && LAST_STAGE === 3
 const pending = new Set<symbol>()
 /** whether the scene's staged parts have begun at all (before they mount there's nothing pending, and that isn't "all in") */
 let seen = false
-/** the last stage in: the whole of the shop's tree with it (Later's children are mounted once those before them are) */
+/** the last stage in: the whole of the shop's tree with it (Later's children are mounted once those before them are); not any more as it goes (the 3D
+ * view taken down, the window made as small as a phone's: put up again, its shop comes in as at first) */
 let whole = false
 /** the stages whose turn it isn't yet, told as one is in (or gone) */
 const turn = new Set<() => void>()
 const next = () => { for (const f of [...turn]) { turn.delete(f); f() } }
-/** a stage's in: the one whose mark is `id`, the `stage`th */
+/** a stage's in: the one whose mark is `id`, the `stage`th (the last of them with every other in: `?stage=2` has two) */
 export function stageIn(id: symbol, stage: number) {
   pending.delete(id)
-  if (stage === LAST_STAGE) whole = true
+  if (stage === LAST_STAGE && !earlierPending(LAST_STAGE + 1)) whole = true
+  next()
+}
+/** a stage's gone, or put away by a Suspense above it */
+function stageOut(id: symbol, stage: number) {
+  pending.delete(id)
+  if (stage === LAST_STAGE) whole = false
   next()
 }
 /** `on` once it's `stage`'s turn; what it gives back calls it off */
@@ -88,14 +95,15 @@ export const lastStageIn = () => whole
 /**
  * (item 1833) whether the whole of the shop is there to be got ready to be drawn (scene/render/Prewarm): the last of its stages in and its pieces
  * measured (one that isn't yet isn't shown, nor a lamp in it, and every program's made for so many lamps). Not waited for: the staff's figures
- * seen to, the metal's picture, which go on meanwhile. Some stages left out by the address (`?stage=`): nothing held but the one asking
+ * seen to, the metal's picture, which go on meanwhile
  */
-export const shopIn = () => (whole ? ![...pending].some((s) => s.description?.startsWith('piece ')) : seen && pending.size <= 1)
-/** how many draws the last frame took (the scene's DrawnProbe tells it): a shop that's in takes hundreds; one that's still suspended, a
- * handful. The veil waits for the shop to be drawn as well as loaded (the owner saw it lift on an empty room) */
-let lastDrawn = 0
-export const noteDrawn = (calls: number) => { lastDrawn = calls }
-export const sceneDrawn = () => NO_SCENE || lastDrawn > 100
+export const shopIn = () => whole && ![...pending].some((s) => s.description?.startsWith('piece '))
+/** whether the shop's been drawn, by how many draws a frame took (the scene's DrawnProbe tells it): a shop that's in takes hundreds; one that's
+ * still suspended, a handful. The veil waits for the shop to be drawn as well as loaded (the owner saw it lift on an empty room). Once it has, it
+ * has (item 1833: the room merged under the veil takes fewer, however few that gets to be) */
+let drawn = false
+export const noteDrawn = (calls: number) => { if (calls > 100) drawn = true }
+export const sceneDrawn = () => NO_SCENE || drawn
 // (in development, what the veil is waiting for: __veilWait())
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __veilWait?: () => string[] }).__veilWait = () => [...pending].map((s) => s.description ?? '?')
 /** something the loading veil should wait for, till the release it returns is called (or it goes) */
@@ -110,18 +118,21 @@ export function Later({ stage, children }: { stage: 1 | 2 | 3; children: ReactNo
 }
 function LaterStage({ stage, children }: { stage: 1 | 2 | 3; children: ReactNode }) {
   const [on, setOn] = useState(false)
-  const id = useRef(Symbol(`later-${stage}`))
+  const mark = useRef<Mark>({ id: Symbol(`later-${stage}`), in: false })
   useLayoutEffect(() => {
-    const me = id.current
+    const me = mark.current
     seen = true
-    pending.add(me)
-    return () => { pending.delete(me); next() }
-  }, [])
+    // (put away by a Suspense above it and shown again: what's in it was never gone)
+    if (me.in) stageIn(me.id, stage)
+    else pending.add(me.id)
+    return () => stageOut(me.id, stage)
+  }, [stage])
   useEffect(() => stageTurn(stage, () => setOn(true)), [stage])
   // (its last child mounts only once everything before it in the same Suspense has: then the stage is in)
-  return on ? <Suspense fallback={null}>{children}<StageIn id={id.current} stage={stage} /></Suspense> : null
+  return on ? <Suspense fallback={null}>{children}<StageIn mark={mark} stage={stage} /></Suspense> : null
 }
-function StageIn({ id, stage }: { id: symbol; stage: number }) {
-  useEffect(() => stageIn(id, stage), [id, stage])
+type Mark = { id: symbol; in: boolean }
+function StageIn({ mark, stage }: { mark: RefObject<Mark>; stage: number }) {
+  useEffect(() => { mark.current.in = true; stageIn(mark.current.id, stage) }, [mark, stage])
   return null
 }

@@ -46,6 +46,13 @@ feature('之後才用得到的著色程式，載入時先各畫一次（第 1833
     and('恢復原來的樣子', (w) => { expect(w.body.castShadow).toBe(false) })
   })
 
+  scenario('站回來畫的店員，中途被放回他自己的位置', ({ given, when, then }) => {
+    given('一個已經收走的店員站回店裡暖', async (w) => { await shop(w); w.staff = new THREE.Group(); w.body = new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial()); w.staff.add(w.body); w.warm([w.body]); await w.frame() })
+    when('他正式上工，站進廚房', (w) => { w.kitchen = new THREE.Group(); w.scene.add(w.kitchen); w.kitchen.add(w.staff) })
+    when('畫到暖完', async (w) => { for (let i = 0; i < 20 && !w.done; i++) await w.frame() })
+    then('留在廚房，不會被一起收走', (w) => { expect(w.done).toBe(true); expect(w.staff.parent).toBe(w.kitchen) })
+  })
+
   scenario('這幾格剛好在等晚到的圖、沒有畫，就多等幾格；一直沒畫也不會卡住載入幕', ({ given, when, then, and }) => {
     given('開始暖了', async (w) => { await shop(w); w.warm() })
     when('十格都沒有真的畫出來', async (w) => { for (let i = 0; i < 10; i++) await w.frame(false) })

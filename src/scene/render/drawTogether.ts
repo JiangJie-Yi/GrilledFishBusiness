@@ -87,6 +87,8 @@ const inkFits = (m: Any) => !m.transparent && m.side === THREE.BackSide && byDep
 const kindOf = (m: Any): string | null => (m.isShaderMaterial === true ? (isHullProgram(m) && inkFits(m) ? INK : null) : byDepth(m) ? poolKind(m, true, true) : null)
 /** the kinds whose program was made as the page loaded (togetherTemplates); one that wasn't is never made later, the shop open */
 const READY = keep(import.meta.hot, 'READY', new Set<string>())
+/** none of them made any more: the 3D view's gone, and its programs with it */
+export const forgetTogether = () => READY.clear()
 
 /** a point's own part of the program: its piece's row read, three's matrices taken from it (row by row, as they're read when they're uniforms: the
  * same instructions, so the same depth to the last bit, and what's laid over a piece in its very place still shows) */

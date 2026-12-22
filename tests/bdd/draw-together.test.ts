@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
-import { drawTogether, space, togetherProgram, togetherTemplates } from '@/scene/render/drawTogether'
+import { drawTogether, forgetTogether, space, togetherProgram, togetherTemplates } from '@/scene/render/drawTogether'
 import { WHITE_MAP, normalizeMaterial } from '@/scene/render/materialNormalize'
 import { inkModel } from '@/scene/render/inkHull'
 
@@ -24,7 +24,7 @@ function fake() {
     const [a, b, c] = [0, 1, 2].map((i) => new THREE.Vector4(...(read(row, i) as [number, number, number, number]))), normal = [6, 7, 8].map((i) => read(row, i))
     const pics = (at!.mat as THREE.Material & { pics?: THREE.Texture[] }).pics, L = [9, 10, 11].map((i) => read(row, i)), k = normal[0][3], o = order[first] * 12
     return {
-      corners: Array.from({ length: n }, (_, i) => { const j = order[first + i] * 12; expect(p[j + 11]).toBe(row); V.set(p[j], p[j + 1], p[j + 2], 1); return new THREE.Vector3(a.dot(V), b.dot(V), c.dot(V)) }),
+      corners: Array.from({ length: n }, (_, i) => { const j = order[first + i] * 12; if (p[j + 11] !== row) throw new Error(`a corner of row ${row} says ${p[j + 11]}`); V.set(p[j], p[j + 1], p[j + 2], 1); return new THREE.Vector3(a.dot(V), b.dot(V), c.dot(V)) }),
       faces: new THREE.Vector3(...normal.map((r) => r[0] * p[o + 3] + r[1] * p[o + 4] + r[2] * p[o + 5]) as [number, number, number]),
       tint: L[0].slice(0, 3), glow: L[1].slice(0, 3), ink: L[0][3], pic: pics ? pics[k % 8] : null, colour: [...p.slice(o + 8, o + 11)],
     }
@@ -226,6 +226,7 @@ feature('各自會動的東西，畫的時候收在一起一次畫（第 1833 �
       w.made = togetherTemplates(w.scene)
     })
     then('還沒有的才做，每一種一支，點上都帶著自己的編號', (w) => { expect(w.made.length).toBeGreaterThanOrEqual(2); for (const m of w.made as THREE.Mesh[]) expect(Object.keys(m.geometry.attributes)).toEqual(['position', 'normal', 'uv', 'color', 'jgsPiece']); expect(togetherTemplates(w.scene)).toHaveLength(0) })
+    and('立體畫面收掉又重來（視窗縮小又放大），程式跟著沒了，三種都重新做', (w) => { forgetTogether(); expect(togetherTemplates(w.scene)).toHaveLength(3) })
     and('three 換了寫法會先在這裡發現', () => {
       for (const [k, lit, finish] of [['toon', true, false], ['physical', true, true], ['basic', false, false]] as const) {
         const L = THREE.ShaderLib[k], s = { uniforms: {}, vertexShader: L.vertexShader, fragmentShader: L.fragmentShader }

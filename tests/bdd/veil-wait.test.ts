@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createElement, useEffect } from 'react'
+import { createElement, Suspense, use, useEffect } from 'react'
 import { createRoot } from '@react-three/fiber'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
@@ -68,6 +68,49 @@ feature('店全部就緒，載入畫面就掀開，不多等（第 1833 項，�
     when('量好了', (w) => { w.measured() })
     then('就可以編，不等店員的外觀', (w) => { expect(w.later.shopIn()).toBe(true) })
     and('載入畫面還是會等它', (w) => { expect(w.later.laterPending()).toBe(1) })
+  })
+
+  scenario('視窗縮得像手機一樣小，又放大：立體的店收掉，再重新進來', ({ given, when, then, and }) => {
+    given('一間到齊的店', async (w) => { await stages(w); await w.show(w.stage(2, '冰箱'), w.stage(3, '客人')); await w.frame(); await w.frame(); expect(w.later.shopIn()).toBe(true) })
+    when('收掉', (w) => w.show())
+    then('店不算到齊了，也沒有誰還在等', (w) => { expect(w.later.lastStageIn()).toBe(false); expect(w.later.laterPending()).toBe(0) })
+    when('又放大，店的主體進來了，後面兩批在排隊', (w) => w.show(w.stage(2, '新冰箱'), w.stage(3, '新客人')))
+    then('著色程式先不編：冰箱的燈還沒進來，編了也是白編', (w) => { expect(w.later.shopIn()).toBe(false) })
+    when('過兩格', async (w) => { await w.frame(); expect(w.later.shopIn()).toBe(false); await w.frame() })
+    then('兩批都進來，這才到齊', (w) => { expect(w.in).toEqual(['冰箱', '客人', '新冰箱', '新客人']); expect(w.later.shopIn()).toBe(true) })
+    and('和第一次一樣，不等瀏覽器有空', (w) => { expect(w.idle).toHaveLength(0) })
+  })
+
+  scenario('店進來一半，整間店被一個晚到的檔案藏起來', ({ given, when, then, and }) => {
+    given('冰箱那批進來了，客人那批還沒', async (w) => {
+      await stages(w)
+      const Slow = ({ file }: { file: Promise<void> | null }) => { if (file) use(file); return null }
+      w.shop = (file: Promise<void> | null) => w.show(createElement(Suspense, { key: '店', fallback: null }, w.stage(2, '冰箱'), w.stage(3, '客人'), createElement(Slow, { key: '晚到的', file })))
+      await w.shop(null); await w.frame(); expect(w.in).toEqual(['冰箱'])
+    })
+    when('有個檔案要等，整間店先藏起來', async (w) => { await w.shop(new Promise<void>((done) => { w.come = done })) })
+    then('藏著的店不會被當成到齊', (w) => { expect(w.later.shopIn()).toBe(false) })
+    when('檔案到了，店又出現，再過兩格', async (w) => { w.come(); await w.settle(); await new Promise((r) => setTimeout(r, 400)); await w.frame(); await w.frame() })
+    then('冰箱不用再等一次，客人進來就到齊', (w) => { expect(w.in).toEqual(['冰箱', '客人']); expect(w.later.laterPending()).toBe(0); expect(w.later.shopIn()).toBe(true) })
+  })
+
+  scenario('查問題用的網址 ?stage=2：最後一批有兩組', ({ given, when, then }) => {
+    given('冰箱和木桶都排在第二批，木桶的模型還在路上', async (w) => {
+      vi.stubGlobal('location', { search: '?stage=2' })
+      await stages(w)
+      const file = new Promise<void>((done) => { w.come = done }), Barrel = () => { use(file); return null }
+      await w.show(w.stage(2, '冰箱'), createElement(w.later.Later, { stage: 2, key: '木桶' }, createElement(Barrel)), w.stage(3, '客人'))
+    })
+    when('過一格，冰箱進來了', (w) => w.frame())
+    then('還有一組沒進來，不算到齊', (w) => { expect(w.in).toEqual(['冰箱']); expect(w.later.shopIn()).toBe(false) })
+    when('木桶也到了', async (w) => { w.come(); await w.settle(); await new Promise((r) => setTimeout(r, 400)); await w.settle() })
+    then('到齊；客人那批照網址說的不進來', (w) => { expect(w.in).toEqual(['冰箱']); expect(w.later.shopIn()).toBe(true) })
+  })
+
+  scenario('店畫出來過，就算畫過了', ({ given, when, then }) => {
+    given('店還沒畫出來，畫面上只有幾樣東西', async (w) => { await stages(w); w.later.noteDrawn(12); expect(w.later.sceneDrawn()).toBe(false) })
+    when('畫了整間店，接著合併成很少幾次就畫完', (w) => { w.later.noteDrawn(640); w.later.noteDrawn(70) })
+    then('載入畫面不會因此不掀', (w) => { expect(w.later.sceneDrawn()).toBe(true) })
   })
 
   scenario('沒有立體店面的頁面照舊', ({ then, and }) => {

@@ -5,9 +5,9 @@ import { PRE_UPLOADED, preUpload } from './preUpload'
 import { paceFirstDraws, type FirstDraws } from './firstDraws'
 import { paintNow } from './paintAhead'
 import { capTexture } from './textureCap'
-import { poolTemplates } from './picturePool'
+import { forgetPools, poolTemplates } from './picturePool'
 import { behindRoomTemplates } from './behindRoom'
-import { togetherTemplates } from './drawTogether'
+import { forgetTogether, togetherTemplates } from './drawTogether'
 import { QUALITY } from './quality'
 import type * as THREE from 'three'
 import { hookRender } from '@/scene/kit/sceneHook'
@@ -122,7 +122,8 @@ export function warmShadows(scene: THREE.Object3D, once: readonly THREE.Object3D
       if (drawn < WARM_FRAMES && ++n < WARM_MOST) { requestAnimationFrame(f); return }
       unhook()
       for (const [o, cast, culled] of was) { o.castShadow = cast; o.frustumCulled = culled }
-      for (const o of [...once, ...back]) o.removeFromParent()
+      // (one put in a place of its own again meanwhile stays there)
+      for (const o of [...once, ...back]) if (o.parent === scene) o.removeFromParent()
       done()
     }
     requestAnimationFrame(f)
@@ -224,7 +225,11 @@ export const Prewarm = memo(function Prewarm() {
           WARMED.waiting.clear()
         })
     }, 16)
-    return () => { window.clearInterval(tick); first.stop(); release(); warmNow = null; unkeep(); unidle(); unupload() }
+    return () => {
+      window.clearInterval(tick); first.stop(); release(); warmNow = null; unkeep(); unidle(); unupload()
+      // (the 3D view taken down (the window made as small as a phone's), its programs with it: all of it afresh as it's put up again)
+      WARMED.done = false; forgetPools(); forgetTogether()
+    }
   }, [gl, scene, camera])
   return null
 })

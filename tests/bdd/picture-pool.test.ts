@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { POOL, deal, dropPool, poolKind, poolMesh, poolReady, poolTemplates, strayed } from '@/scene/render/picturePool'
+import { POOL, deal, dropPool, forgetPools, poolKind, poolMesh, poolReady, poolTemplates, strayed } from '@/scene/render/picturePool'
 import { WHITE_MAP, normalizeMaterial } from '@/scene/render/materialNormalize'
 
 const steps = new THREE.DataTexture(new Uint8Array(4), 1, 1)
@@ -128,6 +128,7 @@ feature('各有一張圖的靜物合在一起畫', () => {
     when('載入時準備', (w) => { w.made = poolTemplates(w.scene) })
     then('三種各準備一支，之後都能進池', (w) => { expect(w.made.length).toBe(3); for (const m of [w.steel, w.lamp, w.paint]) expect(poolReady(poolKind(m)!)).toBe(true) })
     and('再準備一次不會多編', (w) => { expect(poolTemplates(w.scene).length).toBe(0) })
+    and('立體畫面收掉又重來（視窗縮小又放大），程式跟著沒了，重新準備', (w) => { forgetPools(); expect(poolReady(poolKind(w.steel)!)).toBe(false); expect(poolTemplates(w.scene).length).toBe(3) })
     and('每個像素只讀一張圖，讀法和原來一樣（連縮小時用的層級都一樣）', (w) => {
       for (const [mesh, kind] of [[w.made[0], 'physical'], [w.made[1], 'basic'], [w.made[2], 'toon']] as const) {
         const s = programOf(mesh, kind)
