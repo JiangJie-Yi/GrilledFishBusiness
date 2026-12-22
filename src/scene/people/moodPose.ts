@@ -99,7 +99,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 const SEEN_AS = new Map<string, Actor>()
 /** the one of them out of sight, `a`, at whatever the one that's seen, `o`, is at, however that came over them (what's heard where he's left standing isn't
  * what's heard where he's seen): coming to be the one that's seen it's half way through the same cheer, the arms and the head where the other's were (as far
- * as it's room for them, and round to whoever's watching as it was, a moment to come to its own), with as long to go before the next */
+ * as it's room for them, and round to whoever's watching over the same shoulder, a moment to come to its own), with as long to go before the next */
 function goAlong(a: Actor, o: Actor) {
   const s = a.s, q = o.s
   s.mood = q.mood; s.at = q.at; s.hold = q.hold; s.size = q.size; s.want = q.want; s.cutAt = q.cutAt; s.news = q.news; s.left = q.left
@@ -107,6 +107,7 @@ function goAlong(a: Actor, o: Actor) {
   a.want = o.want; a.news = o.news; a.wantAt = o.wantAt; a.kept = o.kept; a.late = o.late; a.flip = o.flip; a.bare = o.bare
   Object.assign(a.room, o.room)
   a.head = o.head; a.body = o.body; a.since = o.since
+  a.off = offFrom(a.off, o.off)
   if (s.mood && a.as !== null) goesAlong(SHOP_STAGE, a.as, s)
 }
 

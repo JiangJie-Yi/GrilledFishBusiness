@@ -324,11 +324,12 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
     expect(fire.s.left).toBe(true)
   })
   it('coming to be the one that\'s seen half way through it: their arms and head where the other\'s were, not all at once where there\'s room for them there', () => {
+    // (whoever's watching almost right behind them: one's head round to them over the one shoulder, the other's over the other as it's put there)
     const out = newActor(3, 'cook-2'), home = newActor(3, 'cook-2'), full = { ...roomy(), r: 0, l: 0, body: 0.35 }, back = 0.6
-    home.hid = true; out.off = 1.1; home.off = -2
+    home.hid = true; out.off = 2.95; home.off = -2
     let turned = 0, arms = 0
     for (let t = 0; t < 1.6; t += STEP) {
-      if (t >= back && !out.hid) { out.hid = true; home.hid = false; home.off = out.off }
+      if (t >= back && !out.hid) { out.hid = true; home.hid = false; home.off = out.off - 2 * Math.PI }
       act(out, 'cook-2', 'joy', roomy(), 5738 + t, STEP, 1, 0, false, 'event')
       act(home, 'cook-2', 'joy', full, 5738 + t, STEP, 1, 0, false, 'event')
       if (t < back || t >= back + STEP) continue
