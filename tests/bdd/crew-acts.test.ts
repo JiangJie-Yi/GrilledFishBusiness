@@ -1,6 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { AT_IT, crewGo, newCrewNow, SCRUB_ROUNDS, WALK_OFF, WALK_ON, walksNow, type CrewNow, type Said } from '@/game/staff/crewActs'
+import { AT_IT, crewGo, floorBusy, newCrewNow, SCRUB_ROUNDS, TAKEN, timedTo, WALK_OFF, WALK_ON, walksNow, type CrewNow, type Said } from '@/game/staff/crewActs'
+import { CREW_MOTIONS } from '@/game/staff/crewMotions'
+import { trackAt } from '@/game/staff/acting'
 import { newGo } from '@/game/staff/player'
 
 /** what goes over someone who's like this, and whether they've nothing to do */
@@ -39,6 +41,23 @@ feature('店員的動作：手上在做什麼，身體就跟著做什麼', () =>
     and('講話、點頭、有情緒的時候不算，身體也讓給它', () => { const g = over({ taken: true }); expect(g.idle).toBe(false); expect(g.amp).toBeLessThan(0.5) })
     and('端著東西、在走路、在做事的不算', () => { expect(over({ holds: true }).idle).toBe(false); expect(over({ walk: 1 }, true).idle).toBe(false); expect(over({ said: { id: 'pour', t: 0.2 } }).idle).toBe(false) })
     and('睡覺、下樓梯、彎到地上的時候什麼都不加', () => { const g = over({ off: true, walk: 1 }, true); expect(g.id).toBeNull(); expect(g.idle).toBe(false) })
+  })
+  scenario('從冰箱、麻布袋拿東西：手碰到的那一刻，身體剛好彎到最低', ({ given, when, then, and }) => {
+    const w = { low: 0, at: [] as number[] }
+    given('拿東西的動作，頭最低的時刻', () => { let most = -1; for (let i = 0; i <= 200; i++) { const v = trackAt(CREW_MOTIONS.take.tracks.hn!, i / 200); if (v > most + 1e-9) { most = v; w.low = i / 200 } } })
+    when('在冷凍櫃手伸進去要 0.82 秒、整趟 1.62 秒；在麻布袋 0.35 秒、整趟 0.7 秒', () => { w.at = [timedTo(TAKEN, 0.82, 0.82, 1.62), timedTo(TAKEN, 0.35, 0.35, 0.7)] })
+    then('兩邊都在手到的那一刻走到動作的那一點', () => { for (const k of w.at) expect(k).toBeCloseTo(w.low, 1) })
+    and('從頭走到尾，不跳、不倒退', () => {
+      let was = -1e-9
+      for (let i = 0; i <= 100; i++) { const k = timedTo(TAKEN, (1.62 * i) / 100, 0.82, 1.62); expect(k).toBeGreaterThanOrEqual(was); expect(k - was).toBeLessThan(0.05); was = k }
+      expect(was).toBe(1)
+    })
+  })
+  scenario('外場忙不忙，看吧台坐了幾位', ({ given, when, then, and }) => {
+    given('坐了零到十四位', () => {})
+    when('算外場多忙', () => {})
+    then('三位以下是閒的，十二位以上是最忙', () => { expect(floorBusy(0)).toBe(0); expect(floorBusy(3)).toBe(0); expect(floorBusy(12)).toBe(1); expect(floorBusy(14)).toBe(1) })
+    and('中間越坐越忙', () => { for (let n = 3; n < 12; n++) expect(floorBusy(n + 1)).toBeGreaterThan(floorBusy(n)) })
   })
   scenario('走走停停的時候不會一直切換', ({ given, when, then }) => {
     const w = { on: [] as boolean[] }

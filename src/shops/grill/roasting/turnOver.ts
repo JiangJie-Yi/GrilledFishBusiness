@@ -4,7 +4,7 @@
 // it's coming on. What his eyes are on meanwhile. When one's due and what becomes of it is the grill's (Roasting); the ways to it and home again,
 // the carrying's (tongsCarry).
 import * as THREE from 'three'
-import { FLIP_S, flipAt, flipFree, turnsItself, type FlipPhase } from '@/game/staff/fireActs'
+import { FLIP_S, flipAt, flipFree, TURN_FIRST, turnsItself, type FlipPhase } from '@/game/staff/fireActs'
 import { OWNER_GRILL } from '@/shops/grill/bar'
 import { CHEF_CARRY } from './crew'
 import type { Piece } from './piece'
@@ -21,10 +21,10 @@ const LOOK = { turn: 0.62, s: 0.95, off: 0.3, gap: [4.5, 9] as const, from: 0.12
 
 /** which one he's at (null: none), `look` only to see how it's coming on; how far on, and how long the reach is; to his left or his right (±1) he turns
  * it; how far it's turned now by that look (radians, about its rod as roasting/rod's turnOnRod has it). `due`, the one that's been waiting for it
- * the longest this frame, how far through it is; how long till he looks at another, and the last he did */
+ * the longest this frame, how far through it is (and was the frame before); how long till he looks at another, and the last he did */
 export const CHEF_TURN = {
   key: null as string | null, look: false, phase: 'idle' as FlipPhase, t: 0, s: 0, side: 1, peek: 0,
-  due: null as Piece | null, most: 0, wait: 4, last: null as string | null,
+  due: null as Piece | null, most: 0, before: 0, wait: 4, last: null as string | null,
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __chefTurn: CHEF_TURN })
 
@@ -32,7 +32,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 const stands = (p: Piece) => p.homeFlight >= 1 && !p.collected && !p.staged && !p.carried && !p.eaten && p.trash < 0 && !p.loose && p.netSpot === null && !p.puffs.length && p.node.visible
 
 /** before the pieces are gone through this frame: none asked to be turned yet */
-export function noneDue() { CHEF_TURN.due = null; CHEF_TURN.most = 0 }
+export function noneDue() { CHEF_TURN.due = null; CHEF_TURN.before = CHEF_TURN.most; CHEF_TURN.most = 0 }
 /** `p`, `r` of the way through its grilling (0..1), is to be turned over: asked of him (`byHand`, he's there with his tongs), or true: it's turned by
  * itself this frame */
 export function turnDue(p: Piece, r: number, byHand: boolean) {
@@ -42,6 +42,11 @@ export function turnDue(p: Piece, r: number, byHand: boolean) {
   if (r > T.most) { T.due = p; T.most = r }
   return false
 }
+/** whether one's waited for him long enough to go before what else he's to begin (asked in the middle of a frame too, not all of them gone through yet) */
+export const turnLate = () => Math.max(CHEF_TURN.most, CHEF_TURN.before) >= TURN_FIRST
+/** ... or he's set about it: that's seen to before he takes the next up (his tongs in his hand for it; put by to fan or to season, they come back with the
+ * next he's to carry) */
+export const turnsFirst = () => TEETH.on && ((CHEF_TURN.key !== null && !CHEF_TURN.look) || turnLate())
 
 const G = new THREE.Vector3(), L = new THREE.Vector3()
 /** where they hold it as it stands (the fire's frame), into G; the way its rod goes, into L */
@@ -72,14 +77,15 @@ export function leaveTurn() { const T = CHEF_TURN; T.key = null; T.phase = 'idle
 
 /**
  * What he's at with one that stands there, `dt` s on (`f` the fire's frame, `at` where a thing of the grill's is): true while he's at it, and `turned`
- * told of it the frame its turning over begins (Roasting turns it, in fireActs' FLIP_S.twist). What he's to carry waits for that, never for more
+ * told of it the frame its turning over begins (Roasting turns it, in fireActs' FLIP_S.twist). What he's to carry waits for that; one he's only looking
+ * at he leaves for it
  */
 export function turning(f: THREE.Object3D, all: readonly Piece[], at: (key: string) => THREE.Vector3, dt: number, turned: (p: Piece) => void) {
   const T = CHEF_TURN, C = CHEF_CARRY
   if (!T.key) return false
   let p: Piece | undefined
   for (let i = 0; i < all.length && !p; i++) if (all[i].key === T.key) p = all[i]
-  if (!p || !stands(p) || !TEETH.on || (C.key !== null && T.phase !== 'twist')) { leaveTurn(); return false }
+  if (!p || !stands(p) || !TEETH.on || (T.look && C.key !== null && T.phase !== 'twist')) { leaveTurn(); return false }
   T.t += dt
   const h = holdNow(p)
   C.face.copy(G); C.hold = T.phase === 'twist'

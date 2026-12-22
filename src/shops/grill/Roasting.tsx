@@ -52,6 +52,7 @@ import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
 import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
+import { PLACE_BUSY } from '@/scene/people/crewActing'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { coalAwaited, coalPace, FIRE_LOW, fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
 import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
@@ -128,10 +129,10 @@ import { Bar } from './roasting/bar'
 import { COOK_TABLE, CHEF_AT, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
 import { CHEF_TRIP, inHandFrom, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
 import { alongOf, carryInTongs, dropIt, homeward, leaveOff, takeUp, teethNow } from './roasting/tongsCarry'
-import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnWay } from './roasting/turnOver'
+import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnLate, turnsFirst, turnWay } from './roasting/turnOver'
 import { DABBING, dabTop, handDabs, putOn, type Spice } from './roasting/handDabs'
 import { dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
-import { BOUT } from '@/game/staff/fireActs'
+import { BOUT, busyOf, flankLead } from '@/game/staff/fireActs'
 import { CrewWalk } from './roasting/crewWalk'
 import { TOP_AT } from './roasting/hearthGuard'
 import { ASH_TIDY, IRONS_S, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
@@ -1496,7 +1497,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // whose server's waited TONG_WAIT_MS with him not come to it, or him away from the fire, has the tongs lift it, by themselves as before)
     const ownerHere = seenLately(OWNER_GRILL.seenAt)
     for (let k = 0; k < READY_SLOTS; k++) { const sl = PLATING.slots[k]; if (sl?.tongs && !TONG_WAITED.has(sl)) TONG_WAITED.set(sl, now) }
-    if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && !DABBING.now && T.phase === 'rest') {
+    if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && !turnsFirst() && !DABBING.now && T.phase === 'rest') {
       let pick: { q: Piece; k: number } | null = null, pickWaited = false
       for (let k = 0; k < READY_SLOTS; k++) {
         const sl = PLATING.slots[k]
@@ -2482,8 +2483,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // thing at a time in his hands (with nobody walking (shut, a phone) pieces go across by themselves, as they did))
     const chefLive = seenLately(T.seenAt)
     const handLive = seenLately(OWNER_GRILL.seenAt)
-    // (asked each time: a piece taken up just now makes him busy for what comes after in the same step)
-    const busy = () => handLive && CHEF_CARRY.key !== null
+    // (asked each time: a piece taken up just now makes him busy for what comes after in the same step; item 1829: as one to be turned over first does)
+    const busy = () => handLive && (CHEF_CARRY.key !== null || turnsFirst())
     // (item 845: how many of the orders wait in their stores for him; item 1525: the floor's helper is the third cook now, so it's only the
     // torch's (item 1562) to call him with none)
     let queued = 0
@@ -4877,6 +4878,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     OWNER_GRILL.over = onTheFire
     OWNER_GRILL.onBoard = boardN
+    PLACE_BUSY.fire = busyOf(onTheFire + boardN)
     // (the fire's sound: its crackle by how hot, its sizzle by what's over it; loud with the camera near the fire, faint across the room)
     if (active) {
       const snd = fireSound(Math.min(1, target), over)
@@ -5399,7 +5401,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (p.netSpot === null && !p.loose && !p.puffs.length) {
             FIRE_SIDE.set(-p.node.position.x, -0.25, -p.node.position.z).normalize().applyQuaternion(FIRE_INV.copy(p.node.quaternion).invert())
             if (!p.sideSet) { p.looks.uSide.value.copy(FIRE_SIDE); p.sideSet = true }
-            p.lead += (dt * roastRate(heatOf()) / (roast.times[p.id] ?? 1)) * SIDE_LEAD * Math.sign(FIRE_SIDE.dot(p.looks.uSide.value))
+            p.lead = flankLead(p.lead, r, dt * roastRate(heatOf()) / (roast.times[p.id] ?? 1), SIDE_LEAD, FIRE_SIDE.dot(p.looks.uSide.value) < 0)
             // (item 1829: by the owner's tongs, as soon as he can; by itself, as it did, with nobody at the fire)
             if (!p.turned && r >= TURN_AT && turnDue(p, r, seenLately(OWNER_GRILL.seenAt))) turnNow(p)
           }
@@ -5490,7 +5492,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // (with him away from it (washing up by hand, tasting, a drink), it waits by the fire till he's back (item 203: it went over to the
             // plating place by itself, through the air, nobody at the fire))
             const owner = seenLately(OWNER_GRILL.seenAt)
-            if (owner && CHEF_CARRY.key === null && plateReady(p)) takeUp(p, 'toPlate')
+            if (owner && CHEF_CARRY.key === null && !turnsFirst() && plateReady(p)) takeUp(p, 'toPlate')
           } else if (!SERVICE.claimed.has(p.key) && PLATING.slots[p.readyAt]?.seat !== p.seat) {
             // (its slot taken up, or freed, without it: it goes to a slot of its own again, from where it is)
             p.readyAt = undefined
@@ -5860,7 +5862,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // there again by itself, from the fire))
         if (C.phase !== 'back') { if (C.kind === 'toFire') { p.homeFlight = 0; p.node.userData.onPlate = true } else p.flight = 0 }
         // (the one he's just turning over seen to first)
-        if (CHEF_TURN.phase === 'twist') { p.node.position.copy(C.from); p.node.quaternion.copy(C.fromQ) }
+        if (CHEF_TURN.key !== null && (CHEF_TURN.phase === 'twist' || !CHEF_TURN.look)) { p.node.position.copy(C.from); p.node.quaternion.copy(C.fromQ) }
         else {
           leaveTurn()
           C.t += dt
@@ -5880,9 +5882,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           }
         }
       }
-      // (nothing of that for them to do: what he's to put on one with his hand first, then one that's due to be turned; a look at another now and then)
+      // (nothing of that for them to do: what he's to put on one with his hand first, then one that's due to be turned, or that one first if it's waited
+      // long; a look at another now and then)
       const free = there && !torch && C.key === null && CHEF_TURN.key === null, fans = now < G.fanUntil, pierces = now < G.pierceUntil
-      const dabs = handDabs(fr, dt, free && !G.fanning && !fans && !pierces, there, lotOn)
+      const dabs = handDabs(fr, dt, free && !G.fanning && !fans && !pierces && (DABBING.now !== null || !turnLate()), there, lotOn)
       if (free) {
         if (dabs || fans || pierces) { leaveOff(); if (fans && !dabs) lookIn(fr) }
         else nextTurn(all, containerAt, dt, (space === 'open' || SELF_GRILL.on) && !DABBING.line.length, roast.times)

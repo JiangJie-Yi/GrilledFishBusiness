@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { beatsIn, BOUT, busyOf, CARRY_S, carryAt, carryFree, DAB_BEATS, FLIP_S, flipAt, flipFree, paced, sprung, strokeSize, TURN_LATE, turnsItself, type CarryPhase, type FlipPhase } from '@/game/staff/fireActs'
+import { beatsIn, BOUT, busyOf, CARRY_S, carryAt, carryFree, DAB_BEATS, flankLead, FLIP_S, flipAt, flipFree, paced, sprung, strokeSize, TURN_FIRST, TURN_LATE, turnsItself, type CarryPhase, type FlipPhase } from '@/game/staff/fireActs'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import { trackAt } from '@/game/staff/acting'
 import { newGo } from '@/game/staff/player'
@@ -55,8 +55,22 @@ feature('爐台前的動作怎麼疊在工作上', () => {
     given('一支串烤到一半', () => {})
     when('老闆在爐台前', () => {})
     then('輪到他翻，不會自己先轉', () => { expect(turnsItself(0.5, true)).toBe(false); expect(turnsItself(0.6, true)).toBe(false) })
-    but('烤到六成四他還沒空，就自己翻，不讓一面烤焦', () => { expect(turnsItself(TURN_LATE, true)).toBe(true); expect(TURN_LATE).toBeLessThan(0.7) })
+    and('一過五成五還沒翻，他先翻這支，再去夾下一支', () => { expect(TURN_FIRST).toBeGreaterThan(0.5); expect(TURN_FIRST).toBeLessThan(0.6) })
+    but('烤到八成他還沒空，就自己翻，不讓一面烤焦', () => { expect(turnsItself(TURN_LATE, true)).toBe(true); expect(TURN_LATE).toBeLessThan(0.85) })
     and('沒有人在爐台前，一到一半就自己翻', () => { expect(turnsItself(0.5, false)).toBe(true) })
+  })
+  scenario('早翻、晚翻，烤好的時候兩面都差不多熟，烤上色的那一面不會變淡', ({ given, when, then, and }) => {
+    const w = { ends: [] as number[], worst: 0 }
+    given('先烤的那一面快、後烤的那一面慢，差 0.38', () => {})
+    when('在五成、六成、七成、八成翻面，各烤到剛好', () => {
+      for (const at of [0.5, 0.6, 0.7, 0.8]) {
+        let lead = 0, shown = 0
+        for (let i = 0; i < 1000; i++) { const r = i / 1000; lead = flankLead(lead, r, 0.001, 0.38, r >= at); const a = r + 0.001 + lead; w.worst = Math.max(w.worst, shown - a); shown = a }
+        w.ends.push(lead)
+      }
+    })
+    then('七成以前翻的，兩面一樣熟；八成才翻的，差不到一成二', () => { for (const l of w.ends.slice(0, 3)) expect(Math.abs(l)).toBeLessThan(0.01); expect(Math.abs(w.ends[3])).toBeLessThan(0.12) })
+    and('先烤的那一面一路只會更熟，不會退回去', () => { expect(w.worst).toBeLessThan(1e-9) })
   })
   scenario('撒鹽撒三下、刷醬刷兩筆：料落下的時刻跟手同一拍', ({ given, when, then, and }) => {
     given('撒鹽和刷醬的動作', () => {})

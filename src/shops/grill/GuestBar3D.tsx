@@ -34,6 +34,7 @@ import { drinkSpots, toPlateFrame } from '@/game/service/placeSetting'
 import { SIP_FIZZ, SIP_HOLD, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
 import { binOf, toss, type BinKind } from '@/game/service/bins'
 import { FigureHit } from '@/scene/people/FigureHit'
+import { PLACE_BUSY } from '@/scene/people/crewActing'
 import { restingMaterial } from '@/scene/interact/hoverGlow'
 import { BOX_SHEETS, sheetsFor, takeSheets } from '@/game/stock/tissues'
 import { takeOne, takesTowel } from '@/game/guests/washroom'
@@ -49,6 +50,7 @@ import { UMB_SEEN, catchHoldS, hoodWanted, rainCatch, wetNow } from '@/game/gues
 import type { GearAt } from '@/scene/people/rainGear3D'
 import { WIND_NOW, WIND_W } from './guestbar/windNow'
 import { unit2 } from '@/game/staff/commute'
+import { floorBusy } from '@/game/staff/crewActs'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
@@ -5875,6 +5877,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (the room's murmur: by how many are sat at the bar; louder with the camera among them)
     if (people) {
       const sat = shown.filter((x) => x.phase === 'sit').length
+      // (item 1829: and how those about the floor go about it)
+      PLACE_BUSY.floor = floorBusy(sat)
       const mid = groups.current.values().next().value as THREE.Object3D | undefined
       const d = mid ? cam.position.distanceTo(mid.getWorldPosition(MURMUR_AT)) : 8
       crowdAmbience(murmur(sat), THREE.MathUtils.clamp(1.4 - d / 12, 0.2, 1), tick(dt))

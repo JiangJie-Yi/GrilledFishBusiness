@@ -37,6 +37,14 @@ export const newCrewNow = (): CrewNow => ({
   said: null, off: true, walk: 0, step: 0, prep: false, shape: undefined, scrub: undefined, wipe: false, hands: false, holds: false, taken: false, cook: false, hurry: 0,
 })
 
+/** a motion made round one moment of it, `at` (0..1), when their hand's at the thing (`take`'s at TAKEN, `plate`'s at SET), timed to when that is in a job `all` s
+ * long, at it by `on`: how far on in it they are, `t` s in */
+export const TAKEN = 0.49, SET = 0.5
+export const timedTo = (at: number, t: number, on: number, all: number) => (t < on ? (at * Math.max(0, t)) / on : at + (1 - at) * Math.min(1, (t - on) / Math.max(1e-6, all - on)))
+
+/** how busy the floor is (0..1), by how many are sat at the bar: three or four an easy evening, a dozen all they can do */
+export const floorBusy = (sat: number) => { const x = Math.min(1, Math.max(0, (sat - 3) / 9)); return x * x * (3 - 2 * x) }
+
 /** walking once they're at it this much, till they're at it no more than this */
 export const WALK_ON = 0.4, WALK_OFF = 0.2
 export const walksNow = (was: boolean, walk: number) => walk > (was ? WALK_OFF : WALK_ON)

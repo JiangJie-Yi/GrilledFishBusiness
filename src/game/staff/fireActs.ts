@@ -48,9 +48,15 @@ export function sprung(x: number, v: number, to: number, dt: number, w: number) 
 }
 
 /** a skewer's time to be turned over has come, `r` (0..1) through its grilling: it turns by itself with nobody there to do it (`byHand`), or once he's had
- * no moment for it by TURN_LATE, not left with the one side to the coals; else it's his to do */
-export const TURN_LATE = 0.64
+ * no moment for it by TURN_LATE, not left with the one side to the coals; else it's his to do, from TURN_FIRST on before he takes another up. (Left till
+ * he'd nothing else for his hands to do, and no longer than 0.64: 22 of 37 turned by themselves in a rush, his tongs carrying the next one) */
+export const TURN_FIRST = 0.55, TURN_LATE = 0.8
 export const turnsItself = (r: number, byHand: boolean) => !byHand || r >= TURN_LATE
+/** how much further on than the whole of it the flank it showed the coals first is (`lead`), `dr` of its time on from `r`: gaining `by` on it while that
+ * one's to them; turned, as much slower, or as much as has the two of them even by the time it's done, turned late (no more than the whole of it goes on:
+ * what's browned stays so) */
+export const flankLead = (lead: number, r: number, dr: number, by: number, turned: boolean) =>
+  (turned ? lead - dr * (r < 1 ? Math.min(1, Math.max(by, lead / (1 - r))) : by) : lead + dr * by)
 
 /** how busy the fire is (0..1), by what's on it and waiting on the board: two or three an easy evening, eight or more all he can do */
 export const busyOf = (pieces: number) => soft((pieces - 2) / 6)

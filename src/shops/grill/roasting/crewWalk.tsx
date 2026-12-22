@@ -13,12 +13,13 @@ import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, sta
 import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT } from '@/game/staff/stairWay'
 import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/chefFlow'
-import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE } from '@/game/kitchen/freezerTake'
-import { cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
+import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE, FZ_TAKE_UP } from '@/game/kitchen/freezerTake'
+import { CUBBY_TAKE, cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, SHAPE_S, takeRice } from '@/game/kitchen/rice'
 import { BOARD_TOP, boardHands, comeOver, heldUp } from './boardHands'
 import type { Role } from '@/data/staff'
+import { TAKEN, timedTo, type Said } from '@/game/staff/crewActs'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { CHAIR_ON, chairHop, chairOffYaw, chairOn, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
@@ -59,6 +60,8 @@ const FZ_A = new THREE.Vector3(), FZ_B = new THREE.Vector3()
 /** how far the lid hand's come in beside the other (game/freezerTake's freezerLidHandAt): what he's taken out goes from the hand that took
  * it to between the two as it does */
 const FZ_IN = { v: 0 }
+/** (item 1829) what goes over him as he takes something out of a store */
+const TAKING: Said = { id: 'take', t: 0, amp: 1, free: 0 }
 /** (item 1379) the second cook's hands taking something out of the fridge under the cook table (the world): the one on its door's pull, the
  * one reaching in; each to the hand on its side as he got there (handsKeep), as at the freezer */
 const CB_DOOR_HAND = new THREE.Vector3(), CB_REACH_HAND = new THREE.Vector3(), CB_HANDS = { left: CB_DOOR_HAND, right: CB_REACH_HAND }
@@ -540,6 +543,15 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
         const open = cubbyDoorAt(T.t) * CUBBY_REACH.openK
         if (open >= 0) { const h = CUBBY_HELD.left; h.leaf = 0; h.k = open; h.at = performance.now() }
       }
+      // (item 1829: his body in it: back with the lid or the door as he pulls it, down to what he's come for with his hand and up with it. He stood upright
+      // at the freezer for a second and a half, only his hands going)
+      const rice = T.store === 'ricetub', all = rice ? TAKE_S : takeOf(T.store, T.shape, T.lidUp)
+      if (T.t < all) {
+        TAKING.t = timedTo(TAKEN, T.t, T.store === 'freezer' ? (T.lidUp ? FZ_TAKE_UP : FZ_TAKE).inside : T.store === 'cubby' ? CUBBY_TAKE.inside : TAKE_S / 2, all)
+        TAKING.amp = T.store === 'cubby' ? 0.5 : 0.85
+        TAKING.free = rice ? 1 : 0
+        o.userData.act = TAKING
+      }
       // (rice balls: what the third cook's tray has taken off it as he comes to it, only the rest shaped there (item 129))
       if (T.store === 'ricetub' && T.shape < 0) { const f = fromTray(ONIGIRI_TRAY.n, T.keys.length); ONIGIRI_TRAY.n = f.left; T.shape = f.shape }
       T.t += dt * paceOfStaff(id)
@@ -557,7 +569,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       // (item 1829: his hands at it, on the board; not turned round to it yet (home from the fridge under the table and the sacks he's there before he
       // is), or not said what it is: held over it as he brought it)
       const now = performance.now()
-      if (T.began < 0 && ((toWork && heldUp()) || T.t > TURN_MOST)) T.began = T.t
+      if (T.began < 0 && ((toWork && heldUp()) || T.t > Math.min(TURN_MOST, prepOf(T.store) / 2))) T.began = T.t
       if (T.began < 0 || T.keys.length) comeOver(o, 1, dt)
       else boardHands(o, now)
       // (item 1825: nor before the rods he's pushing through it are in; nor with it still in his hands)

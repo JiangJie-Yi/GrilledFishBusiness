@@ -827,7 +827,7 @@ const HAND_W = 15, TURN_W = 8
 /** (item 1829) seasoning: his hand out over the piece, no further from his middle than this (his own units), so far over its top by what he has
  * in his fingers, and at the least and the most over the table's top (the world's): the hood's mouth is 1.38 over it. One lying down (on the tray by the
  * fire: its top under DAB_LYING), no rack before it, with his hand as low as DAB_LOW */
-const DAB_REACH = 0.76, DAB_OVER = { pinch: 0.14, brush: -0.16, spoon: 0.1 } as const, DAB_UP = [0.45, 1.14] as const, DAB_LYING = 0.25, DAB_LOW = 0.24
+const DAB_REACH = 0.95, DAB_OVER = { pinch: 0.14, brush: -0.16, spoon: 0.1 } as const, DAB_UP = [0.45, 1.14] as const, DAB_LYING = 0.25, DAB_LOW = 0.24
 /** (item 1829) scratch: where what he's seasoning is, in his own frame; the feeling's and the acting's, as his head has them together; what
  * staff/bossActing's to know of him this frame */
 const DAB_V = new THREE.Vector3(), HEAD_SUM = restPose(), ACTS_NOW: FireNow = { him: null!, duty: false, feels: false, fanning: false, clock: 0 }
