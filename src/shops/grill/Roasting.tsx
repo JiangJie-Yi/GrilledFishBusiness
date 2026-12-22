@@ -527,10 +527,10 @@ const CROWD_IN: CrowdIn = { stars: null, streak: 0, blessed: false, music: false
 /** (item 1775) what the crowd was last told with (RoastingImpl's tellCrowd): how many in and may be, and what the player brings on, looked
  * at each frame for a change (nothing made for it) */
 const CROWD_TOLD = { n: 0, cap: 0, blessed: false, music: false, crew: false, menu: -1, day: -1 }
-/** whether a customer's takeaway is out of sight: ready, its lid on (a set's in its clear box (item 1783): only once it's taken up) (a test made for each piece every frame before: TAKEOUT.orders.some) */
-function takeoutReady(guest: unknown) {
-  for (let i = 0; i < TAKEOUT.orders.length; i++) { const o = TAKEOUT.orders[i]; if (o.id === guest && o.ready) return !o.set || !!o.taken || !!o.gone }
-  return false
+/** a customer's takeaway once it's ready, its lid on (a test made for each piece every frame before: TAKEOUT.orders.some) */
+function readyOrder(guest: unknown) {
+  for (let i = 0; i < TAKEOUT.orders.length; i++) { const o = TAKEOUT.orders[i]; if (o.id === guest && o.ready) return o }
+  return undefined
 }
 /** (item 1079) the potatoes' foil, as drawn: a cool silver grey (the model's 0.82 to 0.86 was near white in the toon light) */
 const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
@@ -5161,7 +5161,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (a takeaway's, shut in its box once its lid's on, or gone out with it: not drawn through the lid (it lay over it, the owner saw);
       // drawn again as soon as it's anything else; item 1783: a set's bento has a clear lid, what's in it seen through it till it's taken up:
       // with its lid on it looked empty but for the leaf and the salad)
-      const boxed = p.container === 'takeout' && p.collected && (p.eaten || takeoutReady(p.guest))
+      const inBox = p.container === 'takeout' && p.collected, lidded = inBox ? readyOrder(p.guest) : undefined
+      const boxed = inBox && (p.eaten || (!!lidded && (!lidded.set || !!lidded.taken || !!lidded.gone)))
+      // (item 1831: and no steam up through a lid, a set's clear one either (roasting/pops' OneWisp))
+      p.node.userData.lidOn = !!lidded
       if (boxed) { p.node.visible = false; p.node.userData.boxed = true } else if (p.node.userData.boxed) { p.node.visible = true; p.node.userData.boxed = false }
       if (!present(p)) {
         // taken off the order: next time it comes back raw, on the tray

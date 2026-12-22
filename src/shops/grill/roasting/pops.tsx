@@ -107,7 +107,7 @@ function OneWisp({ w, onDone }: { w: WispAt; onDone: () => void }) {
   useFrame(() => {
     if (!g.current || !w.on) return
     g.current.position.copy(w.on.position)
-    g.current.visible = w.on.visible
+    g.current.visible = w.on.visible && !w.on.userData.lidOn
   })
   return <group ref={g} position={w.on?.position}><Wisp at={w.at} onDone={onDone} /></group>
 }

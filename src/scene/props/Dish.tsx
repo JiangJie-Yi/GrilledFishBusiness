@@ -161,7 +161,7 @@ function scaleOutline(outline: THREE.Mesh) {
 }
 
 /** Inverted-hull ink outline: back faces pushed out along the normals. */
-function makeOutline(mesh: THREE.Mesh): THREE.Mesh {
+export function makeOutline(mesh: THREE.Mesh): THREE.Mesh {
   const material = new THREE.ShaderMaterial({
     uniforms: { uWidth: { value: 0 }, uColor: { value: INK } },
     vertexShader: /* glsl */ `

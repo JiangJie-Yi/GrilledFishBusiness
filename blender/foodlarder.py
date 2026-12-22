@@ -223,11 +223,12 @@ def raw_chicken(c, q):
     return finish(q, mix(meat, skin, k), warm=(0.84, 0.52, 0.46), hollow=0.3), 0.3 + 0.3 * (blot - 0.5) - 0.05 * k, 0 * q.u, np.clip(q.cav, 0, 1)
 
 
-def raw_rice(c, q):
-    """a rice ball (foodloose's RiceBall) before it's toasted: its grains white, what's between them hardly darker, its band of seaweed"""
-    g, who, _ = foodkit.rice(q, c.seed, c.GRAIN)
+def raw_rice(c, q, grain=None):
+    """a rice ball (foodloose's RiceBall) before it's toasted: its grains white, what's between them hardly darker (or as `grain` paints them),
+    its band of seaweed"""
+    g, who, up = foodkit.rice(q, c.seed, c.GRAIN)
     on, k = c.band(q)
-    col = mix((0.87, 0.82, 0.71), mix((0.95, 0.925, 0.86), (1.0, 0.99, 0.96), who), smooth(0.02, 0.3, g))
+    col = grain(g, who, up) if grain else mix((0.87, 0.82, 0.71), mix((0.95, 0.925, 0.86), (1.0, 0.99, 0.96), who), smooth(0.02, 0.3, g))
     sea = mix((0.035, 0.06, 0.045), (0.1, 0.16, 0.09), smooth(0.35, 0.75, fbm(q.p, (60, 60, 20), c.seed + 7, 3)))
     col = mix(col, mix(sea, (0.2, 0.25, 0.14), smooth(0.0035, 0.0, np.abs(k)) * 0.6), on)
     return finish(q, col, warm=(0.8, 0.72, 0.6), hollow=0.25), mix(0.34, 0.42, on), 0 * q.u, 0.5 * (1 - g) * (1 - on)

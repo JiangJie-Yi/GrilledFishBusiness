@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three'
 import { chunkLabels } from '@/game/service/offSkewer'
-import { OUTLINE_WIDTH, toToon } from '@/scene/props/Dish'
+import { OUTLINE_WIDTH, makeOutline, toToon } from '@/scene/props/Dish'
 import { warmLater } from '@/scene/render/Prewarm'
 import { EYE_LOOKS, MAX_BITES, addCharring, biteOutline, foodGeometry, newBites, type Bites, type Looks } from '@/shops/grill/roasting/foodLook'
 
@@ -22,7 +22,7 @@ export const FISH_WORLD = 0.36
 /** the model's units to the world's */
 export const FISH_K = FISH_WORLD / (2 * FISH_HALF)
 
-type FishParts = { body: THREE.BufferGeometry; mat: THREE.MeshToonMaterial; ink: THREE.ShaderMaterial | null; bites: Bites }
+type FishParts = { body: THREE.BufferGeometry; mat: THREE.MeshToonMaterial; ink: THREE.ShaderMaterial; bites: Bites }
 let made: { from: THREE.Object3D; parts: FishParts } | null = null
 const WS = new THREE.Vector3(), BITE = new THREE.Vector4()
 /** never been near the fire: its raw colour, wet */
@@ -82,8 +82,9 @@ function partsOf(scene: THREE.Object3D): FishParts | null {
   const mat = src instanceof THREE.MeshToonMaterial ? src.clone() : toToon(src)
   mat.side = THREE.DoubleSide
   addCharring(mat, RAW, bites)
-  const hull = from.children.find((c) => (c as THREE.Mesh).isMesh && c.name.endsWith('_outline')) as THREE.Mesh | undefined
-  const parts: FishParts = { body, mat, ink: hull ? (hull.material as THREE.ShaderMaterial).clone() : null, bites }
+  // (a line of its own, as the dish's: the dish's isn't on it yet as this is made (Dish puts them on once it's in the shop), and the fish had
+  // gone without one)
+  const parts: FishParts = { body, mat, ink: makeOutline(from).material as THREE.ShaderMaterial, bites }
   made = { from: scene, parts }
   // (its programs made now, as the shop loads: one copy never drawn)
   if (typeof document !== 'undefined') warmLater(build(parts))
@@ -98,18 +99,16 @@ function build(p: FishParts) {
   body.castShadow = true
   body.raycast = () => {}
   g.add(body)
-  if (p.ink) {
-    // (the dish's line, as wide on the screen as the dish's pieces' are: its width in its own units, by how big it's drawn)
-    const ink = new THREE.Mesh(p.body, p.ink)
-    ink.raycast = () => {}
-    ink.onBeforeRender = () => {
-      ink.getWorldScale(WS)
-      const avg = (WS.x + WS.y + WS.z) / 3
-      if (avg > 1e-6) (ink.material as THREE.ShaderMaterial).uniforms.uWidth.value = OUTLINE_WIDTH / avg
-    }
-    biteOutline(ink, p.bites)
-    body.add(ink)
+  // (the dish's line, as wide on the screen as the dish's pieces' are: its width in its own units, by how big it's drawn)
+  const ink = new THREE.Mesh(p.body, p.ink)
+  ink.raycast = () => {}
+  ink.onBeforeRender = () => {
+    ink.getWorldScale(WS)
+    const avg = (WS.x + WS.y + WS.z) / 3
+    if (avg > 1e-6) p.ink.uniforms.uWidth.value = OUTLINE_WIDTH / avg
   }
+  biteOutline(ink, p.bites)
+  body.add(ink)
   g.visible = false
   return g
 }

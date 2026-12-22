@@ -736,11 +736,21 @@ POT_R, KAMA_R = 0.2895, 0.16        # half across the big pot's soup (misopot.py
 PALE = (0.86, 0.79, 0.69)
 
 
-def boiled(q, seed, f=60.0):
-    """white rice out of the cooker: each grain round, wet and a little clear, a pale warm shade along its edge"""
+def boiled(q, seed, f=60.0, grain=None):
+    """white rice out of the cooker: each grain round, wet and a little clear, a pale warm shade along its edge (or as `grain` paints them)"""
     g, who, up = rice(q, seed, f)
-    col = mix((0.79, 0.755, 0.67), mix((0.945, 0.935, 0.895), (1.0, 1.0, 0.985), who), smooth(-0.05, 0.4, g))
+    col = grain(g, who, up) if grain else mix((0.79, 0.755, 0.67), mix((0.945, 0.935, 0.895), (1.0, 1.0, 0.985), who), smooth(-0.05, 0.4, g))
     return col, mix(0.5, 0.26, g), 0.42 / f * up
+
+
+def told_apart(deep=1.0):
+    """rice's grains (foodkit's `rice`) each rounded off to a shade along its edges, the ones under others darker: `deep` 1 where the kitchen's dim
+    light falls straight down on them (as pale there as before, they ran into one another: a smooth pink dough), less before a customer"""
+    def grain(g, who, up):
+        col = mix(mix((0.8, 0.765, 0.68), (0.56, 0.5, 0.4), deep), mix((0.93, 0.915, 0.865), (1.0, 1.0, 0.985), who), smooth(-0.1, 0.92, g))
+        col = np.asarray(col) * mix(1 - 0.2 * deep, 1.0, smooth(0.2, 0.62, up))[..., None]
+        return mix(mix((0.86, 0.83, 0.75), (0.74, 0.69, 0.59), deep), col, smooth(0.0, 0.08, g))
+    return grain
 
 
 def mound(r, h, n, ws, seed, power=2.3, amp=0.0):
@@ -757,13 +767,13 @@ def mound(r, h, n, ws, seed, power=2.3, amp=0.0):
 
 def chawan_rice():
     seed = crc("ChawanRice")
-    return Food("ChawanRice", [piece(mound(RICE_R, RICE_H, 16, (0.0, 0.3, 0.6), seed, amp=0.011), lambda q: boiled(q, seed), seed=seed, name="rice", warm=PALE, hollow=0.25)])
+    return Food("ChawanRice", [piece(mound(RICE_R, RICE_H, 16, (0.0, 0.3, 0.6), seed, amp=0.011), lambda q: boiled(q, seed, 88.0, told_apart(0.55)), seed=seed, name="rice", warm=PALE, hollow=0.25)])
 
 
 def shamoji_rice():
     """a lump of it on the paddle's blade"""
     seed = crc("ShamojiRice")
-    return Food("ShamojiRice", [piece(mound(0.044, 0.032, 8, (0.0, 0.42), seed, amp=0.009), lambda q: boiled(q, seed), seed=seed, name="rice", warm=PALE, hollow=0.25)])
+    return Food("ShamojiRice", [piece(mound(0.044, 0.032, 8, (0.0, 0.42), seed, amp=0.009), lambda q: boiled(q, seed, 88.0, told_apart(0.55)), seed=seed, name="rice", warm=PALE, hollow=0.25)])
 
 
 def afloat(q, x, z, l, w, deg):
@@ -854,7 +864,7 @@ def kama_rice():
     """the cooker's rice (denkinabe.py's DenkiRice): turned over with the paddle, heaped in its middle, its grains near the size of a bowl's"""
     seed = crc("KamaRice")
     top = lumps([disc(KAMA_R, 6, high=lambda k: 0.026 * (1 - k ** 2.4))], 0.009, 13.0, seed)
-    return Food("KamaRice", [piece(top, lambda q: boiled(q, seed, 72.0), seed=seed, name="rice", warm=PALE, hollow=0.25)])
+    return Food("KamaRice", [piece(top, lambda q: boiled(q, seed, 72.0, told_apart()), seed=seed, name="rice", warm=PALE, hollow=0.25)])
 
 
 # (the freezer's open boxes (blender/freezer.py): what the ice in one is across, and in the smaller one at the front; its own units)
@@ -1118,7 +1128,7 @@ class ShopBall(foodloose.RiceBall):
         return on * F32(not self.bare), k
 
     def paint(self, q):
-        return foodlarder.raw_rice(self, q)
+        return foodlarder.raw_rice(self, q, told_apart())
 
 
 def salmon_flakes():
@@ -1311,13 +1321,13 @@ def pieces():
 
 # (no line round these: a face in its bowl, the egg in a pan, soy run out over a plate, paper with its own drawn on it)
 BARE = {"EggDropTop", "PanEgg", "SoyPool", "FriesPaper", "TempuraPaper", "WanSoup", "OtamaSoup", "WashRice", "PotSoup", "KamaRice", "BentoRice", "BentoSoup", "BentoLeaf", *ICE}
-# (down in the cooker the rice has to read white by the room's light alone: item 260, the owner's 「電鍋打開沒飯」)
-LIT = {"KamaRice": 0.6}
+# (down in the cooker the rice has to read white by the room's light alone, which is red there: item 260, the owner's 「電鍋打開沒飯」)
+LIT = {"KamaRice": (0.8, 1.0, 0.97)}
 # (how fine each piece's picture is drawn, to the rest)
 FINE = {"Chip": 1.15, "Pod": 1.3, "Prawn": 1.1, "PanEgg": 0.6, "PanRoll": 0.7, "FriesPaper": 0.62, "TempuraPaper": 0.62, "SoupBowl": 0.55, "SoyPool": 0.4, "Leaf": 0.85, "Oroshi": 1.25, "Gari": 1.2, "OmuRice": 1.15,
-        "Bonito": 1.0, "ChawanRice": 1.2, "WanSoup": 1.1, "OtamaSoup": 0.8, "ShamojiRice": 0.9, "PotSoup": 0.62, "KamaRice": 0.95, "IceBed": 0.55, "IceSlim": 0.55,
+        "Bonito": 1.0, "ChawanRice": 1.4, "WanSoup": 1.1, "OtamaSoup": 0.8, "ShamojiRice": 1.1, "PotSoup": 0.62, "KamaRice": 1.5, "IceBed": 0.55, "IceSlim": 0.55,
         "BentoRice": 1.3, "Umeboshi": 1.4, "MoonCut": 0.85, "ShibaCut": 1.2, "BentoCup": 0.9, "BentoSoup": 1.1, "BentoLeaf": 0.7, "BrocCut": 0.38, "CarrotCut": 0.42, "Lemon": 0.6, "EggCut": 0.85,
-        "PrepBall": 0.8, "PrepBare": 0.45, "SalmonFlake": 0.95, "KombuCut": 0.95, "Grated": 1.15, "PrepRadish": 0.5, "Sudachi": 0.75, "WashRice": 0.36}
+        "PrepBall": 0.95, "PrepBare": 0.5, "SalmonFlake": 0.95, "KombuCut": 0.95, "Grated": 1.15, "PrepRadish": 0.5, "Sudachi": 0.75, "WashRice": 0.36}
 
 
 def shaded(me, over, rays=40, reach=0.075):
@@ -1351,8 +1361,8 @@ def tinted(me, ao=None, own=0, light=0.5):
     `own` corners; the rest its ink)"""
     while me.color_attributes:
         me.color_attributes.remove(me.color_attributes[0])
-    c = np.full((len(me.vertices), 4), light, F32)
-    c[:, 3] = 1
+    c = np.ones((len(me.vertices), 4), F32)
+    c[:, :3] = light
     if ao is not None:
         k = np.clip(ao * 1.12, 0, 1) ** 0.9
         c[:own, :3] = 0.5 * mix(np.asarray((0.52, 0.3, 0.16), F32), (1, 1, 1), k)
