@@ -95,9 +95,11 @@ function keepPrograms(gl: THREE.WebGLRenderer) {
  * while the first round was still drawn with three's own depth material, before each was given its kind's (materialNormalize's OWN_DEPTH) as
  * it's met: a third of a second here, over a second on a weak laptop, for nothing; frames drawn, not those left out for a picture come late
  * to be sent first (firstDraws), WARM_MOST in all, so the veil's never kept)
+ * `once`: what's there only for its program, for things made later: in the scene for those frames, so that it's been drawn with (ANGLE makes a
+ * program's part for what it's drawn with the first time it's drawn: made ready, the picture still stopped at the first thing drawn with it).
  */
 const WARM_FRAMES = 4, WARM_MOST = 120
-function warmShadows(scene: THREE.Object3D): Promise<void> {
+export function warmShadows(scene: THREE.Object3D, once: readonly THREE.Object3D[] = []): Promise<void> {
   const was: [THREE.Object3D, boolean, boolean][] = []
   scene.traverseVisible((o) => {
     if (!(o as THREE.SkinnedMesh).isSkinnedMesh && !(o as THREE.InstancedMesh).isInstancedMesh) return
@@ -105,6 +107,7 @@ function warmShadows(scene: THREE.Object3D): Promise<void> {
     o.castShadow = true
     o.frustumCulled = false
   })
+  for (const o of once) { o.frustumCulled = false; o.userData.noWorld = true; scene.add(o) }
   return new Promise((done) => {
     let n = 0, drawn = 0
     const unhook = hookRender(scene, 'onAfterRender', (r) => { if (r.getRenderTarget() === null) drawn++ })
@@ -112,6 +115,7 @@ function warmShadows(scene: THREE.Object3D): Promise<void> {
       if (drawn < WARM_FRAMES && ++n < WARM_MOST) { requestAnimationFrame(f); return }
       unhook()
       for (const [o, cast, culled] of was) { o.castShadow = cast; o.frustumCulled = culled }
+      for (const o of once) o.removeFromParent()
       done()
     }
     requestAnimationFrame(f)
@@ -139,7 +143,8 @@ export const Prewarm = memo(function Prewarm() {
       started = true
       // (item 1833: one more template for each kind of the pools the room's merge will draw its pieces from (scene/render/picturePool): their
       // programs made here with the rest, never with the shop open)
-      for (const o of poolTemplates(scene)) later.add(o)
+      const once = poolTemplates(scene)
+      for (const o of once) later.add(o)
       window.clearInterval(tick)
       const t0 = performance.now()
       // (and what's painted only as it's first wanted painted meanwhile (paintAhead), and sent up where there's room for it to wait there)
@@ -155,7 +160,7 @@ export const Prewarm = memo(function Prewarm() {
           warmNow = (o) => { void compileSafe(gl, o, camera, scene) }
         })
         // (and the shadows' programs for the skinned and the instanced, the lights all in)
-        .then(() => warmShadows(scene))
+        .then(() => warmShadows(scene, once))
         .finally(() => {
           unpace(); release()
           WARMED.done = true
