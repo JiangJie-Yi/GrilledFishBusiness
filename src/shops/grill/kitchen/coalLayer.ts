@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { SALT_FULL, SALT_REACH, SALT_TOP } from '@/game/kitchen/coalPile'
+import { SALT_FULL, SALT_REACH, SALT_TOP, type Lay } from '@/game/kitchen/coalPile'
 import { charcoalMaterial, type BinchotanKit } from './binchotanModel'
 
 /**
@@ -41,6 +41,13 @@ export function lieTo(out: THREE.Quaternion, yaw: number, slope: number, roll: n
 export function rollOf(q: THREE.Quaternion) {
   TOP.copy(UP).applyQuaternion(SPIN.copy(q).invert())
   return Math.atan2(TOP.z, TOP.x)
+}
+
+/** a stick posed as `g` is, told as one lying in the bed is (game/coalPile's Lay; its size and place `as`'s) */
+export function lieOf(g: THREE.Object3D, as: Lay): Lay {
+  DIR.copy(UP).applyQuaternion(g.quaternion)
+  const flat = Math.hypot(DIR.x, DIR.z)
+  return { ...as, x: g.position.x, y: g.position.y, z: g.position.z, yaw: Math.atan2(DIR.z, DIR.x), slope: DIR.y / Math.max(flat, 1e-6) }
 }
 
 /** something in the bed on its way from where it lay to where it lies now: from where, how far through it (0 .. 1; under 0 it's still waiting),

@@ -45,7 +45,7 @@ import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, w
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
-import { bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, pieceOf, roomFor, settleBed, settlePieces, type Lay, throwForce } from '@/game/kitchen/coalPile'
+import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, pieceOf, roomFor, settleBed, settlePieces, type Lay, throwForce, wayOver } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -99,7 +99,7 @@ import { fireSound } from '@/game/kitchen/fireSound'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { MODEL_LEN, MODEL_R, useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { coalLayer, lieTo, rollOf, slipOff, slipOn, stickLook, type Slip, type StickLook } from '@/shops/grill/kitchen/coalLayer'
+import { coalLayer, lieOf, lieTo, rollOf, slipOff, slipOn, stickLook, type Slip, type StickLook } from '@/shops/grill/kitchen/coalLayer'
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
@@ -501,6 +501,8 @@ const SMOKY_QUIET = 6
 /** (item 1835) how long a stick burnt to ash and being cleared takes to crumble out of the way of those it held (s) */
 const CLEARED_S = 0.45
 const PIECE_AT = new THREE.Vector3()
+/** (item 1832) one on its way over the bed, as it is this moment */
+const LAID: Lay = { x: 0, z: 0, yaw: 0, y: 0, slope: 0 }
 /** (item 1604, in development) customers to ask for another bowl of rice at once (window.__okawari.ask.add(id)), whatever's before them */
 const OKAWARI_DEV = { ask: new Set<number>() }
 /** (item 1780, in development) the next takeaway, walked in for in a few seconds, of these dishes only (window.__takeoutNext.dishes =
@@ -900,7 +902,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     slip?: Slip
     /** (item 1832) on its way with the irons (guestbar/coalAct): its place in the bed kept, but it's stood in the crate yet, or `lifted` out of it
      * and in the irons; `laid`, let go of by them: from where they had it to its place in `s` seconds (`t` of them gone), slower as it goes */
-    tongs?: boolean; lifted?: boolean; laid?: { t: number; s: number; x: number; y: number; z: number; q: THREE.Quaternion }
+    tongs?: boolean; lifted?: boolean; laid?: { t: number; s: number; way: Lay[] }
     /** (item 1832) whether it lies end for end (its top end where `yaw` points away from): as the irons had it, kept as it settles. (Its `roll`, till
      * it's let go of, is how the irons turn it: guestbar/coalAct) */
     back?: boolean
@@ -1139,14 +1141,26 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (list.length) restack()
     return list
   }
+  /** (item 1832) one let go of by the irons, `u` of its time on its way to its place: on over the bed, slower as it goes (coalPile's wayOver) */
+  const layOn = (c: Coal, u: number) => {
+    const l = alongWay(c.laid!.way, u * (2 - u), LAID)
+    c.x = l.x; c.y = l.y; c.z = l.z
+    c.g.position.set(c.x, c.y, c.z)
+    lieTo(c.g.quaternion, l.yaw, l.slope, c.roll)
+  }
+  /** the sticks lying in the bed (not one still in the irons or the crate, nor one on its way) */
+  const bedNow = () => { const out: Lay[] = []; for (const c of coals.current) if (c && !c.gone && !c.dying && !c.tongs) out.push(layOf(c)); return out }
   /** (item 1832) one let go of by the irons, over its place in the bed or short of it: there in `s` seconds, as it was held; the fire told of it */
   const layCoal = (c: Coal, s: number) => {
     if (!c.tongs || !coals.current.includes(c)) return
+    const others = bedNow()
     c.tongs = false; c.lifted = false
-    c.x = c.g.position.x; c.y = c.g.position.y; c.z = c.g.position.z
-    c.laid = { t: 0, s: Math.max(0.01, s), x: c.x, y: c.y, z: c.z, q: c.g.quaternion.clone() }
     c.roll = rollOf(c.g.quaternion)
     restack()
+    // (either end of it foremost: told the way it's held)
+    const to = layOf(c)
+    c.laid = { t: 0, s: Math.max(0.01, s), way: wayOver(lieOf(c.g, to), c.back ? { ...to, yaw: to.yaw + Math.PI, slope: -to.slope } : to, others, PIT_LIFT) }
+    layOn(c, 0)
     onAddCharcoal?.(1, false, true)
     tellCoal()
   }
@@ -1172,7 +1186,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     S.leave = (list) => leaveCoals(list as Coal[])
     S.spark = (x, y, z) => { burst(x, y, z); jolt(x, z, 0.3); coalClink(0.3) }
     S.stands = (slot) => pieces.current.some((p) => p.ringSlot === slot)
-    return () => { S.frame = S.keep = S.gripped = S.moved = S.drop = S.leave = S.spark = S.stands = null }
+    S.bed = bedNow
+    return () => { S.frame = S.keep = S.gripped = S.moved = S.drop = S.leave = S.spark = S.stands = S.bed = null }
   })
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dropCoals: dropCoals, __fire: fire, __coals: coals, __crumbs: crumbs, __pieces: pieces })
   const [shards, setShards] = useState<{ id: number; x: number; y: number; z: number; s: number; r: number; t: number }[]>([])
@@ -4665,13 +4680,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         c.g.visible = c.delay <= 0
         if (c.delay > 0) continue
       }
-      // (item 1832: let go of by the irons: on along the bed to its place, slower as it goes, down onto it and turned the way it lies; by the game's
-      // clock, as the hand that let it go is)
+      // (item 1832: let go of by the irons, on its way to its place (layOn); by the game's clock, as the hand that let it go is)
       if (c.laid) {
-        const l = c.laid, u = Math.min(1, (l.t += cdt * GAME_SPEED.value) / l.s), k = u * (2 - u)
-        c.x = l.x + (c.tx - l.x) * k; c.z = l.z + (c.tz - l.z) * k; c.y = l.y + (c.top - l.y) * u * u
-        c.g.position.set(c.x, c.y, c.z)
-        c.g.quaternion.slerpQuaternions(l.q, c.qEnd, k)
+        const l = c.laid, u = Math.min(1, (l.t += cdt * GAME_SPEED.value) / l.s)
+        layOn(c, u)
         if (u >= 1) { c.laid = undefined; c.bounced = c.settled = true; burst(c.x, c.y, c.z); coalClink(0.25) }
         continue
       }

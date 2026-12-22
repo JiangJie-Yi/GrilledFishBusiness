@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { afterCharcoal, canAddCharcoal } from '@/game/money/economy'
-import { bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, FEET, gapBetween, glowingFor, holdsOf, MAX_LAYERS, NET_Y, OVER, pieceOf, placeStick, roomFor, settleBed, settlePieces, STICK_HALF, STICK_R, sunkOf, surfaceY, throwForce, topOf, trivetGap, type Lay } from '@/game/kitchen/coalPile'
+import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, FEET, gapBetween, glowingFor, heightOver, holdsOf, MAX_LAYERS, NET_Y, OVER, pieceOf, placeStick, roomFor, settleBed, settlePieces, STICK_HALF, STICK_R, sunkOf, surfaceY, throwForce, topOf, trivetGap, wayOver, type Lay } from '@/game/kitchen/coalPile'
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 const lay = (s: NonNullable<ReturnType<typeof placeStick>>): Lay => ({ x: s.x, z: s.z, yaw: s.yaw, y: s.rest.y, slope: s.rest.slope })
@@ -458,6 +458,51 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
     })
     and('沒有一塊比堆頂還高：離網子還有五公分', (w) => {
       for (const { bits } of w.ends as { bed: Lay[]; bits: Lay[] }[]) for (const p of bits) expect(topOf(p)).toBeLessThan(NET_Y - 0.05)
+    })
+  })
+})
+
+// (item 1832's irons reach no further in than the near side of the heap: item 1835's is high in the middle)
+feature('火鋏放開的炭，從炭堆上面過去（第 1832、1835 項）', () => {
+  const TURN = Math.atan2(-0.59, 0.81)
+  scenario('夾到一半放開的炭，翻過炭堆才躺到它的位置，不從別的炭裡面穿過去', ({ given, when, then, and }) => {
+    given('五個放了十三根炭的炭床，再決定一根要躺哪裡', (w) => {
+      w.beds = [3, 14, 25, 36, 47].map((seed) => {
+        const rnd = seeded(seed), bed: Lay[] = []
+        for (let i = 0; i < 14; i++) {
+          const size = crateStick(rnd, bed.length), b = bedStick(bed, rnd, 0, TURN, size)!
+          bed.push({ x: b.x, z: b.z, yaw: b.yaw, y: b.rest.y, slope: b.rest.slope, half: size.half, r: size.r, slot: b.slot })
+        }
+        return { to: bed[13], others: bed.slice(0, 13) }
+      })
+    })
+    when('從五德外面四個方向放開它', (w) => {
+      w.ways = (w.beds as { to: Lay; others: Lay[] }[]).flatMap(({ to, others }) => [0.6, 2.2, 3.7, 5.3].map((a) => {
+        const from: Lay = { ...to, x: Math.cos(a) * 0.46, z: Math.sin(a) * 0.46, y: 0.3, slope: 0 }
+        from.y = Math.max(from.y, heightOver(from, others) + 0.02)
+        return { from, to, others, way: wayOver(from, to, others) }
+      }))
+    })
+    // (between the heap and the trivet's ring there's no more room than a stick's thickness: it brushes by there)
+    then('一路上最多擦到別的炭不到半根粗，也不碰到網子', (w) => {
+      for (const { way, others } of w.ways as { way: Lay[]; others: Lay[] }[]) for (const l of way.slice(1)) {
+        for (const o of others) expect(gapBetween(l, o)).toBeGreaterThan(-STICK_R)
+        expect(topOf(l)).toBeLessThan(NET_Y)
+      }
+    })
+    and('從放開的地方出發，停在它該躺的位置，中間不跳', (w) => {
+      const at: Lay = { x: 0, z: 0, yaw: 0, y: 0, slope: 0 }
+      for (const { from, to, way } of w.ways as { from: Lay; to: Lay; way: Lay[] }[]) {
+        alongWay(way, 0, at); expect(Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z)).toBeLessThan(1e-9)
+        // (by the time it takes: it slows as it goes)
+        for (let k = 1, was = { ...at }; k <= 50; k++) {
+          alongWay(way, (k / 50) * (2 - k / 50), at)
+          expect(Math.hypot(at.x - was.x, at.y - was.y, at.z - was.z)).toBeLessThan(0.05)
+          was = { ...at }
+        }
+        expect(Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z)).toBeLessThan(1e-9)
+        expect(at.slope).toBeCloseTo(to.slope, 9)
+      }
     })
   })
 })
