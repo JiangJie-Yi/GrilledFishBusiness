@@ -4,7 +4,7 @@
 // their heads and in the log, their face, their head hung (SCOLD_NOW, StaffFigure)
 import { useEffect, type MutableRefObject } from 'react'
 import { bondAfter, bondLogged, bondOf, BOND_DELTA } from '@/game/staff/affinity'
-import { BOSS_TELL, cheerOk, HANG_AT, SCOLD_NOW, scoldGapOk, scoldKind, scoldsAfter, type BossSaw } from '@/game/staff/scold'
+import { BOSS_TELL, cheerOk, HANG_AT, SCOLD_NOW, scoldGapOk, scoldKind, scoldsAfter, SORE_S, type BossSaw } from '@/game/staff/scold'
 import type { Rota } from '@/game/staff/shifts'
 import { dutyDay, moodFor, OWNER_AT, SHOP, STAFF_GAZE, STAFF_TIRED } from '@/game/world/shopState'
 import { BOSS_CHEER, BOSS_SCOLD, cheerLog, scoldLog, STAFF_CHEERED, STAFF_SCOLDED } from '@/data/scoldLines'
@@ -62,7 +62,7 @@ export function useBossTell(chatCore: ChatCore, shopCore: ShopCore, hiredNow: Mu
         later(HANG_AT * 1000, () => {
           sayStaff.current(e.id, STAFF_SCOLDED[kind], SHOP.day, k)
           // (sore after it, a telling-off; worn out and spoken to, sheepish)
-          moodFor(e.id, kind === 'chide' ? 'shy' : 'mad', 4200)
+          moodFor(e.id, kind === 'chide' ? 'shy' : 'mad', SORE_S * 1000)
           talk('staff', scoldLog(lang, nameOf(shop, e.id, lang), e.why, signed(v)))
         })
         return

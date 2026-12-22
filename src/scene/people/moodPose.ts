@@ -1,0 +1,313 @@
+/**
+ * The feelings acted out (item 1827: data/moodActs has the acts and how big they are, game/staff/moodAct when each is begun and what it comes
+ * to at any moment) laid over whatever a figure's doing: the body's hop, lean, squash and stretch, the head thrown back or shaken, the arms,
+ * the wash over the head. Only how they're drawn: where they go, what they carry and how long their work takes are as they were. What they've
+ * no room for just now (a tray in their hands, a knife on the board, bent to the floor) is left out, eased in and out.
+ */
+import { createContext } from 'react'
+import * as THREE from 'three'
+import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
+import { actS, faceAt, holdOf, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
+import { clampReach } from '@/game/guests/motion'
+import { PASS_POSES, passPoseOf, type PassPose } from './passPose'
+
+/** how much of it they've room for (0..1): the body's lean and squash, its hops off the floor, the head's, each hand's (`r` the +x one), and how
+ * far out to their sides the arms may go (`wide`: the next one along sat close by them); how far down and forward the head and the body may go
+ * (`dip`: a tray or a dish held up before them, the face stays off it); how far back and over to either side (`near`: someone sat right beside
+ * them); and how far the whole of them may turn round to whoever's watching (`spin`, radians: moodActs' TO_SIGHT) */
+export type Room = { body: number; up: number; head: number; r: number; l: number; wide: number; dip: number; near: number; spin: number }
+export const newRoom = (v = 0): Room => ({ body: v, up: v, head: v, r: v, l: v, wide: 1, dip: 1, near: 1, spin: 0 })
+/** `dip` with something held up before them; `near` with someone sat right beside them (the till's two seats: a bun went into the next one's head) */
+export const HELD_DIP = 0.25
+export const BESIDE = 0.25
+
+/** how much is left of going one way with anyone right there (`k` 0..1, passPose's Crowd), or squeezing past someone (`by` 0..1) */
+const roomLeft = (k: number, by: number) => 1 - (1 - BESIDE) * Math.min(1, Math.max(0, k, by))
+
+export type Actor = {
+  s: ActState
+  /** this frame's, as much as they've room for */
+  p: ActPose
+  /** whether they're at it now, and the face it has them make (null: their own) */
+  on: boolean
+  face: ActFace | null
+  room: Room
+  /** the other way about: the one-armed ones with the other hand */
+  flip: boolean
+  /** each a little their own: how big, and how long before they begin (s, of LAG) */
+  own: number
+  lag: number
+  want: ActMood | null
+  wantAt: number
+  /** how far round from where they face whoever's watching is (radians: `sight`), and how far into coming round to them (0..1) */
+  off: number
+  round: number
+  /** the turn their head and the whole of them are making (radians), a moment behind where it's to be, and the act it's for (when that began) */
+  head: number
+  body: number
+  since: number
+  /** who's right by them while they're at it (guestbar/passSqueeze has it, on whoever moves them); null: nobody told (the viewer) */
+  by: PassPose | null
+}
+/** (s) what comes over several of them at once isn't begun by all in the one frame: up to this long after, each their own; a fright sooner */
+export const LAG = 0.34
+export const LAG_FRIGHT = 0.12
+/** how much bigger or smaller one's are than another's */
+export const OWN_SIZE = 0.1
+const frac = (x: number) => x - Math.floor(x)
+export function newActor(seed: number): Actor {
+  return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null }
+}
+
+/** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
+ * mood null: nothing acted out by them till it's let go of with `__act(who)`, for the checks and their pictures) */
+type Forced = { mood: ActMood | null; t: number | null; at: number }
+const FORCED = new Map<string, Forced>()
+/** (in development) what each of them's acting just now, and the times each was begun (`by` each feeling); and each one's own, with what room they
+ * have */
+const ACTING = new Map<string, { mood: ActMood | null; begun: number; by: Partial<Record<ActMood, number>> }>()
+const ACTORS = new Map<string | number, Actor>()
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, {
+  __act: (who: string | number, mood?: ActMood | null, t?: number) => {
+    if (mood === undefined) FORCED.delete(String(who))
+    else FORCED.set(String(who), { mood: mood && ACT_MOODS.includes(mood) ? mood : null, t: t ?? null, at: performance.now() / 1000 })
+  },
+  __acting: ACTING,
+  __actors: ACTORS,
+})
+
+/** where whoever's watching is from them, a frame's, and who's right by them: `o` the frame they stand in as they face (their place's, before any act
+ * turns them) */
+export function sight(a: Actor, o: THREE.Object3D, camera: THREE.Object3D) {
+  a.by = a.on ? PASS_POSES.get(o) ?? passPoseOf(o) ?? null : null
+  const e = o.matrixWorld.elements, c = camera.matrixWorld.elements
+  a.off = offFrom(Math.atan2(c[12] - e[12], c[14] - e[14]) - Math.atan2(e[8], e[10]), a.on ? a.off : 0)
+}
+const TURNED = { head: 0, body: 0 }
+/** the head's own shake and the turn of it together, at the most (radians) */
+const HEAD_TURN = TO_SIGHT.back + 0.2
+/** how soon it's followed as whoever's watching goes round them, or they walk round (per s) */
+const ROUND_AFTER = 12
+/** one of a size this small or less does it where they stand, one of the other or more comes all the way round */
+const ROUND_FROM = 0.5, ROUND_ALL = 0.9
+const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.004 ? to : from + (to - from) * k)
+/**
+ * A frame of it: `want` what comes over them just now (null: nothing), `room` what they've free for it, `now` and `dt` in seconds, `size` how big
+ * this one is, `most` how long at the most before they begin (s: none, for what's come to them alone). True while they're at it: `a.p` what to
+ * lay on, `a.face` their face.
+ */
+export function act(a: Actor, who: string | number, want: ActMood | null, room: Room, now: number, dt: number, size = 1, most = LAG): boolean {
+  if (import.meta.env?.DEV) ACTORS.set(who, a)
+  if (want !== a.want) { a.want = want; a.wantAt = now + a.lag * (want === 'surprise' ? Math.min(most, LAG_FRIGHT) : most) }
+  const f = FORCED.size ? FORCED.get(String(who)) ?? FORCED.get('*') : undefined
+  let t = now
+  if (f && !f.mood) { a.s.mood = null; a.s.want = null } else if (f?.mood) {
+    // (held at a moment of it, or gone through once from when it was asked for; with what's free of them now)
+    if (!a.on || a.s.mood !== f.mood) Object.assign(a.room, room)
+    a.s.mood = f.mood
+    a.s.at = f.t !== null ? now - f.t : f.at
+    a.s.hold = holdOf(f.mood)[0]
+    a.s.size = a.own
+    a.s.cutAt = -1e9
+    a.s.want = f.mood
+  } else {
+    const had = a.s.mood, since = a.s.at
+    stepAct(a.s, now >= a.wantAt ? want : a.s.want === want ? want : null, now, a.own * size)
+    if (a.s.mood && (a.s.mood !== had || a.s.at !== since)) {
+      // (begun: with the hand that's free, for the one-armed)
+      if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide; a.room.dip = room.dip; a.room.near = room.near; a.room.spin = room.spin }
+      a.flip = room.l < 0.5 && room.r >= 0.5
+      if (import.meta.env?.DEV) {
+        const was = ACTING.get(String(who)), by = was?.by ?? {}
+        by[a.s.mood] = (by[a.s.mood] ?? 0) + 1
+        ACTING.set(String(who), { mood: a.s.mood, begun: (was?.begun ?? 0) + 1, by })
+      }
+    }
+  }
+  a.on = poseAt(a.s, t, a.p)
+  a.face = a.on ? faceAt(a.s, t) : null
+  a.round = 0
+  const by = a.by
+  if (!a.on) { if (by) by.yaw = 0; return false }
+  t = Math.min(1, dt * 9)
+  const R = a.room, p = a.p
+  R.body = ease(R.body, room.body, t); R.up = ease(R.up, room.up, t); R.head = ease(R.head, room.head, t); R.r = ease(R.r, room.r, t); R.l = ease(R.l, room.l, t); R.wide = ease(R.wide, room.wide, t); R.dip = ease(R.dip, room.dip, t); R.near = ease(R.near, room.near, t); R.spin = ease(R.spin, room.spin, t)
+  if (a.flip) {
+    let v = p.rx; p.rx = p.lx; p.lx = v
+    v = p.ry; p.ry = p.ly; p.ly = v
+    v = p.rz; p.rz = p.lz; p.lz = v
+    p.sway = -p.sway; p.turn = -p.turn; p.shake = -p.shake; p.tip = -p.tip
+  }
+  p.up *= R.up
+  p.sq *= R.body; p.lean *= R.body; p.sway *= R.body; p.turn *= R.body
+  p.nod *= R.head; p.shake *= R.head; p.tip *= R.head
+  p.nod *= p.nod > 0 ? R.dip : R.near
+  p.lean *= p.lean > 0 ? R.dip : R.near
+  p.tip *= R.near; p.sway *= R.near
+  p.rx *= R.r * R.wide; p.ry *= R.r; p.rz *= R.r
+  p.lx *= R.l * R.wide; p.ly *= R.l; p.lz *= R.l
+  // (someone right by them, on the way by behind their stool, setting their dish down before them (they're all joy just then), stood beside them,
+  // squeezing past: their head and hands not into that one, whichever way they are from it as it's turned; every other way as far as ever)
+  if (by) {
+    const side = roomLeft(by.beside, by.k), fore = roomLeft(by.before, by.k), back = roomLeft(by.behind, by.k)
+    p.nod *= p.nod > 0 ? fore : back
+    p.lean *= p.lean > 0 ? fore : back
+    p.tip *= side; p.sway *= side
+    p.rx *= side; p.lx *= side
+    p.rz *= fore; p.lz *= fore
+  }
+  // (their face round to whoever's watching, as they come up out of getting ready; a small one's done where they stand)
+  if (a.off && a.s.mood) {
+    a.round = roundAt(a.s, now) * Math.min(1, Math.max(0, (a.s.size - ROUND_FROM) / (ROUND_ALL - ROUND_FROM)))
+    toSight(a.off, R.spin, a.s.mood, TURNED)
+    // (followed as they walk about or go from one feeling into another, not put: gone past their back, it comes round by the front to the other
+    // shoulder)
+    t = a.since === a.s.at || a.s.cutAt === a.s.at ? Math.min(1, dt * ROUND_AFTER) : 1
+    a.since = a.s.at
+    a.head += (TURNED.head - a.head) * t
+    a.body += (TURNED.body - a.body) * t
+    p.turn += a.body * a.round
+    p.shake = Math.min(HEAD_TURN, Math.max(-HEAD_TURN, p.shake + a.head * a.round * R.head))
+  }
+  if (by) by.yaw = p.turn + p.shake
+  return true
+}
+/** one's gone, or drawn elsewhere: nothing left half way */
+export function dropAct(a: Actor) {
+  a.s.mood = null
+  a.s.want = null
+  a.on = false
+  a.face = null
+  a.round = 0
+  if (a.by) a.by.yaw = 0
+  a.by = null
+  for (const c of ACT_CHANNELS) a.p[c] = 0
+}
+/** a figure inside it makes the face asked of it and no more, square on: its feeling's colour over it (`tinted`), nothing of the act (the character
+ * viewer's pictures of each expression, item 1826) */
+export const FaceOnly = createContext(false)
+export function tinted(a: Actor, mood: ActMood | null): boolean {
+  dropAct(a)
+  a.on = !!mood
+  a.s.mood = mood
+  a.p.tint = mood ? Math.min(1, far('tint')) : 0
+  return a.on
+}
+/** how far through it they are (s from its start), and how long it all is: for whatever's timed by it */
+export const actT = (a: Actor, now: number) => (a.s.mood ? now - a.s.at : -1)
+export const actLen = (a: Actor) => actS(a.s)
+
+/** the body's, over what's set on it this frame: `tall` their height in their own units, their front to +z. Turned first, then leant as they face
+ * (its rotation's order YXZ while they're at it, put back by `upright`) */
+export function layBody(p: ActPose, body: THREE.Object3D, tall: number) {
+  if (body.rotation.order !== 'YXZ') body.rotation.order = 'YXZ'
+  if (p.up) body.position.y += p.up * tall
+  if (p.lean) body.rotation.x += p.lean
+  if (p.sway) body.rotation.z -= p.sway
+  if (p.turn) body.rotation.y += p.turn
+  if (p.sq) {
+    // (their volume kept: as much narrower as they're taller)
+    const h = 1 + p.sq, w = 1 / Math.sqrt(h)
+    body.scale.x *= w
+    body.scale.y *= h
+    body.scale.z *= w
+  }
+}
+/** nothing acted out: turned as it's always been */
+export function upright(body: THREE.Object3D) { if (body.rotation.order !== 'XYZ') body.rotation.order = 'XYZ' }
+/**
+ * How high up them (their own frame) a head thrown back, nodded or tipped goes round: over the neck and under its own middle (round the neck's foot
+ * its chin came up off the collar, 8 cm of dark seen under it at 25 degrees); and how far it's let down as it tips (`SINK` of the tilt's sine, less the
+ * `SLACK` its foot is down in the collar at rest): the collar's rim shut on it whichever way it goes, from the models' own outlines at 5 to 40
+ * degrees
+ */
+const TIP_AT = 0.68, SINK = 0.08, SLACK = 0.005
+const GIVE = new THREE.Vector3()
+/** that, from where a head turned about `neck` (its bone's height up them) is */
+export function headGive(p: ActPose, neck: number): THREE.Vector3 {
+  const h = TIP_AT - neck, x = h * Math.sin(p.tip), z = h * Math.cos(p.tip) * Math.sin(p.nod), up = Math.cos(p.tip) * Math.cos(p.nod), c = Math.cos(p.shake), s = Math.sin(p.shake)
+  return GIVE.set(-(x * c + z * s), h * (1 - up) - Math.max(0, SINK * Math.sqrt(Math.max(0, 1 - up * up)) - SLACK), x * s - z * c)
+}
+/** and the head's (its rotation in the order YXZ: turned, then nodded, then tipped; `neck` its bone's height up them), over where it's set this
+ * frame; `keep` how much of where they were looking is left, coming round to whoever's watching */
+export function layHead(p: ActPose, head: THREE.Object3D, neck: number, keep = 1) {
+  head.rotation.x += p.nod
+  head.rotation.y = head.rotation.y * keep + p.shake
+  head.rotation.z -= p.tip
+  head.position.add(headGive(p, neck))
+}
+/** the shoulders (the figures' own frame, the +x one's; the other's mirrored) and how far a hand goes from its own */
+export const SHOULDER = { x: 0.2, y: 0.6, z: 0.08 } as const
+export const ARM = 0.66
+const SH = { x: 0, y: 0, z: 0 }
+/** a hand hangs with its fingers down: turned up (radians) by the time it's as high as the head's middle, from half way up the body */
+const HAND_UP = -1.4, UP_FROM = 0.4, UP_TO = 0.9
+/** a hand's (`side` 1 the +x one), from wherever it's been put this frame: as far as the arm goes, its fingers turned up as it goes up. `rest` where it
+ * hangs, for a figure whose hands' places are reckoned from there, their turning its own (the owner's) */
+export function layHand(p: ActPose, hand: THREE.Object3D, side: 1 | -1, rest?: THREE.Vector3) {
+  const x = side > 0 ? p.rx : p.lx, y = side > 0 ? p.ry : p.ly, z = side > 0 ? p.rz : p.lz
+  if (!x && !y && !z) return
+  const h = hand.position
+  if (rest) h.add(rest)
+  h.x += side * x
+  h.y += y
+  h.z += z
+  SH.x = side * SHOULDER.x; SH.y = SHOULDER.y; SH.z = SHOULDER.z
+  clampReach(h, SH, ARM)
+  if (rest) h.sub(rest)
+  else hand.rotation.x += (HAND_UP * Math.min(1, Math.max(0, (h.y - UP_FROM) / (UP_TO - UP_FROM))) - hand.rotation.x) * Math.min(1, Math.abs(y) / 0.3)
+}
+
+// ---- the wash over the head ---------------------------------------------------------------------------------------------------------------
+
+/** a stretch of a figure's points that's its head's skin: their colours (`col`, their own), the colour they have (`base`, linear) and how high
+ * up the face each is (0 the chin, 1 the brow and up) */
+export type HeadSkin = { col: THREE.BufferAttribute; start: number; count: number; base: THREE.Color; h: Float32Array }
+/** how high each of the points `start` to `start + count` is on the head, `lo` to `hi` its foot and its top */
+export function heightsOn(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, start: number, count: number, lo: number, hi: number): Float32Array {
+  const h = new Float32Array(count)
+  for (let i = 0; i < count; i++) h[i] = THREE.MathUtils.smoothstep(pos.getY(start + i), lo + (hi - lo) * 0.3, lo + (hi - lo) * 0.75)
+  return h
+}
+/** one's head as it was made, whatever's on it (a copy of a figure's, taken while it was red with rage) */
+export function plainHead(skins: readonly HeadSkin[]) {
+  for (const { col, start, count, base } of skins) {
+    for (let i = 0; i < count; i++) col.setXYZ(start + i, base.r, base.g, base.b)
+    col.addUpdateRange(start * col.itemSize, count * col.itemSize)
+    col.needsUpdate = true
+  }
+}
+/** what's on a head now, so it's written only as it moves */
+export type HeadWash = { mood: ActMood | null; k: number; gloom: number }
+export const newWash = (): HeadWash => ({ mood: null, k: 0, gloom: 0 })
+const SRGB = new THREE.Color(), DONE = new THREE.Color()
+/** worn out (item 1087, StaffFigure): what the head's shaded toward, linear, and how far at the most over the brow, a third of it at the chin */
+export type Gloom = { c: THREE.Color; most: number; low: number }
+/**
+ * The wash of the feeling they're at over the head (`k` of it, 0..1), over the shade they've on worn out (`gloom` of it): their own colours
+ * written, the program as ever; nothing written while nothing's changed. The feeling's mixed as it's painted (sRGB: linear, a little red went
+ * pink over the whole head)
+ */
+export function washHead(skins: readonly HeadSkin[], w: HeadWash, mood: ActMood | null, k: number, gloom = 0, g: Gloom | null = null) {
+  const to = mood ? ACT_TINTS[mood] : undefined, on = to ? k : 0
+  if (!skins.length || (Math.abs(on - w.k) < 0.02 && !((on === 0) !== (w.k === 0)) && (on === 0 || mood === w.mood) && (gloom === w.gloom || (Math.abs(gloom - w.gloom) < 0.02 && gloom !== 0 && gloom !== 1)))) return
+  w.k = on
+  w.mood = mood
+  w.gloom = gloom
+  for (const s of skins) {
+    const { col, start, count, base, h } = s
+    for (let i = 0; i < count; i++) {
+      DONE.copy(base)
+      if (gloom && g) DONE.lerp(g.c, gloom * g.most * (g.low + (1 - g.low) * h[i]))
+      if (on && to) {
+        const m = on * to.k * (to.low + (1 - to.low) * h[i])
+        DONE.getRGB(SRGB, THREE.SRGBColorSpace)
+        DONE.setRGB(SRGB.r + (to.c[0] - SRGB.r) * m, SRGB.g + (to.c[1] - SRGB.g) * m, SRGB.b + (to.c[2] - SRGB.b) * m, THREE.SRGBColorSpace)
+      }
+      col.setXYZ(start + i, DONE.r, DONE.g, DONE.b)
+    }
+    col.addUpdateRange(start * col.itemSize, count * col.itemSize)
+    col.needsUpdate = true
+  }
+}

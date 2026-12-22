@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BODY } from '@/game/guests/stepAside'
 import { CELL, cellOf, crowdLevel, crowdNear, newTally, tallyAdd, tallyAt, tallyCell, tallyClear } from '@/game/guests/floorGrid'
-import { LEAN, LOOK, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnIn, type PassOut } from '@/game/guests/squeezePast'
+import { CLOSE, LEAN, LOOK, PLAY, SQUEEZE, TURN_MOST, TURN_STOOD, angleTo, closeOf, crowdHead, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, turnIn, type PassOut } from '@/game/guests/squeezePast'
 
 type At = [number, number]
 /** two walking past each other along x (a going +x, b going -x), `apart` across (z), each at `v` a second, starting `gap` apart along; `room` the room
@@ -95,6 +95,37 @@ feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
       expect(squeezeWant(by.along, by.across, by.rel, Infinity, 0, true, true)).toBeGreaterThan(0)
       const far = meetOf(0.5, BODY + 0.04, -1.32, 0, { along: 0, across: 0, rel: 0 })
       expect(squeezeWant(far.along, far.across, far.rel, Infinity, 0, true, false)).toBeGreaterThan(0)
+    })
+  })
+
+  scenario('演表情的人旁邊有人貼著（背後走過、並排站著）：頭不往那個人身上仰（第 1827 項）', ({ given, then, and }) => {
+    // (吧台的單位：一顆頭半徑 0.27；仰到底頭往後 0.15；有人貼著時只剩四分之一)
+    const HEAD = 0.27, BACK = 0.15, LEFT = 0.25
+    const by = (d: number, round: number, was = { behind: 0, beside: 0, before: 0 }) => { crowdHead(was, d, round); return was }
+    given('鄰座（椅子隔 0.98）不算貼近，照常演到底', () => { expect(closeOf(0.98)).toBe(0); expect(CLOSE.from).toBeLessThan(0.98) })
+    then('兩顆頭本來沒碰到的，仰起來也碰不到（那個人在正後方、斜後方都一樣）', () => {
+      for (let d = 2 * HEAD + 0.05; d < 1.2; d += 0.01) {
+        for (let round = Math.PI / 2; round <= Math.PI; round += 0.1) {
+          const go = BACK * (1 - (1 - LEFT) * by(d, round).behind), gap = Math.hypot(d * Math.sin(round), d * Math.cos(round) + go)
+          expect(gap).toBeGreaterThan(2 * HEAD - 0.01)
+        }
+      }
+    })
+    and('那個人在前面就照常仰頭，在旁邊只是不往兩旁歪', () => {
+      expect(by(0.6, 0)).toEqual({ behind: 0, beside: 0, before: 1 })
+      expect(by(0.6, Math.PI / 2).behind).toBeCloseTo(0, 9)
+      expect(by(0.6, Math.PI / 2).beside).toBeCloseTo(1, 9)
+      expect(by(0.6, Math.PI).behind).toBeCloseTo(1, 9)
+    })
+    and('旁邊有好幾個人，每一邊照最近的那個算', () => {
+      const all = by(0.6, Math.PI / 2, by(0.75, Math.PI, by(0.9, Math.PI)))
+      expect(all.beside).toBeCloseTo(1, 9)
+      expect(all.behind).toBeCloseTo(closeOf(0.75), 9)
+    })
+    and('越近收得越多，沒有一下子變', () => {
+      let was = closeOf(1.2)
+      for (let d = 1.2; d > 0; d -= 0.01) { const k = closeOf(d); expect(k).toBeGreaterThanOrEqual(was); expect(k - was).toBeLessThan(0.06); was = k }
+      expect(was).toBe(1)
     })
   })
 

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { Html } from '@/scene/interact/Html'
@@ -19,6 +19,7 @@ import type { Lang } from '@/data/i18n'
 import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { BOSS_MOVED } from '@/data/bossMoved'
+import { TO_SIGHT } from '@/data/moodActs'
 import { MOVED_QUIET_S, movedKey, movedLine, movedRun, type MovedFrom } from '@/game/staff/bossMoved'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
@@ -254,9 +255,13 @@ const PROBE_GAP = 0.25
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
+import { act as actOut, BESIDE, FaceOnly, headGive, HELD_DIP, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
+import { ACT_OF_FACE, bossCue, LIKED, LIKED_NEWS, noCue } from '@/game/staff/moodCues'
+import { crossNow } from '@/game/staff/scold'
+import { THUNDER_JOLT } from '@/scene/effects/lightning'
+import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import type { Acting } from '@/game/staff/acting'
 import { layActing } from '@/scene/people/crewMotionStore'
-import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { TURN_RATE, turnEase } from './commuteWalk'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -326,8 +331,12 @@ type Pic = CanvasImageSource & { width: number; height: number }
 // left on an older one: his bath's yukata painted onto a figure no longer drawn, and the one drawn left in his day's clothes)
 const DRESS: { mat: THREE.Material | null; body: Pic | null; bands: Pic[]; towel: { geo: THREE.BufferGeometry; from: number; count: number; was: Float32Array; at: Float32Array }[]; worn: string
   /** (item 1244) the regions' picture he was last dressed by, and whether he's in his yukata now (out of his bath, till he's up again) */
-  regions: Pic | null; yukata: boolean } =
-  keep(import.meta.hot, 'dress', { mat: null, body: null, bands: [], towel: [], worn: '', regions: null, yukata: false })
+  regions: Pic | null; yukata: boolean
+  /** (item 1827) his one shape; his head's skin in it (each part's points, the colour it's made with, how high up his face each is), for the red
+   * and the blue of what he feels (scene/people/moodPose's washHead); and the copies of him with colours of their own for it, his towel's to be
+   * dyed in them too */
+  geo: THREE.BufferGeometry | null; skin: Omit<HeadSkin, 'col'>[]; copies: Set<THREE.BufferGeometry> } =
+  keep(import.meta.hot, 'dress', { mat: null, body: null, bands: [], towel: [], worn: '', regions: null, yukata: false, geo: null, skin: [], copies: new Set() })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __dress?: typeof DRESS }).__dress = DRESS
 /** (item 1675, the owner's 「老闆醒著的時候如果沒戴眼鏡眼睛就會變成"3"」) whether his face is drawn with his glasses off: his open eyes a 3
  * each (faceSheet's bare sheet), his shut ones as ever; (item 1773) what each of his figures doing his glasses says of them this frame
@@ -457,8 +466,8 @@ export function dressBoss(outfit: Outfit, regions: Pic | null) {
   if (changed('towel')) {
     const to = colourOf(outfit, 'towel')
     const c = to && new THREE.Color().setRGB(to[0], to[1], to[2], THREE.SRGBColorSpace)
-    for (const t of DRESS.towel) {
-      const col = t.geo.attributes.color as THREE.BufferAttribute
+    for (const t of DRESS.towel) for (const geo of [t.geo, ...DRESS.copies]) {
+      const col = geo.attributes.color as THREE.BufferAttribute
       const a = col.array as Float32Array
       if (c) for (let i = 0; i < t.count; i++) { a[(t.from + i) * 3] = c.r; a[(t.from + i) * 3 + 1] = c.g; a[(t.from + i) * 3 + 2] = c.b }
       else a.set(t.was, t.from * 3)
@@ -736,10 +745,11 @@ const NECK_UP = 0.12, NECK_BACK = 0.05
  * (0: as it rests). Nothing made
  */
 const NOD_Q = new THREE.Quaternion(), NOD_E = new THREE.Euler(0, 0, 0, 'YXZ'), NOD_V = new THREE.Vector3()
-export function nodHead(head: THREE.Object3D | undefined, tache: THREE.Object3D | undefined, a: number, turn = 0) {
+// (item 1827: and `tip`, over to his right as it's less than 0)
+export function nodHead(head: THREE.Object3D | undefined, tache: THREE.Object3D | undefined, a: number, turn = 0, tip = 0) {
   const n = head?.userData.nod as { rest: number[]; neck: number[] } | undefined
   if (!head || !n) return
-  NOD_Q.setFromEuler(NOD_E.set(a, turn, 0, 'YXZ'))
+  NOD_Q.setFromEuler(NOD_E.set(a, turn, tip, 'YXZ'))
   const [nx, ny, nz] = n.neck
   NOD_V.set(n.rest[0] - nx, n.rest[1] - ny, n.rest[2] - nz).applyQuaternion(NOD_Q)
   head.position.set(nx + NOD_V.x, ny + NOD_V.y, nz + NOD_V.z)
@@ -1843,6 +1853,66 @@ const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoust
 const HIP_AT = 0.36, HIP_BAND = 0.09
 /** what's of his head (item 771): folded away through his own eyes; his moustache has its own bone, folded with it */
 const HEAD_FOLD = /^Boss(Head|Face|Glass|Nose|Ear|Hair|Tenugui|Knot|Sideburn|Comb|Cap|Pencil|Eye|Shine|Brow|Cheek|Mouth|Tongue)/
+/** (item 1827) his head's skin, of its parts; and it on one of his figures (`geo` its shape) */
+const HEAD_SKIN = /^Boss(Head|Face|Nose|Ear)/
+const headSkins = (geo: THREE.BufferGeometry | null): HeadSkin[] => (geo ? DRESS.skin.map((s) => ({ ...s, col: geo.attributes.color as THREE.BufferAttribute })) : [])
+/** (item 1827) what's come over him this frame and what he's free to act it out with (scratch); how tall he stands in his own frame, for its hops;
+ * how long after a clap of thunder he starts (s), and how long he's at it (the staff's: StaffFigure's JOLT_REACT, JOLT_FACE); how long before
+ * he's in tears over the money again (s) */
+const CUE = noCue(), CUE_IN: Parameters<typeof bossCue>[0] = { asked: null, fret: false, glad: false, rushed: false, jolted: false, liked: false, flurry: 1e9, wept: 1e9, cheered: 1e9 }
+const ACT_ROOM = newRoom(), ACT_WHOLE = newRoom(1), BOSS_TALL = 0.97, BOSS_JOLT = [0.14, 0.9] as const
+/** what he's feeling just now (moodCues' bossCue): `asked` a face put on him, `at` where he is, `a` what he's acted out so far */
+function bossFeels(asked: CrewFace | null, at: THREE.Object3D, a: Actor) {
+  const now = performance.now(), jolt = (now - THUNDER_JOLT.at) / 1000 - BOSS_JOLT[0]
+  CUE_IN.asked = asked ?? (crossNow(now) ? 'mad' : null)
+  CUE_IN.fret = now < FRET.until
+  CUE_IN.glad = now - BOSS_FX.joyAt < 2000
+  CUE_IN.rushed = heardRush(now, at)
+  CUE_IN.liked = now - LIKED.at > LIKED_NEWS[0] * 1000 && now - LIKED.at < LIKED_NEWS[1] * 1000
+  CUE_IN.jolted = jolt >= 0 && jolt < BOSS_JOLT[1]
+  CUE_IN.flurry = now / 1000 - (a.s.last.panic ?? -1e9)
+  CUE_IN.wept = now / 1000 - (a.s.last.sorrow ?? -1e9)
+  CUE_IN.cheered = now / 1000 - (a.s.last.joy ?? -1e9)
+  return bossCue(CUE_IN, CUE)
+}
+/** (item 1827) a worry of the money's on his lips, till when (performance.now()) */
+const FRET = { until: 0 }
+/** the parts of a copy of him that act it out, found once (his moustache's place as it's found: before anything's turned it) */
+type ActParts = { head?: THREE.Object3D; tache?: THREE.Object3D; handL?: THREE.Object3D; handR?: THREE.Object3D; tacheX: number; tacheZ: number }
+const actParts = (model: THREE.Object3D) => (model.userData.actParts ??= ((): ActParts => {
+  const tache = model.getObjectByName('BossMoustache')
+  return { head: model.getObjectByName('BossHeadBone'), tache, handL: model.getObjectByName('BossHandL'), handR: model.getObjectByName('BossHandR'),
+    tacheX: tache?.position.x ?? 0, tacheZ: tache?.position.z ?? 0 }
+})()) as ActParts
+/**
+ * (item 1827) What a copy of him (BossModel's: out on the floor's jobs, the character viewer's) is acting out (its userData.actor), laid over how
+ * whoever moves it has set it this frame: his body, his head (his moustache, a bone of its own beside it, with it), his hands as far as they're
+ * free. Each frame, acting or not: what the last one turned is put straight
+ */
+export function layOwnerAct(model: THREE.Object3D) {
+  const A = model.userData.actor as Actor | undefined
+  if (!A) return
+  const P = actParts(model)
+  model.rotation.y = model.rotation.z = 0
+  for (const o of [P.head, P.tache]) if (o) { o.rotation.y = 0; o.rotation.z = 0 }
+  if (P.tache) P.tache.position.x = P.tacheX
+  if (!A.on) { upright(model); return }
+  layBody(A.p, model, BOSS_TALL)
+  const n = P.head?.userData.nod as { neck: number[] } | undefined
+  if (n) {
+    NOD_Q.setFromEuler(NOD_E.set(A.p.nod, A.p.shake, -A.p.tip, 'YXZ'))
+    const give = headGive(A.p, n.neck[1])
+    for (const o of [P.head, P.tache]) if (o) {
+      NOD_V.set(o.position.x - n.neck[0], o.position.y - n.neck[1], o.position.z - n.neck[2]).applyQuaternion(NOD_Q)
+      o.position.set(n.neck[0] + NOD_V.x + give.x, n.neck[1] + NOD_V.y + give.y, n.neck[2] + NOD_V.z + give.z)
+      o.quaternion.premultiply(NOD_Q)
+    }
+  }
+  if (P.handR) layHand(A.p, P.handR, 1, REST.R)
+  if (P.handL) layHand(A.p, P.handL, -1, REST.L)
+}
+/** the faces put on him that are a feeling of his (not the mouthful he's swallowing, nor the pleased one after it) */
+const FELT = new Set<CrewFace>(['mad', 'rage', 'sad', 'cry', 'surprised', 'panic'])
 /**
  * setExpression for the owner: a face he's to make for a while (`face` till `until`, performance.now()), over what he'd show anyway (the
  * character viewer's buttons, a moment's joy or alarm); and `at`, when it was set, for the squash and stretch it sets off.
@@ -2022,6 +2092,19 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       return { geo: mesh.geometry, from, count, was: (mesh.geometry.attributes.color.array as Float32Array).slice(from * 3, (from + count) * 3),
         at: (mesh.geometry.attributes.position.array as Float32Array).slice(from * 3, (from + count) * 3) }
     })
+    // (item 1827: and his head's skin: the ball of it, his face's patch, his nose, his ears)
+    {
+      const pos = mesh.geometry.attributes.position as THREE.BufferAttribute, col = mesh.geometry.attributes.color as THREE.BufferAttribute
+      const runs: { name: string; start: number; count: number }[] = []
+      let from = 0
+      meshes.forEach((m, k) => { const count = pieces[k].geo.attributes.position.count; if (HEAD_SKIN.test(m.name)) runs.push({ name: m.name, start: from, count }); from += count })
+      const ball = runs.find((r) => r.name === 'BossHead') ?? runs[0]
+      let lo = Infinity, hi = -Infinity
+      if (ball) for (let i = ball.start; i < ball.start + ball.count; i++) { const y = pos.getY(i); if (y < lo) lo = y; if (y > hi) hi = y }
+      DRESS.geo = mesh.geometry
+      DRESS.copies ??= new Set()
+      DRESS.skin = runs.map((r) => ({ start: r.start, count: r.count, base: new THREE.Color(col.getX(r.start), col.getY(r.start), col.getZ(r.start)), h: heightsOn(pos, r.start, r.count, lo, hi) }))
+    }
     for (const p of pieces) p.geo.dispose()
     mesh.castShadow = true
     mesh.receiveShadow = true
@@ -2096,21 +2179,57 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
   // (dressed as chosen: his atlas and his shape are the room's own, shared)
   useLayoutEffect(() => wearing(regions.image as Pic), [obj, regions])
   useEffect(() => () => releaseFigure(obj), [obj])
-  // (his face his own here (its UVs), so what he shows doesn't change him in the room)
-  useLayoutEffect(() => ownShape(obj), [obj])
+  // (his face his own here (its UVs), so what he shows doesn't change him in the room; item 1827: and his colours, for his head going red with
+  // rage or blue with fright, his towel's still dyed with the room's)
+  const actor = useRef<Actor | null>(null), wash = useRef(newWash()), skins = useRef<HeadSkin[]>([]), faceOnly = useContext(FaceOnly)
+  useLayoutEffect(() => {
+    let own: THREE.BufferGeometry | null = null
+    const off = ownShape(obj, (m) => m.geometry === DRESS.geo)
+    obj.traverse((o) => { const g = (o as THREE.Mesh).geometry; if ((o as THREE.SkinnedMesh).isSkinnedMesh && g.userData.face && g.attributes.color !== DRESS.geo?.attributes.color) own = g })
+    if (own) DRESS.copies.add(own)
+    skins.current = headSkins(own)
+    wash.current = newWash()
+    plainHead(skins.current)
+    return () => { if (own) DRESS.copies.delete(own); off() }
+  }, [obj])
   // (the face asked for, a blink every few seconds over it, and a squash and stretch as it changes (the viewer's buttons))
   const t0 = useRef({ face, at: -1e9 })
   const stood = useRef<({ o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion } | null)[] | null>(null)
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }, dt) => {
     const T = clock.elapsedTime
     const want = faceOf?.() ?? face
-    if (t0.current.face !== want) t0.current = { face: want, at: T }
-    setFace(obj, want === 'idle' && T % 3.4 < 0.15 ? 'blink' : want)
+    // (item 1827: what he feels acted out: out on the floor, as his own figure's (what he's at there leaves him so much room, userData.actRoom:
+    // guestbar/ownerWalker, which lays it on over how it moves him); on the character viewer's stand (`waistFan`), each face asked for, once.
+    // Not upstairs, in his bath or his bed)
+    const A = (actor.current ??= newActor(4.2)), room = obj.userData.actRoom as Room | undefined, shown = waistFan ? ACT_WHOLE : room
+    let showing = false
+    if (shown) {
+      if (waistFan) { CUE.mood = acting ? null : ACT_OF_FACE[want] ?? null; CUE.size = 1 } else if (VIEW_NOW.id === 'boss') CUE.mood = null
+      else bossFeels(FELT.has(want) ? want : null, obj, A)
+      obj.userData.actor = A
+      if (!waistFan && obj.parent) sight(A, obj.parent, camera)
+      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size)
+      washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
+    }
+    // (no squash and stretch of its own over the act's)
+    if (t0.current.face !== want) t0.current = { face: want, at: showing ? -1e9 : T }
+    setFace(obj, showing && A.face ? A.face : want === 'idle' && T % 3.4 < 0.15 ? 'blink' : want)
     const moustache = obj.getObjectByName('BossMoustache')
     // (from where it sits, not from the figure's feet: set outright, it fell to the stand (the owner saw it there))
     if (moustache) { moustache.userData.rest ??= moustache.position.y; moustache.position.y = moustache.userData.rest + Math.sin(T * 1.6) * 0.003 }
     const [w, h] = bedOf?.() ? [1, 1] : jelly(T - t0.current.at)
     obj.scale.set(w, h, w)
+    if (waistFan) {
+      // (item 1827: nothing else moves him on the viewer's stand)
+      obj.position.set(0, 0, 0)
+      obj.rotation.set(0, 0, 0)
+      const P = actParts(obj)
+      P.handL?.position.set(0, 0, 0)
+      P.handR?.position.set(0, 0, 0)
+      if (P.tache) { P.tache.position.z = P.tacheZ; P.tache.rotation.x = 0 }
+      nodHead(P.head, undefined, 0)
+      layOwnerAct(obj)
+    }
     // (item 1568: his tenugui off in his nightwear (upstairs after his bath, asleep up there), his hair over his crown then)
     const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined
     if (hw?.band) hw.band.scale.setScalar(DRESS.yukata ? 0 : 1)
@@ -2258,6 +2377,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         remember(WORRIED, wi, WORRY_RECENT)
         text = worryText(WORRY_LINES[wi], lang, -Math.round(cash))
         setBossExpression(WORRY_LINES[wi].face ?? 'tired', typedMs(text, crewPace('owner')) / 1000 + WORRY_FACE_AFTER)
+        // (item 1827: and in tears over it now and then)
+        FRET.until = performance.now() + 1500
       } else text = nervousLine(bossLineText(s, i, lang), lang, w, Math.random(), Math.random())
       setSayAsIs({ text, key: ++n })
       OWNER_CHAT.selfAt = performance.now()
@@ -2362,6 +2483,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const baseWas = useRef<CrewFace>('idle')
   /** his face's life (game/faceLife, item 368) */
   const bossLife = useRef<FaceLife | null>(null)
+  /** (item 1827) what he feels acted out (scene/people/moodPose): how far his body's leant with it and his hands are out from where he has them (taken
+   * off again before either's gone on from), whether his hands were free as last drawn; his head's skin and what's washed over it */
+  const actor = useRef<Actor | null>(null)
+  const actLeant = useRef(0)
+  const actHands = useRef({ on: false, r: new THREE.Vector3(), l: new THREE.Vector3() })
+  const handsFree = useRef(false)
+  const skin = useMemo(() => ({ of: root ? headSkins(DRESS.geo) : [], wash: newWash() }), [root])
   /** the last line he started to say */
   const saidKey = useRef(0)
   /** where his right hand is really drawn, in the hand bone's own frame (worked out once): the bone's origin isn't at the hand (he's one
@@ -5451,7 +5579,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // the more so hurrying)
     const leanUp = futonIn ? -STAIR_LOAD.lean * stairCarry : 0
     const lean = leanUp ? lean0 * (1 - stairCarry) : lean0
-    b.rotation.x -= stairLeant.current
+    // (item 1827: nor what he's acting out leant him last frame)
+    b.rotation.x -= stairLeant.current + actLeant.current
+    actLeant.current = 0
     b.rotation.x += (lean - b.rotation.x) * Math.min(1, dt * 8)
     b.rotation.x += leanUp; stairLeant.current = leanUp
     // (item 1225: at his cook table for the plate, from there turning square to it till his hands are back at his sides from it, still where
@@ -5600,6 +5730,29 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         b.position.z = hipJ.z * (1 - cs) - hipJ.y * sn
       }
     }
+    // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over him acted out (game/staff/moodCues' bossCue,
+    // data/moodActs), the whole of him with his face, as his staff's is: glad of the money in, cross telling one of them off, in a flurry as a customer
+    // near him complains, in tears over the debt, jumping at the thunder. Over whatever he's at, as far as that leaves him room (his hands stay at
+    // his fire, his phone, his book); not at his futon, the shrine, the cat, nor carried about, nor seen from out of his own eyes)
+    const A = (actor.current ??= newActor(4.2))
+    if (edit || (bedOn && bd.phase !== 'till') || carry.current || VIEW_NOW.id === 'boss' || !m.visible) CUE.mood = null
+    else bossFeels(performance.now() < BOSS_FACE.until ? BOSS_FACE.face : null, m, A)
+    {
+      const work = act === 'hold' || act === 'dab' || act === 'pierce' || act === 'taste' || act === 'drink', easy = act === 'tongs' || act === 'fan' || act === 'book' || act === 'phone' || act === 'wipe'
+      ACT_ROOM.head = act === 'taste' || act === 'drink' ? 0.3 : 1
+      ACT_ROOM.dip = act === 'phone' || act === 'book' ? HELD_DIP : 1
+      // (on the waiting bench the wall's right behind him, as those waiting)
+      ACT_ROOM.near = BOSS_BENCH.k >= 0 ? 0 : sat ? BESIDE : 1
+      ACT_ROOM.wide = moving ? 0 : 1
+      ACT_ROOM.body = bedOn || act === 'stretch' || act === 'cord' ? 0 : work || sat ? 0.35 : moving ? 0.7 : easy ? 0.8 : 1
+      ACT_ROOM.up = ACT_ROOM.body < 0.7 || loose < 0.9 ? 0 : ACT_ROOM.body
+      ACT_ROOM.r = ACT_ROOM.l = handsFree.current && !sat && loose > 0.9 ? 1 : 0
+      ACT_ROOM.spin = ACT_ROOM.body === 1 && ACT_ROOM.r ? TO_SIGHT.stand : 0
+    }
+    sight(A, m, camera)
+    const showing = actOut(A, 'owner', CUE.mood, ACT_ROOM, performance.now() / 1000, dt, CUE.size)
+    if (showing) { layBody(A.p, b, BOSS_TALL); actLeant.current = A.p.lean } else upright(b)
+    washHead(skin.of, skin.wash, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     // (item 1364: his folded futon in his arms, taken up or carried: where it is as he's drawn this frame, his palms on it (futonHeld))
     const futonHands = futonIn && futonHeld(b, m, bd.phase === 'rise', stairCarry)
     // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back; item 1675, the owner's 「眼鏡放旁邊」: put down on the mattress at
@@ -5658,6 +5811,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     }
 
     // ---- the hands
+    // (item 1827: from where he has them, not where what he acted out last frame had them)
+    if (actHands.current.on) { parts.handR?.position.sub(actHands.current.r); parts.handL?.position.sub(actHands.current.l); actHands.current.on = false }
     const R = new THREE.Vector3(), L = new THREE.Vector3()
     // (at the fire, how high their palms are is so far over the cook table's top (OWNER_GRILL.top) in the world, not from his own middle:
     // he stands on the kitchen's floor, the table's top at his chest (he stood up on it before (the owner saw), and these were his own);
@@ -5951,6 +6106,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       fh.own.copy(parts.handR.position)
     }
     if (parts.handL) { parts.handL.position.lerp(L, act === 'cord' ? 1 : Math.min(1, dt * (handRate + inL))); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
+    // (item 1827: his arms with what he's acting out, nothing in his hands and nothing to do with them (the next frame's to go by))
+    handsFree.current = hang && !reaching && !fs.move && act !== 'cord'
+    if (showing && parts.handR && parts.handL) {
+      const k = actHands.current
+      k.r.copy(parts.handR.position); k.l.copy(parts.handL.position)
+      layHand(A.p, parts.handR, 1, REST.R); layHand(A.p, parts.handL, -1, REST.L)
+      k.r.subVectors(parts.handR.position, k.r); k.l.subVectors(parts.handL.position, k.l)
+      k.on = true
+    }
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
     // board's, turned a little to and fro as it goes round; left lying there folded after, till the shop opens or something's put on it)
     // (item 1238: wiped as the shop's shut up too, the night's leaving (`open` true all through it): it was taken away with the shop open, his
@@ -6061,10 +6225,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       joySeen.current = BOSS_FX.joyAt
       setSay({ text: cashLineText(Math.random(), lang, inRed(SHOP_PURSE.cash())), key: Date.now() })
       setJoy((v) => v + 1)
-      if (s.vy === 0 && speed === 0) s.vy = 1.9 / scale
+      // (item 1827: but as he jumps for joy with all of him (above), that's the hop)
+      if (s.vy === 0 && speed === 0 && ACT_ROOM.up < 0.5) s.vy = 1.9 / scale
     }
     const joyU = (performance.now() - BOSS_FX.joyAt) / 1000
-    if (joyU < 1.2) b.position.y += Math.abs(Math.sin(joyU * Math.PI * 3)) * 0.04 * (1 - joyU / 1.2)
+    if (joyU < 1.2 && !showing) b.position.y += Math.abs(Math.sin(joyU * Math.PI * 3)) * 0.04 * (1 - joyU / 1.2)
     if (drinkRef.current) {
       drinkRef.current.visible = act === 'drink'
       if (act === 'drink') {
@@ -6228,9 +6393,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     while (dYaw > Math.PI) dYaw -= 2 * Math.PI
     while (dYaw < -Math.PI) dYaw += 2 * Math.PI
     yawWas.current = yawNow
-    const lifeNow = faceNow(fl, T, face, { free: face === 'idle' && (act === 'idle' || act === 'look'), turn: act === 'look' && dt > 0 ? dYaw / dt : 0, talk: word,
-      rate: talking ? paceOf.current.pace : spoken?.pace })
-    face = crewFrame(lifeNow.face as CrewFace, lifeNow)
+    // (item 1827: what he's acting out has its own face, at once)
+    if (showing && A.face) { holdFace(fl, T, A.face); face = A.face } else {
+      const lifeNow = faceNow(fl, T, face, { free: face === 'idle' && (act === 'idle' || act === 'look'), turn: act === 'look' && dt > 0 ? dYaw / dt : 0, talk: word,
+        rate: talking ? paceOf.current.pace : spoken?.pace })
+      face = crewFrame(lifeNow.face as CrewFace, lifeNow)
+    }
     BOSS_NOW.face = face
     void gape
     // (a new face (not a blink, not the flap of a word) sets off a squash and stretch; so does starting to talk. Item 1072, the owner's
@@ -6239,7 +6407,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // word up (talk, talkWide: 'idle' against 'focused') set it off afresh, 3.6 a second shut, 14.6 in a rush (the Optimization window's
     // count, tests/e2e/_facelog1072), each time from its stretch (1.08 high) back to 1 in a frame, his head 12 to 19 cm. And one under way
     // runs out (SQUASH_S): set off again mid-stretch it jumped the same way)
-    const fresh = now - BOSS_FACE.at > SQUASH_S * 1000
+    // (item 1827: nor while he's acting something out: its own squash and stretch)
+    const fresh = now - BOSS_FACE.at > SQUASH_S * 1000 && !showing
     if (base !== baseWas.current && fresh) BOSS_FACE.at = now
     if (sayRef.current && sayRef.current.key !== saidKey.current) { saidKey.current = sayRef.current.key; if (fresh) BOSS_FACE.at = now }
     baseWas.current = base
@@ -6247,7 +6416,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (his moustache bobbing: with each breath, and up and down as he talks)
     if (parts.moustache) parts.moustache.position.set(tache.x, tache.y + Math.sin(T * 1.6) * 0.003 + (face === 'talk' ? 0.006 : 0), tache.z)
     // (item 1274: his head nodded on his neck as he bows, his moustache with it; upright again otherwise)
-    nodHead(parts.head, parts.moustache, nod, turn)
+    // (item 1827: thrown back, shaken and tipped with what he's acting out)
+    if (showing) {
+      nodHead(parts.head, parts.moustache, nod + A.p.nod, turn * (1 - A.round) + A.p.shake, -A.p.tip)
+      const neck = (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck
+      if (neck) { const give = headGive(A.p, neck[1]); parts.head!.position.add(give); parts.moustache?.position.add(give) }
+    } else nodHead(parts.head, parts.moustache, nod, turn)
   })
   /** (item 624) shaken where he sleeps: up if there's something to get up for (the shop opening, someone at his fire: BOSS_BED.wanted),
    * else he stirs, mutters and sleeps on */

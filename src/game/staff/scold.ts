@@ -73,6 +73,8 @@ export const stung = (at: number | undefined, now: number) => at !== undefined &
  * still sore (LOOK_AWAY_S) */
 export const HANG_AT = 0.9
 export const HANG_S = 2.8
+/** (s) and from the same moment, how long their face stays sore over it (app/domains/bossTell) */
+export const SORE_S = 4.2
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
 /** how far their head's hung (0..1) `t` s into it, `len` s long: down quick, held, up slow */
 export function hangOf(t: number, len = HANG_S): number {
@@ -119,4 +121,12 @@ export const HANG_AGAIN = keep(import.meta.hot, 'HANG_AGAIN_1694', new Map<strin
 /** (item 1694) what BossScold saw, for app/domains/bossTell to act on (it sets `tell`) */
 export type BossSaw = { kind: 'scold'; id: string; why: ScoldWhy } | { kind: 'cheer'; ids: string[] }
 export const BOSS_TELL = keep(import.meta.hot, 'BOSS_TELL_1694', { tell: ((() => {}) as (e: BossSaw) => void), last: -Infinity })
+/** (item 1827) he's cross just now, telling one of them off (not a word in kindness to one worn out): for this long (ms) from his word, the whole of
+ * him shows it (staff/Boss) */
+export const CROSS_MS = 2400
+export function crossNow(now: number): boolean {
+  if (now - BOSS_TELL.last >= CROSS_MS) return false
+  for (const s of SCOLD_NOW.values()) if (now - s.at < CROSS_MS && s.kind !== 'chide') return true
+  return false
+}
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __scoldNow: SCOLD_NOW, __bossTell: BOSS_TELL })
