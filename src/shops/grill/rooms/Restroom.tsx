@@ -5,6 +5,7 @@ import { glowOff, glowOn } from '@/scene/interact/hoverGlow'
 import { tissuePull } from '@/shops/grill/sounds/paperSound'
 import * as THREE from 'three'
 import { setTip } from '@/scene/interact/hoverTip'
+import { NO_RAY } from '@/scene/interact/pickable'
 import { FLIES_AT, DIRTY_AT, newRoll, pullSheet, ROLL_USES, scrubRoom } from '@/game/guests/restroom'
 import { mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { toonOf } from '@/shops/grill/decor/BarFurnish'
@@ -16,7 +17,7 @@ import { whenWarm } from '@/scene/render/Prewarm'
 import { shrineDoor } from '@/shops/grill/sounds/shrineSound'
 import { basinPour, drainGurgle, dryerSound, flushSound, knockSound, otohimeNear, otohimeSound, overflowTrickle, plipSound, plugSound, pumpSound, rollSound, scrubSound, tapRunning, tapTurnSound } from '@/shops/grill/sounds/restroomSound'
 import { drip } from '@/scene/effects/Drips'
-import { inkTogether } from '@/scene/render/inkHull'
+import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { basinStep, draining, overflowing, DRAIN_S, FILM } from '@/game/service/basin'
 import { reflectStudio } from '@/scene/render/studio'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -979,6 +980,11 @@ const STOPPER_GEO = mergeGeometries([
 ])!
 const DRAIN_RING_GEO = lathe([[0.0262, -0.0004], [0.0262, 0.0032], [0.0258, 0.0036], [0.0222, 0.0036], [0.0218, 0.0032], [0.0218, -0.0004]], 24)
 const THROAT_GEO = rungDisc(20).scale(0.0218, 1, 0.0218).translate(0, 0.0004, 0)
+/** (item 1830: worked by a click, and without a line) the ring's line: its own hull, seen past its far side, and a flat ring round the foot of the
+ * strainer under it (0.027 across its half, 2 mm up from the bowl's floor), facing down and pushed onto that floor, seen all round but behind. The
+ * cap's: its hull, shut under its skirt, up and down with it */
+const DRAIN_RING_INK = inkTogether([new THREE.Mesh(DRAIN_RING_GEO), new THREE.Mesh(lathe([[0.0266, -0.0005], [0.0284, -0.0005]], 24))], { width: 0.0012, weld: true })!
+const STOPPER_INK = inkTogether([new THREE.Mesh(STOPPER_GEO), new THREE.Mesh(lathe([[0.0036, 0.0002], [0.0215, 0.0002]], 20))], { width: 0.0012, weld: true })!
 const STOPPER_MAT = new THREE.MeshStandardMaterial({ color: '#c9a04a', metalness: 0.85, roughness: 0.28 })
 reflectStudio(STOPPER_MAT)
 const THROAT_MAT = new THREE.MeshBasicMaterial({ color: '#0f0c09', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
@@ -1066,6 +1072,8 @@ const CAB_S = 0.35, CAB_SWING = 1.75
 const FOAM_OUT = 0.012
 /** the eye, in the stand's own frame (each frame: whether it's behind the back wall) */
 const EYE = new THREE.Vector3()
+/** (item 1830) the tap's parts that carry its ink line, as anything clicked has: the model's loader leaves them without one (its UNINKED) */
+const TAP_INKED = /^Wash(Tap(Body|Bonnet|Rose|Spout|Mouth)|Handle(Arm|Ball|Cap))/
 export function WashstandLive({ who }: { who: Who }) {
   const gltf = useGLTF(WASH_URL) as unknown as { scene: THREE.Group }
   const parts = useMemo(() => {
@@ -1073,6 +1081,7 @@ export function WashstandLive({ who }: { who: Who }) {
     // (the handle a piece of its own, turned as the water's turned on and off; the rest never moves: a mesh or two per material)
     const handle = root.getObjectByName('WashTapHandle')!
     handle.removeFromParent()
+    for (const o of [root, handle]) inkModel(o, (m) => !TAP_INKED.test(m.name), { width: 0.0012, weld: true })
     root.updateMatrixWorld(true)
     // (the cabinet's two doors each a piece of its own, hinged at its outer edge (the owner's: click, and they swing open on what's kept in
     // it; again, shut): their frames, slats, panels and pulls gathered round each hinge, out of the rest's merging)
@@ -1393,8 +1402,11 @@ export function WashstandLive({ who }: { who: Who }) {
       <group onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; const B = TOILETS[who].basin; B.plugged = !B.plugged; setTip({ title: '洗手盆', hint: plugSays() }) }}
         {...hover('洗手盆', plugSays)}>
         <mesh geometry={DRAIN_RING_GEO} material={STOPPER_MAT} position={[parts.floor.x, parts.floor.y, parts.floor.z]} />
+        <mesh geometry={DRAIN_RING_INK.geometry} material={DRAIN_RING_INK.material} position={[parts.floor.x, parts.floor.y, parts.floor.z]} raycast={NO_RAY} userData-inked />
         <mesh geometry={THROAT_GEO} material={THROAT_MAT} position={[parts.floor.x, parts.floor.y, parts.floor.z]} />
-        <mesh ref={stopper} name={`basin-stopper-${who}`} geometry={STOPPER_GEO} material={STOPPER_MAT} position={[parts.floor.x, parts.floor.y, parts.floor.z]} />
+        <mesh ref={stopper} name={`basin-stopper-${who}`} geometry={STOPPER_GEO} material={STOPPER_MAT} position={[parts.floor.x, parts.floor.y, parts.floor.z]}>
+          <mesh geometry={STOPPER_INK.geometry} material={STOPPER_INK.material} raycast={NO_RAY} userData-inked />
+        </mesh>
         <mesh geometry={BOWL_HIT_GEO} position={[parts.floor.x, parts.floor.y + 0.075, parts.floor.z]} scale={[0.148, 1, 0.148]} visible={false} />
       </group>
     </group>

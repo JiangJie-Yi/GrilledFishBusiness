@@ -81,6 +81,66 @@ export function inkTogether(meshes: THREE.Mesh[], { width = 0.012, weld = false 
   return hull
 }
 
+/** (item 1830) one ink line round joinery that moves as a board (a sliding door's leaf, a drawer's front, its tray): each of `groups`' things, as they
+ * stand in `frame`, as one box, their own lines drawn over it, and the line `width` past every side of it: its corners each go out along all three
+ * (averaged by the faces' sizes, as `weld` does it, a thin board's went out through its thickness: 0.1 mm of the 2.6 past its edges). For `frame` to have */
+export function inkBoxes(frame: THREE.Object3D, groups: THREE.Object3D[][], width: number): THREE.Mesh {
+  frame.updateWorldMatrix(true, true)
+  const inv = frame.matrixWorld.clone().invert(), m4 = new THREE.Matrix4(), s = new THREE.Vector3(), c = new THREE.Vector3(), one = new THREE.Box3()
+  const boxes = groups.filter((g) => g.length).map((g) => {
+    const b = new THREE.Box3()
+    for (const o of g) o.traverse((q) => {
+      const m = q as THREE.Mesh
+      if (!m.isMesh) return
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+      b.union(one.copy(m.geometry.boundingBox!).applyMatrix4(m4.multiplyMatrices(inv, m.matrixWorld)))
+    })
+    b.getSize(s); b.getCenter(c)
+    const box = new THREE.BoxGeometry(s.x, s.y, s.z), p = box.attributes.position, n = box.attributes.normal
+    for (let i = 0; i < p.count; i++) n.setXYZ(i, Math.sign(p.getX(i)), Math.sign(p.getY(i)), Math.sign(p.getZ(i)))
+    return new THREE.Mesh(box.translate(c.x, c.y, c.z))
+  })
+  return inkTogether(boxes, { width: width * Math.sqrt(3) })!
+}
+
+/**
+ * (item 1830) The same line round an open sheet (a towel hung up): pushed out along its normals it has nothing past its edges. The sheet twice, back
+ * to back, each pushed off its own side, the corners along its edges out past them as well: from either side, what's seen of the far one is the line
+ * round it. For inkTogether (its normals as they are, not welded).
+ */
+export function sheetInkShape(sheet: THREE.BufferGeometry): THREE.BufferGeometry {
+  const w = welded(sheet), p = w.attributes.position, m = w.attributes.normal, idx = w.index!, n = p.count
+  // (its edges: the sides one triangle alone has, each with that triangle's third corner)
+  const sides = new Map<string, [number, number, number]>(), met = new Set<string>()
+  for (let k = 0; k < idx.count; k += 3) for (let e = 0; e < 3; e++) {
+    const a = idx.getX(k + e), b = idx.getX(k + ((e + 1) % 3)), key = a < b ? `${a}-${b}` : `${b}-${a}`
+    if (met.has(key)) sides.delete(key)
+    else { met.add(key); sides.set(key, [a, b, idx.getX(k + ((e + 2) % 3))]) }
+  }
+  const at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i)
+  const out = new Map<number, THREE.Vector3>()
+  for (const [a, b, c] of sides.values()) {
+    const A = at(a), along = at(b).sub(A).normalize(), away = A.sub(at(c))
+    away.addScaledVector(along, -away.dot(along)).normalize()
+    for (const i of [a, b]) out.set(i, (out.get(i) ?? new THREE.Vector3()).add(away))
+  }
+  const pos = new Float32Array(n * 6), nor = new Float32Array(n * 6), list: number[] = [], v = new THREE.Vector3()
+  for (let i = 0; i < n; i++) for (const [k, side] of [[i, 1], [n + i, -1]]) {
+    pos.set([p.getX(i), p.getY(i), p.getZ(i)], k * 3)
+    v.fromBufferAttribute(m, i).multiplyScalar(side)
+    const o = out.get(i)
+    if (o) v.multiplyScalar(0.4).add(o.clone().normalize())
+    nor.set(v.normalize().toArray(), k * 3)
+  }
+  for (let k = 0; k < idx.count; k++) list.push(idx.getX(k))
+  for (let k = 0; k < idx.count; k += 3) list.push(n + idx.getX(k), n + idx.getX(k + 2), n + idx.getX(k + 1))
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+  g.setIndex(list)
+  return g
+}
+
 /**
  * (item 1810, the owner's 「只要是可以互動的物件，均有邊線。」) The same line round a thing that's seen through (clear plastic, glass): a hull by
  * itself would show dark all through it. One shape, drawn last over the thing (see-through things' own order, after its walls): its own
