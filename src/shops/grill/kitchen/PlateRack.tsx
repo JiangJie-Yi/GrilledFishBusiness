@@ -14,8 +14,8 @@ import { LOW_FULL, RACK_FULL } from '@/game/service/plates'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { wareGeometry } from './ware'
-import { inkTogether } from '@/scene/render/inkHull'
-import { mergeByMaterial, StaticBatch } from '@/scene/render/StaticBatch'
+import { inkBoxes, inkTogether } from '@/scene/render/inkHull'
+import { homeCopy, mergeByMaterial, StaticBatch } from '@/scene/render/StaticBatch'
 import { roundGlaze } from './wareGlazes'
 /** how many of the round plates' designs the racks show: each is one instanced mesh, so five, as the racks had (item 278: all eight of the
  * glazes made it six draws more); the plates at the places show all eight */
@@ -51,8 +51,23 @@ function useCabinet() {
       m.castShadow = true
       m.receiveShadow = true
     })
-    const take = (n: string) => { const o = root.getObjectByName(n)!; o.removeFromParent(); mergeByMaterial(o); return o }
-    return { root, doors: [take('CabDoorSet0'), take('CabDoorSet1')], drawers: [take('CabDrawerSet0'), take('CabDrawerSet1')] }
+    // (item 1830, the owner's 「只要是可以互動的物件，均有邊線」: each with its ink line: round a door's frame as one board, round a drawer's front and
+    // round its tray behind it)
+    const take = (n: string) => {
+      const o = root.getObjectByName(n)!
+      o.removeFromParent()
+      const its = (re: RegExp) => o.children.filter((c) => re.test(c.name))
+      const line = inkBoxes(o, [its(/^Cab(Door(Stile|Rail)|Drawer\d)/), its(/^CabDrawer(Side|Back|Floor)/)], 0.0022)
+      mergeByMaterial(o)
+      o.add(line)
+      return o
+    }
+    const doors = [take('CabDoorSet0'), take('CabDoorSet1')], drawers = [take('CabDrawerSet0'), take('CabDrawerSet1')]
+    // (shut, the four drawn as one, a draw for each of their materials and one for their lines; one that's moving or pointed at by itself)
+    const fronts = new THREE.Group()
+    fronts.add(...doors, ...drawers)
+    const home = homeCopy(fronts, [...doors, ...drawers])
+    return { root, doors, drawers, fronts, home }
   }, [gltf])
 }
 /** how far each door slides to open (over the other one's half) and each drawer pulls out */
@@ -79,13 +94,17 @@ function CabinetFront({ cab, part }: { cab: ReturnType<typeof useCabinet>; part:
   // (dev: opened from the console: __cabOpen[part][0..3] = 1)
   if (import.meta.env.DEV) { const w = window as unknown as { __cabOpen?: number[][] }; (w.__cabOpen ??= [])[part] = want.current }
   const says = (i: number) => `${CAB_SAYS[i].what(inCabinet(CAB_SAYS[i].kind, part))}｜點一下${want.current[i] ? '關上' : '打開'}`
+  /** the one pointed at (it lights by itself), or -1; whether each is shut and not pointed at (made once, asked every frame) */
+  const over = useRef(-1)
+  const shut = useRef((i: number) => at.current[i] === 0 && over.current !== i)
   useFrame((_, dt) => {
     const k = Math.min(1, Math.min(dt, 0.1) * 6)
-    for (let i = 0; i < 4; i++) at.current[i] += (want.current[i] - at.current[i]) * k
+    for (let i = 0; i < 4; i++) at.current[i] = Math.abs(want.current[i] - at.current[i]) < 1e-3 ? want.current[i] : at.current[i] + (want.current[i] - at.current[i]) * k
     cab.doors[0].position.x = DOOR_SLIDE * at.current[0]
     cab.doors[1].position.x = -DOOR_SLIDE * at.current[1]
     cab.drawers[0].position.z = DRAWER_OUT * at.current[2]
     cab.drawers[1].position.z = DRAWER_OUT * at.current[3]
+    cab.home.homeEach(shut.current)
   })
   const click = (i: number) => (e: Parameters<NonNullable<ReturnType<typeof tipOver>['onPointerOver']>>[0] & { stopPropagation: () => void }) => {
     e.stopPropagation()
@@ -99,11 +118,12 @@ function CabinetFront({ cab, part }: { cab: ReturnType<typeof useCabinet>; part:
     <>
       {[...cab.doors, ...cab.drawers].map((o, i) => (
         <group key={i} onClick={click(i)}
-          onPointerOver={(e) => { if (getEdit().on) return; tipOver(CAB_SAYS[i].title, says(i)).onPointerOver(e) }}
-          onPointerOut={(e) => { if (getEdit().on) return; tipOver(CAB_SAYS[i].title, '').onPointerOut(e) }}>
+          onPointerOver={(e) => { if (getEdit().on) return; over.current = i; tipOver(CAB_SAYS[i].title, says(i)).onPointerOver(e) }}
+          onPointerOut={(e) => { if (over.current === i) over.current = -1; if (getEdit().on) return; tipOver(CAB_SAYS[i].title, '').onPointerOut(e) }}>
           <primitive object={o} />
         </group>
       ))}
+      <primitive object={cab.fronts} />
     </>
   )
 }

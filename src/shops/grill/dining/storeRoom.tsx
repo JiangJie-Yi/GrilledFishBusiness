@@ -195,7 +195,7 @@ const CORD_TOP = new THREE.Vector3(0.019, -0.001, 0.004), CORD_BEND = new THREE.
 const CORD_HANG = 0.2
 const PULL_TOP = rod(CORD_TOP, CORD_BEND, 0.0011)
 const PULL_CORD = new THREE.CylinderGeometry(0.0011, 0.0011, 1, 4, 1, true)
-const PULL_BEAD = new THREE.LatheGeometry([[0.0022, 0], [0.0066, -0.004], [0.0086, -0.011], [0.0076, -0.018], [0.0042, -0.022], [0.0016, -0.0235]].map(([r, y]) => new THREE.Vector2(r, y)), 8)
+const PULL_BEAD = new THREE.LatheGeometry([[0.0016, -0.0235], [0.0042, -0.022], [0.0076, -0.018], [0.0086, -0.011], [0.0066, -0.004], [0.0022, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 8)
 const PULL_HIT = new THREE.BoxGeometry(0.05, CORD_HANG + 0.05, 0.05)
 /** (item 1830) their ink lines, as anything a click works has: round the shade, and round the bead that's pulled */
 const SHADE_INK = inkTogether([new THREE.Mesh(LAMP_SHADE)], { width: 0.0016, weld: true })!

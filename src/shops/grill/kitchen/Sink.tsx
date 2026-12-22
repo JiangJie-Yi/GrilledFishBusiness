@@ -9,7 +9,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { inkModel } from '@/scene/render/inkHull'
+import { inkModel, inkTogether, sheetInkShape } from '@/scene/render/inkHull'
 import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Steam } from '@/scene/effects/Steam'
@@ -95,6 +95,9 @@ function dressSink(r: THREE.Object3D) {
     m.receiveShadow = true
   })
   inkModel(r, (m) => FINE.test(m.name), { width: 0.004, weld: true })
+  // (item 1830: the towel, an open sheet: its line round its edges)
+  const towel = r.getObjectByName('SinkTowel') as THREE.Mesh | undefined
+  if (towel?.isMesh) towel.add(inkTogether([new THREE.Mesh(sheetInkShape(towel.geometry))], { width: 0.004 })!)
 }
 
 const SINK_AT_V = new THREE.Vector3()
