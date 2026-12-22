@@ -2260,7 +2260,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1403) a box packed that's to be taken out of the kitchen now: its customer's waiting for it; or, rung in or ordered through an app, with someone at the
    * counter to keep it for them on the stand till they come */
   const boxDue = (o: TakeoutOrder) => o.ready && !o.taken && !boxClaimed.current.has(o.id) && (visitors.current.get(o.id)?.phase === 'wait' || ((o.by === 'call' || o.by === 'app') && bagsIn()))
-  const [visitorList, setVisitorList] = useState<{ id: number; rider: boolean; has: boolean }[]>([])
+  const [visitorList, setVisitorList] = useState<{ id: number; rider: boolean; has: boolean; cross: boolean }[]>([])
   const visitorObjs = useRef(new Map<number, THREE.Group>())
   // (dev, the probes: the takeaway's customers and riders, and their figures (item 1764: what those out in the rain have over them). Item
   // 1764's review: put up once as the bar's mounted and taken down as it goes, not put again at every redraw of it (here only: the dev
@@ -9144,7 +9144,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else hb.visible = mine
         }
       }
-      if (changed) setVisitorList([...visitors.current.values()].map((v) => ({ id: v.id, rider: v.rider, has: v.phase === 'out' && v.thankS > 0 })))
+      if (changed) setVisitorList([...visitors.current.values()].map((v) => ({ id: v.id, rider: v.rider, has: v.phase === 'out' && v.thankS > 0, cross: v.phase === 'out' && v.order.gone && !v.order.handed })))
       // (the bench: in to a free place on it and sat down; called to a stool, handed over where they sit; given up, out of the door)
       let benchChanged = false
       if (way) {
@@ -14808,7 +14808,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {/* (the shoes of those waiting on the bench, left on the genkan's stone at the step, toes out (item 203)) */}
       {people && given && <BenchShoes sitters={sitters} />}
       {/* takeaway customers and riders waiting in the genkan, and the boxes the servers carry out to them */}
-      {people && visitorList.map((v) => <TakeoutVisitor key={`takeout${v.id}`} id={v.id} rider={v.rider} has={v.has} clock={clock} calls={visitorOf(v.id)} objs={visitorObjs} />)}
+      {people && visitorList.map((v) => <TakeoutVisitor key={`takeout${v.id}`} id={v.id} rider={v.rider} has={v.has} cross={v.cross} clock={clock} calls={visitorOf(v.id)} objs={visitorObjs} />)}
       {/* (item 1781: what caught the eye of those reading the menu board at the door, in a thought bubble over them) */}
       {people && <BoardThoughts />}
       {/* (and one past the servers' for the second cook, out with a takeaway (item 1004): his place in the list is the one after theirs) */}
@@ -14897,7 +14897,8 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
  * the bag and their bow of thanks */
 type VisitorCalls = { fade: () => number; still: () => boolean; reach: () => number; reachAt: () => THREE.Vector3 | null; reachHand: (at: THREE.Vector3) => void; bow: () => number; nod: () => number
   gear: () => GearAt | null }
-const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, calls, objs }: { id: number; rider: boolean; has: boolean; clock: { current: number }
+// (item 1827: `cross`: given up waiting for it, off out of the door in a temper, as those at the bar walk out)
+const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, cross, clock, calls, objs }: { id: number; rider: boolean; has: boolean; cross: boolean; clock: { current: number }
   calls: VisitorCalls; objs: Held }) {
   // (item 1494: which of their hands to draw in said on it from the first, as the bench's)
   const ref = useCallback((o: THREE.Group | null) => { if (o) { o.userData.tuckL = o.userData.tuckR = 0; objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
@@ -14914,7 +14915,7 @@ const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, cal
       <BlobShadow r={0.17 * PEOPLE_SCALE} />
       <group scale={PEOPLE_SCALE}>
         <Suspense fallback={null}>
-          <FolkFigure id={id} eating={false} walking still={calls.still} clock={clock} fade={calls.fade} fit={FOLK_FIT} held={has ? bag : undefined} heldAt={bagAt}
+          <FolkFigure id={id} eating={false} walking still={calls.still} clock={clock} mood={cross ? 'mad' : null} fade={calls.fade} fit={FOLK_FIT} held={has ? bag : undefined} heldAt={bagAt}
             reach={calls.reach} reachAt={calls.reachAt} reachHand={calls.reachHand} bow={calls.bow} nod={calls.nod} phoneOften={rider} hat={hat} pack={pack}
             gear={calls.gear} gearScale={1 / (FOLK_FIT * size * PEOPLE_SCALE)} />
         </Suspense>
