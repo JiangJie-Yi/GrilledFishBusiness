@@ -403,7 +403,6 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** (item 1581) the most points meshIndoors goes over in a mesh (the room merge's looks, hundreds of thousands, are judged stretch by stretch
  * by scene/render/cellRuns instead) */
 const WHOLE_MAX = 65536
-const POINT = new THREE.Vector3()
 /** (item 1581) what meshIndoors found for each mesh: for its geometry, its matrixWorld then and the boxes then (`boxesSet`) */
 const WHOLE = new WeakMap<THREE.Mesh, { g: THREE.BufferGeometry; at: Float64Array; set: number; inside: boolean }>()
 /**
@@ -428,13 +427,16 @@ export function meshIndoors(m: THREE.Mesh, margin: number) {
   const pos = g.attributes.position as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined
   if (!pos || pos.count === 0 || pos.count > WHOLE_MAX || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh) return false
   if (!((pos as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (pos as THREE.InterleavedBufferAttribute).data.array : (pos as THREE.BufferAttribute).array)) return false
+  // (item 1833: its numbers taken straight out of their list, and the sums written out, not a vector and two calls a point: a tenth of a second
+  // of the shop's first frame)
+  const list = (pos as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute || pos.itemSize !== 3 || pos.normalized ? null : (pos as THREE.BufferAttribute).array
   for (let i = 0; i < BOXES && !c.inside; i++) {
     const e = MATS[i]
     if (!e || e[15] <= 0 || SHADE_ONLY[i]) continue
     let all = true
-    for (let k = 0; k < pos.count && all; k++) {
-      POINT.fromBufferAttribute(pos, k).applyMatrix4(m.matrixWorld)
-      const x = POINT.x, y = POINT.y, z = POINT.z
+    for (let k = 0, j = 0; k < pos.count && all; k++, j += 3) {
+      const a = list ? list[j] : pos.getX(k), b = list ? list[j + 1] : pos.getY(k), d = list ? list[j + 2] : pos.getZ(k)
+      const x = w[0] * a + w[4] * b + w[8] * d + w[12], y = w[1] * a + w[5] * b + w[9] * d + w[13], z = w[2] * a + w[6] * b + w[10] * d + w[14]
       all = Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) + margin <= e[3] && Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) + margin <= e[7]
         && Math.abs(e[2] * x + e[6] * y + e[10] * z + e[14]) + margin <= e[11]
     }
