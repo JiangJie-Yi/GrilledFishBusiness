@@ -14,19 +14,20 @@ export const UNSEEN_MS = 20000
 /** whether it's on the screen, its last frame drawn at `drawnAt` (both performance.now()'s) */
 export const seenNow = (now: number, drawnAt: number) => now - drawnAt < UNSEEN_MS
 
-/** a beat with everyone gone before the day's sheet comes up (ms); and the longest it waits for those on their way out: put away, by the wall's clock (ms) or the
- * game's minutes, whichever's first; on the screen, the game's minutes with no customer in and nobody at anything any more (only someone stuck takes it) */
-export const OVER_BEAT_MS = 1500, UNSEEN_OUT_MS = 40000, UNSEEN_OUT_MIN = 45, SEEN_OUT_MIN = 60
+/** a beat with everyone gone before the day's sheet comes up: on the screen the game's minutes, put away ms (of the wall's clock at x3 it was three times as long a wait over an empty shop); and
+ * the longest it waits for those on their way out: put away, by the wall's clock (ms) or the game's minutes, whichever's first; on the screen, the game's minutes with no customer in and nobody
+ * at anything any more (only someone stuck takes it) */
+export const OVER_BEAT_MIN = 1.5, OVER_BEAT_MS = 1500, UNSEEN_OUT_MS = 40000, UNSEEN_OUT_MIN = 45, SEEN_OUT_MIN = 60
 /** and on the screen, whatever's on, the game's minutes past closing further than any night goes: the last customer seen out at the latest (SEEN_MOST), and a worn-out
  * server on their own to close up after them, at half pace (at SEEN_MOST itself, one still at the sink with the last pairs was gone from it as the sheet came up) */
 export const SHUT_MOST = SEEN_MOST + 180
 /**
- * Whether the night's over and the day's sheet comes up: nobody left in sight for a beat (`bare`, ms: no staff on their way out, and on the screen no customer
+ * Whether the night's over and the day's sheet comes up: nobody left in sight for a beat (`bare`, ms, `bareMin` the game's minutes: no staff on their way out, and on the screen no customer
  * either); or it's been put away (`away` ms, `awayMin` the game's minutes) as long as those on their way out were ever given; or on the screen, those going have
  * been at it `since` of the game's minutes (from when the last of them was done with what they were at), or it's `late` past closing, further than any night goes
  */
-export function nightOver({ bare, seen, since, away, awayMin, late }: { bare: number; seen: boolean; since: number; away: number; awayMin: number; late: number }) {
-  if (bare > OVER_BEAT_MS) return true
+export function nightOver({ bare, bareMin, seen, since, away, awayMin, late }: { bare: number; bareMin: number; seen: boolean; since: number; away: number; awayMin: number; late: number }) {
+  if (seen ? bareMin >= OVER_BEAT_MIN : bare > OVER_BEAT_MS) return true
   return seen ? since >= SEEN_OUT_MIN || late >= SHUT_MOST : away > UNSEEN_OUT_MS || awayMin >= UNSEEN_OUT_MIN
 }
 
@@ -91,6 +92,8 @@ export type RoundNow = { ready: number; soon: number; toCome: number }
 export type BarNow = Record<Round, RoundNow>
 const none = (): RoundNow => ({ ready: 0, soon: 0, toCome: 0 })
 export const newBarNow = (): BarNow => ({ plates: none(), sets: none(), stools: none(), sweep: none(), papers: none() })
+/** one for each of the counters */
+export const newBarNows = (counters: number): BarNow[] => Array.from({ length: counters }, newBarNow)
 /** a place at the bar as those rounds see it: `kept`, someone's there yet (sat, at the toilet, just up from their stool), `eating`, or waiting on their food; `left`, what the last of them left
  * on it still there, `free`, to be taken up now, `clearing`, a server at it or their tray down by it; its pair, rest or soy dish on it (`things`, `dish` the dish), something in the basket by it
  * (`basket`, at the first of the two that share one), its paper down; its stool left out or turned; its stretch of the aisle swept, and mopped; the round another of the floor's on it for (`on`) */
@@ -116,53 +119,99 @@ export function readyFor(at: readonly PlaceNow[], s: number, from: number, to: n
 }
 /** whether a round's still wanted at a place, now or later on */
 const wantedAt = (p: PlaceNow, r: Round) => r === 'plates' ? p.kept || (p.left && !p.clearing) : r === 'sets' ? p.things || p.basket : r === 'stools' ? p.kept || p.stool : r === 'sweep' ? !p.swept : p.paper
-/** how the bar stands for each round, `perCounter` how many places each counter has (numbered on from one to the next); `out` filled in. What another's at a place for isn't counted there; the
- * settings and the stools are gone on with from one place to the next by whoever's on one of them */
-export function tally(at: readonly PlaceNow[], perCounter: readonly number[], out: BarNow): BarNow {
+/** how each counter stands for each round, `perCounter` how many places each has (numbered on from one to the next); `out`, one for each, filled in. What another's at a place for isn't counted
+ * there; the settings and the stools are gone on with from one place to the next, round the corner too, by whoever's on one of them */
+export function tally(at: readonly PlaceNow[], perCounter: readonly number[], out: readonly BarNow[]): readonly BarNow[] {
   let setting = false, pushing = false
   for (const p of at) { if (p.on === 'sets') setting = true; else if (p.on === 'stools') pushing = true }
-  for (const r of ROUNDS) out[r].ready = out[r].soon = out[r].toCome = 0
   let from = 0
-  for (const n of perCounter) {
-    const to = Math.min(at.length, from + n)
+  for (let c = 0; c < perCounter.length; c++) {
+    const to = Math.min(at.length, from + perCounter[c]), b = out[c]
+    for (const r of ROUNDS) b[r].ready = b[r].soon = b[r].toCome = 0
     for (let s = from; s < to; s++) {
       const p = at[s], full = p.left || p.clearing, taking = full && (p.clearing || p.on === 'plates')
       for (const r of ROUNDS) {
-        if (readyFor(at, s, from, to, r)) { out[r].ready++; continue }
+        if (readyFor(at, s, from, to, r)) { b[r].ready++; continue }
         if (p.on === r || !wantedAt(p, r)) continue
         const soon = !p.kept && (r === 'sets' ? taking : r === 'sweep' ? (!full || taking) && (!p.stool || pushing) && !sweepOff(at, s, from, to) : r === 'papers' && (!full || taking) && (!p.dish || setting))
-        if (soon) out[r].soon++; else out[r].toCome++
+        if (soon) b[r].soon++; else b[r].toCome++
       }
     }
     from = to
   }
   return out
 }
-/** a round's set off on with this many places ready for it, or once the first of them's waited this long (the game's minutes), or with no more to come but what's being seen to now: the way out
- * and back, and the sink or the stock room at the end of it, take as long for one place as for eight. The settings, washed and put away, and the sweep, its broom fetched, wait for half the bar */
-export const ROUND_LEAST: Readonly<Record<Round, number>> = { plates: 3, sets: 4, stools: 3, sweep: 4, papers: 3 }
-export const ROUND_WAIT: Readonly<Record<Round, number>> = { plates: 12, sets: Infinity, stools: 12, sweep: Infinity, papers: 12 }
-export const roundDue = (r: Round, { ready, toCome }: RoundNow, waited: number) => ready > 0 && (toCome <= 0 || ready >= ROUND_LEAST[r] || waited >= ROUND_WAIT[r])
-/** since when (the game's minute) there's been a place ready for each */
-export type RoundSince = Partial<Record<Round, number>>
-/** the round to set off on now, of those they `can` (the first due); `since` kept up as it's asked; null, none yet */
-export function nextRound(bar: BarNow, since: RoundSince, now: number, can: (r: Round) => boolean): Round | null {
-  let go: Round | null = null
-  for (const r of ROUNDS) {
-    const b = bar[r]
-    if (b.ready <= 0) { since[r] = undefined; continue }
-    const from = (since[r] ??= now)
-    if (!go && roundDue(r, b, now - from) && can(r)) go = r
+/** done at a place with no other of its counter's (`from` to `to`) ready for round `r`: whether one will be in a moment, someone at what goes before it there now (its plates being taken up; its
+ * setting, for its paper). Any less near, they're better off at something else meanwhile */
+export function comesUp(at: readonly PlaceNow[], from: number, to: number, r: Round) {
+  for (let s = from; s < to; s++) {
+    const p = at[s], clearing = !p.kept && (p.clearing || p.on === 'plates')
+    if (r === 'sets' ? clearing && (p.things || p.basket) : r === 'papers' && p.paper && (p.on === 'sets' || (clearing && !p.dish))) return true
   }
-  return go
+  return false
+}
+/** a round's set off on at a counter with this many places there ready for it, or once the first of them's waited this long (the game's minutes), or with no more to come there but what's being
+ * seen to now: the way out and back, and the sink or the stock room at the end of it, take as long for one place as for four, and longest for the settings, washed and put away, and the sweep,
+ * its broom fetched. Not longer than that: the last of the bar's done the sooner after the last customer with the rest of it behind them (waited for half the bar, 12 minutes at the least, the
+ * whole of it was still to do then: the day's sheet at 07:23) */
+export const ROUND_LEAST: Readonly<Record<Round, number>> = { plates: 2, sets: 3, stools: 2, sweep: 3, papers: 2 }
+export const ROUND_WAIT: Readonly<Record<Round, number>> = { plates: 4, sets: 8, stools: 4, sweep: 8, papers: 5 }
+export const roundDue = (r: Round, { ready, toCome }: RoundNow, waited: number) => ready > 0 && (toCome <= 0 || ready >= ROUND_LEAST[r] || waited >= ROUND_WAIT[r])
+/** since when (the game's minute) there's been a place ready for each, at a counter */
+export type RoundSince = Partial<Record<Round, number>>
+/** the round to set off on now and at which counter: of those due and they `can`, the first of ROUNDS, at the counter they're by (`near`) before another; `since`, a counter's each, kept up as
+ * it's asked; null, none yet */
+export function nextRound(bars: readonly BarNow[], since: readonly RoundSince[], now: number, near: number, can: (r: Round, c: number) => boolean): { r: Round; c: number } | null {
+  for (let c = 0; c < bars.length; c++) for (const r of ROUNDS) { if (bars[c][r].ready <= 0) since[c][r] = undefined; else since[c][r] ??= now }
+  for (const r of ROUNDS) for (let k = 0; k < bars.length; k++) {
+    const c = k === 0 ? near : k <= near ? k - 1 : k
+    if (roundDue(r, bars[c][r], now - (since[c][r] ?? now)) && can(r, c)) return { r, c }
+  }
+  return null
 }
 /** whether there's anything of it left for someone to stay for, of the rounds they `could` take on: to do now, or as soon as another's done with what goes before it. What never comes to be
  * ready keeps nobody in */
-export const barLeft = (bar: BarNow, could: (r: Round) => boolean) => ROUNDS.some((r) => bar[r].ready + bar[r].soon > 0 && could(r))
+export const barLeft = (bars: readonly BarNow[], could: (r: Round, c: number) => boolean) => bars.some((b, c) => ROUNDS.some((r) => b[r].ready + b[r].soon > 0 && could(r, c)))
+
+/**
+ * The closing up goes one way round the bar: in by the gate at the far end, along the side counter from it to the corner where the aisles meet, along the first counter from there, and out by the
+ * gate by the till. The first counter's aisle is one body wide by the benches: coming and going along it as each had something to do there, they stood waiting for one another a quarter of an hour
+ * at a time. Each place's turn on that way (0, the first), by its counter and how far it is from its own counter's gate
+ */
+export function loopTurns(places: readonly { counter: number; toGate: number }[]): number[] {
+  const order = places.map((_, s) => s).sort((a, b) => {
+    const p = places[a], q = places[b]
+    return p.counter !== q.counter ? q.counter - p.counter : p.counter === 0 ? q.toGate - p.toGate : p.toGate - q.toGate
+  })
+  const turns = new Array<number>(places.length).fill(0)
+  order.forEach((s, k) => { turns[s] = k })
+  return turns
+}
+/** whether one at the place of turn `from` along the first counter (-1: still to come in, by the corner) may go to the one of turn `turn`, the `others` at theirs there or on their way to them: on
+ * from where they are, behind those ahead of them, nobody gone past; as they like with none there */
+export const oneWay = (turn: number, from: number, others: readonly number[]) => others.length === 0 || (turn > from && others.every((o) => o < from || o > turn))
+/** the next place at counter `c` that's `ok` for someone at place `from` (-1, or one at another counter: just come to it): the first one on along the way round (`turns`), else the nearest behind
+ * them; just come to it the wrong way round (`back`), the last of it first; -1 none */
+export function nextPlace(turns: readonly number[], counterOf: readonly number[], c: number, from: number, ok: (s: number) => boolean, back = false): number {
+  const at = from >= 0 && counterOf[from] === c ? turns[from] : back ? Infinity : -1
+  let best = -1, least = Infinity
+  for (let s = 0; s < turns.length; s++) {
+    if (counterOf[s] !== c) continue
+    const d = turns[s] > at ? turns[s] - Math.max(at, 0) : 1000 - turns[s]
+    if (d < least && ok(s)) { least = d; best = s }
+  }
+  return best
+}
 
 /** whether one of the floor's servers may set off on a round of it (`others`, how many of the rest are on one; `hands`, how many servers there are): with anyone still to be served, a diner
  * or a takeaway, one of them's kept for that */
 export const mayWindUp = (toServe: boolean, others: number, hands: number) => !toServe || others + 1 < hands
+/** whether the third cook lends a hand with it: from the last orders on, with nothing of their own to see to (`owed`: a dish of theirs to make or at its station, the fire calling); once the shop's
+ * left only one `out` at it already, on to its end */
+export const cookHelps = ({ winds, leaving, out, owed }: { winds: boolean; leaving: boolean; out: boolean; owed: boolean }) => (leaving ? out : winds && !owed)
+/** whether a server who's just served someone takes up the plates they go by on the way back (item 53): closing up, not with something else done and `waiting` to be carried out. The last customer's
+ * dish waited 24 minutes at the plating place, the one server clearing on the way back and the other out with bowls */
+export const clearsOnTheWay = (winds: boolean, waiting: boolean) => !winds || !waiting
 
 type Owed = Partial<Pick<TakeoutOrder, 'ready' | 'handed' | 'gone' | 'over' | 'sorry'>>
 const going = (o: Owed) => !o.handed && !o.gone && !o.over && !o.sorry
@@ -206,6 +255,8 @@ export const MOP_WALK = 0.18, MOP_END_S = 1.2
 export const SIP_BY_MIN = 35
 export const sipsBeforeHome = (late: number) => late >= 0 && late < SIP_BY_MIN
 
-/** the night's bag out to the dumpster: the stock keeper sets off with it once the shop's shut, nobody's sat at the bar and the last of their plates have been scraped into the bin; at the
- * latest as the staff go home. (With the shop empty first and everything else done, he was an hour and a quarter at it after the last customer) */
-export const bagGoesOut = ({ closing, leaving, sat, scraps }: { closing: boolean; leaving: boolean; sat: number; scraps: number }) => leaving || (closing && sat === 0 && scraps === 0)
+/** the night's bag out to the dumpster: the stock keeper sets off for it once the shop's shut and nobody's eating any more, at the latest as the staff go home; at the bins he waits for the last of
+ * their plates to be scraped into it (`sat`, places somebody's at yet; `scraps`, plates not in the sink yet), not with the shop left. It's a quarter of an hour's walk round to them from the stock
+ * room, and half of one out to the front with it: with everything else done first, he was an hour and a quarter at it after the last customer */
+export const bagGoesOut = ({ closing, leaving, eating }: { closing: boolean; leaving: boolean; eating: number }) => leaving || (closing && eating === 0)
+export const bagWaits = ({ leaving, sat, scraps }: { leaving: boolean; sat: number; scraps: number }) => !leaving && (sat > 0 || scraps > 0)

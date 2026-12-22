@@ -16,7 +16,7 @@ import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { mergedAway } from '@/scene/render/worldMerge'
 import { STORE_PASS, BASKETS, askedLeft, atSinkBins, DRINK_ASK, sinkBinsBusy } from '@/shops/grill/bar'
 import { binAtClose, CLOSE_BIN_HOLD_MIN, CLOSE_BIN_WAIT_MIN } from '@/game/service/closeUp'
-import { bagGoesOut } from '@/game/service/closing'
+import { CLOSE_PACE, bagGoesOut, bagWaits } from '@/game/service/closing'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
@@ -1797,10 +1797,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // and 200 s, four and nearly seven of the shop's hours at ×2))
       // (item 1469: and as his shift ends under the auto-run (`who.off`: game/staff/shifts' autoWants), a bag out of the bins as he goes, as at
       // the closing: the rest of the night without him)
-      // (item 1842: with the shop shut, as soon as nobody's sat at the bar any more and the last of their plates are in the sink, what was left on them in the bin (closing's
-      // bagGoesOut): once the shop was empty and all of the bar done, he was an hour and a quarter at it after the last customer, the rest of them gone home. Not at closing itself: what the last
+      // (item 1842: with the shop shut, as soon as nobody's eating at the bar any more (closing's bagGoesOut), and a step short of the bins he waits for what's left on the last plates (below):
+      // once the shop was empty and all of the bar done, he was an hour and a quarter at it after the last customer, the rest of them gone home. Not out with it before they're in: what the last
       // tables leave would lie in the food bin till the next night (item 1553))
-      const goes = bagGoesOut({ closing: SHOP.closing && WINDING.on, leaving: SHOP.leaving || !!who.off, sat: WINDING.sat, scraps: WINDING.scraps })
+      const goes = bagGoesOut({ closing: SHOP.closing && WINDING.on, leaving: SHOP.leaving || !!who.off, eating: WINDING.eating })
       const cb = closeBin.current, now = performance.now(), mins = minutesNow()
       if (!goes) cb.from = -1
       else {
@@ -1833,8 +1833,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     }
     /** along his way, out or back (back: the same way, walked from its end) */
     const walk = () => {
-      // (item 1842: out with the night's bag at his own pace, as on his way home, not worn into the shift)
-      s.d = Math.min(s.len, s.d + (s.closing ? dtWalk : dt) * 1.0)
+      // (item 1842: out with the night's bag at his own pace, as on his way home, not worn into the shift; and as briskly as the rest of the closing up (CLOSE_PACE))
+      s.d = Math.min(s.len, s.d + (s.closing ? dtWalk * CLOSE_PACE : dt))
       const back = s.phase === 'back'
       const { p, dir } = alongPath(s.path, back ? s.len - s.d : s.d)
       // (item 1462: those stepping aside for him see him on round its corners)
@@ -2083,7 +2083,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // (item 1792: and to its paper cups, a little short of where the customers come to it from; item 1808: turned to where he'll stand, not as
       // he'll stand there: before the fridge's door, the sleeve in his hands was 16 cm into it)
       const toCups = (c?.kind === 'cups' || c?.kind === 'cupBin') && s.len - s.d <= cupRun.current.last + CUP_HOLD_BACK && WATER_JUG.guests > 0
-      if (toBins && sinkBinsBusy('stock')) { /* waiting a step short of them */ }
+      // (item 1842: and at the closing, there till the last plates' scraps are in them (closing's bagWaits))
+      const forScraps = toBins && s.leg === 0 && s.closing && WINDING.on && bagWaits({ leaving: SHOP.leaving || !!who.off, sat: WINDING.sat, scraps: WINDING.scraps })
+      if (forScraps || (toBins && sinkBinsBusy('stock'))) { /* waiting a step short of them */ }
       else if (toJug) { s.yaw = jug.current.yaw; waits = true }
       else if (toCups) { const at = cupRun.current.stand; s.yaw = Math.atan2(at.x - s.pos.x, at.z - s.pos.z); waits = true }
       else {

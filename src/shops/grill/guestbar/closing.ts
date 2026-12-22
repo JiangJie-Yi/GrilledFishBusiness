@@ -2,6 +2,7 @@
  * (Item 1842) The closing up shared out between those still in, as the 3D's servers go about it (GuestBar3D): which of what they're at is part of it, and of which of its rounds along the
  * bar (game/service/closing); and what the stock keeper goes by for the night's bag (stocker).
  */
+import type { Vector3 } from 'three'
 import { keep } from '@/game/system/hotKeep'
 import type { Round } from '@/game/service/closing'
 
@@ -15,10 +16,26 @@ const AT_PLACE = new Map<string, Round>([['closeGo', 'papers'], ['closeTake', 'p
 /** the round someone's at a place for, or on their way there for (`fetching`: the broom first); null, none of them */
 export const roundOf = (phase: string, fetching: boolean): Round | null => (fetching ? 'sweep' : AT_PLACE.get(phase) ?? null)
 
+/** someone of the floor done with something out on it, on to what's next from there: the way from where they stand out to the aisle (`lead`), whose counter's it is (`c`), the place they're at
+ * (`s`, -1 none: come out of the stock room); whether their tray's in their hands (for the plates or the settings; without it, the rest) */
+export type OnFloor = { lead: Vector3[]; c: number; s: number; tray: boolean }
+
 /** done at a place with the next one's only being cleared just now, how long they stand by for it there (seconds at their pace) before they go back */
 export const FOLLOW_MOST = 8
+
+/** at a place along the bar for it, or on their way there: whoever else comes along the first counter's aisle meanwhile keeps behind them (closing's oneWay) */
+export const AT_BAR: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bowlSet', 'sakeGo', 'sakeSet', 'toAgain', 'againUp', 'clearGo', 'clearTake', 'askGo', 'askAt',
+  'chGo', 'chTake', 'stoolGo', 'stoolPush', 'closeGo', 'closeTake', 'tidyGo', 'tidy', 'mopTidyGo', 'mopTidy'])
+/** serving someone, or on the way back from it: free for the next one in a moment, not somewhere along the closing up (closing's mayWindUp keeps one free for that) */
+export const SERVING: ReadonlySet<string> = new Set(['idle', 'toWait', 'fetch', 'pickup', 'go', 'set', 'back', 'toBox', 'boxTake', 'toTill', 'hand', 'toStand', 'standPut', 'toSakePass', 'sakePour', 'sakeUp',
+  'sakeGo', 'sakeSet', 'toBowlPass', 'bowlUp', 'toRiceFill', 'bowlRice', 'toSoupFill', 'bowlSoup', 'bowlGo', 'bowlSet', 'toBowlWith', 'bowlWith', 'toAgain', 'againUp', 'againBack'])
+/** on their way to the sink with what they've cleared: the one place to stand at it taken, they wait for it this long behind whoever has it (their pace's seconds), not in it on top of them */
+export const TO_SINK: ReadonlySet<string> = new Set(['clearBack', 'chSinkGo', 'clothSinkGo']), SINK_QUEUE = 20
+/** going home with the shop left: how long after they're done they set off (their pace's seconds; the crew who went before them each in their own time), and how briskly */
+export const OFF_AFTER = 0.3, OFF_STEP = 1.6
 /** out of the stock room along its lane to somewhere on the floor: whoever has the lane lets go of it once they're past the aisle before its doorway */
 export const OFF_LANE: ReadonlySet<string> = new Set(['sweepGo', 'tidyGo', 'mopGo', 'mopTidyGo', 'back', 'strayGo', 'prepGo', 'stoolGo', 'closeGo'])
 
-/** the floor winding the bar up, each frame: whether it is; how many places somebody's at yet; how many plates left there aren't in the bins and the sink yet */
-export const WINDING = keep(import.meta.hot, 'WINDING', { on: false, at: 0, sat: 0, scraps: 0 })
+/** the floor winding the bar up, each frame: whether it is; how many places somebody's at yet, and how many of them are eating or waiting on their food; how many plates left there aren't in
+ * the bins and the sink yet */
+export const WINDING = keep(import.meta.hot, 'WINDING', { on: false, at: 0, sat: 0, eating: 0, scraps: 0 })
