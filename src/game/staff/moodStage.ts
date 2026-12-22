@@ -17,9 +17,10 @@ const RANK: Readonly<Record<Weight, number>> = { small: 0, event: 1, lost: 2, su
 /** (`s` more than one: they're drawn more than once, one of the figures to be seen at a time (the owner at his fire and out on a job of the floor's, a cook
  * helping out there): all of them at it, they're one) */
 type On = { who: string | number; s: ActState[]; weight: Weight }
-/** who's at it, and when the last of them began (s), and at what */
-export type Stage = { on: On[]; at: number; mood: ActMood | null }
-export const newStage = (): Stage => ({ on: [], at: -Infinity, mood: null })
+/** who's at it; when the last of them began (s), at what, and how long none of the small things is begun after it (s) */
+export type Stage = { on: On[]; at: number; mood: ActMood | null; gap: number }
+export const newStage = (): Stage => ({ on: [], at: -Infinity, mood: null, gap: 0 })
+const frac = (x: number) => x - Math.floor(x)
 
 /** how many are at it besides `who`. Whoever's done is off it; one gone from the shop half way through theirs, once it would have been over */
 export function atIt(st: Stage, who: string | number, now: number): number {
@@ -53,7 +54,7 @@ export const together = (st: Stage, mood: ActMood, now: number) => st.mood === m
 export function mayAct(st: Stage, who: string | number, mood: ActMood, weight: Weight, now: number, came = now): boolean {
   if (weight === 'sure') return true
   const n = atIt(st, who, now)
-  if (weight === 'small') return n < STAGE.small && (now - st.at >= STAGE.gap || (together(st, mood, now) && came > st.at - STAGE.together))
+  if (weight === 'small') return n < STAGE.small && (now - st.at >= st.gap || (together(st, mood, now) && came > st.at - STAGE.together))
   return n < STAGE.most || (weight === 'lost' && !!least(st, who, weight))
 }
 
@@ -78,4 +79,5 @@ export function began(st: Stage, who: string | number, weight: Weight, s: ActSta
   else { if (!mine.s.includes(s)) mine.s.push(s); mine.weight = weight }
   st.at = now
   st.mood = s.mood
+  st.gap = STAGE.gap[0] + (STAGE.gap[1] - STAGE.gap[0]) * frac(Math.sin(now * 12.9898) * 43758.5453)
 }

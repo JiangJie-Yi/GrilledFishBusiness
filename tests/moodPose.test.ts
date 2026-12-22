@@ -281,12 +281,9 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
     const c = play(5520, 12, [...[0, 0.2, 0.4].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1, 'sorrow', 'event') })), { a: newActor(9), say: from(2, 3.6, 'joy', 'event') }])
     expect(c.most).toBe(STAGE.most); expect(c.begun[3].length).toBe(1); expect(c.begun[3][0]).toBeGreaterThan(3)
   })
-  it('two served at once cheer together; two who\'ve each been waiting their turn to grumble don\'t: one, and the other a while after', () => {
+  it('two served at once cheer together', () => {
     const served = play(5550, 8, [0, 0.1, 0.2].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1.2, 'joy', 'small') })))
     expect(served.begun.filter((b) => b.length).length).toBe(2)
-    const c = play(5600, 14, [{ a: newActor(1), say: from(0, 0.5, 'surprise', 'event') }, { a: newActor(2), say: from(1, 13, 'anger', 'small') }, { a: newActor(3), say: from(2.5, 11.5, 'anger', 'small') }])
-    const [x, y] = [c.begun[1][0], c.begun[2][0]]
-    expect(Math.min(x, y)).toBeGreaterThan(STAGE.gap - 0.1); expect(Math.abs(x - y)).toBeGreaterThan(STAGE.gap - 0.1)
   })
   it('a fourth walking out only just after the third: his turn as the first of them\'s done, not his face alone', () => {
     const c = play(5620, 14, [0, 1, 2, 2.5].map((s, i) => ({ a: newActor(i * 2.3 + 1), say: leaves(s) })))
@@ -389,9 +386,14 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
       expect(floor.on).toBe(true); expect(floor.s.at).toBe(at)
     }
   })
+  it('two who\'ve each been waiting their turn to grumble don\'t together: one, and the other a while after', () => {
+    const c = play(5920, 34, [{ a: newActor(1), say: from(0, 0.5, 'surprise', 'event') }, { a: newActor(2), say: from(1, 33, 'anger', 'small') }, { a: newActor(3), say: from(2.5, 31.5, 'anger', 'small') }])
+    const [x, y] = [c.begun[1][0], c.begun[2][0]]
+    expect(Math.min(x, y)).toBeGreaterThan(STAGE.gap[0] - 0.1); expect(Math.abs(x - y)).toBeGreaterThan(STAGE.gap[0] - 0.1)
+  })
   it('waiting for room for his cheer as he goes over from one to the other: he has it all the same, once there\'s room', () => {
     const fire = his(4.2, false), floor = his(4.2, true), glad = from(1, 5, 'joy', 'event')
-    const c = play(5890, 12, [
+    const c = play(5960, 12, [
       { a: fire, say: (t) => { fire.hid = t >= 1.6; return glad(t) } }, { a: floor, say: (t) => { floor.hid = t < 1.6; return glad(t) } },
       ...[0, 0.1, 0.2].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1, 'sorrow' as ActMood, 'event' as Weight) })),
     ])

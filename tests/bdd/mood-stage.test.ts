@@ -33,17 +33,26 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
     then('不演', (w) => { expect(w.fourth).toBe(false); expect(w.s.n(10.5)).toBe(3) })
     and('驚訝的那位最早演完，之後就輪得到', (w) => { const done = 10.1 + actS(w.s.of.get('cook')) + 0.01; expect(w.s.go(8, 'sorrow', 'event', done)).toBe(true); expect(w.s.n(done)).toBe(3) })
   })
-  scenario(`小事（菜來了、覺得好吃、等得不耐煩）一次一個，隔 ${STAGE.gap} 秒；一起上菜的兩位一起歡呼`, ({ given, then, and }) => {
+  scenario(`小事（菜來了、覺得好吃、等得不耐煩）一次一個，隔 ${STAGE.gap[0]}～${STAGE.gap[1]} 秒；一起上菜的兩位一起歡呼`, ({ given, then, and }) => {
     given('兩位客人同一刻拿到菜', (w) => { w.s = shop(); expect(w.s.go(1, 'joy', 'small', 20)).toBe(true); expect(w.s.go(2, 'joy', 'small', 20.3)).toBe(true) })
     then('第三位只笑一下：同時演小事的最多兩位', (w) => { expect(w.s.go(3, 'joy', 'small', 20.4)).toBe(false) })
-    and(`再來的，要等上一個開始 ${STAGE.gap} 秒以後`, (w) => { expect(w.s.go(3, 'joy', 'small', 20.3 + STAGE.gap - 0.1)).toBe(false); expect(w.s.go(3, 'joy', 'small', 20.3 + STAGE.gap + 0.1)).toBe(true) })
-    and('大事剛發生，小事也等一下', () => { const s = shop(); s.go('cook', 'surprise', 'event', 30); expect(s.go(1, 'joy', 'small', 30.3)).toBe(false); expect(s.go(1, 'joy', 'small', 30 + STAGE.gap)).toBe(true) })
+    and(`再來的，要等上一個開始 ${STAGE.gap[0]} 秒以後，最久 ${STAGE.gap[1]} 秒`, (w) => { expect(w.s.go(3, 'joy', 'small', 20.3 + STAGE.gap[0] - 0.1)).toBe(false); expect(w.s.go(3, 'joy', 'small', 20.3 + STAGE.gap[1] + 0.1)).toBe(true) })
+    and('大事剛發生，小事也等一下', () => { const s = shop(); s.go('cook', 'surprise', 'event', 30); expect(s.go(1, 'joy', 'small', 30.3)).toBe(false); expect(s.go(1, 'joy', 'small', 30 + STAGE.gap[1])).toBe(true) })
     and('各自等了一陣子的兩位，不算一起：一位演，另一位再等', () => {
-      const s = shop(); s.go('cook', 'surprise', 'event', 30); expect(s.go(1, 'anger', 'small', 35)).toBe(true)
-      expect(mayAct(s.st, 2, 'anger', 'small', 35.1, 32)).toBe(false); expect(mayAct(s.st, 2, 'anger', 'small', 35.1, 34.9)).toBe(true)
+      const s = shop(), t = 30 + STAGE.gap[1]; s.go('cook', 'surprise', 'event', 30); expect(s.go(1, 'anger', 'small', t)).toBe(true)
+      expect(mayAct(s.st, 2, 'anger', 'small', t + 0.1, t - 3)).toBe(false); expect(mayAct(s.st, 2, 'anger', 'small', t + 0.1, t - 0.1)).toBe(true)
     })
     and('同一刻、心情不一樣的不算一起', () => { const s = shop(); s.go(1, 'joy', 'small', 30); expect(s.go(2, 'anger', 'small', 30.3)).toBe(false) })
     and('小事不擋大事：小事演到一半，有人嚇到照樣演', () => { const s = shop(); s.go(1, 'joy', 'small', 30); expect(s.go('cook', 'surprise', 'event', 30.5)).toBe(true) })
+  })
+  scenario('滿座的晚上，隨時都有人剛拿到菜：一個接一個的間隔有長有短，不會像節拍器', ({ given, when, then, and }) => {
+    given('一直有人等著歡呼', (w) => { w.s = shop(); w.at = [] as number[] })
+    when('照規則演十分鐘', (w) => { for (let t = 100; t < 700; t += 0.1) if (w.s.n(t) === 0 && w.s.go(Math.round(t * 10) % 17, 'joy', 'small', t)) w.at.push(t) })
+    then(`每一次都隔 ${STAGE.gap[0]}～${STAGE.gap[1]} 秒`, (w) => {
+      w.gaps = w.at.slice(1).map((t: number, i: number) => t - w.at[i])
+      expect(w.gaps.length).toBeGreaterThan(35); expect(Math.min(...w.gaps)).toBeGreaterThan(STAGE.gap[0] - 0.01); expect(Math.max(...w.gaps)).toBeLessThan(STAGE.gap[1] + 0.21)
+    })
+    and('長的短的都有', (w) => { expect(Math.max(...w.gaps) - Math.min(...w.gaps)).toBeGreaterThan((STAGE.gap[1] - STAGE.gap[0]) * 0.7) })
   })
   scenario('要緊的（客人氣到走人、老闆罵人、收銀機拿錢）馬上演；演小事的那一位先收，還是三個人', ({ given, when, then, and }) => {
     given('三個人在演，其中一位客人只是菜來了', (w) => {
@@ -121,6 +130,6 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
     })
     then('正在演的任何時刻都不超過三個', (w) => { expect(w.sure).toBeGreaterThan(30); expect(w.lost).toBeGreaterThan(200); expect(w.held).toBe(STAGE.most) })
     and('讓位的人一兩秒就收回來，看得到第四個人的時間不到百分之六', (w) => { expect(w.most).toBeLessThanOrEqual(STAGE.most + 2); expect(w.over / w.ticks).toBeLessThan(0.06) })
-    and('一直有人在等著演，也不會停下來沒人演', (w) => { expect(w.begun.length).toBeGreaterThan(3600 / STAGE.gap * 0.8) })
+    and('一直有人在等著演，也不會停下來沒人演', (w) => { expect(w.begun.length).toBeGreaterThan(3600 / STAGE.gap[1] * 0.8) })
   })
 })
