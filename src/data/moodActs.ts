@@ -169,18 +169,19 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     again: 2,
     round: 1,
   },
-  // (a flinch; gone pale, hopping on the spot, one arm up and the other, the head from side to side)
+  // (a flinch; gone pale, hopping on the spot, one arm up and the other, the head from side to side; the hands out at their sides, hardly before
+  // them: a cook's went 3 cm into the pots at his station)
   panic: {
     in: [
       { t: 0.1, sq: -0.17, lean: -0.05, nod: 0.14, ...both(-0.02, 0.06, 0.05), face: 'blink' },
-      { t: 0.18, sq: 0.22, up: 0.12, lean: -0.05, nod: -0.44, ...both(0.13, 0.5, 0.06), tint: 1, e: 'snap', face: 'panic' },
-      { t: 0.3, sq: -0.09, sway: 0.08, nod: -0.36, shake: 0.36, rx: 0.13, ry: 0.58, rz: 0.06, lx: 0.12, ly: 0.18, lz: 0.08, tint: 1, e: 'fall' },
+      { t: 0.18, sq: 0.22, up: 0.12, lean: -0.05, nod: -0.44, ...both(0.13, 0.5, 0.04), tint: 1, e: 'snap', face: 'panic' },
+      { t: 0.3, sq: -0.09, sway: 0.08, nod: -0.36, shake: 0.36, rx: 0.13, ry: 0.58, rz: 0.04, lx: 0.12, ly: 0.18, lz: 0.04, tint: 1, e: 'fall' },
     ],
     loop: { s: 0.46, beats: [
-      { t: 0, sq: -0.09, sway: 0.1, turn: 0.1, nod: -0.36, shake: 0.42, rx: 0.13, ry: 0.6, rz: 0.06, lx: 0.12, ly: 0.18, lz: 0.08, tint: 1, e: 'fall', face: 'panic' },
-      { t: 0.25, sq: 0.07, up: 0.05, nod: -0.42, ...both(0.15, 0.4, 0.09), tint: 1, e: 'snap' },
-      { t: 0.5, sq: -0.09, sway: -0.1, turn: -0.1, nod: -0.36, shake: -0.42, rx: 0.12, ry: 0.18, rz: 0.08, lx: 0.13, ly: 0.6, lz: 0.06, tint: 1, e: 'fall' },
-      { t: 0.75, sq: 0.07, up: 0.05, nod: -0.42, ...both(0.15, 0.4, 0.09), tint: 1, e: 'snap' },
+      { t: 0, sq: -0.09, sway: 0.1, turn: 0.1, nod: -0.36, shake: 0.42, rx: 0.13, ry: 0.6, rz: 0.04, lx: 0.12, ly: 0.18, lz: 0.04, tint: 1, e: 'fall', face: 'panic' },
+      { t: 0.25, sq: 0.07, up: 0.05, nod: -0.42, ...both(0.15, 0.4, 0.05), tint: 1, e: 'snap' },
+      { t: 0.5, sq: -0.09, sway: -0.1, turn: -0.1, nod: -0.36, shake: -0.42, rx: 0.12, ry: 0.18, rz: 0.04, lx: 0.13, ly: 0.6, lz: 0.04, tint: 1, e: 'fall' },
+      { t: 0.75, sq: 0.07, up: 0.05, nod: -0.42, ...both(0.15, 0.4, 0.05), tint: 1, e: 'snap' },
     ] },
     hold: [1.84, 2.76],
     out: [{ t: 0.2, sq: -0.07, nod: 0.16, ...both(0.02, 0.1, 0.06), tint: 0.6 }, { t: 0.7 }],

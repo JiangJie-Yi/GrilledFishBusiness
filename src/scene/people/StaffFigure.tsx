@@ -21,7 +21,7 @@ import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
-import { act as actOut, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
+import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
 import { ACT_OF_FACE, crewCue, noCue } from '@/game/staff/moodCues'
 import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
@@ -1157,6 +1157,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
        * (handsAt), held there as they look about; nothing they're at */
       counter?: boolean
       rest?: boolean
+      /** (item 1827) and someone sat in the other seat there, right beside them */
+      beside?: boolean
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
        * cook at the freezer, one hand holding its lid up by the edge and the other reaching in under it, their places near one line from him */
       handsKeep?: boolean
@@ -1320,6 +1322,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       const free = !held && !load && !atIt && !bent && !mid && (satK <= 0 || !!job?.rest)
       ACT_ROOM.head = bent ? 0.5 : 1
       ACT_ROOM.dip = held || load || !!job?.handsAt ? HELD_DIP : 1
+      ACT_ROOM.near = job?.counter && job.beside ? BESIDE : 1
       ACT_ROOM.body = bent || mid || !!job0?.onStair ? 0 : load || atIt || satK > 0 || job?.tight ? 0.35 : walk > 0.3 ? 0.7 : 1
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || (job?.squeeze ?? 0) > 0.1 ? 0 : ACT_ROOM.body
       ACT_ROOM.spin = ACT_ROOM.body === 1 ? TO_SIGHT.stand : 0
