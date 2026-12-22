@@ -4,7 +4,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { Vector3 } from 'three'
-import { OWNER_OUT, backAlong, ownerAway, ownerBack, ownerFree, ownerRound, pathLength, type OwnerJob } from '@/shops/grill/bar'
+import { OWNER_OUT, backAlong, ownerAway, ownerBack, ownerFree, ownerRound, pathLength, rightTo, type OwnerJob } from '@/shops/grill/bar'
 
 /** nobody has him: his own figure at his fire, shown or not (`visible`) */
 const atHisFire = (visible = true) => {
@@ -52,6 +52,21 @@ feature('老闆一次只在一個地方（第 216、1836 項）', () => {
       expect(pathLength(backAlong(w.way, 0))).toBe(0)
       expect(backAlong(w.way, 5).map((p: Vector3) => [p.x, p.z])).toEqual([[2, 3], [2, 0], [0, 0]])
     })
+  })
+  scenario('他洗完碗、洗完米走回爐前：一路走到自己站的地方才換回爐前的他，不會最後一段用跳的', ({ given, when, then, and }) => {
+    given('廚房的路只通到料理台的凹槽口，他站的地方還要再往裡 0.4 公尺', (w) => {
+      w.way = [new Vector3(3, 0, 1), new Vector3(1, 0, 1), new Vector3(0, 0, 0.4)]
+      w.place = new Vector3(0, 0, 0)
+    })
+    when('他走回去', (w) => { w.home = rightTo(w.way, w.place) })
+    then('最後一步走進凹槽，站到自己的位置上', (w) => {
+      expect(w.home).toHaveLength(4)
+      expect(w.home[3].distanceTo(w.place)).toBe(0)
+      expect(pathLength(w.home)).toBeCloseTo(pathLength(w.way) + 0.4)
+    })
+    and('原來那條路沒有被改到，他站的地方也沒有', (w) => { expect(w.way).toHaveLength(3); w.home[3].x = 9; expect(w.place.x).toBe(0) })
+    and('路本來就通到他站的地方，不多走一步', (w) => { expect(rightTo([...w.way, w.place], w.place)).toHaveLength(4) })
+    and('一步都不用走（人已經在那裡），也有個終點', (w) => { expect(rightTo([], w.place).map((p: Vector3) => [p.x, p.z])).toEqual([[0, 0]]) })
   })
   scenario('每一趟只認領沒人找的他，也只放掉自己找的他', ({ then, and }) => {
     then('他在外面點石燈籠：洗米說還在走也搶不走，水槽說沒人在洗也放不回來', () => {

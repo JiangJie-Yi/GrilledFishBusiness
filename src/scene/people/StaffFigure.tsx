@@ -36,11 +36,11 @@ import { SHOWN_WALKERS } from './staffWalkers'
 import { applyPassPose, newPassHold, PASS_HOLD, passHoldOf, passPoseOf } from './passPose'
 import { activityOf } from '@/data/staff'
 import { TO_SIGHT } from '@/data/moodActs'
-import { CARRY_L, CARRY_R, CLEAN_URL, SWEEP_STOOP, levelIn, mopPose, ownerSweepPose, poseMop, poseSweepSet, toolMesh, type MopJob, type SweepJob } from './cleanTools'
+import { CLEAN_URL, SWEEP_STOOP, levelIn, mopPose, ownerSweepPose, poseMop, poseSweepSet, toolMesh, type MopJob, type SweepJob } from './cleanTools'
 export { ownerSweepPose, SWEEP_TIP } from './cleanTools'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
-import { CARRY_L_IN } from './cleanTools'
+import { carryHand } from './cleanTools'
 import { HeldUmbrella, type Carrier } from './heldUmbrella'
 import { TALK_CURSOR } from '@/scene/interact/pointerArt'
 import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchiwa'
@@ -211,7 +211,7 @@ export function SweepBroom() {
     // they rest; the pan in his left, the broom (or the mop) in his right, as the staff's are)
     const at = job?.handsAt, me = g.current
     if (at && me) { me.updateWorldMatrix(true, false); me.worldToLocal(OWNER_HAND_L.copy(at.left)); me.worldToLocal(OWNER_HAND_R.copy(at.right)) }
-    else if (job?.broom || job?.mop) { OWNER_HAND_L.copy(CARRY_L); OWNER_HAND_R.copy(CARRY_R) }
+    else if (job?.broom || job?.mop) { carryHand(OWNER_HAND_L, false, job); carryHand(OWNER_HAND_R, true, job) }
     else { OWNER_HAND_L.copy(REST.L); OWNER_HAND_R.copy(REST.R) }
     poseSweepSet(broom, pan, job, OWNER_HAND_L, OWNER_HAND_R)
     poseMop(mop, job, OWNER_HAND_R, OWNER_WET)
@@ -982,8 +982,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (not on the character viewer's turntable: its own little canvas, the puffs are the room's)
     // (item 1391: nor up the stair behind the staff's door or down it, those who live upstairs: the room's floor's dust, not the stair's)
-    const job0 = o.parent?.userData as { onStair?: boolean; stairDeep?: boolean } | undefined
-    if (tall.current && o.visible && !id.startsWith('viewer-') && !job0?.onStair) footDust(steps.current, at, walk, tall.current, dt, 'staff')
+    const job0 = o.parent?.userData as { onStair?: boolean; stairDeep?: boolean; fade?: number } | undefined
+    if (tall.current && o.visible && !id.startsWith('viewer-') && !job0?.onStair) footDust(steps.current, at, walk, tall.current, dt, 'staff', Math.floor(stepPh.current / Math.PI), job0?.fade ?? 1)
     // (how they feel (item 381): not the character viewer's turntable, nor while they come and go through the door (faded))
     const nowMs = performance.now()
     const viewer = id.startsWith('viewer-')
@@ -1144,9 +1144,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       sweep?: number; broom?: boolean; scrub?: number; shape?: number
       /** (item 1304) the broom laid over the pan as it's taken up off the stand or put back (0 hanging from the hand .. 1); the pan tipped
        * over the can (0 level .. 1); the two put down beside them while they wipe the floor after sweeping. `narrow`: where there's only
-       * room to stand (the stock room's lane: 0 .. 1, how much of it's beside them): the pan before them (item 1820), what they act out
-       * kept to their own place (item 1827) */
-      broomLay?: number; panTip?: number; broomDown?: boolean; narrow?: number; mop?: boolean; mopping?: number; mopAt?: THREE.Vector3
+       * room to stand (the stock room's lane: 0 .. 1, how much of it's beside them): the long things before them (item 1820; `toolsUp`: and
+       * held up), what they act out kept to their own place (item 1827) */
+      broomLay?: number; panTip?: number; broomDown?: boolean; narrow?: number; toolsUp?: number; mop?: boolean; mopping?: number; mopAt?: THREE.Vector3
       /** wiping the floor (item 164): how long at it, and where the cloth is in their own upright frame */
       floorWipe?: number; wipeAt?: [number, number, number]
       /** (item 1407) the cloths they have: the bar's, tucked in at their waist or in their right hand; the floor's, over the back of their dustpan or in it; how
@@ -1593,8 +1593,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         continue
       }
       if (!job?.handsAt && ((job?.broom && job.sweep === undefined) || (job?.mop && sd > 0))) {
-        hand.position.copy(sd > 0 ? CARRY_R : CARRY_L)
-        if (sd < 0 && job.narrow) hand.position.lerp(CARRY_L_IN, job.narrow)
+        carryHand(hand.position, sd > 0, job)
         hand.position.y += Math.sin(t * 6 + seed + (sd > 0 ? 0 : 1.3)) * 0.006 * walk
         hand.rotation.set(-0.3, 0, 0)
         continue
@@ -1639,7 +1638,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         // GuestBar3D, which says neither, and their hands were never drawn in, told to or not; a server going to the sink with their tray put by
         // went along its cabinet with a hand into the washer's front)
         // (item 1555: and both squeezing past someone, stood or walking)
-        const ti = sd > 0 ? 1 : 0, want = going || walk > 0.3 || passTuck > 0.5 ? Math.max((sd > 0 ? job?.tuckR : job?.tuckL) ?? 0, passTuck) : 0
+        // (item 1820: and stood in a lane one body wide (`narrow`): let out as they stopped, their sleeves went 3 cm into the stock beside it)
+        const ti = sd > 0 ? 1 : 0, want = going || walk > 0.3 || passTuck > 0.5 || job?.narrow ? Math.max((sd > 0 ? job?.tuckR : job?.tuckL) ?? 0, passTuck) : 0
         // (in and out over TUCK_EASE_S, eased at both ends (item 693: a twelfth of what was left a frame, a slow frame at double speed took it in
         // at once, 0.2 to 0.33 of their frame, 30 to 55 cm, the Tester window's))
         tuckLin.current[ti] = Math.min(1, Math.max(0, tuckLin.current[ti] + (want > 0.5 ? 1 : -1) * dt / TUCK_EASE_S))
@@ -1814,8 +1814,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       // (item 1135: its paper out ahead over the coals, flicked down at them and lifted back: scene/uchiwa's fanStroke)
       if (shown) { fig.fan.position.copy(fig.handR.position).add(FAN_OFF); fig.fan.rotation.set(FAN_TILT + fanStroke(t) * FAN_FLICK, 0, -0.1) }
     }
-    // (the stock keeper's clipboard, held up while they stand)
-    fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack ? 1 : 0)
+    // (the stock keeper's clipboard, held up while they stand; item 1820: not with something else in their hands, or their hands at it: stood still at
+    // the water bottles' rack, it came out before him, in the bottle he'd just taken in his arms)
+    fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack && !reach && !job?.carry ? 1 : 0)
     // (item 1602: his toilet roll or his box of tissues, while guestbar/stocker has him carry one (his group's `holds`))
     const holds = role === 'stock' && !offDuty ? job?.holds : undefined
     fig.roll?.scale.setScalar(holds === 'roll' ? 1 : 0)

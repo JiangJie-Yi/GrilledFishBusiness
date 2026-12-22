@@ -25,7 +25,9 @@ import { getClock } from '@/ui/kit/clockStore'
 import { skyAt } from '@/game/world/clock'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { windowSlant } from '@/shops/grill/guestbar/windNow'
-import { rainPane } from '@/scene/effects/rainGlsl'
+import { cloudNow, rainPane } from '@/scene/effects/rainGlsl'
+import { skyUnder } from '@/game/world/rainLook'
+import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { makeLaneView, pageSky } from '@/scene/props/alleyView'
 import { warmLater } from '@/scene/render/Prewarm'
 import { EARTH_Y } from '@/shops/grill/guestbar/fixedSizes'
@@ -1065,6 +1067,7 @@ if (OUT_MAT) warmLater(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), OUT_MAT))
 const OUT_EYE = new THREE.Vector3()
 /** (item 1198) the washi lit from outside, in each part of the day (the toilets' window's warm white by day) */
 const WIN_WASHI = { day: new THREE.Color('#fff8ea'), dawn: new THREE.Color('#f8eadc'), dusk: new THREE.Color('#f5d9ae'), night: new THREE.Color('#8e939c') }
+const WASHI_NOW = new THREE.Color()
 const WIN_SAYS = { title: '窗', open: '點一下關窗', shut: '點一下開窗（開著時，風會吹動倉庫的門簾）' }
 function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
   const slide = useRef<THREE.Group>(null)
@@ -1120,7 +1123,8 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     if (slide.current) slide.current.position.x = winEase(st.winK) * WIN_SLIDE
     // (the washi as the light outside is, eased over a few seconds)
     const sky = (skyAt(getClock().minute) as keyof typeof WIN_WASHI) ?? 'night'
-    made.paper.color.lerp(WIN_WASHI[sky] ?? WIN_WASHI.night, Math.min(1, dt * 1.5))
+    // (item 1821: a little duller under the rain's cloud, a storm's)
+    made.paper.color.lerp(WASHI_NOW.copy(WIN_WASHI[sky] ?? WIN_WASHI.night).multiplyScalar(skyUnder(cloudNow(RAIN_NOW.k))), Math.min(1, dt * 1.5))
     // (item 1254: the view out, while it's open: the camera in its pane's frame, for the depth through it; its pictures to the part of the
     // day (painted again only as that turns); the rain out there by the day's weather, eased on and off, its streaks on their own time (the
     // upstairs window's way))

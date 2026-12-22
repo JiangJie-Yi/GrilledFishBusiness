@@ -285,7 +285,8 @@ export function closedTick(ctx: ClosedCtx, prep: boolean, day: number, crew: num
 export function closedLeave(ctx: ClosedCtx, goers: readonly string[], talkers: readonly string[], talkAt: readonly number[], dormAt: number) {
   if (S.off) return
   const day = SHOP.day
-  const ups = [...ON_DUTY.in.keys()].filter((id) => inNow(id) && !goers.includes(id))
+  // (item 1837: nor one on their way out already, not needed for the last takeaways)
+  const ups = [...ON_DUTY.in.keys()].filter((id) => inNow(id) && !goers.includes(id) && !SHOP.walking.has(id))
   const list = [...goers.filter((id) => !talkers.includes(id)).map((id) => ({ id, up: false })), ...ups.map((id) => ({ id, up: true }))]
     .sort((a, b) => delayOf(a.id, day) - delayOf(b.id, day)).slice(0, LEAVE_MOST)
   if (!list.length) return

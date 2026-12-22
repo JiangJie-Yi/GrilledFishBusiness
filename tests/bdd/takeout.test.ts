@@ -44,17 +44,18 @@ feature('外帶與外送', () => {
 })
 
 // (item 329: takeaways taken in the last half hour were grilled past closing, the shop kept open an hour longer for them; item 1837: by game/guests/lastOrders'
-// estimate, tests/bdd/last-orders)
-feature('最後半小時的外帶只接打烊前做得完的（第 329 項）', () => {
+// estimate, tests/bdd/last-orders: what's packed within half an hour of closing, only the few it takes kept on for it)
+feature('最後半小時的外帶只接打烊後 30 分內裝得好的（第 329、1837 項）', () => {
   scenario('04:10 離打烊 20 分鐘', ({ given, then, but }) => {
     given('離打烊 20 分鐘', (w) => { w.left = 20 })
-    then('烤 10 分鐘的獅子唐辛子接得下', (w) => { expect(takesOrder([10], w.left, 0, AHEAD_MIN, false)).toBe(true) })
-    but('烤 29 分鐘的魚接不下', (w) => { expect(takesOrder([29], w.left, 0, AHEAD_MIN, false)).toBe(false) })
-    but('一份裡只要有一道來不及就不接', (w) => { expect(takesOrder([10, 29], w.left, 0, AHEAD_MIN, false)).toBe(false) })
+    then('烤 10 分鐘的獅子唐辛子接得下', (w) => { expect(takesOrder([10], w.left, 0, AHEAD_MIN)).toBe(true) })
+    but('烤 40 分鐘的接不下', (w) => { expect(takesOrder([40], w.left, 0, AHEAD_MIN)).toBe(false) })
+    but('一份裡只要有一道來不及就不接', (w) => { expect(takesOrder([10, 40], w.left, 0, AHEAD_MIN)).toBe(false) })
   })
-  scenario('最後幾分鐘什麼都不接', ({ given, then }) => {
-    given('離打烊不到包裝與交給客人的時間', (w) => { w.left = PACK_MIN - 1 })
-    then('連味噌湯（不用烤）都不接', (w) => { expect(takesOrder([0], w.left, 0, AHEAD_MIN, false)).toBe(false) })
+  scenario('最後幾分鐘只接快的', ({ given, then, but }) => {
+    given('再 5 分鐘就打烊', (w) => { w.left = PACK_MIN - 1 })
+    then('味噌湯（不用烤）照樣接', (w) => { expect(takesOrder([0], w.left, 0, AHEAD_MIN)).toBe(true) })
+    but('烤 29 分鐘的魚不接', (w) => { expect(takesOrder([29], w.left, 0, AHEAD_MIN)).toBe(false) })
   })
 })
 

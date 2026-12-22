@@ -632,7 +632,10 @@ void main() {
   // sky by the air between)
   vec3 dir = normalize(vLocal - uCam);
   vec2 slope = dir.xy / max(-dir.z, 0.15);
-  vec3 c = layerOn(uSky, vLocal.xy + slope * uD.x, uH.x).rgb;
+  vec2 up = vLocal.xy + slope * uD.x;
+  vec3 c = layerOn(uSky, up, uH.x).rgb;
+  // (item 1821: the rain's cloud over it, the harder it rains the more: the moon and the stars gone, the clouds' bright edges)
+  if (uCloud > 0.002) c = cloudOn(c, sRGBTransferEOTF(skyWide(uSky, vec2(up.x / (2.0 * uH.x) + 0.5, clamp(up.y / (2.0 * uH.x) + 0.5, 0.002, 0.998)))).rgb);
   // (item 1707: a lightning strike's flash on the sky, the roofs dark against it)
   if (uFlash > 0.002) c = flashSky(c, 0.6);
   vec3 air = c;
