@@ -22,6 +22,7 @@ import type { HeldCloth } from '@/scene/props/clothShapes'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
 import { OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
 import { HeldUmbrella, type Carrier } from '@/scene/people/heldUmbrella'
+import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { OWNER_HAND, OWNER_BONE, OWNER_TRAY_GEO } from './staffPoses'
 import { OWNER_IN_STAFF } from './fixedSizes'
 import type { OwnerPose } from './doorStand'
@@ -135,6 +136,8 @@ function OwnerWalkerImpl() {
   /** (item 1055) his figure (squashed as he lands), how far through his steps he is, his height (the world's; his frame's) */
   const body = useRef<THREE.Group>(null)
   const steps = useRef(0)
+  /** (item 1821) his footfalls out in the rain, to the stone lantern and back (scene/effects/DustPuffs: a small splash at each; never dust) */
+  const falls = useRef(newSteps())
   const tall = useRef<{ world: number; own: number } | null>(null)
   /** his hands (the model's own nodes) and where they rest, found once he's drawn */
   const hands = useRef<{ node: THREE.Object3D; at: THREE.Vector3; q: THREE.Quaternion; upper: boolean }[] | null>(null)
@@ -209,7 +212,7 @@ function OwnerWalkerImpl() {
     if (out && grp) { FOLLOW_STAND_IN.obj = grp; standIn.current = grp } else if (grp && FOLLOW_STAND_IN.obj === grp) FOLLOW_STAND_IN.obj = null
     // (how fast he's going, 0 to 1 at a walk (as the staff's figures have it); from nothing while he's out of sight, not from where he was
     // put away)
-    if (o.parent && !o.parent.visible) { last.current = null; pace.current = 0 }
+    if (o.parent && !o.parent.visible) { last.current = null; pace.current = 0; falls.current.last = null }
     else {
       const at = o.getWorldPosition(OWNER_AT)
       const moved = last.current ? Math.hypot(at.x - last.current.x, at.z - last.current.z) : 0
@@ -221,7 +224,10 @@ function OwnerWalkerImpl() {
         TALL_BOX.setFromObject(body.current).getSize(TALL_SIZE)
         if (TALL_SIZE.y > 0) tall.current = { world: TALL_SIZE.y, own: TALL_SIZE.y / Math.max(1e-6, o.getWorldScale(WAS_AT).y) }
       }
-      if (tall.current) steps.current += moved / (STEP_OF * tall.current.world)
+      if (tall.current) {
+        steps.current += moved / (STEP_OF * tall.current.world)
+        footDust(falls.current, at, pace.current, tall.current.world, dt, 'owner', Math.floor(steps.current))
+      }
     }
     // (item 1508: drawn in through the narrow way in by the fridges, sprung: settling as it's let out)
     const sqTo = o.parent?.visible ? ((o.parent.userData.suckIn as number | undefined) ?? 0) : 0, sk = suck.current

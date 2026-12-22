@@ -334,9 +334,9 @@ export const TAKEOUT_OUT_Z = DOOR_STOPS.street, TAKEOUT_OUT_X = DOOR_STOPS.aside
 /** (item 1134) seconds: a takeaway's hand out for the bag; their little bow of thanks with it in hand before they turn to go; and how long, as
  * they wait, they stand turned one way before another (give or take their own) */
 export const TAKE_REACH_S = 0.35, THANK_S = 0.8, WAIT_TURN_S = 5
-/** (item 1837) come in for a takeaway there's none of any more, and nobody at the counter to say so: how long they look round before they go (ms); whoever's
- * there in the middle of saying something else: how long that's waited for, at the most, before they're told (ms) */
-export const NO_ONE_MS = 1400, NO_LATE_MS = 6000
+/** (item 1837) come in for a takeaway there's none of any more, whoever's to tell them in the middle of saying something else: how long that's waited for, at the
+ * most, before they're told (ms) */
+export const NO_LATE_MS = 6000
 /** (item 1134) how far a takeaway waiting stands turned from the till, one way or the other, a while at a time (radians) */
 export const WAIT_LEANS = [-0.45, -0.15, 0.2, 0.4]
 /** those waiting for a stool, at the genkan's step: how long they stop there to step out of their shoes (or into them going), and how far

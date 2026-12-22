@@ -1005,8 +1005,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (not on the character viewer's turntable: its own little canvas, the puffs are the room's)
     // (item 1391: nor up the stair behind the staff's door or down it, those who live upstairs: the room's floor's dust, not the stair's)
-    const job0 = o.parent?.userData as { onStair?: boolean; stairDeep?: boolean } | undefined
-    if (tall.current && o.visible && !id.startsWith('viewer-') && !job0?.onStair) footDust(steps.current, at, walk, tall.current, dt, 'staff')
+    const job0 = o.parent?.userData as { onStair?: boolean; stairDeep?: boolean; fade?: number } | undefined
+    if (tall.current && o.visible && !id.startsWith('viewer-') && !job0?.onStair) footDust(steps.current, at, walk, tall.current, dt, 'staff', Math.floor(stepPh.current / Math.PI), job0?.fade ?? 1)
     // (how they feel (item 381): not the character viewer's turntable, nor while they come and go through the door (faded))
     const nowMs = performance.now()
     const viewer = id.startsWith('viewer-')
