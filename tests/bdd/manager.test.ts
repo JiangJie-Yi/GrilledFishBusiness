@@ -5,7 +5,7 @@ import { UI } from '@/data/i18n'
 import { APPLICANTS, fillHires, makeCandidates, pickHires, seeded, valueOf, withRoles } from '@/game/staff/hiring'
 import { atCounter, COUNTER_MAX, COUNTER_SEATS, counterFits, counterOrder, counterPlaceFor, counterRoom, counterShift, seatFor, shiftRoom } from '@/game/staff/counterCrew'
 import { crewChange, seatCrew, type Where } from '@/game/staff/handover'
-import { AUTO_SHIFT, SHIFT_LEN, arrange, autoWants, perShift, type Shift } from '@/game/staff/shifts'
+import { AUTO_SHIFT, SHIFT_LEN, arrange, autoFrom, autoWants, perShift, type Shift } from '@/game/staff/shifts'
 import { buyerIn, keeperIn, managerIn } from '@/game/stock/stocker'
 
 // (item 1549, the owner's 「我看都有個"掌櫃"在處理進貨事宜，也算個職位是老闆的副手，上班時會在在收銀檯副位幫忙。」)
@@ -148,8 +148,14 @@ feature('進貨歸掌櫃：缺貨時他叫貨，貨到了他點貨，倉儲搬�
     and('收銀只有一位時兩班都上，櫃台每天兩位', (w) => { expect(w.alone).toEqual({ cashier0: 'both' }) })
     and('沒有掌櫃時照舊：收銀每班最多兩位', () => { expect(shiftRoom('cashier', COUNTER_MAX, 0)).toBe(COUNTER_MAX); expect(shiftRoom('server', 2, 1)).toBe(2) })
   })
-  scenario('自動經營下掌櫃與收銀同時進來，各做八小時', ({ then, and }) => {
-    then('17:30 進來', () => { expect(AUTO_SHIFT.manager).toBe(AUTO_SHIFT.cashier) })
+  // (item 1842: in together at 17:30 and off home together at 01:30, the till had nobody at it as the shop closed)
+  scenario('自動經營下掌櫃 17:30 進來，收銀 21:00 來接到關店，各做八小時', ({ then, and }) => {
+    then('掌櫃先來，收銀晚三個半小時', () => { expect(autoFrom('manager', true)).toBe(17 * 60 + 30); expect(autoFrom('cashier', true)).toBe(21 * 60) })
+    and('開店時說清楚誰幾點來', () => {
+      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true, '21:00')).toBe('王大明：今天掌櫃 17:30、倉儲 19:30、收銀 21:00 起各做八小時，廚房和外場整晚')
+      expect(UI.ja.autoShifts('17:30', '19:30', undefined, true, '21:00')).toContain('レジ 21:00')
+      expect(UI.en.autoShifts('17:30', '19:30', undefined, true, '21:00')).toContain('the till from 21:00')
+    })
     and('進來前不在，進來後八小時才走', () => {
       expect(autoWants('manager', 17 * 60, undefined, 0)).toBe(false)
       expect(autoWants('manager', 17 * 60 + 30, undefined, 0)).toBe(true)

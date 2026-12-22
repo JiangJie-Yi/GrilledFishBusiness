@@ -23,6 +23,9 @@ export function eachMin(gaps: readonly number[], standing = 0) {
 /** how long past closing those sat in are waited for at their food (item 787), and how much longer those of them up and paying, or walking out (item 838), before
  * the staff go: the game's minutes */
 export const CLOSE_HARD = 30, CLOSE_LAST = 20
+/** (item 1842) and past closing, how long food set before them keeps them sat at it (it does for as long as they like till then: the last dish of a busy night was eaten up well
+ * before this): up to pay for what they've had after it, the rest given back, not sat there the night through over a plate they never get to */
+export const FED_LATE = 90
 /** how long past closing an order to take away may be packed at the latest, to be taken at all: as long as those sat in are let stay */
 export const PACK_BY = CLOSE_HARD
 /**
@@ -46,6 +49,16 @@ export function wantedOf<T extends { id: string }>(board: readonly T[], owed: Re
   })
 }
 
+/**
+ * (item 1842) The fire's order once last orders are in: what those sat in are owed first (`owed`, `cooking` as wantedOf's, theirs alone), then the rest, each as they
+ * were ordered. A takeaway's customer comes for it when it's done, or has a while to wait yet; the one sat at the bar goes home by their last dish, and all those who
+ * shut the shop after them: it was first come first served, the last dish of a busy night set down 46 minutes past closing with takeaways cooked before it
+ */
+export function dinersFirst<T extends { id: string }>(board: readonly T[], owed: Readonly<Record<string, number>>, cooking: Readonly<Record<string, number>>): T[] {
+  const theirs = new Set(wantedOf(board, owed, cooking))
+  return [...board.filter((p) => theirs.has(p)), ...board.filter((p) => !theirs.has(p))]
+}
+
 /** how many a night are told it's too late for one: after that word's got round, no one more comes in for one */
 export const TURNED_MOST = 2
 
@@ -66,12 +79,21 @@ export function lateFate(o: Pick<TakeoutOrder, 'ready' | 'taken' | 'handed' | 'd
 
 /** who's kept on past closing: everyone, while any who've eaten in are still at it; the few the last takeaways need (lastCrew); nobody more, the last of them off home */
 export type Kept = 'all' | 'few' | 'none'
+/** (item 1842) with the shop on the screen, how long past closing those still in are waited for at the most: only there so that no night goes on for ever */
+export const SEEN_MOST = 240
 /**
  * Who stays, `late` minutes after closing: with those sat in waiting for their food or at it (`eating`), or any of them still in the room, paying or on their way out
  * (`diners`), everyone; with only takeaways left (`toGo`: those not in their customer's hands yet), the few; the last of them handed over and its customer only on
  * their way out (`callers`: the takeaways' in the room), whoever's still here till they're out of the door
+ * (item 1842) With the shop on the screen (`seen`: closing's seenNow), however late it is while any of them are in: the hours below were by the clock alone, the staff
+ * off home 50 minutes past closing with up to seven still in, and three to five of those were wiped away as the shop was shut (tests/e2e/_close1842.mjs). They're for
+ * a window that's put away: nobody in the room gets anywhere while no frame of it's drawn, and the night has to end all the same
  */
-export function staysOn({ eating, diners, callers, toGo, late }: { eating: boolean; diners: number; callers: number; toGo: number; late: number }): Kept {
+export function staysOn({ eating, diners, callers, toGo, late, seen = false }: { eating: boolean; diners: number; callers: number; toGo: number; late: number; seen?: boolean }): Kept {
+  if (seen && late < SEEN_MOST) {
+    if (diners > 0) return 'all'
+    if (callers > 0) return toGo > 0 ? 'few' : 'all'
+  }
   if ((eating && late < CLOSE_HARD) || (diners > 0 && late < CLOSE_HARD + CLOSE_LAST)) return 'all'
   if (late >= OWED_MOST + OWED_LAST) return 'none'
   return toGo > 0 ? 'few' : callers > 0 ? 'all' : 'none'

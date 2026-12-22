@@ -76,14 +76,21 @@ export const SHIFT_LEN = 8 * 60
 /** (item 1469) the minute of the day each such job comes in from under the auto-run; (item 1549) the manager (掌櫃) with the cashier, the counter's
  * two in together (each takes their own place at once: game/staff/counterCrew's counterPlaceFor), till the stock keeper's in he does the buying */
 export const AUTO_SHIFT: Readonly<Record<string, number>> = { cashier: 17 * 60 + 30, stock: 19 * 60 + 30, manager: 17 * 60 + 30 }
+/** (item 1842) the cashier's, with a manager on that day: from 21:00, so to 05:00, the counter the manager's alone till then (sat in the chair, everything at it
+ * theirs: game/staff/counterCrew). The two were in and off home together at 17:30 and 01:30, and with the shop closing the till had nobody at it: whoever closes up
+ * was called round to it for each of the last customers (tests/e2e/_close1842.mjs) */
+export const CASHIER_LATE = 21 * 60
+/** the minute of the day one in `role` comes in from under the auto-run, `withManager` a manager on that day too; none: there the whole night */
+export const autoFrom = (role: string, withManager = false): number | undefined => (role === 'cashier' && withManager ? CASHIER_LATE : AUTO_SHIFT[role])
 /** a minute of the clock (0..1439) as the business night's: from midnight to noon, on past 24:00 */
 export const nightMinute = (m: number) => (m < 12 * 60 ? m + 1440 : m)
 /** (item 1469) whether one in `role` is wanted just now under the auto-run: `minute` the clock's, `since` the game's minute they came in at
- * today (none: not yet), `now` the game's minutes. The whole night, or from their job's AUTO_SHIFT for SHIFT_LEN */
-export function autoWants(role: string, minute: number, since: number | undefined, now: number) {
-  const from = AUTO_SHIFT[role]
+ * today (none: not yet), `now` the game's minutes. The whole night, or from their job's AUTO_SHIFT for SHIFT_LEN; (item 1842) `withManager` as autoFrom's,
+ * and `closing`, the shop shut to anyone more with customers still in: the cashier in then stays till the last of them has paid and gone, however long she's been in */
+export function autoWants(role: string, minute: number, since: number | undefined, now: number, withManager = false, closing = false) {
+  const from = autoFrom(role, withManager)
   if (from === undefined) return true
-  if (since !== undefined) return now - since < SHIFT_LEN
+  if (since !== undefined) return now - since < SHIFT_LEN || (closing && role === 'cashier')
   return nightMinute(minute) >= from
 }
 

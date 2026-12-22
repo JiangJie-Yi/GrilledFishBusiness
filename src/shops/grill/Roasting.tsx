@@ -79,7 +79,7 @@ import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
 import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
 import { TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy, type TakeoutOrder } from '@/game/guests/takeout'
-import { eachMin, EACH_OF, gapOf, lateFate, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
+import { dinersFirst, eachMin, EACH_OF, FED_LATE, gapOf, lateFate, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
 import { allPacked, boxFor, type LieSize, packOf, SET_CROWD_LEAST, SET_TRAY, setCellOf, settleTiers } from '@/game/guests/takeoutPack'
 import { CALL, hasCome, orderBy, PREP_MIN, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
 import { platformOf } from '@/data/platforms'
@@ -1321,16 +1321,19 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // (item 836, the Tester window's: what they've already eaten of it counted too, and a piece of theirs eaten or being eaten not: once theirs
   // was eaten and its piece taken back for someone else, they were owed it again, the next of it off the fire was set before them, uneaten
   // (not owed), and with food before them (FED) they never gave up or went: four of them sat on 48 to 134 minutes in a day)
-  const ownerOf = (p: Piece) => guests.current.find((g) => (g.state === 'waiting' || g.state === 'eating') &&
+  const owedIt = (g: Guest, p: Piece) => (g.state === 'waiting' || g.state === 'eating') &&
     g.orders.filter((o) => o === p.id).length > g.ate.filter((a) => a === p.id).length
-      + pieces.current.filter((q) => q !== p && q.guest === g.id && q.id === p.id && !q.eaten && !(q.eat > 0)).length)
+      + pieces.current.filter((q) => q !== p && q.guest === g.id && q.id === p.id && !q.eaten && !(q.eat > 0)).length
+  // (item 1842: from last orders on, those sat in before anyone it's to be taken away for (game/guests/lastOrders' dinersFirst), each in the order they came)
+  const ownerOf = (p: Piece) => (LAST_CALL.on || SHOP.closing ? guests.current.find((g) => !g.takeout && owedIt(g, p)) : undefined) ?? guests.current.find((g) => owedIt(g, p))
   /** (item 1837) when a skewer waiting for the fire was ordered, the game's minutes from day 0 (put down as it's brought out: `present`, below) */
   const askedAt = (p: Piece) => p.node.userData.asked as number | undefined
-  /** (item 1837) how many of each food those still here are owed, over what's been cooked for them; and how many of each are on the fire, nobody's yet */
-  const stillOwed = () => {
+  /** (item 1837) how many of each food those still here are owed, over what's been cooked for them (item 1842: `dine`, those sat in alone); and how many of each are on
+   * the fire, nobody's yet */
+  const stillOwed = (dine = false) => {
     const owed: Record<string, number> = {}, here = new Set<number>()
     for (const g of guests.current) {
-      if (g.state !== 'waiting' && g.state !== 'eating') continue
+      if ((g.state !== 'waiting' && g.state !== 'eating') || (dine && g.takeout)) continue
       here.add(g.id)
       for (const id of g.orders) owed[id] = (owed[id] ?? 0) + 1
       for (const id of g.ate) owed[id] = (owed[id] ?? 0) - 1
@@ -2751,7 +2754,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const board = hasSous || hasChef ? live.filter((p) => p.staged && !p.fetching).sort((a, b) => a.stagedAt - b.stagedAt) : []
     // (item 1837: closing up, only what someone's still waiting for (game/guests/lastOrders' wantedOf): what those who've gone had ordered kept the fire till
     // after the staff had set off for home, and the takeaway's lay on the board behind it)
-    const wanted = space === 'open' && SHOP.closing ? wantedOf(board, stillOwed(), onFireNow()) : board
+    // (item 1842: and from last orders on, what those sat in are owed before the takeaways' (dinersFirst): the last dish of a busy night set down at 05:16)
+    const still = space === 'open' && SHOP.closing ? wantedOf(board, stillOwed(), onFireNow()) : board
+    const wanted = space === 'open' && still.length > 1 && (LAST_CALL.on || SHOP.closing) ? dinersFirst(still, stillOwed(true), onFireNow()) : still
     const next = wanted.find((p) => !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || rodIn(p, performance.now())))
     // (item 1383: nothing more put on while his fire's held for his round out to the stone lantern: let clear for him to go, and with him
     // out there (guestbar/lanternRound.tsx): what's on the board waits till he's back)
@@ -3493,7 +3498,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // that stood 44 at the counter)
       // (item 1800: watching the TV meanwhile, the wait for the next as long as it's felt)
       const tired = g.state === 'eating' && gaveUpOnNext(g.lastAte ?? now, now - tvEased(g.id))
-      const going = (tired && !FED.has(g.id)) || (SHOP.hurry && !FED.has(g.id))
+      const going = (tired && !FED.has(g.id)) || (SHOP.hurry && (!FED.has(g.id) || SHOP.late >= FED_LATE))
         || (g.ate.length > 0 && !FED.has(g.id) && overstayed(g.since, now))
       if (!going) heldFrom.current.delete(g.id)
       // (item 1023: and what a server has in hand for them, on the way to their place: as good as set down)
