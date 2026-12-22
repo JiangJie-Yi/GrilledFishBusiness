@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ACT_MOODS, MOOD_ACTS, type ActMood } from '@/data/moodActs'
-import { act, BESIDE, HELD_DIP, layBody, layHand, layHead, newActor, newRoom, newWash, plainHead, sight, upright, washHead, type HeadSkin, type Room } from '@/scene/people/moodPose'
+import { act, BESIDE, HELD_DIP, layBody, layHand, layHead, newActor, newRoom, newWash, plainHead, pressed, sight, upright, washHead, type HeadSkin, type Room } from '@/scene/people/moodPose'
 import { newPassPose, PASS_POSES, type PassPose } from '@/scene/people/passPose'
 import type { Crowd } from '@/game/guests/squeezePast'
 
@@ -129,13 +129,41 @@ describe('a thing of its own (item 1827)', () => {
 
 describe('the character viewer\'s buttons (item 1827)', () => {
   it('pressed one after another, back and forth, sooner than anyone in the shop would be at it again: each acted from its beginning, at once', () => {
-    const a = newActor(7), pressed: (ActMood | null)[] = ['anger', null, 'anger', 'joy', 'anger', 'joy', null, 'joy', 'panic', 'panic']
-    pressed.forEach((m, n) => {
+    const a = newActor(7), list: (ActMood | null)[] = ['anger', null, 'anger', 'joy', 'anger', 'joy', null, 'joy', 'panic', 'panic']
+    list.forEach((m, n) => {
       const at = 100 + n * 1.5
       for (let t = at; t < at + 1.5; t += 1 / 60) act(a, 'viewer-one', m, roomy(), t, 1 / 60, 1, 0, true)
       // (pressed again while it's on: nothing's changed)
-      if (m) { expect(a.s.mood).toBe(m); expect(a.s.at).toBeCloseTo(m === pressed[n - 1] ? at - 1.5 : at, 1) }
+      if (m) { expect(a.s.mood).toBe(m); expect(a.s.at).toBeCloseTo(m === list[n - 1] ? at - 1.5 : at, 1) }
     })
+  })
+  /** a face pressed at `at` (s) and on for `s`: its act, if there's one to it, as the figures have it */
+  const press = (a: ReturnType<typeof newActor>, face: string, m: ActMood | null, at: number, s: number, each?: (t: number) => void) => {
+    for (let t = at; t < at + s - 1e-6; t += 1 / 60) { pressed(a, face, t); act(a, 'viewer-one', m, roomy(), t, 1 / 60, 1, 0, true); each?.(t - at) }
+  }
+  it('two faces with the one act to them, one after the other (glad, then proud): each of them acted from its beginning', () => {
+    const a = newActor(7)
+    press(a, 'happy', 'joy', 100, 1.2)
+    press(a, 'proud', 'joy', 101.2, 1.2)
+    expect(a.s.mood).toBe('joy')
+    expect(a.s.at).toBeCloseTo(101.2, 5)
+    expect(a.face).not.toBe(null)
+  })
+  it('a face with nothing to act out pressed half way through an act, or the calm one: on them at once, the body back at rest within the second', () => {
+    for (const m of ACT_MOODS) {
+      const a = newActor(7)
+      press(a, 'one', m, 100, 1.2)
+      expect(a.on).toBe(true)
+      expect(a.face).not.toBe(null)
+      let most = 0
+      press(a, 'focused', null, 101.2, 1.1, (t) => { expect(a.face).toBe(null); if (t < 1 / 60) most = Math.abs(a.p.nod) + Math.abs(a.p.ry) + Math.abs(a.p.sq) })
+      expect(most).toBeGreaterThan(0.01)
+      expect(a.on).toBe(false)
+      // (and pressed again after it, as ever)
+      press(a, 'one', m, 103, 0.8)
+      expect(a.s.mood).toBe(m)
+      expect(a.face).not.toBe(null)
+    }
   })
 })
 
