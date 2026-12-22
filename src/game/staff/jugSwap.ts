@@ -178,16 +178,17 @@ export function floorToArms(out: Out3, k: number, h: number, up: boolean): numbe
 export const RACK_STEP = 0.6, RACK_HELD = 0.95, RACK_DRAWN = 1.6, RACK_STOOD = 2.25, RACK_S = 2.95, RACK_TURN = 0.5
 /** (s) let down from here (a little before it's quite up); brought in to him from here till here */
 const RACK_LOWER = 2.05, RACK_IN = 1.9, RACK_HUG = 2.8
-/** (his frame) how far before him a bottle's middle is as he takes hold of it; how far toward its neck he does (by its shoulder: further in,
- * his hands would be in the ones beside it), let along to its middle as it comes out; how he leans to it, and back with it */
-const RACK = { near: 0.563, hold: 0.12, back: -0.06 }
-/** (his frame) how far before him its middle is as it's stood up (its neck, swung up, clear of his face); how far out from where it lay it's
+/** (his frame) how far toward its neck he takes hold of a bottle (by its shoulder: further in, his hands would be in the ones beside it), let along
+ * to its middle as it comes out; how he leans to it, and back with it */
+const RACK = { hold: 0.12, back: -0.06 }
+/** (his frame) how far before him its middle is as he takes hold of it (`near`; item 1820: bent to the low tier at 0.563, his face was 9 cm in the
+ * neck of the one over it, further yet when he's tired); and as it's stood up (its neck, swung up, clear of his face); how far out from where it lay it's
  * drawn; how much it's lifted off its rails, and lifted more as it's first tipped up (by so much of its standing up); how far he bends to it
  * from taking hold of it till it comes up into his arms. Item 1820's rack on the floor: the low tier, bent right down to as to a bottle on
  * the floor (SWAP.stoop) and drawn well out from under the one over it before it's tipped up; the upper one, at his chest (held off his face,
  * its foot lifted over its rails' ends as it tips, under the shelf on top) */
-const RACK_LOW = { clear: 0.5, pull: 0.37, lift: 0.008, heave: 0.06, by: 0.35, bend: SWAP.stoop }
-const RACK_HIGH = { clear: 0.58, pull: 0.2525, lift: 0.022, heave: 0.06, by: 0.35, bend: 0.16 }
+const RACK_LOW = { near: 0.71, clear: 0.5, pull: 0.37, lift: 0.008, heave: 0.06, by: 0.35, bend: SWAP.stoop }
+const RACK_HIGH = { near: 0.6, clear: 0.58, pull: 0.2525, lift: 0.022, heave: 0.06, by: 0.35, bend: 0.16 }
 /** a place this high and over is the upper tier's (the two are 0.18 and 0.49 up, his frame) */
 const UPPER = 0.4
 /** what's his at a moment of it: the bottle, his hands, his lean; and how far out from where the bottle lay he stands (his frame's units) */
@@ -198,7 +199,7 @@ const part = (t: number, a: number, b: number) => ease(Math.max(0, Math.min(1, (
 export function rackAt(out: RackPose, t: number, y: number, r: number): RackPose {
   const g = part(t, RACK_STEP, RACK_HELD), d = part(t, RACK_HELD, RACK_DRAWN), up = part(t, RACK_DRAWN, RACK_STOOD), lo = part(t, RACK_LOWER, RACK_S)
   const q = y < UPPER ? RACK_LOW : RACK_HIGH, inn = (q.clear - SWAP.carry[2]) * part(t, RACK_IN, RACK_HUG)
-  const b = out.bottle, high = y + q.lift * d + q.heave * ease(up / q.by), z = RACK.near + (q.clear - RACK.near) * d - inn
+  const b = out.bottle, high = y + q.lift * d + q.heave * ease(up / q.by), z = q.near + (q.clear - q.near) * d - inn
   b.shown = t >= RACK_HELD
   put(b.at, 0, high + (SWAP.carry[1] - high) * lo, z)
   b.turn = (-Math.PI / 2) * (1 - up)

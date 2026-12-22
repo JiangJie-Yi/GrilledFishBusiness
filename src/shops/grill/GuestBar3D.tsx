@@ -55,7 +55,8 @@ import { guestLabel, kindOf } from '@/data/guests'
 import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { abandoned, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
-import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
+import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
+import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
 import { GAZE, HEARING, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { crewWord, ECHO_BEAT, echoAfter, guestBreath, guestPace, typedMs } from '@/game/world/speechPace'
@@ -1916,7 +1917,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * from before the doorway toward the aisles' corner (`aisle`: come to along the aisle, slantwise in from there and out to it, clear of the
    * stock keeper's own way out to his spot on the aisle the doorway's other side), before the doorway (`out`) and in it (`mid`) as his way
    * through is, and in through it toward the far end on the lane's middle (`inside`: its 0.52 between the wall and the cartons at their
-   * nearest); which way's in (for the noren)
+   * nearest); which way's in (for the noren). Item 1820: the ways they face in there: to the stock along its back wall (`stock`), to its far end
+   * (`far`), and from that half way round to the fridges' side, away from the stock (`off`)
    */
   const storeLane = useMemo(() => {
     const s1 = seats.find((st) => st.counter === 1)
@@ -1925,7 +1927,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const lay = s1.aisle.clone().sub(c1.at).dot(c1.lay) / c1.lay.lengthSq()
     const aisle = c1.at.clone().addScaledVector(c1.along, store.mid + LANE_ASIDE).addScaledVector(c1.lay, lay).setY(y)
     const out = store.at(store.mid, -0.42).setY(y), mid = store.at(store.mid, 0.1).setY(y), inside = store.at(store.mid + 0.32, LANE_MID).setY(y)
-    return { aisle, out, mid, inside, in: inside.clone().sub(out).setY(0).normalize() }
+    const end = store.at(store.room[1], 0.1), stock = Math.atan2(mid.x - out.x, mid.z - out.z), far = Math.atan2(end.x - mid.x, end.z - mid.z)
+    return { aisle, out, mid, inside, in: inside.clone().sub(out).setY(0).normalize(), stock, far, off: far - Math.sign(Math.sin(stock - far)) * 0.8 }
   }, [store, seats, counters])
   /** (item 1299) where a drink off the floor with no room for it in a fridge is put away in the stock room: on the lane's middle a step on
    * toward the stock along its back wall (`stand`; item 1820: the beer crates 0.31 on from the lane's middle there, the bottles standing
@@ -1937,12 +1940,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return { stand, dir, face: stand.clone().add(dir) }
   }, [storeLane])
   /** (item 1820) in the stock room, not on the floor's map (tuckOf), its lane one body wide: whether they're in there, their hands drawn in as they
-   * go along it; and how much the lane's stock is beside them (0 .. 1: not by the doorway, nor at its far end), the pan held before them */
+   * go along it; and how much the lane's stock is beside them (0 .. 1: not by the doorway), the long things held before them */
   const inStore = (p: THREE.Vector3) => {
     if (!store || !storeLane) return -1
     const c1 = counters[1], x = p.x - c1.at.x, z = p.z - c1.at.z, along = (x * c1.along.x + z * c1.along.z) / c1.along.lengthSq()
     if (along < store.room[0] || along > store.room[1] || farOf(c1) - (x * c1.lay.x + z * c1.lay.z) / c1.lay.lengthSq() < 0.15) return -1
-    return THREE.MathUtils.smoothstep(along, store.mid + 0.36, store.mid + 0.62) * (1 - THREE.MathUtils.smoothstep(along, store.room[1] - 0.72, store.room[1] - 0.57))
+    return THREE.MathUtils.smoothstep(along, store.mid + 0.36, store.mid + 0.62)
   }
   /** (item 1299) the crate (or carton) before them at the stow spot, as it stands now (STOW_FIT: they're moved in the editor): its front wall's
    * top, how far before them, and what's in it under a point just in over it (its floor, or what stands in it; a closed carton's top). Looked
@@ -2117,6 +2120,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     sipDrop?: { from: THREE.Vector3; to: THREE.Vector3; q: THREE.Quaternion; axis: THREE.Vector3; t: number }; sipLanded?: boolean
     /** their tray put down for an errand (TRAY_ERRANDS), till they're back at their place (item 249) */
     trayDown?: boolean
+    /** (item 1820) how far the long things are held up as they are in the stock room (0 .. 1, before it's eased) */
+    toolsUp?: number
     /** (item 1595) taking a single bowl out in their hands, not on the tray (game/service/obon's carriedBy): decided as they set off with it
      * (or go for it), kept till it's set down (a two customers' tray down to one bowl after the first's stays a tray) */
     byHand?: boolean
@@ -11119,6 +11124,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (w.phase === 'mopTake') {
         if (MOP_KIT.out && !w.mop) w.t = 0
         else if (w.t >= KIT_GRAB && !w.mop) { MOP_KIT.out = true; w.mop = true }
+        // (item 1820: square to the lane again as it comes up out of its bucket, before they turn round to go: from the corner beside the cartons they
+        // turned with it past them)
+        if (w.mop && storeLane) w.yaw = storeLane.far
         if (w.t >= KIT_TAKE_S) mopOut()
       }
       // (out to the drink spilt where the glass was: facing it, mopped over in a figure eight till it's dry (floorCare's mopStroke), the boards
@@ -11170,6 +11178,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       else if (w.phase === 'mopPut') {
         if (w.t >= KIT_SET && w.mop) { MOP_KIT.out = false; w.mop = false }
+        if (!w.mop && storeLane) w.yaw = storeLane.far
         if (w.t >= KIT_PUT_S) {
           MOP_KIT.out = false
           MOP_KIT.by = null
@@ -11935,6 +11944,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (h.hung && l[hang].by === wi) l[hang].by = -1
         // (in their right hand from then, hung from it; back at their waist as the hand comes back)
         if (h.took && l[take].by < 0) { l[take].by = wi; w.rag = { out: true, t: WAIST_S, flat: 0, soak: 0, roll: 0 } }
+        // (item 1820: turning to go as it does: the hand goes out round their side to their waist, on the cartons' side 9 cm into them)
+        if (h.to === 3 && storeLane) w.yaw = storeLane.off
         if (w.t >= hookLen(hang >= 0, take >= 0)) clothLeave()
       }
       // (item 1693: behind a stool left out or turned: hold of it, drawn toward them a little, pushed in under the bar and squared; they step in
@@ -12342,7 +12353,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1392: the way they face eased now, before anything's put where their tray is: eased only as their figure was placed at the end of
       // the frame, what was on the tray was laid a frame's turn behind the tray drawn, 3 cm off it at its middle in a quick turn)
       // (item 1555: turned side on squeezing past someone with their tray held, the tray and all (guestbar/passSqueeze's passTurn))
-      if (!w.out) w.look = turnSmooth(w.look ?? w.yaw, w.yaw + passTurn(waiterObjs.current[wi]), step)
+      // (item 1820: along the stock room's lane right round by the fridges' side, not past the stock with what's in their hands: turnClear)
+      if (!w.out) {
+        const cur = w.look ?? w.yaw, want = w.yaw + passTurn(waiterObjs.current[wi])
+        w.look = storeLane && inStore(w.pos) >= 0 ? turnClear(cur, want, storeLane.stock, step) : turnSmooth(cur, want, step)
+      }
       // (item 1406: clearing a place, their tray put down on the bar beside it as they come up to it and taken up again as they leave: lifted over
       // its top before it's near its edge, out to its spot over the last of the way (barWipe's PUT, by how far they are from where they stand).
       // It was put by as they cleared it, what was on it in the air before them)
@@ -12661,8 +12676,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // and back), the pan tipped over the can, both put down on the floor beside them while they wipe it after sweeping (StaffFigure's
       // poseSweepSet, the owner's SweepBroom))
       if (o) {
-        o.userData.broomLay = w.phase === 'kitTake' ? 1 - kitEase((w.t - KIT_GRAB - 0.05) / 0.45) : w.phase === 'kitPut' ? kitEase((w.t - 0.1) / 0.42) : undefined
-        o.userData.panTip = w.phase === 'kitDump' ? (w.t < KIT_TIP_HOLD ? kitEase((w.t - 0.3) / 0.25) : 1 - kitEase((w.t - KIT_TIP_HOLD) / 0.3)) : undefined
+        // (item 1820: turned round out from the wall, not at it: the pan's front swung 13 cm into it as it was taken off and put back)
+        o.userData.broomLay = w.phase === 'kitTake' ? 1 - kitEase((w.t - KIT_GRAB - 0.15) / 0.4) : w.phase === 'kitPut' ? kitEase(w.t / 0.3) : undefined
+        // (item 1820: tipped as it's held out over the can: level all the way there, its front was in the wall behind the can)
+        o.userData.panTip = w.phase === 'kitDump' ? (w.t < KIT_TIP_HOLD ? kitEase((w.t - 0.05) / 0.3) : 1 - kitEase((w.t - KIT_TIP_HOLD) / 0.3)) : undefined
         o.userData.broomDown = w.phase === 'wipeFloor' && w.kit !== undefined ? true : undefined
       }
       // (item 1407: the floor's cloth: in the right hand off its hook, laid over the back of the pan as the set's taken up; off it to wipe the floor, flat under
@@ -12755,7 +12772,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (o) o.userData.trayHeld = w.phase === 'toss' || TRAY_HELD.has(w.phase) || loadT(w) !== null || !!w.put || undefined
       // (item 676: a hand up against something as they go by it drawn in to their side (StaffFigure))
       // (item 1820: and both along the stock room's lane)
-      if (o) { const lane = inStore(w.pos), [tl, tr] = lane < 0 ? tuckOf(o) : TUCK_BOTH; o.userData.tuckL = tl; o.userData.tuckR = tr; o.userData.narrow = Math.max(0, lane) }
+      // (and the long things held up before them, over the plinth beside the lane and what stands at its far end, from before the doorway till they're out)
+      if (o) {
+        const lane = inStore(w.pos), [tl, tr] = lane < 0 ? tuckOf(o) : TUCK_BOTH, up = (!!w.broom || !!w.mop) && (lane >= 0 || w.phase === 'kitIn')
+        o.userData.tuckL = tl; o.userData.tuckR = tr; o.userData.narrow = Math.max(0, lane)
+        w.toolsUp = Math.min(1, Math.max(0, (w.toolsUp ?? 0) + ((up ? 1 : -1) * step) / TOOLS_UP_S))
+        o.userData.toolsUp = kitEase(w.toolsUp)
+      }
       // (washing up at the sink, by hand or into the washer: the scrubbing motion (StaffFigure's scrub))
       // (and the skewers washed in the basin too (item 675: their hands were held before them at the tray's height, in the sink's cabinet))
       // (item 1407: their cloth rubbed there, slower, and wrung out; the hands at their sides till the right has it out of their waist: up over the basin first,
@@ -13086,10 +13109,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         return true
       }
       /** (item 1304) both hands at the sweeping things (the world's): on the set's pan's grip and broom's handle where it stands (taken up, put
-       * back), or the left out over the can's mouth and the right at their side where it hangs, the broom from it (emptying the pan) */
+       * back), or the left out over the can's mouth and the right before them with the broom (emptying the pan) */
       const kitHands = () => {
         const f = frame.current, k = w.kit
         if (!f || k === undefined || wi >= KIT_HANDS.length || !SWEEP_KIT.ready) return false
+        // (item 1820: back before them with the set as soon as they've hold of it, and out to the stand with it only once it's laid together again; let
+        // go of a moment before they turn to go: still out to the stand, their hands were swept through what stands beside the lane; kept there for
+        // the floor's cloth, hung up from them after)
+        if (w.phase === 'kitTake' ? w.t > KIT_OFF : w.phase === 'kitPut' && (w.t < KIT_ON || (w.t > KIT_SET && clothOf(CLOTHS.list, wi, 'floor') < 0))) return false
         const KH = KIT_HANDS[wi]
         if (w.phase !== 'kitDump') {
           KH.left.copy(SWEEP_KIT.grip[k])
@@ -13099,14 +13126,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (e > 0) { KH.left.lerp(ownPoint(HAND_DOWN.L, HOOK_V), e); KH.right.lerp(CLOTH_HOOKS.at[w.take!], e) }
           return true
         }
+        // (item 1820: the broom held before them in the right as they came with it: let down to their side, it stood 10 cm down in the floor; and
+        // the pan brought back before them as it's levelled: level over the can, its front was in the wall behind it)
+        const off = kitEase((w.t - KIT_TIP_HOLD) / 0.3)
         KH.left.copy(SWEEP_KIT.mouth)
-        ownPoint(HAND_DOWN.R, KH.right)
+        if (off > 0) KH.left.lerp(ownPoint(carryHand(HOOK_V, false, KIT_HELD), KIT_V), off)
+        ownPoint(carryHand(HOOK_V, true, KIT_HELD), KH.right)
         return true
       }
       /** (item 1710) both hands at the mop's bucket (the world's): the right on its handle where it stands in the wringer (taken out, stood back),
        * the left at their side; wringing it, the right on the handle over the wringer, the left on the lever's grip, down as far as it's pressed */
       const mopHands = () => {
         if (!frame.current || wi >= KIT_HANDS.length || !MOP_KIT.ready) return false
+        // (item 1820: let go of its bucket a moment before they turn to go, as the sets' stand)
+        if (w.phase === 'mopTake' ? w.t > KIT_OFF : w.phase === 'mopPut' && w.t > KIT_SET) return false
         const KH = KIT_HANDS[wi]
         if (w.phase === 'wring') {
           const wr = wringAt(w.t)
@@ -15142,11 +15175,15 @@ const LANE_ASIDE = 0.5, LANE_MID = 0.46
 const LANE_NEAR = 0.7
 /**
  * (item 1304) the sweeping things' beats (their pace's seconds): the set taken up off the stand once both hands are on it (their reach there,
- * StaffFigure's REACH_S, done), and off with it; the pan tipped over the can (the shards heard going in), held there, level again, done; the
- * set let go of on the stand, and off from it; how long at the most they stand before the doorway for the stock keeper to step aside (the
- * chore he's at finished first, a case carried out to a fridge and the walk back: no more than a safety)
+ * StaffFigure's REACH_S, done), brought back before them from then (KIT_OFF), and off with it; the pan tipped over the can (the shards heard
+ * going in), held there, level again, done; out to the stand with the set (KIT_ON), let go of on it, and off from it; how long at the most
+ * they stand before the doorway for the stock keeper to step aside (the chore he's at finished first, a case carried out to a fridge and the
+ * walk back: no more than a safety)
  */
-const KIT_GRAB = 0.45, KIT_TAKE_S = 1.05, KIT_TIP_AT = 0.5, KIT_TIP_HOLD = 0.95, KIT_DUMP_S = 1.4, KIT_SET = 0.62, KIT_PUT_S = 0.9, KIT_WAIT_MOST = 90
+const KIT_GRAB = 0.45, KIT_OFF = 0.55, KIT_TAKE_S = 1.05, KIT_ON = 0.2, KIT_TIP_AT = 0.5, KIT_TIP_HOLD = 0.95, KIT_DUMP_S = 1.4, KIT_SET = 0.62, KIT_PUT_S = 0.9, KIT_WAIT_MOST = 90
+/** (item 1820) how long the long things take to be up as they're carried into the stock room, and down again (s); how they're held there (cleanTools'
+ * carryHand); scratch */
+const TOOLS_UP_S = 0.2, KIT_HELD = { narrow: 1, toolsUp: 1 }, KIT_V = new THREE.Vector3()
 /** (item 1304) the phases of a trip to the sweeping things and back that hold the stock room's lane */
 const KIT_LANE = new Set<string>(['kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitDump', 'kitPut', 'strayStowWait', 'strayStowIn', 'strayStow',
   // (item 1710: at the mop's bucket)
