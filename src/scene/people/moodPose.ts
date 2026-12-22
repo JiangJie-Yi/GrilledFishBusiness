@@ -39,6 +39,8 @@ export type Actor = {
   own: number
   lag: number
   want: ActMood | null
+  /** drawn more than once, and this figure out of sight: what it's told comes over them where it stands (`want` is the one's that's seen then) */
+  told: ActMood | null
   /** whether that's a thing of its own (stepAct's `news`), and when they'd begin on it (s) */
   news: boolean
   wantAt: number
@@ -70,7 +72,7 @@ export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
 export function newActor(seed: number, as: string | null = null): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, news: false, wantAt: -1e9, kept: false, late: false, as, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, told: null, news: false, wantAt: -1e9, kept: false, late: false, as, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -137,14 +139,24 @@ const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.0
  */
 export function act(a: Actor, who: string | number, want: ActMood | null, room: Room, now: number, dt: number, size = 1, most = LAG, news = false, weight: Weight | null = null): boolean {
   if (import.meta.env?.DEV) ACTORS.set(who, a)
+  const seen = a.as === null ? undefined : SEEN_AS.get(a.as)
+  if (a.as !== null && !a.hid && seen !== a) {
+    SEEN_AS.set(a.as, a)
+    // (come to be the one that's seen: on from where the other was, one put there only now too, that's had no time to go along with it. And what it's been
+    // told as it stood out of sight isn't come over them only now: they were seen at it elsewhere, or not at all. Back at his fire at the end of a start,
+    // the face still asked for there, the owner had it all over again)
+    if (seen) {
+      goAlong(a, seen)
+      if (want && want === a.told && want !== a.want) { a.want = a.s.want = want; a.kept = a.late = false }
+    }
+  }
+  a.told = a.hid ? want : null
   // (the shop stood still, `dt` none of it (the developer's mode, the day's sheet up): nothing more comes over anyone, what's begun is gone through: the
   // acts go by the page's own clock, and those cross with the wait stamped away at it again and again in a shop that stood still)
   if (dt <= 0) { want = a.want; news = a.news }
   // (grumbling at the wait and then walking out over it: the same feeling, another thing of theirs)
   if (want !== a.want || (news && !a.news)) { a.want = want; a.kept = a.late = false; a.wantAt = now + a.lag * (want === 'surprise' ? Math.min(most, LAG_FRIGHT) : most) }
   a.news = !!want && news
-  const seen = a.as === null ? undefined : SEEN_AS.get(a.as)
-  if (a.as !== null && !a.hid && seen !== a) SEEN_AS.set(a.as, a)
   const f = FORCED.size ? FORCED.get(String(who)) ?? FORCED.get('*') : undefined
   // (out of sight: at what the one of their figures that's seen is at, the arms and the head left where that one has them)
   const along = !f && a.hid && !!seen && seen !== a

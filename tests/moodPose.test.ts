@@ -366,4 +366,35 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
     expect(b.on).toBe(false); expect(b.kept).toBe(false)
     act(b, 'still-b', 'sorrow', roomy(), 5763.1, STEP, 1, 0.3, false, 'event'); expect(b.on).toBe(true)
   })
+  it('back at his fire, where he\'s been asked for a start all the while he was out: not begun over again as he\'s back, whenever that is; what comes over him after it is', () => {
+    const backs = [0.5, 1.5, 2.05, 2.1, 2.15, 2.3, 2.7]
+    backs.forEach((back, i) => {
+      const fire = his(4.2, true), floor = his(4.2, false)
+      const c = play(5800 + i * 10, 7, [
+        { a: fire, say: (t) => { fire.hid = t < back; return from(0, 3, 'surprise', 'sure')(t) ?? from(3.5, 1, 'joy', 'sure')(t) } },
+        { a: floor, say: (t) => { floor.hid = t >= back; return from(0, 0.3, 'surprise', 'sure')(t) } },
+      ])
+      const [start, glad, ...more] = c.begun[0]
+      expect(start, `back at ${back}`).toBeLessThan(0.2); expect(glad, `back at ${back}`).toBeGreaterThan(3.4); expect(more, `back at ${back}`).toEqual([])
+    })
+  })
+  it('a figure of his put on the floor only as he goes out, seen from its first frame: half way through the cheer he had at his fire', () => {
+    const fire = his(4.2, false), floor = his(4.2, false)
+    let at = 0
+    for (let t = 0; t < 2; t += STEP) {
+      fire.hid = t >= 1
+      act(fire, 'cheer-0', 'joy', roomy(), 5880 + t, STEP, 1, 0, false, 'event')
+      if (t < 1) { at = fire.s.at; continue }
+      act(floor, 'cheer-1', 'joy', roomy(), 5880 + t, STEP, 1, 0, false, 'event')
+      expect(floor.on).toBe(true); expect(floor.s.at).toBe(at)
+    }
+  })
+  it('waiting for room for his cheer as he goes over from one to the other: he has it all the same, once there\'s room', () => {
+    const fire = his(4.2, false), floor = his(4.2, true), glad = from(1, 5, 'joy', 'event')
+    const c = play(5890, 12, [
+      { a: fire, say: (t) => { fire.hid = t >= 1.6; return glad(t) } }, { a: floor, say: (t) => { floor.hid = t < 1.6; return glad(t) } },
+      ...[0, 0.1, 0.2].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1, 'sorrow' as ActMood, 'event' as Weight) })),
+    ])
+    expect(c.most).toBeLessThanOrEqual(STAGE.most + 1); expect(c.begun[1].length).toBe(1); expect(c.begun[1][0]).toBeGreaterThan(3)
+  })
 })
