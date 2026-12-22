@@ -77,6 +77,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
   __actors: ACTORS,
 })
 
+/** (in development) one's gone from the shop: no more of them kept */
+export const forgetActor = (who: string | number) => { ACTORS.delete(who) }
+
 /** where whoever's watching is from them, a frame's, and who's right by them: `o` the frame they stand in as they face (their place's, before any act
  * turns them) */
 export function sight(a: Actor, o: THREE.Object3D, camera: THREE.Object3D) {
@@ -94,11 +97,14 @@ const ROUND_FROM = 0.5, ROUND_ALL = 0.9
 const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.004 ? to : from + (to - from) * k)
 /**
  * A frame of it: `want` what comes over them just now (null: nothing), `room` what they've free for it, `now` and `dt` in seconds, `size` how big
- * this one is, `most` how long at the most before they begin (s: none, for what's come to them alone). True while they're at it: `a.p` what to
- * lay on, `a.face` their face.
+ * this one is, `most` how long at the most before they begin (s: none, for what's come to them alone), `news` a thing of its own (stepAct's). True while
+ * they're at it: `a.p` what to lay on, `a.face` their face.
  */
-export function act(a: Actor, who: string | number, want: ActMood | null, room: Room, now: number, dt: number, size = 1, most = LAG): boolean {
+export function act(a: Actor, who: string | number, want: ActMood | null, room: Room, now: number, dt: number, size = 1, most = LAG, news = false): boolean {
   if (import.meta.env?.DEV) ACTORS.set(who, a)
+  // (the shop stood still, `dt` none of it (the developer's mode, the day's sheet up): nothing more comes over anyone, what's begun is gone through: the
+  // acts go by the page's own clock, and those cross with the wait stamped away at it again and again in a shop that stood still)
+  if (dt <= 0) { want = a.want; news = a.s.news }
   if (want !== a.want) { a.want = want; a.wantAt = now + a.lag * (want === 'surprise' ? Math.min(most, LAG_FRIGHT) : most) }
   const f = FORCED.size ? FORCED.get(String(who)) ?? FORCED.get('*') : undefined
   let t = now
@@ -113,7 +119,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     a.s.want = f.mood
   } else {
     const had = a.s.mood, since = a.s.at
-    stepAct(a.s, now >= a.wantAt ? want : a.s.want === want ? want : null, now, a.own * size)
+    stepAct(a.s, now >= a.wantAt ? want : a.s.want === want ? want : null, now, a.own * size, news)
     if (a.s.mood && (a.s.mood !== had || a.s.at !== since)) {
       // (begun: with the hand that's free, for the one-armed)
       if (!had) { a.room.body = room.body; a.room.up = room.up; a.room.head = room.head; a.room.r = room.r; a.room.l = room.l; a.room.wide = room.wide; a.room.dip = room.dip; a.room.near = room.near; a.room.spin = room.spin }
