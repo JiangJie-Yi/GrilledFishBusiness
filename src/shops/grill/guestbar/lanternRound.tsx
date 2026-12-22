@@ -445,7 +445,7 @@ export const LanternRound = memo(function LanternRound() {
   }
   useFrame((_, delta) => {
     // (item 1820: the one in his hand's gone from the shelf, dining/spareCandles)
-    SPARE_CANDLES.out = !!round.current?.has
+    SPARE_CANDLES.out = !!ROUND.current?.has
     const o = g.current, par = o?.parent
     if (!o || !par) return
     const dt = tick(delta), now = performance.now()
