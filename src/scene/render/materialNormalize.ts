@@ -153,7 +153,7 @@ const EMPTY_MET = new WeakSet<THREE.Object3D>()
  * thousandth: the way here is a ten-thousandth of its size, the owner's tasting bowl and chopsticks not in his hands at 0.00017 in the
  * world; nothing shown in the shop stands under 0.002 (tests/e2e/_tiny1167.mjs)): its points all within a hair of one place, nothing in the
  * picture. Its world matrix's columns read as they are, no vector made */
-function scaledAway(o: THREE.Object3D) {
+export function scaledAway(o: THREE.Object3D) {
   const e = o.matrixWorld.elements
   return e[0] * e[0] + e[1] * e[1] + e[2] * e[2] < 1e-6 || e[4] * e[4] + e[5] * e[5] + e[6] * e[6] < 1e-6 || e[8] * e[8] + e[9] * e[9] + e[10] * e[10] < 1e-6
 }

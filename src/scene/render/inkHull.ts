@@ -21,6 +21,9 @@ const HULL = new THREE.ShaderMaterial({
   side: THREE.BackSide,
 })
 
+/** (item 1833) whether a material's one of these by its program (a copy of one, its own width or colour): drawn together with the rest of them
+ * (scene/render/drawTogether) */
+export const isHullProgram = (m: THREE.Material) => (m as THREE.ShaderMaterial).vertexShader === HULL.vertexShader && (m as THREE.ShaderMaterial).fragmentShader === HULL.fragmentShader
 /** the hull's material for a line of the given width (in the model's own units), kept once each */
 const HULLS = new Map<number, THREE.ShaderMaterial>([[0.012, HULL]])
 const HULL_MATS = new Set<THREE.Material>([HULL])

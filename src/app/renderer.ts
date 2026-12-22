@@ -2,6 +2,7 @@ import { normalizeRenderer } from '@/scene/render/materialNormalize'
 import { watchDrawing } from '@/scene/render/worldMerge'
 import { sortByProgram } from '@/scene/render/programSort'
 import { cellDrawing } from '@/scene/render/cellRuns'
+import { drawTogether } from '@/scene/render/drawTogether'
 import { leaveOutHidden } from '@/scene/render/behindRoom'
 import * as THREE from 'three'
 import { QUALITY, webgl2There } from '@/scene/render/quality'
@@ -39,6 +40,8 @@ export const makeRenderer = ({ canvas }: { canvas: any }) => {
       sortByProgram(r)
       // (item 767: a look of the room's merge drawn in one call, its stretches out of the camera's view left out: scene/render/cellRuns)
       cellDrawing(r)
+      // (item 1833: what's drawn by itself noted as it's drawn, and drawn together, a call for all of a kind: scene/render/drawTogether)
+      drawTogether(r)
       // (item 1833: what stands still behind the room left out while the camera stands still: scene/render/behindRoom; the outermost, so what it
       // leaves out costs nothing)
       leaveOutHidden(r)

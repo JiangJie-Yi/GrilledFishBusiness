@@ -22,7 +22,7 @@ type Program = { uniforms: Record<string, THREE.IUniform>; vertexShader: string;
 
 const PLAIN = THREE.Material.prototype.onBeforeCompile
 const own = (t: THREE.Texture | null | undefined): t is THREE.Texture => !!t && !isDummyMap(t) && !isFlatNormal(t)
-const glows = (m: Any) => !!m.emissive && m.emissiveIntensity !== 0 && (m.emissive.r !== 0 || m.emissive.g !== 0 || m.emissive.b !== 0)
+export const glows = (m: Any) => !!m.emissive && m.emissiveIntensity !== 0 && (m.emissive.r !== 0 || m.emissive.g !== 0 || m.emissive.b !== 0)
 /** (materialNormalize's tiny one for all that have none of their own) */
 const NO_CUT = 0.002
 
@@ -38,33 +38,38 @@ const KNOWN = (() => {
 })()
 if (!KNOWN) console.error('[picturePool] three\'s programs aren\'t as they were known: nothing pooled')
 
-/** whether a material can be drawn from a pool as it is now: opaque and whole, nothing read but its picture (and its glow by the same one) */
-function fits(m: Any) {
-  if (m.transparent || m.opacity < 1 || m.alphaTest > NO_CUT || m.blending !== THREE.NormalBlending || !m.colorWrite || m.stencilWrite || m.wireframe) return false
+/** whether a material can be drawn from a pool as it is now: opaque and whole (or `cut` out by its picture, where that's asked for), nothing
+ * read but its picture (and its glow by the same one) */
+export function fits(m: Any, cut = false) {
+  if (m.transparent || m.opacity < 1 || (m.alphaTest > NO_CUT && !cut) || m.blending !== THREE.NormalBlending || !m.colorWrite || m.stencilWrite || m.wireframe) return false
   if (m.alphaMap || m.alphaHash || m.alphaToCoverage || m.aoMap || m.lightMap || m.bumpMap || m.displacementMap || m.specularMap || own(m.normalMap)) return false
   const t = m.map as THREE.Texture | null
   if (t && (t.channel !== 0 || (t as THREE.VideoTexture).isVideoTexture)) return false
-  return !(glows(m) && own(m.emissiveMap) && m.emissiveMap !== t)
+  return !(glows(m) && glowsApart(m))
 }
+/** whether its glow would be by a picture other than its own */
+export const glowsApart = (m: Any) => own(m.emissiveMap) && m.emissiveMap !== m.map
 
 /**
  * What two materials must share to be drawn from one pool (everything but what goes by the piece), or null for one that can't be. Its first
- * part, before the '¦', is what decides the program.
+ * part, before the '¦', is what decides the program. (`cut`: one cut out by its picture too, how much of it seen through in what they share;
+ * `colours`: whether their points' colours are read, where one without any is given white ones to go with the rest)
  */
-export function poolKind(mat: THREE.Material): string | null {
+export function poolKind(mat: THREE.Material, cut = false, colours = mat.vertexColors): string | null {
   const m = mat as Any
   const kind = m.isMeshToonMaterial ? 'toon' : m.isMeshStandardMaterial ? 'standard' : m.isMeshBasicMaterial ? 'basic' : null
   if (!KNOWN || kind === null || m.onBeforeCompile !== PLAIN || m.userData.keepProgram || m.precision || m.dithering || m.premultipliedAlpha || m.clippingPlanes?.length) return null
-  if (!fits(m)) return null
+  if (!fits(m, cut)) return null
   // (not given what it lacks yet (materialNormalize), it's as it was made: left be)
   if (kind === 'toon' && !m.gradientMap) return null
   if (kind === 'standard' && (own(m.roughnessMap) || own(m.metalnessMap) || m.transmission || m.clearcoat || m.sheen || m.iridescence || m.anisotropy)) return null
   if (kind === 'basic' && m.envMap) return null
-  const program = [kind, m.flatShading ? 'flat' : '', m.vertexColors ? 'colours' : '', m.toneMapped, m.fog, m.alphaTest > 0, m.envMap?.uuid ?? ''].join('|')
+  const program = [kind, m.flatShading ? 'flat' : '', colours ? 'colours' : '', m.toneMapped, m.fog, m.alphaTest > 0, m.envMap?.uuid ?? ''].join('|')
   return `${program}¦${[m.side, m.depthWrite, m.depthTest, m.depthFunc, m.polygonOffset ? `${m.polygonOffsetFactor},${m.polygonOffsetUnits}` : '',
-    kind === 'toon' ? m.gradientMap.uuid : '', kind === 'standard' ? m.envMapIntensity : ''].join('|')}`
+    kind === 'toon' ? m.gradientMap.uuid : '', kind === 'standard' ? m.envMapIntensity : '', m.alphaTest > NO_CUT ? m.alphaTest : ''].join('|')}`
 }
-const programOf = (kind: string) => kind.slice(0, kind.indexOf('¦'))
+/** the part of a kind that decides the program */
+export const programOf = (kind: string) => kind.slice(0, kind.indexOf('¦'))
 
 /** one of a pool's places: a look, the pieces in it drawn with one picture */
 export type Slot = {
@@ -146,11 +151,29 @@ const pick = (from: number, to: number, pad: string): string => {
   const mid = (from + to) / 2
   return `${pad}if ( i < ${mid} ) {\n${pick(from, mid, pad + '\t')}${pad}} else {\n${pick(mid, to, pad + '\t')}${pad}}\n`
 }
+/** what goes from a piece's points to its dots: which picture, the colour over it, and by its kind the glow and the finish */
+export const pooledVaryings = (lit: boolean, finish: boolean) => ['varying float vJgsPic;', 'varying vec3 vJgsTint;', ...(lit ? ['varying vec4 vJgsGlow;'] : []), ...(finish ? ['varying vec2 vJgsFinish;'] : [])].join('\n')
+/** three's own program for a kind's dots, its picture read from the pool */
+export function pooledFragment(source: string, lit: boolean, finish: boolean) {
+  let s = source
+    .replace(FRAGMENT[0], `uniform sampler2D jgsPics[ ${POOL} ];
+${pooledVaryings(lit, finish)}
+vec4 jgsPicture( const in vec2 uv ) {
+	vec2 dx = dFdx( uv ), dy = dFdy( uv );
+	int i = int( vJgsPic + 0.5 );
+	vec4 c = vec4( 1.0 );
+${pick(0, POOL, '\t')}	return c;
+}`)
+    .replace(FRAGMENT[1], `vec4 jgsPictured = jgsPicture( vMapUv );
+	diffuseColor *= vec4( vJgsTint, 1.0 ) * jgsPictured;`)
+  if (lit) s = s.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = vJgsGlow.w > 0.5 ? vJgsGlow.rgb * jgsPictured.rgb : vJgsGlow.rgb;')
+  if (finish) s = s.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vJgsFinish.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vJgsFinish.y;')
+  return s
+}
 /** a pool's program: three's own for the kind, its picture read from the pool */
 function program(p: Pool, lit: boolean, finish: boolean) {
   return (s: Program) => {
     Object.assign(s.uniforms, { jgsPics: { value: p.pics }, jgsUv: { value: p.uv }, jgsTint: { value: p.tint } }, lit ? { jgsGlow: { value: p.glow } } : {}, finish ? { jgsFinish: { value: p.finish } } : {})
-    const list = ['varying float vJgsPic;', 'varying vec3 vJgsTint;', ...(lit ? ['varying vec4 vJgsGlow;'] : []), ...(finish ? ['varying vec2 vJgsFinish;'] : [])].join('\n')
     s.vertexShader = s.vertexShader
       .replace(VERTEX[0], `${VERTEX[0]}
 attribute float jgsPic;
@@ -158,35 +181,29 @@ uniform mat3 jgsUv[ ${POOL} ];
 uniform vec3 jgsTint[ ${POOL} ];
 ${lit ? `uniform vec4 jgsGlow[ ${POOL} ];` : ''}
 ${finish ? `uniform vec2 jgsFinish[ ${POOL} ];` : ''}
-${list}`)
+${pooledVaryings(lit, finish)}`)
       .replace(VERTEX[1], `int jgsAt = int( jgsPic + 0.5 );
 	vJgsPic = jgsPic;
 	vMapUv = ( jgsUv[ jgsAt ] * vec3( uv, 1.0 ) ).xy;
 	vJgsTint = jgsTint[ jgsAt ];
 	${lit ? 'vJgsGlow = jgsGlow[ jgsAt ];' : ''}
 	${finish ? 'vJgsFinish = jgsFinish[ jgsAt ];' : ''}`)
-    s.fragmentShader = s.fragmentShader
-      .replace(FRAGMENT[0], `uniform sampler2D jgsPics[ ${POOL} ];
-${list}
-vec4 jgsPicture( const in vec2 uv ) {
-	vec2 dx = dFdx( uv ), dy = dFdy( uv );
-	int i = int( vJgsPic + 0.5 );
-	vec4 c = vec4( 1.0 );
-${pick(0, POOL, '\t')}	return c;
-}`)
-      .replace(FRAGMENT[1], `vec4 jgsPictured = jgsPicture( vMapUv );
-	diffuseColor *= vec4( vJgsTint, 1.0 ) * jgsPictured;`)
-    if (lit) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = vJgsGlow.w > 0.5 ? vJgsGlow.rgb * jgsPictured.rgb : vJgsGlow.rgb;')
-    if (finish) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vJgsFinish.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vJgsFinish.y;')
+    s.fragmentShader = pooledFragment(s.fragmentShader, lit, finish)
   }
 }
-/** a pool's material: of the kind of `like`, white, its picture's place held by the white one (what a shadow's drawn through) */
-function material(like: THREE.Material, slots: Slot[]): Pool {
+/** a new material of the kind of `like`, drawn the way it is, white, its picture's place held by the white one; and whether it's lit, and has a
+ * lit surface's finish */
+export function kindLike(like: THREE.Material): { o: Any; lit: boolean; finish: boolean } {
   const m = like as Any
   const lit = !m.isMeshBasicMaterial, finish = !!m.isMeshStandardMaterial
   const o = (m.isMeshToonMaterial ? new THREE.MeshToonMaterial({ gradientMap: m.gradientMap }) : finish ? new THREE.MeshStandardMaterial({ envMap: m.envMap, envMapIntensity: m.envMapIntensity }) : new THREE.MeshBasicMaterial()) as unknown as Any
   for (const k of ['side', 'depthWrite', 'depthTest', 'depthFunc', 'toneMapped', 'fog', 'flatShading', 'vertexColors', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'alphaTest']) if (m[k] !== undefined) (o as Record<string, unknown>)[k] = m[k]
   o.map = WHITE_MAP
+  return { o, lit, finish }
+}
+/** a pool's material: of the kind of `like`, white, its picture's place held by the white one (what a shadow's drawn through) */
+function material(like: THREE.Material, slots: Slot[]): Pool {
+  const { o, lit, finish } = kindLike(like)
   o.name = 'PicturePool'
   const p = emptyPool(o, slots)
   // (only how a dot's coloured is its own, its points where its shape has them: scene/render/behindRoom may ask whether it's behind the rest)
