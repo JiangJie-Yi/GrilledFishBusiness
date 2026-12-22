@@ -83,7 +83,8 @@ export const Brand = memo(function Brand({ night, late = false, lang, shop = 'gr
               <feDisplacementMap in="SourceGraphic" in2="n" scale="1.3" xChannelSelector="R" yChannelSelector="G" />
             </filter>
           </svg>
-          <span key="night" className="brand-late" aria-hidden="true">深夜</span>
+          {/* (its face apart from its glow, which fades by itself under it: styles/stage.css) */}
+          <span key="night" className="brand-late" aria-hidden="true"><span className="brand-late-face">深夜</span></span>
         </>
       )}
     </h1>

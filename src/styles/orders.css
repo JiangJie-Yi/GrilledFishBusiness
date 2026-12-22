@@ -19,14 +19,39 @@
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
 }
 
+/* (its glow breathes: two of them, near and wide, faded one into the other (item 1833). A shadow's own animation can't be left to the
+   browser's compositor: the page's styles worked out and the button painted anew every frame, the whole time the shop was open) */
 .ai-toggle.is-on .shop-lamp {
+  position: relative;
   background: #fff3b0;
-  box-shadow: 0 0 6px 2px rgb(255 230 140 / 0.9);
-  animation: shop-lamp 2.4s ease-in-out infinite;
+  box-shadow: none;
 }
 
-@keyframes shop-lamp {
-  50% { box-shadow: 0 0 10px 4px rgb(255 230 140 / 0.7); }
+.ai-toggle.is-on .shop-lamp::before,
+.ai-toggle.is-on .shop-lamp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.ai-toggle.is-on .shop-lamp::before {
+  box-shadow: 0 0 6px 2px rgb(255 230 140 / 0.9);
+  animation: shop-lamp-near 2.4s ease-in-out infinite;
+}
+
+.ai-toggle.is-on .shop-lamp::after {
+  box-shadow: 0 0 10px 4px rgb(255 230 140 / 0.7);
+  opacity: 0;
+  animation: shop-lamp-wide 2.4s ease-in-out infinite;
+}
+
+@keyframes shop-lamp-near {
+  50% { opacity: 0; }
+}
+
+@keyframes shop-lamp-wide {
+  50% { opacity: 1; }
 }
 
 /* ---- a customer's order coming in: the tag lights up and gets their number, and the slip is written ---- */

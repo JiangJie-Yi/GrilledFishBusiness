@@ -1,0 +1,55 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+
+/** what the browser's compositor can move by itself, the page's own thread left alone */
+const FREE = new Set(['transform', 'opacity', 'translate', 'rotate', 'scale', 'filter'])
+/**
+ * those that repaint the page every frame all the same, and where they show: none of them stays up while the shop's open and the owner's only
+ * watching (the newcomer's guide, a row being taken off the menu, a seat a card is held over, the tags over the food while researching)
+ */
+const RARE: Record<string, string> = { 'guide-glow': 'welcome.css', 'nb-off-arm': 'menu-board.css', 'ofc-drop': 'menu-board.css', 'roast-ready': 'roasting-tags.css' }
+
+const bare = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '')
+/** every @keyframes: the properties it moves, and the sheet it's in */
+function keyframes(css: Map<string, string>) {
+  const out = new Map<string, { file: string; props: string[] }>()
+  for (const [file, s] of css) {
+    for (const m of s.matchAll(/@keyframes\s+([\w-]+)\s*\{/g)) {
+      let i = m.index + m[0].length, depth = 1
+      const from = i
+      for (; depth && i < s.length; i++) depth += s[i] === '{' ? 1 : s[i] === '}' ? -1 : 0
+      const props = [...s.slice(from, i - 1).matchAll(/(?:[{;]|^)\s*([a-z-]+)\s*:/g)].map((x) => x[1])
+      out.set(m[1], { file, props: [...new Set(props)].filter((p) => p !== 'animation-timing-function') })
+    }
+  }
+  return out
+}
+
+feature('畫面上的網頁不拖慢遊戲（第 1833 項）', () => {
+  scenario('沒完沒了的網頁動畫，只動瀏覽器能自己合成的東西', ({ given, when, then, and }) => {
+    given('遊戲所有的樣式檔', (w) => {
+      const dir = 'src/styles'
+      w.css = new Map(readdirSync(dir).filter((f) => f.endsWith('.css')).map((f) => [f, bare(readFileSync(`${dir}/${f}`, 'utf8'))]))
+    })
+    when('找出每一個一直重複的動畫', (w) => {
+      const frames = keyframes(w.css)
+      w.endless = new Map<string, { file: string; props: string[] }>()
+      for (const s of w.css.values()) {
+        for (const m of s.matchAll(/animation(?:-name)?\s*:\s*([^;}]+)/g)) {
+          for (const one of m[1].split(/,(?![^(]*\))/)) {
+            if (!/\binfinite\b/.test(one)) continue
+            for (const word of one.trim().split(/\s+/)) if (frames.has(word)) w.endless.set(word, frames.get(word))
+          }
+        }
+      }
+    })
+    then('營業中一直亮著的燈、深夜的印章都只淡入淡出', (w) => {
+      for (const k of ['shop-lamp-near', 'shop-lamp-wide', 'brand-late-glow']) expect(w.endless.get(k)?.props).toEqual(['opacity'])
+    })
+    and('其他的也只移動、轉、縮放、淡入淡出；會逼整頁重畫的只有少數幾個偶爾才出現的', (w) => {
+      const heavy = [...w.endless].filter(([, k]) => k.props.some((p: string) => !FREE.has(p))).map(([name, k]) => [name, k.file])
+      expect(Object.fromEntries(heavy)).toEqual(RARE)
+    })
+  })
+})
