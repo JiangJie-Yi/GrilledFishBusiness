@@ -2,13 +2,16 @@ import type * as THREE from 'three'
 import { GLTFLoader } from 'three-stdlib'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { compressedFormats } from './quality'
+import { whenDrawn } from './flatGate'
 
 /**
  * Models whose pictures are KTX2 (Basis Universal, item 571: scripts/ktx2-models.mjs, in the build) read with a KTX2 loader: one for every
- * GLTFLoader drei makes (useGLTF has no way to give one for all; each model's own call would need it), handed to it as it parses. The
- * transcoder (public/basis, three's own) is fetched only when the first such picture is. Which compressed format the card takes comes from
- * scene/quality's one look at it (models are preloaded before the renderer's made); a card that takes none (software GL) gets the pictures
- * as plain RGBA, never a model that won't load.
+ * GLTFLoader drei makes (useGLTF has no way to give one for all; each model's own call would need it), handed to it as it parses. Which
+ * compressed format the card takes comes from scene/quality's one look at it (models are preloaded before the renderer's made); a card that
+ * takes none (software GL) gets the pictures as plain RGBA, never a model that won't load.
+ * The transcoder (public/basis, three's own, 0.26 MB) is asked for as the page opens, ahead of the models (item 1833): it was fetched
+ * only as the first such picture was come upon, behind the hundred and more files already asked for, and every one of the 133 waited for it, the
+ * models they're on with them. In the build only: the pictures are KTX2 there alone.
  */
 /**
  * A compressed picture's levels let go of in JS once they're on the graphics card (the Tester window's soak, item 571: the KTX2 pictures,
@@ -42,6 +45,7 @@ function ktx2(): KTX2Loader {
   shared = loader
   return loader
 }
+if (import.meta.env.PROD && typeof document !== 'undefined') whenDrawn(() => { ktx2().init().catch(() => { /* (told of by each picture that wants it) */ }) })
 
 /**
  * A model's parser let go of once the model's handed over (item 1487). drei keeps every model it loads for as long as the page is open
