@@ -33,6 +33,18 @@ export const SHELTER = {
 export const BROLLY_S = { wet: 0.4, open: 0.3, back: 0.3 } as const
 /** with something held up over the head (the dumpster's lid lifted over it): it's leant back off it and drawn in to this much open */
 export const OVERHEAD_OPEN = 0.75
+/** (item 1821's leftover of item 1764: at the stone lantern the owner's was two thirds open, half his head out from under it, and as he came up
+ * to it drew in to a twentieth and sprang out again: its middle, forward over the head, came right over the lantern's roof) leant back off a
+ * tall thing before them: how much further than on the shoulder at the most (radians), in how many steps it's tried (the least that leaves it
+ * room to be open `enough`, or the one that leaves it most: awayStep; any further back and the head's out from under its front: at the lantern
+ * 65 % of the head under it on the shoulder, 91 % at a quarter of a radian, 70 % at half of one), and how long the whole of it takes (s) */
+export const AWAY = { most: 0.5, steps: 4, enough: 0.93, s: 0.3 } as const
+/** which of those steps (0 on the shoulder .. AWAY.steps the furthest back), by the room there'd be round it at each (roomAt's) */
+export function awayStep(room: ArrayLike<number>): number {
+  let best = 0
+  for (let i = 0; i <= AWAY.steps && room[best] < AWAY.enough; i++) if (room[i] > room[best] + 0.02) best = i
+  return best
+}
 
 /** whether a body there is out before the shop (past the doorway, on the earth before it or the street) */
 export function outFront(x: number, y: number, z: number): boolean {
@@ -69,13 +81,14 @@ export function roomAt(cx: number, cz: number, rimY: number, tipY: number, reach
 }
 
 /** one umbrella's state: in hand (taken up at the door), how far open, the rain's share of that (eased as it comes on or goes off while
- * they're out), how far it's leant back off what's over the head (eased) */
-export type Brolly = { held: boolean; open: number; wet: number; back: number }
-export const newBrolly = (): Brolly => ({ held: false, open: 0, wet: 0, back: 0 })
+ * they're out), how far it's leant back off what's over the head (eased), and off what stands before them (0..1 of AWAY.most, eased) */
+export type Brolly = { held: boolean; open: number; wet: number; back: number; away: number }
+export const newBrolly = (): Brolly => ({ held: false, open: 0, wet: 0, back: 0, away: 0 })
 
 /** this frame's: where they are (the way in's frame), how hard it's raining (guestbar/shopFront's RAIN_NOW), how far open the room round its
- * canopy lets it be (roomAt), whether something's held up over the head */
-export type BrollyAt = { x: number; y: number; z: number; rain: number; room: number; overhead: boolean }
+ * canopy lets it be (roomAt), whether something's held up over the head, how far back off a tall thing before them it'd be best (0..1 of
+ * AWAY.most: awayStep's; none said: on the shoulder) */
+export type BrollyAt = { x: number; y: number; z: number; rain: number; room: number; overhead: boolean; away?: number }
 
 const toward = (v: number, to: number, step: number) => (v < to ? Math.min(to, v + step) : Math.max(to, v - step))
 
@@ -83,7 +96,7 @@ const toward = (v: number, to: number, step: number) => (v < to ? Math.min(to, v
 export function brollyStep(b: Brolly, a: BrollyAt, dt: number): Brolly {
   if (!outFront(a.x, a.y, a.z)) {
     // (in at the door, or never out: put back, or none taken up)
-    b.held = false; b.open = 0; b.wet = 0; b.back = 0
+    b.held = false; b.open = 0; b.wet = 0; b.back = 0; b.away = 0
     return b
   }
   const wet = a.rain >= RAIN_GEAR
@@ -95,6 +108,7 @@ export function brollyStep(b: Brolly, a: BrollyAt, dt: number): Brolly {
   if (!b.held) return b
   b.wet = toward(b.wet, wet ? 1 : 0, dt / BROLLY_S.wet)
   b.back = toward(b.back, a.overhead ? 1 : 0, dt / BROLLY_S.back)
+  b.away = toward(b.away, a.away ?? 0, dt / AWAY.s)
   const want = Math.min(openAt(a.x, a.z), b.wet, 1 - (1 - OVERHEAD_OPEN) * b.back, a.room)
   b.open = want <= b.open ? Math.max(0, want) : Math.min(want, b.open + dt / BROLLY_S.open)
   return b

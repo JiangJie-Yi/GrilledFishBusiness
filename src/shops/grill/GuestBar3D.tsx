@@ -8991,12 +8991,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // were going, and opened only as they set off again, their front in its leaves before it was open), till they're out past it)
             const stopAt = Math.max(0, len - doorLead.len - DOOR_PULL_BACK)
             // (item 1764's review: and as the customers (eaveHoldS), raining as they come out to the stop under the eave with nothing over them,
-            // stood there while a folding one's out of their bag and up (what they carry over to the other hand first), then on; whether, and
+            // stood there while a folding one's out of their bag and up (what they carry over to the other hand first: `thankS`, none of theirs in hand if they gave up waiting), then on; whether, and
             // how long, settled as they come to it)
             const toEave = doorLead.len ? withPause(raw, stopAt, DOOR_SLIDE_S * sp) : raw, eaveAt = len - doorLead.waitD
             if (doorLead.len && v.eaveS === undefined && toEave >= eaveAt - 0.005) {
-              v.eaveS = wetNow(RAIN_NOW.k) && v.fold === undefined && !(v.gear && v.gear.coat >= 0 && v.gear.worn) ? eaveHoldS(false, false, true, true) : 0
-              if (v.eaveS > 0) { v.gear ??= bareGear(); v.fold = foldFrom(true) + Math.max(0, (toEave - eaveAt) / sp); v.foldC = foldOf(v.id); v.foldSaid = 0 }
+              v.eaveS = wetNow(RAIN_NOW.k) && v.fold === undefined && !(v.gear && v.gear.coat >= 0 && v.gear.worn) ? eaveHoldS(false, false, true, v.thankS > 0) : 0
+              if (v.eaveS > 0) { v.gear ??= bareGear(); v.fold = foldFrom(v.thankS > 0) + Math.max(0, (toEave - eaveAt) / sp); v.foldC = foldOf(v.id); v.foldSaid = 0 }
             }
             const d = Math.min(len, doorLead.len ? withPause(toEave, eaveAt, (v.eaveS ?? 0) * sp) : raw)
             // (item 1462: whoever's on their way in through it let by first, stood there)
@@ -9043,7 +9043,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // Under the eave they're dry, and a raincoat on is enough)
         if ((v.phase === 'in' || (v.phase === 'out' && v.t >= v.thankS)) && doorLead.len && v.fold === undefined) {
           const c = rainCatch(doorZ(v.pos), RAIN_NOW.k, !!v.gear && v.gear.coat >= 0 && v.gear.worn, v.fade > UMB_SEEN)
-          if (c) { v.gear ??= bareGear(); v.fold = c === 'stop' ? foldFrom(v.phase === 'out') : catchHoldS(false); v.foldC = foldOf(v.id); v.foldSaid = c === 'open' ? 1 : 0; v.late = c === 'stop' }
+          if (c) { v.gear ??= bareGear(); v.fold = c === 'stop' ? foldFrom(v.phase === 'out' && v.thankS > 0) : catchHoldS(false); v.foldC = foldOf(v.id); v.foldSaid = c === 'open' ? 1 : 0; v.late = c === 'stop' }
         }
       }
       // (the stand: with someone at the counter, the first bag on it whose customer's waiting turned round for, taken up and brought round, and (its

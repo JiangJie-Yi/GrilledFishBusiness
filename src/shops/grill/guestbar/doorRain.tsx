@@ -3,7 +3,13 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
 import { BEAD_S, dripGap } from '@/game/world/roofRain'
+import {
+  CANOPY_DRY, CANOPY_WET, LAND_ODDS, STREAKS, canopyOver, landSize, rimDrips, streakLit, streakLong, streakPace, streakShare, streakWide, type Canopy,
+} from '@/game/world/rainLook'
+import { KASAS_UP } from '@/scene/people/rainGear3D'
+import { inWater } from '@/game/world/puddles'
 import { RAIN_NOW, FACADE_DROP } from './shopFront'
+import { STREET_PLAN, WATER_GROUND } from './ground'
 import { BAMBOO_X, FLASHING_Z, frontDrips, roofTopAt } from './roofShape'
 import { WIND_NOW } from './windNow'
 import { EAVE_Z } from '@/game/guests/eaveRain'
@@ -20,6 +26,12 @@ import { EAVE_Z } from '@/game/guests/eaveRain'
  * bargeboard at each trough's end that reaches the edge (the shoulders' either side of the doorway, taking the swept-up middle's water,
  * the busiest; over the door's bamboo too, its drops ending in its leaves) and at the arch's two ends. Each gathers at the edge a moment,
  * swelling, then lets go, stretching as it falls, and ends on what's under it.)
+ * (Item 1821, the owner's 「下雨細節得做到，可以用0-100%來量化。」: by how hard it rains (game/world/rainLook), not only how many streaks there are
+ * but how long, thick and quick each is, a drizzle's fine and drifting down, a downpour's long and driving; some of those that come down on
+ * open ground leave a small quick splash there, as many as there's rain (none in a puddle: its own water has their rings); and the drips off
+ * the eave go on a while after it's stopped, less and less often (RAIN_NOW's left). The hardest has 900 streaks, not 360 (seen from the street a
+ * downpour was a few dozen lines), still the one mesh. And an umbrella up out in it keeps it off whoever's under it: a streak ends on its cloth
+ * (rainGear3D's KASAS_UP), and it runs off the rim in drops, the more the harder it rains, a few seconds on after they're in under the eave.)
  * (The stones wet and darker, and the sun's shadows faint and soft under the cloud, are the ground's (ground.tsx's GROUND_WET, floors.tsx)
  * and the key light's (app/Scene, game/world/roomLights' shadowDepth))
  */
@@ -35,8 +47,19 @@ const GROUND_Y = -0.452
 // ground's top x -6.08 to 1.48, out to z 1.80; the gravel x -5.72 to 0.53, z 0.46 (the front's foot) to 1.29. So the whole strip before the
 // shop, a few centimetres in from the ground's edges, from the front's foot out; none under the eave nor through the door's bamboo (spot))
 const AREA = { x: [-5.6, 1.42] as const, z: [0.55, 1.74] as const, top: 3.3 - FACADE_DROP }
-/** (item 1611: as many to a square metre as the 320 were over the ground alone, now over the roof's tiles too: 7.0 m² → 7.85) */
-const STREAKS = 360, DROPS = 40, SPLASHES = 32
+/** (item 1821) and the ground's corner beside the door's bamboo, rounded (item 1002's; ground.tsx's STREET_PLAN): its middle, and how far out
+ * from that the rain comes down, as far in from the edge as the area is: past it a streak fell by the earth and its splash hung over nothing */
+const CORNER = { x: 1.48 - STREET_PLAN.earthRound, z: 1.8 - STREET_PLAN.earthRound, r: STREET_PLAN.earthRound - 0.06 } as const
+const inArea = (x: number, z: number) =>
+  x > AREA.x[0] && x < AREA.x[1] && z < AREA.z[1] && (x < CORNER.x || z < CORNER.z || (x - CORNER.x) ** 2 + (z - CORNER.z) ** 2 < CORNER.r ** 2)
+/** (the streaks: rainLook's STREAKS, item 1611: over the roof's tiles as over the ground, as many to a square metre) */
+const DROPS = 40, SPLASHES = 32
+/** (item 1821) the drops off the umbrellas' rims, the most of them falling at once (in the drips' mesh); how far out from the door they're let
+ * fall (nearer, it's the steps under them: no ring there); how long after an umbrella was last drawn up it's gone (ms) */
+const RIM_DROPS = 64, RIM_Z = 0.95, KASA_GONE = 250
+/** (item 1821) the streaks' own splashes besides the drips', the most of them at once (in the drips' mesh: no draw more), and how long one lasts
+ * (s) and how far it spreads (the bar's units: some 7 cm across), quick and small beside a drip's */
+const LANDS = 560, LAND_S = 0.3, LAND_SPREAD = 0.034
 /** (item 1686) a typhoon's rain: driven across by its wind, the streaks leant over as they fall (SLANT: how far across for a unit down in the
  * hardest gust, as much less as the wind is: between its gusts game/world/weather's WIND_BASE of it), half as many again as the hardest
  * rain's in a gust (GUST_MORE more of them, the pool made that much bigger: no draw more, the one instanced mesh's count), falling faster in
@@ -69,6 +92,7 @@ function spot(s: Streak) {
       s.x = s.land = x; s.z = z; s.floor = top - FACADE_DROP
       return
     }
+    if (!inArea(x, z)) continue
     s.x = s.land = x; s.z = z; s.floor = GROUND_Y
     return
   }
@@ -210,13 +234,26 @@ export const RAIN_TINT: Record<string, string> = { day: '#d3dbe3', dawn: '#b9c2c
 }
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
+/** one of the small splashes (LANDS, the next in turn) there, `big` of the most */
+type Splash = { x: number; y: number; z: number; r: number; t: number }
+function plop(m: { sp: Splash[]; next: number }, x: number, y: number, z: number, big: number) {
+  const q = m.sp[SPLASHES + m.next]
+  m.next = (m.next + 1) % LANDS
+  q.x = x; q.y = y; q.z = z; q.r = big; q.t = 0
+}
+/** whether that place on the ground (the doorway's frame, `g`'s) is in a puddle's water: its own rings there; `at` to work in */
+function inPuddle(g: THREE.Object3D, at: THREE.Vector3, pools: typeof WATER_GROUND.water, x: number, z: number) {
+  const p = g.localToWorld(at.set(x, GROUND_Y, z)).applyMatrix4(WATER_GROUND.inv)
+  return inWater(pools, p.x, p.z)
+}
 
 export const DoorRain = memo(function DoorRain() {
   const made = useMemo(() => {
+    const ALL = SPLASHES + LANDS
     const streaks = new THREE.InstancedMesh(STREAK_GEO, STREAK_MAT, STREAK_POOL)
     // (the drops falling, and one gathering at each place)
-    const drops = new THREE.InstancedMesh(DROP_GEO, STREAK_MAT, DROPS + COLS.length)
-    const splashes = new THREE.InstancedMesh(SPLASH_GEO, SPLASH_MAT, SPLASHES)
+    const drops = new THREE.InstancedMesh(DROP_GEO, STREAK_MAT, DROPS + RIM_DROPS + COLS.length)
+    const splashes = new THREE.InstancedMesh(SPLASH_GEO, SPLASH_MAT, ALL)
     for (const m of [streaks, drops, splashes]) {
       m.frustumCulled = false
       m.visible = false
@@ -225,23 +262,28 @@ export const DoorRain = memo(function DoorRain() {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     }
     const black = new THREE.Color(0, 0, 0)
-    for (let i = 0; i < SPLASHES; i++) splashes.setColorAt(i, black)
+    for (let i = 0; i < ALL; i++) splashes.setColorAt(i, black)
     // (the streaks: each its place, where it ends and its own pace a little; the drips' places: when the next drop starts to gather, how far
     // it's gathered (-1 none); the drops falling: from which, their height and speed; the splashes: where, how high, how big, how far through)
     const st = Array.from({ length: STREAK_POOL }, () => { const s: Streak = { x: 0, y: 0, z: 0, v: rnd(0.85, 1.15), floor: GROUND_Y, land: 0 }; spot(s); s.y = rnd(s.floor, topAt(s.x)); return s })
     const cl = COLS.map(() => ({ next: rnd(0, 1.2), bead: -1, beadS: BEAD_S }))
     const dr = Array.from({ length: DROPS }, () => ({ col: -1, y: 0, v: 0 }))
-    const sp = Array.from({ length: SPLASHES }, () => ({ x: 0, y: 0, z: 0, r: 1, t: 1 }))
+    // (item 1821: those off the umbrellas' rims; the umbrellas up, in this frame: `caps`, as many of them as `up`)
+    const rim = Array.from({ length: RIM_DROPS }, () => ({ on: false, x: 0, y: 0, z: 0, v: 0 }))
+    const caps: Canopy[] = []
+    // (the drips' first, then the streaks' own; `next`: the next of those to use)
+    const sp = Array.from({ length: ALL }, () => ({ x: 0, y: 0, z: 0, r: 1, t: 1 }))
     // (where the drops end: measured as a shower starts and again while it rains, a place a frame (`landing`: the next one, all done at
     // COLS.length), onto `targets`)
-    return { streaks, drops, splashes, st, cl, dr, sp, m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4() }
+    return { streaks, drops, splashes, st, cl, dr, sp, rim, caps, inv: new THREE.Matrix4(), m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4(), next: 0, at: new THREE.Vector3() }
   }, [])
   const group = useRef<THREE.Group>(null)
   useEffect(() => () => { for (const m of [made.streaks, made.drops, made.splashes]) m.dispose() }, [made])
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05), k = RAIN_NOW.k
-    const { streaks, drops, splashes, st, cl, dr, sp, m4, col } = made
-    const on = k > 0.02
+    const { streaks, drops, splashes, st, cl, dr, sp, rim, caps, m4, col } = made
+    // (the streaks while it rains; the drips while there's water to come off the roof, a while after it's stopped as well)
+    const on = k > 0.02, runs = RAIN_NOW.left > 0.02
     // (what's under each place: looked for as a shower starts and every LAND_AGAIN s while it rains, one place a frame)
     const g = group.current
     if (on && g?.parent) {
@@ -253,32 +295,67 @@ export const DoorRain = memo(function DoorRain() {
       }
     } else if (made.landAgain !== 0 || made.landing < COLS.length) { made.landAgain = 0; made.landing = COLS.length; made.targets.length = 0 }
     let anySplash = false, anyDrop = false
-    for (let i = 0; i < SPLASHES; i++) if (sp[i].t < 1) { anySplash = true; break }
+    for (let i = 0; i < sp.length; i++) if (sp[i].t < 1) { anySplash = true; break }
     for (let i = 0; i < DROPS; i++) if (dr[i].col >= 0) { anyDrop = true; break }
+    for (let i = 0; i < RIM_DROPS && !anyDrop; i++) if (rim[i].on) anyDrop = true
     streaks.visible = on
-    drops.visible = on || anyDrop
+    drops.visible = on || runs || anyDrop
     splashes.visible = on || anySplash
-    if (!on && !anySplash && !anyDrop) return
+    if (!on && !runs && !anySplash && !anyDrop) return
     // (their colour as the sky is, set as it changes)
     const sky = typeof document === 'undefined' ? 'day' : document.documentElement.dataset.sky ?? 'day'
     if (sky !== made.sky) { made.sky = sky; STREAK_MAT.color.set(RAIN_TINT[sky] ?? RAIN_TINT.day) }
-    STREAK_MAT.opacity = 0.42 + 0.33 * k
+    STREAK_MAT.opacity = streakLit(k)
     // (the streaks: as many shown as it's raining hard; each falling, and from the top again, somewhere new, once it's reached the ground or
     // the roof's tiles)
     // (item 1686: in a typhoon's wind each leant over the way it's blowing, its foot where it lands and its top back up the wind, falling
     // along that line, more of them and faster in a gust; any other day straight down as ever)
     const gust = WIND_NOW.gust, slant = WIND_NOW.dir * SLANT * WIND_NOW.k
-    const n = Math.round(STREAKS * Math.min(1, k * 1.1) * (1 + GUST_MORE * gust)), fall = FALL * (1 + GUST_FALL * gust)
-    const sh = made.shear
+    // (item 1821: each as long, as thick and as quick as the rain is hard)
+    const n = Math.min(STREAK_POOL, Math.round(STREAKS * streakShare(k) * (1 + GUST_MORE * gust))), fall = FALL * streakPace(k) * (1 + GUST_FALL * gust)
+    const sh = made.shear, long = streakLong(k), wide = streakWide(k), land = landSize(k), pools = WATER_GROUND.water
     // (a streak's top leant back up the wind: its points carried across by `slant` a unit up)
-    sh.set(1, -slant, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+    sh.set(wide, -slant * long, 0, 0, 0, long, 0, 0, 0, 0, wide, 0, 0, 0, 0, 1)
+    // (item 1821: the umbrellas up out there, in this frame; each as wet as the rain it's in, dripping off its rim the more of it there is, and
+    // a few seconds on once it's in under the eave)
+    let up = 0
+    if (g && KASAS_UP.length) {
+      const now = performance.now(), inv = made.inv.copy(g.matrixWorld).invert(), e = inv.elements, unit = Math.hypot(e[0], e[1], e[2])
+      for (let q = KASAS_UP.length - 1; q >= 0; q--) {
+        const u = KASAS_UP[q]
+        if (now - u.at > KASA_GONE) { KASAS_UP.splice(q, 1); continue }
+        const c = (caps[up] ??= { x: 0, y: 0, z: 0, r: 0, drop: 0 }), p = made.at.set(u.x, u.y, u.z).applyMatrix4(inv)
+        c.x = p.x; c.y = p.y; c.z = p.z; c.r = u.r * unit; c.drop = u.drop * unit
+        up++
+        const out = c.z > EAVE.z - 0.1 || c.x < EAVE.x[0] || c.x > EAVE.x[1]
+        u.wet = out && k > u.wet ? Math.min(k, u.wet + dt / CANOPY_WET) : Math.max(out ? k : 0, u.wet - dt / CANOPY_DRY)
+        if (Math.random() >= rimDrips(u.wet) * dt) continue
+        const a = Math.random() * Math.PI * 2, x = c.x + Math.cos(a) * c.r, z = c.z + Math.sin(a) * c.r
+        if (z < RIM_Z) continue
+        for (let i = 0; i < RIM_DROPS; i++) if (!rim[i].on) { const d = rim[i]; d.on = true; d.x = x; d.z = z; d.y = c.y - c.drop - DROP_H * 0.42; d.v = 0.3; break }
+      }
+    }
     for (let i = 0; i < n; i++) {
       const s = st[i]
       s.y -= fall * s.v * dt
-      if (s.y < s.floor) { const over = s.floor - s.y; spot(s); s.y = topAt(s.x) - over }
+      // (item 1821: onto an umbrella: none of it past its cloth, a small splash on it now and then)
+      for (let j = 0; j < up; j++) {
+        const h = canopyOver(caps[j], s.x, s.z)
+        if (h === null || s.y >= h) continue
+        if (s.y > h - 0.4 && Math.random() < LAND_ODDS) plop(made, s.x, h + 0.013, s.z, 0.5 * land)
+        const over = Math.min(0.3, h - s.y)
+        spot(s); s.y = topAt(s.x) - over
+        break
+      }
+      if (s.y < s.floor) {
+        // (item 1821: down on open ground, some leave a splash; none in a puddle's water (the floor's frame), its own rings there)
+        if (g && s.floor === GROUND_Y && Math.random() < LAND_ODDS && !inPuddle(g, made.at, pools, s.land, s.z))
+          plop(made, s.land, GROUND_Y + 0.0155, s.z, land * rnd(0.7, 1.3))
+        const over = s.floor - s.y
+        spot(s); s.y = topAt(s.x) - over
+      }
       s.x = s.land - slant * (s.y - s.floor)
       if (s.x < AREA.x[0] || s.x > AREA.x[1]) m4.makeScale(0, 0, 0)
-      else if (slant === 0) m4.makeTranslation(s.x, s.y, s.z)
       else { m4.copy(sh); m4.elements[12] = s.x; m4.elements[13] = s.y; m4.elements[14] = s.z }
       streaks.setMatrixAt(i, m4)
     }
@@ -290,10 +367,10 @@ export const DoorRain = memo(function DoorRain() {
     for (let c = 0; c < COLS.length; c++) {
       const q = cl[c], at = COLS[c]
       if (q.bead < 0) {
-        if (!on) continue
+        if (!runs) continue
         q.next -= dt
         if (q.next > 0) continue
-        const gap = dripGap(k, at.share, Math.random())
+        const gap = dripGap(RAIN_NOW.left, at.share, Math.random())
         q.beadS = Math.min(BEAD_S, 0.7 * gap); q.next = gap - q.beadS; q.bead = 0
       }
       q.bead += dt / q.beadS
@@ -330,20 +407,38 @@ export const DoorRain = memo(function DoorRain() {
       m4.makeScale(0.85, sy, 0.85).setPosition(at.x, d.y, at.z)
       drops.setMatrixAt(dn++, m4)
     }
+    for (let i = 0; i < RIM_DROPS; i++) {
+      const d = rim[i]
+      if (!d.on) continue
+      d.v += GRAVITY * dt
+      d.y -= d.v * dt
+      if (d.y <= GROUND_Y) {
+        d.on = false
+        if (g && inArea(d.x, d.z) && !inPuddle(g, made.at, pools, d.x, d.z)) plop(made, d.x, GROUND_Y + 0.0155, d.z, 1.2)
+        continue
+      }
+      const sy = Math.min(1.2, 0.36 + 0.09 * d.v)
+      m4.makeScale(0.75, sy, 0.75).setPosition(d.x, d.y, d.z)
+      drops.setMatrixAt(dn++, m4)
+    }
     drops.count = dn
     drops.instanceMatrix.needsUpdate = true
-    // (the splashes spreading out, fading)
-    for (let i = 0; i < SPLASHES; i++) {
-      const s = sp[i]
-      if (s.t < 1) s.t = Math.min(1, s.t + dt / SPLASH_S)
-      // (as the puddles' rings: spreading out to some 8 cm across, easing off, fading as they go; dimmer than the flat white was)
-      const r = (0.01 + 0.075 * (1 - (1 - s.t) ** 2)) * s.r, a = s.t < 1 ? (1 - s.t) * (1 - s.t) * 0.42 : 0
+    // (the splashes spreading out, fading: only those there are drawn (item 1821))
+    let sn = 0
+    for (let i = 0; i < sp.length; i++) {
+      const s = sp[i], drip = i < SPLASHES
+      if (s.t >= 1) continue
+      s.t = Math.min(1, s.t + dt / (drip ? SPLASH_S : LAND_S))
+      // (as the puddles' rings: spreading out to some 8 cm across, easing off, fading as they go; dimmer than the flat white was; a streak's
+      // smaller and quicker)
+      const r = (drip ? 0.01 + 0.075 * (1 - (1 - s.t) ** 2) : 0.006 + LAND_SPREAD * (1 - (1 - s.t) ** 2)) * s.r, a = (1 - s.t) * (1 - s.t) * (drip ? 0.42 : 0.5)
       // (over the stepping stones' tops (1.2 cm over the gravel; item 1401: 4 mm over the ground, one on a stone's edge was cut off under it) and
       // the stone lantern's light on them (stoneLantern.tsx), drawn before the rain)
       m4.makeScale(r, 1, r).setPosition(s.x, s.y, s.z)
-      splashes.setMatrixAt(i, m4)
-      splashes.setColorAt(i, col.setScalar(a))
+      splashes.setMatrixAt(sn, m4)
+      splashes.setColorAt(sn++, col.setScalar(a))
     }
+    splashes.count = sn
     splashes.instanceMatrix.needsUpdate = true
     if (splashes.instanceColor) splashes.instanceColor.needsUpdate = true
   })

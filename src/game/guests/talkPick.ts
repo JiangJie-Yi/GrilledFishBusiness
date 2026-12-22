@@ -19,6 +19,9 @@ export type TalkCtx = {
   /** raining (any), and a thunderstorm's or a typhoon's */
   wet?: boolean
   storm?: boolean
+  /** (item 1821) how hard, 0 to 1 (rainAt); not raining now, but it was within CLEARED_MIN */
+  rain?: number
+  cleared?: boolean
   /** how busy the shop is, 0 to 1 (CREW_LOAD) */
   busy?: number
   /** a day of regulars (game/guests/acquaint's REGULARS_DAY): 「老樣子」 and the like */
@@ -34,6 +37,8 @@ export const FIT_WEIGHT = 2.5
 export const BUSY_AT = 0.55, CALM_UNDER = 0.2, LATE_TO = 5, EARLY_TO = 19
 /** raining this hard or more counts as raining (rainAt's 0 to 1) */
 export const WET_AT = 0.08
+/** (item 1821) pouring from this hard on, light under that (rainWord's 大雨 and 小雨); how long after it's stopped it's still said to have (minutes) */
+export const POUR_AT = 0.6, LIGHT_UNDER = 0.4, CLEARED_MIN = 60
 
 export const textOf = (s: Said) => (typeof s === 'string' ? s : s.t)
 const whenOf = (s: Said) => (typeof s === 'string' ? undefined : s.when)
@@ -42,6 +47,9 @@ export function fits(when: TalkWhen | undefined, c: TalkCtx): boolean {
   if (!when) return true
   if (when.wet !== undefined && when.wet !== !!(c.wet || c.storm)) return false
   if (when.storm !== undefined && when.storm !== !!c.storm) return false
+  if (when.pour !== undefined && when.pour !== ((c.rain ?? 0) >= POUR_AT)) return false
+  if (when.light !== undefined && when.light !== (!!c.wet && (c.rain ?? 0) < LIGHT_UNDER)) return false
+  if (when.cleared !== undefined && when.cleared !== !!c.cleared) return false
   if (when.late !== undefined && when.late !== (c.hour >= 0 && c.hour < LATE_TO)) return false
   if (when.early !== undefined && when.early !== (c.hour >= 12 && c.hour < EARLY_TO)) return false
   if (when.busy !== undefined && when.busy !== ((c.busy ?? 0) >= BUSY_AT)) return false
@@ -106,8 +114,10 @@ export function talkDish(id: string | undefined): string | undefined {
 /** the shop's moment for the lines, at the game's `day` and `minute`: its hour, the rain, how busy, a day of regulars */
 export function talkCtx(day: number, minute: number): TalkCtx {
   const w = weatherOf(businessDay(day, minute)), m = ((minute % 1440) + 1440) % 1440
-  const wet = rainAt(w, m) >= WET_AT
-  return { hour: Math.floor(m / 60), wet, storm: wet && (w.sky === 'thunder' || w.sky === 'typhoon'), busy: CREW_LOAD.value, regular: REGULARS_DAY.on }
+  const rain = rainAt(w, m), wet = rain >= WET_AT
+  let cleared = false
+  if (!wet) for (let ago = 10; ago <= CLEARED_MIN && !cleared; ago += 10) cleared = rainAt(w, (m - ago + 1440) % 1440) >= WET_AT
+  return { hour: Math.floor(m / 60), rain, wet, cleared, storm: wet && (w.sky === 'thunder' || w.sky === 'typhoon'), busy: CREW_LOAD.value, regular: REGULARS_DAY.on }
 }
 /** the game's minute running on (day × 1440 + minute), the minute FRESH_MIN is counted in */
 export const talkMinute = (day: number, minute: number) => day * 1440 + minute
