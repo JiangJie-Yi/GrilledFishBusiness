@@ -677,8 +677,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // (item 1393: the second cook changing over with the shop open, one on his way out, the next on his way in: the orders wait in their stores
     // for him (they came out onto the board by themselves with no one there to fetch them))
     if (fetcher && SHOP.open && !SHOP.leaving && (off || !arrived.current)) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id }
-    // (item 1842: home already, the shop just shut: not back at their place till the redraw takes them off)
-    if (arrived.current && !off && goneHome(id)) { o.visible = false; return }
+    // (item 1842: home already, the shop just shut: not back at their place till the redraw takes them off (nor taken for come in anew: `arrived` was let go of as they left,
+    // the shop open yet: there at once))
+    if (!off && goneHome(id)) { o.visible = false; return }
     if (!SHOP.leaving && !(off && offNow())) {
       gone.current = 0
       path.current = null
