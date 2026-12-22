@@ -25,8 +25,8 @@ const SHELF_Y = 0.55, FRONT_Z = 0.248
 /** (the candles and the matches the lantern's own: `k`, as big as they are in it, in the rack's frame) the open pack: its middle along, by the
  * owner's right hand as he stands at the doorway (bossBed's STORE_IN); three candles along and two deep in it, the back row first (the front
  * right-hand one, nearest his hand, the first taken); its sides' height, its board's thickness; the shut packs, two columns two up beside it;
- * the unopened matchboxes, two columns three up at the shelf's other end */
-const OPEN_X = 0.169, BOARD = 0.0035, SHUT_MOST = 4, BOXES_X = -0.19, BOXES_MOST = 6
+ * the unopened matchboxes, two columns three up at the shelf's other end (8 mm clear of the shut packs' second column, 10 of the shelf's lip) */
+const OPEN_X = 0.169, BOARD = 0.0035, SHUT_MOST = 4, BOXES_X = -0.205, BOXES_MOST = 6
 const sizes = (k: number) => {
   const step = 2 * WAX.r * k * 1.03, w = 3 * step + 2 * BOARD + 0.002, d = 2 * step + 2 * BOARD + 0.002, tall = WAX.h * k
   return { k, step, w, d, tall, low: tall * 0.3, shut: tall + 0.006, z: FRONT_Z - d / 2, box: [0.07 * k, 0.021 * k, 0.044 * k] as const }

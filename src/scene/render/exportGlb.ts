@@ -7,6 +7,7 @@
 // are what was made). What's drawn by a shader of its own can't be written as it is: a figure's many pictures (rigidSkin's `paint`) are each a
 // surface of its own here, the face laid on the skin in its picture; a view through a window is its sky.
 import * as THREE from 'three'
+import { GUEST_ROWS } from '@/scene/people/faceSheet'
 import { isInk } from './inkHull'
 import { isDummyMap, isFlatNormal } from './materialNormalize'
 
@@ -270,7 +271,7 @@ function figureSurfaces(m: THREE.Mesh, src: Any, corners: number[], w: ExportWit
       // (their face over their own skin, in a picture of its own: the stretch of the sheet it's on now)
       const t = folk ? pic('faceMap') : own(src.map)
       const off = folk ? vec('faceOffset') : null, place = placeOf(folk ? null : t)
-      const at = (a: number, b: number): [number, number] => (off ? [a + off.x, b * 0.5 + off.y] : place(a, b))
+      const at = (a: number, b: number): [number, number] => (off ? [a + off.x, b / GUEST_ROWS + off.y] : place(a, b))
       let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity
       const skin = new THREE.Color(0, 0, 0), c = new THREE.Color()
       for (const i of tris) {

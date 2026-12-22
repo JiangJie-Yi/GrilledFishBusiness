@@ -1,4 +1,5 @@
 import { paceBoost, paceOf, SLACK_AFTER, TIRED_AT, type Role, type SkillId } from '@/data/staff'
+import type { ActMood } from '@/data/moodActs'
 import { keep } from '@/game/system/hotKeep'
 import { urgePace } from '@/game/staff/urge'
 import { dozePace } from '@/game/staff/doze'
@@ -20,6 +21,8 @@ import { musicBuffs } from '@/game/world/music'
  * (dutyDay) */
 /** (`hurry`: half an hour past closing time and customers still in (App's closing deadlines): those with nothing before them pay for what
  * they've had and go, those eating eat up quickly) */
+/** (`late`, item 1837: how many of the game's minutes past closing it is (App's), -1 while it isn't closing; `owed`: how many takeaways are taken and not in
+ * their customer's hands yet (Roasting's count): the staff don't go home on them) */
 /** (`open`: the shop's open (App's `ai`), for what isn't told it otherwise: the sake stand's pouring (item 363)) */
 /** (`sipAt`, item 1300: when one of the staff was last seen at a drink of their own before going home (performance.now(); GuestBar3D marks
  * it every frame they are): the night's shutting waits for them, its cut-offs counted from when they're done (App's autoPilot)) */
@@ -28,7 +31,7 @@ export const LODGERS = keep(import.meta.hot, 'LODGERS', new Set<string>())
 /** (item 696, game/companion) the owner's companion, if he has one (App keeps it from the rotas): downstairs with him while the shop's shut by
  * day, up the stair with him at night */
 export const COMPANION = keep(import.meta.hot, 'COMPANION', { id: null as string | null, down: false })
-export const SHOP = keep(import.meta.hot, 'SHOP', { closing: false, leaving: false, openedAt: -1e9, day: 0, walking: new Set<string>(), inRoom: 0, toFetch: 0, counted: false, hurry: false, open: false, sipAt: -1e9 })
+export const SHOP = keep(import.meta.hot, 'SHOP', { closing: false, leaving: false, openedAt: -1e9, day: 0, walking: new Set<string>(), inRoom: 0, toFetch: 0, counted: false, hurry: false, open: false, sipAt: -1e9, late: -1, owed: 0 })
 /** the business day whose shift is on (game/shifts): the one open (once counted), or the one coming; the same number either side of the
  * opening, so nobody's swapped for a frame as the shop opens */
 export const dutyDay = (open: boolean) => (open && SHOP.counted ? SHOP.day : SHOP.day + 1)
@@ -197,8 +200,10 @@ export const HEARING = keep(import.meta.hot, 'HEARING', new Map<string, number>(
 export const CREW_ROLES = keep(import.meta.hot, 'CREW_ROLES', new Map<string, Role>())
 /** a face one of the staff makes for a while (item 368): shy at a word of praise, glad of a raise or the staff meal, cross at a cut or a
  * curt word with a colleague (App, crewTalk set it; StaffFigure shows it over what their work says, till `until`, performance.now()) */
-export const CREW_MOOD = keep(import.meta.hot, 'CREW_MOOD', new Map<string, { face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised'; until: number }>())
-export const moodFor = (id: string, face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised', ms = 3000) => { CREW_MOOD.set(id, { face, until: performance.now() + ms }) }
+export const CREW_MOOD = keep(import.meta.hot, 'CREW_MOOD', new Map<string, { face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised'; until: number; act?: ActMood | null; size?: number }>())
+/** (item 1827: acted out too, game/staff/moodCues: as the face goes, or as `as` says: another feeling than the face's (praised, shy of face, they jump
+ * for joy; a cut, sore of face, they're in tears), or smaller, `size` 0 their face alone) */
+export const moodFor = (id: string, face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised', ms = 3000, as?: { act?: ActMood | null; size?: number }) => { CREW_MOOD.set(id, { face, until: performance.now() + ms, ...as }) }
 /** when a customer last complained of the wait (performance.now(), shops/grill/bar's gripe): the owner and the staff look alarmed a moment
  * (the owner's: Overcooked's panic as the orders pile up); and where (the world's x, z: their seat; NaN not known): only those near it hear
  * it (item 1118, game/staff/crewMood's heardAt) */

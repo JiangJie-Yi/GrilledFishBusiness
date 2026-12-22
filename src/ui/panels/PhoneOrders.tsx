@@ -25,12 +25,14 @@ function stands(o: PhoneOrder, lang: Lang) {
     case 'missed': return tl(lang, '沒接到', '取りこぼし', 'Missed')
     case 'soldOut': return tl(lang, '已售完', '売り切れ', 'Sold out')
     case 'left': return tl(lang, '等太久走了', '待ちきれず帰宅', 'Gave up waiting')
+    case 'late': return tl(lang, '來不及，已退單', '間に合わず取消', 'Too late: cancelled')
   }
 }
 /** and what it's for; nothing taken of it, why not */
 const holds = (o: PhoneOrder, lang: Lang) => o.dishes.length ? tallyNames(o.dishes.map((d) => d[lang]), ' ×').join(lang === 'en' ? ', ' : '、')
   : o.state === 'missed' ? tl(lang, '響太久沒人接', '誰も出られなかった', 'Nobody took it in time')
-    : o.state === 'soldOut' ? tl(lang, '想點的都賣完了', '頼みたい物が売り切れ', 'Nothing left of what they wanted') : ''
+    : o.state === 'soldOut' ? tl(lang, '想點的都賣完了', '頼みたい物が売り切れ', 'Nothing left of what they wanted')
+      : o.state === 'late' ? tl(lang, '打烊前做不完', '閉店に間に合わない', 'Could not be made by closing') : ''
 
 /**
  * The day's orders on the shop's phone (item 1403), opened by a click on it as it lies on the counter (till/OrderPhone): what the delivery apps and those who rang

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
 import type { WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
+import { stillSeen } from '@/game/kitchen/chefFlow'
 import { RUSH } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
@@ -394,8 +395,10 @@ export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern'
  * flag and drew him each their own way, and the serving one was shown whenever he was out for anything: with no server hired and the player's
  * washing up handed to him, one owner washed at the sink while another stood by the pass). Only that job's figure of him is drawn, and no
  * other's started till he's back from it.
+ * `own` (item 1836): his figure at his place, shown or hidden as a job takes him or lets him go, in the same frame as that job's figure of him: his own loop,
+ * which runs before theirs, saw to it a frame late, two of him drawn for that frame as he set off and none as he came back
  */
-export const OWNER_OUT: { on: boolean; by: OwnerJob | null } = keep(import.meta.hot, 'OWNER_OUT', { on: false, by: null })
+export const OWNER_OUT: { on: boolean; by: OwnerJob | null; own?: { visible: boolean } | null } = keep(import.meta.hot, 'OWNER_OUT', { on: false, by: null, own: null })
 /**
  * (item 1057, the owner's 「當我把老闆位移時，我再把玻璃瓶飲料類打碎，它會瞬間順移」) whether the owner's away from his place at the fire just
  * now (Boss's, each frame): carried by the pointer or let down away from it, on his way back, walked by the keys, off to taste or drink
@@ -560,12 +563,20 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 export const CAT_FIGHT = keep(import.meta.hot, 'CAT_FIGHT', { loudAt: 0, on: false })
 /** the owner off on a job, or back from it (only that job's own coming back frees him) */
 export function ownerAway(by: OwnerJob, on: boolean) {
-  if (on) { OWNER_OUT.by = by; OWNER_OUT.on = true } else if (OWNER_OUT.by === by) { OWNER_OUT.by = null; OWNER_OUT.on = false }
+  if (on) { OWNER_OUT.by = by; OWNER_OUT.on = true } else if (OWNER_OUT.by === by) { OWNER_OUT.by = null; OWNER_OUT.on = false } else return
+  if (OWNER_OUT.own) OWNER_OUT.own.visible = !on
 }
 /** whether the owner's free for a job: at his place, or on that one already */
 export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by === by
-/** nothing has him any more (the floor laid out afresh, the day begun) */
-export const ownerBack = () => { OWNER_OUT.by = null; OWNER_OUT.on = false }
+/** the day put away (the shop shut): whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
+ * washing up: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
+export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash') ownerAway(OWNER_OUT.by, false) }
+/** (item 1836) asked every frame by a job with a round of its own (washing up; his rice of an afternoon, item 1580, on the plater's way): its round under way,
+ * it has him if nobody else does; none under way, it hasn't. Its round gone with the bar it was begun in (put in the scene afresh by a hot update), he'd be put
+ * away for good */
+export function ownerRound(by: OwnerJob, on: boolean) {
+  if (on ? OWNER_OUT.by === null : OWNER_OUT.by === by) ownerAway(by, on)
+}
 /**
  * The walking paths' map for edit mode (item 168; PathMap draws it): in the bar's frame (GuestBar3D's), its floor at y 0. GuestBar3D fills it
  * twice a second while it's shown: what stands in the way on the kitchen's floor (each its four corners and the piece it is), the staff's
@@ -944,13 +955,17 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // dustpan, the long broom clipped behind it) stood against the wall hung by its pan's grip on a peg of a rail (`rail`: its height and its
 // ends), its pan's middle `setBack` out from the wall, its mouth to the room; the mop standing in its bucket's wringer at `mop` (its bucket's
 // middle), leant back against the wall, and where to stand to it (`mopSpot`))
+// (item 1820: the drinks' cartons stand along the back wall beside all of it, their front 0.74 in, so both places to stand are on the lane's middle,
+// a body (0.22 to its side) clear of them: 0.6 and 0.78 in, whoever stood to the sets was 8 cm into them and whoever stood to the mop half in
+// them (as they were into the cartons and the beer crates where those stood before). To the mop turned to its bucket (sweepKit). A centimetre
+// the cartons' side of the lane's middle as it's walked (GuestBar3D's LANE_MID): they turn round there by the fridges' side, the pan in hand)
 export const KIT = {
   sets: [0.505, 0.695], setBack: 0.2,
   rail: { y: 0.5, x0: 0.43, x1: 0.77 },
   can: { x: 0.31, back: 0.1, side: 0.15, h: 0.215 },
-  spot: { x: 0.6, back: 0.6 },
+  spot: { x: 0.48, back: 0.54 },
   mop: { x: 0.86, back: 0.1 },
-  mopSpot: { x: 0.78, back: 0.46 },
+  mopSpot: { x: 0.48, back: 0.46 },
 }
 /** (item 1304) who has each set out (a floor server's index, the owner's too when he's serving; null on the stand), and whether it's off the
  * stand yet; where its dustpan's grip's end and its broom's handle are on the stand, the can's mouth, where to stand to them and a point
@@ -1537,12 +1552,15 @@ export const COAL_BRIDGE: { place: (() => number) | null } = { place: null }
  * them; until it does, there's no end to any of it.
  */
 export const SUPPLIES: { coal: () => number; refillCrate: (cap: number) => number; dab: (k: string) => boolean; has: (id: string) => number
-  take: (id: string, n: number) => boolean } = keep(import.meta.hot, 'SUPPLIES', {
+  take: (id: string, n: number) => boolean; again: (id: string, dabs: readonly string[]) => boolean } = keep(import.meta.hot, 'SUPPLIES', {
   coal: () => Infinity, refillCrate: (cap) => cap, dab: () => true,
   // (how many of a food there are in stock, for what's said of it in the room; -1, not known: no shop's running)
   has: () => -1,
   // (n of something taken out of stock, if there are as many: a spare box of tissues, the stock keeper's)
   take: () => true,
+  // (item 1837: a customer's burnt and thrown away, what another of it takes, its food and its seasonings, out of stock: the shop's loss,
+  // nothing more on their bill; false: not enough left)
+  again: () => true,
 })
 /**
  * The cleaning things' bottles in use (game/household; item 203: stocked and bought, and nothing ever used them): the dish soap by the sink,
@@ -1698,6 +1716,10 @@ const TURN_A = new THREE.Vector3(), TURN_B = new THREE.Vector3()
  * a server carry the box out to them (`taken`, `handed`) and walks them out (`gone`, then Roasting lets it go)
  */
 export const TAKEOUT = keep(import.meta.hot, 'TAKEOUT', { orders: [] as TakeoutOrder[] })
+/** (item 1837, game/guests/lastOrders) for the takeaways of the business night `day`: how long the kitchen took to get to each of the last skewers put on the fire
+ * (`gaps`, its pace) and when the last one was (`on`, the game's minutes from day 0), how many have been told at the till it's too late for one, and the one coming
+ * in to ask (Roasting's; GuestBar3D walks them in, has them told and sees them off) */
+export const TAKEOUT_NIGHT = keep(import.meta.hot, 'TAKEOUT_NIGHT', { day: -1, gaps: [] as number[], on: -1, turned: 0, ask: null as TakeoutOrder | null })
 /** the numbers of the delivery riders' orders still about (item 210): their food's ordered through the platform they ride for, which keeps its
  * cut of it (App's orderEntry, game/costs' platformCut); put in as the order's placed, let go as it's gone */
 export const RIDERS = keep(import.meta.hot, 'RIDERS', new Set<number>())
@@ -2086,11 +2108,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * or the bucket on the table by his bay to the hearth's far side, and says it's done (`done`), and only then does the grill drop the sticks in or damp
  * it down. `tender`: whether there's anyone to send (the plater's there); with none, the grill does it itself at once, as it used to.
  */
+/** (item 1825) the clock those at work by the fire are watched for by (their `seenAt`: OWNER_GRILL's, roasting/crew's CHEF_TRIP's): the frames' own
+ * (ms; Roasting has it on, chefFlow's seenStep), and whether one last seen at `at` is there still */
+export const SEEN = keep(import.meta.hot, 'SEEN', { ms: 0 })
+export const seenLately = (at: number, within?: number) => stillSeen(SEEN.ms, at, within)
 /**
  * The owner at the fire while the shop's open (the head chef, 大廚: the owner's three-way kitchen): Roasting says what he's carrying between
  * the board, the fire and the plating place (`on`), where he stands to it and what he faces (the world), how far he leans and whether it's in
  * his hands, and when he's to fan the coals (`fanUntil`, performance.now()); Boss.tsx stands him so and says where his hands are (`hand`,
- * the world) and when he was last there to do it (`seenAt`: away tasting or drinking, the food goes across by itself as it did); and when he's
+ * the world) and when he was last there to do it (`seenAt`, SEEN's: away tasting or drinking, the food goes across by itself as it did); and when he's
  * seasoning something on the fire (`dabUntil`), how: a pinch of salt rubbed over it, a glaze brushed on, a powder tapped off a spoon (`dab`).
  */
 export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, stand: new THREE.Vector3(), face: new THREE.Vector3(), lean: 0, hold: false, hand: new THREE.Vector3(), seenAt: -1e9, fanUntil: 0,
@@ -2312,6 +2338,19 @@ export function alongPath(path: THREE.Vector3[], d: number): { p: THREE.Vector3;
 }
 
 export const pathLength = (path: THREE.Vector3[]) => path.reduce((s, p, i) => (i ? s + p.distanceTo(path[i - 1]) : 0), 0)
+
+/** (item 1836) back to where a path begins from a point that far along it, the way it came */
+export function backAlong(path: THREE.Vector3[], d: number): THREE.Vector3[] {
+  const passed = [path[0]]
+  let left = d
+  for (let i = 1; i < path.length; i++) {
+    const len = path[i].distanceTo(path[i - 1])
+    if (left <= len) break
+    left -= len
+    passed.push(path[i])
+  }
+  return [alongPath(path, d).p, ...passed.reverse()]
+}
 
 /** a single counter of four (the shops that don't lay out their own) */
 export const singleCounter = (at: THREE.Vector3, length: number): Counter[] => [{ at, along: ALONG, lay: LAY, length, seats: 4 }]

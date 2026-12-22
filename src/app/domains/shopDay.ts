@@ -75,7 +75,7 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   const onNextDay = useCallback(() => nextDayRef.current(), [])
   /** when closing up began (the game's minutes from day 0: gameMinutes) */
   const closingAt = useRef(0)
-  useEffect(() => { if (closing) closingAt.current = gameMinutes(); else SHOP.hurry = false }, [closing])
+  useEffect(() => { if (closing) closingAt.current = gameMinutes(); else { SHOP.hurry = false; SHOP.late = -1 } }, [closing])
   const [leaving, setLeaving] = useState(false)
   useEffect(() => { SHOP.closing = closing; SHOP.leaving = leaving; SHOP.open = ai }, [closing, leaving, ai])
   // (the door's lanterns lit as the shop opens and put out at its last order (the owner's: shut, or the room's lights off for the night,

@@ -1,6 +1,10 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { laneClearOf, laneWaits } from '@/game/staff/storeLane'
+import { KIT, WALL_OUT } from '@/shops/grill/bar'
+import { HOOKS } from '@/shops/grill/guestbar/cloths'
+import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
+import { CARRY_L, CARRY_L_IN } from '@/scene/people/cleanTools'
 
 const MARK = 2.2, DT = 1 / 30
 /** the stock keeper on his way back to his place (`left` from it) as one of the floor's staff gets to the doorway after `comes` seconds: in once the lane's
@@ -44,5 +48,26 @@ feature('倉庫的窄道一次只過一個人：倉管與外場互相讓（第 1
     let r: ReturnType<typeof meet>
     when('外場很久以後才來', () => { r = meet({ left: 5, comes: 30, stays: 4 }) })
     then('一路走回位子', () => { expect(r.heWaits).toBe(0) })
+  })
+})
+
+/** (item 1820) the lane's two sides in the stock room's frame (x in from the shop wall's face): the plinth under the fridges, the cartons' front, as drawn;
+ * its middle as it's walked (GuestBar3D's LANE_MID); a body's half width and its belly's front, the pan's half width and how far in front of its pole's
+ * hand its near edge is (crewServer.glb, cleantools.glb, at the size they're drawn) */
+const PLINTH = WALL_OUT + 0.004, CARTONS = 0.74, MIDDLE = 0.467, BODY = 0.216, PAN = 0.127, PAN_ON = 0.043
+
+feature('倉庫的走道一個人寬：站著、走過都不碰到兩邊的貨（第 1820 項）', () => {
+  scenario('拿掃把、擰拖把、拿抹布的人站在走道中間，不站進紙箱裡', ({ then, and }) => {
+    const places = { 掃把與畚箕: KIT.spot.x, 拖把: KIT.mopSpot.x, 抹布: HOOKS.spot.x }
+    then('身體離紙箱至少 2 公分', () => { for (const [n, x] of Object.entries(places)) expect(CARTONS - (x + BODY), n).toBeGreaterThan(0.02) })
+    and('離冰箱下的木檻也至少 2 公分', () => { for (const [n, x] of Object.entries(places)) expect(x - BODY - PLINTH, n).toBeGreaterThan(0.02) })
+    and('拿了畚箕要走時從冰箱那側轉身，不掃過紙箱（站的位置比走道中線靠紙箱一點點）', () => { expect(KIT.spot.x).toBeGreaterThan(MIDDLE) })
+  })
+  scenario('拿著長柄畚箕走過走道：端在身前，兩邊都碰不到', ({ given, then, and }) => {
+    given('平常提在身側，比走道還寬', () => { expect(-CARRY_L.x * STAFF_SCALE + PAN).toBeGreaterThan(CARTONS - MIDDLE) })
+    then('進了走道就收到身前，兩側都在走道裡', () => {
+      expect(-CARRY_L_IN.x * STAFF_SCALE + PAN).toBeLessThan(Math.min(CARTONS - MIDDLE, MIDDLE - PLINTH))
+    })
+    and('也不插進自己的腳：畚箕在肚子前面', () => { expect(CARRY_L_IN.z * STAFF_SCALE + PAN_ON).toBeGreaterThan(BODY) })
   })
 })
