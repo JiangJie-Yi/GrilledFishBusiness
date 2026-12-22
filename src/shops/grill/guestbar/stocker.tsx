@@ -2457,6 +2457,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // his place, and come to take a case till it's in them (item 854: held out they went into the cartons, the fridges' backs and the milk
     // crates); held out as before going about the shop (down at his sides there, his left hand went 22 cm into the cats' stand at the door))
     const inStore = !!storeWay && behindOf(s.pos) > 0.15
+    // (item 1827: and what he acts out there kept to his own place: his head went back into the cartons, 14 cm)
+    if (g.current) g.current.userData.narrow = inStore
     // (item 1777: never down with a water bottle in them; item 1792: nor with the paper cups' sleeve or their bin's bag)
     const cupHands = (c?.kind === 'cups' && s.phase !== 'idle' && s.phase !== 'back') || (c?.kind === 'cupBin' && (s.phase === 'work' || s.phase === 'back'))
     if (g.current) g.current.userData.handsDown = (c?.kind === 'jug' && s.phase !== 'idle') || cupHands ? false
