@@ -8,6 +8,8 @@ import '@/scene/render/assetVersions'
 import '@/scene/render/flatGate'
 // (the sun only out of doors (item 721): three's lighting chunk with the shop's indoor boxes in it, before any program's made)
 import '@/scene/render/indoorSun'
+// (every lamp worked out only where its light gets to (item 1833): the same chunk's other loops, before any program's made too)
+import '@/scene/render/lampReach'
 // (models whose pictures are KTX2 read with a KTX2 loader, item 571)
 import '@/scene/render/ktx2'
 // (the pictures the game paints, kept off the graphics card: they survive its resets)

@@ -77,9 +77,9 @@ float jgsInBox( mat4 m, vec3 wp ) {
 	vec3 q = abs( ( m * vec4( wp, 1.0 ) ).xyz ) - h.xyz;
 	return clamp( - max( max( q.x, q.y ), q.z ) / h.w, 0.0, 1.0 );
 }
-float ${MARK}( vec3 viewPos ) {
-	vec3 wp = ( ( vec4( viewPos, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
-	return max( ${Array.from({ length: BOXES }, (_, i) => `jgsInBox( jgsIndoor${i}, wp )`).reduce((a, b) => `max( ${a}, ${b} )`)}, 0.0 );
+// (item 1833: shop how far within the shop's own boxes it is, jgsInShop's, gone through before: only the rest looked at here)
+float ${MARK}( vec3 wp, float shop ) {
+	return max( ${Array.from({ length: BOXES - SHOP_BOXES }, (_, i) => `jgsInBox( jgsIndoor${SHOP_BOXES + i}, wp )`).reduce((a, b) => `max( ${a}, ${b} )`)}, shop );
 }
 // (item 1223) the shop's daylight inside: its share away from the windows, and each window's
 uniform mat4 jgsIndoorDay;
@@ -102,6 +102,8 @@ float jgsWinAt( mat4 w, vec3 wp, vec3 n ) {
 	if ( gain <= 0.0 ) return 0.0;
 	vec3 d = w[ 0 ].xyz - wp;
 	float dist = max( length( d ), 1e-4 );
+	// (item 1833: past its reach nothing's left of it)
+	if ( dist >= w[ 0 ][ 3 ] ) return 0.0;
 	vec3 to = d / dist;
 	float near = 1.0 - smoothstep( 0.0, w[ 0 ][ 3 ], dist );
 	float ahead = 0.35 + 0.65 * smoothstep( - 0.2, 0.6, dot( to, w[ 1 ].xyz ) );
@@ -129,6 +131,7 @@ float jgsSpillAt( mat4 w, vec3 wp, vec3 n ) {
 	if ( s <= 0.0 ) return 0.0;
 	vec3 d = w[ 2 ].xyz - wp;
 	float d2 = dot( d, d ), r2 = w[ 2 ][ 3 ] * w[ 2 ][ 3 ];
+	if ( d2 >= w[ 0 ][ 3 ] * w[ 0 ][ 3 ] ) return 0.0;
 	float facing = 0.45 + 0.55 * max( dot( n, d * inversesqrt( max( d2, 1e-8 ) ) ), 0.0 );
 	return s * r2 / ( r2 + d2 ) * facing * ( 1.0 - smoothstep( 0.5 * w[ 0 ][ 3 ], w[ 0 ][ 3 ], sqrt( d2 ) ) );
 }
@@ -136,6 +139,8 @@ float jgsSpillAt( mat4 w, vec3 wp, vec3 n ) {
 const DIR_START = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'
 const DIR_INFO = '\t\tgetDirectionalLightInfo( directionalLight, directLight );\n'
 const GRID = '\t#ifdef USE_LIGHT_PROBES_GRID'
+/** (item 1833) the sun's loop as three has it from its shadow on, up to where its light's added */
+const DIR_ADDED = /(directionalLightShadow = directionalLightShadows\[ i \];[\s\S]*?RE_Direct\( directLight, [^;]*;\n)/
 const IBL = 'iblIrradiance += getIBLIrradiance( geometryNormal );'
 
 /** three's chunks with the indoor boxes in: once (a module made again by the dev server finds them in already) */
@@ -145,7 +150,7 @@ function patch() {
   const begin = C.lights_fragment_begin
   // (three's own text as this was written against (r186): any other and it's said, not patched wrong)
   const at = [DIR_START, DIR_INFO, GRID].map((s) => begin.split(s).length - 1)
-  at.push(C.lights_fragment_maps.split(IBL).length - 1)
+  at.push(C.lights_fragment_maps.split(IBL).length - 1, DIR_ADDED.test(begin) ? 1 : 0)
   if (at.some((n) => n !== 1)) {
     console.error('indoorSun: three\'s lights_fragment_begin is not as expected; the sun shines indoors too', at)
     return
@@ -156,9 +161,7 @@ function patch() {
     // (item 1223: and, indoors in the shop, how much of the daylight's there: the sky's fill and the sun's share, little away from the windows)
     // (item 1250, 1255: the first windows' light (the round window's, the door's) kept off what their boxes stand between them and a point, a
     // way begun a hair off its face; and their spill, past the daylight's own, gathered (the sun's share by it, given back with it below))
-    .replace(DIR_START, `vec3 jgsSunFill = vec3( 0.0 );\nfloat jgsIn = ${MARK}( geometryPosition );\nfloat jgsSky = 1.0, jgsEnv = 1.0, jgsSunIn = 1.0, jgsSpill = 0.0, jgsTone = 0.0;\n{
-	vec3 jgsWp = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
-	float jgsShop = jgsInShop( jgsWp );
+    .replace(DIR_START, `vec3 jgsSunFill = vec3( 0.0 );\nvec3 jgsWp = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;\nfloat jgsShop = jgsInShop( jgsWp );\nfloat jgsIn = ${MARK}( jgsWp, jgsShop );\nfloat jgsSky = 1.0, jgsEnv = 1.0, jgsSunIn = 1.0, jgsSpill = 0.0, jgsTone = 0.0;\n{
 	if ( jgsShop > 0.0 ) {
 		vec3 jgsN = ( vec4( geometryNormal, 0.0 ) * viewMatrix ).xyz;
 		vec3 jgsOff = jgsWp + jgsN * ${OCC_OFF.toFixed(3)};
@@ -174,7 +177,10 @@ ${Array.from({ length: OCCS }, (_, i) => `\t\tfloat jgsW${i} = jgsWinAt( jgsWin$
 		jgsTone = jgsShop * ( 1.0 - jgsLit * jgsIndoorDay[ 2 ][ 1 ] );
 	}
 }\n\n${DIR_START}\n`)
-    .replace(DIR_INFO, `${DIR_INFO}\n\t\tjgsSunFill += directLight.color * jgsIn;\n\t\tdirectLight.color *= 1.0 - jgsIn;\n`)
+    .replace(DIR_INFO, `${DIR_INFO}\n\t\tjgsSunFill += directLight.color * jgsIn;\n\t\tdirectLight.color *= 1.0 - jgsIn;\n\t\tif ( jgsIn < 1.0 ) {\n`)
+    // (item 1833: well indoors, all of the sun's light taken off, its shadow (five looks into its map) and its step on the ramp passed over:
+    // most of what's on the screen)
+    .replace(DIR_ADDED, `$1\t\t}\n`)
     // (and given back with the room's soft light, from all round, a little more from above; item 1223: indoors in the shop the sky's fill and
     // it as much as comes in by the windows)
     // (item 1250, 1255: and the open window's and door's spill with it)
