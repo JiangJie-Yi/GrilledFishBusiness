@@ -5,7 +5,8 @@
 // collar at the top, the legs along the foot). game/rainGear says who has what and the beats of it; FolkFigure and GuestBar3D draw them.
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
-import { COAT_COLOURS, UMB_COLOURS, VINYL, type CoatPose, type UmbPose } from '@/game/guests/rainGear'
+import { COAT_COLOURS, UMB_COLOURS, VINYL, type CoatPose, type HoodAt, type UmbPose } from '@/game/guests/rainGear'
+import type { HoodFit } from '@/game/guests/hoodFit'
 
 export const KASA_URL = import.meta.env.BASE_URL + 'models/kasatate.glb'
 /** the canopy's tip from the grip, along the rod (blender/kasatate.py's ROD_TIP), and the ferrule's end past it: the umbrella's whole reach
@@ -57,6 +58,8 @@ export function kasaUp(on: THREE.Object3D) {
  * grip goes in the stand (the world's) when it's being put in or taken out; the raincoat (its colour, -1 none), whether it's on, the hands
  * at it; the folded coat: 0 none, 1 between the hands, 2 in the left hand (by the stool while they sit) */
 export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null; coat: number; worn: boolean; coatPose: CoatPose | null; bundle: 0 | 1 | 2
+  /** (item 1823) their raincoat's hood while it's on them: up over their head, or pushed back off it (game/guests/rainGear's hoodStep) */
+  hood?: HoodAt
   /** (item 1764's reviews) a folding umbrella out of their bag, the time (s) on its beat (game/guests/rainGear's umbFoldBeat), less than 0 before
    * they look for it: a takeaway's bag handed over to their other hand first (game/guests/bagSwap) */
   swap?: number
@@ -115,17 +118,34 @@ export const RAINCOAT_URL = import.meta.env.BASE_URL + 'models/raincoat.glb'
 export const HOOK_AT: readonly (readonly [number, number, number])[] = [[-0.065, 0.0085, 0.039], [0, 0.0085, 0.104], [0.065, 0.0085, 0.039]]
 /** how far under its loop a coat's shoulders are (where it's held up by them), and how long it is (raincoat.py's COAT_RINGS) */
 export const COAT_SHOULDER = 0.088, COAT_LONG = 0.262
-const COATS3D = new WeakMap<object, { hung: THREE.BufferGeometry; rack: THREE.BufferGeometry }>()
+const COATS3D = new WeakMap<object, { hung: THREE.BufferGeometry; rack: THREE.BufferGeometry; hood: THREE.BufferGeometry | null }>()
 export function useRaincoat() {
-  const gltf = useGLTF(RAINCOAT_URL) as unknown as { nodes: Record<string, THREE.Mesh> }
+  const gltf = useGLTF(RAINCOAT_URL) as unknown as { nodes: Record<string, THREE.Mesh | undefined> }
   let k = COATS3D.get(gltf)
   if (!k) {
-    k = { hung: floatColours(gltf.nodes.CoatHung.geometry), rack: floatColours(gltf.nodes.CoatRack.geometry) }
+    const n = gltf.nodes
+    // (item 1823: the hood, in the customers' own units; none in the file as it was before)
+    k = { hung: floatColours(n.CoatHung!.geometry), rack: floatColours(n.CoatRack!.geometry), hood: n.CoatHood ? floatColours(n.CoatHood.geometry) : null }
     COATS3D.set(gltf, k)
   }
   return k
 }
 if (typeof window !== 'undefined') useGLTF.preload(RAINCOAT_URL)
+/** (item 1823) where the hood turns as it's pushed back off the head (the nape, from the neck, the customers' units); how far over it's turned
+ * by the time it lies on their back (radians), its size there (across, back, down: gathered into a shallow fold round the back of the neck)
+ * and how far it's settled down onto their shoulders and in to them */
+const HOOD_NAPE = new THREE.Vector3(0, 0.07, -0.16), HOOD_OVER = 1.75, HOOD_DOWN = [0.72, 0.5, 0.4] as const, HOOD_LIE = [-0.094, 0.037] as const
+/** the hood on a customer's head (its frame the neck's), `up` over it (1) or pushed back onto their shoulders (0), made to go under it what
+ * they've there (`fit`) */
+export function poseHood(o: THREE.Object3D, up: number, fit: HoodFit) {
+  const d = 1 - up, a = fit.back * up + HOOD_OVER * d
+  const x = fit.k + (HOOD_DOWN[0] - fit.k) * d, y = fit.k + (HOOD_DOWN[1] - fit.k) * d, z = fit.k * fit.deep + (HOOD_DOWN[2] - fit.k * fit.deep) * d
+  o.rotation.set(-a, 0, 0)
+  o.scale.set(x, y, z)
+  // (turned, and gathered, about the nape)
+  const ny = HOOD_NAPE.y * y, nz = HOOD_NAPE.z * z, c = Math.cos(a), s = Math.sin(a)
+  o.position.set(0, HOOD_NAPE.y - (ny * c + nz * s) + HOOD_LIE[0] * d * d, HOOD_NAPE.z - (nz * c - ny * s) + HOOD_LIE[1] * d * d)
+}
 
 type Mats = { canopy: THREE.MeshToonMaterial[]; vinylOpen: THREE.MeshToonMaterial; rod: THREE.MeshToonMaterial; stand: THREE.MeshToonMaterial
   standCanopy: THREE.MeshToonMaterial; bundle: THREE.MeshToonMaterial[] }

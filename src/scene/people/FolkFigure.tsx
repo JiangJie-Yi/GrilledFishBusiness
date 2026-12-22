@@ -60,7 +60,8 @@ import { FOLD_AT, UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/r
 import { BAG_MEET, bagAside, bagHoldK, bagInK, bagOutK, bagOverAt, bagSwapAt } from '@/game/guests/bagSwap'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
-import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, kasaUp, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
+import { hoodFit } from '@/game/guests/hoodFit'
+import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, kasaUp, poseHood, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
 import { CHOP_HOLDS, DRINK_DUE, chopStep, chopsDown, newChopHold, wantsChops } from '@/game/guests/chopHold'
 import { GRASP_OVER, chopPart, graspTurn, gripOf, lieMatrix, pairIn, pairLaid, tissueShape, type ChopPart } from './barHands'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
@@ -698,6 +699,8 @@ const COAT_AT = {
 // are), shaken down twice (COAT_SHAKE: the jolt's lift and its snap), and up to the rack's hook by its hood's loop, both hands at it (COAT_LOOP
 // either side), lifted over the peg first (COAT_LIFT); hung there, left to it
 const COAT_HELD = 0.6, COAT_OUT = 0.33, COAT_SHAKE = 0.05, COAT_LOOP = 0.035, COAT_LIFT = 0.045
+// (item 1823) the hands at its hood's rim, either side of the head, as it's up (HOOD_RIM_UP) and as it's back off it (HOOD_RIM_BACK)
+const HOOD_RIM_UP = new THREE.Vector3(0.3, 0.86, 0.2), HOOD_RIM_BACK = new THREE.Vector3(0.31, 0.72, -0.06)
 const GEAR_V = new THREE.Vector3(), HOOK_V = new THREE.Vector3(), HOOK_Q = new THREE.Quaternion(), BODY_Q = new THREE.Quaternion()
 const COAT_FACING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
 // (item 1686) a typhoon's gust pulling the umbrella: the hand holding it pulled up (BLOW_UP) and the way the wind goes (BLOW_OUT), shaken as its
@@ -1648,22 +1651,28 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // (item 1688: the raincoat off, held up before them by its shoulders, shaken, up to the hook by its loop (blender/raincoat.py's CoatHung,
     // its origin its loop; the folded coat's materials))
     const coat = new THREE.Mesh(coats.hung, m.bundle[0])
+    // (item 1823: its hood as they wear it, on their head, in the coat's own material: up over it out in the rain, down on their shoulders else)
+    const hood = coats.hood ? new THREE.Mesh(coats.hood, m.bundle[0]) : null
+    if (hood) hood.name = 'hood'
     pivot.position.y = ROD_TIP
     pivot.add(canopy)
     root.add(rod, pivot)
     // (none casts a shadow; their materials are everyone's, so the figure's fade passes them by (a dithering set on one would be on them all):
     // faded with it through its own copies instead (gearMat, item 1764's review), drawn till it's as good as gone (rainGear3D's GEAR_SHOWN))
-    for (const x of [rod, canopy, bundle, coat]) { x.castShadow = false; x.userData.rainGear = true }
+    for (const x of [rod, canopy, bundle, coat, hood]) if (x) { x.castShadow = false; x.userData.rainGear = true }
     root.visible = false
     bundle.visible = false
     coat.visible = false
-    return { root, pivot, rod, canopy, bundle, coat }
+    if (hood) hood.visible = false
+    return { root, pivot, rod, canopy, bundle, coat, hood }
   }, [kasa, coats])
+  const hoodOver = useMemo(() => hoodFit(spec.hair, spec.acc), [spec])
   useEffect(() => {
     fig.handL?.add(rain.root)
     fig.root.add(rain.bundle)
     fig.body.add(rain.coat)
-    return () => { rain.root.removeFromParent(); rain.bundle.removeFromParent(); rain.coat.removeFromParent() }
+    if (rain.hood) fig.head?.add(rain.hood)
+    return () => { rain.root.removeFromParent(); rain.bundle.removeFromParent(); rain.coat.removeFromParent(); rain.hood?.removeFromParent() }
   }, [fig, rain])
   // (the anger mark and the steam: on the head, made with the figure, shown as they get cross (item 347))
   const fx = useMemo(() => {
@@ -2517,6 +2526,16 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         }
         lr = rr = -0.6 * Math.max(c.collar, c.fold, held)
       }
+      // (item 1823: the hood put up or pushed back out of the coat's own beats (the rain come on or stopped as they walk, a takeaway's customer in
+      // under the eave or on out): the hands up to its rim and over (or back) with it; not one with a takeaway's bag or a briefcase in it)
+      const hoodHand = !hat && ga && ga.coat >= 0 && ga.worn ? ga.hood?.hand ?? 0 : 0
+      if (hoodHand > 0) {
+        const up = ga!.hood!.up
+        GEAR_V.copy(HOOD_RIM_BACK).lerp(HOOD_RIM_UP, up)
+        if (!spec.briefcase) { rp.lerp(GEAR_V, hoodHand); rr = -0.6 * hoodHand }
+        GEAR_V.x = -GEAR_V.x
+        if (!(held && heldRef.current?.visible)) { lp.lerp(GEAR_V, hoodHand); lr = -0.6 * hoodHand }
+      }
       // (closely, through a bite's or a sip's beats, which are eased themselves; more loosely from one thing to the next)
       // (and closely through the phone's: a swipe or a tap is a fifth of a second)
       // (item 1502: before their cubby in the shoe cupboard (over to it, at it and back) its doors' faces, in the body's frame as it stands this
@@ -2549,7 +2568,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         fig.body.worldToLocal(GEAR_V.copy(ga.door.at))
         if (ga.door.left) { rp.lerp(GEAR_V, ga.door.k); rr = -0.5 * ga.door.k } else { lp.lerp(GEAR_V, ga.door.k); lr = -0.5 * ga.door.k }
       }
-      const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose || (ga.shoe?.k ?? 0) > 0 || onPull || swapK > 0)
+      const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose || hoodHand > 0 || (ga.shoe?.k ?? 0) > 0 || onPull || swapK > 0)
       // (item 1146: and on the pull closely as it runs: at 16 a second the hand fell behind it)
       // (item 1332: and closely with what they read, the right hand closer still on a page it's turning)
       // (item 1332: the right hand close on its place turning a page, and opening it or shutting it (its corner swung over in an arc: behind it, the
@@ -2774,6 +2793,24 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
           }
           // (swung as it's shaken: its hem behind the snap)
           rain.coat.rotateX(0.18 * c.shake * (1 - byLoop))
+        }
+      }
+      // (item 1823: its hood while it's on them, over their hair or their hat as it goes under it, or down on their shoulders; not a rider's, their helmet
+      // on and their box on their back)
+      if (rain.hood) {
+        const up = ga && ga.coat >= 0 && ga.worn && !hat && ga.hood && ga.hood.t >= 0 ? ga.hood.up : -1
+        const showHood = (up > 0.02 || (up >= 0 && hoodOver.lies)) && faded.current > GEAR_SHOWN
+        if (rain.hood.visible !== showHood) rain.hood.visible = showHood
+        if (showHood && ga) {
+          const hm = gearMat(rainMats().bundle[ga.coat])
+          if (rain.hood.material !== hm) rain.hood.material = hm
+          poseHood(rain.hood, up, hoodOver)
+          // (down on their shoulders, it stays there as they turn their head)
+          if (up < 1 && fig.head) {
+            HOOK_Q.identity().slerp(BODY_Q.copy(fig.head.quaternion).invert(), 1 - up)
+            rain.hood.quaternion.premultiply(HOOK_Q)
+            rain.hood.position.applyQuaternion(HOOK_Q)
+          }
         }
       }
       // (the raincoat on: its picture over their clothes' while they wear it)
