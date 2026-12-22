@@ -1845,6 +1845,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   }
   /** their face's life (game/faceLife, item 368), and their head's turn last frame (the eyes go first where it's turning) */
   const life = useRef<FaceLife | null>(null)
+  /** (item 1827) its time with no shop's clock to go by (the character viewer): stood still, a face asked for there never got past half way through the
+   * blink it comes by: the pictures of their expressions all the one face, its eyes half shut, and cross they stayed cross, whatever was pressed next */
+  const faceT = useRef(0)
   const headYaw = useRef(0)
   // (item 1529: the actions going on them, this frame's mix of them, what their doing leaves free (for those asked: begun the next frame), and
   // the last of their idle ones begun (game seconds))
@@ -3034,13 +3037,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     const phoneLaugh = pb?.beat === 'laugh' && pb.k < 0.8 && mood !== 'mad' && f < 0.55
     // (item 1529: an action's face over theirs while it's mostly in: eyes shut over their hands together, a laugh, a yawn's open mouth)
     const want: Expr = mx.face ?? (chewing ? 'chew' : joy ? 'happy' : phoneLaugh ? 'laugh' : mood === 'mad' || (f >= 0.7 && !eating) ? 'mad' : mood === 'sad' ? 'sad' : sleepy ? 'tired' : 'idle')
-    const fl = (life.current ??= newFaceLife(id * 1.618 + 0.5, want, t))
+    const tf = clock ? t : (faceT.current += Math.min(0.1, delta)), fl = (life.current ??= newFaceLife(id * 1.618 + 0.5, want, tf))
     const yawNow = look.current.yaw
     const headTurn = dt > 0 ? (yawNow - headYaw.current) / dt : 0
     headYaw.current = yawNow
     // (item 1827: what they're acting out has its own face, at once; and the red, the blue, the pale of it over their head)
-    if (showing && A.face) { holdFace(fl, t, A.face); setExpr(A.face) } else {
-      const lifeNow = faceNow(fl, t, want, { free: calm && !eating && !talking && want === 'idle', turn: headTurn, talk: talking, rate: saying ? own.pace : murmur ? 0.7 : 1 })
+    if (showing && A.face) { holdFace(fl, tf, A.face); setExpr(A.face) } else {
+      const lifeNow = faceNow(fl, tf, want, { free: calm && !eating && !talking && want === 'idle', turn: headTurn, talk: talking, rate: saying ? own.pace : murmur ? 0.7 : 1 })
       setExpr(guestFrame(lifeNow.face as Expr, lifeNow, jaw))
     }
     washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
