@@ -75,6 +75,10 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   桶裝水: ['ウォーターボトル', 'Water bottle'],
   // (item 1810: the stock room's rack of spares: dining/jugRack)
   備用桶裝水: ['予備のウォーターボトル', 'Spare water bottles'],
+  // (item 1820: the stone lantern's spares, on the shelf of the water bottles' rack in the stock room)
+  石燈籠的蠟燭與火柴: ['石灯籠のろうそくとマッチ', "The stone lantern's candles and matches"],
+  沒有備用蠟燭了: ['予備のろうそくなし', 'No spare candles left'],
+  沒有沒開的火柴了: ['未開封のマッチなし', 'No unopened matches left'],
   '沒有備用桶了：點一下訂水': ['予備のボトルなし：クリックで注文', 'None left: click to order more'],
   熱水: ['お湯', 'Hot water'],
   溫水: ['ぬるま湯', 'Warm water'],
@@ -150,6 +154,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下放到一半: ['クリックで半分まで下ろす', 'Click to let it halfway down'],
   // (item 1655: the hood over the hearth: its switch, what it's doing and the room's air in a word, and what a click does)
   抽油煙機: ['換気扇', 'Extractor hood'],
+  // (item 1836: its pull cord by the owner's place)
+  抽油煙機的拉繩: ['換気扇の引きひも', 'Extractor hood cord'],
   運轉中: ['運転中', 'Running'],
   停著: ['止まっている', 'Off'],
   空氣清新: ['空気はきれい', 'Air clean'],
@@ -590,6 +596,8 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   // (item 1777: the water dispenser's bottle, how much is left in it, the spares, the cups still in its tank once it's dry)
   [/^今晚 (-?\d+) 度，最想喝(熱|溫|冰)的$/, (m) => `今夜は ${m[1]} 度、飲みたいのは${{ 熱: 'お湯', 溫: 'ぬるま湯', 冰: '冷たい水' }[m[2] as '熱']}`, (m) => `${m[1]}°C tonight: ${{ 熱: 'hot', 溫: 'warm', 冰: 'cold' }[m[2] as '熱']} goes down best`],
   [/^桶裝水 ([\d.]+) \/ (\d+) 公升$/, (m) => `ボトル ${m[1]} / ${m[2]} L`, (m) => `Water bottle: ${m[1]} / ${m[2]} L`],
+  [/^備用蠟燭 (\d+) 根$/, (m) => `予備のろうそく ${m[1]} 本`, (m) => `${m[1]} spare candle${m[1] === '1' ? '' : 's'}`],
+  [/^沒開的火柴 (\d+) 盒$/, (m) => `未開封のマッチ ${m[1]} 箱`, (m) => `${m[1]} unopened box${m[1] === '1' ? '' : 'es'} of matches`],
   [/^備用 (\d+) 桶$/, (m) => `予備 ${m[1]} 本`, (m) => `${m[1]} spare`],
   [/^空桶 (\d+) 個，下次送水時收走$/, (m) => `空ボトル ${m[1]} 本（次の配達で回収）`, (m) => `${m[1]} empty, taken away with the next delivery`],
   [/^機內還剩 (\d+) 杯$/, (m) => `本体に残り ${m[1]} 杯`, (m) => `${m[1]} cups left in it`],
