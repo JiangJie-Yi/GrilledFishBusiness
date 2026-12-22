@@ -40,6 +40,17 @@ export const rimDrips = (wet: number) => RIM_DRIPS * clamp(wet)
 /** (s) how long it takes to be as wet as the rain is hard, and to have dripped off once it's out of it */
 export const CANOPY_WET = 0.8, CANOPY_DRY = 5
 
+// ---- a runner's heels out there (the owner's puffs of dust, scene/effects/DustPuffs: a child running in, the staff out to the bins)
+/** no dust off wet ground: none while it rains, nor after it while the earth's still this damp (puddles' groundWet) */
+export const DUSTY_DAMP = 0.2
+export const raisesDust = (rain: number, damp: number) => rain <= 0.02 && damp < DUSTY_DAMP
+/** what each footfall throws up instead while it rains on it: how many drops, how fast they hop up (the doorway's units a second), and how big
+ * the ring is where it came down (of a drip's off the eave) */
+export const STEP = { drops: [1, 4], hop: [1.4, 2.5], ring: [0.7, 1.3] } as const satisfies Record<string, Range>
+export const stepDrops = (k: number) => (k > 0.02 ? Math.round(mix(...STEP.drops, k)) : 0)
+export const stepHop = (k: number) => mix(...STEP.hop, k)
+export const stepRing = (k: number) => mix(...STEP.ring, k)
+
 // ---- past the windows (the shader's: the same numbers put in it as it's made)
 /** of the cells the streaks fall through, how many have one; how long, how plain and how quick one is, of the layer's own */
 export const PANE = { many: [0.14, 0.74], long: [0.5, 1.2], lit: [0.5, 1], pace: [0.6, 1.1] } as const satisfies Record<string, Range>

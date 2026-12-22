@@ -1,10 +1,11 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  PANE, RIM_DRIPS, STREAKS, canopyOver, catHurry, catStay, landSize, paneMany, panePace, rainBright, rainLoud, rainTick, rimDrips, streakLit, streakLong, streakPace, streakShare, streakWide,
+  PANE, RIM_DRIPS, STREAKS, canopyOver, catHurry, catStay, landSize, paneMany, panePace, rainBright, rainLoud, rainTick, raisesDust, rimDrips, stepDrops, stepHop, stepRing, streakLit, streakLong,
+  streakPace, streakShare, streakWide,
 } from '@/game/world/rainLook'
 import { RUNOFF, dripGap, roofFlow, runoff } from '@/game/world/roofRain'
-import { ringsFor } from '@/game/world/puddles'
+import { DAMP_BY_PUDDLES, ringsFor } from '@/game/world/puddles'
 
 // (item 1821, the owner's 「下雨細節得做到，可以用0-100%來量化。」)
 const KS = [0.1, 0.3, 0.5, 0.7, 1]
@@ -60,6 +61,20 @@ feature('下雨的每一樣細節都跟著雨量（0～100%）變（第 1821 項
       expect(rises(rimDrips)).toBe(true)
       expect([rimDrips(0), rimDrips(1)]).toEqual([0, RIM_DRIPS])
     })
+  })
+  // (the owner's puffs of dust at a runner's heels, 2026-11-09: a child running in, the staff out to the bins, in a downpour too)
+  scenario('在店外跑步：地是濕的就不揚塵，改成濺起水花，雨越大濺越多', ({ then, and }) => {
+    then('下雨時不揚塵：10% 的毛毛雨、地才剛開始濕也一樣', () => { for (const k of KS) expect(raisesDust(k, 0)).toBe(false) })
+    and('每一步濺起幾滴：10% 一滴、100% 四滴，跳得越來越高，水紋越來越大', () => {
+      expect([stepDrops(0.1), stepDrops(1)]).toEqual([1, 4])
+      for (let k = 0.03; k < 1; k += 0.01) expect(stepDrops(k + 0.01)).toBeGreaterThanOrEqual(stepDrops(k))
+      expect(rises(stepHop)).toBe(true); expect(rises(stepRing)).toBe(true)
+    })
+    and('雨停了、地還濕：不揚塵，也不濺水；水坑還滿的時候地就還濕', () => {
+      expect(raisesDust(0, 0.6)).toBe(false); expect(raisesDust(0, DAMP_BY_PUDDLES)).toBe(false)
+      expect(stepDrops(0)).toBe(0)
+    })
+    and('地乾了，照舊揚塵', () => expect(raisesDust(0, 0)).toBe(true))
   })
   scenario('貓在雨裡：雨越大跑得越快、躲得越久', ({ then }) => {
     then('兩樣都跟著雨量', () => { expect(rises(catHurry)).toBe(true); expect(rises(catStay)).toBe(true) })

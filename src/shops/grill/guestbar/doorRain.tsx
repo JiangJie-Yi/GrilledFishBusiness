@@ -2,14 +2,18 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
+import { WET_STEP } from '@/scene/effects/DustPuffs'
 import { BEAD_S, dripGap } from '@/game/world/roofRain'
 import {
-  CANOPY_DRY, CANOPY_WET, LAND_ODDS, STREAKS, canopyOver, landSize, rimDrips, streakLit, streakLong, streakPace, streakShare, streakWide, type Canopy,
+  CANOPY_DRY, CANOPY_WET, LAND_ODDS, STREAKS, canopyOver, landSize, raisesDust, rimDrips, stepDrops, stepHop, stepRing, streakLit, streakLong, streakPace, streakShare, streakWide,
+  type Canopy,
 } from '@/game/world/rainLook'
 import { KASAS_UP } from '@/scene/people/rainGear3D'
 import { inWater } from '@/game/world/puddles'
+import { DOOR_ZONE } from '@/game/world/slideDoor'
+import { SHELTER } from '@/game/staff/rainTrip'
 import { RAIN_NOW, FACADE_DROP } from './shopFront'
-import { STREET_PLAN, WATER_GROUND } from './ground'
+import { GROUND_WET, STREET_PLAN, WATER_GROUND } from './ground'
 import { BAMBOO_X, FLASHING_Z, frontDrips, roofTopAt } from './roofShape'
 import { WIND_NOW } from './windNow'
 import { EAVE_Z } from '@/game/guests/eaveRain'
@@ -31,7 +35,8 @@ import { EAVE_Z } from '@/game/guests/eaveRain'
  * open ground leave a small quick splash there, as many as there's rain (none in a puddle: its own water has their rings); and the drips off
  * the eave go on a while after it's stopped, less and less often (RAIN_NOW's left). The hardest has 900 streaks, not 360 (seen from the street a
  * downpour was a few dozen lines), still the one mesh. And an umbrella up out in it keeps it off whoever's under it: a streak ends on its cloth
- * (rainGear3D's KASAS_UP), and it runs off the rim in drops, the more the harder it rains, a few seconds on after they're in under the eave.)
+ * (rainGear3D's KASAS_UP), and it runs off the rim in drops, the more the harder it rains, a few seconds on after they're in under the eave.
+ * A runner's heels, the owner's puffs of dust (scene/effects/DustPuffs), raise none off the wet ground: a ring and a drop or a few instead)
  * (The stones wet and darker, and the sun's shadows faint and soft under the cloud, are the ground's (ground.tsx's GROUND_WET, floors.tsx)
  * and the key light's (app/Scene, game/world/roomLights' shadowDepth))
  */
@@ -54,8 +59,8 @@ const inArea = (x: number, z: number) =>
   x > AREA.x[0] && x < AREA.x[1] && z < AREA.z[1] && (x < CORNER.x || z < CORNER.z || (x - CORNER.x) ** 2 + (z - CORNER.z) ** 2 < CORNER.r ** 2)
 /** (the streaks: rainLook's STREAKS, item 1611: over the roof's tiles as over the ground, as many to a square metre) */
 const DROPS = 40, SPLASHES = 32
-/** (item 1821) the drops off the umbrellas' rims, the most of them falling at once (in the drips' mesh); how far out from the door they're let
- * fall (nearer, it's the steps under them: no ring there); how long after an umbrella was last drawn up it's gone (ms) */
+/** (item 1821) the drops off the umbrellas' rims and off a runner's heels, the most of them in the air at once (in the drips' mesh); how far out from
+ * the door a rim's are let fall (nearer, it's the steps under them: no ring there); how long after an umbrella was last drawn up it's gone (ms) */
 const RIM_DROPS = 64, RIM_Z = 0.95, KASA_GONE = 250
 /** (item 1821) the streaks' own splashes besides the drips', the most of them at once (in the drips' mesh: no draw more), and how long one lasts
  * (s) and how far it spreads (the bar's units: some 7 cm across), quick and small beside a drip's */
@@ -249,6 +254,27 @@ function plop(m: { sp: Splash[]; next: number }, x: number, y: number, z: number
   m.next = (m.next + 1) % LANDS
   q.x = x; q.y = y; q.z = z; q.r = big; q.t = 0
 }
+/** a drip's ring there (the first SPLASHES of them), `big` of one off the eave onto the gravel; none if they're all in use */
+function ringAt(sp: Splash[], x: number, y: number, z: number, big: number) {
+  for (let j = 0; j < SPLASHES; j++) if (sp[j].t >= 1) {
+    const s = sp[j]
+    s.x = x; s.y = y; s.z = z; s.r = big; s.t = 0
+    return
+  }
+}
+/** (item 1821) one of the loose drops (RIM_DROPS) let go there, going `v` down (up, below 0) and (vx, vz) along, drawn `wide` of a drip's, its ring
+ * where it lands `ring` of a streak's; none if they're all in the air */
+type Loose = { on: boolean; x: number; y: number; z: number; v: number; vx: number; vz: number; wide: number; ring: number }
+function letGo(rim: Loose[], x: number, y: number, z: number, v: number, vx = 0, vz = 0, wide = 0.75, ring = 1.2) {
+  for (let i = 0; i < RIM_DROPS; i++) if (!rim[i].on) {
+    const d = rim[i]
+    d.on = true; d.x = x; d.y = y; d.z = z; d.v = v; d.vx = vx; d.vz = vz; d.wide = wide; d.ring = ring
+    return
+  }
+}
+/** (item 1821) whether a foot there is down out before the shop: the earth, the gravel, the door's steps, from the door's own line out */
+const outThere = (x: number, y: number, z: number) =>
+  z > DOOR_ZONE.line && z < SHELTER.z && x > SHELTER.x[0] && x < SHELTER.x[1] && y > SHELTER.y[0] && y < SHELTER.y[1]
 /** whether that place on the ground (the doorway's frame, `g`'s) is in a puddle's water: its own rings there; `at` to work in */
 function inPuddle(g: THREE.Object3D, at: THREE.Vector3, pools: typeof WATER_GROUND.water, x: number, z: number) {
   const p = g.localToWorld(at.set(x, GROUND_Y, z)).applyMatrix4(WATER_GROUND.inv)
@@ -277,16 +303,36 @@ export const DoorRain = memo(function DoorRain() {
     const cl = COLS.map(() => ({ next: rnd(0, 1.2), bead: -1, beadS: BEAD_S }))
     const dr = Array.from({ length: DROPS }, () => ({ col: -1, y: 0, v: 0 }))
     // (item 1821: those off the umbrellas' rims; the umbrellas up, in this frame: `caps`, as many of them as `up`)
-    const rim = Array.from({ length: RIM_DROPS }, () => ({ on: false, x: 0, y: 0, z: 0, v: 0 }))
+    const rim: Loose[] = Array.from({ length: RIM_DROPS }, () => ({ on: false, x: 0, y: 0, z: 0, v: 0, vx: 0, vz: 0, wide: 0.75, ring: 1.2 }))
     const caps: Canopy[] = []
     // (the drips' first, then the streaks' own; `next`: the next of those to use)
     const sp = Array.from({ length: ALL }, () => ({ x: 0, y: 0, z: 0, r: 1, t: 1 }))
     // (where the drops end: measured as a shower starts and again while it rains, a place a frame (`landing`: the next one, all done at
     // COLS.length), onto `targets`)
-    return { streaks, drops, splashes, st, cl, dr, sp, rim, caps, inv: new THREE.Matrix4(), m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4(), next: 0, at: new THREE.Vector3() }
+    return { streaks, drops, splashes, st, cl, dr, sp, rim, caps, inv: new THREE.Matrix4(), m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4(), next: 0, at: new THREE.Vector3(), heel: new THREE.Vector3(), back: new THREE.Vector3() }
   }, [])
   const group = useRef<THREE.Group>(null)
   useEffect(() => () => { for (const m of [made.streaks, made.drops, made.splashes]) m.dispose() }, [made])
+  // (item 1821: a runner's foot down out there on wet ground: no dust off it; while it rains on it (not under the eave), a ring where it came down (a
+  // puddle's water has its own: ground.tsx's) and a drop or a few hopping up behind it, fanned out)
+  useEffect(() => {
+    WET_STEP.at = (heel, backX, backZ) => {
+      const g = group.current, k = RAIN_NOW.k
+      if (!g || raisesDust(k, GROUND_WET.k)) return false
+      const p = made.heel.copy(heel).applyMatrix4(made.inv.copy(g.matrixWorld).invert())
+      if (!outThere(p.x, p.y, p.z)) return false
+      const n = stepDrops(k)
+      if (!n || !inArea(p.x, p.z) || p.z < AREA.z[0] || (p.z < EAVE.z && p.x > EAVE.x[0] && p.x < EAVE.x[1])) return true
+      const b = made.back.set(backX, 0, backZ).transformDirection(made.inv)
+      if (!inPuddle(g, made.at, WATER_GROUND.water, p.x, p.z)) ringAt(made.sp, p.x, GROUND_Y + 0.0155, p.z, stepRing(k))
+      for (let i = 0; i < n; i++) {
+        const out = rnd(0.4, 0.8), side = (n > 1 ? (2 * i) / (n - 1) - 1 : rnd(-0.5, 0.5)) * rnd(0.4, 0.7)
+        letGo(made.rim, p.x, p.y, p.z, -stepHop(k) * rnd(0.75, 1.1), b.x * out - b.z * side, b.z * out + b.x * side, 1.3, 0.6)
+      }
+      return true
+    }
+    return () => { WET_STEP.at = null }
+  }, [made])
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05), k = RAIN_NOW.k
     const { streaks, drops, splashes, st, cl, dr, sp, rim, caps, m4, col } = made
@@ -340,7 +386,7 @@ export const DoorRain = memo(function DoorRain() {
         if (Math.random() >= rimDrips(u.wet) * dt) continue
         const a = Math.random() * Math.PI * 2, x = c.x + Math.cos(a) * c.r, z = c.z + Math.sin(a) * c.r
         if (z < RIM_Z) continue
-        for (let i = 0; i < RIM_DROPS; i++) if (!rim[i].on) { const d = rim[i]; d.on = true; d.x = x; d.z = z; d.y = c.y - c.drop - DROP_H * 0.42; d.v = 0.3; break }
+        letGo(rim, x, c.y - c.drop - DROP_H * 0.42, z, 0.3)
       }
     }
     for (let i = 0; i < n; i++) {
@@ -402,12 +448,9 @@ export const DoorRain = memo(function DoorRain() {
         d.col = -1
         // (into the bamboo's leaves, off what's not flat: gone)
         if (at.ends === QUIET) continue
-        for (let j = 0; j < SPLASHES; j++) if (sp[j].t >= 1) {
-          // (on the gravel's stepping stones' tops, as before; on anything else just over it, and smaller)
-          const s = sp[j], ground = at.ends === ON_GROUND
-          s.x = at.x + rnd(-0.01, 0.01); s.z = at.z + rnd(-0.01, 0.01); s.y = ground ? GROUND_Y + 0.0155 : at.land + 0.006; s.r = ground ? 1 : 0.6; s.t = 0
-          break
-        }
+        // (on the gravel's stepping stones' tops, as before; on anything else just over it, and smaller)
+        const ground = at.ends === ON_GROUND
+        ringAt(sp, at.x + rnd(-0.01, 0.01), ground ? GROUND_Y + 0.0155 : at.land + 0.006, at.z + rnd(-0.01, 0.01), ground ? 1 : 0.6)
         continue
       }
       // (falling: drawn out with its speed, a little narrower)
@@ -419,14 +462,14 @@ export const DoorRain = memo(function DoorRain() {
       const d = rim[i]
       if (!d.on) continue
       d.v += GRAVITY * dt
-      d.y -= d.v * dt
+      d.x += d.vx * dt; d.y -= d.v * dt; d.z += d.vz * dt
       if (d.y <= GROUND_Y) {
         d.on = false
-        if (g && inArea(d.x, d.z) && !inPuddle(g, made.at, pools, d.x, d.z)) plop(made, d.x, GROUND_Y + 0.0155, d.z, 1.2)
+        if (g && inArea(d.x, d.z) && !inPuddle(g, made.at, pools, d.x, d.z)) plop(made, d.x, GROUND_Y + 0.0155, d.z, d.ring)
         continue
       }
-      const sy = Math.min(1.2, 0.36 + 0.09 * d.v)
-      m4.makeScale(0.75, sy, 0.75).setPosition(d.x, d.y, d.z)
+      const sy = Math.min(1.2, 0.36 + 0.09 * Math.abs(d.v))
+      m4.makeScale(d.wide, sy, d.wide).setPosition(d.x, d.y, d.z)
       drops.setMatrixAt(dn++, m4)
     }
     drops.count = dn

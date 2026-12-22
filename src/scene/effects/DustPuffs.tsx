@@ -9,7 +9,7 @@ const MAX = 80
 type Puff = { on: boolean; x: number; y: number; z: number; vx: number; vz: number; rise: number; t: number; life: number; size: number }
 const POOL: Puff[] = Array.from({ length: MAX }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, rise: 0, t: 0, life: 0.4, size: 0 }))
 let next = 0
-const SEEN = { calls: 0, walking: 0, puffs: 0, speeds: {} as Record<string, number[]> }
+const SEEN = { calls: 0, walking: 0, puffs: 0, wet: 0, speeds: {} as Record<string, number[]> }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dust: SEEN })
 
 /** one puff at `at` (the world's), drifting along (vx, vz) a second, `size` across at its biggest */
@@ -23,6 +23,9 @@ export function puff(at: THREE.Vector3, vx: number, vz: number, size: number) {
 /** how fast (the world's, a second) someone must be going for a puff at their heels: a run (the staff at their work go about 4.2, a child
  * about 3.6; a grown-up customer about 2.4, who never puffs anyway) */
 export const RUN_SPEED = 3.1
+/** (item 1821, the owner's 「下雨細節得做到」) the ground out before the shop, when it's wet (guestbar/doorRain sets it: this can't reach the shop's): told where
+ * a heel came down (the world's) and the way back from it, whether that's in the wet: no dust off it, its own splash there while it rains */
+export const WET_STEP: { at: ((heel: THREE.Vector3, backX: number, backZ: number) => boolean) | null } = { at: null }
 /** a walker's own count between footfalls, and which foot */
 export type Steps = { t: number; side: number; last: THREE.Vector3 | null; v: number }
 export const newSteps = (): Steps => ({ t: 0, side: 1, last: null, v: 0 })
@@ -54,6 +57,7 @@ export function footDust(s: Steps, feet: THREE.Vector3, walk: number, height: nu
   const fx = dx / d, fz = dz / d
   // (at the heel: a little behind them, a foot's width to the side, just off the floor)
   AT.set(feet.x - fx * height * 0.06 + -fz * s.side * height * 0.05, feet.y + height * 0.025, feet.z - fz * height * 0.06 + fx * s.side * height * 0.05)
+  if (WET_STEP.at?.(AT, -fx, -fz)) { SEEN.wet++; return }
   puff(AT, -fx * height * 0.3, -fz * height * 0.3, height * (0.11 + Math.random() * 0.04))
 }
 
