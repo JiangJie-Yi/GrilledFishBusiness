@@ -13,6 +13,7 @@ import { bestOf } from '@/ui/panels/Notebook'
 import { type Entry } from '@/data/recipes'
 import { OpeningSpot } from '@/scene/props/OpeningSpot'
 import { OccluderFade } from '@/scene/render/OccluderFade'
+import { FilesIn } from '@/scene/render/FilesIn'
 import { BlobShadows } from '@/scene/effects/BlobShadow'
 import { LampFlares } from '@/shops/grill/decor/lampFlares'
 import { RenderPrefsApply } from '@/shops/grill/editor/renderPrefs'
@@ -20,9 +21,12 @@ import { SceneTally } from '@/shops/grill/editor/SceneTally'
 import { useLights } from '@/scene/render/lightsStore'
 import { indoorShare, keyLightFrom, keyUnderRain, lampGlow, roomDim, shadowDepth, shadowSoft, studioLight } from '@/game/world/roomLights'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
+import { sunGreyed } from '@/game/world/rainLook'
+import { cloudNow } from '@/scene/effects/rainGlsl'
 import { WIND_NOW } from '@/shops/grill/guestbar/windNow'
 import { setStudioLight } from '@/scene/render/studio'
 import { setIndoorDaylight, setIndoorFlash, setIndoorTone } from '@/scene/render/indoorSun'
+import { useAtRest } from '@/scene/interact/atRest'
 import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
 import { fitAll, leanOf } from '@/scene/interact/frameFit'
 import { standAt, standing, yawOf, type Framed } from '@/scene/interact/shopFrame'
@@ -32,6 +36,7 @@ import { FIRE_SHIFT, KITCHEN_SLID, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, ty
 import { HEARTH_HOOD, HEARTH_LAMP, HEARTH_LAMP_CONE, HEARTH_LAMP_K, HEARTH_LAMP_REACH, HEARTH_LAMP_SOFT } from '@/shops/grill/decor/hearthLamp'
 import { deselectAll, offsetOf, rotationOf, setViewCams, useEditSel } from '@/shops/grill/edit'
 import { EditBlock, GroupGizmo, SelectionDim, ShadeView, WireView } from '@/shops/grill/editor/Movable'
+import { showsFlat } from '@/game/system/device'
 import { type ViewCam } from '@/game/system/editGroups'
 import { cameraOneOf } from '@/scene/interact/camera1'
 import { holdsCameraOne, modeOf } from '@/game/kitchen/mode'
@@ -144,6 +149,8 @@ type SceneProps = {
  * it at a lightning strike's height (whatever the hour: the night's is 0.9), its colour then; and a near one's flash in the room, its fill so
  * much brighter again (scene/render/indoorSun's setIndoorFlash) */
 const STORM_DARK = 0.35, KEY_FLASH = 3.2, KEY_FLASH_TINT = new THREE.Color('#dfe8ff'), ROOM_FLASH = 0.7, WINDOW_FLASH = 1.5
+/** (item 1821) the key light's colour with a cloud over the sun or the moon: as bright as its own, in the cloud's cool grey */
+const cloudLight = (c: THREE.Color) => { const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; return new THREE.Color().setRGB(l * 0.88, l * 0.96, l * 1.2) }
 const BOSS_EYE = { up: 0.84, out: 0.28, down: 0.8,
   /** (item 1386) through a figure of him out on the floor's jobs: as far on from its middle as puts its eyes as far on from its head as his
    * own are from his at the fire, where he stands bent over it (his head 0.107 m on from his middle; the floor's figure stands upright, its
@@ -312,8 +319,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const keyBase = useRef(0)
   keyBase.current = look.sunIntensity
   // (item 1707: its colour as the part of the day has it, for a lightning strike's flash to go white-blue from and back to)
+  // (item 1821: and under the rain's cloud, a storm's, greyed: sunGreyed)
   const keyColour = useMemo(() => new THREE.Color(look.sun), [look.sun])
-  const flashed = useRef(false)
+  const keyCloud = useMemo(() => cloudLight(keyColour), [keyColour])
+  const tinted = useRef(false)
   useFrame((st) => {
     const k = keyLight.current
     // (item 1686: darker still under a typhoon's clouds, the more as it gusts)
@@ -324,7 +333,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       const base = keyBase.current * keyUnderRain(RAIN_NOW.k, WIND_NOW.k) * (1 - STORM_DARK * FLASH_NOW.gloom)
       k.intensity = base + KEY_FLASH * f
       gain = f > 0 && base > 1e-3 ? k.intensity / base : 1
-      if (f > 0 || flashed.current) { k.color.copy(keyColour).lerp(KEY_FLASH_TINT, Math.min(1, f * 1.4)); flashed.current = f > 0 }
+      const grey = sunGreyed(cloudNow(RAIN_NOW.k)), tint = f > 0 || grey > 0.002
+      if (tint || tinted.current) { k.color.copy(keyColour).lerp(keyCloud, tint ? grey : 0).lerp(KEY_FLASH_TINT, Math.min(1, f * 1.4)); tinted.current = tint }
     }
     // (not in the room as on the street: there only by the windows, and a near one's all over it)
     setIndoorFlash(ROOM_FLASH * FLASH_NOW.near, gain, WINDOW_FLASH * f)
@@ -391,6 +401,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const firstHomed = useRef(-1)
   /** a view's placed camera not yet laid out when it was wanted (just loaded: turned about a middle not yet measured): looked for again */
   const [camTry, setCamTry] = useState(0)
+  const atRest = useAtRest(`${size.width} ${size.height}`, `${frame.w} ${frame.h} ${frame.cx}`)
   // (where the camera glides to and looks at: the grill's home view, the whole shop, or a part of it; `home` itself stays the grill's, camera 1's base)
   const aimPos = useRef(new THREE.Vector3())
   const aimTarget = useMemo(() => new THREE.Vector3(), [])
@@ -471,6 +482,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     return () => setViewCams(null)
   }, [scene, camera])
   useEffect(() => {
+    // (item 1833: once the window's come to rest, the stage in it; one as small as a phone's not framed for, the shop out of sight under its card
+    // (game/system/device): framed again as it's seen again)
+    if (!atRest) return
+    if (showsFlat({ width: window.innerWidth, height: window.innerHeight, mobile: false })) { homedFor.current = null; return }
     const was = homedFor.current
     // (item 1515: with no board out, the free view fitted to the whole window; with it out, to the stage beside it)
     const acrossNow = (!ai || menuFolded) && frame.w > 0 && frame.h > 0 && frame.w < size.width - 1
@@ -566,7 +581,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     fly.current = false
     stopGlide(glide.current)
     letGo.current = false
-  }, [active, aspect, resetView, view, frame.w, frame.h, frame.cx, size.width, size.height, camTry, ai, menuFolded, camera])
+  }, [active, aspect, resetView, view, frame.w, frame.h, frame.cx, size.width, size.height, atRest, camTry, ai, menuFolded, camera])
 
   /** (item 1809, the owner's 「縮放帶點物理，像是mac滑鼠滾軸那樣的感覺」) the wheel's zoom, going on by itself (scene/interact/zoomGlide); and how
    * near and how far it's let go just now (the controls' own bounds a hair wider while it's going, for the give at its ends) */
@@ -1229,7 +1244,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
             position-x={slot(i, active, DISHES.length) * SPACING}>
             {/* (only the dish on screen is loaded, unless the device can hold all three; a shop with food out stays
                 loaded though, or switching away and back would throw away everything on it and start it over) */}
-            {(QUALITY.allDishes || i === active || inUse.includes(dish.id)) && <Suspense fallback={null}>
+            {/* (item 1833: and made once its files are all in, not again and again as each comes: scene/render/FilesIn) */}
+            {(QUALITY.allDishes || i === active || inUse.includes(dish.id)) && <Suspense fallback={null}><FilesIn>
               {/* (its full model, on every device that draws in 3D (the owner's: there's no light one now)) */}
               {models(dish.model)}
               {/* toon ramps blow out easily, so the firelight stays modest */}
@@ -1251,7 +1267,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
                   hood={dish.roast ? HEARTH_HOOD : undefined} />
               )}
               </group>
-            </Suspense>}
+            </FilesIn></Suspense>}
           </group>
         )
       })}

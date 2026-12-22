@@ -30,7 +30,8 @@ function card() {
     ARRAY_BUFFER_BINDING: 0x8894,
     bindBuffer: (_t: number, b: object) => { bound = b },
     getParameter: (p: number) => (p === 0x8894 ? bound : null),
-    bufferSubData: (_t: number, byteAt: number, src: Float32Array, from = 0, n = src.length - from) => { held.get(bound!)!.set(src.subarray(from, from + n), byteAt / 4) },
+    // (as WebGL2 has it: a length of 0 is the rest of the list, not nothing)
+    bufferSubData: (_t: number, byteAt: number, src: Float32Array, from = 0, n = 0) => { held.get(bound!)!.set(src.subarray(from, from + (n || src.length - from)), byteAt / 4) },
   }
   const send = (a: THREE.BufferAttribute) => {
     const b = {}
@@ -126,6 +127,20 @@ describe('the room merge', () => {
     expect(onCard()).toEqual([2, 0, 0, 3, 0, 0, 2, 1, 0])
     // (three never asked to send it again: it would look for the array it was sent from)
     expect(pos.version).toBe(ver)
+  })
+  it('writes nothing for a piece with no points in it (item 1833: a length of 0 is the whole list to WebGL2, written over the pieces beside it)', () => {
+    const { m, mg } = merged(), other = merged()
+    const { gl, send } = card()
+    const [onCard] = [mg, other.mg].map((g) => { const pos = g.attributes.position as THREE.BufferAttribute; pos.onUpload(positionsOnGpu(gl)); return send(pos) })
+    // (one with nothing in it, merged where the first one starts)
+    const none = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3)), m.material)
+    mergeAway(none, { mesh: mergeState(m)!.span.mesh, from: 0, n: 0, src: none, toRoot: null, push: 0 })
+    // (another's written first, so what's worked out last is that one's)
+    takeOut(other.m, 'moved')
+    takeOut(none, 'moved')
+    expect(onCard()).toEqual([2, 0, 0, 3, 0, 0, 2, 1, 0])
+    putBack(none)
+    expect(onCard()).toEqual([2, 0, 0, 3, 0, 0, 2, 1, 0])
   })
   it('doesn\'t put back one its code has hidden', () => {
     const { m } = merged()

@@ -9,9 +9,12 @@
 // (Item 1821, the owner's 「下雨細節得做到，可以用0-100%來量化。」: its strength was how bright it was and no more, as many streaks and as long in a
 // drizzle as in a downpour, at 10 % too faint to see. Now how many of the cells have one, how long each is and how plain go by it
 // (game/world/rainLook's PANE), one coming or going as it turns heavier or lighter faded in or out; how fast, by its time's own pace
-// (rainPane: panePace). `rainLit` is how plain the whole layer is, what a view's main lays it on by)
+// (rainPane: panePace). `rainLit` is how plain the whole layer is, what a view's main lays it on by. And the cloud it falls from, `uCloud` of it
+// (rainLook's cloudOver, the harder it rains the more; a thunderstorm's over before its first drop: cloudNow), over the sky's picture before the rest is
+// laid on it (cloudOn): the picture's own light spread wide (skyWide: its smallest copy but two, 8 by 8, no sun, moon or star to be told in it), greyed)
 import type { IUniform } from 'three'
-import { PANE, panePace } from '@/game/world/rainLook'
+import { PANE, cloudOver, panePace } from '@/game/world/rainLook'
+import { FLASH_NOW } from './lightning'
 
 const n2 = (x: number) => x.toFixed(3)
 /** the chunk: its uniforms and its functions; a view's main calls rainLayer at a depth for each layer and rainDull over what's behind */
@@ -20,6 +23,7 @@ uniform float uRain;
 uniform float uRainT;
 uniform float uRainSlant;
 uniform float uFlash;
+uniform float uCloud;
 float rainHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // (a layer of streaks over the point p (the window's units at its depth): falling 'fall' a second through cells 'cell' (across, up), each
 // streak 'len' of its cell long and 'width' wide)
@@ -37,6 +41,9 @@ float rainLayer(vec2 p, float t, vec2 cell, float fall, float len, float width, 
   return here * along * (1.0 - smoothstep(width * 0.35, width, dx)) * (0.6 + 0.4 * h2);
 }
 float rainLit() { return mix(${n2(PANE.lit[0])}, ${n2(PANE.lit[1])}, uRain) * smoothstep(0.0, 0.05, uRain); }
+// (item 1821: the sky's picture 't' at uv spread wide, and the cloud of that over 'c', the sky there)
+vec4 skyWide(sampler2D t, vec2 uv) { return textureLod(t, uv, log2(float(textureSize(t, 0).x)) - 3.0); }
+vec3 cloudOn(vec3 c, vec3 wide) { return mix(c, mix(wide, dot(wide, vec3(0.30, 0.59, 0.11)) * vec3(0.93, 0.97, 1.06), 0.65), uCloud); }
 // (what's out there under the rain: duller, greyer, a little darker)
 vec3 rainDull(vec3 c, float k) { return mix(c, c * 0.74 + vec3(0.07, 0.075, 0.085), k * 0.75); }
 const vec3 RAIN_INK = vec3(0.72, 0.76, 0.82);
@@ -45,10 +52,13 @@ vec3 flashAll(vec3 c) { return c * (1.0 + 0.35 * uFlash) + vec3(0.03, 0.035, 0.0
 `
 
 /** the uniforms the chunk reads, for a view's material */
-export const rainUniforms = () => ({ uRain: { value: 0 }, uRainT: { value: 0 }, uRainSlant: { value: 0 }, uFlash: { value: 0 } })
+export const rainUniforms = () => ({ uRain: { value: 0 }, uRainT: { value: 0 }, uRainSlant: { value: 0 }, uFlash: { value: 0 }, uCloud: { value: 0 } })
+/** (item 1821) how thick the cloud is: the rain's (`rain`, as a view or a room has it), or a thunderstorm's, over an hour before its rain breaks */
+export const cloudNow = (rain: number) => Math.max(rain, FLASH_NOW.gloom)
 /** (item 1821) a view's rain this frame: eased toward how hard it's raining (`k`), its time run on as fast as that falls, `slant` the wind's */
 export function rainPane(u: Record<string, IUniform>, k: number, slant: number, dt: number) {
   u.uRain.value += (k - u.uRain.value) * Math.min(1, dt * 1.5)
   u.uRainT.value += Math.min(dt, 0.1) * panePace(u.uRain.value)
   u.uRainSlant.value = slant
+  u.uCloud.value = cloudOver(cloudNow(u.uRain.value))
 }

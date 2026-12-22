@@ -124,9 +124,18 @@ export function mopPose(t: number) {
 }
 /** the hands as the long things are carried (their upright frame): up at the belly either side, a little out before them */
 export const CARRY_L = new THREE.Vector3(-0.27, 0.42, 0.12), CARRY_R = new THREE.Vector3(0.27, 0.43, 0.12)
-/** (item 1820) the pan's hand along a lane one body wide (the stock room's, `narrow`): the pan (0.15 either side of its pole) before their left
- * foot; at their side it's 0.42 out from their middle, and went 8 cm into the stock along the lane */
-export const CARRY_L_IN = new THREE.Vector3(-0.14, 0.42, 0.27)
+/** (item 1820) the same along a lane one body wide (the stock room's, `narrow`): the pan (0.15 either side of its pole) before their left foot, the broom
+ * or the mop (its head 0.1 round) before their right. At their sides they reached 0.42 and 0.37 out from their middle, and went along it 8 cm in the
+ * stock and 6 cm in the fridges' plinth. And how much higher they're held in there (`toolsUp`), to turn round and over what's at its far end: their
+ * feet over the plinth (0.19 high in the room), the sets stood there and the can's rim */
+export const CARRY_L_IN = new THREE.Vector3(-0.14, 0.42, 0.27), CARRY_R_IN = new THREE.Vector3(0.16, 0.43, 0.36), CARRY_UP = 0.25
+/** where a hand carrying the long things is (`right`: theirs, +x), as their holder's userData has it (`narrow`, `toolsUp`: 0 .. 1), into `out` */
+export function carryHand(out: THREE.Vector3, right: boolean, job?: { narrow?: number; toolsUp?: number }) {
+  out.copy(right ? CARRY_R : CARRY_L)
+  if (job?.narrow) out.lerp(right ? CARRY_R_IN : CARRY_L_IN, job.narrow)
+  if (job?.toolsUp) out.y += CARRY_UP * job.toolsUp
+  return out
+}
 /** how far the stoop is while they sweep or mop, a little bent (the hand broom had them bent double, item 1129) */
 export const SWEEP_STOOP = 0.24
 
@@ -142,14 +151,16 @@ export function levelIn(holder: THREE.Object3D | null, out: THREE.Quaternion) {
   SET_YAW.setFromAxisAngle(UP_Y, Math.atan2(SET_FWD.x, SET_FWD.z))
   return out.copy(SET_HOLDER).invert().multiply(SET_YAW)
 }
-/** how far the dustpan's tipped forward about the hand to empty it into the can (its mouth down), at the most */
-const PAN_TIP = 1.05
+/** how far the dustpan's tipped forward about the hand to empty it into the can (its mouth down), at the most: at this, held over the can by its pole
+ * (bar's KIT.can.hand), its mouth is over the can's opening, just clear of its rim (item 1820: tipped 1.05 it swung back toward them, and held
+ * lower it stood in the floor before the can, 6 cm down) */
+export const PAN_TIP = 0.5
 /** the broom's head across the handle's lean as it's swept (its width level, its face to where it's swept) (scratch) */
 const HEAD_X = new THREE.Vector3(), HEAD_Z = new THREE.Vector3(), HEAD_M = new THREE.Matrix4()
 const TURN_Q = new THREE.Quaternion(), TURN_HALF = new THREE.Quaternion().setFromAxisAngle(UP_Y, Math.PI / 2), SET_Q = new THREE.Quaternion()
 const SET_B = new THREE.Vector3(), SET_HANG = new THREE.Vector3(), SET_G = new THREE.Vector3()
 /** what a holder's userData says of their sweeping things */
-export type SweepJob = { sweep?: number; broom?: boolean; broomLay?: number; panTip?: number; broomDown?: boolean; narrow?: number }
+export type SweepJob = { sweep?: number; broom?: boolean; broomLay?: number; panTip?: number; broomDown?: boolean; narrow?: number; toolsUp?: number }
 /**
  * The dustpan and the broom as their holder's userData has them (hand positions in the frame they're drawn in): swept with (`sweep`: the
  * broom in the pose, the pan stood on the floor); carried (`broom`): the pan upright in the left hand by its pole, tipped forward about it

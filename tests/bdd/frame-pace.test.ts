@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { PACE, holdPace, newPace, paceFrame, type Pace } from '@/game/system/framePace'
+import { PACE, STEPS, holdPace, newPace, paceFrame, type Pace } from '@/game/system/framePace'
 
 /** `seconds` of frames at `fps` (every `hitchEvery` frames one of `hitch` seconds instead); what it did along the way */
 function run(p: Pace, seconds: number, fps: number, hitch?: { every: number; s: number }) {
@@ -20,6 +20,14 @@ function runTill(p: Pace, fps: number, max: number, until: (p: Pace) => boolean)
   while (t < max && !until(p)) { paceFrame(p, 1 / fps); t += 1 / fps }
   return t
 }
+/** `seconds` on a machine that draws `free` frames a second with nothing held back, as many as `at(its level)` say; what it did along the way */
+function on(p: Pace, seconds: number, at: (level: number) => number) {
+  const acts: string[] = []
+  for (let t = 0; t < seconds;) { const dt = 1 / Math.min(at(p.level), STEPS[p.level].hold ? 30 : 60); t += dt; const a = paceFrame(p, dt); if (a) acts.push(`${a}${p.level}`) }
+  return acts
+}
+/** a machine held up by its graphics: the fewer the pixels, the faster (`full`: at one canvas pixel per screen pixel) */
+const byPixels = (full: number) => (level: number) => { const d = STEPS[level].dpr ?? 1; return full / (d * d) }
 /** past the first while after the page opens */
 const warmed = () => { const p = newPace(); run(p, PACE.WARMUP_S + 0.5, 60); return p }
 
@@ -92,5 +100,52 @@ feature('畫面變慢時自動降畫質，偶爾的卡頓不算，恢復了就�
     then('固定回去', (w) => { expect(w.p.level).toBe(2); expect(w.acts).toEqual(['down']) })
     when('再等到下一次試著放開', (w) => { w.t = runTill(w.p, 30, 600, (p) => p.level === 1) })
     then('等了兩倍久：每試失敗一次，下次等兩倍久', (w) => { expect(w.t).toBeGreaterThan(PACE.TRY_S * 2 - PACE.WINDOW_S) })
+  })
+
+  scenario('撐不住 30 格的內顯筆電：畫面畫小一點，撐住了就停在那裡（第 1833 項）', ({ given, when, then, and }) => {
+    given('一個螢幕像素畫一個點時每秒只有 20 格，慢在顯示卡', (w) => { w.p = newPace(); w.at = byPixels(20) })
+    when('開了四十秒', (w) => { w.acts = on(w.p, 40, w.at) })
+    then('先照舊降兩階，還撐不住才畫小一階', (w) => { expect(w.acts).toEqual(['down1', 'down2', 'down3']) })
+    and('畫小之後撐得住每秒 30 格，不再往下', (w) => { expect(w.p.level).toBe(3); expect(w.p.fps).toBeGreaterThanOrEqual(PACE.HOLD_FPS) })
+    when('再開十分鐘', (w) => { w.more = on(w.p, 600, w.at) })
+    then('偶爾試著畫回原來大小，撐不住就回來，越試越少', (w) => {
+      expect(w.p.level).toBe(3)
+      const ups = w.more.filter((a: string) => a === 'up2').length
+      expect(ups).toBeGreaterThan(0)
+      expect(ups).toBeLessThanOrEqual(4)
+    })
+    and('不會因此放掉 30 格的上限', (w) => { expect(w.more).not.toContain('up1') })
+  })
+
+  scenario('撐得住 30 格的電腦，畫面大小照舊（第 1833 項）', ({ given, when, then }) => {
+    given('每秒 32 格的電腦', (w) => { w.p = newPace(); w.at = byPixels(32) })
+    when('開了五分鐘', (w) => { w.acts = on(w.p, 300, w.at) })
+    then('只固定每秒 30 格，從來不畫小', (w) => { expect(w.acts.some((a: string) => a === 'down3')).toBe(false); expect(w.p.level).toBeGreaterThan(0) })
+  })
+
+  scenario('慢在處理器的電腦：畫小沒有變快，就畫回原來大小，不再試（第 1833 項）', ({ given, when, then, and }) => {
+    given('不管畫多大都每秒 22 格', (w) => { w.p = newPace(); w.at = () => 22 })
+    when('開了五分鐘', (w) => { w.acts = on(w.p, 300, w.at) })
+    then('畫小試過一次，沒變快就還原', (w) => { expect(w.acts.slice(0, 4)).toEqual(['down1', 'down2', 'down3', 'up2']) })
+    and('之後都是原來的大小', (w) => { expect(w.acts.filter((a: string) => a === 'down3').length).toBe(1); expect(w.p.level).toBe(2) })
+  })
+
+  scenario('上次停在哪一階，這次就從那一階開始（第 1833 項）', ({ given, when, then, and }) => {
+    given('上次停在畫小一階', (w) => { w.p = newPace(3); w.at = byPixels(20) })
+    when('開了三十秒', (w) => { w.acts = on(w.p, 30, w.at) })
+    then('一開始就順，不用再一階一階降', (w) => { expect(w.acts).toEqual([]); expect(w.p.level).toBe(3) })
+    given('換到快的電腦（或插上電）', (w) => { w.at = () => 60 })
+    when('再開四分鐘', (w) => { w.more = on(w.p, 240, w.at) })
+    then('自己一階一階回到最好的', (w) => { expect(w.p.level).toBe(0) })
+    and('中間沒有往下掉過', (w) => { expect(w.more.every((a: string) => a.startsWith('up'))).toBe(true) })
+  })
+
+  scenario('降到底還是慢很多：記下來，下次開頁用低一級的畫質（第 1833 項）', ({ given, when, then, and }) => {
+    given('畫到最小也只有每秒 15 格', (w) => { w.p = newPace(); w.at = byPixels(15 * (STEPS[4].dpr ?? 1) ** 2) })
+    when('開了四十秒', (w) => { on(w.p, 40, w.at) })
+    then('已經在最後一階', (w) => { expect(w.p.level).toBe(4) })
+    and('持續一段時間才算（一時的忙不算）', (w) => { on(w.p, PACE.WINDOW_S * PACE.BEATEN_WINDOWS + 1, w.at); expect(w.p.beaten).toBe(true) })
+    given('另一台畫到最小有每秒 24 格', (w) => { w.q = newPace(); w.at = byPixels(24 * (STEPS[4].dpr ?? 1) ** 2) })
+    then('不算', (w) => { on(w.q, 200, w.at); expect(w.q.level).toBe(4); expect(w.q.beaten).toBe(false) })
   })
 })

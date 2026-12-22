@@ -12,6 +12,8 @@ import { capTexture } from './textureCap'
  * all of them up early took 191 MB more of the card, +24%; a machine on medium or low shares its memory with the system, and that comes
  * first there, as the pictures' cap does; on high, a separate card, it bought the shop's opening moment its 16 large first uploads, 49 MB,
  * down to none).
+ * (Item 1833) The look itself in the idle time too, a few milliseconds of it at a go, and each material once, however many pieces wear it: gone
+ * over in one go as its ten seconds were up, busy frame or not, it held the picture up some 12 ms here.
  */
 const BUDGET_MS = 4
 const GAP_MS = 150
@@ -37,21 +39,23 @@ function waiting(gl: THREE.WebGLRenderer, t: THREE.Texture) {
   return (gl.properties.get(t) as { __webglTexture?: unknown }).__webglTexture === undefined
 }
 
-function texturesOf(root: THREE.Object3D, into: Set<THREE.Texture>) {
+function materialsOf(root: THREE.Object3D, into: Set<THREE.Material>) {
   const visit = (o: THREE.Object3D) => {
     // (item 574's till region) not into a StaticBatch's hidden originals (its holder marked drawnElsewhere, beside the group marked batchMade):
     // never drawn themselves, their merged meshes drawn for them with the same materials, or an atlas's in their place. The pictures an
     // atlas took the place of, let go off the card (scene/render/slotAtlas), were sent up again every ten seconds for those hidden originals
     if (o.userData.drawnElsewhere && o.parent?.children.some((c) => c.userData.batchMade)) return
     const mat = (o as THREE.Mesh).material
-    if (mat) for (const m of Array.isArray(mat) ? mat : [mat]) {
-      for (const k in m) { const v = (m as unknown as Record<string, unknown>)[k] as THREE.Texture; if (v?.isTexture) into.add(v) }
-      const u = (m as THREE.ShaderMaterial).uniforms
-      if (u) for (const k in u) { const v = u[k]?.value as THREE.Texture; if (v?.isTexture) into.add(v) }
-    }
+    if (Array.isArray(mat)) for (const m of mat) into.add(m)
+    else if (mat) into.add(mat)
     for (const c of o.children) visit(c)
   }
   visit(root)
+}
+function texturesOf(m: THREE.Material, into: Set<THREE.Texture>) {
+  for (const k in m) { const v = (m as unknown as Record<string, unknown>)[k] as THREE.Texture; if (v?.isTexture) into.add(v) }
+  const u = (m as THREE.ShaderMaterial).uniforms
+  if (u) for (const k in u) { const v = u[k]?.value as THREE.Texture; if (v?.isTexture) into.add(v) }
 }
 
 /** starts sending what's not on the card yet, from `scene` and `extra` (templates not in it); returns the stop */
@@ -65,20 +69,28 @@ export function preUpload(gl: THREE.WebGLRenderer, scene: THREE.Object3D, extra:
   let queue: THREE.Texture[] = []
   let idle = 0
   let stopped = false
-  const look = () => {
-    const all = new Set<THREE.Texture>()
-    texturesOf(scene, all)
-    for (const r of templates) { const o = r.deref(); if (o) texturesOf(o, all) }
-    // (the small ones first: more of them up in each idle stretch)
-    queue = [...all].filter((t) => waiting(gl, t)).sort((a, b) => area(a) - area(b))
-    PRE_UPLOADED.waiting = queue.length
-    if (queue.length && !idle) idle = onIdle(send)
-  }
-  const send = (d: { timeRemaining: () => number }) => {
+  /** a look: due; the materials it's still to go through, and the pictures found in those it has (null: none under way) */
+  let due = true, left: THREE.Material[] = [], found: Set<THREE.Texture> | null = null
+  const work = (d: { timeRemaining: () => number }) => {
     idle = 0
     if (stopped) return
-    const t0 = performance.now()
-    while (queue.length && (performance.now() - t0 < BUDGET_MS) && d.timeRemaining() > 1) {
+    const t0 = performance.now(), room = () => performance.now() - t0 < BUDGET_MS && d.timeRemaining() > 1
+    if (due && !found && room()) {
+      due = false
+      const all = new Set<THREE.Material>()
+      materialsOf(scene, all)
+      for (const r of templates) { const o = r.deref(); if (o) materialsOf(o, all) }
+      left = [...all]
+      found = new Set()
+    }
+    while (left.length && room()) texturesOf(left.pop()!, found!)
+    if (found && !left.length) {
+      // (the small ones first: more of them up in each idle stretch)
+      queue = [...found].filter((t) => waiting(gl, t)).sort((a, b) => area(a) - area(b))
+      found = null
+    }
+    if (due || found) { idle = onIdle(work); return }
+    while (queue.length && room()) {
       const t = queue.shift()!
       if (!waiting(gl, t)) continue
       capTexture(t)
@@ -92,10 +104,10 @@ export function preUpload(gl: THREE.WebGLRenderer, scene: THREE.Object3D, extra:
     // (the next a while after: the card does the upload and its mipmaps after the call's returned, in the frames that follow; one at a time,
     // GAP_MS apart, so they don't pile into the same frames (all in one go, 133 of them in 50 ms of calls, the first 45 s had 136 more frames
     // over 25 ms))
-    if (queue.length) idle = window.setTimeout(() => { idle = onIdle(send) }, GAP_MS)
+    if (queue.length) idle = window.setTimeout(() => { idle = onIdle(work) }, GAP_MS)
   }
-  look()
-  const t = window.setInterval(look, LOOK_MS)
+  idle = onIdle(work)
+  const t = window.setInterval(() => { due = true; if (!idle) idle = onIdle(work) }, LOOK_MS)
   return () => { stopped = true; window.clearInterval(t); if (idle) offIdle(idle) }
 }
 

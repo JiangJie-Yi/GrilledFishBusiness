@@ -305,7 +305,9 @@ export type WorldSpan = { mesh: THREE.Mesh; from: number; n: number; src: THREE.
   /** an ink hull's: how far it was pushed out along its normals as it was merged (WorldBatch's pushedOut), 0 for anything else */
   push: number
   /** (item 767) the stretch of the room its look's mesh has it in (scene/render/cellRuns), -1 or none: the mesh has no stretches */
-  cell?: number }
+  cell?: number
+  /** (item 1833) its place in a pool of pictures (scene/render/picturePool), which counts its pieces drawn; none: not a pool's */
+  slot?: { drawn: number } }
 
 const M = new THREE.Matrix4()
 const V = new THREE.Vector3()
@@ -352,8 +354,17 @@ function growTo(s: WorldSpan) {
   const runs = CELLS.get(s.mesh)
   if (runs && s.cell !== undefined && s.cell >= 0) growCell(runs, s.cell, S)
 }
+/** (item 1833) for scene/render/behindRoom, which leaves out of the picture what's behind the room, and empties this as it reads it: the
+ * pieces taken out of the merge since, each two entries, the mesh it was in and its stretch of the room there (`many`: more than are kept
+ * here); whether one was put back */
+export const ROOM_TURNS: { taken: (THREE.Mesh | number)[]; many: boolean; filled: boolean } = keep(import.meta.hot, 'ROOM_TURNS', { taken: [], many: false, filled: false })
+const TAKEN_MAX = 128
 /** its stretch of the room's mesh drawn in to one point, its first (covering nothing, casting nothing), or put back */
 function collapse(s: WorldSpan, on: boolean) {
+  if (!on) ROOM_TURNS.filled = true
+  else if (ROOM_TURNS.taken.length < TAKEN_MAX) ROOM_TURNS.taken.push(s.mesh, s.cell ?? -1)
+  else ROOM_TURNS.many = true
+  if (s.slot) s.slot.drawn += on ? -1 : 1
   const pos = s.mesh.geometry.attributes.position as THREE.BufferAttribute
   const arr = pos.array as Float32Array | null
   if (!arr) { sendStretch(s, pos, on); return }
@@ -400,7 +411,8 @@ let scratch = new Float32Array(0)
  * buffer there; drawn in to the middle of the merge's bounds (its first point, as before, is in memory no more) */
 function sendStretch(s: WorldSpan, pos: THREE.BufferAttribute, on: boolean) {
   const at = ON_GPU.get(pos)
-  if (!at) return
+  // (a piece with no points in it writes nothing: to WebGL2 a length of 0 is all of the list, written over the pieces after it or past the end)
+  if (!at || !s.n) return
   const len = s.n * 3
   if (len > scratch.length && len <= SCRATCH_MAX) scratch = new Float32Array(Math.min(SCRATCH_MAX, Math.max(len, scratch.length * 2)))
   const out = len <= scratch.length ? scratch : new Float32Array(len)

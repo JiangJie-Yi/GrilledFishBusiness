@@ -6,6 +6,8 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, normalizePath, type Plugin } from 'vite'
+import { PHONE_HEIGHT, PHONE_UA, PHONE_WIDTH } from './src/game/system/device.ts'
+import { addresses, askFirst, modelsAhead } from './src/scene/render/filesFirst.ts'
 import { bootMarkup } from './src/ui/art/loadingLook.ts'
 
 const LIVE_STATE = fileURLToPath(new URL('./blender/live_state.json', import.meta.url))
@@ -93,6 +95,29 @@ function assetHashes(): Record<string, string> {
   }
   for (const d of ['models', 'textures', 'hdris']) { try { walk(join(root, d)) } catch { /* (not there) */ } }
   return out
+}
+
+/**
+ * (item 1833) The built page asks for the shop's models as it opens (scene/render/filesFirst says why), each by the address its loader will
+ * ask for it by: with its hash on it (__ASSET_HASH__'s).
+ */
+function modelsFirst(): Plugin {
+  const src = fileURLToPath(new URL('./src', import.meta.url))
+  let base = '/', hash: Record<string, string> = {}
+  const at = () => {
+    const sources = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => ({ file: join(src, f), code: readFileSync(join(src, f), 'utf8') }))
+    const files = Object.keys(hash).filter((f) => /^models\/[^/]+\.glb$/.test(f)).map((f) => f.slice('models/'.length))
+    return addresses(modelsAhead(sources, files), base, hash)
+  }
+  return {
+    name: 'models-first',
+    apply: 'build',
+    configResolved(config) {
+      base = config.base
+      hash = JSON.parse(String(config.define?.__ASSET_HASH__ ?? '{}'))
+    },
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replace('<!-- models first -->', () => `<script>\n${askFirst(at(), { ua: PHONE_UA, width: PHONE_WIDTH, height: PHONE_HEIGHT })}\n</script>`) },
+  }
 }
 
 /**
@@ -226,7 +251,7 @@ function wholeOnBurst(): Plugin {
 
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? `/${REPO}/` : '/',
-  plugins: [react(), blenderBridge(), bootLook(), noDevMaps(), musicList(), wholeOnBurst()],
+  plugins: [react(), blenderBridge(), bootLook(), noDevMaps(), musicList(), wholeOnBurst(), modelsFirst()],
   // (item 1799: fetched only as something's saved as a 3D model: found then, the server would bundle again and load the page anew under him)
   optimizeDeps: { include: ['three/examples/jsm/exporters/GLTFExporter.js'] },
   // (the game's version, shown on the about tab: up 0.01 with every push to main, gameVersion above)

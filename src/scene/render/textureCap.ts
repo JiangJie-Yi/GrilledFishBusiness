@@ -88,6 +88,10 @@ export function capTexture(t: THREE.Texture | null | undefined) {
   }
 }
 
+/** (item 1833) whether a picture the game paints is on the graphics card as large as it's painted, not drawn into a smaller one (capTexture):
+ * only then do a few rows of it sent alone fit onto the card's copy (the till's tablet) */
+export const asPainted = (t: THREE.Texture, painted: HTMLCanvasElement) => t.source.data === painted
+
 const SLOTS = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'aoMap', 'bumpMap', 'lightMap', 'specularMap',
   'displacementMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'sheenColorMap', 'sheenRoughnessMap', 'iridescenceMap',
   'transmissionMap', 'thicknessMap', 'anisotropyMap', 'specularColorMap', 'specularIntensityMap'] as const

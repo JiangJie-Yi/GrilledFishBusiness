@@ -7,7 +7,8 @@ import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
-import { RAIN_GLSL, rainPane, rainUniforms } from '@/scene/effects/rainGlsl'
+import { RAIN_GLSL, cloudNow, rainPane, rainUniforms } from '@/scene/effects/rainGlsl'
+import { skyUnder, sunThrough } from '@/game/world/rainLook'
 import { windowSlant } from '@/shops/grill/guestbar/windNow'
 import { getClock } from '@/ui/kit/clockStore'
 import { useGLTF } from '@react-three/drei'
@@ -872,7 +873,10 @@ void main() {
   // (the way the eye looks through this point of the window, on into the street: where it meets each layer)
   vec3 dir = normalize(vLocal - uCam);
   vec2 slope = dir.xy / max(-dir.z, 0.15);
-  vec3 c = layerOn(uSky, vLocal.xy + slope * ${L.sky.d.toFixed(1)}, ${L.sky.H.toFixed(2)}).rgb;
+  vec2 up = vLocal.xy + slope * ${L.sky.d.toFixed(1)};
+  vec3 c = layerOn(uSky, up, ${L.sky.H.toFixed(2)}).rgb;
+  // (item 1821: the rain's cloud over it, the harder it rains the more: the sun low in it at dusk, the moon and the stars by night, gone)
+  if (uCloud > 0.002) c = cloudOn(c, skyWide(uSky, vec2(up.x / ${(2 * L.sky.H).toFixed(2)} + 0.5, clamp(up.y / ${(2 * L.sky.H).toFixed(2)} + 0.5, 0.002, 0.998))).rgb);
   // (item 1707: a lightning strike's flash on the sky, the city and the bamboo dark against it)
   if (uFlash > 0.002) c = flashSky(c, vLocal.y / ${L.sky.H.toFixed(2)} + 0.5);
   // (the far city and the street across hazed into the sky by the air between (the owner's: softer, less contrast, the eye kept on the
@@ -995,12 +999,15 @@ export function RoundShoji() {
       rainPane(u, rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute), windowSlant(), dt)
       u.uFlash.value = FLASH_NOW.sky
     }
-    // (item 1707: the glows round the window and its paper lit by a lightning strike's flash, then as they were)
-    const fl = FLASH_NOW.sky
-    if (fl > 0.002 || glowFlash.k > 0) {
+    // (item 1707: the glows round the window and its paper lit by a lightning strike's flash, then as they were; item 1821: and as much of the sun or
+    // the moon in them as comes through the cloud, the rain's past the glass, eased, or a storm's before it)
+    const fl = FLASH_NOW.sky, cloud = cloudNow(ROUND_VIEW ? ROUND_VIEW.uniforms.uRain.value as number : 0)
+    if (fl > 0.002 || glowFlash.k > 0 || Math.abs(cloud - glowCloud.k) > 0.01 || (cloud < 0.002 && glowCloud.k > 0)) {
       glowFlash.k = fl > 0.002 ? fl : 0
+      glowCloud.k = cloud < 0.002 ? 0 : cloud
       applySkyGlows()
-      round.paper.color.setRGB(1 + PAPER_FLASH[0] * glowFlash.k, 1 + PAPER_FLASH[1] * glowFlash.k, 1 + PAPER_FLASH[2] * glowFlash.k)
+      const under = skyUnder(glowCloud.k)
+      round.paper.color.setRGB(under + PAPER_FLASH[0] * glowFlash.k, under + PAPER_FLASH[1] * glowFlash.k, under + PAPER_FLASH[2] * glowFlash.k)
     }
     // (the light under the sill: its part of the day's colour, eased)
     if (sill.current) {
@@ -1008,7 +1015,7 @@ export function RoundShoji() {
       const m = sill.current.material as THREE.MeshBasicMaterial
       m.color.lerp(want.c, Math.min(1, dt * 2))
       // (as little of it as the blind lets through, over the window's lower half it's let down over (item 338))
-      const a = want.a * (1 - (1 - BLIND_PASS) * BLIND.coverLow)
+      const a = want.a * (1 - (1 - BLIND_PASS) * BLIND.coverLow) * throughCloud(HALO_SUN)
       m.opacity += (a - m.opacity) * Math.min(1, dt * 2)
       sill.current.visible = m.opacity > 0.01
     }
@@ -1156,11 +1163,12 @@ if (typeof document !== 'undefined') paintFall(BLIND.cover)
 const FALL_OPEN = { k: 0 }
 /** the light from outside about the round window, by the part of the day: its colour, and how strong (none by day, the sky's light all
  * over then) */
-const SKY_GLOWS: { m: THREE.MeshBasicMaterial; looks: Record<Sky, [string, number]>; blinded: boolean; opened: number }[] = []
+const SKY_GLOWS: { m: THREE.MeshBasicMaterial; looks: Record<Sky, [string, number]>; blinded: boolean; opened: number; sun: number }[] = []
 /** a glow of the window's light, by the part of the day, and (`blinded`) dimmed as the blind covers the window (item 338); and (item 1250)
- * `opened` more of it (a share of it) with the shoji slid open */
-function skyGlow(m: THREE.MeshBasicMaterial, looks: Record<Sky, [string, number]>, blinded = true, opened = 0) {
-  SKY_GLOWS.push({ m, looks, blinded, opened })
+ * `opened` more of it (a share of it) with the shoji slid open; (item 1821) `sun`: how much of it's the sun's or the moon's own, gone under the
+ * rain's cloud, the rest the sky's */
+function skyGlow(m: THREE.MeshBasicMaterial, looks: Record<Sky, [string, number]>, blinded = true, opened = 0, sun = 1) {
+  SKY_GLOWS.push({ m, looks, blinded, opened, sun })
   const [c, o] = looks[skyNow()]
   m.color.set(c)
   m.opacity = o
@@ -1169,9 +1177,9 @@ function skyGlow(m: THREE.MeshBasicMaterial, looks: Record<Sky, [string, number]
 /** every glow as the part of the day and the blind have it now */
 function applySkyGlows() {
   const s = skyNow(), k = 1 - (1 - BLIND_PASS) * BLIND.cover, f = glowFlash.k
-  for (const { m, looks, blinded, opened } of SKY_GLOWS) {
+  for (const { m, looks, blinded, opened, sun } of SKY_GLOWS) {
     m.color.set(looks[s][0])
-    m.opacity = looks[s][1] * (blinded ? k : 1) * (1 + opened * ROUND_AIR.k)
+    m.opacity = looks[s][1] * (blinded ? k : 1) * (1 + opened * ROUND_AIR.k) * throughCloud(sun)
     // (item 1707: and a lightning strike's flash, white-blue over it, as much again whatever the hour)
     if (f > 0) { m.color.lerp(GLOW_FLASH_TINT, f); m.opacity += GLOW_FLASH * f * (blinded ? k : 1) }
   }
@@ -1179,6 +1187,11 @@ function applySkyGlows() {
 /** (item 1707) how far a lightning strike's flash is on the window's glows now (0 none), their colour toward, how much more of them, and how
  * much brighter its paper (red, green, blue: a cold white) */
 const glowFlash = { k: 0 }
+/** (item 1821) how thick the cloud out there is as the window's light has it now (cloudNow); how much of a light `sun` of it the sun's or the moon's own is
+ * left under it; and how much of the glow round the window (and under its sill) is theirs */
+const glowCloud = { k: 0 }
+const throughCloud = (sun: number) => 1 - sun * (1 - sunThrough(glowCloud.k))
+const HALO_SUN = 0.6
 const GLOW_FLASH_TINT = new THREE.Color('#dfe8ff'), GLOW_FLASH = 0.32
 const PAPER_FLASH = [0.55, 0.62, 0.8] as const
 if (typeof document !== 'undefined') onSky(applySkyGlows)
@@ -1188,7 +1201,7 @@ if (typeof document !== 'undefined') onSky(applySkyGlows)
 // sun slanting in, and its patch on the floor where it falls, the lattice's bars across it)
 // (item 1250: each a little stronger with the shoji slid open, the patch and the shaft the most: the sun straight in, no lattice, no paper)
 const WINDOW_HALO = skyGlow(new THREE.MeshBasicMaterial({ map: DAYLIGHT.halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  toneMapped: false }), { day: ['#fff4dc', 0.14], dawn: ['#ffc6d4', 0.12], dusk: ['#ffc07c', 0.3], night: ['#8fc4ff', 0.22] }, true, 0.5)
+  toneMapped: false }), { day: ['#fff4dc', 0.14], dawn: ['#ffc6d4', 0.12], dusk: ['#ffc07c', 0.3], night: ['#8fc4ff', 0.22] }, true, 0.5, HALO_SUN)
 const SUNBEAM = skyGlow(new THREE.MeshBasicMaterial({ map: DAYLIGHT.beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   toneMapped: false, side: THREE.DoubleSide }), { day: ['#fff1d6', 0.1], dawn: ['#ffd6de', 0], dusk: ['#ffb872', 0.22], night: ['#78b2ff', 0.15] }, true, 1)
 // (the patch on the floor not dimmed as a whole: the blind's shadows are painted on it, over as much of it as it covers (paintFall))
@@ -1211,7 +1224,9 @@ export function WindowDust() {
     const o = pts.current
     if (!o) return
     const sky = skyNow()
-    o.visible = sky === 'night' || sky === 'dusk'
+    // (item 1821: none to be seen with the shaft gone under a downpour's cloud)
+    const lit = throughCloud(1)
+    o.visible = (sky === 'night' || sky === 'dusk') && lit > 0.02
     if (!o.visible) return
     mat.color.set(sky === 'dusk' ? '#ffd8a8' : '#cfe4ff')
     const t = clock.elapsedTime, a = geo.attributes.position as THREE.BufferAttribute
@@ -1227,7 +1242,7 @@ export function WindowDust() {
     }
     a.needsUpdate = true
     // (each speck fading in and out of the light: the whole lot's opacity breathing a little; as little of it as the blind lets through)
-    mat.opacity = (0.42 + Math.sin(t * 0.5) * 0.08) * (1 - (1 - BLIND_PASS) * BLIND.cover)
+    mat.opacity = (0.42 + Math.sin(t * 0.5) * 0.08) * (1 - (1 - BLIND_PASS) * BLIND.cover) * lit
   })
   return <points ref={pts} geometry={geo} material={mat} frustumCulled={false} renderOrder={3} />
 }

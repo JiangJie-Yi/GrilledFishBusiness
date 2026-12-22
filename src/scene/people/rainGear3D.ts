@@ -142,9 +142,11 @@ export function hoodShapes(hood: THREE.BufferGeometry, neck: THREE.Vector3, head
   const had = HOODS.get(hood)
   if (had) return had
   const shade = hood.attributes.color, n = shade.count, bone = new Uint16Array(n * 4), weight = new Float32Array(n * 4), paint = new Float32Array(n * 3)
-  // (its ink's points are the only ones near black: the darkest of its cloth, inside it, is 0.16)
-  const line = (i: number) => shade.getX(i) < 0.1
-  for (let i = 0; i < n; i++) { bone[i * 4] = head; weight[i * 4] = 1; paint[i * 3] = line(i) ? 1 : 0 }
+  // (the only points near black are its ink's and the inner edge of the funnel inside it; the rest of its inside is 0.14 to 0.22 of the coat's colour, its
+  // outside 0.6 and up. Its inside is drawn in its own shade, unlit, as its ink is: lit, its edge turned from the eye took the people's pale rim light, a
+  // light grey inside to a navy coat)
+  const line = (i: number) => shade.getX(i) < 0.1, inside = (i: number) => shade.getX(i) < 0.3
+  for (let i = 0; i < n; i++) { bone[i * 4] = head; weight[i * 4] = 1; paint[i * 3] = inside(i) ? 1 : 0 }
   const c = new THREE.Color(), s = new THREE.Color()
   const shapes = COAT_COLOURS.map((coat) => {
     const g = hood.clone().translate(neck.x, neck.y, neck.z), col = new Float32Array(n * 3)
