@@ -34,6 +34,7 @@ import { CARRY_L, CARRY_R, CLEAN_URL, SWEEP_STOOP, levelIn, mopPose, ownerSweepP
 export { ownerSweepPose, SWEEP_TIP } from './cleanTools'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { FigureHit } from './FigureHit'
+import { CARRY_L_IN } from './cleanTools'
 import { HeldUmbrella, type Carrier } from './heldUmbrella'
 import { TALK_CURSOR } from '@/scene/interact/pointerArt'
 import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchiwa'
@@ -1121,7 +1122,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       sweep?: number; broom?: boolean; scrub?: number; shape?: number
       /** (item 1304) the broom laid over the pan as it's taken up off the stand or put back (0 hanging from the hand .. 1); the pan tipped
        * over the can (0 level .. 1); the two put down beside them while they wipe the floor after sweeping */
-      broomLay?: number; panTip?: number; broomDown?: boolean; mop?: boolean; mopping?: number; mopAt?: THREE.Vector3
+      broomLay?: number; panTip?: number; broomDown?: boolean; narrow?: number; mop?: boolean; mopping?: number; mopAt?: THREE.Vector3
       /** wiping the floor (item 164): how long at it, and where the cloth is in their own upright frame */
       floorWipe?: number; wipeAt?: [number, number, number]
       /** (item 1407) the cloths they have: the bar's, tucked in at their waist or in their right hand; the floor's, over the back of their dustpan or in it; how
@@ -1231,7 +1232,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (a bow of the head and shoulders at the door)
     const workLean = job?.lean ?? 0
     const satK = sat ? job?.sat ?? 1 : 0
-    fig.body.rotation.x = walk * 0.08 + satK * 0.07 + (job?.nod ?? 0) * 0.28 + workLean + (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack') ? 0.1 : 0)
+    fig.body.rotation.x = walk * 0.08 + satK * 0.07 + (job?.nod ?? 0) * 0.28 + workLean + (playing || (!id.startsWith('viewer-') && walk < 0.2 && !job?.walking && activityOf(STAFF_IDLE.get(id)) === 'slack') ? 0.1 : 0)
       // (worn out, their head and shoulders down; pressed, leaning into their stride)
       + 0.13 * B.slump + 0.07 * B.hurry * walk
     // (a lean to their work bent at the waist, about where a counter's top comes on them, not from their feet: what's under it drawn back as
@@ -1251,7 +1252,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (slacking, a good while with nothing to do (data/staff's activityOf): their handheld game out before their chest, head down over it,
     // thumbs going, the face of one deep in a game; not as they walk)
     // (item 1551: not nodding off: the game put away)
-    const slack = (playing || (!id.startsWith('viewer-') && walk < 0.2 && activityOf(STAFF_IDLE.get(id)) === 'slack')) && job?.sweep === undefined && !job?.broom && !job?.mop && job?.mopping === undefined && nap !== 'doze'
+    // (item 1820: nor turning where they stand or stepped aside (`walking`, the stock keeper's), as his clipboard is: out as soon as he'd stopped,
+    // it went 7 cm into the water bottles beside him as he turned round, and into whoever he'd stepped aside for)
+    const slack = (playing || (!id.startsWith('viewer-') && walk < 0.2 && !job?.walking && activityOf(STAFF_IDLE.get(id)) === 'slack')) && job?.sweep === undefined && !job?.broom && !job?.mop && job?.mopping === undefined && nap !== 'doze'
     const word = talkOf(id)
     // (item 1551: not asleep over the keys, nor as they start awake)
     // (item 1654, the owner's 「測到這邊明明沒有客人，有點像在瞎忙，不像真人」: nor at the till, sat over its keys with nobody to ring up: tapped
@@ -1531,6 +1534,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       if (!job?.handsAt && ((job?.broom && job.sweep === undefined) || (job?.mop && sd > 0))) {
         hand.position.copy(sd > 0 ? CARRY_R : CARRY_L)
+        if (sd < 0 && job.narrow) hand.position.lerp(CARRY_L_IN, job.narrow)
         hand.position.y += Math.sin(t * 6 + seed + (sd > 0 ? 0 : 1.3)) * 0.006 * walk
         hand.rotation.set(-0.3, 0, 0)
         continue

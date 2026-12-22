@@ -1915,7 +1915,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * things in the stock room's far corner (dining/sweepKit), as far as it doesn't hang on where the kit stands: on the aisle a little along
    * from before the doorway toward the aisles' corner (`aisle`: come to along the aisle, slantwise in from there and out to it, clear of the
    * stock keeper's own way out to his spot on the aisle the doorway's other side), before the doorway (`out`) and in it (`mid`) as his way
-   * through is, and in through it toward the far end on the lane's middle (`inside`: its 0.48 between the wall and the crates at their
+   * through is, and in through it toward the far end on the lane's middle (`inside`: its 0.52 between the wall and the cartons at their
    * nearest); which way's in (for the noren)
    */
   const storeLane = useMemo(() => {
@@ -1928,7 +1928,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return { aisle, out, mid, inside, in: inside.clone().sub(out).setY(0).normalize() }
   }, [store, seats, counters])
   /** (item 1299) where a drink off the floor with no room for it in a fridge is put away in the stock room: on the lane's middle a step on
-   * toward the stock along its back wall (`stand`; the beer crates and the cartons 0.39 on from the lane's middle there, the bottles standing
+   * toward the stock along its back wall (`stand`; item 1820: the beer crates 0.31 on from the lane's middle there, the bottles standing
    * in the crates up to 0.4 high), facing it (`face`); none without the stock room */
   const stowAt = useMemo(() => {
     const sl = storeLane
@@ -1936,6 +1936,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const dir = sl.mid.clone().sub(sl.out).setY(0).normalize(), stand = sl.inside.clone().addScaledVector(dir, STRAY_STOW_IN)
     return { stand, dir, face: stand.clone().add(dir) }
   }, [storeLane])
+  /** (item 1820) in the stock room, not on the floor's map (tuckOf), its lane one body wide: whether they're in there, their hands drawn in as they
+   * go along it; and how much the lane's stock is beside them (0 .. 1: not by the doorway, nor at its far end), the pan held before them */
+  const inStore = (p: THREE.Vector3) => {
+    if (!store || !storeLane) return -1
+    const c1 = counters[1], x = p.x - c1.at.x, z = p.z - c1.at.z, along = (x * c1.along.x + z * c1.along.z) / c1.along.lengthSq()
+    if (along < store.room[0] || along > store.room[1] || farOf(c1) - (x * c1.lay.x + z * c1.lay.z) / c1.lay.lengthSq() < 0.15) return -1
+    return THREE.MathUtils.smoothstep(along, store.mid + 0.36, store.mid + 0.62) * (1 - THREE.MathUtils.smoothstep(along, store.room[1] - 0.72, store.room[1] - 0.57))
+  }
   /** (item 1299) the crate (or carton) before them at the stow spot, as it stands now (STOW_FIT: they're moved in the editor): its front wall's
    * top, how far before them, and what's in it under a point just in over it (its floor, or what stands in it; a closed carton's top). Looked
    * at once a stow, at the crates' meshes alone; nothing there, left as it was */
@@ -10161,10 +10169,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const kitDone = () => {
         w.hang = undefined; w.take = undefined
         const kw = kitWay()
+        // (item 1820: from where they stand: done at the mop's bucket, they were at the sets' place the next frame, a step off)
+        const here = kw && w.pos.distanceTo(kw.spot) > 0.02 ? [w.pos.clone()] : []
         // (items 1299, 1303: the sweeping things back, a drink lying on the floor before the fridges (the owner come to glass broken there,
         // others not broken about it): out along the lane to it, and it put back, before going back)
-        if (kw && !SHOP.leaving && wi !== H && strayStart([...kw.lane].reverse(), 0)) w.laneOut = pathLength(kw.lane)
-        else if (kw) { w.laneOut = pathLength(kw.lane); go([...homeToLane(wi), ...kw.lane.slice(1)], 'back') }
+        if (kw && !SHOP.leaving && wi !== H && strayStart([...here, ...[...kw.lane].reverse()], 0)) w.laneOut = pathLength(kw.lane)
+        else if (kw) { w.laneOut = pathLength(kw.lane); go([...homeToLane(wi), ...kw.lane.slice(1), ...here], 'back') }
         else go([...homeToLane(wi), w.pos.clone()], 'back')
       }
       /** (item 1381) who they are at the bins by the sink */
@@ -12744,7 +12754,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1406: and clearing a place, down on the bar beside it)
       if (o) o.userData.trayHeld = w.phase === 'toss' || TRAY_HELD.has(w.phase) || loadT(w) !== null || !!w.put || undefined
       // (item 676: a hand up against something as they go by it drawn in to their side (StaffFigure))
-      if (o) { const [tl, tr] = tuckOf(o); o.userData.tuckL = tl; o.userData.tuckR = tr }
+      // (item 1820: and both along the stock room's lane)
+      if (o) { const lane = inStore(w.pos), [tl, tr] = lane < 0 ? tuckOf(o) : TUCK_BOTH; o.userData.tuckL = tl; o.userData.tuckR = tr; o.userData.narrow = Math.max(0, lane) }
       // (washing up at the sink, by hand or into the washer: the scrubbing motion (StaffFigure's scrub))
       // (and the skewers washed in the basin too (item 675: their hands were held before them at the tray's height, in the sink's cabinet))
       // (item 1407: their cloth rubbed there, slower, and wrung out; the hands at their sides till the right has it out of their waist: up over the basin first,
@@ -13238,7 +13249,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (items 1356 and 1382: and ringing a customer up by the change tray, the working hand going over past the other to the drawer's notes)
       // (item 1392: and with the places' pairs, rests and dishes, the right always the one with them and the left on the tray: a place's rest lies
       // to a server's left, past the tray, and as one was carried there the two changed over, the left a hand's length behind it all the way)
-      if (o) o.userData.handsKeep = posed || atKit || atHook || carryWet || (strayReach && !ownerServes) || (sipReach && !ownerServes) || (w.phase === 'tillAt' && PAY_HANDS.on && tillSeated(w))
+      if (o) o.userData.handsKeep = posed || atKit || atMop || atHook || carryWet || (strayReach && !ownerServes) || (sipReach && !ownerServes) || (w.phase === 'tillAt' && PAY_HANDS.on && tillSeated(w))
         || w.phase === 'chTake' || w.phase === 'setPut' || loadT(w) !== null || !!w.put || undefined
       // (item 1133: taking their plate up off the plating place, the right hand alone on it, leaning in to it as it's reached and up again
       // as it's lifted: the further along the plating place it lies, the further over (the far slots' plates lie beyond the near ones', and
@@ -15228,10 +15239,11 @@ const STRAY_PHASES = new Set<string>(['strayGo', 'strayUp', 'strayCarry', 'stray
 const STRAY_STOWING = new Set<string>(['strayStowGo', 'strayStowWait', 'strayStowIn'])
 /** (item 1299) put away in the stock room: how far on from the lane's middle toward the stock they stand (the bar's units: the milk crate
  * before them there 0.35 on, its front wall 0.49 high, its front half empty, its floor 0.26 up: 0.12 on, the drink carried at their side came
- * into the crate under it, 3 cm into its front wall, as they got there); how far in past its front wall it's let down
+ * into the crate under it, 3 cm into its front wall, as they got there. Item 1820: the beer crates before them there now, their fronts 7 cm
+ * nearer: 3 cm short of the lane's middle, as far off them as before); how far in past its front wall it's let down
  * and how far over the wall it's lifted to clear it; when it's over the wall, when it's let go of in the crate, and when they're done there,
  * their pace's seconds */
-const STRAY_STOW_IN = 0.04, STRAY_STOW_INTO = 0.08, STRAY_STOW_CLEAR = 0.03
+const STRAY_STOW_IN = -0.03, STRAY_STOW_INTO = 0.08, STRAY_STOW_CLEAR = 0.03
 const STRAY_STOW_OVER = 0.6, STRAY_STOW_AT = 0.95, STRAY_STOW_S = 1.45
 /** (item 1299) the crate before them at the stow spot (GuestBar3D's stowFit, the bar's units over the floor and on from where they stand):
  * as measured in the shop as laid out, till it's looked at */
