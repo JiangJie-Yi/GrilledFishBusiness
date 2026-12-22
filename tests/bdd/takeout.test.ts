@@ -4,6 +4,7 @@ import { lastCall, seatsOpen } from '@/game/world/hours'
 import { canRide, kindOf, RIDER_KINDS } from '@/data/guests'
 import { boxGoes, LAST_CALL_GAP, PACK_MIN, TAKEOUT_GAP, TAKEOUT_MAX, takeoutGap, takeoutSize } from '@/game/guests/takeout'
 import { takesOrder } from '@/game/guests/lastOrders'
+import { AHEAD_MIN } from '@/game/guests/phoneOrders'
 import { LINES } from '@/data/lines'
 
 const at = (h: number, m = 0) => h * 60 + m
@@ -47,13 +48,13 @@ feature('外帶與外送', () => {
 feature('最後半小時的外帶只接打烊前做得完的（第 329 項）', () => {
   scenario('04:10 離打烊 20 分鐘', ({ given, then, but }) => {
     given('離打烊 20 分鐘', (w) => { w.left = 20 })
-    then('烤 10 分鐘的獅子唐辛子接得下', (w) => { expect(takesOrder([10], w.left, 0, 1, false)).toBe(true) })
-    but('烤 29 分鐘的魚接不下', (w) => { expect(takesOrder([29], w.left, 0, 1, false)).toBe(false) })
-    but('一份裡只要有一道來不及就不接', (w) => { expect(takesOrder([10, 29], w.left, 0, 1, false)).toBe(false) })
+    then('烤 10 分鐘的獅子唐辛子接得下', (w) => { expect(takesOrder([10], w.left, 0, AHEAD_MIN, false)).toBe(true) })
+    but('烤 29 分鐘的魚接不下', (w) => { expect(takesOrder([29], w.left, 0, AHEAD_MIN, false)).toBe(false) })
+    but('一份裡只要有一道來不及就不接', (w) => { expect(takesOrder([10, 29], w.left, 0, AHEAD_MIN, false)).toBe(false) })
   })
   scenario('最後幾分鐘什麼都不接', ({ given, then }) => {
     given('離打烊不到包裝與交給客人的時間', (w) => { w.left = PACK_MIN - 1 })
-    then('連味噌湯（不用烤）都不接', (w) => { expect(takesOrder([0], w.left, 0, 1, false)).toBe(false) })
+    then('連味噌湯（不用烤）都不接', (w) => { expect(takesOrder([0], w.left, 0, AHEAD_MIN, false)).toBe(false) })
   })
 })
 

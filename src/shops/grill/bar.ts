@@ -2,7 +2,6 @@ import type { Station } from '@/data/kitchenDishes'
 import type { PlateKind, PlateSpot } from '@/game/service/plateSize'
 import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
-import type { Took } from '@/game/guests/lastOrders'
 import type { WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
 import { RUSH } from '@/game/world/shopState'
@@ -1697,10 +1696,10 @@ const TURN_A = new THREE.Vector3(), TURN_B = new THREE.Vector3()
  * a server carry the box out to them (`taken`, `handed`) and walks them out (`gone`, then Roasting lets it go)
  */
 export const TAKEOUT = keep(import.meta.hot, 'TAKEOUT', { orders: [] as TakeoutOrder[] })
-/** (item 1837, game/guests/lastOrders) the takeaways of the business night `day`: how long the last few took to be packed against what they were reckoned
- * to (`done`: the kitchen's pace), how many have been told at the till it's too late for one, and the one coming in to ask (Roasting's; GuestBar3D
- * walks them in, has them told and sees them off) */
-export const TAKEOUT_NIGHT = keep(import.meta.hot, 'TAKEOUT_NIGHT', { day: -1, done: [] as Took[], turned: 0, ask: null as TakeoutOrder | null })
+/** (item 1837, game/guests/lastOrders) for the takeaways of the business night `day`: how long the kitchen took to get to each of the last skewers put on the fire
+ * (`gaps`, its pace) and when the last one was (`on`, the game's minutes from day 0), how many have been told at the till it's too late for one, and the one coming
+ * in to ask (Roasting's; GuestBar3D walks them in, has them told and sees them off) */
+export const TAKEOUT_NIGHT = keep(import.meta.hot, 'TAKEOUT_NIGHT', { day: -1, gaps: [] as number[], on: -1, turned: 0, ask: null as TakeoutOrder | null })
 /** the numbers of the delivery riders' orders still about (item 210): their food's ordered through the platform they ride for, which keeps its
  * cut of it (App's orderEntry, game/costs' platformCut); put in as the order's placed, let go as it's gone */
 export const RIDERS = keep(import.meta.hot, 'RIDERS', new Set<number>())

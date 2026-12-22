@@ -2,20 +2,20 @@
 // staff went home on them, their money still in the books). As a real shop does it: before an order's taken, whether it can be made and in its
 // customer's hands in time, at the pace the kitchen's kept tonight; one that can't be is turned down there and then; what's been taken is made
 // and handed over before the staff go; and one that's run out of time all the same is said sorry for, its money given back, its customer let go.
-import { FETCH_MIN, readyIn } from './phoneOrders'
+import { AHEAD_MIN, FETCH_MIN, PREP_MIN, readyIn } from './phoneOrders'
 import type { TakeoutOrder } from './takeout'
 
-/** one takeaway: in how many minutes it was reckoned to be packed, and how many it took, or has taken so far (the game's minutes) */
-export type Took = { told: number; took: number }
-/** how many of tonight's last ones the pace is told by, and the most it's ever taken as (one held up for some other reason isn't the kitchen's) */
-export const PACE_OF = 3, PACE_MOST = 3
-/** how the kitchen goes tonight against what's reckoned: 1 as reckoned, 2 twice as long. By the last few packed (`done`), and by any still
- * waiting that have taken longer than that already (`going`): a kitchen falling behind shows in those first */
-export function paceOf(done: readonly Took[], going: readonly Took[] = []) {
-  const last = done.slice(-PACE_OF)
-  let pace = last.length ? last.reduce((n, t) => n + t.took / t.told, 0) / last.length : 1
-  for (const t of going) pace = Math.max(pace, t.took / t.told)
-  return Math.min(PACE_MOST, Math.max(1, pace))
+/** how many of the last skewers put on the fire the kitchen's pace is told by, and the longest any one's ever reckoned to take (the game's minutes) */
+export const EACH_OF = 8, EACH_MOST = 15
+/** how long it took to get to a skewer put on the fire at `on`: since the one before it went on (`last`), or since it could have at the soonest (ordered at `asked`,
+ * then got ready), whichever's later: with nothing waiting the fire isn't slow, there was nothing to put on it */
+export const gapOf = (on: number, last: number, asked: number) => Math.max(0, on - Math.max(last, asked + PREP_MIN))
+/** how long each skewer waiting takes to get on the fire as the kitchen goes tonight: as the last ones took (`gaps`; the usual, till there've been that many),
+ * the next in line counted with them if it's been longer about it already (`standing`: the fire full, or nobody at it) */
+export function eachMin(gaps: readonly number[], standing = 0) {
+  const last = [...Array<number>(EACH_OF).fill(AHEAD_MIN), ...gaps].slice(-EACH_OF), sum = last.reduce((a, b) => a + b, 0)
+  const each = standing > sum / EACH_OF ? (sum + standing) / (EACH_OF + 1) : sum / EACH_OF
+  return Math.min(EACH_MOST, Math.max(AHEAD_MIN, each))
 }
 
 /** from packed to in its customer's hands: carried out to the till, their turn to pay come, the bag turned for and handed over (as timed near closing, two or
@@ -25,16 +25,14 @@ export const HAND_MIN = 20
 export const PAST_CLOSE = 30
 /** and in the last minutes, nothing's taken however quick (item 329) */
 export const LAST_MIN = 10
-/** in how many minutes it's packed, at tonight's pace: to the next five, as one says it */
-export const packedIn = (cookMin: readonly number[], ahead: number, pace: number) => Math.ceil((readyIn(cookMin, ahead) * pace) / 5) * 5
 /**
  * Whether an order to take away's taken, `left` minutes before closing: each of its dishes `cookMin` minutes on the fire as it burns now, `ahead`
- * skewers waiting for the fire before it, the kitchen at `pace`. One who's come in for it waits at the till: in their hands before those sat in
+ * skewers waiting for the fire before it, `each` minutes a skewer (eachMin). One who's come in for it waits at the till: in their hands before those sat in
  * are seen out. One on the phone or through an app comes for it, by closing (item 329: fish of half an hour on the fire was taken at 04:25, the
  * shop kept open for it, everyone paid overtime and the night's rate: near closing only what's quick, and in the last minutes nothing)
  */
-export const takesOrder = (cookMin: readonly number[], left: number, ahead: number, pace: number, phone: boolean) =>
-  left >= LAST_MIN && packedIn(cookMin, ahead, pace) + (phone ? FETCH_MIN : HAND_MIN) <= left + (phone ? 0 : PAST_CLOSE)
+export const takesOrder = (cookMin: readonly number[], left: number, ahead: number, each: number, phone: boolean) =>
+  left >= LAST_MIN && readyIn(cookMin, ahead, each) + (phone ? FETCH_MIN : HAND_MIN) <= left + (phone ? 0 : PAST_CLOSE)
 
 /**
  * Of what waits on the board for the fire (`board`, first come first), what's still wanted: as many of each food as those still waiting are owed

@@ -42,13 +42,13 @@ export function phoneAt(by: 'call' | 'app', t: number, now: PhoneNow): PhoneNow 
 }
 
 /** how long one's got ready for the fire (out of the fridge, skewered and seasoned at the board), each more of it longer, and each skewer already waiting its turn
- * before it (the game's minutes, as the kitchen's own evenings went) */
+ * before it (the game's minutes, as the kitchen's own evenings went; item 1837: that last at the least, a busy evening's longer: lastOrders' eachMin) */
 export const PREP_MIN = 8, MORE_MIN = 5, AHEAD_MIN = 3
 /** in how many minutes it's ready, as they're told: the longest of its dishes on the fire as it burns now, got ready for it and packed after, what's waiting for the
- * fire before it (`ahead`, skewers) seen to first; to the next five, as one says it */
-export function readyIn(cookMin: readonly number[], ahead: number) {
+ * fire before it (`ahead`, skewers, `each` minutes a skewer) seen to first; to the next five, as one says it */
+export function readyIn(cookMin: readonly number[], ahead: number, each = AHEAD_MIN) {
   const grilled = cookMin.filter((m) => m > 0).length
-  const m = Math.max(0, ...cookMin) + PACK_MIN + (grilled ? PREP_MIN + (grilled - 1) * MORE_MIN : 0) + Math.max(0, ahead) * AHEAD_MIN
+  const m = Math.max(0, ...cookMin) + PACK_MIN + (grilled ? PREP_MIN + (grilled - 1) * Math.max(MORE_MIN, each) : 0) + Math.max(0, ahead) * each
   return Math.max(10, Math.ceil(m / 5) * 5)
 }
 /**

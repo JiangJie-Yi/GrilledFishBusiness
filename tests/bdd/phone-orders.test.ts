@@ -5,7 +5,7 @@ import { PLATFORMS, platformOf } from '@/data/platforms'
 import { PACK_MIN, RIDER_SHARE } from '@/game/guests/takeout'
 import { takesOrder } from '@/game/guests/lastOrders'
 import {
-  ANSWER_S, answers, BACK_AT, CALL_ABOUT, CALL_SHARE, dishCount, FETCH_MIN, fetchedAt, hasCome, HELLO_AT, marked, newPhoneNow, orderBy, phoneAt, phoneEnd, PHONE_KEEPS, phoneTally, PREP_MIN, readyIn, RIDE, rungIn, RING_S, stateAs, TAKEN_AT,
+  AHEAD_MIN, ANSWER_S, answers, BACK_AT, CALL_ABOUT, CALL_SHARE, dishCount, FETCH_MIN, fetchedAt, hasCome, HELLO_AT, marked, newPhoneNow, orderBy, phoneAt, phoneEnd, PHONE_KEEPS, phoneTally, PREP_MIN, readyIn, RIDE, rungIn, RING_S, stateAs, TAKEN_AT,
   type PhoneOrder,
 } from '@/game/guests/phoneOrders'
 
@@ -69,9 +69,9 @@ feature('收銀台的接單手機（第 1403 項）', () => {
     and('來了就是來了', (w) => { expect(hasCome({ ...w.call, came: true }, 0)).toBe(true) })
   })
   scenario('關店前來得及取走的才在手機上接', ({ then, but, and }) => {
-    then('離關店還很久都接', () => { expect(takesOrder([35], 120, 0, 1, true)).toBe(true) })
-    but('說好的時間過了關店、或剛好趕得上出爐卻趕不上來取的，不接', () => { expect(takesOrder([20], 20 + PACK_MIN, 0, 1, true)).toBe(false); expect(takesOrder([20], readyIn([20], 0) + FETCH_MIN, 0, 1, true)).toBe(true) })
-    and('前面排得越多，越早停接', () => { const left = readyIn([20], 0) + FETCH_MIN; expect(takesOrder([20], left, 4, 1, true)).toBe(false) })
+    then('離關店還很久都接', () => { expect(takesOrder([35], 120, 0, AHEAD_MIN, true)).toBe(true) })
+    but('說好的時間過了關店、或剛好趕得上出爐卻趕不上來取的，不接', () => { expect(takesOrder([20], 20 + PACK_MIN, 0, AHEAD_MIN, true)).toBe(false); expect(takesOrder([20], readyIn([20], 0) + FETCH_MIN, 0, AHEAD_MIN, true)).toBe(true) })
+    and('前面排得越多，越早停接', () => { const left = readyIn([20], 0) + FETCH_MIN; expect(takesOrder([20], left, 4, AHEAD_MIN, true)).toBe(false) })
   })
   scenario('附的味噌湯不算一道', ({ then }) => {
     then('兩道菜加一碗湯，說兩道', () => { const x = { zh: 'x', ja: 'x', en: 'x' }; expect(dishCount([x, x, { ...x, side: true }])).toBe(2) })

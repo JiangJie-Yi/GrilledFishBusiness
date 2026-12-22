@@ -1,40 +1,47 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { HAND_MIN, OWED_HARD, OWED_LAST, OWED_MOST, PACE_MOST, PAST_CLOSE, TURNED_MOST, lateFate, packedIn, paceOf, staffStay, takesOrder, wantedOf } from '@/game/guests/lastOrders'
-import { readyIn } from '@/game/guests/phoneOrders'
+import { EACH_MOST, EACH_OF, HAND_MIN, OWED_HARD, OWED_LAST, OWED_MOST, PAST_CLOSE, TURNED_MOST, eachMin, gapOf, lateFate, staffStay, takesOrder, wantedOf } from '@/game/guests/lastOrders'
+import { AHEAD_MIN, PREP_MIN, readyIn } from '@/game/guests/phoneOrders'
 import { CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
 
 // (item 1837: takeaways taken round closing were never made or never handed over, the staff gone home on them)
 feature('打烊前後的外帶不丟單（第 1837 項）', () => {
   scenario('收單前先估做不做得完', ({ given, then, but, and }) => {
-    given('廚房照平常的速度，前面沒有人在等火', (w) => { w.pace = paceOf([]); w.ahead = 0 })
-    then('離打烊兩小時，烤半小時的魚收', (w) => { expect(takesOrder([30], 120, w.ahead, w.pace, false)).toBe(true) })
-    but('離打烊 20 分鐘，烤半小時的魚不收', (w) => { expect(takesOrder([30], 20, w.ahead, w.pace, false)).toBe(false) })
-    and('離打烊 20 分鐘，烤 5 分鐘的青辣椒收', (w) => { expect(takesOrder([5], 20, w.ahead, w.pace, false)).toBe(true) })
-    but('最後幾分鐘，什麼都不收', (w) => { expect(takesOrder([5], 5, w.ahead, w.pace, false)).toBe(false) })
+    given('廚房照平常的速度，前面沒有人在等火', (w) => { w.each = eachMin([]); w.ahead = 0 })
+    then('離打烊兩小時，烤半小時的魚收', (w) => { expect(takesOrder([30], 120, w.ahead, w.each, false)).toBe(true) })
+    but('離打烊 20 分鐘，烤半小時的魚不收', (w) => { expect(takesOrder([30], 20, w.ahead, w.each, false)).toBe(false) })
+    and('離打烊 20 分鐘，烤 5 分鐘的青辣椒收', (w) => { expect(takesOrder([5], 20, w.ahead, w.each, false)).toBe(true) })
+    but('最後幾分鐘，什麼都不收', (w) => { expect(takesOrder([5], 5, w.ahead, w.each, false)).toBe(false) })
   })
   scenario('前面排著很多串，就不收趕不上的', ({ given, then, but }) => {
-    given('離打烊 60 分鐘', (w) => { w.left = 60 })
-    then('沒有人排隊時，一條魚收', (w) => { expect(takesOrder([20], w.left, 0, 1, false)).toBe(true) })
-    but('前面有 14 串在等火時不收', (w) => { expect(takesOrder([20], w.left, 14, 1, false)).toBe(false) })
+    given('離打烊 60 分鐘，廚房照平常的速度', (w) => { w.left = 60; w.each = eachMin([]) })
+    then('沒有人排隊時，一條魚收', (w) => { expect(takesOrder([20], w.left, 0, w.each, false)).toBe(true) })
+    but('前面有 14 串在等火時不收', (w) => { expect(takesOrder([20], w.left, 14, w.each, false)).toBe(false) })
   })
-  scenario('今晚廚房慢，就照今晚的速度估', ({ given, when, then, and }) => {
-    given('最近三張外帶都比預估多花一倍', (w) => { w.done = [{ told: 40, took: 80 }, { told: 30, took: 60 }, { told: 50, took: 100 }] })
-    when('估今晚的速度', (w) => { w.pace = paceOf(w.done) })
-    then('是平常的兩倍', (w) => { expect(w.pace).toBeCloseTo(2) })
-    and('平常 45 分鐘前收得下的，今晚不收', (w) => {
-      expect(takesOrder([20], 45, 0, 1, false)).toBe(true)
-      expect(takesOrder([20], 45, 0, w.pace, false)).toBe(false)
+  // (item 1837: measured on a busy night: the board went down a skewer every 12 minutes, where three were reckoned for each)
+  scenario('今晚的火慢，就照剛才幾串等多久估', ({ given, when, then, and, but }) => {
+    given(`剛才 ${EACH_OF} 串，都等了 10 分鐘才輪到`, (w) => { w.gaps = Array(EACH_OF).fill(10) })
+    when('估一串要等多久', (w) => { w.each = eachMin(w.gaps) })
+    then('一串 10 分鐘，不是平常的 3 分鐘', (w) => { expect(w.each).toBe(10); expect(eachMin([])).toBe(AHEAD_MIN) })
+    and('離打烊 60 分鐘、前面 6 串，平常收得下的，今晚不收', (w) => {
+      expect(takesOrder([20], 60, 6, AHEAD_MIN, false)).toBe(true)
+      expect(takesOrder([20], 60, 6, w.each, false)).toBe(false)
     })
-    and('跟電話那頭說的時間也照今晚的速度', (w) => { expect(packedIn([20], 0, w.pace)).toBe(readyIn([20], 0) * 2) })
+    but('前面沒有人在等，照樣收', (w) => { expect(takesOrder([20], 60, 0, w.each, false)).toBe(true) })
+    and('跟電話那頭說的時間也照今晚的速度', (w) => { expect(readyIn([20], 6, w.each) - readyIn([20], 6)).toBeGreaterThanOrEqual(6 * (10 - AHEAD_MIN) - 5) })
+    and('只有一串卡住、其他都快，就只慢一點點', () => { expect(eachMin([...Array(EACH_OF - 1).fill(AHEAD_MIN), 35])).toBe(7) })
   })
-  scenario('還在等的單已經超過預估，也看得出廚房變慢', ({ given, then, and }) => {
-    given('之前都準時，但有一張說 40 分的已經等了 100 分', (w) => { w.done = [{ told: 40, took: 40 }]; w.going = [{ told: 40, took: 100 }] })
-    then('速度照那一張算', (w) => { expect(paceOf(w.done, w.going)).toBeCloseTo(2.5) })
-    and('不會比平常快，也不會無限慢', (w) => {
-      expect(paceOf([{ told: 60, took: 20 }])).toBe(1)
-      expect(paceOf(w.done, [{ told: 10, took: 500 }])).toBe(PACE_MOST)
-    })
+  scenario('沒東西烤的空檔不算火慢', ({ given, then, but }) => {
+    given('一串在第 100 分鐘點的，上一串是一小時前上的火', (w) => { w.asked = 100; w.last = 40 })
+    then('備好料就上火的，不算等', (w) => { expect(gapOf(w.asked + PREP_MIN, w.last, w.asked)).toBe(0) })
+    but('備好料又等了 12 分鐘才上火的，算 12 分鐘', (w) => { expect(gapOf(w.asked + PREP_MIN + 12, w.last, w.asked)).toBe(12) })
+    then('前一串剛上火，就從那時算起', (w) => { expect(gapOf(130, 123, w.asked)).toBe(7) })
+  })
+  scenario('火停住了，等越久估得越慢，不用等到下一串上火才知道', ({ given, then, and }) => {
+    given('剛才都照平常的速度，排第一的那串已經等了 48 分鐘', (w) => { w.gaps = Array(EACH_OF).fill(AHEAD_MIN); w.standing = 48 })
+    then('一串不只 3 分鐘了', (w) => { expect(eachMin(w.gaps, w.standing)).toBe(8) })
+    and('才等一下下的不算', (w) => { expect(eachMin(w.gaps, 2)).toBe(AHEAD_MIN) })
+    and('不會比平常快，也不會無限慢', () => { expect(eachMin(Array(EACH_OF).fill(0))).toBe(AHEAD_MIN); expect(eachMin(Array(EACH_OF).fill(90), 500)).toBe(EACH_MOST) })
   })
   // (item 1837: closing up, those hurried out had left their skewers on the board; every one was cooked, for the staff's supper, before the takeaway's)
   scenario('打烊後，走掉的客人點的不再烤，火先給還在等的', ({ given, when, then, and, but }) => {
@@ -74,8 +81,8 @@ feature('打烊前後的外帶不丟單（第 1837 項）', () => {
   scenario('收下的單都趕得上：照預估，最後一位內用客人離開以前就交到手上', ({ then, and }) => {
     then('最晚交出去的時間，跟內用客人最晚待到幾點一樣', () => { expect(PAST_CLOSE).toBe(CLOSE_HARD); expect(PAST_CLOSE).toBeLessThanOrEqual(OWED_HARD) })
     and('從打烊前一小時到最後一分鐘，收下的每一張，做好加上交給客人都不超過', () => {
-      for (let left = 0; left <= 60; left++) for (const cook of [0, 5, 12, 20, 30]) for (const ahead of [0, 3, 8]) for (const pace of [1, 1.5, 2.5]) {
-        if (takesOrder([cook], left, ahead, pace, false)) expect(packedIn([cook], ahead, pace) + HAND_MIN).toBeLessThanOrEqual(left + CLOSE_HARD)
+      for (let left = 0; left <= 60; left++) for (const cook of [0, 5, 12, 20, 30]) for (const ahead of [0, 3, 8]) for (const each of [3, 6, 12]) {
+        if (takesOrder([cook], left, ahead, each, false)) expect(readyIn([cook], ahead, each) + HAND_MIN).toBeLessThanOrEqual(left + CLOSE_HARD)
       }
     })
   })

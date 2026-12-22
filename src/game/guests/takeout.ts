@@ -50,10 +50,9 @@ export type TakeoutOrder = { id: number; rider: boolean; items: number; packed: 
   /** (item 1783) what's grilled of it laid in the compartment bento, a cell for each kind (takeoutPack's setFits: its rice ball and its fish
    * or meat among it, all of it fitting), not the cedar box; where each of it lies there, planned as it was ordered (setPlan) */
   set?: boolean; plan?: SetPlace[]
-  /** (item 1837, game/guests/lastOrders) the game's minute it was taken, how many it was reckoned to be packed in at the kitchen's usual pace, and
-   * the minute it's to be packed by at that night's; `over`: no order at all, only someone come in to ask for one too late, told so and off again;
-   * `sorry`: not done in time after closing, given up by the shop: its customer told so before they go */
-  from?: number; reckoned?: number; due?: number; over?: boolean; sorry?: boolean }
+  /** (item 1837, game/guests/lastOrders) the game's minute it's to be packed by, as reckoned when it was taken; `over`: no order at all, only someone come in to
+   * ask for one too late, told so and off again; `sorry`: not done in time after closing, given up by the shop: its customer told so before they go */
+  due?: number; over?: boolean; sorry?: boolean }
 
 /** how many takeaways the warming tub on the takeaway table is keeping warm (the owner's, 2026-11-11: it holds the takeaways, not rice): those
  * packed and ready that haven't been handed over yet, as many as it holds */
