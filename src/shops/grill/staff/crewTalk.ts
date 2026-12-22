@@ -22,6 +22,7 @@ import { answerDue, answerer, type TicketKind } from '@/game/kitchen/orderTicket
 import { pairKey } from '@/game/staff/affinity'
 import { ATMOS, CREW_ROLES, HEARING, moodFor, ON_DUTY, SHOP, SPEAKERS, STAFF_GAZE, STAFF_TALK, TILL_TALK } from '@/game/world/shopState'
 import { DOZE_SEEN } from '@/game/staff/dozeNudge'
+import { SMALL } from '@/game/staff/moodCues'
 import { fitting, type TalkNow } from '@/game/staff/quietTalk'
 import { QUIET_TILL } from '@/shops/grill/till/paying'
 import { TAKEOUT } from '@/shops/grill/bar'
@@ -280,7 +281,7 @@ export function crewChatTick(lang: Lang, dt: number, busy: boolean, pairs: Recor
   sayOver(a, said, 0, 2800)
   sayOver(b, answer, 1700, 2800)
   // (and their faces as they say it (item 368): glad between two who get on, cross between two who don't)
-  if (tone !== 'usual') { moodFor(a, tone === 'warm' ? 'happy' : 'mad', 4600); moodFor(b, tone === 'warm' ? 'happy' : 'mad', 4600) }
+  if (tone !== 'usual') { moodFor(a, tone === 'warm' ? 'happy' : 'mad', 4600, { size: SMALL }); moodFor(b, tone === 'warm' ? 'happy' : 'mad', 4600, { size: SMALL }) }
 }
 /** (item 1539) when the kitchen last answered a ticket's call */
 let heardAt = -1e9

@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { afterPhase, CARRY_MAX, nextTrip, storeOf, tendOf } from '@/game/kitchen/chefFlow'
+import { afterPhase, CARRY_MAX, inSight, nextTrip, PREP_S, prepDone, PUSH_S, rodDue, seenStep, stillSeen, storeOf, tendOf } from '@/game/kitchen/chefFlow'
+import { frameStep } from '@/game/system/framePace'
 
 feature('主廚取料、備料、上火', () => {
   scenario('每樣食材都到它存放的地方拿', ({ then, and }) => {
@@ -32,6 +33,63 @@ feature('主廚取料、備料、上火', () => {
       expect(afterPhase('taking')).toBe('toBoard')
       expect(afterPhase('toBoard')).toBe('prepping')
       expect(afterPhase('prepping')).toBe('idle')
+    })
+  })
+
+  // （第 1825 項，以前：客人一點，還沒去拿的料就生的、沒穿籤，立在爐邊，等二廚去拿了才不見）
+  scenario('剛點的料，二廚拿到手上以前看不到，不會先出現在爐邊', ({ given, then, and, but }) => {
+    given('一份剛點的，還在冷凍櫃裡等他去拿', (w) => { w.p = { eaten: false, fetching: true } })
+    then('他還沒去、正在路上：看不到', (w) => { expect(inSight(w.p, false, false)).toBe(false) })
+    and('他的手拿著它從櫃子裡出來、端回砧板：看得到', (w) => { expect(inSight(w.p, true, false)).toBe(true) })
+    and('放上砧板以後一直看得到', () => { expect(inSight({ eaten: false, fetching: false }, false, false)).toBe(true); expect(inSight({ eaten: false }, false, false)).toBe(true) })
+    but('砧板滿了、網上沒位子的，和吃完的：看不到', () => { expect(inSight({ eaten: false }, false, true)).toBe(false); expect(inSight({ eaten: true }, false, false)).toBe(false) })
+  })
+
+  // （第 1825 項，以前：備料照遊戲的時間走、穿籤照牆上的鐘，二倍速時二廚備完料就走了，籤才自己穿過去）
+  scenario('備料的最後一步是穿籤：籤穿好以前，二廚不離開砧板', ({ given, then, and }) => {
+    type Prep = { how: string; pushed: number; left: number }
+    const preps: Prep[] = []
+    given('一倍速、二倍速，手腳快的、慢的，順的時候與突然掉幀，各備一份料', () => {
+      for (const speed of [1, 2]) for (const pace of [0.5, 1, 1.6]) for (const frame of [1 / 60, 1 / 30, 1 / 12, 1.5]) {
+        // (each frame: his own time on by the frame's step; the rod set going as it's due; he's done or not by how long it's been going)
+        let t = 0, real = 0, pushed = NaN, left = NaN
+        while (Number.isNaN(left) && real < 60) {
+          real += frame
+          t += frameStep(frame * speed, speed) * pace
+          if (prepDone(t, PREP_S, Number.isNaN(pushed) ? Infinity : real - pushed)) left = real
+          else if (Number.isNaN(pushed) && rodDue(t, PREP_S)) pushed = real
+        }
+        preps.push({ how: `×${speed} 手腳 ${pace} 一格 ${(frame * 1000).toFixed(0)} ms`, pushed, left })
+      }
+    })
+    then('每一份都是他在的時候穿的', () => { expect(preps.filter((p) => !(p.pushed < p.left)).map((p) => p.how)).toEqual([]) })
+    and('籤整支穿好了，他才走', () => { expect(preps.filter((p) => p.left - p.pushed < PUSH_S - 1e-9).map((p) => p.how)).toEqual([]) })
+    and('不會多耗：一倍速時照原本的時間備完', () => {
+      const usual = preps.find((p) => p.how === '×1 手腳 1 一格 17 ms')!
+      expect(usual.left).toBeLessThan(PREP_S + 0.05)
+    })
+  })
+
+  // （第 1825 項，以前：照牆上的鐘看「一秒沒看到人」，畫面一停住，再動的第一格就當成廚房沒有人：料自己上了板子、籤自己穿過去，老闆手上的串也放掉了）
+  scenario('畫面停住再動（電腦忙、切到別的分頁）：在火邊做事的人不會被當成不在', ({ given, then, but }) => {
+    /** the frames, `gaps` ms after one another, in which one there till the `gone`th is taken for gone */
+    const missed = (gaps: number[], gone = Infinity) => {
+      let clock = 0, seen = 0
+      return gaps.flatMap((ms, i) => {
+        clock += seenStep(ms)
+        const lost = !stillSeen(clock, seen)
+        if (i < gone) seen = clock
+        return lost ? [i] : []
+      })
+    }
+    const smooth = (n: number) => Array<number>(n).fill(33)
+    let gaps: number[] = []
+    given('營業中停住 1.5 秒三次，又切到別的分頁一分鐘', () => { gaps = [...smooth(30), 1500, ...smooth(10), 1500, 1500, ...smooth(10), 60000, ...smooth(10)] })
+    then('沒有一格把二廚或老闆當成不在', () => { expect(missed(gaps)).toEqual([]) })
+    but('真的走開的，一秒左右就知道', () => {
+      const after = (missed(smooth(100), 20)[0] - 20) * 33
+      expect(after).toBeGreaterThan(900)
+      expect(after).toBeLessThan(1200)
     })
   })
 

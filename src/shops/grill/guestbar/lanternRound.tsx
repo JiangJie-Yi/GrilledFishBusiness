@@ -20,8 +20,9 @@
 // owner's 「蠟燭僅需一根除非有換掉，要換記得要去儲藏室拿」) none kept in the lantern: with one to change he goes by the stock room first (BOSS_BED.store), takes
 // a new one off the spares' shelf, carries it before him round by the aisles and out to the lantern, and there lifts the old one's stub out with his
 // left hand, puts it by and stands the new one in with his right; by day too, the player having asked him to (a click at the burnt-down candle), changed
-// only, not lit.
+// only, not lit. (Item 1836) as the shop opens, the hood over his fire first, then the lantern; opened while he's out at it, his fire's kept for him from then.
 import { memo, useEffect, useMemo, useRef } from 'react'
+import { keep } from '@/game/system/hotKeep'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
@@ -32,6 +33,7 @@ import {
 import { CANDLE as CANDLE_ID, MATCH as MATCH_ID } from '@/game/stock/candleStock'
 import { SPARE_CANDLES } from '@/shops/grill/decor/spareCandleState'
 import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
+import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { CANDLE_CHANGED, CANDLE_FETCH, CANDLE_FETCH_SHORT, CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT, CANDLE_NO_CANDLE, CANDLE_NO_MATCH } from '@/data/candleLines'
 import { overTread, shadeSize } from '@/game/staff/doorSteps'
 import { type Dais, daisOut } from '@/game/world/daisEdge'
@@ -114,6 +116,11 @@ const MATCH = { len: MATCH_LEN, up: 0, pull: 0.21, boxIn: 0.08 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __candleTune: { STAND, HAND, MATCH } })
 /** his id among those walking (the bar's gate swings for him; item 1782: candleParts', what's kept for him let go of by it there too) */
 const WALKER_ID = LANTERN_WALKER
+/** (item 1796②) his round, kept through a hot update while the game's being worked on (game/system/hotKeep, as item 1770's dress): a change
+ * to this file ran the component's effects over again, and their clearing up let go of him (OWNER_OUT) with his round still going on the
+ * floor, his own figure back at his place beside it for the rest of the way, two of him for ten seconds and more. Now the round's here, not
+ * in the component, and `mounts` counts its effects run: a clearing up lets go of the round only if none's run again after it */
+const ROUND = keep(import.meta.hot, 'lanternRound', { current: null as Round | null, mounts: 0 })
 /** (item 1493) where his way crosses the first gate's line ahead of him (game/staff/gateTurn's crossingAhead); his frame's scale */
 const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, TURN_WS = new THREE.Vector3()
 
@@ -162,6 +169,8 @@ type Round = {
    * letGo: moved on since, it's been let go of from outside it) */
   age: number
   gen: number
+  /** (item 1836) whether the doors were open at its last frame */
+  open?: boolean
 }
 /** (item 1782) how his round stands, for the lantern (STONE_CANDLE.round): on his way out to it (over to a cat on the way, and out to it
  * after), at its window, on his way back in (over to a cat on the way back in, too) */
@@ -313,7 +322,6 @@ export const LanternRound = memo(function LanternRound() {
   const g = useRef<THREE.Group>(null)
   /** (item 1430) his soft shadow: on the step under him, not at his feet (game/staff/doorSteps' overTread) */
   const shade = useRef<THREE.Group>(null)
-  const round = useRef<Round | null>(null)
   const props = useRef<{ box: THREE.Group; match: THREE.Group; flame: THREE.Group } | null>(null)
   /** (item 1811) the new candle in his right hand and the old one's stub in his left (candleWax's, as the lantern's own is drawn), on his figure's group */
   const [fresh, stub] = useMemo(() => {
@@ -351,19 +359,25 @@ export const LanternRound = memo(function LanternRound() {
     return () => { box.removeFromParent(); match.removeFromParent(); props.current = null; held.current = null }
   }, [])
   // (let go of if he's taken away mid-round: his own figure back at his place, the door and the gate no longer kept for him)
-  useEffect(() => () => {
-    if (round.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false; STONE_CANDLE.beats = LIGHT_BEATS; CAT_PET.coming = false }
+  useEffect(() => {
+    const mine = ++ROUND.mounts
+    // (item 1796②: once the effects being run together are done with (a hot update runs this one over, cleared up and run again, or mounts
+    // the component afresh, in one go): if none's run again, it's gone, and so's his round; else the one run again goes on with it)
+    return () => queueMicrotask(() => { if (ROUND.mounts === mine) letGoAll() })
+  }, [])
+  const letGoAll = () => {
+    if (ROUND.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false; STONE_CANDLE.beats = LIGHT_BEATS; CAT_PET.coming = false }
     COMMUTERS.delete(WALKER_ID)
     gatesLeft(GATE_TURNS, WALKER_ID)
-    round.current = null
+    ROUND.current = null
     STONE_CANDLE.holdFire = false
     STONE_CANDLE.round = 'none'
     STONE_CANDLE.recall = false
-  }, [])
+  }
   /** (item 1782) his round dropped where it is (let go of: candleParts' letGoRound, from outside it or held up too long): his figure out there
    * hidden (his own's back at his place), the bar's gate no longer swung for him, nothing in his hands */
   const dropRound = (o: THREE.Object3D) => {
-    round.current = null
+    ROUND.current = null
     COMMUTERS.delete(WALKER_ID)
     gatesLeft(GATE_TURNS, WALKER_ID)
     STONE_CANDLE.round = 'none'
@@ -434,14 +448,14 @@ export const LanternRound = memo(function LanternRound() {
   }
   useFrame((_, delta) => {
     // (item 1820: the one in his hand's gone from the shelf, dining/spareCandles)
-    SPARE_CANDLES.out = !!round.current?.has
+    SPARE_CANDLES.out = !!ROUND.current?.has
     const o = g.current, par = o?.parent
     if (!o || !par) return
     const dt = tick(delta), now = performance.now()
     // (item 1782: his round heard of by the lantern each frame it's going, in developer mode too (it stands still there))
-    if (round.current) STONE_CANDLE.roundFrame = STONE_CANDLE.frames
+    if (ROUND.current) STONE_CANDLE.roundFrame = STONE_CANDLE.frames
     if (getEdit().on) return
-    let r = round.current
+    let r = ROUND.current
     // (item 1782: let go of from outside it (the lantern found nothing of it going): dropped where it is)
     if (r && r.gen !== STONE_CANDLE.letGo) { dropRound(o); r = null }
     if (r) {
@@ -452,6 +466,9 @@ export const LanternRound = memo(function LanternRound() {
       STONE_CANDLE.round = stageOf(r)
       STONE_CANDLE.roundAge = r.age
       STONE_CANDLE.roundFetch = !!r.fetch
+      // (item 1836: the doors opened with him out at it: nothing put on his fire from then till he's back, as when he sets out with them open)
+      if (SHOP.open && !r.open) STONE_CANDLE.holdFire = true
+      r.open = SHOP.open
       // (item 1782: held up somewhere for good, let go of, he's back at his place; his beats on while he's not at it, off)
       const why = roundStuck(roundWatch())
       if (why === 'long') {
@@ -483,7 +500,7 @@ export const LanternRound = memo(function LanternRound() {
       const due = (dueNow && !!plan?.ok) || !!asked, late = overdue(c.minute) || !!asked
       // (free to go but for his fire: its window and his way out known, at his place, on nothing else)
       const canGo = STONE_CANDLE.win.ok && !!BOSS_BED.cat && !!BOSS_BED.frame && ownerFree('lantern') && OWNER_OUT.by === null && !bossAway()
-        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
+        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600 && !HOOD_DUTY.wait
       // (item 1383: kept waiting too long with the doors open, his fire's let clear for him to go, nothing more put on it; never for longer
       // than HOLD_MS at a stretch, then let be a while)
       const hold = holdsFire({ open, closing, due, overdue: late, canGo, out: false }) && now >= holdRest.current
@@ -539,7 +556,7 @@ export const LanternRound = memo(function LanternRound() {
       L_A.copy(stand); L_B.copy(win.wick); par.worldToLocal(L_A); par.worldToLocal(L_B)
       const winYaw = Math.atan2(L_B.x - L_A.x, L_B.z - L_A.z)
       // (item 1811: no way to the stock room (none in the shop): a new one in his hand from his place)
-      r = round.current = { phase: fetch ? 'fetch' : 'go', pts: first, cum, d: 0, t: 0, yaw: homeYaw, homeYaw, winYaw, feet: new THREE.Vector3(),
+      r = ROUND.current = { phase: fetch ? 'fetch' : 'go', pts: first, cum, d: 0, t: 0, yaw: homeYaw, homeYaw, winYaw, feet: new THREE.Vector3(),
         fwd: new THREE.Vector3(), left: new THREE.Vector3(), said: false, lit: false, heard: 0, home: pts, homeFr: fr.worldToLocal(home.clone()), petted: false,
         after: 'go', petLook: 0, petYaw: 0, stroke: -1, fetch, has: change && !fetch, spare: null, age: 0, gen: STONE_CANDLE.letGo }
       STONE_CANDLE.force = false
@@ -554,6 +571,7 @@ export const LanternRound = memo(function LanternRound() {
       STONE_CANDLE.beats = asked ?? (change ? LIGHT_FRESH : LIGHT_BEATS)
       ownerAway('lantern', true)
       STONE_CANDLE.holdFire = holdsFire({ open, closing, due, overdue: late, canGo, out: true })
+      r.open = open
       STAFF_SAY.say('owner', fetch ? (left > 0 ? CANDLE_FETCH_SHORT : CANDLE_FETCH) : open ? CANDLE_GO_OPEN : CANDLE_GO)
       o.position.copy(first[0])
       o.rotation.set(0, homeYaw, 0)
@@ -681,7 +699,7 @@ export const LanternRound = memo(function LanternRound() {
           r.yaw = turnTo(r.yaw, r.homeYaw, dt * 10)
           o.rotation.set(0, r.yaw, 0)
           if (Math.abs(Math.atan2(Math.sin(r.homeYaw - r.yaw), Math.cos(r.homeYaw - r.yaw))) < 0.05) {
-            round.current = null
+            ROUND.current = null
             COMMUTERS.delete(WALKER_ID)
             gatesLeft(GATE_TURNS, WALKER_ID)
             ownerAway('lantern', false)

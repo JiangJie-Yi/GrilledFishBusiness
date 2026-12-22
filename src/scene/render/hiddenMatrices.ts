@@ -41,7 +41,8 @@ export const ROOTS_DRAWN: Set<THREE.Object3D> = ((globalThis as unknown as Recor
  * in one frame, somewhere else) is listed as it's gone into whole and looked at on the frames between: one shown again, all below gone into
  * that frame (the first try took a group with anything so hidden below it as never still: some 2,100 of the 4,400 objects the pass went into
  * a frame, busy, were in such: tests/e2e/_hidblock767.mjs outside git). Anything below one made to move by its code is seen moving at most
- * QUIET_EVERY - 1 frames late (and gone into every frame from then on); a point's world place asked for is worked out afresh as ever
+ * QUIET_EVERY - 1 frames late (and gone into every frame from then on); a point's world place asked for is worked out afresh as ever, and
+ * what's moved and asked about so isn't still from then on (asked, below): all of it's gone into that same frame
  */
 const QUIET_AFTER = 120
 const QUIET_EVERY = 3
@@ -228,6 +229,22 @@ if (!OFF) {
     k.under = under
     return true
   }
+  /**
+   * (item 1825) one found moved as its world place was asked for, its world matrix made again there and then: what's below it, and what's beside
+   * it under the one that moved, are to follow in the pass of this very frame, so none of the groups it's in is still any more. The pass, finding
+   * its matrix as it had just been made, took it for one that hadn't moved, and left the rest of a still group for its turn: of a skewer lying
+   * still on the board and taken up, the rod (asked for its place, for the hand that takes it) went and what's on it stayed a frame or two, 14 cm
+   * off. (Told already of any that isn't still: a group's never quieter than what it's in, whatever's hidden aside)
+   */
+  const asked = (o: THREE.Object3D, k: Kept) => {
+    k.quiet = 0
+    for (let q = o.parent; q !== null; q = q.parent) {
+      const up = (q as Posed)[KEPT]
+      if (up === undefined) continue
+      if (up.quiet === 0) return
+      up.quiet = 0
+    }
+  }
   // (and three's updateWorldMatrix, by which a point's world place is asked for (getWorldPosition, worldToLocal, Box3.setFromObject...), the
   // same way: what's moved made again, the rest left as it is. It made every object above the one asked about again each time, some 5,600
   // matrices a frame, open with a crowd, besides the pass's own (the doorway's reach alone some hundreds); and called through updateMatrix
@@ -235,7 +252,8 @@ if (!OFF) {
   P.updateWorldMatrix = function updateWorldMatrix(this: THREE.Object3D, updateParents: boolean, updateChildren: boolean, force = false) {
     const parent = this.parent
     if (updateParents === true && parent !== null) parent.updateWorldMatrix(true, false)
-    force = refresh(this, keptOf(this as Posed), force, parent) || force
+    const k = keptOf(this as Posed)
+    if (refresh(this, k, force, parent)) { force = true; asked(this, k) }
     if (updateChildren === true) {
       const children = this.children
       for (let i = 0, l = children.length; i < l; i++) children[i].updateWorldMatrix(false, true, force)

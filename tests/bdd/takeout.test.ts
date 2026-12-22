@@ -2,7 +2,9 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { lastCall, seatsOpen } from '@/game/world/hours'
 import { canRide, kindOf, RIDER_KINDS } from '@/data/guests'
-import { fitsBeforeClose, LAST_CALL_GAP, PACK_MIN, TAKEOUT_GAP, TAKEOUT_MAX, takeoutGap, takeoutSize } from '@/game/guests/takeout'
+import { boxGoes, LAST_CALL_GAP, PACK_MIN, TAKEOUT_GAP, TAKEOUT_MAX, takeoutGap, takeoutSize } from '@/game/guests/takeout'
+import { takesOrder } from '@/game/guests/lastOrders'
+import { AHEAD_MIN } from '@/game/guests/phoneOrders'
 import { LINES } from '@/data/lines'
 
 const at = (h: number, m = 0) => h * 60 + m
@@ -25,6 +27,13 @@ feature('外帶與外送', () => {
     and('外送 1～3 樣', () => { expect(takeoutSize(true, 0.99)).toBe(3) })
     and(`同時最多 ${TAKEOUT_MAX} 張`, () => { expect(TAKEOUT_MAX).toBe(2) })
   })
+  // (item 1837: the second of two who'd walked in stood out at the door, theirs packed and left in the kitchen till the first had theirs)
+  scenario('做好的外帶先拿到外帶架上，不等前面那位', ({ given, then, but, and }) => {
+    given('兩位走進來點的：一位在收銀台旁等，另一位在門外等，門外那位的先做好', (w) => { w.o = { ready: true, taken: false } })
+    then('有人坐收銀台，就先拿出來放在外帶架上', (w) => { expect(boxGoes(w.o, false, true)).toBe(true) })
+    but('收銀台沒有人，要等客人站到台前才直接交給他', (w) => { expect(boxGoes(w.o, false, false)).toBe(false); expect(boxGoes(w.o, true, false)).toBe(true) })
+    and('還沒裝好、或已經拿出去的，不拿', () => { expect(boxGoes({ ready: false, taken: false }, true, true)).toBe(false); expect(boxGoes({ ready: true, taken: true }, true, true)).toBe(false) })
+  })
   scenario('外送員是會做這份工作的人', ({ then, and }) => {
     then('大學生、大叔、不良少年、暴走族、打工的樂團樂手（第 377 項）可以當外送員', () => { expect([...RIDER_KINDS].sort()).toEqual(['bandman', 'bosozoku', 'collegeStudent', 'delinquent', 'uncle']) })
     and('穿浴衣的、小學生、老奶奶、開計程車的不會', () => {
@@ -34,17 +43,18 @@ feature('外帶與外送', () => {
   })
 })
 
-// (item 329: takeaways taken in the last half hour were grilled past closing, the shop kept open an hour longer for them)
+// (item 329: takeaways taken in the last half hour were grilled past closing, the shop kept open an hour longer for them; item 1837: by game/guests/lastOrders'
+// estimate, tests/bdd/last-orders)
 feature('最後半小時的外帶只接打烊前做得完的（第 329 項）', () => {
   scenario('04:10 離打烊 20 分鐘', ({ given, then, but }) => {
     given('離打烊 20 分鐘', (w) => { w.left = 20 })
-    then('烤 10 分鐘的獅子唐辛子接得下', (w) => { expect(fitsBeforeClose([10], w.left)).toBe(true) })
-    but('烤 29 分鐘的魚接不下', (w) => { expect(fitsBeforeClose([29], w.left)).toBe(false) })
-    but('一份裡只要有一道來不及就不接', (w) => { expect(fitsBeforeClose([10, 29], w.left)).toBe(false) })
+    then('烤 10 分鐘的獅子唐辛子接得下', (w) => { expect(takesOrder([10], w.left, 0, AHEAD_MIN, false)).toBe(true) })
+    but('烤 29 分鐘的魚接不下', (w) => { expect(takesOrder([29], w.left, 0, AHEAD_MIN, false)).toBe(false) })
+    but('一份裡只要有一道來不及就不接', (w) => { expect(takesOrder([10, 29], w.left, 0, AHEAD_MIN, false)).toBe(false) })
   })
   scenario('最後幾分鐘什麼都不接', ({ given, then }) => {
     given('離打烊不到包裝與交給客人的時間', (w) => { w.left = PACK_MIN - 1 })
-    then('連味噌湯（不用烤）都不接', (w) => { expect(fitsBeforeClose([0], w.left)).toBe(false) })
+    then('連味噌湯（不用烤）都不接', (w) => { expect(takesOrder([0], w.left, 0, AHEAD_MIN, false)).toBe(false) })
   })
 })
 

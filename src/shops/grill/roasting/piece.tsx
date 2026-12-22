@@ -141,7 +141,7 @@ export type Piece = {
   fresh: boolean
   /** ordered in the open shop and not yet brought to the board: still where it's kept, or in the chef's hands (CHEF_TRIP) */
   fetching?: boolean
-  /** being prepared on the board till then (performance.now()): not yet to the fire */
+  /** being prepared on the board till then (performance.now(); Infinity while the second cook's still at it, item 1825): not yet to the fire */
   prepUntil?: number
   /** tended half way through its grilling (fanned, or its glaze): once */
   tended?: boolean
@@ -277,7 +277,7 @@ export type RoastingProps = {
   /** a customer walked out: what they'd ordered and not eaten (to be refunded) */
   /** (`why`: what sent them off, for the books' notes in development (item 329): the first dish too long in coming, the next, the shop
    * shutting, their time sat out, a takeaway not come) */
-  onWalkOut?: (ids: string[], guest: number, why?: 'first' | 'next' | 'hurry' | 'stay' | 'takeout') => void
+  onWalkOut?: (ids: string[], guest: number, why?: 'first' | 'next' | 'hurry' | 'stay' | 'takeout' | 'burnt') => void
   /** a customer's visit, scored as they go (game/reputation): App keeps them for the shop's rating */
   onVisit?: (v: Visit) => void
   /** (shop open) what's on the menu, each dish's parts (a food and what goes on it); customers order from this */

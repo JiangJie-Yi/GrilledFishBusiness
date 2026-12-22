@@ -5,7 +5,7 @@
 
 import { RIDER_KINDS, type GuestKind } from '@/data/guests'
 import { unit2 } from '@/game/staff/commute'
-import { rainGear } from '@/game/world/weather'
+import { SPELL_K, rainGear } from '@/game/world/weather'
 
 /** the umbrellas' colours: navy, wine, black, khaki, and the clear vinyl one (ビニール傘) nearly everyone in Japan has one of */
 export const UMB_COLOURS = [
@@ -23,25 +23,38 @@ export const COAT_COLOURS = [
  * (Item 1688, the owner's 「然後可以有穿雨衣的客人，進門口前會在玄關脫掉。」) Of those who come in with something against the rain, how likely
  * one of each kind is in a raincoat rather than under an umbrella (COAT_LEAN; COAT_USUAL any other): those who ride here on a scooter in it
  * (data/guests' RIDER_KINDS: in Taiwan a scooter's rider wears one, an umbrella's no use on one), the building site's and the fish market's
- * hands out in the weather all day, a child in a yellow one; least a suit's, a yukata's, the taxi driver's (from the car to the door)
+ * hands out in the weather all day, a child in a yellow one; least a suit's, a yukata's, the taxi driver's (from the car to the door).
+ * (Item 1823, the owner's 「然後記得以及會穿雨衣」: about one in five of the usual ones whatever the rain, before) All but those who'd be in one in
+ * any rain (COAT_ANY: they've it on them) go by how hard it rains: from half as likely (COAT_BY_RAIN) in a drizzle (10 %) to half as likely
+ * again in a downpour (100 %): a usual one 15 to 45 %
  */
-export const COAT_USUAL = 0.22
+export const COAT_USUAL = 0.3
+export const COAT_BY_RAIN = [0.5, 1.5] as const
 export const COAT_RIDER = 0.72
 export const COAT_LEAN: Partial<Record<GuestKind, number>> = {
   constructionWorker: 0.8, marketWorker: 0.75, kid: 0.5, offShiftChef: 0.35,
   salaryman: 0.08, officeLady: 0.06, civilServant: 0.08, yukataLady: 0.03, taxiDriver: 0.05, maidCoser: 0.1,
 }
-/** on a typhoon's day an umbrella's blown inside out: more come in a raincoat (by COAT_TYPHOON, to COAT_MOST). (Item 1764: none with nothing
- * any more, on any wet day: TYPHOON_BARE, fewer of them on a typhoon's, went with them) */
-export const COAT_TYPHOON = 1.6, COAT_MOST = 0.92
-export const coatLean = (kind: GuestKind | undefined) => (kind === undefined ? COAT_USUAL : COAT_LEAN[kind] ?? (RIDER_KINDS.has(kind) ? COAT_RIDER : COAT_USUAL))
+/** (item 1823) in a raincoat as likely in a drizzle as in a downpour, by their kind (the scooter's riders with them) */
+export const COAT_ANY: ReadonlySet<GuestKind> = new Set<GuestKind>(['constructionWorker', 'marketWorker', 'kid'])
+/** on a typhoon's day an umbrella's blown inside out: more come in a raincoat (by COAT_TYPHOON, to COAT_MOST; (item 1823) those who go by how
+ * hard it rains by COAT_GALE: its downpour has most of it in already). (Item 1764: none with nothing any more, on any wet day: TYPHOON_BARE,
+ * fewer of them on a typhoon's, went with them) */
+export const COAT_TYPHOON = 1.6, COAT_GALE = 1.2, COAT_MOST = 0.92
+/** how likely one of a `kind` is in a raincoat, it raining this hard (0..1), on a typhoon's or a thunderstorm's day (`typhoon`) or any other */
+export function coatLean(kind: GuestKind | undefined, rain: number, typhoon = false) {
+  const rider = kind !== undefined && RIDER_KINDS.has(kind), base = (kind && COAT_LEAN[kind]) ?? (rider ? COAT_RIDER : COAT_USUAL)
+  if (rider || (kind && COAT_ANY.has(kind))) return Math.min(COAT_MOST, base * (typhoon ? COAT_TYPHOON : 1))
+  const wet = Math.min(1, Math.max(0, (rain - SPELL_K[0]) / (SPELL_K[1] - SPELL_K[0])))
+  return Math.min(COAT_MOST, base * (COAT_BY_RAIN[0] + (COAT_BY_RAIN[1] - COAT_BY_RAIN[0]) * wet) * (typhoon ? COAT_GALE : 1))
+}
 
 /** what a customer coming in now has against the rain: none when it isn't raining (game/world/weather's rainGear); else a raincoat or an
- * umbrella by their kind (coatLean, more of them on a typhoon's day), but one carrying a briefcase brings an umbrella rather than a raincoat
+ * umbrella by their kind and how hard it rains (coatLean, more of them on a typhoon's day), but one carrying a briefcase brings an umbrella rather than a raincoat
  * (their left hand's the briefcase's) */
 export function gearOf(id: number, rain: number, briefcase: boolean, kind?: GuestKind, typhoon = false): 'umbrella' | 'coat' | null {
   if (!rainGear(id, rain)) return null
-  const coat = unit2(id, 15) < Math.min(COAT_MOST, coatLean(kind) * (typhoon ? COAT_TYPHOON : 1))
+  const coat = unit2(id, 15) < coatLean(kind, rain, typhoon)
   return coat && !briefcase ? 'coat' : 'umbrella'
 }
 
@@ -250,10 +263,32 @@ export function umbFoldAwayBeat(t: number, p: UmbPose): UmbPose {
  * front (0..1 each); the folded coat: 0 none, 1 between their hands, 2 in their left hand.
  * (Item 1688) and at the rack by the door: how far it's held up open before them by its shoulders (0..1, `held`); a shake's jolt (`shake`:
  * up under 0 as it's lifted for it, 1 its snap down); how far they're turned to the rack (`turn`), their hands out to its hook (`reach`)
- * and up over it (`lift`, 1: the hood's loop clear over the peg); whether it hangs there (`onHook`) */
+ * and up over it (`lift`, 1: the hood's loop clear over the peg); whether it hangs there (`onHook`).
+ * (Item 1823) and how far up over their head its hood may be (`hood`, 1; 0 pushed back off it: hoodStep has whether it's wanted up) */
 export type CoatPose = { worn: boolean; collar: number; spread: number; fold: number; bundle: 0 | 1 | 2
-  held: number; shake: number; turn: number; reach: number; lift: number; onHook: boolean }
-export const newCoatPose = (): CoatPose => ({ worn: true, collar: 0, spread: 0, fold: 0, bundle: 0, held: 0, shake: 0, turn: 0, reach: 0, lift: 0, onHook: false })
+  held: number; shake: number; turn: number; reach: number; lift: number; onHook: boolean; hood: number }
+export const newCoatPose = (): CoatPose => ({ worn: true, collar: 0, spread: 0, fold: 0, bundle: 0, held: 0, shake: 0, turn: 0, reach: 0, lift: 0, onHook: false, hood: 1 })
+
+/**
+ * (Item 1823, the owner's 「然後記得以及會穿雨衣」) A raincoat's hood, worn up over the head while they're out in the rain (it was only painted,
+ * bunched at the back of the neck: a downpour fell on their bare heads, and a raincoat looked like a blue shirt): how far along it is to being
+ * up (`t`, 0..1 over HOOD_S; under 0 not seen yet), how far up it's drawn (`up`), and how far up at its rim a hand is to move it (`hand`): the
+ * hand up to it first, the hood over (or back) with it, the hand down after
+ */
+export type HoodAt = { t: number; up: number; hand: number }
+export const newHood = (): HoodAt => ({ t: -1, up: 0, hand: 0 })
+/** how long putting a hood up takes, or pushing it back (s), out of a beat of the coat's own */
+export const HOOD_S = 0.55
+/** a hood a step of `s` on toward up (`want`) or back: as it's to be from the first it's seen (one come into sight in the rain has it up
+ * already); in a beat of the coat's (`pose`: taken off, put on), no further up than the beat has it, the beat's own hands at the collar moving
+ * it. Writes into `h` */
+export function hoodStep(h: HoodAt, want: boolean, s: number, pose: CoatPose | null = null): HoodAt {
+  h.t = h.t < 0 ? (want ? 1 : 0) : Math.min(1, Math.max(0, h.t + (want ? s : -s) / HOOD_S))
+  const up = ss(h.t, 0.28, 0.72)
+  h.up = pose ? Math.min(up, pose.hood) : up
+  h.hand = pose ? 0 : ss(h.t, 0, 0.28) * (1 - ss(h.t, 0.72, 1))
+  return h
+}
 
 /** how long taking a raincoat off at the step takes, and putting it on (s), on top of the shoes */
 export const COAT_OFF_S = 1.0, COAT_ON_S = 1.0
@@ -264,6 +299,8 @@ export function coatOffBeat(t: number, p: CoatPose): CoatPose {
   p.worn = t < 0.42
   p.fold = ss(t, 0.55, 0.7) * (1 - ss(t, 0.85, 1.0))
   p.bundle = t < 0.6 ? 0 : t < 0.88 ? 1 : 2
+  // (item 1823: its hood pushed back by the hands at the collar, first)
+  p.hood = 1 - ss(t, 0.12, 0.36)
   return p
 }
 /** putting it on (`t` s into it): the folded coat out of the left hand, shaken open, arms in (it's on as they spread), the collar set */
@@ -273,6 +310,8 @@ export function coatOnBeat(t: number, p: CoatPose): CoatPose {
   p.spread = ss(t, 0.3, 0.45) * (1 - ss(t, 0.5, 0.65))
   p.worn = t >= 0.45
   p.collar = ss(t, 0.55, 0.7) * (1 - ss(t, 0.85, 1.0))
+  // (item 1823: its hood up last)
+  p.hood = ss(t, 0.66, 0.92)
   return p
 }
 
@@ -309,6 +348,8 @@ export function coatHangBeat(t: number, p: CoatPose): CoatPose {
   p.turn = ss(t, 1.7, 2.0) * (1 - back)
   p.reach = ss(t, 1.8, 2.15) * (1 - back)
   p.lift = t < 2.15 ? 1 : 1 - ss(t, 2.15, 2.35)
+  // (item 1823: the hood pushed back by the hands at the collar, before it's off their shoulders)
+  p.hood = 1 - ss(t, 0.18, 0.46)
   return p
 }
 /** going out, their moment at the rack just in from the door (s) */
@@ -331,5 +372,7 @@ export function coatTakeBeat(t: number, p: CoatPose): CoatPose {
   p.collar = ss(t, 1.95, 2.2) * (1 - ss(t, 2.45, 2.75))
   p.fold = 0
   p.bundle = 0
+  // (item 1823: the hood up with them)
+  p.hood = ss(t, 2.12, 2.48)
   return p
 }

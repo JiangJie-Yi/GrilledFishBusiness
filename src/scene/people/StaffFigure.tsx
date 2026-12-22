@@ -1,4 +1,4 @@
-import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -8,6 +8,9 @@ import { HAND_UP, handFor, handUpOf, patOf, patOrWave, patSide, patTarget } from
 import { HANG_AGAIN, HANG_AT, HANG_BOW, HANG_HANDS, hangOf, SCOLD_NOW } from '@/game/staff/scold'
 import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
+import { actAt, stillActing, type Acting } from '@/game/staff/acting'
+import type { CrewMotionId } from '@/game/staff/crewMotions'
+import { layActing, motionOf } from './crewMotionStore'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
@@ -18,7 +21,9 @@ import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
-import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
+import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
+import { ACT_OF_FACE, crewCue, noCue } from '@/game/staff/moodCues'
+import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
 import { BOSS_CATCH, STAFF_NUDGE, STAFF_SORRY, STAFF_WOKE } from '@/data/dozeLines'
@@ -30,6 +35,7 @@ import { OVERHEAD_MARKS } from './overheadMarks'
 import { SHOWN_WALKERS } from './staffWalkers'
 import { applyPassPose, newPassHold, PASS_HOLD, passHoldOf, passPoseOf } from './passPose'
 import { activityOf } from '@/data/staff'
+import { TO_SIGHT } from '@/data/moodActs'
 import { CLEAN_URL, SWEEP_STOOP, levelIn, mopPose, ownerSweepPose, poseMop, poseSweepSet, toolMesh, type MopJob, type SweepJob } from './cleanTools'
 export { ownerSweepPose, SWEEP_TIP } from './cleanTools'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -386,8 +392,11 @@ type Built = { root: THREE.Group }
 /** the parts that move (the figure's bones), in the order the mesh's vertices name them */
 // (item 1602: the stock keeper's new toilet roll and box of tissues last, carried to the washroom and the bar: parts of his one mesh as his
 // clipboard is; they were meshes of their own beside him in guestbar/stocker, a draw and a material each)
-// (item 1729: their sleeves last, on the waist (scene/people/sleeves), as the owner's)
-const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue', 'armL', 'armR'] as const
+// (item 1729: their sleeves, on the waist (scene/people/sleeves), as the owner's; item 1827: and their head, on the waist)
+const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue', 'armL', 'armR', 'head'] as const
+/** (item 1827, the owner's 「表情變化不太明顯，請做得活潑一點」) how far up the figure the head turns about: the lower third of its ball, so thrown back
+ * or bowed its round foot stays in the collar (it had no neck: their heads went with the whole of them) */
+const HEAD_PIVOT = 0.64
 /** (item 1129, the owner's 「再打掃的時候應該要彎喲?」, a shot of one of the staff sweeping, the whole of them tipped forward about their
  * feet like a tumbler going over) where they bend to stoop: STOOP_AT of their body's height up from its foot, its upper part on the waist's
  * bone, blended into the lower over STOOP_BAND of their height either side; how far they bend over a hand broom or a cloth on the floor (no
@@ -546,7 +555,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   const bones: THREE.Object3D[] = [root]
   for (const name of BONES.slice(1)) {
     // (the sleeves' parts made on the waist once it's placed, below)
-    if (name === 'armL' || name === 'armR') { bones.push(root); continue }
+    if (name === 'armL' || name === 'armR' || name === 'head') { bones.push(root); continue }
     const g = new THREE.Group()
     g.name = name
     if (name === 'handL') g.position.copy(REST.L)
@@ -577,9 +586,16 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     waist.position.set(0, wy, 0)
     // (item 1407: for the cloth tucked in there, to go with it as they stoop)
     waist.userData.band = band
-    for (const n of ['eyes', 'glasses'] as const) { const g = bones[BONES.indexOf(n)]; g.position.y -= wy; waist.add(g) }
-    const wb = BONES.indexOf('waist')
-    for (const p of pieces) if (p.bone === 0) p.blend = { bone: wb, w: (_x, y) => smooth01((y - (wy - band)) / (2 * band)) }
+    // (item 1827: the head on it, turned, nodded and tipped about its own place, the eyes and the glasses with it)
+    const head = new THREE.Group(), wb = BONES.indexOf('waist'), hb = BONES.indexOf('head')
+    head.name = 'head'
+    head.position.set(0, HEAD_PIVOT - wy, 0)
+    head.userData.at = head.position.y
+    head.rotation.order = 'YXZ'
+    waist.add(head)
+    bones[hb] = head
+    for (const n of ['eyes', 'glasses'] as const) { const g = bones[BONES.indexOf(n)]; g.position.y -= HEAD_PIVOT; head.add(g) }
+    for (const p of pieces) if (p.bone === 0) { if (p.head) p.bone = hb; else p.blend = { bone: wb, w: (_x, y) => smooth01((y - (wy - band)) / (2 * band)) } }
     // (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀」: their sleeves, the owner's (scene/people/sleeves), on the waist (stooping, they
     // go over with it), turned toward their hands (on the body, resting where they hang); each one's top ring the waist's, as the body's
     // there, so the shoulder's line stays whole)
@@ -664,7 +680,10 @@ function shownInRoom(o: THREE.Object3D) {
 const CREW_FEEL = new Map<string, unknown>()
 /** (item 1087, the owner's 「臉要有點黑」) what a worn-out head's skin is mixed toward, and how far at most (over the brow, about a third of
  * that at the chin): a cool dark blue-violet, a manga's shadow over the face (taken down by a share, warm skin only went a tan) */
-const GLOOM_FACE = new THREE.Color(0.1, 0.1, 0.22), GLOOM_MIX = 0.7
+const GLOOM: Gloom = { c: new THREE.Color(0.1, 0.1, 0.22), most: 0.7, low: 0.35 }
+/** (item 1827) what's come over one of them this frame, what they've free to act it out with, and what it's reckoned from (scratch: one figure at a
+ * time); how tall they stand in their own frame, for its hops */
+const CUE = noCue(), ACT_ROOM = newRoom(), CUE_IN: Parameters<typeof crewCue>[0] = { emote: 'none', feel: null, jolted: false, told: -1, kind: undefined, flurry: 1e9, raged: 1e9 }, ACT_TALL = 0.97
 /** (scratch for each frame: where a figure is, its hand held out, the fan off its hand; none made anew each frame, item 374) */
 const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = new THREE.Vector3(0, 0.03, 0.02)
 /** (item 1133) turned round to what they look at (STAFF_GAZE): as far as LOOK_MOST either way of how they stand, eased at LOOK_RATE (a
@@ -707,7 +726,9 @@ const OFF_HINT: Record<DormDoing | 'off', readonly [string, string, string]> = {
   soak: ['下班了・泡澡中', '退勤後・湯船につかっている', 'Off duty · Soaking in the bath'],
   off: ['下班了', '退勤後', 'Off duty'],
 }
-function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
+function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false, acting }: { id: string; role: Role; look: StaffLook; moving?: boolean
+  /** (item 1828) the acting over their pose, frame by frame, in place of their job's (the motion editor's, on its stage) */
+  acting?: () => Acting | null
   /** (item 1244) out of the bath upstairs, in a yukata (their own face; the room upstairs loads the models: YUKATA_URLS) */
   yukata?: boolean
   /** a face to make, whatever they're doing (the character viewer's buttons) */
@@ -754,7 +775,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     get('clip')?.scale.setScalar(0)
     get('roll')?.scale.setScalar(0)
     get('tissue')?.scale.setScalar(0)
-    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist'),
+    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist'), head: get('head'),
       roll: get('roll'), tissue: get('tissue') }
   }, [gltf, fan, v, builtAs, work, own.glasses, trays])
   // (their skeleton's picture let go as they go)
@@ -771,7 +792,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const nose = skin.clone().multiply(new THREE.Color('#ffd2c4'))
     // (their face their own too: its UVs, slid from one expression to the next (scene/faceSheet))
     faceTint.current = []
-    gloomFace.current.set = 0
+    wash.current = newWash()
     return ownShape(fig.root, (m, col) => {
       const tints = m.userData.tints as Tint[] | undefined
       if (!tints) return false
@@ -786,11 +807,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       const pos = m.geometry.attributes.position as THREE.BufferAttribute
       let lo = Infinity, hi = -Infinity
       for (const t of head) for (let i = t.start; i < t.start + t.count; i++) { const y = pos.getY(i); lo = Math.min(lo, y); hi = Math.max(hi, y) }
-      for (const t of head) {
-        const w = new Float32Array(t.count)
-        for (let i = 0; i < t.count; i++) w[i] = 0.35 + 0.65 * THREE.MathUtils.smoothstep(pos.getY(t.start + i), lo + (hi - lo) * 0.3, lo + (hi - lo) * 0.75)
-        faceTint.current.push({ col, start: t.start, count: t.count, base: t.tint === 'nose' ? nose : skin, w })
-      }
+      for (const t of head) faceTint.current.push({ col, start: t.start, count: t.count, base: t.tint === 'nose' ? nose : skin, h: heightsOn(pos, t.start, t.count, lo, hi) })
       return true
     })
   }, [fig, own.skin, own.hair])
@@ -909,10 +926,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   useEffect(() => () => { CREW_SPOTS.delete(id); STAFF_DOZE.delete(id); DOZE_SEEN.delete(id) }, [id])
   const emoteRef = useRef<Emote | null>(null)
   /** (item 1087, the owner's 「臉要有點黑」 for the worn out) their head's own colours (its skin's and nose's runs in their colour attribute,
-   * each one's colour, and each point's share of the shade by its height): shaded toward GLOOM_FACE as they're worn out, and how far now
-   * and as last written */
-  const faceTint = useRef<{ col: THREE.BufferAttribute; start: number; count: number; base: THREE.Color; w: Float32Array }[]>([])
-  const gloomFace = useRef({ now: 0, set: 0 })
+   * each one's colour, and how high up the face each point is): shaded toward GLOOM as they're worn out, how far now; and what's on it as last
+   * written (item 1827: the red, the blue of what they're acting out too) */
+  const faceTint = useRef<HeadSkin[]>([])
+  const gloomFace = useRef({ now: 0 })
+  const wash = useRef(newWash())
+  /** (item 1827) what they feel, acted out (scene/people/moodPose); or its face and its colour alone, sat for a picture of it */
+  const actor = useRef<Actor | null>(null), faceOnly = useContext(FaceOnly)
   const bearing = useRef({ slump: 0, bounce: 0, hurry: 0 })
   const stepPh = useRef(0)
   const emoteWas = useRef<CrewEmote>('none')
@@ -936,6 +956,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     fig.root.add(table.mesh, floor.mesh)
     return () => { fig.root.remove(table.mesh, floor.mesh); table.mesh.geometry.dispose(); floor.mesh.geometry.dispose() }
   }, [fig, cloths])
+  /** (item 1829) what their motion comes to this frame */
+  const actS = useRef<Acting | null>(null)
   useFrame((st, delta) => {
     const dt = tick(delta)
     const t = (clock.current += dt)
@@ -1121,7 +1143,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       rock?: number
       sweep?: number; broom?: boolean; scrub?: number; shape?: number
       /** (item 1304) the broom laid over the pan as it's taken up off the stand or put back (0 hanging from the hand .. 1); the pan tipped
-       * over the can (0 level .. 1); the two put down beside them while they wipe the floor after sweeping */
+       * over the can (0 level .. 1); the two put down beside them while they wipe the floor after sweeping. `narrow`: where there's only
+       * room to stand (the stock room's lane: 0 .. 1, how much of it's beside them): the long things before them (item 1820; `toolsUp`: and
+       * held up), what they act out kept to their own place (item 1827) */
       broomLay?: number; panTip?: number; broomDown?: boolean; narrow?: number; toolsUp?: number; mop?: boolean; mopping?: number; mopAt?: THREE.Vector3
       /** wiping the floor (item 164): how long at it, and where the cloth is in their own upright frame */
       floorWipe?: number; wipeAt?: [number, number, number]
@@ -1136,6 +1160,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
        * (handsAt), held there as they look about; nothing they're at */
       counter?: boolean
       rest?: boolean
+      /** (item 1827) and someone sat in the other seat there, right beside them */
+      beside?: boolean
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
        * cook at the freezer, one hand holding its lid up by the edge and the other reaching in under it, their places near one line from him */
       handsKeep?: boolean
@@ -1176,6 +1202,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       handsDown?: boolean
       /** (item 676) the hand on that side up against something as they go by it: drawn in to their side (0 .. 1) */
       tuckL?: number; tuckR?: number
+      /** (items 1828, 1829) the motion they're in (game/staff/crewMotions): how far on (0..1, past 1 round again for one that loops), how big this time
+       * (acting's sizeOf), and how free their hands are (0 while one's touching something: it's exactly where the job has it then) */
+      act?: { id: CrewMotionId; t: number; amp?: number; free?: number }
       /** (item 1300) their face as their errand has it (GuestBar3D's: drinking a drink of their own), over their own as the `face` asked is */
       face?: CrewFace } | undefined
     const going = moving || !!job?.walking
@@ -1279,6 +1308,37 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const jolted = (now - THUNDER_JOLT.at) / 1000 - (JOLT_REACT[0] + (JOLT_REACT[1] - JOLT_REACT[0]) * ((seed * 37) % 100) / 100)
     if (!asked && jolted >= 0 && jolted < JOLT_FACE) face = 'surprised'
     else if (!asked && nap === 'sheepish' && dozeS.current?.by !== 'self') face = 'shy'
+    // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over them acted out (game/staff/moodCues; data/moodActs), the
+    // head, the body and the arms with the face, as far as what they're at leaves them room: a tray with something on it, the board, the
+    // till's keys, their hands stay at it; bent to the floor, on the stair, only the head. How they're drawn alone: their work goes on)
+    const A = (actor.current ??= newActor(seed))
+    if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = 1 }
+    else if (asked || !inRoom || asleep || nap === 'doze') CUE.mood = null
+    else {
+      const told = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined
+      CUE_IN.emote = shows; CUE_IN.feel = mood && mood.until > now ? mood : null; CUE_IN.jolted = jolted >= 0 && jolted < JOLT_FACE
+      CUE_IN.told = told ? (now - told.at) / 1000 : -1; CUE_IN.kind = told?.kind; CUE_IN.flurry = now / 1000 - (A.s.last.panic ?? -1e9); CUE_IN.raged = now / 1000 - (A.s.last.anger ?? -1e9)
+      crewCue(CUE_IN, CUE)
+    }
+    {
+      const bent = job?.sweep !== undefined || job?.floorWipe !== undefined || job?.mopping !== undefined || !!job?.stoop, mid = satK > 0 && satK < 1
+      const atIt = !!job?.act || (!!job?.handsAt && !job?.rest) || !!job?.reachR || !!job?.prep || !!job?.fanNow || !!job?.broom || !!job?.mop || job?.wipe !== undefined || job?.scrub !== undefined || job?.shape !== undefined || !!job?.stretch || slack
+      const held = heldAs.current && holdK.current > 0.05, load = !!job?.carry || !!job?.holds || !!job?.holding || (held && trays && hugK.current < 0.9)
+      const free = !held && !load && !atIt && !bent && !mid && (satK <= 0 || !!job?.rest)
+      ACT_ROOM.head = bent ? 0.5 : 1
+      ACT_ROOM.dip = held || load || !!job?.handsAt || job?.narrow ? HELD_DIP : 1
+      ACT_ROOM.near = job?.narrow || (job?.counter && job.beside) ? BESIDE : 1
+      // (walking, their arms up rather than out: the aisle's narrow, those sat along it right by them)
+      ACT_ROOM.wide = walk > 0.3 || job?.narrow ? 0 : 1
+      ACT_ROOM.body = bent || mid || !!job0?.onStair ? 0 : load || atIt || satK > 0 || job?.tight || job?.narrow ? 0.35 : walk > 0.3 ? 0.7 : 1
+      ACT_ROOM.up = ACT_ROOM.body < 0.7 || (job?.squeeze ?? 0) > 0.1 ? 0 : ACT_ROOM.body
+      ACT_ROOM.spin = ACT_ROOM.body === 1 ? TO_SIGHT.stand : 0
+      ACT_ROOM.r = free && tuckK.current[1] < 0.1 ? 1 : 0
+      ACT_ROOM.l = free && tuckK.current[0] < 0.1 ? 1 : 0
+    }
+    if (!viewer && fig.body.parent) sight(A, fig.body.parent, st.camera)
+    // (in the viewer each expression as it's pressed, every time)
+    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, now / 1000, dt, CUE.size, viewer ? 0 : undefined, viewer)
     // (and the face's life over it (game/faceLife): a blink at no fixed beat that closes and opens, a new face through a blink, the mouth in
     // syllables while a word's up, a glance aside now and then while they're free, the eyes first where the head's turning)
     const fl = (life.current ??= newFaceLife(seed * 7.31 + 1, face, t))
@@ -1286,14 +1346,19 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const turn = dt > 0 ? Math.atan2(Math.sin(yawNow - yawWas.current), Math.cos(yawNow - yawWas.current)) / dt : 0
     yawWas.current = yawNow
     // (the mouth going only while their word's coming out, a character at a time (item 1088), its syllables at their pace (item 1099))
-    const lifeNow = faceNow(fl, t, face, { free: !asked && walk < 0.2 && !slack && face === 'idle', turn, talk: !asked && !!word && now < word.out, rate: word?.pace })
-    face = crewFrame(lifeNow.face as CrewFace, lifeNow)
+    // (item 1827: what's acted out has its own face, at once)
+    if (showing && A.face && (!asked || viewer)) { holdFace(fl, t, A.face); face = A.face } else {
+      const lifeNow = faceNow(fl, t, face, { free: !asked && walk < 0.2 && !slack && face === 'idle', turn, talk: !asked && !!word && now < word.out, rate: word?.pace })
+      face = crewFrame(lifeNow.face as CrewFace, lifeNow)
+    }
     const fw = faceWas.current
-    const settled = (f: CrewFace) => (f === 'blink' || f === 'half' || f === 'talk' || f === 'talkWide' || f === 'lookL' || f === 'lookR' ? 'idle' : f)
+    // (item 1827: laughing and shouting as they talk are their glad and their cross face)
+    const settled = (f: CrewFace) => (f === 'blink' || f === 'half' || f === 'talk' || f === 'talkWide' || f === 'lookL' || f === 'lookR' ? 'idle' : f === 'laugh' ? 'happy' : f === 'rage' ? 'mad' : f)
     // (not as they set to wiping the bar down or leave off it: the squash took their head a fifth of a metre down, and the bar's top is
     // at their shoulders, their face went under it (the owner saw a server's face in the bar))
     const wiping = job?.wipe !== undefined
-    if ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250)) fw.at = t
+    // (item 1827: nor while they're acting something out: its own squash and stretch)
+    if (!showing && ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250))) fw.at = t
     fw.hop = job?.hopAt
     if (word && word.key !== fw.said) fw.saidAt = t
     if (wiping) fw.at = Math.min(fw.at, t - 1)
@@ -1307,17 +1372,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const gf = gloomFace.current, gTo = STAFF_TIRED.has(id) ? 1 : 0
     gf.now += (gTo - gf.now) * Math.min(1, dt * 1.6)
     if (Math.abs(gf.now - gTo) < 0.01) gf.now = gTo
-    if (faceTint.current.length && gf.now !== gf.set && (Math.abs(gf.now - gf.set) > 0.02 || gf.now === gTo)) {
-      gf.set = gf.now
-      for (const f of faceTint.current) {
-        for (let i = 0; i < f.count; i++) {
-          const k = gf.now * f.w[i] * GLOOM_MIX
-          f.col.setXYZ(f.start + i, f.base.r + (GLOOM_FACE.r - f.base.r) * k, f.base.g + (GLOOM_FACE.g - f.base.g) * k, f.base.b + (GLOOM_FACE.b - f.base.b) * k)
-        }
-        f.col.addUpdateRange(f.start * f.col.itemSize, f.count * f.col.itemSize)
-        f.col.needsUpdate = true
-      }
-    }
+    // (item 1827: and over that, red with rage, blue with fright or crying, as they act it out)
+    washHead(faceTint.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0, gf.now, GLOOM)
     // (a little nod of the head and shoulders as they start to say something, as one does greeting or serving (item 183))
     // (item 1409: saying what she'd been given as the till's drawer came out before her, a cashier's belly went 4 cm through its front)
     giveK.current += ((job?.tight ? TIGHT_GIVE : 1) - giveK.current) * Math.min(1, dt * 14)
@@ -1407,7 +1463,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (shaken?.phase === 'shake' && dz?.phase === 'doze') fig.body.rotation.z += SHAKE_ROCK * shakeAt(NUDGE_CLOCK.t - shaken.at).push
     if (dz?.phase === 'startle' && t - dz.at < 0.3) fig.body.position.y += STARTLE_HOP * Math.sin(((t - dz.at) / 0.3) * Math.PI)
     // (item 1707: and at a clap of thunder overhead, a hop, the body jolted back)
-    if (jolted >= 0 && jolted < JOLT_S) { const j = Math.sin((jolted / JOLT_S) * Math.PI); fig.body.position.y += JOLT_HOP * j; fig.body.rotation.x -= JOLT_BACK * j }
+    if (jolted >= 0 && jolted < JOLT_S && !showing) { const j = Math.sin((jolted / JOLT_S) * Math.PI); fig.body.position.y += JOLT_HOP * j; fig.body.rotation.x -= JOLT_BACK * j }
+    // (item 1827: what they're acting out, laid over all of that; before the hands' places in the world are taken into their own frame, below)
+    if (showing) { fig.body.rotation.y *= 1 - A.round; layBody(A.p, fig.body, ACT_TALL) } else upright(fig.body)
+    if (fig.head) { fig.head.rotation.set(0, 0, 0); fig.head.position.set(0, fig.head.userData.at as number, 0); if (showing) layHead(A.p, fig.head, HEAD_PIVOT) }
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a
     // quarter second, not at once)
@@ -1697,6 +1756,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         hand.rotation.x *= 1 - hang
       }
     }
+    // (item 1827: their arms with what they're acting out, those that are free)
+    if (showing) { if (fig.handL) layHand(A.p, fig.handL, -1); if (fig.handR) layHand(A.p, fig.handR, 1) }
     if (reachK.current > 0.002) {
       // (up first, then out to it, and back the same way: in a line from their side to what's on a counter as high as their chin, the hand
       // went through the counter's front and its top's slab on its way (item 509: the third cook's at the rice, the soup, the grater))
@@ -1742,6 +1803,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (fig.handR) limitHand(fig.handR, handWas.current.R, handWas.current.set, dt)
     if (fig.handR && toCloth > 0.001) { offHead(fig.handR.position, tucked, toCloth, fig.handR.position.y); handWas.current.R.copy(fig.handR.position) }
     handWas.current.set = true
+    // (items 1828, 1829: the acting laid over what they're doing: the editor's, or the motion their job says they're in and how far on)
+    const act = acting ? acting() : job?.act ? actAt(motionOf(job.act.id), job.act.t, (actS.current ??= stillActing()), job.act.amp ?? 1, job.act.free ?? 1) : null
+    if (act) layActing(act, fig.body, fig.waist, fig.handR, fig.handL)
     if (fig.fan && fig.handR) {
       const shown = cook && fanning.current
       fig.fan.scale.setScalar(shown ? 1 : 0)

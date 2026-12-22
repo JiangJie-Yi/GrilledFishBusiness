@@ -1,4 +1,7 @@
-/* ---- developer mode's character viewer (CharacterViewer.tsx, the owner's: it comes with G, on the right), in the editor's dark grey ---- */
+/* ---- developer mode's character viewer (CharacterViewer.tsx, the owner's: it comes with G, on the right), in the editor's dark grey.
+   (item 1826, the owner's 「右手邊的角色 UI 太過隨意，請重新安排並設計過」) The cast down the left by their faces; the stage beside them upright, as
+   someone standing is; under it who it is and what they cost to draw, the expressions as the faces themselves, how they're drawn, the
+   export. One colour marks what's picked, the dev panel's amber; everything else keeps to the greys */
 /* (its frame: the panel, 360 wide as the dev panel is, its height dragged at its foot (kept); minimised (−), it shrinks away into the dock at
    the bottom left (edit.ts: its pill there brings it back), letting the scene have the pointer meanwhile) */
 .char-dock {
@@ -12,49 +15,89 @@ body.be-tool .char-dock { right: calc(var(--bt-right) + 12px); top: calc(var(--b
 .char-view-grip:hover::after { background: #e8a33d; }
 .char-view-x:hover { background: #b8433a !important; color: #fff !important; }
 .char-view {
+  --mark: #e8a33d; --line: #1c1c1c; --dim: #9c9c9c;
   flex: 1; min-width: 0; min-height: 0;
   display: flex; flex-direction: column; background: #303030; color: #d6d6d6; border: 1px solid #1c1c1c; border-radius: 6px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font: 13px/1.4 system-ui, sans-serif; overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font: 12px/1.35 "Inter", "Segoe UI", "Noto Sans TC", sans-serif; overflow: hidden;
 }
+.char-view button { font: inherit; cursor: pointer; white-space: nowrap; }
+.char-view button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 /* (its title bar the dev panel's own: 36 high, the same grey, the same type and buttons (the owner's: the two panels alike)) */
 .char-view-head { display: flex; align-items: center; gap: 8px; height: 36px; flex: none; padding: 0 10px; background: #262626; border-bottom: 1px solid #1a1a1a; font: 600 13px/1 "Inter", "Segoe UI", "Noto Sans TC", sans-serif; }
-.char-view-head b { font-weight: 600; color: #f0f0f0; }
-.char-view-head span { flex: 1; min-width: 0; color: #e8a33d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.char-view-fold { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 4px; background: #3a3a3a; color: #ddd; font: 600 14px/22px sans-serif; cursor: pointer; }
+.char-view-head b { flex: 1; font-weight: 600; color: #f0f0f0; }
+.char-view .char-view-fold, .mo-dock .char-view-fold { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 4px; background: #3a3a3a; color: #ddd; font: 600 14px/22px sans-serif; }
 .char-view-fold:hover { background: #4a4a4a; }
-.char-view-stage { position: relative; height: 360px; flex: none; background: radial-gradient(ellipse at 50% 38%, #5a5550 0%, #2b2826 62%, #1c1a19 100%); cursor: grab; }
-/* (either side of the stage, half way up: the one before and the one after in the list) */
-.char-view-arrow {
-  position: absolute;
-  top: 50%;
-  width: 32px;
-  height: 56px;
-  margin-top: -28px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: rgb(0 0 0 / 0.22);
-  color: #e6e6e6;
-  cursor: pointer;
-  opacity: 0.72;
-  transition: opacity 0.12s, background 0.12s;
-}
-.char-view-arrow.is-prev { left: 8px; }
-.char-view-arrow.is-next { right: 8px; }
-.char-view-arrow:hover { opacity: 1; background: rgb(0 0 0 / 0.42); }
-.char-view-arrow:active { background: #e8a33d; color: #1d1d1d; }
-.char-view-arrow svg { width: 14px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.char-view-stage:active { cursor: grabbing; }
-.char-view-info { padding: 5px 10px; color: #b8b8b8; font-size: 12px; border-top: 1px solid #1c1c1c; font-variant-numeric: tabular-nums; }
-.char-view-tools { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 10px 8px; border-bottom: 1px solid #1c1c1c; }
-.char-view-tools button, .char-view-group button {
-  padding: 3px 9px; border: 1px solid #1f1f1f; border-radius: 4px; background: #474747; color: #e2e2e2; font: inherit; font-size: 12px; cursor: pointer;
-  white-space: nowrap;
-}
-.char-view-tools button:hover, .char-view-group button:hover { background: #555; }
-.char-view-tools button.is-on, .char-view-group button.is-on { background: #e8a33d; border-color: #b97c24; color: #1d1d1d; }
-.char-view-list { overflow-y: auto; padding: 4px 10px 10px; }
-.char-view-group h4 { margin: 8px 0 5px; font-size: 11px; font-weight: 600; color: #9a9a9a; letter-spacing: 0.04em; }
-.char-view-group { display: flex; flex-wrap: wrap; gap: 5px; }
-.char-view-group h4 { flex-basis: 100%; }
+.char-view-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 78px minmax(0, 1fr); }
 
+/* ---- the cast */
+/* (no bar to scroll it by: the one cut off at its foot, fading, says there's more) */
+.char-cast { overflow-y: auto; scrollbar-width: none; padding: 0 7px 26px; background: #282828; border-right: 1px solid var(--line);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent); mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }
+.char-cast h4 { position: sticky; top: 0; z-index: 1; margin: 0 -7px; padding: 10px 0 6px; background: #282828; color: var(--dim); font-size: 11px; font-weight: 600; line-height: 1; text-align: center; }
+.char-cast-tile { display: grid; justify-items: center; gap: 4px; width: 64px; margin: 0; padding: 3px 0 7px; border: 0; border-radius: 6px; background: none; color: #ababab; }
+.char-cast-tile .fit-line { width: 100%; font-size: 11px; line-height: 1.25; text-align: center; }
+.char-cast-face { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 9px; overflow: hidden; color: #6f6a65;
+  background: radial-gradient(ellipse at 50% 26%, #645c55, #3a3532 78%); transition: background 0.12s; }
+.char-cast-face canvas { display: block; width: 100%; height: 100%; }
+.char-cast-tile:hover { color: #efefef; }
+.char-cast-tile:hover .char-cast-face { background: radial-gradient(ellipse at 50% 26%, #7b7067, #4a433f 78%); }
+.char-cast-tile.is-on { color: #fff; }
+.char-cast-tile.is-on .char-cast-face { box-shadow: 0 0 0 2px #282828, 0 0 0 4px var(--mark); }
+
+/* ---- the stage, as much of the height as the rest leaves it */
+.char-view-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.char-view-stage { position: relative; flex: 1; min-height: 180px; background: radial-gradient(ellipse at 50% 40%, #5a5550 0%, #2b2826 64%, #1c1a19 100%); cursor: grab; }
+.char-view-stage:active { cursor: grabbing; }
+/* (either side of the stage, half way up: the one before and the one after in the list) */
+.char-view .char-view-arrow {
+  position: absolute; top: 50%; width: 28px; height: 52px; margin-top: -26px; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 6px; background: rgb(0 0 0 / 0.2); color: #e6e6e6; opacity: 0.7; transition: opacity 0.12s, background 0.12s;
+}
+.char-view-arrow.is-prev { left: 6px; }
+.char-view-arrow.is-next { right: 6px; }
+.char-view .char-view-arrow:hover { opacity: 1; background: rgb(0 0 0 / 0.42); }
+.char-view .char-view-arrow:active { background: var(--mark); color: #1d1d1d; }
+.char-view-arrow svg { width: 12px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* (what the one on it does, along its foot; the camera put back at the other end) */
+.char-stage-tools { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; gap: 6px; pointer-events: none; }
+.char-stage-tools button { pointer-events: auto; height: 24px; padding: 0 10px; border: 0; border-radius: 12px; background: rgb(0 0 0 / 0.36); color: #e4e4e4; transition: background 0.12s; }
+.char-stage-tools button:hover { background: rgb(0 0 0 / 0.58); }
+.char-stage-tools button.is-on { background: var(--mark); color: #1d1d1d; }
+.char-stage-tools .is-end { margin-left: auto; }
+
+/* ---- who it is, and what they cost to draw */
+.char-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 26px; padding: 0 10px; border: 0; border-radius: 5px; background: #474747; color: #ececec; transition: background 0.12s; }
+.char-btn:hover { background: #585858; }
+.char-btn:active, .char-btn.is-on { background: #e8a33d; color: #1d1d1d; }
+.char-btn:disabled { background: #383838; color: #7d7d7d; cursor: default; }
+.char-btn i { color: #b3b3b3; font-style: normal; font-variant-numeric: tabular-nums; }
+.char-btn:active i { color: inherit; }
+.char-who { flex: none; display: flex; align-items: center; gap: 10px; min-height: 26px; padding: 10px 12px 0; border-top: 1px solid var(--line); }
+.char-who-name { flex: 1; min-width: 0; color: #fafafa; font-size: 17px; font-weight: 600; line-height: 1.3; }
+.char-cost { flex: none; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 0; padding: 7px 12px 10px; }
+.char-cost dt { color: var(--dim); font-size: 11px; white-space: nowrap; }
+.char-cost dd { margin: 0; color: #e8e8e8; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* ---- a section: its name, and at the other end what's picked in it (or what the pointer's over) */
+.char-sec { flex: none; padding: 9px 12px 12px; border-top: 1px solid var(--line); }
+.char-sec h4 { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 8px; color: #cfcfcf; font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.char-sec h4 span { color: var(--mark); font-weight: 500; }
+/* (the crew's thirteen five to a row; a customer's four across) */
+.char-faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+.char-faces.is-few { grid-template-columns: repeat(4, 1fr); }
+.char-face { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 9px; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #645c55, #3a3532 82%); transition: background 0.12s; }
+.char-face canvas { display: block; width: 100%; height: 100%; }
+.char-face:hover { background: radial-gradient(ellipse at 50% 30%, #83786e, #4e4743 82%); }
+.char-face.is-on { box-shadow: 0 0 0 2px #303030, 0 0 0 4px var(--mark); }
+/* (how it's drawn, each a ball drawn that way) */
+.char-looks { display: flex; align-items: center; gap: 9px; }
+.char-ball { width: 28px; height: 28px; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; }
+.char-ball i { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.char-ball.is-as i { background: radial-gradient(circle at 34% 28%, #ffe2b6 0 24%, #e9a55e 26% 60%, #a9653a 62%); }
+.char-ball.is-clay i { background: radial-gradient(circle at 34% 28%, #fff, #d8d2c8 46%, #878077); }
+.char-ball.is-normal i { background: radial-gradient(circle, #8a8aff 12%, rgb(138 138 255 / 0) 72%), conic-gradient(#86ff86, #ff8a86 25%, #86108a 50%, #0a8a86 75%, #86ff86); }
+.char-ball.is-lines svg { display: block; width: 100%; height: 100%; fill: none; stroke: #54d3e2; stroke-width: 1.7; stroke-linecap: round; }
+.char-ball.is-lines circle { fill: #6b6b6b; stroke: none; }
+.char-ball:hover { filter: brightness(1.12); }
+.char-ball.is-on { box-shadow: 0 0 0 2px #303030, 0 0 0 4px var(--mark); }
+.char-export { margin-left: auto; }

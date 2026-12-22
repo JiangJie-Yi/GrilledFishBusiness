@@ -102,10 +102,12 @@ export const GUIDE_OF: Record<HandStep, 'tap' | 'basket' | null> = { none: null,
  * Washing up by hand is the owner's to do (item 166, the owner's, 2026-11-15: "isn't the owner meant to take it over?"): the player's click
  * on the basin (or the dirty stack) with water to wash in sends him over; he scrubs plate after plate with the sponge, a plate's worth of the
  * liquid each while there's some (without, slower: item 217), till there's nothing left to wash, or no water, and walks back. Why he stops,
- * from the sink as it is after a plate (null: he goes on).
+ * from the sink as it is after a plate (null: he goes on). (Item 1836) `wanted`: the doors have opened, the hood over the fire his to switch on
+ * still (hoodDuty's `wait`): back to it, the rest of the plates left.
  */
-export function handStops(s: HandSink): 'done' | 'basketFull' | 'water' | null {
+export function handStops(s: HandSink, wanted = false): 'done' | 'wanted' | 'basketFull' | 'water' | null {
   if (s.dirty <= 0) return 'done'
+  if (wanted) return 'wanted'
   if (s.drain.n >= DRAIN_CAP) return 'basketFull'
   if (!hasWater(s)) return 'water'
   return null
@@ -114,6 +116,7 @@ export function handStops(s: HandSink): 'done' | 'basketFull' | 'water' | null {
 export const HAND_WASH_LINES = {
   start: { zh: ['盤子我來洗。'], ja: ['皿はわしが洗おう。'], en: ["I'll do the plates."] },
   done: { zh: ['洗好了。'], ja: ['洗い終わった。'], en: ['All washed.'] },
+  wanted: { zh: ['開店了，盤子先放著。'], ja: ['店が開いたな。皿はあとだ。'], en: ["We're open. The plates can wait."] },
   basketFull: { zh: ['瀝水籃滿了，先收一收。'], ja: ['水切りかごがいっぱいだ。'], en: ["The draining basket's full."] },
   water: { zh: ['沒水了。'], ja: ['水がない。'], en: ['No water.'] },
 } as const

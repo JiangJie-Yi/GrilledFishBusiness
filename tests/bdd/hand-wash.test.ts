@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DRAIN_CAP, DRAIN_MIN, drainSays, drainTick, handOne, handWashSays, unbasket, type Drain } from '@/game/service/plates'
 import { MINUTES_PER_SECOND } from '@/game/world/clock'
-import { HAND_RUB, NO_SOAP_SLOW, RINSE_RATE, SCRUB_RATE, SOAK_RATE, SOAP_X, WASH_BEATS, beatLength, handClean, handSays, handStops, scrubbed, washBeat, washPlateS } from '@/game/service/handWash'
+import { HAND_RUB, HAND_WASH_LINES, NO_SOAP_SLOW, RINSE_RATE, SCRUB_RATE, SOAK_RATE, SOAP_X, WASH_BEATS, beatLength, handClean, handSays, handStops, scrubbed, washBeat, washPlateS } from '@/game/service/handWash'
 import { CLEAN_AT } from '@/game/service/plates'
 
 feature('玩家手動洗碗', () => {
@@ -50,6 +50,15 @@ feature('手洗交給老闆（店主 2026-11-15：不是會有老闆接手來洗
     and('瀝水籃滿了', () => { expect(handStops(ready({ drain: { n: DRAIN_CAP, left: 3 } as Drain }))).toBe('basketFull') })
     and('水龍頭關著、水槽也沒水', () => { expect(handStops(ready({ water: 0 }))).toBe('water') })
     but('水龍頭開著，水槽空的也照洗（沖著洗）', () => { expect(handStops({ ...ready({ water: 0 }), tap: true })).toBeNull() })
+  })
+  // (item 1836, the owner's 「每當營業的時候，老闆會自己去開抽油煙機。」: sent to wash up just before the doors opened, he washed the lot first, the hood off
+  // and the kitchen waiting for it)
+  scenario('洗到一半開店了：手上那個洗完就回去開抽油煙機，剩下的先放著', ({ given, when, then, and, but }) => {
+    given('有水、有洗碗精，還有 6 個髒盤', (w) => { w.s = ready() })
+    when('門開了，抽油煙機還沒開，等著他去', (w) => { w.why = handStops(w.s, true) })
+    then('他停手，要回爐前', (w) => { expect(w.why).toBe('wanted') })
+    and('停手時說的話中日英都有', () => { for (const k of ['zh', 'ja', 'en'] as const) expect(HAND_WASH_LINES.wanted[k][0].length).toBeGreaterThan(0) })
+    but('剛好洗完最後一個，就照樣說洗好了', () => { expect(handStops(ready({ dirty: 0 }), true)).toBe('done') })
   })
 })
 

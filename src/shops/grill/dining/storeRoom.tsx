@@ -11,6 +11,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { canvasTex, WALL_H, BASE_DEPTH, FRIEZE_H } from './base'
 import { WcWall, WC_T, WcMass, WC_CAP, HiddenFromBehind } from './wc'
 import { NO_RAY } from '@/scene/interact/pickable'
+import { inkTogether } from '@/scene/render/inkHull'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { unlitShade, lightOn } from '@/game/world/roomLights'
 import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
@@ -24,6 +25,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { skyAt } from '@/game/world/clock'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { windowSlant } from '@/shops/grill/guestbar/windNow'
+import { rainPane } from '@/scene/effects/rainGlsl'
 import { makeLaneView, pageSky } from '@/scene/props/alleyView'
 import { warmLater } from '@/scene/render/Prewarm'
 import { EARTH_Y } from '@/shops/grill/guestbar/fixedSizes'
@@ -86,8 +88,10 @@ const INNER_TOP = STORE.doorH - 0.001, INNER_IN = 0.125
  * plain kind: its top band darker where it's sewn over the rod; across its middle, where its two panels part, a white ring round 倉 (the
  * store), and under it in small spaced capitals STAFF ONLY; a white line along its hem; the cotton's weave. One picture over both panels.
  */
-/** (item 1810) the ink's colour (scene/render/inkHull's), for a flat thing's line drawn with it */
-const INK_LINE = '#3b2a20'
+/** (item 1810) the ink's colour, for a flat thing's line drawn with it: as it comes out on the screen. scene/render/inkHull's #3b2a20 is
+ * written out by its shader as it is, neither tone mapped nor made sRGB; given to a material of three's it came out four times as light, a
+ * brown edge round the window's black frame */
+const INK_LINE = '#0b0604'
 const storeNoren = (wide: number) => {
   // (as many pixels a metre as keep both its width and its length within 1024: a picture past that is halved as it's uploaded)
   const PX = Math.min(1024 / wide, 1024 / STORE_NOREN_L), W = Math.round(wide * PX), H = Math.round(STORE_NOREN_L * PX)
@@ -191,8 +195,11 @@ const CORD_TOP = new THREE.Vector3(0.019, -0.001, 0.004), CORD_BEND = new THREE.
 const CORD_HANG = 0.2
 const PULL_TOP = rod(CORD_TOP, CORD_BEND, 0.0011)
 const PULL_CORD = new THREE.CylinderGeometry(0.0011, 0.0011, 1, 4, 1, true)
-const PULL_BEAD = new THREE.LatheGeometry([[0.0022, 0], [0.0066, -0.004], [0.0086, -0.011], [0.0076, -0.018], [0.0042, -0.022], [0.0016, -0.0235]].map(([r, y]) => new THREE.Vector2(r, y)), 8)
+const PULL_BEAD = new THREE.LatheGeometry([[0.0016, -0.0235], [0.0042, -0.022], [0.0076, -0.018], [0.0086, -0.011], [0.0066, -0.004], [0.0022, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 8)
 const PULL_HIT = new THREE.BoxGeometry(0.05, CORD_HANG + 0.05, 0.05)
+/** (item 1830) their ink lines, as anything a click works has: round the shade, and round the bead that's pulled */
+const SHADE_INK = inkTogether([new THREE.Mesh(LAMP_SHADE)], { width: 0.0016, weld: true })!
+const BEAD_INK = inkTogether([new THREE.Mesh(PULL_BEAD)], { width: 0.0012, weld: true })!
 const LAMP_COTTON = new THREE.MeshToonMaterial({ color: '#e7dfcb' })
 const HIT_MAT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
 /** its shade's white inside (its back faces: the cone's own, seen from inside it), the glass, the filament, its glow: each this lamp's own,
@@ -440,6 +447,7 @@ function StoreLamp({ at }: { at: [number, number, number] }) {
         <mesh geometry={LAMP_CORD_GEO} material={LAMP_IRON} position={[0, -LAMP_CORD / 2, -0.025 - LAMP_ARM + 0.012]} />
         <mesh geometry={LAMP_SOCKET} material={LAMP_IRON} position={[0, -LAMP_CORD - 0.017 + 0.004, -0.025 - LAMP_ARM + 0.012]} />
         <mesh geometry={LAMP_SHADE} material={LAMP_ENAMEL} position={[0, shadeY, -0.025 - LAMP_ARM + 0.012]} />
+        <mesh geometry={SHADE_INK.geometry} material={SHADE_INK.material} position={[0, shadeY, -0.025 - LAMP_ARM + 0.012]} raycast={NO_RAY} userData={SHADE_INK.userData} />
       </StaticBatch>
       <group position={[0, shadeY, -0.025 - LAMP_ARM + 0.012]}>
         <mesh geometry={LAMP_SHADE} material={LAMP_INSIDE} raycast={NO_RAY} />
@@ -454,7 +462,9 @@ function StoreLamp({ at }: { at: [number, number, number] }) {
         <mesh geometry={PULL_TOP} material={LAMP_COTTON} raycast={NO_RAY} />
         <group ref={swing} position={CORD_BEND.toArray()}>
           <mesh ref={cord} geometry={PULL_CORD} material={LAMP_COTTON} raycast={NO_RAY} />
-          <mesh ref={bead} geometry={PULL_BEAD} material={LAMP_WOOD} raycast={NO_RAY} />
+          <mesh ref={bead} geometry={PULL_BEAD} material={LAMP_WOOD} raycast={NO_RAY}>
+            <mesh geometry={BEAD_INK.geometry} material={BEAD_INK.material} raycast={NO_RAY} userData={BEAD_INK.userData} />
+          </mesh>
           <mesh geometry={PULL_HIT} material={HIT_MAT} position-y={-(CORD_HANG + 0.05) / 2 + 0.01} onClick={onPull}
             onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; hover.current = true; handOver.onPointerOver(e as never); setTip(storeSays()) }}
             onPointerOut={(e: ThreeEvent<PointerEvent>) => { hover.current = false; handOver.onPointerOut(e as never); setTip(null) }} />
@@ -1071,7 +1081,7 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     bar.name = 'StoreWinBar'
     const rim = new THREE.MeshToonMaterial({ color: '#2e1d12' })
     rim.name = 'StoreWinFrame'
-    const line = new THREE.MeshBasicMaterial({ color: INK_LINE })
+    const line = new THREE.MeshBasicMaterial({ color: INK_LINE, toneMapped: false })
     line.name = 'StoreWinLine'
     const plane = (w: number, h: number, px: number, py: number, pz: number, mat: THREE.Material) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat)
@@ -1121,11 +1131,9 @@ function StoreWindow({ x, y0, zc }: { x: number; y0: number; zc: number }) {
     OUT_MAT.uniforms.uCam.value.copy(v.worldToLocal(OUT_EYE.copy(camera.position)))
     OUTSIDE?.paint(pageSky())
     const c = getClock(), u = OUT_MAT.uniforms
-    u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
-    u.uRainSlant.value = windowSlant()
+    rainPane(u, rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute), windowSlant(), dt)
     // (item 1707: a lightning strike's flash on its sky)
     u.uFlash.value = FLASH_NOW.sky
-    u.uRainT.value += Math.min(dt, 0.1)
   })
   const says = () => ({ title: WIN_SAYS.title, hint: STORE_STATE.win ? WIN_SAYS.open : WIN_SAYS.shut })
   const hits = {

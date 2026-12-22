@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FACE_FORMS, far, type FaceForm } from '@/data/moodActs'
 
 /**
  * Every face in the shop, painted (the owner's, 2026-11-09: Overcooked's simple cartoon way, not the big glossy anime eyes there were):
@@ -11,11 +12,15 @@ import * as THREE from 'three'
 // (item 368, the owner's 「人物表情實在很僵硬」: eight more, the in-betweens and the moods: eyes half shut (a blink's way down and up, so it
 // closes and opens rather than jumping), the mouth open wide (a word's syllables between it, the small O and shut), the eyes to one side and
 // the other (a glance, looking where the head's about to turn), tired, shy, cross, surprised; the customers' chewing's other half, a laugh)
-export const FACES = ['idle', 'blink', 'happy', 'focused', 'panic', 'proud', 'drink', 'talk', 'half', 'talkWide', 'lookL', 'lookR', 'tired', 'shy', 'mad', 'surprised'] as const
+// (item 1827, the owner's 「表情變化不太明顯，請做得活潑一點」: the feelings at their biggest, and the ones each side hadn't: the owner and the staff
+// had no sad face, the customers none in a flurry; after the rest, so every frame stays where it was)
+export const FACES = ['idle', 'blink', 'happy', 'focused', 'panic', 'proud', 'drink', 'talk', 'half', 'talkWide', 'lookL', 'lookR', 'tired', 'shy', 'mad', 'surprised',
+  'sad', 'laugh', 'rage', 'cry'] as const
 /** a face the owner and the staff make (setExpression's states) */
 export type CrewFace = (typeof FACES)[number]
-/** the customers' strip, in its order (blender/folk.py's EXPR, the first eight; the second row item 368's) */
-export const GUEST_FACES = ['idle', 'blink', 'happy', 'mad', 'sad', 'chew', 'talk', 'surprised', 'half', 'talkWide', 'lookL', 'lookR', 'tired', 'shy', 'chew2', 'laugh'] as const
+/** the customers' strip, in its order (blender/folk.py's EXPR, the first eight; the second row item 368's; the third item 1827's) */
+export const GUEST_FACES = ['idle', 'blink', 'happy', 'mad', 'sad', 'chew', 'talk', 'surprised', 'half', 'talkWide', 'lookL', 'lookR', 'tired', 'shy', 'chew2', 'laugh',
+  'panic', 'rage', 'cry'] as const
 export type GuestFace = (typeof GUEST_FACES)[number]
 type Face = CrewFace | GuestFace
 export type FaceKind = 'boss' | 'male' | 'female' | 'elder' | 'kid'
@@ -26,6 +31,10 @@ const EYE_EL = 3.2
 const BROW_EL = 21
 /** where each kind's mouth is (degrees down from the eyes' line): the owner's under his moustache */
 const MOUTH_EL: Record<FaceKind, number> = { boss: -29, male: -20.6, female: -20.6, elder: -20, kid: -20 }
+/** (item 1827) the room there is for a wide open mouth, up from its line and down (degrees): under the owner's moustache, under the staff's
+ * big noses, under a customer's; and down to the chin */
+const MOUTH_ROOM = { boss: [2.4, 14.5], staff: [4.2, 21.5], guest: [5.4, 26] } as const
+const NO_FORM: FaceForm = {}
 /** how big each kind's eyes are (the owner's under his glasses a little smaller) */
 const BIG: Record<FaceKind, number> = { boss: 0.86, male: 0.95, female: 1, elder: 0.85, kid: 1.1 }
 
@@ -120,6 +129,11 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
   // at rest half as low (a lidded design read sleepy, sullen); their mouths at rest a little more upturned; their cheeks a little rosier)
   const staff = crew && kind !== 'boss'
   const restLid = staff ? look.lid * 0.5 : look.lid
+  // (item 1827: how far each part of this face goes from rest: data/moodActs, one table and one number over it for the whole shop)
+  const form = FACE_FORMS[face] ?? NO_FORM, G = far('face')
+  const ex = 1 + ((form.eye?.[0] ?? 1) - 1) * G, ey = 1 + ((form.eye?.[1] ?? 1) - 1) * G, thick = 1 + ((form.thick ?? 1) - 1) * G
+  const [roomUp, roomDown] = MOUTH_ROOM[kind === 'boss' ? 'boss' : crew ? 'staff' : 'guest']
+  const mw = 3.4 + ((form.mouth?.[0] ?? 3.4) - 3.4) * G, mh = Math.min(roomUp + roomDown, 1.6 + ((form.mouth?.[1] ?? 1.6) - 1.6) * G)
   // (drawn about a point (az, el) in degrees, x across and y down, a degree to the unit)
   const at = (az: number, el: number, draw: () => void) => {
     const [x, y] = f.place(az, el)
@@ -139,13 +153,17 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
   // a pale tint near the skin's own rather than a see-through one; rosier on a rosy-cheeked design)
   const bw = (kind === 'boss' || kind === 'male' ? 4.6 : 5.4) * (marks.has('rosy') ? 1.22 : 1) * (staff ? 1.12 : 1)
   if (face === 'shy') {
-    blush('#ef9584', bw * 1.3)
+    blush('#ee8672', bw * 1.5)
     // (and its hatching: three short strokes over each cheek)
     for (const sd of [-1, 1]) at(sd * 30, -12, () => {
-      g.strokeStyle = '#d0614e'; g.lineWidth = 0.9
-      for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(i * 2.4 - 1, 1.4); g.lineTo(i * 2.4 + 1, -1.4); g.stroke() }
+      g.strokeStyle = '#c94f3c'; g.lineWidth = 1.2
+      for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(i * 2.8 - 1.2, 1.9); g.lineTo(i * 2.8 + 1.2, -1.9); g.stroke() }
     })
-  } else blush(face === 'proud' || face === 'happy' || face === 'laugh' ? '#f4ae9a' : marks.has('rosy') ? '#f3b3a1' : staff ? '#f4b6a6' : '#f6c3b2', bw)
+  }
+  // (item 1827: glad, the cheeks up and rosy; cross, red; in a flurry, gone pale: none)
+  else if (face === 'laugh') blush('#f0917c', bw * 1.3)
+  else if (face === 'mad' || face === 'rage') blush('#ea7a62', bw * 1.15)
+  else if (face !== 'panic') blush(face === 'proud' || face === 'happy' ? '#f3a48f' : marks.has('rosy') ? '#f3b3a1' : staff ? '#f4b6a6' : '#f6c3b2', face === 'happy' || face === 'proud' ? bw * 1.15 : bw)
   // ---- the marks under the features: freckles over the cheeks, the forehead's lines, the folds from the nose to the mouth, stubble
   if (marks.has('freckles')) for (const sd of [-1, 1]) at(sd * 27, -10.5, () => {
     g.fillStyle = '#c98a6a'
@@ -155,8 +173,10 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
     strokeIt(0.9, () => { g.moveTo(-9, 0); g.quadraticCurveTo(0, -1.5, 9, 0) }, LINE_C)
     strokeIt(0.9, () => { g.moveTo(-6.5, 3.2); g.quadraticCurveTo(0, 2, 6.5, 3.2) }, LINE_C)
   })
+  // (item 1827: round a wide mouth, not through it)
+  const foldX = Math.max(9.4, mw + 2)
   if (marks.has('folds') && face !== 'surprised' && face !== 'panic') for (const sd of [-1, 1]) at(0, 0, () => {
-    strokeIt(0.9, () => { g.moveTo(sd * 6.6, 10.5); g.quadraticCurveTo(sd * 10.6, 15.5, sd * 9.4, -mouthEl + 1.2) }, '#c08a6a')
+    strokeIt(0.9, () => { g.moveTo(sd * 6.6, 10.5); g.quadraticCurveTo(sd * (foldX + 1.2), 15.5, sd * foldX, -mouthEl + 1.2) }, '#c08a6a')
   })
   if (marks.has('stubble')) at(0, mouthEl, () => {
     // (a scatter of short flecks round the mouth and down the chin and jaw)
@@ -189,7 +209,32 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         g.restore()
       }
       const shut = face === 'happy' || face === 'proud' || face === 'chew' || face === 'chew2' || face === 'laugh'
-      const arcs = (w: number, k = 1) => stroke(w, () => { g.moveTo(-rx * 1.2 * k, 0.35 * ry); g.quadraticCurveTo(0, -1.0 * ry, rx * 1.2 * k, 0.35 * ry) })
+      const arcs = (w: number, k = 1) => stroke(w, () => { g.moveTo(-rx * 1.2 * k * ex, 0.35 * ry * ey); g.quadraticCurveTo(0, -1.0 * ry * ey, rx * 1.2 * k * ex, 0.35 * ry * ey) })
+      const arcW = face === 'laugh' ? 3.6 : face === 'happy' || face === 'proud' ? 3 : 2.6
+      // (item 1827: wailing, the lids shut tight and turned down, the tears coming out from under them)
+      const wail = (k = 1) => stroke(3, () => { g.moveTo(-rx * 1.1 * k * ex, -0.35 * ry); g.quadraticCurveTo(0, 0.95 * ry * ey, rx * 1.1 * k * ex, -0.35 * ry) })
+      // (item 1827: in a flurry, the eyes going round (a manga's ぐるぐる): a line wound in to its middle, on the skin, no white (item 697))
+      const whirl = (a: number, b: number) => stroke(1.75, () => {
+        for (let i = 0; i <= 44; i++) {
+          const u = i / 44, th = u * 2.15 * Math.PI * 2, r = 0.08 + 0.92 * u, x = sd * a * r * Math.cos(th), y = b * r * Math.sin(th)
+          if (i) g.lineTo(x, y); else g.moveTo(x, y)
+        }
+      })
+      // (item 1827: brimming: a second light low in the eye, a line of tears along its lower lid)
+      const brim = (w: number, y: number, light = true) => {
+        if (light) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-0.3 * w * sd, y - 0.42 * ry, 0.17 * w, 0, Math.PI * 2); g.fill() }
+        stroke(1.7, () => { g.moveTo(-0.72 * w, y - 0.12 * ry); g.quadraticCurveTo(0, y + 0.3 * ry, 0.72 * w, y - 0.12 * ry) }, '#8ed4ff')
+      }
+      // (item 1827: cross, sad: the lid's edge a straight line slanting across the eye, `yi` at its inner end, `yo` at its outer (of the
+      // bean's height, down positive), nothing of the eye above it)
+      const slant = (yi: number, yo: number, w: number, inside: () => void) => {
+        const X = 1.3 * rx * ex, a = yi * ry, b = yo * ry
+        g.save(); g.beginPath(); g.moveTo(-sd * X, a); g.lineTo(sd * X, b); g.lineTo(sd * X, 4 * ry); g.lineTo(-sd * X, 4 * ry); g.closePath(); g.clip()
+        inside()
+        g.restore()
+        stroke(w, () => { g.moveTo(-sd * X * 0.92, a + (b - a) * 0.04); g.lineTo(sd * X * 0.92, b - (b - a) * 0.04) })
+      }
+      const cross = face === 'mad' || face === 'rage'
       // (item 1110, the owner's 「很像睜眼睡」: the owner's was a curve well down, under his glasses the shallow line read as eyes narrowed and
       // open; item 1676, the owner's 「睡著時眼睛跟初版睡著的一樣」: his glasses by his pillow now, his the first one again, as wide as the bean's
       // and a little down in its middle)
@@ -205,22 +250,27 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         })
         return
       }
+      if (face === 'panic' && !bare) {
+        whirl(rx * 1.12 * ex, ry * 0.98 * ey)
+        wide = rx * 1.12 * ex
+        return
+      }
       if (look.eye === 'almond' || look.eye === 'round') {
         // ---- (item 466) an eye with its white: the white's outline (an almond's soft corners, level, its outer a hair lower (item 486, the
         // owner's 「鳳眼不討喜，改掉」: its outer corner was up, a phoenix's eye); or round), its iris one dark round with its tiny light, all
         // below the upper lid's line; the lid's line thick, the lower one fine
         const almond = look.eye === 'almond'
-        const W = almond ? rx * 1.22 : rx * 1.08
+        const W0 = almond ? rx * 1.22 : rx * 1.08, W = W0 * ex
         wide = W
         // (the face's lid, its tilt (its inner end down when cross, its outer when sad), the iris's look, how open)
         const lidAt = face === 'half' ? Math.max(look.lid, 0.5) : face === 'tired' ? Math.max(look.lid, 0.6) : face === 'focused' ? (staff ? restLid : Math.max(look.lid, 0.3))
-          : face === 'mad' ? Math.max(look.lid, 0.32) : face === 'sad' ? Math.max(look.lid, 0.2) : face === 'shy' ? look.lid + 0.1
-          : face === 'panic' || face === 'surprised' ? 0 : restLid
-        const open = face === 'panic' || face === 'surprised' ? 1.14 : 1
-        const H = (almond ? ry * 0.9 : ry * 0.92) * open
-        const inner = face === 'mad' ? 0.14 : face === 'focused' && !staff ? 0.04 : 0, outer = face === 'sad' ? 0.5 : 0
+          : face === 'sad' ? Math.max(look.lid, 0.2) : face === 'shy' ? look.lid + 0.1
+          : cross || face === 'surprised' ? 0 : restLid
+        const H = (almond ? ry * 0.9 : ry * 0.92) * (face === 'sad' ? 1 : ey)
+        const inner = face === 'focused' && !staff ? 0.04 : 0, outer = face === 'sad' ? 0.3 : 0
         const lx = face === 'lookL' ? -0.5 : face === 'lookR' ? 0.5 : face === 'shy' ? -0.3 : 0, ly = face === 'shy' ? 0.45 : face === 'sad' ? 0.2 : 0
-        const irisK = face === 'panic' || face === 'surprised' ? 0.55 : 1
+        // (item 1827: surprised, the eye taller, its iris no smaller to the face than ever: a small dot in a big white stares (item 697))
+        const irisK = face === 'surprised' ? 0.84 : 1
         // (x's toward the outside of the face: `sd` across)
         const X = (x: number) => x * sd
         const whitePath = () => {
@@ -234,10 +284,13 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         }
         // (the white's top at its middle and corners, the lid's line from the inner corner over to the outer, down by `lidAt`)
         const topMid = almond ? -0.86 * H : -H, cornerIn = almond ? 0.04 * H : -0.2 * H, cornerOut = almond ? 0.08 * H : -0.2 * H
-        const yIn = cornerIn + (lidAt + inner) * 0.9 * H, yOut = cornerOut + (lidAt + outer) * 0.9 * H, yMid = topMid + lidAt * 2.1 * H + (inner + outer) * 0.5 * H
-        const flat = (face === 'focused' && !staff) || face === 'mad'
+        // (item 1827: cross, its line driven down at its inner end, up at its outer, the more the further faces go)
+        const yIn = cross ? (0.3 + 0.06 * G) * H : cornerIn + (lidAt + inner) * 0.9 * H, yOut = cross ? Math.max(-0.8, 0.1 - 0.62 * G) * H : cornerOut + (lidAt + outer) * 0.9 * H
+        const yMid = topMid + lidAt * 2.1 * H + (inner + outer) * 0.5 * H
+        const flat = (face === 'focused' && !staff) || cross
         const lidPath = () => { g.moveTo(X(-W * 1.02), yIn); g.quadraticCurveTo(0, flat ? (yIn + yOut) / 2 - 0.05 * H : 2 * yMid - (yIn + yOut) / 2, X(W * 1.02), yOut) }
-        if (shut) arcs(face === 'laugh' ? 3 : 2.6, W / (rx * 1.2))
+        if (shut) arcs(arcW, W0 / (rx * 1.2))
+        else if (face === 'cry') wail(W0 / (rx * 1.1))
         else if (face === 'blink') blinkLine(kind === 'boss' ? 1 : W / (rx * 1.1))
         else if (face === 'drink') squeeze()
         else {
@@ -253,35 +306,41 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
           // (the lower line fine (on an almond only its outer two thirds), the lid's line thick)
           if (almond) stroke(1.05, () => { g.moveTo(X(-0.35 * W), 0.76 * H); g.quadraticCurveTo(X(0.45 * W), 0.9 * H, X(W), 0.08 * H) })
           else stroke(1.05, () => { g.ellipse(0, 0, W, H, 0, 0.15 * Math.PI, 0.85 * Math.PI) })
-          stroke(look.lid > 0.25 || lidAt > 0.25 ? 2.6 : 2.3, lidPath)
+          stroke(cross ? 3 : look.lid > 0.25 || lidAt > 0.25 ? 2.6 : 2.3, lidPath)
+          if (face === 'sad') brim(W * 0.96, 0.62 * H)
         }
-        if (marks.has('lashes') && face !== 'drink') {
+        if (marks.has('lashes') && face !== 'drink' && face !== 'cry') {
           // (two short lashes off the outer end of the upper lid)
           const closed = shut || face === 'blink'
           const y0 = shut ? 0.2 * ry : face === 'blink' ? 0.5 : yOut
           stroke(1.1, () => { g.moveTo(X(W * 0.98), y0); g.lineTo(X(W * 1.32), y0 - 1.9) })
           stroke(1.1, () => { g.moveTo(X(W * 0.72), y0 - (closed ? 0.9 : 0.55 * H)); g.lineTo(X(W * 0.92), y0 - (closed ? 2.6 : 0.55 * H + 1.9)) })
         }
-        if ((marks.has('bags') || face === 'tired') && !shut) stroke(0.85, () => { g.moveTo(X(-0.7 * W), 1.28 * H); g.quadraticCurveTo(X(0.1 * W), 1.62 * H, X(0.8 * W), 1.18 * H) }, '#b88a7a')
+        if ((marks.has('bags') || face === 'tired') && !shut && face !== 'cry') stroke(0.85, () => { g.moveTo(X(-0.7 * W), 1.28 * H); g.quadraticCurveTo(X(0.1 * W), 1.62 * H, X(0.8 * W), 1.18 * H) }, '#b88a7a')
         return
       }
       if (look.eye === 'smile') {
         // ---- (item 466) an old face's eyes smiling shut: soft arcs; open into small beans in a fright, a flat line at work or cross,
         // turned down when sad, low when tired
-        if (face === 'panic' || face === 'surprised') { bean(0.8, 0.85); dot() }
+        if (face === 'surprised') { bean(0.84 * ex, 0.88 * ey); dot() }
         else if (face === 'drink') squeeze()
-        else if (face === 'focused' || face === 'mad') stroke(2.2, () => { g.moveTo(-rx * 1.05, 0.2 * ry); g.lineTo(rx * 1.05, 0.2 * ry) })
-        else if (face === 'sad') stroke(2.2, () => { g.moveTo(-rx * 1.05, -0.1 * ry); g.quadraticCurveTo(0, 0.75 * ry, rx * 1.05, -0.1 * ry) })
+        else if (face === 'cry') wail()
+        // (item 1827: cross, the two lines slanting down to the nose)
+        else if (cross) stroke(3, () => { g.moveTo(-sd * rx * 1.15 * ex, (0.2 + 0.22 * G) * ry); g.lineTo(sd * rx * 1.15 * ex, (0.2 - 0.5 * G) * ry) })
+        else if (face === 'focused') stroke(2.2, () => { g.moveTo(-rx * 1.05, 0.2 * ry); g.lineTo(rx * 1.05, 0.2 * ry) })
+        else if (face === 'sad') { stroke(2.6, () => { g.moveTo(-sd * rx * 1.1 * ex, -0.3 * ry); g.quadraticCurveTo(0, 0.5 * ry, sd * rx * 1.1 * ex, 0.35 * ry) }); brim(rx * 0.9, 0.55 * ry, false) }
         else if (face === 'tired') stroke(2, () => { g.moveTo(-rx, 0.5 * ry); g.quadraticCurveTo(0, 0.2 * ry, rx, 0.5 * ry) })
-        else arcs(shut ? 2.6 : 2.2, shut ? 1 : 0.9)
-        wide = rx * 1.1
+        else arcs(shut ? arcW : 2.2, shut ? 1 : 0.9)
+        wide = rx * 1.1 * ex
         return
       }
       if (face === 'blink') blinkLine()
       // (on the way shut or open: the lid half down over the bean)
       else if (face === 'half') lidded(0.15)
       // (happy, proud, a mouthful that's good, a laugh: closed into arcs, ^ ^)
-      else if (shut) arcs(face === 'laugh' ? 3 : 2.6)
+      else if (shut) arcs(arcW)
+      // (item 1827: wailing)
+      else if (face === 'cry') wail()
       // (a glance: the bean and its dot to one side of where it sits, a little narrower as it turns)
       else if (face === 'lookL' || face === 'lookR') {
         g.save(); g.translate((face === 'lookL' ? -0.42 : 0.42) * rx, 0); bean(0.9, 1); dot(); g.restore()
@@ -296,39 +355,44 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
       // (gulping it down: > <)
       else if (face === 'drink') squeeze()
       // (a fright: rounder and a touch bigger, the dot as ever)
-      else if (face === 'panic' || face === 'surprised') { bean(1.15, 1.0); dot(1.1) }
+      // (item 1827: taller the further faces go)
+      else if (face === 'surprised') { bean(1.02 * ex, 0.98 * ey); dot(1.25) }
       // (at work, cross: the top of the bean cut flat by a lid, a little smaller)
       // (item 1209: the staff at work their beans whole, a touch smaller, intent but not cross)
       else if (face === 'focused' && staff) { bean(0.96, 0.96); dot(0.95) }
-      else if (face === 'focused' || face === 'mad') {
+      // (item 1827: cross, cut on a slant, down to the nose)
+      else if (cross) slant(-0.12 + 0.2 * G, -0.25 - 0.4 * G, 3, () => { bean(0.98 * ex, 0.98 * ey); dot(0.85) })
+      else if (face === 'focused') {
         g.save(); g.beginPath(); g.rect(-2 * rx, -0.25 * ry, 4 * rx, 2 * ry); g.clip(); bean(0.95, 0.95); g.restore()
         stroke(1.8, () => { g.moveTo(-1.15 * rx, -0.25 * ry); g.lineTo(1.15 * rx, -0.25 * ry) })
         g.save(); g.beginPath(); g.rect(-2 * rx, -0.25 * ry, 4 * rx, 2 * ry); g.clip(); dot(0.85); g.restore()
-      } else if (face === 'sad') { bean(0.9, 0.85); dot(0.9) }
+      }
+      // (item 1827: sad, its outer end drooping, two lights in it and the tears standing along its lower lid)
+      else if (face === 'sad') { slant(-0.55 - 0.2 * G, -0.35 + 0.15 * G, 1.9, () => { bean(0.96 * ex, 0.94 * ey); dot(1) }); brim(rx * 0.95, 0.72 * ry) }
       else { bean(); dot() }
       // (lashes off a bean's outer top)
-      if (marks.has('lashes') && face !== 'drink') {
+      if (marks.has('lashes') && face !== 'drink' && face !== 'cry') {
         const closed = shut || face === 'blink'
         const y0 = shut ? 0.1 * ry : face === 'blink' ? 0.5 : -0.62 * ry
         stroke(1.1, () => { g.moveTo(sd * rx * 0.78, y0); g.lineTo(sd * rx * 1.25, y0 - 1.7) })
         stroke(1.1, () => { g.moveTo(sd * rx * 0.4, y0 - (closed ? 0.6 : 0.3 * ry)); g.lineTo(sd * rx * 0.62, y0 - (closed ? 2.3 : 0.3 * ry + 1.8)) })
       }
-      if (marks.has('bags') && face !== 'tired' && !shut) stroke(0.85, () => { g.moveTo(-0.8 * rx, 1.25 * ry); g.quadraticCurveTo(0, 1.5 * ry, 0.8 * rx, 1.25 * ry) }, '#b88a7a')
+      if (marks.has('bags') && face !== 'tired' && face !== 'cry' && !shut) stroke(0.85, () => { g.moveTo(-0.8 * rx, 1.25 * ry); g.quadraticCurveTo(0, 1.5 * ry, 0.8 * rx, 1.25 * ry) }, '#b88a7a')
     })
     // ---- crow's feet: three short lines fanning from the eye's outer corner (deeper when it smiles); none with the eyes shut in a blink or
     // asleep (item 1285, the owner's 「老闆貼圖怪怪的」: by the arcs of his shut eyes on his pillow, seen from the room, two brown specks)
-    if (marks.has('crowsfeet') && face !== 'blink') at(cx + sd * (wide + 1.6), EYE_EL - 0.6, () => {
+    if (marks.has('crowsfeet') && face !== 'blink' && face !== 'cry' && face !== 'sad') at(cx + sd * (wide + 1.6), EYE_EL - 0.6, () => {
       const k = face === 'happy' || face === 'laugh' || face === 'proud' ? 1.25 : 1
       for (const [a, b] of [[-1.2, -2.4], [0, 0], [1.2, 2.4]]) strokeIt(0.8, () => { g.moveTo(0, a * 0.6); g.lineTo(sd * 2.7 * k, b * 0.75 * k) }, LINE_C)
     })
     // ---- the brows: their build, tilted and lifted by the mood (inner end down when focused or cross, up when worried)
     // (the inner end down when at work or cross, up and the whole brow sagging when sad, lifted high in a fright; a stern brow's inner end
     // down a little at rest too)
-    const tilt = (face === 'focused' && staff ? 1.2 : face === 'focused' || face === 'mad' || face === 'drink' ? 3.6 : face === 'sad' ? -4.2 : face === 'panic' ? -2.4 : face === 'tired' ? -3.2
-      : face === 'shy' ? -2.2 : 0) + (look.brow === 'stern' ? 2 : 0)
-    const lift = face === 'panic' || face === 'surprised' ? 6 : face === 'happy' || face === 'proud' ? 2 : face === 'laugh' ? 3 : face === 'mad' ? -1.5 : face === 'sad' ? -1
-      : face === 'tired' ? -2 : face === 'shy' ? 1 : 0
-    at(cx, BROW_EL - 3 + lift, () => {
+    // (item 1827: how far, FACE_FORMS'; a feeling's own tilt over a stern brow's: worried, its sternness goes)
+    const lean = face === 'focused' && staff ? 1.2 : (form.tilt ?? 0) * G
+    const tilt = lean + (look.brow === 'stern' && lean > -1 ? 2 : 0)
+    const lift = (form.lift ?? 0) * G
+    at(cx - sd * (form.close ?? 0) * G, BROW_EL - 3 + lift, () => {
       g.strokeStyle = browC; g.fillStyle = browC
       if (look.brow === 'bushy') {
         // (a thick brush, tapering out, its top tufted in three; its inner end down by the tilt)
@@ -338,31 +402,58 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         g.moveTo(-sd * L, y(0) + 1.6)
         for (let k = 0; k < 3; k++) {
           const u1 = (k + 1) / 3, um = (k + 0.5) / 3
-          g.quadraticCurveTo(sd * L * (2 * um - 1), y(um) - 3.6 + k * 0.5, sd * L * (2 * u1 - 1), y(u1) - 1.6 + (k === 2 ? 1.4 : 0))
+          g.quadraticCurveTo(sd * L * (2 * um - 1), y(um) - 3.6 * thick + k * 0.5, sd * L * (2 * u1 - 1), y(u1) - 1.6 * thick + (k === 2 ? 1.4 : 0))
         }
-        g.quadraticCurveTo(sd * L * 0.2, y(0.5) + 2.2, -sd * L, y(0) + 1.6)
+        g.quadraticCurveTo(sd * L * 0.2, y(0.5) + 2.2 * thick, -sd * L, y(0) + 1.6)
         g.closePath(); g.fill()
         return
       }
       if (look.brow === 'thin') {
-        g.lineWidth = Math.max(1.2, browW * 0.62)
+        g.lineWidth = Math.max(1.2, browW * 0.62) * thick * (thick > 1.05 ? 1.2 : 1)
         g.beginPath(); g.moveTo(-sd * 4.9, tilt * 0.9 + 0.4); g.quadraticCurveTo(sd * 0.6, -2.4 - Math.abs(tilt) * 0.15, sd * 5.4, -tilt * 0.3 + 0.8); g.stroke()
         return
       }
       if (look.brow === 'short') {
-        g.lineWidth = browW * 1.25
-        g.beginPath(); g.moveTo(-sd * 2.4, tilt * 0.6); g.quadraticCurveTo(0, -1 - Math.abs(tilt) * 0.12, sd * 2.2, -tilt * 0.2); g.stroke()
+        // (item 1827: a short one drawn out a little as it's pulled about, or its slant can't be seen)
+        const L = 2.4 + Math.min(1.8, Math.abs(tilt) * 0.3)
+        g.lineWidth = browW * 1.25 * thick
+        g.beginPath(); g.moveTo(-sd * L, tilt * 0.7); g.quadraticCurveTo(0, -1 - Math.abs(tilt) * 0.12, sd * (L - 0.2), -tilt * 0.3); g.stroke()
         return
       }
-      g.lineWidth = browW * (look.brow === 'stern' ? 1.4 : 1.25)
+      g.lineWidth = browW * (look.brow === 'stern' ? 1.4 : 1.25) * thick
       g.beginPath()
       g.moveTo(-sd * 4.6, tilt); g.quadraticCurveTo(0, -1.2 - Math.abs(tilt) * 0.15, sd * 4.6, -tilt * 0.3)
       g.stroke()
     })
   }
+  // ---- (item 1827) sad, a tear at each eye's outer corner; wailing, the tears running down both cheeks to the chin
+  const drop = (k: number) => {
+    g.beginPath(); g.moveTo(0, -3.4 * k); g.quadraticCurveTo(2.8 * k, 0.8 * k, 0, 2.6 * k); g.quadraticCurveTo(-2.8 * k, 0.8 * k, 0, -3.4 * k)
+    g.fillStyle = '#9ad8ff'; g.fill()
+    g.strokeStyle = '#3a7bb0'; g.lineWidth = 0.7 * Math.sqrt(k); g.stroke()
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-0.7 * k, 0.6 * k, 0.7 * k, 0, Math.PI * 2); g.fill()
+  }
+  if (face === 'sad') for (const sd of [-1, 1]) at(sd * (EYE_AZ + rx * 0.9), EYE_EL - ry * 1.5, () => drop(1.25))
+  if (face === 'cry') for (const sd of [-1, 1]) at(sd * EYE_AZ, EYE_EL, () => {
+    const y0 = 0.4 * ry, y1 = (crew ? 41 : 45) + EYE_EL, w = rx * 0.62, lean = sd * 1.6
+    const side = (k: number, back: boolean) => {
+      // (its edges running a little in and out as it falls)
+      for (let i = 1; i <= 6; i++) { const u = (back ? 6 - i : i) / 6; g.lineTo(lean * u + k * w * (1 + 0.34 * u + 0.12 * Math.sin(u * 9 + k)), y0 + (y1 - y0) * u) }
+    }
+    g.beginPath(); g.moveTo(-w * 0.8, y0); side(-1, false); g.quadraticCurveTo(lean, y1 + w * 1.1, lean + w * 1.34, y1); side(1, true); g.closePath()
+    g.fillStyle = '#a4dbff'; g.fill()
+    g.strokeStyle = '#4a93c8'; g.lineWidth = 0.9; g.stroke()
+    g.strokeStyle = '#ffffff'; g.lineWidth = 1.3
+    g.beginPath(); g.moveTo(-w * 0.2, y0 + 2.4); g.quadraticCurveTo(lean * 0.4 - w * 0.4, (y0 + y1) / 2, lean - w * 0.3, y1 - 3); g.stroke()
+  })
+  // (gone pale: the shadow's lines down over the brow, a manga's 縦線)
+  if (face === 'panic') for (let i = -4; i <= 4; i++) at(i * 6.2, 37 - Math.abs(i) * 0.4, () => strokeIt(1.15, () => { g.moveTo(0, 0); g.lineTo(0, 7.5 + ((i * 5) % 3) * 1.6) }, '#6277a6'))
+  // (cross: the two lines between the brows)
+  if (face === 'mad' || face === 'rage') for (const sd of [-1, 1]) at(sd * 2.2, BROW_EL - 6.5, () => strokeIt(1.2, () => { g.moveTo(0, -2.6); g.lineTo(-sd * 0.7, 2.2) }, '#a4553e'))
   // ---- the mouth
   at(0, mouthEl, () => {
-    const dark = '#5a1810', tongue = '#e8786a'
+    // (item 1827: an open mouth redder inside, its tongue brighter: seen from across the shop)
+    const dark = '#6e1c14', tongue = '#ef8272', teeth = '#ffffff'
     const m = look.mouth
     const lipC = look.lips ?? lip
     const line = (w: number, path: () => void) => { g.strokeStyle = lipC; g.lineWidth = w; g.beginPath(); path(); g.stroke() }
@@ -376,55 +467,113 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
       } else if (staff) line(1.7, () => { g.moveTo(-3.5 * m, -0.7); g.quadraticCurveTo(0, 2.5, 3.5 * m, -0.7) })
       else line(1.7, () => { g.moveTo(-3.4 * m, -0.2); g.quadraticCurveTo(0, 2, 3.4 * m, -0.2) })
     }
+    // (item 1827) an open mouth: where its top and its foot are, `up` of it above its line, in the room there is; its shape filled, and what's in it
+    const span = (up: number): [number, number] => { const y0 = -Math.min(roomUp, mh * up); return [y0, Math.min(roomDown, y0 + mh)] }
+    const mouth = (shape: () => void, inside?: () => void) => {
+      g.beginPath(); shape(); g.closePath()
+      g.fillStyle = dark; g.fill()
+      if (!inside) return
+      g.save(); g.clip(); inside(); g.restore()
+    }
+    const lick = (y: number, w: number, h: number) => { g.fillStyle = tongue; g.beginPath(); g.ellipse(0, y, w, h, 0, 0, Math.PI * 2); g.fill() }
+    // (a glad D: its top a little hung, its foot round, the tongue in it; a laugh's top teeth)
+    const glad = (w: number, h: number, bright: boolean) => {
+      const y0 = -Math.min(roomUp, h * 0.3), y1 = Math.min(roomDown, y0 + h), k = y1 - y0
+      mouth(() => {
+        g.moveTo(-w, y0); g.quadraticCurveTo(0, y0 + k * 0.14, w, y0)
+        g.bezierCurveTo(w * 1.02, y0 + k * 0.66, w * 0.56, y1, 0, y1); g.bezierCurveTo(-w * 0.56, y1, -w * 1.02, y0 + k * 0.66, -w, y0)
+      }, () => {
+        lick(y1 - k * 0.04, w * 0.62, k * 0.3)
+        if (bright) { g.fillStyle = teeth; g.beginPath(); g.moveTo(-w, y0 - 1); g.lineTo(w, y0 - 1); g.lineTo(w, y0 + k * 0.16); g.quadraticCurveTo(0, y0 + k * 0.34, -w, y0 + k * 0.16); g.closePath(); g.fill() }
+      })
+    }
     if (face === 'idle' || face === 'blink' || face === 'half' || face === 'lookL' || face === 'lookR') rest()
     // (a word's open syllable: a D taller than the happy one, the tongue low in it)
-    else if (face === 'talkWide') {
-      g.beginPath(); g.moveTo(-3.6 * m, -1.4); g.lineTo(3.6 * m, -1.4); g.ellipse(0, -1.4, 3.6 * m, 4.6, 0, 0, Math.PI); g.closePath()
-      g.fillStyle = dark; g.fill()
-      g.save(); g.clip()
-      g.fillStyle = tongue; g.beginPath(); g.ellipse(0, 3.2, 2.4 * m, 1.6, 0, 0, Math.PI * 2); g.fill()
-      g.restore()
-    }
-    // (tired: a short flat line, sagging at its ends)
-    else if (face === 'tired') line(1.5, () => { g.moveTo(-2.6 * m, 0.9); g.quadraticCurveTo(0, 0.1, 2.6 * m, 0.9) })
+    else if (face === 'talkWide') glad(mw * m, mh, false)
+    // (tired: a flat line, sagging at its ends)
+    else if (face === 'tired') line(1.8, () => { g.moveTo(-mw * m, mh * 0.5); g.quadraticCurveTo(0, -mh * 0.3, mw * m, mh * 0.5) })
     // (shy: a small wavering line)
-    else if (face === 'shy') line(1.4, () => { g.moveTo(-2.4 * m, 0.4); g.bezierCurveTo(-1.4 * m, -0.8, -0.6 * m, 1.2, 0, 0.3); g.bezierCurveTo(0.6 * m, -0.6, 1.4 * m, 1.2, 2.4 * m, 0.2) })
+    else if (face === 'shy') line(1.7, () => { const w = mw * m / 2.4, h = mh / 1.6
+      g.moveTo(-2.4 * w, 0.4 * h); g.bezierCurveTo(-1.4 * w, -0.8 * h, -0.6 * w, 1.2 * h, 0, 0.3 * h); g.bezierCurveTo(0.6 * w, -0.6 * h, 1.4 * w, 1.2 * h, 2.4 * w, 0.2 * h) })
     // (the other half of chewing: shut, the cheek puffed to one side)
     else if (face === 'chew2') line(1.6, () => { g.moveTo(-3 * m, 0.6); g.quadraticCurveTo(-0.4 * m, 1.8, 1.4 * m, 0.2); g.quadraticCurveTo(2.6 * m, -0.6, 3.4 * m, 0.4) })
-    else if (face === 'happy' || face === 'proud' || face === 'laugh') {
-      // (a little open D: its top flat, a hint of tongue at the bottom; a laugh's wide open)
-      const w = face === 'laugh' ? 5.6 : face === 'proud' ? 4.8 : 4.2
-      g.beginPath(); g.moveTo(-w * m, -1); g.lineTo(w * m, -1); g.ellipse(0, -1, w * m, w * 0.95, 0, 0, Math.PI); g.closePath()
-      g.fillStyle = dark; g.fill()
+    else if (face === 'happy' || face === 'proud' || face === 'laugh') glad(mw * m, mh, face === 'laugh')
+    else if (face === 'surprised' || face === 'talk') {
+      // (an O: tall as they gasp (item 1827: as far down as there's chin for), wider and shallower as they talk)
+      const [y0, y1] = span(face === 'talk' ? 0.35 : 0.3), w = mw * (face === 'talk' ? m : Math.sqrt(m))
+      mouth(() => g.ellipse(0, (y0 + y1) / 2, w, (y1 - y0) / 2, 0, 0, Math.PI * 2), () => { if (face === 'surprised') lick(y1 + 0.6, w * 0.72, mh * 0.26) })
+    }
+    // (item 1827: in a flurry, a wide wavering あわわ)
+    else if (face === 'panic') {
+      const [y0, y1] = span(0.42), mid = (y0 + y1) / 2, half = (y1 - y0) / 2, w = mw * m
+      // (its two edges each a wave of its own, the crests of the one over the troughs of the other's)
+      const edge = (u: number, up: number) => mid + up * half * Math.min(1, 2.4 * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2))) * 0.62 + Math.sin(u * Math.PI * 4 + (up > 0 ? 0.5 : -0.3)) * half * 0.42
+      mouth(() => {
+        for (let i = 0; i <= 30; i++) { const u = i / 30; if (i) g.lineTo(-w + 2 * w * u, edge(u, -1)); else g.moveTo(-w, edge(0, -1)) }
+        for (let i = 30; i >= 0; i--) { const u = i / 30; g.lineTo(-w + 2 * w * u, edge(u, 1)) }
+      }, () => lick(y1 + 0.2, w * 0.46, half * 0.7))
+    }
+    // (item 1827: cross, the teeth gritted: the mouth pulled square, its corners down)
+    else if (face === 'mad') {
+      const [y0, y1] = span(0.5), h = y1 - y0, w = mw * m
+      const shape = () => {
+        g.moveTo(-w * 0.78, y0 + h * 0.06); g.quadraticCurveTo(0, y0 - h * 0.16, w * 0.78, y0 + h * 0.06)
+        g.quadraticCurveTo(w * 1.06, y0 + h * 0.3, w, y1 - h * 0.08); g.quadraticCurveTo(w * 0.94, y1 + h * 0.12, w * 0.72, y1)
+        g.quadraticCurveTo(0, y1 - h * 0.26, -w * 0.72, y1); g.quadraticCurveTo(-w * 0.94, y1 + h * 0.12, -w, y1 - h * 0.08)
+        g.quadraticCurveTo(-w * 1.06, y0 + h * 0.3, -w * 0.78, y0 + h * 0.06); g.closePath()
+      }
+      g.beginPath(); shape(); g.fillStyle = teeth; g.fill()
       g.save(); g.clip()
-      g.fillStyle = tongue; g.beginPath(); g.ellipse(0, w * 0.75, w * 0.6 * m, w * 0.4, 0, 0, Math.PI * 2); g.fill()
+      g.strokeStyle = dark
+      g.lineWidth = 1.5; g.beginPath(); g.moveTo(-w * 1.1, y0 + h * 0.62); g.quadraticCurveTo(0, y0 + h * 0.26, w * 1.1, y0 + h * 0.62); g.stroke()
+      g.lineWidth = 0.9; for (const x of [-0.62, -0.21, 0.21, 0.62]) { g.beginPath(); g.moveTo(x * w, y0 - 1); g.lineTo(x * w * 1.06, y1 + 1); g.stroke() }
       g.restore()
-    } else if (face === 'panic' || face === 'surprised' || face === 'talk') {
-      // (a small O: rounder as they gasp, wider and shallower as they talk)
-      const [w, h] = face === 'talk' ? [2.8 * m, 2.2] : [2.4, 3.2]
-      g.beginPath(); g.ellipse(0, 0.8, w, h, 0, 0, Math.PI * 2)
-      g.fillStyle = dark; g.fill()
-    } else if (face === 'focused') line(1.7, () => {
+      g.strokeStyle = dark; g.lineWidth = 1.7; g.beginPath(); shape(); g.stroke()
+    }
+    // (item 1827: shouting: wide at its foot, the teeth above and a line of them below)
+    else if (face === 'rage') {
+      const [y0, y1] = span(0.34), h = y1 - y0, w = mw * m
+      mouth(() => {
+        g.moveTo(-w * 0.7, y0 + h * 0.04); g.quadraticCurveTo(0, y0 - h * 0.12, w * 0.7, y0 + h * 0.04)
+        g.bezierCurveTo(w * 0.98, y0 + h * 0.2, w * 1.1, y1 - h * 0.2, w * 0.86, y1 - h * 0.02)
+        g.quadraticCurveTo(0, y1 - h * 0.1, -w * 0.86, y1 - h * 0.02)
+        g.bezierCurveTo(-w * 1.1, y1 - h * 0.2, -w * 0.98, y0 + h * 0.2, -w * 0.7, y0 + h * 0.04)
+      }, () => {
+        lick(y1 - h * 0.02, w * 0.6, h * 0.34)
+        g.fillStyle = teeth
+        // (the upper row, its two points longer)
+        g.beginPath(); g.moveTo(-w, y0 - 2); g.lineTo(-w, y0 + h * 0.2); g.lineTo(-w * 0.62, y0 + h * 0.2); g.lineTo(-w * 0.5, y0 + h * 0.4); g.lineTo(-w * 0.36, y0 + h * 0.18)
+        g.quadraticCurveTo(0, y0 + h * 0.12, w * 0.36, y0 + h * 0.18); g.lineTo(w * 0.5, y0 + h * 0.4); g.lineTo(w * 0.62, y0 + h * 0.2); g.lineTo(w, y0 + h * 0.2); g.lineTo(w, y0 - 2); g.closePath(); g.fill()
+        g.fillRect(-w, y1 - h * 0.13, 2 * w, h * 0.2)
+      })
+    }
+    // (item 1827: wailing: a laugh's mouth the other way up, its foot quavering)
+    else if (face === 'cry') {
+      const [y0, y1] = span(0.36), h = y1 - y0, w = mw * m
+      mouth(() => {
+        g.moveTo(-w, y1 - h * 0.06); g.bezierCurveTo(-w * 1.06, y0 + h * 0.2, -w * 0.5, y0, 0, y0); g.bezierCurveTo(w * 0.5, y0, w * 1.06, y0 + h * 0.2, w, y1 - h * 0.06)
+        g.quadraticCurveTo(w * 0.72, y1 + h * 0.1, w * 0.36, y1 - h * 0.06); g.quadraticCurveTo(0, y1 - h * 0.22, -w * 0.36, y1 - h * 0.06); g.quadraticCurveTo(-w * 0.72, y1 + h * 0.1, -w, y1 - h * 0.06)
+      }, () => lick(y1 - h * 0.02, w * 0.62, h * 0.32))
+    }
+    else if (face === 'focused') line(1.7, () => {
       // (item 1209: the staff's a small content smile at their work; the owner's still his straight line at his fire)
       if (staff) { g.moveTo(-3 * m, -0.4); g.quadraticCurveTo(0, 2, 3 * m, -0.4) } else { g.moveTo(-3 * m, 0.4); g.lineTo(3 * m, 0.2) }
     })
     else if (face === 'drink') { g.fillStyle = dark; g.beginPath(); g.ellipse(0, 0.4, 1.6, 1.4, 0, 0, Math.PI * 2); g.fill() }
-    else if (face === 'mad') line(1.7, () => { g.moveTo(-3.6 * m, 1.4); g.quadraticCurveTo(0, -1.6, 3.6 * m, 1.4) })
-    else if (face === 'sad') line(1.5, () => { g.moveTo(-3.2 * m, 1.2); g.quadraticCurveTo(0, -0.8, 3.2 * m, 1.2) })
+    // (item 1827: sad, pulled well down, its middle trembling)
+    else if (face === 'sad') line(2.3, () => { const w = mw * m
+      g.moveTo(-w, mh * 0.62); g.bezierCurveTo(-w * 0.7, -mh * 0.5, -w * 0.3, -mh * 0.52, 0, -mh * 0.16); g.bezierCurveTo(w * 0.3, -mh * 0.52, w * 0.7, -mh * 0.5, w, mh * 0.62) })
     // (munching: a little wobbly line)
     else if (face === 'chew') line(1.6, () => { g.moveTo(-3.4 * m, 0); g.bezierCurveTo(-2 * m, -1.6, -1 * m, 1.6, 0, 0); g.bezierCurveTo(1 * m, -1.6, 2 * m, 1.6, 3.4 * m, 0) })
   })
   // ---- a mole by the mouth
-  if (marks.has('mole')) at(9.6, mouthEl - 3.2, () => { g.fillStyle = '#4a2a20'; g.beginPath(); g.arc(0, 0, 0.85, 0, Math.PI * 2); g.fill() })
+  if (marks.has('mole')) at(Math.max(9.6, mw * look.mouth + 2.4), mouthEl - 3.2, () => { g.fillStyle = '#4a2a20'; g.beginPath(); g.arc(0, 0, 0.85, 0, Math.PI * 2); g.fill() })
   // ---- beads of cold sweat on the brow, in a panic only (item 510, the owner's 「有一些突發狀況的時候老闆或員工會一直冷汗直流」: one stood on the
   // brow of all focused at their work, the owner at his fire all evening)
-  if (face === 'panic') for (const sd of [-1, 1]) {
-    at(sd * 31, 19, () => {
-      g.beginPath(); g.moveTo(0, -3.4); g.quadraticCurveTo(2.8, 0.8, 0, 2.6); g.quadraticCurveTo(-2.8, 0.8, 0, -3.4)
-      g.fillStyle = '#9ad8ff'; g.fill()
-      g.strokeStyle = '#3a7bb0'; g.lineWidth = 0.7; g.stroke()
-      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-0.7, 0.6, 0.7, 0, Math.PI * 2); g.fill()
-    })
+  // (item 1827: bigger, and one more running down a cheek)
+  if (face === 'panic') {
+    for (const sd of [-1, 1]) at(sd * 32, 17, () => drop(1.7))
+    at(34, -15, () => drop(1.45))
   }
 }
 
@@ -450,8 +599,8 @@ export type SeeThrough = HTMLCanvasElement & { seeThrough?: boolean }
 const SPAN = 45
 /** a frame's pixels (sixteen of them now, four by four (item 368): 243 for eight) */
 const CELL = 200
-/** the frames' rows on the sheet, and on the sheet the model's face patch was made for (blender/boss.py: four by two) */
-const ROWS = 4
+/** the frames' rows on the sheet (a fifth since item 1827), and on the sheet the model's face patch was made for (blender/boss.py: four by two) */
+const ROWS = 5
 const MODEL_ROWS = 2
 const crewSheets = new Map<string, THREE.CanvasTexture>()
 /** the sheet of faces for the owner (`boss`) or the staff (`male`, `female`), in their kind's design `look` (item 466); `bare`, the owner's
@@ -479,7 +628,8 @@ export function crewFaceSheet(kind: FaceKind, look = 0, bare = false) {
 }
 
 // ---- the customers': a strip of eight frames 256 square each, painted in degrees (az −62 to 62 across, el 42 down to −52; blender/folk.py);
-// two rows of them since item 368 (the face's UVs halved in height and slid down a row in FolkFigure's shader)
+// two rows of them since item 368, three since item 1827 (the face's UVs squeezed to a row's height and slid down to it in FolkFigure's shader)
+export const GUEST_ROWS = 3
 const guestStrips = new Map<string, HTMLCanvasElement>()
 /** the customers' strip of faces for their face type, in its design `look` (item 466), painted as the owner's are */
 export function guestFaceStrip(kind: FaceKind, look = 0) {
@@ -488,7 +638,7 @@ export function guestFaceStrip(kind: FaceKind, look = 0) {
   if (c) return c
   c = document.createElement('canvas')
   c.width = 2048
-  c.height = 512
+  c.height = 256 * GUEST_ROWS
   const g = c.getContext('2d')!
   GUEST_FACES.forEach((face, i) => {
     const ox = (i % 8) * 256, oy = Math.floor(i / 8) * 256
@@ -511,7 +661,7 @@ export function faceRange(pieces: { geo: THREE.BufferGeometry }[], index: number
   const base = new Float32Array(uv.array as ArrayLike<number>)
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity
   for (let i = 0; i < uv.count; i++) { u0 = Math.min(u0, uv.getX(i)); u1 = Math.max(u1, uv.getX(i)); v0 = Math.min(v0, uv.getY(i)); v1 = Math.max(v1, uv.getY(i)) }
-  // (the model's patch spans a frame of a sheet two rows high; the sheet's four now (item 368): squeezed to one of them, from its top)
+  // (the model's patch spans a frame of a sheet two rows high; the sheet's five now (items 368, 1827): squeezed to one of them, from its top)
   const k = MODEL_ROWS / ROWS
   for (let i = 1; i < base.length; i += 2) base[i] = v0 + (base[i] - v0) * k
   return { start, count: uv.count, base, du: u1 - u0, dv: (v1 - v0) * k }
@@ -579,9 +729,14 @@ export function setFace(root: THREE.Object3D, face: CrewFace) {
 }
 
 /** the faces whose eyes are shut already (a smile's arcs, a gulp's squeeze): no blink, no glance over them */
-const SHUT_EYES = new Set<string>(['blink', 'happy', 'proud', 'drink', 'chew', 'chew2', 'laugh'])
+const SHUT_EYES = new Set<string>(['blink', 'happy', 'proud', 'drink', 'chew', 'chew2', 'laugh', 'cry'])
+/** (item 1827) and the faces a blink isn't put over either: the blinking frames have their mouths and their brows at rest, and a wide open or a
+ * gritted one would be gone for a moment at every blink */
+const HELD = new Set<string>([...SHUT_EYES, 'mad', 'rage', 'sad', 'surprised', 'panic'])
 /** the faces a word's syllables can be said over (the talking frames have their eyes and brows as these have them, near enough) */
-const SAID_OVER = new Set<string>(['idle', 'focused', 'tired', 'shy', 'surprised'])
+const SAID_OVER = new Set<string>(['idle', 'focused', 'tired', 'shy'])
+/** (item 1827) and the ones that say them with their own mouths: a word's wide syllable in the bigger face of the two */
+const SAID_AS: Readonly<Record<string, string>> = { happy: 'laugh', mad: 'rage' }
 /** a moment of a face's life (game/faceLife's faceNow) */
 type Moment = { blink: 'open' | 'half' | 'shut'; look: -1 | 0 | 1; mouth: 0 | 1 | 2 }
 /**
@@ -589,7 +744,8 @@ type Moment = { blink: 'open' | 'half' | 'shut'; look: -1 | 0 | 1; mouth: 0 | 1 
  * a word's syllables over a face that can say them, shut, a little open, wide; a glance aside from a face at ease; else the face itself
  */
 export function crewFrame(face: CrewFace, m: Moment): CrewFace {
-  if (!SHUT_EYES.has(face) && m.blink !== 'open') return m.blink === 'shut' || face === 'tired' ? 'blink' : 'half'
+  if (!HELD.has(face) && m.blink !== 'open') return m.blink === 'shut' || face === 'tired' ? 'blink' : 'half'
+  if (m.mouth === 2 && SAID_AS[face]) return SAID_AS[face] as CrewFace
   if (m.mouth && SAID_OVER.has(face)) return m.mouth === 2 ? 'talkWide' : 'talk'
   if (m.look && face === 'idle') return m.look > 0 ? 'lookR' : 'lookL'
   return face
@@ -597,9 +753,9 @@ export function crewFrame(face: CrewFace, m: Moment): CrewFace {
 /** the same for a customer's strip: chewing by turns (`jaw`), a laugh between a delighted face's words */
 export function guestFrame(face: GuestFace, m: Moment, jaw = false): GuestFace {
   if (face === 'chew') return jaw ? 'chew' : 'chew2'
-  if (!SHUT_EYES.has(face) && m.blink !== 'open') return m.blink === 'shut' || face === 'tired' ? 'blink' : 'half'
-  if (m.mouth && face === 'happy') return m.mouth === 2 ? 'laugh' : 'happy'
-  if (m.mouth && (face === 'idle' || face === 'tired' || face === 'surprised')) return m.mouth === 2 ? 'talkWide' : 'talk'
+  if (!HELD.has(face) && m.blink !== 'open') return m.blink === 'shut' || face === 'tired' ? 'blink' : 'half'
+  if (m.mouth === 2 && SAID_AS[face]) return SAID_AS[face] as GuestFace
+  if (m.mouth && (face === 'idle' || face === 'tired')) return m.mouth === 2 ? 'talkWide' : 'talk'
   if (m.look && face === 'idle') return m.look > 0 ? 'lookR' : 'lookL'
   return face
 }

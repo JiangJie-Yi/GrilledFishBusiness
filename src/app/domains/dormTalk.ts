@@ -12,6 +12,7 @@ import { mixed, roll, type Ties } from '@/game/staff/romance'
 import { CANDIDATES } from '@/game/staff/hiring'
 import type { Rota } from '@/game/staff/shifts'
 import { DORM_SAT } from '@/game/world/dormNow'
+import { SMALL } from '@/game/staff/moodCues'
 import { moodFor, SHOP } from '@/game/world/shopState'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import type { Visit } from '@/game/guests/reputation'
@@ -77,7 +78,7 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
         sayOver(second.w.id, answer, replyAt, 3200)
         // (and their faces as they say it: shy between two sweet on each other or going out, cross at odds, glad as good friends)
         const face = topic === 'spat' || topic === 'cold' ? 'mad' : topic === 'newlove' || topic === 'dating' || topic === 'crush' ? 'shy' : topic === 'close' || topic === 'praised' ? 'happy' : null
-        if (face) { moodFor(first.w.id, face, 4200); later(replyAt, () => moodFor(second.w.id, face, 4200)) }
+        if (face) { moodFor(first.w.id, face, 4200, { size: SMALL }); later(replyAt, () => moodFor(second.w.id, face, 4200, { size: SMALL })) }
         // (by name, as the rest of the staff's words in the log are: shopDay's sayStaff)
         const line = (who: string, text: string) => `${who}${lang === 'ja' ? '「' : lang === 'en' ? ': ' : '：'}${text}${lang === 'ja' ? '」' : ''}`
         talk('dorm', line(nameA, said))

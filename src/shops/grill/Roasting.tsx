@@ -6,8 +6,10 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/game/kitchen/skewers'
 import { BOWL_HAND_MAX, BOWL_WARM_MAX, bowlPlace, warmToEat } from '@/game/service/plates'
 import { TONG_S, TONG_TAKE_S, TRAY_PLACES, trayPlace } from '@/game/service/tray'
-import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SELF_GRILL, PLATE_DISHES } from './bar'
-import { clearLay, laidPositions, planLay, shareLay, stepLay, unlayCopy } from './roasting/plateLay'
+import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
+import { clearLay, laidPositions, planLay, shareLay, stepLay } from './roasting/plateLay'
+import { asModel, drawRod, fitRod, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
+import { standAtFire, type Stand } from './roasting/standing'
 import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
 import { tasteVerdict, type TasteVerdict } from '@/data/bossLines'
@@ -43,7 +45,7 @@ import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, w
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
-import { bedStick, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, roomFor, settleBed, surfaceY, type Lay, throwForce } from '@/game/kitchen/coalPile'
+import { bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, keepBurning, lastsFor, pieceOf, roomFor, settleBed, settlePieces, type Lay, throwForce, type WayIn } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -51,7 +53,8 @@ import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
-import { nextTrip, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
+import { inSight, nextTrip, PUSH_S, rodDue, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
+import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
@@ -75,9 +78,10 @@ import { biteSound, chewSound } from '@/shops/grill/sounds/chewSound'
 import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
 import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
-import { fitsBeforeClose, TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy } from '@/game/guests/takeout'
+import { TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy } from '@/game/guests/takeout'
+import { eachMin, EACH_OF, gapOf, lateFate, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
 import { allPacked, boxFor, type LieSize, packOf, SET_CROWD_LEAST, SET_TRAY, setCellOf, settleTiers } from '@/game/guests/takeoutPack'
-import { CALL, fitsByPhone, hasCome, orderBy, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
+import { CALL, hasCome, orderBy, PREP_MIN, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
 import { platformOf } from '@/data/platforms'
 import { phoneList, phoneMark, phonePaused, phoneRung } from '@/ui/kit/phoneStore'
 import { ticketCross, ticketDown, ticketDraft, ticketIn, ticketKeep, ticketSend } from '@/ui/kit/ticketStore'
@@ -91,13 +95,13 @@ import { tipIn } from '@/data/tipText'
 import { bestStage, PAIRING, PAIRING_DEFAULT, stageOf as seasonStage, timingLoss } from '@/game/kitchen/taste'
 import type { Step } from '@/game/types'
 import { CRATE, DECOR, Decor, backToCrate, liftFromCrate, takeFromCrate, type Held } from '@/shops/grill/decor/Decor'
-import { BOARD, COAL_BRIDGE, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
+import { BOARD, COAL_BRIDGE, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, TAKEOUT_NIGHT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
 import { fireAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { fireSound } from '@/game/kitchen/fireSound'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { MODEL_LEN, MODEL_R, useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { coalLayer, coalLook, type CoalLook } from '@/shops/grill/kitchen/coalLayer'
+import { coalLayer, lieTo, slipOff, slipOn, stickLook, type Slip, type StickLook } from '@/shops/grill/kitchen/coalLayer'
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
@@ -110,7 +114,7 @@ import { loadOf } from '@/game/staff/crewMood'
 import { FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
-import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, STICK_AXIS, FIRE_SIDE, FIRE_INV, STICK_TURN, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
+import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
 import { tvEased, tvRound } from './roasting/tvRound'
 import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, TAKEOUT_FOOD, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW, PLATE_MIDDLE } from './roasting/barPlaces'
@@ -118,24 +122,25 @@ import { coalClink } from './roasting/sounds'
 import { WhenHeld, type Piece, type TagState, stageOf, Plate, STEAMS, type RoastingProps } from './roasting/piece'
 import { FoodWasteBin } from './roasting/bins'
 import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, TRAY_W, TRAY_D, BOX_R, BOX_SPOT, LEDGE_L, FAN_PEG, FAN_DROP, FIXED, FIXED_ON_TOP, POP_FEED, WISP_FEED, PopWords, Wisps } from './roasting/pops'
-import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, ringFootR, TUBER_R, TUBER_SINK, FOOT_SINK, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
+import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
 import { Bar } from './roasting/bar'
 import { COOK_TABLE, CHEF_AT, SOUS_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
 import { CHEF_TRIP, prepOf, inHandFrom, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
 import { CrewWalk } from './roasting/crewWalk'
 import { CARRY_LIFT, TOP_AT } from './roasting/hearthGuard'
-import { ASH_TIDY, TIDY_GAIN, CookTable } from './roasting/cookTable'
+import { ASH_TIDY, IRONS_S, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
 import { EditProxy } from './roasting/barTableware'
 import { NotchStep } from './roasting/notchStep'
 import { BossBedWays, BossFuton, BossSpot } from './roasting/bossBed'
 import { Tray, PinchHand } from './roasting/tray'
-import { DISH_R, DISH_STEP, BASKET_R, BOWL_CURVE, BASKET_SIZE, basketScale, BASKET_STEP, GRAINS, DAB_EVERY, DAB_FIRST, toolAction, RINGS, RING_LIFE, BOUNCE_TIME, BOUNCE, GRAIN_COLORS, DABS, DAB, TOOL_NAMES, STICK_FOOT_R, STICK_TOP_R, STAND_UP, STICK_TOP_Y, LAYER_HEIGHT } from './roasting/tools'
+import { DISH_R, DISH_STEP, BASKET_R, BOWL_CURVE, BASKET_SIZE, basketScale, BASKET_STEP, GRAINS, DAB_EVERY, DAB_FIRST, toolAction, RINGS, RING_LIFE, BOUNCE_TIME, BOUNCE, GRAIN_COLORS, DABS, DAB, TOOL_NAMES, STICK_FOOT_R, STICK_TOP_R, STICK_TOP_Y, LAYER_HEIGHT } from './roasting/tools'
 import { SideDish } from './roasting/sideDish'
 import { BOX_TIER, tierOf, bentoSpot, TakeoutBox, TasteBowl } from './roasting/takeout'
 import { SET_Z, SetBoxes } from './roasting/setBento'
 import { TRAY_SWAP, KAKU, ServeTongs, Basket } from './roasting/serving'
-import { type Looks, EYE_LOOKS, addCharring, MAX_BITES, newBites, biteOutline, warmCharring, ledgeCopy, inkOneLine, PULL_MS, PULL_OUT, rodReach, ROD_LEN, standardStick, seeded, crumpleFoil } from './roasting/pieceLook'
+import { type Looks, EYE_LOOKS, addCharring, MAX_BITES, newBites, biteOutline, warmCharring, ledgeCopy, inkOneLine, PULL_MS, PULL_OUT, seeded, crumpleFoil } from './roasting/pieceLook'
 import { SEAT_MARKS } from './guestbar/seats'
+import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { STONE_CANDLE } from './guestbar/candleParts'
 import { ON_TABLE } from './guestbar/service'
 import { STOOLS_HELD } from './guestbar/stoolsHeld'
@@ -494,11 +499,11 @@ function takeoutReady(guest: unknown) {
 }
 /** (item 1079) the potatoes' foil, as drawn: a cool silver grey (the model's 0.82 to 0.86 was near white in the toon light) */
 const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
-/** (item 1389) a stick of charcoal's own colour, under its ash (read from its '#6a6a6a' for every stick every frame before: the words taken
- * apart each time, some 125 KB a second thrown away in a rush, tests/e2e/_alloc1345.mjs) */
-const COAL_GREY = new THREE.Color('#6a6a6a')
 /** (item 1655) rounds of the guests' (0.8 s each) after one's said how smoky it is before another may: some 5 s */
 const SMOKY_QUIET = 6
+/** (item 1835) how long a stick burnt to ash and being cleared takes to crumble out of the way of those it held (s) */
+const CLEARED_S = 0.45
+const PIECE_AT = new THREE.Vector3()
 /** (item 1604, in development) customers to ask for another bowl of rice at once (window.__okawari.ask.add(id)), whatever's before them */
 const OKAWARI_DEV = { ask: new Set<number>() }
 /** (item 1780, in development) the next takeaway, walked in for in a few seconds, of these dishes only (window.__takeoutNext.dishes =
@@ -583,70 +588,19 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const id = (obj.userData.itemId as string | undefined) ?? baseName(obj.name)
       if (!(id in roast.times) || known.has(obj)) continue
       const mats: Piece['mats'] = []
-      // (where Dish has it standing at home: the scene's cached, so after a remount it may be anywhere, on a plate)
-      const home = obj.userData.home as { p: THREE.Vector3; q: THREE.Quaternion } | undefined
-      if (home) {
-        obj.position.copy(home.p)
-        obj.quaternion.copy(home.q)
-      }
-      // (a skewer stood more upright in the ash, once (the owner's, 2026-11-13: in a rush the fire "blew up": seen from above, as he
-      // looks at it, every skewer's top leant in over the coals (the model's: its foot 0.76 out, its top 0.42), so the food of all of
-      // them heaped up over the middle; now its top 0.64 out, the food round the fire, each in its own place): turned about its foot, the
-      // lowest point of its rod, about the level line square to its bearing)
-      if (!roast.loose.includes(id) && !obj.userData.stoodUp) {
-        obj.userData.stoodUp = true
-        obj.updateWorldMatrix(true, true)
-        let low: THREE.Vector3 | null = null
-        const v = new THREE.Vector3()
-        obj.traverse((m) => {
-          const mesh = m as THREE.Mesh
-          if (!mesh.isMesh || !(mesh.material as THREE.Material)?.name?.startsWith('BambooSkewer') || mesh.name.endsWith('_outline')) return
-          const pos = mesh.geometry.attributes.position
-          for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); if (!low || v.y < low.y) low = v.clone() }
-        })
-        if (low && obj.parent) {
-          const foot = obj.parent.worldToLocal(low as THREE.Vector3)
-          const phi = Math.atan2(obj.position.z, obj.position.x)
-          const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.sin(phi), 0, -Math.cos(phi)), STAND_UP)
-          obj.position.sub(foot).applyQuaternion(turn).add(foot)
-          obj.quaternion.premultiply(turn)
-          if (home) { home.p.copy(obj.position); home.q.copy(obj.quaternion) }
-        }
-      }
-      // (item 1090: the hearth six tenths as wide, its ring of skewers drawn in with it: a skewer moved, as it stands, till its foot is on
-      // the ring (hearth's ringFootR, square to the frame) and FOOT_SINK into the salt; a potato in the ash moved in to TUBER_R, its lower
-      // four tenths in the salt. Wherever it's put first (the model's place, or a copy's, swung round the fire at the model's distance);
-      // its foot kept for when it's put on another of the ring's places (crew's toRingPlace))
-      if (obj.parent && !roast.net?.includes(id) && (!roast.loose.includes(id) || roast.basketItems?.includes(id))) {
-        const tuber = roast.loose.includes(id)
-        // (measured at its own size: one put away is scaled to nothing, and every point of it would be at its middle)
-        const was = obj.scale.clone(), own = (home as { s?: THREE.Vector3 } | undefined)?.s
-        if (obj.scale.lengthSq() < 1e-9 && own) obj.scale.copy(own)
-        obj.updateWorldMatrix(true, true)
-        const lowest = new THREE.Vector3(Infinity, Infinity, Infinity), v = new THREE.Vector3(), box = new THREE.Box3()
-        obj.traverse((m) => {
-          const mesh = m as THREE.Mesh
-          if (!mesh.isMesh || mesh.name.endsWith('_outline')) return
-          if (!tuber && !(mesh.material as THREE.Material)?.name?.startsWith('BambooSkewer')) return
-          box.expandByObject(mesh)
-          const pos = mesh.geometry.attributes.position
-          for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); if (v.y < lowest.y) lowest.copy(v) }
-        })
-        if (lowest.y < Infinity) {
-          const parent = obj.parent
-          const foot = parent.worldToLocal(tuber ? box.getCenter(new THREE.Vector3()).setY(lowest.y) : lowest.clone())
-          const tall = tuber ? parent.worldToLocal(box.max.clone()).y - foot.y : 0
-          const r = Math.hypot(foot.x, foot.z) || 1, want = tuber ? TUBER_R : ringFootR(foot.x, foot.z)
-          if (Math.abs(want - r) > 0.004) {
-            const to = new THREE.Vector3(foot.x * want / r, 0, foot.z * want / r)
-            to.y = surfaceY(to.x, to.z, PIT_LIFT) - (tuber ? TUBER_SINK * tall : FOOT_SINK)
-            obj.position.add(to.clone().sub(foot))
-            if (home) home.p.copy(obj.position)
-            foot.copy(to)
-          }
-          obj.userData.foot = foot
-        }
-        obj.scale.copy(was)
+      // (its parts as the model has them first (item 1825): a further portion's a copy of the first as that is just now, its rod drawn out of
+      // its food on its plate, or not yet in it (roasting/rod))
+      asModel(obj)
+      // (where it stands at the fire (roasting/standing): worked out once, from where Dish has it (the menu's: the model's place, or a
+      // copy's); the scene's cached, so after a remount it's there already, and the node anywhere, on a plate)
+      const home = obj.userData.home as { p: THREE.Vector3; q: THREE.Quaternion } | undefined, loose = roast.loose.includes(id)
+      const at = (obj.userData.stand as Stand | undefined) ?? home
+      if (at) { obj.position.copy(at.p); obj.quaternion.copy(at.q) }
+      if (!obj.userData.stand) {
+        // (what lies on the grill net isn't: it's as Dish has it, on the net's own spots)
+        if (!loose) standAtFire(obj, 'skewer')
+        else if (roast.basketItems?.includes(id)) standAtFire(obj, 'tuber')
+        obj.userData.stand = { p: obj.position.clone(), q: obj.quaternion.clone() } satisfies Stand
       }
       const looks: Looks = { uChar: { value: 0 }, uSear: { value: 0 }, uSalt: { value: 0 }, uSoy: { value: 0 }, uMilk: { value: 0 },
         uPeanut: { value: 0 }, uMiso: { value: 0 }, uGreen: { value: 0 }, uRed: { value: 0 }, uLemon: { value: 0 },
@@ -691,8 +645,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
    */
   const bindMaterials = (p: Piece) => {
     if (p.mats.length) return
-    // (item 1669: copied from a portion laid out on its plate at the time, drawn from the model's own geometry)
-    unlayCopy(p.node)
     const meshes: THREE.Mesh[] = []
     // (not the one ink line round another portion's parts, copied with its node (inkOneLine makes this piece's own): it isn't toon, and a second
     // portion of a whole fish was never bound, its rod never made the standard one nor pulled, drawn as large as the fish (the owner's, a week))
@@ -728,26 +680,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (!BASE_MATERIAL.has(m)) BASE_MATERIAL.set(m, m.material)
       m.material = mat
       p.mats.push({ mat, mesh: m, base: mat.color.clone(), emissive: mat.emissive.clone(), foil, show, eye })
-      if (mat.name.startsWith('BambooSkewer')) {
-        // (every rod the one iron skewer, whatever the model made it)
-        // (the way out from the fire, in the rod's own frame: from its place's bearing round the hearth, brought back through the piece's turn and
-        // size and the rod's own turn in it)
-        const sc = (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? ONE
-        const phi = Math.atan2(p.homeP.z, p.homeP.x)
-        const outward = new THREE.Vector3(Math.cos(phi), 0, Math.sin(phi)).applyQuaternion(p.homeQ0.clone().invert()).divide(sc)
-          .applyQuaternion(m.quaternion.clone().invert()).normalize()
-        // (and the way up, there: which of its ends is down in the hearth)
-        const upIn = new THREE.Vector3(0, 1, 0).applyQuaternion(p.homeQ0.clone().invert()).divide(sc).applyQuaternion(m.quaternion.clone().invert()).normalize()
-        const rod = standardStick(m.geometry, sc, m.quaternion, outward, upIn, ROD_LEN.get(p.key) ?? ROD_LEN.set(p.key, rodReach(m, p.node, upIn, sc)).get(p.key)!)
-        m.geometry = rod.geo
-        for (const c of m.children) if (c instanceof THREE.Mesh && c.name.endsWith('_outline')) c.geometry = rod.geo
-        p.stickMid = rod.mid.clone().applyQuaternion(m.quaternion).add(m.position)
-        // (where it sits through the food, and the way out by its loop end: pulled, it slides out of the food that way (the owner's, 2026-11-12:
-        // drawn out, not shrunk away))
-        m.userData.rodHome = m.position.clone()
-        m.userData.rodOut = rod.out.clone().applyQuaternion(m.quaternion)
-        p.sticks.push(m)
-      }
+      if (mat.name.startsWith('BambooSkewer')) fitRod(p, m)
       else p.food.push(m)
       if (m.morphTargetInfluences?.length) p.puffs.push(m)
     }
@@ -951,56 +884,63 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // charcoal added is thrown in: a few sticks leave the hand (or the crate), fly in an arc, land on the heap, bounce, tip and lie
   // where they land, a burst of sparks and ash where each strikes. Each stick starts black and kindles on its own, over some
   // seconds, to red-hot (its glow reddening, its face going ashy grey), as binchotan does
-  type Coal = { g: THREE.Object3D; mat: CoalLook; x: number; y: number; z: number; vx: number; vz: number; vy: number; rx: number; rz: number; ry: number
+  type Coal = { g: THREE.Object3D; look: StickLook; x: number; y: number; z: number; vx: number; vz: number; vy: number; rx: number; rz: number; ry: number
     sx: number; sz: number; settled: boolean; top: number; delay: number; heat: number; bounced: boolean
     /** how hard it was thrown (0 dropped gently .. 1 flung): how high it bounces; and a hop it's been jolted into by another landing hard by it */
     force?: number; hopY?: number; hopV?: number
     /** seconds since it landed, whether it's burnt out, and how long it's been going out when it's pushed out by the new */
     age: number; gone: boolean; dying: boolean; dyT: number
-    /** one of the newest the fire's level keeps burning (game/coalPile's glowingFor): it doesn't go to ash while it is */
-    held?: boolean
+    /** one of those the fire's level keeps burning (game/coalPile's glowingFor, keepBurning): it doesn't go to ash while it is; and how long it
+     * lasts against the others, by its size and where it lies (lastsFor) */
+    held?: boolean; lasts?: number
     /** where it lies in plan (its landing), the way it points, how steeply it tips, and the pose it settles to */
     tx: number; tz: number; yaw: number; slope: number; lx: number; lz: number; ly: number; qEnd: THREE.Quaternion
-    /** which of the six sticks it is, and its size against the model's (its pose is `g`: the fire's drawn instanced, coalLayer) */
-    shape: number; wide: number; long: number
-    /** its place in the bed (game/coalPile's bedStick: the cribs it's laid in, item 1544) */
-    slot?: number }
+    /** which of the six sticks it is, its size against the model's, and how it's turned about its own length (coalLayer's lieTo; its pose is
+     * `g`: the fire's drawn instanced) */
+    shape: number; wide: number; long: number; roll: number
+    /** its place in the bed (game/coalPile's bedStick) */
+    slot?: number
+    /** (item 1835) on its way down to where it lies now, what held it burnt away */
+    slip?: Slip }
   const coals = useRef<Coal[]>([])
+  /** those of them burning (each frame's: kept, not made anew) */
+  const burningNow = useRef<Coal[]>([])
   /** whether the bed has been laid with its first sticks */
   const bedSeeded = useRef(false)
+  /** when the fire was last raked over (performance.now()'s) */
+  const raked = useRef(-Infinity)
   // (the same sticks as the crate's, from Blender (blender/binchotan.py): each thrown one its own of the six, its own length and thickness)
   const bin = useBinchotan()
-  /** a stick from the crate: one of the six, its own length and thickness (game/coalPile's crateStick: none longer than the bed's cells
-   * take, item 1544) */
-  const stickSize = (s = crateStick()) => ({ shape: Math.floor(Math.random() * 6), wide: s.r / MODEL_R, long: (2 * s.half) / MODEL_LEN })
+  /** a stick from the crate as it's drawn: game/coalPile's crateStick (which of the six it is, its length and thickness: a stub, a long slim
+   * one, a stout one), turned about its length any way; one split, its split face up, or near it */
+  const stickSize = (s: ReturnType<typeof crateStick>) => ({ shape: s.shape, wide: s.r / MODEL_R, long: (2 * s.half) / MODEL_LEN,
+    roll: s.shape === 3 || s.shape === 4 ? (Math.random() - 0.5) * 0.8 : Math.random() * 2 * Math.PI })
   /** a stick as it lies in the bed, for game/coalPile: where, its pose, its own size and its place */
   const layOf = (c: Coal): Lay => ({ x: c.tx, z: c.tz, yaw: c.yaw, y: c.top, slope: c.slope, half: (c.long * MODEL_LEN) / 2, r: c.wide * MODEL_R, slot: c.slot })
   // (the sticks on the fire and the crumbs they break into, all drawn by a few instanced meshes: their poses and looks written in each frame)
   const coalDraw = useMemo(() => coalLayer(bin), [bin])
   useEffect(() => () => coalDraw.dispose(), [coalDraw])
-  /** the pieces of sticks that burnt through and broke: falling onto what's under them, lying there as grey ash a while, then gone */
-  type Crumb = { id: number; shape: number; sy: number; mat: CoalLook; x: number; y: number; z: number; ty: number; vy: number; q: THREE.Quaternion; age: number; m: THREE.Object3D }
+  /** the pieces of sticks that burnt through and broke: falling onto what's under them, or down the heap to its foot (`lay`: where each lies,
+   * game/coalPile's settlePieces), still red where they broke, then lying there as grey ash a while, then gone */
+  type Crumb = { shape: number; sy: number; look: StickLook; lay: Lay; roll: number; age: number; m: THREE.Object3D; qEnd: THREE.Quaternion; slip?: Slip }
   const crumbs = useRef<Crumb[]>([])
-  const crumbSeq = useRef(0)
+  /** how far spent a piece is as it breaks off: its inside, bared, still glows (its stick gone to ash outside); when it's ash itself and starts to
+   * go, and when it's gone (s, the game's); the most lying in the bed at once (past it, the oldest go) */
+  const CRUMB_SPENT = 0.66, CRUMB_FADES = 40, CRUMB_GONE = 43, CRUMB_MOST = 24
   /** a stick burnt through gives way: it's gone from the heap (what lay on it comes down) and its pieces fall */
   const breakStick = (c: Coal) => {
     c.gone = true
     if (c.g) c.g.visible = false
-    const below: Lay[] = []
-    for (const o of coals.current) if (o && o !== c && !o.gone && !o.dying && o.top < c.top + 0.01) below.push(layOf(o))
-    const parts = crumble(layOf(c), below, Math.random, PIT_LIFT)
-    const made = parts.map((p) => {
-      // (burnt through: grey ash, granular, the pieces' shapes but the ash's own face)
-      const mat = coalLook()
-      // (lying on its side the way it fell, a little askew)
-      const q = new THREE.Quaternion().setFromUnitVectors(UP_AXIS, new THREE.Vector3(Math.cos(p.yaw), (Math.random() - 0.5) * 0.4, Math.sin(p.yaw)).normalize())
-        .multiply(new THREE.Quaternion().setFromAxisAngle(UP_AXIS, Math.random() * 6))
-      const shape = Math.floor(Math.random() * 6), m = new THREE.Object3D()
-      m.position.set(p.x, c.y + 0.004, p.z)
-      m.quaternion.copy(q)
-      return { id: crumbSeq.current++, shape, sy: Math.max(0.02, p.len) / bin.chunkShape(shape).len, mat, x: p.x, y: c.y + 0.004, z: p.z, ty: p.y, vy: 0, q, age: 0, m } as Crumb
-    })
-    crumbs.current = [...crumbs.current, ...made].slice(-40)
+    for (const p of crumble(layOf(c), [], Math.random, PIT_LIFT)) {
+      // (from where along the stick it was: one that leant drops its upper pieces from up there)
+      const y = c.top + c.slope * ((p.x - c.tx) * Math.cos(c.yaw) + (p.z - c.tz) * Math.sin(c.yaw)), m = new THREE.Object3D()
+      m.position.set(p.x, y, p.z)
+      m.quaternion.copy(c.g.quaternion)
+      const shape = Math.floor(Math.random() * 6)
+      crumbs.current.push({ shape, sy: Math.max(0.02, p.len) / bin.chunkShape(shape).len, look: stickLook(2, CRUMB_SPENT), lay: pieceOf(p.x, p.z, y, p.yaw, p.len),
+        roll: Math.random() * 6, age: 0, m, qEnd: m.quaternion.clone() })
+    }
+    for (let i = crumbs.current.length - CRUMB_MOST - 1; i >= 0; i--) crumbs.current[i].age = Math.max(crumbs.current[i].age, CRUMB_FADES)
     burst(c.x, c.top, c.z)
     restack()
   }
@@ -1019,26 +959,69 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     if (sparkPts.current.length > SPARKS * 2) sparkPts.current.splice(0, sparkPts.current.length - SPARKS * 2)
   }
-  /** each stick's pose as it lies in the bed (game/coalPile's settleBed: in cribs, each on what's under it; one gone, those it held come
-   * down onto what's left, and one put back under them, they're up on it again (item 1544: they stayed up where they'd been)). Only when
-   * the bed changes: a stick on it, or one gone */
-  const restack = () => {
-    const live: Coal[] = []
-    for (const c of coals.current) if (c && !c.gone && !c.dying) live.push(c)
-    const bed = settleBed(live.map(layOf), PIT_LIFT), way = new THREE.Vector3()
-    live.forEach((c, i) => {
-      c.top = bed[i].y
-      c.slope = bed[i].slope
-      c.qEnd.setFromUnitVectors(UP_AXIS, way.set(Math.cos(c.yaw), c.slope, Math.sin(c.yaw)).normalize())
+  /** the sticks lying in the bed, for game/coalPile */
+  const lyingNow = () => {
+    const lying: Lay[] = []
+    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
+    return lying
+  }
+  /** the broken pieces as they come to rest among the sticks as they lie (`bed`) and on one another: when the heap's changed, and as some of them
+   * have burnt away (what lay on those would be left in the air); each on its way there, those that lay already `wait` from now */
+  const restBits = (bed: Lay[], wait = 0) => {
+    const bits = settlePieces(crumbs.current.map((k) => k.lay), bed, PIT_LIFT, BED_TURN)
+    crumbs.current.forEach((k, i) => {
+      const l = bits[i], same = Math.hypot(l.x - k.lay.x, l.y - k.lay.y, l.z - k.lay.z) < 0.0005 && Math.abs(l.yaw - k.lay.yaw) < 0.002
+      k.lay = l
+      // (on its way there already: let it be)
+      if (k.slip && same && k.age > 0) return
+      const d = k.m.position.distanceTo(PIECE_AT.set(l.x, l.y - CHUNK_R * (1 - k.m.scale.x), l.z))
+      lieTo(k.qEnd, l.yaw, l.slope, k.roll)
+      k.slip = d < 0.0005 && k.m.quaternion.angleTo(k.qEnd) < 0.002 ? undefined : slipOff(k.m, 0.16 + 0.9 * Math.sqrt(d), k.age > 0 ? wait : 0)
     })
+  }
+  /** each stick's place and pose as it lies in the bed (game/coalPile's settleBed: each on what's under it; one gone, those it held come down
+   * onto what's left, in toward the middle where it's hollow), and the broken pieces' among them. Only when the bed changes: a stick on it, or
+   * one gone. Those that move go together, in the time the furthest takes, once one being cleared has crumbled out of their way: the heap
+   * slumps, none jumps and none falls through another. Raked over, up to `rake` of the loose ones lying furthest out are pushed in onto the heap
+   * after them, one behind another (gatherIn) */
+  const restack = (rake = 0) => {
+    const live: Coal[] = []
+    let wait = 0
+    for (const c of coals.current) if (c && !c.gone) { if (c.dying) wait = Math.max(wait, CLEARED_S - c.dyT); else live.push(c) }
+    const cleared = wait
+    const { bed, pushed } = gatherIn(settleBed(live.map(layOf), PIT_LIFT, BED_TURN), rake, PIT_LIFT, BED_TURN, (i) => live[i].settled)
+    const ways = new Map(pushed.map((p) => [p.i, p.way]))
+    let far = 0
+    live.forEach((c, i) => { if (c.settled && !ways.has(i)) far = Math.max(far, Math.hypot(bed[i].x - c.x, bed[i].y - c.y, bed[i].z - c.z)) })
+    live.forEach((c, i) => {
+      const l = bed[i], way = ways.get(i)
+      // (on its way there already: let it be)
+      if (c.slip && !way && l.x === c.tx && l.y === c.top && l.z === c.tz && l.yaw === c.yaw && l.slope === c.slope) return
+      c.tx = l.x; c.tz = l.z; c.yaw = l.yaw; c.top = l.y; c.slope = l.slope; c.slot = l.slot
+      c.lasts = lastsFor(l, BED_TURN)
+      lieTo(c.qEnd, c.yaw, c.slope, c.roll)
+      if (!c.settled) return
+      if (way) { slipTo(c, 0.45 + way.long, wait, way); wait += 0.14 }
+      else slipTo(c, Math.min(0.75, 0.28 + 1.6 * far), cleared)
+    })
+    restBits(bed, cleared)
+  }
+  /** a stick lying on the bed sent on its way to where it lies now, in `s` seconds, `wait` from now, by the `way` it's pushed in (there already:
+   * left as it is) */
+  const slipTo = (c: Coal, s: number, wait = 0, way?: WayIn) => {
+    c.slip = Math.hypot(c.x - c.tx, c.y - c.top, c.z - c.tz) < 0.0005 && c.g.quaternion.angleTo(c.qEnd) < 0.002 ? undefined : slipOff(c.g, s, wait, way)
   }
   /** a stick that has burnt down to ash: the only kind that's cleared to make room (a burning one isn't pushed out by new charcoal) */
   const ashedOut = (c: Coal) => c.age / COAL_LAST_S > 0.72
   /** the sticks burnt through to ash lying in the bed */
   const ashCount = () => coals.current.filter((c) => c && !c.gone && !c.dying && ashedOut(c)).length
-  /** the bed tidied with the irons (item 108): the ash knocked off it, the live coals drawn together (the fire a little up for it) */
+  /** the bed tidied with the irons (item 108): the ash knocked off it, the live coals drawn together (the fire a little up for it): as many of
+   * the outer ones pushed in as were cleared out of its middle (item 1835: with them gone and nothing put in their place it was a ring) */
   const tidyFire = () => {
-    for (const c of coals.current) if (c && !c.gone && !c.dying && ashedOut(c)) c.dying = true
+    let ash = 0
+    for (const c of coals.current) if (c && !c.gone && !c.dying && ashedOut(c)) { c.dying = true; ash++ }
+    restack(Math.max(2, Math.min(3, ash)))
+    raked.current = performance.now()
     if (fire && fire.current > 0.02) fire.current = Math.min(1, fire.current + TIDY_GAIN)
   }
   // (for the irons clicked by the player, shut or open: they tidy it themselves once they've been worked over it)
@@ -1049,12 +1032,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     return roomFor(alive.length, alive.filter(ashedOut).length, COAL_MAX)
   }
   /** whether one more stick can go on: the bed has room for it, and there's a place on the heap for it to lie (not just a count: a heap piled
-   * as high as it goes has none) */
+   * as high as it goes has none). Asked at every move of a stick held over the fire: looked for again only once the bed's another */
+  const placeAsked = useRef<{ bed?: string; ok: boolean }>({ ok: false })
   const canPlaceCoal = () => {
     if (!roomForCoal()) return false
-    const lying: Lay[] = []
-    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
-    return !!bedStick(lying, Math.random, PIT_LIFT, BED_TURN) || coals.current.some((c) => c && !c.gone && !c.dying && ashedOut(c))
+    const lying = lyingNow(), bed = lying.map((l) => l.slot).join()
+    if (placeAsked.current.bed !== bed) placeAsked.current = { bed, ok: !!bedStick(lying, Math.random, PIT_LIFT, BED_TURN) }
+    return placeAsked.current.ok || coals.current.some((c) => c && !c.gone && !c.dying && ashedOut(c))
   }
   /** charcoal onto the fire: a load (the chef, the button), or `count` sticks (one, dragged from the crate by hand) */
   /** a handful of charcoal: six or seven sticks */
@@ -1071,21 +1055,23 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (always out of the crate of binchotan, whether it's clicked or a stick let go over the fire: thrown from there across the table)
     const crateAt = positionOf('crate')
     const start = from ?? { x: DECOR.crate.at[0] + crateAt[0], y: 0.34 + crateAt[1], z: DECOR.crate.at[1] + crateAt[2] }
-    let lying: Lay[] = []
-    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
+    // (some cleared: onto the heap as it comes down for it)
+    const heapNow = () => coals.current.filter((c) => c && !c.gone && !c.dying).map(layOf)
+    if (alive.some((c) => c.dying)) restack()
+    let lying = heapNow()
     let placed = 0
     for (let k = 0; k < n; k++) {
-      // (each laid in its own place in the bed, one after another, from the middle out, as a robatayaki's binchotan is laid (item 211: they
-      // were stood up in rings, a campfire under the net; item 1544: in cribs, air under them); when every place is taken, the oldest stick
-      // that's burnt to ash is cleared to make one, and when even that leaves none, the rest stay in the crate)
-      const size = crateStick()
+      // (each laid in its own place in the bed, one after another, as a robatayaki's binchotan is laid: a few stout ones for a footing, the
+      // rest leant in on them (item 1835; item 1544's cribs before it); when there's nowhere left, the oldest stick that's burnt to ash is
+      // cleared to make some, and when even that leaves none, the rest stay in the crate)
+      const size = crateStick(Math.random, lying.length)
       let spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
       for (let tries = 0; !spot && tries < 3; tries++) {
         const oldest = coals.current.find((c) => c && !c.gone && !c.dying && ashedOut(c))
         if (!oldest) break
         oldest.dying = true
-        const at = lying.findIndex((l) => l.x === oldest.tx && l.z === oldest.tz)
-        if (at >= 0) lying.splice(at, 1)
+        restack()
+        lying = heapNow()
         spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
       }
       if (!spot) break
@@ -1093,11 +1079,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (laid straight into its place in the bed; laid in under some, they're lifted onto it)
       const ly = rest.y
       lying.push({ x: tx, z: tz, yaw, y: rest.y, slope: rest.slope, half: size.half, r: size.r, slot: spot.slot })
-      if (spot.lifts) lying = settleBed(lying, PIT_LIFT)
-      // (the charcoal as it came from the crate; the cracks light up only as it heats (the emissive map))
-      const mat = coalLook(), g = new THREE.Object3D()
+      if (spot.lifts) lying = settleBed(lying, PIT_LIFT, BED_TURN)
+      // (the charcoal as it came from the crate, black; how it burns is the layer's, by how far it's caught and where it lies)
+      const g = new THREE.Object3D()
       g.visible = false
-      coals.current[base + k] = { g, mat, x: start.x + (Math.random() - 0.5) * 0.06, y: start.y, z: start.z + (Math.random() - 0.5) * 0.06, vx: 0, vz: 0, vy: 0,
+      coals.current[base + k] = { g, look: stickLook(), x: start.x + (Math.random() - 0.5) * 0.06, y: start.y, z: start.z + (Math.random() - 0.5) * 0.06, vx: 0, vz: 0, vy: 0,
         rx: Math.random() * 3, rz: Math.random() * 3, ry: Math.random() * 6, sx: (Math.random() - 0.5) * 14 * (1 + 1.5 * force), sz: (Math.random() - 0.5) * 14 * (1 + 1.5 * force), force,
         settled: false, top: rest.y, delay: k * 0.11 + Math.random() * 0.05, heat: 0, bounced: false, age: 0, gone: false, dying: false, dyT: 0,
         tx, tz, yaw, slope: rest.slope, lx: spot.from.x, lz: spot.from.z, ly, qEnd: new THREE.Quaternion(), ...stickSize(size), slot: spot.slot }
@@ -1108,7 +1094,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (the flight to each one's place: about two thirds of a second)
     for (let k = 0; k < placed; k++) {
       // (thrown harder, it gets there sooner, flatter and faster)
-      const c = coals.current[base + k], T = (0.5 + Math.random() * 0.25) * (1 - 0.55 * force)
+      // (and none before the one it's to lie on)
+      const c = coals.current[base + k], T = (0.55 + Math.random() * 0.06) * (1 - 0.55 * force)
       c.vx = (c.lx - c.x) / T
       c.vz = (c.lz - c.z) / T
       c.vy = (c.ly - c.y + 0.5 * 9.8 * T * T) / T
@@ -1121,7 +1108,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     COAL_BRIDGE.place = () => (fire && fire.current >= 1 - 1e-6 ? 0 : dropCoals(undefined, Math.min(SUPPLIES.coal(), coalPortion())))
     return () => { COAL_BRIDGE.place = null }
   })
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dropCoals: dropCoals, __fire: fire, __coals: coals, __pieces: pieces })
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dropCoals: dropCoals, __fire: fire, __coals: coals, __crumbs: crumbs, __pieces: pieces })
   const [shards, setShards] = useState<{ id: number; x: number; y: number; z: number; s: number; r: number; t: number }[]>([])
   /** the kitchen's floor, where a dish let go off the table lands (the scene's y) */
   const FLOOR_Y = GRILL_OFFSET.y - KITCHEN_DROP
@@ -1337,6 +1324,25 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const ownerOf = (p: Piece) => guests.current.find((g) => (g.state === 'waiting' || g.state === 'eating') &&
     g.orders.filter((o) => o === p.id).length > g.ate.filter((a) => a === p.id).length
       + pieces.current.filter((q) => q !== p && q.guest === g.id && q.id === p.id && !q.eaten && !(q.eat > 0)).length)
+  /** (item 1837) when a skewer waiting for the fire was ordered, the game's minutes from day 0 (put down as it's brought out: `present`, below) */
+  const askedAt = (p: Piece) => p.node.userData.asked as number | undefined
+  /** (item 1837) how many of each food those still here are owed, over what's been cooked for them; and how many of each are on the fire, nobody's yet */
+  const stillOwed = () => {
+    const owed: Record<string, number> = {}, here = new Set<number>()
+    for (const g of guests.current) {
+      if (g.state !== 'waiting' && g.state !== 'eating') continue
+      here.add(g.id)
+      for (const id of g.orders) owed[id] = (owed[id] ?? 0) + 1
+      for (const id of g.ate) owed[id] = (owed[id] ?? 0) - 1
+    }
+    for (const p of pieces.current) if (p.guest !== undefined && here.has(p.guest) && !p.eaten && !(p.eat > 0)) owed[p.id] = (owed[p.id] ?? 0) - 1
+    return owed
+  }
+  const onFireNow = () => {
+    const n: Record<string, number> = {}
+    for (const p of pieces.current) if (present(p) && !p.staged && !p.fetching && !p.collected && !p.eaten && p.trash < 0) n[p.id] = (n[p.id] ?? 0) + 1
+    return n
+  }
   const destination = (p: Piece) => (space === 'open' && (p.container === 'bar' || (!p.collected && ownerOf(p))) ? 'bar' : inBowl(p) ? 'bowl' : inBasket(p) ? 'basket' : onDish(p) ? 'dish' : 'plate')
 
   /** take this container out of its stack (or what's on it off it), set down clear of the rest */
@@ -1444,7 +1450,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // when the shop's shut, by him. The tongs went by themselves for the server: from where the floor's server stands they're 0.72 off, from
     // the nearest the third cook can stand 0.8, the hand off the arm (item 1133's fourteenth batch, this item's first try). Only a plate
     // whose server's waited TONG_WAIT_MS with him not come to it, or him away from the fire, has the tongs lift it, by themselves as before)
-    const ownerHere = now - OWNER_GRILL.seenAt < 1000
+    const ownerHere = seenLately(OWNER_GRILL.seenAt)
     for (let k = 0; k < READY_SLOTS; k++) { const sl = PLATING.slots[k]; if (sl?.tongs && !TONG_WAITED.has(sl)) TONG_WAITED.set(sl, now) }
     if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && T.phase === 'rest') {
       let pick: { q: Piece; k: number } | null = null, pickWaited = false
@@ -2020,6 +2026,30 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       mat.needsUpdate = true
     }
   }
+  /** (item 1837) burnt and in the bin, and someone here still waiting for it: another made (game/kitchen/cookAgain), the same dish, in its old
+   * place in line (`redo`, below, as it's put out). 「丟掉重烤」 was only ever said: they waited for one that never came, a takeaway's order never
+   * done, the staff gone home on it. Nothing left to make it of: it's off what they ordered, what they paid for it given back (one to take
+   * away with nothing else in it given up in the round below, as one sat in with nothing else) */
+  const makeAgain = (p: Piece) => {
+    const coming: Record<string, number> = {}
+    for (const q of pieces.current) if (q !== p && q.id === p.id && present(q) && !q.eaten && q.trash < 0 && !q.stickOnly && (!q.collected || q.keepWarm)) coming[q.id] = (coming[q.id] ?? 0) + 1
+    if (!cookAgain(p.id, stillOwed(), coming)) return
+    const redo = { want: p.want, at: p.stagedAt }, name = nameOfP(p)
+    if (SUPPLIES.again(p.id, p.want?.dabs ?? [])) {
+      revive(p)
+      p.node.userData.redo = redo
+      return
+    }
+    const g = ownerOf(p)
+    if (!g) return
+    onWalkOut?.([p.id], g.id, 'burnt')
+    g.orders = without(g.orders, p.id)
+    const o = g.takeout && TAKEOUT.orders.find((x) => x.id === g.id)
+    if (o) o.items = Math.max(0, o.items - 1)
+    else if (g.ate.length && g.ate.length >= g.orders.length) g.state = 'done'
+    onSay?.('chef', L().burntNone(name))
+    report()
+  }
   const load = (snap: Snap | undefined) => {
     for (const p of pieces.current) {
       const r = snap?.pieces.get(p.key)
@@ -2081,6 +2111,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (space === 'open') setBones([])
     // (shut: the customers are gone, and what they'd ordered with them)
     if (space === 'closed') {
+      // (item 1837: nor kept what a takeaway came to that was never made, the shop shut on it (made, they've had it: GuestBar3D))
+      for (const g of guests.current) {
+        if (!g.takeout || g.state !== 'waiting') continue
+        const o = TAKEOUT.orders.find((x) => x.id === g.id)
+        if (o && !o.ready && !o.taken && !o.handed) { onWalkOut?.([...g.orders], g.id, 'takeout'); phoneMark(g.id, { state: 'late' }) }
+      }
+      SHOP.owed = 0
       guests.current = []
       wants.current = []
       onGuests?.([])
@@ -2327,7 +2364,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if ((p.ringSlot === undefined || taken.has(p.ringSlot)) && freeRingSlot(taken) === null) return
       }
       if (!putOnFire(p)) return
-      if (now - OWNER_GRILL.seenAt < 1000) ownerCarry(p, 'toFire')
+      if (seenLately(OWNER_GRILL.seenAt)) ownerCarry(p, 'toFire')
       G.step = 'salt'; G.at = now
       return
     }
@@ -2375,7 +2412,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       collect(p)
       if (!p.collected) return
       if (G.offAt > 1.6) S.say = 'slip'
-      if (now - OWNER_GRILL.seenAt < 1000 && !inBasket(p) && !!p.container) ownerCarry(p, 'toPlate')
+      if (seenLately(OWNER_GRILL.seenAt) && !inBasket(p) && !!p.container) ownerCarry(p, 'toPlate')
       G.step = 'eat'; G.at = now
       return
     }
@@ -2400,8 +2437,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const T = CHEF_TRIP
     // (the second cook walking the orders to the board, the owner at the fire carrying them on and off it, each at his own; the owner one
     // thing at a time in his hands (with nobody walking (shut, a phone) pieces go across by themselves, as they did))
-    const chefLive = performance.now() - T.seenAt < 1000
-    const handLive = performance.now() - OWNER_GRILL.seenAt < 1000
+    const chefLive = seenLately(T.seenAt)
+    const handLive = seenLately(OWNER_GRILL.seenAt)
     // (asked each time: a piece taken up just now makes him busy for what comes after in the same step)
     const busy = () => handLive && CHEF_CARRY.key !== null
     const carry = (p: Piece, kind: 'toFire' | 'toPlate') => {
@@ -2447,10 +2484,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       return
     }
+    // (raked over by the third cook (item 108), once each time he's at it: the ash goes and the coals are pushed in while his irons are still at
+    // work (item 1835: when he'd done, they moved with nobody at them), or when he's done if that wasn't seen)
+    const now = performance.now(), left = (IRONS.until - now) / 1000
+    if (now - raked.current > IRONS_S * 1000 && (FIRE_TEND.done === 'tidy' || (FIRE_TEND.want === 'tidy' && !IRONS.ask && left > 0 && left < RAKED_AT))) tidyFire()
     if (FIRE_TEND.done === 'tidy') {
-      // (raked over by the third cook (item 108))
       FIRE_TEND.done = null; FIRE_TEND.want = null
-      tidyFire()
       return
     }
     if (FIRE_TEND.done === 'water') {
@@ -2497,7 +2536,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       } else {
         // (no one to send, or the one sent off on something long (the rice, the plates) with the fire nearly out: the owner tosses a handful
         // in himself from where he stands at it (item 203: they flew in from the crate by themselves); away from it, it waits for him)
-        const ownerThere = space !== 'open' || performance.now() - OWNER_GRILL.seenAt < 1000
+        const ownerThere = space !== 'open' || seenLately(OWNER_GRILL.seenAt)
         if (!ownerThere) return
         if (FIRE_TEND.want === 'coal') FIRE_TEND.want = null
         // (out of the crate, as it's thrown from it (item 199: thrown from the crate, the sticks came off the sack's count and the crate never
@@ -2688,15 +2727,36 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       wrapped.unwrapped = true
       return
     }
+    // (item 1836: nothing put on the fire till he's switched the hood over it on, as the shop opens (staff/Boss, game/kitchen/hoodDuty))
+    if (HOOD_DUTY.wait) return
     // (the sous chef puts things on; with no sous chef, the second chef does it too)
-    const next = hasSous || hasChef ? live.filter((p) => p.staged && !p.fetching && !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || p.skewerAt !== undefined))
-      .sort((a, b) => a.stagedAt - b.stagedAt)[0] : undefined
+    const board = hasSous || hasChef ? live.filter((p) => p.staged && !p.fetching).sort((a, b) => a.stagedAt - b.stagedAt) : []
+    // (item 1837: closing up, only what someone's still waiting for (game/guests/lastOrders' wantedOf): what those who've gone had ordered kept the fire till
+    // after the staff had set off for home, and the takeaway's lay on the board behind it)
+    const wanted = space === 'open' && SHOP.closing ? wantedOf(board, stillOwed(), onFireNow()) : board
+    const next = wanted.find((p) => !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || rodIn(p, performance.now())))
     // (item 1383: nothing more put on while his fire's held for his round out to the stone lantern: let clear for him to go, and with him
     // out there (guestbar/lanternRound.tsx): what's on the board waits till he's back)
     if (next && !busy() && !STONE_CANDLE.holdFire && putOnFire(next)) {
+      // (item 1837: how long it took to get to it: the kitchen's pace tonight, what a takeaway asked for is reckoned by)
+      const on = minutesNow()
+      TAKEOUT_NIGHT.gaps = [...TAKEOUT_NIGHT.gaps.slice(1 - EACH_OF), gapOf(on, TAKEOUT_NIGHT.on, askedAt(next) ?? on)]
+      TAKEOUT_NIGHT.on = on
       // (in his hands from the board to its place in the fire)
       if (handLive) carry(next, 'toFire')
       say(L().onFire(nameOfP(next)))
+      return
+    }
+    // (item 1837: and what's over cleared off the board, one a round, its skewer with the used ones: the staff's supper, as what's been cooked for
+    // nobody at closing is, said once it's all cleared)
+    const over = wanted.length < board.length ? board.filter((p) => !wanted.includes(p)) : []
+    if (over.length) {
+      const [p] = over
+      if (p.skewerAt !== undefined && p.pullAt === undefined) { p.pullAt = performance.now(); SKEWERS.s = usedSkewer(SKEWERS.s) }
+      p.staged = false
+      p.slot = null
+      p.eaten = true
+      if (over.length === 1) say(L().orphanMeal(nameOfP(p)))
     }
   }
 
@@ -2761,7 +2821,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (smokyQuiet.current > 0 || AIR.smoke < smokySaysAt(g.id) || smokySaid.current.has(g.id)) continue
       smokySaid.current.add(g.id)
       smokyQuiet.current = SMOKY_QUIET
-      onSay?.('guest', L().smoky(g.id), g.id)
+      onSay?.('guest', L().smoky(g.id, AIR.hood), g.id)
     }
     /** what someone (number `id`) orders, `want` dishes at most: off the menu as listed (each charged and its stock taken), a portion kept
      * warm in the bowl or one cleared away made again where there is (the dine-in's and the takeaway's alike) */
@@ -2781,6 +2841,16 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const toClosing = () => (CLOSE_AT - getClock().minute + 1440) % 1440
     /** (item 1403) how many skewers are waiting their turn for the fire, anyone's */
     const queued = () => pieces.current.reduce((n, p) => (p.staged && present(p) && !p.eaten ? n + 1 : n), 0)
+    // (item 1837: the night's takeaways, afresh each night)
+    if (TAKEOUT_NIGHT.day !== SHOP.day) { TAKEOUT_NIGHT.day = SHOP.day; TAKEOUT_NIGHT.gaps = []; TAKEOUT_NIGHT.turned = 0; TAKEOUT_NIGHT.ask = null }
+    /** (item 1837, game/guests/lastOrders) how long each skewer waiting takes to get on the fire as the kitchen goes tonight, the one ordered first of them waited for so far */
+    const eachNow = () => {
+      let first = Infinity
+      for (const p of pieces.current) if (p.staged && present(p) && !p.eaten) first = Math.min(first, askedAt(p) ?? Infinity)
+      return eachMin(TAKEOUT_NIGHT.gaps, first < Infinity ? minutesNow() - Math.max(TAKEOUT_NIGHT.on, first + PREP_MIN) : 0)
+    }
+    /** whether any of a dish's parts goes on the fire: only those wait behind what's lying before it (the stove's, the fryer's and the board's don't, nor the soup) */
+    const onTheFire = (parts: readonly { id: string }[]) => parts.some((pt) => pt.id in roast.times)
     /** (item 1403) a thing on the menu by its name in each language, for the phone's list */
     const named = (id: string): Names => { const it = findItem(DISHES[0], id); return { zh: it?.name ?? nameOf(id), ja: it?.ja ?? it?.name ?? nameOf(id), en: it?.en ?? it?.name ?? nameOf(id) } }
     /** `by` (item 1403): to take away, how it came: on the phone, only what's done and fetched by closing; all but a rider's is paid at the till as it's fetched */
@@ -2789,9 +2859,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const orders: string[] = []
       const said: string[] = []
       // (item 1539: and its ticket's lines, a dish (or a set) a line as it's ordered, in each language, with the foods it's made of)
-      const called: Names[] = [], lines: TicketLine[] = [], mins: number[] = [], ahead = by === 'call' || by === 'app' ? queued() : 0
-      // (passed over for its price (game/orderPick's takesAt, item 210): if that's all they passed over, it was the prices that sent them off)
-      let dear = 0
+      const called: Names[] = [], lines: TicketLine[] = [], mins: number[] = [], ahead = by ? queued() : 0, each = by ? eachNow() : 0
+      let fire = false
+      // (passed over for its price (game/orderPick's takesAt, item 210): if that's all they passed over, it was the prices that sent them off;
+      // item 1837: and as not to be done in time)
+      let dear = 0, late = 0
       // (each dish they want picked among what can still be had (game/orderPick, item 203: two picks at random, two sold out, and they went
       // out with "nothing to be had", one star, the menu still with dishes to be had): one that can't be had now tried once, another picked)
       // (item 1594: each drawn by its pull (data/appeal): the fish the most, the sweet potato and the potato more than an ordinary dish)
@@ -2810,10 +2882,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // those who'd ordered them sat hours); to take away (item 1780) in a pulp clamshell of its own, the egg-drop soup not at all (a
         // takeaway with one was never ready before, 'cooking' 228 shop minutes: its box was packed only with what's grilled))
         if (!sideAllowed(orders, e.parts.map((pt) => pt.id), seated)) return false
-        // (a takeaway in the last half hour: only what can be grilled, packed and handed over by closing (game/takeout's fitsBeforeClose,
-        // item 329), each part's time on the fire as it burns now; the soup's ladled)
-        if (by === 'walk' && LAST_CALL.on && !fitsBeforeClose(cookMin(e.parts), toClosing())) return false
-        if ((by === 'call' || by === 'app') && !fitsByPhone(cookMin(e.parts), toClosing(), ahead)) return false
+        // (to take away, only what can be grilled, packed and in their hands in time, with all they've asked for so far (game/guests/lastOrders'
+        // takesOrder; item 329: in the last half hour, by closing; item 1837: whenever it's asked for, by what's waiting for the fire and how
+        // fast it's got through tonight: taken at 02:15, one was packed at 04:19)), each part's time on the fire as it burns now; the soup's ladled)
+        if (by && !takesOrder([...mins, ...cookMin(e.parts)], toClosing(), fire || onTheFire(e.parts) ? ahead : 0, each, by !== 'walk')) { late++; return false }
         // (a probe's never passed over for its price)
         if (!devNext && Math.random() > takesAt(e.price, fairPrice(e))) { dear++; return false }
         wants.current.push(...e.parts)
@@ -2844,6 +2916,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (by) {
             called.push(name)
             mins.push(...cookMin(e.parts))
+            fire ||= onTheFire(e.parts)
           }
           return true
         }
@@ -2862,7 +2935,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         orders.push(pick)
         said.push(nameOf(pick))
         lines.push({ ...named(pick), ids: [pick] })
-        if (by) { called.push(named(pick)); mins.push(...cookMin([{ id: pick }])) }
+        if (by) { called.push(named(pick)); mins.push(...cookMin([{ id: pick }])); fire ||= onTheFire([{ id: pick }]) }
         return true
       }, Math.random, seated ? boardPicks(id, orders, foodPull, (x, d) => x === d.id) : foodPull)
       // (a bowl of miso soup alongside, as many have (the owner's, 2026-11-11: the soup ordered): charged and taken from the stock as any
@@ -2899,7 +2972,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (theirs till it's poured: out of the stock, still in the bottle (item 199))
         SAKE.unpoured.add(id)
       }
-      return { orders, said, called, lines, told: readyIn(mins, ahead), dear: !orders.length && dear > 0 }
+      return { orders, said, called, lines, told: readyIn(mins, fire ? ahead : 0, each), dear: !orders.length && dear > 0, late: !orders.length && late > 0 }
     }
     // the bench in the genkan (bar.ts's BENCH, the owner's): the first sat waiting called to a stool that's come free (ordering then, as anyone
     // coming in does); one who's waited too long there, or with the shop closing or past its last call, off out of the door again
@@ -3054,7 +3127,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // room to walk them in), nor while closing up
     takeoutClock.current += 0.8
     /** one taken on: waited for, its box to be packed */
-    const toTake = (id: number, orders: string[], more: { rider: boolean; by: OrderBy; told?: number }, oldBox = false) => {
+    const toTake = (id: number, orders: string[], more: { rider: boolean; by: OrderBy; told?: number; due: number }, oldBox = false) => {
       guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat: -1, takeout: true })
       // (its soup in a cup of its own, not in the box: only what's grilled is packed there; item 1780: its dish from the stove, the fryer or
       // the board in a pulp clamshell of its own, made by the third cook and packed at the serving counter (GuestBar3D); item 1783: what's
@@ -3069,10 +3142,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       PHONE.take = null
       // (a rider's order is the platform's: it keeps its cut (bar's RIDERS, item 210))
       if (rider) RIDERS.add(id)
-      const { orders, said, called, lines, told: mins } = placeOrders(id, want, by), told = orders.length ? minutesNow() + mins : 0
-      PHONE.got = { id, by, dishes: called, told, at: performance.now() }
+      const { orders, said, called, lines, told: mins, late } = placeOrders(id, want, by), told = orders.length ? minutesNow() + mins : 0
+      PHONE.got = { id, by, dishes: called, told, at: performance.now(), late }
       if (orders.length) {
-        toTake(id, orders, { rider, by, told })
+        toTake(id, orders, { rider, by, told, due: told })
         // (item 1539: into the kitchen as it's said back on the phone (game/guests/phoneOrders' CALL: heard, then read back), an app's as it's
         // accepted)
         ticketIn(id, by, 0, lines, getClock().minute, by === 'call' ? (CALL.hear + 0.8) * 1000 : 400)
@@ -3081,11 +3154,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         onSay?.('chef', L().phoneOrder(said, rider ? platformOf(id).name : '', hhmm(told)))
       } else {
         RIDERS.delete(id)
-        phoneMark(id, { state: 'soldOut' })
-        onSay?.('chef', L().phoneNone(rider ? platformOf(id).name : ''))
+        // (item 1837: nothing left, or, by the time it's taken, nothing that can be made by closing)
+        phoneMark(id, { state: late ? 'late' : 'soldOut' })
+        onSay?.('chef', (late ? L().phoneTooLate : L().phoneNone)(rider ? platformOf(id).name : ''))
       }
     }
-    if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) < TAKEOUT_MAX &&
+    // (item 1837: one come in too late for one, told so at the till, counted till they're out again: no more than two stood in the genkan)
+    if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) + (TAKEOUT_NIGHT.ask ? 1 : 0) < TAKEOUT_MAX &&
       // (item 1707: more of them while a thunderstorm's on, those kept in by it ringing or on the apps)
       (takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)
         || (import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0 && takeoutClock.current > 3))) {
@@ -3093,8 +3168,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (through an app, rung in or walked in for; nothing on the menu done and fetched by closing any more, they walk in)
       // (nor with the phone's orders paused on its list (ui/panels/PhoneOrders))
       // (item 1686: on a typhoon's day none through the apps, their riders kept off the road: rung in instead)
-      const ahead = queued(), dev = import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0
-      const by = !dev && !phonePaused() && (!entries || entries.some((e) => fitsByPhone(cookMin(e.parts), toClosing(), ahead))) ? typhoonPhone(weatherOf(businessDay(getClock().day, getClock().minute)).sky, orderBy(Math.random())) : 'walk', rider = by === 'app'
+      const ahead = queued(), each = eachNow(), dev = import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0
+      const by = !dev && !phonePaused() && (!entries || entries.some((e) => takesOrder(cookMin(e.parts), toClosing(), onTheFire(e.parts) ? ahead : 0, each, true))) ? typhoonPhone(weatherOf(businessDay(getClock().day, getClock().minute)).sky, orderBy(Math.random())) : 'walk', rider = by === 'app'
       // (a rider the next number that'd take the work (data/guests' canRide): a yukata lady came for a delivery, helmet and box on her back)
       let id = guestSeq.current + 1
       // (one who comes for it themselves, one who'd be about then (item 377: no child at the till at three in the morning))
@@ -3107,11 +3182,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         PHONE.ring = { id, by, want, t: 0 }
         phoneRung(id, by, minutesNow())
       } else {
-        const { orders, said, lines } = placeOrders(id, want, by)
+        const { orders, said, lines, told, late } = placeOrders(id, want, by)
+        // (item 1837: come too late for anything to be done in time: in all the same, told so at the till and off again (GuestBar3D), the first
+        // ones of the night, with nobody waiting there; after them word's got round)
+        if (late && !TAKEOUT.orders.length && !TAKEOUT_NIGHT.ask && TAKEOUT_NIGHT.turned < TURNED_MOST) {
+          TAKEOUT_NIGHT.turned++
+          TAKEOUT_NIGHT.ask = { id, rider: false, by, items: 0, packed: 0, ready: false, taken: false, handed: false, gone: false, over: true }
+        }
         if (orders.length) {
           const oldBox = dev && TAKEOUT_NEXT_DEV.cedar
           if (dev) Object.assign(TAKEOUT_NEXT_DEV, { dishes: [], sets: false, cedar: false })
-          toTake(id, orders, { rider, by }, oldBox)
+          toTake(id, orders, { rider, by, due: minutesNow() + told }, oldBox)
           // (item 1539: its ticket made ready, sent to the kitchen's printer as the one at the till answers them (GuestBar3D); they held
           // at the door, a while on all the same)
           ticketDraft(id, 'walk', 0, lines, getClock().minute, performance.now() + WALK_SEND_MS)
@@ -3159,6 +3240,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
     }
     for (const o of TAKEOUT.orders) if (o.gone) RIDERS.delete(o.id)
+    // (item 1837: how many are taken and not in their customer's hands yet: the staff don't go home on them (App's autoPilot))
+    SHOP.owed = 0
+    for (const o of TAKEOUT.orders) if (!o.gone && !o.handed) SHOP.owed++
     // (item 1403: and how each on the phone's list stands)
     for (const x of phoneList()) if (x.state === 'cooking' || x.state === 'ready') phoneMark(x.id, { state: stateAs(x.state, TAKEOUT.orders.find((o) => o.id === x.id)) })
     TAKEOUT.orders = TAKEOUT.orders.filter((o) => !o.gone)
@@ -3227,7 +3311,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (item 1800: the time their eyes were on the TV counts half)
       const felt = feltWait(now - g.since, tvEased(g.id))
       FUMING.set(g.id, g.lastAte === undefined ? Math.min(1, felt / limit) : 0)
-      if (g.lastAte === undefined && felt > limit) {
+      // (item 1837: nor kept with nothing left of what they'd ordered, the last of it burnt)
+      if (g.lastAte === undefined && (felt > limit || !g.orders.length)) {
         g.state = 'angry'
         if (mood === 'dark') gripe(g.id, 'dark')
         const owed = [...g.orders]
@@ -3239,15 +3324,19 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     // (and a takeaway or a delivery waited for as long as one sat in waits for their first, then given up: off without it, given back what
     // they paid, a word left (item 203: they stood in the genkan all night for a box that never came))
+    // (item 1837: and one the shop can't get done in time after closing (game/guests/lastOrders' lateFate) given up by the shop: told sorry at the
+    // till (GuestBar3D), given back what it came to, and let go; the staff went home on it, its money still in the books)
     for (const g of guests.current) {
-      if (!g.takeout || g.state !== 'waiting' || now - g.since <= PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * musicBuffs(MUSIC.on).patience * RATING_FLOW.patience) continue
-      const o = TAKEOUT.orders.find((x) => x.id === g.id)
+      if (!g.takeout || g.state !== 'waiting') continue
+      const o = TAKEOUT.orders.find((x) => x.id === g.id), sorry = !!o && (nothingLeft(g.orders) || lateFate(o, SHOP.late, minutesNow()) === 'sorry')
+      if (!sorry && now - g.since <= PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * musicBuffs(MUSIC.on).patience * RATING_FLOW.patience) continue
       if (o?.taken) continue
       g.state = 'angry'
       g.cleared = true
-      if (o) o.gone = true
+      if (o) { o.gone = true; o.sorry = sorry }
       onWalkOut?.([...g.orders], g.id, 'takeout')
-      onSay?.('guest', L().angry(g.id), g.id)
+      if (!sorry) onSay?.('guest', L().angry(g.id), g.id)
+      else { phoneMark(g.id, { state: 'late' }); onSay?.('chef', L().takeoutGivenUp(o!.by === 'app' ? platformOf(g.id).name : '')) }
       onVisit?.({ id: g.id, taste: null, waited: now - g.since, walkedOut: true, gripes: ['wait'] })
       report()
     }
@@ -4528,16 +4617,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   useFrame(({ clock: clk, camera: frameCam }, delta) => {
     const clock = clk.elapsedTime
     const cdt = Math.min(delta, 0.05)
+    SEEN.ms += seenStep(delta * 1000)
     // (as many of the newest sticks kept burning as the fire's level has on the bed (item 199: the gauge at 94% over a bed gone to grey ash,
-    // each stick ashing on its own five minutes while the gauge took ninety to fall): the rest go to ash as ever)
+    // each stick ashing on its own five minutes while the gauge took ninety to fall); since item 1835 not the newest but the thick ones in the
+    // middle: the stubs and the outer ones go to ash first)
     {
-      let keep = fire ? glowingFor(fire.current) : COAL_MAX
-      for (let i = coals.current.length - 1; i >= 0; i--) {
-        const c = coals.current[i]
-        if (!c || c.gone || c.dying) continue
-        c.held = keep > 0
-        if (keep > 0) keep--
-      }
+      const on = burningNow.current
+      on.length = 0
+      for (const c of coals.current) if (c && !c.gone && !c.dying) on.push(c)
+      keepBurning(on, fire ? glowingFor(fire.current) : COAL_MAX, COAL_HOLD_S)
     }
     const coalList = coals.current
     for (let ci = 0; ci < coalList.length; ci++) {
@@ -4553,12 +4641,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // greys over with ash and lies there pale until it's pushed out; pushed out by new ones, it crumbles to a puff of ash, fading away in a second and a half)
         const burnt = c.dying ? (c.dyT += delta) / 1.5 : Math.min(1, c.age / COAL_LAST_S)
         if (c.dying) {
-          if (c.dyT <= delta) {
-            c.mat.transparent = true
-            burst(c.x, c.y, c.z)
-          }
-          // (its ink fading with it: the same instance's alpha, coalLayer)
-          c.mat.opacity = Math.max(0, 1 - burnt)
+          if (c.dyT <= delta) burst(c.x, c.y, c.z)
+          // (crumbled away before what lay on it comes down; its ink fading with it: the same instance's, coalLayer)
+          const slim = 0.94 - 0.6 * Math.min(1, c.dyT / CLEARED_S)
+          c.g.scale.set(slim, 1, slim)
+          c.look.left = Math.max(0, 1 - burnt)
         } else {
           const slim = 1 - 0.1 * burnt * burnt
           c.g.scale.set(slim, 1, slim)
@@ -4568,25 +4655,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (!c.dying && c.age / COAL_LAST_S >= 0.95) { breakStick(c); continue }
         // (item 1562: faster under the kitchen's torch's flame, by where it lies on the bed (this frame's: the coals' own))
         c.heat = Math.min(1, c.heat + (delta * GAME_SPEED.value / COAL_KINDLE_S) * torchKindle(c.x, c.z))
-        // (the last third of its life: the glow dies back and the ash coat takes over)
-        const ashed = Math.max(0, Math.min(1, (Math.min(1, c.age / COAL_LAST_S) - 0.72) / 0.28))
-        const h = c.heat * (1 - ashed * ashed * (3 - 2 * ashed)) * (c.dying ? Math.max(0, 1 - burnt) : 1)
-        // (charcoal-dark under the fire's light, only its cracks glowing; greying with ash at the end)
-        c.mat.color.copy(COAL_GREY).lerp(ASH_TINT, ashed).multiplyScalar(1 + 2.2 * ashed ** 1.5)
-        const flick = 0.9 + 0.1 * Math.sin(clock * 9 + c.top * 90) * Math.sin(clock * 4.3 + c.rx)
-        // (only the fractures light up (the emissive map): an orange that goes yellower and brighter as the stick kindles, a dull red while it's still catching)
-        c.mat.emissive.setRGB(1, 0.32 + 0.4 * h ** 1.6, 0.06 + 0.2 * h ** 3)
-        c.mat.emissiveIntensity = 0.8 * h ** 1.3 * flick
+        // (item 1835: how that looks, each bit of it by where it lies in the fire, is coalLayer's: black, catching from its head in, red-hot under
+        // a film of ash, the last third of its life the ash taking over as the glow dies back)
+        c.look.lit = c.heat
+        c.look.spent = Math.max(c.age / COAL_LAST_S, c.dying ? 0.72 + 0.5 * burnt : 0)
       }
       if (c.settled) {
-        // (what lay on it comes down as sticks beneath burn away; it eases to its pose)
-        // (and slides down the heap to where it lies, if it landed where the ground fell away)
-        if (Math.abs(c.y - c.top) > 0.0005 || Math.abs(c.x - c.tx) > 0.0005 || Math.abs(c.z - c.tz) > 0.0005) {
-          const k = Math.min(1, delta * 6), sl = Math.min(1, delta * 3)
-          c.x += (c.tx - c.x) * sl; c.z += (c.tz - c.z) * sl; c.y += (c.top - c.y) * k
-          c.g.position.set(c.x, c.y, c.z)
+        // (what lay on it comes down as sticks beneath burn away: it gives, slowly at first, then goes, and stops where it lies now)
+        if (c.slip) {
+          if (slipOn(c.g, c.slip, delta, c.tx, c.top, c.tz, c.qEnd)) { if (c.slip.way) coalClink(0.3); c.slip = undefined }
+          c.x = c.g.position.x; c.y = c.g.position.y; c.z = c.g.position.z
         }
-        if (c.g.quaternion.angleTo(c.qEnd) > 0.002) c.g.quaternion.slerp(c.qEnd, Math.min(1, delta * 8))
         // (jolted by one landing hard beside it: a little hop, falling back with a smaller bounce or two)
         if (c.hopV || c.hopY) {
           c.hopV = (c.hopV ?? 0) - 9.8 * cdt
@@ -4624,35 +4703,34 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         }
         c.bounced = true
         if (c.vy < -0.9) { c.vy = -c.vy * (0.3 + 0.3 * f); c.vx *= 0.35 + 0.3 * f; c.vz *= 0.35 + 0.3 * f }
-        else { c.vy = 0; c.x = c.lx; c.z = c.lz; c.vx = 0; c.vz = 0; c.settled = true }
+        else { c.vy = 0; c.vx = 0; c.vz = 0; c.settled = true }
       }
       c.g.position.set(c.x, c.y, c.z)
+      // (come to rest: the last of the way to where it lies)
+      if (c.settled) slipTo(c, 0.14 + 1.6 * Math.hypot(c.x - c.tx, c.y - c.top, c.z - c.tz))
     }
-    // (the broken pieces: falling to rest, a faint red in them dying out (it's burnt nearly through), then lying grey until they fade)
+    // (the broken pieces: falling to rest, red where they broke and dying out (it's burnt nearly through), then lying grey until they fade)
     const crumbList = crumbs.current
     let crumbOld = false
     for (let ki = 0; ki < crumbList.length; ki++) {
-      const k = crumbList[ki]
-      if (!k.m) continue
+      const k = crumbList[ki], l = k.lay
       k.age += delta * GAME_SPEED.value
-      if (k.y > k.ty || k.vy > 0) {
-        k.vy -= 9.8 * cdt
-        k.y += k.vy * cdt
-        if (k.y <= k.ty) { k.y = k.ty; k.vy = k.vy < -0.6 ? -k.vy * 0.2 : 0 }
-        k.m.position.y = k.y
-      }
-      const glowLeft = Math.max(0, 1 - k.age / 12)
-      k.mat.emissive.setRGB(0.9, 0.22, 0.05)
-      k.mat.emissiveIntensity = 0.35 * glowLeft * (0.85 + 0.15 * Math.sin(clock * 3 + k.id))
-      if (k.age > 40) {
-        k.mat.transparent = true
-        k.mat.opacity = Math.max(0, 1 - (k.age - 40) / 3)
-      }
+      // (burning away where it lies: smaller, its underside where it was)
+      const left = 1 - 0.28 * Math.min(1, k.age / CRUMB_FADES), at = l.y - CHUNK_R * (1 - left)
+      k.m.scale.setScalar(left)
+      if (!k.slip) k.m.position.y = at
+      else if (slipOn(k.m, k.slip, delta, l.x, at, l.z, k.qEnd, true)) k.slip = undefined
+      k.look.spent = CRUMB_SPENT + (1 - CRUMB_SPENT) * Math.min(1, k.age / 14)
+      if (k.age > CRUMB_FADES) k.look.left = Math.max(0, 1 - (k.age - CRUMB_FADES) / (CRUMB_GONE - CRUMB_FADES))
+      if (k.age > CRUMB_GONE) crumbOld = true
     }
-    for (let ki = 0; ki < crumbs.current.length && !crumbOld; ki++) if (crumbs.current[ki].age > 43) crumbOld = true
-    if (crumbOld) crumbs.current = crumbs.current.filter((k) => k.age <= 43)
-    // (the sticks and the crumbs drawn as they now are)
-    coalDraw.draw(coals.current, crumbs.current)
+    if (crumbOld) {
+      crumbs.current = crumbList.filter((k) => k.age <= CRUMB_GONE)
+      restBits(lyingNow())
+    }
+    // (the sticks and the crumbs drawn as they now are, brighter while the fan's on them)
+    const blownAt = performance.now()
+    coalDraw.draw(coals.current, crumbs.current, delta, blownAt < OWNER_GRILL.fanUntil || blownAt - fanned.current.last < 600)
     // (sparks and ash from the landings: thrown up, falling back, fading out)
     {
       const sp = sparkPts.current
@@ -4958,15 +5036,20 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const T = CHEF_TRIP
     // (not as the shop's closing, the staff going home: what's taken out of the freezer then would wait for a second cook who never comes for it,
     // and never show (item 124, the owner's, 2026-11-15: "I clicked the fish and it didn't come onto the board"); out on the board at once)
-    const fetchLive = space === 'open' && bar && !SHOP.leaving && !SHOP.closing && performance.now() - T.seenAt < 1000
+    const fetchLive = space === 'open' && bar && !SHOP.leaving && !SHOP.closing && seenLately(T.seenAt)
     if (T.phase === 'prepping' && T.keys.length) {
       for (const p of pieces.current) if (p.fetching && T.keys.includes(p.key)) {
         p.fetching = false
         p.fresh = false
         p.node.userData.shrink = undefined
-        p.prepUntil = performance.now() + Math.max(0, prepOf(T.store) - T.t) * 1000
+        p.prepUntil = Infinity
       }
       T.keys = []
+    }
+    // (item 1825: what he's at has its rod in the last of his preparing it, by his own time, as he works; by the wall's clock from when he
+    // began, at double speed he'd done and was off for the next when the rod went in)
+    if (!fetchLive || T.phase !== 'prepping' || rodDue(T.t, prepOf(T.store))) for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
+      if (all[pi].prepUntil === Infinity) all[pi].prepUntil = performance.now() + Math.min(prepOf(T.store), PUSH_S) * 1000
     }
     // (item 1212: no one to fetch it, out on the board at once; the freezer's lid no longer springs up by itself for it, no one at it)
     if (!fetchLive) for (let pi = 0, all = pieces.current; pi < all.length; pi++) { const p = all[pi]; if (p.fetching) { p.fetching = false; p.fresh = true; p.node.userData.shrink = undefined } }
@@ -5004,18 +5087,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (!p.sticks.length) continue
         const here = present(p) && p.trash < 0 && !p.eaten
         // (researching, what's on the board is skewered by hand: a clean skewer dragged from the holder onto it (the owner's))
-        // (nor in the frame it's taken out, before it's set on the board: it was skewered then, on its way there)
-        if (here && p.skewerAt === undefined && !p.fetching && !(space !== 'open' && (p.staged || !p.wasPresent))) {
-          const ready = !p.staged || p.prepUntil === undefined || now >= p.prepUntil - 600
-          if (ready) {
-            let t = takeSkewer(SKEWERS.s)
-            // (the shop shut, the owner on his own: he washes the used ones himself when the holder's empty)
-            if (!t && space !== 'open' && SKEWERS.s.dirty + SKEWERS.s.carrying > 0) { SKEWERS.s = washAll(SKEWERS.s); t = takeSkewer(SKEWERS.s) }
-            if (t) { SKEWERS.s = t; p.skewerAt = now; pierceSound(); CHEF_TRIP.pierceAt = now }
-            else {
-              p.prepUntil = Math.max(p.prepUntil ?? 0, now + 800)
-              if (now - noSkewerSaid.current > 15000) { noSkewerSaid.current = now; chefSay(L().noSkewer) }
-            }
+        if (here && toPierce(p, now, space !== 'open')) {
+          let t = takeSkewer(SKEWERS.s)
+          // (the shop shut, the owner on his own: he washes the used ones himself when the holder's empty)
+          if (!t && space !== 'open' && SKEWERS.s.dirty + SKEWERS.s.carrying > 0) { SKEWERS.s = washAll(SKEWERS.s); t = takeSkewer(SKEWERS.s) }
+          if (t) { SKEWERS.s = t; p.skewerAt = now; pierceSound(); CHEF_TRIP.pierceAt = now }
+          else {
+            p.prepUntil = Math.max(p.prepUntil ?? 0, now + 800)
+            if (now - noSkewerSaid.current > 15000) { noSkewerSaid.current = now; chefSay(L().noSkewer) }
           }
         }
         // (researching too: what's tasted is in the bowl without its skewer (the owner's: no skewer in a bowl or on a plate; one was left
@@ -5032,8 +5111,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (rod?.parent && PULLED.length < 8) PULLED.push({ from: rod.parent.localToWorld((rod.userData.rodHome as THREE.Vector3).clone().addScaledVector(rod.userData.rodOut as THREE.Vector3, rod.scale.x * PULL_OUT)), at: now + PULL_MS })
         }
         if (here && p.skewerAt !== undefined && p.pullAt === undefined) inUse++
-        // (the rod: in as it's pushed, out as it's pulled; none before or after)
-        const grow = p.skewerAt === undefined ? 0 : p.pullAt !== undefined ? 1 - Math.min(1, (now - p.pullAt) / 450) : Math.min(1, (now - p.skewerAt) / 600)
         // (every rod the one standard size (the owner's, 2026-11-11: some long and thick, a week of it): its shape is made for the piece at its
         // home size; however much larger than that the piece is drawn in the world now (its own size, popping in or served, and everything it's
         // in), the rod's taken back by as much: never larger than standard. Smaller (popping in, shrunk away) it goes with the piece, as it did.
@@ -5042,21 +5119,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const hs = p.node.userData.home?.s as THREE.Vector3 | undefined
         // (read from its world matrix as last drawn: getWorldScale would work the whole chain above it out again, for every piece, every frame)
         const wk = hs && hs.x > 0 ? ROD_WS.setFromMatrixScale(p.node.matrixWorld).x / hs.x : 1
-        const keep = wk > 1.0 ? 1 / wk : 1
-        for (const m of p.sticks) {
-          const home = m.userData.rodHome as THREE.Vector3 | undefined
-          if (p.pullAt !== undefined && !p.stickOnly && home) {
-            // (pulled: drawn out along itself by its loop, quicker as it comes, its whole length and a little more, then gone to the bucket)
-            const t = Math.min(1, (now - p.pullAt) / PULL_MS)
-            m.visible = t < 1
-            m.scale.setScalar(keep)
-            m.position.copy(home).addScaledVector(m.userData.rodOut as THREE.Vector3, keep * PULL_OUT * t * t)
-            continue
-          }
-          if (home) m.position.copy(home)
-          m.visible = grow > 0.001 && !p.stickOnly ? true : p.stickOnly && p.pullAt === undefined
-          m.scale.setScalar((p.stickOnly ? 1 : Math.max(0.001, grow)) * keep)
-        }
+        drawRod(p, now, wk)
       }
       SKEWERS.inUse = inUse
       const lost = SKEWER_POOL - skewerTotal(SKEWERS.s, inUse)
@@ -5069,15 +5132,18 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       bindMaterials(p)
       // (item 1669: laid out on its plate once its rod's drawn out of it (or it had none); anywhere else drawn as the model has it)
       stepLay(p, p.container === 'bar' && p.collected && p.flight >= 1 && !p.eaten && p.trash < 0 && !p.stickOnly
-        && (p.pullAt !== undefined ? layNow - p.pullAt >= PULL_MS * 0.6 : p.skewerAt === undefined), dt)
+        && (p.pullAt !== undefined ? rodClear(layNow - p.pullAt) : p.skewerAt === undefined), dt)
       // (its one ink line shown while its food is)
       if (p.ink && p.inkOf) p.ink.visible = p.inkOf[0].visible
       if (present(p) && !p.wasPresent) {
         // just ordered: it's brought out raw on the tray (the base fish, not on the menu, starts on the fire)
         p.wasPresent = true
         p.node.userData.shrink = undefined
-        // (in the open shop: the next one of these ordered, as what dish)
-        if (space === 'open') {
+        // (in the open shop: the next one of these ordered, as what dish; item 1837: one made again, as what the one thrown away was)
+        const redo = p.node.userData.redo as { want: Piece['want']; at: number } | undefined
+        p.node.userData.redo = undefined
+        if (redo) p.want = redo.want
+        else if (space === 'open') {
           const i = wants.current.findIndex((w) => w.id === p.id)
           p.want = i >= 0 ? wants.current.splice(i, 1)[0] : null
         }
@@ -5089,7 +5155,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // one (on the tray it holds none), and it went on the net with it, on top of that one: four mochi on one spot in a rush, rice
           // balls one on another (the owner's, 2026-11-13, "heaped like a mountain"))
           p.netSpot = null
-          p.stagedAt = ++stageSeq.current
+          p.stagedAt = redo ? redo.at : ++stageSeq.current
+          p.node.userData.asked = minutesNow()
           p.tended = false
           p.prepUntil = undefined
           // (in the open shop the chef goes and gets it: it stays where it's kept till he brings it; else it's out on the board at once)
@@ -5182,6 +5249,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         return
       }
       const time = roast.times[p.id]
+      /** (item 1825) still to be fetched, and in the second cook's hands already */
+      let inHand = false
       if (p.trash >= 0) {
         // tossed into the bin: a short arc down into it, and gone
         p.trash = Math.min(1, p.trash + dt / 0.45)
@@ -5198,22 +5267,24 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           setTrashed(trashedRef.current)
           p.slot = null
           p.collected = true
+          const burnt = !p.stickOnly
           p.stickOnly = false
+          if (burnt && space === 'open') makeAgain(p)
         }
       } else if (p.carried) {
         // (held by the pointer, see haul)
       } else if (p.staged && p.fetching) {
-        // (still where it's kept, unseen; then in the chef's hands as he takes it out and carries it back, side by side)
+        // (still where it's kept, unseen (inSight, below); then in the chef's hands as he takes it out and carries it back, side by side)
         const i = T.keys.indexOf(p.key)
         // (item 1212: out of the freezer, from his hand's coming up out of it with it)
-        const held = i >= 0 && (T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
-        if (held && p.node.parent) {
+        inHand = i >= 0 && (T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
+        if (inHand && p.node.parent) {
           const at = p.node.parent.worldToLocal(T.hand.clone()).addScaledVector(STACK_DIR, (i - (T.keys.length - 1) / 2) * 0.07)
           if (p.node.userData.shrink !== undefined) p.node.position.copy(at)
           else p.node.position.lerp(at, Math.min(1, dt * 14))
           p.node.userData.shrink = undefined
           flatQ(p, p.node.quaternion, ON_BOARD)
-        } else p.node.userData.shrink = 0.0001
+        }
       } else if (p.staged && roast.rawDish?.items.includes(p.id) && !inFridge.has(p)) {
         // rice balls wait raw on their own little dish, sitting the way they'll go on the net, three round it
         const k = Math.max(0, onRawDish.indexOf(p))
@@ -5279,13 +5350,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           }
         }
         p.node.quaternion.copy(p.homeQ)
-        // (item 473: turned on its stick, half a second, eased; turned, it stays so)
-        if (p.turnT > 0) {
-          if (p.turnT < 1) p.turnT = Math.min(1, p.turnT + dt / TURN_S)
-          p.node.quaternion.multiply(STICK_TURN.setFromAxisAngle(STICK_AXIS, p.turnT * p.turnT * (3 - 2 * p.turnT) * Math.PI))
-        }
-        p.node.position.x = p.homeP.x
-        p.node.position.z = p.homeP.z
+        // (item 1825: and as high as its place has it, the menu's too: Dish had theirs from where they'd stood when the menu was last gone over)
+        p.node.position.copy(p.homeP)
         if (p.netSpot !== null) {
           p.node.position.x = spots[p.netSpot][0]
           p.node.position.z = spots[p.netSpot][1]
@@ -5300,7 +5366,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           p.node.quaternion.slerpQuaternions(p.fromQ, p.homeQ, e)
           if (p.homeFlight >= 1) p.node.userData.onPlate = false
         }
-        if (!menuIds.has(p.id)) p.node.position.y = p.homeP.y   // the base fish has no pop-in driving y
+        // (item 473: turned on its stick, half a second, eased; turned, it stays so. Item 1825: where it stands, on its own rod)
+        if (p.turnT > 0) {
+          if (p.turnT < 1) p.turnT = Math.min(1, p.turnT + dt / TURN_S)
+          turnOnRod(p, p.turnT * p.turnT * (3 - 2 * p.turnT) * Math.PI)
+        }
       } else {
         if (p.flight >= 1) p.landed += dt
         else p.landed = -1
@@ -5351,7 +5421,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // hands are free, and then he takes it there (it flew over by itself, the owner saw: the head chef takes everything off the fire))
             // (with him away from it (washing up by hand, tasting, a drink), it waits by the fire till he's back (item 203: it went over to the
             // plating place by itself, through the air, nobody at the fire))
-            const owner = performance.now() - OWNER_GRILL.seenAt < 1000
+            const owner = seenLately(OWNER_GRILL.seenAt)
             if (owner && CHEF_CARRY.key === null && plateReady(p)) {
               const C = CHEF_CARRY
               C.key = p.key; C.kind = 'toPlate'; C.phase = 'reach'; C.t = 0
@@ -5648,7 +5718,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (item 1783: in a set bento as big as the room its place there has, p.crowd: serveTo's)
         shrink *= (p.small ? plated : THREE.MathUtils.lerp(1, plated, THREE.MathUtils.smoothstep(flown, 0, 1))) * (p.container === 'takeout' ? TAKEOUT_FOOD * (p.crowd ?? 1) : 1)
       }
-      if (p.eaten || waiting(p) || inFridge.has(p)) shrink = 0.0001
+      if (!inSight(p, inHand, waiting(p) || inFridge.has(p))) shrink = UNSEEN
       const bounce = bounces.current.get(p)
       if (bounce !== undefined) shrink *= 1 + BOUNCE * Math.sin(Math.PI * bounce)
       if (menuIds.has(p.id)) p.node.userData.shrink = shrink
@@ -5713,7 +5783,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       TONGS_AIM.aim = false; TONGS_AIM.holding = false
       const p = C.key ? pieceByKey(pieces.current, C.key) : undefined
       // (item 1562: his hands on the torch (kitchen/torch holds them with TORCH_KEY, no piece's): left to it, not let go of here)
-      if (C.key && C.key !== TORCH_KEY && (!p || !present(p) || p.eaten || p.trash >= 0 || performance.now() - OWNER_GRILL.seenAt > 1000)) {
+      if (C.key && C.key !== TORCH_KEY && (!p || !present(p) || p.eaten || p.trash >= 0 || !seenLately(OWNER_GRILL.seenAt))) {
         // (gone meanwhile, or nobody to carry it: let go, it goes on by itself)
         if (p) p.node.userData.placeK = 0
         C.key = null; C.phase = 'idle'; C.lean = 0; C.hold = false
@@ -5990,7 +6060,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       {/* the takeaway box, while one's being packed (game/takeout) */}
       {space === 'open' && <TakeoutBox at={() => containerAt('takeout')} />}
       {space === 'open' && <SetBoxes at={() => containerAt('takeout')} />}
-      <EmberBed fuel={fuel} />
+      <EmberBed fuel={fuel} root={root} />
       {/* (the sticks on the fire, their ink, and the crumbs they break into: a few instanced meshes, written each frame) */}
       <primitive object={coalDraw.group} />
       {/* (round, both (item 242: squares they were, the ash 5 cm grey tiles): the sparks hot dots, the ash small soft flakes) */}
