@@ -3,6 +3,7 @@ import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, ITADAKI, KANPAI, PAY_GO, PAY_THAN
 import { sayNow } from './staff/talkNow'
 import type { Station } from '@/data/kitchenDishes'
 import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
+import { ServedSteam } from './guestbar/servedSteam'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SKEWER_WASH_S, WASH_LOW, pickUpDirty, putBackClean, washAll, washGoes, washUrgent } from '@/game/kitchen/skewers'
 import { holdOn, stepFrame, stepStop, waitsForStep } from '@/game/guests/genkanStep'
@@ -14975,6 +14976,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {given && <primitive object={side.soakPot} />}
       {/* (the dishes from the stove and the fryer, at the places and on their way (items 461, 469)) */}
       {given && <Suspense fallback={null}><KitchenDishes seat={seatDishes} moving={movingDishes} /></Suspense>}
+      {given && <ServedSteam dishes={seatDishes} soups={seatBowls.soup} />}
       {given && <><primitive object={side.chawan} /><primitive object={side.wan} /><primitive object={side.shamoji} /><primitive object={side.otama} /><primitive object={side.stream} /></>}
       {given && seatSakes.map((k, i) => (
         <group key={i} position={k.at}><Tokkuri /><group position={k.cup}><SakeCup level={0.8} /></group></group>

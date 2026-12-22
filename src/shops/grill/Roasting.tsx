@@ -130,12 +130,13 @@ import { CrewWalk } from './roasting/crewWalk'
 import { CARRY_LIFT, TOP_AT } from './roasting/hearthGuard'
 import { ASH_TIDY, IRONS_S, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
 import { bringArms, heldAt, heldDir, layDown, layFrom, layHands, type HeldBox } from './roasting/inArms'
+import { settleIn } from './roasting/basketRest'
 import { laidArc } from '@/game/kitchen/armful'
 import { EditProxy } from './roasting/barTableware'
 import { NotchStep } from './roasting/notchStep'
 import { BossBedWays, BossFuton, BossSpot } from './roasting/bossBed'
 import { Tray, PinchHand } from './roasting/tray'
-import { DISH_R, DISH_STEP, BASKET_R, BOWL_CURVE, BASKET_SIZE, basketScale, BASKET_STEP, GRAINS, DAB_EVERY, DAB_FIRST, toolAction, RINGS, RING_LIFE, BOUNCE_TIME, BOUNCE, GRAIN_COLORS, DABS, DAB, TOOL_NAMES, LAYER_HEIGHT } from './roasting/tools'
+import { DISH_R, DISH_STEP, BASKET_R, BASKET_SIZE, basketScale, BASKET_STEP, GRAINS, DAB_EVERY, DAB_FIRST, toolAction, RINGS, RING_LIFE, BOUNCE_TIME, BOUNCE, GRAIN_COLORS, DABS, DAB, TOOL_NAMES, LAYER_HEIGHT } from './roasting/tools'
 import { SideDish } from './roasting/sideDish'
 import { BOX_TIER, tierOf, bentoSpot, TakeoutBox, TasteBowl } from './roasting/takeout'
 import { SET_Z, SetBoxes } from './roasting/setBento'
@@ -368,6 +369,19 @@ const tuberR = (p: Piece, scale: THREE.Vector3) => {
   if (!g.boundingBox) g.computeBoundingBox()
   const s = g.boundingBox!.getSize(TUBER_BOX).multiply(scale).toArray().sort((a, b) => a - b)
   return ((s[0] + s[1]) / 4) * 1.05
+}
+/** how far out from its middle, along its own x, a long one's end balls are (settleIn): a sweet potato's a row of balls, a potato near enough one.
+ * By its size as made, once for each */
+const TUBER_LONG = new WeakMap<Piece, number>()
+const tuberLong = (p: Piece) => {
+  let l = TUBER_LONG.get(p)
+  if (l !== undefined) return l
+  const g = p.food[0]?.geometry, r = p.body!.r
+  if (!g?.boundingBox) return 0
+  l = (g.boundingBox.max.x - g.boundingBox.min.x) / 2 * ((p.node.userData.home?.s as THREE.Vector3 | undefined) ?? p.node.scale).x - r
+  if (l < r * 0.25) l = 0
+  TUBER_LONG.set(p, l)
+  return l
 }
 /** the model's own heaps of charcoal, never shown (the bed is the sticks thrown on it) */
 const HEAP_NAMES = ['Charcoal', 'BinchotanHeap']
@@ -4613,88 +4627,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
   })
 
-  /**
-   * The basket's little physics: each potato is a ball under gravity, resting on the bowl (a paraboloid matching
-   * the basket's shape) and pushed apart from its neighbours, so they tumble in, roll down to the middle and heap
-   * up. Rolling turns them; friction and damping let them come to rest.
-   */
+  /** what's been let go in the basket, coming to rest there (settleIn) */
   const settleBasket = (dt: number) => {
     // (not what's being carried off it by the pointer: the settling pulled it back in under the hand)
     const live = pieces.current.filter((p) => p.body?.live && present(p) && !p.eaten && !p.carried)
-    if (!live.length) return
-    const c = basketAt(0)
-    // (its floor and rim at its size: a uniformly sized bowl's floor y = (BOWL_CURVE / k) r²)
-    const k = basketScale(), curve = BOWL_CURVE / k
-    const steps = 4
-    const h = dt / steps
-    const n = new THREE.Vector3()
-    const d = new THREE.Vector3()
-    // (the steps counted by `s`, not `k` (item 1757): item 553's `k`, the basket's size, was shadowed by the step loop's counter, so each
-    // frame's first step had the rim at 0 (every piece thrown through the middle to the other side) and the floor rose 3 cm a step: the
-    // potatoes jumped 7 cm every frame, never at rest)
-    for (let s = 0; s < steps; s++) {
-      for (const p of live) {
-        const b = p.body!
-        const pos = p.node.position
-        b.v.y -= 6 * h
-        pos.addScaledVector(b.v, h)
-        // the bowl: floor rising toward the rim
-        const dx = pos.x - c.x
-        const dz = pos.z - c.z
-        const dist = Math.hypot(dx, dz) || 1e-6
-        const slope = 2 * curve * dist
-        const floor = c.y + 0.03 * k + curve * dist * dist
-        n.set((-slope * dx) / dist, 1, (-slope * dz) / dist).normalize()
-        const depth = floor + b.r / n.y - pos.y
-        if (depth > 0) {
-          pos.addScaledVector(n, depth * n.y)
-          const vn = b.v.dot(n)
-          if (vn < 0) b.v.addScaledVector(n, -vn * 1.25)
-          b.v.multiplyScalar(0.96)
-          // roll along the floor
-          const speed = Math.hypot(b.v.x, b.v.z)
-          if (speed > 1e-4) {
-            d.set(b.v.z, 0, -b.v.x).divideScalar(speed)
-            p.node.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(d, (speed * h) / b.r * 0.6))
-          }
-        }
-        // the rim keeps them in
-        const wall = BASKET_R * k * 0.9 - b.r * 0.6
-        if (dist > wall) {
-          pos.x = c.x + (dx / dist) * wall
-          pos.z = c.z + (dz / dist) * wall
-          const out = (b.v.x * dx + b.v.z * dz) / dist
-          if (out > 0) {
-            b.v.x -= (dx / dist) * out * 1.3
-            b.v.z -= (dz / dist) * out * 1.3
-          }
-        }
-      }
-      // potatoes push each other apart
-      for (let i = 0; i < live.length; i++) {
-        for (let j = i + 1; j < live.length; j++) {
-          const a = live[i]
-          const o = live[j]
-          d.subVectors(a.node.position, o.node.position)
-          const dist = d.length() || 1e-6
-          const min = a.body!.r + o.body!.r
-          if (dist >= min) continue
-          d.divideScalar(dist)
-          const push = (min - dist) / 2
-          a.node.position.addScaledVector(d, push)
-          o.node.position.addScaledVector(d, -push)
-          const rel = a.body!.v.dot(d) - o.body!.v.dot(d)
-          if (rel < 0) {
-            a.body!.v.addScaledVector(d, -rel * 0.6)
-            o.body!.v.addScaledVector(d, rel * 0.6)
-          }
-        }
-      }
-    }
-    for (const p of live) {
-      p.body!.v.multiplyScalar(1 - 0.8 * dt)
-      if (p.body!.v.lengthSq() < 0.0004) p.body!.v.multiplyScalar(0.5)
-    }
+    if (live.length) settleIn(live, basketAt(0), basketScale(), dt, tuberLong)
   }
 
   const anchors = useRef<Record<string, THREE.Group | null>>({})
