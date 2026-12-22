@@ -29,8 +29,11 @@ const white = (() => {
   t.needsUpdate = true
   return t
 })()
+// (item 1833: halves told as halves (0x3800 a half, 0x3c00 one, in half floats): a byte has none, 128 of 255 a hair over it, and every surface was
+// lit as if leaning 0.3 degrees along its picture's own lay: nothing to see on a wall, some levels more or less on a ring's gold facets, each
+// facet its own way)
 const flatNormal = (() => {
-  const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1)
+  const t = new THREE.DataTexture(new Uint16Array([0x3800, 0x3800, 0x3c00, 0x3c00]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType)
   t.matrixAutoUpdate = false
   t.needsUpdate = true
   return t
