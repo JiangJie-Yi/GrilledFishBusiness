@@ -567,7 +567,7 @@ export function ownerAway(by: OwnerJob, on: boolean) {
 }
 /** whether the owner's free for a job: at his place, or on that one already */
 export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by === by
-/** the doors opened, or the day put away: whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
+/** the day put away (the shop shut): whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
  * washing up: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
 export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash') ownerAway(OWNER_OUT.by, false) }
 /** (item 1836) asked every frame by a job with a round of its own (washing up; his rice of an afternoon, item 1580, on the plater's way): its round under way,

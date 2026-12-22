@@ -75,7 +75,7 @@ feature('老闆一次只在一個地方（第 216、1836 項）', () => {
       expect(own.visible).toBe(false)
     })
   })
-  scenario('他在外面點石燈籠、或在水槽洗碗時，開店或打烊了：那一趟照樣走完，爐前不會多一個', ({ then }) => {
+  scenario('他在外面點石燈籠、或在水槽洗碗時打烊了：那一趟照樣走完，爐前不會多一個', ({ then }) => {
     then('點燈籠、洗碗都一樣，走完才回爐前', () => {
       for (const job of ['lantern', 'wash'] as const) {
         const own = atHisFire()
@@ -88,7 +88,7 @@ feature('老闆一次只在一個地方（第 216、1836 項）', () => {
       }
     })
   })
-  scenario('其他的工作（送餐、三廚的事…）開店、打烊那一刻就收掉了：他當場回到爐前，不會整個人不見', ({ then, and }) => {
+  scenario('其他的工作（送餐、三廚的事…）打烊那一刻就收掉了：他當場回到爐前，不會整個人不見', ({ then, and }) => {
     then('一個都不漏', () => {
       for (const job of ['serve', 'plate'] satisfies OwnerJob[]) {
         const own = atHisFire()
