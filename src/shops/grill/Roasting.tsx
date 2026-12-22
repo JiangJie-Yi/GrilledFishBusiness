@@ -112,7 +112,7 @@ import { loadOf } from '@/game/staff/crewMood'
 import { FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
-import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
+import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
 import { tvEased, tvRound } from './roasting/tvRound'
 import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, TAKEOUT_FOOD, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW, PLATE_MIDDLE } from './roasting/barPlaces'
@@ -131,7 +131,7 @@ import { EditProxy } from './roasting/barTableware'
 import { NotchStep } from './roasting/notchStep'
 import { BossBedWays, BossFuton, BossSpot } from './roasting/bossBed'
 import { Tray, PinchHand } from './roasting/tray'
-import { DISH_R, DISH_STEP, BASKET_R, BOWL_CURVE, BASKET_SIZE, basketScale, BASKET_STEP, GRAINS, DAB_EVERY, DAB_FIRST, toolAction, RINGS, RING_LIFE, BOUNCE_TIME, BOUNCE, GRAIN_COLORS, DABS, DAB, TOOL_NAMES, STICK_FOOT_R, STICK_TOP_R, STICK_TOP_Y, LAYER_HEIGHT } from './roasting/tools'
+import { DISH_R, DISH_STEP, BASKET_R, BOWL_CURVE, BASKET_SIZE, basketScale, BASKET_STEP, GRAINS, DAB_EVERY, DAB_FIRST, toolAction, RINGS, RING_LIFE, BOUNCE_TIME, BOUNCE, GRAIN_COLORS, DABS, DAB, TOOL_NAMES, LAYER_HEIGHT } from './roasting/tools'
 import { SideDish } from './roasting/sideDish'
 import { BOX_TIER, tierOf, bentoSpot, TakeoutBox, TasteBowl } from './roasting/takeout'
 import { SET_Z, SetBoxes } from './roasting/setBento'
@@ -198,6 +198,8 @@ const SERVED_BOX = new WeakMap<THREE.Object3D, { box: THREE.Box3; k: THREE.Vecto
  * metres, at its plate's full size) */
 const LIE = [0, 0, 0, 0]
 const LIE_V = new THREE.Vector3()
+/** (flatQ's: the way across, straight down, and the frame laid in) */
+const FLAT_Z = new THREE.Vector3(), FLAT_DOWN = new THREE.Vector3(0, -1, 0), FLAT_M = new THREE.Matrix4()
 function servedFit(p: Piece, home: THREE.Vector3 | undefined) {
   const known = SERVED_FIT.get(p.node)
   if (known !== undefined) return known
@@ -268,7 +270,7 @@ const SET_SIZE = new Map<string, LieSize>()
 const SB = [0, 0, 0, 0, 0, 0]
 const SB_S = new THREE.Vector3()
 const SET_Q = new THREE.Quaternion(), LIE_Q = new THREE.Quaternion()
-const LAY_N = LAY.clone().normalize(), LAY_BACK = LAY_N.clone().negate()
+const LAY_N = LAY.clone().normalize()
 /** (item 1783) a rice ball on its side in the set bento: a face up already as it lies on its plate (item 1831: it stood there), turned a quarter on
  * the spot (its top to the bento's back, its seaweed toward its front) */
 const SIDE_Q = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2)
@@ -599,7 +601,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const scannedCount = useRef(-1)
   // (the charring programs, made while the page loads: warmCharring)
   const charWarm = useRef(false)
-  useFrame(() => { if (!charWarm.current) charWarm.current = warmCharring(root, (id) => id in roast.times) })
+  useFrame(() => { if (!charWarm.current) charWarm.current = warmCharring(root, (id) => id in roast.times, (id) => !!roast.drinks?.includes(id)) })
   const scan = () => {
     const known = new Set(pieces.current.map((p) => p.node))
     for (const obj of root.children) {
@@ -737,40 +739,24 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     return Math.round(THREE.MathUtils.clamp(t, 0, 100))
   }
 
-  /** how a piece lies on a plate or the tray: loose ones on their bottom, skewers flat with the food face up */
+  /** how a piece lies on a plate, the board or the tray, along `dir`: loose ones on their bottom, skewers with their food's face up, just as their
+   * models were made to lie (a skewer's own frame: along its rod, across it, and in from its face). (Item 1831: it was worked out back from how
+   * the piece stands at the fire, leant its own way there and turned a little about its rod (Dish's jitter): what lay on its plate was up to 38
+   * degrees over on its side, a split hokke's edge up in the air, and no two portions' chunks the same way up for plateLay to set down) */
   const flatQ = (p: Piece, out: THREE.Quaternion, dir = LAY_DIR) => {
-    if (p.loose) {
-      const z = new THREE.Vector3().crossVectors(dir, UP)
-      return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dir, UP, z))
-    }
-    const phi = Math.atan2(p.homeP.z, p.homeP.x)
-    const outward = new THREE.Vector3(Math.cos(phi), 0, Math.sin(phi))
-    const stick = new THREE.Vector3(-(STICK_FOOT_R - STICK_TOP_R) * Math.cos(phi), STICK_TOP_Y,
-      -(STICK_FOOT_R - STICK_TOP_R) * Math.sin(phi)).normalize()
-    const face = outward.addScaledVector(stick, -outward.dot(stick)).normalize()
-    const from = new THREE.Matrix4().makeBasis(stick, face, new THREE.Vector3().crossVectors(stick, face))
-    const to = new THREE.Matrix4().makeBasis(dir, UP, new THREE.Vector3().crossVectors(dir, UP))
-    const turn = new THREE.Quaternion().setFromRotationMatrix(to.multiply(from.transpose()))
-    return out.copy(p.homeQ0).premultiply(turn)
+    FLAT_Z.crossVectors(dir, UP)
+    return out.setFromRotationMatrix(p.loose ? FLAT_M.makeBasis(dir, UP, FLAT_Z) : FLAT_M.makeBasis(dir, FLAT_Z, FLAT_DOWN))
   }
 
   /** (item 1783) how a piece lies in the set bento at its node's size `scale` times `k`: as in any box (flatQ), but a rice ball on its side
-   * (standing, it was a fifth taller than the room under the lid), and a skewer straight along it and flat: each leans its own way over the
-   * fire and is made turned a little about its stick (Dish's jitter), so laid by flatQ alone its rod was up to 9 degrees off the box's
-   * length and a shiitake's caps stood 88 mm up one time and 68 the next (its set in the cedar box for it), an asparagus on its edge, 144:
-   * its rod brought in line with the box, then turned about it to where its food lies flattest. Its turn in `out`, its food's extents so in
-   * SB; false with nothing of it drawn */
+   * (standing, it was a fifth taller than the room under the lid), and a skewer turned about its rod to where its food lies flattest (a shiitake's
+   * caps, an asparagus' tips over on one side). Its turn in `out`, its food's extents so in SB; false with nothing of it drawn */
   const setLie = (p: Piece, out: THREE.Quaternion, scale: THREE.Vector3, k: number): boolean => {
     flatQ(p, out, LAY)
-    const rod = p.sticks[0]?.userData.rodOut as THREE.Vector3 | undefined
     if (setCellOf(p.id) === 'rice') out.premultiply(SIDE_Q)
-    else if (rod) {
-      LIE_V.copy(rod).multiply(scale).applyQuaternion(out).normalize()
-      out.premultiply(LIE_Q.setFromUnitVectors(LIE_V, LIE_V.dot(LAY_N) < 0 ? LAY_BACK : LAY_N))
-    }
     const n = lieOut(p, out, scale, k)
     if (!n) return false
-    const a = rod ? settleTurn(n) : 0
+    const a = p.loose ? 0 : settleTurn(n)
     if (a) out.premultiply(LIE_Q.setFromAxisAngle(LAY_N, a))
     lieBox(n, a)
     return true
@@ -5451,10 +5437,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const r = p.progress / time
       const charred = THREE.MathUtils.smootherstep(r, CHAR_START, CHAR_FULL)
       // (item 473: its two sides' own doneness, the shader browning and charring each by its own; its fat's shine from a third done,
-      // going as it dries past done)
+      // going as it dries past done; item 1831: neither side drawn burnt while the piece as a whole is still done, however far ahead of it)
+      const atMost = Math.max(r, SIDE_MOST)
       p.looks.uChar.value = 0
-      p.looks.uCookA.value = Math.max(0, r + p.lead)
-      p.looks.uCookB.value = Math.max(0, r - p.lead)
+      p.looks.uCookA.value = THREE.MathUtils.clamp(r + p.lead, 0, atMost)
+      p.looks.uCookB.value = THREE.MathUtils.clamp(r - p.lead, 0, atMost)
       p.looks.uOil.value = THREE.MathUtils.smoothstep(r, 0.3, 0.9) * (1 - THREE.MathUtils.smoothstep(r, 1.8, 2.6)) * (FATTY.test(p.id) ? 1 : 0.4)
       // (the grill's marks come on as it browns: none raw, full by the time it's done)
       if (p.looks.uSear) p.looks.uSear.value = THREE.MathUtils.smoothstep(r, 0.25, 0.9)

@@ -51,7 +51,7 @@ export const SERVED_SHAPES: Readonly<Record<string, ServedShape>> = {
   SweetPotato: { size: [189, 99, 89], chunks: 1,
     back: [34, 42, 47, 49, 50, 50, 49, 48, 48, 48, 48, 47, 47, 45, 43, 38, 30],
     front: [19, 36, 42, 45, 47, 48, 49, 49, 50, 49, 48, 45, 42, 37, 29, 19, 7] },
-  Yakitori: { size: [361, 77, 64], chunks: 7 },
+  Yakitori: { size: [362, 77, 66], chunks: 7 },
   PorkBelly: { size: [334, 91, 70], chunks: 6 },
   Squid: { size: [357, 145, 65], chunks: 1,
     back: [23, 33, 49, 56, 55, 46, 26, 39, 42, 42, 42, 49, 71, 72, 58, 42, 23],

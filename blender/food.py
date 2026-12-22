@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from foodfish import aji, ayu, buri, gindara, hokke, iwashi, mackerel, nodoguro, prawns, salmon, saury, scallops, shishamo, squid        # noqa: E402
-from foodloose import net_mochi, onigiri, potato, sweet_potato                 # noqa: E402
+from foodloose import miso_liquid, miso_soup, net_mochi, onigiri, potato, sweet_potato  # noqa: E402
 from foodmeat import blood_cake, pork_belly, sausage, yakitori                # noqa: E402
 from foodveg import (asparagus, carrot, corn, cucumber, daikon, eggplant, gobo, king_oyster, negi, okra, onion, paprika, piman, shiitake, shishito,  # noqa: E402
                      tomato)
@@ -27,6 +27,8 @@ FOODS = {
     "GrilledShiitake": shiitake, "KingOyster": king_oyster, "Eggplant": eggplant, "GrilledCorn": corn, "Negi": negi, "Onion": onion, "Carrot": carrot, "Gobo": gobo,
     "Daikon": daikon, "Tomato": tomato, "Cucumber": cucumber, "Okra": okra, "Shishito": shishito, "Piman": piman, "Paprika": paprika, "Asparagus": asparagus,
     "Onigiri": onigiri, "NetMochi": net_mochi, "Potato": potato, "SweetPotato": sweet_potato,
+    # (and one that's not grilled: a bowl of miso soup, and its soup)
+    "MisoSoup": miso_soup, "MisoLiquid": miso_liquid,
 }
 # (each page one picture of 1024: four foods, some 750 texels a unit, 15 a centimetre)
 PAGES = {
@@ -40,7 +42,7 @@ PAGES = {
     "FoodVeg2": ["Negi", "Onion", "Carrot", "Gobo"],
     "FoodVeg3": ["Daikon", "Tomato", "Cucumber", "Okra"],
     "FoodVeg4": ["Shishito", "Piman", "Paprika", "Asparagus"],
-    "FoodLoose": ["Onigiri", "NetMochi", "Potato", "SweetPotato"],
+    "FoodLoose": ["Onigiri", "NetMochi", "Potato", "SweetPotato", "MisoSoup", "MisoLiquid"],
 }
 
 

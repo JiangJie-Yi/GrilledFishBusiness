@@ -659,6 +659,7 @@ class Food:
 class Page:
     """one picture for several foods: each patch a rectangle of it, as big as its share"""
     PAD = 5
+    NEAR = 0.4          # how much of what a food's other parts shut out goes into its shade: they come apart on the plate (all of it for what doesn't)
 
     def __init__(self, name, foods, size=1024):
         self.name, self.foods, self.size = name, foods, size
@@ -855,7 +856,7 @@ class Page:
         t, b, n, low = self._frame(patch, U, V)
         back = np.linalg.inv(part.where)
         q.p = full + low @ back[:3, :3].T + back[:3, 3] - patch.at(np.clip(U, 0, 1), np.clip(V, 0, 1))
-        q.h = np.zeros(U.shape, F32) if part.relief is None else part.relief(q).astype(F32)
+        q.h = np.zeros(U.shape, F32) if part.relief is None else np.array(np.broadcast_to(np.asarray(part.relief(q), F32), U.shape))
         P = full + q.n * q.h[..., None]
         q.P = P
         q.N, _, _ = _normals(P)
@@ -890,7 +891,7 @@ class Page:
 
     def _ao(self, samples, dist):
         """the foods' own shade: a middling dense copy of each, its skin's bigger folds on it, its corners' UVs the page's, baked by Cycles;
-        and a third of what its neighbours on the stick shut out as well (they come apart on the plate)"""
+        and some of what its neighbours on the stick shut out as well (NEAR)"""
         S = self.size // 2
         scene = bpy.context.scene
         scene.render.engine = "CYCLES"
@@ -950,7 +951,7 @@ class Page:
         bpy.data.materials.remove(mat)
         for o, was in others:
             o.hide_render = was
-        a = np.clip(out[0], 0, 1) * (1 - 0.4 * (1 - np.clip(out[1] / np.maximum(out[0], 1e-3), 0, 1)))
+        a = np.clip(out[0], 0, 1) * (1 - self.NEAR * (1 - np.clip(out[1] / np.maximum(out[0], 1e-3), 0, 1)))
         a = _blur(a, 1)
         return np.repeat(np.repeat(a, 2, 0), 2, 1)
 

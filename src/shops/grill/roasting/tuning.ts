@@ -14,6 +14,9 @@ export const baseName = (name: string) => name.replace(/\d+$/, '')
  * its stick at TURN_AT of its time (TURN_S the turn), the other side then the faster, the two even as it's done. Left unturned it would
  * be charring one side with the other still pale */
 export const SIDE_LEAD = 0.38, TURN_AT = 0.5, TURN_S = 0.5
+/** (item 1831) as far on as either side's drawn while the piece as a whole is still done, however far ahead of it: short of burnt (2.2 of its
+ * time, data/menu's ROAST_STAGES), where the shader starts to char it */
+export const SIDE_MOST = 2.1
 export const STICK_AXIS = new THREE.Vector3(1, 0, 0)
 /** (scratch) the way to the fire in a piece's own frame, its turn undone, its turn on its stick */
 export const FIRE_SIDE = new THREE.Vector3(), FIRE_INV = new THREE.Quaternion(), STICK_TURN = new THREE.Quaternion()

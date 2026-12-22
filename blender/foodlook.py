@@ -230,7 +230,7 @@ def shade(d, n, state, cam):
     glint = np.zeros(col.shape, F32)
     r = mix(np.clip(rough + 0.45 * black - 0.12 * soy * (1 - black), 0.12, 0.95), 0.24, drip)
     e = 1.1 / np.maximum(r * r * r * r, 1e-3) + 3
-    wet = np.maximum(np.clip(np.maximum(oil, 0.35 * raw) + 0.55 * soy + 0.42 * miso, 0, 1) * (1 - 0.8 * black), 0.8 * drip)
+    wet = np.maximum(np.clip(np.maximum(oil, 0.35 * raw) + 0.55 * soy + 0.42 * miso, 0, 1) * (1 - 0.8 * black), 0.8 * drip) * (1 - smooth(0.96, 0.99, rough))
     for L, lc, k in LAMPS:
         lit = lit + tone(N @ L)[..., None] * lc * k
         H = unit(L + V)

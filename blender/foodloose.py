@@ -130,11 +130,11 @@ class RiceCake:
         k, lip, blister, n = self.look(q)
         crack = self.split(q, k)
         col = mix((1.0, 0.985, 0.95), (0.97, 0.94, 0.87), smooth(0.4, 0.85, n))
-        col = mix(col, (0.96, 0.87, 0.69), k * 0.3)
+        col = mix(col, (0.97, 0.83, 0.58), k * 0.45)
         col = mix(col, (1.0, 0.99, 0.96), np.maximum(lip * 0.8, crack))
         # (toasted in blisters, darkest where it bulged on the net's wires, whose marks are thin and broken)
         wire = net_marks(q, 0.35, 0.05, 0.0062) * smooth(0.4, 0.62, fbm(q.p, 21, self.seed + 15, 3))
-        burn = 0.02 + k * (0.6 + 1.5 * (n - 0.5) + 0.34 * wire + 0.36 * blister) + 0.3 * smooth(0.6, 0.85, n) * (1 - k) * smooth(0.0, -0.8, q.p[..., 1] / self.half[1])
+        burn = 0.02 + k * (0.76 + 1.4 * (n - 0.5) + 0.34 * wire + 0.3 * blister) + 0.3 * smooth(0.6, 0.85, n) * (1 - k) * smooth(0.0, -0.8, q.p[..., 1] / self.half[1])
         rough = np.clip(0.5 + 0.12 * k - 0.2 * k * blister - 0.2 * lip, 0.25, 0.85)
         pale = np.maximum(lip * 0.8, crack)
         return finish(q, col, warm=(0.74, 0.58, 0.44), hollow=0.3), rough, np.clip(burn * (1 - pale), 0, 1), np.clip(q.cav, 0, 1)
@@ -310,6 +310,34 @@ def potato():
 
 def sweet_potato():
     return sweet_().food()
+
+
+# =====================================================================
+# The miso soup set on the table to taste with the shop shut (the one that's served: stovefood.py's wan_soup and its bowl)
+# =====================================================================
+
+MISO_LEVEL = 0.124      # how high its face stands in its bowl (item 1556: 1.8 cm under the rim)
+
+
+def miso_soup():
+    """its bowl, 17 cm across: black lacquer, red within"""
+    import stovefood as V
+    pts = [(0.0, 0.0), (0.064, 0.0), (0.072, 0.018), (0.098, 0.031), (0.134, 0.06), (0.159, 0.102), (0.1695, 0.1385), (0.1668, 0.1425), (0.1612, 0.1405),
+           (0.1515, 0.106), (0.127, 0.069), (0.082, 0.0415), (0.0, 0.034)]
+    return V.ware("MisoSoup", pts, (1, 2, 3, 4, 5, 6, 8, 9, 10, 11), [12, 12, 24, 24, 24, 24, 24, 24, 24, 12], V.lacquer(0.126, 0.002), texels=0.55)
+
+
+def miso_liquid():
+    """its face, a thing of its own at the bowl's middle: the game lets it down and draws it in as it's drunk"""
+    import stovefood as V
+    seed = crc("MisoLiquid")
+    rings = ((0.03, 0.03), (-0.02, 0.11), (0.11, 0.045), (0.104, -0.052), (0.02, -0.088), (-0.04, -0.1), (-0.12, 0.006), (-0.1, 0.072), (0.07, 0.105), (-0.03, 0.002))
+    weed = ((0.058, -0.06, 0.036, 0.0155, 25), (-0.086, 0.012, 0.026, 0.0155, -50), (0.08, 0.066, 0.027, 0.016, 70), (-0.054, 0.09, 0.03, 0.0155, 12), (-0.006, -0.118, 0.027, 0.0135, -14))
+    parts = [V.piece([V.disc(0.155, 8)], lambda q: V.miso(q, seed, 0.155, rings, weed, 1.7), seed=seed, name="soup", warm=(0.6, 0.4, 0.2), hollow=0.35)]
+    for i, (x, z, turn, tip, big) in enumerate(((-0.054, 0.04, 18, 5, 0.02), (0.022, 0.078, 52, -4, 0.0185), (0.066, -0.006, 33, 6, 0.02), (-0.008, -0.032, 71, -6, 0.0195), (-0.084, -0.048, 8, 4, 0.0185))):
+        cube = [p for p in cushion(lambda c, big=big: squircle(c, 12.0) * F32(big) * np.asarray((1, 0.9, 1), F32), 1, 1, 1) if not p.tag.endswith("-y")]
+        parts.append(V.piece(cube, V.tofu, where=turned([("x", tip), ("y", turn)], 0, (x, big * 0.9 - 0.014, z)), seed=seed + 3 * i, name="tofu%d" % i, warm=(0.7, 0.5, 0.3), hollow=0.3, foot=0.01))
+    return Food("MisoLiquid", parts, look={"texels": 0.8})
 
 
 def crinkles(size, seed, tilt=1.0):

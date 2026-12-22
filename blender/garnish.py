@@ -33,8 +33,9 @@ INK = 0.0045        # how far out the ink stands: 2.2 mm at the bar, a little fi
 class Heap:
     """something heaped or dabbed on the plate, `l` by `w` and `h` high, widest at its foot; `lump` how uneven; `peak` drawn up in its middle"""
 
-    def __init__(self, name, l, w, h, look, n=(3, 3), lump=0.16, peak=0.0, f=1.7, power=2.2, tail=0.0, where=None, seed=None):
+    def __init__(self, name, l, w, h, look, n=(3, 3), lump=0.16, peak=0.0, f=1.7, power=2.2, tail=0.0, where=None, seed=None, rings=1):
         self.name, self.l, self.w, self.h, self.look_, self.n, self.lump, self.peak, self.f, self.power, self.tail = name, l, w, h, look, n, lump, peak, f, power, tail
+        self.rings = rings
         self.where, self.seed = np.eye(4) if where is None else where, crc(name) if seed is None else seed
 
     def shape(self, c):
@@ -57,7 +58,7 @@ class Heap:
 
     def part(self):
         nx, nz = self.n
-        patches = [p for p in cushion(self.shape, nx, 1, nz, even=0.5) if not p.tag.endswith("-y")]
+        patches = [p for p in cushion(self.shape, nx, self.rings, nz, even=0.5) if not p.tag.endswith("-y")]
         return Part(patches, self.paint, self.relief, where=self.where, seed=self.seed, name=self.name)
 
     def food(self):
@@ -281,9 +282,11 @@ def pinches():
         return c, 0.75, 0.0, 0.0042 * r
 
     def salt(s, q):
-        d1, _, who = cells(q.p, 170, s.seed)
-        r = smooth(0.62, 0.1, d1)
-        return mix((0.86, 0.88, 0.88), (1.0, 1.0, 0.99), np.maximum(r, 0.6 * who)), 0.42 - 0.2 * (who > 0.8), 0.0, 0.003 * r
+        # (coarse sea salt: crystals each its own bit of light, some grey, some catching the lamp, shaded down between them)
+        d1, d2, who = cells(q.p, 205, s.seed)
+        face = smooth(0.0, 0.34, d2 - d1)
+        col = mix((0.76, 0.73, 0.72), mix((0.88, 0.88, 0.89), (1.0, 1.0, 1.0), smooth(0.2, 0.7, who)), face)
+        return col, 0.55 - 0.35 * (who > 0.75), 0.0, 0.004 * face * (0.3 + 0.7 * who)
 
     def sesame(s, q):
         c, r, _ = grains(q, 120, s.seed, ((0.62, (0.085, 0.07, 0.065)), (0.78, (0.24, 0.18, 0.14)), (1.0, (0.98, 0.98, 0.96))))
@@ -300,7 +303,7 @@ def pinches():
         col = mix(col, (0.93, 0.96, 0.78), smooth(0.2, 0.05, d1) * 0.75)
         return mix(col, (0.12, 0.26, 0.06), smooth(0.1, 0.0, d2 - d1) * 0.7), 0.35, 0.0, 0.0062 * ring - 0.004 * smooth(0.12, 0.0, d2 - d1)
     return [Heap("Shichimi", 0.05, 0.044, 0.014, shichimi, n=(2, 2), peak=0.6, lump=0.12, power=2.0),
-            Heap("Salt", 0.05, 0.047, 0.024, salt, n=(2, 2), peak=0.7, lump=0.1, power=2.0),
+            Heap("Salt", 0.054, 0.05, 0.04, salt, n=(2, 2), peak=1.0, lump=0.12, power=2.0, rings=2),
             Heap("Sesame", 0.054, 0.046, 0.016, sesame, n=(2, 2), peak=0.6, lump=0.12, power=2.0),
             Heap("Powder", 0.118, 0.088, 0.028, powder, n=(3, 3), peak=0.5, lump=0.16, power=2.0),
             Heap("Scallion", 0.05, 0.045, 0.018, scallion, n=(2, 2), peak=0.35, lump=0.2)]
@@ -505,9 +508,19 @@ def takuan():
 
 
 def ink():
-    """the ink's own spot of the picture: one dark square, all of it as dry and as dark as the food's lines"""
-    dark = lambda q: (np.broadcast_to(np.asarray((0.2, 0.135, 0.1), F32), q.u.shape + (3,)), np.full(q.u.shape, 0.95, F32), np.zeros(q.u.shape, F32), np.zeros(q.u.shape, F32))   # noqa: E731
-    return Food("Ink", [Part([Patch(lambda u, v: xyz((u - 0.5) * 0.012, 0.0, (0.5 - v) * 0.012), (0, 1), (0, 1), "ink")], dark, None, name="ink")])
+    """the ink's own spot of the picture, all of it quite without a shine (its roughness 1, which no food's is: roasting/foodLook goes by that): dark
+    on its one side for the lines round a thing (they look in at it), darker on its other for what lies flat under one, lit from above"""
+    dark = lambda q: (mix((0.2, 0.135, 0.1), (0.1, 0.064, 0.045), smooth(0.45, 0.55, q.u)), np.full(q.u.shape, 1.0, F32), np.zeros(q.u.shape, F32), np.zeros(q.u.shape, F32))   # noqa: E731
+    return Food("Ink", [Part([Patch(lambda u, v: xyz((u - 0.5) * 0.02, 0.0, (0.5 - v) * 0.012), (0, 1), (0, 1), "ink")], dark, None, name="ink")])
+
+
+def spots(food):
+    """where on the picture its two darks are"""
+    uv = [tuple(d.uv) for d in food.me.uv_layers[0].data]
+    pts, at = {i: uv[k] for k, i in enumerate(l.vertex_index for l in food.me.loops)}, food.me.vertices
+    side = lambda s: [pts[i] for i in pts if (at[i].co.x > 0) == s]          # noqa: E731
+    a, b = (np.mean(np.asarray(side(s)), axis=0) for s in (False, True))
+    return tuple(a + (b - a) * 0.2), tuple(a + (b - a) * 0.8)
 
 
 def everything():
@@ -519,12 +532,31 @@ def everything():
 # Their ink, and out
 # =====================================================================
 
-def inked(me, spot, sheet):
+def longest(vs):
+    """how long the worse of a four-cornered face's two halves is to its height, cut from its first corner to its third (glTF's way)"""
+    worst = 0.0
+    for a, b, c in ((vs[0], vs[1], vs[2]), (vs[0], vs[2], vs[3])):
+        e = (b.co - a.co, c.co - b.co, a.co - c.co)
+        worst = max(worst, max(x.length_squared for x in e) / max(e[0].cross(e[2]).length, 1e-12))
+    return worst
+
+
+def inked(me, spot, sheet, ink=INK, under=0.0042, unseen=None, footed=True):
     """a thing's ink put into its mesh: its own faces again, a line's width out and turned about (a leaf's: a little wider, under it), and where
-    it's open below, a line round its foot flat on the plate; every corner on the picture's dark `spot`"""
+    it's open below, a line round its foot flat on the plate; every corner on one of the picture's two darks (`spot`: `spots`). (A small thing's
+    line is finer: as heavy as a big one's round a pinch of salt, it was all there was to see of it.) `unseen(face)`: none round this one;
+    `footed`: it stands on something flat (no line round the foot of what stands in a bowl)"""
     import bmesh
+
+    def cut(vs, always):
+        """a face's corners from the one it's best cut in two from (its own way kept, unless that leaves a long thin one)"""
+        if len(vs) != 4 or (not always and longest(vs) < 8):
+            return vs
+        return min((vs, vs[1:] + vs[:1]), key=longest)
     bm = bmesh.new()
     bm.from_mesh(me)
+    at = np.asarray([v.co[:2] for v in bm.verts])
+    width = ink * float(np.clip((at.max(0) - at.min(0)).max() / 0.09, 0.6, 1.0))
     uv = bm.loops.layers.uv.active
     bm.normal_update()
 
@@ -537,17 +569,21 @@ def inked(me, spot, sheet):
             f = e.link_faces[0]
             a, b = e.verts
             n = np.asarray((b.co.y - a.co.y, a.co.x - b.co.x, 0.0))
-            n = n if n @ np.asarray(a.co - f.calc_center_median()) > 0 else -n
+            # (away from the face it's the edge of; from a thing's side that's upright, or leans out over its foot as a plate's does, the way that looks)
+            side = np.asarray((f.normal.x, f.normal.y, 0.0))
+            n = n if n @ (side if not sheet and (side @ side > 0.09 or f.normal.z < -0.02) else np.asarray(a.co - f.calc_center_median())) > 0 else -n
             d += n / max(np.linalg.norm(n), 1e-9)
         k = np.linalg.norm(d)
         # (as far out as keeps its width at a corner, a tooth's point no more than twice it)
-        return d / k * min(2.0, 2.0 / k) * INK if k > 1e-6 else d
+        return d / k * min(2.0, 2.0 / k) * width if k > 1e-6 else d
     was, own = list(bm.verts), list(bm.faces)
-    foot = [] if sheet else [(e, e.link_faces[0]) for e in bm.edges if e.is_boundary]
+    foot = [(e, e.link_faces[0]) for e in bm.edges if e.is_boundary] if footed and not sheet else []
     off = {v: aside(v) for v in was} if sheet or foot else {}
     out = {}
     for v in was:
-        co = (v.co.x + off[v][0], v.co.y + off[v][1], v.co.z - 0.0042) if sheet else v.co + v.normal * INK
+        # (a leaf's goes on along the leaf's own slope at its edge: level, it went down into a plate's side)
+        slope = (v.normal.x * off[v][0] + v.normal.y * off[v][1]) / max(v.normal.z, 0.4) if sheet else 0.0
+        co = (v.co.x + off[v][0], v.co.y + off[v][1], v.co.z - under - slope) if sheet else v.co + v.normal * width
         out[v] = bm.verts.new(co)
     ring = {}
     for e, f in foot:
@@ -557,21 +593,25 @@ def inked(me, spot, sheet):
                 ring[v] = [bm.verts.new((v.co.x + off[v][0] * k, v.co.y + off[v][1] * k, max(v.co.z, 0.0) + 0.003)) for k in (-0.35, 1.0)]
     for e, f in foot:
         a, b = e.verts
-        vs = [ring[a][0], ring[a][1], ring[b][1], ring[b][0]]
-        g = bm.faces.new(vs)
+        g = bm.faces.new(cut([ring[a][0], ring[a][1], ring[b][1], ring[b][0]], True))
         g.normal_update()
         if g.normal.z < 0:
             g.normal_flip()
         g.smooth = True
         for lp in g.loops:
-            lp[uv].uv = spot
+            lp[uv].uv = spot[1]
     for f in own:
+        if unseen and unseen(f):
+            continue
+        # (turned about from the same first corner: cut in two the same way as its own)
         vs = [out[v] for v in f.verts]
-        g = bm.faces.new(vs if sheet else vs[::-1])
+        g = bm.faces.new(cut(vs if sheet else [vs[0], *vs[:0:-1]], sheet))
         g.smooth = True
         g.material_index = f.material_index
         for lp in g.loops:
-            lp[uv].uv = spot
+            lp[uv].uv = spot[1 if sheet else 0]
+    if unseen:
+        bmesh.ops.delete(bm, geom=[v for v in out.values() if not v.link_faces], context="VERTS")
     bm.to_mesh(me)
     bm.free()
 
@@ -598,8 +638,7 @@ def main(argv):
     from mathutils import Matrix
     pics = (K.to_image("T_Garnish", page.colour), K.to_image("T_Garnish_N", page.normal, data=True), K.to_image("T_Garnish_M", K.half(page.mask), data=True))
     mat = K.material("Garnish", *pics)
-    dark = foods[-1].me.uv_layers[0].data
-    spot = (sum(d.uv.x for d in dark) / len(dark), sum(d.uv.y for d in dark) / len(dark))
+    spot = spots(foods[-1])
     root = bpy.data.objects.new("GarnishRoot", None)
     bpy.context.collection.objects.link(root)
     parts = []

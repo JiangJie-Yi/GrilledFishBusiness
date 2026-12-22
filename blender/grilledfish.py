@@ -4115,6 +4115,7 @@ def hang_foods():
         for f in foods:
             foodkit.stats(f)
             was = bpy.data.objects.get(f.name)
+            stood = was.location.copy() if was else None
             if was:
                 bpy.data.objects.remove(was)
             if f.name in bpy.data.materials:
@@ -4130,6 +4131,13 @@ def hang_foods():
             o = bpy.data.objects.new(f.name, f.me)
             bpy.context.collection.objects.link(o)
             f.me.materials.append(foodkit.material(f.name, *pics))
+            if f.name.startswith("Miso"):
+                # (the bowl where it stands on the table; its soup in it, a child of it)
+                f.me.transform(turn)
+                if f.name == "MisoLiquid":
+                    o.parent, stood = bpy.data.objects["MisoSoup"], (0, 0, foodloose.MISO_LEVEL)
+                o.location = stood
+                continue
             if f.name not in HANG:
                 set_down(o, f, turn)
                 continue

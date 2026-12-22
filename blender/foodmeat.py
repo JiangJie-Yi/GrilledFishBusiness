@@ -17,35 +17,42 @@ class Chunk:
         self.name, self.size, self.seed, self.at = name, np.asarray(size, F32) / 2, seed, at
         r = np.random.RandomState(seed)
         self.d = unit(np.asarray(skin_side, F32))
+        # (two folds, askew of each other: one of them's seen from whichever side it comes to lie on its plate, off its stick)
         self.fold = unit(np.asarray([0.25 + 0.3 * r.rand(), r.rand() - 0.5, 0.9], F32))
         self.off = (r.rand() - 0.5) * 0.25
+        self.fold2 = unit(np.asarray([0.75, 0.55 * (1 if r.rand() < 0.5 else -1), 0.35 * (r.rand() - 0.5)], F32))
+        self.off2 = (0.18 + 0.2 * r.rand()) * (1 if r.rand() < 0.5 else -1)
         self.fibre = unit(np.asarray([r.rand() * 0.6, r.rand() - 0.5, 1.0], F32))
         self.turn = turn
 
     def shape(self, c):
-        s = squircle(c, 2.6)
-        lump = (fbm(s, 1.15, self.seed, 2) - 0.5) * 0.4
-        # (pinched a little where the fold runs round it)
+        # (a cut of thigh, cornered, not a ball: a rounded box lumped unevenly)
+        s = squircle(c, 3.3)
+        lump = (fbm(s, 1.15, self.seed, 2) - 0.5) * 0.46
+        # (pinched where the folds run round it)
         f = (s * self.fold).sum(-1) - self.off
-        lump = lump - 0.085 * np.exp(-(f / 0.24) ** 2)
+        g = (s * self.fold2).sum(-1) - self.off2
+        lump = lump - 0.12 * np.exp(-(f / 0.24) ** 2) - 0.09 * np.exp(-(g / 0.24) ** 2)
         return s * (1 + lump)[..., None] * self.size * 1.06
 
     def relief(self, q):
-        f = self.crease(q)
-        h = -0.0125 * np.exp(-(np.abs(f) / 0.24) ** 1.7) + 0.003 * np.exp(-((np.abs(f) - 0.42) / 0.2) ** 2)
+        f, g = self.crease(q), self.crease(q, 1)
+        h = -0.017 * np.exp(-(np.abs(f) / 0.2) ** 1.5) + 0.004 * np.exp(-((np.abs(f) - 0.4) / 0.2) ** 2)
+        h += -0.012 * np.exp(-(np.abs(g) / 0.18) ** 1.5) + 0.003 * np.exp(-((np.abs(g) - 0.36) / 0.18) ** 2)
         skin = self.skin(q)
         along = (q.p * self.fibre).sum(-1)[..., None] * self.fibre
         lump_ = fbm(askew(q.p), 26, self.seed + 6, 3)
         str_ = fbm(askew((q.p - along) + along * 0.16 + 0.004 * lump_[..., None]), 66, self.seed + 5, 3) - 0.5
-        h += (1 - skin) * (0.003 * str_ + 0.0075 * (lump_ - 0.5))
+        h += (1 - skin) * (0.0085 * str_ + 0.0075 * (lump_ - 0.5))
         d1, _, who = cells(q.p, 44, self.seed + 7)
         h += skin * (0.0034 * smooth(0.6, 0.12, d1) * (0.4 + 0.6 * who) + 0.0045 * (fbm(q.p, 20, self.seed + 9, 2) - 0.5) + 0.002)
         return h
 
-    def crease(self, q):
-        """how far each point is from the fold it's threaded over on (its own half sizes)"""
+    def crease(self, q, k=0):
+        """how far each point is from the fold it's threaded over on, or its other one (its own half sizes)"""
         s = q.p / self.size
-        return (s * self.fold).sum(-1) - self.off + 0.3 * (fbm(s, 1.5, self.seed + 3, 2) - 0.5)
+        way, off = ((self.fold, self.off), (self.fold2, self.off2))[k]
+        return (s * way).sum(-1) - off + 0.3 * (fbm(s, 1.5, self.seed + 3 + 4 * k, 2) - 0.5)
 
     def skin(self, q):
         s = unit(q.p / self.size)
@@ -59,14 +66,17 @@ class Chunk:
         meat = ramp(big, (0.25, (0.9, 0.67, 0.45)), (0.5, (0.96, 0.79, 0.59)), (0.75, (0.88, 0.63, 0.41)))
         along = (q.p * self.fibre).sum(-1)[..., None] * self.fibre
         str_ = fbm(askew((q.p - along) + along * 0.16 + 0.004 * fbm(askew(q.p), 26, self.seed + 6, 3)[..., None]), 66, self.seed + 5, 3)
-        meat = mix(meat, meat * np.asarray((0.8, 0.66, 0.54), F32), smooth(0.52, 0.7, str_) * 0.5)
+        meat = mix(meat, meat * np.asarray((0.72, 0.55, 0.42), F32), smooth(0.54, 0.36, str_) * 0.6)
+        meat = mix(meat, (0.98, 0.86, 0.68), smooth(0.58, 0.74, str_) * 0.45)
         crisp = ramp(blot, (0.3, (0.93, 0.68, 0.34)), (0.55, (0.85, 0.52, 0.2)), (0.8, (0.66, 0.34, 0.12)))
         col = mix(meat, crisp, k)
         # (its corners and what's proud of it scorched dark, its faces a deep gold, its fold the palest)
         corner = smooth(0.86, 0.62, np.abs(q.n).max(-1))
-        burn = 0.5 + 0.75 * (blot - 0.5) + 0.32 * q.edge - 0.22 * q.cav + 0.14 * k + 0.38 * corner * smooth(0.36, 0.58, fbm(q.p, 12, self.seed + 21, 3)) + 0.08 * smooth(0.35, 0.95, np.abs(q.n[..., 1]))
-        burn = burn - 0.18 * np.exp(-(self.crease(q) / 0.2) ** 2)
-        rough = np.clip(0.33 + 0.4 * (blot - 0.5) - 0.1 * k, 0.15, 0.75)
+        burn = 0.45 + 0.75 * (blot - 0.5) + 0.32 * q.edge - 0.22 * q.cav + 0.14 * k + 0.38 * corner * smooth(0.36, 0.58, fbm(q.p, 12, self.seed + 21, 3)) + 0.08 * smooth(0.35, 0.95, np.abs(q.n[..., 1]))
+        # (what's proud of its grain browns first: the grain's what's seen of it, done)
+        burn = burn + (1 - k) * 0.55 * (str_ - 0.5) - 0.2 * np.exp(-(self.crease(q) / 0.18) ** 2) - 0.14 * np.exp(-(self.crease(q, 1) / 0.16) ** 2)
+        # (wet with its own fat, not varnished: its glints broken by its grain, tight only on the skin)
+        rough = np.clip(0.47 + 0.4 * (blot - 0.5) - 0.17 * k, 0.2, 0.8)
         return finish(q, col, warm=(0.5, 0.27, 0.17)), rough, np.clip(burn, 0, 1), np.clip(q.cav * 1.1 + 0.15 * (1 - q.ao), 0, 1)
 
     def part(self):

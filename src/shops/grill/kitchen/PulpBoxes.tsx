@@ -10,6 +10,7 @@ import { pulpBoxSound } from '@/shops/grill/sounds/pulpSound'
 import { PULP_SAYS, PULP_TIERS } from '@/game/guests/takeoutPack'
 import type { TakeoutOrder } from '@/game/guests/takeout'
 import { SERVE_TOP } from './SakeStation'
+import { useStoveFood } from './stoveFood'
 
 /**
  * The takeaways' pulp clamshells on the serving counter (item 1780, the owner's 「做為不同種類便當的樣式，比方說玉子燒、小菜類..」「一樣要
@@ -22,7 +23,6 @@ import { SERVE_TOP } from './SakeStation'
  * Each shown box two draws and their ink two; the dish only while the lid's up.
  */
 const URL = import.meta.env.BASE_URL + 'models/pulpbox.glb'
-const FOOD_URL = import.meta.env.BASE_URL + 'models/stoveFood.glb'
 useGLTF.preload(URL)
 /** its size in the bar's units (its model's metres): a little smaller than its 15 cm, about the size of a dish's plate at the counter */
 export const PULP_SCALE = 0.96
@@ -39,18 +39,18 @@ const OPEN = -1.9
  * swung down onto the dish (quicker as it comes: let fall and pushed); its tab pressed in, the box giving under his hand; let go, settling */
 const BEAT = { set: 0.42, lay: 1.02, reach: 1.2, shut: 1.58, press: 1.78, done: 2.25 }
 export const PULP_PACK_S = BEAT.done
-/** each dish as it lies in a box (its own frame: x across, y up, z toward the front; model metres): turned about its upright (`yaw`), laid
- * on its side if it stands (`lay`, about z: the cones), at a size to fit the box's floor (10 cm) under its lid's dome, its middle over the
- * box's */
-const IN_BOX: Record<string, { yaw: number; lay?: boolean; size: number }> = {
-  Tamagoyaki: { yaw: Math.PI / 4, size: 0.6 },
-  Omurice: { yaw: Math.PI / 4, size: 0.55 },
-  HandRoll: { yaw: Math.PI / 4, lay: true, size: 0.74 },
-  Fries: { yaw: -Math.PI / 4, lay: true, size: 0.66 },
-  Tempura: { yaw: 0, size: 0.52 },
-  Edamame: { yaw: 0.3, size: 1.1 },
-  Hiyayakko: { yaw: 0.2, size: 1.25 },
-  Tsukemono: { yaw: -0.2, size: 1.15 },
+/** each dish's food as it lies in a box (its own frame: x across, y up, z toward the front; model metres): turned about its upright (`yaw`), at a
+ * size to fit the box's floor (10 cm) and in under its lid's dome (each as big as it goes in: what beside a wall leans out with it), its middle
+ * over the box's */
+const IN_BOX: Record<string, { yaw: number; size: number }> = {
+  Tamagoyaki: { yaw: -0.35, size: 0.7 },
+  Omurice: { yaw: Math.PI / 4, size: 0.62 },
+  HandRoll: { yaw: 0.26, size: 0.72 },
+  Fries: { yaw: -Math.PI / 4, size: 0.65 },
+  Tempura: { yaw: Math.PI / 4, size: 0.67 },
+  Edamame: { yaw: Math.PI / 4, size: 0.85 },
+  Hiyayakko: { yaw: 0, size: 0.92 },
+  Tsukemono: { yaw: 0.44, size: 0.67 },
 }
 /** the inside's floor over the box's foot (model metres) */
 const FLOOR = 0.0036
@@ -72,17 +72,6 @@ const toonOf = (src: THREE.MeshStandardMaterial) => {
   w.receiveShadow = true
   warmLater(w)
   return boxMat
-}
-/** the dishes' food as it is on the plates (kitchen/Stove's KitchenDishes): the shop's toon, each material once */
-const FOOD_MATS = new Map<THREE.Material, THREE.Material>()
-const foodToon = (src: THREE.MeshStandardMaterial) => {
-  let t = FOOD_MATS.get(src)
-  if (!t) {
-    t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
-    t.name = src.name
-    FOOD_MATS.set(src, t)
-  }
-  return t
 }
 /** hit by the pointer's ray only while it's drawn (as the cedar boxes': three's ray goes through what's hidden) */
 function raycastShown(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
@@ -109,7 +98,7 @@ const V = new THREE.Vector3(), W = new THREE.Vector3()
 
 export const PulpBoxes = memo(function PulpBoxes() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
-  const food = useGLTF(FOOD_URL) as unknown as { scene: THREE.Group }
+  const food = useStoveFood()
   const root = useRef<THREE.Group>(null)
   const made = useMemo(() => {
     const base = gltf.scene.getObjectByName('dynamic_PulpBox') as THREE.Mesh | undefined
@@ -140,30 +129,17 @@ export const PulpBoxes = memo(function PulpBoxes() {
     dish.visible = false
     const foods: { id: string; hold: THREE.Object3D }[] = []
     for (const [id, look] of Object.entries(IN_BOX)) {
-      const src = food.scene.getObjectByName(id)
-      if (!src) continue
-      const f = src.clone(true)
-      f.position.set(0, 0, 0)
-      f.rotation.set(0, 0, 0)
-      // (shaded as the plates' food is (kitchen/Stove): the shadows on it, the same programs)
-      f.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = foodToon(m.material as THREE.MeshStandardMaterial); m.receiveShadow = true; m.raycast = () => {} } })
-      // (turned and laid as it lies; its middle over the box's middle, on its floor)
-      const hold = new THREE.Group()
-      if (look.lay) f.rotation.z = -Math.PI / 2
-      f.updateMatrix()
-      const bb = new THREE.Box3().setFromObject(f)
+      // (as the plates' is (kitchen/stoveFood), its ink in it; turned as it lies, its middle over the box's middle, on its floor)
+      const f = food.mesh(id), hold = new THREE.Group()
+      f.rotation.y = look.yaw
+      const bb = new THREE.Box3().setFromObject(f, true)
       f.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2)
       hold.add(f)
-      hold.rotation.y = look.yaw
       hold.scale.setScalar(look.size)
       hold.visible = false
       foods.push({ id, hold })
       dish.add(hold)
     }
-    inkModel(dish, (m) => (m.material as THREE.Material).name === 'FoodKetchup', { width: 0.0012, weld: true })
-    // (in the scene only from the first packing, mid-evening: its food's programs linked now, with the shop's or at once if that's done;
-    // the counter's put in once the floor's measured, maybe after the page's compiling)
-    warmLater(dish)
     return { slots, dish, foods }
   }, [gltf, food])
   /** (the click and the tap each once a packing) */

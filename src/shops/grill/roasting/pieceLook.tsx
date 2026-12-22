@@ -10,7 +10,7 @@ import { baseName } from './tuning'
 // (item 1795: types only, so not an import when it runs: as `import { type … }` it stayed one (tsconfig's verbatimModuleSyntax) and piece.tsx
 // and pieceLook.tsx, each importing the other, ran each other again in hot updates, a page reload now and then as a circular import)
 import type { Piece } from './piece'
-import { EYE_LOOKS, addCharring, biteOutline, newBites, foodGeometry, isFoil } from './foodLook'
+import { EYE_LOOKS, addCharring, asPainted, biteOutline, newBites, foodGeometry, isFoil } from './foodLook'
 
 // (what the food itself is drawn with, its shader and its bites: ./foodLook, handed on from here to what's always had them here)
 export { EYE_LOOKS, addCharring, biteOutline, newBites, isFoil, MAX_BITES, type Looks, type Bites } from './foodLook'
@@ -21,7 +21,7 @@ export { EYE_LOOKS, addCharring, biteOutline, newBites, isFoil, MAX_BITES, type 
  * never drawn. The first of each kind, ordered, stopped the picture a quarter to half a second while its program was linked. False till
  * Dish has made the food over into its toon materials (bindMaterials waits for the same).
  */
-export function warmCharring(root: THREE.Object3D, isFood: (id: string) => boolean) {
+export function warmCharring(root: THREE.Object3D, isFood: (id: string) => boolean, isDrink: (id: string) => boolean) {
   const meshes: THREE.Mesh[] = []
   for (const obj of root.children) {
     if (!isFood((obj.userData.itemId as string | undefined) ?? baseName(obj.name))) continue
@@ -29,6 +29,18 @@ export function warmCharring(root: THREE.Object3D, isFood: (id: string) => boole
   }
   if (!meshes.length || !meshes.every((m) => m.material instanceof THREE.MeshToonMaterial)) return false
   for (const m of meshes) if (!(m.material as THREE.Material).name.startsWith('BambooSkewer')) foodGeometry(m.geometry)
+  // (item 1824: the miso soup set on the table to taste, painted as the food is and never cooked here: by the same program. Its copies have its
+  // very materials)
+  for (const obj of root.children) {
+    if (!isDrink((obj.userData.itemId as string | undefined) ?? baseName(obj.name))) continue
+    obj.traverse((o) => {
+      const m = o as THREE.Mesh, mat = m.material
+      // (what has the food's third picture: the sake's cup and flask haven't)
+      if (!m.isMesh || !(mat instanceof THREE.MeshToonMaterial) || !mat.emissiveMap || isDummyMap(mat.emissiveMap) || mat.userData.normalize === 'charring') return
+      foodGeometry(m.geometry)
+      asPainted(mat).needsUpdate = true
+    })
+  }
   const group = new THREE.Group()
   for (const m of meshes) {
     const src = m.material as THREE.MeshToonMaterial

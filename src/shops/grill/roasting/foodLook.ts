@@ -202,7 +202,8 @@ const COLOUR = /* glsl */ `#include <map_fragment>
     fRough = clamp(fMask.g + 0.45 * black - 0.12 * uSoy * (1.0 - black), 0.12, 0.95);
     fRough = mix(fRough, 0.24, milk);
     fWet = clamp(max(uOil, 0.35 * raw) + 0.55 * uSoy + 0.42 * uMiso + 0.25 * uLemon, 0.0, 1.0) * (1.0 - 0.8 * black) * (1.0 - 0.7 * salt);
-    fWet = max(fWet, 0.8 * milk);
+    // (nor any on the ink a dish or a garnish has in its own mesh: its spot of the picture's as rough as can be, no food is)
+    fWet = max(fWet, 0.8 * milk) * (1.0 - smoothstep(0.96, 0.99, fMask.g));
     fTight = 1.1 / max(fRough * fRough * fRough * fRough, 0.001) + 3.0;
     fGloss = fWet * clamp(0.1 + (fTight + 8.0) / 150.0, 0.0, 1.0);
   } else {
