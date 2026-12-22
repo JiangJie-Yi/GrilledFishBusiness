@@ -8,7 +8,7 @@
 import * as THREE from 'three'
 import { easeOf } from '@/game/staff/acting'
 import type { Said } from '@/game/staff/crewActs'
-import { boardOut, boardRound, dishApart, DISH_DOWN_S, DISH_NEXT_S, dishUp, downWith, handAt, HANDS, newShift, newSticks, PLATES, platerSays, roundShelf, SHIFT_S, sticksAt, sticksSeen, upWith,
+import { boardOut, boardRound, dishApart, DISH_DOWN_S, DISH_NEXT_S, dishUp, downWith, handAt, HANDS, newShift, newSticks, platerBendsAt, PLATES, platerSays, roundShelf, SHIFT_S, sticksAt, sticksSeen, upWith,
   type HandAt, type PlaterNow, type Shift, type Ware } from '@/game/staff/platerActs'
 import { newPrep, planPrep, prepAt, prepCarried, PREP_OF, prepTipped, TIPPED, type PrepKind, type PrepPart } from '@/game/staff/prepWork'
 import type { Cookware } from '@/data/kitchenDishes'
@@ -62,8 +62,10 @@ const RIGHT = newShift(), LEFT = newShift(), TIPS = newSticks()
 /** the start of a frame of him (his walker's userData): let go of whatever he was at */
 export function platerBegins(ud: Record<string, unknown>) { ud.handsKeep = ud.act = ud.look = ud.sticks = ud.knife = ud.board = undefined }
 /** how far he's bent over what he's at, on its way to `to` (radians): put on and taken off in one frame, he snapped to it */
-let bent = 0
+let bent = 0, bentAt = platerBendsAt('')
 export const platerLeans = (to: number, dt: number) => (bent += (to - bent) * (1 - Math.exp(-9 * dt)))
+/** and where he's bent, on its way to `to` likewise */
+export const platerLeansAt = (to: number, dt: number) => (bentAt += (to - bentAt) * (1 - Math.exp(-9 * dt)))
 
 // ---- by the stove and the fryer (their own frames, stoveMoves': +x to his right, +z toward him, 0 the counter's top)
 

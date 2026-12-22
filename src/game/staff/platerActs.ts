@@ -26,6 +26,9 @@ export function platerBends(phase: string, near: number, src: 'low' | 'rack' | u
   if (phase === 'putLow' || (phase === 'take' && src === 'low') || (near < TURN_EARLY && (phase === 'toLow' || (phase === 'toRack' && src === 'low')))) return 0.3
   return phase === 'cookStation' && fryer ? 0.04 : BENDS[phase] ?? 0
 }
+/** and where he's bent, of his height (StaffFigure's `leanAt`: at the waist, but for the plates set down on their stack: the low rack's right behind him there, and what's
+ * under where he bends goes back into it) */
+export const platerBendsAt = (phase: string) => (phase === 'put' ? 0.15 : 0.55)
 
 // ---- the plates, off a rack and onto a stack (his own seconds from when he's stood there; under 0, on his way still: his half a second at them's the shop's)
 

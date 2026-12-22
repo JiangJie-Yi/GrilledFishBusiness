@@ -5,7 +5,7 @@ import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds }
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Said } from '@/game/staff/crewActs'
 import { newPrep, partOf, planPrep, prepAt, PREP_OF } from '@/game/staff/prepWork'
-import { AT_PAN, basketAt, boardOut, boardRound, DISH_DOWN_S, DISH_NEXT_S, DISH_OUT, dishUp, downWith, fryPanOn, handAt, HANDS, newBasket, newPan, newShift, newSticks, panAt, platerBends, PLATES, platerSays, roundShelf, SHIFT_S, sticksAt, TOSS_S, TURN_EARLY, tossSize,
+import { AT_PAN, basketAt, boardOut, boardRound, DISH_DOWN_S, DISH_NEXT_S, DISH_OUT, dishUp, downWith, fryPanOn, handAt, HANDS, newBasket, newPan, newShift, newSticks, panAt, platerBends, platerBendsAt, PLATES, platerSays, roundShelf, SHIFT_S, sticksAt, TOSS_S, TURN_EARLY, tossSize,
   upWith, type BasketAt, type HandAt, type PanAt, type Ware } from '@/game/staff/platerActs'
 
 /** every dish made off the fire, one of it by the slowest cook and as many as go in at once by the quickest: what it's made in, its whole time */
@@ -236,5 +236,13 @@ feature('三廚在爐子、油炸台、碗盤架前的動作', () => {
     and('到了繼續彎著拿、彎著放', () => { expect(platerBends('take', 0, 'low', false)).toBeGreaterThan(0.2); expect(platerBends('putLow', 0, undefined, false)).toBeGreaterThan(0.2) })
     and('大架子的盤子站著拿', () => { expect(platerBends('toRack', 0.1, 'rack', false)).toBe(0); expect(platerBends('take', 0, 'rack', false)).toBe(0) })
     and('炸籃的把手就在面前，只微微往前', () => { expect(platerBends('cookStation', 0, undefined, true)).toBeLessThan(platerBends('cookStation', 0, undefined, false)) })
+  })
+
+  scenario('放乾淨盤子時背後就是矮架，往前傾，背不往後退進架子', ({ given, then, and }) => {
+    // (the widest of him, of his height: his back)
+    const BACK = 0.29
+    given('他站在盤子堆前，矮架緊貼在背後', () => {})
+    then('彎的地方比背低：背跟著往前', () => { expect((BACK - platerBendsAt('put')) * Math.sin(platerBends('put', 0, undefined, false))).toBeGreaterThan(0) })
+    and('別的工作還是彎腰，肚子不往檯子裡頂', () => { for (const p of ['cookStation', 'prepCut', 'putLow', 'take', 'stir', 'home']) expect(platerBendsAt(p), p).toBeGreaterThan(BACK) })
   })
 })

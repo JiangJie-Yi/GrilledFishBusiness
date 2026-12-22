@@ -211,8 +211,8 @@ import { SQUEEZE_ROOM, PassSqueeze, passTurn, passUp, TRAY_PASS_UP } from './gue
 import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
 import { PEOPLE_SCALE, STAFF_SCALE } from './guestbar/fixedSizes'
 import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coalAct'
-import { platerActs, platerBegins, platerDishes, platerHas, platerLeans, platerRow, type PlaterShop } from './guestbar/platerActing'
-import { platerBends, PLATES, TURN_EARLY } from '@/game/staff/platerActs'
+import { platerActs, platerBegins, platerDishes, platerHas, platerLeans, platerLeansAt, platerRow, type PlaterShop } from './guestbar/platerActing'
+import { platerBends, platerBendsAt, PLATES, TURN_EARLY } from '@/game/staff/platerActs'
 import { SOUS_AT, toBar } from './roasting/kitchen'
 import { CHEF_CARRY } from './roasting/crew'
 import { CHEF_TURN } from './roasting/turnOver'
@@ -8710,6 +8710,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         o.userData.lean = (pl.phase === 'liftSack' ? 0.5 * bend(0.8) : pl.phase === 'sprinkle' || pl.phase === 'scoopWater' ? 0.32 * bend(0.8)
           : pl.phase === 'fillCrate' ? 0.22 * Math.sin(Math.PI * Math.max(0, Math.min(1, (pl.t - 0.2) / 0.7))) : 0)
           + platerLeans(platerBends(pl.phase, pl.len / SERVER_SPEED - pl.t, pl.src, kitchenJob.current?.station === 'fryer'), dt)
+        o.userData.leanAt = platerLeansAt(platerBendsAt(pl.phase), dt)
         // (item 1133, its ninth batch: one squeezing past behind them at their work: leaned in to it a little more, out of the way, eased in and out)
         const atWork = pl.phase === 'cookStation' || pl.phase === 'stir' || pl.phase === 'shape' || pl.phase === 'grate' || pl.phase === 'prepCut'
         platerTuck.current += ((atWork && (SQUEEZE_BY.get(o) ?? 0) > performance.now() ? 1 : 0) - platerTuck.current) * Math.min(1, dt * SQUEEZE_RATE)

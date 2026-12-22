@@ -63,6 +63,8 @@ function draw(p: Player) {
   const z = sizeOf(p.who, ++p.n)
   p.next = z.amp; p.slow = z.slow; p.nextLean = z.lean; p.nextTip = z.tip
 }
+/** those whose hands go to themselves, to their own brow: there every time, however big they go through it (a small go put the palm into their nose, a big one up into their hair) */
+const TO_SELF: ReadonlySet<string> = new Set(['sweat'])
 /** and begun */
 function begin(p: Player) { p.amp = p.next; p.lean = p.nextLean; p.tip = p.nextTip }
 
@@ -99,7 +101,8 @@ export function play(p: Player, go: Go, m: Motion | null, dt: number): Acting {
       tip = p.tip + (p.nextTip - p.tip) * k
       own = 1
     } else own = Math.sin(Math.PI * Math.min(1, Math.max(0, p.t)))
-    actAt(m, p.t, p.raw, amp * go.amp, 1, go.crisp, go.side)
+    const size = amp * go.amp
+    actAt(m, p.t, p.raw, size, TO_SELF.has(go.id ?? '') ? 1 / size : 1, go.crisp, go.side)
     p.raw.sway += OWN_LEAN * lean * own
     p.raw.hs += OWN_TIP * tip * own
     p.raw.ht += OWN_TIP * lean * own
