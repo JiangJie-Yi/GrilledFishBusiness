@@ -58,8 +58,8 @@ const CORNER = { x: 1.48 - STREET_PLAN.earthRound, z: 1.8 - STREET_PLAN.earthRou
 const inArea = (x: number, z: number) =>
   x > AREA.x[0] && x < AREA.x[1] && z < AREA.z[1] && (x < CORNER.x || z < CORNER.z || (x - CORNER.x) ** 2 + (z - CORNER.z) ** 2 < CORNER.r ** 2)
 /** (the streaks: rainLook's STREAKS, item 1611: over the roof's tiles as over the ground, as many to a square metre) */
-const DROPS = 40, SPLASHES = 32
-/** (item 1821) the drops off the umbrellas' rims and off a runner's heels, the most of them in the air at once (in the drips' mesh); how far out from
+const DROPS = 40, SPLASHES = 48
+/** (item 1821) the drops off the umbrellas' rims and off the walkers' heels, the most of them in the air at once (in the drips' mesh); how far out from
  * the door a rim's are let fall (nearer, it's the steps under them: no ring there); how long after an umbrella was last drawn up it's gone (ms) */
 const RIM_DROPS = 64, RIM_Z = 0.95, KASA_GONE = 250
 /** (item 1821) the streaks' own splashes besides the drips', the most of them at once (in the drips' mesh: no draw more), and how long one lasts
@@ -254,7 +254,8 @@ function plop(m: { sp: Splash[]; next: number }, x: number, y: number, z: number
   m.next = (m.next + 1) % LANDS
   q.x = x; q.y = y; q.z = z; q.r = big; q.t = 0
 }
-/** a drip's ring there (the first SPLASHES of them), `big` of one off the eave onto the gravel; none if they're all in use */
+/** a drip's ring there (the first SPLASHES of them: a downpour's drips have some 30 of them at once, the rest the walkers' steps'), `big` of one off the
+ * eave onto the gravel; none if they're all in use */
 function ringAt(sp: Splash[], x: number, y: number, z: number, big: number) {
   for (let j = 0; j < SPLASHES; j++) if (sp[j].t >= 1) {
     const s = sp[j]
@@ -313,31 +314,31 @@ export const DoorRain = memo(function DoorRain() {
   }, [])
   const group = useRef<THREE.Group>(null)
   useEffect(() => () => { for (const m of [made.streaks, made.drops, made.splashes]) m.dispose() }, [made])
-  // (item 1821: a runner's foot down out there on wet ground: no dust off it; while it rains on it (not under the eave), a ring where it came down (a
-  // puddle's water has its own: ground.tsx's) and a drop or a few hopping up behind it, fanned out)
+  // (item 1821: a foot down out there on wet ground: no dust off it; while it rains on it (not under the eave), a ring where it came down (a
+  // puddle's water has its own: ground.tsx's) and a drop or a few hopping up behind it, fanned out; less at a walk than at a run)
   useEffect(() => {
-    WET_STEP.at = (heel, backX, backZ) => {
+    WET_STEP.at = (heel, backX, backZ, run) => {
       const g = group.current, k = RAIN_NOW.k
       if (!g || raisesDust(k, GROUND_WET.k)) return false
       const p = made.heel.copy(heel).applyMatrix4(made.inv.copy(g.matrixWorld).invert())
       if (!outThere(p.x, p.y, p.z)) return false
-      const n = stepDrops(k)
-      if (!n || !inArea(p.x, p.z) || p.z < AREA.z[0] || (p.z < EAVE.z && p.x > EAVE.x[0] && p.x < EAVE.x[1])) return true
-      const b = made.back.set(backX, 0, backZ).transformDirection(made.inv)
-      if (!inPuddle(g, made.at, WATER_GROUND.water, p.x, p.z)) ringAt(made.sp, p.x, GROUND_Y + 0.0155, p.z, stepRing(k))
+      if (!WET_STEP.falls || !inArea(p.x, p.z) || p.z < AREA.z[0] || (p.z < EAVE.z && p.x > EAVE.x[0] && p.x < EAVE.x[1])) return true
+      const n = stepDrops(k, run), b = made.back.set(backX, 0, backZ).transformDirection(made.inv)
+      if (!inPuddle(g, made.at, WATER_GROUND.water, p.x, p.z)) ringAt(made.sp, p.x, GROUND_Y + 0.0155, p.z, stepRing(k, run))
       for (let i = 0; i < n; i++) {
         const out = rnd(0.4, 0.8), side = (n > 1 ? (2 * i) / (n - 1) - 1 : rnd(-0.5, 0.5)) * rnd(0.4, 0.7)
-        letGo(made.rim, p.x, p.y, p.z, -stepHop(k) * rnd(0.75, 1.1), b.x * out - b.z * side, b.z * out + b.x * side, 1.3, 0.6)
+        letGo(made.rim, p.x, p.y, p.z, -stepHop(k, run) * rnd(0.75, 1.1), b.x * out - b.z * side, b.z * out + b.x * side, 1.3, 0.6)
       }
       return true
     }
-    return () => { WET_STEP.at = null }
+    return () => { WET_STEP.at = null; WET_STEP.falls = false }
   }, [made])
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05), k = RAIN_NOW.k
     const { streaks, drops, splashes, st, cl, dr, sp, rim, caps, m4, col } = made
     // (the streaks while it rains; the drips while there's water to come off the roof, a while after it's stopped as well)
     const on = k > 0.02, runs = RAIN_NOW.left > 0.02
+    WET_STEP.falls = on
     // (what's under each place: looked for as a shower starts and every LAND_AGAIN s while it rains, one place a frame)
     const g = group.current
     if (on && g?.parent) {

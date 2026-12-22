@@ -81,7 +81,7 @@ feature('下雨的每一樣細節都跟著雨量（0～100%）變（第 1821 項
       expect([rimDrips(0), rimDrips(1)]).toEqual([0, RIM_DRIPS])
     })
   })
-  // (the owner's puffs of dust at a runner's heels, 2026-11-09: a child running in, the staff out to the bins, in a downpour too)
+  // (the owner's puffs of dust at a runner's heels, 2026-11-09: a child running in, a cook hurrying in to work, in a downpour too)
   scenario('在店外跑步：地是濕的就不揚塵，改成濺起水花，雨越大濺越多', ({ then, and }) => {
     then('下雨時不揚塵：10% 的毛毛雨、地才剛開始濕也一樣', () => { for (const k of KS) expect(raisesDust(k, 0)).toBe(false) })
     and('每一步濺起幾滴：10% 一滴、100% 四滴，跳得越來越高，水紋越來越大', () => {
@@ -94,6 +94,17 @@ feature('下雨的每一樣細節都跟著雨量（0～100%）變（第 1821 項
       expect(stepDrops(0)).toBe(0)
     })
     and('地乾了，照舊揚塵', () => expect(raisesDust(0, 0)).toBe(true))
+  })
+  // (nobody out there runs but the children and a cook now and then: the grown-ups come and go unhurried, as the owner has them)
+  scenario('在雨裡慢慢走的人，每一步也有水花，比跑的小', ({ then, and }) => {
+    then('毛毛雨只有腳下一圈水紋；小雨起帶起一滴，豪雨兩滴', () => {
+      expect([0.1, 0.3, 0.5, 0.7, 1].map((k) => stepDrops(k, false))).toEqual([0, 1, 1, 1, 2])
+      expect(stepDrops(0, false)).toBe(0)
+    })
+    and('跳得比跑的低、水紋比跑的小，一樣是雨越大越大', () => {
+      for (const k of KS) { expect(stepHop(k, false)).toBeLessThan(stepHop(k)); expect(stepRing(k, false)).toBeLessThan(stepRing(k)) }
+      expect(rises((k) => stepHop(k, false))).toBe(true); expect(rises((k) => stepRing(k, false))).toBe(true)
+    })
   })
   scenario('門口的竹葉：雨越大，被打得抖得越快、越大', ({ then, and }) => {
     then('兩樣都跟著雨量', () => { expect(rises(leafFar)).toBe(true); expect(rises(leafPace)).toBe(true) })

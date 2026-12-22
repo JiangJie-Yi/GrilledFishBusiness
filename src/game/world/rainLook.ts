@@ -48,9 +48,12 @@ export const raisesDust = (rain: number, damp: number) => rain <= 0.02 && damp <
 /** what each footfall throws up instead while it rains on it: how many drops, how fast they hop up (the doorway's units a second), and how big
  * the ring is where it came down (of a drip's off the eave) */
 export const STEP = { drops: [1, 4], hop: [1.4, 2.5], ring: [0.7, 1.3] } as const satisfies Record<string, Range>
-export const stepDrops = (k: number) => (k > 0.02 ? Math.round(mix(...STEP.drops, k)) : 0)
-export const stepHop = (k: number) => mix(...STEP.hop, k)
-export const stepRing = (k: number) => mix(...STEP.ring, k)
+/** that's at a run (the children's, the cooks' late for work); at a walk, everyone else's out there, how much of it: the ring a little smaller, the
+ * drops fewer and lower (none in a drizzle, one off each heel from a light rain on, two in a downpour) */
+export const WALKED = { drops: 0.5, hop: 0.7, ring: 0.8 } as const
+export const stepDrops = (k: number, run = true) => (k > 0.02 ? Math.floor(Math.round(mix(...STEP.drops, k)) * (run ? 1 : WALKED.drops)) : 0)
+export const stepHop = (k: number, run = true) => mix(...STEP.hop, k) * (run ? 1 : WALKED.hop)
+export const stepRing = (k: number, run = true) => mix(...STEP.ring, k) * (run ? 1 : WALKED.ring)
 
 // ---- the leaves of the bamboo by the door under the drops (decor/BarFurnish; the fish lantern beside it already swings the more for the rain)
 /** how much further they shiver than in the dry street's air (0 none more: kept under what the typhoon's gusts have, which they've room for) and how
