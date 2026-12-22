@@ -50,10 +50,11 @@ export function stepAct(s: ActState, want: ActMood | null, now: number, size = 1
     beginAct(s, want, now, size)
     return
   }
-  // (still at it: held on, a round at a time; not once it's been let go of (endAct): given its next round the very next frame, it went on as before)
+  // (still at it: held on, a round at a time; not once it's been let go of (endAct): given its next round the very next frame, it went on as before; nor
+  // once they're coming back from it: heard again just then, they were back in the middle of it from one frame to the next)
   if (s.mood && want === s.mood && !s.left) {
     const [, most] = holdOf(s.mood), held = now - s.at - inS(s.mood)
-    if (held > s.hold - 0.05 && s.hold + 1e-6 < most) s.hold = Math.min(most, s.hold + MOOD_ACTS[s.mood].loop.s)
+    if (held > s.hold - 0.1 && held < s.hold + 0.05 && s.hold + 1e-6 < most) s.hold = Math.min(most, s.hold + MOOD_ACTS[s.mood].loop.s)
   }
 }
 /** begun at once, whatever they're at (and gone over into from what they were acting) */

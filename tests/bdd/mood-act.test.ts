@@ -124,6 +124,11 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
     })
   })
 
+  scenario('心情斷了一下，收到一半又來：照樣收完，不會倒回去再演', ({ given, when, then }) => {
+    given('慌張一下就過去的人，正要收', (w) => { const s = newAct(); beginAct(s, 'panic', 0); w.end = actS(s); w.back = w.end - outS('panic') * 0.7 })
+    when('這時又慌張起來', (w) => { w.m = run(8, (t) => (t < 1 || t >= w.back ? 'panic' : null)) })
+    then('在原本的時間收完', (w) => { const on = w.m.filter((x: Frame) => x.on); expect(on[on.length - 1].t).toBeLessThan(w.end + 0.02); expect(starts(w.m)).toEqual([0]) })
+  })
   scenario('有事要做就先收起來', ({ given, then }) => {
     given('生氣到一半，被叫去做事', (w) => { const s = newAct(); beginAct(s, 'anger', 0); w.before = actS(s); endAct(s, 1); w.after = actS(s) })
     then('馬上開始收，不用等停完', (w) => { expect(w.after).toBeLessThan(w.before); expect(w.after).toBeCloseTo(1 + outS('anger'), 5) })

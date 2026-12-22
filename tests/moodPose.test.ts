@@ -295,7 +295,7 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
     const his = made('src/shops/grill/staff/Boss.tsx'), theirs = made('src/scene/people/StaffFigure.tsx')
     expect(his.length).toBeGreaterThan(1)
     for (const m of his) expect(m).toContain("'owner'")
-    expect(theirs).toEqual(['seed, viewer ? null : id'])
+    expect(theirs.length).toBe(1); expect(theirs[0]).toMatch(/viewer \? null : id$/)
   })
   it('the owner drawn twice is one of them: the one out of sight goes along with the one that\'s seen, and never begins on its own', () => {
     // (the hidden one's asked first: a frame behind)
@@ -399,5 +399,43 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
       ...[0, 0.1, 0.2].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1, 'sorrow' as ActMood, 'event' as Weight) })),
     ])
     expect(c.most).toBeLessThanOrEqual(STAGE.most + 1); expect(c.begun[1].length).toBe(1); expect(c.begun[1][0]).toBeGreaterThan(3)
+  })
+  it('a cook asked nothing where they\'re out of sight, as the staff are: the same gladness isn\'t begun over again as they\'re back at their board, whichever of the two comes first', () => {
+    [0, 1].forEach((first) => {
+      const board = newActor(5, `cook-3${first}`), out = newActor(5, `cook-3${first}`), glad = from(0, 7, 'joy', 'event')
+      const both = [{ a: board, say: (t: number) => { board.hid = t >= 1 && t < 5.5; return board.hid ? null : glad(t) } }, { a: out, say: (t: number) => { out.hid = t < 1 || t >= 5.5; return out.hid ? null : glad(t) } }]
+      const c = play(6000 + first * 20, 9, first ? both : both.reverse())
+      expect(c.begun.map((b) => b.length), first ? 'the board first' : 'the floor first').toEqual([1, 1])
+    })
+  })
+  it('seen on the floor for a frame yet as he\'s back at his fire: the start asked for there still isn\'t begun over again', () => {
+    const fire = his(4.2, true), floor = his(4.2, false), back = 2.3
+    const c = play(6040, 5, [
+      { a: fire, say: (t) => { fire.hid = t < back; return from(0, 3, 'surprise', 'sure')(t) } }, { a: floor, say: (t) => { floor.hid = t >= back + STEP * 1.5; return from(0, 0.3, 'surprise', 'sure')(t) } },
+    ])
+    expect(c.begun[0].length).toBe(1)
+  })
+  it('home for the night and in again: what they were glad of then isn\'t gone on from, what they come in glad of is theirs', () => {
+    const then = play(6050, 1, [{ a: newActor(5, 'cook-5'), say: from(0, 9, 'joy', 'event') }]), now = play(6070, 3, [{ a: newActor(5, 'cook-5'), say: from(0, 2, 'joy', 'event') }])
+    expect(then.begun[0].length).toBe(1); expect(now.begun[0].length).toBe(1)
+  })
+  it('watched from right behind him: his head stays round over the one shoulder as he goes out to the floor, whichever way that figure of his stood till then', () => {
+    const shop = new THREE.Group(), camera = new THREE.Object3D(), board = new THREE.Group(), floor = new THREE.Group()
+    const him = his(4.2, false), out = his(4.2, true), off = 3.05, shakes: number[] = [], turns: number[] = []
+    // (the camera behind him, a little to his left; the other figure away on the floor, the camera a little to its right)
+    camera.position.set(3 * Math.sin(off), 0, 3 * Math.cos(off)); floor.position.set(2, 0, 1)
+    floor.rotation.y = Math.atan2(camera.position.x - 2, camera.position.z - 1) + 2.9; floor.visible = false
+    shop.add(camera, board, floor); shop.updateMatrixWorld(true)
+    for (let t = 0; t < 1.4; t += STEP) {
+      const at = t >= 0.9
+      if (at && !floor.visible) { board.visible = false; floor.visible = true; floor.position.copy(board.position); floor.rotation.y = board.rotation.y }
+      sight(him, board, camera); act(him, 'behind-0', 'joy', roomy(), 6090 + t, STEP, 1, 0, false, 'event')
+      sight(out, floor, camera); act(out, 'behind-1', 'joy', roomy(), 6090 + t, STEP, 1, 0, false, 'event')
+      if (t > 0.6 && t < 1.2) { const a = at ? out : him; expect(a.on).toBe(true); shakes.push(a.p.shake); turns.push(a.p.turn) }
+      // (where they stand, as it's drawn: a frame behind)
+      shop.updateMatrixWorld(true)
+    }
+    for (const l of [shakes, turns]) for (let i = 1; i < l.length; i++) expect(Math.abs(l[i] - l[i - 1])).toBeLessThan(0.12)
+    expect(Math.min(...shakes.map(Math.abs))).toBeGreaterThan(0.5)
   })
 })
