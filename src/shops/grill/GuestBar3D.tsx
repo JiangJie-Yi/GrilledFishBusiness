@@ -9638,7 +9638,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const left = !!given && !ownerServes && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out
           && (x.phase !== 'idle' || closeNext(j) >= 0 || chFor(j) || ragLeft(j) || leftToClear().length > 0 || stoolNext(j) >= 0 || floorLeft(j)))
         const hold = closeUpHolds(left, closeFrom.current, minutesNow())
-        if (hold) SHOP.sipAt = now
+        // (item 1842: past that nothing more's begun, but the day's sheet waits yet for whoever's something in hand, till it's put away and they're on their way: one
+        // worn out, at half pace, was still at the sink with the pairs two and a half hours after the last customer, gone from it as the sheet came up)
+        if (hold || (left && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out && x.phase !== 'idle'))) SHOP.sipAt = now
         BASKETS.busy = hold && tissuesLeft()
       }
     }

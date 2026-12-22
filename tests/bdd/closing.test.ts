@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ASK_S, LET_BY_MIN, OVER_BEAT_MS, SEEN_OUT_MIN, STUCK_MIN, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, newStuck, nightOver, seenNow, stuckStep, type Stuck } from '@/game/service/closing'
+import { ASK_S, LET_BY_MIN, OVER_BEAT_MS, SEEN_OUT_MIN, SHUT_MOST, STUCK_MIN, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, newStuck, nightOver, seenNow, stuckStep, type Stuck } from '@/game/service/closing'
 import { SEEN_MOST } from '@/game/guests/lastOrders'
 import { CLOSE_ASK } from '@/data/talkLines'
 
@@ -11,7 +11,12 @@ feature('結算表等店裡的人都走完才跳（第 1842 項）', () => {
     given('員工還有一位在往外走', (w) => { w.now = { ...now, since: 40, late: 100 } })
     then('走多久都等，結算表不跳', (w) => { expect(nightOver(w.now)).toBe(false) })
     but('都走完一拍以後就跳', (w) => { expect(nightOver({ ...w.now, bare: OVER_BEAT_MS + 1 })).toBe(true) })
-    and('真的有人卡住，也有個最後的時間', () => { expect(nightOver({ ...now, since: SEEN_OUT_MIN })).toBe(true); expect(nightOver({ ...now, late: SEEN_MOST })).toBe(true) })
+    and('真的有人卡住，也有個最後的時間', () => { expect(nightOver({ ...now, since: SEEN_OUT_MIN })).toBe(true); expect(nightOver({ ...now, late: SHUT_MOST })).toBe(true) })
+  })
+  scenario('累壞的外場手腳慢一半，打烊四個小時以後還在水槽洗筷子', ({ given, then, and }) => {
+    given('最後一位客人很晚才走，手上的事還沒收完', (w) => { w.now = { ...now, since: 0, late: SEEN_MOST + 40 } })
+    then('結算表等他收完、走出門才跳，不會讓他憑空不見', (w) => { expect(nightOver(w.now)).toBe(false) })
+    and('收完了走出門，一樣算出門的時間', (w) => { expect(nightOver({ ...w.now, since: 20 })).toBe(false); expect(nightOver({ ...w.now, bare: OVER_BEAT_MS + 1 })).toBe(true) })
   })
   scenario('視窗收起來、畫面沒有在畫的時候，照原本的時間上限', ({ given, then, and, but }) => {
     given('員工走到一半視窗收起來，店裡的人都不會動了', (w) => { w.now = { ...now, seen: false } })

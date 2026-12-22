@@ -13,16 +13,19 @@ export const UNSEEN_MS = 20000
 export const seenNow = (now: number, drawnAt: number) => now - drawnAt < UNSEEN_MS
 
 /** a beat with everyone gone before the day's sheet comes up (ms); and the longest it waits for those on their way out: put away, by the wall's clock (ms) or the
- * game's minutes, whichever's first; on the screen, the game's minutes with no customer in and nobody at the closing up any more (only someone stuck takes it) */
+ * game's minutes, whichever's first; on the screen, the game's minutes with no customer in and nobody at anything any more (only someone stuck takes it) */
 export const OVER_BEAT_MS = 1500, UNSEEN_OUT_MS = 40000, UNSEEN_OUT_MIN = 45, SEEN_OUT_MIN = 60
+/** and on the screen, whatever's on, the game's minutes past closing further than any night goes: the last customer seen out at the latest (SEEN_MOST), and a worn-out
+ * server on their own to close up after them, at half pace (at SEEN_MOST itself, one still at the sink with the last pairs was gone from it as the sheet came up) */
+export const SHUT_MOST = SEEN_MOST + 180
 /**
  * Whether the night's over and the day's sheet comes up: nobody left in sight for a beat (`bare`, ms: no staff on their way out, and on the screen no customer
  * either); or it's been put away (`away` ms, `awayMin` the game's minutes) as long as those on their way out were ever given; or on the screen, those going have
- * been at it `since` of the game's minutes, or it's `late` past closing, further than any night goes
+ * been at it `since` of the game's minutes (from when the last of them was done with what they were at), or it's `late` past closing, further than any night goes
  */
 export function nightOver({ bare, seen, since, away, awayMin, late }: { bare: number; seen: boolean; since: number; away: number; awayMin: number; late: number }) {
   if (bare > OVER_BEAT_MS) return true
-  return seen ? since >= SEEN_OUT_MIN || late >= SEEN_MOST : away > UNSEEN_OUT_MS || awayMin >= UNSEEN_OUT_MIN
+  return seen ? since >= SEEN_OUT_MIN || late >= SHUT_MOST : away > UNSEEN_OUT_MS || awayMin >= UNSEEN_OUT_MIN
 }
 
 /** who's asked next if they'd like the bill: of those done and still sat (`since`, when they were done), the one longest at it who hasn't been (`asked`); none, null */
