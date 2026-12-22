@@ -228,7 +228,6 @@ export function layDown(p: Piece, dt: number, at: THREE.Vector3, q: THREE.Quater
   if (k >= 1) LAID.delete(p)
   return k
 }
-export const beingLaid = (p: Piece) => LAID.has(p)
 
 const C0 = new THREE.Vector3()
 /** how low his hands go over the board: its wood, and the hand's own half */

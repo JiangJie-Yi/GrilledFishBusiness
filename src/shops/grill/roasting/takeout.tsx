@@ -197,15 +197,16 @@ function bentoLid() {
   // (the cord near the box's far end, clear of the print; the sleeve long enough to go under it)
   const cordZ = BOX_Z1 - 0.03, cw = 0.006, side = BOX_W / 2
   const parts = [
-    // (the cord: over the top (above the paper), down both sides, a hair out from the lid's rim, then from the box's)
-    bentoBlock(BOX_W + 2 * out + 0.007, 0.004, cw, 0, LID_TOP + 0.004, cordZ, CORD_RED),
+    // (the cord: over the top (above the paper and the chopsticks' sleeve), down both sides from under it, a hair out from the lid's rim, then from
+    // the box's)
+    bentoBlock(BOX_W + 2 * out + 0.007, 0.0045, cw, 0, LID_TOP + 0.00425, cordZ, CORD_RED),
     ...[-1, 1].flatMap((sx) => [
-      bentoBlock(0.003, LID_TOP + 0.006 - LID_RIM, cw, sx * (side + out + 0.002), (LID_TOP + 0.006 + LID_RIM) / 2, cordZ, CORD_RED),
+      bentoBlock(0.003, LID_TOP + 0.002 - LID_RIM, cw, sx * (side + out + 0.002), (LID_TOP + 0.002 + LID_RIM) / 2, cordZ, CORD_RED),
       bentoBlock(0.003, LID_RIM - 0.001, cw, sx * (side + 0.002), (LID_RIM + 0.001) / 2, cordZ, CORD_RED),
     ]),
     // (the chopsticks' sleeve: lying along the table, under the cord, toward the cook's side (its own -x is away from the cook))
-    bentoBlock(0.026, 0.006, 0.26, -side + 0.075, LID_TOP + 0.0045, zc + 0.05, SLEEVE_WHITE),
-    bentoBlock(0.0265, 0.0065, 0.035, -side + 0.075, LID_TOP + 0.0046, zc + 0.05 - 0.09, CORD_RED),
+    bentoBlock(0.026, 0.0035, 0.26, -side + 0.075, LID_TOP + 0.00325, zc + 0.05, SLEEVE_WHITE),
+    bentoBlock(0.0265, 0.004, 0.035, -side + 0.075, LID_TOP + 0.00335, zc + 0.05 - 0.09, CORD_RED),
   ]
   lidGeo = { wood: mergeGeometries(wood.map((g) => g.toNonIndexed()))!, rest: mergeGeometries(parts.map((g) => g.toNonIndexed()))! }
   return lidGeo

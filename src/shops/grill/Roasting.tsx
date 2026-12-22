@@ -5335,7 +5335,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             p.wasDone = true
             flashUntil.current.set(p.key, performance.now() + 650)
             sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), 1)
-            WISP_FEED.to?.({ key: `done-${p.key}`, at: [p.node.position.x, p.node.position.y + 0.05, p.node.position.z] })
+            WISP_FEED.to?.({ key: `done-${p.key}`, at: [0, 0.05, 0], on: p.node })
           }
           if (FATTY.test(p.id) && r > 0.33 && r < 1.1 && heatOf() > 0.15 && Math.random() < dt * 0.14) {
             FIRE_FLARE.fat = Math.max(FIRE_FLARE.fat, 0.55 + 0.45 * Math.random())
@@ -5369,8 +5369,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         else p.landed = -1
         if (p.flight < 1 && p.flight + dt / FLIGHT_SECONDS >= 1 && !p.eaten) {
           p.landed = 0
-          const at = inBasket(p) ? basketAt(0) : p.toP
-          WISP_FEED.to?.({ key: p.key, at: [at.x, at.y + STEAM_FROM, at.z] })
+          WISP_FEED.to?.({ key: p.key, at: [0, STEAM_FROM, 0], on: p.node })
         }
         // (served at the bar, it waits in the cook's hand by the fire till the customer's plate is set down for it)
         const plateless = p.container === 'bar' && bar && !SERVICE.servers && !p.via && p.flight === 0 && !PLATES_SET.has(p.seat)
@@ -5397,6 +5396,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // (on the plate already, the plate put down: there at once (item 203: its flight restarted at 0.6, it jumped up 0.43 off the plate
             // as the server set it down, and dropped back))
             p.flight = 1
+            // (and steaming, as its customer has it before them (item 1831: only at the plating place, before))
+            WISP_FEED.to?.({ key: `seat-${p.key}`, at: [0, STEAM_FROM, 0], on: p.node })
           } else if (SERVICE.carried.has(p.key)) {
             // (on the server's tray, where they hold it: its spot moved with it, as above; the bar hands it in its own frame)
             // (item 1133: and noted, for the server's frame to move it on with its plate this frame (CARRIED_NODES))
