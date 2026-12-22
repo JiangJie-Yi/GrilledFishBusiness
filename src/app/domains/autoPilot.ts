@@ -7,6 +7,7 @@ import { SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW } from '@/game/world/shopStat
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY, CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
+import { staffStay } from '@/game/guests/lastOrders'
 import { DISHES } from '@/data/menu'
 import { talkersOf, delayOf, lineOf } from '@/game/staff/commute'
 import { minutesNow, getClock } from '@/ui/kit/clockStore'
@@ -131,12 +132,15 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     const wait = window.setInterval(() => {
       const late = gameMinutes() - closingAt.current
       SHOP.hurry = late >= CLOSE_HURRY
+      SHOP.late = late
       // (item 838, the Tester window's: at CLOSE_HARD the staff went home with the last still in the till's queue, the cashier with them, a
       // server called round to ring each up, the shop shut 54 minutes past its time. Those still eating or waiting are seen out at
       // CLOSE_HARD as before; those already up and paying, walking out, are waited for a while more (CLOSE_LAST), the cashier stays)
       const eating = (guestsRef.current[DISHES[active].id] ?? []).some((g) => g.state === 'waiting' || g.state === 'eating')
       // (item 1403: nor with a takeaway rung in or ordered through an app still to be fetched)
-      if ((eating && late < CLOSE_HARD) || (SHOP.inRoom + SHOP.toFetch > 0 && late < CLOSE_HARD + CLOSE_LAST)) return
+      // (item 1837: nor on a takeaway taken and not in its customer's hands yet: made and handed over first, or, out of time, sorry said and its money
+      // given back (game/guests/lastOrders, Roasting))
+      if ((eating && late < CLOSE_HARD) || (SHOP.inRoom + SHOP.toFetch > 0 && late < CLOSE_HARD + CLOSE_LAST) || staffStay(SHOP.owed, late)) return
       window.clearInterval(wait)
       setLeaving(true)
     }, 300)

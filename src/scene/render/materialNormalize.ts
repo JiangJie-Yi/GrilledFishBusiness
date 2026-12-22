@@ -18,7 +18,7 @@ import * as THREE from 'three'
 import { capMaterial } from './textureCap'
 import { unroot } from './worldMerge'
 import { stir } from './hiddenMatrices'
-import { castersIn, castersOnly } from './shadowCasters'
+import { castersIn, castersOnly, shadowsInFrame } from './shadowCasters'
 
 // (item 767: the stand-ins' picture placing (offset, repeat, turn) never changes, its matrix kept as made, the one that changes nothing: three
 // otherwise works each picture's matrix out again (sines and cosines) every time a material's uniforms are sent, for the white four or five
@@ -588,4 +588,6 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
   }
   // (item 767: the shadows' maps drawn from the list of what casts, scene/render/shadowCasters)
   castersOnly(r)
+  // (item 1838: and under the view's own frame number: everyone drawn as they stand this frame, every frame)
+  shadowsInFrame(r)
 }

@@ -17,15 +17,15 @@ export const RIDER_SHARE = 0.5
 export const LAST_CALL_GAP = 0.25
 /** the gap before the next one: a quarter in the last half hour */
 export const takeoutGap = (lastCall: boolean, crowd = 1) => TAKEOUT_GAP * crowd * (lastCall ? LAST_CALL_GAP : 1)
-/** the game's minutes a takeaway takes once its last piece is off the fire: packed into its box, carried out to the till, handed over */
+/** the game's minutes a takeaway takes once its last piece is off the fire to be packed into its box (whether one's taken with closing near: lastOrders) */
 export const PACK_MIN = 6
 /**
- * Whether a takeaway can be done and handed over by closing, `left` minutes off, each of its dishes `cookMin` of the game's minutes on the
- * fire as it burns now (item 329: those taken in the last half hour (fish of half an hour on the fire at 04:25) were grilled past closing,
- * the shop kept open for them till its last minute, an hour on, everyone paid overtime and the night's rate): in that half hour only what's
- * quick is taken, and in its last minutes nothing
+ * Whether a takeaway packed goes out of the kitchen now: into its customer's own hands with them stood waiting in the genkan (`waiting`), or, with someone at the
+ * counter to keep it (`counter`), onto the stand by the till for them, whoever they are and wherever they've got to (item 1403: those on the phone not come yet;
+ * item 1837: one stood out before the door too, the corner by the till another's who's waiting for theirs. Theirs was packed and lay in the kitchen all that
+ * while, and they weren't let in to the till, as nothing was on the stand for them: 52 minutes, and at closing for good)
  */
-export const fitsBeforeClose = (cookMin: readonly number[], left: number) => cookMin.every((m) => m + PACK_MIN <= left)
+export const boxGoes = (o: Pick<TakeoutOrder, 'ready' | 'taken'>, waiting: boolean, counter: boolean) => o.ready && !o.taken && (waiting || counter)
 /** how many dishes an order's for: a takeaway one or two, a delivery up to three */
 export const takeoutSize = (rider: boolean, r: number) => 1 + Math.floor(r * (rider ? 3 : 2))
 /** (item 1403) how an order to take away comes: someone walks in for it, rings for it, or it's placed through a delivery app (game/guests/phoneOrders) */
@@ -49,7 +49,10 @@ export type TakeoutOrder = { id: number; rider: boolean; items: number; packed: 
   pulp?: string; pulpAsked?: boolean; pulpIn?: boolean; ptier?: number
   /** (item 1783) what's grilled of it laid in the compartment bento, a cell for each kind (takeoutPack's setFits: its rice ball and its fish
    * or meat among it, all of it fitting), not the cedar box; where each of it lies there, planned as it was ordered (setPlan) */
-  set?: boolean; plan?: SetPlace[] }
+  set?: boolean; plan?: SetPlace[]
+  /** (item 1837, game/guests/lastOrders) the game's minute it's to be packed by, as reckoned when it was taken; `over`: no order at all, only someone come in to
+   * ask for one too late, told so and off again; `sorry`: not done in time after closing, given up by the shop: its customer told so before they go */
+  due?: number; over?: boolean; sorry?: boolean }
 
 /** how many takeaways the warming tub on the takeaway table is keeping warm (the owner's, 2026-11-11: it holds the takeaways, not rice): those
  * packed and ready that haven't been handed over yet, as many as it holds */

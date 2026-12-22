@@ -124,6 +124,9 @@ export function mopPose(t: number) {
 }
 /** the hands as the long things are carried (their upright frame): up at the belly either side, a little out before them */
 export const CARRY_L = new THREE.Vector3(-0.27, 0.42, 0.12), CARRY_R = new THREE.Vector3(0.27, 0.43, 0.12)
+/** (item 1820) the pan's hand along a lane one body wide (the stock room's, `narrow`): the pan (0.15 either side of its pole) before their left
+ * foot; at their side it's 0.42 out from their middle, and went 8 cm into the stock along the lane */
+export const CARRY_L_IN = new THREE.Vector3(-0.14, 0.42, 0.27)
 /** how far the stoop is while they sweep or mop, a little bent (the hand broom had them bent double, item 1129) */
 export const SWEEP_STOOP = 0.24
 
@@ -146,7 +149,7 @@ const HEAD_X = new THREE.Vector3(), HEAD_Z = new THREE.Vector3(), HEAD_M = new T
 const TURN_Q = new THREE.Quaternion(), TURN_HALF = new THREE.Quaternion().setFromAxisAngle(UP_Y, Math.PI / 2), SET_Q = new THREE.Quaternion()
 const SET_B = new THREE.Vector3(), SET_HANG = new THREE.Vector3(), SET_G = new THREE.Vector3()
 /** what a holder's userData says of their sweeping things */
-export type SweepJob = { sweep?: number; broom?: boolean; broomLay?: number; panTip?: number; broomDown?: boolean }
+export type SweepJob = { sweep?: number; broom?: boolean; broomLay?: number; panTip?: number; broomDown?: boolean; narrow?: number }
 /**
  * The dustpan and the broom as their holder's userData has them (hand positions in the frame they're drawn in): swept with (`sweep`: the
  * broom in the pose, the pan stood on the floor); carried (`broom`): the pan upright in the left hand by its pole, tipped forward about it

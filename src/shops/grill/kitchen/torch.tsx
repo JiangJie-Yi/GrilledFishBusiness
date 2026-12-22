@@ -32,7 +32,7 @@ import { SOFT_DOT } from '@/scene/effects/softDot'
 import { inkModel } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { tick } from '@/scene/kit/speed'
-import { ALONG, COOK_NOTCH, FETCHER, FIRE_FLARE, FIRE_SHIFT, HELPER_OUT, LAY, OWNER_GRILL, PLATER_OUT, SEATS_TAKEN, tipOver } from '@/shops/grill/bar'
+import { ALONG, COOK_NOTCH, FETCHER, FIRE_FLARE, FIRE_SHIFT, HELPER_OUT, LAY, OWNER_GRILL, PLATER_OUT, SEATS_TAKEN, seenLately, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { CHEF_CARRY, CHEF_TRIP } from '@/shops/grill/roasting/crew'
@@ -268,7 +268,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     const top = V[0].set(0, 0, 0).applyMatrix4(fr.matrixWorld).y
 
     // ---- who's sent for it (game/kitchen/torch): the shop open and busy, the fire slow to catch, the torch in its place and rested
-    const ownerHere = now - OWNER_GRILL.seenAt < 1000
+    const ownerHere = seenLately(OWNER_GRILL.seenAt)
     if (TORCH.who === null) {
       if (dt > 0 && Number.isFinite(TORCH.since)) TORCH.since += dt
       if (!edit && fire && heat && SHOP.open && !SHOP.leaving) {
@@ -282,7 +282,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
         NOW.bed = fire.current ?? 0
         NOW.ownerHere = ownerHere
         NOW.ownerFree = ownerHere && CHEF_CARRY.key === null && !OWNER_GRILL.fanning && now > OWNER_GRILL.fanUntil && now > OWNER_GRILL.dabUntil && now > OWNER_GRILL.pierceUntil + 300
-        NOW.secondFree = !!sec && now - CHEF_TRIP.seenAt < 1000 && CHEF_TRIP.phase === 'idle' && !FETCHER.busy && PLATER_OUT.id !== sec && HELPER_OUT.id !== sec
+        NOW.secondFree = !!sec && seenLately(CHEF_TRIP.seenAt) && CHEF_TRIP.phase === 'idle' && !FETCHER.busy && PLATER_OUT.id !== sec && HELPER_OUT.id !== sec
           && HELPER_OUT.queued === 0 && ON_DUTY.in.has(sec)
         const who = torchCall(NOW)
         if (who) {
@@ -305,7 +305,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     // ---- the second cook sent for it, his round not walked any more (off home, his place gone): let go of; there and at it a minute on
     // (held up somewhere on the way): put back, him sent home with it (never left waiting on it, his board's work and the plates' held up)
     if (TORCH.who === 'second') {
-      if (now - CHEF_TRIP.seenAt > 1500) { TORCH.who = null; TORCH.leg = 'use'; TORCH.body = null; TORCH.heating = false; FETCHER.busy = CHEF_TRIP.phase !== 'idle' }
+      if (!seenLately(CHEF_TRIP.seenAt, 1500)) { TORCH.who = null; TORCH.leg = 'use'; TORCH.body = null; TORCH.heating = false; FETCHER.busy = CHEF_TRIP.phase !== 'idle' }
       else if (TORCH.leg === 'go' && now - TORCH.sentAt > 60000) { TORCH.leg = 'back'; TORCH.since = 0 }
     }
     // ---- in use: its time on (the shop's seconds), broken off if its user's gone (the owner away from his fire, edit mode, the shop shut);
