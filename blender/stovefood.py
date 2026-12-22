@@ -1155,7 +1155,9 @@ def kombu_cut():
 
 
 class HalfRadish(foodlarder.Daikon):
-    """the top half of a daikon, washed, cut across, to be grated: from its top (0) down its own Y to its cut end"""
+    """the top half of a daikon, washed, cut across, to be grated: from its top (0) down its own Y to its cut end. Wiped dry: a drop as big as the
+    larder's, lit from straight above on something this small, was a ring drawn on it, like an eye"""
+    beads = (0.0, 13.0)
 
     def __init__(self, name, long, thick):
         super().__init__(name, long, thick)
@@ -1398,9 +1400,9 @@ def joined(name, bits, me, spot, over=(), mat=None, plate=None, reach=0.075):
         one = me[n].copy()
         one.name = n
         k = len(one.vertices)
-        # (many small ones close together: each its own line, but a fine one)
+        # (many small ones close together: each its own line, but a fine one; what's on the rice balls' counter between the two, by its dishes)
         # (none round a cup's inside: there it would only ever show from under it)
-        G.inked(one, spot, n == "Leaf", 0.0032 if len(bits) > 6 and n not in PREP else G.INK, unseen=(lambda p: p.normal.xy.dot(p.calc_center_median().xy) < 0) if n == "BentoCup" else None)
+        G.inked(one, spot, n == "Leaf", 0.0036 if n in PREP else 0.0032 if len(bits) > 6 else G.INK, unseen=(lambda p: p.normal.xy.dot(p.calc_center_median().xy) < 0) if n == "BentoCup" else None)
         q = bmesh.new()
         q.from_mesh(one)
         q.verts.ensure_lookup_table()

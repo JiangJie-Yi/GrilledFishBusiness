@@ -30,6 +30,7 @@ LEAFY = ((0.42, 0.56, 0.18), (0.66, 0.76, 0.36))
 class Daikon(Grown):
     """a daikon, washed: white, green about its shoulder, its rootlets' scars in rows down two sides, its leaves cut short"""
     side, blunt, far = 0.036, (2.4, 3.4), (0.42, 0.7)
+    beads = (0.2, 13.0)         # the water left standing on it (foodraw's drops: how many, how small)
 
     def stout(self, t):
         return curve((0, 0.08), (0.03, 0.24), (0.09, 0.5), (0.2, 0.78), (0.38, 0.93), (0.68, 1.0), (0.9, 0.98), (0.97, 0.84), (1, 0.7))(t)
@@ -59,7 +60,7 @@ class Daikon(Grown):
         col = mix(col, (0.7, 0.78, 0.42), crown * 0.8)
         k, up = soil(q, self.seed, 0.12, 13)
         col = mix(col, (0.62, 0.5, 0.36), 0.35 * k)
-        return wet(col, 0.24 + 0.15 * smooth(0.5, 0.8, n), 0.0016 * line - 0.0026 * scar + 0.0022 * (n - 0.5), drops(q, self.seed, 0.2, 13.0))
+        return wet(col, 0.24 + 0.15 * smooth(0.5, 0.8, n), 0.0016 * line - 0.0026 * scar + 0.0022 * (n - 0.5), drops(q, self.seed, *self.beads))
 
     def food(self):
         top = [stalk("leaf%d" % k, (0.62 * self.r * r * math.cos(a), self.L / 2 - 0.006, 0.62 * self.r * r * math.sin(a)), h, 0.0135, self.seed + 40 + k,
