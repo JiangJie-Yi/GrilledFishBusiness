@@ -142,6 +142,28 @@ export function sheetInkShape(sheet: THREE.BufferGeometry): THREE.BufferGeometry
 }
 
 /**
+ * (item 1830) A shape without the flat sheets in it (a fish's fins, its tail), its closed parts as they are: a sheet seen from the side it isn't drawn
+ * from shows its line all over it, black. For inkTogether, welded.
+ */
+export function closedInkShape(shape: THREE.BufferGeometry): THREE.BufferGeometry {
+  const w = welded(shape), idx = w.index!, up = Array.from({ length: w.attributes.position.count }, (_, i) => i)
+  const partOf = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i }
+  // (the corners each triangle holds together, one part's; and its edges, a sheet's with a triangle on one side only)
+  const edges = new Map<string, number>()
+  for (let k = 0; k < idx.count; k += 3) for (let e = 0; e < 3; e++) {
+    const a = idx.getX(k + e), b = idx.getX(k + ((e + 1) % 3)), key = a < b ? `${a}-${b}` : `${b}-${a}`
+    up[partOf(a)] = partOf(b)
+    if (!edges.delete(key)) edges.set(key, a)
+  }
+  const sheets = new Set([...edges.values()].map(partOf)), list: number[] = []
+  for (let k = 0; k < idx.count; k++) if (!sheets.has(partOf(idx.getX(k)))) list.push(idx.getX(k))
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', w.attributes.position)
+  g.setIndex(list)
+  return g
+}
+
+/**
  * (item 1810, the owner's 「只要是可以互動的物件，均有邊線。」) The same line round a thing that's seen through (clear plastic, glass): a hull by
  * itself would show dark all through it. One shape, drawn last over the thing (see-through things' own order, after its walls): its own
  * faces that face the eye first, for their depth only, nothing drawn of them (they come with no normal), then its hull's, the ones behind
