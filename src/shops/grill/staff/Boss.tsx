@@ -255,6 +255,8 @@ import { ACT_OF_FACE, bossCue, noCue } from '@/game/staff/moodCues'
 import { crossNow } from '@/game/staff/scold'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
+import type { Acting } from '@/game/staff/acting'
+import { layActing } from '@/scene/people/crewMotionStore'
 import { TURN_RATE, turnEase } from './commuteWalk'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -2120,7 +2122,9 @@ export function eyeFold(root: THREE.Object3D, mine: () => boolean): () => void {
   EYE_FOLDS.push(e)
   return () => { foldEye(e, false); const k = EYE_FOLDS.indexOf(e); if (k >= 0) EYE_FOLDS.splice(k, 1) }
 }
-export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: CrewFace
+export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { face?: CrewFace
+  /** (item 1828) the acting over his pose, frame by frame (the motion editor's, on its stage) */
+  acting?: () => Acting | null
   /** (item 1298) a face asked for frame by frame over `face` (the floor's copy of him: cross at glass broken) */
   faceOf?: () => CrewFace | undefined
   /** (item 1561) his fan tucked in at his waist: always (the viewer's, as he's dressed for work), or (unset) when his own is (FAN_WORN: out
@@ -2164,6 +2168,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
   }, [obj])
   // (the face asked for, a blink every few seconds over it, and a squash and stretch as it changes (the viewer's buttons))
   const t0 = useRef({ face, at: -1e9 })
+  const stood = useRef<({ o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion } | null)[] | null>(null)
   useFrame(({ clock, camera }, dt) => {
     const T = clock.elapsedTime
     const want = faceOf?.() ?? face
@@ -2173,7 +2178,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
     const A = (actor.current ??= newActor(4.2)), room = obj.userData.actRoom as Room | undefined, shown = waistFan ? ACT_WHOLE : room
     let showing = false
     if (shown) {
-      if (waistFan) { CUE.mood = ACT_OF_FACE[want] ?? null; CUE.size = 1 } else if (VIEW_NOW.id === 'boss') CUE.mood = null
+      if (waistFan) { CUE.mood = acting ? null : ACT_OF_FACE[want] ?? null; CUE.size = 1 } else if (VIEW_NOW.id === 'boss') CUE.mood = null
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
       if (!waistFan && obj.parent) sight(A, obj.parent, camera)
@@ -2210,6 +2215,13 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
       fn.visible = on
       fn.scale.setScalar(on ? 1 : 0)
       if (on) { fn.position.copy(WAIST_P); fn.quaternion.copy(WAIST_Q) }
+    }
+    // (item 1828: nothing else moves him or his hands here, so they're put back as they stood before each frame's acting)
+    if (acting) {
+      const s = (stood.current ??= [obj, obj.getObjectByName('BossHandR'), obj.getObjectByName('BossHandL')].map((o) => (o ? { o, p: o.position.clone(), q: o.quaternion.clone() } : null)))
+      for (const x of s) if (x) { x.o.position.copy(x.p); x.o.quaternion.copy(x.q) }
+      const a = acting()
+      if (a) layActing(a, obj, null, s[1]?.o, s[2]?.o)
     }
   })
   return <primitive object={obj} />

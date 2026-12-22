@@ -307,6 +307,11 @@ const SIP_ARC = 0.03
 const SIP_HOLD = 0.035
 /** where the group of what's held sits in the hand (its JSX); item 1336: let down in it by the sip's `slip` while it's by the bar */
 const HELD_Y = 0.02
+/** (item 1792) round to the side of an open cup it holds (`heldBy`), or back round its middle: how long that takes (s) */
+const HELD_BY_S = 0.2
+/** (item 1792) for `heldBy`: how far the mitten's side is from its middle (HAND_BIG's mitten, 3 mm of a paper cup pressed into it), the cup's own
+ * radius half way up it to be added */
+export const GRIP_SIDE = 0.061
 /** where the hand carries what it holds by their side (the body's frame), unless it's told (`heldAt`) */
 const HELD_AT = new THREE.Vector3(-0.22, 0.34, 0.2)
 const HF_BOX = new THREE.Box3()
@@ -1470,6 +1475,8 @@ function FolkWarmImpl() {
     const root = cloneFigure(template(gltf.scene, spec.hair, spec.acc, spec.briefcase).root) as THREE.Group
     const mesh = root.getObjectByName('FolkMesh') as THREE.SkinnedMesh
     mesh.material = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null, null).material
+    // (item 1792: one who'll be about the shop: the washrooms' mirrors want this one's program for their own picture too)
+    root.userData.person = true
     warmLater(root)
   }, [gltf, pictures, gl])
   return null
@@ -1482,7 +1489,7 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, drinkAt, heldShown, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack }: {
+function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, drinkAt, heldShown, heldBy = 0, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   /** (item 1565, sat at the bar) where their chopsticks lie on their rest: the world's matrix of their place's pair (BarTableware's
    * `chop-pair-<place>`), for the right hand to take them up off it before they eat and lay them back on it after, or before a sip or their
@@ -1527,6 +1534,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   /** stood on the floor, not sat on a stool's seat, when not walking (the character viewer's turntable: there's no stool there, and sat
    * at the seat's height over it they floated, the briefcase set down by them on the floor) */
   ground?: boolean
+  /** (item 1828) their actions' mix taken over, frame by frame (the motion editor's, on its stage) */
+  acting?: (mix: Mix) => void
   /** how high they sit when they're not walking, in the customers' frame: a stool's seat (SEAT), or the waiting bench's (BENCH_SEAT) */
   seat?: number
   /** (item 623, part three) their things against the rain this frame (scene/rainGear3D's GearAt: the umbrella and its pose, the raincoat,
@@ -1542,6 +1551,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   /** (item 1409) where that hand is as they go about with what they hold, their own measure (a takeaway's bag, hung clear of their robe); none: a drink's,
    * before them */
   heldAt?: THREE.Vector3
+  /** (item 1792) how far to its outer side the hand holds it (the hand's own measure; none, its middle in the hand's): an open cup by its side,
+   * the hand in the middle of it seen from above, up through the water. The cup's where it was in everything done with it, the hand out from it */
+  heldBy?: number
   /** (item 1134) how far through a little bow of thanks they are (0 to 1) */
   bow?: () => number
   /** (item 1356) how far through a nod of the head they are (0 to 1): their thanks at the till, its top as high as their head */
@@ -1649,6 +1661,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   const heldRef = useRef<THREE.Group>(null)
   // (item 1336: the foot of the drink in the hand, in the hand's frame, measured once it's there; again when what's held changes)
   const heldFoot = useRef<{ ok: boolean; v: THREE.Vector3 } | null>(null)
+  /** (item 1792) how far out to the side of what it holds the hand is now (0 .. 1 of `heldBy`) */
+  const heldSide = useRef(0)
   heldFoot.current ??= { ok: false, v: new THREE.Vector3() }
   useEffect(() => { if (heldFoot.current) heldFoot.current.ok = false }, [held])
   /** (item 1134) the figure's frame (the hat and the pack drawn in it), and the hat and the pack, put on the head's and the body's parts */
@@ -1886,6 +1900,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     if (import.meta.env?.DEV) DEV_PLAYS.set(id, plays)
     prune(plays, nowMs)
     mixPlays(plays, nowMs, mx)
+    acting?.(mx)
     const tk = walking ? -1 : toast?.() ?? -1
     if (tk >= 0 && tk < 1) {
       // (their drinks out to meet between them, where both reach (toastMeet; the body's frame as it was drawn last); turned a little further
@@ -2037,6 +2052,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       CUE_IN.fume = cross
       CUE_IN.fuming = !eating && !walking && fuming(id, nowMs / 1000, cross)
       guestCue(CUE_IN, CUE)
+      // (item 1828: the motion editor's own acting on its stage)
+      if (acting) CUE.mood = null
       const fr = motionFree.current, busyNow = (soupK >= 0 && soupK < 1) || !!poseNow || (reachOut?.() ?? 0) > 0 || hold.beat !== 'rest', at = !walking && !ground
       ACT_ROOM.head = poseNow ? 0.4 : 1
       ACT_ROOM.body = busyNow ? 0.35 : walking ? 0.7 : 1
@@ -2438,13 +2455,15 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         let on = SIP_REST, low = 0
         if (at) {
           const hf = heldFoot.current!
-          if (!hf.ok && heldRef.current && fig.handL) hf.ok = heldFootOf(heldRef.current, fig.handL, hf.v)
+          if (!hf.ok && heldRef.current && fig.handL) { heldRef.current.position.x = heldBy; hf.ok = heldFootOf(heldRef.current, fig.handL, hf.v) }
           const foot = hf.ok ? hf.v : SIP_FOOT
           low = Math.max(0, SIP_HAND_UP + foot.y)
           // (the body's frame as it is this frame (bobbed and squashed above, their hop as the food comes), not as it was drawn last)
           fig.body.updateWorldMatrix(true, false)
           on = fig.body.worldToLocal(SIP_AT.copy(at)).sub(foot)
           on.y += low
+          // (item 1792: out to its side after all this, below)
+          if (hf.ok) on.x += heldBy
           if (import.meta.env?.DEV) (fig.root.userData.sipFoot ??= new THREE.Vector3()).copy(at)
         }
         const mouth = sipCup ? SIP_MOUTH_CUP : SIP_MOUTH, tip = sipCup ? 0.9 : 1.3, more = sipCup ? 0.5 : 0.75
@@ -2640,6 +2659,15 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // (item 1356: and closely on a reach over the till's counter: their hand on the change tray as they pushed it (a tenth of a second at x1)
       // went a good way behind it at 10 a second; item 1382: up over the till's partition and down to the tray behind it, it'd cut the corner)
       const tillHand = (reachOut?.() ?? 0) > 0 && !!reachAt?.()
+      // (item 1792: an open cup held by its side: the hand out from its middle by `heldBy`, the cup in from the hand by as much, so where it was;
+      // out already by the time a sip's taken up off the bar; round its middle while it's reached somewhere with (`reachOut`: the tube and the bin
+      // are in a gap a hand's width wide), out to its side once it's back from there)
+      if (heldBy) {
+        const ss = THREE.MathUtils.smoothstep
+        if (sipping && !souping) heldSide.current = sipK < 0.2 ? ss(sipK, 0, 0.2 - SIP_HOLD) : sipK < 0.86 ? 1 : 1 - ss(sipK, 0.86, 1)
+        else heldSide.current = Math.min(1, Math.max(0, heldSide.current + (heldRef.current?.visible && rk <= 0 ? dt : -dt) / HELD_BY_S))
+        lp.x -= heldBy * heldSide.current
+      }
       // (item 1764: and each on its place outright handing a takeaway's bag over (swapK): easing after them, they weren't there yet as it changed)
       const kL = Math.max(swapK, grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
         follow(dt, tillHand ? 30 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
@@ -2676,6 +2704,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         te[1] = Math.min(1, Math.max(0, te[1] + ((ud?.tuckR ?? 0) > 0 || passTuck > 0.5 ? r : -r)))
         if (te[0] > 0) { const k = te[0] * te[0] * (3 - 2 * te[0]) * (1 - rk); lp.x += (-TUCK_X - lp.x) * k; lp.z += (TUCK_Z - lp.z) * k }
         if (te[1] > 0) { const k = te[1] * te[1] * (3 - 2 * te[1]); rp.x += (TUCK_X - rp.x) * k; rp.z += (TUCK_Z - rp.z) * k }
+        // (item 1792: the hand drawn in, the cup back over its middle: in from it there it'd be in their belly)
+        if (heldBy && heldRef.current) heldRef.current.position.x = heldBy * heldSide.current * (1 - te[0] * te[0] * (3 - 2 * te[0]) * (1 - rk))
       }
       // (item 1502: before the shoe cupboard's doors, each hand not on its door's handle, where it's sent after all that (drawn in squeezing past,
       // before them), kept off them; and as it is now, eased after that: round their middle (coming back to their side from round it, it cut in

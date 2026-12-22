@@ -8,6 +8,9 @@ import { HAND_UP, handFor, handUpOf, patOf, patOrWave, patSide, patTarget } from
 import { HANG_AGAIN, HANG_AT, HANG_BOW, HANG_HANDS, hangOf, SCOLD_NOW } from '@/game/staff/scold'
 import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
+import { actAt, stillActing, type Acting } from '@/game/staff/acting'
+import type { CrewMotionId } from '@/game/staff/crewMotions'
+import { layActing, motionOf } from './crewMotionStore'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
@@ -722,7 +725,9 @@ const OFF_HINT: Record<DormDoing | 'off', readonly [string, string, string]> = {
   soak: ['下班了・泡澡中', '退勤後・湯船につかっている', 'Off duty · Soaking in the bath'],
   off: ['下班了', '退勤後', 'Off duty'],
 }
-function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
+function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false, acting }: { id: string; role: Role; look: StaffLook; moving?: boolean
+  /** (item 1828) the acting over their pose, frame by frame, in place of their job's (the motion editor's, on its stage) */
+  acting?: () => Acting | null
   /** (item 1244) out of the bath upstairs, in a yukata (their own face; the room upstairs loads the models: YUKATA_URLS) */
   yukata?: boolean
   /** a face to make, whatever they're doing (the character viewer's buttons) */
@@ -950,6 +955,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     fig.root.add(table.mesh, floor.mesh)
     return () => { fig.root.remove(table.mesh, floor.mesh); table.mesh.geometry.dispose(); floor.mesh.geometry.dispose() }
   }, [fig, cloths])
+  /** (item 1829) what their motion comes to this frame */
+  const actS = useRef<Acting | null>(null)
   useFrame((st, delta) => {
     const dt = tick(delta)
     const t = (clock.current += dt)
@@ -1190,6 +1197,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       handsDown?: boolean
       /** (item 676) the hand on that side up against something as they go by it: drawn in to their side (0 .. 1) */
       tuckL?: number; tuckR?: number
+      /** (items 1828, 1829) the motion they're in (game/staff/crewMotions): how far on (0..1, past 1 round again for one that loops), how big this time
+       * (acting's sizeOf), and how free their hands are (0 while one's touching something: it's exactly where the job has it then) */
+      act?: { id: CrewMotionId; t: number; amp?: number; free?: number }
       /** (item 1300) their face as their errand has it (GuestBar3D's: drinking a drink of their own), over their own as the `face` asked is */
       face?: CrewFace } | undefined
     const going = moving || !!job?.walking
@@ -1295,7 +1305,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // head, the body and the arms with the face, as far as what they're at leaves them room: a tray with something on it, the board, the
     // till's keys, their hands stay at it; bent to the floor, on the stair, only the head. How they're drawn alone: their work goes on)
     const A = (actor.current ??= newActor(seed))
-    if (viewer) { CUE.mood = faceAsked ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = 1 }
+    if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = 1 }
     else if (asked || !inRoom || asleep || nap === 'doze') CUE.mood = null
     else {
       const told = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined
@@ -1305,7 +1315,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     {
       const bent = job?.sweep !== undefined || job?.floorWipe !== undefined || job?.mopping !== undefined || !!job?.stoop, mid = satK > 0 && satK < 1
-      const atIt = (!!job?.handsAt && !job?.rest) || !!job?.reachR || !!job?.prep || !!job?.fanNow || !!job?.broom || !!job?.mop || job?.wipe !== undefined || job?.scrub !== undefined || job?.shape !== undefined || !!job?.stretch || slack
+      const atIt = !!job?.act || (!!job?.handsAt && !job?.rest) || !!job?.reachR || !!job?.prep || !!job?.fanNow || !!job?.broom || !!job?.mop || job?.wipe !== undefined || job?.scrub !== undefined || job?.shape !== undefined || !!job?.stretch || slack
       const held = heldAs.current && holdK.current > 0.05, load = !!job?.carry || !!job?.holds || !!job?.holding || (held && trays && hugK.current < 0.9)
       const free = !held && !load && !atIt && !bent && !mid && (satK <= 0 || !!job?.rest)
       ACT_ROOM.head = bent ? 0.5 : 1
@@ -1780,6 +1790,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (fig.handR) limitHand(fig.handR, handWas.current.R, handWas.current.set, dt)
     if (fig.handR && toCloth > 0.001) { offHead(fig.handR.position, tucked, toCloth, fig.handR.position.y); handWas.current.R.copy(fig.handR.position) }
     handWas.current.set = true
+    // (items 1828, 1829: the acting laid over what they're doing: the editor's, or the motion their job says they're in and how far on)
+    const act = acting ? acting() : job?.act ? actAt(motionOf(job.act.id), job.act.t, (actS.current ??= stillActing()), job.act.amp ?? 1, job.act.free ?? 1) : null
+    if (act) layActing(act, fig.body, fig.waist, fig.handR, fig.handL)
     if (fig.fan && fig.handR) {
       const shown = cook && fanning.current
       fig.fan.scale.setScalar(shown ? 1 : 0)
