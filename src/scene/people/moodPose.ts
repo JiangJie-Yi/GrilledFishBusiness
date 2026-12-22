@@ -47,7 +47,7 @@ export type Actor = {
   late: boolean
   /** whose it is, among those of the shop at theirs, when they're drawn more than once, one of them to be seen at a time (null: whoever `act`'s told) */
   as: string | null
-  /** not to be seen just now (`sight`): in the toilet with its door shut; the owner's other figure */
+  /** not to be seen just now (`sight`): in the toilet with its door shut; another of the figures they're drawn as is the one that's seen */
   hid: boolean
   /** how far round from where they face whoever's watching is (radians: `sight`), and how far into coming round to them (0..1) */
   off: number
@@ -96,12 +96,15 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** of those drawn more than once (`as`), the figure that's to be seen, as last looked */
 const SEEN_AS = new Map<string, Actor>()
 /** the one of them out of sight, `a`, at whatever the one that's seen, `o`, is at, however that came over them (what's heard where he's left standing isn't
- * what's heard where he's seen): coming to be the one that's seen it's half way through the same cheer, with as long to go before the next */
+ * what's heard where he's seen): coming to be the one that's seen it's half way through the same cheer, the arms and the head where the other's were (as far
+ * as it's room for them, and round to whoever's watching as it was, a moment to come to its own), with as long to go before the next */
 function goAlong(a: Actor, o: Actor) {
   const s = a.s, q = o.s
   s.mood = q.mood; s.at = q.at; s.hold = q.hold; s.size = q.size; s.want = q.want; s.cutAt = q.cutAt; s.news = q.news; s.left = q.left
   Object.assign(s.last, q.last); Object.assign(s.from, q.from)
   a.want = o.want; a.news = o.news; a.wantAt = o.wantAt; a.kept = o.kept; a.late = o.late; a.flip = o.flip; a.bare = o.bare
+  Object.assign(a.room, o.room)
+  a.head = o.head; a.body = o.body; a.since = o.since
   if (s.mood && a.as !== null) goesAlong(SHOP_STAGE, a.as, s)
 }
 
@@ -143,6 +146,8 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   const seen = a.as === null ? undefined : SEEN_AS.get(a.as)
   if (a.as !== null && !a.hid && seen !== a) SEEN_AS.set(a.as, a)
   const f = FORCED.size ? FORCED.get(String(who)) ?? FORCED.get('*') : undefined
+  // (out of sight: at what the one of their figures that's seen is at, the arms and the head left where that one has them)
+  const along = !f && a.hid && !!seen && seen !== a
   let t = now
   if (f && !f.mood) { a.s.mood = null; a.s.want = null } else if (f?.mood) {
     // (held at a moment of it, or gone through once from when it was asked for; with what's free of them now)
@@ -154,7 +159,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     a.s.cutAt = -1e9
     a.s.want = f.mood
     a.bare = false
-  } else if (a.hid && seen && seen !== a) goAlong(a, seen)
+  } else if (along) goAlong(a, seen)
   else {
     // (`heard`: they've begun on it, or needn't (stepAct's `again`): nobody's asked for a place for it again. A thing of its own is asked for as it comes,
     // though they've been at the same: one walking out half way through a grumble went at it over three at theirs)
@@ -190,7 +195,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   a.round = 0
   const by = a.by
   if (!a.on) { if (by) by.yaw = 0; return false }
-  t = Math.min(1, dt * 9)
+  t = along ? 0 : Math.min(1, dt * 9)
   const R = a.room, p = a.p
   R.body = ease(R.body, room.body, t); R.up = ease(R.up, room.up, t); R.head = ease(R.head, room.head, t); R.r = ease(R.r, room.r, t); R.l = ease(R.l, room.l, t); R.wide = ease(R.wide, room.wide, t); R.dip = ease(R.dip, room.dip, t); R.near = ease(R.near, room.near, t); R.spin = ease(R.spin, room.spin, t)
   if (a.flip) {
@@ -223,7 +228,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     toSight(a.off, R.spin, a.s.mood, TURNED)
     // (followed as they walk about or go from one feeling into another, not put: gone past their back, it comes round by the front to the other
     // shoulder)
-    t = a.since === a.s.at || a.s.cutAt === a.s.at ? Math.min(1, dt * ROUND_AFTER) : 1
+    t = along ? 0 : a.since === a.s.at || a.s.cutAt === a.s.at ? Math.min(1, dt * ROUND_AFTER) : 1
     a.since = a.s.at
     a.head += (TURNED.head - a.head) * t
     a.body += (TURNED.body - a.body) * t

@@ -14,7 +14,8 @@ import { actS, endAct, type ActState } from './moodAct'
 export type Weight = 'small' | 'event' | 'lost' | 'sure'
 const RANK: Readonly<Record<Weight, number>> = { small: 0, event: 1, lost: 2, sure: 3 }
 
-/** (`s` more than one: drawn twice, the owner at his fire and the one of him for the floor's jobs, whichever isn't out hidden: both at it, he's one) */
+/** (`s` more than one: they're drawn more than once, one of the figures to be seen at a time (the owner at his fire and out on a job of the floor's, a cook
+ * helping out there): all of them at it, they're one) */
 type On = { who: string | number; s: ActState[]; weight: Weight }
 /** who's at it, and when the last of them began (s), and at what */
 export type Stage = { on: On[]; at: number; mood: ActMood | null }
