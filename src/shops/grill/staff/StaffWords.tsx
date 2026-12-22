@@ -8,6 +8,7 @@ import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
 import * as THREE from 'three'
 import { SPEAKERS, STAFF_IDLE, STAFF_TALK, STAFF_TIRED, type StaffWord } from '@/game/world/shopState'
 import { Typed } from '@/ui/kit/Typed'
+import { liveList, type LiveList } from '@/ui/kit/liveList'
 import { activityOf } from '@/data/staff'
 import { Glyph } from '@/ui/art/GameIcons'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -32,8 +33,9 @@ const AT = new THREE.Vector3()
 /** how many lines may be up over heads at once */
 const MAX_LINES = 6
 
-/** (item 1221) the room's camera and the canvas it draws on (StaffWords keeps them here), for the marks over heads drawn in the 3D */
-const SAY_VIEW: { cam: THREE.Camera | null; canvas: HTMLCanvasElement | null } = { cam: null, canvas: null }
+/** (item 1221) the room's camera and the canvas it draws on (StaffWords keeps them here), for the marks over heads drawn in the 3D; (item
+ * 1833) and the page's things over the room, kept as they come and go (OVER_ROOM and LOG) */
+const SAY_VIEW: { cam: THREE.Camera | null; canvas: HTMLCanvasElement | null; over: LiveList | null } = { cam: null, canvas: null, over: null }
 /** (item 1221) on the page, besides the bubbles: what they keep clear of where it is (a customer's face and calm button, under their own
  * bubble in their label), and what's lifted clear of the rest first itself (the staff's badges, the stock keeper's chip) */
 const FIXED = '.g3-label .mood-face, .g3-label .calm', RAISED = '.staff-badges, .staff-status'
@@ -414,7 +416,11 @@ function putBubble(x: Home, kept: boolean) {
 function spreadBubbles() {
   // (at most so many lines up at once, the newest: the oldest put away (not the dots of those waiting to order); a shop full of talk
   // was a wall of bubbles. The staff's and the owner's first (item 180): among a full shop's talk theirs were the ones put away)
-  const lines = [...document.querySelectorAll<HTMLElement>('.g3-say')], bubbles = document.querySelectorAll<HTMLElement>('.g3-bubble')
+  // (item 1833: looked for in the canvas's layer, where every label is, not the whole page; nothing up over anyone's head, nothing to do)
+  const labels = SAY_VIEW.canvas?.closest('.canvas-layer') ?? document
+  const lines = [...labels.querySelectorAll<HTMLElement>('.g3-say')], bubbles = labels.querySelectorAll<HTMLElement>('.g3-bubble')
+  const badges = labels.querySelectorAll<HTMLElement>(RAISED)
+  if (!bubbles.length && !badges.length) return
   const now = performance.now()
   for (const el of bubbles) if (!el.dataset.born) el.dataset.born = String(now)
   // (item 1797: the room on the page (the canvas's) and the frame kept in it; whose speaker's off it, by where their label hangs (its
@@ -448,19 +454,20 @@ function spreadBubbles() {
   PUT.length = 0
   PUT_WHO.length = 0
   marksOnPage()
-  for (const el of document.querySelectorAll<HTMLElement>(FIXED)) {
+  for (const el of labels.querySelectorAll<HTMLElement>(FIXED)) {
     const r = el.getBoundingClientRect()
     if (r.width > 0 && r.height > 2 && isShown(el)) putBox(r.left, r.top, r.right, r.bottom, 0, whoOf(el))
   }
   // (item 1797: the page's things over the room, where they are: kept clear by the bubbles (put after the badges and the chip, which
-  // keep to their own heads as ever))
+  // keep to their own heads as ever); item 1833: only with a bubble up to keep clear of them)
   HUD.length = 0
-  for (const el of document.querySelectorAll<HTMLElement>(OVER_ROOM)) {
+  let log: HTMLElement | null = null
+  for (const el of bubbles.length ? SAY_VIEW.over?.all() ?? [] : []) {
+    if (el.matches(LOG)) { log ??= el; continue }
     const r = el.getBoundingClientRect()
     if (r.width > 0 && r.height > 0 && r.right > ROOM.l && r.left < ROOM.r && r.bottom > ROOM.t && r.top < ROOM.b && getComputedStyle(el).visibility !== 'hidden') HUD.push(r.left, r.top, r.right, r.bottom)
   }
   // (the log's lines where the log shows them: those scrolled up out of it not)
-  const log = document.querySelector<HTMLElement>(LOG)
   if (log && log.childElementCount) {
     const c = log.getBoundingClientRect()
     for (const li of log.children) {
@@ -468,7 +475,7 @@ function spreadBubbles() {
       if (r.width > 0 && b > t) HUD.push(r.left, t, r.right, b)
     }
   }
-  const raised = [...document.querySelectorAll<HTMLElement>(RAISED)].filter(isShown).map(homeOf).filter((x) => x.w > 0)
+  const raised = [...badges].filter(isShown).map(homeOf).filter((x) => x.w > 0)
   TOP.at = FRAME.t
   YIELDED.clear()
   for (const x of raised) if (x.el.classList.contains('is-yielding')) YIELDED.add(x.who)
@@ -495,7 +502,10 @@ export const StaffWords = memo(function StaffWords() {
   // (item 1221: the room's camera and its canvas, for the marks over heads in the 3D)
   const cam = useThree((s) => s.camera), canvas = useThree((s) => s.gl.domElement)
   useEffect(() => { SAY_VIEW.cam = cam; SAY_VIEW.canvas = canvas }, [cam, canvas])
-  useEffect(() => { const t = window.setInterval(spreadBubbles, 150); return () => window.clearInterval(t) }, [])
+  useEffect(() => {
+    const over = SAY_VIEW.over = liveList(`${OVER_ROOM}, ${LOG}`, document.body), t = window.setInterval(spreadBubbles, 150)
+    return () => { window.clearInterval(t); over.stop(); if (SAY_VIEW.over === over) SAY_VIEW.over = null }
+  }, [])
   const [words, setWords] = useState<StaffWord[]>([])
   useEffect(() => {
     const t = window.setInterval(() => {
