@@ -33,32 +33,33 @@ const ORDER: Tier[] = ['low', 'medium', 'high']
 /** the compressed picture formats the card takes (WebGL's extension names), read in the same look at it as its name (item 571: the models'
  * KTX2 pictures turned into one of these, scene/ktx2; a context of their own was one too many under software GL, "Too many active WebGL
  * contexts", and the oldest is the game's) */
-let formats: Set<string> | null = null
+type Card = { name: string; formats: Set<string>; there: boolean }
+let card: Card | null = null
 const COMPRESSED = /compressed|bptc|astc|etc|s3tc|pvrtc/i
-function probe(): { name: string; formats: Set<string> } {
+/** the card looked at, once for all that's asked of it: its name, the compressed formats it takes, and whether there's a WebGL2 view to be had
+ * at all (item 1833: as the page opened one was made to read its name and thrown away, and then another (app/renderer's NO_WEBGL) to see
+ * whether it could be, a third of a second each before anything showed) */
+function probe(): Card {
+  if (card) return card
+  card = { name: '', formats: new Set(), there: false }
+  if (typeof document === 'undefined') return card
   try {
     const c = document.createElement('canvas')
-    const gl = c.getContext('webgl2') as WebGL2RenderingContext | null
-    if (!gl) return { name: '', formats: new Set() }
+    // (one whose browser won't give it the usual way may be given a sparing one: app/renderer tries that too)
+    const gl = (c.getContext('webgl2') ?? c.getContext('webgl2', { powerPreference: 'low-power' })) as WebGL2RenderingContext | null
+    if (!gl) return card
+    card.there = true
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
-    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER))
-    const fs = new Set((gl.getSupportedExtensions() ?? []).filter((e) => COMPRESSED.test(e)))
+    card.name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER))
+    card.formats = new Set((gl.getSupportedExtensions() ?? []).filter((e) => COMPRESSED.test(e)))
     gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return { name, formats: fs }
-  } catch {
-    return { name: '', formats: new Set() }
-  }
+  } catch { /* (as far as it was read) */ }
+  return card
 }
-function gpuName(): string {
-  const p = probe()
-  formats = p.formats
-  return p.name
-}
-/** the compressed formats the card takes (looked at once: with the level's own look when it had one) */
-export function compressedFormats(): Set<string> {
-  if (!formats) formats = typeof document === 'undefined' ? new Set() : probe().formats
-  return formats
-}
+/** whether this browser gives a WebGL2 view at all */
+export const webgl2There = () => probe().there
+/** the compressed formats the card takes */
+export const compressedFormats = (): Set<string> => probe().formats
 
 /** the graphics chip's name, read once (also for the "can't open 3D" notice and the developer's console) */
 let GPU = ''
@@ -75,7 +76,7 @@ function choose(): Tier {
   const nav = navigator as Navigator & { deviceMemory?: number }
   const mac = /Mac/i.test(navigator.platform) || /Macintosh/i.test(navigator.userAgent)
   const touch = window.matchMedia('(hover: none)').matches
-  GPU = gpuName()
+  GPU = probe().name
   let tier: Tier = gpuTier({ gpu: GPU, touch, mac, mem: nav.deviceMemory, cores: nav.hardwareConcurrency })
   FIRST = firstPace({ gpu: GPU, touch })
   try {

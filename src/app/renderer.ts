@@ -3,7 +3,7 @@ import { watchDrawing } from '@/scene/render/worldMerge'
 import { sortByProgram } from '@/scene/render/programSort'
 import { cellDrawing } from '@/scene/render/cellRuns'
 import * as THREE from 'three'
-import { QUALITY } from '@/scene/render/quality'
+import { QUALITY, webgl2There } from '@/scene/render/quality'
 
 /**
  * The renderer, asking for less each time if the browser won't give a WebGL context: first the usual, then
@@ -46,17 +46,7 @@ export const makeRenderer = ({ canvas }: { canvas: any }) => {
   throw last
 }
 /** whether this browser will give a WebGL2 context at all, checked once before the 3D view is put up */
-export const NO_WEBGL = (() => {
-  if (typeof document === 'undefined') return false
-  try {
-    const c = document.createElement('canvas')
-    const gl = c.getContext('webgl2') ?? c.getContext('webgl2', { powerPreference: 'low-power' })
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-    return !gl
-  } catch {
-    return true
-  }
-})()
+export const NO_WEBGL = typeof document !== 'undefined' && !webgl2There()
 /** the 3D view's resolution, at most (the owner's: a MacBook Air's Retina at 2 ran its GPU's memory out: the floor and the bar went black, then
  * the GPU process died); never drawn finer than the screen either */
 export const DPR_MAX = 1.25
