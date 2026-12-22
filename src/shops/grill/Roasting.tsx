@@ -126,7 +126,7 @@ import { COOK_TABLE, CHEF_AT, SOUS_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW }
 import { CHEF_TRIP, prepOf, inHandFrom, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
 import { CrewWalk } from './roasting/crewWalk'
 import { CARRY_LIFT, TOP_AT } from './roasting/hearthGuard'
-import { ASH_TIDY, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
+import { ASH_TIDY, IRONS_S, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
 import { EditProxy } from './roasting/barTableware'
 import { NotchStep } from './roasting/notchStep'
 import { BossBedWays, BossFuton, BossSpot } from './roasting/bossBed'
@@ -901,8 +901,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const coals = useRef<Coal[]>([])
   /** whether the bed has been laid with its first sticks */
   const bedSeeded = useRef(false)
-  /** the raking that's been seen to (its IRONS.until): the irons taken up once rake the fire over once */
-  const raked = useRef(0)
+  /** when the fire was last raked over (performance.now()'s) */
+  const raked = useRef(-Infinity)
   // (the same sticks as the crate's, from Blender (blender/binchotan.py): each thrown one its own of the six, its own length and thickness)
   const bin = useBinchotan()
   /** a stick from the crate as it's drawn: game/coalPile's crateStick (which of the six it is, its length and thickness: a stub, a long slim
@@ -999,10 +999,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     let ash = 0
     for (const c of coals.current) if (c && !c.gone && !c.dying && ashedOut(c)) { c.dying = true; ash++ }
     restack(Math.max(2, Math.min(3, ash)))
+    raked.current = performance.now()
     if (fire && fire.current > 0.02) fire.current = Math.min(1, fire.current + TIDY_GAIN)
   }
   // (for the irons clicked by the player, shut or open: they tidy it themselves once they've been worked over it)
-  IRONS.tidy = () => { raked.current = IRONS.until; tidyFire() }
+  IRONS.tidy = tidyFire
   /** whether there's room on the bed for more: under the most sticks it holds, or some already ash to be cleared */
   const roomForCoal = () => {
     const alive = coals.current.filter((c) => c && !c.gone && !c.dying)
@@ -2413,10 +2414,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       return
     }
-    // (raked over by the third cook (item 108): the ash goes and the coals are pushed in while his irons are still at it (item 1835: once he'd
-    // done, they moved with nobody at them); too short a time at them to be seen, when he's done)
-    const rakes = IRONS.until - performance.now()
-    if (raked.current !== IRONS.until && (FIRE_TEND.done === 'tidy' || (FIRE_TEND.want === 'tidy' && !IRONS.ask && rakes > 0 && rakes < RAKED_AT * 1000))) IRONS.tidy?.()
+    // (raked over by the third cook (item 108), once each time he's at it: the ash goes and the coals are pushed in while his irons are still at
+    // work (item 1835: when he'd done, they moved with nobody at them), or when he's done if that wasn't seen)
+    const now = performance.now(), left = (IRONS.until - now) / 1000
+    if (now - raked.current > IRONS_S * 1000 && (FIRE_TEND.done === 'tidy' || (FIRE_TEND.want === 'tidy' && !IRONS.ask && left > 0 && left < RAKED_AT))) tidyFire()
     if (FIRE_TEND.done === 'tidy') {
       FIRE_TEND.done = null; FIRE_TEND.want = null
       return

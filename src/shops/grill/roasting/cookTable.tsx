@@ -244,7 +244,7 @@ const IRONS_MAT = new THREE.MeshToonMaterial({ vertexColors: true })
 export const ASH_TIDY = 3
 export const TIDY_GAIN = 0.08
 /** how long the irons are worked over the fire, clicked (item 108); and with how much of that to go the ash is out and the coals pushed in */
-const IRONS_S = 1.4
+export const IRONS_S = 1.4
 export const RAKED_AT = 0.9
 function SousIronsImpl() {
   // (on the top at the bay's right-hand side, by his right hand a little behind where he stands, leant back toward the crate (lay-) a little
