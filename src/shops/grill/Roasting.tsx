@@ -52,7 +52,7 @@ import { CHEFS } from '@/data/chefs'
 import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
-import { coalAwaited, FIRE_LOW, fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
+import { coalAwaited, coalPace, FIRE_LOW, fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
 import { nextTrip, PUSH_S, rodDue, seenStep, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
@@ -1077,12 +1077,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   })
   /** (item 1832) how high his fire's to be kept just now (runChef's: game/fireTend's fireLow) */
   const coalMark = useRef(FIRE_LOW)
-  /** (item 1832) whoever's putting charcoal on told how many more sticks it wants to be up to that, and whether it's pressing (the kitchen busy, or
-   * the fire low): they're quicker about it */
+  /** (item 1832) whoever's putting charcoal on told how many more sticks it wants to be up to that, and how pressing it is */
   const tellCoal = () => {
     const at = fire?.current ?? 1
     COAL_ROUND.short = Math.max(0, Math.ceil((coalMark.current - at) / coalCharge(1).boost - 1e-6))
-    COAL_ROUND.busy = coalMark.current > FIRE_LOW || at < FIRE_LOW
+    COAL_ROUND.pace = coalPace(space === 'open', at, coalMark.current)
   }
   /** (item 1832) places in the bed kept for a portion of the crate's sticks (or for `n`), to be brought to it with the irons one at a time: each made
    * as it stands in the crate now (the fire's layer draws it there: the crate leaves it out), the last of the crate's first */

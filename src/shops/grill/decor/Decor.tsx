@@ -187,14 +187,16 @@ function Crate() {
     const inner = W / 2 - T
     const reach = inner - R - (LEAN / 2) * 0.15 - JIT - 0.004
     const step = (2 * reach) / (N - 1)
+    // (the last in the list goes first: the front row, and along it from the far side from the fire (item 1832: with the irons, in over that side's
+    // gap, and out over the front and round to the fire: a stick at a time from each row's end back, one came through all the rows before it))
     for (let i = 0; i < N; i++) {
       for (let k = 0; k < N; k++) {
         const g = Math.floor(rnd() * stickGeos.length)
         const len = stickGeos[g].len
-        out.push({
+        out[k * N + i] = {
           p: [(i - (N - 1) / 2) * step + (rnd() - 0.5) * 2 * JIT, T + len / 2 + rnd() * 0.012, (k - (N - 1) / 2) * step + (rnd() - 0.5) * 2 * JIT],
           r: [(rnd() - 0.5) * LEAN, rnd() * 6, (rnd() - 0.5) * LEAN], g,
-        })
+        }
       }
     }
     return out
