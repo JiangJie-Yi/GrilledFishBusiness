@@ -777,8 +777,9 @@ BZ = 0.22   # (the line the cook works along, the rice balls and the grater on i
 ONI_R, ONI_T = 0.072, 0.056
 DONE_R, DONE_T = 0.06, 0.046
 made(boxed("board", BOARD_X - 0.21, BOARD_X + 0.21, H, H + 0.035, BZ0, BZ1, parts, AM, bev=0.006, segs=2), "hinoki")
+# (item 1829: the two of them at the board's back edge, the board before them for what the third cook cuts on it)
 for i, dx in enumerate((-0.12, 0.12)):
-    set_.extend(rice_ball(f"onigiri{i}", BOARD_X + dx, H + 0.035, BZ, ONI_R, ONI_T))
+    set_.extend(rice_ball(f"onigiri{i}", BOARD_X + dx, H + 0.035, BZ0 + ONI_T / 2 + 0.002, ONI_R, ONI_T))
 # (the row behind the board: the salt, the sesame and the three fillings, all at FZ; the back row behind them at the shelf's foot)
 FZ = -0.1
 
@@ -938,10 +939,10 @@ for k, (ox, oz) in enumerate(((-0.02, -0.025), (0.018, -0.026))):
     made(facing(turned(f"sudachi{k}", LX + ox, H + 0.0098, LZ + oz, [(0.006, 0.0), (0.013, 0.003), (0.019, 0.009), (0.021, 0.016)], parts, AM,
                        segs=12, cap=True, uv="polar", R=0.021), True), "sudachi")
 
-# (a knife laid along the back of the hinoki board, its blade toward the rice balls' side, its handle off to the right)
+# (a knife laid along the hinoki board before the rice balls, its blade toward the left one's side, its handle off to the right)
 blade = [(-0.11, 0.0), (0.06, 0.0), (0.075, 0.004), (0.075, 0.02), (-0.06, 0.02), (-0.1, 0.012)]
-made(slab("knifeblade", blade, H + 0.035, 0.003, parts, AM, x=BOARD_X - 0.06, z=BZ0 + 0.035), "steel")
-made(boxed("knifehandle", BOARD_X + 0.015, BOARD_X + 0.125, H + 0.035, H + 0.053, BZ0 + 0.037, BZ0 + 0.055, parts, AM, bev=0.004), "wood")
+made(slab("knifeblade", blade, H + 0.035, 0.003, parts, AM, x=BOARD_X - 0.06, z=BZ0 + 0.07), "steel")
+made(boxed("knifehandle", BOARD_X + 0.015, BOARD_X + 0.125, H + 0.035, H + 0.053, BZ0 + 0.072, BZ0 + 0.09, parts, AM, bev=0.004), "wood")
 
 # (the shelf over the back of it, two tiers of planks on three uprights, clear of what's on the counter under it)
 SX, SZ0, SZ1 = (-0.725, 0.47, 1.455), -0.49, -0.345

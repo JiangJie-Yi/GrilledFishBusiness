@@ -8718,7 +8718,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // and glasses under its slab otherwise (item 509); the counter's at half his height now, under his waist: bar.ts's WORK_TOP))
         // (shaping a rice ball: both hands cupped round it before them, pressed together and turned, three presses to one (StaffFigure))
         o.userData.shape = pl.phase === 'shape' ? pl.t / SHAPE_EACH : undefined
-        // (item 1362: peeling, cutting and dipping at the board: the knife hand going, the other holding what's cut)
+        // (item 1362: peeling, cutting and dipping at the board; item 1829: what he does there guestbar/platerActing's, this only the owner's in his place)
         o.userData.prep = pl.phase === 'prepCut'
         // (pouring the sake: both hands on the open bottle, a tokkuri, a cup, where the pour has them (item 177))
         o.userData.handsAt = pl.phase === 'pourSake' && SAKE_HANDS_ON.v ? SAKE_HANDS
@@ -14554,7 +14554,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** which way a place's dishes lie: their long side along the counter */
   const dishYawOf = (n: number) => { const a = counters[seats[n].counter].along; return Math.atan2(-a.z, a.x) }
   /** (item 1829) what the third cook's hands go by: the shop's things by name, the plating place's stack, the serving counter's rows, his plates */
-  const platerShop: PlaterShop = { mark: markOf, stackAt: platingStack, free: rowOpen, rows: PASS_MAX, stack: null,
+  const platerShop: PlaterShop = { mark: markOf, stackAt: platingStack, free: rowOpen, rows: PASS_MAX, stack: null, board: !!plater && !ownerRice,
     pass: (row, out) => stationIn(PASS_V.copy(BOWL_PASS.rice).setZ(PASS_Z[row] ?? BOWL_PASS.rice.z), out), lies: (seat) => (seats[seat] ? dishYawOf(seat) : 0) }
   const [kitchenVer, setKitchenVer] = useState(KITCHEN.ver)
   useFrame(() => { if (KITCHEN.ver !== kitchenVer) setKitchenVer(KITCHEN.ver) })
@@ -14984,7 +14984,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, !plater || ownerRice ? 'owner' : plater.role === 'sous' ? 'sous' : 'other') }
         }} name="plater-walker" scale={STAFF_SCALE} visible={false}>
           <BlobShadow r={0.17} />
-          {plater && !ownerRice ? <StaffFigure id={plater.id} role={plater.role} look={plater.look} /> : <OwnerWalker />}
+          {plater && !ownerRice ? <StaffFigure id={plater.id} role={plater.role} look={plater.look} board /> : <OwnerWalker />}
         </group>
       )}
       {carryKit}

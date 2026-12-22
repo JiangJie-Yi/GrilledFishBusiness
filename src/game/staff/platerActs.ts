@@ -10,6 +10,7 @@ import { FINISH_S, LOAD_S } from '@/game/kitchen/station'
 import { trackAt, type Track } from './acting'
 import type { Said } from './crewActs'
 import type { CrewMotionId } from './crewMotions'
+import type { PrepNow } from './prepWork'
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
 const soft = (k: number) => { const x = clamp01(k); return x * x * (3 - 2 * x) }
@@ -20,7 +21,7 @@ export const TURN_EARLY = 0.28
 
 /** how far he stays bent over what he's at (radians: eased into and out of, platerActing's platerLeans): well down to the low rack's plates, bending to them as he comes up to
  * it, `near` s to go; at the fryer hardly at all, its basket's handle right before him */
-const BENDS: Record<string, number> = { cookStation: 0.12, prepCut: 0.12, put: 0.12, dishPut: 0.12, shape: 0.12, stir: 0.14, grate: 0.16, pourSake: 0.06, pulpPack: 0.06 }
+const BENDS: Record<string, number> = { cookStation: 0.12, prepCut: 0.05, put: 0.12, dishPut: 0.12, shape: 0.12, stir: 0.14, grate: 0.16, pourSake: 0.06, pulpPack: 0.06 }
 export function platerBends(phase: string, near: number, src: 'low' | 'rack' | undefined, fryer: boolean): number {
   if (phase === 'putLow' || (phase === 'take' && src === 'low') || (near < TURN_EARLY && (phase === 'toLow' || (phase === 'toRack' && src === 'low')))) return 0.3
   return phase === 'cookStation' && fryer ? 0.04 : BENDS[phase] ?? 0
@@ -245,8 +246,8 @@ export const boardOut = (nth: number, of: number) =>
 // ---- his body at each
 
 /** how he is at it: the shop's phase of it, how long he's been (s of his), a dish's whole time at its station, how long yet till he's there if he's walking to it (s),
- * what it's made in, which way he faces (radians) */
-export type PlaterNow = { phase: string; t: number; of: number; near: number; ware: Cookware | null; yaw: number }
+ * what it's made in, which way he faces (radians); at the board before the fryer, what he's at there (prepWork) */
+export type PlaterNow = { phase: string; t: number; of: number; near: number; ware: Cookware | null; yaw: number; prep?: Pick<PrepNow, 'act' | 't' | 'amp'> | null }
 type Beat = readonly [from: number, to: number, id: CrewMotionId, amp: number]
 const beatsOf = (b: Beats, as: Record<string, readonly [CrewMotionId, number]>): readonly Beat[] => {
   let at = 0
@@ -297,6 +298,13 @@ export function platerSays(n: PlaterNow, out: Said): Said | null {
     case 'pourSake': return sayBeat(out, SAKE, t)
     case 'pulpPack': return sayBeat(out, PULP, t)
     case 'cookStation': return atStation(n.ware, t, of, out)
+    case 'prepCut': {
+      if (!n.prep) return null
+      say(out, n.prep.act, n.prep.t, n.prep.amp)
+      // (the knife's own lift off the board between the strokes is the motion's)
+      if (n.prep.act === 'chop') out.freeL = 1
+      return out
+    }
   }
   return null
 }

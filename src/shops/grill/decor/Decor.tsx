@@ -1727,8 +1727,13 @@ function PrepCounter() {
     inkModel(r, (m) => /water|bowlin|fill\d|takuan|sasa|nori/i.test(m.name), { width: 0.0016, weld: true })
     plainColours(r)
     // (the finished rice balls on the tray left whole, shown as many as it holds (item 129))
-    // (and the daikon by the grater (item 392): taken up in the third cook's hand as he grates)
-    mergeByMaterial(r, (o) => /^PrepDone|^PrepDaikon/.test(o.name))
+    // (and the daikon by the grater (item 392): taken up in the third cook's hand as he grates; and the knife along the board's back (item 1829): in his
+    // hand while he cuts there (guestbar/platerActing))
+    const knife = new THREE.Group()
+    knife.name = 'prep-knife'
+    for (const n of ['knifeblade', 'knifehandle']) { const o = r.getObjectByName(n); if (o) knife.add(o) }
+    r.add(mergeByMaterial(knife))
+    mergeByMaterial(r, (o) => /^PrepDone|^PrepDaikon|^prep-knife/.test(o.name))
     return r
   }, [gltf])
   const done = useMemo(() => [0, 1, 2].map((k) => model.getObjectByName(`PrepDone${k}`)).filter((o): o is THREE.Object3D => !!o), [model])

@@ -9,12 +9,14 @@ import { HANG_AGAIN, HANG_AT, HANG_BOW, HANG_HANDS, hangOf, SCOLD_NOW } from '@/
 import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
 import type { Acting } from '@/game/staff/acting'
+import { PREP_PIECES, type Lies } from '@/game/staff/prepWork'
 import type { Said } from '@/game/staff/crewActs'
 import { atEase } from '@/game/staff/player'
-import { handOn, newHandWay, roundHim } from '@/game/staff/handWay'
+import { handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
 import { footLift } from '@/game/staff/bossGait'
 import { layHandActing, layHeadActing, layTrunkActing, layWaistActing } from './crewMotionStore'
 import { crewActs, crewLooks, newCrewActing, toShare, type CrewActing } from './crewActing'
+import { boardFood } from './boardFood'
 import { cookingSticks } from './cookingSticks'
 import { cooksKnife, KNIFE_PITCH } from './cooksKnife'
 import { pinHand, type Pin } from './pinnedHand'
@@ -22,7 +24,7 @@ import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from './Person3D'
-import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
+import { cloneFigure, growParts, HAND_BIG, moreParts, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, bodyRound, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -194,7 +196,7 @@ function offHead(p: THREE.Vector3, w: WaistPlace, k: number, y: number) {
   p.z *= by
 }
 /** where a hand was before it reached out this frame */
-const REACH_FROM = new THREE.Vector3()
+const REACH_FROM = new THREE.Vector3(), HEAD_AT = new THREE.Vector3()
 /** (item 1407) the hand this near the cloth at their waist, it's at it; not there this long after it should be (s of the game's), the cloth's gone over anyway */
 const CLOTH_NEAR = 0.15, CLOTH_LATE = 0.5
 /** (item 1407) wringing a cloth out over the sink: each hand at its end of it, up out of the water */
@@ -273,7 +275,9 @@ const HUG_HAND_X = OBON_FIG.w / 2 + 0.008
 /** how quickly it's turned up or down: of what's left, this much a second (eased, as the hold is) */
 const HUG_RATE = 9
 /** (item 1829, scratch) how a cook's knife's tipped; which way the long chopsticks point as they're made, and from the hand to where their tips are */
-const KNIFE_Q = new THREE.Quaternion(), AHEAD = new THREE.Vector3(0, 0, 1), STICKS_TO = new THREE.Vector3()
+const KNIFE_Q = new THREE.Quaternion(), KNIFE_E = new THREE.Euler(0, 0, 0, 'YXZ'), AHEAD = new THREE.Vector3(0, 0, 1), STICKS_TO = new THREE.Vector3()
+/** (item 1829) one of the things on the board: where it is as he stands, how it lies, how large (scratch) */
+const BIT_P = new THREE.Vector3(), BIT_Q = new THREE.Quaternion(), BIT_E = new THREE.Euler(0, 0, 0, 'YXZ'), BIT_S = new THREE.Vector3(), BIT_UNDO = new THREE.Matrix4()
 const HUG_C = new THREE.Vector3(), HUG_P = new THREE.Vector3(), HUG_HAND = new THREE.Vector3(), HUG_Q = new THREE.Quaternion()
 /** (item 1392, scratch) the body's placing undone (its turn, its bob and lean, its stretch), for a tray held out flat kept steady in their
  * upright frame; the hands' hold under it there */
@@ -328,7 +332,7 @@ export const LEAN_WAIST = 0.55
 /** (a scratch vector: the figure's scale, for its emotes' height in its own frame, item 381) */
 const EMOTE_SCALE = new THREE.Vector3()
 /** (item 1829) scratch: what they look at; the frame their work's lean alone leaves them in, and what takes a hand from their own as they're posed into it */
-const LOOK_AT = new THREE.Vector3(), KEPT = new THREE.Matrix4(), UNDO = new THREE.Matrix4(), KEPT_P = new THREE.Vector3()
+const LOOK_AT = new THREE.Vector3(), CHIN_L = new THREE.Vector3(), CHIN_R = new THREE.Vector3(), KEPT = new THREE.Matrix4(), UNDO = new THREE.Matrix4(), KEPT_P = new THREE.Vector3()
 /** (item 1829) ... and out of the frame they stand in into their body's, for a hand on its way back from a reach */
 const LET_GO = new THREE.Matrix4()
 /** the hands shaping a rice ball at the rice-ball counter: out over its board (GuestBar3D holds the ball between them, from the same reach) */
@@ -427,6 +431,8 @@ type Part = (typeof BONES)[number]
  * (its skin, face and nose shaded as they're worn out, item 1087) */
 type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'nose'; head?: boolean }
 const made = new Map<string, Built>()
+/** (item 1829) what the third cook makes at the board before the fryer (boardFood), a part each of his own mesh: his variant's figure with them put to it, one more in `made` */
+const ON_BOARD = '|board', boardPart = (i: number) => `board${i}`
 /** a material's twin of their own, for fading someone out of (or into) a doorway: hashed from the start (as the customers' and the
  * owner's are: alphaHash at full opacity drops nothing), so only its opacity moves and no other program is ever wanted for it */
 function fadeOf(m: THREE.Material) {
@@ -748,9 +754,11 @@ const OFF_HINT: Record<DormDoing | 'off', readonly [string, string, string]> = {
   soak: ['下班了・泡澡中', '退勤後・湯船につかっている', 'Off duty · Soaking in the bath'],
   off: ['下班了', '退勤後', 'Off duty'],
 }
-function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false, acting }: { id: string; role: Role; look: StaffLook; moving?: boolean
+function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false, acting, board = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
   /** (item 1828) the acting over their pose, frame by frame, in place of their job's (the motion editor's, on its stage) */
   acting?: () => Acting | null
+  /** (item 1829) the third cook's out from his place: what he cuts at the board before the fryer is of his own mesh (boardFood; where: their parent's `board`) */
+  board?: boolean
   /** (item 1244) out of the bath upstairs, in a yukata (their own face; the room upstairs loads the models: YUKATA_URLS) */
   yukata?: boolean
   /** a face to make, whatever they're doing (the character viewer's buttons) */
@@ -786,7 +794,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
   const fig = useMemo(() => {
     if (!made.has(builtAs)) made.set(builtAs, build(gltf.scene, v, fan.scene, work))
-    const base = made.get(builtAs)!
+    if (board && !made.has(builtAs + ON_BOARD)) made.set(builtAs + ON_BOARD, { root: moreParts(made.get(builtAs)!.root, boardFood(), boardPart, 0.3) as THREE.Group })
+    const base = made.get(board ? builtAs + ON_BOARD : builtAs)!
     // (a copy whose one mesh is bound to the copy's own parts)
     const root = cloneFigure(base.root) as THREE.Group
     const glasses = own.glasses
@@ -799,9 +808,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     get('tissue')?.scale.setScalar(0)
     get('knife')?.scale.setScalar(0)
     get('sticks')?.scale.setScalar(0)
-    return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist'), head: get('head'),
+    // (what's on the board: each put where it is by its matrix, whatever the body does over it (as the round tray is))
+    const bits = board ? Array.from({ length: PREP_PIECES }, (_, i) => get(boardPart(i))!) : null
+    bits?.forEach((b) => { b.scale.setScalar(0); b.updateMatrix(); b.matrixAutoUpdate = false })
+    return { root, bits, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist'), head: get('head'),
       roll: get('roll'), tissue: get('tissue'), knife: get('knife'), sticks: get('sticks') }
-  }, [gltf, fan, v, builtAs, work, own.glasses, trays])
+  }, [gltf, fan, v, builtAs, work, own.glasses, trays, board])
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
   // (their own skin and hair: colours over the variant's shape, in a colour attribute of their own, the shape's other attributes shared.
@@ -1240,10 +1252,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1829) what they look at as they work, in the world (left out: what their hands are at); and how far round they turn to it at the waist up,
        * their feet where they are (radians, to their +x side) */
       look?: THREE.Vector3; turnTo?: number
-      /** (item 1829) a knife in a cook's right hand: how much of it's to be seen, how far it points straight down (0 as it cuts .. 1) */
-      knife?: { k: number; down: number }
+      /** (item 1829) a knife in a cook's right hand: how much of it's to be seen, how far it points straight down (0 as it cuts .. 1); how far round to their left it points and
+       * over on its side (radians), how far under the hand's middle it is */
+      knife?: { k: number; down: number; yaw?: number; roll?: number; low?: number }
       /** (item 1829) the long chopsticks in a cook's right hand: how much of them's to be seen, and where their tips are, in the world */
       sticks?: { k: number; tip: THREE.Vector3 }
+      /** (item 1829) what's on the board before them (`board`: boardFood's, each by prepWork's Lies, in this parent's frame), while there's anything on it */
+      board?: readonly Lies[]
       /** (item 1832) a hand held to where something the shop moves is (the fire irons), whatever else it's at */
       pin?: Pin
       /** (item 1300) their face as their errand has it (GuestBar3D's: drinking a drink of their own), over their own as the `face` asked is */
@@ -1535,8 +1550,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         // (their eyes on what they're at: what their job says, else their hands)
         const hands = job?.look || walk > 0.3 || job?.rest ? undefined : job?.handsAt
         const seen = job?.look ? LOOK_AT.copy(job.look) : hands ? LOOK_AT.copy(hands.left).add(hands.right).multiplyScalar(0.5) : job?.reachR ? LOOK_AT.copy(job.reachR) : null
-        if (seen) { fig.root.updateWorldMatrix(true, false); fig.root.worldToLocal(seen) }
-        crewLooks(K, seen, dt)
+        const near = job?.rest ? undefined : job?.handsAt
+        if (seen || near) fig.root.updateWorldMatrix(true, false)
+        if (seen) fig.root.worldToLocal(seen)
+        crewLooks(K, seen, dt, HEAD_PIVOT, near ? fig.root.worldToLocal(CHIN_L.copy(near.left)) : null, near ? fig.root.worldToLocal(CHIN_R.copy(near.right)) : null)
       }
       if (fig.head) layHeadActing(act, fig.head, null, HEAD_PIVOT)
     }
@@ -1839,6 +1856,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (item 1827: their arms with what they're acting out, those that are free)
     if (showing) { if (fig.handL) layHand(A.p, fig.handL, -1); if (fig.handR) layHand(A.p, fig.handR, 1) }
+    // (item 1829: a cook's head as it's nodded now, its middle, for their hands to go round)
+    if (cook && fig.head && fig.waist) { fig.head.updateMatrix(); fig.waist.updateMatrix(); HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix) }
     if (reachK.current > 0.002) {
       // (up first, then out to it, and back the same way: in a line from their side to what's on a counter as high as their chin, the hand
       // went through the counter's front and its top's slab on its way (item 509: the third cook's at the rice, the soup, the grater))
@@ -1853,7 +1872,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         hand.position.set(hand.position.x + (to.x - hand.position.x) * (down ? up : out), hand.position.y + (to.y - hand.position.y) * (down ? out : up),
           hand.position.z + (to.z - hand.position.z) * (down ? up : out))
         // (item 1829: a cook's not through their own cheek to what's before their chin)
-        if (cook) roundHim(hand.position, from, to)
+        if (cook) roundHim(hand.position, from, to, HEAD_AT)
         hand.rotation.x += (-0.9 - hand.rotation.x) * reachK.current
         hand.rotation.z *= 1 - reachK.current
       }
@@ -1883,8 +1902,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (reaching too: a job's places changed while the hand was out at them (from the plate on the bar to the cloth for the wipe) moved it a
     // metre in a frame; kept to it the way up first or out first, it keeps clear of a counter's edge as the reach itself does)
     // (item 1829: a cook's eased off and in as well: at that and no more they were off at it and stopped dead)
-    if (fig.handL) { if (cook) handOn(handWays.current.L, fig.handL.position, dt); else limitHand(fig.handL, handWas.current.L, handWas.current.set, dt) }
-    if (fig.handR) { if (cook) handOn(handWays.current.R, fig.handR.position, dt); else limitHand(fig.handR, handWas.current.R, handWas.current.set, dt) }
+    if (fig.handL) { if (cook) handOn(handWays.current.L, fig.handL.position, dt, HEAD_AT); else limitHand(fig.handL, handWas.current.L, handWas.current.set, dt) }
+    if (fig.handR) { if (cook) handOn(handWays.current.R, fig.handR.position, dt, HEAD_AT); else limitHand(fig.handR, handWas.current.R, handWas.current.set, dt) }
     if (fig.handR && toCloth > 0.001) { offHead(fig.handR.position, tucked, toCloth, fig.handR.position.y); handWas.current.R.copy(fig.handR.position) }
     handWas.current.set = true
     // (items 1828, 1829: and their hands' own of the acting, as far as what they're at leaves them to it: out at something, none. What they
@@ -1925,7 +1944,21 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       if (kn && out > 0.001) {
         const cut = KNIFE_PITCH - (act ? act.lw * K.l : 0)
         fig.knife.position.copy(fig.handL.position)
-        fig.knife.quaternion.copy(fig.body.quaternion).invert().multiply(KNIFE_Q.setFromAxisAngle(X_AXIS, cut + (Math.PI / 2 - cut) * kn.down))
+        fig.knife.position.y -= kn.low ?? 0
+        fig.knife.quaternion.copy(fig.body.quaternion).invert().multiply(KNIFE_Q.setFromEuler(KNIFE_E.set(cut + (Math.PI / 2 - cut) * kn.down, kn.yaw ?? 0, kn.roll ?? 0)))
+      }
+    }
+    // (what's on the board before him: each where it is as he stands, his body's own bends undone; none of what isn't there)
+    if (fig.bits) {
+      const on = job?.board
+      if (on) { fig.body.updateMatrix(); BIT_UNDO.copy(fig.body.matrix).invert() }
+      for (let i = 0; i < fig.bits.length; i++) {
+        const b = fig.bits[i], q = on ? on[i] : null, k = q ? q.k : 0
+        if (q && k > 0.001) b.matrix.compose(BIT_P.set(q.x, q.y, q.z), BIT_Q.setFromEuler(BIT_E.set(0, q.turn, q.roll)), BIT_S.setScalar(k)).premultiply(BIT_UNDO)
+        else if (b.scale.x > 0) b.matrix.makeScale(0, 0, 0)
+        else continue
+        b.scale.setScalar(k > 0.001 ? 1 : 0)
+        b.matrixWorldNeedsUpdate = true
       }
     }
     // (and his long chopsticks, from the right hand to where their tips are)

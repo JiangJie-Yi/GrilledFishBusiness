@@ -1,9 +1,10 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { KITCHEN_DISHES } from '@/data/kitchenDishes'
-import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S } from '@/game/kitchen/station'
+import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds } from '@/game/kitchen/station'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Said } from '@/game/staff/crewActs'
+import { newPrep, partOf, planPrep, prepAt, PREP_OF } from '@/game/staff/prepWork'
 import { AT_PAN, basketAt, boardOut, boardRound, DISH_DOWN_S, DISH_NEXT_S, DISH_OUT, dishUp, downWith, fryPanOn, handAt, HANDS, newBasket, newPan, newShift, newSticks, panAt, platerBends, PLATES, platerSays, roundShelf, SHIFT_S, sticksAt, TOSS_S, TURN_EARLY, tossSize,
   upWith, type BasketAt, type HandAt, type PanAt, type Ware } from '@/game/staff/platerActs'
 
@@ -160,6 +161,24 @@ feature('三廚在爐子、油炸台、碗盤架前的動作', () => {
       expect(mid('basket', 23, 24)!.id).toBe('drain')
       expect(mid('pot', 14.4, 15)!.id).toBe('pour')
       expect(mid('board', 6, 12)!.id).toBe('gather')
+    })
+    and('在砧板前備料：跟著手上做的事換動作，切的時候刀的起落是身體自己的', () => {
+      const o = newPrep()
+      for (const [id, kind] of Object.entries(PREP_OF)) {
+        const of = prepSeconds(id, 1), plan = planPrep(kind!, 1, of), did = new Set<string>()
+        for (let t = 0; t < of; t += 0.05) {
+          prepAt(kind!, 1, plan, t, o)
+          const s = platerSays({ phase: 'prepCut', t, of, near: 0, ware: 'basket', yaw: 2.2, prep: o }, said)!
+          const step = plan[partOf(plan, t)].step, cuts = ['peel', 'slab', 'stick', 'slice', 'nick'].includes(step)
+          expect(s.id === 'chop', `${id} ${step}`).toBe(cuts)
+          expect(s.freeL, `${id} ${step}`).toBe(cuts ? 1 : 0)
+          expect(CREW_MOTIONS[s.id]).toBeDefined()
+          did.add(s.id)
+        }
+        expect(did.size, id).toBeGreaterThanOrEqual(4)
+      }
+      // (the owner standing in: none of it on the board, their own old way of it)
+      expect(say('prepCut')).toBeNull()
     })
     and('快走到架子前手就伸出去了，還遠的時候不會', () => { expect(say('toRack', 1, null, 0, 0.1)!.id).toBe('take'); expect(say('toRack', 1, null, 0, 0.5)).toBeNull(); expect(say('toPass', 1, null, 0, 0.1)!.id).toBe('plate') })
     and('單純走路、回到自己的位置、收銀的時候不插手', () => { for (const p of ['idle', 'home', 'settle', 'toStation', 'toDishPass', 'toBowlPass', 'atTill', 'shape', 'washSk']) expect(say(p, 1, null, 0, 1), p).toBeNull() })

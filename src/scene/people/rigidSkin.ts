@@ -239,6 +239,33 @@ export function cloneFigure(src: THREE.Object3D) {
   }
   return root
 }
+/**
+ * (item 1829) a figure as `src` is, with more to its one mesh and its ink: each of `parts` on a bone of its own, a group of the figure's named `name(i)`, at rest inside
+ * it (`inside` up its middle) till it's put anywhere. No picture, material or draw more: they're plain colours, on its picture's white patch. The figure's own vertices come
+ * first, as they were (each person's colours over them, their face's)
+ */
+export function moreParts(src: THREE.Object3D, parts: { geo: THREE.BufferGeometry; inked?: boolean }[], name: (i: number) => string, inside: number) {
+  const root = cloneFigure(src), skinned: THREE.SkinnedMesh[] = []
+  root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh) })
+  const { bones, boneInverses } = skinned[0].skeleton
+  const [u, v] = ((skinned[0].material as THREE.Material).userData.whiteUv as [number, number] | undefined) ?? [0, 0]
+  const pieces = parts.map(({ geo, inked }, i): SkinPiece => {
+    const uv = geo.attributes.uv as THREE.BufferAttribute
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, u, v)
+    geo.translate(0, inside, 0)
+    return { geo, bone: bones.length + i, inked }
+  })
+  const more = parts.map((_, i) => { const g = new THREE.Group(); g.name = name(i); g.position.y = inside; root.add(g); return g })
+  root.updateMatrixWorld(true)
+  const skeleton = new THREE.Skeleton([...bones, ...more] as THREE.Bone[], [...boneInverses, ...more.map((g) => g.matrixWorld.clone().invert())])
+  for (const m of skinned) {
+    const own = m.userData.inked ? skinInkShape(pieces) : skinShape(pieces), all = own && mergeGeometries([m.geometry, own])
+    if (!all) throw new Error('rigidSkin: the parts would not go onto the figure')
+    m.geometry = all
+    m.bind(skeleton, m.bindMatrix)
+  }
+  return root
+}
 /** a figure's copy gone: its skeletons' pictures let go from the GPU (its shapes and materials are the template's, shared, and stay) */
 export function releaseFigure(root: THREE.Object3D) {
   const done = new Set<THREE.Skeleton>()

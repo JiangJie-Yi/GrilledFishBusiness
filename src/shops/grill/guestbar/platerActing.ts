@@ -1,17 +1,21 @@
 // The third cook's hands at his jobs off the fire, and what's in them (item 1829, the owner's 「優化現有的角色動作。目前的動作太過拘束、死板，尤其是正在燒烤的時候」):
-// at the pans' handles and the fryer's basket's with the long chopsticks in the other, on the board, under the dish he's made out to the serving counter and down on
-// it, round the plates off a rack's pile into his arms and down on the stack. When each comes is game/staff/platerActs'; where the pans are kitchen/stoveMoves'; here
-// where all of it is this frame, worked out in his own frame from where he stands and where the shop has the pans, the piles and the counter, his hands on it exactly:
-// what's in them is drawn from the same (GuestBar3D: his stack, his dishes). (The plates came into his hands of themselves and flew off them onto the stack, a dish
-// he'd made was nowhere till it stood on the counter, his hands hung over the boiling oil.) Nothing's made a frame.
+// on the board with the knife and what he cuts there for the fryer, at the pans' handles and the fryer's basket's with the long chopsticks in the other, under the dish
+// he's made out to the serving counter and down on it, round the plates off a rack's pile into his arms and down on the stack. When each comes is game/staff/platerActs'
+// and prepWork's; where the pans are kitchen/stoveMoves'; here where all of it is this frame, worked out in his own frame from where he stands and where the shop has the
+// pans, the piles and the counters, his hands on it exactly: what's in them is drawn from the same (GuestBar3D: his stack, his dishes; what's on the board, his figure).
+// (The plates came into his hands of themselves and flew off them onto the stack, a dish he'd made was nowhere till it stood on the counter, his hands hung over the
+// boiling oil and chopped at a bare board.) Nothing's made a frame.
 import * as THREE from 'three'
 import { easeOf } from '@/game/staff/acting'
 import type { Said } from '@/game/staff/crewActs'
 import { boardOut, boardRound, dishApart, DISH_DOWN_S, DISH_NEXT_S, dishUp, downWith, handAt, HANDS, newShift, newSticks, PLATES, platerSays, roundShelf, SHIFT_S, sticksAt, sticksSeen, upWith,
   type HandAt, type PlaterNow, type Shift, type Ware } from '@/game/staff/platerActs'
+import { newPrep, planPrep, prepAt, prepCarried, PREP_OF, prepTipped, TIPPED, type PrepKind, type PrepPart } from '@/game/staff/prepWork'
 import type { Cookware } from '@/data/kitchenDishes'
+import { prepSeconds } from '@/game/kitchen/station'
 import { lowToBring, platesToBring } from '@/game/service/plates'
 import { cookingAt, LOW_RACK, PLATE_RACK, PLATING } from '@/shops/grill/bar'
+import { KNIFE_PITCH } from '@/scene/people/cooksKnife'
 import { STICKS_LONG } from '@/scene/people/cookingSticks'
 import { LOW_EDGE, lowPileOf, PER_RACK, pileOf, RACK_PLATES } from '@/shops/grill/kitchen/PlateRack'
 import { BASKET, basketNow, basketPlace, PANS, panPlace, pansNow, RACK_AT, wareOf } from '@/shops/grill/kitchen/stoveMoves'
@@ -24,7 +28,8 @@ export type PlaterRun = { phase: string; t: number; len: number; yaw: number; n:
 /** the dish he's making (its kitchenJob) */
 export type PlaterJob = { guest: number; seat: number; id: string; of: number; more: { guest: number; seat: number }[]; takeout?: boolean }
 /** what of the shop he's at it by: a thing of it by its name; the top of the plating place's stack and a row of the serving counter (the bar's frame), whether that row's
- * free, the way a dish lies there; the stack of plates that goes about with him */
+ * free, the way a dish lies there; the stack of plates that goes about with him; whether what's on the board is of the figure that's out (StaffFigure's `board`: the owner's,
+ * standing in, has none) */
 export type PlaterShop = {
   mark: (name: string) => THREE.Object3D | null | undefined
   stackAt: THREE.Vector3
@@ -33,6 +38,7 @@ export type PlaterShop = {
   rows: number
   lies: (seat: number) => number
   stack: THREE.Object3D | null
+  board: boolean
 }
 /** a dish on its way in his hands (the bar's frame), as the counter's and the trays' are drawn (KitchenDishes) */
 export type HeldDish = { key: string; id: string; at: THREE.Vector3; yaw: number }
@@ -50,11 +56,11 @@ const R = new THREE.Vector3(), L = new THREE.Vector3(), UPWARD = new THREE.Vecto
 /** out of the world into his own frame, and back; his own into the bar's; a station's (a rack's, a counter's) into his own */
 const OWN = new THREE.Matrix4(), TO_WORLD = new THREE.Matrix4(), TO_BAR = new THREE.Matrix4(), OF_BAR = new THREE.Matrix4(), AT = new THREE.Matrix4()
 const HANDS_AT = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SEEN = new THREE.Vector3(), STICKS = { k: 0, tip: new THREE.Vector3() }
-const SAID: Said = { id: 'take', t: 0, amp: 1, free: 0, freeL: 0, side: 1 }, NOW: PlaterNow = { phase: '', t: 0, of: 0, near: 0, ware: null, yaw: 0 }
+const SAID: Said = { id: 'take', t: 0, amp: 1, free: 0, freeL: 0, side: 1 }, NOW: PlaterNow = { phase: '', t: 0, of: 0, near: 0, ware: null, yaw: 0, prep: null }
 const RIGHT = newShift(), LEFT = newShift(), TIPS = newSticks()
 
 /** the start of a frame of him (his walker's userData): let go of whatever he was at */
-export function platerBegins(ud: Record<string, unknown>) { ud.handsKeep = ud.act = ud.look = ud.sticks = undefined }
+export function platerBegins(ud: Record<string, unknown>) { ud.handsKeep = ud.act = ud.look = ud.sticks = ud.knife = ud.board = undefined }
 /** how far he's bent over what he's at, on its way to `to` (radians): put on and taken off in one frame, he snapped to it */
 let bent = 0
 export const platerLeans = (to: number, dt: number) => (bent += (to - bent) * (1 - Math.exp(-9 * dt)))
@@ -71,7 +77,7 @@ const SLANT: Record<'fry' | 'square', THREE.Vector3> = { fry: new THREE.Vector3(
 /** where a dish is as it's turned out: under the pan's lip, over the counter between the stove and him; on the draining rack; at the board, over it in his left hand, the
  * second of two in his right (his own frame) */
 const MADE: Record<Ware, THREE.Vector3> = { fry: new THREE.Vector3(0.06, 0.25, 0.06), square: new THREE.Vector3(0.06, 0.25, 0.06), pot: new THREE.Vector3(0.06, 0.25, 0.06), basket: RACK_AT }
-const ON_BOARD = { left: new THREE.Vector3(0.07, 0.755, 0.38), right: new THREE.Vector3(-0.1, 0.755, 0.38) }
+const ON_BOARD = { left: new THREE.Vector3(0.07, 0.755, 0.42), right: new THREE.Vector3(-0.1, 0.755, 0.42) }
 
 /** one of his hands (`side`: 1 his right) at `at` by the stove or the fryer, into `out` (his own frame) */
 function placeAt(ware: Ware, at: HandAt, side: 1 | -1, t: number, out: THREE.Vector3): THREE.Vector3 {
@@ -291,10 +297,67 @@ function setting(pl: PlaterRun, j: PlaterJob, ware: Cookware, dt: number, shop: 
   return right !== null || left !== null
 }
 
+// ---- what he makes ready at the board before the fryer (game/staff/prepWork)
+
+/** what's on the board and in his hands this frame; what he's made there, for which job (his till it's in the basket) */
+const PREP = newPrep(), KNIFE = { k: 0, down: 0, yaw: 0, roll: 0, low: 0 }
+let made: { job: PlaterJob; kind: PrepKind; n: number; plan: PrepPart[] } | null = null
+/** the frame he stands in square to the board (prepWork's), in the frame of the place he stands at (Decor's prep-front: +z out from the counter) */
+const SQUARE = new THREE.Matrix4().makeRotationY(Math.PI).scale(V.setScalar(2 * STAFF_SCALE))
+/** a place of PREP's out of that frame (AT) into his own */
+const turned = (p: { x: number; y: number; z: number }) => { V.set(p.x, p.y, p.z).applyMatrix4(AT); p.x = V.x; p.y = V.y; p.z = V.z }
+/** his hands where PREP has them, and what's in them and on the board */
+function atIt(ud: Record<string, unknown>, lying: THREE.Object3D | null | undefined) {
+  const { knife, sticks } = PREP
+  R.copy(PREP.right); L.copy(PREP.left)
+  ud.board = PREP.piece
+  if (knife.k > 0) {
+    KNIFE.k = knife.k; KNIFE.yaw = knife.yaw; KNIFE.roll = knife.roll; KNIFE.low = knife.low; KNIFE.down = (knife.tip - KNIFE_PITCH) / (Math.PI / 2 - KNIFE_PITCH)
+    ud.knife = KNIFE
+  }
+  if (sticks.k > 0) { STICKS.k = sticks.k; STICKS.tip.copy(sticks.tip).applyMatrix4(TO_WORLD); ud.sticks = STICKS }
+  // (the counter's own knife while it's in his hand)
+  if (lying) lying.visible = PREP.lies
+  ud.look = SEEN.copy(PREP.look).applyMatrix4(TO_WORLD)
+}
+/** at the board with it, `t` s in. False with none of it to be seen (the owner's figure), or not turned to the board yet */
+function preparing(j: PlaterJob, t: number, shop: PlaterShop, ud: Record<string, unknown>, lying: THREE.Object3D | null | undefined): boolean {
+  const kind = PREP_OF[j.id], m = shop.mark('prep-front')
+  if (!kind || !m || !shop.board) return false
+  if (made?.job !== j) { const n = 1 + j.more.length; made = { job: j, kind, n, plan: planPrep(kind, n, prepSeconds(j.id, n)) } }
+  AT.multiplyMatrices(OWN, m.matrixWorld).multiply(SQUARE)
+  if (!before(V.set(0, 0, 0.4).applyMatrix4(AT))) return false
+  prepAt(kind, made.n, made.plan, t, PREP)
+  // (still turning square to it)
+  const e = AT.elements, by = Math.atan2(e[8], e[10])
+  if (Math.abs(by) + Math.abs(e[12]) + Math.abs(e[14]) > 1e-4) {
+    for (let i = 0; i < PREP.piece.length; i++) { const p = PREP.piece[i]; if (p.k > 0) { turned(p); p.turn += by } }
+    turned(PREP.right); turned(PREP.left); turned(PREP.look); turned(PREP.sticks.tip)
+    PREP.knife.yaw += by
+  }
+  atIt(ud, lying)
+  ud.prep = undefined
+  NOW.prep = PREP
+  return true
+}
+/** a basket's floor over its own middle, along its upright (the fryer's own frame) */
+const BASKET_FLOOR = 0.002
+/** at the fryer with it, `t` s in: into the basket out of his left hand (his right on the basket's grip, if he's turned to it: `there`) */
+function tipping(t: number, there: boolean, ud: Record<string, unknown>) {
+  if (!made) return
+  if (there) {
+    basketPlace(BASKET, P, Q, H)
+    P.addScaledVector(V.set(0, 1, 0).applyQuaternion(Q), BASKET_FLOOR).applyMatrix4(AT)
+    prepTipped(made.kind, made.n, t, P, L, PREP)
+    PREP.right.x = R.x; PREP.right.y = R.y; PREP.right.z = R.z
+  } else prepCarried(made.kind, made.n, PREP)
+  atIt(ud, null)
+}
+
 // ---- what he makes at the board: put together there, onto its plate in his left hand
 
-/** his two hands on the board's front, clear of the rice balls lying on it (the counter's own frame: Decor's PrepCounter) */
-const STRIP = { x: 0.47, y: 1.144, z: 0.365 }
+/** his two hands on the board, clear of the rice balls and the knife at its back (the counter's own frame: Decor's PrepCounter) */
+const STRIP = { x: 0.47, y: 1.144, z: 0.27 }
 function atBoard(j: PlaterJob, t: number, shop: PlaterShop): boolean {
   const m = shop.mark('prep-board')?.parent
   if (!m) return false
@@ -443,9 +506,11 @@ function plates(pl: PlaterRun, dt: number, shop: PlaterShop): boolean {
  * hands are, the plates and the dishes in them. After the coal's own (coalAct's poseCoal), which has him to itself
  */
 export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun, j: PlaterJob | null, dt: number, shop: PlaterShop) {
-  const ud = o.userData, { phase, t } = pl, walking = phase.startsWith('to') || phase === 'home'
+  const ud = o.userData, { phase, t } = pl, walking = phase.startsWith('to') || phase === 'home', lying = shop.mark('prep-knife')
   shown = 0
-  if (!j) { of1 = null; portions = 0 }
+  NOW.prep = null
+  if (lying) lying.visible = true
+  if (!j) { of1 = made = null; portions = 0 }
   if (phase === 'idle' || phase === 'coal' || ud.pin) { if (shop.stack) shop.stack.visible = false; return }
   o.updateWorldMatrix(true, false)
   TO_WORLD.copy(o.matrixWorld)
@@ -459,8 +524,11 @@ export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun
   if (hands) ud.carry = pl.n > 0
   else if (j && ware) {
     whose(j)
-    if (phase === 'cookStation') {
+    if (phase === 'prepCut') hands = preparing(j, t, shop, ud, lying)
+    else if (phase === 'toStation' && made?.job === j) { prepCarried(made.kind, made.n, PREP); atIt(ud, null); hands = ud.carry = true }
+    else if (phase === 'cookStation') {
       hands = ware === 'board' ? atBoard(j, t, shop) : atPans(ware, t, j.of, shop, ud)
+      if (made?.job === j && t < TIPPED.rest) { tipping(t, hands, ud); hands = true }
       if (hands && ware !== 'board' && dishUp(ware, t, j.of) >= 0) draw(j, pl.yaw)
     } else if (phase === 'toDishPass' || phase === 'toPulp') {
       // (his left still on its way from the pot for the first of it)

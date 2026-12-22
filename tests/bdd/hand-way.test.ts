@@ -1,7 +1,7 @@
 // Item 1829: a hand from one thing to the next (game/staff/handWay).
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { handOn, newHandWay, roundHim } from '@/game/staff/handWay'
+import { CLEAR_OF_HEAD, handOn, HEAD_MID, newHandWay, roundHim } from '@/game/staff/handWay'
 
 type P = { x: number; y: number; z: number }
 const DT = 1 / 60
@@ -71,7 +71,7 @@ feature('手從一件事到下一件事', () => {
       for (let i = 0; i <= 30; i++) {
         const k = i / 30, up = 1 - (1 - k) ** 3, out = k ** 3, p = { x: SIDE.x + (HANDLE.x - SIDE.x) * out, y: SIDE.y + (HANDLE.y - SIDE.y) * up, z: SIDE.z + (HANDLE.z - SIDE.z) * out }
         w.straight = Math.min(w.straight, deep(p))
-        roundHim(p, SIDE, HANDLE)
+        roundHim(p, SIDE, HANDLE, { x: 0, y: 0.8, z: 0 })
         w.way.push(p)
       }
     })
@@ -83,6 +83,27 @@ feature('手從一件事到下一件事', () => {
       for (let i = 1; i < w.way.length; i++) expect(apart(w.way[i], w.way[i - 1])).toBeLessThan(0.09)
       expect(apart(w.way[0], SIDE)).toBeLessThan(1e-9)
       expect(apart(w.way[30], HANDLE)).toBeLessThan(1e-9)
+    })
+  })
+
+  scenario('低著頭做事，手放回身側', ({ given, when, then, and }) => {
+    // (nodded over the board: his head's middle forward and down of where it is upright)
+    const NOD = 0.45, NECK = 0.64, head: P = { x: 0, y: NECK + HEAD_MID.up * Math.cos(NOD) - HEAD_MID.on * Math.sin(NOD), z: HEAD_MID.up * Math.sin(NOD) + HEAD_MID.on * Math.cos(NOD) }
+    const FACE: P = { x: 0.05, y: 0.72, z: 0.42 }, w = { way: [] as P[], through: 9 }
+    given('頭低到臉前面，兩手在臉的正前方', () => { expect(apart(FACE, head)).toBeGreaterThan(CLEAR_OF_HEAD - 0.01) })
+    when('手放下來', () => {
+      w.through = Math.min(...going(FACE, SIDE).map((p) => apart(p, head)))
+      const h = newHandWay()
+      handOn(h, { ...FACE }, DT, head)
+      for (let i = 0; i < 60; i++) { const at = { ...SIDE }; handOn(h, at, DT, head); w.way.push(at) }
+    })
+    then('繞過低著的臉，不從臉上穿過去', () => {
+      expect(w.through).toBeLessThan(CLEAR_OF_HEAD - 0.02)
+      for (const p of w.way) expect(apart(p, head), `${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}`).toBeGreaterThan(Math.min(CLEAR_OF_HEAD, apart(FACE, head)) - 1e-6)
+    })
+    and('一路不跳，最後正好在身側', () => {
+      for (let i = 1; i < w.way.length; i++) expect(apart(w.way[i], w.way[i - 1])).toBeLessThan(0.09)
+      expect(apart(w.way[w.way.length - 1], SIDE)).toBeLessThan(1e-9)
     })
   })
 })
