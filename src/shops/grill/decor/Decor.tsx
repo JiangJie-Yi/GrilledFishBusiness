@@ -40,7 +40,7 @@ import { coolerDoorSound, lightSwitchSound } from '@/shops/grill/sounds/restroom
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getEdit } from '@/shops/grill/edit'
 import { useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
+import { closedInkShape, inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { bottleFrom, goOf, pour, poursLeft, SAKE_BOTTLE_ML, SAKE_SIDE } from '@/game/kitchen/sakeStand'
@@ -632,8 +632,8 @@ function IngredientFridge() {
   const model = useMemo(() => {
     const root = fz.scene.clone(true)
     const made = new Map<THREE.Material, THREE.Material>()
-    /** (item 1830) what its ink lines go round: its enamel and its plinth as one, its lid with the handle */
-    const cabinet: THREE.Mesh[] = [], cover: THREE.Mesh[] = []
+    /** (item 1830) what its ink lines go round: its enamel and its plinth as one, its lid with the handle; the fish and the boxes in it */
+    const cabinet: THREE.Mesh[] = [], cover: THREE.Mesh[] = [], packed: THREE.Mesh[] = []
     root.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
@@ -642,6 +642,7 @@ function IngredientFridge() {
       const src = m.material as THREE.MeshStandardMaterial
       if (/^Fz(Enamel|Plinth)$/.test(src.name)) cabinet.push(m)
       else if (/^Fz(Lid|Steel)$/.test(src.name) && m.parent?.name === 'FreezerLid') cover.push(m)
+      else if (/^Fz(Styro|Mackerel|Tai|Aji|Iwashi|Ayu|Saury|Salmon|Buri)$/.test(src.name)) packed.push(m)
       const glossy = /Steel|Ice|Film|Wire|Plate/.test(src.name)
       const had = made.get(src)
       if (had) { m.material = had; m.castShadow = !/Goods/.test(m.name); return }
@@ -654,8 +655,12 @@ function IngredientFridge() {
       m.castShadow = !/Goods/.test(m.name)
     })
     // (item 1830, the owner's 「只要是可以互動的物件，均有邊線」: its ink lines, one round the cabinet and one round the lid that swings up; the grille,
-    // the display and the rim keep none: the rest plain and clean, as an appliance looks)
-    for (const of of [cabinet, cover]) { const line = inkTogether(of, { width: 0.003, weld: true }); if (line) of[0].parent!.add(line) }
+    // the display and the rim keep none: the rest plain and clean, as an appliance looks. What's in it one line too, seen with it as the lid's up;
+    // not the film, the ice (see-through) nor the basket's wire, nor the fish's fins and tails: flat sheets)
+    for (const [of, width] of [[cabinet, 0.003], [cover, 0.003], [packed, 0.0016]] as const) {
+      const line = inkTogether(of === packed ? of.map((m) => new THREE.Mesh(closedInkShape(m.geometry))) : of, { width, weld: true })
+      if (line) of[0].parent!.add(line)
+    }
     // (the body and what's in it drawn a few parts at a time, the lid (which swings up) on its own)
     // (what's in it kept apart too: drawn only while the lid's up, some thirty draws saved the rest of the time)
     plainColours(root)
@@ -1409,6 +1414,11 @@ function Warmer() {
     }
     r.add(inkBoxes(r, [partsOf('WarmerBody', /Terrazzo/), partsOf('WarmerBody', /Sugi/), partsOf('WarmerBody', /Kick/)], 0.003))
     for (let i = 0; i < 6; i++) { const door = r.getObjectByName(`WarmerDoor${i}`); if (door) door.add(inkBoxes(door, [partsOf(door.name, /Sugi/)], 0.0026)) }
+    // (what's kept in its cupboards, a line round it all, drawn with it as a door's open)
+    const kitchenware: THREE.Mesh[] = []
+    r.getObjectByName('WarmerStores')?.traverse((o) => { if ((o as THREE.Mesh).isMesh) kitchenware.push(o as THREE.Mesh) })
+    const round = inkTogether(kitchenware, { width: 0.0016, weld: true })
+    if (round) kitchenware[0].parent!.add(round)
     const controls = r.getObjectByName('WarmerControls')
     if (controls) inkModel(controls, (m) => !/Knob|Brass/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
     plainColours(r)

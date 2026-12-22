@@ -1,9 +1,9 @@
 // What the cats' stand's cupboard is stuffed with (item 1397, the owner's, 2026-12-09: 「底下塞滿金幣」, its inside ringed): koban from side to side, up
 // behind its two sliding doors nearly to its ceiling; since item 1471 (the owner's, 2026-12-11: 「裡面僅需要金幣+寶箱，其他模型不用」) nothing
 // else in there but a senryo-bako (千両箱) behind the left door, its lid open, heaped over its rim with them (the cats' paulownia box and the spare
-// felt gone). Each was laid by itself on those under it in Blender (blender/catstand.py's koban_heap), through no other; here they're one draw,
-// the coin's own picture on each (item 1471, the owner's 「金幣你幫我另外畫」: catstand.py's coin_picture; the big koban's (decor/Koban) before),
-// and only while a door's open at all. A door drawn back from them, they chink and glint one after another, then one now and then
+// felt gone). Each was laid by itself on those under it in Blender (blender/catstand.py's koban_heap), through no other; here they're one draw
+// (their ink lines one more, item 1830), the coin's own picture on each (item 1471, the owner's 「金幣你幫我另外畫」: catstand.py's coin_picture; the
+// big koban's (decor/Koban) before), and only while a door's open at all. A door drawn back from them, they chink and glint one after another, then one now and then
 // for as long as it's open; under the pointer they're named, and at a click those there are knocked up a little and fall back.
 import { useMemo, useRef, type RefObject } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
@@ -30,6 +30,21 @@ const shadeOf = (light: number) => 0.42 + 0.58 * Math.min(1, (light / 0.35) ** 0
 const NO_RAY = () => {}
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0)
 const M = new THREE.Matrix4(), TURN = new THREE.Matrix4(), TINT = new THREE.Color(), RAY = new THREE.Raycaster()
+
+/** (item 1830, the owner's 「只要是可以互動的物件，均有邊線」: a click knocks them) the ink line round each: how far past the coin (the stand's metres),
+ * its material (coalLayer's kind: every copy's back faces, one draw) */
+const LINE = 0.001, LINE_MAT = new THREE.MeshBasicMaterial({ color: '#3b2a20', side: THREE.BackSide })
+/** its shape: the coin's own outline that much wider all round, over it and under it (the coin itself has no back, it's never seen) */
+function lineOf(coin: THREE.BufferGeometry) {
+  const p = coin.getAttribute('position') as THREE.BufferAttribute, half = new THREE.Box3().setFromBufferAttribute(p).max.y, rim = new Map<string, THREE.Vector2>()
+  for (let i = 0; i < p.count; i++) rim.set(`${p.getX(i).toFixed(5)},${p.getZ(i).toFixed(5)}`, new THREE.Vector2(p.getX(i), p.getZ(i)))
+  const pts = [...rim.values()].sort((a, b) => a.angle() - b.angle()), n = pts.length
+  // (each corner out along both its sides, so the sides go out by LINE)
+  const side = pts.map((a, i) => { const d = pts[(i + 1) % n].clone().sub(a).normalize(); return new THREE.Vector2(d.y, -d.x) })
+  const out = pts.map((a, i) => { const u = side[(i + n - 1) % n], v = side[i]; return a.clone().add(u.clone().add(v).multiplyScalar(LINE / (1 + u.dot(v)))) })
+  const h = 2 * (half + LINE)
+  return new THREE.ExtrudeGeometry(new THREE.Shape(out), { depth: h, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, h / 2, 0)
+}
 
 /** the heap out of the stand's model: one coin (CatKoban: its face up, its length along z), drawn wherever CatKobanSpots has a triangle for one (its
  * corners the coin's middle, from there along its width, along its length; its colour how much light comes to it) */
@@ -62,6 +77,14 @@ function heapOf(scene: THREE.Object3D) {
   heap.receiveShadow = true
   heap.visible = false
   heap.raycast = NO_RAY
+  // (their lines moved as they are: the same places)
+  const line = new THREE.InstancedMesh(lineOf(coin.geometry), LINE_MAT, n)
+  line.instanceMatrix = heap.instanceMatrix
+  line.name = 'cat-hoard-ink'
+  line.castShadow = line.receiveShadow = false
+  line.raycast = NO_RAY
+  line.userData.inked = true
+  heap.add(line)
   // (the ones in the light, where a glint can be)
   const bright = coins.map((_, i) => i).sort((x, y) => coins[y].light - coins[x].light).slice(0, Math.ceil(n * 0.45))
   return { heap, coins, bright }
