@@ -7,7 +7,7 @@ import { PUSH_S } from '@/game/kitchen/chefFlow'
 import { surfaceY } from '@/game/kitchen/coalPile'
 import { PIT_LIFT, ringFootR } from '@/shops/grill/roasting/hearth'
 import { PULL_MS } from '@/shops/grill/roasting/pieceLook'
-import { asModel, drawnOut, drawRod, fitRod, rodClear, toPierce, turnOnRod, type Rodded } from '@/shops/grill/roasting/rod'
+import { asModel, drawnOut, drawRod, fitRod, rodClear, rodIn, toPierce, turnOnRod, type Rodded } from '@/shops/grill/roasting/rod'
 import { standAtFire } from '@/shops/grill/roasting/standing'
 
 // (item 1825, the owner's 「鐵籤和食材的模型很容易分離，開二倍速時更明顯」, the fourth time (items 230, 258, 620)) every skewered kind the game has,
@@ -139,6 +139,21 @@ feature('烤串：鐵籤一直穿在食材正中', () => {
     and('備料的最後一步，穿', () => { expect(toPierce({ ...at, prepUntil: 1000 + PUSH_S * 1000 }, 1000, false)).toBe(true) })
     and('穿過的不再穿一次', () => { expect(toPierce({ ...at, skewerAt: 900 } as never, 1000, false)).toBe(false) })
     but('閉店研製時，砧板上的由玩家自己穿', () => { expect(toPierce(at, 1000, true)).toBe(false) })
+  })
+
+  // （以前：沒有二廚的時候，籤才開始穿，老闆就把料拿起來了，籤還有一半在外面）
+  scenario('老闆從板子上拿串：籤整支穿好了才拿', ({ given, then, and }) => {
+    let p: OnRod
+    given('一份料放在板子上，籤開始穿', () => { p = found(firstOf(KINDS[0])); p.skewerAt = 10_000 })
+    then('還沒穿、穿到一半的都不拿', () => {
+      expect(rodIn({ skewerAt: undefined }, 10_000)).toBe(false)
+      for (const ms of [0, 100, 300, PUSH_S * 1000 - 1]) expect(rodIn(p, 10_000 + ms), `${ms} ms`).toBe(false)
+    })
+    and('拿的時候，籤是整支長的', () => {
+      expect(rodIn(p, 10_000 + PUSH_S * 1000)).toBe(true)
+      drawRod(p, 10_000 + PUSH_S * 1000, 1)
+      expect(p.sticks[0].scale.x).toBeCloseTo(1, 6)
+    })
   })
 
   // （以前：量的是「當下畫多大」的它。第一份認到時還沒畫出來（縮到萬分之一），籤尖量到料的正中，料就埋進鹽裡一半）
