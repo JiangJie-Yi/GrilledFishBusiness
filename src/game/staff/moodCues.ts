@@ -5,7 +5,7 @@
  */
 import type { ActMood } from '@/data/moodActs'
 import type { CrewEmote, CrewFeel } from './crewMood'
-import { HANG_AT, HANG_S, type ScoldKind } from './scold'
+import { HANG_AT, HANG_S, SORE_S, type ScoldKind } from './scold'
 
 /** what to act out (null: nothing, their face says it alone), and how big (1 the whole of it) */
 export type Cue = { mood: ActMood | null; size: number }
@@ -19,29 +19,33 @@ export const ACT_OF: Readonly<Record<CrewFeel, ActMood | null>> = { happy: 'joy'
 export const FLURRY_GAP = 45
 /** (s) a flurry's own length, about: still the same one this long after it began */
 const FLURRY_ON = 4
+const once = (since: number) => since < FLURRY_ON || since > FLURRY_GAP
 /** (s) told off: their head's hung first (game/staff/scold's hangOf), and as it comes up again they burst out crying */
 export const TOLD_CRY: readonly [number, number] = [HANG_AT + HANG_S - 0.45, HANG_AT + HANG_S + 1.1]
+/** (s) the sore look they've had on since is the crying's: nothing else made of it till it's off them (a rage came over them half way through) */
+const TOLD_OVER = HANG_AT + SORE_S + 0.1
 
 /**
  * One of the staff's: `emote` what shows of how they feel (game/staff/crewMood), `feel` the feeling put on them just now and what's to be made
- * of it; `jolted` a clap of thunder overhead this moment; `told` how long since the owner told them off (s; under 0 not) and how hard; `flurry`
- * how long since they were last all in a flurry (s)
+ * of it; `jolted` a clap of thunder overhead this moment; `told` how long since the owner told them off (s; under 0 not) and how hard; `flurry`,
+ * `raged` how long since they were last all in a flurry, in a rage (s)
  */
-export function crewCue(i: { emote: CrewEmote; feel?: { face: CrewFeel; act?: ActMood | null; size?: number } | null; jolted: boolean; told: number; kind?: ScoldKind; flurry: number }, out: Cue): Cue {
+export function crewCue(i: { emote: CrewEmote; feel?: { face: CrewFeel; act?: ActMood | null; size?: number } | null; jolted: boolean; told: number; kind?: ScoldKind; flurry: number; raged: number }, out: Cue): Cue {
   out.size = 1
   out.mood = null
   // (over everything: a fright)
   if (i.jolted) { out.mood = 'surprise'; return out }
   // (asleep on their feet, or caught at it a moment after: their nap's own)
   if (i.emote === 'doze') return out
-  if (i.told >= 0 && i.told < TOLD_CRY[1]) {
+  if (i.told >= 0 && i.told < TOLD_OVER) {
     // (a word in kindness to one worn out isn't wept over)
-    if (i.told < HANG_AT) { out.mood = 'surprise'; out.size = SMALL } else if (i.told >= TOLD_CRY[0] && i.kind !== 'chide') out.mood = 'sorrow'
+    if (i.told < HANG_AT) { out.mood = 'surprise'; out.size = SMALL } else if (i.told >= TOLD_CRY[0] && i.told < TOLD_CRY[1] && i.kind !== 'chide') out.mood = 'sorrow'
     return out
   }
   const f = i.feel
   const say = f ? (f.act !== undefined ? f.act : ACT_OF[f.face]) : null, size = f?.size ?? 1
-  if (i.emote === 'alarm') { out.mood = 'surprise'; if (f?.face === 'surprised') out.size = size } else if (i.emote === 'anger') { out.mood = f?.face === 'mad' ? say : 'anger'; if (f) out.size = size } else if (f && (i.emote === 'sparkle' || i.emote === 'shy')) { out.mood = say; out.size = size } else if (i.emote === 'sweat' && (i.flurry < FLURRY_ON || i.flurry > FLURRY_GAP)) out.mood = 'panic'
+  // (cross with no one, cold with the owner and run off their feet: once, and the mark over their head has the rest of it, as with a flurry)
+  if (i.emote === 'alarm') { out.mood = 'surprise'; if (f?.face === 'surprised') out.size = size } else if (i.emote === 'anger') { out.mood = f?.face === 'mad' ? say : once(i.raged) ? 'anger' : null; if (f) out.size = size } else if (f && (i.emote === 'sparkle' || i.emote === 'shy')) { out.mood = say; out.size = size } else if (i.emote === 'sweat' && once(i.flurry)) out.mood = 'panic'
   if (out.size <= 0) out.mood = null
   return out
 }
@@ -51,7 +55,7 @@ export const ACT_OF_FACE: Readonly<Partial<Record<string, ActMood>>> = { laugh: 
 
 /**
  * The owner's: `face` the one he has on for what's going on round him (staff/Boss's own, before his words' and his blinks'), `asked` one put on
- * him for a while (his worries, a glass broken, one of them told off: BOSS_FACE); `glad` the money's just come in; `rushed` a customer near
+ * him for a while (his worries, a glass broken, one of them told off: BOSS_FACE); `glad` the till's money taken out, or the day's target made; `rushed` a customer near
  * him has just complained; `fret` he's muttering of the money, in the red; `flurry`, `wept` how long since he was last in a flurry, in tears (s)
  */
 export function bossCue(i: { asked: string | null; fret: boolean; glad: boolean; rushed: boolean; jolted: boolean; flurry: number; wept: number }, out: Cue): Cue {
@@ -61,7 +65,8 @@ export function bossCue(i: { asked: string | null; fret: boolean; glad: boolean;
   const felt = i.asked ? ACT_OF_FACE[i.asked] : undefined
   if (felt) { out.mood = felt; return out }
   if (i.rushed && (i.flurry < FLURRY_ON || i.flurry > FLURRY_GAP / 2)) out.mood = 'panic'
-  else if (i.glad) { out.mood = 'joy'; out.size = 0.8 } else if (i.fret && (i.wept < WEEP_ON || i.wept > WEEP_GAP)) { out.mood = 'sorrow'; out.size = 0.8 }
+  else if (i.glad) out.mood = 'joy'
+  else if (i.fret && (i.wept < WEEP_ON || i.wept > WEEP_GAP)) { out.mood = 'sorrow'; out.size = 0.8 }
   return out
 }
 /** (s) he's in tears over the money no more often than this (he mutters of it all evening, deep in the red), and one bout of it about so long */

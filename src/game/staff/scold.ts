@@ -73,6 +73,8 @@ export const stung = (at: number | undefined, now: number) => at !== undefined &
  * still sore (LOOK_AWAY_S) */
 export const HANG_AT = 0.9
 export const HANG_S = 2.8
+/** (s) and from the same moment, how long their face stays sore over it (app/domains/bossTell) */
+export const SORE_S = 4.2
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
 /** how far their head's hung (0..1) `t` s into it, `len` s long: down quick, held, up slow */
 export function hangOf(t: number, len = HANG_S): number {

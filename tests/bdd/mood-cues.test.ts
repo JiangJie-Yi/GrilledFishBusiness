@@ -1,10 +1,11 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { bossCue, crewCue, FLURRY_GAP, FUME_FROM, fuming, guestCue, noCue, SMALL, TOLD_CRY, WEEP_GAP } from '@/game/staff/moodCues'
-import { BOSS_TELL, CROSS_MS, crossNow, HANG_AT, HANG_S, hangOf, SCOLD_NOW } from '@/game/staff/scold'
+import { BOSS_TELL, CROSS_MS, crossNow, HANG_AT, HANG_S, hangOf, SCOLD_NOW, SORE_S } from '@/game/staff/scold'
+import { newAct, stepAct } from '@/game/staff/moodAct'
 import { ACT_MOODS } from '@/data/moodActs'
 
-const crew = (o: Partial<Parameters<typeof crewCue>[0]>) => ({ ...crewCue({ emote: 'none', jolted: false, told: -1, flurry: 1e9, ...o }, noCue()) })
+const crew = (o: Partial<Parameters<typeof crewCue>[0]>) => ({ ...crewCue({ emote: 'none', jolted: false, told: -1, flurry: 1e9, raged: 1e9, ...o }, noCue()) })
 const boss = (o: Partial<Parameters<typeof bossCue>[0]>) => ({ ...bossCue({ asked: null, fret: false, glad: false, rushed: false, jolted: false, flurry: 1e9, wept: 1e9, ...o }, noCue()) })
 const guest = (o: Partial<Parameters<typeof guestCue>[0]>) => ({ ...guestCue({ fed: false, mood: null, leaving: false, fuming: false, fume: 0, jolted: false, crash: false, vermin: false, ...o }, noCue()) })
 
@@ -21,6 +22,13 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
     and(`不到 ${FLURRY_GAP} 秒又冒汗：只冒汗、換臉，不再演`, () => { expect(crew({ emote: 'sweat', flurry: 20 }).mood).toBe(null) })
     and('正在慌張的那一次不會被自己打斷', () => { expect(crew({ emote: 'sweat', flurry: 1.5 }).mood).toBe('panic') })
   })
+  scenario('跟老闆處不來又忙翻的店員：氣一次，之後好一陣子只有頭上的怒筋', ({ given, then, and }) => {
+    given('忙翻了，心裡有氣（沒有人惹他）', (w) => { w.a = crew({ emote: 'anger' }) })
+    then('生氣一次', (w) => { expect(w.a.mood).toBe('anger') })
+    and('正在氣的那一次不會被自己打斷', () => { expect(crew({ emote: 'anger', raged: 2 }).mood).toBe('anger') })
+    and(`不到 ${FLURRY_GAP} 秒，忙碌程度忽高忽低：不再演`, () => { expect(crew({ emote: 'anger', raged: 20 }).mood).toBe(null) })
+    and('真的有人惹他（吵架）：照演', () => { expect(crew({ emote: 'anger', raged: 20, feel: { face: 'mad' } }).mood).toBe('anger') })
+  })
   scenario('稱讚、加薪、請吃飯：開心地跳起來；擦身而過的招呼只換臉', ({ given, then, and }) => {
     given('加薪', (w) => { w.a = crew({ emote: 'sparkle', feel: { face: 'happy' } }) })
     then('演開心', (w) => { expect(w.a).toEqual({ mood: 'joy', size: 1 }) })
@@ -35,15 +43,25 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
     and('低著頭的時候不演（不會低著頭又生氣揮拳）', (w) => { for (let t = HANG_AT; t < TOLD_CRY[0]; t += 0.1) expect(w.at(t)).toBe(null) })
     and('頭快抬起來時哭出來', (w) => { expect(w.at(TOLD_CRY[0] + 0.05)).toBe('sorrow'); expect(hangOf(TOLD_CRY[0] - HANG_AT, HANG_S)).toBeLessThan(0.85) })
     and('累壞了、老闆只是關心：不哭', (w) => { expect(w.at(TOLD_CRY[0] + 0.05, 'chide')).toBe(null) })
+    and('從頭到尾只有一驚、一哭：臉上還在委屈的那幾秒，不會哭到一半變成生氣大罵', () => {
+      // (app/domains/bossTell: startled till HANG_AT, then sore of face for SORE_S)
+      const s = newAct(), seen: (string | null)[] = []
+      for (let t = 0; t < 14; t += 1 / 60) {
+        const feel = t < HANG_AT ? { face: 'surprised' as const } : t < HANG_AT + SORE_S ? { face: 'mad' as const } : null
+        stepAct(s, crew({ emote: feel ? (feel.face === 'mad' ? 'anger' : 'alarm') : 'none', feel, told: t, kind: 'scold' }).mood, 100 + t)
+        if (seen[seen.length - 1] !== s.mood) seen.push(s.mood)
+      }
+      expect(seen.filter(Boolean)).toEqual(['surprise', 'sorrow'])
+    })
   })
   scenario('頭上打雷：不管在做什麼都先嚇一跳', ({ given, then }) => {
     given('雷在頭上', (w) => { w.list = [crew({ jolted: true, emote: 'sweat' }).mood, boss({ jolted: true, asked: 'mad' }).mood, guest({ jolted: true, mood: 'joy' }).mood] })
     then('店員、老闆、客人都嚇一跳', (w) => { expect(w.list).toEqual(['surprise', 'surprise', 'surprise']) })
   })
-  scenario('老闆：收到錢開心、附近客人抱怨慌張、罵人生氣、愁錢難過', ({ given, then, and }) => {
+  scenario('老闆：錢進來開心、附近客人抱怨慌張、罵人生氣、愁錢難過', ({ given, then, and }) => {
     given('老闆站在店裡', () => {})
     then('平常沒事不演', () => { expect(boss({}).mood).toBe(null) })
-    and('收到錢：開心（小一點，整晚收很多次）', () => { expect(boss({ glad: true }).mood).toBe('joy'); expect(boss({ glad: true }).size).toBeLessThan(1) })
+    and('從收銀機拿錢出來、今天的目標達成：開心，演到最大', () => { expect(boss({ glad: true })).toEqual({ mood: 'joy', size: 1 }) })
     and('附近客人抱怨：慌張，不到 22 秒不再演', () => { expect(boss({ rushed: true }).mood).toBe('panic'); expect(boss({ rushed: true, flurry: 10 }).mood).toBe(null) })
     and('東西被打破：生氣', () => { expect(boss({ asked: 'mad' }).mood).toBe('anger') })
     and('念店員的那幾秒生氣；累壞了的店員、他只是關心：不生氣', () => {

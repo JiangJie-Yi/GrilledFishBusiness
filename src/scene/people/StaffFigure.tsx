@@ -679,7 +679,7 @@ const CREW_FEEL = new Map<string, unknown>()
 const GLOOM: Gloom = { c: new THREE.Color(0.1, 0.1, 0.22), most: 0.7, low: 0.35 }
 /** (item 1827) what's come over one of them this frame, what they've free to act it out with, and what it's reckoned from (scratch: one figure at a
  * time); how tall they stand in their own frame, for its hops */
-const CUE = noCue(), ACT_ROOM = newRoom(), CUE_IN: Parameters<typeof crewCue>[0] = { emote: 'none', feel: null, jolted: false, told: -1, kind: undefined, flurry: 1e9 }, ACT_TALL = 0.97
+const CUE = noCue(), ACT_ROOM = newRoom(), CUE_IN: Parameters<typeof crewCue>[0] = { emote: 'none', feel: null, jolted: false, told: -1, kind: undefined, flurry: 1e9, raged: 1e9 }, ACT_TALL = 0.97
 /** (scratch for each frame: where a figure is, its hand held out, the fan off its hand; none made anew each frame, item 374) */
 const AT_NOW = new THREE.Vector3(), HAND_OUT = new THREE.Vector3(), FAN_OFF = new THREE.Vector3(0, 0.03, 0.02)
 /** (item 1133) turned round to what they look at (STAFF_GAZE): as far as LOOK_MOST either way of how they stand, eased at LOOK_RATE (a
@@ -1300,7 +1300,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     else {
       const told = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined
       CUE_IN.emote = shows; CUE_IN.feel = mood && mood.until > now ? mood : null; CUE_IN.jolted = jolted >= 0 && jolted < JOLT_FACE
-      CUE_IN.told = told ? (now - told.at) / 1000 : -1; CUE_IN.kind = told?.kind; CUE_IN.flurry = now / 1000 - (A.s.last.panic ?? -1e9)
+      CUE_IN.told = told ? (now - told.at) / 1000 : -1; CUE_IN.kind = told?.kind; CUE_IN.flurry = now / 1000 - (A.s.last.panic ?? -1e9); CUE_IN.raged = now / 1000 - (A.s.last.anger ?? -1e9)
       crewCue(CUE_IN, CUE)
     }
     {
