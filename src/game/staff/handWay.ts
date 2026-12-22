@@ -41,3 +41,17 @@ export function handOn(h: HandWay, at: Place, dt: number): void {
   }
   h.x = at.x; h.y = at.y; h.z = at.z; h.set = true
 }
+
+/** how far out from the middle of him, at a height, a hand's clear of him: his body (an egg) and his head on it (a ball), half a hand more (his own units: StaffFigure's) */
+const outOf = (y: number) => Math.max(0.329 * Math.sqrt(Math.max(0, 1 - ((y - 0.29) / 0.367) ** 2)), Math.sqrt(Math.max(0, 0.337 ** 2 - (y - 0.8) ** 2)))
+/** a hand on its way from one place to another, kept out of his own head and body and gone round them (straight across to something before his chin, it went in at his cheek
+ * and out by his mouth): no nearer than either end of the way is itself. `at` changed in place */
+export function roundHim(at: Place, from: Place, to: Place): void {
+  const r = Math.hypot(at.x, at.z), least = outOf(at.y)
+  if (r >= least || r < 1e-6) return
+  const by = (p: Place) => { const o = outOf(p.y); return o > 0 ? Math.hypot(p.x, p.z) / o : 1 }
+  const out = (least * Math.min(1, by(from), by(to))) / r
+  if (out <= 1) return
+  at.x *= out
+  at.z *= out
+}

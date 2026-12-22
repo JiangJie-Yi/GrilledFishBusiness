@@ -1,7 +1,7 @@
 // Item 1829: a hand from one thing to the next (game/staff/handWay).
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { handOn, newHandWay } from '@/game/staff/handWay'
+import { handOn, newHandWay, roundHim } from '@/game/staff/handWay'
 
 type P = { x: number; y: number; z: number }
 const DT = 1 / 60
@@ -60,5 +60,29 @@ feature('手從一件事到下一件事', () => {
     given('手正從砧板放下來', () => { handOn(h, { ...BOARD }, DT); for (let i = 0; i < 8; i++) { w.was = { ...SIDE }; handOn(h, w.was, DT) } })
     when('又要拿別的', () => { w.now = { x: 0.3, y: 0.7, z: 0.5 }; handOn(h, w.now, DT) })
     then('從手現在的地方過去，不跳', () => { expect(apart(w.now, w.was)).toBeLessThan(0.03) })
+  })
+
+  scenario('伸手去拿下巴前面的東西', ({ given, when, then, and }) => {
+    // (as StaffFigure reaches: up first, then out; his head a ball 0.27 round at 0.8, his own units)
+    const HANDLE: P = { x: 0, y: 0.7, z: 0.375 }, w = { way: [] as P[], straight: 9 }
+    const deep = (p: P) => Math.hypot(p.x, p.y - 0.8, p.z) - 0.27
+    given('手在身側，炸籃的把手就在下巴前面', () => {})
+    when('手伸過去', () => {
+      for (let i = 0; i <= 30; i++) {
+        const k = i / 30, up = 1 - (1 - k) ** 3, out = k ** 3, p = { x: SIDE.x + (HANDLE.x - SIDE.x) * out, y: SIDE.y + (HANDLE.y - SIDE.y) * up, z: SIDE.z + (HANDLE.z - SIDE.z) * out }
+        w.straight = Math.min(w.straight, deep(p))
+        roundHim(p, SIDE, HANDLE)
+        w.way.push(p)
+      }
+    })
+    then('從臉頰旁邊繞過去，不穿過頭', () => {
+      expect(w.straight).toBeLessThan(0.02)
+      for (const p of w.way) expect(deep(p), `${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}`).toBeGreaterThan(0.05)
+    })
+    and('一路不跳，頭尾都正好', () => {
+      for (let i = 1; i < w.way.length; i++) expect(apart(w.way[i], w.way[i - 1])).toBeLessThan(0.09)
+      expect(apart(w.way[0], SIDE)).toBeLessThan(1e-9)
+      expect(apart(w.way[30], HANDLE)).toBeLessThan(1e-9)
+    })
   })
 })

@@ -1,6 +1,8 @@
 import { memo, useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
+import { AT_PAN, DISH_OUT, eggSpread, IN_PAN, landedBy, LIT, potFill, rollAlong, rolledUp } from '@/game/staff/platerActs'
+import { BASKET, basketLeft, basketNow, basketPlace, foodIn, ontoRack, PAN_TURN, panPlace, panSize, PANS, pansLeft, pansNow, PLACES, RACK_AT } from './stoveMoves'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
@@ -17,7 +19,8 @@ import { sizzleSound } from '@/shops/grill/sounds/chewSound'
  * flames flickering while it's lit; in the scene from the first (its programs made at loading), the flames shrunk to nothing when it's off.
  * While the third cook makes a dish at it (bar.ts's KITCHEN.cooking): the burner lit, the beaten egg poured into the frying pan and spread
  * (the omurice's, the egg-drop soup's), or the square pan taken down onto the burner for a tamagoyaki, rolled up there layer by layer; a
- * sizzle as it goes in and now and then after, a wisp of steam over the pan.
+ * sizzle as it goes in and now and then after, a wisp of steam over the pan. (Item 1829: the pans moved by his hand on their handles, onto the
+ * burner and off it, tossed, tipped out onto the plate (kitchen/stoveMoves): they never moved, and changed places there in a frame.)
  */
 const URL = import.meta.env.BASE_URL + 'models/gasStove.glb'
 useGLTF.preload(URL)
@@ -40,8 +43,6 @@ const TOP = FLOOR + WORK_TOP
  * counter's PREP_AT: its face at lay 0.068), its handle's end near the post's top (0.676), its foot 4 cm over the counter; `y` its bottom's
  * middle (the pan 0.18 long, its handle 0.19 more) */
 const EGGPAN_AT = { along: 4.715, lay: 0.064, y: TOP + 0.134 }
-/** the frying pan's handle turned out toward the cook's left front (out to the left it lay over the rice cooker) */
-const PAN_TURN = 1.31
 /** where the cook stands at a station: this far out in front of the counter's front edge (along 3.816), the aisle (item 509: at 3.55 his
  * head, rounder than his body, its widest just at the height of the counter top's slab (the top as high as his chin), came 19 cm into it;
  * at 3.42, 6 to 10; at 3.30 it's clear of the slab's front by 1.5 cm, his body 7 cm off the counter, his hands still on the pan's handle and
@@ -52,6 +53,8 @@ const STAND_ALONG = 3.816 - 0.47
 
 /** the stove's state, the game's: lit or not (the cook's work sets it) */
 export const STOVE = { on: false, flame: 0 }
+/** (his hand on what's placed: guestbar/platerActing's own to reckon) */
+const HAND = new THREE.Vector3()
 
 const SAYS = nameOver('【廚具】卡式瓦斯爐', '煎玉子燒、蛋包飯的蛋皮，雪平鍋煮蛋花湯；平底鍋在爐上，玉子燒鍋掛在旁邊架子上，後面筷筒插著湯勺、鍋鏟、長筷，左後方一碗打好的蛋，雪平鍋放在它後面')
 
@@ -99,6 +102,8 @@ export const GasStove = memo(function GasStove() {
     const flame = r.getObjectByName('StoveFlame0')!, knob = r.getObjectByName('StoveKnob0')!
     const fry = r.getObjectByName('FryPan')!, egg = r.getObjectByName('EggPan')!, pot = r.getObjectByName('SoupPot')!
     fry.rotation.y = PAN_TURN
+    PLACES.burner.copy(fry.position)
+    PLACES.pot.copy(pot.position)
     // (the yukihira pot (item 494): it waits at the stove's front left; its own copy on the burner for an egg-drop soup, its handle where the
     // frying pan's is (the cook's hand on it there), the soup in it, the one at the front left gone meanwhile)
     const potOn = pot.clone(true)
@@ -132,11 +137,8 @@ export const GasStove = memo(function GasStove() {
     potSoup.scale.setScalar(1.45)
     potSoup.visible = false
     r.add(potSoup)
-    // (the marks the third cook goes by: the pan's middle, its handle half way along (the right hand there), where he stands, out in the
-    // aisle in front of the counter)
-    const dir = new THREE.Vector3(-Math.cos(PAN_TURN), 0, Math.sin(PAN_TURN))
+    // (the marks the third cook goes by: the pan's middle; where he stands, out in the aisle in front of the counter)
     r.add(marker('stove-top', fry.position.x, fry.position.y + 0.04, fry.position.z),
-      marker('stove-grip', fry.position.x + dir.x * 0.2, fry.position.y + 0.071, fry.position.z + dir.z * 0.2),
       marker('stove-front', fry.position.x, (FLOOR - TOP) / STOVE_SCALE, (STOVE_AT.along - STAND_ALONG) / STOVE_SCALE))
     // (item 492: twelve draws standing cold, a part each colour: the plain colours one material, on their points, and what moves together
     // merged as one: the body, the frying pan, the knob, the square pan (on the burner, and hung))
@@ -159,46 +161,79 @@ export const GasStove = memo(function GasStove() {
     const m = new THREE.Matrix4().makeBasis(ALONG.clone(), LAY.clone().negate(), up)
     const q = new THREE.Quaternion().setFromRotationMatrix(m)
     const p = new THREE.Vector3().addScaledVector(ALONG, EGGPAN_AT.along).addScaledVector(LAY, EGGPAN_AT.lay).setY(EGGPAN_AT.y)
+    // (its hook in the stove's own frame, for his hand and for its copy on its way down onto the burner)
+    const stove = new THREE.Matrix4().compose(new THREE.Vector3().addScaledVector(ALONG, STOVE_AT.along).addScaledVector(LAY, STOVE_AT.lay).setY(TOP),
+      new THREE.Quaternion().setFromAxisAngle(up, Math.atan2(-ALONG.x, -ALONG.z)), new THREE.Vector3().setScalar(STOVE_SCALE))
+    const size = new THREE.Vector3()
+    stove.invert().multiply(new THREE.Matrix4().compose(p, q, size.setScalar(1))).decompose(PLACES.hook, PLACES.hung, size)
+    PLACES.hungSize = size.x
     return { q, p }
   }, [])
   const at = useMemo(() => new THREE.Vector3().addScaledVector(ALONG, STOVE_AT.along).addScaledVector(LAY, STOVE_AT.lay), [])
   const steam = useRef(0)
   // (the steam's layers not drawn while there's none)
   const steamOn = useRef<THREE.Group>(null)
-  const heard = useRef({ was: false, at: 0 })
+  // (item 1829: the pans where the third cook has them, drawn once he's stood where he is this frame (guestbar/carried), as his hands on them
+  // are: the square pan down off its hook onto the burner for a tamagoyaki, the yukihira pot from beside it for an egg-drop soup (item 494), the
+  // frying pan stood by before the stove meanwhile)
+  useCarriedFrame(() => {
+    const ck = cookingAt('stove'), { ware, held, by } = pansNow(ck)
+    if (!ck) pansLeft()
+    const { fry, eggOn, egg, potOn, pot, panEgg, panRoll, potSoup } = parts
+    panPlace('fry', ware === 'fry' ? held : by, fry.position, fry.quaternion, HAND)
+    eggOn.visible = ware === 'square'
+    egg.visible = !eggOn.visible
+    potOn.visible = ware === 'pot'
+    pot.visible = !potOn.visible
+    const pan = eggOn.visible ? eggOn : potOn.visible ? potOn : fry
+    if (ware && pan !== fry) {
+      panPlace(ware, held, pan.position, pan.quaternion, HAND)
+      pan.scale.setScalar(panSize(ware, held))
+    }
+    // (what's in it: the egg spread in the frying pan as it's poured, the roll fattening as it's rolled up layer on layer and pushed back up the
+    // pan, the soup's face up the pot as it's filled and down as it's poured)
+    const full = !!ck && held.full
+    panEgg.visible = full && ware === 'fry'
+    panRoll.visible = full && ware === 'square'
+    potSoup.visible = full && ware === 'pot'
+    if (!full) return
+    const food = panRoll.visible ? panRoll : potSoup.visible ? potSoup : panEgg
+    if (food === panRoll) {
+      const k = rolledUp(ck.t, ck.of)
+      food.scale.set(1, 0.5 + 0.5 * k, 0.55 + 0.45 * k)
+      foodIn(held, 0.006, pan.position, pan.quaternion, food.position, food.quaternion, rollAlong(ck.t, ck.of))
+    } else if (food === potSoup) {
+      const k = potFill(ck.t, ck.of)
+      food.scale.setScalar(1.45 * (0.85 + 0.15 * k))
+      foodIn(held, 0.012 + 0.034 * k, pan.position, pan.quaternion, food.position, food.quaternion)
+    } else {
+      const k = 0.45 + 0.55 * eggSpread(ck.t)
+      food.scale.set(k, 1, k)
+      foodIn(held, 0.006, pan.position, pan.quaternion, food.position, food.quaternion)
+    }
+  })
+  const heard = useRef({ was: false, at: 0, landed: 0 })
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
-    const ck = cookingAt('stove')
-    STOVE.on = !!ck
+    const ck = cookingAt('stove'), ware = ck ? PANS.ware : null
+    STOVE.on = !!ck && !!ware && ck.t >= LIT[ware]
     const step = ck ? stepOf(ck.t, ck.of) : 'done'
-    const tama = ck?.id === 'Tamagoyaki', soup = ck?.id === 'EggDropSoup'
-    // (the square pan down onto the burner for a tamagoyaki, the frying pan by; the egg spread in the frying pan as it's poured, the roll
-    // fattening as it's rolled up layer on layer; the yukihira pot on the burner for an egg-drop soup (item 494), its soup in it)
-    parts.fry.visible = !tama && !soup
-    parts.eggOn.visible = tama
-    parts.egg.visible = !tama
-    parts.potOn.visible = soup
-    parts.pot.visible = !soup
-    parts.potSoup.visible = !!ck && soup && step !== 'done'
-    const spread = ck ? Math.min(1, ck.t / 2.5) : 0
-    parts.panEgg.visible = !!ck && !tama && !soup && step !== 'done'
-    parts.panEgg.scale.set(0.45 + 0.55 * spread, 1, 0.45 + 0.55 * spread)
-    parts.panRoll.visible = !!ck && tama && step !== 'done'
-    const rolled = ck ? Math.min(1, ck.t / Math.max(1, ck.of * 0.85)) : 0
-    parts.panRoll.scale.set(1, 0.5 + 0.5 * rolled, 0.55 + 0.45 * rolled)
+    const cooking = !!ck && !!ware && ck.t >= IN_PAN[ware] && ck.t < ck.of - AT_PAN[ware].out
     // (lit: the flames up, licking; off: down to nothing; the knob turned with it)
     STOVE.flame += ((STOVE.on ? 1 : 0) - STOVE.flame) * 0.2
     // (out, not drawn at all: shrunk to nothing it was still a draw (item 492))
     parts.flame.visible = STOVE.flame >= 0.01
     if (parts.flame.visible) parts.flame.scale.set(1, STOVE.flame * (0.9 + 0.1 * Math.sin(t * 23) * Math.sin(t * 7.3)), 1)
     parts.knob.rotation.z = -STOVE.flame * 1.4
-    // (the steam off it while it cooks; the sizzle as the egg goes in, and now and then after)
-    steam.current += ((ck && step !== 'done' ? 0.7 : 0) - steam.current) * 0.05
+    // (the steam off it while it cooks; the sizzle as the egg goes in, and after that as what's tossed lands back in the frying pan, now and then in
+    // the others)
+    steam.current += ((cooking ? 0.7 : 0) - steam.current) * 0.05
     if (steamOn.current) steamOn.current.visible = steam.current > 0.01
-    const h = heard.current
-    if (ck && !h.was) { sizzleSound(1.3, 1); h.at = t }
-    else if (ck && step === 'cook' && t - h.at > 2.6) { sizzleSound(1.0, 0.45); h.at = t }
-    h.was = !!ck
+    const h = heard.current, landed = cooking && ware === 'fry' ? landedBy(ck.t) : 0
+    if (cooking && !h.was) { sizzleSound(1.3, 1); h.at = t }
+    else if (cooking && step === 'cook' && (ware === 'fry' ? landed > h.landed : t - h.at > 2.6)) { sizzleSound(1.0, 0.45); h.at = t }
+    h.was = cooking
+    h.landed = landed
   })
   return (
     <group>
@@ -227,10 +262,6 @@ useGLTF.preload(FRYER_URL)
  * its body down a hole in the top (item 513: blender/fryer.py's SINK, blender/warmer.py's FRYER_HOLE, which is cut by these numbers) */
 export const FRYER_AT = { along: 4.26, lay: STOVE_AT.lay + 0.17 * STOVE_SCALE + 0.04 + 0.15 * 1.1 }
 export const FRYER_SCALE = 1.1
-/** how far the basket's let down into the oil when it's frying (its model's metres) */
-const BASKET_DROP = 0.085
-/** the draining rack's middle on the fryer's table (blender/fryer.py: RX, RACK_Y) */
-const RACK_AT = new THREE.Vector3(0.29, 0.052, 0)
 /** the fryer's state, the game's: frying (the basket down, the oil bubbling) */
 export const FRYER = { on: false, down: 0 }
 
@@ -258,26 +289,32 @@ export const Fryer = memo(function Fryer() {
     toToon(fries, () => null)
     toToon(tempura, () => null)
     for (const f of [fries, tempura]) { f.position.copy(RACK_AT); f.visible = false; r.add(f) }
-    // (the marks the third cook goes by: the oil's middle, the basket's handle (it moves with the basket), where he stands in the aisle)
+    // (the marks the third cook goes by: the oil's middle, where he stands in the aisle)
     r.add(marker('fryer-top', oil.position.x, oil.position.y, oil.position.z),
       marker('fryer-front', 0, (FLOOR - TOP) / FRYER_SCALE, (FRYER_AT.along - STAND_ALONG) / FRYER_SCALE))
-    basket.add(marker('fryer-grip', 0, 0.15, 0.24))
-    return { r, basket, oil, basketY: basket.position.y, oilY: oil.position.y, fries, tempura }
+    PLACES.basket.copy(basket.position)
+    return { r, basket, oil, oilY: oil.position.y, fries, tempura }
   }, [gltf, food])
   const at = useMemo(() => new THREE.Vector3().addScaledVector(ALONG, FRYER_AT.along).addScaledVector(LAY, FRYER_AT.lay), [])
+  // (item 1829: the basket in the third cook's hand (kitchen/stoveMoves), drawn as the pans are: let down into the oil by him before he goes off to
+  // something else, up out of it as he's back, shaken, tipped out onto the rack to drain; it went down once he'd gone and was up again before he
+  // was there)
+  useCarriedFrame(() => {
+    const ck = cookingAt('fryer'), b = basketNow(ck)
+    if (!ck) basketLeft()
+    basketPlace(b, parts.basket.position, parts.basket.quaternion, HAND)
+    const out = !!ck && b.out > 0 && ck.t < ck.of - DISH_OUT.basket
+    parts.fries.visible = out && ck.id === 'Fries'
+    parts.tempura.visible = out && ck.id === 'Tempura'
+    if (out) ontoRack(b, (parts.fries.visible ? parts.fries : parts.tempura).position)
+  })
   const heard = useRef({ was: false, at: 0 })
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
-    const ck = cookingAt('fryer')
-    const step = ck ? stepOf(ck.t, ck.of) : 'done'
-    FRYER.on = !!ck && step === 'cook'
-    // (the basket eased down into the oil while frying, up out of it after; the oil's face trembling as it bubbles)
-    FRYER.down += ((FRYER.on ? 1 : 0) - FRYER.down) * 0.12
-    parts.basket.position.y = parts.basketY - BASKET_DROP * FRYER.down
+    // (the oil's face trembling as it bubbles)
+    FRYER.down = BASKET.down
+    FRYER.on = FRYER.down > 0.5
     parts.oil.position.y = parts.oilY + (FRYER.down > 0.05 ? 0.0015 * Math.sin(t * 31) * Math.sin(t * 13.7) * FRYER.down : 0)
-    // (lifted out: on the rack to drain)
-    parts.fries.visible = !!ck && step === 'plate' && ck.id === 'Fries'
-    parts.tempura.visible = !!ck && step === 'plate' && ck.id === 'Tempura'
     const h = heard.current
     if (FRYER.on && !h.was) { sizzleSound(1.6, 1); h.at = t }
     else if (FRYER.on && t - h.at > 1.8) { sizzleSound(1.4, 0.35); h.at = t }

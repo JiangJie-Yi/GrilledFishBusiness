@@ -1,0 +1,480 @@
+// The third cook's hands at his jobs off the fire, and what's in them (item 1829, the owner's 「優化現有的角色動作。目前的動作太過拘束、死板，尤其是正在燒烤的時候」):
+// at the pans' handles and the fryer's basket's with the long chopsticks in the other, on the board, under the dish he's made out to the serving counter and down on
+// it, round the plates off a rack's pile into his arms and down on the stack. When each comes is game/staff/platerActs'; where the pans are kitchen/stoveMoves'; here
+// where all of it is this frame, worked out in his own frame from where he stands and where the shop has the pans, the piles and the counter, his hands on it exactly:
+// what's in them is drawn from the same (GuestBar3D: his stack, his dishes). (The plates came into his hands of themselves and flew off them onto the stack, a dish
+// he'd made was nowhere till it stood on the counter, his hands hung over the boiling oil.) Nothing's made a frame.
+import * as THREE from 'three'
+import { easeOf } from '@/game/staff/acting'
+import type { Said } from '@/game/staff/crewActs'
+import { boardOut, boardRound, dishApart, DISH_DOWN_S, DISH_NEXT_S, dishUp, downWith, handAt, HANDS, newShift, newSticks, PLATES, platerSays, roundShelf, SHIFT_S, sticksAt, sticksSeen, upWith,
+  type HandAt, type PlaterNow, type Shift, type Ware } from '@/game/staff/platerActs'
+import type { Cookware } from '@/data/kitchenDishes'
+import { lowToBring, platesToBring } from '@/game/service/plates'
+import { cookingAt, LOW_RACK, PLATE_RACK, PLATING } from '@/shops/grill/bar'
+import { STICKS_LONG } from '@/scene/people/cookingSticks'
+import { LOW_EDGE, lowPileOf, PER_RACK, pileOf, RACK_PLATES } from '@/shops/grill/kitchen/PlateRack'
+import { BASKET, basketNow, basketPlace, PANS, panPlace, pansNow, RACK_AT, wareOf } from '@/shops/grill/kitchen/stoveMoves'
+import { STAFF_SCALE } from './fixedSizes'
+import { NEST_GAP, ON_TABLE, turnBy } from './service'
+import { SERVER_SPEED } from './walking'
+
+/** what he's at, as GuestBar3D has it (its platerRun) */
+export type PlaterRun = { phase: string; t: number; len: number; yaw: number; n: number; src?: 'low' | 'rack' }
+/** the dish he's making (its kitchenJob) */
+export type PlaterJob = { guest: number; seat: number; id: string; of: number; more: { guest: number; seat: number }[]; takeout?: boolean }
+/** what of the shop he's at it by: a thing of it by its name; the top of the plating place's stack and a row of the serving counter (the bar's frame), whether that row's
+ * free, the way a dish lies there; the stack of plates that goes about with him */
+export type PlaterShop = {
+  mark: (name: string) => THREE.Object3D | null | undefined
+  stackAt: THREE.Vector3
+  pass: (row: number, out: THREE.Vector3) => THREE.Vector3
+  free: (row: number) => boolean
+  rows: number
+  lies: (seat: number) => number
+  stack: THREE.Object3D | null
+}
+/** a dish on its way in his hands (the bar's frame), as the counter's and the trays' are drawn (KitchenDishes) */
+export type HeldDish = { key: string; id: string; at: THREE.Vector3; yaw: number }
+
+const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
+const soft = (k: number) => { const x = clamp01(k); return x * x * (3 - 2 * x) }
+/** half as big as a hand is round, up over what it's on (his own units) */
+const PALM = 0.068
+/** whether something's before him (his own frame), not off to a side of him or behind: he's turned to it, his hands go out to it */
+const before = (v: THREE.Vector3) => v.z > 0.5 * Math.hypot(v.x, v.z)
+
+const V = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(), H = new THREE.Vector3(), Q = new THREE.Quaternion(), F = new THREE.Vector3(), TO = new THREE.Vector3()
+/** his own right hand (at -x of him) and his left, in his own frame; the way the chopsticks go up from their tips to the right one */
+const R = new THREE.Vector3(), L = new THREE.Vector3(), UPWARD = new THREE.Vector3()
+/** out of the world into his own frame, and back; his own into the bar's; a station's (a rack's, a counter's) into his own */
+const OWN = new THREE.Matrix4(), TO_WORLD = new THREE.Matrix4(), TO_BAR = new THREE.Matrix4(), OF_BAR = new THREE.Matrix4(), AT = new THREE.Matrix4()
+const HANDS_AT = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SEEN = new THREE.Vector3(), STICKS = { k: 0, tip: new THREE.Vector3() }
+const SAID: Said = { id: 'take', t: 0, amp: 1, free: 0, freeL: 0, side: 1 }, NOW: PlaterNow = { phase: '', t: 0, of: 0, near: 0, ware: null, yaw: 0 }
+const RIGHT = newShift(), LEFT = newShift(), TIPS = newSticks()
+
+/** the start of a frame of him (his walker's userData): let go of whatever he was at */
+export function platerBegins(ud: Record<string, unknown>) { ud.handsKeep = ud.act = ud.look = ud.sticks = undefined }
+/** how far he's bent over what he's at, on its way to `to` (radians): put on and taken off in one frame, he snapped to it */
+let bent = 0
+export const platerLeans = (to: number, dt: number) => (bent += (to - bent) * (1 - Math.exp(-9 * dt)))
+
+// ---- by the stove and the fryer (their own frames, stoveMoves': +x to his right, +z toward him, 0 the counter's top)
+
+/** a hand's middle at the least over the counter there; on its edge before him (either side); over the crock of long chopsticks; at the burner's knob */
+const PLACE = {
+  stove: { mark: 'stove-top', low: 0.116, edge: new THREE.Vector3(0.28, 0.116, 0.56) }, fryer: { mark: 'fryer-top', low: 0.1, edge: new THREE.Vector3(0.24, 0.1, 0.34) },
+} as const
+const CROCK = new THREE.Vector3(-0.03, 0.33, -0.27), KNOB = new THREE.Vector3(0.125, 0.135, 0.12)
+/** which way the long chopsticks come up from a pan to his hand */
+const SLANT: Record<'fry' | 'square', THREE.Vector3> = { fry: new THREE.Vector3(0.5, 0.55, 0.67).normalize(), square: new THREE.Vector3(0.62, 0.5, 0.6).normalize() }
+/** where a dish is as it's turned out: under the pan's lip, over the counter between the stove and him; on the draining rack; at the board, over it in his left hand, the
+ * second of two in his right (his own frame) */
+const MADE: Record<Ware, THREE.Vector3> = { fry: new THREE.Vector3(0.06, 0.25, 0.06), square: new THREE.Vector3(0.06, 0.25, 0.06), pot: new THREE.Vector3(0.06, 0.25, 0.06), basket: RACK_AT }
+const ON_BOARD = { left: new THREE.Vector3(0.07, 0.755, 0.38), right: new THREE.Vector3(-0.1, 0.755, 0.38) }
+
+/** one of his hands (`side`: 1 his right) at `at` by the stove or the fryer, into `out` (his own frame) */
+function placeAt(ware: Ware, at: HandAt, side: 1 | -1, t: number, out: THREE.Vector3): THREE.Vector3 {
+  const st = ware === 'basket' ? PLACE.fryer : PLACE.stove
+  if (at === 'dish') return out.copy(side > 0 ? UNDER_R : UNDER_L)
+  if (at === 'grip') { if (ware === 'basket') basketPlace(BASKET, P, Q, out); else panPlace(ware, PANS.held, P, Q, out) }
+  // (none to be drawn off: it stood by already)
+  else if (at === 'aside' && !PANS.wasBy) panPlace('fry', PANS.by, P, Q, out)
+  else if (at === 'crock') out.copy(CROCK)
+  else if (at === 'knob') out.copy(KNOB)
+  else if (at === 'sticks' && (ware === 'fry' || ware === 'square')) {
+    panPlace(ware, PANS.held, P, Q, H)
+    sticksAt(ware, t, TIPS)
+    out.set(P.x + TIPS.x, P.y + 0.006 + TIPS.y, P.z + TIPS.z).applyMatrix4(AT)
+    return out.addScaledVector(V.copy(SLANT[ware]).transformDirection(AT), STICKS_LONG)
+  } else { out.copy(st.edge); out.x *= side }
+  out.y = Math.max(out.y, st.low)
+  return out.applyMatrix4(AT)
+}
+/** ... as it is on its way from one of them to the next, up a little over what's between */
+function handOf(ware: Ware, s: Shift, side: 1 | -1, t: number, out: THREE.Vector3) {
+  placeAt(ware, s.at, side, t, out)
+  if (s.k >= 1) return
+  placeAt(ware, s.was, side, t, W)
+  const e = soft(s.k), up = 0.5 * Math.min(0.24, W.distanceTo(out)) * e * (1 - e)
+  out.lerpVectors(W, out, e)
+  out.y += up
+}
+/** his two hands at a dish in `ware`, `t` s into its `of` (and on, past its end) */
+function atPans(ware: Ware, t: number, of: number, shop: PlaterShop, ud: Record<string, unknown>): boolean {
+  const st = ware === 'basket' ? PLACE.fryer : PLACE.stove, m = shop.mark(st.mark)?.parent
+  if (!m) return false
+  AT.multiplyMatrices(OWN, m.matrixWorld)
+  if (!before(V.setFromMatrixPosition(AT))) return false
+  if (ware === 'basket') basketNow(cookingAt('fryer')); else pansNow(cookingAt('stove'))
+  const h = HANDS[ware]
+  handAt(h.right, t, of, RIGHT); handAt(h.left, t, of, LEFT)
+  underDishes(ware, t, of)
+  handOf(ware, RIGHT, 1, t, R); handOf(ware, LEFT, -1, t, L)
+  // (the long chopsticks: up out of their crock, over to the pan aslant, and back)
+  if (ware === 'fry' || ware === 'square') {
+    const k = sticksSeen(ware, t, of)
+    if (k > 0.001) {
+      const over = RIGHT.at === 'sticks' ? soft(RIGHT.k) : RIGHT.was === 'sticks' ? 1 - soft(RIGHT.k) : 0
+      UPWARD.copy(SLANT[ware]).transformDirection(AT)
+      UPWARD.x *= over; UPWARD.z *= over; UPWARD.y += 1 - over
+      STICKS.k = k
+      STICKS.tip.copy(R).addScaledVector(UPWARD.normalize(), -STICKS_LONG).applyMatrix4(TO_WORLD)
+      ud.sticks = STICKS
+    }
+  }
+  if (t <= of) {
+    if (ware === 'basket') basketPlace(BASKET, P, Q, H); else panPlace(ware, PANS.held, P, Q, H)
+    ud.look = SEEN.copy(P).applyMatrix4(m.matrixWorld)
+  }
+  return true
+}
+
+// ---- the dish he's made, from there into his arms and out to the serving counter
+
+/** one's middle in his arms as he goes with it; how high he has it over a counter, his hands under it, and over the stove's as he's stood at it (his own units) */
+const CARRY = { y: 0.43, z: 0.41 }, CLEAR = 0.13, OVER_TOP = 0.73
+/** where each is off that by how many there are: before him; one in each hand; the third on his left forearm (and the pot's second on his right one, till his left's free of the pot) */
+const SPREAD: readonly (readonly (readonly [x: number, y: number, z: number])[])[] = [[[0, 0, 0]], [[-0.1, 0, 0], [0.1, 0, 0]], [[-0.1, 0, 0], [0.1, 0, 0], [0.235, 0.015, -0.14]]]
+const RIGHT_ARM = [-0.235, 0.015, -0.14] as const
+/** half as wide as what it lies on is (across him): the omurice's oval, the soup's bowl, the round plate */
+const HALF: Record<Cookware, number> = { fry: 0.123, square: 0.084, pot: 0.051, basket: 0.084, board: 0.084 }
+/** a portion of it: whose; still his; the counter's row it's to go down on and how far down (0..1); in his right hand, his left, on his left forearm; how long that hand's had it
+ * (s); where it is, his own frame */
+type Portion = { guest: number; on: boolean; row: number; k: number; hand: 0 | 1 | 2; had: number; at: THREE.Vector3 }
+const PORTIONS: Portion[] = [0, 1, 2].map(() => ({ guest: -1, on: false, row: -1, k: 0, hand: 0, had: 0, at: new THREE.Vector3() }))
+let of1: PlaterJob | null = null, portions = 0
+/** under his two hands' dishes, where they are now (his own frame) */
+const UNDER_R = new THREE.Vector3(), UNDER_L = new THREE.Vector3()
+/** those to be drawn: in his hands now */
+const DISHES: HeldDish[] = PORTIONS.map((_, i) => ({ key: `plater:dish:${i}`, id: '', at: new THREE.Vector3(), yaw: 0 }))
+let shown = 0
+/** what's in his hands this frame, after the counter's own (`list`: GuestBar3D's movingDishes) */
+export function platerDishes(list: HeldDish[]) { for (let i = 0; i < shown; i++) list.push(DISHES[i]) }
+/** the counter's row a customer's portion is down on, out of his hand (-1: not down yet) */
+export function platerRow(guest: number): number {
+  for (let i = 0; i < portions; i++) if (PORTIONS[i].guest === guest && PORTIONS[i].k >= 1) return PORTIONS[i].row
+  return -1
+}
+/** whether one of his is on its way down onto that row of it (nobody else's bowls to be set there) */
+export function platerHas(row: number): boolean {
+  for (let i = 0; i < portions; i++) if (PORTIONS[i].on && PORTIONS[i].row === row) return true
+  return false
+}
+
+/** whose they are: his job's, a new one's as it's begun */
+function whose(j: PlaterJob) {
+  if (of1 !== j) {
+    of1 = j
+    portions = Math.min(PORTIONS.length, 1 + j.more.length)
+    for (let i = 0; i < portions; i++) {
+      const p = PORTIONS[i]
+      p.guest = i ? j.more[i - 1].guest : j.guest
+      p.row = -1; p.k = 0; p.hand = i as 0 | 1 | 2; p.had = 1
+    }
+  }
+  for (let i = 0; i < portions; i++) {
+    const p = PORTIONS[i]
+    p.on = p.guest === j.guest
+    for (let k = 0; !p.on && k < j.more.length; k++) p.on = p.guest === j.more[k].guest
+  }
+}
+/** where they are held, `high` up (his own frame), the pot's second so far over from his right arm into his left hand (`apart`) */
+function held(high: number, apart: number) {
+  for (let i = 0; i < portions; i++) {
+    const s = SPREAD[portions - 1][i], p = PORTIONS[i]
+    p.at.set(s[0], high + s[1], CARRY.z + s[2])
+    if (i === 1 && apart < 1) {
+      p.at.set(RIGHT_ARM[0] + (s[0] - RIGHT_ARM[0]) * apart, high + RIGHT_ARM[1] + (s[1] - RIGHT_ARM[1]) * apart + 0.24 * apart * (1 - apart), CARRY.z + RIGHT_ARM[2] + (s[2] - RIGHT_ARM[2]) * apart)
+    }
+  }
+}
+/** where they are as they're made and taken up, `t` s into `of` (and on past its end), and his hands under them */
+function underDishes(ware: Cookware, t: number, of: number) {
+  held(OVER_TOP, dishApart(ware, t - of))
+  const u = dishUp(ware, t, of)
+  for (let i = 0; i < portions; i++) {
+    const p = PORTIONS[i]
+    if (u >= 1) continue
+    if (ware === 'board') W.copy(portions > 1 && !i ? ON_BOARD.right : ON_BOARD.left)
+    else {
+      W.copy(MADE[ware])
+      // (side by side on the rack)
+      if (ware === 'basket') W.z += (i - (portions - 1) / 2) * 0.09
+      W.applyMatrix4(AT)
+      if (ware === 'pot' && i) W.add(V.set(p.at.x - SPREAD[portions - 1][0][0], p.at.y - OVER_TOP, p.at.z - CARRY.z))
+    }
+    p.at.lerpVectors(W, p.at, Math.max(0, u))
+  }
+  under(ware, ware === 'board' ? 1 : LEFT.at === 'dish' ? soft(LEFT.k) : 0)
+}
+/** his hands under them, both under one (`both` so far: his left come to it), or one under each */
+function under(ware: Cookware, both: number) {
+  const a = PORTIONS[0].at
+  if (portions === 1) {
+    const w = Math.max(PALM, 0.86 * HALF[ware])
+    UNDER_R.set(a.x - 0.017 - (w - 0.017) * both, a.y - 0.058, a.z - 0.058 + 0.053 * both)
+    UNDER_L.set(a.x + w, a.y - 0.058, a.z - 0.005)
+  } else {
+    UNDER_R.copy(a); UNDER_R.y -= 0.058; UNDER_R.z -= 0.01
+    UNDER_L.copy(PORTIONS[1].at); UNDER_L.y -= 0.058; UNDER_L.z -= 0.01
+  }
+}
+/** all of them to be drawn this frame, or `only` one */
+function draw(j: PlaterJob, yaw: number, shop: PlaterShop | null = null, only = -1) {
+  shown = 0
+  for (let i = 0; i < portions; i++) {
+    const p = PORTIONS[i]
+    if (!p.on || (only >= 0 && i !== only)) continue
+    const d = DISHES[shown++]
+    d.id = j.id
+    d.at.copy(p.at).applyMatrix4(TO_BAR)
+    d.yaw = shop && p.k > 0 ? turnBy(yaw, shop.lies(p.guest === j.guest ? j.seat : seatOf(j, p.guest)), soft(p.k)) : yaw
+  }
+}
+const seatOf = (j: PlaterJob, guest: number) => { for (let k = 0; k < j.more.length; k++) if (j.more[k].guest === guest) return j.more[k].seat; return j.seat }
+
+/** what's carried by a counter lifted over its top (as GuestBar3D has it by the sink: the bar's units, along the way): over the last `up` of the way there, let down over the
+ * first `down` of the way from it, all the way up `end` before he's there and `hold` past it */
+const LIFT = { up: 1.1, end: 0.25, hold: 0.25, down: 1.6 }
+const gone = (pl: PlaterRun) => Math.min(pl.len, pl.t * SERVER_SPEED)
+const rising = (pl: PlaterRun) => soft((LIFT.up - (pl.len - gone(pl) - LIFT.end)) / LIFT.up)
+const lowering = (pl: PlaterRun) => soft((LIFT.down - (gone(pl) - LIFT.hold)) / LIFT.down)
+
+/** on the way to the counter with it */
+function carrying(pl: PlaterRun, j: PlaterJob, ware: Cookware, shop: PlaterShop) {
+  const top = shop.pass(0, F).applyMatrix4(OF_BAR).y + CLEAR
+  const high = CARRY.y + Math.max((OVER_TOP - CARRY.y) * lowering(pl), (top - CARRY.y) * rising(pl))
+  held(high, dishApart(ware, pl.t))
+  under(ware, 1)
+  R.copy(UNDER_R); L.copy(UNDER_L)
+  draw(j, pl.yaw)
+}
+/** a hand off a portion it's put down: from under it to its near rim (or, both on the one, to either side of it), up over the counter's top */
+function offIt(p: Portion, ware: Cookware, side: 1 | -1, out: THREE.Vector3) {
+  const e = soft(p.k), one = portions === 1, w = HALF[ware]
+  const x = one ? -side * (Math.max(PALM, 0.86 * w) * (1 - e) + (w + 0.04) * e) : 0
+  out.set(p.at.x + x, p.at.y - 0.058 + (PALM + 0.058) * e, p.at.z + (one ? -0.005 - 0.015 * e : -0.01 - (w + 0.02) * e))
+}
+/** stood at the counter, down on it: each in a row of its own as there's one free, the one in his right hand first */
+function setting(pl: PlaterRun, j: PlaterJob, ware: Cookware, dt: number, shop: PlaterShop) {
+  const top = shop.pass(0, F).applyMatrix4(OF_BAR).y
+  held(top + CLEAR, 1)
+  let right: Portion | null = null, left: Portion | null = null, last = 1
+  for (let i = 0; i < portions; i++) {
+    const p = PORTIONS[i]
+    if (!p.on) continue
+    // (the one on his arm taken in his right hand once that's free)
+    if (p.hand === 2 && !right && !(PORTIONS[0].on && PORTIONS[0].hand === 0)) { p.hand = 0; p.had = 0 }
+    p.had += dt
+    if (p.row < 0 && p.had > SHIFT_S && last > DISH_NEXT_S / DISH_DOWN_S) for (let r = 0; r < shop.rows; r++) {
+      if (!shop.free(r)) continue
+      let mine = false
+      for (let k = 0; k < portions; k++) if (PORTIONS[k] !== p && PORTIONS[k].on && PORTIONS[k].row === r) mine = true
+      if (!mine) { p.row = r; break }
+    }
+    if (p.row >= 0) {
+      p.k = Math.min(1, p.k + dt / DISH_DOWN_S)
+      const e = soft(p.k)
+      p.at.lerp(shop.pass(p.row, F).applyMatrix4(OF_BAR), e)
+      p.at.y += 0.12 * e * (1 - e)
+    }
+    last = p.row >= 0 ? p.k : 1
+    if (p.hand === 0) right = p; else if (p.hand === 1) left = p
+  }
+  // (a hand with nothing left in it on the counter's edge)
+  if (portions === 1 && right) { offIt(right, ware, 1, R); offIt(right, ware, -1, L) } else {
+    if (right) offIt(right, ware, 1, R); else R.set(-0.2, top + PALM, 0.38)
+    if (left) offIt(left, ware, -1, L); else L.set(0.2, top + PALM, 0.38)
+  }
+  draw(j, pl.yaw, shop)
+  return right !== null || left !== null
+}
+
+// ---- what he makes at the board: put together there, onto its plate in his left hand
+
+/** his two hands on the board's front, clear of the rice balls lying on it (the counter's own frame: Decor's PrepCounter) */
+const STRIP = { x: 0.47, y: 1.144, z: 0.365 }
+function atBoard(j: PlaterJob, t: number, shop: PlaterShop): boolean {
+  const m = shop.mark('prep-board')?.parent
+  if (!m) return false
+  AT.multiplyMatrices(OWN, m.matrixWorld)
+  if (!before(V.set(STRIP.x, STRIP.y, STRIP.z).applyMatrix4(AT))) return false
+  const of = j.of, round = Math.max(0, boardRound(t)), u = round - Math.floor(round), closed = easeOf('hit', clamp01(u / 0.42)) * (1 - soft((u - 0.58) / 0.42))
+  R.set(STRIP.x + 0.12 - 0.042 * closed, STRIP.y + 0.012 * (1 - closed), STRIP.z).applyMatrix4(AT)
+  L.set(STRIP.x - 0.12 + 0.042 * closed, STRIP.y + 0.012 * (1 - closed), STRIP.z).applyMatrix4(AT)
+  const out0 = boardOut(0, of), out1 = portions > 1 ? boardOut(1, of) : Infinity
+  underDishes('board', t, of)
+  const first = portions - 1 > 0 ? 1 : 0
+  if (t > out0) {
+    // (the first in his left hand as they part; his right on with it: from the board up over the plate and back)
+    const e = soft((t - out0) / SHIFT_S), end = portions > 1 ? out1 : of - 0.62
+    H.copy(PORTIONS[first].at); H.y -= 0.058; H.z -= 0.01
+    L.lerp(H, e)
+    if (portions === 1) {
+      H.copy(PORTIONS[0].at); H.x -= 0.06; H.y += 0.1; H.z -= 0.03
+      R.lerp(H, closed * e * (1 - soft((t - end) / 0.2)))
+    }
+    const last = soft((t - end) / SHIFT_S)
+    if (portions > 1) { H.copy(PORTIONS[0].at); H.y -= 0.058; H.z -= 0.01 } else H.copy(UNDER_R)
+    R.lerp(H, last)
+    // (both under it, as it's taken up into his arms)
+    const both = soft((t - of + 0.45) / 0.3)
+    if (portions === 1) L.lerp(UNDER_L, both)
+  }
+  if (t > out0) draw(j, NOW.yaw, null, t > out1 ? -1 : first)
+  return true
+}
+
+// ---- the plates: off a pile into his arms, and down onto another
+
+/** his hands by a stack's foot in his arms (under it), and round it by its rims on a pile (up from its foot, back toward him), his own units */
+const UNDER = { x: 0.13, y: -0.064, z: -0.02 }, RIM = { x: 0.03, y: 0.02, z: -0.09 }
+const IN_ARMS = new THREE.Vector3(0, 0.4243, 0.4)
+/** a plate he carries, its radius (his own units: guestbar/plates' round one, half of 0.13 across the bar's frame) */
+const HELD_R = 0.065 / STAFF_SCALE
+/** a pile on a rack: where the lowest of those he takes off it, or puts on it, lies (the bar's frame), how high over its shelf (his own units); how large its plates are beside
+ * those he carries and how far apart (as they'd be in that stack, its own units); under another shelf, and that one's front edge (the bar's frame) */
+type Pile = { at: THREE.Vector3; over: number; size: number; gap: number; roofed: boolean; edge: THREE.Vector3 }
+const newPile = (): Pile => ({ at: new THREE.Vector3(), over: 0, size: 1, gap: NEST_GAP, roofed: false, edge: new THREE.Vector3() })
+const PILE = newPile(), ONTO = newPile()
+/** where the stack was in his arms as he was off with it (his own frame); how long it's still drawn once it's down on the low rack (s: the rack's own count of them comes
+ * a frame or two after) */
+const OFF = new THREE.Vector3().copy(IN_ARMS), ROUND = { out: 0, up: 0, on: 0 }
+let linger = 0
+
+/** the pile of `take` of them on a rack (the low one by the table, or the two against the wall), `n` there with them, into `p`; whether there's one */
+function pile(low: boolean, n: number, take: number, shop: PlaterShop, p: Pile): boolean {
+  const part = !low && n > PER_RACK ? 1 : 0, m = shop.mark(low ? 'lowrack-top' : part ? 'rack-top-1' : 'rack-top-0')?.parent
+  if (!m) return false
+  AT.multiplyMatrices(TO_BAR, OWN).multiply(m.matrixWorld)
+  const shelf = low ? lowPileOf(n, Math.max(1, take), p.at) : pileOf(part, n, Math.max(1, take), p.at), size = AT.getMaxScaleOnAxis() / STAFF_SCALE
+  p.over = (p.at.y - shelf) * size
+  p.size = (RACK_PLATES.r * size) / HELD_R
+  p.gap = (RACK_PLATES.nest * size * STAFF_SCALE) / p.size
+  p.roofed = low && shelf < LOW_EDGE.y
+  if (p.roofed) p.edge.set(p.at.x, LOW_EDGE.y, LOW_EDGE.z).applyMatrix4(AT)
+  p.at.applyMatrix4(AT)
+  return true
+}
+/** his hands round a stack whose foot's at `f`, `size` as large as he carries them, `rim` of the way from under it to its sides, over whatever's `floor` under it, `by` further on
+ * along its sides from him */
+function roundIt(f: THREE.Vector3, size: number, rim: number, floor: number, by = 0) {
+  const x = UNDER.x + (HELD_R * size + RIM.x - UNDER.x) * rim, y = Math.max(floor + PALM, f.y + UNDER.y + (RIM.y - UNDER.y) * rim), z = f.z + UNDER.z + (RIM.z + by - UNDER.z) * rim
+  R.set(f.x - x, y, z); L.set(f.x + x, y, z)
+}
+/** a stack `k` of the way from where it lies on a shelf under another to `f`, or back (his own frame, `f` changed to where it is): round that one's edge. How much further on by its
+ * sides his hands are, as it's drawn in against him */
+function roundEdge(p: Pile, lies: THREE.Vector3, f: THREE.Vector3, size: number, k: number): number {
+  roundShelf(k, ROUND)
+  const out = H.copy(p.edge).applyMatrix4(OF_BAR).z - HELD_R * size - 0.005
+  f.set(lies.x + (f.x - lies.x) * ROUND.out, lies.y + (f.y - lies.y) * ROUND.up, lies.z + (out - lies.z) * ROUND.out + (f.z - out) * ROUND.on)
+  return 0.07 * (ROUND.out - ROUND.on)
+}
+/** his hands in at a pile under another shelf (1), or down out in front of that one's edge, on their way in or out (0) */
+function inUnder(p: Pile, k: number) {
+  const out = H.copy(p.edge).applyMatrix4(OF_BAR).z - PALM - 0.01
+  R.z += Math.min(0, out - R.z) * (1 - k); L.z += Math.min(0, out - L.z) * (1 - k)
+}
+/** his hands at the plates this frame; the stack in them drawn (`shop.stack`, the bar's frame). False with his hands not at any */
+function plates(pl: PlaterRun, dt: number, shop: PlaterShop): boolean {
+  const { phase, t } = pl, s = shop.stack
+  const from = phase === 'take' || phase === 'takeLow', to = phase === 'toRack' || phase === 'toRackLow', on = phase === 'toPass' || phase === 'toLow', down = phase === 'put' || phase === 'putLow'
+  if (s) s.visible = false
+  let hands = false
+  if ((to && NOW.near < PLATES.lead) || (from && !pl.n)) {
+    // (his hands out round it, the pile as it is)
+    const low = (phase === 'toRack' || phase === 'take') && pl.src === 'low', n = low ? LOW_RACK.n : PLATE_RACK.n
+    if (pile(low, n, phase === 'toRackLow' || phase === 'takeLow' ? lowToBring(LOW_RACK.n, n) : platesToBring(PLATING.stock, n), shop, PILE)) {
+      F.copy(PILE.at).applyMatrix4(OF_BAR)
+      // (the other rack's, its count gone over since he set off: out of his reach)
+      hands = Math.hypot(F.x, F.z) < 0.9 && before(F)
+      if (hands) roundIt(F, PILE.size, 1, F.y - PILE.over); else PILE.at.copy(IN_ARMS).applyMatrix4(TO_BAR)
+      if (hands && PILE.roofed) inUnder(PILE, from ? soft((t - 0.08) / (PLATES.hold - 0.08)) : 0)
+    }
+  } else if (pl.n > 0) {
+    hands = true
+    // (the racks' plates half as large again as those he carries: they come to his arms' size as they come into them)
+    const since = from ? t - PLATES.hold : on ? PLATES.up - PLATES.hold + t : Infinity, e = 1 - soft(since / 0.55)
+    let size = 1 + (PILE.size - 1) * e, gap = NEST_GAP + (PILE.gap - NEST_GAP) * e, by = 0
+    if (from) {
+      // (up off the pile, over the shelf's lip, and in to him)
+      const u = upWith(t), low = pl.src === 'low' && phase === 'take'
+      V.copy(PILE.at).applyMatrix4(OF_BAR)
+      if (low) F.copy(IN_ARMS); else F.set(0, V.y + Math.max(0.012, 0.03 - PILE.over), 0.42)
+      if (low && PILE.roofed) {
+        // (the rest of the way as he's off with them)
+        F.y -= 0.06; F.z -= 0.1
+        by = roundEdge(PILE, V, F, size, u)
+      } else {
+        const y = V.y + (F.y - V.y) * soft(u / (low ? 0.85 : 0.35)), in1 = soft((u - 0.12) / 0.88)
+        F.set(V.x + (F.x - V.x) * in1, y, V.z + (F.z - V.z) * in1)
+      }
+      roundIt(F, size, 1, V.y - PILE.over, by)
+      OFF.copy(F)
+    } else if (on || down) {
+      // (let down into his arms as he goes; up again over what they go down on, his hands under them clear of it, and onto it)
+      const low = phase === 'toLow' || phase === 'putLow', w = down || NOW.near < PLATES.early ? downWith(on ? -NOW.near : t) : 0, k = soft(w), c = on ? lowering(pl) : 0
+      let v = 0
+      if (!low) { TO.copy(shop.stackAt); TO.y += PLATING.stock * NEST_GAP * ON_TABLE; TO.applyMatrix4(OF_BAR); v = k } else if (k > 0 && pile(true, LOW_RACK.n + pl.n, pl.n, shop, ONTO)) { TO.copy(ONTO.at).applyMatrix4(OF_BAR); v = k }
+      F.set(OFF.x * c, IN_ARMS.y + (OFF.y - IN_ARMS.y) * c, IN_ARMS.z + (OFF.z - IN_ARMS.z) * c)
+      if (!low) F.y = Math.max(F.y, IN_ARMS.y + (Math.max(IN_ARMS.y, TO.y + CLEAR) - IN_ARMS.y) * (on ? rising(pl) : 1))
+      size += ((low ? ONTO.size : ON_TABLE) - size) * v
+      if (low) gap += (ONTO.gap - gap) * v
+      const under = low && v > 0 && ONTO.roofed, off = down ? t - PLATES.down - 0.04 : 0
+      if (under) by = roundEdge(ONTO, TO, F, size, 1 - w); else if (v > 0) F.lerp(TO, v)
+      roundIt(F, size, Math.max(on ? 1 - soft(t / 0.25) : 0, v), v > 0 ? TO.y - (low ? ONTO.over : 0) : -1, by)
+      if (off > 0) { hands = under && off < 0.1; if (hands) inUnder(ONTO, 1 - soft(off / 0.1)) }
+    } else { F.copy(IN_ARMS); roundIt(F, size, 0, -1) }
+    if (s) {
+      s.visible = true
+      s.position.copy(F).applyMatrix4(TO_BAR)
+      s.rotation.y = pl.yaw
+      s.scale.setScalar(size)
+      for (let i = 0; i < s.children.length; i++) { const c = s.children[i]; c.visible = i < pl.n; c.position.y = i * gap }
+    }
+    linger = phase === 'putLow' ? 0.06 : 0
+  } else if (linger > 0 && s) { linger -= dt; s.visible = true }
+  return hands
+}
+
+/**
+ * A frame of him at whatever he's at (`o` his walker, stood where he is; `bar` the frame what's in his hands is drawn in): how his body goes over it, where his
+ * hands are, the plates and the dishes in them. After the coal's own (coalAct's poseCoal), which has him to itself
+ */
+export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun, j: PlaterJob | null, dt: number, shop: PlaterShop) {
+  const ud = o.userData, { phase, t } = pl, walking = phase.startsWith('to') || phase === 'home'
+  shown = 0
+  if (!j) { of1 = null; portions = 0 }
+  if (phase === 'idle' || phase === 'coal' || ud.pin) { if (shop.stack) shop.stack.visible = false; return }
+  o.updateWorldMatrix(true, false)
+  TO_WORLD.copy(o.matrixWorld)
+  OWN.copy(TO_WORLD).invert()
+  OF_BAR.multiplyMatrices(OWN, bar.matrixWorld)
+  TO_BAR.copy(OF_BAR).invert()
+  const ware = j ? wareOf(j.id) : null
+  NOW.phase = phase; NOW.t = t; NOW.of = j?.of ?? 0; NOW.ware = ware; NOW.yaw = pl.yaw
+  NOW.near = walking ? pl.len / SERVER_SPEED - t : 0
+  let hands = plates(pl, dt, shop)
+  if (hands) ud.carry = pl.n > 0
+  else if (j && ware) {
+    whose(j)
+    if (phase === 'cookStation') {
+      hands = ware === 'board' ? atBoard(j, t, shop) : atPans(ware, t, j.of, shop, ud)
+      if (hands && ware !== 'board' && dishUp(ware, t, j.of) >= 0) draw(j, pl.yaw)
+    } else if (phase === 'toDishPass' || phase === 'toPulp') {
+      // (his left still on its way from the pot for the first of it)
+      if (ware === 'pot' && t < 0.12) { hands = atPans(ware, j.of + t, j.of, shop, ud); H.copy(L) }
+      carrying(pl, j, ware, shop)
+      if (hands) L.copy(H)
+      hands = ud.carry = true
+    } else if (phase === 'dishPut') hands = setting(pl, j, ware, dt, shop)
+  }
+  if (hands) {
+    HANDS_AT.left.copy(R).applyMatrix4(TO_WORLD)
+    HANDS_AT.right.copy(L).applyMatrix4(TO_WORLD)
+    ud.handsAt = HANDS_AT
+    ud.handsKeep = true
+  }
+  ud.act = platerSays(NOW, SAID) ?? undefined
+}

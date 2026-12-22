@@ -2024,6 +2024,9 @@ export const KITCHEN = keep(import.meta.hot, 'KITCHEN', {
   /** (item 1006) what's left at its station to cook by itself (the fryer's basket, the soup's pot: game/station's leftToCook), the third
    * cook back to it at its end: whose, how far along (`t` of `of`), and where it's to go on the serving counter */
   left: [] as { guest: number; seat: number; id: string; station: Station; of: number; t: number; row: number; more: { guest: number; seat: number }[]; takeout?: boolean }[],
+  /** (item 1829) one of those he's on his way back to, no longer in `left`: cooking on till he's there (its basket came up out of the oil by itself as he
+   * set off for it) */
+  back: null as null | { id: string; station: Station; t: number; of: number },
   seats: new Map<number, string[]>(),
   ver: 0,
 })
@@ -2031,7 +2034,7 @@ export const KITCHEN = keep(import.meta.hot, 'KITCHEN', {
 export const cookingAt = (st: Station): { id: string; station: Station; t: number; of: number } | null => {
   if (KITCHEN.cooking?.station === st) return KITCHEN.cooking
   for (const l of KITCHEN.left) if (l.station === st) return l
-  return null
+  return KITCHEN.back?.station === st ? KITCHEN.back : null
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchen: KITCHEN })
 /**

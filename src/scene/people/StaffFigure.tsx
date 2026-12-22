@@ -11,10 +11,11 @@ import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
 import type { Acting } from '@/game/staff/acting'
 import type { Said } from '@/game/staff/crewActs'
 import { atEase } from '@/game/staff/player'
-import { handOn, newHandWay } from '@/game/staff/handWay'
+import { handOn, newHandWay, roundHim } from '@/game/staff/handWay'
 import { footLift } from '@/game/staff/bossGait'
 import { layHandActing, layHeadActing, layTrunkActing, layWaistActing } from './crewMotionStore'
 import { crewActs, crewLooks, newCrewActing, toShare, type CrewActing } from './crewActing'
+import { cookingSticks } from './cookingSticks'
 import { cooksKnife, KNIFE_PITCH } from './cooksKnife'
 import { pinHand, type Pin } from './pinnedHand'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
@@ -192,6 +193,8 @@ function offHead(p: THREE.Vector3, w: WaistPlace, k: number, y: number) {
   p.x *= by
   p.z *= by
 }
+/** where a hand was before it reached out this frame */
+const REACH_FROM = new THREE.Vector3()
 /** (item 1407) the hand this near the cloth at their waist, it's at it; not there this long after it should be (s of the game's), the cloth's gone over anyway */
 const CLOTH_NEAR = 0.15, CLOTH_LATE = 0.5
 /** (item 1407) wringing a cloth out over the sink: each hand at its end of it, up out of the water */
@@ -269,7 +272,8 @@ const FLAT_TURN = new THREE.Quaternion()
 const HUG_HAND_X = OBON_FIG.w / 2 + 0.008
 /** how quickly it's turned up or down: of what's left, this much a second (eased, as the hold is) */
 const HUG_RATE = 9
-const KNIFE_Q = new THREE.Quaternion()
+/** (item 1829, scratch) how a cook's knife's tipped; which way the long chopsticks point as they're made, and from the hand to where their tips are */
+const KNIFE_Q = new THREE.Quaternion(), AHEAD = new THREE.Vector3(0, 0, 1), STICKS_TO = new THREE.Vector3()
 const HUG_C = new THREE.Vector3(), HUG_P = new THREE.Vector3(), HUG_HAND = new THREE.Vector3(), HUG_Q = new THREE.Quaternion()
 /** (item 1392, scratch) the body's placing undone (its turn, its bob and lean, its stretch), for a tray held out flat kept steady in their
  * upright frame; the hands' hold under it there */
@@ -406,8 +410,8 @@ type Built = { root: THREE.Group }
 /** the parts that move (the figure's bones), in the order the mesh's vertices name them */
 // (item 1602: the stock keeper's new toilet roll and box of tissues last, carried to the washroom and the bar: parts of his one mesh as his
 // clipboard is; they were meshes of their own beside him in guestbar/stocker, a draw and a material each)
-// (item 1729: their sleeves, on the waist (scene/people/sleeves), as the owner's; item 1827: and their head, on the waist; item 1829: a cook's knife)
-const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue', 'armL', 'armR', 'head', 'knife'] as const
+// (item 1729: their sleeves, on the waist (scene/people/sleeves), as the owner's; item 1827: and their head, on the waist; item 1829: a cook's knife, his long chopsticks)
+const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue', 'armL', 'armR', 'head', 'knife', 'sticks'] as const
 /** (item 1827, the owner's 「表情變化不太明顯，請做得活潑一點」) how far up the figure the head turns about: the lower third of its ball, so thrown back
  * or bowed its round foot stays in the collar (it had no neck: their heads went with the whole of them) */
 const HEAD_PIVOT = 0.64
@@ -508,6 +512,8 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part; inked?: boolean 
     { part: 'tissue', geo: piece(new THREE.BoxGeometry(0.2, 0.06, 0.11), '#e9e3d4', new THREE.Matrix4().makeTranslation(0, TRAY_AT[1] + 0.04, TRAY_AT[2])) },
     // (item 1829: a cook's knife, put in the hand each frame; with a line round it, thin as it is and seen from across the kitchen)
     { part: 'knife', geo: cooksKnife(), inked: true },
+    // (and his long chopsticks at the stove)
+    { part: 'sticks', geo: cookingSticks(), inked: true },
   ]
 }
 
@@ -515,7 +521,7 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part; inked?: boolean 
  * the variant ever holds in it (a cook's fan, a server's tray, the stock keeper's clipboard: hidden, they'd still be drawn, as nothing) */
 // (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
 function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
-  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan', 'knife'] : v === 'stock' ? ['clip', 'roll', 'tissue'] : ['tray']
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'sticks'] : v === 'stock' ? ['clip', 'roll', 'tissue'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -792,8 +798,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     get('roll')?.scale.setScalar(0)
     get('tissue')?.scale.setScalar(0)
     get('knife')?.scale.setScalar(0)
+    get('sticks')?.scale.setScalar(0)
     return { root, body: root, handL: get('handL'), handR: get('handR'), fan: get('fan'), eyes: get('eyes'), clip: get('clip'), tray: get('tray'), waist: get('waist'), head: get('head'),
-      roll: get('roll'), tissue: get('tissue'), knife: get('knife') }
+      roll: get('roll'), tissue: get('tissue'), knife: get('knife'), sticks: get('sticks') }
   }, [gltf, fan, v, builtAs, work, own.glasses, trays])
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
@@ -1235,6 +1242,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       look?: THREE.Vector3; turnTo?: number
       /** (item 1829) a knife in a cook's right hand: how much of it's to be seen, how far it points straight down (0 as it cuts .. 1) */
       knife?: { k: number; down: number }
+      /** (item 1829) the long chopsticks in a cook's right hand: how much of them's to be seen, and where their tips are, in the world */
+      sticks?: { k: number; tip: THREE.Vector3 }
       /** (item 1832) a hand held to where something the shop moves is (the fire irons), whatever else it's at */
       pin?: Pin
       /** (item 1300) their face as their errand has it (GuestBar3D's: drinking a drink of their own), over their own as the `face` asked is */
@@ -1840,9 +1849,11 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         const to = sd > 0 ? reachAt.current.R : reachAt.current.L
         // (item 675: down into what's lower, out over it first, then down: into the sink's basin from over its top, down first, the hand went
         // through its top's front edge, 7.5 cm)
-        const down = to.y < hand.position.y
+        const down = to.y < hand.position.y, from = REACH_FROM.copy(hand.position)
         hand.position.set(hand.position.x + (to.x - hand.position.x) * (down ? up : out), hand.position.y + (to.y - hand.position.y) * (down ? out : up),
           hand.position.z + (to.z - hand.position.z) * (down ? up : out))
+        // (item 1829: a cook's not through their own cheek to what's before their chin)
+        if (cook) roundHim(hand.position, from, to)
         hand.rotation.x += (-0.9 - hand.rotation.x) * reachK.current
         hand.rotation.z *= 1 - reachK.current
       }
@@ -1915,6 +1926,15 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         const cut = KNIFE_PITCH - (act ? act.lw * K.l : 0)
         fig.knife.position.copy(fig.handL.position)
         fig.knife.quaternion.copy(fig.body.quaternion).invert().multiply(KNIFE_Q.setFromAxisAngle(X_AXIS, cut + (Math.PI / 2 - cut) * kn.down))
+      }
+    }
+    // (and his long chopsticks, from the right hand to where their tips are)
+    if (fig.sticks && fig.handL) {
+      const st = cook ? job?.sticks : undefined, out = st ? st.k : 0
+      fig.sticks.scale.setScalar(out > 0.001 ? out : 0)
+      if (st && out > 0.001) {
+        fig.sticks.position.copy(fig.handL.position)
+        fig.sticks.quaternion.setFromUnitVectors(AHEAD, fig.body.worldToLocal(STICKS_TO.copy(st.tip)).sub(fig.handL.position).normalize())
       }
     }
     // (the stock keeper's clipboard, held up while they stand; item 1820: not with something else in their hands, or their hands at it: stood still at
