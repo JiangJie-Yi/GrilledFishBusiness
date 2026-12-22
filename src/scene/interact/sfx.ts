@@ -10,6 +10,8 @@ import { replaces } from '@/scene/kit/hot'
 
 const KEY = 'jgs-sfx-muted-1'
 let muted = false
+/** (item 1833) the shop out of sight under a phone's card (game/system/device's shopView): quiet till it's seen again, the player's own switch as it was */
+let hushed = false
 try { muted = localStorage.getItem(KEY) === '1' } catch { /* (no storage: sound on) */ }
 const masters = new Map<BaseAudioContext, GainNode>()
 // (where there's no WebAudio (the tests, run without a page) nothing here is used, but this module is still loaded: the sounds' modules take
@@ -19,7 +21,7 @@ function masterOf(ctx: BaseAudioContext) {
   let g = masters.get(ctx)
   if (!g) {
     g = ctx.createGain()
-    g.gain.value = muted ? 0 : 1
+    g.gain.value = sfxMuted() ? 0 : 1
     ;(plainConnect as (d: AudioNode) => AudioNode).call(g, ctx.destination)
     masters.set(ctx, g)
   }
@@ -64,17 +66,26 @@ if (typeof window !== 'undefined' && typeof AudioContext !== 'undefined') {
 replaces(import.meta.hot, () => { if (typeof AudioNode !== 'undefined') AudioNode.prototype.connect = plainConnect; undoWake() })
 
 const listeners = new Set<() => void>()
-export const sfxMuted = () => muted
+export const sfxMuted = () => muted || hushed
 /** mute or let sound every effect (remembered) */
 export function setSfxMuted(m: boolean) {
   muted = m
   try { localStorage.setItem(KEY, m ? '1' : '0') } catch { /* (not remembered) */ }
+  tell()
+}
+/** (not remembered) */
+export function hushSfx(on: boolean) {
+  if (hushed === on) return
+  hushed = on
+  tell()
+}
+function tell() {
   for (const [ctx, g] of masters) {
     // (closed contexts (an old copy's, after a hot update) let go)
     if ((ctx as AudioContext).state === 'closed') { masters.delete(ctx); continue }
     // (set outright: a context with nothing sounding doesn't move a ramp along)
     g.gain.cancelScheduledValues(ctx.currentTime)
-    g.gain.value = m ? 0 : 1
+    g.gain.value = sfxMuted() ? 0 : 1
   }
   for (const f of listeners) f()
 }

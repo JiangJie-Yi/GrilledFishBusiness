@@ -37,12 +37,36 @@ const SHADER = {
     varying vec4 vUv;
     varying vec2 vLoc;
     #include <logdepthbuf_pars_fragment>
+    #ifdef TONE_MAPPING
+    // (the page's tone curve (three's ACESFilmicToneMapping) taken back off a colour: its two matrices' inverses, and what goes into its fraction
+    // solved for from what comes out)
+    vec3 uncurved(const in vec3 c) {
+      const mat3 outBack = mat3(vec3(0.643038, 0.059269, 0.005962), vec3(0.311187, 0.931436, 0.063929), vec3(0.045775, 0.009295, 0.930118));
+      const mat3 inBack = mat3(vec3(1.764741, -0.147028, -0.036337), vec3(-0.675778, 1.160252, -0.162436), vec3(-0.088963, -0.013224, 1.198773));
+      vec3 y = clamp(outBack * c, 0.0, 0.999);
+      vec3 a = 1.0 - 0.983729 * y, b = 0.4329510 * y - 0.0245786;
+      vec3 v = (b + sqrt(b * b + 4.0 * a * (0.238081 * y + 0.000090537))) / (2.0 * a);
+      return max(inBack * v, 0.0) * 0.6 / toneMappingExposure;
+    }
+    #endif
+    // (one of its points as light: its colours are kept as they go to the screen)
+    vec3 lightAt(const in ivec2 p) {
+      vec3 c = sRGBTransferEOTF(texelFetch(tDiffuse, clamp(p, ivec2(0), textureSize(tDiffuse, 0) - 1), 0)).rgb;
+      #ifdef TONE_MAPPING
+      c = uncurved(c);
+      #endif
+      return c;
+    }
     void main() {
       #include <logdepthbuf_fragment>
       // (round: a square of two triangles, its corners cut away here, not a fan of them into its middle)
       if (distance(vLoc, vec2(0.5)) > 0.5) discard;
-      vec4 base = texture2DProj(tDiffuse, vUv);
-      gl_FragColor = vec4(base.rgb * color, 1.0);
+      // (between its points the light of the four nearest blended, each made light first, then dimmed by the glass: blended by the card as
+      // they're kept, what's dark spread out over what's bright beside it, the door's lattice thicker and softer than it is)
+      vec2 at = vUv.xy / vUv.w * vec2(textureSize(tDiffuse, 0)) - 0.5, f = fract(at);
+      ivec2 p = ivec2(floor(at));
+      vec3 base = mix(mix(lightAt(p), lightAt(p + ivec2(1, 0)), f.x), mix(lightAt(p + ivec2(0, 1)), lightAt(p + ivec2(1, 1)), f.x), f.y);
+      gl_FragColor = vec4(base * color, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -63,6 +87,14 @@ export function roundMirror(r: number): Mirror {
   })
   glass.name = 'WashMirrorGlass'
   glass.raycast = () => {}
+  // (item 1833: its picture drawn just as the page is, its colours as they go to the screen (three's own name for a picture drawn so is a
+  // headset's, isXRRenderTarget; as the door camera's, dining/doorPicture): with the page's own programs, every one. In linear colour, as a
+  // picture of one's own is otherwise, each material near it had one more made, and three went over from the one to the other and back again for
+  // each in every frame it showed. In half floats as it was: the brightest, pressed close together by the tone curve, still told apart as the
+  // glass takes that off them (uncurved), dims them and they go through it again with the rest of the page's colours)
+  const to = glass.getRenderTarget() as THREE.WebGLRenderTarget & { isXRRenderTarget?: boolean }
+  to.isXRRenderTarget = true
+  to.texture.colorSpace = THREE.SRGBColorSpace
   // (its reflection camera, made once for the eye's and kept: given the mirror's layer only)
   const made = glass.getReflectionCamera.bind(glass)
   glass.getReflectionCamera = (cam: THREE.Camera) => {
@@ -106,6 +138,8 @@ export function roundMirror(r: number): Mirror {
     }
     return on
   }
+  // (item 1833: with the page's own programs since, as `to` has it above: made here now is only what the page hasn't made itself, and drawn once,
+  // its picture's own place on the card)
   // (item 1386: its picture's drawn into a target of its own, in linear colour and not tone mapped (laid on the glass, the glass's shader
   // does those), and three makes another program for each material drawn into it: made the first time it showed, 13 at once, the picture
   // stopped 1.7 s as the eye first came near it (through the owner's own eyes on his way past the washroom to the drinks). What's near it

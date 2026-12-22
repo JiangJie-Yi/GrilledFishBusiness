@@ -10,3 +10,12 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 export const paused = () => GAME_SPEED.value === 0
 /** a frame's step of the game's time as figures and timers take it (game/framePace frameStep, at the game's speed) */
 export const tick = (dt: number) => frameStep(dt, GAME_SPEED.value)
+/** (item 1833) a watch on the wall's clock that stops while the game stands still (its editor open, the day's sheet up, a phone's card over the shop): `gone`
+ * how long (ms) since it was started, or `again`; asked every so often, the time since the last asking counted by how the game is now */
+export function gameWatch() {
+  let gone = 0, last = performance.now()
+  return {
+    gone: () => { const now = performance.now(); if (!paused()) gone += now - last; last = now; return gone },
+    again: () => { gone = 0; last = performance.now() },
+  }
+}

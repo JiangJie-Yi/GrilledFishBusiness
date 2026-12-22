@@ -1,6 +1,6 @@
 // (item 1140: out of App.tsx) the device: a lost 3D view, reduced motion, the phone, the admin's snapshot, the language toggle
 import { useState, useEffect, useRef } from 'react'
-import { usePrefersReducedMotion, usePhone } from '@/app/hooks'
+import { usePrefersReducedMotion, useShopView } from '@/app/hooks'
 import { fetchPanels } from '@/app/lazyPanels'
 import { type AdminSnap, startAdminLink } from '@/ui/admin/link'
 import { DISHES } from '@/data/menu'
@@ -41,7 +41,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   const { cash, days, ledger, menuBy } = moneyCore
   const { ai, auto, hired, hiredOf, shopRating, shopReviews, shopVisits, staffOf, visitsNow } = shopCore
   const { active, ordersBy } = kitchenCore
-  const { setSpeed, speed } = panelsPart
+  const { editOn, setSpeed, speed } = panelsPart
   const { dayLog, dayLogNow, daySum } = dayLogPart
   const { rolls } = staffPart
   const { guestsRef, meterRef } = guestsPart
@@ -50,7 +50,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   // the browser dropped the WebGL context (a phone out of GPU memory)
   const [glLost, setGlLost] = useState(false)
   const reducedMotion = usePrefersReducedMotion()
-  const phone = usePhone()
+  const shown = useShopView(speed, editOn, !!daySum), phone = shown === 'card', covered = shown === 'covered'
   phoneRef.current = phone
   // (the panels left out of the page's first chunk fetched now, long before they're opened: not on a phone, which shows none (item 800))
   useEffect(() => { if (!phone) fetchPanels() }, [phone])
@@ -208,6 +208,6 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       }
       return next
     })
-  return { glLost, lostTimer, phone, reducedMotion, resumeRef, setGlLost, toggleLang }
+  return { covered, glLost, lostTimer, phone, reducedMotion, resumeRef, setGlLost, toggleLang }
 }
 export type DevicePart = ReturnType<typeof useDevice>

@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
+import { asPainted } from '@/scene/render/textureCap'
 import { CARD_OK, CARD_TAP, carrierCode, CARRIER, PAY_TAP, rungLines } from '@/game/money/invoice'
 import { TILL_STATE, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
@@ -136,8 +137,10 @@ function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number
     // (only the minute's turned: the time and the date drawn again alone, not the whole picture; dimmed if a sheet's up)
     if (mode === 'idle') drawLockTime(g, c)
     else drawStatus(g, c, step ? step !== 'ring' : paid)
-    // (item 1571: and those rows alone sent; with no renderer to hand, the whole picture)
-    if (gl) sendRows(gl, ...minuteRows(mode === 'idle'))
+    // (item 1571: and those rows alone sent; with no renderer to hand, the whole picture. (item 1833) And whole where the card's copy is a
+    // smaller one (a Mac, a machine below the best level: 512 across): rows as wide as it's painted don't fit it, the card refused them every
+    // time and the tablet's clock stood still)
+    if (gl && asPainted(SCREEN.t, SCREEN.c)) sendRows(gl, ...minuteRows(mode === 'idle'))
     else SCREEN.t.needsUpdate = true
     return
   }
@@ -217,9 +220,11 @@ export function IpadModel({ lang = 'zh' }: { lang?: Lang }) {
       const uv = g.attributes.uv
       for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
       s.geometry = g
-      s.material = new THREE.MeshBasicMaterial({ map: SCREEN?.t ?? null, toneMapped: false })
-      // (and the glare on its glass, a hair in front)
-      const glare = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: GLARE, transparent: true, depthWrite: false, toneMapped: false }))
+      // (item 1833: drawn pulled toward the eye: it stands a tenth of a millimetre off the glass, and from afar the depth's own steps are coarser than
+      // that: the black glass came through it in stripes, and hid most of it as it's drawn with the room's others (scene/render/picturePool))
+      s.material = new THREE.MeshBasicMaterial({ map: SCREEN?.t ?? null, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 })
+      // (and the glare on its glass, a hair in front, pulled that much more)
+      const glare = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: GLARE, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 }))
       glare.position.z = 0.0002
       glare.renderOrder = 2
       glare.raycast = () => {}
