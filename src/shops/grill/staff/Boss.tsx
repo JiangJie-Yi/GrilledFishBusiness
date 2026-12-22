@@ -5541,7 +5541,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     gaitStep(gait, s.stride - gait.stride, speed, dt); gait.stride = s.stride
     // (his footfalls' puffs of dust (scene/DustPuffs); not the viewer's copy of him)
     if (!tall.current) { const bx = new THREE.Box3().setFromObject(m); if (!bx.isEmpty()) tall.current = bx.max.y - bx.min.y }
-    if (tall.current && m.visible && !(stairBack > 0)) footDust(steps.current, m.getWorldPosition(FEET), moving && !walkOn ? Math.min(1, 0.6 + speed * 0.4) : 0, tall.current, dt, 'boss')
+    if (tall.current && m.visible && !(stairBack > 0)) footDust(steps.current, m.getWorldPosition(FEET), moving && !walkOn ? Math.min(1, 0.6 + speed * 0.4) : 0, tall.current, dt, 'boss', Math.floor(gait.ph / Math.PI))
     const run = speed > RUN_FROM
     // (item 1430: down the door's steps to a cat and up them home, each his hop too, less of his bob (game/staff/doorSteps); `firm`, no squash
     // and stretch on them, nor on the bed, its curb or the stepping stone: higher than the earth he crouches on by it)

@@ -1,7 +1,8 @@
 /**
  * (Item 1821, the owner's 「下雨細節得做到，可以用0-100%來量化。」) How each of the rain's details goes by how hard it rains (`k`, 0 dry .. 1 the
  * hardest: game/world/weather's rainAt, eased as the shop front has it: guestbar/shopFront's RAIN_NOW). The numbers are here together: the
- * rain before the shop (guestbar/doorRain), past its windows (scene/effects/rainGlsl), heard inside (sounds/restroomSound's rainAmbience),
+ * rain before the shop (guestbar/doorRain), past its windows (scene/effects/rainGlsl) and over the sun's and the moon's light in at them
+ * (dining/roundWindow), heard inside (sounds/restroomSound's rainAmbience),
  * the stray cats out in it (guestbar/strayCat) and those stopped at the menu board (guestbar/menuRead). The roof's runoff and the puddles have
  * their own (roofRain, puddles), the umbrellas and raincoats theirs (game/guests/rainGear), the light the room's (roomLights).
  *
@@ -39,6 +40,42 @@ export const RIM_DRIPS = 16
 export const rimDrips = (wet: number) => RIM_DRIPS * clamp(wet)
 /** (s) how long it takes to be as wet as the rain is hard, and to have dripped off once it's out of it */
 export const CANOPY_WET = 0.8, CANOPY_DRY = 5
+
+// ---- a runner's heels out there (the owner's puffs of dust, scene/effects/DustPuffs: a child running in, the staff out to the bins)
+/** no dust off wet ground: none while it rains, nor after it while the earth's still this damp (puddles' groundWet) */
+export const DUSTY_DAMP = 0.2
+export const raisesDust = (rain: number, damp: number) => rain <= 0.02 && damp < DUSTY_DAMP
+/** what each footfall throws up instead while it rains on it: how many drops, how fast they hop up (the doorway's units a second), and how big
+ * the ring is where it came down (of a drip's off the eave) */
+export const STEP = { drops: [1, 4], hop: [1.4, 2.5], ring: [0.7, 1.3] } as const satisfies Record<string, Range>
+/** that's at a run (the children's, the cooks' late for work); at a walk, everyone else's out there, how much of it: the ring a little smaller, the
+ * drops fewer and lower (none in a drizzle, one off each heel from a light rain on, two in a downpour) */
+export const WALKED = { drops: 0.5, hop: 0.7, ring: 0.8 } as const
+export const stepDrops = (k: number, run = true) => (k > 0.02 ? Math.floor(Math.round(mix(...STEP.drops, k)) * (run ? 1 : WALKED.drops)) : 0)
+export const stepHop = (k: number, run = true) => mix(...STEP.hop, k) * (run ? 1 : WALKED.hop)
+export const stepRing = (k: number, run = true) => mix(...STEP.ring, k) * (run ? 1 : WALKED.ring)
+
+// ---- the leaves of the bamboo by the door under the drops (decor/BarFurnish; the fish lantern beside it already swings the more for the rain)
+/** how much further they shiver than in the dry street's air (0 none more: kept under what the typhoon's gusts have, which they've room for) and how
+ * much quicker */
+export const LEAF = { far: [0, 2.2], pace: [1, 2] } as const satisfies Record<string, Range>
+export const leafFar = (k: number) => mix(...LEAF.far, k)
+export const leafPace = (k: number) => mix(...LEAF.pace, k)
+
+// ---- the cloud it falls from, over the sun and the moon (it poured at dusk with the sun's gold shaft slanting in at the round window, its patch on the
+// floor and the sun itself low in the sky out there; by night the moon's)
+/** how much of the sun's or the moon's own light comes through it: all of it dry, a pale half through light rain, none in the hardest */
+export const sunThrough = (k: number) => (1 - clamp(k)) ** 2
+/** how much of the sky's picture past the windows it's over (the sun or the moon in it, the stars, the clouds' lit edges): gone from the sky sooner
+ * than their light is from the room (scene/effects/rainGlsl's uCloud) */
+export const cloudOver = (k: number) => 1 - sunThrough(k) ** 2
+/** how bright what the whole sky lights stays under it (a window's paper, its frosted glass): a little duller, never dark */
+export const SKY_UNDER = 0.8
+export const skyUnder = (k: number) => mix(1, SKY_UNDER, k)
+/** how far the light out of doors loses the sun's own colour (or the moon's) to the cloud's grey: a downpour at dusk isn't gold; never all of it, the
+ * hour still to be told by it (app/Scene's key light) */
+export const SUN_GREYED = 0.75
+export const sunGreyed = (k: number) => SUN_GREYED * (1 - sunThrough(k))
 
 // ---- past the windows (the shader's: the same numbers put in it as it's made)
 /** of the cells the streaks fall through, how many have one; how long, how plain and how quick one is, of the layer's own */

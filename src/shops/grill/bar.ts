@@ -943,7 +943,7 @@ export function pressDrinkTemp(n: number, dir: 1 | -1) {
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __drinkTemp: DRINK_FRIDGE_TEMP })
 /** the stock room's noren: how many are passing through it just now (the stocker), its cloth swung aside by them; which way they're going
- * through (item 1028: 1 into the stock room, -1 out into the shop), the cloth pushed the way they go */
+ * through (item 1028: 1 into the stock room, -1 out into the shop; item 1820: less, lifted a little that way), the cloth pushed the way they go */
 // (item 1052: its window open or shut (the player's click) and how far it's slid open (0 shut .. 1), eased (storeRoom's StoreWindow))
 // (item 1304: `walk` and `walkDir` the same for one of the floor's staff going through for the sweeping things (GuestBar3D's, set each
 // frame as the stocker sets his))
