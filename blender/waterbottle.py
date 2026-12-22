@@ -42,15 +42,16 @@ from common import ladder_fill  # noqa: E402
 
 # (the original's units to ours: 44 cm tall)
 SCALE = 0.71
-# (as many-sided: two of its corners always at the edges of what's seen (a quarter turn is 5 of them), so its outline is its profile's own)
-SEGS = 20
+# (as many-sided: two of its corners always at the edges of what's seen (a quarter turn is 4 of them), so its outline is its profile's own;
+# item 1819, the owner's 「面數可以稍微降一些」: 20 before)
+SEGS = 16
 GAP = 0.004
 # (its profile (radius, height, the original's units), from its foot up)
 SRC_PROFILE = [
     (0.0980, 0.0095), (0.1280, 0.0000), (0.1600, 0.0060), (0.1790, 0.0260),          # its foot: the dish, the ring it stands on, the round
     (0.1815, 0.0500), (0.1915, 0.0640), (0.1825, 0.0780),                            # the small rib
     (0.1825, 0.1200), (0.1985, 0.1340), (0.1985, 0.1480), (0.1830, 0.1640),          # the deep one by the foot
-    (0.1795, 0.2450),                                                                # the waist
+    # (item 1819: no waist point here any more: 2 mm in over 12 cm, not seen; a ring less, the shell's and the water's)
     (0.1810, 0.3310), (0.2005, 0.3490), (0.2005, 0.3700), (0.1800, 0.3880),          # the one under the shoulder
     (0.1730, 0.3950), (0.1730, 0.4140),                                              # the groove it's gripped by
     (0.1995, 0.4320), (0.2020, 0.4520), (0.1860, 0.4770),                            # the shoulder's own
@@ -189,8 +190,8 @@ def paint(v_shell, v_wet, wet_prof):
         dark = np.exp(-((h - (b - 0.20 * w)) / (0.16 * w)) ** 2) * k
         base = np.exp(-((h - (b + 0.003)) / 0.0045) ** 2) * k
         lip = np.exp(-((h - (a - 0.002)) / 0.0035) ** 2) * k
-        over(side * lit, (0.93, 0.98, 1.0), 0.75)
-        al += side * lit * 0.34
+        over(side * lit, (0.93, 0.98, 1.0), 0.50)
+        al += side * lit * 0.24
         over(side * dark, (0.26, 0.54, 0.80), 0.80)
         al += side * dark * 0.36
         over(side * base, (0.10, 0.30, 0.54), 0.90)
@@ -203,8 +204,9 @@ def paint(v_shell, v_wet, wet_prof):
     al += side * grip * 0.26
     groove = np.maximum(groove, grip * 0.9)
     # ---- the lights down it: one broad and one thin by it on the left, a faint one on the right; broken over the grooves, drawn in at the ends
+    # (item 1819, the owner's 「光澤感太強烈」: softer, 0.86, 0.60 and 0.46 before; the ribs' lit side 0.75, the foot's round 0.70)
     body = side * ramp(h, 0.012, 0.030) * (1 - ramp(h, 0.470, 0.486)) * (1 - 0.88 * groove)
-    for (mid, half, k) in ((-37.0, 6.2, 0.86), (-50.5, 1.7, 0.60), (47.0, 2.3, 0.46)):
+    for (mid, half, k) in ((-37.0, 6.2, 0.52), (-50.5, 1.7, 0.36), (47.0, 2.3, 0.26)):
         s = (1 - ramp(np.abs(th - mid), half - 0.9, half + 0.9)) * body
         over(s, (0.985, 0.995, 1.0), k)
         al = np.maximum(al, s * k)
@@ -213,8 +215,8 @@ def paint(v_shell, v_wet, wet_prof):
     over(ring, (0.14, 0.33, 0.54), 0.95)
     al = np.maximum(al, ring * 0.92)
     rnd = np.exp(-((h - 0.0125) / 0.0060) ** 2) * side * (1 - ring)
-    over(rnd, (0.92, 0.98, 1.0), 0.70)
-    al += rnd * 0.28
+    over(rnd, (0.92, 0.98, 1.0), 0.50)
+    al += rnd * 0.20
     # ---- its shoulder's dome and neck, seen through less; its cap solid
     dome = side * ramp(h, 0.486, 0.500)
     over(dome, (0.42, 0.68, 0.90), 0.6)
@@ -236,7 +238,7 @@ def paint(v_shell, v_wet, wet_prof):
     over(on * ramp(q, 0.55, 1.0), (0.28, 0.55, 0.80), 0.55)
     al += on * ramp(q, 0.55, 1.0) * 0.16
     cres = on * np.exp(-((q - 0.72) / 0.10) ** 2) * ramp(-y, 0.25, 0.75)
-    over(cres, (0.96, 0.99, 1.0), 0.8)
+    over(cres, (0.96, 0.99, 1.0), 0.6)
     al += cres * 0.40
     # ---- the water's side: lighter in the middle, deep at its edges, a paler band of light down it where the plastic has its own, and one
     # thrown through to the other side; deeper toward the neck
@@ -246,8 +248,8 @@ def paint(v_shell, v_wet, wet_prof):
     al[wet] = 1.0
     over(wet * ramp(hw, 0.10, 0.50), (0.30, 0.62, 0.86), 0.60)
     over(wet * ramp(np.abs(th), 34, 90), (0.11, 0.37, 0.66), 0.85)
-    over(wet * np.exp(-((th + 30) / 15) ** 2), (0.72, 0.91, 0.98), 0.45)
-    over(wet * np.exp(-((th - 38) / 13) ** 2), (0.70, 0.90, 0.98), 0.50)
+    over(wet * np.exp(-((th + 30) / 15) ** 2), (0.72, 0.91, 0.98), 0.30)
+    over(wet * np.exp(-((th - 38) / 13) ** 2), (0.70, 0.90, 0.98), 0.32)
     band = (V >= BAND_V[0] - 0.006) & (V <= BAND_V[1] + 0.006)
     rgb[band] = (0.95, 0.99, 1.0)
     al[band] = 1.0
@@ -328,7 +330,9 @@ def main():
     shell, v_shell = turned("JugShell", PROFILE, shell_mat, SIDE_V, FOOT_SQ, CAP_SQ, sharp)
     # (the water: in from the shell all the way, from its full line up to under the cap; its bright band standing over that line)
     wet = cut(inset(PROFILE, GAP), FULL_H * SCALE)
-    wet = [p for p in wet if p[1] <= TOP - 0.012]
+    # (item 1819: up to its dome's top, not on into its neck and cap: in the dispenser's seat there, or under its solid cap off it; three rings
+    # less)
+    wet = [p for p in wet if p[1] <= 0.5330 * SCALE]
     prof = [(wet[0][0], wet[0][1] - BAND)] + wet
     run = [0.0]
     for k in range(1, len(wet)):

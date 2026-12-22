@@ -36,8 +36,10 @@ JUG_CAP.name = 'JugCap'
  * through it stays as it is: no transmission. By the owner's own model's material (its "BlueGlass": roughness 0, no metal, #b5e3ff a quarter
  * solid, all its light through it): as smooth as that; what glass gives back is 4 % straight on and all of it at a glance, here 4 to 16 %
  * (`color`, the plastic's blue) and all of it at a glance: white, as that's is, the water's blue behind was washed out. Its program's the
- * supplies' clear tape's (dining/supplies: a see-through standard one with the studio) */
-export const JUG_GLOSS = new THREE.MeshStandardMaterial({ color: '#3a5a70', metalness: 1, roughness: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, envMapIntensity: 0.42 })
+ * supplies' clear tape's (dining/supplies: a see-through standard one with the studio). Item 1819, the owner's 「光澤感太強烈」: about a
+ * third of it (`envMapIntensity` 0.42 before) and somewhat rough (0 before): from the overview the lamps are a soft glow on its ribs, not white
+ * sparks; close by it's still plainly glossy (0.26 and 0.24, 0.32 and 0.2, 0.44 and 0.13 tried beside it) */
+export const JUG_GLOSS = new THREE.MeshStandardMaterial({ color: '#3a5a70', metalness: 1, roughness: 0.38, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, envMapIntensity: 0.16 })
 JUG_GLOSS.name = 'JugGloss'
 reflectStudio(JUG_GLOSS)
 
