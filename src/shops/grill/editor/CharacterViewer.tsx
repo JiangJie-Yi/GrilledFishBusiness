@@ -42,6 +42,13 @@ const ENTRIES: Entry[] = [
   { key: 'stock', zh: '倉儲', ja: '倉庫番', en: 'Stock keeper', group: 'staff', role: 'stock', female: false },
   ...KINDS.map((k) => ({ key: `guest-${k.kind}`, zh: k.zh, ja: k.ja, en: k.en, group: 'guest' as const, kind: k.kind })),
 ]
+/** (item 1839) the names too long, in Japanese or English, for a tile of the cast or for beside the buttons: said shorter there, [ja, en] (the
+ * whole name's in the tile's tip, and what an export's called) */
+const SHORT: Partial<Record<GuestKind, readonly [string | null, string | null]>> = {
+  uncle: [null, 'Uncle'], schoolboy: [null, 'Schoolboy'], schoolgirl: [null, 'Schoolgirl'], collegeStudent: [null, 'Uni Student'], kid: [null, 'Schoolchild'], grandpa: [null, 'Grandpa'], grandma: [null, 'Grandma'],
+  ama: ['台湾ばあちゃん', 'Taiwan Ama'], constructionWorker: [null, 'Site Worker'], marketWorker: [null, 'Market Hand'],
+}
+const shortOf = (x: Entry, lang: Lang) => { const s = x.kind && SHORT[x.kind]; return tl(lang, x.zh, s?.[0] ?? x.ja, s?.[1] ?? x.en) }
 /** a dozen customers' ids of each kind (a customer's look is fixed by their id), found once */
 const IDS = (() => {
   const out = new Map<GuestKind, number[]>()
@@ -514,7 +521,7 @@ function usePic(key: string, into: React.RefObject<HTMLCanvasElement | null>) {
 }
 
 /** one of the cast in the list: their portrait (a plain bust till it's taken) over their name; the one on the stage marked, and kept in sight */
-const CastTile = memo(function CastTile({ id, label, on, pick, seen }: { id: string; label: string; on: boolean; pick: (key: string) => void
+const CastTile = memo(function CastTile({ id, label, full, on, pick, seen }: { id: string; label: string; full: string; on: boolean; pick: (key: string) => void
   /** told as it comes into sight in the list, for its portrait to be taken */
   seen: (key: string) => void }) {
   const el = useRef<HTMLButtonElement>(null)
@@ -529,7 +536,7 @@ const CastTile = memo(function CastTile({ id, label, on, pick, seen }: { id: str
     return () => io.disconnect()
   }, [id, seen])
   return (
-    <button ref={el} type="button" className={`char-cast-tile${on ? ' is-on' : ''}`} aria-pressed={on} title={label} onClick={() => pick(id)}>
+    <button ref={el} type="button" className={`char-cast-tile${on ? ' is-on' : ''}`} aria-pressed={on} title={full} onClick={() => pick(id)}>
       <span className="char-cast-face">{shot ? <canvas ref={pic} width={SHOT} height={SHOT} /> : <Glyph id="person" size={22} />}</span>
       <FitLine min={9}>{label}</FitLine>
     </button>
@@ -606,7 +613,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
     ['drink', tl(lang, '暢飲', 'ごくごく', 'Gulp')], ['talk', tl(lang, '說話', '話す', 'Talk')],
     // (item 368's moods, and a glance and a wide-open word to check their frames by)
     ['tired', tl(lang, '疲累', 'ぐったり', 'Tired')], ['shy', tl(lang, '害羞', '照れる', 'Shy')], ['mad', tl(lang, '生氣', '怒る', 'Cross')],
-    ['surprised', tl(lang, '驚訝', 'びっくり', 'Surprised')], ['lookR', tl(lang, '看旁邊', 'よそ見', 'Glance')], ['talkWide', tl(lang, '張大嘴', '大口', 'Wide open')]]
+    ['surprised', tl(lang, '驚訝', 'びっくり', 'Surprised')], ['lookR', tl(lang, '看旁邊', 'よそ見', 'Glance')], ['talkWide', tl(lang, '張大嘴', '大きな口', 'Wide open')]]
   // (the pictures wanted: the cast in sight in the list first, one a figure and soon done, then this one's expressions)
   const sittings = [
     ...want.map((k): Sitting => { const x = ENTRIES.find((q) => q.key === k)!; return { id: castKey(k), e: x, gid: x.kind ? IDS.get(x.kind)?.[0] ?? 1 : 0, shots: [{ key: castKey(k), near: false }] } }),
@@ -621,7 +628,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   const cast = (label: string, list: Entry[]) => (
     <>
       <h4>{label}</h4>
-      {list.map((x) => <CastTile key={x.key} id={x.key} label={tl(lang, x.zh, x.ja, x.en)} on={x.key === e.key} pick={choose} seen={seen} />)}
+      {list.map((x) => <CastTile key={x.key} id={x.key} label={shortOf(x, lang)} full={tl(lang, x.zh, x.ja, x.en)} on={x.key === e.key} pick={choose} seen={seen} />)}
     </>
   )
   return createPortal(
@@ -636,7 +643,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
       <div className="char-view-body">
         <nav className="char-cast" aria-label={tl(lang, '選角色', 'キャラクターを選ぶ', 'Pick a character')}>
           {cast(tl(lang, '店裡', 'お店', 'Shop'), ENTRIES.filter((x) => x.group !== 'guest'))}
-          {cast(tl(lang, '客人', 'お客', 'Guests'), ENTRIES.filter((x) => x.group === 'guest'))}
+          {cast(tl(lang, '客人', 'お客様', 'Guests'), ENTRIES.filter((x) => x.group === 'guest'))}
         </nav>
         <div className="char-view-main">
           <div className="char-view-stage">
@@ -681,8 +688,8 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
             </div>
           </div>
           <div className="char-who">
-            <FitLine className="char-who-name" min={12}>{name}</FitLine>
-            <button type="button" className={`char-btn${editing ? ' is-on' : ''}`} aria-pressed={editing} onClick={() => { setEditing((v) => !v); if (!editing) { setSpin(false); home.current?.() } }}>{tl(lang, '編輯動作', '動きを編集', 'Edit motion')}</button>
+            <FitLine className="char-who-name" min={10}>{shortOf(e, lang)}</FitLine>
+            <button type="button" className={`char-btn${editing ? ' is-on' : ''}`} aria-pressed={editing} onClick={() => { setEditing((v) => !v); if (!editing) { setSpin(false); home.current?.() } }}>{tl(lang, '編輯動作', '動き編集', 'Motion')}</button>
             {e.kind && (
               <button type="button" className="char-btn" title={tl(lang, `編號 ${gid}`, `番号 ${gid}`, `No. ${gid}`)} onClick={() => setPick((p) => ({ ...p, n: p.n + 1 }))}>
                 {tl(lang, '換一位', '別の人', 'Another')}<i>{(pick.n % ids.length) + 1}/{ids.length}</i>
@@ -692,7 +699,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
           <dl className="char-cost">
             <div><dt>{tl(lang, '三角面', '三角形', 'Triangles')}</dt><dd>{stats.tris.toLocaleString()}</dd></div>
             <div><dt>{tl(lang, '描線', '輪郭線', 'Outline')}</dt><dd>{stats.ink.toLocaleString()}</dd></div>
-            <div><dt>{tl(lang, '繪製', '描画', 'Draws')}</dt><dd>{stats.draws}</dd></div>
+            <div><dt>{tl(lang, '繪製', '描画回数', 'Draw calls')}</dt><dd>{stats.draws}</dd></div>
           </dl>
           <section className="char-sec char-sec-face">
             <h4>{tl(lang, '表情', '表情', 'Expression')}<span>{overFace ?? nowFace}</span></h4>
