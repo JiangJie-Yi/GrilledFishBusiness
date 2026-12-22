@@ -16,6 +16,7 @@ import { tl, type Lang } from '@/data/i18n'
 import type { Role } from '@/data/staff'
 import { FolkFigure } from '@/scene/people/FolkFigure'
 import type { Mood } from '@/scene/people/people'
+import { FaceOnly } from '@/scene/people/moodPose'
 import { StaffFigure } from '@/scene/people/StaffFigure'
 import { BossModel } from '@/shops/grill/staff/Boss'
 import { ShadeView, WireView } from './Movable'
@@ -492,11 +493,11 @@ function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: 
   })
   const { e, gid } = who
   return (
-    <group ref={root}>
+    <FaceOnly.Provider value><group ref={root}>
       {e.group === 'boss' && <BossModel face={shot.face ?? 'idle'} waistFan />}
       {e.group === 'staff' && <StaffFigure id={`viewer-pic-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={false} face={shot.face ?? 'idle'} />}
       {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={false} mood={shot.mood ?? null} ground />}
-    </group>
+    </group></FaceOnly.Provider>
   )
 }
 

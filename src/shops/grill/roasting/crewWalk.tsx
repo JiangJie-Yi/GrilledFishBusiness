@@ -19,7 +19,7 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
-import { TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
+import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { CHAIR_ON, chairHop, chairOffYaw, chairOn, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
 import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, QUIET_TILL, STOOL_HANDS, stoolBusy, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
@@ -839,6 +839,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
             // each 28 cm in a frame, tests/e2e/_tray1382.mjs)
             if (chair) atTill(o, true, prepHands, tick(dt)); else atStool(o, true, tick(dt))
             o.userData.tight = chair && drawerNear()
+            // (item 1827: and whether the other seat's sat in: what they act out keeps their head off the next one's)
+            o.userData.beside = chair ? stoolIn() : cashierIn()
           }
           return
         }

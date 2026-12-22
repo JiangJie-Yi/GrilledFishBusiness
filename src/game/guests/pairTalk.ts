@@ -68,9 +68,10 @@ export function pairReply(c: PairChat, nowMs: number, free: boolean): 'say' | 'w
  * child nearly always, others about half the time, each the same way every time (by their id) */
 export const ITADAKI = { kid: 0.85, grown: 0.5 } as const
 export const saysItadaki = (id: number, kid: boolean) => ((Math.imul(id + 7, 2654435761) >>> 0) % 1000) / 1000 < (kid ? ITADAKI.kid : ITADAKI.grown)
-/** how long the hands are together (ms), from GuestBar3D's `gassho` (put a beat after the food's come, its hop first): item 1529's action */
+/** how long the hands are together (ms), from GuestBar3D's `gassho` (put a beat after the food's come, their cheer at it first): item 1529's
+ * action. (item 1827: a second, from 0.6: up with their arms, down, and once more, before the hands go together) */
 export const GASSHO_MS = MOTIONS.gassho.ms
-export const GASSHO_LEAD = 600
+export const GASSHO_LEAD = 1000
 /** the word said as their hands meet (ms after GASSHO_LEAD), not before them */
 export const GASSHO_SAY = 300
 /** hands still full this long after their food came (a drink, their phone, a book going away): none */

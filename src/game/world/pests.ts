@@ -4,6 +4,7 @@
  * what a working evening always has (GRIME_OK) it draws cockroaches, then rats, the more and the longer it stays so (pestStep's pressure,
  * pestsOf); cleaned up, the pressure falls and they go. A customer who sees one minds it (game/guests/reputation's 'pest').
  */
+import { keep } from '@/game/system/hotKeep'
 
 /** what's messy in the shop just now */
 export type Mess = {
@@ -45,6 +46,9 @@ export function pestsOf(p: number): { roaches: number; rats: number } {
 }
 /** how near a running pest has to come to a customer to be seen by them (the bar's units) */
 export const SEEN_WITHIN = 2.2
+/** (item 1827) when each customer who's seen one saw it (performance.now(), by their id): their figure's in a flurry over it (scene/people/
+ * FolkFigure; GuestBar3D writes it, with what they say) */
+export const PEST_SEEN = keep(import.meta.hot, 'PEST_SEEN', new Map<number, number>())
 /** (item 1408) a running cockroach's six legs go three and three (`three`: 0 its left front, right middle and left back; 1 the others), one
  * three swung forward off the floor while the other, down, pushes back: how far forward a leg is (-1 right back, 1 right forward) and how
  * far up off the floor (0 on it, 1 at its highest), `phase` into its stride (radians) */

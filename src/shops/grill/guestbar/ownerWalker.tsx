@@ -6,9 +6,11 @@ import { layActing, motionOf } from '@/scene/people/crewMotionStore'
 import { CARRY_L, CARRY_R, mopPose } from '@/scene/people/cleanTools'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
+import { BossModel, drawnCentre, eyeFold, layOwnerAct } from '@/shops/grill/staff/Boss'
+import { HELD_DIP, newRoom, type Room } from '@/scene/people/moodPose'
+import { TO_SIGHT } from '@/data/moodActs'
 import { actAt, stillActing, type Acting } from '@/game/staff/acting'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
-import { BossModel, drawnCentre, eyeFold } from '@/shops/grill/staff/Boss'
 import { atGates, doorLane, drawIn, firstGateLane } from '@/shops/grill/staff/ownerHands'
 import { alongWay, doorIn, firstGateIn, keptOn, suckStep } from '@/game/staff/firstGate'
 import { OWNER_OUT } from '@/shops/grill/bar'
@@ -475,6 +477,21 @@ function OwnerWalkerImpl() {
       }
       const p = ownerSweepPose(sweep)
       h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND.copy(h.upper ? p.upper : p.lower)))).sub(palm)
+    }
+    // (item 1827: what he feels acted out, out here too (BossModel has what: Boss's bossFeels), over how he's set just now; and how much of him what
+    // he's at leaves free for it, for the next frame: nothing of a tray, a broom, a job of the floor's is let go of for it)
+    {
+      const model = body.current?.children[0]
+      if (model) {
+        const r = (model.userData.actRoom ??= newRoom()) as Room, full = job || !!acts || !!tray.current?.visible || holdK > 0 || holdKL > 0 || atK > 0 || carryK > 0
+        r.head = stooped ? 0.5 : 1
+        r.dip = full ? HELD_DIP : 1
+        r.body = stooped || onSteps > 0 ? 0 : full || sqTo > 0 ? 0.35 : k > 0.3 ? 0.7 : 1
+        r.up = r.body < 0.7 ? 0 : r.body
+        r.spin = r.body === 1 ? TO_SIGHT.stand : 0
+        r.r = r.l = full || stooped || onSteps > 0 || sqTo > 0 ? 0 : 1
+        layOwnerAct(model)
+      }
     }
     // (item 1832: the acting over it all, as on the crew's figures (StaffFigure): made afresh each frame, so it never adds up)
     const acted = acts && body.current?.children[0]
