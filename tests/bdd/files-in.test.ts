@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createElement, Suspense, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { createElement, Fragment, Suspense, use, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot, extend, useLoader } from '@react-three/fiber'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
@@ -51,6 +51,22 @@ feature('店裡的東西等檔案到齊，一次做好（第 1833 項，店主�
     when('最後一個也到了', async (w) => { w.come(`models/${SHOP[4]}.glb`); await settle() })
     then('整間店一起出現', (w) => { expect(w.there()).toEqual(SHOP.map((n) => `models/${n}.glb`)) })
     and('每件只做了一次', (w) => { expect(w.made).toEqual(Object.fromEntries(SHOP.map((n) => [n, 1]))) })
+  })
+
+  scenario('店才開始等一下子，最後一個檔案就到了', ({ given, when, then, and }) => {
+    given('一間店，模型只差一個；頁面先等了別的東西，輪到店的時候才開始等', async (w) => {
+      line(w)
+      w.said = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { FilesIn } = await import('@/scene/render/FilesIn'), other = new Promise<void>((r) => { w.otherCame = r })
+      const First = () => { use(other); if (w.last) setTimeout(w.last, 10); w.last = null; return null }
+      shop(w, (children) => createElement(Fragment, null, createElement(First), createElement(FilesIn, null, children)))
+      for (const n of SHOP.slice(0, 4)) w.come(`models/${n}.glb`)
+      w.last = () => w.come(`models/${SHOP[4]}.glb`)
+      await w.show()
+    })
+    when('輪到店；它開始等十毫秒後，最後一個模型到了', async (w) => { w.otherCame(); await vi.waitFor(() => { if (!w.there().length) throw new Error('not up yet') }, { timeout: 5000, interval: 20 }) })
+    then('整間店一起出現，每件只做一次', (w) => { expect(w.there()).toEqual(SHOP.map((n) => `models/${n}.glb`)); expect(w.made).toEqual(Object.fromEntries(SHOP.map((n) => [n, 1]))) })
+    and('React 沒有警告：等過的那一塊，接著做的時候也再叫了一次 use()', (w) => { expect(w.said.mock.calls.map((c: unknown[]) => String((c[0] as Error)?.message ?? c[0]).slice(0, 100))).toEqual([]) })
   })
 
   scenario('沒有這道等待的話（原本的樣子）', ({ given, when, then }) => {

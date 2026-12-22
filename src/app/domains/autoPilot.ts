@@ -8,6 +8,7 @@ import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY } from '@/app/timing'
 import { staysOn } from '@/game/guests/lastOrders'
+import { nightOver, seenNow } from '@/game/service/closing'
 import { DISHES } from '@/data/menu'
 import { talkersOf, delayOf, lineOf } from '@/game/staff/commute'
 import { minutesNow, getClock } from '@/ui/kit/clockStore'
@@ -24,7 +25,7 @@ import { type Lodger, tonightWith, afterTogether, TOGETHER_BOND } from '@/game/s
 import { NIGHT_WITH, payIn, TILL_CASH } from '@/shops/grill/bar'
 import { personName } from '@/data/people'
 import { type AfterId, nightBond } from '@/game/staff/afterWork'
-import { AUTO_SHIFT, shutDay, type Shift, arrange, perShift } from '@/game/staff/shifts'
+import { AUTO_SHIFT, autoFrom, shutDay, type Shift, arrange, perShift } from '@/game/staff/shifts'
 import { AFTER_NIGHT } from '@/data/afterLines'
 import { tabTotal, paysByCard, tenderOf, takeTakings, autoSweep } from '@/game/money/till'
 import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
@@ -141,7 +142,9 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       // (item 1837: nor on a takeaway taken and not in its customer's hands yet: made and handed over first, or, out of time, sorry said and its money
       // given back (Roasting). Only those left, the few it takes stay for them (game/guests/lastOrders' staysOn, lastCrew), the rest done for the night
       // and off home (shopSim), the shop shut once the last's been handed over and is out of the door)
-      const stay = staysOn({ eating, diners: SHOP.inRoom - SHOP.callers, callers: SHOP.callers, toGo: SHOP.owed + SHOP.toFetch, late })
+      // (item 1842: with the shop on the screen, nobody off home till the last of them's out of the door, however late; those hours for a window that's put away)
+      const seen = seenNow(performance.now(), SHOP.drawnAt)
+      const stay = staysOn({ eating, diners: SHOP.inRoom - SHOP.callers, callers: SHOP.callers, toGo: SHOP.owed + SHOP.toFetch, late, seen })
       if (stay === 'few') SHOP.few = true
       if (stay !== 'none') return
       window.clearInterval(wait)
@@ -171,20 +174,28 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // (shut once everyone's out of the door or up the stair (each walks off at their own moment: game/commute), at the latest after 40 s)
     // (item 1833: the game standing still meanwhile, they aren't walking: not counted (the window made as small as a phone's for that long as they went, the
     // shop shut with them gone mid-walk))
-    const walked = gameWatch()
-    let setOff = gameMinutes()
+    // (item 1842: with the shop on the screen, once the last of them's out of sight, and any customer still in: `bare`, how long nobody has been; the latest
+    // below only for a window that's put away, from when it was (game/service/closing's nightOver). By the clock alone the day's sheet came up over one of the
+    // floor still sweeping every night, and on a busy one at x3 over three customers in the till's line)
+    const bare = gameWatch(), away = gameWatch()
+    let setOff = gameMinutes(), awayFrom = setOff
     const poll = window.setInterval(() => {
+      const nowM = gameMinutes(), seen = seenNow(performance.now(), SHOP.drawnAt)
+      if (SHOP.walking.size > 0 || (seen && SHOP.inRoom > 0)) bare.again()
       // (item 1300: one of them at a drink of their own before they go (GuestBar3D's sipStart, half a minute and more): the cut-offs below
       // counted from when they're done, the walk home after it not cut short (they vanished on the way, the shop shut behind them))
-      if (performance.now() - (SHOP.sipAt ?? -1e9) < 1000) { walked.again(); setOff = gameMinutes() }
-      const gone = walked.gone()
+      const busy = performance.now() - (SHOP.sipAt ?? -1e9) < 1000
+      if (busy || SHOP.inRoom > 0) setOff = nowM
+      if (busy || seen) { away.again(); awayFrom = nowM }
       // (the latest by the wall's clock, 40 s from when they set off, or 45 of the game's minutes after it (item 339: it was the hour
       // customers are seen out at, so when the last were seen out at it the shop shut a moment later, whoever was still on their way out:
       // those going up the stair gone mid-walk, never reaching it). Item 838: from when they set off, not from that hour: those still
       // paying are waited for now (CLOSE_LAST), so they can set off 20 minutes after it, and tired (walking at half) they took 22 of the
       // 25 left, the shop shutting at 05:40 against a cut-off of 05:45)
-      if ((gone > 1500 && SHOP.walking.size === 0) || gone > 40000 || gameMinutes() - setOff >= 45) {
+      if (nightOver({ bare: bare.gone(), seen, since: nowM - setOff, away: away.gone(), awayMin: nowM - awayFrom, late: nowM - closingAt.current })) {
         window.clearInterval(poll)
+        // (item 1842: with the shop on the screen there's never anyone left by then: who, if there is)
+        if (import.meta.env.DEV && seen && (SHOP.walking.size > 0 || SHOP.inRoom > 0)) console.warn(`[closing] shut with ${SHOP.inRoom} customers in, and of the staff: ${[...SHOP.walking].join(', ') || 'none'}`)
         // (item 1040, the Tester window's 895: not leaving from this moment for those who walk them out (GuestBar3D's servers), not from the
         // effect's after the redraw: in the frame or two between, a server just done and idle was sent out again and put back among those
         // walking, the trip dropped as it went false and never taken off: the next night's close waited its 40 s or 45 minutes for him)
@@ -522,10 +533,10 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       say(T.autoOpen(autoK(), who))
       // (item 1469: and the day's shifts, where there's a counter or a stock keeper on it (game/staff/shifts' autoWants): the till empty till
       // 17:30 isn't someone not come in)
-      // (item 1549: the counter's the cashier's and the manager's, in together)
+      // (item 1549: the counter's the cashier's and the manager's, in together; item 1842: the cashier's first, the manager in later, to the shop's shutting)
       const today = staffOf(d.id), on = (role: string) => (today.some((w) => w.role === role) ? hhmm(AUTO_SHIFT[role]) : null)
-      const till = on('cashier') ?? on('manager'), keep = on('stock')
-      if (till || keep) say(T.autoShifts(till, keep, who, !!mgr))
+      const till = on('cashier') ?? on('manager'), keep = on('stock'), late = on('manager') && on('cashier') ? hhmm(autoFrom('manager', true)!) : null
+      if (till || keep) say(T.autoShifts(till, keep, who, !!mgr, late))
     }
   }
   useEffect(() => {

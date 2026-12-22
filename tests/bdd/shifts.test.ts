@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { AUTO_SHIFT, SHIFT_LEN, arrange, autoWants, crewOf, onShift, openDay, recoverShare, shutDay, type Rota } from '@/game/staff/shifts'
+import { AUTO_SHIFT, MANAGER_LATE, SHIFT_LEN, arrange, autoFrom, autoWants, crewOf, onShift, openDay, recoverShare, shutDay, type Rota } from '@/game/staff/shifts'
 
 feature('排班：兩批員工交替輪班', () => {
   scenario('A、B 兩班一天一天輪流', ({ then, and }) => {
@@ -54,5 +54,31 @@ feature('排班：兩批員工交替輪班', () => {
     })
     and(`過了午夜還沒來的收銀也照樣要來（深夜開店時）`, () => { expect(autoWants('cashier', 60, undefined, 2 * day + 60)).toBe(true) })
     and(`沒有人做超過 ${SHIFT_LEN / 60} 小時（不會有加班費）`, () => { expect(SHIFT_LEN).toBe(8 * 60) })
+  })
+
+  // (item 1842: with the cashier and the manager both off home at 01:30, nobody was at the till as the shop closed)
+  scenario('當天收銀與掌櫃都在時，掌櫃晚一點來，做到關店（第 1842 項）', ({ given, then, and, but }) => {
+    const day = 1440, seven = day + 21 * 60
+    given('第 1 天有掌櫃也有收銀', () => { expect([autoFrom('cashier', true), autoFrom('manager', true)]).toEqual([17 * 60 + 30, MANAGER_LATE]) })
+    then('掌櫃 21:00 才來', () => {
+      expect(autoWants('manager', 17 * 60 + 30, undefined, day + 17 * 60 + 30, true)).toBe(false)
+      expect(autoWants('manager', 21 * 60, undefined, seven, true)).toBe(true)
+    })
+    and('一樣做八小時，到 05:00，關店的時候他在', () => {
+      expect(autoWants('manager', 4 * 60 + 30, seven, 2 * day + 4 * 60 + 30, true)).toBe(true)
+      expect(autoWants('manager', 5 * 60, seven, 2 * day + 5 * 60, true)).toBe(false)
+    })
+    and('打烊了還有客人沒付錢，他留到最後一位走出門', () => { expect(autoWants('manager', 5 * 60 + 20, seven, 2 * day + 5 * 60 + 20, true, true)).toBe(true) })
+    but('收銀、倉儲照自己的時間下班', () => {
+      expect(autoWants('cashier', 2 * 60, day + 17 * 60 + 30, 2 * day + 2 * 60, true, true)).toBe(false)
+      expect(autoWants('stock', 5 * 60, day + 19 * 60 + 30, 2 * day + 5 * 60, true, true)).toBe(false)
+    })
+    but('只有其中一位的店照舊 17:30 來；提早打烊時，他（她）也留到客人付完', () => {
+      for (const role of ['cashier', 'manager']) {
+        expect(autoFrom(role)).toBe(17 * 60 + 30)
+        expect(autoWants(role, 17 * 60 + 30, undefined, day + 17 * 60 + 30)).toBe(true)
+        expect(autoWants(role, 2 * 60, day + 17 * 60 + 30, 2 * day + 2 * 60, false, true)).toBe(true)
+      }
+    })
   })
 })

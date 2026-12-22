@@ -15,7 +15,7 @@ import { STAIR_GAIT } from '@/game/staff/stairWay'
 import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/chefFlow'
 import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE } from '@/game/kitchen/freezerTake'
 import { cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
-import { getClock, minutesNow } from '@/ui/kit/clockStore'
+import { minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
@@ -97,8 +97,6 @@ function swapTo(o: THREE.Object3D, at: Hands | undefined, dt: number) {
   s.was.right.copy(to.right)
   return to
 }
-/** (item 1024) how long the cashier stays on at the till for those still to pay after the others set off home (the game's minutes) */
-const TILL_STAY = 25
 /** (item 1396, the owner's 「下班後客人的手還惦念不忘」 (the cashier's)) her hands at the till's things only while she's sat at it
  * (game/staff/tillHands), from what she's at there: the bag's handles, the drawer and the change tray, the till as she gets it ready. They
  * were set as she sat and never unset: the night's leaving begun as she was giving change, her hands stayed held over the till as she got
@@ -544,7 +542,6 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
   }
   const gone = useRef(0)
   /** (item 1024) when the others set off home (the game's minutes), the cashier staying on at the till for those still to pay */
-  const stayFrom = useRef<number | null>(null)
   const path = useRef<{ way: THREE.Vector3[]; len: number } | null>(null)
   const scene = useThree((s) => s.scene)
   const mark = useRef<THREE.Object3D | null>(null)
@@ -682,7 +679,6 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if (fetcher && SHOP.open && !SHOP.leaving && (off || !arrived.current)) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id }
     if (!SHOP.leaving && !(off && offNow())) {
       gone.current = 0
-      stayFrom.current = null
       path.current = null
       // (off fetching plates for the plating place: GuestBar3D walks them meanwhile; or out carrying for the floor, item 845)
       o.visible = PLATER_OUT.id !== id && HELPER_OUT.id !== id
@@ -869,13 +865,12 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if ((PLATER_OUT.id === id || HELPER_OUT.id === id) && !commute.current) { o.visible = false; SHOP.walking.add(id); return }
     // (item 1024, the Tester window's 878: the staff set off 50 minutes past closing at the latest, the cashier with them, and two nights of
     // three a customer kept on for their food (item 1008) was still in the till's queue, rung up by someone else six minutes on. The cashier
-    // stays sat at the till while anyone's still in the room (paying, or still to: SHOP.inRoom), at most TILL_STAY of the game's minutes
-    // after the others set off, the till working as ever; the shop shut once they're out (SHOP.walking))
+    // stays sat at the till while anyone's still in the room (paying, or still to: SHOP.inRoom), the till working as ever; the shop shut once
+    // they're out (SHOP.walking). Item 1842: however long that is (25 of the game's minutes at most, before: on a busy night there were three
+    // in its line then): the others only set off with the last of them out of the door now, but for a window put away meanwhile)
     if (SHOP.leaving && seat === 'cashier-seat' && seatAt.current && !commute.current && sat.current >= 1) {
-      const c = getClock(), nowM = c.day * 1440 + c.minute
-      if (stayFrom.current === null) stayFrom.current = nowM
       // (item 1409: nor till the second's up off the stool: the chair's way out is behind it, no wider than one)
-      if ((SHOP.inRoom > 0 && nowM - stayFrom.current < TILL_STAY) || stoolIn() || stoolBusy()) {
+      if (SHOP.inRoom > 0 || stoolIn() || stoolBusy()) {
         TAKEOUT_STAND.cashierAt = performance.now()
         // (item 1396: her hands at what she's at there as ever, a bag or someone's change; not left where they were as the others set off)
         atTill(o, true, false, tick(dt))

@@ -1,7 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { END_HOLD, talkTurn, busyUntil, WORD_LATE } from '@/game/money/payTalk'
+import { END_HOLD, paySaid, sayBy, talkTurn, busyUntil, WORD_LATE, type PayLine } from '@/game/money/payTalk'
 import { ECHO_BEAT, echoAfter } from '@/game/world/speechPace'
+import { SEE_OFF_SHORT } from '@/data/talkLines'
+import { textOf } from '@/game/guests/talkPick'
 
 /** a line of a payment: its moment (`at`), the still moment it may hold the paying at (`holdAt`), what's said and how quickly */
 type Line = { at: number; holdAt: number; text: string; pace?: number }
@@ -93,5 +95,55 @@ feature('收銀員不會被自己的其他話打斷，也不會蓋過付錢的�
   })
   scenario('等太久的話就不說了', ({ then }) => {
     then('超過原本時間 3 秒以上的不說', () => { expect(WORD_LATE).toBe(3000) })
+  })
+})
+
+// (item 1842: at closing, one payment held for its seven lines after another, those in the line behind still in it as the shop was shut on them)
+feature('後面有人等著付錢時少說話（第 1842 項）', () => {
+  const NAMES: PayLine[] = ['ask', 'answer', 'total', 'given', 'change', 'thanks', 'seeOff']
+  // (the cashier's word as they go the longest of the short ones)
+  const short = SEE_OFF_SHORT.zh.map(textOf).sort((a, b) => echoAfter(b) - echoAfter(a))[0], PAY_IN = CASH[3].at
+  const lines = CASH.map((l, i) => ({ ...l, name: NAMES[i] }))
+  /** a payment run through frame by frame, the last customer's lines all heard by `heardBy` (ms); `brief` from `from` of its own time on */
+  function pay(perU: number, { from = -1, heardBy = 0, dt = 1 / 60 }: { from?: number; heardBy?: number; dt?: number } = {}) {
+    let u = 0, t = 0, free = heardBy, i = 0, held = 0, asked = false
+    const said: { name: PayLine; ms: number; u: number; end: number }[] = []
+    while (u < END && t < 60) {
+      const brief = from >= 0 && u >= from, l = lines[i]
+      if (l && !paySaid(l.name, brief, asked)) { i++; continue }
+      const turn = l ? talkTurn(u, l.at, sayBy(l.name, Math.min(l.holdAt, END - END_HOLD), PAY_IN, brief), free, t * 1000, brief) : 'early'
+      if (turn === 'say') { free = t * 1000 + echoAfter(brief && l.name === 'seeOff' ? short : l.text, l.pace ?? 1); said.push({ name: l.name, ms: t * 1000, u, end: free }); if (l.name === 'ask') asked = true; i++ }
+      else if (turn === 'drop') { i++; continue }
+      else if (turn === 'hold') { held++; t += dt; continue }
+      u += dt / perU
+      t += dt
+    }
+    return { said, held, ms: t * 1000 }
+  }
+  // (the three speeds of the shop, at the pace those past closing pay)
+  for (const [speed, perU, both] of [['平常的速度', 2.8, true], ['兩倍速', 1.4, true], ['三倍速', 0.94, false]] as const) {
+    scenario(`關店時後面排著人，${speed}`, ({ given, when, then, and }) => {
+      let r: ReturnType<typeof pay>
+      given('一位客人在付錢，後面還有人在等', () => {})
+      when('一格一格付完這筆帳', () => { r = pay(perU, { from: 0 }) })
+      then(both ? '只說總額和謝謝光臨' : '說了總額就輪到下一位：一筆帳還沒有一句話久', () => { expect(r.said.map((s) => s.name)).toEqual(both ? ['total', 'seeOff'] : ['total']) })
+      and('付款一格都沒有停下來等話說完，跟手上的動作一樣久', () => { expect(r.held).toBe(0); expect(r.ms).toBeLessThan(END * perU * 1000 + 40) })
+      and('沒有兩句疊在一起', () => { for (let i = 1; i < r.said.length; i++) expect(r.said[i].ms).toBeGreaterThanOrEqual(r.said[i - 1].end - 17) })
+    })
+  }
+  scenario('上一位的「謝謝光臨」還沒說完，下一位就開始付', ({ given, then, and, but }) => {
+    let r: ReturnType<typeof pay>
+    given('上一句還要 0.8 秒才說完', () => { r = pay(1.4, { from: 0, heardBy: 800 }) })
+    then('這一位的總額等它說完才說，不蓋過去', () => { expect(r.said[0].name).toBe('total'); expect(r.said[0].ms).toBeGreaterThanOrEqual(800 - 17) })
+    and('付款照樣沒有停', () => { expect(r.held).toBe(0) })
+    but('等到錢都收下了還沒輪到，總額就不說了', () => { expect(pay(0.94, { from: 0, heardBy: 5000 }).said.map((s) => s.name)).toEqual([]) })
+  })
+  scenario('問了載具才有人來排隊：回答照說，其他的省下來', ({ given, then }) => {
+    let r: ReturnType<typeof pay>
+    given('問了「要存載具嗎」以後，後面來了一位', () => { r = pay(5.6, { from: 0.05 }) })
+    then('客人回答、總額、謝謝光臨', () => { expect(r.said.map((s) => s.name)).toEqual(['ask', 'answer', 'total', 'seeOff']) })
+  })
+  scenario('後面沒有人等，照舊七句', ({ then }) => {
+    then('七句都說', () => { expect(pay(2.8).said.map((s) => s.name)).toEqual(NAMES) })
   })
 })
