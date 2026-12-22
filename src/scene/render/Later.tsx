@@ -8,16 +8,27 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
  * Item 800: a stage comes in once the stages before it are in and the browser is idle, after the least wait here; it was 0.6, 1.5 and 2.6 s
  * from when it was mounted whatever was left to do, waits the veil sat through with the main thread idle (in development the stages
  * mounted at 13.2 s and the last was in at 15.3 s).
+ * Item 1833: that's for a stage mounted with the shop there to be seen. While it's first coming in, under the loading veil, a stage comes in the
+ * frame after those before it are, with no wait at all: there's no idle moment to be had while the shop's pictures go up in every frame, and
+ * nobody to see a frame held up. (Its least wait, the look every tenth of a second at whether it's its turn, the idle moment, a second and a half
+ * on at the latest: each of the three went behind one of the loading's long frames, for each stage. Two seconds from the shop's first part to
+ * its last, of which making them took a third of one.)
  */
 const DELAY = [0, 100, 150, 200]
-/** the most a stage waits for an idle moment once it's its turn (item 1833: 1.5 s, and with the shop's pictures going up in every frame there
- * was none: three stages, a second and a half each, 4.5 s of the load the page had everything it needed to go on with) */
-const IDLE_MS = 50
 /** `f` in the browser's next idle moment, IDLE_MS on at the latest */
-export function soon(f: () => void) {
+const IDLE_MS = 1500
+function soon(f: () => void) {
   const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback
   if (idle) idle(f, { timeout: IDLE_MS })
   else f()
+}
+/** `f` after the scene's next frame (its loop's was asked for before this one is), or FRAME_MS on: a page in the background draws none */
+const FRAME_MS = 100
+function afterFrame(f: () => void) {
+  const off = () => { cancelAnimationFrame(r); clearTimeout(t) }
+  const go = () => { off(); f() }
+  const r = requestAnimationFrame(go), t = setTimeout(go, FRAME_MS)
+  return off
 }
 /** a stage before `stage` still to come in (its mark in pending, `later-k`) */
 const earlierPending = (stage: number) => [...pending].some((s) => {
@@ -29,6 +40,8 @@ const earlierPending = (stage: number) => [...pending].some((s) => {
 const ask = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null
 export const NO_SCENE = ask?.get('scene') === '0'
 const LAST_STAGE = ask?.has('stage') ? Number(ask.get('stage')) : 3
+/** (item 1833) all of the shop to come, nothing of it left out so */
+export const WHOLE_SHOP = !NO_SCENE && LAST_STAGE === 3
 /** the stages mounted but not yet in (still waiting their turn, or their models still loading), and anything else the veil should wait
  * for (holdVeil: a piece not yet measured and shown) */
 const pending = new Set<symbol>()
@@ -36,11 +49,48 @@ const pending = new Set<symbol>()
 let seen = false
 /** the last stage in: the whole of the shop's tree with it (Later's children are mounted once those before them are) */
 let whole = false
+/** the stages whose turn it isn't yet, told as one is in (or gone) */
+const turn = new Set<() => void>()
+const next = () => { for (const f of [...turn]) { turn.delete(f); f() } }
+/** a stage's in: the one whose mark is `id`, the `stage`th */
+export function stageIn(id: symbol, stage: number) {
+  pending.delete(id)
+  if (stage === LAST_STAGE) whole = true
+  next()
+}
+/** `on` once it's `stage`'s turn; what it gives back calls it off */
+export function stageTurn(stage: number, on: () => void): () => void {
+  let off = () => {}
+  if (whole) {
+    // (the shop's been in: gently, whoever's looking at it)
+    let gone = false
+    const go = () => {
+      if (gone) return
+      if (earlierPending(stage)) { off = afterFrame(go); return }
+      soon(() => { if (!gone) on() })
+    }
+    const t = setTimeout(go, DELAY[stage])
+    return () => { gone = true; clearTimeout(t); off() }
+  }
+  const go = () => {
+    if (!earlierPending(stage)) { off = afterFrame(on); return }
+    turn.add(go)
+    off = () => { turn.delete(go) }
+  }
+  go()
+  return () => off()
+}
 /** how many stages (and held things) are still to come in */
 export const laterPending = () => pending.size
 export const laterSeen = () => seen
 /** (item 1833) whether the last of the stages is in, drawn yet or not */
 export const lastStageIn = () => whole
+/**
+ * (item 1833) whether the whole of the shop is there to be got ready to be drawn (scene/render/Prewarm): the last of its stages in and its pieces
+ * measured (one that isn't yet isn't shown, nor a lamp in it, and every program's made for so many lamps). Not waited for: the staff's figures
+ * seen to, the metal's picture, which go on meanwhile. Some stages left out by the address (`?stage=`): nothing held but the one asking
+ */
+export const shopIn = () => (whole ? ![...pending].some((s) => s.description?.startsWith('piece ')) : seen && pending.size <= 1)
 /** how many draws the last frame took (the scene's DrawnProbe tells it): a shop that's in takes hundreds; one that's still suspended, a
  * handful. The veil waits for the shop to be drawn as well as loaded (the owner saw it lift on an empty room) */
 let lastDrawn = 0
@@ -65,23 +115,13 @@ function LaterStage({ stage, children }: { stage: 1 | 2 | 3; children: ReactNode
     const me = id.current
     seen = true
     pending.add(me)
-    return () => { pending.delete(me) }
+    return () => { pending.delete(me); next() }
   }, [])
-  useEffect(() => {
-    let t = 0, gone = false
-    const go = () => {
-      if (gone) return
-      // (the stages before it first: looked at again a frame on (a tenth of a second before item 1833, half of it on average for nothing))
-      if (earlierPending(stage)) { t = window.setTimeout(go, 16); return }
-      soon(() => { if (!gone) setOn(true) })
-    }
-    t = window.setTimeout(go, DELAY[stage])
-    return () => { gone = true; window.clearTimeout(t) }
-  }, [stage])
+  useEffect(() => stageTurn(stage, () => setOn(true)), [stage])
   // (its last child mounts only once everything before it in the same Suspense has: then the stage is in)
   return on ? <Suspense fallback={null}>{children}<StageIn id={id.current} stage={stage} /></Suspense> : null
 }
 function StageIn({ id, stage }: { id: symbol; stage: number }) {
-  useEffect(() => { pending.delete(id); if (stage === LAST_STAGE) whole = true }, [id, stage])
+  useEffect(() => stageIn(id, stage), [id, stage])
   return null
 }

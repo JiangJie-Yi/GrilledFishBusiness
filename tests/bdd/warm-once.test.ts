@@ -21,7 +21,7 @@ feature('之後才用得到的著色程式，載入時先各畫一次（第 1833
       for (const f of w.next.splice(0)) f()
       await Promise.resolve()
     }
-    w.warm = () => { w.done = false; void w.how(w.scene, w.once).then(() => { w.done = true }) }
+    w.warm = (figures: THREE.Object3D[] = []) => { w.done = false; void w.how(w.scene, w.once, figures).then(() => { w.done = true }) }
     w.how = (await import('@/scene/render/Prewarm')).warmShadows
   }
 
@@ -32,6 +32,18 @@ feature('之後才用得到的著色程式，載入時先各畫一次（第 1833
     when('畫到暖完', async (w) => { for (let i = 0; i < 20 && !w.done; i++) await w.frame() })
     then('兩件都畫過，影子的圖也至少輪過一整輪（三格）', (w) => { expect(w.done).toBe(true); expect(Math.min(...w.seen)).toBeGreaterThanOrEqual(3); expect(Math.max(...w.seen)).toBeLessThan(8) })
     and('樣品收走了，人也恢復原來的樣子', (w) => { expect(w.scene.children).toEqual([w.folk]); expect(w.folk.castShadow).toBe(false); expect(w.folk.frustumCulled).toBe(true) })
+  })
+
+  scenario('只為了先畫幾格而站在店裡的店員，等著色程式編好時已經收走了', ({ given, when, then, and }) => {
+    given('請編的時候店裡有客人和一個店員；店員後來被收走', async (w) => {
+      await shop(w)
+      w.staff = new THREE.Group(); w.body = new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial()); w.staff.add(w.body)
+    })
+    when('開始暖', (w) => w.warm([w.folk, w.body]))
+    then('店員站回來畫，也畫進影子裡；客人原地不動', (w) => { expect(w.scene.children).toContain(w.staff); expect(w.body.castShadow).toBe(true); expect(w.folk.parent).toBe(w.scene) })
+    when('畫到暖完', async (w) => { for (let i = 0; i < 20 && !w.done; i++) await w.frame() })
+    then('又收走了', (w) => { expect(w.done).toBe(true); expect(w.scene.children).toEqual([w.folk]) })
+    and('恢復原來的樣子', (w) => { expect(w.body.castShadow).toBe(false) })
   })
 
   scenario('這幾格剛好在等晚到的圖、沒有畫，就多等幾格；一直沒畫也不會卡住載入幕', ({ given, when, then, and }) => {

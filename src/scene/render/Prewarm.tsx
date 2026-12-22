@@ -11,7 +11,7 @@ import { togetherTemplates } from './drawTogether'
 import { QUALITY } from './quality'
 import type * as THREE from 'three'
 import { hookRender } from '@/scene/kit/sceneHook'
-import { holdVeil, laterPending, laterSeen, lastStageIn, sceneDrawn } from './Later'
+import { holdVeil, shopIn, WHOLE_SHOP } from './Later'
 
 /**
  * Shader programs linked while the page loads, not the first time each thing is drawn. A dish's food (once it's ordered), the first
@@ -99,9 +99,14 @@ function keepPrograms(gl: THREE.WebGLRenderer) {
  * to be sent first (firstDraws), WARM_MOST in all, so the veil's never kept)
  * `once`: what's there only for its program, for things made later: in the scene for those frames, so that it's been drawn with (ANGLE makes a
  * program's part for what it's drawn with the first time it's drawn: made ready, the picture still stopped at the first thing drawn with it).
+ * `figures`: those bent by bones that were in the scene as the programs were asked for: one gone again since (StaffWarm's, there for forty frames
+ * to be drawn, and none were while the programs were made) stands in it for those frames too.
  */
 const WARM_FRAMES = 4, WARM_MOST = 120
-export function warmShadows(scene: THREE.Object3D, once: readonly THREE.Object3D[] = []): Promise<void> {
+export function warmShadows(scene: THREE.Object3D, once: readonly THREE.Object3D[] = [], figures: readonly THREE.Object3D[] = []): Promise<void> {
+  const back = new Set<THREE.Object3D>()
+  for (const f of figures) { let top = f; while (top.parent) top = top.parent; if (top !== scene) back.add(top) }
+  for (const o of back) scene.add(o)
   const was: [THREE.Object3D, boolean, boolean][] = []
   scene.traverseVisible((o) => {
     if (!(o as THREE.SkinnedMesh).isSkinnedMesh && !(o as THREE.InstancedMesh).isInstancedMesh) return
@@ -117,7 +122,7 @@ export function warmShadows(scene: THREE.Object3D, once: readonly THREE.Object3D
       if (drawn < WARM_FRAMES && ++n < WARM_MOST) { requestAnimationFrame(f); return }
       unhook()
       for (const [o, cast, culled] of was) { o.castShadow = cast; o.frustumCulled = culled }
-      for (const o of once) o.removeFromParent()
+      for (const o of [...once, ...back]) o.removeFromParent()
       done()
     }
     requestAnimationFrame(f)
@@ -150,7 +155,8 @@ function unmade(gl: THREE.WebGLRenderer, scene: THREE.Object3D, known: WeakSet<T
  * once both are there, with all of it. (It began as the shop's whole first picture had been drawn, which had waited for the pictures and
  * for the programs of what's in view, one after the other.) What's come in meanwhile has its programs made too, hidden or not, before the veil's
  * let go.
- * `state.making`: nothing's to be drawn just now, a round of programs being made (firstDraws' `busy`); `made`: the first round's are.
+ * `state.making`: nothing's to be drawn just now, a round of programs being made or the shop not all in yet (firstDraws' `busy`); `made`: the
+ * first round's are.
  */
 export async function warmAll(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, first: Pick<FirstDraws, 'waiting'>, state: { making: boolean }, made: () => void) {
   const known = new WeakSet<THREE.Material>()
@@ -159,6 +165,8 @@ export async function warmAll(gl: THREE.WebGLRenderer, scene: THREE.Scene, camer
   warmNow = (o) => { later.add(o); now(o) }
   // (what's painted only as it's first wanted painted meanwhile (paintAhead), and sent up where there's room for it to wait there)
   const send = QUALITY.tier === 'high' ? (t: THREE.Texture) => { capTexture(t); gl.initTexture(t) } : undefined
+  const figures: THREE.Object3D[] = []
+  scene.traverseVisible((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) figures.push(o) })
   for (let round = 0; round < ROUNDS; round++) {
     // (one more template for each kind of the pools the room's merge will draw its pieces from (scene/render/picturePool): their programs made
     // here with the rest, never with the shop open; one for each kind of what's drawn by itself, for all of a kind to go out together
@@ -178,7 +186,7 @@ export async function warmAll(gl: THREE.WebGLRenderer, scene: THREE.Scene, camer
     while (first.waiting(camera) && performance.now() - s0 < SENT_MOST) await new Promise<unknown>((r) => requestAnimationFrame(r))
     state.making = false
     // (and the shadows' programs for the skinned and the instanced, the lights all in)
-    await warmShadows(scene, once)
+    await warmShadows(scene, once, figures)
   }
 }
 
@@ -188,8 +196,9 @@ export const Prewarm = memo(function Prewarm() {
   const { gl, scene, camera } = useThree()
   useEffect(() => {
     const release = holdVeil('prewarm')
-    // (item 594: till the rest's made, a frame's programs compiled and pictures sent before it's drawn, not in it)
-    const state = { making: false }, first = paceFirstDraws(gl, scene, () => state.making)
+    // (item 594: till the rest's made, a frame's programs compiled and pictures sent before it's drawn, not in it; item 1833: and none drawn
+    // before the shop's all in, nobody to see it: its programs were asked for three times over, the first part's, then the next's)
+    const state = { making: WHOLE_SHOP }, first = paceFirstDraws(gl, scene, () => state.making)
     const unkeep = keepPrograms(gl)
     // (item 566: what's hidden a while let go of on the GPU, put back as it's drawn again)
     // (`?idle=0`: not, to measure against)
@@ -198,8 +207,7 @@ export const Prewarm = memo(function Prewarm() {
     let started = false
     let unupload = () => {}
     const tick = window.setInterval(() => {
-      // (everything else in: the last of the stages, nothing held but this; or, some stages left out by the address (`?stage=`), the rest drawn)
-      if (started || laterPending() > 1 || !(lastStageIn() || (laterSeen() && sceneDrawn()))) return
+      if (started || !shopIn()) return
       started = true
       window.clearInterval(tick)
       warmAll(gl, scene, camera, first, state, () => {
@@ -215,7 +223,7 @@ export const Prewarm = memo(function Prewarm() {
           for (const f of [...WARMED.waiting]) { try { f() } catch (e) { console.error('[prewarm] whenWarm', e) } }
           WARMED.waiting.clear()
         })
-    }, 50)
+    }, 16)
     return () => { window.clearInterval(tick); first.stop(); release(); warmNow = null; unkeep(); unidle(); unupload() }
   }, [gl, scene, camera])
   return null
