@@ -69,7 +69,10 @@ export const HoverTip = memo(function HoverTip({ hidden = false }: { hidden?: bo
       // past the edge (item 327: the next day's tag cut off by the window); 16 px: the tag's own offset from the pointer (.tool-tag's left))
       const tag = n.firstElementChild as HTMLElement | null
       const x = Math.min(pointer.current.x, window.innerWidth - EDGE - 16 - (tag?.offsetWidth ?? 0))
-      L.at = `translate(${x}px, ${pointer.current.y}px)`
+      // (item 1821: and by its top edge, under the pointer, as those over a small thing: the clock's stood off the top of the page all but its
+      // last line, the weather's name and how hard it's raining with it; `up`, how far over the pointer it stands (.tool-tag's top))
+      const up = -(tag?.offsetTop ?? 0), y = pointer.current.y - up < EDGE ? pointer.current.y + GAP * 2 + up : pointer.current.y
+      L.at = `translate(${x}px, ${y}px)`
       n.style.transform = L.at
     }
   }

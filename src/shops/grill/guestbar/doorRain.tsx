@@ -67,6 +67,10 @@ const LANDS = 560, LAND_S = 0.3, LAND_SPREAD = 0.034
  * comes over it */
 const SLANT = 0.85, GUST_MORE = 0.5, GUST_FALL = 0.35
 const STREAK_POOL = Math.ceil(STREAKS * (1 + GUST_MORE))
+/** (item 1821: up to a thousand and more copies on the move) the whole strip they fall over, this group's units, set as the streaks' and the
+ * splashes' own bounds for the camera to cull them by: always the same strip. (Left never culled, their copies' sphere was worked out afresh
+ * every frame as they moved: scene/render/materialNormalize's copiesSphere) */
+const STRIP = new THREE.Sphere(new THREE.Vector3((AREA.x[0] + AREA.x[1]) / 2, (GROUND_Y + AREA.top) / 2, 1.1), Math.hypot((AREA.x[1] - AREA.x[0]) / 2, (AREA.top - GROUND_Y) / 2, 0.8) + 0.3)
 /** the roof under the rain: from in front of the band's foot rail out to its edge's end tiles (in front of those, the eave's edge: no streak
  * ends there, as before) */
 const ROOF_Z = [FLASHING_Z, 1.05] as const
@@ -217,8 +221,12 @@ const SPLASH_TEX = (() => {
 const SPLASH_GEO = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)
 const STREAK_MAT = new THREE.MeshBasicMaterial({ color: '#d3dbe3', map: STREAK_TEX, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })
 STREAK_MAT.name = 'DoorRain'
-/** (the splashes added on: each one's colour its strength, black gone) */
-const SPLASH_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', map: SPLASH_TEX, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+/** (the splashes added on: each one's colour its strength, black gone. (Item 1821) As THREE.AdditiveBlending has it but for the picture's own
+ * alpha, left as it is: that adds the whole card's to it, so over the earth's edge, which fades out to the page behind, each was a black square) */
+const SPLASH_MAT = new THREE.MeshBasicMaterial({
+  color: '#ffffff', map: SPLASH_TEX, transparent: true, depthWrite: false, blending: THREE.CustomBlending,
+  blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+})
 SPLASH_MAT.name = 'DoorRainSplash'
 /** the rain's colour by the part of the day (the page's data-sky) */
 export const RAIN_TINT: Record<string, string> = { day: '#d3dbe3', dawn: '#b9c2cb', dusk: '#b4bcc6', night: '#7d8896' }
@@ -255,7 +263,7 @@ export const DoorRain = memo(function DoorRain() {
     const drops = new THREE.InstancedMesh(DROP_GEO, STREAK_MAT, DROPS + RIM_DROPS + COLS.length)
     const splashes = new THREE.InstancedMesh(SPLASH_GEO, SPLASH_MAT, ALL)
     for (const m of [streaks, drops, splashes]) {
-      m.frustumCulled = false
+      if (m === drops) m.frustumCulled = false; else m.boundingSphere = STRIP
       m.visible = false
       m.raycast = () => {}
       m.renderOrder = 3
