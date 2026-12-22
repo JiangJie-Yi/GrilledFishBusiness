@@ -793,30 +793,59 @@ export function settleBed(laid: Lay[], lift = 0, turn = 0): Lay[] {
   return out
 }
 
+/** a stick's way in: how far along to its new place it is and how high its middle is, at even steps of how far it has gone (up and along); and
+ * how far that is in all */
+export type WayIn = { at: [along: number, high: number][]; long: number }
+/** how many steps it's told in */
+const PUSH_STEPS = 12
+/**
+ * The way in of a stick pushed from where it lies to `to`: straight, sliding up over the `others` between, never into them. Null with the
+ * trivet or the net in its way
+ */
+export function wayIn(from: Lay, to: Lay, others: Lay[], lift = 0): WayIn | null {
+  const half = to.half ?? STICK_HALF, r = to.r ?? STICK_R, rods = others.map((o) => rodOf(o, lift)), n = PUSH_STEPS
+  const at = (k: number, y: number): Lay => ({ ...to, x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k, yaw: from.yaw + (to.yaw - from.yaw) * k, slope: from.slope + (to.slope - from.slope) * k, y })
+  const least = Array.from({ length: n + 1 }, (_, i) => { const l = at(i / n, 0); return i % n ? clearAt(l.slope, l.x, l.z, l.yaw, half, r, rods, lift) : -Infinity })
+  const way = least.map((y, i) => Math.max(y, from.y + ((to.y - from.y) * i) / n))
+  for (let pass = 0; pass < 4; pass++) for (let i = 1; i < n; i++) way[i] = Math.max(least[i], (way[i - 1] + 2 * way[i] + way[i + 1]) / 4)
+  if (way.some((y, i) => { const l = at(i / n, y); return trivetGap(l, lift) < 0 || topOf(l) > NET_Y + lift - NET_ROOM / 3 })) return null
+  const step = Math.hypot(to.x - from.x, to.z - from.z) / n, gone = [0]
+  for (let i = 1; i <= n; i++) gone.push(gone[i - 1] + Math.hypot(step, way[i] - way[i - 1]))
+  let i = 1
+  return { long: gone[n], at: gone.map((_, k) => {
+    const g = (gone[n] * k) / n
+    while (i < n && gone[i] < g) i++
+    const f = Math.min(1, (g - gone[i - 1]) / Math.max(1e-9, gone[i] - gone[i - 1]))
+    return [(i - 1 + f) / n, way[i - 1] + (way[i] - way[i - 1]) * f]
+  }) }
+}
 /**
  * The fire raked together, as a cook does with the irons as its middle burns away: up to `most` of the loose sticks lying furthest out (with
  * none on them, and `may`: free to be moved) pushed in up onto the heap where it lacks the most, a hand or two from where they lay. The
- * sticks come back in the order given; those pushed in have new slots: they lie on top of the rest now.
+ * sticks come back in the order given, those pushed in with new slots: they lie on top of the rest now; and which they are, one after another,
+ * with the way each goes in (wayIn).
  */
-export function gatherIn(laid: Lay[], most: number, lift = 0, turn = 0, may: (i: number) => boolean = () => true): Lay[] {
-  const out = laid.slice(), heap = heapOf(laid, turn), slot = (l: Lay) => l.slot ?? 0
+export function gatherIn(laid: Lay[], most: number, lift = 0, turn = 0, may: (i: number) => boolean = () => true) {
+  const out = laid.slice(), pushed: { i: number; way: WayIn }[] = [], heap = heapOf(laid, turn), slot = (l: Lay) => l.slot ?? 0
   const outward = laid.map((l, i) => ({ i, d: heap.out(l.x, l.z).d })).filter((q) => q.d > FAR_OUT && may(q.i)).sort((p, q) => q.d - p.d)
-  let left = most
   for (const { i, d } of outward) {
-    if (left <= 0) break
-    const l = out[i], half = l.half ?? STICK_HALF, r = l.r ?? STICK_R, dx = Math.cos(l.yaw), dz = Math.sin(l.yaw), others = out.filter((_, j) => j !== i)
-    if (others.some((o) => slot(o) > slot(l) && gapBetween(o, l) < 0.004)) continue
-    const it = comesIn(l, PUSHES, PUSHING, heap, others.map((o) => rodOf(o, lift)), lift, true, (a, b, t) => {
+    if (pushed.length >= most) break
+    const l = out[i], half = l.half ?? STICK_HALF, r = l.r ?? STICK_R, dx = Math.cos(l.yaw), dz = Math.sin(l.yaw), others = out.filter((_, j) => j !== i), rods = others.map((o) => rodOf(o, lift))
+    // (none over it, on it or not: as low as it lies it's clear of them all)
+    if (clearAt(l.slope, l.x, l.z, l.yaw, half, r, rods, lift) > l.y + 0.004) continue
+    let way: WayIn | null = null
+    const it = comesIn(l, PUSHES, PUSHING, heap, rods, lift, true, (a, b, t) => {
       const x = l.x + a * dx - b * dz, z = l.z + a * dz + b * dx, yaw = l.yaw + t
       if (heap.out(x, z).d > d - 0.03) return null
       const rest = lieAt(x, z, yaw, half, r, others, lift), me = { ...l, x, z, yaw, y: rest.y, slope: rest.slope }
-      return liesWell(me, others, lift, turn) ? me : null
+      way = liesWell(me, others, lift, turn) ? wayIn(l, me, others, lift) : null
+      return way && me
     })
-    if (!it) continue
+    if (!it || !way) continue
     out[i] = { ...it, slot: Math.max(...out.map(slot)) + 1 }
-    left--
+    pushed.push({ i, way })
   }
-  return out
+  return { bed: out, pushed }
 }
 
 /** how many places a stick's tried in, out of how many looked at (one that could be no better than what's found isn't tried); and how many

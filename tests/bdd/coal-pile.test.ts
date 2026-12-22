@@ -363,7 +363,7 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
   const burnt = (bed: Lay[], gone: number) => {
     const steps: { was: Lay[]; slumped: Lay[]; now: Lay[] }[] = []
     let on = bed
-    for (let left = gone; left > 0; left -= 3) { const was = on.slice(Math.min(3, left)), slumped = settled(was); on = gatherIn(slumped, 3, 0, TURN); steps.push({ was, slumped, now: on }) }
+    for (let left = gone; left > 0; left -= 3) { const was = on.slice(Math.min(3, left)), slumped = settled(was); on = gatherIn(slumped, 3, 0, TURN).bed; steps.push({ was, slumped, now: on }) }
     return steps
   }
 
@@ -399,7 +399,7 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
   scenario('撥攏：一次最多撥三根，都是外圈上面沒壓著東西的，往裡推一兩個手掌，疊到堆上；其他的一根都不動', ({ given, when, then, and }) => {
     given('燒掉九根的炭床（八堆）', (w) => { w.beds = everyWay(34, 300).map((bed) => settled(bed.slice(9))) })
     when('撥攏一次', (w) => { w.after = (w.beds as Lay[][]).map((bed) => gatherIn(bed, 3, 0, TURN)) })
-    const pairs = (w: Record<string, unknown>) => (w.beds as Lay[][]).map((bed, k) => ({ bed, after: (w.after as Lay[][])[k], m: middle(bed), pushed: bed.map((_, i) => i).filter((i) => (w.after as Lay[][])[k][i].slot !== bed[i].slot) }))
+    const pairs = (w: Record<string, unknown>) => (w.beds as Lay[][]).map((bed, k) => { const { bed: after, pushed } = (w.after as ReturnType<typeof gatherIn>[])[k]; return { bed, after, m: middle(bed), pushed: pushed.map((p) => p.i), ways: pushed.map((p) => p.way) } })
     then('每堆撥一到三根，都撥得更靠近中間，離原來的地方不到 40 公分', (w) => {
       for (const { bed, after, m, pushed } of pairs(w)) {
         expect(pushed.length).toBeGreaterThanOrEqual(1)
@@ -418,6 +418,22 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
       }
     })
     and('沒有浮空、互相穿過或碰到網子的', (w) => { for (const { after } of pairs(w)) expect(faults(after)).toEqual([]) })
+    and('推的路上從別的炭上面滑過去：擦進去不到 1 公分，不碰五德，也不碰網子', (w) => {
+      for (const { bed, after, pushed, ways } of pairs(w)) pushed.forEach((i, n) => {
+        const a = bed[i], b = after[i], way = ways[n].at
+        // (the ones before it pushed in already, those after it still where they lay)
+        const others = bed.map((l, j) => (pushed.indexOf(j) >= 0 && pushed.indexOf(j) < n ? after[j] : l)).filter((_, j) => j !== i)
+        expect(way[0]).toEqual([0, a.y])
+        expect(way[way.length - 1][0]).toBeCloseTo(1, 6)
+        expect(way[way.length - 1][1]).toBeCloseTo(b.y, 6)
+        for (const [f, y] of way) {
+          const l = { ...b, x: a.x + (b.x - a.x) * f, y, z: a.z + (b.z - a.z) * f, yaw: a.yaw + (b.yaw - a.yaw) * f, slope: a.slope + (b.slope - a.slope) * f }
+          expect(Math.min(...others.map((o) => gapBetween(l, o)))).toBeGreaterThan(-0.01)
+          expect(trivetGap(l)).toBeGreaterThanOrEqual(0)
+          expect(topOf(l)).toBeLessThan(NET_Y)
+        }
+      })
+    })
   })
 
   scenario('加炭、燒掉、撥掉灰，一直反覆，炭堆照樣靠得好好的；沒滿之前總有地方放；擺法不會中途換掉', ({ given, when, then, and }) => {
@@ -434,7 +450,7 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
         }
         // (the oldest burn through first; now and then the ash is knocked off a few, oldest first among them; never the last of it)
         const burn = 1 + Math.floor(rnd() * 4) + (rnd() < 0.3 ? Math.floor(rnd() * 5) : 0)
-        bed = gatherIn(settled(bed.slice(Math.min(burn, bed.length - 1))), burn > 2 ? 3 : 0, 0, TURN)
+        bed = gatherIn(settled(bed.slice(Math.min(burn, bed.length - 1))), burn > 2 ? 3 : 0, 0, TURN).bed
         ;(w.kinds as Set<number>).add(bedOf(bed))
         for (const f of faults(bed)) (w.bad as string[]).push(`第 ${step} 回：${f}`)
       }

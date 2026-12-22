@@ -45,7 +45,7 @@ import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, w
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
-import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, pieceOf, roomFor, settleBed, settlePieces, type Lay, throwForce, wayOver } from '@/game/kitchen/coalPile'
+import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, type Lay, pieceOf, roomFor, settleBed, settlePieces, throwForce, type WayIn, wayOver } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -983,18 +983,18 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     let wait = 0
     for (const c of coals.current) if (c && !c.gone && !c.tongs) { if (c.dying) wait = Math.max(wait, CLEARED_S - c.dyT); else live.push(c) }
     const cleared = wait
-    let bed = settleBed(live.map(layOf), PIT_LIFT, BED_TURN)
-    if (rake) bed = gatherIn(bed, rake, PIT_LIFT, BED_TURN, (i) => live[i].settled)
+    const { bed, pushed } = gatherIn(settleBed(live.map(layOf), PIT_LIFT, BED_TURN), rake, PIT_LIFT, BED_TURN, (i) => live[i].settled)
+    const ways = new Map(pushed.map((p) => [p.i, p.way]))
     let far = 0
-    live.forEach((c, i) => { if (c.settled && bed[i].slot === c.slot) far = Math.max(far, Math.hypot(bed[i].x - c.x, bed[i].y - c.y, bed[i].z - c.z)) })
+    live.forEach((c, i) => { if (c.settled && !ways.has(i)) far = Math.max(far, Math.hypot(bed[i].x - c.x, bed[i].y - c.y, bed[i].z - c.z)) })
     live.forEach((c, i) => {
-      const l = bed[i], pushed = l.slot !== c.slot, over = Math.hypot(l.x - c.x, l.z - c.z)
+      const l = bed[i], way = ways.get(i)
       // (on its way there already: let it be)
-      if (c.slip && !pushed && l.x === c.tx && l.y === c.top && l.z === c.tz && l.yaw === c.yaw && l.slope === c.slope) return
+      if (c.slip && !way && l.x === c.tx && l.y === c.top && l.z === c.tz && l.yaw === c.yaw && l.slope === c.slope) return
       c.tx = l.x; c.tz = l.z; c.yaw = l.yaw; c.top = l.y; c.slope = l.slope; c.slot = l.slot
       lieTo(c.qEnd, c.back ? c.yaw + Math.PI : c.yaw, c.back ? -c.slope : c.slope, c.roll)
       if (!c.settled) return
-      if (pushed) { slipTo(c, 0.5 + 0.9 * over, wait, 0.02 + 0.22 * over); wait += 0.14 }
+      if (way) { slipTo(c, 0.45 + way.long, wait, way); wait += 0.14 }
       else slipTo(c, Math.min(0.75, 0.28 + 1.6 * far), cleared)
     })
     const bits = settlePieces(crumbs.current.map((k) => k.lay), bed, PIT_LIFT, BED_TURN)
@@ -1004,10 +1004,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       k.slip = d < 0.0005 && k.m.quaternion.angleTo(k.qEnd) < 0.002 ? undefined : slipOff(k.m, 0.16 + 0.9 * Math.sqrt(d), k.age > 0 ? cleared : 0)
     })
   }
-  /** a stick lying on the bed sent on its way to where it lies now, in `s` seconds, `wait` from now, `up` over the rest (there already: left as
-   * it is) */
-  const slipTo = (c: Coal, s: number, wait = 0, up = 0) => {
-    c.slip = Math.hypot(c.x - c.tx, c.y - c.top, c.z - c.tz) < 0.0005 && c.g.quaternion.angleTo(c.qEnd) < 0.002 ? undefined : slipOff(c.g, s, wait, up)
+  /** a stick lying on the bed sent on its way to where it lies now, in `s` seconds, `wait` from now, by the `way` it's pushed in (there already:
+   * left as it is) */
+  const slipTo = (c: Coal, s: number, wait = 0, way?: WayIn) => {
+    c.slip = Math.hypot(c.x - c.tx, c.y - c.top, c.z - c.tz) < 0.0005 && c.g.quaternion.angleTo(c.qEnd) < 0.002 ? undefined : slipOff(c.g, s, wait, way)
   }
   /** a stick that has burnt down to ash: the only kind that's cleared to make room (a burning one isn't pushed out by new charcoal) */
   const ashedOut = (c: Coal) => c.age / COAL_LAST_S > 0.72
@@ -4682,7 +4682,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (c.settled) {
         // (what lay on it comes down as sticks beneath burn away: it gives, slowly at first, then goes, and stops where it lies now)
         if (c.slip) {
-          if (slipOn(c.g, c.slip, delta, c.tx, c.top, c.tz, c.qEnd)) { if (c.slip.up) coalClink(0.3); c.slip = undefined }
+          if (slipOn(c.g, c.slip, delta, c.tx, c.top, c.tz, c.qEnd)) { if (c.slip.way) coalClink(0.3); c.slip = undefined }
           c.x = c.g.position.x; c.y = c.g.position.y; c.z = c.g.position.z
         }
         // (jolted by one landing hard beside it: a little hop, falling back with a smaller bounce or two)

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { SALT_FULL, SALT_REACH, SALT_TOP, type Lay } from '@/game/kitchen/coalPile'
+import { type Lay, SALT_FULL, SALT_REACH, SALT_TOP, type WayIn } from '@/game/kitchen/coalPile'
 import { charcoalMaterial, type BinchotanKit } from './binchotanModel'
 
 /**
@@ -51,15 +51,22 @@ export function lieOf(g: THREE.Object3D, as: Lay): Lay {
 }
 
 /** something in the bed on its way from where it lay to where it lies now: from where, how far through it (0 .. 1; under 0 it's still waiting),
- * how long it takes (s), and how high over that it goes (pushed in with the irons, up over the ones it's to lie on; 0: it falls there) */
-export type Slip = { p: THREE.Vector3; q: THREE.Quaternion; t: number; s: number; up: number }
-export const slipOff = (g: THREE.Object3D, s: number, wait = 0, up = 0): Slip => ({ p: g.position.clone(), q: g.quaternion.clone(), t: -wait / s, s, up })
+ * how long it takes (s), and, pushed in with the irons, the way it goes (coalPile's wayIn; without: it falls there) */
+export type Slip = { p: THREE.Vector3; q: THREE.Quaternion; t: number; s: number; way?: WayIn }
+export const slipOff = (g: THREE.Object3D, s: number, wait = 0, way?: WayIn): Slip => ({ p: g.position.clone(), q: g.quaternion.clone(), t: -wait / s, s, way })
 /** it moved on by `delta` seconds toward (x, y, z) turned `q`: a stick gives, slowly at first, then goes, and stops where it lies; one pushed in
  * is eased there; a broken piece (`drops`) goes out from where it was and falls. Whether it's there */
 export function slipOn(g: THREE.Object3D, l: Slip, delta: number, x: number, y: number, z: number, q: THREE.Quaternion, drops = false) {
   l.t = Math.min(1, l.t + delta / l.s)
-  const t = Math.max(0, l.t), down = l.up ? t * t * (3 - 2 * t) : drops ? t * t : t * t * (2.2 - 1.2 * t), over = drops ? 1 - (1 - t) ** 2 : down
-  g.position.set(l.p.x + (x - l.p.x) * over, l.p.y + (y - l.p.y) * down + l.up * 4 * down * (1 - down), l.p.z + (z - l.p.z) * over)
+  const t = Math.max(0, l.t), down = drops ? t * t : t * t * (2.2 - 1.2 * t)
+  let over = drops ? 1 - (1 - t) ** 2 : down, h = l.p.y + (y - l.p.y) * down
+  if (l.way) {
+    const at = l.way.at, n = at.length - 1, k = t * t * (3 - 2 * t) * n, i = Math.min(n - 1, Math.floor(k)), a = at[i], b = at[i + 1]
+    over = a[0] + (b[0] - a[0]) * (k - i)
+    // (from where it is, should it have been on its way down there still)
+    h = a[1] + (b[1] - a[1]) * (k - i) + (l.p.y - at[0][1]) * (1 - over)
+  }
+  g.position.set(l.p.x + (x - l.p.x) * over, h, l.p.z + (z - l.p.z) * over)
   g.quaternion.slerpQuaternions(l.q, q, over)
   return l.t >= 1
 }
