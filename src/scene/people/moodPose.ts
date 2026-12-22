@@ -60,8 +60,10 @@ export type Actor = {
   head: number
   body: number
   since: number
-  /** what's been missed of their face over the shoulder they look round by (moodAct's missedBy), and when they were last put through a frame of it (s) */
+  /** what's been missed of their face over the shoulder they look round by (moodAct's missedBy), where whoever's watching was the last frame (`off`), and
+   * when that was (s) */
   missed: number
+  offWas: number
   ranAt: number
   /** who's right by them while they're at it (guestbar/passSqueeze has it, on whoever moves them); null: nobody told (the viewer) */
   by: PassPose | null
@@ -77,7 +79,7 @@ export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
 export function newActor(seed: number, as: string | null = null): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, told: null, seenAt: -1e9, news: false, wantAt: -1e9, kept: false, late: false, as, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, missed: 0, ranAt: -1e9, by: null, bare: false }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, told: null, seenAt: -1e9, news: false, wantAt: -1e9, kept: false, late: false, as, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, missed: 0, offWas: 0, ranAt: -1e9, by: null, bare: false }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -139,6 +141,9 @@ const HEAD_TURN = TO_SIGHT.back + 0.2
  * or two, the back of it between (staff/commuteWalk's turnEase, the same of the way they walk) */
 const ROUND_AFTER = 12, HEAD_RATE = 8, BODY_RATE = 5
 const follow = (from: number, to: number, s: number, rate: number) => from + Math.min(rate * s, Math.max(-rate * s, (to - from) * Math.min(1, s * ROUND_AFTER)))
+/** the least of that there's still left of their own, their feet taking them round the same way (or whoever's watching going round them): as fast a turn
+ * again on top of the other, off from their place half way through looking back over their shoulder, was a whip of it, half way round in a frame or two */
+const OWN_LEAST = 0.2
 /** one of a size this small or less does it where they stand, one of the other or more comes all the way round */
 const ROUND_FROM = 0.5, ROUND_ALL = 0.9
 const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.004 ? to : from + (to - from) * k)
@@ -254,6 +259,8 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   if (a.off && a.s.mood) {
     a.round = roundAt(a.s, now) * Math.min(1, Math.max(0, (a.s.size - ROUND_FROM) / (ROUND_ALL - ROUND_FROM)))
     t = along || dt <= 0 || ran > 0.5 ? 0 : Math.min(0.1, ran)
+    // (how far their feet have turned them since the last frame, or whoever's watching gone round them)
+    const feet = a.offWas - a.off
     // (gone past their back: too much missed of their face by the one shoulder, over the other)
     if (!along) {
       const spin = Math.max(R.spin, room.spin)
@@ -263,10 +270,12 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     toSight(a.off, R.spin, a.s.mood, TURNED)
     // (followed as they walk about or go from one feeling into another, not put: from one shoulder to the other it comes round by the front)
     if (a.since === a.s.at || a.s.cutAt === a.s.at) {
+      if (feet * (TURNED.head + TURNED.body - a.head - a.body) > 0) t *= Math.max(OWN_LEAST, 1 - Math.abs(feet) / ((HEAD_RATE + BODY_RATE) * t))
       a.head = follow(a.head, TURNED.head, t, HEAD_RATE)
       a.body = follow(a.body, TURNED.body, t, BODY_RATE)
     } else if (!along) { a.head = TURNED.head; a.body = TURNED.body }
     a.since = a.s.at
+    a.offWas = a.off
     p.turn += a.body * a.round
     p.shake = Math.min(HEAD_TURN, Math.max(-HEAD_TURN, p.shake + a.head * a.round * R.head))
   }

@@ -486,6 +486,27 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
       if (t >= len - 1.1) expect(a.p.turn + a.p.shake).toBeGreaterThan(1.7)
     }
   })
+  it('off from their place half way through it at double speed, looking back over their shoulder, by the way that takes their face right round: no whip of it, their feet and their neck both turning it, and soon to be seen again', () => {
+    const DEG = Math.PI / 180, wrap = (r: number) => Math.atan2(Math.sin(r), Math.cos(r))
+    for (const side of [1, -1]) for (const dt of [1 / 60, 1 / 28]) {
+      const shop = new THREE.Group(), camera = new THREE.Object3D(), them = new THREE.Group(), a = newActor(3), square = newActor(3), room = { ...roomy(), spin: 1.5 }
+      const cam = side * 170 * DEG, seen: { t: number; face: number }[] = [], name = `${side > 0 ? 'left' : 'right'}, ${Math.round(1 / dt)} a second`
+      camera.position.set(3 * Math.sin(cam), 0, 3 * Math.cos(cam)); shop.add(camera, them); shop.updateMatrixWorld(true)
+      for (let t = 0; t < 2.1; t += dt) {
+        // (round a little more as they stand, whoever's watching past their back; then off)
+        const want = -side * (t < 0.5 ? 0 : t < 1.2 ? 35 : 169) * DEG
+        them.rotation.y += Math.max(-12 * dt, Math.min(12 * dt, want - them.rotation.y))
+        if (t >= 1.2) room.spin = 0
+        sight(a, them, camera); act(a, `off-${side}-${dt}`, 'joy', room, 6340 + t, dt * 2, 1, 0); act(square, `off-${side}-${dt}-square`, 'joy', room, 6340 + t, dt * 2, 1, 0)
+        shop.updateMatrixWorld(true)
+        seen.push({ t, face: wrap(a.p.turn + a.p.shake - square.p.turn - square.p.shake + them.rotation.y - cam) })
+      }
+      // (as it's seen, how far it's swung in any tenth of a second: both at their fastest at once it was 140 degrees)
+      const n = Math.round(0.1 / dt), swung = (i: number) => { let by = 0; for (let k = i - n + 1; k <= i; k++) by += wrap(seen[k].face - seen[k - 1].face); return Math.abs(by) / DEG }
+      for (let i = n; i < seen.length; i++) if (seen[i].t > 0.4) expect(swung(i), `${name} at ${seen[i].t.toFixed(2)}`).toBeLessThan(95)
+      for (const x of seen) if ((x.t > 1 && x.t < 1.2) || x.t > 1.2 + 0.4) expect(Math.abs(x.face) / DEG, `${name} at ${x.t.toFixed(2)}`).toBeLessThan(60)
+    }
+  })
   it('watched from right behind him: his head stays round over the one shoulder as he goes out to the floor, whichever way that figure of his stood till then', () => {
     const shop = new THREE.Group(), camera = new THREE.Object3D(), board = new THREE.Group(), floor = new THREE.Group()
     const him = his(4.2, false), out = his(4.2, true), off = 3.05, shakes: number[] = [], turns: number[] = []
