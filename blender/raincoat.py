@@ -223,6 +223,9 @@ HOOD_ARCHES = [
 # inside showed between its foot and the collar as they looked down)
 HOOD_NECK = (-0.365, 0.15, -0.02)        # how far under the head's middle, how far out from the neck's own middle, and how far back that is
 HOOD_HEM = 0.022                         # its hem, in toward the face
+# (how far each arch of its lining behind the rim is in front of the cloth's: the floor's edge at the back lay in the foot's own surface, a row of
+# pale dots across it from behind)
+HOOD_LINING = (0.0, 0.0, 0.012, 0.035, 0.035)
 HOOD_LINE = 0.006                        # its ink line, as the figures' (FolkFigure's rigidFigure)
 HOOD_INK = lin("#3b2a20")                # and its colour (scene/render/inkHull's)
 
@@ -299,7 +302,7 @@ def hood():
     front = [pt((x, y, z + 0.006)) for x, y, z in hood_arch(*rim, inset=HOOD_HEM)]
     # (all round just in from the hem, where the head's near; behind that only either side of the neck, and a floor across it: seen past the chin,
     # the street showed through there)
-    inside = [front] + [[pt(p) for p in hood_arch(*a, inset=0.03)] for a in HOOD_ARCHES[1:]]
+    inside = [front] + [[pt((x, y, z + on)) for x, y, z in hood_arch(*a, inset=0.03)] for a, on in zip(HOOD_ARCHES[1:], HOOD_LINING)]
     for k, (a, b) in enumerate(zip(inside, inside[1:])):
         for j in range(HOOD_SEG):
             if k == 0 or j < 2 or j >= HOOD_SEG - 2:
