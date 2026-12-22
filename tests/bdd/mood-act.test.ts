@@ -1,6 +1,6 @@
 import { afterEach, expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ACT_CHANNELS, ACT_MOODS, EXAGGERATE, FACE_FORMS, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActMood, type ActPose } from '@/data/moodActs'
+import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, EXAGGERATE, FACE_FORMS, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActMood, type ActPose } from '@/data/moodActs'
 import { actS, beginAct, endAct, faceAt, holdOf, inS, newAct, offFrom, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
 
 afterEach(() => { Object.assign(EXAGGERATE, { all: 1, face: 1, body: 1, tint: 1, hold: 1 }) })
@@ -85,6 +85,18 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
         expect([a, b, far >= 2]).toEqual([a, b, true])
       }
     })
+  })
+
+  scenario('臉漲紅、發青是臉色，不是受傷（在夜裡的黃燈下、爐火旁挑的）', ({ given, then, and }) => {
+    given('三種膚色，演到最大的時候', (w) => {
+      w.skins = [[0.98, 0.86, 0.72], [0.9, 0.7, 0.54], [0.72, 0.5, 0.36]]
+      w.on = (m: ActMood, skin: number[], chin = false) => { const t = ACT_TINTS[m]!, k = t.k * (chin ? t.low : 1); return skin.map((c, i) => c + (t.c[i] - c) * k) }
+      w.light = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    })
+    then('生氣是漲紅：額頭的綠還留著紅的四成五以上（再少就像曬傷）', (w) => { for (const s of w.skins) { const c = w.on('anger', s); expect(c[1] / c[0]).toBeGreaterThan(0.45); expect(c[1] / c[0]).toBeLessThan((s[1] / s[0]) * 0.75) } })
+    and('下巴看得出原本的膚色', (w) => { expect(ACT_TINTS.anger!.low).toBeLessThanOrEqual(0.5); for (const s of w.skins) expect(w.on('anger', s, true)[1] / s[1]).toBeGreaterThan(0.78) })
+    and('難過只在額頭淡淡一層，不會暗下去（暗的紫像瘀青）', (w) => { for (const s of w.skins) { expect(w.light(w.on('sorrow', s)) / w.light(s)).toBeGreaterThan(0.85); expect(w.on('sorrow', s, true)[2] - s[2]).toBeLessThan(0.03) } })
+    and('店主要再誇張，整體調大也不會更紅', () => { const s = newAct(), p = restPose(); EXAGGERATE.all = 1.6; beginAct(s, 'anger', 0); poseAt(s, inS('anger') + 0.3, p); expect(p.tint).toBe(1) })
   })
 
   scenario('不會整間店一直在演', ({ given, then, and }) => {

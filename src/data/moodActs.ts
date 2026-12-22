@@ -198,11 +198,13 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     round: 1,
   },
 }
-/** the wash each has over the head (sRGB), how much of it at most (over the brow; `low` of that at the chin): a cross head red all over, a sad one
- * a little violet over the brow (its tears, a light blue, are what's seen: on a blue face they were lost), a frightened one gone pale green-blue
- * from the top down (a manga's 青ざめる): two blues, those two were one from across the shop */
+/** the wash each has over the head (sRGB), how much of it at most (over the brow; `low` of that at the chin): a cross head flushed from the brow down,
+ * its skin's own at the chin, a sad one a little violet over the brow (its tears, a light blue, are what's seen: on a blue face they were lost), a
+ * frightened one gone pale green-blue from the top down (a manga's 青ざめる): two blues, those two were one from across the shop.
+ * Chosen by the yellow lamps of the evening, beside the fire (「夜裡黃燈下看一次，不要紅到像受傷」): the lamps take the green and the blue out of what's
+ * there, so a red with little of either (it was 0.86, 0.17, 0.1, two thirds of it at the chin) was a sunburn's all over, and the darker violet a bruise's */
 export const ACT_TINTS: Readonly<Partial<Record<ActMood, { c: readonly [number, number, number]; k: number; low: number }>>> = {
-  anger: { c: [0.86, 0.17, 0.1], k: 0.72, low: 0.62 },
-  sorrow: { c: [0.42, 0.48, 0.84], k: 0.44, low: 0.08 },
+  anger: { c: [0.93, 0.36, 0.26], k: 0.72, low: 0.5 },
+  sorrow: { c: [0.52, 0.58, 0.88], k: 0.38, low: 0.06 },
   panic: { c: [0.62, 0.86, 0.9], k: 0.82, low: 0.25 },
 }
