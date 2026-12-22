@@ -136,13 +136,16 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
       expect(t.head).toBeLessThan(2.4)
     })
     and('身體能跟上的，頭不用轉那麼多（九十度以內）', () => { expect(to(Math.PI, TO_SIGHT.stand).head).toBeLessThan(Math.PI / 2) })
-    and('罵人的時候轉得比較少，還是朝著對方', () => { expect(to(Math.PI, TO_SIGHT.stand, 'anger').body).toBeLessThan(0.7) })
+    and('罵人的時候身體轉得比較少，還是朝著對方；臉照樣看得到側面', () => {
+      expect(to(Math.PI, TO_SIGHT.stand, 'anger').body).toBeLessThan(to(Math.PI, TO_SIGHT.stand).body * 0.6)
+      expect(left(Math.PI, 0, 'anger')).toBeLessThan(70)
+    })
     and('邊演邊走，鏡頭從背後繞到另一邊：正背後附近不會左右換來換去，繞過去了才改從另一邊肩膀看，走幾圈都不會越轉越多', () => {
       let off = 0, swaps = 0
       for (let i = 0; i <= 720; i++) {
         const was = off, a = (i / 360) * 2 * Math.PI
         off = offFrom(Math.atan2(Math.sin(a), Math.cos(a)), was)
-        expect(Math.abs(off)).toBeLessThan(Math.PI + 0.7)
+        expect(Math.abs(off)).toBeLessThan(Math.PI + 0.3)
         expect(Math.cos(off)).toBeCloseTo(Math.cos(a), 6)
         if (Math.abs(off - was) > 1) swaps++
       }

@@ -126,7 +126,7 @@ export function roundAt(s: ActState, now: number): number {
 }
 /** how far round from where they face whoever's watching is, as they go about at their act: `to` as it comes out this frame, by the way round nearest
  * the last frame's (`was`), so one with their back square to it keeps to the one shoulder; well past their back it's round by the other */
-const PAST_BACK = Math.PI + 0.6
+const PAST_BACK = Math.PI + 0.25
 export function offFrom(to: number, was: number): number {
   const off = was + Math.atan2(Math.sin(to - was), Math.cos(to - was))
   return Math.abs(off) > PAST_BACK ? off - Math.sign(off) * 2 * Math.PI : off
@@ -136,7 +136,8 @@ export function offFrom(to: number, was: number): number {
  * Written into `out` */
 export function toSight(off: number, spin: number, m: ActMood, out: { head: number; body: number }) {
   const all = Math.max(0, Math.abs(off) - TO_SIGHT.open) * MOOD_ACTS[m].round, side = Math.sign(off)
-  const body = Math.min(all - Math.min(all, TO_SIGHT.head), spin)
+  // (cross with someone, the whole of them stays more toward who it's at)
+  const body = Math.min(all - Math.min(all, TO_SIGHT.head), spin) * MOOD_ACTS[m].round
   out.head = side * Math.min(all - body, TO_SIGHT.back)
   out.body = side * body
   return out

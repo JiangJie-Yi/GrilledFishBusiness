@@ -131,7 +131,7 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     hold: [1.8, 3],
     out: [{ t: 0.24, sq: 0.1, lean: -0.08, nod: -0.14, ...both(0.02, 0.08, 0), tint: 0.8, face: 'mad' }, { t: 0.42, sq: -0.07, lean: 0.06, nod: 0.12, tint: 0.55, e: 'snap' }, { t: 1 }],
     again: 9,
-    round: 0.7,
+    round: 0.8,
   },
   // (a breath caught; crumpled up; the head thrown back wailing, down in a heap, the fists at the cheeks, sobbing; a sniff)
   sorrow: {
