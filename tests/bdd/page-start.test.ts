@@ -3,6 +3,7 @@ import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
 import { laterPending } from '@/scene/render/Later'
 import { makeStudio, type Maker } from '@/scene/render/studio'
+import { paintAhead, paintNow } from '@/scene/render/paintAhead'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.resetModules() })
 
@@ -57,5 +58,24 @@ feature('開頁不做白工（第 1833 項）', () => {
     and('載入幕會等它', (w) => { expect(laterPending()).toBe(w.held + 1) })
     when('都做好了', async (w) => { for (const f of w.done) f(); await new Promise((r) => setTimeout(r, 0)) })
     then('畫進同一張圖，載入幕不再等', (w) => { expect(w.drawn).toHaveBeenCalledTimes(1); expect(w.drawn.mock.results[0].value.texture).toBe(w.picture); expect(laterPending()).toBe(w.held) })
+  })
+
+  scenario('第一次用到才畫的圖，趁載入時等著色程式的空檔先畫好', ({ given, when, then, and }) => {
+    given('三十種盤子的釉色，一種要畫兩毫秒，第二種畫到一半出錯', (w) => {
+      w.painted = []; w.sent = []; w.breaths = 0
+      let now = 0
+      vi.spyOn(performance, 'now').mockImplementation(() => now)
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const later = globalThis.setTimeout
+      vi.stubGlobal('setTimeout', (f: () => void) => { w.breaths++; return later(f, 0) })
+      const glaze = (n: number) => () => { now += 2; w.painted.push([n, w.breaths]); if (n === 2) throw new Error('畫壞了'); return new THREE.Texture() }
+      paintAhead(...Array.from({ length: 30 }, (_, i) => glaze(i + 1)))
+    })
+    when('載入到等著色程式的時候', async (w) => { await paintNow((t) => w.sent.push(t)) })
+    then('三十種都畫了，畫好的先送上顯示卡，壞的那張留給要用的人', (w) => { expect(w.painted.map((x: number[]) => x[0])).toEqual(Array.from({ length: 30 }, (_, i) => i + 1)); expect(w.sent).toHaveLength(29) })
+    and('一次最多占用十二毫秒，就讓載入畫面喘口氣', (w) => { for (let b = 0; b < w.breaths; b++) expect(w.painted.filter((x: number[]) => x[1] === b).length * 2).toBeLessThanOrEqual(12) })
+    and('也不是一種等一格（那樣載入會多出好幾秒）', (w) => { expect(w.breaths).toBe(5) })
+    when('之後再載入一次', async (w) => { w.painted = []; await paintNow() })
+    then('不會重畫', (w) => { expect(w.painted).toEqual([]) })
   })
 })

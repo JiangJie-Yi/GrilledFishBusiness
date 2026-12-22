@@ -3,6 +3,8 @@ import { useThree } from '@react-three/fiber'
 import { IDLE_RELEASED, idleRelease } from './gpuSweep'
 import { PRE_UPLOADED, preUpload } from './preUpload'
 import { paceFirstDraws } from './firstDraws'
+import { paintNow } from './paintAhead'
+import { capTexture } from './textureCap'
 import { poolTemplates } from './picturePool'
 import { QUALITY } from './quality'
 import type * as THREE from 'three'
@@ -134,7 +136,9 @@ export const Prewarm = memo(function Prewarm() {
       for (const o of poolTemplates(scene)) later.add(o)
       window.clearInterval(tick)
       const t0 = performance.now()
-      Promise.all([compileSafe(gl, scene, camera), ...[...later].map((o) => compileSafe(gl, o, camera, scene))])
+      // (and what's painted only as it's first wanted painted meanwhile (paintAhead), and sent up where there's room for it to wait there)
+      const send = QUALITY.tier === 'high' ? (t: THREE.Texture) => { capTexture(t); gl.initTexture(t) } : undefined
+      Promise.all([compileSafe(gl, scene, camera), ...[...later].map((o) => compileSafe(gl, o, camera, scene)), paintNow(send)])
         .catch(() => undefined)
         .then(() => {
           if (import.meta.env.DEV) console.info(`[prewarm] ${Math.round(performance.now() - t0)} ms, ${later.size} templates, ${gl.info.programs?.length ?? '?'} programs`)
