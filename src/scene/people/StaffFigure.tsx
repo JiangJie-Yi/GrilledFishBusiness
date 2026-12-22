@@ -1343,7 +1343,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const turn = dt > 0 ? Math.atan2(Math.sin(yawNow - yawWas.current), Math.cos(yawNow - yawWas.current)) / dt : 0
     yawWas.current = yawNow
     // (the mouth going only while their word's coming out, a character at a time (item 1088), its syllables at their pace (item 1099))
-    // (item 1827: what's acted out has its own face, at once)
+    // (item 1827: what's acted out has its own face, at once; sat for a picture of one (FaceOnly), the eyes open on it, no blink or glance due)
+    if (faceOnly) holdFace(fl, t, face)
     if (showing && A.face && (!asked || viewer)) { holdFace(fl, t, A.face); face = A.face } else {
       const lifeNow = faceNow(fl, t, face, { free: !asked && walk < 0.2 && !slack && face === 'idle', turn, talk: !asked && !!word && now < word.out, rate: word?.pace })
       face = crewFrame(lifeNow.face as CrewFace, lifeNow)

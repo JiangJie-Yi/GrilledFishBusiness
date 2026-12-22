@@ -3041,7 +3041,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     const yawNow = look.current.yaw
     const headTurn = dt > 0 ? (yawNow - headYaw.current) / dt : 0
     headYaw.current = yawNow
-    // (item 1827: what they're acting out has its own face, at once; and the red, the blue, the pale of it over their head)
+    // (item 1827: sat for a picture of one (FaceOnly), it's on them at once, the eyes open, no blink or glance due)
+    if (faceOnly) holdFace(fl, tf, want)
+    // (what they're acting out has its own face, at once; and the red, the blue, the pale of it over their head)
     if (showing && A.face) { holdFace(fl, tf, A.face); setExpr(A.face) } else {
       const lifeNow = faceNow(fl, tf, want, { free: calm && !eating && !talking && want === 'idle', turn: headTurn, talk: talking, rate: saying ? own.pace : murmur ? 0.7 : 1 })
       setExpr(guestFrame(lifeNow.face as Expr, lifeNow, jaw))
