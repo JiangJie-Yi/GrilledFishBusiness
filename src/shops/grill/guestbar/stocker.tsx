@@ -1806,7 +1806,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           apply(c.trip)
           STORE_PASS.clear = STORE_PASS.stay = s.outside || laneClearOf(c.trip.d, mark)
           // (item 1244: living in, their turn in the bath upstairs tonight booked as they're out)
-          if (c.trip.done) { SHOP.walking.delete(who.id); if (SHOP.leaving && LODGERS.has(who.id)) bathAfterWork(who.id); STORE_PASS.clear = STORE_PASS.stay = true; s.outside = false; s.ways = null }
+          if (c.trip.done) { SHOP.walking.delete(who.id); if ((SHOP.leaving || SHOP.few) && LODGERS.has(who.id)) bathAfterWork(who.id); STORE_PASS.clear = STORE_PASS.stay = true; s.outside = false; s.ways = null }
           return
         }
       }

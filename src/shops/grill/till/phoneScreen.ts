@@ -12,7 +12,7 @@ import { drawGlyph } from '@/ui/art/glyphs'
 
 /**
  * What it shows: asleep with the shop shut ('off'), the orders in hand ('list'), one ringing (`n` dishes wanted), a call going on (`sec` so far), one taken (its
- * dishes and the time it was told for), or one that came to nothing ('missed'; 'none', nothing of what they'd like left; 'late', not to be made by closing); the game's minute at its top
+ * dishes and the time it was told for), or one that came to nothing ('missed'; 'none', nothing of what they'd like left; 'late', not to be made in time near closing); the game's minute at its top
  */
 export type PhoneFace = { kind: 'off' | 'list' | 'ring' | 'talk' | 'took' | 'missed' | 'none' | 'late'; by: 'call' | 'app'; id: number; n: number; sec: number; told: number
   dishes: readonly Names[]; list: readonly PhoneOrder[]; paused: boolean; minute: number; lang: Lang }

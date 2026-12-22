@@ -32,7 +32,7 @@ function stands(o: PhoneOrder, lang: Lang) {
 const holds = (o: PhoneOrder, lang: Lang) => o.dishes.length ? tallyNames(o.dishes.map((d) => d[lang]), ' ×').join(lang === 'en' ? ', ' : '、')
   : o.state === 'missed' ? tl(lang, '響太久沒人接', '誰も出られなかった', 'Nobody took it in time')
     : o.state === 'soldOut' ? tl(lang, '想點的都賣完了', '頼みたい物が売り切れ', 'Nothing left of what they wanted')
-      : o.state === 'late' ? tl(lang, '打烊前做不完', '閉店に間に合わない', 'Could not be made by closing') : ''
+      : o.state === 'late' ? tl(lang, '今天收單了', '本日は受付終了', 'Orders were over for today') : ''
 
 /**
  * The day's orders on the shop's phone (item 1403), opened by a click on it as it lies on the counter (till/OrderPhone): what the delivery apps and those who rang

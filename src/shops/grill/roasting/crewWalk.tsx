@@ -655,6 +655,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       return true
     }
     if (PLATER_OUT.id === id || HELPER_OUT.id === id || (fetcher && CHEF_TRIP.phase !== 'idle')) return false
+    // (item 1837: only takeaways left to hand over, those at the counter stay while there's a bag on the stand by them, its customer to pay for it there; the
+    // rest go straight from the kitchen into their customers' hands)
+    if (seat && SHOP.few && TAKEOUT_STAND.bags.length) return false
     // (item 1409: with two at the counter, the payment now the other's no matter)
     // (item 1403: nor one of them on the shop's phone)
     if (seat === 'helper-seat') return !(TILL_STATE.k >= 0 && PAYING.seat === 'stool') && !bagOf('stool') && !onPhone('stool')
@@ -918,7 +921,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if (stepCommute(o, dt)) {
       // (through the staff door, living upstairs: on the stair up there now (item 339))
       // (item 1244: and their turn in the bath tonight booked)
-      if (SHOP.walking.has(id) && commuteOf(role, id) === 'dorm') { DORM_LIFE.upAt.set(id, performance.now()); DORM_LIFE.downAt.delete(id); if (SHOP.leaving) bathAfterWork(id) }
+      if (SHOP.walking.has(id) && commuteOf(role, id) === 'dorm') { DORM_LIFE.upAt.set(id, performance.now()); DORM_LIFE.downAt.delete(id); if (SHOP.leaving || SHOP.few) bathAfterWork(id) }
       SHOP.walking.delete(id)
     }
   })
