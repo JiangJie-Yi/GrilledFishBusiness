@@ -5,7 +5,7 @@
 // they're aimed all the way: put at the end of it in the first frame of the setting down, the whole skewer went a metre and more with them.
 import * as THREE from 'three'
 import { CARRY_S, carryAt, carryFree, FLIP_S, flipAt, flipFree, type CarryPhase } from '@/game/staff/fireActs'
-import { carryWay, coast, handOver, lineWay, newSweep, overAll, paceOver, RACK, reachS, reachUp, reachWay, rolled, setSweep, sideways, sweepK, turnTo, type Standing } from '@/game/staff/tongsWay'
+import { carryWay, coast, handOver, lineWay, newSweep, overAll, paceOver, RACK, reachS, reachUp, reachWay, rolled, setSweep, shoulderTo, sideways, sweepK, turnTo, type Standing } from '@/game/staff/tongsWay'
 import { ALONG, COOK_NOTCH, FIRE_SHIFT, LAY, OWNER_GRILL } from '@/shops/grill/bar'
 import { TONGS_AIM, TONGS_TIP } from '@/shops/grill/staff/bossTongs'
 import { CARRY_LEAN, CARRY_STEP, CHEF_CARRY } from './crew'
@@ -242,8 +242,8 @@ export function aimAt(f: THREE.Object3D, at: THREE.Vector3, line: THREE.Vector3)
   TONGS_AIM.up.subVectors(AIM_U, TONGS_AIM.at)
   TONGS_AIM.over = handOver(at.dot(ALONG) - HUNG.dot(ALONG), at.dot(LAY) - HUNG.dot(LAY), HAND_BACK)
 }
-/** his hand so far back toward him of their teeth, as he has them out to something (Boss's TONGS_DIP: 0.31 long, 0.6 radians under level) */
-const HAND_BACK = 0.25
+/** his hand so far back toward him of their teeth, as he has them out to something (Boss's TONGS_DIP: 0.38 long, 0.6 radians under level) */
+const HAND_BACK = 0.31
 /** something in them: as thick as it is there now, drawn where they are from here on, whichever's put in its place first this frame (`goes` false: it
  * stays where it stands, they're on it) */
 export function inTeeth(p: Piece, h: TongHold, goes = true) {
@@ -312,7 +312,7 @@ function setOver(p: Piece, h: TongHold, dest: THREE.Vector3, destQ: THREE.Quater
   lineOf(p, h, C.fromQ, C.kind === 'toPlate' && !p.tonged ? UP : LAY, L0)
   lineOf(p, h, destQ, C.kind === 'toFire' ? UP : LAY, L1)
   NOW.off.copy(from).sub(TEETH.at)
-  NOW.round1 = h.u ? sideways(him, to, L1) : 0
+  NOW.round1 = h.u ? sideways(shoulderTo(him, to, G), to, L1) : 0
   setSweep(OVER, him, from, to, L0, L1)
   overAll(OVER, standing(all, p, at('box')), h.up * p.node.scale.x, h.wide * p.node.scale.x)
   NOW.pace = paceOver(OVER)
@@ -334,7 +334,7 @@ export function setOff(p: Piece, h: TongHold, pos: THREE.Vector3, q: THREE.Quate
   NOW.from.copy(TEETH.at); NOW.v.copy(TEETH.v); NOW.him.copy(CHEF_CARRY.stand)
   gripTo(p, h, q, G).add(pos)
   NOW.s = reachS(NOW.him, NOW.from, G); NOW.up = reachUp(NOW.him, NOW.from, G, standing(all, p, rack))
-  NOW.round0 = h.u ? sideways(NOW.him, G, lineOf(p, h, q, UP, L)) : 0
+  NOW.round0 = h.u ? sideways(shoulderTo(NOW.him, G, M), G, lineOf(p, h, q, UP, L)) : 0
   TONGS_AIM.by = Math.max(0.24, NOW.s * 0.85)
   return NOW.s
 }
@@ -403,7 +403,7 @@ export function carryInTongs(p: Piece, dest: THREE.Vector3, destQ: THREE.Quatern
   }
   if (C.phase === 'carry' || C.phase === 'place') {
     // (one way, from out of the one place to down in the other: it over before him, he turning ahead of it)
-    const s = CARRY_S[C.phase] * NOW.pace, k = Math.min(1, C.t / s), K = sweepK(C.phase, C.t / NOW.pace)
+    const s = CARRY_S[C.phase] * NOW.pace, k = Math.min(1, C.t / s), K = sweepK(C.phase, C.t / NOW.pace, OVER)
     carryWay(K, OVER, M)
     // (to its place as that is just now: it comes down to its plate's size on the way, and the plate may have been moved)
     M.addScaledVector(gripTo(p, h, destQ, G).add(dest).sub(OVER.to as THREE.Vector3), soft(K))

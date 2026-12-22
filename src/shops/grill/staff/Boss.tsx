@@ -293,7 +293,7 @@ import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { keep } from '@/game/system/hotKeep'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
-import { TONGS_AIM, TONGS_LONG, TONGS_TIP, holdTongs, openOn, restTongs } from './bossTongs'
+import { TONGS_AIM, TONGS_OFF, TONGS_TIP, handFor, holdTongs, openOn, restTongs, turnTongs } from './bossTongs'
 import { BREAK_HANDS, bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
 import { money } from '@/data/currency'
 import { hookRender } from '@/scene/kit/sceneHook'
@@ -808,18 +808,16 @@ function shrineStand(scene: THREE.Object3D): { at: THREE.Vector3; face: THREE.Ve
 const STIR_LIFT = 0.08
 const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return STIR_LIFT * Math.sin(Math.PI * k) }
 /** scratch for his tongs in his hand (item 1732): where the old pair was held, in their parent's frame */
-const TONGS_POS = new THREE.Vector3(), TONGS_OFF = new THREE.Vector3(-0.02, 0, 0.02), TONGS_ROT = new THREE.Euler(), TONGS_Q = new THREE.Quaternion(),
-  TONGS_ONE = new THREE.Vector3(1, 1, 1), TONGS_M = new THREE.Matrix4(), TONGS_AT = new THREE.Vector3(), TONGS_UP = new THREE.Vector3(0, 1, 0),
-  TONGS_G = new THREE.Vector3(), TONGS_H = new THREE.Vector3(), TONGS_BODY = new THREE.Vector3(), HAND_NOW = new THREE.Vector3(), WRIST_X = new THREE.Vector3(1, 0, 0),
-  WRIST_Q = new THREE.Quaternion(), NO_TURN = new THREE.Quaternion(), HAND_WAS = new THREE.Vector3(), ROLL_A = new THREE.Vector3(), ROLL_B = new THREE.Vector3(),
-  HALF_ROUND = new THREE.Quaternion(0, 0, 1, 0)
+const TONGS_POS = new THREE.Vector3(), TONGS_ROT = new THREE.Euler(), TONGS_Q = new THREE.Quaternion(),
+  TONGS_ONE = new THREE.Vector3(1, 1, 1), TONGS_M = new THREE.Matrix4(),
+  TONGS_G = new THREE.Vector3(), HAND_NOW = new THREE.Vector3(), WRIST_X = new THREE.Vector3(1, 0, 0),
+  WRIST_Q = new THREE.Quaternion(), NO_TURN = new THREE.Quaternion(), HAND_WAS = new THREE.Vector3()
 /** (item 1829) his tongs as he stands by with them: their teeth up before him, clear of the seasonings' rack (tongsCarry's TEETH_HOME); in his left hand
  * the other way about, while his right seasons or has his fan; and how long they're about going from the one hand to the other (s) */
 const TONGS_BY = { tip: -0.35, round: 0.25, pass: 0.24, back: 0.17, toss: 0.05 }
-/** (item 1732) reaching with his tongs to what he takes up or sets down: their teeth to it, coming down onto it at this angle (radians under
- * level) if his hand can stay this far over the table's top (the world's), and his hand no further out
- * from his shoulder (where it hangs at rest) than this (his model's frame: an arm's length) */
-const TONGS_DIP = 0.6, TONGS_OVER = 0.1, TONGS_ARM = 1.15
+/** (item 1732) reaching with his tongs to what he takes up or sets down, his hand no further out from where it hangs at rest than this (his model's
+ * frame: an arm's length) */
+const TONGS_ARM = 1.15
 /** (item 1829) his tongs turned in his hand back to how he holds them standing by, so much of what's left a second (out to something, they're turned from
  * however he had them to how he's to have them by TONGS_AIM.by, his hand where that puts it, their teeth on the way they go (Roasting's, from where
  * they were) all the time) */
@@ -5925,31 +5923,17 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // world as Roasting has them (OWNER_GRILL.handY))
       wantR = wantL = Number.isFinite(OWNER_GRILL.handY) ? OWNER_GRILL.handY : at(OWNER_GRILL.hold ? 0.2 : 0.1)
       if (OWNER_GRILL.hold) { R.set(-0.07, 0, 0.3); L.set(0.07, 0, 0.3) } else { R.set(-0.05, 0, 0.34); L.set(0.06, 0, 0.3) }
-      // (item 1732: with his tongs, his right hand out where their teeth come to it from over it at TONGS_DIP (as far over the table's top
-      // as his hand must stay, the teeth not past it), his left at his chest; held as he carries it)
+      // (item 1732: with his tongs, his right hand out where their teeth come to it from over it (bossTongs' handFor), his left at his chest; held as he
+      // carries it)
       if (goes.current.held && TORCH.who !== 'owner' && parts.handR && m.parent) {
         L.set(0.08, 0, 0.18); wantL = at(0.12)
         if (tongsAim) {
-          const len = TONGS_TIP.reach, a = TONGS_AIM.at, pr = parts.handR.parent!
-          m.getWorldPosition(TONGS_BODY)
-          // (item 1829: round the skewer he's turning over as far as he has it round, `wind`)
-          TONGS_H.set(a.x - TONGS_BODY.x, 0, a.z - TONGS_BODY.z).normalize().applyAxisAngle(UP, OWNER_GRILL.beat.wind)
-          const dy = Math.min(len * 0.95, Math.max(len * Math.sin(TONGS_DIP), OWNER_GRILL.top + Math.max(TONGS_OVER, TONGS_AIM.over) - a.y))
-          const h = Math.sqrt(Math.max(0, len * len - dy * dy))
-          TONGS_G.copy(a).addScaledVector(TONGS_H, -h).setY(a.y + dy)
-          // (item 1829: turned in his hand from however he had them to come at it so, their arms either side of it, however it lies (level whichever way it
-          // lay, a skewer brought down to lie went through the both of them); half round about their own length they're the same, never rolled that far.
-          // And his hand where that has their grip, their teeth right on it (worked out from where the grip was a frame ago and how he stood then, it
-          // was up to 5 cm off while he turned, and made up for a little each frame after))
-          pr.updateWorldMatrix(true, false)
-          pr.worldToLocal(TONGS_AT.copy(a)); pr.worldToLocal(TONGS_POS.copy(TONGS_G))
-          TONGS_UP.copy(TONGS_AIM.up).transformDirection(TONGS_M.copy(pr.matrixWorld).invert())
-          TONGS_Q.setFromRotationMatrix(TONGS_M.lookAt(TONGS_AT, TONGS_POS, TONGS_UP))
+          // (item 1829: turned in his hand from however he had them to come at it by TONGS_AIM.by, round it as far as he has it round (`wind`))
           const g = goes.current
           if (g.aim <= dt) g.tongs.copy(g.drawn)
           const was = THREE.MathUtils.smoothstep(g.aim - dt, 0, TONGS_AIM.by)
-          turnTongs(g.tongs, TONGS_Q, was < 1 ? (THREE.MathUtils.smoothstep(g.aim, 0, TONGS_AIM.by) - was) / (1 - was) : 1)
-          R.set(0, 0, -TONGS_LONG).applyQuaternion(g.tongs).add(TONGS_AT).sub(REST.R).sub(TONGS_OFF)
+          const by = was < 1 ? (THREE.MathUtils.smoothstep(g.aim, 0, TONGS_AIM.by) - was) / (1 - was) : 1
+          handFor(parts.handR.parent!, OWNER_GRILL.beat.wind, g.tongs, by, R).sub(REST.R)
           // (no further out than an arm's length from his shoulder (where his hand hangs at rest, R's 0): out before him as far as it was
           // from where he carries them, and to his side and behind him too (a plate behind him: from before his chest it was 1.0 off))
           const d = Math.hypot(R.x, R.z)
@@ -6966,11 +6950,6 @@ function handTo(p: THREE.Vector3, v: THREE.Vector3, to: THREE.Vector3, dt: numbe
   let n = sprung(p.x, v.x, to.x, dt, HAND_W); p.x = n.x; v.x = n.v
   n = sprung(p.y, v.y, to.y, dt, HAND_W); p.y = n.x; v.y = n.v
   n = sprung(p.z, v.z, to.z, dt, HAND_W); p.z = n.x; v.z = n.v
-}
-/** (item 1829) his tongs turned in his hand toward `to`, so much of what's left: half round about their own length they're the same, so never rolled that far */
-function turnTongs(q: THREE.Quaternion, to: THREE.Quaternion, k: number) {
-  if (ROLL_A.set(0, 1, 0).applyQuaternion(to).dot(ROLL_B.set(0, 1, 0).applyQuaternion(q)) < 0) q.multiply(HALF_ROUND)
-  q.slerp(to, k)
 }
 /** (item 1829) how high a hand's palm is as it's put now (the world's) */
 function palmHeight(bone: THREE.Object3D | undefined, palm: THREE.Vector3 | null) {

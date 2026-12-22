@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { carryWay, coast, handOver, lineWay, newSweep, overAll, paceOver, RACK, reachS, reachUp, reachWay, setSweep, sideways, sweepK, WAY, type P3, type Standing, type Sweep } from '@/game/staff/tongsWay'
+import { carryWay, clearOfHim, coast, handOver, lineWay, newSweep, overAll, paceOver, RACK, reachS, reachUp, reachWay, setSweep, sideways, sweepK, WAY, type P3, type Standing, type Sweep } from '@/game/staff/tongsWay'
 import { CARRY_S } from '@/game/staff/fireActs'
 
 // (the shop's own places, in the fire's frame: the owner's, the eight round the fire, the board, the tray by the fire, the plating places)
@@ -40,7 +40,7 @@ const line = (k: number, w: Sweep) => lineWay(k, w, p3())
 function frames(w: Sweep, dt: number) {
   const pace = paceOver(w), out: { k: number; p: P3; l: P3 }[] = []
   for (let t = 0; ; t += dt / pace) {
-    const on = t >= CARRY_S.carry, k = sweepK(on ? 'place' : 'carry', on ? t - CARRY_S.carry : t)
+    const on = t >= CARRY_S.carry, k = sweepK(on ? 'place' : 'carry', on ? t - CARRY_S.carry : t, w)
     out.push({ k, p: at(k, w), l: line(k, w) })
     if (k >= 1) return out
   }
@@ -59,12 +59,20 @@ feature('老闆的夾子帶著一支串走的路', () => {
     const steps = (o: Way, dt: number) => { const f = frames(o.w, dt); return f.slice(1).map((q, i) => ({ k: q.k, s: far(q.p, f[i].p), turn: Math.acos(Math.min(1, q.l.x * f[i].l.x + q.l.y * f[i].l.y + q.l.z * f[i].l.z)) })) }
     given('每一條路', () => { w.all = ways() })
     when('一倍速、二倍速，一秒六十格', () => {})
-    then('一倍速一格最多走 14 公分，二倍速 28 公分（以前第一格就到，一公尺多）', () => { for (const o of w.all) { for (const q of steps(o, 1 / 60)) expect(q.s, o.name).toBeLessThan(0.14); for (const q of steps(o, 2 / 60)) expect(q.s, o.name).toBeLessThan(0.28) } })
+    then('一倍速一格最多走 10 公分，二倍速 20 公分（以前第一格就到，一公尺多）', () => { for (const o of w.all) { for (const q of steps(o, 1 / 60)) expect(q.s, o.name).toBeLessThan(0.1); for (const q of steps(o, 2 / 60)) expect(q.s, o.name).toBeLessThan(0.2) } })
     and('一格最多轉 12 度，二倍速 24 度', () => { for (const o of w.all) { for (const q of steps(o, 1 / 60)) expect(q.turn, o.name).toBeLessThan(0.21); for (const q of steps(o, 2 / 60)) expect(q.turn, o.name).toBeLessThan(0.42) } })
     and('從「拿著走」換到「放下」的那一格，快慢跟前一格差不到兩公分', () => {
       const turn = CARRY_S.carry / (CARRY_S.carry + CARRY_S.place)
       for (const o of w.all) { const l = steps(o, 1 / 60), i = l.findIndex((q) => q.k >= turn); expect(Math.abs(l[i].s - l[i - 1].s), o.name).toBeLessThan(0.02); expect(Math.abs(l[i + 1].s - l[i].s), o.name).toBeLessThan(0.02) }
     })
+  })
+  scenario('拿著走的快慢是平均的：起步、收尾放慢，中間不會突然衝一段', ({ given, when, then, and }) => {
+    const w = { all: [] as Way[] }
+    given('每一條路，夾子從離開原來的地方到停在位置上方', () => { w.all = ways() })
+    when('一格一格看夾子和籤一起動了多少（走的，加上籤倒下、立起來的）', () => {})
+    const moves = (o: Way) => { const f = frames(o.w, 1 / 60).filter((q) => q.k <= 0.9); return f.slice(1).map((q, i) => Math.hypot(far(q.p, f[i].p), 0.45 * far(q.l, f[i].l))) }
+    then('最快的一格不到平均的 1.6 倍（以前將近三倍）', () => { for (const o of w.all) { const m = moves(o), mean = m.reduce((s, x) => s + x, 0) / m.length; expect(Math.max(...m) / mean, o.name).toBeLessThan(1.6) } })
+    and('剛起步的前兩格走不到最快那一格的一半，不是一下子就全速', () => { for (const o of w.all) { const m = moves(o), most = Math.max(...m); expect(m[0], o.name).toBeLessThan(most / 2); expect(m[1], o.name).toBeLessThan(most / 2) } })
   })
   scenario('放進爐床：先停在位置上方對準，再直直往下插', ({ given, when, then, and }) => {
     const w = { all: [] as Way[] }
@@ -123,6 +131,26 @@ feature('老闆的夾子帶著一支串走的路', () => {
       const near = w.far.find((o) => o.name === '火上第 2 位')!, back = w.far.find((o) => o.name === '火上第 7 位')!
       expect(back.s).toBeGreaterThan(near.s)
       for (const o of w.far) { expect(o.s).toBeGreaterThanOrEqual(0.28); expect(o.s).toBeLessThanOrEqual(0.66); let was = go(0, o); for (let t = 1 / 60; t < o.s; t += 1 / 60) { const q = go(t / o.s, o); expect(far(q, was), o.name).toBeLessThan(0.15); was = q } }
+    })
+  })
+  scenario('夾子伸到離自己很近的東西：手從自己身邊繞過去，不從頭和身體中間穿過', ({ given, when, then, and }) => {
+    // (his own measure: his head's middle 0.8 up, 0.27 round, his ears out to 0.305; his body 0.262 round; his hand 0.067)
+    const LONG = 0.225, w = { all: [] as { teeth: P3; to: P3; hand: P3; was: P3 }[] }
+    const clear = (h: P3) => Math.min(Math.hypot(h.x, h.y - 0.8, h.z) - 0.372, h.y < 0.5 ? Math.hypot(h.x, h.z) - 0.329 : Infinity)
+    const at = (a: number, r: number, y: number, x: number): { teeth: P3; to: P3; hand: P3; was: P3 } => {
+      const teeth = { x: Math.sin(a) * r, y, z: Math.cos(a) * r }, dx = x - teeth.x, dz = 0.08 - teeth.z, l = Math.hypot(dx, dz) || 1
+      const was = { x: teeth.x + (dx / l) * LONG * 0.825, y: y + LONG * 0.565, z: teeth.z + (dz / l) * LONG * 0.825 }
+      return { teeth, to: teeth, was, hand: clearOfHim({ ...was }, teeth) }
+    }
+    given('夾子尖在他四周各個方向、各種高度，近到離他中間 45 公分，手在後面朝著肩膀或朝著身體正中', () => {
+      for (let a = -2.6; a <= 2.6; a += 0.1) for (let r = 0.45; r <= 1.3; r += 0.05) for (let y = 0.35; y <= 1.25; y += 0.05) for (const x of [0, 0.2]) w.all.push(at(a, r, y, x))
+    })
+    when('照原來的樣子，手會有多深', () => { expect(Math.min(...w.all.map((o) => clear(o.was)))).toBeLessThan(-0.1) })
+    then('繞開以後，手離臉、耳朵和衣服都還有一點空', () => { for (const o of w.all) expect(clear(o.hand), JSON.stringify(o.teeth)).toBeGreaterThan(0) })
+    and('夾子尖還在原來的地方，手離它一樣遠', () => { for (const o of w.all) expect(far(o.hand, o.teeth)).toBeCloseTo(far(o.was, o.teeth), 6) })
+    and('本來就碰不到自己的，手一點都不動', () => { for (const o of w.all) if (clear(o.was) > 0.03 && (o.was.y > 0.85 || Math.hypot(o.was.x, o.was.z) > 0.36)) expect(far(o.hand, o.was), JSON.stringify(o.teeth)).toBeLessThan(1e-9) })
+    and('夾子慢慢移過去，手也慢慢讓開，不會忽然跳到另一邊', () => {
+      for (const y of [0.4, 0.6, 0.8, 1, 1.2]) for (const r of [0.5, 0.6, 0.8]) { let p = at(-1.6, r, y, 0.2).hand; for (let a = -1.59; a <= 1.6; a += 0.01) { const q = at(a, r, y, 0.2).hand; expect(far(p, q), `${y} ${r} ${a.toFixed(2)}`).toBeLessThan(0.05); p = q } }
     })
   })
   scenario('夾子已經在動的時候去夾下一支：順著原來的方向彎過去，不先停死', ({ given, when, then, and }) => {

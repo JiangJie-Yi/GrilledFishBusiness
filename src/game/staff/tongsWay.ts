@@ -18,10 +18,49 @@ const soft = (k: number) => { const x = clamp(k); return x * x * (3 - 2 * x) }
  * as he goes with it (the hood's mouth is 1.38 over the table, over the middle of the fire)
  */
 export const WAY = { low: 0.34, out: 0.3, near: 1.12, hover: 0.07, clear: 0.03, most: 1.28 }
+/** off gathering, on at one pace, slowing in: `k` (0..1) of the time, so much of it (`a`) to gather and as much to slow. No quicker at its quickest than
+ * it has to be (by `soft`, half as quick again as on the whole) */
+export function glide(k: number, a: number) {
+  const x = clamp(k), v = 1 / (1 - a)
+  return x < a ? (v * x * x) / (2 * a) : x > 1 - a ? 1 - (v * (1 - x) * (1 - x)) / (2 * a) : v * (x - a / 2)
+}
 /** (s) the carrying over and the setting down: one way, from out of the one place to down in the other */
 export const SWEEP_S = CARRY_S.carry + CARRY_S.place
-/** how far along that way (0..1), `t` s into either step of it (past the end of the first: on into the second) */
-export const sweepK = (phase: 'carry' | 'place', t: number) => clamp(((phase === 'place' ? CARRY_S.carry : 0) + t) / SWEEP_S)
+/** the last of that time: over its place a moment and down into it (the way's own HOVER on) */
+const DOWN_IN = 0.13, HOVER = 0.9
+/** in how many steps the way over is measured (evenOut); as much of the time as this share of it for what hardly moves on it */
+const EVEN = 40, LEAST = 0.12
+/** how far along that way (0..1), `t` s into either step of it (past the end of the first: on into the second): at one pace over the length of it as it
+ * is (evenOut), whether he's lifting it, turning with it or tipping it over. (By the way's own measure, the lift, the turn and the tip at their quickest
+ * at once: at double speed most of a metre in a frame) */
+export function sweepK(phase: 'carry' | 'place', t: number, w: Sweep) {
+  const u = clamp(((phase === 'place' ? CARRY_S.carry : 0) + t) / SWEEP_S)
+  if (u >= 1 - DOWN_IN) return HOVER + ((1 - HOVER) * (u - 1 + DOWN_IN)) / DOWN_IN
+  const s = glide(u / (1 - DOWN_IN), 0.22)
+  let i = 0
+  while (i < EVEN - 1 && w.even[i + 1] < s) i++
+  const a = w.even[i], b = w.even[i + 1]
+  return (HOVER * (i + (b > a ? clamp((s - a) / (b - a)) : 0))) / EVEN
+}
+/** the way of `w` measured, up to over its place: how much of it's behind by each step along it (0..1), how far their teeth go and how far what's in them is
+ * tipped over (so much of a metre a radian) counted together; or its top (`up` on past them: a saury's most of a metre) flung further than that, so much
+ * of how far that goes */
+const TIPPED = 0.45, FLUNG = 0.65
+function evenOut(w: Sweep, up: number) {
+  let long = 0
+  carryWay(0, w, AT); lineWay(0, w, LINE)
+  let x = AT.x, y = AT.y, z = AT.z, lx = LINE.x, ly = LINE.y, lz = LINE.z
+  w.even[0] = 0
+  for (let i = 1; i <= EVEN; i++) {
+    const k = (HOVER * i) / EVEN
+    carryWay(k, w, AT); lineWay(k, w, LINE)
+    const dx = AT.x - x, dy = AT.y - y, dz = AT.z - z, ex = LINE.x - lx, ey = LINE.y - ly, ez = LINE.z - lz
+    long += Math.max(Math.hypot(dx, dy, dz, TIPPED * ex, TIPPED * ey, TIPPED * ez), FLUNG * Math.hypot(dx + ex * up, dy + ey * up, dz + ez * up))
+    w.even[i] = long
+    x = AT.x; y = AT.y; z = AT.z; lx = LINE.x; ly = LINE.y; lz = LINE.z
+  }
+  for (let i = 1; i <= EVEN; i++) w.even[i] = (w.even[i] / (long || 1) + (LEAST * i) / EVEN) / (1 + LEAST)
+}
 /** the same way in so much of that time: a short one sooner done, one up over the others and round behind him longer about it */
 export function paceOver(w: Sweep) {
   let long = 0
@@ -63,6 +102,39 @@ export function handOver(a: number, l: number, back: number) {
   return over * (RACK.top + 0.1)
 }
 
+/** his right shoulder, so far out to his side (the world's), as he stands at `him` turned to `v`: his arm goes out to it from there, not from his middle */
+const SHOULDER = 0.336
+export function shoulderTo(him: P3, v: P3, out: P3): P3 {
+  const x = v.x - him.x, z = v.z - him.z, l = Math.hypot(x, z) || 1
+  out.x = him.x + (z / l) * SHOULDER; out.y = him.y; out.z = him.z - (x / l) * SHOULDER
+  return out
+}
+
+/** his head and his round body (his own measure): the middle of each ball of them, so high, and how far off it the middle of his hand stays */
+const HIM: readonly (readonly [number, number])[] = [[0.8, 0.385], [0.46, 0.345], [0.3, 0.345], [0.14, 0.345]]
+/** how much sooner round by his right than over or under, the deeper in him it'd be: it's his right hand */
+const ROUND = 1.5
+/**
+ * His hand kept out of himself, as he has his tongs out to something near him: `hand` where he'd have it, their teeth at `teeth` (both his own frame's),
+ * moved to where it's clear of his head and his body, as far from the teeth as it was: round himself with it, never through. (What's nearly in reach of his
+ * elbow has their grip back in his own face: 12 cm into it)
+ */
+export function clearOfHim(hand: P3, teeth: P3): P3 {
+  for (let n = 0; n < 2; n++) for (const [y, r] of HIM) {
+    // (`D` from the teeth to the middle of it, `G` to the hand: turned away from D in the plane of the two till it's the ball's round off it)
+    const dx = -teeth.x, dy = y - teeth.y, dz = -teeth.z, d = Math.hypot(dx, dy, dz) || 1e-9
+    const gx = hand.x - teeth.x, gy = hand.y - teeth.y, gz = hand.z - teeth.z, l = Math.hypot(gx, gy, gz) || 1e-9
+    const c = Math.min(1, (gx * dx + gy * dy + gz * dz) / (d * l)), most = Math.min(1, Math.max(-1, (l * l + d * d - r * r) / (2 * l * d)))
+    if (c <= most) continue
+    const s = Math.sqrt(1 - most * most), deep = (1 - Math.acos(c) / Math.acos(most)) * s * ROUND
+    let ox = gx / l - (c * dx) / d + deep * (1 - (dx * dx) / (d * d)), oy = gy / l - (c * dy) / d - (deep * dx * dy) / (d * d), oz = gz / l - (c * dz) / d - (deep * dx * dz) / (d * d)
+    const o = Math.hypot(ox, oy, oz) || 1
+    ox /= o; oy /= o; oz /= o
+    hand.x = teeth.x + l * ((most * dx) / d + s * ox); hand.y = teeth.y + l * ((most * dy) / d + s * oy); hand.z = teeth.z + l * ((most * dz) / d + s * oz)
+  }
+  return hand
+}
+
 /** (s) how long he takes out to something: nothing's reached for in an instant, nor what's far, or round behind him, as quickly as what's near */
 export function reachS(him: P3, from: P3, to: P3) {
   const r0 = Math.hypot(from.x - him.x, from.z - him.z), r1 = Math.hypot(to.x - him.x, to.z - him.z)
@@ -70,7 +142,7 @@ export function reachS(him: P3, from: P3, to: P3) {
 }
 /** how far along the flat his tongs are on the way out, and how much of the height over the straight way: up over what's before him first, then in at
  * it on the level, not down on it from above through what's on it */
-const outAt = (k: number) => soft(k / 0.94)
+const outAt = (k: number) => glide(k / 0.94, 0.28)
 const outUp = (k: number) => soft(k / 0.32) * (1 - soft((k - 0.36) / 0.38))
 /** out to something at `to`, round `him` (never across him: his hand's a good way nearer him than their teeth), `k` (0..1) of the reach; `up`: so far
  * over the straight way at the most (reachUp). Gone over from the end of it to the beginning, the way back from it: off it on the level first, then
@@ -102,14 +174,16 @@ export const coast = (v: number, s: number, k: number) => (k >= 1 ? 0 : v * s * 
 /** a way over with one: round whom, from where to where, its line (its point to its top, a unit vector) as it is and as it's to be; the bearings he goes
  * round by, and which side of him its top is as he has it level (1 his left, his own +x; -1 his right); how high it's to go; and when on the way: lifted
  * by, begun to be let down from, him round from and to, it in toward him and out again from and to, it level from and by, set as it's to be from and by;
- * `wide`: so far round to one side of its place on the way out to it (radians), about the hood */
+ * `wide`: so far round to one side of its place on the way out to it (radians), about the hood; `even`: how much of its length is behind by each step
+ * along it (evenOut) */
 export type Sweep = {
   him: P3; from: P3; to: P3; a: P3; b: P3; a0: number; a1: number; side: number; top: number; wide: number
   up: number; down: number; go: number; there: number; pull: number; put: number; tip: number; level: number; set: number; done: number
+  even: Float64Array
 }
 const p3 = (): P3 => ({ x: 0, y: 0, z: 0 })
 export const newSweep = (): Sweep => ({ him: p3(), from: p3(), to: p3(), a: p3(), b: p3(), a0: 0, a1: 0, side: 1, top: 0, wide: 0,
-  up: 0, down: 0, go: 0, there: 0, pull: 0, put: 0, tip: 0, level: 0, set: 0, done: 0 })
+  up: 0, down: 0, go: 0, there: 0, pull: 0, put: 0, tip: 0, level: 0, set: 0, done: 0, even: new Float64Array(EVEN + 1) })
 const copy = (o: P3, v: P3) => { o.x = v.x; o.y = v.y; o.z = v.z }
 const standsUp = (line: P3) => Math.hypot(line.x, line.z) < 0.7
 /** the middle of the fire, the hood over it; as near in line with it from him as BEHIND (radians), what's beyond it is right behind it; gone out by it no
@@ -206,5 +280,6 @@ export function overAll(w: Sweep, others: readonly Standing[], up: number, wide:
     }
   }
   w.top = Math.min(w.top, Math.max(WAY.most, y0 + 0.1, y1))
+  evenOut(w, up)
   return w.top
 }
