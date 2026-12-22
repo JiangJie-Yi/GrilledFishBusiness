@@ -262,8 +262,9 @@ const openTongs = (() => {
 /** how many sticks burnt to ash in the bed before it's raked over, and how much the fire comes up for it (item 108) */
 export const ASH_TIDY = 3
 export const TIDY_GAIN = 0.08
-/** how long the irons are worked over the fire, clicked (item 108) */
-const IRONS_S = 1.4
+/** how long the irons are worked over the fire, clicked (item 108); and with how much of that to go the ash is out and the coals pushed in */
+export const IRONS_S = 1.4
+export const RAKED_AT = 0.9
 function SousIronsImpl() {
   // (on the top at the bay's right-hand side, by his right hand a little behind where he stands, leant back toward the crate (lay-) a little
   // past upright; item 1090's follow-up: by the bay's mouth it was, 0.26 in from the table's end, as near him while the bay was shorter)
@@ -298,8 +299,8 @@ function SousIronsImpl() {
     const o = m.current
     if (!o) return
     const left = (IRONS.until - performance.now()) / 1000
-    // (clicked: the fire tidied once they've been worked over it)
-    if (IRONS.ask && left <= 0) { IRONS.ask = false; IRONS.tidy?.() }
+    // (clicked: the fire tidied while they're worked over it)
+    if (IRONS.ask && left <= RAKED_AT) { IRONS.ask = false; IRONS.tidy?.() }
     const k = left > 0 ? Math.min(1, Math.min(left, 1.6 - Math.min(1.6, left)) / 0.3) : 0
     o.rotation.x = 0.28 + k * 0.75
     o.rotation.z = 0.05 + k * Math.sin(performance.now() / 90) * 0.18

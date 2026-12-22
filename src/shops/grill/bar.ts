@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
 import type { WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
+import type { Lay } from '@/game/kitchen/coalPile'
 import { stillSeen } from '@/game/kitchen/chefFlow'
 import { RUSH } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
@@ -2172,7 +2173,8 @@ export type CarriedCoal = { g: THREE.Object3D; wide: number; long: number; tx: n
  * portion (or of `n`) still in the crate, in the order they're to go in, each stood there as it is (none: the bed full, the crate empty); `gripped`
  * one lifted out; `moved` one's pose changed after the fire's frame, drawn again as it is; `drop` one let go where it is, in its place `s` seconds
  * after (the game's), and the fire told; `leave` those not taken after all, back in the crate; `spark` where the irons are poked in: a few sparks and
- * flakes, the sticks by it jolted; `stands` whether there's a skewer in that place round the fire (game/fireSlots), or on its way into it
+ * flakes, the sticks by it jolted; `stands` whether there's a skewer in that place round the fire (game/fireSlots), or on its way into it; `bed` the
+ * sticks lying in the bed now
  */
 export const COAL_STICKS: {
   frame: THREE.Object3D | null
@@ -2183,7 +2185,8 @@ export const COAL_STICKS: {
   leave: ((list: CarriedCoal[]) => void) | null
   spark: ((x: number, y: number, z: number) => void) | null
   stands: ((slot: number) => boolean) | null
-} = { frame: null, keep: null, gripped: null, moved: null, drop: null, leave: null, spark: null, stands: null }
+  bed: (() => Lay[]) | null
+} = { frame: null, keep: null, gripped: null, moved: null, drop: null, leave: null, spark: null, stands: null, bed: null }
 /**
  * (item 1832) the irons' tongs (cookTable's, the one pair there is): `rest`, where they stand on the table (the world: their tips' middle the origin,
  * y up them to the ring, x the way they open), false till they're there; `hold`, put there in a hand instead, open that far (radians, each arm; 0

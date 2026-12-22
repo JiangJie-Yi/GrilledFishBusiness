@@ -7,19 +7,19 @@
 // from the tips, the hand on the handle. So a stick's never off the tips nor the tongs out of the hand, whatever the speed and however long a frame.
 // Where a stick's to be gripped and laid is asked of the crate and the bed as it's begun (COAL_STICKS), never a place written down here.
 import * as THREE from 'three'
-import { FEET } from '@/game/kitchen/coalPile'
+import { FEET, heightOver, lieAt, type Lay } from '@/game/kitchen/coalPile'
 import { RING_AZ } from '@/game/kitchen/fireSlots'
 import { keep } from '@/game/system/hotKeep'
 import { sizeOf } from '@/game/staff/acting'
 import {
-  FACE, GRIP_AT, HAND_L, HAND_UP, WAYS, apart, crossOf, beatAt, beatLength, flickOf, newTongs, pokeTongs, roundTongs, startRound, stepRound, stickTongs, strokesOf, takeTongs, wayIn,
+  FACE, GRIP_AT, HAND_L, HAND_UP, SWING_D, WAYS, apart, crossOf, beatAt, beatLength, flickOf, newTongs, pokeTongs, roundTongs, startRound, stepRound, stickTongs, strokesOf, takeTongs, wayIn,
   type CoalBeat, type CoalRound, type Drop, type Spot, type Tongs,
 } from '@/game/staff/coalRound'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { COAL_ROUND, COAL_STICKS, FIRE_TONGS, TONGS_SIZE, type CarriedCoal } from '@/shops/grill/bar'
 import { MODEL_LEN, MODEL_R } from '@/shops/grill/kitchen/binchotanModel'
-import { ringFootR } from '@/shops/grill/roasting/hearth'
+import { PIT_LIFT, ringFootR } from '@/shops/grill/roasting/hearth'
 
 /** how far up from its middle a stick's gripped, of its half length: near its top, clear of the others round it in the crate */
 const GRIP = 0.7
@@ -275,9 +275,53 @@ function roomIn(A: Act, c: CarriedCoal | null, beat: CoalBeat, from: number, eac
   }
 }
 
+/** how much higher than their middle the irons may be, an arm of them turned uppermost (metres) */
+const IRONS_HIGH = 0.016
+/** how much is left under the trivet's ring by what goes in under it, the tips at (x, y, z), `d` out at bearing `a`: a stick gripped there, pointing `v`
+ * to its near end, and the irons */
+function ringOver(a: number, d: number, x: number, y: number, z: number, v: THREE.Vector3, half: number, r: number) {
+  const n = (1 - GRIP) * half - r, l = (1 + GRIP) * half - r, b = a + crossOf(d), up = HAND_UP.fire / HAND_L, along = HAND_L * Math.sqrt(1 - up * up)
+  return Math.min(underRing(x + v.x * n, y + v.y * n, z + v.z * n, x - v.x * l, y - v.y * l, z - v.z * l, r),
+    underRing(x, y, z, x - Math.sin(b) * along, y + HAND_UP.fire, z - Math.cos(b) * along, ARM_R + IRONS_HIGH))
+}
+/** the sticks lying in the bed as this one's way in to it is looked for; one held over them, as it's asked about; which way it points then */
+let BED: Lay[] = []
+const HELD: Lay = { x: 0, z: 0, yaw: 0, y: 0, slope: 0 }, POINTS = new THREE.Vector3()
+/** one let go of short of its place, by each way in (0 out: not worked out yet): how far out the tips are then, how high, how steeply it rises to the
+ * end gripped */
+const LET = Array.from({ length: 2 * WAYS }, () => ({ d: 0, y: 0, m: 0 }))
+/**
+ * That, for the tips no more than `d` out at bearing `a`, the stick pointing `yaw` from its middle to the end gripped (item 1835: the heap's high in the
+ * middle: let go of at its place's own height and slope, one going to its far side went in through it): as it'd come to rest on what lies there, a little
+ * over it, no lower than `low`; only as far in as it goes in so, the irons too, under the trivet's ring; and not against what stands there, if it
+ * needn't be let go of much sooner for that
+ */
+function letGo(A: Act, a: number, d: number, yaw: number, half: number, r: number, low: number, out: { d: number; y: number; m: number }) {
+  const cx = Math.cos(yaw), cz = Math.sin(yaw), n = (1 - GRIP) * half - r, l = (1 + GRIP) * half - r
+  out.d = 0
+  for (let m = 0; ; d -= 0.03) {
+    const x = A.x + Math.sin(a) * d, z = A.z + Math.cos(a) * d
+    let y = 0
+    for (let k = 0; k < 2; k++) {
+      const g = (GRIP * half) / Math.hypot(1, m), rest = lieAt(x - cx * g, z - cz * g, yaw, half, r, BED, PIT_LIFT)
+      m = rest.slope
+      y = rest.y + (m * GRIP * half) / Math.hypot(1, m)
+    }
+    y = Math.max(low, y + SET_DOWN)
+    looks += 12
+    const v = POINTS.set(cx, m, cz).normalize(), last = d < SWING_D + 0.25
+    const clear = ringOver(a, d, x, y, z, v, half, r) > 0.004
+    const stands = clear && roomBy(x + v.x * n, y + v.y * n, z + v.z * n, x - v.x * l, y - v.y * l, z - v.z * l, r + STICK_ROOM) < 0
+    if (clear && !stands || !out.d && (clear || last)) { out.d = d; out.y = y; out.m = m }
+    if (clear && !stands || last || out.d && d < out.d - 0.12) return
+  }
+}
+
 /** the next stick: where it's gripped, stood in the crate as it is, the wrist for it */
 function aimStick(A: Act) {
   const c = A.list[A.r.n]
+  BED = COAL_STICKS.bed?.() ?? []
+  for (const l of LET) l.d = 0
   A.each = A.r.each
   A.bigWas = A.big; A.big = sizeOf(A.who, NOW.sticks++).amp
   A.w0 = c.g.scale.x; A.l0 = c.g.scale.y
@@ -309,15 +353,25 @@ function aimWay(A: Act, all: boolean) {
 /** the `i`-th way in (either end of it can be the one gripped): where it's let go of, how fast the tips go by then and how long it's on its way after, the
  * wrist for it. What that way costs told (its way on to its place, metres; not under `least`, and nothing's worked out) */
 function layBy(A: Act, c: CarriedCoal, i: number, least: number) {
-  const s = i % 2 ? -1 : 1, half = (MODEL_LEN * c.long) / 2, flat = Math.hypot(1, c.slope)
+  const s = i % 2 ? -1 : 1, half = (MODEL_LEN * c.long) / 2, flat = Math.hypot(1, c.slope), r = MODEL_R * c.wide
   const wx = (s * Math.cos(c.yaw)) / flat, wy = (s * c.slope) / flat, wz = (s * Math.sin(c.yaw)) / flat
   polar(A, T.set(c.tx + wx * GRIP * half, c.top + wy * GRIP * half, c.tz + wz * GRIP * half), AT)
-  const left = wayIn(AT, i >> 1, A.lay)
-  let cost = left + (wx * (A.x - c.tx) + wz * (A.z - c.tz) > 0 ? 0 : FAR_END)
+  let left = wayIn(AT, i >> 1, A.lay)
+  const end = wx * (A.x - c.tx) + wz * (A.z - c.tz) > 0 ? 0 : FAR_END
+  let cost = left + end
   if (cost >= least) return cost
+  // (short of it: only as far in as it's let go of over what lies there)
+  const got = left > 0.02 ? LET[i] : null
+  if (got) {
+    if (!got.d) letGo(A, A.lay.a, A.lay.d, Math.atan2(wz, wx), half, r, Math.min(TOSS_MOST, Math.max(AT.y + TOSS_OVER, TOSS_Y)), got)
+    A.lay.d = Math.min(A.lay.d, got.d)
+    left = Math.hypot(A.x + Math.sin(A.lay.a) * A.lay.d - T.x, A.z + Math.cos(A.lay.a) * A.lay.d - T.z)
+    cost = left + end
+    if (cost >= least) return cost
+  }
   // (past what stands there on the last of its way, if it's by a good deal the nearer)
   if (left > 0.02) {
-    const gx = A.x + Math.sin(A.lay.a) * A.lay.d - T.x, gz = A.z + Math.cos(A.lay.a) * A.lay.d - T.z, r = MODEL_R * c.wide, up = (1 - GRIP) * half - r, dn = (1 + GRIP) * half - r
+    const gx = A.x + Math.sin(A.lay.a) * A.lay.d - T.x, gz = A.z + Math.cos(A.lay.a) * A.lay.d - T.z, up = (1 - GRIP) * half - r, dn = (1 + GRIP) * half - r
     let room = Infinity
     for (let k = 1; k <= 4; k++) {
       const x = T.x + (gx * k) / 5, y = T.y + (TOSS_OVER * k) / 5, z = T.z + (gz * k) / 5
@@ -326,12 +380,29 @@ function layBy(A: Act, c: CarriedCoal, i: number, least: number) {
     if (room < 0) { cost += PAST; if (cost >= least) return cost }
   }
   c.back = s < 0
-  const f = flickOf(left, A.lay.d, A.each)
+  const f = flickOf(left, A.lay.d, A.each), m = f.flick > 0 && got ? got.m : c.slope * s
+  V.set(Math.cos(c.yaw) * s, m, Math.sin(c.yaw) * s).normalize()
   A.lay.flick = f.flick; A.slide = f.s
-  A.lay.y = f.flick > 0 ? Math.min(TOSS_MOST, Math.max(AT.y + TOSS_OVER, TOSS_Y)) : AT.y + SET_DOWN
+  A.lay.y = f.flick > 0 && got ? got.y : AT.y + SET_DOWN
+  // (in over those by its place, not through them, the last of the way in: then down onto it)
+  if (BED.length) {
+    HELD.yaw = Math.atan2(V.z, V.x); HELD.slope = m; HELD.half = half; HELD.r = r
+    let y = A.lay.y
+    for (let n = 0; n < 5; n++) {
+      const d = A.lay.d - 0.02 * n
+      HELD.x = A.x + Math.sin(A.lay.a) * d - V.x * GRIP * half; HELD.z = A.z + Math.cos(A.lay.a) * d - V.z * GRIP * half
+      y = Math.max(y, heightOver(HELD, BED, PIT_LIFT) + V.y * GRIP * half + 0.006)
+    }
+    // (no higher than goes in under the trivet's ring)
+    const x = A.x + Math.sin(A.lay.a) * A.lay.d, z = A.z + Math.cos(A.lay.a) * A.lay.d
+    y = Math.min(y, A.lay.y + Math.max(0, Math.min(0.07, ringOver(A.lay.a, A.lay.d, x, A.lay.y, z, V, half, r) - 0.004)))
+    looks += 2
+    if (!(f.flick > 0)) A.slide = Math.max(f.s, Math.sqrt((y - AT.y) / 4.9))
+    A.lay.y = y
+  }
   stickTongs(1, A.each, A.from, A.grip, A.lay, A.clear, TMP)
   runOf(TMP)
-  gripFor(V.set(wx, wy, wz), A.roll0, A.turn0, LAY_OFF)
+  gripFor(V, A.roll0, A.turn0, LAY_OFF)
   A.roll1 = GOT.roll; A.turn1 = GOT.turn; A.slope1 = GOT.slope
   return cost
 }
