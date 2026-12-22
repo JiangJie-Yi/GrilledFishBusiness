@@ -36,7 +36,8 @@ import common  # noqa: E402
 from common import *  # noqa: E402,F403
 import foodkit  # noqa: E402
 import foodraw  # noqa: E402
-from fall import Fall  # noqa: E402
+from fall import Fall, any_way, fence, lay  # noqa: E402
+from fall import heap as fell  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -512,25 +513,6 @@ BODY = {k: body_of(VEG[k]) for k in ("Corn1", "Radish0")}
 SACK_K, CRATE_K, BASKET_K = 1 / 1.4, 1 / 1.11, 1 / 1.1
 
 
-def at_game(m):
-    """where a matrix (Blender's) puts a thing's middle, in the game's frame"""
-    t = m.translation
-    return t.x, t.z, -t.y
-
-
-def lay(along, front=(0, 1, 0), roll=0.0):
-    """the turn that lays a vegetable along `along` (its stalk's end that way; the game's frame), its own front (an ear of corn's, where its husk's
-    torn open) toward `front`, rolled `roll` about itself"""
-    a = P(*along).normalized()
-    u = P(*front)
-    u = (u - a * u.dot(a)).normalized()
-    return Matrix((u, a.cross(u), a)).transposed().to_quaternion() @ Quaternion((0, 0, 1), roll)
-
-
-def any_way(rnd):
-    return Quaternion([rnd.gauss(0, 1) for _ in range(4)]).normalized()
-
-
 def stood(rnd, tip):
     """its stalk up, tipped as far as `tip` any way"""
     a, t = rnd.uniform(0, 2 * math.pi), rnd.uniform(0, tip)
@@ -538,35 +520,10 @@ def stood(rnd, tip):
 
 
 def heap(fall, kinds, name, parent, scale, zone, turn, good, seed_, tries=60, vary=0.04):
-    """what's in one container, or one bin of it: `kinds`' vegetables one after another, each felt for at `tries` places in `zone` (rnd, how many there
-    are already -> x, z) turned as `turn` (the same two) says, and left where it lies best (`good`, of where its middle came to rest: less is better,
-    None: not there); "<name>0", "<name>1"... under `parent`, the first the lowest; no two quite of a size (`vary`). Where there's no room for
-    one, the last few before it are taken out again and laid another way"""
-    rnd = random.Random(seed_)
-    made, backs = [], 0
-    while len(made) < len(kinds):
-        k = len(made)
-        kind, size = kinds[k], scale * rnd.uniform(1 - vary, 1 + vary)
-        for more in (1, 3):
-            tried = []
-            for _ in range(tries * more):
-                x, z = zone(rnd, k)
-                tried.append((x, -z, turn(rnd, k)))
-            where = fall.put(BODY.get(kind, VEG[kind]), size, tried, lambda m: good(*at_game(m), m), tries // 10 * more, 0.0 if more == 1 else 0.3)
-            if where is not None:
-                break
-        if where is None:
-            backs += 1
-            if not made or backs > 10:
-                raise RuntimeError(f"HEAP {name}: no room for {kind} after {k}")
-            n = min(1 + backs // 2, k)
-            fall.back(n)
-            for o in made[-n:]:
-                parts.remove(o)
-                bpy.data.objects.remove(o, do_unlink=True)
-            del made[-n:]
-            continue
-        made.append(put(f"{name}{k}", VEG[kind], where, parent))
+    """what's in one container, or one bin of it: `kinds`' vegetables let fall into it one after another (fall.py's heap): "<name>0", "<name>1"...
+    under `parent`, the first the lowest"""
+    at, backs = fell(fall, [BODY.get(k, VEG[k]) for k in kinds], scale, zone, turn, good, seed_, name, tries, vary)
+    made = [put(f"{name}{k}", VEG[kind], m, parent) for k, (kind, m) in enumerate(zip(kinds, at))]
     print("HEAP", name, len(made), "of", len(kinds), "taken back", backs, "top", round(max(max((o.matrix_basis @ v.co).z for v in o.data.vertices) for o in made), 3))
     return made
 
@@ -585,15 +542,6 @@ def on_floor(name, me, x, z, turn, scale, floor=0.0):
     m = Matrix.Translation(P(x, 0, z)) @ turn.to_matrix().to_4x4() @ Matrix.Scale(scale, 4)
     low = min((m @ v.co).z for v in me.vertices)
     return put(name, me, Matrix.Translation((0, 0, floor + 0.001 - low)) @ m)
-
-
-def fence(x0, x1, y0, y1, z0, z1):
-    """a board only the falling vegetables find (the game's frame)"""
-    bpy.ops.mesh.primitive_cube_add(size=1, location=P((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
-    o = active()
-    o.scale = (x1 - x0, z1 - z0, y1 - y0)
-    bpy.context.view_layer.update()
-    return o
 
 
 def gone(things):

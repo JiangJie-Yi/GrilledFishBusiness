@@ -1,12 +1,13 @@
-// The kitchen's stores: what's kept in the cook's table's two cupboards (blender/cubbystock.py: the soy sauce and mirin, the pickle jar, the
-// cloths and the salt box on the right; the binchotan, the skewers, the foil and the lemons on the left; no plates, those are all on the dish
-// racks) and the sacks of raw potatoes and sweet potatoes against the kitchen side of the bar (blender/produce.py).
+// The kitchen's stores: what's kept in the cook's table's two fridges (blender/cubbystock.py: the soy sauce, the miso, the pickle jar, the milk,
+// the wasabi, the yuzu and the lemons on the right; the roots, the greens, the mushrooms, the cut meat, the rice cakes and the rice balls on the
+// left; no plates, those are all on the dish racks) and the sacks, the crates and the basket of raw vegetables against the kitchen side of the
+// bar (blender/produce.py).
 import { useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
-import { countedBatch, homeCopy, mergeByMaterial, pileBatch, plainColours } from '@/scene/render/StaticBatch'
+import { countedBatch, mergeByMaterial, pileBatch, plainColours } from '@/scene/render/StaticBatch'
 import { parOf, sackSlump, unitsShown } from '@/game/stock/pantry'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { SACK_STICKS, SEASON_GOODS } from '@/game/stock/supplies'
@@ -29,9 +30,10 @@ const PRODUCE_URL = import.meta.env.BASE_URL + 'models/produce.glb'
 const METAL = /^Stock(Cap|Iron|Steel|FoilEnd|OilTin)$/
 /** what's seen from inside as well as out: the sacks, open at the mouth; the newspaper up the crates' and the basket's sides */
 const OPEN = /^(ProduceSack|CharcoalSack|CrateNewspaper)/
-/** the raw vegetables, all of them one picture's (blender/foodraw.py, item 1834): drawn as the grill's food is, their relief and how each spot of
- * them takes the light (a tomato's wax, a potato's earth) theirs; how much brighter than they're painted (they stand in the counter's shade) */
-const VEG = 'Produce', VEG_LIFT = 1.15
+/** the raw food, a model's all one picture's: drawn as the grill's food is, its relief and how each spot of it takes the light (a tomato's wax, a
+ * potato's earth) its own, and how much brighter than it's painted. The vegetables by the bar (blender/foodraw.py, item 1834: they stand in the
+ * counter's shade); what's in the fridges, their crates, baskets and plates with it (blender/foodlarder.py, items 1824 and 1831: they've a lamp) */
+const FOOD_LIFT: Record<string, number> = { Produce: 1.15, Larder: 1 }
 /** the produce sacks' cloth: its cross-weave pressed in (a normal map, blender/produce.py's WEAVE_N), kept */
 const WOVEN = /^ProduceSack(Potato|Sweet|Onion|Empty)$/
 /** how much brighter each sack's burlap is drawn than it's woven */
@@ -154,8 +156,8 @@ function fromOnce(map: THREE.Texture, key: string, make: (map: THREE.Texture) =>
   if (!t) { t = make(map); made.set(key, t) }
   return t
 }
-/** too small or too fine for an ink line (the skewers, their ties, the labels and the marks on things; a sheet of newspaper, an edge all round) */
-const UNINKED = /Skewer|Label|Mark|Spice\d|SpiceCap|FoilRoll|Lemon\d|ProduceSack\dInside|Lattice|_Paper_/
+/** too small or too fine for an ink line (the labels and the marks on things; a sheet of newspaper, an edge all round) */
+const UNINKED = /Label|Mark|Spice\d|SpiceCap|FoilRoll|ProduceSack\dInside|Lattice|_Paper_/
 /** a card whose picture is its shape (the basket's lattice band, item 555): cut by its alpha, both its sides drawn */
 const CUTOUT = /Cutout/
 
@@ -178,10 +180,10 @@ function partOf(scene: THREE.Group, node: string, width: number, keep?: (o: THRE
           const g = new THREE.MeshStandardMaterial({ color: sm.color.clone(), metalness: 0.8, roughness: Math.max(0.25, sm.roughness), envMapIntensity: 0.8 })
           reflectStudio(g)
           t = g
-        } else if (sm.name === VEG) {
-          const veg = asPainted(toToon(sm))
-          veg.color.multiplyScalar(VEG_LIFT)
-          t = veg
+        } else if (FOOD_LIFT[sm.name]) {
+          const food = asPainted(toToon(sm))
+          food.color.multiplyScalar(FOOD_LIFT[sm.name])
+          t = food
         } else {
           const cut = CUTOUT.test(sm.name)
           const toon = new THREE.MeshToonMaterial({ color: sm.color.clone(), map: sm.map ?? null, side: OPEN.test(sm.name) || cut ? THREE.DoubleSide : THREE.FrontSide, alphaTest: cut ? 0.5 : 0 })
@@ -212,56 +214,68 @@ function partOf(scene: THREE.Group, node: string, width: number, keep?: (o: THRE
   return r
 }
 
-/** what's in one of the cook's table's cupboards ('right' or 'left'), standing on its floor, x along the table, +z toward its doors */
+/** how high over the fridge's floor (its own units) the top of what stands there is taken to be, for the second cook's hand to come in over the
+ * leeks at the front of it and under its shelf */
+const HAND_UNDER = 0.165
+const REACH_BOX = new THREE.BoxGeometry(1, 1, 1)
+/** what's in one of the cook's table's fridges ('right' or 'left'), standing on its floor, x along the table, +z toward its doors */
 export function CubbyStock({ which }: { which: 'right' | 'left' }) {
   useStudio()
   const gltf = useGLTF(STOCK_URL) as unknown as { scene: THREE.Group }
   const view = useMemo(() => {
-    // (nothing folded together at first: each part shown or hidden by its stock, then what's shown drawn as one copy by material (homeCopy),
-    // made again only when what's shown changes)
     const r = partOf(gltf.scene, which === 'right' ? 'StockRight' : 'StockLeft', 0.0025, () => true)
+    r.updateMatrixWorld(true)
     // (anything the table doesn't name: by whether there's any of the cupboard's foods, as it all went before)
     const rest = which === 'right' ? CHILLED_SAUCES : CHILLED_FOODS
-    const parts = [...r.children].map((top) => {
+    const parts = r.children.map((top) => {
       const at = CUBBY_PARTS.findIndex((e) => e.re.test(top.name))
       const e = at >= 0 ? CUBBY_PARTS[at] : null
       const m = e?.counted ? e.re.exec(top.name) : null
+      // (its own meshes, their ink lines under them)
       const meshes: THREE.Mesh[] = []
-      top.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh) })
-      return { top, meshes, ids: e?.ids ?? rest, entry: at, unit: m ? +m[1] : null }
+      top.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o.parent as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh) })
+      return { name: top.name, meshes, ids: e?.ids ?? rest, entry: at, unit: m ? +m[1] : null, box: new THREE.Box3().setFromObject(top) }
     })
     // (how many of each counted one there are)
     const all = new Map<number, number>()
     for (const p of parts) if (p.unit !== null) all.set(p.entry, Math.max(all.get(p.entry) ?? 0, p.unit + 1))
-    return { r, parts, all, key: '', copy: null as THREE.Object3D | null, at: -1 }
+    // (all of it folded together by material and the ink round it into one, each part shown or not in place (pileBatch, item 804): a copy of
+    // what's shown was made afresh every time a portion was taken, and they're twice the food they were (item 1824))
+    const own = new Set(r.children), pile = pileBatch(r, parts.map((p) => p.meshes))
+    const drawn = r.children.filter((c) => !own.has(c)) as THREE.Mesh[]
+    for (const c of own) c.removeFromParent()
+    // (the doors before them are what's pointed at)
+    for (const m of drawn) m.raycast = () => {}
+    // (what the second cook reaches in to for a food (item 1379) is found by its name (roasting/crew's cubbyItem: the middle of its top): a box
+    // round each heap and what holds it, never drawn, there whether there's any of it or not)
+    CUBBY_PARTS.forEach((e, i) => {
+      const first = parts.find((p) => p.entry === i)
+      if (!first) return
+      const box = new THREE.Box3()
+      for (const p of parts) if (p.ids.every((id) => e.ids.includes(id))) box.union(p.box)
+      if (box.min.y < HAND_UNDER) box.max.y = Math.min(box.max.y, HAND_UNDER)
+      const mark = new THREE.Mesh(REACH_BOX, first.meshes[0].material)
+      mark.name = first.name
+      mark.visible = false
+      box.getCenter(mark.position)
+      box.getSize(mark.scale)
+      r.add(mark)
+    })
+    return { r, parts, all, pile, drawn, at: -1 }
   }, [gltf, which])
-  useEffect(() => () => { view.copy?.traverse((o) => (o as THREE.Mesh).geometry?.dispose()) }, [view])
+  useEffect(() => () => { for (const m of view.drawn) m.geometry.dispose() }, [view])
   useFrame(() => {
     const now = performance.now()
     if (now - view.at < 500) return
     view.at = now
     const has = (id: string) => SUPPLIES.has(id)
     const counts = new Map<number, number>()
-    const shows = view.parts.map((p) => {
-      if (p.unit === null) return p.ids.some((id) => has(id) !== 0)
+    view.parts.forEach((p, i) => {
+      if (p.unit === null) { view.pile.show(i, p.ids.some((id) => has(id) !== 0)); return }
       let n = counts.get(p.entry)
       if (n === undefined) { n = unitsShown(has(p.ids[0]), view.all.get(p.entry) ?? 1, parOf(p.ids[0])); counts.set(p.entry, n) }
-      return p.unit < n
+      view.pile.show(i, p.unit < n)
     })
-    const key = shows.map((s) => (s ? 1 : 0)).join('')
-    if (key === view.key) return
-    view.key = key
-    // (the copy as it was let go; each part's meshes shown or not; what's shown folded together by material again, the parts themselves
-    // hidden under it (still pointed at))
-    if (view.copy) {
-      view.copy.removeFromParent()
-      view.copy.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
-      view.copy = null
-    }
-    view.parts.forEach((p, i) => { for (const m of p.meshes) m.visible = shows[i] })
-    const before = new Set(view.r.children)
-    homeCopy(view.r, view.parts.map((p) => p.top)).home(true)
-    view.copy = view.r.children.find((c) => !before.has(c)) ?? null
   })
   return <primitive object={view.r} />
 }

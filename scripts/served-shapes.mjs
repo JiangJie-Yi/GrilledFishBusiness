@@ -14,8 +14,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const TO_BAR = 0.5
 /** how many places along a food its outline is taken at */
 export const STEPS = 17
-/** what's of a food's model but isn't on its plate: its stick, a tuber's foil */
-const OFF = /^(BambooSkewer|Foil|Wrapper)/
+/** what's of a food's model but isn't on its plate: its stick, and a tuber's foil as it's shut round it on the fire (opened, it's under it: the
+ * widest of what's there) */
+const OFF = /^(BambooSkewer|Foil)/
 
 const TYPES = { 5120: [1, 'getInt8'], 5121: [1, 'getUint8'], 5122: [2, 'getInt16'], 5123: [2, 'getUint16'], 5125: [4, 'getUint32'], 5126: [4, 'getFloat32'] }
 const PARTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }

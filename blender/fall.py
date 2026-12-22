@@ -10,12 +10,82 @@ However few of them the game shows (the first so many), none hangs in the air: e
 in Blender's frame, life size; `where` its matrix (None: none of the tries would do), the thing itself for the caller to make. Each place is felt
 for first (let straight down till it touches), and it's let go over the few that are best so: a heap with few gaps in it wants many places tried,
 and letting it down is a tenth of the work of letting it fall.
+
+heap() lets a whole pile fall so; it, lay() and fence() are told where in the game's frame (x along, y up, z out).
 """
+import random
+
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
 BIG = 10.0
+
+
+def _b(x, y, z):
+    """the game's (three's) frame into Blender's: y up there, z up here"""
+    return Vector((x, -z, y))
+
+
+def at_game(m):
+    """where a matrix (Blender's) puts a thing's middle, in the game's frame"""
+    t = m.translation
+    return t.x, t.z, -t.y
+
+
+def lay(along, front=(0, 1, 0), roll=0.0):
+    """the turn that lays a thing made standing (its long way, its stalk's end, up) along `along`, its own front (its +x: an ear of corn's, where its
+    husk's torn open) toward `front`, rolled `roll` about itself"""
+    a = _b(*along).normalized()
+    u = _b(*front)
+    u = (u - a * u.dot(a)).normalized()
+    return Matrix((u, a.cross(u), a)).transposed().to_quaternion() @ Quaternion((0, 0, 1), roll)
+
+
+def any_way(rnd):
+    return Quaternion([rnd.gauss(0, 1) for _ in range(4)]).normalized()
+
+
+def fence(x0, x1, y0, y1, z0, z1):
+    """a board only what falls finds"""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=_b((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+    o = bpy.context.view_layer.objects.active
+    o.scale = (x1 - x0, z1 - z0, y1 - y0)
+    bpy.context.view_layer.update()
+    return o
+
+
+def heap(fall, bodies, scale, zone, turn, good, seed_, what="", tries=60, vary=0.04, top=None):
+    """a pile of them: `bodies` (meshes) one after another, each felt for at `tries` places in `zone` (rnd, how many there are already -> x, z), turned
+    as `turn` (the same two) says, and left where it lies best (`good`, of where its middle came to rest and its matrix: less is better, None:
+    not there; and none of it over `top`), no two quite of a size (`vary`). Where there's no room for one, the last few before it are taken out
+    again and laid another way. Each one's matrix, the lowest first, and how often some were taken back"""
+    rnd = random.Random(seed_)
+    laid, backs = [], 0
+    while len(laid) < len(bodies):
+        k = len(laid)
+        size = scale * rnd.uniform(1 - vary, 1 + vary)
+        for more in (1, 3):
+            tried = []
+            for _ in range(tries * more):
+                x, z = zone(rnd, k)
+                tried.append((x, -z, turn(rnd, k)))
+
+            def fits(m):
+                return None if top is not None and max((m @ v.co).z for v in bodies[k].vertices) > top else good(*at_game(m), m)
+            where = fall.put(bodies[k], size, tried, fits, tries // 10 * more, 0.0 if more == 1 else 0.3)
+            if where is not None:
+                break
+        if where is None:
+            backs += 1
+            if not laid or backs > 10:
+                raise RuntimeError(f"HEAP {what}: no room for {bodies[k].name} after {k}")
+            n = min(1 + backs // 2, k)
+            fall.back(n)
+            del laid[-n:]
+            continue
+        laid.append(where)
+    return laid, backs
 
 
 class Fall:

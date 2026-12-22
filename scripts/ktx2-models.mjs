@@ -35,6 +35,8 @@ export const KTX2_MODELS = [
   // (what's beside it on the plates (guestbar/garnish), and the stove's, the fryer's and the board's dishes (kitchen/stoveFood): as the grill food)
   { file: 'garnish.glb', skip: /_M$/ },
   { file: 'stoveFood.glb', skip: /_M$/ },
+  // (and what's in the cook table's fridges (kitchen/KitchenStores), all but its two little labels)
+  { file: 'cubbyStock.glb', only: /^T_Larder(_N)?$/ },
   // (the genkan's floor and rug (GuestBar3D), the sink (Sink.tsx), the room upstairs (DormRoom.tsx), the straw-wrapped sake barrels
   // (DiningRoom's, beside the rice sacks: those are read, riceSacks.glb, not on this list): none read back)
   // (but the rug's colour picture, item 1708: ETC1S's coarse colour lost the thin red line inside its navy border and the red dot of its

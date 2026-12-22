@@ -28,7 +28,7 @@ from mathutils import Matrix, Quaternion, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
 import stovefood as SF  # noqa: E402
-from fall import Fall  # noqa: E402
+from fall import Fall, fence  # noqa: E402
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -297,14 +297,6 @@ def mark(name, m):
     bpy.context.collection.objects.link(o)
     o.matrix_world = m
     marks.append(o)
-
-
-def fence(x0, x1, y0, y1, z0, z1):
-    """a board only the falling food finds"""
-    bpy.ops.mesh.primitive_cube_add(size=1, location=P((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
-    o = act()
-    o.scale = (x1 - x0, z1 - z0, y1 - y0)
-    return o
 
 
 def row(food, on, x0, x1, z0, z1, xs, seed_):

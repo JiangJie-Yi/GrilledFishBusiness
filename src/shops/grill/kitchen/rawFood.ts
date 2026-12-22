@@ -1,7 +1,7 @@
-// The grill's own food as it's kept, raw, off its rod (items 1824 and 1831): what lies in the freezer (Decor's IngredientFridge) and in the cook
-// table's fridges (KitchenStores' CubbyStock) are the very shapes and pictures of what's put on the fire (models/grilledFish.glb), as big, so
-// what's taken out is what's cooked. Painted raw and never cooked there (roasting/foodLook's asPainted, the grilled food's own program); all the
-// food of one picture one material, for pileBatch to fold into one draw.
+// The grill's own food as it's kept, raw, off its rod (items 1824 and 1831): what lies in the freezer (Decor's IngredientFridge) are the very
+// shapes and pictures of what's put on the fire (models/grilledFish.glb), as big, so what's taken out is what's cooked. Painted raw and never
+// cooked there (roasting/foodLook's asPainted, the grilled food's own program); all the food of one picture one material, for pileBatch to fold
+// into one draw. (The cook table's two fridges hold it uncut or cut, before it's on a rod: blender/foodlarder.py's own, in KitchenStores.)
 import * as THREE from 'three'
 import { useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'

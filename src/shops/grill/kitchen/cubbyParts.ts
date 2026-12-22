@@ -3,9 +3,9 @@
 /**
  * What each thing in the two fridges is in the stock (item 275, the owner's, 2026-11-17: 「這個遊戲是模擬真實世界，不是亂塞些模型的」; with 274's
  * 「調料...跟庫存的對不上」): each shown by its own stock, where they all went at once by whether there was any of anything (items 182, 199). Its
- * stock (or either of two: the box both mushrooms are in), and where there are several of one (bottles, tins, lemons, cobs, skewers, rice
- * balls...) which of them it is, its name's number: as many shown as there's stock for (game/pantry's unitsShown), what holds them there
- * while any of them is.
+ * stock (or either of two: the crate both roots are in), and where there are several of one (bottles, tins, lemons, sausages, rice balls...)
+ * which of them it is, its name's number: as many shown as there's stock for (game/pantry's unitsShown), what holds them there while any of
+ * them is. Each heap's pieces are numbered as they fell into it (blender/cubbystock.py, items 1824 and 1831): the last on top, the first gone.
  */
 export const CUBBY_PARTS: { re: RegExp; ids: string[]; counted?: true }[] = [
   { re: /^StockBottle(?:Label)?(\d)$/, ids: ['season:soy'], counted: true },
@@ -16,32 +16,35 @@ export const CUBBY_PARTS: { re: RegExp; ids: string[]; counted?: true }[] = [
   { re: /^StockYuzu/, ids: ['season:yuzu'] },
   { re: /^StockLemon(\d)$/, ids: ['season:lemon'], counted: true },
   { re: /^StockLemonDish$/, ids: ['season:lemon'] },
-  // (item 1193, the owner's 「玉米不該在冷藏區，應該是長溫，可放在木箱」: the corn's kept at room temperature now, in its husk in the summer
-  // vegetables' crate by the sacks (VegCrate2's Corn). Item 1196, the owner's 「根菜木箱的冷藏蔬菜也改成對上庫存」: where its crate stood, the
-  // roots kept chilled (data/storage), as there's stock for them: six carrots and two of the three daikon on a tray (the first daikon the one
-  // at the front of the floor); not in the larder's crate of roots any more, that's all burdock)
-  { re: /^StockCarrot(?:Top)?(\d)$/, ids: ['Carrot'], counted: true },
+  // (item 1196, the owner's 「根菜木箱的冷藏蔬菜也改成對上庫存」: the roots kept chilled (data/storage), a crate of them, the daikon at its back;
+  // the corn that stood there before is at room temperature, in its husk by the sacks (item 1193, 「玉米不該在冷藏區，應該是長溫，可放在木箱」))
+  { re: /^StockCarrot(\d)$/, ids: ['Carrot'], counted: true },
+  { re: /^StockDaikon(\d)$/, ids: ['Daikon'], counted: true },
   { re: /^StockRootTray$/, ids: ['Carrot', 'Daikon'] },
-  { re: /^StockShiitake(?:Stem)?(\d)$/, ids: ['GrilledShiitake'], counted: true },
+  { re: /^StockShiitake(\d)$/, ids: ['GrilledShiitake'], counted: true },
   { re: /^StockEringi(\d)$/, ids: ['KingOyster'], counted: true },
   { re: /^StockMushroomBox$/, ids: ['GrilledShiitake', 'KingOyster'] },
-  { re: /^StockAsparagus(\d)$/, ids: ['Asparagus'], counted: true },
-  { re: /^StockAsparaTie$/, ids: ['Asparagus'] },
+  // (a bundle's tape comes and goes with the last of those it holds (item 1196): round one leek alone it hung loose, a ring three leeks wide)
+  { re: /^StockAspara(?:gus|Tie)(\d)$/, ids: ['Asparagus'], counted: true },
+  { re: /^StockLeek(?:Tie)?(\d)$/, ids: ['Negi'], counted: true },
   { re: /^StockShishito(\d)$/, ids: ['Shishito'], counted: true },
   { re: /^StockShishitoBasket$/, ids: ['Shishito'] },
-  // (their twine with the second of them (item 1196): round one leek alone it hung loose, a ring three leeks wide)
-  { re: /^StockLeek(?:Tie)?(\d)$/, ids: ['Negi'], counted: true },
-  { re: /^StockDaikon(?:Root|Top)(\d)$/, ids: ['Daikon'], counted: true },
-  // (the skewer trays: each tray its own meat, each of its four skewers one of them (its name's second number))
-  { re: /^Stock(?:TraySkewer|Meat|Fat|Sausage)0(\d)/, ids: ['Yakitori'], counted: true },
-  { re: /^StockSkewerTray0$/, ids: ['Yakitori'] },
-  { re: /^Stock(?:TraySkewer|Meat|Fat|Sausage)1(\d)/, ids: ['PorkBelly'], counted: true },
-  { re: /^StockSkewerTray1$/, ids: ['PorkBelly'] },
-  { re: /^Stock(?:TraySkewer|Meat|Fat|Sausage)2(\d)/, ids: ['Sausage'], counted: true },
-  { re: /^StockSkewerTray2$/, ids: ['Sausage'] },
-  // (the rice balls made ready for the grill, from the rice, each in its sheet of nori)
-  { re: /^Stock(?:Onigiri|Nori)(\d)$/, ids: ['Onigiri'], counted: true },
-  { re: /^StockOnigiriPlate$/, ids: ['Onigiri'] },
+  { re: /^StockOkra(\d)$/, ids: ['Okra'], counted: true },
+  { re: /^StockOkraBasket$/, ids: ['Okra'] },
+  // (item 1665, the owner's 「不叫蝦串…他是食材」: cut and ready for their sticks on their trays, not the skewers they're made into; three trays
+  // of ready skewers stood here before)
+  { re: /^StockChicken(\d)$/, ids: ['Yakitori'], counted: true },
+  { re: /^StockTrayChicken$/, ids: ['Yakitori'] },
+  { re: /^StockPork(\d)$/, ids: ['PorkBelly'], counted: true },
+  { re: /^StockTrayPork$/, ids: ['PorkBelly'] },
+  { re: /^StockSausage(\d)$/, ids: ['Sausage'], counted: true },
+  { re: /^StockTraySausage$/, ids: ['Sausage'] },
+  { re: /^StockCake(\d)$/, ids: ['BloodCake'], counted: true },
+  { re: /^StockTrayCake$/, ids: ['BloodCake'] },
+  { re: /^StockMochi(\d)$/, ids: ['NetMochi'], counted: true },
+  { re: /^StockTrayMochi$/, ids: ['NetMochi'] },
+  // (the rice balls made ready for the grill, from the rice, each in its sheet of nori: two to a plate, a plate there with its first)
+  { re: /^StockRice(?:Plate)?(\d)$/, ids: ['Onigiri'], counted: true },
 ]
 /** (item 1379) the parts of the cupboards' stock that show a food (their names' patterns), the dish or tray they're on first: what the second
  * cook reaches in to for it (roasting/crew's cubbySpot) */
