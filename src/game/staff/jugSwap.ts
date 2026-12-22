@@ -173,14 +173,38 @@ export function floorToArms(out: Out3, k: number, h: number, up: boolean): numbe
  * (item 1810) The full one taken off the stock room's rack (game/stock/jugRack), where it lies with its neck to him: he steps up to it and
  * takes it by its sides, draws it straight out as he steps back, stands it up before him, brings it in to him and lets it down into his
  * arms. The empty one put back on it the same way, the other way round. When each part's done (s): stepped up to it, his hands on it (it's in
- * them from then), drawn out, stood up; and how long he turns to it for first, come back with the empty in his arms.
+ * them from then), drawn out, stood up; and how long he stands to it for first, come back with the empty in his arms.
  */
-export const RACK_STEP = 0.6, RACK_HELD = 0.95, RACK_DRAWN = 1.6, RACK_STOOD = 2.25, RACK_S = 2.95, RACK_TURN = 0.5
+export const RACK_STEP = 0.6, RACK_HELD = 0.95, RACK_DRAWN = 1.6, RACK_STOOD = 2.25, RACK_S = 2.95, RACK_TURN = 0.25
+/**
+ * (item 1820) Hugged before him a bottle reaches 0.46 out from his middle (the room's units), and the rack's beside the doorway, 0.72 wide with the
+ * fridges' side and the step at their foot the one side of it and its post the other: turned round as he walked out, it went 10 cm into one or the
+ * other; come in by the lane's middle with the empty, 5 cm into the beer crates and 7 into the necks on the rack. So with a full one in his arms he
+ * steps over (RACK_OVER s) to where it's clear of all of that right round him (`RACK_ROUND`: along from the doorway's middle, in from the wall's
+ * face), turning about to the doorway the way he's come from the wall, by the lane's mouth (from RACK_ABOUT[0] s on; off at RACK_ABOUT[1]); and with
+ * the empty he comes straight in to the rack, faced to it from the doorway on.
+ */
+export const RACK_ROUND = { along: -0.08, in: 0.27 }, RACK_OVER = 0.35, RACK_ABOUT = [0.1, 0.62] as const
+/** (s) and the empty let go of, he stands till his hands are back at his sides (StaffFigure's REACH_S): off at once, they went 5 cm into the beer
+ * crates beside it and the necks on it, still out before him */
+export const RACK_LET = 0.3
+/** how long putting the empty back takes; how far into taking one off he is `s` into it (from RACK_S down to 0: the taking the other way round); and
+ * whether he's off back to his place by then */
+export const RACK_BACK_S = RACK_TURN + RACK_S + RACK_LET
+export const rackBackAt = (s: number) => {
+  const t = RACK_S - Math.max(0, s - RACK_TURN)
+  return t >= RACK_STEP ? t : Math.max(0, Math.min(RACK_STEP - 1e-6, t + RACK_LET))
+}
+export const rackLeft = (s: number) => s > RACK_BACK_S - RACK_STEP
 /** (s) let down from here (a little before it's quite up); brought in to him from here till here */
 const RACK_LOWER = 2.05, RACK_IN = 1.9, RACK_HUG = 2.8
 /** (his frame) how far toward its neck he takes hold of a bottle (by its shoulder: further in, his hands would be in the ones beside it), let along
  * to its middle as it comes out; how he leans to it, and back with it */
 const RACK = { hold: 0.12, back: -0.06 }
+/** (his frame) how far to his other side he goes as he draws out one that lies by the doorway's post (the rack's own -x), and till when (s): straight
+ * back from it he was 7 cm into the post. It comes straight out as it lay, and before him as it's brought in */
+export const RACK_BY_POST = 0.11
+const RACK_ASIDE = 1.35
 /** (his frame) how far before him its middle is as he takes hold of it (`near`; item 1820: bent to the low tier at 0.563, his face was 9 cm in the
  * neck of the one over it, further yet when he's tired); and as it's stood up (its neck, swung up, clear of his face); how far out from where it lay it's
  * drawn; how much it's lifted off its rails, and lifted more as it's first tipped up (by so much of its standing up); how far he bends to it
@@ -191,22 +215,25 @@ const RACK_LOW = { near: 0.71, clear: 0.5, pull: 0.37, lift: 0.008, heave: 0.06,
 const RACK_HIGH = { near: 0.6, clear: 0.58, pull: 0.2525, lift: 0.022, heave: 0.06, by: 0.35, bend: 0.16 }
 /** a place this high and over is the upper tier's (the two are 0.18 and 0.49 up, his frame) */
 const UPPER = 0.4
-/** what's his at a moment of it: the bottle, his hands, his lean; and how far out from where the bottle lay he stands (his frame's units) */
-export type RackPose = { bottle: BottlePose; hands: { left: Out3; right: Out3 } | null; lean: number; stand: number }
-export const rackPose = (): RackPose => ({ bottle: { at: [0, 0, 0], turn: 0, shown: false }, hands: null, lean: 0, stand: 0 })
+/** what's his at a moment of it: the bottle, his hands, his lean; and how far out from where the bottle lay he stands, how far to his left of its
+ * line (his -x; his frame's units) */
+export type RackPose = { bottle: BottlePose; hands: { left: Out3; right: Out3 } | null; lean: number; stand: number; aside: number }
+export const rackPose = (): RackPose => ({ bottle: { at: [0, 0, 0], turn: 0, shown: false }, hands: null, lean: 0, stand: 0, aside: 0 })
 const part = (t: number, a: number, b: number) => ease(Math.max(0, Math.min(1, (t - a) / (b - a))))
-/** `t` seconds into taking it (put back: from RACK_S down to 0); `y` how high it lies, `r` its width from its axis, his frame */
-export function rackAt(out: RackPose, t: number, y: number, r: number): RackPose {
+/** `t` seconds into taking it (put back: from RACK_S down to 0); `y` how high it lies, `r` its width from its axis, `side` how far aside of it he goes
+ * (RACK_BY_POST, or none), his frame */
+export function rackAt(out: RackPose, t: number, y: number, r: number, side = 0): RackPose {
   const g = part(t, RACK_STEP, RACK_HELD), d = part(t, RACK_HELD, RACK_DRAWN), up = part(t, RACK_DRAWN, RACK_STOOD), lo = part(t, RACK_LOWER, RACK_S)
   const q = y < UPPER ? RACK_LOW : RACK_HIGH, inn = (q.clear - SWAP.carry[2]) * part(t, RACK_IN, RACK_HUG)
   const b = out.bottle, high = y + q.lift * d + q.heave * ease(up / q.by), z = q.near + (q.clear - q.near) * d - inn
   b.shown = t >= RACK_HELD
-  put(b.at, 0, high + (SWAP.carry[1] - high) * lo, z)
+  out.aside = side * part(t, RACK_HELD, RACK_ASIDE)
+  put(b.at, out.aside * (1 - part(t, RACK_IN, RACK_HUG)), high + (SWAP.carry[1] - high) * lo, z)
   b.turn = (-Math.PI / 2) * (1 - up)
   // (stood still from when it's drawn out)
   out.stand = z + q.pull * d + inn
   const a = RACK.hold * (1 - d)
-  out.hands = t < RACK_STEP ? null : sides(HANDS, put(A, 0, b.at[1] + a * Math.cos(b.turn), z + a * Math.sin(b.turn)), r)
+  out.hands = t < RACK_STEP ? null : sides(HANDS, put(A, b.at[0], b.at[1] + a * Math.cos(b.turn), z + a * Math.sin(b.turn)), r)
   // (bent to it, let up as it comes into his arms; leant back a little with the weight of it, less the further down he's bent)
   out.lean = (q.bend * g + RACK.back * d * (1 - q.bend / SWAP.stoop)) * (1 - lo)
   return out

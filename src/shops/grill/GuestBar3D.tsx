@@ -2176,9 +2176,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** (item 1392) where in the cabinet's front the settings are taken out of (the bar's frame), as the tray's loaded there, or put away in it */
     setFrom?: THREE.Vector3
     /** (item 1407) their cloth for the bar: drawn out of their waist into the right hand or tucked in there (barCloth's Rag), how far it's folded flat under
-     * the palm, open in the water, wrung up; at the hooks, the one they hang up and the one they take (-1 none); whether it's just washed, on its way to
-     * them; done for the day, how long they've waited to put it away (the sink or the lane someone else's) */
-    rag?: Rag & { flat: number; soak: number; roll: number }; hang?: number; take?: number; washed?: boolean; ragWait?: number
+     * the palm, open in the water, wrung up; at the hooks, the one they hang up and the one they take (-1 none), how far they've swayed forward as it goes
+     * in at their waist (item 1820: HOOKS.bow); whether it's just washed, on its way to them; done for the day, how long they've waited to put it away (the
+     * sink or the lane someone else's) */
+    rag?: Rag & { flat: number; soak: number; roll: number }; hang?: number; take?: number; bow?: number; washed?: boolean; ragWait?: number
     /** (item 675) how far their tray's lifted (the bar's units) over the sink's top as they come up to it with what they've cleared, and as
      * they go from it after; whether the way back they're on is from tipping that into the sink */
     lift?: number; fromSink?: boolean
@@ -13424,6 +13425,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         o.userData.lean = !pickHand ? (handLean > 0 ? handLean : clearLean || undefined) : bowlLean >= 0 ? bowlLean : setLean >= 0 ? setLean : most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - pe)
         // (item 1693: bent to a stool they're putting away, their weight behind it as it goes in, the most a moment after it's stopped)
         if (w.phase === 'stoolPush') o.userData.lean = TIDY_LEAN * tidyBend(w.t) || undefined
+        // (item 1820: swayed forward a little, from their feet, as the hand goes behind them to their waist with the cloth off its hook; back up as
+        // they set off)
+        const bows = w.phase === 'clothHook' && w.t > hookLen((w.hang ?? -1) >= 0, (w.take ?? -1) >= 0) - HOOK_BEAT.back && (w.take ?? -1) >= 0
+        if (bows || w.bow) {
+          w.bow = Math.min(1, Math.max(0, (w.bow ?? 0) + (bows ? 1 : -1) * adv / BOW_S))
+          o.userData.lean = ((o.userData.lean as number | undefined) ?? 0) + HOOKS.bow * w.bow * w.bow * (3 - 2 * w.bow) || undefined
+          o.userData.leanAt = w.bow > 0 ? 0 : undefined
+        }
       }
       if (sakeJob.current?.server === wi) { SAKE_TRAY.copy(trayAt()); SAKE_TRAY_YAW.v = w.look ?? w.yaw }
       // (item 1595: a single bowl in their hands, no tray under it)
@@ -15295,6 +15304,8 @@ const AT_SINK: ReadonlySet<string> = new Set(['washGo', 'wash', 'unloadGo', 'unl
  * water's wrung out of it, and where (across them); the floor's cloth off the back of the pan put down beside them, and laid over it again after
  */
 const RAG_OUT = 0.8, CLOTH_WAIT = 6, RAG_WAIT = 20, FLOOR_FETCH = 0.5, FLOOR_LAY = 0.45
+/** (item 1820) how long they take to sway forward as the cloth goes in at their waist, and to stand up again (s) */
+const BOW_S = 0.25
 const WRUNG = [[CLOTH_WASH.rub + 0.3, -0.05], [CLOTH_WASH.rub + 0.5, 0.04], [CLOTH_WASH.rub + 0.7, 0]] as const
 /** (item 1407) at the hooks: the hand before it goes out to them and as it's back from them (their own frame), how far up over a hook's tip it's lifted (the bar's
  * units); and one just washed carried before them, hung from the right hand, the left under it */
