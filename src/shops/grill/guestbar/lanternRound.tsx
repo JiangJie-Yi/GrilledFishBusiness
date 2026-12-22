@@ -20,7 +20,7 @@
 // owner's 「蠟燭僅需一根除非有換掉，要換記得要去儲藏室拿」) none kept in the lantern: with one to change he goes by the stock room first (BOSS_BED.store), takes
 // a new one off the spares' shelf, carries it before him round by the aisles and out to the lantern, and there lifts the old one's stub out with his
 // left hand, puts it by and stands the new one in with his right; by day too, the player having asked him to (a click at the burnt-down candle), changed
-// only, not lit.
+// only, not lit. (Item 1836) as the shop opens, the hood over his fire first, then the lantern; opened while he's out at it, his fire's kept for him from then.
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { keep } from '@/game/system/hotKeep'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -33,6 +33,7 @@ import {
 import { CANDLE as CANDLE_ID, MATCH as MATCH_ID } from '@/game/stock/candleStock'
 import { SPARE_CANDLES } from '@/shops/grill/decor/spareCandleState'
 import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
+import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { CANDLE_CHANGED, CANDLE_FETCH, CANDLE_FETCH_SHORT, CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT, CANDLE_NO_CANDLE, CANDLE_NO_MATCH } from '@/data/candleLines'
 import { overTread, shadeSize } from '@/game/staff/doorSteps'
 import { type Dais, daisOut } from '@/game/world/daisEdge'
@@ -168,6 +169,8 @@ type Round = {
    * letGo: moved on since, it's been let go of from outside it) */
   age: number
   gen: number
+  /** (item 1836) whether the doors were open at its last frame */
+  open?: boolean
 }
 /** (item 1782) how his round stands, for the lantern (STONE_CANDLE.round): on his way out to it (over to a cat on the way, and out to it
  * after), at its window, on his way back in (over to a cat on the way back in, too) */
@@ -463,6 +466,9 @@ export const LanternRound = memo(function LanternRound() {
       STONE_CANDLE.round = stageOf(r)
       STONE_CANDLE.roundAge = r.age
       STONE_CANDLE.roundFetch = !!r.fetch
+      // (item 1836: the doors opened with him out at it: nothing put on his fire from then till he's back, as when he sets out with them open)
+      if (SHOP.open && !r.open) STONE_CANDLE.holdFire = true
+      r.open = SHOP.open
       // (item 1782: held up somewhere for good, let go of, he's back at his place; his beats on while he's not at it, off)
       const why = roundStuck(roundWatch())
       if (why === 'long') {
@@ -494,7 +500,7 @@ export const LanternRound = memo(function LanternRound() {
       const due = (dueNow && !!plan?.ok) || !!asked, late = overdue(c.minute) || !!asked
       // (free to go but for his fire: its window and his way out known, at his place, on nothing else)
       const canGo = STONE_CANDLE.win.ok && !!BOSS_BED.cat && !!BOSS_BED.frame && ownerFree('lantern') && OWNER_OUT.by === null && !bossAway()
-        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600
+        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600 && !HOOD_DUTY.wait
       // (item 1383: kept waiting too long with the doors open, his fire's let clear for him to go, nothing more put on it; never for longer
       // than HOLD_MS at a stretch, then let be a while)
       const hold = holdsFire({ open, closing, due, overdue: late, canGo, out: false }) && now >= holdRest.current
@@ -565,6 +571,7 @@ export const LanternRound = memo(function LanternRound() {
       STONE_CANDLE.beats = asked ?? (change ? LIGHT_FRESH : LIGHT_BEATS)
       ownerAway('lantern', true)
       STONE_CANDLE.holdFire = holdsFire({ open, closing, due, overdue: late, canGo, out: true })
+      r.open = open
       STAFF_SAY.say('owner', fetch ? (left > 0 ? CANDLE_FETCH_SHORT : CANDLE_FETCH) : open ? CANDLE_GO_OPEN : CANDLE_GO)
       o.position.copy(first[0])
       o.rotation.set(0, homeYaw, 0)

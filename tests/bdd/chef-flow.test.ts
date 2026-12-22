@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { afterPhase, CARRY_MAX, nextTrip, PREP_S, prepDone, PUSH_S, rodDue, seenStep, stillSeen, storeOf, tendOf } from '@/game/kitchen/chefFlow'
+import { afterPhase, CARRY_MAX, inSight, nextTrip, PREP_S, prepDone, PUSH_S, rodDue, seenStep, stillSeen, storeOf, tendOf } from '@/game/kitchen/chefFlow'
 import { frameStep } from '@/game/system/framePace'
 
 feature('主廚取料、備料、上火', () => {
@@ -34,6 +34,15 @@ feature('主廚取料、備料、上火', () => {
       expect(afterPhase('toBoard')).toBe('prepping')
       expect(afterPhase('prepping')).toBe('idle')
     })
+  })
+
+  // （第 1825 項，以前：客人一點，還沒去拿的料就生的、沒穿籤，立在爐邊，等二廚去拿了才不見）
+  scenario('剛點的料，二廚拿到手上以前看不到，不會先出現在爐邊', ({ given, then, and, but }) => {
+    given('一份剛點的，還在冷凍櫃裡等他去拿', (w) => { w.p = { eaten: false, fetching: true } })
+    then('他還沒去、正在路上：看不到', (w) => { expect(inSight(w.p, false, false)).toBe(false) })
+    and('他的手拿著它從櫃子裡出來、端回砧板：看得到', (w) => { expect(inSight(w.p, true, false)).toBe(true) })
+    and('放上砧板以後一直看得到', () => { expect(inSight({ eaten: false, fetching: false }, false, false)).toBe(true); expect(inSight({ eaten: false }, false, false)).toBe(true) })
+    but('砧板滿了、網上沒位子的，和吃完的：看不到', () => { expect(inSight({ eaten: false }, false, true)).toBe(false); expect(inSight({ eaten: true }, false, false)).toBe(false) })
   })
 
   // （第 1825 項，以前：備料照遊戲的時間走、穿籤照牆上的鐘，二倍速時二廚備完料就走了，籤才自己穿過去）

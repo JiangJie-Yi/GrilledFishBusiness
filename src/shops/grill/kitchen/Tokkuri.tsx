@@ -1,5 +1,7 @@
 import { memo } from 'react'
 import * as THREE from 'three'
+import { NO_RAY } from '@/scene/interact/pickable'
+import { inkTogether } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 
 /**
@@ -13,6 +15,8 @@ const TOKKURI_GEO = new THREE.LatheGeometry([[0.021, 0], [0.026, 0.006], [0.033,
 const TOKKURI_BAND = new THREE.CylinderGeometry(0.0292, 0.0322, 0.012, 16, 1, true).translate(0, 0.066, 0)
 const TOKKURI_MAT = new THREE.MeshToonMaterial({ color: '#f3efe6' })
 const TOKKURI_BAND_MAT = new THREE.MeshToonMaterial({ color: '#2b3f73' })
+/** its line, round the body and the band as one (item 1830: the sake stand's is emptied with a click, and had none) */
+const TOKKURI_INK = inkTogether([new THREE.Mesh(TOKKURI_GEO), new THREE.Mesh(TOKKURI_BAND)], { width: 0.0012, weld: true })!
 warmLater(new THREE.Mesh(TOKKURI_GEO, TOKKURI_MAT))
 warmLater(new THREE.Mesh(TOKKURI_BAND, TOKKURI_BAND_MAT))
 /** how tall it stands (its lip) */
@@ -22,6 +26,7 @@ export const Tokkuri = memo(function Tokkuri() {
     <group>
       <mesh geometry={TOKKURI_GEO} material={TOKKURI_MAT} castShadow />
       <mesh geometry={TOKKURI_BAND} material={TOKKURI_BAND_MAT} />
+      <mesh geometry={TOKKURI_INK.geometry} material={TOKKURI_INK.material} raycast={NO_RAY} userData-inked />
     </group>
   )
 })

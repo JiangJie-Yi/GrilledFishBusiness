@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { bossCue, CHEER_GAP, crewCue, FLURRY_GAP, FUME_FROM, fuming, guestCue, noCue, SMALL, TOLD_CRY, WEEP_GAP } from '@/game/staff/moodCues'
+import { bossCue, CHEER_GAP, crewCue, FLURRY_GAP, FUME_EVERY, FUME_FROM, FUME_LESS, FUME_MORE, FUME_ON, fuming, guestCue, newFumes, noCue, SMALL, TOLD_CRY, WEEP_GAP } from '@/game/staff/moodCues'
 import { BOSS_TELL, CROSS_MS, crossNow, HANG_AT, HANG_S, hangOf, SCOLD_NOW, SORE_S } from '@/game/staff/scold'
 import { newAct, stepAct } from '@/game/staff/moodAct'
 import { ACT_MOODS } from '@/data/moodActs'
@@ -31,11 +31,11 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
   })
   scenario('稱讚、加薪、請吃飯：開心地跳起來；擦身而過的招呼只換臉', ({ given, then, and }) => {
     given('加薪', (w) => { w.a = crew({ emote: 'sparkle', feel: { face: 'happy' } }) })
-    then('演開心', (w) => { expect(w.a).toEqual({ mood: 'joy', size: 1 }) })
+    then('演開心', (w) => { expect(w.a).toMatchObject({ mood: 'joy', size: 1 }) })
     and('稱讚的臉是害羞，身體照樣開心', () => { expect(crew({ emote: 'shy', feel: { face: 'shy', act: 'joy' } }).mood).toBe('joy') })
     and('沒交代的害羞不演', () => { expect(crew({ emote: 'shy', feel: { face: 'shy' } }).mood).toBe(null) })
     and('擦身而過的招呼不演', () => { expect(crew({ emote: 'sparkle', feel: { face: 'happy', size: 0 } }).mood).toBe(null) })
-    and('兩個人聊得開心：小小地演', () => { expect(crew({ emote: 'sparkle', feel: { face: 'happy', size: SMALL } })).toEqual({ mood: 'joy', size: SMALL }) })
+    and('兩個人聊得開心：小小地演', () => { expect(crew({ emote: 'sparkle', feel: { face: 'happy', size: SMALL } })).toMatchObject({ mood: 'joy', size: SMALL }) })
   })
   scenario('被老闆念：先一驚，低著頭聽完，抬頭才哭出來；累壞了被關心的不哭', ({ given, then, and }) => {
     given('被念的那一刻', (w) => { w.at = (told: number, kind: 'scold' | 'chide' = 'scold') => crew({ emote: 'anger', feel: { face: 'mad' }, told, kind }).mood })
@@ -61,7 +61,7 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
   scenario('老闆：錢進來開心、附近客人抱怨慌張、罵人生氣、愁錢難過', ({ given, then, and }) => {
     given('老闆站在店裡', () => {})
     then('平常沒事不演', () => { expect(boss({}).mood).toBe(null) })
-    and('從收銀機拿錢出來、今天的目標達成：開心，演到最大', () => { expect(boss({ glad: true })).toEqual({ mood: 'joy', size: 1 }) })
+    and('從收銀機拿錢出來、今天的目標達成：開心，演到最大', () => { expect(boss({ glad: true })).toMatchObject({ mood: 'joy', size: 1 }) })
     and('附近客人抱怨：慌張，不到 22 秒不再演', () => { expect(boss({ rushed: true }).mood).toBe('panic'); expect(boss({ rushed: true, flurry: 10 }).mood).toBe(null) })
     and('東西被打破：生氣', () => { expect(boss({ asked: 'mad' }).mood).toBe('anger') })
     and('念店員的那幾秒生氣；累壞了的店員、他只是關心：不生氣', () => {
@@ -93,11 +93,68 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
   })
   scenario('等到不耐煩：一陣一陣，不是從頭氣到尾；越接近極限越密', ({ given, then, and }) => {
     given('同一位客人，等的程度不同，各看 5 分鐘', (w) => {
-      w.count = (fume: number, seed: number) => { let n = 0, on = 0, was = false; for (let t = 0; t < 300; t += 0.1) { const f = fuming(seed, t, fume); if (f && !was) n++; if (f) on++; was = f } return { n, share: on / 3000 } }
+      /** when each outburst begins, and how much of the time they're at it (`from` the page's clock as they begin to be cross; `fume` at each moment) */
+      w.watch = (fume: (t: number) => number, seed: number, s = 300, from = 3600, runs: (t: number) => boolean = () => true) => {
+        const f = newFumes(), at: number[] = []
+        let on = 0, was = false
+        for (let k = 0; k < s * 30; k++) { const t = k / 30, now = fuming(f, seed, from + t, fume(t), runs(t)); if (now && !was) at.push(t); if (now) on++; was = now }
+        return { at, share: on / (s * 30), gaps: at.slice(1).map((t, n) => t - at[n]) }
+      }
     })
-    then('還不太急的不發脾氣', (w) => { for (let s = 1; s < 9; s++) expect(w.count(FUME_FROM - 0.01, s).n).toBe(0) })
-    and('急了：每 8～19 秒一次，發的時間不到四成', (w) => { for (let s = 1; s < 9; s++) { const c = w.count(0.75, s); expect(c.n).toBeGreaterThan(300 / 20); expect(c.n).toBeLessThan(300 / 8); expect(c.share).toBeLessThan(0.4) } })
-    and('快走人時更密', (w) => { for (let s = 1; s < 9; s++) expect(w.count(1, s).n).toBeGreaterThan(w.count(0.65, s).n) })
+    then('還不太急的不發脾氣', (w) => { for (let s = 1; s < 9; s++) expect(w.watch(() => FUME_FROM - 0.01, s).at.length).toBe(0) })
+    and('急了：幾秒內發第一次，之後每 8～19 秒一次，發的時間不到四成', (w) => {
+      for (let s = 1; s < 9; s++) {
+        const c = w.watch(() => 0.75, s)
+        expect(c.at[0]).toBeLessThan(5.1)
+        for (const g of c.gaps) { expect(g).toBeGreaterThan(FUME_EVERY - FUME_LESS); expect(g).toBeLessThan(FUME_EVERY + FUME_MORE + 0.1) }
+        expect(c.share).toBeLessThan(0.4)
+      }
+    })
+    and('快走人時更密', (w) => { for (let s = 1; s < 9; s++) expect(w.watch(() => 1, s).at.length).toBeGreaterThan(w.watch(() => 0.65, s).at.length) })
+  })
+  scenario('耐心一路往下掉（約一分鐘），節奏照樣是一陣一陣，不管遊戲已經開了多久', ({ given, then, and }) => {
+    given('從開始不耐煩到走人，每一位都看', (w) => {
+      w.watch = (seed: number, from: number, stop = -1) => {
+        const f = newFumes(), at: number[] = []
+        let was = false, on = 0
+        for (let k = 0; k < 57 * 60; k++) {
+          const t = k / 60, stands = stop >= 0 && t >= stop && t < stop + 20, now = fuming(f, seed, from + t, FUME_FROM + (1 - FUME_FROM) * (t / 57), !stands)
+          if (now && !was) at.push(t)
+          if (now) on++
+          was = now
+        }
+        return { at, on: on / 60 }
+      }
+    })
+    then('四到七次，每次剛好一陣，兩次之間不短於 8 秒', (w) => {
+      for (const from of [0, 60, 3600, 86400]) for (let s = 1; s < 40; s++) {
+        const c = w.watch(s, from)
+        expect(c.at.length).toBeGreaterThanOrEqual(3)
+        expect(c.at.length).toBeLessThanOrEqual(7)
+        expect(c.on).toBeLessThanOrEqual(c.at.length * FUME_ON + 0.2)
+        for (let n = 1; n < c.at.length; n++) expect(c.at[n] - c.at[n - 1]).toBeGreaterThan(FUME_EVERY - FUME_LESS - 0.05)
+      }
+    })
+    and('遊戲開了多久都一樣', (w) => { for (let s = 1; s < 40; s++) expect(w.watch(s, 86400).at.length).toBe(w.watch(s, 0).at.length) })
+    and('遊戲暫停的 20 秒裡，沒有人再發一次', (w) => { for (let s = 1; s < 40; s++) expect(w.watch(s, 3600, 20).at.filter((t: number) => t > 20.05 && t < 40).length).toBe(0) })
+  })
+  scenario('氣到走人一定演得出來，不管剛才是不是才發過脾氣', ({ given, when, then, and }) => {
+    given('等到不耐煩，剛發了一次脾氣', (w) => {
+      w.go = (left: number) => {
+        const a = newAct()
+        for (let t = 0; t < left; t += 1 / 60) { const c = guest({ fuming: t < FUME_ON, fume: 0.9 }); stepAct(a, c.mood, t, c.size, c.news) }
+        const before = a.at, c = guest({ mood: 'mad', leaving: true })
+        for (let t = left; t < left + 1; t += 1 / 60) stepAct(a, c.mood, t, c.size, c.news)
+        return { mood: a.mood, begun: a.at, before }
+      }
+    })
+    when('過了 0.5 到 12 秒，站起來走人', () => {})
+    then('都從頭演一次生氣', (w) => { for (const s of [0.5, 1, 2, 3, 4, 6, 8, 12]) { const g = w.go(s); expect(g.mood).toBe('anger'); expect(g.begun).toBeGreaterThanOrEqual(s - 0.02); expect(g.begun).toBeGreaterThan(g.before) } })
+    and('演一次而已，不會一直重來', () => {
+      const a = newAct(), c = guest({ mood: 'mad', leaving: true }), at = new Set<number>()
+      for (let t = 0; t < 6; t += 1 / 60) { stepAct(a, c.mood, t, c.size, c.news); at.add(a.at) }
+      expect(at.size).toBe(1)
+    })
   })
   scenario('五種都有人演得到', ({ given, then }) => {
     given('店員、老闆、客人各種事', (w) => {

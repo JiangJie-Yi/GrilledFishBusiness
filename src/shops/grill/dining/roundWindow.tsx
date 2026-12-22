@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
-import { inkModel } from '@/scene/render/inkHull'
+import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { RAIN_GLSL, rainPane, rainUniforms } from '@/scene/effects/rainGlsl'
 import { windowSlant } from '@/shops/grill/guestbar/windNow'
@@ -266,8 +266,8 @@ const BLIND_FOOT: Record<BlindWay, number> = { half: 0.05, down: -0.44, up: 0.4 
 const BLIND_NEXT: Record<BlindWay, BlindWay> = { half: 'down', down: 'up', up: 'half' }
 const BLIND_SAYS: Record<BlindWay, string> = { half: '點一下放下', down: '點一下捲起', up: '點一下放到一半' }
 /** the model's measures (blender/sudare.py): the hanging part's top (under its head), its picture's repeat, its plane, the cords' knot at the
- * pole; how thick a slat is (the roll grows by it as it takes more), the roll's least radius (let right down) */
-const BLIND_TOP = 0.53 - 0.012 - 0.03, BLIND_PERIOD = 0.585, BLIND_X = -0.105, BLIND_KNOT = 0.53 - 0.004
+ * pole, how wide it is, its head's height; how thick a slat is (the roll grows by it as it takes more), the roll's least radius (let right down) */
+const BLIND_TOP = 0.53 - 0.012 - 0.03, BLIND_PERIOD = 0.585, BLIND_X = -0.105, BLIND_KNOT = 0.53 - 0.004, BLIND_W = 1, BLIND_HEAD = 0.03
 const SLAT_T = 0.004, ROLL_MIN = 0.012
 /** the roll's radius for its foot where it is: the bamboo that's not hanging wound on it */
 const rollR = (foot: number) => Math.sqrt(ROLL_MIN * ROLL_MIN + (SLAT_T * (foot - BLIND_FOOT.down)) / Math.PI)
@@ -321,6 +321,12 @@ export function Sudare() {
     }
     const roll = centre(r.getObjectByName('SudareRoll') as THREE.Mesh | undefined, (b) => b.getCenter(new THREE.Vector3()))
     const rollMade = roll ? -roll.h : 0.028
+    // (item 1830: a click lets it down or rolls it up, and only its pole had a line: the roll's, made of it as it's been moved; and what hangs, a flat
+    // picture with its gaps cut out, a hull of it dark through them: a strip down either side of it, a unit long here, as long as it hangs (hang))
+    const rollInk = roll && inkTogether([roll.m], { width: 0.002, weld: true })
+    if (rollInk) roll.m.add(rollInk)
+    const sides = inkTogether([-1, 1].map((s) => new THREE.Mesh(new THREE.BoxGeometry(0.001, 1, 0.001).translate(BLIND_X, 0.5, s * (BLIND_W / 2 + 0.0009)))), { width: 0.0008, weld: true })!
+    r.add(sides)
     const cords = [0, 1].map((k) => centre(r.getObjectByName(`SudareCord${k}`) as THREE.Mesh | undefined,
       (b) => new THREE.Vector3(0, b.max.y, 0))).filter((x): x is NonNullable<typeof x> => !!x)
     // (a cord's drop as it was made, from its knot to its foot under the roll)
@@ -328,7 +334,7 @@ export function Sudare() {
     // (the pole's axis, where it swings from as the air takes it (item 365))
     const poleM = r.getObjectByName('SudarePole') as THREE.Mesh | undefined
     const pivot = poleM ? new THREE.Box3().setFromObject(poleM).getCenter(new THREE.Vector3()) : new THREE.Vector3(BLIND_X, BLIND_KNOT, 0)
-    return { r, blind, pos, feet, tops, roll: roll?.m ?? null, rollMade, cords: cords.map((c) => c.m), cordDrop, pivot }
+    return { r, blind, pos, feet, tops, roll: roll?.m ?? null, rollMade, sides, cords: cords.map((c) => c.m), cordDrop, pivot }
   }, [gltf])
   // (the window slid open, the air through it takes the blind (item 365, the owner's 「窗簾如果打開，竹簾會擺動」): it swings on its pole, out
   // into the room, back under its own weight, the breeze coming and going in gusts; the more of it hangs, the more it's taken; shut, it
@@ -339,7 +345,7 @@ export function Sudare() {
   const pick = useRef<THREE.Mesh>(null)
   /** the blind hung at `foot`: its square's foot and its picture, the roll under it, the cords round the roll, the place to point at */
   const hang = (foot: number) => {
-    const { pos, feet, tops, blind, roll, rollMade, cords, cordDrop } = parts
+    const { pos, feet, tops, blind, roll, rollMade, sides, cords, cordDrop } = parts
     // (item 831, the owner's 「捲到高的時候，這邊空空。」: the hanging part stopped at the roll's top, and the roll hung out in front of it by
     // its own girth, so from above, rolled right up, one looked down between the two at the window. Now the slats go on down behind the
     // roll to its middle, the roll against their face (wound on them, as a blind's is): seen from above, its top, and behind it the slats,
@@ -353,6 +359,8 @@ export function Sudare() {
       uv.needsUpdate = true
       blind.geometry.computeBoundingSphere()
     }
+    sides.position.y = foot - rr
+    sides.scale.y = BLIND_TOP + BLIND_HEAD - (foot - rr)
     if (roll) {
       roll.position.set(BLIND_X - 0.0015 - rr, foot - rr, 0)
       roll.scale.set(rr / rollMade, rr / rollMade, 1)

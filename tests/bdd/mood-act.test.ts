@@ -136,9 +136,11 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
       expect(t.head).toBeLessThan(2.4)
     })
     and('身體能跟上的，頭不用轉那麼多（九十度以內）', () => { expect(to(Math.PI, TO_SIGHT.stand).head).toBeLessThan(Math.PI / 2) })
-    and('罵人的時候身體轉得比較少，還是朝著對方；臉照樣看得到側面', () => {
+    and('罵人的時候身體還是朝著對方（轉一半），臉一樣整張轉過來：罵人的老闆只看得到側臉就看不出在罵人', () => {
       expect(to(Math.PI, TO_SIGHT.stand, 'anger').body).toBeLessThan(to(Math.PI, TO_SIGHT.stand).body * 0.6)
-      expect(left(Math.PI, 0, 'anger')).toBeLessThan(70)
+      expect(left(Math.PI, TO_SIGHT.stand, 'anger')).toBeLessThan(55)
+      expect(left(Math.PI, 0, 'anger')).toBeLessThan(55)
+      expect(left(2.4, 0, 'anger')).toBeLessThan(40)
     })
     and('邊演邊走，鏡頭從背後繞到另一邊：正背後附近不會左右換來換去，繞過去了才改從另一邊肩膀看，走幾圈都不會越轉越多', () => {
       let off = 0, swaps = 0

@@ -40,7 +40,7 @@ import { coolerDoorSound, lightSwitchSound } from '@/shops/grill/sounds/restroom
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getEdit } from '@/shops/grill/edit'
 import { useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { inkModel } from '@/scene/render/inkHull'
+import { closedInkShape, inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { bottleFrom, goOf, pour, poursLeft, SAKE_BOTTLE_ML, SAKE_SIDE } from '@/game/kitchen/sakeStand'
@@ -458,6 +458,9 @@ function Lantern({ at }: { at: [number, number, number] }) {
       m.material = woodMats.get(src)!
       m.castShadow = true
     })
+    // (item 1830: a click puts it out, and it had no line: round its legs, its rails, its handle and its shelf, not the thin kumiko over the lit
+    // paper, dark all over it so)
+    inkModel(r, (m) => !/^Andon(Post|Rail|Handle|Shelf)/.test(m.name), { width: 0.0016, weld: true })
     // (its two hundred little parts, a mesh each, folded into one per material: a few draws, not two hundred)
     mergeByMaterial(r)
     const papers: THREE.Mesh[] = []
@@ -624,6 +627,8 @@ function drawTemp(g: CanvasRenderingContext2D, t: number, setting: boolean) {
 const knobTurn = (set: number) => -((set - FREEZER_MIN) / (FREEZER_MAX - FREEZER_MIN) - 0.5) * Math.PI * 1.5
 /** the knob's ridges round its rim, for a grip */
 const KNOB_RIDGES = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2)
+/** (item 1830) its ink line, round its skirt: a click turns it, and what a click works has one */
+const KNOB_INK = inkTogether([new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.008, 24))], { width: 0.0014, weld: true })!
 /** the scale round the knob: a dot at each end and the middle, blue for cold, white, red for warm; one shape, each dot's colour on its
  * points (item 901: three meshes of three colours, a draw each) */
 const KNOB_SCALE = (() => {
@@ -640,7 +645,7 @@ useGLTF.preload(FREEZER_URL)
 /**
  * The ingredient freezer (blender/freezer.py): a wide chest freezer along the kitchen's back wall by the staff door, pale blue-white on a
  * dark plinth, its compressor housing at the right end (louvres, the temperature display and the red lamp), the lid hinged on its back
- * edge, no ink lines round it. Inside, as a fish shop's freezer: whole fish glazed in ice, vacuum-packed fillets, a styrofoam fish box,
+ * edge, an ink line round the cabinet and round the lid. Inside, as a fish shop's freezer: whole fish glazed in ice, vacuum-packed fillets, a styrofoam fish box,
  * the saury in a wire basket, blocks of ice, the stock packed below. Its lid's lifted by the second cook's hand as he takes something out
  * for an order (item 1212: held part way up, let down shut before he turns away), a cool light spilling out over what's in it as it's up,
  * and it can be opened by hand, a click (and shut again with another). Its display shows the temperature inside, and the knob under it sets the thermostat (game/freezer).
@@ -652,12 +657,17 @@ function IngredientFridge() {
   const model = useMemo(() => {
     const root = fz.scene.clone(true)
     const made = new Map<THREE.Material, THREE.Material>()
+    /** (item 1830) what its ink lines go round: its enamel and its plinth as one, its lid with the handle; the fish and the boxes in it */
+    const cabinet: THREE.Mesh[] = [], cover: THREE.Mesh[] = [], packed: THREE.Mesh[] = []
     root.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       // (in the room's toon light: each part its own colour, the steel and the ice keeping a little gloss; one finish for each of the model's
       // materials, shared, so the parts can be merged)
       const src = m.material as THREE.MeshStandardMaterial
+      if (/^Fz(Enamel|Plinth)$/.test(src.name)) cabinet.push(m)
+      else if (/^Fz(Lid|Steel)$/.test(src.name) && m.parent?.name === 'FreezerLid') cover.push(m)
+      else if (/^Fz(Styro|Mackerel|Tai|Aji|Iwashi|Ayu|Saury|Salmon|Buri)$/.test(src.name)) packed.push(m)
       const glossy = /Steel|Ice|Film|Wire|Plate/.test(src.name)
       const had = made.get(src)
       if (had) { m.material = had; m.castShadow = !/Goods/.test(m.name); return }
@@ -669,8 +679,14 @@ function IngredientFridge() {
       made.set(src, m.material as THREE.Material)
       m.castShadow = !/Goods/.test(m.name)
     })
-    // (no ink lines round it: plain and clean, as an appliance looks; the body and what's in it drawn a few parts at a time, the lid (which
-    // swings up) on its own)
+    // (item 1830, the owner's 「只要是可以互動的物件，均有邊線」: its ink lines, one round the cabinet and one round the lid that swings up; the grille,
+    // the display and the rim keep none: the rest plain and clean, as an appliance looks. What's in it one line too, seen with it as the lid's up;
+    // not the film, the ice (see-through) nor the basket's wire, nor the fish's fins and tails: flat sheets)
+    for (const [of, width] of [[cabinet, 0.003], [cover, 0.003], [packed, 0.0016]] as const) {
+      const line = inkTogether(of === packed ? of.map((m) => new THREE.Mesh(closedInkShape(m.geometry))) : of, { width, weld: true })
+      if (line) of[0].parent!.add(line)
+    }
+    // (the body and what's in it drawn a few parts at a time, the lid (which swings up) on its own)
     // (what's in it kept apart too: drawn only while the lid's up, some thirty draws saved the rest of the time)
     plainColours(root)
     mergeByMaterial(root, (o) => /^FreezerLid|^FreezerGoods/.test(o.name))
@@ -757,6 +773,7 @@ function IngredientFridge() {
             <cylinderGeometry args={[0.024, 0.026, 0.008, 28]} />
             <meshStandardMaterial color="#c9d0d6" metalness={0.85} roughness={0.25} />
           </mesh>
+          <mesh geometry={KNOB_INK.geometry} material={KNOB_INK.material} rotation-x={Math.PI / 2} position-z={0.004} raycast={NO_RAY} userData={KNOB_INK.userData} />
           <group ref={knobCap}>
             {/* (its cap, sixteen ridges and mark drawn as three: they turn together, as one) */}
             <StaticBatch plain>
@@ -1412,7 +1429,23 @@ function Warmer() {
       m.castShadow = /Sugi|Terrazzo|Kick/.test(src.name)
       m.receiveShadow = true
     })
-    inkModel(r, (m) => m.name !== 'WarmerBody', { width: 0.0016, weld: true })
+    // (item 1830: its doors and its heat's knob are worked by a click, and none of it had a line: the body's a mesh a material, none of them by the
+    // name asked for here. Its top, its carcass and its kick each one box, as joinery's lined (inkHull's inkBoxes); its doors a box each, theirs
+    // turning with them)
+    const partsOf = (of: string, mat: RegExp) => {
+      const l: THREE.Object3D[] = []
+      r.getObjectByName(of)?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && mat.test((m.material as THREE.Material).name)) l.push(m) })
+      return l
+    }
+    r.add(inkBoxes(r, [partsOf('WarmerBody', /Terrazzo/), partsOf('WarmerBody', /Sugi/), partsOf('WarmerBody', /Kick/)], 0.003))
+    for (let i = 0; i < 6; i++) { const door = r.getObjectByName(`WarmerDoor${i}`); if (door) door.add(inkBoxes(door, [partsOf(door.name, /Sugi/)], 0.0026)) }
+    // (what's kept in its cupboards, a line round it all, drawn with it as a door's open)
+    const kitchenware: THREE.Mesh[] = []
+    r.getObjectByName('WarmerStores')?.traverse((o) => { if ((o as THREE.Mesh).isMesh) kitchenware.push(o as THREE.Mesh) })
+    const round = inkTogether(kitchenware, { width: 0.0016, weld: true })
+    if (round) kitchenware[0].parent!.add(round)
+    const controls = r.getObjectByName('WarmerControls')
+    if (controls) inkModel(controls, (m) => !/Knob|Brass/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
     plainColours(r)
     // (its cupboards' doors left whole, each on its hinge, to be opened (item 130, the owner's, 2026-11-15: "the doors under the counter all
     // open"); the rest drawn by material)
@@ -2123,7 +2156,7 @@ function SakeStand() {
   useFrame((_, dt) => {
     const still = !drag.current
     if (homeAt.current && (!still || stale.current)) dropHome()
-    // (made once the tokkuri's in (its two pieces), so it's in it)
+    // (made once the tokkuri's in (its pieces), so it's in it)
     const { kindOf, opaque, glass } = dressed
     if (still && !homeAt.current && group.current && opaque && glass && (jug.current?.children[0]?.children.length ?? 0) >= 2) {
       homeAt.current = standCopy(group.current, [...sakeNodes, ...shochu.children, jug.current!], kindOf, opaque, glass)

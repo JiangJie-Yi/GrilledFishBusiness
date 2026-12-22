@@ -1,18 +1,22 @@
 // What's acted out, as far as there's room for it (scene/people/moodPose's act, item 1827): a face kept off what's held up before it, a head off
 // the one sat right beside, hands with something in them left where they are, and the same act whole again with all the room there is
+import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ACT_MOODS, MOOD_ACTS, type ActMood } from '@/data/moodActs'
-import { act, BESIDE, HELD_DIP, newActor, newRoom, type Room } from '@/scene/people/moodPose'
+import { act, BESIDE, HELD_DIP, layBody, layHand, layHead, newActor, newRoom, newWash, plainHead, sight, upright, washHead, type HeadSkin, type Room } from '@/scene/people/moodPose'
+import { newPassPose, PASS_POSES, type PassPose } from '@/scene/people/passPose'
+import type { Crowd } from '@/game/guests/squeezePast'
 
 /** one gone through from its start to its end, a frame at a time: the furthest each way of whatever's asked */
-function through(m: ActMood, room: Room) {
-  const a = newActor(3), far = { down: 0, back: 0, ahead: 0, behind: 0, side: 0, hand: 0, up: 0 }
+function through(m: ActMood, room: Room, by: PassPose | null = null) {
+  const a = newActor(3), far = { down: 0, back: 0, ahead: 0, behind: 0, side: 0, hand: 0, out: 0, up: 0 }
   for (let t = 0; t < 6; t += 1 / 60) {
+    a.by = by
     act(a, 'one', t < 0.5 ? m : null, room, 100 + t, 1 / 60, 1, 0)
     if (!a.on) continue
     const p = a.p
     far.down = Math.max(far.down, p.nod); far.back = Math.max(far.back, -p.nod); far.ahead = Math.max(far.ahead, p.lean); far.behind = Math.max(far.behind, -p.lean)
-    far.side = Math.max(far.side, Math.abs(p.tip), Math.abs(p.sway)); far.hand = Math.max(far.hand, Math.abs(p.ry), Math.abs(p.ly)); far.up = Math.max(far.up, p.up)
+    far.side = Math.max(far.side, Math.abs(p.tip), Math.abs(p.sway)); far.hand = Math.max(far.hand, Math.abs(p.ry), Math.abs(p.ly)); far.up = Math.max(far.up, p.up); far.out = Math.max(far.out, Math.abs(p.rx), Math.abs(p.lx))
   }
   return far
 }
@@ -37,6 +41,47 @@ describe('acted out as far as there\'s room for it (item 1827)', () => {
       expect(by.down).toBeCloseTo(all.down, 5)
     }
   })
+  it('someone right by them: not into that one, whichever way they are, and as far as ever every other way', () => {
+    for (const m of ACT_MOODS) {
+      const all = through(m, roomy()), of = (c: Partial<Crowd> & { k?: number }) => through(m, roomy(), Object.assign(newPassPose(), c))
+      const behind = of({ behind: 1 }), before = of({ before: 1 }), beside = of({ beside: 1 }), half = of({ behind: 0.5 }), squeezed = of({ k: 1.1 }), first = of({ k: -0.16 })
+      expect(behind.back).toBeCloseTo(all.back * BESIDE, 5); expect(behind.behind).toBeCloseTo(all.behind * BESIDE, 5)
+      expect([behind.down, behind.ahead, behind.side, behind.out]).toEqual([all.down, all.ahead, all.side, all.out])
+      expect(before.down).toBeCloseTo(all.down * BESIDE, 5); expect(before.ahead).toBeCloseTo(all.ahead * BESIDE, 5)
+      expect([before.back, before.behind, before.side, before.hand]).toEqual([all.back, all.behind, all.side, all.hand])
+      expect(beside.side).toBeCloseTo(all.side * BESIDE, 5); expect(beside.out).toBeCloseTo(all.out * BESIDE, 5)
+      expect([beside.back, beside.down, beside.up, beside.hand]).toEqual([all.back, all.down, all.up, all.hand])
+      expect(half.back).toBeCloseTo(all.back * (1 + BESIDE) / 2, 5)
+      expect(squeezed.back).toBeCloseTo(all.back * BESIDE, 5); expect(squeezed.side).toBeCloseTo(all.side * BESIDE, 5)
+      // (a small turn the other way as a squeeze begins, k under 0: no more than all of it)
+      expect(first).toEqual(all)
+    }
+  })
+  it('which way their head\'s turned is said to whoever looks who\'s by it, and straight again once it\'s over', () => {
+    const walker = new THREE.Group(), figure = new THREE.Group(), pose = newPassPose(), camera = new THREE.Object3D(), a = newActor(3)
+    walker.add(new THREE.Group().add(figure))
+    PASS_POSES.set(walker, pose)
+    // (watched from behind over their left)
+    camera.position.set(2, 1, -3); camera.updateMatrixWorld()
+    let most = 0
+    for (let t = 0; t < 6; t += 1 / 60) {
+      sight(a, figure, camera)
+      act(a, 'one', t < 0.5 ? 'joy' : null, roomy(), 100 + t, 1 / 60, 1, 0)
+      if (a.on && t > 0.1) expect(a.by).toBe(pose)
+      most = Math.max(most, pose.yaw)
+    }
+    expect(most).toBeGreaterThan(1.2)
+    expect(a.on).toBe(false)
+    expect(pose.yaw).toBe(0)
+  })
+  it('walking down the narrow aisle: the arms up as far as ever, not a bit out to the sides', () => {
+    for (const m of ACT_MOODS) {
+      const all = through(m, roomy()), by = through(m, { ...roomy(), wide: 0 })
+      expect(all.out).toBeGreaterThan(0.02)
+      expect(by.out).toBe(0)
+      expect(by.hand).toBeCloseTo(all.hand, 5)
+    }
+  })
   it('no room for the hands or a hop: neither moved, the head acting all the same', () => {
     for (const m of ACT_MOODS) {
       const f = through(m, { ...newRoom(0), head: 1 })
@@ -52,5 +97,93 @@ describe('acted out as far as there\'s room for it (item 1827)', () => {
       expect(a.on).toBe(false)
       expect(a.face).toBe(null)
     }
+  })
+  it('the shop stood still: nothing new comes over anyone, what\'s begun is gone through; and as it goes on, no more held up than that', () => {
+    const a = newActor(3)
+    for (let t = 0; t < 4; t += 1 / 60) act(a, 'one', t < 1 ? null : 'anger', roomy(), 100 + t, 0, 1, 0)
+    expect(a.on).toBe(false)
+    act(a, 'one', 'anger', roomy(), 104, 1 / 60, 1, 0)
+    act(a, 'one', 'anger', roomy(), 104.1, 1 / 60, 1, 0)
+    expect(a.on).toBe(true)
+    // (stood still half way through it: let go of, or something else, unheard; through to its end all the same)
+    for (let t = 0.2; t < 1; t += 1 / 60) act(a, 'one', 'joy', roomy(), 104 + t, 0, 1, 0)
+    expect(a.s.mood).toBe('anger')
+    for (let t = 1; t < 8; t += 1 / 60) act(a, 'one', 'joy', roomy(), 104 + t, 0, 1, 0)
+    expect(a.on).toBe(false)
+  })
+})
+
+describe('a thing of its own (item 1827)', () => {
+  it('walking out over the wait, each of them however lately they let it out, whatever their own start: acted from its beginning, once', () => {
+    for (let id = 1; id < 40; id++) for (const calm of [0, 0.02, 0.1, 0.3, 1, 5]) {
+      const a = newActor(id), room = roomy(), out = 1.5, go = out + calm
+      for (let t = 0; t < go; t += 1 / 60) act(a, id, t < out ? 'anger' : null, room, 100 + t, 1 / 60)
+      const before = a.s.at, begun = new Set<number>()
+      for (let t = go; t < go + 1; t += 1 / 60) { act(a, id, 'anger', room, 100 + t, 1 / 60, 1, undefined, true); if (a.s.at !== before) begun.add(a.s.at) }
+      expect(a.s.mood).toBe('anger')
+      expect(begun.size).toBe(1)
+      expect([...begun][0]).toBeGreaterThanOrEqual(100 + go - 1e-6)
+    }
+  })
+})
+
+describe('the character viewer\'s buttons (item 1827)', () => {
+  it('pressed one after another, back and forth, sooner than anyone in the shop would be at it again: each acted from its beginning, at once', () => {
+    const a = newActor(7), pressed: (ActMood | null)[] = ['anger', null, 'anger', 'joy', 'anger', 'joy', null, 'joy', 'panic', 'panic']
+    pressed.forEach((m, n) => {
+      const at = 100 + n * 1.5
+      for (let t = at; t < at + 1.5; t += 1 / 60) act(a, 'viewer-one', m, roomy(), t, 1 / 60, 1, 0, true)
+      // (pressed again while it's on: nothing's changed)
+      if (m) { expect(a.s.mood).toBe(m); expect(a.s.at).toBeCloseTo(m === pressed[n - 1] ? at - 1.5 : at, 1) }
+    })
+  })
+})
+
+describe('laid over a figure, and off it again (item 1827)', () => {
+  const stand = (at: [number, number, number], turn = 0) => { const o = new THREE.Object3D(); o.position.set(...at); o.rotation.set(0, turn, 0); return o }
+  it('each frame set anew by whoever moves them, as they were once it\'s over: turned the way three turns everything', () => {
+    for (const m of ACT_MOODS) {
+      const a = newActor(3), body = stand([0, 0, 0]), head = stand([0, 0.52, 0]), r = stand([0.2, 0.3, 0.1]), l = stand([-0.2, 0.3, 0.1])
+      let moved = 0
+      for (let t = 0; t < MOOD_ACTS[m].hold[1] + 6; t += 1 / 30) {
+        body.position.set(0, 0, 0); body.rotation.set(0.1, 0.4, 0); body.scale.setScalar(1)
+        head.position.set(0, 0.52, 0); head.rotation.set(0.05, -0.1, 0)
+        r.position.set(0.2, 0.3, 0.1); r.rotation.set(0, 0, 0); l.position.set(-0.2, 0.3, 0.1); l.rotation.set(0, 0, 0)
+        if (act(a, 'one', t < 0.5 ? m : null, roomy(), 100 + t, 1 / 30, 1, 0)) {
+          layBody(a.p, body, 1); layHead(a.p, head, 0.52); layHand(a.p, r, 1); layHand(a.p, l, -1)
+          moved = Math.max(moved, r.position.distanceTo(new THREE.Vector3(0.2, 0.3, 0.1)) + Math.abs(head.rotation.x - 0.05) + Math.abs(body.rotation.x - 0.1))
+          expect(body.rotation.order).toBe('YXZ')
+          for (const o of [body, head, r, l]) for (const v of [...o.position.toArray(), ...o.scale.toArray(), o.rotation.x, o.rotation.y, o.rotation.z]) expect(Number.isFinite(v)).toBe(true)
+        } else upright(body)
+      }
+      expect(moved).toBeGreaterThan(0.2)
+      expect(a.on).toBe(false)
+      expect(body.rotation.order).toBe('XYZ')
+      expect([body.rotation.x, body.rotation.y, body.rotation.z]).toEqual([0.1, 0.4, 0])
+      expect(body.scale.toArray()).toEqual([1, 1, 1])
+      expect(r.position.toArray()).toEqual([0.2, 0.3, 0.1])
+      expect(head.position.toArray()).toEqual([0, 0.52, 0])
+    }
+  })
+  /** a head's skin of `n` points from its chin to its brow, one of a mesh's own among others */
+  const skinOf = (n = 9) => {
+    const base = new THREE.Color(0.8, 0.55, 0.4), col = new THREE.BufferAttribute(new Float32Array((n + 4) * 3).fill(0.25), 3)
+    for (let i = 0; i < n; i++) col.setXYZ(2 + i, base.r, base.g, base.b)
+    return { skin: [{ col, start: 2, count: n, base, h: Float32Array.from({ length: n }, (_, i) => i / (n - 1)) }] as unknown as HeadSkin[], col, base, n }
+  }
+  it('the head red with rage, and its own colour again to the last bit; nothing else of the figure touched', () => {
+    const { skin, col, base, n } = skinOf(), was = Float32Array.from(col.array), w = newWash()
+    washHead(skin, w, 'anger', 1)
+    expect(col.getX(2 + n - 1)).toBeGreaterThan(col.getY(2 + n - 1) * 1.5)
+    expect(Math.abs(col.getY(2 + n - 1) - base.g)).toBeGreaterThan(0.05)
+    for (const i of [0, 1, 2 + n, 3 + n]) expect(col.getX(i)).toBe(0.25)
+    washHead(skin, w, null, 0)
+    for (let i = 0; i < was.length; i++) expect(col.array[i]).toBeCloseTo(was[i], 6)
+  })
+  it('one made again half way through it (its picture lost and drawn anew): plain, though nothing says it was red', () => {
+    const { skin, col } = skinOf(), was = Float32Array.from(col.array)
+    washHead(skin, newWash(), 'anger', 1)
+    plainHead(skin)
+    for (let i = 0; i < was.length; i++) expect(col.array[i]).toBeCloseTo(was[i], 6)
   })
 })

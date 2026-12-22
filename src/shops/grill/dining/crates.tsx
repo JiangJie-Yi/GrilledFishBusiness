@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
-import { inkModel } from '@/scene/render/inkHull'
+import { inkModel, inkTogether } from '@/scene/render/inkHull'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
@@ -63,10 +63,12 @@ export function MilkCrate() {
       m.castShadow = true
       m.receiveShadow = true
     })
-    // (an ink line round its plastic, not its lattice (the whole panel would be outlined) or its drinks; a hair wide, as it's always been
-    // seen: given none, it took the hull's own 0.012, ten times the room's lines, drawn at its batch's 0.0012 only while the batch's merge
-    // didn't read the width (item 575; at 0.012 it's a thick, broken black band round each crate))
+    // (an ink line round its plastic, not its lattice (the whole panel would be outlined); a hair wide, as it's always been seen: given none,
+    // it took the hull's own 0.012, ten times the room's lines, drawn at its batch's 0.0012 only while the batch's merge didn't read the
+    // width (item 575; at 0.012 it's a thick, broken black band round each crate))
     inkModel(r, (m) => !/MilkCratePlastic/.test((m.material as THREE.Material).name), { width: 0.0012 })
+    // (item 1830, the owner's 「只要是可以互動的物件，均有邊線」: and round its bottles and cans, as the fridges' have)
+    inkModel(r, (m) => !/MilkCrateDrinks/.test((m.material as THREE.Material).name), { width: 0.0012, weld: true })
     return r
   }, [gltf])
   return <primitive object={obj} />
@@ -269,6 +271,9 @@ const CRATE_CAP = (() => {
   foil.dispose(); cap.dispose()
   return g
 })()
+/** (item 1830) a top's outline for its ink line, from its shoulder to its cap's rim (from the bottom up: its faces outward), as many sides round */
+const CRATE_TOP = new THREE.LatheGeometry([[0.0275, 0.11], [0.0275, 0.12], [0.0235, 0.145], [0.0155, 0.163], [0.0145, 0.217], [0, 0.217]]
+  .map(([x, y]) => new THREE.Vector2(x * 1.2, y * 1.2)), 8)
 const CRATE_GLASS_MAT = new THREE.MeshToonMaterial({ color: '#5a3010' })
 const CRATE_CAP_MAT = new THREE.MeshToonMaterial({ color: '#c9a24a', side: THREE.DoubleSide })
 /** the two crates of bottled beer, the top one a little askew on the lower (the bottles in them drawn apart: CrateBottles) */
@@ -301,21 +306,27 @@ export function CrateBottles() {
     }
     return out
   }, [])
-  const necks = useRef<THREE.InstancedMesh>(null), caps = useRef<THREE.InstancedMesh>(null)
+  const necks = useRef<THREE.InstancedMesh>(null), caps = useRef<THREE.InstancedMesh>(null), lines = useRef<THREE.Mesh>(null)
   const place = useCallback((m: THREE.InstancedMesh | null) => {
     if (!m) return
     at.forEach((mx, i) => m.setMatrixAt(i, mx))
     m.instanceMatrix.needsUpdate = true
     m.computeBoundingSphere()
   }, [at])
+  // (item 1830, the owner's 「只要是可以互動的物件，均有邊線」: their ink line, as wide as their crates', all of them one mesh cut to as many as there are)
+  const line = useMemo(() => inkTogether(at.map((mx) => new THREE.Mesh(CRATE_TOP.clone().applyMatrix4(mx))), { width: 0.0012, weld: true })!, [at])
+  useEffect(() => () => line.geometry.dispose(), [line])
   useFrame(() => {
     const n = Math.max(0, Math.min(at.length, Math.floor(DRINK_BACK.back.beer ?? 0)))
     for (const m of [necks.current, caps.current]) if (m && m.count !== n) m.count = n
+    const l = lines.current
+    if (l) { l.visible = n > 0; l.geometry.setDrawRange(0, n * CRATE_TOP.index!.count) }
   })
   return (
     <group>
       <instancedMesh ref={(m) => { necks.current = m; place(m) }} args={[CRATE_NECK, CRATE_GLASS_MAT, at.length]} castShadow={false} />
       <instancedMesh ref={(m) => { caps.current = m; place(m) }} args={[CRATE_CAP, CRATE_CAP_MAT, at.length]} castShadow={false} />
+      <primitive ref={lines} object={line} />
     </group>
   )
 }

@@ -77,7 +77,7 @@ import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/ti
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
 import { safeWatch } from '@/shops/grill/rooms/safeWatch'
-import { safeClear, safeDropS, safeGo, safeLate, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
+import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, RUB, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
@@ -255,7 +255,7 @@ const PROBE_GAP = 0.25
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
-import { act as actOut, BESIDE, FaceOnly, headGive, HELD_DIP, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
+import { act as actOut, BESIDE, dropAct, FaceOnly, headGive, HELD_DIP, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
 import { ACT_OF_FACE, bossCue, LIKED, LIKED_NEWS, noCue } from '@/game/staff/moodCues'
 import { crossNow } from '@/game/staff/scold'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
@@ -571,7 +571,7 @@ const LOOK = { sweep: 0.45, rate: 1.1 }
  */
 const CORD = { turn: -0.36, roll: 0.09, head: -0.22, up: -0.3, out: 0.045, fwd: 0.05, tip: -2.7, far: 0.75, low: 0.6, high: 1.35, air: [-0.36, 1.06, 0.22] as const, say: [350, 5000] as const }
 /** what's going on with the hood this frame (`free` last frame's: worked out as what he's at is), where he is in the pull */
-const HOOD_NOW: HoodNow = { open: false, closing: false, hood: false, lit: false, used: false, free: false, minute: 0 }
+const HOOD_NOW: HoodNow = { open: false, closing: false, hood: false, lit: false, used: false, free: false, minute: 0, out: false, pulling: false }
 const PULL_NOW = newPullPose()
 /** a pull under way: how far into it (s of the scene's clock), to switch the hood on or off, whether it's clicked yet; how long since it was
  * given up (the player's switched it first: his hand back down from where it is; 0: not); where his palm was as he set out (his frame's) */
@@ -1895,10 +1895,10 @@ function bossFeels(asked: CrewFace | null, at: THREE.Object3D, a: Actor) {
 /** (item 1827) a worry of the money's on his lips, till when (performance.now()) */
 const FRET = { until: 0 }
 /** the parts of a copy of him that act it out, found once (his moustache's place as it's found: before anything's turned it) */
-type ActParts = { head?: THREE.Object3D; tache?: THREE.Object3D; handL?: THREE.Object3D; handR?: THREE.Object3D; tacheX: number; tacheZ: number }
+type ActParts = { head?: THREE.Object3D; tache?: THREE.Object3D; both: THREE.Object3D[]; handL?: THREE.Object3D; handR?: THREE.Object3D; tacheX: number; tacheZ: number }
 const actParts = (model: THREE.Object3D) => (model.userData.actParts ??= ((): ActParts => {
-  const tache = model.getObjectByName('BossMoustache')
-  return { head: model.getObjectByName('BossHeadBone'), tache, handL: model.getObjectByName('BossHandL'), handR: model.getObjectByName('BossHandR'),
+  const head = model.getObjectByName('BossHeadBone'), tache = model.getObjectByName('BossMoustache')
+  return { head, tache, both: [head, tache].filter((o) => !!o), handL: model.getObjectByName('BossHandL'), handR: model.getObjectByName('BossHandR'),
     tacheX: tache?.position.x ?? 0, tacheZ: tache?.position.z ?? 0 }
 })()) as ActParts
 /**
@@ -1911,7 +1911,7 @@ export function layOwnerAct(model: THREE.Object3D) {
   if (!A) return
   const P = actParts(model)
   model.rotation.y = model.rotation.z = 0
-  for (const o of [P.head, P.tache]) if (o) { o.rotation.y = 0; o.rotation.z = 0 }
+  for (const o of P.both) { o.rotation.y = 0; o.rotation.z = 0 }
   if (P.tache) P.tache.position.x = P.tacheX
   if (!A.on) { upright(model); return }
   layBody(A.p, model, BOSS_TALL)
@@ -1919,7 +1919,7 @@ export function layOwnerAct(model: THREE.Object3D) {
   if (n) {
     NOD_Q.setFromEuler(NOD_E.set(A.p.nod, A.p.shake, -A.p.tip, 'YXZ'))
     const give = headGive(A.p, n.neck[1])
-    for (const o of [P.head, P.tache]) if (o) {
+    for (const o of P.both) {
       NOD_V.set(o.position.x - n.neck[0], o.position.y - n.neck[1], o.position.z - n.neck[2]).applyQuaternion(NOD_Q)
       o.position.set(n.neck[0] + NOD_V.x + give.x, n.neck[1] + NOD_V.y + give.y, n.neck[2] + NOD_V.z + give.z)
       o.quaternion.premultiply(NOD_Q)
@@ -2220,18 +2220,23 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
   const stood = useRef<({ o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion } | null)[] | null>(null)
   useFrame(({ clock, camera }, dt) => {
     const T = clock.elapsedTime
-    const want = faceOf?.() ?? face
+    const want = faceOf?.() ?? face, played = acting?.() ?? null
+    // (item 1828: nothing else moves him or his hands here, so they're put back as they stood before each frame's acting)
+    const s = acting ? (stood.current ??= [obj, obj.getObjectByName('BossHandR'), obj.getObjectByName('BossHandL')].map((o) => (o ? { o, p: o.position.clone(), q: o.quaternion.clone() } : null))) : null
+    if (s) for (const x of s) if (x) { x.o.position.copy(x.p); x.o.quaternion.copy(x.q) }
     // (item 1827: what he feels acted out: out on the floor, as his own figure's (what he's at there leaves him so much room, userData.actRoom:
     // guestbar/ownerWalker, which lays it on over how it moves him); on the character viewer's stand (`waistFan`), each face asked for, once.
     // Not upstairs, in his bath or his bed)
     const A = (actor.current ??= newActor(4.2)), room = obj.userData.actRoom as Room | undefined, shown = waistFan ? ACT_WHOLE : room
     let showing = false
     if (shown) {
-      if (waistFan) { CUE.mood = acting ? null : ACT_OF_FACE[want] ?? null; CUE.size = 1 } else if (VIEW_NOW.id === 'boss') CUE.mood = null
+      // (none of it under a motion in the editor, item 1828)
+      if (played) dropAct(A)
+      if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = 1 } else if (VIEW_NOW.id === 'boss') CUE.mood = null
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
       if (!waistFan && obj.parent) sight(A, obj.parent, camera)
-      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size)
+      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan ? 0 : undefined, waistFan)
       washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     }
     // (no squash and stretch of its own over the act's)
@@ -2265,13 +2270,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
       fn.scale.setScalar(on ? 1 : 0)
       if (on) { fn.position.copy(WAIST_P); fn.quaternion.copy(WAIST_Q) }
     }
-    // (item 1828: nothing else moves him or his hands here, so they're put back as they stood before each frame's acting)
-    if (acting) {
-      const s = (stood.current ??= [obj, obj.getObjectByName('BossHandR'), obj.getObjectByName('BossHandL')].map((o) => (o ? { o, p: o.position.clone(), q: o.quaternion.clone() } : null)))
-      for (const x of s) if (x) { x.o.position.copy(x.p); x.o.quaternion.copy(x.q) }
-      const a = acting()
-      if (a) layOwnerActing(obj, a)
-    }
+    if (played) layOwnerActing(obj, played)
   })
   return <primitive object={obj} />
 }
@@ -2520,6 +2519,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     aim: 0, high: 0, loose: 1, over: 0, drawn: new THREE.Quaternion() })
   const handsFree = useRef(false)
   const skin = useMemo(() => ({ of: root ? headSkins(DRESS.geo) : [], wash: newWash() }), [root])
+  // (made again half way through a rage (the page's picture lost and drawn anew): his head's colours are the shop's one of him's own, left red)
+  useLayoutEffect(() => plainHead(skin.of), [skin])
   /** the last line he started to say */
   const saidKey = useRef(0)
   /** where his right hand is really drawn, in the hand bone's own frame (worked out once): the bone's origin isn't at the hand (he's one
@@ -2529,7 +2530,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 1836) his pull at the hood's cord, under way; and when he switched it on, his line about it not said yet (performance.now(); 0: none) */
   const cordPull = useRef<CordPull | null>(null)
   const hoodSay = useRef(0)
-  useEffect(() => () => { HOOD_CORD.held = false }, [])
+  useEffect(() => () => { HOOD_CORD.held = false; HOOD_DUTY.wait = false; OWNER_OUT.own = null }, [])
   /** his palms' heights in the world as they're eased to where they're wanted at the fire (NaN: not at it) */
   const palmY = useRef({ r: NaN, l: NaN })
   /** (item 1561) where his fan is and its move under way (game/staff/bossFan); his right hand's bone where his act has it while the fan has
@@ -2926,6 +2927,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (nor while he's upstairs with her (item 637), or in the bath up there (item 1244))
     // (item 1343: nor while he's changing behind the staff's door of a morning; item 1352: or of a night)
     // (item 1639: nor while he's up at the safe)
+    // (item 1836: and hidden or shown by a job's own hand as it takes him or lets him go (bar's ownerAway): seen to here alone, a frame late)
+    OWNER_OUT.own = m
     m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs' && bed.current.phase !== 'bathing' && bed.current.phase !== 'dressing' && bed.current.phase !== 'undressing'
       && bed.current.phase !== 'safing'
     // (nor through his own eyes (item 769, the owner's 「第一人稱應該看不到老闆自己對話」): his words, gulps and coins floated in front of
@@ -3420,12 +3423,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (...from his place only if he's at it: not on his way to his futon, in it, getting up or on his way back from it (the Tester window's,
     // item 671: asleep as the shop opened, he was put at his fire in a frame (7.8 m), sat up there, and was put back at the futon's foot to
     // fold it), nor held up; put down somewhere, he goes home from there as the shop opens (it wants him), or stays his while as it shuts,
-    // unless he's off to bed: then from where he is)
+    // unless he's off to bed: then from where he is; item 1836: nor a step off it, out of the research view's way on the aisle (item 1606), as the
+    // player opens the shop from there: he runs home from it (`asideWas`, below). He was put at his fire in a frame, 1.84 m)
     if (openRef.current !== open) {
       openRef.current = open; s.phase = 0; s.t = 0
       const toBed = !open && !!away.current && sleepsDown(BOSS_BODY.fatigue)
       if (toBed) away.current = null
-      if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) { s.x = 0; s.z = 0 }
+      if (bed.current.phase === 'off' && !away.current && !carry.current && !toBed) {
+        if (Math.hypot(s.x, s.z) < 0.05) { s.x = 0; s.z = 0 } else asideWas.current = true
+      }
     }
     // (item 1547: `edit` is only true here the frame the editor's shut with his place moved in it: he's at his new place after it, off where
     // he was put down or sat)
@@ -3447,13 +3453,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const fanIn = fanHome(fs)
     // ---- (item 1836) the hood over his fire his to switch: on as the shop opens, off as the night's over and the fire's out, by its cord at his
     // place (below, as what he's at is worked out); nobody there to in time, it stops by itself. What he's off to waits while he's at the
-    // cord, and his ways up for the night till it's done, as they wait for his fan
+    // cord, and while another figure of him's out (washing up still as the shop shuts: this one, hidden, would be off to the till meanwhile, and
+    // he'd be there at once as he'd done); his ways up for the night, till the hood's off, as they wait for his fan
     HOOD_NOW.open = open; HOOD_NOW.closing = SHOP.leaving || leftSeen.current; HOOD_NOW.hood = AIR.hood; HOOD_NOW.lit = OWNER_GRILL.lit
     HOOD_NOW.used = OWNER_GRILL.over > 0 || SELF_GRILL.on || (!open && OWNER_GRILL.lit && VIEW_NOW.id === 'grill')
     HOOD_NOW.minute = minutesNow()
+    HOOD_NOW.out = OWNER_OUT.on || bd.phase !== 'off'; HOOD_NOW.pulling = !!cordPull.current
     const hoodDo = hoodJob(HOOD_DUTY, HOOD_NOW, dt)
     if (hoodDo === 'late') switchHood(false)
-    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW), handsIn = fanIn && !cordPull.current, offIn = handsIn && !hoodWaits
+    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
     // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
@@ -4026,7 +4034,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // ---- (item 1741) the night's money still in his bag, at his place on his round with nothing else on: up with it as soon as nobody's
     // awake up there to see him at it (or it's late in the morning: safeLate)
     if (bagUp && bd.phase === 'off' && !edit && !open && !away.current && !carry.current && !sit.current && !hourDue && !tillTrip.current && !catTrip.current
-      && Math.hypot(s.x, s.z) < 0.05 && handsIn && safeGo(safeWatch(open), getClock().minute) && startSafe()) {
+      && Math.hypot(s.x, s.z) < 0.05 && offIn && safeGo(safeWatch(open), getClock().minute) && startSafe()) {
       setSay({ text: pick3('好，把錢拿上去收好。', 'よし、金を上に仕舞ってくる。', "Right, the money up to the safe."), key: Date.now() })
     }
     const bedOn = bd.phase !== 'off' && !edit
@@ -4404,9 +4412,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             // (item 1741: not with any of those living in awake up there: the bag kept on him meanwhile, at his round)
             if (tr) {
               tillTrip.current = null
-              if (!tr.minded && bagToSafe(TILL_CASH.box) && safeGo(safeWatch(open), getClock().minute) && startSafe()) { /* (up to the safe) */ }
-              else if (!tr.minded && bagToSafe(TILL_CASH.box)) setSay({ text: pick3('樓上還有人醒著，錢先帶在身上，晚點再收。', '上はまだ起きてるな。金は持っておいて後で仕舞おう。', "They're still up upstairs. I'll keep the money on me and put it away later."), key: Date.now() })
-              else if (!tr.minded && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
+              // (item 1836: the hood over his fire off first, if he's not switched it off yet; then up with it from his place (above))
+              const next = tr.minded ? 'none' : safeNext(bagToSafe(TILL_CASH.box), safeGo(safeWatch(open), getClock().minute), hoodWaits)
+              if (next === 'up' && startSafe()) { /* (up to the safe) */ }
+              else if (next === 'up' || next === 'later') setSay({ text: pick3('樓上還有人醒著，錢先帶在身上，晚點再收。', '上はまだ起きてるな。金は持っておいて後で仕舞おう。', "They're still up upstairs. I'll keep the money on me and put it away later."), key: Date.now() })
+              else if (!tr.minded && next === 'none' && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
             }
             // (item 1741: down again with it, one come in on him at it: later, then)
             else if (bd.safeBack) {
@@ -5069,7 +5079,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       s.phase = runIx >= 0 ? runIx : 0; s.t = 0
       act = 'run'
     }
-    asideWas.current = !!asideTo
+    // (item 1836: out on a job of the floor's as he's to go home from there, he goes once he's back from it)
+    asideWas.current = !!asideTo || (asideWas.current && OWNER_OUT.on)
     // (round and round from where his cloth was left last time: it doesn't jump to start)
     if (act === 'wipe') wipeCloth.current.a = (wipeCloth.current.a + (dt / WIPE_LOOP) * Math.PI * 2) % (Math.PI * 2)
     const wipeA = wipeCloth.current.a
@@ -5100,8 +5111,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1386: nor while a figure of him's out on the floor's jobs (OWNER_OUT), his own hidden here: the keys walked this one off unseen,
     // and he'd come back from the job and be shown where they'd left it)
     const driving = !noKeys(kk) && !bedOn && !carry.current && !ask && !!m.parent && !OWNER_OUT.on
-    // (item 1057: away from his place, for the floor's jobs to wait for him back at it (bar's BOSS_AWAY))
-    BOSS_AWAY.on = !edit && (!!carry.current || !!away.current || bedOn || driving || !!ask)
+    // (item 1057: away from his place, for the floor's jobs to wait for him back at it (bar's BOSS_AWAY); item 1836: or with a hand up at the hood's cord)
+    BOSS_AWAY.on = !edit && (!!carry.current || !!away.current || bedOn || driving || !!ask || !!cordPull.current)
     // (let go on his round's line: on with his round from there, not stood there and walked home; but only after a moment, stood as he was
     // left (item 802: let go between two keys, A to turn him and W to walk, he'd gone back to his round at once and turned back to the fire,
     // and the next key walked him the wrong way)
@@ -5770,6 +5781,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       ACT_ROOM.dip = act === 'phone' || act === 'book' ? HELD_DIP : 1
       // (on the waiting bench the wall's right behind him, as those waiting)
       ACT_ROOM.near = BOSS_BENCH.k >= 0 ? 0 : sat ? BESIDE : 1
+      ACT_ROOM.wide = moving ? 0 : 1
       ACT_ROOM.body = bedOn || act === 'stretch' || act === 'cord' ? 0 : work || sat ? 0.35 : moving ? 0.7 : easy ? 0.8 : 1
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || loose < 0.9 ? 0 : ACT_ROOM.body
       ACT_ROOM.r = ACT_ROOM.l = handsFree.current && !sat && loose > 0.9 ? 1 : 0

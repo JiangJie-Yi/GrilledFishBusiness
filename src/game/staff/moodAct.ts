@@ -9,9 +9,11 @@ import { ACT_CHANNELS, far, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActChannel, typ
  * last heard; when each was last acted out */
 export type ActState = { mood: ActMood | null; at: number; hold: number; size: number; want: ActMood | null; last: Partial<Record<ActMood, number>>
   /** the pose cut into by another feeling, and since when: gone over from in CUT_S */
-  from: ActPose; cutAt: number }
+  from: ActPose; cutAt: number
+  /** whether what they feel was a thing of its own as last heard (stepAct's `news`) */
+  news: boolean }
 export const restPose = (): ActPose => Object.fromEntries(ACT_CHANNELS.map((c) => [c, 0])) as ActPose
-export const newAct = (): ActState => ({ mood: null, at: 0, hold: 0, size: 1, want: null, last: {}, from: restPose(), cutAt: -1e9 })
+export const newAct = (): ActState => ({ mood: null, at: 0, hold: 0, size: 1, want: null, last: {}, from: restPose(), cutAt: -1e9, news: false })
 
 /** how long one act takes to go over into another that cuts in (s) */
 export const CUT_S = 0.09
@@ -29,16 +31,20 @@ export const actS = (s: ActState) => (s.mood ? inS(s.mood) + s.hold + outS(s.moo
 /**
  * A frame of it, `now` (s): `want` what they feel just now (null nothing to act out). One begins as it comes over them, never as it goes on
  * (they've had it out: their face has the rest of it), nor the same again within its `again`; it's held while it goes on, up to its most, and
- * a stronger one cuts in. `size` how big theirs is (each a little their own).
+ * a stronger one cuts in. `size` how big theirs is (each a little their own). `news`: a thing of its own, once, whatever they've been letting out up
+ * to then (walking out over the wait, after grumbling at it: held back by the grumble's `again`, half of them walked out acting nothing; an expression
+ * pressed in the character viewer, back and forth between two of them).
  */
-export function stepAct(s: ActState, want: ActMood | null, now: number, size = 1) {
+export function stepAct(s: ActState, want: ActMood | null, now: number, size = 1, news = false) {
   if (s.mood && now - s.at >= actS(s)) s.mood = null
-  const was = s.want
+  const was = s.want, fresh = !!want && news && (!s.news || want !== was)
   s.want = want
-  if (want && want !== was) {
-    if (want === s.mood) return
+  // (heard only as it's come over them: `act` keeps it from them a moment)
+  s.news = !!want && news
+  if (want && (want !== was || fresh)) {
+    if (!fresh && want === s.mood) return
     const last = s.last[want] ?? -1e9
-    if (now - last < MOOD_ACTS[want].again) return
+    if (!fresh && now - last < MOOD_ACTS[want].again) return
     beginAct(s, want, now, size)
     return
   }
@@ -135,8 +141,9 @@ export function offFrom(to: number, was: number): number {
  * than it takes to see their face; the head first, the rest of the way the whole of them, up to `spin`, and what's left of it over their shoulder.
  * Written into `out` */
 export function toSight(off: number, spin: number, m: ActMood, out: { head: number; body: number }) {
-  const all = Math.max(0, Math.abs(off) - TO_SIGHT.open) * MOOD_ACTS[m].round, side = Math.sign(off)
-  // (cross with someone, the whole of them stays more toward who it's at)
+  const all = Math.max(0, Math.abs(off) - TO_SIGHT.open), side = Math.sign(off)
+  // (cross with someone, the whole of them stays more toward who it's at, their head alone turned the rest: with less of the way round for both the
+  // owner telling one of them off from his fire was a red cheek and an ear)
   const body = Math.min(all - Math.min(all, TO_SIGHT.head), spin) * MOOD_ACTS[m].round
   out.head = side * Math.min(all - body, TO_SIGHT.back)
   out.body = side * body

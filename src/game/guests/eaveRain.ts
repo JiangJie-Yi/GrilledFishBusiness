@@ -14,6 +14,15 @@ export const EAVE_Z = 1.11
 export const wetNow = (rain: number) => rain >= RAIN_GEAR
 /** whether a point `z` out from the doorway (its own frame) is out past the eave, in the rain */
 export const outPastEave = (z: number) => z > EAVE_Z
+/** (item 1823) how far short of the eave's edge one going out puts their hood up: up before they're out from under it, at the fastest walk (hoodStep's
+ * HOOD_S; guestbar's SPEED by game/guests' walkSpeedOf) */
+export const HOOD_LEAD = 1
+/**
+ * (Item 1823) whether one with a raincoat on wants its hood up, it raining `rain` hard: as soon as a drop's drawn, as an umbrella; a takeaway's
+ * customer or a rider, in it the whole of their visit (`z`: how far out from the doorway they are), only out past the eave, or on their way out to
+ * its edge (`going`): pushed back as they come in under it
+ */
+export const hoodWanted = (rain: number, z = Infinity, going = false) => wetNow(rain) && z > EAVE_Z - (going ? HOOD_LEAD : 0)
 /** how much of a figure must be faded in for it to be seen opening an umbrella (stopped for it, heard): one fainter than that, far off at the
  * street's end, has it up at once, unheard. Its rain things are drawn faded with it from GEAR_SHOWN (scene/people/rainGear3D) */
 export const UMB_SEEN = 0.5

@@ -50,6 +50,16 @@ export const prepDone = (t: number, prep: number, pushing: number) => t >= prep 
 export const seenStep = (gap: number) => Math.min(100, Math.max(0, gap))
 /** whether one last seen at `at` is there still, `now` by the same clock: within the last second of it (or `within`) */
 export const stillSeen = (now: number, at: number, within = 1000) => now - at < within
+/** how large what isn't to be seen is drawn, of its own size: as good as nothing (Dish draws nothing that small) */
+export const UNSEEN = 0.0001
+/**
+ * Whether a piece of food's to be seen (item 1825): not one still to be fetched, till the second cook's hand has come up out of where it's kept with
+ * it (`inHand`); nor one with no room for it out yet (`noRoom`: the board full, no place free on the net), nor one eaten. For how large it's drawn, the
+ * last thing worked out for it in its frame: it was hidden as its place was, then given its size again at the end, and what had just been ordered
+ * stood raw at the fire with no rod through it till he'd gone for it (the owner's 「鐵籤和食材的模型很容易分離」 again)
+ */
+export const inSight = (p: { eaten: boolean; fetching?: boolean }, inHand: boolean, noRoom: boolean) => !p.eaten && !noRoom && (!p.fetching || inHand)
+
 /** how many the chef brings at once: the first order waiting, and the next ones after it kept in the same place (one trip, not three) */
 export const CARRY_MAX = 3
 /** the chef's walking pace, a metre and a half a second (the crew's own) */

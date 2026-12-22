@@ -24,8 +24,9 @@ export const PHONE = keep(import.meta.hot, 'ORDER_PHONE', {
   at: null as AtPhone | null,
   /** taken on it, for the kitchen: Roasting's next look puts it through */
   take: null as Ring | null,
-  /** what came of the last one taken: its dishes (none: nothing of what they'd like to be had) and the minute it was told for; when (performance.now()) */
-  got: null as { id: number; by: 'call' | 'app'; dishes: readonly Names[]; told: number; at: number } | null,
+  /** what came of the last one taken: its dishes (none: nothing of what they'd like to be had, or, item 1837, nothing that can be made by closing: `late`) and the
+   * minute it was told for; when (performance.now()) */
+  got: null as { id: number; by: 'call' | 'app'; dishes: readonly Names[]; told: number; at: number; late?: boolean } | null,
   /** the last one nobody took, and when (performance.now()) */
   missed: null as { id: number; by: 'call' | 'app'; at: number } | null,
   /** the player's clicked on it, ringing */

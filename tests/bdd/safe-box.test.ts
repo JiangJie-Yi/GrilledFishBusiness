@@ -4,7 +4,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { bagToSafe, intoBag, intoSafe, newSafeBox, safeFrom, safeHolds, type SafeBox } from '@/game/money/safeBox'
 import { cashInHand, savingsOf, stockBudget, type CashBooks } from '@/game/money/economy'
-import { SAFE_BEAT, SAFE_DROP, SAFE_LATEST, crouchOf, dialOf, doorOf, lodgerWatch, reachOf, safeBeat, safeClear, safeDropS, safeGo, safeLate, safeRewind, safeStartS,
+import { SAFE_BEAT, SAFE_DROP, SAFE_LATEST, crouchOf, dialOf, doorOf, lodgerWatch, reachOf, safeBeat, safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS,
   safeTripS, safeTurnBack, type LodgerNow, type Watch } from '@/game/staff/safeTrip'
 import { CLIMB_S, SLEEP_TO, WALK_MPS } from '@/game/staff/dormLife'
 import { OPEN_AT, CLOSE_AT } from '@/game/world/hours'
@@ -156,6 +156,15 @@ function trip(seen: (s: number) => boolean, { walk = 2.4, forced = false, bag = 
   if (!put && !back) { put = true; box = intoSafe(box) }
   return { box, back, turned: turnedAt >= 0, doorAfter, phases, deepest, end: safeBeat(t, walk) }
 }
+
+feature('收完錢櫃，先關抽油煙機，才把錢拿上樓（第 1836 項）', () => {
+  scenario('剛從收銀台回到爐前，錢袋在身上', ({ then, and, but }) => {
+    then('抽油煙機還在轉：先不上樓，等他關掉', () => { expect(safeNext(true, true, true)).toBe('hood') })
+    and('關掉了、樓上沒有人醒著：就拿上去', () => { expect(safeNext(true, true, false)).toBe('up') })
+    but('樓上還有人醒著：晚點再收，跟抽油煙機開著沒開著無關', () => { expect(safeNext(true, false, false)).toBe('later'); expect(safeNext(true, false, true)).toBe('later') })
+    and('今天沒有錢要收：沒有這一趟', () => { expect(safeNext(false, true, true)).toBe('none'); expect(safeNext(false, false, false)).toBe('none') })
+  })
+})
 
 feature('老闆不在員工面前開保險箱', () => {
   scenario('房裡有員工醒著時老闆不開保險箱', ({ given, when, then, and }) => {
