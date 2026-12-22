@@ -51,15 +51,15 @@ export function lieOf(g: THREE.Object3D, as: Lay): Lay {
 }
 
 /** something in the bed on its way from where it lay to where it lies now: from where, how far through it (0 .. 1; under 0 it's still waiting),
- * how long it takes (s) */
-export type Slip = { p: THREE.Vector3; q: THREE.Quaternion; t: number; s: number }
-export const slipOff = (g: THREE.Object3D, s: number, wait = 0): Slip => ({ p: g.position.clone(), q: g.quaternion.clone(), t: -wait / s, s })
-/** it moved on by `delta` seconds toward (x, y, z) turned `q`: a stick gives, slowly at first, then goes, and stops where it lies; a broken
- * piece (`drops`) goes out from where it was and falls. Whether it's there */
+ * how long it takes (s), and how high over that it goes (pushed in with the irons, up over the ones it's to lie on; 0: it falls there) */
+export type Slip = { p: THREE.Vector3; q: THREE.Quaternion; t: number; s: number; up: number }
+export const slipOff = (g: THREE.Object3D, s: number, wait = 0, up = 0): Slip => ({ p: g.position.clone(), q: g.quaternion.clone(), t: -wait / s, s, up })
+/** it moved on by `delta` seconds toward (x, y, z) turned `q`: a stick gives, slowly at first, then goes, and stops where it lies; one pushed in
+ * is eased there; a broken piece (`drops`) goes out from where it was and falls. Whether it's there */
 export function slipOn(g: THREE.Object3D, l: Slip, delta: number, x: number, y: number, z: number, q: THREE.Quaternion, drops = false) {
   l.t = Math.min(1, l.t + delta / l.s)
-  const t = Math.max(0, l.t), down = drops ? t * t : t * t * (2.2 - 1.2 * t), over = drops ? 1 - (1 - t) ** 2 : down
-  g.position.set(l.p.x + (x - l.p.x) * over, l.p.y + (y - l.p.y) * down, l.p.z + (z - l.p.z) * over)
+  const t = Math.max(0, l.t), down = l.up ? t * t * (3 - 2 * t) : drops ? t * t : t * t * (2.2 - 1.2 * t), over = drops ? 1 - (1 - t) ** 2 : down
+  g.position.set(l.p.x + (x - l.p.x) * over, l.p.y + (y - l.p.y) * down + l.up * 4 * down * (1 - down), l.p.z + (z - l.p.z) * over)
   g.quaternion.slerpQuaternions(l.q, q, over)
   return l.t >= 1
 }

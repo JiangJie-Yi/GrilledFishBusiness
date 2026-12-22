@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { afterCharcoal, canAddCharcoal } from '@/game/money/economy'
-import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, FEET, gapBetween, glowingFor, heightOver, holdsOf, MAX_LAYERS, NET_Y, OVER, pieceOf, placeStick, roomFor, settleBed, settlePieces, STICK_HALF, STICK_R, sunkOf, surfaceY, throwForce, topOf, trivetGap, wayOver, type Lay } from '@/game/kitchen/coalPile'
+import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, FEET, gapBetween, gatherIn, glowingFor, heightOver, holdsOf, type Lay, MAX_LAYERS, NET_Y, OVER, pieceOf, placeStick, roomFor, settleBed, settlePieces, STICK_HALF, STICK_R, sunkOf, surfaceY, throwForce, topOf, trivetGap, wayOver } from '@/game/kitchen/coalPile'
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 const lay = (s: NonNullable<ReturnType<typeof placeStick>>): Lay => ({ x: s.x, z: s.z, yaw: s.yaw, y: s.rest.y, slope: s.rest.slope })
@@ -353,6 +353,73 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
     })
   })
 
+  /** how high the charcoal stands over the salt on average, between so far and so far out from a place */
+  const standing = (bed: Lay[], m: { x: number; z: number }, r0: number, r1: number) => {
+    let sum = 0, n = 0
+    for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) { const d = Math.hypot(i, j) * 0.02; if (d >= r0 && d < r1) { sum += heightAt(bed, m.x + i * 0.02, m.z + j * 0.02); n++ } }
+    return sum / n
+  }
+  /** a bed an evening on: `n` sticks laid, the oldest out three at a time as they're raked over, the loose ones round it pushed in after them */
+  const burnt = (bed: Lay[], gone: number) => {
+    const steps: { was: Lay[]; slumped: Lay[]; now: Lay[] }[] = []
+    let on = bed
+    for (let left = gone; left > 0; left -= 3) { const was = on.slice(Math.min(3, left)), slumped = settled(was); on = gatherIn(slumped, 3, 0, TURN); steps.push({ was, slumped, now: on }) }
+    return steps
+  }
+
+  scenario('中間的炭最早放、最先燒掉：四周的跟著往中間塌，撥灰時外圈的撥到堆上，中間不會空成一圈', ({ given, when, then, and }) => {
+    given('四種擺法各兩堆，每堆 34 根', (w) => { w.beds = everyWay(34, 200) })
+    when('最先放的十二根燒掉，三根三根撥出來', (w) => { w.steps = (w.beds as Lay[][]).map((bed) => burnt(bed, 12)) })
+    then('每一堆的中間還是比四周高，平均高出四成以上', (w) => {
+      const beds = w.beds as Lay[][]
+      const over = (w.steps as ReturnType<typeof burnt>[]).map((of, k) => { const m = middle(beds[k]), bed = of[of.length - 1].now; return standing(bed, m, 0, 0.12) / standing(bed, m, 0.2, 0.3) })
+      expect(Math.min(...over)).toBeGreaterThan(1.05)
+      expect(over.reduce((a, b) => a + b, 0) / over.length).toBeGreaterThan(1.4)
+    })
+    and('中間沒有空著的一大塊：離中心 12 公分以內，每一堆都有一半以上的地方有炭，平均三分之二以上', (w) => {
+      const beds = w.beds as Lay[][]
+      const full = (w.steps as ReturnType<typeof burnt>[]).map((of, k) => {
+        const m = middle(beds[k]), bed = of[of.length - 1].now
+        let on = 0, n = 0
+        for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) if (Math.hypot(i, j) <= 6) { n++; if (heightAt(bed, m.x + i * 0.02, m.z + j * 0.02) > 0) on++ }
+        return on / n
+      })
+      expect(Math.min(...full)).toBeGreaterThan(0.5)
+      expect(full.reduce((a, b) => a + b, 0) / full.length).toBeGreaterThan(2 / 3)
+    })
+    and('每一步都沒有浮空、互相穿過或碰到網子的', (w) => { for (const { slumped, now } of (w.steps as ReturnType<typeof burnt>[]).flat()) { expect(faults(slumped)).toEqual([]); expect(faults(now)).toEqual([]) } })
+    and('塌下來的往下，不會往上抬；一百根裡有九十五根以上移動不到 16 公分', (w) => {
+      const moved = (w.steps as ReturnType<typeof burnt>[]).flat().flatMap(({ was, slumped }) => slumped.map((l, i) => ({ up: l.y - was[i].y, far: Math.hypot(l.x - was[i].x, l.y - was[i].y, l.z - was[i].z) }))).filter((q) => q.far >= 0.001)
+      expect(moved.length).toBeGreaterThan(40)
+      expect(moved.filter((q) => q.up < 0.01).length).toBeGreaterThan(0.95 * moved.length)
+      expect(moved.filter((q) => q.far < 0.16).length).toBeGreaterThan(0.95 * moved.length)
+    })
+  })
+
+  scenario('撥攏：一次最多撥三根，都是外圈上面沒壓著東西的，往裡推一兩個手掌，疊到堆上；其他的一根都不動', ({ given, when, then, and }) => {
+    given('燒掉九根的炭床（八堆）', (w) => { w.beds = everyWay(34, 300).map((bed) => settled(bed.slice(9))) })
+    when('撥攏一次', (w) => { w.after = (w.beds as Lay[][]).map((bed) => gatherIn(bed, 3, 0, TURN)) })
+    const pairs = (w: Record<string, unknown>) => (w.beds as Lay[][]).map((bed, k) => ({ bed, after: (w.after as Lay[][])[k], m: middle(bed), pushed: bed.map((_, i) => i).filter((i) => (w.after as Lay[][])[k][i].slot !== bed[i].slot) }))
+    then('每堆撥一到三根，都撥得更靠近中間，離原來的地方不到 40 公分', (w) => {
+      for (const { bed, after, m, pushed } of pairs(w)) {
+        expect(pushed.length).toBeGreaterThanOrEqual(1)
+        expect(pushed.length).toBeLessThanOrEqual(3)
+        for (const i of pushed) {
+          expect(Math.hypot(after[i].x - m.x, after[i].z - m.z)).toBeLessThan(Math.hypot(bed[i].x - m.x, bed[i].z - m.z))
+          expect(Math.hypot(after[i].x - bed[i].x, after[i].y - bed[i].y, after[i].z - bed[i].z)).toBeLessThan(0.4)
+        }
+      }
+    })
+    and('撥過去的壓在別的上面，沒撥的還在原來的地方', (w) => {
+      for (const { bed, after, pushed } of pairs(w)) {
+        const top = Math.max(...bed.map((l) => l.slot!))
+        bed.forEach((l, i) => { if (pushed.includes(i)) expect(after[i].slot!).toBeGreaterThan(top); else expect(after[i]).toEqual(l) })
+        expect(settled(after)).toEqual(after)
+      }
+    })
+    and('沒有浮空、互相穿過或碰到網子的', (w) => { for (const { after } of pairs(w)) expect(faults(after)).toEqual([]) })
+  })
+
   scenario('加炭、燒掉、撥掉灰，一直反覆，炭堆照樣靠得好好的；沒滿之前總有地方放；擺法不會中途換掉', ({ given, when, then, and }) => {
     given('一個空的炭床', (w) => { w.rnd = seeded(77); w.bed = [] as Lay[]; w.bad = [] as string[]; w.kinds = new Set<number>() })
     when('反覆：加一把炭、燒掉最舊的幾根、偶爾撥掉幾根燒成灰的', (w) => {
@@ -367,7 +434,7 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
         }
         // (the oldest burn through first; now and then the ash is knocked off a few, oldest first among them; never the last of it)
         const burn = 1 + Math.floor(rnd() * 4) + (rnd() < 0.3 ? Math.floor(rnd() * 5) : 0)
-        bed = settled(bed.slice(Math.min(burn, bed.length - 1)))
+        bed = gatherIn(settled(bed.slice(Math.min(burn, bed.length - 1))), burn > 2 ? 3 : 0, 0, TURN)
         ;(w.kinds as Set<number>).add(bedOf(bed))
         for (const f of faults(bed)) (w.bad as string[]).push(`第 ${step} 回：${f}`)
       }

@@ -702,27 +702,119 @@ const GIVES: [number, number, number][] = (() => {
   for (const a of both(0.14, 0.22)) for (const s of both(0.14, 0.22, 0.3)) for (const t of both(0.35, 0.8, 1.3)) far.push([a, s, t, Math.hypot(a, s) + 0.1 * Math.abs(t)])
   return [...near, ...far.sort((p, q) => p[3] - q[3])].map(([a, s, t]) => [a, s, t])
 })()
+/** the ways a stick comes in toward the fire's middle: along itself, to a side, turning (radians). As what held it burns away; and pushed with the
+ * irons, a hand or two */
+const inBy = (along: number[], aside: number[], turns: number[]) => along.flatMap((a) => aside.flatMap((b) => turns.map((t): [number, number, number] => [a, b, t])))
+const SLUMPS = inBy([0.03, 0.06, 0.09, 0.12, 0.15], [0, 0.03, -0.03], [0, 0.18, -0.18])
+const PUSHES = inBy([0.06, 0.1, 0.14, 0.18, 0.22, 0.26, 0.3], [0, 0.04, -0.04], [0, 0.2, -0.2, 0.45, -0.45])
+/** what each metre of that costs, against what there is of the heap to fill where it gets to (bedStick's measure of it); how many of the places
+ * worth going to are tried; and how far out of the fire's middle one has to lie to be pushed in */
+const SLUMPING = 4, PUSHING = 1.5, WORTH_TRYING = 24, FAR_OUT = 0.2
+
+/** the heap there should be of what's on a bed: how high it'd stand over the salt at a place, and at its top; and the way out to a place from its
+ * middle (the nearest of its ridge) */
+function heapOf(laid: Lay[], turn: number) {
+  const way = wayOf(Math.floor(laid.reduce((m, l) => Math.max(m, l.slot ?? 0), 0) / NTH)), c = Math.cos(turn), s = Math.sin(turn)
+  const { shape } = heapShape(way, laid.reduce((v, l) => v + volumeOf(l.half ?? STICK_HALF, l.r ?? STICK_R), 0))
+  const out = (x: number, z: number) => {
+    const u = c * x + s * z - way.top[0], v = c * z - s * x - way.top[1], e = u - Math.max(-way.ridge, Math.min(way.ridge, u))
+    return { x: c * e - s * v, z: s * e + c * v, d: Math.hypot(e, v) }
+  }
+  return { want: (x: number, z: number) => shape(c * x + s * z, c * z - s * x), high: shape(way.top[0], way.top[1]), out }
+}
 /**
- * The bed as it comes to rest: each stick on the salt and those laid before it. One that's burnt away, what it held comes down onto what's
- * left, straight down if it lies well there, else giving a little, the least that will (GIVES): the heap slumps as a fire's does, none left
- * hanging, none jumping elsewhere. The sticks come back in the order given.
+ * Where a stick comes in to, toward the middle of its `heap`: of the `ways` it may, the first that will do (`fits`: how it'd lie there), from
+ * the one with the most of the heap still to fill along it, less what going there costs. Null if none's better than where it lies (`stays`: it
+ * lies well there)
+ */
+function comesIn(l: Lay, ways: [number, number, number][], cost: number, heap: ReturnType<typeof heapOf>, others: Rod[], lift: number, stays: boolean, fits: (a: number, b: number, t: number) => Lay | null) {
+  const half = l.half ?? STICK_HALF, dx = Math.cos(l.yaw), dz = Math.sin(l.yaw), out = heap.out(l.x, l.z), inward = out.x * dx + out.z * dz < 0 ? 1 : -1
+  // (the ones it could come near)
+  const reach = ways[ways.length - 1][0] / 2, mx = l.x + reach * inward * dx, mz = l.z + reach * inward * dz
+  const near = others.filter((q) => toSeg(mx, mz, q.ax, q.az, q.bx, q.bz) < half + reach + 0.05 + q.r)
+  const worth = (a: number, b: number, t: number) => {
+    const x = l.x + a * dx - b * dz, z = l.z + a * dz + b * dx, ex = Math.cos(l.yaw + t), ez = Math.sin(l.yaw + t)
+    let sum = -cost * (Math.abs(a) + Math.abs(b) + 0.1 * Math.abs(t))
+    for (const at of ALONGSIDE) {
+      const px = x + ex * at * half, pz = z + ez * at * half, salt = surfaceY(px, pz, lift)
+      let now = 0
+      for (const q of near) now = Math.max(now, topOver(q, px, pz, q.r) - salt)
+      const room = Math.max(0, heap.want(px, pz) - now)
+      sum += 3 * room * (0.3 + room / heap.high)
+    }
+    return sum
+  }
+  const least = stays ? worth(0, 0, 0) : -Infinity
+  const likely = ways.map(([a, b, t]) => ({ a: a * inward, b, t, worth: worth(a * inward, b, t) })).filter((q) => q.worth > least).sort((p, q) => q.worth - p.worth)
+  for (const q of likely.slice(0, WORTH_TRYING)) {
+    const it = fits(q.a, q.b, q.t)
+    if (it) return it
+  }
+  return null
+}
+
+/**
+ * The bed as it comes to rest: each stick on the salt and those laid before it. One that's burnt away, what it held comes down, sliding in
+ * toward the fire's middle where the heap's hollow there (its middle's own, the oldest, burn away first, and the ones leant on them fall in after
+ * them), else straight down if it lies well there, else giving a little, the least that will (GIVES): the heap slumps as a fire's does. What's
+ * still held doesn't move; none rises, none's left hanging, none jumps elsewhere. The sticks come back in the order given.
  */
 export function settleBed(laid: Lay[], lift = 0, turn = 0): Lay[] {
   const order = laid.map((_, i) => i).sort((a, b) => (laid[a].slot ?? -1) - (laid[b].slot ?? -1) || a - b)
-  const out = laid.slice(), done: Lay[] = []
-  for (const i of order) {
+  const out = laid.slice(), done: Lay[] = [], rods = laid.map((l) => rodOf(l, lift)), heap = heapOf(laid, turn)
+  order.forEach((i, nth) => {
     const l = laid[i], half = l.half ?? STICK_HALF, r = l.r ?? STICK_R, dx = Math.cos(l.yaw), dz = Math.sin(l.yaw)
-    const at = (a: number, s: number, t: number): Lay => {
-      const x = l.x + a * dx - s * dz, z = l.z + a * dz + s * dx, yaw = l.yaw + t, rest = lieAt(x, z, yaw, half, r, done, lift)
+    const at = (a: number, b: number, t: number): Lay => {
+      const x = l.x + a * dx - b * dz, z = l.z + a * dz + b * dx, yaw = l.yaw + t, rest = lieAt(x, z, yaw, half, r, done, lift)
       return { ...l, x, z, yaw, y: rest.y, slope: rest.slope }
     }
-    let me = at(0, 0, 0)
-    if (!liesWell(me, done, lift, turn)) for (const [a, s, t] of GIVES) {
-      const it = at(a, s, t)
-      if (liesWell(it, done, lift, turn)) { me = it; break }
+    const down = at(0, 0, 0), well = liesWell(down, done, lift, turn)
+    let me = well ? down : null
+    if (!well || down.y < l.y - 0.003 || Math.abs(down.slope - l.slope) > 0.02) {
+      // (it comes down, not up, and through none lying over it as it was)
+      const over = order.slice(nth + 1).map((j) => laid[j])
+      const falls = (it: Lay) => it.y <= l.y + 0.003 && !over.some((o) => gapBetween(it, o) < -0.002)
+      me = comesIn(l, SLUMPS, SLUMPING, heap, rods.filter((_, j) => j !== i), lift, well, (a, b, t) => {
+        const it = at(a, b, t)
+        return falls(it) && liesWell(it, done, lift, turn) ? it : null
+      }) ?? me
+      // (nowhere there: the least give that lets it lie; if none does without lifting it or another, the first that does)
+      if (!me) for (let n = 0; n < GIVES.length && !(me && n > 240); n++) {
+        const it = at(...GIVES[n])
+        if (!liesWell(it, done, lift, turn)) continue
+        if (falls(it)) { me = it; break }
+        me ??= it
+      }
     }
-    out[i] = me
-    done.push(me)
+    out[i] = me ?? down
+    rods[i] = rodOf(out[i], lift)
+    done.push(out[i])
+  })
+  return out
+}
+
+/**
+ * The fire raked together, as a cook does with the irons as its middle burns away: up to `most` of the loose sticks lying furthest out (with
+ * none on them, and `may`: free to be moved) pushed in up onto the heap where it lacks the most, a hand or two from where they lay. The
+ * sticks come back in the order given; those pushed in have new slots: they lie on top of the rest now.
+ */
+export function gatherIn(laid: Lay[], most: number, lift = 0, turn = 0, may: (i: number) => boolean = () => true): Lay[] {
+  const out = laid.slice(), heap = heapOf(laid, turn), slot = (l: Lay) => l.slot ?? 0
+  const outward = laid.map((l, i) => ({ i, d: heap.out(l.x, l.z).d })).filter((q) => q.d > FAR_OUT && may(q.i)).sort((p, q) => q.d - p.d)
+  let left = most
+  for (const { i, d } of outward) {
+    if (left <= 0) break
+    const l = out[i], half = l.half ?? STICK_HALF, r = l.r ?? STICK_R, dx = Math.cos(l.yaw), dz = Math.sin(l.yaw), others = out.filter((_, j) => j !== i)
+    if (others.some((o) => slot(o) > slot(l) && gapBetween(o, l) < 0.004)) continue
+    const it = comesIn(l, PUSHES, PUSHING, heap, others.map((o) => rodOf(o, lift)), lift, true, (a, b, t) => {
+      const x = l.x + a * dx - b * dz, z = l.z + a * dz + b * dx, yaw = l.yaw + t
+      if (heap.out(x, z).d > d - 0.03) return null
+      const rest = lieAt(x, z, yaw, half, r, others, lift), me = { ...l, x, z, yaw, y: rest.y, slope: rest.slope }
+      return liesWell(me, others, lift, turn) ? me : null
+    })
+    if (!it) continue
+    out[i] = { ...it, slot: Math.max(...out.map(slot)) + 1 }
+    left--
   }
   return out
 }
