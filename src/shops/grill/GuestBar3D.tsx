@@ -26,7 +26,7 @@ import { NO_CUPS, WATER_DRY } from '@/data/waterLines'
 import { WATER_JUG, setJug } from './decor/waterJugState'
 import { PAPER_CUPS, setPaperCups } from './decor/paperCupState'
 import { tapDrySound, tapPourSound } from './sounds/waterJugSound'
-import { HeldCup } from './decor/cupTube'
+import { HELD_CUP_R, HeldCup } from './decor/cupTube'
 import { WATER_SERVE, useServed } from './decor/waterServeState'
 import { SIP_IN, SIP_OUT, benchSip, serveFull } from '@/game/service/waterServe'
 import { cupPullSound } from './sounds/paperCupSound'
@@ -52,7 +52,7 @@ import { unit2 } from '@/game/staff/commute'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
-import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST } from '@/scene/people/FolkFigure'
+import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST, GRIP_SIDE } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { abandoned, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
@@ -14859,6 +14859,7 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
     held: <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(id).size)}><group position-y={-0.022}><HeldCup full={() => serveFull(served.t)} /></group></group>,
     heldShown: () => { const k = benchSip(served.t); return k >= SIP_IN && k < SIP_OUT },
     sip: () => benchSip(served.t), drinkAt: () => served.hand, cup: true, heldAt: FOLK_HAND_REST.L,
+    heldBy: GRIP_SIDE + HELD_CUP_R / (STAFF_SCALE * folkSpec(id).size),
   }, [served, id])
   return (
     <group name={`bench-sitter-${id}`} ref={ref}>

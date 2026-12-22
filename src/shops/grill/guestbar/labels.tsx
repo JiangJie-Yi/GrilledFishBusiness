@@ -10,7 +10,7 @@ import { MoodFace } from '@/ui/art/MoodFace'
 import type { Face } from '@/game/guests/guestFace'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { joySound, usePanelSound } from '@/ui/kit/uiSound'
-import { FolkFigure, folkSpec } from '@/scene/people/FolkFigure'
+import { FolkFigure, folkSpec, GRIP_SIDE } from '@/scene/people/FolkFigure'
 import { moodOf } from '@/scene/people/people'
 import type { Lang } from '@/data/i18n'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
@@ -27,7 +27,7 @@ import { FOLK_FIT } from './decorTex'
 // hot updates no longer run this file again)
 import type { Shown } from './seats'
 import { SIP_S, SOUP_SIP_S } from './service'
-import { HeldCup, PulledCup } from '@/shops/grill/decor/cupTube'
+import { HELD_CUP_R, HeldCup, PulledCup } from '@/shops/grill/decor/cupTube'
 import { PULL_TUG, TOSS_LET, cupFull, pullTurn, waterBeat } from '@/game/guests/waterErrand'
 import { waterLeft } from '@/game/service/waterCups'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
@@ -238,7 +238,8 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
   // drink is. Item 1792: a paper one, pulled out of the tube on the wall (turned mouth up as it comes down), a step over to the taps with it,
   // drunk there and dropped in the bin beside them (or, nothing coming from the taps, dropped in unused); the tube empty, nothing in hand)
   const atWater = s.phase === 'wcIn' && s.wc?.who === 'water'
-  const inHand = atWater || (s.phase === 'wcBack' && keepCup) || (sat && water && !s.drink) ? (
+  const waterHeld = atWater || (s.phase === 'wcBack' && keepCup) || (sat && water && !s.drink)
+  const inHand = waterHeld ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}><group position-y={-0.022}>{atWater ? <PulledCup turn={() => cupTurnOf(s)} full={() => cupFullOf(s, -1)} /> : <HeldCup full={() => cupFullOf(s, sipK())} />}</group></group>
   ) : s.wc?.who === 'water' && !sat ? undefined : s.drink && (s.phase === 'wcBack' || sat || refill) ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}>
@@ -257,6 +258,8 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     // kept where it lay, which is where sitting puts it)
     away={() => s.phase === 'wcGo' || s.phase === 'wcIn' || s.phase === 'wcWash' || s.phase === 'wcBack' || (s.phase === 'sit' && s.t < 1)}
     held={inHand} heldShown={() => (s.phase === 'wcIn' && s.wc?.who === 'water' && cupInHand(s)) || s.phase === 'wcBack' || (s.phase === 'wcGo' && s.wc?.who === 'drink') || (sipK() >= 0.2 && sipK() < 0.86)} cup={cup}
+    // (item 1792: a cup of water by its side: open, looked down into, the hand was in the middle of it)
+    heldBy={waterHeld ? GRIP_SIDE + HELD_CUP_R / (STAFF_SCALE * folkSpec(s.id).size) : 0}
     // (item 1565: the dish off the grill's bites only while it's that they're eating (FED); their rice or a dish from the stove, their own pace)
     sip={() => (s.phase === 'sit' && (s.drink || water) ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : water ? drinkOf(s.seat, false) : null)} bite={() => (FED.has(s.id) ? EAT_PHASE.get(s.id) : undefined)}
     soup={() => (s.phase === 'sit' && s.soupSipAt !== undefined ? (clock.current - s.soupSipAt) / SOUP_SIP_S : -1)} soupAt={() => soupOf?.(s.seat) ?? null}
