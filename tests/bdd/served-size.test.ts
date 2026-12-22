@@ -92,10 +92,22 @@ feature('上桌的份量：豐富、飽滿，從火上到客人面前一樣大�
       const mean = (k: 'food' | 'all') => w.plates.reduce((a: number, p: ReturnType<typeof seen>) => a + p[k], 0) / w.plates.length
       expect(mean('food')).toBeGreaterThan(0.52); expect(mean('all')).toBeGreaterThan(0.58)
     })
-    and('每一樣都至少佔四成（年糕烤開以後才鼓起來，剛放上去時三成）', (w) => { for (const p of w.plates) expect(p.food, p.id).toBeGreaterThan(p.id === 'NetMochi' ? 0.3 : 0.4) })
+    and('每一樣都至少佔四成（年糕烤開以後才鼓起來，剛放上去時三成；秋刀魚本來就又長又細，兩成半，連盤飾三成半，底下還墊一片竹葉）', (w) => {
+      for (const p of w.plates) expect(p.food, p.id).toBeGreaterThan(p.id === 'NetMochi' ? 0.3 : p.id === 'Saury' ? 0.25 : 0.4)
+      expect(w.plates.find((p: ReturnType<typeof seen>) => p.id === 'Saury').all).toBeGreaterThan(0.35)
+    })
     and('沒有東西掉出盤緣（最多盤外 2%）', (w) => { for (const p of w.plates) expect(p.over, p.id).toBeLessThan(0.02) })
     and('有高度：一串的料、一片魚都疊到或厚到 5 公分以上', (w) => { for (const p of w.plates) if (inPieces(p.id) || ['Salmon', 'Buri', 'Gindara'].includes(p.id)) expect(p.high, p.id).toBeGreaterThan(0.05) })
   }, 60000)
+
+  scenario('秋刀魚是瘦長的一條，不是胖胖的一條', ({ given, then, and }) => {
+    given('牠的輪廓，魚身到背鰭以前最寬的地方就是身高', (w) => {
+      const { size, back, front } = SERVED_SHAPES.Saury
+      w.long = size[0]; w.thick = size[2]; w.deep = Math.max(...back.slice(0, 9).map((b, i) => b + front[i]))
+    })
+    then('身長是身高的六倍以上（被退回的那版四倍多）', (w) => { expect(w.long / w.deep).toBeGreaterThan(6) })
+    and('身體是扁的，厚度不到身高的三分之二，從吧台斜斜看下去也是瘦的', (w) => { expect(w.thick / w.deep).toBeLessThan(0.67) })
+  })
 
   scenario('整條魚頭尾接近盤緣，不掉出去', ({ then }) => {
     then('秋刀魚、鯖魚、竹筴魚、香魚、喉黑、花魚、魷魚：盤長的八成五以上，兩端留得下盤緣', () => {

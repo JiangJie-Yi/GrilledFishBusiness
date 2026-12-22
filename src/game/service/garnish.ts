@@ -20,6 +20,9 @@ export const GARNISHES = {
   // fish: a leaf under grated daikon with its drop of soy, and something sour to squeeze over
   sudachi: { size: [7.4, 4.8], full: [['Leaf', -0.6, -0.5, 28, 0.86], ['Daikon', -1.4, 0.1, 0, 0.92, 0.5], ['Sudachi', 2.1, 0.5, 20]],
     left: [['Leaf', -0.6, -0.5, 28, 0.86], ['Daikon', -1.9, -0.1, 80, 0.55, 0.5], ['Sudachi', 1.9, 0.7, 70, 0.96, 0, true]] },
+  // (a saury's plate has the most room beside it, the fish as slim as it is: a great mound of daikon on the leaf, a pickled ginger shoot along the front)
+  sanma: { size: [13.4, 5.6], full: [['Leaf', -3, -0.6, 26, 0.98], ['Daikon', -3.4, 0.2, 15, 1.22, 0.5], ['Sudachi', 1.2, -0.7, 20, 1.06], ['Ginger', 3.1, 1.6, 5, 0.76]],
+    left: [['Leaf', -3, -0.6, 26, 0.98], ['Daikon', -4, 0, 80, 0.66, 0.5], ['Sudachi', 1.1, -0.5, 70, 1, 0, true], ['GingerRest', 3.6, 1.5, 12, 0.84]] },
   lemon: { size: [7.8, 5], full: [['Leaf', -0.8, -0.5, 24, 0.88], ['Daikon', -1.5, 0.1, 40, 0.94, 0.5], ['Lemon', 2.1, 0.7, 24, 0.86]],
     left: [['Leaf', -0.8, -0.5, 24, 0.88], ['Daikon', -2, -0.2, 110, 0.55, 0.5], ['Lemon', 1.9, 0.8, 200, 0.8]] },
   // a pickled ginger shoot laid across its front: the sweetfish's and the finer cuts'
@@ -62,7 +65,7 @@ export const LEAF_AT: GarnishAt = ['Sasa', -2.6, 2.7, 7]
 
 /** which set each dish has */
 export const GARNISH_OF: Readonly<Record<string, GarnishName>> = {
-  Saury: 'sudachi', Aji: 'sudachi', Iwashi: 'sudachi', Shishamo: 'mayo', Mackerel: 'lemon', Salmon: 'lemon', ExtraFish: 'shoot', Nodoguro: 'shootDaikon', Buri: 'shootDaikon',
+  Saury: 'sanma', Aji: 'sudachi', Iwashi: 'sudachi', Shishamo: 'mayo', Mackerel: 'lemon', Salmon: 'lemon', ExtraFish: 'shoot', Nodoguro: 'shootDaikon', Buri: 'shootDaikon',
   Gindara: 'shootLeaf', Hokke: 'hokke', Squid: 'mayo', ShrimpSkewer: 'saltLemon', Scallop: 'leafSudachi',
   Yakitori: 'cabbage', PorkBelly: 'cabbageMustard', Sausage: 'lettuce', BloodCake: 'peanut',
   GrilledShiitake: 'daikonScallion', KingOyster: 'saltSudachi', GrilledCorn: 'butter', Eggplant: 'bonito', Negi: 'shichimiSalt', Onion: 'bonito', Carrot: 'butter', Gobo: 'sesame',

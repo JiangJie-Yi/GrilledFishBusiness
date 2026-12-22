@@ -374,16 +374,20 @@ def saury_skin(fish, q, w, k, over, who):
     return np.clip(col, 0, 1), 0.85 * (1 - back * 0.45)
 
 
+# (long and lean, the sword its name writes (秋刀魚): over seven times as long as it's deep and flat-sided, its sides all but straight, its fins far back)
 SAURY = dict(
-    name="Saury", length=0.765, height=0.176, thick=0.124,
-    top=[(0, 0.12), (0.05, 0.3), (0.12, 0.54), (0.24, 0.8), (0.42, 0.97), (0.6, 1.0), (0.76, 0.76), (0.9, 0.32), (1, 0.16)],
-    under=[(0, 0.15), (0.05, 0.34), (0.12, 0.6), (0.24, 0.86), (0.42, 1.0), (0.62, 0.98), (0.78, 0.68), (0.9, 0.3), (1, 0.16)],
-    wide=[(0, 0.16), (0.05, 0.36), (0.14, 0.68), (0.28, 0.94), (0.45, 1.0), (0.65, 0.9), (0.8, 0.56), (0.92, 0.27), (1, 0.05)],
-    tail=(0.13, 0.092, 0.5), root=0.028, wave=0.02, eye=(0.098, 0.14, 0.0165), gill=0.205, mouth=(0.07, 0.05), scale=0.0095, scale_h=0.0004, snout=0.05,
-    cuts=[(0.425, 0.06, 0.13, 0.031, 58), (0.55, 0.05, 0.13, 0.031, 58), (0.67, 0.04, 0.115, 0.028, 58)],
-    fins=[("edge_fin", ("dorsal", 0.64, 0.75, 0.036), dict(spines=6, nu=2)), ("edge_fin", ("finlets", 0.77, 0.92, 0.016), dict(spines=5, nu=2, peak=0.1)),
-          ("edge_fin", ("anal", 0.62, 0.75, 0.034), dict(spines=6, nu=2, under=True)), ("edge_fin", ("finlets2", 0.77, 0.92, 0.016), dict(spines=5, nu=2, peak=0.1, under=True))],
-    pectoral=(0.24, -0.16, 0.085, 0.036, 14), salt=0.8, char=0.04,
+    name="Saury", length=0.77, height=0.106, thick=0.07,
+    top=[(0, 0.08), (0.045, 0.27), (0.11, 0.57), (0.21, 0.84), (0.36, 0.98), (0.6, 1.0), (0.75, 0.84), (0.88, 0.46), (1, 0.24)],
+    under=[(0, 0.13), (0.045, 0.34), (0.11, 0.64), (0.21, 0.9), (0.36, 1.0), (0.62, 0.99), (0.77, 0.78), (0.88, 0.44), (1, 0.24)],
+    wide=[(0, 0.12), (0.045, 0.34), (0.12, 0.7), (0.25, 0.95), (0.42, 1.0), (0.65, 0.93), (0.8, 0.66), (0.91, 0.36), (1, 0.08)],
+    tail=(0.115, 0.064, 0.52), root=0.026, wave=0.017, eye=(0.088, 0.16, 0.0122), gill=0.186, mouth=(0.062, 0.05), scale=0.0082, scale_h=0.0004, snout=0.042,
+    cuts=[(0.4, 0.06, 0.088, 0.023, 56), (0.53, 0.05, 0.088, 0.023, 56), (0.655, 0.04, 0.08, 0.021, 56)],
+    fins=[("edge_fin", ("dorsal", 0.65, 0.76, 0.027), dict(spines=6, nu=2)), ("edge_fin", ("finlets", 0.79, 0.92, 0.0145), dict(spines=5, nu=2, peak=0.1)),
+          ("edge_fin", ("anal", 0.63, 0.76, 0.026), dict(spines=6, nu=2, under=True)), ("edge_fin", ("finlets2", 0.79, 0.92, 0.0145), dict(spines=5, nu=2, peak=0.1, under=True))],
+    # (its beak closed in four, eight round it from the eyes on: four, its head came out square, the eye drawn on over its crown)
+    rings=[(0.0165, 4), (0.062, 8), (0.114, 8), (0.171, 8), (0.232, 8), (0.295, 8), (0.358, 8), (0.421, 8), (0.484, 8), (0.547, 8), (0.61, 8), (0.674, 8),
+           (0.738, 8), (0.8, 4), (0.86, 4), (0.92, 4), (0.98, 4)],
+    pectoral=(0.205, -0.14, 0.07, 0.027, 13), salt=0.8, char=0.04,
     skin=saury_skin)
 
 
@@ -707,7 +711,8 @@ def gindara_flesh(c, q, x, z, s, f):
     wob = fbm(q.p, 10, c.seed + 11, 3)
     deep = mix((0.97, 0.9, 0.76), (1.0, 0.97, 0.9), smooth(0.25, 0.7, wob))
     deep = mix(deep, (1.0, 0.985, 0.94), smooth(0.4, 1.0, f) * 0.6)
-    col = mix(deep, (0.95, 0.8, 0.54), smooth(0.2, 0.03, f) * 0.75)
+    # (faint: raw, in the freezer, they read as brown bands drawn on white)
+    col = mix(deep, (0.97, 0.87, 0.67), smooth(0.2, 0.03, f) * 0.55)
     return col, 0.27 - 0.06 * f
 
 

@@ -41,15 +41,15 @@ const BEAT = { set: 0.42, lay: 1.02, reach: 1.2, shut: 1.58, press: 1.78, done: 
 export const PULP_PACK_S = BEAT.done
 /** each dish's food as it lies in a box (its own frame: x across, y up, z toward the front; model metres): turned about its upright (`yaw`), at a
  * size to fit the box's floor (10 cm) and in under its lid's dome (each as big as it goes in: what beside a wall leans out with it), its middle
- * over the box's */
-const IN_BOX: Record<string, { yaw: number; size: number }> = {
+ * over the box's; `on`: what's on it, a node of its own (the tofu's bonito, scallion and ginger) */
+const IN_BOX: Record<string, { yaw: number; size: number; on?: string }> = {
   Tamagoyaki: { yaw: -0.35, size: 0.7 },
   Omurice: { yaw: Math.PI / 4, size: 0.62 },
   HandRoll: { yaw: 0.26, size: 0.72 },
   Fries: { yaw: -Math.PI / 4, size: 0.65 },
   Tempura: { yaw: Math.PI / 4, size: 0.67 },
   Edamame: { yaw: Math.PI / 4, size: 0.85 },
-  Hiyayakko: { yaw: 0, size: 0.92 },
+  Hiyayakko: { yaw: 0, size: 0.92, on: 'HiyayakkoTop' },
   Tsukemono: { yaw: 0.44, size: 0.67 },
 }
 /** the inside's floor over the box's foot (model metres) */
@@ -130,7 +130,7 @@ export const PulpBoxes = memo(function PulpBoxes() {
     const foods: { id: string; hold: THREE.Object3D }[] = []
     for (const [id, look] of Object.entries(IN_BOX)) {
       // (as the plates' is (kitchen/stoveFood), its ink in it; turned as it lies, its middle over the box's middle, on its floor)
-      const f = food.mesh(id), hold = new THREE.Group()
+      const f = food.mesh(id, ...(look.on ? [look.on] : [])), hold = new THREE.Group()
       f.rotation.y = look.yaw
       const bb = new THREE.Box3().setFromObject(f, true)
       f.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2)

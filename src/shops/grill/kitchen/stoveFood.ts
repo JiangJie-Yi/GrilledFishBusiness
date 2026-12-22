@@ -21,8 +21,8 @@ export type StoveFood = {
   many: THREE.MeshToonMaterial
   /** a thing's shape, its few nodes as one, made once however many are out (never let go of: there are nine) */
   shape: (parts: Stacked) => THREE.BufferGeometry
-  /** a mesh of one node at its own origin, not in the pointer's way (its ink's in it: inkModel passes it over) */
-  mesh: (node: string) => THREE.Mesh
+  /** a mesh of a node (or of a few as one) at its own origin, not in the pointer's way (its ink's in it: inkModel passes it over) */
+  mesh: (node: string, ...on: string[]) => THREE.Mesh
 }
 const MADE = new WeakMap<THREE.Object3D, StoveFood>()
 const noRay = () => {}
@@ -56,8 +56,8 @@ function made(scene: THREE.Object3D): StoveFood {
     }
     return g
   }
-  const mesh = (node: string) => {
-    const m = new THREE.Mesh(shape([[node, 0]]), mat)
+  const mesh = (node: string, ...on: string[]) => {
+    const m = new THREE.Mesh(shape([node, ...on].map((n) => [n, 0] as const)), mat)
     m.name = node
     m.receiveShadow = true
     m.raycast = noRay

@@ -281,7 +281,7 @@ const onPlate = (id: string, side = true, plate = 'DishPlate'): Stacked => [[pla
 const DISH_LOOK: Record<string, Stacked> = {
   Tamagoyaki: onPlate('Tamagoyaki'), Omurice: onPlate('Omurice', true, 'OmuPlate'), HandRoll: onPlate('HandRoll'), Fries: onPlate('Fries'), Tempura: onPlate('Tempura'),
   EggDropSoup: [['SoupBowl', 0], ['EggDropTop', 0.04]],
-  Edamame: onPlate('Edamame', false), Hiyayakko: onPlate('Hiyayakko'), Tsukemono: onPlate('Tsukemono', false),
+  Edamame: onPlate('Edamame', false), Hiyayakko: [...onPlate('Hiyayakko'), ['HiyayakkoTop', FLOOR_UP]], Tsukemono: onPlate('Tsukemono', false),
 }
 /** (item 1420) what a dish lies in on a tray (game/service/obon's DishKind): its own bowl, the omurice's oval, or the round plate */
 export const dishOnTray = (id: string): 'plate' | 'omurice' | 'bowl' => { const on = DISH_LOOK[id]?.[0][0]; return on === 'SoupBowl' ? 'bowl' : on === 'OmuPlate' ? 'omurice' : 'plate' }

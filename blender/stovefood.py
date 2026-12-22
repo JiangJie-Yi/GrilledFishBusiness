@@ -17,6 +17,7 @@ Their ink's in them (garnish.py's `inked`).
 import math
 import os
 import random
+import re
 import sys
 
 import numpy as np
@@ -1218,8 +1219,9 @@ def build(foods, mat=None):
         "HandRollSide": [("Gari", put(-34, (0.078, 0.0, -0.05)))],
         "FriesSide": [("FriesPaper", put(0, (0, 0.001, 0))), ("Ketchup", put(34, (-0.074, 0.002, 0.066)))],
         "TempuraSide": [("TempuraPaper", put(0, (0, 0.001, 0)))],
-        "HiyayakkoSide": [("Leaf", put(152, (-0.05, 0.0012, -0.05))), ("SoyPool", put(6, (0.003, 0.0, 0.026))), ("Scallion", put(20, (0.044, top, -0.024))), ("GingerPaste", put(-20, (0.04, top, 0.018), 0.95)),
-                          ("Bonito", put(14, (-0.026, top, -0.002), 0.82))]}
+        "HiyayakkoSide": [("Leaf", put(152, (-0.05, 0.0012, -0.05))), ("SoyPool", put(6, (0.003, 0.0, 0.026)))],
+        # (what's on the tofu goes with it into a takeaway's box: shops/grill/kitchen/PulpBoxes)
+        "HiyayakkoTop": [("Scallion", put(20, (0.044, top, -0.024))), ("GingerPaste", put(-20, (0.04, top, 0.018), 0.95)), ("Bonito", put(14, (-0.026, top, -0.002), 0.82))]}
     out = {n: joined(n, bits, me, spot, [plate], mat) for n, bits in heaps(me)}
     out["HandRoll"] = joined("HandRoll", beside.pop("HandRoll"), me, spot, [plate], mat)
     for f in foods:
@@ -1233,7 +1235,7 @@ def build(foods, mat=None):
                 m.materials.append(mat)
             out[f.name] = m
     for n, bits in beside.items():
-        out[n] = joined(n, bits, me, spot, [out[n[:-4]]], mat, "OmuPlate" if n == "OmuriceSide" else "DishPlate")
+        out[n] = joined(n, bits, me, spot, [out[re.sub("(Side|Top)$", "", n)]], mat, "OmuPlate" if n == "OmuriceSide" else "DishPlate")
     bpy.data.meshes.remove(plate)
     return out
 
