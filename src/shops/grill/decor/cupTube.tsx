@@ -420,6 +420,8 @@ function CupWater({ full }: { full: () => number }) {
   })
   return <mesh ref={o} name="cup-water" geometry={WET_GEO} material={WET_MAT} raycast={noHit} visible={false} />
 }
+/** a held cup's radius half way up it (the world's metres): how far its middle is from the side of the hand that holds it (FolkFigure's `heldBy`) */
+export const HELD_CUP_R = 0.032 * DISP_SCALE
 /** the shop's ink round a cup out of the tube (its own metres, about the dispenser's own line's): white paper on the place's cream paper, by a
  * plate and chopsticks that have theirs, its rim and sides were lost in it */
 const CUP_INK = 0.0016

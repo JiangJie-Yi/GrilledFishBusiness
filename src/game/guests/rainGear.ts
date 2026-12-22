@@ -5,7 +5,7 @@
 
 import { RIDER_KINDS, type GuestKind } from '@/data/guests'
 import { unit2 } from '@/game/staff/commute'
-import { rainGear } from '@/game/world/weather'
+import { SPELL_K, rainGear } from '@/game/world/weather'
 
 /** the umbrellas' colours: navy, wine, black, khaki, and the clear vinyl one (ビニール傘) nearly everyone in Japan has one of */
 export const UMB_COLOURS = [
@@ -23,25 +23,38 @@ export const COAT_COLOURS = [
  * (Item 1688, the owner's 「然後可以有穿雨衣的客人，進門口前會在玄關脫掉。」) Of those who come in with something against the rain, how likely
  * one of each kind is in a raincoat rather than under an umbrella (COAT_LEAN; COAT_USUAL any other): those who ride here on a scooter in it
  * (data/guests' RIDER_KINDS: in Taiwan a scooter's rider wears one, an umbrella's no use on one), the building site's and the fish market's
- * hands out in the weather all day, a child in a yellow one; least a suit's, a yukata's, the taxi driver's (from the car to the door)
+ * hands out in the weather all day, a child in a yellow one; least a suit's, a yukata's, the taxi driver's (from the car to the door).
+ * (Item 1823, the owner's 「然後記得以及會穿雨衣」: about one in five of the usual ones whatever the rain, before) All but those who'd be in one in
+ * any rain (COAT_ANY: they've it on them) go by how hard it rains: from half as likely (COAT_BY_RAIN) in a drizzle (10 %) to half as likely
+ * again in a downpour (100 %): a usual one 15 to 45 %
  */
-export const COAT_USUAL = 0.22
+export const COAT_USUAL = 0.3
+export const COAT_BY_RAIN = [0.5, 1.5] as const
 export const COAT_RIDER = 0.72
 export const COAT_LEAN: Partial<Record<GuestKind, number>> = {
   constructionWorker: 0.8, marketWorker: 0.75, kid: 0.5, offShiftChef: 0.35,
   salaryman: 0.08, officeLady: 0.06, civilServant: 0.08, yukataLady: 0.03, taxiDriver: 0.05, maidCoser: 0.1,
 }
-/** on a typhoon's day an umbrella's blown inside out: more come in a raincoat (by COAT_TYPHOON, to COAT_MOST). (Item 1764: none with nothing
- * any more, on any wet day: TYPHOON_BARE, fewer of them on a typhoon's, went with them) */
-export const COAT_TYPHOON = 1.6, COAT_MOST = 0.92
-export const coatLean = (kind: GuestKind | undefined) => (kind === undefined ? COAT_USUAL : COAT_LEAN[kind] ?? (RIDER_KINDS.has(kind) ? COAT_RIDER : COAT_USUAL))
+/** (item 1823) in a raincoat as likely in a drizzle as in a downpour, by their kind (the scooter's riders with them) */
+export const COAT_ANY: ReadonlySet<GuestKind> = new Set<GuestKind>(['constructionWorker', 'marketWorker', 'kid'])
+/** on a typhoon's day an umbrella's blown inside out: more come in a raincoat (by COAT_TYPHOON, to COAT_MOST; (item 1823) those who go by how
+ * hard it rains by COAT_GALE: its downpour has most of it in already). (Item 1764: none with nothing any more, on any wet day: TYPHOON_BARE,
+ * fewer of them on a typhoon's, went with them) */
+export const COAT_TYPHOON = 1.6, COAT_GALE = 1.2, COAT_MOST = 0.92
+/** how likely one of a `kind` is in a raincoat, it raining this hard (0..1), on a typhoon's or a thunderstorm's day (`typhoon`) or any other */
+export function coatLean(kind: GuestKind | undefined, rain: number, typhoon = false) {
+  const rider = kind !== undefined && RIDER_KINDS.has(kind), base = (kind && COAT_LEAN[kind]) ?? (rider ? COAT_RIDER : COAT_USUAL)
+  if (rider || (kind && COAT_ANY.has(kind))) return Math.min(COAT_MOST, base * (typhoon ? COAT_TYPHOON : 1))
+  const wet = Math.min(1, Math.max(0, (rain - SPELL_K[0]) / (SPELL_K[1] - SPELL_K[0])))
+  return Math.min(COAT_MOST, base * (COAT_BY_RAIN[0] + (COAT_BY_RAIN[1] - COAT_BY_RAIN[0]) * wet) * (typhoon ? COAT_GALE : 1))
+}
 
 /** what a customer coming in now has against the rain: none when it isn't raining (game/world/weather's rainGear); else a raincoat or an
- * umbrella by their kind (coatLean, more of them on a typhoon's day), but one carrying a briefcase brings an umbrella rather than a raincoat
+ * umbrella by their kind and how hard it rains (coatLean, more of them on a typhoon's day), but one carrying a briefcase brings an umbrella rather than a raincoat
  * (their left hand's the briefcase's) */
 export function gearOf(id: number, rain: number, briefcase: boolean, kind?: GuestKind, typhoon = false): 'umbrella' | 'coat' | null {
   if (!rainGear(id, rain)) return null
-  const coat = unit2(id, 15) < Math.min(COAT_MOST, coatLean(kind) * (typhoon ? COAT_TYPHOON : 1))
+  const coat = unit2(id, 15) < coatLean(kind, rain, typhoon)
   return coat && !briefcase ? 'coat' : 'umbrella'
 }
 

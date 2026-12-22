@@ -93,6 +93,11 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
 import { CREW_BONDS, LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
 import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
+import { HOOD_DUTY, PULL_CLICK, PULL_D, PULL_LET, hoodHolds, hoodJob, newPullPose, pullPose, type HoodNow } from '@/game/kitchen/hoodDuty'
+import { AIR } from '@/game/world/air'
+import { HOOD_ON_LINES } from '@/data/hoodLines'
+import { HOOD_CORD } from '@/shops/grill/decor/hoodCord'
+import { switchHood } from '@/shops/grill/decor/hearthLamp'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
 import { easeBossPhone, flickBossPhone, makeBossPhone, openBossPhone, paintBossPhone } from './bossPhone'
@@ -249,6 +254,8 @@ const PROBE_GAP = 0.25
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
+import type { Acting } from '@/game/staff/acting'
+import { layActing } from '@/scene/people/crewMotionStore'
 import { faceNow, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { TURN_RATE, turnEase } from './commuteWalk'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
@@ -540,6 +547,25 @@ const BOOK_SAY = 14
  */
 const STRETCH = { up: [0.3, 1.3] as const, down: [2.6, 3.4] as const, inX: 0.03, upY: 0.86, back: -0.05, lean: -0.1, shrug: [3.5, 4.3] as const }
 const LOOK = { sweep: 0.45, rate: 1.1 }
+/**
+ * (item 1836, the owner's 「每當營業的時候，老闆會自己去開抽油煙機。」) his pull at the hood's cord by his place (decor/hoodCord), as the shop opens and
+ * as the night's over (when: game/kitchen/hoodDuty; its beats: pullPose there). In his own frame, the cord to his right and before him (his
+ * -x, +z: the hand on that side `handL`, his tongs and his fan the other's): how far he turns to it (`turn`, radians) and leans over into
+ * the reach (`roll`), his face a little further round (`head`), tipped back to look up (`up`); his hand's way to it bowed `out` from his
+ * side and `fwd` before him, round his head; how far his mitten's turned over on the way (`tip`, about his x: hung down at his side, its
+ * fingers up round the bead at its top); and where the bead must be for him to take it (no further from his middle than `far`, flat, between
+ * `low` and `high` up): moved out of his reach in the editor, his hand goes up toward the hood (`air`) and it's switched all the same.
+ * `say`: how long after the click he says his line (ms), and how long that waits for what he's saying to be said and read
+ */
+const CORD = { turn: -0.36, roll: 0.09, head: -0.22, up: -0.3, out: 0.045, fwd: 0.05, tip: -2.7, far: 0.75, low: 0.6, high: 1.35, air: [-0.36, 1.06, 0.22] as const, say: [350, 5000] as const }
+/** what's going on with the hood this frame (`free` last frame's: worked out as what he's at is), where he is in the pull */
+const HOOD_NOW: HoodNow = { open: false, closing: false, hood: false, lit: false, used: false, free: false, minute: 0 }
+const PULL_NOW = newPullPose()
+/** a pull under way: how far into it (s of the scene's clock), to switch the hood on or off, whether it's clicked yet; how long since it was
+ * given up (the player's switched it first: his hand back down from where it is; 0: not); where his palm was as he set out (his frame's) */
+type CordPull = { t: number; on: boolean; clicked: boolean; cut: number; from: THREE.Vector3 | null }
+const CORD_CUT_S = 0.35
+const CORD_W = new THREE.Vector3(), CORD_O = new THREE.Vector3(), CORD_P = new THREE.Vector3(), CORD_X = new THREE.Vector3(1, 0, 0)
 /** (item 1347, dev) what he's at this frame, how far into its beat, and how much wiping the board still wants: `__bossNow`, for the checks of
  * his round (tests/e2e/_chores1347.mjs, outside git); what he's at in the end (after his futon, a carry, a word have had their say), whether
  * the board's being used (`used`), whether his futon's routine has him (`bed`) and the face he's showing (`face`) */
@@ -2039,7 +2065,9 @@ export function eyeFold(root: THREE.Object3D, mine: () => boolean): () => void {
   EYE_FOLDS.push(e)
   return () => { foldEye(e, false); const k = EYE_FOLDS.indexOf(e); if (k >= 0) EYE_FOLDS.splice(k, 1) }
 }
-export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: CrewFace
+export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { face?: CrewFace
+  /** (item 1828) the acting over his pose, frame by frame (the motion editor's, on its stage) */
+  acting?: () => Acting | null
   /** (item 1298) a face asked for frame by frame over `face` (the floor's copy of him: cross at glass broken) */
   faceOf?: () => CrewFace | undefined
   /** (item 1561) his fan tucked in at his waist: always (the viewer's, as he's dressed for work), or (unset) when his own is (FAN_WORN: out
@@ -2072,6 +2100,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
   useLayoutEffect(() => ownShape(obj), [obj])
   // (the face asked for, a blink every few seconds over it, and a squash and stretch as it changes (the viewer's buttons))
   const t0 = useRef({ face, at: -1e9 })
+  const stood = useRef<({ o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion } | null)[] | null>(null)
   useFrame(({ clock }) => {
     const T = clock.elapsedTime
     const want = faceOf?.() ?? face
@@ -2093,6 +2122,13 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf }: { face?: C
       fn.visible = on
       fn.scale.setScalar(on ? 1 : 0)
       if (on) { fn.position.copy(WAIST_P); fn.quaternion.copy(WAIST_Q) }
+    }
+    // (item 1828: nothing else moves him or his hands here, so they're put back as they stood before each frame's acting)
+    if (acting) {
+      const s = (stood.current ??= [obj, obj.getObjectByName('BossHandR'), obj.getObjectByName('BossHandL')].map((o) => (o ? { o, p: o.position.clone(), q: o.quaternion.clone() } : null)))
+      for (const x of s) if (x) { x.o.position.copy(x.p); x.o.quaternion.copy(x.q) }
+      const a = acting()
+      if (a) layActing(a, obj, null, s[1]?.o, s[2]?.o)
     }
   })
   return <primitive object={obj} />
@@ -2332,6 +2368,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
    * skinned mesh, his parts' vertices hung from their bones some way off), so what he holds hangs from this */
   const palm = useRef<THREE.Vector3 | null>(null)
   const palmL = useRef<THREE.Vector3 | null>(null)
+  /** (item 1836) his pull at the hood's cord, under way; and when he switched it on, his line about it not said yet (performance.now(); 0: none) */
+  const cordPull = useRef<CordPull | null>(null)
+  const hoodSay = useRef(0)
+  useEffect(() => () => { HOOD_CORD.held = false }, [])
   /** his palms' heights in the world as they're eased to where they're wanted at the fire (NaN: not at it) */
   const palmY = useRef({ r: NaN, l: NaN })
   /** (item 1561) where his fan is and its move under way (game/staff/bossFan); his right hand's bone where his act has it while the fan has
@@ -3247,6 +3287,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const fanLate = fh.shutAt >= 0 && performance.now() - fh.shutAt > FAN_HOME_WAIT
     if (fanLate && performance.now() - fh.shutAt > FAN_HOME_WAIT + FAN_HOME_LAST) { fs.at = 'holder'; fh.shutAt = -1 }
     const fanIn = fanHome(fs)
+    // ---- (item 1836) the hood over his fire his to switch: on as the shop opens, off as the night's over and the fire's out, by its cord at his
+    // place (below, as what he's at is worked out); nobody there to in time, it stops by itself. What he's off to waits while he's at the
+    // cord, and his ways up for the night till it's done, as they wait for his fan
+    HOOD_NOW.open = open; HOOD_NOW.closing = SHOP.leaving || leftSeen.current; HOOD_NOW.hood = AIR.hood; HOOD_NOW.lit = OWNER_GRILL.lit
+    HOOD_NOW.used = OWNER_GRILL.over > 0 || SELF_GRILL.on || (!open && OWNER_GRILL.lit && VIEW_NOW.id === 'grill')
+    HOOD_NOW.minute = minutesNow()
+    const hoodDo = hoodJob(HOOD_DUTY, HOOD_NOW, dt)
+    if (hoodDo === 'late') switchHood(false)
+    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW), handsIn = fanIn && !cordPull.current, offIn = handsIn && !hoodWaits
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
     // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
@@ -3329,7 +3378,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (shutting) TILL_DUE.on = true
     if (open) TILL_DUE.on = false
     if (TILL_DUE.on && bd.phase === 'off' && !edit && !open && !away.current && !carry.current && !hourDue && m.parent && BOSS_BED.frame && BOSS_BED.till
-      && Math.hypot(s.x, s.z) < 0.05 && fanIn && performance.now() - TILL_DUE.tried > TILL_RETRY_MS && !cashierIn() && TILL_STATE.k < 0 && !TILL_STATE.queue && !TILL_STATE.manual) {
+      && Math.hypot(s.x, s.z) < 0.05 && handsIn && performance.now() - TILL_DUE.tried > TILL_RETRY_MS && !cashierIn() && TILL_STATE.k < 0 && !TILL_STATE.queue && !TILL_STATE.manual) {
       if (tillSettled(TILL_CASH.drawer)) TILL_DUE.on = false
       else {
         TILL_DUE.tried = performance.now()
@@ -3363,15 +3412,16 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const upDue = !!NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && dormDoing(ckNow.minute) === 'sleep'
     const catFree = !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue && !upDue
       && !TILL_DUE.on && !TO_BED.now && Math.hypot(s.x, s.z) < 0.05 && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at
-      && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat && !SELF_GRILL.on && fanIn
+      && VIEW_NOW.id !== 'grill' && noKeys(keys.current) && !!m.parent && !!BOSS_BED.frame && !!BOSS_BED.cat && !SELF_GRILL.on && handsIn
     CAT_FEED.free = catFree
     // ---- (item 1606) the research view (key 2 with the shop shut: the player at the fire by hand, game/kitchen/mode): stood at his place he was
     // on its camera's line to the hearth, his back to it, his head over the net and the coals. Free as for a cat (all of catFree's but where he
     // stands and the view), he steps out of the notch onto the aisle beside it (`aside`, roasting/kitchen's BOSS_ASIDE) and keeps his book
-    // there, turned to the fire, watching; anything asked of him, or the view left, and he's back to his place (his round's run home)
+    // there, turned to the fire, watching; anything asked of him, or the view left, and he's back to his place (his round's run home); item 1836:
+    // and to switch the hood off, the night over and the fire out
     const asideNow = !!aside && !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue
       && !upDue && !TILL_DUE.on && !TO_BED.now && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at && VIEW_NOW.id === 'grill'
-      && noKeys(keys.current) && !SELF_GRILL.on && !catTrip.current && !tillTrip.current
+      && noKeys(keys.current) && !SELF_GRILL.on && !catTrip.current && !tillTrip.current && !hoodWaits && !cordPull.current
     // ---- (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling (guestbar/catFight): he hears it
     // and says so, once a fight (on his phone too: it has him look up from it), unless he's saying something else (to the shop, to a cat), out
     // to a cat, in bed, tasting or drinking (and not long after: not saved up for when he's next free)
@@ -3640,7 +3690,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (herAtWork) { BATH_NIGHT.slots.delete(OWNER_BATH); bathWait.current = null }
     }
     if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && NIGHT_WITH.id && NIGHT_WITH.day !== nightGone.current && BOSS_BED.way && BOSS_BED.frame
-      && dormDoing(getClock().minute) === 'sleep' && !hourDue && !herAtWork && fanIn && !bagUp) {
+      && dormDoing(getClock().minute) === 'sleep' && !hourDue && !herAtWork && offIn && !bagUp) {
       const frame = BOSS_BED.frame
       const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
       if (w) {
@@ -3726,8 +3776,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       }
     }
     // (item 1561: worn out as the shop shuts with his fan still on him, his futon kept in mind (TO_BED) till it's back in its holder)
-    if (!fanIn && bd.phase === 'off' && !edit && !open && (shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
-    if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue && !bathWait.current && !nightHer && fanIn && !bagUp
+    // (item 1836: or the hood not switched off yet)
+    if (!offIn && bd.phase === 'off' && !edit && !open && (shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
+    if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue && !bathWait.current && !nightHer && offIn && !bagUp
       && (((shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) || TO_BED.now)) {
       TO_BED.now = false
       const frame = BOSS_BED.frame
@@ -3794,7 +3845,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         bathWait.current = null
         if (slot && slot.to > nowB) BATH_NIGHT.slots.delete(OWNER_BATH)
       } else if (bd.phase === 'off' && !away.current && !carry.current && !sit.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue
-        && !tillTrip.current && !catTrip.current && Math.hypot(s.x, s.z) < 0.05 && nowB >= slot.from - bw.travel && fanIn && !bagUp) {
+        && !tillTrip.current && !catTrip.current && Math.hypot(s.x, s.z) < 0.05 && nowB >= slot.from - bw.travel && offIn && !bagUp) {
         const frame = BOSS_BED.frame
         const w = BOSS_BED.way(frame.worldToLocal(m.getWorldPosition(new THREE.Vector3())))
         if (w) {
@@ -3817,7 +3868,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // ---- (item 1741) the night's money still in his bag, at his place on his round with nothing else on: up with it as soon as nobody's
     // awake up there to see him at it (or it's late in the morning: safeLate)
     if (bagUp && bd.phase === 'off' && !edit && !open && !away.current && !carry.current && !sit.current && !hourDue && !tillTrip.current && !catTrip.current
-      && Math.hypot(s.x, s.z) < 0.05 && fanIn && safeGo(safeWatch(open), getClock().minute) && startSafe()) {
+      && Math.hypot(s.x, s.z) < 0.05 && handsIn && safeGo(safeWatch(open), getClock().minute) && startSafe()) {
       setSay({ text: pick3('好，把錢拿上去收好。', 'よし、金を上に仕舞ってくる。', "Right, the money up to the safe."), key: Date.now() })
     }
     const bedOn = bd.phase !== 'off' && !edit
@@ -4822,7 +4873,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       setSay({ text: grillLineText(SELF_GRILL.say, SELF_GRILL.fish, Math.random(), lang), key: Date.now() })
       SELF_GRILL.say = null
     }
-    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' | 'look' | 'stretch' = ph.act
+    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' | 'look' | 'stretch' | 'cord' = ph.act
     // (item 652: stood where he was put, not at his fire: no tongs, no fan, no walk of his round from there; he looks about, waves, or has his
     // phone out as his round comes to it)
     if (away.current && (act === 'tongs' || act === 'fan' || act === 'walk' || act === 'run')) act = 'idle'
@@ -4898,6 +4949,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // and the next key walked him the wrong way)
     if (kk.was && !driving && onRound(s.x, s.z)) away.current = { since: performance.now(), stay: DRIVE_GRACE, keys: true, round: true }
     kk.was = driving
+    // (item 1836: at his place by the hood's cord with nothing else of his on; he sets out for it once his fan's not in his hand nor on its way)
+    const cordFree = !edit && !bedOn && !asideTo && !carry.current && !sit.current && !away.current && !OWNER_OUT.on && Math.hypot(s.x, s.z) < 0.05
     // (no longer walked by the keys: the gates no longer swing for him (item 802))
     // (item 1204: but out to a cat at the door and back in, the first counter's gate swings for him as he comes to it; and where he is, for the
     // cat (guestbar/strayCat: it sees him coming, and he's not one of those passing it))
@@ -5085,6 +5138,25 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (the coals fanned a moment, half way through something salted)
       turnTo(s, 0, dt, 5)
       act = 'fan'
+    } else if (cordFree && (cordPull.current || ((hoodDo === 'on' || hoodDo === 'off') && !fs.move && fs.at !== 'hand'))) {
+      // (item 1836) the hood's cord: turned round to his fire first if his back's to it, a hand up to the bead, drawn down till it clicks, let go;
+      // switched by the player as he reaches, his hand down again
+      const p = (cordPull.current ??= { t: 0, on: hoodDo === 'on', clicked: false, cut: 0, from: null })
+      if (p.cut > 0 || (!p.clicked && hoodDo !== (p.on ? 'on' : 'off'))) p.cut += dt
+      else if (p.t > 0 || Math.cos(s.yaw) > 0.8) p.t += dt
+      pullPose(p.t, PULL_NOW)
+      if (p.cut > 0) {
+        const k = 1 - THREE.MathUtils.smoothstep(p.cut, 0, CORD_CUT_S)
+        PULL_NOW.up *= k; PULL_NOW.drawn *= k; PULL_NOW.tall *= k; PULL_NOW.turn *= k; PULL_NOW.look *= k
+        PULL_NOW.held = false; PULL_NOW.done = p.cut >= CORD_CUT_S
+      } else if (!p.clicked && p.t >= PULL_CLICK) {
+        p.clicked = true
+        switchHood(p.on)
+        if (p.on) hoodSay.current = performance.now()
+      }
+      turnTo(s, CORD.turn * PULL_NOW.turn, dt, 9)
+      if (PULL_NOW.done) cordPull.current = null
+      act = PULL_NOW.done ? 'idle' : 'cord'
     } else if (act === 'walk' || act === 'run') {
       // (out along the aisle and back home, by way of the notch's mouth)
       const [gx, gz] = act === 'walk' ? asideTo ?? to : [0, 0]
@@ -5146,6 +5218,19 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (s.t > ph.len) { s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0; if (s.phase === 0) s.rounds++ }
     }
     if (edit) act = 'idle'
+    // (item 1836: taken from the cord before he's done (something to come off the fire, picked up): let go of, and gone back to if it hadn't
+    // clicked; his line about it once what he's saying is said and read)
+    if (act !== 'cord') { cordPull.current = null; HOOD_CORD.held = false }
+    HOOD_NOW.free = cordFree && !driving && !ask && act !== 'hold' && act !== 'pierce' && act !== 'dab' && act !== 'fan'
+    if (hoodSay.current > 0) {
+      const at = performance.now(), since = at - hoodSay.current
+      if (since > CORD.say[1] || !AIR.hood || !open) hoodSay.current = 0
+      else if (since > CORD.say[0] && !sayRef.current && !STAFF_TALK.some((w) => (w.id === 'owner' || SPEAKERS.get(w.id) === SPEAKERS.get('owner')) && w.until > at)) {
+        hoodSay.current = 0
+        OWNER_CHAT.selfAt = at
+        setSay({ text: HOOD_ON_LINES[lang][SHOP.day % HOOD_ON_LINES[lang].length], key: Date.now() })
+      }
+    }
     // ---- gravity: he stands on whatever's under him, and if he's left in the air (put up high in the editor) he drops onto it, with a
     // little bounce; walking, on the floor itself (his frame's), not on what the ray finds under him as he passes (a step's edge, a sack, a
     // door swung open), which had him bob up and down (the owner's); in the notch, on its wooden step, and stepping up onto it and down off
@@ -5347,6 +5432,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const futonIn = bedOn && ff.on && ff.held > 0
     const [jw, jh] = futonIn ? [1, 1] : jelly((performance.now() - BOSS_FACE.at) / 1000), wide = (2 - squash) * (1 + (jw - 1) * (1 - firm) * loose)
     b.scale.set(wide, squash * (1 + (jh - 1) * (1 - firm)), wide)
+    // (item 1836: a dip at the knees, up on his toes to the hood's cord, and down with it as he draws it)
+    if (act === 'cord') { b.scale.y *= 1 + PULL_NOW.tall; b.scale.x = b.scale.z = wide * (1 - PULL_NOW.tall * 0.5) }
     // (item 1225: bent a little to his cook table reaching out over it for the plate or putting it back; walked with upright; item 1430: and
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
@@ -5366,6 +5453,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       (bd.phase === 'back' && (ct.has || ct.stow > 0) && ct.stow < STOW_S && bd.d >= Math.max(0, bd.len - ct.at) - 1e-6))
     swayK.current += ((atPlate ? 0 : 1) - swayK.current) * Math.min(1, dt * 6)
     b.rotation.z = rockOf(gait) * (futonIn ? CARRY_ROCK : 1) * steady + Math.sin(T * 0.7) * 0.025 * swayK.current * (1 - gait.walk) * loose
+    // (item 1836: over toward the hood's cord as he reaches up to it)
+    if (act === 'cord') b.rotation.z += CORD.roll * PULL_NOW.up
     // (item 1441: on his feet and leant forward, up off them by his bob, or where that's less by as much as has the front of his round foot on the
     // floor (footLift): turned about its middle, leant into his run, that was up to 2 cm in it each time he came down, and in his step at the fire
     // as he leant in over it. Not as he's bent below, over his futon, at the shrine or by the cat, nor sat at the till.
@@ -5385,6 +5474,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // as he spreads it out and folds it up)
     // (item 1274: his head's nod, as he bows at the shrine; item 1285: and turned on his pillow as he sleeps)
     let nod = 0, turn = 0, tossRoll = 0
+    // (item 1836: his face up and round to the hood's cord as he reaches for it, up at the hood as it starts)
+    if (act === 'cord') { nod = CORD.up * PULL_NOW.look; turn = CORD.head * PULL_NOW.turn }
     // (item 1569: rolled about his length only as he's turned over asleep (below))
     b.rotation.y = 0
     // (item 1475: none of him under the quilt to lift it, but as he lies there (below))
@@ -5704,6 +5795,30 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       wipeBoard.localToWorld(wipeOn(wipeBoard, wipeA, WIPE_CLOTH[1] + WIPE_PALM, WIPE_HAND))
       palmAt(parts.handR, palm.current, WIPE_HAND, R)
       L.set(0, 0.012 * Math.sin(T * 1.6 + 1), 0)
+    } else if (act === 'cord' && parts.handL) {
+      // (item 1836: his hand on the cord's side up to its bead, from where it was, round his head, turning over on the way; right on the bead
+      // while it's his, drawn down and a little toward him; then back to his side. The other as it hangs, his tongs in it through business)
+      const p = cordPull.current, hl = parts.handL, k = PULL_NOW.up, par = hl.parent!
+      palmL.current ??= drawnCentre(root, hl)
+      m.updateWorldMatrix(true, false)
+      if (HOOD_CORD.mark) m.worldToLocal(CORD_O.copy(HOOD_CORD.mark.getWorldPosition(CORD_W)))
+      const near = !!HOOD_CORD.mark && Math.hypot(CORD_O.x, CORD_O.z) < CORD.far && CORD_O.y > CORD.low && CORD_O.y < CORD.high
+      if (!near) m.localToWorld(CORD_W.fromArray(CORD.air))
+      m.getWorldPosition(CORD_O).sub(CORD_W).setY(0).setLength(PULL_D * 0.3 * PULL_NOW.drawn)
+      CORD_W.add(CORD_O); CORD_W.y -= PULL_D * PULL_NOW.drawn
+      HOOD_CORD.held = near && PULL_NOW.held
+      HOOD_CORD.hand.copy(CORD_W)
+      // (his palm's place in his own frame: from there to the bead's, and the bone put for it, turned as it is by then)
+      if (p && !p.from) p.from = CORD_P.copy(palmL.current).multiply(hl.scale).applyQuaternion(hl.quaternion).add(hl.position).clone()
+      par.updateWorldMatrix(true, false)
+      par.worldToLocal(CORD_W)
+      CORD_O.copy(palmL.current).multiply(hl.scale)
+      CORD_P.copy(p?.from && p.t < PULL_LET ? p.from : CORD_O).lerp(CORD_W, k)
+      const bow = Math.sin(Math.PI * k)
+      CORD_P.x -= CORD.out * bow; CORD_P.z += CORD.fwd * bow
+      hl.quaternion.setFromAxisAngle(CORD_X, CORD.tip * k)
+      L.copy(CORD_P).sub(CORD_O.applyQuaternion(hl.quaternion))
+      R.set(0, 0.012 * Math.sin(T * 1.6), 0)
     } else if (act === 'wave') {
       const w = Math.sin(s.t * 9)
       R.set(0.02 + w * 0.04, 0.32, 0.06)
@@ -5766,7 +5881,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (holding the plate, turned as it's held this frame (their turns there eased by catPalms' own beats); let go of, eased back)
       const gw = catHands ? GRIP_POSE.w : 0, rate = catHands ? 1 : dt * 14
       gripTurn(parts.handR, palm.current, gw, GRIP_POSE.sR, -1, rate)
-      gripTurn(parts.handL, palmL.current, gw, GRIP_POSE.sL, 1, rate)
+      // (item 1836: turned over as it's at the hood's cord (above))
+      if (act !== 'cord') gripTurn(parts.handL, palmL.current, gw, GRIP_POSE.sL, 1, rate)
       if (catHands) { palmAt(parts.handR, palm.current, CW_R, R); palmAt(parts.handL, palmL.current, CW_L, L) }
       // (item 1364: his futon taken up and carried: his palms on its far end low down either side, on their way out to it round its side as
       // he takes it up (futonHeld), the bones put for them; nothing of his walk's swing, his hands are full)
@@ -5827,7 +5943,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (Number.isFinite(holdR)) parts.handR.position.y = holdR
       fh.own.copy(parts.handR.position)
     }
-    if (parts.handL) { parts.handL.position.lerp(L, Math.min(1, dt * (handRate + inL))); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
+    if (parts.handL) { parts.handL.position.lerp(L, act === 'cord' ? 1 : Math.min(1, dt * (handRate + inL))); if (Number.isFinite(holdL)) parts.handL.position.y = holdL }
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
     // board's, turned a little to and fro as it goes round; left lying there folded after, till the shop opens or something's put on it)
     // (item 1238: wiped as the shop's shut up too, the night's leaving (`open` true all through it): it was taken away with the shop open, his
@@ -6028,7 +6144,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // he's doing (game/staff/tongsBeat); put down on their rest by his place at the fire the rest of the time, while his fan's busy, and
       // while the torch is his)
       parts.tongs.scale.setScalar(0)
-      const inHand = (act === 'tongs' || act === 'hold' || (onDuty && act === 'idle')) && !fanBusy && TORCH.who !== 'owner'
+      const inHand = (act === 'tongs' || act === 'hold' || (onDuty && (act === 'idle' || act === 'cord'))) && !fanBusy && TORCH.who !== 'owner'
       if (inHand && parts.tongs.parent) {
         TONGS_POS.copy(hand).add(TONGS_OFF)
         const pr = parts.tongs.parent
@@ -6067,7 +6183,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       : act === 'drink' ? ((T - BOSS_DRINK.since) % 1.4 < 1 ? 'drink' : 'talk') : heardRush(now, m) ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
       : act === 'wave' ? 'happy' : act === 'phone' || act === 'book' ? (T < feed.current.faceTill ? feed.current.face : 'focused')
       // (item 1347: stretched, his eyes half shut at its top, pleased after; looking round the shop, at ease, his eyes ahead of his turn (below))
-      : act === 'stretch' ? (stretchUp(s.t) > 0.6 ? 'half' : s.t > STRETCH.down[1] ? 'happy' : 'idle') : 'idle'
+      : act === 'stretch' ? (stretchUp(s.t) > 0.6 ? 'half' : s.t > STRETCH.down[1] ? 'happy' : 'idle')
+      // (item 1836: intent on the hood's cord, pleased as it runs)
+      : act === 'cord' ? (cordPull.current?.clicked ? (cordPull.current.on ? 'happy' : 'idle') : 'focused') : 'idle'
     if (BOSS_FACE.face && now < BOSS_FACE.until) face = BOSS_FACE.face
     // (item 444: asleep, his eyes shut; worn out, or getting up off his futon, tired)
     const bedPhase = bed.current.phase

@@ -12,7 +12,8 @@ import { getEdit } from '@/shops/grill/edit'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { TIP_AXIS, SPIN_AXIS, TIP_Q, SPIN_Q, ROLL_R, LEAN_AXIS, TUMBLE_Q, TUMBLE_UP, SLIDE_FRICTION, BOUNCE_KEEP, THROW_X, THROW_Z, LIFT_BOX, LIFT_AT, SHELF_TILT, riseAt, SLIDE_S, bakedShelves, drinkName, floorAt, breakBottle, KIND_OF } from './drinkKinds'
 import { rankStep, shelfTall, shelfSize, shelfLayout } from './shelves'
-import { DrinkBottle, DrinkBottleLite } from './bottles'
+import { LINE_ORDER } from './drinkLine'
+import { DrinkBottle, DrinkBottleLite, DrinkLine } from './bottles'
 
 /** (item 1618) what of the stock a fridge's drawing shows: the drink at each of its places, and what's out of it (on the floor, on a table,
  * in a hand). It's drawn again only as this changes: a count going down or up (a customer's drink taken, the stocker's put in) is the
@@ -66,7 +67,9 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
   // and sixty bottles, it was a stall each time a customer took a drink)
   const [baked, setBaked] = useState(() => bakedShelves(n))
   const batch = useRef<BatchParts | null>(null)
-  const shown = useRef<{ now: string; api: BatchParts | null }>({ now: '', api: null })
+  /** (item 1830) the ink lines round them, a batch of their own (the same parts), one draw for the fridge */
+  const lineBatch = useRef<BatchParts | null>(null)
+  const shown = useRef<{ now: string; api: BatchParts | null; ink: BatchParts | null }>({ now: '', api: null, ink: null })
   // (items 1299, 1303: this fridge's frame, for the floor's staff putting a drink back into it from the floor (GuestBar3D))
   useEffect(() => {
     const host = root.current
@@ -101,13 +104,18 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
       }))
       for (let i = STRAY.push.length - 1; i >= 0; i--) if (STRAY.push[i].unit === n) STRAY.push.splice(i, 1)
     }
-    const api = batch.current
+    const api = batch.current, ink = lineBatch.current
     const now = `${FRIDGE_STOCK.ver}|${lifted}|${raised}|${slides.current.size ? [...slides.current.keys()].join(',') : ''}`
-    if (api && (shown.current.now !== now || shown.current.api !== api)) {
-      shown.current = { now, api }
+    if (api && ink && (shown.current.now !== now || shown.current.api !== api || shown.current.ink !== ink)) {
+      shown.current = { now, api, ink }
       FRIDGE_STOCK.units[n].forEach((row, r) => row.forEach((id, k) => {
         const deep = depthOf(baked[r]?.[k]), count = id ? FRIDGE_STOCK.counts[n][r][k] : 0, key = `${r}-${k}`, sliding = slides.current.has(key)
-        for (let j = 0; j < deep; j++) api.show(`p${r}-${k}-${j}`, !sliding && j < count && !(j === 0 && (lifted === key || raised === key)))
+        for (let j = 0; j < deep; j++) {
+          const part = `p${r}-${k}-${j}`, there = !sliding && j < count
+          api.show(part, there && !(j === 0 && (lifted === key || raised === key)))
+          // (its line stays while it's only pointed at: nothing about it changes under the pointer but its light)
+          if (j < 2) ink.show(part, there && !(j === 0 && lifted === key))
+        }
       }))
     }
     // (what's out: on the floor before the fridge, or set down on a table, upright, where it was put)
@@ -230,7 +238,9 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
    */
   const restLift = (g: THREE.Object3D, host: THREE.Object3D, floor: number) => {
     g.updateMatrixWorld(true)
-    LIFT_BOX.setFromObject(g, true)
+    // (the drink itself, not the ink line round it (item 1830): it lies on its glass)
+    LIFT_BOX.makeEmpty()
+    g.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.inked) LIFT_BOX.expandByObject(o, true) })
     if (LIFT_BOX.isEmpty()) return 0
     const floorWorld = host.localToWorld(LIFT_AT.set(0, floor, 0)).y
     const below = floorWorld - LIFT_BOX.min.y
@@ -474,10 +484,19 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
     const deep = depthOf(id)
     return Array.from({ length: deep }, (_, i) => deep - 1 - i).map((j) => (
       <group key={`p${r}-${k}-${j}`} position={[sp.x, shelves[r].y + riseAt(sp.z - step * j), sp.z - step * j]} rotation-x={SHELF_TILT} userData={{ batchPart: `p${r}-${k}-${j}` }}>
-        <DrinkBottleLite id={id} back={j > 0} deep={j > 1} />
+        <DrinkBottleLite id={id} back={j > 0} deep={j > 1} line={false} />
       </group>
     ))
   })), [baked, n])
+  // (item 1830: the ink line round each of the front ones, then round each of those behind them: in that order the glass of the ones before has
+  // its depth down first, and the lines behind don't show through it. Those further back have theirs in their pictures)
+  const lines = useMemo(() => [0, 1].map((j) => baked.map((row, r) => row.map((id, k) => {
+    const z = 0.16 - rankStep(id) * j, part = `p${r}-${k}-${j}`
+    return depthOf(id) > j && (
+      <DrinkLine key={part} id={id} of={j ? 'back' : 'front'} position={[shelfLayout(n, r).xs[k], FRIDGE_UNITS[n].shelves[r].y + riseAt(z), z]} rotation-x={SHELF_TILT}
+        renderOrder={LINE_ORDER} userData={{ batchPart: part, inked: true }} />
+    )
+  }))), [baked, n])
   /** how far back in its place its front one stands now: none, those behind slide down to the front (the shelf slopes) */
   const backOf = (_r: number, _k: number, _id: DrinkId) => 0
   return (
@@ -493,9 +512,10 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
               the pointer), lit as anything pointed at is, where it stands in its place) */}
           {/* (drawn after the shelves' batch (its group's order): see-through as it is, the bottles behind it under it, not over it) */}
           <group renderOrder={1} rotation-x={SHELF_TILT}>
+            {/* (its line the shelves' own while it's in its place, its own once it's carried) */}
             {lifted === `${r}-${k}` ? <DrinkBottleLite id={id} /> : raised === `${r}-${k}` && (
               <HoverLit active={hover === `${r}-${k}`} onDone={() => setRaised((x) => (x === `${r}-${k}` ? null : x))}>
-                <group position-z={-backOf(r, k, id)}><DrinkBottleLite id={id} /></group>
+                <group position-z={-backOf(r, k, id)}><DrinkBottleLite id={id} line={false} /></group>
               </HoverLit>
             )}
           </group>
@@ -505,6 +525,7 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
           one batch, each place's front bottle and ranks a part of it, hidden while the place is empty (and the front one while it's carried);
           a hair of play in each so the rows aren't ruled) */}
       <StaticBatch key={`ranks${n}|${bakedKey}`} parts={batch}>{ranks}</StaticBatch>
+      <StaticBatch key={`lines${n}|${bakedKey}`} parts={lineBatch}>{lines}</StaticBatch>
       {[...slides.current].map(([key, sl]) => {
         const [r, k] = key.split('-').map(Number), id = baked[r]?.[k]
         if (!id) return null

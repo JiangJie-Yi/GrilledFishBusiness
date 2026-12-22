@@ -59,9 +59,9 @@ export const IN_REPLY: Record<'plain' | 'rain' | 'fond' | 'cool', Lines> = {
     en: ['{n}, there you are! Counting on you today.', 'Oh, {n}. Have some water before you start.', "Evening, {n}. No rush, there's time yet."],
   },
   rain: {
-    zh: ['{n}，外面雨很大吧？先擦乾，別著涼了。', '淋濕了沒，{n}？先擦一擦再開始。'],
-    ja: ['{n}、雨すごかったろ。まず拭いとけ、風邪ひくなよ。', '濡れなかったか、{n}？拭いてからでいいぞ。'],
-    en: ["{n}, it's pouring out there, eh? Dry off first, don't catch cold.", 'Get wet, {n}? Dry off before you start.'],
+    zh: ['{n}，外面在下雨吧？先擦乾，別著涼了。', '淋濕了沒，{n}？先擦一擦再開始。'],
+    ja: ['{n}、雨だったろ。まず拭いとけ、風邪ひくなよ。', '濡れなかったか、{n}？拭いてからでいいぞ。'],
+    en: ["{n}, wet out there, eh? Dry off first, don't catch cold.", 'Get wet, {n}? Dry off before you start.'],
   },
   fond: {
     zh: ['{n}來了啊，有你在我就放心了。', '喔，{n}！今天也靠你囉。'],
@@ -179,7 +179,7 @@ export const IDLE_CHAT: Record<'open' | 'rain' | 'tired' | 'fond' | 'cool' | 'pl
     en: [['s', "Boss, it's about time. Shall we open?", "Mm. One more look round, then we open."], ['o', "{n}, nearly time to open. Ready?", 'Ready when you are!']],
   },
   rain: {
-    zh: [['o', '雨下成這樣，{n}，今天客人可能會少一點。', '說不定大家反而想來吃點熱的呢。'], ['s', '老闆，這雨會下到什麼時候啊？', '誰知道呢。先把店弄好再說。']],
+    zh: [['o', '外面下雨，{n}，今天客人可能會少一點。', '說不定大家反而想來吃點熱的呢。'], ['s', '老闆，這雨會下到什麼時候啊？', '誰知道呢。先把店弄好再說。']],
     ja: [['o', 'この雨だと、{n}、今日は客が少ないかもな。', '逆に温かいもの食べたくて来るかもしれませんよ。'], ['s', '店長、この雨いつまで降るんですかね？', 'さあな。まずは店の支度だ。']],
     en: [['o', "With rain like this, {n}, it might be quiet tonight.", 'Maybe they\'ll all want something hot instead.'], ['s', 'Boss, how long is this rain going to last?', "Who knows. Let's get the shop ready first."]],
   },

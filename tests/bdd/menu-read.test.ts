@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { pickOrders } from '@/game/kitchen/orderPick'
 import { BACK_SPARE_S, BOARD_MOST, BOARD_MOST_RAIN, BOARD_SETTLE_S, HEAD_BACK_AT, MINE_PACKED_LEAST, READ_LEAST_S, RIDER_LEAST, SPOT_LEFT, SPOT_MID, SPOT_RIGHT, STAGE_LEAST, boardChoice,
-  boardEye, boardPull, boardSpot, boardStay, looksAtBoard, readLength, READ_LONG_S, READ_SHORT_S, turnLeast, type BoardAsk } from '@/game/guests/menuRead'
+  boardEye, boardMost, boardPull, boardSpot, boardStay, looksAtBoard, readLength, READ_LONG_S, READ_SHORT_S, turnLeast, type BoardAsk } from '@/game/guests/menuRead'
 
 // (item 1781, the owner's 「門口外排的客人，會參考菜單。」)
 /** a seeded random (mulberry32) */
@@ -161,6 +161,13 @@ feature('門口外等的客人會看門口的菜單看板（第 1781 項）', ()
     and('下雨天撐著傘，一次只站一位', (w) => {
       expect(boardSpot([false, false, true], w.dist, BOARD_MOST_RAIN)).toBe(-1)
       expect(boardChoice(ask({ readers: 1, most: BOARD_MOST_RAIN }))).toBe('glance')
+    })
+    // (item 1821: by how hard it rains: two of them under 15 % before, their umbrellas in each other)
+    and('毛毛雨就有人撐傘，所以毛毛雨起一次一位；豪雨沒有人站在雨裡看，只轉頭看一眼', (w) => {
+      expect([0, 0.1, 0.5, 0.75].map(boardMost)).toEqual([BOARD_MOST, BOARD_MOST_RAIN, BOARD_MOST_RAIN, BOARD_MOST_RAIN])
+      expect(boardMost(0.9)).toBe(0)
+      expect(boardSpot([false, false, false], w.dist, boardMost(0.9))).toBe(-1)
+      expect(boardChoice(ask({ most: boardMost(0.9) }))).toBe('glance')
     })
   })
   scenario('外送員、等到放棄的、打烊被請走的不看', ({ then, and }) => {
