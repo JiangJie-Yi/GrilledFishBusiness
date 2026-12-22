@@ -542,6 +542,17 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
     and('沒有一塊比堆頂還高：離網子還有五公分', (w) => {
       for (const { bits } of w.ends as { bed: Lay[]; bits: Lay[] }[]) for (const p of bits) expect(topOf(p)).toBeLessThan(NET_Y - 0.05)
     })
+    // (the shop shut and the fire burning itself out: a piece lying on another was left in the air as that one faded away)
+    and('先碎的幾塊燒完不見了，壓在上面的跟著落下，還是沒有一塊浮在空中', (w) => {
+      let came = 0
+      for (const { bed, bits } of w.ends as { bed: Lay[]; bits: Lay[] }[]) for (let left = bits; left.length > 4;) {
+        const was = left.slice(4)
+        left = settlePieces(was, bed, 0, TURN)
+        came += left.filter((p, i) => Math.hypot(p.x - was[i].x, p.y - was[i].y, p.z - was[i].z) > 0.004).length
+        for (const p of left) expect(Math.min(-sunkOf(p), ...[...bed, ...left].filter((o) => o !== p).map((o) => gapBetween(p, o)))).toBeLessThan(0.003)
+      }
+      expect(came).toBeGreaterThan(0)
+    })
   })
 })
 

@@ -973,6 +973,26 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (d < 0.25) o.hopV = (o.hopV ?? 0) + f * 1.4 * (1 - d / 0.25)
     }
   }
+  /** the sticks lying in the bed, for game/coalPile (one still in the tongs counted where it's to lie: its place is taken; bedNow without) */
+  const lyingNow = () => {
+    const lying: Lay[] = []
+    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
+    return lying
+  }
+  /** the broken pieces as they come to rest among the sticks as they lie (`bed`) and on one another: when the heap's changed, and as some of them
+   * have burnt away (what lay on those would be left in the air); each on its way there, those that lay already `wait` from now */
+  const restBits = (bed: Lay[], wait = 0) => {
+    const bits = settlePieces(crumbs.current.map((k) => k.lay), bed, PIT_LIFT, BED_TURN)
+    crumbs.current.forEach((k, i) => {
+      const l = bits[i], same = Math.hypot(l.x - k.lay.x, l.y - k.lay.y, l.z - k.lay.z) < 0.0005 && Math.abs(l.yaw - k.lay.yaw) < 0.002
+      k.lay = l
+      // (on its way there already: let it be)
+      if (k.slip && same && k.age > 0) return
+      const d = k.m.position.distanceTo(PIECE_AT.set(l.x, l.y - CHUNK_R * (1 - k.m.scale.x), l.z))
+      lieTo(k.qEnd, l.yaw, l.slope, k.roll)
+      k.slip = d < 0.0005 && k.m.quaternion.angleTo(k.qEnd) < 0.002 ? undefined : slipOff(k.m, 0.16 + 0.9 * Math.sqrt(d), k.age > 0 ? wait : 0)
+    })
+  }
   /** each stick's place and pose as it lies in the bed (game/coalPile's settleBed: each on what's under it; one gone, those it held come down
    * onto what's left, in toward the middle where it's hollow), and the broken pieces' among them. Only when the bed changes: a stick on it, or
    * one gone. Those that move go together, in the time the furthest takes, once one being cleared has crumbled out of their way: the heap
@@ -997,12 +1017,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (way) { slipTo(c, 0.45 + way.long, wait, way); wait += 0.14 }
       else slipTo(c, Math.min(0.75, 0.28 + 1.6 * far), cleared)
     })
-    const bits = settlePieces(crumbs.current.map((k) => k.lay), bed, PIT_LIFT, BED_TURN)
-    crumbs.current.forEach((k, i) => {
-      const l = k.lay = bits[i], d = k.m.position.distanceTo(PIECE_AT.set(l.x, l.y - CHUNK_R * (1 - k.m.scale.x), l.z))
-      lieTo(k.qEnd, l.yaw, l.slope, k.roll)
-      k.slip = d < 0.0005 && k.m.quaternion.angleTo(k.qEnd) < 0.002 ? undefined : slipOff(k.m, 0.16 + 0.9 * Math.sqrt(d), k.age > 0 ? cleared : 0)
-    })
+    restBits(bed, cleared)
   }
   /** a stick lying on the bed sent on its way to where it lies now, in `s` seconds, `wait` from now, by the `way` it's pushed in (there already:
    * left as it is) */
@@ -1034,9 +1049,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const placeAsked = useRef<{ bed?: string; ok: boolean }>({ ok: false })
   const canPlaceCoal = () => {
     if (!roomForCoal()) return false
-    const lying: Lay[] = []
-    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
-    const bed = lying.map((l) => l.slot).join()
+    const lying = lyingNow(), bed = lying.map((l) => l.slot).join()
     if (placeAsked.current.bed !== bed) placeAsked.current = { bed, ok: !!bedStick(lying, Math.random, PIT_LIFT, BED_TURN) }
     return placeAsked.current.ok || coals.current.some((c) => c && !c.gone && !c.dying && ashedOut(c))
   }
@@ -4744,7 +4757,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (k.age > CRUMB_FADES) k.look.left = Math.max(0, 1 - (k.age - CRUMB_FADES) / (CRUMB_GONE - CRUMB_FADES))
       if (k.age > CRUMB_GONE) crumbOld = true
     }
-    if (crumbOld) crumbs.current = crumbList.filter((k) => k.age <= CRUMB_GONE)
+    if (crumbOld) {
+      crumbs.current = crumbList.filter((k) => k.age <= CRUMB_GONE)
+      restBits(bedNow())
+    }
     // (the sticks and the crumbs drawn as they now are, brighter while the fan's on them)
     const blownAt = performance.now()
     coalDraw.draw(coals.current, crumbs.current, delta, blownAt < OWNER_GRILL.fanUntil || blownAt - fanned.current.last < 600)
