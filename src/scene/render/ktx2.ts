@@ -15,6 +15,8 @@ import { compressedFormats } from './quality'
  * 48 MB on the card, were as much again in the page's array buffers, 260 → 274 MB against 204 → 215, held by three's `mipmaps` for an upload
  * that never comes: a lost 3D view brings the whole page back (App's webglcontextrestored), it doesn't upload anew). Let go of, the picture
  * takes no further upload: a later `needsUpdate` (a setting changed after it's up) leaves the card's copy as it is, never an empty one.
+ * (item 1833) Nor is it taken off the card once it's there: sent again it would be empty, with an error for each of its levels. The room
+ * upstairs let go of its pictures as one came back down (rooms/DormRoom): fourteen of them were sent again so, 136 errors. Kept, they're 4.5 MB.
  */
 // (the picture three hands over as it's uploaded, not the one the handler was set on: GLTFLoader copies a picture for each sampler it's
 // used with, and the copies carry the handler; set on the first, it let go of the first's levels as a copy went up, and 12 of the 85 never
@@ -24,6 +26,7 @@ function letGo(t: THREE.Texture) {
   c.onUpdate = null
   c.mipmaps = (c.mipmaps as { data: ArrayBufferView; width: number; height: number }[]).map((m) => ({ ...m, data: new Uint8Array(0) })) as typeof c.mipmaps
   Object.defineProperty(c, 'needsUpdate', { configurable: true, set() { /* (its levels are gone: the card's copy stands) */ } })
+  c.dispose = () => { /* (the same) */ }
 }
 function freeAfterUpload(t: THREE.CompressedTexture) {
   t.onUpdate = letGo

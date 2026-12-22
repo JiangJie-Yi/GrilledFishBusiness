@@ -42,6 +42,13 @@ const ENTRIES: Entry[] = [
   { key: 'stock', zh: '倉儲', ja: '倉庫番', en: 'Stock keeper', group: 'staff', role: 'stock', female: false },
   ...KINDS.map((k) => ({ key: `guest-${k.kind}`, zh: k.zh, ja: k.ja, en: k.en, group: 'guest' as const, kind: k.kind })),
 ]
+/** (item 1839) the names too long, in Japanese or English, for a tile of the cast or for beside the buttons: said shorter there, [ja, en] (the
+ * whole name's in the tile's tip, and what an export's called) */
+const SHORT: Partial<Record<GuestKind, readonly [string | null, string | null]>> = {
+  uncle: [null, 'Uncle'], schoolboy: [null, 'Schoolboy'], schoolgirl: [null, 'Schoolgirl'], collegeStudent: [null, 'Uni Student'], kid: [null, 'Schoolchild'], grandpa: [null, 'Grandpa'], grandma: [null, 'Grandma'],
+  ama: ['台湾ばあちゃん', 'Taiwan Ama'], constructionWorker: [null, 'Site Worker'], marketWorker: [null, 'Market Hand'],
+}
+const shortOf = (x: Entry, lang: Lang) => { const s = x.kind && SHORT[x.kind]; return tl(lang, x.zh, s?.[0] ?? x.ja, s?.[1] ?? x.en) }
 /** a dozen customers' ids of each kind (a customer's look is fixed by their id), found once */
 const IDS = (() => {
   const out = new Map<GuestKind, number[]>()
@@ -371,8 +378,8 @@ const PICS = new Map<string, HTMLCanvasElement>()
 const picSubs = new Set<() => void>()
 const onPic = (f: () => void) => { picSubs.add(f); return () => { picSubs.delete(f) } }
 /** a picture's pixels a side, how long the next figure waits after one's done (ms: one's made for each, and the shop goes on drawing meanwhile),
- * and how long a new expression's given to settle (s: past its squash and stretch, faceSheet's) */
-const SHOT = 112, SHOT_GAP = 140, SETTLE = 0.5
+ * and how many frames a new expression's on them before it's taken (sat for a picture (FaceOnly), nothing of theirs moves but the face) */
+const SHOT = 112, SHOT_GAP = 140, SETTLE = 3
 /** a picture to take: its key, the expression in it, close to their face or from the chest up */
 type Shot = { key: string; face?: CrewFace; mood?: Mood | null; near: boolean }
 /** someone to sit for their pictures: who, and which are wanted */
@@ -436,7 +443,7 @@ function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: 
   const [i, setI] = useState(0)
   const was = useRef({ h: 0, n: 0, still: 0, at: 'waiting' as 'waiting' | 'warming' | 'ready' | 'done', since: 0, shot: -1 })
   const shot = shots[Math.min(i, shots.length - 1)]
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const g = root.current, w = was.current
     if (!g || w.at === 'warming' || w.at === 'done') return
     if (w.at === 'waiting') {
@@ -461,10 +468,9 @@ function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: 
       gl.compileAsync(scene, cam).catch(() => undefined).then(() => { if (w.at === 'warming') w.at = 'ready' })
       return
     }
-    // (each expression given time to settle; the owner's own blink (BossModel's, every 3.4 s) waited out)
-    const T = clock.elapsedTime
-    if (w.shot !== i) { w.shot = i; w.since = T }
-    if ((shots.length > 1 && T - w.since < SETTLE) || (who.e.group === 'boss' && T % 3.4 < 0.2)) return
+    // (each expression on them a few frames first)
+    if (w.shot !== i) { w.shot = i; w.since = 0 }
+    if (++w.since < SETTLE) return
     const el = gl.domElement, side = SHOT / gl.getPixelRatio()
     if (el.width < SHOT || el.height < SHOT) return
     // (close to, square on to their face wherever they're looking just now: out along the line from the middle of them to it)
@@ -514,7 +520,7 @@ function usePic(key: string, into: React.RefObject<HTMLCanvasElement | null>) {
 }
 
 /** one of the cast in the list: their portrait (a plain bust till it's taken) over their name; the one on the stage marked, and kept in sight */
-const CastTile = memo(function CastTile({ id, label, on, pick, seen }: { id: string; label: string; on: boolean; pick: (key: string) => void
+const CastTile = memo(function CastTile({ id, label, full, on, pick, seen }: { id: string; label: string; full: string; on: boolean; pick: (key: string) => void
   /** told as it comes into sight in the list, for its portrait to be taken */
   seen: (key: string) => void }) {
   const el = useRef<HTMLButtonElement>(null)
@@ -529,7 +535,7 @@ const CastTile = memo(function CastTile({ id, label, on, pick, seen }: { id: str
     return () => io.disconnect()
   }, [id, seen])
   return (
-    <button ref={el} type="button" className={`char-cast-tile${on ? ' is-on' : ''}`} aria-pressed={on} title={label} onClick={() => pick(id)}>
+    <button ref={el} type="button" className={`char-cast-tile${on ? ' is-on' : ''}`} aria-pressed={on} title={full} onClick={() => pick(id)}>
       <span className="char-cast-face">{shot ? <canvas ref={pic} width={SHOT} height={SHOT} /> : <Glyph id="person" size={22} />}</span>
       <FitLine min={9}>{label}</FitLine>
     </button>
@@ -601,12 +607,14 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   const [overFace, setOverFace] = useState<string | null>(null)
   const [overLook, setOverLook] = useState<string | null>(null)
   const moods: [Mood | null, string][] = [[null, tl(lang, '平常', 'ふつう', 'Calm')], ['joy', tl(lang, '開心', 'うれしい', 'Happy')], ['mad', tl(lang, '生氣', '怒り', 'Cross')], ['sad', tl(lang, '難過', 'かなしい', 'Sad')]]
+  // (three rows of five: glad, put out, and the rest; item 1827's laugh and tears among them, item 368's moods, and a glance and a wide-open word
+  // to check their frames by)
   const faces: [CrewFace, string][] = [['idle', tl(lang, '平常', 'ふつう', 'Calm')], ['happy', tl(lang, '開心', 'うれしい', 'Happy')],
-    ['focused', tl(lang, '認真', '真剣', 'Focused')], ['panic', tl(lang, '慌張', 'あわてる', 'Panic')], ['proud', tl(lang, '得意', '得意げ', 'Proud')],
-    ['drink', tl(lang, '暢飲', 'ごくごく', 'Gulp')], ['talk', tl(lang, '說話', '話す', 'Talk')],
-    // (item 368's moods, and a glance and a wide-open word to check their frames by)
-    ['tired', tl(lang, '疲累', 'ぐったり', 'Tired')], ['shy', tl(lang, '害羞', '照れる', 'Shy')], ['mad', tl(lang, '生氣', '怒る', 'Cross')],
-    ['surprised', tl(lang, '驚訝', 'びっくり', 'Surprised')], ['lookR', tl(lang, '看旁邊', 'よそ見', 'Glance')], ['talkWide', tl(lang, '張大嘴', '大口', 'Wide open')]]
+    ['laugh', tl(lang, '大笑', '大笑い', 'Laugh')], ['proud', tl(lang, '得意', '得意げ', 'Proud')], ['focused', tl(lang, '認真', '真剣', 'Focused')],
+    ['mad', tl(lang, '生氣', '怒る', 'Cross')], ['sad', tl(lang, '難過', 'かなしい', 'Sad')], ['panic', tl(lang, '慌張', 'あわてる', 'Panic')],
+    ['surprised', tl(lang, '驚訝', 'びっくり', 'Surprised')], ['shy', tl(lang, '害羞', '照れる', 'Shy')],
+    ['tired', tl(lang, '疲累', 'ぐったり', 'Tired')], ['drink', tl(lang, '暢飲', 'ごくごく', 'Gulp')], ['talk', tl(lang, '說話', '話す', 'Talk')],
+    ['talkWide', tl(lang, '張大嘴', '大きな口', 'Wide open')], ['lookR', tl(lang, '看旁邊', 'よそ見', 'Glance')]]
   // (the pictures wanted: the cast in sight in the list first, one a figure and soon done, then this one's expressions)
   const sittings = [
     ...want.map((k): Sitting => { const x = ENTRIES.find((q) => q.key === k)!; return { id: castKey(k), e: x, gid: x.kind ? IDS.get(x.kind)?.[0] ?? 1 : 0, shots: [{ key: castKey(k), near: false }] } }),
@@ -621,7 +629,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   const cast = (label: string, list: Entry[]) => (
     <>
       <h4>{label}</h4>
-      {list.map((x) => <CastTile key={x.key} id={x.key} label={tl(lang, x.zh, x.ja, x.en)} on={x.key === e.key} pick={choose} seen={seen} />)}
+      {list.map((x) => <CastTile key={x.key} id={x.key} label={shortOf(x, lang)} full={tl(lang, x.zh, x.ja, x.en)} on={x.key === e.key} pick={choose} seen={seen} />)}
     </>
   )
   return createPortal(
@@ -636,7 +644,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
       <div className="char-view-body">
         <nav className="char-cast" aria-label={tl(lang, '選角色', 'キャラクターを選ぶ', 'Pick a character')}>
           {cast(tl(lang, '店裡', 'お店', 'Shop'), ENTRIES.filter((x) => x.group !== 'guest'))}
-          {cast(tl(lang, '客人', 'お客', 'Guests'), ENTRIES.filter((x) => x.group === 'guest'))}
+          {cast(tl(lang, '客人', 'お客様', 'Guests'), ENTRIES.filter((x) => x.group === 'guest'))}
         </nav>
         <div className="char-view-main">
           <div className="char-view-stage">
@@ -681,8 +689,8 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
             </div>
           </div>
           <div className="char-who">
-            <FitLine className="char-who-name" min={12}>{name}</FitLine>
-            <button type="button" className={`char-btn${editing ? ' is-on' : ''}`} aria-pressed={editing} onClick={() => { setEditing((v) => !v); if (!editing) { setSpin(false); home.current?.() } }}>{tl(lang, '編輯動作', '動きを編集', 'Edit motion')}</button>
+            <FitLine className="char-who-name" min={10}>{shortOf(e, lang)}</FitLine>
+            <button type="button" className={`char-btn${editing ? ' is-on' : ''}`} aria-pressed={editing} onClick={() => { setEditing((v) => !v); if (!editing) { setSpin(false); home.current?.() } }}>{tl(lang, '編輯動作', '動き編集', 'Motion')}</button>
             {e.kind && (
               <button type="button" className="char-btn" title={tl(lang, `編號 ${gid}`, `番号 ${gid}`, `No. ${gid}`)} onClick={() => setPick((p) => ({ ...p, n: p.n + 1 }))}>
                 {tl(lang, '換一位', '別の人', 'Another')}<i>{(pick.n % ids.length) + 1}/{ids.length}</i>
@@ -692,7 +700,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
           <dl className="char-cost">
             <div><dt>{tl(lang, '三角面', '三角形', 'Triangles')}</dt><dd>{stats.tris.toLocaleString()}</dd></div>
             <div><dt>{tl(lang, '描線', '輪郭線', 'Outline')}</dt><dd>{stats.ink.toLocaleString()}</dd></div>
-            <div><dt>{tl(lang, '繪製', '描画', 'Draws')}</dt><dd>{stats.draws}</dd></div>
+            <div><dt>{tl(lang, '繪製', '描画回数', 'Draw calls')}</dt><dd>{stats.draws}</dd></div>
           </dl>
           <section className="char-sec char-sec-face">
             <h4>{tl(lang, '表情', '表情', 'Expression')}<span>{overFace ?? nowFace}</span></h4>

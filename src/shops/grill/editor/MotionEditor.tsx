@@ -117,16 +117,16 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
   return createPortal(
     <section className="mo-dock" aria-label={tl(lang, '動作編輯', 'モーション編集', 'Motion editor')}>
       <header className="mo-head">
-        <b>{tl(lang, '動作編輯', 'モーション編集', 'Motion editor')}</b>
+        <b>{tl(lang, '動作編輯', '動き編集', 'Motion editor')}</b>
         <button type="button" className="mo-play" aria-label={PLAY.going ? tl(lang, '暫停', '一時停止', 'Pause') : tl(lang, '播放', '再生', 'Play')} title={PLAY.going ? tl(lang, '暫停', '一時停止', 'Pause') : tl(lang, '播放', '再生', 'Play')}
           onClick={() => { PLAY.going = !PLAY.going; if (PLAY.going && PLAY.t >= 1) PLAY.t = 0; again() }}><Glyph id={PLAY.going ? 'pause' : 'play'} size={13} /></button>
-        <div className="mo-rates">{([0.25, 0.5, 1] as const).map((r) => <button key={r} type="button" className={PLAY.rate === r ? 'is-on' : ''} aria-pressed={PLAY.rate === r} onClick={() => { PLAY.rate = r; again() }}>{r === 1 ? tl(lang, '原速', '等速', '1×') : r === 0.5 ? '½' : '¼'}</button>)}</div>
+        <div className="mo-rates">{([0.25, 0.5, 1] as const).map((r) => <button key={r} type="button" className={PLAY.rate === r ? 'is-on' : ''} aria-pressed={PLAY.rate === r} onClick={() => { PLAY.rate = r; again() }}>{r === 1 ? tl(lang, '原速', '1×', '1×') : r === 0.5 ? '½' : '¼'}</button>)}</div>
         {rig.timed(id) && <label className="mo-long">{tl(lang, '一次幾秒', '1回の秒数', 'Seconds')}<input type="number" min={0.2} max={10} step={0.1} value={Number(m.s.toFixed(2))} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => { const s = Number(e.target.value); if (s >= 0.1 && s <= 20) put({ ...m, s }) }} /></label>}
         <span className="mo-gap" />
         <button type="button" className="char-btn" disabled={!HISTORY.done.length} onClick={() => { stepBack(false); setPicked(null); again() }}><Glyph id="undo" size={13} />{tl(lang, '復原', '元に戻す', 'Undo')}</button>
         <button type="button" className="char-btn" disabled={!HISTORY.undone.length} onClick={() => { stepBack(true); setPicked(null); again() }}>{tl(lang, '重做', 'やり直す', 'Redo')}</button>
-        <button type="button" className="char-btn" disabled={!rig.changed(id)} onClick={() => { keepChange(rig, id, m, null); setPicked(null); again() }}>{tl(lang, '還原這個動作', 'この動作を戻す', 'Reset this one')}</button>
-        <button type="button" className="char-btn" disabled={!anyChanged} title={tl(lang, '複製改過的動作，貼給 Claude 寫成店裡的預設', '変えた動作をコピーします。Claude に貼ると店の標準になります', 'Copy what you changed: pasted to Claude, it becomes the shop’s own')} onClick={copy}>{copied ? tl(lang, '已複製', 'コピーしました', 'Copied') : tl(lang, '複製數值', '数値をコピー', 'Copy values')}</button>
+        <button type="button" className="char-btn" disabled={!rig.changed(id)} title={tl(lang, '還原這個動作', 'この動作を元に戻す', 'Put this motion back to the shop’s own')} onClick={() => { keepChange(rig, id, m, null); setPicked(null); again() }}>{tl(lang, '還原這個動作', 'リセット', 'Reset')}</button>
+        <button type="button" className="char-btn" disabled={!anyChanged} title={tl(lang, '複製改過的動作，貼給 Claude 寫成店裡的預設', '変えた動作をコピーします。Claude に貼ると店の標準になります', 'Copy what you changed: pasted to Claude, it becomes the shop’s own')} onClick={copy}>{copied ? tl(lang, '已複製', 'コピー済み', 'Copied') : tl(lang, '複製數值', 'コピー', 'Copy values')}</button>
         <button type="button" className="char-view-fold char-view-x" onClick={close} title={tl(lang, '關閉動作編輯', 'モーション編集を閉じる', 'Close the motion editor')} aria-label={tl(lang, '關閉動作編輯', 'モーション編集を閉じる', 'Close the motion editor')}><Glyph id="close" /></button>
       </header>
       <div className="mo-body">

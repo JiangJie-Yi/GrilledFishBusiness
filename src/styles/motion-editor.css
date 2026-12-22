@@ -21,7 +21,9 @@ body.be-tool .mo-dock { left: calc(var(--bt-left) + 12px); right: calc(var(--bt-
 .mo-rates button.is-on { background: #5d5d5d; color: #fff; }
 .mo-long { display: flex; align-items: center; gap: 6px; color: #a8a8a8; }
 .mo-long input { width: 52px; height: 24px; padding: 0 4px 0 7px; border: 1px solid #1c1c1c; border-radius: 4px; background: #232323; color: #f0f0f0; font: inherit; font-variant-numeric: tabular-nums; }
-.mo-body { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 92px minmax(0, 1fr) 158px; }
+/* (the motions' names longer in Japanese and English (item 1839), so their column's wider) */
+.mo-body { --list: 92px; flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / var(--list) minmax(0, 1fr) 158px; }
+.mo-body:not(:lang(zh)) { --list: 106px; }
 .mo-list { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #555 transparent; padding: 0 6px 8px; background: #282828; border-right: 1px solid #1c1c1c; }
 .mo-list h4 { position: sticky; top: 0; margin: 0 -6px; padding: 9px 12px 5px; background: #282828; color: #9c9c9c; font-size: 11px; font-weight: 600; line-height: 1; }
 .mo-list button { position: relative; display: block; width: 100%; height: 25px; padding: 0 12px 0 6px; border: 0; border-radius: 4px; background: none; color: #d0d0d0; text-align: left; }
@@ -69,4 +71,4 @@ body.be-tool .mo-dock { left: calc(var(--bt-left) + 12px); right: calc(var(--bt-
 .mo-eases button:hover { background: #4a4a4a; }
 .mo-eases button.is-on { background: #e8a33d; color: #1d1d1d; }
 .mo-eases svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-@media (max-width: 1500px) { .mo-body { grid-template-columns: 84px minmax(0, 1fr) 146px; } .mo-long { display: none; } }
+@media (max-width: 1500px) { .mo-body { grid-template-columns: calc(var(--list) - 2px) minmax(0, 1fr) 146px; } .mo-long { display: none; } }
