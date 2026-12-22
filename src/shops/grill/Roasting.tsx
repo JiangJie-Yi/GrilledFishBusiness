@@ -43,7 +43,7 @@ import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, w
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
-import { bedStick, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, roomFor, settleBed, surfaceY, type Lay, throwForce } from '@/game/kitchen/coalPile'
+import { bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, pieceOf, roomFor, settleBed, settlePieces, surfaceY, type Lay, throwForce } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -97,7 +97,7 @@ import { fireSound } from '@/game/kitchen/fireSound'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { BOSS_TASTE } from '@/shops/grill/staff/Boss'
 import { MODEL_LEN, MODEL_R, useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { coalLayer, coalLook, type CoalLook } from '@/shops/grill/kitchen/coalLayer'
+import { coalLayer, lieTo, slipOff, slipOn, stickLook, type Slip, type StickLook } from '@/shops/grill/kitchen/coalLayer'
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
@@ -494,11 +494,11 @@ function takeoutReady(guest: unknown) {
 }
 /** (item 1079) the potatoes' foil, as drawn: a cool silver grey (the model's 0.82 to 0.86 was near white in the toon light) */
 const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
-/** (item 1389) a stick of charcoal's own colour, under its ash (read from its '#6a6a6a' for every stick every frame before: the words taken
- * apart each time, some 125 KB a second thrown away in a rush, tests/e2e/_alloc1345.mjs) */
-const COAL_GREY = new THREE.Color('#6a6a6a')
 /** (item 1655) rounds of the guests' (0.8 s each) after one's said how smoky it is before another may: some 5 s */
 const SMOKY_QUIET = 6
+/** (item 1835) how long a stick burnt to ash and being cleared takes to crumble out of the way of those it held (s) */
+const CLEARED_S = 0.45
+const PIECE_AT = new THREE.Vector3()
 /** (item 1604, in development) customers to ask for another bowl of rice at once (window.__okawari.ask.add(id)), whatever's before them */
 const OKAWARI_DEV = { ask: new Set<number>() }
 /** (item 1780, in development) the next takeaway, walked in for in a few seconds, of these dishes only (window.__takeoutNext.dishes =
@@ -951,7 +951,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // charcoal added is thrown in: a few sticks leave the hand (or the crate), fly in an arc, land on the heap, bounce, tip and lie
   // where they land, a burst of sparks and ash where each strikes. Each stick starts black and kindles on its own, over some
   // seconds, to red-hot (its glow reddening, its face going ashy grey), as binchotan does
-  type Coal = { g: THREE.Object3D; mat: CoalLook; x: number; y: number; z: number; vx: number; vz: number; vy: number; rx: number; rz: number; ry: number
+  type Coal = { g: THREE.Object3D; look: StickLook; x: number; y: number; z: number; vx: number; vz: number; vy: number; rx: number; rz: number; ry: number
     sx: number; sz: number; settled: boolean; top: number; delay: number; heat: number; bounced: boolean
     /** how hard it was thrown (0 dropped gently .. 1 flung): how high it bounces; and a hop it's been jolted into by another landing hard by it */
     force?: number; hopY?: number; hopV?: number
@@ -961,46 +961,48 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     held?: boolean
     /** where it lies in plan (its landing), the way it points, how steeply it tips, and the pose it settles to */
     tx: number; tz: number; yaw: number; slope: number; lx: number; lz: number; ly: number; qEnd: THREE.Quaternion
-    /** which of the six sticks it is, and its size against the model's (its pose is `g`: the fire's drawn instanced, coalLayer) */
-    shape: number; wide: number; long: number
-    /** its place in the bed (game/coalPile's bedStick: the cribs it's laid in, item 1544) */
-    slot?: number }
+    /** which of the six sticks it is, its size against the model's, and how it's turned about its own length (coalLayer's lieTo; its pose is
+     * `g`: the fire's drawn instanced) */
+    shape: number; wide: number; long: number; roll: number
+    /** its place in the bed (game/coalPile's bedStick) */
+    slot?: number
+    /** (item 1835) on its way down to where it lies now, what held it burnt away */
+    slip?: Slip }
   const coals = useRef<Coal[]>([])
   /** whether the bed has been laid with its first sticks */
   const bedSeeded = useRef(false)
   // (the same sticks as the crate's, from Blender (blender/binchotan.py): each thrown one its own of the six, its own length and thickness)
   const bin = useBinchotan()
-  /** a stick from the crate: one of the six, its own length and thickness (game/coalPile's crateStick: none longer than the bed's cells
-   * take, item 1544) */
-  const stickSize = (s = crateStick()) => ({ shape: Math.floor(Math.random() * 6), wide: s.r / MODEL_R, long: (2 * s.half) / MODEL_LEN })
+  /** a stick from the crate as it's drawn: game/coalPile's crateStick (which of the six it is, its length and thickness: a stub, a long slim
+   * one, a stout one), turned about its length any way; one split, its split face up, or near it */
+  const stickSize = (s: ReturnType<typeof crateStick>) => ({ shape: s.shape, wide: s.r / MODEL_R, long: (2 * s.half) / MODEL_LEN,
+    roll: s.shape === 3 || s.shape === 4 ? (Math.random() - 0.5) * 0.8 : Math.random() * 2 * Math.PI })
   /** a stick as it lies in the bed, for game/coalPile: where, its pose, its own size and its place */
   const layOf = (c: Coal): Lay => ({ x: c.tx, z: c.tz, yaw: c.yaw, y: c.top, slope: c.slope, half: (c.long * MODEL_LEN) / 2, r: c.wide * MODEL_R, slot: c.slot })
   // (the sticks on the fire and the crumbs they break into, all drawn by a few instanced meshes: their poses and looks written in each frame)
   const coalDraw = useMemo(() => coalLayer(bin), [bin])
   useEffect(() => () => coalDraw.dispose(), [coalDraw])
-  /** the pieces of sticks that burnt through and broke: falling onto what's under them, lying there as grey ash a while, then gone */
-  type Crumb = { id: number; shape: number; sy: number; mat: CoalLook; x: number; y: number; z: number; ty: number; vy: number; q: THREE.Quaternion; age: number; m: THREE.Object3D }
+  /** the pieces of sticks that burnt through and broke: falling onto what's under them, or down the heap to its foot (`lay`: where each lies,
+   * game/coalPile's settlePieces), still red where they broke, then lying there as grey ash a while, then gone */
+  type Crumb = { shape: number; sy: number; look: StickLook; lay: Lay; roll: number; age: number; m: THREE.Object3D; qEnd: THREE.Quaternion; slip?: Slip }
   const crumbs = useRef<Crumb[]>([])
-  const crumbSeq = useRef(0)
+  /** how far spent a piece is as it breaks off: its inside, bared, still glows (its stick gone to ash outside); when it's ash itself and starts to
+   * go, and when it's gone (s, the game's); the most lying in the bed at once (past it, the oldest go) */
+  const CRUMB_SPENT = 0.66, CRUMB_FADES = 40, CRUMB_GONE = 43, CRUMB_MOST = 24
   /** a stick burnt through gives way: it's gone from the heap (what lay on it comes down) and its pieces fall */
   const breakStick = (c: Coal) => {
     c.gone = true
     if (c.g) c.g.visible = false
-    const below: Lay[] = []
-    for (const o of coals.current) if (o && o !== c && !o.gone && !o.dying && o.top < c.top + 0.01) below.push(layOf(o))
-    const parts = crumble(layOf(c), below, Math.random, PIT_LIFT)
-    const made = parts.map((p) => {
-      // (burnt through: grey ash, granular, the pieces' shapes but the ash's own face)
-      const mat = coalLook()
-      // (lying on its side the way it fell, a little askew)
-      const q = new THREE.Quaternion().setFromUnitVectors(UP_AXIS, new THREE.Vector3(Math.cos(p.yaw), (Math.random() - 0.5) * 0.4, Math.sin(p.yaw)).normalize())
-        .multiply(new THREE.Quaternion().setFromAxisAngle(UP_AXIS, Math.random() * 6))
-      const shape = Math.floor(Math.random() * 6), m = new THREE.Object3D()
-      m.position.set(p.x, c.y + 0.004, p.z)
-      m.quaternion.copy(q)
-      return { id: crumbSeq.current++, shape, sy: Math.max(0.02, p.len) / bin.chunkShape(shape).len, mat, x: p.x, y: c.y + 0.004, z: p.z, ty: p.y, vy: 0, q, age: 0, m } as Crumb
-    })
-    crumbs.current = [...crumbs.current, ...made].slice(-40)
+    for (const p of crumble(layOf(c), [], Math.random, PIT_LIFT)) {
+      // (from where along the stick it was: one that leant drops its upper pieces from up there)
+      const y = c.top + c.slope * ((p.x - c.tx) * Math.cos(c.yaw) + (p.z - c.tz) * Math.sin(c.yaw)), m = new THREE.Object3D()
+      m.position.set(p.x, y, p.z)
+      m.quaternion.copy(c.g.quaternion)
+      const shape = Math.floor(Math.random() * 6)
+      crumbs.current.push({ shape, sy: Math.max(0.02, p.len) / bin.chunkShape(shape).len, look: stickLook(1, CRUMB_SPENT), lay: pieceOf(p.x, p.z, y, p.yaw, p.len),
+        roll: Math.random() * 6, age: 0, m, qEnd: m.quaternion.clone() })
+    }
+    for (let i = crumbs.current.length - CRUMB_MOST - 1; i >= 0; i--) crumbs.current[i].age = Math.max(crumbs.current[i].age, CRUMB_FADES)
     burst(c.x, c.top, c.z)
     restack()
   }
@@ -1019,18 +1021,33 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     if (sparkPts.current.length > SPARKS * 2) sparkPts.current.splice(0, sparkPts.current.length - SPARKS * 2)
   }
-  /** each stick's pose as it lies in the bed (game/coalPile's settleBed: in cribs, each on what's under it; one gone, those it held come
-   * down onto what's left, and one put back under them, they're up on it again (item 1544: they stayed up where they'd been)). Only when
-   * the bed changes: a stick on it, or one gone */
+  /** each stick's place and pose as it lies in the bed (game/coalPile's settleBed: each on what's under it; one gone, those it held come down
+   * onto what's left, giving a little if they won't lie there), and the broken pieces' among them. Only when the bed changes: a stick on it, or
+   * one gone. Those that move go together, in the time the furthest takes, once one being cleared has crumbled out of their way: the heap
+   * slumps, none jumps and none falls through another */
   const restack = () => {
     const live: Coal[] = []
-    for (const c of coals.current) if (c && !c.gone && !c.dying) live.push(c)
-    const bed = settleBed(live.map(layOf), PIT_LIFT), way = new THREE.Vector3()
+    let wait = 0
+    for (const c of coals.current) if (c && !c.gone) { if (c.dying) wait = Math.max(wait, CLEARED_S - c.dyT); else live.push(c) }
+    const bed = settleBed(live.map(layOf), PIT_LIFT, BED_TURN)
+    let far = 0
+    live.forEach((c, i) => { if (c.settled) far = Math.max(far, Math.hypot(bed[i].x - c.x, bed[i].y - c.y, bed[i].z - c.z)) })
     live.forEach((c, i) => {
-      c.top = bed[i].y
-      c.slope = bed[i].slope
-      c.qEnd.setFromUnitVectors(UP_AXIS, way.set(Math.cos(c.yaw), c.slope, Math.sin(c.yaw)).normalize())
+      const l = bed[i]
+      c.tx = l.x; c.tz = l.z; c.yaw = l.yaw; c.top = l.y; c.slope = l.slope
+      lieTo(c.qEnd, c.yaw, c.slope, c.roll)
+      if (c.settled) slipTo(c, Math.min(0.75, 0.28 + 1.6 * far), wait)
     })
+    const bits = settlePieces(crumbs.current.map((k) => k.lay), bed, PIT_LIFT, BED_TURN)
+    crumbs.current.forEach((k, i) => {
+      const l = k.lay = bits[i], d = k.m.position.distanceTo(PIECE_AT.set(l.x, l.y - CHUNK_R * (1 - k.m.scale.x), l.z))
+      lieTo(k.qEnd, l.yaw, l.slope, k.roll)
+      k.slip = d < 0.0005 && k.m.quaternion.angleTo(k.qEnd) < 0.002 ? undefined : slipOff(k.m, 0.16 + 0.9 * Math.sqrt(d), k.age > 0 ? wait : 0)
+    })
+  }
+  /** a stick lying on the bed sent on its way to where it lies now, in `s` seconds, `wait` from now (there already: left as it is) */
+  const slipTo = (c: Coal, s: number, wait = 0) => {
+    c.slip = Math.hypot(c.x - c.tx, c.y - c.top, c.z - c.tz) < 0.0005 && c.g.quaternion.angleTo(c.qEnd) < 0.002 ? undefined : slipOff(c.g, s, wait)
   }
   /** a stick that has burnt down to ash: the only kind that's cleared to make room (a burning one isn't pushed out by new charcoal) */
   const ashedOut = (c: Coal) => c.age / COAL_LAST_S > 0.72
@@ -1039,6 +1056,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   /** the bed tidied with the irons (item 108): the ash knocked off it, the live coals drawn together (the fire a little up for it) */
   const tidyFire = () => {
     for (const c of coals.current) if (c && !c.gone && !c.dying && ashedOut(c)) c.dying = true
+    restack()
     if (fire && fire.current > 0.02) fire.current = Math.min(1, fire.current + TIDY_GAIN)
   }
   // (for the irons clicked by the player, shut or open: they tidy it themselves once they've been worked over it)
@@ -1049,12 +1067,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     return roomFor(alive.length, alive.filter(ashedOut).length, COAL_MAX)
   }
   /** whether one more stick can go on: the bed has room for it, and there's a place on the heap for it to lie (not just a count: a heap piled
-   * as high as it goes has none) */
+   * as high as it goes has none). Asked at every move of a stick held over the fire: looked for again only once the bed's another */
+  const placeAsked = useRef({ bed: '', ok: false })
   const canPlaceCoal = () => {
     if (!roomForCoal()) return false
     const lying: Lay[] = []
     for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
-    return !!bedStick(lying, Math.random, PIT_LIFT, BED_TURN) || coals.current.some((c) => c && !c.gone && !c.dying && ashedOut(c))
+    const bed = lying.map((l) => l.slot).join()
+    if (placeAsked.current.bed !== bed) placeAsked.current = { bed, ok: !!bedStick(lying, Math.random, PIT_LIFT, BED_TURN) }
+    return placeAsked.current.ok || coals.current.some((c) => c && !c.gone && !c.dying && ashedOut(c))
   }
   /** charcoal onto the fire: a load (the chef, the button), or `count` sticks (one, dragged from the crate by hand) */
   /** a handful of charcoal: six or seven sticks */
@@ -1073,19 +1094,19 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const start = from ?? { x: DECOR.crate.at[0] + crateAt[0], y: 0.34 + crateAt[1], z: DECOR.crate.at[1] + crateAt[2] }
     let lying: Lay[] = []
     for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
+    if (lying.length < aliveNow.length) lying = settleBed(lying, PIT_LIFT, BED_TURN)
     let placed = 0
     for (let k = 0; k < n; k++) {
-      // (each laid in its own place in the bed, one after another, from the middle out, as a robatayaki's binchotan is laid (item 211: they
-      // were stood up in rings, a campfire under the net; item 1544: in cribs, air under them); when every place is taken, the oldest stick
-      // that's burnt to ash is cleared to make one, and when even that leaves none, the rest stay in the crate)
-      const size = crateStick()
+      // (each laid in its own place in the bed, one after another, as a robatayaki's binchotan is laid: a few stout ones for a footing, the
+      // rest leant in on them (item 1835; item 1544's cribs before it); when there's nowhere left, the oldest stick that's burnt to ash is
+      // cleared to make some, and when even that leaves none, the rest stay in the crate)
+      const size = crateStick(Math.random, lying.length)
       let spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
       for (let tries = 0; !spot && tries < 3; tries++) {
         const oldest = coals.current.find((c) => c && !c.gone && !c.dying && ashedOut(c))
         if (!oldest) break
         oldest.dying = true
-        const at = lying.findIndex((l) => l.x === oldest.tx && l.z === oldest.tz)
-        if (at >= 0) lying.splice(at, 1)
+        lying = settleBed(lying.filter((l) => l.slot !== oldest.slot), PIT_LIFT, BED_TURN)
         spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
       }
       if (!spot) break
@@ -1093,11 +1114,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (laid straight into its place in the bed; laid in under some, they're lifted onto it)
       const ly = rest.y
       lying.push({ x: tx, z: tz, yaw, y: rest.y, slope: rest.slope, half: size.half, r: size.r, slot: spot.slot })
-      if (spot.lifts) lying = settleBed(lying, PIT_LIFT)
-      // (the charcoal as it came from the crate; the cracks light up only as it heats (the emissive map))
-      const mat = coalLook(), g = new THREE.Object3D()
+      if (spot.lifts) lying = settleBed(lying, PIT_LIFT, BED_TURN)
+      // (the charcoal as it came from the crate, black; how it burns is the layer's, by how far it's caught and where it lies)
+      const g = new THREE.Object3D()
       g.visible = false
-      coals.current[base + k] = { g, mat, x: start.x + (Math.random() - 0.5) * 0.06, y: start.y, z: start.z + (Math.random() - 0.5) * 0.06, vx: 0, vz: 0, vy: 0,
+      coals.current[base + k] = { g, look: stickLook(), x: start.x + (Math.random() - 0.5) * 0.06, y: start.y, z: start.z + (Math.random() - 0.5) * 0.06, vx: 0, vz: 0, vy: 0,
         rx: Math.random() * 3, rz: Math.random() * 3, ry: Math.random() * 6, sx: (Math.random() - 0.5) * 14 * (1 + 1.5 * force), sz: (Math.random() - 0.5) * 14 * (1 + 1.5 * force), force,
         settled: false, top: rest.y, delay: k * 0.11 + Math.random() * 0.05, heat: 0, bounced: false, age: 0, gone: false, dying: false, dyT: 0,
         tx, tz, yaw, slope: rest.slope, lx: spot.from.x, lz: spot.from.z, ly, qEnd: new THREE.Quaternion(), ...stickSize(size), slot: spot.slot }
@@ -1108,7 +1129,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (the flight to each one's place: about two thirds of a second)
     for (let k = 0; k < placed; k++) {
       // (thrown harder, it gets there sooner, flatter and faster)
-      const c = coals.current[base + k], T = (0.5 + Math.random() * 0.25) * (1 - 0.55 * force)
+      // (and none before the one it's to lie on)
+      const c = coals.current[base + k], T = (0.55 + Math.random() * 0.06) * (1 - 0.55 * force)
       c.vx = (c.lx - c.x) / T
       c.vz = (c.lz - c.z) / T
       c.vy = (c.ly - c.y + 0.5 * 9.8 * T * T) / T
@@ -1121,7 +1143,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     COAL_BRIDGE.place = () => (fire && fire.current >= 1 - 1e-6 ? 0 : dropCoals(undefined, Math.min(SUPPLIES.coal(), coalPortion())))
     return () => { COAL_BRIDGE.place = null }
   })
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dropCoals: dropCoals, __fire: fire, __coals: coals, __pieces: pieces })
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dropCoals: dropCoals, __fire: fire, __coals: coals, __crumbs: crumbs, __pieces: pieces })
   const [shards, setShards] = useState<{ id: number; x: number; y: number; z: number; s: number; r: number; t: number }[]>([])
   /** the kitchen's floor, where a dish let go off the table lands (the scene's y) */
   const FLOOR_Y = GRILL_OFFSET.y - KITCHEN_DROP
@@ -4553,12 +4575,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // greys over with ash and lies there pale until it's pushed out; pushed out by new ones, it crumbles to a puff of ash, fading away in a second and a half)
         const burnt = c.dying ? (c.dyT += delta) / 1.5 : Math.min(1, c.age / COAL_LAST_S)
         if (c.dying) {
-          if (c.dyT <= delta) {
-            c.mat.transparent = true
-            burst(c.x, c.y, c.z)
-          }
-          // (its ink fading with it: the same instance's alpha, coalLayer)
-          c.mat.opacity = Math.max(0, 1 - burnt)
+          if (c.dyT <= delta) burst(c.x, c.y, c.z)
+          // (crumbled away before what lay on it comes down; its ink fading with it: the same instance's, coalLayer)
+          const slim = 0.94 - 0.6 * Math.min(1, c.dyT / CLEARED_S)
+          c.g.scale.set(slim, 1, slim)
+          c.look.left = Math.max(0, 1 - burnt)
         } else {
           const slim = 1 - 0.1 * burnt * burnt
           c.g.scale.set(slim, 1, slim)
@@ -4568,25 +4589,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (!c.dying && c.age / COAL_LAST_S >= 0.95) { breakStick(c); continue }
         // (item 1562: faster under the kitchen's torch's flame, by where it lies on the bed (this frame's: the coals' own))
         c.heat = Math.min(1, c.heat + (delta * GAME_SPEED.value / COAL_KINDLE_S) * torchKindle(c.x, c.z))
-        // (the last third of its life: the glow dies back and the ash coat takes over)
-        const ashed = Math.max(0, Math.min(1, (Math.min(1, c.age / COAL_LAST_S) - 0.72) / 0.28))
-        const h = c.heat * (1 - ashed * ashed * (3 - 2 * ashed)) * (c.dying ? Math.max(0, 1 - burnt) : 1)
-        // (charcoal-dark under the fire's light, only its cracks glowing; greying with ash at the end)
-        c.mat.color.copy(COAL_GREY).lerp(ASH_TINT, ashed).multiplyScalar(1 + 2.2 * ashed ** 1.5)
-        const flick = 0.9 + 0.1 * Math.sin(clock * 9 + c.top * 90) * Math.sin(clock * 4.3 + c.rx)
-        // (only the fractures light up (the emissive map): an orange that goes yellower and brighter as the stick kindles, a dull red while it's still catching)
-        c.mat.emissive.setRGB(1, 0.32 + 0.4 * h ** 1.6, 0.06 + 0.2 * h ** 3)
-        c.mat.emissiveIntensity = 0.8 * h ** 1.3 * flick
+        // (item 1835: how that looks, each bit of it by where it lies in the fire, is coalLayer's: black, catching from its head in, red-hot under
+        // a film of ash, the last third of its life the ash taking over as the glow dies back)
+        c.look.lit = c.heat
+        c.look.spent = Math.max(c.age / COAL_LAST_S, c.dying ? 0.72 + 0.5 * burnt : 0)
       }
       if (c.settled) {
-        // (what lay on it comes down as sticks beneath burn away; it eases to its pose)
-        // (and slides down the heap to where it lies, if it landed where the ground fell away)
-        if (Math.abs(c.y - c.top) > 0.0005 || Math.abs(c.x - c.tx) > 0.0005 || Math.abs(c.z - c.tz) > 0.0005) {
-          const k = Math.min(1, delta * 6), sl = Math.min(1, delta * 3)
-          c.x += (c.tx - c.x) * sl; c.z += (c.tz - c.z) * sl; c.y += (c.top - c.y) * k
-          c.g.position.set(c.x, c.y, c.z)
+        // (what lay on it comes down as sticks beneath burn away: it gives, slowly at first, then goes, and stops where it lies now)
+        if (c.slip) {
+          if (slipOn(c.g, c.slip, delta, c.tx, c.top, c.tz, c.qEnd)) c.slip = undefined
+          c.x = c.g.position.x; c.y = c.g.position.y; c.z = c.g.position.z
         }
-        if (c.g.quaternion.angleTo(c.qEnd) > 0.002) c.g.quaternion.slerp(c.qEnd, Math.min(1, delta * 8))
         // (jolted by one landing hard beside it: a little hop, falling back with a smaller bounce or two)
         if (c.hopV || c.hopY) {
           c.hopV = (c.hopV ?? 0) - 9.8 * cdt
@@ -4624,35 +4637,31 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         }
         c.bounced = true
         if (c.vy < -0.9) { c.vy = -c.vy * (0.3 + 0.3 * f); c.vx *= 0.35 + 0.3 * f; c.vz *= 0.35 + 0.3 * f }
-        else { c.vy = 0; c.x = c.lx; c.z = c.lz; c.vx = 0; c.vz = 0; c.settled = true }
+        else { c.vy = 0; c.vx = 0; c.vz = 0; c.settled = true }
       }
       c.g.position.set(c.x, c.y, c.z)
+      // (come to rest: the last of the way to where it lies)
+      if (c.settled) slipTo(c, 0.14 + 1.6 * Math.hypot(c.x - c.tx, c.y - c.top, c.z - c.tz))
     }
-    // (the broken pieces: falling to rest, a faint red in them dying out (it's burnt nearly through), then lying grey until they fade)
+    // (the broken pieces: falling to rest, red where they broke and dying out (it's burnt nearly through), then lying grey until they fade)
     const crumbList = crumbs.current
     let crumbOld = false
     for (let ki = 0; ki < crumbList.length; ki++) {
-      const k = crumbList[ki]
-      if (!k.m) continue
+      const k = crumbList[ki], l = k.lay
       k.age += delta * GAME_SPEED.value
-      if (k.y > k.ty || k.vy > 0) {
-        k.vy -= 9.8 * cdt
-        k.y += k.vy * cdt
-        if (k.y <= k.ty) { k.y = k.ty; k.vy = k.vy < -0.6 ? -k.vy * 0.2 : 0 }
-        k.m.position.y = k.y
-      }
-      const glowLeft = Math.max(0, 1 - k.age / 12)
-      k.mat.emissive.setRGB(0.9, 0.22, 0.05)
-      k.mat.emissiveIntensity = 0.35 * glowLeft * (0.85 + 0.15 * Math.sin(clock * 3 + k.id))
-      if (k.age > 40) {
-        k.mat.transparent = true
-        k.mat.opacity = Math.max(0, 1 - (k.age - 40) / 3)
-      }
+      // (burning away where it lies: smaller, its underside where it was)
+      const left = 1 - 0.28 * Math.min(1, k.age / CRUMB_FADES), at = l.y - CHUNK_R * (1 - left)
+      k.m.scale.setScalar(left)
+      if (!k.slip) k.m.position.y = at
+      else if (slipOn(k.m, k.slip, delta, l.x, at, l.z, k.qEnd, true)) k.slip = undefined
+      k.look.spent = CRUMB_SPENT + (1 - CRUMB_SPENT) * Math.min(1, k.age / 14)
+      if (k.age > CRUMB_FADES) k.look.left = Math.max(0, 1 - (k.age - CRUMB_FADES) / (CRUMB_GONE - CRUMB_FADES))
+      if (k.age > CRUMB_GONE) crumbOld = true
     }
-    for (let ki = 0; ki < crumbs.current.length && !crumbOld; ki++) if (crumbs.current[ki].age > 43) crumbOld = true
-    if (crumbOld) crumbs.current = crumbs.current.filter((k) => k.age <= 43)
-    // (the sticks and the crumbs drawn as they now are)
-    coalDraw.draw(coals.current, crumbs.current)
+    if (crumbOld) crumbs.current = crumbList.filter((k) => k.age <= CRUMB_GONE)
+    // (the sticks and the crumbs drawn as they now are, brighter while the fan's on them)
+    const blownAt = performance.now()
+    coalDraw.draw(coals.current, crumbs.current, delta, blownAt < OWNER_GRILL.fanUntil || blownAt - fanned.current.last < 600)
     // (sparks and ash from the landings: thrown up, falling back, fading out)
     {
       const sp = sparkPts.current
