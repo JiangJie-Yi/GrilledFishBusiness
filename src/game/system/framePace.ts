@@ -59,6 +59,9 @@ export const STEPS = [
   { dpr: 0.65, hold: true },
 ] as const
 export type PaceLevel = 0 | 1 | 2 | 3 | 4
+/** who draws the view's frames: the browser's own loop; the pacer by hand, held to 30 or the game at another speed; or (item 1833) nobody, the
+ * shop out of sight under a phone's card */
+export const drawnBy = (held: boolean, speed: number, covered: boolean): 'loop' | 'hand' | 'none' => (covered ? 'none' : held || speed !== 1 ? 'hand' : 'loop')
 const LAST = (STEPS.length - 1) as PaceLevel
 
 export type Pace = {

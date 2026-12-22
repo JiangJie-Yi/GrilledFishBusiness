@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { usePrefersReducedMotion, usePhone } from '@/app/hooks'
 import { fetchPanels } from '@/app/lazyPanels'
+import { coverShop } from '@/scene/render/FramePacer'
 import { type AdminSnap, startAdminLink } from '@/ui/admin/link'
 import { DISHES } from '@/data/menu'
 import { getClock, setClock } from '@/ui/kit/clockStore'
@@ -50,8 +51,10 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   // the browser dropped the WebGL context (a phone out of GPU memory)
   const [glLost, setGlLost] = useState(false)
   const reducedMotion = usePrefersReducedMotion()
-  const phone = usePhone()
+  const shown = usePhone(), phone = shown === 'card', covered = shown === 'covered'
   phoneRef.current = phone
+  // (item 1833: the shop out of sight under a phone's card: none of it drawn till it's seen again)
+  useEffect(() => { coverShop(covered); return () => coverShop(false) }, [covered])
   // (the panels left out of the page's first chunk fetched now, long before they're opened: not on a phone, which shows none (item 800))
   useEffect(() => { if (!phone) fetchPanels() }, [phone])
   // (the back office (item 184, admin.html, ui/admin/link): what's going on in this game, told once a second while one's open in another tab of
@@ -208,6 +211,6 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       }
       return next
     })
-  return { glLost, lostTimer, phone, reducedMotion, resumeRef, setGlLost, toggleLang }
+  return { covered, glLost, lostTimer, phone, reducedMotion, resumeRef, setGlLost, toggleLang }
 }
 export type DevicePart = ReturnType<typeof useDevice>

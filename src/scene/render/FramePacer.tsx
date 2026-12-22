@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { PACE, STEPS, holdPace, newPace, paceFrame, type PaceLevel } from '@/game/system/framePace'
+import { PACE, STEPS, drawnBy, holdPace, newPace, paceFrame, type PaceLevel } from '@/game/system/framePace'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { FIRST_PACE, QUALITY, stepDown } from './quality'
 
@@ -50,6 +50,13 @@ let heldFor = 0
 export function holdPacer(s: number = PACE.HOLD_S) { heldFor = Math.max(heldFor, s) }
 // (and after a hot update while the game's being worked on: parts of the scene built again, shaders compiled again)
 if (import.meta.hot) import.meta.hot.on('vite:afterUpdate', () => holdPacer(10))
+/** (item 1833) the shop out of sight, a phone's card over it (the window made that small, game/device's shopView): stood still and not drawn, as
+ * in a tab out of sight; seen again, it goes on from where it was, its first slow frames not counted */
+let covered = false
+export function coverShop(on: boolean) {
+  if (covered && !on) holdPacer(3)
+  covered = on
+}
 export const usePacedDpr = () => useSyncExternalStore((f) => { pacedSubs.add(f); return () => { pacedSubs.delete(f) } }, () => paced, () => null)
 tell(START)
 
@@ -126,7 +133,7 @@ export const FramePacer = memo(function FramePacer() {
     let shown = 0
     const tick = (t: number) => {
       raf = requestAnimationFrame(tick)
-      const want = capped.current || GAME_SPEED.value !== 1
+      const by = drawnBy(capped.current, GAME_SPEED.value, covered), want = by !== 'loop'
       if (want !== manual) {
         manual = want
         last = t
@@ -143,6 +150,7 @@ export const FramePacer = memo(function FramePacer() {
         setFrameloop(want ? 'never' : 'always')
       }
       if (!manual) return
+      if (by === 'none') { last = t; return }
       if (capped.current && t - last < 1000 / CAP_FPS - 2) return
       const step = Math.min(MAX_STEP, Math.max(0, (t - last) / 1000))
       last = t
