@@ -103,13 +103,14 @@ export const CrewGreet = memo(function CrewGreet() {
         // (the one of them who's stood (or the first) looks away, cross; the other a little hurt, says nothing)
         const who = A.v <= B.v ? a : b, other = who === a ? b : a
         look(who, at.get(other)!.p, true)
-        moodFor(who, 'mad', LOOK_S * 1000)
+        // (item 1827: in passing, their face alone)
+        moodFor(who, 'mad', LOOK_S * 1000, { size: 0 })
         continue
       }
       // (a couple: a nod, a shy smile, a little wave going by; friends: a nod and a smile. Stood near each other, a look and a smile)
       for (const [x, y] of [[a, b], [b, a]] as const) {
         look(x, at.get(y)!.p)
-        moodFor(x, how === 'sweet' ? 'shy' : 'happy', LOOK_S * 1000 + 300)
+        moodFor(x, how === 'sweet' ? 'shy' : 'happy', LOOK_S * 1000 + 300, { size: 0 })
         CREW_NOD.set(x, { at: now + (x === b ? 180 : 0), wave: how === 'sweet' && passing && x === a })
       }
     }

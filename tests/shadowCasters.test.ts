@@ -3,9 +3,10 @@
 // castersOf's list draws just what it draws from the whole scene, each once: in scenes made at random (groups and meshes, hidden and shown,
 // casting and not, casters under casters, a part taken out of the scene, a part in another scene), and as they change (hidden, shown, set to
 // cast and not, taken out and put back, as castersIn hears of it)
+import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { castersIn, castersOf } from '@/scene/render/shadowCasters'
+import { castersIn, castersOf, shadowsInFrame } from '@/scene/render/shadowCasters'
 
 type O = THREE.Object3D & { isMesh?: boolean; isLine?: boolean; isPoints?: boolean }
 /** three's walk for a shadow map, as WebGLShadowMap's renderObject has it: what it draws, in turn */
@@ -105,5 +106,62 @@ describe('the shadows\' maps from the list of what casts (item 767)', () => {
     expect(new Set(fromList(scene))).toEqual(new Set([inner, deep]))
     outer.visible = false
     expect(fromList(scene)).toEqual([])
+  })
+})
+
+/**
+ * (item 1838) What moves is sent to the card once for each number of three's own count of renders (WebGLObjects' update: a figure's bones, an
+ * instanced mesh's places), and the count's moved on between the look over the view and the shadows' maps. Modelled as three has it: for so many
+ * frames, the maps drawn on those `maps` says, how many times a figure in the view (and in the maps) is worked out in each, and whether it was
+ * drawn as it stood that frame
+ */
+function frames(n: number, maps: (k: number) => boolean, fix: boolean) {
+  let now = 0, drawn = -1, asked = 0
+  const at = { frame: NaN }
+  const r = { info: { render: { frame: 0 } }, shadowMap: { render: () => { if (maps(now)) update() } } }
+  const update = () => { if (at.frame !== r.info.render.frame) { at.frame = r.info.render.frame; drawn = now; asked++ } }
+  if (fix) shadowsInFrame(r as unknown as THREE.WebGLRenderer)
+  const times: number[] = [], stale: number[] = []
+  for (now = 0; now < n; now++) {
+    asked = 0
+    update()
+    r.info.render.frame++
+    ;(r.shadowMap.render as (l: unknown[], s: unknown, c: unknown) => void)([], null, null)
+    times.push(asked)
+    if (drawn !== now) stale.push(now)
+  }
+  return { times, stale, count: r.info.render.frame }
+}
+
+describe('everyone drawn as they stand this frame, every frame (item 1838)', () => {
+  // (app/sceneParts' ShadowPacer: the sun's map on one frame of three, the lamp's on the next, none on the third)
+  const lamps = (k: number) => k % 3 === 1
+  it('as three has it, one in the lamp\'s map is drawn a frame late one frame in three, and worked out twice in another', () => {
+    const f = frames(30, lamps, false)
+    expect(f.stale.length).toBe(10)
+    expect(f.times.slice(0, 6)).toEqual([1, 2, 0, 1, 2, 0])
+  })
+  it('the maps drawn under the view\'s own number: once a frame, every frame, none late, whichever frames the maps are drawn on', () => {
+    for (const maps of [lamps, (k: number) => k % 3 !== 2, () => true, () => false, (k: number) => (k * 7919) % 5 < 2]) {
+      const f = frames(60, maps, true)
+      expect(f.stale).toEqual([])
+      expect(new Set(f.times)).toEqual(new Set([1]))
+      // (three's own count left as it was)
+      expect(f.count).toBe(60)
+    }
+  })
+  it('the count put right again when a map\'s drawing fails', () => {
+    const r = { info: { render: { frame: 7 } }, shadowMap: { render: () => { throw new Error('lost') } } }
+    shadowsInFrame(r as unknown as THREE.WebGLRenderer)
+    expect(() => (r.shadowMap.render as () => void)()).toThrow('lost')
+    expect(r.info.render.frame).toBe(7)
+  })
+  it('three\'s render still looks over the view, moves its count on, then draws the maps (another order would need this looked at again)', () => {
+    const src = readFileSync('node_modules/three/build/three.module.js', 'utf8')
+    const view = src.indexOf('projectObject( scene, camera, 0, _this.sortObjects );'), on = src.indexOf('this.info.render.frame ++;'), maps = src.indexOf('shadowMap.render( shadowsArray, scene, camera );')
+    expect(view).toBeGreaterThan(0)
+    expect(on).toBeGreaterThan(view)
+    expect(maps).toBeGreaterThan(on)
+    expect(src.split('info.render.frame ++').length).toBe(2)
   })
 })

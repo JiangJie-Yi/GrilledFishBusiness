@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { plainColours, StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
-import { inkModel } from '@/scene/render/inkHull'
+import { inkBoxes, inkModel } from '@/scene/render/inkHull'
 import { heard } from '@/scene/interact/sfx'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
@@ -1273,6 +1273,8 @@ export function ToiletPanel({ who }: { who: 'm' | 'f' }) {
       if (name === 'WcDoorBoard') m.material = new THREE.MeshToonMaterial({ name: 'WcDoorBoard', color: '#ffffff', map: WC_BOARD[who] })
       else if (name === 'WcDoorPaper') { const src = m.material as THREE.MeshToonMaterial; paper.map = src.map; paper.emissiveMap = src.map; m.material = paper }
     })
+    // (item 1830, the owner's 「只要是可以互動的物件，均有邊線」: its ink line, round the whole leaf as one board, as the staff's door's is)
+    p.add(inkBoxes(p, [[p]], 0.0026))
     return p
   }, [door, who, paper])
   const k = useRef(0)

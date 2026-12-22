@@ -1,6 +1,8 @@
-// The binchotan model from Blender (blender/binchotan.py): six sticks and six broken pieces, sharing one material (the charcoal's face, its
-// relief, and the glow map of the crazing a burning stick shows). The crate's sticks, the one in the hand, those on the fire and the pieces they
-// break into all come from it, so a stick looks the same before it's thrown and after, until the fire lights its cracks.
+// The binchotan model from Blender (blender/binchotan.py): six sticks (a long slim round, a stout one, one snapped off slantwise, one split in
+// half, a split wedge and a stub broken at both ends, item 1835) and six broken pieces, sharing one material: the charcoal's face, its relief,
+// and how it burns (in its emissive map: r how late each bit of it catches, g its seams and edges, b where its ash lies thick; coalLayer reads
+// them). The crate's sticks, the one in the hand, those on the fire and the pieces they break into all come from it, so a stick looks the same
+// before it's laid on and after, until the fire catches it.
 
 import { useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
@@ -24,7 +26,7 @@ export type BinchotanKit = {
   stickShape: (k: number) => THREE.BufferGeometry
   chunkShape: (k: number) => { g: THREE.BufferGeometry; len: number }
   ashMap: THREE.Texture | null
-  /** the charcoal's face, its relief, and the cracks' glow */
+  /** the charcoal's face, its relief, and how it burns (above) */
   face: THREE.Texture | null
   normal: THREE.Texture | null
   glow: THREE.Texture | null
@@ -88,8 +90,8 @@ const TOON_STEPS = (() => {
   t.needsUpdate = true
   return t
 })()
-/** a material of the charcoal for one stick or piece of its own (its glow and ash set by the fire): the face and its relief in flat toon
- * shading, a cartoon's charcoal; dark (no glow) until it's lit, then its cracks glow through (the emissive map) */
+/** the charcoal's material: its face and its relief in flat toon shading, a cartoon's charcoal, dark (no glow of its own: the fire's is
+ * coalLayer's, out of the emissive map) */
 export function charcoalMaterial(k: BinchotanKit) {
   return new THREE.MeshToonMaterial({
     color: '#ffffff', map: k.face, normalMap: k.normal, normalScale: new THREE.Vector2(0.6, 0.6), gradientMap: TOON_STEPS,

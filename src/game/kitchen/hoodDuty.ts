@@ -3,7 +3,9 @@
 // by his place at the fire) and switches it on; the night over and the fire out, he switches it off again, so the next opening's his to switch
 // on too (left running it would be on from the one evening to the next, on the bill all day). The player's hand goes before his: switched on
 // before him, he's nothing to do; switched off while the shop's open, it stays off till the next opening; switched by hand once the shop's
-// shut (trying something on the fire), it's theirs to switch off.
+// shut (trying something on the fire), it's theirs to switch off. The first food of the evening waits on the board till it's on (`wait`: Roasting's
+// runChef asks): opened while he was out lighting the stone lantern, the first customers had ordered ten seconds before he was back to switch the
+// hood on, and nothing kept what they'd ordered off the fire till then.
 // Pure: the owner's own (shops/grill/staff/Boss) asks it every frame what he's to do, and moves as pullPose has him.
 import { keep } from '@/game/system/hotKeep'
 
@@ -14,16 +16,24 @@ export const HOOD_EMBERS = 8
 /** shut, the fire out and he still not back at his place by then (s: at the till, out at the front, asleep already): it stops by itself, and
  * he waits for it no more before he goes up */
 export const HOOD_OFF_LAST = 120
+/** the doors open, the hood still his to switch on: what's first for the fire waits on his board for it, no longer than this (s, those he's off
+ * somewhere left out: at the stone lantern, at his rice, sweeping up, on his way up from his futon; there's nobody at the fire till he's back): held
+ * up by the player, say, the kitchen begins without it. And wherever he is, no longer than the second after the opening, so nothing that keeps him
+ * away keeps the fire empty all night */
+export const HOOD_FIRST_MOST = 30, HOOD_FIRST_LAST = 90
 /** the clock on by more than this from one frame to the next (the game's minutes): the hours skipped, on to the next day's getting ready */
 const SKIP_MIN = 20
 
 /** what's going on just now: the shop open, closing up (the last customers gone, the staff tidying); the hood's switch; the fire lit, and in
- * use (something on it, or the player at it); whether he's free (stood at his place, nothing in hand); the game's minutes from day 0 */
-export type HoodNow = { open: boolean; closing: boolean; hood: boolean; lit: boolean; used: boolean; free: boolean; minute: number }
+ * use (something on it, or the player at it); whether he's free (stood at his place, nothing in hand); the game's minutes from day 0; whether
+ * he's off somewhere (out on a job: the stone lantern before the door, his rice, the floor's; in his futon, or on any way of his own), and whether
+ * he's at the cord just now (his pull under way) */
+export type HoodNow = { open: boolean; closing: boolean; hood: boolean; lit: boolean; used: boolean; free: boolean; minute: number; out: boolean; pulling: boolean }
 /** what he keeps in mind of it: whether the shop was open at the last frame, how long since it opened or shut (s), whether the player's
- * switched it since; once shut, whether it's his to switch off, how long he's stood at his place, and whether the hours were skipped */
-export type HoodDuty = { open: boolean; t: number; hand: boolean; due: boolean; stood: number; minute: number; skipped: boolean }
-export const newHoodDuty = (): HoodDuty => ({ open: false, t: 0, hand: false, due: false, stood: 0, minute: NaN, skipped: false })
+ * switched it since; once shut, whether it's his to switch off, how long he's stood at his place, and whether the hours were skipped; open, how
+ * long the kitchen's waited for it, and whether it's still to wait (nothing put on the fire) */
+export type HoodDuty = { open: boolean; t: number; hand: boolean; due: boolean; stood: number; minute: number; skipped: boolean; waited: number; wait: boolean }
+export const newHoodDuty = (): HoodDuty => ({ open: false, t: 0, hand: false, due: false, stood: 0, minute: NaN, skipped: false, waited: 0, wait: false })
 /** his (kept through a hot update) */
 export const HOOD_DUTY = keep(import.meta.hot, 'HOOD_DUTY', newHoodDuty())
 
@@ -46,7 +56,13 @@ export function hoodJob(d: HoodDuty, n: HoodNow, dt: number): HoodJob | null {
     d.hand = false
     d.skipped = false
     d.due = !n.open && n.hood
-  } else d.t += dt
+    d.waited = 0
+  } else {
+    d.t += dt
+    if (!n.out) d.waited += dt
+  }
+  // (till he's done at the cord, not only till it clicks: something for the fire then, and his hand's off it before he's let it go)
+  d.wait = n.open && !n.closing && (n.pulling || (!n.hood && !d.hand && d.waited < HOOD_FIRST_MOST && d.t < HOOD_FIRST_LAST))
   if (n.open) return !n.hood && !n.closing && !d.hand && d.t >= HOOD_ON_AFTER ? 'on' : null
   if (!n.hood) d.due = false
   if (!d.due || n.used) return null

@@ -176,6 +176,8 @@ export function useRegisterModel() {
   for (const o of rollsOut) o.removeFromParent()
   mergeByMaterial(inside)
   mergeByMaterial(drawer, (o) => o === inside || o.name === 'RegDrawerKey')
+  // (item 1830: the two keys' own ink line, finer than the register's: a click turns them, and anything a click works has one)
+  for (const n of ['RegDrawerKey', 'RegModeKey']) inkModel(get(n), (m) => !/Key(Bow|Ring)$/.test(m.name), { width: 0.001, weld: true })
   mergeByMaterial(get('RegDrawerKey'))
   mergeByMaterial(get('RegModeKey'))
   const inner: THREE.Object3D[] = [inside]

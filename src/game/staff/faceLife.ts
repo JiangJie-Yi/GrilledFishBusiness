@@ -50,6 +50,17 @@ export function newFaceLife(seed: number, face = 'idle', t = 0): FaceLife {
   return { seed, n: 1, blinkAt: -1, nextBlink: t + span(BLINK_GAP, draw(seed, 0)), again: false, look: 0, lookUntil: 0, nextLook: t + span(GLANCE_GAP, draw(seed, 0.5)), lastLook: draw(seed, 0.25) < 0.5 ? -1 : 1, shown: face, want: face }
 }
 
+/** a face put on at once, the eyes open on it (item 1827: one that's acted out, game/staff/moodAct: the pop of it is the point, no blink over the
+ * change), the next blink and glance a while after; their own again after it comes through a blink as ever */
+export function holdFace(s: FaceLife, t: number, face: string) {
+  s.shown = s.want = face
+  s.blinkAt = -1
+  s.again = false
+  s.look = 0
+  s.nextBlink = Math.max(s.nextBlink, t + 1)
+  s.nextLook = Math.max(s.nextLook, t + 1)
+}
+
 export type FaceMoment = {
   /** the face to show (a change waits for the eyes to close) */
   face: string
