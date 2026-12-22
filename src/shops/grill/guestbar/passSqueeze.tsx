@@ -137,12 +137,12 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
     T.frame++
     if (!(step > 0)) return
     const now = performance.now()
-    // (item 1827: how close anyone is to each one sat or stood still, on their way by behind the stools or setting a dish down: what they act out keeps
-    // their head off them (scene/people/moodPose's roomBy))
+    // (item 1827: how close anyone else is to each one, on their way by behind the stools, setting a dish down, stood side by side: what they act out
+    // keeps their head off them (scene/people/moodPose's roomBy))
     for (let i = 0; i < n; i++) {
       const a = LIST[i]
       let near = CLOSE.from * CLOSE.from
-      if (a.pose.sat) for (let j = 0; j < n; j++) {
+      for (let j = 0; j < n; j++) {
         const b = LIST[j], dx = b.x - a.x, dz = b.z - a.z, q = dx * dx + dz * dz
         if (q < near && j !== i && Math.abs(b.y - a.y) <= LEVEL) near = q
       }

@@ -98,7 +98,7 @@ feature('窄的地方兩人錯身會擠過去（第 1555 項）', () => {
     })
   })
 
-  scenario('坐著的人演表情時有人從背後走過：頭不往那個人身上仰（第 1827 項）', ({ given, then, and }) => {
+  scenario('演表情的人旁邊有人貼著（背後走過、並排站著）：頭不往那個人身上仰（第 1827 項）', ({ given, then, and }) => {
     // (吧台的單位：一顆頭半徑 0.27；仰到底頭往後 0.15；有人貼著時只剩四分之一)
     const HEAD = 0.27, BACK = 0.15, LEFT = 0.25
     given('鄰座（椅子隔 0.98）不算貼近，照常演到底', () => { expect(closeOf(0.98)).toBe(0); expect(CLOSE.from).toBeLessThan(0.98) })

@@ -20,8 +20,9 @@ export const newRoom = (v = 0): Room => ({ body: v, up: v, head: v, r: v, l: v, 
 /** `dip` with something held up before them; `near` with someone sat right beside them (the till's two seats: a bun went into the next one's head) */
 export const HELD_DIP = 0.25
 export const BESIDE = 0.25
-/** `near` with anyone else right by them just now (`o` the figure's own frame): on the way by behind their stool, setting their dish down before them
- * (they're all joy just then), squeezing past them (guestbar/passSqueeze has how close); 1 with no one, and where nobody's told (the viewer) */
+/** `near` with anyone else right by them just now (`o` in their own frame): on the way by behind their stool, setting their dish down before them
+ * (they're all joy just then), stood beside them at the till, squeezing past them (guestbar/passSqueeze has how close); 1 with no one, and where
+ * nobody's told (the viewer) */
 export function roomBy(o: THREE.Object3D): number {
   const p = passPoseOf(o)
   return p ? 1 - (1 - BESIDE) * Math.min(1, Math.max(p.close, p.k)) : 1
