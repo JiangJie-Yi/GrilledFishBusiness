@@ -13,22 +13,23 @@ import { HISTORY, HOLD_C, keepChange, NEAR, PLAY, stepBack, withKey } from './mo
 import { allChanges, type Rig } from './motionRigs'
 
 const EASE_NAMES: Record<Ease, [string, string, string]> = { soft: ['柔和', 'なめらか', 'Smooth'], snap: ['俐落', 'すばやく', 'Snappy'], over: ['彈過頭', '行き過ぎる', 'Overshoot'], even: ['等速', '一定', 'Steady'], hold: ['停住', '止める', 'Hold'] }
-/** a lane's height in px: a joint that isn't moved, one that is, the one being worked on; and how much of its joint's reach a lane shows either way
- * (few go past half of it: those run along its edge) */
-const BARE = 15, LANE = 28, WIDE = 72, SHOWS = 0.55
-/** an amount's place up and down a lane `h` high, and how much of it a pixel is */
-const yOf = (reach: number, v: number, h: number) => h / 2 - Math.max(-1, Math.min(1, v / (reach * SHOWS))) * (h / 2 - 4)
-const perPx = (reach: number, h: number) => (reach * SHOWS) / (h / 2 - 4)
+/** a lane's height in px: a joint that isn't moved, one that is, the one being worked on; and how much a lane shows either way: a little over the most
+ * its own curve goes to (never less than a tenth of the joint's reach), so a small move's seen as well as a big one */
+const BARE = 15, LANE = 28, WIDE = 72
+const spanOf = (track: Track, reach: number) => Math.min(reach, Math.max(reach * 0.1, 1.3 * track.reduce((m, k) => Math.max(m, Math.abs(k.v)), 0)))
+/** an amount's place up and down a lane `h` high showing `span` either way, and how much of it a pixel is */
+const yOf = (span: number, v: number, h: number) => h / 2 - Math.max(-1, Math.min(1, v / span)) * (h / 2 - 4)
+const perPx = (span: number, h: number) => span / (h / 2 - 4)
 
 /** a joint's curve over the motion's time, with its points: double-clicked where there's none, a new one */
-const Lane = memo(function Lane({ c, track, reach, loop, picked, color, h, grab, add }: { c: Channel; track: Track; reach: number; loop: boolean; picked: number; color: string; h: number
-  grab: (c: Channel, i: number, e: React.PointerEvent, h: number) => void; add: (c: Channel, t: number) => void }) {
-  const d = track.length ? Array.from({ length: 81 }, (_, i) => `${i ? 'L' : 'M'}${(i / 80) * 100} ${yOf(reach, trackAt(track, i / 80, loop), h).toFixed(2)}`).join('') : ''
+const Lane = memo(function Lane({ c, track, span, loop, picked, color, h, grab, add }: { c: Channel; track: Track; span: number; loop: boolean; picked: number; color: string; h: number
+  grab: (c: Channel, i: number, e: React.PointerEvent, h: number, span: number) => void; add: (c: Channel, t: number) => void }) {
+  const d = track.length ? Array.from({ length: 81 }, (_, i) => `${i ? 'L' : 'M'}${(i / 80) * 100} ${yOf(span, trackAt(track, i / 80, loop), h).toFixed(2)}`).join('') : ''
   return (
     <div className="mo-lane" style={{ height: h }} onDoubleClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); add(c, (e.clientX - r.left) / r.width) }}>
       <svg viewBox={`0 0 100 ${h}`} preserveAspectRatio="none" aria-hidden="true"><path d={`M0 ${h / 2}H100`} className="mo-zero" />{d && <path d={d} style={{ stroke: color }} />}</svg>
       {track.map((k, i) => (
-        <button key={i} type="button" className={`mo-key${picked === i ? ' is-on' : ''}`} style={{ left: `${k.t * 100}%`, top: yOf(reach, k.v, h), color }} tabIndex={-1} aria-label={`${Math.round(k.t * 100)}%`} onPointerDown={(e) => grab(c, i, e, h)} />
+        <button key={i} type="button" className={`mo-key${picked === i ? ' is-on' : ''}`} style={{ left: `${k.t * 100}%`, top: yOf(span, k.v, h), color }} tabIndex={-1} aria-label={`${Math.round(k.t * 100)}%`} onPointerDown={(e) => grab(c, i, e, h, span)} />
       ))}
     </div>
   )
@@ -45,6 +46,8 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
   const [copied, setCopied] = useState(false)
   /** the joint opened up to work on: whose point was last let go of (not as it's taken hold of: the lanes would move under the pointer) */
   const [wide, setWide] = useState<Channel | null>(null)
+  /** (a lane shows as much as it did when its point was taken hold of, till it's let go of: fitted afresh as it's dragged, it'd slide away) */
+  const [held, setHeld] = useState<{ c: Channel; span: number } | null>(null)
   const lanes = useRef<HTMLDivElement>(null)
   const id = PLAY.id, m = rig.of(id), { reach } = rig
   const rows = rig.joints.flatMap((g) => g.rows)
@@ -54,11 +57,12 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
   const put = (now: Motion) => { keepChange(rig, id, rig.changed(id) ? m : null, now); again() }
   /** a track of this motion made over by `f`, its picked point still picked */
   const change = (c: Channel, f: (k: Key[]) => Key[]): Motion => ({ ...m, tracks: { ...m.tracks, [c]: tidyTrack(c, f([...(m.tracks[c] ?? [])]), reach) } })
-  const grab = (c: Channel, i: number, e: React.PointerEvent, h: number) => {
+  const grab = (c: Channel, i: number, e: React.PointerEvent, h: number, span: number) => {
     if (e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
     setPicked({ c, i })
+    setHeld({ c, span })
     const was = rig.changed(id) ? m : null, k0 = m.tracks[c]![i], rest = m.tracks[c]!.filter((_, j) => j !== i)
     const w = lanes.current!.getBoundingClientRect().width, x0 = e.clientX, y0 = e.clientY
     // (an end of a motion that isn't a round stays the end: only how much is changed)
@@ -67,7 +71,7 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
     PLAY.going = false
     PLAY.t = k0.t
     const move = (p: PointerEvent) => {
-      const t = end ? k0.t : Math.min(1, Math.max(0, k0.t + (p.clientX - x0) / w)), v = Math.max(-reach[c], Math.min(reach[c], k0.v - (p.clientY - y0) * perPx(reach[c], h)))
+      const t = end ? k0.t : Math.min(1, Math.max(0, k0.t + (p.clientX - x0) / w)), v = Math.max(-reach[c], Math.min(reach[c], k0.v - (p.clientY - y0) * perPx(span, h)))
       if (rest.some((k) => Math.abs(k.t - t) < NEAR)) return
       const track = tidyTrack(c, [...rest, { ...k0, t, v }], reach)
       now = { ...m, tracks: { ...m.tracks, [c]: track } }
@@ -80,6 +84,7 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
       window.removeEventListener('pointerup', up)
       if (now) keepChange(rig, id, was, now)
       setWide(c)
+      setHeld(null)
       again()
     }
     window.addEventListener('pointermove', move)
@@ -141,7 +146,7 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
                 {g.rows.map((r) => (
                   <div key={r.c} className={`mo-row${m.tracks[r.c]?.length ? '' : ' is-bare'}`}>
                     <button type="button" className="mo-name" aria-expanded={wide === r.c} onClick={() => setWide(wide === r.c ? null : r.c)}><FitLine min={10}>{name(r)}</FitLine></button>
-                    <Lane c={r.c} track={m.tracks[r.c] ?? NONE} reach={reach[r.c]} loop={!!m.loop} picked={picked?.c === r.c ? picked.i : -1} color={HOLD_C[g.hold]} h={wide === r.c ? WIDE : m.tracks[r.c]?.length ? LANE : BARE} grab={grab} add={add} />
+                    <Lane c={r.c} track={m.tracks[r.c] ?? NONE} span={held?.c === r.c ? held.span : spanOf(m.tracks[r.c] ?? NONE, reach[r.c])} loop={!!m.loop} picked={picked?.c === r.c ? picked.i : -1} color={HOLD_C[g.hold]} h={wide === r.c ? WIDE : m.tracks[r.c]?.length ? LANE : BARE} grab={grab} add={add} />
                   </div>
                 ))}
               </div>

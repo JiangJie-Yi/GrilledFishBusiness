@@ -406,6 +406,7 @@ function PortraitStudio({ sittings }: { sittings: readonly Sitting[] }) {
 
 /** the middle of a figure's painted face, as it's posed (its patch of the one mesh: the crew's marked on its shape, a customer's by its paint),
  * into `out`; false with none found */
+const FACE_AT = new THREE.Vector3()
 function faceMiddle(g: THREE.Object3D, out: THREE.Vector3) {
   let n = 0
   out.set(0, 0, 0)
@@ -447,15 +448,14 @@ function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: 
       const { lo, h, fx, fz } = stance(), n = PTS.length
       w.still = n === w.n && Math.abs(h - w.h) < h * 0.02 ? w.still + 1 : 0
       w.h = h; w.n = n
-      const k = STAND_H / h, turn = shot.near ? 0.2 : 0.34
+      const k = STAND_H / h, turn = shot.near ? 0 : 0.34
       // (turned about its own feet: their middle put on the axis after the turn)
       g.scale.setScalar(k)
       g.rotation.y = turn
       g.position.set(-(fx * Math.cos(turn) + fz * Math.sin(turn)) * k, -lo * k, (fx * Math.sin(turn) - fz * Math.cos(turn)) * k)
       if (w.still < 4) return
-      g.updateMatrixWorld(true)
-      const c = new THREE.Vector3()
-      if (shot.near && faceMiddle(g, c)) { cam.position.set(0, c.y + 0.1, 2.05); cam.lookAt(0, c.y + 0.03, 0) } else { cam.position.set(0, STAND_H * 0.76, 3.7); cam.lookAt(0, STAND_H * 0.72, 0) }
+      cam.position.set(0, STAND_H * 0.76, 3.7)
+      cam.lookAt(0, STAND_H * 0.72, 0)
       w.at = 'warming'
       gl.compileAsync(scene, cam).catch(() => undefined).then(() => { if (w.at === 'warming') w.at = 'ready' })
       return
@@ -466,6 +466,15 @@ function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: 
     if ((shots.length > 1 && T - w.since < SETTLE) || (who.e.group === 'boss' && T % 3.4 < 0.2)) return
     const el = gl.domElement, side = SHOT / gl.getPixelRatio()
     if (el.width < SHOT || el.height < SHOT) return
+    // (close to, square on to their face wherever they're looking just now: out along the line from the middle of them to it)
+    if (shot.near) {
+      g.updateMatrixWorld(true)
+      if (faceMiddle(g, FACE_AT)) {
+        const r = Math.hypot(FACE_AT.x, FACE_AT.z) || 1, a = Math.atan2(FACE_AT.x, FACE_AT.z) - 0.16
+        cam.position.set(Math.sin(a) * (r + 1.75), FACE_AT.y + 0.08, Math.cos(a) * (r + 1.75))
+        cam.lookAt(FACE_AT.x * 0.6, FACE_AT.y + 0.02, FACE_AT.z * 0.6)
+      }
+    }
     const view = gl.getViewport(new THREE.Vector4())
     gl.setViewport(0, 0, side, side)
     gl.setScissor(0, 0, side, side)
@@ -665,8 +674,8 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
               </button>
             ))}
             <div className="char-stage-tools">
-              <button type="button" className={spin ? 'is-on' : ''} aria-pressed={spin} onClick={() => setSpin((v) => !v)}>{tl(lang, '旋轉', '回転', 'Spin')}</button>
-              {e.group !== 'boss' && <button type="button" className={walk ? 'is-on' : ''} aria-pressed={walk} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
+              {!editing && <button type="button" className={spin ? 'is-on' : ''} aria-pressed={spin} onClick={() => setSpin((v) => !v)}>{tl(lang, '旋轉', '回転', 'Spin')}</button>}
+              {!editing && e.group !== 'boss' && <button type="button" className={walk ? 'is-on' : ''} aria-pressed={walk} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
               <button type="button" className="is-end" onClick={() => home.current?.()}>{tl(lang, '回正', '正面', 'Reset')}</button>
             </div>
           </div>

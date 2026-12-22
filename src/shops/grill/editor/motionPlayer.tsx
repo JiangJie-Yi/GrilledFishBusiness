@@ -92,7 +92,8 @@ export function PoseHolds({ root }: { root: React.RefObject<THREE.Object3D | nul
   const held = useRef(false)
   const partsOf = (g: THREE.Object3D) => {
     if (parts.current?.of === g.children[0]) return parts.current
-    const right = g.getObjectByName('handR') ?? g.getObjectByName('BossHandR'), left = g.getObjectByName('handL') ?? g.getObjectByName('BossHandL')
+    // (their own right hand's the one to their -x, whichever the figure's made calling it: motionRigs' Hold)
+    const right = g.getObjectByName('handL') ?? g.getObjectByName('BossHandL'), left = g.getObjectByName('handR') ?? g.getObjectByName('BossHandR')
     if (!right || !left) return null
     const head = g.getObjectByName('handR') ? g.getObjectByName('head') : undefined
     return (parts.current = { of: g.children[0], right, left, head, cr: drawnCentre(g, right), cl: drawnCentre(g, left), ch: head ? drawnCentre(g, head) : new THREE.Vector3() })
@@ -139,7 +140,7 @@ export function PoseHolds({ root }: { root: React.RefObject<THREE.Object3D | nul
       const d = frame.worldToLocal(P1).sub(frame.worldToLocal(P0.copy(from)))
       const to: [Channel, number][] = h === 'head' ? [['twist', at('twist') + d.x * 2.4], ['bend', at('bend') - d.y * 2.4]]
         : h === 'body' ? (guest ? [['turn', at('turn') + d.x * 2.2], ['nod', at('nod') + d.z * 1.7], ['up', at('up') + d.y * 0.6]] : [['sway', at('sway') + d.x * 1.7], ['nod', at('nod') + d.z * 1.7], ['squash', at('squash') - d.y * 1.2]])
-          : h === 'right' ? [['rx', at('rx') + out * d.x], ['ry', at('ry') + d.y], ['rz', at('rz') + d.z]] : [['lx', at('lx') + out * d.x], ['ly', at('ly') + d.y], ['lz', at('lz') + d.z]]
+          : (([x, y, z]: readonly Channel[]) => [[x, at(x) + out * d.x], [y, at(y) + d.y], [z, at(z) + d.z]] as [Channel, number][])(rig.hands[h] === 'r' ? ['rx', 'ry', 'rz'] : ['lx', 'ly', 'lz'])
       now = was0
       for (const [c, v] of to) if (Math.abs(v - at(c)) > rig.reach[c] * 0.02) now = withKey(now, c, t, v, rig.reach)
       rig.set(id, now, false)
