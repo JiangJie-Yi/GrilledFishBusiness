@@ -41,7 +41,7 @@ function crewWayOut(role: Role, at: THREE.Vector3, place: number) {
 /**
  * The head chef's round with the orders (game/chefFlow): what's being fetched (their pieces' keys), from where, and how far it's got; the
  * chef's CrewWalk walks it (and notes where his hands are, for what he carries), Roasting starts each trip and takes what he brings back
- * onto the board. `seenAt`: when a chef last walked it (with nobody drawn to, orders come out onto the board as they used to).
+ * onto the board. `seenAt`: when a chef last walked it, by bar.ts's SEEN (with nobody drawn to, orders come out onto the board as they used to).
  */
 export const CHEF_TRIP = {
   /** when he last pushed a skewer through what's on the board (his hand drawn pushing it in, for the 0.6 s the rod takes to go in) */

@@ -14,6 +14,7 @@ import type { Lang } from '@/data/i18n'
 import { TV_STAFF, type TvTalk } from '@/data/tvLines'
 import { sayFresh } from '@/game/guests/talkPick'
 import { DOZE_SEEN, NUDGES } from '@/game/staff/dozeNudge'
+import { SMALL } from '@/game/staff/moodCues'
 import { keep } from '@/game/system/hotKeep'
 import { forecastFor, forecastOf, tvShowAt } from '@/game/world/doorTv'
 import { CREW_ROLES, DOOR_TV, moodFor, STAFF_GAZE, STAFF_IDLE, STAFF_TALK, type StaffGaze } from '@/game/world/shopState'
@@ -72,7 +73,7 @@ export function tvIdle(t: number, lang: Lang) {
       // (something come of the game while they watched)
       if (x.seq !== TV_SCORE.seq) {
         const good = TV_SCORE.what === 'run' || TV_SCORE.what === 'won'
-        moodFor(id, good ? 'happy' : 'surprised', good ? 2400 : 1500)
+        moodFor(id, good ? 'happy' : 'surprised', good ? 2400 : 1500, { size: SMALL })
         if (t >= S.word && say(id, good ? 'run' : 'rival', lang)) S.word = t + WORD_GAP / 2
       } else if (was && t >= S.word && Math.random() < WORD_ODDS && say(id, talkOf(show, forecastOf(forecastFor(c.day, c.minute).day).sky), lang)) S.word = t + WORD_GAP
     } else if (was) letGo(id, x)

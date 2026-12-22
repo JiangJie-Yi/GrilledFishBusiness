@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { DORM_LIFE, bathAfterWork } from '@/shops/grill/bar'
+import { DORM_LIFE, SEEN, bathAfterWork } from '@/shops/grill/bar'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -19,7 +19,7 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { fromTray, takeRice } from '@/game/kitchen/rice'
 import type { Role } from '@/data/staff'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
-import { TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
+import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { CHAIR_ON, chairHop, chairOffYaw, chairOn, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
 import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, QUIET_TILL, STOOL_HANDS, stoolBusy, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
@@ -362,7 +362,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
    * place; whether he's away (what's on the fire, and off it, is the owner's: Boss.tsx) */
   const walkTrip = (o: THREE.Group, dt: number) => {
     const T = CHEF_TRIP
-    T.seenAt = performance.now()
+    T.seenAt = SEEN.ms
     FETCHER.id = id
     FETCHER.busy = T.phase !== 'idle'
     // (at the board with nothing to fetch or prepare, and not out plating either: for how he tires (data/staff's activityOf))
@@ -679,7 +679,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if (asking.current && (!by || by.d < pathLength(way.slice(0, 2)) + BY_GAP)) COUNTER_BY.askedAt = performance.now()
     // (item 1393: the second cook changing over with the shop open, one on his way out, the next on his way in: the orders wait in their stores
     // for him (they came out onto the board by themselves with no one there to fetch them))
-    if (fetcher && SHOP.open && !SHOP.leaving && (off || !arrived.current)) { CHEF_TRIP.seenAt = performance.now(); FETCHER.id = id }
+    if (fetcher && SHOP.open && !SHOP.leaving && (off || !arrived.current)) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id }
     if (!SHOP.leaving && !(off && offNow())) {
       gone.current = 0
       stayFrom.current = null
@@ -710,7 +710,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
         }
       }
       // (off plating or at the fire's charcoal, with no third cook to: the orders wait in their stores for him, not out onto the board by themselves)
-      if (fetcher && !o.visible) { CHEF_TRIP.seenAt = performance.now(); FETCHER.id = id; FETCHER.busy = CHEF_TRIP.phase !== 'idle' }
+      if (fetcher && !o.visible) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id; FETCHER.busy = CHEF_TRIP.phase !== 'idle' }
       if (fetcher && o.visible && walkTrip(o, tick(dt))) return
       // (item 1117: the other cooks in before the shop opens busy at the counter before them, getting ready (the board work's own motion), a
       // pause now and then; put by as it opens, the shop's own work theirs then)
@@ -842,6 +842,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
             // each 28 cm in a frame, tests/e2e/_tray1382.mjs)
             if (chair) atTill(o, true, prepHands, tick(dt)); else atStool(o, true, tick(dt))
             o.userData.tight = chair && drawerNear()
+            // (item 1827: and whether the other seat's sat in: what they act out keeps their head off the next one's)
+            o.userData.beside = chair ? stoolIn() : cashierIn()
           }
           return
         }

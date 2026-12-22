@@ -1,4 +1,5 @@
 import { paceBoost, paceOf, SLACK_AFTER, TIRED_AT, type Role, type SkillId } from '@/data/staff'
+import type { ActMood } from '@/data/moodActs'
 import { keep } from '@/game/system/hotKeep'
 import { urgePace } from '@/game/staff/urge'
 import { dozePace } from '@/game/staff/doze'
@@ -200,8 +201,10 @@ export const HEARING = keep(import.meta.hot, 'HEARING', new Map<string, number>(
 export const CREW_ROLES = keep(import.meta.hot, 'CREW_ROLES', new Map<string, Role>())
 /** a face one of the staff makes for a while (item 368): shy at a word of praise, glad of a raise or the staff meal, cross at a cut or a
  * curt word with a colleague (App, crewTalk set it; StaffFigure shows it over what their work says, till `until`, performance.now()) */
-export const CREW_MOOD = keep(import.meta.hot, 'CREW_MOOD', new Map<string, { face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised'; until: number }>())
-export const moodFor = (id: string, face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised', ms = 3000) => { CREW_MOOD.set(id, { face, until: performance.now() + ms }) }
+export const CREW_MOOD = keep(import.meta.hot, 'CREW_MOOD', new Map<string, { face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised'; until: number; act?: ActMood | null; size?: number }>())
+/** (item 1827: acted out too, game/staff/moodCues: as the face goes, or as `as` says: another feeling than the face's (praised, shy of face, they jump
+ * for joy; a cut, sore of face, they're in tears), or smaller, `size` 0 their face alone) */
+export const moodFor = (id: string, face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised', ms = 3000, as?: { act?: ActMood | null; size?: number }) => { CREW_MOOD.set(id, { face, until: performance.now() + ms, ...as }) }
 /** when a customer last complained of the wait (performance.now(), shops/grill/bar's gripe): the owner and the staff look alarmed a moment
  * (the owner's: Overcooked's panic as the orders pile up); and where (the world's x, z: their seat; NaN not known): only those near it hear
  * it (item 1118, game/staff/crewMood's heardAt) */

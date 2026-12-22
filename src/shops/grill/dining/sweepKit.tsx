@@ -45,7 +45,7 @@ export function SweepKit({ zw }: { zw: number }) {
   /** the lever's pivot on the wringer's side (the bucket's frame turned round: its +x the room's -x) */
   const pivot = useMemo(() => bucketAt.clone().add(new THREE.Vector3(-0.085, 0.2, 0.065).multiplyScalar(TOOL_K * k)), [bucketAt, k])
   // (the places in the kit's own frame: each set's pan's pole and broom's handle where they're held, the can's mouth where the pan's held
-  // tipped over it, where to stand, and a point straight before that toward the wall; the mop's)
+  // tipped over it, where to stand, and a point straight before that toward the wall; the mop's, turned to its bucket (item 1820))
   const local = useMemo(() => {
     const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
     const pole = PAN_HOLD.clone().applyQuaternion(turn).multiplyScalar(k), cane = BROOM_ON_PAN.clone().setY(BROOM_HOLD).applyQuaternion(turn).multiplyScalar(k)
@@ -61,7 +61,7 @@ export function SweepKit({ zw }: { zw: number }) {
       head: mopFoot.clone(),
       lever: [grip(0), grip(1)],
       mopStand: new THREE.Vector3(KIT.mopSpot.x, 0, zw - KIT.mopSpot.back),
-      mopAhead: new THREE.Vector3(KIT.mopSpot.x, 0, zw),
+      mopAhead: mopFoot.clone().setY(0),
     }
   }, [setAt, k, can, zw, mopFoot, pivot])
   const seen = useRef<number[]>([])

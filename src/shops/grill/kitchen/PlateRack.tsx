@@ -14,7 +14,7 @@ import { LOW_FULL, RACK_FULL } from '@/game/service/plates'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { wareGeometry } from './ware'
-import { inkTogether } from '@/scene/render/inkHull'
+import { inkBoxes, inkTogether } from '@/scene/render/inkHull'
 import { mergeByMaterial, StaticBatch } from '@/scene/render/StaticBatch'
 import { roundGlaze } from './wareGlazes'
 /** how many of the round plates' designs the racks show: each is one instanced mesh, so five, as the racks had (item 278: all eight of the
@@ -51,7 +51,17 @@ function useCabinet() {
       m.castShadow = true
       m.receiveShadow = true
     })
-    const take = (n: string) => { const o = root.getObjectByName(n)!; o.removeFromParent(); mergeByMaterial(o); return o }
+    // (item 1830, the owner's 「只要是可以互動的物件，均有邊線」: each with its ink line: round a door's frame as one board, round a drawer's front and
+    // round its tray behind it; shut, the room's own merge draws them, with its other lines)
+    const take = (n: string) => {
+      const o = root.getObjectByName(n)!
+      o.removeFromParent()
+      const its = (re: RegExp) => o.children.filter((c) => re.test(c.name))
+      const line = inkBoxes(o, [its(/^Cab(Door(Stile|Rail)|Drawer\d)/), its(/^CabDrawer(Side|Back|Floor)/)], 0.0022)
+      mergeByMaterial(o)
+      o.add(line)
+      return o
+    }
     return { root, doors: [take('CabDoorSet0'), take('CabDoorSet1')], drawers: [take('CabDrawerSet0'), take('CabDrawerSet1')] }
   }, [gltf])
 }

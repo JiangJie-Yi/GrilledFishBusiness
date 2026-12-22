@@ -25,7 +25,7 @@
 //   keep taking orders (their riders out in raincoats).
 // - (Item 1821, the owner's 「下雨細節得做到，可以用0-100%來量化。」) A rain day's rain comes in spells (spellsOf): three to six of them through its
 //   evening, light and heavy by turns, each its own strength from 10 to 100 %, ten to thirty minutes going from one to the next, and now and then
-//   a pause of twenty minutes to an hour between two. It rained the evening through at one strength before (45 to 87 %, a day's own), never a
+//   a pause of twenty minutes to an hour between two. It rained the evening through at one strength before (44 to 80 %, a day's own), never a
 //   drizzle and never a break. All that's to do with the rain goes by this one number (game/world/rainLook has what's drawn and heard by it);
 //   it's told on the page (rainPercent, rainWord: ui/hud/GameClock). Its trade over the evening's the same as before, its customers only
 //   quicker to come in a lull and slower in a downpour (showerGap).

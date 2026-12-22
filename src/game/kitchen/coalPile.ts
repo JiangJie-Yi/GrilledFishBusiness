@@ -1,7 +1,7 @@
 // How sticks of charcoal lie on the fire bed: each rests on the salt, or across whatever sticks lie
-// beneath it, tipped to rest on the two sides it touches, laid across them rather than along them, as a pile is built; the bed laid in
-// cribs (井桁) with air under them (bedStick, item 1544). Pure numbers (in the pit's own frame, plan x / z and height y) so the pile can be
-// worked out and tested apart from the drawing.
+// beneath it, tipped to rest on the two sides it touches, laid across them rather than along them, as a pile is built; the bed a heap of
+// them leant together, high in the middle, as a robatayaki's is (bedStick, item 1835). Pure numbers (in the pit's own frame, plan x / z and
+// height y) so the pile can be worked out and tested apart from the drawing.
 
 import { CHARCOAL_BOOST, STICKS_PER_PORTION } from '@/game/money/economy'
 
@@ -16,18 +16,20 @@ export const STICK_R = 0.032
  * its mound narrower, drawn flatter and set up higher (hearth's SALT_BOOST, SALT_UP): as high as before under the net's trivet's feet
  * (0.190 at 0.4 out, 0.188 it was), its slope under 13° out to 0.5; measured again, tests/e2e/_salt1090, within 1.1 mm out to 0.6:
  * 0.212, 1.15, 0.85 it was) */
-const SALT_TOP = 0.2225, SALT_REACH = 0.92, SALT_FULL = 0.75
+export const SALT_TOP = 0.2225, SALT_REACH = 0.92, SALT_FULL = 0.75
 
+/** the salt's height by how far out (its square, of SALT_REACH's), a thousand steps: laying a stick asks for it some thousands of times */
+const SALT_AT = Array.from({ length: 1026 }, (_, i) => SALT_TOP * Math.max(0, 1 - i / 1024) ** SALT_FULL)
 /** the height of the bed's surface at a place in plan */
 export function surfaceY(x: number, z: number, lift = 0) {
-  const r = Math.hypot(x, z)
-  return lift + SALT_TOP * Math.max(0, 1 - (r / SALT_REACH) ** 2) ** SALT_FULL
+  const u = Math.min(1024, ((x * x + z * z) * 1024) / (SALT_REACH * SALT_REACH)), i = Math.floor(u)
+  return lift + SALT_AT[i] + (SALT_AT[i + 1] - SALT_AT[i]) * (u - i)
 }
 
 /** how far a point is from a stick's axis in plan, and how far along the axis (from its middle) the nearest part is */
 function near(px: number, pz: number, o: Lay) {
   const dx = Math.cos(o.yaw), dz = Math.sin(o.yaw)
-  const u = Math.max(-STICK_HALF, Math.min(STICK_HALF, (px - o.x) * dx + (pz - o.z) * dz))
+  const h = o.half ?? STICK_HALF, u = Math.max(-h, Math.min(h, (px - o.x) * dx + (pz - o.z) * dz))
   return { d: Math.hypot(px - (o.x + dx * u), pz - (o.z + dz * u)), u }
 }
 
@@ -148,9 +150,31 @@ export const COAL_MAX = 42
 /**
  * How many of the sticks on the bed burn as the fire's level is (item 199, the owner's: 「庫存的東西沒對上」: the fire's gauge at 94% over a
  * bed burnt to grey ash: each stick went to ash on its own five minutes, the gauge took ninety to fall): a handful's sticks for each
- * handful the level holds (a full fire about 36); the newest that many kept burning, the rest going to ash as ever.
+ * handful the level holds (a full fire about 36): that many kept burning, the rest going to ash as ever (which: keepBurning).
  */
 export const glowingFor = (fire: number) => Math.max(0, Math.round(fire * STICKS_PER_PORTION / CHARCOAL_BOOST))
+/** a stick on the bed as it burns: how long it has (s), how long it'd last against the others (lastsFor), and whether it's kept burning */
+export type Burning = { age: number; lasts?: number; held?: boolean }
+/** whether `a` goes to ash before `b`: one on its way there already (past `at`, how far they burn while they're kept: s), the furthest gone
+ * first; then of those burnt as far as that the one that lasts the least; then the oldest */
+const goesBefore = (a: Burning, b: Burning, at: number) => {
+  if (a.age > at || b.age > at || a.age < at || b.age < at) return a.age > b.age
+  return (a.lasts ?? Infinity) < (b.lasts ?? Infinity)
+}
+/**
+ * `keep` of the sticks on the bed (`on`, the oldest first) kept burning, the rest let go to ash (their `held` set). Item 1835: which, by how
+ * long each lasts. The oldest had gone first: the heap's own footing, then the ones leant on it, so late in the evening its middle sank and
+ * left its ring standing; the stubs and the ones out at its foot go first now, as they do in a real one, and it draws in from outside.
+ */
+export function keepBurning(on: Burning[], keep: number, at: number) {
+  for (const c of on) c.held = keep > 0
+  if (keep <= 0) return
+  for (let go = on.length - keep; go > 0; go--) {
+    let next: Burning | null = null
+    for (const c of on) if (c.held && (!next || goesBefore(c, next, at))) next = c
+    next!.held = false
+  }
+}
 export const COAL_PER_ADD = { min: 6, max: 7 }
 
 /** a broken-off piece of a stick that has burnt through: about this round (it's thinner than the stick it came from) */
@@ -163,27 +187,29 @@ export type Chunk = { x: number; z: number; y: number; yaw: number; len: number 
 function supportAt(x: number, z: number, r: number, below: Lay[], lift: number) {
   let y = surfaceY(x, z, lift) + r
   for (const o of below) {
-    const { d, u } = near(x, z, o)
-    if (d < STICK_R + r) y = Math.max(y, o.y + o.slope * u + Math.sqrt(Math.max(0, (STICK_R + r) ** 2 - d * d)))
+    const { d, u } = near(x, z, o), R = (o.r ?? STICK_R) + r
+    if (d < R) y = Math.max(y, o.y + o.slope * u + Math.sqrt(Math.max(0, R * R - d * d)))
   }
   return y
 }
 
 /**
- * A stick burnt through gives way: it breaks into three to five pieces along its length (uneven ones), each falling straight down from where
- * it was onto what's under it there (the bed, or a stick beneath), a little askew. None rises above where it broke from, none floats.
+ * A stick burnt through gives way: it breaks along its length into three to five pieces (uneven ones; a stub two or three), each falling
+ * straight down from where it was onto what's under it there (the bed, or a stick beneath), a little askew. None rises above where it broke
+ * from, none floats.
  */
 export function crumble(l: Lay, below: Lay[], rnd: () => number = Math.random, lift = 0): Chunk[] {
-  const n = 3 + Math.floor(rnd() * 3), half = l.half ?? STICK_HALF
+  const half = l.half ?? STICK_HALF, n = Math.max(2, Math.min(5, Math.round(half / 0.05) + Math.floor(rnd() * 3)))
   // (where it breaks: n uneven lengths along it)
   const cuts = Array.from({ length: n }, () => 0.6 + rnd() * 0.8)
   const total = cuts.reduce((a, b) => a + b, 0)
-  const dx = Math.cos(l.yaw), dz = Math.sin(l.yaw)
+  const dx = Math.cos(l.yaw), dz = Math.sin(l.yaw), flat = 1 / Math.sqrt(1 + l.slope * l.slope)
   const out: Chunk[] = []
   let t = -half
   for (const c of cuts) {
     const len = (2 * half * c) / total
-    const u = t + len / 2
+    // (how far along it in plan: one that leant falls in under where it leant)
+    const u = (t + len / 2) * flat
     t += len
     // (each piece drops where it was, nudged a little sideways as it goes)
     const side = (rnd() - 0.5) * 0.03
@@ -193,6 +219,59 @@ export function crumble(l: Lay, below: Lay[], rnd: () => number = Math.random, l
     out.push({ x, z, y, yaw: l.yaw + (rnd() - 0.5) * 0.9, len: len * 0.92 })
   }
   return out
+}
+
+/** a broken piece as something lying in the bed: its own round (CHUNK_R), and at least as long as it's thick */
+export const pieceOf = (x: number, z: number, y: number, yaw: number, len: number): Lay => ({ x, z, y, yaw, slope: 0, half: Math.max(len / 2, CHUNK_R + 0.002), r: CHUNK_R })
+/**
+ * Where a broken piece comes to rest among what lies in the bed: straight down onto what's under it, if it stays there; else (on the round of one
+ * stick alone, or the heap's come down where it was) out and on down the side of the heap, as long as there's lower close by, till it's in a gap
+ * or out at the heap's foot, where a real one's broken bits lie. One already lying well stays as it is.
+ */
+export function pieceRest(p: Lay, others: Lay[], lift = 0, turn = 0): Lay {
+  const half = p.half ?? STICK_HALF, r = p.r ?? STICK_R
+  const by = others.filter((o) => Math.hypot(o.x - p.x, o.z - p.z) < 0.34 + (o.half ?? STICK_HALF)), rods = by.map((o) => rodOf(o, lift))
+  const lying = (x: number, z: number, yaw: number, on: Lay[]): Lay => { const rest = lieAt(x, z, yaw, half, r, on, lift); return { ...p, x, z, yaw, y: rest.y, slope: rest.slope } }
+  // (how far out toward the skewers' ring)
+  const c = Math.cos(turn), s = Math.sin(turn), out = (x: number, z: number) => ((Math.abs(c * x + s * z) / RING.along) ** 4 + (Math.abs(c * z - s * x) / RING.across) ** 4) ** 0.25
+  // (on the salt, or wedged between two of what's there, no higher than the heap: on the round of one alone, it'd roll off)
+  const stays = (l: Lay) => l.y - lift < surfaceY(l.x, l.z) + r + 0.003 || (topOf(l) < NET_Y + lift - NET_ROOM && holdsOf(l, by, lift).length > 1 && staysPut(l, by))
+  const down = lying(p.x, p.z, p.yaw, by.filter((_, i) => topOver(rods[i], p.x, p.z, r + rods[i].r) <= p.y - lift + 0.01))
+  // (lying there already, nothing under it or over it changed: left as it is)
+  const same = Math.abs(down.y - p.y) < 5e-4 && Math.abs(down.slope - p.slope) < 5e-3
+  if (by.every((o) => gapBetween(down, o) > -0.002) && (same || (stays(down) && out(down.x, down.z) < 0.9 && trivetGap(down, lift) > 0))) return down
+  // (the top of what's there, wherever it goes)
+  const high = (x: number, z: number) => { let y = surfaceY(x, z) + r; for (const o of rods) y = Math.max(y, topOver(o, x, z, r + o.r)); return y }
+  let x = p.x, z = p.z, y = high(x, z)
+  for (let i = 0; i < 20 && y > surfaceY(x, z) + r + 0.001; i++) {
+    let bx = x, bz = z, low = y
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4, nx = x + Math.cos(a) * 0.022, nz = z + Math.sin(a) * 0.022, h = high(nx, nz)
+      if (h < low - 1e-4) { low = h; bx = nx; bz = nz }
+    }
+    if (low === y) break
+    x = bx; z = bz; y = low
+  }
+  // (and about there, the way it lies lowest and flattest and stays: short of the skewers' ring, clear of the trivet)
+  let best = down, least = Infinity
+  for (let i = 0; i < 81 && least > 0.002 + 0.2 * 0.02 * Math.ceil(i / 8); i++) {
+    const d = 0.02 * Math.ceil(i / 8), a = (i * Math.PI) / 4 + d * 20, nx = x + Math.cos(a) * d, nz = z + Math.sin(a) * d
+    const far = 0.2 * d + 2 * Math.max(0, out(nx, nz) - 0.88)
+    if (far + Math.max(0, high(nx, nz) - surfaceY(nx, nz) - r) >= least) continue
+    for (const t of [0, 1.2]) {
+      const it = lying(nx, nz, p.yaw + t, by), bad = it.y - lift - surfaceY(nx, nz) - r + 0.04 * Math.abs(it.slope) + far
+      if (bad >= least || trivetGap(it, lift) < 0.002) continue
+      const all = stays(it) ? bad : bad + 0.06
+      if (all < least) { least = all; best = it }
+    }
+  }
+  return best
+}
+/** the broken pieces as they come to rest, one after another, among the sticks as they lie (settleBed's) */
+export function settlePieces(pieces: Lay[], bed: Lay[], lift = 0, turn = 0): Lay[] {
+  const lain = bed.slice()
+  for (const p of pieces) lain.push(pieceRest(p, lain, lift, turn))
+  return lain.slice(bed.length)
 }
 
 /**
@@ -205,13 +284,15 @@ export function throwForce(speed: number, stillFor: number) {
 }
 
 /**
- * The bed the charcoal's laid in (item 1544, the owner's 「木炭一直是平放，很不合邏輯」: item 211's bed (the owner's 202 A) had every
- * stick flat on the salt side by side, no air under any of it, and a real fire laid so wouldn't draw). Laid as binchotan's laid to burn: in
- * cribs (井桁), sticks on the salt a few fingers apart and as many across on top of them, so the air comes in under the top ones and up
- * between the bottom ones. The middle a well, two under and two across a hand apart (the 井 under the net, the first four laid); eight cells
- * round it of three and three, their tops running the other way (laid by hand, a little askew, not a grating). Two layers, never a third:
- * the top under the net by a hand (0.34 at the middle, the net 0.46). The trivet's legs and feet stand in the gaps (a place they'd be in is
- * left empty), and none reaches further toward the skewers' ring than the old bed did.
+ * The bed the charcoal's laid in (item 1835, the owner's 「之前做的都方方正正的。請比照日式燒烤店真正的排法」): item 211's lay flat side by
+ * side, item 1544's in cribs square to the frame, sticks all of a size on a grating. Laid as the real ones are (docs/DETAILS.md 「備長炭的
+ * 排法」: うり坊's 原始焼き in Kumamoto, 新宿's 火鉢, the robata stalls, the 囲炉裏's books): a few stout sticks flat on the salt for a
+ * footing, the rest leant in on them from all round, their heads together in the middle and their feet out on the salt, some across
+ * between; long and short, stout and slim; the heap high in the middle and low round it, as high as the net leaves, more of it on one side
+ * (強火) than the other; air in between, where the fire shows. Not a grid, and not thrown down either (item 270's random places and
+ * nudges had sticks in each other and standing too steep): each place is looked for, the stick set down in it as it would come to rest, and
+ * kept only if it's held either side of its middle, wouldn't roll off, is into nothing, under the net and clear of the trivet and the ring of
+ * skewers (liesWell). The next stick fills what the heap lacks of its shape most, so a load, a fire burning down and one fed all keep it.
  */
 /** where the trivet's three feet stand in the bed (plan x, z: blender/grilledfish.py's FOOT_R, its legs at 90, 210 and 330 degrees, the model's
  * y the plan's -z) */
@@ -219,8 +300,6 @@ export const FEET: [number, number][] = [0, 1, 2].map((k) => {
   const a = Math.PI / 2 + (k * 2 * Math.PI) / 3
   return [Math.cos(a) * 0.4, -Math.sin(a) * 0.4] as [number, number]
 })
-/** how many layers deep the bed is: the cribs' sticks on the salt, and those across them */
-export const MAX_BED_LAYERS = 2
 /** where the net's wires lie over the pit (blender/grilledfish.py's NET_Z, the wires' card 2 mm under it) */
 export const NET_Y = 0.458
 
@@ -250,7 +329,7 @@ function rodNear(p: Rod, q: Rod) {
     }
   }
   const dx = wx + ux * s - vx * t, dy = wy + uy * s - vy * t, dz = wz + uz * s - vz * t
-  return { d: Math.sqrt(dx * dx + dy * dy + dz * dz), s, dy }
+  return { d: Math.sqrt(dx * dx + dy * dy + dz * dz), s, dx, dy, dz }
 }
 /** how far apart two sticks are, round to round (less than 0: one's into the other) */
 export function gapBetween(a: Lay, b: Lay) {
@@ -304,8 +383,7 @@ const MAX_SIN = Math.sin((40 * Math.PI) / 180)
 /** how many places along a stick are checked */
 const ALONG = 25
 /** how far off a stick's middle the round stick it lies across can be and still hold it, the two crossed (a plank on a log: it rocks a
- * little and the log's round rolls back under it); further off, it goes down at that end. As far as a stick laid by hand is off its place
- * (JIT), the one under it too, and turned (JIT_YAW) */
+ * little and the log's round rolls back under it); further off, it goes down at that end */
 export const OVER = 0.02
 
 /** the top of a rod grown by rho over the plan point (qx, qz): the highest a ball that round can be there touching it (-Infinity: none can) */
@@ -456,144 +534,361 @@ export function sunkOf(l: Lay, lift = 0) {
   return d
 }
 
-/** a stick out of the crate: half its length and its radius (0.28..0.32 long, 6.0..6.8 cm across): none longer than the bed's cells take
- * end to end (item 1544; they were thrown from 0.28 to 0.40 long, and lay over the next ones in the drawing) */
-export const crateStick = (rnd: () => number = Math.random) => ({ half: 0.14 + rnd() * 0.02, r: 0.03 + rnd() * 0.004 })
-
-/** the bed's cells (in the hearth's frame: `u` along it, `v` across it toward the cook): each one's middle, how many sticks it has on the salt
- * and across them, how far apart, and the way its top runs (`top`: along u, or across). The middle one first, then either side of it along
- * the hearth, the far side, the near one, the corners */
-const CELL = 0.345
-const CELLS: { u: number; v: number; under: number; over: number; apart: number; top: 'u' | 'v' }[] = [
-  { u: 0, v: 0, under: 2, over: 2, apart: 0.17, top: 'u' },
-  ...[[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ u: a * CELL, v: b * CELL, under: 3, over: 3, apart: 0.11, top: 'v' as const })),
-]
-/** a number in 0..1 from a cell and what it's for, the same each time */
-const cellHash = (k: number, n: number) => { const s = Math.sin(k * 127.1 + n * 311.7) * 43758.5453; return s - Math.floor(s) }
-/** how far a stick's laid off its place, and off its way, at the most (by hand: item 270, 「木炭擺這麼整齊??!!」) */
-const JIT = 0.008, JIT_YAW = 0.07
-/** how far under the net a stick's top stays at the least, and off the trivet */
+/** how far under the net a stick's top stays at the least, and off the trivet (it breathes in the fire, and the net has fat to drip) */
 const NET_ROOM = 0.07, TRIVET_ROOM = 0.008
 /** how far toward the skewers' ring (hearth's RING_FOOT: a superellipse square to the frame, 0.68 along it, 0.59 across) a stick's end may
- * reach: no further than the old flat bed's did (0.97 of the way) */
+ * reach (0.96 of the way: as far as the bed before it did) */
 const RING = { along: 0.68, across: 0.59, most: 0.96 }
 
-type Place = { slot: number; x: number; z: number; yaw: number }
-/**
- * The bed's places, in the pit's frame (`turn`: the way the hearth's frame runs): each cell's sticks on the salt, then those across them,
- * each cell turned a little its own way. `slot` the order they're settled in (all the bottom layer, then the top); `fill` the order they're
- * laid in (cell by cell from the middle out, the bottom of each first). Only those a stick laid there would lie in well (held, clear of the
- * net's trivet, inside the skewers' ring): the trivet's legs and feet take a few. The same however high the bed's lifted (the salt, the net
- * and its trivet all with it), so worked out at 0, once for each way it's turned.
- */
-const plans = new Map<number, { fill: Place[]; all: Place[] }>()
-function bedPlan(turn: number) {
-  let plan = plans.get(turn)
-  if (plan) return plan
-  const cand: (Place & { tier: number; cell: number; i: number })[] = []
-  CELLS.forEach((k, cell) => {
-    const ct = (cellHash(cell, 1) - 0.5) * 0.08, cc = Math.cos(turn + ct), cs = Math.sin(turn + ct)
-    const mid = { x: Math.cos(turn) * k.u - Math.sin(turn) * k.v, z: Math.sin(turn) * k.u + Math.cos(turn) * k.v }
-    // (in the cell's own terms: `a` along its top layer, `b` across it)
-    const put = (a: number, b: number, top: boolean, tier: number) => {
-      const [au, av] = k.top === 'u' ? [a, b] : [b, a]
-      cand.push({ slot: 0, x: mid.x + cc * au - cs * av, z: mid.z + cs * au + cc * av, yaw: turn + ct + (k.top === 'u' ? 0 : Math.PI / 2) + (top ? 0 : Math.PI / 2), tier, cell, i: cand.length })
-    }
-    for (let j = 0; j < k.under; j++) put((j - (k.under - 1) / 2) * k.apart, 0, false, 0)
-    for (let j = 0; j < k.over; j++) put(0, (j - (k.over - 1) / 2) * k.apart, true, 1)
-  })
-  cand.sort((p, q) => p.tier - q.tier || p.cell - q.cell || p.i - q.i)
-  cand.forEach((p, i) => { p.slot = i })
-  // (each kept if a stick laid there, on all those kept before it, lies in well)
-  const kept: Lay[] = [], all: Place[] = []
-  for (const p of cand) {
-    const rest = lieAt(p.x, p.z, p.yaw, STICK_HALF, STICK_R, kept)
-    const me: Lay = { x: p.x, z: p.z, yaw: p.yaw, y: rest.y, slope: rest.slope, slot: p.slot }
-    if (!liesWell(me, kept, 0, turn)) continue
-    kept.push(me)
-    all.push(p)
-  }
-  const meta = new Map(cand.map((p) => [p.slot, p]))
-  const fill = all.slice().sort((p, q) => meta.get(p.slot)!.cell - meta.get(q.slot)!.cell || meta.get(p.slot)!.tier - meta.get(q.slot)!.tier || p.slot - q.slot)
-  plan = { fill, all }
-  plans.set(turn, plan)
-  return plan
+/** what comes out of the crate, by how often: broken-off stubs, long slim ones, stout ones and the common run; half its length and its radius
+ * (from, to), and which of the six models it's drawn as (blender/binchotan.py: 0 a long round, 1 a stout round, 2 a round snapped slantwise,
+ * 3 a round split in half, 4 a split wedge, 5 a broken stub) */
+const CRATE: { often: number; half: [number, number]; r: [number, number]; shapes: number[] }[] = [
+  { often: 0.28, half: [0.06, 0.09], r: [0.025, 0.034], shapes: [5, 5, 3, 4] },
+  { often: 0.22, half: [0.145, 0.168], r: [0.024, 0.028], shapes: [0, 0, 4] },
+  { often: 0.14, half: [0.115, 0.14], r: [0.035, 0.039], shapes: [1, 1, 3] },
+  { often: 0.36, half: [0.1, 0.14], r: [0.027, 0.033], shapes: [2, 0, 3, 2] },
+]
+/** the first sticks on an empty bed, laid flat for the rest to lean on: how many, and which of CRATE's they are (the stout ones) */
+const FOOTING = 3, STOUT = 2
+/** a stick out of the crate, `nth` onto the bed: half its length, its radius and its model, no two quite alike */
+export const crateStick = (rnd: () => number = Math.random, nth = FOOTING) => {
+  let k = nth < FOOTING ? STOUT : 0
+  if (nth >= FOOTING) for (let u = rnd(); k < CRATE.length - 1 && u >= CRATE[k].often; k++) u -= CRATE[k].often
+  const { half, r, shapes } = CRATE[k]
+  return { half: half[0] + rnd() * (half[1] - half[0]), r: r[0] + rnd() * (r[1] - r[0]), shape: shapes[Math.floor(rnd() * shapes.length)] }
 }
 
-/** whether a stick lies in the bed well: held either side of its middle (a new one never laid across just one), its top a hand under the
- * net, clear of the trivet (and still clear come down onto the salt, those under it burnt away), not over its feet, its ends inside the
- * skewers' ring */
-function liesWell(l: Lay, others: Lay[], lift: number, turn: number) {
-  if (topOf(l) > NET_Y + lift - NET_ROOM || trivetGap(l, lift) < TRIVET_ROOM) return false
-  const half = l.half ?? STICK_HALF, r = l.r ?? STICK_R, dx = Math.cos(l.yaw), dz = Math.sin(l.yaw)
-  const down = lieAt(l.x, l.z, l.yaw, half, r, [], lift)
-  if (trivetGap({ ...l, y: down.y, slope: down.slope }, lift) < TRIVET_ROOM) return false
-  for (const [fx, fz] of FEET) {
-    const u = Math.max(-half, Math.min(half, (fx - l.x) * dx + (fz - l.z) * dz))
-    if (Math.hypot(fx - l.x - dx * u, fz - l.z - dz * u) < r + FOOT_ROUND) return false
+/** a way of laying the fire, in the hearth's frame (u along it, v across it, toward the cook) */
+type Way = {
+  /** where the heap's top is, and how far either side of that it runs along the hearth as a ridge (0: a point) */
+  top: [number, number]; ridge: number
+  /** which way its strong side is (強火, the most charcoal), and how much further it runs out there than on its weak side */
+  strong: number; lop: number
+  /** how far off straight at the top a stick leant on it may point (radians), and how many of the ones tried lean (the rest lie across) */
+  fan: number; lean: number
+  /** its footing: where each lies and which way it points */
+  footing: [number, number, number][]
+}
+/**
+ * The bed's ways of being laid, as real ones are (docs/DETAILS.md 「備長炭的排法」): 山 (a round hill, BE-PAL's マウンテン and the 囲炉裏's: a
+ * triangle for its footing), 片寄せ (the most of it to one side, スリーゾーン: strong fire there, weak across from it), 放射 (the 囲炉裏's and the
+ * 炉端's: the sticks' heads together in the middle, pointing out all round) and 畝 (a ridge along the hearth, as a long 炉端's or a 焼き台's
+ * is). Each toward either end of the hearth and turned a little, 32 in all.
+ */
+const WAYS: ((side: number) => Omit<Way, 'strong'>)[] = [
+  (s) => ({ top: [0.03 * s, 0], ridge: 0, lop: 0.14, fan: 0.55, lean: 0.62, footing: [[0.02, -0.085, 0.15], [0.09, 0.05, 2.15], [-0.075, 0.045, 1.05]] }),
+  (s) => ({ top: [0.09 * s, 0.01], ridge: 0, lop: 0.34, fan: 0.5, lean: 0.62, footing: [[0.09 * s, -0.07, 0.25], [0.12 * s, 0.09, -0.2], [0.05 * s, 0.01, 1.4]] }),
+  (s) => ({ top: [0.02 * s, 0], ridge: 0, lop: 0.12, fan: 0.22, lean: 0.85, footing: [[0.1 * s, 0, 0.1], [-0.07 * s, 0.075, 2.2], [-0.07 * s, -0.075, 0.95]] }),
+  (s) => ({ top: [0.04 * s, 0], ridge: 0.13, lop: 0.2, fan: 0.45, lean: 0.72, footing: [[0.14, 0.02, 0.1], [-0.14, -0.02, -0.12], [0.01, 0, 1.45]] }),
+]
+const BEDS = WAYS.length * 2 * 4
+/** a stick's place (Lay's `slot`): the bed it's in, times this, and how many went on before it: what lies on what, and the way it's laid */
+const NTH = 1e6
+const wayOf = (bed: number): Way => {
+  const side = (bed >> 2) % 2 ? 1 : -1
+  return { ...WAYS[bed % WAYS.length](side), strong: (side > 0 ? 0 : Math.PI) + (((bed >> 3) % 4) - 1.5) * 0.24 }
+}
+
+/** how much of the heap is charcoal, the rest the air between; how high it stands over the salt at the most; and how it falls away from its
+ * top to its foot (rounded over, not a cone) */
+const PACK = 0.36, HEAP_TOP = NET_Y - NET_ROOM - SALT_TOP - 0.004, FALL = 1.6
+/**
+ * The shape a heap of `vol` of charcoal is built up to: how high it should stand over the salt at (u, v) in the hearth's frame, and how far
+ * out its foot is, about. A little charcoal's a low heap close in; more goes up till it's as high as it may be under the net, and from there
+ * out.
+ */
+export function heapShape(way: Way, vol: number) {
+  const V = vol / PACK, up = 1 - Math.exp(-V / 0.012), h = HEAP_TOP * up + 0.05 * (1 - up)
+  // (how far out it runs for it to hold that much: a round hill's volume, and a ridge's between its two ends)
+  const a = 2 * Math.PI * (0.5 - 1 / (FALL + 2)), b = 4 * way.ridge * (1 - 1 / (FALL + 1)), R = (Math.sqrt(b * b + (4 * a * V) / h) - b) / (2 * a)
+  const shape = (u: number, v: number) => {
+    const du = u - way.top[0], dv = v - way.top[1], e = du - Math.max(-way.ridge, Math.min(way.ridge, du))
+    const d = Math.hypot(e, dv), reach = R * (1 + way.lop * Math.cos(Math.atan2(dv, e) - way.strong))
+    return d >= reach ? 0 : h * (1 - (d / reach) ** FALL)
   }
+  return { shape, foot: R }
+}
+
+/** how far off square under it (its tangent) what a stick lies on can be before it'd roll off that side, nothing holding it from the other */
+const ROLL = 0.62
+/** whether a stick stays where it lies: neither end of it on one side only of a round stick under it (it'd roll off) */
+function staysPut(l: Lay, others: Lay[]) {
+  const me = rodOf(l), sx = -Math.sin(l.yaw), sz = Math.cos(l.yaw), lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]
+  for (const o of others) {
+    if (o === l) continue
+    const q = rodOf(o), n = rodNear(me, q)
+    if (n.d > me.r + q.r + 0.003 || n.dy < 0.25 * n.d) continue
+    const push = (n.dx * sx + n.dz * sz) / n.dy
+    for (const k of n.s < 0.35 ? [0] : n.s > 0.65 ? [1] : [0, 1]) { lo[k] = Math.min(lo[k], push); hi[k] = Math.max(hi[k], push) }
+  }
+  return [0, 1].every((k) => lo[k] === Infinity || (lo[k] <= ROLL && hi[k] >= -ROLL))
+}
+
+/** whether a stick lies as it should where it's come to rest: under the net and clear of the trivet (its legs too, as it'll be when what's
+ * under it has burnt away), inside the skewers' ring, and held either side of its middle, not about to roll */
+function liesWell(l: Lay, others: Lay[], lift: number, turn: number) {
+  if (topOf(l) > NET_Y + lift - NET_ROOM) return false
+  const half = l.half ?? STICK_HALF, r = l.r ?? STICK_R, dx = Math.cos(l.yaw), dz = Math.sin(l.yaw)
   const c = Math.cos(turn), s = Math.sin(turn), h = half / Math.sqrt(1 + l.slope * l.slope)
   for (const k of [-1, 1]) for (const side of [-1, 1]) {
-    // (the rim of its end, either side)
-    const x = l.x + k * Math.cos(l.yaw) * h - side * Math.sin(l.yaw) * r, z = l.z + k * Math.sin(l.yaw) * h + side * Math.cos(l.yaw) * r
-    const u = c * x + s * z, v = -s * x + c * z
-    if (((Math.abs(u) / RING.along) ** 4 + (Math.abs(v) / RING.across) ** 4) ** 0.25 > RING.most) return false
+    const x = l.x + k * dx * h - side * dz * r, z = l.z + k * dz * h + side * dx * r
+    if (((Math.abs(c * x + s * z) / RING.along) ** 4 + (Math.abs(c * z - s * x) / RING.across) ** 4) ** 0.25 > RING.most) return false
   }
+  for (const leg of LEGS) if (planGap(leg, l.x, l.z, dx, dz, half - r) < r + FOOT_ROUND) return false
+  if (trivetGap(l, lift) < TRIVET_ROOM) return false
   const holds = holdsOf(l, others, lift)
   if (!holds.length) return false
   const lo = Math.min(...holds), hi = Math.max(...holds)
-  return lo <= OVER && hi >= -OVER && hi - lo >= 0.02
+  return lo <= OVER && hi >= -OVER && hi - lo >= 0.02 && staysPut(l, others)
 }
+/** the trivet's legs in plan, from its ring out to their feet */
+const LEGS: Rod[] = FEET.map(([x, z]) => ({ ax: x * 0.72, ay: 0, az: z * 0.72, bx: x, by: 0, bz: z, r: 0 }))
 
-/**
- * The bed as it lies: each stick laid again, in the order of its place (`slot`: the bottom layer before the top), on the salt and the sticks
- * laid again before it. After one's burnt away, those it held come down (onto what's left under them, or the salt); after one's put back
- * under them, they're up on it again. The same order, the same sizes; only the heights and slopes are new.
- */
-export function settleBed(laid: Lay[], lift = 0): Lay[] {
-  const order = laid.map((_, i) => i).sort((a, b) => (laid[a].slot ?? -1) - (laid[b].slot ?? -1) || a - b)
-  const out = laid.slice(), done: Lay[] = []
-  for (const i of order) {
-    const l = laid[i]
-    const rest = lieAt(l.x, l.z, l.yaw, l.half ?? STICK_HALF, l.r ?? STICK_R, done, lift)
-    out[i] = { ...l, y: rest.y, slope: rest.slope }
-    done.push(out[i])
+/** how a stick gives when what held it has gone: along itself, to a side, turning (radians), the least first; the last few further, as one
+ * rolls down off the heap */
+const GIVES: [number, number, number][] = (() => {
+  const out: [number, number, number, number][] = []
+  const both = (...v: number[]) => [0, ...v.flatMap((x) => [x, -x])]
+  for (const a of both(0.015, 0.03, 0.05, 0.075, 0.105)) for (const s of both(0.012, 0.025, 0.045, 0.07, 0.1)) for (const t of both(0.1, 0.22, 0.4)) out.push([a, s, t, Math.abs(a) + 1.1 * Math.abs(s) + 0.12 * Math.abs(t)])
+  const near = out.sort((p, q) => p[3] - q[3]).slice(1, 420)
+  const far: [number, number, number, number][] = []
+  for (const a of both(0.14, 0.22)) for (const s of both(0.14, 0.22, 0.3)) for (const t of both(0.35, 0.8, 1.3)) far.push([a, s, t, Math.hypot(a, s) + 0.1 * Math.abs(t)])
+  return [...near, ...far.sort((p, q) => p[3] - q[3])].map(([a, s, t]) => [a, s, t])
+})()
+/** the ways a stick comes in toward the fire's middle: along itself, to a side, turning (radians). As what held it burns away; and pushed with the
+ * irons, a hand or two */
+const inBy = (along: number[], aside: number[], turns: number[]) => along.flatMap((a) => aside.flatMap((b) => turns.map((t): [number, number, number] => [a, b, t])))
+const SLUMPS = inBy([0.03, 0.06, 0.09, 0.12, 0.15], [0, 0.03, -0.03], [0, 0.18, -0.18])
+const PUSHES = inBy([0.06, 0.1, 0.14, 0.18, 0.22, 0.26, 0.3], [0, 0.04, -0.04], [0, 0.2, -0.2, 0.45, -0.45])
+/** what each metre of that costs, against what there is of the heap to fill where it gets to (bedStick's measure of it); how many of the places
+ * worth going to are tried; and how far out of the fire's middle one has to lie to be pushed in */
+const SLUMPING = 4, PUSHING = 1.5, WORTH_TRYING = 24, FAR_OUT = 0.2
+
+/** the heap there should be of what's on a bed: how high it'd stand over the salt at a place, and at its top; and the way out to a place from its
+ * middle (the nearest of its ridge) */
+function heapOf(laid: Lay[], turn: number) {
+  const way = wayOf(Math.floor(laid.reduce((m, l) => Math.max(m, l.slot ?? 0), 0) / NTH)), c = Math.cos(turn), s = Math.sin(turn)
+  const { shape } = heapShape(way, laid.reduce((v, l) => v + volumeOf(l.half ?? STICK_HALF, l.r ?? STICK_R), 0))
+  const out = (x: number, z: number) => {
+    const u = c * x + s * z - way.top[0], v = c * z - s * x - way.top[1], e = u - Math.max(-way.ridge, Math.min(way.ridge, u))
+    return { x: c * e - s * v, z: s * e + c * v, d: Math.hypot(e, v) }
   }
-  return out
+  return { want: (x: number, z: number) => shape(c * x + s * z, c * z - s * x), high: shape(way.top[0], way.top[1]), out }
 }
-
+/** how long a stick lasts in the fire, against the others of its bed: the longer the more of it there is (a broken stub's gone well before a stout
+ * one), the less the further out it lies (binchotan burns by its neighbours' heat, and greys over and goes out off by itself): 30 cm out
+ * counts as much as a whole common stick */
+export function lastsFor(l: Lay, turn = 0) {
+  return volumeOf(l.half ?? STICK_HALF, l.r ?? STICK_R) / volumeOf(0.13, 0.0316) - heapOf([l], turn).out(l.x, l.z).d / 0.3
+}
 /**
- * The next stick laid in the bed (`size`: its own half length and radius), on the bed as it lies (settled): the first free place in the
- * order the bed's laid, a little off it by hand, resting on what's under it there; null when there's none it would lie in well. A place
- * under sticks already lying (the one under them burnt away) is laid into, and they're lifted back onto it (`lifts`: settleBed again); not if
- * that would take them up against the net or its trivet.
+ * Where a stick comes in to, toward the middle of its `heap`: of the `ways` it may, the first that will do (`fits`: how it'd lie there), from
+ * the one with the most of the heap still to fill along it, less what going there costs. Null if none's better than where it lies (`stays`: it
+ * lies well there)
  */
-export function bedStick(laid: Lay[], rnd: () => number = Math.random, lift = 0, turn = 0, size = { half: STICK_HALF, r: STICK_R }) {
-  const plan = bedPlan(turn)
-  const taken = new Set<number>()
-  for (const l of laid) {
-    if (l.slot !== undefined) { taken.add(l.slot); continue }
-    // (one laid without its place: the place it's on)
-    let best = -1, bd = 0.05
-    for (const p of plan.all) { const d = Math.hypot(p.x - l.x, p.z - l.z); if (d < bd) { bd = d; best = p.slot } }
-    if (best >= 0) taken.add(best)
-  }
-  for (const p of plan.fill) {
-    if (taken.has(p.slot)) continue
-    const x = p.x + (rnd() - 0.5) * JIT, z = p.z + (rnd() - 0.5) * JIT, yaw = p.yaw + (rnd() - 0.5) * JIT_YAW
-    const under = laid.filter((l) => (l.slot ?? -1) < p.slot)
-    const rest = lieAt(x, z, yaw, size.half, size.r, under, lift)
-    const me: Lay = { x, z, yaw, y: rest.y, slope: rest.slope, half: size.half, r: size.r, slot: p.slot }
-    if (!liesWell(me, under, lift, turn)) continue
-    // (those it goes in under, lifted: still a hand under the net, clear of its trivet)
-    let lifts = false
-    if (laid.some((l) => (l.slot ?? -1) > p.slot && planGap(rodOf(l), x, z, Math.cos(yaw), Math.sin(yaw), size.half) < size.r + (l.r ?? STICK_R))) {
-      const again = settleBed([...laid, me], lift)
-      const up = again.filter((l, i) => i < laid.length && l.y > laid[i].y + 1e-4)
-      if (up.some((l) => topOf(l) > NET_Y + lift - NET_ROOM || trivetGap(l, lift) < TRIVET_ROOM)) continue
-      lifts = up.length > 0
+function comesIn(l: Lay, ways: [number, number, number][], cost: number, heap: ReturnType<typeof heapOf>, others: Rod[], lift: number, stays: boolean, fits: (a: number, b: number, t: number) => Lay | null) {
+  const half = l.half ?? STICK_HALF, dx = Math.cos(l.yaw), dz = Math.sin(l.yaw), out = heap.out(l.x, l.z), inward = out.x * dx + out.z * dz < 0 ? 1 : -1
+  // (the ones it could come near)
+  const reach = ways[ways.length - 1][0] / 2, mx = l.x + reach * inward * dx, mz = l.z + reach * inward * dz
+  const near = others.filter((q) => toSeg(mx, mz, q.ax, q.az, q.bx, q.bz) < half + reach + 0.05 + q.r)
+  const worth = (a: number, b: number, t: number) => {
+    const x = l.x + a * dx - b * dz, z = l.z + a * dz + b * dx, ex = Math.cos(l.yaw + t), ez = Math.sin(l.yaw + t)
+    let sum = -cost * (Math.abs(a) + Math.abs(b) + 0.1 * Math.abs(t))
+    for (const at of ALONGSIDE) {
+      const px = x + ex * at * half, pz = z + ez * at * half, salt = surfaceY(px, pz, lift)
+      let now = 0
+      for (const q of near) now = Math.max(now, topOver(q, px, pz, q.r) - salt)
+      const room = Math.max(0, heap.want(px, pz) - now)
+      sum += 3 * room * (0.3 + room / heap.high)
     }
-    return { x, z, from: { x, z }, yaw, rest, slot: p.slot, lifts }
+    return sum
+  }
+  const least = stays ? worth(0, 0, 0) : -Infinity
+  const likely = ways.map(([a, b, t]) => ({ a: a * inward, b, t, worth: worth(a * inward, b, t) })).filter((q) => q.worth > least).sort((p, q) => q.worth - p.worth)
+  for (const q of likely.slice(0, WORTH_TRYING)) {
+    const it = fits(q.a, q.b, q.t)
+    if (it) return it
   }
   return null
 }
+
+/**
+ * The bed as it comes to rest: each stick on the salt and those laid before it. One that's burnt away, what it held comes down, sliding in
+ * toward the fire's middle where the heap's hollow there (its middle's own, the oldest, burn away first, and the ones leant on them fall in after
+ * them), else straight down if it lies well there, else giving a little, the least that will (GIVES): the heap slumps as a fire's does. What's
+ * still held doesn't move; none rises, none's left hanging, none jumps elsewhere. The sticks come back in the order given.
+ */
+export function settleBed(laid: Lay[], lift = 0, turn = 0): Lay[] {
+  const order = laid.map((_, i) => i).sort((a, b) => (laid[a].slot ?? -1) - (laid[b].slot ?? -1) || a - b)
+  const out = laid.slice(), done: Lay[] = [], rods = laid.map((l) => rodOf(l, lift)), heap = heapOf(laid, turn)
+  order.forEach((i, nth) => {
+    const l = laid[i], half = l.half ?? STICK_HALF, r = l.r ?? STICK_R, dx = Math.cos(l.yaw), dz = Math.sin(l.yaw)
+    const at = (a: number, b: number, t: number): Lay => {
+      const x = l.x + a * dx - b * dz, z = l.z + a * dz + b * dx, yaw = l.yaw + t, rest = lieAt(x, z, yaw, half, r, done, lift)
+      return { ...l, x, z, yaw, y: rest.y, slope: rest.slope }
+    }
+    const down = at(0, 0, 0), well = liesWell(down, done, lift, turn)
+    let me = well ? down : null
+    if (!well || down.y < l.y - 0.003 || Math.abs(down.slope - l.slope) > 0.02) {
+      // (it comes down, not up, and through none lying over it as it was)
+      const over = order.slice(nth + 1).map((j) => laid[j])
+      const falls = (it: Lay) => it.y <= l.y + 0.003 && !over.some((o) => gapBetween(it, o) < -0.002)
+      me = comesIn(l, SLUMPS, SLUMPING, heap, rods.filter((_, j) => j !== i), lift, well, (a, b, t) => {
+        const it = at(a, b, t)
+        return falls(it) && liesWell(it, done, lift, turn) ? it : null
+      }) ?? me
+      // (nowhere there: the least give that lets it lie; if none does without lifting it or another, the first that does)
+      if (!me) for (let n = 0; n < GIVES.length && !(me && n > 240); n++) {
+        const it = at(...GIVES[n])
+        if (!liesWell(it, done, lift, turn)) continue
+        if (falls(it)) { me = it; break }
+        me ??= it
+      }
+    }
+    out[i] = me ?? down
+    rods[i] = rodOf(out[i], lift)
+    done.push(out[i])
+  })
+  return out
+}
+
+/** a stick's way in: how far along to its new place it is and how high its middle is, at even steps of how far it has gone (up and along); and
+ * how far that is in all */
+export type WayIn = { at: [along: number, high: number][]; long: number }
+/** how many steps it's told in */
+const PUSH_STEPS = 12
+/**
+ * The way in of a stick pushed from where it lies to `to`: straight, sliding up over the `others` between, never into them. Null with the
+ * trivet or the net in its way
+ */
+export function wayIn(from: Lay, to: Lay, others: Lay[], lift = 0): WayIn | null {
+  const half = to.half ?? STICK_HALF, r = to.r ?? STICK_R, rods = others.map((o) => rodOf(o, lift)), n = PUSH_STEPS
+  const at = (k: number, y: number): Lay => ({ ...to, x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k, yaw: from.yaw + (to.yaw - from.yaw) * k, slope: from.slope + (to.slope - from.slope) * k, y })
+  const least = Array.from({ length: n + 1 }, (_, i) => { const l = at(i / n, 0); return i % n ? clearAt(l.slope, l.x, l.z, l.yaw, half, r, rods, lift) : -Infinity })
+  const way = least.map((y, i) => Math.max(y, from.y + ((to.y - from.y) * i) / n))
+  for (let pass = 0; pass < 4; pass++) for (let i = 1; i < n; i++) way[i] = Math.max(least[i], (way[i - 1] + 2 * way[i] + way[i + 1]) / 4)
+  if (way.some((y, i) => { const l = at(i / n, y); return trivetGap(l, lift) < 0 || topOf(l) > NET_Y + lift - NET_ROOM / 3 })) return null
+  const step = Math.hypot(to.x - from.x, to.z - from.z) / n, gone = [0]
+  for (let i = 1; i <= n; i++) gone.push(gone[i - 1] + Math.hypot(step, way[i] - way[i - 1]))
+  let i = 1
+  return { long: gone[n], at: gone.map((_, k) => {
+    const g = (gone[n] * k) / n
+    while (i < n && gone[i] < g) i++
+    const f = Math.min(1, (g - gone[i - 1]) / Math.max(1e-9, gone[i] - gone[i - 1]))
+    return [(i - 1 + f) / n, way[i - 1] + (way[i] - way[i - 1]) * f]
+  }) }
+}
+/**
+ * The fire raked together, as a cook does with the irons as its middle burns away: up to `most` of the loose sticks lying furthest out (with
+ * none on them, and `may`: free to be moved) pushed in up onto the heap where it lacks the most, a hand or two from where they lay. The
+ * sticks come back in the order given, those pushed in with new slots: they lie on top of the rest now; and which they are, one after another,
+ * with the way each goes in (wayIn).
+ */
+export function gatherIn(laid: Lay[], most: number, lift = 0, turn = 0, may: (i: number) => boolean = () => true) {
+  const out = laid.slice(), pushed: { i: number; way: WayIn }[] = [], heap = heapOf(laid, turn), slot = (l: Lay) => l.slot ?? 0
+  const outward = laid.map((l, i) => ({ i, d: heap.out(l.x, l.z).d })).filter((q) => q.d > FAR_OUT && may(q.i)).sort((p, q) => q.d - p.d)
+  for (const { i, d } of outward) {
+    if (pushed.length >= most) break
+    const l = out[i], half = l.half ?? STICK_HALF, r = l.r ?? STICK_R, dx = Math.cos(l.yaw), dz = Math.sin(l.yaw), others = out.filter((_, j) => j !== i), rods = others.map((o) => rodOf(o, lift))
+    // (none over it, on it or not: as low as it lies it's clear of them all)
+    if (clearAt(l.slope, l.x, l.z, l.yaw, half, r, rods, lift) > l.y + 0.004) continue
+    let way: WayIn | null = null
+    const it = comesIn(l, PUSHES, PUSHING, heap, rods, lift, true, (a, b, t) => {
+      const x = l.x + a * dx - b * dz, z = l.z + a * dz + b * dx, yaw = l.yaw + t
+      if (heap.out(x, z).d > d - 0.03) return null
+      const rest = lieAt(x, z, yaw, half, r, others, lift), me = { ...l, x, z, yaw, y: rest.y, slope: rest.slope }
+      way = liesWell(me, others, lift, turn) ? wayIn(l, me, others, lift) : null
+      return way && me
+    })
+    if (!it || !way) continue
+    out[i] = { ...it, slot: Math.max(...out.map(slot)) + 1 }
+    pushed.push({ i, way })
+  }
+  return { bed: out, pushed }
+}
+
+/** how many places a stick's tried in, out of how many looked at (one that could be no better than what's found isn't tried); and how many
+ * more, anywhere on the bed, if none of those would do */
+const LOOKS = 60, MOST = 420, ALL = 900
+/**
+ * Where the next stick goes, `size` its half length and radius: its place in plan and the way it points, how it rests there, and its slot
+ * (its bed and its turn on it); null if there's nowhere left for it. An empty bed gets its footing; after that some hundreds of places are looked
+ * at (leaning on the top from round it, more of them on the strong side; lying across; tucked in anywhere) and the best taken: the one that
+ * fills most of what the heap lacks of its shape, leans on something, and lies neither alongside its neighbours nor square across them.
+ */
+export function bedStick(laid: Lay[], rnd: () => number = Math.random, lift = 0, turn = 0, size: { half: number; r: number } = { half: STICK_HALF, r: STICK_R }) {
+  const { half, r } = size
+  const last = laid.reduce((m, l) => Math.max(m, l.slot ?? -1), -1)
+  const bed = last < 0 ? Math.floor(rnd() * BEDS) : Math.floor(last / NTH), slot = last < 0 ? bed * NTH : last + 1, nth = slot % NTH
+  const way = wayOf(bed), c = Math.cos(turn), s = Math.sin(turn)
+  const { shape, foot } = heapShape(way, laid.reduce((v, l) => v + volumeOf(l.half ?? STICK_HALF, l.r ?? STICK_R), volumeOf(half, r)))
+  const high = shape(way.top[0], way.top[1]), rods = laid.map((l) => rodOf(l, lift))
+  let best: Lay | null = null, most = -Infinity, tried = 0
+  const look = (u: number, v: number, a: number, liking: number) => {
+    const x = c * u - s * v, z = s * u + c * v, yaw = a + turn, dx = Math.cos(yaw), dz = Math.sin(yaw)
+    // (what the heap lacks along it, before it's set down: with nothing to fill there, or its back out over the heap's shape whichever way it
+    // lies, it's not worth trying it)
+    let hope = liking
+    for (let i = 0; i < ALONGSIDE.length; i++) {
+      const px = x + dx * ALONGSIDE[i] * half, pz = z + dz * ALONGSIDE[i] * half, salt = surfaceY(px, pz), want = shape(c * px + s * pz, c * pz - s * px)
+      let now = 0
+      for (const o of rods) now = Math.max(now, topOver(o, px, pz, o.r) - salt)
+      // (over what's there already it'd be into the net)
+      if (salt + now + 2 * r > NET_Y - NET_ROOM) return
+      const room = Math.max(0, want - now)
+      WANT[i] = want; NOW[i] = now; PROUD[i] = 9 * Math.max(0, now + 2 * r - want - 0.012)
+      hope += 3 * room * (0.3 + room / high) - PROUD[i]
+    }
+    if (hope <= most) return
+    // (against the ones by it: a row of them side by side or a grid of them square across is no heap; one that touches none leans on nothing)
+    let near = nth < 1 ? 0 : Infinity
+    for (let i = 0; i < laid.length; i++) {
+      const o = laid[i], q = rods[i]
+      if (Math.hypot(o.x - x, o.z - z) > half + (o.half ?? STICK_HALF) + 0.12) continue
+      const gap = planGap(q, x, z, dx, dz, half - r) - r - q.r
+      near = Math.min(near, gap)
+      if (gap > 0.03) continue
+      const across = Math.abs(Math.sin(o.yaw - yaw))
+      if (across < 0.2) hope -= 0.35
+      else if (across > 0.985 && gap < 0) hope -= 0.2
+    }
+    if (near > 0) hope -= 1 + 12 * Math.min(0.12, near)
+    // (out at its foot, one lying across the way in looks dropped there: they point at the fire)
+    const du = u - way.top[0] - Math.max(-way.ridge, Math.min(way.ridge, u - way.top[0])), dv = v - way.top[1], away = Math.hypot(du, dv)
+    hope -= 5 * Math.max(0, away - 0.2) * Math.abs(Math.sin(a - Math.atan2(dv, du)))
+    if (hope <= most || LEGS.some((leg) => planGap(leg, x, z, dx, dz, half - r) < r + FOOT_ROUND)) return
+    tried++
+    const rest = lieAt(x, z, yaw, half, r, laid, lift), me: Lay = { x, z, yaw, y: rest.y, slope: rest.slope, half, r, slot }
+    const cc = 1 / Math.sqrt(1 + rest.slope * rest.slope)
+    let score = hope
+    for (let i = 0; i < ALONGSIDE.length; i++) {
+      const t = ALONGSIDE[i] * half * cc, px = x + dx * t, pz = z + dz * t, room = Math.max(0, WANT[i] - NOW[i])
+      const top = rest.y + rest.slope * t + r / cc - surfaceY(px, pz, lift)
+      score -= 3 * (room - Math.max(0, Math.min(top, WANT[i]) - NOW[i])) * (0.3 + room / high) + 9 * Math.max(0, top - WANT[i] - 0.012) - PROUD[i]
+    }
+    if (score <= most || !liesWell(me, laid, lift, turn)) return
+    best = me
+    most = score
+  }
+  if (nth < way.footing.length) for (let i = 0; i < 8; i++) {
+    const [u, v, a] = way.footing[nth]
+    look(u + (rnd() - 0.5) * 0.03, v + (rnd() - 0.5) * 0.03, a + (rnd() - 0.5) * 0.3, 1)
+  }
+  if (!best) for (let i = 0; i < ALL && ((i < MOST && tried < LOOKS) || !best); i++) {
+    // (from where along the top, and which way out from it: more often toward the strong side; if none will do, from anywhere)
+    const u0 = way.top[0] + (rnd() * 2 - 1) * way.ridge, v0 = way.top[1], th = way.strong + (rnd() + rnd() - 1) * Math.PI * (i % 3 ? 1 : 1.6), kind = rnd()
+    const out = (d: number, a: number, liking: number) => look(u0 + Math.cos(th) * d, v0 + Math.sin(th) * d, a, liking)
+    if (kind > (i < MOST ? 0.92 : 0.6)) out(0.05 + 0.5 * rnd(), rnd() * Math.PI, rnd() * 0.1)
+    // (leant on it: its head anywhere from its top down its side)
+    else if (kind < way.lean) out((0.85 + 0.25 * rnd()) * half + foot * 0.8 * rnd(), th + (rnd() + rnd() - 1) * way.fan, 0.25 + rnd() * 0.1)
+    else out((0.13 + 0.2 * rnd()) * rnd(), th + Math.PI / 2 + (rnd() - 0.5) * 1.1, 0.1 + rnd() * 0.1)
+  }
+  const got = best as Lay | null
+  return got && { x: got.x, z: got.z, from: { x: got.x, z: got.z }, yaw: got.yaw, rest: { y: got.y, slope: got.slope }, slot, lifts: false }
+}
+/** the places along a stick its fill is judged at (of its half length), and a stick's volume */
+const ALONGSIDE = [-0.9, -0.45, 0, 0.45, 0.9]
+/** (at each of those: how high the heap should stand there, how high it does, and what it'd cost it being too high at the least) */
+const WANT = [0, 0, 0, 0, 0], NOW = [0, 0, 0, 0, 0], PROUD = [0, 0, 0, 0, 0]
+const volumeOf = (half: number, r: number) => 2 * half * Math.PI * r * r
