@@ -58,7 +58,7 @@ import { abandoned, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBe
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
 import { GAZE, HEARING, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
-import { crewWord, ECHO_BEAT, echoAfter, guestBreath, guestPace, typedMs } from '@/game/world/speechPace'
+import { crewBreath, crewPace, crewWord, ECHO_BEAT, echoAfter, guestBreath, guestPace, typedMs } from '@/game/world/speechPace'
 import { END_HOLD, WORD_LATE, busyUntil, talkTurn } from '@/game/money/payTalk'
 /** (item 1526) the person a staff id speaks as (StaffWords' `who`: the till's words go by its role, or the owner's with no cashier) */
 const speakerOf = (id: string) => SPEAKERS.get(id) ?? id
@@ -155,7 +155,8 @@ import { PHONE, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } fro
 import { spareFirst, spareLeft } from '@/shops/grill/till/spareHands'
 import { platformOf } from '@/data/platforms'
 import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
-import type { TakeoutOrder } from '@/game/guests/takeout'
+import { boxGoes, type TakeoutOrder } from '@/game/guests/takeout'
+import { lateFate } from '@/game/guests/lastOrders'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
 import { WASH_GUIDE, basinHint, guideOff, guideOn } from '@/shops/grill/kitchen/Sink'
@@ -187,7 +188,7 @@ import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, 
   pairToTake, placeClear, closeUpHolds } from '@/game/service/closeUp'
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { MOP_KIT, SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
+import { STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, TAKEOUT_NIGHT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, IRONS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack } from './bar'
 import { CAT_FEED, SELF_DRINK, drinkGone, emptyOf, pullOut } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
@@ -231,7 +232,7 @@ import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { FoodDrumYard } from './guestbar/foodDrum'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, SEAT_SHIFT, BENCH_AT, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, COAT_RACK, hookGrip, hookTurn, freeHook, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
 import { BENCH_MARKS, BENCH_A, BENCH_B } from './guestbar/benchMarks'
-import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, WATER_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
+import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, NO_ONE_MS, NO_LATE_MS, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, WATER_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
 import { GuestLabel, BenchSay, SeatDrink, SeatCup, PersonClock } from './guestbar/labels'
@@ -2240,7 +2241,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     pay?: VisitorPay
     /** (item 1526) their thanks for their bag, to be said once the word it was handed over with has been (ms), what it is, who it's to,
      * and when it was first to be said */
-    thanksAt?: number; thanks?: string; thanksTo?: string; thanksDue?: number }
+    thanksAt?: number; thanks?: string; thanksTo?: string; thanksDue?: number
+    /** (item 1837) told there's no takeaway for them: till when they're listening to it, then till their own word for it is said (ms), who told them, and
+     * whether they've said it; by when they're to be told, however busy whoever's to tell them is */
+    noAt?: number; noTo?: string; noSaid?: boolean; noBy?: number }
   /** (item 1403) a takeaway's payment as it's fetched, as one sat in's: whose, for how many dishes, by card or cash, onto a carrier or not, settled as they step up
    * (till/paying's stepUp: on paper or not, how long it lasts and at what pace), how far on it is (`u`, its own time; below 0 not begun) and what's been said over it */
   // (item 1526: `talkFree` when what was last said at the till is out and heard; `talkHold`, the payment held for what's still to be said)
@@ -2257,9 +2261,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const t = v.rider || TILL_CASH.paid.has(v.id) ? null : GUEST_BILLS.of(v.id)
     return t && paysAtTill(t) ? { id: v.id, items: t.parts, card: paysByCard(v.id), carrier: hasCarrier(v.id), paper: false, span: 1, pace: 1, u: -1, done: false } : null
   }
-  /** (item 1403) a box packed that's to be taken out of the kitchen now: its customer's waiting for it; or, rung in or ordered through an app, with someone at the
-   * counter to keep it for them on the stand till they come */
-  const boxDue = (o: TakeoutOrder) => o.ready && !o.taken && !boxClaimed.current.has(o.id) && (visitors.current.get(o.id)?.phase === 'wait' || ((o.by === 'call' || o.by === 'app') && bagsIn()))
+  /** (item 1403) a box packed that's to be taken out of the kitchen now, nobody on the way with it (game/guests/takeout's boxGoes) */
+  const boxDue = (o: TakeoutOrder) => !boxClaimed.current.has(o.id) && boxGoes(o, visitors.current.get(o.id)?.phase === 'wait', bagsIn())
   const [visitorList, setVisitorList] = useState<{ id: number; rider: boolean; has: boolean }[]>([])
   const visitorObjs = useRef(new Map<number, THREE.Group>())
   // (dev, the probes: the takeaway's customers and riders, and their figures (item 1764: what those out in the rain have over them). Item
@@ -8821,7 +8824,37 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         to ??= v.thanksTo ?? (bagsIn() ? COUNTER_WHO[bagSeat()] || 'role:cashier' : undefined)
         v.thanks = LINES[lang].takeoutThanks(v.id, v.rider); v.thanksAt = v.thanksDue = at; v.thanksTo = to
       }
-      for (const o of TAKEOUT.orders) {
+      /** (item 1837) no takeaway for them: come in too late for one (`over`), or theirs not done in time after closing (`sorry`). Whoever's at the counter tells
+       * them so, they've a word for it once it's all said, and then they're off. True while they're at it (nobody there to tell them: a moment, and off) */
+      const toldNo = (v: Visitor) => {
+        const now = performance.now(), L = LINES[lang]
+        if (v.noAt === undefined) {
+          const seat = bagSeat(), who = bagsIn() ? COUNTER_WHO[seat] || 'role:cashier' : null
+          if (!who) { v.noAt = now + NO_ONE_MS; v.noSaid = true; return true }
+          // (once they've heard them out, and what they're saying themselves is said: a word put off more than WORD_LATE is never said; not for ever)
+          const busy = busyUntil(STAFF_TALK, who, speakerOf, now, HEARING)
+          v.noBy ??= now + NO_LATE_MS
+          if (busy > now && now < v.noBy) return true
+          const text = v.order.over ? L.takeoutOver : L.takeoutLate(v.rider), { after } = crewSay(who, text, 0, 3200)
+          v.noTo = who
+          v.noAt = Math.max(now + after, busy) + typedMs(text, crewPace(who), crewBreath(who)) + ECHO_BEAT
+          // (their eyes on whoever's telling them)
+          if (frame.current) { const at = frame.current.localToWorld(cashierHands(seat)); GAZE.set(v.id, { x: at.x, z: at.z, until: v.noAt }) }
+        }
+        if (now < v.noAt) return true
+        if (v.noSaid) return false
+        const back = L.takeoutNoBack(v.id, v.rider), ms = typedMs(back, guestPace(v.id), guestBreath(v.id))
+        onSay?.('guest', back, v.id)
+        if (v.noTo) HEARING.set(speakerOf(v.noTo), now + ms)
+        v.noSaid = true; v.noAt = now + ms
+        return true
+      }
+      // (item 1837: and one come in to ask for a takeaway too late for it (Roasting's TAKEOUT_NIGHT), as those with an order come: told so, and off again; let go
+      // of once they're out of the door)
+      if (TAKEOUT_NIGHT.ask && ((TAKEOUT_NIGHT.ask.gone && !visitors.current.has(TAKEOUT_NIGHT.ask.id)) || !way || !open)) TAKEOUT_NIGHT.ask = null
+      const asking = TAKEOUT_NIGHT.ask
+      for (let k = 0; k < TAKEOUT.orders.length + (asking ? 1 : 0); k++) {
+        const o = TAKEOUT.orders[k] ?? asking!
         if (visitors.current.has(o.id) || o.handed || (open && staffAtDoor())) continue
         if (!way || !open) { if (o.ready) { o.taken = true; o.handed = true; o.gone = true } continue }
         // (item 1403: one rung in, or an app's, not till its time (game/guests/phoneOrders' hasCome))
@@ -8929,9 +8962,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (their hand up to it as it's held out to them, there as it is)
           const giving = bagGo.current?.id === v.id && reaches(bagGo.current.clock)
           v.reach = giving ? Math.min(1, v.reach + step / TAKE_S.out) : Math.max(0, v.reach - step / TAKE_S.out)
+          // (item 1837: long past closing with their bag there and not given them yet, whatever's holding it up: theirs, where they stand)
+          if (lateFate(v.order, SHOP.late, minutesNow()) === 'give') v.order.handed = true
           if (v.order.handed) thanked(v)
-        } else if (v.phase === 'wait' && v.order.gone && !v.order.handed) {
-          // (given up waiting for it (Roasting's patience, item 203): off out of the door without it, no thanks)
+        } else if (v.phase === 'wait' && v.order.gone && !v.order.handed && !(v.order.sorry && (v.moving || toldNo(v)))) {
+          // (given up waiting for it (Roasting's patience, item 203): off out of the door without it, no thanks; item 1837: or given up by the shop, told
+          // sorry for it first)
           v.wait = v.pos.clone()
           v.phase = 'out'; v.t = 0; v.thankS = 0; changed = true
         } else if (v.phase === 'wait') {
@@ -8955,14 +8991,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
           v.reach = srv && !v.moving ? Math.min(1, v.reach + step / TAKE_REACH_S) : Math.max(0, v.reach - step / TAKE_REACH_S)
           // (the cashier's answer to their word as they came in (item 1134), a moment after it; none at the till, none)
-          if (v.hi === 1 && v.t > 0.9) {
+          // (item 1837: come too late for one: told so, and off)
+          if (v.order.over) { if (v.t > 0.9 && !toldNo(v)) v.order.gone = true }
+          else if (v.hi === 1 && v.t > 0.9 && !v.order.gone) {
             v.hi = 2
             if (bagsIn()) crewSay(COUNTER_WHO[bagSeat()] || 'role:cashier', LINES[lang].takeoutHiBack(v.rider), 0, 2600)
             // (item 1539: a takeaway asked for at the till into the kitchen as it's answered: its ticket printed there)
             if (v.order.by === 'walk') ticketSend(v.id)
           }
           // (no one to bring it (no server, the owner busy with nothing to walk), the box is at the till for them a moment after it's packed)
-          if (!waiters.current.length && v.order.ready && v.t > 1.5) { v.order.taken = true; v.order.handed = true }
+          // (item 1837: and long past closing, whatever's holding it up)
+          if ((!waiters.current.length && v.order.ready && v.t > 1.5) || lateFate(v.order, SHOP.late, minutesNow()) === 'give') { v.order.taken = true; v.order.handed = true }
           if (v.order.handed) thanked(v)
         } else {
           // (item 1134: their bag in hand (`thankS`: they got it), the hand brought down with it and a little bow of thanks, still turned to

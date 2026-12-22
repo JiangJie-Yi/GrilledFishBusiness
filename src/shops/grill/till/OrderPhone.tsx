@@ -74,7 +74,7 @@ function faceNow(now: number, lang: Lang): PhoneFace {
   const took = got && (r ? got.id === r.id : now - got.at < SHOWN_MS) ? got : null
   if (r && ringing()) f.kind = 'ring'
   else if (r && r.by === 'call') { f.kind = 'talk'; f.sec = Math.max(0, Math.floor(a!.t - (a!.seat ? CALL.out + CALL.grip : 0))) }
-  else if (took) { f.kind = took.dishes.length ? 'took' : 'none'; f.by = took.by; f.id = took.id; f.n = 0; f.dishes = took.dishes; f.told = took.told }
+  else if (took) { f.kind = took.dishes.length ? 'took' : took.late ? 'late' : 'none'; f.by = took.by; f.id = took.id; f.n = 0; f.dishes = took.dishes; f.told = took.told }
   else if (r) f.kind = 'took'
   else if (m && now - m.at < SHOWN_MS) { f.kind = 'missed'; f.by = m.by; f.id = m.id }
   else if (SHOP.open) { f.kind = 'list'; f.list = phoneList(); f.paused = phonePaused() }
@@ -156,10 +156,10 @@ export function OrderPhone({ lang }: { lang: Lang }) {
         else if (a.said < 2 && a.t >= BUSY_SORRY_AT) { a.said = 2; say(L.phoneResume, 1200) }
         else if (a.said < 3 && a.t >= BUSY_BACK_AT && (got || a.t > BUSY_BACK_AT + 1)) {
           a.said = 3
-          say(got?.dishes.length ? L.phoneBack(dishCount(got.dishes), hhmm(got.told)) : L.phoneSorry, 2500)
+          say(got?.dishes.length ? L.phoneBack(dishCount(got.dishes), hhmm(got.told)) : got?.late ? L.phoneLate : L.phoneSorry, 2500)
         }
       } else if (a.said < 1 && a.t >= HELLO_AT) { a.said = 1; say(L.phoneHello, 1500) }
-      else if (a.said < 2 && a.t >= BACK_AT && (got || a.t > BACK_AT + 1)) { a.said = 2; say(got?.dishes.length ? L.phoneBack(dishCount(got.dishes), hhmm(got.told)) : L.phoneSorry, 2500) }
+      else if (a.said < 2 && a.t >= BACK_AT && (got || a.t > BACK_AT + 1)) { a.said = 2; say(got?.dishes.length ? L.phoneBack(dishCount(got.dishes), hhmm(got.told)) : got?.late ? L.phoneLate : L.phoneSorry, 2500) }
     }
     // (its button pressed, the order gone through, the phone laid down again, nobody come to it)
     const taken = !!a?.taken, up = r?.by === 'call' && !!a?.seat && !a.stand && a.t > 1
@@ -210,6 +210,7 @@ function lastWord(o: PhoneOrder, lang: Lang) {
   const who = o.by === 'app' ? platformOf(o.id).name : tl(lang, '電話外帶', 'お電話', 'Phone'), n = dishCount(o.dishes)
   if (o.state === 'missed') return tl(lang, `${who} 沒接到`, `${who} 取りこぼし`, `${who}: missed`)
   if (o.state === 'soldOut') return tl(lang, `${who} 已售完`, `${who} 売り切れ`, `${who}: sold out`)
+  if (o.state === 'late') return tl(lang, `${who} 來不及，已退單`, `${who} 間に合わず取消`, `${who}: too late, cancelled`)
   const dishes = tl(lang, `${who} ${n} 道`, `${who} ${n}品`, `${who}, ${n} ${n === 1 ? 'dish' : 'dishes'}`)
   return o.state === 'fetched' ? tl(lang, `${dishes} 已取走`, `${dishes} 受取済み`, `${dishes}: fetched`) : o.state === 'left' ? tl(lang, `${dishes} 等太久走了`, `${dishes} 待ちきれず`, `${dishes}: gave up waiting`)
     : tl(lang, `${dishes} ${hhmm(o.told ?? 0)}`, `${dishes} ${hhmm(o.told ?? 0)}`, `${dishes} for ${hhmm(o.told ?? 0)}`)

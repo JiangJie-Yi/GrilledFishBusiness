@@ -2,6 +2,7 @@ import type { Station } from '@/data/kitchenDishes'
 import type { PlateKind, PlateSpot } from '@/game/service/plateSize'
 import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
+import type { Took } from '@/game/guests/lastOrders'
 import type { WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
 import { RUSH } from '@/game/world/shopState'
@@ -1540,12 +1541,15 @@ export const COAL_BRIDGE: { place: (() => number) | null } = { place: null }
  * them; until it does, there's no end to any of it.
  */
 export const SUPPLIES: { coal: () => number; refillCrate: (cap: number) => number; dab: (k: string) => boolean; has: (id: string) => number
-  take: (id: string, n: number) => boolean } = keep(import.meta.hot, 'SUPPLIES', {
+  take: (id: string, n: number) => boolean; again: (id: string, dabs: readonly string[]) => boolean } = keep(import.meta.hot, 'SUPPLIES', {
   coal: () => Infinity, refillCrate: (cap) => cap, dab: () => true,
   // (how many of a food there are in stock, for what's said of it in the room; -1, not known: no shop's running)
   has: () => -1,
   // (n of something taken out of stock, if there are as many: a spare box of tissues, the stock keeper's)
   take: () => true,
+  // (item 1837: a customer's burnt and thrown away, what another of it takes, its food and its seasonings, out of stock: the shop's loss,
+  // nothing more on their bill; false: not enough left)
+  again: () => true,
 })
 /**
  * The cleaning things' bottles in use (game/household; item 203: stocked and bought, and nothing ever used them): the dish soap by the sink,
@@ -1693,6 +1697,10 @@ const TURN_A = new THREE.Vector3(), TURN_B = new THREE.Vector3()
  * a server carry the box out to them (`taken`, `handed`) and walks them out (`gone`, then Roasting lets it go)
  */
 export const TAKEOUT = keep(import.meta.hot, 'TAKEOUT', { orders: [] as TakeoutOrder[] })
+/** (item 1837, game/guests/lastOrders) the takeaways of the business night `day`: how long the last few took to be packed against what they were reckoned
+ * to (`done`: the kitchen's pace), how many have been told at the till it's too late for one, and the one coming in to ask (Roasting's; GuestBar3D
+ * walks them in, has them told and sees them off) */
+export const TAKEOUT_NIGHT = keep(import.meta.hot, 'TAKEOUT_NIGHT', { day: -1, done: [] as Took[], turned: 0, ask: null as TakeoutOrder | null })
 /** the numbers of the delivery riders' orders still about (item 210): their food's ordered through the platform they ride for, which keeps its
  * cut of it (App's orderEntry, game/costs' platformCut); put in as the order's placed, let go as it's gone */
 export const RIDERS = keep(import.meta.hot, 'RIDERS', new Set<number>())

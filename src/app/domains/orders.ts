@@ -1,6 +1,6 @@
 // (item 1140: out of App.tsx) orders: starting over, refunds, the menu's entries ordered, drinks and sides sold
 import { SAVE_KEY, RESUME_KEY, GAME_KEY, SAVING } from '@/app/saved'
-import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SELF_DRINK, type DrinkId, DRINKS } from '@/shops/grill/bar'
+import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SELF_DRINK, SUPPLIES, type DrinkId, DRINKS } from '@/shops/grill/bar'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { personName } from '@/data/people'
 import { METER_KEY, VISITS_KEY, DAYS_KEY, BOSS_FATIGUE_KEY } from '@/app/keys'
@@ -16,7 +16,7 @@ import { cardFee, platformCut } from '@/game/money/costs'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { drawerTotal, refundFor, TILL_FLOAT } from '@/game/money/till'
 import { ALL_ITEMS } from '@/app/dishes'
-import { type Entry, partEn, findItem } from '@/data/recipes'
+import { type Entry, type Part, partEn, findItem } from '@/data/recipes'
 import { needOf, canServe, entryCost, partsOf, takeNeed } from '@/game/money/economy'
 import { unitCost } from '@/game/stock/drinkStock'
 import type { OwnerTillPart } from './ownerTill'
@@ -81,6 +81,18 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     // (a bill paid at the till, as the cash key's pressed (bar's payIn): settled; cash into the drawer, apart from the cash in hand till it's
     // taken out; a card's in hand at once)
     SIDE_SALE.sell = (id, guest) => sellSideRef.current(id, guest)
+    // (item 1837: a customer's burnt and thrown away, another made (Roasting's makeAgain): what it takes out of stock once more, its cost the
+    // shop's, on the day's sheet with what was thrown away; the customer pays for the one)
+    SUPPLIES.again = (id, dabs) => {
+      const one: Entry = { key: '', shop: DISHES[0].id, name: '', ja: '', price: 0, parts: [{ id, dabs: dabs as Part['dabs'], name: '', ja: '' }] }
+      const had = stockRef.current, left = takeNeed(had, needOf(one))
+      if (!left) return false
+      shiftStockRef.current(Object.fromEntries(Object.keys(left).map((k) => [k, (left[k] ?? 0) - (had[k] ?? 0)] as const).filter(([, n]) => n !== 0)))
+      const cost = entryCost(one)
+      book('food', cost, 'burnt')
+      book('tossed', cost)
+      return true
+    }
     // (a customer kept waiting given a dish on the house (item 348, game/calm); item 1582: one off tonight's menu from its stock, the cheapest
     // to make (game/calmSide): a portion of it out of stock, what it costs to make the shop's food, the log says which and what it's on the
     // menu for; it was a plate of edamame at a flat NT$30, not on the menu)
@@ -142,7 +154,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
         `${name}が冷蔵庫から${d.ja}を1${jaUnit}取って飲んだ（原価 ${money(cost)}、店の自家消費）`,
         `${name} took one ${d.en.toLowerCase()} from the fridge to drink (cost ${money(cost)}, the shop's own use)`))
     }
-    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.giveSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SELF_DRINK.onTake = null }
+    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.giveSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SELF_DRINK.onTake = null; SUPPLIES.again = () => true }
   }, [langRef, sellSideRef, bills, owing, setPaidTick, book, menuByRef, stockRef, shiftStockRef])
   /** a customer walked out: take back the price of what they didn't eat */
   const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {

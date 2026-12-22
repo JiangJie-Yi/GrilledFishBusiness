@@ -63,13 +63,12 @@ export function fetchedAt(by: 'call' | 'app', told: number, ready: number | unde
 /** whether whoever an order's for is there by now: one who walked in for it, at once */
 export const hasCome = (o: Pick<TakeoutOrder, 'by' | 'told' | 'readyMin' | 'r' | 'came'>, now: number) =>
   !!o.came || !o.by || o.by === 'walk' || o.told === undefined || now >= fetchedAt(o.by, o.told, o.readyMin, o.r ?? 0.5)
-/** the latest it's fetched after the time they're told: an order on the phone's taken only if that's by closing, `left` minutes off, with so many skewers waiting for
- * the fire before it (`ahead`) */
+/** the latest it's fetched after the time they're told (an order on the phone's taken only if that's by closing: lastOrders) */
 export const FETCH_MIN = Math.max(CALL_ABOUT[1], RIDE[0] + RIDE[1])
-export const fitsByPhone = (cookMin: readonly number[], left: number, ahead = 0) => readyIn(cookMin, ahead) + FETCH_MIN <= left
 
-/** how an order on the phone stands: rung and not taken, being cooked, packed, fetched; let go unanswered, nothing left of what they'd like, or never fetched */
-export type PhoneState = 'ringing' | 'cooking' | 'ready' | 'fetched' | 'missed' | 'soldOut' | 'left'
+/** how an order on the phone stands: rung and not taken, being cooked, packed, fetched; let go unanswered, nothing left of what they'd like, or never fetched;
+ * (item 1837) turned down or given up as it couldn't be made by closing */
+export type PhoneState = 'ringing' | 'cooking' | 'ready' | 'fetched' | 'missed' | 'soldOut' | 'left' | 'late'
 /** what's on an order by its name in each language (`side`: a soup with it, not counted among its dishes) */
 export type Names = { zh: string; ja: string; en: string; side?: boolean }
 export const dishCount = (d: readonly Names[]) => d.reduce((n, x) => (x.side ? n : n + 1), 0)
