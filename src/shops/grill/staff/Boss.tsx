@@ -1857,10 +1857,10 @@ const HEAD_FOLD = /^Boss(Head|Face|Glass|Nose|Ear|Hair|Tenugui|Knot|Sideburn|Com
 const HEAD_SKIN = /^Boss(Head|Face|Nose|Ear)/
 const headSkins = (geo: THREE.BufferGeometry | null): HeadSkin[] => (geo ? DRESS.skin.map((s) => ({ ...s, col: geo.attributes.color as THREE.BufferAttribute })) : [])
 /** (item 1827) what's come over him this frame and what he's free to act it out with (scratch); how tall he stands in his own frame, for its hops;
- * how long after a clap of thunder he starts (s), and how long he's at it (the staff's: StaffFigure's JOLT_REACT, JOLT_FACE); how long before
- * he's in tears over the money again (s) */
+ * how long after a clap of thunder he starts (s; no `lag` of his own over it: first of them all, before the staff's JOLT_REACT and the customers', so he's
+ * one of the three who jump at it, nobody begun on theirs giving way to him), and how long the start's on him (s) */
 const CUE = noCue(), CUE_IN: Parameters<typeof bossCue>[0] = { asked: null, fret: false, glad: false, rushed: false, jolted: false, liked: false, flurry: 1e9, wept: 1e9, cheered: 1e9 }
-const ACT_ROOM = newRoom(), ACT_WHOLE = newRoom(1), BOSS_TALL = 0.97, BOSS_JOLT = [0.14, 0.9] as const
+const ACT_ROOM = newRoom(), ACT_WHOLE = newRoom(1), BOSS_TALL = 0.97, BOSS_JOLT = [0.02, 1] as const
 /** what he's feeling just now (moodCues' bossCue): `asked` a face put on him, `at` where he is, `a` what he's acted out so far */
 function bossFeels(asked: CrewFace | null, at: THREE.Object3D, a: Actor) {
   const now = performance.now(), jolt = (now - THUNDER_JOLT.at) / 1000 - BOSS_JOLT[0]
@@ -2204,7 +2204,9 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
     // (item 1827: what he feels acted out: out on the floor, as his own figure's (what he's at there leaves him so much room, userData.actRoom:
     // guestbar/ownerWalker, which lays it on over how it moves him); on the character viewer's stand (`waistFan`), each face asked for, once.
     // Not upstairs, in his bath or his bed)
-    const A = (actor.current ??= newActor(4.2)), room = obj.userData.actRoom as Room | undefined, shown = waistFan ? ACT_WHOLE : room
+    // (he's one of those of the shop at theirs, not two: this copy and his own figure at his fire have it as his, the one hidden at whatever the one that's
+    // seen is at (moodPose's `as`), so he's half way through the same cheer as he goes out to the floor or back to his fire)
+    const A = (actor.current ??= newActor(4.2, waistFan ? null : 'owner')), room = obj.userData.actRoom as Room | undefined, shown = waistFan ? ACT_WHOLE : room
     let showing = false
     if (shown) {
       // (none of it under a motion in the editor, item 1828)
@@ -2213,7 +2215,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
       if (!waistFan && obj.parent) sight(A, obj.parent, camera)
-      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan ? 0 : undefined, waistFan)
+      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan || CUE_IN.jolted ? 0 : undefined, waistFan, waistFan ? null : CUE.weight)
       washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     }
     // (no squash and stretch of its own over the act's; nor sat for a picture (FaceOnly), nor a blink then)
@@ -5737,9 +5739,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over him acted out (game/staff/moodCues' bossCue,
     // data/moodActs), the whole of him with his face, as his staff's is: glad of the money in, cross telling one of them off, in a flurry as a customer
     // near him complains, in tears over the debt, jumping at the thunder. Over whatever he's at, as far as that leaves him room (his hands stay at
-    // his fire, his phone, his book); not at his futon, the shrine, the cat, nor carried about, nor seen from out of his own eyes)
-    const A = (actor.current ??= newActor(4.2))
-    if (edit || (bedOn && bd.phase !== 'till') || carry.current || VIEW_NOW.id === 'boss' || !m.visible) CUE.mood = null
+    // his fire, his phone, his book); not at his futon, the shrine, the cat, nor carried about, nor seen from out of his own eyes. Hidden while the copy
+    // of him's out on the floor, he's at whatever that one's at: half way through a cheer as he's back at his fire, he's at it there too)
+    const A = (actor.current ??= newActor(4.2, 'owner'))
+    if (edit || (bedOn && bd.phase !== 'till') || carry.current || VIEW_NOW.id === 'boss') CUE.mood = null
     else bossFeels(performance.now() < BOSS_FACE.until ? BOSS_FACE.face : null, m, A)
     {
       const work = act === 'hold' || act === 'dab' || act === 'pierce' || act === 'taste' || act === 'drink', easy = act === 'tongs' || act === 'fan' || act === 'book' || act === 'phone' || act === 'wipe'
@@ -5754,7 +5757,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       ACT_ROOM.spin = ACT_ROOM.body === 1 && ACT_ROOM.r ? TO_SIGHT.stand : 0
     }
     sight(A, m, camera)
-    const showing = actOut(A, 'owner', CUE.mood, ACT_ROOM, performance.now() / 1000, dt, CUE.size)
+    const showing = actOut(A, 'owner', CUE.mood, ACT_ROOM, performance.now() / 1000, dt, CUE.size, CUE_IN.jolted ? 0 : undefined, false, CUE.weight)
     if (showing) { layBody(A.p, b, BOSS_TALL); actLeant.current = A.p.lean } else upright(b)
     washHead(skin.of, skin.wash, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     // (item 1364: his folded futon in his arms, taken up or carried: where it is as he's drawn this frame, his palms on it (futonHeld))

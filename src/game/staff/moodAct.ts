@@ -11,9 +11,11 @@ export type ActState = { mood: ActMood | null; at: number; hold: number; size: n
   /** the pose cut into by another feeling, and since when: gone over from in CUT_S */
   from: ActPose; cutAt: number
   /** whether what they feel was a thing of its own as last heard (stepAct's `news`) */
-  news: boolean }
+  news: boolean
+  /** let go of (endAct): not held on any longer, though they feel it still */
+  left: boolean }
 export const restPose = (): ActPose => Object.fromEntries(ACT_CHANNELS.map((c) => [c, 0])) as ActPose
-export const newAct = (): ActState => ({ mood: null, at: 0, hold: 0, size: 1, want: null, last: {}, from: restPose(), cutAt: -1e9, news: false })
+export const newAct = (): ActState => ({ mood: null, at: 0, hold: 0, size: 1, want: null, last: {}, from: restPose(), cutAt: -1e9, news: false, left: false })
 
 /** how long one act takes to go over into another that cuts in (s) */
 export const CUT_S = 0.09
@@ -48,10 +50,11 @@ export function stepAct(s: ActState, want: ActMood | null, now: number, size = 1
     beginAct(s, want, now, size)
     return
   }
-  // (still at it: held on, a round at a time)
-  if (s.mood && want === s.mood) {
+  // (still at it: held on, a round at a time; not once it's been let go of (endAct): given its next round the very next frame, it went on as before; nor
+  // once they're coming back from it: heard again just then, they were back in the middle of it from one frame to the next)
+  if (s.mood && want === s.mood && !s.left) {
     const [, most] = holdOf(s.mood), held = now - s.at - inS(s.mood)
-    if (held > s.hold - 0.05 && s.hold + 1e-6 < most) s.hold = Math.min(most, s.hold + MOOD_ACTS[s.mood].loop.s)
+    if (held > s.hold - 0.1 && held < s.hold + 0.05 && s.hold + 1e-6 < most) s.hold = Math.min(most, s.hold + MOOD_ACTS[s.mood].loop.s)
   }
 }
 /** begun at once, whatever they're at (and gone over into from what they were acting) */
@@ -62,11 +65,13 @@ export function beginAct(s: ActState, mood: ActMood, now: number, size = 1) {
   s.at = now
   s.hold = holdOf(mood)[0]
   s.size = size
+  s.left = false
   s.last[mood] = now
 }
-/** let go now, whatever's left of it (they've gone off to do something that wants all of them) */
+/** let go now, whatever's left of it (they've gone off to do something that wants all of them; another's matters more just now, moodStage) */
 export function endAct(s: ActState, now: number) {
   if (!s.mood) return
+  s.left = true
   const i = inS(s.mood)
   s.hold = Math.min(s.hold, Math.max(0, now - s.at - i))
 }
@@ -131,12 +136,9 @@ export function roundAt(s: ActState, now: number): number {
   return t < 0 || left <= 0 ? 0 : (s.cutAt === s.at ? 1 : smooth(t / ROUND_IN)) * smooth(left / ROUND_OUT)
 }
 /** how far round from where they face whoever's watching is, as they go about at their act: `to` as it comes out this frame, by the way round nearest
- * the last frame's (`was`), so one with their back square to it keeps to the one shoulder; well past their back it's round by the other */
-const PAST_BACK = Math.PI + 0.25
-export function offFrom(to: number, was: number): number {
-  const off = was + Math.atan2(Math.sin(to - was), Math.cos(to - was))
-  return Math.abs(off) > PAST_BACK ? off - Math.sign(off) * 2 * Math.PI : off
-}
+ * the last frame's (`was`), so one with their back square to it keeps to the one shoulder, and past their back too, till too much is missed of their face
+ * by it (`missedBy`) */
+export const offFrom = (to: number, was: number): number => was + Math.atan2(Math.sin(to - was), Math.cos(to - was))
 /** how far their head and the whole of them turn (radians, round to their left +) for one watching from `off` round from where they face: no further
  * than it takes to see their face; the head first, the rest of the way the whole of them, up to `spin`, and what's left of it over their shoulder.
  * Written into `out` */
@@ -148,6 +150,31 @@ export function toSight(off: number, spin: number, m: ActMood, out: { head: numb
   out.head = side * Math.min(all - body, TO_SIGHT.back)
   out.body = side * body
   return out
+}
+const LOOK = { head: 0, body: 0 }
+/** how much of the way round to being seen their face is short of, turned as far as they go (radians) */
+const shortOf = (off: number, spin: number, m: ActMood) => {
+  toSight(off, spin, m, LOOK)
+  return Math.max(0, Math.abs(off) - TO_SIGHT.open) - Math.abs(LOOK.head) - Math.abs(LOOK.body)
+}
+/** how much more of their face would be seen over the other shoulder, whoever's watching gone past their back (radians, 0 none: one stood free, the whole
+ * of them following, has it seen by the same one till they're 70 degrees past; one walking, their head alone turned, misses the more of it the further) */
+export function betterBy(off: number, spin: number, m: ActMood): number {
+  const by = Math.abs(off)
+  return by > Math.PI ? Math.max(0, shortOf(by, spin, m) - shortOf(2 * Math.PI - by, spin, m)) : 0
+}
+/** what's been missed of it by now (radians x seconds), `s` more gone by: none as soon as the one they look over is as good again */
+export function missedBy(missed: number, off: number, spin: number, m: ActMood, s: number): number {
+  const by = betterBy(off, spin, m)
+  return by ? missed + by * s : 0
+}
+/** whether that's enough for them to look round by the other one (by the front, they get to it), `left` of it to go (s): their face the better seen facing
+ * front already, a frame or two of it (`AT_ONCE`: not as a step of theirs puts them round and back); the front away from whoever's watching, not till
+ * they've had only their profile for near enough a second (`IN_TIME`: on the way back to their place and turned to it, they've mostly got there by then,
+ * room for the whole of them to follow), nor for a glimpse of it as it's all but over (`LEAST`) */
+const AT_ONCE = 0.1, IN_TIME = 0.9, LEAST = 1.2
+export function goesOver(missed: number, off: number, spin: number, m: ActMood, left: number): boolean {
+  return 2 * Math.PI - Math.abs(off) < TO_SIGHT.open + shortOf(off, spin, m) ? missed > AT_ONCE : missed > IN_TIME && left > LEAST
 }
 /** the face at `now` (s): the last one said by then; null when nothing's acted out, or as it's all but over (their own again) */
 export function faceAt(s: ActState, now: number): ActFace | null {
