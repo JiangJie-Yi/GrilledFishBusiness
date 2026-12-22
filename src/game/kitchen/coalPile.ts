@@ -150,9 +150,31 @@ export const COAL_MAX = 42
 /**
  * How many of the sticks on the bed burn as the fire's level is (item 199, the owner's: 「庫存的東西沒對上」: the fire's gauge at 94% over a
  * bed burnt to grey ash: each stick went to ash on its own five minutes, the gauge took ninety to fall): a handful's sticks for each
- * handful the level holds (a full fire about 36); the newest that many kept burning, the rest going to ash as ever.
+ * handful the level holds (a full fire about 36): that many kept burning, the rest going to ash as ever (which: keepBurning).
  */
 export const glowingFor = (fire: number) => Math.max(0, Math.round(fire * STICKS_PER_PORTION / CHARCOAL_BOOST))
+/** a stick on the bed as it burns: how long it has (s), how long it'd last against the others (lastsFor), and whether it's kept burning */
+export type Burning = { age: number; lasts?: number; held?: boolean }
+/** whether `a` goes to ash before `b`: one on its way there already (past `at`, how far they burn while they're kept: s), the furthest gone
+ * first; then of those burnt as far as that the one that lasts the least; then the oldest */
+const goesBefore = (a: Burning, b: Burning, at: number) => {
+  if (a.age > at || b.age > at || a.age < at || b.age < at) return a.age > b.age
+  return (a.lasts ?? Infinity) < (b.lasts ?? Infinity)
+}
+/**
+ * `keep` of the sticks on the bed (`on`, the oldest first) kept burning, the rest let go to ash (their `held` set). Item 1835: which, by how
+ * long each lasts. The oldest had gone first: the heap's own footing, then the ones leant on it, so late in the evening its middle sank and
+ * left its ring standing; the stubs and the ones out at its foot go first now, as they do in a real one, and it draws in from outside.
+ */
+export function keepBurning(on: Burning[], keep: number, at: number) {
+  for (const c of on) c.held = keep > 0
+  if (keep <= 0) return
+  for (let go = on.length - keep; go > 0; go--) {
+    let next: Burning | null = null
+    for (const c of on) if (c.held && (!next || goesBefore(c, next, at))) next = c
+    next!.held = false
+  }
+}
 export const COAL_PER_ADD = { min: 6, max: 7 }
 
 /** a broken-off piece of a stick that has burnt through: about this round (it's thinner than the stick it came from) */
@@ -653,6 +675,12 @@ function heapOf(laid: Lay[], turn: number) {
     return { x: c * e - s * v, z: s * e + c * v, d: Math.hypot(e, v) }
   }
   return { want: (x: number, z: number) => shape(c * x + s * z, c * z - s * x), high: shape(way.top[0], way.top[1]), out }
+}
+/** how long a stick lasts in the fire, against the others of its bed: the longer the more of it there is (a broken stub's gone well before a stout
+ * one), the less the further out it lies (binchotan burns by its neighbours' heat, and greys over and goes out off by itself): 30 cm out
+ * counts as much as a whole common stick */
+export function lastsFor(l: Lay, turn = 0) {
+  return volumeOf(l.half ?? STICK_HALF, l.r ?? STICK_R) / volumeOf(0.13, 0.0316) - heapOf([l], turn).out(l.x, l.z).d / 0.3
 }
 /**
  * Where a stick comes in to, toward the middle of its `heap`: of the `ways` it may, the first that will do (`fits`: how it'd lie there), from
