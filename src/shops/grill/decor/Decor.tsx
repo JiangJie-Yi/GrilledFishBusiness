@@ -31,6 +31,8 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { HearthLamp } from '@/shops/grill/decor/hearthLamp'
 import { HoodCord } from '@/shops/grill/decor/hoodCord'
 import { Fryer, GasStove } from '@/shops/grill/kitchen/Stove'
+import { useStoveFood } from '@/shops/grill/kitchen/stoveFood'
+import { rawPile, useRawFood } from '@/shops/grill/kitchen/rawFood'
 import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
 import { HEAT_S, heatNow, nextHeat, setSoup, soupGoes, SOUP_BOWLS } from '@/game/kitchen/soup'
 import { LowPlateRack, PlateRack } from '@/shops/grill/kitchen/PlateRack'
@@ -612,11 +614,14 @@ const KNOB_SCALE = (() => {
   return { geo, mat: new THREE.MeshBasicMaterial({ vertexColors: true }) }
 })()
 useGLTF.preload(FREEZER_URL)
+/** where the freezer's model has each piece of food lie (blender/freezer.py): FzAt_Mackerel_0, FzAt_IceBed_0 */
+const FZ_AT = /^FzAt_([A-Za-z]+)_(\d+)$/
 /**
  * The ingredient freezer (blender/freezer.py): a wide chest freezer along the kitchen's back wall by the staff door, pale blue-white on a
  * dark plinth, its compressor housing at the right end (louvres, the temperature display and the red lamp), the lid hinged on its back
- * edge, no ink lines round it. Inside, as a fish shop's freezer: whole fish glazed in ice, vacuum-packed fillets, a styrofoam fish box,
- * the saury in a wire basket, blocks of ice, the stock packed below. Its lid's lifted by the second cook's hand as he takes something out
+ * edge, no ink lines round it. Inside, as a fish shop's freezer: open styrofoam boxes of crushed ice, a row in them to each kind (ayu,
+ * mackerel; salmon, yellowtail; black cod), the saury in a wire basket, the stock packed below; the fish the grill's own, raw, as big as
+ * they're cooked, as many of each as there's stock for (items 1824 and 1831). Its lid's lifted by the second cook's hand as he takes something out
  * for an order (item 1212: held part way up, let down shut before he turns away), a cool light spilling out over what's in it as it's up,
  * and it can be opened by hand, a click (and shut again with another). Its display shows the temperature inside, and the knob under it sets the thermostat (game/freezer).
  */
@@ -624,6 +629,7 @@ function IngredientFridge() {
   const lid = useRef<THREE.Object3D | null>(null)
   const light = useRef<THREE.PointLight>(null)
   const fz = useGLTF(FREEZER_URL) as unknown as { scene: THREE.Group }
+  const ices = useStoveFood(), raw = useRawFood('#e9f3ff', 1.08)
   const model = useMemo(() => {
     const root = fz.scene.clone(true)
     const made = new Map<THREE.Material, THREE.Material>()
@@ -654,6 +660,20 @@ function IngredientFridge() {
     for (const n of ['FreezerLid', 'FreezerGoods']) { const g = root.getObjectByName(n); if (g) mergeByMaterial(g) }
     return root
   }, [fz])
+  /** the fish and the ice, where the model has them lie: one draw a picture, one of ink, and which of its pieces are each kind's */
+  const food = useMemo(() => {
+    const at: THREE.Object3D[] = [], root = new THREE.Group(), items: THREE.Mesh[][] = [], kinds = new Map<string, number[]>()
+    fz.scene.traverse((o) => { if (FZ_AT.test(o.name)) at.push(o) })
+    for (const o of at) {
+      const [, id, k] = FZ_AT.exec(o.name)!, m = id.startsWith('Ice') ? ices.mesh(id) : raw(id)
+      if (!m) continue
+      m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale)
+      root.add(m)
+      if (!id.startsWith('Ice')) { if (!kinds.has(id)) kinds.set(id, []); kinds.get(id)![+k] = items.length }
+      items.push([m])
+    }
+    return { root, kinds, pile: rawPile(root, items, 0.0032), at: -1e9 }
+  }, [fz, ices, raw])
   // (its lid and what's in it, looked up in the model as drawn)
   lid.current = model.getObjectByName('FreezerLid') ?? null
   const goods = model.getObjectByName('FreezerGoods') ?? null
@@ -700,7 +720,14 @@ function IngredientFridge() {
       else lid.current.rotation.x += ((FREEZER.open ? -1.85 : 0) - lid.current.rotation.x) * 0.1
     }
     // (shut, nothing inside can be seen: not drawn; open, empty with none of its foods in stock (item 182: full under a panel saying 0))
-    if (goods) goods.visible = (!lid.current || lid.current.rotation.x < -0.02) && anyInStock(FROZEN_FOODS)
+    const seen = (!lid.current || lid.current.rotation.x < -0.02) && anyInStock(FROZEN_FOODS)
+    if (goods) goods.visible = seen
+    food.root.visible = seen
+    // (as many of each kind as there's stock for (game/pantry's unitsShown), the first of them down the last to go)
+    if (seen && performance.now() - food.at > 500) {
+      food.at = performance.now()
+      for (const [id, at] of food.kinds) { const n = unitsShown(SUPPLIES.has(id), at.length, parOf(id)); at.forEach((i, k) => food.pile.show(i, k < n)) }
+    }
     // (as much light out as the lid's up: a hand's lift (29 degrees) a little over half of it)
     if (light.current) light.current.intensity += (Math.min(1, (lid.current ? -lid.current.rotation.x : open) / 0.9) * 0.45 - light.current.intensity) * 0.12
   })
@@ -712,6 +739,7 @@ function IngredientFridge() {
         onPointerOver={(e) => { handOver.onPointerOver(e); setTip({ title: '食材冷凍櫃', hint: FREEZER.open ? '點一下關上' : '點一下打開食材櫃' }) }}
         onPointerOut={(e) => { handOver.onPointerOut(e); setTip(null) }}>
         <primitive object={model} />
+        <primitive object={food.root} />
       </group>
       <AnchoredLight light={light} position={[-HOUSE / 2, H - 0.12, 0.15]} color="#cfe9ff" intensity={0} distance={2.4} decay={1.6} />
       {/* the temperature on the housing's display, and the thermostat's two buttons under it (up a degree, down a degree) */}
@@ -961,11 +989,12 @@ useGLTF.preload(MISOPOT_URL)
 const MISO_AT = { along: 4.28, lay: -0.5 - 0.937 }
 const MISO_SCALE = 1.05
 const MISO_TOP = COUNTER_TOP
-/** the soup's surface in the miso pot's model, brim-full, and the lowest it's drawn (blender/misopot.py's SOUP; its inside straight to 0.03) */
+/** the soup's surface in the miso pot, brim-full, and the lowest it's drawn (blender/misopot.py's SOUP; its inside straight to 0.03) */
 const SOUP_TOP = 0.31, SOUP_LOW = 0.05
 function MisoPot() {
   useStudio()
   const gltf = useGLTF(MISOPOT_URL) as unknown as { scene: THREE.Group }
+  const food = useStoveFood()
   const pot = useMemo(() => {
     const r = gltf.scene.getObjectByName('MisoPot')!.clone(true)
     r.position.set(0, 0, 0)
@@ -995,15 +1024,18 @@ function MisoPot() {
       m.castShadow = true
       m.receiveShadow = true
     })
-    inkModel(r, (m) => /Soup|Inside/.test(m.name), { width: 0.0016, weld: true })
-    // (it never moves: its parts and their ink lines folded together by material (they were some twenty draws)); the soup's surface kept apart,
-    // drawn only when there's soup in it (game/soup: empty when the day starts)
-    const soup = r.getObjectByName('MisoSoup')!
+    inkModel(r, (m) => /Inside/.test(m.name), { width: 0.0016, weld: true })
+    // (it never moves: its parts and their ink lines folded together by material (they were some twenty draws))
     plainColours(r)
-    // (its lid kept out too, to be lifted off and back on a click (item 260))
-    mergeByMaterial(r, (o) => o === soup || (!!lid && (o === lid || o.parent === lid)))
-    return { root: r, soup, soupY: soup.position.y, lid, lidY: lid?.position.y ?? 0, lidZ: lid?.position.z ?? 0 }
-  }, [gltf])
+    // (its lid kept out, to be lifted off and back on a click (item 260))
+    mergeByMaterial(r, (o) => !!lid && (o === lid || o.parent === lid))
+    // (the soup in it the bowls' own, tofu, wakame and green onion afloat (blender/stovefood.py's PotSoup, items 1824 and 1831): a thing of its
+    // own, drawn only when there's soup in it (game/soup: empty when the day starts); by this name GuestBar3D's potAt finds how high it is)
+    const soup = food.mesh('PotSoup')
+    soup.name = 'MisoSoup'
+    r.add(soup)
+    return { root: r, soup, lid, lidY: lid?.position.y ?? 0, lidZ: lid?.position.z ?? 0 }
+  }, [gltf, food])
   // (item 260, the owner's, 2026-11-17: 「味僧湯鍋不能互動」: as the rice cooker is: pointed at, how it's getting on, kept up to date; clicked,
   // its lid lifted up and back to see the soup (and on again), or, empty with the makings in stock, a pot of it made)
   const open = useRef(false), openK = useRef(0), hov = useRef(false)
@@ -1040,7 +1072,7 @@ function MisoPot() {
     // (its surface as high as the bowls left in it (item 199: drawn brim-full till the last bowl was ladled): the pot's twelve at the brim,
     // from SOUP_TOP down to SOUP_LOW over the inside's straight walls (blender/misopot.py: the soup at 0.31, the walls straight to 0.03))
     const full = st === 'hot' ? SOUP.left : SOUP.batch
-    pot.soup.position.y = pot.soupY - (SOUP_TOP - SOUP_LOW) * (1 - Math.min(1, full / SOUP_BOWLS))
+    pot.soup.position.y = SOUP_TOP - (SOUP_TOP - SOUP_LOW) * (1 - Math.min(1, full / SOUP_BOWLS))
     if (steam.current) {
       steam.current.visible = st !== 'empty'
       const s = st === 'hot' ? 1 : st === 'heating' ? 0.4 + 0.6 * (1 - SOUP.pot.left / HEAT_S) : 0
@@ -1085,38 +1117,11 @@ const DENKI_AT = { along: 4.3, lay: 1.742 - 1.1 - 0.937 - 0.43 }
 const DENKI_SCALE = 1.45
 const DENKI_TOP = COUNTER_TOP
 const LAMP_OFF = new THREE.Color('#3a1a14'), LAMP_COOK = new THREE.Color('#ff3a20'), LAMP_WARM = new THREE.Color('#ffb030')
-/** cooked rice from above: grains packed, each a little oval catching the light, a soft shadow between them; and lit a little from within,
- * so it reads white down in the pot's shadow (item 260, the owner's, 2026-11-17: 「電鍋打開沒飯」: five bowls' worth was there, a plain pale
- * disc on the pot's floor, and read as the empty floor) */
-const COOKER_RICE_TEX = (() => {
-  if (typeof document === 'undefined') return null
-  const S = 256, c = document.createElement('canvas')
-  c.width = c.height = S
-  const g = c.getContext('2d')!
-  g.fillStyle = '#d6d0c0'
-  g.fillRect(0, 0, S, S)
-  let r = 260
-  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647)
-  for (let k = 0; k < 1400; k++) {
-    g.save()
-    g.translate(rnd() * S, rnd() * S)
-    g.rotate(rnd() * Math.PI)
-    g.fillStyle = 'rgba(120, 108, 86, 0.35)'
-    g.beginPath(); g.ellipse(0.8, 0.9, 4.6, 2.3, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = k % 3 ? '#f7f4ec' : '#fffdf8'
-    g.beginPath(); g.ellipse(0, 0, 4.2, 2.0, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = 'rgba(255, 255, 255, 0.9)'
-    g.beginPath(); g.ellipse(-1.4, -0.6, 1.6, 0.7, 0, 0, Math.PI * 2); g.fill()
-    g.restore()
-  }
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  return t
-})()
-const COOKER_RICE_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: COOKER_RICE_TEX, emissive: '#fff8ec', emissiveMap: COOKER_RICE_TEX, emissiveIntensity: 0.35 })
+/** where the rice is in the cooker with the last of it left: on its inner pot's floor (blender/denkinabe.py) */
+const COOKER_RICE_Y = 0.038
 function DenkiNabe() {
   const gltf = useGLTF(DENKI_URL) as unknown as { scene: THREE.Group }
+  const food = useStoveFood()
   const model = useMemo(() => {
     const r = gltf.scene.getObjectByName('DenkiNabe')!.clone(true)
     r.position.set(0, 0, 0)
@@ -1139,16 +1144,14 @@ function DenkiNabe() {
       m.receiveShadow = true
     })
     inkModel(r, (m) => m.name.startsWith('DenkiLamp'), { width: 0.0016, weld: true })
-    const lid = r.getObjectByName('DenkiLid')!, lever = r.getObjectByName('DenkiLever')!, rice = r.getObjectByName('DenkiRice')!
+    const lid = r.getObjectByName('DenkiLid')!, lever = r.getObjectByName('DenkiLever')!
     plainColours(r)
-    mergeByMaterial(r, (o) => o === lid || o.parent === lid || o === lever || o.parent === lever || o === rice)
-    // (the rice its grains (item 260): its picture laid flat from above over it, the grains big enough to read down in the pot)
-    if ((rice as THREE.Mesh).isMesh) {
-      const rm = rice as THREE.Mesh, pos = rm.geometry.attributes.position, uv = new Float32Array(pos.count * 2)
-      for (let i = 0; i < pos.count; i++) { uv[i * 2] = pos.getX(i) * 3.6; uv[i * 2 + 1] = pos.getZ(i) * 3.6 }
-      rm.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-      rm.material = COOKER_RICE_MAT
-    }
+    mergeByMaterial(r, (o) => o === lid || o.parent === lid || o === lever || o.parent === lever)
+    // (the rice the bowls' own (blender/stovefood.py's KamaRice, items 1824 and 1831), its grains as big, painted bright enough to read white
+    // down in the pot (item 260, the owner's, 2026-11-17: 「電鍋打開沒飯」: five bowls' worth was there, a plain pale disc on the pot's floor,
+    // and read as the empty floor))
+    const rice = food.mesh('KamaRice')
+    r.add(rice)
     // (its paddle's place in the holder on its front right (item 618, blender/denkinabe.py's DenkiPaddleTip and DenkiPaddleGrip): its grip
     // there, pointing down through its tip, its face out from the cooker's middle (SideBowls' paddle: its grip at its origin, its blade out
     // along +z, its face +y))
@@ -1160,8 +1163,8 @@ function DenkiNabe() {
       const face = out.addScaledVector(dir, -out.dot(dir)).normalize()
       rest = { grip: gripAt.clone(), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(face, dir), face, dir)) }
     }
-    return { root: r, lid, lidY: lid.position.y, lidZ: lid.position.z, lever, leverY: lever.position.y, lamp, rice, riceY: rice.position.y, rest }
-  }, [gltf])
+    return { root: r, lid, lidY: lid.position.y, lidZ: lid.position.z, lever, leverY: lever.position.y, lamp, rice, rest }
+  }, [gltf, food])
   /** its paddle (item 618): SideBowls' own, as the hands' is drawn (GuestBar3D hides it the frame it shows theirs, out of the holder) */
   const paddle = usePaddleModel()
   const steam = useRef<THREE.Group>(null)
@@ -1205,7 +1208,7 @@ function DenkiNabe() {
     model.lid.rotation.x = -o * 1.05
     // (the rice in it: as high as what's left, nothing when it's empty (shrunk away: its material drawn from the start); cooking, a full pot)
     const left = k.state === 'cooking' ? 1 : k.state === 'done' ? RICE.rice / RICE_FULL : 0
-    model.rice.position.y = model.riceY + Math.max(0, left) * 0.15
+    model.rice.position.y = COOKER_RICE_Y + Math.max(0, left) * 0.15
     model.rice.scale.setScalar(left > 0 ? 1 : 0.0001)
     if (steam.current) steam.current.visible = k.state !== 'empty'
     const want = cooking ? 0.45 + 0.6 * boil : k.state === 'done' ? 0.25 + 0.6 * o : 0

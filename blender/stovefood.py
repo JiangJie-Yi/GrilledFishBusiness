@@ -731,12 +731,13 @@ def pan_roll():
 # Beside a meal: the bowl of rice and the miso soup, and what the paddle and the ladle carry of them (their bowls: sidebowls.py)
 # =====================================================================
 
-RICE_R, RICE_H = 0.094, 0.082       # the heap's foot and its height, full (item 1556): the game sets it down and draws it in as it's eaten
+RICE_R, RICE_H = 0.094, 0.082
+POT_R, KAMA_R = 0.2895, 0.16        # half across the big pot's soup (misopot.py) and the cooker's rice (denkinabe.py), in their own models' units       # the heap's foot and its height, full (item 1556): the game sets it down and draws it in as it's eaten
 
 
-def boiled(q, seed):
+def boiled(q, seed, f=60.0):
     """white rice out of the cooker: each grain round, wet and a little clear, a warm shade down between them"""
-    g, who = rice(q.p, seed, 60.0)
+    g, who = rice(q.p, seed, f)
     col = mix((0.83, 0.79, 0.7), mix((0.96, 0.95, 0.91), (1.0, 1.0, 0.99), who), smooth(0.02, 0.5, g))
     return col, mix(0.55, 0.26, g), 0.0075 * g
 
@@ -819,6 +820,68 @@ def otama_soup():
     return Food("OtamaSoup", [piece([disc(0.05, 4)], lambda q: miso(q, seed, 0.05, ((-0.014, 0.012), (0.022, -0.006), (0.004, -0.028)), ((0.012, 0.022, 0.013, 0.0065, 20),)), seed=seed, name="soup", warm=(0.6, 0.4, 0.2), hollow=0.35)])
 
 
+def strewn(seed, n, r, apart, taken=()):
+    """`n` places within `r` of the middle, each at least `apart` from the rest, and from what's `taken` (x, z, how wide)"""
+    rnd, out = random.Random(seed), []
+    for _ in range(20000):
+        a, k = rnd.uniform(0, TAU), r * math.sqrt(rnd.random())
+        x, z = k * math.cos(a), k * math.sin(a)
+        if all(math.hypot(x - p[0], z - p[1]) > apart + (p[2] if len(p) > 2 else 0) for p in (*out, *taken)):
+            out.append((x, z))
+            if len(out) == n:
+                return out
+    raise RuntimeError("no room for %d" % n)
+
+
+def pot_soup():
+    """the big pot's face (misopot.py's MisoSoup, `POT_R` across half its inside), as the bowls' but more of everything, a little larger"""
+    seed = crc("PotSoup")
+    dice = strewn(seed, 17, 0.235, 0.075)
+    weed = strewn(seed + 1, 12, 0.24, 0.07, [(x, z, -0.022) for x, z in dice])
+    rings = strewn(seed + 2, 34, 0.265, 0.034, [(x, z, -0.004) for x, z in (*dice, *weed)])
+    rnd = random.Random(seed)
+    scraps = [(x, z, rnd.uniform(0.024, 0.034), rnd.uniform(0.012, 0.016), rnd.uniform(0, 180)) for x, z in weed]
+    parts = [piece([disc(POT_R, 8)], lambda q: miso(q, seed, POT_R, rings, scraps, 1.5), seed=seed, name="soup", warm=(0.6, 0.4, 0.2), hollow=0.35)]
+    for i, (x, z) in enumerate(dice):
+        big = rnd.uniform(0.0145, 0.0175)
+        cube = [p for p in cushion(lambda c, big=big: squircle(c, 12.0) * F32(big) * np.asarray((1, 0.9, 1), F32), 1, 1, 1) if not p.tag.endswith("-y")]
+        parts.append(piece(cube, tofu, where=turned([("x", rnd.gauss(0, 5)), ("y", rnd.uniform(0, 90))], 0, (x, 0.011 - big * 0.9, z)), seed=seed + 3 * i, name="tofu%d" % i, warm=(0.7, 0.5, 0.3), hollow=0.3, foot=0.008))
+    return Food("PotSoup", parts)
+
+
+def kama_rice():
+    """the cooker's rice (denkinabe.py's DenkiRice): turned over with the paddle, heaped in its middle, its grains the size of a bowl's"""
+    seed = crc("KamaRice")
+    top = lumps([disc(KAMA_R, 6, high=lambda k: 0.026 * (1 - k ** 2.4))], 0.009, 13.0, seed)
+    return Food("KamaRice", [piece(top, lambda q: boiled(q, seed, 87.0), seed=seed, name="rice", warm=(0.72, 0.6, 0.46), hollow=0.4)])
+
+
+# (the freezer's open boxes (blender/freezer.py): what the ice in one is across, and in the smaller one at the front; its own units)
+ICE = {"IceBed": (0.50, 0.374), "IceSlim": (0.50, 0.178)}
+
+
+def crushed(q, seed):
+    """crushed ice: chips of it lying any way, each its own shade and catching the light on its own faces, a clear blue down between them, wet"""
+    d1, d2, who = cells(q.p, 42.0, seed)
+    e1, e2, small = cells(q.p, 100.0, seed + 7)
+    gap, crack = 1 - smooth(0.02, 0.2, d2 - d1), 1 - smooth(0.0, 0.16, e2 - e1)
+    col = mix(mix((0.74, 0.86, 0.93), (0.99, 1.0, 1.0), smooth(0.1, 0.9, 0.7 * who + 0.3 * small)), (0.5, 0.7, 0.82), 0.62 * gap)
+    col = mix(col, (0.7, 0.85, 0.93), 0.35 * crack * (1 - gap))
+    return col, mix(0.16, 0.5, small), 0.0052 * who * (1 - gap) - 0.0024 * gap + 0.0012 * small
+
+
+def ice_bed(name):
+    """what the freezer's fish lies on in an open box, from wall to wall of it, heaped about a little"""
+    (w, d), seed = ICE[name], crc(name)
+
+    def on(u, v):
+        x, z = w * (u - 0.5), d * (0.5 - v)
+        p = xyz(x, np.zeros_like(x), z)
+        return xyz(x, 0.026 * (fbm(p, 9.0, seed, 3) - 0.5) + 0.012 * (fbm(p, 26.0, seed + 5, 2) - 0.5), z)
+    n = [round(s / 0.05) for s in (w, d)]
+    return Food(name, [piece([Patch(on, np.linspace(0, 1, n[0] + 1), np.linspace(0, 1, n[1] + 1), "top")], lambda q: crushed(q, seed), seed=seed, name="ice", warm=(0.5, 0.68, 0.8), hollow=0.35)])
+
+
 # =====================================================================
 # What they're served on
 # =====================================================================
@@ -893,9 +956,11 @@ def soup_bowl():
 # Put together
 # =====================================================================
 
-DISHES = (tamagoyaki, omurice, hand_rolls, hiyayakko, tsukemono, egg_drop, pan_egg, pan_roll, dish_plate, omu_plate, soup_bowl, chawan_rice, shamoji_rice, wan_soup, otama_soup)
+DISHES = (tamagoyaki, omurice, hand_rolls, hiyayakko, tsukemono, egg_drop, pan_egg, pan_roll, dish_plate, omu_plate, soup_bowl, chawan_rice, shamoji_rice, wan_soup, otama_soup, pot_soup, kama_rice, *(lambda n=n: ice_bed(n) for n in ICE))
 # (out in the bar's own metres, not the dishes' model's: set in sidebowls.py's bowls; the ladle's from its grip)
 AT_BAR = {"ChawanRice": (0, 0, 0), "ShamojiRice": (0, 0, 0), "WanSoup": (0, 0, 0), "OtamaSoup": (-0.185, 0.018 - 0.106, 0)}
+# (and in the pot's and the cooker's own units, as they're made)
+AS_MADE = {"PotSoup", "KamaRice", *ICE}
 
 
 def pieces():
@@ -906,10 +971,12 @@ def pieces():
 
 
 # (no line round these: a face in its bowl, the egg in a pan, soy run out over a plate, paper with its own drawn on it)
-BARE = {"EggDropTop", "PanEgg", "SoyPool", "FriesPaper", "TempuraPaper", "WanSoup", "OtamaSoup"}
+BARE = {"EggDropTop", "PanEgg", "SoyPool", "FriesPaper", "TempuraPaper", "WanSoup", "OtamaSoup", "PotSoup", "KamaRice", *ICE}
+# (down in the cooker the rice has to read white by the room's light alone: item 260, the owner's 「電鍋打開沒飯」)
+LIT = {"KamaRice": 0.6}
 # (how fine each piece's picture is drawn, to the rest)
 FINE = {"Chip": 1.15, "Pod": 1.3, "Prawn": 1.1, "PanEgg": 0.6, "PanRoll": 0.7, "FriesPaper": 0.62, "TempuraPaper": 0.62, "SoupBowl": 0.55, "SoyPool": 0.4, "Leaf": 0.85, "Oroshi": 1.25, "Gari": 1.2, "OmuRice": 1.15,
-        "Bonito": 1.0, "ChawanRice": 1.2, "WanSoup": 1.1, "OtamaSoup": 0.8, "ShamojiRice": 0.9}
+        "Bonito": 1.0, "ChawanRice": 1.2, "WanSoup": 1.1, "OtamaSoup": 0.8, "ShamojiRice": 0.9, "PotSoup": 0.62, "KamaRice": 0.8, "IceBed": 0.55, "IceSlim": 0.55}
 
 
 def shaded(me, over, rays=40, reach=0.075):
@@ -938,11 +1005,12 @@ def shaded(me, over, rays=40, reach=0.075):
     return out
 
 
-def tinted(me, ao=None, own=0):
-    """its corners' colour, for the game's shader: half all round, less where it's shut in (its first `own` corners; the rest its ink)"""
+def tinted(me, ao=None, own=0, light=0.5):
+    """its corners' colour, for the game's shader: half all round (its picture as painted; more, brighter), less where it's shut in (its first
+    `own` corners; the rest its ink)"""
     while me.color_attributes:
         me.color_attributes.remove(me.color_attributes[0])
-    c = np.full((len(me.vertices), 4), 0.5, F32)
+    c = np.full((len(me.vertices), 4), light, F32)
     c[:, 3] = 1
     if ao is not None:
         k = np.clip(ao * 1.12, 0, 1) ** 0.9
@@ -1160,7 +1228,7 @@ def build(foods, mat=None):
             if f.name not in BARE:
                 # (none over a plate's own floor: it would only ever show from under it)
                 G.inked(m, spot, False, unseen=(lambda p: p.normal.z > 0.95 and p.calc_center_median().z < FLOOR + 0.002) if f.name.endswith("Plate") else None, footed=f.name not in AT_BAR)
-            tinted(m)
+            tinted(m, light=LIT.get(f.name, 0.5))
             if mat is not None:
                 m.materials.append(mat)
             out[f.name] = m
@@ -1203,7 +1271,7 @@ def main(argv):
     bpy.context.collection.objects.link(root)
     parts = []
     for k, (n, m) in enumerate(build(foods, mat).items()):
-        m.transform(Matrix.Scale(0.5 if n in AT_BAR else OUT, 4))
+        m.transform(Matrix.Scale(1.0 if n in AS_MADE else 0.5 if n in AT_BAR else OUT, 4))
         x, y, z = AT_BAR.get(n, (0, 0, 0))
         m.transform(Matrix.Translation((x, -z, y)))
         o = bpy.data.objects.new(n, m)
