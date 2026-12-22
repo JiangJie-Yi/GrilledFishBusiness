@@ -230,7 +230,15 @@ export const pieceOf = (x: number, z: number, y: number, yaw: number, len: numbe
  */
 export function pieceRest(p: Lay, others: Lay[], lift = 0, turn = 0): Lay {
   const half = p.half ?? STICK_HALF, r = p.r ?? STICK_R
-  const by = others.filter((o) => Math.hypot(o.x - p.x, o.z - p.z) < 0.34 + (o.half ?? STICK_HALF)), rods = by.map((o) => rodOf(o, lift))
+  // (what's about it, looked round for again as it goes: the far side of the heap's foot is out of reach of where it starts)
+  let by: Lay[] = [], rods: Rod[] = [], hx = NaN, hz = NaN
+  const lookRound = (x: number, z: number, far: number) => {
+    if (Math.hypot(x - hx, z - hz) <= far) return
+    hx = x; hz = z
+    by = others.filter((o) => Math.hypot(o.x - x, o.z - z) < 0.34 + (o.half ?? STICK_HALF))
+    rods = by.map((o) => rodOf(o, lift))
+  }
+  lookRound(p.x, p.z, -1)
   const lying = (x: number, z: number, yaw: number, on: Lay[]): Lay => { const rest = lieAt(x, z, yaw, half, r, on, lift); return { ...p, x, z, yaw, y: rest.y, slope: rest.slope } }
   // (how far out toward the skewers' ring)
   const c = Math.cos(turn), s = Math.sin(turn), out = (x: number, z: number) => ((Math.abs(c * x + s * z) / RING.along) ** 4 + (Math.abs(c * z - s * x) / RING.across) ** 4) ** 0.25
@@ -244,6 +252,7 @@ export function pieceRest(p: Lay, others: Lay[], lift = 0, turn = 0): Lay {
   const high = (x: number, z: number) => { let y = surfaceY(x, z) + r; for (const o of rods) y = Math.max(y, topOver(o, x, z, r + o.r)); return y }
   let x = p.x, z = p.z, y = high(x, z)
   for (let i = 0; i < 20 && y > surfaceY(x, z) + r + 0.001; i++) {
+    lookRound(x, z, 0.24)
     let bx = x, bz = z, low = y
     for (let k = 0; k < 8; k++) {
       const a = (k * Math.PI) / 4, nx = x + Math.cos(a) * 0.022, nz = z + Math.sin(a) * 0.022, h = high(nx, nz)
@@ -253,6 +262,7 @@ export function pieceRest(p: Lay, others: Lay[], lift = 0, turn = 0): Lay {
     x = bx; z = bz; y = low
   }
   // (and about there, the way it lies lowest and flattest and stays: short of the skewers' ring, clear of the trivet)
+  lookRound(x, z, 0.02)
   let best = down, least = Infinity
   for (let i = 0; i < 81 && least > 0.002 + 0.2 * 0.02 * Math.ceil(i / 8); i++) {
     const d = 0.02 * Math.ceil(i / 8), a = (i * Math.PI) / 4 + d * 20, nx = x + Math.cos(a) * d, nz = z + Math.sin(a) * d
