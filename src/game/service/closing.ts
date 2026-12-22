@@ -5,6 +5,8 @@
  * that's put away: its timers go on, and nobody in the shop gets anywhere with no frame of it drawn. Measured with tests/e2e/_close1842.mjs.
  */
 import { SEEN_MOST } from '@/game/guests/lastOrders'
+import type { TakeoutOrder } from '@/game/guests/takeout'
+import type { GuestView } from '@/game/types'
 
 /** with no frame of the shop drawn for this long (ms), it isn't on the screen: the window's hidden, or the 3D view's lost for the moment (a glance at another
  * window's not that: the staff were sent home over the heads of those still in) */
@@ -91,9 +93,9 @@ const none = (): RoundNow => ({ ready: 0, soon: 0, toCome: 0 })
 export const newBarNow = (): BarNow => ({ plates: none(), sets: none(), stools: none(), sweep: none(), papers: none() })
 /** a place at the bar as those rounds see it: `kept`, someone's there yet (sat, at the toilet, just up from their stool), `eating`, or waiting on their food; `left`, what the last of them left
  * on it still there, `free`, to be taken up now, `clearing`, a server at it or their tray down by it; its pair, rest or soy dish on it (`things`, `dish` the dish), something in the basket by it
- * (`basket`, at the first of the two that share one), its paper down; its stool left out or turned; its stretch of the aisle swept; the round another of the floor's on it for (`on`) */
-export type PlaceNow = { kept: boolean; eating: boolean; left: boolean; free: boolean; clearing: boolean; things: boolean; dish: boolean; basket: boolean; paper: boolean; stool: boolean; swept: boolean; on: Round | null }
-export const newPlaceNow = (): PlaceNow => ({ kept: false, eating: false, left: false, free: false, clearing: false, things: false, dish: false, basket: false, paper: false, stool: false, swept: false, on: null })
+ * (`basket`, at the first of the two that share one), its paper down; its stool left out or turned; its stretch of the aisle swept, and mopped; the round another of the floor's on it for (`on`) */
+export type PlaceNow = { kept: boolean; eating: boolean; left: boolean; free: boolean; clearing: boolean; things: boolean; dish: boolean; basket: boolean; paper: boolean; stool: boolean; swept: boolean; mopped: boolean; on: Round | null }
+export const newPlaceNow = (): PlaceNow => ({ kept: false, eating: false, left: false, free: false, clearing: false, things: false, dish: false, basket: false, paper: false, stool: false, swept: false, mopped: false, on: null })
 /** whether a stretch of the aisle's kept from being swept by someone there or eating near by along the same counter (its places `from` to `to`, not itself) */
 export function sweepOff(at: readonly PlaceNow[], s: number, from: number, to: number) {
   for (let i = from; i < to; i++) if (at[i].kept && keepsSweepOff(Math.abs(i - s), at[i].eating)) return true
@@ -162,13 +164,43 @@ export const barLeft = (bar: BarNow, could: (r: Round) => boolean) => ROUNDS.som
  * or a takeaway, one of them's kept for that */
 export const mayWindUp = (toServe: boolean, others: number, hands: number) => !toServe || others + 1 < hands
 
+type Owed = Partial<Pick<TakeoutOrder, 'ready' | 'handed' | 'gone' | 'over' | 'sorry'>>
+const going = (o: Owed) => !o.handed && !o.gone && !o.over && !o.sorry
+/** whether there's food to make or to carry out yet: a diner with some of theirs still to come, a takeaway not all packed; and whether the floor's wanted for anyone: for that, or a takeaway to
+ * be handed over */
+export function foodToCome(guests: readonly Pick<GuestView, 'seat' | 'state' | 'items' | 'ate'>[], orders: readonly Owed[]) {
+  for (const g of guests) if (g.seat !== undefined && (g.state === 'waiting' || (g.state === 'eating' && g.items > g.ate.length))) return true
+  for (const o of orders) if (!o.ready && going(o)) return true
+  return false
+}
+export function toServe(guests: readonly Pick<GuestView, 'seat' | 'state' | 'items' | 'ate'>[], orders: readonly Owed[]) {
+  for (const o of orders) if (going(o)) return true
+  return foodToCome(guests, orders)
+}
+
 /** a stretch of the aisle's swept with customers in yet only this many places or more from anyone still eating along the same counter; beside one who's done, or waiting to pay, it may be */
 export const SWEEP_OFF = 2
 /** whether someone sat `gap` places from it keeps a stretch from being swept (0, their own) */
 export const keepsSweepOff = (gap: number, eating: boolean) => gap === 0 || (eating && gap < SWEEP_OFF)
+/** whether a stretch swept is to be mopped now, nobody there nor eating near by; how many are */
+export const mopFor = (at: readonly PlaceNow[], s: number, from: number, to: number) => at[s].swept && !at[s].mopped && !at[s].kept && !sweepOff(at, s, from, to)
+export function toMop(at: readonly PlaceNow[], perCounter: readonly number[]) {
+  let n = 0, from = 0
+  for (const k of perCounter) {
+    for (let s = from; s < Math.min(at.length, from + k); s++) if (mopFor(at, s, from, Math.min(at.length, from + k))) n++
+    from += k
+  }
+  return n
+}
+/** the aisle mopped behind the sweep by whoever swept it, the mop taken out as the broom's put back: with this many stretches of it or more to do, and time for it, before closing or with this
+ * many still sat past it. Not with the last of them going, nor the staff: it keeps nobody in */
+export const MOP_LEAST = 4, MOP_SAT = 3
+export const mopsAfter = (ready: number, sat: number, closing: boolean) => ready >= MOP_LEAST && (!closing || sat >= MOP_SAT)
 /** sweeping as they go along the aisle, how much of their walk they go at (one place to the next took a stop at each, two and a half of the game's minutes of it); and how long they're
  * at it where the way ends (their pace's seconds) */
 export const SWEEP_WALK = 0.26, SWEEP_END_S = 0.9
+/** and the mop along it, slower, its head over all of the boards (3.2 s stood at each place's stretch, before) */
+export const MOP_WALK = 0.18, MOP_END_S = 1.2
 
 /** a drink of their own before they go home (item 1300) only with the shop shut no longer than this (the game's minutes): it's not to keep the rest of them waiting */
 export const SIP_BY_MIN = 35

@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ASK_S, CLOSE_PACE, LET_BY_MIN, OVER_BEAT_MS, ROUNDS, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, barLeft, keepsSweepOff, mayWindUp, newBarNow, newPlaceNow, newStuck, nextRound, nightOver, readyFor, roundDue, seenNow, sipsBeforeHome, stuckStep, tally, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
+import { ASK_S, CLOSE_PACE, LET_BY_MIN, MOP_LEAST, MOP_SAT, OVER_BEAT_MS, ROUNDS, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, barLeft, foodToCome, keepsSweepOff, mayWindUp, mopsAfter, newBarNow, newPlaceNow, newStuck, nextRound, nightOver, readyFor, roundDue, seenNow, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
 import { SEEN_MOST } from '@/game/guests/lastOrders'
 import { CLOSE_ASK } from '@/data/talkLines'
 
@@ -117,6 +117,23 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
     then('有人坐的位子不掃，隔壁在吃的也不掃', () => { expect(keepsSweepOff(0, false)).toBe(true); expect(keepsSweepOff(SWEEP_OFF - 1, true)).toBe(true) })
     and('隔兩個位子就可以掃', () => { expect(keepsSweepOff(SWEEP_OFF, true)).toBe(false) })
     but('隔壁吃完了在等結帳，旁邊先掃沒關係', () => { expect(keepsSweepOff(1, false)).toBe(false) })
+  })
+  scenario('還有餐點要出、有外帶要交，才要留人招呼', ({ given, then, but, and }) => {
+    const sat = (state: 'waiting' | 'eating' | 'done', items: number, ate: number) => ({ seat: 2, state, items, ate: Array.from({ length: ate }, () => 'x') }) as never
+    given('一位客人點了三樣，才上了兩樣', (w) => { w.g = [sat('eating', 3, 2)] })
+    then('還有餐點要出', (w) => { expect(foodToCome(w.g, [])).toBe(true); expect(toServe(w.g, [])).toBe(true) })
+    but('都上齊了在吃、吃完了在坐，就沒有要招呼的', () => { expect(toServe([sat('eating', 3, 3)], [])).toBe(false); expect(toServe([sat('done', 3, 3)], [])).toBe(false) })
+    and('外帶還沒裝好，廚房還有事；裝好了，外場要交給他', () => { expect(foodToCome([], [{ ready: false }])).toBe(true); expect(foodToCome([], [{ ready: true }])).toBe(false); expect(toServe([], [{ ready: true }])).toBe(true) })
+    and('交出去了、不要了，就不算', () => { for (const o of [{ ready: true, handed: true }, { gone: true }, { over: true }, { sorry: true }] as const) expect(toServe([], [o as never])).toBe(false) })
+  })
+  scenario('掃完接著拖地，拖得完才拖，不為了拖地留人', ({ given, then, and, but }) => {
+    const bar = (kept: number[], swept: number[]) => Array.from({ length: 8 }, (_, s): PlaceNow => ({ ...newPlaceNow(), kept: kept.includes(s), eating: kept.includes(s), swept: swept.includes(s) }))
+    given('打烊了，還有三位在吃，另一張吧台掃好了', (w) => { w.at = bar([0, 1, 2], [4, 5, 6, 7]) })
+    then('掃的人把掃把放好，順手把拖把拿出來', (w) => { expect(toMop(w.at, [4, 4])).toBe(4); expect(mopsAfter(toMop(w.at, [4, 4]), 3, true)).toBe(true) })
+    and('還沒掃的、旁邊有人在吃的，不拖', () => { expect(toMop(bar([0], [1, 2, 3, 4]), [4, 4])).toBe(3) })
+    but('只掃了兩格，等下一次一起', () => { expect(mopsAfter(MOP_LEAST - 1, 5, true)).toBe(false) })
+    and('最後幾位要走了才掃完的，留到隔天開店前拖', () => { expect(mopsAfter(8, MOP_SAT - 1, true)).toBe(false) })
+    and('還沒打烊就只剩一兩位，有的是時間，照拖', () => { expect(mopsAfter(6, 1, false)).toBe(true) })
   })
   scenario('一個位子照順序收：盤子、筷子碟子、椅子，才掃那一格、收墊紙', ({ given, when, then, and, but }) => {
     const bar = (w: { at: PlaceNow[] }) => tally(w.at, [4, 4], newBarNow())

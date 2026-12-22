@@ -16,6 +16,7 @@ import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { mergedAway } from '@/scene/render/worldMerge'
 import { STORE_PASS, BASKETS, askedLeft, atSinkBins, DRINK_ASK, sinkBinsBusy } from '@/shops/grill/bar'
 import { binAtClose, CLOSE_BIN_HOLD_MIN, CLOSE_BIN_WAIT_MIN } from '@/game/service/closeUp'
+import { bagGoesOut } from '@/game/service/closing'
 import { worldMark } from '@/scene/render/hiddenMatrices'
 import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
@@ -25,6 +26,7 @@ import { bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE
 import { caseCost, emptyFillable, emptyGaps, orderCase } from '@/game/stock/drinkStock'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { DOOR_BOUND } from './shopFront'
+import { WINDING } from './closing'
 import { LANE_TAKEN, ownerInLane } from './walking'
 import { laneClearOf, laneWaits } from '@/game/staff/storeLane'
 import { EARTH_Y, STAFF_SCALE } from './fixedSizes'
@@ -1795,17 +1797,21 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // and 200 s, four and nearly seven of the shop's hours at ×2))
       // (item 1469: and as his shift ends under the auto-run (`who.off`: game/staff/shifts' autoWants), a bag out of the bins as he goes, as at
       // the closing: the rest of the night without him)
-      const ending = SHOP.leaving || !!who.off
+      // (item 1842: with the shop shut, as soon as nobody's sat at the bar any more and the last of their plates are in the sink, what was left on them in the bin (closing's
+      // bagGoesOut): once the shop was empty and all of the bar done, he was an hour and a quarter at it after the last customer, the rest of them gone home. Not at closing itself: what the last
+      // tables leave would lie in the food bin till the next night (item 1553))
+      const goes = bagGoesOut({ closing: SHOP.closing && WINDING.on, leaving: SHOP.leaving || !!who.off, sat: WINDING.sat, scraps: WINDING.scraps })
       const cb = closeBin.current, now = performance.now(), mins = minutesNow()
-      if (!ending) cb.from = -1
+      if (!goes) cb.from = -1
       else {
         if (cb.from < 0) cb.from = mins
         if (cb.day !== SHOP.day) { cb.day = SHOP.day; cb.n = 0 }
         if (SHOP.leaving && s.phase !== 'idle' && s.chore?.kind === 'bin' && mins - cb.from < CLOSE_BIN_HOLD_MIN) SHOP.sipAt = now
       }
-      const binLeft = ending && c.arrived && !c.trip && cb.n < 1
-      const binWait = binLeft && BASKETS.busy && mins - cb.from < CLOSE_BIN_WAIT_MIN
-      closeBinK = binLeft && !binWait && !SINK_BIN.out ? binAtClose(SINK_BIN.b) : null
+      const binLeft = goes && c.arrived && !c.trip && cb.n < 1, bag = binLeft ? binAtClose(SINK_BIN.b) : null
+      // (item 1842: the tissues go in the rubbish bin: not waited for with the food's bag)
+      const binWait = binLeft && bag !== 'food' && BASKETS.busy && mins - cb.from < CLOSE_BIN_WAIT_MIN
+      closeBinK = binWait || SINK_BIN.out ? null : bag
       // (shut: once back from what he was about, finishing up, then home; item 1393: the same for one off today)
       if (SHOP.leaving || who.off) {
         if (SHOP.leaving || c.trip) SHOP.walking.add(who.id)
@@ -1827,7 +1833,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     }
     /** along his way, out or back (back: the same way, walked from its end) */
     const walk = () => {
-      s.d = Math.min(s.len, s.d + dt * 1.0)
+      // (item 1842: out with the night's bag at his own pace, as on his way home, not worn into the shift)
+      s.d = Math.min(s.len, s.d + (s.closing ? dtWalk : dt) * 1.0)
       const back = s.phase === 'back'
       const { p, dir } = alongPath(s.path, back ? s.len - s.d : s.d)
       // (item 1462: those stepping aside for him see him on round its corners)
@@ -1920,7 +1927,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         const cupsUp = !SHOP.leaving && !who.off && !SHOP.closing
         const cupNeed = PAPER_CUPS.tube && cupsUp ? tubeWants(PAPER_CUPS.cups, SUPPLIES.has(CUPS)) : null
         if (cupNeed === 'restock' && SHOP.open && PAPER_CUPS.saidLow !== PAPER_CUPS.feeds) { PAPER_CUPS.saidLow = PAPER_CUPS.feeds; STAFF_SAY.say(who.id, CUPS_NO_SPARE) }
-        const next: StockChore = SHOP.leaving || who.off ? (closeBinK ? { kind: 'bin', which: closeBinK } : null) : SHOP.closing ? null : stockerChore({
+        const next: StockChore = closeBinK ? { kind: 'bin', which: closeBinK } : SHOP.leaving || who.off || SHOP.closing ? null : stockerChore({
           rolls: { m: TOILETS.m.room.paper, f: TOILETS.f.room.paper }, wcBusy: { m: busy('m'), f: busy('f') },
           fridgeShort: fridges.map((f) => emptyFillable(placesOf(f.n), FRIDGE_UNITS[f.n].shelves.map((sh) => sh.ids), DRINK_BACK.back)),
           // (and the drinks gone from each one's shelves: that fridge first (item 541))
@@ -1938,7 +1945,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         if (next && !(next.kind === 'roll' && !wcs) && !(next.kind === 'bin' && !ways) && !(next.kind === 'jug' && !jugWay())
           && !((next.kind === 'cups' || next.kind === 'cupBin') && !cupWay(next.kind))) {
           s.chore = next
-          s.done = false
+          s.done = false; s.closing = false
           s.slide = 0; s.fill = 0; s.filled = false; s.backOff = NaN; s.shove = 0; s.shut = 0; s.turnNow = false
           unload(g.current)
           s.takeFrom = null
@@ -1961,8 +1968,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             } else set([home.clone(), f.front.clone()])
           }
           else if (next.kind === 'bin') {
-            s.closing = !!SHOP.leaving || !!who.off
-            if (SHOP.leaving || who.off) closeBin.current.n++
+            s.closing = !!closeBinK
+            if (closeBinK) closeBin.current.n++
             s.ways = ways
             s.leg = 0
             set(ways!.toBin)
@@ -2278,7 +2285,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           // much as 140° from facing it: the lid's lip came out at his side and his hand went to it there))
           const turnLeft = (q: THREE.Vector3) => { if (!g.current) return 0; const f = Math.atan2(q.x - s.pos.x, q.z - s.pos.z), r = g.current.rotation.y; return Math.abs(Math.atan2(Math.sin(f - r), Math.cos(f - r))) }
           const goBack = () => { s.leg = 4; set(w.backFrom(s.pos)); s.phase = 'go'; if (g.current) g.current.userData.lean = 0 }
-          // (item 1349: the night's rubbish in, the shop being left: done here, home from here (his ways kept for it))
+          // (item 1349: the night's rubbish in, the shop being left: done here, home from here (his ways kept for it); item 1842: not left yet, back in with a new bag)
+          const offHome = () => s.closing && (SHOP.leaving || !!who.off)
           const doneOut = () => {
             s.leg = 0; s.closing = false; s.outside = true; s.phase = 'idle'; s.t = 0; s.chore = null
             if (g.current) g.current.userData.lean = 0
@@ -2299,7 +2307,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
               if (DUMPSTER_LIDS.perch === d.lid) s.t = Math.min(s.t, startOf(DUMP, 'lift') - 0.01)
               DUMPSTER_LIDS.shoo?.()
             }
-            if (s.t > endOf(DUMP)) { s.bag = null; if (s.closing) doneOut(); else goBack() }
+            if (s.t > endOf(DUMP)) { s.bag = null; if (offHome()) doneOut(); else goBack() }
           } else if (c.which === 'food') {
             // (item 1553: before the food waste drum, turned to it: its lid lifted, the bag poured out into it (binPose has his hands, the bag and
             // the food falling in), the lid let down, the bag folded up and pocketed; home from here as the shop's left, else back in for a new
@@ -2314,7 +2322,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
               if (P.gone < 2) pourIn(P.k * FOOD_POUR * (P.gone === 1 ? 0.4 : 1), SHOP.day)
               P.gone = 2; P.at = -1; P.lid = false
               s.bag = null
-              if (s.closing) doneOut(); else goBack()
+              if (offHome()) doneOut(); else goBack()
             }
           } else {
             // (item 1542: at each bin its things go in, the nearest the door first: stepped over to it from the last with the bag, the bag set
