@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { holdVeil } from './Later'
 
 let studio: THREE.Texture | null = null
 const waiting = new Set<THREE.MeshStandardMaterial>()
@@ -39,19 +40,47 @@ export function setStudioLight(k: number) {
   for (const [m, base] of glows) m.emissiveIntensity = base * glowAt(k)
 }
 
+/** what of three's own maker of reflections is reached into (makeStudio) */
+export type Maker = { _setSize(size: number): void; _allocateTargets(): THREE.WebGLRenderTarget; _blurMaterial: THREE.Material | null; _ggxMaterial: THREE.Material | null; _backgroundBox: THREE.Mesh | null }
+/** its picture's size, a side of the room (three's own) */
+const SIZE = 256
+/**
+ * The studio, made. (item 1833) Its picture there at once for the metal to be given, but drawn a moment later, once the six programs it's drawn
+ * with are ready: drawn there and then, the page stood still 0.6 s, longer on a weak machine, for the graphics driver to make them one after
+ * another; asked for ahead they're made side by side, the shop being put together meanwhile. The loading veil waits for it (holdVeil), and so
+ * does what's warmed and drawn under it. A three whose maker isn't as it's known here: drawn at once, as it was
+ */
+export function makeStudio(gl: THREE.WebGLRenderer): THREE.Texture {
+  const pm = new THREE.PMREMGenerator(gl), room = new RoomEnvironment(), maker = pm as unknown as Maker
+  const draw = () => {
+    // (blurred a little: polished metal shows the room's light as soft broad gleams, not the box lights' hard spots)
+    const { texture } = pm.fromScene(room, 0.08)
+    pm.dispose()
+    // (its room's materials let go too: kept, their shader programs stayed held for good)
+    room.dispose()
+    return texture
+  }
+  if (typeof maker._setSize !== 'function' || typeof maker._allocateTargets !== 'function') return draw()
+  maker._setSize(SIZE)
+  const to = maker._allocateTargets()
+  maker._allocateTargets = () => to
+  // (what it draws behind the room, as it makes it itself)
+  maker._backgroundBox = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ name: 'PMREM.Background', side: THREE.BackSide, depthWrite: false, depthTest: false }))
+  const release = holdVeil('studio'), was = gl.getRenderTarget()
+  const eye = new THREE.PerspectiveCamera(90, 1, 0.1, 100), flat = new THREE.OrthographicCamera(), shape = new THREE.BufferGeometry()
+  gl.initRenderTarget(to)
+  // (a program's made for where it draws, a picture or the screen)
+  gl.setRenderTarget(to)
+  const made = [gl.compileAsync(room, eye), gl.compileAsync(maker._backgroundBox, eye), ...[maker._blurMaterial, maker._ggxMaterial].filter((m) => m !== null).map((m) => gl.compileAsync(new THREE.Mesh(shape, m), flat))]
+  gl.setRenderTarget(was)
+  void Promise.allSettled(made).then(draw).catch((e: unknown) => console.error('[studio]', e)).finally(release)
+  return to.texture
+}
 /** make the studio, once, with this renderer (call it from any component that shows polished metal) */
 export function useStudio() {
   const gl = useThree((s) => s.gl)
   useMemo(() => {
-    if (!studio) {
-      const pm = new THREE.PMREMGenerator(gl)
-      // (blurred a little: polished metal shows the room's light as soft broad gleams, not the box lights' hard spots)
-      const room = new RoomEnvironment()
-      studio = pm.fromScene(room, 0.08).texture
-      pm.dispose()
-      // (its room's materials let go too: kept, their shader programs stayed held for good)
-      room.dispose()
-    }
+    studio ??= makeStudio(gl)
     for (const m of waiting) { m.envMap = studio; m.needsUpdate = true }
     waiting.clear()
   }, [gl])

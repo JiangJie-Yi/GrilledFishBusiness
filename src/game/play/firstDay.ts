@@ -42,5 +42,36 @@ export function guideStep(s: GuideState): GuideStep {
 export const GUIDE_DOTS: GuideStep[] = ['intro', 'stock', 'hire', 'menu', 'open', 'firstSale', 'outro']
 export const dotOf = (step: GuideStep) => GUIDE_DOTS.indexOf(step === 'wait' ? 'open' : step)
 
+/** what the guide lights (item 1841), by what it is, not by how it's found on the page (ui/screens/FirstDayGuide) */
+export type GuideMark = 'fridge' | 'fillUp' | 'money' | 'staffTab' | 'hireAll' | 'kitchenTab' | 'chefPage' | 'makeMenu' | 'shopSwitch' | 'closePanel'
+
+/** each step's way, from the outside in: the fridge, then its fill-up button... 'card': the guide's own button's the one to press, so all
+ * but its card is dark; 'none': the shop's to be watched, nothing dark */
+export const GUIDE_WAY: Record<GuideStep, readonly GuideMark[] | 'card' | 'none'> = {
+  intro: 'card',
+  stock: ['fridge', 'fillUp'],
+  hire: ['money', 'staffTab', 'hireAll'],
+  menu: ['money', 'kitchenTab', 'chefPage', 'makeMenu'],
+  wait: 'card',
+  open: ['shopSwitch'],
+  firstSale: 'none',
+  outro: 'none',
+  done: 'none',
+}
+
+/** what's lit now: the deepest of the step's way the pointer can reach (`reach`); with none of it (a panel over it all) that panel's own
+ * close button; and with none of that either, nothing, and nothing dark */
+export function guideLight(step: GuideStep, reach: (m: GuideMark) => boolean): GuideMark | 'card' | 'none' {
+  const way = GUIDE_WAY[step]
+  if (typeof way === 'string') return way
+  for (let i = way.length - 1; i >= 0; i--) if (reach(way[i])) return way[i]
+  return reach('closePanel') ? 'closePanel' : 'none'
+}
+
+type Box = { left: number; top: number; right: number; bottom: number }
+/** the guide's card out of the way, at the top of the screen: what's lit is where it stands, at the foot (`room` px round it) */
+export const cardAside = (lit: Box | null, foot: Box, room = 24) =>
+  !!lit && lit.left < foot.right + room && lit.right > foot.left - room && lit.top < foot.bottom + room && lit.bottom > foot.top - room
+
 /** kept in the browser: the guide finished or skipped (not shown again; ?guide=1 in the address shows it anyway) */
 export const GUIDE_KEY = 'jgs-guide-1'

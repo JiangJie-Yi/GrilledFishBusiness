@@ -29,8 +29,11 @@ const white = (() => {
   t.needsUpdate = true
   return t
 })()
+// (item 1833: halves told as halves (0x3800 a half, 0x3c00 one, in half floats): a byte has none, 128 of 255 a hair over it, and every surface was
+// lit as if leaning 0.3 degrees along its picture's own lay: nothing to see on a wall, some levels more or less on a ring's gold facets, each
+// facet its own way)
 const flatNormal = (() => {
-  const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1)
+  const t = new THREE.DataTexture(new Uint16Array([0x3800, 0x3800, 0x3c00, 0x3c00]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType)
   t.matrixAutoUpdate = false
   t.needsUpdate = true
   return t
@@ -47,6 +50,8 @@ const toonSteps = (() => {
 
 /** whether a texture is the white one given here to a material without a picture (not a picture of its own) */
 export const isDummyMap = (t: THREE.Texture | null | undefined) => t === white
+/** (item 1833) the white one, for a place in a pool with no picture just now (scene/render/picturePool) */
+export const WHITE_MAP: THREE.Texture = white
 /** whether a normal map is the flat one given here to a material without one */
 export const isFlatNormal = (t: THREE.Texture | null | undefined) => t === flatNormal
 
@@ -148,7 +153,7 @@ const EMPTY_MET = new WeakSet<THREE.Object3D>()
  * thousandth: the way here is a ten-thousandth of its size, the owner's tasting bowl and chopsticks not in his hands at 0.00017 in the
  * world; nothing shown in the shop stands under 0.002 (tests/e2e/_tiny1167.mjs)): its points all within a hair of one place, nothing in the
  * picture. Its world matrix's columns read as they are, no vector made */
-function scaledAway(o: THREE.Object3D) {
+export function scaledAway(o: THREE.Object3D) {
   const e = o.matrixWorld.elements
   return e[0] * e[0] + e[1] * e[1] + e[2] * e[2] < 1e-6 || e[4] * e[4] + e[5] * e[5] + e[6] * e[6] < 1e-6 || e[8] * e[8] + e[9] * e[9] + e[10] * e[10] < 1e-6
 }
@@ -292,7 +297,9 @@ if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, 
  * busy frame's time). A uniform of any other kind, or with a setter three didn't give it, left as it is. `?uniforms=0`: three's for all, as before
  */
 type Uni = {
-  addr: WebGLUniformLocation; type: number; size?: number; cache: number[] | Float64Array; seq?: Uni[]
+  id?: string; addr: WebGLUniformLocation; type: number; size?: number; cache: number[] | Float64Array; seq?: Uni[]
+  /** (a list of the lamps' shadow matrices: the render it was last sent in, and the list: setLampList) */
+  sent?: number; list?: unknown
   setValue: (this: Uni, gl: WebGL2RenderingContext, v: any, textures?: unknown) => void
 }
 const OWN_UNIFORMS = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('uniforms') === '0')
@@ -384,8 +391,23 @@ function setList(this: Uni, gl: WebGL2RenderingContext, v: ArrayLike<Flat>) {
     case 0x8b50: gl.uniform2fv(this.addr, r); break
   }
 }
+/**
+ * (item 1833) The lamps' shadow matrices sent to each program once a render. three marks a lamp's other uniforms as changed only for the first
+ * material a program draws in a render (markUniformsLightsNeedsUpdate) and leaves these lists out, so they were flattened and sent again for
+ * every material drawn, some 400 times a busy frame, the same each time (0.7 ms of it here). They change only as the shadows' maps are drawn,
+ * before the picture's first draw. A render inside another (a mirror's) counts as one of its own, and so does the rest of the outer one after
+ * it (RENDERS, raised as a render starts and as it ends)
+ */
+const RENDERS = { n: 0 }
+const LAMP_LISTS = new Set(['directionalShadowMatrix', 'spotLightMatrix', 'pointShadowMatrix', 'sunShadowMatrix'])
+function setLampList(this: Uni, gl: WebGL2RenderingContext, v: ArrayLike<Flat>) {
+  if (this.sent === RENDERS.n && this.list === v) return
+  this.sent = RENDERS.n
+  this.list = v
+  setList.call(this, gl, v)
+}
 /** a program's uniforms (three's WebGLUniforms' `seq`, and the members of any structure in it) given their own setters, the numbers already
- * kept carried over (exported for its test) */
+ * kept carried over */
 export function ownSetters(seq: Uni[]) {
   for (let i = 0; i < seq.length; i++) {
     const u = seq[i]
@@ -399,9 +421,10 @@ export function ownSetters(seq: Uni[]) {
       for (let j = 0; j < c.length && j < was.length; j++) if (typeof was[j] === 'number') c[j] = was[j]
       u.cache = c
       u.setValue = own[1]
-    } else if (LIST_SIZE[u.type] !== undefined && u.setValue !== setList) {
+    } else if (LIST_SIZE[u.type] !== undefined && u.setValue !== setList && u.setValue !== setLampList) {
       if (!THREE_LIST.has(u.type)) THREE_LIST.set(u.type, u.setValue)
-      if (THREE_LIST.get(u.type) === u.setValue) u.setValue = setList
+      if (THREE_LIST.get(u.type) !== u.setValue) continue
+      if (LAMP_LISTS.has(u.id ?? '')) { u.sent = -1; u.list = null; u.setValue = setLampList } else u.setValue = setList
     }
   }
 }
@@ -551,7 +574,8 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
   r.render = (scene, camera) => {
     if (frame++ % 20 === 0 || !seenScenes.has(scene)) { seenScenes.add(scene); visit(scene); ownPrograms() }
     else if (r.info.programs && r.info.programs.length !== programs) ownPrograms()
-    render(scene, camera)
+    RENDERS.n++
+    try { render(scene, camera) } finally { RENDERS.n++ }
   }
   // (compiled ahead with the program it'll be drawn with: two-sided, in one pass: a transparent two-sided material is otherwise compiled for
   // its back and its front apart; compileAsync goes through compile)

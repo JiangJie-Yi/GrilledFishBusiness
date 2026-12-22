@@ -83,8 +83,9 @@ function GameClockImpl({ lang }: { lang: Lang }) {
   // (how wide it's drawn, on the page for what stands beside it in its row (ui/DayGoal, item 175: the day's target left of it))
   const pill = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const w = pill.current?.offsetWidth
-    if (w) document.documentElement.style.setProperty('--clock-w', `${w}px`)
+    const w = pill.current?.offsetWidth, st = document.documentElement.style
+    // (item 1833: only as it changes: told to the root, every element's style is worked out again)
+    if (w && st.getPropertyValue('--clock-w') !== `${w}px`) st.setProperty('--clock-w', `${w}px`)
   })
   useEffect(() => () => { if (hovered.current) setTip(null) }, [])
   return (

@@ -1,5 +1,6 @@
 import { memo, useId } from 'react'
 import { CUTE_IDS, CuteFood, HABITAT, PRINTED, PRINT_VIEW } from './CuteFood'
+import { FOOD_IMAGE, foodImage } from './foodImage'
 
 /*
  * A food's picture for the pantry: a hand-inked illustration in SVG, drawn the way the workers' faces are (ui/Avatar). Flat colours,
@@ -585,6 +586,8 @@ function FoodArtImpl({ id, store, size = 34, band = false }: { id: string; store
   }
   // (the cute pictures (ui/CuteFood; the owner's, 2026-11-12) for every food there's one of; the old drawings and renders only for any other)
   const cute = CUTE_IDS.has(id)
+  // (item 1833: as one image, not its hundreds of shapes in the page itself)
+  const image = cute ? foodImage(id) : null
   const shot = !cute && RENDERED.has(id)
   // (a picture from the model is twice as wide as it's tall: across the middle of the round, or the whole of a card's band; a printed fish
   // (item 1286) filling the band, long as it is)
@@ -601,7 +604,7 @@ function FoodArtImpl({ id, store, size = 34, band = false }: { id: string; store
         <circle cx="64" cy="64" r="50" fill="none" stroke="#fff" strokeOpacity=".2" strokeWidth="2" strokeDasharray="4 6" />
       </>}
       <g clipPath={band ? undefined : `url(#${u}t)`} transform={band ? undefined : 'translate(64 64) scale(0.86) translate(-64 -64)'}>
-        {cute ? <CuteFood id={id} u={u} /> : shot ? <image href={renderedOf(id)} x="0" y="32" width="128" height="64" preserveAspectRatio="xMidYMid meet" />
+        {image ? <image href={image} {...FOOD_IMAGE} /> : cute ? <CuteFood id={id} u={u} /> : shot ? <image href={renderedOf(id)} x="0" y="32" width="128" height="64" preserveAspectRatio="xMidYMid meet" />
           : f ? (f.fillet ? <FilletArt f={f.fillet} u={u} /> : <FishArt f={f} u={u} />) : <OtherArt id={id} />}
       </g>
     </svg>

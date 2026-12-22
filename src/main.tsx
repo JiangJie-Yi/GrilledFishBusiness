@@ -6,8 +6,12 @@ import '@/app/refreshRoots'
 import '@/scene/render/assetVersions'
 // (and a phone fetches none of the 3D shop: it draws it flat)
 import '@/scene/render/flatGate'
+// (which files are still on their way, counted from the first: the shop's made once they're in, item 1833)
+import '@/scene/render/FilesIn'
 // (the sun only out of doors (item 721): three's lighting chunk with the shop's indoor boxes in it, before any program's made)
 import '@/scene/render/indoorSun'
+// (every lamp worked out only where its light gets to (item 1833): the same chunk's other loops, before any program's made too)
+import '@/scene/render/lampReach'
 // (models whose pictures are KTX2 read with a KTX2 loader, item 571)
 import '@/scene/render/ktx2'
 // (the pictures the game paints, kept off the graphics card: they survive its resets)

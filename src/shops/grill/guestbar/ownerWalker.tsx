@@ -2,7 +2,7 @@ import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerSweepPose, floorWipePose, OWNER_BEND } from '@/scene/people/StaffFigure'
-import { CARRY_L, CARRY_R, mopPose } from '@/scene/people/cleanTools'
+import { carryHand, mopPose } from '@/scene/people/cleanTools'
 import { STEPS_BOB } from '@/game/staff/doorSteps'
 import { gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { BossModel, drawnCentre, eyeFold, layOwnerAct } from '@/shops/grill/staff/Boss'
@@ -460,7 +460,7 @@ function OwnerWalkerImpl() {
         continue
       }
       if (sweep === undefined) {
-        h.node.position.copy(parent.worldToLocal(o.localToWorld(OWNER_HAND.copy(h.upper ? CARRY_R : CARRY_L)))).sub(palm)
+        h.node.position.copy(parent.worldToLocal(o.localToWorld(carryHand(OWNER_HAND, h.upper, o.parent?.userData)))).sub(palm)
         if (!h.upper && !o.parent?.userData.broom) h.node.position.copy(base)
         continue
       }

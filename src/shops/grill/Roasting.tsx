@@ -5718,10 +5718,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (item 1783: in a set bento as big as the room its place there has, p.crowd: serveTo's)
         shrink *= (p.small ? plated : THREE.MathUtils.lerp(1, plated, THREE.MathUtils.smoothstep(flown, 0, 1))) * (p.container === 'takeout' ? TAKEOUT_FOOD * (p.crowd ?? 1) : 1)
       }
-      if (!inSight(p, inHand, waiting(p) || inFridge.has(p))) shrink = UNSEEN
+      const unseen = !inSight(p, inHand, waiting(p) || inFridge.has(p))
+      if (unseen) shrink = UNSEEN
       const bounce = bounces.current.get(p)
       if (bounce !== undefined) shrink *= 1 + BOUNCE * Math.sin(Math.PI * bounce)
-      if (menuIds.has(p.id)) p.node.userData.shrink = shrink
+      // (and out of sight in this very frame: Dish has already sized it, by last frame's shrink, and what's just been ordered stood whole at the
+      // fire for that one frame, a blink of it with every order)
+      if (menuIds.has(p.id)) { p.node.userData.shrink = shrink; if (unseen) p.node.visible = false }
       else p.node.scale.setScalar(shrink)
 
       // tags sit above the food, staggered over three heights so neighbouring tags don't overlap

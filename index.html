@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- the page draws its own dark theme: tell browsers not to force-darken (or re-lighten) it -->
     <meta name="color-scheme" content="light dark" />
+    <!-- the shop's models asked for now, not once the code that draws them has run: written in by the build (vite.config.ts's modelsFirst,
+         item 1833; before the fonts' styles, which a script waits for) -->
+    <!-- models first -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet" />
