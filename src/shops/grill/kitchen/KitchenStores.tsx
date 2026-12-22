@@ -8,6 +8,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { countedBatch, mergeByMaterial, pileBatch, plainColours } from '@/scene/render/StaticBatch'
+import { lumpsOf, type Lump } from '@/game/kitchen/sackTake'
 import { parOf, sackSlump, unitsShown } from '@/game/stock/pantry'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { SACK_STICKS, SEASON_GOODS } from '@/game/stock/supplies'
@@ -362,8 +363,9 @@ export function ProduceSacks() {
     // (the three sacks' heaps one pile, one mesh and one ink line for all of them (pileBatch, item 804: each sack's heap a mesh and a line, its
     // onions' roots another, some 22 draws stocked), each heap shown to as many as there's stock for, the topmost going first)
     const items: THREE.Mesh[][] = []
-    // (item 1195: each piece's middle's height (the pile's frame), to settle it with its sack as that empties; and its top's (item 1834))
-    const heights: number[] = [], tops: number[] = []
+    // (item 1195: each piece's middle's height (the pile's frame), to settle it with its sack as that empties; and its top's, and how it lies
+    // (item 1834: none for the ones rolled out onto the floor))
+    const heights: number[] = [], tops: number[] = [], lumps: Lump[][] = []
     r.updateMatrixWorld(true)
     const mid = new THREE.Vector3(), whole = new THREE.Box3()
     const piles = PILES.map(({ id, re }) => {
@@ -374,6 +376,7 @@ export function ProduceSacks() {
         items.push([q])
         heights.push(r.worldToLocal(whole.setFromObject(q).getCenter(mid)).y)
         tops.push(r.worldToLocal(mid.copy(whole.max)).y)
+        lumps.push(/Loose/.test(q.name) ? [] : heaped(r, [q]))
         return items.length - 1
       })
       return { id, all: pieces.length, at, shown: -1 }
@@ -403,6 +406,11 @@ export function ProduceSacks() {
       crown.visible = false
       crown.raycast = () => {}
       g.add(crown)
+      // (and what's heaped in it now, down with it as it's settled: which of them his hands go to)
+      g.userData.heap = (): Lump[] => {
+        const p = piles[i]
+        return p.at.flatMap((item, j) => (j < Math.floor(p.shown) ? inWorld(r, lumps[item], (g.scale.y - 1) * (heights[item] - g.position.y)) : []))
+      }
       // (its emptied one: hidden till it's empty)
       const e = r.getObjectByName(`ProduceSackEmpty${i}`) ?? null
       if (e) e.visible = false
@@ -496,6 +504,21 @@ export function ProduceSacks() {
     </group>
   )
 }
+/** (item 1834) how one thing heaped lies (its meshes, `r`'s frame), for the second cook's hands (game/kitchen/sackTake) */
+function heaped(r: THREE.Object3D, meshes: THREE.Mesh[]): Lump[] {
+  const pts: number[] = [], v = new THREE.Vector3(), inv = r.matrixWorld.clone().invert(), to = new THREE.Matrix4()
+  for (const m of meshes) {
+    const pos = m.geometry.attributes.position
+    to.multiplyMatrices(inv, m.matrixWorld)
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(to); pts.push(v.x, v.y, v.z) }
+  }
+  return lumpsOf(pts)
+}
+/** ... in the world, `up` moved up in `r`'s frame */
+function inWorld(r: THREE.Object3D, list: readonly Lump[], up: number): Lump[] {
+  const v = new THREE.Vector3(), s = r.getWorldScale(v).y
+  return list.map((l) => { r.localToWorld(v.set(l.x, l.y + up, l.z)); return { x: v.x, y: v.y, z: v.z, wide: l.wide * s, tall: l.tall * s } })
+}
 /** what's in each of the baskets of vegetables in front of the sacks (item 133; item 262: two crates and the basket, each its own vegetables) */
 const VEG_SAYS: Record<VegNode, [string, string]> = {
   VegCrate: ['蔬菜木箱', '番茄、甜椒、茄子、青椒｜點一下看常溫區的庫存'],
@@ -540,15 +563,19 @@ export function VegBasket({ node }: { node: VegNode }) {
     // (the whole pile at once, every kind's pieces in one: a mesh for each material and one ink line for all of it (pileBatch, item 804: a
     // mesh and a line for each kind and colour, the basket was 24 draws); each kind's pieces in their order, by their number, shown as there's
     // stock for so many of them)
-    const items: THREE.Mesh[][] = []
+    const items: THREE.Mesh[][] = [], lumps: Lump[][] = []
+    r.updateMatrixWorld(true)
     const kinds = [...byKind].map(([kind, mats]) => {
       const byNumber = new Map<number, THREE.Mesh[]>()
       for (const list of mats.values()) for (const { m, i } of list) { const a = byNumber.get(i) ?? []; a.push(m); byNumber.set(i, a) }
       const order = [...byNumber.keys()].sort((a, b) => a - b)
-      const at = order.map((i) => { items.push(byNumber.get(i)!); return { i, item: items.length - 1 } })
+      const at = order.map((i) => { items.push(byNumber.get(i)!); lumps.push(kind === 'Paper' ? [] : heaped(r, byNumber.get(i)!)); return { i, item: items.length - 1 } })
       return { stock: VEG_STOCK[kind] ?? null, all: Math.max(...order) + 1, shown: -1, at }
     })
     const pile = pileBatch(r, items)
+    // (what's heaped in it now, all of it or the ones of one food: which of them the second cook's hands go to (roasting/crew's sackSpot, item 1834))
+    r.userData.heap = (food?: string): Lump[] =>
+      kinds.flatMap((k) => (food && k.stock !== food ? [] : k.at.flatMap(({ i, item }) => (i < Math.floor(k.shown) ? inWorld(r, lumps[item], 0) : []))))
     // (its mouth: the top of what it's made of, where a delivery's put in (item 607))
     return { obj: r, kinds, pile, mouth: mouthOf(r) }
   }, [gltf, node])

@@ -7,6 +7,7 @@ import { cubbyPartsOf } from '@/shops/grill/kitchen/cubbyParts'
 import { RING_AZ } from '@/game/kitchen/fireSlots'
 import { SHAPE_S } from '@/game/kitchen/rice'
 import { freezerGrabS, freezerTakeS } from '@/game/kitchen/freezerTake'
+import { takeHold, type Lump } from '@/game/kitchen/sackTake'
 import { atCounter, COUNTER_SEATS, type CounterSeat } from '@/game/staff/counterCrew'
 import type { Role } from '@/data/staff'
 import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, roomEnd, GRILL_COUNTERS, FIRE_SHIFT, LAY, toGrillScene, CUBBY2, CUBBY_SWING } from '@/shops/grill/bar'
@@ -675,6 +676,11 @@ const FLOOR_KEPT = { pts: new Float64Array(8192), n: 0, ver: -1, cx: NaN, cz: Na
  * how far apart his hands go in it, and his hands there (the world: StaffFigure's handsAt) */
 export const SACK_MOUTH = new THREE.Vector3()
 export const SACK_ACROSS = new THREE.Vector3()
+/** (item 1834) what's heaped in what he takes out of, as he set off (Roasting's frame); and how high his hands are over it as he comes up to it, this
+ * much over what's in their way */
+export const SACK_HEAP: Lump[] = []
+export const SACK_OVER = { y: 0 }
+const SACK_COME_OVER = 0.1
 export const SACK_HAND_GAP = 0.075
 /** how far he bends over it at the deepest (half way through taking them out) */
 export const SACK_LEAN = 0.5
@@ -734,6 +740,12 @@ const CRATE_RIM = 0.85
  * crates and the basket before it (the owner's places, item 524) he reaches into over the one before it, stood off that.
  */
 function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vector3, food: string) {
+  /** what's heaped in one of them (kitchen/KitchenStores), all of it or the ones of one food, in the world */
+  const heapOf = (p: THREE.Object3D | null | undefined): ((food?: string) => Lump[]) | null => {
+    let f: ((food?: string) => Lump[]) | null = null
+    p?.traverse((o) => { f ??= (o.userData.heap as ((food?: string) => Lump[]) | undefined) ?? null })
+    return f
+  }
   frame.updateWorldMatrix(true, false)
   const inv = frame.matrixWorld.clone().invert()
   /** a piece's middle on the floor, its round and its rim's height (this frame), from its points */
@@ -746,14 +758,14 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
   // potatoes' kind came out of the open sack nearest his place and all the rest out of the basket: the corn, the tomatoes, the aubergines,
   // the peppers and the burdock out of the basket, which has none of them, and the potatoes out of the onions' sack)
   const bin = binOf(food), sackAt = bin?.startsWith('sack') ? +bin.slice(4) : -1
-  let best: (OnFloor & { d: number }) | null = null
+  let best: (OnFloor & { d: number; g: THREE.Object3D }) | null = null
   for (let i = 0; i < 3; i++) {
     const g = byName(scene, `produce-sack-${i}`)
     if (!g || !g.visible) continue
     const m = measure(g, g.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv))
     // (its own sack first; that one emptied and put away, the nearest)
     const d = i === sackAt ? -1 : Math.hypot(home.x - m.c.x, home.z - m.c.z)
-    if (m.r > 0 && (!best || d < best.d)) best = { ...m, d }
+    if (m.r > 0 && (!best || d < best.d)) best = { ...m, d, g }
   }
   /** a crate or the basket: its middle (its box's: the basket's handle over it) and round, stood off by; what's in it, its round a little in
    * from its sides and its top `rim` of the way up from its foot (the basket's under its handle's top, a crate's under its sides' tops) */
@@ -819,7 +831,17 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
   toMe.normalize()
   SACK_MOUTH.copy(into.c).addScaledVector(toMe, into.r * (reachOver ? SACK_OVER_IN : 0.35)).setY(into.top - 0.05)
   SACK_ACROSS.set(-toMe.z, 0, toMe.x)
+  // (item 1834: his two hands on one of what he's after that lies on top there (game/kitchen/sackTake; none of it to be seen: the nearest of the rest).
+  // At a sack's rim they were over a full heap and touched nothing, and went through the cloth of one nearly out)
+  const heap = heapOf(crate ? byEdit(scene, FLOOR_OF[bin!] ?? 'vegbasket') : best!.g)
+  const here = (food?: string) => (heap?.(food) ?? []).map((l) => { FP.set(l.x, l.y, l.z).applyMatrix4(inv); return { ...l, x: FP.x, y: FP.y, z: FP.z } })
+  SACK_HEAP.length = 0
+  SACK_HEAP.push(...here())
+  const mine = here(food), hold = takeHold(SACK_HEAP, mine.length ? mine : SACK_HEAP, spot, SACK_ACROSS, SACK_HAND_GAP)
+  if (hold) SACK_MOUTH.set(hold.x, hold.y, hold.z)
   spot.setY(floorAt(spot))
+  // (over its rim, what's heaped in it and what he reaches over; under the basket's handle)
+  SACK_OVER.y = Math.max(SACK_MOUTH.y, into.top, bin === 'VegBasket' && !reachOver ? into.top : from.top) + SACK_COME_OVER
   SACK_BEND.v = bendOver(from.top - spot.y)
   return { spot, face: into.c.clone().setY(spot.y) }
 }
