@@ -38,6 +38,10 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
     then('第三位只笑一下：同時演小事的最多兩位', (w) => { expect(w.s.go(3, 'joy', 'small', 20.4)).toBe(false) })
     and(`再來的，要等上一個開始 ${STAGE.gap} 秒以後`, (w) => { expect(w.s.go(3, 'joy', 'small', 20.3 + STAGE.gap - 0.1)).toBe(false); expect(w.s.go(3, 'joy', 'small', 20.3 + STAGE.gap + 0.1)).toBe(true) })
     and('大事剛發生，小事也等一下', () => { const s = shop(); s.go('cook', 'surprise', 'event', 30); expect(s.go(1, 'joy', 'small', 30.3)).toBe(false); expect(s.go(1, 'joy', 'small', 30 + STAGE.gap)).toBe(true) })
+    and('各自等了一陣子的兩位，不算一起：一位演，另一位再等', () => {
+      const s = shop(); s.go('cook', 'surprise', 'event', 30); expect(s.go(1, 'anger', 'small', 35)).toBe(true)
+      expect(mayAct(s.st, 2, 'anger', 'small', 35.1, 32)).toBe(false); expect(mayAct(s.st, 2, 'anger', 'small', 35.1, 34.9)).toBe(true)
+    })
     and('同一刻、心情不一樣的不算一起', () => { const s = shop(); s.go(1, 'joy', 'small', 30); expect(s.go(2, 'anger', 'small', 30.3)).toBe(false) })
     and('小事不擋大事：小事演到一半，有人嚇到照樣演', () => { const s = shop(); s.go(1, 'joy', 'small', 30); expect(s.go('cook', 'surprise', 'event', 30.5)).toBe(true) })
   })
@@ -52,11 +56,11 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
     then('照演', (w) => { expect(w.ok).toBe(true) })
     and('歡呼的那一位馬上收，另外兩位演完', (w) => { expect(w.ends(1)).toBeLessThan(w.was.fed); expect(w.ends(1)).toBeLessThan(41.6); expect([w.ends('cook'), w.ends(2)]).toEqual([w.was.cook, w.was.sad]) })
     and('不到一秒就回到三個人', (w) => { expect(w.s.n(41.7)).toBe(3) })
-    and('同時三位氣到走人：第四位等前面演完，路上還來得及', () => {
+    and('已經三位氣到走人：第四位不硬擠，臉照樣生氣，有人演完才輪到', () => {
       const s = shop(); for (const i of [1, 2, 3]) expect(s.go(i, 'anger', 'lost', 50 + i * 0.1)).toBe(true)
-      expect(s.go(4, 'anger', 'lost', 50.5)).toBe(false)
+      expect(s.go(4, 'anger', 'lost', 50.5)).toBe(false); expect(s.go(4, 'anger', 'lost', 50.1 + actS(s.of.get(1)!) - 0.05)).toBe(false)
       const done = 50.1 + actS(s.of.get(1)!) + 0.01
-      expect(done - 50.5).toBeLessThan(3.5); expect(s.go(4, 'anger', 'lost', done)).toBe(true); expect(s.n(done)).toBe(3)
+      expect(s.go(4, 'anger', 'lost', done)).toBe(true); expect(s.n(done)).toBe(3)
     })
     and('這時老闆罵人：他和被罵的那位照演，走出去的客人裡先演的兩位收', () => {
       const s = shop(); for (const i of [1, 2, 3]) s.go(i, 'anger', 'lost', 60 + i * 0.1)
@@ -67,7 +71,7 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
   scenario('被請下來的人心情還在，也不會自己又演下去', ({ given, when, then }) => {
     given('一位客人難過，臉上會難過好幾秒', (w) => { w.a = newAct(); stepAct(w.a, 'sorrow', 80); w.ends = 80 + actS(w.a) })
     when('演到一半讓給要緊的事，心情照樣每格都在', (w) => { w.last = 0; for (let t = 80; t < 90; t += 1 / 60) { if (t > 81.2 && !w.a.left) endAct(w.a, t); stepAct(w.a, 'sorrow', t); if (w.a.mood) w.last = t } })
-    then('半秒多就收完，也不再演一次', (w) => { expect(w.last).toBeLessThan(81.2 + outS('sorrow') + 0.05); expect(w.last).toBeLessThan(w.ends) })
+    then('不到一秒就收完，也不再演一次', (w) => { expect(w.last).toBeLessThan(81.2 + outS('sorrow') + 0.05); expect(w.last).toBeLessThan(w.ends) })
   })
   scenario('頭上打雷：全店只有三個人大大嚇一跳，其他人小小一抖', ({ given, when, then }) => {
     given('滿座的店', (w) => { w.s = shop() })
@@ -94,6 +98,10 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
     })
     then('店員、第一位照演；氣到走人的兩位也演，老闆（最早的）先收', (w) => { expect(w.ok).toEqual([true, true, true, true]) })
     and('要收，兩個一起收', (w) => { expect([w.a.left, w.b.left]).toEqual([true, true]) })
+    and('其中一個又開始演，他還是在演的那一位', (w) => {
+      const now = 90.5; stepAct(w.b, 'panic', now); began(w.st, 'owner', 'event', w.b, now); expect([w.a.left, w.b.left]).toEqual([true, false])
+      const s = newAct(); stepAct(s, 'anger', now + 0.1); began(w.st, 9, 'lost', s, now + 0.1); expect(w.b.left).toBe(true)
+    })
   })
   scenario('整晚滿座，什麼事都一直發生', ({ given, when, then, and }) => {
     given('二十四個人，一小時，每個人平均 8 秒就有一件事', (w) => { w.s = shop(); let r = 7; w.rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647 } })
@@ -112,7 +120,7 @@ feature(`全店同時最多 ${STAGE.most} 個人在演，不要此起彼落（�
       }
     })
     then('正在演的任何時刻都不超過三個', (w) => { expect(w.sure).toBeGreaterThan(30); expect(w.lost).toBeGreaterThan(200); expect(w.held).toBe(STAGE.most) })
-    and('讓位的人收回來不到一秒，看得到第四個人的時間不到百分之六', (w) => { expect(w.most).toBeLessThanOrEqual(STAGE.most + 2); expect(w.over / w.ticks).toBeLessThan(0.06) })
+    and('讓位的人一兩秒就收回來，看得到第四個人的時間不到百分之六', (w) => { expect(w.most).toBeLessThanOrEqual(STAGE.most + 2); expect(w.over / w.ticks).toBeLessThan(0.06) })
     and('一直有人在等著演，也不會停下來沒人演', (w) => { expect(w.begun.length).toBeGreaterThan(3600 / STAGE.gap * 0.8) })
   })
 })

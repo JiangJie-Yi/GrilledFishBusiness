@@ -72,8 +72,9 @@ export function bossCue(i: { asked: string | null; fret: boolean; glad: boolean;
   if (i.jolted) { out.mood = 'surprise'; return out }
   const felt = i.asked ? ACT_OF_FACE[i.asked] : undefined
   if (felt) { out.mood = felt; return out }
-  if (!i.glad) out.weight = 'event'
-  if (i.rushed && (i.flurry < FLURRY_ON || i.flurry > FLURRY_GAP / 2)) out.mood = 'panic'
+  const rush = i.rushed && (i.flurry < FLURRY_ON || i.flurry > FLURRY_GAP / 2)
+  if (rush || !i.glad) out.weight = 'event'
+  if (rush) out.mood = 'panic'
   else if (i.glad) out.mood = 'joy'
   else if (i.liked && (i.cheered < CHEER_ON || i.cheered > CHEER_GAP)) { out.mood = 'joy'; out.size = 0.9 }
   else if (i.fret && (i.wept < WEEP_ON || i.wept > WEEP_GAP)) { out.mood = 'sorrow'; out.size = 0.8 }

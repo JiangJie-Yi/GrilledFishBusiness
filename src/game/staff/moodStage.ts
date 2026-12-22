@@ -32,27 +32,40 @@ export function atIt(st: Stage, who: string | number, now: number): number {
   return n
 }
 
+/** letting go of theirs already (each of the figures they're drawn as) */
+const left = (s: ActState) => s.left
+const leaving = (o: On) => o.s.every(left)
+
 /** whoever besides `who` is at something that matters less than `weight`, the least of it and the longest at it (null: nobody, or they've all been let go) */
 function least(st: Stage, who: string | number, weight: Weight): On | null {
   let l: On | null = null
-  for (const o of st.on) if (o.who !== who && !o.s[0].left && RANK[o.weight] < RANK[weight] && (!l || RANK[o.weight] < RANK[l.weight] || (o.weight === l.weight && o.s[0].at < l.s[0].at))) l = o
+  for (const o of st.on) if (o.who !== who && !leaving(o) && RANK[o.weight] < RANK[weight] && (!l || RANK[o.weight] < RANK[l.weight] || (o.weight === l.weight && o.s[0].at < l.s[0].at))) l = o
   return l
 }
 
-/** whether `who` may begin on `mood` at `now` (s) */
-export function mayAct(st: Stage, who: string | number, mood: ActMood, weight: Weight, now: number): boolean {
+/** whether the last of them to begin did only just now, and on `mood` too: the one thing come over several of them (two served at once, a treat for all the
+ * staff) */
+export const together = (st: Stage, mood: ActMood, now: number) => st.mood === mood && now - st.at < STAGE.together
+
+/** whether `who` may begin on `mood` at `now` (s), come over them at `came`: two at the same small thing together only as it's come over them together, not
+ * as they've each been waiting for their turn */
+export function mayAct(st: Stage, who: string | number, mood: ActMood, weight: Weight, now: number, came = now): boolean {
   if (weight === 'sure') return true
-  const n = atIt(st, who, now), since = now - st.at
-  if (weight === 'small') return n < STAGE.small && (since >= STAGE.gap || (since < STAGE.together && st.mood === mood))
+  const n = atIt(st, who, now)
+  if (weight === 'small') return n < STAGE.small && (now - st.at >= STAGE.gap || (together(st, mood, now) && came > st.at - STAGE.together))
   return n < STAGE.most || (weight === 'lost' && !!least(st, who, weight))
 }
 
+/** whether `who`'s only just begun on `mood` as another of the figures they're drawn as: the one of him out of sight goes along with it */
+export const goesAlong = (st: Stage, who: string | number, mood: ActMood, now: number) =>
+  st.on.some((o) => o.who === who && o.s.some((s) => s.mood === mood && now - s.at < STAGE.together))
+
 /** `who`'s begun on theirs (`s`, as it's just begun). More than there's room for: those at what matters less let go of theirs, the least of it first
- * (they've the end of it left, coming back from it: a second at the most) */
+ * (they've the end of it left, coming back from it: a second or so, up to 1.8 s for one who'd only just begun) */
 export function began(st: Stage, who: string | number, weight: Weight, s: ActState, now: number) {
   let mine: On | null = null, n = 0
   atIt(st, who, now)
-  for (const o of st.on) if (o.who === who) mine = o; else if (!o.s[0].left) n++
+  for (const o of st.on) if (o.who === who) mine = o; else if (!leaving(o)) n++
   for (; n >= STAGE.most; n--) {
     const l = least(st, who, weight)
     if (!l) break

@@ -168,7 +168,7 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
       expect(guest({ mood: 'mad', leaving: true }).weight).toBe('lost')
     })
     and('有事發生：嚇一跳、慌張、加薪、吃得失望、老闆替客人高興或發愁', () => {
-      for (const c of [crew({ emote: 'alarm' }), crew({ emote: 'sweat' }), crew({ emote: 'sparkle', feel: { face: 'happy' } }), boss({ rushed: true }), boss({ liked: true }), boss({ fret: true }), guest({ jolted: true }), guest({ crash: true }), guest({ vermin: true }), guest({ mood: 'sad' })]) expect(c.weight).toBe('event')
+      for (const c of [crew({ emote: 'alarm' }), crew({ emote: 'sweat' }), crew({ emote: 'sparkle', feel: { face: 'happy' } }), boss({ rushed: true }), boss({ rushed: true, glad: true }), boss({ liked: true }), boss({ fret: true }), guest({ jolted: true }), guest({ crash: true }), guest({ vermin: true }), guest({ mood: 'sad' })]) expect(c.weight).toBe('event')
     })
     and('小事：菜來了、覺得好吃、等得不耐煩、兩個人聊天', () => {
       for (const c of [guest({ fed: true }), guest({ mood: 'joy' }), guest({ fuming: true, fume: 0.8 }), crew({ emote: 'sparkle', feel: { face: 'happy', size: SMALL } })]) expect(c.weight).toBe('small')

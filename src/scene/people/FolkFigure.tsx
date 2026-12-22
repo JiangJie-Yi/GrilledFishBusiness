@@ -1788,7 +1788,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   const pastimeAt = (s: number, r: Reading | null): Pastime => walking && phoneOften ? (s % 3 === 1 ? 'look' : 'phone') : pastimeOf(spec.kind, id, s, r)
   const idle = pastimeAt(spell, spec.reading)
   const last = useRef<number | null>(null)
-  const served = useRef<{ was: boolean; at: number }>({ was: eating, at: -99 })
+  const served = useRef<{ was: boolean; at: number; back: boolean }>({ was: eating, at: -99, back: false })
   const eatLean = useRef(0)
   /** (item 687) how far each hand's drawn in (left, right), eased in time to what whoever moves them says */
   const tuckEase = useRef([0, 0])
@@ -2069,13 +2069,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // (not on the character viewer's turntable (`ground`): its own little canvas, the puffs are the room's)
     if ((tall.current || !kid) && going && !ground) footDust(steps.current, v3, walk, tall.current, dt, kid ? 'kid' : 'guest')
     // (the food's come: their eyes shut happy a moment; item 1827: a cheer at it, below, where they'd only hopped; none as they sit down again to a dish
-    // they'd left for the fridge or the toilet)
-    if (eating !== served.current.was) { served.current.was = eating; if (eating && !walking) { served.current.at = t; if (!away?.()) fedAt.current = nowMs; fig.root.userData.served = (fig.root.userData.served ?? 0) + 1 } }
+    // they'd left for the fridge or the toilet (`back`), nor the hop)
+    if (eating !== served.current.was) { served.current.was = eating; if (eating && !walking) { served.current.at = t; served.current.back = !!away?.(); if (!served.current.back) fedAt.current = nowMs; fig.root.userData.served = (fig.root.userData.served ?? 0) + 1 } }
     const since = t - served.current.at
     // (item 1707: a clap of thunder right overhead: most jump at it, each a moment after it's heard (their own start); a few don't)
     if (THUNDER_JOLT.n !== joltSeen.current) {
       joltSeen.current = THUNDER_JOLT.n
-      if (hash(id, 47) < JOLT_SHARE && nowMs < THUNDER_JOLT.at + 500) startleAt.current = THUNDER_JOLT.at + JOLT_REACT[0] + hash(id, 48) * (JOLT_REACT[1] - JOLT_REACT[0])
+      if (hash(id, 47) < JOLT_SHARE && nowMs < THUNDER_JOLT.at + 500) startleAt.current = THUNDER_JOLT.at + JOLT_REACT[0] + hash(id + THUNDER_JOLT.n * 17, 48) * (JOLT_REACT[1] - JOLT_REACT[0])
     }
     // (item 1827: what's come over them just now acted out (game/staff/moodCues' guestCue), with as much of them as what they're at leaves free:
     // their food put down before them, cross with the wait now and then, how they've taken it all as it comes over them, a fright; let go of as
@@ -2119,7 +2119,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // (as many of the shop as may be at theirs already (game/staff/moodStage): the thunder's the small jump it was (item 1707), and a plate put down
     // before them a small hop: a crouch, up stretched tall, and down again squashed, half a second)
     if (A.kept && CUE_IN.jolted) { startleAt.current = -1e9; askMotion(id, 'jolt', nowMs, 900) }
-    const yay = !showing && since >= 0 && since < 0.55 ? since / 0.55 : -1
+    const yay = !showing && !served.current.back && since >= 0 && since < 0.55 ? since / 0.55 : -1
     const squash = sitBob + (yay < 0 ? 0 : yay < 0.15 ? -0.08 * Math.sin((yay / 0.15) * Math.PI) : yay < 0.8 ? 0.07 * Math.sin(((yay - 0.15) / 0.65) * Math.PI) : -0.05 * Math.sin(((yay - 0.8) / 0.2) * Math.PI))
     const hop = mood === 'joy' && !walking && !showing ? Math.max(0, Math.sin(t * 9 + id)) * 0.02 * Math.max(0, Math.sin(t * 0.7 + id * 2)) : 0
     // (a sip under way: the chopsticks put down meanwhile, the head tipped back a little as it's drunk)

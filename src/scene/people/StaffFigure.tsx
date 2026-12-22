@@ -648,7 +648,8 @@ const DOZE_BEND = 0.2, STARTLE_BACK = -0.12
  * height on them (of how tall they are) and how far in from their middle toward the one at it (m) */
 const SHAKE_PUSH = 0.045, SHAKE_ROCK = 0.14, STARTLE_HOP = 0.03, SHOULDER = { up: 0.5, in: 0.16 }
 /** (item 1707) a clap of thunder right over the shop (scene/effects/lightning's THUNDER_JOLT): each of the staff a moment after it's heard
- * (their own start, s), a hop (JOLT_HOP up, over JOLT_S), jolted back, the face wide a while (JOLT_FACE s) */
+ * (their own start, s; item 1827: another's first at each clap, as only the first few have the whole of it, moodStage), a hop (JOLT_HOP up,
+ * over JOLT_S), jolted back, the face wide a while (JOLT_FACE s) */
 const JOLT_REACT = [0.08, 0.24] as const, JOLT_HOP = 0.035, JOLT_S = 0.32, JOLT_BACK = 0.09, JOLT_FACE = 0.9
 const SHOULDER_AT = new THREE.Vector3()
 /** (item 1613) where the hand of one shaking a colleague awake goes (the world's): on the near shoulder of them, pushed across them and
@@ -1305,7 +1306,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (!asked && nap === 'doze') face = droopK.current < 0.35 ? 'half' : 'blink'
     else if (!asked && nap === 'startle') face = 'surprised'
     // (item 1707: a clap of thunder overhead: wide-eyed a moment)
-    const jolted = (now - THUNDER_JOLT.at) / 1000 - (JOLT_REACT[0] + (JOLT_REACT[1] - JOLT_REACT[0]) * ((seed * 37) % 100) / 100)
+    const jolted = (now - THUNDER_JOLT.at) / 1000 - (JOLT_REACT[0] + (JOLT_REACT[1] - JOLT_REACT[0]) * ((seed * 37 + THUNDER_JOLT.n * 61) % 100) / 100)
     if (!asked && jolted >= 0 && jolted < JOLT_FACE) face = 'surprised'
     else if (!asked && nap === 'sheepish' && dozeS.current?.by !== 'self') face = 'shy'
     // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over them acted out (game/staff/moodCues; data/moodActs), the

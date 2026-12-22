@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ACT_MOODS, MOOD_ACTS, STAGE, type ActMood } from '@/data/moodActs'
 import type { Weight } from '@/game/staff/moodStage'
-import { act, BESIDE, HELD_DIP, layBody, layHand, layHead, newActor, newRoom, newWash, plainHead, pressed, sight, upright, washHead, type HeadSkin, type Room } from '@/scene/people/moodPose'
+import { act, BESIDE, HELD_DIP, layBody, layHand, layHead, newActor, newRoom, newWash, plainHead, pressed, sight, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
 import { newPassPose, PASS_POSES, type PassPose } from '@/scene/people/passPose'
 import type { Crowd } from '@/game/guests/squeezePast'
 
@@ -234,9 +234,70 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
     const c = crowd(20, 'surprise', 'event', 5000, 5000.9, 5006)
     expect(c.most).toBe(STAGE.most); expect(c.ever).toBe(STAGE.most); expect(c.last).toBeLessThan(0.2)
   })
-  it('something that stays on them a while (a treat for all the staff): the others have theirs as there\'s room, still three at once at the most', () => {
+  it('a treat for all the staff, glad of it six seconds: three cheer at once, and no second lot of them after it', () => {
     const c = crowd(6, 'joy', 'event', 5100, 5106, 5112)
-    expect(c.most).toBe(STAGE.most); expect(c.ever).toBe(6)
+    expect(c.most).toBe(STAGE.most); expect(c.ever).toBe(STAGE.most); expect(c.last).toBeLessThan(0.5)
+  })
+  type Say = { mood: ActMood; weight: Weight; news?: boolean } | null
+  /** each of them's cue over `s` seconds, as `say` has it at so long from `at`, a frame at a time: the most at it at once, but those letting go of theirs,
+   * and when each of them began (s from `at`) */
+  function play(at: number, s: number, all: { a: Actor; say: (t: number) => Say }[]) {
+    const begun: number[][] = all.map(() => [])
+    let most = 0
+    for (let t = 0; t < s; t += STEP) {
+      all.forEach(({ a, say }, i) => {
+        const c = say(t), was = a.s.mood ? a.s.at : null
+        act(a, `p${at}-${i}`, c?.mood ?? null, roomy(), at + t, STEP, 1, undefined, c?.news, c?.weight ?? 'event')
+        if (a.s.mood && a.s.at !== was) begun[i].push(t)
+      })
+      most = Math.max(most, all.filter(({ a }) => a.on && !a.s.left).length)
+    }
+    return { most, begun }
+  }
+  /** something on them from `from` for `len` s */
+  const from = (from: number, len: number, mood: ActMood, weight: Weight, news = false) => (t: number): Say => (t >= from && t < from + len ? { mood, weight, news } : null)
+  /** walking out over the wait: as long as it's news to them (FolkFigure's MOOD_NEWS) */
+  const leaves = (at: number) => from(at, 3.5, 'anger', 'lost', true)
+  it('one grumbling at the wait who then walks out, three walking out at theirs already: asked again for a place, not begun over the three', () => {
+    const grumbled = from(0, 2, 'anger', 'small'), left = leaves(2)
+    const c = play(5400, 12, [{ a: newActor(4), say: (t) => grumbled(t) ?? left(t) }, { a: newActor(5), say: leaves(0.4) }, { a: newActor(6), say: leaves(0.5) }, { a: newActor(7), say: leaves(0.6) }])
+    expect(c.most).toBe(STAGE.most)
+    // (the grumble, and the rage as the first of the three's done with theirs)
+    expect(c.begun[0].length).toBe(2); expect(c.begun[0][1]).toBeGreaterThan(4)
+  })
+  it('four walking out all but at once: three rage, the fourth has it on their face alone; one walking out a while after them has theirs in turn', () => {
+    const at = (last: number) => play(5450 + last * 20, 14, [0, 0.1, 0.2, last].map((s, i) => ({ a: newActor(i * 2.3 + 1), say: leaves(s) })))
+    const all = at(0.5), after = at(1.6)
+    expect(all.most).toBe(STAGE.most); expect(all.begun.map((b) => b.length)).toEqual([1, 1, 1, 0])
+    expect(after.most).toBe(STAGE.most); expect(after.begun.map((b) => b.length)).toEqual([1, 1, 1, 1])
+  })
+  it('a raise as three are in tears: glad of it as there\'s room, if they still are by then', () => {
+    const c = play(5500, 12, [...[0, 0.2, 0.4].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1, 'sorrow', 'event') })), { a: newActor(9), say: from(2, 3.6, 'joy', 'event') }])
+    expect(c.most).toBe(STAGE.most); expect(c.begun[3].length).toBe(1); expect(c.begun[3][0]).toBeGreaterThan(3)
+  })
+  it('two served at once cheer together; two who\'ve each been waiting their turn to grumble don\'t: one, and the other a while after', () => {
+    const served = play(5550, 8, [0, 0.1, 0.2].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1.2, 'joy', 'small') })))
+    expect(served.begun.filter((b) => b.length).length).toBe(2)
+    const c = play(5600, 14, [{ a: newActor(1), say: from(0, 0.5, 'surprise', 'event') }, { a: newActor(2), say: from(1, 13, 'anger', 'small') }, { a: newActor(3), say: from(2.5, 11.5, 'anger', 'small') }])
+    const [x, y] = [c.begun[1][0], c.begun[2][0]]
+    expect(Math.min(x, y)).toBeGreaterThan(STAGE.gap - 0.1); expect(Math.abs(x - y)).toBeGreaterThan(STAGE.gap - 0.1)
+  })
+  it('the owner drawn twice is one of them: the one out of sight goes along with the one that\'s seen, and never begins on its own', () => {
+    const his = (seed: number, hid: boolean) => { const a = newActor(seed); a.as = 'owner'; a.hid = hid; return a }
+    // (the hidden one's asked first: a frame behind)
+    const c = play(5650, 8, [{ a: his(4.2, true), say: from(0, 2, 'joy', 'event') }, { a: his(4.2, false), say: from(0, 2, 'joy', 'event') }, ...[0.6, 0.7, 0.8].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1, 'sorrow', 'event') }))])
+    expect(c.begun.map((b) => b.length)).toEqual([1, 1, 1, 1, 0]); expect(Math.abs(c.begun[0][0] - c.begun[1][0])).toBeLessThan(STEP * 2.5)
+    const alone = play(5700, 6, [{ a: his(4.2, true), say: from(0, 2, 'panic', 'event') }, { a: his(4.2, false), say: () => null }, ...[0.5, 0.6, 0.7].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1, 'sorrow', 'event') }))])
+    expect(alone.begun.map((b) => b.length)).toEqual([0, 0, 1, 1, 1])
+  })
+  it('one in the toilet with the door shut takes nobody\'s place at the thunder', () => {
+    const room = new THREE.Group(), figure = new THREE.Group(), camera = new THREE.Object3D(), unseen = newActor(1)
+    room.add(figure); room.visible = false
+    sight(unseen, figure, camera)
+    const c = play(5750, 5, [{ a: unseen, say: from(0, 0.6, 'surprise', 'event') }, ...[2, 3, 4].map((s) => ({ a: newActor(s), say: from(0.2, 0.6, 'surprise', 'event') }))])
+    expect(c.begun.map((b) => b.length)).toEqual([0, 1, 1, 1])
+    room.visible = true
+    sight(unseen, figure, camera); expect(unseen.hid).toBe(false)
   })
   it('the character viewer\'s are on none of it: any number of them, whatever the shop\'s at', () => {
     const all = Array.from({ length: 5 }, (_, i) => newActor(i + 1))
