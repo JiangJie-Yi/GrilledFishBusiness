@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import * as THREE from 'three'
+import { GLTFLoader } from 'three-stdlib'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
 import { PHONE_HEIGHT, PHONE_UA, PHONE_WIDTH, phoneDevice, showsFlat } from '@/game/system/device'
@@ -72,12 +73,15 @@ feature('店裡的模型一開頁就開始下載，不等程式跑到那裡才�
   })
 })
 
-const { load } = THREE.FileLoader.prototype, { itemStart, itemEnd } = THREE.DefaultLoadingManager
+const { load } = THREE.FileLoader.prototype, { parse } = GLTFLoader.prototype, { itemStart, itemEnd } = THREE.DefaultLoadingManager
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+  vi.doUnmock('@/scene/render/quality')
+  vi.doUnmock('three/examples/jsm/loaders/KTX2Loader.js')
   vi.resetModules()
   THREE.FileLoader.prototype.load = load
+  GLTFLoader.prototype.parse = parse
   Object.assign(THREE.DefaultLoadingManager, { itemStart, itemEnd })
   THREE.DefaultLoadingManager.setURLModifier(undefined as never)
 })
@@ -93,6 +97,8 @@ feature('開頁時要的那一份，直接交給載入器，不再下載第二�
     vi.stubEnv('BASE_URL', 'http://jgs.test/')
     w.again = []
     vi.stubGlobal('fetch', async (r: Request) => { w.again.push(r.url); return file(r.url) })
+    // (the graphics card's own look: none here)
+    vi.doMock('@/scene/render/quality', () => ({ compressedFormats: () => new Set<string>(), QUALITY: { tier: 'high' } }))
     await import('@/scene/render/flatGate')
     w.got = {}
     w.want = (name: string) => new THREE.FileLoader().setResponseType('arraybuffer').load(AT + name, (d) => { w.got[name] = (d as ArrayBuffer).byteLength })
@@ -108,6 +114,38 @@ feature('開頁時要的那一份，直接交給載入器，不再下載第二�
     and('交出去就不再留一份；還沒人要的先留著', (w) => { expect(Object.keys(w.window.__filesAhead)).toEqual([`${AT}hearth.glb?h=0123456789`]) })
     when('之後又要一次', async (w) => { w.want('toilet.glb'); await settle() })
     then('照平常下載', (w) => { expect(w.again).toEqual([`${AT}toilet.glb?h=abcdef0123`]) })
+  })
+
+  scenario('神龕的模型比遊戲自己的程式還早到（貼圖是 KTX2 的；讀它的那支排在後面時，正式版開三次有兩次停在「3D 畫面出錯了」）', ({ given, when, then, and }) => {
+    given('頁面打開，只跑了那道門，神龕的檔案已經在了', async (w) => {
+      const kamidana = { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: {}, material: 0 }] }],
+        materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }], textures: [{ extensions: { KHR_texture_basisu: { source: 0 } } }], images: [{ uri: 'wood.ktx2' }],
+        extensionsUsed: ['KHR_texture_basisu'], extensionsRequired: ['KHR_texture_basisu'] }
+      w.transcoder = 0
+      vi.doMock('three/examples/jsm/loaders/KTX2Loader.js', () => ({ KTX2Loader: class {
+        setTranscoderPath() { return this }
+        detectSupport() { return this }
+        init() { w.transcoder++; return Promise.resolve() }
+        load(_: string, done: (t: THREE.Texture) => void) { done(new THREE.CompressedTexture([], 64, 64)) }
+      } }))
+      vi.stubGlobal('document', {})
+      vi.stubGlobal('self', globalThis)
+      vi.stubEnv('PROD', true)
+      await begin(w, async (at) => ({ ...file(at), arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(kamidana)).buffer }))
+    })
+    then('解貼圖的程式先要了，排在每個模型前面', (w) => { expect(w.transcoder).toBe(1) })
+    when('要神龕的那支程式跑到了，其他的都還沒', async (w) => {
+      w.model = null; w.wrong = []
+      // (as GLTFLoader's own load does, by three's file loader)
+      const wrong = (e: unknown) => { w.wrong.push(String((e as Error).message ?? e)) }
+      new THREE.FileLoader().setResponseType('arraybuffer').load(AT + 'hearth.glb', (d) => new GLTFLoader().parse(d as ArrayBuffer, AT, (g) => { w.model = g.scene }, wrong), undefined, wrong)
+      await settle()
+    })
+    then('模型讀好了，沒有出錯', (w) => { expect(w.wrong).toEqual([]); expect(w.model).not.toBe(null) })
+    and('它的貼圖也在', (w) => {
+      const mesh = w.model.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+      expect(mesh.material.map?.name).toBe('wood.ktx2')
+    })
   })
 
   scenario('開頁時要的那一份沒下載成功', ({ given, when, then, and }) => {

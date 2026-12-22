@@ -1119,7 +1119,7 @@
       - **店一開始就要用的模型和圖，在檔案最上層 `useGLTF.preload`／`useLoader.preload`**：整間店在同一個 Suspense 底下，等做到那一件才要的檔案，會讓整間店擱下來重做一遍（`scene/render/FilesIn.tsx` 等的是那時已經在路上的檔案；以前模型一個一個到，地面做了五遍）。
       - **店還在做的時候，3D 那邊不要有東西定時重畫**：做店是一小口一小口做的，中間只要有一個元件 `setState`，做到一半的店就丟掉重來；慢的筆電要做好幾秒，會一直做不完。要等晚到的東西，用 `scene/kit/lookAgain.ts`，找到新的才重畫；頁面自己的重畫由 `FilesIn.tsx` 的 `StillWhileMade` 擋著，做好才交過去。
       - 開店要用的模型，打包時會自己從原始碼找出來（`scene/render/filesFirst.ts`），寫進頁面、一開頁就下載，不必登記；下載好的由 `scene/render/filesHanded.ts` 直接交給載入器，一個檔案只下載一次。之後才用得到的（像上樓才要的宿舍），檔名加進那裡的 `LATER`，開店時才不會白白下載。
-      - **要比所有 `preload` 早執行的，由 `scene/render/flatGate.ts` 匯入**（網址加版本、數檔案、交檔案、畫布的設定）：打包後，跟編輯頁共用的那支程式比 `main.tsx` 先跑，只寫在 `main.tsx` 最前面不夠（那支裡的 27 個模型曾經沒有版本號，又各下載兩次）。
+      - **要比所有 `preload` 早執行的，由 `scene/render/flatGate.ts` 匯入**（網址加版本、數檔案、交檔案、畫布的設定、讀 KTX2 貼圖的載入器）：打包後，跟編輯頁共用的那支程式比 `main.tsx` 先跑，只寫在 `main.tsx` 最前面不夠（那支裡的 27 個模型曾經沒有版本號，又各下載兩次）。那支一跑完，它要的模型就可能已經在了，`main.tsx` 還沒跑就開始讀：讀模型要用到的，也一定要在這裡。讀 KTX2 貼圖的那支本來排在 `main.tsx` 裡，正式版開三次有兩次停在「3D 畫面出錯了」。
       - 掀開前一定要好的東西用 `holdVeil` 擋著，不要靠「再等幾格就好了」。載入時每格都在送圖，沒有空檔：等 `requestIdleCallback` 的一定要給短的期限。
       - **東西盡量跟著那三批（店的主體、`<Later stage={2}>`、`<Later stage={3}>`）進來**：最後一批進來、擺設量好（`Later.tsx` 的 `shopIn`）就開始編；更晚才放進場景的，掀開前要補編一輪，載入多等約半秒。編好以前一格都不畫，靠數格子暖身的東西（`StaffWarm`）會在沒畫到的時候數完，`Prewarm.tsx` 的 `warmShadows` 再把它們請回來畫幾格。
       - **電腦的視窗縮到手機大小，店不收掉**：卡片蓋上去，店停在底下一格都不畫，遊戲暫停、聲音也停，放大就接著走（`game/system/device.ts` 的 `shopView`、`app/hooks.ts` 的 `useShopView`，畫面 `FramePacer.tsx` 的 `coverShop`、速度 `game/world/pause.ts`、聲音 `sfx.ts` 的 `hushSfx`）。還在載入就縮小的，卡片底下照樣畫到準備好才停，不然貼圖和著色程式全擠到放大那一刻。遊戲停著時，照現實時間倒數的（`performance.now()`）還在走，要等人走完路這類的用 `scene/kit/speed.ts` 的 `gameWatch`。以前是收掉、放大再重做一間，要等十秒，而且酒瓶、冰箱、水槽、米袋都是黑的：模型的 KTX2 貼圖送上顯示卡後，記憶體裡的就清掉了，第二個 3D 畫面拿不到。

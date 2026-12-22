@@ -4,7 +4,8 @@
 // drawn. Imported first of all (main.tsx), before any module that preloads.
 //
 // (item 1833) And with it what else has to be so before the first file's asked for and the first picture's painted: each address with its
-// content's hash, what's under way counted, what the page asked for as it opened handed over, the painted pictures kept off the graphics card.
+// content's hash, what's under way counted, what the page asked for as it opened handed over, the painted pictures kept off the graphics card, the
+// models' own pictures read (a model can be there, and be read, before main.tsx's file is run).
 // main.tsx asks for those first too, but in the build the modules the editor's page shares (the signs, the lamps, the toilets) are in a file of
 // their own that's run before main.tsx's: 27 models were asked for there by an address of no version (item 478), and the shop didn't wait for them.
 // Here they come before any of those, which all come by this gate.
@@ -12,6 +13,7 @@ import './assetVersions'
 import './FilesIn'
 import './filesHanded'
 import './canvasKeep'
+import { transcoderFirst } from './ktx2'
 import * as THREE from 'three'
 import { useLoader } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -43,6 +45,7 @@ export function markDrawn() {
 export function whenDrawn(fn: () => void) {
   if (drawn) fn(); else waiting.push(fn)
 }
+whenDrawn(transcoderFirst)
 /**
  * A picture from public/textures made as a module loads (the cook table's woods, the walls' plaster and boards): loaded at once, as
  * TextureLoader does, or on a phone at the start only once the 3D is drawn (item 516: six of them, 1.5 MB, were fetched for the phone's card
