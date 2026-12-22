@@ -294,7 +294,9 @@ if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, 
  * busy frame's time). A uniform of any other kind, or with a setter three didn't give it, left as it is. `?uniforms=0`: three's for all, as before
  */
 type Uni = {
-  addr: WebGLUniformLocation; type: number; size?: number; cache: number[] | Float64Array; seq?: Uni[]
+  id?: string; addr: WebGLUniformLocation; type: number; size?: number; cache: number[] | Float64Array; seq?: Uni[]
+  /** (a list of the lamps' shadow matrices: the render it was last sent in, and the list: setLampList) */
+  sent?: number; list?: unknown
   setValue: (this: Uni, gl: WebGL2RenderingContext, v: any, textures?: unknown) => void
 }
 const OWN_UNIFORMS = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('uniforms') === '0')
@@ -386,8 +388,23 @@ function setList(this: Uni, gl: WebGL2RenderingContext, v: ArrayLike<Flat>) {
     case 0x8b50: gl.uniform2fv(this.addr, r); break
   }
 }
+/**
+ * (item 1833) The lamps' shadow matrices sent to each program once a render. three marks a lamp's other uniforms as changed only for the first
+ * material a program draws in a render (markUniformsLightsNeedsUpdate) and leaves these lists out, so they were flattened and sent again for
+ * every material drawn, some 400 times a busy frame, the same each time (0.7 ms of it here). They change only as the shadows' maps are drawn,
+ * before the picture's first draw. A render inside another (a mirror's) counts as one of its own, and so does the rest of the outer one after
+ * it (RENDERS, raised as a render starts and as it ends)
+ */
+const RENDERS = { n: 0 }
+const LAMP_LISTS = new Set(['directionalShadowMatrix', 'spotLightMatrix', 'pointShadowMatrix', 'sunShadowMatrix'])
+function setLampList(this: Uni, gl: WebGL2RenderingContext, v: ArrayLike<Flat>) {
+  if (this.sent === RENDERS.n && this.list === v) return
+  this.sent = RENDERS.n
+  this.list = v
+  setList.call(this, gl, v)
+}
 /** a program's uniforms (three's WebGLUniforms' `seq`, and the members of any structure in it) given their own setters, the numbers already
- * kept carried over (exported for its test) */
+ * kept carried over */
 export function ownSetters(seq: Uni[]) {
   for (let i = 0; i < seq.length; i++) {
     const u = seq[i]
@@ -401,9 +418,10 @@ export function ownSetters(seq: Uni[]) {
       for (let j = 0; j < c.length && j < was.length; j++) if (typeof was[j] === 'number') c[j] = was[j]
       u.cache = c
       u.setValue = own[1]
-    } else if (LIST_SIZE[u.type] !== undefined && u.setValue !== setList) {
+    } else if (LIST_SIZE[u.type] !== undefined && u.setValue !== setList && u.setValue !== setLampList) {
       if (!THREE_LIST.has(u.type)) THREE_LIST.set(u.type, u.setValue)
-      if (THREE_LIST.get(u.type) === u.setValue) u.setValue = setList
+      if (THREE_LIST.get(u.type) !== u.setValue) continue
+      if (LAMP_LISTS.has(u.id ?? '')) { u.sent = -1; u.list = null; u.setValue = setLampList } else u.setValue = setList
     }
   }
 }
@@ -553,7 +571,8 @@ export function normalizeRenderer(r: THREE.WebGLRenderer) {
   r.render = (scene, camera) => {
     if (frame++ % 20 === 0 || !seenScenes.has(scene)) { seenScenes.add(scene); visit(scene); ownPrograms() }
     else if (r.info.programs && r.info.programs.length !== programs) ownPrograms()
-    render(scene, camera)
+    RENDERS.n++
+    try { render(scene, camera) } finally { RENDERS.n++ }
   }
   // (compiled ahead with the program it'll be drawn with: two-sided, in one pass: a transparent two-sided material is otherwise compiled for
   // its back and its front apart; compileAsync goes through compile)
