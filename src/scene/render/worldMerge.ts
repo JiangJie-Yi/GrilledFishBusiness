@@ -411,7 +411,8 @@ let scratch = new Float32Array(0)
  * buffer there; drawn in to the middle of the merge's bounds (its first point, as before, is in memory no more) */
 function sendStretch(s: WorldSpan, pos: THREE.BufferAttribute, on: boolean) {
   const at = ON_GPU.get(pos)
-  if (!at) return
+  // (a piece with no points in it writes nothing: to WebGL2 a length of 0 is all of the list, written over the pieces after it or past the end)
+  if (!at || !s.n) return
   const len = s.n * 3
   if (len > scratch.length && len <= SCRATCH_MAX) scratch = new Float32Array(Math.min(SCRATCH_MAX, Math.max(len, scratch.length * 2)))
   const out = len <= scratch.length ? scratch : new Float32Array(len)
