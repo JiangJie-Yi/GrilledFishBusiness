@@ -11,7 +11,8 @@ import { bedFit } from '@/game/staff/nightTogether'
 import { TV_FREE, nextChannel, pastimeOf, tvNow, tvSwitched, upstairsDoing, type DormDoing, type TvHold } from '@/game/staff/dormTv'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { windowSlant } from '@/shops/grill/guestbar/windNow'
-import { rainPane } from '@/scene/effects/rainGlsl'
+import { cloudNow, rainPane } from '@/scene/effects/rainGlsl'
+import { skyUnder } from '@/game/world/rainLook'
 import { COMPANION, SHOP, PREP_CREW, SPEAKERS } from '@/game/world/shopState'
 import { DORM_SAT } from '@/game/world/dormNow'
 import { BATH_BEAT, OWNER_BATH, afterBath, afterLength, bathBeat, bathDoor as doorBeat, bathOf, behindDoor, changePuff, inYukata, newBathNow, offBath,
@@ -81,14 +82,16 @@ function alleyTo() {
   ALLEY?.paint((['dawn', 'day', 'dusk', 'night'].includes(s) ? s : 'day') as AlleySky)
 }
 /** the bath's frosted window lit by the part of the day (item 456, the owner's 「開個窗口」): the day's light through it, the dawn's and the
- * dusk's colour, dark by night; its emissive only (a uniform: no program made), set as the page's data-sky changes */
+ * dusk's colour, dark by night; its emissive only (a uniform: no program made), set as the page's data-sky changes (item 1821: and as the cloud
+ * does: a little duller under the rain's, a storm's) */
 const WIN_GLOW: Record<string, string> = { dawn: '#9c8d90', day: '#b9c5c8', dusk: '#a3744e', night: '#121722' }
-function windowTo(m: THREE.MeshToonMaterial | null) {
+function windowTo(m: THREE.MeshToonMaterial | null, cloud: number) {
   if (!m) return
   const s = typeof document === 'undefined' ? 'day' : document.documentElement.dataset.sky ?? 'day'
-  if (m.userData.sky === s) return
+  if (m.userData.sky === s && Math.abs(m.userData.cloud - cloud) < 0.02) return
   m.userData.sky = s
-  m.emissive.set(WIN_GLOW[s] ?? WIN_GLOW.day)
+  m.userData.cloud = cloud
+  m.emissive.set(WIN_GLOW[s] ?? WIN_GLOW.day).multiplyScalar(skyUnder(cloud))
 }
 // (not fetched with the page (item 457, the owner's 「loading 時1層1層」): only as the room's first gone up to, under the cover's bar)
 const DORM_URL = import.meta.env.BASE_URL + 'models/dorm.glb'
@@ -1751,7 +1754,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
       u.uFlash.value = FLASH_NOW.sky
     }
     alleyTo()
-    windowTo(bathWin)
+    windowTo(bathWin, cloudNow(ALLEY ? ALLEY.mat.uniforms.uRain.value : 0))
     let anyone = false
     living.forEach((m, k) => {
       // (laid while they lie in it, and while they're getting up out of it (item 474): the futon's put away, and the table brought out, once

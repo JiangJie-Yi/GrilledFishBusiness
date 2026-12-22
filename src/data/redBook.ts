@@ -77,7 +77,7 @@ export const RED_BOOK: BookPart[] = [
           { who: 'kitchen', text: { zh: '做好在裝盤處裝進外帶盒、放進牛皮紙袋（包裝約 6 分）。', ja: '盛り場で折箱に詰めてクラフト袋へ（包装およそ 6 分）。', en: 'Packed at the plating place into a box and a kraft paper bag (about 6 minutes).' } },
           { who: 'server', text: { zh: '把紙袋拿到收銀員椅子正後方的外帶檯。', ja: '袋をレジ係の椅子の真後ろ、持ち帰り台へ置く。', en: 'Takes the bag to the takeaway stand right behind the cashier\'s chair.' } },
           { who: 'cashier', text: { zh: '「外帶好了，這邊先幫您結帳喔～」先結帳（現金或刷卡，一樣問載具），再轉身拿袋子遞給客人。', ja: '「お持ち帰りできました、お会計こちらです～」会計（現金かカード、レシートも同じ）、振り向いて袋を渡す。', en: '"Your takeaway\'s ready, I\'ll ring you up here!" Paid first (cash or card, the carrier asked the same), then the bag, turned round for and handed over.' } },
-          { who: 'rule', text: { zh: '等太久的客人會退款走人；最後點餐（打烊前半小時）以後，打烊前烤不完、包不好的外帶不接。', ja: '待たせすぎると返金して帰る。ラストオーダー（閉店 30 分前）からは、閉店までに焼いて包めない持ち帰りは受けない。', en: 'Kept waiting too long, they\'re refunded and go; from last orders (half an hour before closing) a takeaway that can\'t be grilled and packed by closing isn\'t taken.' } },
+          { who: 'rule', text: { zh: '等太久的客人會退款走人；快打烊時先估做不做得完，打烊後 30 分內包不好的當場說「今天收單了」、不接。接了的單，掌爐、裝盒、外場各留一個人，交到客人手上才下班。', ja: '待たせすぎると返金して帰る。閉店間際は間に合うか先に見積もり、閉店後 30 分までに包めない注文は「本日は受付終了です」とその場でお断り。受けた分は焼き手、盛り場、ホールが一人ずつ残り、渡してから上がる。', en: 'Kept waiting too long, they\'re refunded and go. Near closing it\'s reckoned first: one that can\'t be packed within 30 minutes of closing is told there and then that orders are over for today. For those taken, one at the fire, one packing and one on the floor stay till they\'re handed over.' } },
         ],
       },
       {
@@ -105,7 +105,7 @@ export const RED_BOOK: BookPart[] = [
           { who: 'server', text: { zh: '做好的紙袋放到外帶檯；外送員還沒到時就在那裡等。', ja: 'できた袋は持ち帰り台へ。配達員が来るまでそこで待つ。', en: 'The bag goes to the takeaway stand and waits there for the rider.' } },
           { who: 'rider', text: { zh: '在說好的時間或做好以後來，在角落或門外等；袋子已經好、角落那位的還沒好時，直接進來拿。', ja: '約束の時間か出来上がり後に来て、角か店の外で待つ。袋ができていて角の人のがまだなら、先に入って受け取る。', en: 'Comes at the time given or once it\'s ready, waits in the corner or outside; with their bag ready and the corner\'s not, they come straight in for it.' } },
           { who: 'cashier', text: { zh: '轉身從外帶檯拿袋子遞給外送員；外送員不在收銀台付錢，由平台結算，平台抽成記進當天的帳。', ja: '振り向いて袋を渡す。配達員はレジで払わない。アプリが精算し、手数料はその日の帳簿へ。', en: 'Turns for the bag and hands it over; riders don\'t pay at the till: the app settles, its cut in the day\'s books.' } },
-          { who: 'rule', text: { zh: '點手機打開「今天的手機訂單」看每一張到哪了；忙不過來時按「暫停接單」，只剩走進來點的外帶。打烊前做不完或來不及拿的單不會響，打烊要等還沒拿的都拿走。', ja: 'スマホを押すと「今日のスマホ注文」で各注文の状況。手が回らなければ「受付停止」（店頭の持ち帰りだけ）。閉店までにできない注文は鳴らない。閉店は受け取りが済んでから。', en: 'Click the phone for today\'s phone orders and where each is; swamped, "Pause orders" leaves only walk-ins. Nothing rings that can\'t be done and fetched by closing, and closing waits for every bag to go.' } },
+          { who: 'rule', text: { zh: '點手機打開「今天的手機訂單」看每一張到哪了；忙不過來時按「暫停接單」，只剩走進來點的外帶。打烊後 30 分內包不好的單，跟對方說今天收單了、不接；接了的都拿走了才關門。', ja: 'スマホを押すと「今日のスマホ注文」で各注文の状況。手が回らなければ「受付停止」（店頭の持ち帰りだけ）。閉店後 30 分までに包めない注文は「本日は受付終了です」とお断り。受けた分は全部渡してから店を閉める。', en: 'Click the phone for today\'s phone orders and where each is; swamped, "Pause orders" leaves only walk-ins. One that can\'t be packed within 30 minutes of closing is told orders are over for today; the shop shuts once every one it took has gone.' } },
         ],
       },
     ],

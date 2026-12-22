@@ -95,7 +95,7 @@ feature('倉庫的走道一個人寬：站著、走過都不碰到兩邊的貨�
     and('一秒內轉完，不拖拍', () => { expect(turned(0.92, OUT).s).toBeLessThan(1) })
     and('本來就面向貨的人（把飲料放回籃子），轉走時走近的那邊', () => { for (const a of [-0.2, 0, 0.2]) for (const to of [FAR, OUT]) expect(turned(STOCK + a, to).went, `${a}`).toBeLessThan(1.8) })
   })
-  scenario('拿了抹布塞回腰間：邊塞邊轉向冰箱那側，手繞到腰後也不伸進紙箱', ({ given, then }) => {
+  scenario('拿了抹布塞回腰間：邊塞邊轉向冰箱那側，手繞到腰後也不伸進紙箱', ({ given, then, and }) => {
     // (the hand, 0.048 round, on its way from before them (HOOK_BACK, 34 degrees round) to their waist: by how far round them it is, how far out at the
     // most (0.065 more than at the waist while it's up by their head, StaffFigure's offHead), how far toward the cartons once they've turned)
     const HAND = 0.048, least = (turned: number) => {
@@ -105,6 +105,9 @@ feature('倉庫的走道一個人寬：站著、走過都不碰到兩邊的貨�
     }
     given('站著不轉的話，手會伸進紙箱 9 公分', () => { expect(least(0)).toBeLessThan(-0.08) })
     then('轉過去以後，離紙箱至少 2 公分', () => { expect(least(HOOKS.turn)).toBeGreaterThan(0.02) })
+    // (a headband's knot's ends hang 0.302 out behind their middle, 0.632 up, as measured in the room)
+    const knot = (bow: number) => CARTONS - (HOOKS.spot.x + 0.302 - 0.632 * Math.sin(bow) * Math.sin(HOOKS.turn))
+    and('背對紙箱的時候，人也往前傾一點：站直的話，頭巾的結會插進紙箱 4 公分', () => { expect(knot(0)).toBeLessThan(-0.04); expect(knot(HOOKS.bow)).toBeGreaterThan(0.003) })
   })
   scenario('畚箕裡的碎玻璃倒進桶子：畚箕口在桶口正上方，不插進地板，也不插進牆', ({ then, and }) => {
     const { can } = KIT, S = STAFF_SCALE, down = -PAN_HOLD.y, on = 0.1 * TOOL_K - PAN_HOLD.z

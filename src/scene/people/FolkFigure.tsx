@@ -2067,7 +2067,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       }
     }
     // (not on the character viewer's turntable (`ground`): its own little canvas, the puffs are the room's)
-    if ((tall.current || !kid) && going && !ground) footDust(steps.current, v3, walk, tall.current, dt, kid ? 'kid' : 'guest')
+    // (their waddle: a step each half turn, their body down on the next foot as each begins)
+    const ph = t * 9 + id
+    if ((tall.current || !kid) && going && !ground) footDust(steps.current, v3, walk, tall.current, dt, kid ? 'kid' : 'guest', Math.floor(ph / Math.PI), faded.current)
     // (the food's come: their eyes shut happy a moment; item 1827: a cheer at it, below, where they'd only hopped; none as they sit down again to a dish
     // they'd left for the fridge or the toilet (`back`), nor the hop)
     if (eating !== served.current.was) { served.current.was = eating; if (eating && !walking) { served.current.at = t; served.current.back = !!away?.(); if (!served.current.back) fedAt.current = nowMs; fig.root.userData.served = (fig.root.userData.served ?? 0) + 1 } }
@@ -2142,7 +2144,6 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     /** eating with them in hand; taking them up or laying them down */
     const eatNow = eating && !sipping && hold.beat === 'hold'
     const chopMove = !!pm && (hold.beat === 'take' || hold.beat === 'put')
-    const ph = t * 9 + id
     // (item 625: where they are with their phone through this spell at it (game/phoneBeats), and its pose; the body leaning in over it, a laugh
     // shaking it)
     const spellS = 12 + 18 * hash(id, 7), spellNow = Math.floor((t + id * 9) / spellS)
