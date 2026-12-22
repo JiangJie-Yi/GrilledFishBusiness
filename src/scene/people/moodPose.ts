@@ -116,7 +116,7 @@ function goAlong(a: Actor, o: Actor) {
   a.want = o.want; a.news = o.news; a.wantAt = o.wantAt; a.kept = o.kept; a.late = o.late; a.flip = o.flip; a.bare = o.bare
   Object.assign(a.room, o.room)
   a.head = o.head; a.body = o.body; a.since = o.since
-  a.off = o.off; a.missed = o.missed
+  a.off = o.off; a.offWas = o.offWas; a.missed = o.missed
   if (s.mood && a.as !== null) goesAlong(SHOP_STAGE, a.as, s)
 }
 
@@ -155,7 +155,7 @@ const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.0
  */
 export function act(a: Actor, who: string | number, want: ActMood | null, room: Room, now: number, dt: number, size = 1, most = LAG, news = false, weight: Weight | null = null): boolean {
   if (import.meta.env?.DEV) ACTORS.set(who, a)
-  const ran = now - a.ranAt
+  let ran = now - a.ranAt
   a.ranAt = now
   // (the one of theirs that was seen last; not one long gone, whatever that was at is over)
   const last = a.as === null ? undefined : SEEN_AS.get(a.as), seen = last && now - last.seenAt < SEEN_FOR ? last : undefined
@@ -164,8 +164,10 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     // (come to be the one that's seen: on from where the other was, one put there only now too, that's had no time to go along with it. And what it's been
     // told as it stood out of sight isn't come over them only now: they were seen at it elsewhere, or not at all. Back at his fire at the end of a start,
     // the face still asked for there, the owner had it all over again)
+    // (and from when the other was last gone through, this same frame maybe: its head on its way round went on for two frames in the one)
     if (seen) {
       goAlong(a, seen)
+      ran = now - seen.ranAt
       if (want && want === a.told && want !== a.want) { a.want = a.s.want = want; a.kept = a.late = false }
     }
   }
