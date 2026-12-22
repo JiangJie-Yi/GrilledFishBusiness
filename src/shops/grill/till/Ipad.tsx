@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
+import { asPainted } from '@/scene/render/textureCap'
 import { CARD_OK, CARD_TAP, carrierCode, CARRIER, PAY_TAP, rungLines } from '@/game/money/invoice'
 import { TILL_STATE, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
@@ -136,8 +137,10 @@ function drawScreen(mode: 'idle' | 'queue' | 'card', bill: number, queue: number
     // (only the minute's turned: the time and the date drawn again alone, not the whole picture; dimmed if a sheet's up)
     if (mode === 'idle') drawLockTime(g, c)
     else drawStatus(g, c, step ? step !== 'ring' : paid)
-    // (item 1571: and those rows alone sent; with no renderer to hand, the whole picture)
-    if (gl) sendRows(gl, ...minuteRows(mode === 'idle'))
+    // (item 1571: and those rows alone sent; with no renderer to hand, the whole picture. (item 1833) And whole where the card's copy is a
+    // smaller one (a Mac, a machine below the best level: 512 across): rows as wide as it's painted don't fit it, the card refused them every
+    // time and the tablet's clock stood still)
+    if (gl && asPainted(SCREEN.t, SCREEN.c)) sendRows(gl, ...minuteRows(mode === 'idle'))
     else SCREEN.t.needsUpdate = true
     return
   }
