@@ -211,17 +211,31 @@ def fibres(s, q, f, thin=0.2):
     return np.maximum(a, b)
 
 
+def bits(q, f, seed, long=0.5):
+    """something grated: little wet bits lying every way, one against another: how far up on its bit each point is (0 between them .. 1), its own number"""
+    p = q.p + 0.012 * np.stack([fbm(q.p, 26, seed + 31 + k, 2) - 0.5 for k in range(3)], -1)
+    # (three lots of them, each drawn out its own way; whichever stands highest there is what's seen)
+    top, who = np.zeros(q.u.shape, F32), np.zeros(q.u.shape, F32)
+    for k, way in enumerate(((long, 1, 1), (1, 1, long), (1, long, 1))):
+        d, _, n = cells(askew(p) * np.asarray(way, F32), f, seed + 7 * k)
+        h = np.sqrt(np.clip(1 - (d / 0.82) ** 2, 0, 1)) * (0.72 + 0.28 * n)
+        top, who = np.where(h > top, h, top), np.where(h > top, n, who)
+    return top, who
+
+
 def daikon():
-    """grated daikon (大根おろし), squeezed into a mound, a little soy run into its top"""
+    """grated daikon (大根おろし), squeezed into a peaked heap: small wet bits, white on their backs and glassy grey between; soy run into its
+    top, the more the browner, bled out pale among them"""
     def look(s, q):
-        g = fibres(s, q, 62)
-        n = fbm(q.p, 24, s.seed + 9, 3)
-        col = mix((0.8, 0.84, 0.8), (0.99, 0.995, 0.97), smooth(0.36, 0.66, g))
-        r = np.hypot(q.p[..., 0] - 0.004, q.p[..., 2] + 0.002) / (s.l / 2)
-        soy = smooth(0.72, 0.1, r + 0.9 * (n - 0.5)) * smooth(0.2, 0.75, q.p[..., 1] / s.h)
-        col = mix(col, mix((0.5, 0.25, 0.08), (0.86, 0.62, 0.36), smooth(0.32, 0.64, g + 0.3 * (1 - soy))), soy * 0.9)
-        return col, 0.3 + 0.18 * (g - 0.5) - 0.1 * soy, 0.0, 0.0095 * (g - 0.5) + 0.006 * (n - 0.5)
-    return Heap("Daikon", 0.094, 0.086, 0.046, look, lump=0.17, peak=0.2).food()
+        h, who = bits(q, 168, s.seed)
+        n = fbm(askew(q.p), 31, s.seed + 12, 3)
+        col = ramp(h, (0.1, (0.66, 0.74, 0.69)), (0.5, (0.88, 0.92, 0.885)), (0.85, (0.99, 0.995, 0.975)))
+        r = np.hypot(q.p[..., 0] - 0.004, q.p[..., 2] - 0.002) / (s.l / 2)
+        wet = smooth(0.72, 0.2, r + 0.95 * (n - 0.5) + 0.16 * (h - 0.6)) * smooth(0.1, 0.5, q.p[..., 1] / s.h)
+        soy = ramp(wet, (0.0, (1.0, 1.0, 0.98)), (0.25, (0.98, 0.87, 0.66)), (0.6, (0.82, 0.56, 0.28)), (1.0, (0.55, 0.29, 0.11)))
+        col = col * soy * (0.93 + 0.07 * who)[..., None]
+        return col, 0.24 + 0.2 * (1 - h) - 0.08 * wet, 0.0, 0.0065 * (h - 0.5) + 0.009 * (n - 0.5)
+    return Heap("Daikon", 0.096, 0.088, 0.054, look, lump=0.26, peak=0.36, f=2.2).food()
 
 
 def ginger_paste():
@@ -632,7 +646,7 @@ def main(argv):
     out = argv[1] if look else argv[0]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     foods = everything()
-    page = K.Page("Garnish", foods, 512).bake(ao_samples=32, ao_dist=0.05)
+    page = K.Page("Garnish", foods, 1024).bake(ao_samples=32, ao_dist=0.05)
     for f in foods:
         K.stats(f)
     if look:
