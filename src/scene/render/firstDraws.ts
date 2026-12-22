@@ -14,8 +14,17 @@ import { capTexture } from './textureCap'
  * A frame skipped still has the scene's places worked out, as drawing it would have (item 595, the owner's 「注意竹筷子」: the bar's
  * chopsticks are laid where their pieces stand in their first frames, and laid then with the pieces' places not yet worked out, the
  * counters' own place and turn left out of them, they lay in a row across the cook table and the hearth: skipped().
+ *
+ * (item 1833, the owner's 「希望在各個平台的 PC 或筆電上都可以跑得很流暢」) The pictures were a third of the wait after the last file had come: 1.7 s of
+ * sending spread over some two hundred frames, 8 ms of each, every one of which first went through the whole scene for what was left (0.6 s)
+ * and then sat idle till the screen's next. Now the scene's gone through once for a list, the list sent over as many frames as it takes, and
+ * the scene looked at again before it's drawn; a frame's share is three times as large (the veil's count and fish still go on at some 30 a
+ * second), and pictures go up while the programs are being linked, which the page only waits for.
  */
-const BUDGET_MS = 8
+const BUDGET_MS = 24
+/** the list is made anew this often all the same: a picture whose thing has gone meanwhile (put in a sheet with others, painted again) isn't
+ * sent for nothing */
+const LOOK_MS = 250
 
 type Mat = THREE.Material & Record<string, unknown>
 function texturesOf(m: Mat, into: THREE.Texture[]) {
@@ -45,11 +54,12 @@ export function paceFirstDraws(gl: THREE.WebGLRenderer, main: THREE.Object3D): (
   // (never stuck: a material compileAsync gives no program to is drawn anyway after three tries, a picture's sent only once)
   let tries = 0
   const tried = new WeakSet<THREE.Texture>()
-  gl.render = (scene, camera) => {
-    // (only the shop drawn on the screen: a picture drawn into a target of its own (the room's light from its studio, a sheet baked flat) is
-    // drawn there and then, as it's asked for: skipped, the room's light was never made, and the shop came up cold and blue)
-    if (stopped || scene !== main || gl.getRenderTarget() !== null) { render(scene, camera); return }
-    if (compiling) return skipped(scene, camera)
+  /** the pictures found the last time the scene was gone through, and how many of them have been sent */
+  let list: THREE.Texture[] = []
+  let sent = 0
+  let lookedAt = -Infinity
+  /** goes through what's in view: its pictures listed, its programs asked for if any's missing */
+  const look = (scene: THREE.Object3D, camera: THREE.Camera) => {
     let fresh = false
     const pics: THREE.Texture[] = []
     scene.traverseVisible((o) => {
@@ -60,23 +70,30 @@ export function paceFirstDraws(gl: THREE.WebGLRenderer, main: THREE.Object3D): (
         texturesOf(m, pics)
       }
     })
-    if (fresh && tries < 3) {
-      tries++
-      compiling = true
-      gl.compileAsync(scene, camera).catch(() => undefined).finally(() => { compiling = false })
-      return skipped(scene, camera)
-    }
-    if (!fresh) tries = 0
+    sent = 0
+    list = pics.filter((t) => !tried.has(t) && waiting(gl, t))
+    if (!fresh) { tries = 0; return }
+    if (tries >= 3) return
+    tries++
+    compiling = true
+    gl.compileAsync(scene, camera).catch(() => undefined).finally(() => { compiling = false })
+  }
+  gl.render = (scene, camera) => {
+    // (only the shop drawn on the screen: a picture drawn into a target of its own (the room's light from its studio, a sheet baked flat) is
+    // drawn there and then, as it's asked for: skipped, the room's light was never made, and the shop came up cold and blue)
+    if (stopped || scene !== main || gl.getRenderTarget() !== null) { render(scene, camera); return }
     const t0 = performance.now()
-    let left = false
-    for (const t of pics) {
+    // (drawn only in a frame that's looked and found nothing left, or sent what was: something may have come in since the last look)
+    const looked = !compiling && (sent >= list.length || t0 - lookedAt > LOOK_MS)
+    if (looked) { lookedAt = t0; look(scene, camera) }
+    while (sent < list.length && performance.now() - t0 < BUDGET_MS) {
+      const t = list[sent++]
       if (tried.has(t) || !waiting(gl, t)) continue
-      if (performance.now() - t0 > BUDGET_MS) { left = true; break }
       tried.add(t)
       capTexture(t)
       gl.initTexture(t)
     }
-    if (left) return skipped(scene, camera)
+    if (!looked || compiling || sent < list.length) return skipped(scene, camera)
     render(scene, camera)
   }
   return () => { stopped = true; gl.render = render }
