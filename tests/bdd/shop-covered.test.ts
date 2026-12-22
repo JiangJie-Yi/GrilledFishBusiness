@@ -36,6 +36,21 @@ const shop = async (w: Record<string, any>, speed: number) => {
   }
 }
 
+/** a page with sound in it: `play()` a sound through to the speakers, `loud()` how loud they let it through; its music stopped or let play by `muted()` */
+const speakers = async (w: Record<string, any>) => {
+  class AudioNode { context: unknown; constructor(c: unknown) { this.context = c } connect(to: unknown) { return to } }
+  class AudioDestinationNode extends AudioNode {}
+  vi.stubGlobal('AudioNode', AudioNode); vi.stubGlobal('AudioDestinationNode', AudioDestinationNode)
+  const gains: { value: number }[] = []
+  const ctx: Record<string, unknown> = { state: 'running', currentTime: 0, createGain: () => { const n = new AudioNode(ctx) as AudioNode & { gain: unknown }; const g = { value: 1, cancelScheduledValues: () => {} }; n.gain = g; gains.push(g); return n } }
+  ctx.destination = new AudioDestinationNode(ctx)
+  vi.resetModules()
+  const sfx = await import('@/scene/interact/sfx')
+  w.sfx = sfx
+  w.play = () => { new AudioNode(ctx).connect(ctx.destination) }
+  w.loud = () => gains[0].value
+}
+
 feature('視窗縮到手機大小時，店停在卡片底下，放大就接著走（第 1833 項）', () => {
   for (const [name, speed] of [['一倍速', 1], ['兩倍速', 2]] as const) scenario(name, ({ given, when, then, and }) => {
     given('店正在畫', async (w) => { await shop(w, speed); w.run(0.5); expect(w.run(1)).toBeCloseTo(speed, 1); expect(w.drawn).toBeGreaterThan(55) })
@@ -44,5 +59,14 @@ feature('視窗縮到手機大小時，店停在卡片底下，放大就接著�
     when('視窗放大', (w) => { w.cover(false); w.went = w.run(1) })
     then('接著畫', (w) => { expect(w.drawn).toBeGreaterThan(55) })
     and('從停下來的地方接著走，不會一下子跳一分鐘', (w) => { expect(w.went).toBeGreaterThan(0.9 * speed); expect(w.went).toBeLessThan(1.2 * speed); expect(Math.max(...w.steps)).toBeLessThan(0.12 * speed) })
+  })
+
+  scenario('聲音也停', ({ given, when, then, and }) => {
+    given('抽油煙機在響', async (w) => { await speakers(w); w.play(); expect(w.loud()).toBe(1); expect(w.sfx.sfxMuted()).toBe(false) })
+    when('卡片蓋上去', (w) => { w.sfx.hushSfx(true) })
+    then('聽不到了，音樂也停（音樂看的是同一個開關）', (w) => { expect(w.loud()).toBe(0); expect(w.sfx.sfxMuted()).toBe(true) })
+    when('放大', (w) => { w.sfx.hushSfx(false) })
+    then('又有聲音', (w) => { expect(w.loud()).toBe(1); expect(w.sfx.sfxMuted()).toBe(false) })
+    and('玩家自己關掉的，放大後還是關著', (w) => { w.sfx.setSfxMuted(true); w.sfx.hushSfx(true); w.sfx.hushSfx(false); expect(w.loud()).toBe(0); expect(w.sfx.sfxMuted()).toBe(true) })
   })
 })

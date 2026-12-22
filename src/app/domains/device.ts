@@ -3,6 +3,9 @@ import { useState, useEffect, useRef } from 'react'
 import { usePrefersReducedMotion, usePhone } from '@/app/hooks'
 import { fetchPanels } from '@/app/lazyPanels'
 import { coverShop } from '@/scene/render/FramePacer'
+import { hushSfx } from '@/scene/interact/sfx'
+import { GAME_SPEED } from '@/scene/kit/speed'
+import { gameSpeed } from '@/game/world/pause'
 import { type AdminSnap, startAdminLink } from '@/ui/admin/link'
 import { DISHES } from '@/data/menu'
 import { getClock, setClock } from '@/ui/kit/clockStore'
@@ -42,7 +45,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   const { cash, days, ledger, menuBy } = moneyCore
   const { ai, auto, hired, hiredOf, shopRating, shopReviews, shopVisits, staffOf, visitsNow } = shopCore
   const { active, ordersBy } = kitchenCore
-  const { setSpeed, speed } = panelsPart
+  const { editOn, setSpeed, speed } = panelsPart
   const { dayLog, dayLogNow, daySum } = dayLogPart
   const { rolls } = staffPart
   const { guestsRef, meterRef } = guestsPart
@@ -53,8 +56,10 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   const reducedMotion = usePrefersReducedMotion()
   const shown = usePhone(), phone = shown === 'card', covered = shown === 'covered'
   phoneRef.current = phone
-  // (item 1833: the shop out of sight under a phone's card: none of it drawn till it's seen again)
-  useEffect(() => { coverShop(covered); return () => coverShop(false) }, [covered])
+  // (item 1833: the shop out of sight under a phone's card: none of it drawn, nothing heard, till it's seen again)
+  useEffect(() => { coverShop(covered); hushSfx(covered); return () => { coverShop(false); hushSfx(false) } }, [covered])
+  // (item 1552: the editor (G) stands the game still whether the shop's open or shut; the day's closing sheet too, and that card)
+  useEffect(() => { GAME_SPEED.value = gameSpeed(speed, editOn, !!daySum, covered) }, [speed, editOn, daySum, covered])
   // (the panels left out of the page's first chunk fetched now, long before they're opened: not on a phone, which shows none (item 800))
   useEffect(() => { if (!phone) fetchPanels() }, [phone])
   // (the back office (item 184, admin.html, ui/admin/link): what's going on in this game, told once a second while one's open in another tab of

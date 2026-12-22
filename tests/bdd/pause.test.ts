@@ -15,6 +15,10 @@ feature('按 G 進開發者模式，遊戲暫停（第 1552 項，店主：「�
   scenario('打烊結算單蓋著時也停住', ({ then }) => {
     then('結算單在畫面上，速度是 0', () => { expect(gameSpeed(2, false, true)).toBe(0) })
   })
+  scenario('電腦的視窗縮到手機大小，店蓋在卡片底下時也停住（第 1833 項）', ({ then, and }) => {
+    then('時鐘、薪水、炭火都不走', () => { expect(gameSpeed(1, false, false, true)).toBe(0); expect(gameSpeed(2, false, false, true)).toBe(0) })
+    and('放大後照原本的速度接著跑', () => { expect(gameSpeed(2, false, false, false)).toBe(2) })
+  })
   scenario('獨立的店面編輯器不顯示「遊戲暫停」', ({ then }) => {
     then('editor.html 一直在開發者模式，不需要每次都說', () => { expect(pauseTagShown(true, true)).toBe(false) })
   })
