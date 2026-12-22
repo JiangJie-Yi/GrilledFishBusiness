@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
@@ -77,5 +78,14 @@ feature('開頁不做白工（第 1833 項）', () => {
     and('也不是一種等一格（那樣載入會多出好幾秒）', (w) => { expect(w.breaths).toBe(5) })
     when('之後再載入一次', async (w) => { w.painted = []; await paintNow() })
     then('不會重畫', (w) => { expect(w.painted).toEqual([]) })
+  })
+
+  scenario('盤子的每一種釉色都在載入時先畫好，不等第一位用到它的客人', ({ given, then }) => {
+    given('店裡所有的釉色', async (w) => { w.kinds = Object.keys(await import('@/shops/grill/kitchen/wareGlazes')).filter((k) => k.endsWith('_GLAZES')) })
+    then('每一種都在名單上（新加一種，就在 kitchen/glazesAhead.ts 多加一行）', (w) => {
+      const list = readFileSync('src/shops/grill/kitchen/glazesAhead.ts', 'utf8')
+      expect(w.kinds.length).toBeGreaterThan(2)
+      expect(w.kinds.filter((k: string) => !list.includes(`i < ${k};`))).toEqual([])
+    })
   })
 })
