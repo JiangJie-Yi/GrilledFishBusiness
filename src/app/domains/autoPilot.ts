@@ -6,7 +6,7 @@ import { tl, UI, type Lang } from '@/data/i18n'
 import { SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW } from '@/game/world/shopState'
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
-import { gameMinutes, CLOSE_HURRY, CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
+import { gameMinutes, gameWatch, CLOSE_HURRY, CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
 import { DISHES } from '@/data/menu'
 import { talkersOf, delayOf, lineOf } from '@/game/staff/commute'
 import { minutesNow, getClock } from '@/ui/kit/clockStore'
@@ -161,12 +161,15 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // stair to their rooms, each saying so as they set off, the owner answering each (shops/grill/staff/closedTalk))
     closedLeave({ lang, shop: DISHES[active].id }, goers.map((w) => w.id), talkers, talkAt, dormAt)
     // (shut once everyone's out of the door or up the stair (each walks off at their own moment: game/commute), at the latest after 40 s)
-    let t0 = performance.now(), setOff = gameMinutes()
+    // (item 1833: the game standing still meanwhile, they aren't walking: not counted (the window made as small as a phone's for that long as they went, the
+    // shop shut with them gone mid-walk))
+    const walked = gameWatch()
+    let setOff = gameMinutes()
     const poll = window.setInterval(() => {
       // (item 1300: one of them at a drink of their own before they go (GuestBar3D's sipStart, half a minute and more): the cut-offs below
       // counted from when they're done, the walk home after it not cut short (they vanished on the way, the shop shut behind them))
-      if (performance.now() - (SHOP.sipAt ?? -1e9) < 1000) { t0 = performance.now(); setOff = gameMinutes() }
-      const gone = performance.now() - t0
+      if (performance.now() - (SHOP.sipAt ?? -1e9) < 1000) { walked.again(); setOff = gameMinutes() }
+      const gone = walked.gone()
       // (the latest by the wall's clock, 40 s from when they set off, or 45 of the game's minutes after it (item 339: it was the hour
       // customers are seen out at, so when the last were seen out at it the shop shut a moment later, whoever was still on their way out:
       // those going up the stair gone mid-walk, never reaching it). Item 838: from when they set off, not from that hour: those still
