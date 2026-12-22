@@ -6,8 +6,8 @@ import { tl, UI, type Lang } from '@/data/i18n'
 import { SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW } from '@/game/world/shopState'
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
-import { gameMinutes, CLOSE_HURRY, CLOSE_HARD, CLOSE_LAST } from '@/app/timing'
-import { staffStay } from '@/game/guests/lastOrders'
+import { gameMinutes, CLOSE_HURRY } from '@/app/timing'
+import { staysOn } from '@/game/guests/lastOrders'
 import { DISHES } from '@/data/menu'
 import { talkersOf, delayOf, lineOf } from '@/game/staff/commute'
 import { minutesNow, getClock } from '@/ui/kit/clockStore'
@@ -135,12 +135,15 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       SHOP.late = late
       // (item 838, the Tester window's: at CLOSE_HARD the staff went home with the last still in the till's queue, the cashier with them, a
       // server called round to ring each up, the shop shut 54 minutes past its time. Those still eating or waiting are seen out at
-      // CLOSE_HARD as before; those already up and paying, walking out, are waited for a while more (CLOSE_LAST), the cashier stays)
+      // CLOSE_HARD as before; those already up and paying, walking out, are waited for a while more (CLOSE_LAST), the cashier stays: staysOn's)
       const eating = (guestsRef.current[DISHES[active].id] ?? []).some((g) => g.state === 'waiting' || g.state === 'eating')
       // (item 1403: nor with a takeaway rung in or ordered through an app still to be fetched)
       // (item 1837: nor on a takeaway taken and not in its customer's hands yet: made and handed over first, or, out of time, sorry said and its money
-      // given back (game/guests/lastOrders, Roasting))
-      if ((eating && late < CLOSE_HARD) || (SHOP.inRoom + SHOP.toFetch > 0 && late < CLOSE_HARD + CLOSE_LAST) || staffStay(SHOP.owed, late)) return
+      // given back (Roasting). Only those left, the few it takes stay for them (game/guests/lastOrders' staysOn, lastCrew), the rest done for the night
+      // and off home (shopSim), the shop shut once the last's been handed over and is out of the door)
+      const stay = staysOn({ eating, diners: SHOP.inRoom - SHOP.callers, callers: SHOP.callers, toGo: SHOP.owed + SHOP.toFetch, late })
+      if (stay === 'few') SHOP.few = true
+      if (stay !== 'none') return
       window.clearInterval(wait)
       setLeaving(true)
     }, 300)
@@ -149,7 +152,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
   useEffect(() => {
     if (!leaving) return
     // (one or two of those going home say goodbye on their way to the door, the owner answering (game/commute))
-    const day = SHOP.day, goers = commuters()
+    // (item 1837: not one gone already, or on their way out: their shift done, or not needed for the last takeaways)
+    const day = SHOP.day, goers = commuters().filter((w) => !ON_DUTY.out.has(w.id) && !SHOP.walking.has(w.id))
     let first = Infinity
     const timers: number[] = []
     const talkers = talkersOf(goers.map((w) => w.id), day), talkAt: number[] = []

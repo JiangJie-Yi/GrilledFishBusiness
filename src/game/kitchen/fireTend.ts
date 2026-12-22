@@ -22,6 +22,9 @@ export const BUSY_WAIT_S = 8
 export const roastRate = (fire: number) => 0.25 + 1.25 * fire + 2.0 * fire * fire
 /** below this it's nearly out */
 export const FIRE_OUT = 0.12
+/** (item 1837) the pace the kitchen's good for, to reckon by when what's not on yet will be done: the fire's as it burns now; let down a moment, whoever brings the
+ * charcoal at something else, as it's kept (FIRE_LOW: charcoal's on its way); nearly out, by its embers, a while coming back as it is */
+export const keptRate = (fire: number) => roastRate(fire < FIRE_OUT ? fire : Math.max(fire, FIRE_LOW))
 /** past this for HOT_S seconds it's too hot: a splash of water */
 export const HOT_AT = 0.9
 export const HOT_S = 6

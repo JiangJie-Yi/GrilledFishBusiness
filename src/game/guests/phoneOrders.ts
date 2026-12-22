@@ -63,11 +63,11 @@ export function fetchedAt(by: 'call' | 'app', told: number, ready: number | unde
 /** whether whoever an order's for is there by now: one who walked in for it, at once */
 export const hasCome = (o: Pick<TakeoutOrder, 'by' | 'told' | 'readyMin' | 'r' | 'came'>, now: number) =>
   !!o.came || !o.by || o.by === 'walk' || o.told === undefined || now >= fetchedAt(o.by, o.told, o.readyMin, o.r ?? 0.5)
-/** the latest it's fetched after the time they're told (an order on the phone's taken only if that's by closing: lastOrders) */
+/** the latest it's fetched after the time they're told */
 export const FETCH_MIN = Math.max(CALL_ABOUT[1], RIDE[0] + RIDE[1])
 
 /** how an order on the phone stands: rung and not taken, being cooked, packed, fetched; let go unanswered, nothing left of what they'd like, or never fetched;
- * (item 1837) turned down or given up as it couldn't be made by closing */
+ * (item 1837) turned down or given up as it couldn't be made in time, near closing */
 export type PhoneState = 'ringing' | 'cooking' | 'ready' | 'fetched' | 'missed' | 'soldOut' | 'left' | 'late'
 /** what's on an order by its name in each language (`side`: a soup with it, not counted among its dishes) */
 export type Names = { zh: string; ja: string; en: string; side?: boolean }

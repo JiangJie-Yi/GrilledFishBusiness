@@ -1,8 +1,10 @@
 // Takeaways round closing time (item 1837: one ordered at 02:15 was packed at 04:19 and never handed over, one ordered at 03:47 never made; the
-// staff went home on them, their money still in the books). As a real shop does it: before an order's taken, whether it can be made and in its
-// customer's hands in time, at the pace the kitchen's kept tonight; one that can't be is turned down there and then; what's been taken is made
-// and handed over before the staff go; and one that's run out of time all the same is said sorry for, its money given back, its customer let go.
-import { AHEAD_MIN, FETCH_MIN, PREP_MIN, readyIn } from './phoneOrders'
+// staff went home on them, their money still in the books). As a real shop does it: before an order's taken, whether it can be made in time, at the
+// pace the kitchen's kept tonight, however it's asked for; one that can't be is turned down there and then; what's been taken is made and handed
+// over, the few it takes kept on for it and the rest off home; and one that's run out of time all the same is said sorry for, its money given
+// back, its customer let go.
+import type { Role } from '@/data/staff'
+import { AHEAD_MIN, PREP_MIN, readyIn } from './phoneOrders'
 import type { TakeoutOrder } from './takeout'
 
 /** how many of the last skewers put on the fire the kitchen's pace is told by, and the longest any one's ever reckoned to take (the game's minutes) */
@@ -18,21 +20,17 @@ export function eachMin(gaps: readonly number[], standing = 0) {
   return Math.min(EACH_MOST, Math.max(AHEAD_MIN, each))
 }
 
-/** from packed to in its customer's hands: carried out to the till, their turn to pay come, the bag turned for and handed over (as timed over a whole busy
- * night, two or three before them at the till: 34 to 86 of the game's minutes, near closing 20 to 50) */
-export const HAND_MIN = 50
-/** how long past closing one may still be handed over: as long as the staff stay for one (OWED_MOST below) */
-export const PAST_CLOSE = 60
-/** and in the last minutes, nothing's taken however quick (item 329) */
-export const LAST_MIN = 10
+/** how long past closing those sat in are waited for at their food (item 787), and how much longer those of them up and paying, or walking out (item 838), before
+ * the staff go: the game's minutes */
+export const CLOSE_HARD = 30, CLOSE_LAST = 20
+/** how long past closing an order to take away may be packed at the latest, to be taken at all: as long as those sat in are let stay */
+export const PACK_BY = CLOSE_HARD
 /**
  * Whether an order to take away's taken, `left` minutes before closing: each of its dishes `cookMin` minutes on the fire as it burns now, `ahead`
- * skewers waiting for the fire before it, `each` minutes a skewer (eachMin). One who's come in for it waits at the till: in their hands while the staff
- * stay, so packed within minutes of closing. One on the phone or through an app comes for it, by closing (item 329: fish of half an hour on the fire was taken at 04:25, the
- * shop kept open for it, everyone paid overtime and the night's rate: near closing only what's quick, and in the last minutes nothing)
+ * skewers waiting for the fire before it, `each` minutes a skewer (eachMin): packed within PACK_BY of closing, or told there and then that orders are over for
+ * today. Near closing as many as ever, so long as they can be made; walked in for, rung in or through an app, all the same
  */
-export const takesOrder = (cookMin: readonly number[], left: number, ahead: number, each: number, phone: boolean) =>
-  left >= LAST_MIN && readyIn(cookMin, ahead, each) + (phone ? FETCH_MIN : HAND_MIN) <= left + (phone ? 0 : PAST_CLOSE)
+export const takesOrder = (cookMin: readonly number[], left: number, ahead: number, each: number) => readyIn(cookMin, ahead, each) <= left + PACK_BY
 
 /**
  * Of what waits on the board for the fire (`board`, first come first), what's still wanted: as many of each food as those still waiting are owed
@@ -51,17 +49,39 @@ export function wantedOf<T extends { id: string }>(board: readonly T[], owed: Re
 /** how many a night are told it's too late for one: after that word's got round, no one more comes in for one */
 export const TURNED_MOST = 2
 
-/** how long past closing one not packed yet is still cooked for (as long as those sat in are let stay: app/timing's CLOSE_HARD); the longest the staff stay
- * on for any, the shop shut early by hand with one only just taken; and how much longer they stay once it's been settled, for its customer to be off */
-export const OWED_HARD = 30, OWED_MOST = 60, OWED_LAST = 20
+/** how long past closing one not packed yet is still cooked for (PACK_BY: as long as any was taken for), and how much longer one that's all but done is given; the
+ * longest any's waited for, the shop shut early by hand with one only just taken; and how much longer they stay once it's been settled, for its customer to be off */
+export const OWED_HARD = PACK_BY, NEARLY = 10, OWED_MOST = 60, OWED_LAST = CLOSE_LAST
 /**
- * What's done about an order still here `late` minutes after closing, at the game's minute `now`: waited for; or, not packed by OWED_HARD nor by when it was
- * to be, sorry said and its money given back; or packed and still not handed over by OWED_MOST, given to them where they stand
+ * What's done about an order still here `late` minutes after closing, at the game's minute `now`, the fire wanting `left` more minutes for it (Infinity: something of
+ * it not on yet): waited for; or, not packed by OWED_HARD nor by when it was to be, and not about to be, sorry said and its money given back; or packed and still
+ * not handed over by OWED_MOST, given to them where they stand
  */
-export function lateFate(o: Pick<TakeoutOrder, 'ready' | 'taken' | 'handed' | 'due'>, late: number, now: number): 'wait' | 'sorry' | 'give' {
+export function lateFate(o: Pick<TakeoutOrder, 'ready' | 'taken' | 'handed' | 'due'>, late: number, now: number, left = Infinity): 'wait' | 'sorry' | 'give' {
   if (o.handed || late < OWED_HARD) return 'wait'
   if (o.ready || o.taken) return late >= OWED_MOST ? 'give' : 'wait'
+  if (late + left <= OWED_HARD + NEARLY) return 'wait'
   return late >= OWED_MOST || o.due === undefined || now >= o.due ? 'sorry' : 'wait'
 }
-/** whether the staff stay on for the takeaways taken and not in their customer's hands yet (`owed` of them) */
-export const staffStay = (owed: number, late: number) => owed > 0 && late < OWED_MOST + OWED_LAST
+
+/** who's kept on past closing: everyone, while any who've eaten in are still at it; the few the last takeaways need (lastCrew); nobody more, the last of them off home */
+export type Kept = 'all' | 'few' | 'none'
+/**
+ * Who stays, `late` minutes after closing: with those sat in waiting for their food or at it (`eating`), or any of them still in the room, paying or on their way out
+ * (`diners`), everyone; with only takeaways left (`toGo`: those not in their customer's hands yet), the few; the last of them handed over and its customer only on
+ * their way out (`callers`: the takeaways' in the room), whoever's still here till they're out of the door
+ */
+export function staysOn({ eating, diners, callers, toGo, late }: { eating: boolean; diners: number; callers: number; toGo: number; late: number }): Kept {
+  if ((eating && late < CLOSE_HARD) || (diners > 0 && late < CLOSE_HARD + CLOSE_LAST)) return 'all'
+  if (late >= OWED_MOST + OWED_LAST) return 'none'
+  return toGo > 0 ? 'few' : callers > 0 ? 'all' : 'none'
+}
+/**
+ * The few, of those in (`crew`, each at which of their job's places): who packs them (the third cook; none, the second) and one of the floor to hand them over (whoever's
+ * by the way out, else the other). The owner's at the fire as ever; the rest go home
+ */
+export function lastCrew(crew: readonly { id: string; role: Role; place: number }[]): string[] {
+  const packs = crew.find((m) => m.role === 'sous') ?? crew.find((m) => m.role === 'chef')
+  const floor = crew.filter((m) => m.role === 'server').sort((a, b) => a.place - b.place)[0]
+  return [packs, floor].flatMap((m) => (m ? [m.id] : []))
+}
