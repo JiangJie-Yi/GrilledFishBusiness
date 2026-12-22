@@ -36,14 +36,14 @@ const CORD = new THREE.CylinderGeometry(0.0042, 0.0042, 1, 6, 1, true)
 /** the pilot lamp: a small dome let into the switch's foot (22 mm across, a panel's pilot lamp), on the side of it the room and the grill's
  * view see it from; its middle, where its glow is */
 const LAMP_AT = new THREE.Vector3().addScaledVector(LAY, 0.0285).setY(-0.001)
-const LAMP = lathe([[0.002, -0.0065], [0.0075, -0.0045], [0.0108, 0.002], [0.0108, 0.018]], 10).translate(LAMP_AT.x, 0, LAMP_AT.z)
+const LAMP = lathe([[0.0004, -0.0067], [0.0075, -0.0045], [0.0108, 0.002], [0.0108, 0.018]], 10).translate(LAMP_AT.x, 0, LAMP_AT.z)
 const IVORY = new THREE.MeshToonMaterial({ color: '#f1ebdc' })
 const COTTON = new THREE.MeshToonMaterial({ color: '#efe6d0' })
 const WOOD = new THREE.MeshToonMaterial({ color: '#a4652f' })
-/** the lamp's red glass, dark till it's lit; its glow (the hood's mouth's program); how bright each is, lit */
+/** the lamp's red glass, dark till it's lit; its glow (the hood's mouth's program); how bright each is, lit, and how lit they are now (0..1) */
 const RED = new THREE.MeshToonMaterial({ color: '#8a2416', emissive: '#ff4326', emissiveIntensity: 0 })
 const RED_GLOW = new THREE.SpriteMaterial({ map: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: '#ff4a2c', opacity: 0 })
-const LIT = { glass: 1.9, glow: 0.75, wide: 0.1 }
+const LIT = { glass: 1.9, glow: 0.75, wide: 0.1, now: -1 }
 /** the shop's ink line round each (what can be clicked has one: the owner's, 2026-12-22) */
 const inkOf = (...g: THREE.BufferGeometry[]) => inkTogether(g.map((x) => new THREE.Mesh(x)), { width: 0.0035, weld: true })!
 const BOX_INK = inkOf(BOX, LAMP), BEAD_INK = inkOf(BEAD), CORD_INK = inkOf(CORD)
@@ -70,8 +70,6 @@ function HoodCordImpl() {
   const bead = useRef<THREE.Mesh>(null)
   const mark = useRef<THREE.Object3D>(null)
   const glow = useRef<THREE.Sprite>(null)
-  /** how lit the pilot lamp is (0..1) */
-  const lit = useRef(-1)
   /** the player's pull under way: its time, whether the switch has clicked yet */
   const pull = useRef<{ t: number; clicked: boolean } | null>(null)
   /** let go: since when (s), how far down and how far aside (its turns about x and z) it was then */
@@ -87,13 +85,13 @@ function HoodCordImpl() {
     last.current = T
     // (its pilot lamp up as the hood's switched on, in a blink, and out a little slower)
     const want = AIR.hood ? 1 : 0
-    if (lit.current !== want) {
-      const n = lit.current < 0 ? want : lit.current + (want - lit.current) * Math.min(1, dt * (want ? 26 : 11)), v = Math.abs(n - want) < 0.01 ? want : n
-      lit.current = v
-      RED.emissiveIntensity = LIT.glass * v
-      RED_GLOW.opacity = LIT.glow * v
-      if (glow.current) glow.current.visible = v > 0
+    if (LIT.now !== want) {
+      const n = LIT.now < 0 ? want : LIT.now + (want - LIT.now) * Math.min(1, dt * (want ? 26 : 11))
+      LIT.now = Math.abs(n - want) < 0.01 ? want : n
+      RED.emissiveIntensity = LIT.glass * LIT.now
+      RED_GLOW.opacity = LIT.glow * LIT.now
     }
+    if (glow.current) glow.current.visible = LIT.now > 0
     const g = hang.current, c = cord.current, b = bead.current
     if (!g?.parent || !c || !b) return
     const f = free.current, p = pull.current
