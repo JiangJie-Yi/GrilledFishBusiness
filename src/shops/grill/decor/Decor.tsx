@@ -599,7 +599,7 @@ function drawTemp(g: CanvasRenderingContext2D, t: number, setting: boolean) {
 const knobTurn = (set: number) => -((set - FREEZER_MIN) / (FREEZER_MAX - FREEZER_MIN) - 0.5) * Math.PI * 1.5
 /** the knob's ridges round its rim, for a grip */
 const KNOB_RIDGES = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2)
-/** (item 1830) its ink line, round its skirt: a click turns it, and what a click works has one (the freezer's body kept plain, as it was) */
+/** (item 1830) its ink line, round its skirt: a click turns it, and what a click works has one */
 const KNOB_INK = inkTogether([new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.008, 24))], { width: 0.0014, weld: true })!
 /** the scale round the knob: a dot at each end and the middle, blue for cold, white, red for warm; one shape, each dot's colour on its
  * points (item 901: three meshes of three colours, a draw each) */
@@ -617,7 +617,7 @@ useGLTF.preload(FREEZER_URL)
 /**
  * The ingredient freezer (blender/freezer.py): a wide chest freezer along the kitchen's back wall by the staff door, pale blue-white on a
  * dark plinth, its compressor housing at the right end (louvres, the temperature display and the red lamp), the lid hinged on its back
- * edge, no ink lines round it. Inside, as a fish shop's freezer: whole fish glazed in ice, vacuum-packed fillets, a styrofoam fish box,
+ * edge, an ink line round the cabinet and round the lid. Inside, as a fish shop's freezer: whole fish glazed in ice, vacuum-packed fillets, a styrofoam fish box,
  * the saury in a wire basket, blocks of ice, the stock packed below. Its lid's lifted by the second cook's hand as he takes something out
  * for an order (item 1212: held part way up, let down shut before he turns away), a cool light spilling out over what's in it as it's up,
  * and it can be opened by hand, a click (and shut again with another). Its display shows the temperature inside, and the knob under it sets the thermostat (game/freezer).
@@ -629,12 +629,16 @@ function IngredientFridge() {
   const model = useMemo(() => {
     const root = fz.scene.clone(true)
     const made = new Map<THREE.Material, THREE.Material>()
+    /** (item 1830) what its ink lines go round: its enamel and its plinth as one, its lid with the handle */
+    const cabinet: THREE.Mesh[] = [], cover: THREE.Mesh[] = []
     root.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       // (in the room's toon light: each part its own colour, the steel and the ice keeping a little gloss; one finish for each of the model's
       // materials, shared, so the parts can be merged)
       const src = m.material as THREE.MeshStandardMaterial
+      if (/^Fz(Enamel|Plinth)$/.test(src.name)) cabinet.push(m)
+      else if (/^Fz(Lid|Steel)$/.test(src.name) && m.parent?.name === 'FreezerLid') cover.push(m)
       const glossy = /Steel|Ice|Film|Wire|Plate/.test(src.name)
       const had = made.get(src)
       if (had) { m.material = had; m.castShadow = !/Goods/.test(m.name); return }
@@ -646,8 +650,10 @@ function IngredientFridge() {
       made.set(src, m.material as THREE.Material)
       m.castShadow = !/Goods/.test(m.name)
     })
-    // (no ink lines round it: plain and clean, as an appliance looks; the body and what's in it drawn a few parts at a time, the lid (which
-    // swings up) on its own)
+    // (item 1830, the owner's 「只要是可以互動的物件，均有邊線」: its ink lines, one round the cabinet and one round the lid that swings up; the grille,
+    // the display and the rim keep none: the rest plain and clean, as an appliance looks)
+    for (const of of [cabinet, cover]) { const line = inkTogether(of, { width: 0.003, weld: true }); if (line) of[0].parent!.add(line) }
+    // (the body and what's in it drawn a few parts at a time, the lid (which swings up) on its own)
     // (what's in it kept apart too: drawn only while the lid's up, some thirty draws saved the rest of the time)
     plainColours(root)
     mergeByMaterial(root, (o) => /^FreezerLid|^FreezerGoods/.test(o.name))
