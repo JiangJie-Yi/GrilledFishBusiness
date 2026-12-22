@@ -3,7 +3,8 @@
 // under way (ownerRound), so he's neither at his fire as well as on it, nor put away for good by one that's gone.
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { OWNER_OUT, ownerAway, ownerBack, ownerFree, ownerRound, type OwnerJob } from '@/shops/grill/bar'
+import { Vector3 } from 'three'
+import { OWNER_OUT, backAlong, ownerAway, ownerBack, ownerFree, ownerRound, pathLength, type OwnerJob } from '@/shops/grill/bar'
 
 /** nobody has him: his own figure at his fire, shown or not (`visible`) */
 const atHisFire = (visible = true) => {
@@ -29,7 +30,7 @@ feature('老闆一次只在一個地方（第 216、1836 項）', () => {
     when('外場每一格都說沒有找他', () => { for (let k = 0; k < 5; k++) ownerAway('serve', false) })
     then('也不會把他叫出來', (w) => { expect(w.own.visible).toBe(false) })
   })
-  scenario('下午他自己去洗米，走到一半外場的位置重排（熱更新、搬動擺設）：他照樣走完那一趟，爐前不會多一個', ({ given, when, then, and }) => {
+  scenario('下午他自己去洗米，走到一半外場的位置重排（熱更新）：他照樣走完那一趟，爐前不會多一個', ({ given, when, then, and }) => {
     given('他去洗米（走三廚的路線）', (w) => { w.own = atHisFire(); ownerAway('plate', true) })
     when('外場重排，外場說沒有找他', () => { ownerAway('serve', false) })
     and('洗米那一趟每一格都說還在走', () => { for (let k = 0; k < 5; k++) ownerRound('plate', true) })
@@ -41,6 +42,16 @@ feature('老闆一次只在一個地方（第 216、1836 項）', () => {
     given('他在水槽洗碗', (w) => { w.own = atHisFire(); ownerAway('wash', true); expect(w.own.visible).toBe(false) })
     when('水槽那邊說沒有人在洗', () => { ownerRound('wash', false) })
     then('他在爐前', (w) => { expect(w.own.visible).toBe(true); expect(OWNER_OUT.on).toBe(false) })
+  })
+  scenario('他正要走去水槽，門開了：從站著的地方照原路走回去，不會跳', ({ given, when, then, and }) => {
+    given('去水槽的路：往前 2 公尺，再左轉 3 公尺', (w) => { w.way = [new Vector3(0, 0, 0), new Vector3(2, 0, 0), new Vector3(2, 0, 3)] })
+    when('走了 3 公尺，門開了', (w) => { w.back = backAlong(w.way, 3) })
+    then('從那裡轉身，經過同一個彎，回到出發的地方', (w) => { expect(w.back.map((p: Vector3) => [p.x, p.z])).toEqual([[2, 1], [2, 0], [0, 0]]) })
+    and('走回去的路跟走過的一樣長', (w) => { expect(pathLength(w.back)).toBeCloseTo(3) })
+    and('才剛起步就只是轉個身，走到底也沿原路回來', (w) => {
+      expect(pathLength(backAlong(w.way, 0))).toBe(0)
+      expect(backAlong(w.way, 5).map((p: Vector3) => [p.x, p.z])).toEqual([[2, 3], [2, 0], [0, 0]])
+    })
   })
   scenario('每一趟只認領沒人找的他，也只放掉自己找的他', ({ then, and }) => {
     then('他在外面點石燈籠：洗米說還在走也搶不走，水槽說沒人在洗也放不回來', () => {

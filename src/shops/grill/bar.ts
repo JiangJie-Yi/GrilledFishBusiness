@@ -2318,6 +2318,19 @@ export function alongPath(path: THREE.Vector3[], d: number): { p: THREE.Vector3;
 
 export const pathLength = (path: THREE.Vector3[]) => path.reduce((s, p, i) => (i ? s + p.distanceTo(path[i - 1]) : 0), 0)
 
+/** (item 1836) back to where a path begins from a point that far along it, the way it came */
+export function backAlong(path: THREE.Vector3[], d: number): THREE.Vector3[] {
+  const passed = [path[0]]
+  let left = d
+  for (let i = 1; i < path.length; i++) {
+    const len = path[i].distanceTo(path[i - 1])
+    if (left <= len) break
+    left -= len
+    passed.push(path[i])
+  }
+  return [alongPath(path, d).p, ...passed.reverse()]
+}
+
 /** a single counter of four (the shops that don't lay out their own) */
 export const singleCounter = (at: THREE.Vector3, length: number): Counter[] => [{ at, along: ALONG, lay: LAY, length, seats: 4 }]
 
