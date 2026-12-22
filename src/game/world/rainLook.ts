@@ -69,6 +69,10 @@ export const cloudOver = (k: number) => 1 - sunThrough(k) ** 2
 /** how bright what the whole sky lights stays under it (a window's paper, its frosted glass): a little duller, never dark */
 export const SKY_UNDER = 0.8
 export const skyUnder = (k: number) => mix(1, SKY_UNDER, k)
+/** how far the light out of doors loses the sun's own colour (or the moon's) to the cloud's grey: a downpour at dusk isn't gold; never all of it, the
+ * hour still to be told by it (app/Scene's key light) */
+export const SUN_GREYED = 0.75
+export const sunGreyed = (k: number) => SUN_GREYED * (1 - sunThrough(k))
 
 // ---- past the windows (the shader's: the same numbers put in it as it's made)
 /** of the cells the streaks fall through, how many have one; how long, how plain and how quick one is, of the layer's own */
