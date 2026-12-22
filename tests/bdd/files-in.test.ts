@@ -83,6 +83,26 @@ feature('哪些檔案要等、等到什麼時候（第 1833 項）', () => {
     then('可以開始做店', (w) => { expect(w.open()).toBe(true) })
   })
 
+  scenario('等檔案的空檔，先畫好店一做就要用的圖（架上盤子的釉色）', ({ given, when, then, and }) => {
+    given('一個檔案還在路上；五種釉色，一種要畫七毫秒，畫到第三種的時候檔案到了', async (w) => {
+      await begin(w)
+      w.ahead = await import('@/scene/render/paintAhead')
+      let now = 0
+      vi.spyOn(performance, 'now').mockImplementation(() => now)
+      w.painted = []
+      w.ahead.paintFirst(...[1, 2, 3, 4, 5].map((n) => () => { now += 7; w.painted.push(n); if (n === 3) w.m.itemEnd('models/a.glb'); return Object.assign(new THREE.Texture(), { name: `釉色${n}` }) }))
+      w.ahead.paintAhead(() => { w.painted.push('小碟'); return new THREE.Texture() })
+      w.m.itemStart('models/a.glb')
+      void w.gate.filesCome().then(() => { w.opened = true })
+    })
+    then('不在做畫面的當下畫', (w) => { expect(w.painted).toEqual([]) })
+    when('過了一會兒', async () => { await vi.advanceTimersByTimeAsync(100) })
+    then('檔案一到就讓店先做：那一口氣（一次最多兩種）畫完就停', (w) => { expect(w.opened).toBe(true); expect(w.painted).toEqual([1, 2, 3, 4]) })
+    when('等著色程式的時候', async (w) => { w.sent = []; const all = w.ahead.paintNow((t: THREE.Texture) => w.sent.push(t.name)); await vi.advanceTimersByTimeAsync(100); await all })
+    then('接著畫剩下的，先畫好的不重畫', (w) => { expect(w.painted).toEqual([1, 2, 3, 4, 5, '小碟']) })
+    and('每一張都送上了顯示卡', (w) => { expect(w.sent).toEqual(['釉色1', '釉色2', '釉色3', '釉色4', '釉色5', '']) })
+  })
+
   scenario('有一個檔案一直不來', ({ given, when, then, and }) => {
     given('兩個檔案在路上', async (w) => { await begin(w); w.m.itemStart('models/a.glb'); w.m.itemStart('models/b.glb'); void w.gate.filesCome().then(() => { w.opened = true }) })
     when('第 15 秒來了一個，另一個沒有消息', async (w) => { await vi.advanceTimersByTimeAsync(15_000); w.m.itemEnd('models/a.glb'); await vi.advanceTimersByTimeAsync(15_000) })

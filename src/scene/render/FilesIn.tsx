@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { use, type ReactNode } from 'react'
+import { paintMeanwhile } from './paintAhead'
 
 /**
  * The shop's tree made once, when every file of it's there (item 1833, the owner's 「希望在各個平台的 PC 或筆電上都可以跑得很流暢」). The whole shop is
@@ -10,6 +11,7 @@ import { use, type ReactNode } from 'react'
  * Counted by three's own loading manager, which every loader here tells what it's begun and what it's done with, by its address. Not the sky's
  * light (hdris/): nothing of the shop waits for that, and on a slow line it's the last to come.
  * The once: what's asked for later (a guest's coat, a dish) never takes the shop away again.
+ * While it waits, the pictures the shop will want painted at once are (paintAhead's paintFirst).
  */
 const manager = THREE.DefaultLoadingManager, { itemStart, itemEnd } = manager
 /** what's begun and not done with yet, by its address: how many times over (a model's file, and the reading of it, are told of apart) */
@@ -43,6 +45,7 @@ export function filesCome(): Promise<void> | null {
     const look = () => { const left = heard + STUCK_MS - performance.now(); if (left > 0) t = setTimeout(look, left); else go() }
     let t = setTimeout(look, STUCK_MS)
     told = go
+    setTimeout(() => { void paintMeanwhile(() => open) })
   }))
 }
 
