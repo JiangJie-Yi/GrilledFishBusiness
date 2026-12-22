@@ -1772,8 +1772,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (bowl && space === 'open') for (const t of trayTaken(p)) taken.add(t)
     let slot = 0
     while (taken.has(slot)) slot++
-    // (the tray's every place taken by what waits there for its plate: nowhere to keep it warm; the staff have it)
-    if (bowl && space === 'open' && slot >= TRAY_PLACES) { p.eaten = true; p.keepWarm = false; p.slot = null; return }
+    // (the tray's every place taken by what waits there for its plate: nowhere to keep it warm; the staff have it. Off the fire with it (item 1832): not said to be,
+    // it was counted as on it till its order was cleared away (37 s of it once, with nothing there), and he can't go for the charcoal till it's clear)
+    if (bowl && space === 'open' && slot >= TRAY_PLACES) { p.collected = true; p.eaten = true; p.keepWarm = false; p.slot = null; return }
     // (food comes off the fire onto a plate only if that plate is on the cook's table: a plate carried off it, or fallen to the floor, takes nothing)
     if (bowl) {
       if (outsideTable(bowlAt(), BOWL_R)) { onNotice?.('offTable'); return }
