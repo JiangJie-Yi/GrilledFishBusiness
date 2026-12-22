@@ -3286,7 +3286,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     HOOD_NOW.open = open; HOOD_NOW.closing = SHOP.leaving || leftSeen.current; HOOD_NOW.hood = AIR.hood; HOOD_NOW.lit = OWNER_GRILL.lit
     HOOD_NOW.used = OWNER_GRILL.over > 0 || SELF_GRILL.on || (!open && OWNER_GRILL.lit && VIEW_NOW.id === 'grill')
     HOOD_NOW.minute = minutesNow()
-    HOOD_NOW.out = OWNER_OUT.by === 'lantern'; HOOD_NOW.pulling = !!cordPull.current
+    HOOD_NOW.out = OWNER_OUT.on; HOOD_NOW.pulling = !!cordPull.current
     const hoodDo = hoodJob(HOOD_DUTY, HOOD_NOW, dt)
     if (hoodDo === 'late') switchHood(false)
     const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW), handsIn = fanIn && !cordPull.current, offIn = handsIn && !hoodWaits
@@ -4937,8 +4937,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1386: nor while a figure of him's out on the floor's jobs (OWNER_OUT), his own hidden here: the keys walked this one off unseen,
     // and he'd come back from the job and be shown where they'd left it)
     const driving = !noKeys(kk) && !bedOn && !carry.current && !ask && !!m.parent && !OWNER_OUT.on
-    // (item 1057: away from his place, for the floor's jobs to wait for him back at it (bar's BOSS_AWAY))
-    BOSS_AWAY.on = !edit && (!!carry.current || !!away.current || bedOn || driving || !!ask)
+    // (item 1057: away from his place, for the floor's jobs to wait for him back at it (bar's BOSS_AWAY); item 1836: or with a hand up at the hood's cord)
+    BOSS_AWAY.on = !edit && (!!carry.current || !!away.current || bedOn || driving || !!ask || !!cordPull.current)
     // (let go on his round's line: on with his round from there, not stood there and walked home; but only after a moment, stood as he was
     // left (item 802: let go between two keys, A to turn him and W to walk, he'd gone back to his round at once and turned back to the fire,
     // and the next key walked him the wrong way)

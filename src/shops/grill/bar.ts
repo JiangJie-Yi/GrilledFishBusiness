@@ -17,6 +17,7 @@ import { BOX_SHEETS } from '@/game/stock/tissues'
 import { freshMeter, type Use } from '@/game/money/utilities'
 import { newDrain, pour } from '@/game/world/drain'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
+import { HOOD_DUTY, hoodFirst } from '@/game/kitchen/hoodDuty'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { LENS_CURSOR } from '@/scene/interact/pointerArt'
@@ -567,6 +568,10 @@ export function ownerAway(by: OwnerJob, on: boolean) {
 }
 /** whether the owner's free for a job: at his place, or on that one already */
 export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by === by
+/** (item 1836) whether the owner can be sent off on a job of the floor's just now, the shop `open`: nobody else has him, he's at his place (item 1057), and
+ * the hood over his fire's switched on first as the doors open. With nobody hired for the floor it's all his (the serving, the plates): the day's first
+ * dry ones had him off to the sink's basket as the doors opened, and one job after another from there, the hood left till he'd a moment */
+export const ownerSpare = (by: OwnerJob, open: boolean) => ownerFree(by) && !bossAway() && !hoodFirst(HOOD_DUTY, open)
 /** the day put away (the shop shut): whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
  * washing up: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
 export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash') ownerAway(OWNER_OUT.by, false) }

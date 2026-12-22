@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  CORD_BACK_S, cordBack, cordSwing, HOOD_EMBERS, HOOD_FIRST_MOST, HOOD_OFF_LAST, HOOD_ON_AFTER, hoodByHand, hoodHolds, hoodJob, newHoodDuty, newPullPose, PULL, PULL_CLICK, PULL_D,
+  CORD_BACK_S, cordBack, cordSwing, HOOD_EMBERS, HOOD_FIRST_LAST, HOOD_FIRST_MOST, HOOD_OFF_LAST, HOOD_ON_AFTER, hoodByHand, hoodHolds, hoodJob, newHoodDuty, newPullPose, PULL, PULL_CLICK, PULL_D,
   PULL_LET, PULL_S, pullPose, type HoodDuty, type HoodJob, type HoodNow,
 } from '@/game/kitchen/hoodDuty'
 import { readAir, writeAir } from '@/game/world/air'
@@ -120,6 +120,11 @@ feature('抽油煙機開了，第一份才上火（第 1836 項）', () => {
     when('過了四十五秒他還沒回來', (w) => { run(w.s, 45) })
     then('東西還在砧板上等', (w) => { expect(w.s.d.wait).toBe(true); expect(w.s.n.hood).toBe(false) })
     and('他一回到爐前就去開，三秒內可以上火', (w) => { w.s.n.out = false; w.s.n.free = true; const t = firstOn(w.s, 10); expect(t).toBeGreaterThan(0.5); expect(t).toBeLessThan(3); expect(w.s.n.hood).toBe(true) })
+  })
+  scenario(`他出去做事一直沒回來：開店後最多等 ${HOOD_FIRST_LAST} 秒，不會整晚都沒東西上火`, ({ given, then, and }) => {
+    given('開店時他在外面，之後都沒有回來', (w) => { w.s = run(shopOf({ out: true, free: false }), 1); w.s.n.open = true })
+    then('時間到以前先等他', (w) => { run(w.s, HOOD_FIRST_LAST - 1); expect(w.s.d.wait).toBe(true) })
+    and('時間到了廚房照樣開工', (w) => { run(w.s, 2); expect(w.s.d.wait).toBe(false); expect(w.s.n.hood).toBe(false) })
   })
   scenario(`等不到他（被玩家拎在手上…）：最多等 ${HOOD_FIRST_MOST} 秒，廚房照樣開工`, ({ given, then, and }) => {
     given('開店時他被拎在手上', (w) => { w.s = run(shopOf({ free: false }), 1); w.s.n.open = true })

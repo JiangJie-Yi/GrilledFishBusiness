@@ -4,7 +4,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { Vector3 } from 'three'
-import { OWNER_OUT, backAlong, ownerAway, ownerBack, ownerFree, ownerRound, pathLength, type OwnerJob } from '@/shops/grill/bar'
+import { BOSS_AWAY, OWNER_OUT, backAlong, ownerAway, ownerBack, ownerFree, ownerRound, ownerSpare, pathLength, type OwnerJob } from '@/shops/grill/bar'
+import { HOOD_DUTY, HOOD_FIRST_MOST, hoodJob, newHoodDuty, type HoodNow } from '@/game/kitchen/hoodDuty'
 
 /** nobody has him: his own figure at his fire, shown or not (`visible`) */
 const atHisFire = (visible = true) => {
@@ -52,6 +53,34 @@ feature('老闆一次只在一個地方（第 216、1836 項）', () => {
       expect(pathLength(backAlong(w.way, 0))).toBe(0)
       expect(backAlong(w.way, 5).map((p: Vector3) => [p.x, p.z])).toEqual([[2, 3], [2, 0], [0, 0]])
     })
+  })
+  scenario('沒請外場的晚上，端菜、搬盤子都是他一個人做：開店先把抽油煙機打開，才去做那些', ({ given, when, then, and }) => {
+    given('還沒開店，他在爐前，沒有人找他', (w) => {
+      w.own = atHisFire(); BOSS_AWAY.on = false; Object.assign(HOOD_DUTY, newHoodDuty())
+      w.now = { open: false, closing: false, hood: false, lit: true, used: false, free: true, minute: 16 * 60 + 30, out: false, pulling: false } satisfies HoodNow
+      hoodJob(HOOD_DUTY, w.now, 0.02)
+      expect(ownerSpare('serve', false)).toBe(true)
+    })
+    when('門開了，外場那邊比他早一刻知道', () => { expect(HOOD_DUTY.open).toBe(false) })
+    then('瀝水籃裡的盤子先不去搬', () => { expect(ownerSpare('serve', true)).toBe(false) })
+    when('他打完招呼、伸手拉繩子', (w) => { w.now.open = true; for (let k = 0; k < 280; k++) hoodJob(HOOD_DUTY, w.now, 0.02); w.now.pulling = true; w.now.hood = true; hoodJob(HOOD_DUTY, w.now, 0.02) })
+    then('繩子放開以前都不去，洗碗也一樣', () => { expect(ownerSpare('serve', true)).toBe(false); expect(ownerSpare('wash', true)).toBe(false) })
+    when('抽油煙機開了，繩子放開了', (w) => { w.now.pulling = false; hoodJob(HOOD_DUTY, w.now, 0.02) })
+    then('馬上可以去搬盤子、端菜', () => { expect(ownerSpare('serve', true)).toBe(true) })
+    and('正在別處忙、或被玩家拎著，還是找不到他', () => {
+      ownerAway('lantern', true); expect(ownerSpare('serve', true)).toBe(false); ownerAway('lantern', false)
+      BOSS_AWAY.on = true; expect(ownerSpare('serve', true)).toBe(false); BOSS_AWAY.on = false
+      Object.assign(HOOD_DUTY, newHoodDuty())
+    })
+  })
+  scenario(`沒請外場、他又開不了抽油煙機：最多等 ${HOOD_FIRST_MOST} 秒，客人的菜照樣有人端`, ({ given, then, and }) => {
+    given('開店了，抽油煙機一直沒開', (w) => {
+      atHisFire(); BOSS_AWAY.on = false; Object.assign(HOOD_DUTY, newHoodDuty())
+      w.now = { open: true, closing: false, hood: false, lit: true, used: false, free: false, minute: 16 * 60 + 30, out: false, pulling: false } satisfies HoodNow
+      for (let k = 0; k < (HOOD_FIRST_MOST - 1) * 50; k++) hoodJob(HOOD_DUTY, w.now, 0.02)
+    })
+    then('到那時都還沒去', () => { expect(ownerSpare('serve', true)).toBe(false) })
+    and('時間到了就去', (w) => { for (let k = 0; k < 100; k++) hoodJob(HOOD_DUTY, w.now, 0.02); expect(ownerSpare('serve', true)).toBe(true); Object.assign(HOOD_DUTY, newHoodDuty()) })
   })
   scenario('每一趟只認領沒人找的他，也只放掉自己找的他', ({ then, and }) => {
     then('他在外面點石燈籠：洗米說還在走也搶不走，水槽說沒人在洗也放不回來', () => {
