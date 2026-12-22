@@ -767,7 +767,7 @@ def rice_ball(name, x, y0, z, r, t):
     return o, nori
 
 
-# (the hinoki board, its edges eased; two rice balls on it, shaped, and the third cook's one in the making between them is the game's)
+# (the hinoki board, its edges eased, and two rice balls, shaped; the third cook's one in the making over the board is the game's)
 # (item 1132, the owner's 「這一區感覺有點隨便，正統餐廳會長這樣嗎?」: forward at the counter's front, 10 cm in from its edge, where the cook's
 # hands are (they shaped in front of it before), its mise en place in a row behind it. Item 1142, the owner's 「只要是昨天晚上你改的都條回
 #來，都改得太小了!」: the board 42 cm deep and the rice balls their sizes again, as they were before items 1131 and 1132 (1132 had made the
@@ -777,9 +777,11 @@ BZ = 0.22   # (the line the cook works along, the rice balls and the grater on i
 ONI_R, ONI_T = 0.072, 0.056
 DONE_R, DONE_T = 0.06, 0.046
 made(boxed("board", BOARD_X - 0.21, BOARD_X + 0.21, H, H + 0.035, BZ0, BZ1, parts, AM, bev=0.006, segs=2), "hinoki")
-# (item 1829: the two of them at the board's back edge, the board before them for what the third cook cuts on it)
-for i, dx in enumerate((-0.12, 0.12)):
-    set_.extend(rice_ball(f"onigiri{i}", BOARD_X + dx, H + 0.035, BZ0 + ONI_T / 2 + 0.002, ONI_R, ONI_T))
+# (item 1829: the two of them off the board to right of the finished ones' tray, each on a leaf (below), the board left free for what the third
+# cook cuts on it: on it they were in his hands' way and the knife's)
+ASIDE = ((1.05, 0.035), (1.015, 0.125))
+for i, (x, z) in enumerate(ASIDE):
+    set_.extend(rice_ball(f"onigiri{i}", x, H + 0.007, z, ONI_R, ONI_T))
 # (the row behind the board: the salt, the sesame and the three fillings, all at FZ; the back row behind them at the shelf's foot)
 FZ = -0.1
 
@@ -886,6 +888,8 @@ def sasa(name, lx, y, lz, ang, L_=0.24, W_=0.07):
 ONI_Z = [TZ0 + 0.09 + k * 0.15 for k in range(3)]
 for k in range(3):
     sasa(f"sasa{k}", (TX0 + TX1) / 2, H + 0.0095 + 0.0006 * k, ONI_Z[k], (k - 1) * 0.15, L_=0.17)
+for i, (x, z) in enumerate(ASIDE):
+    sasa(f"sasa{3 + i}", x, H + 0.0015, z, (i - 0.5) * 0.3, L_=0.145, W_=0.06)
 
 done_ = []
 
@@ -939,10 +943,10 @@ for k, (ox, oz) in enumerate(((-0.02, -0.025), (0.018, -0.026))):
     made(facing(turned(f"sudachi{k}", LX + ox, H + 0.0098, LZ + oz, [(0.006, 0.0), (0.013, 0.003), (0.019, 0.009), (0.021, 0.016)], parts, AM,
                        segs=12, cap=True, uv="polar", R=0.021), True), "sudachi")
 
-# (a knife laid along the hinoki board before the rice balls, its blade toward the left one's side, its handle off to the right)
+# (a knife laid along the back of the hinoki board, its blade to the left, its handle off to the right)
 blade = [(-0.11, 0.0), (0.06, 0.0), (0.075, 0.004), (0.075, 0.02), (-0.06, 0.02), (-0.1, 0.012)]
-made(slab("knifeblade", blade, H + 0.035, 0.003, parts, AM, x=BOARD_X - 0.06, z=BZ0 + 0.07), "steel")
-made(boxed("knifehandle", BOARD_X + 0.015, BOARD_X + 0.125, H + 0.035, H + 0.053, BZ0 + 0.072, BZ0 + 0.09, parts, AM, bev=0.004), "wood")
+made(slab("knifeblade", blade, H + 0.035, 0.003, parts, AM, x=BOARD_X - 0.06, z=BZ0 + 0.035), "steel")
+made(boxed("knifehandle", BOARD_X + 0.015, BOARD_X + 0.125, H + 0.035, H + 0.053, BZ0 + 0.037, BZ0 + 0.055, parts, AM, bev=0.004), "wood")
 
 # (the shelf over the back of it, two tiers of planks on three uprights, clear of what's on the counter under it)
 SX, SZ0, SZ1 = (-0.725, 0.47, 1.455), -0.49, -0.345
