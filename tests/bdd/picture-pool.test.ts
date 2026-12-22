@@ -88,6 +88,34 @@ feature('各有一張圖的靜物合在一起畫', () => {
     and('整個房間的合併拆掉後，池也丟掉', (w) => { dropPool(w.mesh); expect(strayed(w.boards[0], w.mesh, 1)).toBe(true) })
   })
 
+  scenario('燈暗下來，合在一起的金屬跟著暗', ({ given, when, then, and }) => {
+    given('兩件銅器各有一張圖，照著同一間房間的光', (w) => {
+      const room = picture('房間')
+      w.brass = [0, 1].map(() => { const m = new THREE.MeshStandardMaterial({ map: picture(), metalness: 1, envMap: room, envMapIntensity: 0.8 }); normalizeMaterial(m); return m })
+      Object.assign(w, poolMesh(geo(), w.brass.map((m: THREE.Material) => [m])))
+      w.shine = () => { drawn(w.mesh); return (w.mesh.material as THREE.MeshStandardMaterial).envMapIntensity }
+      expect(w.shine()).toBe(0.8)
+    })
+    when('關燈，兩件的反光都降下來', (w) => { for (const m of w.brass) m.envMapIntensity = 0.2 })
+    then('當格就是暗的，兩件都還在一起畫', (w) => { expect(w.shine()).toBe(0.2); expect(w.brass.map((m: THREE.Material, i: number) => strayed(m, w.mesh, i))).toEqual([false, false]) })
+    when('第一件拿走了，再開燈', (w) => { w.slots[0].drawn = 0; w.brass[1].envMapIntensity = 0.8 })
+    then('照還在畫的那一件', (w) => { expect(w.shine()).toBe(0.8) })
+    when('兩件都拿走了，這時又關燈', (w) => { w.slots[1].drawn = 0; for (const m of w.brass) m.envMapIntensity = 0.2 })
+    then('放回來時認得出它們還是原來的樣子', (w) => { expect(w.brass.map((m: THREE.Material, i: number) => strayed(m, w.mesh, i))).toEqual([false, false]) })
+    when('都放回來，只有一件自己變亮', (w) => { w.slots[0].drawn = w.slots[1].drawn = 1; w.brass[1].envMapIntensity = 2 })
+    then('那一件拿出來自己畫', (w) => { expect(w.brass.map((m: THREE.Material, i: number) => strayed(m, w.mesh, i))).toEqual([false, true]) })
+  })
+
+  scenario('幾塊木板共用一張圖，圖在移動，也跟著移', ({ given, when, then }) => {
+    given('兩塊木板各有自己的材質、用同一張圖', (w) => {
+      w.wood = picture()
+      Object.assign(w, poolMesh(geo(), [[toon({ map: w.wood }), toon({ map: w.wood })]]))
+      w.sent = programOf(w.mesh).uniforms; drawn(w.mesh)
+    })
+    when('圖往右移', (w) => { w.wood.offset.x = 0.25; for (let i = 0; i < 3; i++) drawn(w.mesh) })
+    then('最多三格就跟上', (w) => { expect((w.sent.jgsUv.value[0] as THREE.Matrix3).elements[6]).toBe(0.25) })
+  })
+
   scenario('著色程式在載入時就編好，營業中不編新的', ({ given, when, then, and }) => {
     given('店裡有漆面的、不受光的、金屬的三種靜物', (w) => {
       w.scene = new THREE.Scene()

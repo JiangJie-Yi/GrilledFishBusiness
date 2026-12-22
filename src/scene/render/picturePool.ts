@@ -115,6 +115,11 @@ function write(p: Pool, i: number): boolean {
   p.pics[i] = t
   return lay(p, i, t) || now
 }
+/** a place of a look whose pieces have materials of their own: the picture they share, laid as it is now */
+const hang = (p: Pool, i: number): boolean => lay(p, i, (p.pics[i] = p.slots[i].map))
+/** how strongly a pool's metal reflects: it goes with the room's lamps (studio's setStudioLight), all of a pool's alike; as the first look it
+ * draws has it just now */
+const shine = (p: Pool): number => { let i = 0; while (i < p.slots.length - 1 && p.slots[i].drawn <= 0) i++; return (p.slots[i].mat as Any).envMapIntensity }
 /** a place whose look isn't changing brought up only every so many frames (item 1833: some five hundred places every frame were 0.4 ms of it);
  * one seen to change, every frame for the next so many: a light coming on, a picture running along */
 const EVERY = 3
@@ -123,14 +128,14 @@ const BUSY = 120
 function follow(this: THREE.Object3D) {
   const p = POOLS.get(this)
   if (!p) return
+  if (p.mat.isMeshStandardMaterial) p.mat.envMapIntensity = shine(p)
   const due = p.turn++ % EVERY === 0
   for (let i = 0; i < p.slots.length; i++) {
     const s = p.slots[i]
     if (s.drawn <= 0) p.pics[i] = WHITE_MAP
-    else if (!s.live) p.pics[i] = s.map
-    else if (due || p.busy[i] > 0) p.busy[i] = write(p, i) ? BUSY : Math.max(0, p.busy[i] - 1)
+    else if (due || p.busy[i] > 0) p.busy[i] = (s.live ? write(p, i) : hang(p, i)) ? BUSY : Math.max(0, p.busy[i] - 1)
     // (its picture put in its place all the same: one let go of isn't drawn, and sent up, again)
-    else p.pics[i] = ((s.mat as Any).map ?? WHITE_MAP) as THREE.Texture
+    else p.pics[i] = s.live ? (((s.mat as Any).map ?? WHITE_MAP) as THREE.Texture) : s.map
   }
 }
 
@@ -247,6 +252,7 @@ export function strayed(mat: THREE.Material, mesh: THREE.Object3D, i: number): b
   const m = mat as Any, o = p.mat
   if (!fits(m) || m.side !== o.side || m.depthWrite !== o.depthWrite || m.depthTest !== o.depthTest || m.vertexColors !== o.vertexColors || m.toneMapped !== o.toneMapped || m.polygonOffset !== o.polygonOffset) return true
   if (m.isMeshToonMaterial && m.gradientMap !== o.gradientMap) return true
+  if (m.isMeshStandardMaterial && (m.envMap !== o.envMap || m.envMapIntensity !== shine(p))) return true
   if (p.slots[i].live) return false
   const c = p.tint[i], g = p.glow[i], k = m.emissive ? m.emissiveIntensity : 0
   if ((m.map ?? WHITE_MAP) !== p.slots[i].map || !m.color.equals(c)) return true
