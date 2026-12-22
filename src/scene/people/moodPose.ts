@@ -7,7 +7,7 @@
 import { createContext } from 'react'
 import * as THREE from 'three'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, endAct, faceAt, holdOf, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
+import { actS, endAct, faceAt, holdOf, newAct, offFrom, otherSide, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
 import { began, goesAlong, mayAct, newStage, together, type Weight } from '@/game/staff/moodStage'
 import { clampReach } from '@/game/guests/motion'
 import { PASS_POSES, passPoseOf, type PassPose } from './passPose'
@@ -60,6 +60,9 @@ export type Actor = {
   head: number
   body: number
   since: number
+  /** when the shoulder they look round over was last the right one of the two (s), and when they were last put through a frame of it */
+  sideAt: number
+  ranAt: number
   /** who's right by them while they're at it (guestbar/passSqueeze has it, on whoever moves them); null: nobody told (the viewer) */
   by: PassPose | null
   /** the expression last pressed in the character viewer (`pressed`), and whether what they were at has been let go of for it, its face off them */
@@ -74,7 +77,7 @@ export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
 export function newActor(seed: number, as: string | null = null): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, told: null, seenAt: -1e9, news: false, wantAt: -1e9, kept: false, late: false, as, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, told: null, seenAt: -1e9, news: false, wantAt: -1e9, kept: false, late: false, as, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, sideAt: -1e9, ranAt: -1e9, by: null, bare: false }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -111,7 +114,7 @@ function goAlong(a: Actor, o: Actor) {
   a.want = o.want; a.news = o.news; a.wantAt = o.wantAt; a.kept = o.kept; a.late = o.late; a.flip = o.flip; a.bare = o.bare
   Object.assign(a.room, o.room)
   a.head = o.head; a.body = o.body; a.since = o.since
-  a.off = o.off
+  a.off = o.off; a.sideAt = o.sideAt
   if (s.mood && a.as !== null) goesAlong(SHOP_STAGE, a.as, s)
 }
 
@@ -131,8 +134,15 @@ export function sight(a: Actor, o: THREE.Object3D, camera: THREE.Object3D) {
 const TURNED = { head: 0, body: 0 }
 /** the head's own shake and the turn of it together, at the most (radians) */
 const HEAD_TURN = TO_SIGHT.back + 0.2
-/** how soon it's followed as whoever's watching goes round them, or they walk round (per s) */
-const ROUND_AFTER = 12
+/** how soon it's followed as whoever's watching goes round them, or they walk round (per s), and no faster than this, their head and the whole of them
+ * (radians a second, the page's own clock's, as the acts go): by a share of what was left alone, the head was from one shoulder to the other within a frame
+ * or two, the back of it between (staff/commuteWalk's turnEase, the same of the way they walk) */
+const ROUND_AFTER = 12, HEAD_RATE = 8, BODY_RATE = 5
+const follow = (from: number, to: number, s: number, rate: number) => from + Math.min(rate * s, Math.max(-rate * s, (to - from) * Math.min(1, s * ROUND_AFTER)))
+/** over the other shoulder only once it's been the better of the two this long (s: back at their place and turned to it, they've mostly room there to look
+ * round the further over the same one), and with as long as this of it to go (s: by the front, half a second); with less, back to the front and no further,
+ * not over the other one for a glimpse of it as it's over */
+const OTHER_AFTER = 0.25, OTHER_LEAST = 1.2
 /** one of a size this small or less does it where they stand, one of the other or more comes all the way round */
 const ROUND_FROM = 0.5, ROUND_ALL = 0.9
 const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.004 ? to : from + (to - from) * k)
@@ -144,6 +154,8 @@ const ease = (from: number, to: number, k: number) => (Math.abs(to - from) < 0.0
  */
 export function act(a: Actor, who: string | number, want: ActMood | null, room: Room, now: number, dt: number, size = 1, most = LAG, news = false, weight: Weight | null = null): boolean {
   if (import.meta.env?.DEV) ACTORS.set(who, a)
+  const ran = now - a.ranAt
+  a.ranAt = now
   // (the one of theirs that was seen last; not one long gone, whatever that was at is over)
   const last = a.as === null ? undefined : SEEN_AS.get(a.as), seen = last && now - last.seenAt < SEEN_FOR ? last : undefined
   if (a.as !== null && !a.hid && last !== a) {
@@ -245,13 +257,24 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   // (their face round to whoever's watching, as they come up out of getting ready; a small one's done where they stand)
   if (a.off && a.s.mood) {
     a.round = roundAt(a.s, now) * Math.min(1, Math.max(0, (a.s.size - ROUND_FROM) / (ROUND_ALL - ROUND_FROM)))
+    let front = false
+    if (!along) {
+      if (!otherSide(a.off, Math.max(R.spin, room.spin), a.s.mood)) a.sideAt = now
+      else if (now - a.sideAt > OTHER_AFTER) {
+        front = actS(a.s) - (now - a.s.at) < OTHER_LEAST
+        if (!front) { a.off -= Math.sign(a.off) * 2 * Math.PI; a.sideAt = now }
+      }
+    }
     toSight(a.off, R.spin, a.s.mood, TURNED)
+    if (front) TURNED.head = TURNED.body = 0
     // (followed as they walk about or go from one feeling into another, not put: gone past their back, it comes round by the front to the other
     // shoulder)
-    t = along ? 0 : a.since === a.s.at || a.s.cutAt === a.s.at ? Math.min(1, dt * ROUND_AFTER) : 1
+    if (a.since === a.s.at || a.s.cutAt === a.s.at) {
+      t = along || dt <= 0 || ran > 0.5 ? 0 : Math.min(0.1, ran)
+      a.head = follow(a.head, TURNED.head, t, HEAD_RATE)
+      a.body = follow(a.body, TURNED.body, t, BODY_RATE)
+    } else if (!along) { a.head = TURNED.head; a.body = TURNED.body }
     a.since = a.s.at
-    a.head += (TURNED.head - a.head) * t
-    a.body += (TURNED.body - a.body) * t
     p.turn += a.body * a.round
     p.shake = Math.min(HEAD_TURN, Math.max(-HEAD_TURN, p.shake + a.head * a.round * R.head))
   }

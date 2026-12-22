@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ACT_CHANNELS, ACT_MOODS, MOOD_ACTS, STAGE, type ActMood } from '@/data/moodActs'
+import { actS } from '@/game/staff/moodAct'
 import type { Weight } from '@/game/staff/moodStage'
 import { act, BESIDE, HELD_DIP, layBody, layHand, layHead, newActor, newRoom, newWash, plainHead, pressed, sight, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
 import { newPassPose, PASS_POSES, type PassPose } from '@/scene/people/passPose'
@@ -415,22 +416,76 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
     ])
     expect(c.begun[0].length).toBe(1)
   })
+  it('neither of the two seen for half a second as she goes over from one to the other: on with the same cheer all the same', () => {
+    const board = newActor(5, 'cook-4'), out = newActor(5, 'cook-4'), glad = from(0, 3, 'joy', 'event')
+    const c = play(6050, 5, [
+      { a: board, say: (t) => { board.hid = t >= 1; return board.hid ? null : glad(t) } }, { a: out, say: (t) => { out.hid = t < 1.5; return out.hid ? null : glad(t) } },
+    ])
+    expect(c.begun.map((b) => b.length)).toEqual([1, 1]); expect(out.s.last.joy).toBe(board.s.last.joy)
+  })
   it('home for the night and in again: what they were glad of then isn\'t gone on from, what they come in glad of is theirs', () => {
-    const then = play(6050, 1, [{ a: newActor(5, 'cook-5'), say: from(0, 9, 'joy', 'event') }]), now = play(6070, 3, [{ a: newActor(5, 'cook-5'), say: from(0, 2, 'joy', 'event') }])
+    const then = play(6056, 1, [{ a: newActor(5, 'cook-5'), say: from(0, 9, 'joy', 'event') }]), now = play(6076, 3, [{ a: newActor(5, 'cook-5'), say: from(0, 2, 'joy', 'event') }])
     expect(then.begun[0].length).toBe(1); expect(now.begun[0].length).toBe(1)
+  })
+  it('back at their place half way through it and turned to it, one behind them now by the other shoulder: their head stays over the one it was, never from one to the other in a frame or two; free to turn the whole of them, their face is seen again; at their work, it goes round by the front', () => {
+    const DEG = Math.PI / 180
+    for (const side of [1, -1]) for (const m of ['joy', 'sorrow', 'panic'] as const) for (const spin of [0, 1.5]) for (const dt of [1 / 60, 1 / 28]) {
+      const shop = new THREE.Group(), camera = new THREE.Object3D(), them = new THREE.Group(), a = newActor(3), square = newActor(3), room = { ...roomy(), spin }
+      camera.position.set(-side * 3 * Math.sin(170 * DEG), 0, 3 * Math.cos(170 * DEG))
+      shop.add(camera, them); shop.updateMatrixWorld(true)
+      const seen: { t: number; to: number; own: number; off: number }[] = [], turned = 0.5
+      for (let t = 0; t < 1.9; t += dt) {
+        if (t >= turned) them.rotation.y = side * 50 * DEG
+        const who = `turned-${side}-${m}-${spin}-${dt}`
+        // (and the same by one facing the camera, who needn't turn: the act's own shake of the head)
+        sight(a, them, camera); act(a, who, m, room, 6200 + t, dt, 1, 0); act(square, who + '-square', m, room, 6200 + t, dt, 1, 0)
+        shop.updateMatrixWorld(true)
+        // (from the camera to the way their face is, as it's drawn)
+        const to = a.p.turn + a.p.shake, cam = Math.atan2(camera.position.x, camera.position.z) - them.rotation.y
+        seen.push({ t, to, own: square.p.turn + square.p.shake, off: Math.abs(Math.atan2(Math.sin(to - cam), Math.cos(to - cam))) / DEG })
+      }
+      const name = `${m}, ${spin ? 'free' : 'at work'}, ${side > 0 ? 'right' : 'left'}, ${Math.round(1 / dt)} a second`
+      for (const x of seen) if (x.t > 0.3 && x.t < turned + 0.3) expect(Math.sign(x.to), `${name} at ${x.t.toFixed(2)}`).toBe(-side)
+      for (let i = 1; i < seen.length; i++) if (seen[i].t > 0.3) expect(Math.abs(seen[i].to - seen[i].own - seen[i - 1].to + seen[i - 1].own), `${name} at ${seen[i].t.toFixed(2)}`).toBeLessThan(13 * dt + 0.06)
+      const then = seen.filter((x) => x.t > 1.6)
+      expect(Math.max(...then.map((x) => x.off)), name).toBeLessThan(75)
+      expect(Math.sign(then[0].to), name).toBe(spin ? -side : side)
+    }
+  })
+  it('turned about to face them with a second of it left, looking back over their shoulder till then: to the front again, neither on over it, the back of their head to them, nor over the other for a glimpse', () => {
+    const DEG = Math.PI / 180
+    for (const side of [1, -1]) for (const spin of [0, 1.5]) {
+      const shop = new THREE.Group(), camera = new THREE.Object3D(), them = new THREE.Group(), a = newActor(3), square = newActor(3), room = { ...roomy(), spin }
+      camera.position.set(side * 3 * Math.sin(160 * DEG), 0, 3 * Math.cos(160 * DEG))
+      shop.add(camera, them); shop.updateMatrixWorld(true)
+      let len = 9, before = 0
+      for (let t = 0; t < len - 0.37; t += STEP) {
+        const at = t >= len - 1.05
+        if (at) them.rotation.y = -side * 150 * DEG
+        sight(a, them, camera); act(a, `about-${side}-${spin}`, t < 1 ? 'surprise' : null, room, 6300 + t, STEP, 1, 0); act(square, `about-${side}-${spin}-square`, t < 1 ? 'surprise' : null, room, 6300 + t, STEP, 1, 0)
+        shop.updateMatrixWorld(true)
+        len = actS(a.s)
+        const to = side * (a.p.turn + a.p.shake - square.p.turn - square.p.shake)
+        if (!at) before = to
+        else if (t < len - 1.05 + 0.2) expect(to).toBeGreaterThan(before - 0.3)
+        else if (t > len - 0.42) { expect(Math.abs(to)).toBeLessThan(0.4); expect(to).toBeGreaterThan(-0.02) }
+      }
+      expect(before).toBeGreaterThan(1.8)
+    }
   })
   it('watched from right behind him: his head stays round over the one shoulder as he goes out to the floor, whichever way that figure of his stood till then', () => {
     const shop = new THREE.Group(), camera = new THREE.Object3D(), board = new THREE.Group(), floor = new THREE.Group()
     const him = his(4.2, false), out = his(4.2, true), off = 3.05, shakes: number[] = [], turns: number[] = []
-    // (the camera behind him, a little to his left; the other figure away on the floor, the camera a little to its right)
+    // (the camera behind him, a little to his left; the other figure away on the floor, the camera before it, to its left)
     camera.position.set(3 * Math.sin(off), 0, 3 * Math.cos(off)); floor.position.set(2, 0, 1)
-    floor.rotation.y = Math.atan2(camera.position.x - 2, camera.position.z - 1) + 2.9; floor.visible = false
+    floor.rotation.y = Math.atan2(camera.position.x - 2, camera.position.z - 1) - 1; floor.visible = false
     shop.add(camera, board, floor); shop.updateMatrixWorld(true)
     for (let t = 0; t < 1.4; t += STEP) {
       const at = t >= 0.9
       if (at && !floor.visible) { board.visible = false; floor.visible = true; floor.position.copy(board.position); floor.rotation.y = board.rotation.y }
       sight(him, board, camera); act(him, 'behind-0', 'joy', roomy(), 6090 + t, STEP, 1, 0, false, 'event')
       sight(out, floor, camera); act(out, 'behind-1', 'joy', roomy(), 6090 + t, STEP, 1, 0, false, 'event')
+      if (at) expect(out.off).toBeCloseTo(off, 1)
       if (t > 0.6 && t < 1.2) { const a = at ? out : him; expect(a.on).toBe(true); shakes.push(a.p.shake); turns.push(a.p.turn) }
       // (where they stand, as it's drawn: a frame behind)
       shop.updateMatrixWorld(true)

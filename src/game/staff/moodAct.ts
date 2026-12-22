@@ -136,12 +136,9 @@ export function roundAt(s: ActState, now: number): number {
   return t < 0 || left <= 0 ? 0 : (s.cutAt === s.at ? 1 : smooth(t / ROUND_IN)) * smooth(left / ROUND_OUT)
 }
 /** how far round from where they face whoever's watching is, as they go about at their act: `to` as it comes out this frame, by the way round nearest
- * the last frame's (`was`), so one with their back square to it keeps to the one shoulder; well past their back it's round by the other */
-const PAST_BACK = Math.PI + 0.25
-export function offFrom(to: number, was: number): number {
-  const off = was + Math.atan2(Math.sin(to - was), Math.cos(to - was))
-  return Math.abs(off) > PAST_BACK ? off - Math.sign(off) * 2 * Math.PI : off
-}
+ * the last frame's (`was`), so one with their back square to it keeps to the one shoulder, and past their back too, till the other's the better
+ * (otherSide) */
+export const offFrom = (to: number, was: number): number => was + Math.atan2(Math.sin(to - was), Math.cos(to - was))
 /** how far their head and the whole of them turn (radians, round to their left +) for one watching from `off` round from where they face: no further
  * than it takes to see their face; the head first, the rest of the way the whole of them, up to `spin`, and what's left of it over their shoulder.
  * Written into `out` */
@@ -153,6 +150,19 @@ export function toSight(off: number, spin: number, m: ActMood, out: { head: numb
   out.head = side * Math.min(all - body, TO_SIGHT.back)
   out.body = side * body
   return out
+}
+const LOOK = { head: 0, body: 0 }
+/** how much of the way round to being seen their face is short of, turned as far as they go (radians) */
+const shortOf = (off: number, spin: number, m: ActMood) => {
+  toSight(off, spin, m, LOOK)
+  return Math.max(0, Math.abs(off) - TO_SIGHT.open) - Math.abs(LOOK.head) - Math.abs(LOOK.body)
+}
+/** whether they'd look round over the other shoulder at one gone past their back: their face seen so much the better by it (radians: one walking, their
+ * head alone turned, 15 degrees past; one stood free, the whole of them following, only a good quarter of the way round past) */
+const SO_MUCH = 0.5
+export function otherSide(off: number, spin: number, m: ActMood): boolean {
+  const by = Math.abs(off)
+  return by > Math.PI && shortOf(by, spin, m) - shortOf(2 * Math.PI - by, spin, m) > SO_MUCH
 }
 /** the face at `now` (s): the last one said by then; null when nothing's acted out, or as it's all but over (their own again) */
 export function faceAt(s: ActState, now: number): ActFace | null {

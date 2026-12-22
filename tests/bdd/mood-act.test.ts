@@ -1,7 +1,7 @@
 import { afterEach, expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, EXAGGERATE, FACE_FORMS, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, beginAct, endAct, faceAt, holdOf, inS, newAct, offFrom, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
+import { actS, beginAct, endAct, faceAt, holdOf, inS, newAct, offFrom, otherSide, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
 
 afterEach(() => { Object.assign(EXAGGERATE, { all: 1, face: 1, body: 1, tint: 1, hold: 1 }) })
 
@@ -159,18 +159,35 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
       expect(left(Math.PI, 0, 'anger')).toBeLessThan(55)
       expect(left(2.4, 0, 'anger')).toBeLessThan(40)
     })
-    and('邊演邊走，鏡頭從背後繞到另一邊：正背後附近不會左右換來換去，繞過去了才改從另一邊肩膀看，走幾圈都不會越轉越多', () => {
-      let off = 0, swaps = 0
-      for (let i = 0; i <= 720; i++) {
-        const was = off, a = (i / 360) * 2 * Math.PI
-        off = offFrom(Math.atan2(Math.sin(a), Math.cos(a)), was)
-        expect(Math.abs(off)).toBeLessThan(Math.PI + 0.3)
-        expect(Math.cos(off)).toBeCloseTo(Math.cos(a), 6)
-        if (Math.abs(off - was) > 1) swaps++
+    and('邊演邊走，鏡頭從背後繞到另一邊：正背後附近不會左右換來換去，從另一邊肩膀看得清楚多了才改，走幾圈都不會越轉越多', () => {
+      for (const m of ACT_MOODS) for (const spin of [0, TO_SIGHT.seat, TO_SIGHT.stand]) {
+        let off = 0, swaps = 0
+        for (let i = 0; i <= 720; i++) {
+          const a = (i / 360) * 2 * Math.PI
+          off = offFrom(Math.atan2(Math.sin(a), Math.cos(a)), off)
+          if (otherSide(off, spin, m)) {
+            const was = left(off, spin, m)
+            off -= Math.sign(off) * 2 * Math.PI
+            swaps++
+            // (over that one, not back again at once)
+            expect(otherSide(off, spin, m)).toBe(false)
+            expect(left(off, spin, m)).toBeLessThan(was + 1e-6)
+          }
+          // (no further than that short of being seen by the one they look over)
+          expect(left(off, spin, m)).toBeLessThan((TO_SIGHT.open * 180) / Math.PI + 35)
+          expect(Math.cos(off)).toBeCloseTo(Math.cos(a), 6)
+        }
+        expect(swaps).toBe(2)
+        off = 3
+        for (let i = 0; i < 60; i++) { off = offFrom(i % 2 ? -3.1 : 3.1, off); expect(off).toBeGreaterThan(0); expect(otherSide(off, spin, m)).toBe(false) }
       }
-      expect(swaps).toBe(2)
-      off = 3
-      for (let i = 0; i < 60; i++) { off = offFrom(i % 2 ? -3.1 : 3.1, off); expect(off).toBeGreaterThan(0) }
+    })
+    and('回到自己的位置轉個身，背後的鏡頭跑到另一邊 40 度：手上沒事的不換肩膀，身體多跟一點就看得到臉；在走路、做事的才換', () => {
+      const off = (Math.PI * 220) / 180
+      expect(otherSide(off, TO_SIGHT.stand, 'joy')).toBe(false)
+      expect(left(off, TO_SIGHT.stand)).toBeLessThan(40)
+      expect(otherSide(off, 0, 'joy')).toBe(true)
+      expect(otherSide(-off, 0, 'joy')).toBe(true)
     })
     and('彈出來的時候已經轉好，收回時轉回原來的方向，沒有跳格', () => {
       for (const m of ACT_MOODS) {
