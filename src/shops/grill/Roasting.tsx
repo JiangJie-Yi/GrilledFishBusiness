@@ -45,7 +45,7 @@ import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, w
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
-import { bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, glowingFor, pieceOf, roomFor, settleBed, settlePieces, type Lay, throwForce } from '@/game/kitchen/coalPile'
+import { bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, pieceOf, roomFor, settleBed, settlePieces, type Lay, throwForce } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -126,7 +126,7 @@ import { COOK_TABLE, CHEF_AT, SOUS_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW }
 import { CHEF_TRIP, prepOf, inHandFrom, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
 import { CrewWalk } from './roasting/crewWalk'
 import { CARRY_LIFT, TOP_AT } from './roasting/hearthGuard'
-import { ASH_TIDY, TIDY_GAIN, CookTable } from './roasting/cookTable'
+import { ASH_TIDY, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
 import { EditProxy } from './roasting/barTableware'
 import { NotchStep } from './roasting/notchStep'
 import { BossBedWays, BossFuton, BossSpot } from './roasting/bossBed'
@@ -901,6 +901,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const coals = useRef<Coal[]>([])
   /** whether the bed has been laid with its first sticks */
   const bedSeeded = useRef(false)
+  /** the raking that's been seen to (its IRONS.until): the irons taken up once rake the fire over once */
+  const raked = useRef(0)
   // (the same sticks as the crate's, from Blender (blender/binchotan.py): each thrown one its own of the six, its own length and thickness)
   const bin = useBinchotan()
   /** a stick from the crate as it's drawn: game/coalPile's crateStick (which of the six it is, its length and thickness: a stub, a long slim
@@ -952,45 +954,55 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (sparkPts.current.length > SPARKS * 2) sparkPts.current.splice(0, sparkPts.current.length - SPARKS * 2)
   }
   /** each stick's place and pose as it lies in the bed (game/coalPile's settleBed: each on what's under it; one gone, those it held come down
-   * onto what's left, giving a little if they won't lie there), and the broken pieces' among them. Only when the bed changes: a stick on it, or
+   * onto what's left, in toward the middle where it's hollow), and the broken pieces' among them. Only when the bed changes: a stick on it, or
    * one gone. Those that move go together, in the time the furthest takes, once one being cleared has crumbled out of their way: the heap
-   * slumps, none jumps and none falls through another */
-  const restack = () => {
+   * slumps, none jumps and none falls through another. Raked over, up to `rake` of the loose ones lying furthest out are pushed in onto the heap
+   * after them, one behind another (gatherIn) */
+  const restack = (rake = 0) => {
     const live: Coal[] = []
     let wait = 0
     for (const c of coals.current) if (c && !c.gone) { if (c.dying) wait = Math.max(wait, CLEARED_S - c.dyT); else live.push(c) }
-    const bed = settleBed(live.map(layOf), PIT_LIFT, BED_TURN)
+    const cleared = wait
+    let bed = settleBed(live.map(layOf), PIT_LIFT, BED_TURN)
+    if (rake) bed = gatherIn(bed, rake, PIT_LIFT, BED_TURN, (i) => live[i].settled)
     let far = 0
-    live.forEach((c, i) => { if (c.settled) far = Math.max(far, Math.hypot(bed[i].x - c.x, bed[i].y - c.y, bed[i].z - c.z)) })
+    live.forEach((c, i) => { if (c.settled && bed[i].slot === c.slot) far = Math.max(far, Math.hypot(bed[i].x - c.x, bed[i].y - c.y, bed[i].z - c.z)) })
     live.forEach((c, i) => {
-      const l = bed[i]
-      c.tx = l.x; c.tz = l.z; c.yaw = l.yaw; c.top = l.y; c.slope = l.slope
+      const l = bed[i], pushed = l.slot !== c.slot, over = Math.hypot(l.x - c.x, l.z - c.z)
+      // (on its way there already: let it be)
+      if (c.slip && !pushed && l.x === c.tx && l.y === c.top && l.z === c.tz && l.yaw === c.yaw && l.slope === c.slope) return
+      c.tx = l.x; c.tz = l.z; c.yaw = l.yaw; c.top = l.y; c.slope = l.slope; c.slot = l.slot
       lieTo(c.qEnd, c.yaw, c.slope, c.roll)
-      if (c.settled) slipTo(c, Math.min(0.75, 0.28 + 1.6 * far), wait)
+      if (!c.settled) return
+      if (pushed) { slipTo(c, 0.5 + 0.9 * over, wait, 0.02 + 0.22 * over); wait += 0.14 }
+      else slipTo(c, Math.min(0.75, 0.28 + 1.6 * far), cleared)
     })
     const bits = settlePieces(crumbs.current.map((k) => k.lay), bed, PIT_LIFT, BED_TURN)
     crumbs.current.forEach((k, i) => {
       const l = k.lay = bits[i], d = k.m.position.distanceTo(PIECE_AT.set(l.x, l.y - CHUNK_R * (1 - k.m.scale.x), l.z))
       lieTo(k.qEnd, l.yaw, l.slope, k.roll)
-      k.slip = d < 0.0005 && k.m.quaternion.angleTo(k.qEnd) < 0.002 ? undefined : slipOff(k.m, 0.16 + 0.9 * Math.sqrt(d), k.age > 0 ? wait : 0)
+      k.slip = d < 0.0005 && k.m.quaternion.angleTo(k.qEnd) < 0.002 ? undefined : slipOff(k.m, 0.16 + 0.9 * Math.sqrt(d), k.age > 0 ? cleared : 0)
     })
   }
-  /** a stick lying on the bed sent on its way to where it lies now, in `s` seconds, `wait` from now (there already: left as it is) */
-  const slipTo = (c: Coal, s: number, wait = 0) => {
-    c.slip = Math.hypot(c.x - c.tx, c.y - c.top, c.z - c.tz) < 0.0005 && c.g.quaternion.angleTo(c.qEnd) < 0.002 ? undefined : slipOff(c.g, s, wait)
+  /** a stick lying on the bed sent on its way to where it lies now, in `s` seconds, `wait` from now, `up` over the rest (there already: left as
+   * it is) */
+  const slipTo = (c: Coal, s: number, wait = 0, up = 0) => {
+    c.slip = Math.hypot(c.x - c.tx, c.y - c.top, c.z - c.tz) < 0.0005 && c.g.quaternion.angleTo(c.qEnd) < 0.002 ? undefined : slipOff(c.g, s, wait, up)
   }
   /** a stick that has burnt down to ash: the only kind that's cleared to make room (a burning one isn't pushed out by new charcoal) */
   const ashedOut = (c: Coal) => c.age / COAL_LAST_S > 0.72
   /** the sticks burnt through to ash lying in the bed */
   const ashCount = () => coals.current.filter((c) => c && !c.gone && !c.dying && ashedOut(c)).length
-  /** the bed tidied with the irons (item 108): the ash knocked off it, the live coals drawn together (the fire a little up for it) */
+  /** the bed tidied with the irons (item 108): the ash knocked off it, the live coals drawn together (the fire a little up for it): as many of
+   * the outer ones pushed in as were cleared out of its middle (item 1835: with them gone and nothing put in their place it was a ring) */
   const tidyFire = () => {
-    for (const c of coals.current) if (c && !c.gone && !c.dying && ashedOut(c)) c.dying = true
-    restack()
+    let ash = 0
+    for (const c of coals.current) if (c && !c.gone && !c.dying && ashedOut(c)) { c.dying = true; ash++ }
+    restack(Math.max(2, Math.min(3, ash)))
     if (fire && fire.current > 0.02) fire.current = Math.min(1, fire.current + TIDY_GAIN)
   }
   // (for the irons clicked by the player, shut or open: they tidy it themselves once they've been worked over it)
-  IRONS.tidy = tidyFire
+  IRONS.tidy = () => { raked.current = IRONS.until; tidyFire() }
   /** whether there's room on the bed for more: under the most sticks it holds, or some already ash to be cleared */
   const roomForCoal = () => {
     const alive = coals.current.filter((c) => c && !c.gone && !c.dying)
@@ -1022,9 +1034,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (always out of the crate of binchotan, whether it's clicked or a stick let go over the fire: thrown from there across the table)
     const crateAt = positionOf('crate')
     const start = from ?? { x: DECOR.crate.at[0] + crateAt[0], y: 0.34 + crateAt[1], z: DECOR.crate.at[1] + crateAt[2] }
-    let lying: Lay[] = []
-    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
-    if (lying.length < aliveNow.length) lying = settleBed(lying, PIT_LIFT, BED_TURN)
+    // (some cleared: onto the heap as it comes down for it)
+    const heapNow = () => coals.current.filter((c) => c && !c.gone && !c.dying).map(layOf)
+    if (alive.some((c) => c.dying)) restack()
+    let lying = heapNow()
     let placed = 0
     for (let k = 0; k < n; k++) {
       // (each laid in its own place in the bed, one after another, as a robatayaki's binchotan is laid: a few stout ones for a footing, the
@@ -1036,7 +1049,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const oldest = coals.current.find((c) => c && !c.gone && !c.dying && ashedOut(c))
         if (!oldest) break
         oldest.dying = true
-        lying = settleBed(lying.filter((l) => l.slot !== oldest.slot), PIT_LIFT, BED_TURN)
+        restack()
+        lying = heapNow()
         spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
       }
       if (!spot) break
@@ -2399,10 +2413,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       return
     }
+    // (raked over by the third cook (item 108): the ash goes and the coals are pushed in while his irons are still at it (item 1835: once he'd
+    // done, they moved with nobody at them); too short a time at them to be seen, when he's done)
+    const rakes = IRONS.until - performance.now()
+    if (raked.current !== IRONS.until && (FIRE_TEND.done === 'tidy' || (FIRE_TEND.want === 'tidy' && !IRONS.ask && rakes > 0 && rakes < RAKED_AT * 1000))) IRONS.tidy?.()
     if (FIRE_TEND.done === 'tidy') {
-      // (raked over by the third cook (item 108))
       FIRE_TEND.done = null; FIRE_TEND.want = null
-      tidyFire()
       return
     }
     if (FIRE_TEND.done === 'water') {
@@ -4527,7 +4543,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (c.settled) {
         // (what lay on it comes down as sticks beneath burn away: it gives, slowly at first, then goes, and stops where it lies now)
         if (c.slip) {
-          if (slipOn(c.g, c.slip, delta, c.tx, c.top, c.tz, c.qEnd)) c.slip = undefined
+          if (slipOn(c.g, c.slip, delta, c.tx, c.top, c.tz, c.qEnd)) { if (c.slip.up) coalClink(0.3); c.slip = undefined }
           c.x = c.g.position.x; c.y = c.g.position.y; c.z = c.g.position.z
         }
         // (jolted by one landing hard beside it: a little hop, falling back with a smaller bounce or two)
