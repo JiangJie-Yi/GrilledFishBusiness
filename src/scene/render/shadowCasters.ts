@@ -37,7 +37,7 @@ const inAScene = (o: THREE.Object3D) => { let q = o; while (q.parent !== null) q
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('casters') === '0'
 /** (in development: `__casters.off = true` has three walk the whole scene again; `__casters.n` how many the list holds, `.drawn` how many it
  * handed three last) */
-const STATE = { off: false, n: 0, drawn: 0 }
+const STATE = { off: false, late: false, n: 0, drawn: 0 }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __casters: STATE })
 
 /** the casters for a map of this scene: casting now, shown all the way up to it, nothing casting above them (they're gone into from it), in
@@ -75,10 +75,29 @@ export function castersOf(scene: THREE.Object3D, out: THREE.Object3D[]) {
   return out
 }
 
+type MapsRender = THREE.WebGLShadowMap & { render: (lights: THREE.Light[], scene: THREE.Object3D, camera: THREE.Camera) => void }
+
+/**
+ * (item 1838) The maps drawn under the frame number of the view they're drawn for. three sends what moves to the card (a figure's bones, an
+ * instanced mesh's places, a changed shape) once for each number of its own count of renders, and moves the count on between looking over the
+ * view and drawing the maps: whatever the maps had just been through was taken for sent already at the next frame's look too. With a map drawn on
+ * two frames of three (app/sceneParts' ShadowPacer) everyone was drawn one frame in three as they'd stood the frame before, a small judder in every
+ * step, and worked out twice in another. So the count's put back for the maps and on again after: each once a frame, every frame. (Development:
+ * `__casters.late = true`, as three has it)
+ */
+export function shadowsInFrame(r: THREE.WebGLRenderer) {
+  const sm = r.shadowMap as MapsRender, count = r.info.render, render = sm.render
+  sm.render = function (this: unknown, lights: THREE.Light[], scene: THREE.Object3D, camera: THREE.Camera) {
+    if (STATE.late) return render.call(this, lights, scene, camera)
+    count.frame--
+    try { return render.call(this, lights, scene, camera) } finally { count.frame++ }
+  }
+}
+
 /** the shadow map's renders given the stand-in (see above) */
 export function castersOnly(r: THREE.WebGLRenderer) {
   if (OFF) return
-  const sm = r.shadowMap as THREE.WebGLShadowMap & { render: (lights: THREE.Light[], scene: THREE.Object3D, camera: THREE.Camera) => void }
+  const sm = r.shadowMap as MapsRender
   const render = sm.render
   let real: THREE.Object3D | null = null
   const all = new THREE.Layers()
