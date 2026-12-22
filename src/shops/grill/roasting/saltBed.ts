@@ -1,7 +1,7 @@
 // The hearth's bed as it's kept (item 1835): the salt heaped round the charcoal, combed round with the ash rake (灰ならし) in a band along the
-// frame as a robatayaki's is before it opens (docs/DETAILS.md 「備長炭的排法」), and gone grey with ash in toward the fire, bits of charcoal
-// and flakes of ash in it. Painted once into the fire pit's own colour and normal pictures (hearth's scorchEarth): nothing more to draw. Pure
-// numbers, no three: it can be painted and looked at apart from the game.
+// frame as a robatayaki's is before it opens (docs/DETAILS.md 「備長炭的排法」), and gone grey with ash in toward the fire (what lies on it there,
+// flakes of ash and bits of charcoal, is hearth's EmberBed). Painted once into the fire pit's own colour and normal pictures (hearth's
+// scorchEarth): nothing more to draw. Pure numbers, no three: it can be painted and looked at apart from the game.
 
 /** how far the pit's picture reaches from the middle, each way, as it's drawn (metres: along the table, across it): the model's disc is 3.1
  * across with its picture over all of it, drawn PIT_SCALE x PIT_GROUND as wide, along the table HEARTH_LONG longer still */

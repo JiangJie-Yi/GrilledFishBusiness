@@ -1068,7 +1068,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   }
   /** whether one more stick can go on: the bed has room for it, and there's a place on the heap for it to lie (not just a count: a heap piled
    * as high as it goes has none). Asked at every move of a stick held over the fire: looked for again only once the bed's another */
-  const placeAsked = useRef({ bed: '', ok: false })
+  const placeAsked = useRef<{ bed?: string; ok: boolean }>({ ok: false })
   const canPlaceCoal = () => {
     if (!roomForCoal()) return false
     const lying: Lay[] = []
