@@ -54,6 +54,7 @@ import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
 import { nextTrip, PUSH_S, rodDue, seenStep, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
+import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
@@ -77,9 +78,10 @@ import { biteSound, chewSound } from '@/shops/grill/sounds/chewSound'
 import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
 import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
-import { fitsBeforeClose, TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy } from '@/game/guests/takeout'
+import { TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy } from '@/game/guests/takeout'
+import { eachMin, EACH_OF, gapOf, lateFate, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
 import { allPacked, boxFor, type LieSize, packOf, SET_CROWD_LEAST, SET_TRAY, setCellOf, settleTiers } from '@/game/guests/takeoutPack'
-import { CALL, fitsByPhone, hasCome, orderBy, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
+import { CALL, hasCome, orderBy, PREP_MIN, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
 import { platformOf } from '@/data/platforms'
 import { phoneList, phoneMark, phonePaused, phoneRung } from '@/ui/kit/phoneStore'
 import { ticketCross, ticketDown, ticketDraft, ticketIn, ticketKeep, ticketSend } from '@/ui/kit/ticketStore'
@@ -93,7 +95,7 @@ import { tipIn } from '@/data/tipText'
 import { bestStage, PAIRING, PAIRING_DEFAULT, stageOf as seasonStage, timingLoss } from '@/game/kitchen/taste'
 import type { Step } from '@/game/types'
 import { CRATE, DECOR, Decor, backToCrate, liftFromCrate, takeFromCrate, type Held } from '@/shops/grill/decor/Decor'
-import { BOARD, COAL_BRIDGE, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
+import { BOARD, COAL_BRIDGE, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, TAKEOUT_NIGHT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
 import { fireAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { fireSound } from '@/game/kitchen/fireSound'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
@@ -1305,6 +1307,25 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const ownerOf = (p: Piece) => guests.current.find((g) => (g.state === 'waiting' || g.state === 'eating') &&
     g.orders.filter((o) => o === p.id).length > g.ate.filter((a) => a === p.id).length
       + pieces.current.filter((q) => q !== p && q.guest === g.id && q.id === p.id && !q.eaten && !(q.eat > 0)).length)
+  /** (item 1837) when a skewer waiting for the fire was ordered, the game's minutes from day 0 (put down as it's brought out: `present`, below) */
+  const askedAt = (p: Piece) => p.node.userData.asked as number | undefined
+  /** (item 1837) how many of each food those still here are owed, over what's been cooked for them; and how many of each are on the fire, nobody's yet */
+  const stillOwed = () => {
+    const owed: Record<string, number> = {}, here = new Set<number>()
+    for (const g of guests.current) {
+      if (g.state !== 'waiting' && g.state !== 'eating') continue
+      here.add(g.id)
+      for (const id of g.orders) owed[id] = (owed[id] ?? 0) + 1
+      for (const id of g.ate) owed[id] = (owed[id] ?? 0) - 1
+    }
+    for (const p of pieces.current) if (p.guest !== undefined && here.has(p.guest) && !p.eaten && !(p.eat > 0)) owed[p.id] = (owed[p.id] ?? 0) - 1
+    return owed
+  }
+  const onFireNow = () => {
+    const n: Record<string, number> = {}
+    for (const p of pieces.current) if (present(p) && !p.staged && !p.fetching && !p.collected && !p.eaten && p.trash < 0) n[p.id] = (n[p.id] ?? 0) + 1
+    return n
+  }
   const destination = (p: Piece) => (space === 'open' && (p.container === 'bar' || (!p.collected && ownerOf(p))) ? 'bar' : inBowl(p) ? 'bowl' : inBasket(p) ? 'basket' : onDish(p) ? 'dish' : 'plate')
 
   /** take this container out of its stack (or what's on it off it), set down clear of the rest */
@@ -1988,6 +2009,30 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       mat.needsUpdate = true
     }
   }
+  /** (item 1837) burnt and in the bin, and someone here still waiting for it: another made (game/kitchen/cookAgain), the same dish, in its old
+   * place in line (`redo`, below, as it's put out). 「丟掉重烤」 was only ever said: they waited for one that never came, a takeaway's order never
+   * done, the staff gone home on it. Nothing left to make it of: it's off what they ordered, what they paid for it given back (one to take
+   * away with nothing else in it given up in the round below, as one sat in with nothing else) */
+  const makeAgain = (p: Piece) => {
+    const coming: Record<string, number> = {}
+    for (const q of pieces.current) if (q !== p && q.id === p.id && present(q) && !q.eaten && q.trash < 0 && !q.stickOnly && (!q.collected || q.keepWarm)) coming[q.id] = (coming[q.id] ?? 0) + 1
+    if (!cookAgain(p.id, stillOwed(), coming)) return
+    const redo = { want: p.want, at: p.stagedAt }, name = nameOfP(p)
+    if (SUPPLIES.again(p.id, p.want?.dabs ?? [])) {
+      revive(p)
+      p.node.userData.redo = redo
+      return
+    }
+    const g = ownerOf(p)
+    if (!g) return
+    onWalkOut?.([p.id], g.id, 'burnt')
+    g.orders = without(g.orders, p.id)
+    const o = g.takeout && TAKEOUT.orders.find((x) => x.id === g.id)
+    if (o) o.items = Math.max(0, o.items - 1)
+    else if (g.ate.length && g.ate.length >= g.orders.length) g.state = 'done'
+    onSay?.('chef', L().burntNone(name))
+    report()
+  }
   const load = (snap: Snap | undefined) => {
     for (const p of pieces.current) {
       const r = snap?.pieces.get(p.key)
@@ -2049,6 +2094,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (space === 'open') setBones([])
     // (shut: the customers are gone, and what they'd ordered with them)
     if (space === 'closed') {
+      // (item 1837: nor kept what a takeaway came to that was never made, the shop shut on it (made, they've had it: GuestBar3D))
+      for (const g of guests.current) {
+        if (!g.takeout || g.state !== 'waiting') continue
+        const o = TAKEOUT.orders.find((x) => x.id === g.id)
+        if (o && !o.ready && !o.taken && !o.handed) { onWalkOut?.([...g.orders], g.id, 'takeout'); phoneMark(g.id, { state: 'late' }) }
+      }
+      SHOP.owed = 0
       guests.current = []
       wants.current = []
       onGuests?.([])
@@ -2661,14 +2713,33 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1836: nothing put on the fire till he's switched the hood over it on, as the shop opens (staff/Boss, game/kitchen/hoodDuty))
     if (HOOD_DUTY.wait) return
     // (the sous chef puts things on; with no sous chef, the second chef does it too)
-    const next = hasSous || hasChef ? live.filter((p) => p.staged && !p.fetching && !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || rodIn(p, performance.now())))
-      .sort((a, b) => a.stagedAt - b.stagedAt)[0] : undefined
+    const board = hasSous || hasChef ? live.filter((p) => p.staged && !p.fetching).sort((a, b) => a.stagedAt - b.stagedAt) : []
+    // (item 1837: closing up, only what someone's still waiting for (game/guests/lastOrders' wantedOf): what those who've gone had ordered kept the fire till
+    // after the staff had set off for home, and the takeaway's lay on the board behind it)
+    const wanted = space === 'open' && SHOP.closing ? wantedOf(board, stillOwed(), onFireNow()) : board
+    const next = wanted.find((p) => !((p.prepUntil ?? 0) > performance.now()) && (!p.sticks.length || rodIn(p, performance.now())))
     // (item 1383: nothing more put on while his fire's held for his round out to the stone lantern: let clear for him to go, and with him
     // out there (guestbar/lanternRound.tsx): what's on the board waits till he's back)
     if (next && !busy() && !STONE_CANDLE.holdFire && putOnFire(next)) {
+      // (item 1837: how long it took to get to it: the kitchen's pace tonight, what a takeaway asked for is reckoned by)
+      const on = minutesNow()
+      TAKEOUT_NIGHT.gaps = [...TAKEOUT_NIGHT.gaps.slice(1 - EACH_OF), gapOf(on, TAKEOUT_NIGHT.on, askedAt(next) ?? on)]
+      TAKEOUT_NIGHT.on = on
       // (in his hands from the board to its place in the fire)
       if (handLive) carry(next, 'toFire')
       say(L().onFire(nameOfP(next)))
+      return
+    }
+    // (item 1837: and what's over cleared off the board, one a round, its skewer with the used ones: the staff's supper, as what's been cooked for
+    // nobody at closing is, said once it's all cleared)
+    const over = wanted.length < board.length ? board.filter((p) => !wanted.includes(p)) : []
+    if (over.length) {
+      const [p] = over
+      if (p.skewerAt !== undefined && p.pullAt === undefined) { p.pullAt = performance.now(); SKEWERS.s = usedSkewer(SKEWERS.s) }
+      p.staged = false
+      p.slot = null
+      p.eaten = true
+      if (over.length === 1) say(L().orphanMeal(nameOfP(p)))
     }
   }
 
@@ -2753,6 +2824,16 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const toClosing = () => (CLOSE_AT - getClock().minute + 1440) % 1440
     /** (item 1403) how many skewers are waiting their turn for the fire, anyone's */
     const queued = () => pieces.current.reduce((n, p) => (p.staged && present(p) && !p.eaten ? n + 1 : n), 0)
+    // (item 1837: the night's takeaways, afresh each night)
+    if (TAKEOUT_NIGHT.day !== SHOP.day) { TAKEOUT_NIGHT.day = SHOP.day; TAKEOUT_NIGHT.gaps = []; TAKEOUT_NIGHT.turned = 0; TAKEOUT_NIGHT.ask = null }
+    /** (item 1837, game/guests/lastOrders) how long each skewer waiting takes to get on the fire as the kitchen goes tonight, the one ordered first of them waited for so far */
+    const eachNow = () => {
+      let first = Infinity
+      for (const p of pieces.current) if (p.staged && present(p) && !p.eaten) first = Math.min(first, askedAt(p) ?? Infinity)
+      return eachMin(TAKEOUT_NIGHT.gaps, first < Infinity ? minutesNow() - Math.max(TAKEOUT_NIGHT.on, first + PREP_MIN) : 0)
+    }
+    /** whether any of a dish's parts goes on the fire: only those wait behind what's lying before it (the stove's, the fryer's and the board's don't, nor the soup) */
+    const onTheFire = (parts: readonly { id: string }[]) => parts.some((pt) => pt.id in roast.times)
     /** (item 1403) a thing on the menu by its name in each language, for the phone's list */
     const named = (id: string): Names => { const it = findItem(DISHES[0], id); return { zh: it?.name ?? nameOf(id), ja: it?.ja ?? it?.name ?? nameOf(id), en: it?.en ?? it?.name ?? nameOf(id) } }
     /** `by` (item 1403): to take away, how it came: on the phone, only what's done and fetched by closing; all but a rider's is paid at the till as it's fetched */
@@ -2761,9 +2842,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const orders: string[] = []
       const said: string[] = []
       // (item 1539: and its ticket's lines, a dish (or a set) a line as it's ordered, in each language, with the foods it's made of)
-      const called: Names[] = [], lines: TicketLine[] = [], mins: number[] = [], ahead = by === 'call' || by === 'app' ? queued() : 0
-      // (passed over for its price (game/orderPick's takesAt, item 210): if that's all they passed over, it was the prices that sent them off)
-      let dear = 0
+      const called: Names[] = [], lines: TicketLine[] = [], mins: number[] = [], ahead = by ? queued() : 0, each = by ? eachNow() : 0
+      let fire = false
+      // (passed over for its price (game/orderPick's takesAt, item 210): if that's all they passed over, it was the prices that sent them off;
+      // item 1837: and as not to be done in time)
+      let dear = 0, late = 0
       // (each dish they want picked among what can still be had (game/orderPick, item 203: two picks at random, two sold out, and they went
       // out with "nothing to be had", one star, the menu still with dishes to be had): one that can't be had now tried once, another picked)
       // (item 1594: each drawn by its pull (data/appeal): the fish the most, the sweet potato and the potato more than an ordinary dish)
@@ -2782,10 +2865,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // those who'd ordered them sat hours); to take away (item 1780) in a pulp clamshell of its own, the egg-drop soup not at all (a
         // takeaway with one was never ready before, 'cooking' 228 shop minutes: its box was packed only with what's grilled))
         if (!sideAllowed(orders, e.parts.map((pt) => pt.id), seated)) return false
-        // (a takeaway in the last half hour: only what can be grilled, packed and handed over by closing (game/takeout's fitsBeforeClose,
-        // item 329), each part's time on the fire as it burns now; the soup's ladled)
-        if (by === 'walk' && LAST_CALL.on && !fitsBeforeClose(cookMin(e.parts), toClosing())) return false
-        if ((by === 'call' || by === 'app') && !fitsByPhone(cookMin(e.parts), toClosing(), ahead)) return false
+        // (to take away, only what can be grilled, packed and in their hands in time, with all they've asked for so far (game/guests/lastOrders'
+        // takesOrder; item 329: in the last half hour, by closing; item 1837: whenever it's asked for, by what's waiting for the fire and how
+        // fast it's got through tonight: taken at 02:15, one was packed at 04:19)), each part's time on the fire as it burns now; the soup's ladled)
+        if (by && !takesOrder([...mins, ...cookMin(e.parts)], toClosing(), fire || onTheFire(e.parts) ? ahead : 0, each, by !== 'walk')) { late++; return false }
         // (a probe's never passed over for its price)
         if (!devNext && Math.random() > takesAt(e.price, fairPrice(e))) { dear++; return false }
         wants.current.push(...e.parts)
@@ -2816,6 +2899,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (by) {
             called.push(name)
             mins.push(...cookMin(e.parts))
+            fire ||= onTheFire(e.parts)
           }
           return true
         }
@@ -2834,7 +2918,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         orders.push(pick)
         said.push(nameOf(pick))
         lines.push({ ...named(pick), ids: [pick] })
-        if (by) { called.push(named(pick)); mins.push(...cookMin([{ id: pick }])) }
+        if (by) { called.push(named(pick)); mins.push(...cookMin([{ id: pick }])); fire ||= onTheFire([{ id: pick }]) }
         return true
       }, Math.random, seated ? boardPicks(id, orders, foodPull, (x, d) => x === d.id) : foodPull)
       // (a bowl of miso soup alongside, as many have (the owner's, 2026-11-11: the soup ordered): charged and taken from the stock as any
@@ -2871,7 +2955,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (theirs till it's poured: out of the stock, still in the bottle (item 199))
         SAKE.unpoured.add(id)
       }
-      return { orders, said, called, lines, told: readyIn(mins, ahead), dear: !orders.length && dear > 0 }
+      return { orders, said, called, lines, told: readyIn(mins, fire ? ahead : 0, each), dear: !orders.length && dear > 0, late: !orders.length && late > 0 }
     }
     // the bench in the genkan (bar.ts's BENCH, the owner's): the first sat waiting called to a stool that's come free (ordering then, as anyone
     // coming in does); one who's waited too long there, or with the shop closing or past its last call, off out of the door again
@@ -3026,7 +3110,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // room to walk them in), nor while closing up
     takeoutClock.current += 0.8
     /** one taken on: waited for, its box to be packed */
-    const toTake = (id: number, orders: string[], more: { rider: boolean; by: OrderBy; told?: number }, oldBox = false) => {
+    const toTake = (id: number, orders: string[], more: { rider: boolean; by: OrderBy; told?: number; due: number }, oldBox = false) => {
       guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat: -1, takeout: true })
       // (its soup in a cup of its own, not in the box: only what's grilled is packed there; item 1780: its dish from the stove, the fryer or
       // the board in a pulp clamshell of its own, made by the third cook and packed at the serving counter (GuestBar3D); item 1783: what's
@@ -3041,10 +3125,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       PHONE.take = null
       // (a rider's order is the platform's: it keeps its cut (bar's RIDERS, item 210))
       if (rider) RIDERS.add(id)
-      const { orders, said, called, lines, told: mins } = placeOrders(id, want, by), told = orders.length ? minutesNow() + mins : 0
-      PHONE.got = { id, by, dishes: called, told, at: performance.now() }
+      const { orders, said, called, lines, told: mins, late } = placeOrders(id, want, by), told = orders.length ? minutesNow() + mins : 0
+      PHONE.got = { id, by, dishes: called, told, at: performance.now(), late }
       if (orders.length) {
-        toTake(id, orders, { rider, by, told })
+        toTake(id, orders, { rider, by, told, due: told })
         // (item 1539: into the kitchen as it's said back on the phone (game/guests/phoneOrders' CALL: heard, then read back), an app's as it's
         // accepted)
         ticketIn(id, by, 0, lines, getClock().minute, by === 'call' ? (CALL.hear + 0.8) * 1000 : 400)
@@ -3053,11 +3137,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         onSay?.('chef', L().phoneOrder(said, rider ? platformOf(id).name : '', hhmm(told)))
       } else {
         RIDERS.delete(id)
-        phoneMark(id, { state: 'soldOut' })
-        onSay?.('chef', L().phoneNone(rider ? platformOf(id).name : ''))
+        // (item 1837: nothing left, or, by the time it's taken, nothing that can be made by closing)
+        phoneMark(id, { state: late ? 'late' : 'soldOut' })
+        onSay?.('chef', (late ? L().phoneTooLate : L().phoneNone)(rider ? platformOf(id).name : ''))
       }
     }
-    if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) < TAKEOUT_MAX &&
+    // (item 1837: one come in too late for one, told so at the till, counted till they're out again: no more than two stood in the genkan)
+    if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) + (TAKEOUT_NIGHT.ask ? 1 : 0) < TAKEOUT_MAX &&
       // (item 1707: more of them while a thunderstorm's on, those kept in by it ringing or on the apps)
       (takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)
         || (import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0 && takeoutClock.current > 3))) {
@@ -3065,8 +3151,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (through an app, rung in or walked in for; nothing on the menu done and fetched by closing any more, they walk in)
       // (nor with the phone's orders paused on its list (ui/panels/PhoneOrders))
       // (item 1686: on a typhoon's day none through the apps, their riders kept off the road: rung in instead)
-      const ahead = queued(), dev = import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0
-      const by = !dev && !phonePaused() && (!entries || entries.some((e) => fitsByPhone(cookMin(e.parts), toClosing(), ahead))) ? typhoonPhone(weatherOf(businessDay(getClock().day, getClock().minute)).sky, orderBy(Math.random())) : 'walk', rider = by === 'app'
+      const ahead = queued(), each = eachNow(), dev = import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0
+      const by = !dev && !phonePaused() && (!entries || entries.some((e) => takesOrder(cookMin(e.parts), toClosing(), onTheFire(e.parts) ? ahead : 0, each, true))) ? typhoonPhone(weatherOf(businessDay(getClock().day, getClock().minute)).sky, orderBy(Math.random())) : 'walk', rider = by === 'app'
       // (a rider the next number that'd take the work (data/guests' canRide): a yukata lady came for a delivery, helmet and box on her back)
       let id = guestSeq.current + 1
       // (one who comes for it themselves, one who'd be about then (item 377: no child at the till at three in the morning))
@@ -3079,11 +3165,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         PHONE.ring = { id, by, want, t: 0 }
         phoneRung(id, by, minutesNow())
       } else {
-        const { orders, said, lines } = placeOrders(id, want, by)
+        const { orders, said, lines, told, late } = placeOrders(id, want, by)
+        // (item 1837: come too late for anything to be done in time: in all the same, told so at the till and off again (GuestBar3D), the first
+        // ones of the night, with nobody waiting there; after them word's got round)
+        if (late && !TAKEOUT.orders.length && !TAKEOUT_NIGHT.ask && TAKEOUT_NIGHT.turned < TURNED_MOST) {
+          TAKEOUT_NIGHT.turned++
+          TAKEOUT_NIGHT.ask = { id, rider: false, by, items: 0, packed: 0, ready: false, taken: false, handed: false, gone: false, over: true }
+        }
         if (orders.length) {
           const oldBox = dev && TAKEOUT_NEXT_DEV.cedar
           if (dev) Object.assign(TAKEOUT_NEXT_DEV, { dishes: [], sets: false, cedar: false })
-          toTake(id, orders, { rider, by }, oldBox)
+          toTake(id, orders, { rider, by, due: minutesNow() + told }, oldBox)
           // (item 1539: its ticket made ready, sent to the kitchen's printer as the one at the till answers them (GuestBar3D); they held
           // at the door, a while on all the same)
           ticketDraft(id, 'walk', 0, lines, getClock().minute, performance.now() + WALK_SEND_MS)
@@ -3131,6 +3223,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
     }
     for (const o of TAKEOUT.orders) if (o.gone) RIDERS.delete(o.id)
+    // (item 1837: how many are taken and not in their customer's hands yet: the staff don't go home on them (App's autoPilot))
+    SHOP.owed = 0
+    for (const o of TAKEOUT.orders) if (!o.gone && !o.handed) SHOP.owed++
     // (item 1403: and how each on the phone's list stands)
     for (const x of phoneList()) if (x.state === 'cooking' || x.state === 'ready') phoneMark(x.id, { state: stateAs(x.state, TAKEOUT.orders.find((o) => o.id === x.id)) })
     TAKEOUT.orders = TAKEOUT.orders.filter((o) => !o.gone)
@@ -3199,7 +3294,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (item 1800: the time their eyes were on the TV counts half)
       const felt = feltWait(now - g.since, tvEased(g.id))
       FUMING.set(g.id, g.lastAte === undefined ? Math.min(1, felt / limit) : 0)
-      if (g.lastAte === undefined && felt > limit) {
+      // (item 1837: nor kept with nothing left of what they'd ordered, the last of it burnt)
+      if (g.lastAte === undefined && (felt > limit || !g.orders.length)) {
         g.state = 'angry'
         if (mood === 'dark') gripe(g.id, 'dark')
         const owed = [...g.orders]
@@ -3211,15 +3307,19 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     // (and a takeaway or a delivery waited for as long as one sat in waits for their first, then given up: off without it, given back what
     // they paid, a word left (item 203: they stood in the genkan all night for a box that never came))
+    // (item 1837: and one the shop can't get done in time after closing (game/guests/lastOrders' lateFate) given up by the shop: told sorry at the
+    // till (GuestBar3D), given back what it came to, and let go; the staff went home on it, its money still in the books)
     for (const g of guests.current) {
-      if (!g.takeout || g.state !== 'waiting' || now - g.since <= PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * musicBuffs(MUSIC.on).patience * RATING_FLOW.patience) continue
-      const o = TAKEOUT.orders.find((x) => x.id === g.id)
+      if (!g.takeout || g.state !== 'waiting') continue
+      const o = TAKEOUT.orders.find((x) => x.id === g.id), sorry = !!o && (nothingLeft(g.orders) || lateFate(o, SHOP.late, minutesNow()) === 'sorry')
+      if (!sorry && now - g.since <= PATIENCE * flowerBuffs(SHRINE_FLOWERS).patience * musicBuffs(MUSIC.on).patience * RATING_FLOW.patience) continue
       if (o?.taken) continue
       g.state = 'angry'
       g.cleared = true
-      if (o) o.gone = true
+      if (o) { o.gone = true; o.sorry = sorry }
       onWalkOut?.([...g.orders], g.id, 'takeout')
-      onSay?.('guest', L().angry(g.id), g.id)
+      if (!sorry) onSay?.('guest', L().angry(g.id), g.id)
+      else { phoneMark(g.id, { state: 'late' }); onSay?.('chef', L().takeoutGivenUp(o!.by === 'app' ? platformOf(g.id).name : '')) }
       onVisit?.({ id: g.id, taste: null, waited: now - g.since, walkedOut: true, gripes: ['wait'] })
       report()
     }
@@ -5021,8 +5121,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // just ordered: it's brought out raw on the tray (the base fish, not on the menu, starts on the fire)
         p.wasPresent = true
         p.node.userData.shrink = undefined
-        // (in the open shop: the next one of these ordered, as what dish)
-        if (space === 'open') {
+        // (in the open shop: the next one of these ordered, as what dish; item 1837: one made again, as what the one thrown away was)
+        const redo = p.node.userData.redo as { want: Piece['want']; at: number } | undefined
+        p.node.userData.redo = undefined
+        if (redo) p.want = redo.want
+        else if (space === 'open') {
           const i = wants.current.findIndex((w) => w.id === p.id)
           p.want = i >= 0 ? wants.current.splice(i, 1)[0] : null
         }
@@ -5034,7 +5137,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // one (on the tray it holds none), and it went on the net with it, on top of that one: four mochi on one spot in a rush, rice
           // balls one on another (the owner's, 2026-11-13, "heaped like a mountain"))
           p.netSpot = null
-          p.stagedAt = ++stageSeq.current
+          p.stagedAt = redo ? redo.at : ++stageSeq.current
+          p.node.userData.asked = minutesNow()
           p.tended = false
           p.prepUntil = undefined
           // (in the open shop the chef goes and gets it: it stays where it's kept till he brings it; else it's out on the board at once)
@@ -5143,7 +5247,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           setTrashed(trashedRef.current)
           p.slot = null
           p.collected = true
+          const burnt = !p.stickOnly
           p.stickOnly = false
+          if (burnt && space === 'open') makeAgain(p)
         }
       } else if (p.carried) {
         // (held by the pointer, see haul)

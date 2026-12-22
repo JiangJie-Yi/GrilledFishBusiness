@@ -12,9 +12,9 @@ import { drawGlyph } from '@/ui/art/glyphs'
 
 /**
  * What it shows: asleep with the shop shut ('off'), the orders in hand ('list'), one ringing (`n` dishes wanted), a call going on (`sec` so far), one taken (its
- * dishes and the time it was told for), or one that came to nothing ('missed'; 'none', nothing of what they'd like left); the game's minute at its top
+ * dishes and the time it was told for), or one that came to nothing ('missed'; 'none', nothing of what they'd like left; 'late', not to be made by closing); the game's minute at its top
  */
-export type PhoneFace = { kind: 'off' | 'list' | 'ring' | 'talk' | 'took' | 'missed' | 'none'; by: 'call' | 'app'; id: number; n: number; sec: number; told: number
+export type PhoneFace = { kind: 'off' | 'list' | 'ring' | 'talk' | 'took' | 'missed' | 'none' | 'late'; by: 'call' | 'app'; id: number; n: number; sec: number; told: number
   dishes: readonly Names[]; list: readonly PhoneOrder[]; paused: boolean; minute: number; lang: Lang }
 const NONE: readonly never[] = []
 export const newFace = (): PhoneFace => ({ kind: 'off', by: 'app', id: 0, n: 0, sec: 0, told: 0, dishes: NONE, list: NONE, paused: false, minute: -1, lang: 'zh' })
@@ -27,11 +27,11 @@ const BRUSH = `"LXGW WenKai TC", "Noto Serif TC", ${SANS}`
 const GREEN = '#30d158', RED = '#ff453a', CALL_BAR = '#34c07a'
 const T = {
   zh: { taking: '接單中', off: '暫停接單', shut: '休息中', idle: '等新訂單', phone: '電話外帶', order: '新訂單', n: (n: number) => `${n} 道`, accept: '接單', incoming: '外帶來電', talking: '通話中',
-    by: (t: string) => `${t} 前出餐`, fetch: (t: string) => `${t} 來拿`, got: '已接單', gone: '訂單已取消', missed: '未接來電', none: '已售完', cooking: '製作中', ready: '可取餐', more: '還有' },
+    by: (t: string) => `${t} 前出餐`, fetch: (t: string) => `${t} 來拿`, got: '已接單', gone: '訂單已取消', missed: '未接來電', none: '已售完', late: '今日已收單', cooking: '製作中', ready: '可取餐', more: '還有' },
   ja: { taking: '受付中', off: '受付停止中', shut: '休業中', idle: '注文待ち', phone: '電話注文', order: '新規注文', n: (n: number) => `${n}品`, accept: '受ける', incoming: '持ち帰りの電話', talking: '通話中',
-    by: (t: string) => `${t} まで`, fetch: (t: string) => `${t} 受取`, got: '受注しました', gone: 'キャンセル', missed: '不在着信', none: '売り切れ', cooking: '調理中', ready: '受取可', more: '他' },
+    by: (t: string) => `${t} まで`, fetch: (t: string) => `${t} 受取`, got: '受注しました', gone: 'キャンセル', missed: '不在着信', none: '売り切れ', late: '受付終了', cooking: '調理中', ready: '受取可', more: '他' },
   en: { taking: 'Taking orders', off: 'Orders paused', shut: 'Closed', idle: 'No orders yet', phone: 'Phone', order: 'New order', n: (n: number) => `${n} ${n === 1 ? 'dish' : 'dishes'}`, accept: 'Accept', incoming: 'Takeaway call',
-    talking: 'On the phone', by: (t: string) => `Out by ${t}`, fetch: (t: string) => `For ${t}`, got: 'Accepted', gone: 'Cancelled', missed: 'Missed call', none: 'Sold out', cooking: 'Cooking', ready: 'Ready', more: 'More' },
+    talking: 'On the phone', by: (t: string) => `Out by ${t}`, fetch: (t: string) => `For ${t}`, got: 'Accepted', gone: 'Cancelled', missed: 'Missed call', none: 'Sold out', late: 'Orders over', cooking: 'Cooking', ready: 'Ready', more: 'More' },
 } satisfies Record<Lang, unknown>
 
 const CANVAS = (() => {
@@ -146,7 +146,7 @@ export function drawPhone(f: PhoneFace) {
     status('rgba(255,255,255,0.9)')
     disc(mid, 206, 56, f.kind === 'missed' ? RED : '#8e8e93')
     drawGlyph(g, f.by === 'app' ? 'bag' : 'call', mid - 32, 174, 64, '#fff', f.kind === 'missed' ? RED : '#8e8e93')
-    say(f.kind === 'none' ? w.none : f.by === 'app' ? w.gone : w.missed, mid, 312, '700 36px', '#fff')
+    say(f.kind === 'none' ? w.none : f.kind === 'late' ? w.late : f.by === 'app' ? w.gone : w.missed, mid, 312, '700 36px', '#fff')
     say(f.by === 'app' ? platformOf(f.id).name : guestLabel(f.id, lang), mid, 360, '500 28px', 'rgba(255,255,255,0.7)')
   }
   t.needsUpdate = true
