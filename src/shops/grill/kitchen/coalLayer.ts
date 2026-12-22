@@ -79,7 +79,9 @@ film = max(film, old * ramp(0.0, 0.4, bark.b + 0.3));
 hot *= 1.0 - film;
 diffuseColor.rgb = mix(diffuseColor.rgb * 1.05, vec3(0.60, 0.59, 0.58) * (0.70 + 0.38 * bark.b), film);
 diffuseColor.a *= vGlow.a;
-totalEmissiveRadiance = vec3(min(1.0, 1.55 * hot), 0.50 * pow(hot, 1.5), 0.13 * pow(hot, 2.6));`
+// (its colour: a deep red, orange through its middle, yellow only where it's hottest, down its seams: the ash bed round it is cream by the
+// fire's light, and what glowed as pale as that looked like cut wood)
+totalEmissiveRadiance = vec3(min(1.0, 1.55 * hot), 0.36 * pow(hot, 1.7), 0.05 * pow(hot, 3.0));`
 /** the light on it: held under what the lamp over the hearth gives (the fire's own light, a hand off, washed the sticks out to one flat orange),
  * and whiter on the ash; what's red-hot shows its own light, not the lamp's */
 const SHONE = /* glsl */`
