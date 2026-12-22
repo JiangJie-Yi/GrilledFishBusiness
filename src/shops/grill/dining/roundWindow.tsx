@@ -7,7 +7,7 @@ import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { inkModel } from '@/scene/render/inkHull'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
-import { RAIN_GLSL, rainUniforms } from '@/scene/effects/rainGlsl'
+import { RAIN_GLSL, rainPane, rainUniforms } from '@/scene/effects/rainGlsl'
 import { windowSlant } from '@/shops/grill/guestbar/windNow'
 import { getClock } from '@/ui/kit/clockStore'
 import { useGLTF } from '@react-three/drei'
@@ -876,7 +876,7 @@ void main() {
   // bamboo; the street dulled under it)
   if (uRain > 0.002) {
     c = rainDull(c, uRain);
-    c += RAIN_INK * uRain * (0.16 * rainLayer(vLocal.xy + slope * 3.0, uRainT, vec2(0.05, 0.22), 1.9, 0.5, 0.012, 9.3)
+    c += RAIN_INK * rainLit() * (0.16 * rainLayer(vLocal.xy + slope * 3.0, uRainT, vec2(0.05, 0.22), 1.9, 0.5, 0.012, 9.3)
       + 0.34 * rainLayer(vLocal.xy + slope * 0.8, uRainT, vec2(0.035, 0.16), 2.6, 0.55, 0.006, 1.7));
   }
   vec2 sway = vec2(sin(uTime * 0.9 + vLocal.y * 2.5) * 0.008 + sin(uTime * 2.3) * 0.002, 0.0) * (0.4 + vLocal.y / 0.8 + 0.5);
@@ -981,12 +981,10 @@ export function RoundShoji() {
     // (where the eye is, in the window's own frame: the street's layers are looked through from there)
     if (view.current && ROUND_VIEW) ROUND_VIEW.uniforms.uCam.value.copy(view.current.worldToLocal(eye.copy(camera.position)))
     if (ROUND_VIEW) ROUND_VIEW.uniforms.uTime.value += Math.min(dt, 0.1)
-    // (item 623: the rain out there, by the day's weather, eased on and off; its streaks on the view's own time)
+    // (item 623: the rain out there, by the day's weather, eased on and off; its streaks on their own time (item 1821: quicker the harder it rains))
     if (ROUND_VIEW) {
       const c = getClock(), u = ROUND_VIEW.uniforms
-      u.uRain.value += (rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute) - u.uRain.value) * Math.min(1, dt * 1.5)
-      u.uRainSlant.value = windowSlant()
-      u.uRainT.value = u.uTime.value
+      rainPane(u, rainAt(weatherOf(businessDay(c.day, c.minute)), c.minute), windowSlant(), dt)
       u.uFlash.value = FLASH_NOW.sky
     }
     // (item 1707: the glows round the window and its paper lit by a lightning strike's flash, then as they were)

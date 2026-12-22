@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { replaces } from '@/scene/kit/hot'
 import { gate, heard, inView, sharedAudio } from '@/scene/interact/sfx'
+import { rainBright, rainLoud, rainTick } from '@/game/world/rainLook'
 import { noiseBuffer } from './noiseBank'
 
 let ac: AudioContext | null = null
@@ -1225,7 +1226,8 @@ export function thunderSound(st: { far: number; delay: number; loud: number; cra
 /**
  * The rain heard from inside while it rains (item 623, game/weather): on the roof and the windows, a soft hiss (a loop of noise, low-passed:
  * muffled through the walls) and now and then a drop ticking over it (a loop of sparse clicks, high-passed); fuller and brighter with the
- * way in's door open, a little more up under the roof. `set(k, open, up)` each frame (k how hard it's raining, 0..1; only a change worth
+ * way in's door open, a little more up under the roof. (Item 1821) By how hard it rains (game/world/rainLook): not only how loud but how it
+ * sounds, a drizzle's single drops ticking over next to no hiss, a downpour a bright full roar. `set(k, open, up)` each frame (k how hard it's raining, 0..1; only a change worth
  * hearing is sent on), `stop()` to let it go. `at` a context of its own to make it in (a probe's offline one), else the game's.
  */
 export function rainAmbience(at?: BaseAudioContext) {
@@ -1272,9 +1274,9 @@ export function rainAmbience(at?: BaseAudioContext) {
       if (!made) return
       sent = { k, open, up }
       const t = made.a.currentTime
-      made.vol.gain.setTargetAtTime(0.12 * k * (1 + 0.4 * open + 0.4 * up), t, 0.4)
-      made.lp.frequency.setTargetAtTime(900 + 1400 * open, t, 0.2)
-      made.tick.gain.setTargetAtTime(0.35 + 0.5 * open, t, 0.2)
+      made.vol.gain.setTargetAtTime(0.12 * rainLoud(k) * (1 + 0.4 * open + 0.4 * up), t, 0.4)
+      made.lp.frequency.setTargetAtTime(rainBright(k) + 1400 * open, t, 0.2)
+      made.tick.gain.setTargetAtTime(rainTick(k) * (1 + 0.8 * open), t, 0.2)
     },
     stop() {
       if (!made) return

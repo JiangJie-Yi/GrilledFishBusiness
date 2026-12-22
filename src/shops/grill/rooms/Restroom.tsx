@@ -1183,9 +1183,10 @@ export function WashstandLive({ who }: { who: Who }) {
   }, [gltf, who])
   const cab = useRef({ open: false, k: 0 })
   useEffect(() => () => { parts.mirror.glass.getRenderTarget().dispose(); (parts.mirror.glass.material as THREE.Material).dispose() }, [parts])
-  // (item 1386: the programs its picture's drawn with made once the page's warming's done, not the first time the eye comes near it)
+  // (item 1386: the programs its picture's drawn with made once the page's warming's done, not the first time the eye comes near it; item 1792:
+  // the customers' too, by their template (mirror.ts): theirs alone of all the templates, one program; the lot made 30)
   const gl = useThree((s) => s.gl), sceneNow = useThree((s) => s.scene)
-  useEffect(() => whenWarm(() => { void parts.mirror.warm(gl, sceneNow) }), [parts, gl, sceneNow])
+  useEffect(() => whenWarm((later) => { void parts.mirror.warm(gl, sceneNow, later.filter((o) => o.userData.person)) }), [parts, gl, sceneNow])
   const frame = useRef(0)
   const st = useRef({ turn: 0, lastHand: -1e9, was: false, pumped: TOILETS[who].pumpAt })
   const stream = useRef<THREE.Mesh>(null)

@@ -6,6 +6,8 @@ import { unlitShade } from '@/game/world/roomLights'
 import { AIR, AIR_KEY, airWord, readAir, stepAir, writeAir, type AirIn, type AirWord } from '@/game/world/air'
 import { MINUTES_PER_SECOND } from '@/game/world/clock'
 import { KICK_DIE_S, shakeOf, shakePhases, spinLook, spinStep } from '@/game/kitchen/hood'
+import { HOOD_DUTY, hoodByHand } from '@/game/kitchen/hoodDuty'
+import { SHOP } from '@/game/world/shopState'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { setTip } from '@/scene/interact/hoverTip'
 import { heard } from '@/scene/interact/sfx'
@@ -44,6 +46,8 @@ import { RoomHaze } from './roomHaze'
  * switched), its fan's heard (sounds/hoodSound) and its power's on the bill (game/money/utilities' hood); off, the smoke spreads out under it
  * into the room. The room's air is stepped here every frame (game/world/air: the fire's smoke in, the hood, the way in's door and the round
  * window's shoji letting it out), and shown in it as a haze (roomHaze).)
+ * (Item 1836, the owner's 「每當營業的時候，老闆會自己去開抽油煙機。」: the owner switches it on himself as the shop opens, and off as the night's
+ * over (game/kitchen/hoodDuty, staff/Boss), by its pull cord beside him (decor/hoodCord); clicked, it's the player's till the next opening.)
  * On the room's circuit as the lamp was: its light, the hood's lit inside and the glow out of its mouth with the pendants. In the kitchen's
  * frame (its origin over the fire's middle, FIRE_SHIFT; world units).
  */
@@ -150,9 +154,9 @@ const DUCT_HIT = new THREE.CylinderGeometry(0.13, 0.13, PLATE_AT - HOOD_TOP + 0.
 const HOOD_TITLE = '抽油煙機'
 const AIR_SAYS: Record<AirWord, string> = { fresh: '空氣清新', hint: '有點煙味', smoky: '煙很重', thick: '很嗆' }
 const AIR_WORDS: AirWord[] = ['fresh', 'hint', 'smoky', 'thick']
-const hoodSays = () => `${AIR.hood ? '運轉中' : '停著'}・${AIR_SAYS[airWord(AIR.smoke)]}｜${AIR.hood ? '點一下關閉（開著會計電費）' : '點一下開啟（把燒烤的煙抽走）'}`
+export const hoodSays = () => `${AIR.hood ? '運轉中' : '停著'}・${AIR_SAYS[airWord(AIR.smoke)]}｜${AIR.hood ? '點一下關閉（開著會計電費）' : '點一下開啟（把燒烤的煙抽走）'}`
 /** what the tag says as a number (switch and the air's word), to tell when it's to be said again without making its words every frame */
-const saysKey = () => (AIR.hood ? 10 : 0) + AIR_WORDS.indexOf(airWord(AIR.smoke))
+export const saysKey = () => (AIR.hood ? 10 : 0) + AIR_WORDS.indexOf(airWord(AIR.smoke))
 /** how long since it was last switched (s of the scene's clock), and whether that was off: its jolt (game/kitchen/hood's shakeOf) */
 const KICK = { t: 99, cut: false }
 /** the shake's phases, run on each frame (game/kitchen/hood's shakePhases), and its turn this frame */
@@ -164,20 +168,22 @@ const AIR_NOW: AirIn = { pale: 0, black: 0, hood: 0, door: 0, window: 0 }
  * out a few times a second, not every frame: sfx's heard makes its answer anew) and when that was last */
 const HUM = { on: false, near: 0, at: -1 }
 
-/** the hood switched (a click on it; in development `__hood(on)`): its fan to spin up or run down, its switch heard, its state kept */
-function switchHood(on = !AIR.hood) {
+/** the hood switched (a click on it or its cord, the owner's pull at that; in development `__hood(on)`): its fan to spin up or run down, its
+ * switch heard, its state kept (item 1836: and whether that was with the shop open: air's AIR_KEY) */
+export function switchHood(on = !AIR.hood) {
   if (on === AIR.hood) return
   AIR.hood = on
   KICK.t = 0
   KICK.cut = !on
   hoodSwitchSound(on, heard(HEARTH_LAMP.at).near)
-  try { localStorage.setItem(AIR_KEY, writeAir({ hood: on })) } catch { /* (not kept: private browsing) */ }
+  try { localStorage.setItem(AIR_KEY, writeAir({ hood: on, shop: SHOP.open })) } catch { /* (not kept: private browsing) */ }
 }
-// (the switch as it was left, the page loaded again: running, its fan already up to speed)
+// (the switch as it was left, the page loaded again: running, its fan already up to speed; item 1836: not one switched on with the shop open,
+// which is shut now: off, for the owner to switch on as it opens)
 if (typeof localStorage !== 'undefined') {
-  try { if (readAir(localStorage.getItem(AIR_KEY)).hood && !AIR.hood) { AIR.hood = true; AIR.spin = 1 } } catch { /* (none kept) */ }
+  try { const was = readAir(localStorage.getItem(AIR_KEY)); if (was.hood && !was.shop && !AIR.hood) { AIR.hood = true; AIR.spin = 1 } } catch { /* (none kept) */ }
 }
-if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __hood: (on?: boolean) => switchHood(on) })
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __hood: (on?: boolean) => { switchHood(on); hoodByHand(HOOD_DUTY) }, __hoodDuty: HOOD_DUTY })
 /** faded out of the camera's way just now (OccluderFade): the pointer's for what's behind it then, not its switch */
 const faded = () => !!parts?.children.some((m) => m.name === 'DuctBody' && m.userData.fadeOrig)
 
@@ -244,6 +250,8 @@ function HearthLampImpl() {
     if (getEdit().on || faded()) return
     ev.stopPropagation()
     switchHood()
+    // (item 1836: the player's own now, till the shop next opens or shuts)
+    hoodByHand(HOOD_DUTY)
     said.current = saysKey()
     setTip({ title: HOOD_TITLE, hint: hoodSays() })
   }

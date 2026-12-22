@@ -3,13 +3,15 @@ import type { PairLine } from './lines'
 
 /**
  * (item 1723, the owner's 「對話內容略顯單調，可以的話再豐富些。」) More to say, and said by the moment. A line is a string (said any time)
- * or `{ t, when }`, said only when `when` is met (game/guests/talkPick's `fits`): wet (raining, or a storm), storm (thunder or a typhoon),
+ * or `{ t, when }`, said only when `when` is met (game/guests/talkPick's `fits`): wet (raining, or a storm), (item 1821, by how hard: before, one
+ * said it was pouring in a drizzle, and that it had stopped while it rained) pour (hard, 60 % or more), light (raining, under 40 %), cleared (not
+ * raining, but it was within the hour), storm (thunder or a typhoon),
  * late (midnight to five), early (before seven in the evening), busy, calm, regular (a day of regulars), the dish's kind ('fish', 'sea',
  * 'meat', 'veg'). `{l}` in an order's line is what's ordered. The shop's in Taiwan (the owner's, item 1526): its customers and staff talk
  * Taiwanese Mandarin on the Chinese page; the Japanese page is Japanese throughout, the English page English. The first lines of each are
  * those there were before (data/lines'), kept.
  */
-export type TalkWhen = { wet?: boolean; storm?: boolean; late?: boolean; early?: boolean; busy?: boolean; calm?: boolean; regular?: boolean
+export type TalkWhen = { wet?: boolean; pour?: boolean; light?: boolean; cleared?: boolean; storm?: boolean; late?: boolean; early?: boolean; busy?: boolean; calm?: boolean; regular?: boolean
   dish?: string }
 export type Said = string | { t: string; when: TalkWhen }
 export type SaidPool = Record<Lang, readonly Said[]>
@@ -20,15 +22,15 @@ const w = (t: string, when: TalkWhen): Said => ({ t, when })
 export const ORDER: SaidPool = {
   zh: ['老闆，{l}！', '麻煩給我{l}。', '我要{l}，謝謝！', '{l}，麻煩你！', '那就{l}好了。', '先來{l}！',
     w('老樣子，{l}！', { regular: true }), w('跟上次一樣，{l}。', { regular: true }),
-    w('外面雨好大，先來{l}暖一下。', { wet: true }), w('雷打得好可怕……{l}，麻煩了。', { storm: true }),
+    w('外面雨好大，先來{l}暖一下。', { pour: true }), w('雷打得好可怕……{l}，麻煩了。', { storm: true }),
     w('這麼晚還開真好，{l}！', { late: true }), w('趁人還不多，{l}！', { early: true }), w('看你們很忙，{l}就好，不急。', { busy: true })],
   ja: ['すみません、{l}！', '{l}お願いします。', '{l}ください！', '{l}で。', 'じゃあ、{l}にしよう。', 'とりあえず{l}！',
     w('いつもの、{l}！', { regular: true }), w('この前と同じ、{l}で。', { regular: true }),
-    w('雨すごいね、まずは{l}であったまろう。', { wet: true }), w('雷こわっ……{l}お願いします。', { storm: true }),
+    w('雨すごいね、まずは{l}であったまろう。', { pour: true }), w('雷こわっ……{l}お願いします。', { storm: true }),
     w('こんな時間までやっててありがたい、{l}！', { late: true }), w('空いてるうちに、{l}！', { early: true }), w('忙しそうだね、{l}だけ、ゆっくりでいいよ。', { busy: true })],
   en: ['Excuse me, {l}!', '{l}, please.', 'Could I get {l}?', '{l} for me.', "Let's go with {l}.", 'To start, {l}!',
     w('The usual: {l}!', { regular: true }), w('Same as last time, {l}.', { regular: true }),
-    w("Pouring out there. {l} to warm up, please.", { wet: true }), w('That thunder… {l}, please.', { storm: true }),
+    w("Pouring out there. {l} to warm up, please.", { pour: true }), w('That thunder… {l}, please.', { storm: true }),
     w("So glad you're open this late. {l}!", { late: true }), w('While it is quiet: {l}!', { early: true }), w('You look busy. Just {l}, no rush.', { busy: true })],
 }
 /** what a customer thinks of their dish, by its stars (1 to 5) */
@@ -81,28 +83,28 @@ export const VERDICT: Record<1 | 2 | 3 | 4 | 5, SaidPool> = {
 /** every stool taken: sat on the genkan's bench to wait, and gone, waited too long */
 export const ON_BENCH: SaidPool = {
   zh: ['客滿了啊⋯⋯那我在這邊坐著等一下。', '生意真好！我坐這裡排一下。', '沒位子了？那我等等，一定要吃到！', '好多人喔，等一下應該很快。', '聞到這個香味，等多久都值得。', '我先坐一下，有位子叫我喔。',
-    w('雨這麼大，在裡面等剛好。', { wet: true }), w('外面在打雷，先躲進來等。', { storm: true }), w('這麼晚還要排隊，太誇張了吧。', { late: true }), w('熟面孔好多喔，大家都來了。', { regular: true })],
+    w('雨這麼大，在裡面等剛好。', { pour: true }), w('外面在打雷，先躲進來等。', { storm: true }), w('這麼晚還要排隊，太誇張了吧。', { late: true }), w('熟面孔好多喔，大家都來了。', { regular: true })],
   ja: ['満席かぁ⋯⋯じゃあここで座って待つよ。', '繁盛してるね！ここで順番待ちするよ。', '席がない？じゃあ待つよ、絶対食べたいし！', '人多いね、すぐ空くかな。', 'この匂い、いくらでも待てる。', 'ちょっと座って待ってます、空いたら呼んでね。',
-    w('雨すごいし、中で待てるのはありがたい。', { wet: true }), w('外は雷だ、中で待たせてもらおう。', { storm: true }), w('こんな時間に並ぶなんてすごいな。', { late: true }), w('顔なじみばっかりだね。', { regular: true })],
+    w('雨すごいし、中で待てるのはありがたい。', { pour: true }), w('外は雷だ、中で待たせてもらおう。', { storm: true }), w('こんな時間に並ぶなんてすごいな。', { late: true }), w('顔なじみばっかりだね。', { regular: true })],
   en: ['Full up, huh… I’ll sit here and wait my turn.', 'Busy place! I’ll wait here in line.', 'No seats? I’ll wait, I really want to eat here!', 'So many people, should be quick.', 'With that smell, worth any wait.', 'I will sit here, call me when there is room.',
-    w('Pouring out there, glad to wait inside.', { wet: true }), w('Thunder outside, I will wait in here.', { storm: true }), w('A queue at this hour? Wow.', { late: true }), w('All the regulars are here tonight.', { regular: true })],
+    w('Pouring out there, glad to wait inside.', { pour: true }), w('Thunder outside, I will wait in here.', { storm: true }), w('A queue at this hour? Wow.', { late: true }), w('All the regulars are here tonight.', { regular: true })],
 }
 export const OFF_BENCH: SaidPool = {
   zh: ['等不到位子，下次再來吧。', '還是沒空位……改天早點來好了。', '肚子等不及了，先去別家！', '算了，下次早點來。', '等好久喔，先走了。',
-    w('雨停了，先回家好了。', { wet: true }), w('太晚了，明天還要上班。', { late: true })],
+    w('雨停了，先回家好了。', { cleared: true }), w('太晚了，明天還要上班。', { late: true })],
   ja: ['席が空かないな、また今度にするよ。', 'やっぱり空かないか……次は早めに来よう。', '腹が限界だ、他を当たるよ！', 'まあいいや、次は早く来る。', 'けっこう待ったな、帰ろう。',
-    w('雨やんだし、帰ろうかな。', { wet: true }), w('もう遅いし、明日も仕事だ。', { late: true })],
+    w('雨やんだし、帰ろうかな。', { cleared: true }), w('もう遅いし、明日も仕事だ。', { late: true })],
   en: ['No seat coming free. Another time, then.', 'Still nothing… I’ll come earlier next time.', 'I’m too hungry to wait, trying elsewhere!', 'Oh well, earlier next time.', 'Waited ages, I am off.',
-    w('Rain has stopped, I will head home.', { wet: true }), w('Too late now, work tomorrow.', { late: true })],
+    w('Rain has stopped, I will head home.', { cleared: true }), w('Too late now, work tomorrow.', { late: true })],
 }
 /** up to pay */
 export const PAY_GO: SaidPool = {
   zh: ['肚子飽到不行！老闆，買單～！', '吃得太過癮了！來去櫃檯算一下帳！', '最後一口收工！差不多該結帳了。', '撐死我了……老闆，麻煩算一下！', '好啦，來結帳。', '吃飽喝足，買單囉！',
-    w('趁雨小一點趕快走，買單！', { wet: true }), w('很晚了，結帳結帳。', { late: true }), w('看你們很忙，我們自己去櫃檯結。', { busy: true })],
+    w('趁雨小一點趕快走，買單！', { light: true }), w('很晚了，結帳結帳。', { late: true }), w('看你們很忙，我們自己去櫃檯結。', { busy: true })],
   ja: ['お腹いっぱい大満足！大将、お勘定頼むよ！', 'いやあ食った食った！レジで会計しようか！', '最後の一口ごちそうさま！そろそろお会計で。', 'もう食べられない……大将、お勘定！', 'さて、お会計。', '食べて飲んで、お会計！',
-    w('雨が弱いうちに帰ろう、お会計！', { wet: true }), w('もう遅いし、お会計しよう。', { late: true }), w('忙しそうだから、レジに行こう。', { busy: true })],
+    w('雨が弱いうちに帰ろう、お会計！', { light: true }), w('もう遅いし、お会計しよう。', { late: true }), w('忙しそうだから、レジに行こう。', { busy: true })],
   en: ['Bursting at the seams! Check please, Chef!', 'What a feast! Let’s head to the register and settle up!', 'Last bite done! Time to pay up.', 'I can’t eat another thing… check, please!', 'Right, let us pay.', 'Fed and watered, bill time!',
-    w('Let us go while the rain is light. Bill!', { wet: true }), w('Getting late, let us pay.', { late: true }), w('You are busy, we will go to the till.', { busy: true })],
+    w('Let us go while the rain is light. Bill!', { light: true }), w('Getting late, let us pay.', { late: true }), w('You are busy, we will go to the till.', { busy: true })],
 }
 /** their thanks as they pay */
 export const PAY_THANKS: SaidPool = {
@@ -125,11 +127,11 @@ export const ITADAKI: SaidPool = {
 /** a toast with the one they came with */
 export const KANPAI: SaidPool = {
   zh: ['乾杯！', '乾啦！', '來，乾杯～！', '敬今天！', '辛苦了，乾杯！', '隨意隨意～',
-    w('敬這場大雨！', { wet: true }), w('敬還沒睡的我們！', { late: true })],
+    w('敬這場大雨！', { pour: true }), w('敬還沒睡的我們！', { late: true })],
   ja: ['乾杯！', 'かんぱーい！', 'お疲れさま、乾杯！', '今日に乾杯！', '今夜に乾杯！', 'ゆっくり飲もう～',
-    w('この大雨に乾杯！', { wet: true }), w('まだ起きてる私たちに乾杯！', { late: true })],
+    w('この大雨に乾杯！', { pour: true }), w('まだ起きてる私たちに乾杯！', { late: true })],
   en: ['Cheers!', 'Kanpai!', 'Bottoms up!', 'To today!', 'Good work. Cheers!', 'Here is to us!',
-    w('To the rain!', { wet: true }), w('To still being up!', { late: true })],
+    w('To the rain!', { pour: true }), w('To still being up!', { late: true })],
 }
 /** asked at the till for their carrier (Taiwan's e-invoice): they've one, or want it on paper */
 export const CARRIER_YES: SaidPool = {
@@ -147,7 +149,7 @@ export const CARRIER_NO: SaidPool = {
 export const SERVE: SaidPool = {
   zh: ['久等了，請慢用。', '小心燙，請慢用。', '烤魚來了，趁熱吃喔。', '剛烤好的，請慢用～', '幫您放這邊喔。', '熱騰騰的來了！',
     w('魚皮最脆的時候，趁熱！', { dish: 'fish' }), w('魚刺小心一點喔。', { dish: 'fish' }), w('肉剛起鍋，小心燙。', { dish: 'meat' }), w('烤蔬菜來了，甜甜的喔。', { dish: 'veg' }),
-    w('海鮮趁熱吃最鮮！', { dish: 'sea' }), w('讓您久等了，今天比較忙，不好意思！', { busy: true }), w('外面雨大，吃點熱的暖暖身子。', { wet: true }), w('這麼晚了，慢慢吃不急喔。', { late: true })],
+    w('海鮮趁熱吃最鮮！', { dish: 'sea' }), w('讓您久等了，今天比較忙，不好意思！', { busy: true }), w('外面下雨，吃點熱的暖暖身子。', { wet: true }), w('這麼晚了，慢慢吃不急喔。', { late: true })],
   ja: ['お待たせしました、ごゆっくりどうぞ。', '熱いのでお気をつけて。', '焼き魚です、熱いうちにどうぞ。', '焼きたてです、ごゆっくり～', 'こちらに置きますね。', 'アツアツです！',
     w('皮が一番パリッとしてるうちに！', { dish: 'fish' }), w('小骨にお気をつけください。', { dish: 'fish' }), w('お肉、焼きたてで熱いです。', { dish: 'meat' }), w('焼き野菜です、甘いですよ。', { dish: 'veg' }),
     w('海鮮は熱いうちが一番です！', { dish: 'sea' }), w('お待たせしてすみません、今日は混んでて！', { busy: true }), w('外は雨ですね、温かいうちにどうぞ。', { wet: true }), w('遅い時間ですし、ごゆっくり。', { late: true })],
@@ -162,7 +164,7 @@ export const SIDE_RICE: SaidPool = {
   en: ['Your rice. Enjoy.', 'Your rice, fresh from the pot.', 'I will put your rice here.', 'Steaming rice for you.', w('First pot of the night, smells great.', { early: true }), w('Your rice, perfect with the fish.', { dish: 'fish' })],
 }
 export const SIDE_SOUP: SaidPool = {
-  zh: ['味噌湯來了，小心燙。', '您的味噌湯，請慢用。', '味噌湯幫您放這邊，小心燙。', '熱湯來了，慢慢喝。', w('外面雨大，喝碗熱湯暖暖。', { wet: true }), w('這麼晚了，喝點熱湯暖胃。', { late: true })],
+  zh: ['味噌湯來了，小心燙。', '您的味噌湯，請慢用。', '味噌湯幫您放這邊，小心燙。', '熱湯來了，慢慢喝。', w('外面下雨，喝碗熱湯暖暖。', { wet: true }), w('這麼晚了，喝點熱湯暖胃。', { late: true })],
   ja: ['お味噌汁です、熱いのでお気をつけて。', 'お味噌汁です、どうぞ。', 'お味噌汁、こちらに置きます、熱いですよ。', '温かい汁物です、ゆっくりどうぞ。', w('外は雨ですね、温かいお味噌汁でどうぞ。', { wet: true }), w('遅い時間ですし、温かいのでほっとしてください。', { late: true })],
   en: ['Your miso soup. Careful, it is hot.', 'Your miso soup. Enjoy.', 'Miso soup here, mind, it is hot.', 'Hot soup, take your time.', w('Raining out, a hot soup to warm up.', { wet: true }), w('At this hour, something hot for the stomach.', { late: true })],
 }
@@ -181,15 +183,15 @@ export const ASK_CARRIER: SaidPool = {
 export const SEE_OFF: SaidPool = {
   zh: ['謝謝光臨，慢走，歡迎再來！', '謝謝光臨，下次見！', '謝謝您，期待再來喔！', '謝謝光臨，祝您有個好夜晚！',
     w('謝謝光臨，晚了，路上小心！', { late: true }), w('謝謝，這麼晚了騎車小心喔！', { late: true }), w('謝謝光臨，早點休息喔！', { late: true }),
-    w('謝謝光臨，外面在下雨，路上小心！', { wet: true }), w('雨很大，傘別忘了喔，謝謝光臨！', { wet: true }), w('在打雷，路上千萬小心，謝謝光臨！', { storm: true }),
+    w('謝謝光臨，外面在下雨，路上小心！', { wet: true }), w('雨很大，傘別忘了喔，謝謝光臨！', { pour: true }), w('雨小了，路上慢走，謝謝光臨！', { light: true }), w('雨剛停，地上滑，慢走喔！', { cleared: true }), w('在打雷，路上千萬小心，謝謝光臨！', { storm: true }),
     w('謝謝光臨，晚餐愉快！', { early: true }), w('謝謝您的耐心，今天比較忙！', { busy: true }), w('謝謝，老樣子下次見！', { regular: true })],
   ja: ['ありがとうございました、またお越しください！', 'ありがとうございました、またね！', 'ありがとうございます、お待ちしてます！', 'ありがとうございました、よい夜を！',
     w('ありがとうございました、遅いのでお気をつけて！', { late: true }), w('ありがとうございました、夜道お気をつけて！', { late: true }), w('ありがとうございました、ゆっくり休んでくださいね！', { late: true }),
-    w('ありがとうございました、雨なのでお気をつけて！', { wet: true }), w('雨すごいので、傘お忘れなく！ありがとうございました！', { wet: true }), w('雷が鳴ってます、お気をつけて！', { storm: true }),
+    w('ありがとうございました、雨なのでお気をつけて！', { wet: true }), w('雨すごいので、傘お忘れなく！ありがとうございました！', { pour: true }), w('小降りになりましたね、お気をつけて！', { light: true }), w('雨、やみましたよ。足元お気をつけて！', { cleared: true }), w('雷が鳴ってます、お気をつけて！', { storm: true }),
     w('ありがとうございました、よい晩ごはんを！', { early: true }), w('お待たせしてすみません、ありがとうございました！', { busy: true }), w('ありがとうございました、またいつもので！', { regular: true })],
   en: ['Thank you, come again!', 'Thank you, see you!', 'Thanks, hope to see you soon!', 'Thank you, have a good night!',
     w('Thank you, it is late, take care!', { late: true }), w('Thanks, careful on the road this late!', { late: true }), w('Thank you, get some rest!', { late: true }),
-    w('Thank you, it is raining, take care!', { wet: true }), w('Pouring out, do not forget your umbrella!', { wet: true }), w('There is thunder, do take care!', { storm: true }),
+    w('Thank you, it is raining, take care!', { wet: true }), w('Pouring out, do not forget your umbrella!', { pour: true }), w('The rain has eased, safe home!', { light: true }), w('It has stopped raining, mind the wet ground!', { cleared: true }), w('There is thunder, do take care!', { storm: true }),
     w('Thank you, enjoy your evening!', { early: true }), w('Thanks for your patience, busy night!', { busy: true }), w('Thanks, see you for the usual!', { regular: true })],
 }
 
@@ -214,7 +216,7 @@ export const PAIR_MORE: Record<Lang, readonly PairMore[]> = {
     pr('family', false, 'grown', '功課寫完了嗎？', '……吃完再寫。', { laugh: 'a' }),
     pr('family', true, 'kid', '這個魚沒有刺耶！', '有啦，你慢慢吃。'),
     pr('family', true, 'grown', '青菜也要吃喔。', '我吃了一口了！', { c: '再兩口。' }),
-    pr('couple', false, 'either', '雨好大喔，你有帶傘嗎？', '有啦，一把而已。', { c: '那等一下一起撐。', when: { wet: true } }),
+    pr('couple', false, 'either', '雨好大喔，你有帶傘嗎？', '有啦，一把而已。', { c: '那等一下一起撐。', when: { pour: true } }),
     pr('couple', false, 'either', '剛那個雷嚇死我了。', '我也是，杯子差點掉。', { when: { storm: true } }),
     pr('family', false, 'kid', '外面在打雷，好可怕。', '在店裡很安全喔。', { when: { storm: true } }),
     pr('couple', true, 'either', '下雨天吃烤魚好幸福。', '再配熱湯就完美了。', { when: { wet: true } }),
@@ -239,7 +241,7 @@ export const PAIR_MORE: Record<Lang, readonly PairMore[]> = {
     pr('family', false, 'grown', '宿題終わった？', '……食べてからやる。', { laugh: 'a' }),
     pr('family', true, 'kid', 'この魚、骨ないよ！', 'あるよ、ゆっくり食べてね。'),
     pr('family', true, 'grown', '野菜も食べなさい。', 'ひと口食べたよ！', { c: 'あとふた口。' }),
-    pr('couple', false, 'either', '雨すごいね、傘ある？', 'あるよ、一本だけ。', { c: 'じゃあ帰りは相合傘ね。', when: { wet: true } }),
+    pr('couple', false, 'either', '雨すごいね、傘ある？', 'あるよ、一本だけ。', { c: 'じゃあ帰りは相合傘ね。', when: { pour: true } }),
     pr('couple', false, 'either', 'さっきの雷、びっくりした。', '私も、コップ落としそうだった。', { when: { storm: true } }),
     pr('family', false, 'kid', '外、雷こわい。', 'お店の中は大丈夫だよ。', { when: { storm: true } }),
     pr('couple', true, 'either', '雨の日の焼き魚、幸せ。', 'あったかい汁物があれば完璧。', { when: { wet: true } }),
@@ -264,7 +266,7 @@ export const PAIR_MORE: Record<Lang, readonly PairMore[]> = {
     pr('family', false, 'grown', 'Homework done?', '…After dinner.', { laugh: 'a' }),
     pr('family', true, 'kid', 'This fish has no bones!', 'It does, eat slowly.'),
     pr('family', true, 'grown', 'Eat your veggies too.', 'I had a bite!', { c: 'Two more.' }),
-    pr('couple', false, 'either', 'It is pouring. Got an umbrella?', 'Just the one.', { c: 'Then we share it home.', when: { wet: true } }),
+    pr('couple', false, 'either', 'It is pouring. Got an umbrella?', 'Just the one.', { c: 'Then we share it home.', when: { pour: true } }),
     pr('couple', false, 'either', 'That thunder made me jump.', 'Me too, nearly dropped my glass.', { when: { storm: true } }),
     pr('family', false, 'kid', 'The thunder is scary.', 'We are safe in here.', { when: { storm: true } }),
     pr('couple', true, 'either', 'Grilled fish on a rainy day, bliss.', 'With hot soup it would be perfect.', { when: { wet: true } }),

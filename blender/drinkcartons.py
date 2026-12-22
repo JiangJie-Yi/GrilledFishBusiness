@@ -154,12 +154,11 @@ def carton(idx, k, at, turn):
     return o
 
 
-# (two to a layer side by side, four layers, each case a little askew on the one below; one on top, turned across)
-LAYOUT = [(-0.205, 0.0, 0.0, 0.02), (0.205, 0.0, 0.01, -0.03),
-          (-0.195, 1, 0.006, 0.05), (0.21, 1, -0.008, -0.04),
-          (-0.2, 2, -0.004, -0.03), (0.2, 2, 0.008, 0.045),
-          (-0.19, 3, 0.006, 0.04), (0.205, 3, -0.006, -0.05),
-          (0.0, 4, 0.0, math.pi / 2 + 0.08)]
+# (two to a layer side by side, four layers; one on top. Item 1820, the owner's 「需擺整齊」: each was a little askew on the one below, the top
+# one across them; now all square to the wall and flush, their short ends out (each end has its drink's name, its best-before and lot on it),
+# the two columns 3 mm apart: narrower along the wall, so the paper goods stand together, clear of the plastic crates)
+COL = D / 2 + 0.0015
+LAYOUT = [((-1 if i % 2 == 0 else 1) * COL, i // 2, 0.0, math.pi / 2) for i in range(8)] + [(0.0, 4, 0.0, math.pi / 2)]
 PRINT_OF = [0, 1, 2, 3, 4, 2, 0, 3, 1]
 # (each layer sitting on the tape of the one under it: they stood 1.2 cm apart, each case floating over the last)
 for i, (x, layer, z, turn) in enumerate(LAYOUT):

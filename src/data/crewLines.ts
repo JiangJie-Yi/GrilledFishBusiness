@@ -14,9 +14,9 @@ const w = (t: string, when: TalkWhen): Said => ({ t, when })
 
 /** the welcome, each one's own way of calling it as it's passed along the floor */
 export const CREW_WELCOME: Pool = {
-  zh: ['歡迎光臨！', '歡迎光臨～', '您好，歡迎光臨！', '歡迎～裡面請！', '晚安，歡迎光臨！', '歡迎光臨，幾位呢？', w('歡迎光臨，外面雨很大吧！', { wet: true }), w('歡迎光臨，雷好大，快進來！', { storm: true }), w('這麼晚了，歡迎光臨！', { late: true }), w('歡迎光臨！不好意思現在比較滿喔！', { busy: true }), w('啊，歡迎回來！', { regular: true })],
-  ja: ['いらっしゃいませー！', 'いらっしゃいませ！', 'らっしゃいませー！', 'いらっしゃいませ、どうぞー！', 'いらっしゃいませ、何名様ですか？', 'こんばんは、いらっしゃいませ！', w('いらっしゃいませ、雨すごいですね！', { wet: true }), w('いらっしゃいませ、雷すごいですね、どうぞ中へ！', { storm: true }), w('遅くまでようこそ、いらっしゃいませ！', { late: true }), w('いらっしゃいませ！ただいま混み合ってます！', { busy: true }), w('あ、おかえりなさい！', { regular: true })],
-  en: ['Welcome!', 'Irasshaimase!', 'Welcome in!', 'Evening, welcome!', 'Evening, welcome!', 'Welcome, how many?', w('Welcome! Pouring out there, isn\'t it?', { wet: true }), w('Welcome, quick, out of the thunder!', { storm: true }), w('Welcome, night owls!', { late: true }), w('Welcome! It is a bit full right now!', { busy: true }), w('Oh, welcome back!', { regular: true })],
+  zh: ['歡迎光臨！', '歡迎光臨～', '您好，歡迎光臨！', '歡迎～裡面請！', '晚安，歡迎光臨！', '歡迎光臨，幾位呢？', w('歡迎光臨，外面雨很大吧！', { pour: true }), w('歡迎光臨，雨小一點了吧？', { light: true }), w('歡迎光臨，雷好大，快進來！', { storm: true }), w('這麼晚了，歡迎光臨！', { late: true }), w('歡迎光臨！不好意思現在比較滿喔！', { busy: true }), w('啊，歡迎回來！', { regular: true })],
+  ja: ['いらっしゃいませー！', 'いらっしゃいませ！', 'らっしゃいませー！', 'いらっしゃいませ、どうぞー！', 'いらっしゃいませ、何名様ですか？', 'こんばんは、いらっしゃいませ！', w('いらっしゃいませ、雨すごいですね！', { pour: true }), w('いらっしゃいませ、雨、小降りですか？', { light: true }), w('いらっしゃいませ、雷すごいですね、どうぞ中へ！', { storm: true }), w('遅くまでようこそ、いらっしゃいませ！', { late: true }), w('いらっしゃいませ！ただいま混み合ってます！', { busy: true }), w('あ、おかえりなさい！', { regular: true })],
+  en: ['Welcome!', 'Irasshaimase!', 'Welcome in!', 'Evening, welcome!', 'Evening, welcome!', 'Welcome, how many?', w('Welcome! Pouring out there, isn\'t it?', { pour: true }), w('Welcome! Has the rain eased off?', { light: true }), w('Welcome, quick, out of the thunder!', { storm: true }), w('Welcome, night owls!', { late: true }), w('Welcome! It is a bit full right now!', { busy: true }), w('Oh, welcome back!', { regular: true })],
 }
 /** a customer gone out of the door: thanks together */
 export const CREW_THANKS: Pool = {
@@ -113,17 +113,17 @@ export const CREW_CHAT: Record<'warm' | 'usual' | 'cold', Record<Lang, readonly 
 export type MomentChat = { a: string; b: string; when: TalkWhen }
 const mc = (a: string, b: string, when: TalkWhen): MomentChat => ({ a, b, when })
 export const CREW_CHAT_MOMENT: Record<Lang, readonly MomentChat[]> = {
-  zh: [mc('雨越下越大了。', '等一下客人進來地板會濕，我去鋪墊子。', { wet: true }), mc('下雨天客人好像比較少。', '來的都是真愛啦。', { wet: true, calm: true }),
+  zh: [mc('雨越下越大了。', '等一下客人進來地板會濕，我去鋪墊子。', { pour: true }), mc('雨停了耶。', '等一下客人就多了，準備一下。', { cleared: true }), mc('下雨天客人好像比較少。', '來的都是真愛啦。', { wet: true, calm: true }),
     mc('剛剛那個雷好近！', '燈有閃一下，嚇死我。', { storm: true }), mc('這種天氣還開店喔……', '老闆說熟客一定會來。', { storm: true }),
     mc('好睏喔……', '撐住，再兩個小時。', { late: true }), mc('這時間的客人都好安靜。', '累了吧，跟我們一樣。', { late: true }),
     mc('今天怎麼這麼多人！', '別說了，先端菜！', { busy: true }), mc('盤子快洗不完了。', '我等一下來幫你。', { busy: true }),
     mc('現在好閒喔。', '趁現在把桌子擦一擦。', { calm: true }), mc('今天好多熟面孔。', '那位大叔又坐老位子了。', { regular: true })],
-  ja: [mc('雨、強くなってきた。', '床が濡れるから、マット敷いてくる。', { wet: true }), mc('雨の日はお客さん少ないね。', '来てくれるのは常連さんだよ。', { wet: true, calm: true }),
+  ja: [mc('雨、強くなってきた。', '床が濡れるから、マット敷いてくる。', { pour: true }), mc('雨、やんだね。', 'お客さん増えるよ、準備しよう。', { cleared: true }), mc('雨の日はお客さん少ないね。', '来てくれるのは常連さんだよ。', { wet: true, calm: true }),
     mc('今の雷、近かった！', '電気がちょっと消えたよね、びっくりした。', { storm: true }), mc('こんな天気でも営業するの……', '大将が、常連さんは必ず来るって。', { storm: true }),
     mc('眠い……', 'がんばれ、あと二時間。', { late: true }), mc('この時間のお客さん、静かだね。', '疲れてるんだよ、私たちと同じで。', { late: true }),
     mc('今日、なんでこんなに混んでるの！', 'いいから、まず運んで！', { busy: true }), mc('お皿、洗っても洗っても終わらない。', 'あとで手伝うよ。', { busy: true }),
     mc('今、暇だね。', '今のうちにテーブル拭いとこう。', { calm: true }), mc('今日は顔なじみが多いね。', 'あのおじさん、またいつもの席だ。', { regular: true })],
-  en: [mc('The rain is getting heavier.', 'I will put a mat down for wet shoes.', { wet: true }), mc('Fewer customers on rainy days.', 'The ones who come are the faithful.', { wet: true, calm: true }),
+  en: [mc('The rain is getting heavier.', 'I will put a mat down for wet shoes.', { pour: true }), mc('The rain has stopped.', 'They will be coming in now. Get ready.', { cleared: true }), mc('Fewer customers on rainy days.', 'The ones who come are the faithful.', { wet: true, calm: true }),
     mc('That thunder was close!', 'The lights flickered, scared me.', { storm: true }), mc('Open in weather like this…', 'The boss says the regulars always come.', { storm: true }),
     mc('So sleepy…', 'Hang on, two more hours.', { late: true }), mc('The customers are so quiet this late.', 'Tired, like us.', { late: true }),
     mc('Why is it so packed today!', 'No time, just take the food out!', { busy: true }), mc('The dishes never end.', 'I will help you in a bit.', { busy: true }),

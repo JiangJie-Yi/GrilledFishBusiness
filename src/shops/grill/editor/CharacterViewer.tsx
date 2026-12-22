@@ -2,9 +2,13 @@
 // staff in each of their outfits, every kind of customer (another of the same kind at a click), turned with the mouse and zoomed with the
 // wheel; a customer's moods and anyone's walk to try; how many triangles and draws each one is. Its own little canvas (its own GL context),
 // mounted only while developer mode is on.
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+// (item 1826, the owner's 「右手邊的角色 UI 太過隨意，請重新安排並設計過」: it was one heap of alike grey buttons (the export, the turning, the
+// shadings, thirteen expressions) under a square stage, and the cast a run of names. Now whoever's to be looked at is picked down the left by
+// their face (taken here of the very figures, so it's always theirs), the stage beside it upright as a standing figure is, and under it, each
+// in its own place: who it is and what they cost to draw, their expressions as the faces they really make, how they're drawn, the export)
+import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, createPortal as inScene, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { KINDS, kindOf, type GuestKind } from '@/data/guests'
@@ -19,9 +23,13 @@ import { isInk } from '@/scene/render/inkHull'
 import { indoorSunPaused } from '@/scene/render/indoorSun'
 import type { CrewFace } from '@/scene/people/faceSheet'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { getCharHidden, onCharHidden, setCharHidden, toggleEdit } from '@/shops/grill/edit'
 import { exportFigure, setExportStand } from './exportModel'
+import { MotionEditor } from './MotionEditor'
+import { MotionClock, playedActing, playedMix, PoseHolds } from './motionPlayer'
+import { CREW_RIG, GUEST_RIG } from './motionRigs'
 
 type Entry = { key: string; zh: string; ja: string; en: string; group: 'boss' | 'staff' | 'guest'; role?: Role; female?: boolean; kind?: GuestKind }
 const ENTRIES: Entry[] = [
@@ -46,9 +54,10 @@ const IDS = (() => {
 /** how tall every figure stands on the stand (each scaled to it), and the stand's top */
 const STAND_H = 1.8
 const KEY_PICK = 'jgs-char-view-1'
-/** whether the viewer's slid away to the screen's edge (its handle left showing): kept in the browser */
-/** the viewer's height, as last dragged (its foot's grip) */
-const KEY_H = 'jgs-char-view-h-1'
+/** the viewer's height, as last dragged (its foot's grip; -2: item 1826's layout, the old one's heights cut its stage to nothing), and the least
+ * and the usual it stands */
+const KEY_H = 'jgs-char-view-h-2'
+const LOW_H = 520, USUAL_H = 760
 
 /** a wooden turntable: a round top with a brass ring, on a dark plinth */
 function Stand() {
@@ -73,6 +82,41 @@ function Stand() {
 /** the figure's points (skinned, as posed) gathered for fitting it, reused frame to frame: x, y, z in a row */
 const PTS: number[] = []
 const PT = new THREE.Vector3()
+/** a figure's points gathered into PTS, each as it's posed, with its triangles, its outline's and its draws counted */
+function gather(g: THREE.Object3D): Stats {
+  PTS.length = 0
+  // (the model's own triangles apart from its outline's (the owner's: the count is the figure's body; the ink hull, the stand, the
+  // normals' lines and a wireframe's copies aren't it): the hull's a back-faced copy, counted on its own)
+  let tris = 0, ink = 0, draws = 0
+  g.traverse((q) => {
+    const m = q as THREE.Mesh
+    if (!m.isMesh || !m.visible || q.userData.wireDepth) return
+    draws++
+    const geo = m.geometry
+    const n = (geo.index ? geo.index.count : geo.attributes.position.count) / 3
+    const mats = Array.isArray(m.material) ? m.material : [m.material]
+    if (mats.every(isInk)) { ink += n; return }
+    tris += n
+    // (each point as it's posed, through its bones (a skinned figure's bounding box is worked out once at rest and never follows them:
+    // the owner stood on it sank to his middle in the stand))
+    const pos = geo.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      m.getVertexPosition(i, PT).applyMatrix4(m.matrixWorld)
+      if (Number.isFinite(PT.x) && Number.isFinite(PT.y) && Number.isFinite(PT.z)) PTS.push(PT.x, PT.y, PT.z)
+    }
+  })
+  return { tris: Math.round(tris), ink: Math.round(ink), draws }
+}
+/** how PTS stands: its lowest point, its height, and the middle of its feet (the points in its lowest 6%, both soles, a long skirt's hem with
+ * them) */
+function stance() {
+  let lo = Infinity, hi = -Infinity
+  for (let i = 1; i < PTS.length; i += 3) { if (PTS[i] < lo) lo = PTS[i]; if (PTS[i] > hi) hi = PTS[i] }
+  const h = Math.max(0.01, hi - lo), cut = lo + h * 0.06
+  let fx = 0, fz = 0, fn = 0
+  for (let i = 0; i < PTS.length; i += 3) if (PTS[i + 1] <= cut) { fx += PTS[i]; fz += PTS[i + 2]; fn++ }
+  return { lo, h, fx: fx / fn, fz: fz / fn }
+}
 
 /**
  * The figure scaled to stand STAND_H tall on the stand, the middle of its feet on the turntable's axis; its triangles and draws counted.
@@ -84,7 +128,11 @@ const PT = new THREE.Vector3()
  * off), settled by its height alone (a walk's swing doesn't count) and then left; the camera aimed on the axis, so the disc's in the
  * canvas's middle.)
  */
-function Fitted({ children, onStats, spin, look, normals }: { children: React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean }) {
+function Fitted({ children, onStats, spin, look, normals, home, holds }: { children: React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean
+  /** (item 1828) the points to take hold of it by (the motion editor's) */
+  holds: boolean
+  /** (item 1826) set to put the stand and the camera back as they were when the figure was fitted */
+  home: React.RefObject<(() => void) | null> }) {
   const inner = useRef<THREE.Group>(null)
   const outer = useRef<THREE.Group>(null)
   // (measured until it's held the same height and the same points for a while: a model loads, and grows, some frames after it's mounted,
@@ -94,7 +142,7 @@ function Fitted({ children, onStats, spin, look, normals }: { children: React.Re
   const [ready, setReady] = useState(false)
   const was = useRef({ h: 0, n: 0 })
   const camera = useThree((t) => t.camera) as THREE.PerspectiveCamera
-  const controls = useThree((t) => t.controls) as unknown as { target: THREE.Vector3; update: () => void; minDistance: number; maxDistance: number } | null
+  const controls = useThree((t) => t.controls) as unknown as { target: THREE.Vector3; update: () => void; saveState: () => void; reset: () => void; minDistance: number; maxDistance: number } | null
   // (item 1799: what's on the stand, for the export)
   const scene = useThree((t) => t.scene), gl = useThree((t) => t.gl)
   useEffect(() => setExportStand({ scene, gl, figure: () => inner.current }), [scene, gl])
@@ -109,37 +157,10 @@ function Fitted({ children, onStats, spin, look, normals }: { children: React.Re
     g.scale.setScalar(1)
     g.position.set(0, 0, 0)
     o.updateMatrixWorld(true)
-    PTS.length = 0
-    // (the model's own triangles apart from its outline's (the owner's: the count is the figure's body; the ink hull, the stand, the
-    // normals' lines and a wireframe's copies aren't it): the hull's a back-faced copy, counted on its own)
-    let tris = 0, ink = 0, draws = 0
-    g.traverse((q) => {
-      const m = q as THREE.Mesh
-      if (!m.isMesh || !m.visible || q.userData.wireDepth) return
-      draws++
-      const geo = m.geometry
-      const n = (geo.index ? geo.index.count : geo.attributes.position.count) / 3
-      const mats = Array.isArray(m.material) ? m.material : [m.material]
-      if (mats.every(isInk)) { ink += n; return }
-      tris += n
-      // (each point as it's posed, through its bones (a skinned figure's bounding box is worked out once at rest and never follows them:
-      // the owner stood on it sank to his middle in the stand))
-      const pos = geo.attributes.position
-      for (let i = 0; i < pos.count; i++) {
-        m.getVertexPosition(i, PT).applyMatrix4(m.matrixWorld)
-        if (Number.isFinite(PT.x) && Number.isFinite(PT.y) && Number.isFinite(PT.z)) PTS.push(PT.x, PT.y, PT.z)
-      }
-    })
+    const count = gather(g)
     o.rotation.y = turn
     if (!PTS.length) return
-    let lo = Infinity, hi = -Infinity
-    for (let i = 1; i < PTS.length; i += 3) { if (PTS[i] < lo) lo = PTS[i]; if (PTS[i] > hi) hi = PTS[i] }
-    const h = Math.max(0.01, hi - lo)
-    // (its feet's middle: the points in its lowest 6%, both soles (a long skirt's hem with them))
-    const cut = lo + h * 0.06
-    let fx = 0, fz = 0, fn = 0
-    for (let i = 0; i < PTS.length; i += 3) if (PTS[i + 1] <= cut) { fx += PTS[i]; fz += PTS[i + 2]; fn++ }
-    fx /= fn; fz /= fn
+    const { lo, h, fx, fz } = stance()
     // (how far it reaches out from that axis, for the camera's distance: all of it in view at every turn)
     let reach = 0
     for (let i = 0; i < PTS.length; i += 3) reach = Math.max(reach, Math.hypot(PTS[i] - fx, PTS[i + 2] - fz))
@@ -153,7 +174,7 @@ function Fitted({ children, onStats, spin, look, normals }: { children: React.Re
     const k = STAND_H / h
     g.scale.setScalar(k)
     g.position.set(-fx * k, -lo * k, -fz * k)
-    onStats({ tris: Math.round(tris), ink: Math.round(ink), draws })
+    onStats(count)
     // (once it's settled, the camera fitted to it (the owner's): the controls aimed at its middle on the turntable's axis, the camera back
     // far enough that its bounding sphere round the axis fills the view with a fifth to spare, a little above its middle; the near and far
     // planes by that distance)
@@ -167,11 +188,18 @@ function Fitted({ children, onStats, spin, look, normals }: { children: React.Re
       camera.near = d / 100
       camera.far = d * 100
       camera.updateProjectionMatrix()
-      if (controls) { controls.target.copy(centre); controls.minDistance = d * 0.35; controls.maxDistance = d * 2; controls.update() }
+      if (controls) { controls.target.copy(centre); controls.minDistance = d * 0.35; controls.maxDistance = d * 2; controls.update(); controls.saveState() }
       else camera.lookAt(centre)
+      home.current = () => { o.rotation.y = 0; controls?.reset() }
     }
   })
-  return <group ref={outer}><group ref={inner}>{children}</group><LookOver root={inner} look={look} normals={normals && ready} /></group>
+  return <group ref={outer}><group ref={inner}>{children}</group><LookOver root={inner} look={look} normals={normals && ready} />{holds && ready && <HoldsInRoom root={inner} />}</group>
+}
+
+/** (item 1828) the points of hold, in the scene's own frame: under the turntable they'd be carried round twice */
+function HoldsInRoom({ root }: { root: React.RefObject<THREE.Group | null> }) {
+  const scene = useThree((t) => t.scene)
+  return <>{inScene(<PoseHolds root={root} />, scene)}</>
 }
 
 type Stats = { tris: number; ink: number; draws: number }
@@ -336,14 +364,195 @@ function WarmFirst({ fit, warmed }: { fit: string; warmed: (fit: string) => void
   return null
 }
 
+// ---- (item 1826) the pictures on the panel: the cast's portraits, and the expressions as the figure on the stage makes them
+/** each picture by its key, taken once a page of the very figure it's of: a canvas SHOT square */
+const PICS = new Map<string, HTMLCanvasElement>()
+const picSubs = new Set<() => void>()
+const onPic = (f: () => void) => { picSubs.add(f); return () => { picSubs.delete(f) } }
+/** a picture's pixels a side, how long the next figure waits after one's done (ms: one's made for each, and the shop goes on drawing meanwhile),
+ * and how long a new expression's given to settle (s: past its squash and stretch, faceSheet's) */
+const SHOT = 112, SHOT_GAP = 140, SETTLE = 0.5
+/** a picture to take: its key, the expression in it, close to their face or from the chest up */
+type Shot = { key: string; face?: CrewFace; mood?: Mood | null; near: boolean }
+/** someone to sit for their pictures: who, and which are wanted */
+type Sitting = { id: string; e: Entry; gid: number; shots: readonly Shot[] }
+const castKey = (key: string) => `cast:${key}`
+const faceKeyOf = (fit: string, face: string) => `face:${fit}:${face}`
+
+/**
+ * The pictures taken in the viewer's own canvas, one figure at a time, in the order they're wanted: each stood in a scene of its own, and drawn
+ * into a corner of the canvas just before the stage is drawn over it, in the same frame, so it's never seen there; with the stage's
+ * programs, its light and its colours, and nothing sent back from the card.
+ */
+function PortraitStudio({ sittings }: { sittings: readonly Sitting[] }) {
+  const scene = useMemo(() => {
+    const s = new THREE.Scene()
+    s.onBeforeRender = () => indoorSunPaused(true)
+    s.onAfterRender = () => indoorSunPaused(false)
+    return s
+  }, [])
+  const [open, setOpen] = useState(true)
+  useSyncExternalStore(onPic, () => PICS.size)
+  useEffect(() => {
+    if (open) return
+    const t = window.setTimeout(() => setOpen(true), SHOT_GAP)
+    return () => window.clearTimeout(t)
+  }, [open])
+  const next = open ? sittings.find((s) => s.shots.some((x) => !PICS.has(x.key))) : undefined
+  const done = useCallback(() => setOpen(false), [])
+  if (!next) return null
+  return <>{inScene(<><Lights /><Suspense fallback={null}><Sitter key={next.id} who={next} scene={scene} done={done} /></Suspense></>, scene)}</>
+}
+
+/** the middle of a figure's painted face, as it's posed (its patch of the one mesh: the crew's marked on its shape, a customer's by its paint),
+ * into `out`; false with none found */
+const FACE_AT = new THREE.Vector3()
+function faceMiddle(g: THREE.Object3D, out: THREE.Vector3) {
+  let n = 0
+  out.set(0, 0, 0)
+  g.traverse((q) => {
+    const m = q as THREE.Mesh
+    if (n || !m.isMesh || ([] as THREE.Material[]).concat(m.material).every(isInk)) return
+    const r = m.geometry.userData.face as { start: number; count: number } | undefined, paint = m.geometry.attributes.paint as THREE.BufferAttribute | undefined
+    const count = m.geometry.attributes.position.count
+    for (let i = r ? r.start : 0, e = r ? r.start + r.count : count; i < e; i++) {
+      if (!r && !(paint && paint.getZ(i) > 1.5 && paint.getZ(i) < 2.5)) continue
+      out.add(m.getVertexPosition(i, PT).applyMatrix4(m.matrixWorld))
+      n++
+    }
+  })
+  if (n) out.divideScalar(n)
+  return n > 0
+}
+
+/** someone sat for their pictures: waited for till they stand still and their programs are ready, then taken making each expression in turn */
+function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: () => void }) {
+  const root = useRef<THREE.Group>(null)
+  const gl = useThree((s) => s.gl)
+  const cam = useMemo(() => new THREE.PerspectiveCamera(20, 1, 0.1, 40), [])
+  // (those of them not taken yet, as they sat down)
+  const [shots] = useState(() => who.shots.filter((x) => !PICS.has(x.key)))
+  const [i, setI] = useState(0)
+  const was = useRef({ h: 0, n: 0, still: 0, at: 'waiting' as 'waiting' | 'warming' | 'ready' | 'done', since: 0, shot: -1 })
+  const shot = shots[Math.min(i, shots.length - 1)]
+  useFrame(({ clock }) => {
+    const g = root.current, w = was.current
+    if (!g || w.at === 'warming' || w.at === 'done') return
+    if (w.at === 'waiting') {
+      g.scale.setScalar(1)
+      g.position.set(0, 0, 0)
+      g.rotation.set(0, 0, 0)
+      g.updateMatrixWorld(true)
+      gather(g)
+      if (!PTS.length) return
+      const { lo, h, fx, fz } = stance(), n = PTS.length
+      w.still = n === w.n && Math.abs(h - w.h) < h * 0.02 ? w.still + 1 : 0
+      w.h = h; w.n = n
+      const k = STAND_H / h, turn = shot.near ? 0 : 0.34
+      // (turned about its own feet: their middle put on the axis after the turn)
+      g.scale.setScalar(k)
+      g.rotation.y = turn
+      g.position.set(-(fx * Math.cos(turn) + fz * Math.sin(turn)) * k, -lo * k, (fx * Math.sin(turn) - fz * Math.cos(turn)) * k)
+      if (w.still < 4) return
+      cam.position.set(0, STAND_H * 0.76, 3.7)
+      cam.lookAt(0, STAND_H * 0.72, 0)
+      w.at = 'warming'
+      gl.compileAsync(scene, cam).catch(() => undefined).then(() => { if (w.at === 'warming') w.at = 'ready' })
+      return
+    }
+    // (each expression given time to settle; the owner's own blink (BossModel's, every 3.4 s) waited out)
+    const T = clock.elapsedTime
+    if (w.shot !== i) { w.shot = i; w.since = T }
+    if ((shots.length > 1 && T - w.since < SETTLE) || (who.e.group === 'boss' && T % 3.4 < 0.2)) return
+    const el = gl.domElement, side = SHOT / gl.getPixelRatio()
+    if (el.width < SHOT || el.height < SHOT) return
+    // (close to, square on to their face wherever they're looking just now: out along the line from the middle of them to it)
+    if (shot.near) {
+      g.updateMatrixWorld(true)
+      if (faceMiddle(g, FACE_AT)) {
+        const r = Math.hypot(FACE_AT.x, FACE_AT.z) || 1, a = Math.atan2(FACE_AT.x, FACE_AT.z) - 0.16
+        cam.position.set(Math.sin(a) * (r + 1.75), FACE_AT.y + 0.08, Math.cos(a) * (r + 1.75))
+        cam.lookAt(FACE_AT.x * 0.6, FACE_AT.y + 0.02, FACE_AT.z * 0.6)
+      }
+    }
+    const view = gl.getViewport(new THREE.Vector4())
+    gl.setViewport(0, 0, side, side)
+    gl.setScissor(0, 0, side, side)
+    gl.setScissorTest(true)
+    gl.render(scene, cam)
+    gl.setScissorTest(false)
+    gl.setViewport(view)
+    const c = document.createElement('canvas')
+    c.width = c.height = SHOT
+    c.getContext('2d')!.drawImage(el, 0, el.height - SHOT, SHOT, SHOT, 0, 0, SHOT, SHOT)
+    PICS.set(shot.key, c)
+    if (i + 1 < shots.length) setI(i + 1)
+    else { w.at = 'done'; done() }
+    picSubs.forEach((f) => f())
+  })
+  const { e, gid } = who
+  return (
+    <group ref={root}>
+      {e.group === 'boss' && <BossModel face={shot.face ?? 'idle'} waistFan />}
+      {e.group === 'staff' && <StaffFigure id={`viewer-pic-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={false} face={shot.face ?? 'idle'} />}
+      {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={false} mood={shot.mood ?? null} ground />}
+    </group>
+  )
+}
+
+/** a picture drawn into a canvas of the page's as it comes; null till it's there */
+function usePic(key: string, into: React.RefObject<HTMLCanvasElement | null>) {
+  const pic = useSyncExternalStore(onPic, () => PICS.get(key))
+  useLayoutEffect(() => {
+    const g = into.current?.getContext('2d')
+    if (!g || !pic) return
+    g.clearRect(0, 0, SHOT, SHOT)
+    g.drawImage(pic, 0, 0)
+  }, [pic, into])
+  return pic
+}
+
+/** one of the cast in the list: their portrait (a plain bust till it's taken) over their name; the one on the stage marked, and kept in sight */
+const CastTile = memo(function CastTile({ id, label, on, pick, seen }: { id: string; label: string; on: boolean; pick: (key: string) => void
+  /** told as it comes into sight in the list, for its portrait to be taken */
+  seen: (key: string) => void }) {
+  const el = useRef<HTMLButtonElement>(null)
+  const pic = useRef<HTMLCanvasElement>(null)
+  const shot = usePic(castKey(id), pic)
+  useEffect(() => { if (on) el.current?.scrollIntoView({ block: 'nearest' }) }, [on])
+  useEffect(() => {
+    const b = el.current
+    if (!b || PICS.has(castKey(id))) return
+    const io = new IntersectionObserver((r) => { if (r.some((x) => x.isIntersecting)) { seen(id); io.disconnect() } }, { rootMargin: '80px' })
+    io.observe(b)
+    return () => io.disconnect()
+  }, [id, seen])
+  return (
+    <button ref={el} type="button" className={`char-cast-tile${on ? ' is-on' : ''}`} aria-pressed={on} title={label} onClick={() => pick(id)}>
+      <span className="char-cast-face">{shot ? <canvas ref={pic} width={SHOT} height={SHOT} /> : <Glyph id="person" size={22} />}</span>
+      <FitLine min={9}>{label}</FitLine>
+    </button>
+  )
+})
+
+/** an expression to try: the figure on the stage making it, close to (nothing in the tile till it's taken, its name read out all the same) */
+const FaceTile = memo(function FaceTile({ id, label, on, press, over }: { id: string; label: string; on: boolean; press: () => void; over: (label: string | null) => void }) {
+  const pic = useRef<HTMLCanvasElement>(null)
+  const shot = usePic(id, pic)
+  return (
+    <button type="button" className={`char-face${on ? ' is-on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={press}
+      onPointerEnter={() => over(label)} onPointerLeave={() => over(null)} onFocus={() => over(label)} onBlur={() => over(null)}>
+      {shot && <canvas ref={pic} width={SHOT} height={SHOT} />}
+    </button>
+  )
+})
+
 export function CharacterViewer({ lang }: { lang: Lang }) {
   const [pick, setPick] = useState<{ key: string; n: number }>(() => {
     try { const v = JSON.parse(localStorage.getItem(KEY_PICK) ?? 'null'); if (v && ENTRIES.some((e) => e.key === v.key)) return v } catch { /* (none kept) */ }
     return { key: 'boss', n: 0 }
   })
   useEffect(() => { try { localStorage.setItem(KEY_PICK, JSON.stringify(pick)) } catch { /* (not kept) */ } }, [pick])
-  const open = true
-  // (slid off to the right, all but its handle (the owner's: a drawer's handle on its left edge), and its little canvas resting meanwhile)
   // (minimised into the dock at the bottom left, its pill there to bring it back (edit.ts holds it; the owner's: − and × on its title bar
   // as the dev panel's, no side handle); its little canvas resting meanwhile)
   const tucked = useSyncExternalStore(onCharHidden, getCharHidden)
@@ -356,7 +565,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
     e.preventDefault()
     const el = (e.currentTarget as HTMLElement).parentElement!
     const y0 = e.clientY, h0 = el.offsetHeight
-    const fit = (h: number) => Math.max(320, Math.min(window.innerHeight - 100, h))
+    const fit = (h: number) => Math.max(LOW_H, Math.min(window.innerHeight - 100, h))
     const move = (m: PointerEvent) => setHeight(fit(h0 + m.clientY - y0))
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); setHeight((h) => { try { localStorage.setItem(KEY_H, String(h)) } catch { /* */ } return h }) }
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
@@ -379,94 +588,144 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   const gid = ids.length ? ids[pick.n % ids.length] : 0
   const fit = `${e.key}-${gid}`
   const name = tl(lang, e.zh, e.ja, e.en)
-  const group = (g: Entry['group']) => tl(lang, g === 'boss' ? '老闆' : g === 'staff' ? '店員' : '客人', g === 'boss' ? '店主' : g === 'staff' ? 'スタッフ' : 'お客さん', g === 'boss' ? 'Owner' : g === 'staff' ? 'Staff' : 'Customers')
+  // (item 1826: those of the cast in sight in the list, whose portraits are to be taken; picked by one function kept from draw to draw, so a
+  // tile's drawn again only as it's marked or its picture comes)
+  const [want, setWant] = useState<readonly string[]>([])
+  const seen = useCallback((k: string) => setWant((w) => (w.includes(k) ? w : [...w, k])), [])
+  const choose = useCallback((k: string) => setPick((p) => (p.key === k ? p : { key: k, n: 0 })), [])
+  const home = useRef<(() => void) | null>(null)
+  // (item 1828: the motion editor along the foot of the screen; the stage held still for it, front on)
+  const [editing, setEditing] = useState(false)
+  /** the word at the end of a section's title: what's picked in it, or what the pointer's over */
+  const [overFace, setOverFace] = useState<string | null>(null)
+  const [overLook, setOverLook] = useState<string | null>(null)
   const moods: [Mood | null, string][] = [[null, tl(lang, '平常', 'ふつう', 'Calm')], ['joy', tl(lang, '開心', 'うれしい', 'Happy')], ['mad', tl(lang, '生氣', '怒り', 'Cross')], ['sad', tl(lang, '難過', 'かなしい', 'Sad')]]
-  const faces: [CrewFace, string][] = [['idle', tl(lang, '表情：平常', '表情：ふつう', 'Face: calm')], ['happy', tl(lang, '開心', 'うれしい', 'Happy')],
+  const faces: [CrewFace, string][] = [['idle', tl(lang, '平常', 'ふつう', 'Calm')], ['happy', tl(lang, '開心', 'うれしい', 'Happy')],
     ['focused', tl(lang, '認真', '真剣', 'Focused')], ['panic', tl(lang, '慌張', 'あわてる', 'Panic')], ['proud', tl(lang, '得意', '得意げ', 'Proud')],
     ['drink', tl(lang, '暢飲', 'ごくごく', 'Gulp')], ['talk', tl(lang, '說話', '話す', 'Talk')],
     // (item 368's moods, and a glance and a wide-open word to check their frames by)
     ['tired', tl(lang, '疲累', 'ぐったり', 'Tired')], ['shy', tl(lang, '害羞', '照れる', 'Shy')], ['mad', tl(lang, '生氣', '怒る', 'Cross')],
     ['surprised', tl(lang, '驚訝', 'びっくり', 'Surprised')], ['lookR', tl(lang, '看旁邊', 'よそ見', 'Glance')], ['talkWide', tl(lang, '張大嘴', '大口', 'Wide open')]]
+  // (the pictures wanted: the cast in sight in the list first, one a figure and soon done, then this one's expressions)
+  const sittings = [
+    ...want.map((k): Sitting => { const x = ENTRIES.find((q) => q.key === k)!; return { id: castKey(k), e: x, gid: x.kind ? IDS.get(x.kind)?.[0] ?? 1 : 0, shots: [{ key: castKey(k), near: false }] } }),
+    { id: `faces:${fit}`, e, gid, shots: e.group === 'guest' ? moods.map(([m]) => ({ key: faceKeyOf(fit, m ?? 'calm'), mood: m, near: true })) : faces.map(([f]) => ({ key: faceKeyOf(fit, f), face: f, near: true })) },
+  ]
   const minLabel = tl(lang, '縮到左下角', '左下にしまう', 'Minimise to the bottom left')
   const closeLabel = tl(lang, '關閉（離開開發者模式）', '閉じる（開発者モード終了）', 'Close (leave developer mode)')
+  const looks: [Look, string][] = [['as', tl(lang, '原材質', '元の材質', 'As made')], ['clay', tl(lang, '白模', '白モデル', 'Clay')], ['normal', tl(lang, '法線色', '法線色', 'Normals')]]
+  const lines = tl(lang, '法線方向', '法線の向き', 'Normal lines')
+  const nowFace = e.group === 'guest' ? moods.find(([m]) => m === mood)![1] : faces.find(([f]) => f === face)![1]
+  const nowLook = looks.find(([k]) => k === look)![1] + (normals ? tl(lang, '，', '、', ', ') + lines : '')
+  const cast = (label: string, list: Entry[]) => (
+    <>
+      <h4>{label}</h4>
+      {list.map((x) => <CastTile key={x.key} id={x.key} label={tl(lang, x.zh, x.ja, x.en)} on={x.key === e.key} pick={choose} seen={seen} />)}
+    </>
+  )
   return createPortal(
-    <div className={`char-dock${tucked ? ' is-tucked' : ''}`} style={height ? { height } : undefined}>
-    <section className={`char-view${open ? '' : ' is-folded'}`} aria-label={tl(lang, '角色模型', 'キャラクター', 'Characters')} inert={tucked}>
+    <div className={`char-dock${tucked ? ' is-tucked' : ''}`} style={{ height: height || USUAL_H }}>
+    <section className="char-view" aria-label={tl(lang, '角色模型', 'キャラクター', 'Characters')} inert={tucked}>
       <header className="char-view-head">
         <b>{tl(lang, '角色模型', 'キャラクター', 'Characters')}</b>
-        <span>{name}{e.kind ? ` #${gid}` : ''}</span>
         <button type="button" className="char-view-fold" onClick={() => setCharHidden(true)} title={minLabel} aria-label={minLabel}><Glyph id="minus" /></button>
         {/* (× leaves developer mode, as the dev panel's does (the owner's): both panels, the handles and the boxes gone) */}
         <button type="button" className="char-view-fold char-view-x" onClick={() => toggleEdit()} title={closeLabel} aria-label={closeLabel}><Glyph id="close" /></button>
       </header>
-      {open && (<>
-        <div className="char-view-stage">
-          <Canvas dpr={[1, 1.5]} camera={{ fov: 28, position: [0, 1.25, 5.2] }} gl={{ antialias: true, alpha: true }} frameloop={tucked || warmed !== fit ? 'never' : 'always'}
-            // (lit by its own lights: the shop's indoor boxes (item 721, the sun's taken off inside them) off while it draws, its figures stood
-            // at the world's middle, in the shop's)
-            onCreated={({ scene }) => { scene.onBeforeRender = () => indoorSunPaused(true); scene.onAfterRender = () => indoorSunPaused(false) }}>
-            <Lights />
-            <Stand />
-            <Suspense fallback={null}>
-              {/* (item 1536: the figure and its warming each made anew for the figure picked, each with a key of its own: both were `fit`, two
-                  children of one key, and as the next figure was picked React took out only the old warming (it keeps the old children by key,
-                  one to a key): the old figure was left in the scene, drawn, its frames and effects still running, and every figure picked
-                  stood on the stand one inside another) */}
-              <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin} look={look} normals={normals}>
-                {e.group === 'boss' && <BossModel face={face} waistFan />}
-                {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={walk} face={face} />}
-                {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk} mood={mood} ground />}
-              </Fitted>
-              {/* (item 1512: after the figure, its programs and pictures made ready before it's drawn) */}
-              <WarmFirst key={`warm:${fit}`} fit={fit} warmed={setWarmed} />
-            </Suspense>
-            <OrbitControls makeDefault target={[0, 0.9, 0]} enablePan={false} minDistance={2} maxDistance={9} />
-            {/* (the wireframe (4) here too, its hidden lines hidden) */}
-            <WireView />
-            <ShadeView />
-          </Canvas>
-          {([-1, 1] as const).map((d) => (
-            <button key={d} type="button" className={`char-view-arrow ${d < 0 ? 'is-prev' : 'is-next'}`} onClick={() => step(d)}
-              aria-label={d < 0 ? tl(lang, '上一個', '前へ', 'Previous') : tl(lang, '下一個', '次へ', 'Next')}>
-              <svg viewBox="0 0 16 28" aria-hidden="true"><path d={d < 0 ? 'M11 4 3 14l8 10' : 'M5 4l8 10-8 10'} /></svg>
-            </button>
-          ))}
-        </div>
-        <div className="char-view-info">
-          {tl(lang, `三角面 ${stats.tris.toLocaleString()}（描線 ${stats.ink.toLocaleString()}）・繪製 ${stats.draws} 次`, `三角形 ${stats.tris.toLocaleString()}（線 ${stats.ink.toLocaleString()}）・描画 ${stats.draws} 回`, `${stats.tris.toLocaleString()} tris (ink ${stats.ink.toLocaleString()}) · ${stats.draws} draws`)}
-        </div>
-        <div className="char-view-tools">
-          {/* (item 1799: the figure saved as a 3D model, posed as it is now, in its own materials: the look put back to them first) */}
-          <button type="button" title={tl(lang, '把這個角色現在的姿勢存成 .glb，Blender 等 3D 軟體都能開', '今のポーズのまま .glb に保存します（Blender などで開けます）', 'Save this character, posed as it is now, as a .glb for Blender and other 3D programs')}
-            onClick={() => { setLook('as'); window.setTimeout(() => { void exportFigure(`${name}${e.kind ? ` ${gid}` : ''}`) }, look === 'as' ? 0 : 120) }}>{tl(lang, '匯出 3D', '3D 書き出し', 'Export 3D')}</button>
-          <button type="button" className={spin ? 'is-on' : ''} onClick={() => setSpin((v) => !v)}>{tl(lang, '旋轉', '回転', 'Spin')}</button>
-          {e.group !== 'boss' && <button type="button" className={walk ? 'is-on' : ''} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
-          {e.group === 'guest' && <button type="button" onClick={() => setPick((p) => ({ ...p, n: p.n + 1 }))}>{tl(lang, '換一位', '別の人', 'Another')}</button>}
-          {/* (looking it over: clay, normals' colours, the normals drawn) */}
-          {([['as', tl(lang, '原材質', '元の材質', 'As made')], ['clay', tl(lang, '白模', '白モデル', 'Clay')], ['normal', tl(lang, '法線色', '法線色', 'Normals')]] as [Look, string][]).map(([k, label]) => (
-            <button key={k} type="button" className={look === k ? 'is-on' : ''} onClick={() => setLook(k)}>{label}</button>
-          ))}
-          <button type="button" className={normals ? 'is-on' : ''} onClick={() => setNormals((v) => !v)}>{tl(lang, '法線方向', '法線の向き', 'Normal lines')}</button>
-          {e.group !== 'guest' && faces.map(([f, label]) => (
-            <button key={f} type="button" className={face === f ? 'is-on' : ''} onClick={() => setFace(f)}>{label}</button>
-          ))}
-          {e.group === 'guest' && moods.map(([m, label]) => (
-            <button key={label} type="button" className={mood === m ? 'is-on' : ''} onClick={() => setMood(m)}>{label}</button>
-          ))}
-        </div>
-        <div className="char-view-list">
-          {(['boss', 'staff', 'guest'] as const).map((g) => (
-            <div key={g} className="char-view-group">
-              <h4>{group(g)}</h4>
-              {ENTRIES.filter((x) => x.group === g).map((x) => (
-                <button key={x.key} type="button" className={x.key === e.key ? 'is-on' : ''} onClick={() => setPick({ key: x.key, n: 0 })}>{tl(lang, x.zh, x.ja, x.en)}</button>
+      <div className="char-view-body">
+        <nav className="char-cast" aria-label={tl(lang, '選角色', 'キャラクターを選ぶ', 'Pick a character')}>
+          {cast(tl(lang, '店裡', 'お店', 'Shop'), ENTRIES.filter((x) => x.group !== 'guest'))}
+          {cast(tl(lang, '客人', 'お客', 'Guests'), ENTRIES.filter((x) => x.group === 'guest'))}
+        </nav>
+        <div className="char-view-main">
+          <div className="char-view-stage">
+            <Canvas dpr={[1, 1.5]} camera={{ fov: 28, position: [0, 1.25, 5.2] }} gl={{ antialias: true, alpha: true }} frameloop={tucked || warmed !== fit ? 'never' : 'always'}
+              // (lit by its own lights: the shop's indoor boxes (item 721, the sun's taken off inside them) off while it draws, its figures stood
+              // at the world's middle, in the shop's)
+              onCreated={({ scene }) => { scene.onBeforeRender = () => indoorSunPaused(true); scene.onAfterRender = () => indoorSunPaused(false) }}>
+              <Lights />
+              <Stand />
+              {/* (item 1828: before the figure, which reads what this comes to) */}
+              <MotionClock />
+              <Suspense fallback={null}>
+                {/* (item 1536: the figure and its warming each made anew for the figure picked, each with a key of its own: both were `fit`, two
+                    children of one key, and as the next figure was picked React took out only the old warming (it keeps the old children by key,
+                    one to a key): the old figure was left in the scene, drawn, its frames and effects still running, and every figure picked
+                    stood on the stand one inside another) */}
+                <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin && !editing} look={look} normals={normals} home={home} holds={editing}>
+                  {e.group === 'boss' && <BossModel face={face} waistFan acting={playedActing} />}
+                  {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={walk && !editing} face={face} acting={editing ? playedActing : undefined} />}
+                  {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk && !editing} mood={mood} ground acting={editing ? playedMix : undefined} />}
+                </Fitted>
+                {/* (item 1512: after the figure, its programs and pictures made ready before it's drawn) */}
+                <WarmFirst key={`warm:${fit}`} fit={fit} warmed={setWarmed} />
+              </Suspense>
+              <OrbitControls makeDefault target={[0, 0.9, 0]} enablePan={false} minDistance={2} maxDistance={9} />
+              {/* (item 1826: the cast's portraits, once the figure on the stage is drawn) */}
+              <PortraitStudio sittings={sittings} />
+              {/* (the wireframe (4) here too, its hidden lines hidden) */}
+              <WireView />
+              <ShadeView />
+            </Canvas>
+            {([-1, 1] as const).map((d) => (
+              <button key={d} type="button" className={`char-view-arrow ${d < 0 ? 'is-prev' : 'is-next'}`} onClick={() => step(d)}
+                aria-label={d < 0 ? tl(lang, '上一個', '前へ', 'Previous') : tl(lang, '下一個', '次へ', 'Next')}>
+                <svg viewBox="0 0 16 28" aria-hidden="true"><path d={d < 0 ? 'M11 4 3 14l8 10' : 'M5 4l8 10-8 10'} /></svg>
+              </button>
+            ))}
+            <div className="char-stage-tools">
+              {!editing && <button type="button" className={spin ? 'is-on' : ''} aria-pressed={spin} onClick={() => setSpin((v) => !v)}>{tl(lang, '旋轉', '回転', 'Spin')}</button>}
+              {!editing && e.group !== 'boss' && <button type="button" className={walk ? 'is-on' : ''} aria-pressed={walk} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
+              <button type="button" className="is-end" onClick={() => home.current?.()}>{tl(lang, '回正', '正面', 'Reset')}</button>
+            </div>
+          </div>
+          <div className="char-who">
+            <FitLine className="char-who-name" min={12}>{name}</FitLine>
+            <button type="button" className={`char-btn${editing ? ' is-on' : ''}`} aria-pressed={editing} onClick={() => { setEditing((v) => !v); if (!editing) { setSpin(false); home.current?.() } }}>{tl(lang, '編輯動作', '動きを編集', 'Edit motion')}</button>
+            {e.kind && (
+              <button type="button" className="char-btn" title={tl(lang, `編號 ${gid}`, `番号 ${gid}`, `No. ${gid}`)} onClick={() => setPick((p) => ({ ...p, n: p.n + 1 }))}>
+                {tl(lang, '換一位', '別の人', 'Another')}<i>{(pick.n % ids.length) + 1}/{ids.length}</i>
+              </button>
+            )}
+          </div>
+          <dl className="char-cost">
+            <div><dt>{tl(lang, '三角面', '三角形', 'Triangles')}</dt><dd>{stats.tris.toLocaleString()}</dd></div>
+            <div><dt>{tl(lang, '描線', '輪郭線', 'Outline')}</dt><dd>{stats.ink.toLocaleString()}</dd></div>
+            <div><dt>{tl(lang, '繪製', '描画', 'Draws')}</dt><dd>{stats.draws}</dd></div>
+          </dl>
+          <section className="char-sec char-sec-face">
+            <h4>{tl(lang, '表情', '表情', 'Expression')}<span>{overFace ?? nowFace}</span></h4>
+            <div className={`char-faces${e.group === 'guest' ? ' is-few' : ''}`}>
+              {e.group !== 'guest' && faces.map(([f, label]) => (
+                <FaceTile key={f} id={faceKeyOf(fit, f)} label={label} on={face === f} press={() => setFace(f)} over={setOverFace} />
+              ))}
+              {e.group === 'guest' && moods.map(([m, label]) => (
+                <FaceTile key={label} id={faceKeyOf(fit, m ?? 'calm')} label={label} on={mood === m} press={() => setMood(m)} over={setOverFace} />
               ))}
             </div>
-          ))}
+          </section>
+          {/* (looking it over: as it's made, clay, its normals' colours; its normals drawn over any of them) */}
+          <section className="char-sec">
+            <h4>{tl(lang, '檢視', '表示', 'View')}<span>{overLook ?? nowLook}</span></h4>
+            <div className="char-looks">
+              {looks.map(([k, label]) => (
+                <button key={k} type="button" className={`char-ball is-${k}${look === k ? ' is-on' : ''}`} aria-pressed={look === k} aria-label={label} title={label} onClick={() => setLook(k)}
+                  onPointerEnter={() => setOverLook(label)} onPointerLeave={() => setOverLook(null)} onFocus={() => setOverLook(label)} onBlur={() => setOverLook(null)}><i /></button>
+              ))}
+              <button type="button" className={`char-ball is-lines${normals ? ' is-on' : ''}`} aria-pressed={normals} aria-label={lines} title={lines} onClick={() => setNormals((v) => !v)}
+                onPointerEnter={() => setOverLook(lines)} onPointerLeave={() => setOverLook(null)} onFocus={() => setOverLook(lines)} onBlur={() => setOverLook(null)}>
+                <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="6.5" /><path d="M14 5.5V1.5M14 26.5v-4M5.5 14h-4M26.5 14h-4M8 8 5.2 5.2M22.8 22.8 20 20M20 8l2.8-2.8M5.2 22.8 8 20" /></svg>
+              </button>
+              {/* (item 1799: the figure saved as a 3D model, posed as it is now, in its own materials: the look put back to them first) */}
+              <button type="button" className="char-btn char-export" title={tl(lang, '把這個角色現在的姿勢存成 .glb，Blender 等 3D 軟體都能開', '今のポーズのまま .glb に保存します（Blender などで開けます）', 'Save this character, posed as it is now, as a .glb for Blender and other 3D programs')}
+                onClick={() => { setLook('as'); window.setTimeout(() => { void exportFigure(`${name}${e.kind ? ` ${gid}` : ''}`) }, look === 'as' ? 0 : 120) }}><Glyph id="box" size={14} />{tl(lang, '匯出 3D', '3D 書き出し', 'Export 3D')}</button>
+            </div>
+          </section>
         </div>
-      </>)}
+      </div>
     </section>
     <div className="char-view-grip" onPointerDown={dragH} title={tl(lang, '拖曳調整高度', 'ドラッグで高さを変える', 'Drag to resize')} />
+    {editing && !tucked && <MotionEditor key={e.kind ? 'guest' : 'crew'} lang={lang} rig={e.kind ? GUEST_RIG : CREW_RIG} close={() => setEditing(false)} />}
     </div>,
     document.body,
   )

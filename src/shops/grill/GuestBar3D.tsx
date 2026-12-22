@@ -26,7 +26,7 @@ import { NO_CUPS, WATER_DRY } from '@/data/waterLines'
 import { WATER_JUG, setJug } from './decor/waterJugState'
 import { PAPER_CUPS, setPaperCups } from './decor/paperCupState'
 import { tapDrySound, tapPourSound } from './sounds/waterJugSound'
-import { HeldCup } from './decor/cupTube'
+import { HELD_CUP_R, HeldCup } from './decor/cupTube'
 import { WATER_SERVE, useServed } from './decor/waterServeState'
 import { SIP_IN, SIP_OUT, benchSip, serveFull } from '@/game/service/waterServe'
 import { cupPullSound } from './sounds/paperCupSound'
@@ -52,7 +52,7 @@ import { unit2 } from '@/game/staff/commute'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
-import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST } from '@/scene/people/FolkFigure'
+import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST, GRIP_SIDE } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { abandoned, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
@@ -148,7 +148,7 @@ import { PULP_PACK } from './bar'
 import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
 import { CARRIER, hasCarrier, invoiceTimes, payK, paySpan, payU, RUNG_K, rungLines, TORN_K, totalAt } from '@/game/money/invoice'
 import { CHAIR_ON, CHAIR_SIDE, chairHop, chairOffYaw, chairOn, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
-import { BAG_GRIP, BAG_S, TAKE_AT, TAKE_S, alongWay, bagFrom, bagPose, bagReady, bagStep, carriedAt, ease as eased, newBagClock, newBagPose, reaches, takeWay, type BagClock, type BagFrom, type Giver, type Pt } from '@/game/guests/bagGive'
+import { BAG_GRIP, BAG_S, STAND_PUT_S, TAKE_AT, TAKE_S, alongWay, standPutK, standPutLift, bagFrom, bagPose, bagReady, bagStep, carriedAt, ease as eased, newBagClock, newBagPose, reaches, takeWay, type BagClock, type BagFrom, type Giver, type Pt } from '@/game/guests/bagGive'
 import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/grill/till/bagOver'
 import { COUNTER_WHO, managerSat, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
 import { PHONE, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
@@ -8991,12 +8991,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // were going, and opened only as they set off again, their front in its leaves before it was open), till they're out past it)
             const stopAt = Math.max(0, len - doorLead.len - DOOR_PULL_BACK)
             // (item 1764's review: and as the customers (eaveHoldS), raining as they come out to the stop under the eave with nothing over them,
-            // stood there while a folding one's out of their bag and up (what they carry over to the other hand first), then on; whether, and
+            // stood there while a folding one's out of their bag and up (what they carry over to the other hand first: `thankS`, none of theirs in hand if they gave up waiting), then on; whether, and
             // how long, settled as they come to it)
             const toEave = doorLead.len ? withPause(raw, stopAt, DOOR_SLIDE_S * sp) : raw, eaveAt = len - doorLead.waitD
             if (doorLead.len && v.eaveS === undefined && toEave >= eaveAt - 0.005) {
-              v.eaveS = wetNow(RAIN_NOW.k) && v.fold === undefined && !(v.gear && v.gear.coat >= 0 && v.gear.worn) ? eaveHoldS(false, false, true, true) : 0
-              if (v.eaveS > 0) { v.gear ??= bareGear(); v.fold = foldFrom(true) + Math.max(0, (toEave - eaveAt) / sp); v.foldC = foldOf(v.id); v.foldSaid = 0 }
+              v.eaveS = wetNow(RAIN_NOW.k) && v.fold === undefined && !(v.gear && v.gear.coat >= 0 && v.gear.worn) ? eaveHoldS(false, false, true, v.thankS > 0) : 0
+              if (v.eaveS > 0) { v.gear ??= bareGear(); v.fold = foldFrom(v.thankS > 0) + Math.max(0, (toEave - eaveAt) / sp); v.foldC = foldOf(v.id); v.foldSaid = 0 }
             }
             const d = Math.min(len, doorLead.len ? withPause(toEave, eaveAt, (v.eaveS ?? 0) * sp) : raw)
             // (item 1462: whoever's on their way in through it let by first, stood there)
@@ -9043,7 +9043,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // Under the eave they're dry, and a raincoat on is enough)
         if ((v.phase === 'in' || (v.phase === 'out' && v.t >= v.thankS)) && doorLead.len && v.fold === undefined) {
           const c = rainCatch(doorZ(v.pos), RAIN_NOW.k, !!v.gear && v.gear.coat >= 0 && v.gear.worn, v.fade > UMB_SEEN)
-          if (c) { v.gear ??= bareGear(); v.fold = c === 'stop' ? foldFrom(v.phase === 'out') : catchHoldS(false); v.foldC = foldOf(v.id); v.foldSaid = c === 'open' ? 1 : 0; v.late = c === 'stop' }
+          if (c) { v.gear ??= bareGear(); v.fold = c === 'stop' ? foldFrom(v.phase === 'out' && v.thankS > 0) : catchHoldS(false); v.foldC = foldOf(v.id); v.foldSaid = c === 'open' ? 1 : 0; v.late = c === 'stop' }
         }
       }
       // (the stand: with someone at the counter, the first bag on it whose customer's waiting turned round for, taken up and brought round, and (its
@@ -9317,6 +9317,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const e = v.reach * v.reach * (3 - 2 * v.reach)
             b.position.lerp(HB_AT, e)
             b.quaternion.slerp(HB_Q, e)
+          }
+          // (item 1780's close-up, 12-22: set down on the stand, from their hands into the place it'll take there (the first of STAND_FILL free,
+          // as the stand's own bags take theirs), up a little over its edge and down: it was held in front of them all the while and was then
+          // on the stand 56 cm off at a jump, every takeaway)
+          b.scale.setScalar(1)
+          const slot = w.phase === 'standPut' && b.parent ? standBags.current[freeStandSlot(bagSlots.current)] : null
+          if (slot) {
+            const k = standPutK(w.t)
+            b.parent!.updateWorldMatrix(true, false)
+            slot.updateWorldMatrix(true, false)
+            b.parent!.worldToLocal(slot.getWorldPosition(SP_AT))
+            slot.getWorldQuaternion(SP_Q).premultiply(b.parent!.getWorldQuaternion(SP_Q0).invert())
+            slot.getWorldScale(SP_S).divide(b.parent!.getWorldScale(SP_S0))
+            b.position.lerp(SP_AT, k)
+            b.position.y += standPutLift(w.t)
+            b.quaternion.slerp(SP_Q, k)
+            b.scale.lerp(SP_S, k)
           }
         }
       })
@@ -11463,7 +11480,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else if (w.phase === 'toStand') walk(() => { w.phase = 'standPut'; face(standSpots().at) })
       // (there by the stand (item 722): waiting, turned the way their place faces, out to the room and the door)
       else if (w.phase === 'toWait') walk(() => { w.phase = 'idle'; w.waitAt = w.pos.clone(); w.yaw = home.yaw; w.seat = -1 })
-      else if (w.phase === 'standPut' && w.t > 0.45) {
+      else if (w.phase === 'standPut' && w.t > STAND_PUT_S) {
         // (set down on it for the cashier; back the way they came)
         if (w.box !== undefined) TAKEOUT_STAND.bags.push(w.box)
         boxClaimed.current.delete(w.box ?? -1)
@@ -14859,6 +14876,7 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
     held: <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(id).size)}><group position-y={-0.022}><HeldCup full={() => serveFull(served.t)} /></group></group>,
     heldShown: () => { const k = benchSip(served.t); return k >= SIP_IN && k < SIP_OUT },
     sip: () => benchSip(served.t), drinkAt: () => served.hand, cup: true, heldAt: FOLK_HAND_REST.L,
+    heldBy: GRIP_SIDE + HELD_CUP_R / (STAFF_SCALE * folkSpec(id).size),
   }, [served, id])
   return (
     <group name={`bench-sitter-${id}`} ref={ref}>
@@ -14937,6 +14955,17 @@ const HAND_OFF_S = 0.3
 /** (item 1409) the bag on its way over the counter, this frame (game/guests/bagGive); and the order the stand's places are taken in, the one furthest from the
  * chair's back first */
 const BAG_POSE = newBagPose(), STAND_FILL = [2, 1, 0]
+/** (item 1780's close-up) the place on the takeaway stand a bag set down now takes: the first of STAND_FILL none has, as the stand's bags are
+ * given theirs (no array made: each frame of a setting down) */
+function freeStandSlot(places: ReadonlyMap<number, number>) {
+  for (const k of STAND_FILL) {
+    let taken = false
+    for (const at of places.values()) if (at === k) { taken = true; break }
+    if (!taken) return k
+  }
+  return 0
+}
+const SP_AT = new THREE.Vector3(), SP_Q = new THREE.Quaternion(), SP_Q0 = new THREE.Quaternion(), SP_S = new THREE.Vector3(), SP_S0 = new THREE.Vector3()
 /** (item 1409) a customer's own measure in the bar's units; their hand on its way to their side with their bag, this frame */
 const folkSize = (id: number) => FOLK_FIT * folkSpec(id).size * PEOPLE_SCALE, BAG_HOME: [number, number, number] = [0, 0, 0]
 /** (item 1133) a body's width for the staff (the bar's frame): one stood within it of where a server's way ends has the place */

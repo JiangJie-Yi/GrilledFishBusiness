@@ -7,6 +7,9 @@
 // anyone's). Riders (on the clock), those who've given up waiting and those hurried out at closing don't. Pure rules: the takeaways'
 // walk over and back, the glances and the thought bubbles are shops/grill/guestbar/menuRead's; the first dish's pull is Roasting's.
 
+import { rainWord } from '@/game/world/weather'
+import { wetNow } from './eaveRain'
+
 /** where an order's got to, for how long its customer has to wait at the least: still on the fire; packed (carried out of the kitchen to
  * the stand); its customer up at the till (called up to it, handed it, paying, thanking); on their way out past the corner by it */
 export type OrderStage = 'cooking' | 'packed' | 'up' | 'out'
@@ -53,6 +56,9 @@ export const BOARD_READS_MOST = 2, BOARD_AGAIN_S = 15
 /** the most stood reading it at once: two side by side, each their own place before it; in the rain one (two umbrellas open side by side
  * would be in each other) */
 export const BOARD_MOST = 2, BOARD_MOST_RAIN = 1
+/** (item 1821) how many, it raining this hard (0..1): one as soon as umbrellas are up (two of them from 15 % on, before: under that, two open
+ * ones in each other), none stood out in a downpour to read (a glance over at it from the door) */
+export const boardMost = (rain: number) => (!wetNow(rain) ? BOARD_MOST : rainWord(rain) === 'pour' ? 0 : BOARD_MOST_RAIN)
 
 export type BoardAsk = {
   /** the least time till their turn (s): turnLeast */
