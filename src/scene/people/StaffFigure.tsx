@@ -1323,6 +1323,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       ACT_ROOM.head = bent ? 0.5 : 1
       ACT_ROOM.dip = held || load || !!job?.handsAt ? HELD_DIP : 1
       ACT_ROOM.near = job?.counter && job.beside ? BESIDE : 1
+      // (walking, their arms up rather than out: the aisle's narrow, those sat along it right by them)
+      ACT_ROOM.wide = walk > 0.3 ? 0 : 1
       ACT_ROOM.body = bent || mid || !!job0?.onStair ? 0 : load || atIt || satK > 0 || job?.tight ? 0.35 : walk > 0.3 ? 0.7 : 1
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || (job?.squeeze ?? 0) > 0.1 ? 0 : ACT_ROOM.body
       ACT_ROOM.spin = ACT_ROOM.body === 1 ? TO_SIGHT.stand : 0

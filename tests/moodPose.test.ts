@@ -6,13 +6,13 @@ import { act, BESIDE, HELD_DIP, newActor, newRoom, type Room } from '@/scene/peo
 
 /** one gone through from its start to its end, a frame at a time: the furthest each way of whatever's asked */
 function through(m: ActMood, room: Room) {
-  const a = newActor(3), far = { down: 0, back: 0, ahead: 0, behind: 0, side: 0, hand: 0, up: 0 }
+  const a = newActor(3), far = { down: 0, back: 0, ahead: 0, behind: 0, side: 0, hand: 0, out: 0, up: 0 }
   for (let t = 0; t < 6; t += 1 / 60) {
     act(a, 'one', t < 0.5 ? m : null, room, 100 + t, 1 / 60, 1, 0)
     if (!a.on) continue
     const p = a.p
     far.down = Math.max(far.down, p.nod); far.back = Math.max(far.back, -p.nod); far.ahead = Math.max(far.ahead, p.lean); far.behind = Math.max(far.behind, -p.lean)
-    far.side = Math.max(far.side, Math.abs(p.tip), Math.abs(p.sway)); far.hand = Math.max(far.hand, Math.abs(p.ry), Math.abs(p.ly)); far.up = Math.max(far.up, p.up)
+    far.side = Math.max(far.side, Math.abs(p.tip), Math.abs(p.sway)); far.hand = Math.max(far.hand, Math.abs(p.ry), Math.abs(p.ly)); far.up = Math.max(far.up, p.up); far.out = Math.max(far.out, Math.abs(p.rx), Math.abs(p.lx))
   }
   return far
 }
@@ -35,6 +35,14 @@ describe('acted out as far as there\'s room for it (item 1827)', () => {
       expect(by.behind).toBeLessThanOrEqual(all.behind * BESIDE + 1e-6)
       expect(by.side).toBeLessThanOrEqual(all.side * BESIDE + 1e-6)
       expect(by.down).toBeCloseTo(all.down, 5)
+    }
+  })
+  it('walking down the narrow aisle: the arms up as far as ever, not a bit out to the sides', () => {
+    for (const m of ACT_MOODS) {
+      const all = through(m, roomy()), by = through(m, { ...roomy(), wide: 0 })
+      expect(all.out).toBeGreaterThan(0.02)
+      expect(by.out).toBe(0)
+      expect(by.hand).toBeCloseTo(all.hand, 5)
     }
   })
   it('no room for the hands or a hop: neither moved, the head acting all the same', () => {

@@ -425,8 +425,9 @@ const ACT_ROOM = newRoom(), ON_STAGE = new Set<number>()
 const JOLT_NEWS = 600, FED_NEWS = 1200, PEST_NEWS = 2500, MOOD_NEWS = 3500
 /** their height, their own measure (the hops are shares of it), and the foot and the top of their head */
 const FOLK_TALL = 1, HEAD_SPAN = [0.53, 1.07] as const
-/** how far out to their sides their arms go sat at the bar and on the bench, the next one close by (1: as far as anyone's) */
-const WIDE_BAR = 0.45, WIDE_BENCH = 0
+/** how far out to their sides their arms go sat at the bar and on the bench, the next one close by, and walking (up, not out: the aisle's narrow,
+ * they went into the backs of those sat along it and a doorway's side) (1: as far as anyone's) */
+const WIDE_BAR = 0.45, WIDE_BENCH = 0, WIDE_WALK = 0
 export const SEAT = 0.178
 /** (item 1332) the bar's top in the customers' frame (shops/grill/bar's GRILL_BAR_TOP 0.47, in the bar's units; the customers' frame is
  * theirs over guestbar's PEOPLE_SCALE 1.3, the stools' floor its floor): what's held up to read kept over it, however small they are (in a
@@ -2066,7 +2067,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       ACT_ROOM.spin = busyNow ? 0 : at ? TO_SIGHT.seat : settled ? TO_SIGHT.stand : 0
       ACT_ROOM.l = fr.right && hold.beat === 'rest' && mx.right.keep > 0.9 ? 1 : 0
       ACT_ROOM.r = fr.left && hold.beat === 'rest' && mx.left.keep > 0.9 ? 1 : 0
-      ACT_ROOM.wide = !at ? 1 : seat === SEAT ? WIDE_BAR : WIDE_BENCH
+      ACT_ROOM.wide = ground ? 1 : walking ? (settled ? WIDE_BAR : WIDE_WALK) : seat === SEAT ? WIDE_BAR : WIDE_BENCH
       // (on the bench their heads all but touch and the wall's right behind them: neither over to a side nor back)
       ACT_ROOM.near = at && seat !== SEAT ? 0 : 1
     }

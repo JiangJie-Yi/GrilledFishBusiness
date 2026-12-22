@@ -5736,6 +5736,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       ACT_ROOM.dip = act === 'phone' || act === 'book' ? HELD_DIP : 1
       // (on the waiting bench the wall's right behind him, as those waiting)
       ACT_ROOM.near = BOSS_BENCH.k >= 0 ? 0 : sat ? BESIDE : 1
+      ACT_ROOM.wide = moving ? 0 : 1
       ACT_ROOM.body = bedOn || act === 'stretch' || act === 'cord' ? 0 : work || sat ? 0.35 : moving ? 0.7 : easy ? 0.8 : 1
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || loose < 0.9 ? 0 : ACT_ROOM.body
       ACT_ROOM.r = ACT_ROOM.l = handsFree.current && !sat && loose > 0.9 ? 1 : 0
