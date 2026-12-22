@@ -65,11 +65,19 @@ feature('各有一張圖的靜物合在一起畫', () => {
     })
     then('送給顯示卡的是原來的圖，不是複製品', (w) => { drawn(w.mesh); expect(w.sent.jgsPics.value.slice(0, 3)).toEqual([w.sign.map, w.boards[0].map, WHITE_MAP]); expect(w.sent.jgsPics.value.length).toBe(POOL) })
     when('招牌熄燈、換一張圖、圖往右移', (w) => { w.sign.emissiveIntensity = 0; w.sign.map = picture('新的'); w.sign.map.offset.x = 0.25; drawn(w.mesh) })
-    then('下一格就照新的畫', (w) => {
-      expect((w.sent.jgsGlow.value[0] as THREE.Vector4).x).toBe(0)
+    then('下一格就是新的圖，最多三格就全照新的畫', (w) => {
       expect(w.sent.jgsPics.value[0]).toBe(w.sign.map)
+      drawn(w.mesh); drawn(w.mesh)
+      expect((w.sent.jgsGlow.value[0] as THREE.Vector4).x).toBe(0)
       expect((w.sent.jgsUv.value[0] as THREE.Matrix3).elements[6]).toBe(0.25)
       expect(strayed(w.sign, w.mesh, 0)).toBe(false)
+    })
+    and('正在變的每一格都跟上：圖一格一格往右移、燈一格一格亮起來', (w) => {
+      for (let i = 1; i <= 7; i++) {
+        w.sign.map.offset.x = 0.25 + i / 100; w.sign.emissiveIntensity = i / 10; drawn(w.mesh)
+        expect((w.sent.jgsUv.value[0] as THREE.Matrix3).elements[6]).toBeCloseTo(0.25 + i / 100)
+        expect((w.sent.jgsGlow.value[0] as THREE.Vector4).x).toBeCloseTo(i / 10)
+      }
     })
     when('招牌變半透明', (w) => { w.sign.transparent = true })
     then('池裡畫不了，要拿出來自己畫', (w) => { expect(strayed(w.sign, w.mesh, 0)).toBe(true) })

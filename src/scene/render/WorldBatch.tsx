@@ -497,8 +497,10 @@ export const WorldBatch = memo(function WorldBatch() {
     const b = built.current
     if (b) {
       // ---- what's merged, watched: anything changed taken out on the spot
+      // (item 1833: half of it each frame, turn about: some three thousand pieces looked at were 0.65 ms of every frame, 1.6 on a weak laptop. One
+      // that's begun to move leaves the merge a frame later, and its place in it holds still that long)
       const f = frame.current
-      for (let i = 0; i < b.watch.length; i++) {
+      for (let i = f % 2; i < b.watch.length; i += 2) {
         const w = b.watch[i], m = w.m
         const st = w.st ?? (w.st = mergeState(m))
         if (!st?.hidden || st.lifted) continue

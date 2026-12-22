@@ -79,42 +79,58 @@ export type Slot = {
 }
 type Pool = { mat: Any; slots: Slot[]; pics: THREE.Texture[]; uv: THREE.Matrix3[]; tint: THREE.Color[]; glow: THREE.Vector4[]; finish: THREE.Vector2[]
   /** each place's picture as it was last laid, and how */
-  laidBy: (THREE.Texture | null)[]; laid: Float64Array }
+  laidBy: (THREE.Texture | null)[]; laid: Float64Array
+  /** which frame it's in its turn (follow), and for how many more each place is brought up every one: its look seen changing */
+  turn: number; busy: Uint8Array }
 // (kept through a hot update of this file, as the merge's own are)
 const POOLS = keep(import.meta.hot, 'POOLS', new WeakMap<THREE.Object3D, Pool>())
 const fill = <T>(make: () => T) => Array.from({ length: POOL }, make)
+/** how many pools have been made: each begins its turns (follow) a frame after the one before it, so they aren't all due in one */
+let made = 0
 const emptyPool = (mat: Any, slots: Slot[]): Pool => ({ mat, slots, pics: fill(() => WHITE_MAP as THREE.Texture), uv: fill(() => new THREE.Matrix3()), tint: fill(() => new THREE.Color(1, 1, 1)),
-  glow: fill(() => new THREE.Vector4()), finish: fill(() => new THREE.Vector2(1, 0)), laidBy: fill(() => null), laid: new Float64Array(7 * POOL) })
+  glow: fill(() => new THREE.Vector4()), finish: fill(() => new THREE.Vector2(1, 0)), laidBy: fill(() => null), laid: new Float64Array(7 * POOL), turn: made++, busy: new Uint8Array(POOL) })
 
 /** a place's picture laid as its own offset, repeat and turn have it (worked out again only as they change) */
-function lay(p: Pool, i: number, t: THREE.Texture) {
-  if (!t.matrixAutoUpdate) { p.uv[i].copy(t.matrix); p.laidBy[i] = null; return }
+function lay(p: Pool, i: number, t: THREE.Texture): boolean {
+  if (!t.matrixAutoUpdate) { const was = p.laidBy[i] === null && p.uv[i].equals(t.matrix); p.uv[i].copy(t.matrix); p.laidBy[i] = null; return !was }
   const a = p.laid, o = 7 * i
   if (p.laidBy[i] === t && a[o] === t.offset.x && a[o + 1] === t.offset.y && a[o + 2] === t.repeat.x && a[o + 3] === t.repeat.y && a[o + 4] === t.rotation
-    && a[o + 5] === t.center.x && a[o + 6] === t.center.y) return
+    && a[o + 5] === t.center.x && a[o + 6] === t.center.y) return false
   p.laidBy[i] = t
   a[o] = t.offset.x; a[o + 1] = t.offset.y; a[o + 2] = t.repeat.x; a[o + 3] = t.repeat.y; a[o + 4] = t.rotation; a[o + 5] = t.center.x; a[o + 6] = t.center.y
   t.updateMatrix()
   p.uv[i].copy(t.matrix)
+  return true
 }
-/** a place as its material has it now */
-function write(p: Pool, i: number) {
-  const m = p.slots[i].mat as Any, t = (m.map ?? WHITE_MAP) as THREE.Texture
-  p.tint[i].copy(m.color)
-  if (m.emissive) { const k = m.emissiveIntensity; p.glow[i].set(m.emissive.r * k, m.emissive.g * k, m.emissive.b * k, m.emissiveMap === t ? 1 : 0) }
-  if (m.isMeshStandardMaterial) p.finish[i].set(m.roughness, m.metalness)
+/** a place as its material has it now; whether that's other than it was */
+function write(p: Pool, i: number): boolean {
+  const m = p.slots[i].mat as Any, t = (m.map ?? WHITE_MAP) as THREE.Texture, c = p.tint[i]
+  let now = p.pics[i] !== t
+  if (!c.equals(m.color)) { c.copy(m.color); now = true }
+  if (m.emissive) {
+    const k = m.emissiveIntensity, e = m.emissive as THREE.Color, g = p.glow[i], w = m.emissiveMap === t ? 1 : 0
+    if (g.x !== e.r * k || g.y !== e.g * k || g.z !== e.b * k || g.w !== w) { g.set(e.r * k, e.g * k, e.b * k, w); now = true }
+  }
+  if (m.isMeshStandardMaterial) { const f = p.finish[i]; if (f.x !== m.roughness || f.y !== m.metalness) { f.set(m.roughness, m.metalness); now = true } }
   p.pics[i] = t
-  lay(p, i, t)
+  return lay(p, i, t) || now
 }
+/** a place whose look isn't changing brought up only every so many frames (item 1833: some five hundred places every frame were 0.4 ms of it);
+ * one seen to change, every frame for the next so many: a light coming on, a picture running along */
+const EVERY = 3
+const BUSY = 120
 /** each place brought up to its material as it's drawn (a mesh's onBeforeRender); one with none of its pieces drawn just now holds no picture */
 function follow(this: THREE.Object3D) {
   const p = POOLS.get(this)
   if (!p) return
+  const due = p.turn++ % EVERY === 0
   for (let i = 0; i < p.slots.length; i++) {
     const s = p.slots[i]
     if (s.drawn <= 0) p.pics[i] = WHITE_MAP
-    else if (s.live) write(p, i)
-    else p.pics[i] = s.map
+    else if (!s.live) p.pics[i] = s.map
+    else if (due || p.busy[i] > 0) p.busy[i] = write(p, i) ? BUSY : Math.max(0, p.busy[i] - 1)
+    // (its picture put in its place all the same: one let go of isn't drawn, and sent up, again)
+    else p.pics[i] = ((s.mat as Any).map ?? WHITE_MAP) as THREE.Texture
   }
 }
 
