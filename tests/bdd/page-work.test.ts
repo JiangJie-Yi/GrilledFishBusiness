@@ -51,7 +51,8 @@ feature('畫面上的網頁不拖慢遊戲（第 1833 項）', () => {
     })
     and('其他的也只移動、轉、縮放、淡入淡出；會逼整頁重畫的只有少數幾個偶爾才出現的', (w) => {
       const heavy = [...w.endless].filter(([, k]) => k.props.some((p: string) => !FREE.has(p))).map(([name, k]) => [name, k.file])
-      expect(Object.fromEntries(heavy)).toEqual(RARE)
+      // (one of the few taken away since is no fault: only what's come new, or into a sheet that's always up)
+      expect(heavy.filter(([name, file]) => RARE[name] !== file)).toEqual([])
     })
   })
 
