@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import { type Lay, SALT_FULL, SALT_REACH, SALT_TOP, type WayIn } from '@/game/kitchen/coalPile'
+import { GAME_SPEED } from '@/scene/kit/speed'
 import { charcoalMaterial, type BinchotanKit } from './binchotanModel'
 
 /**
  * The fire's charcoal drawn a few at a time: each of the kit's six stick shapes one instanced mesh for every stick of that shape on the fire
  * and one more for their ink, each of its six broken pieces one for the crumbs a burnt stick leaves. A stick's place, turn and size are its
  * instance's matrix, how it's burning its own vec4 (`instGlow`: how far it's caught, how much of its life it's had, its own luck, and how much
- * of it is left as it fades, which the material hashes). Each stick was a mesh and a material of its own and its ink another: a bed of twenty
+ * of it is left as it fades, which the material hashes), and how far off the place in the fire it's burning as is (`instWas`: a stick just raked
+ * in, the look it had where it lay). Each stick was a mesh and a material of its own and its ink another: a bed of twenty
  * sticks, forty draws; now a dozen at most, the crumbs six more.
  *
  * How it burns is worked out bit by bit as it's drawn (BURN, item 1835: 「就像燒烤店裡大廚正在燒烤時會有的樣子」), as a real bed of binchotan does
@@ -15,8 +17,8 @@ import { charcoalMaterial, type BinchotanKit } from './binchotanModel'
 
 /** how a stick (or a crumb) is burning: `lit` how far it's caught (0 black .. 1 through; a crumb 2: red wherever it's fallen), `spent` how much of its life it's had (0 .. 1: its ash
  * thicker as it goes, its fire out at the end), `own` its own luck (0 .. 1: how readily it catches and ashes over, no two alike), `left` how
- * much of it is left as it fades away (1: all of it) */
-export type StickLook = { lit: number; spent: number; own: number; left: number }
+ * much of it is left as it fades away (1: all of it), `at` the place it's burning as: where it lay, coming after it as it's moved */
+export type StickLook = { lit: number; spent: number; own: number; left: number; at?: THREE.Vector3 }
 export const stickLook = (lit = 0, spent = 0): StickLook => ({ lit, spent, own: Math.random(), left: 1 })
 
 /** a stick as the layer draws it: its pose (`g`, which the fire moves), which of the six it is, its size against the model's, how it burns; `inst`,
@@ -26,6 +28,8 @@ export type CoalDrawn = { g: THREE.Object3D; shape: number; wide: number; long: 
 export type CrumbDrawn = { m: THREE.Object3D; shape: number; sy: number; look: StickLook }
 
 const STICKS_CAP = 48, CRUMBS_CAP = 40
+/** how long the fire takes to a stick where it's been moved to (s: two thirds of the way): its black foot raked in stays black, then catches */
+const TAKES_S = 9
 /** the ink round a stick: its sides pushed out (not its ends, so the hollow ends stay open) */
 const INK_OUT = new THREE.Matrix4().makeScale(1.07, 1, 1.07)
 
@@ -87,12 +91,14 @@ float snug = clamp(0.42 - 0.52 * facing.y + 0.30 * dot(facing.xz, toHeart) / max
 // (catching: from the fire's heart outward, its underside before its top, its seams and edges (bark.g) before the rest, the late parts of it
 // (bark.r) last; so one leant in burns at its head and is black at its foot, out where the fire doesn't reach, as long as it lasts)
 float by = lit * (0.80 + 0.45 * spent + 0.12 * own) - 0.26 * bark.r - 0.28 * (1.0 - snug) - (0.66 + 0.80 * spent) * (1.0 - core);
-// (its end: what's under the ash goes out)
-float old = ramp(0.68, 0.96, spent);
+// (its end: it goes out under the ash, black where that's flaked off; the last of it glows down its cracks and underneath, never over a whole
+// face of it: dull red patches in the white looked like meat on a bone)
+float old = ramp(0.68, 0.96, spent), dim = mix(-0.6, 0.75, ramp(0.60, 0.92, spent));
+float crack = ramp(dim, dim + 0.30, bark.g + 0.5 * (snug - 0.5));
 // (the glow: breathing slowly, a wave of it across the bed; blown on, brighter in gusts)
 float breath = 0.95 + 0.05 * sin(bedHeat.z * 1.9 + 17.0 * vPit.x + 6.3 * own) * sin(bedHeat.z * 1.1 + 13.0 * vPit.z)
   + bedHeat.w * (0.18 + 0.12 * sin(bedHeat.z * 11.0 - 14.0 * vPit.x - 9.0 * vPit.z));
-float hot = ramp(-0.10, 0.08, by) * mix(0.55, 1.0, core) * (0.36 + 0.72 * snug + 0.40 * bark.g) * (1.0 - old) * (1.0 - 0.6 * old) * breath;
+float hot = ramp(-0.10, 0.08, by) * mix(0.55, 1.0, core) * (0.36 + 0.72 * snug + 0.40 * bark.g) * crack * (1.0 - old * old) * breath;
 // (the ash: behind the burning edge, where it's in the open, crazed and flaked off (bark.b), the heat showing there: thicker on some than on
 // others, thinnest at the heart, where the draught takes it; going out, all of it under ash, dark down its cracks)
 float film = ramp(0.06, 0.30, by) * ramp(0.66, 0.30, snug) * ramp(0.34, 0.50, bark.b + 0.12 * spent - 0.16 * core + 0.40 * (own - 0.5));
@@ -102,7 +108,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb * 1.05, vec3(0.60, 0.59, 0.58) * (0.70 +
 diffuseColor.a *= vGlow.a;
 // (its colour: a deep red, orange through its middle, yellow only where it's hottest, down its seams: the ash bed round it is cream by the
 // fire's light, and what glowed as pale as that looked like cut wood)
-totalEmissiveRadiance = vec3(min(1.0, 1.55 * hot), 0.36 * pow(hot, 1.7), 0.05 * pow(hot, 3.0));`
+totalEmissiveRadiance = vec3(min(1.0, 1.55 * hot), 0.36 * pow(hot, 1.5), 0.05 * pow(hot, 3.0));`
 /** the light on it: held under what the lamp over the hearth gives (the fire's own light, a hand off, washed the sticks out to one flat orange),
  * and whiter on the ash; what's red-hot shows its own light, not the lamp's */
 const SHONE = /* glsl */`
@@ -118,9 +124,9 @@ const put = (src: string, at: string, to: string) => {
 function instanced<M extends THREE.Material>(m: M, burns = false): M {
   m.alphaHash = true
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = put(put(sh.vertexShader, '#include <common>', `#include <common>\nattribute vec4 instGlow;\nvarying vec4 vGlow;${burns ? '\nvarying vec3 vPit, vPitN;' : ''}`),
+    sh.vertexShader = put(put(sh.vertexShader, '#include <common>', `#include <common>\nattribute vec4 instGlow;\nvarying vec4 vGlow;${burns ? '\nattribute vec3 instWas;\nvarying vec3 vPit, vPitN;' : ''}`),
       '#include <begin_vertex>', `#include <begin_vertex>\nvGlow = instGlow;${burns ? `
-{ mat3 at = mat3(instanceMatrix); vPit = (instanceMatrix * vec4(position, 1.0)).xyz; vPitN = at * (objectNormal / vec3(dot(at[0], at[0]), dot(at[1], at[1]), dot(at[2], at[2]))); }` : ''}`)
+{ mat3 at = mat3(instanceMatrix); vPit = (instanceMatrix * vec4(position, 1.0)).xyz + instWas; vPitN = at * (objectNormal / vec3(dot(at[0], at[0]), dot(at[1], at[1]), dot(at[2], at[2]))); }` : ''}`)
     let f = put(sh.fragmentShader, '#include <common>', `#include <common>\nvarying vec4 vGlow;${burns ? `
 varying vec3 vPit, vPitN;
 uniform vec4 bedHeat;
@@ -136,7 +142,7 @@ float ramp(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 
   return m
 }
 
-type Batch = { geo: THREE.BufferGeometry; glow: THREE.InstancedBufferAttribute; meshes: THREE.InstancedMesh[]; n: number }
+type Batch = { geo: THREE.BufferGeometry; glow: THREE.InstancedBufferAttribute; was: THREE.InstancedBufferAttribute; meshes: THREE.InstancedMesh[]; n: number }
 
 export function coalLayer(kit: BinchotanKit) {
   const group = new THREE.Group()
@@ -148,6 +154,8 @@ export function coalLayer(kit: BinchotanKit) {
     const geo = src.clone()
     const glow = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage)
     geo.setAttribute('instGlow', glow)
+    const was = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage)
+    geo.setAttribute('instWas', was)
     const meshes = mats.map((mat) => {
       const m = new THREE.InstancedMesh(geo, mat, cap)
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
@@ -158,7 +166,7 @@ export function coalLayer(kit: BinchotanKit) {
       group.add(m)
       return m
     })
-    return { geo, glow, meshes, n: 0 }
+    return { geo, glow, was, meshes, n: 0 }
   }
   const sticks = Array.from({ length: 6 }, (_, k) => batchOf(kit.stickShape(k), STICKS_CAP, [body, ink]))
   const crumbs = Array.from({ length: 6 }, (_, k) => batchOf(kit.chunkShape(k).g, CRUMBS_CAP, [body]))
@@ -178,6 +186,7 @@ export function coalLayer(kit: BinchotanKit) {
      * fan's on it */
     draw(coals: Iterable<CoalDrawn | undefined>, bits: Iterable<CrumbDrawn>, delta: number, fanned = false) {
       for (const b of all) b.n = 0
+      const takes = 1 - Math.exp((-delta * GAME_SPEED.value) / TAKES_S)
       let w = 0, x = 0, z = 0
       for (const c of coals) {
         if (!c) continue
@@ -188,10 +197,15 @@ export function coalLayer(kit: BinchotanKit) {
         const i = c.inst = b.n++
         poseAt(b, i, c)
         burnAt(b, i, c.look)
+        // (black yet: burning nowhere)
+        const p = c.g.position, at = (c.look.at ??= p.clone())
+        if (c.look.lit < 0.02) at.copy(p)
+        else at.lerp(p, takes)
+        b.was.setXYZ(i, at.x - p.x, at.y - p.y, at.z - p.z)
         // (its heart's where they lie burning: one still in the crate, or on its way in the irons, isn't on it)
         if (c.tongs) continue
         const k = c.wide * c.wide * c.long * (0.1 + c.look.lit) * Math.max(0, 1 - c.look.spent)
-        w += k; x += k * c.g.position.x; z += k * c.g.position.z
+        w += k; x += k * p.x; z += k * p.z
       }
       // (its heart: where the most of it's burning, drifting there as sticks go on and burn away)
       const near = 1 - Math.exp(-0.7 * delta)
@@ -213,7 +227,7 @@ export function coalLayer(kit: BinchotanKit) {
           m.visible = b.n > 0
           if (b.n) m.instanceMatrix.needsUpdate = true
         }
-        if (b.n) b.glow.needsUpdate = true
+        if (b.n) b.glow.needsUpdate = b.was.needsUpdate = true
       }
     },
     /** (item 1832) one stick moved since the frame was drawn up (the one in the irons: they're put in the hand once the hand's moved, after the
