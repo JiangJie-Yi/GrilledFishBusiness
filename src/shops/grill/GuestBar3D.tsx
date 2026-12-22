@@ -54,7 +54,7 @@ import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
 import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST, GRIP_SIDE } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
-import { abandoned, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
+import { abandoned, askew, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
@@ -158,7 +158,9 @@ import { platformOf } from '@/data/platforms'
 import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import { boxGoes, type TakeoutOrder } from '@/game/guests/takeout'
 import { lateFate } from '@/game/guests/lastOrders'
-import { ASK_LEAN, ASK_S, STUCK_MIN, askBow, askNext, newStuck, stuckStep, type Stuck } from '@/game/service/closing'
+import { ASK_LEAN, ASK_S, CLOSE_PACE, STUCK_MIN, SWEEP_END_S, SWEEP_WALK, askBow, askNext, barLeft, mayWindUp, newBarNow, newPlaceNow, newStuck, nextRound, readyFor as placeReady, sipsBeforeHome, stuckStep, tally, windsUp,
+  type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
+import { CLOSE_JOBS, FOLLOW_MOST, OFF_LANE, WINDING, foodToCome, roundOf, toServe } from './guestbar/closing'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
 import { WASH_GUIDE, basinHint, guideOff, guideOn } from '@/shops/grill/kitchen/Sink'
@@ -805,7 +807,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const offToday = (wi: number) => wi !== H && !!servers[wi]?.off && !(SHOP.leaving && SHOP.few)
   /** (item 1837) whether the server `wi` closes the bar up now: the shop left; or, only takeaways left to hand over, the one not needed for those before they go home
    * (the other's kept free for the boxes) */
-  const closesUp = (wi: number) => SHOP.leaving || (SHOP.few && offToday(wi))
+  // (item 1842: and from the last orders on, everyone of the floor, the places done with, the last customers at theirs yet (closing's windsUp). It all waited for the last of them to go)
+  const winding = () => !!given && !ownerServes && windsUp({ open, leaving: SHOP.leaving, last: LAST_CALL.on, closing: SHOP.closing })
+  const closesUp = (wi: number) => SHOP.leaving || (offToday(wi) ? SHOP.few : winding())
+  /** (item 1842) and whether the bar's not wiped any more by them today: their cloth's to be washed and hung up */
+  const dayDone = (wi: number) => SHOP.leaving || offToday(wi) || winding()
   const ownerHome = useRef<(typeof homes)[number] | null>(null)
   const ownerAt = () => OWNER_SPOT.clone().add(FIRE_SHIFT).add(KITCHEN_SLID).sub(offset ?? new THREE.Vector3()).divideScalar(scale).setY(0)
   // (a server's place stood clear of what's on the kitchen's floor, as it is today (the miso pot by the rice tub was on one, the owner saw her
@@ -1032,7 +1038,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 722) whether a server on `duty` waits by the takeaway stand when there's nothing to do: the floor's server (or the only one), in
    * a shop with its gates and the stand, open, not the owner serving it himself; the dishes' server stays by the sink's side, their place */
-  const waitsByStand = (duty: string) => !!given && !ownerServes && duty !== 'dish' && !!standTop.current && open && !SHOP.leaving
+  // (item 1842: nor once the shop's shut: there's the closing up to do)
+  const waitsByStand = (duty: string) => !!given && !ownerServes && duty !== 'dish' && !!standTop.current && open && !SHOP.leaving && !SHOP.closing
   /** the takeaway stand (where it's been put): its middle on the floor, where a server stands at its side nearest the kitchen to set a bag on
    * it, and the kitchen's edge nearest that (the route there) */
   const standSpots = () => {
@@ -1189,6 +1196,61 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     + (RICE_SEATS.has(n) || SOUP_SEATS.has(n) || SAKE_SEATS.has(n) || KITCHEN.seats.has(n) ? 1 : 0)
   /** (item 1608) a server at place `n` clearing it or on their way to, or their tray down by it */
   const clearingAt = (n: number) => waiters.current.some((x) => (x.seat === n && (x.phase === 'clearGo' || x.phase === 'clearTake')) || x.put?.seat === n)
+  /** (item 1842) whether someone sat at place `n` is eating, or waiting on their food */
+  const eatsAt = (n: number) => { for (const g of guestsNow.current) if (g.seat === n && (g.state === 'waiting' || g.state === 'eating')) return true; return false }
+  /** (item 1842) whether it's somebody's yet: on their way to it, sat at it, away from it at the toilet or the fridge, not a few steps off it yet (holdsStool) */
+  const keptBy = (n: number) => {
+    if (SEAT_PULL.has(n)) return true
+    for (const x of shownRef.current) if (x.seat === n && holdsStool(x)) return true
+    return eatsAt(n)
+  }
+  /** (item 1842) the places along the same counter as each, from the first to past the last; the places as the closing's rounds see them, and how the bar stands for each round (one of
+   * each for the shop's life, filled in afresh as they're asked) */
+  const spans = useMemo(() => seats.map((st) => { const from = seats.findIndex((x) => x.counter === st.counter); return { from, to: from + seats.filter((x) => x.counter === st.counter).length } }), [seats])
+  const barPlaces = useMemo(() => seats.map(newPlaceNow), [seats]), barTally = useMemo(newBarNow, []), roundSince = useRef<RoundSince>({}).current
+  const lookPlaces = (): readonly PlaceNow[] => {
+    letGoStools()
+    const at = barPlaces
+    for (let s = 0; s < at.length; s++) {
+      const p = at[s]
+      p.eating = eatsAt(s); p.kept = p.eating || keptBy(s)
+      p.left = leftAt(s) > 0; p.free = false; p.clearing = clearingAt(s)
+      p.dish = dishHere(s); p.things = p.dish || pairHere(s) || restHere(s)
+      p.basket = basketOf(seatsPer, s) === s && (BASKETS.n.get(s) ?? 0) > 0
+      p.paper = !SHIKI.away.has(s); p.stool = askew(STOOL_REST.get(s), STOOL_TUCK); p.swept = SHIKI.swept.has(s); p.on = null
+    }
+    const ws = waiters.current
+    for (const r of runs.current) {
+      const p = r.phase === 'dirty' ? at[r.seat] : undefined
+      if (!p) continue
+      if (ws.some((x) => !!x.carry?.includes(r.key))) p.on = 'plates'
+      else if (!stillAt(r)) p.free = true
+    }
+    for (const x of ws) {
+      const r = x.seat >= 0 && x.seat < at.length ? roundOf(x.phase, x.kitNext === 'tidy' && KIT_LANE.has(x.phase)) : null
+      if (r) at[x.seat].on = r
+    }
+    return at
+  }
+  const barNow = () => tally(lookPlaces(), seatsPer, barTally)
+  /** (item 1842) whether `wi` might take on round `r` of it, with the others at what they're at: the plates and the settings a server's, on their tray, the settings one's at a time (one tray
+   * tipped into the sink, one pair of hands washing); the rest anyone's, the third cook's too, a second at it with half the bar or more still ready (barTally's, just looked at) */
+  const mayTake = (wi: number, r: Round) => {
+    if (r === 'plates') return wi !== H
+    if (r === 'sets') return wi !== H && !waiters.current.some((x, j) => j !== wi && (CH_PHASES.has(x.phase) || !!x.chUnload))
+    if (r === 'sweep' && SPILLS.list.length) return false
+    let on = 0
+    waiters.current.forEach((x, j) => { if (j !== wi && !x.out && roundOf(x.phase, x.kitNext === 'tidy' && KIT_LANE.has(x.phase)) === r) on++ })
+    return on === 0 || (on === 1 && barTally[r].ready * 2 >= seats.length)
+  }
+  /** (item 1842) whether there's any of the closing up left for `wi` to stay for (closing's barLeft) */
+  const closeLeft = (wi: number) => { if (!closeTime()) return false; const b = barNow(); return barLeft(b, (r) => mayTake(wi, r)) }
+  /** (item 1842) how many of the floor's other servers are at something, not stood free */
+  const busyOthers = (wi: number) => {
+    let n = 0
+    waiters.current.forEach((x, j) => { if (j !== wi && j !== H && !!servers[j] && !offToday(j) && !x.out && x.phase !== 'idle' && x.phase !== 'toWait') n++ })
+    return n
+  }
   /** where the clean pair's taken up from as a place is laid again (the stick's end, as pairBetween has it): by the tray's rim on the place's
    * side, clear of the plates on it */
   // (item 1420: lying out along the oblong tray by its short end toward the place, a layer over the cleared pairs there (PAIR_SIDE: its sticks
@@ -1206,7 +1268,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * One for the shop's life, `at.me` the one choosing (nothing made each frame they stand free)
    */
   const barRound = useMemo(() => {
-    const at = { me: 0, close: false, sweep: false }
+    const at = { me: 0, close: false, sweep: false, look: null as readonly PlaceNow[] | null }
     const r: BarRound = {
       seats: 0, away: SHIKI.away, wiped: SHIKI.wiped,
       claimed: (s) => {
@@ -1218,6 +1280,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (at.close && !placeClear(leftAt(s), clearingAt(s))) return true
         // (item 1406: nor is one wiped or its paper changed with someone sat at it (the owner's companion, the shop shut): done once they're gone)
         if (!at.sweep && SEAT_PULL.has(s)) return true
+        // (item 1842: nor its paper taken up with whoever had it not gone from it yet, the bar wound up round them; nor its stretch of the aisle swept before the crumbs are off the bar
+        // and its stool's in, or by someone eating (closing's readyFor))
+        if (at.close && keptBy(s)) return true
+        if (at.look && !placeReady(at.look, s, spans[s].from, spans[s].to, 'sweep')) return true
         const ws = waiters.current
         for (let i = 0; i < ws.length; i++) {
           const x = ws[i]
@@ -1261,6 +1327,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const basketHere = (s: number, wi: number) => {
     const b = basketOf(seatsPer, s)
     if (b < 0 || (BASKETS.n.get(b) ?? 0) <= 0) return -1
+    // (item 1842: nor with someone at the other of its two places yet)
+    if (keptBy(b) || (b + 1 < spans[b].to && keptBy(b + 1))) return -1
     return waiters.current.some((x, j) => j !== wi && x.phase === 'chTake' && x.chX?.basket === b) ? -1 : b
   }
   /** (item 1349, the owner's 「下班時，筷子得洗、得收，垃圾桶也得清」) as the shop shuts: the nearest place (their own counter's first, as
@@ -1273,7 +1341,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     for (let s = 0; s < seats.length; s++) {
       if (!pairHere(s) && !restHere(s) && !dishHere(s) && basketHere(s, wi) < 0) continue
       // (item 1608: nor till what the last customers left on it's taken up, their used pair with it)
-      if (!placeClear(leftAt(s), clearingAt(s))) continue
+      // (item 1842: nor with whoever had it not gone from it yet)
+      if (!placeClear(leftAt(s), clearingAt(s)) || keptBy(s)) continue
       if (waiters.current.some((x, j) => j !== wi && x.seat === s && (x.phase === 'chGo' || x.phase === 'chTake' || x.phase === 'closeGo' || x.phase === 'closeTake'))) continue
       const st = seats[s]
       const d = Math.hypot(st.aisle.x - w.pos.x, st.aisle.z - w.pos.z) + (st.counter === (homes[wi]?.counter ?? 0) ? 0 : 1000)
@@ -1281,27 +1350,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     return best
   }
-  /** (item 1349) whether a floor server sets off on the round for the pairs: something left on it, and no one else on it (one tray tipped
-   * into the sink, one pair of hands washing, at a time: one does the round, the other goes home) */
-  const chFor = (wi: number) => !waiters.current.some((x, j) => j !== wi && (CH_PHASES.has(x.phase) || !!x.chUnload)) && chNext(wi) >= 0
   /** (item 1693) each place's distance from a server and whether it's their counter's, filled in as the next stool's looked for (no new
    * list each look); the places another server's at or on their way to */
   const stoolPlaces = useMemo(() => seats.map(() => ({ d: 0, own: false })), [seats])
   const stoolTaken = useRef(new Set<number>()).current
+  /** (item 1693) a stool still held out (SEAT_PULL) by nobody here (no customer at it, the companion not sat: those who sat there lost in a hot
+   * update, a load): left as an abandoned one, put away with the rest */
+  const letGoStools = () => {
+    if (!SEAT_PULL.size || COMPANION.down) return
+    for (const [seat, k] of SEAT_PULL) {
+      let held = false
+      for (const x of shownRef.current) if (x.seat === seat) { held = true; break }
+      if (held) continue
+      SEAT_PULL.delete(seat)
+      STOOL_REST.set(seat, abandoned(seat, SHOP.day, k, STOOL_TUCK))
+    }
+  }
   /** (item 1693, the owner's 「下班後，記得員工要收好椅子」) the nearest stool left out or turned (STOOL_REST) that no other server's on, nobody's
    * at, and no customer still has (one up and going lets go of theirs a few steps off it: holdsStool); -1 none */
   const stoolNext = (wi: number) => {
-    // (a stool still held out (SEAT_PULL) by nobody here (no customer at it, the companion not sat: those who sat there lost in a hot
-    // update, a load): left as an abandoned one, put away with the rest)
-    if (SEAT_PULL.size && !COMPANION.down) {
-      for (const [seat, k] of SEAT_PULL) {
-        let held = false
-        for (const x of shownRef.current) if (x.seat === seat) { held = true; break }
-        if (held) continue
-        SEAT_PULL.delete(seat)
-        STOOL_REST.set(seat, abandoned(seat, SHOP.day, k, STOOL_TUCK))
-      }
-    }
+    letGoStools()
     const w = waiters.current[wi]
     if (!w || !STOOL_REST.size || !closeTime()) return -1
     stoolTaken.clear()
@@ -1370,16 +1438,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const tidyNext = (wi: number) => {
     const b = barRound
     b.at.me = wi; b.at.close = false; b.at.sweep = true; b.r.seats = seats.length
-    return sweepJob(b.r, SHIKI.swept)
+    // (item 1842: closing up, only those ready for it)
+    b.at.look = SHOP.leaving || winding() ? lookPlaces() : null
+    const n = sweepJob(b.r, SHIKI.swept)
+    b.at.look = null
+    return n
   }
+  /** (item 1842) whether place `b` is the next one along the same counter to `a`: swept (or mopped) from the one to the other without a stop */
+  const nextTo = (a: number, b: number) => a >= 0 && b >= 0 && Math.abs(a - b) === 1 && seats[a].counter === seats[b].counter
   /** (item 1710) the night after the shop shut, its leaving over (the clock's minutes before MOP_TILL): any of the floor's still in then (the
    * shop shut while they mopped) off home once what they're at is done, nothing new taken on */
   const nightShut = () => !open && !SHOP.leaving && minutesNow() % 1440 < MOP_TILL
-  /** (item 1710) whether the floor's sweep (the aisle's stretches) is on now: as the shop's left, once the bar's cleared and the stools are in
-   * (and mopped after it), and in the getting ready before the doors open (swept only) */
-  const floorOn = () => (SHOP.leaving ? STOOL_REST.size === 0 && closeTime() : !open && !nightShut())
-  /** (item 1710) as the shop's left: a stretch of the aisle still to sweep (they don't go home till it's done) */
-  const floorLeft = (wi: number) => SHOP.leaving && STOOL_REST.size === 0 && SPILLS.list.length === 0 && closeTime() && tidyNext(wi) >= 0
+  /** (item 1710) whether the floor's sweep (the aisle's stretches) is on now: closing up, each behind its place cleared and its stool in (item 1842: from the last orders on; it was once the
+   * shop was left and every stool in), and in the getting ready before the doors open */
+  const floorOn = () => (SHOP.leaving ? closeTime() : winding() || (!open && !nightShut()))
   /** (item 1710) the nearest place whose stretch of the aisle isn't mopped yet; -1 none left */
   const mopNextSeat = (wi: number) => {
     if (!closeTime()) return -1
@@ -2119,6 +2191,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     kit?: number; kitNext?: 'sweep' | 'tidy'; kitGlass?: boolean; inLane?: boolean; laneOut?: number
     /** (item 1710) the mop in hand; what it's to be fetched for once the set's put back (the drink spilt with the glass swept, or the aisle) */
     mop?: boolean; mopNext?: 'spill' | 'tidy'
+    /** (item 1842) sweeping on along the aisle to the next place's stretch without a stop; how long they've been at it (the broom's strokes, all along) and how long they stop at the place
+     * they're at for it; how long they've stood by at the bar for whoever's ahead of them at the next place (guestbar/closing's FOLLOW_MOST) */
+    sweepOn?: boolean; sweepT?: number; sweepFor?: number; follow?: number
     /** (items 1299, 1303) a drink lying on the floor they've gone to take up and put back (FRIDGE_STOCK.out's), where it goes back (its
      * fridge, shelf and place); how many they've taken up on this round (a mutter over the first, and every third after); once it's in,
      * when (the page's clock: as it's pushed in, the place's drinks slide back a place, SLIDE_S) and whether it pushed the others back */
@@ -4650,7 +4725,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (SHIKI.away.has(n) || SETTING_OFF.rest.has(n) || onSetTray(n)) continue
       // (item 1608: nor one with more of what was left on it to be taken up (another trip's), its paper not changed yet: laid with the new
       // one; nor any as the shop's left (what was left cleared then, its pair with it, the bar bare of them overnight, item 1349))
-      if (SHOP.leaving || SHOP.few || runs.current.some((r) => r.seat === n && (r.phase === 'dirty' || (r.phase === 'clear' && r.t < 0)))) continue
+      // (item 1842: nor with the bar wound up from the last orders on, but one somebody's at yet)
+      if (SHOP.leaving || SHOP.few || (winding() && !keptBy(n)) || runs.current.some((r) => r.seat === n && (r.phase === 'dirty' || (r.phase === 'clear' && r.t < 0)))) continue
       if (WARE.cab.chops <= 0) break
       relay(n)
     }
@@ -5519,8 +5595,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // (item 1210: opened before the getting ready reached every place (no floor server in yet, or opened early): a paper down on each place
   // still bare, as the doors open, no one sat at a bare one. Item 1237: but for one a server's at or on their way to: they finish it, a
   // place they've just wiped laid by them there and then)
-  useEffect(() => {
-    if (!open || SHOP.leaving) return
+  // (item 1842: and as the closing's taken back by hand, the bar wound up already. The aisle swept and mopped in the getting ready wants it again by the night)
+  const barOpened = () => {
     for (const s of [...SHIKI.away]) {
       if (!waiters.current.some((x) => x.seat === s && (x.phase === 'prepGo' || x.phase === 'prepWipe' || x.phase === 'prepPass' || x.phase === 'prepLay'))) SHIKI.away.delete(s)
     }
@@ -5528,7 +5604,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // them as they go); item 1349: and a clean pair on any other place opened bare)
     setBare()
     relayBare()
-  }, [open])
+    SHIKI.swept.clear(); SHIKI.mopped.clear()
+  }
+  useEffect(() => { if (open && !SHOP.leaving) barOpened() }, [open])
   // (the day's rice and soup made fresh: the cooker and the soup's pot empty as the shop opens, the third cook to cook them (the owner's,
   // 2026-11-11))
   /** (item 837) whether the day's first pot of rice and of soup have been put on yet: the third cook's first jobs of the day */
@@ -6846,7 +6924,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 838, the Tester window's: hurried out at closing (SHOP.hurry), all of them up at once, they queued at the till four of the
         // game's minutes each, the last out 54 minutes past closing time: those set off after it's called pay in half the time, the
         // register's reading and its drawer keeping step (TILL_STATE follows the same k); fixed as they set off, so it never jumps mid-way)
-        s.payK ??= SHOP.hurry ? PAY_HURRY : 1
+        // (item 1842: from closing on)
+        s.payK ??= SHOP.hurry || SHOP.closing ? PAY_HURRY : 1
         // (item 1356: cash paid by the change tray (game/money/till's trayPays), the money laid on it and taken up off it from each side:
         // longer (its payTimes' `end`, the payment's own time to it); fixed as they set off, as payK)
         // (item 1409: and by whether their invoice goes onto their phone, scanned first, or is printed for them (game/money/invoice's paySpan);
@@ -7324,7 +7403,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (v.phase !== 'atTill' || !q || q.done) continue
       if (q.u < 0) {
         stepUp(q.carrier, q.card)
-        Object.assign(q, { u: 0, paper: PAYING.paper, span: paySpan(q.card, q.carrier, PAYING.paper), pace: (SHOP.hurry ? PAY_HURRY : 1) * payPace(PAYING.crew) })
+        Object.assign(q, { u: 0, paper: PAYING.paper, span: paySpan(q.card, q.carrier, PAYING.paper), pace: (SHOP.hurry || SHOP.closing ? PAY_HURRY : 1) * payPace(PAYING.crew) })
       } else if (!q.talkHold && !phoneHoldsPay()) q.u += tick(dt) / (PAY_S * q.pace)
       if (q.u >= q.span) { q.done = true; settle(q); continue }
       if (q.u >= payU(invoiceTimes(q.card, q.paper).payIn, q.carrier)) settle(q)
@@ -9626,17 +9705,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         for (const v of BASKETS.n.values()) if (v > 0) return true
         return false
       }
+      // (item 1842: the bar wound up with the last customers at theirs: how many yet, and how many plates of theirs not in the bins and the sink, for the stock keeper's bag. Ended with the
+      // shop open yet, the closing taken back by hand: laid again. Not the moment between the last orders' end and the shop shut)
+      const winds = winding()
+      if (winds) { WINDING.on = true; WINDING.at = now } else if (WINDING.on && (SHOP.leaving || !open)) WINDING.on = false
+      else if (WINDING.on && now - WINDING.at > 3000) { WINDING.on = false; barOpened() }
+      WINDING.sat = WINDING.scraps = 0
+      if (winds) {
+        for (let s = 0; s < seats.length; s++) if (keptBy(s)) WINDING.sat++
+        for (const r of runs.current) if (r.phase === 'dirty' || (r.phase === 'taken' && !r.binned)) WINDING.scraps++
+      }
       if (!SHOP.leaving) {
         closeFrom.current = -1
         // (item 1837: with only takeaways left to hand over, the one not needed for those has them in the bin before they go: the stock keeper, off home as well,
         // waits for them the same way)
-        BASKETS.busy = SHOP.few && !!given && !ownerServes && waiters.current.some((x, j) => !!servers[j] && offToday(j) && !x.out) && tissuesLeft()
+        BASKETS.busy = (winds || (SHOP.few && !!given && !ownerServes && waiters.current.some((x, j) => !!servers[j] && offToday(j) && !x.out))) && tissuesLeft()
       } else {
         if (closeFrom.current < 0) closeFrom.current = minutesNow()
         // (item 1407: and their cloths washed and hung up)
         // (item 1608: and what the last customers left at the places taken up before those)
-        const left = !!given && !ownerServes && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out
-          && (x.phase !== 'idle' || closeNext(j) >= 0 || chFor(j) || ragLeft(j) || leftToClear().length > 0 || stoolNext(j) >= 0 || floorLeft(j)))
+        const left = !!given && !ownerServes && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out && (x.phase !== 'idle' || ragLeft(j) || closeLeft(j)))
         const hold = closeUpHolds(left, closeFrom.current, minutesNow())
         // (item 1842: past that nothing more's begun, but the day's sheet waits yet for whoever's something in hand, till it's put away and they're on their way: one
         // worn out, at half pace, was still at the sink with the pairs two and a half hours after the last customer, gone from it as the sheet came up)
@@ -9675,7 +9763,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       let lane = false, taken = false, push = 0, dir = 1
       const sl = storeLane
       for (const w of waiters.current) {
-        if (w.inLane && !KIT_LANE.has(w.phase) && ((w.phase !== 'sweepGo' && w.phase !== 'tidyGo' && w.phase !== 'mopGo' && w.phase !== 'mopTidyGo' && w.phase !== 'back' && w.phase !== 'strayGo' && w.phase !== 'prepGo') || rampedAlong(w.t, w.len) >= (w.laneOut ?? 0) + 0.2)) {
+        // (item 1842: and one off home straight from it)
+        if (w.inLane && !KIT_LANE.has(w.phase) && (!(w.out || OFF_LANE.has(w.phase)) || (w.out ? w.out.d : rampedAlong(w.t, w.len)) >= (w.laneOut ?? 0) + 0.2)) {
           w.inLane = false
           w.laneOut = undefined
         }
@@ -9859,7 +9948,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // where they are: bent from there)
       // (item 1406: `side`: sideways along the bar, facing it)
       const go = (path: THREE.Vector3[], phase: WaiterPhase, side = false) => {
-        w.side = side; w.offBar = AT_SQUARE.has(w.phase); w.queued = 0
+        w.side = side; w.offBar = AT_SQUARE.has(w.phase); w.queued = 0; w.sweepOn = false; w.follow = 0
         // (item 1057: the owner serving the floor himself, setting off from his place (hidden there till now))
         const setsOff = ownerServes && w.phase === 'idle'
         const c0 = counters[0], line = -aisleOf(c0)
@@ -9934,15 +10023,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const walk = (then: () => void) => {
         // (from a standstill they pick up their pace over the first fifth of a second, not off at full speed at once (item 183, the owner's:
         // "the staff are far too stiff"))
-        let d = rampedAlong(w.t, w.len)
+        let d = alongBy(w)
         let { p, dir } = alongPath(w.path, d)
         // (item 1406: slowing down over the last of the way up to the bar, getting going over the first of it from it with their tray coming up
         // off it, and slower sideways along it (barWipe): that much of their time taken back)
         // (item 1508: the owner through the narrow way in by the fridges, sidling through it)
         const pace = (w.side ? sidePace(w.len - d) : INTO_SQUARE.has(w.phase) ? slowIn(w.len - d) : 1) * (w.put && w.offBar && !w.side ? slowOut(d) : 1)
           * (ownerServes && wi !== H ? 1 - SQUEEZE_SLOW * ownerSqueeze(p) : 1)
+          // (item 1842: sweeping as they go, a stroke to a step)
+          * (w.sweepOn ? SWEEP_WALK : 1)
         const mine = adv * pace
-        if (pace < 1) { w.t = Math.max(0, w.t - (adv - mine)); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
+        if (pace < 1) { w.t = Math.max(0, w.t - (adv - mine)); d = alongBy(w); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1406: and not in to a place whose stool's still out, its customer just up off it: on the aisle behind it till it's in)
         // (item 1842: nor by anyone, let by after getting nowhere for long as the shop's left)
         const free = (w.stuck?.by ?? 0) > 0
@@ -9960,7 +10051,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const narrowWait = w.side || free ? 0 : narrowHold(wi, w.path, d, step)
         const hold = free ? 0 : Math.max(BOSS_BED.passing && !ownerServes ? serverHold(p, dir, wi, adv) : 0, followHold(p, dir, wi), w.side ? 0 : holdAtBar(-1 - wi, p, Math.atan2(dir.x, dir.z), adv, true), gateWait,
           narrowWait)
-        if (hold > 0) { w.t = Math.max(0, w.t - mine * hold); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
+        if (hold > 0) { w.t = Math.max(0, w.t - mine * hold); d = alongBy(w); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1133: another server stood where this way ends, or nearer it on their own way there (two sent to the one place: the pass, the
         // rice, the sink): they stop a body's length short of it and wait for them to step off it (they stood in each other there); a while
         // at most (QUEUE_MOST), in case the other's there to stay)
@@ -9969,7 +10060,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1133, its third batch: in line for it, the next a body's length behind them (followHold))
           const g = staffGoing.current.get(wi)
           if (g) g.waitedAt = performance.now()
-          w.t = Math.max(0, w.t - mine); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d))
+          w.t = Math.max(0, w.t - mine); d = alongBy(w); ({ p, dir } = alongPath(w.path, d))
         } else if (d <= w.len - STAFF_R && !stool) w.queued = 0
         onWay(waiterObjs.current[wi], w.path, d)
         if (!w.side) {
@@ -10002,7 +10093,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // wiped and its clean pair laid only with the last of what was left on it; none of that as the shop's left (barWipe's clearWay). The
         // one taken up then carries its crumpled paper to the bin, the others none)
         const s = r ? r.seat : w.seat
-        w.liftOnly = s >= 0 && clearWay(leftAt(s), SHOP.leaving || SHOP.few) === 'lift'
+        w.liftOnly = s >= 0 && clearWay(leftAt(s), SHOP.leaving || SHOP.few || winding()) === 'lift'
         if (r) r.paper = !w.liftOnly && SHIKI.used.has(s)
         w.lay = undefined
         w.phase = 'clearTake'
@@ -10037,14 +10128,28 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       /** (item 1693) off to put stool `n` away: from their place out through their gate and up behind it; on from one put away, along the
        * bar to it */
-      const stoolGoTo = (n: number, from = -1) => {
+      const stoolGoTo = (n: number, from = -1, lead?: THREE.Vector3[], c = 1) => {
         const r = STOOL_REST.get(n)
         const to = stoolStand(n, r?.pull ?? -STOOL_TUCK)
         w.stoolFrom = undefined
         if (from < 0) w.stools = 0
         w.seat = n
         if (from >= 0) alongBar(from, n, to, 'stoolGo')
-        else go(upToBar(backPath(wi, n), n, to), 'stoolGo')
+        else go(wayTo(n, to, lead, c), 'stoolGo')
+      }
+      /** (item 1842) the way up to the bar at place `n`, to `to`, closing up: from their place out through their gate (the third cook from his board); or on from where they are on the floor
+       * (`lead`, out to the aisle of the counter `c`), nothing in their hands */
+      const wayTo = (n: number, to: THREE.Vector3, lead?: THREE.Vector3[], c = 1) => {
+        if (!lead) return upToBar(wi === H ? outWay(wi, w.pos, n) : backPath(wi, n), n, to)
+        const cn = seats[n].counter
+        return [...lead, ...(c === cn ? [] : [aisleCorner(counters[c === 0 ? cn : c])]), behind(to, n), to.clone()]
+      }
+      /** (item 1842) done at a place with no other ready for the same round, someone ahead of them just now at what goes before it at the next: stood by a moment for it (FOLLOW_MOST), not back
+       * and out again for the one */
+      const standsBy = (r: Round) => {
+        if (!closesUp(wi) || (w.follow ?? 0) >= FOLLOW_MOST || barNow()[r].soon <= 0) return false
+        w.follow = (w.follow ?? 0) + adv
+        return true
       }
       /** (item 1693) one put away (or no longer theirs to): on to the next, else back to their place, the round's done */
       const stoolOn = () => {
@@ -10052,8 +10157,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.stoolFrom = undefined
         if (n >= 0) { stoolGoTo(n, from); return }
         // (as the shop's left, the owner told so, and he looks their way (closedTalk's tidiedUp))
-        if (closesUp(wi) && (w.stools ?? 0) > 0) tidiedUp({ lang, shop: DISHES[0].id }, servers[wi]?.id ?? '')
+        if ((SHOP.leaving || offToday(wi)) && (w.stools ?? 0) > 0) tidiedUp({ lang, shop: DISHES[0].id }, servers[wi]?.id ?? '')
         w.stools = 0
+        // (item 1842: closing up, nothing in their hands: on to the sweep or the papers from there, or off home; the papers' next only being cleared just now, stood by for it)
+        if (given && !ownerServes && closesUp(wi)) {
+          const lead = [w.pos.clone(), behind(w.pos, from)], c = seats[from].counter
+          if (closeBar(lead, c) || standsBy('papers') || homeFrom(lead, c)) return
+        }
         go(upToBar(backPath(wi, from), from, w.pos), 'back')
       }
       /** (item 1237) in the getting ready, done at place `from`, on to the next place no one else is on: wiping, the nearest still to wipe; laying the
@@ -10291,11 +10401,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       /** (item 1407) done for the day (the shop shut, or off early), asked every quarter of a second they stand at their place: their cloth washed at the
        * sink if it's wiped anything, and hung up to dry. True: off to it, or waiting for the sink or the lane. Waited too long (or no hooks in the lane),
-       * it's put away as it is */
-      const clothAway = () => {
+       * it's put away as it is (item 1842: `waits` not, with customers in yet: the sink or the lane someone else's, on with something else meanwhile) */
+      const clothAway = (waits = true) => {
         const n = clothOf(CLOTHS.list, wi, 'table')
         if (n < 0) return false
         const c = CLOTHS.list[n]
+        if (!waits && (!clothWay() || !(c.used > 0 ? sinkFree(wi) : kitLaneFree(wi)))) return false
         w.ragWait = (w.ragWait ?? 0) + 0.25
         if (w.ragWait <= RAG_WAIT && clothWay()) {
           if (c.used > 0) { if (sinkFree(wi)) go(kitchenRoute(home.at, sinkFront()), 'clothSinkGo') }
@@ -10306,43 +10417,67 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         c.by = -1
         return false
       }
+      /** (item 1842) whether they could set off on round `r` of the closing up now: theirs to take on (mayTake), with a place of it no one else is on, and a broom free for the sweep. On from
+       * the floor (`there`), not the plates or the settings, their tray by their place */
+      const canRound = (r: Round, there: boolean) => {
+        if (!mayTake(wi, r) || (there && (r === 'plates' || r === 'sets'))) return false
+        if (r === 'plates') return leftToClear().length > 0
+        if (r === 'sets') return chNext(wi) >= 0
+        if (r === 'stools') return stoolNext(wi) >= 0
+        if (r === 'papers') return closeNext(wi) >= 0
+        return (!kitWay() || kitFree(wi) >= 0) && tidyNext(wi) >= 0
+      }
+      /** (item 1842) the third cook lending the floor a hand with it: not while there's food to come, the fire calls for him or a dish of his is at its end; nor once the shop's left: the
+       * kitchen's own closing up, and home */
+      const cookFree = () => !SHOP.leaving && winding() && !foodToCome(guestsNow.current, TAKEOUT.orders) && !(FIRE_TEND.want && !FIRE_TEND.done) && !KITCHEN.left.some(atItsEnd)
       /** the bar closed up as the shop's left (or, item 1837, with only takeaways left to hand over, by the one not needed for those before they go home), what's next of it to
-       * do, looked for each time they're back at their place: true, off to it */
-      const closeBar = () => {
-        // (item 1608, the owner's 「這邊有點問題居然先收墊紙，餐具還留在上面」: what the last customers left at the places first, their plates,
-        // bowls and glasses, only lifted onto the tray (barWipe's clearWay): nothing was taken on as the shop was left, and the rounds for the
-        // pairs and for the papers took up all round them, the bare bar under them till the shop shut. The rests, the soy dishes and the
-        // papers after them (closeUp's placeClear))
-        const leftNow = leftToClear()
-        if (leftNow.length) { clearRound(leftNow); return true }
-        const n = closeNext(wi)
-        if (n >= 0) {
-          w.seat = n
-          // (item 1216: the papers taken up to go on the left; item 1273: no cloth (the cloths are on the sink's rail, and nothing's wiped
-          // now))
+       * do, looked for each time they're back at their place: true, off to it.
+       *
+       * Item 1842: from the last orders on, between the floor's two and the third cook, each the round that's due (game/service/closing: nextRound), someone kept free for the customers while
+       * there's food or a box to bring (mayWindUp); on from where they are on the floor (`lead`, out to the aisle of the counter `c`) with nothing in their hands. The rounds, in order:
+       * - (item 1608, the owner's 「這邊有點問題居然先收墊紙，餐具還留在上面」) what's left at the places first, their plates, bowls and glasses, only lifted onto the tray (barWipe's clearWay): the
+       *   rounds after it took up all round them, the bare bar under them till the shop shut;
+       * - (item 1349, the owner's 「下班時，筷子得洗、得收，垃圾桶也得清」) along the bar with their tray for the pairs, the baskets' tissues, and (item 1392) the rests and the soy dishes, to the
+       *   sink, washed there by hand and put away;
+       * - (item 1693, the owner's 「下班後，記得員工要收好椅子」) every stool left out or turned pushed in under the bar and squared, one at a time, the nearest first;
+       * - (item 1710) the aisle swept, a stretch behind each place;
+       * - (items 1210, 1237) the papers taken up, on the left hand (item 1273: no cloth, nothing's wiped now), none from under its dish;
+       * and (item 1407, the owner's 「有需要洗滌再從流理台洗完再拿回來晾乾」) their cloth washed and hung up to dry for tomorrow */
+      const closeBar = (lead?: THREE.Vector3[], c = 1) => {
+        if (wi === H ? !cookFree() : !SHOP.leaving && !offToday(wi) && !mayWindUp(toServe(guestsNow.current, TAKEOUT.orders), busyOthers(wi), nServers)) return false
+        const r = nextRound(barNow(), roundSince, minutesNow(), (x) => canRound(x, !!lead))
+        if (r === 'plates') clearRound(leftToClear())
+        else if (r === 'sets') {
+          w.seat = chNext(wi); w.chPairs = 0; w.chBalls = 0; w.chHand = 0; w.chX = undefined; w.chGot = 0
+          go(backPath(wi, w.seat), 'chGo')
+        } else if (r === 'stools') stoolGoTo(stoolNext(wi), -1, lead, c)
+        else if (r === 'sweep') {
+          w.seat = tidyNext(wi)
+          if (kitWay()) kitStart(kitFree(wi), 'tidy', lead && [...lead, ...turnTo1(c), storeLane!.aisle.clone()])
+          else { w.broom = true; go(wayTo(w.seat, w.pos, lead, c).slice(0, -2).concat(aisleBeside(w.seat)), 'tidyGo') }
+        } else if (r === 'papers') {
+          w.seat = closeNext(wi)
+          // (item 1216: the papers taken up to go on the left)
           w.round = 'close'; w.papers = 0; w.roundT = 0
-          go(upToBar(backPath(wi, n), n), 'closeGo')
-          return true
-        }
-        // (item 1349, the owner's 「下班時，筷子得洗、得收，垃圾桶也得清」: along the bar with their tray for the places' pairs and the
-        // baskets' tissues, one of the floor at a time. Item 1392: the rests and the soy dishes with them, before the papers now (none's
-        // taken up from under its dish: closeNext waits for it), the others' papers taken up behind them)
-        const c = chFor(wi) ? chNext(wi) : -1
-        if (c >= 0) {
-          w.seat = c; w.chPairs = 0; w.chBalls = 0; w.chHand = 0; w.chX = undefined; w.chGot = 0
-          go(backPath(wi, c), 'chGo')
-          return true
-        }
-        // (item 1693, the owner's 「下班後，記得員工要收好椅子」: the bar cleared, every stool left out or turned pushed in under it and
-        // squared, one at a time, the nearest first; then home)
-        const sn = stoolNext(wi)
-        if (sn >= 0) { stoolGoTo(sn); return true }
-        // (item 1407, the owner's 「有需要洗滌再從流理台洗完再拿回來晾乾」: that done, their cloth washed and hung up to dry for tomorrow)
-        return clothAway()
+          go(wayTo(w.seat, squareAt(w.seat), lead, c), 'closeGo')
+        } else return !lead && wi !== H && clothAway(SHOP.leaving || offToday(wi))
+        return true
+      }
+      /** (item 1842) the shop left and none of the closing up theirs to do any more, stood on the floor with nothing in their hands (`lead`, out to the aisle of the counter `c`): off home from
+       * there, not in to their place and out again. Early yet, in to it first, for a drink before they go (sipsBeforeHome) */
+      const homeFrom = (lead: THREE.Vector3[], c: number) => {
+        if (!SHOP.leaving || wi === H || w.out || ragLeft(wi) || sipsBeforeHome(SHOP.late) || closeLeft(wi)) return false
+        const id = servers[wi]?.id ?? `server${wi}`
+        w.out = makeTrip(id, 'out', commuteWay([...lead, ...(c === 0 ? [] : [aisleCorner(counters[c])]), doorOf(counters), ...doorOutOf(counters)]), 0.3, paceOf(id))
+        SHOP.walking.add(id)
+        w.phase = 'idle'; w.t = 0; w.seat = -1; w.broom = false
+        w.round = undefined; w.papers = undefined; w.roundT = undefined; w.pass = undefined
+        w.hang = undefined; w.take = undefined; w.washed = undefined; w.ragWait = undefined
+        return true
       }
       /** (item 1407) not in to the hooks after all (the lane someone else's too long with customers in, the hooks moved out of it): back to their place */
       const clothOff = () => {
-        if (!SHOP.leaving && !offToday(wi)) giveCloth(wi)
+        if (!dayDone(wi)) giveCloth(wi)
         w.washed = false
         w.inLane = false
         go([...homeToLane(wi), w.pos.clone()], 'back')
@@ -10354,11 +10489,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.hang = undefined; w.take = undefined; w.washed = false
         if (way) w.laneOut = pathLength(way.lane)
         const n = way && !open && !SHOP.leaving && !ownerServes && !offToday(wi) && ragLeft(wi) ? wipeFrom(wi) : -1
-        if (way && n >= 0) {
+        const lead = way ? way.lane.slice().reverse() : null
+        if (lead && n >= 0) {
           w.round = 'prep'; w.roundT = 0; w.papers = 0; w.prepLay = false; w.seat = n
           const to = w.pass ? wipeSpot(n, w.pass.dir) : squareAt(n)
-          go([...way.lane.slice().reverse(), ...turnTo1(seats[n].counter), behind(to, n), to], 'prepGo')
-        } else go([...homeToLane(wi), ...(way ? way.lane.slice(1) : [w.pos.clone()])], 'back')
+          go([...lead, ...turnTo1(seats[n].counter), behind(to, n), to], 'prepGo')
+          // (item 1842: closing up, hung up for the day: on from there with what's next of it, or off home)
+        } else if (lead && given && !ownerServes && closesUp(wi) && (closeBar(lead) || homeFrom(lead, 1))) { /* (off to it) */ }
+        else go([...homeToLane(wi), ...(way ? way.lane.slice(1) : [w.pos.clone()])], 'back')
       }
       /** (item 1407) what their cloth wants, as far as it can be seen to now (plates' nextChore): none of their own, someone else at the hooks, they wait to
        * clear a place ('wait'); to be washed, the sink someone else's, it does as it is */
@@ -10371,12 +10509,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         return undefined
       }
       /** (item 1304) off for a set of the sweeping things (`k`, on the stand), for the glass they're on or the aisle's sweep: the lane theirs
-       * from now (one at a time) */
-      const kitStart = (k: number, next: 'sweep' | 'tidy') => {
+       * from now (one at a time). Item 1842: from their place, or by `way` from where they are (the third cook from his board) */
+      const kitStart = (k: number, next: 'sweep' | 'tidy', way = wi === H ? [...outWay(wi, w.pos, nearestSeat(storeLane!.aisle)).slice(0, -2), storeLane!.aisle.clone()] : homeToLane(wi)) => {
         SWEEP_KIT.by[k] = wi
         w.kit = k; w.kitNext = next; w.kitGlass = false; w.inLane = true; w.laneOut = undefined
         STORE_PASS.until = performance.now() + 600
-        go(homeToLane(wi), 'kitGo')
+        go(way, 'kitGo')
       }
       /** (item 1304) the kit moved out of the lane meanwhile (edit mode): its set back on its stand, the glass let go for the next (swept as
        * before it was there), and back to their place */
@@ -10432,7 +10570,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const to = sp ? spillPath(wi, sp) : null
           if (sp && to && to.length >= 2) { go([...out, ...turnTo1(seats[nearestSeat(to[to.length - 2])].counter), ...to.slice(-2)], 'sweepGo'); return }
           w.spill = undefined
-        } else if (what === 'tidy' && floorOn() && seats[w.seat]) { go([...out, ...turnTo1(seats[w.seat].counter), aisleBeside(w.seat)], 'tidyGo'); return }
+        } else if (what === 'tidy' && floorOn()) {
+          // (item 1842: closing up, the nearest stretch ready for it now, looked for again: one they set off for may have someone at it again, and more be ready)
+          const n = closesUp(wi) ? tidyNext(wi) : w.seat
+          if (seats[n]) { w.seat = n; go([...out, ...turnTo1(seats[n].counter), aisleBeside(n)], 'tidyGo'); return }
+        }
         w.phase = 'kitPut'
         w.t = 0
       }
@@ -10445,7 +10587,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (items 1299, 1303: the sweeping things back, a drink lying on the floor before the fridges (the owner come to glass broken there,
         // others not broken about it): out along the lane to it, and it put back, before going back)
         if (kw && !SHOP.leaving && wi !== H && strayStart([...here, ...[...kw.lane].reverse()], 0)) w.laneOut = pathLength(kw.lane)
-        else if (kw) { w.laneOut = pathLength(kw.lane); go([...homeToLane(wi), ...kw.lane.slice(1), ...here], 'back') }
+        else if (kw) {
+          w.laneOut = pathLength(kw.lane)
+          // (item 1842: closing up, on from there with what's next of it, or off home)
+          const lead = [...here, ...[...kw.lane].reverse()]
+          if (given && !ownerServes && closesUp(wi) && (closeBar(lead) || homeFrom(lead, 1))) return
+          go([...homeToLane(wi), ...kw.lane.slice(1), ...here], 'back')
+        }
         else go([...homeToLane(wi), w.pos.clone()], 'back')
       }
       /** (item 1381) who they are at the bins by the sink */
@@ -10585,7 +10733,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           tossOff()
         }
       }
-      const adv = step * paceOfStaff(crewAt(wi)?.id)
+      // (item 1842: brisker closing up (closing's CLOSE_PACE))
+      const adv = step * paceOfStaff(crewAt(wi)?.id) * (CLOSE_JOBS.has(w.phase) && !w.out && closesUp(wi) ? CLOSE_PACE : 1)
       // (item 1842: as the shop's left, one who's got nowhere on their way for STUCK_MIN of the game's minutes let by whoever's holding them; one at the one thing three times as long
       // with nothing come to end it lets it be, back to their place, and home)
       if (SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase !== 'idle') {
@@ -10775,7 +10924,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             && !(FIRE_TEND.want && !FIRE_TEND.done) && !KITCHEN.left.some(atItsEnd)
           const serversBusy = waiters.current.every((x, i) => i === H || !servers[i] || offToday(i) || (x.phase !== 'idle' && x.phase !== 'toWait'))
           // (item 1525: what he'd take were he free, for his round to hold the odd jobs of his spare time for it)
-          HELPER_OUT.wanted = open && !SHOP.leaving && helper?.id === aide.id && runnerJobs(serversBusy).length > 0
+          // (item 1842: and the closing up: a round of it due that he could take)
+          HELPER_OUT.wanted = open && !SHOP.leaving && helper?.id === aide.id && (runnerJobs(serversBusy).length > 0
+            || (cookFree() && nextRound(barNow(), roundSince, minutesNow(), (x) => canRound(x, false)) !== null))
           if (free) {
             const out = (path: THREE.Vector3[], phase: WaiterPhase) => { HELPER_OUT.id = aide.id; HELPER_OUT.heldFrom = -1; go(path, phase) }
             const ready = readySlot()
@@ -10828,6 +10979,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
                 }
               }
             }
+            // (item 1842: nothing to carry, and none of his own to cook: a hand with the closing up, the stools, the sweep, the papers)
+            if (closeBar()) { HELPER_OUT.id = aide.id; HELPER_OUT.heldFrom = -1 }
           }
         }
       } else if (w.phase === 'idle') {
@@ -10886,7 +11039,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (a takeaway's box packed and its customer waiting for it in the genkan: out to them with it before anything else, no one
           // else's on the way with it)
           const box = takeoutWay && !SHOP.leaving ? TAKEOUT.orders.find(boxDue) : undefined
-          if (box && (duty !== 'dish' || nServers < 2)) {
+          // (item 1842: from the last orders on, by whichever's free: one packed with the floor's server at the closing up waited 22 minutes in the genkan)
+          if (box && (duty !== 'dish' || nServers < 2 || winding())) {
             boxClaimed.current.add(box.id)
             w.box = box.id
             // (from the serving counter, once it's there (item 167): to its front; else the plating place, as before)
@@ -11023,7 +11177,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // floor's servers off one list (game/service/barPrep's sweepJob), the hand broom and the pan out as for broken glass; out from their
           // place, the cloth and the papers put by first; done, back at their place till the doors open)
           // (item 1710: after the chairs are pushed back in (item 1693's STOOL_REST: those not yet), not round them)
-          if (given && !ownerServes && wi !== H && SPILLS.list.length === 0 && floorOn() && !offToday(wi)) {
+          // (item 1842: the closing's is closeBar's, in its turn)
+          if (given && !ownerServes && wi !== H && SPILLS.list.length === 0 && !open && !SHOP.leaving && floorOn() && !offToday(wi)) {
             // (item 1304: the broom and the pan fetched from the stock room's corner first, as for broken glass: neither set free, the lane
             // someone else's or the stock keeper about a chore, not yet; no stock room, as before)
             const kitK = kitWay() ? kitFree(wi) : -2
@@ -11062,9 +11217,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             go(path, 'tillGo')
             return
           }
-          // (item 1842, the Commander's 「還坐著的由外場請他結帳」: past closing (from CLOSE_HURRY, 04:45), those done and sat on till there's room in the till's line asked
+          // (item 1842, the Commander's 「還坐著的由外場請他結帳」: past closing, those done and sat on till there's room in the till's line asked
           // in turn if they'd like the bill, by one of the floor at a time: a small bow and a word, and they answer. Nobody's asked over their food)
-          if (SHOP.closing && SHOP.hurry && !SHOP.leaving && given && !ownerServes && wi !== H && !waiters.current.some((x) => x.phase === 'askGo' || x.phase === 'askAt') && askOn()) return
+          if (SHOP.closing && !SHOP.leaving && given && !ownerServes && wi !== H && !waiters.current.some((x) => x.phase === 'askGo' || x.phase === 'askAt') && askOn()) return
+          // (item 1842: from the last orders on, the closing up of the places done with (closeBar): not the dishes' server with the racks bare or a kind of bowl run short and food to go out on
+          // them yet)
+          if (winding() && wi !== H && !(duty !== 'floor' && foodToCome(guestsNow.current, TAKEOUT.orders) && (PLATE_RACK.n <= 0 || wareUrgent(addWares(WARE.sink, WARE.washer), WARE.cab))) && closeBar()) return
           // (item 1098: the dishes' server fills a customer's rice and soup too, ahead of their washing up, once it's waited HELP_FILL (as the
           // second cook goes out for it) and no kind of bowl's run short in the cabinets (what the filling needs is what they wash): in a rush
           // the floor's server is at the food, and the bowls were filled by them alone, the dishes' server at the sink every time
@@ -11083,7 +11241,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1717: a cup of water left at a place no one's at, nothing to clear it with, taken away; item 1792: the floor's round of the
           // dispenser's cups gone with the stainless ones: the paper cups go in the bin by it, or with the plates into the recycling)
           seatCupsTidy()
-          const chore = SHOP.leaving ? null : asked ? 'handwash' : nextChore({ duty, serve: slot >= 0, dirty: dirtyNow.length, sink: atSink ? 0 : staffSink(dirty.current, PILE.n), rack: PLATE_RACK.n,
+          // (item 1842: winding the bar up, the places are closeBar's, their cloth with them; the last few still sat past closing, no more washing up begun, what's left put away overnight)
+          const winds = winding()
+          const chore = SHOP.leaving || (winds && SHOP.closing && WINDING.sat < 3) ? null : asked ? 'handwash' : nextChore({ duty, serve: slot >= 0, dirty: winds ? 0 : dirtyNow.length, sink: atSink ? 0 : staffSink(dirty.current, PILE.n), rack: PLATE_RACK.n,
             // (the draining basket left as it is till the shop opens (the owner, 2026-11-15: "four clean ones in the basket to start, right?":
             // the day's first four, dry already, were carried off to the racks the moment the page came up, the basket bare); the player may)
             dryer: atSink ? { n: 0, left: null } : DRYER, drain: atSink || !open ? { n: 0, left: null } : DRAIN, skewers: skewersDue && (washUrgent(SKEWERS.s) ? 'urgent' : true),
@@ -11094,7 +11254,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // (someone on the bench waiting for a seat (item 600))
             seatWait: BENCH.ids.length > 0,
             // (item 1407: what their cloth for the bar wants)
-            cloth: ragNeed() })
+            cloth: winds ? undefined : ragNeed() })
           if (chore === 'serve') {
             // (item 1098: the customer's bowls still to fill, filled on the way to it, as the floor's server does, and out with it)
             const b = !bowlJob.current && open && !!STATION_OBJ.group && bowlsToServers() ? nextBowls(PLATING.slots[slot]!.seat) : null
@@ -11256,19 +11416,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // on as they came), stooped with the hand broom and the pan (StaffFigure's sweep, as for broken glass) a while; then on along the aisle
       // to the next no one else is on, round the corner to the other counter's once their own's done, or back to their place; the doors
       // opened meanwhile, back at once)
+      // (item 1842: the next one along swept to without a stop, a few small steps and strokes; it was 2.6 s stooped at each and a walk on between them)
       else if (w.phase === 'tidyGo') walk(() => {
-        w.phase = 'tidy'
-        w.t = 0
         // (its stretch taken as swept from now: the next one looked for is another)
         SHIKI.swept.add(w.seat)
-        const n = tidyNext(wi), st = seats[w.seat]
+        const n = floorOn() && !offToday(wi) ? tidyNext(wi) : -1, st = seats[w.seat]
+        if (w.sweepOn && nextTo(w.seat, n)) { w.seat = n; go([w.pos.clone(), aisleBeside(n)], 'tidyGo'); w.sweepOn = true; return }
+        if (!w.sweepOn) w.sweepT = 0
+        w.sweepFor = w.sweepOn || nextTo(w.seat, n) ? SWEEP_END_S : TIDY_S
+        w.phase = 'tidy'
+        w.t = 0
         if (st) {
           const to = n >= 0 && seats[n].counter === st.counter ? seats[n].aisle.clone().sub(st.aisle).setY(0) : null
           const dir = to && to.lengthSq() > 1e-6 ? to : st.along.clone().multiplyScalar(Math.cos(w.yaw - Math.atan2(st.along.x, st.along.z)) >= 0 ? 1 : -1)
           w.yaw = Math.atan2(dir.x, dir.z)
         }
       })
-      else if (w.phase === 'tidy' && (w.t >= TIDY_S || !floorOn())) {
+      else if (w.phase === 'tidy' && (w.t >= (w.sweepFor ?? TIDY_S) || !floorOn())) {
         const from = w.seat
         const n = !floorOn() || offToday(wi) ? -1 : tidyNext(wi)
         if (n >= 0) {
@@ -11276,6 +11440,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const ca = seats[from].counter, cn = seats[n].counter
           w.seat = n
           go([w.pos.clone(), ...(ca === cn ? [] : [aisleCorner(counters[ca === 0 ? cn : ca])]), aisleBeside(n)], 'tidyGo')
+          w.sweepOn = nextTo(from, n)
         }
         // (item 1304: the broom and the pan taken back to the stock room first)
         // (item 1710: and the aisle mopped after, all its stretches, by the first to have swept theirs while the mop's in its bucket)
@@ -12033,7 +12198,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (not the second cook (item 845): back to his board and his own orders, which wait for him while he's out (a quarter of his time
         // out was the dirty plates to the sink))
         // (item 1407: nor without a cloth of their own, or with theirs worn out)
-        const rags = ownerServes ? undefined : clothNeed(CLOTHS.list, wi)
+        // (item 1842: but winding the bar up, nothing's wiped)
+        const rags = ownerServes || winding() ? undefined : clothNeed(CLOTHS.list, wi)
         const by = SHOP.leaving || wi === H || rags === 'none' || rags === 'must' ? [] : onTheWay(here.counter, runs.current.filter((x) => x.phase === 'dirty' && !spoken.has(x.key) && !stillAt(x))
           .map((x) => ({ run: x, counter: seats[x.seat].counter, far: seats[x.seat].mid.distanceTo(here.mid) })))
         if (by.length) {
@@ -12176,7 +12342,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const n = clothOf(CLOTHS.list, wi, 'table'), now = minutesNow()
           if (n >= 0) clothWashed(CLOTHS.list[n], now)
           meterWater('dish')
-          if (n >= 0 && (SHOP.leaving || offToday(wi) || clothPick(CLOTHS.list, 'table', now) >= 0) && clothWay()) {
+          if (n >= 0 && (dayDone(wi) || clothPick(CLOTHS.list, 'table', now) >= 0) && clothWay()) {
             w.washed = true
             go([...kitchenRoute(w.pos, home.at), ...homeToLane(wi).slice(1)], 'clothGo')
           } else go(kitchenRoute(home.at, w.pos), 'back')
@@ -12193,7 +12359,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (before the hooks: the one they've brought on its own hook, a dry one off its; done for the day, only hung up; with none of their own, only taken, wet if
       // there's none dry)
       else if (w.phase === 'clothIn') walk(() => {
-        const way = clothWay(), l = CLOTHS.list, n = clothOf(l, wi, 'table'), done = SHOP.leaving || offToday(wi), now = minutesNow()
+        const way = clothWay(), l = CLOTHS.list, n = clothOf(l, wi, 'table'), done = dayDone(wi), now = minutesNow()
         if (way) face(way.ahead)
         w.take = done ? -1 : n >= 0 ? clothPick(l, 'table', now) : clothAny(l, 'table', now)
         w.hang = done || w.take >= 0 ? n : -1
@@ -12238,16 +12404,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1210: its paper off for the night; on along the aisle to the next place with one down that no one else is on (item 1237: round
         // the corner to the other counter's once their own's are done), or back to their place, and from there home)
         // (item 1216: folded onto those on their left hand)
-        w.papers = (w.papers ?? 0) + 1
-        SHIKI.away.add(w.seat)
-        SHIKI.swap.delete(w.seat)
-        SHIKI.used.delete(w.seat)
+        if (!SHIKI.away.has(w.seat)) {
+          w.papers = (w.papers ?? 0) + 1
+          SHIKI.away.add(w.seat)
+          SHIKI.swap.delete(w.seat)
+          SHIKI.used.delete(w.seat)
+        }
         const n = closeNext(wi)
         if (n >= 0) {
           const from = w.seat
           w.seat = n
           alongBar(from, n, squareAt(n), 'closeGo')
-        } else go(upToBar(backPath(wi, w.seat), w.seat, w.pos), 'back')
+          // (item 1842: or the next one's setting coming off it just now, stood by for it)
+        } else if (!standsBy('papers')) go(upToBar(backPath(wi, w.seat), w.seat, w.pos), 'back')
       }
       // (item 1349: on the round for the pairs, at a place: its pair off its rest onto the tray, then the basket it shares with the next emptied
       // onto it (closeUp's chopsPlace); on to the next, or back in through their gate and across to the sink with them)
@@ -12284,7 +12453,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const from = w.seat, n = chNext(wi)
           w.chX = undefined
           if (n >= 0) { w.seat = n; go(seatToSeat(w.pos, from, n), 'chGo') }
-          else {
+          // (item 1842: or the next one's plates coming off it just now, stood by for it)
+          else if (!standsBy('sets')) {
             w.seat = -1
             if ((w.chPairs ?? 0) + (w.chBalls ?? 0) + settingsOn(w) > 0) {
               const back = backPath(wi, from).reverse()
@@ -12922,7 +13092,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (wiping the floor after: stooped as they sweep, the broom put by, the cloth in their hand on the floor (item 116))
       // (wiping the floor its own: stooped as for the sweep, but the broom and the dustpan put by and the cloth in hand (item 164: the three
       // were out together, the sweep's flag kept on for the stoop))
-      if (o) { o.userData.sweep = w.phase === 'sweep' || w.phase === 'tidy' ? w.t : undefined; o.userData.floorWipe = w.phase === 'wipeFloor' ? w.t : undefined; o.userData.broom = !!w.broom }
+      // (item 1842: along the aisle, the strokes on from one stretch to the next)
+      const sweepsOn = w.phase === 'tidy' || (w.phase === 'tidyGo' && !!w.sweepOn)
+      if (sweepsOn) w.sweepT = (w.sweepT ?? 0) + adv
+      if (o) { o.userData.sweep = w.phase === 'sweep' ? w.t : sweepsOn ? w.sweepT : undefined; o.userData.floorWipe = w.phase === 'wipeFloor' ? w.t : undefined; o.userData.broom = !!w.broom }
       // (item 1710: the mop: worked over the floor (seconds in), carried, its head in the wringer as it's wrung (a little down in it as the lever's
       // pressed) or up out of it as it's taken out and stood back)
       if (o) {
@@ -13643,10 +13816,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const ragToGo = !!given && !ownerServes && wi !== H && ragLeft(wi)
       // (item 1608: nor with what the last customers left at the places still to take up)
       // (item 1842: nor once there's no time for more: straight off home)
-      if (o && SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase === 'idle' && !ragToGo && closeTime() && !(given && (closeNext(wi) >= 0 || chFor(wi) || leftToClear().length > 0 || stoolNext(wi) >= 0 || floorLeft(wi)))) sipStart(true)
+      // (nor late: the drink's an early night's)
+      if (o && SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase === 'idle' && !ragToGo && sipsBeforeHome(SHOP.late) && closeTime() && !(given && closeLeft(wi))) sipStart(true)
       // (item 1393: and one off today, what they were at done, the shop going on without them; item 1837: the bar closed up first, not needed for the last takeaways)
       // (item 1710: nor with the aisle still to sweep; and in the night, the shop shut while they mopped: home once it's put back)
-      if (o && !ownerServes && wi !== H && (SHOP.leaving || offToday(wi) || nightShut()) && (w.out || (w.phase === 'idle' && !ragToGo && !(closesUp(wi) && given && (closeNext(wi) >= 0 || chFor(wi) || leftToClear().length > 0 || stoolNext(wi) >= 0 || floorLeft(wi)))))) {
+      if (o && !ownerServes && wi !== H && (SHOP.leaving || offToday(wi) || nightShut()) && (w.out || (w.phase === 'idle' && !ragToGo && !(closesUp(wi) && given && closeLeft(wi))))) {
         // (the shop's shut and empty: finishing up a moment where they are, then out through their gate, along the aisle (round the corner
         // from the side counter's) to the front door, a nod back in, and through it fading, as the customers go (commuteWalk))
         const id = servers[wi]?.id ?? `server${wi}`
@@ -15466,6 +15640,8 @@ const KIT_GRAB = 0.45, KIT_OFF = 0.55, KIT_TAKE_S = 1.05, KIT_ON = 0.2, KIT_TIP_
 /** (item 1820) how long the long things take to be up as they're carried into the stock room, and down again (s); how they're held there (cleanTools'
  * carryHand); scratch */
 const TOOLS_UP_S = 0.2, KIT_HELD = { narrow: 1, toolsUp: 1 }, KIT_V = new THREE.Vector3()
+/** how far along their way a server is: their pace picked up from a standstill (rampedAlong); (item 1842) on along the aisle sweeping, at it already */
+const alongBy = (w: { t: number; len: number; sweepOn?: boolean }) => (w.sweepOn ? Math.min(w.len, SERVER_SPEED * w.t) : rampedAlong(w.t, w.len))
 /** (item 1304) the phases of a trip to the sweeping things and back that hold the stock room's lane */
 const KIT_LANE = new Set<string>(['kitGo', 'kitWait', 'kitIn', 'kitTake', 'kitDump', 'kitPut', 'strayStowWait', 'strayStowIn', 'strayStow',
   // (item 1710: at the mop's bucket)
