@@ -3,6 +3,7 @@ import { feature, scenario } from './bdd'
 import { CLOSE_HARD, EACH_MOST, EACH_OF, NEARLY, OWED_HARD, OWED_LAST, OWED_MOST, PACK_BY, TURNED_MOST, eachMin, gapOf, lastCrew, lateFate, staysOn, takesOrder, wantedOf } from '@/game/guests/lastOrders'
 import { AHEAD_MIN, FETCH_MIN, PREP_MIN, readyIn } from '@/game/guests/phoneOrders'
 import { FIRE_LOW, FIRE_OUT, keptRate, roastRate } from '@/game/kitchen/fireTend'
+import { FEW_OFF, FEW_TIDY } from '@/data/commuteLines'
 import { LINES } from '@/data/lines'
 
 // (item 1837: takeaways taken round closing were never made or never handed over, the staff gone home on them)
@@ -96,6 +97,10 @@ feature('打烊前後的外帶不丟單（第 1837 項）', () => {
     then('只留幾個人', (w) => { expect(staysOn(w.now)).toBe('few') })
     and('爐邊的老闆以外，留的是裝盒的三廚、門口那位外場', (w) => { expect(lastCrew(w.crew)).toEqual(['third', 'floor']) })
     and('沒有三廚的晚上，裝盒的是二廚', (w) => { expect(lastCrew(w.crew.filter((m: { role: string }) => m.role !== 'sous'))).toEqual(['second', 'floor']) })
+    and('要先收吧台的那位外場說「收好再走」，其他人說「先走了」', () => {
+      expect(FEW_TIDY.zh.every((x) => x.includes('收'))).toBe(true); expect(FEW_TIDY.ja.every((x) => x.includes('片付け'))).toBe(true); expect(FEW_TIDY.en.every((x) => x.includes('bar'))).toBe(true)
+      expect(FEW_OFF.zh.some((x) => x.includes('收'))).toBe(false); expect(FEW_OFF.ja.some((x) => x.includes('片付け'))).toBe(false); expect(FEW_OFF.en.some((x) => x.includes('bar'))).toBe(false)
+    })
     and('外場只有一位，就是他留', (w) => { expect(lastCrew(w.crew.filter((m: { id: string }) => m.id !== 'floor'))).toEqual(['third', 'dish']) })
     but('最後一張剛交出去、客人正走出門的，等他走出去就一起下班', (w) => { expect(staysOn({ ...w.now, toGo: 0 })).toBe('all'); expect(staysOn({ ...w.now, toGo: 0, callers: 0 })).toBe('none') })
   })

@@ -57,12 +57,17 @@ export const SHIFT_DONE: Lines = {
   ja: ['シフト上がります、お先に失礼します！', '時間なので上がります。あとはよろしくお願いします！'],
   en: ["My shift's done. I'm off, good work, everyone!", "That's my eight hours. Over to you all, see you!"],
 }
-/** (item 1837) past closing with only takeaways left to hand over: those not needed for them (game/guests/lastOrders' lastCrew) done for the night, the
- * place put straight first, then home */
+/** (item 1837) past closing with only takeaways left to hand over: those not needed for them (game/guests/lastOrders' lastCrew) done for the night, off home */
 export const FEW_OFF: Lines = {
-  zh: ['剩下的外帶就交給你們了，我收一收先走囉！', '店裡的客人都走了，我先下班，外帶拜託啦！'],
-  ja: ['残りのお持ち帰り、お願いします。片付けたら上がりますね！', '店内はもう大丈夫ですね。お先です、お持ち帰りは任せます！'],
-  en: ["I'll tidy up and head off. The last takeaways are yours!", "That's everyone who ate in. I'm off, the takeaways are yours!"],
+  zh: ['剩下的外帶就交給你們了，我先走囉！', '店裡的客人都走了，我先下班，外帶拜託啦！'],
+  ja: ['残りのお持ち帰り、お願いします。お先に上がりますね！', '店内はもう大丈夫ですね。お先です、お持ち帰りは任せます！'],
+  en: ["I'm heading off. The last takeaways are yours!", "That's everyone who ate in. I'm off, the takeaways are yours!"],
+}
+/** (item 1837) and the server who isn't, the bar closed up first (GuestBar3D's closesUp): "I'm off", one said, and was at it an hour yet */
+export const FEW_TIDY: Lines = {
+  zh: ['外帶就交給你們了，我把吧台收好再走！', '店裡的客人都走了，我先收吧台，外帶拜託啦！'],
+  ja: ['お持ち帰りはお願いします。カウンターを片付けたら上がりますね！', '店内はもう大丈夫ですね。カウンターを片付けるので、お持ち帰りは任せます！'],
+  en: ["The takeaways are yours. I'll close up the bar and head off!", "That's everyone who ate in. I'll do the bar, the takeaways are yours!"],
 }
 /** (item 1393) one of the staff let go while they're in: what they're at finished, then out */
 export const LET_GO: Lines = {
