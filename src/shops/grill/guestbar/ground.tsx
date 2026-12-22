@@ -34,6 +34,7 @@ import { puddleSplash } from '@/shops/grill/sounds/restroomSound'
 import { GRANITE_TILE, graniteDetail } from './castleWall'
 import { skyNow } from '@/shops/grill/dining/ambient'
 import { GROUND_AREA } from './onGround'
+import { earthDeep } from './earthDeep'
 
 // (item 1524: the earth's and the gravel's levels are in fixedSizes, which imports nothing; handed on from here as they were)
 export { EARTH_Y, GRAVEL_Y }
@@ -70,6 +71,8 @@ const EARTH_REACH = 0.42, EARTH_BAND = 0.36, EARTH_FADE = 0.04, EARTH_PX = 96, E
 /** (item 828, the owner's 「然後到最外圍就稍微淡些」) its outermost band lighter: how wide, and how much paler at its very edge (item 1083: it
  * was fainter, half see-through at its edge; its side under it now, it's paler, as dry crumbled earth is) */
 const EARTH_THIN = 0.13, EARTH_EDGE = 0.12
+/** how far in the earth's picture is its own colour as painted: past its dust, its thin band and its fade */
+const EARTH_PLAIN = Math.max(0.15, EARTH_THIN, EARTH_SOFT)
 /** (item 1002, the owner's 「有角的地方都改成圓的」, red rings round two of its corners) the earth's corners rounded this far, and where its
  * shapes meet the corner between them as much (a smooth union of the two) */
 const EARTH_ROUND = 0.4
@@ -968,26 +971,7 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     // band's side across the narrow band before the shop's front, it was a dark seam out from the shop's corner))
     // (item 1002: each shape a box with its corners rounded EARTH_ROUND (a rounded box's distance), the two put together smoothly, so the
     // corner where the band before the door meets the square rounds too; inside, how far in, as before)
-    const boxSd = (wx: number, wz: number, r: Rect) => {
-      const cx = (r[0] + r[2]) / 2, cz = (r[1] + r[3]) / 2, rr = Math.min(EARTH_ROUND, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2)
-      const qx = Math.abs(wx - cx) - (r[2] - r[0]) / 2 + rr, qz = Math.abs(wz - cz) - (r[3] - r[1]) / 2 + rr
-      return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - rr
-    }
-    const deep = new Float32Array(cw * ch)
-    for (let y = 0; y < ch; y++) {
-      const z = Z0 + (y + 0.5) / sz
-      for (let x = 0; x < cw; x++) {
-        const wx = X0 + (x + 0.5) / sx
-        let d = 1e9
-        for (const r of shapes) {
-          const b = boxSd(wx, z, r)
-          // (a smooth union: the least of the two, eased together within EARTH_ROUND of where they meet)
-          const h = Math.min(1, Math.max(0, 0.5 + 0.5 * (b - d) / EARTH_ROUND))
-          d = d > 1e8 ? b : b + (d - b) * h - EARTH_ROUND * h * (1 - h)
-        }
-        deep[y * cw + x] = -d
-      }
-    }
+    const deep = earthDeep(shapes, X0, Z0, sx, sz, cw, ch, EARTH_ROUND)
     // (its colour and its fade put together by hand, not cut out on the canvas: a canvas keeps nothing of a colour where it's wholly clear
     // (black there), and the picture's smaller copies averaged that black into its edge, a dark ring round it as it faded. Each pixel the
     // earth's own colour, clear or not; drier and paler toward its edge, as earth nobody waters is (it fades out to dust, not to a dark
@@ -1001,7 +985,13 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       for (let x = 0; x < cw; x++) {
         // (item 1002: the dust toward its edge a touch, not a pale rim of its own (it was 0.62))
         // (item 1083: its outermost band paler still, where it was fainter (item 828): its edge solid now, its side under it)
-        const i = x * 4, d = deep[y * cw + x], du = 0.15 * (1 - ease(d, 0.05, 0.15)) + EARTH_EDGE * (1 - ease(d, 0, EARTH_THIN))
+        const i = x * 4, d = deep[y * cw + x]
+        // (item 1833: past where any of it reaches, all but its rim: the earth's own colour as it is)
+        if (d >= EARTH_PLAIN) {
+          data[to + i] = col[from + i]; data[to + i + 1] = col[from + i + 1]; data[to + i + 2] = col[from + i + 2]; data[to + i + 3] = 255
+          continue
+        }
+        const du = 0.15 * (1 - ease(d, 0.05, 0.15)) + EARTH_EDGE * (1 - ease(d, 0, EARTH_THIN))
         data[to + i] = col[from + i] + (200 - col[from + i]) * du
         data[to + i + 1] = col[from + i + 1] + (182 - col[from + i + 1]) * du
         data[to + i + 2] = col[from + i + 2] + (152 - col[from + i + 2]) * du

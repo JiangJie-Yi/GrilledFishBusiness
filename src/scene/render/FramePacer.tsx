@@ -1,7 +1,8 @@
 import { memo, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { PACE, holdPace, newPace, paceFrame } from '@/game/system/framePace'
+import { PACE, STEPS, drawnBy, holdPace, newPace, paceFrame, type PaceLevel } from '@/game/system/framePace'
 import { GAME_SPEED } from '@/scene/kit/speed'
+import { FIRST_PACE, QUALITY, stepDown } from './quality'
 
 /** the frame rate it's held to once it's still lagging on a lighter canvas */
 const CAP_FPS = 30
@@ -9,12 +10,32 @@ const CAP_FPS = 30
 const MAX_STEP = 0.1
 /** ?pace=0: never steps down (for measuring how heavy a view is) */
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pace') === '0'
+/** (item 1833) where it settled the last time on this machine, kept KEEP_MS (`canteen-pace`): the next visit starts there, not the best first
+ * and down again step by step through its first half minute, and tries for better after a while as ever. A first visit starts where its
+ * graphics chip says (FIRST_PACE). `?pace=<1..4>` starts at that level */
+const KEY = 'canteen-pace'
+const KEEP_MS = 14 * 24 * 3600e3
+/** it's run this long (s) before where it is counts as settled */
+const SETTLED_S = 60
+const START: PaceLevel = (() => {
+  if (OFF || typeof location === 'undefined') return 0
+  const asked = Number(new URLSearchParams(location.search).get('pace'))
+  if (asked >= 1 && asked < STEPS.length) return Math.floor(asked) as PaceLevel
+  try {
+    const r = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { level?: number; tier?: string; at?: number } | null
+    if (r && r.tier === QUALITY.tier && typeof r.level === 'number' && r.level >= 0 && r.level < STEPS.length && Date.now() - (r.at ?? 0) < KEEP_MS) return Math.floor(r.level) as PaceLevel
+  } catch { /* (storage blocked, or not what was kept) */ }
+  return FIRST_PACE
+})()
+/** the page told how it's drawn (`data-pace` on its root, none at the best): the fixed views' soft focus not blurred but only shaded round
+ * its edges (styles/panels.css): a blur of the whole picture every frame, over it, the browser's own work on the same graphics */
+const tell = (level: number) => { if (typeof document !== 'undefined') { if (level) document.documentElement.dataset.pace = `${level}`; else delete document.documentElement.dataset.pace } }
 
 /** the resolution the pacer has stepped the 3D view down to (null: as the page asks for it), for the Canvas's own `dpr` to follow
  * (usePacedDpr). Given anything else, R3F set the canvas back to it each time the page redrew, several times a second while the shop's
  * open, and the pacer down again each frame after: the canvas flicking between the two resolutions, reallocated each time (the owner saw
  * the screen flickering, only with the shop open, on a machine slow enough for the pacer to have stepped in) */
-let paced: number | null = null
+let paced: number | null = STEPS[START].dpr
 const pacedSubs = new Set<() => void>()
 const setPaced = (dpr: number | null) => {
   if (paced === dpr) return
@@ -29,14 +50,22 @@ let heldFor = 0
 export function holdPacer(s: number = PACE.HOLD_S) { heldFor = Math.max(heldFor, s) }
 // (and after a hot update while the game's being worked on: parts of the scene built again, shaders compiled again)
 if (import.meta.hot) import.meta.hot.on('vite:afterUpdate', () => holdPacer(10))
+/** (item 1833) the shop out of sight, a phone's card over it (the window made that small, game/device's shopView): stood still and not drawn, as
+ * in a tab out of sight; seen again, it goes on from where it was, its first slow frames not counted */
+let covered = false
+export function coverShop(on: boolean) {
+  if (covered && !on) holdPacer(3)
+  covered = on
+}
 export const usePacedDpr = () => useSyncExternalStore((f) => { pacedSubs.add(f); return () => { pacedSubs.delete(f) } }, () => paced, () => null)
+tell(START)
 
 /**
  * Drives the 3D view's clock, and keeps it smooth on a machine that can't keep up.
  *
  * - Lagging: when the frame rate stays low it first draws the canvas at one pixel per screen pixel, and if that isn't
  *   enough holds it to a steady 30 frames a second (an even 30 looks smoother than a stuttering 40); fast again a good while, it
- *   goes back (game/framePace: when, and why not sooner).
+ *   goes back (game/framePace: when, and why not sooner). (item 1833) One that can't hold 30 either draws it smaller, if that helps.
  * - Game speed (GAME_SPEED, the ×2 button): the loop is run by hand, the game's clock moving on at that many times
  *   the real one, so everything in the scene (cooking, customers, servers) goes that much faster together.
  *
@@ -47,28 +76,50 @@ export const usePacedDpr = () => useSyncExternalStore((f) => { pacedSubs.add(f);
 // of the page or the scene, about three times a second, for nothing)
 export const FramePacer = memo(function FramePacer() {
   const { setDpr, setFrameloop, advance, clock, gl, get } = useThree()
-  const pace = useRef(newPace())
-  const capped = useRef(false)
+  const pace = useRef(newPace(START))
+  const capped = useRef<boolean>(STEPS[START].hold)
+  const beaten = useRef(false)
   // (the tab coming back: its first frames come slow)
   useEffect(() => {
     const back = () => { if (!document.hidden) holdPacer(3) }
     document.addEventListener('visibilitychange', back)
     return () => document.removeEventListener('visibilitychange', back)
   }, [])
+  // (item 1833: where it settled kept for the next visit, as the page's left)
+  useEffect(() => {
+    if (OFF) return
+    const keep = () => {
+      const p = pace.current
+      if (p.clock < PACE.WARMUP_S + SETTLED_S) return
+      try {
+        // (at its best: nothing kept, unless its first visit would start lower)
+        if (p.level || FIRST_PACE) localStorage.setItem(KEY, JSON.stringify({ level: p.level, tier: QUALITY.tier, at: Date.now() }))
+        else localStorage.removeItem(KEY)
+      } catch { /* (storage blocked) */ }
+    }
+    window.addEventListener('pagehide', keep)
+    return () => window.removeEventListener('pagehide', keep)
+  }, [])
 
   useFrame((_, dt) => {
     const p = pace.current
-    // (drawn lightly, it stays at one pixel per screen pixel: the Canvas's dpr follows it, usePacedDpr)
-    if (p.level >= 1 && gl.getPixelRatio() !== 1) { setPaced(1); setDpr(1) }
+    // (drawn lightly, it stays at one pixel per screen pixel (or smaller, STEPS): the Canvas's dpr follows it, usePacedDpr)
+    const at = STEPS[p.level].dpr
+    if (at !== null && gl.getPixelRatio() !== at) { setPaced(at); setDpr(at) }
     if (heldFor) { holdPace(p, heldFor); heldFor = 0 }
     if (OFF || document.hidden || GAME_SPEED.value === 0) return
     // (at ×2 the clock runs faster than the frames come: it's real frames per real second that are counted)
     const act = paceFrame(p, dt / GAME_SPEED.value)
+    // (item 1833: at the last of its steps and still far too slow: the next visit a level lower, as after a lost view (quality's stepDown))
+    if (p.beaten && !beaten.current) { beaten.current = true; if (QUALITY.tier !== 'low') stepDown() }
     if (!act) return
-    capped.current = p.level === 2
+    const { dpr, hold } = STEPS[p.level]
+    capped.current = hold
+    tell(p.level)
     // (the resolution set only when it changes: a needless setDpr asks R3F for a frame of its own, see below)
-    if (p.level >= 1) { setPaced(1); if (gl.getPixelRatio() !== 1) setDpr(1) } else setPaced(null)
-    if (import.meta.env.DEV) console.info(`[pacer] ${p.fps.toFixed(0)} fps: ${act === 'down' ? 'down' : 'back up'} to ${['the full resolution', 'one pixel per screen pixel', 'one pixel per screen pixel, held to 30 a second'][p.level]}`)
+    setPaced(dpr)
+    if (dpr !== null && gl.getPixelRatio() !== dpr) setDpr(dpr)
+    if (import.meta.env.DEV) console.info(`[pacer] ${p.fps.toFixed(0)} fps: ${act === 'down' ? 'down' : 'back up'} to ${dpr === null ? 'the full resolution' : `${dpr} canvas pixels per screen pixel`}${hold ? ', held to 30 a second' : ''}`)
   })
 
   // the loop run by hand (held to 30, or the game sped up): a frame drawn only once a frame's time has gone by, the
@@ -82,7 +133,7 @@ export const FramePacer = memo(function FramePacer() {
     let shown = 0
     const tick = (t: number) => {
       raf = requestAnimationFrame(tick)
-      const want = capped.current || GAME_SPEED.value !== 1
+      const by = drawnBy(capped.current, GAME_SPEED.value, covered), want = by !== 'loop'
       if (want !== manual) {
         manual = want
         last = t
@@ -99,6 +150,7 @@ export const FramePacer = memo(function FramePacer() {
         setFrameloop(want ? 'never' : 'always')
       }
       if (!manual) return
+      if (by === 'none') { last = t; return }
       if (capped.current && t - last < 1000 / CAP_FPS - 2) return
       const step = Math.min(MAX_STEP, Math.max(0, (t - last) / 1000))
       last = t

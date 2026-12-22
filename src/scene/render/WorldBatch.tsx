@@ -4,10 +4,11 @@ import { useProgress } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { bakeable, colourVertices, keepAttrsOf, keptExtras, keyOf, letGoOf, plainShared } from './StaticBatch'
-import { laterPending, laterSeen, sceneDrawn } from './Later'
+import { laterPending, laterSeen, lastStageIn, sceneDrawn } from './Later'
 import { HOVER, anyLit } from '@/scene/interact/hoverGlow'
 import { HOME_LOOKS, WORLD, asDrawn, clearRoots, findRoots, giveBack, inRoom, inRoomOf, mergeAway, mergeState, positionsOnGpu, putBack, remakeWhole, rootsToFind, takeOut, watchDrawing, type MergeState, type WorldSpan } from './worldMerge'
 import { CELLS } from './cellRuns'
+import { deal, dropPool, poolKind, poolMesh, poolReady, strayed } from './picturePool'
 import { sunLeavesOutMesh } from './indoorSun'
 import { STILL, markRecord, worldMark } from './hiddenMatrices'
 import { paused } from '@/scene/kit/speed'
@@ -15,6 +16,9 @@ import { NO_RAY } from '@/scene/interact/pickable'
 
 /** how often (ms) the room's meshes are looked over for what's kept still (the same place at two looks running) */
 const LOOK_MS = 1200
+/** (item 1833) and this often till it's first made, once the shop's all in behind the loading veil but for the warming-up (Prewarm's hold): what
+ * came in last has been seen keeping still by the time the veil's ready to lift, a moment after (game/system/veilWait), and is merged with the rest */
+const FIRST_LOOK_MS = 300
 /** what's come in and kept still since it was made, ADD_MIN or more of it, merged on its own and added to it, ADD_MS apart (never made again
  * whole by itself: what's taken out is drawn by itself, as before the merge; made again whole only as the editor's shut) */
 const ADD_MIN = 24
@@ -58,6 +62,20 @@ const CENTRE = new THREE.Vector3()
  * closure there too): 26 MB of the room's merges kept for nothing */
 function letGoOnGpu(this: THREE.BufferAttribute) {
   (this as unknown as { array: unknown }).array = null
+}
+/** (item 1833) the pieces with pictures of their own drawn from pools of them, up to eight a draw (scene/render/picturePool); `?wpool=0`: each
+ * look by itself, as before (to set the two side by side) */
+const POOLED = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wpool') !== '0'
+/** whether a piece's points can go with any other's in a pool (none of its own asked for; no see-through in their colours) */
+const poolable = (m: THREE.Mesh) => !keepAttrsOf(m).length && !((m.material as THREE.Material).vertexColors && m.geometry.attributes.color?.itemSize === 4)
+/** a baked shape's numbers all plain ones of a kind (a model's may be packed, a colour's in bytes), so any goes with any */
+function evenOut(g: THREE.BufferGeometry) {
+  for (const [k, a] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
+    if (a.array instanceof Float32Array && !a.normalized) continue
+    const n = a.itemSize, x = new Float32Array(a.count * n)
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) x[i * n + c] = a.getComponent(i, c)
+    g.setAttribute(k, new THREE.BufferAttribute(x, n))
+  }
 }
 /** a stretch's place in the order they're laid out: along the room's depth, then across */
 const cellOrder = (a: string, b: string) => { const [ax, az] = a.split(',').map(Number), [bx, bz] = b.split(',').map(Number); return az - bz || ax - bx }
@@ -157,7 +175,13 @@ type Watch = { m: THREE.Mesh; at: THREE.Matrix4; mat: THREE.Material; colour: nu
   last: THREE.Matrix4 | null
   /** (item 767) what it's under as last found (inRoomOf): from its parent up to its end (the room, or the hideRoot it's merged within), not
    * with it; null: not found yet */
-  up: THREE.Object3D[] | null; upEnd: THREE.Object3D | null }
+  up: THREE.Object3D[] | null; upEnd: THREE.Object3D | null
+  /** (item 1833) the pool it's drawn from (its merged mesh; null: none, its look's own) and its place there; its shape's UVs' version */
+  pool: THREE.Mesh | null; place: number; uv: number }
+const uvOf = (g: THREE.BufferGeometry) => (g.attributes.uv as THREE.BufferAttribute | undefined)?.version ?? 0
+/** (item 1833) how it's drawn no longer how it was merged: its colour or its glow, or, a pool's, whatever the pool doesn't follow */
+const changed = (w: Watch) => (w.pool ? (strayed(w.mat, w.pool, w.place) || uvOf(w.geo) !== w.uv ? 'look' : '')
+  : hexOf(w.mat, 'color') !== w.colour ? 'colour' : hexOf(w.mat, 'emissive') !== w.glow ? 'glow' : '')
 // (item 767: its colour as it's kept, in the working space: three's own getHex turns it into sRGB first, a power for each of r, g and b, for
 // each watched mesh every sixth frame (0.15% of a busy frame's work); a change shows as well in either)
 const hexOf = (m: THREE.Material, k: 'color' | 'emissive') => ((m as THREE.MeshToonMaterial)[k] as THREE.Color | undefined)?.getHex(THREE.LinearSRGBColorSpace) ?? -1
@@ -199,7 +223,7 @@ export const WorldBatch = memo(function WorldBatch() {
     const b = built.current
     if (!b) return
     built.current = null
-    for (const m of b.meshes) { m.removeFromParent(); m.geometry.dispose() }
+    for (const m of b.meshes) { m.removeFromParent(); m.geometry.dispose(); dropPool(m) }
     for (const w of b.watch) giveBack(w.m)
     clearRoots()
     WORLD.dirty = true
@@ -226,7 +250,7 @@ export const WorldBatch = memo(function WorldBatch() {
       if (w.last) w.last.copy(m.matrixWorld)
       else w.last = m.matrixWorld.clone()
       const back = m.visible && m.material === w.mat && m.geometry === w.geo && (m.geometry.attributes.position as THREE.BufferAttribute).version === w.ver
-        && m.layers.mask === w.layers && w.mat.visible !== false && hexOf(w.mat, 'color') === w.colour && hexOf(w.mat, 'emissive') === w.glow
+        && m.layers.mask === w.layers && w.mat.visible !== false && !changed(w)
         && (here || (still && sameTurn(m.matrixWorld, w.at))) && inRoomOf(w, scene)
       if (!back) { homeLooks.current.delete(m); continue }
       const n = (homeLooks.current.get(m) ?? 0) + 1
@@ -259,7 +283,9 @@ export const WorldBatch = memo(function WorldBatch() {
       WORLD.out = 0
       tried.current = new WeakSet()
     }
-    const groups = new Map<string, { mat: THREE.Material; list: THREE.Mesh[]; cast: boolean; take: boolean; order: number; colours: boolean; root: THREE.Object3D; layers: number; plain: boolean }>()
+    /** (`pool`, item 1833: every piece its pool can draw, whatever its picture; else one look's) */
+    type Group = { mat: THREE.Material; list: THREE.Mesh[]; cast: boolean; take: boolean; order: number; colours: boolean; root: THREE.Object3D; layers: number; plain: boolean; pool: boolean }
+    const groups = new Map<string, Group>()
     /** (item 767) each mesh's stretch of the room, its look's mesh laid out stretch by stretch (RUNS) */
     const cellOf = new Map<THREE.Mesh, string>()
     /** (item 1581) the pieces the sun's map leaves out, each by itself as the shadow pacer would were it drawn by itself (indoorSun's
@@ -283,10 +309,13 @@ export const WorldBatch = memo(function WorldBatch() {
       }
       // (an ink hull's width left out of its look (item 598): each one's pushed out by its own as it's baked, the merged one drawn with none;
       // apart by width, the ink was 38 of the room's draws)
-      const look = isHull(mat) ? keyOf(mat).replace(/\|uWidth=[^|]*/, '') : keyOf(mat)
+      // (item 1833: and what has a picture of its own with all the rest drawn as it is, dealt out into pools below)
+      const kind = POOLED && !plain && !isHull(mat) && poolable(m) ? poolKind(mat) : null
+      const pool = kind !== null && poolReady(kind)
+      const look = pool ? kind : isHull(mat) ? keyOf(mat).replace(/\|uWidth=[^|]*/, '') : keyOf(mat)
       if (RUNS && cell) cellOf.set(m, cell)
       const key = `${look}|${m.renderOrder}|${m.castShadow}|${m.receiveShadow}|${root.uuid}|${RUNS ? '' : cell}|L${m.layers.mask}`
-      const g = groups.get(key) ?? { mat, list: [], cast: m.castShadow, take: m.receiveShadow, order: m.renderOrder, colours: !!(mat as THREE.MeshToonMaterial).vertexColors, root, layers: m.layers.mask, plain: !!plain }
+      const g = groups.get(key) ?? { mat, list: [], cast: m.castShadow, take: m.receiveShadow, order: m.renderOrder, colours: !!(mat as THREE.MeshToonMaterial).vertexColors, root, layers: m.layers.mask, plain: !!plain, pool }
       g.list.push(m)
       groups.set(key, g)
     }
@@ -311,8 +340,27 @@ export const WorldBatch = memo(function WorldBatch() {
     }
     const made: THREE.Mesh[] = []
     const watch: Watch[] = []
+    // (item 1833) what's to be one draw each: a look's own, or a pool's looks (`looks`: each one's pieces, by its place) near each other. Every
+    // piece of a pool's goes into one (a last draw of a single piece too: what's under it may count on it)
+    const draws: (Group & { looks: THREE.Mesh[][] | null })[] = []
     for (const g of groups.values()) {
       if (g.list.length < 2) continue
+      if (!g.pool) { draws.push({ ...g, looks: null }); continue }
+      const looks = new Map<string, { list: THREE.Mesh[]; at: THREE.Vector3 }>()
+      for (const m of g.list) {
+        const k = keyOf(m.material as THREE.Material), x = looks.get(k) ?? { list: [], at: new THREE.Vector3() }
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere()
+        x.list.push(m)
+        x.at.add(CENTRE.copy(m.geometry.boundingSphere!.center).applyMatrix4(m.matrixWorld))
+        looks.set(k, x)
+      }
+      if (looks.size === 1) { draws.push({ ...g, looks: null }); continue }
+      for (const x of looks.values()) x.at.divideScalar(x.list.length)
+      for (const some of deal([...looks.values()])) draws.push({ ...g, list: some.flatMap((x) => x.list), looks: some.map((x) => x.list) })
+    }
+    for (const g of draws) {
+      const placeOf = new Map<THREE.Mesh, number>()
+      g.looks?.forEach((l, i) => { for (const m of l) placeOf.set(m, i) })
       // (item 767: laid out stretch by stretch of the room, each stretch's run of points one after another; the same order within one)
       // (item 1581: and within each, the pieces the sun's map leaves out after the rest)
       if (RUNS && g.root === scene) g.list.sort((a, b) => cellOrder(cellOf.get(a) ?? '0,0', cellOf.get(b) ?? '0,0') || Number(sunlessOf.has(a)) - Number(sunlessOf.has(b)))
@@ -326,6 +374,7 @@ export const WorldBatch = memo(function WorldBatch() {
         const push = pushOf(m.material as THREE.Material)
         const own = push ? pushedOut(m.geometry, push) : m.geometry
         const x = bakeable(own, toRoot ? new THREE.Matrix4().multiplyMatrices(toRoot, m.matrixWorld) : m.matrixWorld, keepAttrsOf(m))
+        if (g.looks) { evenOut(x); x.setAttribute('jgsPic', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count).fill(placeOf.get(m)!), 1)) }
         // (a plain colour's on its points; the shared material's already plain colours have theirs)
         // (asked of each mesh, not its look's first: a look begun by a piece already on the shared material (plainColours) took the plain
         // colours after it as white (the room's rim, a book under the till, the first try))
@@ -373,7 +422,8 @@ export const WorldBatch = memo(function WorldBatch() {
       for (const k of ['normal', 'uv', 'color', ...more]) (geo.attributes[k] as THREE.BufferAttribute | undefined)?.onUpload(letGoOnGpu)
       const pos = geo.attributes.position as THREE.BufferAttribute
       pos.onUpload(positionsOnGpu(gl.getContext() as WebGL2RenderingContext))
-      const mesh = new THREE.Mesh(geo, hull ? flatInk(g.mat) : g.mat)
+      const pool = g.looks ? poolMesh(geo, g.looks.map((l) => l.map((m) => m.material as THREE.Material))) : null
+      const mesh = pool ? pool.mesh : new THREE.Mesh(geo, hull ? flatInk(g.mat) : g.mat)
       if (more.length) mesh.userData.keepAttrs = more
       mesh.name = 'world-batch'
       mesh.castShadow = g.cast
@@ -422,10 +472,12 @@ export const WorldBatch = memo(function WorldBatch() {
       let from = 0
       g.list.forEach((m, i) => {
         const n = counts[i]
-        const span: WorldSpan = { mesh, from, n, src: m, toRoot, push: pushOf(m.material as THREE.Material), cell: runs ? cellIx[i] : -1 }
+        const place = pool ? placeOf.get(m)! : -1
+        const span: WorldSpan = { mesh, from, n, src: m, toRoot, push: pushOf(m.material as THREE.Material), cell: runs ? cellIx[i] : -1, slot: pool?.slots[place] }
         from += n
         const mat = m.material as THREE.Material
-        watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask, st: undefined, mark: worldMark(m), last: null, pos: m.geometry.attributes.position as THREE.BufferAttribute, rec: markRecord(m), up: null, upEnd: null })
+        watch.push({ m, at: m.matrixWorld.clone(), mat, colour: hexOf(mat, 'color'), glow: hexOf(mat, 'emissive'), geo: m.geometry, ver: (m.geometry.attributes.position as THREE.BufferAttribute).version, layers: m.layers.mask, st: undefined, mark: worldMark(m), last: null, pos: m.geometry.attributes.position as THREE.BufferAttribute, rec: markRecord(m), up: null, upEnd: null,
+          pool: pool ? mesh : null, place, uv: uvOf(m.geometry) })
         mergeAway(m, span)
       })
     }
@@ -445,8 +497,10 @@ export const WorldBatch = memo(function WorldBatch() {
     const b = built.current
     if (b) {
       // ---- what's merged, watched: anything changed taken out on the spot
+      // (item 1833: half of it each frame, turn about: some three thousand pieces looked at were 0.65 ms of every frame, 1.6 on a weak laptop. One
+      // that's begun to move leaves the merge a frame later, and its place in it holds still that long)
       const f = frame.current
-      for (let i = 0; i < b.watch.length; i++) {
+      for (let i = f % 2; i < b.watch.length; i += 2) {
         const w = b.watch[i], m = w.m
         const st = w.st ?? (w.st = mergeState(m))
         if (!st?.hidden || st.lifted) continue
@@ -455,7 +509,7 @@ export const WorldBatch = memo(function WorldBatch() {
             // (and, a few at a time, whether its shape's points are the same attribute still, it's still in the room and shown, and its colour
             // and glow as they were)
             : (i + f) % 6 !== 0 ? '' : w.geo.attributes.position !== w.pos ? 'shape' : !inRoomOf(w, scene) || w.mat.visible === false ? 'hidden'
-              : hexOf(w.mat, 'color') !== w.colour ? 'colour' : hexOf(w.mat, 'emissive') !== w.glow ? 'glow' : ''
+              : changed(w)
         if (gone) { takeOut(m, gone); strikes.current.set(m, (strikes.current.get(m) ?? 0) + 1) }
       }
     }
@@ -463,7 +517,8 @@ export const WorldBatch = memo(function WorldBatch() {
     const now = performance.now()
     // (the veil lifting and nothing made yet (worldMerge's veilLifting, item 767): looked over now, not at the next look's time)
     const forced = WORLD.lifting && !b
-    if (now - lastLook.current < LOOK_MS && !forced) return
+    const soon = !madeAt.current && lastStageIn() && laterPending() <= 1
+    if (now - lastLook.current < (soon ? FIRST_LOOK_MS : LOOK_MS) && !forced) return
     lastLook.current = now
     WORLD.lifting = false
     // ---- (item 804) taken out and back where and as it was merged: drawn by the merge again
@@ -530,7 +585,7 @@ export const WorldBatch = memo(function WorldBatch() {
     // (the first time not before the shop's all in, through two looks (item 767: made at two hundred kept still, or twenty seconds on, what
     // came in after it (the sink, the shrine, the till, the cats at the door, ...) waited 30 s and was merged on its own only as 24 or more
     // of it had, fewer never: the overview's draws 934 to 1,008 by which came in first); FIRST_BY_MS whatever)
-    // (or at once as the veil lifts: the veil's own test has held 0.6 s by then)
+    // (or at once as the veil's ready to lift)
     if (!b && keep.length > 1 && (loadedLooks.current >= 2 || (forced && loaded) || now - mountedAt.current > FIRST_BY_MS) && !anyLit()) {
       build(keep)
       madeAt.current = now

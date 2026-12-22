@@ -960,12 +960,12 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // middle), leant back against the wall, and where to stand to it (`mopSpot`))
 // (item 1820: the drinks' cartons stand along the back wall beside all of it, their front 0.74 in, so both places to stand are on the lane's middle,
 // a body (0.22 to its side) clear of them: 0.6 and 0.78 in, whoever stood to the sets was 8 cm into them and whoever stood to the mop half in
-// them (as they were into the cartons and the beer crates where those stood before). To the mop turned to its bucket (sweepKit). A centimetre
-// the cartons' side of the lane's middle as it's walked (GuestBar3D's LANE_MID): they turn round there by the fridges' side, the pan in hand)
+// them (as they were into the cartons and the beer crates where those stood before). To the mop turned to its bucket (sweepKit). The can's `hand`:
+// where the pan's held by its pole to be emptied into it, tipped (cleanTools' PAN_TIP): over its rim, out from the wall)
 export const KIT = {
   sets: [0.505, 0.695], setBack: 0.2,
   rail: { y: 0.5, x0: 0.43, x1: 0.77 },
-  can: { x: 0.31, back: 0.1, side: 0.15, h: 0.215 },
+  can: { x: 0.31, back: 0.1, side: 0.15, h: 0.215, hand: { up: 0.4, back: 0.148 } },
   spot: { x: 0.48, back: 0.54 },
   mop: { x: 0.86, back: 0.1 },
   mopSpot: { x: 0.48, back: 0.46 },
@@ -2346,6 +2346,10 @@ export function backAlong(path: THREE.Vector3[], d: number): THREE.Vector3[] {
   }
   return [alongPath(path, d).p, ...passed.reverse()]
 }
+
+/** (item 1836) a way brought right to `to`, a last step to it if it stops short: the kitchen's ways (GuestBar3D's kitchenRoute) end on the clear floor by a
+ * piece, and the owner's place is in the cook table's notch, 0.4 in from there */
+export const rightTo = (path: THREE.Vector3[], to: THREE.Vector3) => (path.length && path[path.length - 1].distanceTo(to) <= 0.02 ? path : [...path, to.clone()])
 
 /** a single counter of four (the shops that don't lay out their own) */
 export const singleCounter = (at: THREE.Vector3, length: number): Counter[] => [{ at, along: ALONG, lay: LAY, length, seats: 4 }]

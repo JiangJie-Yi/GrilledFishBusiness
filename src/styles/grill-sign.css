@@ -198,6 +198,11 @@
 .g3-bubble.is-crowded {
   visibility: hidden;
 }
+/* (item 1833) and its dots' bobbing held while it's put away: unseen, the browser still worked its place out every frame. (Not a spoken
+   line's: that one's animations time its going, --out) */
+.g3-bubble.is-crowded:not(.g3-say) {
+  animation-play-state: paused;
+}
 
 @keyframes g3-say-in {
   0% { opacity: 0; transform: translateY(6px) scale(0.35); }

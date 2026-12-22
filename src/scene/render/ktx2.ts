@@ -5,10 +5,12 @@ import { compressedFormats } from './quality'
 
 /**
  * Models whose pictures are KTX2 (Basis Universal, item 571: scripts/ktx2-models.mjs, in the build) read with a KTX2 loader: one for every
- * GLTFLoader drei makes (useGLTF has no way to give one for all; each model's own call would need it), handed to it as it parses. The
- * transcoder (public/basis, three's own) is fetched only when the first such picture is. Which compressed format the card takes comes from
- * scene/quality's one look at it (models are preloaded before the renderer's made); a card that takes none (software GL) gets the pictures
- * as plain RGBA, never a model that won't load.
+ * GLTFLoader drei makes (useGLTF has no way to give one for all; each model's own call would need it), handed to it as it parses. Which
+ * compressed format the card takes comes from scene/quality's one look at it (models are preloaded before the renderer's made); a card that
+ * takes none (software GL) gets the pictures as plain RGBA, never a model that won't load.
+ * Imported by scene/render/flatGate, before any module that asks for a model (item 1833): the page has asked for them all as it opened, and the
+ * shrine's could be there, and be read, while the rest of the game's own code was still to be run. This was in that rest: no reader for its
+ * pictures yet, and the whole 3D view gone, two times out of three.
  */
 /**
  * A compressed picture's levels let go of in JS once they're on the graphics card (the Tester window's soak, item 571: the KTX2 pictures,
@@ -44,6 +46,14 @@ function ktx2(): KTX2Loader {
   loader.load = (url, onLoad, ...rest) => load(url, (t) => { if ((t as THREE.CompressedTexture).isCompressedTexture) freeAfterUpload(t as THREE.CompressedTexture); onLoad?.(t) }, ...rest)
   shared = loader
   return loader
+}
+/**
+ * The transcoder (public/basis, three's own, 0.26 MB) asked for now: as the page opens, ahead of the models (item 1833, scene/render/flatGate). It
+ * was fetched only as the first such picture was come upon, behind the hundred and more files already asked for, and every one of the 133 waited
+ * for it, the models they're on with them. In the build only: the pictures are KTX2 there alone.
+ */
+export function transcoderFirst() {
+  if (import.meta.env.PROD && typeof document !== 'undefined') ktx2().init().catch(() => { /* (told of by each picture that wants it) */ })
 }
 
 /**
