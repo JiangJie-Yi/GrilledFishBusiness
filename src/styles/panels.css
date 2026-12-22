@@ -657,6 +657,7 @@ body:has(.view-menu) > .be { opacity: 0.15; pointer-events: none; }
 .grill-focus b {
   background: radial-gradient(ellipse 50% 58% at var(--focus-x, 38%) var(--focus-y, 56%), transparent 55%, rgb(8 5 3 / 0.35) 100%);
 }
-/* (the other fixed views: focused on the middle of the picture) */
-.grill-focus.is-centered { --focus-x: 50%; --focus-y: 50%; }
+/* (the other fixed views: focused on the middle of the picture; item 1833: over where the fire was, told to this same element by
+   app/sceneParts' FocusTracker while he was at it by hand) */
+.grill-focus.is-centered { --focus-x: 50% !important; --focus-y: 50% !important; }
 

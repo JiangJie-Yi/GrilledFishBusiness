@@ -447,20 +447,32 @@ export function ViewMarkers({ lang, onPick }: { lang: Lang; onPick: (v: ViewId) 
   )
 }
 
-/** where the fire is on the screen (as parts of the window), for the grill's shallow focus (.grill-focus) to centre on, every few frames */
+/** the shallow focus that follows the fire, if it's up (.grill-focus while researching at the grill by hand; the other fixed views' is centred on
+ * the middle of the picture): beside the canvas, in its layer */
+function fireFocus(canvas: HTMLElement) {
+  const layer = canvas.closest('.canvas-layer')
+  for (let c = layer?.firstElementChild ?? null; c; c = c.nextElementSibling) if (c.classList.contains('grill-focus')) return c.classList.contains('is-centered') ? null : c as HTMLElement
+  return null
+}
+/** where the fire is on the screen (as parts of the window), for the grill's shallow focus (.grill-focus) to centre on, every few frames. (Item
+ * 1833: worked out only while that focus is up, and told to it, the only thing that reads it. Told to the page's root, as it was, every
+ * element of the page (some eleven thousand with the shop open) had its style worked out again each time the camera moved, ten times a
+ * second; and measuring the canvas for it had the page laid out there and then, whatever the view) */
 // (item 374: drawn again only as its own props change: it does its work in its frames and effects, and was drawn again with every redraw
 // of the page or the scene, about three times a second, for nothing)
 export const FocusTracker = memo(function FocusTracker() {
   const n = useRef(0)
   const v = useMemo(() => new THREE.Vector3(), [])
+  const last = useRef<HTMLElement | null>(null)
   useFrame(({ camera, gl }) => {
-    if (++n.current % 6) return
+    const focus = fireFocus(gl.domElement), was = last.current
+    last.current = focus
+    if (!focus || (++n.current % 6 && focus === was)) return
     const r = gl.domElement.getBoundingClientRect()
     v.set(0, 0.25, 0).project(camera)
     const x = (r.left + ((v.x + 1) / 2) * r.width) / window.innerWidth, y = (r.top + ((1 - v.y) / 2) * r.height) / window.innerHeight
-    const st = document.documentElement.style
-    st.setProperty('--focus-x', `${(x * 100).toFixed(1)}%`)
-    st.setProperty('--focus-y', `${(y * 100).toFixed(1)}%`)
+    focus.style.setProperty('--focus-x', `${(x * 100).toFixed(1)}%`)
+    focus.style.setProperty('--focus-y', `${(y * 100).toFixed(1)}%`)
   })
   return null
 })

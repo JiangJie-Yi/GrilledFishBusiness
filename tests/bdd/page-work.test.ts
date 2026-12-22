@@ -61,4 +61,16 @@ feature('畫面上的網頁不拖慢遊戲（第 1833 項）', () => {
     // (`:has` on a label's box is asked again of every box that moved, every frame, down to each letter of what's said in it)
     then('3D 畫面上的字牌（.canvas-layer 裡）沒有用 :has 的規則', (w) => { expect(w.rules.filter((r: string) => r.includes('.canvas-layer') && r.includes(':has('))).toEqual([]) })
   })
+
+  scenario('鏡頭移動時，不會每秒十次把整頁的樣式重算', ({ given, then }) => {
+    given('遊戲所有的程式', (w) => {
+      const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []))
+      w.code = files('src').map((f) => [f, readFileSync(f, 'utf8')])
+    })
+    // (a custom property on the page's root is handed down to every element of it: some eleven thousand with the shop open, each worked out again as it changes)
+    then('寫在整頁根上的只有背景色與時鐘的寬度，兩樣都很少變', (w) => {
+      const told = (w.code as [string, string][]).flatMap(([, s]) => [...s.matchAll(/(?:documentElement\.style|\bst)\.setProperty\('(--[\w-]+)'/g)].map((m) => m[1]))
+      expect([...new Set(told)].sort()).toEqual(['--clock-w', '--scene-bg'])
+    })
+  })
 })
