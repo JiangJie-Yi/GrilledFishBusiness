@@ -1,7 +1,8 @@
 /**
  * (Item 1821, the owner's 「下雨細節得做到，可以用0-100%來量化。」) How each of the rain's details goes by how hard it rains (`k`, 0 dry .. 1 the
  * hardest: game/world/weather's rainAt, eased as the shop front has it: guestbar/shopFront's RAIN_NOW). The numbers are here together: the
- * rain before the shop (guestbar/doorRain), past its windows (scene/effects/rainGlsl), heard inside (sounds/restroomSound's rainAmbience),
+ * rain before the shop (guestbar/doorRain), past its windows (scene/effects/rainGlsl) and over the sun's and the moon's light in at them
+ * (dining/roundWindow), heard inside (sounds/restroomSound's rainAmbience),
  * the stray cats out in it (guestbar/strayCat) and those stopped at the menu board (guestbar/menuRead). The roof's runoff and the puddles have
  * their own (roofRain, puddles), the umbrellas and raincoats theirs (game/guests/rainGear), the light the room's (roomLights).
  *
@@ -50,6 +51,17 @@ export const STEP = { drops: [1, 4], hop: [1.4, 2.5], ring: [0.7, 1.3] } as cons
 export const stepDrops = (k: number) => (k > 0.02 ? Math.round(mix(...STEP.drops, k)) : 0)
 export const stepHop = (k: number) => mix(...STEP.hop, k)
 export const stepRing = (k: number) => mix(...STEP.ring, k)
+
+// ---- the cloud it falls from, over the sun and the moon (it poured at dusk with the sun's gold shaft slanting in at the round window, its patch on the
+// floor and the sun itself low in the sky out there; by night the moon's)
+/** how much of the sun's or the moon's own light comes through it: all of it dry, a pale half through light rain, none in the hardest */
+export const sunThrough = (k: number) => (1 - clamp(k)) ** 2
+/** how much of the sky's picture past the windows it's over (the sun or the moon in it, the stars, the clouds' lit edges): gone from the sky sooner
+ * than their light is from the room (scene/effects/rainGlsl's uCloud) */
+export const cloudOver = (k: number) => 1 - sunThrough(k) ** 2
+/** how bright what the whole sky lights stays under it (a window's paper, its frosted glass): a little duller, never dark */
+export const SKY_UNDER = 0.8
+export const skyUnder = (k: number) => mix(1, SKY_UNDER, k)
 
 // ---- past the windows (the shader's: the same numbers put in it as it's made)
 /** of the cells the streaks fall through, how many have one; how long, how plain and how quick one is, of the layer's own */

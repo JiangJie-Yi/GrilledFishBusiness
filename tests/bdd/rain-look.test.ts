@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  PANE, RIM_DRIPS, STREAKS, canopyOver, catHurry, catStay, landSize, paneMany, panePace, rainBright, rainLoud, rainTick, raisesDust, rimDrips, stepDrops, stepHop, stepRing, streakLit, streakLong,
-  streakPace, streakShare, streakWide,
+  PANE, RIM_DRIPS, STREAKS, canopyOver, catHurry, catStay, cloudOver, landSize, paneMany, panePace, rainBright, rainLoud, rainTick, raisesDust, rimDrips, skyUnder, stepDrops, stepHop, stepRing,
+  streakLit, streakLong, streakPace, streakShare, streakWide, sunThrough,
 } from '@/game/world/rainLook'
 import { RUNOFF, dripGap, roofFlow, runoff } from '@/game/world/roofRain'
 import { DAMP_BY_PUDDLES, ringsFor } from '@/game/world/puddles'
@@ -29,6 +29,20 @@ feature('下雨的每一樣細節都跟著雨量（0～100%）變（第 1821 項
       expect(PANE.lit[0]).toBeGreaterThanOrEqual(0.5)
       expect(paneMany(0.1) / paneMany(1)).toBeLessThan(0.35)
     })
+  })
+  // (it poured at dusk with the evening sun's shaft slanting in at the round window, its patch on the floor, and the sun itself low in the sky out there)
+  scenario('雨雲遮住太陽和月亮：雨越大，從圓窗斜進來的光越淡，天上的太陽、月亮、星星也越看不到', ({ then, and }) => {
+    then('沒下雨時光全部進來、天空照舊；豪雨時一點都沒有、整片是雲', () => {
+      expect([sunThrough(0), cloudOver(0), skyUnder(0)]).toEqual([1, 0, 1])
+      expect([sunThrough(1), cloudOver(1)]).toEqual([0, 1])
+    })
+    and('中間跟著雨量一路變', () => { expect(rises((k) => -sunThrough(k))).toBe(true); expect(rises(cloudOver)).toBe(true); expect(rises((k) => -skyUnder(k))).toBe(true) })
+    and('毛毛雨還有八成的光；中雨剩四分之一，這時天上已經看不到太陽、月亮', () => {
+      expect(sunThrough(0.1)).toBeGreaterThan(0.75)
+      expect(sunThrough(0.5)).toBeLessThanOrEqual(0.25)
+      expect(cloudOver(0.5)).toBeGreaterThan(0.9)
+    })
+    and('紙窗只暗一點點：豪雨時還有八成亮，不會變黑', () => expect(skyUnder(1)).toBeGreaterThanOrEqual(0.8))
   })
   scenario('店裡聽到的雨聲：毛毛雨是一滴一滴，豪雨是一整片', ({ then, and }) => {
     then('雨越大越大聲、越亮', () => { expect(rises(rainLoud)).toBe(true); expect(rises(rainBright)).toBe(true) })
