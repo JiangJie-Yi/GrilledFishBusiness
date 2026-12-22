@@ -12,10 +12,10 @@ one material tints each:
 
   CoatHood   (item 1823) the hood up over a customer's head, in folk.glb's own units, the neck (FolkFigure's NECK, 0.56 up) its origin, the
              face toward +z: a dome of arches front to back over the hair, its rim's hem round the face and dark inside it, a soft peak at the
-             back of the crown, its foot over the collar; its ink line with it (a hull a little out from it, its faces turned in, dark): one
-             draw in the coat's own material.
+             back of the crown, its foot drawn in to the neck inside the collar; its ink line with it (a hull a little out from it, its faces
+             turned in, dark): one draw, in the customer's own material on their head's bone (rainGear3D's hoodShapes).
 
-Low-poly: the coat 8 round in 6 rings, its ends shut in ladders (about 100 triangles); the pegs 6 round; the hood 12 across in 6 arches (376 with
+Low-poly: the coat 8 round in 6 rings, its ends shut in ladders (about 100 triangles); the pegs 6 round; the hood 12 across in 6 arches (420 with
 its lining and its ink line); no fans into a point.
 
 Run:
@@ -219,6 +219,9 @@ HOOD_ARCHES = [
     (-0.325, 0.232, 0.290, 0.000, -0.240, 140, 0.0),
     (-0.388, 0.130, 0.155, -0.015, -0.190, 140, 0.0),    # the back, shut in a ladder
 ]
+# (its foot drawn in from there to the neck, down inside the coat's collar (its round there 0.25): from behind, the head's back and the hood's dark
+# inside showed between its foot and the collar as they looked down)
+HOOD_NECK = (-0.365, 0.15, -0.02)        # how far under the head's middle, how far out from the neck's own middle, and how far back that is
 HOOD_HEM = 0.022                         # its hem, in toward the face
 HOOD_LINE = 0.006                        # its ink line, as the figures' (FolkFigure's rigidFigure)
 HOOD_INK = lin("#3b2a20")                # and its colour (scene/render/inkHull's)
@@ -274,6 +277,17 @@ def hood():
     for j in range(HOOD_SEG // 2):
         a, b, c, d = last[j], last[j + 1], last[HOOD_SEG - j - 1], last[HOOD_SEG - j]
         shell.append(face((a, b, d) if b is c else (a, b, c, d), True, cloth))
+    # (its foot in to the neck: a band from the rim's foot on one side round the back to the rim's on the other, shut in the crease)
+    foot = [a[0] for a in arches] + [a[-1] for a in reversed(arches)]
+    deep, wide, back = HOOD_NECK
+    neck = []
+    for v in foot:
+        g = G(v.co)
+        k = wide / math.hypot(g.x, g.z - back)
+        neck.append(pt((g.x * k, deep, back + (g.z - back) * k)))
+    fold = lambda v: (0.6, 0.6, 0.61) if v in neck else cloth(v)     # noqa: E731
+    for j in range(len(foot) - 1):
+        shell.append(face((foot[j], foot[j + 1], neck[j + 1], neck[j]), True, fold))
     # (its hem round the face: a flat band, its own points (a hard edge), a shade lighter; the cloth's inside behind it, dark)
     rim = HOOD_ARCHES[0]
     outer = [pt(p) for p in hood_arch(*rim)]

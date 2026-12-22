@@ -131,6 +131,34 @@ export function useRaincoat() {
   return k
 }
 if (typeof window !== 'undefined') useGLTF.preload(RAINCOAT_URL)
+/** (item 1823) the hood's shape for a customer's own material (FolkFigure's folkMaterial), one for each coat's colour: its points where their head is at
+ * rest (`neck` up), all moved by that part of them (`head`, which of the figure's bones), the coat's colour in them, its ink line flat as the figures'
+ * is. Drawn in the folded coat's plain material it was a dark blue lump by night over a pale grey coat: a figure's never lit under a third of its own
+ * colour (rigidSkin's FIGURE_FLOOR), the shop's things are */
+const HOODS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry[]>()
+/** its ink as it comes out of their material: the figures' line's (rigidSkin's skinHull writes its colour as it is, not encoded for the screen) */
+const HOOD_INK = new THREE.Color(0.0034, 0.0018, 0.0011)
+export function hoodShapes(hood: THREE.BufferGeometry, neck: THREE.Vector3, head: number): THREE.BufferGeometry[] {
+  const had = HOODS.get(hood)
+  if (had) return had
+  const shade = hood.attributes.color, n = shade.count, bone = new Uint16Array(n * 4), weight = new Float32Array(n * 4), paint = new Float32Array(n * 3)
+  // (its ink's points are the only ones near black: the darkest of its cloth, inside it, is 0.16)
+  const line = (i: number) => shade.getX(i) < 0.1
+  for (let i = 0; i < n; i++) { bone[i * 4] = head; weight[i * 4] = 1; paint[i * 3] = line(i) ? 1 : 0 }
+  const c = new THREE.Color(), s = new THREE.Color()
+  const shapes = COAT_COLOURS.map((coat) => {
+    const g = hood.clone().translate(neck.x, neck.y, neck.z), col = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) (line(i) ? c.copy(HOOD_INK) : c.set(coat.hex).multiply(s.fromBufferAttribute(shade as THREE.BufferAttribute, i))).toArray(col, i * 3)
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2))
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(bone.slice(), 4))
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(weight.slice(), 4))
+    g.setAttribute('paint', new THREE.BufferAttribute(paint.slice(), 3))
+    return g
+  })
+  HOODS.set(hood, shapes)
+  return shapes
+}
 /** (item 1823) where the hood turns as it's pushed back off the head (the nape, from the neck, the customers' units); how far over it's turned
  * by the time it lies on their back (radians), its size there (across, back, down: gathered into a shallow fold round the back of the neck)
  * and how far it's settled down onto their shoulders and in to them */

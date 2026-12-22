@@ -38,6 +38,7 @@ const TALL_SCALE = new THREE.Vector3()
 /** (item 1691) how one's holding themselves squeezing past, this frame (passHoldOf: one figure at a time) */
 const PASS_HOLD_NOW = newPassHold()
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
+import { NO_RAY } from '@/scene/interact/pickable'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { BOWL_LIFT } from './bowlLift'
@@ -60,8 +61,8 @@ import { FOLD_AT, UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/r
 import { BAG_MEET, bagAside, bagHoldK, bagInK, bagOutK, bagOverAt, bagSwapAt } from '@/game/guests/bagSwap'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
-import { hoodFit } from '@/game/guests/hoodFit'
-import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, kasaUp, poseHood, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
+import { hoodFit, type HoodFit } from '@/game/guests/hoodFit'
+import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, hoodShapes, kasaUp, poseHood, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
 import { CHOP_HOLDS, DRINK_DUE, chopStep, chopsDown, newChopHold, wantsChops } from '@/game/guests/chopHold'
 import { GRASP_OVER, chopPart, graspTurn, gripOf, lieMatrix, pairIn, pairLaid, tissueShape, type ChopPart } from './barHands'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
@@ -699,12 +700,18 @@ const COAT_AT = {
 // are), shaken down twice (COAT_SHAKE: the jolt's lift and its snap), and up to the rack's hook by its hood's loop, both hands at it (COAT_LOOP
 // either side), lifted over the peg first (COAT_LIFT); hung there, left to it
 const COAT_HELD = 0.6, COAT_OUT = 0.33, COAT_SHAKE = 0.05, COAT_LOOP = 0.035, COAT_LIFT = 0.045
-// (item 1823) the hands at its hood's rim, either side of the head, as it's up (HOOD_RIM_UP) and as it's back off it (HOOD_RIM_BACK)
-const HOOD_RIM_UP = new THREE.Vector3(0.3, 0.86, 0.2), HOOD_RIM_BACK = new THREE.Vector3(0.31, 0.72, -0.06)
-/** where the right hand is on the rim of a hood `up` so far, one `k` times the size (game/guests/hoodFit), about the neck */
-function hoodRim(v: THREE.Vector3, up: number, k: number) {
-  v.copy(HOOD_RIM_BACK).lerp(HOOD_RIM_UP, up)
-  return v.sub(NECK).multiplyScalar(k).add(NECK)
+// (item 1823) a hand on its hood's rim, just outside it by the temple (HOOD_GRIP, in the hood's own frame), carried with it as it's put up or pushed
+// back; no further back than behind the ears (HOOD_LET up): let fall from there, taken hold of there
+const HOOD_GRIP = new THREE.Vector3(0.315, 0.3, 0.165), HOOD_LET = 0.45, HOOD_O = new THREE.Object3D()
+/** from the hood's own frame (the neck its middle) to the figure's at rest, and back */
+const HOOD_TO = new THREE.Matrix4().makeTranslation(NECK), HOOD_FROM = HOOD_TO.clone().invert()
+/** where the right hand (`side` 1; the left -1) is on the rim of a hood `up` so far, made to go over what's on their head (`fit`), the head turned
+ * `q`: in the body's frame */
+function hoodRim(v: THREE.Vector3, side: 1 | -1, up: number, fit: HoodFit, q: THREE.Quaternion | null) {
+  poseHood(HOOD_O, Math.max(up, HOOD_LET), fit)
+  HOOD_O.updateMatrix()
+  v.copy(HOOD_GRIP).setX(side * HOOD_GRIP.x).applyMatrix4(HOOD_O.matrix)
+  return (q ? v.applyQuaternion(q) : v).add(NECK)
 }
 const GEAR_V = new THREE.Vector3(), HOOK_V = new THREE.Vector3(), HOOK_Q = new THREE.Quaternion(), BODY_Q = new THREE.Quaternion()
 const COAT_FACING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
@@ -1656,9 +1663,16 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // (item 1688: the raincoat off, held up before them by its shoulders, shaken, up to the hook by its loop (blender/raincoat.py's CoatHung,
     // its origin its loop; the folded coat's materials))
     const coat = new THREE.Mesh(coats.hung, m.bundle[0])
-    // (item 1823: its hood as they wear it, on their head, in the coat's own material: up over it out in the rain, down on their shoulders else)
-    const hood = coats.hood ? new THREE.Mesh(coats.hood, m.bundle[0]) : null
-    if (hood) hood.name = 'hood'
+    // (item 1823: its hood as they wear it, on their head: up over it out in the rain, down on their shoulders else; drawn as the rest of them is, in
+    // their own material (no other program), its points on their head's bone (hoodShapes; HOOD_TO))
+    const hoods = coats.hood ? hoodShapes(coats.hood, NECK, FOLK_BONES.indexOf('head')) : null
+    const hood: THREE.SkinnedMesh | null = hoods ? new THREE.SkinnedMesh(hoods[0], m.bundle[0]) : null
+    if (hood) {
+      hood.name = 'hood'
+      hood.raycast = NO_RAY
+      if (!coats.hood!.boundingSphere) coats.hood!.computeBoundingSphere()
+      hood.boundingSphere = coats.hood!.boundingSphere!.clone()
+    }
     pivot.position.y = ROD_TIP
     pivot.add(canopy)
     root.add(rod, pivot)
@@ -1669,14 +1683,18 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     bundle.visible = false
     coat.visible = false
     if (hood) hood.visible = false
-    return { root, pivot, rod, canopy, bundle, coat, hood }
+    return { root, pivot, rod, canopy, bundle, coat, hood, hoods }
   }, [kasa, coats])
   const hoodOver = useMemo(() => hoodFit(spec.hair, spec.acc), [spec])
   useEffect(() => {
     fig.handL?.add(rain.root)
     fig.root.add(rain.bundle)
     fig.body.add(rain.coat)
-    if (rain.hood) fig.head?.add(rain.hood)
+    if (rain.hood && fig.head) {
+      rain.hood.skeleton = fig.mesh.skeleton
+      rain.hood.material = fig.mesh.material
+      fig.head.add(rain.hood)
+    }
     return () => { rain.root.removeFromParent(); rain.bundle.removeFromParent(); rain.coat.removeFromParent(); rain.hood?.removeFromParent() }
   }, [fig, rain])
   // (the anger mark and the steam: on the head, made with the figure, shown as they get cross (item 347))
@@ -2515,10 +2533,11 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         const c = ga.coatPose
         // (item 1823: its hood up, or wanted up: the hands at its rim in place of the collar, back off the head with it, or over it)
         const rim = ga.hood && !hat ? THREE.MathUtils.smoothstep(ga.hood.t, 0, 0.3) : 0
-        if (rim > 0) hoodRim(HOOK_V, ga.hood!.up, hoodOver.k)
-        rp.lerp(rim > 0 ? GEAR_V.copy(COAT_AT.collarR).lerp(HOOK_V, rim) : COAT_AT.collarR, c.collar).lerp(COAT_AT.spreadR, c.spread).lerp(COAT_AT.foldR, c.fold)
-        HOOK_V.x = -HOOK_V.x
-        lp.lerp(rim > 0 ? GEAR_V.copy(COAT_AT.collarL).lerp(HOOK_V, rim) : COAT_AT.collarL, c.collar).lerp(COAT_AT.spreadL, c.spread).lerp(COAT_AT.foldL, c.fold)
+        const turned = fig.head ? fig.head.quaternion : null
+        lp.lerp(rim > 0 ? GEAR_V.copy(COAT_AT.collarL).lerp(hoodRim(HOOK_V, -1, ga.hood!.up, hoodOver, turned), rim) : COAT_AT.collarL, c.collar)
+          .lerp(COAT_AT.spreadL, c.spread).lerp(COAT_AT.foldL, c.fold)
+        rp.lerp(rim > 0 ? GEAR_V.copy(COAT_AT.collarR).lerp(hoodRim(HOOK_V, 1, ga.hood!.up, hoodOver, turned), rim) : COAT_AT.collarR, c.collar)
+          .lerp(COAT_AT.spreadR, c.spread).lerp(COAT_AT.foldR, c.fold)
         // (item 1688: held up before them by its shoulders, shaken down (lifted a little first, then snapped), up to the hook by its loop)
         const held = Math.max(c.held, c.reach), wide = COAT_SHOULDER * gearScale
         if (held > 0) {
@@ -2539,10 +2558,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // under the eave or on out): the hands up to its rim and over (or back) with it; not one with a takeaway's bag or a briefcase in it)
       const hoodHand = !hat && ga && ga.coat >= 0 && ga.worn ? ga.hood?.hand ?? 0 : 0
       if (hoodHand > 0) {
-        hoodRim(GEAR_V, ga!.hood!.up, hoodOver.k)
-        if (!spec.briefcase) { rp.lerp(GEAR_V, hoodHand); rr = -0.6 * hoodHand }
-        GEAR_V.x = -GEAR_V.x
-        if (!(held && heldRef.current?.visible)) { lp.lerp(GEAR_V, hoodHand); lr = -0.6 * hoodHand }
+        const up = ga!.hood!.up, turned = fig.head ? fig.head.quaternion : null
+        if (!spec.briefcase) { rp.lerp(hoodRim(GEAR_V, 1, up, hoodOver, turned), hoodHand); rr = -0.6 * hoodHand }
+        if (!(held && heldRef.current?.visible)) { lp.lerp(hoodRim(GEAR_V, -1, up, hoodOver, turned), hoodHand); lr = -0.6 * hoodHand }
       }
       // (closely, through a bite's or a sip's beats, which are eased themselves; more loosely from one thing to the next)
       // (and closely through the phone's: a swipe or a tap is a fifth of a second)
@@ -2810,8 +2828,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         const showHood = (up > 0.02 || (up >= 0 && hoodOver.lies)) && faded.current > GEAR_SHOWN
         if (rain.hood.visible !== showHood) rain.hood.visible = showHood
         if (showHood && ga) {
-          const hm = gearMat(rainMats().bundle[ga.coat])
-          if (rain.hood.material !== hm) rain.hood.material = hm
+          if (rain.hood.material !== fig.mesh.material) rain.hood.material = fig.mesh.material
+          const shape = rain.hoods![ga.coat]
+          if (rain.hood.geometry !== shape) rain.hood.geometry = shape
           poseHood(rain.hood, up, hoodOver)
           // (down on their shoulders, it stays there as they turn their head)
           if (up < 1 && fig.head) {
@@ -2819,6 +2838,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
             rain.hood.quaternion.premultiply(HOOK_Q)
             rain.hood.position.applyQuaternion(HOOK_Q)
           }
+          // (where it is on their head, for the head's bone to move it from: from its shape's points (up at their head) down to its own frame, posed, and
+          // back up)
+          rain.hood.updateMatrix()
+          rain.hood.bindMatrix.multiplyMatrices(HOOD_TO, rain.hood.matrix).multiply(HOOD_FROM)
         }
       }
       // (the raincoat on: its picture over their clothes' while they wear it)
