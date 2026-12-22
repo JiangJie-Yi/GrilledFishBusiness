@@ -223,19 +223,19 @@ def bits(q, f, seed, long=0.5):
     return top, who
 
 
-def daikon():
+def daikon(name="Daikon", size=(0.096, 0.088, 0.054), soy=True, peak=0.36):
     """grated daikon (大根おろし), squeezed into a peaked heap: small wet bits, white on their backs and glassy grey between; soy run into its
-    top, the more the browner, bled out pale among them"""
+    top (`soy`), the more the browner, bled out pale among them"""
     def look(s, q):
         h, who = bits(q, 168, s.seed)
         n = fbm(askew(q.p), 31, s.seed + 12, 3)
         col = ramp(h, (0.1, (0.66, 0.74, 0.69)), (0.5, (0.88, 0.92, 0.885)), (0.85, (0.99, 0.995, 0.975)))
         r = np.hypot(q.p[..., 0] - 0.004, q.p[..., 2] - 0.002) / (s.l / 2)
-        wet = smooth(0.72, 0.2, r + 0.95 * (n - 0.5) + 0.16 * (h - 0.6)) * smooth(0.1, 0.5, q.p[..., 1] / s.h)
-        soy = ramp(wet, (0.0, (1.0, 1.0, 0.98)), (0.25, (0.98, 0.87, 0.66)), (0.6, (0.82, 0.56, 0.28)), (1.0, (0.55, 0.29, 0.11)))
-        col = col * soy * (0.93 + 0.07 * who)[..., None]
+        wet = smooth(0.72, 0.2, r + 0.95 * (n - 0.5) + 0.16 * (h - 0.6)) * smooth(0.1, 0.5, q.p[..., 1] / s.h) * F32(soy)
+        run = ramp(wet, (0.0, (1.0, 1.0, 0.98)), (0.25, (0.98, 0.87, 0.66)), (0.6, (0.82, 0.56, 0.28)), (1.0, (0.55, 0.29, 0.11)))
+        col = col * run * (0.93 + 0.07 * who)[..., None]
         return col, 0.24 + 0.2 * (1 - h) - 0.08 * wet, 0.0, 0.0065 * (h - 0.5) + 0.009 * (n - 0.5)
-    return Heap("Daikon", 0.096, 0.088, 0.054, look, lump=0.26, peak=0.36, f=2.2).food()
+    return Heap(name, *size, look, lump=0.26, peak=peak, f=2.2).food()
 
 
 def ginger_paste():

@@ -49,9 +49,11 @@ export function shapesOf(file, ids, loose) {
     const node = doc.nodes.find((n) => n.name === id)
     if (!node || node.mesh === undefined) continue
     const flat = loose.includes(id)
-    // (its own frame's x along the plate; a skewer's side away from the fire up, a loose thing as it stands)
+    // (its own frame's x along the plate; a skewer's side away from the fire up, a loose thing as it stands; a rice cake puffed up, as it is
+    // once it's done)
     const meshes = doc.meshes[node.mesh].primitives.filter((p) => !OFF.test(doc.materials[p.material].name)).map((p) => {
       const at = read(p.attributes.POSITION), pos = new Float32Array(at.length)
+      if (p.targets) read(p.targets[0].POSITION).forEach((v, i) => { at[i] += v })
       for (let i = 0; i < at.length; i += 3) { pos[i] = at[i]; pos[i + 1] = flat ? at[i + 1] : -at[i + 2]; pos[i + 2] = flat ? at[i + 2] : at[i + 1] }
       return { pos, index: read(p.indices) }
     })

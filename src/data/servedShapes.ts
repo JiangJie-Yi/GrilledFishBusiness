@@ -76,7 +76,7 @@ export const SERVED_SHAPES: Readonly<Record<string, ServedShape>> = {
   Eggplant: { size: [236, 165, 48], chunks: 3 },
   Piman: { size: [346, 99, 52], chunks: 5 },
   Paprika: { size: [349, 96, 50], chunks: 5 },
-  NetMochi: { size: [104, 72, 27], chunks: 1,
-    back: [33, 34, 36, 36, 36, 35, 35, 33, 31, 32, 33, 34, 34, 35, 34, 33, 32],
-    front: [32, 34, 35, 36, 36, 36, 35, 34, 25, 33, 34, 35, 35, 34, 34, 33, 31] },
+  NetMochi: { size: [114, 82, 56], chunks: 1,
+    back: [37, 38, 40, 41, 41, 40, 40, 38, 35, 37, 40, 40, 41, 41, 40, 38, 37],
+    front: [36, 38, 40, 40, 41, 41, 40, 38, 32, 36, 37, 38, 38, 38, 38, 36, 33] },
 }

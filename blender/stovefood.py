@@ -2,7 +2,9 @@
 The kitchen's made-to-order dishes, and what they're served on (items 461, 469, 494, 1154, 1673; made anew for items 1824 and 1831, the owner's
 「3D 食材都顯得太過簡陋」「看起來太虛、小小的…請做得豐富、飽滿一些」: they were a few flat colours each, small in the middle of their plates):
 the rolled omelette, the omurice, two hand rolls, the chips, the tempura, the edamame, the cold tofu, the pickles; the egg-drop soup's face; what's
-in the pans while the third cook makes them; and the round plate, the omurice's oval, the soup's lacquered bowl.
+in the pans while the third cook makes them; the round plate, the omurice's oval, the soup's lacquered bowl; the cooked rice (in its bowl, in the
+cooker, on the paddle) and the miso soup (in its bowl, in the ladle, in the pot); the freezer's crushed ice; what's in the cedar takeaway box
+beside what was grilled; and what's on the rice-ball counter.
 
 Made with the food's own kit (foodkit.py: its paint, relief, shade and third picture; docs/MODELING.md's density for food), one picture for all of
 them, and drawn by the food's own shader (Stove.tsx). A thing's frame is its plate's: X along it to its customer's right, Y up off the plate's
@@ -23,9 +25,12 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import foodlarder  # noqa: E402
+import foodloose  # noqa: E402
+import foodraw as R  # noqa: E402
 import garnish as G  # noqa: E402
 from foodkit import (F32, TAU, Food, Lathe, Page, Part, Patch, _round_square, askew, cells, crc, curve, cushion, fbm, finish, lens, loft, mix, noise,  # noqa: E402
-                     ramp, rice, slab, smooth, squircle, tube, turned, unit, xyz)
+                     ramp, rice, round_rod, slab, smooth, squircle, tube, turned, unit, xyz)
 
 OUT = 2 / 3                     # the food's units to the model's metres
 
@@ -160,16 +165,8 @@ def tamagoyaki():
 
 
 def oroshi():
-    """grated daikon squeezed into a mound: its wet strands, a little soy run into its top"""
-    def look(s, q):
-        h, who, rim = G.shreds(s, q, 92, 12)
-        n = fbm(q.p, 26, s.seed + 9, 3)
-        col = mix((0.7, 0.76, 0.7), mix((0.93, 0.955, 0.92), (1.0, 1.0, 0.985), who), smooth(0.08, 0.6, h))
-        r = np.hypot(at(q, 0) - 0.004, at(q, 2) + 0.002) / (s.l / 2)
-        soy = smooth(0.62, 0.12, r + 0.8 * (n - 0.5)) * smooth(0.45, 0.85, at(q, 1) / s.h)
-        col = mix(col, mix((0.42, 0.2, 0.06), (0.8, 0.52, 0.24), smooth(0.05, 0.7, h)), soy)
-        return col, 0.28 - 0.08 * soy, 0.0, 0.0062 * (h - 0.4) + 0.005 * (n - 0.5)
-    return G.Heap("Oroshi", 0.078, 0.07, 0.042, look, lump=0.17, peak=0.25).food()
+    """grated daikon squeezed into a mound, a little soy run into its top (the grilled fish's: garnish.py)"""
+    return G.daikon("Oroshi", (0.078, 0.07, 0.042), peak=0.25)
 
 
 OMU = (0.146, 0.09, 0.094)          # the omurice's half length and half width, and how high it is
@@ -209,12 +206,12 @@ def omurice():
 
 def ketchup_rice(s, q):
     """fried rice red with ketchup, a pea here and there"""
-    h, who = rice(q.p, s.seed + 3, 70.0)
+    h, who, up = rice(q, s.seed + 3, 62.0)
     d1, _, own = cells(q.p, 31, s.seed + 9)
     pea = smooth(0.36, 0.3, d1) * (own > 0.7)
-    col = mix(mix((0.95, 0.5, 0.17), (1.0, 0.76, 0.43), who), (0.68, 0.24, 0.05), smooth(0.55, 0.05, h))
+    col = mix(mix((0.94, 0.47, 0.15), (1.0, 0.74, 0.4), who), (0.74, 0.28, 0.06), smooth(0.45, 0.0, h) * 0.8)
     col = mix(col, mix((0.26, 0.47, 0.09), (0.56, 0.78, 0.26), smooth(0.34, 0.05, d1)), pea)
-    return col, 0.28, 0.0, np.maximum(0.0085 * h, 0.012 * np.sqrt(np.clip(1 - (d1 / 0.36) ** 2, 0, 1)) * (pea > 0.1))
+    return col, 0.28, 0.0, np.maximum(0.0078 * up, 0.012 * np.sqrt(np.clip(1 - (d1 / 0.36) ** 2, 0, 1)) * (pea > 0.1))
 
 
 def omu_rice():
@@ -260,10 +257,9 @@ def hand_roll(k, where):
     def look(q):
         y, a, r = at(q, 1), np.arctan2(at(q, 2), at(q, 0)), np.hypot(at(q, 0), at(q, 2))
         c, rough, h = nori(q, seed, a, y)
-        g, who = rice(q.p, seed + 5, 72.0)
         fill = smooth(CONE - 0.004, CONE - 0.001, y) * smooth(MOUTH - 0.002, MOUTH - 0.004, r)
-        grain = mix((0.7, 0.66, 0.57), mix((0.95, 0.94, 0.88), (1.0, 1.0, 0.97), who), smooth(0.08, 0.62, g))
-        return mix(c, grain, fill), mix(rough, 0.28, fill), mix(h, 0.008 * g, fill)
+        grain, wet, up = boiled(q, seed + 5, 66.0)
+        return mix(c, grain, fill), mix(rough, wet, fill), mix(h, up, fill)
     parts = [piece(loft(lathe.body, [4, 8, 8, 8, 8, 8], rings), look, where=where, seed=seed, name="cone%d" % k, warm=(0.5, 0.42, 0.3), hollow=0.35)]
 
     def salmon(q):
@@ -632,9 +628,9 @@ def cuke_round(k, where):
     return piece(cushion(shape, 1, 2, 2), look, where=where, seed=seed + k, name="round%d" % k, warm=(0.5, 0.55, 0.2), hollow=0.35, foot=0.008)
 
 
-def shibazuke(s, q):
+def shibazuke(s, q, f=58):
     """aubergine and cucumber chopped and pickled red with shiso"""
-    h, who, rim = G.shreds(s, q, 58, 15)
+    h, who, rim = G.shreds(s, q, f, 15)
     n = fbm(q.p, 30, s.seed + 5, 3)
     col = ramp(who, (0.15, (0.44, 0.05, 0.2)), (0.4, (0.68, 0.1, 0.32)), (0.62, (0.87, 0.27, 0.47)), (0.8, (0.62, 0.12, 0.3)), (0.9, (0.42, 0.4, 0.16)))
     return mix((0.2, 0.015, 0.08), col * (0.8 + 0.35 * h)[..., None], smooth(0.02, 0.5, h)), 0.18 + 0.12 * (n - 0.5), 0.0, 0.009 * (h - 0.5)
@@ -736,11 +732,15 @@ RICE_R, RICE_H = 0.094, 0.082
 POT_R, KAMA_R = 0.2895, 0.16        # half across the big pot's soup (misopot.py) and the cooker's rice (denkinabe.py), in their own models' units       # the heap's foot and its height, full (item 1556): the game sets it down and draws it in as it's eaten
 
 
+# (what's down between cooked rice's grains: hardly darker; a warm dark there and it was a brown speckle)
+PALE = (0.86, 0.79, 0.69)
+
+
 def boiled(q, seed, f=60.0):
-    """white rice out of the cooker: each grain round, wet and a little clear, a warm shade down between them"""
-    g, who = rice(q.p, seed, f)
-    col = mix((0.83, 0.79, 0.7), mix((0.96, 0.95, 0.91), (1.0, 1.0, 0.99), who), smooth(0.02, 0.5, g))
-    return col, mix(0.55, 0.26, g), 0.0075 * g
+    """white rice out of the cooker: each grain round, wet and a little clear, a pale warm shade along its edge"""
+    g, who, up = rice(q, seed, f)
+    col = mix((0.79, 0.755, 0.67), mix((0.945, 0.935, 0.895), (1.0, 1.0, 0.985), who), smooth(-0.05, 0.4, g))
+    return col, mix(0.5, 0.26, g), 0.42 / f * up
 
 
 def mound(r, h, n, ws, seed, power=2.3, amp=0.0):
@@ -757,13 +757,13 @@ def mound(r, h, n, ws, seed, power=2.3, amp=0.0):
 
 def chawan_rice():
     seed = crc("ChawanRice")
-    return Food("ChawanRice", [piece(mound(RICE_R, RICE_H, 16, (0.0, 0.3, 0.6), seed, amp=0.011), lambda q: boiled(q, seed), seed=seed, name="rice", warm=(0.72, 0.6, 0.46), hollow=0.4)])
+    return Food("ChawanRice", [piece(mound(RICE_R, RICE_H, 16, (0.0, 0.3, 0.6), seed, amp=0.011), lambda q: boiled(q, seed), seed=seed, name="rice", warm=PALE, hollow=0.25)])
 
 
 def shamoji_rice():
     """a lump of it on the paddle's blade"""
     seed = crc("ShamojiRice")
-    return Food("ShamojiRice", [piece(mound(0.044, 0.032, 8, (0.0, 0.42), seed, amp=0.009), lambda q: boiled(q, seed), seed=seed, name="rice", warm=(0.72, 0.6, 0.46), hollow=0.4)])
+    return Food("ShamojiRice", [piece(mound(0.044, 0.032, 8, (0.0, 0.42), seed, amp=0.009), lambda q: boiled(q, seed), seed=seed, name="rice", warm=PALE, hollow=0.25)])
 
 
 def afloat(q, x, z, l, w, deg):
@@ -851,10 +851,10 @@ def pot_soup():
 
 
 def kama_rice():
-    """the cooker's rice (denkinabe.py's DenkiRice): turned over with the paddle, heaped in its middle, its grains the size of a bowl's"""
+    """the cooker's rice (denkinabe.py's DenkiRice): turned over with the paddle, heaped in its middle, its grains near the size of a bowl's"""
     seed = crc("KamaRice")
     top = lumps([disc(KAMA_R, 6, high=lambda k: 0.026 * (1 - k ** 2.4))], 0.009, 13.0, seed)
-    return Food("KamaRice", [piece(top, lambda q: boiled(q, seed, 87.0), seed=seed, name="rice", warm=(0.72, 0.6, 0.46), hollow=0.4)])
+    return Food("KamaRice", [piece(top, lambda q: boiled(q, seed, 72.0), seed=seed, name="rice", warm=PALE, hollow=0.25)])
 
 
 # (the freezer's open boxes (blender/freezer.py): what the ice in one is across, and in the smaller one at the front; its own units)
@@ -881,6 +881,342 @@ def ice_bed(name):
         return xyz(x, 0.026 * (fbm(p, 9.0, seed, 3) - 0.5) + 0.012 * (fbm(p, 26.0, seed + 5, 2) - 0.5), z)
     n = [round(s / 0.05) for s in (w, d)]
     return Food(name, [piece([Patch(on, np.linspace(0, 1, n[0] + 1), np.linspace(0, 1, n[1] + 1), "top")], lambda q: crushed(q, seed), seed=seed, name="ice", warm=(0.5, 0.68, 0.8), hollow=0.35)])
+
+
+# =====================================================================
+# In the takeaway's cedar box: what lies beside what was grilled
+# =====================================================================
+
+# (its floor and its cells, clear of its walls and its lining, in its own frame: X along it, Z from its back to its front, Y up off its underside;
+# in the fire's units, as the box is drawn: shops/grill/roasting/takeout.tsx's BENTO)
+BOX_FLOOR = 0.0075
+RICE_CELL, PICKLES, SOUP_AT = (-0.279, 0.037, -0.219, -0.073), (0.085, -0.146), (0.206, -0.146)
+MAIN_CELL, GREENS, EGGS = (-0.279, 0.165, -0.067, 0.119), (0.225, -0.022), (0.225, 0.074)
+PLUM = (-0.121, -0.146)
+# (what's made at its size on a plate, for its paint's sake, and how much smaller it goes in)
+SMALLER = {"BrocCut": 0.3, "CarrotCut": 0.36, "Lemon": 0.52, "EggCut": 0.7, "MoonCut": 0.72}
+
+
+def bento_rice():
+    """rice pressed into little barrels (俵), two rows of six, black sesame on their backs, pink under the pickled plum"""
+    seed, (x0, x1, z0, z1) = crc("BentoRice"), RICE_CELL
+    rnd, w, d = random.Random(seed), (x1 - x0) / 6, (z1 - z0) / 2
+    seeds = [(x0 + w * (i + 0.5 + rnd.gauss(0, 0.15)), z0 + d * (j + 0.5 + rnd.uniform(-0.3, 0.3)), 0.0038, 0.0023, rnd.uniform(0, 180)) for i in range(6) for j in range(2) for _ in range(7)]
+
+    def on(u, v):
+        x, z = x0 + (x1 - x0) * u, z1 - (z1 - z0) * v
+        near = np.minimum(np.minimum(x - x0, x1 - x), np.minimum(z - z0, z1 - z))
+        return xyz(x, BOX_FLOOR + 0.034 + 0.011 * smooth(-0.012, 0.024, near) + 0.006 * (fbm(xyz(x, 0 * x, z), 17, seed + 1, 2) - 0.5), z)
+
+    def look(q):
+        # (each barrel's back in its skin: as corners of its own they were a row of tents)
+        a, b = np.abs(((at(q, 0) - x0) / w) % 1 * 2 - 1), np.abs(((at(q, 2) - z0) / d) % 1 * 2 - 1)
+        back = (1 - np.clip(a, 0, 1) ** 2) ** 0.5 * (1 - np.clip(b, 0, 1) ** 3.4) ** (1 / 3.4)
+        col, rough, h = boiled(q, seed, 95.0)
+        col = np.asarray(col) * mix((0.7, 0.63, 0.53), (1, 1, 1), smooth(-0.1, 0.72, back))
+        h = h + 0.019 * back
+        col = mix(col, np.asarray(col) * np.asarray((1.0, 0.7, 0.72), F32), smooth(0.04, 0.017, np.hypot(at(q, 0) - PLUM[0], at(q, 2) - PLUM[1])) * 0.85)
+        for one in seeds:
+            k = afloat(q, *one)
+            on_ = smooth(1.12, 0.88, k)
+            col = mix(col, mix((0.3, 0.26, 0.23), (0.07, 0.06, 0.055), smooth(0.1, 0.7, k)), on_)
+            h = h + 0.0014 * np.sqrt(np.clip(1 - k * k, 0, 1))
+        return col, rough, h
+    return Food("BentoRice", [piece([Patch(on, (0, 0.06, 0.2, 0.35, 0.5, 0.65, 0.8, 0.94, 1), (0, 0.13, 0.37, 0.63, 0.87, 1), "top")], look, seed=seed, name="rice", warm=PALE, hollow=0.25)])
+
+
+def umeboshi():
+    """a pickled plum: soft, wrinkled, wet"""
+    seed = crc("Umeboshi")
+
+    def shape(c):
+        s = squircle(c, 2.1)
+        return s * np.asarray((0.0185, 0.0155, 0.0175), F32) * (1 + 0.12 * (fbm(s, 1.4, seed, 2) - 0.5))[..., None]
+
+    def look(q):
+        n = fbm(q.p, 60, seed + 1, 3)
+        fold = np.abs(2 * fbm(askew(q.p), (95, 95, 40), seed + 3, 3) - 1)
+        col = mix((0.93, 0.33, 0.24), (0.74, 0.1, 0.12), smooth(0.3, 0.7, n))
+        return mix(col, (0.45, 0.03, 0.07), smooth(0.16, 0.02, fold) * 0.75), 0.2, 0.002 * smooth(0.0, 0.25, fold)
+    return Food("Umeboshi", [piece(cushion(shape, 2, 2, 2, even=1.0), look, seed=seed, name="plum", warm=(0.5, 0.12, 0.1), hollow=0.5)])
+
+
+def bento_cup():
+    """the miso soup's cup: vermilion lacquer, a gold line under its lip"""
+    seed = crc("BentoCup")
+    pts = [(0.0, 0.0), (0.034, 0.0), (0.0385, 0.004), (0.0505, 0.022), (0.0575, 0.045), (0.0595, 0.0575), (0.0588, 0.0592), (0.0562, 0.0578), (0.0535, 0.043), (0.0, 0.043)]
+
+    def look(q):
+        n, a = fbm(q.p, 14, seed + 1, 3), np.arctan2(at(q, 2), at(q, 0))
+        within = (q.n[..., 0] * at(q, 0) + q.n[..., 2] * at(q, 2)) < 0
+        red = mix((0.64, 0.08, 0.045), (0.82, 0.18, 0.1), smooth(0.3, 0.7, n))
+        line = smooth(1.2, 0.7, np.abs(at(q, 1) - 0.0475 - 0.0008 * np.sin(a * 5)) / 0.0017) * ~within
+        return mix(red, (0.92, 0.72, 0.34), line * 0.9), 0.2 + 0.06 * (n - 0.5), 0.0
+    return ware("BentoCup", pts, (1, 3, 5, 7, 8), 16, look, texels=1.0, keep=0)
+
+
+def bento_soup():
+    """and what's in it"""
+    seed, r = crc("BentoSoup"), 0.0545
+    rings = ((0.012, 0.014), (-0.02, 0.026), (0.03, -0.012), (-0.034, -0.008), (0.004, -0.034), (0.026, 0.03))
+    weed = ((0.014, -0.02, 0.013, 0.006, 25), (-0.018, 0.008, 0.011, 0.006, -50), (-0.012, -0.03, 0.012, 0.0055, 10))
+    parts = [piece([disc(r, 4)], lambda q: miso(q, seed, r, rings, weed, 0.8), seed=seed, name="soup", warm=(0.6, 0.4, 0.2), hollow=0.35)]
+    for i, (x, z, way, big) in enumerate(((0.031, 0.01, 20, 0.0088), (-0.008, -0.01, 63, 0.0094), (0.004, 0.034, 41, 0.008))):
+        cube = [p for p in cushion(lambda c, big=big: squircle(c, 12.0) * F32(big) * np.asarray((1, 0.9, 1), F32), 1, 1, 1) if not p.tag.endswith("-y")]
+        parts.append(piece(cube, tofu, where=turned([("x", (5, -4, 3)[i]), ("y", way)], 0, (x, big * 0.9 - 0.007, z)), seed=seed + 3 * i, name="tofu%d" % i, warm=(0.7, 0.5, 0.3), hollow=0.3, foot=0.005))
+    return Food("BentoSoup", parts)
+
+
+def bento_leaf():
+    """a leaf of lettuce the main cell's size, lying low under what's grilled, frilled up round its walls"""
+    seed, (x0, x1, z0, z1) = crc("BentoLeaf"), MAIN_CELL
+    near = lambda x, z: np.minimum(np.minimum(x - x0, x1 - x), np.minimum(z - z0, z1 - z))         # noqa: E731
+
+    def on(u, v):
+        x, z = x0 + (x1 - x0) * u, z1 - (z1 - z0) * v
+        up = smooth(0.0088, 0.0004, near(x, z))
+        frill = 0.5 + 0.3 * np.sin(x * 78 + 1.1) + 0.24 * np.sin(z * 66 + x * 21)
+        return xyz(x, BOX_FLOOR + 0.0012 + up * (0.017 + 0.017 * frill), z)
+
+    def look(q):
+        x, z = at(q, 0), at(q, 2) - (z0 + z1) / 2
+        r = 1 - np.clip(near(at(q, 0), at(q, 2)) / 0.09, 0, 1)
+        n = fbm(q.p, 26, seed + 3, 3)
+        c = (x - 0.8 * np.abs(z)) / 0.052 + 0.2 * (n - 0.5)
+        vein = np.maximum(smooth(0.07, 0.02, np.abs(c - np.round(c))) * 0.7, smooth(0.0065, 0.002, np.abs(z)))
+        crimp = noise(np.stack([x * 74, z * 74, at(q, 1) * 60], -1), 1.0, seed + 9)
+        col = ramp(r + 0.4 * (n - 0.5), (0.1, (0.84, 0.92, 0.55)), (0.5, (0.64, 0.83, 0.32)), (0.95, (0.36, 0.63, 0.14)))
+        col = mix(col, (0.95, 0.96, 0.8), vein * 0.75)
+        return mix(col, np.asarray(col) * 0.78, smooth(0.5, 0.2, crimp) * smooth(0.2, 0.8, r) * 0.7), 0.34 + 0.2 * (n - 0.5), 0.0036 * (crimp - 0.5) + 0.0014 * vein
+    ends = lambda k, *mid: (0, 0.0092 / k, *mid, 1 - 0.0092 / k, 1)        # noqa: E731
+    return Food("BentoLeaf", [piece([Patch(on, ends(x1 - x0, *np.linspace(0.12, 0.88, 9)), ends(z1 - z0, 0.36, 0.64), "leaf")], look, seed=seed, name="leaf", warm=(0.45, 0.5, 0.3), hollow=0.5)])
+
+
+def broccoli_cut():
+    """a floret of broccoli, boiled: its beads of buds in five or six clusters, on its pale stalk, cut across"""
+    seed, r1 = crc("BrocCut"), 0.1
+    rnd = random.Random(seed)
+    heads = [(0.08, -0.05, 0.46)] + [(k * math.cos(a), k * math.sin(a), w) for a, k, w in ((TAU * (i + 0.1 + rnd.uniform(-0.16, 0.16)) / 6, rnd.uniform(0.56, 0.72), rnd.uniform(0.34, 0.5)) for i in range(6))]
+
+    def clusters(x, z):
+        """how high its clusters stand over each point across it, and how near the edge of one"""
+        best, second = np.full(np.shape(x), -9.0, F32), np.full(np.shape(x), -9.0, F32)
+        for cx, cz, w in heads:
+            k = 1 - np.hypot(x - cx, z - cz) / w
+            second = np.where(k > best, best, np.maximum(second, k))
+            best = np.maximum(best, k)
+        return np.sqrt(np.clip(best, 0, 1)), smooth(0.0, 0.4, best - second)
+
+    def shape(c):
+        s = squircle(c, 2.3)
+        x, y, z = s[..., 0], s[..., 1], s[..., 2]
+        out = r1 * (0.96 + 0.09 * np.cos(6 * (np.arctan2(z, x) - 0.1 * TAU / 6)) * np.hypot(x, z))
+        return xyz(x * out, np.where(y > 0, y * (0.8 + 0.25 * clusters(x, z)[0]), 0.55 * y) * 0.075, z * out)
+
+    def look(q):
+        up, clear = clusters(at(q, 0) / r1, at(q, 2) / r1)
+        n = fbm(q.p, 14, seed + 1, 3)
+        d1, _, who = cells(q.p, 128, seed + 3)
+        bud = np.sqrt(np.clip(1 - (d1 / 0.7) ** 2, 0, 1))
+        col = mix((0.13, 0.32, 0.08), mix((0.27, 0.53, 0.14), (0.5, 0.71, 0.26), who), smooth(0.0, 0.6, bud))
+        col = mix(col, (0.6, 0.78, 0.34), 0.45 * smooth(0.5, 0.95, up) * bud)
+        col = mix(col, np.asarray(col) * np.asarray((0.52, 0.6, 0.46), F32), (1 - clear) * smooth(0.95, 0.4, up) * 0.8)
+        under = smooth(0.1, -0.3, at(q, 1) / 0.075)
+        a = np.arctan2(at(q, 2), at(q, 0))
+        rib = smooth(0.3, 0.7, noise(np.stack([np.cos(a) * 5, np.sin(a) * 5, 0 * a], -1), 1.0, seed + 9))
+        return mix(col, mix((0.4, 0.55, 0.2), (0.68, 0.8, 0.42), rib), under), 0.5, (0.0034 * bud - 0.011 * (1 - clear) + 0.006 * (n - 0.5)) * (1 - under)
+
+    def stalk(q):
+        n = fbm(q.p, (40, 10, 40), seed + 7, 2)
+        end = smooth(0.5, 0.8, -q.n[..., 1])
+        return mix(mix((0.55, 0.7, 0.32), (0.75, 0.85, 0.5), n), (0.88, 0.93, 0.68), end), 0.32, 0.002 * (n - 0.5)
+    foot = Lathe(R.round_rod(0.1, 0.07, lambda t: 0.85 + 0.25 * t, (9, 9)), n=4, rims=False)
+    side, low, _ = loft(foot.body, 4, (0.16, 0.8))
+    return Food("BrocCut", [piece(cushion(shape, 3, 1, 3, even=0.6), look, seed=seed, name="head", warm=(0.4, 0.45, 0.24), hollow=0.45),
+                            piece([side, low], stalk, where=turned("y", 45, (0, -0.052, 0)), seed=seed + 1, name="stalk", warm=(0.6, 0.6, 0.32), hollow=0.4)])
+
+
+def carrot_cut():
+    """a slice of carrot cut as a blossom, simmered"""
+    seed, r1 = crc("CarrotCut"), 0.06
+    lathe = Lathe(slab(r1, 0.026, 0.006), out=lambda u, y: 0.94 + 0.08 * np.cos(6 * u * TAU))
+
+    def look(q):
+        r, a = np.hypot(at(q, 0), at(q, 2)) / r1, np.arctan2(at(q, 2), at(q, 0))
+        n = fbm(q.p, 34, seed + 1, 3)
+        ray = noise(np.stack([np.cos(a) * 14, np.sin(a) * 14, r * 2], -1), 1.0, seed + 3)
+        core = smooth(0.42, 0.34, r + 0.1 * (n - 0.5))
+        col = mix(mix((0.93, 0.4, 0.07), (1.0, 0.57, 0.17), ray), (1.0, 0.7, 0.28), core * 0.75)
+        ring = np.exp(-((r - 0.4) / 0.035) ** 2)
+        # (its petals: a cut in from each notch)
+        cut = smooth(0.13, 0.03, np.abs(((a / TAU * 6 + 0.5) % 1) - 0.5) * r) * smooth(0.22, 0.4, r) * (q.n[..., 1] > 0.5)
+        col = mix(mix(col, (0.86, 0.34, 0.05), ring * 0.4), (0.78, 0.28, 0.04), cut * 0.65)
+        return col, 0.24 + 0.1 * (n - 0.5), 0.001 * (ray - 0.5) - 0.0042 * cut
+    side, _, top = loft(lathe.body, 12, (lathe.rims[0], lathe.rims[1]))
+    return Food("CarrotCut", [piece([side, top], look, where=turned("y", 0, (0, 0.013, 0)), seed=seed, name="slice", warm=(0.72, 0.3, 0.08), hollow=0.4)])
+
+
+def egg_cut():
+    """a piece of the rolled omelette, thick, a cut face up"""
+    seed = crc("EggCut")
+
+    def shape(c):
+        y, z = c[..., 1], c[..., 2]
+        s = np.maximum(np.abs(y), np.abs(z)) / np.maximum((np.abs(y) ** ROUND + np.abs(z) ** ROUND) ** (1 / ROUND), 1e-6)
+        return xyz((c[..., 0] + 1) * 0.028, y * s * ROLL_Y, z * s * ROLL_Z)
+    return Food("EggCut", [piece([p for p in cushion(shape, 1, 2, 3) if not p.tag.endswith("-x")], lambda q: layers(q, seed), where=turned("z", 90), seed=seed, name="egg", warm=(0.72, 0.46, 0.18), hollow=0.45, foot=0.016)])
+
+
+def bento_pieces():
+    return [bento_rice(), umeboshi(), Food("MoonCut", [half_moon(9, turned("y", 0, (0, 0.023, 0)))]), G.Heap("ShibaCut", 0.07, 0.064, 0.042, lambda s, q: shibazuke(s, q, 86), n=(3, 3), lump=0.24, f=2.3).food(),
+            bento_cup(), bento_soup(), bento_leaf(), broccoli_cut(), carrot_cut(), G.lemon(), egg_cut()]
+
+
+def bento_bits():
+    """where each of them goes in the box: [(its name, where)], in the box's own frame"""
+    on = lambda at_, *turns: turned(list(turns) or "y", 0, (at_[0], BOX_FLOOR + at_[1], at_[2]))        # noqa: E731
+    k, (px, pz), (sx, sz), (gx, gz), (ex, ez) = SMALLER["MoonCut"], PICKLES, SOUP_AT, GREENS, EGGS
+    # (the takuan in a row from the back, each leaning on the one behind it, its cut face up to the front)
+    row = turned("y", -90, (px, BOX_FLOOR, pz - 0.037))
+    moons = [("MoonCut", row @ turned([("y", (0, 5, -4, 3)[i]), ("z", deg)], 0, (x, y, (0, 0.002, -0.002, 0.001)[i])) @ turned("y", 0, (0, -0.023 * k, 0))) for i, (x, y, deg) in enumerate(lean((8, 28, 37, 42), 0.0068 * k, 0.0232 * k))]
+    return [("BentoRice", np.eye(4)), ("Umeboshi", turned([("x", 12), ("y", 30)], 0, (PLUM[0], BOX_FLOOR + 0.0475, PLUM[1]))), *moons, ("ShibaCut", on((px, 0, pz + 0.037), ("y", 24))),
+            ("BentoCup", on((sx, 0, sz))), ("BentoSoup", on((sx, 0.0455, sz), ("y", 35))), ("BentoLeaf", np.eye(4)),
+            # (one standing, one lying over against it, its cut stalk to the front)
+            ("BrocCut", on((gx - 0.024, 0.031, gz - 0.016), ("x", 14), ("y", 20))), ("BrocCut", on((gx + 0.027, 0.026, gz - 0.02), ("y", 40), ("x", -62), ("y", -14))),
+            ("CarrotCut", on((gx - 0.031, 0.0145, gz + 0.026), ("x", 62), ("y", -8))), ("CarrotCut", on((gx - 0.002, 0.015, gz + 0.022), ("x", 50), ("y", 12))),
+            ("Lemon", on((gx + 0.032, 0, gz + 0.023), ("y", -62))),
+            ("EggCut", on((ex - 0.0265, 0, ez), ("y", 3))), ("EggCut", on((ex + 0.0265, 0, ez + 0.002), ("y", 178)))]
+
+
+def bento_walls():
+    """the box round them, as thin sheets (what it shuts out of the room): [four corners each]"""
+    up = lambda xa, za, xb, zb, h: [(xa, 0, za), (xb, 0, zb), (xb, h, zb), (xa, h, za)]          # noqa: E731
+    x, a, b, high, low = 0.2795, -0.2195, 0.1195, 0.07, 0.062
+    return [up(-x, a, x, a, high), up(-x, b, x, b, high), up(-x, a, -x, b, high), up(x, a, x, b, high), up(-x, -0.07, x, -0.07, low), up(0.04, a, 0.04, -0.07, low), up(0.13, a, 0.13, -0.07, low),
+            up(0.168, -0.07, 0.168, b, low), up(0.168, 0.026, x, 0.026, low), [(-x, BOX_FLOOR - 0.001, a), (x, BOX_FLOOR - 0.001, a), (x, BOX_FLOOR - 0.001, b), (-x, BOX_FLOOR - 0.001, b)]]
+
+
+# =====================================================================
+# On the rice-ball counter (warmer.py's prepCounter: its own frame and units, X along it, Z toward its cook)
+# =====================================================================
+
+# (the counter's top, and what the food stands on there: the board, the leaves in the tray (Decor.tsx's PrepCounter puts the finished ones there),
+# the dishes' floors; the dishes' middles along it and across, the fillings' and the garnishes' in its middle row, the pickles' behind)
+WORK_TOP, BOARD_UP, DISH_UP = 0.992, 0.035, 0.0105
+FILLINGS, PICKLED, GRATED, CITRUS = ((0.325, -0.1), (0.47, -0.1), (0.615, -0.1)), (0.6, -0.32), (1.13, -0.1, 0.034), (1.31, -0.1, 0.0115)
+
+
+class ShopBall(foodloose.RiceBall):
+    """the grill's own rice ball before it's grilled, white; `bare`: its seaweed not on it yet"""
+
+    def __init__(self, name, bare=False):
+        super().__init__("Onigiri")
+        self.name, self.bare = name, bare
+
+    def band(self, q):
+        on, k = super().band(q)
+        return on * F32(not self.bare), k
+
+    def paint(self, q):
+        return foodlarder.raw_rice(self, q)
+
+
+def salmon_flakes():
+    """grilled salmon flaked with a fork (鮭フレーク): coral flakes every way, paler along their edges"""
+    def look(s, q):
+        h, who = G.bits(q, 74, s.seed, 0.42)
+        n = fbm(q.p, 26, s.seed + 9, 3)
+        col = ramp(who + 0.35 * (n - 0.5), (0.12, (0.9, 0.44, 0.29)), (0.5, (0.98, 0.6, 0.42)), (0.88, (1.0, 0.8, 0.65)))
+        return mix((0.62, 0.23, 0.12), col, smooth(0.1, 0.6, h)), 0.34 + 0.2 * (1 - h), 0.0, 0.0095 * (h - 0.5) + 0.006 * (n - 0.5)
+    return G.Heap("SalmonFlake", 0.1, 0.094, 0.05, look, lump=0.24, peak=0.3, f=2.3).food()
+
+
+def kombu_cut():
+    """kelp simmered in soy (昆布の佃煮), cut in ribbons: dark, wet, a few sesame seeds on it"""
+    def look(s, q):
+        h, who, rim = G.shreds(s, q, 58, 12)
+        n = fbm(q.p, 30, s.seed + 9, 3)
+        col = ramp(who + 0.3 * (n - 0.5), (0.2, (0.075, 0.06, 0.03)), (0.55, (0.17, 0.13, 0.055)), (0.9, (0.29, 0.22, 0.09)))
+        col = mix((0.03, 0.022, 0.012), col, smooth(0.05, 0.6, h))
+        d1, _, one = cells(askew(q.p) * np.asarray((1, 0.62, 1), F32), 92, s.seed + 5)
+        seed_ = smooth(0.3, 0.2, d1) * (one > 0.86)
+        return mix(col, (0.97, 0.9, 0.72), seed_), mix(0.17, 0.5, seed_), 0.0, 0.0085 * (h - 0.5) + 0.003 * seed_
+    return G.Heap("KombuCut", 0.098, 0.092, 0.046, look, lump=0.22, peak=0.28, f=2.4).food()
+
+
+class HalfRadish(foodlarder.Daikon):
+    """the top half of a daikon, washed, cut across, to be grated: from its top (0) down its own Y to its cut end"""
+
+    def __init__(self, name, long, thick):
+        super().__init__(name, long, thick)
+        # (a ring of its corners on the edge of the cut)
+        self.lathe = Lathe(round_rod(long, thick, self.stout, (11.0, 3.4)), out=lambda u, y: self.girth(u * TAU, y / long + 0.5), bend=self.bent, n=12, side=0.042)
+
+    def patches(self):
+        return self.lathe.patches()
+
+    def stout(self, t):
+        return super().stout(0.5 + 0.5 * np.asarray(t))
+
+    def look(self, q):
+        col, rough, up, *rest = super().look(q)
+        t, a = self.own(q)
+        cut = smooth(-0.55, -0.85, q.n[..., 1])
+        r = np.hypot(at(q, 0), at(q, 2)) / self.r
+        # (its flesh all but white, wet; fine rays out from the middle, no further in than halfway, and the clear ring just under its skin)
+        ray = noise(np.stack([np.cos(a) * 30, np.sin(a) * 30, r * 3.0], -1), 1.0, self.seed + 31)
+        far = smooth(0.25, 0.75, r)
+        flesh = mix((0.945, 0.955, 0.93), (0.995, 0.997, 0.985), smooth(0.25, 0.7, mix(0.6, ray, 0.6 * far) * 0.6 + 0.4 * fbm(q.p, 34, self.seed + 33, 3)))
+        flesh = mix(flesh, (0.88, 0.915, 0.86), np.exp(-((r - 0.86) / 0.022) ** 2) * 0.6)
+        return mix(col, flesh, cut), mix(rough, 0.2, cut), mix(up, 0.0008 * (ray - 0.5) * far, cut)
+
+    def food(self):
+        p = self.part()
+        p.where = turned("x", 180, (0, self.L / 2, 0))
+        return Food(self.name, [p])
+
+
+def wash_rice():
+    """raw rice in its washing bowl, the water over it clouded (in the bar's metres, as the bowl's drawn: GuestBar3D's plater-bowl)"""
+    seed = crc("WashRice")
+
+    def look(q):
+        up, who, high = rice(q, seed, 76.0, 2.1, 0.44)
+        k = np.hypot(at(q, 0), at(q, 2)) / 0.184
+        milk = smooth(0.35, 0.75, fbm(q.p, 9, seed + 3, 3))
+        col = mix((0.77, 0.76, 0.68), mix((0.93, 0.92, 0.86), (1.0, 0.995, 0.97), who), smooth(0.0, 0.4, up))
+        col = mix(col, (0.93, 0.93, 0.88), np.clip(0.55 * milk + 0.6 * smooth(0.8, 1.0, k), 0, 0.85))
+        return np.asarray(col) * mix(0.72, 1.0, smooth(1.0, 0.88, k))[..., None], 0.17, 0.0022 * up * (1 - milk * 0.7)
+    return Food("WashRice", [piece([disc(0.184, 5, high=lambda k: 0.01 * (1 - k ** 2))], look, seed=seed, name="rice", warm=PALE, hollow=0.25)])
+
+
+def prep_pieces():
+    return [ShopBall("PrepBall").food(), ShopBall("PrepBare", True).food(), salmon_flakes(), kombu_cut(), G.daikon("Grated", (0.112, 0.106, 0.054), soy=False),
+            HalfRadish("PrepRadish", 0.2, 0.112).food(), G.sudachi()]
+
+
+def prep_bits():
+    """where each of them is on the counter: [(its name, where)]"""
+    on = lambda x, z, up, *turns, k=1.0: turned(list(turns) or "y", 0, (x, WORK_TOP + up, z), k)        # noqa: E731
+    # (two just shaped, stood on the board one behind the other, clear of the knife along its back and of the bowl of water)
+    out = [("PrepBall", on(x, z, BOARD_UP + 0.0995, ("x", 90), ("y", yaw))) for x, z, yaw in ((0.394, 0.143, 6), (0.555, 0.305, 11))]
+    (ux, uz), (sx, sz), (kx, kz) = FILLINGS
+    # (the plums: three and one up on them)
+    plum = 1.3
+    out += [("Umeboshi", on(ux + 0.0272 * math.cos(a), uz - 0.0272 * math.sin(a), DISH_UP + 0.0195 + 0.0015, ("x", 14 * (i - 1)), ("y", 70 * i), k=plum)) for i, a in enumerate((0.45, 2.55, 4.7))]
+    out += [("Umeboshi", on(ux + 0.001, uz + 0.001, DISH_UP + 0.05, ("z", 12), ("y", 40), k=plum)),
+            ("SalmonFlake", on(sx, sz, DISH_UP + 0.001, ("y", 20))), ("KombuCut", on(kx, kz, DISH_UP + 0.001, ("y", -35)))]
+    # (takuan: five leaning in a row, the last its cut face up to the cook)
+    k = 0.9
+    row = turned("y", -78, (PICKLED[0], WORK_TOP + DISH_UP + 0.002, PICKLED[1]))
+    out += [("MoonCut", row @ turned([("y", (0, 5, -4, 3, -2)[i]), ("z", deg)], 0, (x, y, (0, 0.003, -0.002, 0.002, 0)[i])) @ turned("y", 0, (0, -0.0232 * k, 0), k / SMALLER["MoonCut"]))
+            for i, (x, y, deg) in enumerate(lean((7, 25, 33, 38, 41), 0.0068 * k, 0.0232 * k))]
+    out += [("Grated", on(GRATED[0], GRATED[1], GRATED[2], ("y", 25)))]
+    # (lemon wedges one before the other, two halves of sudachi before them, a third leaning on the wedge)
+    (cx, cz, up), k = CITRUS, 0.84
+    out += [("Lemon", on(cx - 0.004, cz - 0.04, up, ("y", 9), k=k / SMALLER["Lemon"])), ("Lemon", on(cx + 0.003, cz + 0.012, up, ("y", -7), k=k / SMALLER["Lemon"])),
+            ("Sudachi", on(cx - 0.037, cz + 0.058, up, ("y", 30), k=0.84)), ("Sudachi", on(cx + 0.03, cz + 0.062, up + 0.0065, ("x", 24), ("y", 14), k=0.84))]
+    return out
 
 
 # =====================================================================
@@ -957,27 +1293,31 @@ def soup_bowl():
 # Put together
 # =====================================================================
 
-DISHES = (tamagoyaki, omurice, hand_rolls, hiyayakko, tsukemono, egg_drop, pan_egg, pan_roll, dish_plate, omu_plate, soup_bowl, chawan_rice, shamoji_rice, wan_soup, otama_soup, pot_soup, kama_rice, *(lambda n=n: ice_bed(n) for n in ICE))
-# (out in the bar's own metres, not the dishes' model's: set in sidebowls.py's bowls; the ladle's from its grip)
-AT_BAR = {"ChawanRice": (0, 0, 0), "ShamojiRice": (0, 0, 0), "WanSoup": (0, 0, 0), "OtamaSoup": (-0.185, 0.018 - 0.106, 0)}
-# (and in the pot's and the cooker's own units, as they're made)
-AS_MADE = {"PotSoup", "KamaRice", *ICE}
+DISHES = (tamagoyaki, omurice, hand_rolls, hiyayakko, tsukemono, egg_drop, pan_egg, pan_roll, dish_plate, omu_plate, soup_bowl, chawan_rice, shamoji_rice, wan_soup, otama_soup, wash_rice, pot_soup, kama_rice, *(lambda n=n: ice_bed(n) for n in ICE))
+# (out in the bar's own metres, not the dishes' model's: set in sidebowls.py's bowls; the ladle's from its grip; the washing bowl's)
+AT_BAR = {"ChawanRice": (0, 0, 0), "ShamojiRice": (0, 0, 0), "WanSoup": (0, 0, 0), "OtamaSoup": (-0.185, 0.018 - 0.106, 0), "WashRice": (0, 0, 0)}
+# (what the rice-ball counter's has: all of it that stays put, and what's taken up or shown by itself)
+PREP = ("PrepBall", "PrepBare", "PrepRadish")
+# (and in the pot's, the cooker's, the takeaway box's and the rice-ball counter's own units, as they're made)
+AS_MADE = {"PotSoup", "KamaRice", "BentoSides", "PrepFoods", *PREP, *ICE}
 
 
 def pieces():
     """what's put down more than once, or falls into a heap, or lies beside a dish: each by itself"""
     few = {h.name: h for h in (*G.pinches(), *G.dabs())}
     return [*(chip(k) for k in range(4)), *(prawn(k) for k in range(3)), sweet_cut(), leaf_fried(), *(pod(k) for k in range(4)), fries_paper(), tempura_paper(), G.shiso(), oroshi(), omu_rice(), ginger(),
-            soy_pool(), G.ginger_paste(), few["Scallion"].food(), few["Parsley"].food(), G.bonito(), G.Heap("Ketchup", 0.062, 0.056, 0.022, ketchup, n=(3, 3), lump=0.08, peak=0.3).food(), G.ink()]
+            soy_pool(), G.ginger_paste(), few["Scallion"].food(), few["Parsley"].food(), G.bonito(), G.Heap("Ketchup", 0.062, 0.056, 0.022, ketchup, n=(3, 3), lump=0.08, peak=0.3).food(), *bento_pieces(), *prep_pieces(), G.ink()]
 
 
 # (no line round these: a face in its bowl, the egg in a pan, soy run out over a plate, paper with its own drawn on it)
-BARE = {"EggDropTop", "PanEgg", "SoyPool", "FriesPaper", "TempuraPaper", "WanSoup", "OtamaSoup", "PotSoup", "KamaRice", *ICE}
+BARE = {"EggDropTop", "PanEgg", "SoyPool", "FriesPaper", "TempuraPaper", "WanSoup", "OtamaSoup", "WashRice", "PotSoup", "KamaRice", "BentoRice", "BentoSoup", "BentoLeaf", *ICE}
 # (down in the cooker the rice has to read white by the room's light alone: item 260, the owner's 「電鍋打開沒飯」)
 LIT = {"KamaRice": 0.6}
 # (how fine each piece's picture is drawn, to the rest)
 FINE = {"Chip": 1.15, "Pod": 1.3, "Prawn": 1.1, "PanEgg": 0.6, "PanRoll": 0.7, "FriesPaper": 0.62, "TempuraPaper": 0.62, "SoupBowl": 0.55, "SoyPool": 0.4, "Leaf": 0.85, "Oroshi": 1.25, "Gari": 1.2, "OmuRice": 1.15,
-        "Bonito": 1.0, "ChawanRice": 1.2, "WanSoup": 1.1, "OtamaSoup": 0.8, "ShamojiRice": 0.9, "PotSoup": 0.62, "KamaRice": 0.8, "IceBed": 0.55, "IceSlim": 0.55}
+        "Bonito": 1.0, "ChawanRice": 1.2, "WanSoup": 1.1, "OtamaSoup": 0.8, "ShamojiRice": 0.9, "PotSoup": 0.62, "KamaRice": 0.95, "IceBed": 0.55, "IceSlim": 0.55,
+        "BentoRice": 1.3, "Umeboshi": 1.4, "MoonCut": 0.85, "ShibaCut": 1.2, "BentoCup": 0.9, "BentoSoup": 1.1, "BentoLeaf": 0.7, "BrocCut": 0.38, "CarrotCut": 0.42, "Lemon": 0.6, "EggCut": 0.85,
+        "PrepBall": 0.8, "PrepBare": 0.45, "SalmonFlake": 0.95, "KombuCut": 0.95, "Grated": 1.15, "PrepRadish": 0.5, "Sudachi": 0.75, "WashRice": 0.36}
 
 
 def shaded(me, over, rays=40, reach=0.075):
@@ -1021,9 +1361,9 @@ def tinted(me, ao=None, own=0, light=0.5):
     me.color_attributes.active_color = a
 
 
-def joined(name, bits, me, spot, over=(), mat=None, plate=None):
-    """several pieces as one: each (its name, where), its ink round it, its corners shaded by the rest and by what's `over` it; standing on
-    `plate`'s own inside, where it goes up"""
+def joined(name, bits, me, spot, over=(), mat=None, plate=None, reach=0.075):
+    """several pieces as one: each (its name, where), its ink round it, its corners shaded by the rest and by what's `over` it, as far off as
+    `reach`; standing on `plate`'s own inside, where it goes up"""
     import bmesh
     import bpy
 
@@ -1049,7 +1389,8 @@ def joined(name, bits, me, spot, over=(), mat=None, plate=None):
         one.name = n
         k = len(one.vertices)
         # (many small ones close together: each its own line, but a fine one)
-        G.inked(one, spot, n == "Leaf", 0.0032 if len(bits) > 6 else G.INK)
+        # (none round a cup's inside: there it would only ever show from under it)
+        G.inked(one, spot, n == "Leaf", 0.0032 if len(bits) > 6 and n not in PREP else G.INK, unseen=(lambda p: p.normal.xy.dot(p.calc_center_median().xy) < 0) if n == "BentoCup" else None)
         q = bmesh.new()
         q.from_mesh(one)
         q.verts.ensure_lookup_table()
@@ -1058,7 +1399,7 @@ def joined(name, bits, me, spot, over=(), mat=None, plate=None):
         q.free()
         return one
     bare, own = together([(me[n], m) for n, m in bits], name + "_bare")
-    ao = shaded(bare, over)
+    ao = shaded(bare, over, reach=reach)
     inks = {n: lines(n) for n, _ in bits if n not in BARE}
     out, _ = together([(me[n], m) for n, m in bits] + [(inks[n], m) for n, m in bits if n in inks], name)
     for p in out.polygons:
@@ -1205,7 +1546,7 @@ def build(foods, mat=None):
     spot = G.spots(foods[-1])
     me = {}
     for f in foods:
-        f.me.transform(turn)
+        f.me.transform(turn @ Matrix.Scale(SMALLER.get(f.name, 1.0), 4))
         me[f.name] = f.me
     plate = me["DishPlate"].copy()
     plate.transform(Matrix.Translation((0, 0, -FLOOR)))
@@ -1236,6 +1577,13 @@ def build(foods, mat=None):
             out[f.name] = m
     for n, bits in beside.items():
         out[n] = joined(n, bits, me, spot, [out[re.sub("(Side|Top)$", "", n)]], mat, "OmuPlate" if n == "OmuriceSide" else "DishPlate")
+    box = bpy.data.meshes.new("Box")
+    box.from_pydata([(x, -z, y) for q in bento_walls() for x, y, z in q], [], [tuple(range(4 * i, 4 * i + 4)) for i in range(len(bento_walls()))])
+    out["BentoSides"] = joined("BentoSides", [(n, turn @ Matrix(np.asarray(m).tolist()) @ turn.inverted()) for n, m in bento_bits()], me, spot, [box], mat, reach=0.035)
+    bpy.data.meshes.remove(box)
+    stand = lambda m: turn @ Matrix(np.asarray(m).tolist()) @ turn.inverted()       # noqa: E731
+    out["PrepFoods"] = joined("PrepFoods", [(n, stand(m)) for n, m in prep_bits()], me, spot, [], mat, reach=0.05)
+    out.update((n, joined(n, [(n, Matrix.Identity(4))], me, spot, [], mat)) for n in PREP)
     bpy.data.meshes.remove(plate)
     return out
 

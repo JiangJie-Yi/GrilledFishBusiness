@@ -16,9 +16,6 @@ const BAR_TOP_SCENE = BAR_TOP * GRILL_SCALE + GRILL_OFFSET.y
  * before its customer (item 1831, the owner's 「燒烤出來的食物看起來太虛、小小的，比例很不真實」: 0.3, set for the plates of 30 by 11.5 cm, took a
  * third to a half off it between the fire and the plate; the plates are as big as the food needs now, plateSize's) */
 export const BAR_FOOD_SCALE = 0.5 * GRILL_SCALE
-/** how much smaller what's grilled lies in a takeaway's box than on a plate (item 331: a whole saury fits its main cell's length; item 1831: the
- * plates' food bigger, that in the boxes the size it was) */
-export const TAKEOUT_FOOD = 0.48
 /** the chef's plating place (bar.ts's platingOf), on the cook table right beside him: what's grilled is plated there, ready (ORDER_READY), and
  * a server comes into the kitchen to him for it (the owner's: no pass on the bar between them any more); the table's top in the scene, and
  * the way across the table */

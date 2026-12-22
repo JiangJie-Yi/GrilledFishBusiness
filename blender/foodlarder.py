@@ -225,7 +225,7 @@ def raw_chicken(c, q):
 
 def raw_rice(c, q):
     """a rice ball (foodloose's RiceBall) before it's toasted: its grains white, what's between them hardly darker, its band of seaweed"""
-    g, who = foodkit.rice(q.p, c.seed, c.GRAIN)
+    g, who, _ = foodkit.rice(q, c.seed, c.GRAIN)
     on, k = c.band(q)
     col = mix((0.87, 0.82, 0.71), mix((0.95, 0.925, 0.86), (1.0, 0.99, 0.96), who), smooth(0.02, 0.3, g))
     sea = mix((0.035, 0.06, 0.045), (0.1, 0.16, 0.09), smooth(0.35, 0.75, fbm(q.p, (60, 60, 20), c.seed + 7, 3)))

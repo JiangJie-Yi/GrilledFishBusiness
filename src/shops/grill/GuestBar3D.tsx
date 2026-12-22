@@ -108,7 +108,7 @@ import { PathMap } from '@/shops/grill/editor/PathMap'
 import { Drips, drip } from '@/scene/effects/Drips'
 import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
-import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, TRAY_FLOOR, TRAY_FOOT, SHAPE_HAND, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
+import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, TRAY_FLOOR, TRAY_FOOT, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
 import { COOK_TABLE } from './roasting/kitchen'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, heldShikiSide } from './roasting/barTableware'
@@ -211,7 +211,8 @@ import { Part } from './guestbar/part'
 import { SQUEEZE_ROOM, PassSqueeze, passTurn, passUp, TRAY_PASS_UP } from './guestbar/passSqueeze'
 import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
 import { PEOPLE_SCALE, STAFF_SCALE } from './guestbar/fixedSizes'
-import { BALL_GEO, BALL_NORI_GEO, STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
+import { HeldRiceBall, WashedRice } from './guestbar/heldRice'
+import { STATION_POSE, SAKE_HANDS, SAKE_HANDS_ON, BOWL_HANDS, BOWL_HANDS_ON, STIR_HANDS, STIR_HANDS_ON, COOK_HANDS, COOK_HANDS_ON, GRATE_HANDS, GRATE_ON, BOWL_PASS, RICE_LEN, SOUP_LEN, BOWL_PUT_S, BOWL_UP_S, BOWL_SET_S, PASS_MAX, PASS_Z, TRAY_SETS, SAKE_TRAY, SAKE_TRAY_YAW } from './guestbar/staffPoses'
 import { OwnerWalker } from './guestbar/ownerWalker'
 import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, STOCKER_STEP, Stocker } from './guestbar/stocker'
@@ -238,7 +239,7 @@ import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { FoodDrumYard } from './guestbar/foodDrum'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, SEAT_SHIFT, BENCH_AT, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, COAT_RACK, hookGrip, hookTurn, freeHook, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
 import { BENCH_MARKS, BENCH_A, BENCH_B } from './guestbar/benchMarks'
-import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, NO_LATE_MS, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, foamOn, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_DIP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, HAND_TURN, HAND_STOOD, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_AT, PILE_SPOTS, SPONGE_BACK_S, RUB_C, SPONGE_PAST, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL, BASKET_END, BASKET_MARK, DRYER_MARK, FLOOR_LONG, PAIR_ON_BONES, cornered, plateFloor } from './guestbar/service'
+import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, NO_LATE_MS, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, foamOn, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_DIP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, HAND_TURN, HAND_STOOD, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_AT, PILE_SPOTS, SPONGE_BACK_S, RUB_C, SPONGE_PAST, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL, BASKET_END, BASKET_MARK, DRYER_MARK, FLOOR_LONG, PAIR_ON_BONES, cornered, plateFloor } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, WIDE_GEO, Plate, PlateKinds, glazeOf, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
 import { GuestLabel, BenchSay, SeatDrink, SeatCup, PersonClock } from './guestbar/labels'
@@ -393,6 +394,8 @@ const LIFT_UP = 1.1, LIFT_DOWN = 1.6, LIFT_END = 0.25, LIFT_HOLD = 0.25, LIFT_CL
 const LIFT_BOX = new THREE.Box3(), LIFT_P = new THREE.Vector3()
 /** (item 675) the skewers washed in the basin: in the right hand as it scrubs, held in its grip (the bar's units under the hand's middle) */
 const SK_WASH_DOWN = 0.02, SK_AT = new THREE.Vector3()
+/** the rice ball between the third cook's hands: its middle over the left's, as it lies on its palm; and where the two are, as it's placed */
+const ONIGIRI_UP = 0.076, ONIGIRI_L = new THREE.Vector3(), ONIGIRI_R = new THREE.Vector3(), ONIGIRI_Q = new THREE.Quaternion()
 /** (item 1032) the third cook's hands on his bundle of skewers as it's held up over the sink's top on the way to it and from it (the world's);
  * whether they're set this frame; his right, across him; how far apart the hands hold it (his frame's) */
 const SK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SK_HANDS_ON = { v: false }, SK_SIDE = new THREE.Vector3(), SK_GRIP = 0.06
@@ -8722,24 +8725,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         }
         // (grating: the right hand with the daikon up and down the grater's length, pressed down on the way out, eased back; the left holding
-        // the grater's near end; their places on the grater the world's (item 392))
+        // the grater; their places on the grater the world's (item 392))
         GRATE_ON.v = false
         GRATING.on = false
         if (pl.phase === 'grate') {
           const gm = markOf('prep-grater'), fr = frame.current
           if (gm && fr) {
             // (the daikon's cut end down the grater and up it again, pressed down going away from them, lifted a little coming back; held by
-            // its top, slanted back toward them at 51 degrees over the grater (its 13 cm); the left hand on the grater's near end. In the
+            // its upper part, stood on its cut end and slanted back toward them, 70 degrees off the grater (20 long, 11 thick, in this
+            // counter's measure: items 1824 and 1831), its cut end's near edge just on it; the left hand down beside the grater, holding it by its
+            // side (it was half down in the counter's top at its near end, where the daikon goes by). In the
             // world, in the counter's own measure (S: its scale in the world), the daikon's: in the bar's, it came 10 cm short of the grater)
             const gW = gm.getWorldPosition(new THREE.Vector3()), S = gm.getWorldScale(new THREE.Vector3()).y
             const dir = gW.clone().sub(fr.localToWorld(pl.pos.clone())).setY(0).normalize(), side = new THREE.Vector3(dir.z, 0, -dir.x)
             const k = (pl.t * 1.7) % 1, out = k < 0.62 ? k / 0.62 : 1 - (k - 0.62) / 0.38
             const s0 = Math.min(1, pl.t / 0.4)
             GRATING.cut.copy(gW).addScaledVector(dir, (-0.04 + 0.08 * out) * s0 * S)
-              .add(new THREE.Vector3(0, (k < 0.62 ? 0.002 : 0.012 * Math.sin(Math.PI * (k - 0.62) / 0.38)) * S, 0))
-            GRATING.hand.copy(GRATING.cut).add(new THREE.Vector3(0, 0.101 * S, 0)).addScaledVector(dir, -0.082 * S).addScaledVector(side, -0.008 * S)
-            GRATE_HANDS.right.copy(GRATING.hand)
-            GRATE_HANDS.left.copy(gW).addScaledVector(dir, -0.085 * S).addScaledVector(side, 0.05 * S).add(new THREE.Vector3(0, 0.016 * S, 0))
+              .add(new THREE.Vector3(0, (0.019 + (k < 0.62 ? 0 : 0.012 * Math.sin(Math.PI * (k - 0.62) / 0.38))) * S, 0))
+            GRATING.hand.copy(GRATING.cut).add(new THREE.Vector3(0, 0.188 * S, 0)).addScaledVector(dir, -0.068 * S).addScaledVector(side, -0.008 * S)
+            GRATE_HANDS.right.lerpVectors(GRATING.cut, GRATING.hand, 0.9)
+            GRATE_HANDS.left.copy(gW).addScaledVector(dir, -0.045 * S).addScaledVector(side, 0.158 * S).add(new THREE.Vector3(0, 0.078 * S, 0))
             GRATE_ON.v = true
             GRATING.on = true
           }
@@ -8791,16 +8796,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         WASH_BOWL_ON.v = holding
       }
-      // (the rice ball between their hands as they shape it, turned a little with each press; its nori wrapped on at the last)
+      // (the rice ball lying flat between their palms as they shape it, turned a corner round each time they ease apart (three presses to one:
+      // StaffFigure); its nori wrapped on at the last. Lying on the left hand where it's drawn, turned and leaned with it, whatever they do as they
+      // shape it: placed by the way they're to face, it stayed over the board as they looked round at someone (items 1824 and 1831))
       const ball = platerBall.current
       if (ball && o) {
-        const on = pl.phase === 'shape'
-        ball.visible = on
-        if (on) {
+        const under = pl.phase === 'shape' ? o.getObjectByName('handL') : undefined, over = under && o.getObjectByName('handR')
+        ball.visible = !!over
+        if (under?.parent && over && frame.current) {
           const k = pl.t / SHAPE_EACH
-          ball.position.copy(heldBase()).add(new THREE.Vector3(0, (SHAPE_HAND.y + 0.03) * STAFF_SCALE, (SHAPE_HAND.z + 0.01) * STAFF_SCALE).applyAxisAngle(UP_Y, pl.yaw))
-          ball.rotation.set(0, pl.yaw + Math.sin(k * Math.PI * 6) * 0.25, 0)
-          const nori = ball.getObjectByName('ball-nori')
+          frame.current.worldToLocal(under.getWorldPosition(ONIGIRI_L))
+          frame.current.worldToLocal(over.getWorldPosition(ONIGIRI_R))
+          ball.position.set((ONIGIRI_L.x + ONIGIRI_R.x) / 2, ONIGIRI_L.y + ONIGIRI_UP, (ONIGIRI_L.z + ONIGIRI_R.z) / 2)
+          const corners = THREE.MathUtils.smoothstep(k * 3, 0.75, 1.25) + THREE.MathUtils.smoothstep(k * 3, 1.75, 2.25)
+          ball.quaternion.setFromAxisAngle(UP_Y, corners * (Math.PI * 2 / 3))
+            .premultiply(under.parent.getWorldQuaternion(ONIGIRI_Q)).premultiply(frame.current.getWorldQuaternion(ONIGIRI_Q).invert())
+          const bare = ball.getObjectByName('ball-bare'), nori = ball.getObjectByName('ball-nori')
+          if (bare) bare.visible = k <= 0.75
           if (nori) nori.visible = k > 0.75
         }
       }
@@ -14744,16 +14756,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         ))}
         {given && (
           <group ref={platerBall} visible={false}>
-            {/* (a rice ball in the making, and its band of nori) */}
-            <mesh geometry={BALL_GEO}><meshToonMaterial color="#f6f3ea" /></mesh>
-            <mesh name="ball-nori" geometry={BALL_NORI_GEO} position={[0, -0.012, 0]}><meshToonMaterial color="#1d2a1e" /></mesh>
+            {/* (a rice ball in the making, and with its band of nori) */}
+            <HeldRiceBall />
           </group>
         )}
         {given && (
           <group ref={platerBowl} name="plater-bowl" visible={false}>
             {/* (a wooden rice-washing bowl, the rice in it) */}
             <mesh geometry={RICE_BOWL_GEO}><meshToonMaterial color="#b98b56" side={THREE.DoubleSide} /></mesh>
-            <mesh name="bowl-rice" geometry={RICE_IN_GEO} position={[0, 0.045, 0]}><meshToonMaterial color="#f6f2e8" /></mesh>
+            <WashedRice />
           </group>
         )}
         {given && (

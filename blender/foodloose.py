@@ -35,14 +35,14 @@ class RiceBall:
     GRAIN = 84.0
 
     def relief(self, q):
-        g, who = rice(q.p, self.seed, self.GRAIN)
+        g, who, up = rice(q, self.seed, self.GRAIN)
         on, k = self.band(q)
         lump = 0.011 * (fbm(q.p, 13, self.seed + 3, 2) - 0.5)
         fibre = fbm(q.p, (90, 90, 26), self.seed + 5, 2) - 0.5
-        return lump + (1 - on) * 0.0046 * (g - 0.45) + on * (0.0042 + 0.0008 * (g - 0.4) + 0.0012 * fibre)
+        return lump + (1 - on) * 0.0052 * (up - 0.5) + on * (0.0042 + 0.0008 * (g - 0.4) + 0.0012 * fibre)
 
     def paint(self, q):
-        g, who = rice(q.p, self.seed, self.GRAIN)
+        g, who, _ = rice(q, self.seed, self.GRAIN)
         on, k = self.band(q)
         n = fbm(q.p, 12, self.seed + 13, 4)
         face = smooth(0.45, 0.85, np.abs(q.n[..., 1]))

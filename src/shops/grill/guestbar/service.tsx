@@ -190,7 +190,6 @@ export function riceBowlHands(b: THREE.Object3D, yaw: number) {
     b.localToWorld(out.copy(BOWL_SIDE).multiplyScalar(r).setY(BOWL_SIDE.y * r + up))
   }
 }
-export const RICE_IN_GEO = new THREE.CylinderGeometry(0.092, 0.08, 0.025, 16)
 /**
  * (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) a floor server along the bar taking the papers up as the shop shuts, or laying
  * new ones in the getting ready (game/service/barPaper's beats): what's in their hands and where, in their own frame (StaffFigure's): the

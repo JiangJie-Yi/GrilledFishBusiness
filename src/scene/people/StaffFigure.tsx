@@ -311,10 +311,14 @@ function limitHand(hand: THREE.Object3D, was: THREE.Vector3, ready: boolean, dt:
 const LEAN_WAIST = 0.55
 /** (a scratch vector: the figure's scale, for its emotes' height in its own frame, item 381) */
 const EMOTE_SCALE = new THREE.Vector3()
-/** the hands shaping a rice ball at the rice-ball counter: out over its board (GuestBar3D holds the ball between them, from the same reach) */
+/** the hands shaping a rice ball at the rice-ball counter: out over its board (GuestBar3D lays the ball on the left's palm, where it's drawn) */
 // (the counter's top is up at the chest: the board's at 0.98 of a figure's height units, a step out before them. Item 1085: the counter
 // lowered 0.244 (bar.ts's WORK_TOP), the hands as much lower in the figure's frame (the plater 1.645 to a unit): 0.96 they were)
-export const SHAPE_HAND = { y: 0.812, z: 0.55 }
+// (items 1824 and 1831: 6 cm up in it, 5 at the bar: the rice ball between them's the size it's served now, 11 by 6 cm, and the two on the board
+// as big, stood on their feet: over their tops as it's shaped)
+const SHAPE_HAND = { y: 0.874, z: 0.55 }
+/** how far they're bent to it as they shape one (GuestBar3D's lean for it), rad */
+const SHAPE_LEAN = 0.12
 /** a handheld game (the owner's: what one of the staff slacking has out, their thumbs at it): a dark body with its screen lit, a red grip on its
  * left and a blue one on its right, made once (its colours in its points, one draw), in the figure's frame where it's held up before the
  * chest, its screen tipped up toward the face (the owner's, 2026-11-10: it was held down at the belly, its screen to the ceiling, and they
@@ -1683,10 +1687,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       if (job?.shape !== undefined) {
         // (shaping a rice ball at the counter (item 129): the hands cupped round it out over the board, the right on top pressing down on it and
-        // the left under it, coming together and easing apart three times over, the ball turned a little each time)
-        const k = job.shape * Math.PI * 2 * 3, press = 0.5 - 0.5 * Math.cos(k)
-        if (sd > 0) hand.position.set(0.02 + 0.015 * Math.sin(k * 0.5), SHAPE_HAND.y + 0.075 - 0.03 * press, SHAPE_HAND.z)
-        else hand.position.set(-0.03, SHAPE_HAND.y - 0.01, SHAPE_HAND.z + 0.01)
+        // the left under it, coming together and easing apart three times over, the ball turned a corner each time)
+        // (as far apart as the ball between them's thick, 6 cm since items 1824 and 1831: the left's palm on its underside, the right's on its top
+        // as it's pressed; and held as high whatever more they're bent over than to shape it (someone squeezing past): 9 cm down among those on
+        // the board and the tray otherwise)
+        const k = job.shape * Math.PI * 2 * 3, press = 0.5 - 0.5 * Math.cos(k), up = SHAPE_HAND.y + SHAPE_HAND.z * Math.max(0, fig.body.rotation.x - SHAPE_LEAN)
+        if (sd > 0) hand.position.set(0.02 + 0.015 * Math.sin(k * 0.5), up + 0.114 - 0.024 * press, SHAPE_HAND.z)
+        else hand.position.set(-0.03, up - 0.076, SHAPE_HAND.z + 0.01)
         hand.rotation.x = sd > 0 ? -1.5 : -0.3
       }
       if (job?.scrub !== undefined) {

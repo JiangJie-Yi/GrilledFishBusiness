@@ -31,7 +31,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { HearthLamp } from '@/shops/grill/decor/hearthLamp'
 import { HoodCord } from '@/shops/grill/decor/hoodCord'
 import { Fryer, GasStove } from '@/shops/grill/kitchen/Stove'
-import { useStoveFood } from '@/shops/grill/kitchen/stoveFood'
+import { useStoveFood, type Placed } from '@/shops/grill/kitchen/stoveFood'
 import { rawPile, useRawFood } from '@/shops/grill/kitchen/rawFood'
 import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
 import { HEAT_S, heatNow, nextHeat, setSoup, soupGoes, SOUP_BOWLS } from '@/game/kitchen/soup'
@@ -1663,7 +1663,8 @@ const LAMP_AT = [new THREE.Color('#3a1a14'), new THREE.Color('#ff7a3a'), new THR
  * The rice-ball counter (blender/warmer.py's prepCounter.glb; the owner's, 2026-11-11: where the warming counter stood, a counter for making
  * the rice balls): made like the sink, its height; on it a hinoki board with rice balls and their nori, a bowl of hand water, a box of nori
  * and a salt pot, and the electric cooker at its sink end (DENKI_AT): the cook takes the rice from the cooker and shapes them here. Never
- * moves: drawn by material.
+ * moves: drawn by material. The food on it is made with the kitchen's dishes (items 1824 and 1831: blender/stovefood.py's PrepFoods; the rice
+ * balls the grill's own, as big as they're served), all of it one draw in the food's material, the half daikon by the grater another.
  */
 const PREP_URL = import.meta.env.BASE_URL + 'models/prepCounter.glb'
 useGLTF.preload(PREP_URL)
@@ -1676,6 +1677,13 @@ const PREP_BOARD_X = 0.47, PREP_BOARD_Z = 0.22, PREP_TOP = WORK_TOP + 0.035
 /** (item 392) the garnishes' grater along the rice-ball counter and across it (blender/warmer.py's GX, GZ): at its right end since item 494
  * (between the cooker and the hand-water bowl it was, where the fryer stands now); in the board's row at the front since item 1132 */
 const PREP_GRATER_X = 1.22, PREP_GRATER_Z = 0.22
+/** the finished rice balls stood in the bamboo tray (blender/warmer.py's TX0 to TX1, ONI_Z): each one's middle, 9.9 over the leaf it's on */
+const PREP_TRAY = { x: 0.835, up: WORK_TOP + 0.017 + 0.099, z: [0.01, 0.16, 0.31], turn: [-0.07, 0.05, -0.03] }
+/** all that's laid out on the counter, then those, in the order they're set down (made lying: stood up, its point up) */
+const PREP_FARE: readonly Placed[] = [['PrepFoods', new THREE.Matrix4()], ...PREP_TRAY.z.map((z, k) =>
+  ['PrepBall', new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.PI / 2, PREP_TRAY.turn[k], 0, 'YXZ')).setPosition(PREP_TRAY.x, PREP_TRAY.up, z)] as const)]
+/** the half daikon lying by the grater, its cut end to the cook: where its top end is (its own +y runs from that to its cut end) */
+const PREP_RADISH = { at: new THREE.Vector3(1.07, WORK_TOP + 0.059, 0.113), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0.05, 0, 'YXZ')) }
 const GRATE_V = new THREE.Vector3(), GRATE_W = new THREE.Vector3(), GRATE_UP = new THREE.Vector3(0, 1, 0)
 const PREP_AT = { along: 4.3, lay: -0.5 + 0.7 + 0.02 + 0.002 + 0.02 + 1.5 - 0.937 }
 function PrepCounter() {
@@ -1701,30 +1709,30 @@ function PrepCounter() {
     })
     // (inked as the room's things are (item 254, the owner's, 2026-11-17: 「這風格明顯不符」: the rice-ball set was plain colour with no line,
     // unlike all round it), the kitchen counters' line; not what lies flat on another (the towel's stripe, the box's label, the water in
-    // the bowl, the fillings in their dishes, the pickles, the nori's bands and sheets, the leaves under the finished ones))
-    // (item 353: each thing its own node now, all of one picture (blender/atlas_kit): the water, the inside of the bowl, the heaps in the dishes,
-    // the pickles, the leaves and the nori still without a line)
-    inkModel(r, (m) => /water|bowlin|fill\d|takuan|sasa|nori/i.test(m.name), { width: 0.0016, weld: true })
+    // the bowl, the nori's sheets, the leaves under the finished ones))
+    // (item 353: each thing its own node now, all of one picture (blender/atlas_kit): the water, the inside of the bowl, the leaves and the nori
+    // still without a line)
+    inkModel(r, (m) => /water|bowlin|sasa|nori/i.test(m.name), { width: 0.0016, weld: true })
     plainColours(r)
-    // (the finished rice balls on the tray left whole, shown as many as it holds (item 129))
-    // (and the daikon by the grater (item 392): taken up in the third cook's hand as he grates)
-    mergeByMaterial(r, (o) => /^PrepDone|^PrepDaikon/.test(o.name))
+    mergeByMaterial(r)
     return r
   }, [gltf])
-  const done = useMemo(() => [0, 1, 2].map((k) => model.getObjectByName(`PrepDone${k}`)).filter((o): o is THREE.Object3D => !!o), [model])
-  const daikon = useMemo(() => {
-    const o = model.getObjectByName('PrepDaikon')
-    return o ? { o, at: o.position.clone(), q: o.quaternion.clone() } : null
-  }, [model])
+  const food = useStoveFood()
+  // (the finished rice balls on the tray are the last of it: drawn up to as many as the tray has (item 129))
+  const fare = useMemo(() => {
+    const shape = food.placed('prep-counter', PREP_FARE), one = food.shape([['PrepBall', 0]]).index?.count ?? 0
+    return { shape, one, laid: (shape.index?.count ?? 0) - PREP_TRAY.z.length * one }
+  }, [food])
+  /** the daikon by the grater (item 392): taken up in the third cook's hand as he grates */
+  const daikon = useRef<THREE.Mesh>(null)
   const shown = useRef(-1)
   /** how far it's up in the hand (0 where it lay, 1 in the hand), and where it was in the hand last (its counter's frame) */
   const lift = useRef({ k: 0, at: new THREE.Vector3(), q: new THREE.Quaternion() })
   useFrame((_, dt) => {
     // (grating: its top in the hand, its cut end down on the grater (its own +y runs from its top to its cut end), taken up from where it
     // lay over a quarter second as the hand comes to it, and put back so as he lets go)
-    const L = lift.current
-    if (daikon && (GRATING.on || L.k > 0)) {
-      const { o } = daikon
+    const L = lift.current, o = daikon.current
+    if (o && (GRATING.on || L.k > 0)) {
       if (GRATING.on && o.parent) {
         const hand = o.parent.worldToLocal(GRATE_V.copy(GRATING.hand)), cut = o.parent.worldToLocal(GRATE_W.copy(GRATING.cut))
         L.at.copy(hand)
@@ -1732,12 +1740,13 @@ function PrepCounter() {
       }
       L.k = THREE.MathUtils.clamp(L.k + (GRATING.on ? 1 : -1) * tick(dt) / 0.25, 0, 1)
       const e = L.k * L.k * (3 - 2 * L.k)
-      o.position.lerpVectors(daikon.at, L.at, e)
-      o.quaternion.slerpQuaternions(daikon.q, L.q, e)
+      // (up a little over the straight way as it's stood up and laid down: its cut end went 5 cm down into the counter's top)
+      o.position.lerpVectors(PREP_RADISH.at, L.at, e).setY(o.position.y + 0.075 * Math.sin(Math.PI * e))
+      o.quaternion.slerpQuaternions(PREP_RADISH.q, L.q, e)
     }
     if (ONIGIRI_TRAY.n === shown.current) return
     shown.current = ONIGIRI_TRAY.n
-    done.forEach((o, k) => { o.visible = k < ONIGIRI_TRAY.n })
+    fare.shape.setDrawRange(0, fare.laid + Math.min(ONIGIRI_TRAY.n, PREP_TRAY.z.length) * fare.one)
   })
   const floor = GRILL_OFFSET.y - KITCHEN_DROP
   const p = new THREE.Vector3().addScaledVector(ALONG, PREP_AT.along).addScaledVector(LAY, PREP_AT.lay)
@@ -1745,6 +1754,9 @@ function PrepCounter() {
     <group position={[p.x, floor, p.z]} rotation-y={WARMER_FACE}
       {...nameOver('料理台', '味噌湯在加熱座上保溫；白飯從電鍋取，三廚在砧板上捏飯糰，捏好的放竹盤')}>
       <primitive object={model} />
+      <mesh name="prep-foods" geometry={fare.shape} material={food.mat} receiveShadow raycast={NO_RAY} userData-inked />
+      <mesh ref={daikon} name="prep-daikon" geometry={food.shape([['PrepRadish', 0]])} material={food.mat} position={PREP_RADISH.at} quaternion={PREP_RADISH.q}
+        receiveShadow raycast={NO_RAY} userData-inked />
       {/* (where the third cook shapes the rice balls: the board's middle, and a step out from the counter's front before it (item 129)) */}
       <group name="prep-board" position={[PREP_BOARD_X, PREP_TOP + 0.06, PREP_BOARD_Z]} />
       <group name="prep-front" position={[PREP_BOARD_X, 0, WARMER_D / 2 + STAND_OFF]} />

@@ -84,18 +84,32 @@ def cells(p, f, s=0, jitter=0.9):
     return d1, d2, who
 
 
-def rice(p, seed, f=56.0, long=0.5):
-    """rice boiled and pressed, its grains lying every way: how far each point's up on a grain (0 between them .. 1 its back), and that grain's
-    own number"""
-    best, who = np.zeros(p.shape[:-1], F32), np.zeros(p.shape[:-1], F32)
-    r = np.random.RandomState(seed)
-    for k in range(3):
-        ax = unit(r.rand(3) - 0.5).astype(F32)
-        # (a grain `1 / long` times as long as it's stout)
-        d, _, w = cells(p - (p * ax).sum(-1)[..., None] * ax * (1 - long), f, seed + 31 * k, 0.8)
-        h = np.sqrt(np.clip(1 - (d / 0.6) ** 2, 0, 1)) * (0.74 + 0.26 * w)
-        best, who = np.where(h > best, h, best), np.where(h > best, w, who)
-    return best, who
+def rice(q, seed, f=60.0, long=2.0, stout=0.46):
+    """cooked rice, its grains lying every way along the skin (`q`: its points, and its way out), one over another: how far up each point is on
+    its grain's back (0 at its edge .. 1), that grain's own number, and how high it lies in the heap (0 .. 1). `f` grains a unit, each half
+    `stout` of that across and `long` times as long"""
+    # (whole grains laid along the skin: a block of them cut through showed most of them end on, and brown holes between)
+    g = q.p * F32(f)
+    i = np.floor(g).astype(np.int64)
+    r = g - i
+    best, up, who = (np.full(g.shape[:-1], k, F32) for k in (-9.0, 0.0, 0.0))
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            for c in (-1, 0, 1):
+                own = lambda k: _hash(i[..., 0] + a, i[..., 1] + b, i[..., 2] + c, seed + k)          # noqa: B023, E731
+                to = np.stack([r[..., n] - (at + 0.5 + (own(5 * n) - 0.5) * 0.9) for n, at in enumerate((a, b, c))], -1)
+                deep = (to * q.n).sum(-1)
+                to = to - q.n * (deep * 0.8)[..., None]
+                way = np.stack([own(23 + 4 * n) - 0.5 for n in range(3)], -1)
+                way = unit(way - q.n * ((way * q.n).sum(-1) * 0.85)[..., None])
+                wide = stout * (0.85 + 0.3 * own(41))
+                half = wide * (long - 1)
+                off = np.linalg.norm(to - way * np.clip((to * way).sum(-1), -half, half)[..., None], axis=-1) / wide
+                back = np.sqrt(np.clip(1 - off * off, 0, 1))
+                high = np.where(off < 1, 0.42 * back + 0.58 * own(37) - 0.27 * np.abs(deep), -9.0)
+                over = high > best
+                best, up, who = np.where(over, high, best), np.where(over, back, up), np.where(over, own(43), who)
+    return up, who, np.clip(best, 0, 1)
 
 
 ASKEW = None

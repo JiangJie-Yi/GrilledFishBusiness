@@ -80,7 +80,7 @@ import { getLights } from '@/scene/render/lightsStore'
 import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
 import { TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy, type TakeoutOrder } from '@/game/guests/takeout'
 import { eachMin, EACH_OF, gapOf, lateFate, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
-import { allPacked, boxFor, type LieSize, packOf, SET_CROWD_LEAST, SET_TRAY, setCellOf, settleTiers } from '@/game/guests/takeoutPack'
+import { allPacked, BOX_CELL, boxFor, boxSize, cedarPlan, packOf, SET_CROWD_LEAST, setCellOf, settleTiers, TAKEOUT_FOOD } from '@/game/guests/takeoutPack'
 import { CALL, hasCome, orderBy, PREP_MIN, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
 import { platformOf } from '@/data/platforms'
 import { phoneList, phoneMark, phonePaused, phoneRung } from '@/ui/kit/phoneStore'
@@ -117,7 +117,7 @@ import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
 import { tvEased, tvRound } from './roasting/tvRound'
-import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, TAKEOUT_FOOD, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW, PLATE_MIDDLE } from './roasting/barPlaces'
+import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW, PLATE_MIDDLE } from './roasting/barPlaces'
 import { coalClink } from './roasting/sounds'
 import { WhenHeld, type Piece, type TagState, stageOf, Plate, type RoastingProps } from './roasting/piece'
 import { FoodWasteBin } from './roasting/bins'
@@ -138,7 +138,7 @@ import { BossBedWays, BossFuton, BossSpot } from './roasting/bossBed'
 import { Tray, PinchHand } from './roasting/tray'
 import { DISH_R, DISH_STEP, BASKET_R, BASKET_SIZE, basketScale, BASKET_STEP, GRAINS, DAB_EVERY, DAB_FIRST, toolAction, RINGS, RING_LIFE, BOUNCE_TIME, BOUNCE, GRAIN_COLORS, DABS, DAB, TOOL_NAMES, LAYER_HEIGHT } from './roasting/tools'
 import { SideDish } from './roasting/sideDish'
-import { BOX_TIER, tierOf, bentoSpot, TakeoutBox, TasteBowl } from './roasting/takeout'
+import { BOX_TIER, tierOf, TakeoutBox, TasteBowl } from './roasting/takeout'
 import { SET_Z, SetBoxes } from './roasting/setBento'
 import { TRAY_SWAP, KAKU, ServeTongs, Basket } from './roasting/serving'
 import { type Looks, EYE_LOOKS, addCharring, MAX_BITES, newBites, biteOutline, warmCharring, ledgeCopy, inkOneLine, isFoil, PULL_MS, PULL_OUT, seeded, crumpleFoil } from './roasting/pieceLook'
@@ -268,22 +268,17 @@ function servedLie(p: Piece, q: THREE.Quaternion): boolean {
   LIE[0] = (a0 + a1) / 2; LIE[1] = (l0 + l1) / 2; LIE[2] = (a1 - a0) / 2; LIE[3] = (l1 - l0) / 2
   return true
 }
-/** (item 1783) each kind's food as it lies in the set bento at the takeaway's size, its portions' own sizes taken out (Dish's jitter): what
- * an order's cells are planned by (game/guests/takeoutPack's setPlan), measured from one of its kind the first time it's asked for */
-const SET_SIZE = new Map<string, LieSize>()
-/** (item 1783) lieBox's: a piece's food as it lies in the set bento, about its own origin: along the box (-LAY), up and across it (ALONG),
+/** (item 1783) lieBox's: a piece's food as it lies in its box, about its own origin: along the box (-LAY), up and across it (ALONG),
  * each way its least and its most */
 const SB = [0, 0, 0, 0, 0, 0]
 const SB_S = new THREE.Vector3()
-const SET_Q = new THREE.Quaternion(), LIE_Q = new THREE.Quaternion()
-const LAY_N = LAY.clone().normalize()
-/** (item 1783) a rice ball on its side in the set bento: a face up already as it lies on its plate (item 1831: it stood there), turned a quarter on
+/** (item 1783) a rice ball on its side in its box: a face up already as it lies on its plate (item 1831: it stood there), turned a quarter on
  * the spot (its top to the bento's back, its seaweed toward its front) */
 const SIDE_Q = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2)
 /** (item 1783) how high over its cell's floor a piece's origin is put for its food's underside to come down on it: Roasting's resting has a
  * takeaway's lowest point 37 mm under where it's put (its face 4 cm under, 3 mm over that), and it comes down a millimetre over the floor */
 const SET_REST = 0.038
-/** (item 1783, dev) how each piece was laid in its set bento, for the probes: its place, how big, its origin off its place */
+/** (item 1783, dev) how each piece was laid in its takeaway box, for the probes: its place, how big, its origin off its place */
 const SET_LAID = new Map<string, { id: string; cell: string; x: number; z: number; c: number; box: number[] | null }>()
 /** (item 1783) every point of a piece's food, turned as it lies (lieOut): along the box, up, across it, one after another; kept, grown when
  * a kind has more of them */
@@ -291,9 +286,9 @@ let LIE_PTS = new Float32Array(6144)
 /**
  * (item 1783) a piece's food as it lies in its takeaway box turned `q`, at its node's size `scale` times `k`, about its own origin: its
  * every vertex drawn into LIE_PTS, as servedLie takes them for a plate (its origin at its stick's end, up to 9 cm off its food's middle; its
- * iron skewer is drawn out once it's down, so isn't counted; nor a potato's foil opened out); how many
+ * iron skewer is drawn out once it's down, so isn't counted; nor a potato's foil opened out, nor (`bare`) the foil it's shut in); how many
  */
-function lieOut(p: Piece, q: THREE.Quaternion, scale: THREE.Vector3, k: number): number {
+function lieOut(p: Piece, q: THREE.Quaternion, scale: THREE.Vector3, k: number, bare = false): number {
   let n = 0
   p.node.updateWorldMatrix(true, true)
   FIT_INV.copy(p.node.matrixWorld).invert()
@@ -302,7 +297,7 @@ function lieOut(p: Piece, q: THREE.Quaternion, scale: THREE.Vector3, k: number):
     const pos = m.visible ? (m.geometry?.attributes?.position as THREE.BufferAttribute | undefined) : undefined
     if (!pos) continue
     const show = p.mats.find((mt) => mt.mesh === m)?.show
-    if (show === 'open' || (show === 'closed' && p.unwrapped)) continue
+    if (show && (bare || show === 'open' || p.unwrapped)) continue
     if (LIE_PTS.length < (n + pos.count) * 3) { const more = new Float32Array((n + pos.count) * 6); more.set(LIE_PTS); LIE_PTS = more }
     FIT_M.multiplyMatrices(FIT_INV, m.matrixWorld)
     for (let i = 0; i < pos.count; i++, n++) {
@@ -312,12 +307,11 @@ function lieOut(p: Piece, q: THREE.Quaternion, scale: THREE.Vector3, k: number):
   }
   return n
 }
-/** (item 1783) the box round lieOut's `n` points turned `a` about the way they lie (LAY), into SB; how high it is */
-function lieBox(n: number, a: number): number {
-  const c = Math.cos(a), s = Math.sin(a)
+/** (item 1783) the box round lieOut's `n` points, into SB */
+function lieBox(n: number) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity
   for (let i = 0; i < n * 3; i += 3) {
-    const x = LIE_PTS[i], up = LIE_PTS[i + 1], over = LIE_PTS[i + 2], y = up * c + over * s, z = over * c - up * s
+    const x = LIE_PTS[i], y = LIE_PTS[i + 1], z = LIE_PTS[i + 2]
     if (x < x0) x0 = x
     if (x > x1) x1 = x
     if (y < y0) y0 = y
@@ -326,16 +320,6 @@ function lieBox(n: number, a: number): number {
     if (z > z1) z1 = z
   }
   SB[0] = x0; SB[1] = x1; SB[2] = y0; SB[3] = y1; SB[4] = z0; SB[5] = z1
-  return y1 - y0
-}
-/** (item 1783) how far a skewer lieOut has laid level is turned about its rod to lie flat, as it would rolled off the tongs: where it's the
- * lowest, a quarter turn either way at the most (a lie 4 mm lower worth a radian's turn: a round one stays as it was) */
-function settleTurn(n: number): number {
-  let best = 0, low = Infinity
-  const at = (a: number) => { const cost = lieBox(n, a) + 0.004 * Math.abs(a); if (cost < low) { low = cost; best = a } }
-  for (let i = -9; i <= 9; i++) at((i * Math.PI) / 18)
-  for (const d of [0.09, 0.045, 0.02]) { const c = best; at(c - d); at(c + d) }
-  return best
 }
 /** (item 1831) each piece's place in the row on the open shop's tray, or in the tasting bowl: its food's middle across it (where it is and where
  * it's to be), how wide its food is there, and its middle off its origin across the row and along itself (the fire's metres); how fast one's
@@ -779,33 +763,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     return out.setFromRotationMatrix(p.loose ? FLAT_M.makeBasis(dir, UP, FLAT_Z) : FLAT_M.makeBasis(dir, FLAT_Z, FLAT_DOWN))
   }
 
-  /** (item 1783) how a piece lies in the set bento at its node's size `scale` times `k`: as in any box (flatQ), but a rice ball on its side
-   * (standing, it was a fifth taller than the room under the lid), and a skewer turned about its rod to where its food lies flattest (a shiitake's
-   * caps, an asparagus' tips over on one side). Its turn in `out`, its food's extents so in SB; false with nothing of it drawn */
+  /** (item 1783) how a piece lies in a takeaway's box at its node's size `scale` times `k`: as on a plate (flatQ), but a rice ball turned (SIDE_Q),
+   * and a potato out of its foil (item 1824: in it, its twisted top half as high again as the box). Its turn in `out`, its food's extents so in
+   * SB; false with nothing of it drawn */
   const setLie = (p: Piece, out: THREE.Quaternion, scale: THREE.Vector3, k: number): boolean => {
     flatQ(p, out, LAY)
     if (setCellOf(p.id) === 'rice') out.premultiply(SIDE_Q)
-    const n = lieOut(p, out, scale, k)
-    if (!n) return false
-    const a = p.loose ? 0 : settleTurn(n)
-    if (a) out.premultiply(LIE_Q.setFromAxisAngle(LAY_N, a))
-    lieBox(n, a)
-    return true
-  }
-  /** (item 1783) a kind's food as it lies in the set bento (SET_SIZE), measured once from one of its portions at its model's own size (Dish's
-   * jitter left out: the copy it was made from, as authored) and the takeaway's */
-  const setSizeOf = (id: string): LieSize | undefined => {
-    const known = SET_SIZE.get(id)
-    if (known) return known
-    // (whole: not one being eaten, nor one laid out off its stick on a customer's plate (plateLay))
-    const p = pieces.current.find((q) => q.id === id && q.food.length > 0 && q.container !== 'bar' && q.eat === 0 && !q.stickOnly)
-    if (!p) return undefined
-    const own = (pieces.current.find((q) => q.id === id && q.copy === 0)?.node.userData.authoredScale as THREE.Vector3 | undefined)
-      ?? (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? ONE
-    if (!setLie(p, SET_Q, own, BAR_FOOD_SCALE * TAKEOUT_FOOD)) return undefined
-    const size = { len: SB[1] - SB[0], wid: SB[5] - SB[4], hi: SB[3] - SB[2] }
-    SET_SIZE.set(id, size)
-    return size
+    const n = lieOut(p, out, scale, k, true)
+    if (n) lieBox(n)
+    return n > 0
   }
   /** the tray where ordered food waits raw: where it is, and the n-th spot on it */
   // (where each thing stands, kept off the hearth's frame as it's dragged and as it's first set out: the hearth grew, and things set out
@@ -824,7 +790,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const q = flatQ(p, new THREE.Quaternion(), p.loose ? STACK_DIR : ON_BOARD)
       if (lean) q.premultiply(ROW_Q.setFromAxisAngle(STACK_DIR, lean))
       const n = lieOut(p, q, (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s ?? ONE, BAR_FOOD_SCALE)
-      if (n) lieBox(n, 0)
+      if (n) lieBox(n)
       else { measured = false; SB[0] = SB[4] = -0.12; SB[1] = SB[5] = 0.12; SB[2] = -0.05; SB[3] = 0.05 }
       return q
     }
@@ -855,7 +821,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const size = (p.container === 'takeout' ? TAKEOUT_FOOD : servedFit(p, (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s)) * (p.crowd ?? 1) * BAR_FOOD_SCALE
     const n = lieOut(p, q, (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s ?? ONE, size)
     if (!n || !par) return at.y
-    lieBox(n, 0)
+    lieBox(n)
     let face: number | null = null
     if (p.container === 'bar' && p.trayAt === undefined) {
       const under: THREE.Object3D[] = [...PLATE_FACES]
@@ -870,7 +836,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const heldBox = (p: Piece): HeldBox | null => {
     const n = lieOut(p, flatQ(p, HELD_Q, ON_BOARD), (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s ?? ONE, BAR_FOOD_SCALE)
     if (!n) return null
-    lieBox(n, 0)
+    lieBox(n)
     return { out: [SB[0], SB[1]], up: [SB[2], SB[3]], right: [SB[4], SB[5]] }
   }
   /** (item 1831) the top of the highest thing on the board where what he brings, `out` deep and `right` long, will be over it (0: nothing's there) */
@@ -1522,7 +1488,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const rowFor = (p: Piece, there: Piece[]): Piece[] | null => {
     const home = p.node.userData.home as { s?: THREE.Vector3 } | undefined
     const n = lieOut(p, flatQ(p, ROW_Q), home?.s ?? ONE, BAR_FOOD_SCALE)
-    if (n) lieBox(n, 0)
+    if (n) lieBox(n)
     const w = n ? SB[5] - SB[4] : 0.2, warm = there.filter((q) => q.trayAt === undefined).sort((a, b) => (a.bowlAt ?? 0) - (b.bowlAt ?? 0))
     const r = trayPlace(there.map((q) => { const o = IN_ROW.get(q); return { x: o?.to ?? 0, w: o?.w ?? 0.2 } }), w, warm.map((q) => there.indexOf(q)), space === 'open' ? TRAY_WIDE : BOWL_WIDE)
     if (!r) return null
@@ -1695,46 +1661,33 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       p.guest = owner.id
       p.seat = -1
       const order = TAKEOUT.orders.find((o) => o.id === owner.id)
-      const row = pieces.current.filter((q) => q !== p && q.guest === owner.id && q.container === 'takeout' && !q.eaten).length
       p.container = 'takeout'
       p.body = null
       // (its box set out now, for it to land in)
       if (order) order.opened = true
-      // (item 1783: a set's in the compartment bento, where its order's plan has it (game/guests/takeoutPack's setPlan): its rice ball on its
-      // side in the rice's cell, its fish or meat along the long one, its vegetables on the salad (one past the fish, theirs full); for the
-      // first of its kind in the order not laid there by another of theirs. Its food's middle put there, not its origin (a skewer's at its
-      // stick's end, 9 cm off it), its underside on the cell's floor, and as big as the room its place has, its own size (Dish's jitter) taken
-      // into it: a fifth smaller at most where it's crowded as planned, a little more for a big portion (no less than SET_CROWD_LEAST))
-      const mine = order?.set ? order.plan?.filter((pl) => pl.id === p.id) ?? [] : []
-      if (mine.length) {
-        let k = 0
-        for (let taken = true; taken && k < mine.length - 1; ) {
-          taken = false
-          for (const q of pieces.current) if (q !== p && q.guest === owner.id && q.container === 'takeout' && q.id === p.id && q.spotK === k && !q.eaten) { taken = true; k++; break }
-        }
-        const pl = mine[k], cell = SET_TRAY[pl.cell]
-        p.spotK = k
-        const char = 1 - 0.08 * THREE.MathUtils.smoothstep(p.progress / (roast.times[p.id] ?? 1), 1.8, CHAR_FULL)
-        const home = (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? ONE, k1 = BAR_FOOD_SCALE * TAKEOUT_FOOD * char
-        const lies = setLie(p, p.toQ, home, k1)
-        const c = lies ? THREE.MathUtils.clamp(Math.min(pl.along / (SB[1] - SB[0]), pl.across / (SB[5] - SB[4]), cell.room / (SB[3] - SB[2])), SET_CROWD_LEAST, 1) : pl.k
-        p.crowd = c
-        const ox = pl.x - (lies ? (c * (SB[0] + SB[1])) / 2 : 0), oz = SET_Z + pl.z - (lies ? (c * (SB[4] + SB[5])) / 2 : 0)
-        p.toP.copy(containerAt('takeout')).addScaledVector(LAY, -ox).addScaledVector(ALONG, oz)
-        p.toP.y += tierOf(owner.id) * BOX_TIER + cell.floor + SET_REST
-        p.local.copy(p.toP).sub(containerAt('takeout'))
-        if (import.meta.env.DEV) SET_LAID.set(p.key, { id: p.id, cell: pl.cell, x: pl.x, z: pl.z, c, box: lies ? SB.map((v) => v * c) : null })
-        return
+      // (item 1783: where its order's plan has it (game/guests/takeoutPack's packOf): a set's in the compartment bento, its rice ball on its side
+      // in the rice's cell, its fish or meat along the long one, its vegetables on the salad (one past the fish, theirs full); item 1824: anything
+      // else's in the cedar box's main cell, by its size too (they were 57 mm apart whatever they were, a fish half in the next). For the first of
+      // its kind in the order not laid there by another of theirs. Its food's middle put there, not its origin (a skewer's at its stick's end, 9
+      // cm off it), its underside on the cell's floor, and as big as the room its place has, its own size (Dish's jitter) taken into it)
+      const mine = order?.plan?.filter((pl) => pl.id === p.id) ?? []
+      let k = 0
+      for (let taken = true; taken && k < mine.length - 1; ) {
+        taken = false
+        for (const q of pieces.current) if (q !== p && q.guest === owner.id && q.container === 'takeout' && q.id === p.id && q.spotK === k && !q.eaten) { taken = true; k++; break }
       }
-      p.crowd = undefined
-      // (lying the box's long way, across the table, side by side along it; at the plate's size (BAR_FOOD_SCALE): at the fire's, a fish
-      // lay out over the box's sides and the tasting bowl beside it)
-      // (in the box's main cell, side by side across it (bentoSpot, item 331): they were laid three across and the fourth on the third)
-      const spot = bentoSpot(row, order?.items ?? 3)
-      p.toP.copy(containerAt('takeout')).addScaledVector(ALONG, spot.z).addScaledVector(LAY, -spot.x)
-        .add(new THREE.Vector3(0, 0.05 + tierOf(owner.id) * BOX_TIER, 0))
-      flatQ(p, p.toQ, LAY)
+      const pl = mine[k] ?? cedarPlan([p.id])[0], cell = BOX_CELL[pl.cell]
+      p.spotK = k
+      const char = 1 - 0.08 * THREE.MathUtils.smoothstep(p.progress / (roast.times[p.id] ?? 1), 1.8, CHAR_FULL)
+      const home = (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? ONE, k1 = BAR_FOOD_SCALE * TAKEOUT_FOOD * char
+      const lies = setLie(p, p.toQ, home, k1)
+      const c = lies ? THREE.MathUtils.clamp(Math.min(pl.along / (SB[1] - SB[0]), pl.across / (SB[5] - SB[4]), cell.room / (SB[3] - SB[2])), Math.min(SET_CROWD_LEAST, pl.k), 1) : pl.k
+      p.crowd = c
+      const ox = pl.x - (lies ? (c * (SB[0] + SB[1])) / 2 : 0), oz = SET_Z + pl.z - (lies ? (c * (SB[4] + SB[5])) / 2 : 0)
+      p.toP.copy(containerAt('takeout')).addScaledVector(LAY, -ox).addScaledVector(ALONG, oz)
+      p.toP.y += tierOf(owner.id) * BOX_TIER + cell.floor + SET_REST
       p.local.copy(p.toP).sub(containerAt('takeout'))
+      if (import.meta.env.DEV) SET_LAID.set(p.key, { id: p.id, cell: pl.cell, x: pl.x, z: pl.z, c, box: lies ? SB.map((v) => v * c) : null })
       return
     }
     const seat = owner.seat
@@ -3242,8 +3195,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (its soup in a cup of its own, not in the box: only what's grilled is packed there; item 1780: its dish from the stove, the fryer or
       // the board in a pulp clamshell of its own, made by the third cook and packed at the serving counter (GuestBar3D); item 1783: what's
       // grilled of a set (its rice ball and its fish or meat) in the compartment bento, not the cedar box)
-      const pk = packOf(orders, setSizeOf)
-      TAKEOUT.orders.push({ id, ...more, r: Math.random(), items: pk.grilled, ...(pk.set && pk.plan && !oldBox ? { set: true, plan: pk.plan } : {}), ...(pk.pulp ? { pulp: pk.pulp } : {}), packed: 0, ready: false, taken: false, handed: false, gone: false })
+      const pk = packOf(orders)
+      TAKEOUT.orders.push({ id, ...more, r: Math.random(), items: pk.grilled, ...(pk.set && !oldBox ? { set: true } : {}), plan: oldBox ? cedarPlan(orders) : pk.plan, ...(pk.pulp ? { pulp: pk.pulp } : {}), packed: 0, ready: false, taken: false, handed: false, gone: false })
     }
     // (item 1403, the owner's 「新增手機，用來接外送訂單+外帶」「收銀員還有任務就是接電話外帶及外送平台的訂單。」: one taken on the phone (till/phoneState) put through here,
     // the kitchen at it at once; whoever fetches it comes about when they were told, or once it's packed (game/guests/phoneOrders))
@@ -5637,13 +5590,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // there: they were served, and eaten, shut in it, a grey lump on a plate.) Opened, the sheet's folded back and stays cupped round its foot
       // (it swelled, faded and fell away through the basket before)
       if (p.container === 'bar' && p.flight >= 1) p.unwrapped = true
+      // (item 1824: in a takeaway's box out of it altogether: shut in it, its twisted top stood up through the lid)
+      const bare = p.container === 'takeout' && p.flight >= 1
       if (p.unwrapped) p.unwrapT = Math.min(1, p.unwrapT + dt / 0.7)
       const opened = p.unwrapped && p.unwrapT > 0.05
       for (let mi = 0; mi < p.mats.length; mi++) {
         const { mat, mesh, base, emissive, foil, show, eye } = p.mats[mi]
         // (hide the mesh rather than the material, so its ink outline goes with it; what it rests on its plate by measured again)
         const was = mesh.visible
-        if (show) mesh.visible = opened === (show === 'open')
+        if (show) mesh.visible = !bare && opened === (show === 'open')
         if (show === 'open' && opened) mesh.scale.setScalar(0.86 + 0.14 * THREE.MathUtils.smoothstep(p.unwrapT, 0.05, 0.6))
         if (show && mesh.visible !== was) p.restDrop = undefined
         if (!foil && !eye) mat.color.copy(base).multiply(tint)
@@ -5739,7 +5694,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (item 1732: as the owner sets it down there in his tongs, down to it with his setting it down (userData.placeK): at the fire's size
         // to the last, it came down in its box 86 cm off where his tongs could get to)
         const flown = Math.max(p.flight, (p.node.userData.placeK as number | undefined) ?? 0)
-        // (item 1783: in a set bento as big as the room its place there has, p.crowd: serveTo's)
+        // (item 1783: in a takeaway's box as big as the room its place there has, p.crowd: serveTo's)
         shrink *= (p.small ? plated : THREE.MathUtils.lerp(1, plated, THREE.MathUtils.smoothstep(flown, 0, 1))) * (p.container === 'takeout' ? TAKEOUT_FOOD * (p.crowd ?? 1) : 1)
       }
       const unseen = !inSight(p, inHand, waiting(p) || inFridge.has(p))
@@ -6078,7 +6033,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   })
 
   const byKey = (key: string) => pieces.current.find((p) => p.key === key)
-  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __pieces: pieces, __collect: collect, __moved: moved, __servedFit: SERVED_FIT_BY_ID, __servedLie: SERVED_LIE_BY_KEY, __setLaid: SET_LAID, __setSize: SET_SIZE, __setSizeOf: setSizeOf, __platingFrame: PLATING_FRAME,
+  if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __pieces: pieces, __collect: collect, __moved: moved, __servedFit: SERVED_FIT_BY_ID, __servedLie: SERVED_LIE_BY_KEY, __setLaid: SET_LAID, __setSizeOf: boxSize, __platingFrame: PLATING_FRAME,
     __table: () => containerKeys().map((k) => ({ k, at: containerAt(k).toArray().map((v) => +v.toFixed(3)), r: footprint(k) })) })
 
   // (the crew at their places, and their figures: made once for the crew there is (item 374: made in the drawing, their places' ways new

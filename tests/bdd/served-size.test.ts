@@ -3,6 +3,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { GRILLED, MODEL, ROAST, bodyOf, inPieces, servedPieces } from './foods'
 import { SERVED_SHAPES } from '@/data/servedShapes'
+import { TAKEOUT_FOOD } from '@/game/guests/takeoutPack'
 import { GARNISHES } from '@/game/service/garnish'
 import { OWN_MOST } from '@/game/service/offSkewer'
 import { PLATE_DIMS, PLATE_EDGE, SERVED_THICK, fitsOn, offPlate, plateFor, platePlan, servedBoost, widthOn } from '@/game/service/plateSize'
@@ -12,10 +13,9 @@ import { shapesOf } from '../../scripts/served-shapes.mjs'
 // the food was drawn at three fifths of its size on the fire, then brought up to a length its kind was to have, on plates a third smaller. Now
 // it's one size from the fire to the last bite, and the plates are made to it)
 const metres = (id: string, own = 1) => SERVED_SHAPES[id].size.map((v) => (v / 1000) * own) as unknown as [number, number, number]
-// (how big the food's drawn on a plate and in a takeaway's box, against the fire's, read off barPlaces' source: it brings in the fire, which
-// needs a page)
+// (how big the food's drawn on a plate, against the fire's, read off barPlaces' source: it brings in the fire, which needs a page)
 const PLACES = readFileSync('src/shops/grill/roasting/barPlaces.ts', 'utf8')
-const ON_PLATE = Number(/export const BAR_FOOD_SCALE = ([\d.]+) \* GRILL_SCALE/.exec(PLACES)?.[1]), IN_BOX = Number(/export const TAKEOUT_FOOD = ([\d.]+)/.exec(PLACES)?.[1])
+const ON_PLATE = Number(/export const BAR_FOOD_SCALE = ([\d.]+) \* GRILL_SCALE/.exec(PLACES)?.[1])
 
 /**
  * What's on a plate ordered with one thing on it, seen from above: how much of the whole plate the food covers, the food and its garnish, and
@@ -70,7 +70,7 @@ feature('上桌的份量：豐富、飽滿，從火上到客人面前一樣大�
       }
     })
     and('量不到大小的，不變', () => { expect(servedBoost('Mackerel', [0, 0, 0])).toBe(1); expect(servedBoost('Mackerel', [NaN, 0.1, 0.05])).toBe(1); expect(servedBoost('MisoSoup', [0.05, 0.05, 0.02])).toBe(1) })
-    but('外帶盒裡照盒子的格子縮小', () => { expect(IN_BOX).toBeGreaterThan(0.4); expect(IN_BOX).toBeLessThan(2 * ON_PLATE) })
+    but('外帶盒裡照盒子的格子縮小', () => { expect(TAKEOUT_FOOD).toBeGreaterThan(0.4); expect(TAKEOUT_FOOD).toBeLessThan(2 * ON_PLATE) })
   })
 
   scenario('擺盤用的大小與輪廓，就是模型的', ({ given, then, and }) => {
