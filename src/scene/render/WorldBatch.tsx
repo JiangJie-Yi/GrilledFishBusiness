@@ -16,6 +16,9 @@ import { NO_RAY } from '@/scene/interact/pickable'
 
 /** how often (ms) the room's meshes are looked over for what's kept still (the same place at two looks running) */
 const LOOK_MS = 1200
+/** (item 1833) and this often till it's first made, once the shop's all in behind the loading veil but for the warming-up (Prewarm's hold): what
+ * came in last has been seen keeping still by the time the veil's ready to lift, a moment after (game/system/veilWait), and is merged with the rest */
+const FIRST_LOOK_MS = 300
 /** what's come in and kept still since it was made, ADD_MIN or more of it, merged on its own and added to it, ADD_MS apart (never made again
  * whole by itself: what's taken out is drawn by itself, as before the merge; made again whole only as the editor's shut) */
 const ADD_MIN = 24
@@ -512,7 +515,8 @@ export const WorldBatch = memo(function WorldBatch() {
     const now = performance.now()
     // (the veil lifting and nothing made yet (worldMerge's veilLifting, item 767): looked over now, not at the next look's time)
     const forced = WORLD.lifting && !b
-    if (now - lastLook.current < LOOK_MS && !forced) return
+    const soon = !madeAt.current && laterSeen() && laterPending() <= 1 && sceneDrawn()
+    if (now - lastLook.current < (soon ? FIRST_LOOK_MS : LOOK_MS) && !forced) return
     lastLook.current = now
     WORLD.lifting = false
     // ---- (item 804) taken out and back where and as it was merged: drawn by the merge again
@@ -579,7 +583,7 @@ export const WorldBatch = memo(function WorldBatch() {
     // (the first time not before the shop's all in, through two looks (item 767: made at two hundred kept still, or twenty seconds on, what
     // came in after it (the sink, the shrine, the till, the cats at the door, ...) waited 30 s and was merged on its own only as 24 or more
     // of it had, fewer never: the overview's draws 934 to 1,008 by which came in first); FIRST_BY_MS whatever)
-    // (or at once as the veil lifts: the veil's own test has held 0.6 s by then)
+    // (or at once as the veil's ready to lift)
     if (!b && keep.length > 1 && (loadedLooks.current >= 2 || (forced && loaded) || now - mountedAt.current > FIRST_BY_MS) && !anyLit()) {
       build(keep)
       madeAt.current = now

@@ -8,6 +8,7 @@ import { capTexture } from './textureCap'
 import { poolTemplates } from './picturePool'
 import { QUALITY } from './quality'
 import type * as THREE from 'three'
+import { hookRender } from '@/scene/kit/sceneHook'
 import { holdVeil, laterPending, laterSeen, sceneDrawn } from './Later'
 
 /**
@@ -89,10 +90,13 @@ function keepPrograms(gl: THREE.WebGLRenderer) {
  * fixed rule 7): each is made only as the first such thing is drawn into the shadows' picture, and three makes a program apart for every
  * count of lights, so one made in the first frames (StaffWarm, the lights not all in yet) wasn't the one needed: the Tester's count found a
  * shadow program made two to three minutes into business, once a skinned body, once an instanced mesh (a customer, the seats' bowls…).
- * Every one of them in view made to cast a shadow, wherever the shadows' camera looks, for a few frames under the loading veil (three
- * shadow pictures: ShadowPacer draws one every third frame; the first with three's own depth material, then each kind's own,
- * materialNormalize's OWN_DEPTH), then as they were.
+ * Every one of them in view made to cast a shadow, wherever the shadows' camera looks, for a few frames under the loading veil, then as they
+ * were. (item 1833: WARM_FRAMES of them, one round of ShadowPacer's three (the sun's picture, the other lamps', none) and one to spare; twelve
+ * while the first round was still drawn with three's own depth material, before each was given its kind's (materialNormalize's OWN_DEPTH) as
+ * it's met: a third of a second here, over a second on a weak laptop, for nothing; frames drawn, not those left out for a picture come late
+ * to be sent first (firstDraws), WARM_MOST in all, so the veil's never kept)
  */
+const WARM_FRAMES = 4, WARM_MOST = 120
 function warmShadows(scene: THREE.Object3D): Promise<void> {
   const was: [THREE.Object3D, boolean, boolean][] = []
   scene.traverseVisible((o) => {
@@ -102,9 +106,11 @@ function warmShadows(scene: THREE.Object3D): Promise<void> {
     o.frustumCulled = false
   })
   return new Promise((done) => {
-    let n = 0
+    let n = 0, drawn = 0
+    const unhook = hookRender(scene, 'onAfterRender', (r) => { if (r.getRenderTarget() === null) drawn++ })
     const f = () => {
-      if (++n < 12) { requestAnimationFrame(f); return }
+      if (drawn < WARM_FRAMES && ++n < WARM_MOST) { requestAnimationFrame(f); return }
+      unhook()
       for (const [o, cast, culled] of was) { o.castShadow = cast; o.frustumCulled = culled }
       done()
     }
@@ -157,7 +163,7 @@ export const Prewarm = memo(function Prewarm() {
           for (const f of [...WARMED.waiting]) { try { f() } catch (e) { console.error('[prewarm] whenWarm', e) } }
           WARMED.waiting.clear()
         })
-    }, 250)
+    }, 50)
     return () => { window.clearInterval(tick); unpace(); release(); warmNow = null; unkeep(); unidle(); unupload() }
   }, [gl, scene, camera])
   return null

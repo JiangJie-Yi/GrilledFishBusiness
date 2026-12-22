@@ -10,6 +10,15 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
  * mounted at 13.2 s and the last was in at 15.3 s).
  */
 const DELAY = [0, 100, 150, 200]
+/** the most a stage waits for an idle moment once it's its turn (item 1833: 1.5 s, and with the shop's pictures going up in every frame there
+ * was none: three stages, a second and a half each, 4.5 s of the load the page had everything it needed to go on with) */
+const IDLE_MS = 50
+/** `f` in the browser's next idle moment, IDLE_MS on at the latest */
+export function soon(f: () => void) {
+  const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback
+  if (idle) idle(f, { timeout: IDLE_MS })
+  else f()
+}
 /** a stage before `stage` still to come in (its mark in pending, `later-k`) */
 const earlierPending = (stage: number) => [...pending].some((s) => {
   const m = /^later-(\d)$/.exec(s.description ?? '')
@@ -58,11 +67,9 @@ function LaterStage({ stage, children }: { stage: 1 | 2 | 3; children: ReactNode
     let t = 0, gone = false
     const go = () => {
       if (gone) return
-      // (the stages before it first: looked at again every tenth of a second)
-      if (earlierPending(stage)) { t = window.setTimeout(go, 100); return }
-      const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback
-      if (idle) idle(() => { if (!gone) setOn(true) }, { timeout: 1500 })
-      else setOn(true)
+      // (the stages before it first: looked at again a frame on (a tenth of a second before item 1833, half of it on average for nothing))
+      if (earlierPending(stage)) { t = window.setTimeout(go, 16); return }
+      soon(() => { if (!gone) setOn(true) })
     }
     t = window.setTimeout(go, DELAY[stage])
     return () => { gone = true; window.clearTimeout(t) }

@@ -6,6 +6,7 @@ import { laterPending, laterSeen, sceneDrawn } from '@/scene/render/Later'
 import { veilLifting } from '@/scene/render/worldMerge'
 import { LOADING_LINES, lineStep } from '@/data/loadingLines'
 import { loadingPct, loadingStep } from '@/game/system/loadingCreep'
+import { VEIL_LOOK_MS, veilLook } from '@/game/system/veilWait'
 import { Glyph } from '@/ui/art/GameIcons'
 
 /** how long the loading may sit without any file coming in before it's called stuck (ms) */
@@ -86,17 +87,18 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
   // (`scene`: a 3D shop is coming, whose staged parts are waited for once they've begun; without one (a phone's 2D grill) only the files)
   // (and, with a 3D shop, drawn: not lifted on an empty room while the shop's tree is still suspended (files in, a model still parsing))
   const allIn = () => !useProgress.getState().active && laterPending() === 0 && (!scene || (laterSeen() && sceneDrawn()))
-  // (looked at a few times a second: it's all in once that's held a moment (0.6 s); a page with no 3D shop and nothing to load, after a while)
+  // (it's all in once that's held a moment; a page with no 3D shop and nothing to load, after a while (game/system/veilWait))
   useEffect(() => {
     if (done) return
-    let held = 0, idle = 0
+    const w = { held: 0, idle: 0 }
     const t = window.setInterval(() => {
-      const total = useProgress.getState().total
-      held = total > 0 && allIn() ? held + 250 : 0
-      idle = total === 0 && laterPending() === 0 && !scene ? idle + 250 : 0
-      // (and the room's merge made now, under the veil as it starts to lift (scene/render/WorldBatch, item 767))
-      if (held >= 600 || idle >= 3000) { veilLifting(); setDone(true) }
-    }, 250)
+      const now = veilLook(w, { total: useProgress.getState().total, allIn: allIn(), waiting: laterPending(), shop: scene })
+      if (now === 'wait') return
+      // (the room's merge made while it's still down (scene/render/WorldBatch, item 767), its bar at the end)
+      veilLifting()
+      setShown(loadingPct(1))
+      if (now === 'lift') setDone(true)
+    }, VEIL_LOOK_MS)
     return () => window.clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done, scene])
