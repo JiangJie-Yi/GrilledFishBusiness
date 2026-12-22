@@ -53,6 +53,10 @@ export const ON_DUTY = keep(import.meta.hot, 'ON_DUTY', { in: new Map<string, nu
 export const clockIn = (id: string, at: number) => { if (!ON_DUTY.in.has(id)) ON_DUTY.in.set(id, at); ON_DUTY.coming.delete(id) }
 /** gone home */
 export const clockOut = (id: string) => { ON_DUTY.out.add(id); ON_DUTY.coming.delete(id) }
+/** (item 1842) gone home for the night, and the shop not in its leaving any more: not drawn at their place. As the night's over SHOP.leaving's let go of at once, and the redraw
+ * that takes the crew off comes a quarter of a second after: meanwhile every one of them was stood back at their work, the servers and the stock keeper out by the
+ * door, and gone again as the day's sheet came up */
+export const goneHome = (id: string) => !SHOP.leaving && ON_DUTY.out.has(id)
 /** (item 1026, the Tester window's 878) on their way in to work (their walk in begun, commuteWalk's makeTrip): as good as on duty for what
  * the pointer says over them (StaffFigure's staffHint), not 「下班了」 for the moment between the door and their place */
 export const comingIn = (id: string) => { if (!ON_DUTY.in.has(id)) ON_DUTY.coming.add(id) }
