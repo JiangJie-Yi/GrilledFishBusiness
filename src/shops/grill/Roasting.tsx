@@ -2761,7 +2761,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (smokyQuiet.current > 0 || AIR.smoke < smokySaysAt(g.id) || smokySaid.current.has(g.id)) continue
       smokySaid.current.add(g.id)
       smokyQuiet.current = SMOKY_QUIET
-      onSay?.('guest', L().smoky(g.id), g.id)
+      onSay?.('guest', L().smoky(g.id, AIR.hood), g.id)
     }
     /** what someone (number `id`) orders, `want` dishes at most: off the menu as listed (each charged and its stock taken), a portion kept
      * warm in the bowl or one cleared away made again where there is (the dine-in's and the takeaway's alike) */

@@ -5,6 +5,8 @@ import {
   PULL_LET, PULL_S, pullPose, type HoodDuty, type HoodJob, type HoodNow,
 } from '@/game/kitchen/hoodDuty'
 import { readAir, writeAir } from '@/game/world/air'
+import { drawOf, LOADS } from '@/game/money/utilities'
+import { OPEN_AT, CLOSE_AT } from '@/game/world/hours'
 import { HOOD_ON_LINES } from '@/data/hoodLines'
 import { tipIn } from '@/data/tipText'
 
@@ -164,6 +166,27 @@ feature('重新整理時的抽油煙機（第 1836 項）', () => {
     and('閉店時玩家自己開的，讀回來就是開著（和以前一樣）', () => { expect(readAir(writeAir({ hood: true, shop: false }))).toEqual({ hood: true }) })
     and('關著的，不管在什麼時候關的，讀回來就是關著', () => { expect(readAir(writeAir({ hood: false, shop: true }))).toEqual({ hood: false }) })
     and('以前存的（沒有記是不是營業中）照舊讀得到', () => { expect(readAir('{"hood":true}')).toEqual({ hood: true }) })
+  })
+})
+
+feature('抽油煙機的電費：老闆開著才算（第 1836 項）', () => {
+  scenario('他開店時打開、收店後關掉：一晚開著的時間，跟以前「火點著就算」一樣，電費總額不變', ({ given, when, then, and }) => {
+    const s = shopOf(), hood = LOADS.find((l) => l.id === 'hood')!
+    const night = (((CLOSE_AT - OPEN_AT) % 1440) + 1440) % 1440
+    /** a stretch of the night (its minutes, the game's: a second of the scene's clock each), the power drawn over it by the switch, and as it was, by the fire */
+    let bySwitch = 0, byFire = 0
+    const pass = (minutes: number) => {
+      for (let m = 0; m < minutes; m++) {
+        run(s, 1)
+        const c = { open: s.n.open, lights: true, fire: s.n.lit, music: false, freezerSet: -20, freezerOpen: false, fridgeOpen: false, hood: s.n.hood }
+        bySwitch += (drawOf(hood, c) / 1000) / 60
+        if (s.n.lit) byFire += (hood.watts / 1000) / 60
+      }
+    }
+    given('照營業時間開一整晚', () => { s.n.lit = true; s.n.open = true; pass(night) })
+    when('打烊，火半分鐘後熄，他把它關掉，之後一直到隔天下午', () => { s.n.open = false; pass(30); s.n.lit = false; pass(600) })
+    then('一晚約 5 度，跟「火點著就算」差不到 5%', () => { expect(bySwitch).toBeGreaterThan(4.8); expect(bySwitch).toBeLessThan(5.6); expect(Math.abs(bySwitch / byFire - 1)).toBeLessThan(0.05) })
+    and('關掉以後就不再算', () => { const was = bySwitch; pass(60); expect(bySwitch).toBe(was) })
   })
 })
 

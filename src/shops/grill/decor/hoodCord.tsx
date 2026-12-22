@@ -3,10 +3,12 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { cordBack, cordSwing, HOOD_DUTY, hoodByHand, PULL_D } from '@/game/kitchen/hoodDuty'
 import { keep } from '@/game/system/hotKeep'
+import { AIR } from '@/game/world/air'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { setTip } from '@/scene/interact/hoverTip'
 import { inkTogether } from '@/scene/render/inkHull'
 import { ALONG, LAY, tipOver } from '@/shops/grill/bar'
+import { GLOW } from '@/shops/grill/dining/shrine'
 import { getEdit } from '@/shops/grill/edit'
 import { hoodSays, saysKey, switchHood } from './hearthLamp'
 
@@ -14,7 +16,8 @@ import { hoodSays, saysKey, switchHood } from './hearthLamp'
  * The hood's pull cord (item 1836, the owner's, 2026-12-22: 「每當營業的時候，老闆會自己去開抽油煙機。」): the hood's rim is out of his reach from his
  * place at the fire, so its switch hangs by him, as a workshop's ceiling pull switch does (天井プルスイッチ): a round ivory one on the room's top,
  * its wires in the ceiling, a cotton cord down from it to a turned wooden bead a little over his head's height, forward and to his right: clear
- * of his head and of the hood, between the bottles and the charcoal's basket as the grill's view has it. He draws it down each time the
+ * of his head and of the hood, between the bottles and the charcoal's basket as the grill's view has it; a red pilot lamp in its foot, as an
+ * extractor fan's pull switch has its neon, lit while the hood runs. He draws it down each time the
  * shop opens and once more as the night's over (game/kitchen/hoodDuty; staff/Boss, his palm at it: HOOD_CORD); the player can too (clicked,
  * its bead or the end of its cord: drawn down and sprung back as the stock room's lamp's is), as well as clicking the hood itself.
  * In the kitchen's frame, as the hood is (decor/hearthLamp: its origin over the fire's middle, y 0 the cook table's top; world units).
@@ -30,12 +33,20 @@ const lathe = (pts: [number, number][], n: number) => new THREE.LatheGeometry(pt
 const BOX = lathe([[0.005, 0], [0.012, 0.001], [0.0135, 0.01], [0.034, 0.013], [0.048, 0.022], [0.051, 0.034], [0.051, BOX_H]], 16)
 const BEAD = lathe([[0.002, -0.066], [0.012, -0.063], [0.022, -0.049], [0.0245, -0.034], [0.018, -0.014], [0.009, -0.004], [0.0045, 0]], 10)
 const CORD = new THREE.CylinderGeometry(0.0042, 0.0042, 1, 6, 1, true)
+/** the pilot lamp: a small dome let into the switch's foot (22 mm across, a panel's pilot lamp), on the side of it the room and the grill's
+ * view see it from; its middle, where its glow is */
+const LAMP_AT = new THREE.Vector3().addScaledVector(LAY, 0.0285).setY(-0.001)
+const LAMP = lathe([[0.002, -0.0065], [0.0075, -0.0045], [0.0108, 0.002], [0.0108, 0.018]], 10).translate(LAMP_AT.x, 0, LAMP_AT.z)
 const IVORY = new THREE.MeshToonMaterial({ color: '#f1ebdc' })
 const COTTON = new THREE.MeshToonMaterial({ color: '#efe6d0' })
 const WOOD = new THREE.MeshToonMaterial({ color: '#a4652f' })
+/** the lamp's red glass, dark till it's lit; its glow (the hood's mouth's program); how bright each is, lit */
+const RED = new THREE.MeshToonMaterial({ color: '#8a2416', emissive: '#ff4326', emissiveIntensity: 0 })
+const RED_GLOW = new THREE.SpriteMaterial({ map: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: '#ff4a2c', opacity: 0 })
+const LIT = { glass: 1.9, glow: 0.75, wide: 0.1 }
 /** the shop's ink line round each (what can be clicked has one: the owner's, 2026-12-22) */
-const inkOf = (g: THREE.BufferGeometry) => inkTogether([new THREE.Mesh(g)], { width: 0.0035, weld: true })!
-const BOX_INK = inkOf(BOX), BEAD_INK = inkOf(BEAD), CORD_INK = inkOf(CORD)
+const inkOf = (...g: THREE.BufferGeometry[]) => inkTogether(g.map((x) => new THREE.Mesh(x)), { width: 0.0035, weld: true })!
+const BOX_INK = inkOf(BOX, LAMP), BEAD_INK = inkOf(BEAD), CORD_INK = inkOf(CORD)
 const INKED = { inked: true }
 /** what the pointer finds of it: the bead and the end of its cord, a little larger than they're drawn (not the whole cord: it hangs before
  * the bar and the customers in the grill's view) */
@@ -58,6 +69,9 @@ function HoodCordImpl() {
   const cord = useRef<THREE.Mesh>(null)
   const bead = useRef<THREE.Mesh>(null)
   const mark = useRef<THREE.Object3D>(null)
+  const glow = useRef<THREE.Sprite>(null)
+  /** how lit the pilot lamp is (0..1) */
+  const lit = useRef(-1)
   /** the player's pull under way: its time, whether the switch has clicked yet */
   const pull = useRef<{ t: number; clicked: boolean } | null>(null)
   /** let go: since when (s), how far down and how far aside (its turns about x and z) it was then */
@@ -71,6 +85,15 @@ function HoodCordImpl() {
   useFrame(({ clock }) => {
     const T = clock.elapsedTime, dt = Math.min(Math.max(0, T - last.current), 0.1)
     last.current = T
+    // (its pilot lamp up as the hood's switched on, in a blink, and out a little slower)
+    const want = AIR.hood ? 1 : 0
+    if (lit.current !== want) {
+      const n = lit.current < 0 ? want : lit.current + (want - lit.current) * Math.min(1, dt * (want ? 26 : 11)), v = Math.abs(n - want) < 0.01 ? want : n
+      lit.current = v
+      RED.emissiveIntensity = LIT.glass * v
+      RED_GLOW.opacity = LIT.glow * v
+      if (glow.current) glow.current.visible = v > 0
+    }
     const g = hang.current, c = cord.current, b = bead.current
     if (!g?.parent || !c || !b) return
     const f = free.current, p = pull.current
@@ -133,6 +156,8 @@ function HoodCordImpl() {
       {/* the switch on the room's top */}
       <mesh name="hoodcord-switch" geometry={BOX} material={IVORY} position-y={-BOX_H} raycast={NO_RAY} userData={INKED}>
         <mesh geometry={BOX_INK.geometry} material={BOX_INK.material} raycast={NO_RAY} userData={INKED} />
+        <mesh name="hoodcord-lamp" geometry={LAMP} material={RED} raycast={NO_RAY} userData={INKED} />
+        <sprite ref={glow} name="hoodcord-glow" scale={LIT.wide} position={LAMP_AT} material={RED_GLOW} raycast={NO_RAY} />
       </mesh>
       {/* what hangs from it, swinging about the switch's foot */}
       <group ref={hang} name="hoodcord-hang" position-y={-BOX_H} onClick={onClick} onPointerOver={onPointerOver} onPointerOut={onPointerOut}>
