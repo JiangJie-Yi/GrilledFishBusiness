@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CLOSE_HARD, EACH_MOST, EACH_OF, NEARLY, OWED_HARD, OWED_LAST, OWED_MOST, PACK_BY, TURNED_MOST, eachMin, gapOf, lastCrew, lateFate, staysOn, takesOrder, wantedOf } from '@/game/guests/lastOrders'
 import { AHEAD_MIN, FETCH_MIN, PREP_MIN, readyIn } from '@/game/guests/phoneOrders'
+import { FIRE_LOW, FIRE_OUT, keptRate, roastRate } from '@/game/kitchen/fireTend'
 import { LINES } from '@/data/lines'
 
 // (item 1837: takeaways taken round closing were never made or never handed over, the staff gone home on them)
@@ -41,6 +42,13 @@ feature('打烊前後的外帶不丟單（第 1837 項）', () => {
     but('前面沒有人在等，照樣收', (w) => { expect(takesOrder([20], 60, 0, w.each)).toBe(true) })
     and('跟電話那頭說的時間也照今晚的速度', (w) => { expect(readyIn([20], 6, w.each) - readyIn([20], 6)).toBeGreaterThanOrEqual(6 * (10 - AHEAD_MIN) - 5) })
     and('只有一串卡住、其他都快，就只慢一點點', () => { expect(eachMin([...Array(EACH_OF - 1).fill(AHEAD_MIN), 35])).toBe(7) })
+  })
+  // (item 1837: a quiet night, nothing on, whoever brings the charcoal shaping rice balls: reckoned by the fire of that moment, a dish that could be made was turned down)
+  scenario('火只是一時弱下去，照廚房平常保持的火力估', ({ given, then, but, and }) => {
+    given('離打烊半小時，要一條烤 35 分鐘的鯖魚，前面沒有人在等', (w) => { w.takes = (fire: number) => takesOrder([35 / keptRate(fire)], 30, 0, AHEAD_MIN) })
+    then('火弱到兩成、炭正要添，照樣收', (w) => { expect(w.takes(0.2)).toBe(true); expect(keptRate(0.2)).toBe(roastRate(FIRE_LOW)) })
+    but('火快滅了，照餘火估，趕不上就不收', (w) => { expect(w.takes(FIRE_OUT - 0.04)).toBe(false) })
+    and('火旺的時候，照旺的估', () => { expect(keptRate(0.8)).toBe(roastRate(0.8)) })
   })
   scenario('沒東西烤的空檔不算火慢', ({ given, then, but }) => {
     given('一串在第 100 分鐘點的，上一串是一小時前上的火', (w) => { w.asked = 100; w.last = 40 })

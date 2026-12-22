@@ -52,7 +52,7 @@ import { CHEFS } from '@/data/chefs'
 import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
-import { fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
+import { fireCall, fireLow, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
 import { inSight, nextTrip, PUSH_S, rodDue, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
@@ -2851,9 +2851,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       sideSaid.current[kind] = now
       onSay?.('chef', L().noSide(kind))
     }
-    /** (item 329: a takeaway's) each of a dish's parts' time on the fire as it burns now, in the game's minutes (the soup's ladled) */
+    /** (item 329: a takeaway's) each of a dish's parts' time on the fire as it burns now (item 1837: or, let down a moment, as it's kept: fireTend's keptRate), in the
+     * game's minutes (the soup's ladled) */
     const cookMin = (parts: readonly { id: string }[]) => {
-      const rate = roastRate(heatOf())
+      const rate = keptRate(heatOf())
       return parts.map((pt) => (pt.id === 'MisoSoup' ? 0 : KITCHEN_IDS.has(pt.id) ? cookSeconds(pt.id) : (roast.times[pt.id] ?? 0) / rate))
     }
     const toClosing = () => (CLOSE_AT - getClock().minute + 1440) % 1440
