@@ -1057,8 +1057,15 @@
     - **鏡頭停著時，被牆和櫃子完全擋住的不畫**（`scene/render/behindRoom.ts`）：自己改過著色程式、但沒有移動頂點的材質，標 `userData.fixedPoints = true` 才會算進去。`?behind=0` 關掉來對照。
     - **新的一種材質，載入時就要在場景裡，或把樣板交給 `warmLater`**：上面兩種一起畫的著色程式，是照載入時場上有的種類編的；營業中才第一次出現的種類不會現編，照舊單獨畫。
     - **營業中才第一次用到的大張手繪圖**：`paintAhead(() => 那張圖)`（`scene/render/paintAhead.ts`），趁載入畫面還在就畫好（盤子的釉色就是這樣，以前第一位客人點了才畫，停 76 ms）。
-    - **把店裡畫進一張圖**（鏡子、門口監視器）：那張圖標 `isXRRenderTarget = true`、`texture.colorSpace = THREE.SRGBColorSpace`，用的就是頁面自己的著色程式（`decor/mirror.ts`、`dining/doorPicture.ts`）。不標的話，裡面每種材質都要多編一支，畫的時候還要每格換過去再換回來。這樣畫出來的顏色已經過了頁面的色調曲線（R3F 的 `<Canvas>` 會把它設成 ACES，`renderer.ts` 裡寫的 `NoToneMapping` 不算數）：讀那張圖的著色程式先 `sRGBTransferEOTF`；自己還會再過一次曲線的，要先把曲線拿掉（`mirror.ts` 的 `uncurved`），不然會變暗。
-    - **載入畫面掀開的時機**：全部就緒後約 0.2 秒就掀（`game/system/veilWait.ts`）。掀開前一定要好的東西用 `holdVeil` 擋著，不要靠「再等幾格就好了」。店裡最後一批東西（`<Later stage={3}>`）一進來就開始編全部的著色程式；比它更晚才放進場景的，掀開前會補編一輪，載入就多等約半秒，所以東西盡量跟著那三批進來。載入時每格都在送圖，沒有空檔：等 `requestIdleCallback` 的一定要給短的期限。
+    - **把店裡畫進一張圖**（鏡子、門口監視器）：那張圖標 `isXRRenderTarget = true`、`texture.colorSpace = THREE.SRGBColorSpace`，用的就是頁面自己的著色程式（`decor/mirror.ts`、`dining/doorPicture.ts`）。不標的話，裡面每種材質都要多編一支，畫的時候還要每格換過去再換回來。這樣畫出來的顏色已經過了頁面的色調曲線（R3F 的 `<Canvas>` 會把它設成 ACES，`renderer.ts` 裡寫的 `NoToneMapping` 不算數）：讀那張圖的著色程式先 `sRGBTransferEOTF`；自己還會再過一次曲線的，要先把曲線拿掉（`mirror.ts` 的 `uncurved`），不然會變暗。放大來看的（鏡子貼近看），相鄰的點也要先各自還原成光再混（`lightAt`），不要讓顯示卡直接內插：暗的細線會變粗。
+    - **載入的順序**：檔案到齊 → 整間店一次做好 → 後面兩批一批一格接著進來、每件擺設量好 → 著色程式全部一起編，圖同時送 → 畫幾格暖身 → 約 0.2 秒後掀開（`game/system/veilWait.ts`）。
+      - **店一開始就要用的模型和圖，在檔案最上層 `useGLTF.preload`／`useLoader.preload`**：整間店在同一個 Suspense 底下，等做到那一件才要的檔案，會讓整間店擱下來重做一遍（`scene/render/FilesIn.tsx` 等的是那時已經在路上的檔案；以前模型一個一個到，地面做了五遍）。
+      - 開店要用的模型，打包時會自己從原始碼找出來（`scene/render/filesFirst.ts`），寫進頁面、一開頁就下載，不必登記；下載好的由 `scene/render/filesHanded.ts` 直接交給載入器，一個檔案只下載一次。之後才用得到的（像上樓才要的宿舍），檔名加進那裡的 `LATER`，開店時才不會白白下載。
+      - **要比所有 `preload` 早執行的，由 `scene/render/flatGate.ts` 匯入**（網址加版本、數檔案、交檔案、畫布的設定）：打包後，跟編輯頁共用的那支程式比 `main.tsx` 先跑，只寫在 `main.tsx` 最前面不夠（那支裡的 27 個模型曾經沒有版本號，又各下載兩次）。
+      - 掀開前一定要好的東西用 `holdVeil` 擋著，不要靠「再等幾格就好了」。載入時每格都在送圖，沒有空檔：等 `requestIdleCallback` 的一定要給短的期限。
+      - **東西盡量跟著那三批（店的主體、`<Later stage={2}>`、`<Later stage={3}>`）進來**：最後一批進來、擺設量好（`Later.tsx` 的 `shopIn`）就開始編；更晚才放進場景的，掀開前要補編一輪，載入多等約半秒。編好以前一格都不畫，靠數格子暖身的東西（`StaffWarm`）會在沒畫到的時候數完，`Prewarm.tsx` 的 `warmShadows` 再把它們請回來畫幾格。
+      - **電腦的視窗縮到手機大小，店不收掉**：卡片蓋上去，店停在底下一格都不畫，放大就接著走（`game/system/device.ts` 的 `shopView`、`FramePacer.tsx` 的 `coverShop`）。以前是收掉、放大再重做一間，要等十秒，而且酒瓶、冰箱、水槽、米袋都是黑的：模型的 KTX2 貼圖送上顯示卡後，記憶體裡的就清掉了，第二個 3D 畫面拿不到。
+      - 3D 畫面還是可能整個換新（改程式時的熱更新）：「只準備一次」的紀錄（到齊了、程式編好了）不能只記在模組裡，`Prewarm.tsx` 收掉時一起忘掉（`shopGone`、`forgetPools`、`forgetTogether`）。
     - **跑不動的電腦往下退四級**（`scene/render/framePace.ts`、`FramePacer.tsx`）：網頁最外層的 `data-pace` 寫著現在第幾級；第 2 級起固定 30 張，毛玻璃全部不模糊（`styles/panels.css`），所以新做的毛玻璃面板，不模糊時字也要看得清楚。`?pace=0` 不退、`?pace=1`～`4` 停在那一級。
     - **網頁那一層**：一直在跑的動畫只動 `transform` 和 `opacity`（例外：上面蓋著 SVG 濾鏡又轉了角度的東西，底下的光暈照舊跟它畫在一起；「深夜」印章的光暈另外疊一層試過，框和字的邊會變毛）；不要每格改 `:root` 的 CSS 變數（整頁一萬多個元素重算樣式）；有 `mask` 的容器裡不要用 `backdrop-filter`（看不到卻照算）；每格要找同一批元素用 `ui/kit/liveList`，不用 `querySelectorAll`；3D 裡的字牌用 `@/scene/interact/Html`，不直接用 drei 的。
     - **食物圖**（`ui/art/foodImage.ts`）：每種食物是一張 SVG 圖片，不是頁面裡的一百多個圖形；畫新的食物時不能靠頁面的 class、CSS 變數、`currentColor`、網路字型（`food-image` 測試會擋）。
