@@ -1,8 +1,10 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { norenBreeze } from '@/shops/grill/guestbar/lanterns'
 import { AIR_MORE, WIND_NOW } from '@/shops/grill/guestbar/windNow'
+import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
+import { leafFar, leafPace } from '@/game/world/rainLook'
 import { reflectStudio } from '@/scene/render/studio'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -138,6 +140,9 @@ const SWAY_SOIL = 0.27, SWAY_H = 2.3, SWAY_AMP = 0.045, SWAY_FLUTTER = 0.006, SW
 /** (item 1686) in a typhoon's wind: leant over along the street the way it blows (SWAY_LEAN at a culm's top in the hardest gust, 4% of its
  * height, a bamboo bowed), its leaves fluttering SWAY_GUST_FLUTTER times as much; the gusts' own sway more already (norenBreeze's airMul) */
 const SWAY_LEAN = 0.09, SWAY_GUST_FLUTTER = 2.5
+/** how quick the leaves' flutter is (radians a second) in the street's air; (item 1821) under the rain's drops quicker and further, the harder it
+ * rains (game/world/rainLook's leafPace, leafFar), never further than the hardest gust has them (the most of the two, not both) */
+const SWAY_PACE = 7.1
 /** the most it's carried anywhere (its bounds grown by it) */
 const SWAY_REACH = SWAY_AMP * (1 + AIR_MORE) + SWAY_LEAN + SWAY_FLUTTER * (1 + SWAY_GUST_FLUTTER)
 const SWAY_DX = 0.3 / Math.hypot(0.3, 0.95), SWAY_DZ = 0.95 / Math.hypot(0.3, 0.95)
@@ -195,6 +200,8 @@ export function DoorBambooSway() {
   // (its points' own copies, let go as it goes)
   useEffect(() => () => { for (const p of sway.parts) p.geo.dispose() }, [sway])
   const wind = useMemo(() => new Float32Array(SWAY_BANDS), [])
+  // (item 1821: how far on the leaves' flutter is, run on by the time since the frame before: its rate changes with the rain, with no jump)
+  const leafT = useRef({ at: 0, last: 0 })
   useFrame(({ clock, camera }) => {
     // (not while it's out of view: its points left as they were, and none sent to the card again (0.12 ms a frame and its buffers sent,
     // looked at or not); back in view, at once where the time has it (the sway's the time's, not the last frame's))
@@ -204,14 +211,17 @@ export function DoorBambooSway() {
     const t = clock.elapsedTime
     for (let b = 0; b < SWAY_BANDS; b++) wind[b] = norenBreeze(t, b * 0.22) * SWAY_AMP
     // (item 1686: leant along the street with the typhoon's wind, the more in a gust; its leaves all a-flutter)
-    const lean = WIND_NOW.dir * SWAY_LEAN * WIND_NOW.k, flutter = SWAY_FLUTTER * (1 + SWAY_GUST_FLUTTER * WIND_NOW.k)
+    const lean = WIND_NOW.dir * SWAY_LEAN * WIND_NOW.k, flutter = SWAY_FLUTTER * (1 + Math.max(SWAY_GUST_FLUTTER * WIND_NOW.k, leafFar(RAIN_NOW.k)))
+    const L = leafT.current
+    L.at += (t - L.last) * SWAY_PACE * leafPace(RAIN_NOW.k)
+    L.last = t
     for (const p of sway.parts) {
       const a = p.attr.array as Float32Array, n = p.attr.count, { base, k, band, ph } = p
       for (let i = 0; i < n; i++) {
         const kk = k[i]
         if (kk === 0) continue
         let d = kk * wind[band[i]], fy = 0
-        if (ph) { const f = kk * flutter * Math.sin(t * 7.1 + ph[i]); d += f; fy = f * 0.5 }
+        if (ph) { const f = kk * flutter * Math.sin(L.at + ph[i]); d += f; fy = f * 0.5 }
         const j = 3 * i, ln = kk * lean
         a[j] = base[j] + d * SWAY_DX + ln
         a[j + 1] = base[j + 1] - (Math.abs(d) + Math.abs(ln)) * 0.12 * kk + fy

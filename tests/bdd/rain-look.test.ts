@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  PANE, RIM_DRIPS, STREAKS, canopyOver, catHurry, catStay, cloudOver, landSize, paneMany, panePace, rainBright, rainLoud, rainTick, raisesDust, rimDrips, skyUnder, stepDrops, stepHop, stepRing,
+  PANE, RIM_DRIPS, STREAKS, canopyOver, catHurry, catStay, cloudOver, landSize, leafFar, leafPace, paneMany, panePace, rainBright, rainLoud, rainTick, raisesDust, rimDrips, skyUnder, stepDrops, stepHop, stepRing,
   streakLit, streakLong, streakPace, streakShare, streakWide, sunThrough,
 } from '@/game/world/rainLook'
 import { RUNOFF, dripGap, roofFlow, runoff } from '@/game/world/roofRain'
@@ -89,6 +89,10 @@ feature('下雨的每一樣細節都跟著雨量（0～100%）變（第 1821 項
       expect(stepDrops(0)).toBe(0)
     })
     and('地乾了，照舊揚塵', () => expect(raisesDust(0, 0)).toBe(true))
+  })
+  scenario('門口的竹葉：雨越大，被打得抖得越快、越大', ({ then, and }) => {
+    then('兩樣都跟著雨量', () => { expect(rises(leafFar)).toBe(true); expect(rises(leafPace)).toBe(true) })
+    and('沒下雨時跟平常一樣，只有街上的風', () => { expect(leafFar(0)).toBe(0); expect(leafPace(0)).toBe(1) })
   })
   scenario('貓在雨裡：雨越大跑得越快、躲得越久', ({ then }) => {
     then('兩樣都跟著雨量', () => { expect(rises(catHurry)).toBe(true); expect(rises(catStay)).toBe(true) })

@@ -52,6 +52,13 @@ export const stepDrops = (k: number) => (k > 0.02 ? Math.round(mix(...STEP.drops
 export const stepHop = (k: number) => mix(...STEP.hop, k)
 export const stepRing = (k: number) => mix(...STEP.ring, k)
 
+// ---- the leaves of the bamboo by the door under the drops (decor/BarFurnish; the fish lantern beside it already swings the more for the rain)
+/** how much further they shiver than in the dry street's air (0 none more: kept under what the typhoon's gusts have, which they've room for) and how
+ * much quicker */
+export const LEAF = { far: [0, 2.2], pace: [1, 2] } as const satisfies Record<string, Range>
+export const leafFar = (k: number) => mix(...LEAF.far, k)
+export const leafPace = (k: number) => mix(...LEAF.pace, k)
+
 // ---- the cloud it falls from, over the sun and the moon (it poured at dusk with the sun's gold shaft slanting in at the round window, its patch on the
 // floor and the sun itself low in the sky out there; by night the moon's)
 /** how much of the sun's or the moon's own light comes through it: all of it dry, a pale half through light rain, none in the hardest */
