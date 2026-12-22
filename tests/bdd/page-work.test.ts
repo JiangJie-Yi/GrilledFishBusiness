@@ -6,9 +6,11 @@ import { feature, scenario } from './bdd'
 const FREE = new Set(['transform', 'opacity', 'translate', 'rotate', 'scale', 'filter'])
 /**
  * those that repaint the page every frame all the same, and where they show: none of them stays up while the shop's open and the owner's only
- * watching (the newcomer's guide, a row being taken off the menu, a seat a card is held over, the tags over the food while researching)
+ * watching (the newcomer's guide, a row being taken off the menu, a seat a card is held over, the tags over the food while researching; the
+ * late-night stamp, a stamp's size of the page and only in the small hours: its glow made a layer of its own, the stamp's inked edges came out
+ * ragged)
  */
-const RARE: Record<string, string> = { 'guide-glow': 'welcome.css', 'nb-off-arm': 'menu-board.css', 'ofc-drop': 'menu-board.css', 'roast-ready': 'roasting-tags.css' }
+const RARE: Record<string, string> = { 'brand-late-glow': 'stage.css', 'guide-glow': 'welcome.css', 'nb-off-arm': 'menu-board.css', 'ofc-drop': 'menu-board.css', 'roast-ready': 'roasting-tags.css' }
 
 const bare = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '')
 /** every @keyframes: the properties it moves, and the sheet it's in */
@@ -44,8 +46,8 @@ feature('畫面上的網頁不拖慢遊戲（第 1833 項）', () => {
         }
       }
     })
-    then('營業中一直亮著的燈、深夜的印章都只淡入淡出', (w) => {
-      for (const k of ['shop-lamp-near', 'shop-lamp-wide', 'brand-late-glow']) expect(w.endless.get(k)?.props).toEqual(['opacity'])
+    then('營業中一直亮著的燈只淡入淡出', (w) => {
+      for (const k of ['shop-lamp-near', 'shop-lamp-wide']) expect(w.endless.get(k)?.props).toEqual(['opacity'])
     })
     and('其他的也只移動、轉、縮放、淡入淡出；會逼整頁重畫的只有少數幾個偶爾才出現的', (w) => {
       const heavy = [...w.endless].filter(([, k]) => k.props.some((p: string) => !FREE.has(p))).map(([name, k]) => [name, k.file])

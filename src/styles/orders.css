@@ -27,10 +27,12 @@
   box-shadow: none;
 }
 
+/* (behind the button's words, as the lamp's own shadow was) */
 .ai-toggle.is-on .shop-lamp::before,
 .ai-toggle.is-on .shop-lamp::after {
   content: '';
   position: absolute;
+  z-index: -1;
   inset: 0;
   border-radius: 50%;
 }
