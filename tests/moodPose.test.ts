@@ -127,6 +127,18 @@ describe('a thing of its own (item 1827)', () => {
   })
 })
 
+describe('the character viewer\'s buttons (item 1827)', () => {
+  it('pressed one after another, back and forth, sooner than anyone in the shop would be at it again: each acted from its beginning, at once', () => {
+    const a = newActor(7), pressed: (ActMood | null)[] = ['anger', null, 'anger', 'joy', 'anger', 'joy', null, 'joy', 'panic', 'panic']
+    pressed.forEach((m, n) => {
+      const at = 100 + n * 1.5
+      for (let t = at; t < at + 1.5; t += 1 / 60) act(a, 'viewer-one', m, roomy(), t, 1 / 60, 1, 0, true)
+      // (pressed again while it's on: nothing's changed)
+      if (m) { expect(a.s.mood).toBe(m); expect(a.s.at).toBeCloseTo(m === pressed[n - 1] ? at - 1.5 : at, 1) }
+    })
+  })
+})
+
 describe('laid over a figure, and off it again (item 1827)', () => {
   const stand = (at: [number, number, number], turn = 0) => { const o = new THREE.Object3D(); o.position.set(...at); o.rotation.set(0, turn, 0); return o }
   it('each frame set anew by whoever moves them, as they were once it\'s over: turned the way three turns everything', () => {

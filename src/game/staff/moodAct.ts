@@ -32,11 +32,12 @@ export const actS = (s: ActState) => (s.mood ? inS(s.mood) + s.hold + outS(s.moo
  * A frame of it, `now` (s): `want` what they feel just now (null nothing to act out). One begins as it comes over them, never as it goes on
  * (they've had it out: their face has the rest of it), nor the same again within its `again`; it's held while it goes on, up to its most, and
  * a stronger one cuts in. `size` how big theirs is (each a little their own). `news`: a thing of its own, once, whatever they've been letting out up
- * to then (walking out over the wait, after grumbling at it: held back by the grumble's `again`, half of them walked out acting nothing).
+ * to then (walking out over the wait, after grumbling at it: held back by the grumble's `again`, half of them walked out acting nothing; an expression
+ * pressed in the character viewer, back and forth between two of them).
  */
 export function stepAct(s: ActState, want: ActMood | null, now: number, size = 1, news = false) {
   if (s.mood && now - s.at >= actS(s)) s.mood = null
-  const was = s.want, fresh = !!want && news && !s.news
+  const was = s.want, fresh = !!want && news && (!s.news || want !== was)
   s.want = want
   // (heard only as it's come over them: `act` keeps it from them a moment)
   s.news = !!want && news

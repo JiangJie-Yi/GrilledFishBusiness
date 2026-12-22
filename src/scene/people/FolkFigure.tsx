@@ -2077,7 +2077,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     }
     const small = CUE.mood !== 'surprise' && ON_STAGE.size - (ON_STAGE.has(id) ? 1 : 0) >= STAGE_MOST
     if (!ground) sight(A, fig.root, camera)
-    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, dt, small ? CUE.size * SMALL : CUE.size, CUE_IN.fed ? 0 : undefined, CUE.news)
+    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, dt, small ? CUE.size * SMALL : CUE.size, CUE_IN.fed || ground ? 0 : undefined, CUE.news || ground)
     if (gk >= 0 && A.s.mood === 'joy') endAct(A.s, nowMs / 1000)
     if (showing && A.s.size > 0.6 && !ground) ON_STAGE.add(id)
     else if (ON_STAGE.size) ON_STAGE.delete(id)
