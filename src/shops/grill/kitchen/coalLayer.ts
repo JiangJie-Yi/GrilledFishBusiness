@@ -13,8 +13,9 @@ import { ashMaterial, charcoalMaterial, type BinchotanKit } from './binchotanMod
 export type CoalLook = { color: THREE.Color; emissive: THREE.Color; emissiveIntensity: number; opacity: number; transparent: boolean; needsUpdate?: boolean }
 export const coalLook = (): CoalLook => ({ color: new THREE.Color('#ffffff'), emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 0, opacity: 1, transparent: false })
 
-/** a stick as the layer draws it: its pose (`g`, which the fire moves), which of the six it is, its size against the model's, its look */
-export type CoalDrawn = { g: THREE.Object3D; shape: number; wide: number; long: number; mat: CoalLook; gone: boolean }
+/** a stick as the layer draws it: its pose (`g`, which the fire moves), which of the six it is, its size against the model's, its look; `inst`, which
+ * of its shape's instances it was drawn as this frame (-1: it wasn't) */
+export type CoalDrawn = { g: THREE.Object3D; shape: number; wide: number; long: number; mat: CoalLook; gone: boolean; inst?: number }
 /** a crumb of ash: its pose, which of the six pieces, its length against the model's, its look */
 export type CrumbDrawn = { m: THREE.Object3D; shape: number; sy: number; mat: CoalLook }
 
@@ -71,21 +72,27 @@ export function coalLayer(kit: BinchotanKit) {
     const k = look.emissiveIntensity
     b.glow.setXYZW(i, look.emissive.r * k, look.emissive.g * k, look.emissive.b * k, look.transparent ? Math.min(1, Math.max(0, look.opacity)) : 1)
   }
+  /** a stick's pose as it is now, and its ink's round it, as the `i`th of its shape */
+  const poseAt = (b: Batch, i: number, c: CoalDrawn) => {
+    c.g.updateMatrix()
+    m4.copy(c.g.matrix).multiply(s4.makeScale(c.wide, c.long, c.wide))
+    b.meshes[0].setMatrixAt(i, m4)
+    b.meshes[1].setMatrixAt(i, m4.multiply(INK_OUT))
+  }
   return {
     group,
     /** every stick and crumb as it is this frame, after the fire has moved and lit them */
     draw(coals: Iterable<CoalDrawn | undefined>, bits: Iterable<CrumbDrawn>) {
       for (const b of all) b.n = 0
       for (const c of coals) {
-        if (!c || c.gone || !c.g.visible) continue
+        if (!c) continue
+        c.inst = -1
+        if (c.gone || !c.g.visible) continue
         const b = sticks[c.shape]
         if (b.n >= STICKS_CAP) continue
-        const i = b.n++
-        c.g.updateMatrix()
-        m4.copy(c.g.matrix).multiply(s4.makeScale(c.wide, c.long, c.wide))
-        b.meshes[0].setMatrixAt(i, m4)
+        const i = c.inst = b.n++
+        poseAt(b, i, c)
         b.meshes[0].setColorAt(i, c.mat.color)
-        b.meshes[1].setMatrixAt(i, m4.multiply(INK_OUT))
         glowAt(b, i, c.mat)
       }
       for (const k of bits) {
@@ -108,6 +115,14 @@ export function coalLayer(kit: BinchotanKit) {
         }
         if (b.n) b.glow.needsUpdate = true
       }
+    },
+    /** (item 1832) one stick moved since the frame was drawn up (the one in the irons: they're put in the hand once the hand's moved, after the
+     * fire): its pose written again, for this same frame */
+    moved(c: CoalDrawn) {
+      const b = sticks[c.shape], i = c.inst ?? -1
+      if (i < 0 || i >= b.n) return
+      poseAt(b, i, c)
+      for (const m of b.meshes) m.instanceMatrix.needsUpdate = true
     },
     dispose() {
       for (const b of all) { for (const m of b.meshes) m.dispose(); b.geo.dispose() }

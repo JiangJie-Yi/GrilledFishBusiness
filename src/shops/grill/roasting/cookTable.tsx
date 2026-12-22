@@ -7,13 +7,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { inkModel, inkTogether } from '@/scene/render/inkHull'
+import { stir } from '@/scene/render/hiddenMatrices'
 import { tick } from '@/scene/kit/speed'
 import { FloorPiece } from '@/scene/props/FloorPiece'
 import { CubbyStock } from '@/shops/grill/kitchen/KitchenStores'
 import { QUALITY } from '@/scene/render/quality'
 import { getLights } from '@/scene/render/lightsStore'
 import { unlitShade } from '@/game/world/roomLights'
-import { IRONS } from '@/shops/grill/bar'
+import { FIRE_TONGS, IRONS, TONGS_SIZE } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { ColdMist } from '@/scene/effects/ColdMist'
@@ -211,11 +212,10 @@ function CookTableImpl({ floor = true }: { floor?: boolean }) {
 }
 /**
  * The third cook's fire irons (the owner's, 2026-11-10): a pair of long iron hibashi joined at the top by a ring, and a little ash shovel,
- * stood on the top at his bay's right-hand side and leant back against the charcoal crate, there to his hand. Iron, one draw (their parts'
- * colours on their points), no shadow (thin things).
+ * stood on the top at his bay's right-hand side and leant back against the charcoal crate, there to his hand. Iron, a draw each (their parts'
+ * colours on their points) and their ink line's (item 1832: they're clicked), no shadow (thin things).
  */
-const IRONS_GEO = (() => {
-  const parts: THREE.BufferGeometry[] = []
+const [TONGS_GEO, SHOVEL_GEO] = (() => {
   const tint = (g: THREE.BufferGeometry, hex: string) => {
     const c = new THREE.Color(hex), n = g.attributes.position.count, col = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3)
@@ -224,8 +224,9 @@ const IRONS_GEO = (() => {
     return g
   }
   // (the hibashi: two square iron rods 0.55 long, a hair apart, meeting at a brass-dark ring at the top)
-  for (const sd of [-1, 1]) parts.push(tint(new THREE.BoxGeometry(0.012, 0.55, 0.012).translate(sd * 0.012, 0.275, 0), '#3a3a3e'))
-  parts.push(tint(new THREE.TorusGeometry(0.022, 0.005, 4, 10).translate(0, 0.565, 0), '#6b5a3a'))
+  const { arm, half, off } = TONGS_SIZE
+  const tongs = [-1, 1].map((sd) => tint(new THREE.BoxGeometry(2 * half, arm, 2 * half).translate(sd * off, arm / 2, 0), '#3a3a3e'))
+  tongs.push(tint(new THREE.TorusGeometry(0.022, 0.005, 4, 10).translate(0, 0.565, 0), '#6b5a3a'))
   // (the shovel: a flat blade with its sides turned up, on a rod with a wooden grip)
   const shovel = [
     tint(new THREE.BoxGeometry(0.1, 0.006, 0.09), '#4a4a50'),
@@ -235,11 +236,29 @@ const IRONS_GEO = (() => {
     tint(new THREE.CylinderGeometry(0.011, 0.011, 0.11, 8).translate(0, 0.33, -0.045), '#6b4a2a'),
   ]
   // (the blade stood on its tip, the rod up: tilted back as it leans)
-  const sh = mergeGeometries(shovel)!.rotateX(-Math.PI / 2 + 0.25).translate(0.07, 0.045, 0)
-  parts.push(sh)
-  return mergeGeometries(parts)!
+  return [mergeGeometries(tongs)!, mergeGeometries(shovel)!.rotateX(-Math.PI / 2 + 0.25).translate(0.07, 0.045, 0)]
 })()
 const IRONS_MAT = new THREE.MeshToonMaterial({ vertexColors: true })
+const [TONGS_INK, SHOVEL_INK] = [TONGS_GEO, SHOVEL_GEO].map((g) => inkTogether([new THREE.Mesh(g)], { width: 0.0025, weld: true })!)
+/** (item 1832) the tongs opened, each arm out by `open` (radians) about its top at the ring: its foot's points moved, on the pair and on its line,
+ * the rest of it drawn on between (0: shut, just as made) */
+const openTongs = (() => {
+  const feet = [TONGS_GEO, TONGS_INK.geometry].map((g) => {
+    const p = g.attributes.position as THREE.BufferAttribute, made = Float32Array.from(p.array), list: number[] = []
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < TONGS_SIZE.arm / 2) list.push(i)
+    return { p, made, list }
+  })
+  let now = 0
+  return (open: number) => {
+    if (open === now) return
+    now = open
+    const out = TONGS_SIZE.arm * Math.sin(open), up = TONGS_SIZE.arm * (1 - Math.cos(open))
+    for (const { p, made, list } of feet) {
+      for (const i of list) p.setXY(i, made[i * 3] + Math.sign(made[i * 3]) * out, made[i * 3 + 1] + up)
+      p.needsUpdate = true
+    }
+  }
+})()
 /** how many sticks burnt to ash in the bed before it's raked over, and how much the fire comes up for it (item 108) */
 export const ASH_TIDY = 3
 export const TIDY_GAIN = 0.08
@@ -249,9 +268,32 @@ function SousIronsImpl() {
   // (on the top at the bay's right-hand side, by his right hand a little behind where he stands, leant back toward the crate (lay-) a little
   // past upright; item 1090's follow-up: by the bay's mouth it was, 0.26 in from the table's end, as near him while the bay was shorter)
   const at = new THREE.Vector3().addScaledVector(ALONG, SOUS_NOTCH.along[0] + SOUS_STAND_IN + 0.095).addScaledVector(LAY, SOUS_NOTCH.lay[0] - 0.07)
-  const m = useRef<THREE.Mesh>(null)
-  // (taken up and worked over the fire while they're in use (the player's click, or the third cook raking: bar.ts's IRONS): leant right
-  // over toward the hearth, lifted, raked to and fro; back in their place after)
+  const m = useRef<THREE.Group>(null), tongs = useRef<THREE.Mesh>(null)
+  // (item 1832: the tongs in a hand at the fire (bar.ts's FIRE_TONGS: guestbar/coalAct), these very ones: gone from here till they're put back)
+  useEffect(() => {
+    const inv = new THREE.Matrix4()
+    const rest = (out: THREE.Matrix4) => {
+      if (!m.current || IRONS.until > performance.now()) return false
+      m.current.updateWorldMatrix(true, false)
+      out.copy(m.current.matrixWorld)
+      return true
+    }
+    const hold = (at: THREE.Matrix4 | null, open: number) => {
+      const o = tongs.current
+      if (!o?.parent) return
+      openTongs(at ? open : 0)
+      // (gone into every frame from the first it's in a hand (scene/render/hiddenMatrices: this end of the table still for minutes))
+      if (at && !FIRE_TONGS.held) stir(o)
+      if (at) { o.parent.updateWorldMatrix(true, false); o.matrix.copy(inv.copy(o.parent.matrixWorld).invert()).multiply(at) } else o.matrix.identity()
+      o.matrixWorldNeedsUpdate = true
+      FIRE_TONGS.held = !!at
+    }
+    FIRE_TONGS.rest = rest
+    FIRE_TONGS.hold = hold
+    return () => { hold(null, 0); if (FIRE_TONGS.rest === rest) FIRE_TONGS.rest = null; if (FIRE_TONGS.hold === hold) FIRE_TONGS.hold = null }
+  }, [])
+  // (taken up and worked over the fire by themselves at the player's click (bar.ts's IRONS): leant right over toward the hearth, lifted, raked to
+  // and fro; back in their place after)
   useFrame(() => {
     const o = m.current
     if (!o) return
@@ -263,20 +305,23 @@ function SousIronsImpl() {
     o.rotation.z = 0.05 + k * Math.sin(performance.now() / 90) * 0.18
     o.position.y = k * 0.06
   })
-  const says = () => (IRONS.until > performance.now() ? '整理炭火中' : '撥掉燒成灰的炭、把炭撥攏，火會旺一點｜點一下整理炭火')
+  const says = () => (IRONS.until > performance.now() ? '整理炭火中' : FIRE_TONGS.held ? '有人正在用' : '撥掉燒成灰的炭、把炭撥攏，火會旺一點｜點一下整理炭火')
   return (
     <group position={at} rotation-y={Math.atan2(-ALONG.z, ALONG.x)}>
       {/* (leant over toward the crate: about the table's along, its x here; lay is its -z) */}
-      <mesh ref={m} geometry={IRONS_GEO} material={IRONS_MAT} rotation-x={0.28} rotation-z={0.05}
+      <group ref={m} rotation-x={0.28} rotation-z={0.05}
         onPointerOver={(e) => { if (getEdit().on) return; tipOver('火鋏與灰鏟', says()).onPointerOver(e) }}
         onPointerOut={(e) => { tipOver('火鋏與灰鏟', '').onPointerOut(e) }}
         onClick={(e) => {
           e.stopPropagation()
-          if (getEdit().on || IRONS.until > performance.now()) return
+          if (getEdit().on || IRONS.until > performance.now() || FIRE_TONGS.held) return
           IRONS.until = performance.now() + IRONS_S * 1000
           IRONS.ask = true
           setTip({ title: '火鋏與灰鏟', hint: '整理炭火中' })
-        }} />
+        }}>
+        <mesh ref={tongs} geometry={TONGS_GEO} material={IRONS_MAT} matrixAutoUpdate={false}><primitive object={TONGS_INK} /></mesh>
+        <mesh geometry={SHOVEL_GEO} material={IRONS_MAT}><primitive object={SHOVEL_INK} /></mesh>
+      </group>
     </group>
   )
 }

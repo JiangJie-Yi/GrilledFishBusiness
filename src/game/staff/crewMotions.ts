@@ -65,9 +65,17 @@ export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
     ry: [{ t: 0, v: 0 }, { t: 0.25, v: 0 }, { t: 0.55, v: 0.14, e: 'over' }, { t: 1, v: 0 }] } },
   plate: { s: 1.1, tracks: {
     nod: [{ t: 0, v: 0 }, { t: 0.2, v: -0.04 }, { t: 0.55, v: 0.2 }, { t: 0.75, v: 0.2 }, { t: 1, v: 0 }], bend: [{ t: 0, v: 0 }, { t: 0.6, v: 0.08 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.62, v: 0.05 }, { t: 0.78, v: -0.05 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.3, v: 0.1 }, { t: 0.55, v: 0 }, { t: 0.86, v: 0.08, e: 'over' }, { t: 1, v: 0 }] } },
-  coal: { s: 1.4, tracks: {
-    nod: [{ t: 0, v: 0.04 }, { t: 0.2, v: 0.2 }, { t: 0.42, v: -0.08 }, { t: 0.7, v: 0.14 }, { t: 0.82, v: -0.04, e: 'snap' }, { t: 1, v: 0 }], turn: [{ t: 0, v: 0.1 }, { t: 0.42, v: 0 }, { t: 0.7, v: -0.1 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.2, v: 0 }, { t: 0.45, v: 0.17 }, { t: 0.7, v: 0 }, { t: 0.86, v: 0.1 }, { t: 1, v: 0 }],
-    lx: [{ t: 0, v: 0 }, { t: 0.6, v: 0.07 }, { t: 1, v: 0 }], ly: [{ t: 0, v: 0 }, { t: 0.65, v: 0.14 }, { t: 1, v: 0 }] } },
+  // (item 1832: one stick of charcoal with the irons, from the last let go of to this one let go of: snapped back from the fire, turned round to the
+  // crate, down on the stick (0.455), up with its weight, back from the heat as it's swung over, in after it as it's let go. The hand on the irons is
+  // where they are in the shop: its keys are only for the editor's stage)
+  coal: { s: 2.2, tracks: {
+    nod: [{ t: 0, v: 0.05 }, { t: 0.1, v: -0.03, e: 'snap' }, { t: 0.3, v: 0 }, { t: 0.455, v: 0.05 }, { t: 0.56, v: -0.03, e: 'snap' }, { t: 0.8, v: -0.05 }, { t: 1, v: 0.05 }],
+    twist: [{ t: 0, v: 0 }, { t: 0.14, v: -0.16 }, { t: 0.36, v: -0.03 }, { t: 0.5, v: 0 }, { t: 0.64, v: 0.14 }, { t: 0.86, v: 0.03 }, { t: 1, v: 0 }],
+    sway: [{ t: 0, v: 0 }, { t: 0.36, v: 0.025 }, { t: 0.5, v: 0.03 }, { t: 0.72, v: -0.015 }, { t: 1, v: 0 }],
+    squash: [{ t: 0, v: 0.03 }, { t: 0.1, v: -0.01, e: 'snap' }, { t: 0.34, v: 0 }, { t: 0.455, v: 0.05 }, { t: 0.56, v: -0.04, e: 'snap' }, { t: 0.78, v: 0 }, { t: 1, v: 0.03 }],
+    rx: [{ t: 0, v: 0 }, { t: 0.6, v: 0.03 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0.03 }, { t: 0.14, v: 0 }, { t: 0.62, v: 0.11 }, { t: 0.84, v: 0.09 }, { t: 1, v: 0.03 }],
+    lx: [{ t: 0, v: 0 }, { t: 0.36, v: 0.07 }, { t: 0.6, v: 0.03 }, { t: 1, v: 0 }], ly: [{ t: 0, v: 0.05 }, { t: 0.36, v: 0.1 }, { t: 0.455, v: 0.04 }, { t: 0.62, v: 0.2 }, { t: 1, v: 0.05 }],
+    lz: [{ t: 0, v: 0.12 }, { t: 0.2, v: 0.04 }, { t: 0.455, v: 0.08 }, { t: 0.7, v: 0.06 }, { t: 1, v: 0.12 }] } },
   // ---- about the floor
   serve: { s: 1, tracks: {
     nod: [{ t: 0, v: 0 }, { t: 0.18, v: -0.05 }, { t: 0.55, v: 0.18 }, { t: 0.78, v: 0.12 }, { t: 1, v: 0 }], sway: [{ t: 0, v: 0 }, { t: 0.5, v: 0.07 }, { t: 1, v: 0 }], ry: [{ t: 0, v: 0 }, { t: 0.3, v: 0.08 }, { t: 0.55, v: 0 }, { t: 0.8, v: 0.07 }, { t: 1, v: 0 }] } },

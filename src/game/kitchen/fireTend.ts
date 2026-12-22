@@ -27,14 +27,21 @@ export const HOT_AT = 0.9
 export const HOT_S = 6
 /** how long (seconds) the grill waits for charcoal asked for with the fire nearly out before it drops some in itself */
 export const COAL_WAIT_S = 20
+/** (item 1832) whether whoever's hired to keep the fire is waited for with the charcoal asked of them `askedFor` seconds ago, whatever they're at first:
+ * it hardly burns down in that; all but out, no longer than COAL_COMES_S (they're not coming) */
+export const COAL_COMES_S = 60
+export const coalAwaited = (fire: number, askedFor: number) => fire >= FIRE_OUT || askedFor < COAL_COMES_S
 
 /**
  * What the grill does about its fire now. `tender`: someone to send (the third cook walking, the shop open); `want`: what it's already
- * asked for; `hotFor`: how long (seconds) the fire's been past HOT_AT; `askedFor`: how long since it asked for charcoal.
+ * asked for; `hotFor`: how long (seconds) the fire's been past HOT_AT; `askedFor`: how long since it asked for charcoal; `coming`: someone's at the
+ * charcoal now, or will be (item 1832: a stick at a time with the irons takes a while, and the fire hardly burns down in it): none's tossed in
+ * over them.
  */
-export function fireCall(s: { fire: number; tender: boolean; want: FireAsk; hotFor: number; askedFor: number; low?: number }): FireCall {
+export function fireCall(s: { fire: number; tender: boolean; want: FireAsk; hotFor: number; askedFor: number; low?: number; coming?: boolean }): FireCall {
   // (`low`: how low it's let go before charcoal goes on (fireLow: higher when the kitchen's busy))
   const low = s.low ?? FIRE_LOW
+  if (s.coming && s.fire < low && (s.want === 'coal' || !s.tender)) return 'wait'
   if (!s.tender) return s.fire < low ? 'drop-coal' : 'none'
   if (!s.want && s.hotFor > HOT_S) return 'ask-water'
   if (s.fire >= low) return 'none'

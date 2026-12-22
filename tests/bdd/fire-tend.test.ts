@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, COAL_WAIT_S, FIRE_LOW, fireCall, fireLow, HOT_S, roastRate } from '@/game/kitchen/fireTend'
+import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, COAL_COMES_S, COAL_WAIT_S, FIRE_LOW, coalAwaited, fireCall, fireLow, HOT_S, roastRate } from '@/game/kitchen/fireTend'
 
 feature('三廚顧火', () => {
   scenario('火弱時叫三廚拿炭，等他倒進爐裡', ({ given, when, then }) => {
@@ -35,6 +35,19 @@ feature('三廚顧火', () => {
       expect(fireCall({ fire: 0.5, tender: true, want: null, hotFor: 0, askedFor: 0, low: fireLow(BUSY_AT) })).toBe('ask-coal')
       expect(fireCall({ fire: 0.5, tender: true, want: null, hotFor: 0, askedFor: 0, low: fireLow(0) })).toBe('none')
     })
+  })
+  // (item 1832: a stick at a time with the irons takes a while: the owner tossing his own handful in over the third cook on his way with it put twice as
+  // much on, out of thin air)
+  scenario('有人正拿火鋏加炭、或雇了人顧火，灶台等他，主廚不會隔空再丟一把', ({ given, then, and, but }) => {
+    given('叫了炭很久，火剩 0.3', (w) => { w.s = { fire: 0.3, tender: true, want: 'coal', hotFor: 0, askedFor: COAL_COMES_S + 30, low: fireLow(BUSY_AT) } })
+    then('正在加：等他加完', (w) => { expect(fireCall({ ...w.s, coming: true })).toBe('wait'); expect(fireCall({ ...w.s, fire: 0.02, coming: true })).toBe('wait') })
+    and('沒有人可以叫、老闆自己正在加：也不會再丟', (w) => { expect(fireCall({ ...w.s, tender: false, want: null, coming: true })).toBe('wait') })
+    and('雇的人手上有事晚到：火還沒快熄就一直等', () => { expect(coalAwaited(0.3, COAL_COMES_S * 5)).toBe(true); expect(coalAwaited(0.02, COAL_WAIT_S)).toBe(true) })
+    but(`火快熄了、等了 ${COAL_COMES_S} 秒還沒人來：不再等`, (w) => {
+      expect(coalAwaited(0.02, COAL_COMES_S + 1)).toBe(false)
+      expect(fireCall({ ...w.s, fire: 0.02, coming: false })).toBe('drop-coal')
+    })
+    and('火夠旺了，有人在加也不用再叫', (w) => { expect(fireCall({ ...w.s, fire: 0.9, coming: true })).toBe('none') })
   })
   scenario('大火烤得快', ({ then, and }) => {
     then('火力 0.7 烤的速度是 0.4 的 1.6 倍以上', () => { expect(roastRate(0.7) / roastRate(0.4)).toBeGreaterThan(1.6) })

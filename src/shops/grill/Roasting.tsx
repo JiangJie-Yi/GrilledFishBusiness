@@ -52,14 +52,14 @@ import { CHEFS } from '@/data/chefs'
 import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
-import { fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
+import { coalAwaited, FIRE_LOW, fireCall, fireLow, HOT_AT, roastRate } from '@/game/kitchen/fireTend'
 import { nextTrip, PUSH_S, rodDue, seenStep, TEND_AT, tendOf } from '@/game/kitchen/chefFlow'
 import { boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
-import { fairPrice } from '@/game/money/economy'
+import { coalCharge, fairPrice } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewAnswer, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
 import { hasDish, isDish, sideChance } from '@/game/kitchen/sides'
@@ -93,7 +93,7 @@ import { tipIn } from '@/data/tipText'
 import { bestStage, PAIRING, PAIRING_DEFAULT, stageOf as seasonStage, timingLoss } from '@/game/kitchen/taste'
 import type { Step } from '@/game/types'
 import { CRATE, DECOR, Decor, backToCrate, liftFromCrate, takeFromCrate, type Held } from '@/shops/grill/decor/Decor'
-import { BOARD, COAL_BRIDGE, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
+import { BOARD, COAL_BRIDGE, COAL_ROUND, COAL_STICKS, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
 import { fireAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { fireSound } from '@/game/kitchen/fireSound'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
@@ -109,7 +109,7 @@ import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speech
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
-import { FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
+import { FED, SIDE_EATING, CARRIED_NODES, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -122,7 +122,7 @@ import { FoodWasteBin } from './roasting/bins'
 import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, TRAY_W, TRAY_D, BOX_R, BOX_SPOT, LEDGE_L, FAN_PEG, FAN_DROP, FIXED, FIXED_ON_TOP, POP_FEED, WISP_FEED, PopWords, Wisps } from './roasting/pops'
 import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
 import { Bar } from './roasting/bar'
-import { COOK_TABLE, CHEF_AT, SOUS_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
+import { COOK_TABLE, CHEF_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
 import { CHEF_TRIP, prepOf, inHandFrom, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
 import { CrewWalk } from './roasting/crewWalk'
 import { CARRY_LIFT, TOP_AT } from './roasting/hearthGuard'
@@ -894,7 +894,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     /** which of the six sticks it is, and its size against the model's (its pose is `g`: the fire's drawn instanced, coalLayer) */
     shape: number; wide: number; long: number
     /** its place in the bed (game/coalPile's bedStick: the cribs it's laid in, item 1544) */
-    slot?: number }
+    slot?: number
+    /** (item 1832) on its way with the irons (guestbar/coalAct): its place in the bed kept, but it's stood in the crate yet, or `lifted` out of it
+     * and in the irons; `laid`, let go of by them: from where they had it to its place in `s` seconds (`t` of them gone), slower as it goes */
+    tongs?: boolean; lifted?: boolean; laid?: { t: number; s: number; x: number; y: number; z: number; q: THREE.Quaternion }
+    /** (item 1832) how it's turned about its own length, and whether it lies end for end (its top end where `yaw` points away from): as it was in the
+     * irons, kept as it settles */
+    roll?: number; back?: boolean
+    /** (item 1832) how high the crate's rim is over its foot, as it stands in it */
+    rim?: number
+    /** which of its shape's instances it was drawn as (coalLayer) */
+    inst?: number }
   const coals = useRef<Coal[]>([])
   /** whether the bed has been laid with its first sticks */
   const bedSeeded = useRef(false)
@@ -917,7 +927,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     c.gone = true
     if (c.g) c.g.visible = false
     const below: Lay[] = []
-    for (const o of coals.current) if (o && o !== c && !o.gone && !o.dying && o.top < c.top + 0.01) below.push(layOf(o))
+    for (const o of coals.current) if (o && o !== c && !o.gone && !o.dying && !o.tongs && o.top < c.top + 0.01) below.push(layOf(o))
     const parts = crumble(layOf(c), below, Math.random, PIT_LIFT)
     const made = parts.map((p) => {
       // (burnt through: grey ash, granular, the pieces' shapes but the ash's own face)
@@ -949,17 +959,27 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     if (sparkPts.current.length > SPARKS * 2) sparkPts.current.splice(0, sparkPts.current.length - SPARKS * 2)
   }
+  /** those lying by where another's landed hard, or the irons are poked in, jolted: each hops a little, more the nearer and the harder (`f` 0..1) */
+  const jolt = (x: number, z: number, f: number, but?: Coal) => {
+    for (const o of coals.current) {
+      if (!o || o === but || !o.settled || o.gone) continue
+      const d = Math.hypot(o.x - x, o.z - z)
+      if (d < 0.25) o.hopV = (o.hopV ?? 0) + f * 1.4 * (1 - d / 0.25)
+    }
+  }
   /** each stick's pose as it lies in the bed (game/coalPile's settleBed: in cribs, each on what's under it; one gone, those it held come
    * down onto what's left, and one put back under them, they're up on it again (item 1544: they stayed up where they'd been)). Only when
    * the bed changes: a stick on it, or one gone */
   const restack = () => {
     const live: Coal[] = []
-    for (const c of coals.current) if (c && !c.gone && !c.dying) live.push(c)
-    const bed = settleBed(live.map(layOf), PIT_LIFT), way = new THREE.Vector3()
+    for (const c of coals.current) if (c && !c.gone && !c.dying && !c.tongs) live.push(c)
+    const bed = settleBed(live.map(layOf), PIT_LIFT), way = new THREE.Vector3(), roll = new THREE.Quaternion()
     live.forEach((c, i) => {
       c.top = bed[i].y
       c.slope = bed[i].slope
-      c.qEnd.setFromUnitVectors(UP_AXIS, way.set(Math.cos(c.yaw), c.slope, Math.sin(c.yaw)).normalize())
+      way.set(Math.cos(c.yaw), c.slope, Math.sin(c.yaw)).normalize()
+      c.qEnd.setFromUnitVectors(UP_AXIS, c.back ? way.negate() : way)
+      if (c.roll) c.qEnd.multiply(roll.setFromAxisAngle(UP_AXIS, c.roll))
     })
   }
   /** a stick that has burnt down to ash: the only kind that's cleared to make room (a burning one isn't pushed out by new charcoal) */
@@ -986,9 +1006,24 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
     return !!bedStick(lying, Math.random, PIT_LIFT, BED_TURN) || coals.current.some((c) => c && !c.gone && !c.dying && ashedOut(c))
   }
-  /** charcoal onto the fire: a load (the chef, the button), or `count` sticks (one, dragged from the crate by hand) */
   /** a handful of charcoal: six or seven sticks */
   const coalPortion = () => COAL_PER_ADD.min + Math.floor(Math.random() * (COAL_PER_ADD.max - COAL_PER_ADD.min + 1))
+  /** a place in the bed for one more stick among those in `lying` (taken off it, one cleared): the next of its places from the middle out, as a
+   * robatayaki's binchotan is laid (item 211: they were stood up in rings, a campfire under the net; item 1544: in cribs, air under them); every
+   * place taken, the oldest stick that's burnt to ash is cleared to make one; null when even that leaves none */
+  const placeFor = (lying: Lay[], size: { half: number; r: number }) => {
+    let spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
+    for (let tries = 0; !spot && tries < 3; tries++) {
+      const oldest = coals.current.find((c) => c && !c.gone && !c.dying && ashedOut(c))
+      if (!oldest) break
+      oldest.dying = true
+      const at = lying.findIndex((l) => l.x === oldest.tx && l.z === oldest.tz)
+      if (at >= 0) lying.splice(at, 1)
+      spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
+    }
+    return spot
+  }
+  /** charcoal onto the fire: a load (the chef, the button), or `count` sticks (one, dragged from the crate by hand) */
   const dropCoals = (from?: { x: number; y: number; z: number }, count?: number, force = 0) => {
     // (only as many as the bed has room for: the most it holds, less those still burning; ones burnt to ash are cleared to make room)
     const aliveNow = coals.current.filter((c) => c && !c.gone && !c.dying)
@@ -1005,19 +1040,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
     let placed = 0
     for (let k = 0; k < n; k++) {
-      // (each laid in its own place in the bed, one after another, from the middle out, as a robatayaki's binchotan is laid (item 211: they
-      // were stood up in rings, a campfire under the net; item 1544: in cribs, air under them); when every place is taken, the oldest stick
-      // that's burnt to ash is cleared to make one, and when even that leaves none, the rest stay in the crate)
-      const size = crateStick()
-      let spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
-      for (let tries = 0; !spot && tries < 3; tries++) {
-        const oldest = coals.current.find((c) => c && !c.gone && !c.dying && ashedOut(c))
-        if (!oldest) break
-        oldest.dying = true
-        const at = lying.findIndex((l) => l.x === oldest.tx && l.z === oldest.tz)
-        if (at >= 0) lying.splice(at, 1)
-        spot = bedStick(lying, Math.random, PIT_LIFT, BED_TURN, size)
-      }
+      // (each laid in its own place in the bed, one after another (placeFor); with none left, the rest stay in the crate)
+      const size = crateStick(), spot = placeFor(lying, size)
       if (!spot) break
       const { x: tx, z: tz, yaw, rest } = spot
       // (laid straight into its place in the bed; laid in under some, they're lifted onto it)
@@ -1050,6 +1074,83 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (!active || !bar) return
     COAL_BRIDGE.place = () => (fire && fire.current >= 1 - 1e-6 ? 0 : dropCoals(undefined, Math.min(SUPPLIES.coal(), coalPortion())))
     return () => { COAL_BRIDGE.place = null }
+  })
+  /** (item 1832) how high his fire's to be kept just now (runChef's: game/fireTend's fireLow) */
+  const coalMark = useRef(FIRE_LOW)
+  /** (item 1832) whoever's putting charcoal on told how many more sticks it wants to be up to that, and whether it's pressing (the kitchen busy, or
+   * the fire low): they're quicker about it */
+  const tellCoal = () => {
+    const at = fire?.current ?? 1
+    COAL_ROUND.short = Math.max(0, Math.ceil((coalMark.current - at) / coalCharge(1).boost - 1e-6))
+    COAL_ROUND.busy = coalMark.current > FIRE_LOW || at < FIRE_LOW
+  }
+  /** (item 1832) places in the bed kept for a portion of the crate's sticks (or for `n`), to be brought to it with the irons one at a time: each made
+   * as it stands in the crate now (the fire's layer draws it there: the crate leaves it out), the last of the crate's first */
+  const keepCoals = (n = coalPortion()): Coal[] => {
+    const stickAt = CRATE.stickAt, list: Coal[] = []
+    if (!stickAt || CRATE.apart.left > 0) return list
+    const alive = coals.current.filter((c) => c && !c.gone && !c.dying)
+    const most = Math.min(n, CRATE.left, COAL_MAX - alive.length + alive.filter(ashedOut).length)
+    for (const c of alive.filter(ashedOut).slice(0, Math.max(0, alive.length + most - COAL_MAX))) c.dying = true
+    let lying: Lay[] = []
+    for (const c of coals.current) if (c && !c.gone && !c.dying) lying.push(layOf(c))
+    coalDraw.group.updateWorldMatrix(true, false)
+    const from = coalDraw.group.matrixWorld.clone().invert(), m = new THREE.Matrix4()
+    for (let k = 0; k < most; k++) {
+      const stick = stickAt(CRATE.left - 1 - k, m), size = crateStick(), spot = stick && placeFor(lying, size)
+      if (!spot) break
+      lying.push({ x: spot.x, z: spot.z, yaw: spot.yaw, y: spot.rest.y, slope: spot.rest.slope, half: size.half, r: size.r, slot: spot.slot })
+      if (spot.lifts) lying = settleBed(lying, PIT_LIFT)
+      const g = new THREE.Object3D(), its = { ...stickSize(size), shape: stick.shape }
+      m.premultiply(from).decompose(g.position, g.quaternion, g.scale)
+      // (its size in the crate, against its size in the bed: the crate's drawn bigger)
+      const wide = (stick.r * g.scale.x) / MODEL_R / its.wide, long = (stick.len * g.scale.y) / MODEL_LEN / its.long, rim = stick.rim * g.scale.y
+      g.scale.set(wide, long, wide)
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion), own = new THREE.Quaternion().setFromUnitVectors(UP_AXIS, up).invert().multiply(g.quaternion)
+      list.push({ g, mat: coalLook(), x: g.position.x, y: g.position.y, z: g.position.z, vx: 0, vz: 0, vy: 0, rx: 0, rz: 0, ry: 0, sx: 0, sz: 0,
+        settled: false, top: spot.rest.y, delay: 0, heat: 0, bounced: false, age: 0, gone: false, dying: false, dyT: 0,
+        tx: spot.x, tz: spot.z, yaw: spot.yaw, slope: spot.rest.slope, lx: spot.x, lz: spot.z, ly: spot.rest.y, qEnd: new THREE.Quaternion(), ...its, slot: spot.slot,
+        tongs: true, roll: 2 * Math.atan2(own.y, own.w), rim })
+    }
+    coals.current.push(...list)
+    CRATE.apart.left = list.length
+    CRATE.apart.from = CRATE.left - list.length
+    if (list.length) restack()
+    return list
+  }
+  /** (item 1832) one let go of by the irons, over its place in the bed or short of it: there in `s` seconds, as it was held; the fire told of it */
+  const layCoal = (c: Coal, s: number) => {
+    if (!c.tongs || !coals.current.includes(c)) return
+    c.tongs = false; c.lifted = false
+    c.x = c.g.position.x; c.y = c.g.position.y; c.z = c.g.position.z
+    c.laid = { t: 0, s: Math.max(0.01, s), x: c.x, y: c.y, z: c.z, q: c.g.quaternion.clone() }
+    restack()
+    onAddCharcoal?.(1, false, true)
+    tellCoal()
+  }
+  /** (item 1832) those not brought after all: back in the crate, their places given up (one in the irons too) */
+  const leaveCoals = (list: Coal[]) => {
+    let left = false
+    for (const c of list) {
+      if (!c.tongs) continue
+      if (c.lifted) backToCrate()
+      c.tongs = false; c.gone = true; c.g.visible = false
+      left = true
+    }
+    CRATE.apart.left = 0
+    if (left) restack()
+  }
+  useEffect(() => {
+    const S = COAL_STICKS
+    S.frame = coalDraw.group
+    S.keep = keepCoals
+    S.gripped = (c) => { (c as Coal).lifted = true; CRATE.apart.left = Math.max(0, CRATE.apart.left - 1); liftFromCrate(); coalClink(0.12) }
+    S.moved = (c) => { if (coals.current.includes(c as Coal)) coalDraw.moved(c as Coal) }
+    S.drop = (c, s) => layCoal(c as Coal, s)
+    S.leave = (list) => leaveCoals(list as Coal[])
+    S.spark = (x, y, z) => { burst(x, y, z); jolt(x, z, 0.3); coalClink(0.3) }
+    S.stands = (slot) => pieces.current.some((p) => p.ringSlot === slot)
+    return () => { S.frame = S.keep = S.gripped = S.moved = S.drop = S.leave = S.spark = S.stands = null }
   })
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dropCoals: dropCoals, __fire: fire, __coals: coals, __pieces: pieces })
   const [shards, setShards] = useState<{ id: number; x: number; y: number; z: number; s: number; r: number; t: number }[]>([])
@@ -2179,10 +2280,21 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     C.from.copy(p.node.position); C.fromQ.copy(p.node.quaternion)
     footOf(p, C.foot)
   }
+  /** (item 1832) the charcoal asked for of whoever can go to the irons for it with nobody keeping the fire: the owner himself (GuestBar3D's
+   * bossCoal), or the third cook in before the doors open; they set off once they're free to. False when neither could just now */
+  const askOwnerCoal = () => {
+    if (!seenLately(COAL_ROUND.ableAt, 3000)) { COAL_ROUND.ask = 0; return false }
+    if (!COAL_ROUND.ask) COAL_ROUND.ask = performance.now()
+    return true
+  }
   /** a handful of charcoal on his fire out of the crate, as the open kitchen's owner throws one on himself (runChef's drop-coal); whether it went on */
   const selfCoal = () => {
     const G = selfGrill.current, now = performance.now()
-    if (!fire || now - G.coalAt < 8000 || !roomForCoal()) return false
+    if (!fire || now - G.coalAt < 8000 || !roomForCoal() || SUPPLIES.coal() + CRATE.left < 1) return false
+    // (item 1832: with the irons, a stick at a time: on its way in, or he's off to it (up to a fire that'll cook, no higher))
+    coalMark.current = FIRE_LOW
+    tellCoal()
+    if (COAL_ROUND.by !== null || askOwnerCoal()) return true
     G.coalAt = now
     takeFromCrate()
     const placed = dropCoals(undefined, Math.min(CRATE.left, coalPortion()))
@@ -2196,6 +2308,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (the shop open meanwhile: whatever's left of it is the kitchen's now)
     if (space === 'open' || ai) { if (S.on) endSelfGrill(); return }
     const mins = minutesNow()
+    // (item 1832: off at the crate for the charcoal it wants: it waits for him, the time not counted)
+    if (S.on && OWNER_OUT.by === 'coal') { G.began = mins; return }
     if (!S.on) {
       G.plan = grillPlanAt(G.plan, mins, Math.random(), Math.random())
       if (!grillDue(G.plan, mins)) return
@@ -2366,15 +2480,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // the hearth do the sticks go in or the water on; with no one, it's done at once, as it always was)
     const tend = space === 'open' && FIRE_TEND.tender
     if (FIRE_TEND.done === 'coal') {
-      // (his handful out of the crate at his right hand: paid for as it was filled from the sack, not again now)
+      // (his portion's on: a stick at a time out of the crate at his right hand, with the irons (item 1832: layCoal, each paid for as the crate was
+      // filled from the sack))
       FIRE_TEND.done = null; FIRE_TEND.want = null
-      const left = CRATE.left
-      if (fire && left >= 1 && roomForCoal()) {
-        // (tipped in from his hands, over the hearth's near side in front of his bay)
-        const tip = SOUS_AT.clone().addScaledVector(ALONG, -0.55)
-        const placed = dropCoals({ x: tip.x, y: 0.45, z: tip.z }, Math.min(left, coalPortion()))
-        if (placed) { CRATE.left = Math.max(0, CRATE.left - placed); if (onAddCharcoal?.(placed, false, true) !== false) say(L().addCharcoal) }
-      }
+      say(L().addCharcoal)
       return
     }
     if (FIRE_TEND.done === 'tidy') {
@@ -2405,8 +2514,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (the skewers ordered and not yet off it: on it, on the board, or still to be fetched (a piece's customer is only put to it as it's
     // served: counting by that, the kitchen was never busy))
     const load = space === 'open' ? pieces.current.filter((p) => present(p) && !p.loose && !p.eaten && p.trash < 0 && !p.collected).length : 0
+    // (item 1832: with someone hired to keep it they come, whatever they're at first, and whoever's at it already is let get on with it)
+    coalMark.current = fireLow(load)
+    tellCoal()
+    const coalFor = FIRE_TEND.want === 'coal' ? nowS - coalAsked.current : 0
     const call = fire ? fireCall({ fire: fire.current, tender: tend, want: FIRE_TEND.want === 'tidy' ? null : FIRE_TEND.want, hotFor: hotSince.current === null ? 0 : nowS - hotSince.current,
-      askedFor: FIRE_TEND.want === 'coal' ? nowS - coalAsked.current : 0, low: fireLow(load) }) : 'none'
+      askedFor: coalFor, low: coalMark.current, coming: COAL_ROUND.by !== null || (tend && coalAwaited(fire.current, coalFor)) }) : 'none'
+    // (item 1832: looked at: at the doors' opening the plater waits for it before he begins on the rest)
+    FIRE_TEND.at = performance.now()
+    if (call !== 'drop-coal' && COAL_ROUND.by === null && space === 'open') COAL_ROUND.ask = 0
     if (call === 'ask-water') {
       hotSince.current = null
       FIRE_TEND.want = 'water'
@@ -2425,11 +2541,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         FIRE_TEND.want = 'coal'
         coalAsked.current = nowS
       } else {
-        // (no one to send, or the one sent off on something long (the rice, the plates) with the fire nearly out: the owner tosses a handful
-        // in himself from where he stands at it (item 203: they flew in from the crate by themselves); away from it, it waits for him)
+        // (no one to send: the owner goes round to the crate himself (item 1832, GuestBar3D's bossCoal), as soon as he can leave his fire)
+        if (askOwnerCoal()) return
+        // (nobody drawn who could walk there: he tosses a handful in from where he stands at it (item 203: they flew in from the crate by
+        // themselves); away from it, it waits for him)
         const ownerThere = space !== 'open' || seenLately(OWNER_GRILL.seenAt)
         if (!ownerThere) return
-        if (FIRE_TEND.want === 'coal') FIRE_TEND.want = null
         // (out of the crate, as it's thrown from it (item 199: thrown from the crate, the sticks came off the sack's count and the crate never
         // emptied): the crate filled from the sack first if it's empty, paid for then, not again now)
         takeFromCrate()
@@ -2623,7 +2740,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       .sort((a, b) => a.stagedAt - b.stagedAt)[0] : undefined
     // (item 1383: nothing more put on while his fire's held for his round out to the stone lantern: let clear for him to go, and with him
     // out there (guestbar/lanternRound.tsx): what's on the board waits till he's back)
-    if (next && !busy() && !STONE_CANDLE.holdFire && putOnFire(next)) {
+    // (item 1832: nor while he's off at the charcoal, or waiting for his fire to be clear to go to it)
+    if (next && !busy() && !STONE_CANDLE.holdFire && !COAL_ROUND.hold && putOnFire(next)) {
       // (in his hands from the board to its place in the fire)
       if (handLive) carry(next, 'toFire')
       say(L().onFire(nameOfP(next)))
@@ -3927,9 +4045,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           window.addEventListener('pointerup', dropScrap, { once: true })
           return
         }
-        // a stick of binchotan from the crate, or the fan
+        // a stick of binchotan from the crate, or the fan (item 1832: not one of those the irons are bringing: with none but those left in it, none's to be had)
         const dec = pickDecor()
-        if (dec) {
+        if (dec && (dec !== 'charcoal' || CRATE.left > CRATE.apart.left)) {
           held.current = { kind: dec, at: new THREE.Vector3(), wave: -1 }
           // (a stick out of the crate: gone from it as it's taken up (item 109))
           if (dec === 'charcoal') liftFromCrate()
@@ -4465,7 +4583,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       let keep = fire ? glowingFor(fire.current) : COAL_MAX
       for (let i = coals.current.length - 1; i >= 0; i--) {
         const c = coals.current[i]
-        if (!c || c.gone || c.dying) continue
+        if (!c || c.gone || c.dying || c.tongs) continue
         c.held = keep > 0
         if (keep > 0) keep--
       }
@@ -4476,6 +4594,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (!c || !c.g) continue
       // (the glow: black at first, then a deep red creeping in, orange, and the face going grey under it as it kindles)
       if (c.gone) continue
+      // (item 1832: not on the fire yet: stood in the crate, or in the irons, which have it where they are (guestbar/coalAct))
+      if (c.tongs) continue
       if (c.bounced) {
         // (held by the fire's level: burning on short of its ash, or kindled back to it (fanned up, the level up again); else burning down)
         const d = delta * GAME_SPEED.value
@@ -4532,6 +4652,16 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         c.g.visible = c.delay <= 0
         if (c.delay > 0) continue
       }
+      // (item 1832: let go of by the irons: on along the bed to its place, slower as it goes, down onto it and turned the way it lies; by the game's
+      // clock, as the hand that let it go is)
+      if (c.laid) {
+        const l = c.laid, u = Math.min(1, (l.t += cdt * GAME_SPEED.value) / l.s), k = u * (2 - u)
+        c.x = l.x + (c.tx - l.x) * k; c.z = l.z + (c.tz - l.z) * k; c.y = l.y + (c.top - l.y) * u * u
+        c.g.position.set(c.x, c.y, c.z)
+        c.g.quaternion.slerpQuaternions(l.q, c.qEnd, k)
+        if (u >= 1) { c.laid = undefined; c.bounced = c.settled = true; burst(c.x, c.y, c.z); coalClink(0.25) }
+        continue
+      }
       c.vy -= 9.8 * cdt
       c.x += c.vx * cdt
       c.z += c.vz * cdt
@@ -4546,13 +4676,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const f = c.force ?? 0
         if (c.vy < -0.4) coalClink(Math.min(1, (-c.vy / 4) * (c.bounced ? 0.5 : 1)))
         // (landing hard, it jolts the sticks lying by it: each hops a little, more the nearer and the harder)
-        if (!c.bounced && f > 0.15) {
-          for (const o of coals.current) {
-            if (!o || o === c || !o.settled || o.gone) continue
-            const d = Math.hypot(o.x - c.x, o.z - c.z)
-            if (d < 0.25) o.hopV = (o.hopV ?? 0) + f * 1.4 * (1 - d / 0.25)
-          }
-        }
+        if (!c.bounced && f > 0.15) jolt(c.x, c.z, f, c)
         c.bounced = true
         if (c.vy < -0.9) { c.vy = -c.vy * (0.3 + 0.3 * f); c.vx *= 0.35 + 0.3 * f; c.vz *= 0.35 + 0.3 * f }
         else { c.vy = 0; c.x = c.lx; c.z = c.lz; c.vx = 0; c.vz = 0; c.settled = true }

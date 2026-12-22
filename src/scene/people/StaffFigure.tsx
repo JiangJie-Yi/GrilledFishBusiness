@@ -306,7 +306,7 @@ function limitHand(hand: THREE.Object3D, was: THREE.Vector3, ready: boolean, dt:
   was.copy(hand.position)
 }
 /** where a lean to their work bends them, a share of their height up from their feet (a counter's top on them) (item 387) */
-const LEAN_WAIST = 0.55
+export const LEAN_WAIST = 0.55
 /** (a scratch vector: the figure's scale, for its emotes' height in its own frame, item 381) */
 const EMOTE_SCALE = new THREE.Vector3()
 /** the hands shaping a rice ball at the rice-ball counter: out over its board (GuestBar3D holds the ball between them, from the same reach) */
