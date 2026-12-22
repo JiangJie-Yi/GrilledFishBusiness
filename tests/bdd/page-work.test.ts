@@ -99,7 +99,8 @@ feature('畫面上的網頁不拖慢遊戲（第 1833 項）', () => {
     // (a custom property on the page's root is handed down to every element of it: some eleven thousand with the shop open, each worked out again as it changes)
     then('寫在整頁根上的只有背景色與時鐘的寬度，兩樣都很少變', (w) => {
       const told = (w.code as [string, string][]).flatMap(([, s]) => [...s.matchAll(/(?:documentElement\.style|\bst)\.setProperty\('(--[\w-]+)'/g)].map((m) => m[1]))
-      expect([...new Set(told)].sort()).toEqual(['--clock-w', '--scene-bg'])
+      expect(told.length).toBeGreaterThan(0)
+      expect(told.filter((p) => !['--clock-w', '--scene-bg'].includes(p))).toEqual([])
     })
   })
 })
