@@ -189,10 +189,37 @@ function material(like: THREE.Material, slots: Slot[]): Pool {
   o.map = WHITE_MAP
   o.name = 'PicturePool'
   const p = emptyPool(o, slots)
+  // (only how a dot's coloured is its own, its points where its shape has them: scene/render/behindRoom may ask whether it's behind the rest)
+  o.userData.fixedPoints = true
   o.onBeforeCompile = program(p, lit, finish) as unknown as THREE.Material['onBeforeCompile']
   const key = `jgs-pool-${finish ? 'standard' : lit ? 'toon' : 'basic'}`
   o.customProgramCacheKey = () => key
   return p
+}
+
+/** a pool's shape alone, cut out by its pictures where the pool itself is, and nothing else worked out: for the depths of the room
+ * (scene/render/behindRoom). A material for each pool, made as it's first asked for; its program one of the plain pools', made as the page loads */
+const BARES = new WeakMap<Pool, THREE.Material>()
+const bareMaterial = (p: Pool): THREE.Material => {
+  const o = new THREE.MeshBasicMaterial({ name: 'PicturePoolBare', map: WHITE_MAP, alphaTest: NO_CUT, colorWrite: false })
+  o.onBeforeCompile = program(p, false, false) as unknown as THREE.Material['onBeforeCompile']
+  o.customProgramCacheKey = () => 'jgs-pool-basic'
+  return o
+}
+export function bareOf(mesh: THREE.Object3D): THREE.Material | null {
+  const p = POOLS.get(mesh)
+  if (!p) return null
+  let b = BARES.get(p)
+  if (!b) BARES.set(p, (b = bareMaterial(p)))
+  return b
+}
+/** a mesh in one, for its program to be made with the rest */
+export const bareTemplate = () => new THREE.Mesh(shapeOf(false), bareMaterial(emptyPool(null as never, [])))
+/** a shape with all a pool's has, of one point */
+function shapeOf(colours: boolean) {
+  const g = new THREE.BufferGeometry()
+  for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['jgsPic', 1], ...(colours ? [['color', 3]] : [])] as [string, number][]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * n), n))
+  return g
 }
 
 /** what decides a program of the pools' made as the page loaded (poolTemplates); one that wasn't is never made later, the shop open */
@@ -210,9 +237,7 @@ export function poolTemplates(scene: THREE.Object3D): THREE.Mesh[] {
     const kind = poolKind(m)
     if (kind === null || READY.has(programOf(kind))) return
     READY.add(programOf(kind))
-    const g = new THREE.BufferGeometry()
-    for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['jgsPic', 1], ...((m as Any).vertexColors ? [['color', 3]] : [])] as [string, number][]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * n), n))
-    made.push(new THREE.Mesh(g, material(m, []).mat))
+    made.push(new THREE.Mesh(shapeOf((m as Any).vertexColors), material(m, []).mat))
   })
   return made
 }
@@ -241,7 +266,10 @@ export function poolMesh(geo: THREE.BufferGeometry, looks: THREE.Material[][]): 
 }
 /** a pool's mesh done with (the room's merge undone) */
 export function dropPool(mesh: THREE.Object3D) {
-  POOLS.get(mesh)?.mat.dispose()
+  const p = POOLS.get(mesh)
+  if (!p) return
+  p.mat.dispose()
+  BARES.get(p)?.dispose()
   POOLS.delete(mesh)
 }
 /** whether a piece's material is no longer what the pool draws it as (its place's number `i`): made see-through, another finish; or, one of a

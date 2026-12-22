@@ -6,6 +6,7 @@ import { paceFirstDraws } from './firstDraws'
 import { paintNow } from './paintAhead'
 import { capTexture } from './textureCap'
 import { poolTemplates } from './picturePool'
+import { behindRoomTemplates } from './behindRoom'
 import { QUALITY } from './quality'
 import type * as THREE from 'three'
 import { hookRender } from '@/scene/kit/sceneHook'
@@ -143,7 +144,8 @@ export const Prewarm = memo(function Prewarm() {
       started = true
       // (item 1833: one more template for each kind of the pools the room's merge will draw its pieces from (scene/render/picturePool): their
       // programs made here with the rest, never with the shop open)
-      const once = poolTemplates(scene)
+      // (and the plain shapes by which what's behind the room is asked about (scene/render/behindRoom))
+      const once = [...poolTemplates(scene), ...behindRoomTemplates()]
       for (const o of once) later.add(o)
       window.clearInterval(tick)
       const t0 = performance.now()

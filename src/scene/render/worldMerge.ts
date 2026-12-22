@@ -354,8 +354,16 @@ function growTo(s: WorldSpan) {
   const runs = CELLS.get(s.mesh)
   if (runs && s.cell !== undefined && s.cell >= 0) growCell(runs, s.cell, S)
 }
+/** (item 1833) for scene/render/behindRoom, which leaves out of the picture what's behind the room, and empties this as it reads it: the
+ * pieces taken out of the merge since, each two entries, the mesh it was in and its stretch of the room there (`many`: more than are kept
+ * here); whether one was put back */
+export const ROOM_TURNS: { taken: (THREE.Mesh | number)[]; many: boolean; filled: boolean } = keep(import.meta.hot, 'ROOM_TURNS', { taken: [], many: false, filled: false })
+const TAKEN_MAX = 128
 /** its stretch of the room's mesh drawn in to one point, its first (covering nothing, casting nothing), or put back */
 function collapse(s: WorldSpan, on: boolean) {
+  if (!on) ROOM_TURNS.filled = true
+  else if (ROOM_TURNS.taken.length < TAKEN_MAX) ROOM_TURNS.taken.push(s.mesh, s.cell ?? -1)
+  else ROOM_TURNS.many = true
   if (s.slot) s.slot.drawn += on ? -1 : 1
   const pos = s.mesh.geometry.attributes.position as THREE.BufferAttribute
   const arr = pos.array as Float32Array | null
