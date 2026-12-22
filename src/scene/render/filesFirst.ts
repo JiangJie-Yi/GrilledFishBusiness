@@ -1,5 +1,3 @@
-import { PHONE_HEIGHT, PHONE_UA, PHONE_WIDTH } from '../../game/system/device.ts'
-
 /**
  * The shop's models asked for as the page opens (item 1833, the owner's 「希望在各個平台的 PC 或筆電上都可以跑得很流暢」), by a few lines the build writes
  * into the page itself (vite.config's modelsFirst). Each was asked for only as the module that draws it ran (useGLTF.preload), and those run
@@ -35,11 +33,11 @@ export function modelsAhead(sources: readonly { file: string; code: string }[], 
   return [...out].filter((f) => have.has(f) && !LATER.includes(f)).sort()
 }
 
-/** the page's lines that ask for them, `at` each one's address: none on a phone, whose shop is drawn flat (game/system/device's showsFlat, asked
- * here before any of the game's code has come; scene/render/flatGate) */
-export const askFirst = (at: readonly string[]) => `(function (w, n) {
-  var u = n.userAgentData, phone = u && typeof u.mobile === 'boolean' ? u.mobile : ${PHONE_UA}.test(n.userAgent)
-  if (phone || w.innerWidth < ${PHONE_WIDTH} || w.innerHeight < ${PHONE_HEIGHT}) return
+/** the page's lines that ask for them, `at` each one's address: none on a phone, whose shop is drawn flat (`phone`: game/system/device's PHONE_UA and
+ * sizes, its showsFlat asked here before any of the game's code has come; scene/render/flatGate) */
+export const askFirst = (at: readonly string[], phone: { ua: RegExp; width: number; height: number }) => `(function (w, n) {
+  var u = n.userAgentData, phone = u && typeof u.mobile === 'boolean' ? u.mobile : ${phone.ua}.test(n.userAgent)
+  if (phone || w.innerWidth < ${phone.width} || w.innerHeight < ${phone.height}) return
   ${JSON.stringify(at)}.forEach(function (href) {
     var l = document.createElement('link')
     l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.fetchPriority = 'low'; l.href = href

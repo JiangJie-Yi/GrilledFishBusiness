@@ -6,6 +6,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, normalizePath, type Plugin } from 'vite'
+import { PHONE_HEIGHT, PHONE_UA, PHONE_WIDTH } from './src/game/system/device.ts'
 import { askFirst, modelsAhead } from './src/scene/render/filesFirst.ts'
 import { bootMarkup } from './src/ui/art/loadingLook.ts'
 
@@ -115,7 +116,7 @@ function modelsFirst(): Plugin {
       base = config.base
       hash = JSON.parse(String(config.define?.__ASSET_HASH__ ?? '{}'))
     },
-    transformIndexHtml: { order: 'pre', handler: (html) => html.replace('<!-- models first -->', () => `<script>\n${askFirst(at())}\n</script>`) },
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replace('<!-- models first -->', () => `<script>\n${askFirst(at(), { ua: PHONE_UA, width: PHONE_WIDTH, height: PHONE_HEIGHT })}\n</script>`) },
   }
 }
 

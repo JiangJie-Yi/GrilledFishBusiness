@@ -3,9 +3,10 @@ import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { phoneDevice, showsFlat } from '@/game/system/device'
+import { PHONE_HEIGHT, PHONE_UA, PHONE_WIDTH, phoneDevice, showsFlat } from '@/game/system/device'
 import { askFirst, modelsAhead } from '@/scene/render/filesFirst'
 
+const PHONE = { ua: PHONE_UA, width: PHONE_WIDTH, height: PHONE_HEIGHT }
 /** a page the lines are run in: what it asks for, by the links it's given */
 const open = (lines: string, page: { width: number; height: number; ua: string; hint?: boolean }) => {
   const links: Record<string, string>[] = []
@@ -48,7 +49,7 @@ feature('店裡的模型一開頁就開始下載，不等程式跑到那裡才�
   })
 
   scenario('用電腦、平板開頁', ({ given, when, then, and }) => {
-    given('打包時寫進頁面的那幾行', (w) => { w.at = ['/GrilledFishBusiness/models/hearth.glb?h=0123456789', '/GrilledFishBusiness/models/crewChef.glb?h=abcdef0123']; w.lines = askFirst(w.at) })
+    given('打包時寫進頁面的那幾行', (w) => { w.at = ['/GrilledFishBusiness/models/hearth.glb?h=0123456789', '/GrilledFishBusiness/models/crewChef.glb?h=abcdef0123']; w.lines = askFirst(w.at, PHONE) })
     when('打開', (w) => { w.links = open(w.lines, LAPTOP) })
     then('兩個模型都先要了，地址和之後載入器要的一模一樣', (w) => { expect(w.links.map((l: Record<string, string>) => l.href)).toEqual(w.at) })
     and('排在頁面自己的程式後面，而且載入器接得到（同樣的要法）', (w) => { for (const l of w.links) expect(l).toMatchObject({ rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low' }) })
@@ -56,7 +57,7 @@ feature('店裡的模型一開頁就開始下載，不等程式跑到那裡才�
   })
 
   scenario('用手機開頁：畫的是平面的店，一個模型都不下載', ({ given, then, and }) => {
-    given('打包時寫進頁面的那幾行', (w) => { w.lines = askFirst(['/a.glb']) })
+    given('打包時寫進頁面的那幾行', (w) => { w.lines = askFirst(['/a.glb'], PHONE) })
     then('直拿、橫拿都不要', (w) => { expect(open(w.lines, { width: 390, height: 844, ua: IPHONE })).toHaveLength(0); expect(open(w.lines, { width: 915, height: 412, ua: PIXEL, hint: true })).toHaveLength(0) })
     and('什麼機器、什麼大小，都和遊戲自己的判斷一致', (w) => {
       for (const ua of [LAPTOP.ua, IPHONE, PIXEL, TABLET]) for (const hint of [undefined, true, false]) for (const width of [390, 599, 600, 1024, 1920]) for (const height of [360, 499, 500, 900]) {

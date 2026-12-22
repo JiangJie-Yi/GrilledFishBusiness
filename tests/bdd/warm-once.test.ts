@@ -138,9 +138,9 @@ feature('店一進齊，全部的著色程式一起請編，不等店先畫過�
       for (let i = 0; i < 60 && !(w.warm && laterPending() === 0); i++) await turn()
       w.close = async () => { root.render(null); await new Promise((r) => setTimeout(r, 30)) }
     }
-    given('程式碼載入時就交出一件樣品，那時還沒有立體的店', async (w) => { await shop(w); vi.stubGlobal('location', { search: '' }); vi.stubGlobal('cancelAnimationFrame', () => {}); Object.assign(window, { setInterval, clearInterval, requestIdleCallback: () => 0 }) })
-    when('店開了，也暖好了', open)
-    then('樣品的程式編好了', (w) => { expect(w.warm).toBe(true); expect(w.has(w.sample)).toBe(true) })
+    given('程式碼載入時就交出一件樣品，那時還沒有立體的店', async (w) => { await shop(w); vi.stubGlobal('location', { search: '' }); vi.stubGlobal('cancelAnimationFrame', () => {}); Object.assign(window, { setInterval, clearInterval, setTimeout, clearTimeout, requestIdleCallback: () => 0, cancelIdleCallback: () => {} }) })
+    when('店開了，也暖好了', async (w) => { w.wrong = vi.spyOn(console, 'error'); await open(w) })
+    then('樣品的程式編好了', (w) => { expect(w.wrong.mock.calls).toEqual([]); expect(w.warm).toBe(true); expect(w.has(w.sample)).toBe(true) })
     when('收掉，再做一間，在新的顯示卡環境裡', async (w) => { await w.close(); w.first = w.gl; await open(w) })
     then('重新暖過一次，樣品也在新的環境裡編好了', (w) => { expect(w.gl).not.toBe(w.first); expect(w.warm).toBe(true); expect(w.has(w.sample)).toBe(true) })
     when('又收掉', async (w) => { await w.close(); const { whenWarm } = await import('@/scene/render/Prewarm'); w.told = 0; whenWarm(() => { w.told++ }) })

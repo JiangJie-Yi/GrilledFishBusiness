@@ -32,16 +32,22 @@ feature('店全部就緒，載入畫面就掀開，不多等（第 1833 項，�
     w.next = []; w.idle = []; w.in = []
     vi.stubGlobal('requestAnimationFrame', (f: () => void) => w.next.push(f))
     vi.stubGlobal('cancelAnimationFrame', () => {})
+    // (a frame waited for 0.1 s at the most, a page in the background drawing none: here only the frames given, or a busy machine would be first)
+    const later = setTimeout
+    vi.stubGlobal('setTimeout', (f: () => void, ms?: number) => (ms === 100 ? 0 : later(f, ms)))
     vi.stubGlobal('window', { requestIdleCallback: (f: () => void) => { w.idle.push(f) } })
     w.later = await import('@/scene/render/Later')
     const Part = ({ name }: { name: string }) => { useEffect(() => { w.in.push(name) }, [name]); return null }
-    w.stage = (stage: 2 | 3, name: string) => createElement(w.later.Later, { stage, key: name }, createElement(Part, { name }))
+    w.part = (name: string) => createElement(Part, { name, key: name })
+    w.stage = (stage: 2 | 3, name: string) => createElement(w.later.Later, { stage, key: name }, w.part(name))
     const gl = { render: () => {}, setPixelRatio: () => {}, setSize: () => {}, shadowMap: {}, xr: { addEventListener: () => {}, removeEventListener: () => {} }, domElement: {} }
     w.root = createRoot({ width: 4, height: 4, style: {} } as unknown as HTMLCanvasElement)
     await w.root.configure({ gl: () => gl as unknown as THREE.WebGLRenderer, frameloop: 'never', size: { width: 4, height: 4, top: 0, left: 0 } })
     w.settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)) }
     w.show = async (...parts: unknown[]) => { w.root.render(parts); await w.settle() }
     w.frame = async () => { for (const f of w.next.splice(0)) f(); await w.settle() }
+    /** (React shows what it's put away again a little later: 0.3 s after it last did) */
+    w.shown = async () => { await w.settle(); await new Promise((r) => setTimeout(r, 400)); await w.frame() }
   }
 
   scenario('店分批進來，瀏覽器一直忙著送圖、沒有空檔', ({ given, when, then, and }) => {
@@ -92,13 +98,17 @@ feature('店全部就緒，載入畫面就掀開，不多等（第 1833 項，�
     given('冰箱那批進來了，客人那批還沒', async (w) => {
       await stages(w)
       const Slow = ({ file }: { file: Promise<void> | null }) => { if (file) use(file); return null }
-      w.shop = (file: Promise<void> | null) => w.show(createElement(Suspense, { key: '店', fallback: null }, w.stage(2, '冰箱'), w.stage(3, '客人'), createElement(Slow, { key: '晚到的', file })))
+      const coats = new Promise<void>((done) => { w.guests = done })
+      const last = createElement(w.later.Later, { stage: 3, key: '客人' }, createElement(Slow, { file: coats }), w.part('客人'))
+      w.shop = (file: Promise<void> | null) => w.show(createElement(Suspense, { key: '店', fallback: null }, w.stage(2, '冰箱'), last, createElement(Slow, { key: '晚到的', file })))
       await w.shop(null); await w.frame(); expect(w.in).toEqual(['冰箱'])
     })
     when('有個檔案要等，整間店先藏起來', async (w) => { await w.shop(new Promise<void>((done) => { w.come = done })) })
     then('藏著的店不會被當成到齊', (w) => { expect(w.later.shopIn()).toBe(false) })
-    when('檔案到了，店又出現，再過兩格', async (w) => { w.come(); await w.settle(); await new Promise((r) => setTimeout(r, 400)); await w.frame(); await w.frame() })
-    then('冰箱不用再等一次，客人進來就到齊', (w) => { expect(w.in).toEqual(['冰箱', '客人']); expect(w.later.laterPending()).toBe(0); expect(w.later.shopIn()).toBe(true) })
+    when('檔案到了，店又出現', async (w) => { w.come(); await w.shown() })
+    then('冰箱不用再等一次，只等客人', (w) => { expect(w.in).toEqual(['冰箱']); expect(w.later.laterPending()).toBe(1); expect(w.later.shopIn()).toBe(false) })
+    when('客人的外套也到了', async (w) => { w.guests(); await w.shown() })
+    then('到齊了', (w) => { expect(w.in).toEqual(['冰箱', '客人']); expect(w.later.laterPending()).toBe(0); expect(w.later.shopIn()).toBe(true) })
   })
 
   scenario('查問題用的網址 ?stage=2：最後一批有兩組', ({ given, when, then }) => {
@@ -110,7 +120,7 @@ feature('店全部就緒，載入畫面就掀開，不多等（第 1833 項，�
     })
     when('過一格，冰箱進來了', (w) => w.frame())
     then('還有一組沒進來，不算到齊', (w) => { expect(w.in).toEqual(['冰箱']); expect(w.later.shopIn()).toBe(false) })
-    when('木桶也到了', async (w) => { w.come(); await w.settle(); await new Promise((r) => setTimeout(r, 400)); await w.settle() })
+    when('木桶也到了', async (w) => { w.come(); await w.shown() })
     then('到齊；客人那批照網址說的不進來', (w) => { expect(w.in).toEqual(['冰箱']); expect(w.later.shopIn()).toBe(true) })
   })
 
