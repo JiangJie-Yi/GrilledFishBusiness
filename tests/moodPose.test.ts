@@ -1,5 +1,6 @@
 // What's acted out, as far as there's room for it (scene/people/moodPose's act, item 1827): a face kept off what's held up before it, a head off
 // the one sat right beside, hands with something in them left where they are, and the same act whole again with all the room there is
+import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ACT_MOODS, MOOD_ACTS, STAGE, type ActMood } from '@/data/moodActs'
@@ -287,13 +288,41 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
     const [x, y] = [c.begun[1][0], c.begun[2][0]]
     expect(Math.min(x, y)).toBeGreaterThan(STAGE.gap - 0.1); expect(Math.abs(x - y)).toBeGreaterThan(STAGE.gap - 0.1)
   })
+  it('a fourth walking out only just after the third: his turn as the first of them\'s done, not his face alone', () => {
+    const c = play(5480, 14, [0, 1, 2, 2.5].map((s, i) => ({ a: newActor(i * 2.3 + 1), say: leaves(s) })))
+    expect(c.most).toBe(STAGE.most); expect(c.begun.map((b) => b.length)).toEqual([1, 1, 1, 1]); expect(c.begun[3][0]).toBeGreaterThan(4.4)
+  })
+  const his = (seed: number, hid: boolean) => { const a = newActor(seed, 'owner'); a.hid = hid; return a }
+  it('every figure of the owner\'s in the shop is told it\'s him: the one at his fire, the one out on the floor', () => {
+    const made = [...readFileSync('src/shops/grill/staff/Boss.tsx', 'utf8').matchAll(/newActor\(([^)]*)\)/g)].map((m) => m[1])
+    expect(made.length).toBeGreaterThan(1)
+    for (const m of made) expect(m).toContain("'owner'")
+  })
   it('the owner drawn twice is one of them: the one out of sight goes along with the one that\'s seen, and never begins on its own', () => {
-    const his = (seed: number, hid: boolean) => { const a = newActor(seed); a.as = 'owner'; a.hid = hid; return a }
     // (the hidden one's asked first: a frame behind)
     const c = play(5650, 8, [{ a: his(4.2, true), say: from(0, 2, 'joy', 'event') }, { a: his(4.2, false), say: from(0, 2, 'joy', 'event') }, ...[0.6, 0.7, 0.8].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1, 'sorrow', 'event') }))])
     expect(c.begun.map((b) => b.length)).toEqual([1, 1, 1, 1, 0]); expect(Math.abs(c.begun[0][0] - c.begun[1][0])).toBeLessThan(STEP * 2.5)
     const alone = play(5700, 6, [{ a: his(4.2, true), say: from(0, 2, 'panic', 'event') }, { a: his(4.2, false), say: () => null }, ...[0.5, 0.6, 0.7].map((s, i) => ({ a: newActor(i + 1), say: from(s, 1, 'sorrow', 'event') }))])
     expect(alone.begun.map((b) => b.length)).toEqual([0, 0, 1, 1, 1])
+  })
+  it('back at his fire half way through a flurry he had out on the floor: the same one, on to its end there, nothing heard of it at his fire before', () => {
+    const fire = his(4.2, true), floor = his(4.2, false), ends: number[] = []
+    const back = 1.2, c = play(5710, 9, [
+      { a: fire, say: (t) => { fire.hid = t < back; if (t > 0.6 && t < back) expect(fire.s.at).toBe(floor.s.at); if (fire.on) ends[0] = t; return null } },
+      { a: floor, say: (t) => { floor.hid = t >= back; if (floor.on) ends[1] = t; return from(0, 1.2, 'panic', 'event')(t) } },
+    ])
+    expect(c.begun.map((b) => b.length)).toEqual([1, 1]); expect(c.most).toBe(2)
+    expect(ends[0]).toBeGreaterThan(2.5); expect(Math.abs(ends[0] - ends[1])).toBeLessThan(STEP * 2.5)
+    // (and as long to go before the next, whichever of him was seen at the last)
+    expect(fire.s.last.panic).toBe(floor.s.last.panic)
+  })
+  it('giving way as he comes back to his fire: the figure that\'s seen is let go of, not only the one left out on the floor', () => {
+    const fire = his(4.2, true), floor = his(4.2, false)
+    play(5725, 10, [
+      { a: fire, say: (t) => { fire.hid = t < 1; return from(0, 3, 'joy', 'event')(t) } }, { a: floor, say: (t) => { floor.hid = t >= 1; return from(0, 3, 'joy', 'event')(t) } },
+      ...[0.4, 0.5].map((s, i) => ({ a: newActor(i + 1), say: from(s, 3, 'sorrow' as ActMood, 'lost' as Weight) })), { a: newActor(8), say: (t: number) => { if (t > 1.7) { expect(fire.s.left).toBe(true); expect(floor.s.left).toBe(true) } return from(1.1, 0.5, 'surprise', 'sure')(t) } },
+    ])
+    expect(fire.s.left).toBe(true)
   })
   it('one in the toilet with the door shut takes nobody\'s place at the thunder', () => {
     const room = new THREE.Group(), figure = new THREE.Group(), camera = new THREE.Object3D(), unseen = newActor(1)

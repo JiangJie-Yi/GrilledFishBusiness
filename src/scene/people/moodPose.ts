@@ -45,7 +45,7 @@ export type Actor = {
   /** kept back from it just now: as many of the shop at theirs as may be (moodStage); and whether for good (`late`: had late it'd be out of place) */
   kept: boolean
   late: boolean
-  /** whose it is, among those of the shop at theirs, when they're drawn twice (null: whoever `act`'s told) */
+  /** whose it is, among those of the shop at theirs, when they're drawn more than once, one of them to be seen at a time (null: whoever `act`'s told) */
   as: string | null
   /** not to be seen just now (`sight`): in the toilet with its door shut; the owner's other figure */
   hid: boolean
@@ -68,9 +68,9 @@ export const LAG_FRIGHT = 0.12
 /** how much bigger or smaller one's are than another's */
 export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
-export function newActor(seed: number): Actor {
+export function newActor(seed: number, as: string | null = null): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, news: false, wantAt: -1e9, kept: false, late: false, as: null, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, news: false, wantAt: -1e9, kept: false, late: false, as, hid: false, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null, bare: false }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -92,6 +92,18 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
   __stage: SHOP_STAGE,
   __actors: ACTORS,
 })
+
+/** of those drawn more than once (`as`), the figure that's to be seen, as last looked */
+const SEEN_AS = new Map<string, Actor>()
+/** the one of them out of sight, `a`, at whatever the one that's seen, `o`, is at, however that came over them (what's heard where he's left standing isn't
+ * what's heard where he's seen): coming to be the one that's seen it's half way through the same cheer, with as long to go before the next */
+function goAlong(a: Actor, o: Actor) {
+  const s = a.s, q = o.s
+  s.mood = q.mood; s.at = q.at; s.hold = q.hold; s.size = q.size; s.want = q.want; s.cutAt = q.cutAt; s.news = q.news; s.left = q.left
+  Object.assign(s.last, q.last); Object.assign(s.from, q.from)
+  a.want = o.want; a.news = o.news; a.wantAt = o.wantAt; a.kept = o.kept; a.late = o.late; a.flip = o.flip; a.bare = o.bare
+  if (s.mood && a.as !== null) goesAlong(SHOP_STAGE, a.as, s)
+}
 
 /** (in development) one's gone from the shop: no more of them kept */
 export const forgetActor = (who: string | number) => { ACTORS.delete(who) }
@@ -128,6 +140,8 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   // (grumbling at the wait and then walking out over it: the same feeling, another thing of theirs)
   if (want !== a.want || (news && !a.news)) { a.want = want; a.kept = a.late = false; a.wantAt = now + a.lag * (want === 'surprise' ? Math.min(most, LAG_FRIGHT) : most) }
   a.news = !!want && news
+  const seen = a.as === null ? undefined : SEEN_AS.get(a.as)
+  if (a.as !== null && !a.hid && seen !== a) SEEN_AS.set(a.as, a)
   const f = FORCED.size ? FORCED.get(String(who)) ?? FORCED.get('*') : undefined
   let t = now
   if (f && !f.mood) { a.s.mood = null; a.s.want = null } else if (f?.mood) {
@@ -140,18 +154,19 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     a.s.cutAt = -1e9
     a.s.want = f.mood
     a.bare = false
-  } else {
+  } else if (a.hid && seen && seen !== a) goAlong(a, seen)
+  else {
     // (`heard`: they've begun on it, or needn't (stepAct's `again`): nobody's asked for a place for it again. A thing of its own is asked for as it comes,
     // though they've been at the same: one walking out half way through a grumble went at it over three at theirs)
     const had = a.s.mood, since = a.s.at, heard = a.s.want === want && (!news || a.s.news)
     let due = now >= a.wantAt || heard ? want : null
     // (no room for one more of the shop just now: it's on their face alone, till there is, if it's still on them by then. Not a fright, had late, nor what's
-    // come over several of them at once (a treat for all the staff: the rest cheering once the three had done was a second wave of it). Nor is anything
-    // begun while the shop stands still, nor by one out of sight, but the owner's other figure along with the one of him that's seen)
+    // come over several of them at once (a treat for all the staff: the rest cheering once the three had done was a second wave of it), but one walking out
+    // has their turn yet. Nor is anything begun while the shop stands still, nor by one out of sight)
     if (weight && due && !heard) {
-      if (dt <= 0) due = null
-      else if (a.hid) { if (a.as === null || !goesAlong(SHOP_STAGE, a.as, due, now)) due = null } else if ((a.late && weight !== 'sure') || !mayAct(SHOP_STAGE, a.as ?? who, due, weight, now, a.wantAt)) {
-        if (!a.kept) a.late = due === 'surprise' || together(SHOP_STAGE, due, now)
+      if (dt <= 0 || a.hid) due = null
+      else if ((a.late && weight !== 'sure') || !mayAct(SHOP_STAGE, a.as ?? who, due, weight, now, a.wantAt)) {
+        if (!a.kept) a.late = due === 'surprise' || (weight !== 'lost' && together(SHOP_STAGE, due, now))
         a.kept = true
         due = null
       } else a.kept = false

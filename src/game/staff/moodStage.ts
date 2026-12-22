@@ -56,9 +56,11 @@ export function mayAct(st: Stage, who: string | number, mood: ActMood, weight: W
   return n < STAGE.most || (weight === 'lost' && !!least(st, who, weight))
 }
 
-/** whether `who`'s only just begun on `mood` as another of the figures they're drawn as: the one of him out of sight goes along with it */
-export const goesAlong = (st: Stage, who: string | number, mood: ActMood, now: number) =>
-  st.on.some((o) => o.who === who && o.s.some((s) => s.mood === mood && now - s.at < STAGE.together))
+/** `who`'s other figure, the one out of sight, is at it too (`s`, just as the one that's seen has it): let go of along with that one, should `who` give way
+ * as it's come to be the one that's seen */
+export function goesAlong(st: Stage, who: string | number, s: ActState) {
+  for (const o of st.on) if (o.who === who && !o.s.includes(s)) o.s.push(s)
+}
 
 /** `who`'s begun on theirs (`s`, as it's just begun). More than there's room for: those at what matters less let go of theirs, the least of it first
  * (they've the end of it left, coming back from it: a second or so, up to 1.8 s for one who'd only just begun) */
