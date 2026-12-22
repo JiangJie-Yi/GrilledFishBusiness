@@ -111,7 +111,7 @@ import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speech
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
-import { FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
+import { KITCHEN_SLID, FED, SIDE_EATING, CARRIED_NODES, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -124,11 +124,13 @@ import { FoodWasteBin } from './roasting/bins'
 import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, RAW_DISH_R, TRAY_W, TRAY_D, BOX_R, BOX_SPOT, LEDGE_L, FAN_PEG, FAN_DROP, FIXED, FIXED_ON_TOP, POP_FEED, WISP_FEED, STEAM_FROM, PopWords, Wisps } from './roasting/pops'
 import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, COAL_KINDLE_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
 import { Bar } from './roasting/bar'
-import { COOK_TABLE, CHEF_AT, SOUS_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
-import { CHEF_TRIP, prepOf, inHandFrom, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
+import { BOARD_COOK_AT, COOK_TABLE, CHEF_AT, SOUS_AT, NOTCH_STEP, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
+import { CHEF_TRIP, prepOf, CHEF_CARRY, CARRY_S, CARRY_STEP, CARRY_LEAN, TONGS_GEO, TONGS_MAT, ARM_REACH, TONGS_Z, GRIP, toRingPlace, footOf, crewPlaces } from './roasting/crew'
 import { CrewWalk } from './roasting/crewWalk'
 import { CARRY_LIFT, TOP_AT } from './roasting/hearthGuard'
 import { ASH_TIDY, IRONS_S, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
+import { bringArms, heldAt, heldDir, layDown, layFrom, layHands, type HeldBox } from './roasting/inArms'
+import { laidArc } from '@/game/kitchen/armful'
 import { EditProxy } from './roasting/barTableware'
 import { NotchStep } from './roasting/notchStep'
 import { BossBedWays, BossFuton, BossSpot } from './roasting/bossBed'
@@ -340,9 +342,21 @@ function settleTurn(n: number): number {
 type RowAt = { x: number; to: number; w: number; across: number; along: number }
 const IN_ROW = new WeakMap<Piece, RowAt>()
 const ROW_Q = new THREE.Quaternion(), ROW_SLIDE = 0.6
-/** (item 1831) each raw piece's place on the chopping board (its origin from the board's own place) and its turn there, and what was on it when
- * they were worked out (Roasting's layBoard); how high the wood's top is over that (blender/cutboard.py) */
-const ON_BOARD_AT = new WeakMap<Piece, { at: THREE.Vector3; q: THREE.Quaternion }>()
+const HELD_Q = new THREE.Quaternion(), HELD_AT = new THREE.Vector3()
+/** (item 1831) what the owner's setting down and how high its origin will be as it lies there (Roasting's lieAt), worked out once as he brings
+ * it over */
+const SET_DOWN = { key: '', y: 0 }
+/** (item 1831) how what the owner takes off the fire is turned this frame, on its way flat onto the tray or its plate */
+const TURNED_Q = new THREE.Quaternion(), WAY_UP = new THREE.Vector3()
+/** whether a piece turned `q` lies flat already (its upper side up: item 1824's foods) */
+const liesFlat = (p: Piece, q: THREE.Quaternion) => (p.loose ? WAY_UP.set(0, 1, 0) : WAY_UP.set(0, 0, -1)).applyQuaternion(q).y > 0.8
+/** (item 1831) each raw piece's place on the chopping board (its origin from the board's own place) and its turn there, the room it takes (along the
+ * board, over it toward its front, its top), and what was on it when they were worked out (Roasting's layBoard); how high the wood's top is over
+ * that (blender/cutboard.py) */
+const ON_BOARD_AT = new WeakMap<Piece, { at: THREE.Vector3; q: THREE.Quaternion; along: [number, number]; over: [number, number]; top: number }>()
+/** (item 1831) rice balls the second cook's brought: raw on the board with the rest, along its back by the rice cakes, within his reach (they slid
+ * from his hands over the table to their little dish at its other end by themselves); tried out with the shop shut, on their dish */
+const BROUGHT = new WeakSet<Piece>()
 const BOARD_LAID: { sticks: Piece[]; loose: Piece[] } = { sticks: [], loose: [] }
 const BOARD_UP = 0.047
 /** (item 1824) how big a potato is as a ball in the basket: the middle of its two shorter ways across, half that (its model's own size, the
@@ -803,17 +817,58 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     /** its food's middle put `along` the board and `over` it toward the front, its underside on the wood */
     const put = (p: Piece, q: THREE.Quaternion, along: number, over: number) => {
       const at = new THREE.Vector3().addScaledVector(STACK_DIR, along - (SB[4] + SB[5]) / 2).addScaledVector(LAY_DIR, over + (SB[0] + SB[1]) / 2).setY(BOARD_UP - SB[2])
-      ON_BOARD_AT.set(p, { at, q })
+      const a = (SB[5] - SB[4]) / 2, o = (SB[1] - SB[0]) / 2
+      ON_BOARD_AT.set(p, { at, q, along: [along - a, along + a], over: [over - o, over + o], top: BOARD_UP + SB[3] - SB[2] })
     }
-    // (the rice cakes' row along its back; the skewers before it)
+    // (the rice cakes' and the rice balls' row along its back, side by side; the skewers before it)
     const back = -TRAY_D / 2 + 0.03 + (loose.length ? 0.18 : 0), deep = TRAY_D / 2 - 0.03 - back
-    loose.forEach((p, n) => put(p, lay(p, 0), ((n % LOOSE_CAP) - 3) * 0.215, -(TRAY_D / 2 - 0.12)))
+    const wide = loose.map((p) => { lay(p, 0); return SB[5] - SB[4] })
+    const apart = Math.min(0.05, (TRAY_W - 0.08 - wide.reduce((s, w) => s + w, 0)) / Math.max(1, loose.length - 1))
+    let x = -(wide.reduce((s, w) => s + w, 0) + apart * (loose.length - 1)) / 2
+    loose.forEach((p, n) => { put(p, lay(p, 0), x + wide[n] / 2, -(TRAY_D / 2 - 0.12)); x += wide[n] + apart })
     for (let c = 0; c * TRAY_ROWS < sticks.length; c++) {
       const col = sticks.slice(c * TRAY_ROWS, (c + 1) * TRAY_ROWS)
       const { lean, at } = boardColumn(col.map((p) => { lay(p, 0); return { w: SB[1] - SB[0], t: SB[3] - SB[2] } }), deep)
       col.forEach((p, i) => put(p, lay(p, lean), (c - 0.5) * TRAY_COL, back + deep / 2 + at[i]))
     }
     if (measured) { L.sticks = [...sticks]; L.loose = [...loose] }
+  }
+
+  /** (item 1831) how high a piece's origin will be, lying turned `q` at `at` on its plate, the tray or in its box: as the frame below rests it once
+   * it's down (its lowest point on the plate's face, or on what's on it there already) */
+  const lieAt = (p: Piece, at: THREE.Vector3, q: THREE.Quaternion) => {
+    const par = p.node.parent
+    const size = (p.container === 'takeout' ? TAKEOUT_FOOD : servedFit(p, (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s)) * (p.crowd ?? 1) * BAR_FOOD_SCALE
+    const n = lieOut(p, q, (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s ?? ONE, size)
+    if (!n || !par) return at.y
+    lieBox(n, 0)
+    let face: number | null = null
+    if (p.container === 'bar' && p.trayAt === undefined) {
+      const under: THREE.Object3D[] = [...PLATE_FACES]
+      for (const o of pieces.current) if (o !== p && o.container === 'bar' && o.flight >= 1 && !o.eaten && o.node && !SERVICE.carried.has(o.key)) under.push(o.node)
+      REST_RAY.ray.origin.copy(par.localToWorld(LOW_AT.copy(at).addScaledVector(LAY, -(SB[0] + SB[1]) / 2).addScaledVector(ALONG, (SB[4] + SB[5]) / 2).setY(at.y + 0.25)))
+      const hit = REST_RAY.intersectObjects(under, true).find((h) => drawnUp(h.object))
+      if (hit) face = par.worldToLocal(LOW_AT.copy(hit.point)).y
+    }
+    return (face ?? at.y - (p.container === 'takeout' ? 0.04 : 0.023)) + 0.003 - SB[2]
+  }
+  /** (item 1831) how a piece lies in the second cook's hands: along them, as it'll lie on the board (inArms); null when it's nothing drawn yet */
+  const heldBox = (p: Piece): HeldBox | null => {
+    const n = lieOut(p, flatQ(p, HELD_Q, ON_BOARD), (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s ?? ONE, BAR_FOOD_SCALE)
+    if (!n) return null
+    lieBox(n, 0)
+    return { out: [SB[0], SB[1]], up: [SB[2], SB[3]], right: [SB[4], SB[5]] }
+  }
+  /** (item 1831) the top of the highest thing on the board where what he brings, `out` deep and `right` long, will be over it (0: nothing's there) */
+  const lyingUnder = (out: number, right: number) => {
+    let top = 0
+    HELD_AT.copy(BOARD_COOK_AT).sub(trayAt())
+    const a = HELD_AT.dot(STACK_DIR), o = HELD_AT.dot(LAY_DIR) - 0.48 - out / 2
+    for (const list of [BOARD_LAID.sticks, BOARD_LAID.loose]) for (const p of list) {
+      const on = ON_BOARD_AT.get(p)
+      if (on && p.staged && !p.carried && on.along[0] < a + right / 2 + 0.03 && on.along[1] > a - right / 2 - 0.03 && on.over[0] < o + out / 2 + 0.03 && on.over[1] > o - out / 2 - 0.03) top = Math.max(top, on.top)
+    }
+    return top
   }
 
   /**
@@ -5060,14 +5115,20 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // and never show (item 124, the owner's, 2026-11-15: "I clicked the fish and it didn't come onto the board"); out on the board at once)
     const fetchLive = space === 'open' && bar && !SHOP.leaving && !SHOP.closing && seenLately(T.seenAt)
     if (T.phase === 'prepping' && T.keys.length) {
-      for (const p of pieces.current) if (p.fetching && T.keys.includes(p.key)) {
+      const here = pieces.current.filter((p) => p.fetching && T.keys.includes(p.key))
+      for (const p of here) {
         p.fetching = false
         p.fresh = false
         p.node.userData.shrink = undefined
         p.prepUntil = Infinity
+        BROUGHT.add(p)
       }
+      // (item 1831: laid down one after another from his hands (inArms))
+      layFrom(here)
       T.keys = []
     }
+    // (item 1831: what he has in his hands lies over them, no two in one place, kept clear of the table (inArms))
+    const armful = bringArms(dt, (key) => pieces.current.find((p) => p.key === key), heldBox, lyingUnder)
     // (item 1825: what he's at has its rod in the last of his preparing it, by his own time, as he works; by the wall's clock from when he
     // began, at double speed he'd done and was off for the next when the rod went in)
     if (!fetchLive || T.phase !== 'prepping' || rodDue(T.t, prepOf(T.store))) for (let pi = 0, all = pieces.current; pi < all.length; pi++) {
@@ -5078,12 +5139,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const onTray = pieces.current.filter((p) => p.staged && !p.fetching && present(p) && !p.carried && p.trash < 0)
       .sort((a, b) => a.stagedAt - b.stagedAt)
     // (those on the raw dish don't take a place on the tray; nor the potatoes in their foil, which wait in the basket (item 583))
-    const onBoard = onTray.filter((p) => !roast.rawDish?.items.includes(p.id) && !isTuber(p))
+    const onDish = (p: Piece) => !!roast.rawDish?.items.includes(p.id) && !BROUGHT.has(p)
+    const onBoard = onTray.filter((p) => !onDish(p) && !isTuber(p))
     // (the tray takes so many: the rest wait in the fridge, unseen, until there's room)
     const boardSticks = onBoard.filter((q) => !q.loose), boardLoose = onBoard.filter((q) => q.loose)
     // (and the rice balls' little dish takes three, round it: the rest wait in the fridge too (the fourth and after stood in a column over
     // its middle, one on another: the owner's "heaped like a mountain", 2026-11-13))
-    const onRawDish = onTray.filter((p) => !!roast.rawDish?.items.includes(p.id))
+    const onRawDish = onTray.filter(onDish)
     const inFridge = new Set([...boardSticks.slice(TRAY_CAP), ...boardLoose.slice(LOOSE_CAP), ...onRawDish.slice(RAW_DISH_CAP)])
     // (how many are on the board, for the freezer to hold back more while it's full (item 115) and the board to say)
     BOARD.n = onBoard.length
@@ -5297,17 +5359,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (held by the pointer, see haul)
       } else if (p.staged && p.fetching) {
         // (still where it's kept, unseen (inSight, below); then in the chef's hands as he takes it out and carries it back, side by side)
-        const i = T.keys.indexOf(p.key)
         // (item 1212: out of the freezer, from his hand's coming up out of it with it)
-        inHand = i >= 0 && (T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
-        if (inHand && p.node.parent) {
-          const at = p.node.parent.worldToLocal(T.hand.clone()).addScaledVector(STACK_DIR, (i - (T.keys.length - 1) / 2) * 0.07)
-          if (p.node.userData.shrink !== undefined) p.node.position.copy(at)
-          else p.node.position.lerp(at, Math.min(1, dt * 14))
+        // (item 1831: each at its place in the armful, turned with him (inArms): they hung in one place at his waist, one through another, and
+        // went through the table's front edge as he came up to the board)
+        inHand = armful && !!p.node.parent && heldAt(p, p.node.parent, p.node.position)
+        if (inHand) {
           p.node.userData.shrink = undefined
-          flatQ(p, p.node.quaternion, ON_BOARD)
+          flatQ(p, p.node.quaternion, heldDir())
         }
-      } else if (p.staged && roast.rawDish?.items.includes(p.id) && !inFridge.has(p)) {
+      } else if (p.staged && onDish(p) && !inFridge.has(p)) {
         // rice balls wait raw on their own little dish, sitting the way they'll go on the net, three round it
         const k = Math.max(0, onRawDish.indexOf(p))
         const a = (k / RAW_DISH_CAP) * Math.PI * 2 + 0.4
@@ -5327,17 +5387,21 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // came to rest as a point, the two firsts one inside the other (the Tester's, item 583))
           const sc = (p.node.userData.home?.s as THREE.Vector3 | undefined) ?? p.node.scale
           const k = onTray.indexOf(p)
-          p.node.position.copy(basketAt(0)).add(new THREE.Vector3(Math.cos(k * 2.4) * 0.12, 0.3 + (k % 4) * 0.06, Math.sin(k * 2.4) * 0.12))
-          flatQ(p, p.node.quaternion, STACK_DIR)
-          p.body = { v: new THREE.Vector3(0, -0.4, 0), r: tuberR(p, sc), live: true }
-          p.fresh = false
+          const at = basketAt(0).add(new THREE.Vector3(Math.cos(k * 2.4) * 0.12, 0.3 + (k % 4) * 0.06, Math.sin(k * 2.4) * 0.12))
+          // (item 1831: put in by his own hands, let go over its near side (it was gone from his hands and there in the same moment))
+          if (layDown(p, dt, at.addScaledVector(LAY_DIR, 0.16), flatQ(p, HELD_Q, STACK_DIR), (k) => 0.12 * Math.sin(Math.PI * k)) >= 1) {
+            p.node.position.copy(at)
+            flatQ(p, p.node.quaternion, STACK_DIR)
+            p.body = { v: new THREE.Vector3(0, -0.4, 0), r: tuberR(p, sc), live: true }
+            p.fresh = false
+          }
         }
       } else if (p.staged) {
         // waiting raw on the board, in its place there: lying along its long side, which runs across the front, its point away from the cook
         const laid = ON_BOARD_AT.get(p)
         if (laid) {
           const at = trayAt().add(laid.at)
-          if (p.fresh) { p.node.position.copy(at); p.node.quaternion.copy(laid.q); p.fresh = false } else {
+          if (p.fresh) { p.node.position.copy(at); p.node.quaternion.copy(laid.q); p.fresh = false } else if (layDown(p, dt, at, laid.q, laidArc) >= 1) {
             p.node.position.lerp(at, Math.min(1, dt * 10))
             p.node.quaternion.slerp(laid.q, Math.min(1, dt * 10))
           }
@@ -5428,7 +5492,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // (on the server's tray, where they hold it: its spot moved with it, as above; the bar hands it in its own frame)
             // (item 1133: and noted, for the server's frame to move it on with its plate this frame (CARRIED_NODES))
             CARRIED_NODES.set(p.key, p.node)
-            p.fromP.copy(SERVICE.carried.get(p.key)!).sub(FIRE_SHIFT)
+            // (item 1831: this frame's slid along with the kitchen since (item 1678): it was left out here, and what a server carried hung in the
+            // air 20 cm to the side of its plate)
+            p.fromP.copy(SERVICE.carried.get(p.key)!).sub(FIRE_SHIFT).sub(KITCHEN_SLID)
             p.toP.copy(p.fromP)
             // (and turned as its plate's turned, set down before its customer (item 228))
             if (!p.passQ) p.passQ = p.toQ.clone()
@@ -5738,6 +5804,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     })
 
     if (roast.basket) settleBasket(dt)
+    // (item 1831: the second cook's hands with what he's laying down (inArms))
+    layHands(dt)
 
     // AI simulation: the chef works the grill, customers order and eat
     // the plating place's slots: how many of each one's pieces are flying to it and are down on it (GuestBar3D sends a server once it's all there); one
@@ -5750,8 +5818,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const q = all[qi]
         if (q.via !== 'plated' || q.readyAt !== k || q.eaten || q.trash >= 0 || SERVICE.claimed.has(q.key) || SERVICE.carried.has(q.key)) continue
         // (one just set down by the tongs is still theirs this frame (item 317): it's waiting for its server from the next, and the plate
-        // taken up in between went without it)
-        if (q.flight >= 1 && !q.tong) landed++
+        // taken up in between went without it; item 1831: nor one the owner's just set down or that's just landed: a server stood there waiting took
+        // its plate up that same frame, and it went out after it by itself, 5 to 10 s later)
+        if (q.flight >= 1 && !q.tong && (q.trayAt !== undefined || SERVICE.waiting.has(q.key))) landed++
         else flying++
         if (q.trayAt !== undefined) onTray++
       }
@@ -5799,7 +5868,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           ? new THREE.Vector3(p.netSpot !== null ? spots[p.netSpot][0] : p.homeP.x, p.homeP.y, p.netSpot !== null ? spots[p.netSpot][1] : p.homeP.z)
           : (p.container ? containerAt(p.container).add(p.local) : p.toP.clone())
         const destQ = C.kind === 'toFire' ? p.homeQ : p.toQ
-        if (C.kind === 'toFire') { p.homeFlight = 0; p.node.userData.onPlate = true } else p.flight = 0
+        // (item 1831: set down, it lies there, the loop above resting it on its plate: held at nothing of its flight while he straightened up,
+        // it flew the whole way over from the fire again by itself as he did)
+        if (C.kind === 'toFire') { p.homeFlight = 0; p.node.userData.onPlate = true } else if (C.phase !== 'back') p.flight = 0
+        // (and it's set down onto the plate, as high as it lies there: down to its spot's height it went half into the plate and the table's top,
+        // and came up out of them after)
+        if (C.kind === 'toPlate' && C.phase === 'place') {
+          if (SET_DOWN.key !== p.key) { SET_DOWN.key = p.key; SET_DOWN.y = lieAt(p, dest, destQ) }
+          dest.y = SET_DOWN.y
+        } else SET_DOWN.key = ''
         const home = CHEF_AT.clone().setY(CHEF_AT.y + NOTCH_STEP.h)
         // (to the nearest he can stand to it in the notch: along it either way as far as it's wide, and hardly forward (the seasoning ledge
         // hangs before him there))
@@ -5834,6 +5911,18 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           TONGS_AIM.rod = tongHold.w * (p.node.getWorldScale(ROD_S).x / tongHold.s)
           TONGS_AIM.piece = p.node
         }
+        // (item 1831: laid down, it turns flat from standing on its rod as it comes down, and up from the board onto it: held so high meanwhile that
+        // its lower end's over the table, or the tray: a long fish's went up to 8 cm into it)
+        let least = -Infinity
+        if (C.phase === 'carry' || (C.phase === 'place' && C.kind === 'toPlate')) {
+          if (C.phase === 'carry') TURNED_Q.slerpQuaternions(C.fromQ, C.heldQ, e); else TURNED_Q.slerpQuaternions(C.heldQ, destQ, e)
+          let low = HELD_AT.copy(C.foot).multiply(p.node.scale).applyQuaternion(TURNED_Q).y
+          const n = lieOut(p, TURNED_Q, p.node.scale, 1)
+          for (let i = 0; i < n; i++) low = Math.min(low, LIE_PTS[i * 3 + 1])
+          // (on its way into the fire only till it's over the bed, which lies lower than the table's top)
+          least = OWNER_GRILL.top + 0.004 - low - (C.kind === 'toFire' ? 2 * Math.max(0, k - 0.5) : 0)
+          if (tongHold && TONGS_AIM.aim) TONGS_AIM.at.y = Math.max(TONGS_AIM.at.y, least + grip(TURNED_Q).y)
+        }
         // (item 1732: his tongs' teeth on it yet: where he takes it, or its place)
         const caught = !tongHold || !TONGS_AIM.aim || TONGS_TIP.at.distanceTo(TONGS_AIM.at) < TONG_CATCH || C.t > CARRY_S[C.phase] + TONG_WAIT_S
         if (C.phase === 'reach') OWNER_GRILL.handY = reachY(C.from.clone().add(grip(C.fromQ)))
@@ -5848,6 +5937,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // (item 1732: his tongs not on it yet, held leaning in)
           C.stand.copy(toward(C.from)); C.face.copy(C.from); C.lean = CARRY_LEAN * (0.6 + 0.8 * far) * (tongHold && k > 0.5 ? 1 : Math.sin(Math.PI * k)); C.hold = false
           C.heldQ.copy(p.homeQ)
+          // (item 1831: what lies flat already, on the tray, goes over to its plate flat: it was stood up on its rod on the way and laid down again)
+          if (C.kind === 'toPlate' && liesFlat(p, C.fromQ)) C.heldQ.copy(destQ)
         } else if (C.phase === 'carry') {
           // (in his hands by its foot, standing up on its stick over them, as he turns and steps to where it's going)
           p.node.quaternion.slerpQuaternions(C.fromQ, C.heldQ, e)
@@ -5869,11 +5960,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           C.lean = CARRY_LEAN * (tongHold ? (0.6 + 0.8 * far) * Math.min(1, k * 2) : Math.sin(Math.PI * Math.min(1, k * 1.2))); C.hold = true
         } else {
           // (set: it's in its place; he straightens and steps back (item 1732: let go short of it, out of his tongs' reach, slid the rest))
-          if (C.slide) p.node.position.lerpVectors(C.from, dest, e)
-          else p.node.position.copy(dest)
-          p.node.quaternion.copy(destQ)
+          if (C.kind === 'toFire') {
+            if (C.slide) p.node.position.lerpVectors(C.from, dest, e)
+            else p.node.position.copy(dest)
+            p.node.quaternion.copy(destQ)
+          } else if (C.slide && !SERVICE.carried.has(p.key)) p.node.position.lerpVectors(C.from, p.node.position, e)
           C.stand.copy(home); C.lean = 0; C.hold = false
         }
+        // (never lower than that, whatever his hand's at)
+        if (least > -Infinity) p.node.position.y = Math.max(p.node.position.y, least - up(ZERO))
         if (k >= 1 && caught) {
           // (dev: how far his tongs' teeth were from where they took it up or set it down, as they did (tests/e2e/_carry1732.mjs))
           if (import.meta.env.DEV && tongHold && TONGS_AIM.aim) {
@@ -6128,7 +6223,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       </group>
       {/* (the rice balls' own little dish, set out while some wait raw on it) */}
       {roast.rawDish && (
-        <WhenHeld holds={() => holds('rawdish') || pieces.current.some((q) => q.staged && !!roast.rawDish?.items.includes(q.id) && present(q))}>
+        <WhenHeld holds={() => holds('rawdish') || pieces.current.some((q) => q.staged && !q.fetching && !!roast.rawDish?.items.includes(q.id) && !BROUGHT.has(q) && present(q))}>
           <SideDish container="rawdish" position={containerAt('rawdish').toArray() as [number, number, number]} />
         </WhenHeld>
       )}

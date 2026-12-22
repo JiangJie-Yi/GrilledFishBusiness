@@ -108,9 +108,10 @@ import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
 import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, TRAY_FLOOR, TRAY_FOOT, SHAPE_HAND, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
+import { COOK_TABLE } from './roasting/kitchen'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, heldShikiSide } from './roasting/barTableware'
 import { DISHES_ASIDE } from './guestbar/dishAside'
-import { BOWL_ACROSS, OBON_OUT, bowlWithPlate, bowlsGoWith, carriedBy, clearLay, clearLoad, homeBowlSpot, homeRengeSpot, obonDown, offObon, pairSpot, PAIR_SIDE, plateSpot, setSpot, withDish, type ClearLay } from '@/game/service/obon'
+import { BOWL_ACROSS, OBON_OUT, bowlWithPlate, bowlsGoWith, carriedBy, clearLay, clearLoad, homeBowlSpot, homeRengeSpot, obonDown, offObon, obonOffTable, pairSpot, PAIR_SIDE, plateSpot, setSpot, withDish, type ClearLay } from '@/game/service/obon'
 import { paperAt, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
 import { BAR_APART, CLEAR_BEAT, CLEAR_LEN, DISH_BACK, DISH_OFF, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, SQUARE_BACK, clearAt, clearSkip, clearStart, clearWay, clothInHand, crumpleAt, dishAway, handLow,
   holdBehind, newClothAt, newCrumple, pairOut, paperDown, paperOff, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn, slowOut,
@@ -255,8 +256,9 @@ import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HO
   TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, foodOf, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
   tossHand, type TossAt, type TossJob } from './guestbar/binToss'
 import { isStrong } from '@/game/guests/leftovers'
-import { atSinkBins, sinkBinsBusy, roomEnd, KITCHEN_SLID, PLATE_DISHES } from './bar'
+import { atSinkBins, sinkBinsBusy, roomEnd, KITCHEN_SLID, PLATE_DISHES, ROAST_OFFSET, GRILL_SCALE } from './bar'
 import { money } from '@/data/currency'
+import { PLATE_OVER, plateLift, type PlateLift } from '@/game/service/plateLift'
 
 /** (item 1546) asked down off the till's chair, how long a stand-in ringing up stays sat while their hands come back off the till (s: StaffFigure's REACH_S) */
 const TILL_HANDS_BACK_S = 0.3
@@ -392,6 +394,9 @@ const SK_WASH_DOWN = 0.02, SK_AT = new THREE.Vector3()
 /** (item 1032) the third cook's hands on his bundle of skewers as it's held up over the sink's top on the way to it and from it (the world's);
  * whether they're set this frame; his right, across him; how far apart the hands hold it (his frame's) */
 const SK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SK_HANDS_ON = { v: false }, SK_SIDE = new THREE.Vector3(), SK_GRIP = 0.06
+/** (item 1831) the plater's hands on the clean plates they bring to the plating place, up over the cook table's end and down onto it (the world);
+ * how far out from the plates' middle, and how low over the table's top a hand's middle comes (the bar's units) */
+const PS_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, PS_HANDS_ON = { v: false }, PS_GRIP = 0.09, PS_LOW = 0.036
 /** (item 1032) how long into his way from the sink the scrub's held where it last was (his seconds), and where that was */
 const SK_LEAVE_S = 0.4, SK_SCRUB = { t: 0 }
 /** (item 1035) the third cook's hands under the bowls he carries from the cooker and the pot to the counter (the world's), whether they're set
@@ -2185,6 +2190,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** (item 675) how far their tray's lifted (the bar's units) over the sink's top as they come up to it with what they've cleared, and as
      * they go from it after; whether the way back they're on is from tipping that into the sink */
     lift?: number; fromSink?: boolean
+    /** (item 1831) their tray up over the cook table's top, a plate taken up off the plating place onto it, till they're off from over it; how far (0..1) */
+    offTable?: boolean; tableUp?: number
     /** (item 1381) on their way to the bins by the sink with what they've cleared, and at them (guestbar/binToss) */
     toss?: TossJob
     /** (item 1381) how far their tray was lifted (the bar's units) as they turned from the bins for the sink: lifted on from there to the sink's
@@ -8653,6 +8660,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               : pl.phase === 'cookStation' && COOK_HANDS_ON.v ? COOK_HANDS
                 : WASH_BOWL_ON.v && RICE_WASH_PHASES.has(pl.phase) ? WASH_BOWL_HANDS
                   : SK_HANDS_ON.v && (pl.phase === 'toSkSink' || pl.phase === 'toHolder') ? SK_HANDS
+                  : PS_HANDS_ON.v && (pl.phase === 'toPass' || pl.phase === 'put') ? PS_HANDS
                     : SACK_PL_ON.v && pl.phase === 'liftSack' ? SACK_PL_HANDS
                       : BOWL_CARRY_ON.v && (pl.phase === 'toBowlPass' || pl.phase === 'toSoupBowl' || pl.phase === 'bowlPut') ? BOWL_CARRY
                         // (item 1133: ringing a customer up in the cashier's place)
@@ -8874,10 +8882,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (ps.visible) {
           const k = pl.phase === 'take' || pl.phase === 'takeLow' ? Math.min(1, pl.t / 0.4) : pl.phase === 'put' || pl.phase === 'putLow' ? 1 - Math.min(1, pl.t / 0.4) : 1
           const hands = heldBase().add(new THREE.Vector3(0, HELD_AT[1] * STAFF_SCALE + 0.02, HELD_AT[2] * STAFF_SCALE).applyAxisAngle(UP_Y, pl.yaw))
+          // (item 1831: up over the cook table's end on the way up to it, as the skewers are over the sink's top: held at the waist, they and the
+          // hands under them went into the table's end, and up through its top onto their place)
+          const d = Math.min(pl.len, pl.t * SERVER_SPEED), up = pl.phase === 'toPass' ? (LIFT_UP - (pl.len - d - LIFT_END)) / LIFT_UP : pl.phase === 'put' ? 1 : 0
+          if (up > 0) {
+            const c = Math.min(1, up)
+            hands.y += c * c * (3 - 2 * c) * Math.max(0, plating.top + LIFT_CLEAR - o.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE)
+          }
           const from = pl.phase === 'put' ? platingPlace(PLATE_STACK_AT)
             : pl.phase === 'putLow' || (pl.phase === 'take' && pl.src === 'low') ? lowTop() : rackTop(rackNow())
           ps.position.lerpVectors(from, hands, k * k * (3 - 2 * k))
           ps.children.forEach((c, i) => { c.visible = i < pl.n })
+          PS_HANDS_ON.v = up > 0 && !!frame.current
+          if (PS_HANDS_ON.v) for (const [h, s] of [[PS_HANDS.left, 1], [PS_HANDS.right, -1]] as const) {
+            h.copy(ps.position).add(SK_SIDE.set(Math.cos(pl.yaw) * s * PS_GRIP, 0, -Math.sin(pl.yaw) * s * PS_GRIP))
+            if (pl.phase === 'put') h.y = Math.max(h.y, plating.top + PS_LOW)
+            frame.current!.localToWorld(h)
+          }
         }
       }
     }
@@ -11877,6 +11898,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               const id = crewAt(wi)?.id
               if (id && !ownerServes && seenLately(OWNER_GRILL.seenAt)) crewHandOff(lang, id)
             }
+          } else if (STAFF_PICK.on && k >= 0 && w.keys.length) {
+            // (item 1831: and what's set out loose, for a plate that's out already, the same way (game/service/plateLift): it was on the tray in a frame)
+            w.pick = 0
+            w.pickFrom = (w.pickFrom ?? new THREE.Vector3()).copy(platingPlace(READY_AT[k]))
           }
           if (k >= 0) PLATING.slots[k] = null
           w.slot = undefined
@@ -12476,6 +12501,24 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.lift = sm * Math.max(0, top + LIFT_CLEAR - fig.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE)
         }
       }
+      // (item 1831: and up over the cook table's top, slipped in under the plate they've lifted off the plating place, till it's out from over it as
+      // they go: held out before them there at their waist, its far half was inside the table's front, and every plate and what's on it went
+      // down through the table's top onto it)
+      if (w.phase === 'pickup') w.offTable = true
+      else if (w.phase !== 'go' && w.phase !== 'toBowlWith') w.offTable = false
+      if (w.offTable && waiterObjs.current[wi]) {
+        const yaw = w.look ?? w.yaw, reach = OBON_AT[2] * STAFF_SCALE, d = rampedAlong(w.t, w.len)
+        const x = w.pos.x + Math.sin(yaw) * reach, z = w.pos.z + Math.cos(yaw) * reach
+        const near = obonOffTable(x * plating.across.x + z * plating.across.z, x * plating.dir.x + z * plating.dir.z, yaw - Math.atan2(plating.dir.x, plating.dir.z), TABLE_ALONG, TABLE_LAY)
+        const c = Math.min(1, Math.max(0, (LIFT_DOWN - (d - LIFT_HOLD)) / LIFT_DOWN, 1 - (near - 0.02) / STOOL_TRAY_EASE))
+        w.tableUp = w.phase !== 'pickup' ? c * c * (3 - 2 * c) : w.pick === undefined ? 0 : plateLift((w.pick - PICK_REACH) / PICK_LIFT, PLATE_LIFT).lift
+        w.lift = w.tableUp * Math.max(0, plating.top + LIFT_CLEAR - waiterObjs.current[wi]!.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE)
+      } else if (w.tableUp) {
+        // (at the counter for the bowls that go with it before it's all the way down: the rest of it there)
+        w.tableUp = Math.max(0, w.tableUp - adv * TABLE_DOWN)
+        const fig = waiterObjs.current[wi]
+        if (fig) w.lift = w.tableUp * Math.max(0, plating.top + LIFT_CLEAR - fig.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE)
+      }
       // (item 1381: and over the bins' lids by the sink as they come in to them with what they've cleared and as they work at them, and lifted
       // on from there to the sink's top on the way to it after (held at their waist, 0.04 under the lids, it and the hand under it on the bins'
       // side went 14 to 17 cm into the recycling bin as they came up and as that hand first went out to the rubbish lid, tests/e2e/sinkin.mjs;
@@ -12727,8 +12770,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       hold.y += Math.sin(Math.PI * k) * 0.04
       // (item 1133: taken up off the plating place: the right hand out to it first (PICK_REACH), then up in a little arc onto the tray)
       const pk = w.phase === 'pickup' && w.pick !== undefined && w.pickFrom ? Math.min(1, Math.max(0, (w.pick - PICK_REACH) / PICK_LIFT)) : -1
-      const pe = pk > 0 ? pk * pk * (3 - 2 * pk) : 0
-      if (pk >= 0) { hold.lerpVectors(PICK_AT.copy(w.pickFrom!).setY(w.pickFrom!.y - 0.006), spotAt, pe); hold.y += Math.sin(Math.PI * pe) * PICK_ARC }
+      // (item 1831: straight up off the table first, the tray coming in under it, and then down onto that (game/service/plateLift))
+      const pe = pk >= 0 ? plateLift(pk, PLATE_LIFT).turn : 0
+      if (pk >= 0) {
+        hold.lerpVectors(w.pickFrom!, spotAt, PLATE_LIFT.over)
+        hold.y = THREE.MathUtils.lerp(THREE.MathUtils.lerp(w.pickFrom!.y - 0.006, plating.top + PLATE_OVER, PLATE_LIFT.up), spotAt.y, PLATE_LIFT.down)
+      }
       let pickHand = false
       // (item 1133, its eleventh batch: how far over they lean setting it down, if that's what their hand's at)
       let setLean = -1
@@ -12753,6 +12800,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (pk >= 0 && pr && run()?.phase === 'carry') {
           const f = frame.current
           if (f && wi < PICK_HANDS.length) { f.localToWorld(rimToward(pr, runKind, w.pos, PICK_HANDS[wi])); pickHand = true }
+        } else if (pk >= 0 && frame.current && wi < PICK_HANDS.length) {
+          // (item 1831: and on what's loose, on their side of it)
+          PICK_TOWARD.copy(w.pos).sub(hold).setY(0).setLength(0.05)
+          frame.current.localToWorld(PICK_HANDS[wi].copy(hold).add(PICK_TOWARD).setY(hold.y + 0.03))
+          pickHand = true
         }
         // (item 1133, its eleventh batch: and set down before its customer the same way: the right hand onto it on the tray as they come up to
         // their place (the way's last BOWL_AHEAD), on its rim as it's set down, leaning in and up again (it slid off the tray onto the bar on its own))
@@ -12925,8 +12977,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1392: and to the cabinets for the settings)
           || w.phase === 'setGo')
           // (item 1406: sooner for clearing: the tray's lifted over the bar's top on the way up to it)
-          && w.len - rampedAlong(w.t, w.len) > (w.phase === 'clearGo' ? HUG_CLEAR : HUG_AHEAD)
-        o.userData.trayEmpty = going || w.phase === 'idle' || w.phase === 'toWait'
+          // (item 1831: for what's at the plating place, still against them there till the plate's up off the table, and then out under it: out
+          // flat before them as they came up, it was in the table's front)
+          && (w.phase === 'fetch' || w.len - rampedAlong(w.t, w.len) > (w.phase === 'clearGo' ? HUG_CLEAR : HUG_AHEAD))
+        o.userData.trayEmpty = going || w.phase === 'idle' || w.phase === 'toWait' || (w.phase === 'pickup' && w.pick === undefined)
           || (w.phase === 'back' && w.run === null && !w.keys.length && !(w.carry ?? []).length && !w.stack)
       }
       // (item 675: with it put by, what they've in their hands held before them as it would be: a takeaway's bag (drawn where a plate on the
@@ -12940,6 +12994,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         || w.phase === 'drop' || w.phase === 'chTip' || (w.phase === 'back' && !!w.fromSink && (w.lift ?? 0) > 0.001)
       // (item 675: lifted over the sink's top, in their own frame (StaffFigure lifts the tray and the hands under it))
       if (o) o.userData.trayLift = (w.lift ?? 0) / STAFF_SCALE
+      // (item 1831: and from against them out flat under the plate they've lifted off the plating place)
+      if (o) o.userData.trayHug = w.phase === 'pickup' && w.pick !== undefined ? plateLift((w.pick - PICK_REACH) / PICK_LIFT, PLATE_LIFT).hug : undefined
       // (item 1406: and down on the bar beside a place they clear: how far from where it's held, in their own frame)
       if (o && w.put && wi < TRAY_OFFS.length) {
         const to = TRAY_OFFS[wi], off = w.trayOff
@@ -13510,7 +13566,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         o.userData.reachR = pickHand ? PICK_HANDS[wi] : undefined
         const pt = w.pick ?? 0, far = w.pickFrom ? Math.hypot(w.pickFrom.x - w.pos.x, w.pickFrom.z - w.pos.z) : 0
         const most = PICK_LEAN + PICK_LEAN_FAR * Math.min(1, Math.max(0, (far - PICK_NEAR) / PICK_FAR))
-        o.userData.lean = !pickHand ? (handLean > 0 ? handLean : clearLean || undefined) : bowlLean >= 0 ? bowlLean : setLean >= 0 ? setLean : most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - pe)
+        o.userData.lean = !pickHand ? (handLean > 0 ? handLean : clearLean || undefined) : bowlLean >= 0 ? bowlLean : setLean >= 0 ? setLean : most * (pt < PICK_REACH ? Math.sin((Math.PI / 2) * (pt / PICK_REACH)) : 1 - PLATE_LIFT.over)
         // (item 1693: bent to a stool they're putting away, their weight behind it as it goes in, the most a moment after it's stopped)
         if (w.phase === 'stoolPush') o.userData.lean = TIDY_LEAN * tidyBend(w.t) || undefined
       }
@@ -15238,10 +15294,17 @@ const HEAD_TUNE: HeadTune = { r: HEAD_R, barApart: BAR_APART, ahead: HEAD_AHEAD,
   followSame: FOLLOW_SAME, tripAcross: TRIP_ACROSS, pastV: PAST_V, pastEnd: PAST_END }
 const HEAD_P = new THREE.Vector3()
 /** (item 1133, its eighth batch, the owner's 「外場與內場交接」) a server taking their plate up off the plating place: the right hand out to it
- * (PICK_REACH, their pace's seconds: StaffFigure's reach takes 0.3), then lifted in an arc PICK_ARC high onto the tray on the left
+ * (PICK_REACH, their pace's seconds: StaffFigure's reach takes 0.3), then lifted up and onto the tray on the left
  * (PICK_LIFT), leaning in to it PICK_LEAN at the most; it was on the tray in a frame, a size bigger. PICK_HANDS where each one's right hand
  * is on it (the world). Dev `__staffPick.on = false`: as before */
-const PICK_REACH = 0.3, PICK_LIFT = 0.35, PICK_ARC = 0.05, PICK_LEAN = 0.1
+// (item 1831: over the lift the plate's up off the table and the tray in under it (game/service/plateLift): 0.25 s longer than the arc it was)
+const PICK_REACH = 0.3, PICK_LIFT = 0.6, PICK_LEAN = 0.1
+/** (item 1831) the moment of that they're at (each asks for its own); their tray, raised over the cook table's top, down by so much of it a second
+ * once they're somewhere else */
+const PLATE_LIFT: PlateLift = { up: 0, down: 0, over: 0, turn: 0, hug: 1, lift: 0 }, TABLE_DOWN = 2.5
+/** (item 1831) the cook table's top, along it and across it, in the bar's own frame (roasting/kitchen's COOK_TABLE, the scene's) */
+const tableIn = (r: readonly number[], way: THREE.Vector3): [number, number] => [(r[0] - ROAST_OFFSET.dot(way)) / GRILL_SCALE, (r[1] - ROAST_OFFSET.dot(way)) / GRILL_SCALE]
+const TABLE_ALONG = tableIn(COOK_TABLE.along, ALONG), TABLE_LAY = tableIn(COOK_TABLE.lay, LAY)
 /** (item 1133) the further along the plating place a plate lies (from where they stand, PICK_NEAR the nearest slot's, PICK_FAR more the
  * furthest's), up to PICK_LEAN_FAR more lean: reaching over the near slots for it */
 const PICK_NEAR = 0.4, PICK_FAR = 0.55, PICK_LEAN_FAR = 0.25
@@ -15309,7 +15372,7 @@ const STAFF_TIGHT = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffTight: STAFF_TIGHT })
 /** (item 1133, its twelfth batch) the tokkuri held by its belly: JUG_RIM their side of its middle, JUG_GRIP_UP over its foot */
 const JUG_RIM = 0.03, JUG_GRIP_UP = 0.04
-const PICK_AT = new THREE.Vector3(), PICK_TOWARD = new THREE.Vector3(), PICK_HANDS = [0, 1, 2, 3].map(() => new THREE.Vector3())
+const PICK_TOWARD = new THREE.Vector3(), PICK_HANDS = [0, 1, 2, 3].map(() => new THREE.Vector3())
 /** (item 1333) the way along a plate on a server's tray, as it's turned (scratch) */
 const CARRY_ALONG = new THREE.Vector3()
 const STAFF_PICK = { on: true }

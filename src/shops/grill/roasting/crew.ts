@@ -698,6 +698,9 @@ export const SACK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3(
 export const SACK_LIFT_AT = 0.45
 const SACK_LIFT_OUT = 0.35
 const SACK_LIFT_UP = 0.12
+/** (item 1831, the owner's 「蔬果區…請做得飽滿一些」) and no higher than this up from his feet: over a sack heaped full, his hands went up into his
+ * chin (their tops 6 cm under it here; they're clear of the heap's top as he's drawn them in toward him by then) */
+const SACK_LIFT_MOST = 0.94
 export const SACK_CLEAR_WALK = 0.4
 /** how far from the end of his way he turns to what's next there (Roasting's frame) */
 export const ARRIVE_TURN = 0.5
@@ -708,7 +711,7 @@ export function sackLift(o: THREE.Object3D) {
   SACK_FWD.set(Math.sin(o.rotation.y), 0, Math.cos(o.rotation.y))
   SACK_SIDE.set(SACK_FWD.z, 0, -SACK_FWD.x)
   for (const [h, s] of [[SACK_HANDS.left, 1], [SACK_HANDS.right, -1]] as const) {
-    h.copy(o.position).addScaledVector(SACK_FWD, SACK_LIFT_OUT).addScaledVector(SACK_SIDE, s * SACK_HAND_GAP).setY(SACK_MOUTH.y + SACK_LIFT_UP)
+    h.copy(o.position).addScaledVector(SACK_FWD, SACK_LIFT_OUT).addScaledVector(SACK_SIDE, s * SACK_HAND_GAP).setY(Math.min(SACK_MOUTH.y + SACK_LIFT_UP, o.position.y + SACK_LIFT_MOST))
     o.parent.localToWorld(h)
   }
   o.userData.handsAt = SACK_HANDS

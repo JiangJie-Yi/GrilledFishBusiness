@@ -1184,6 +1184,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       trayHeld?: boolean
       /** (item 1211) nothing on their tray, nothing about to go on it: hugged upright against them (HUG_AT), not held out flat */
       trayEmpty?: boolean
+      /** (item 1831) how far it's hugged just now (1) or out flat (0), as whoever moves them has it, raised with `trayLift` either way: slipped in under a
+       * plate they've lifted off the plating place; else eased there by itself */
+      trayHug?: number
       /** (item 675) their tray lifted (their own frame) over the sink's top as they come up to it and go from it, the hands under it */
       trayLift?: number
       /** (item 1406) and out from where it's held (their own frame: across to their +x, on out before them): put down on the bar beside a place
@@ -1483,12 +1486,15 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const hold = holdK.current
     // (item 1211: their tray empty, turned up against them, eased there and back; with the hold, so put by it's nothing)
     const hugWant = trays && holder && !job?.trayDown && job?.trayEmpty ? 1 : 0
-    hugK.current += (hugWant - hugK.current) * Math.min(1, dt * HUG_RATE)
+    const hugTo = trays && holder && !job?.trayDown ? job?.trayHug : undefined
+    if (hugTo !== undefined) hugK.current = hugTo
+    else hugK.current += (hugWant - hugK.current) * Math.min(1, dt * HUG_RATE)
     if (Math.abs(hugK.current - hugWant) < 0.002) hugK.current = hugWant
     const hug = hugK.current * hold
     // (item 675: the tray lifted over the sink's top as they come up to it and go from it (GuestBar3D's trayLift, their own frame), the
     // hands under it with it)
     const lift = trays ? job?.trayLift ?? 0 : 0
+    const hugY = HUG_AT.y + (hugTo !== undefined ? lift : 0)
     // (item 1555: squeezing past someone where it's tight (scene/people/passPose): side on, leant off them, the hands in before them. Sat, none of it;
     // at a job with their hands (the board, the fan, a cloth, the broom, a reach, their game, asleep on their feet), held in only; with something
     // held before them (a tray, what they carry), not turned nor leant by the figure: what's laid on a tray is the shop's to place, off it as the
@@ -1627,7 +1633,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       hand.rotation.x = holder ? -1.1 * hold : 0
       // (item 1211: the tray empty, hugged upright: the hands either side of it on its rim)
       if (holder && hug > 0.001) {
-        hand.position.lerp(HUG_HAND.set(sd * HUG_HAND_X, HUG_AT.y, HUG_AT.z + 0.004), hug)
+        hand.position.lerp(HUG_HAND.set(sd * HUG_HAND_X, hugY, HUG_AT.z + 0.004), hug)
         hand.rotation.x += (-0.25 - hand.rotation.x) * hug
       }
       // (item 676: the hand on a side that's up against something as they go by it drawn in to their side, as one does squeezing past: a server
@@ -1874,7 +1880,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         STEADY_M.decompose(fig.tray.position, fig.tray.quaternion, STEADY_S)
         // (item 1211: its middle eased from where it's held out flat to against them, turned up about it; with them as they go, from steady)
         HUG_Q.slerpQuaternions(FLAT_TURN, HUG_TURN, hug)
-        HUG_C.set(OBON_AT[0] + offX, OBON_AT[1] + lift, OBON_AT[2] + offZ).lerp(HUG_AT, hug)
+        HUG_C.set(OBON_AT[0] + offX, OBON_AT[1] + lift, OBON_AT[2] + offZ).lerp(HUG_P.copy(HUG_AT).setY(hugY), hug)
         fig.tray.position.lerp(HUG_C.sub(HUG_P.set(OBON_AT[0], OBON_AT[1], OBON_AT[2]).applyQuaternion(HUG_Q)), hug)
         fig.tray.quaternion.slerp(HUG_Q, hug)
         fig.tray.matrix.compose(fig.tray.position, fig.tray.quaternion, STEADY_S.lerp(HUG_ONE, hug).multiplyScalar(shown))

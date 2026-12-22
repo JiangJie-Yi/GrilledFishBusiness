@@ -127,6 +127,13 @@ export function clearLoad<T>(runs: readonly T[], kindOf: (r: T) => PlateKind | u
   return take.sort((a, b) => bulk(a) - bulk(b))
 }
 
+/** (item 1831) how far the tray is from a table's top on the level (0 once any of it's over it): its middle `a` along the table and `l` across it,
+ * turned `turn` from lying across it, the table's top from `along[0]` to `along[1]` and from `lay[0]` to `lay[1]` (its box round, so a corner of
+ * it's never nearer than that) */
+export function obonOffTable(a: number, l: number, turn: number, along: readonly [number, number], lay: readonly [number, number]): number {
+  const c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), ha = (OBON_OUT.w * c + OBON_OUT.d * s) / 2, hl = (OBON_OUT.w * s + OBON_OUT.d * c) / 2
+  return Math.hypot(Math.max(0, along[0] - a - ha, a - ha - along[1]), Math.max(0, lay[0] - l - hl, l - hl - lay[1]))
+}
 /** how far something `s` across it and `fw` out along it from its middle is from its outside's edge (0 over it) */
 export const offObon = (s: number, fw: number) => Math.hypot(Math.max(0, Math.abs(s) - OBON_OUT.w / 2), Math.max(0, Math.abs(fw) - OBON_OUT.d / 2))
 

@@ -826,9 +826,10 @@ def keep_off(name, cx, cz, other):
 
 for i, (x, z, h, r, mat, lean, kind) in enumerate(SACKS):
     print("KEPT_OFF", f"ProduceSackEmpty{i}", keep_off(f"ProduceSackEmpty{i}", x, z, loose), "columns")
-# (a potato and an onion: the owner's. Item 1834: at the onion sack's foot, on the side toward the cook's table: at (0.24, 0.31) it lay under
-# the wicker basket and half in it, since the owner set the basket there (item 524))
-on_floor("ProduceLooseOnion", VEG["Onion0"], 0.5736, 0.1786, lay((0.75, 0.35, 0.55), roll=0.6), SACK_K)
+# (a potato and an onion: the owner's. Item 1834: before the sack that's not opened yet, beside the green peppers' crate: at (0.24, 0.31) it
+# lay under the wicker basket and half in it, since the owner set the basket there (item 524); at the onion sack's foot, as big as onions
+# are now, it stood in the way of the door of the fridge under the cook table, which swings over the floor there at 0.1)
+on_floor("ProduceLooseOnion", VEG["Onion0"], -0.92, 0.146, lay((0.75, 0.35, 0.55), roll=0.6), SACK_K)
 sack_parts = list(parts)
 
 def crate_wood(n=512, tones=("#b98f5c", "#e2c595"), salt=0):

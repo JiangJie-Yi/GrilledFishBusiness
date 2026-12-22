@@ -1648,7 +1648,8 @@ export const LIP_H = 0.3
  */
 // (item 1831: laid out again for the bigger plates, a wide platter 0.41 by 0.245 (0.82 by 0.49 here), each lying its length back across the table:
 // the first on the front edge at the table's end, clear of the iron tray by the fire (to along 2.28, its tongs' ends to 2.35))
-export const PLATING_SPOT = { along: 2.8, lay: 1.64, stackLay: 0.78, serverLay: 2.6, platerAlong: 3.4 }
+// (and a server 5 cm of the scene's further off its front: their empty tray held up against them clear of its edge)
+export const PLATING_SPOT = { along: 2.8, lay: 1.64, stackLay: 0.78, serverLay: 2.65, platerAlong: 3.4 }
 /** a place in the scene's frame (ALONG, LAY, height) into the bar's (what toGrillScene undoes) */
 const sceneToBar = (along: number, lay: number, y = 0) => new THREE.Vector3().addScaledVector(ALONG, along).addScaledVector(LAY, lay).setY(y)
   .sub(ROAST_OFFSET).divideScalar(GRILL_SCALE)

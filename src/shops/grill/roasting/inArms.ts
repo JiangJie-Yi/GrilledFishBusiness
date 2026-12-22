@@ -1,0 +1,276 @@
+// (item 1831) The second cook with what he brings to the board (CHEF_TRIP), frame by frame: the pieces lying over his two hands as one armful
+// (game/kitchen/armful), before his belly and turned with him as he walks; up over the table's top before he's at its edge; round that edge out
+// of the fridge under it; and laid down one after another from his hands to their places, his hands with them till they lie. Roasting moves the
+// pieces (it has what they're made of), this says where; CrewWalk walks him and takes things out, and is a frame ahead of nobody: Roasting runs
+// before it, so where he'll be this frame is taken on from how he went the last (what he held trailed 0.3 behind his hands, in his belly).
+import * as THREE from 'three'
+import { armful, overTable, roundEdge, allDown, laidBy, type Armful, type Edge } from '@/game/kitchen/armful'
+import { cubbyReachAt } from '@/game/kitchen/cubbyTake'
+import { ALONG, FIGURES, KITCHEN_SLID, LAY } from '@/shops/grill/bar'
+import { CHEF_TRIP, CUBBY_REACH, inHandFrom, SACK_MOUTH } from './crew'
+import { BOARD_COOK_AT, COOK_TABLE } from './kitchen'
+import { TABLE_T } from './common'
+import { UP } from './tuning'
+import type { Piece } from './piece'
+
+/** a piece's food laid flat along the table, about its own origin: from his side out toward the fire, up, and along (his right, at the board) */
+export interface HeldBox { out: [number, number]; up: [number, number]; right: [number, number] }
+/** the table's front edge, its top at the world's 0 */
+const EDGE: Edge = { at: COOK_TABLE.lay[1], top: 0, under: -TABLE_T }
+/** his hand's half height as food lies on it (it gives a little under it), and how much of it's between its middle and what lies on it */
+const HAND = 0.064, PALM = 0.045
+/** carried at his waist (StaffFigure's carry): how far out from his feet, and how far under what CrewWalk calls his hand (TRAY_AT) his hands'
+ * middles are; the armful's near side this far out at the least: his belly's front */
+const WAIST_OUT = 0.658, WAIST_DOWN = 0.066, BELLY = 0.48
+/** out of a sack, held before his chest, over the sack: its near side no nearer him than this */
+const CHEST = 0.4
+/** how far either side of its middle his hands are under it, at the most; and how high over the table he has it, clear of the board, his hands under it */
+const HANDS_APART = 0.2
+export const OVER_TABLE = 0.165
+/** how quickly it goes from one hold to the next (of what's left, a second) */
+const SETTLE = 11
+
+const A = {
+  keys: null as string[] | null, held: [] as Piece[], boxes: [] as HeldBox[], arm: armful([]) as Armful, measured: false, on: false,
+  fig: null as THREE.Object3D | null,
+  /** where he is and how he's turned, as last drawn; how he went that frame, and how long it was */
+  pos: new THREE.Vector3(), yaw: 0, step: new THREE.Vector3(), turn: 0, dt: 0,
+  /** the armful's middle before him and to his right, and its underside (the world's height) */
+  ahead: 0, right: 0, low: 0,
+  /** his hands: under it (0) .. over it (1), by way of his side of it; at its two ends (1) or under it */
+  over: 0, ends: 0,
+}
+/** where the armful is this frame: its middle over the floor, its underside; which way it lies, and which way is out from him */
+const MID = new THREE.Vector3(), DIR = new THREE.Vector3(), OUT = new THREE.Vector3()
+const FWD = new THREE.Vector3(), SIDE = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3()
+const HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
+
+/** which way he faces, and his right, turned `yaw` */
+const faces = (yaw: number) => { FWD.set(Math.sin(yaw), 0, Math.cos(yaw)); SIDE.set(-FWD.z, 0, FWD.x) }
+/** a place by him as he'll be this frame (`P`, `faces`), as it is by him where he's drawn yet (StaffFigure takes a hand's place in the world into
+ * his own frame before CrewWalk moves him on) */
+function asDrawn(v: THREE.Vector3) {
+  v.sub(P)
+  const a = v.dot(FWD), s = v.dot(SIDE), y = v.y
+  return v.set(A.pos.x + Math.sin(A.yaw) * a - Math.cos(A.yaw) * s, A.pos.y + y, A.pos.z + Math.cos(A.yaw) * a + Math.sin(A.yaw) * s)
+}
+const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
+
+/** his figure: the one whose hands CrewWalk has at CHEF_TRIP.hand */
+function hisFigure(): THREE.Object3D | null {
+  let best: THREE.Object3D | null = null, near = 4
+  for (const o of FIGURES.keys()) {
+    if (o.userData.fetcher !== true || !o.parent || !o.visible) continue
+    const d = o.getWorldPosition(V).distanceTo(CHEF_TRIP.hand)
+    if (d < near) { near = d; best = o }
+  }
+  return best
+}
+
+/**
+ * What he has in his hands this frame, if anything: `find` the piece of a key, `boxOf` how one lies (false: not there to be measured yet),
+ * `lying` the highest of what's on the board where the armful will be over it. True with it in hand (heldAt has each piece's place).
+ */
+export function bringArms(dt: number, find: (key: string) => Piece | undefined, boxOf: (p: Piece) => HeldBox | null, lying: (out: number, right: number) => number): boolean {
+  const T = CHEF_TRIP
+  const inHand = T.keys.length > 0 && (T.phase === 'toBoard' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
+  if (T.phase === 'idle' || T.phase === 'prepping') { A.on = false; A.fig = null; return false }
+  // where he is, and how he goes
+  const was = A.fig
+  if (!A.fig || !A.fig.parent || !inHand) A.fig = hisFigure()
+  const fig = A.fig
+  if (!fig) { A.on = false; return false }
+  fig.getWorldPosition(P)
+  const yaw = fig.rotation.y
+  if (was === fig) { A.step.subVectors(P, A.pos); A.turn = Math.atan2(Math.sin(yaw - A.yaw), Math.cos(yaw - A.yaw)) } else { A.step.set(0, 0, 0); A.turn = 0 }
+  A.pos.copy(P)
+  A.yaw = yaw
+  const on = A.dt > 1e-5 ? Math.min(2, dt / A.dt) : 0
+  A.dt = dt
+  if (A.keys !== T.keys) { A.keys = T.keys; A.measured = false; A.on = false }
+  if (!inHand) { A.on = false; return false }
+  if (!A.measured) {
+    A.held = T.keys.map(find).filter((p): p is Piece => !!p)
+    const boxes = A.held.map(boxOf)
+    A.measured = boxes.every(Boolean)
+    A.boxes = boxes.map((b) => b ?? { out: [-0.1, 0.1], up: [-0.05, 0.05], right: [-0.2, 0.2] })
+    A.arm = armful(A.boxes.map((b) => ({ out: b.out[1] - b.out[0], right: b.right[1] - b.right[0], up: b.up[1] - b.up[0] })))
+  }
+  const arm = A.arm, cubby = T.store === 'cubby', sacks = T.store === 'sacks'
+  /** coming out of the fridge under the table by his hand */
+  const outOf = cubby && T.phase === 'taking' && CUBBY_REACH.leaf >= 0
+  /** CrewWalk has his hands somewhere of its own just now: lifting it out of a sack, holding it in off the freezer, taking it */
+  const own = !!fig.userData.handsAt && fig.userData.handsAt !== HANDS
+  const over = Math.max(OVER_TABLE, lying(arm.out, arm.right) + 0.02)
+  faces(yaw)
+  V.subVectors(T.hand, P)
+  const handAhead = V.dot(FWD), handRight = V.dot(SIDE)
+  // ---- where he'd have it now, in his own frame
+  let ahead = Math.max(WAIST_OUT, BELLY + arm.out / 2), right = 0, low = T.hand.y - WAIST_DOWN + PALM, over1 = 0, ends = 0
+  if (own || T.phase === 'taking') {
+    if (sacks) {
+      // (held by its ends before his chest, over the sack)
+      ahead = Math.max(handAhead, CHEST + arm.out / 2); right = handRight; low = T.hand.y - arm.up / 2; ends = 1
+    } else if (outOf) {
+      // (hanging from the hand that took it as far as the fridge's mouth, then up round the table's edge onto his palm)
+      const r = cubbyReachAt(T.t), up = ease(1 - r)
+      over1 = 1 - up
+      const hang = r >= 1 ? T.hand.y : CUBBY_REACH.mouth.y
+      low = THREE.MathUtils.lerp(hang - PALM - arm.up, over, up)
+      ahead = THREE.MathUtils.lerp(handAhead, ahead, up)
+      right = handRight * (1 - up)
+    } else if (own) {
+      ahead = Math.max(handAhead, BELLY + arm.out / 2); right = handRight; low = T.hand.y + PALM
+    }
+  }
+  if (!A.on) {
+    // (just taken: where his hand has it; out of a sack, from in among the others)
+    A.on = true
+    A.ahead = ahead; A.right = right; A.low = low; A.over = over1; A.ends = ends
+    if (sacks && fig.parent) {
+      fig.parent.localToWorld(V.copy(SACK_MOUTH)).sub(P)
+      A.ahead = V.dot(FWD); A.right = V.dot(SIDE); A.low = P.y + V.y - arm.up / 2
+    }
+  } else {
+    const k = T.phase === 'taking' && !sacks ? 1 : 1 - Math.exp(-SETTLE * dt)
+    A.ahead += (ahead - A.ahead) * k
+    A.right += (right - A.right) * k
+    A.low += (low - A.low) * k
+    A.over += (over1 - A.over) * k
+    A.ends += (ends - A.ends) * k
+  }
+  // ---- where that is this frame, him gone on as he was going (no further than his place at the board)
+  P.copy(A.pos).addScaledVector(A.step, on)
+  if (T.phase === 'toBoard' && fig.parent) {
+    fig.parent.localToWorld(V.copy(BOARD_COOK_AT))
+    if (Math.hypot(V.x - A.pos.x, V.z - A.pos.z) <= A.step.length() * on) P.set(V.x, P.y, V.z)
+  }
+  faces(yaw + A.turn * on)
+  // (square across him; what comes out of the fridge along the table's edge all the way, the way he turns to be at the board)
+  if (cubby) DIR.copy(ALONG); else DIR.copy(SIDE)
+  OUT.crossVectors(UP, DIR)
+  MID.copy(P).addScaledVector(FWD, A.ahead).addScaledVector(SIDE, A.right)
+  // (up over the table before its leading side's at the edge; and out of the fridge, before the edge while it's level with it)
+  let height = A.low
+  if (outOf) {
+    const lay = MID.dot(LAY), least = roundEdge(EDGE, arm.out, height, height + arm.up)
+    if (cubbyReachAt(T.t) < 1 && lay < least) MID.addScaledVector(LAY, least - lay)
+  } else {
+    // (how far its nearest side's out from over the table: before its edge, or past its end; in his hands before the fridge, when he can't
+    // get at its doors and has it at his waist there, as well as on the way)
+    const front = (arm.out * Math.abs(OUT.dot(LAY)) + arm.right * Math.abs(DIR.dot(LAY))) / 2
+    const end = (arm.out * Math.abs(OUT.dot(ALONG)) + arm.right * Math.abs(DIR.dot(ALONG))) / 2
+    const out = Math.max(MID.dot(LAY) - front - EDGE.at, MID.dot(ALONG) - KITCHEN_SLID.dot(ALONG) - end - COOK_TABLE.along[1])
+    height += (Math.max(over, height) - height) * overTable(out)
+  }
+  MID.y = height
+  // ---- his hands with it: at its ends, or under it (where he's drawn now: his figure's moved on after)
+  if (T.phase === 'toBoard' || sacks || (outOf && own)) {
+    const e = A.ends, turn = A.over * Math.PI
+    const back = Math.sin(turn) * (arm.out / 2 + PALM), up = THREE.MathUtils.lerp(-Math.cos(turn) * (arm.up / 2 + PALM), 0, e)
+    const apart = THREE.MathUtils.lerp(Math.min(HANDS_APART, Math.max(0.09, arm.right / 2 - 0.07)), arm.right / 2 + 0.025, e)
+    V.copy(MID).addScaledVector(OUT, -back)
+    V.y = MID.y + arm.up / 2 + up
+    if (outOf) {
+      // (the other hand's at the door)
+      const h = fig.userData.handsAt as { left: THREE.Vector3; right: THREE.Vector3 }
+      const mine = h.left.distanceToSquared(T.hand) < h.right.distanceToSquared(T.hand) ? h.left : h.right
+      if (cubbyReachAt(T.t) < 1) mine.copy(asDrawn(V))
+    } else {
+      asDrawn(HANDS.left.copy(V).addScaledVector(DIR, -apart))
+      asDrawn(HANDS.right.copy(V).addScaledVector(DIR, apart))
+      fig.userData.handsAt = HANDS
+    }
+  }
+  return true
+}
+
+/** which way what he holds lies this frame (Roasting's flatQ takes it) */
+export const heldDir = () => DIR
+/** where the piece of `key` goes this frame, its node's place in `frame`; false: not one he has */
+export function heldAt(p: Piece, frame: THREE.Object3D, out: THREE.Vector3): boolean {
+  const i = A.held.indexOf(p)
+  if (i < 0) return false
+  const at = A.arm.at[i], b = A.boxes[i]
+  out.copy(MID).addScaledVector(OUT, at.out - (b.out[0] + b.out[1]) / 2).addScaledVector(DIR, at.right - (b.right[0] + b.right[1]) / 2)
+  out.y = MID.y + at.up - b.up[0]
+  frame.worldToLocal(out)
+  return true
+}
+
+// ---- laying them down on the board, his place at it reached
+
+/** each piece being laid: from where and how it was in his hands, how long since he began, which one in turn it is */
+interface Laid { from: THREE.Vector3; q: THREE.Quaternion; t: number; n: number; box: HeldBox }
+const LAID = new WeakMap<Piece, Laid>()
+const DOWN = { fig: null as THREE.Object3D | null, pieces: [] as Piece[], t: 0 }
+/** he's there with them: each laid from his hands, the one on top first */
+export function layFrom(pieces: Piece[]) {
+  const order = [...pieces].sort((a, b) => (A.arm.at[A.held.indexOf(b)]?.up ?? 0) - (A.arm.at[A.held.indexOf(a)]?.up ?? 0))
+  order.forEach((p, n) => {
+    const box = A.boxes[A.held.indexOf(p)]
+    if (box) LAID.set(p, { from: p.node.position.clone(), q: p.node.quaternion.clone(), t: 0, n, box })
+  })
+  DOWN.fig = hisFigure()
+  DOWN.pieces = order.filter((p) => LAID.has(p))
+  DOWN.t = 0
+}
+/** how far down a piece is this frame (0 in his hands .. 1 lying), its place in between put on its node given where it's to lie (`at`, `q`, its
+ * node's frame's; `arc` higher on the way); 1 when it isn't being laid */
+export function layDown(p: Piece, dt: number, at: THREE.Vector3, q: THREE.Quaternion, arc: (k: number) => number): number {
+  const L = LAID.get(p)
+  if (!L) return 1
+  L.t += dt
+  const k = laidBy(L.t, L.n)
+  p.node.position.lerpVectors(L.from, at, k)
+  p.node.position.y += arc(k)
+  p.node.quaternion.slerpQuaternions(L.q, q, k)
+  if (k >= 1) LAID.delete(p)
+  return k
+}
+export const beingLaid = (p: Piece) => LAID.has(p)
+
+const C0 = new THREE.Vector3()
+/** how low his hands go over the board: its wood, and the hand's own half */
+const OVER_WOOD = 0.047 + HAND + 0.003
+/** his hands with what he's laying (the pieces moved for this frame already): under it to begin with, out from under it on his side as it comes down;
+ * on one piece's two ends, or each on one of two going to either side; let go once they all lie */
+export function layHands(dt: number) {
+  const fig = DOWN.fig
+  if (!fig) return
+  DOWN.t += dt
+  if (!fig.parent || DOWN.t > allDown(DOWN.pieces.length) || CHEF_TRIP.phase !== 'prepping') { DOWN.fig = null; DOWN.pieces = []; return }
+  fig.getWorldPosition(P)
+  let lo = Infinity, hi = -Infinity, far = 0
+  let a: Piece | null = null, b: Piece | null = null
+  const middle = (p: Piece, out: THREE.Vector3) => {
+    // (its box's middle, laid flat along the table: turned as it's turned now)
+    const L = LAID.get(p), box = L?.box ?? A.boxes[A.held.indexOf(p)]
+    out.set(0, 0, 0)
+    if (box) {
+      out.addScaledVector(DIR, (box.right[0] + box.right[1]) / 2).addScaledVector(OUT, (box.out[0] + box.out[1]) / 2)
+      out.y += (box.up[0] + box.up[1]) / 2
+    }
+    out.add(p.node.position)
+    p.node.parent?.localToWorld(out)
+    return out
+  }
+  for (const p of DOWN.pieces) {
+    const at = middle(p, C0).dot(ALONG)
+    if (at < lo) { lo = at; a = p }
+    if (at > hi) { hi = at; b = p }
+  }
+  if (!a || !b) return
+  const spread = Math.min(1, (hi - lo) / 0.4)
+  for (const [h, p, s] of [[HANDS.left, a, -1], [HANDS.right, b, 1]] as const) {
+    const L = LAID.get(p), k = L ? laidBy(L.t, L.n) : 1, box = L?.box ?? A.boxes[A.held.indexOf(p)]
+    const deep = box ? box.out[1] - box.out[0] : 0.1, tall = box ? box.up[1] - box.up[0] : 0.1, long = box ? box.right[1] - box.right[0] : 0.2
+    middle(p, h).addScaledVector(ALONG, s * Math.min(HANDS_APART, Math.max(0.09, long / 2 - 0.07)) * (1 - spread)).addScaledVector(LAY, (deep / 2 + PALM) * ease(k * 1.6))
+    h.y += THREE.MathUtils.lerp(-tall / 2 - PALM, 0.01, ease(k * 1.6))
+    if (h.y < OVER_WOOD) h.y = OVER_WOOD
+    far = Math.max(far, P.dot(LAY) - h.dot(LAY))
+  }
+  fig.userData.handsAt = HANDS
+  // (leaning in to what's further over the board)
+  fig.userData.lean = 0.24 * Math.min(1, Math.max(0, (far - 0.7) / 0.7)) * Math.sin(Math.PI * Math.min(1, DOWN.t / allDown(DOWN.pieces.length)))
+}
