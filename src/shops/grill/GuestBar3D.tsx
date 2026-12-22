@@ -181,7 +181,7 @@ import { crowdAmbience } from '@/shops/grill/sounds/fireAmbience'
 import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
-import { backAlong, ownerRound, ownerSpare } from './bar'
+import { backAlong, ownerRound } from './bar'
 import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
@@ -5304,7 +5304,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (HAND_WASH.ask === 'wash' && !SHOP.leaving && !(open && ownerServes)) {
       if (bossWash.current) { bossWash.current.manual = true; HAND_WASH.ask = null }
       // (item 1836: the hood first, the doors just open; asked meanwhile, he goes once it's on)
-      else if (ownerSpare('wash', open)) {
+      else if (ownerFree('wash') && !bossAway() && !HOOD_DUTY.wait) {
         HAND_WASH.ask = null
         const from = bossNow(), path = washWay(from)
         bossWash.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: OWNER_YAW, manual: true, home: from }
@@ -5315,7 +5315,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     HAND_WASH.boss = (!!bossWash.current?.manual && bossWash.current.phase !== 'back')
       || (open && ownerServes && waiters.current.some((x) => x.phase === 'handGo' || x.phase === 'handwash'))
     if (open && !SHOP.leaving && !bossWash.current && PILE.saidDay !== SHOP.day && bossCleans(SHOP.day, PILE.n)
-      && performance.now() - SHOP.openedAt > 9000 && (ownerServes || ownerSpare('wash', open))) {
+      && performance.now() - SHOP.openedAt > 9000 && (ownerServes || (ownerFree('wash') && !bossAway() && !HOOD_DUTY.wait))) {
       PILE.saidDay = SHOP.day
       STAFF_SAY.say('owner', PILE_LINE)
       if (ownerServes) PILE.n = 0
@@ -10562,12 +10562,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (looked about every quarter of a second, not every frame; the owner serving with no server hired: not while he's off washing up
         // (item 216))
         // (nor while he's away from his place at the fire (item 1057: carried off and let down across the room, he was hidden there and
-        // stood at his place at once to go out from it): once he's back at it; item 1836: nor, the doors just open, till he's switched the hood on)
+        // stood at his place at once to go out from it): once he's back at it)
         // (item 1393: one off today takes nothing more on: home, below; item 1407: their cloth put away first)
         if (w.t >= 0.25 && offToday(wi) && !ownerServes && wi !== H && !w.out && ragLeft(wi)) {
           w.t = 0
           clothAway()
-        } else if (w.t >= 0.25 && !offToday(wi) && !(ownerServes && !ownerSpare('serve', open))) {
+        } else if (w.t >= 0.25 && !offToday(wi) && !(ownerServes && (!ownerFree('serve') || bossAway()))) {
           w.t = 0
           // (not at their place: the day's first moment, stood where it was before the kitchen's floor was looked at (in the miso pot): over to it)
           // (or by the takeaway stand, waiting there (item 722))

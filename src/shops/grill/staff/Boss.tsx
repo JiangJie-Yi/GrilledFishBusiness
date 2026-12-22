@@ -76,7 +76,7 @@ import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/ti
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
 import { safeWatch } from '@/shops/grill/rooms/safeWatch'
-import { safeClear, safeDropS, safeGo, safeLate, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
+import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, RUB, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
@@ -3282,14 +3282,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const fanIn = fanHome(fs)
     // ---- (item 1836) the hood over his fire his to switch: on as the shop opens, off as the night's over and the fire's out, by its cord at his
     // place (below, as what he's at is worked out); nobody there to in time, it stops by itself. What he's off to waits while he's at the
-    // cord, and his ways up for the night till it's done, as they wait for his fan
+    // cord, and while another figure of him's out (washing up still as the shop shuts: this one, hidden, would be off to the till meanwhile, and
+    // he'd be there at once as he'd done); his ways up for the night, till the hood's off, as they wait for his fan
     HOOD_NOW.open = open; HOOD_NOW.closing = SHOP.leaving || leftSeen.current; HOOD_NOW.hood = AIR.hood; HOOD_NOW.lit = OWNER_GRILL.lit
     HOOD_NOW.used = OWNER_GRILL.over > 0 || SELF_GRILL.on || (!open && OWNER_GRILL.lit && VIEW_NOW.id === 'grill')
     HOOD_NOW.minute = minutesNow()
     HOOD_NOW.out = OWNER_OUT.on || bd.phase !== 'off'; HOOD_NOW.pulling = !!cordPull.current
     const hoodDo = hoodJob(HOOD_DUTY, HOOD_NOW, dt)
     if (hoodDo === 'late') switchHood(false)
-    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW), handsIn = fanIn && !cordPull.current, offIn = handsIn && !hoodWaits
+    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
     // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
@@ -3862,7 +3863,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // ---- (item 1741) the night's money still in his bag, at his place on his round with nothing else on: up with it as soon as nobody's
     // awake up there to see him at it (or it's late in the morning: safeLate)
     if (bagUp && bd.phase === 'off' && !edit && !open && !away.current && !carry.current && !sit.current && !hourDue && !tillTrip.current && !catTrip.current
-      && Math.hypot(s.x, s.z) < 0.05 && handsIn && safeGo(safeWatch(open), getClock().minute) && startSafe()) {
+      && Math.hypot(s.x, s.z) < 0.05 && offIn && safeGo(safeWatch(open), getClock().minute) && startSafe()) {
       setSay({ text: pick3('好，把錢拿上去收好。', 'よし、金を上に仕舞ってくる。', "Right, the money up to the safe."), key: Date.now() })
     }
     const bedOn = bd.phase !== 'off' && !edit
@@ -4240,9 +4241,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             // (item 1741: not with any of those living in awake up there: the bag kept on him meanwhile, at his round)
             if (tr) {
               tillTrip.current = null
-              if (!tr.minded && bagToSafe(TILL_CASH.box) && safeGo(safeWatch(open), getClock().minute) && startSafe()) { /* (up to the safe) */ }
-              else if (!tr.minded && bagToSafe(TILL_CASH.box)) setSay({ text: pick3('樓上還有人醒著，錢先帶在身上，晚點再收。', '上はまだ起きてるな。金は持っておいて後で仕舞おう。', "They're still up upstairs. I'll keep the money on me and put it away later."), key: Date.now() })
-              else if (!tr.minded && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
+              // (item 1836: the hood over his fire off first, if he's not switched it off yet; then up with it from his place (above))
+              const next = tr.minded ? 'none' : safeNext(bagToSafe(TILL_CASH.box), safeGo(safeWatch(open), getClock().minute), hoodWaits)
+              if (next === 'up' && startSafe()) { /* (up to the safe) */ }
+              else if (next === 'up' || next === 'later') setSay({ text: pick3('樓上還有人醒著，錢先帶在身上，晚點再收。', '上はまだ起きてるな。金は持っておいて後で仕舞おう。', "They're still up upstairs. I'll keep the money on me and put it away later."), key: Date.now() })
+              else if (!tr.minded && next === 'none' && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
             }
             // (item 1741: down again with it, one come in on him at it: later, then)
             else if (bd.safeBack) {

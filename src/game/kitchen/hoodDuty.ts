@@ -70,9 +70,6 @@ export function hoodJob(d: HoodDuty, n: HoodNow, dt: number): HoodJob | null {
   if (!n.lit && (d.skipped || d.t >= HOOD_OFF_LAST)) return 'late'
   return !n.lit || d.stood >= HOOD_EMBERS ? 'off' : null
 }
-/** whether anything else he'd be sent off on waits for it, the shop `open`: his to switch on still (`wait`); and in the frame the doors open, asked before
- * he's seen them open himself (nobody hired for the floor, he was off to the sink's basket in that very frame) */
-export const hoodFirst = (d: HoodDuty, open: boolean) => d.wait || (open && !d.open)
 /** whether his going up for the night (or to feed the cat, to his bath) waits for it: it's his to switch off, nobody's cooking, and it's not
  * gone on too long */
 export const hoodHolds = (d: HoodDuty, n: HoodNow) => !n.open && d.due && n.hood && !n.used && d.t < HOOD_OFF_LAST
