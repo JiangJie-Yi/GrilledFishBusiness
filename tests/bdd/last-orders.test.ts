@@ -78,13 +78,18 @@ feature('打烊前後的外帶不丟單（第 1837 項）', () => {
     and('說好的時間到了還沒好，才道歉退錢', (w) => { expect(lateFate(w.o, 45, w.close + 45)).toBe('sorry') })
     and('再怎麼久也不超過收店後一小時', (w) => { expect(lateFate({ ...w.o, due: 1200 }, OWED_MOST, w.close + OWED_MOST)).toBe('sorry') })
   })
-  scenario('收下的單都趕得上：照預估，最後一位內用客人離開以前就交到手上', ({ then, and }) => {
-    then('最晚交出去的時間，跟內用客人最晚待到幾點一樣', () => { expect(PAST_CLOSE).toBe(CLOSE_HARD); expect(PAST_CLOSE).toBeLessThanOrEqual(OWED_HARD) })
-    and('從打烊前一小時到最後一分鐘，收下的每一張，做好加上交給客人都不超過', () => {
+  // (item 1837: timed over a whole busy night, packed to handed took 34 to 86 minutes, where 20 had been reckoned)
+  scenario('收下的單都趕得上：照預估，打烊不久就裝好，員工還在的時候交到手上', ({ then, and }) => {
+    const taken = (check: (ready: number, left: number) => void) => {
+      let n = 0
       for (let left = 0; left <= 60; left++) for (const cook of [0, 5, 12, 20, 30]) for (const ahead of [0, 3, 8]) for (const each of [3, 6, 12]) {
-        if (takesOrder([cook], left, ahead, each, false)) expect(readyIn([cook], ahead, each) + HAND_MIN).toBeLessThanOrEqual(left + CLOSE_HARD)
+        if (takesOrder([cook], left, ahead, each, false)) { check(readyIn([cook], ahead, each), left); n++ }
       }
-    })
+      expect(n).toBeGreaterThan(0)
+    }
+    then('最晚交出去的時間，就是員工最晚等到的時間', () => { expect(PAST_CLOSE).toBe(OWED_MOST) })
+    and('從打烊前一小時到最後一分鐘，收下的每一張，裝好加上排隊結帳都不超過', () => { taken((ready, left) => expect(ready + HAND_MIN).toBeLessThanOrEqual(left + OWED_MOST)) })
+    and('而且打烊後 10 分以內就裝好，輪不到道歉', () => { expect(PAST_CLOSE - HAND_MIN).toBe(10); taken((ready, left) => expect(ready).toBeLessThan(left + OWED_HARD)) })
   })
   scenario('一晚最多跟兩位客人說收單了', ({ then }) => { then('之後就不再有人專程進來問', () => { expect(TURNED_MOST).toBe(2) }) })
 })

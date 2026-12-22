@@ -18,17 +18,17 @@ export function eachMin(gaps: readonly number[], standing = 0) {
   return Math.min(EACH_MOST, Math.max(AHEAD_MIN, each))
 }
 
-/** from packed to in its customer's hands: carried out to the till, their turn to pay come, the bag turned for and handed over (as timed near closing, two or
- * three before them at the till: 20 to 27 of the game's minutes) */
-export const HAND_MIN = 20
-/** how long past closing one may still be handed over: till the last of those sat in are seen out (app/timing's CLOSE_HARD), the staff in anyway */
-export const PAST_CLOSE = 30
+/** from packed to in its customer's hands: carried out to the till, their turn to pay come, the bag turned for and handed over (as timed over a whole busy
+ * night, two or three before them at the till: 34 to 86 of the game's minutes, near closing 20 to 50) */
+export const HAND_MIN = 50
+/** how long past closing one may still be handed over: as long as the staff stay for one (OWED_MOST below) */
+export const PAST_CLOSE = 60
 /** and in the last minutes, nothing's taken however quick (item 329) */
 export const LAST_MIN = 10
 /**
  * Whether an order to take away's taken, `left` minutes before closing: each of its dishes `cookMin` minutes on the fire as it burns now, `ahead`
- * skewers waiting for the fire before it, `each` minutes a skewer (eachMin). One who's come in for it waits at the till: in their hands before those sat in
- * are seen out. One on the phone or through an app comes for it, by closing (item 329: fish of half an hour on the fire was taken at 04:25, the
+ * skewers waiting for the fire before it, `each` minutes a skewer (eachMin). One who's come in for it waits at the till: in their hands while the staff
+ * stay, so packed within minutes of closing. One on the phone or through an app comes for it, by closing (item 329: fish of half an hour on the fire was taken at 04:25, the
  * shop kept open for it, everyone paid overtime and the night's rate: near closing only what's quick, and in the last minutes nothing)
  */
 export const takesOrder = (cookMin: readonly number[], left: number, ahead: number, each: number, phone: boolean) =>
