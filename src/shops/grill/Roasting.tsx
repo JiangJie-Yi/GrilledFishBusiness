@@ -2519,16 +2519,22 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     let queued = 0
     for (const p of pieces.current) if (p.fetching && present(p)) queued++
     HELPER_OUT.queued = queued
-    // (not while he's off plating or at the charcoal, or out carrying for the floor: the orders wait till he's back at the board)
+    // (not while he's off plating or at the charcoal, or out carrying for the floor: the orders wait till he's back at the board; item 1844:
+    // and that they do is told (FETCHER.due), so that he comes back for them)
     // (item 1393: nor one off today, finishing up to go home, nor one not in at the board yet: they wait for him)
     // (item 1562: nor while he's at the torch, over at the owner's place at the fire or on his way there or back)
-    if (T.phase === 'idle' && chefLive && PLATER_OUT.id !== FETCHER.id && HELPER_OUT.id !== FETCHER.id && TORCH.who !== 'second' && ON_DUTY.in.has(FETCHER.id ?? '') && !crew.some((m) => m.id === FETCHER.id && m.off)) {
+    const out = PLATER_OUT.id === FETCHER.id, on = T.phase !== 'idle'
+    FETCHER.due = null
+    if ((chefLive || out) && HELPER_OUT.id !== FETCHER.id && TORCH.who !== 'second' && ON_DUTY.in.has(FETCHER.id ?? '') && !crew.some((m) => m.id === FETCHER.id && m.off)) {
       // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it)
       const onBoard = pieces.current.filter((p) => p.staged && !p.fetching && !p.loose && present(p) && !p.eaten && !roast.rawDish?.items.includes(p.id)).length
-      const trip = nextTrip(pieces.current.filter((p) => p.fetching && present(p)).map((p) => ({ key: p.key, id: p.id, at: p.stagedAt })), boardRoom(onBoard))
+      const mine = (p: Piece) => on && T.keys.includes(p.key)
+      const trip = nextTrip(pieces.current.filter((p) => p.fetching && present(p) && !mine(p)).map((p) => ({ key: p.key, id: p.id, at: p.stagedAt })),
+        boardRoom(onBoard, on ? pieces.current.filter((p) => p.fetching && present(p) && mine(p)).length : 0))
+      if (trip && (out || on)) FETCHER.due = on || onBoard ? 'some' : 'bare'
       // (busy from now: not sent off for plates in this same frame (GuestBar3D))
-      if (trip) {
-        T.store = trip.store; T.keys = trip.keys; T.t = 0; T.phase = 'toStore'; FETCHER.busy = true
+      else if (trip) {
+        T.store = trip.store; T.keys = trip.keys; T.t = 0; T.phase = 'toStore'; FETCHER.busy = FETCHER.fetched = true
         T.ids = trip.keys.map((k) => pieces.current.find((p) => p.key === k)?.id ?? '')
       }
     }

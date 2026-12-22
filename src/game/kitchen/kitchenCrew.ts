@@ -13,6 +13,26 @@ export function platerOf<T extends Cook>(crew: T[], house: T): T {
 /** whether the plater may go off now (for plates, charcoal, the rice): not the second cook while he's on a round with an order */
 export const platerFree = (isFetcher: boolean, fetching: boolean) => !(isFetcher && fetching)
 
+/** (item 1844) how long he stands at his place to be sent for the orders before he goes on with something else (his own pace's seconds): the
+ * grill looks round every .35 to 1.6 s (data/chefs' pace) */
+export const FETCH_HOLD = 2
+/**
+ * (item 1844) with no third cook, the second both plates and fetches: when he's to go for the orders waiting in their stores, among all else there
+ * is for him. They weren't among what he picked from at all: he went only if the grill happened to look while he stood with nothing on, and
+ * turning round at his place used that moment up. At x2 he went for them 3 of the 12 times he was free, eight orders in their stores and the
+ * board and the fire bare for as long as 43 s, a stir of the soup and the daikon before them.
+ * With nothing raw on the board (`bare`) they come `first`, before what else somebody's waiting on, and turn about with it: just back from them
+ * (`fetched`), one of those. Otherwise `after` those, before the odd jobs of a quiet moment. `plates`: the plating place bare with food on the fire,
+ * plates for it before he goes. `null`: nothing to fetch, a third cook there, or he's stood waiting too long (`held`): as without them.
+ */
+export function fetchTurn(s: { lone: boolean; due: null | 'some' | 'bare'; fetched: boolean; held: number
+  /** clean plates at the plating place or on their way to it, those in the racks, and what's on the fire */
+  plates: number; racks: number; onFire: number }): 'plates' | 'first' | 'after' | null {
+  if (!s.lone || !s.due || s.held >= FETCH_HOLD) return null
+  if (s.due === 'some' || s.fetched) return 'after'
+  return s.plates <= 0 && s.racks > 0 && s.onFire > 0 ? 'plates' : 'first'
+}
+
 /**
  * (item 845, the Tester window's 872) who lends the floor a hand: the second cook (hired, or the shop's own) it was, only while there's a
  * third cook at the plating (with none, the second plates himself); none else.

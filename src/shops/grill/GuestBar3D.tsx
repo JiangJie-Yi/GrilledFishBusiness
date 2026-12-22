@@ -188,7 +188,7 @@ import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { ownerCoal } from '@/game/kitchen/fireTend'
 import { backAlong, ownerRound, rightTo } from './bar'
-import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
+import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, fetchTurn, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
 import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, REST_GRAB, REST_S, ballsFor, basketOf, cabinetOvernight, chopsPlace, chopsWashS, onPlace,
@@ -2450,6 +2450,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     stirAt?: FillAt
     /** (item 1133, its third batch) how long they've waited short of where their way ends for a server stood there (their pace's seconds) */
     queued?: number
+    /** (item 1844) how long the second cook's stood at his place to be sent for the orders in their stores (kitchenCrew's fetchTurn) */
+    held?: number
     /** (item 1580) the owner out on it, not the plater: his own rice of an afternoon, said and gone to (bar's RICE_ERRAND) */
     owner?: boolean }>({ phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 })
   /** (item 1393) who plates: another come to it (a third cook hired with the second at it) once what's under way is done and put down, not in the
@@ -8284,11 +8286,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // from his place while he was still out at the door or on his way, which was where his mark was, and home to it, he went out to the
         // steps and jumped back (item 411))
         // (item 1525: nor while he's out carrying for the floor (GuestBar3D walks him as the helper): what's wanting him waits till he's back)
-        if (!pl.owner && !ownerRice && pl.t > 0.5 && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id)) && !plater?.off
+        // (item 1844: sent for the orders: he's no longer waiting to be)
+        if (FETCHER.busy) pl.held = 0
+        if (!pl.owner && !ownerRice && pl.t > PICK_S && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id)) && !plater?.off
           && !(plater && HELPER_OUT.id === plater.id)
           // (item 1832: the doors just open, not before the grill's said whether the fire wants anything: off for the rice the moment they opened,
           // the fire out, the first charcoal waited for him to be back from the cooker)
           && !(open && FIRE_TEND.at < SHOP.openedAt && performance.now() - SHOP.openedAt < FIRE_LOOK_MS)) {
+          // (item 1844: the second cook plating with no third: the orders waiting in their stores are his to fetch as well, among the rest here;
+          // `theirs`: what he takes up now is something else somebody's waiting on, or an odd job: his turn for the orders next)
+          const fetchNow = fetchTurn({ lone: !!plater && FETCHER.id === plater.id, due: open && !SHOP.leaving ? FETCHER.due : null, fetched: FETCHER.fetched, held: pl.held ?? 0,
+            plates: PLATING.stock + PLATING.coming, racks: PLATE_RACK.n + LOW_RACK.n, onFire: OWNER_GRILL.over })
+          let theirs = true
           pl.t = 0
           // (item 835: how long the oldest of each of his three jobs for those sat at the bar has been waited on (ms), -1 none he can take now)
           const tq = performance.now(), atBar = open && !SHOP.leaving && !!STATION_OBJ.group
@@ -8308,6 +8317,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (open && !SHOP.leaving && FIRE_TEND.want && !FIRE_TEND.done && !(OWNER_OUT.by === 'coal' && FIRE_TEND.want !== 'water')) {
             // (the fire's asked for, first of all: charcoal out of the crate or the bed raked over, with the irons in the bay (item 1832: not with the
             // owner off to it himself already; waiting only for his fire to be clear, he leaves it to them), or water from the bucket on the table by it)
+            theirs = false
             pl.pos.copy(home())
             pl.fire = FIRE_TEND.want
             away(true)
@@ -8320,12 +8330,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else if (!kitchenJob.current && KITCHEN.left.some((l) => l.t >= l.of - FINISH_S)) {
             // (item 1006: a dish left at its station to cook by itself, at its end: back to it to see to it and take it out, before all but
             // the fire (the fries or the soup kept from going over))
+            theirs = false
             const k = KITCHEN.left.findIndex((l) => l.t >= l.of - FINISH_S)
             const l = KITCHEN.left.splice(k, 1)[0]
             kitchenJob.current = { guest: l.guest, seat: l.seat, id: l.id, station: l.station, of: l.of, row: l.row, more: l.more, back: true, t0: l.t, takeout: l.takeout }
             pl.pos.copy(home())
             setOff(l.station === 'board' ? prepSpot() : inBar(`${l.station}-front`, home()).setY(0), 'toStation')
             away(true)
+          } else if (fetchNow === 'plates') {
+            // (food on the fire and not one plate for it: those before he goes for more)
+            theirs = false
+            goPlates()
+          } else if (fetchNow === 'first') {
+            // (nothing raw on the board: he stands there, and the grill sends him as it looks round next (Roasting's runChef))
+            pl.held = (pl.held ?? 0) + PICK_S
           } else if (open && !SHOP.leaving && !dayPrep.current.rice && riceGoes(RICE.kama) && anyInStock(['Onigiri'])) {
             // (item 837, the Tester window's: the day's first pot of rice put on first thing, before the plates: the plates went first, then
             // only with no one waiting, and the day's rice was ready 45 to 77 minutes after the doors opened, the soup 57 to 89, the first to
@@ -8421,6 +8439,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             riceRun()
           } else if (open && !SHOP.leaving && (soupGoes(SOUP.pot) || topUpGoes(SOUP.pot, SOUP.left)) && anyInStock(['MisoSoup']) && (BOWLS.want.some((x) => x.soup) || topUpGoes(SOUP.pot, SOUP.left) || !platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n))) {
             soupRun()
+          } else if (fetchNow === 'after') {
+            // (nothing else anybody's waiting on, only the odd jobs below: the orders before those)
+            pl.held = (pl.held ?? 0) + PICK_S
           } else if (open && !SHOP.leaving && lowGoes(LOW_RACK.n, LOW_RACK.coming, PLATE_RACK.n)) {
             // (the low rack by the table run low, nothing else wanting: across to the racks for a carry of plates to fill it)
             pl.pos.copy(home())
@@ -8453,6 +8474,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             pl.pos.copy(home())
             setOff(garnishSpot(), 'toGrate')
             away(true)
+          }
+          if (pl.phase !== 'idle') {
+            pl.held = 0
+            if (theirs) FETCHER.fetched = false
           }
         }
       } else if (pl.phase === 'toBay') walk(() => { pl.phase = 'coal' })
@@ -15592,6 +15617,8 @@ type BossErrand = { path: THREE.Vector3[]; len: number; t: number; pos: THREE.Ve
 /** (item 1832) scratch: the feet of whoever's at the irons; how long they wait for them, in use, before they go back (s); how long after the doors
  * open the plater waits to hear whether the fire wants anything before they begin on the day's other work (ms) */
 const COAL_FEET = new THREE.Vector3(), IRONS_WAIT = 4, FIRE_LOOK_MS = 3000
+/** how long the plater's at his place before he takes up the next thing (his own pace's seconds) */
+const PICK_S = 0.5
 /** (item 1832) the plater's steps for charcoal, from setting off for it (the sack first with the crate low) to the irons put back; how the owner stands this
  * frame for going to it himself (game/kitchen/fireTend's ownerCoal), and how long after the last thing his hands were at he turns and goes (s) */
 const COAL_PHASES: ReadonlySet<string> = new Set(['toCoalSack', 'liftSack', 'toFill', 'fillCrate', 'toBay', 'coal'])
