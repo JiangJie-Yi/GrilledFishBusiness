@@ -477,8 +477,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // (tests/e2e/_stock852.mjs, 16.8 cm). Here: his clipboard 0.11 short of the fridge's back, his back 0.2 short of the crates' fronts
     // (0.83 in), and come back from either side he turns a quarter to it, not round past the crates (facing along the room, coming back the
     // other way his turn took his clipboard into them, 6 cm))
+    // (item 1820: the crates' short sides to the room now, their fronts 0.77 in: he stands 4.5 cm nearer the fridge, his hands at his sides
+    // (0.30 out from his middle) turned clear of them, his clipboard 6.5 cm short of the fridge's back still)
     const sto = storeOf(counters)
-    if (sto) return sto.at(sto.mid + 0.48, 0.5)
+    if (sto) return sto.at(sto.mid + 0.48, 0.455)
     const last = fridges[fridges.length - 1]
     // (out from the crates and the cartons into the aisle (the owner's: stood against them, he read as staring at the wall), clear of the
     // fridge's front and its doors, a little along from it (the owner's: squeezed half into the gap by it). The wall's at farOf (the crates
@@ -514,10 +516,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   /** out of the stock room from his place in it (item 481): just inside its doorway, through it, before it in the aisle; none without it */
   const outOfStore = () => (storeWay ? [storeWay.inside.clone(), storeWay.mid.clone(), storeWay.out.clone()] : [])
   /** (item 1304) where he stands aside out of the floor's staff's way to the sweeping things in the far corner (the lane past his place is
-   * one body wide): by the doorway's near side, in from it, clear of the tissues and cleaning things in that corner (his hand 4.5 cm short of
-   * them) and of their way in through the doorway and on along the lane (0.47 from its middle at the nearest); how long he takes to get
-   * there and back */
-  const asideAt = useMemo(() => store && store.at(store.room[0] + 0.12, 0.55), [store])
+   * one body wide): by the doorway's near side, in from it, clear of what stands in that corner and of their way in through the doorway and on
+   * along the lane (0.46 from its middle at the nearest); how long he takes to get there and back. (Item 1820: the water bottles' rack there
+   * now, their necks out to 0.80 in, a good 9 cm nearer than the tissues that were: at 0.55 in his hand brushed them as he turned) */
+  const asideAt = useMemo(() => store && store.at(store.room[0] + 0.1, 0.5), [store])
   const ASIDE_S = 0.9
   /** his way out into the side counter's aisle, across from his place */
   // (from the stock room, across from the doorway a little toward the wall's end, as it was while his place was in that corner (item 852:
@@ -2452,17 +2454,24 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // (item 1811: for the owner in for a candle, at his own place further in)
     STORE_PASS.stay = s.phase === 'idle' ? away.current.k <= 0 : outPast
     const settling = s.phase === 'idle' && !!g.current && Math.abs(Math.atan2(Math.sin(s.face - g.current.rotation.y), Math.cos(s.face - g.current.rotation.y))) > 0.6
-    if (g.current) g.current.userData.walking = (s.phase !== 'idle' && !waits) || settling || away.current.go
+    // (item 1820: and all the while he's stood aside, his hands at his sides: his clipboard or his game held before him there was in whoever
+    // went by)
+    const aside = away.current.go || away.current.k > 0
+    if (g.current) g.current.userData.walking = (s.phase !== 'idle' && !waits) || settling || aside
     // (his hands down at his sides, not held out before him holding nothing (StaffFigure's carrying): going about in the stock room, turning at
     // his place, and come to take a case till it's in them (item 854: held out they went into the cartons, the fridges' backs and the milk
     // crates); held out as before going about the shop (down at his sides there, his left hand went 22 cm into the cats' stand at the door))
     const inStore = !!storeWay && behindOf(s.pos) > 0.15
     // (item 1827: and what he acts out there kept to his own place: his head went back into the cartons, 14 cm)
-    if (g.current) g.current.userData.narrow = inStore
+    if (g.current) g.current.userData.narrow = inStore ? 1 : 0
     // (item 1777: never down with a water bottle in them; item 1792: nor with the paper cups' sleeve or their bin's bag)
+    // (item 1820: but with none in them yet, on his way up to the rack for one, or any more, back from it with the empty on it: held out, the
+    // right went 12 cm into the beer crates beside it as he turned)
+    const j = jug.current, bare = c?.kind === 'jug' && j.rack.on && ((s.phase === 'take' && s.t < RACK_STEP)
+      || (s.phase === 'back' && j.stow > 0 && rackBackAt(j.stow) < RACK_STEP))
     const cupHands = (c?.kind === 'cups' && s.phase !== 'idle' && s.phase !== 'back') || (c?.kind === 'cupBin' && (s.phase === 'work' || s.phase === 'back'))
-    if (g.current) g.current.userData.handsDown = (c?.kind === 'jug' && s.phase !== 'idle') || cupHands ? false
-      : settling || away.current.go || ((s.phase === 'go' || s.phase === 'back') && inStore) || (s.phase === 'take' && !inArms())
+    if (g.current) g.current.userData.handsDown = bare ? true : (c?.kind === 'jug' && s.phase !== 'idle') || cupHands ? false
+      : settling || aside || ((s.phase === 'go' || s.phase === 'back') && inStore) || (s.phase === 'take' && !inArms())
       || (c?.kind === 'drinks' && s.phase === 'work' && s.filled && !inArms())
     // (at a toilet's door: near enough to have it open; in, past it)
     if (c?.kind === 'roll' && wcs) {

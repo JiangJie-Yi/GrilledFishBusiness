@@ -958,13 +958,17 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // dustpan, the long broom clipped behind it) stood against the wall hung by its pan's grip on a peg of a rail (`rail`: its height and its
 // ends), its pan's middle `setBack` out from the wall, its mouth to the room; the mop standing in its bucket's wringer at `mop` (its bucket's
 // middle), leant back against the wall, and where to stand to it (`mopSpot`))
+// (item 1820: the drinks' cartons stand along the back wall beside all of it, their front 0.74 in, so both places to stand are on the lane's middle,
+// a body (0.22 to its side) clear of them: 0.6 and 0.78 in, whoever stood to the sets was 8 cm into them and whoever stood to the mop half in
+// them (as they were into the cartons and the beer crates where those stood before). To the mop turned to its bucket (sweepKit). A centimetre
+// the cartons' side of the lane's middle as it's walked (GuestBar3D's LANE_MID): they turn round there by the fridges' side, the pan in hand)
 export const KIT = {
   sets: [0.505, 0.695], setBack: 0.2,
   rail: { y: 0.5, x0: 0.43, x1: 0.77 },
   can: { x: 0.31, back: 0.1, side: 0.15, h: 0.215 },
-  spot: { x: 0.6, back: 0.6 },
+  spot: { x: 0.48, back: 0.54 },
   mop: { x: 0.86, back: 0.1 },
-  mopSpot: { x: 0.78, back: 0.46 },
+  mopSpot: { x: 0.48, back: 0.46 },
 }
 /** (item 1304) who has each set out (a floor server's index, the owner's too when he's serving; null on the stand), and whether it's off the
  * stand yet; where its dustpan's grip's end and its broom's handle are on the stand, the can's mouth, where to stand to them and a point
