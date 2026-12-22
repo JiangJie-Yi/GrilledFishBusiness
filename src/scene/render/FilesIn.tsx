@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { use, type ReactNode } from 'react'
+import { use, useEffect, useLayoutEffect, useReducer, useRef, type ReactNode } from 'react'
 import { paintMeanwhile } from './paintAhead'
 
 /**
@@ -35,13 +35,16 @@ manager.itemEnd = (url) => {
 /** nothing heard of any file for this long (ms): one of them isn't coming, and the shop's made with what there is, the rest as it was before */
 const STUCK_MS = 20_000
 let open = false, come: Promise<void> | null = null
+/** the last file's in and the shop's tree is being made, a little at a time between the frames; and who's told once it's up */
+let making = false
+const up = new Set<() => void>()
 /** what's to be waited for before the shop's made; null once it may be, and ever after */
 export function filesCome(): Promise<void> | null {
   if (open) return null
   if (!under.size) { open = true; return null }
   return (come ??= new Promise((done) => {
     heard = performance.now()
-    const go = () => { open = true; told = null; clearTimeout(t); done() }
+    const go = () => { open = making = true; told = null; clearTimeout(t); done() }
     const look = () => { const left = heard + STUCK_MS - performance.now(); if (left > 0) t = setTimeout(look, left); else go() }
     let t = setTimeout(look, STUCK_MS)
     told = go
@@ -53,5 +56,21 @@ export function filesCome(): Promise<void> | null {
 export function FilesIn({ children }: { children: ReactNode }) {
   const wait = filesCome()
   if (wait) use(wait)
-  return children
+  return <>{children}<Up /></>
+}
+function Up() {
+  useLayoutEffect(() => { making = false; for (const f of [...up]) f() }, [])
+  return null
+}
+/**
+ * Its children as they were for as long as the shop's tree is being made, and as they are once it's up. Anything new given to the 3D view meanwhile
+ * goes before the making, and what's been made of the shop is thrown away and begun again from the top: the page drawn again as the game's clock went on
+ * a minute was enough, once a second.
+ */
+export function StillWhileMade({ children }: { children: ReactNode }) {
+  const was = useRef(children)
+  const [, again] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => { up.add(again); return () => { up.delete(again) } }, [])
+  if (!making) was.current = children
+  return was.current
 }

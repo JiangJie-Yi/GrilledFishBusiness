@@ -11,6 +11,7 @@ import { keptForResume } from '@/game/system/resume'
 import { partsNow } from '@/game/system/savePoint'
 import { CAMERA_POSITION, CAMERA_FOV } from '@/app/camera'
 import { FramePacer } from '@/scene/render/FramePacer'
+import { StillWhileMade } from '@/scene/render/FilesIn'
 import { DrawnProbe, SfxEar } from '@/app/sceneParts'
 import { Prewarm } from '@/scene/render/Prewarm'
 import '@/shops/grill/kitchen/glazesAhead'
@@ -92,7 +93,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
         )}
         <Crash inline>
         {/* (a phone: no 3D view at all, a card in its place (PhoneClosed)) */}
-        {!NO_WEBGL && !flatGrill && <Canvas
+        {!NO_WEBGL && !flatGrill && <StillWhileMade><Canvas
           shadows={QUALITY.shadows ? 'percentage' : false}
           // phones get a lighter canvas (their screens are sharp enough, and the GPU memory is tight)
           // (a screen at its plain resolution (devicePixelRatio 1, as most desktops) is drawn a little finer than it shows, then scaled down:
@@ -155,7 +156,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
             crewOf={(id) => (id === dish.id ? crewNow : [])} onGuests={setShopGuests}
             livingOf={(id) => (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id]?.lives).map((w) => ({ id: w.id, role: w.role, look: w.look }))}
             phone={phone} inUse={DISHES.map((d) => d.id).filter((id) => [ordersBy.closed[id], ordersBy.open[id]].some((o) => Object.values(o ?? {}).some((n) => n > 0)))} />}
-        </Canvas>}
+        </Canvas></StillWhileMade>}
         </Crash>
       </div>
     </>

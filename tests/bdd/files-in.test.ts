@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createElement, Suspense, useMemo, type ReactNode } from 'react'
+import { createElement, Suspense, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot, extend, useLoader } from '@react-three/fiber'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
@@ -57,6 +57,54 @@ feature('店裡的東西等檔案到齊，一次做好（第 1833 項，店主�
     given('同一間店，直接做', async (w) => { line(w); shop(w, (children) => children); await w.show() })
     when('五個模型一個一個到', async (w) => { for (const n of SHOP) { w.come(`models/${n}.glb`); await settle() } })
     then('先到的東西每來一個新模型就重做一遍', (w) => { expect(w.there()).toHaveLength(5); expect(w.made[SHOP[0]]).toBeGreaterThan(3) })
+  })
+})
+
+feature('店做到一半，頁面重畫不會讓它從頭來（第 1833 項）', () => {
+  const N = 12, gl = { render: () => {}, setPixelRatio: () => {}, setSize: () => {}, shadowMap: {}, xr: { addEventListener: () => {}, removeEventListener: () => {} }, domElement: {} }
+  const newRoot = async () => {
+    const root = createRoot({ width: 4, height: 4, style: {} } as unknown as HTMLCanvasElement)
+    await root.configure({ gl: () => gl as unknown as THREE.WebGLRenderer, frameloop: 'never', size: { width: 4, height: 4, top: 0, left: 0 } })
+    return root
+  }
+  /** a page with the shop in a 3D view of its own, given to it anew each time the page is drawn (as Canvas does); the clock on the page goes on a minute while the
+   * shop's being made, its parts 3 ms each; `round`: what stands between the page and the view */
+  const page = async (w: Record<string, any>, round: (view: ReactNode) => ReactNode) => {
+    line(w)
+    const { FilesIn } = await import('@/scene/render/FilesIn')
+    const shopRoot = await newRoot(), pageRoot = await newRoot()
+    w.made = 0
+    const Part = ({ n, minute }: { n: number; minute: number }) => {
+      useMemo(() => { w.made++; if (w.made === N / 2) setTimeout(() => w.tick()); for (const t = performance.now(); performance.now() < t + 3;); }, [])
+      return createElement('object3D', { name: `${n} ${minute}` })
+    }
+    const View = ({ children }: { children?: ReactNode }) => { useLayoutEffect(() => { w.store = shopRoot.render(children) }); return null }
+    const Page = () => {
+      const [minute, setMinute] = useState(0)
+      w.tick = () => setMinute((m) => m + 1)
+      return round(createElement(View, null, createElement(Suspense, { fallback: null }, createElement(FilesIn, null, Array.from({ length: N }, (_, n) => createElement(Part, { key: n, n, minute }))))))
+    }
+    THREE.DefaultLoadingManager.itemStart('models/last.glb')
+    pageRoot.render(createElement(Page))
+    await settle()
+    w.come = async () => { THREE.DefaultLoadingManager.itemEnd('models/last.glb'); await new Promise((r) => setTimeout(r, 300)) }
+    w.there = () => w.store.getState().scene.children.map((o: THREE.Object3D) => o.name)
+  }
+  const ALL = (minute: number) => Array.from({ length: N }, (_, n) => `${n} ${minute}`)
+
+  scenario('時鐘在店做到一半時跳了一分鐘', ({ given, when, then, and }) => {
+    given('一間要分好幾口氣做的店，等最後一個檔案', async (w) => { const { StillWhileMade } = await import('@/scene/render/FilesIn'); await page(w, (view) => createElement(StillWhileMade, null, view)); expect(w.there()).toEqual([]) })
+    when('檔案到了，開始做', async (w) => { await w.come() })
+    then('每件只做一次', (w) => { expect(w.made).toBe(N) })
+    and('做好就換成最新的時間', (w) => { expect(w.there()).toEqual(ALL(1)) })
+    when('之後時鐘再跳', async (w) => { w.tick(); await settle() })
+    then('馬上跟著換', (w) => { expect(w.there()).toEqual(ALL(2)); expect(w.made).toBe(N) })
+  })
+
+  scenario('沒有擋著的話（原本的樣子）', ({ given, when, then }) => {
+    given('同一間店', async (w) => { await page(w, (view) => view) })
+    when('檔案到了，開始做', async (w) => { await w.come() })
+    then('做好的一半丟掉重來', (w) => { expect(w.there()).toEqual(ALL(1)); expect(w.made).toBeGreaterThan(N) })
   })
 })
 
