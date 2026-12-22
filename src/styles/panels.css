@@ -652,6 +652,8 @@ body:has(.view-menu) > .be { opacity: 0.15; pointer-events: none; }
   -webkit-mask-image: radial-gradient(ellipse 48% 54% at var(--focus-x, 38%) var(--focus-y, 56%), transparent 66%, #000 100%);
   mask-image: radial-gradient(ellipse 48% 54% at var(--focus-x, 38%) var(--focus-y, 56%), transparent 66%, #000 100%);
 }
+/* (item 1833: a machine that can't keep up (scene/render/FramePacer's data-pace): what's round the focus only darker, not blurred) */
+:root[data-pace] .grill-focus i { display: none; }
 .grill-focus b {
   background: radial-gradient(ellipse 50% 58% at var(--focus-x, 38%) var(--focus-y, 56%), transparent 55%, rgb(8 5 3 / 0.35) 100%);
 }

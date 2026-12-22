@@ -8,7 +8,7 @@
 // Every level loads only the dish on screen (the next is loaded when switched to), except high, which keeps all
 // three ready. `?q=low|medium|high` forces a level; a dropped WebGL context remembers to start one level lower.
 
-import { gpuTier } from '@/game/system/gpuTier'
+import { firstPace, gpuTier } from '@/game/system/gpuTier'
 
 export type Tier = 'low' | 'medium' | 'high'
 
@@ -62,6 +62,8 @@ export function compressedFormats(): Set<string> {
 
 /** the graphics chip's name, read once (also for the "can't open 3D" notice and the developer's console) */
 let GPU = ''
+/** (item 1833) where the frame pacer starts on a first visit (game/system/gpuTier's firstPace); a level forced by `?q=`: at the best */
+let FIRST: 0 | 2 = 0
 
 function choose(): Tier {
   if (typeof window === 'undefined') return 'high'
@@ -75,6 +77,7 @@ function choose(): Tier {
   const touch = window.matchMedia('(hover: none)').matches
   GPU = gpuName()
   let tier: Tier = gpuTier({ gpu: GPU, touch, mac, mem: nav.deviceMemory, cores: nav.hardwareConcurrency })
+  FIRST = firstPace({ gpu: GPU, touch })
   try {
     // a level that lost its context before is stepped down from (for three days; the old bare-word record only on a touch device, as it was)
     const raw = localStorage.getItem(KEY)
@@ -91,6 +94,7 @@ function choose(): Tier {
 }
 
 const TIER = choose()
+export const FIRST_PACE = FIRST
 if (import.meta.env.DEV && typeof window !== 'undefined') console.info(`[quality] ${TIER}${GPU ? ` (${GPU})` : ''}`)
 
 export const QUALITY: Quality = {

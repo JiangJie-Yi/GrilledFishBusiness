@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { gpuTier, type DeviceInfo } from '@/game/system/gpuTier'
+import { firstPace, gpuTier, type DeviceInfo } from '@/game/system/gpuTier'
 
 // (the names as Chrome on Windows gives them, through ANGLE)
 const angle = (vendor: string, name: string) => `ANGLE (${vendor}, ${name} (0x00001234) Direct3D11 vs_5_0 ps_5_0, D3D11)`
@@ -58,5 +58,16 @@ feature('一開頁就照顯示卡選畫質', () => {
     then('舊的晶片是低', () => { expect(gpuTier({ gpu: 'Mali-G52', touch: true, mac: false, mem: 8, cores: 8 })).toBe('low') })
     and('記憶體 8 GB 的 iPad（自稱 Mac）是高', () => { expect(gpuTier({ gpu: 'Apple GPU', touch: true, mac: true, mem: 8, cores: 8 })).toBe('high') })
     and('一般的是中', () => { expect(gpuTier({ gpu: 'Adreno (TM) 660', touch: true, mac: false, mem: 6, cores: 8 })).toBe('medium') })
+  })
+
+  scenario('第一次開就照顯示晶片決定從哪一級畫起（第 1833 項）', ({ given, then, and }) => {
+    given('一台 Intel UHD 的文書筆電', (w) => { w.laptop = pc(angle('Intel', 'Intel(R) UHD Graphics 620')) })
+    then('一開始就穩穩每秒 30 格、一點對一點，不先用最好的再一路卡著降下來', (w) => { expect(firstPace(w.laptop)).toBe(2) })
+    and('Iris Xe、處理器內建的 Radeon、舊的 HD Graphics 也一樣', () => {
+      for (const g of [angle('Intel', 'Intel(R) Iris(R) Xe Graphics'), angle('AMD', 'AMD Radeon(TM) Graphics'), angle('Intel', 'Intel(R) HD Graphics 620')]) expect(firstPace(pc(g))).toBe(2)
+    })
+    and('獨立顯示卡、強的內建晶片、Mac、軟體繪圖照舊從最好的開始', () => {
+      for (const g of [angle('NVIDIA', 'NVIDIA GeForce GTX 1650'), angle('Intel', 'Intel(R) Arc(TM) Graphics'), angle('AMD', 'AMD Radeon(TM) 780M'), 'ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)', angle('Microsoft', 'Microsoft Basic Render Driver'), '']) expect(firstPace(pc(g))).toBe(0)
+    })
   })
 })
