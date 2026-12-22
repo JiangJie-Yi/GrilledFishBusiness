@@ -3,13 +3,15 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ACT_MOODS, MOOD_ACTS, type ActMood } from '@/data/moodActs'
-import { act, BESIDE, HELD_DIP, newActor, newRoom, roomBy, type Room } from '@/scene/people/moodPose'
-import { newPassPose, PASS_POSES } from '@/scene/people/passPose'
+import { act, BESIDE, HELD_DIP, newActor, newRoom, sight, type Room } from '@/scene/people/moodPose'
+import { newPassPose, PASS_POSES, type PassPose } from '@/scene/people/passPose'
+import type { Crowd } from '@/game/guests/squeezePast'
 
 /** one gone through from its start to its end, a frame at a time: the furthest each way of whatever's asked */
-function through(m: ActMood, room: Room) {
+function through(m: ActMood, room: Room, by: PassPose | null = null) {
   const a = newActor(3), far = { down: 0, back: 0, ahead: 0, behind: 0, side: 0, hand: 0, out: 0, up: 0 }
   for (let t = 0; t < 6; t += 1 / 60) {
+    a.by = by
     act(a, 'one', t < 0.5 ? m : null, room, 100 + t, 1 / 60, 1, 0)
     if (!a.on) continue
     const p = a.p
@@ -39,21 +41,38 @@ describe('acted out as far as there\'s room for it (item 1827)', () => {
       expect(by.down).toBeCloseTo(all.down, 5)
     }
   })
-  it('someone going by right behind their stool, or squeezing past them: as with one sat beside them, and all the room there is again once they\'re by', () => {
-    const walker = new THREE.Group(), figure = new THREE.Group(), pose = newPassPose()
+  it('someone right by them: not into that one, whichever way they are, and as far as ever every other way', () => {
+    for (const m of ACT_MOODS) {
+      const all = through(m, roomy()), of = (c: Partial<Crowd> & { k?: number }) => through(m, roomy(), Object.assign(newPassPose(), c))
+      const behind = of({ behind: 1 }), before = of({ before: 1 }), beside = of({ beside: 1 }), half = of({ behind: 0.5 }), squeezed = of({ k: 1.1 }), first = of({ k: -0.16 })
+      expect(behind.back).toBeCloseTo(all.back * BESIDE, 5); expect(behind.behind).toBeCloseTo(all.behind * BESIDE, 5)
+      expect([behind.down, behind.ahead, behind.side, behind.out]).toEqual([all.down, all.ahead, all.side, all.out])
+      expect(before.down).toBeCloseTo(all.down * BESIDE, 5); expect(before.ahead).toBeCloseTo(all.ahead * BESIDE, 5)
+      expect([before.back, before.behind, before.side, before.hand]).toEqual([all.back, all.behind, all.side, all.hand])
+      expect(beside.side).toBeCloseTo(all.side * BESIDE, 5); expect(beside.out).toBeCloseTo(all.out * BESIDE, 5)
+      expect([beside.back, beside.down, beside.up, beside.hand]).toEqual([all.back, all.down, all.up, all.hand])
+      expect(half.back).toBeCloseTo(all.back * (1 + BESIDE) / 2, 5)
+      expect(squeezed.back).toBeCloseTo(all.back * BESIDE, 5); expect(squeezed.side).toBeCloseTo(all.side * BESIDE, 5)
+      // (a small turn the other way as a squeeze begins, k under 0: no more than all of it)
+      expect(first).toEqual(all)
+    }
+  })
+  it('which way their head\'s turned is said to whoever looks who\'s by it, and straight again once it\'s over', () => {
+    const walker = new THREE.Group(), figure = new THREE.Group(), pose = newPassPose(), camera = new THREE.Object3D(), a = newActor(3)
     walker.add(new THREE.Group().add(figure))
-    expect(roomBy(figure)).toBe(1)
     PASS_POSES.set(walker, pose)
-    expect(roomBy(figure)).toBe(1)
-    pose.close = 1
-    expect(roomBy(figure)).toBeCloseTo(BESIDE, 9)
-    pose.close = 0.5
-    expect(roomBy(figure)).toBeCloseTo((1 + BESIDE) / 2, 9)
-    pose.close = 0; pose.k = 1.1
-    expect(roomBy(figure)).toBeCloseTo(BESIDE, 9)
-    // (a small turn the other way as a squeeze begins, k under 0: no more room than all of it)
-    pose.k = -0.16
-    expect(roomBy(figure)).toBe(1)
+    // (watched from behind over their left)
+    camera.position.set(2, 1, -3); camera.updateMatrixWorld()
+    let most = 0
+    for (let t = 0; t < 6; t += 1 / 60) {
+      sight(a, figure, camera)
+      act(a, 'one', t < 0.5 ? 'joy' : null, roomy(), 100 + t, 1 / 60, 1, 0)
+      if (a.on && t > 0.1) expect(a.by).toBe(pose)
+      most = Math.max(most, pose.yaw)
+    }
+    expect(most).toBeGreaterThan(1.2)
+    expect(a.on).toBe(false)
+    expect(pose.yaw).toBe(0)
   })
   it('walking down the narrow aisle: the arms up as far as ever, not a bit out to the sides', () => {
     for (const m of ACT_MOODS) {

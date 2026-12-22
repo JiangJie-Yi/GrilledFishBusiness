@@ -99,10 +99,19 @@ export function squeezeWant(along: number, across: number, rel: number, room: nu
 }
 
 /** (item 1827) how close anyone is to someone (0..1; `d` their middles apart), for what that one's acting out: their head thrown back or over to a
- * side goes no further than leaves the other's alone (scene/people/moodPose's roomBy). None of it from `from` (the stools are 0.98 apart), all of
- * it by `all`: two heads, 0.27 each, and as far as one goes thrown back, 0.15 */
+ * side goes no further than leaves the other's alone (scene/people/moodPose's act). None of it from `from` (the stools are 0.98 apart), all of it by
+ * `all`: two heads, 0.27 each, and as far as one goes thrown back, 0.15 */
 export const CLOSE = { from: 0.95, all: 0.6 }
 export const closeOf = (d: number) => smooth((CLOSE.from - d) / (CLOSE.from - CLOSE.all))
+/** how close anyone is behind someone's head, at either side of it and before it, whichever way it's turned (0..1 each, the closest there) */
+export type Crowd = { behind: number; beside: number; before: number }
+/** one more of those by it: `d` off, `round` from the way it faces (radians) */
+export function crowdHead(out: Crowd, d: number, round: number) {
+  const k = closeOf(d), c = Math.cos(round) * k, s = Math.abs(Math.sin(round)) * k
+  if (-c > out.behind) out.behind = -c
+  if (c > out.before) out.before = c
+  if (s > out.beside) out.beside = s
+}
 
 /**
  * Which way, and how far, one turns side on to the other going by (radians, + to their left), as it begins: `fx`, `fz` the way they face, `ux`, `uz`

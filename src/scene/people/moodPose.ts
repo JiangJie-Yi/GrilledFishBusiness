@@ -9,7 +9,7 @@ import * as THREE from 'three'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
 import { actS, faceAt, holdOf, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
 import { clampReach } from '@/game/guests/motion'
-import { passPoseOf } from './passPose'
+import { PASS_POSES, passPoseOf, type PassPose } from './passPose'
 
 /** how much of it they've room for (0..1): the body's lean and squash, its hops off the floor, the head's, each hand's (`r` the +x one), and how
  * far out to their sides the arms may go (`wide`: the next one along sat close by them); how far down and forward the head and the body may go
@@ -20,13 +20,9 @@ export const newRoom = (v = 0): Room => ({ body: v, up: v, head: v, r: v, l: v, 
 /** `dip` with something held up before them; `near` with someone sat right beside them (the till's two seats: a bun went into the next one's head) */
 export const HELD_DIP = 0.25
 export const BESIDE = 0.25
-/** `near` with anyone else right by them just now (`o` in their own frame): on the way by behind their stool, setting their dish down before them
- * (they're all joy just then), stood beside them at the till, squeezing past them (guestbar/passSqueeze has how close); 1 with no one, and where
- * nobody's told (the viewer) */
-export function roomBy(o: THREE.Object3D): number {
-  const p = passPoseOf(o)
-  return p ? 1 - (1 - BESIDE) * Math.min(1, Math.max(p.close, p.k)) : 1
-}
+
+/** how much is left of going one way with anyone right there (`k` 0..1, passPose's Crowd), or squeezing past someone (`by` 0..1) */
+const roomLeft = (k: number, by: number) => 1 - (1 - BESIDE) * Math.min(1, Math.max(0, k, by))
 
 export type Actor = {
   s: ActState
@@ -50,6 +46,8 @@ export type Actor = {
   head: number
   body: number
   since: number
+  /** who's right by them while they're at it (guestbar/passSqueeze has it, on whoever moves them); null: nobody told (the viewer) */
+  by: PassPose | null
 }
 /** (s) what comes over several of them at once isn't begun by all in the one frame: up to this long after, each their own; a fright sooner */
 export const LAG = 0.34
@@ -59,7 +57,7 @@ export const OWN_SIZE = 0.1
 const frac = (x: number) => x - Math.floor(x)
 export function newActor(seed: number): Actor {
   return { s: newAct(), p: restPose(), on: false, face: null, room: newRoom(), flip: false,
-    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, off: 0, round: 0, head: 0, body: 0, since: -1e9 }
+    own: 1 + OWN_SIZE * (2 * frac(Math.sin(seed * 12.71 + 4.1) * 4375.85) - 1), lag: frac(Math.sin(seed * 7.93 + 1.7) * 9241.37), want: null, wantAt: -1e9, off: 0, round: 0, head: 0, body: 0, since: -1e9, by: null }
 }
 
 /** (in development, `__act(who, mood, t)`: one of them at a feeling now ('*' everyone; an id, 'owner'), held at `t` seconds of it if it's given;
@@ -79,8 +77,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
   __actors: ACTORS,
 })
 
-/** where whoever's watching is from them, a frame's: `o` the frame they stand in as they face (their place's, before any act turns them) */
+/** where whoever's watching is from them, a frame's, and who's right by them: `o` the frame they stand in as they face (their place's, before any act
+ * turns them) */
 export function sight(a: Actor, o: THREE.Object3D, camera: THREE.Object3D) {
+  a.by = a.on ? PASS_POSES.get(o) ?? passPoseOf(o) ?? null : null
   const e = o.matrixWorld.elements, c = camera.matrixWorld.elements
   a.off = offFrom(Math.atan2(c[12] - e[12], c[14] - e[14]) - Math.atan2(e[8], e[10]), a.on ? a.off : 0)
 }
@@ -128,7 +128,8 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   a.on = poseAt(a.s, t, a.p)
   a.face = a.on ? faceAt(a.s, t) : null
   a.round = 0
-  if (!a.on) return false
+  const by = a.by
+  if (!a.on) { if (by) by.yaw = 0; return false }
   t = Math.min(1, dt * 9)
   const R = a.room, p = a.p
   R.body = ease(R.body, room.body, t); R.up = ease(R.up, room.up, t); R.head = ease(R.head, room.head, t); R.r = ease(R.r, room.r, t); R.l = ease(R.l, room.l, t); R.wide = ease(R.wide, room.wide, t); R.dip = ease(R.dip, room.dip, t); R.near = ease(R.near, room.near, t); R.spin = ease(R.spin, room.spin, t)
@@ -146,6 +147,16 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   p.tip *= R.near; p.sway *= R.near
   p.rx *= R.r * R.wide; p.ry *= R.r; p.rz *= R.r
   p.lx *= R.l * R.wide; p.ly *= R.l; p.lz *= R.l
+  // (someone right by them, on the way by behind their stool, setting their dish down before them (they're all joy just then), stood beside them,
+  // squeezing past: their head and hands not into that one, whichever way they are from it as it's turned; every other way as far as ever)
+  if (by) {
+    const side = roomLeft(by.beside, by.k), fore = roomLeft(by.before, by.k), back = roomLeft(by.behind, by.k)
+    p.nod *= p.nod > 0 ? fore : back
+    p.lean *= p.lean > 0 ? fore : back
+    p.tip *= side; p.sway *= side
+    p.rx *= side; p.lx *= side
+    p.rz *= fore; p.lz *= fore
+  }
   // (their face round to whoever's watching, as they come up out of getting ready; a small one's done where they stand)
   if (a.off && a.s.mood) {
     a.round = roundAt(a.s, now) * Math.min(1, Math.max(0, (a.s.size - ROUND_FROM) / (ROUND_ALL - ROUND_FROM)))
@@ -159,6 +170,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     p.turn += a.body * a.round
     p.shake = Math.min(HEAD_TURN, Math.max(-HEAD_TURN, p.shake + a.head * a.round * R.head))
   }
+  if (by) by.yaw = p.turn + p.shake
   return true
 }
 /** one's gone, or drawn elsewhere: nothing left half way */
@@ -168,6 +180,8 @@ export function dropAct(a: Actor) {
   a.on = false
   a.face = null
   a.round = 0
+  if (a.by) a.by.yaw = 0
+  a.by = null
   for (const c of ACT_CHANNELS) a.p[c] = 0
 }
 /** a figure inside it makes the face asked of it and no more, square on: its feeling's colour over it (`tinted`), nothing of the act (the character

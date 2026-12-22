@@ -13,7 +13,7 @@ import { FIGURES, type Counter } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { GOING_S, WALK_MOST } from '@/game/guests/stepAside'
 import { crowdNear, newTally, tallyAdd, tallyClear } from '@/game/guests/floorGrid'
-import { angleTo, CLOSE, closeOf, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, SQUEEZE, type Squeezing } from '@/game/guests/squeezePast'
+import { angleTo, CLOSE, crowdHead, meetOf, newSqueezing, passOut, sideOf, sideOnTurn, squeezeStep, squeezeWant, SQUEEZE, type Squeezing } from '@/game/guests/squeezePast'
 import { newPassPose, PASS_POSES, type PassPose } from '@/scene/people/passPose'
 import { roomTo, type HeadRoom } from '@/game/staff/headOn'
 
@@ -137,16 +137,15 @@ export const PassSqueeze = memo(function PassSqueeze({ counters }: { counters: C
     T.frame++
     if (!(step > 0)) return
     const now = performance.now()
-    // (item 1827: how close anyone else is to each one, on their way by behind the stools, setting a dish down, stood side by side: what they act out
-    // keeps their head off them (scene/people/moodPose's roomBy))
+    // (item 1827: how close anyone else is to each one, on their way by behind the stools, setting a dish down, stood side by side, and which way from
+    // their head: what they act out keeps off them (scene/people/moodPose's act))
     for (let i = 0; i < n; i++) {
-      const a = LIST[i]
-      let near = CLOSE.from * CLOSE.from
+      const a = LIST[i], p = a.pose
+      p.behind = p.beside = p.before = 0
       for (let j = 0; j < n; j++) {
         const b = LIST[j], dx = b.x - a.x, dz = b.z - a.z, q = dx * dx + dz * dz
-        if (q < near && j !== i && Math.abs(b.y - a.y) <= LEVEL) near = q
+        if (j !== i && q < CLOSE.from * CLOSE.from && Math.abs(b.y - a.y) <= LEVEL) crowdHead(p, Math.sqrt(q), angleTo(a.fx, a.fz, dx, dz) - p.yaw)
       }
-      a.pose.close = closeOf(Math.sqrt(near))
     }
     // (every two near enough, going by each other: how much each of them squeezes, and for the one wanting it most, which way and how far each turns)
     const head = SQUEEZE_ROOM.head
