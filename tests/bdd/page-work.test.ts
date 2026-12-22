@@ -52,4 +52,13 @@ feature('畫面上的網頁不拖慢遊戲（第 1833 項）', () => {
       expect(Object.fromEntries(heavy)).toEqual(RARE)
     })
   })
+
+  scenario('跟著人走的字牌、對話框，每格移動時不用一個個查裡面裝了什麼', ({ given, then }) => {
+    given('遊戲所有的樣式檔', (w) => {
+      const dir = 'src/styles'
+      w.rules = readdirSync(dir).filter((f) => f.endsWith('.css')).flatMap((f) => [...bare(readFileSync(`${dir}/${f}`, 'utf8')).matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()))
+    })
+    // (`:has` on a label's box is asked again of every box that moved, every frame, down to each letter of what's said in it)
+    then('3D 畫面上的字牌（.canvas-layer 裡）沒有用 :has 的規則', (w) => { expect(w.rules.filter((r: string) => r.includes('.canvas-layer') && r.includes(':has('))).toEqual([]) })
+  })
 })

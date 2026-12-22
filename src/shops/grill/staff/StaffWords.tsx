@@ -566,9 +566,10 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
     showEl(el.current, o.visible)
     if (!t) return
     // (item 1684: over one in the room upstairs (two living in talking there): shown while it's the floor drawn, not while the shop is; the
-    // page's rule hides every other label upstairs, styles/stage.css)
-    const up = t.layers.mask === DORM_MASK
-    if (el.current && el.current.classList.contains('is-up') !== up) el.current.classList.toggle('is-up', up)
+    // page's rule hides every other label upstairs, styles/stage.css. Item 1833: told on the label's own box beside the canvas (drei's), the
+    // one the rule hides: a rule that asked each box what was in it was worked out anew for every label that moved, every frame)
+    const up = t.layers.mask === DORM_MASK, box = el.current?.closest('.canvas-layer > div > div')
+    if (box && box.classList.contains('is-up') !== up) box.classList.toggle('is-up', up)
     o.position.copy(o.parent.worldToLocal(AT))
   })
   return (
