@@ -11,6 +11,7 @@ import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
 import { actAt, stillActing, type Acting } from '@/game/staff/acting'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
 import { layActing, layHeadActing, motionOf } from './crewMotionStore'
+import { pinHand, type Pin } from './pinnedHand'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
@@ -1202,6 +1203,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (items 1828, 1829) the motion they're in (game/staff/crewMotions): how far on (0..1, past 1 round again for one that loops), how big this time
        * (acting's sizeOf), and how free their hands are (0 while one's touching something: it's exactly where the job has it then) */
       act?: { id: CrewMotionId; t: number; amp?: number; free?: number }
+      /** (item 1832) a hand held to where something the shop moves is (the fire irons), whatever else it's at */
+      pin?: Pin
       /** (item 1300) their face as their errand has it (GuestBar3D's: drinking a drink of their own), over their own as the `face` asked is */
       face?: CrewFace } | undefined
     const going = moving || !!job?.walking
@@ -1797,6 +1800,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (items 1828, 1829: the acting laid over what they're doing: the editor's, or the motion their job says they're in and how far on)
     const act = acting ? acting() : job?.act ? actAt(motionOf(job.act.id), job.act.t, (actS.current ??= stillActing()), job.act.amp ?? 1, job.act.free ?? 1) : null
     if (act) { layActing(act, fig.body, fig.waist, fig.handR, fig.handL); if (fig.head) layHeadActing(act, fig.head, null, HEAD_PIVOT) }
+    if (job?.pin) pinHand(job.pin.side > 0 ? fig.handR : fig.handL, job.pin)
     if (fig.fan && fig.handR) {
       const shown = cook && fanning.current
       fig.fan.scale.setScalar(shown ? 1 : 0)

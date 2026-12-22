@@ -3,14 +3,16 @@
 // bed and let go; back for the next; the last one in, the bed poked twice and the irons put back. When each of those comes (the clock) and where
 // the tongs' tips go in between (the path), round whoever's at it. Pure numbers: guestbar/coalAct puts them on the figure, the tongs and the stick.
 
+import type { CoalPace } from '@/game/kitchen/fireTend'
+
 /** the irons taken up, a stick from one let go to the next, (the bed only raked over:) round to the fire, the bed poked, the irons put back */
 export type CoalBeat = 'take' | 'stick' | 'go' | 'poke' | 'back' | 'done'
 /** what the hand or the tips come to touch, or let go of */
 export type CoalTouch = null | 'taken' | 'grip' | 'drop' | 'poke' | 'put'
 
-/** how long each takes (seconds, their own pace's); a stick at their ease, and with the kitchen busy or the fire low */
+/** how long each takes (seconds, their own pace's); a stick by how pressed they are (game/kitchen/fireTend's coalPace) */
 export const TAKE_S = 0.6
-export const STICK_S = { easy: 2.2, busy: 1.7 }
+export const STICK_S: Record<CoalPace, number> = { easy: 2.2, busy: 1.7, low: 1.45 }
 export const GO_S = 0.8
 export const POKE_S = 0.9
 export const BACK_S = 0.9
@@ -35,8 +37,8 @@ export type CoalRound = {
 }
 
 /** a round of `of` sticks; with none, the bed only raked over (`poke` seconds of it) */
-export const startRound = (of: number, busy: boolean, poke = POKE_S): CoalRound =>
-  ({ beat: 'take', t: 0, n: 0, of, each: busy ? STICK_S.busy : STICK_S.easy, held: false, poke, struck: 0 })
+export const startRound = (of: number, pace: CoalPace, poke = POKE_S): CoalRound =>
+  ({ beat: 'take', t: 0, n: 0, of, each: STICK_S[pace], held: false, poke, struck: 0 })
 
 /** how long the beat it's in takes */
 export const beatLength = (r: CoalRound) =>
@@ -49,10 +51,10 @@ export const strokesOf = (poke: number) => Math.max(1, Math.round((poke * (1 - P
 /**
  * On by `dt`; what's come to be touched or let go of, if anything. Never past more than one of those at a time, however long the frame (a page
  * held up, the game at double speed): the clock stops at each, the tips just where it is then, so none's gone over and a stick's never let go of
- * before it's been gripped. `busy`: the pace for the sticks begun from now on; `stop`: something more pressing (or the bed full): the one in the
+ * before it's been gripped. `pace`: the sticks' begun from now on; `stop`: something more pressing (or the bed full): the one in the
  * tongs is still put in, no more begun, and the irons straight back.
  */
-export function stepRound(r: CoalRound, dt: number, s: { busy: boolean; stop?: boolean }): CoalTouch {
+export function stepRound(r: CoalRound, dt: number, s: { pace: CoalPace; stop?: boolean }): CoalTouch {
   const len = beatLength(r), t = r.t + dt
   if (r.beat === 'done') return null
   if (r.beat === 'take') {
@@ -73,7 +75,7 @@ export function stepRound(r: CoalRound, dt: number, s: { busy: boolean; stop?: b
     r.t = 0
     r.held = false
     r.n++
-    r.each = s.busy ? STICK_S.busy : STICK_S.easy
+    r.each = STICK_S[s.pace]
     if (s.stop || r.n >= r.of) { r.of = r.n; r.beat = s.stop ? 'back' : 'poke' }
     return 'drop'
   }
@@ -126,8 +128,9 @@ export const OVER_Y = 0.15
  * round to it, and near square to the fire */
 export const FACE = { crate: 0.6, fire: 0.25 }
 /** how high over the grip the hand is at the crate, and over the place at the fire (the tongs' slope there: near flat, in under the net's ring); the
- * highest it goes (below the top of the head) */
-export const HAND_UP = { crate: 0.16, fire: 0.04, most: 0.72 }
+ * highest it goes (below the top of the head), and the lowest at the fire: the hearth's frame (its top 0.195 up) passes under it, 0.11 round, as it
+ * lays one on the near side (measured offline: 0.24 up there, it was 6 cm into the wood) */
+export const HAND_UP = { crate: 0.16, fire: 0.04, most: 0.72, least: 0.32 }
 /** how far across to the left the tongs run from the hand, off straight out (radians): `least` of it reaching out (the hand by the right shoulder);
  * drawn in from `from` out, more, up to `most` as they swing round (metres out), so that the hand goes round the head's side and never through it */
 const CROSS = { least: 0.25, most: 1.05, from: 1.27 }
@@ -164,19 +167,20 @@ export function stickTongs(k: number, each: number, from: Tongs, grip: Spot, lay
   const aG = nearest(grip.a, from.a), aL = nearest(lay.a, aG), over = grip.y + OVER_Y
   // (drawn in first, off whatever the last was let go by; the irons only just off the table, straight up beside the crate)
   const inFirst = Math.min(SWING_D, from.d)
-  out.a = from.a + (aG - from.a) * span(k, 0.08, 0.39) + (aL - aG) * span(k, 0.55, 0.86)
+  // (round to the fire only as it's out over the crate's front: before, it went through the next one standing on that side of it)
+  out.a = from.a + (aG - from.a) * span(k, 0.08, 0.39) + (aL - aG) * span(k, 0.6, 0.87)
   // (a stick flicked on: the tips gather speed out to the let-go, and go on a little after it as they're drawn back)
   const go = lay.d - SWING_D, u = k <= OUT_AT ? 0 : k >= 1 ? 1 : (k - OUT_AT) / (1 - OUT_AT)
   const w = go > 1e-6 ? Math.min(1, (lay.flick * (1 - OUT_AT) * each) / (2 * go)) : 0
   const on = k < 0.07 ? from.flick * each * k * (1 - k / 0.07) ** 2 : 0
   out.d = from.d + on + (inFirst - from.d) * span(k, 0, 0.17) + (grip.d - inFirst) * span(k, 0.21, 0.4) + (SWING_D - grip.d) * span(k, 0.54, 0.72) + go * ((1 - w) * ease(u) + w * u * u)
   // (out from under the net before they're up)
-  out.y = from.y + (over - from.y) * span(k, 0.07, 0.31) + (grip.y - over) * span(k, 0.36, 0.445) + (clear - grip.y) * span(k, 0.465, 0.59) + (lay.y - clear) * span(k, 0.71, 0.96)
+  out.y = from.y + (over - from.y) * span(k, 0.04, 0.31) + (grip.y - over) * span(k, 0.36, 0.445) + (clear - grip.y) * span(k, 0.465, 0.59) + (lay.y - clear) * span(k, 0.73, 0.96)
   out.flick = k >= 1 ? lay.flick : 0
   const yG = nearest(aG + FACE.crate, from.yaw), yL = nearest(aL + FACE.fire, yG)
   // (the body a little ahead of the tongs both ways: it turns, and they come after)
   out.yaw = from.yaw + (yG - from.yaw) * span(k, 0, 0.35) + (yL - yG) * span(k, 0.5, 0.83)
-  const hG = Math.min(HAND_UP.most, grip.y + HAND_UP.crate), hL = lay.y + HAND_UP.fire
+  const hG = Math.min(HAND_UP.most, grip.y + HAND_UP.crate), hL = Math.max(HAND_UP.least, lay.y + HAND_UP.fire)
   out.hand = from.hand + (hG - from.hand) * span(k, 0.04, 0.33) + (hL - hG) * span(k, 0.67, 0.93)
   // (a little to let go of it, wide on the way over to the next; drawn in as they go down among the others round it, then shut on it)
   out.open = k < GRIP_AT ? 0.35 * span(k, 0, 0.05) + 0.65 * span(k, 0.12, 0.24) - 0.8 * span(k, 0.33, 0.4) - 0.2 * span(k, 0.42, GRIP_AT) : 0

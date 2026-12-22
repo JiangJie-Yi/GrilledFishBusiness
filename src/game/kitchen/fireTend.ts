@@ -31,6 +31,10 @@ export const COAL_WAIT_S = 20
  * it hardly burns down in that; all but out, no longer than COAL_COMES_S (they're not coming) */
 export const COAL_COMES_S = 60
 export const coalAwaited = (fire: number, askedFor: number) => fire >= FIRE_OUT || askedFor < COAL_COMES_S
+/** and how pressed they are about it: the shop shut (the owner's own fish), at their ease; open with too little fire to cook on (as the doors open, it
+ * hardly lit), the quickest they can; with it only under the mark a busy kitchen keeps it at (`low`: fireLow's), quicker than at their ease */
+export type CoalPace = 'easy' | 'busy' | 'low'
+export const coalPace = (open: boolean, fire: number, low: number): CoalPace => (!open ? 'easy' : fire < FIRE_LOW ? 'low' : low > FIRE_LOW ? 'busy' : 'easy')
 
 /**
  * What the grill does about its fire now. `tender`: someone to send (the third cook walking, the shop open); `want`: what it's already

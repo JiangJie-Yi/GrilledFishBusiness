@@ -3,8 +3,9 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { bedStick, crateStick, gapBetween, settleBed, trivetGap, type Lay } from '@/game/kitchen/coalPile'
 import { RING_AZ } from '@/game/kitchen/fireSlots'
+import type { CoalPace } from '@/game/kitchen/fireTend'
 import {
-  beatAt, flickOf, GRIP_AT, HAND_L, newTongs, SLIDE_S, startRound, stepRound, STICK_S, stickTongs, SWING_D, takeTongs, wayIn, WAYS, type CoalTouch, type Drop,
+  apart, beatAt, flickOf, GRIP_AT, HAND_L, newTongs, SLIDE_S, startRound, stepRound, STICK_S, stickTongs, SWING_D, takeTongs, wayIn, WAYS, type CoalTouch, type Drop,
 } from '@/game/staff/coalRound'
 import { COAL_ROUND, COAL_STICKS, FIRE_TONGS, TONGS_SIZE, type CarriedCoal } from '@/shops/grill/bar'
 import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
@@ -14,8 +15,8 @@ import { BED_TURN, PIT_LIFT, ringFootR } from '@/shops/grill/roasting/hearth'
 import { SOUS_AT } from '@/shops/grill/roasting/kitchen'
 
 /** a round played to its end, `frame` seconds a frame (told how many it's been): all that was touched or let go of on the way */
-const play = (of: number, frame: (n: number) => number, s: (n: number, touched: CoalTouch[]) => { busy: boolean; stop?: boolean } = () => ({ busy: false }), poke?: number) => {
-  const r = startRound(of, s(0, []).busy, poke), touched: CoalTouch[] = []
+const play = (of: number, frame: (n: number) => number, s: (n: number, touched: CoalTouch[]) => { pace: CoalPace; stop?: boolean } = () => ({ pace: 'easy' }), poke?: number) => {
+  const r = startRound(of, s(0, []).pace, poke), touched: CoalTouch[] = []
   let secs = 0
   for (let n = 0; r.beat !== 'done' && n < 1e5; n++) {
     const dt = frame(n), t = stepRound(r, dt, s(n, touched))
@@ -38,21 +39,24 @@ feature('員工用火鋏加炭', () => {
     when('加 7 根', (w) => { w.done = play(7, w.frame).touched })
     then('還是一根一根夾起、放下，順序一樣', (w) => { expect(w.done).toEqual(['taken', ...sticks(7), 'poke', 'poke', 'put']) })
   })
-  scenario('忙或火弱的時候動作更快，但不會做到一半變速', ({ given, then, and }) => {
-    given('一輪 6 根，一次閒、一次忙', (w) => { w.easy = play(6, steady).secs; w.busy = play(6, steady, () => ({ busy: true })).secs })
-    then('忙的那一輪比較短', (w) => { expect(w.busy).toBeLessThan(w.easy - 6 * (STICK_S.easy - STICK_S.busy) * 0.9) })
+  scenario('忙的時候動作更快，火弱的時候最快，但不會做到一半變速', ({ given, then, and }) => {
+    given('一輪 6 根，一次閒、一次忙、一次火快沒了', (w) => { for (const p of ['easy', 'busy', 'low'] as const) w[p] = play(6, steady, () => ({ pace: p })).secs })
+    then('忙的那一輪比較短，火弱的那一輪更短', (w) => {
+      expect(w.busy).toBeLessThan(w.easy - 6 * (STICK_S.easy - STICK_S.busy) * 0.9)
+      expect(w.low).toBeLessThan(w.busy - 6 * (STICK_S.busy - STICK_S.low) * 0.9)
+    })
     and('夾著一根的時候才忙起來：這一根照原來的快慢放完，下一根才加快', () => {
-      const r = startRound(3, false)
-      while (stepRound(r, 0.01, { busy: false }) !== 'grip') { /* (up to the first stick gripped) */ }
-      stepRound(r, 0.01, { busy: true })
+      const r = startRound(3, 'easy')
+      while (stepRound(r, 0.01, { pace: 'easy' }) !== 'grip') { /* (up to the first stick gripped) */ }
+      stepRound(r, 0.01, { pace: 'busy' })
       expect(r.each).toBe(STICK_S.easy)
-      while (stepRound(r, 0.01, { busy: true }) !== 'drop') { /* (and let go of) */ }
+      while (stepRound(r, 0.01, { pace: 'busy' }) !== 'drop') { /* (and let go of) */ }
       expect(r.each).toBe(STICK_S.busy)
     })
   })
   scenario('做到一半被叫停（要打烊、換人），手上那根還是放進火裡', ({ given, when, then }) => {
     given('一輪 6 根', () => {})
-    when('夾起第三根的時候叫停', (w) => { w.done = play(6, steady, (_, t) => ({ busy: false, stop: t.filter((x) => x === 'grip').length >= 3 })).touched })
+    when('夾起第三根的時候叫停', (w) => { w.done = play(6, steady, (_, t) => ({ pace: 'easy', stop: t.filter((x) => x === 'grip').length >= 3 })).touched })
     then('放完第三根就把火鋏放回去，不再夾下一根', (w) => { expect(w.done).toEqual(['taken', ...sticks(3), 'put']) })
   })
   scenario('只整理炭火：不夾炭，撥幾下就放回去', ({ when, then }) => {
@@ -68,7 +72,7 @@ feature('員工用火鋏加炭', () => {
     })
     when('一根一根演完', (w) => {
       w.near = Infinity; w.low = Infinity; w.jump = 0; w.ends = []
-      for (const lay of w.lays as Drop[]) for (const from of w.from) for (const each of [STICK_S.easy, STICK_S.busy]) {
+      for (const lay of w.lays as Drop[]) for (const from of w.from) for (const each of Object.values(STICK_S)) {
         const t = newTongs(), was = { ...from }
         for (let k = 0; k <= 1.0001; k += 0.002) {
           stickTongs(Math.min(1, k), each, from, grip, lay, clear, t)
@@ -100,14 +104,16 @@ feature('員工用火鋏加炭', () => {
 
   // ---- the same put on somebody, the tongs and the sticks in them (guestbar/coalAct), a stand-in shop round it: the crate, the bed, the skewers up
   scenario('整輪演在人身上：炭從頭到尾夾在鋏尖，手握著火鋏，不穿過人、串和三腳架', ({ given, when, then, and }) => {
-    type Stick = CarriedCoal & { held?: boolean; laid?: boolean }
+    type Stick = CarriedCoal & { held?: boolean; laid?: boolean; n: number }
     const UP = new THREE.Vector3(0, 1, 0), SIZE = STAFF_SCALE * 2
     /** the crate as it stands in the shop, a stick of it stood up in the `n`-th place */
     const crate = new THREE.Matrix4().compose(new THREE.Vector3(0.526, 0.125, -2.269), new THREE.Quaternion().setFromAxisAngle(UP, 0.418), new THREE.Vector3(1.75, 1.75, 1.75))
     const intoCrate = crate.clone().invert()
     const irons = new THREE.Matrix4().compose(new THREE.Vector3(0.725, 0.01, -1.83), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.28, 0.63, 0.05, 'YXZ')), new THREE.Vector3(1, 1, 1))
+    /** how the `n`-th stick of the crate stands: the last goes first, the front row's farthest from the fire (decor/Decor's Crate), its middle and length */
+    const stood = (n: number) => { const len = 0.26 + 0.02 * (n % 3); return { len, p: new THREE.Vector3(((n % 6) - 2.5) * 0.0608, 0.02 + len / 2, (Math.floor(n / 6) - 2.5) * 0.0608) } }
     given('爐床上已經有一些炭、站著幾串；二廚或三廚站在炭箱旁', (w) => {
-      w.run = async (o: { bed: number; on: number; seed: number; frame: (n: number) => number; busy: boolean }) => {
+      w.run = async (o: { bed: number; on: number; seed: number; frame: (n: number) => number; pace: CoalPace }) => {
         endCoal()
         let s = o.seed, left = 36, lying: Lay[] = []
         const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
@@ -119,19 +125,19 @@ feature('員工用火鋏加炭', () => {
           return { b, size }
         }
         for (let k = 0; k < o.bed; k++) if (!place()) break
-        const all: Stick[] = [], tongs = { m: new THREE.Matrix4(), open: 0 }, seen = { gripped: 0, dropped: 0, sparks: 0, off: 0, hand: 0, clip: Infinity, head: Infinity, rim: Infinity }
-        COAL_ROUND.by = null; COAL_ROUND.busy = o.busy; COAL_ROUND.short = 0
+        const all: Stick[] = [], tongs = { m: new THREE.Matrix4(), open: 0 }, seen = { gripped: 0, dropped: 0, sparks: 0, off: 0, hand: 0, clip: Infinity, head: Infinity, rim: Infinity, others: Infinity, wood: Infinity }
+        COAL_ROUND.by = null; COAL_ROUND.pace = o.pace; COAL_ROUND.short = 0
         COAL_STICKS.frame = new THREE.Group()
         COAL_STICKS.keep = () => {
           const list: Stick[] = []
           for (let k = 0; k < 6 && k < left; k++) {
             const n = left - 1 - k, got = place()
             if (!got) break
-            const { b, size } = got, wide = size.r / MODEL_R, long = (2 * size.half) / MODEL_LEN, len = 0.26 + 0.02 * (n % 3), g = new THREE.Object3D()
-            new THREE.Matrix4().compose(new THREE.Vector3(((n % 6) - 2.5) * 0.058, 0.02 + len / 2, (Math.floor(n / 6) - 2.5) * 0.058), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1))
+            const { b, size } = got, wide = size.r / MODEL_R, long = (2 * size.half) / MODEL_LEN, { p, len } = stood(n), g = new THREE.Object3D()
+            new THREE.Matrix4().compose(p, new THREE.Quaternion(), new THREE.Vector3(1, 1, 1))
               .premultiply(crate).decompose(g.position, g.quaternion, g.scale)
             g.scale.set((0.026 * 1.75) / MODEL_R / wide, (len * 1.75) / MODEL_LEN / long, (0.026 * 1.75) / MODEL_R / wide)
-            list.push({ g, wide, long, tx: b.x, tz: b.z, top: b.rest.y, yaw: b.yaw, slope: b.rest.slope, rim: 0.27 })
+            list.push({ g, wide, long, tx: b.x, tz: b.z, top: b.rest.y, yaw: b.yaw, slope: b.rest.slope, rim: 0.27, n })
           }
           all.push(...list)
           return list
@@ -168,6 +174,9 @@ feature('員工用火鋏加炭', () => {
           at.setFromMatrixPosition(tongs.m).addScaledVector(up, TONGS_SIZE.bite)
           h.setFromMatrixPosition(hand.matrixWorld)
           seen.hand = Math.max(seen.hand, h.distanceTo(v.copy(at).addScaledVector(up, HAND_L)))
+          // (the hand over the hearth's frame, a bar 0.1 wide round it, its top 0.195 up)
+          { const al = Math.abs(h.x * 0.81 - h.z * 0.59), la = Math.abs(h.x * 0.59 + h.z * 0.81), over = Math.max(al - 0.855, la - 0.744, Math.min(0.754 - al, 0.642 - la)), up2 = h.y - 0.195
+            seen.wood = Math.min(seen.wood, (over > 0 || up2 > 0 ? Math.hypot(Math.max(0, over), Math.max(0, up2)) : Math.max(over, up2)) - 0.0675 * SIZE) }
           seen.head = Math.min(seen.head, h.distanceTo(v.set(0, 0.8, 0).applyMatrix4(who.matrixWorld)) - (0.27 + 0.05) * SIZE)
           const c = all.find((x) => x.held)
           if (!c) continue
@@ -179,6 +188,12 @@ feature('員工用火鋏加炭', () => {
           seen.off = Math.max(seen.off, h.length())
           const stick = lay(a, b, r)
           seen.clip = Math.min(seen.clip, trivetGap(stick, 0), ...rods.map((q) => gapBetween(stick, q)))
+          // (and those still standing in the crate, as it's brought out past them)
+          for (let n = 0; n < c.n; n++) {
+            const { p, len } = stood(n), foot = v.set(p.x, p.y - len / 2 + 0.026, p.z).applyMatrix4(crate), x = foot.x, y = foot.y, z = foot.z
+            v.set(p.x, p.y + len / 2 - 0.026, p.z).applyMatrix4(crate)
+            seen.others = Math.min(seen.others, apart(a.x, a.y, a.z, b.x, b.y, b.z, x, y, z, v.x, v.y, v.z) - r - 0.026 * 1.75)
+          }
           // (its foot over the crate's wall: how far over the wall's top)
           h.copy(a.y < b.y ? a : b).applyMatrix4(intoCrate)
           const out = Math.max(Math.abs(h.x), Math.abs(h.z)), wide0 = r / 1.75
@@ -190,13 +205,14 @@ feature('員工用火鋏加炭', () => {
     })
     when('空爐、半滿、快滿各加一輪，畫面順的與一卡一卡的都演', async (w) => {
       w.runs = []
-      for (const [bed, on] of [[0, 0], [13, 4], [27, 8]]) for (const seed of [7, 108, 209]) for (const busy of [false, true])
-        w.runs.push(await w.run({ bed, on, seed, busy, frame: seed === 108 ? (n: number) => (n % 5 ? 0.034 : 0.2) : () => 1 / 60 }))
+      for (const [bed, on] of [[0, 0], [13, 4], [27, 8]]) for (const seed of [7, 108, 209]) for (const pace of ['easy', 'busy', 'low'] as const)
+        w.runs.push(await w.run({ bed, on, seed, pace, frame: seed === 108 ? (n: number) => (n % 5 ? 0.034 : 0.2) : () => 1 / 60 }))
     })
     then('夾起幾根就放下幾根，每輪都有炭', (w) => { for (const r of w.runs) { expect(r.gripped).toBeGreaterThan(3); expect(r.dropped).toBe(r.gripped); expect(r.all.every((c: Stick) => c.laid)).toBe(true); expect(r.sparks).toBe(2) } })
     and('夾著的時候，炭和鋏尖沒有空隙', (w) => { for (const r of w.runs) expect(r.off).toBeLessThan(0.001) })
     and('手一直握在火鋏的把手上', (w) => { for (const r of w.runs) expect(r.hand).toBeLessThan(0.001) })
     and('手不會伸進頭裡，炭不會穿過箱邊、串或三腳架', (w) => { for (const r of w.runs) { expect(r.head).toBeGreaterThan(-0.01); expect(r.rim).toBeGreaterThan(-0.005); expect(r.clip).toBeGreaterThan(-0.01) } })
+    and('也不會從炭箱裡還站著的那些中間穿過去，手不會壓進爐框', (w) => { for (const r of w.runs) { expect(r.others).toBeGreaterThan(-0.005); expect(r.wood).toBeGreaterThan(-0.005) } })
     and('做完把火鋏放回原來的地方，桌上只有這一把', (w) => { for (const r of w.runs) expect(r.back).toBe(true) })
     and('不拖拖拉拉：一輪六根在半分鐘內', (w) => { for (const r of w.runs) expect(r.secs).toBeLessThan(20) })
   }, 60000)

@@ -16,6 +16,7 @@ import {
   type CoalBeat, type CoalRound, type Drop, type Spot, type Tongs,
 } from '@/game/staff/coalRound'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
+import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { COAL_ROUND, COAL_STICKS, FIRE_TONGS, TONGS_SIZE, type CarriedCoal } from '@/shops/grill/bar'
 import { MODEL_LEN, MODEL_R } from '@/shops/grill/kitchen/binchotanModel'
 import { ringFootR } from '@/shops/grill/roasting/hearth'
@@ -89,8 +90,8 @@ type Act = {
   inHand: boolean; over: boolean; since: number
   /** how far the acting's let on (eased in and out: it isn't at rest as a round of sticks starts or ends) */
   shown: number
-  /** the hand, and where its middle's drawn (the owner's: its bone's origin isn't in it), found once; where it was last put */
-  hand: THREE.Object3D | null; palm: THREE.Vector3 | null; put: THREE.Vector3
+  /** the hand, found once; where it's on the handle, how far it's taken there, where its middle's drawn (the owner's: its bone's origin isn't in it) */
+  hand: THREE.Object3D | null; pin: Pin
 }
 /** the round there is (kept through a hot update: the irons in a hand, the sticks kept for it) */
 const NOW: { act: Act | null; sticks: number } = keep(import.meta.hot, 'COAL_ACT', { act: null, sticks: 0 })
@@ -98,7 +99,7 @@ const NOW: { act: Act | null; sticks: number } = keep(import.meta.hot, 'COAL_ACT
 const UP = new THREE.Vector3(0, 1, 0)
 /** scratch: the tips' grip point, the tongs' own axes (the way they open, up them to the hand, across), the hand, a stick's way */
 const T = new THREE.Vector3(), S = new THREE.Vector3(), U = new THREE.Vector3(), P = new THREE.Vector3(), H = new THREE.Vector3(), V = new THREE.Vector3()
-const E1 = new THREE.Vector3(), E2 = new THREE.Vector3(), W = new THREE.Vector3(), PALM = new THREE.Vector3()
+const E1 = new THREE.Vector3(), E2 = new THREE.Vector3(), W = new THREE.Vector3()
 const Q = new THREE.Quaternion(), QR = new THREE.Quaternion(), M = new THREE.Matrix4(), INV = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1)
 const TMP = newTongs(), AT: Spot = { a: 0, d: 0, y: 0 }
 const HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
@@ -344,7 +345,8 @@ function aimPoke(A: Act) {
   const beat = A.r.beat
   seeRing()
   let most = -Infinity, best = 0
-  for (let i = 0; i < WAYS && most < 0; i++) {
+  // (half the ways a stick's are looked for by: as far round as the bed's sides; with none clear it's all looked through in the one frame)
+  for (let i = 0; i < WAYS / 2 && most < 0; i++) {
     wayIn(AT, i, A.poke)
     const room = roomIn(A, null, beat, beat === 'go' ? 0.6 : 0, beatLength(A.r), most)
     if (room > most) { most = Math.min(0, room); best = i }
@@ -367,11 +369,11 @@ export function beginCoal(by: 'plater' | 'owner', who: string, feet: THREE.Vecto
   let n = 0
   for (let i = 0; i < who.length; i++) n = (n * 31 + who.charCodeAt(i)) % 997
   const A: Act = NOW.act = {
-    by, who: n, big: 1, bigWas: 1, r: startRound(list.length, COAL_ROUND.busy, rake), list, each: 1, x: T.x, z: T.z,
+    by, who: n, big: 1, bigWas: 1, r: startRound(list.length, COAL_ROUND.pace, rake), list, each: 1, x: T.x, z: T.z,
     rest: { a: 0, d: 0, y: 0 }, handAt: 0, restQ: new THREE.Quaternion().setFromRotationMatrix(M), rollRest: 0,
     at: newTongs(), from: newTongs(), fresh: false, grip: { a: 0, d: 0, y: 0 }, lay: { a: 0, d: 0, y: 0, flick: 0 }, clear: 0, slide: 0, poke: { a: 0, d: 0, y: 0, flick: 0 },
     roll: 0, rollFrom: 0, roll0: 0, roll1: 0, turn0: 0, turn1: 0, slope0: 0, slope1: 0, way: -1, least: 0, most: 0, best: 0, w0: 1, l0: 1, shut: 0,
-    inHand: false, over: false, since: 0, shown: 0, hand: null, palm: null, put: new THREE.Vector3(),
+    inHand: false, over: false, since: 0, shown: 0, hand: null, pin: { side: -1, at: new THREE.Vector3(), k: 0, palm: null },
   }
   // (the irons as they stand: what they're gripped by, how high the handle is, how they're rolled as a roll's counted here)
   U.set(0, 1, 0).applyQuaternion(A.restQ)
@@ -396,7 +398,7 @@ export function stepCoal(by: 'plater' | 'owner', dt: number, pace: number, stop:
   if (!A || A.over || A.by !== by) return null
   const beat = A.r.beat
   // (one lifted out, the last of the portion, and the fire still well short of what it's kept at: on with another without the irons put down)
-  const touch = stepRound(A.r, dt * pace, { busy: COAL_ROUND.busy, stop })
+  const touch = stepRound(A.r, dt * pace, { pace: COAL_ROUND.pace, stop })
   if (A.way >= 0) aimWay(A, touch === 'grip')
   if (A.r.beat === beat && touch !== 'drop') {
     trace(A, beat, beatAt(A.r))
@@ -456,12 +458,14 @@ export const coalYaw = (by: 'plater' | 'owner') => (coalOn(by) ? NOW.act!.at.yaw
  * `by`'s round put on their figure `o` (its group, moved and turned already this frame): the irons and the stick in them drawn where they are now, his
  * hand on the handle; how he leans, his other hand and the acting for his figure's next frame. `middleOf`: the owner's walker, his hands bones of his
  * skin, each drawn off its bone's origin (staff/Boss's drawnCentre: where its middle is, in the bone's own frame). Asked every frame he's drawn: a moment
- * after the round's over (`dt`, real seconds) his hand's still on its way back to where the figure has it, and none of it's left on him after
+ * after the round's over (`dt`, real seconds) his hand's still on its way back to where the figure has it, and none of it's left on him after. The hand's
+ * put there again by his figure, last of all in its own frame (`pin`: scene/people/pinnedHand), whichever of the two comes later
  */
 export function poseCoal(by: 'plater' | 'owner', o: THREE.Object3D, dt: number, middleOf?: (root: THREE.Object3D, bone: THREE.Object3D) => THREE.Vector3) {
   const A = NOW.act, F = COAL_STICKS.frame, ud = o.userData
   if (!A || !F || A.by !== by) {
     if (ud.handsKeep) { ud.handsAt = ud.handsKeep = ud.act = undefined; ud.lean = 0 }
+    ud.pin = undefined
     return
   }
   const beat = A.r.beat, k = beatAt(A.r)
@@ -470,7 +474,7 @@ export function poseCoal(by: 'plater' | 'owner', o: THREE.Object3D, dt: number, 
     A.since += dt
     w = 1 - ease(A.since / LET_GO_S)
     ud.handsAt = undefined; ud.handsKeep = undefined; ud.act = undefined
-    if (w <= 0) { NOW.act = null; return }
+    if (w <= 0) { NOW.act = null; ud.pin = undefined; return }
   } else {
     F.updateWorldMatrix(true, false)
     const open = solve(A, beat, k)
@@ -479,11 +483,11 @@ export function poseCoal(by: 'plater' | 'owner', o: THREE.Object3D, dt: number, 
       FIRE_TONGS.hold?.(M, open)
       if (beat === 'stick' && A.r.held) carry(A, A.list[A.r.n])
     }
-    A.put.copy(H).applyMatrix4(F.matrixWorld)
+    A.pin.at.copy(H).applyMatrix4(F.matrixWorld)
     if (beat === 'take') w = span(k, 0.55, 1)
     ud.lean = A.at.lean
     ud.handsKeep = true
-    HANDS.left.copy(A.put)
+    HANDS.left.copy(A.pin.at)
     o.updateWorldMatrix(true, false)
     HANDS.right.set(OTHER[0], OTHER[1], OTHER[2]).applyMatrix4(o.matrixWorld)
     ud.handsAt = beat === 'take' && k < 0.25 ? undefined : HANDS
@@ -493,20 +497,13 @@ export function poseCoal(by: 'plater' | 'owner', o: THREE.Object3D, dt: number, 
     ACTING.amp = ease(A.shown) * (A.bigWas + (A.big - A.bigWas) * (beat === 'stick' ? span(k, 0, 0.2) : 1))
     ud.act = ACTING
   }
-  if (w <= 0) return
-  // (the hand itself on the handle, this same frame: the figure's own reach is a frame behind and from its own upright)
   if (!A.hand?.parent) {
     A.hand = o.getObjectByName(middleOf ? 'BossHandL' : 'handL') ?? null
-    A.palm = middleOf && A.hand ? middleOf(o, A.hand) : null
+    A.pin.palm = middleOf && A.hand ? middleOf(o, A.hand) : null
   }
-  const hand = A.hand, up = hand?.parent
-  if (!hand || !up) return
-  up.updateWorldMatrix(true, false)
-  INV.copy(up.matrixWorld).invert()
-  W.copy(A.put).applyMatrix4(INV)
-  // (the owner's: his hand's middle on it, not its bone's origin)
-  if (A.palm) W.sub(PALM.copy(A.palm).multiply(hand.scale).applyQuaternion(hand.quaternion))
-  hand.position.lerp(W, w)
+  A.pin.k = w
+  ud.pin = w > 0 ? A.pin : undefined
+  pinHand(A.hand, A.pin)
 }
 
 /** dropped where it is (the shop shut on it, whoever was at it gone): the irons back in their place, what's still to go in back in the crate */
