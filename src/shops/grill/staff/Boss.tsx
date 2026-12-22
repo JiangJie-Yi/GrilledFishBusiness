@@ -255,7 +255,7 @@ const PROBE_GAP = 0.25
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
-import { act as actOut, BESIDE, FaceOnly, headGive, HELD_DIP, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
+import { act as actOut, BESIDE, dropAct, FaceOnly, headGive, HELD_DIP, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
 import { ACT_OF_FACE, bossCue, LIKED, LIKED_NEWS, noCue } from '@/game/staff/moodCues'
 import { crossNow } from '@/game/staff/scold'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
@@ -1878,10 +1878,10 @@ function bossFeels(asked: CrewFace | null, at: THREE.Object3D, a: Actor) {
 /** (item 1827) a worry of the money's on his lips, till when (performance.now()) */
 const FRET = { until: 0 }
 /** the parts of a copy of him that act it out, found once (his moustache's place as it's found: before anything's turned it) */
-type ActParts = { head?: THREE.Object3D; tache?: THREE.Object3D; handL?: THREE.Object3D; handR?: THREE.Object3D; tacheX: number; tacheZ: number }
+type ActParts = { head?: THREE.Object3D; tache?: THREE.Object3D; both: THREE.Object3D[]; handL?: THREE.Object3D; handR?: THREE.Object3D; tacheX: number; tacheZ: number }
 const actParts = (model: THREE.Object3D) => (model.userData.actParts ??= ((): ActParts => {
-  const tache = model.getObjectByName('BossMoustache')
-  return { head: model.getObjectByName('BossHeadBone'), tache, handL: model.getObjectByName('BossHandL'), handR: model.getObjectByName('BossHandR'),
+  const head = model.getObjectByName('BossHeadBone'), tache = model.getObjectByName('BossMoustache')
+  return { head, tache, both: [head, tache].filter((o) => !!o), handL: model.getObjectByName('BossHandL'), handR: model.getObjectByName('BossHandR'),
     tacheX: tache?.position.x ?? 0, tacheZ: tache?.position.z ?? 0 }
 })()) as ActParts
 /**
@@ -1894,7 +1894,7 @@ export function layOwnerAct(model: THREE.Object3D) {
   if (!A) return
   const P = actParts(model)
   model.rotation.y = model.rotation.z = 0
-  for (const o of [P.head, P.tache]) if (o) { o.rotation.y = 0; o.rotation.z = 0 }
+  for (const o of P.both) { o.rotation.y = 0; o.rotation.z = 0 }
   if (P.tache) P.tache.position.x = P.tacheX
   if (!A.on) { upright(model); return }
   layBody(A.p, model, BOSS_TALL)
@@ -1902,7 +1902,7 @@ export function layOwnerAct(model: THREE.Object3D) {
   if (n) {
     NOD_Q.setFromEuler(NOD_E.set(A.p.nod, A.p.shake, -A.p.tip, 'YXZ'))
     const give = headGive(A.p, n.neck[1])
-    for (const o of [P.head, P.tache]) if (o) {
+    for (const o of P.both) {
       NOD_V.set(o.position.x - n.neck[0], o.position.y - n.neck[1], o.position.z - n.neck[2]).applyQuaternion(NOD_Q)
       o.position.set(n.neck[0] + NOD_V.x + give.x, n.neck[1] + NOD_V.y + give.y, n.neck[2] + NOD_V.z + give.z)
       o.quaternion.premultiply(NOD_Q)
@@ -2197,18 +2197,23 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
   const stood = useRef<({ o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion } | null)[] | null>(null)
   useFrame(({ clock, camera }, dt) => {
     const T = clock.elapsedTime
-    const want = faceOf?.() ?? face
+    const want = faceOf?.() ?? face, played = acting?.() ?? null
+    // (item 1828: nothing else moves him or his hands here, so they're put back as they stood before each frame's acting)
+    const s = acting ? (stood.current ??= [obj, obj.getObjectByName('BossHandR'), obj.getObjectByName('BossHandL')].map((o) => (o ? { o, p: o.position.clone(), q: o.quaternion.clone() } : null))) : null
+    if (s) for (const x of s) if (x) { x.o.position.copy(x.p); x.o.quaternion.copy(x.q) }
     // (item 1827: what he feels acted out: out on the floor, as his own figure's (what he's at there leaves him so much room, userData.actRoom:
     // guestbar/ownerWalker, which lays it on over how it moves him); on the character viewer's stand (`waistFan`), each face asked for, once.
     // Not upstairs, in his bath or his bed)
     const A = (actor.current ??= newActor(4.2)), room = obj.userData.actRoom as Room | undefined, shown = waistFan ? ACT_WHOLE : room
     let showing = false
     if (shown) {
-      if (waistFan) { CUE.mood = acting ? null : ACT_OF_FACE[want] ?? null; CUE.size = 1 } else if (VIEW_NOW.id === 'boss') CUE.mood = null
+      // (none of it under a motion in the editor, item 1828)
+      if (played) dropAct(A)
+      if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = 1 } else if (VIEW_NOW.id === 'boss') CUE.mood = null
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
       if (!waistFan && obj.parent) sight(A, obj.parent, camera)
-      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size)
+      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan ? 0 : undefined, waistFan)
       washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     }
     // (no squash and stretch of its own over the act's)
@@ -2242,13 +2247,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
       fn.scale.setScalar(on ? 1 : 0)
       if (on) { fn.position.copy(WAIST_P); fn.quaternion.copy(WAIST_Q) }
     }
-    // (item 1828: nothing else moves him or his hands here, so they're put back as they stood before each frame's acting)
-    if (acting) {
-      const s = (stood.current ??= [obj, obj.getObjectByName('BossHandR'), obj.getObjectByName('BossHandL')].map((o) => (o ? { o, p: o.position.clone(), q: o.quaternion.clone() } : null)))
-      for (const x of s) if (x) { x.o.position.copy(x.p); x.o.quaternion.copy(x.q) }
-      const a = acting()
-      if (a) layActing(a, obj, null, s[1]?.o, s[2]?.o)
-    }
+    if (played) layActing(played, obj, null, s?.[1]?.o, s?.[2]?.o)
   })
   return <primitive object={obj} />
 }
@@ -2490,6 +2489,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const actHands = useRef({ on: false, r: new THREE.Vector3(), l: new THREE.Vector3() })
   const handsFree = useRef(false)
   const skin = useMemo(() => ({ of: root ? headSkins(DRESS.geo) : [], wash: newWash() }), [root])
+  // (made again half way through a rage (the page's picture lost and drawn anew): his head's colours are the shop's one of him's own, left red)
+  useLayoutEffect(() => plainHead(skin.of), [skin])
   /** the last line he started to say */
   const saidKey = useRef(0)
   /** where his right hand is really drawn, in the hand bone's own frame (worked out once): the bone's origin isn't at the hand (he's one

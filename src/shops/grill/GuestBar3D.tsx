@@ -14869,7 +14869,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {/* (the shoes of those waiting on the bench, left on the genkan's stone at the step, toes out (item 203)) */}
       {people && given && <BenchShoes sitters={sitters} />}
       {/* takeaway customers and riders waiting in the genkan, and the boxes the servers carry out to them */}
-      {people && visitorList.map((v) => <TakeoutVisitor key={`takeout${v.id}`} id={v.id} rider={v.rider} has={v.has} clock={clock} calls={visitorOf(v.id)} objs={visitorObjs} />)}
+      {people && visitorList.map((v) => <TakeoutVisitor key={`takeout${v.id}`} id={v.id} rider={v.rider} has={v.has} cross={gaveUp(visitors.current.get(v.id))} clock={clock} calls={visitorOf(v.id)} objs={visitorObjs} />)}
       {/* (item 1781: what caught the eye of those reading the menu board at the door, in a thought bubble over them) */}
       {people && <BoardThoughts />}
       {/* (and one past the servers' for the second cook, out with a takeaway (item 1004): his place in the list is the one after theirs) */}
@@ -14958,7 +14958,11 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
  * the bag and their bow of thanks */
 type VisitorCalls = { fade: () => number; still: () => boolean; reach: () => number; reachAt: () => THREE.Vector3 | null; reachHand: (at: THREE.Vector3) => void; bow: () => number; nod: () => number
   gear: () => GearAt | null }
-const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, calls, objs }: { id: number; rider: boolean; has: boolean; clock: { current: number }
+/** (item 1827) given up waiting for their takeaway: off out of the door without it (`cross`: in a temper, as those at the bar walk out); not one come
+ * too late for one or told sorry for theirs at the till (item 1837's `over`, `sorry`): nobody's cross at that */
+const gaveUp = (v?: { phase: string; order: { gone?: boolean; handed?: boolean; over?: boolean; sorry?: boolean } }) =>
+  !!v && v.phase === 'out' && !!v.order.gone && !v.order.handed && !v.order.over && !v.order.sorry
+const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, cross, clock, calls, objs }: { id: number; rider: boolean; has: boolean; cross: boolean; clock: { current: number }
   calls: VisitorCalls; objs: Held }) {
   // (item 1494: which of their hands to draw in said on it from the first, as the bench's)
   const ref = useCallback((o: THREE.Group | null) => { if (o) { o.userData.tuckL = o.userData.tuckR = 0; objs.current.set(id, o); FIGURES.set(o, 'other') } else objs.current.delete(id) }, [objs, id])
@@ -14975,7 +14979,7 @@ const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, clock, cal
       <BlobShadow r={0.17 * PEOPLE_SCALE} />
       <group scale={PEOPLE_SCALE}>
         <Suspense fallback={null}>
-          <FolkFigure id={id} eating={false} walking still={calls.still} clock={clock} fade={calls.fade} fit={FOLK_FIT} held={has ? bag : undefined} heldAt={bagAt}
+          <FolkFigure id={id} eating={false} walking still={calls.still} clock={clock} mood={cross ? 'mad' : null} fade={calls.fade} fit={FOLK_FIT} held={has ? bag : undefined} heldAt={bagAt}
             reach={calls.reach} reachAt={calls.reachAt} reachHand={calls.reachHand} bow={calls.bow} nod={calls.nod} phoneOften={rider} hat={hat} pack={pack}
             gear={calls.gear} gearScale={1 / (FOLK_FIT * size * PEOPLE_SCALE)} />
         </Suspense>

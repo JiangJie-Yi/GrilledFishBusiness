@@ -1159,6 +1159,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       rest?: boolean
       /** (item 1827) and someone sat in the other seat there, right beside them */
       beside?: boolean
+      /** (item 1827) and stood where there's only room to stand (the stocker, between the crates and the fridges' backs) */
+      narrow?: boolean
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
        * cook at the freezer, one hand holding its lid up by the edge and the other reaching in under it, their places near one line from him */
       handsKeep?: boolean
@@ -1321,18 +1323,19 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       const held = heldAs.current && holdK.current > 0.05, load = !!job?.carry || !!job?.holds || !!job?.holding || (held && trays && hugK.current < 0.9)
       const free = !held && !load && !atIt && !bent && !mid && (satK <= 0 || !!job?.rest)
       ACT_ROOM.head = bent ? 0.5 : 1
-      ACT_ROOM.dip = held || load || !!job?.handsAt ? HELD_DIP : 1
-      ACT_ROOM.near = job?.counter && job.beside ? BESIDE : 1
+      ACT_ROOM.dip = held || load || !!job?.handsAt || job?.narrow ? HELD_DIP : 1
+      ACT_ROOM.near = job?.narrow || (job?.counter && job.beside) ? BESIDE : 1
       // (walking, their arms up rather than out: the aisle's narrow, those sat along it right by them)
-      ACT_ROOM.wide = walk > 0.3 ? 0 : 1
-      ACT_ROOM.body = bent || mid || !!job0?.onStair ? 0 : load || atIt || satK > 0 || job?.tight ? 0.35 : walk > 0.3 ? 0.7 : 1
+      ACT_ROOM.wide = walk > 0.3 || job?.narrow ? 0 : 1
+      ACT_ROOM.body = bent || mid || !!job0?.onStair ? 0 : load || atIt || satK > 0 || job?.tight || job?.narrow ? 0.35 : walk > 0.3 ? 0.7 : 1
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || (job?.squeeze ?? 0) > 0.1 ? 0 : ACT_ROOM.body
       ACT_ROOM.spin = ACT_ROOM.body === 1 ? TO_SIGHT.stand : 0
       ACT_ROOM.r = free && tuckK.current[1] < 0.1 ? 1 : 0
       ACT_ROOM.l = free && tuckK.current[0] < 0.1 ? 1 : 0
     }
     if (!viewer && fig.body.parent) sight(A, fig.body.parent, st.camera)
-    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, now / 1000, dt, CUE.size)
+    // (in the viewer each expression as it's pressed, every time)
+    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, now / 1000, dt, CUE.size, viewer ? 0 : undefined, viewer)
     // (and the face's life over it (game/faceLife): a blink at no fixed beat that closes and opens, a new face through a blink, the mouth in
     // syllables while a word's up, a glance aside now and then while they're free, the eyes first where the head's turning)
     const fl = (life.current ??= newFaceLife(seed * 7.31 + 1, face, t))

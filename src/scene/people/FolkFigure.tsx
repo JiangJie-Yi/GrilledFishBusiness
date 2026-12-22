@@ -1,7 +1,7 @@
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GUEST_FACES, GUEST_ROWS, LOOKS, guestFaceStrip, guestFrame, type FaceKind, type GuestFace } from './faceSheet'
-import { act as actOut, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type HeadSkin } from './moodPose'
-import { fuming, guestCue, LIKED, noCue, SMALL, STAGE_MOST } from '@/game/staff/moodCues'
+import { act as actOut, FaceOnly, forgetActor, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, sight, tinted, upright, washHead, type Actor, type HeadSkin } from './moodPose'
+import { fuming, guestCue, LIKED, newFumes, noCue, SMALL, STAGE_MOST } from '@/game/staff/moodCues'
 import { endAct } from '@/game/staff/moodAct'
 import { crashNear } from '@/game/staff/doze'
 import { PEST_SEEN } from '@/game/world/pests'
@@ -1615,7 +1615,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
   // (item 1332: their hands' business let go of with them)
-  useEffect(() => () => { HANDS_BUSY.delete(id); TOAST_PT.delete(id); DEV_PLAYS.delete(id); ON_STAGE.delete(id); PEST_SEEN.delete(id) }, [id])
+  useEffect(() => () => { HANDS_BUSY.delete(id); TOAST_PT.delete(id); DEV_PLAYS.delete(id); ON_STAGE.delete(id); PEST_SEEN.delete(id); forgetActor(id) }, [id])
   // (item 1431: and how far they're leant forward and what hangs low on them, for how high they stand on the door's steps, and how far up they're to hold
   // their hands there; let go of with them, if it's still theirs (one called off the bench is drawn twice a moment, sat there and setting off))
   const stance = useMemo(() => ({ tilt: 0, up: 0, hung: hungOn(spec.acc), x: 0, y: 0, z: 0, facing: 0 }), [spec])
@@ -1891,13 +1891,15 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   /** (item 1827) when they start at the last one (ms); when their food was last put down before them (ms) and how they've taken it all, since when */
   const startleAt = useRef(-1e9)
   const fedAt = useRef(-1e9)
+  /** (item 1827) how long they've been at the end of their patience, and when they next let it out (moodCues' fuming) */
+  const fumes = useRef(newFumes())
   const taken = useRef<{ mood: Mood | null; at: number }>({ mood: null, at: -1e9 })
   /** what they're acting out (or its colour alone, sat for a picture of it), and how far it moved their hands and turned them last frame (their own ways are
    * eased from where those are without it) */
   const actor = useRef<Actor | null>(null), faceOnly = useContext(FaceOnly)
   const actLaid = useRef({ on: false, head: false, turn: 0, l: new THREE.Vector3(), r: new THREE.Vector3() })
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera }, delta) => {
     const t = timeNow()
     const dt = last.current === null ? 0 : Math.min(0.1, Math.max(0, t - last.current))
     last.current = t
@@ -2064,8 +2066,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     }
     // (not on the character viewer's turntable (`ground`): its own little canvas, the puffs are the room's)
     if ((tall.current || !kid) && going && !ground) footDust(steps.current, v3, walk, tall.current, dt, kid ? 'kid' : 'guest')
-    // (the food's come: their eyes shut happy a moment; item 1827: a cheer at it, below, where they'd only hopped)
-    if (eating !== served.current.was) { served.current.was = eating; if (eating && !walking) { served.current.at = t; fedAt.current = nowMs; fig.root.userData.served = (fig.root.userData.served ?? 0) + 1 } }
+    // (the food's come: their eyes shut happy a moment; item 1827: a cheer at it, below, where they'd only hopped; none as they sit down again to a dish
+    // they'd left for the fridge or the toilet)
+    if (eating !== served.current.was) { served.current.was = eating; if (eating && !walking) { served.current.at = t; if (!away?.()) fedAt.current = nowMs; fig.root.userData.served = (fig.root.userData.served ?? 0) + 1 } }
     const since = t - served.current.at
     // (item 1707: a clap of thunder right overhead: most jump at it, each a moment after it's heard (their own start); a few don't)
     if (THUNDER_JOLT.n !== joltSeen.current) {
@@ -2087,7 +2090,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       CUE_IN.leaving = news && walking && mood === 'mad'
       CUE_IN.wept = nowMs / 1000 - (A.s.last.sorrow ?? -1e9)
       CUE_IN.fume = cross
-      CUE_IN.fuming = !eating && !walking && fuming(id, nowMs / 1000, cross)
+      // (at their place: not shut in the toilet, nor at the fridge)
+      CUE_IN.fuming = !eating && !walking && !away?.() && fuming(fumes.current, id, nowMs / 1000, cross, dt > 0)
       guestCue(CUE_IN, CUE)
       // (item 1828: the motion editor's own acting on its stage)
       if (acting) CUE.mood = null
@@ -2105,7 +2109,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     }
     const small = CUE.mood !== 'surprise' && ON_STAGE.size - (ON_STAGE.has(id) ? 1 : 0) >= STAGE_MOST
     if (!ground) sight(A, fig.root, camera)
-    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, dt, small ? CUE.size * SMALL : CUE.size, CUE_IN.fed ? 0 : undefined)
+    // (by the frame's own step, not the shop's clock (`dt`): the character viewer gives them none, and they'd stand there unmoved by what's pressed)
+    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, delta, small ? CUE.size * SMALL : CUE.size, CUE_IN.fed || ground ? 0 : undefined, CUE.news || ground)
     if (gk >= 0 && A.s.mood === 'joy') endAct(A.s, nowMs / 1000)
     if (showing && A.s.size > 0.6 && !ground) ON_STAGE.add(id)
     else if (ON_STAGE.size) ON_STAGE.delete(id)

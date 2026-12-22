@@ -7,9 +7,10 @@ import type { ActMood } from '@/data/moodActs'
 import type { CrewEmote, CrewFeel } from './crewMood'
 import { HANG_AT, HANG_S, SORE_S, type ScoldKind } from './scold'
 
-/** what to act out (null: nothing, their face says it alone), and how big (1 the whole of it) */
-export type Cue = { mood: ActMood | null; size: number }
-export const noCue = (): Cue => ({ mood: null, size: 1 })
+/** what to act out (null: nothing, their face says it alone), and how big (1 the whole of it); `news` a thing of its own, acted out however lately they
+ * were at the same (moodAct's stepAct) */
+export type Cue = { mood: ActMood | null; size: number; news: boolean }
+export const noCue = (): Cue => ({ mood: null, size: 1, news: false })
 /** in passing: a word between two at their work, a goal on the television */
 export const SMALL = 0.5
 /** what a feeling put on them (game/world/shopState's moodFor) is acted out as, if whoever put it there doesn't say */
@@ -84,17 +85,29 @@ const CHEER_ON = 4
 export const WEPT_FED = 10
 
 /** a customer cross with the wait: from this much of their patience gone (game's FUMING, 0..1) they let it out, a while of it every so often
- * (s, each their own: FUME_ON long, begun again FUME_EVERY and up to FUME_MORE more after), smaller at first */
+ * (s, each their own: FUME_ON long, the first within FUME_FIRST, begun again FUME_EVERY and up to FUME_MORE more after, up to FUME_LESS sooner the
+ * nearer the end of their patience), smaller at first */
 export const FUME_FROM = 0.62
 export const FUME_ON = 3
+export const FUME_FIRST = 5
 export const FUME_EVERY = 12
 export const FUME_MORE = 7
+export const FUME_LESS = 4
 const frac = (x: number) => x - Math.floor(x)
-/** whether they're letting it out at `t` (s), one of `seed`, `fume` (0..1) of the way through their patience: the nearer the end of it the oftener */
-export function fuming(seed: number, t: number, fume: number): boolean {
-  if (fume < FUME_FROM) return false
-  const every = FUME_EVERY + FUME_MORE * frac(Math.sin(seed * 5.37 + 2.2) * 9143.77), k = Math.min(1, (fume - FUME_FROM) / (1 - FUME_FROM))
-  return frac(t / (every - 4 * k) + frac(Math.sin(seed * 3.11) * 4711.3)) * (every - 4 * k) < FUME_ON
+/** one's, kept from frame to frame: how long they've been at it (s, as the shop runs: none of it stood still), as last looked at `at` (s), and how far
+ * into that the next of it comes */
+export type Fumes = { on: number; at: number; next: number }
+export const newFumes = (): Fumes => ({ on: 0, at: 0, next: -1 })
+/** the most one look at it counts for (s): they've been away from their seat, or the page has */
+const FUME_STEP = 0.25
+/** whether they're letting it out at `now` (s), one of `seed`, `fume` (0..1) of the way through their patience; `running` false while the shop stands
+ * still (the developer's mode, the day's sheet): no more of it then */
+export function fuming(f: Fumes, seed: number, now: number, fume: number, running = true): boolean {
+  if (fume < FUME_FROM) { f.next = -1; return false }
+  if (f.next < 0) { f.on = 0; f.next = FUME_FIRST * frac(Math.sin(seed * 3.11) * 4711.3) } else if (running) f.on += Math.min(FUME_STEP, Math.max(0, now - f.at))
+  f.at = now
+  if (f.on >= f.next + FUME_ON) f.next += FUME_EVERY + FUME_MORE * frac(Math.sin(seed * 5.37 + 2.2) * 9143.77) - FUME_LESS * Math.min(1, (fume - FUME_FROM) / (1 - FUME_FROM))
+  return f.on >= f.next
 }
 
 /**
@@ -106,9 +119,10 @@ export function fuming(seed: number, t: number, fume: number): boolean {
 export function guestCue(i: { fed: boolean; mood: 'joy' | 'mad' | 'sad' | null; leaving: boolean; fuming: boolean; fume: number; jolted: boolean; crash: boolean; vermin: boolean; wept: number }, out: Cue): Cue {
   out.size = 1
   out.mood = null
+  out.news = false
   if (i.jolted || i.crash) out.mood = 'surprise'
   else if (i.vermin) out.mood = 'panic'
-  else if (i.leaving || i.mood === 'mad') out.mood = 'anger'
+  else if (i.leaving || i.mood === 'mad') { out.mood = 'anger'; out.news = true }
   else if (i.fed && i.wept > WEPT_FED) { out.mood = 'joy'; out.size = FED_SIZE } else if (i.fuming) { out.mood = 'anger'; out.size = 0.6 + 0.4 * Math.min(1, Math.max(0, (i.fume - FUME_FROM) / (0.9 - FUME_FROM))) } else if (i.mood === 'joy') out.mood = 'joy'
   else if (i.mood === 'sad') out.mood = 'sorrow'
   return out
