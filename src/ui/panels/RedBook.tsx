@@ -3,6 +3,7 @@ import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
 import { BOOK_WHO, RED_BOOK } from '@/data/redBook'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { pageFlip } from '@/ui/panels/RegisterManual'
@@ -42,14 +43,14 @@ const turn = (setPage: (n: number) => void, to: number) => {
 export const RedBook = memo(function RedBook({ lang }: { lang: Lang }) {
   const isOpen = useOpen()
   usePanelSound(isOpen)
+  useEsc(isOpen, () => set(false))
   const [page, setPage] = useState(0)
   useEffect(() => { shown = page }, [page])
-  // (Esc shuts it; the arrow keys turn the pages)
+  // (the arrow keys turn the pages)
   useEffect(() => {
     if (!isOpen) return
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { set(false); e.preventDefault() }
-      else if (e.key === 'ArrowRight') { turn(setPage, shown + 1); e.preventDefault() }
+      if (e.key === 'ArrowRight') { turn(setPage, shown + 1); e.preventDefault() }
       else if (e.key === 'ArrowLeft') { turn(setPage, shown - 1); e.preventDefault() }
     }
     window.addEventListener('keydown', key)

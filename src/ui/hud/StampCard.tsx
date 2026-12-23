@@ -8,12 +8,16 @@ import { stampDone, useStampUp } from '@/ui/kit/stampStore'
 import { BlessingCard } from './BlessingCard'
 import { CORNERS } from './cardCorners'
 import { stampWords } from './crowdWords'
+import { StampHalo } from './StampHalo'
+import type { LuckLook } from '@/game/guests/buffStamps'
 
-/** one card: `big` down it (two characters), `small` on the seal under it; `onDone` as its coming and going is over */
-function StampCard({ big, small, onDone }: { big: string; small: string; onDone: () => void }) {
+/** one card: `big` down it (two characters), `small` on the seal under it; `look` the opening's picture in the round
+ * behind it (item 1875; none: plain light); `onDone` as its coming and going is over */
+function StampCard({ big, small, look, onDone }: { big: string; small: string; look?: LuckLook; onDone: () => void }) {
   return (
-    <div className="ooiri" aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) onDone() }}>
+    <div className={`ooiri${look ? ' is-luck' : ''}`} aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) onDone() }}>
       <span className="ooiri-card">
+        <StampHalo look={look} />
         <svg className="ooiri-corners" viewBox="0 0 84 124" aria-hidden="true">
           {CORNERS.map(([x, y, sx, sy]) => (
             <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${sx} ${sy})`}>
@@ -36,6 +40,6 @@ function StampCardsImpl({ lang }: { lang: Lang }) {
   const w = stampWords(up, lang)
   // (item 1812: the sake's is Ebisu's own, not the red card)
   if (up.kind === 'buff' && up.buff === 'blessed') return <BlessingCard key={up.key} nth={up.nth} big={w.big} small={w.small} onDone={() => stampDone(up.key)} />
-  return <StampCard key={up.key} big={w.big} small={w.small} onDone={() => stampDone(up.key)} />
+  return <StampCard key={up.key} big={w.big} small={w.small} look={up.kind === 'luck' ? up.look : undefined} onDone={() => stampDone(up.key)} />
 }
 export const StampCards = memo(StampCardsImpl)

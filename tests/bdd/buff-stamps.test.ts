@@ -2,7 +2,7 @@ import { stampLine, stampWords } from '@/ui/hud/crowdWords'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CROWD_BUFFS, MENU_FOR, STARS_FOR, crowdHas, crowdMask, type CrowdIn } from '@/game/guests/crowdCap'
-import { EVERYDAY, EVERY_TIME, NO_STAMPS, SPECIAL_MASK, buffStamps, queueAt, type Stamp, type StampBook } from '@/game/guests/buffStamps'
+import { EVERYDAY, EVERY_TIME, LUCK_LOOKS, NO_STAMPS, SPECIAL_MASK, buffStamps, luckLook, queueAt, type SpecialBuff, type Stamp, type StampBook } from '@/game/guests/buffStamps'
 
 /** (item 1775) 一個平常的晚上：沒評價、沒達標、沒供酒、沒音樂、人手不齊、菜單少；晚上八點（尖峰）、沒下雨、平常日 */
 const plain: CrowdIn = { stars: null, streak: 0, blessed: false, music: false, crewFull: false, menu: MENU_FOR - 1, minute: 20 * 60, rain: false, flow: 'steady' }
@@ -32,7 +32,7 @@ feature('增益卡：特殊增益生效時，像「大入」一樣蓋一張卡',
     })
     when('第 5 個營業日開店，第一次告訴它', (w) => { w.r = tell(NO_STAMPS, { day: 5, shop: w.shop }) })
     then('只出一張開運卡，列出四個特殊增益（照增益的順序），不含尖峰與天氣好', (w) => {
-      expect(w.r.out[0]).toEqual([{ kind: 'luck', buffs: ['stars', 'streak', 'crew', 'menu'] }])
+      expect(w.r.out[0]).toEqual([{ kind: 'luck', buffs: ['stars', 'streak', 'crew', 'menu'], look: 'tai' }])
     })
     and('同樣的樣子再告訴一次：不再出卡', (w) => {
       expect(tell(w.r.book, { day: 5, shop: w.shop }).out[0]).toEqual([])
@@ -88,7 +88,7 @@ feature('增益卡：特殊增益生效時，像「大入」一樣蓋一張卡',
     then('不出卡；隔天一開店，兩個一起算進開運卡', (w) => {
       expect(w.closed.out[0]).toEqual([])
       expect(w.closed.book).toBe(w.r.book)
-      expect(tell(w.closed.book, { day: 5, shop: { ...plain, blessed: true, music: true } }).out[0]).toEqual([{ kind: 'luck', buffs: ['blessed', 'music'] }])
+      expect(tell(w.closed.book, { day: 5, shop: { ...plain, blessed: true, music: true } }).out[0]).toEqual([{ kind: 'luck', buffs: ['blessed', 'music'], look: 'tai' }])
     })
   })
 
@@ -110,6 +110,21 @@ feature('增益卡：特殊增益生效時，像「大入」一樣蓋一張卡',
       expect(queueAt([w.queue[0], { kind: 'house' }, w.queue[1]], { kind: 'house' })).toBe(2)
     })
     and('畫面上沒有卡：大入直接出', () => { expect(queueAt([], { kind: 'house' })).toBe(0) })
+  })
+  scenario('開運卡背後的圖照來由換（第 1875 項，店主：「開運可換樣式」）：同樣的增益一天換一種，同一天不變', ({ given, then, and, but }) => {
+    given('每天開店都是達標、評價好、菜單豐富', (w) => { w.buffs = ['stars', 'streak', 'menu'] satisfies SpecialBuff[] })
+    then('連續四天是四種：日出、鯛魚、達磨、富士，第五天回到第一種', (w) => {
+      const five = [4, 5, 6, 7, 8].map((d) => luckLook(w.buffs, d))
+      expect(five).toEqual([...LUCK_LOOKS, LUCK_LOOKS[0]])
+    })
+    and('同一天問幾次都一樣', (w) => { expect(luckLook(w.buffs, 6)).toBe(luckLook(w.buffs, 6)) })
+    but('沒有達標、也不是熱鬧日子：不會出現達磨', () => {
+      for (let d = 1; d <= 12; d++) expect(luckLook(['crew', 'menu'], d)).not.toBe('daruma')
+    })
+    and('任兩個特殊增益一起，隔天一定換一種', () => {
+      const all = CROWD_BUFFS.map((b) => b.id).filter((id) => !EVERYDAY.includes(id)) as SpecialBuff[]
+      for (const a of all) for (const b of all) if (a !== b) for (let d = 1; d < 9; d++) expect(luckLook([a, b], d)).not.toBe(luckLook([a, b], d + 1))
+    })
   })
   scenario('供完御神酒是惠比壽的祝福（第 1812 項，店主：「太陽春了，可以多變一點」）：三種輪流出現，字、魚、說的話都不一樣', ({ given, then, and }) => {
     given('連續供了四次酒，每次出一張', (w) => { w.cards = [0, 1, 2, 3].map((nth) => ({ kind: 'buff', buff: 'blessed', flow: 'steady', nth })) })

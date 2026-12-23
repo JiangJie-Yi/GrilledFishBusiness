@@ -3,6 +3,7 @@ import type { Lang } from '@/data/i18n'
 import { REGISTER_MANUAL } from '@/data/registerManual'
 import { tl } from '@/data/i18n'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { Glyph } from '@/ui/art/GameIcons'
 import { sharedAudio } from '@/scene/interact/sfx'
 import { keep } from '@/game/system/hotKeep'
@@ -58,13 +59,13 @@ const turn = (set: (n: number) => void, by: number) => {
 export const RegisterManual = memo(function RegisterManual({ lang }: { lang: Lang }) {
   const isOpen = useOpen()
   usePanelSound(isOpen)
+  useEsc(isOpen, () => set(false))
   const [page, setPage] = useState(0)
   useEffect(() => { shown = page }, [page])
-  // (Esc shuts it; the arrow keys turn the pages)
+  // (the arrow keys turn the pages)
   useEffect(() => {
     if (!isOpen) return
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { set(false); e.preventDefault() }
       if (e.key === 'ArrowRight') turn(setPage, 1)
       if (e.key === 'ArrowLeft') turn(setPage, -1)
     }

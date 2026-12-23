@@ -6,6 +6,7 @@ import { drawerTotal, type DrawerCash, type Denom, takeOut, takeTakings, takeAll
 import { TILL_CASH, TILL_STATE, setDrinkPanel } from '@/shops/grill/bar'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
 import { coinSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { VIEW_SPOTS } from '@/data/views'
 import type { MoneyCore } from '@/app/core/money'
 import type { KitchenCore } from '@/app/core/kitchen'
@@ -82,23 +83,13 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
     setStockTab('drinks')
     setFridgeOpen(true)
   }, [drinksOpen, setStockTab, setFridgeOpen])
-  // (Esc shuts whatever's open, the one on top first: the office, the ledger, the boards, the tools, the pantry, the views. Not in the
-  // editor, where Esc lets go of what's picked; nor when something of its own has taken it (the register's manual))
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || editOn) return
-      // (looked at once every other listener has had it, so one that's taken it (the manual shutting) is left alone)
-      window.setTimeout(() => {
-        if (e.defaultPrevented) return
-        if (office) setOffice(null)
-        else if (toolsOpen) setToolsOpen(false)
-        else if (fridgeOpen) setFridgeOpen(false)
-        else if (viewMenu) setViewMenu(false)
-      }, 0)
-    }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [office, toolsOpen, fridgeOpen, viewMenu, editOn, setOffice, setToolsOpen, setFridgeOpen, setViewMenu])
+  // (Esc shuts whatever's open, the one on top first (ui/kit/useEsc): the office, the ledger, the boards, the tools, the pantry, the views. Not
+  // in the editor, where Esc lets go of what's picked)
+  useEsc(!!office && !editOn, () => setOffice(null))
+  useEsc(toolsOpen && !editOn, () => setToolsOpen(false))
+  useEsc(fridgeOpen && !editOn, () => setFridgeOpen(false))
+  useEsc(viewMenu && !editOn, () => setViewMenu(false))
+  useEsc(asking, () => setAsking(false))
   // (the panels docked at the right (the office, the pantry, the drinks' stock), and the shop's rating out at the left, fold away at a click
   // on the 3D view that lands on nothing that can be clicked (a wall, the floor): not at a drag that turns the view, nor at a click on
   // something that does something there (the grill's food and tools while cooking, the freezer, the speaker), which goes on as it did)

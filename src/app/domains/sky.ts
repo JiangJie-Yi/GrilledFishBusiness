@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { useClock } from '@/ui/kit/clockStore'
 import { useEffect, useState, useRef } from 'react'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import type { ShopCore } from '@/app/core/shop'
 import type { ViewCore } from '@/app/core/view'
 import type { ChatCore } from '@/app/core/chat'
@@ -69,6 +70,8 @@ export function useSkyTheme(chatCore: ChatCore, viewCore: ViewCore, shopCore: Sh
   usePanelSound(drinksOpen)
   usePanelSound(viewMenu)
   usePanelSound(!menuFolded)
+  // (item 1852: and Esc folds the open shop's menu away once nothing over it is open)
+  useEsc(ai && !menuFolded && !editOn, () => setMenuFolded(true), true)
   usePanelSound(editOn)
   // (in edit mode the menu is folded away first, to leave the room in view; it comes back as it was when editing ends)
   const foldedBeforeEdit = useRef<boolean | null>(null)

@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useSyncExternalStore } from 'react'
 import { tl, type Lang } from '@/data/i18n'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { keep } from '@/game/system/hotKeep'
@@ -42,14 +43,11 @@ export function ClearedList({ lang, className }: { lang: Lang; className: string
 export const StartOver = memo(function StartOver({ lang, onConfirm }: { lang: Lang; onConfirm: () => void }) {
   const isOpen = useOpen()
   usePanelSound(isOpen)
+  useEsc(isOpen, () => set(false))
   const no = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!isOpen) return
     no.current?.focus()
-    // (Esc shuts the card and nothing under it: taken first, on its way down, so the drawer or the office it was asked from stays open)
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { set(false); e.preventDefault(); e.stopPropagation() } }
-    window.addEventListener('keydown', key, true)
-    return () => window.removeEventListener('keydown', key, true)
   }, [isOpen])
   if (!isOpen) return null
   const name = tl(lang, '另起爐灶', '一からやり直す', 'Start over')

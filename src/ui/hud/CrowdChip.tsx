@@ -7,6 +7,7 @@ import { tl, type Lang } from '@/data/i18n'
 import { CROWD_BASE_PCT, CROWD_BUFFS, capRange, crowdHas, crowdPct } from '@/game/guests/crowdCap'
 import { Glyph } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { useCrowdNow } from '@/ui/kit/crowdStore'
 // (each buff's name and how it's got: in ./crowdWords since item 1775, the cards stamped for a buff saying its name as this does)
 import { WORDS } from './crowdWords'
@@ -15,6 +16,7 @@ function CrowdChipImpl({ lang }: { lang: Lang }) {
   const { n, cap, mask, seats } = useCrowdNow()
   const [open, setOpen] = useState(false)
   usePanelSound(open)
+  useEsc(open, () => setOpen(false))
   const t = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const w = (x: [string, string, string]) => tl(lang, x[0], x[1], x[2])
   if (!seats) return null

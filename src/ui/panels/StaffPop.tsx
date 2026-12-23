@@ -3,6 +3,7 @@ import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
 import { URGE_PACE, URGE_S } from '@/game/staff/urge'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { Glyph } from '@/ui/art/GameIcons'
 import type { GlyphId } from '@/ui/art/glyphs'
 
@@ -29,14 +30,13 @@ export const StaffPop = memo(function StaffPop({ lang, at, name, praiseOk, prais
   onPraise: () => void; onUrge: () => void; onAfter: (id: string) => void; onClose: () => void
 }) {
   usePanelSound(!!at)
+  useEsc(!!at, onClose)
   useEffect(() => {
     if (!at) return
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { onClose(); e.preventDefault() } }
     // (a click anywhere off the card shuts it; not the click that opened it: from the next one)
     const down = (e: PointerEvent) => { if (!(e.target as HTMLElement | null)?.closest('.staff-pop')) onClose() }
     const t = window.setTimeout(() => window.addEventListener('pointerdown', down), 0)
-    window.addEventListener('keydown', key)
-    return () => { window.clearTimeout(t); window.removeEventListener('pointerdown', down); window.removeEventListener('keydown', key) }
+    return () => { window.clearTimeout(t); window.removeEventListener('pointerdown', down) }
   }, [at, onClose])
   if (!at) return null
   const t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)

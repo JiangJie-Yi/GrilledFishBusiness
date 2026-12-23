@@ -1,9 +1,10 @@
-import { memo, useCallback, useEffect, useSyncExternalStore } from 'react'
+import { memo, useCallback, useSyncExternalStore } from 'react'
 import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
 import { OUTFIT_COLOURS, OUTFIT_PARTS, OUTFIT_PART_NAMES, type OutfitPart } from '@/data/bossOutfit'
 import { OUTFIT_DEFAULT, OUTFIT_KEY, getOutfit, setOutfit, subscribeOutfit, type Outfit } from '@/game/staff/bossOutfit'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { Glyph } from '@/ui/art/GameIcons'
 
 /** how each part looks as he's made (its first colour has no dye of its own: his picture as it is) */
@@ -22,12 +23,7 @@ export const OutfitPanel = memo(function OutfitPanel({ lang, open, onClose }: { 
     setOutfit(o)
     try { localStorage.setItem(OUTFIT_KEY, JSON.stringify(o)) } catch { /* (storage blocked: worn till the page is left) */ }
   }, [])
-  useEffect(() => {
-    if (!open) return
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { onClose(); e.preventDefault() } }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [open, onClose])
+  useEsc(open, onClose)
   if (!open) return null
   const t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const nm = (x: { zh: string; ja: string; en: string }) => t3(x.zh, x.ja, x.en)

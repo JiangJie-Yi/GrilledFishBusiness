@@ -10,6 +10,7 @@ import { MoodFace } from '@/ui/art/MoodFace'
 import type { Face } from '@/game/guests/guestFace'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { joySound, usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { FolkFigure, folkSpec, GRIP_SIDE } from '@/scene/people/FolkFigure'
 import { moodOf } from '@/scene/people/people'
 import type { Lang } from '@/data/i18n'
@@ -116,6 +117,7 @@ const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: La
   }, [id])
   const shown = canCalm(st.f, st.used, kid)
   usePanelSound(open && shown)
+  useEsc(open && shown, () => setOpen(false))
   if (!shown) return null
   const t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const pct = (k: CalmKind) => Math.round(CALM[k].back * 100)

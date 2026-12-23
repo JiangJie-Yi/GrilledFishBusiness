@@ -75,4 +75,4 @@ export const VERSION: string = typeof __GAME_VERSION__ === 'string' ? __GAME_VER
 /** the version as shown: the site's v and its number; a build on the developer's own machine ('dev', or 'dev (commit)': vite.config's
  * gameVersion) as `dev` says it (開發版) and its commit, no v before it (it read vdev) */
 export const versionText = (v: string, dev: string) => (v.startsWith('dev') ? v.replace(/^dev/, dev) : `v${v}`)
-export const DEV_MODEL = 'Claude Opus 5.5'
+export const DEV_MODEL = 'Claude Opus 5.5、5.6'
