@@ -12,7 +12,9 @@ const GLOW = new THREE.Color('#ff9a40')
 const WAS = new WeakMap<THREE.Mesh, THREE.Material | THREE.Material[]>()
 const LIT = new Set<THREE.Object3D>()
 
-function brighten(m: THREE.Material): THREE.Material {
+/** `k`: how much of the glow (a thing's own `userData.glowK`, 1 if not said): less on one whose picture has to be read under the pointer or
+ * whose colours are what it is (item 1874: the meters' dials, item 1879: the iron-bound chest, all one flat yellow at the whole of it) */
+function brighten(m: THREE.Material, k: number): THREE.Material {
   const c = m.clone()
   // (a material whose shader's been changed (cut to a round window, the figures' airbrushing) keeps the change in its glowing copy: a copy
   // doesn't carry it, and the round window's shoji, lit, showed where it had slid into the wall)
@@ -26,10 +28,11 @@ function brighten(m: THREE.Material): THREE.Material {
     // was: one lit a little from within already (the fridge's bottles and their labels, at a tenth to a third) glowed far less than the rest
     // of the room under the pointer (the owner's, 2026-11-10: a bottle's glow should be everything else's)
     mm.emissiveIntensity = Math.max(mm.emissiveIntensity ?? 0, 1) + ((c as THREE.MeshStandardMaterial).isMeshStandardMaterial ? 0.5 : 0.32)
+    mm.emissiveIntensity *= k
     if (mm.color) mm.color = mm.color.clone().multiplyScalar(1.04)
   } else if (mm.color) {
     // (unlit ones, which have no emissive: the colour lifted and warmed)
-    mm.color = mm.color.clone().lerp(GLOW, 0.14).multiplyScalar(1.12)
+    mm.color = mm.color.clone().lerp(GLOW, 0.14 * k).multiplyScalar(1 + 0.12 * k)
   }
   return c
 }
@@ -61,6 +64,7 @@ export function dropGlow(roots: readonly THREE.Object3D[]) {
 }
 function lightUp(root: THREE.Object3D) {
   LIT.add(root)
+  const k = (root.userData.glowK as number | undefined) ?? 1
   root.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh || !m.material || WAS.has(m)) return
@@ -70,7 +74,7 @@ function lightUp(root: THREE.Object3D) {
     const mats = ([] as THREE.Material[]).concat(m.material)
     if (mats.every((x) => x.side === THREE.BackSide)) return
     WAS.set(m, m.material)
-    m.material = Array.isArray(m.material) ? m.material.map(brighten) : brighten(m.material)
+    m.material = Array.isArray(m.material) ? m.material.map((x) => brighten(x, k)) : brighten(m.material, k)
   })
 }
 

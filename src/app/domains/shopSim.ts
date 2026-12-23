@@ -32,7 +32,7 @@ import { businessDay } from '@/game/world/weather'
 import { FEW_OFF, FEW_TIDY, LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
-import { meterAdd, energyOver, nextDay, USES, type Use } from '@/game/money/utilities'
+import { meterAdd, energyOver, hourLog, nextDay, USES, type Use } from '@/game/money/utilities'
 import { AIR } from '@/game/world/air'
 import { getLights } from '@/scene/render/lightsStore'
 import { getBgmOff } from '@/ui/kit/bgmStore'
@@ -369,8 +369,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // (and the toilets' washstand taps, turned on by hand and left running)
       for (const w of [TOILETS.m, TOILETS.f]) if (w.tap) { uses.wcTap = (uses.wcTap ?? 0) + k; pour(DRAIN_FLOW, 'wcTap', k / 60) }
       // (and the power drawn over the tick's k minutes of the game's clock (item 210: drawn over k seconds, a sixtieth of it))
-      const drawn = energyOver(k * 60, { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: fire.current > 0, music: !getBgmOff(), hood: AIR.hood,
-        freezerSet: FREEZER_TEMP.set, freezerOpen: FREEZER.open, fridgeOpen: CUBBY_OPEN.left || CUBBY_OPEN.right })
+      const on = { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: fire.current > 0, music: !getBgmOff(), hood: AIR.hood,
+        freezerSet: FREEZER_TEMP.set, freezerOpen: FREEZER.open, fridgeOpen: CUBBY_OPEN.left || CUBBY_OPEN.right }
+      const drawn = energyOver(k * 60, on)
       const m = meterAdd(meterRef.current, drawn, uses)
       meterRef.current = m.meter
       // (items 1715, 1716: for the meters on the wall and in the yard: the month's meter, the power drawn just now, the water run this tick a
@@ -381,7 +382,11 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         for (const u in uses) litres += (uses[u as Use] ?? 0) * USES[u as Use].litres
         METER_LIVE.watts = (kwh * 3600 * 1000) / (k * 60)
         METER_LIVE.lpm = litres / k
+        METER_LIVE.hour = hourLog(METER_LIVE.hour, k, litres)
       }
+      // (item 1874: what's on, for the meters' panels: who's drawing how much, what's running for nothing)
+      METER_LIVE.on = on
+      METER_LIVE.taps = { sink: !!SINK.tap, m: !!TOILETS.m.tap, f: !!TOILETS.f.tap }
       METER_LIVE.meter = m.meter
       if (m.cost > 0) st5.utility += m.cost
       // (booked every fifth second, together: one redraw)

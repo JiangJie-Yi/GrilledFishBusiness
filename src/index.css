@@ -19,6 +19,8 @@
 @import './styles/grill-sign.css';       /* the grill's sign (火鉢居酒屋) */
 @import './styles/chiller.css';          /* the stock chiller */
 @import './styles/panels.css';           /* the panels' one finish */
+@import './styles/meter-panel.css';      /* the electricity and the water meters' panel (item 1874) */
+@import './styles/treasure-box.css';     /* the chest under the beckoning cats, its twelve squares (item 1879) */
 @import './styles/loading.css';          /* the loading veil; English set across */
 @import './styles/pantry.css';           /* the pantry */
 @import './styles/fish-emblem.css';      /* the fish emblem (written by scripts/fish-emblem.py) */

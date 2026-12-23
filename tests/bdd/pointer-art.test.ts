@@ -13,16 +13,19 @@ const usedIn = (word: RegExp) => files(SRC).filter((f) => word.test(readFileSync
 feature('留下來的兩支游標：放大鏡與對話', () => {
   scenario('放大鏡只出現在點得開、可以細看或尋寶的東西上', ({ given, then, and }) => {
     given('整個專案的程式', (w) => { w.at = usedIn(/\b(LENS_CURSOR|lensOver)\b/) })
-    then('只有招財貓台的拉門與裡面的寶箱、收銀機底下的兩本書、頭盔木櫃、小貓的紙箱用它', (w) => {
+    then('只有收銀機底下的兩本書、頭盔木櫃、小貓的紙箱用它（第 1879 項：招財貓台的寶箱改回手勢）', (w) => {
       expect(w.at).toEqual([
         'scene/interact/pointerArt.ts', 'shops/grill/bar.ts',
         'shops/grill/dining/staffDoor.tsx',
-        'shops/grill/guestbar/catBox.tsx', 'shops/grill/guestbar/catHoard.tsx',
+        'shops/grill/guestbar/catBox.tsx',
         'shops/grill/till/RedBook3D.tsx', 'shops/grill/till/TillBoxes.tsx',
       ])
     })
-    and('招財貓台的拉門跟裡面的寶箱用同一支（拉門數著 POINTER_HINT.lens）', () => {
-      expect(usedIn(/POINTER_HINT\.lens/)).toEqual(['shops/grill/bar.ts', 'shops/grill/guestbar/genkan.tsx'])
+    and('招財貓台只有指到寶箱才變成手勢，拉門不換游標（第 1879 項）', () => {
+      expect(usedIn(/POINTER_HINT\.lens/)).toEqual(['shops/grill/bar.ts'])
+      const doors = readFileSync(join(SRC, 'shops/grill/guestbar/genkan.tsx'), 'utf8').split('export function CatStandDoors')[1].split('export const DOOR_CATS')[0]
+      expect(doors).not.toMatch(/cursor =|handOver|POINTER_HINT/)
+      expect(readFileSync(join(SRC, 'shops/grill/guestbar/catHoard.tsx'), 'utf8')).toMatch(/handOver\.onPointerOver\(e\); glowOnly\(chest\)/)
     })
   })
   scenario('對話的游標只出現在點了會跟你說話的員工身上', ({ given, then, and }) => {

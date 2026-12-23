@@ -2,8 +2,9 @@
 // the stair of items 376, 428, 624), drawn as items 1672 and 1747 had them: the dark ink 2 units wide round a shape of its own colours, no pale
 // rim and no shadow, on 32 units shown 32 CSS px across (no bigger: Chrome won't show a bigger one near the page's edge).
 //   LENS_CURSOR (item 1805, 「有個後來做的去毛邊放大鏡可以保留，可以加在類似細節或是尋寶的地方，比方說招財貓台下面的寶箱，是可點開的。」「或是書籍類，
-//   收銀機底下的兩本書。」): only over what a click opens to look closer or to find something in (bar's lensOver): the chest in the cupboard under the
-//   beckoning cats, the two books under the till, the helmet's cabinet, the box the kitten plays in. Never over what's only named (the arrow's),
+//   收銀機底下的兩本書。」): only over what a click opens to look closer or to find something in (bar's lensOver): the two books under the till, the
+//   helmet's cabinet, the box the kitten plays in (the chest under the beckoning cats has had the hand since item 1879, the owner's 「然後是一個
+//   手勢」). Never over what's only named (the arrow's),
 //   nor over a door, a switch or what opens a panel (the hand's)
 //   TALK_CURSOR (item 1806, 「對話部份也可以拿來用，再美化一下icon即可。」): over one of the staff, a click a word with them. Never over a customer (only
 //   named), nor over one asleep in the dorm (item 1043)

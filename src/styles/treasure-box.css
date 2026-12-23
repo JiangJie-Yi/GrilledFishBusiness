@@ -1,0 +1,38 @@
+/* ---- (item 1879) the chest under the beckoning cats, opened (ui/panels/TreasureBox): seen into from above, its boards bound in black iron,
+   twelve dark squares, what's in them; its veil the register's manual's ---- */
+.treasure-box {
+  position: relative; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); box-sizing: border-box; color: #f6e8cc; white-space: nowrap;
+  border: 3px solid #1d120a; border-radius: 10px; background: var(--wood-bar); box-shadow: 0 14px 34px rgb(0 0 0 / 0.5); font: 14px/1.3 var(--brush); overflow: hidden;
+}
+/* (its two iron straps down the front, brass nails in them) */
+.treasure-box::before, .treasure-box::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 12px; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, #d3a24a 0 2px, transparent 2.6px) 0 8px / 12px 46px, linear-gradient(90deg, #17120e, #3a342e 40%, #17120e);
+}
+.treasure-box::before { left: 0; }
+.treasure-box::after { right: 0; }
+.treasure-box > header { display: flex; align-items: center; gap: 12px; padding: 8px 24px; font-size: 18px; font-weight: 700; }
+.treasure-box > header small { margin-right: auto; font-size: 14px; font-weight: 400; color: #e0b15a; font-variant-numeric: tabular-nums; }
+.treasure-in { position: relative; margin: 0 22px; border: 2px solid #0e0906; border-radius: 3px; background: #0f0b09; box-shadow: inset 0 5px 16px #000; }
+.treasure-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: #5b3420; }
+.treasure-grid button {
+  display: grid; place-items: center; aspect-ratio: 1; padding: 13%; border: 0; cursor: pointer;
+  background: radial-gradient(circle at 50% 42%, #2b211b, #17110e 72%); box-shadow: inset 0 3px 9px rgb(0 0 0 / 0.75);
+}
+.treasure-grid svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.6)); transition: transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.treasure-grid button:hover, .treasure-grid button:focus-visible { background: radial-gradient(circle at 50% 42%, #5a4022, #21170f 78%); outline: 2px solid #e0b15a; outline-offset: -2px; }
+.treasure-grid button:hover svg { transform: translateY(-3px) scale(1.07); }
+/* (not got yet: the same thing in shadow) */
+.treasure-grid .is-missing { cursor: default; }
+.treasure-grid .is-missing svg { filter: brightness(0) invert(0.32) sepia(0.5); opacity: 0.5; transform: none; }
+.treasure-out {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; cursor: pointer;
+  background: radial-gradient(circle, rgb(122 82 34 / 0.96), rgb(18 12 9 / 0.97) 68%); animation: tip-in 140ms ease-out;
+}
+.treasure-out svg { width: 72%; height: 72%; min-height: 0; filter: drop-shadow(0 10px 10px rgb(0 0 0 / 0.55)); animation: treasure-up 0.32s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes treasure-up { from { transform: translateY(18px) scale(0.5); } }
+.treasure-box > footer { display: grid; gap: 1px; margin: 10px 22px 13px; padding: 7px 14px 9px; border-radius: 5px; background: #f1e3c4; color: #2a1a10; text-align: center; }
+.treasure-name { font-size: 17px; font-weight: 700; }
+.treasure-name small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--hanko); font-variant-numeric: tabular-nums; }
+.treasure-name small:empty { display: none; }
+.treasure-about { font-size: 14px; }
