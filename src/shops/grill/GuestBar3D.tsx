@@ -165,7 +165,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
 import { WASH_GUIDE, basinHint, guideOff, guideOn } from '@/shops/grill/kitchen/Sink'
 import { paysAtTill } from '@/game/money/till'
-import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTick, dutyOf, leftOnPlace, lowGoes, lowToBring, nextChore, nextToTake, onTheWay, plateSource, platerGoes, platesToBring, playerLoad, putBack, rackAtStart, START_DIRTY, START_DRAIN, unload, washOne, DRAIN_CAP, drainTick, handOne, unbasket, CLEAN_AT, DIRT_BASE, handTime, plateDirt, soakStep, washerCalls } from '@/game/service/plates'
+import { dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTick, dutyOf, leftOnPlace, lowGoes, lowToBring, nextChore, nextToTake, onTheWay, plateSource, platerGoes, platesBeforeDish, platesToBring, playerLoad, putBack, rackAtStart, START_DIRTY, START_DRAIN, unload, washOne, DRAIN_CAP, drainTick, handOne, unbasket, CLEAN_AT, DIRT_BASE, handTime, plateDirt, soakStep, washerCalls } from '@/game/service/plates'
 import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
@@ -8316,8 +8316,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const firstRice = ricePot && !dayPrep.current.rice, firstSoup = soupPot && !dayPrep.current.soup && soupGoes(SOUP.pot)
           const riceWaited = ricePot && BOWLS.want.some((x) => x.rice && guestSeat(x.guest) >= 0)
           const soupWaited = soupPot && (soupGoes(SOUP.pot) || topUpGoes(SOUP.pot, SOUP.left)) && BOWLS.want.some((x) => x.soup && guestSeat(x.guest) >= 0)
+          // (plates to be brought before a dish is begun on)
+          const dishPlates = platesBeforeDish({ stock: PLATING.stock, coming: PLATING.coming, rack: PLATE_RACK.n + LOW_RACK.n, lone, onFire: OWNER_GRILL.over })
           // (item 1844: the second cook plating with no third: the orders waiting in their stores are his to fetch as well, among the rest here)
-          const fetchNow = fetchTurn({ lone, due: cooks ? FETCHER.due : null, fetched: FETCHER.fetched,
+          const fetchNow = fetchTurn({ lone, due: cooks ? FETCHER.due : null, trips: FETCHER.trips, waiting: FETCHER.waiting,
             pots: firstRice || firstSoup || riceWaited || soupWaited || pourFirst, plates: PLATING.stock + PLATING.coming, racks: PLATE_RACK.n + LOW_RACK.n, onFire: OWNER_GRILL.over })
           if (open && !SHOP.leaving && FIRE_TEND.want && !FIRE_TEND.done && !(OWNER_OUT.by === 'coal' && FIRE_TEND.want !== 'water')) {
             // (the fire's asked for, first of all: charcoal out of the crate or the bed raked over, with the irons in the bay (item 1832: not with the
@@ -8347,7 +8349,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             theirs = false
             goPlates()
           } else if (fetchNow === 'first') {
-            // (nothing raw on the board: for the orders)
+            // (the board run down: for the orders)
             FETCHER.go = true
           } else if (firstRice) {
             // (item 837, the Tester window's: the day's first pot of rice put on first thing, before the plates: the plates went first, then
@@ -8390,8 +8392,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // (a dish from the stove, the fryer or the board waited on long enough: made before the sake's poured, the plates fetched and the
             // bowls filled (item 461's evening: below them all, it was never come to while the sake kept coming, and those who'd ordered only
             // a dish off the stove sat with nothing for three hours of the shop's, or went))
-            // (its station a long while from the plating place: the stack topped up first if it's short of full (item 630))
-            if (PLATING.stock + PLATING.coming < STACK_CAP && PLATE_RACK.n + LOW_RACK.n > 0) goPlates()
+            // (its station a long while from the plating place: the stack topped up first if it's short of full (item 630), or for a cook on his own
+            // of what's on the fire (item 1844), the dish his next all the same)
+            if (dishPlates) { theirs = false; goPlates() }
             else takeKitchen()
           } else if (open && !SHOP.leaving && SAKE.want.length && !sakeJob.current && STATION_OBJ.group) {
             // (item 630: its own again: put in under the late dish's (f166ab30), a sake was poured only when a dish was late too, a second
@@ -8411,10 +8414,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               setOff(stationSpot(), 'toSake')
               away(true)
             }
-          } else if (open && !SHOP.leaving && !kitchenJob.current && STATION_OBJ.group && KITCHEN.want.some(kitchenOpen)
-            && PLATING.stock + PLATING.coming < STACK_CAP && PLATE_RACK.n + LOW_RACK.n > 0) {
+          } else if (open && !SHOP.leaving && !kitchenJob.current && STATION_OBJ.group && KITCHEN.want.some(kitchenOpen) && dishPlates) {
             // (a dish at its station is a long while away from the plating place: its stack topped up first (item 630: with it gone, what
             // came off the fire waited for a plate))
+            theirs = false
             goPlates()
           } else if (open && !SHOP.leaving && !kitchenJob.current && STATION_OBJ.group && KITCHEN.want.some(kitchenOpen)) {
             takeKitchen()
@@ -8480,7 +8483,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             setOff(garnishSpot(), 'toGrate')
             away(true)
           }
-          if (pl.phase !== 'idle' && theirs) FETCHER.fetched = false
+          if (pl.phase !== 'idle' && theirs) FETCHER.trips = 0
         }
       } else if (pl.phase === 'toBay') walk(() => { pl.phase = 'coal' })
       else if (pl.phase === 'coal') atIrons()

@@ -2519,12 +2519,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it)
     const onBoard = pieces.current.filter((p) => p.staged && !p.fetching && !p.loose && present(p) && !p.eaten && !roast.rawDish?.items.includes(p.id)).length
     const mine = (p: Piece) => on && T.keys.includes(p.key)
-    const trip = nextTrip(pieces.current.filter((p) => p.fetching && present(p) && !mine(p)).map((p) => ({ key: p.key, id: p.id, at: p.stagedAt })),
+    const inStores = pieces.current.filter((p) => p.fetching && present(p) && !mine(p))
+    FETCHER.waiting = inStores.length
+    const trip = nextTrip(inStores.map((p) => ({ key: p.key, id: p.id, at: p.stagedAt })),
       boardRoom(onBoard, on ? pieces.current.filter((p) => p.fetching && present(p) && mine(p)).length : 0))
     const says = fetchSays({ trip: !!trip, out, on, lone: seenLately(FETCHER.lone), called, onBoard })
     if (says !== 'go') { FETCHER.due = says; return }
     // (busy from now: not sent off for plates in this same frame (GuestBar3D))
-    T.store = trip!.store; T.keys = trip!.keys; T.t = 0; T.phase = 'toStore'; FETCHER.busy = FETCHER.fetched = true
+    T.store = trip!.store; T.keys = trip!.keys; T.t = 0; T.phase = 'toStore'; FETCHER.busy = FETCHER.sent = true; FETCHER.trips++
     T.ids = T.keys.map((k) => pieces.current.find((p) => p.key === k)?.id ?? '')
   }
   const runChef = () => {
@@ -5970,8 +5972,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         chefClock.current = 0
         runChef()
       }
-      // (item 1844: the orders' turn come among what the second cook's at on his own: sent now, not as the grill looks round next)
+      // (item 1844: the orders' turn come among what the second cook's at on his own: sent now, not as the grill looks round next; and back from them,
+      // how many still wait looked at again, before he takes up the next thing)
       if (FETCHER.go) { FETCHER.go = false; sendCook(true) }
+      else if (FETCHER.sent && CHEF_TRIP.phase === 'idle') { FETCHER.sent = false; if (seenLately(FETCHER.lone)) sendCook(false) }
       if (aiClock.current > 0.8) {
         aiClock.current = 0
         runGuests()

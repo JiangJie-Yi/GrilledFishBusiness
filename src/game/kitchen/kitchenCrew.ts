@@ -13,33 +13,40 @@ export function platerOf<T extends Cook>(crew: T[], house: T): T {
 /** whether the plater may go off now (for plates, charcoal, the rice): not the second cook while he's on a round with an order */
 export const platerFree = (isFetcher: boolean, fetching: boolean) => !(isFetcher && fetching)
 
+/** (item 1844) as good as nothing raw on the board: this many are on the fire before he's back with more (one's a good five of the game's minutes in the
+ * owner's hands, a trip six) */
+const BOARD_LOW = 1
 /**
  * (item 1844) what's made of the orders waiting in their stores with room for them on the board (`trip`): the second cook sent for them (`go`), or
- * told that they wait (`bare`: nothing raw on the board nor coming; `some`): he's at something else (`out`) or out for others of them (`on`), or on his
- * own with all else there is for him as well (`lone`: no third cook), when he goes as it's their turn (`called`, by `fetchTurn`), not whenever the grill
- * looks round: between two of his jobs it sent him off before the soup there wasn't a drop of
+ * told that they wait (`bare`: no more than BOARD_LOW raw on the board, nor any coming; `some`): he's at something else (`out`) or out for others of
+ * them (`on`), or on his own with all else there is for him as well (`lone`: no third cook), when he goes as it's their turn (`called`, by
+ * `fetchTurn`), not whenever the grill looks round: between two of his jobs it sent him off before the soup there wasn't a drop of
  */
 export function fetchSays(s: { trip: boolean; out: boolean; on: boolean; lone: boolean; called: boolean; onBoard: number }): 'go' | 'some' | 'bare' | null {
   if (!s.trip) return null
-  if (s.out || s.on || (s.lone && !s.called)) return s.on || s.onBoard > 0 ? 'some' : 'bare'
+  if (s.out || s.on || (s.lone && !s.called)) return s.on || s.onBoard > BOARD_LOW ? 'some' : 'bare'
   return 'go'
 }
+/** (item 1844) how many times running he goes for them while this many still wait, before one of the other things (else the once) */
+const TRIPS_RUN = 2, TRIPS_WAIT = 3
 /**
  * (item 1844) with no third cook, the second both plates and fetches: when he's to go for the orders waiting in their stores, among all else there
  * is for him. They weren't among what he picked from at all: he went only if the grill happened to look while he stood with nothing on, and
  * turning round at his place used that moment up. At x2 he went for them 3 of the 12 times he was free, eight orders in their stores and the
  * board and the fire bare for as long as 43 s, a stir of the soup and the daikon before them.
- * With nothing raw on the board (`bare`) they come `first`, before what else somebody's waiting on, and turn about with it: just back from them
- * (`fetched`), one of those. Otherwise `after` those, before the odd jobs of a quiet moment. `plates`: the plating place bare with food on the fire,
- * plates for it before he goes. A pot to be put on (`pots`: the day's first of rice and of soup, one empty with somebody sat waiting on it, a tokkuri
- * long asked for) goes before them all the same: soon done, seldom, and the whole bar waits on the one pot (fetched first, a busy night's rice came 20
- * of the game's minutes later than before and the soup 16). `null`: nothing to fetch, or a third cook there: as without them.
+ * With the board run down (`bare`) they come `first`, before what else somebody's waiting on, and turn about with it: back from them (`trips`, how
+ * many times running), one of those; or once more for them first, TRIPS_WAIT or more still `waiting` (a trip's soon made, and two or three
+ * customers' at a time; a dish at the stove is one's, and takes more than twice as long). Otherwise `after` those, before the odd jobs of a quiet
+ * moment. `plates`: the plating place bare with food on the fire, plates for it before he goes. A pot to be put on (`pots`: the day's first of rice
+ * and of soup, one empty with somebody sat waiting on it, a tokkuri long asked for) goes before them all the same: soon done, seldom, and the whole
+ * bar waits on the one pot (fetched first, a busy night's rice came 20 of the game's minutes later than before and the soup 16). `null`: nothing to
+ * fetch, or a third cook there: as without them.
  */
-export function fetchTurn(s: { lone: boolean; due: null | 'some' | 'bare'; fetched: boolean; pots: boolean
+export function fetchTurn(s: { lone: boolean; due: null | 'some' | 'bare'; trips: number; waiting: number; pots: boolean
   /** clean plates at the plating place or on their way to it, those in the racks, and what's on the fire */
   plates: number; racks: number; onFire: number }): 'plates' | 'first' | 'after' | null {
   if (!s.lone || !s.due) return null
-  if (s.due === 'some' || s.fetched || s.pots) return 'after'
+  if (s.due === 'some' || s.pots || s.trips >= (s.waiting >= TRIPS_WAIT ? TRIPS_RUN : 1)) return 'after'
   return s.plates <= 0 && s.racks > 0 && s.onFire > 0 ? 'plates' : 'first'
 }
 

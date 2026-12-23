@@ -2157,11 +2157,12 @@ export const SELF_GRILL = keep(import.meta.hot, 'SELF_GRILL', { on: false, phone
   fish: { zh: '', ja: '', en: '' } })
 /** the second cook (二廚), fetching the orders out of the stores and skewering them at the board (Roasting's CrewWalk): who he is, and
  * whether he's on a round now (with no third cook he plates and keeps the fire too: GuestBar3D sends him only between rounds).
- * (item 1844) `due`: orders wait in their stores for him with room for them on the board, and he's not sent for them (`bare`: nothing raw on the
- * board nor coming), as the grill last looked; `fetched`: the last thing he did for somebody was to fetch theirs; `lone`: when (SEEN's) he was last at the
- * plating and the rest of it as well, going for them only as it's their turn; `go`: it is (game/kitchen/kitchenCrew's fetchSays and fetchTurn) */
-export const FETCHER: { id: string | null; busy: boolean; due: null | 'some' | 'bare'; fetched: boolean; lone: number; go: boolean } =
-  keep(import.meta.hot, 'FETCHER', { id: null, busy: false, due: null, fetched: false, lone: -1e9, go: false })
+ * (item 1844) `due`: orders wait in their stores for him with room for them on the board, and he's not sent for them (`bare`: the board run down), as
+ * the grill last looked, and how many were `waiting`; `trips`: how many times running he's gone for them since he last did something else for somebody;
+ * `lone`: when (SEEN's) he was last at the plating and the rest of it as well, going for them only as it's their turn; `go`: it is (game/kitchen/kitchenCrew's
+ * fetchSays and fetchTurn); `sent`: off for them, and not seen back yet */
+export const FETCHER: { id: string | null; busy: boolean; due: null | 'some' | 'bare'; waiting: number; trips: number; lone: number; go: boolean; sent: boolean } =
+  keep(import.meta.hot, 'FETCHER', { id: null, busy: false, due: null, waiting: 0, trips: 0, lone: -1e9, go: false, sent: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownerGrill: OWNER_GRILL, __fetcher: FETCHER })
 /**
  * The fire kept by the third cook (三廚, the plater: the owner's, a robata's kitchen split three ways): the grill (Roasting) asks for charcoal
