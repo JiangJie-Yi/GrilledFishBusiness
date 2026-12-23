@@ -95,10 +95,42 @@
     0 12px 26px -10px rgb(60 10 0 / 0.7);
 }
 .ooiri-card::after {
-  content: ''; position: absolute; inset: -14px; border-radius: 50%; pointer-events: none;
+  content: ''; position: absolute; left: 50%; top: 50%; width: 152px; height: 152px; margin: -76px 0 0 -76px; border-radius: 50%; pointer-events: none;
   border: 3px solid rgb(255 236 200 / 0.6);
   animation: ooiri-dust 0.7s ease-out 0.22s both;
 }
+/* (item 1875, the owner's 「背後的光圈要圓的，開運可換樣式」) the round behind the card (ui/hud/StampHalo), under it (`z-index`: .ooiri's own stack), its
+   middle the card's: a ring of light, or the opening's picture. The puff's ring above is round too: it went by the card's sides, an oval */
+.ooiri-halo {
+  position: absolute; z-index: -1; left: 50%; top: 50%; width: 200px; height: 200px; margin: -100px 0 0 -100px; border-radius: 50%; rotate: 8deg;
+  background: radial-gradient(circle closest-side, rgb(255 236 180 / 0.95) 58%, rgb(255 214 120 / 0.5) 74%, rgb(255 236 190 / 0.85) 77% 80%, rgb(255 206 110 / 0.28) 83%, transparent);
+  animation: ooiri-halo 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) 0.24s both;
+}
+.ooiri.is-luck { top: 104px; animation-duration: 3.6s; }
+.ooiri.is-luck .ooiri-halo { background: none; filter: drop-shadow(0 8px 14px rgb(40 15 0 / 0.45)); }
+.ooiri-halo svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ooiri-halo :is(path, circle) { stroke-linejoin: round; stroke-linecap: round; }
+.sh-rim { fill: none; stroke: #e9c46a; stroke-width: 4; }
+.sh-rim.is-in { stroke: #b42617; stroke-width: 1.4; }
+.sh-sky.is-dawn { fill: #ffe7c0; } .sh-sky.is-sea { fill: #d8eef0; } .sh-sky.is-gold { fill: #f8e2a6; } .sh-sky.is-clear { fill: #cde6ee; }
+.sh-sun { fill: #ffb13d; } .sh-sun.is-wide { fill: #ffd482; } .sh-sun.is-red { fill: #d8402c; }
+.sh-sea { fill: #2f6f8e; stroke: #f6efdc; stroke-width: 1.8; } .sh-foam { fill: none; stroke: #f6efdc; stroke-width: 1.6; }
+.sh-mist { fill: #fffaf0; stroke: #e0b866; stroke-width: 1.4; }
+.sh-bird { fill: none; stroke: #5a3418; stroke-width: 2.2; }
+.sh-ripple { fill: none; stroke: #a9d5da; stroke-width: 2; }
+.sh-red { fill: #cf3826; stroke: #3b2010; stroke-width: 2.4; } .sh-face { fill: #fff1dc; stroke: #3b2010; stroke-width: 1.8; }
+.sh-eye { fill: #fff; stroke: #3b2010; stroke-width: 1.4; } .sh-ink { fill: #3b2010; }
+.sh-brow { fill: none; stroke: #3b2010; stroke-width: 3.6; } .sh-brow.is-thin { stroke-width: 1.8; }
+.sh-goldline { fill: none; stroke: #f3d98e; stroke-width: 2.4; } .sh-gold { fill: #f3c64e; }
+.sh-twig { fill: none; stroke: #5a3418; stroke-width: 2.8; } .sh-plum { fill: #e8637a; stroke: #8c2438; stroke-width: 0.8; }
+.sh-floor { fill: #d9a441; }
+.sh-hill { fill: #3f6f96; stroke: #1f3d57; stroke-width: 2.2; } .sh-snow { fill: #fffdf6; stroke: #1f3d57; stroke-width: 1.6; }
+.sh-pine { fill: #3c6b4a; stroke: #1f3d2a; stroke-width: 1.8; }
+.sh-rise { animation: sh-rise 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) 0.34s both; }
+.sh-rock { animation: sh-rock 1.5s ease-out 0.4s both; } .sh-rock.is-late { animation-delay: 0.52s; }
+.sh-drift { animation: sh-drift 3.2s ease-out both; }
+.sh-tai { position: absolute; left: -14px; top: 58px; width: 96px; height: 64px; rotate: -78deg; animation: sh-tai 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) 0.4s both; }
+.sh-tai.is-right { left: auto; right: -14px; rotate: 78deg; --turn: -1; }
 .ooiri-corners { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #f3d98e; stroke-width: 1.6; }
 .ooiri-corners g path:last-child { fill: #f3d98e; stroke: none; }
 .ooiri b {
@@ -109,6 +141,11 @@
   padding: 3px 7px; border-radius: 3px; background: var(--hanko); color: #fff3e6; font: 700 13px/1 var(--brush); white-space: nowrap;
   box-shadow: 0 0 0 1.5px #fff3e6, 0 0 0 3px var(--hanko), 0 3px 8px rgb(0 0 0 / 0.4);
 }
+@keyframes ooiri-halo { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes sh-rise { from { transform: translateY(70px); } to { transform: none; } }
+@keyframes sh-rock { 0% { transform: rotate(0); } 15% { transform: rotate(13deg); } 40% { transform: rotate(-9deg); } 65% { transform: rotate(5deg); } 85% { transform: rotate(-2deg); } 100% { transform: none; } }
+@keyframes sh-drift { from { transform: translateX(-10px); } to { transform: translateX(6px); } }
+@keyframes sh-tai { from { opacity: 0; transform: translateX(-46px) scaleX(var(--turn, 1)); } to { opacity: 1; transform: scaleX(var(--turn, 1)); } }
 @keyframes ooiri-dust {
   from { opacity: 0.9; transform: scale(0.6); }
   to { opacity: 0; transform: scale(1.5); }
@@ -237,6 +274,7 @@
   .bless small { animation: none; transform: translateX(-50%); }
   .bless-leap { animation: none; offset-distance: 50%; }
   .bless-splash { display: none !important; }
+  .ooiri-halo, .ooiri-halo :is(g, i) { animation: none; }
 }
 @keyframes boss-joy {
   0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }

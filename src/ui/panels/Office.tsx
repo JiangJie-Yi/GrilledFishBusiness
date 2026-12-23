@@ -13,6 +13,7 @@ import { atCounter, counterFits, counterRoom } from '@/game/staff/counterCrew'
 import { CANDIDATES, fillHires, pickHires, replaceOf, ROLLS_PER_DAY } from '@/game/staff/hiring'
 import { DiceIcon, Glyph, SkillIcon, StatusIcon } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { setTip } from '@/scene/interact/hoverTip'
 import { crewOf, onShift as worksOn, type Rota, type Shift } from '@/game/staff/shifts'
 import { dayPay } from '@/game/world/hours'
@@ -166,6 +167,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   const [picking, setPicking] = useState<string | null>(null)
   const [dragRole, setDragRole] = useState<string | null>(null)
   usePanelSound(!!swap)
+  useEsc(!!swap, () => setSwap(null))
   useEffect(() => { if (!done) return; const k = window.setTimeout(() => setDone(null), 2600); return () => window.clearTimeout(k) }, [done])
   const roleName = (role: string) => { const r = roles.find((x) => x.role === role); return r ? roleOf(r) : role }
   // (item 1224: a request's card asked for from the day's log's button (ui/kit/officeFocus): once 人事 is up, brought into view as the roster's

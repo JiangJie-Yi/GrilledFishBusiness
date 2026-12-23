@@ -1,11 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- 日式烤魚: a grilled fish, big and bold enough to read in a browser's tab: a golden fish with two charred stripes and a white eye, on a
-       vermilion tile -->
-  <rect x="1" y="1" width="62" height="62" rx="13" fill="#b8321e"/>
-  <path d="M5 32 C 11 17, 33 13, 46 25 L 60 15 C 57 25, 57 39, 60 49 L 46 39 C 33 51, 11 47, 5 32 Z"
-    fill="#f2b24f" stroke="#2a1408" stroke-width="3.2" stroke-linejoin="round"/>
-  <path d="M7 34 C 14 41, 30 45, 44 37" fill="none" stroke="#fbe2a8" stroke-width="3" stroke-linecap="round"/>
-  <path d="M24 21 L 20 43 M35 21 L 31 44" stroke="#5a2408" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="14" cy="29" r="4.6" fill="#ffffff" stroke="#2a1408" stroke-width="2"/>
-  <circle cx="14.6" cy="29" r="2" fill="#2a1408"/>
+  <!-- 烤魚 (item 1873): made for a browser tab's 16 px, where a unit is a quarter of a pixel: one pale gold fish across the whole tile, no line
+       round it, two scorched bars and an eye each a whole pixel, on the shop's vermilion with a dark edge (light tabs and dark ones both) -->
+  <rect width="64" height="64" rx="14" fill="#a82a18"/>
+  <path d="M4 32 C 11 13, 32 9, 46 26 L 61 13 C 56 25, 56 39, 61 51 L 46 38 C 32 55, 11 51, 4 32 Z" fill="#ffdc8c"/>
+  <path d="M26.5 18 L 25.5 46 M38.5 21 L 37.5 43" stroke="#5c1c08" stroke-width="4.8" stroke-linecap="round"/>
+  <circle cx="14" cy="30" r="3.6" fill="#3a1206"/>
 </svg>

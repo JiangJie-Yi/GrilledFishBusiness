@@ -16,9 +16,23 @@ export const SPECIAL_MASK = CROWD_BUFFS.reduce((m, b, i) => (EVERYDAY.includes(b
 /** stamped each time it comes on (each sake offered at the shrine, its three minutes), not once a day */
 export const EVERY_TIME: readonly CrowdBuff[] = ['blessed']
 
+/** (item 1875, the owner's 「開運可換樣式」) the pictures the opening's card (開運) comes on, in the round behind it: the day's first sun over the
+ * sea, a pair of sea bream (めでたい), a pair of daruma, Mount Fuji */
+export const LUCK_LOOKS = ['sunrise', 'tai', 'daruma', 'fuji'] as const
+export type LuckLook = (typeof LUCK_LOOKS)[number]
+/** which of them each buff calls for: a target met again, the daruma's eye painted in, and a festival's stalls sell them; a full menu and
+ * Ebisu's own, the bream; the shop's name and all hands out, the summit; the music, the morning */
+const CALLS: Record<SpecialBuff, LuckLook> = { stars: 'fuji', streak: 'daruma', blessed: 'tai', music: 'sunrise', crew: 'fuji', menu: 'tai', busyDay: 'daruma' }
+/** the opening's picture: of the sun (any day's) and those its buffs call for, one after another a business day at a time: the same buffs
+ * the next day, the next picture; the same day, the same one */
+export function luckLook(buffs: readonly SpecialBuff[], day: number): LuckLook {
+  const those = LUCK_LOOKS.filter((l) => l === 'sunrise' || buffs.some((b) => CALLS[b] === l))
+  return those[((day % those.length) + those.length) % those.length]
+}
+
 /** a card: the bar full (game/money/fullHouse); one buff come on (`flow` the day's pattern: a busy day's word is its kind's); the buffs on as
  * the shop opened, together */
-export type Stamp = { kind: 'house' } | { kind: 'buff'; buff: SpecialBuff; flow: FlowKind } | { kind: 'luck'; buffs: SpecialBuff[] }
+export type Stamp = { kind: 'house' } | { kind: 'buff'; buff: SpecialBuff; flow: FlowKind } | { kind: 'luck'; buffs: SpecialBuff[]; look: LuckLook }
 /** what's been stamped: the business day it's for (game/world/shopState's SHOP.day), the buffs stamped that day (bits), the buffs on as last
  * told */
 export interface StampBook { day: number; done: number; mask: number }
@@ -45,7 +59,7 @@ export function buffStamps(book: StampBook, mask: number, day: number, open: boo
     done |= bit
   }
   const next = { day, done, mask }
-  if (opening && on.length > 1) return { book: next, stamps: [{ kind: 'luck', buffs: on }] }
+  if (opening && on.length > 1) return { book: next, stamps: [{ kind: 'luck', buffs: on, look: luckLook(on, day) }] }
   return { book: next, stamps: on.map((buff) => ({ kind: 'buff', buff, flow })) }
 }
 

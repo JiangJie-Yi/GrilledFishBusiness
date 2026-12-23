@@ -30,8 +30,9 @@ const vars = (o: Record<string, string | number>) => o as CSSProperties
 const wave = (top: number, high: number) => `M-40 ${top} ${Array.from({ length: 9 }, () => `q10 ${-high} 20 0 t20 0`).join(' ')} V60 H-40 Z`
 const crest = (top: number, high: number) => `M-40 ${top} ${Array.from({ length: 9 }, () => `q10 ${-high} 20 0 t20 0`).join(' ')}`
 
-/** Ebisu's sea bream, facing right, 100 by 64 about its middle; `small` the little gold one with it */
-function Fish({ small }: { small?: boolean }) {
+/** Ebisu's sea bream, facing right, 100 by 64 about its middle; `small` the little gold one with it (item 1875: the opening's card has a
+ * pair of them too, ui/hud/StampHalo) */
+export function Fish({ small }: { small?: boolean }) {
   return (
     <svg className={`bless-fish-art${small ? ' is-small' : ''}`} viewBox="-54 -36 108 72" aria-hidden="true">
       <g className="bless-tail"><path className="bf-fin" d="M-29 2 L-45 -18 C-50 -20 -52 -16 -50 -12 C-46 -4 -46 8 -50 16 C-52 20 -50 25 -45 22 Z" /><path className="bf-ray" d="M-34 1 L-45 -10 M-35 2 H-46 M-34 4 L-45 15" /></g>

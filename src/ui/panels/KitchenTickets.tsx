@@ -1,4 +1,4 @@
-import { memo, useEffect, type CSSProperties } from 'react'
+import { memo, type CSSProperties } from 'react'
 import { guestLabel } from '@/data/guests'
 import { tl, type Lang } from '@/data/i18n'
 import { platformOf } from '@/data/platforms'
@@ -8,6 +8,7 @@ import { FitLine } from '@/ui/kit/FitLine'
 import { openTickets, useTicketFocus, useTickets, useTicketsOpen } from '@/ui/kit/ticketStore'
 import { lineName, ticketHead, ticketOut, ticketTime } from '@/ui/kit/ticketWords'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 
 /** whose, under its big head: the place's word, the kind of customer, or the delivery app in its own colours */
 function whose(t: Ticket, lang: Lang) {
@@ -30,12 +31,7 @@ const stands = (t: Ticket, lang: Lang) => t.clipAt === undefined ? tl(lang, '出
 export const KitchenTickets = memo(function KitchenTickets({ lang }: { lang: Lang }) {
   const on = useTicketsOpen()
   usePanelSound(on)
-  useEffect(() => {
-    if (!on) return
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { openTickets(false); e.preventDefault() } }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [on])
+  useEsc(on, () => openTickets(false))
   return on ? <Sheet lang={lang} /> : null
 })
 

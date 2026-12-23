@@ -3,6 +3,7 @@ import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
 import { drawerTotal, takeTakings, type Denom, type DrawerCash } from '@/game/money/till'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { Glyph } from '@/ui/art/GameIcons'
 import { money } from '@/data/currency'
 
@@ -47,12 +48,7 @@ export const TillPanel = memo(function TillPanel({ lang, open, cash, read, locke
     const t = window.setInterval(look, 250)
     return () => window.clearInterval(t)
   }, [open, read, locked])
-  useEffect(() => {
-    if (!open) return
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { onClose(); e.preventDefault() } }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [open, onClose])
+  useEsc(open, onClose)
   if (!open) return null
   const t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const inTill = drawerTotal(d), total = Math.max(0, cash) + inTill

@@ -17,6 +17,7 @@ import { CAPITAL, SHOP_COST } from '@/game/money/economy'
 import { agoOf, pageButtons, pageOf, pagesOf, remarkOf, REVIEW_PACKS, sortReviews, starCounts, visitSides, visitStars, type Rating, type Remark, type ReviewOrder, type Visit } from '@/game/guests/reputation'
 import { FitLine } from '@/ui/kit/FitLine'
 import { tabSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { askStartOver, ClearedList } from './StartOver'
 
 /** (item 1282, the owner's 「這邊做成頁籤，如果有使用到貼圖也算」) the work used, a tab for each kind there's any of: the 3D models and the
@@ -204,12 +205,7 @@ function RestartTab({ lang, today, cash }: { lang: Lang; today: number; cash: nu
 
 export const Reputation = memo(function Reputation({ open, lang, rating, visits, today, cash, onBuy, onClose }:
   { open: boolean; lang: Lang; rating: Rating; visits: Visit[]; today: number; cash: number; onBuy: (pack: number) => void; onClose: () => void }) {
-  useEffect(() => {
-    if (!open) return
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [open, onClose])
+  useEsc(open, onClose)
   const title = tl(lang, '店家評價', 'お店の評価', 'The shop’s rating')
   // (the tabs: the rating, 關於, and (item 1610) 另起爐灶; another chosen heard as the work used's tabs are, a light tick)
   const [tab, setTab] = useState<'rating' | 'about' | 'restart'>('rating')

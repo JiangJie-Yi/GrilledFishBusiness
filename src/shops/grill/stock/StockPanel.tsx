@@ -35,6 +35,7 @@ import { GRILL_SEATS, KAKUBAT, onPrinter, PLATE_COUNT, PRINTER, SERVICE, tissues
 import { WARE_ALL, type WareKind } from '@/game/service/ware'
 import { DrinkStockBody } from './DrinkStockPanel'
 import { frostSound, usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { MoneyCount } from '@/ui/kit/SpendFx'
 import { spent } from '@/ui/kit/spend'
 import { dayTrend } from '@/game/money/market'
@@ -977,6 +978,8 @@ function ReceiptZone(p: Props) {
  */
 function MeterChip({ lang, meter: m }: { lang: Lang; meter: Meter }) {
   const [open, setOpen] = useState(false)
+  usePanelSound(open)
+  useEsc(open, () => setOpen(false))
   const name = (id: string) => {
     if (id.startsWith('heat:')) { const u = USES[id.slice(5) as Use]; return tl(lang, `${u.zh}・加熱`, `${u.ja}・加熱`, `${u.en}, heating`) }
     const l = LOADS.find((x) => x.id === id)

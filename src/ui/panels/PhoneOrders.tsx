@@ -1,4 +1,4 @@
-import { memo, useEffect, type CSSProperties } from 'react'
+import { memo, type CSSProperties } from 'react'
 import { guestLabel } from '@/data/guests'
 import { tl, type Lang } from '@/data/i18n'
 import { tallyNames } from '@/data/lines'
@@ -10,6 +10,7 @@ import { Glyph } from '@/ui/art/GameIcons'
 import { FitLine } from '@/ui/kit/FitLine'
 import { openPhone, pausePhone, usePhoneList, usePhoneOpen, usePhonePaused } from '@/ui/kit/phoneStore'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 import { money } from '@/data/currency'
 
 const nt = (n: number) => `${money(n)}`
@@ -41,12 +42,7 @@ const holds = (o: PhoneOrder, lang: Lang) => o.dishes.length ? tallyNames(o.dish
 export const PhoneOrders = memo(function PhoneOrders({ lang }: { lang: Lang }) {
   const on = usePhoneOpen()
   usePanelSound(on)
-  useEffect(() => {
-    if (!on) return
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { openPhone(false); e.preventDefault() } }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [on])
+  useEsc(on, () => openPhone(false))
   return on ? <Sheet lang={lang} /> : null
 })
 

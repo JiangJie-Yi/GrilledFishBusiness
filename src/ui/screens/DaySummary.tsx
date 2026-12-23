@@ -11,6 +11,7 @@ import { goalBonus } from '@/game/money/dayGoal'
 import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { FitLine } from '@/ui/kit/FitLine'
 import { money } from '@/data/currency'
+import { useEsc } from '@/ui/kit/useEsc'
 
 /** how long (s, of real time: the game's clock stands still meanwhile) it stays up by itself; a few more with things to point out, to
  * read them (item 329) */
@@ -42,6 +43,7 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
   // (counted from when it came up, once: the page above redraws every second or so (the staff resting), each time with a new onClose)
   const close = useRef(onClose)
   close.current = onClose
+  useEsc(true, onClose)
   useEffect(() => {
     const t0 = performance.now()
     const tick = window.setInterval(() => {
@@ -49,9 +51,7 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
       setLeft(l)
       if (l <= 0) { window.clearInterval(tick); close.current() }
     }, 250)
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close.current() } }
-    window.addEventListener('keydown', key, true)
-    return () => { window.clearInterval(tick); window.removeEventListener('keydown', key, true) }
+    return () => window.clearInterval(tick)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // (each line: its label, the sum, whether it came in; `sub`, a part of the line above it, already in it (the wages' premiums); `text`, said

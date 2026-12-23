@@ -10,6 +10,7 @@ import { MoodFace } from '@/ui/art/MoodFace'
 import type { Face } from '@/game/guests/guestFace'
 import { withArrows } from '@/ui/panels/RegisterManual'
 import { usePanelSound } from '@/ui/kit/uiSound'
+import { useEsc } from '@/ui/kit/useEsc'
 
 /**
  * The game's guide (item 388, the owner's, 2026-11-20: 「左下加入一個小Icon 是有關魚遊戲說明，引導、教學、玩法，及員工、客人各種狀態說明。」): a
@@ -44,12 +45,12 @@ export const GameGuide = memo(function GameGuide({ lang, onReplay }: { lang: Lan
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState(0)
   usePanelSound(open)
-  // (Esc shuts it; the arrow keys turn the tabs)
+  useEsc(open, () => setOpen(false))
+  // (the arrow keys turn the tabs)
   useEffect(() => {
     if (!open) return
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOpen(false); e.preventDefault() }
-      else if (e.key === 'ArrowRight') { setTab((t) => (t + 1) % GAME_GUIDE.length); e.preventDefault() }
+      if (e.key === 'ArrowRight') { setTab((t) => (t + 1) % GAME_GUIDE.length); e.preventDefault() }
       else if (e.key === 'ArrowLeft') { setTab((t) => (t + GAME_GUIDE.length - 1) % GAME_GUIDE.length); e.preventDefault() }
     }
     window.addEventListener('keydown', key)
