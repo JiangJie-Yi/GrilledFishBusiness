@@ -5,14 +5,18 @@
 // (their ink lines one more, item 1830), the coin's own picture on each (item 1471, the owner's 「金幣你幫我另外畫」: catstand.py's coin_picture; the
 // big koban's (decor/Koban) before), and only while a door's open at all. A door drawn back from them, they chink and glint one after another, then one now and then
 // for as long as it's open; under the pointer they're named, and at a click those there are knocked up a little and fall back.
+// (Item 1879, the owner's 「Hover寶箱才會觸發cursor，然後是一個手勢，點開寶箱會打開介面，有格子的那種，大概4x3。」) The chest alone puts up the hand, and
+// lights; a click on it opens what's kept in it (ui/panels/TreasureBox), its koban knocked as well.
 import { useMemo, useRef, type RefObject } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
-import { lensOver } from '@/shops/grill/bar'
+import { handOver } from '@/shops/grill/bar'
+import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { kobanGold, SPARK_TEX } from '@/shops/grill/decor/Koban'
 import { getEdit } from '@/shops/grill/edit'
 import { jingleSound } from '@/shops/grill/sounds/coinSound'
+import { openTreasureBox } from '@/ui/kit/treasureStore'
 
 /** the two doors as they stand (genkan.tsx's CatStandDoors): which are to be open, and how far each is (0 shut .. 1); the first the right one, over z from
  * 0 up, the second the left */
@@ -23,7 +27,7 @@ const OPENING = { x: -0.34, y: [0.045, 0.228], z: 0.4 } as const
 /** (item 1471) the chest behind the left door, the koban heaped over its rim and its lid open back over them (blender/catstand.py's CHEST_X, CHEST_Y,
  * CHEST_H, LID_OPEN; the game's z blender's -y): the pointer on it, or on those in it, names it */
 const CHEST = new THREE.Box3(new THREE.Vector3(-0.296, 0.045, -0.336), new THREE.Vector3(-0.154, 0.224, -0.064))
-const HEAP_TIP = { title: '滿櫃的小判金幣', hint: '招財貓守著的金庫・點一下撥一撥' }, CHEST_TIP = { title: '裝滿小判的千兩箱', hint: '招財貓守著的金庫・點一下撥一撥' }
+const HEAP_TIP = { title: '滿櫃的小判金幣', hint: '招財貓守著的金庫・點一下撥一撥' }, CHEST_TIP = { title: '裝滿小判的千兩箱', hint: '招財貓守著的金庫・點一下看收藏的寶物' }
 /** how light a coin's drawn, so much of the opening before its face (`light`, 0 none .. some 0.6): those deep in, or turned to the back, darker, never
  * black */
 const shadeOf = (light: number) => 0.42 + 0.58 * Math.min(1, (light / 0.35) ** 0.45)
@@ -99,18 +103,19 @@ const KNOCK = { r: 0.07, up: 0.01, s: 0.42, run: 0.5, tip: 0.2 } as const
 /** up and down again, and once more lower, over its time (`k` 0..1) */
 const bounce = (k: number) => (k <= 0 || k >= 1 ? 0 : k < 0.62 ? 1 - ((k - 0.31) / 0.31) ** 2 : 0.28 * (1 - ((k - 0.81) / 0.19) ** 2))
 
-export function CatHoard({ scene, doors }: { scene: THREE.Object3D; doors: RefObject<CatDoors> }) {
+/** `chest`: the treasure chest, drawn on its own (genkan's catStandOf) */
+export function CatHoard({ scene, chest, doors }: { scene: THREE.Object3D; chest: THREE.Object3D; doors: RefObject<CatDoors> }) {
   const made = useMemo(() => heapOf(scene), [scene])
   const root = useRef<THREE.Group>(null)
   const sparks = useRef<(THREE.Sprite | null)[]>([])
   /** the doors as they were, its own time, when the next glint's due, how many more run on from it, when each sprite's began (-1 none) and the coin the next is
-   * to be on (-1 any), the coins knocked, and whether the pointer's on them */
-  const now = useRef({ was: [false, false], t: 0, next: 0, left: 0, at: [-1, -1, -1, -1], on: -1, knocked: [] as { i: number; t: number; up: number; tip: number }[], hov: false })
+   * to be on (-1 any), the coins knocked, whether the pointer's on them, and whether it's on the chest */
+  const now = useRef({ was: [false, false], t: 0, next: 0, left: 0, at: [-1, -1, -1, -1], on: -1, knocked: [] as { i: number; t: number; up: number; tip: number }[], hov: false, chest: false })
   useFrame((_, dt) => {
     const d = doors.current, o = now.current
     if (!made || !d) return
     const seen = d.k[0] > 0 || d.k[1] > 0
-    if (made.heap.visible !== seen) made.heap.visible = seen
+    if (made.heap.visible !== seen) made.heap.visible = chest.visible = seen
     for (let i = 0; i < 2; i++) {
       if (d.open[i] && !o.was[i]) { o.left = GLINT.burst; o.next = o.t + 0.12 }
       o.was[i] = d.open[i]
@@ -187,10 +192,16 @@ export function CatHoard({ scene, doors }: { scene: THREE.Object3D; doors: RefOb
     r.worldToLocal(A.copy(hit.point))
     return CHEST.containsPoint(A) || into.distanceToSquared(RAY.ray.origin) <= A.distanceToSquared(RAY.ray.origin)
   }
+  /** the hand and the light, on the chest and nothing else in there */
+  const hand = (on: boolean, e: ThreeEvent<PointerEvent>) => {
+    if (now.current.chest === on || (on && HOVER.paused)) return
+    now.current.chest = on
+    if (on) { handOver.onPointerOver(e); glowOnly(chest) } else { handOver.onPointerOut(e); glowLeave(chest) }
+  }
   const leave = (e: ThreeEvent<PointerEvent>) => {
     if (!now.current.hov) return
     now.current.hov = false
-    lensOver.onPointerOut(e)
+    hand(false, e)
     setTip(null)
   }
   const point = (e: ThreeEvent<PointerEvent>) => {
@@ -199,13 +210,14 @@ export function CatHoard({ scene, doors }: { scene: THREE.Object3D; doors: RefOb
     e.stopPropagation()
     if (!o.hov) {
       o.hov = true
-      lensOver.onPointerOver(e)
       // (one glints as the pointer comes to it)
       o.on = under(e)?.instanceId ?? -1
       o.next = Math.min(o.next, o.t)
     }
+    const on = onChest(e)
+    hand(on, e)
     aimTip(e)
-    setTip(onChest(e) ? CHEST_TIP : HEAP_TIP)
+    setTip(on ? CHEST_TIP : HEAP_TIP)
   }
   const knock = (e: ThreeEvent<MouseEvent>) => {
     const o = now.current, here = at(e)
@@ -224,10 +236,12 @@ export function CatHoard({ scene, doors }: { scene: THREE.Object3D; doors: RefOb
     o.left = 3
     o.next = o.t
     jingleSound(e.point, 5 + Math.min(6, o.knocked.length >> 1), 0.42)
+    if (onChest(e)) { setTip(null); openTreasureBox() }
   }
   return (
     <group ref={root}>
       <primitive object={made.heap} />
+      <primitive object={chest} />
       {[0, 1, 2, 3].map((k) => (
         <sprite key={k} ref={(q) => { sparks.current[k] = q }} name="hoard-spark" visible={false} raycast={NO_RAY} renderOrder={6}>
           <spriteMaterial map={SPARK_TEX} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />

@@ -21,6 +21,7 @@ import { useOwnerTill } from '@/app/domains/ownerTill'
 import { useMenuEntries } from '@/app/domains/menu'
 import { useChef } from '@/app/domains/chef'
 import { useChatLog } from '@/app/domains/chatLog'
+import { useTreasures } from '@/app/domains/treasures'
 import { useSkyTheme } from '@/app/domains/sky'
 import { useNavigation } from '@/app/domains/navigation'
 import { useDevice } from '@/app/domains/device'
@@ -59,6 +60,8 @@ export default function App() {
   const menuPart = useMenuEntries(moneyCore, shopCore, kitchenCore, stockPart)
   const chefPart = useChef(chatCore, moneyCore, shopCore, kitchenCore, tastingPart, guestsPart, stockPart)
   const chatLogPart = useChatLog(chatCore, moneyCore, shopCore, kitchenCore, guestsPart)
+  // (before the device's: a day's treasure in the chest as its save's written)
+  useTreasures(chatCore, moneyCore, shopCore, dayLogPart, staffPart)
   const skyPart = useSkyTheme(chatCore, viewCore, shopCore, panelsPart, dayLogPart)
   const navigationPart = useNavigation(viewCore, guidePart)
   const devicePart = useDevice(chatCore, moneyCore, shopCore, kitchenCore, panelsPart, dayLogPart, staffPart, guestsPart, ownerTillPart, guidePart)

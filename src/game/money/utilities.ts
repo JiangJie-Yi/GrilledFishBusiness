@@ -114,9 +114,12 @@ export function tierCost(tiers: Tier[], from: number, to: number) {
  * what the meters themselves have counted since the shop's first day (`read`, never back to nothing as the month's totals are: a save from
  * before them starts it from the month's), and the opening day's own so far (`today`: its kWh, m³ and what each cost) */
 export type Meter = { day: number; kwh: number; m3: number; power: Record<string, number>; water: Record<string, number>; cost: number
-  read?: { kwh: number; m3: number }; today?: DayUse }
-/** an opening day's power and water so far, and what each cost (the month's basic charges not in it) */
-export type DayUse = { kwh: number; m3: number; power: number; water: number }
+  read?: { kwh: number; m3: number }; today?: DayUse
+  /** (item 1874) the opening day before's, whole (none on the first, or in a save from before it was kept) */
+  last?: DayUse }
+/** an opening day's power and water so far, and what each cost (the month's basic charges not in it); (item 1874) and by what: the kWh by
+ * load, the litres by use (none in a day begun before it was kept) */
+export type DayUse = { kwh: number; m3: number; power: number; water: number; by?: { power: Record<string, number>; water: Record<string, number> } }
 const noDay = (): DayUse => ({ kwh: 0, m3: 0, power: 0, water: 0 })
 export const freshMeter = (): Meter => ({ day: 0, kwh: 0, m3: 0, power: {}, water: {}, cost: 0 })
 /** a new opening day: the next day of the month, or the first of a new one (the totals back to nothing); and what that day's start costs
@@ -124,9 +127,11 @@ export const freshMeter = (): Meter => ({ day: 0, kwh: 0, m3: 0, power: {}, wate
 export function nextDay(m: Meter): { meter: Meter; charge: number } {
   // (the meters' own count carried on over the month's end, the day's begun afresh)
   const read = readOf(m), today = noDay()
-  if (m.day >= BILL_DAYS) return { meter: { ...freshMeter(), day: 1, cost: MONTH_BASE, read, today }, charge: MONTH_BASE }
+  // (item 1874: the day just over kept, to hold the new one against)
+  const last = m.day > 0 && m.today ? { last: m.today } : {}
+  if (m.day >= BILL_DAYS) return { meter: { ...freshMeter(), day: 1, cost: MONTH_BASE, read, today, ...last }, charge: MONTH_BASE }
   if (m.day === 0) return { meter: { ...m, day: 1, cost: m.cost + MONTH_BASE, read, today }, charge: MONTH_BASE }
-  return { meter: { ...m, day: m.day + 1, read, today }, charge: 0 }
+  return { meter: { ...m, day: m.day + 1, read, today, ...last }, charge: 0 }
 }
 /** what the meters have counted since the shop's first day (a save from before items 1715 and 1716: the month's so far) */
 export const readOf = (m: Meter) => ({ kwh: m.read?.kwh ?? m.kwh, m3: m.read?.m3 ?? m.m3 })
@@ -144,21 +149,74 @@ export const m3Text = (m3: number) => { const l = Math.floor(m3 * 1000 + 1e-6); 
  * (at the tiers the month's totals have reached) */
 export function meterAdd(m: Meter, kwhBy: Record<string, number>, uses: Partial<Record<Use, number>> = {}): { meter: Meter; cost: number } {
   const power = { ...m.power }, water = { ...m.water }
+  const t = todayOf(m), by = { power: { ...t.by?.power }, water: { ...t.by?.water } }
+  const add = (all: Record<string, number>, day: Record<string, number>, id: string, n: number) => { all[id] = (all[id] ?? 0) + n; day[id] = (day[id] ?? 0) + n }
   let kwh = 0, litres = 0
-  for (const [id, k] of Object.entries(kwhBy)) { power[id] = (power[id] ?? 0) + k; kwh += k }
+  for (const [id, k] of Object.entries(kwhBy)) { add(power, by.power, id, k); kwh += k }
   for (const [u, n] of Object.entries(uses) as [Use, number][]) {
     const spec = USES[u]
     // (item 1777: what uses no mains water (the dispenser's cups, from its bottle) not listed under the water at all)
     if (spec.litres > 0) {
-      water[u] = (water[u] ?? 0) + n * spec.litres
+      add(water, by.water, u, n * spec.litres)
       litres += n * spec.litres
     }
-    if (spec.kwh) { power[`heat:${u}`] = (power[`heat:${u}`] ?? 0) + n * spec.kwh; kwh += n * spec.kwh }
+    if (spec.kwh) { add(power, by.power, `heat:${u}`, n * spec.kwh); kwh += n * spec.kwh }
   }
   const m3 = litres / 1000
   const pc = tierCost(POWER_TIERS, m.kwh, m.kwh + kwh), wc = tierCost(WATER_TIERS, m.m3, m.m3 + m3)
   const cost = pc + wc
-  const r = readOf(m), t = todayOf(m)
+  const r = readOf(m)
   return { meter: { ...m, kwh: m.kwh + kwh, m3: m.m3 + m3, power, water, cost: m.cost + cost, read: { kwh: r.kwh + kwh, m3: r.m3 + m3 },
-    today: { kwh: t.kwh + kwh, m3: t.m3 + m3, power: t.power + pc, water: t.water + wc } }, cost }
+    today: { kwh: t.kwh + kwh, m3: t.m3 + m3, power: t.power + pc, water: t.water + wc, by } }, cost }
+}
+
+// ---- (item 1874, the owner's 「水錶與電錶都可以按，並觸發介面，可看細節。」) what the two meters' own panels work out (decor/MeterPanel)
+/** the month's bill apart: the electricity's (its minimum charge in it, once the month's begun) and the water's */
+export function monthBill(m: Meter): { power: number; water: number } {
+  const begun = m.day > 0
+  return { power: tierCost(POWER_TIERS, 0, m.kwh) + (begun ? POWER_BASE : 0), water: tierCost(WATER_TIERS, 0, m.m3) + (begun ? WATER_BASE : 0) }
+}
+/** the tier the next unit's billed in, the month's total at `used`: which, its rate, and how much is left in it */
+export function tierNow(tiers: Tier[], used: number): { i: number; rate: number; left: number } {
+  const i = Math.max(0, tiers.findIndex((t) => used < t.upTo))
+  return { i, rate: tiers[i].rate, left: tiers[i].upTo - used }
+}
+/** a day's use against the day before's, as a share of it (0.2: a fifth more; null: none to hold it against) */
+export const againstLast = (now: number, last: number | undefined) => (last && last > 0 ? now / last - 1 : null)
+/** what's run through the water meter over the last hour of the game's clock: each tick's minutes and litres, the hour before let go */
+export type HourLog = { min: number; litres: number }[]
+export function hourLog(log: HourLog, min: number, litres: number): HourLog {
+  if (!(min > 0)) return log
+  const out = [...log, { min, litres }]
+  let sum = out.reduce((n, x) => n + x.min, 0)
+  while (out.length > 1 && sum - out[0].min >= 60) sum -= out.shift()!.min
+  return out
+}
+export const litresIn = (log: HourLog) => log.reduce((n, x) => n + x.litres, 0)
+/** a meter's wheel (its unit: 0.1, 1, 10 ...) for a reading: where it stands, 0 to 10; the last one turning all the time (`last`), the others
+ * only over the last tenth of the one before them's turn, as they carry */
+export function wheelAt(reading: number, unit: number, last = false): number {
+  const v = reading / unit + 1e-9, whole = Math.floor(v), part = v - whole
+  return (whole % 10) + (last ? part : Math.max(0, part * 10 - 9))
+}
+/** what's running for nothing, that a switch or a hand would stop: how many watts, or litres a minute, it would save. The hood over a fire
+ * that's out; the room's lights with the shop shut and no fire to cook by; the door's lanterns, the toilets' lights, the music, with it shut;
+ * the freezer's lid up, or it set colder than the -20℃ food keeps at; the cook table's fridges open; a tap left running */
+export type WasteId = 'hood' | 'lights' | 'lanterns' | 'wcM' | 'wcF' | 'music' | 'lid' | 'cold' | 'doors' | 'tap' | 'wcTapM' | 'wcTapF'
+export type Waste = { id: WasteId; watts: number; lpm: number }
+export const FREEZER_OK = -20
+export function wasteNow(c: Conditions, taps: { sink: boolean; m: boolean; f: boolean }): Waste[] {
+  const out: Waste[] = [], load = (id: string) => LOADS.find((l) => l.id === id)!
+  const w = (id: WasteId, watts: number) => { if (watts > 0.5) out.push({ id, watts, lpm: 0 }) }
+  if (!c.fire) w('hood', drawOf(load('hood'), c))
+  if (!c.open && !c.fire) w('lights', drawOf(load('lights'), c))
+  if (!c.open) for (const id of ['lanterns', 'wcM', 'wcF', 'music'] as const) w(id, drawOf(load(id), c))
+  const freezer = load('freezer')
+  if (c.freezerOpen) w('lid', drawOf(freezer, c) - drawOf(freezer, { ...c, freezerOpen: false }))
+  if (c.freezerSet < FREEZER_OK) w('cold', drawOf(freezer, { ...c, freezerOpen: false }) - drawOf(freezer, { ...c, freezerOpen: false, freezerSet: FREEZER_OK }))
+  if (c.fridgeOpen) w('doors', drawOf(load('fridges'), c) - drawOf(load('fridges'), { ...c, fridgeOpen: false }))
+  if (taps.sink) out.push({ id: 'tap', watts: 0, lpm: USES.tap.litres })
+  if (taps.m) out.push({ id: 'wcTapM', watts: 0, lpm: USES.wcTap.litres })
+  if (taps.f) out.push({ id: 'wcTapF', watts: 0, lpm: USES.wcTap.litres })
+  return out.sort((a, b) => b.lpm - a.lpm || b.watts - a.watts)
 }

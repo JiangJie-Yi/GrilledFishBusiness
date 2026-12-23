@@ -16,7 +16,7 @@ import { readTasted, taste } from '@/game/kitchen/sakeTasting'
 import type { Gripe } from '@/game/guests/reputation'
 import { DRINK_DEFAULT, DRINK_MAX, DRINK_MIN, stepDrinkTemp } from '@/game/stock/fridgeTemp'
 import { BOX_SHEETS } from '@/game/stock/tissues'
-import { freshMeter, type Use } from '@/game/money/utilities'
+import { freshMeter, type Conditions, type HourLog, type Use } from '@/game/money/utilities'
 import { newDrain, pour } from '@/game/world/drain'
 import type { CoalPace } from '@/game/kitchen/fireTend'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
@@ -239,8 +239,11 @@ export const PANTRY = keep(import.meta.hot, 'PANTRY', { fresh: {} as Record<stri
 export const UTILITY: { uses: Partial<Record<Use, number>> } = keep(import.meta.hot, 'UTILITY', { uses: {} })
 /** (items 1715, 1716) the meters as they are just now, for the one on the front wall and the one in the yard (decor/meters): the month's
  * meter (what they've counted, the opening day's use and cost), the power drawn just now (W) and the water run over the last tick (litres a
- * minute of the game's clock); the App's metering writes it every second (app/domains/shopSim) */
-export const METER_LIVE = keep(import.meta.hot, 'METER_LIVE', { meter: freshMeter(), watts: 0, lpm: 0 })
+ * minute of the game's clock); the App's metering writes it every second (app/domains/shopSim). (Item 1874, for their panels) what's on just
+ * now that draws power, which taps are running, the water of the game's last hour; and what the two meters show, as they're drawn
+ * (decor/meters: the count run up to, the disc's turn; -1 not drawn yet) */
+export const METER_LIVE = keep(import.meta.hot, 'METER_LIVE', { meter: freshMeter(), watts: 0, lpm: 0, on: null as Conditions | null,
+  taps: { sink: false, m: false, f: false }, hour: [] as HourLog, shown: { kwh: -1, turn: 0, m3: -1 } })
 /** (item 1717) the water dispenser by the dining room's wall (decor/waterDispenser): the tap `tap` running till `pourUntil` (performance.now()
  * ms; a customer filling a cup, GuestBar3D's 'water' errand); the cups at places, by seat, how much is left in each (drawn there, sipped,
  * cleared with the plates; item 1792: paper ones, out of the tube on the wall, decor/paperCupState), and how many have been drunk since the
@@ -755,7 +758,7 @@ export const handOver = {
   },
 }
 /** (item 1805, the owner's 「去毛邊放大鏡可以保留，可以加在類似細節或是尋寶的地方」) handlers for what a click opens to look closer or to find something
- * in (a book, the chest under the beckoning cats): `handOver`, with the magnifier for the hand */
+ * in (a book, the helmet's cabinet): `handOver`, with the magnifier for the hand */
 export const lensOver = {
   onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => {
     handOver.onPointerOver(e)

@@ -10,7 +10,9 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { heard, inView } from '@/scene/interact/sfx'
 import { replaces } from '@/scene/kit/hot'
 import { dialOf, kwhText, m3Text, todayOf } from '@/game/money/utilities'
-import { METER_LIVE } from '@/shops/grill/bar'
+import { METER_LIVE, handOver } from '@/shops/grill/bar'
+import { getEdit } from '@/shops/grill/edit'
+import { openMeter } from '@/shops/grill/decor/MeterPanel'
 import { ON_LANG } from '@/shops/grill/dining/ambient'
 import { coolerDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { moneyFine } from '@/data/currency'
@@ -405,21 +407,33 @@ if (typeof document !== 'undefined') {
   replaces(import.meta.hot, () => { ON_LANG.delete(relang) })
 }
 
-/** a meter's label as it's pointed at: worked out then, from what it's counted today (no tag drawn in edit mode) */
-const liveOver = (say: () => { title: string; hint: string }) => ({
-  onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => {
-    e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip(say())
+type Over = Parameters<typeof handOver.onPointerOver>[0]
+/** a meter as it's pointed at: lit, the hand over it, and its label worked out then, from what it's counted today (no tag drawn in edit
+ * mode; `at`: what the tag's put over, the meter itself if not said); clicked, its panel (item 1874, the owner's 「水錶與電錶都可以按，並觸發
+ * 介面，可看細節。」: decor/MeterPanel) */
+const liveOver = (kind: 'power' | 'water', say: () => { title: string; hint: string }) => ({
+  onPointerOver: (e: Over, at?: THREE.Object3D) => {
+    handOver.onPointerOver(e)
+    if (HOVER.paused) return
+    if (at) aimTip({ eventObject: at, camera: e.camera, nativeEvent: e.nativeEvent })
+    setTip(say())
   },
-  onPointerOut: () => { if (HOVER.paused) return; setTip(null) },
+  onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { handOver.onPointerOut(e); if (!HOVER.paused) setTip(null) },
+  onClick: (e: { stopPropagation: () => void }) => { e.stopPropagation(); if (!getEdit().on) openMeter(kind) },
 })
-const ELEC_SAYS = liveOver(() => {
+const ELEC_SAYS = liveOver('power', () => {
   const m = METER_LIVE.meter, t = todayOf(m)
-  return { title: '電表', hint: `今天用電 ${t.kwh.toFixed(2)} 度・電費 ${moneyFine(t.power)}｜表上 ${kwhText(dialOf(m).kwh)} 度・現在 ${Math.round(METER_LIVE.watts)} 瓦｜打烊後只剩冰箱、冷凍櫃慢慢走` }
+  return { title: '電表', hint: `今天用電 ${t.kwh.toFixed(2)} 度・電費 ${moneyFine(t.power)}｜表上 ${kwhText(dialOf(m).kwh)} 度・現在 ${Math.round(METER_LIVE.watts)} 瓦｜點一下看用電明細` }
 })
-const WATER_SAYS = liveOver(() => {
+const WATER_SAYS = liveOver('water', () => {
   const m = METER_LIVE.meter, t = todayOf(m), r = m3Text(dialOf(m).m3)
-  return { title: '水表', hint: `今天用水 ${Math.round(t.m3 * 1000)} 公升・水費 ${moneyFine(t.water)}｜表上 ${r.whole}.${r.litres} 立方公尺｜洗碗、煮飯、沖馬桶、洗手的水都從這裡過` }
+  return { title: '水表', hint: `今天用水 ${Math.round(t.m3 * 1000)} 公升・水費 ${moneyFine(t.water)}｜表上 ${r.whole}.${r.litres} 立方公尺｜點一下看用水明細` }
 })
+
+/** lit a little under the pointer, the dial still to be read (hoverGlow's glowK) */
+const SOFT = { glowK: 0.1 }
+/** (for the element: only the event handed on, not three's own second word) */
+const ELEC_HANDS = { onPointerOver: (e: Over) => ELEC_SAYS.onPointerOver(e), onPointerOut: ELEC_SAYS.onPointerOut, onClick: ELEC_SAYS.onClick }
 
 /** a loaded model made the room's: its colours toon ones, the pictures and the glass their own; ink round its solids */
 export function useModel(url: string, root: string, own: Record<string, THREE.Material>, skipInk: RegExp, keepOut: string[]) {
@@ -466,12 +480,15 @@ export function ElecMeter() {
     s.kwh = s.kwh < 0 || Math.abs(want - s.kwh) > 1 ? want : s.kwh + (want - s.kwh) * Math.min(1, dt * 1.5)
     const text = kwhText(s.kwh)
     if (text !== s.text) { s.text = text; drawElec(text) }
+    METER_LIVE.shown.kwh = s.kwh
     // (its disc round with the load, left to right as it's seen: a watt-hour meter's way)
     disc.rotation.y = (disc.rotation.y + dt * discRate(METER_LIVE.watts) * Math.PI * 2) % (Math.PI * 2)
+    METER_LIVE.shown.turn = disc.rotation.y
   })
   return (
-    <group name="look-elecmeter">
-      <StaticBatch plain><group {...ELEC_SAYS}><primitive object={model} /></group></StaticBatch>
+    // (the pointer's on the group round the batch, not in it: what's in it is hidden, the batch drawn in its place, and lit)
+    <group name="look-elecmeter" userData={SOFT} {...ELEC_HANDS}>
+      <StaticBatch plain><primitive object={model} /></StaticBatch>
       {apart.map((o) => <primitive key={o.uuid} object={o} />)}
     </group>
   )
@@ -528,15 +545,17 @@ export function WaterMeter() {
   const shown = useRef({ m3: -1, text: '' })
   const swing = useRef({ over: false, away: LID_HOLD, a: 0, v: 0 })
   const says = useMemo(() => ({
-    onPointerOver: (e: { stopPropagation: () => void; camera: THREE.Camera; nativeEvent: Event }) => {
+    onPointerOver: (e: Over) => {
       swing.current.over = true
-      WATER_SAYS.onPointerOver({ stopPropagation: () => e.stopPropagation(), eventObject: reach, camera: e.camera, nativeEvent: e.nativeEvent })
+      WATER_SAYS.onPointerOver(e, reach)
     },
-    onPointerOut: () => { swing.current.over = false; WATER_SAYS.onPointerOut() },
+    onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { swing.current.over = false; WATER_SAYS.onPointerOut(e) },
+    onClick: WATER_SAYS.onClick,
   }), [reach])
   useFrame((_, dt) => {
     const s = shown.current, want = dialOf(METER_LIVE.meter).m3
     s.m3 = s.m3 < 0 || Math.abs(want - s.m3) > 0.05 ? want : s.m3 + (want - s.m3) * Math.min(1, dt * 1.2)
+    METER_LIVE.shown.m3 = s.m3
     // (a turn of the pointer ten litres, clockwise seen from above)
     pointer.rotation.y = -((s.m3 * 1000) % 10) / 10 * Math.PI * 2
     const r = m3Text(s.m3), text = r.whole + r.litres
@@ -565,7 +584,7 @@ export function WaterMeter() {
     lid.rotation.x = -L.a
   })
   return (
-    <group name="look-watermeter" {...says}>
+    <group name="look-watermeter" userData={SOFT} {...says}>
       <StaticBatch plain><primitive object={model} /></StaticBatch>
       <primitive object={lid} />
       <primitive object={pointer} />

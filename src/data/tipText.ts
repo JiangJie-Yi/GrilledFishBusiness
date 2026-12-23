@@ -51,8 +51,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   電表: ['電力量計', 'Electricity meter'],
   水表: ['水道メーター', 'Water meter'],
   飲水機: ['ウォーターサーバー', 'Water dispenser'],
-  '打烊後只剩冰箱、冷凍櫃慢慢走': ['閉店後は冷蔵庫と冷凍庫だけがゆっくり進む', 'After closing, only the fridges and freezer run'],
-  '洗碗、煮飯、沖馬桶、洗手的水都從這裡過': ['皿洗い・炊飯・トイレ・手洗いの水はみなここを通る', 'The dishes, rice, toilets and taps all use it'],
+  點一下看用電明細: ['クリックで電気の明細', 'Click for what’s using the power'],
+  點一下看用水明細: ['クリックで水道の明細', 'Click for what’s using the water'],
   '冷、溫、熱水，客人自己裝水喝': ['冷水・温水・熱湯、お客さんのセルフサービス', 'Cold, warm or hot: customers help themselves'],
   // (item 1792: the paper cups now, on the wall to its right; the stand's for the shop's own; the tube and the bin (their counts: SHAPES))
   '紙杯在左邊牆上，喝完丟下面的回收桶': ['紙コップは左の壁に、飲んだら下の回収箱へ', 'Paper cups on the wall to the left, bin below'],
@@ -187,6 +187,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   滿櫃的小判金幣: ['棚いっぱいの小判', 'A cupboard full of koban'],
   招財貓守著的金庫: ['招き猫が守る金庫', 'The lucky cats’ own treasury'],
   點一下撥一撥: ['クリックでじゃらり', 'Click to give them a stir'],
+  點一下看收藏的寶物: ['クリックで集めた宝物を見る', 'Click to see the treasures kept in it'],
   平板: ['タブレット', 'Tablet'],
   廁所門: ['トイレの戸', 'Toilet door'],
   御守: ['お守り', 'Omamori charm'],
