@@ -6,7 +6,7 @@
  * its flame) and Roasting's coals (those under it kindling faster: torchKindle).
  */
 import * as THREE from 'three'
-import { kindleBoost, type BedStick, type TorchHand } from '@/game/kitchen/torch'
+import { kindleBoost, newPlayerTorch, type BedStick, type TorchHand } from '@/game/kitchen/torch'
 import { keep } from '@/game/system/hotKeep'
 
 /** what CHEF_CARRY holds while the owner has the torch: no piece's key, so his round takes nothing on or off the fire meanwhile (every hand
@@ -53,6 +53,8 @@ export const TORCH = keep(import.meta.hot, 'TORCH', {
   tip: new THREE.Vector3(), hit: new THREE.Vector3(), hitL: new THREE.Vector3(), hits: false,
   /** when the second cook was sent for it (performance.now()): the one who's sent and not at it after a minute's let go of it */
   sentAt: 0,
+  /** (item 1867) the player's: clicked alight, or in his hand; `at`: what it's played on there (the Roasting frame, at the coals' height) */
+  player: newPlayerTorch(), at: new THREE.Vector3(),
   /** how many times it's been used, by whom (for the probes) */
   uses: { owner: 0, second: 0 },
 })

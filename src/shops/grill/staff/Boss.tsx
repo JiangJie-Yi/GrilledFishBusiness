@@ -842,6 +842,8 @@ const REST_AT = new THREE.Vector3(), REST_Q = new THREE.Quaternion(), REST_WAY_A
   REST_UNDER = new THREE.Vector3(0, -REST_HAND.over, 0), REST_AXIS = new THREE.Vector3()
 /** (item 1829) how quick his hands are to what he's at next, and his turn round to it (fireActs' sprung: a second) */
 const HAND_W = 15, TURN_W = 8
+/** (item 1866) ... and along the way to a seasoning's pot, over the food and back, a way eased already (roasting/handDabs) */
+const DAB_W = 34
 /** (item 1829) seasoning: his hand out over the piece, no further from his middle than this (his own units), so far over its top by what he has
  * in his fingers, and at the least and the most over the table's top (the world's): the hood's mouth is 1.38 over it. One lying down (on the tray by the
  * fire: its top under DAB_LYING), no rack before it, with his hand as low as DAB_LOW */
@@ -5690,7 +5692,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
     // (item 1561: reaching for a piece with his fan on its way, no further than FAN_LEAN: its ways are in his frame)
-    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN + payLean.current * PAY_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? (fs.move ? Math.min(OWNER_GRILL.lean, FAN_LEAN) : OWNER_GRILL.lean) : act === 'fan' ? 0.11 : act === 'dab' ? 0.12 : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : act === 'stretch' ? STRETCH.lean * stretchUp(s.t) : 0
+    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN + payLean.current * PAY_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? (fs.move ? Math.min(OWNER_GRILL.lean, FAN_LEAN) : OWNER_GRILL.lean) : act === 'fan' ? 0.11 : act === 'dab' ? OWNER_GRILL.dabLean : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : act === 'stretch' ? STRETCH.lean * stretchUp(s.t) : 0
     // (item 1366: his futon in his arms up the stair: leant back with it as the stair rises under it (STAIR_LOAD), it over the treads before
     // him; that much where he is on it, not eased after: eased, he was leant back too little coming onto the stair, its far end lower, and
     // the more so hurrying)
@@ -6074,17 +6076,26 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     } else if (act === 'dab') {
       // (the right hand out over the fire: the fingers rubbing salt off in quick little flicks, a brush drawn to and fro, a spoon tapped;
       // the left held at his chest)
-      const k = OWNER_GRILL.dab
+      // (item 1866: to where the pot stands, over the food with what's in his hand, and back: roasting/handDabs sends it)
+      const k = OWNER_GRILL.dab, told = OWNER_GRILL.dabHandOn
       // (up at what's on the skewers, near his own head's height (they stand near as tall as he does): salt from up over it. Item 1829: out toward
       // the very one he's seasoning, as far as he comes, over the top of it (his glaze at its side); what his fingers do is the motion's: a tremble
       // of the hand at one place before him, whichever it was)
       b.updateWorldMatrix(true, false)
-      b.worldToLocal(DAB_V.copy(OWNER_GRILL.dabAt))
-      const flat = Math.hypot(DAB_V.x, DAB_V.z) || 1, out = Math.min(DAB_REACH, flat - 0.1) / flat
+      b.worldToLocal(DAB_V.copy(told ? OWNER_GRILL.dabHand : OWNER_GRILL.dabAt))
+      const flat = Math.hypot(DAB_V.x, DAB_V.z) || 1, out = Math.min(told ? TONGS_ARM : DAB_REACH, told ? flat : flat - 0.1) / flat
       R.set(DAB_V.x * out - REST.R.x, 0, DAB_V.z * out - REST.R.z)
       // (over the seasonings' rack to one on the fire; low over one lying on the tray by it)
       const up = OWNER_GRILL.dabAt.y - OWNER_GRILL.top
       wantR = at(THREE.MathUtils.clamp(up + DAB_OVER[k], up < DAB_LYING ? DAB_LOW : DAB_UP[0], DAB_UP[1]))
+      // (told: his very palm there (palmAt), no further than his arm)
+      if (told && parts.handR) {
+        palm.current ??= drawnCentre(root, parts.handR)
+        DAB_V.x *= out; DAB_V.z *= out
+        b.localToWorld(DAB_V).setY(THREE.MathUtils.clamp(OWNER_GRILL.dabHand.y, at(DAB_LOW), at(DAB_UP[1])))
+        palmAt(parts.handR, palm.current, DAB_V, R)
+        wantR = NaN
+      }
       L.set(0.08, 0, 0.16); wantL = at(0.15)
     } else if (act === 'pierce') {
       // (the left hand down on what's on the board, holding it; the right out at its side pushing the rod in across it, in two shoves (as the
@@ -6299,7 +6310,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           g.hr = g.aim > dt ? (h - g.high) / dt : 0
           g.high = h
         }
-      } else if (settling) handTo(parts.handR.position, g.r, R, dt)
+      } else if (settling) handTo(parts.handR.position, g.r, R, dt, act === 'dab' && OWNER_GRILL.dabHandOn ? DAB_W : HAND_W)
       else { parts.handR.position.lerp(R, Math.min(1, dt * (handRate + inR))); g.r.set(0, 0, 0) }
       if (Number.isFinite(holdR)) parts.handR.position.y = holdR
       fh.own.copy(parts.handR.position)
@@ -6360,6 +6371,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       palmL.current ??= drawnCentre(root, parts.handL)
       parts.handR.localToWorld(OWNER_GRILL.hand.copy(palm.current))
       OWNER_GRILL.fingers.copy(OWNER_GRILL.hand)
+      OWNER_GRILL.holdTool?.()
       OWNER_GRILL.hand.add(parts.handL.localToWorld(HAND_AT.copy(palmL.current))).multiplyScalar(0.5)
     }
     // ---- (item 1561) his fan, at his waist, in his hand at the fire, or on its way between them and its holder, his right hand with it
@@ -7107,10 +7119,10 @@ function swingTo(s: { yaw: number }, to: number, g: { yaw: number; turning: bool
   g.turning = true
 }
 /** (item 1829) a hand on its way to where he's to have it, off gently and settling; `v`, how fast it's going */
-function handTo(p: THREE.Vector3, v: THREE.Vector3, to: THREE.Vector3, dt: number) {
-  let n = sprung(p.x, v.x, to.x, dt, HAND_W); p.x = n.x; v.x = n.v
-  n = sprung(p.y, v.y, to.y, dt, HAND_W); p.y = n.x; v.y = n.v
-  n = sprung(p.z, v.z, to.z, dt, HAND_W); p.z = n.x; v.z = n.v
+function handTo(p: THREE.Vector3, v: THREE.Vector3, to: THREE.Vector3, dt: number, w = HAND_W) {
+  let n = sprung(p.x, v.x, to.x, dt, w); p.x = n.x; v.x = n.v
+  n = sprung(p.y, v.y, to.y, dt, w); p.y = n.x; v.y = n.v
+  n = sprung(p.z, v.z, to.z, dt, w); p.z = n.x; v.z = n.v
 }
 /** (item 1829) how high a hand's palm is as it's put now (the world's) */
 function palmHeight(bone: THREE.Object3D | undefined, palm: THREE.Vector3 | null) {

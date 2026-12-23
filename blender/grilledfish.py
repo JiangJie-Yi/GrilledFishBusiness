@@ -28,6 +28,7 @@ from common import (active, apply_scale, bevel, cyl_uv, export_dish, fbm, finish
 import food  # noqa: E402
 import foodkit  # noqa: E402
 import foodloose  # noqa: E402
+import seasonings  # noqa: E402
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
@@ -868,22 +869,13 @@ def salt_pot(angle_deg, r):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# the sauces and toppings beside the salt; in the web app each is dragged onto a piece of food
+# (the seasonings beside the fire, each dragged onto a piece of food in the web app: blender/seasonings.py, below)
 M.update({
-    "soy_pot": pbr("SoyPotGlaze", (0.16, 0.08, 0.04), rough=0.25, coat=0.4),
-    "soy": pbr("SoySauce", (0.05, 0.02, 0.008), rough=0.08, coat=0.8),
-    "milk_jar": pbr("MilkJarGlaze", (0.9, 0.88, 0.84), rough=0.3, coat=0.3),
-    "milk": pbr("CondensedMilk", (0.97, 0.92, 0.78), rough=0.2, coat=0.5),
-    "bowl_wood": pbr("PeanutBowlWood", tex=TEX["bark"], rough=0.6),
-    "peanut": pbr("PeanutPowder", (0.8, 0.6, 0.36), rough=0.95),
     "spoon_wood": pbr("SpoonWood", (0.66, 0.48, 0.28), rough=0.55),
-    "bristle": pbr("BrushBristle", (0.2, 0.11, 0.05), rough=0.7),
     "net": pbr("GrillNetWire", (0.13, 0.13, 0.14), rough=0.45, metal=0.8),
 })
 
 
-# ---- the seasoning pots: each turned on the wheel and glazed (the foot ring left bare, the lip rolled, the glaze thin and breaking over
-# it, pooled deep inside, run in drips down the outside), its own glaze in its own picture; and what's in each, seen from above
 def lathe(name, pts, seg=20, planar=0.0, split=None):
     """Spin a section (r, z) round the z axis into a mesh. A point on the axis isn't a pole all its ring gathers into (the owner's: a fan of
     triangles into a middle shades in a dark blotch): the ring next to it is closed across by a ladder of quads instead. Each loop gets u
@@ -928,200 +920,6 @@ def lathe(name, pts, seg=20, planar=0.0, split=None):
     return o, vs
 
 
-def pot_section(radius, depth, belly):
-    """A pot's section, as low as the owner's rule has it (a small thing 50 to 100 faces, round no more than 24 times, no fan into a middle):
-    its foot's edge (the underside closed across it by a ladder), up its side where its belly starts, the top of its wall, its rolled lip,
-    in over the lip and down to its floor's edge (the floor closed across by a ladder); and the indices along it of the foot ring's top, the
-    lip's start, the inside's start and the floor's edge. Sixteen round: 98 faces."""
-    W, LIP, HF = 0.0075, 0.0022, 0.009
-    rf = radius * 0.6
-
-    def body(t):
-        return radius * (0.82 + belly * math.sin(t * math.pi * 0.85))
-    # (the underside closed across a ring a little in from the foot's edge, a small rounding up to it, so the foot's normals turn smoothly:
-    # straight from the underside to the wall, its ink line opened at the foot in two hooks)
-    # (and a foot ring standing straight up a little from its edge before the wall goes out: without it the ink line round the narrow foot
-    # folded over in two dark hooks)
-    pts = [(0.0, 0.002), (rf - 0.003, 0.002), (rf, 0.0), (rf + 0.001, HF * 0.7)]
-    i_foot = len(pts) - 1
-    e = 1 - (1 - min(1.0, 0.3 / 0.32)) ** 2.4
-    pts.append((rf + 0.002 + (body(0.3) - rf - 0.002) * e, HF + 0.3 * (depth - HF)))
-    rr = body(1.0)
-    pts.append((rr, depth - 0.003))
-    # (over the lip's top and straight down inside to the floor's edge: what's in the pot hides the inside wall)
-    i_lip = len(pts)
-    pts.append((rr - W * 0.35, depth + 0.0016))
-    i_in = i_lip
-    r2 = pts[4][0] - W
-    pts.append((r2 * 0.75, HF + W + 0.001))
-    i_floor = len(pts) - 1
-    pts.append((0.0, HF + W))
-    return pts, i_foot, i_lip, i_in, i_floor
-
-
-def pot_inner_r(radius, depth, belly, z):
-    """how far out a pot's inside wall is at height z (so what's in it meets the wall): along the section's inside, from its rim down to its
-    floor's edge, as pot_section has it"""
-    pts, _, _, i_in, i_floor = pot_section(radius, depth, belly)
-    (r1, z1), (r0, z0) = pts[i_in], pts[i_floor]
-    t = min(1.0, max(0.0, (z - z0) / (z1 - z0)))
-    return r0 + (r1 - r0) * t
-
-
-def srgb(c):
-    return np.array(c, np.float32)
-
-
-GLAZES = {
-    # (deep cobalt (瑠璃): thin and brown over the lip, pooled near black inside, runs down the side; a little iron speckle)
-    "ruri": dict(glaze=(0.16, 0.23, 0.45), deep=(0.07, 0.1, 0.24), brk=(0.52, 0.4, 0.3), clay=(0.66, 0.53, 0.4), drips=7, speck=0.012),
-    # (tenmoku: black-brown, rust where it thins over the lip, fine streaks of hare's fur running down)
-    "tenmoku": dict(glaze=(0.2, 0.11, 0.06), deep=(0.09, 0.05, 0.03), brk=(0.62, 0.33, 0.13), clay=(0.56, 0.43, 0.32), drips=4, speck=0.004, fur=True),
-    # (shino: thick milky white, warm blush where it thins, pinholes)
-    "shino": dict(glaze=(0.95, 0.92, 0.86), deep=(0.88, 0.84, 0.77), brk=(0.9, 0.66, 0.48), clay=(0.74, 0.58, 0.44), drips=0, speck=0.006, blush=True),
-    # (white porcelain painted in cobalt (染付): a line round the lip in and out, two round the floor's edge)
-    "sometsuke": dict(glaze=(0.96, 0.96, 0.94), deep=(0.9, 0.91, 0.92), brk=(0.96, 0.96, 0.94), clay=(0.88, 0.84, 0.76), drips=0, speck=0.0, lines=True),
-    # (turned wood, oiled: the rings round it, darker at the lip)
-    "wood": dict(glaze=(0.6, 0.4, 0.23), deep=(0.45, 0.29, 0.15), brk=(0.4, 0.25, 0.13), clay=(0.6, 0.4, 0.23), drips=0, speck=0.0, wood=True),
-}
-
-
-def glaze_picture(name, look, vs, i_foot, i_lip, i_in, i_floor, seed_):
-    """The pot's own picture over its (u round, v along the section) map: bare clay below the glaze's edge, the glaze over the rest"""
-    g = GLAZES[look]
-    r_ = np.random.default_rng(seed_)
-    H, Wd = 128, 256
-    u = np.tile((np.arange(Wd) + 0.5) / Wd, (H, 1))
-    v = np.tile(((np.arange(H) + 0.5) / H)[:, None], (1, Wd))
-    vf, vl0, vl1, vfl = vs[i_foot], vs[i_lip], vs[i_in], vs[i_floor]
-    vlip = (vl0 + vl1) / 2
-    mot = fbm(256, 4, 4, 4)[:H, :]
-    col = mix(srgb(g["glaze"]), srgb(g["deep"]), smooth(0.35, 0.8, mot) * 0.35)
-    # (deeper where it pools: inside toward the floor, and in the floor's hollow)
-    col = mix(col, srgb(g["deep"]), smooth(vfl - 0.12, vfl + 0.04, v) * 0.75)
-    # (where it thins over the lip, breaking to the clay's colour)
-    col = mix(col, srgb(g["brk"]), np.exp(-((v - vlip) / max(0.006, (vl1 - vl0) * 0.35)) ** 2) * 0.85)
-    # (its runs down the outside from the lip: a little darker, ending in a bead)
-    vg = vf + 0.03
-    for _ in range(g["drips"]):
-        u0, w, end = r_.random(), 0.006 + 0.01 * r_.random(), vg + 0.04 + (vl0 - vg) * 0.6 * r_.random()
-        du = np.abs((u - u0 + 0.5) % 1.0 - 0.5)
-        run = smooth(w, w * 0.4, du) * smooth(end - 0.01, end + 0.01, v) * (v < vl0)
-        bead = smooth(w * 1.6, w * 0.6, np.sqrt(du ** 2 + ((v - end) * 1.5) ** 2))
-        col = mix(col, srgb(g["deep"]), np.clip(run * 0.45 + bead * 0.55, 0, 1) * (v < vl0))
-    if g.get("fur"):
-        fur = vnoise(256, 160, 6)[:H, :]
-        col = mix(col, srgb(g["brk"]), smooth(0.62, 0.9, fur) * 0.35 * (v > vg) * (v < vl0))
-    if g.get("blush"):
-        bl = fbm(256, 3, 3, 3)[:H, :]
-        col = mix(col, srgb(g["brk"]), smooth(0.62, 0.85, bl) * 0.45 * (v > vg))
-    if g.get("wood"):
-        rings = np.sin((v * 38 + fbm(256, 2, 6, 3)[:H, :] * 1.2) * 2 * math.pi)
-        col = mix(col, srgb(g["deep"]), smooth(0.55, 0.95, rings) * 0.45)
-    if g.get("lines"):
-        blue = srgb((0.16, 0.27, 0.6))
-        for c_, w_ in ((vl0 - 0.012, 0.004), (vl1 + 0.012, 0.004), (vfl - 0.02, 0.0035), (vfl - 0.035, 0.0025)):
-            col = mix(col, blue, smooth(w_, w_ * 0.4, np.abs(v - c_)) * 0.9)
-    if g["speck"]:
-        sp = r_.random((H, Wd))
-        col = mix(col, col * np.float32(0.45), (sp < g["speck"]).astype(np.float32) * 0.8 * (v > vg))
-    # (the glaze's edge: a fat rolled line where it stopped, the clay bare and gritty below it)
-    edge = np.exp(-((v - vg) / 0.008) ** 2)
-    col = mix(col, srgb(g["deep"]), edge * 0.5 * (look != "wood"))
-    clay = mix(srgb(g["clay"]), srgb(g["clay"]) * np.float32(0.8), (r_.random((H, Wd)) < 0.08).astype(np.float32))
-    col = mix(col, clay, smooth(vg + 0.004, vg - 0.004, v) if look != "wood" else np.zeros_like(v))
-    return image("T_" + name + "Glaze", np.clip(col, 0, 1))
-
-
-FILLS = {
-    # (coarse salt: white, its crystals catching the light, a grey grain here and there)
-    "salt": dict(base=(0.95, 0.95, 0.93), specks=[((0.7, 0.71, 0.72), 0.05), ((1.0, 1.0, 1.0), 0.1)], bump=4.0),
-    # (soy: near black, a soft window of light across it and its edge lit where it creeps up the wall)
-    "soy": dict(base=(0.16, 0.08, 0.04), shine=(0.75, 0.6, 0.48), liquid=True),
-    # (condensed milk: cream, glossy, a fold of it laid over itself)
-    "milk": dict(base=(0.98, 0.93, 0.8), shine=(1.0, 1.0, 0.97), swirl=(0.88, 0.8, 0.62), liquid=True),
-    "peanut": dict(base=(0.84, 0.64, 0.4), specks=[((0.66, 0.46, 0.25), 0.12), ((0.94, 0.8, 0.58), 0.1)], bump=2.0),
-    "miso": dict(base=(0.66, 0.43, 0.2), swirl=(0.5, 0.3, 0.13), shine=(0.86, 0.66, 0.42), bump=3.0),
-    "wasabi": dict(base=(0.58, 0.74, 0.34), specks=[((0.44, 0.6, 0.22), 0.18), ((0.76, 0.88, 0.52), 0.12)], bump=3.5),
-    # (shichimi: the chilli's red, and the other six in it: black and white sesame, sansho green, orange peel, hemp, nori)
-    "shichimi": dict(base=(0.78, 0.26, 0.1), specks=[((0.12, 0.08, 0.06), 0.05), ((0.95, 0.9, 0.78), 0.04), ((0.42, 0.55, 0.18), 0.04),
-                                                      ((0.98, 0.6, 0.18), 0.05), ((0.55, 0.12, 0.05), 0.1)], bump=2.5),
-    "yuzu": dict(base=(0.7, 0.74, 0.3), specks=[((0.38, 0.48, 0.12), 0.12), ((0.9, 0.86, 0.3), 0.08)], bump=2.5),
-}
-
-
-def fill_picture(kind, seed_):
-    """What's in a pot, seen from above (laid on by `lathe(planar=...)`): its colour, its grains, its shine; and a bump for its grain"""
-    f = FILLS[kind]
-    r_ = np.random.default_rng(seed_)
-    N_ = 128
-    u, v = grid01(N_)
-    x, y = u - 0.5, v - 0.5
-    rad = np.sqrt(x * x + y * y) * 2
-    col = np.broadcast_to(srgb(f["base"]), (N_, N_, 3)).copy()
-    col = col * (0.94 + 0.1 * fbm(N_, 4, 4, 3))[..., None]
-    h = np.zeros((N_, N_), np.float32)
-    for c_, frac in f.get("specks", []):
-        sp = r_.random((N_, N_)) < frac
-        col[sp] = srgb(c_)
-        h = h + sp.astype(np.float32) * (0.5 + 0.5 * r_.random((N_, N_)).astype(np.float32))
-    if "swirl" in f:
-        ang = np.arctan2(y, x)
-        sw = np.sin(ang * 1 + rad * 9.0)
-        col = mix(col, srgb(f["swirl"]), smooth(0.7, 0.95, sw) * 0.6)
-        h = h + smooth(0.5, 1.0, sw) * 0.8
-    if "shine" in f:
-        # (a window of light on it, from the upper left, and the edge where it meets the wall lit)
-        win = np.exp(-(((x + 0.16) / 0.13) ** 2 + ((y - 0.17) / 0.07) ** 2))
-        col = mix(col, srgb(f["shine"]), win * (0.75 if f.get("liquid") else 0.45))
-        if f.get("liquid"):
-            col = mix(col, srgb(f["shine"]), smooth(0.86, 0.98, rad) * 0.35)
-    tex = image("T_Fill_" + kind, np.clip(col, 0, 1))
-    nrm = image("T_Fill_" + kind + "_N", to_normal(h + fbm(N_, 16, 16, 2) * 0.3, f["bump"]), data=True) if f.get("bump") else None
-    return tex, nrm
-
-
-_glaze_mats = {}
-
-
-def open_pot(x, y, radius, depth, mat, belly=0.3, name="Pot"):
-    """A pot turned on the wheel, open at the top, its walls with real thickness, in its own glazed picture (the look by `mat`'s name)"""
-    pts, i_foot, i_lip, i_in, i_floor = pot_section(radius, depth, belly)
-    # (the outside ends at the top of the lip: past it the faces turn in toward the middle, and the game's ink line round them would show as
-    # an arc across what's in the pot)
-    # (the inside's material from the lip's top on: what turns in over it gets no ink line, or the line shows as an arc inside the pot)
-    pot, vs = lathe(name, pts, seg=16, split=i_lip)
-    look = {"SaltPotGlaze": "ruri", "SoyPotGlaze": "tenmoku", "MilkJarGlaze": "shino", "SmallWhiteDish": "sometsuke"}.get(mat.name, "wood")
-    tex = glaze_picture(name, look, vs, i_foot, i_lip, i_in, i_floor, sum(map(ord, name)))
-    m = pbr(name + "Glaze", tex=tex, rough=0.35 if look != "wood" else 0.6, coat=0.4 if look != "wood" else 0.0)
-    # (its inside the same glaze, a material of its own so the game draws no ink line round it: a line round the inside wall would show as
-    # a black arc across what's in it)
-    m_in = pbr("PotInside" + name, tex=tex, rough=0.35 if look != "wood" else 0.6)
-    pot.location = (x, y, 0.0)
-    finish(pot, name, m)
-    pot.data.materials.append(m_in)
-    return pot
-
-
-def filling(x, y, z, radius, height, mat, rough=0.06, kind=None):
-    """What's in a pot: a soft mound (a powder, a paste) or a level surface creeping up the wall (a sauce), its picture laid on from above"""
-    liquid = kind in ("soy", "milk")
-    K = 3
-    pts = []
-    for k in range(K + 1):
-        rr = radius * k / K
-        zz = height * 0.25 + height * 0.75 * (rr / radius) ** 6 if liquid else height * max(0.0, 1 - (rr / radius) ** 2) ** 0.8
-        pts.append((rr, zz))
-    pts.append((radius * 0.98, -0.006))
-    pts.append((0.0, -0.006))
-    o, _ = lathe("Filling", pts, seg=16, planar=radius)
-    if kind:
-        tex, nrm = fill_picture(kind, sum(map(ord, kind)) * 7)
-        mat = pbr("Fill" + kind.capitalize(), tex=tex, nrm=nrm, rough=0.15 if liquid else 0.8)
-    o.location = (x, y, z)
-    return finish(o, "Filling", mat)
-
-
 def stick_between(p0, p1, radius, mat, name, sides=8, caps=True):
     """A thin round rod from p0 to p1 (brush and spoon handles, grill wires); `caps` False leaves its ends open (where they run into
     something)."""
@@ -1152,7 +950,6 @@ out = Vector((-0.59, 0.81, 0)).normalized()
 # (its top level with the frame's; its depth room for the widest bowl; its length the row's, ten across)
 LEDGE_TOP, LEDGE_T, LEDGE_D, LEDGE_L = 0.205, 0.03, 0.2, 1.62
 BOX_Z = LEDGE_TOP
-POT_K = 0.82
 _lu, _lv = grid01(256)
 _lg = np.sin((_lv * 30 + fbm(256, 2, 6, 4) * 1.4) * math.pi * 2) * 0.5 + 0.5
 _ledge = mix(mix((0.56, 0.36, 0.2), (0.47, 0.29, 0.15), fbm(256, 3, 9, 4)), (0.33, 0.19, 0.09), smooth(0.65, 0.95, _lg) * 0.5)
@@ -1316,67 +1113,6 @@ holder.data.materials.append(M["hook_bamboo"])
 centre_origin(holder, (box_c.x, box_c.y, LEDGE_TOP - LEDGE_T / 2))
 
 
-def in_box(offset):
-    return box_c + tang * offset
-
-
-def utensil(name, head, handle_end, head_obj, radius=0.006, handle=None):
-    """A spoon or brush standing in its pot: the head down in it, the handle leaning out over the rim.
-    Its origin is the head, which is what's carried over the food."""
-    parts_ = [head_obj, stick_between(head, handle_end, radius, handle or M["spoon_wood"], name + "Handle")]
-    return centre_origin(join(parts_, name), tuple(head))
-
-
-def spoon_bowl(at, r):
-    # (an icosphere squashed flat: a uv sphere's poles were a fan of 14 on its face)
-    bpy.ops.mesh.primitive_ico_sphere_add(radius=1, subdivisions=2, location=at)
-    o = active()
-    o.scale = (r, r * 0.8, r * 0.35)
-    return finish(o, "SpoonBowl", M["spoon_wood"])
-
-
-# each seasoning has its own kind of spoon, as a counter would: a flat wooden paddle for the miso, a little white
-# porcelain spoon for the wasabi, a slip of a bamboo scoop for the shichimi, a small steel spoon for the yuzu kosho
-M["spoon_bamboo"] = pbr("SpoonBamboo", (0.8, 0.68, 0.4), rough=0.45)
-M["spoon_steel"] = pbr("SpoonSteel", (0.78, 0.79, 0.8), rough=0.25, metal=1.0)
-M["spoon_china"] = pbr("SpoonChina", (0.95, 0.94, 0.9), rough=0.2, coat=0.6)
-
-
-def spoon_head(kind, at):
-    """The head of a seasoning's own spoon, and what its handle is made of and how thick."""
-    # (an icosphere squashed flat: a uv sphere's poles were a fan of 16 on its face)
-    bpy.ops.mesh.primitive_ico_sphere_add(radius=1, subdivisions=2, location=at)
-    o = active()
-    if kind == "miso":
-        # a flat paddle (へら), broad and thin, squared off a little at the end
-        o.scale = (0.03, 0.022, 0.005)
-        return finish(o, "SpoonPaddle", M["spoon_wood"]), M["spoon_wood"], 0.007
-    if kind == "wasabi":
-        # a small white porcelain spoon: an oval bowl drawn to a point
-        o.scale = (0.026, 0.016, 0.009)
-        return finish(o, "SpoonChinaBowl", M["spoon_china"]), M["spoon_china"], 0.005
-    if kind == "shichimi":
-        # a slender bamboo scoop, long and narrow and barely dished
-        o.scale = (0.012, 0.03, 0.004)
-        return finish(o, "SpoonBambooScoop", M["spoon_bamboo"]), M["spoon_bamboo"], 0.004
-    # yuzu kosho: a small steel spoon, a neat oval bowl on a thin stem
-    o.scale = (0.016, 0.02, 0.006)
-    return finish(o, "SpoonSteelBowl", M["spoon_steel"]), M["spoon_steel"], 0.0032
-
-
-# (each handle resting a little to one side or the other on its pot's lip, not all standing to attention)
-SIDE = {"SoyPot": -0.035, "MilkJar": 0.03, "PeanutBowl": -0.04, "MisoPot": 0.035, "WasabiDish": -0.03, "ShichimiBowl": 0.03, "YuzuJar": -0.035}
-# (and each its own length, as they are: how far its handle rises from its head, and how far it leans out over the rim. The soy's
-# basting brush long, standing tall in its deep pot; the milk's brush a little shorter; the miso's paddle middling; the little ones
-# short and lying lower, resting on the lip: the peanut's wooden spoon, the shichimi's bamboo scoop, the yuzu kosho's steel spoon, and
-# shortest the wasabi's porcelain spoon, almost lying across its shallow dish. Once all of them stood the same height, a row of sticks)
-REACH = {"SoyPot": (0.25, 0.1), "MilkJar": (0.19, 0.11), "PeanutBowl": (0.11, 0.12), "MisoPot": (0.15, 0.09), "WasabiDish": (0.055, 0.09),
-         "ShichimiBowl": (0.1, 0.085), "YuzuJar": (0.12, 0.075)}
-
-
-def handle_tip(name, head):
-    rise, lean_out = REACH[name]
-    return head + out * lean_out + tang * SIDE[name] + Vector((0, 0, rise))
 # (where each stands along the ledge: the row's widths laid end to end from its left, a little room between)
 ROW = (("SaltPot", 0.17), ("SoyPot", 0.16), ("MilkJar", 0.14), ("PeanutBowl", 0.205), ("MisoPot", 0.14), ("WasabiDish", 0.15),
        ("ShichimiBowl", 0.135), ("YuzuJar", 0.12), ("LemonDish", 0.17))
@@ -1387,129 +1123,10 @@ for _n, _w in ROW:
     ROW_AT[_n] = _x + _w / 2
     _x += _w + _gap
 
-pots = (("SaltPot", -0.3, 0.085, 0.1, M["pot"], 0.3, M["salt"], 0.03, 0.06),
-        ("SoyPot", -0.1, 0.08, 0.11, M["soy_pot"], 0.3, M["soy"], 0.008, 0.0),
-        ("MilkJar", 0.1, 0.075, 0.1, M["milk_jar"], 0.2, M["milk"], 0.016, 0.0),
-        ("PeanutBowl", 0.3, 0.095, 0.07, M["bowl_wood"], 0.45, M["peanut"], 0.03, 0.08))
-for name, off, rad, depth, glaze, belly, fill, fill_h, rough in pots:
-    c = in_box(ROW_AT[name])
-    rad, depth = rad * POT_K, depth * POT_K
-    pot = open_pot(c.x, c.y, rad, depth, glaze, belly=belly, name=name)
-    fl = filling(c.x, c.y, depth * 0.85, pot_inner_r(rad, depth, belly, depth * 0.85) - 0.0015, fill_h, fill, rough=rough,
-                 kind={"SaltPot": "salt", "SoyPot": "soy", "MilkJar": "milk", "PeanutBowl": "peanut"}[name])
-    for o in (pot, fl):
-        o.location.z += BOX_Z
-    centre_origin(join([pot, fl], name), (c.x, c.y, 0.0))
-    head = Vector((c.x, c.y, BOX_Z + depth * 0.7))
-    if name in ("SoyPot", "MilkJar"):
-        # a basting brush for each sauce: a tuft of bristles on a wooden handle (pale ones for the milk)
-        # (a cube's faces cut three by three and pushed out round: 54 quads, 108 triangles, 12 steps round every way as the uv sphere
-        # had, and no point a fan of them gathers at (its poles were a fan of 12 at the tuft's tip and its root, the owner's low-poly
-        # rule; 168 before; an icosphere's 80 showed facets close up); a little bigger, as its points miss the faces' middles
-        bpy.ops.mesh.primitive_cube_add(size=2, location=head)
-        tuft = active()
-        bm = bmesh.new()
-        bm.from_mesh(tuft.data)
-        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
-        for vtx in bm.verts:
-            vtx.co = vtx.co.normalized() * 1.065
-        bm.to_mesh(tuft.data)
-        bm.free()
-        tuft.scale = (0.022, 0.016, 0.04)
-        bristle = M["bristle"] if name == "SoyPot" else M.setdefault(
-            "bristle_pale", pbr("BrushBristlePale", (0.86, 0.8, 0.66), rough=0.7))
-        utensil("SoyBrush" if name == "SoyPot" else "MilkBrush", head, handle_tip(name, head), finish(tuft, "BrushBristles", bristle), 0.008)
-    elif name == "PeanutBowl":
-        utensil("PeanutSpoon", head, handle_tip(name, head), spoon_bowl(head, 0.03))
-    else:
-        # salt is taken by the pinch, by hand: just a marker where the fingers dip in (the web app draws the hand)
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.012, segments=8, ring_count=4, location=head)
-        utensil("SaltPinch", head, head + Vector((0, 0, 0.02)), finish(active(), "SaltPinchMark", M["salt"]), 0.002)
-
-
-
-# ---------------------------------------------------------------------------------------------------------
-# a second seasoning box, just outside the first: what a yakitori counter keeps besides — miso, grated wasabi,
-# shichimi, yuzu kosho, and lemon wedges to squeeze. Each has its little spoon (the lemon is picked up itself).
-M["miso_paste"] = pbr("MisoPaste", (0.6, 0.38, 0.16), rough=0.55)
-M["wasabi"] = pbr("Wasabi", (0.55, 0.72, 0.3), rough=0.6)
-M["shichimi"] = pbr("Shichimi", (0.72, 0.2, 0.08), rough=0.8)
-M["yuzu_kosho"] = pbr("YuzuKosho", (0.66, 0.7, 0.25), rough=0.5)
-M["lemon"] = pbr("Lemon", (0.98, 0.86, 0.25), rough=0.35, coat=0.4)
-M["lemon_flesh"] = pbr("LemonFlesh", (1.0, 0.94, 0.55), rough=0.2, coat=0.6)
-M["white_dish"] = pbr("SmallWhiteDish", (0.93, 0.91, 0.86), rough=0.25, coat=0.6)
-
-# (no second box: they stand on along the same ledge)
-
-pots2 = (("MisoPot", -0.32, 0.07, 0.08, M["pot"], 0.3, M["miso_paste"], 0.03, 0.08, "MisoSpoon"),
-         ("WasabiDish", -0.16, 0.065, 0.035, M["white_dish"], 0.5, M["wasabi"], 0.025, 0.12, "WasabiSpoon"),
-         ("ShichimiBowl", 0.0, 0.06, 0.06, M["bowl_wood"], 0.45, M["shichimi"], 0.02, 0.1, "ShichimiSpoon"),
-         ("YuzuJar", 0.16, 0.06, 0.08, M["soy_pot"], 0.25, M["yuzu_kosho"], 0.02, 0.06, "YuzuSpoon"))
-for name, off, rad, depth, glaze, belly, fill, fill_h, rough, tool in pots2:
-    c = in_box(ROW_AT[name])
-    rad, depth = rad * POT_K, depth * POT_K
-    pot = open_pot(c.x, c.y, rad, depth, glaze, belly=belly, name=name)
-    fl = filling(c.x, c.y, depth * 0.8, pot_inner_r(rad, depth, belly, depth * 0.8) - 0.0015, fill_h, fill, rough=rough,
-                 kind={"MisoPot": "miso", "WasabiDish": "wasabi", "ShichimiBowl": "shichimi", "YuzuJar": "yuzu"}[name])
-    for o in (pot, fl):
-        o.location.z += BOX_Z
-    centre_origin(join([pot, fl], name), (c.x, c.y, 0.0))
-    head = Vector((c.x, c.y, BOX_Z + depth * 0.7))
-    kind = {"MisoSpoon": "miso", "WasabiSpoon": "wasabi", "ShichimiSpoon": "shichimi"}.get(tool, "yuzu")
-    obj, mat, thick = spoon_head(kind, head)
-    utensil(tool, head, handle_tip(name, head), obj, thick, mat)
-
-# the lemon: a little dish of wedges; the one on top is what's picked up and squeezed
-c = in_box(ROW_AT["LemonDish"])
-# (a little porcelain dish, turned like the pots: a foot ring, a shallow well, a cobalt line round its lip)
-dish_l = open_pot(c.x, c.y, 0.082 * POT_K, 0.024, M["white_dish"], belly=0.45, name="LemonDish")
-dish_l.location.z += BOX_Z
-centre_origin(dish_l, (c.x, c.y, 0.0))
-
-
-def wedge(at, turn, name):
-    """A lemon wedge: an eighth of a lemon, peel round the back, the flesh on its two cut faces."""
-    bm = bmesh.new()
-    # (a good-sized wedge, a quarter of a big lemon's half)
-    R, L = 0.044, 0.094
-    seg = 6
-    a0, a1 = -math.pi / 8, math.pi / 8
-    rim = [Vector((0, R * math.cos(a0 + (a1 - a0) * k / seg), R * math.sin(a0 + (a1 - a0) * k / seg))) for k in range(seg + 1)]
-    rows = []
-    for j in range(5):
-        x = (j / 4 - 0.5) * L
-        s_ = math.sqrt(max(0.0, 1 - (2 * x / L) ** 2)) * 0.9 + 0.1
-        rows.append([bm.verts.new((x, v.y * s_, v.z * s_)) for v in rim] + [bm.verts.new((x, 0, 0))])
-    for j in range(4):
-        r0, r1 = rows[j], rows[j + 1]
-        n = len(rim)
-        for k in range(n - 1):
-            f = bm.faces.new((r0[k], r0[k + 1], r1[k + 1], r1[k]))
-            f.material_index = 0
-        for k in (0, n - 1):
-            f = bm.faces.new((r0[k], r1[k], r1[n], r0[n]) if k == 0 else (r0[n], r1[n], r1[k], r0[k]))
-            f.material_index = 1
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new(name, me)
-    bpy.context.collection.objects.link(o)
-    o.data.materials.append(M["lemon"])
-    o.data.materials.append(M["lemon_flesh"])
-    for p in o.data.polygons:
-        p.use_smooth = True
-    o.rotation_euler = (math.pi / 2 + 0.3, 0, turn)
-    o.location = at
-    return o
-
-
-# (a heap of them: four lying round the dish, the one picked up on top)
-wedges = [wedge(Vector((c.x + 0.03 * math.cos(t), c.y + 0.03 * math.sin(t), BOX_Z + 0.036)), t, "LemonWedgeRest")
-          for t in (0.4, 2.0, 3.6, 5.2)]
-join(wedges, "LemonWedges")
-top = wedge(Vector((c.x, c.y, BOX_Z + 0.07)), 1.3, "LemonWedge")
-centre_origin(top, (c.x, c.y, BOX_Z + 0.07))
+# (item 1866: the vessels, what's in them and what's worked with them are blender/seasonings.py's; the handles lean toward the cook: the game shows the row turned
+# half round but not what stands in it, so toward the fire here is toward him there)
+seasonings.build(box_c, tang, -out, BOX_Z, ROW_AT)
+skip(25221)
 
 # ---------------------------------------------------------------------------------------------------------
 # a wooden bucket of water on the left, with a dipper (柄杓) in it: splash food or the coals, and drop the bare

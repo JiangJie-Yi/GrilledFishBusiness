@@ -19,13 +19,17 @@
  * added to it: over the white salt an added flame was white on white) as long as it takes to meet the bed (FLAME_MAX at the most), and the
  * hot spot (a soft dot, added to the coals) are drawn from load (their programs made then: warmLater), shown only while it burns; its
  * sparks are the hearth's sparks' material over again (one program), their points written in place. Nothing's made in a frame.
+ *
+ * (item 1867, the owner's 「噴燈造型再優化且為可互動元件，要有黑線」) And the player's: a click stands it up on its can, alight, another puts it out; dragged, it's in the
+ * hand, over the coals alight and played on what's under the pointer (they catch under it as under the cooks'); let go of, it's back in its place. While
+ * a cook has it it's theirs, and while it's the player's no cook takes it up.
  */
 import { memo, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useGLTF } from '@react-three/drei'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { tl, type Lang } from '@/data/i18n'
-import { CLICK_AT, TORCH_COOL_S, TORCH_USE_S, beatAt, coldSpot, flameOf, torchBeat, torchBody, torchCall, torchHeats, torchPose, torchSweep, torchTick, type TorchBeatNow,
+import { clickTorch, CLICK_AT, newPlayerTorch, playerHas, stepPlayerTorch, TORCH_COOL_S, TORCH_USE_S, beatAt, coldSpot, flameOf, torchBeat, torchBody, torchCall, torchHeats, torchPose, torchSweep, torchTick, type TorchBeatNow,
   type TorchBodyNow, type TorchNow, type TorchPose } from '@/game/kitchen/torch'
 import { ON_DUTY, SHOP } from '@/game/world/shopState'
 import { SOFT_DOT } from '@/scene/effects/softDot'
@@ -40,7 +44,8 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { CHEF_CARRY, CHEF_TRIP } from '@/shops/grill/roasting/crew'
 import { CHEF_TURN } from '@/shops/grill/roasting/turnOver'
 import { CHEF_AT, NOTCH_STEP } from '@/shops/grill/roasting/kitchen'
-import { torchClick, torchRoar } from '@/shops/grill/sounds/torchSound'
+import { torchClick, torchOut, torchRoar } from '@/shops/grill/sounds/torchSound'
+import { RING_CLEAR } from '@/shops/grill/roasting/hearth'
 import { TORCH, TORCH_ALONG, TORCH_KEY } from './torchJob'
 
 const URL = import.meta.env.BASE_URL + 'models/torch.glb'
@@ -104,10 +109,10 @@ function flameGeometry() {
       }
     }
   }
-  // (the tongue: from the nozzle's mouth, swelling as it goes, spread a little where it meets the bed; blue and thin where it leaves the
-  // nozzle, the burning gas's yellow-orange through its body, a deeper orange thinning out at its end)
-  lathe([[0, 0.45, 0.3, 0.45, 1, 0.35], [0.1, 0.62, 0.55, 0.62, 1, 0.45], [0.25, 0.8, 1, 0.78, 0.32, 0.8], [0.55, 0.95, 1, 0.55, 0.12, 0.72],
-    [0.85, 1, 0.95, 0.36, 0.05, 0.45], [1, 0.85, 0.85, 0.22, 0.03, 0]])
+  // (the tongue: from the nozzle's mouth, swelling as it goes, spread a little where it meets the bed; item 1867: a gas torch's own blue (it was orange from a
+  // quarter on), violet toward its end, only the last of it, on the coals, orange)
+  lathe([[0, 0.45, 0.2, 0.42, 1, 0.5], [0.1, 0.62, 0.24, 0.46, 1, 0.6], [0.25, 0.8, 0.26, 0.5, 1, 0.62], [0.55, 0.92, 0.42, 0.46, 1, 0.5],
+    [0.85, 0.9, 0.95, 0.5, 0.42, 0.36], [1, 0.7, 1, 0.42, 0.12, 0]])
   // (the inner cone: bright blue-white at the mouth to a point a quarter along)
   lathe([[0, 0.36, 0.7, 0.85, 1, 0.95], [0.1, 0.26, 0.5, 0.7, 1, 0.9], [0.24, 0.03, 0.35, 0.55, 1, 0.5]])
   const g = new THREE.BufferGeometry()
@@ -176,6 +181,14 @@ const UP = new THREE.Vector3(0, 1, 0)
 /** what's asked of game/kitchen/torch's torchCall, filled in each time */
 const NOW: TorchNow = { open: false, out: false, since: Infinity, load: 0, guests: 0, heat: 0, bed: 0, ownerFree: false, ownerHere: false, secondFree: false }
 
+/** (item 1867) the player's: how high over the table it's carried, how far off the coals its mouth's held, how long its flame is with nothing under it; how far
+ * the pointer's to go before it's taken up and not clicked (px) */
+const CARRY_UP = 0.62, OFF_COALS = 0.24, FREE_FLAME = 0.15, TAKEN = 6
+/** ... which way it's pointed there (the Roasting frame): in at them from the cook's side, low enough to go in under the net; carried, its nozzle up a little */
+const DOWN_AT = LAY.clone().multiplyScalar(-0.93).setY(-0.36).normalize(), CARRIED = LAY.clone().multiplyScalar(-0.95).setY(0.3).normalize()
+const RAY = new THREE.Raycaster(), NDC = new THREE.Vector2(), PLANE = new THREE.Plane()
+const HAND_P = new THREE.Vector3(), HAND_Q = new THREE.Quaternion()
+
 /** a quaternion turning +x to `axis` and +y as near `up` as it goes (the torch's length, its can's top) */
 const AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3()
 function aimQuat(out: THREE.Quaternion, axis: THREE.Vector3, up: THREE.Vector3) {
@@ -201,7 +214,7 @@ function pitchTo(g: THREE.Vector3, a: THREE.Vector3, h: THREE.Vector3, nx: numbe
 
 export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObject<number>; heat?: RefObject<number>; lang: Lang }) {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
-  const { model, grip, tipAt, along, rise, nx, ny } = useMemo(() => {
+  const { model, grip, tail, tipAt, along, rise, nx, ny } = useMemo(() => {
     const r = gltf.scene.clone(true)
     r.traverse((o) => {
       const m = o as THREE.Mesh
@@ -213,11 +226,14 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     const at = (n: string, v: THREE.Vector3) => { const o = r.getObjectByName(n); return o ? o.position.clone() : v }
     const grip = at('TorchGrip', new THREE.Vector3(-0.08, 0.034, 0)), tip = at('TorchTip', new THREE.Vector3(0.326, 0.077, 0))
     const neck = at('TorchNeck', new THREE.Vector3(0.242, 0.074, 0))
-    inkModel(r, () => false, { width: 0.003, weld: true })
+    // (item 1867: 3 mm it was, lost a step away)
+    inkModel(r, () => false, { width: 0.0062, weld: true })
     const along = tip.clone().sub(neck).normalize()
     // (its wand's mouth from its grip, in the torch's own frame: the model's drawn with its grip at that frame's origin)
     const tipAt = tip.clone().sub(grip)
-    return { model: r, grip, tipAt, along, rise: Math.atan2(along.y, along.x), nx: tipAt.x * TORCH_K, ny: tipAt.y * TORCH_K }
+    // (its can's back end, along it: what it stands on)
+    const tail = new THREE.Box3().setFromObject(gltf.scene).min.x
+    return { model: r, grip, tail, tipAt, along, rise: Math.atan2(along.y, along.x), nx: tipAt.x * TORCH_K, ny: tipAt.y * TORCH_K }
   }, [gltf])
   // (the flame turned from +x to the tube's way, out of its mouth)
   const flameQ = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), along), [along])
@@ -241,6 +257,51 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
   const clicked = useRef(false)
   const heardAt = useRef(0)
   useEffect(() => () => { roar.current?.stop(); roar.current = null; if (CHEF_CARRY.key === TORCH_KEY) CHEF_CARRY.key = null; TORCH.who = null; TORCH.heating = false }, [])
+  // ---- (item 1867) the player's hand on it
+  const camera = useThree((s) => s.camera), gl = useThree((s) => s.gl)
+  const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null
+  /** where the pointer has it (the Roasting frame, over the table), and how far it's come to that from its place, and over the coals */
+  const mine = useRef({ to: new THREE.Vector3(), now: new THREE.Vector3(), k: 0, over: 0, letGo: null as null | (() => void) })
+  const aimAt = (x: number, y: number) => {
+    const fr = own.current?.parent
+    if (!fr) return
+    const rect = gl.domElement.getBoundingClientRect()
+    RAY.setFromCamera(NDC.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), camera)
+    // (where the pointer meets the coals' height)
+    PLANE.setFromNormalAndCoplanarPoint(UP, V[0].set(0, AIM.y, 0).applyMatrix4(fr.matrixWorld))
+    const hit = RAY.ray.intersectPlane(PLANE, V[0])
+    if (hit) { fr.worldToLocal(hit); const d = Math.hypot(hit.x, hit.z), k = d > 2.4 ? 2.4 / d : 1; mine.current.to.set(hit.x * k, AIM.y, hit.z * k) }
+  }
+  const onDown = (e: { stopPropagation: () => void; nativeEvent: PointerEvent }) => {
+    if (getEdit().on || TORCH.who !== null || e.nativeEvent.button !== 0 || mine.current.letGo) return
+    e.stopPropagation()
+    const P = TORCH.player, x0 = e.nativeEvent.clientX, y0 = e.nativeEvent.clientY
+    if (controls) controls.enabled = false
+    const move = (ev: PointerEvent) => {
+      if (!P.held) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < TAKEN) return
+        P.held = true
+        mine.current.k = 0
+        document.body.classList.add('is-carrying')
+        document.body.style.cursor = 'grabbing'
+      }
+      aimAt(ev.clientX, ev.clientY)
+    }
+    const done = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', done)
+      mine.current.letGo = null
+      if (P.held) { P.held = false; P.lit = false; document.body.classList.remove('is-carrying'); document.body.style.cursor = '' }
+      if (controls) controls.enabled = true
+    }
+    const up = () => { const took = P.held; done(); if (!took) clickTorch(P) }
+    mine.current.letGo = done
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', done)
+  }
+  useEffect(() => { const m = mine.current; return () => { m.letGo?.(); Object.assign(TORCH.player, newPlayerTorch()) } }, [])
   // (where it's played till a use picks its stick: the bed's near half)
   useEffect(() => { TORCH.target.copy(AIM) }, [])
 
@@ -272,9 +333,11 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
 
     // ---- who's sent for it (game/kitchen/torch): the shop open and busy, the fire slow to catch, the torch in its place and rested
     const ownerHere = atHisFire()
+    const P = TORCH.player
+    if (edit && playerHas(P)) { mine.current.letGo?.(); Object.assign(P, newPlayerTorch()) }
     if (TORCH.who === null) {
       if (dt > 0 && Number.isFinite(TORCH.since)) TORCH.since += dt
-      if (!edit && fire && heat && SHOP.open && !SHOP.leaving) {
+      if (!edit && fire && heat && SHOP.open && !SHOP.leaving && !playerHas(P)) {
         const sec = FETCHER.id
         NOW.open = true
         NOW.out = false
@@ -442,21 +505,60 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
       b.position.copy(restGrip)
       b.quaternion.identity()
     }
+    // ---- (item 1867) the player's: stood up on its can in its place, alight; or in his hand, over the coals its mouth down at what's under the pointer
+    const m = mine.current, real = Math.min(0.1, delta)
+    if (playerHas(P) || m.k > 0) {
+      const over = P.held && Math.hypot(m.to.x, m.to.z) < RING_CLEAR
+      const says = stepPlayerTorch(P, real, over && m.k > 0.8 && m.over > 0.7)
+      if (says === 'light') torchClick(TORCH.tip); else if (says === 'out') torchOut(TORCH.tip)
+      // (stood up: over on its back end where its middle lay, a little past upright and back)
+      const u = P.held ? Math.min(1, P.up) : P.up, s = u * u * (3 - 2 * u) + 0.12 * Math.sin(Math.PI * u) * u
+      aimQuat(Q1, UP, V[2].copy(TORCH.restAxis).negate())
+      aimQuat(Q2, TORCH.restAxis, TORCH.restUp)
+      Q2.slerp(Q1, s)
+      HELD.copy(TORCH.rest); HELD.y += ((grip.x - tail) * TORCH_K - (TORCH.rest.y - top)) * s + 0.02 * Math.sin(Math.PI * Math.min(1, u))
+      // (in his hand: eased there from its place, and after the pointer)
+      if (P.held && m.k === 0) m.now.copy(m.to)
+      m.now.lerp(m.to, 1 - Math.exp(-14 * real))
+      m.k = P.held ? Math.min(1, m.k + real / 0.22) : Math.max(0, m.k - real / 0.28)
+      m.over = THREE.MathUtils.clamp(m.over + (over ? real : -real) / 0.2, 0, 1)
+      if (m.k > 0) {
+        const o_ = m.over * m.over * (3 - 2 * m.over), k = m.k * m.k * (3 - 2 * m.k)
+        V[2].copy(CARRIED).lerp(DOWN_AT, o_).normalize()
+        aimQuat(HAND_Q, V[2].transformDirection(fr.matrixWorld), UP)
+        // (its mouth OFF_COALS short of what it's played on; carried, its grip over the pointer)
+        HAND_P.copy(tipAt).multiplyScalar(TORCH_K).applyQuaternion(HAND_Q)
+        V[3].copy(m.now).addScaledVector(DOWN_AT, -OFF_COALS)
+        fr.localToWorld(V[3]).sub(HAND_P)
+        V[4].copy(m.now).setY(CARRY_UP).addScaledVector(LAY, 0.12)
+        fr.localToWorld(V[4])
+        HELD.lerp(V[4].lerp(V[3], o_), k)
+        Q2.slerp(HAND_Q, k)
+      }
+      TORCH.at.copy(m.now)
+      if (P.held && over) fr.localToWorld(TORCH.aim.copy(m.now))
+      pl.worldToLocal(b.position.copy(HELD))
+      pl.getWorldQuaternion(Q0).invert()
+      b.quaternion.copy(Q0).multiply(Q2)
+    }
+    const played = !using && P.held && P.f > 0
 
     // ---- the flame, the hot spot, the sparks, its sounds
-    const f = using ? flameOf(t) : 0
+    const f = using ? flameOf(t) : P.f
     // (where its wand's mouth is and which way the flame goes out of it, how far that is to the bed (the height it's played at), and whether
     // it gets there: the flame drawn that long and no longer, FLAME_MAX at the most)
     b.updateWorldMatrix(true, false)
     const tipW = V[1].copy(tipAt).applyMatrix4(b.matrixWorld)
     const dirW = V[2].copy(along).transformDirection(b.matrixWorld)
-    const reach = dirW.y < -0.05 ? (TORCH.aim.y - tipW.y) / dirW.y : Infinity
-    const hits = f > 0.3 && reach > 0 && reach <= FLAME_MAX
+    const reach = !using && !played ? FREE_FLAME : dirW.y < -0.05 ? (TORCH.aim.y - tipW.y) / dirW.y : Infinity
+    const hits = (using || played) && f > 0.3 && reach > 0 && reach <= FLAME_MAX
     const hitW = V[3].copy(tipW).addScaledVector(dirW, hits ? reach : 0)
     TORCH.tip.copy(tipW); TORCH.hits = hits
     if (hits) fr.worldToLocal(TORCH.hitL.copy(TORCH.hit.copy(hitW)))
     // (the bed under its flame, from half a flame on: only where it reaches it)
-    TORCH.heating = using && hits && torchHeats(t)
+    TORCH.heating = hits && (using ? torchHeats(t) : f >= 0.5)
+    // (a fire just torched by the player isn't by a cook)
+    if (played && TORCH.heating) TORCH.since = 0
     const fl = flame.current
     if (fl) {
       fl.visible = f > 0.01
@@ -518,15 +620,18 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
       if (burning && dt > 0 && !roar.current) roar.current = torchRoar(tipW)
       if ((!burning || dt <= 0) && roar.current) { roar.current.stop(); roar.current = null }
       if (roar.current && now - heardAt.current > 120) { heardAt.current = now; roar.current.move(tipW) }
+    } else if (P.f > 0.1) {
+      roar.current ??= torchRoar(tipW)
+      if (now - heardAt.current > 120) { heardAt.current = now; roar.current.move(tipW) }
     } else if (roar.current) { roar.current.stop(); roar.current = null }
   })
 
   const words = { title: tl(lang, '噴燈', 'ガストーチ', 'Gas torch'),
-    hint: tl(lang, '客人多、炭火起得慢時，老闆或二廚拿來噴炭', '混んで炭の火付きが遅いとき、店主か二番手が炭をあぶる', 'When the shop is busy and the charcoal is slow to catch, the owner or the second cook torches it') }
+    hint: tl(lang, '點一下點火、再點熄火｜拿起來拖到炭上，炭會紅得快｜客人多、炭火起得慢時，老闆或二廚也會拿來噴', 'クリックで点火・消火｜持って炭の上へ動かすと早く熾る｜混んで火付きが遅いときは店主か二番手も使う', 'Click to light it, click again to put it out | Drag it over the charcoal to get it going | When the shop is busy and the charcoal is slow to catch, the owner or the second cook torches it') }
   return (
     <group ref={own}>
       <Movable id="torch" label="噴燈">
-        <group ref={place} rotation-y={REST_YAW} name="torch" {...tipOver(words.title, words.hint)}>
+        <group ref={place} rotation-y={REST_YAW} name="torch" {...tipOver(words.title, words.hint)} onPointerDown={onDown}>
           <group ref={body} scale={TORCH_K} position={restGrip}>
             <primitive object={model} position={[-grip.x, -grip.y, -grip.z]} />
             <group position={tipAt} quaternion={flameQ}>

@@ -10,18 +10,50 @@ export type DabHow = keyof typeof DAB_BEATS
 export type Dab<T, K> = { on: T; kinds: K[]; how: DabHow; taste: number; wait: number }
 /** those waiting for a hand, the first asked for first; the one being put on, how far into it (s), how long it takes, when in it each lot of it falls (0..1), how
  * many of them are on */
-export type Dabs<T, K> = { line: Dab<T, K>[]; now: Dab<T, K> | null; t: number; s: number; beats: readonly number[]; lots: number }
-export const newDabs = <T, K>(): Dabs<T, K> => ({ line: [], now: null, t: 0, s: 0.9, beats: [], lots: 0 })
+/** (item 1866, the owner's 「我沒看到老闆有刷醬或是調味動作」: he waved an empty hand over it for 0.6 to 0.9 s) `pre`, `post` (s): what he goes through before any of it
+ * lands and after all of it has: out to its pot, a dip, over to the food; the brush back in its pot (roundOf). `row`: how many he's done with the one dip */
+export type Dabs<T, K> = { line: Dab<T, K>[]; now: Dab<T, K> | null; t: number; s: number; beats: readonly number[]; lots: number; pre: number; post: number; row: number }
+export const newDabs = <T, K>(): Dabs<T, K> => ({ line: [], now: null, t: 0, s: 0.9, beats: [], lots: 0, pre: 0, post: 0, row: 0 })
 
 /** (s) how long he's at one: with little on the fire, with all he can do on it (`busy` 0..1, fireActs' busyOf) */
 const DAB_S = [0.9, 0.62] as const
 export const dabS = (busy: number) => DAB_S[0] + (DAB_S[1] - DAB_S[0]) * busy
+
+/** (item 1866; s) a seasoning's round: his hand out to its pot, a dip in it, over to the food with it (then what he does there: dabS), back to its pot. With a lot
+ * on the fire each is as much quicker as BRISK has it. One after another wanting the same thing, no more than ROW of them, he does with the one dip, as a cook
+ * brushes along a row */
+export const ROUND = { reach: 0.26, dip: 0.24, over: 0.26, back: 0.22 } as const
+export type DabLeg = keyof typeof ROUND | 'on'
+export type DabRound = Record<keyof typeof ROUND, number>
+export const BRISK = 0.4, ROW = 3
+export function roundOf(busy: number, out: DabRound = { ...ROUND }): DabRound {
+  for (const k in ROUND) out[k as keyof typeof ROUND] = ROUND[k as keyof typeof ROUND] * (1 - BRISK * busy)
+  return out
+}
+/** where he is in it: which part of it, how far through that part (0..1), and how far through what he does over the food (0 before it, 1 after). One answer,
+ * written over by the next asked */
+const LEG: { leg: DabLeg; k: number; u: number } = { leg: 'on', k: 0, u: 0 }
+export function legOf<T, K>(d: Dabs<T, K>, r: DabRound) {
+  const u = LEG.u = d.s > 0 ? Math.min(1, Math.max(0, (d.t - d.pre) / d.s)) : 1
+  if (d.t >= d.pre + d.s) { LEG.leg = 'back'; LEG.k = d.post > 0 ? Math.min(1, (d.t - d.pre - d.s) / d.post) : 1; return LEG }
+  if (d.t >= d.pre) { LEG.leg = 'on'; LEG.k = u; return LEG }
+  // (counted back from as it begins to land: one done with the last one's dip has no more than the way over)
+  const over = Math.min(d.pre, r.over), left = d.pre - d.t
+  if (left <= over) { LEG.leg = 'over'; LEG.k = 1 - left / over; return LEG }
+  const dip = Math.min(d.pre - over, r.dip)
+  if (left <= over + dip) { LEG.leg = 'dip'; LEG.k = 1 - (left - over) / dip; return LEG }
+  LEG.leg = 'reach'; LEG.k = d.t / (d.pre - over - dip)
+  return LEG
+}
 
 /** asked for: together with what's still waiting to go on the same one, if anything is */
 export function askDab<T, K>(d: Dabs<T, K>, on: T, kind: K, how: DabHow, taste: number, wait: number) {
   for (const one of d.line) if (one.on === on) { one.kinds.push(kind); one.taste += taste; return }
   d.line.push({ on, kinds: [kind], how, taste, wait })
 }
+/** (item 1866) the one that can wait the least first (`far`: how far on it is), the rest as they were asked for: a piece done waits on the fire for what's to go
+ * on it, one just put on doesn't mind */
+export const mostFirst = <T, K>(d: Dabs<T, K>, far: (on: T) => number) => { if (d.line.length > 1) d.line.sort((a, b) => far(b.on) - far(a.on)) }
 /** whether anything's going on it, or still to */
 export function dabWaits<T, K>(d: Dabs<T, K>, on: T) {
   if (d.now?.on === on) return true
@@ -29,30 +61,51 @@ export function dabWaits<T, K>(d: Dabs<T, K>, on: T) {
   return false
 }
 
+/** (item 1866) whether he's in the middle of one: on his way to it or at it, not only putting its brush back */
+export const dabOn = <T, K>(d: Dabs<T, K>) => d.now !== null && d.t < d.pre + d.s
+
 /** what one's to go on is there for a hand to come to; on its way there; there with no hand to come to it; or gone */
 export type DabAt = 'here' | 'coming' | 'itself' | 'gone'
 /** a lot of one lands: `share` (0..1) of all of it; whether it's the first; off a hand, or by itself */
 export type DabLot<T, K> = (one: Dab<T, K>, share: number, first: boolean, byHand: boolean) => void
 
 /** a frame of it, `dt` s of the game's on: `free`, nothing else wants the hands; `s`, how long one begun this frame takes; `at`, how it stands with what
- * one goes on; `lot`, told of each lot as it lands; `beats`, when they do, by how it's put on. True: one's begun */
-export function stepDabs<T, K>(d: Dabs<T, K>, dt: number, free: boolean, s: number, at: (on: T) => DabAt, lot: DabLot<T, K>, beats: Record<DabHow, readonly number[]> = DAB_BEATS) {
+ * one goes on; `lot`, told of each lot as it lands; `beats`, when they do, by how it's put on; `round`, how long the ways to its pot, to the food and back take
+ * (none: it's all in the hand already). True: one's begun */
+export function stepDabs<T, K>(d: Dabs<T, K>, dt: number, free: boolean, s: number, at: (on: T) => DabAt, lot: DabLot<T, K>, beats: Record<DabHow, readonly number[]> = DAB_BEATS,
+  round?: DabRound) {
+  let begun = false
+  const begin = (one: Dab<T, K>, row: number) => {
+    d.now = one; d.t = 0; d.s = s; d.beats = beats[one.how]; d.lots = 0; d.row = row
+    d.pre = round ? (row > 1 ? 0 : round.reach + round.dip) + round.over : 0
+    d.post = round ? round.back : 0
+    begun = true
+  }
   if (d.now) {
-    const one = d.now, where = at(one.on), was = d.t / d.s
+    const one = d.now, where = at(one.on), was = (d.t - d.pre) / d.s
     d.t += dt
     if (where === 'gone') d.now = null
-    // (all that's not on of it yet, at once)
-    else if (!free || where !== 'here') { d.now = null; if (d.lots < d.beats.length) lot(one, 1 - d.lots / d.beats.length, d.lots === 0, true) }
-    else {
-      for (let n = beatsIn(d.beats, was, d.t / d.s); n > 0; n--) lot(one, 1 / d.beats.length, d.lots++ === 0, true)
-      if (d.t >= d.s) d.now = null
+    else if (!free || where !== 'here') {
+      d.now = null
+      // (still on his way to it with it: his hands wanted for something else, he does it after)
+      if (was < 0 && d.pre > 0 && where === 'here') d.line.unshift(one)
+      // (all that's not on of it yet, at once)
+      else if (d.lots < d.beats.length) lot(one, 1 - d.lots / d.beats.length, d.lots === 0, true)
+    } else {
+      const now = (d.t - d.pre) / d.s
+      for (let n = beatsIn(d.beats, was, now); n > 0; n--) lot(one, 1 / d.beats.length, d.lots++ === 0, true)
+      if (now >= 1 && round && d.row < ROW) {
+        // (another wanting the same: on to it with what's on the brush)
+        const i = d.line.findIndex((x) => x.kinds[0] === one.kinds[0] && x.how === one.how && at(x.on) === 'here')
+        if (i >= 0) begin(d.line.splice(i, 1)[0], d.row + 1)
+      }
+      if (d.now === one && d.t >= d.pre + d.s + d.post) d.now = null
     }
   }
-  let begun = false
   for (let i = 0; i < d.line.length;) {
     const one = d.line[i], where = at(one.on)
     if (where === 'here') one.wait -= dt
-    if (where === 'here' && free && !d.now) { d.now = one; d.t = 0; d.s = s; d.beats = beats[one.how]; d.lots = 0; begun = true }
+    if (where === 'here' && free && !d.now) begin(one, 1)
     else if (where === 'itself' || (where === 'here' && one.wait <= 0)) lot(one, 1, true, false)
     else if (where !== 'gone') { i++; continue }
     d.line.splice(i, 1)

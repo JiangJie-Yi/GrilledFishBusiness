@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { STICK_R } from '@/game/kitchen/coalPile'
 import { CLICK_AT, KINDLE_R, TORCH_BEATS, TORCH_CATCH, TORCH_COLD, TORCH_COOL_S, TORCH_CROWD, TORCH_GAP, TORCH_KINDLE, TORCH_LOAD, TORCH_SPRAY_S, TORCH_USE_S, TORCH_WAITS,
   TORCH_WAIT_S, TORCH_WANT, beatAt, coldSpot, flameOf, kindleBoost, torchBeat, torchBody, torchCall, torchHeatStep, torchHeats, torchPose, torchSweep, torchTick,
-  type TorchNow } from '@/game/kitchen/torch'
+  clickTorch, newPlayerTorch, PLAYER_LIT_S, playerHas, stepPlayerTorch, type TorchNow } from '@/game/kitchen/torch'
 import { FIRE_CATCH, heatStep } from '@/game/money/economy'
 
 /** a busy opening: the crowd in, the hearth cold, a few handfuls just put on (the bed at 0.54, the heat still at 0.2), the owner free at his fire */
@@ -264,5 +264,31 @@ feature('噴燈：人多、炭火起得太慢時，老闆或二廚拿噴燈加�
     })
     and('用完身體回正', () => { expect(Math.abs(torchBody(TORCH_USE_S - 1e-6).lean)).toBeLessThan(0.01) })
     and('步驟查得到（超過結尾算放好了）', () => { expect(torchBeat(TORCH_USE_S + 5)).toEqual({ phase: 'set', k: 1, i: TORCH_BEATS.length - 1 }) })
+  })
+})
+
+// (item 1867, the owner's 「噴燈造型再優化且為可互動元件」)
+feature('噴燈：玩家自己點火、拿去噴炭（第 1867 項）', () => {
+  const go = (p: ReturnType<typeof newPlayerTorch>, s: number, over = false) => { const heard: string[] = []; for (let k = 0; k < Math.round(s * 60); k++) { const h = stepPlayerTorch(p, 1 / 60, over); if (h) heard.push(h) } return heard }
+  scenario('點一下立起來點火，再點一下熄火躺回去', ({ given, when, then, and }) => {
+    const p = newPlayerTorch(), w = { heard: [] as string[] }
+    given('噴燈躺在桌上', () => { expect(playerHas(p)).toBe(false) })
+    when('點一下', () => { clickTorch(p); w.heard = go(p, 1) })
+    then('立起來才點著，聽到一聲點火', () => { expect(p.up).toBe(1); expect(p.f).toBe(1); expect(w.heard).toEqual(['light']) })
+    and('這時員工不會來拿', () => { expect(playerHas(p)).toBe(true) })
+    and('再點一下：熄了才躺回去，又可以給員工用', () => { clickTorch(p); expect(go(p, 1)).toEqual(['out']); expect(playerHas(p)).toBe(false) })
+  })
+  scenario('拿在手上：只有在炭上才噴火，放開就熄火歸位', ({ given, when, then, and }) => {
+    const p = newPlayerTorch()
+    given('拿起來，還沒到炭上', () => { p.held = true; go(p, 0.6); expect(p.f).toBe(0) })
+    when('移到炭上', () => { expect(go(p, 0.4, true)).toEqual(['light']) })
+    then('火開到最大', () => { expect(p.f).toBe(1) })
+    and('離開炭就熄', () => { expect(go(p, 0.4, false)).toEqual(['out']) })
+    and('放開：回到原位', () => { p.held = false; go(p, 0.6); expect(playerHas(p)).toBe(false) })
+  })
+  scenario(`點著就忘了它：${PLAYER_LIT_S} 秒自己熄火`, ({ given, then }) => {
+    const p = newPlayerTorch()
+    given('點著以後沒人理', () => { clickTorch(p); go(p, PLAYER_LIT_S - 1); expect(p.f).toBe(1) })
+    then('時間到就熄、躺回去', () => { go(p, 3); expect(playerHas(p)).toBe(false) })
   })
 })

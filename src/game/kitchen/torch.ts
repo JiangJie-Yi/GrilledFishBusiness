@@ -282,3 +282,25 @@ export function torchSweep(t: number): number {
   const s = k * TORCH_SPRAY_S
   return 0.16 * Math.sin(s * 2.1) * Math.min(1, s / 0.4) * Math.min(1, (TORCH_SPRAY_S - s) / 0.4)
 }
+
+/**
+ * (item 1867, the owner's 「噴燈…為可互動元件」) the torch in the player's hands: a click on it stands it up on its can and lights it, another puts it out and lays it
+ * back; taken up and dragged, it's in the hand, lit while it's over the coals (which catch under it as under anybody's), and laid back as it's let go of.
+ * `up`: how far it's stood up (0 lying .. 1), `f` its flame (0..1), `s` how long it's stood there lit (s): forgotten, it's out after PLAYER_LIT_S.
+ */
+export type PlayerTorch = { lit: boolean; held: boolean; up: number; f: number; s: number }
+export const newPlayerTorch = (): PlayerTorch => ({ lit: false, held: false, up: 0, f: 0, s: 0 })
+/** whether it's the player's just now: nobody else takes it up meanwhile */
+export const playerHas = (p: PlayerTorch) => p.lit || p.held || p.up > 0 || p.f > 0
+export const PLAYER_LIT_S = 40, PLAYER_UP_S = 0.32
+/** clicked: lit, or put out */
+export const clickTorch = (p: PlayerTorch) => { p.lit = !p.lit; p.s = 0 }
+/** `dt` s on, `over` the coals in the player's hand or not. What's heard of it: its trigger as it lights, its valve as it's put out */
+export function stepPlayerTorch(p: PlayerTorch, dt: number, over: boolean): 'light' | 'out' | null {
+  if (p.lit && !p.held && (p.s += dt) > PLAYER_LIT_S) p.lit = false
+  const was = p.f > 0, burns = p.held ? over : p.lit && p.up >= 0.75
+  p.up = p.lit || p.held ? Math.min(1, p.up + dt / PLAYER_UP_S) : p.f > 0 ? p.up : Math.max(0, p.up - dt / PLAYER_UP_S)
+  p.f = burns ? Math.min(1, p.f + dt / 0.14) : Math.max(0, p.f - dt / 0.12)
+  if (burns && !was) return 'light'
+  return !burns && was && p.f <= 0 ? 'out' : null
+}
