@@ -216,6 +216,7 @@ import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
 import { PEOPLE_SCALE, STAFF_SCALE } from './guestbar/fixedSizes'
 import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coalAct'
 import { SkewerBunch } from './guestbar/skewerBunch'
+import { POT_LID } from './guestbar/riceBowl'
 import { skewersGo } from './guestbar/skewersGo'
 import { platerActs, platerBegins, platerDishes, platerHas, platerLeans, platerLeansAt, platerRow, type PlaterShop } from './guestbar/platerActing'
 import { platerBends, platerBendsAt, PLATES, TURN_EARLY } from '@/game/staff/platerActs'
@@ -250,7 +251,7 @@ import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { FoodDrumYard } from './guestbar/foodDrum'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, SEAT_SHIFT, BENCH_AT, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, COAT_RACK, hookGrip, hookTurn, freeHook, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
 import { BENCH_MARKS, BENCH_A, BENCH_B } from './guestbar/benchMarks'
-import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_WASH_PHASES, WASH_BOWL_HANDS, WASH_BOWL_ON, riceBowlHands, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, NO_LATE_MS, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, WATER_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
+import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, ON_TABLE, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, RICE_IN_GEO, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, NO_LATE_MS, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_R, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_UP, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_STEP, PILE_AT, SPONGE_BACK_S, RUB_BOX, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, GLASS_ON, WATER_ON, TISSUE_ON, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL } from './guestbar/service'
 import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
 import { GuestLabel, BenchSay, SeatDrink, SeatCup, PersonClock } from './guestbar/labels'
@@ -415,8 +416,6 @@ const SK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 const BOWL_CARRY = { left: new THREE.Vector3(), right: new THREE.Vector3() }, BOWL_CARRY_ON = { v: false }, BOWL_GRIP = 0.03
 const SACK_PL_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SACK_PL_ON = { v: false }, SACK_REACH_T = 0.45, SACK_STEP_OFF = 0.07
 const SACK_BOX = new THREE.Box3(), SACK_C = new THREE.Vector3(), SACK_P = new THREE.Vector3(), SACK_DIR = new THREE.Vector3(), SACK_ACR = new THREE.Vector3()
-/** (item 1035) how long the rice's bowl takes to go down into the sink's basin and up out of it as it's washed (his seconds) */
-const WASH_DIP_S = 0.35
 /** (dev, item 670) how many of the kitchen's ways had no way round what's there, even squeezed past it, and went through the least of it */
 const KITCHEN_THROUGH = { n: 0 }
 /** (item 1525) how lately the third cook's own round must have found nothing wanting him (ms) for him to go out for the floor: it looks every
@@ -8039,7 +8038,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const graterAt = () => (markOf('prep-grater') ? inBar('prep-grater', home()) : null)
       const garnishSpot = () => { marks.current.delete('prep-garnish-front'); return inBar('prep-garnish-front', home()).setY(0) }
       /** the open sack of rice (by the sake, just past the kitchen's edge): its middle, the kitchen's edge nearest it (the route there), and
-       * where they stand at it, stepped down off the kitchen's floor to it */
+       * where they stand at it, up on that edge (item 1829: stepped down off the kitchen's floor to it, 0.34 from its middle, the front of it
+       * was 18 cm in their belly) */
       const sackSpots = () => {
         marks.current.delete('RiceSackOpenSet')
         const at = inBar('RiceSackOpenSet', home()).setY(0)
@@ -8047,7 +8047,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const a = THREE.MathUtils.clamp(d.dot(c0.along), kitchen.along[0] + 0.2, kitchen.along[1] - 0.2)
         const l = THREE.MathUtils.clamp(d.dot(c0.lay), kitchen.lay[0] + 0.2, kitchen.lay[1] - 0.2)
         const edge = c0.at.clone().addScaledVector(c0.along, a).addScaledVector(c0.lay, l).setY(0)
-        return { at, edge, front: at.clone().add(edge.clone().sub(at).setY(0).setLength(0.34)) }
+        return { at, edge, front: at.clone().add(edge.clone().sub(at).setY(0).setLength(0.45)) }
       }
       /** where they stand at the two skewer holders on the cook table's front (the used ones' right of the notch, the clean ones' left of it):
        * the nearest spot on the floor clear of the table (right under one, they stood half in the table's face) */
@@ -8762,7 +8762,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (pl.t > 0.5) setOff(home(), 'home')
       }
       else if (pl.phase === 'scoopRaw' && pl.t > SCOOP_S) {
-        // (a pot's worth scooped into the bowl; back up onto the kitchen's floor and to the sink with it)
+        // (a pot's worth scooped into the bowl; in from the kitchen's edge again and to the sink with it)
         const sk = sackSpots()
         pl.path = [pl.pos.clone(), sk.edge, ...kitchenRoute(sk.edge, sinkFront()).slice(1)]
         pl.len = pathLength(pl.path)
@@ -8841,7 +8841,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           : pl.phase === 'pulpPack' && PULP_PACK.hands.on && PULP_PACK.id >= 0 ? PULP_PACK.hands
           : (pl.phase === 'riceBowl' || pl.phase === 'soupBowl') && BOWL_HANDS_ON.v ? BOWL_HANDS
             : pl.phase === 'stir' && STIR_HANDS_ON.v ? STIR_HANDS : pl.phase === 'grate' && GRATE_ON.v ? GRATE_HANDS
-                : WASH_BOWL_ON.v && RICE_WASH_PHASES.has(pl.phase) ? WASH_BOWL_HANDS
                     : SACK_PL_ON.v && pl.phase === 'liftSack' ? SACK_PL_HANDS
                       : BOWL_CARRY_ON.v && (pl.phase === 'toBowlPass' || pl.phase === 'toSoupBowl' || pl.phase === 'bowlPut') ? BOWL_CARRY
                         // (item 1133: ringing a customer up in the cashier's place)
@@ -8895,48 +8894,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // figure's own place has the dais's height in it already, and what they held rode 16 cm over their hands); item 1457: as high as the dais has
       // them, up onto it and down off it with them)
       const heldBase = () => pl.pos.clone().setY(pl.pos.y + daisHas(platerObj.current))
-      // (the rice in its bowl in their hands: washing it, to the pot with it (going in at 'load'); scooped out of the pot, to the tub with it)
-      const pb = platerBowl.current
-      if (pb && o) {
-        const holding = RICE_WASH_PHASES.has(pl.phase)
-        pb.visible = holding
-        // (both hands out in front, holding it (the plates' and the dishes' are platerActing's))
-        o.userData.carry = holding || pl.phase === 'toBowlPass' || pl.phase === 'bowlPut'
-          || (bowlJob.current?.by === 'plater' && (pl.phase === 'toSoupBowl'))
-        if (holding) {
-          // (held out before them by its own size (BOWL_HOLD), both hands on its sides)
-          const hands = heldBase().add(new THREE.Vector3(0, HELD_AT[1] * STAFF_SCALE + 0.02, BOWL_HOLD).applyAxisAngle(UP_Y, pl.yaw))
-          // (swirled in the water as it's washed)
-          if (pl.phase === 'wash') hands.add(new THREE.Vector3(Math.sin(pl.t * 9) * 0.02, -0.03, Math.cos(pl.t * 9) * 0.02))
-          const k = pl.phase === 'load' ? Math.min(1, pl.t / 0.6) : pl.phase === 'scoopRaw' ? Math.min(1, pl.t / SCOOP_S) : 0
-          const over = pl.phase === 'scoopRaw' ? inBar('RiceSackOpenSet', hands).setY(hands.y - 0.1) : kamaTop()
-          pb.position.lerpVectors(hands, over, Math.sin(Math.PI * k) * 0.6)
-          // (item 1035, the Tester window's 889: at the sink washed down in its basin, swirled under the tap, not held at the carry's height before
-          // him there, under the sink's top, his hands 33 cm into its cabinet; carried up to it and from it with its foot just over the top, as
-          // the skewers are (the last LIFT_UP of the way there, the first LIFT_HOLD and LIFT_DOWN of the way from it); the bowl's origin its foot)
-          if (pl.phase === 'toSink' || pl.phase === 'wash' || pl.phase === 'toKama') {
-            const top = sinkTopBar()
-            if (Number.isFinite(top)) {
-              const clear = top + LIFT_CLEAR
-              if (pl.phase === 'wash') {
-                const basin = inBar('SinkBasinFloor', pb.position)
-                const e0 = Math.min(1, pl.t / WASH_DIP_S, Math.max(0, WASH_S - pl.t) / WASH_DIP_S), e = e0 * e0 * (3 - 2 * e0)
-                const lifted = pb.position.clone().setY(Math.max(pb.position.y, clear))
-                pb.position.copy(lifted).lerp(basin.setY(basin.y + 0.01).add(new THREE.Vector3(Math.sin(pl.t * 9) * 0.02, 0, Math.cos(pl.t * 9) * 0.02)), e)
-              } else {
-                const d = Math.min(pl.len, pl.t * SERVER_SPEED)
-                const k2 = pl.phase === 'toSink' ? (LIFT_UP - (pl.len - d - LIFT_END)) / LIFT_UP : (LIFT_DOWN - (d - LIFT_HOLD)) / LIFT_DOWN
-                if (k2 > 0) { const c = Math.min(1, k2), sm = c * c * (3 - 2 * c); pb.position.y += sm * Math.max(0, clear - pb.position.y) }
-              }
-            }
-          }
-          pb.rotation.z = pl.phase === 'load' ? Math.sin(Math.PI * k) * 1.1 : 0
-          const rice = pb.getObjectByName('bowl-rice')
-          if (rice) rice.scale.setScalar(pl.phase === 'load' ? Math.max(0.01, 1 - k) : pl.phase === 'scoopRaw' ? Math.max(0.01, k) : 1)
-          riceBowlHands(pb, pl.yaw)
-        }
-        WASH_BOWL_ON.v = holding
-      }
+      // (both hands out in front, a customer's bowls in them (the plates', the dishes' and the bowl of rice he washes are platerActing's))
+      if (o) o.userData.carry = pl.phase === 'toBowlPass' || pl.phase === 'bowlPut' || (bowlJob.current?.by === 'plater' && pl.phase === 'toSoupBowl')
       // (an armful of charcoal in both hands, sack to crate; the dipper of water, bucket to hearth, splashed; the dipper stirring the soup)
       const pc = platerCoal.current, pd = platerDipper.current
       if (o && pc && pd) {
@@ -8987,7 +8946,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1832: the irons and the stick in them where they are now, and his hand on them)
       if (o) poseCoal('plater', o, dt)
       // (item 1829: his hands and his body at the racks, the pans, the board and the serving counter; the plates and the dishes in them)
-      platerShop.stack = platerStack.current; platerShop.bunch = platerSkewers.current
+      platerShop.stack = platerStack.current; platerShop.bunch = platerSkewers.current; platerShop.bowl = platerBowl.current
       if (o && frame.current) platerActs(o, frame.current, pl, kitchenJob.current, step * paceOfStaff(plater?.id), platerShop)
     }
 
@@ -14155,7 +14114,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const lid = markOf('DenkiLid')
         if (lid) { const b = new THREE.Box3().setFromObject(lid); BOWL_HANDS.right.set((b.min.x + b.max.x) / 2, b.max.y + 0.01, (b.min.z + b.max.z) / 2) }
       }
-      RICE.lid = pose && j?.stage === 'rice' ? pose.lid : 0
+      // (item 1829: and off with whoever's tipping a new pot's rice in)
+      RICE.lid = Math.max(POT_LID.v, pose && j?.stage === 'rice' ? pose.lid : 0)
       // (where each bowl is, and how full)
       let riceAt: THREE.Vector3 | null = null, soupAt: THREE.Vector3 | null = null
       if (j) {
@@ -14656,7 +14616,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** which way a place's dishes lie: their long side along the counter */
   const dishYawOf = (n: number) => { const a = counters[seats[n].counter].along; return Math.atan2(-a.z, a.x) }
   /** (item 1829) what the third cook's hands go by: the shop's things by name, the plating place's stack, the serving counter's rows, his plates */
-  const platerShop: PlaterShop = { mark: markOf, stackAt: platingStack, free: rowOpen, rows: PASS_MAX, stack: null, bunch: null, sinkTop: sinkTopBar, board: !!plater && !ownerRice,
+  const platerShop: PlaterShop = { mark: markOf, stackAt: platingStack, free: rowOpen, rows: PASS_MAX, stack: null, bunch: null, bowl: null, sinkTop: sinkTopBar, board: !!plater && !ownerRice,
     pass: (row, out) => stationIn(PASS_V.copy(BOWL_PASS.rice).setZ(PASS_Z[row] ?? BOWL_PASS.rice.z), out), lies: (seat) => (seats[seat] ? dishYawOf(seat) : 0) }
   const [kitchenVer, setKitchenVer] = useState(KITCHEN.ver)
   useFrame(() => { if (KITCHEN.ver !== kitchenVer) setKitchenVer(KITCHEN.ver) })

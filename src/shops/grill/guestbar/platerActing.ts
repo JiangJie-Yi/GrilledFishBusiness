@@ -23,6 +23,7 @@ import { STICKS_LONG } from '@/scene/people/cookingSticks'
 import { LOW_EDGE, lowPileOf, PER_RACK, pileOf, RACK_PLATES } from '@/shops/grill/kitchen/PlateRack'
 import { BASKET, basketNow, basketPlace, PANS, panPlace, pansNow, RACK_AT, wareOf } from '@/shops/grill/kitchen/stoveMoves'
 import { STAFF_SCALE } from './fixedSizes'
+import { riceBowlGoes } from './riceBowl'
 import { NEST_GAP, ON_TABLE, turnBy } from './service'
 import { LIFT, skewersGo } from './skewersGo'
 import { SERVER_SPEED } from './walking'
@@ -32,7 +33,7 @@ export type PlaterRun = { phase: string; t: number; len: number; yaw: number; n:
 /** the dish he's making (its kitchenJob) */
 export type PlaterJob = { guest: number; seat: number; id: string; of: number; more: { guest: number; seat: number }[]; takeout?: boolean }
 /** what of the shop he's at it by: a thing of it by its name; the top of the plating place's stack and a row of the serving counter (the bar's frame), whether that row's
- * free, the way a dish lies there; the stack of plates that goes about with him, and the skewers he washes; how high the sink's top is (the bar's frame); whether what's on the
+ * free, the way a dish lies there; the stack of plates that goes about with him, the skewers and the bowl of rice he washes; how high the sink's top is (the bar's frame); whether what's on the
  * board is of the figure that's out (StaffFigure's `board`: the owner's, standing in, has none) */
 export type PlaterShop = {
   mark: (name: string) => THREE.Object3D | null | undefined
@@ -43,6 +44,7 @@ export type PlaterShop = {
   lies: (seat: number) => number
   stack: THREE.Object3D | null
   bunch: THREE.InstancedMesh | null
+  bowl: THREE.Object3D | null
   sinkTop: () => number
   board: boolean
 }
@@ -579,6 +581,7 @@ export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun
   if (phase !== 'shape') letGo()
   if (!j) { of1 = made = null; portions = 0 }
   if (shop.bunch && !sk) shop.bunch.visible = false
+  const rice = !!shop.bowl && riceBowlGoes(o, bar, shop.bowl, phase, t, gone(pl), pl.len, shop.sinkTop, shop.mark, R, L)
   if (phase === 'idle' || phase === 'coal' || ud.pin) { if (shop.stack) shop.stack.visible = false; return }
   o.updateWorldMatrix(true, false)
   TO_WORLD.copy(o.matrixWorld)
@@ -588,8 +591,8 @@ export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun
   const ware = j ? wareOf(j.id) : null
   NOW.phase = phase; NOW.t = t; NOW.of = j?.of ?? 0; NOW.ware = ware; NOW.yaw = pl.yaw
   NOW.near = walking ? pl.len / SERVER_SPEED - t : 0
-  let hands = plates(pl, dt, shop)
-  if (hands) ud.carry = pl.n > 0
+  let hands = rice || plates(pl, dt, shop)
+  if (hands) ud.carry = rice || pl.n > 0
   else if (sk && shop.bunch) {
     hands = skewersGo(o, bar, shop.bunch, sk, t, gone(pl), pl.len, shop.sinkTop(), shop.mark, dt, R, L)
     ud.carry = shop.bunch.visible

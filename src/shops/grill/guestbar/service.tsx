@@ -168,25 +168,6 @@ export const RICE_BOWL_GEO = new THREE.CylinderGeometry(0.1, 0.07, 0.07, 16, 1, 
 /** the rice bowl's middle held out before the one carrying it (the bar's units): their body's front, a little air, and the bowl's own
  * radius (item 628, the owner's 「避免這種情況」: held at a tray's place, a tray's thin, the back half of the bowl was in the third cook) */
 export const BOWL_HOLD = (CARRY_FRONT + HOLD_AIR) * STAFF_SCALE + RICE_BOWL_GEO.parameters.radiusTop
-/** the phases the third cook has the rice bowl in their hands: scooped full at the sack, to the sink, washed, to the pot, tipped in */
-export const RICE_WASH_PHASES = new Set(['scoopRaw', 'toSink', 'wash', 'toKama', 'load'])
-/** (item 628) the third cook's hands on the rice bowl's sides (the world's), a third of the way up it, wherever it is: carried, swirled in
- * the sink, tipped into the pot (they stayed where a tray's held, under the bowl's back half) */
-export const WASH_BOWL_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
-export const WASH_BOWL_ON = { v: false }
-const BOWL_SIDE = new THREE.Vector3()
-const BOWL_TIP_AXIS = new THREE.Vector3(0, 0, 1)
-export function riceBowlHands(b: THREE.Object3D, yaw: number) {
-  const p = RICE_BOWL_GEO.parameters, up = p.height / 3
-  // (its wall's radius that far up it, and a palm's thickness out from it)
-  const r = p.radiusBottom + (p.radiusTop - p.radiusBottom) / 3 + 0.012
-  b.updateWorldMatrix(true, false)
-  for (const [out, sd] of [[WASH_BOWL_HANDS.left, -1], [WASH_BOWL_HANDS.right, 1]] as const) {
-    // (their side, in the bowl's own frame: the bar's, the bowl tipped about the bar's z as it's poured)
-    BOWL_SIDE.set(Math.cos(yaw) * sd, 0, -Math.sin(yaw) * sd).applyAxisAngle(BOWL_TIP_AXIS, -b.rotation.z)
-    b.localToWorld(out.copy(BOWL_SIDE).multiplyScalar(r).setY(BOWL_SIDE.y * r + up))
-  }
-}
 export const RICE_IN_GEO = new THREE.CylinderGeometry(0.092, 0.08, 0.025, 16)
 /**
  * (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) a floor server along the bar taking the papers up as the shop shuts, or laying
