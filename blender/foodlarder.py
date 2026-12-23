@@ -398,7 +398,8 @@ FOODS = {
     "Asparagus0": lambda: one(foodveg.asparagus(), 2, "Asparagus0"),
     "Shishito0": lambda: one(foodveg.shishito(), 1, "Shishito0"),
     "Shishito1": lambda: one(foodveg.shishito(), 4, "Shishito1"),
-    "Okra0": lambda: one(foodveg.okra(), 2, "Okra0"),
+    # (the slimmest of the seven: with the ridges they've got (item 1846) the stoutest no longer go three abreast in the basket)
+    "Okra0": lambda: one(foodveg.okra(), 4, "Okra0"),
     "Chicken0": lambda: one(foodmeat.yakitori(), 0, "Chicken0", raw_chicken),
     "Chicken1": lambda: one(foodmeat.yakitori(), 4, "Chicken1", raw_chicken),
     "Pork0": lambda: one(foodmeat.pork_belly(), 1, "Pork0"),
