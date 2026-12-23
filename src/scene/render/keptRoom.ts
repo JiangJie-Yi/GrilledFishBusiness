@@ -57,7 +57,7 @@ const REST_MS = 300, STILL_MS = 400
  * `soon`; ms); how much of the picture a small thing is at the most, and how high the pages of such ones are, of the picture's height; how many draws all
  * this may have cost over what it's spared, before it's left alone for a while (`owed`; of a shop with more in it, what it is to keep it all AT_FIRST times over).
  * (The tests' to change: a machine that can hardly draw any more, a shop where all goes faster, a picture of so few dots that nothing in it is small) */
-export const PACE = { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0.012, pages: 0.3, owed: 40000, weigh: 2000 }
+export const PACE = { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0.012, pages: 0.3, owed: 40000, weigh: 2000, watch: 10000 }
 /** a frame that takes longer than this (ms) is given that much more to keep things anew by, up to so many times as much: what comes and goes in the shop goes
  * by the clock, and a slow machine that can't keep up with it has nothing of what it's kept */
 const LONG_MS = 40, MORE = 2
@@ -65,8 +65,11 @@ const LONG_MS = 40, MORE = 2
  * were as ever. Not counted: the first few after a turn from the one to the other (the graphics card is some behind the page), one held up by something else. As
  * ever no slower than so much, it keeps up with the screen (or, held to 30, with that): as good then, if it's no slower; else it's to be quicker by so much. Not
  * so, it stands aside for so long and is set beside that afresh; so many times running, it's not used again till the page is next opened (one more for each time
- * it was quicker before, up to as many again: a moment's bad luck isn't it) */
-const BEHIND_BY = 3, HITCH_MS = 250, SCREENS_MS = 1000 / 55, HELD_MS = 1000 / 28, AS_GOOD = 1.1, QUICKER = 0.97, TIMES = 3, ASIDE_MS = 1000
+ * it was quicker before, up to as many again: a moment's bad luck isn't it).
+ * And from then on all the while the camera rests, by so long at a time (PACE.watch): just kept, all of it's as it was kept; what comes and goes in the shop, some of
+ * it kept anew over and over, tells only in the long run, and the shop fills. As good is then within so much (NO_WORSE). Not so, it stands aside, and that same while
+ * is set beside as ever as it is now: slower by that too, so many times running, and it's not used again either */
+const BEHIND_BY = 3, HITCH_MS = 250, SCREENS_MS = 1000 / 55, HELD_MS = 1000 / 28, AS_GOOD = 1.1, NO_WORSE = 1.04, QUICKER = 0.97, TIMES = 3, ASIDE_MS = 1000
 /** how long it's left alone then (ms): a machine with its hands full, slower than what goes on in the shop, or a sky that's never the same, so that what's
  * kept has to be kept anew before it's been of any use. Each time twice as long, up to so much, till it's gone well for as long as that; tried at once from
  * where else the camera comes to rest. How many draws it is to keep a thing anew, and to look one over that's kept, every frame; and how many times over
@@ -531,27 +534,39 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   /** how the last frame was drawn (0 as ever; 1, all of it being kept the first time; 2, since), and how many running before it; whether what's kept has been laid */
   let way = 0, ways = 0, stood = false, held = HELD.on
   /** how much quicker a frame is for it, as last told (ms); how many times running it's been none, how many times it has; till when it stands aside. Since the
-   * camera came to rest: whether it's stood aside, whether it's known to be worth it */
-  let saves = 0, poor = 0, fine = 0, asideTill = -Infinity, asked = false, known = false
-  const afresh = () => { forget(); asked = known = false }
+   * camera came to rest: whether it's stood aside, whether it's known to be worth it; how long a frame took over the last long while, if that's to be set
+   * beside as ever as it is now (0: it isn't). And how many such whiles running have been slower */
+  let saves = 0, poor = 0, fine = 0, asideTill = -Infinity, asked = false, known = false, doubt = 0, slower = 0
+  const afresh = () => { forget(); asked = known = false; doubt = 0 }
+  /** whether it's worth it, a frame taking so long as ever and so long from what's kept (ms) */
+  const worth = (ever: number, kept: number, asGood: number) => { KEPT.ever = ever; KEPT.quick = kept; saves = Math.max(0, ever - kept); return kept <= ever * (ever < (HELD.on ? HELD_MS : SCREENS_MS) ? asGood : QUICKER) }
   /** a frame's begun, so long after the last: whose time that was, and what's to be made of it */
   function time(ms: number) {
     if (held !== HELD.on) { held = HELD.on; ways = 0; afresh() }
-    if (ways++ < BEHIND_BY || way === 1 || known || ms > HITCH_MS) return
+    if (ways++ < BEHIND_BY || (way === 1 && !known) || ms > HITCH_MS) return
     const q = way ? asKept : asEver
     if (way === 0 && q.ms > ASIDE_MS) { q.ms /= 2; q.n /= 2 }
     q.ms += ms; q.n++
-    if (way === 0 || q.ms < PACE.weigh) return
+    if (way === 0) return
+    if (known) { watchOver(); return }
+    if (q.ms < PACE.weigh) return
     // (as ever, too few of them to go by, a slow machine or one just held to 30: it stands aside for some. None even then, they were all longer than are counted)
     const few = asEver.n < BEHIND_BY && !asked, ever = asEver.n ? asEver.ms / asEver.n : HITCH_MS, kept = q.ms / q.n
     forget()
     if (!few) {
-      KEPT.ever = ever; KEPT.quick = kept; saves = Math.max(0, ever - kept)
-      known = kept <= ever * (ever < (HELD.on ? HELD_MS : SCREENS_MS) ? AS_GOOD : QUICKER)
+      known = worth(ever, kept, AS_GOOD)
       if (known) { poor = 0; fine++; return }
       if (++poor >= TIMES + Math.min(TIMES, fine)) { bad = true; stop('no quicker'); return }
     }
     asked = true; asideTill = now + ASIDE_MS
+  }
+  /** known to be worth it as it was first kept: whether it still is, one long while after another (all of it kept over again in one, with it) */
+  function watchOver() {
+    if (doubt === 0 && asKept.ms < PACE.watch) return
+    const was = doubt, kept = doubt || asKept.ms / asKept.n, ever = asEver.ms >= ASIDE_MS / 2 ? asEver.ms / asEver.n : doubt ? HITCH_MS : KEPT.ever
+    forget(); doubt = 0
+    if (worth(ever, kept, NO_WORSE)) slower = 0
+    else if (was === 0) { doubt = kept; asideTill = now + 2 * ASIDE_MS } else if (++slower >= TIMES) { bad = true; stop('no quicker') }
   }
 
   // ── the lamps ──
